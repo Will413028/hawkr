@@ -34,6 +34,7 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	identitypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
 	identityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
@@ -42,15 +43,12 @@ import (
 	catalogmod "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
-	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
-	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
-	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -58,20 +56,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
-	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 var pg *testdb.Server
@@ -139,16 +130,6 @@ func (*source) SpendingRecords(context.Context, int64, int64, *httpbuyer.Spendin
 	return httpbuyer.SpendingPage{}, nil
 }
 func (*source) OpenOrders(context.Context, int64) (bool, error) { return false, nil }
-func (s *source) HasUnsettledOrders(ctx context.Context, buyerID, _ int64) (bool, error) {
-	return s.OpenOrders(ctx, buyerID)
-}
-func (*source) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
-	return nil, nil
-}
-
-func (*source) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
-	return nil
-}
 func (*source) VIPStatuses(context.Context, int64, []int64) (map[int64]bool, error) {
 	return map[int64]bool{}, nil
 }
@@ -201,18 +182,15 @@ func clientOptions(token string) []connect.ClientOption {
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: "offboarding", Dir: offboarding.Migrations()}, migrate.Module{Name: "delegation", Dir: delegation.Migrations()}, migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}))
-	queue, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		t.Fatal(err)
-	}
+	d := pg.NewDB(t, httpapitest.Migrations()...)
 	dev, err := identity.NewDevAuth(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	bus := events.NewBus()
-	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Providers: identity.Providers{Admin: dev.Admins()}, Now: time.Now, Logger: log})
+	stack := httpapitest.New(t, d, bus, httpapitest.Options{Providers: identity.Providers{Admin: dev.Admins()}, Logger: log})
+	id := stack.Identity
 	adminToken, err := dev.AdminToken("dev_admin_connect")
 	if err != nil {
 		t.Fatal(err)
@@ -241,9 +219,8 @@ func setup(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	kycMAC := sealtest.MAC(t)
-	sellerModule := sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: kycMAC, DB: d, Events: bus, Identity: id, ProductStores: noProducts{}, Now: time.Now, Logger: log, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log}, queue)}, sellerfixture.SellerFakes{Jobs: queue, Media: mediatest.NewFake(), Registry: noRegistry{}})
-	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Social: &social.Module{}, Ready: d.Ping, Buyer: m, Seller: sellerModule, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, BuyerPorts: httpbuyer.Ports{Products: s, Skus: s, Stores: stores, Orders: s, CRM: s}, Deletion: offboarding.NewWithPorts(offboarding.Ports{DB: d, Buyer: m, Seller: sellerModule, Identity: id, Orders: s, Ordering: s, Events: bus, Jobs: queue, Now: time.Now}), Identity: id, Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, Now: time.Now, Logger: log}), Images: images, Logger: log})
+	sellerModule := stack.Seller
+	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Social: &social.Module{}, Ready: d.Ping, Buyer: m, Seller: sellerModule, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, BuyerPorts: httpbuyer.Ports{Products: s, Skus: s, Stores: stores, Orders: s, CRM: s}, Deletion: stack.Offboarding, Identity: id, Delegation: stack.Delegation, Images: images, Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,18 +232,6 @@ func setup(t *testing.T) *fixture {
 	f.admin = adminconnect.NewBuyerAdminServiceClient(f.http, f.base, clientOptions(adminToken)...)
 	f.identity = identityconnect.NewIdentityAppServiceClient(f.http, f.base, clientOptions(buyerToken)...)
 	return f
-}
-
-type noRegistry struct{}
-
-func (noRegistry) Lookup(context.Context, string) (gcis.Registration, bool, error) {
-	return gcis.Registration{}, false, nil
-}
-
-type noProducts struct{}
-
-func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
-	return nil, nil
 }
 
 func (f *fixture) rows(t *testing.T, query string, args ...any) int64 {

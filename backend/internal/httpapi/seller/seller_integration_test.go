@@ -5,8 +5,6 @@ package seller_test
 import (
 	"context"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/catalog/catalogtest"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"io"
 	"log/slog"
 	"net/http"
@@ -17,7 +15,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 
@@ -33,9 +32,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
-	catalogmod "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
@@ -47,21 +44,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
-	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -86,12 +77,6 @@ func (noDashboardOrders) StatusCounts(context.Context, int64) (httpseller.OrderS
 	return httpseller.OrderStatusCounts{}, errors.New("not used")
 }
 
-type noProducts struct{}
-
-func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
-	return nil, nil
-}
-
 type fixture struct {
 	app        sellerconnect.SellerAppServiceClient
 	other      sellerconnect.SellerAppServiceClient
@@ -107,10 +92,20 @@ type fixture struct {
 	accountID  int64
 	db         *db.DB
 	adminTok   string
-	registry   *fakeRegistry
+	registry   *httpapitest.Registry
 	otherID    int64
 	delegation *delegation.Module
-	media      *stagedMedia
+	uploads    *httpapitest.Uploads
+}
+
+func (f *fixture) stagedPublic(t *testing.T, name string) httpapitest.Upload {
+	t.Helper()
+	return f.uploads.Public(t, media.Uploader{ID: f.accountID}, name)
+}
+
+func (f *fixture) document(t *testing.T, accountID int64, name string) httpapitest.Upload {
+	t.Helper()
+	return f.uploads.Secure(t, media.Uploader{ID: accountID}, name, []byte("%PDF-1.4 "+name))
 }
 
 func clientOptions(token string) []connect.ClientOption {
@@ -128,18 +123,16 @@ func clientOptions(token string) []connect.ClientOption {
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "media", Dir: media.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: "payment", Dir: payment.Migrations()}, migrate.Module{Name: "delegation", Dir: delegation.Migrations()}, migrate.Module{Name: "idempotency", Dir: idempotency.Migrations()}, migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: "catalog", Dir: catalogmod.Migrations()}))
-	queue, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		t.Fatal(err)
-	}
+	d := pg.NewDB(t, httpapitest.Migrations()...)
 	dev, err := identity.NewDevAuth(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	bus := events.NewBus()
-	id := identity.New(identity.Deps{DB: d, Events: bus, Providers: identity.Providers{Admin: dev.Admins()}, Now: time.Now, Logger: log})
+	registry := httpapitest.NewRegistry(t)
+	stack := httpapitest.New(t, d, bus, httpapitest.Options{Providers: identity.Providers{Admin: dev.Admins()}, Logger: log, RegistryURL: registry.URL})
+	id := stack.Identity
 	sellerAccount, sellerToken, err := id.DevNewSession(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -165,20 +158,15 @@ func setup(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	registry := &fakeRegistry{}
-	kycMAC := sealtest.MAC(t)
-	payments := sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log}, queue)
-	staged := newStagedMedia()
-	m := sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: id, KYCMAC: kycMAC, ProductStores: noProducts{}, Now: time.Now, Logger: log, Payment: payments}, sellerfixture.SellerFakes{Jobs: queue, Media: staged, Registry: registry})
+	m, payments := stack.Seller, stack.Payment
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
-	delegations := delegation.New(delegation.Deps{DB: d, Events: bus, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	buyers, delegations := stack.Buyer, stack.Delegation
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnStoreProfileUpdated)
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnStoreProfileUpdateRepeated)
-	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: idempotency.NewStore(idempotency.Deps{DB: d, Now: time.Now}), Procurement: &procurement.Module{}, Catalog: catalogtest.NewWithDB(t, d).Module, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Social: &social.Module{},
+	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: stack.Idempotency, Procurement: &procurement.Module{}, Catalog: stack.Catalog, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Social: &social.Module{},
 		Ready: d.Ping, Identity: id, Seller: m, Buyer: buyers, Images: images, Logger: log,
 		Deletion: &offboarding.Module{}, Delegation: delegations, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: noClosingOrders{}, DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: payments, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 	})
@@ -193,7 +181,7 @@ func setup(t *testing.T) *fixture {
 		public:   sellerconnect.NewSellerPublicServiceClient(server.Client(), server.URL, connect.WithHTTPGet()),
 		signedIn: sellerconnect.NewSellerPublicServiceClient(server.Client(), server.URL, append(clientOptions(sellerToken), connect.WithHTTPGet())...),
 		http:     server.Client(), base: server.URL, module: m, id: id, accountID: authenticated.Principal.ID, db: d, adminTok: adminToken,
-		registry: registry, otherID: otherAuthenticated.Principal.ID, delegation: delegations, media: staged,
+		registry: registry, otherID: otherAuthenticated.Principal.ID, delegation: delegations, uploads: httpapitest.NewUploads(d, stack.Media),
 		inTx: d.InTx,
 		dbText: func(t *testing.T, query string) string {
 			t.Helper()
@@ -674,7 +662,7 @@ func TestUpdateMyStoreVersionConflictAndMissingEtag(t *testing.T) {
 	_, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(), Store: &pb.Store{StoreName: "過期的", Etag: created.GetEtag()}, UpdateMask: mask}))
 	wantCode(t, err, connect.CodeAborted, "VERSION_CONFLICT")
 	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
-		Store: &pb.Store{StoreName: "過期的", LogoStagedToken: "t", Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"store_name", "logo_staged_token"}},
+		Store: &pb.Store{StoreName: "過期的", LogoStagedToken: f.stagedPublic(t, "t").Token, Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"store_name", "logo_staged_token"}},
 	}))
 	wantCode(t, err, connect.CodeAborted, "VERSION_CONFLICT")
 	if got := f.get(t).GetStore(); got.GetLogo() != nil || got.GetStoreName() != "第一次" {
@@ -695,21 +683,21 @@ func TestLogoAndCoverChangeThroughUpdateMyStoreTokens(t *testing.T) {
 	ctx := context.Background()
 	created := f.apply(t)
 	logo, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
-		Store:      &pb.Store{LogoStagedToken: "logo-token", CoverStagedToken: "cover-token", Prize: "金牌", Etag: created.GetEtag()},
+		Store:      &pb.Store{LogoStagedToken: f.stagedPublic(t, "logo-token").Token, CoverStagedToken: f.stagedPublic(t, "cover-token").Token, Prize: "金牌", Etag: created.GetEtag()},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"logo_staged_token", "prize"}},
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := logo.Msg.GetStore()
-	if uri := s.GetLogo().GetUriTemplate(); !strings.HasPrefix(uri, "https://media.example.test/i/{preset}/") || !strings.HasSuffix(uri, "logo-token") || s.GetPrize() != "金牌" {
+	if uri := s.GetLogo().GetUriTemplate(); !strings.HasPrefix(uri, "https://media.example.test/i/{preset}/") || !strings.HasSuffix(uri, f.stagedPublic(t, "logo-token").ObjectKey) || s.GetPrize() != "金牌" {
 		t.Fatalf("store=%v", s)
 	}
 	if s.GetCoverImage() != nil {
 		t.Fatalf("cover changed although it is not in the mask: %v", s)
 	}
 	cover, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
-		Store: &pb.Store{CoverStagedToken: "cover-token", Etag: s.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"cover_staged_token"}},
+		Store: &pb.Store{CoverStagedToken: f.stagedPublic(t, "cover-token").Token, Etag: s.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"cover_staged_token"}},
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -737,7 +725,7 @@ func TestSuspendedSellerCanReadAndCloseButNotWrite(t *testing.T) {
 	f.suspendStore(t, f.storeID(t))
 	_, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(), Store: &pb.Store{StoreName: "x", Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"store_name"}}}))
 	wantCode(t, err, connect.CodePermissionDenied, "SELLER_SUSPENDED")
-	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(), Store: &pb.Store{LogoStagedToken: "t", Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"logo_staged_token"}}}))
+	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(), Store: &pb.Store{LogoStagedToken: f.stagedPublic(t, "t").Token, Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"logo_staged_token"}}}))
 	wantCode(t, err, connect.CodePermissionDenied, "SELLER_SUSPENDED")
 	_, err = f.app.CompleteMyStoreOnboarding(ctx, connect.NewRequest(&pb.CompleteMyStoreOnboardingRequest{Etag: created.GetEtag()}))
 	wantCode(t, err, connect.CodePermissionDenied, "SELLER_SUSPENDED")
@@ -812,7 +800,7 @@ func TestStoreWaitingForDeletionRejectsWritesButCanBeRead(t *testing.T) {
 	if got := errorMetadata(t, err, "missingRequirements"); got != "NOT_CLOSING" {
 		t.Fatalf("missingRequirements=%q，應為 NOT_CLOSING", got)
 	}
-	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(), Store: &pb.Store{LogoStagedToken: "t", Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"logo_staged_token"}}}))
+	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(), Store: &pb.Store{LogoStagedToken: f.stagedPublic(t, "t").Token, Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"logo_staged_token"}}}))
 	wantCode(t, err, connect.CodeFailedPrecondition, "SELLER_REQUIREMENT_MISSING")
 	_, err = f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{}))
 	wantCode(t, err, connect.CodeFailedPrecondition, "SELLER_REQUIREMENT_MISSING")

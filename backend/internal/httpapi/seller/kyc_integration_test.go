@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpsellerpkg "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
@@ -34,19 +35,16 @@ import (
 
 const testTaxID = "33330333"
 
-type fakeRegistry struct {
-	reg   gcis.Registration
-	found bool
-	err   error
-	calls int
-}
-
-func (r *fakeRegistry) Lookup(context.Context, string) (gcis.Registration, bool, error) {
-	r.calls++
-	return r.reg, r.found, r.err
-}
-
 var draftPaths = []string{"individual", "product_type", "website_url"}
+
+func (f *fixture) documentTokens(t *testing.T, names ...string) []string {
+	t.Helper()
+	out := make([]string, len(names))
+	for i, name := range names {
+		out[i] = f.document(t, f.accountID, name).Token
+	}
+	return out
+}
 
 func completeDraft() *pb.SaveKYCDraftRequest {
 	return &pb.SaveKYCDraftRequest{
@@ -305,31 +303,31 @@ func TestLookupBusinessRegistration(t *testing.T) {
 		}
 		return resp.Msg, nil
 	}
-	f.registry.found, f.registry.reg = true, gcis.Registration{
+	f.registry.Found(gcis.Registration{
 		TaxID: "33330333", Name: "某某有限公司", Address: "臺北市中正區重慶南路一段1號", OrganizationType: "有限公司",
 		SetupDate: time.Date(1987, 2, 21, 0, 0, 0, 0, time.UTC),
-	}
+	})
 	resp, err := lookup()
 	if err != nil || resp.GetRegistration().GetName() != "某某有限公司" || resp.GetRegistration().GetPostalAddress().GetLocality() != "63000050" || resp.GetRegistration().GetSetupDate().GetYear() != 1987 {
 		t.Fatalf("resp=%v err=%v", resp, err)
 	}
-	f.registry.found = false
+	f.registry.NotFound()
 	if resp, err := lookup(); err != nil || resp.GetRegistration() != nil {
 		t.Fatalf("查無：resp=%v err=%v", resp, err)
 	}
-	f.registry.err = gcis.ErrUnavailable
+	f.registry.Down()
 	_, err = lookup()
 	wantCode(t, err, connect.CodeUnavailable, "")
-	f.registry.err = nil
-	callsBefore := f.registry.calls
+	f.registry.NotFound()
+	callsBefore := f.registry.Calls()
 	for _, bad := range []string{"abc", "12345678"} {
 		_, err = f.app.LookupBusinessRegistration(ctx, connect.NewRequest(&pb.LookupBusinessRegistrationRequest{TaxId: bad}))
 		if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "tax_id" {
 			t.Fatalf("field=%q", field)
 		}
 	}
-	if f.registry.calls != callsBefore {
-		t.Fatalf("格式或檢查碼不合的統編查了資料來源：%d 次", f.registry.calls-callsBefore)
+	if f.registry.Calls() != callsBefore {
+		t.Fatalf("格式或檢查碼不合的統編查了資料來源：%d 次", f.registry.Calls()-callsBefore)
 	}
 	for range 5 {
 		if _, err := lookup(); err != nil {
@@ -511,16 +509,16 @@ func TestAnAccountWithNoOpenStoreCanListGetAndAppealItsOwnMeasures(t *testing.T)
 		t.Fatalf("別人的措施與不存在的措施回應不同：%v / %v", theirRead, missing)
 	}
 
-	_, err = f.app.SubmitAppeal(ctx, connect.NewRequest(&pb.SubmitAppealRequest{MeasureId: id, Etag: got.Msg.GetMeasure().GetEtag(), Reason: "x", EvidenceStagedTokens: []string{"evidence", "expired-1"}}))
+	_, err = f.app.SubmitAppeal(ctx, connect.NewRequest(&pb.SubmitAppealRequest{MeasureId: id, Etag: got.Msg.GetMeasure().GetEtag(), Reason: "x", EvidenceStagedTokens: []string{f.document(t, f.accountID, "evidence").Token, f.uploads.Expired(t, media.Uploader{ID: f.accountID}, "expired-1").Token}}))
 	wantCode(t, err, connect.CodeInvalidArgument, "")
 	if fields := badRequestFields(t, err); !slices.Equal(fields, []string{"evidence_staged_tokens[1]"}) {
 		t.Fatalf("fields=%v", fields)
 	}
-	_, err = f.app.SubmitAppeal(ctx, connect.NewRequest(&pb.SubmitAppealRequest{MeasureId: id, Etag: got.Msg.GetMeasure().GetEtag(), Reason: "x", EvidenceStagedTokens: []string{"1", "2", "3", "4", "5", "6"}}))
+	_, err = f.app.SubmitAppeal(ctx, connect.NewRequest(&pb.SubmitAppealRequest{MeasureId: id, Etag: got.Msg.GetMeasure().GetEtag(), Reason: "x", EvidenceStagedTokens: f.documentTokens(t, "1", "2", "3", "4", "5", "6")}))
 	if fields := badRequestFields(t, err); !slices.Equal(fields, []string{"evidence_staged_tokens"}) {
 		t.Fatalf("fields=%v", fields)
 	}
-	appealed, err := f.app.SubmitAppeal(ctx, connect.NewRequest(&pb.SubmitAppealRequest{MeasureId: id, Etag: got.Msg.GetMeasure().GetEtag(), Reason: "我已經下架該商品", EvidenceStagedTokens: []string{"evidence"}}))
+	appealed, err := f.app.SubmitAppeal(ctx, connect.NewRequest(&pb.SubmitAppealRequest{MeasureId: id, Etag: got.Msg.GetMeasure().GetEtag(), Reason: "我已經下架該商品", EvidenceStagedTokens: []string{f.document(t, f.accountID, "evidence").Token}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -781,24 +779,24 @@ func TestKYCDocumentsAreStateOverConnect(t *testing.T) {
 	ctx := context.Background()
 	f.applyComplete(t, f.app)
 	req := companyDraftRequest(testTaxID)
-	req.Application.GetBusiness().CompanyDocuments = []*pb.KYCDocument{{StagedToken: "co1"}, {StagedToken: "co2"}}
+	req.Application.GetBusiness().CompanyDocuments = []*pb.KYCDocument{{StagedToken: f.document(t, f.accountID, "co1").Token}, {StagedToken: f.document(t, f.accountID, "co2").Token}}
 	req.UpdateMask.Paths = append(req.UpdateMask.Paths, "business.company_documents")
 	created := saveDraft(t, f.app, req)
 	docs := created.GetBusiness().GetCompanyDocuments()
-	if len(docs) != 2 || docs[0].GetAssetId() != assetFor("co1").String() || docs[1].GetAssetId() != assetFor("co2").String() {
+	if len(docs) != 2 || docs[0].GetAssetId() != f.document(t, f.accountID, "co1").AssetID.String() || docs[1].GetAssetId() != f.document(t, f.accountID, "co2").AssetID.String() {
 		t.Fatalf("created documents=%v", docs)
 	}
 	next := saveDraft(t, f.app, &pb.SaveKYCDraftRequest{
 		Application: &pb.KYCApplication{
 			Etag: created.GetEtag(),
 			Subject: &pb.KYCApplication_Business{Business: &pb.BusinessKYC{
-				CompanyDocuments: []*pb.KYCDocument{{StagedToken: "co3"}, {AssetId: docs[1].GetAssetId()}},
+				CompanyDocuments: []*pb.KYCDocument{{StagedToken: f.document(t, f.accountID, "co3").Token}, {AssetId: docs[1].GetAssetId()}},
 			}},
 		},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"business.company_documents"}},
 	})
 	got := next.GetBusiness().GetCompanyDocuments()
-	if len(got) != 2 || got[0].GetAssetId() != assetFor("co3").String() || got[1].GetAssetId() != docs[1].GetAssetId() || got[0].GetStagedToken() != "" {
+	if len(got) != 2 || got[0].GetAssetId() != f.document(t, f.accountID, "co3").AssetID.String() || got[1].GetAssetId() != docs[1].GetAssetId() || got[0].GetStagedToken() != "" {
 		t.Fatalf("documents=%v", got)
 	}
 	if got[0].GetDownloadUri() != "/api/files/seller/kyc/0" {
@@ -827,7 +825,7 @@ func TestSaveKYCDraftWildcardMaskOverConnect(t *testing.T) {
 		Application: &pb.KYCApplication{
 			ProductType: "蔬果",
 			Subject: &pb.KYCApplication_Business{Business: &pb.BusinessKYC{
-				CompanyName: "範例小農有限公司", TaxId: testTaxID, CompanyDocuments: []*pb.KYCDocument{{StagedToken: "co1"}},
+				CompanyName: "範例小農有限公司", TaxId: testTaxID, CompanyDocuments: []*pb.KYCDocument{{StagedToken: f.document(t, f.otherID, "co1").Token}},
 			}},
 		},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"*"}},

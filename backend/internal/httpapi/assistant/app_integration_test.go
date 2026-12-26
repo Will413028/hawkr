@@ -4,17 +4,15 @@ package assistant
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/assistant/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
-	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
+	buses "github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -22,27 +20,12 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-func newDB(t *testing.T) *db.DB {
-	t.Helper()
-	return pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "assistant", Dir: assistant.Migrations()}))
-}
-
-type openBuyers struct{}
-
-func (openBuyers) LockNotClosed(context.Context, int64) error { return nil }
-
-type noOrders struct{}
-
-func (noOrders) MyOrders(context.Context, int64, assistant.BuyerOrderQuery) (assistant.BuyerOrderList, error) {
-	return assistant.BuyerOrderList{}, nil
-}
-
-func (noOrders) OrderDetail(context.Context, int64, string) (assistant.BuyerOrder, error) {
-	return assistant.BuyerOrder{}, errors.New("no orders")
-}
-
 func TestHandlerPathSendWatchResendAndLatest(t *testing.T) {
-	m := assistant.NewWithPorts(assistant.Ports{DB: newDB(t), LLM: llm.NewFakeModel(llm.NewFake().Reply("你好！")), Orders: noOrders{}, Buyers: openBuyers{}, Now: time.Now})
+	d := pg.NewDB(t, httpapitest.Migrations()...)
+	stack := httpapitest.New(t, d, buses.NewBus(), httpapitest.Options{LLM: llm.NewFakeModel(llm.NewFake().Reply("你好！"))})
+	httpapitest.SeedBuyer(t, d, stack.Buyer, accountID, buyerID)
+	httpapitest.SeedBuyer(t, d, stack.Buyer, accountID+1, buyerID+1)
+	m := stack.Assistant
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
 	c, _ := setup(t, m, 30*time.Second)
 

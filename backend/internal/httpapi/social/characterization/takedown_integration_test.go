@@ -40,13 +40,14 @@ func newTakedownFixture(t *testing.T, m *monolith) *takedownFixture {
 	t.Helper()
 	ctx := t.Context()
 	hc := m.srv.Client()
+	ownerToken := m.newCustomer(t, true)
 	f := &takedownFixture{
-		owner:      socialv1alpha1connect.NewSocialAppServiceClient(hc, m.srv.URL, bearer(m.newCustomer(t, true))),
+		owner:      socialv1alpha1connect.NewSocialAppServiceClient(hc, m.srv.URL, bearer(ownerToken)),
 		public:     socialv1alpha1connect.NewSocialPublicServiceClient(hc, m.srv.URL),
 		buyer:      socialv1alpha1connect.NewSocialPublicServiceClient(hc, m.srv.URL, bearer(m.newCustomer(t, false))),
 		governance: adminsellerconnect.NewSellerGovernanceAdminServiceClient(hc, m.srv.URL, bearer(m.adminToken)),
 	}
-	res, err := f.owner.CreatePost(ctx, connect.NewRequest(&pb.CreatePostRequest{RequestId: uuid.NewV4().String(), Body: "下架測試 " + uuid.NewV4().String(), ImageStagedToken: image(), Release: &pb.CreatePostRequest_PublishNow{PublishNow: &pb.PublishNow{}}}))
+	res, err := f.owner.CreatePost(ctx, connect.NewRequest(&pb.CreatePostRequest{RequestId: uuid.NewV4().String(), Body: "下架測試 " + uuid.NewV4().String(), ImageStagedToken: m.image(t, ownerToken, image()), Release: &pb.CreatePostRequest_PublishNow{PublishNow: &pb.PublishNow{}}}))
 	if err != nil {
 		t.Fatal(err)
 	}

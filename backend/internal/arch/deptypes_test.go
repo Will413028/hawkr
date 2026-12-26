@@ -12,14 +12,14 @@ import (
 func TestModuleDependencyTypesAreOnTheAllowList(t *testing.T) {
 	root := moduleRoot(t)
 	modules := modulesOnDisk(t, root)
-	pkgs, err := LoadModuleRoots(t.Context(), root, modules)
+	reports, err := ModuleDependencyTypeReports(t.Context(), root, modules)
 	if err != nil {
 		t.Fatal(err)
 	}
 	used := map[string]bool{}
 	excepted := map[string]bool{}
 	for _, m := range modules {
-		report := CheckDependencyTypes(pkgs[m], PlatformModules, AllowedDependencyTypes, DependencyTypeExceptions...)
+		report := reports[m]
 		for _, v := range report.Violations {
 			t.Errorf("模組 %s 不符合型別允許清單：%s", m, v)
 		}
@@ -30,6 +30,16 @@ func TestModuleDependencyTypesAreOnTheAllowList(t *testing.T) {
 		t.Error(p)
 	}
 	for _, p := range CheckExceptionsUsed(DependencyTypeExceptions, excepted) {
+		t.Error(p)
+	}
+}
+
+func TestTestKitsExportNoConstructionFromInterfaces(t *testing.T) {
+	problems, err := TestKitConstructionProblems(t.Context(), moduleRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range problems {
 		t.Error(p)
 	}
 }
@@ -59,9 +69,8 @@ func TestModulePackageVariablesDoNotCollectDependencies(t *testing.T) {
 	}
 }
 
-func TestOnlyListedFilesBuildModulesFromPorts(t *testing.T) {
+func TestTestOnlyPackagesAreImportedOnlyByTests(t *testing.T) {
 	root := moduleRoot(t)
-	var users []string
 	for _, top := range []string{"cmd", "internal"} {
 		err := filepath.WalkDir(filepath.Join(root, top), func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
@@ -82,8 +91,8 @@ func TestOnlyListedFilesBuildModulesFromPorts(t *testing.T) {
 				return err
 			}
 			rel = filepath.ToSlash(rel)
-			if !strings.HasSuffix(rel, "_test.go") {
-				problems, err := TestPortsDeclarationProblems(rel, src)
+			for _, check := range []func(string, []byte) ([]string, error){TestDoubleImportProblems, HTTPTestKitImportProblems} {
+				problems, err := check(rel, src)
 				if err != nil {
 					return err
 				}
@@ -91,25 +100,11 @@ func TestOnlyListedFilesBuildModulesFromPorts(t *testing.T) {
 					t.Error(p)
 				}
 			}
-			problems, err := TestDoubleImportProblems(rel, src)
-			if err != nil {
-				return err
-			}
-			for _, p := range problems {
-				t.Error(p)
-			}
-			uses, err := UsesTestPorts(rel, src)
-			if uses {
-				users = append(users, rel)
-			}
-			return err
+			return nil
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-	}
-	for _, p := range CheckTestPortsUsers(users, TestPortsUsers) {
-		t.Error(p)
 	}
 }
 

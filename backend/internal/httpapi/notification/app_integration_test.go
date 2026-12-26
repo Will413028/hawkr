@@ -13,7 +13,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -21,30 +21,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1/notificationv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
-	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
-
-type aliveAccounts struct{}
-
-func (aliveAccounts) Account(context.Context, int64) (identity.Account, error) {
-	return identity.Account{}, nil
-}
-
-func (aliveAccounts) ShareLockAccount(context.Context, int64) (bool, error) { return false, nil }
-
-func (aliveAccounts) SetPreferredLocale(context.Context, int64, uitext.Locale) (bool, error) {
-	return false, nil
-}
 
 type fakeStores struct{ stores map[int64]int64 }
 
@@ -74,10 +60,11 @@ type stack struct {
 
 func setup(t *testing.T) *stack {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "notification", Dir: notification.Migrations()}))
+	d := pg.NewDB(t, httpapitest.Migrations()...)
 	s := &stack{db: d, now: epoch}
 	log := slog.New(slog.DiscardHandler)
-	m := notification.NewWithPorts(notification.Ports{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Identity: aliveAccounts{}, Validity: noVouchers{}, Now: func() time.Time { return s.now }, NewID: uuid.NewV7, Logger: log})
+	s.exec(t, `INSERT INTO identity.accounts (id) OVERRIDING SYSTEM VALUE SELECT generate_series(1, 100)`)
+	m := httpapitest.New(t, d, events.NewBus(), httpapitest.Options{Now: func() time.Time { return s.now }, Logger: log}).Notification
 	images, err := rpc.NewImages("https://media.example.com")
 	if err != nil {
 		t.Fatal(err)

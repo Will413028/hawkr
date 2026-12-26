@@ -1,0 +1,76 @@
+{
+ "mutants": [
+  {
+   "id": "module-types-skip-integration-tag",
+   "stack": "go",
+   "file": "backend/internal/arch/testentries.go",
+   "old": "[]bool{false, true}",
+   "new": "[]bool{false}",
+   "test": "internal/arch ^TestModuleDependencyTypesAreCheckedUnderTheIntegrationTag$",
+   "why": "integration 標籤下的模組建構入口不受型別清單約束"
+  },
+  {
+   "id": "module-load-drops-tags",
+   "stack": "go",
+   "file": "backend/internal/arch/deptypes.go",
+   "old": "tags = integrationTag",
+   "new": "tags = \"\"",
+   "test": "internal/arch ^TestModuleDependencyTypesAreCheckedUnderTheIntegrationTag$",
+   "why": "載入模組時忽略 build 標籤"
+  },
+  {
+   "id": "testkit-load-without-tag",
+   "stack": "go",
+   "file": "backend/internal/arch/testentries.go",
+   "old": "\"go\", \"list\", \"-tags\", integrationTag, ",
+   "new": "\"go\", \"list\", \"-tags\", \"\", ",
+   "test": "internal/arch ^TestTestKitsCannotBuildModulesFromInterfaces$",
+   "why": "測試工具套件只看沒有標籤的檔"
+  },
+  {
+   "id": "construction-entry-result-ignored",
+   "stack": "go",
+   "file": "backend/internal/arch/testentries.go",
+   "old": "if w.isModuleObjectResult(v.Type()) {",
+   "new": "if w.isModuleObjectResult(v.Type()) && len(name) == 0 {",
+   "test": "internal/arch ^TestTestKitsCannotBuildModulesFromInterfaces$",
+   "why": "回傳模組物件的函式不被視為建構入口"
+  },
+  {
+   "id": "construction-entry-var-skipped",
+   "stack": "go",
+   "file": "backend/internal/arch/testentries.go",
+   "old": "if _, isType := obj.(*types.TypeName); isType {",
+   "new": "if _, isFunc := obj.(*types.Func); !isFunc {",
+   "test": "internal/arch ^TestTestKitsCannotBuildModulesFromInterfaces$",
+   "why": "用函式變數匯出的建構入口放行"
+  },
+  {
+   "id": "test-double-exemption-covers-every-type",
+   "stack": "go",
+   "file": "backend/internal/arch/testentries.go",
+   "old": "isTestDouble(n.Obj().Pkg().Path())",
+   "new": "len(n.Obj().Pkg().Path()) > 0",
+   "test": "internal/arch ^TestTestKitsCannotBuildModulesFromInterfaces$",
+   "why": "任何具名參數型別都當成外部替身放行"
+  },
+  {
+   "id": "http-kit-open-to-production",
+   "stack": "go",
+   "file": "backend/internal/arch/testentries.go",
+   "old": "strings.HasSuffix(filename, \"_test.go\") && (",
+   "new": "(strings.HasSuffix(filename, \"_test.go\") || len(filename) > 0) && (",
+   "test": "internal/arch ^TestHTTPTestKitIsImportedOnlyByHTTPAndLegacyTests$",
+   "why": "正式程式可以 import HTTP 測試組裝套件"
+  },
+  {
+   "id": "http-kit-open-to-every-layer",
+   "stack": "go",
+   "file": "backend/internal/arch/testentries.go",
+   "old": "strings.HasPrefix(filename, \"internal/legacy/\")",
+   "new": "strings.HasPrefix(filename, \"internal/\")",
+   "test": "internal/arch ^TestHTTPTestKitIsImportedOnlyByHTTPAndLegacyTests$",
+   "why": "HTTP 與 legacy 以外的測試可以 import"
+  }
+ ]
+}

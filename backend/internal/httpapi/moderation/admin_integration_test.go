@@ -13,7 +13,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 
 	"connectrpc.com/connect"
 
@@ -26,23 +26,19 @@ import (
 	appconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1/moderationv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	catalogmod "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
-	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
-	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -50,51 +46,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
-	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
-
-type noOrders struct{}
-
-func (noOrders) HasUnsettledOrders(context.Context, int64, int64) (bool, error) {
-	return false, nil
-}
-
-func (noOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
-	return nil, nil
-}
-
-func (noOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
-	return nil
-}
-
-type noProducts struct{}
-
-func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
-	return nil, nil
-}
-
-type noRegistry struct{}
-
-func (noRegistry) Lookup(context.Context, string) (gcis.Registration, bool, error) {
-	return gcis.Registration{}, false, nil
-}
 
 type noDashboardOrders struct{}
 
@@ -109,6 +72,7 @@ func (noDashboardOrders) StatusCounts(context.Context, int64) (httpseller.OrderS
 type adminStack struct {
 	db              *db.DB
 	now             *time.Time
+	uploads         *httpapitest.Uploads
 	identity        *identity.Module
 	buyers          *buyer.Module
 	social          *social.Module
@@ -134,22 +98,7 @@ func bearer(token string) connect.ClientOption {
 
 func startAdminStack(t *testing.T) *adminStack {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
-		migrate.Module{Name: "identity", Dir: identity.Migrations()},
-		sellerfixture.MediaMigration(),
-		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
-		migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: "payment", Dir: payment.Migrations()},
-		migrate.Module{Name: "offboarding", Dir: offboarding.Migrations()},
-		migrate.Module{Name: "delegation", Dir: delegation.Migrations()},
-		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
-		migrate.Module{Name: "social", Dir: social.Migrations()},
-		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
-		migrate.Module{Name: "moderation", Dir: moderation.Migrations()},
-	))
-	queue, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		t.Fatal(err)
-	}
+	d := pg.NewDB(t, httpapitest.Migrations()...)
 	dev, err := identity.NewDevAuth(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -158,39 +107,19 @@ func startAdminStack(t *testing.T) *adminStack {
 	bus := events.NewBus()
 	now := time.Now().UTC()
 	clock := func() time.Time { return now }
-	id := identity.New(identity.Deps{DB: d, Events: bus, Providers: identity.Providers{Admin: dev.Admins()}, Now: clock, Logger: log})
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: log})
+	stack := httpapitest.New(t, d, bus, httpapitest.Options{Now: clock, Logger: log, Providers: identity.Providers{Admin: dev.Admins()}})
+	id, buyers, sellers, socialModule, mod := stack.Identity, stack.Buyer, stack.Seller, stack.Social, stack.Moderation
 	events.Subscribe(bus, buyers.OnAccountCreated)
-	fakeMedia := mediatest.NewFake()
-	sellers := sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: id, KYCMAC: sealtest.MAC(t), ProductStores: noProducts{}, Now: clock, Logger: log, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Now: clock, Logger: log}, queue)}, sellerfixture.SellerFakes{Jobs: queue, Media: fakeMedia, Registry: noRegistry{}})
-	deletion := offboarding.NewWithPorts(offboarding.Ports{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noOrders{}, Ordering: noOrders{}, Events: bus, Jobs: queue, Now: clock, Logger: log})
-	delegationDeps := delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: seller.NewReader(d, clock), Now: clock, Logger: log}
-	reader := seller.NewReader(d, clock)
-	socialPorts := social.PortsOf(social.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: clock, Logger: log})
-	socialPorts.Parties = partyfixture.DB(d)
-	socialPorts.Media = ownerMedia{}
-	socialPorts.Fingerprints = fakeMedia
-	socialPorts.Jobs = queue
-	socialPorts.Buyers = buyers
-	socialPorts.Stores = reader
-	socialPorts.StoreBlocks = sellers
-	socialModule := social.NewWithPorts(socialPorts)
-	delegationDeps.Social = socialModule
 	events.Subscribe(bus, socialModule.OnMeasureCreated)
 	events.Subscribe(bus, socialModule.OnMeasureRevoked)
-	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: id, Seller: sellers, Logger: log})
-	mod := moderation.NewWithPorts(moderation.Ports{
-		Parties: partyfixture.DB(d),
-		Jobs:    jobsfixture.Discard{}, DB: d, Events: bus, Social: socialModule, Review: &review.Module{}, IM: &im.Module{}, Seller: sellers, Buyer: buyers, Suspension: suspension,
-		NewID: uuid.NewV7, Now: clock, Logger: log,
-	})
+	reader := seller.NewReader(d, clock)
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)
 	}
 	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
-		Ready: d.Ping, Identity: id, Seller: sellers, Social: socialModule, Buyer: buyers, Images: images, Logger: log, Deletion: deletion,
-		Delegation: delegation.New(delegationDeps), Stats: ch.Stats(t), WebOrigin: ch.WebOrigin(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute,
+		Ready: d.Ping, Identity: id, Seller: sellers, Social: socialModule, Buyer: buyers, Images: images, Logger: log, Deletion: stack.Offboarding,
+		Delegation: stack.Delegation, Stats: ch.Stats(t), WebOrigin: ch.WebOrigin(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute,
 		Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: mod, Notification: &notification.Module{},
 		BuyerPorts: httpbuyer.Ports{Stores: sellers},
 	})
@@ -218,7 +147,7 @@ func startAdminStack(t *testing.T) *adminStack {
 	}
 	hc := srv.Client()
 	return &adminStack{
-		db: d, now: &now, identity: id, buyers: buyers, social: socialModule, sellers: reader, sellerMod: sellers, moderation: mod,
+		db: d, uploads: httpapitest.NewUploads(d, stack.Media), now: &now, identity: id, buyers: buyers, social: socialModule, sellers: reader, sellerMod: sellers, moderation: mod,
 		customerAccount: customerAccount, app: appconnect.NewModerationAppServiceClient(hc, srv.URL, bearer(customerToken)),
 		admin:    moderationv1alpha1connect.NewModerationAdminServiceClient(hc, srv.URL, bearer(ownerToken)),
 		noRole:   moderationv1alpha1connect.NewModerationAdminServiceClient(hc, srv.URL, bearer(noRoleToken)),
@@ -274,7 +203,8 @@ func (s *adminStack) world(t *testing.T) world {
 		t.Fatal(err)
 	}
 	post := func(body string) social.Post {
-		p, err := s.social.CreatePost(ctx, st, social.CreatePostInput{Body: body, ImageToken: uuid.NewV7().String(), Publish: true}, nil)
+		image := s.uploads.Public(t, media.Uploader{ID: accountID}, body)
+		p, err := s.social.CreatePost(ctx, st, social.CreatePostInput{Body: body, ImageToken: image.Token, Publish: true}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -456,16 +386,4 @@ func TestDecideCaseClosesAndRejectsStaleEtags(t *testing.T) {
 		_, err = s.admin.DecideCase(ctx, connect.NewRequest(&adminpb.DecideCaseRequest{Id: w.postOpen, Etag: e, Decision: adminpb.CaseDecision_CASE_DECISION_NO_VIOLATION}))
 		wantCode(t, "已結案再決定", err, connect.CodeAborted)
 	}
-}
-
-type ownerMedia struct{}
-
-func (ownerMedia) Confirm(_ context.Context, _ media.Uploader, token string, _ media.Visibility) (media.ConfirmedAsset, error) {
-	return media.ConfirmedAsset{ID: uuid.NewV7(), ObjectKey: "post/" + token + ".jpg", Visibility: media.VisibilityPublic}, nil
-}
-
-func (ownerMedia) MarkDeleted(context.Context, []uuid.UUID) error { return nil }
-
-func (ownerMedia) CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error) {
-	return uuid.NewV7(), nil
 }

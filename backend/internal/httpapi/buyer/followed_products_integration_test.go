@@ -16,9 +16,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/blocks"
 	httpbuyer "github.com/Will413028/hawkr/backend/internal/httpapi/buyer"
 	httpcatalog "github.com/Will413028/hawkr/backend/internal/httpapi/catalog"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/catalog/catalogtest"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -59,20 +59,20 @@ type nothing struct {
 func TestListFollowedStoreProductsReturnsOnlyFollowedStoresProducts(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	w := catalogtest.New(t, pg)
+	w := httpapitest.NewCatalogWorld(t, pg.NewDB(t, httpapitest.Migrations()...))
 	followed, followedAcct := w.Store()
 	suspended, suspendedAcct := w.Store()
 	other, otherAcct := w.Store()
 	mine := []uuid.UUID{
-		w.Active(followed, followedAcct, w.Input("追蹤店 1", 2)).ID,
-		w.Active(followed, followedAcct, w.Input("追蹤店 2", 2)).ID,
-		w.Active(followed, followedAcct, w.Input("追蹤店 3", 2)).ID,
+		w.Active(followed, followedAcct, w.Input(followedAcct, "追蹤店 1", 2)).ID,
+		w.Active(followed, followedAcct, w.Input(followedAcct, "追蹤店 2", 2)).ID,
+		w.Active(followed, followedAcct, w.Input(followedAcct, "追蹤店 3", 2)).ID,
 	}
-	w.Create(followed, followedAcct, w.Input("追蹤店的草稿", 2))
-	archived := w.Active(followed, followedAcct, w.Input("追蹤店的下架品", 2))
+	w.Create(followed, followedAcct, w.Input(followedAcct, "追蹤店的草稿", 2))
+	archived := w.Active(followed, followedAcct, w.Input(followedAcct, "追蹤店的下架品", 2))
 	w.SetStatus(followed, archived.ID, "ARCHIVED")
-	hiddenProduct := w.Active(suspended, suspendedAcct, w.Input("停權店的商品", 2))
-	notFollowed := w.Active(other, otherAcct, w.Input("沒追蹤的店", 2))
+	hiddenProduct := w.Active(suspended, suspendedAcct, w.Input(suspendedAcct, "停權店的商品", 2))
+	notFollowed := w.Active(other, otherAcct, w.Input(otherAcct, "沒追蹤的店", 2))
 	w.SetExposable(suspended, false)
 
 	w.Exec(`ALTER TABLE buyer.buyers ALTER COLUMN buyer_id RESTART WITH 5000`)

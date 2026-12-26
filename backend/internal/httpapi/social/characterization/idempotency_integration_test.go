@@ -19,10 +19,12 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type delegatedPostSession struct {
+	by     media.Uploader
 	id     uuid.UUID
 	client socialv1alpha1connect.SocialAppServiceClient
 }
@@ -74,7 +76,7 @@ func (m *monolith) delegatePostsWith(t *testing.T, key string, store int64, caps
 			return next(ctx, req)
 		}
 	})
-	return delegatedPostSession{id: id, client: socialv1alpha1connect.NewSocialAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(header))}
+	return delegatedPostSession{id: id, by: media.Uploader{ID: admin, Admin: true, Store: store}, client: socialv1alpha1connect.NewSocialAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(header))}
 }
 
 func (m *monolith) count(t *testing.T, query string, args ...any) int {
@@ -125,7 +127,7 @@ func TestDelegatedPostRetryReturnsTheFirstResponse(t *testing.T) {
 	s := m.delegatePosts(t, "post-idem", store)
 
 	rid := uuid.NewV4().String()
-	req := &pb.CreatePostRequest{RequestId: rid, Body: "代行重送 " + rid, ImageStagedToken: image()}
+	req := &pb.CreatePostRequest{RequestId: rid, Body: "代行重送 " + rid, ImageStagedToken: m.uploads.Public(t, s.by, image()).Token}
 	first, err := s.client.CreatePost(ctx, connect.NewRequest(req))
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +164,7 @@ func TestDelegatedCreateWithPublishAuditsBothActionsOnceAndAReplayAddsNone(t *te
 	s := m.delegatePostsWith(t, "post-create-publish", store, delegation.CapabilityPostsRead, delegation.CapabilityPostsWrite, delegation.CapabilityPostsPublish)
 
 	rid := uuid.NewV4().String()
-	req := &pb.CreatePostRequest{RequestId: rid, Body: "代行建立並發布 " + rid, ImageStagedToken: image(), Release: &pb.CreatePostRequest_PublishNow{PublishNow: &pb.PublishNow{}}}
+	req := &pb.CreatePostRequest{RequestId: rid, Body: "代行建立並發布 " + rid, ImageStagedToken: m.uploads.Public(t, s.by, image()).Token, Release: &pb.CreatePostRequest_PublishNow{PublishNow: &pb.PublishNow{}}}
 	first, err := s.client.CreatePost(ctx, connect.NewRequest(req))
 	if err != nil {
 		t.Fatal(err)
@@ -215,7 +217,7 @@ func TestDelegatedCreateWithAPublishTimeReplaysToOnePostAndOneSchedule(t *testin
 
 	rid := uuid.NewV4().String()
 	at := timestamppb.New(time.Now().Add(24 * time.Hour).Truncate(time.Second))
-	req := &pb.CreatePostRequest{RequestId: rid, Body: "代行建立並排程 " + rid, ImageStagedToken: image(), Release: &pb.CreatePostRequest_PublishTime{PublishTime: at}}
+	req := &pb.CreatePostRequest{RequestId: rid, Body: "代行建立並排程 " + rid, ImageStagedToken: m.uploads.Public(t, s.by, image()).Token, Release: &pb.CreatePostRequest_PublishTime{PublishTime: at}}
 	first, err := s.client.CreatePost(ctx, connect.NewRequest(req))
 	if err != nil {
 		t.Fatal(err)

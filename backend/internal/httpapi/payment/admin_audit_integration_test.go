@@ -14,7 +14,6 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect"
-	"github.com/riverqueue/river"
 	"google.golang.org/genproto/googleapis/type/date"
 	"google.golang.org/genproto/googleapis/type/money"
 
@@ -22,41 +21,28 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1/paymentv1alpha1connect"
 	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
-	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-type discardQueue struct{}
-
-func (discardQueue) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
-
 func TestEveryAuditedPaymentProcedureWritesOneRecordForTheCaller(t *testing.T) {
 	t.Parallel()
-	d := pg.NewDB(t, testdb.Migrations(
-		migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()},
-		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
-		migrate.Module{Name: "payment", Dir: payment.Migrations()},
-		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
-	))
+	d := pg.NewDB(t, httpapitest.Migrations()...)
 	now := time.Date(2026, 11, 14, 4, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
 	log := slog.New(slog.DiscardHandler)
-	audit := adminaudit.New(d, clock)
-	owners := identity.New(identity.Deps{DB: d, Events: events.NewBus(), Now: clock, Logger: log})
-	m := sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Events: events.NewBus(), Inbox: inbox.New(inbox.Deps{DB: d, Jobs: discardQueue{}, Now: clock, Logger: log}), Audit: audit, Provider: paymenttest.Provider(paymenttest.NewFake()), Identity: owners, Now: clock, Logger: log, Charge: paymenttest.ChargeProvider(paymenttest.NewChargeFake())}, discardQueue{})
+	stack := httpapitest.New(t, d, events.NewBus(), httpapitest.Options{Now: clock, Logger: log, Payments: paymenttest.Provider(paymenttest.NewFake()), Charges: paymenttest.ChargeProvider(paymenttest.NewChargeFake())})
+	audit, m := stack.Audit, stack.Payment
 	path, handler := paymentv1alpha1connect.NewPaymentAdminServiceHandler(NewAdmin(m))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -254,16 +240,11 @@ VALUES ($1, $2, $3, $4, $5, $6, $4, $4)`, attemptID, refundID, "re_"+attemptID.S
 
 func TestAnomalyOnlyListsEveryRefundAPersonMustHandle(t *testing.T) {
 	t.Parallel()
-	d := pg.NewDB(t, testdb.Migrations(
-		migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()},
-		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
-		migrate.Module{Name: "payment", Dir: payment.Migrations()},
-		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
-	))
+	d := pg.NewDB(t, httpapitest.Migrations()...)
 	now := time.Date(2026, 11, 14, 4, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
 	log := slog.New(slog.DiscardHandler)
-	m := sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Events: events.NewBus(), Inbox: inbox.New(inbox.Deps{DB: d, Jobs: discardQueue{}, Now: clock, Logger: log}), Audit: adminaudit.New(d, clock), Provider: paymenttest.Provider(paymenttest.NewFake()), Identity: identity.New(identity.Deps{DB: d, Events: events.NewBus(), Now: clock, Logger: log}), Now: clock, Logger: log, Charge: paymenttest.ChargeProvider(paymenttest.NewChargeFake())}, discardQueue{})
+	m := httpapitest.New(t, d, events.NewBus(), httpapitest.Options{Now: clock, Logger: log, Payments: paymenttest.Provider(paymenttest.NewFake()), Charges: paymenttest.ChargeProvider(paymenttest.NewChargeFake())}).Payment
 	ctx := context.Background()
 	exec := func(sql string, args ...any) {
 		t.Helper()

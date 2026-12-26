@@ -12,6 +12,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 
@@ -22,6 +23,7 @@ import (
 	adminsellerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 )
@@ -47,7 +49,7 @@ func (f *adminFixture) submittedCompanyKYC(t *testing.T, name, taxID string) (in
 	ctx := context.Background()
 	draft, err := f.module.SaveKYCDraft(ctx, seller.KYCDraftInput{
 		AccountID: accountID, SellerType: ptr(seller.KYCCompany), ProductType: ptr("蔬果"), CompanyName: ptr(name + "有限公司"), TaxID: ptr(taxID),
-		CompanyDocuments: &[]seller.KYCDocumentRef{{StagedToken: "doc0-" + name}, {StagedToken: "doc1-" + name}},
+		CompanyDocuments: &[]seller.KYCDocumentRef{{StagedToken: f.companyDocument(t, accountID, 0, name).Token}, {StagedToken: f.companyDocument(t, accountID, 1, name).Token}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -56,10 +58,24 @@ func (f *adminFixture) submittedCompanyKYC(t *testing.T, name, taxID string) (in
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, d := range submitted.Documents {
-		f.media.put(uuid.MustParse(d.AssetID), []byte("%PDF-1.4 doc"+strconv.Itoa(d.Position)+"-bytes"))
-	}
 	return accountID, s, submitted
+}
+
+func (f *adminFixture) companyDocument(t *testing.T, accountID int64, position int, name string) httpapitest.Upload {
+	t.Helper()
+	p := strconv.Itoa(position)
+	staged := f.uploads.Secure(t, media.Uploader{ID: accountID}, "doc"+p+"-"+name, []byte("%PDF-1.4 doc"+p+"-bytes"))
+	f.documents["doc"+p+"-"+name] = staged
+	return staged
+}
+
+func (f *adminFixture) uploaded(t *testing.T, name string) httpapitest.Upload {
+	t.Helper()
+	staged, ok := f.documents[name]
+	if !ok {
+		t.Fatalf("沒有暫存過 %s", name)
+	}
+	return staged
 }
 
 func (f *adminFixture) getKYC(t *testing.T, id string) *adminsellerpb.KYCApplication {
@@ -140,7 +156,7 @@ func TestAdminReviewsKYCOverConnect(t *testing.T) {
 		t.Fatalf("company application=%s", raw)
 	}
 	for i, d := range gotB.GetDocuments() {
-		if d.GetViewUri() != "/api/files/admin/seller/kyc_applications/"+appB.ID.String()+"/documents/"+strconv.Itoa(i) || d.GetAssetId() != assetFor("doc"+strconv.Itoa(i)+"-乙店").String() ||
+		if d.GetViewUri() != "/api/files/admin/seller/kyc_applications/"+appB.ID.String()+"/documents/"+strconv.Itoa(i) || d.GetAssetId() != f.uploaded(t, "doc"+strconv.Itoa(i)+"-乙店").AssetID.String() ||
 			d.GetField() != pb.KYCField_KYC_FIELD_BUSINESS_COMPANY_DOCUMENTS || int(d.GetPosition()) != i {
 			t.Fatalf("document=%+v", d)
 		}
@@ -330,14 +346,14 @@ func TestKYCDocumentsNeedTheKYCReadPermissionAndEveryReadIsRecorded(t *testing.T
 	}
 	ac := listed.Msg.GetDocumentAccesses()
 	if len(ac) != 2 || listed.Msg.GetNextPageToken() == "" || ac[0].GetAdminId() != sid(f.adminID) || ac[0].GetPosition() != 0 ||
-		ac[0].GetField() != pb.KYCField_KYC_FIELD_BUSINESS_COMPANY_DOCUMENTS || ac[0].GetAccessTime() == nil || ac[0].GetAssetId() != assetFor("doc0-甲店").String() {
+		ac[0].GetField() != pb.KYCField_KYC_FIELD_BUSINESS_COMPANY_DOCUMENTS || ac[0].GetAccessTime() == nil || ac[0].GetAssetId() != f.uploaded(t, "doc0-甲店").AssetID.String() {
 		t.Fatalf("accesses=%+v token=%q", ac, listed.Msg.GetNextPageToken())
 	}
 	_, err = f.admin.ListKYCDocumentAccesses(ctx, connect.NewRequest(&adminsellerpb.ListKYCDocumentAccessesRequest{Id: "0197d1a2-0000-7000-8000-000000000000"}))
 	wantCode(t, err, connect.CodeNotFound, "")
 	var recordedAsset string
 	f.scan(t, &recordedAsset, "SELECT asset_id FROM seller.kyc_document_accesses WHERE position = 1 LIMIT 1")
-	if recordedAsset != assetFor("doc1-甲店").String() {
+	if recordedAsset != f.uploaded(t, "doc1-甲店").AssetID.String() {
 		t.Fatalf("讀取紀錄記實際送出的 asset_id：%q", recordedAsset)
 	}
 	if view := f.getKYC(t, app.ID.String()); strings.Contains(protoText(t, view), "accessTime") {
@@ -479,10 +495,10 @@ func TestAdminKYCRegistrationCheckOverConnect(t *testing.T) {
 		app.GetPendingRegistrationCheck().GetDeadlineTime() == nil || !app.GetPendingRegistrationCheck().GetDeadlineTime().AsTime().After(app.GetPendingRegistrationCheck().GetRequestTime().AsTime()) {
 		t.Fatalf("查詢中：etag=%q check=%+v pending=%+v", app.GetEtag(), app.GetRegistrationCheck(), app.GetPendingRegistrationCheck())
 	}
-	f.registry.reply(gcis.Registration{
+	f.registry.Found(gcis.Registration{
 		TaxID: "33330333", Name: "範例小農有限公司", Address: "臺北市中正區中山路２號", SetupDate: time.Date(2015, 3, 4, 0, 0, 0, 0, time.UTC),
 		Source: gcis.SourceCompany, OrganizationType: "有限公司", StatusText: "核准設立",
-	}, true, nil)
+	})
 	if err := f.module.RunKYCRegistryCheck(ctx, checkIDs()[0], false); err != nil {
 		t.Fatal(err)
 	}
@@ -502,7 +518,7 @@ func TestAdminKYCRegistrationCheckOverConnect(t *testing.T) {
 	if len(ids) != 3 {
 		t.Fatalf("checks=%v", ids)
 	}
-	f.registry.reply(gcis.Registration{}, false, nil)
+	f.registry.NotFound()
 	if err := f.module.RunKYCRegistryCheck(ctx, ids[2], false); err != nil {
 		t.Fatal(err)
 	}

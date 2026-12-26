@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"go/ast"
-	"go/build/constraint"
 	"go/importer"
 	"go/parser"
 	"go/token"
@@ -23,10 +22,8 @@ import (
 )
 
 const (
-	modulesPath        = ModulePath + "/internal/modules/"
-	platformPath       = ModulePath + "/internal/platform/"
-	testPortsFunc      = "NewWithPorts"
-	testPortsBuildExpr = "integration"
+	modulesPath  = ModulePath + "/internal/modules/"
+	platformPath = ModulePath + "/internal/platform/"
 )
 
 type TypePosition int
@@ -92,28 +89,6 @@ var DependencyTypeExceptions = []DependencyException{
 }
 
 var PlatformModules = []string{"preservation", "contentmatch", "fcm", "resend", "llm"}
-
-var TestPortsUsers = []string{
-	"internal/httpapi/assistant/app_integration_test.go",
-	"internal/httpapi/buyer/buyer_integration_test.go",
-	"internal/httpapi/buyerprocurement/e2e_integration_test.go",
-	"internal/httpapi/cart/characterization/monolith_integration_test.go",
-	"internal/httpapi/catalog/catalogtest/catalogtest.go",
-	"internal/httpapi/catalog/characterization/monolith_integration_test.go",
-	"internal/httpapi/content/content_integration_test.go",
-	"internal/httpapi/coupon/characterization/monolith_integration_test.go",
-	"internal/httpapi/delegation/admin_integration_test.go",
-	"internal/httpapi/discovery/home_integration_test.go",
-	"internal/httpapi/identity/identity_integration_test.go",
-	"internal/httpapi/identity/weblogin_integration_test.go",
-	"internal/httpapi/moderation/admin_integration_test.go",
-	"internal/httpapi/notification/admin_integration_test.go",
-	"internal/httpapi/notification/app_integration_test.go",
-	"internal/httpapi/ordering/characterization/monolith_integration_test.go",
-	"internal/httpapi/seller/admin_integration_test.go",
-	"internal/httpapi/social/characterization/monolith_integration_test.go",
-	"internal/testkit/sellerfixture/ports.go",
-}
 
 var AppForbiddenImports = []string{"reflect", "unsafe"}
 
@@ -636,8 +611,12 @@ func decodeList(root string, cmd *exec.Cmd) ([]listedPackage, error) {
 	}
 }
 
-func LoadModuleRoots(ctx context.Context, root string, modules []string) (map[string]*types.Package, error) {
-	listed, err := decodeList(root, exec.CommandContext(ctx, "go", "list", "-export", "-deps", "-json=ImportPath,Export", "./internal/modules/..."))
+func LoadModuleRoots(ctx context.Context, root string, modules []string, integration bool) (map[string]*types.Package, error) {
+	tags := ""
+	if integration {
+		tags = integrationTag
+	}
+	listed, err := decodeList(root, exec.CommandContext(ctx, "go", "list", "-tags", tags, "-export", "-deps", "-json=ImportPath,Export", "./internal/modules/..."))
 	if err != nil {
 		return nil, err
 	}
@@ -899,91 +878,6 @@ func CheckUnusedEdges(deps map[string][]string, imports, views map[string]map[st
 			if !imports[from][to] && !views[from][to] {
 				problems = append(problems, fmt.Sprintf("依賴表的 %s → %s 沒有正式程式的 import 或 pub_* 查詢在用，從 internal/arch/modules.go 移除", from, to))
 			}
-		}
-	}
-	return problems
-}
-
-func TestPortsDeclarationProblems(filename string, src []byte) ([]string, error) {
-	f, err := parser.ParseFile(token.NewFileSet(), filename, src, parser.ParseComments)
-	if err != nil {
-		return nil, err
-	}
-	declares := false
-	for _, d := range f.Decls {
-		if fn, ok := d.(*ast.FuncDecl); ok && fn.Recv == nil && fn.Name.Name == testPortsFunc {
-			declares = true
-		}
-	}
-	if !declares {
-		return nil, nil
-	}
-	for _, group := range f.Comments {
-		for _, c := range group.List {
-			if c.Pos() < f.Package && constraint.IsGoBuild(c.Text) {
-				expr, err := constraint.Parse(c.Text)
-				if err != nil {
-					return nil, err
-				}
-				if expr.String() == testPortsBuildExpr {
-					return nil, nil
-				}
-			}
-		}
-	}
-	return []string{fmt.Sprintf("%s：%s 只能在 //go:build %s 下編譯", filename, testPortsFunc, testPortsBuildExpr)}, nil
-}
-
-func UsesTestPorts(filename string, src []byte) (bool, error) {
-	f, err := parser.ParseFile(token.NewFileSet(), filename, src, 0)
-	if err != nil {
-		return false, err
-	}
-	modules := map[string]bool{}
-	for _, imp := range f.Imports {
-		path, err := strconv.Unquote(imp.Path.Value)
-		if err != nil {
-			return false, err
-		}
-		if m := moduleOfImport(path); m != "" && path == modulesPath+m {
-			if imp.Name != nil {
-				m = imp.Name.Name
-			}
-			modules[m] = true
-		}
-	}
-	own := strings.HasPrefix(filename, "internal/modules/")
-	found := false
-	declared := map[*ast.Ident]bool{}
-	ast.Inspect(f, func(n ast.Node) bool {
-		switch x := n.(type) {
-		case *ast.FuncDecl:
-			declared[x.Name] = true
-		case *ast.SelectorExpr:
-			if id, ok := x.X.(*ast.Ident); ok && x.Sel.Name == testPortsFunc && modules[id.Name] {
-				found = true
-			}
-			declared[x.Sel] = true
-		case *ast.Ident:
-			if own && x.Name == testPortsFunc && !declared[x] {
-				found = true
-			}
-		}
-		return true
-	})
-	return found, nil
-}
-
-func CheckTestPortsUsers(found, listed []string) []string {
-	var problems []string
-	for _, f := range found {
-		if !slices.Contains(listed, f) {
-			problems = append(problems, fmt.Sprintf("%s 用了 %s 但沒列在 TestPortsUsers：改用真的模組，確實需要替身才列入", f, testPortsFunc))
-		}
-	}
-	for _, f := range listed {
-		if !slices.Contains(found, f) {
-			problems = append(problems, fmt.Sprintf("TestPortsUsers 的 %s 已經沒用 %s，移除", f, testPortsFunc))
 		}
 	}
 	return problems

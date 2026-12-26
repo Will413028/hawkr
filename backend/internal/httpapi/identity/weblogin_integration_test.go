@@ -22,9 +22,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"uuid"
-
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 
@@ -36,16 +33,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	httpidentity "github.com/Will413028/hawkr/backend/internal/httpapi/identity"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gatewayproxy"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	catalogmod "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
-	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
@@ -65,8 +61,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
 const (
@@ -247,11 +241,7 @@ type webFixture struct {
 
 func setupWeb(t *testing.T) *webFixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
-		migrate.Module{Name: "identity", Dir: identity.Migrations()},
-		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
-		migrate.Module{Name: "delegation", Dir: delegation.Migrations()},
-	))
+	d := pg.NewDB(t, httpapitest.Migrations()...)
 	dev, err := identity.NewDevAuth(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -259,12 +249,10 @@ func setupWeb(t *testing.T) *webFixture {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	bus := events.NewBus()
 	clock := &testClock{t: time.Now()}
-	m := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Providers: identity.Providers{Admin: dev.Admins()}, Now: clock.Now, Logger: log})
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
+	stack := httpapitest.New(t, d, bus, httpapitest.Options{Providers: identity.Providers{Admin: dev.Admins()}, IdentityNow: clock.Now, Logger: log})
+	m, buyers := stack.Identity, stack.Buyer
 	events.Subscribe(bus, buyers.OnAccountCreated)
-	delPorts := delegation.PortsOf(delegation.Deps{DB: d, Identity: m, Events: bus, NewID: uuid.NewV7, Now: time.Now, Logger: log})
-	delPorts.Seller, delPorts.Social = &seller.Module{}, noSchedules{}
-	del := delegation.NewWithPorts(delPorts)
+	del := stack.Delegation
 
 	f := &webFixture{clock: clock, db: d, m: m, idp: map[identity.Provider]*fakeIdP{}, gwSeen: make(chan http.Header, 8)}
 	var providers []httpidentity.WebProvider

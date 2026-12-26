@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -76,6 +77,11 @@ func (m *monolith) delegate(t *testing.T, key string, storeID string, caps ...de
 	}
 }
 
+func (m *monolith) delegateImage(t *testing.T, s delegatedSession) string {
+	t.Helper()
+	return m.uploads.Public(t, media.Uploader{ID: s.adminID, Admin: true, Store: s.storeID}, newImageName()).Token
+}
+
 func (m *monolith) asDelegate(sessionID uuid.UUID) connect.UnaryInterceptorFunc {
 	return func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
@@ -104,9 +110,9 @@ func (m *monolith) auditRows(t *testing.T, sessionID uuid.UUID, action, result s
 	return n
 }
 
-func delegatedInput(category, title string) *pb.ProductInput {
+func delegatedInput(category, title, image string) *pb.ProductInput {
 	return &pb.ProductInput{Title: title, CategoryId: category, Skus: []*pb.SkuInput{{Price: twd(300), InitialStock: 5}},
-		Gallery: []*pb.ImageInput{{Source: &pb.ImageInput_StagedToken{StagedToken: newImageToken()}}}}
+		Gallery: []*pb.ImageInput{{Source: &pb.ImageInput_StagedToken{StagedToken: image}}}}
 }
 
 func publish(t *testing.T, s delegatedSession, p *pb.SellerProduct) *pb.SellerProduct {
@@ -134,7 +140,7 @@ func TestDelegatedCallsToTheOwnerServiceWriteAuditRowsInTheSessionStore(t *testi
 	s := m.delegate(t, "audit", store, productCaps...)
 	category := m.leafCategory(t)
 
-	created, err := s.client.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, "代行建立")}))
+	created, err := s.client.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, "代行建立", m.delegateImage(t, s))}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +179,7 @@ func TestDelegatedDeleteWithoutTheDeleteCapabilityIsDeniedAndAudited(t *testing.
 	ctx := t.Context()
 	_, store := m.newCustomer(t, true)
 	s := m.delegate(t, "nodelete", store, productCaps...)
-	created, err := s.client.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(m.leafCategory(t), "不能刪")}))
+	created, err := s.client.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(m.leafCategory(t), "不能刪", m.delegateImage(t, s))}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +200,7 @@ func TestDelegatedSessionCannotReachAnotherStoresProduct(t *testing.T) {
 	ownerToken, _ := m.newCustomer(t, true)
 	_, target := m.newCustomer(t, true)
 	owner := catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(ownerToken)))
-	other, err := owner.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(m.leafCategory(t), "別家的")}))
+	other, err := owner.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(m.leafCategory(t), "別家的", m.image(t, ownerToken))}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +219,7 @@ func TestDelegatedBatchArchiveIsAtomic(t *testing.T) {
 	category := m.leafCategory(t)
 	var items []*pb.BatchArchiveItem
 	for _, title := range []string{"甲", "乙"} {
-		c, err := s.client.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, title)}))
+		c, err := s.client.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, title, m.delegateImage(t, s))}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -287,13 +293,13 @@ func TestAStoreOwnerBearerWithADelegationSessionIsRejected(t *testing.T) {
 	})
 	delegated := catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(token), header))
 	category := m.leafCategory(t)
-	_, err = delegated.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, "停權帳號帶代行標頭")}))
+	_, err = delegated.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, "停權帳號帶代行標頭", m.image(t, token))}))
 	wantCode(t, err, connect.CodePermissionDenied)
 	ownerToken, _ := m.newCustomer(t, true)
 	owner := catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(ownerToken), header))
-	_, err = owner.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, "店主帶代行標頭")}))
+	_, err = owner.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, "店主帶代行標頭", m.image(t, ownerToken))}))
 	wantCode(t, err, connect.CodePermissionDenied)
 	suspendedOnly := catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(token)))
-	_, err = suspendedOnly.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, "停權帳號自己寫")}))
+	_, err = suspendedOnly.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, "停權帳號自己寫", m.image(t, token))}))
 	wantCode(t, err, connect.CodePermissionDenied)
 }

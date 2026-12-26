@@ -18,6 +18,8 @@ import (
 
 	adminsellerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
@@ -161,6 +163,11 @@ func (f *adminFixture) dbCountProspects(t *testing.T) int64 {
 	return n
 }
 
+func (f *adminFixture) prospectImage(t *testing.T, name string) httpapitest.Upload {
+	t.Helper()
+	return f.uploads.Public(t, media.Uploader{ID: f.adminID, Admin: true}, name)
+}
+
 func TestUpdateProspectThroughTheWireWithImageUploads(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -175,12 +182,13 @@ func TestUpdateProspectThroughTheWireWithImageUploads(t *testing.T) {
 		return resp.Msg.GetProspect(), nil
 	}
 
-	logo := &adminsellerpb.ProspectImageUpload{StagedToken: "tok-logo", SourceUrl: "https://source.example.com/logo"}
+	logoUpload := f.prospectImage(t, "tok-logo")
+	logo := &adminsellerpb.ProspectImageUpload{StagedToken: logoUpload.Token, SourceUrl: "https://source.example.com/logo"}
 	withLogo, err := update(&adminsellerpb.Prospect{Id: a.GetId(), Etag: a.GetEtag(), DisplayName: "乙商行（新）", Region: "宜蘭", LogoUpload: logo, Category: "不採用"}, nil, "display_name", "logo_upload", "region")
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantLogo := "https://media.example.test/i/{preset}/public/tok-logo"
+	wantLogo := "https://media.example.test/i/{preset}/" + logoUpload.ObjectKey
 	if withLogo.GetLogoImage().GetUriTemplate() != wantLogo || withLogo.GetLogoSourceUrl() != "https://source.example.com/logo" || withLogo.GetCoverImage() != nil ||
 		withLogo.GetDisplayName() != "乙商行（新）" || withLogo.GetRegion() != "宜蘭" || withLogo.GetCategory() != "" || withLogo.GetEtag() == a.GetEtag() ||
 		withLogo.GetLogoUpload() != nil || len(withLogo.GetContacts()) != 1 {
@@ -197,7 +205,7 @@ func TestUpdateProspectThroughTheWireWithImageUploads(t *testing.T) {
 		t.Fatal("過期的修改不能寫入")
 	}
 
-	_, err = update(&adminsellerpb.Prospect{Id: a.GetId(), Etag: kept.GetEtag(), CoverUpload: &adminsellerpb.ProspectImageUpload{StagedToken: "tok-cover", SourceUrl: "http://insecure.example.com"}}, nil, "cover_upload")
+	_, err = update(&adminsellerpb.Prospect{Id: a.GetId(), Etag: kept.GetEtag(), CoverUpload: &adminsellerpb.ProspectImageUpload{StagedToken: f.prospectImage(t, "tok-cover").Token, SourceUrl: "http://insecure.example.com"}}, nil, "cover_upload")
 	if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "prospect.cover_upload.source_url" {
 		t.Fatalf("field=%q", field)
 	}
@@ -428,7 +436,7 @@ func TestProspectRequiredFieldsAreEnforced(t *testing.T) {
 			return &adminsellerpb.UpdateProspectRequest{
 				Prospect: &adminsellerpb.Prospect{
 					Id: existing.GetId(), Etag: existing.GetEtag(), Contacts: []*adminsellerpb.ProspectContact{email("x@example.com", true)},
-					LogoUpload: &adminsellerpb.ProspectImageUpload{StagedToken: "tok"},
+					LogoUpload: &adminsellerpb.ProspectImageUpload{StagedToken: f.prospectImage(t, "tok").Token},
 				},
 				UpdateMask: mask("contacts", "logo_upload"),
 			}
@@ -623,7 +631,7 @@ func TestUpdateProspectWildcardMaskThroughTheWire(t *testing.T) {
 		_, err := f.prospects.UpdateProspect(ctx, connect.NewRequest(&adminsellerpb.UpdateProspectRequest{Prospect: m, UpdateMask: mask("*")}))
 		return err
 	}
-	up := &adminsellerpb.ProspectImageUpload{StagedToken: "tok"}
+	up := &adminsellerpb.ProspectImageUpload{StagedToken: f.prospectImage(t, "tok").Token}
 	full := func() *adminsellerpb.Prospect {
 		return &adminsellerpb.Prospect{
 			Id: p.GetId(), Etag: p.GetEtag(), DisplayName: "丁商行（新）", VendorType: adminsellerpb.VendorType_VENDOR_TYPE_BUSINESS,

@@ -17,53 +17,23 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1alpha1/delegationv1alpha1connect"
 	dpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
-
-const testStore = int64(2685914682)
-
-type liveSeller struct{}
-
-func (liveSeller) Store(_ context.Context, id int64) (seller.Store, error) {
-	var st seller.Store
-	st.StoreID, st.AccountID, st.StoreName, st.Status, st.Sanctions = id, id+7, "Store", seller.Active, seller.NoSanctions()
-	st.Conditions = seller.Conditions{
-		Derived: true, Active: true, NotClosing: true, KYCApproved: true, TransfersActive: true,
-		StoreName: true, Logo: true, Address: true,
-	}
-	return st, nil
-}
-
-type noSchedules struct{ moddelegation.SocialSchedules }
-
-func (noSchedules) CancelScheduledBy(context.Context, social.ScheduleKind, []string, social.CancelReason) ([]uuid.UUID, error) {
-	return nil, nil
-}
-
-func (noSchedules) CancelDelegatedSchedulesOfStore(context.Context, int64, social.CancelReason) ([]uuid.UUID, error) {
-	return nil, nil
-}
-
-func (noSchedules) PendingSchedulerRefs(context.Context, social.ScheduleKind) ([]string, error) {
-	return nil, nil
-}
 
 type env struct {
 	d       *db.DB
@@ -71,6 +41,7 @@ type env struct {
 	h       *Admin
 	audit   *adminaudit.Log
 	adminID int64
+	store   int64
 	ctx     context.Context
 	now     time.Time
 }
@@ -78,23 +49,24 @@ type env struct {
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	e := &env{now: time.Date(2026, 12, 13, 3, 0, 0, 0, time.UTC)}
-	d := pg.NewDB(t, testdb.Migrations(
-		migrate.Module{Name: "identity", Dir: identity.Migrations()},
-		migrate.Module{Name: "adminaudit", Dir: adminaudit.Migrations()},
-		migrate.Module{Name: idempotency.Schema, Dir: idempotency.Migrations()},
-		migrate.Module{Name: "delegation", Dir: moddelegation.Migrations()},
-	))
+	d := pg.NewDB(t, httpapitest.Migrations()...)
 	e.d = d
 	now := func() time.Time { return e.now }
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	id := identity.New(identity.Deps{DB: d, Events: events.NewBus(), Now: now, Logger: log})
-	ports := moddelegation.PortsOf(moddelegation.Deps{DB: d, Events: events.NewBus(), Identity: id, NewID: uuid.NewV7, Now: now, Logger: log})
-	ports.Seller, ports.Social = liveSeller{}, noSchedules{}
-	e.m = moddelegation.NewWithPorts(ports)
-	e.h = NewAdmin(e.m, d, idempotency.NewStore(idempotency.Deps{DB: d, Now: now}))
-	e.audit = adminaudit.New(d, now)
+	stack := httpapitest.New(t, d, events.NewBus(), httpapitest.Options{Now: now, Logger: log})
+	id := stack.Identity
+	e.m = stack.Delegation
+	e.h = NewAdmin(e.m, d, stack.Idempotency)
+	e.audit = stack.Audit
+	account, err := sellerfixture.NewAccount(context.Background(), d, e.now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.store, err = sellerfixture.ExposableStore(context.Background(), d, account, e.now); err != nil {
+		t.Fatal(err)
+	}
 	ctx := context.Background()
-	err := d.Pool().QueryRow(ctx, `INSERT INTO identity.admins (access_subject, email) VALUES ($1, $2) RETURNING id`, uuid.NewV7().String(), "ops@hawkr.example").Scan(&e.adminID)
+	err = d.Pool().QueryRow(ctx, `INSERT INTO identity.admins (access_subject, email) VALUES ($1, $2) RETURNING id`, uuid.NewV7().String(), "ops@hawkr.example").Scan(&e.adminID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,23 +128,23 @@ func (e *env) auditRow(t *testing.T, sessionID uuid.UUID, action moddelegation.A
 
 func TestGrantingProductsDeleteRoundTripsThroughTheContract(t *testing.T) {
 	e := newEnv(t)
-	a := e.grant(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_DELETE)
+	a := e.grant(t, e.store, dpb.Capability_CAPABILITY_PRODUCTS_DELETE)
 	if len(a.GetCapabilities()) != 1 || a.GetCapabilities()[0] != dpb.Capability_CAPABILITY_PRODUCTS_DELETE || !a.GetEffective() {
 		t.Fatalf("authorization = %+v", a)
 	}
-	got, err := e.h.GetAuthorization(e.ctx, req(&adminpb.GetAuthorizationRequest{StoreId: rpc.FormatID(testStore)}))
+	got, err := e.h.GetAuthorization(e.ctx, req(&adminpb.GetAuthorizationRequest{StoreId: rpc.FormatID(e.store)}))
 	if err != nil || got.Msg.GetAuthorization().GetCapabilities()[0] != dpb.Capability_CAPABILITY_PRODUCTS_DELETE {
 		t.Fatalf("get = %+v, %v", got, err)
 	}
 	var stored []string
-	if err := e.d.Pool().QueryRow(e.ctx, `SELECT granted_capabilities FROM delegation.seller_delegation_authorizations WHERE target_store_id = $1`, testStore).Scan(&stored); err != nil || len(stored) != 1 || stored[0] != "PRODUCTS_DELETE" {
+	if err := e.d.Pool().QueryRow(e.ctx, `SELECT granted_capabilities FROM delegation.seller_delegation_authorizations WHERE target_store_id = $1`, e.store).Scan(&stored); err != nil || len(stored) != 1 || stored[0] != "PRODUCTS_DELETE" {
 		t.Fatalf("stored = %v, %v", stored, err)
 	}
 	recs, err := e.audit.List(e.ctx, adminaudit.Filter{Action: delegationv1alpha1connect.DelegationAdminServiceGrantAuthorizationProcedure})
-	if err != nil || len(recs) != 1 || recs[0].AdminID != e.adminID || recs[0].TargetType != "store" || recs[0].TargetID != rpc.FormatID(testStore) {
+	if err != nil || len(recs) != 1 || recs[0].AdminID != e.adminID || recs[0].TargetType != "store" || recs[0].TargetID != rpc.FormatID(e.store) {
 		t.Fatalf("admin audit = %+v, %v", recs, err)
 	}
-	s := e.start(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_DELETE)
+	s := e.start(t, e.store, dpb.Capability_CAPABILITY_PRODUCTS_DELETE)
 	if s.GetCapabilities()[0] != dpb.Capability_CAPABILITY_PRODUCTS_DELETE || s.GetStatus() != dpb.DelegationStatus_DELEGATION_STATUS_ACTIVE {
 		t.Fatalf("session = %+v", s)
 	}
@@ -189,8 +161,8 @@ func TestGrantingProductsDeleteRoundTripsThroughTheContract(t *testing.T) {
 
 func TestListAuditLogsFiltersByActionAndPages(t *testing.T) {
 	e := newEnv(t)
-	e.grant(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ, dpb.Capability_CAPABILITY_PRODUCTS_WRITE, dpb.Capability_CAPABILITY_PRODUCTS_PUBLISH)
-	s := e.start(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ, dpb.Capability_CAPABILITY_PRODUCTS_WRITE, dpb.Capability_CAPABILITY_PRODUCTS_PUBLISH)
+	e.grant(t, e.store, dpb.Capability_CAPABILITY_PRODUCTS_READ, dpb.Capability_CAPABILITY_PRODUCTS_WRITE, dpb.Capability_CAPABILITY_PRODUCTS_PUBLISH)
+	s := e.start(t, e.store, dpb.Capability_CAPABILITY_PRODUCTS_READ, dpb.Capability_CAPABILITY_PRODUCTS_WRITE, dpb.Capability_CAPABILITY_PRODUCTS_PUBLISH)
 	sid := s.GetId()
 	id := uuid.MustParse(sid)
 	e.auditRow(t, id, moddelegation.AuditProductUpdate, moddelegation.CapabilityProductsWrite, moddelegation.ResourceProduct)
@@ -268,10 +240,10 @@ func (e *env) otherAdmin(t *testing.T) context.Context {
 
 func TestStartDelegationReplaysTheSessionByRequestIDAndCarriesNoSecret(t *testing.T) {
 	e := newEnv(t)
-	e.grant(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
+	e.grant(t, e.store, dpb.Capability_CAPABILITY_PRODUCTS_READ)
 	id := uuid.New().String()
-	first := e.startWith(t, id, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
-	second := e.startWith(t, id, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
+	first := e.startWith(t, id, e.store, dpb.Capability_CAPABILITY_PRODUCTS_READ)
+	second := e.startWith(t, id, e.store, dpb.Capability_CAPABILITY_PRODUCTS_READ)
 	if second.GetSession().GetId() != first.GetSession().GetId() || first.GetSession().GetStatus() != dpb.DelegationStatus_DELEGATION_STATUS_ACTIVE {
 		t.Fatalf("replay = %+v, first = %+v", second, first)
 	}
@@ -283,7 +255,7 @@ func TestStartDelegationReplaysTheSessionByRequestIDAndCarriesNoSecret(t *testin
 		t.Fatalf("admin audit rows = %d, %v", audits, err)
 	}
 	_, err := e.h.StartDelegation(e.ctx, req(&adminpb.StartDelegationRequest{
-		RequestId: id, StoreId: rpc.FormatID(testStore), Reason: dpb.DelegationReason_DELEGATION_REASON_PLATFORM_MAINTENANCE,
+		RequestId: id, StoreId: rpc.FormatID(e.store), Reason: dpb.DelegationReason_DELEGATION_REASON_PLATFORM_MAINTENANCE,
 		CaseReference: "HK-2", Capabilities: []dpb.Capability{dpb.Capability_CAPABILITY_PRODUCTS_READ},
 	}))
 	if connect.CodeOf(rpc.ConnectError(e.ctx, err)) != connect.CodeInvalidArgument {
@@ -293,12 +265,12 @@ func TestStartDelegationReplaysTheSessionByRequestIDAndCarriesNoSecret(t *testin
 
 func TestIdempotencyIsScopedToTheCallingAdmin(t *testing.T) {
 	e := newEnv(t)
-	e.grant(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
+	e.grant(t, e.store, dpb.Capability_CAPABILITY_PRODUCTS_READ)
 	other := e.otherAdmin(t)
 	id := uuid.New().String()
-	first := e.startWith(t, id, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
+	first := e.startWith(t, id, e.store, dpb.Capability_CAPABILITY_PRODUCTS_READ)
 	_, err := e.h.StartDelegation(other, req(&adminpb.StartDelegationRequest{
-		RequestId: id, StoreId: rpc.FormatID(testStore), Reason: dpb.DelegationReason_DELEGATION_REASON_SELLER_REQUEST,
+		RequestId: id, StoreId: rpc.FormatID(e.store), Reason: dpb.DelegationReason_DELEGATION_REASON_SELLER_REQUEST,
 		CaseReference: "HK-1", Capabilities: []dpb.Capability{dpb.Capability_CAPABILITY_PRODUCTS_READ},
 	}))
 	if err == nil {
@@ -312,8 +284,8 @@ func TestIdempotencyIsScopedToTheCallingAdmin(t *testing.T) {
 
 func TestADelegatedCallIsServedOnlyToTheOwnerOfALiveSession(t *testing.T) {
 	e := newEnv(t)
-	e.grant(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
-	s := e.start(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
+	e.grant(t, e.store, dpb.Capability_CAPABILITY_PRODUCTS_READ)
+	s := e.start(t, e.store, dpb.Capability_CAPABILITY_PRODUCTS_READ)
 	other := e.otherAdmin(t)
 	method := moddelegation.DelegatedMethod{Capability: moddelegation.CapabilityProductsRead, Action: moddelegation.AuditProductRead, Resource: moddelegation.ResourceProduct}
 	codeFor := func(ctx context.Context, session string) connect.Code {
@@ -350,8 +322,8 @@ func TestADelegatedCallIsServedOnlyToTheOwnerOfALiveSession(t *testing.T) {
 
 func TestGetAndEndSessionServeOnlyTheCallingAdmin(t *testing.T) {
 	e := newEnv(t)
-	e.grant(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
-	s := e.start(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
+	e.grant(t, e.store, dpb.Capability_CAPABILITY_PRODUCTS_READ)
+	s := e.start(t, e.store, dpb.Capability_CAPABILITY_PRODUCTS_READ)
 	other := e.otherAdmin(t)
 	audits := func() int {
 		t.Helper()
@@ -390,7 +362,7 @@ func TestGetAndEndSessionServeOnlyTheCallingAdmin(t *testing.T) {
 func TestIncompleteCapabilitiesAreRejectedByTheModuleThroughTheHandler(t *testing.T) {
 	e := newEnv(t)
 	_, err := e.h.GrantAuthorization(e.ctx, req(&adminpb.GrantAuthorizationRequest{
-		RequestId: uuid.New().String(), StoreId: rpc.FormatID(testStore),
+		RequestId: uuid.New().String(), StoreId: rpc.FormatID(e.store),
 		Source: adminpb.AuthorizationSource_AUTHORIZATION_SOURCE_CONTRACT, SourceReference: "CT-1",
 		Capabilities: []dpb.Capability{dpb.Capability_CAPABILITY_PRODUCTS_PUBLISH}, OperationReason: "signed",
 	}))
@@ -406,7 +378,7 @@ func TestAFailedAdminAuditRollsBackTheAction(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := e.h.GrantAuthorization(e.ctx, req(&adminpb.GrantAuthorizationRequest{
-		RequestId: uuid.New().String(), StoreId: rpc.FormatID(testStore),
+		RequestId: uuid.New().String(), StoreId: rpc.FormatID(e.store),
 		Source: adminpb.AuthorizationSource_AUTHORIZATION_SOURCE_CONTRACT, SourceReference: "CT-1",
 		Capabilities: []dpb.Capability{dpb.Capability_CAPABILITY_PRODUCTS_READ}, OperationReason: "signed",
 	}))
@@ -421,8 +393,8 @@ func TestAFailedAdminAuditRollsBackTheAction(t *testing.T) {
 
 func TestAFailedAdminAuditKeepsTheSessionActive(t *testing.T) {
 	e := newEnv(t)
-	e.grant(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
-	s := e.start(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
+	e.grant(t, e.store, dpb.Capability_CAPABILITY_PRODUCTS_READ)
+	s := e.start(t, e.store, dpb.Capability_CAPABILITY_PRODUCTS_READ)
 	if _, err := e.d.Pool().Exec(e.ctx, `ALTER TABLE adminaudit.records ADD CONSTRAINT records_refused CHECK (false) NOT VALID`); err != nil {
 		t.Fatal(err)
 	}

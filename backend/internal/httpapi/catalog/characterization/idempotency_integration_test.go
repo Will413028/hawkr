@@ -14,7 +14,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
@@ -75,7 +74,7 @@ func TestOwnerAndDelegatedRetriesReturnTheFirstResponseUntilItExpires(t *testing
 	category := m.leafCategory(t)
 
 	rid := newRequestID()
-	req := &pb.CreateProductRequest{RequestId: rid, Product: delegatedInput(category, "店主建立")}
+	req := &pb.CreateProductRequest{RequestId: rid, Product: delegatedInput(category, "店主建立", m.image(t, token))}
 	first, err := owner.CreateProduct(ctx, connect.NewRequest(req))
 	if err != nil {
 		t.Fatal(err)
@@ -124,12 +123,12 @@ func TestOwnerAndDelegatedRetriesReturnTheFirstResponseUntilItExpires(t *testing
 		t.Fatal("驗證失敗不得留冪等紀錄")
 	}
 
-	second, err := owner.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, "更新用")}))
+	second, err := owner.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, "更新用", m.image(t, token))}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	urid := newRequestID()
-	upd := &pb.UpdateProductRequest{RequestId: urid, ProductId: second.Msg.GetProduct().GetId(), Etag: second.Msg.GetProduct().GetEtag(), Product: delegatedInput(category, "更新後")}
+	upd := &pb.UpdateProductRequest{RequestId: urid, ProductId: second.Msg.GetProduct().GetId(), Etag: second.Msg.GetProduct().GetEtag(), Product: delegatedInput(category, "更新後", m.image(t, token))}
 	updated, err := owner.UpdateProduct(ctx, connect.NewRequest(upd))
 	if err != nil {
 		t.Fatal(err)
@@ -187,7 +186,7 @@ func TestTheSameRequestIDFromAnotherSessionDoesNotRerun(t *testing.T) {
 	category := m.leafCategory(t)
 
 	rid := newRequestID()
-	req := &pb.CreateProductRequest{RequestId: rid, Product: delegatedInput(category, "跨工作階段")}
+	req := &pb.CreateProductRequest{RequestId: rid, Product: delegatedInput(category, "跨工作階段", m.delegateImage(t, a))}
 	first, err := a.client.CreateProduct(ctx, connect.NewRequest(req))
 	if err != nil {
 		t.Fatal(err)
@@ -230,7 +229,7 @@ func TestAnInFlightRequestWithTheSameKeyIsAbortedWithARetryableReason(t *testing
 	category := m.leafCategory(t)
 
 	rid := newRequestID()
-	req := &pb.CreateProductRequest{RequestId: rid, Product: delegatedInput(category, "處理中")}
+	req := &pb.CreateProductRequest{RequestId: rid, Product: delegatedInput(category, "處理中", m.image(t, token))}
 	holder, err := m.db.Pool().Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -292,9 +291,12 @@ func TestAMediaWaitIsNotStoredAndTheSameKeyRunsAgain(t *testing.T) {
 	owner := m.ownerClient(token)
 	category := m.leafCategory(t)
 
-	m.media.SetFailConfirm(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "image is still processing"))
 	rid := newRequestID()
-	req := &pb.CreateProductRequest{RequestId: rid, Product: delegatedInput(category, "圖片處理中")}
+	req := &pb.CreateProductRequest{RequestId: rid, Product: delegatedInput(category, "圖片處理中", m.image(t, token))}
+	asset := m.uploads.Staged(t, req.GetProduct().GetGallery()[0].GetStagedToken())
+	if _, err := m.db.Pool().Exec(ctx, `UPDATE media.staged_uploads SET state = 'UPLOADED', asset_id = NULL WHERE asset_id = $1`, asset); err != nil {
+		t.Fatal(err)
+	}
 	_, err := owner.CreateProduct(ctx, connect.NewRequest(req))
 	wantCode(t, err, connect.CodeInvalidArgument)
 	if n := m.storeRequests(t, rid); n != 0 {
@@ -306,7 +308,9 @@ func TestAMediaWaitIsNotStoredAndTheSameKeyRunsAgain(t *testing.T) {
 		t.Fatalf("同鍵重送後冪等紀錄 = %d，預期 0", n)
 	}
 
-	m.media.SetFailConfirm(nil)
+	if _, err := m.db.Pool().Exec(ctx, `UPDATE media.staged_uploads SET state = 'READY', asset_id = $1 WHERE state = 'UPLOADED'`, asset); err != nil {
+		t.Fatal(err)
+	}
 	res, err := owner.CreateProduct(ctx, connect.NewRequest(req))
 	if err != nil {
 		t.Fatalf("圖片就緒後同鍵重送 = %v，預期成功", err)

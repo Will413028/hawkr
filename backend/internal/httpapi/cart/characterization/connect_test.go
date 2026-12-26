@@ -25,6 +25,7 @@ import (
 )
 
 type connectDriver struct {
+	image    func(ch.Caller) string
 	carts    map[ch.Caller]cartv1alpha1connect.CartAppServiceClient
 	buyers   map[ch.Caller]buyerv1alpha1connect.BuyerAppServiceClient
 	sellers  map[ch.Caller]catalogv1alpha1connect.SellerCatalogAppServiceClient
@@ -98,7 +99,7 @@ func (d *connectDriver) Listed(ctx context.Context, seller ch.Caller, price int6
 		Product: &catalogpb.ProductInput{
 			Title: title, CategoryId: cat,
 			Skus:    []*catalogpb.SkuInput{{Price: &moneypb.Money{CurrencyCode: "TWD", Units: price}, InitialStock: stock}},
-			Gallery: []*catalogpb.ImageInput{{Source: &catalogpb.ImageInput_StagedToken{StagedToken: "characterize-" + ch.Nonce() + ch.Nonce()}}},
+			Gallery: []*catalogpb.ImageInput{{Source: &catalogpb.ImageInput_StagedToken{StagedToken: d.image(seller)}}},
 		},
 	}))
 	if err != nil {

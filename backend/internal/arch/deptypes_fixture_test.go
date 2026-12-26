@@ -350,53 +350,6 @@ func TestPublishedViewRefsReadsOnlyQueriesOutsideMigrations(t *testing.T) {
 	}
 }
 
-func TestTestPortsDeclarationNeedsTheIntegrationTag(t *testing.T) {
-	const decl = "package x\n\nfunc NewWithPorts() {}\n"
-	for name, c := range map[string]struct {
-		src  string
-		want int
-	}{
-		"有標籤":    {"//go:build integration\n\n" + decl, 0},
-		"沒標籤":    {decl, 1},
-		"別的標籤":   {"//go:build integration || dev\n\n" + decl, 1},
-		"沒有這個函式": {"package x\n", 0},
-	} {
-		got, err := TestPortsDeclarationProblems("x.go", []byte(c.src))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(got) != c.want {
-			t.Errorf("%s：problems = %q，預期 %d 條", name, got, c.want)
-		}
-	}
-}
-
-func TestUsesTestPortsAndItsList(t *testing.T) {
-	imported := "package x\n\nimport m \"" + modulesPath + "catalog\"\n\n"
-	for name, c := range map[string]struct {
-		file, src string
-		want      bool
-	}{
-		"呼叫":     {"internal/app/x_test.go", imported + "func f() { m.NewWithPorts(p) }", true},
-		"當值傳":    {"internal/app/x_test.go", imported + "var f = m.NewWithPorts", true},
-		"自己模組":   {"internal/modules/catalog/x_test.go", "package catalog\n\nvar f = NewWithPorts", true},
-		"只宣告":    {"internal/modules/catalog/testports.go", "package catalog\n\nfunc NewWithPorts() {}", false},
-		"別的套件同名": {"internal/app/x_test.go", "package x\n\nfunc f() { other.NewWithPorts(p) }", false},
-	} {
-		got, err := UsesTestPorts(c.file, []byte(c.src))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got != c.want {
-			t.Errorf("%s：uses = %v，預期 %v", name, got, c.want)
-		}
-	}
-	got := CheckTestPortsUsers([]string{"kept", "extra"}, []string{"kept", "gone"})
-	if len(got) != 2 || !strings.Contains(got[0], "extra 用了") || !strings.Contains(got[1], "gone 已經沒用") {
-		t.Errorf("problems = %q", got)
-	}
-}
-
 func TestAssemblyFileProblems(t *testing.T) {
 	for name, src := range map[string]string{
 		"reflect":   "package app\n\nimport _ \"reflect\"\n",

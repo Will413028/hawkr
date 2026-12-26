@@ -14,7 +14,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/api/annotations"
@@ -31,16 +30,15 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	contentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1alpha1/contentv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	catalogmod "github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/content"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
-	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
@@ -56,11 +54,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -68,18 +63,12 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-type fakeMedia struct{}
-
-func (f *fakeMedia) Confirm(_ context.Context, _ media.Uploader, token string, _ media.Visibility) (media.ConfirmedAsset, error) {
-	if strings.HasPrefix(token, "gone") {
-		return media.ConfirmedAsset{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "image expired")
-	}
-	return media.ConfirmedAsset{ID: uuid.NewV7(), ObjectKey: "public/" + token + ".jpg", Visibility: media.VisibilityPublic}, nil
-}
-
-func (f *fakeMedia) MarkDeleted(context.Context, []uuid.UUID) error { return nil }
-
 type fixture struct {
+	product    string
+	preview    httpapitest.Upload
+	popup      httpapitest.Upload
+	swapped    httpapitest.Upload
+	rejected   [2]string
 	url        string
 	public     contentv1alpha1connect.ContentPublicServiceClient
 	admin      adminconnect.ContentAdminServiceClient
@@ -89,21 +78,14 @@ type fixture struct {
 
 func setup(t *testing.T) *fixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
-		migrate.Module{Name: "content", Dir: content.Migrations()},
-		migrate.Module{Name: "identity", Dir: identity.Migrations()},
-		migrate.Module{Name: "delegation", Dir: delegation.Migrations()},
-	))
+	d := pg.NewDB(t, httpapitest.Migrations()...)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	m := content.NewWithPorts(content.Ports{DB: d, Social: noPosts{}, Products: publicProducts{}, Media: &fakeMedia{}, NewID: uuid.NewV7, Now: time.Now, Logger: log})
 	dev, err := identity.NewDevAuth(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := identity.New(identity.Deps{
-		DB: d, Events: events.NewBus(), Now: time.Now, Logger: log,
-		Providers: identity.Providers{Admin: dev.Admins()},
-	})
+	world := httpapitest.NewCatalogWorldWith(t, d, httpapitest.Options{Now: time.Now, Logger: log, Providers: identity.Providers{Admin: dev.Admins()}})
+	id := world.Stack.Identity
 	admin, err := dev.AdminToken("dev_ops")
 	if err != nil {
 		t.Fatal(err)
@@ -117,13 +99,27 @@ func setup(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Buyer: &buyer.Module{}, Social: &social.Module{}, Ready: d.Ping, Content: m, Identity: id, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: &seller.Reader{}, Social: &social.Module{}, Now: time.Now, Logger: log}), Images: images, Logger: log})
+	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Buyer: &buyer.Module{}, Social: &social.Module{}, Ready: d.Ping, Content: world.Stack.Content, Identity: id, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, Delegation: world.Stack.Delegation, Images: images, Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
+	operator, err := id.Authenticate(t.Context(), admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	image := func(name string) httpapitest.Upload {
+		return world.Uploads.Public(t, media.Uploader{ID: operator.Principal.ID, Admin: true}, name)
+	}
+	storeID, accountID := world.Store()
+	product := world.Active(storeID, accountID, world.Input(accountID, "橫幅商品", 1))
 	return &fixture{
+		product:    product.ID.String(),
+		preview:    image("p1"),
+		popup:      image("q1"),
+		swapped:    image("p2"),
+		rejected:   [2]string{image("p").Token, image("q").Token},
 		url:        srv.URL,
 		public:     contentv1alpha1connect.NewContentPublicServiceClient(srv.Client(), srv.URL, connect.WithProtoJSON(), connect.WithHTTPGet()),
 		admin:      adminClient(srv.URL, admin),
@@ -189,7 +185,7 @@ func TestErrorsCarryUserTextAndFieldPaths(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 
-	noTitle := newBanner()
+	noTitle := f.newBanner()
 	noTitle.Title = " "
 	_, err := f.admin.CreateBanner(ctx, connect.NewRequest(&adminpb.CreateBannerRequest{Banner: noTitle}))
 	d := wantError(t, err, connect.CodeInvalidArgument, "")
@@ -197,7 +193,7 @@ func TestErrorsCarryUserTextAndFieldPaths(t *testing.T) {
 		t.Fatalf("標題空白：文字 %q、欄位 %v", d.localized, d.fields)
 	}
 
-	noImages := newBanner()
+	noImages := f.newBanner()
 	noImages.PreviewImageStagedToken, noImages.PopupImageStagedToken = "", ""
 	_, err = f.admin.CreateBanner(ctx, connect.NewRequest(&adminpb.CreateBannerRequest{Banner: noImages}))
 	d = wantError(t, err, connect.CodeInvalidArgument, "")
@@ -228,7 +224,7 @@ func TestEveryModuleFieldMapsToARequestPath(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	banner := func(mutate func(*adminpb.Banner)) error {
-		b := newBanner()
+		b := f.newBanner()
 		mutate(b)
 		_, err := f.admin.CreateBanner(ctx, connect.NewRequest(&adminpb.CreateBannerRequest{Banner: b}))
 		return err
@@ -293,7 +289,7 @@ func TestRequiredFieldsAreEnforced(t *testing.T) {
 		valid func() proto.Message
 		call  func(proto.Message) error
 	}{
-		{func() proto.Message { return &adminpb.CreateBannerRequest{Banner: newBanner()} },
+		{func() proto.Message { return &adminpb.CreateBannerRequest{Banner: f.newBanner()} },
 			func(m proto.Message) error {
 				_, err := f.admin.CreateBanner(ctx, connect.NewRequest(m.(*adminpb.CreateBannerRequest)))
 				return err
@@ -376,14 +372,14 @@ func wantImage(t *testing.T, img *commonpb.Image, suffix string) {
 	}
 }
 
-func newBanner() *adminpb.Banner {
+func (f *fixture) newBanner() *adminpb.Banner {
 	return &adminpb.Banner{
 		Title:                   "中秋禮盒",
 		ButtonText:              "看看",
-		PreviewImageStagedToken: "p1",
-		PopupImageStagedToken:   "q1",
+		PreviewImageStagedToken: f.preview.Token,
+		PopupImageStagedToken:   f.popup.Token,
 		CanvasJson:              `{"objects":[]}`,
-		Action:                  &contentpb.BannerAction{Kind: &contentpb.BannerAction_ProductId{ProductId: bannerProduct.String()}},
+		Action:                  &contentpb.BannerAction{Kind: &contentpb.BannerAction_ProductId{ProductId: f.product}},
 		DisplayOrder:            1,
 		Active:                  true,
 	}
@@ -414,7 +410,7 @@ func TestBannerLifecycle(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	created, err := f.admin.CreateBanner(ctx, connect.NewRequest(&adminpb.CreateBannerRequest{Banner: newBanner()}))
+	created, err := f.admin.CreateBanner(ctx, connect.NewRequest(&adminpb.CreateBannerRequest{Banner: f.newBanner()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -422,14 +418,14 @@ func TestBannerLifecycle(t *testing.T) {
 	if b.GetEtag() != "1" || b.GetPreviewImageStagedToken() != "" || b.GetCreateTime() == nil {
 		t.Fatalf("建立 = %v", b)
 	}
-	wantImage(t, b.GetPreviewImage(), "/p1.jpg")
-	wantImage(t, b.GetPopupImage(), "/q1.jpg")
+	wantImage(t, b.GetPreviewImage(), "/"+f.preview.ObjectKey)
+	wantImage(t, b.GetPopupImage(), "/"+f.popup.ObjectKey)
 
 	live, err := f.public.ListLiveBanners(ctx, connect.NewRequest(&contentpb.ListLiveBannersRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(live.Msg.GetBanners()) != 1 || live.Msg.GetBanners()[0].GetAction().GetProductId() != bannerProduct.String() {
+	if len(live.Msg.GetBanners()) != 1 || live.Msg.GetBanners()[0].GetAction().GetProductId() != f.product {
 		t.Fatalf("前台 = %v", live.Msg)
 	}
 
@@ -461,13 +457,13 @@ func TestBannerLifecycle(t *testing.T) {
 	wantError(t, err, connect.CodeInvalidArgument, "")
 
 	swapped, err := f.admin.UpdateBanner(ctx, connect.NewRequest(&adminpb.UpdateBannerRequest{
-		Banner:     &adminpb.Banner{Id: b.GetId(), Etag: "2", PreviewImageStagedToken: "p2"},
+		Banner:     &adminpb.Banner{Id: b.GetId(), Etag: "2", PreviewImageStagedToken: f.swapped.Token},
 		UpdateMask: mask("preview_image_staged_token"),
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := swapped.Msg.GetBanner(); !strings.HasSuffix(got.GetPreviewImage().GetUriTemplate(), "/p2.jpg") || got.GetPopupImage().GetUriTemplate() != b.GetPopupImage().GetUriTemplate() {
+	if got := swapped.Msg.GetBanner(); !strings.HasSuffix(got.GetPreviewImage().GetUriTemplate(), "/"+f.swapped.ObjectKey) || got.GetPopupImage().GetUriTemplate() != b.GetPopupImage().GetUriTemplate() {
 		t.Fatalf("換圖後 = %v", got)
 	}
 
@@ -482,7 +478,7 @@ func TestBannerLifecycle(t *testing.T) {
 	wantError(t, err, connect.CodeInvalidArgument, "")
 
 	_, err = f.admin.CreateBanner(ctx, connect.NewRequest(&adminpb.CreateBannerRequest{Banner: &adminpb.Banner{
-		Title: "沒有點擊行為", PreviewImageStagedToken: "p", PopupImageStagedToken: "q",
+		Title: "沒有點擊行為", PreviewImageStagedToken: f.rejected[0], PopupImageStagedToken: f.rejected[1],
 	}}))
 	wantError(t, err, connect.CodeInvalidArgument, "")
 }
@@ -572,7 +568,7 @@ func TestHTTPCaching(t *testing.T) {
 	if again := get(live, tag, false); again.StatusCode != http.StatusNotModified || again.Header.Get("ETag") != tag {
 		t.Fatalf("內容沒變 = %d（ETag %q）", again.StatusCode, again.Header.Get("ETag"))
 	}
-	if _, err := f.admin.CreateBanner(ctx, connect.NewRequest(&adminpb.CreateBannerRequest{Banner: newBanner()})); err != nil {
+	if _, err := f.admin.CreateBanner(ctx, connect.NewRequest(&adminpb.CreateBannerRequest{Banner: f.newBanner()})); err != nil {
 		t.Fatal(err)
 	}
 	if changed := get(live, tag, false); changed.StatusCode != http.StatusOK || changed.Header.Get("ETag") == tag {
@@ -609,7 +605,7 @@ func TestTraceIDAndRequestLimit(t *testing.T) {
 		t.Fatalf("沒帶 trace id 時自己產生：%q", got)
 	}
 
-	big := newBanner()
+	big := f.newBanner()
 	big.CanvasJson = strings.Repeat("x", 3<<20)
 	_, err = f.admin.CreateBanner(ctx, connect.NewRequest(&adminpb.CreateBannerRequest{Banner: big}))
 	if connect.CodeOf(err) != connect.CodeResourceExhausted {
@@ -625,21 +621,4 @@ func (noDashboardOrders) SalesStats(context.Context, int64, []httpseller.SalesWi
 
 func (noDashboardOrders) StatusCounts(context.Context, int64) (httpseller.OrderStatusCounts, error) {
 	return httpseller.OrderStatusCounts{}, errors.New("not used")
-}
-
-var bannerProduct = uuid.MustParse("018f0000-0000-7000-8000-0000000000a1")
-
-type publicProducts struct{}
-
-func (publicProducts) PublicProduct(_ context.Context, id uuid.UUID, _ time.Time) (catalogmod.Product, error) {
-	if id != bannerProduct {
-		return catalogmod.Product{}, catalogmod.ErrProductNotFound
-	}
-	return catalogmod.Product{ID: id}, nil
-}
-
-type noPosts struct{}
-
-func (noPosts) PubliclyReadablePosts(context.Context, []uuid.UUID) (map[uuid.UUID]bool, error) {
-	return map[uuid.UUID]bool{}, nil
 }

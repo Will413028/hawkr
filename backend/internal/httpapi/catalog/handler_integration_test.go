@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"io"
 	"log/slog"
 	"net/http"
@@ -17,6 +16,8 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	moneypb "google.golang.org/genproto/googleapis/type/money"
@@ -24,10 +25,10 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
 	httpcatalog "github.com/Will413028/hawkr/backend/internal/httpapi/catalog"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/catalog/catalogtest"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
@@ -60,7 +61,7 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-type acting struct{ w *catalogtest.World }
+type acting struct{ w *httpapitest.CatalogWorld }
 
 func (a acting) ActingStore(ctx context.Context, accountID int64, _ seller.Capability) (seller.Store, error) {
 	var id int64
@@ -84,14 +85,14 @@ func (cards) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, err
 const accountHeader = "X-Test-Account"
 
 type env struct {
-	w      *catalogtest.World
+	w      *httpapitest.CatalogWorld
 	url    string
 	public catalogv1alpha1connect.CatalogPublicServiceClient
 }
 
 func setup(t *testing.T) *env {
 	t.Helper()
-	w := catalogtest.New(t, pg)
+	w := httpapitest.NewCatalogWorld(t, pg.NewDB(t, httpapitest.Migrations()...))
 	images := characterize.Images(t)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	presenter, err := httpcatalog.NewPresenter(cards{}, characterize.Stats(t), images)
@@ -167,7 +168,7 @@ func TestSellerCannotReadOrWriteAnotherStoresProduct(t *testing.T) {
 	if storeA == storeB || acctA == acctB || storeA == acctA || storeA == acctB || storeB == acctA || storeB == acctB {
 		t.Fatalf("測試的店家 ID（%d、%d）與帳號 ID（%d、%d）要互不相同", storeA, storeB, acctA, acctB)
 	}
-	a := e.w.Active(storeA, acctA, e.w.Input("A 店的山藥", 5))
+	a := e.w.Active(storeA, acctA, e.w.Input(acctA, "A 店的山藥", 5))
 	sku := a.Skus[0].ID.String()
 	b := e.seller(acctB)
 
@@ -223,7 +224,7 @@ func TestSetStockMismatchIsAVersionConflictCarryingTheCurrentQuantity(t *testing
 	e := setup(t)
 	ctx := context.Background()
 	storeID, acct := e.w.Store()
-	p := e.w.Active(storeID, acct, e.w.Input("山藥", 5))
+	p := e.w.Active(storeID, acct, e.w.Input(acct, "山藥", 5))
 	req := &pb.SetStockRequest{SkuId: p.Skus[0].ID.String(), Quantity: 9, ExpectedQuantity: 4, RequestId: uuid.NewV4().String()}
 	_, err := e.seller(acct).SetStock(ctx, connect.NewRequest(req))
 	wantCode(t, err, connect.CodeAborted)
@@ -254,7 +255,7 @@ func TestSellerWritesCarryEtagAndRequestID(t *testing.T) {
 	ctx := context.Background()
 	_, acct := e.w.Store()
 	s := e.seller(acct)
-	in := e.w.Input("山藥", 3)
+	in := e.w.Input(acct, "山藥", 3)
 	create := &pb.CreateProductRequest{RequestId: uuid.NewV4().String(), Product: &pb.ProductInput{
 		Title: in.Title, CategoryId: in.CategoryID.String(),
 		Gallery: []*pb.ImageInput{{Source: &pb.ImageInput_StagedToken{StagedToken: in.Gallery[0].Token}}},
@@ -312,8 +313,8 @@ func TestNonExposableStoreProductsAreInvisibleToThePublic(t *testing.T) {
 	ctx := context.Background()
 	hiddenStore, hiddenAcct := e.w.Store()
 	shownStore, shownAcct := e.w.Store()
-	hidden := e.w.Active(hiddenStore, hiddenAcct, e.w.Input("暫停店的蘋果", 3))
-	shown := e.w.Active(shownStore, shownAcct, e.w.Input("正常店的蘋果", 3))
+	hidden := e.w.Active(hiddenStore, hiddenAcct, e.w.Input(hiddenAcct, "暫停店的蘋果", 3))
+	shown := e.w.Active(shownStore, shownAcct, e.w.Input(shownAcct, "正常店的蘋果", 3))
 
 	visible := func() (list, search []string, getErr error) {
 		l, err := e.public.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{}))
@@ -363,7 +364,7 @@ func TestArchivedProductPageIsReadableButNotPurchasable(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
 	store, acct := e.w.Store()
-	p := e.w.Active(store, acct, e.w.Input("香蕉", 4))
+	p := e.w.Active(store, acct, e.w.Input(acct, "香蕉", 4))
 	get := func(id uuid.UUID) (*pb.Product, error) {
 		r, err := e.public.GetProduct(ctx, connect.NewRequest(&pb.GetProductRequest{ProductId: id.String()}))
 		if err != nil {
@@ -390,7 +391,7 @@ func TestArchivedProductPageIsReadableButNotPurchasable(t *testing.T) {
 	e.w.SetStatus(store, p.ID, catalog.StatusDraft)
 	_, err = get(p.ID)
 	wantCode(t, err, connect.CodeNotFound)
-	draft := e.w.Create(store, acct, e.w.Input("草稿", 1))
+	draft := e.w.Create(store, acct, e.w.Input(acct, "草稿", 1))
 	_, err = get(draft.ID)
 	wantCode(t, err, connect.CodeNotFound)
 	if err := e.w.Module.DeleteProduct(ctx, store, p.ID, 0, nil); err != nil {
@@ -407,7 +408,7 @@ func TestPublicListPagesWithoutRepeatOrGap(t *testing.T) {
 	store, acct := e.w.Store()
 	var want []uuid.UUID
 	for i := range 5 {
-		want = append(want, e.w.Active(store, acct, e.w.Input("商品"+strconv.Itoa(i), 2)).ID)
+		want = append(want, e.w.Active(store, acct, e.w.Input(acct, "商品"+strconv.Itoa(i), 2)).ID)
 	}
 	seen := map[string]bool{}
 	token := ""
@@ -438,7 +439,7 @@ func TestPublicListPagesWithoutRepeatOrGap(t *testing.T) {
 
 func TestPublicGetsVaryOnAcceptLanguage(t *testing.T) {
 	t.Parallel()
-	w := catalogtest.New(t, pg)
+	w := httpapitest.NewCatalogWorld(t, pg.NewDB(t, httpapitest.Migrations()...))
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: w.Idem,
 		Procurement: &procurement.Module{}, Catalog: w.Module, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{},
@@ -524,7 +525,7 @@ func TestStockWriteReplayAfterTheProductIsDeletedReturnsTheFirstResponse(t *test
 	e := setup(t)
 	ctx := context.Background()
 	storeID, acct := e.w.Store()
-	p := e.w.Active(storeID, acct, e.w.Input("將被刪除", 5))
+	p := e.w.Active(storeID, acct, e.w.Input(acct, "將被刪除", 5))
 	sku := p.Skus[0].ID.String()
 	s := e.seller(acct)
 
@@ -550,10 +551,10 @@ func TestPublicListCardCarriesCompareAtRangeAndSingleSkuID(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
 	store, acct := e.w.Store()
-	single := e.w.Input("單規格", 3)
+	single := e.w.Input(acct, "單規格", 3)
 	single.Skus[0].CompareAtPrice = new(int64(150))
 	one := e.w.Active(store, acct, single)
-	multi := e.w.Input("多規格", 3)
+	multi := e.w.Input(acct, "多規格", 3)
 	multi.Axes = []catalog.Axis{{Name: "重量", Values: []string{"小", "中", "大"}}}
 	multi.Skus = []catalog.SkuInput{
 		{Option1: "小", Price: 100, Currency: "TWD", CompareAtPrice: new(int64(180)), StockQty: 1},
@@ -561,7 +562,7 @@ func TestPublicListCardCarriesCompareAtRangeAndSingleSkuID(t *testing.T) {
 		{Option1: "大", Price: 300, Currency: "TWD", CompareAtPrice: new(int64(420)), StockQty: 1},
 	}
 	many := e.w.Active(store, acct, multi)
-	plain := e.w.Active(store, acct, e.w.Input("無劃線", 3))
+	plain := e.w.Active(store, acct, e.w.Input(acct, "無劃線", 3))
 	r, err := e.public.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{strconv.FormatInt(store, 10)}}}))
 	if err != nil {
 		t.Fatal(err)

@@ -14,10 +14,9 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 
 	"connectrpc.com/connect"
-	"github.com/riverqueue/river"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -26,10 +25,8 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
 type steppingClock struct {
@@ -47,14 +44,6 @@ func (c *steppingClock) Now() time.Time {
 	c.now = c.now.Add(time.Millisecond)
 	return c.now
 }
-
-type noVouchers struct{}
-
-func (noVouchers) VoucherAvailable(context.Context, int64, uuid.UUID) (bool, error) { return true, nil }
-
-type nopJobs struct{}
-
-func (nopJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
 
 func fieldsOf(t *testing.T, err error) []string {
 	t.Helper()
@@ -79,12 +68,9 @@ func fieldsOf(t *testing.T, err error) []string {
 
 func TestAnnouncementAdminRPCs(t *testing.T) {
 	t.Parallel()
-	d := pg.NewDB(t, testdb.Migrations(
-		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
-		migrate.Module{Name: "notification", Dir: notification.Migrations()},
-	))
+	d := pg.NewDB(t, httpapitest.Migrations()...)
 	clock := newSteppingClock()
-	m := notification.NewWithPorts(notification.Ports{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Validity: noVouchers{}, Jobs: nopJobs{}, Now: clock.Now, NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler)})
+	m := httpapitest.New(t, d, events.NewBus(), httpapitest.Options{Now: clock.Now}).Notification
 	path, handler := notificationv1alpha1connect.NewNotificationAdminServiceHandler(NewAdmin(m), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -167,12 +153,9 @@ func TestAnnouncementAdminRPCs(t *testing.T) {
 
 func TestDeliveryAdminRPCs(t *testing.T) {
 	t.Parallel()
-	d := pg.NewDB(t, testdb.Migrations(
-		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
-		migrate.Module{Name: "notification", Dir: notification.Migrations()},
-	))
+	d := pg.NewDB(t, httpapitest.Migrations()...)
 	clock := newSteppingClock()
-	m := notification.NewWithPorts(notification.Ports{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Validity: noVouchers{}, Jobs: nopJobs{}, Now: clock.Now, NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler)})
+	m := httpapitest.New(t, d, events.NewBus(), httpapitest.Options{Now: clock.Now}).Notification
 	path, handler := notificationv1alpha1connect.NewNotificationAdminServiceHandler(NewAdmin(m), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

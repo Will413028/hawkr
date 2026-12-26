@@ -5,6 +5,8 @@ package seller
 import (
 	"context"
 	"time"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 )
 
 func (m *Module) SetPurgeAfterCandidates(fn func()) { m.purge.SetAfterCandidates(fn) }
@@ -24,3 +26,8 @@ func (m *Module) RecomputeSuspension(ctx context.Context, accountID int64, at ti
 }
 
 func NewForTest(p Ports) *Module { return newModule(p) }
+
+type (
+	Ports = ports
+	Media = model.Media
+)

@@ -17,7 +17,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"github.com/go-jose/go-jose/v4"
@@ -29,6 +28,7 @@ import (
 	adminconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1/identityv1alpha1connect"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
@@ -37,7 +37,6 @@ import (
 	catalogmod "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
-	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
@@ -56,8 +55,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -83,11 +80,7 @@ type options struct {
 
 func setup(t *testing.T, o options) *fixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
-		migrate.Module{Name: "identity", Dir: identity.Migrations()},
-		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
-		migrate.Module{Name: "delegation", Dir: delegation.Migrations()},
-	))
+	d := pg.NewDB(t, httpapitest.Migrations()...)
 	dev, err := identity.NewDevAuth(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -98,16 +91,10 @@ func setup(t *testing.T, o options) *fixture {
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	bus := events.NewBus()
-	m := identity.New(identity.Deps{
-		Jobs: jobs.NewDiscard(),
-		DB:   d, Events: bus, Providers: providers,
-		Now: time.Now, Logger: log,
-	})
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
+	stack := httpapitest.New(t, d, bus, httpapitest.Options{Providers: providers, Logger: log})
+	m, buyers := stack.Identity, stack.Buyer
 	events.Subscribe(bus, buyers.OnAccountCreated)
-	delPorts := delegation.PortsOf(delegation.Deps{DB: d, Identity: m, Events: bus, NewID: uuid.NewV7, Now: time.Now, Logger: log})
-	delPorts.Seller, delPorts.Social = &seller.Module{}, noSchedules{}
-	del := delegation.NewWithPorts(delPorts)
+	del := stack.Delegation
 	events.Subscribe(bus, del.OnAdminRoleRevoked)
 	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Buyer: buyers, Social: &social.Module{}, Legacy: o.legacy, LegacyPrefixes: []string{"/api/v1/"}, Ready: d.Ping, Identity: m, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, Delegation: del, Origins: []string{"https://web.example"}, Logger: log})
 	if err != nil {
@@ -461,18 +448,4 @@ func TestAdminGetAccountFindsALiveAccountAndHidesTheDeadOnes(t *testing.T) {
 	}
 	_, err = admin.GetAccount(ctx, connect.NewRequest(&adminpb.GetAccountRequest{AccountId: aID}))
 	wantCode(t, err, connect.CodeNotFound)
-}
-
-type noSchedules struct{ delegation.SocialSchedules }
-
-func (noSchedules) CancelScheduledBy(context.Context, social.ScheduleKind, []string, social.CancelReason) ([]uuid.UUID, error) {
-	return nil, nil
-}
-
-func (noSchedules) CancelDelegatedSchedulesOfStore(context.Context, int64, social.CancelReason) ([]uuid.UUID, error) {
-	return nil, nil
-}
-
-func (noSchedules) PendingSchedulerRefs(context.Context, social.ScheduleKind) ([]string, error) {
-	return nil, nil
 }

@@ -3,6 +3,9 @@ package im
 import (
 	"context"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/write"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/live"
 )
 
@@ -29,3 +32,13 @@ func RunWithGatedDial(ctx context.Context, m *Module, dialing chan<- struct{}, g
 }
 
 func NewForTest(p ports) *Module { return newModule(p) }
+
+type (
+	Ports  = ports
+	Media  = model.Media
+	Orders = model.Orders
+	Buyers = write.Buyers
+	Stores = write.Stores
+)
+
+func PortsOf(d Deps) Ports { return portsOf(d) }

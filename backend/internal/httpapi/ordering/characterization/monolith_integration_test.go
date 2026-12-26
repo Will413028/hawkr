@@ -13,82 +13,45 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
 	httpbuyer "github.com/Will413028/hawkr/backend/internal/httpapi/buyer"
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
-	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
-	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
-	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
-	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
-	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-type noRestock struct{}
-
-func (noRestock) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
-func (noRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error {
-	return nil
-}
-func (noRestock) SubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {
-	return nil, nil
-}
-
-type noMatches struct{}
-
-func (noMatches) Candidates(context.Context, db.DBTX, time.Time, int64, contentkind.Kind) ([]contentmatch.Candidate, error) {
-	return nil, nil
-}
-
-type noReviewOrders struct{}
-
-func (noReviewOrders) OrderForReview(context.Context, string) (review.OrderForReview, error) {
-	return review.OrderForReview{}, review.ErrOrderNotFound
-}
-
 type monolith struct {
+	uploads  *httpapitest.Uploads
 	db       *db.DB
 	identity *identity.Module
 	buyers   *buyer.Module
@@ -118,26 +81,7 @@ func calendarCSV(year int) string {
 
 func startMonolith(t *testing.T) *monolith {
 	t.Helper()
-	d, checker := pg.NewDBWithChecker(t, testdb.Jobs(), testdb.Migrations(
-		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
-		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()},
-		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
-		migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
-		migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()},
-		migrate.Module{Name: idempotency.Schema, Dir: idempotency.Migrations()},
-		migrate.Module{Name: "identity", Dir: identity.Migrations()},
-		migrate.Module{Name: "media", Dir: media.Migrations()},
-		migrate.Module{Name: "delegation", Dir: delegation.Migrations()},
-		migrate.Module{Name: "payment", Dir: payment.Migrations()},
-		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
-		migrate.Module{Name: "offboarding", Dir: offboarding.Migrations()},
-		migrate.Module{Name: "seller", Dir: seller.Migrations()},
-		migrate.Module{Name: "review", Dir: review.Migrations()},
-		migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
-		migrate.Module{Name: "cart", Dir: cart.Migrations()},
-		migrate.Module{Name: "coupon", Dir: coupon.Migrations()},
-		migrate.Module{Name: "ordering", Dir: ordering.Migrations()},
-	))
+	d, checker := pg.NewDBWithChecker(t, httpapitest.Migrations()...)
 	t.Cleanup(func() {
 		if errs := checker.Errors(); len(errs) != 0 {
 			t.Errorf("lockorder checker 無法分析 SQL：%v", errs)
@@ -149,61 +93,21 @@ func startMonolith(t *testing.T) *monolith {
 	m := &monolith{db: d, charge: paymenttest.NewChargeFake()}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	bus := events.NewBus()
-	queue, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	id := identity.New(identity.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: m.now, Logger: log})
+	stack := httpapitest.New(t, d, bus, httpapitest.Options{
+		Now: m.now, IdentityNow: time.Now, Logger: log,
+		Payments: paymenttest.Provider(paymenttest.NewFake()), Charges: paymenttest.ChargeProvider(m.charge),
+	})
+	id, buyers, sellers, cat, ord, payments := stack.Identity, stack.Buyer, stack.Seller, stack.Catalog, stack.Ordering, stack.Payment
+	m.uploads = httpapitest.NewUploads(d, stack.Media)
 	events.Subscribe(bus, buyers.OnAccountCreated)
-	med := mediatest.NewFake()
-	audit := adminaudit.New(d, m.now)
-	calendar := bizcalendar.New(d, audit)
+	calendar := stack.Calendar
 	for y := time.Now().Year(); y <= time.Now().Year()+2; y++ {
 		if _, err := calendar.Import(t.Context(), adminaudit.Actor{AdminID: 1, Action: "seed"}, y, calendarCSV(y)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	sellers, err := sellerfixture.NewModuleWithEvents(d, bus, m.now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cat := catalog.NewWithPorts(catalog.Ports{
-		StoreAccounts: partyfixture.DB(d).Stores,
-		DB:            d, NewID: uuid.NewV7, Now: m.now, Media: med, Fingerprints: med, ContentMatch: contentmatch.New(d, m.now, uuid.NewV7),
-		MeasureLinkedAccountIDs: func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error) { return nil, nil },
-		Events:                  bus,
-		HasActiveMeasure:        func(context.Context, uuid.UUID) (bool, error) { return false, nil },
-		HasOpenMatchReview:      func(context.Context, uuid.UUID) (bool, error) { return false, nil },
-		ShippingFeeConfigured:   sellers.ShippingFeeConfigured,
-		ShippingProfileInStore:  sellers.ShippingProfileInStore,
-		StoreAccount: func(ctx context.Context, storeID int64) (int64, error) {
-			s, err := sellers.Store(ctx, storeID)
-			return s.AccountID, err
-		},
-		LockStoreNotRetired: sellers.LockNotRetired,
-		StoreCurrency:       sellers.StoreCurrency,
-		Jobs:                queue,
-		MatchCandidates:     noMatches{},
-		AssessRepost: func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error) {
-			return seller.AssessRepostResult{}, nil
-		},
-		Restock: noRestock{},
-		Logger:  log,
-	})
-	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Jobs: jobs.NewDiscard(), Buyers: buyers, Now: m.now})
-	coup := coupon.New(coupon.Deps{DB: d, Stores: sellers, Buyers: buyers, Events: bus, NewID: uuid.NewV7, Now: m.now})
-	payments := sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Events: bus, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: m.now, Logger: log}), Audit: audit, Provider: paymenttest.Provider(paymenttest.NewFake()), Identity: id, Charge: paymenttest.ChargeProvider(m.charge), Now: m.now, Logger: log}, queue)
-	ord := ordering.NewWithPorts(ordering.Ports{
-		Parties: partyfixture.DB(d),
-		DB:      d, Events: bus, Jobs: queue, Calendar: calendar, Buyers: buyers, Stores: sellers, Catalog: cat, Cart: crt, Coupon: coup,
-		Payments: payments, Media: med, NewID: uuid.NewV7, Now: m.now, Logger: log,
-	})
 	events.Subscribe(bus, ord.OnPaymentChanged)
 	events.SubscribeNamed(bus, ordering.SellerOrdersChangedSubscriber, func(context.Context, ordering.SellerOrdersChanged) error { return nil })
-	reviewPorts := review.PortsOf(review.Deps{DB: d, Events: bus, Buyers: buyers, Stores: sellers, Catalog: cat, NewID: uuid.NewV7, Now: m.now, Logger: log})
-	reviewPorts.Media, reviewPorts.Jobs, reviewPorts.Orders, reviewPorts.Parties = med, queue, noReviewOrders{}, partyfixture.DB(d)
-	reviews := review.NewWithPorts(reviewPorts)
 
 	workers := river.NewWorkers()
 	ord.AddWorkers(workers)
@@ -227,11 +131,10 @@ func startMonolith(t *testing.T) *monolith {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Ordering: ord, Events: bus, Jobs: queue, Now: m.now, Logger: log})
 	h, err := httpapi.NewHandler(httpapi.Deps{
-		Ready: d.Ping, Identity: id, Buyer: buyers, Seller: sellers, Catalog: cat, Ordering: ord, Payment: payments, Review: reviews, Cart: crt, Coupon: coup,
-		Idempotency: idempotency.NewStore(idempotency.Deps{DB: d, Now: m.now}), Images: images, Logger: log, Deletion: deletion,
-		Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: seller.NewReader(d, m.now), Social: &social.Module{}, Now: m.now, Logger: log}),
+		Ready: d.Ping, Identity: id, Buyer: buyers, Seller: sellers, Catalog: cat, Ordering: ord, Payment: payments, Review: stack.Review, Cart: stack.Cart, Coupon: stack.Coupon,
+		Idempotency: stack.Idempotency, Images: images, Logger: log, Deletion: stack.Offboarding,
+		Delegation: stack.Delegation,
 		Stats:      ch.Stats(t), WebOrigin: ch.WebOrigin(t), ClosingOrders: ordering.NewReader(d, m.now), DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute,
 		BuyerPorts:  httpbuyer.Ports{Stores: sellers},
 		Procurement: &procurement.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Social: &social.Module{},

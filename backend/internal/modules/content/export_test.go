@@ -2,4 +2,16 @@
 
 package content
 
+import (
+	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/banner"
+	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/model"
+)
+
 func NewForTest(p Ports) *Module { return newModule(p) }
+
+type (
+	Ports    = ports
+	Social   = banner.Social
+	Products = banner.Products
+	Media    = model.Media
+)

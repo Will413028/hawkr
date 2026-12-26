@@ -19,15 +19,6 @@
       "why": "准許清單多放時鐘以外的函式"
     },
     {
-      "id": "test-ports-without-build-tag",
-      "stack": "go",
-      "file": "backend/internal/modules/catalog/testports.go",
-      "old": "//go:build integration\n\n",
-      "new": "",
-      "test": "internal/arch ^TestOnlyListedFilesBuildModulesFromPorts$",
-      "why": "測試用入口進了正式執行檔"
-    },
-    {
       "id": "catalog-nil-module-becomes-interface",
       "stack": "go",
       "file": "backend/internal/modules/catalog/catalog.go",

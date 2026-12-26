@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -28,9 +28,7 @@ import (
 	catalogmod "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
-	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
-	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
@@ -38,10 +36,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
-	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 
@@ -60,8 +55,6 @@ import (
 	identitypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
@@ -70,51 +63,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
-	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
-
-type adminOrders struct {
-	mu                    sync.Mutex
-	buyerOpen, storeOpen  bool
-	storeAsked, buyerAsks []int64
-}
-
-func (o *adminOrders) set(buyerOpen, storeOpen bool) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.buyerOpen, o.storeOpen = buyerOpen, storeOpen
-}
-
-func (o *adminOrders) OpenOrderBetween(context.Context, int64, int64) (bool, error) {
-	return false, nil
-}
-
-func (o *adminOrders) HasUnsettledOrders(_ context.Context, buyerID, storeID int64) (bool, error) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	if buyerID > 0 {
-		o.buyerAsks = append(o.buyerAsks, buyerID)
-	}
-	if storeID > 0 {
-		o.storeAsked = append(o.storeAsked, storeID)
-	}
-	return buyerID > 0 && o.buyerOpen || storeID > 0 && o.storeOpen, nil
-}
-
-func (*adminOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
-	return nil, nil
-}
-
-func (*adminOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
-	return nil
-}
 
 type adminFixture struct {
 	admin              adminsellerconnect.SellerAdminServiceClient
@@ -136,7 +89,6 @@ type adminFixture struct {
 	deletion           *offboarding.Module
 	db                 *db.DB
 	bus                *events.Bus
-	orders             *adminOrders
 	dev                *identity.DevAuth
 	adminID            int64
 	customerID         int64
@@ -145,8 +97,9 @@ type adminFixture struct {
 	adminToken         string
 	customerToken      string
 	otherAdminToken    string
-	media              *stagedMedia
-	registry           *moduleRegistry
+	uploads            *httpapitest.Uploads
+	documents          map[string]httpapitest.Upload
+	registry           *httpapitest.Registry
 	skew               atomic.Int64
 }
 
@@ -154,27 +107,17 @@ func (f *adminFixture) now() time.Time { return time.Now().Add(time.Duration(f.s
 
 func setupAdmin(t *testing.T) *adminFixture {
 	t.Helper()
-	f := &adminFixture{registry: &moduleRegistry{}}
+	f := &adminFixture{registry: httpapitest.NewRegistry(t), documents: map[string]httpapitest.Upload{}}
 	ctx := context.Background()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
-		migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: "payment", Dir: payment.Migrations()},
-		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
-		migrate.Module{Name: "offboarding", Dir: offboarding.Migrations()}, migrate.Module{Name: "delegation", Dir: delegation.Migrations()}, migrate.Module{Name: "preservation", Dir: preservation.Migrations()}, migrate.Module{Name: "social", Dir: social.Migrations()},
-		migrate.Module{Name: "moderation", Dir: moderation.Migrations()}, migrate.Module{Name: "review", Dir: review.Migrations()}, migrate.Module{Name: "im", Dir: im.Migrations()},
-	))
-	queue, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		t.Fatal(err)
-	}
+	d := pg.NewDB(t, httpapitest.Migrations()...)
 	dev, err := identity.NewDevAuth(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	bus := events.NewBus()
-	audit := adminaudit.New(d, f.now)
-	calendar := bizcalendar.New(d, audit)
-	matcher := contentmatch.New(d, f.now, uuid.NewV7)
+	stack := httpapitest.New(t, d, bus, httpapitest.Options{Now: f.now, IdentityNow: time.Now, Logger: log, Providers: identity.Providers{Admin: dev.Admins()}, RegistryURL: f.registry.URL})
+	calendar, matcher := stack.Calendar, stack.ContentMatch
 	calendarStart := time.Date(f.now().Year()-1, time.January, 1, 0, 0, 0, 0, time.UTC)
 	calendarEnd := time.Date(f.now().Year()+1, time.December, 31, 0, 0, 0, 0, time.UTC)
 	if _, err := d.Conn(ctx).Exec(ctx, `INSERT INTO bizcalendar.days (day, holiday, note)
@@ -182,25 +125,8 @@ SELECT d::date, EXTRACT(ISODOW FROM d)::int IN (6, 7), ''
 FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart, calendarEnd); err != nil {
 		t.Fatal(err)
 	}
-	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Providers: identity.Providers{Admin: dev.Admins()}, Now: time.Now, Logger: log})
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
+	id, buyers, m, deletion, socialModule := stack.Identity, stack.Buyer, stack.Seller, stack.Offboarding, stack.Social
 	events.Subscribe(bus, buyers.OnAccountCreated)
-	orders := &adminOrders{}
-	kycMAC := sealtest.MAC(t)
-	sellerMedia := newStagedMedia()
-	m := sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: id, KYCMAC: kycMAC, ProductStores: noProducts{}, Now: f.now, Logger: log, Calendar: calendar, ContentMatch: matcher, Audit: audit, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: audit, Events: bus, Now: f.now, Logger: log}, queue)}, sellerfixture.SellerFakes{Jobs: queue, Media: sellerMedia, Registry: f.registry})
-	deletion := offboarding.NewWithPorts(offboarding.Ports{DB: d, Identity: id, Buyer: buyers, Seller: m, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
-	delegationDeps := delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Now: time.Now, Logger: log}
-	socialPorts := social.PortsOf(social.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: f.now, Logger: log})
-	socialPorts.Parties = partyfixture.DB(d)
-	socialPorts.Media = sellerMedia
-	socialPorts.Fingerprints = mediatest.NewFake()
-	socialPorts.Jobs = queue
-	socialPorts.Buyers = buyers
-	socialPorts.Stores = m
-	socialPorts.StoreBlocks = m
-	socialModule := social.NewWithPorts(socialPorts)
-	delegationDeps.Social = socialModule
 	events.Subscribe(bus, socialModule.OnMeasureCreated)
 	events.Subscribe(bus, socialModule.OnMeasureRevoked)
 	images, err := rpc.NewImages("https://media.example.test")
@@ -209,7 +135,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	}
 	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
 		Ready: d.Ping, Identity: id, Seller: m, Social: socialModule, Buyer: buyers, Images: images, Logger: log, Deletion: deletion,
-		Delegation: delegation.New(delegationDeps), Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: noClosingOrders{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: im.New(im.Deps{DB: d, Orders: ordering.NewReader(d, f.now), Buyers: buyers, Stores: m, Now: f.now, NewID: uuid.NewV7}), BizCalendar: calendar, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
+		Delegation: stack.Delegation, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: noClosingOrders{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: stack.IM, BizCalendar: calendar, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -238,7 +164,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	}
 	characterize.GrantAdminOwner(t, id, adminToken)
 	characterize.GrantAdminOwner(t, id, otherAdminToken)
-	f.server, f.adminToken, f.customerToken, f.otherAdminToken, f.media = server, adminToken, customerToken, otherAdminToken, sellerMedia
+	f.server, f.adminToken, f.customerToken, f.otherAdminToken, f.uploads = server, adminToken, customerToken, otherAdminToken, httpapitest.NewUploads(d, stack.Media)
 	f.admin = adminsellerconnect.NewSellerAdminServiceClient(server.Client(), server.URL, clientOptions(adminToken)...)
 	f.governance = adminsellerconnect.NewSellerGovernanceAdminServiceClient(server.Client(), server.URL, clientOptions(adminToken)...)
 	f.governanceCustomer = adminsellerconnect.NewSellerGovernanceAdminServiceClient(server.Client(), server.URL, clientOptions(customerToken)...)
@@ -251,7 +177,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	f.identityAdmin = adminidentityconnect.NewIdentityAdminServiceClient(server.Client(), server.URL, clientOptions(adminToken)...)
 	f.identityOther = adminidentityconnect.NewIdentityAdminServiceClient(server.Client(), server.URL, clientOptions(customerToken)...)
 	f.identityAnon = adminidentityconnect.NewIdentityAdminServiceClient(server.Client(), server.URL)
-	f.module, f.matcher, f.social, f.id, f.deletion, f.db, f.bus, f.orders, f.dev = m, matcher, socialModule, id, deletion, d, bus, orders, dev
+	f.module, f.matcher, f.social, f.id, f.deletion, f.db, f.bus, f.dev = m, matcher, socialModule, id, deletion, d, bus, dev
 	f.adminID, f.customerID = authenticatedAdmin.Principal.ID, authenticatedCustomer.Principal.ID
 	return f
 }
@@ -624,7 +550,10 @@ func TestDeleteAccountWaitsForOpenStoreOrdersEvenForAnAdmin(t *testing.T) {
 	f := setupAdmin(t)
 	ctx := context.Background()
 	accountID, s := f.newSeller(t, "有訂單的店")
-	f.orders.set(false, true)
+	openOrder, err := orderfixture.Insert(ctx, f.db, orderfixture.Order{StoreID: s.StoreID, BuyerID: 1, Payable: 100, Status: "PAID", CompletedAt: f.now()})
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	resp, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: sid(accountID), Reason: "使用者要求"}))
 	if err != nil {
@@ -644,7 +573,9 @@ func TestDeleteAccountWaitsForOpenStoreOrdersEvenForAnAdmin(t *testing.T) {
 	if got := f.deletionState(t, accountID, s.StoreID); got.requests != 1 || got.attempts != 2 {
 		t.Fatalf("state=%+v", got)
 	}
-	f.orders.set(false, false)
+	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE ordering.orders SET status = 'COMPLETED', completed_at = paid_at WHERE id = $1", openOrder); err != nil {
+		t.Fatal(err)
+	}
 	state, err := f.deletion.CompletePending(ctx, accountID)
 	if err != nil || state != offboarding.Completed {
 		t.Fatalf("state=%v err=%v", state, err)
@@ -717,34 +648,6 @@ func TestDeleteAccountValidatesItsInput(t *testing.T) {
 	if got := f.deletionState(t, accountID, s.StoreID); got.accountDeleted || got.requests != 0 {
 		t.Fatalf("state=%+v", got)
 	}
-}
-
-type moduleRegistry struct {
-	mu      sync.Mutex
-	replies []moduleRegistryReply
-}
-
-type moduleRegistryReply struct {
-	reg   gcis.Registration
-	found bool
-	err   error
-}
-
-func (r *moduleRegistry) reply(reg gcis.Registration, found bool, err error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.replies = append(r.replies, moduleRegistryReply{reg, found, err})
-}
-
-func (r *moduleRegistry) Lookup(context.Context, string) (gcis.Registration, bool, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if len(r.replies) == 0 {
-		return gcis.Registration{}, false, nil
-	}
-	reply := r.replies[0]
-	r.replies = r.replies[1:]
-	return reply.reg, reply.found, reply.err
 }
 
 func (f *adminFixture) suspendWithRisk(t *testing.T, storeID int64) uuid.UUID {

@@ -175,7 +175,7 @@ import _ "` + modulesPath + `media/mediatest"
 		"替身自己":       {"internal/modules/media/mediatest/store.go", false},
 		"正式程式":       {"internal/app/media.go", true},
 		"模組根":        {"internal/modules/media/module.go", true},
-		"測試輔助但不是測試檔": {"internal/httpapi/catalog/catalogtest/catalogtest.go", true},
+		"測試輔助但不是測試檔": {"internal/httpapi/httpapitest/modules.go", true},
 	} {
 		got, err := TestDoubleImportProblems(c.file, []byte(src))
 		if err != nil {

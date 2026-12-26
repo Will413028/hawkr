@@ -28,6 +28,7 @@ import (
 )
 
 type connectDriver struct {
+	stage   func(ch.Caller, string) string
 	clients map[ch.Caller]*connectClients
 
 	mu          sync.Mutex
@@ -237,6 +238,9 @@ func (d *connectDriver) etagOf(id string) (string, error) {
 }
 
 func (d *connectDriver) CreatePost(ctx context.Context, c ch.Caller, in PostInput) (Post, error) {
+	if in.Image != "" {
+		in.Image = d.stage(c, in.Image)
+	}
 	res, err := d.of(c).app.CreatePost(ctx, connect.NewRequest(&pb.CreatePostRequest{RequestId: uuid.NewV4().String(),
 		Body: in.Content, ImageStagedToken: in.Image, HashtagInputs: in.Tags, Release: &pb.CreatePostRequest_PublishNow{PublishNow: &pb.PublishNow{}},
 	}))

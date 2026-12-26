@@ -3,8 +3,11 @@
 package sellerserver
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"image"
+	"image/png"
 	"io"
 	"log/slog"
 	"slices"
@@ -12,27 +15,18 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
-	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	pb "github.com/Will413028/hawkr/backend/internal/legacy/gen/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
-	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
-	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -41,24 +35,17 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-type noJobs struct{}
-
-func (noJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
-
-func (noJobs) EnqueueReport(context.Context, river.JobArgs, *river.InsertOpts) (bool, error) {
-	return true, nil
-}
-
-type noRegistry struct{}
-
-func (noRegistry) Lookup(context.Context, string) (gcis.Registration, bool, error) {
-	return gcis.Registration{}, false, nil
-}
-
-type noProducts struct{}
-
-func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
-	return map[uuid.UUID]int64{}, nil
+func stagedLogo(t *testing.T, med *media.Module, accountID int64) string {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 4, 4))); err != nil {
+		t.Fatal(err)
+	}
+	staged, err := med.PutPublic(context.Background(), media.Uploader{ID: accountID}, &b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return staged.Token
 }
 
 type fakeRatings struct {
@@ -111,20 +98,15 @@ func (c *ratingCall) check(t *testing.T, what string) {
 func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, migrate.Module{Name: "identity", Dir: identity.Migrations()},
-		migrate.Module{Name: "payment", Dir: payment.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}))
+	d := pg.NewDB(t, httpapitest.Migrations()...)
 	now := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	bus := events.NewBus()
-	id := identity.New(identity.Deps{DB: d, Events: bus, Now: func() time.Time { return now }, Logger: log})
-	fake := mediatest.NewFake()
-	mac := sealtest.MAC(t)
 	provider := paymenttest.NewFake()
 	provider.AutoActive = true
-	var m *seller.Module
 	clock := func() time.Time { return now }
-	payments := sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: noJobs{}, Now: clock, Logger: log}), Provider: paymenttest.Provider(provider), Identity: id, Now: clock, Logger: log}, noJobs{})
-	m = sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: id, KYCMAC: mac, Payment: payments, ProductStores: noProducts{}, Now: func() time.Time { return now }, Logger: log}, sellerfixture.SellerFakes{Jobs: noJobs{}, Media: fake, Registry: noRegistry{}})
+	stack := httpapitest.New(t, d, bus, httpapitest.Options{Now: clock, Logger: log, Payments: paymenttest.Provider(provider)})
+	payments, m := stack.Payment, stack.Seller
 	events.Subscribe(bus, m.OnPayoutAccountChanged)
 	account := func() int64 {
 		var accountID int64
@@ -170,7 +152,7 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 		must(err)
 		cur, err := m.Store(ctx, s.StoreID)
 		must(err)
-		s, err = m.UpdateProfile(ctx, seller.UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: cur.Version, LogoToken: "logo", UploaderID: accountID}, nil)
+		s, err = m.UpdateProfile(ctx, seller.UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: cur.Version, LogoToken: stagedLogo(t, stack.Media, accountID), UploaderID: accountID}, nil)
 		must(err)
 		_, err = m.StampFirstExposed(ctx)
 		must(err)

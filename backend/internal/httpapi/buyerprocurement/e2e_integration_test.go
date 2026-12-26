@@ -10,24 +10,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 
 	"uuid"
 
 	"connectrpc.com/connect"
 	"github.com/riverqueue/river"
-	"github.com/riverqueue/river/rivertype"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1/procurementv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -35,93 +30,63 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-type taxonomy struct{}
-
 func catID(n int) uuid.UUID {
 	return uuid.MustParse(fmt.Sprintf("00000000-0000-7000-8000-%012d", n))
 }
 
-func parentOf(n int) *uuid.UUID {
-	id := catID(n)
-	return &id
-}
-
-func (taxonomy) CategoryTree(context.Context) ([]procurement.TaxonomyNode, error) {
-	return []procurement.TaxonomyNode{
-		{ID: catID(1), Name: "葉菜"}, {ID: catID(2), Name: "水果"}, {ID: catID(3), Name: "加工品"},
-		{ID: catID(18), ParentID: parentOf(1), Name: "帆布袋"},
-		{ID: catID(21), ParentID: parentOf(2), Name: "蘋果"}, {ID: catID(22), ParentID: parentOf(3), Name: "蘋果"},
-	}, nil
-}
-
-type products struct{}
-
-func (products) Page(context.Context, procurement.SearchQuery, procurement.SearchCursor) (procurement.SearchPage, error) {
-	return procurement.SearchPage{Hits: []procurement.SearchHit{{ProductID: catID(501), StoreID: 900}}}, nil
-}
-
-type stores struct{}
-
-func (stores) ExposableStores(_ context.Context, ids []int64) ([]seller.ExposableStore, error) {
-	out := make([]seller.ExposableStore, 0, len(ids))
-	for _, id := range ids {
-		out = append(out, seller.ExposableStore{StoreID: id})
+func seedCategories(t *testing.T, d *db.DB) {
+	t.Helper()
+	if _, err := d.Pool().Exec(t.Context(), `DELETE FROM catalog.categories`); err != nil {
+		t.Fatal(err)
 	}
-	return out, nil
-}
-
-func (stores) StoresBlockingBuyer(context.Context, int64, []int64) (map[int64]bool, error) {
-	return map[int64]bool{}, nil
-}
-
-type entitlements struct{}
-
-func (entitlements) Entitlement(context.Context, int64) (buyer.Entitlement, error) {
-	start := time.Now().UTC().Truncate(24 * time.Hour)
-	return buyer.Entitlement{MonthlyAnswerLimit: 10, PeriodStart: start, PeriodEnd: start.AddDate(0, 1, 0)}, nil
-}
-
-type openBuyers struct{}
-
-func (openBuyers) LockNotClosed(context.Context, int64) error { return nil }
-func (openBuyers) LockActive(context.Context, int64) error    { return nil }
-
-type lateQueue struct{ q procurement.JobQueue }
-
-func (l *lateQueue) EnqueueJob(ctx context.Context, a river.JobArgs, o *river.InsertOpts) (int64, error) {
-	return l.q.EnqueueJob(ctx, a, o)
-}
-
-func (l *lateQueue) CancelJob(ctx context.Context, id int64) (rivertype.JobState, bool, error) {
-	return l.q.CancelJob(ctx, id)
+	insert := func(n int, parent *uuid.UUID, name string) {
+		t.Helper()
+		if _, err := d.Pool().Exec(t.Context(), `INSERT INTO catalog.categories (id, parent_id, name, position) VALUES ($1, $2, jsonb_build_object('zh-TW', $3::text), $4)`, catID(n), parent, name, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insert(1, nil, "葉菜")
+	insert(2, nil, "水果")
+	insert(3, nil, "加工品")
+	insert(18, new(catID(1)), "帆布袋")
+	insert(21, new(catID(2)), "蘋果")
+	insert(22, new(catID(3)), "蘋果")
 }
 
 func newClient(t *testing.T, l *llm.Fake) procurementv1alpha1connect.BuyerProcurementAppServiceClient {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "procurement", Dir: procurement.Migrations()}), testdb.Jobs())
+	d := pg.NewDB(t, httpapitest.Migrations()...)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	lq := &lateQueue{}
-	m := procurement.NewWithPorts(procurement.Ports{
-		Parties: partyfixture.DB(d), DB: d, Now: time.Now, Logger: log, Jobs: lq, LLM: llm.NewFakeModel(l), Taxonomy: taxonomy{},
-		Search: products{}, Sellers: stores{}, Entitlements: entitlements{}, Events: events.NewBus(), Media: mediatest.NewFake(), Buyers: openBuyers{},
+	seedCategories(t, d)
+	world := httpapitest.NewCatalogWorldWith(t, d, httpapitest.Options{Now: time.Now, Logger: log})
+	stack := world.Stack
+	storeID, seller := world.Store()
+	input := world.Input(seller, "帆布袋", 100)
+	input.CategoryID = catID(18)
+	world.Active(storeID, seller, input)
+	httpapitest.SeedBuyer(t, d, stack.Buyer, accountID, buyerID)
+	httpapitest.SeedBuyer(t, d, stack.Buyer, accountID+1, buyerID+1)
+	serve := stack.Procurement
+	worker := procurement.NewWorker(procurement.WorkerDeps{
+		DB: d, Now: time.Now, Logger: log, Events: world.Bus, Jobs: stack.Queue, Sellers: stack.Seller, Orders: stack.Ordering,
+		Entitlements: stack.Buyer, Media: stack.Media, Catalog: stack.Catalog, LLM: llm.NewFakeModel(l),
 	})
 	workers := river.NewWorkers()
-	m.AddWorkers(workers)
+	worker.AddWorkers(workers)
 	jc, err := jobs.NewWorker(d, workers, map[string]int{river.QueueDefault: 5}, nil, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	lq.q = jc
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{}, 2)
 	go func() { _ = jc.Run(ctx); done <- struct{}{} }()
-	go func() { _ = m.RunHub(ctx); done <- struct{}{} }()
+	go func() { _ = serve.RunHub(ctx); done <- struct{}{} }()
 	t.Cleanup(func() {
 		cancel()
 		<-done
 		<-done
 	})
-	return setup(t, m)
+	return setup(t, serve)
 }
 
 func watch(t *testing.T, c procurementv1alpha1connect.BuyerProcurementAppServiceClient, runID string, account int64) []*pb.WatchRunResponse {

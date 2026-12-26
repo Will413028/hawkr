@@ -22,6 +22,7 @@ import (
 const connectPageSize = 100
 
 type connectDriver struct {
+	image   func(ch.Caller) string
 	public  map[ch.Caller]catalogv1alpha1connect.CatalogPublicServiceClient
 	sellers map[ch.Caller]catalogv1alpha1connect.SellerCatalogAppServiceClient
 	admins  map[ch.Caller]admincatalogconnect.CatalogAdminServiceClient
@@ -57,7 +58,7 @@ func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller
 func (d *connectDriver) StoreOf(c ch.Caller) string { return d.stores[c] }
 func (d *connectDriver) Unknown() string            { return "00000000-0000-7000-8000-000000000001" }
 func newRequestID() string                          { return uuid.NewV4().String() }
-func newImageToken() string                         { return "characterize-" + ch.Nonce() + ch.Nonce() }
+func newImageName() string                          { return "characterize-" + ch.Nonce() + ch.Nonce() }
 func (d *connectDriver) seller(c ch.Caller) catalogv1alpha1connect.SellerCatalogAppServiceClient {
 	return d.sellers[c]
 }
@@ -153,7 +154,7 @@ func (d *connectDriver) Categories(ctx context.Context, c ch.Caller) ([]Category
 	return out, nil
 }
 
-func (d *connectDriver) productInput(in ProductInput) *pb.ProductInput {
+func (d *connectDriver) productInput(c ch.Caller, in ProductInput) *pb.ProductInput {
 	sku := &pb.SkuInput{Price: twd(in.Price), InitialStock: int32(in.Stock)} //nolint:gosec // 情境的庫存很小
 	if in.ListPrice != 0 {
 		list := in.ListPrice
@@ -161,13 +162,13 @@ func (d *connectDriver) productInput(in ProductInput) *pb.ProductInput {
 	}
 	out := &pb.ProductInput{Title: in.Name, CategoryId: in.CategoryID, HashtagInputs: in.Hashtags, Skus: []*pb.SkuInput{sku}}
 	if in.MainImage {
-		out.Gallery = []*pb.ImageInput{{Source: &pb.ImageInput_StagedToken{StagedToken: newImageToken()}}}
+		out.Gallery = []*pb.ImageInput{{Source: &pb.ImageInput_StagedToken{StagedToken: d.image(c)}}}
 	}
 	return out
 }
 
 func (d *connectDriver) SellerCreate(ctx context.Context, c ch.Caller, in ProductInput) (Product, error) {
-	res, err := d.seller(c).CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{Product: d.productInput(in), RequestId: newRequestID()}))
+	res, err := d.seller(c).CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{Product: d.productInput(c, in), RequestId: newRequestID()}))
 	if err != nil {
 		return Product{}, ch.ConnectKind(err)
 	}
@@ -215,7 +216,7 @@ func (d *connectDriver) SellerUpdate(ctx context.Context, c ch.Caller, id string
 	if err != nil {
 		return Product{}, err
 	}
-	res, err := d.seller(c).UpdateProduct(ctx, connect.NewRequest(&pb.UpdateProductRequest{RequestId: newRequestID(), ProductId: id, Etag: cur.GetEtag(), Product: d.productInput(in)}))
+	res, err := d.seller(c).UpdateProduct(ctx, connect.NewRequest(&pb.UpdateProductRequest{RequestId: newRequestID(), ProductId: id, Etag: cur.GetEtag(), Product: d.productInput(c, in)}))
 	if err != nil {
 		return Product{}, ch.ConnectKind(err)
 	}

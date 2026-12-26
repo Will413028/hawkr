@@ -144,17 +144,21 @@ func TestDelegatedStorefrontUpdatesAreAuditedByFieldName(t *testing.T) {
 		t.Fatalf("replay: etag %s/%s succeeded=%d replayed=%d", replayed.Msg.GetStore().GetEtag(), first.Msg.GetStore().GetEtag(), d.rows(t, "SUCCEEDED"), d.rows(t, "REPLAYED"))
 	}
 
+	want := media.Uploader{ID: d.adminID, Admin: true, Store: d.storeID}
+	logoUpload := f.uploads.Public(t, want, "logo-token")
 	logoID := uuid.New().String()
-	logo, err := d.client.UpdateMyStore(ctx, storefrontUpdate(logoID, first.Msg.GetStore().GetEtag(), &pb.Store{LogoStagedToken: "logo-token"}, "logo_staged_token"))
+	logo, err := d.client.UpdateMyStore(ctx, storefrontUpdate(logoID, first.Msg.GetStore().GetEtag(), &pb.Store{LogoStagedToken: logoUpload.Token}, "logo_staged_token"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := d.changedFields(t, logoID); !slices.Equal(got, []string{"logo"}) {
 		t.Fatalf("changed = %v", got)
 	}
-	want := media.Uploader{ID: d.adminID, Admin: true, Store: d.storeID}
-	if got := f.media.uploaders; len(got) != 1 || got[0] != want {
-		t.Fatalf("uploaders = %+v, want %+v", got, want)
+	claims := f.dbCount(t, `SELECT count(*) FROM media.upload_claims WHERE kind = 'CONFIRMED'`)
+	byDelegate := f.dbCount(t, `SELECT count(*) FROM media.upload_claims c JOIN media.staged_uploads s ON s.id = c.upload_id
+		WHERE c.kind = 'CONFIRMED' AND s.uploader_admin AND s.uploader_id = `+sid(d.adminID)+` AND s.delegated_store_id = `+sid(d.storeID))
+	if claims != 1 || byDelegate != 1 {
+		t.Fatalf("confirmed uploads = %d, by %+v = %d", claims, want, byDelegate)
 	}
 
 	sameID := uuid.New().String()

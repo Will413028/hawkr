@@ -8,12 +8,9 @@ import (
 )
 
 type (
-	Ports       = ports
 	Orders      = ranking.Orders
 	Products    = ranking.Products
 	Reviews     = ranking.Reviews
 	Stores      = ranking.Stores
 	Collections = home.Collections
 )
-
-func NewWithPorts(p Ports) *Module { return newModule(p) }
