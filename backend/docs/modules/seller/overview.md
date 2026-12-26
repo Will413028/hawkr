@@ -4,7 +4,7 @@
 
 ## 1. 範圍與公開面
 
-店家業務身分與店家 profile 的擁有者：申請開店、profile、logo 與封面、措施（警告、停權與終止合作，依據是認定、風險類型或契約條款）與停權狀態的檢查、商家治理（通報、認定、措施、申訴）、關店，以及運送設定檔、刪除帳號時的店家參與者。
+店家業務身分與店家 profile 的擁有者：申請開店、profile、logo 與封面、措施（警告、停權與終止合作，依據是認定、風險類型或契約條款）與停權狀態的檢查、商家治理（通報、認定、措施、申訴）、關店，以及刪除帳號時的店家參與者。
 
 ### 1.1 資料
 
@@ -17,7 +17,7 @@
 
 ### 1.2 子領域套件
 
-- `internal/payout` 收款帳戶（payment 模組擁有）的 `PayoutAccountChanged` 訂閱者：閘門副本、fingerprint 防詐 hash（§13.1）；`internal/onboarding` 申請開店；`internal/profile` 讀取與 profile、logo、封面的寫入；`internal/suspension` 限制的寫入（`WriteRestriction`）、停權事件標記的維護（`Recompute`）、身分快照（`RecordIdentities`）、`ActingStore`，以及措施的到期與對帳 job；`internal/measure` 措施的建立（含認定、升級、終止事由與關聯帳號、`request_id` 冪等）、修改、結束、撤銷與連帶撤銷（認定撤銷、來源終止撤銷）、複審期限、申訴與裁定、內部註記、讀取（停權一律經 `suspension.Recompute`）；`internal/governance` 通報、補充與佐證的寫入、分案、設定結果、移動，案件的決定、改嚴重度與註記，以及聯絡欄位的清理；`internal/closing` 關店（查店家未結訂單的 port `Orders` 在這裡宣告）、終止合作生效後的關店（`seller.termination_effect`、每小時的 `seller.reconcile_terminations`）、恢復營業（`ReopenPlan`、`Reopen`）與刪帳參與者；`internal/purge` 關店後的兩段清理（每小時 River 排程：關店 30 天退場——清公開內容、釋放 logo 與封面並發 `StoreRetired`；關店 184 天清店家的註冊資料與 KYC（收款帳戶由 payment 刪除）；證件在刪除時 `MarkDeleted`）；`internal/kyc` 是 KYC 認證（草稿、送出、取消、審核、顯示全文、身分比對、證件圖片；加密與 blind index 用 `internal/platform/seal`，與 identity 共用）；`internal/shipprofile` 是運送設定檔、報價與預設檔存在性讀取（區域解析在 `internal/platform/shipzone`）；`internal/exposure` 是可曝光規則的套用（`Classify`）；`internal/stint` 是共用的列鎖（`LockAccountOf`）、停權狀態的推導（`Derive`、`Load`）、型別轉換與快取失效；`internal/model` 是型別、儲存的代碼、能力、事件與輸入規則；`internal/store` 是 sqlc 生成物。鄉鎮市區代碼的表在 `platform/twaddr`。
+- `internal/payout` 收款帳戶（payment 模組擁有）的 `PayoutAccountChanged` 訂閱者：閘門副本、fingerprint 防詐 hash（§13.1）；`internal/onboarding` 申請開店；`internal/profile` 讀取與 profile、logo、封面的寫入；`internal/suspension` 限制的寫入（`WriteRestriction`）、停權事件標記的維護（`Recompute`）、身分快照（`RecordIdentities`）、`ActingStore`，以及措施的到期與對帳 job；`internal/measure` 措施的建立（含認定、升級、終止事由與關聯帳號、`request_id` 冪等）、修改、結束、撤銷與連帶撤銷（認定撤銷、來源終止撤銷）、複審期限、申訴與裁定、內部註記、讀取（停權一律經 `suspension.Recompute`）；`internal/governance` 通報、補充與佐證的寫入、分案、設定結果、移動，案件的決定、改嚴重度與註記，以及聯絡欄位的清理；`internal/closing` 關店（查店家未結訂單的 port `Orders` 在這裡宣告）、終止合作生效後的關店（`seller.termination_effect`、每小時的 `seller.reconcile_terminations`）、恢復營業（`ReopenPlan`、`Reopen`）與刪帳參與者；`internal/purge` 關店後的兩段清理（每小時 River 排程：關店 30 天退場——清公開內容、釋放 logo 與封面並發 `StoreRetired`；關店 184 天清店家的註冊資料與 KYC（收款帳戶由 payment 刪除）；證件在刪除時 `MarkDeleted`）；`internal/kyc` 是 KYC 認證（草稿、送出、取消、審核、顯示全文、身分比對、證件圖片；加密與 blind index 用 `internal/platform/seal`，與 identity 共用）；`internal/exposure` 是可曝光規則的套用（`Classify`）；`internal/stint` 是共用的列鎖（`LockAccountOf`）、停權狀態的推導（`Derive`、`Load`）、型別轉換與快取失效；`internal/model` 是型別、儲存的代碼、能力、事件與輸入規則；`internal/store` 是 sqlc 生成物。鄉鎮市區代碼的表在 `platform/twaddr`。
 
 ### 1.3 公開的 Go 讀取
 
@@ -53,7 +53,7 @@
 ## 2. 申請開店與店家身分
 
 - 每個帳號最多一個目前的 stint（`status` 不是 `CLOSED`）：DB `stores_current_account` partial UNIQUE；開店在 transaction 內先 `identity.LockAccount` 再檢查，所以 UNIQUE 只是保底。重新入駐建立新的 stint，帶新的 `store_id` 與 `store_code`（`store_code` 每個 stint 一個，不重用）。`TestApplyRejectsSecondStoreAndReonboardsWithNewStint` 驗證。
-- 店家幣別（ADR `2026-12-20-shipping-profiles-seller-zones-money-consolidated` S7，計畫 D17）：`stores.currency TEXT NOT NULL`，CHECK 限平台幣別表（`internal/platform/money`）內的值；開店時由賣家國別（`postaladdr.SellerRegion`，現在只收台灣賣家）經 `money.CurrencyForRegion` 決定，現在是 TWD，模組不寫死幣別；建立後不變，換幣別是之後「整店換算商品價格」的明確操作（幣別表多於一種時才做）。公開 Go API：`Store.Currency` 與 `StoreCurrency(ctx, storeID)`（讀取在呼叫方的 transaction 內）；賣家 App 的 `Store.currency_code`（OUTPUT_ONLY，字串，值是 `stores.currency`，由 `GetMyStore`、`UpdateMyStore` 等回傳店家的方法填入）讓 client 知道商品價格要用哪個幣別，商品編輯器建立商品時用它（代行的編輯器也讀這個欄位：`GetMyStore` 可由持 `STOREFRONT_READ` 的代行 session 呼叫，只回 session 的店家，其餘 `SellerAppService` 方法不可代行，見 delegation 規格）；後台的 `Store` 目前不帶這個欄位；catalog 寫入商品時以它驗證 Money 的幣別。`shipping_fee_settings` 的金額不變，仍是 TWD 元，2b5b 由 `shipping_rates` 取代。
+- 店家幣別（ADR `2026-12-20-shipping-profiles-seller-zones-money-consolidated` S7，計畫 D17）：`stores.currency TEXT NOT NULL`，CHECK 限平台幣別表（`internal/platform/money`）內的值；開店時由賣家國別（`postaladdr.SellerRegion`，現在只收台灣賣家）經 `money.CurrencyForRegion` 決定，現在是 TWD，模組不寫死幣別；建立後不變，換幣別是之後「整店換算商品價格」的明確操作（幣別表多於一種時才做）。公開 Go API：`Store.Currency` 與 `StoreCurrency(ctx, storeID)`（讀取在呼叫方的 transaction 內）；賣家 App 的 `Store.currency_code`（OUTPUT_ONLY，字串，值是 `stores.currency`，由 `GetMyStore`、`UpdateMyStore` 等回傳店家的方法填入）讓 client 知道商品價格要用哪個幣別，商品編輯器建立商品時用它（代行的編輯器也讀這個欄位：`GetMyStore` 可由持 `STOREFRONT_READ` 的代行 session 呼叫，只回 session 的店家，其餘 `SellerAppService` 方法不可代行，見 delegation 規格）；後台的 `Store` 目前不帶這個欄位；catalog 寫入商品時以它驗證 Money 的幣別。運費金額由 `shipping` 模組保存。
 
 - SELLER ⇔ 帳號有目前的 stint：開店時在同一個 transaction 授予，任何關閉（`CloseCurrent`、`CloseForDeletion`、終止合作的關店）在同一個 transaction 移除，恢復營業（`closing.Reopen`）在同一個 transaction 重新授予（前提：帳號存活且未被 identity 停權，與開店同一個判斷；被停權的帳號撤銷終止只撤銷紀錄、不重開）。`offboarding` 遇到有 SELLER 卻沒有店家，當成不變量被破壞。
 

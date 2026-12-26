@@ -496,44 +496,6 @@ type SellerRestriction struct {
 	LegacyRiskGround        *string
 }
 
-type SellerShippingProfile struct {
-	ProfileID    int64
-	StoreID      int64
-	Name         string
-	IsDefault    bool
-	HandlingDays int32
-	Version      int64
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-}
-
-type SellerShippingRate struct {
-	ZoneID                int64
-	OptionID              int64
-	Kind                  string
-	Amount                int64
-	AdditionalItemAmount  int64
-	FreeShippingThreshold *int64
-	Currency              string
-	TransitDaysMin        int32
-	TransitDaysMax        int32
-}
-
-type SellerShippingZone struct {
-	ZoneID        int64
-	ProfileID     int64
-	Position      int32
-	Name          string
-	IsRestOfWorld bool
-}
-
-type SellerShippingZoneMember struct {
-	ZoneID             int64
-	RegionCode         string
-	AdministrativeArea string
-	Locality           string
-}
-
 type SellerStore struct {
 	StoreID             int64
 	StoreCode           int64
@@ -613,15 +575,6 @@ type SellerStoreRequirementFlag struct {
 	HasAddress         bool
 	KycApproved        bool
 	TransfersActive    bool
-}
-
-type SellerStoreShippingOption struct {
-	OptionID  int64
-	StoreID   int64
-	Name      string
-	Version   int64
-	CreatedAt time.Time
-	UpdatedAt time.Time
 }
 
 type SellerViolation struct {

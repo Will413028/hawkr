@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 func TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows(t *testing.T) {
@@ -19,7 +20,7 @@ func TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows(t *testing.T)
 	ctx := context.Background()
 	accountID, err := sellerfixture.NewAccount(ctx, d, reviewQueueBase)
 	reviewQueueMust(t, err)
-	storeID, err := sellerfixture.ExposableStoreNamed(ctx, d, accountID, reviewQueueBase, "審核佇列商店")
+	storeID, err := sellerfixture.ExposableStoreNamed(ctx, d, accountID, reviewQueueBase, "審核佇列商店", shippingfixture.DefaultProfile(d, func() time.Time { return reviewQueueBase }))
 	reviewQueueMust(t, err)
 	module, err := sellerfixture.NewModule(d, func() time.Time { return reviewQueueBase })
 	reviewQueueMust(t, err)

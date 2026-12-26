@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 func TestASignedInBuyerWhoAlsoRecordsHistoryCountsOnce(t *testing.T) {
@@ -34,7 +35,7 @@ func TestASignedInBuyerWhoAlsoRecordsHistoryCountsOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	storeID, err := sellerfixture.ExposableStore(ctx, d, sellerAccount, now)
+	storeID, err := sellerfixture.ExposableStore(ctx, d, sellerAccount, now, shippingfixture.DefaultProfile(d, func() time.Time { return now }))
 	if err != nil {
 		t.Fatal(err)
 	}

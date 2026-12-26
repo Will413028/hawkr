@@ -27,6 +27,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 type catalogBuyerFixture struct {
@@ -70,7 +71,7 @@ func (f *catalogBuyerFixture) seedExposableStore() int64 {
 		f.t.Fatal(err)
 	}
 	f.accountID = accountID
-	storeID, err := sellerfixture.ExposableStore(ctx, f.d, accountID, now)
+	storeID, err := sellerfixture.ExposableStore(ctx, f.d, accountID, now, shippingfixture.DefaultProfile(f.d, func() time.Time { return now }))
 	if err != nil {
 		f.t.Fatal(err)
 	}

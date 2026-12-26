@@ -39,6 +39,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -82,7 +83,7 @@ func monolith(t *testing.T) *connectDriver {
 	h, err := httpapi.NewHandler(httpapi.Deps{Prospect: &prospect.Module{}, Idempotency: &idempotency.Store{},
 		Ready: d.Ping, Identity: id, Delegation: del, Media: mediaModule, Logger: log,
 		Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{},
-		Buyer: &buyer.Module{}, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Discovery: &discovery.Module{},
+		Buyer: &buyer.Module{}, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Shipping: &shipping.Module{}, Discovery: &discovery.Module{},
 		ReviewQueue: &reviewqueue.Module{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, Social: &social.Module{}, Stats: ch.Stats(t), WebOrigin: ch.WebOrigin(t), Images: ch.Images(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{},
 	})
 	if err != nil {

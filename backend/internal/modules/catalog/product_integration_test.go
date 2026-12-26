@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/hashtag"
@@ -32,6 +33,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 type productFixture struct {
@@ -58,6 +60,7 @@ func newProductFixture(t *testing.T) *productFixture {
 		migrate.Module{Name: "media", Dir: media.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		shippingfixture.Migration(),
 		sellerfixture.PaymentMigration(),
 		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
@@ -81,7 +84,7 @@ func (f *productFixture) deps(d *db.DB, m Media) ports {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return withScreenStubs(ports{StoreAccounts: partyfixture.DB(d).Stores, ShippingProfileInStore: sellers.ShippingProfileInStore, LockStoreNotRetired: sellers.LockNotRetired, StoreCurrency: sellers.StoreCurrency, DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, BuyerAccounts: partyfixture.DB(d).Buyers, BuyerNotClosed: f.buyerNotClosed, Jobs: f.jobs, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: f.hasOpenReview, ShippingFeeConfigured: f.shippingFeeConfigured})
+	return withScreenStubs(ports{StoreAccounts: partyfixture.DB(d).Stores, ShippingProfileInStore: shipping.New(shipping.Deps{DB: d, Events: f.bus, Stores: sellers, Now: f.clock}).ShippingProfileInStore, LockStoreNotRetired: sellers.LockNotRetired, StoreCurrency: sellers.StoreCurrency, DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, BuyerAccounts: partyfixture.DB(d).Buyers, BuyerNotClosed: f.buyerNotClosed, Jobs: f.jobs, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: f.hasOpenReview, ShippingFeeConfigured: f.shippingFeeConfigured})
 }
 
 func (f *productFixture) buyerNotClosed(ctx context.Context, buyerID int64) error {
@@ -146,7 +149,7 @@ func (f *productFixture) store() (storeID, accountID int64) {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	storeID, err = sellerfixture.ExposableStore(f.ct, f.d, accountID, f.clock())
+	storeID, err = sellerfixture.ExposableStore(f.ct, f.d, accountID, f.clock(), shippingfixture.DefaultProfile(f.d, func() time.Time { return f.clock() }))
 	if err != nil {
 		f.t.Fatal(err)
 	}

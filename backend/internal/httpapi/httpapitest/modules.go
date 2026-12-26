@@ -35,6 +35,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
@@ -92,6 +93,7 @@ type Modules struct {
 	Buyer        *buyer.Module
 	Payment      *payment.Module
 	Seller       *seller.Module
+	Shipping     *shipping.Module
 	Catalog      *catalog.Module
 	Coupon       *coupon.Module
 	Cart         *cart.Module
@@ -137,6 +139,7 @@ func Migrations() []testdb.Step {
 		migrate.Module{Name: "assistant", Dir: assistant.Migrations()},
 		migrate.Module{Name: "procurement", Dir: procurement.Migrations()},
 		migrate.Module{Name: "prospect", Dir: prospect.Migrations()},
+		migrate.Module{Name: "shipping", Dir: shipping.Migrations()},
 		migrate.Module{Name: "review", Dir: review.Migrations()},
 		migrate.Module{Name: "im", Dir: im.Migrations()},
 		migrate.Module{Name: "crm", Dir: crm.Migrations()},
@@ -212,11 +215,12 @@ func New(t testing.TB, d *db.DB, bus *events.Bus, options Options) *Modules {
 		Images: o.Images, ImageMaxConcurrent: 1, Push: o.Push, Mail: o.Mail,
 		PushImagePrefix: images.Prefix(rpc.PushImagePreset), SuppressionKeys: notification.SuppressionKeys{Current: []byte(suppressionKey)},
 	})
+	events.SubscribeNamed(bus, seller.StoreOpenedShippingSubscriber, shared.Shipping.OnStoreOpened)
 	serve := assembly.NewServe(shared, assembly.ServeResources{AssistantModel: o.LLM})
 	return &Modules{
 		Queue: queue, Objects: o.Objects, Media: shared.Media, Audit: shared.Audit, Calendar: shared.Calendar, ContentMatch: shared.ContentMatch,
 		Inbox: shared.Inbox, Idempotency: shared.Idempotency, Identity: shared.Identity, Buyer: shared.Buyer, Payment: shared.Payment,
-		Seller: shared.Seller, Catalog: shared.Catalog, Coupon: shared.Coupon, Cart: shared.Cart, Ordering: shared.Ordering,
+		Seller: shared.Seller, Shipping: shared.Shipping, Catalog: shared.Catalog, Coupon: shared.Coupon, Cart: shared.Cart, Ordering: shared.Ordering,
 		Social: shared.Social, Review: shared.Review, IM: shared.IM, CRM: shared.CRM, Content: serve.Content, Delegation: shared.Delegation,
 		Suspension: serve.Suspension, Moderation: serve.Moderation, ImageAI: shared.ImageAI, Notification: shared.Notification,
 		Offboarding: shared.Offboarding, Discovery: shared.Discovery, Assistant: serve.Assistant, Procurement: serve.Procurement,

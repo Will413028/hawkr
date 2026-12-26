@@ -19,14 +19,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -128,7 +127,7 @@ func townAddress(locality string) *buyer.Address {
 type fakeOption struct {
 	handle string
 	name   string
-	rate   shipzone.Rate
+	rate   shipping.Rate
 }
 
 type fakeStores struct {
@@ -141,13 +140,13 @@ func (s *fakeStores) StoreIDsByAccount(_ context.Context, accountID int64) ([]in
 	return s.own[accountID], nil
 }
 
-func (s *fakeStores) QuoteStoreShippingFee(ctx context.Context, storeID int64, lines []seller.ShippingQuoteLine, dest postaladdr.Address) (seller.ShippingQuote, error) {
+func (s *fakeStores) QuoteStoreShippingFee(ctx context.Context, storeID int64, lines []shipping.ShippingQuoteLine, dest postaladdr.Address) (shipping.ShippingQuote, error) {
 	options, ok := s.fees[storeID]
 	if !ok {
-		return seller.ShippingQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "not configured").WithReason(apperr.ReasonShippingFeeNotConfigured)
+		return shipping.ShippingQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "not configured").WithReason(apperr.ReasonShippingFeeNotConfigured)
 	}
 	if only, restricted := s.served[storeID]; restricted && dest.Locality != only {
-		return seller.ShippingQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "not served").WithReason(apperr.ReasonDestinationNotServed)
+		return shipping.ShippingQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "not served").WithReason(apperr.ReasonDestinationNotServed)
 	}
 	var quantity int32
 	var subtotal int64
@@ -155,13 +154,13 @@ func (s *fakeStores) QuoteStoreShippingFee(ctx context.Context, storeID int64, l
 		quantity += l.Quantity
 		subtotal += l.Subtotal
 	}
-	out := seller.ShippingQuote{Currency: "TWD"}
+	out := shipping.ShippingQuote{Currency: "TWD"}
 	for _, o := range options {
-		q, err := seller.QuoteShippingRate(uitext.LocaleFrom(ctx), o.rate, quantity, subtotal)
+		q, err := shipping.QuoteShippingRate(uitext.LocaleFrom(ctx), o.rate, quantity, subtotal)
 		if err != nil {
-			return seller.ShippingQuote{}, err
+			return shipping.ShippingQuote{}, err
 		}
-		out.Options = append(out.Options, seller.ShippingOptionQuote{Handle: o.handle, Name: o.name, Fee: q.Fee, Combined: o.handle == seller.CombinedOptionHandle})
+		out.Options = append(out.Options, shipping.ShippingOptionQuote{Handle: o.handle, Name: o.name, Fee: q.Fee, Combined: o.handle == shipping.CombinedOptionHandle})
 	}
 	return out, nil
 }
@@ -191,7 +190,7 @@ func setup(t *testing.T) *fixture {
 		catalog: &fakeCatalog{skus: map[uuid.UUID]catalog.SkuSnapshot{}},
 		stores: &fakeStores{
 			own:  map[int64][]int64{accountA: {storeOwn}},
-			fees: map[int64][]fakeOption{storeX: {{handle: "4", name: "標準運費", rate: shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 60, FreeShippingThreshold: ptr(int64(500))}}}},
+			fees: map[int64][]fakeOption{storeX: {{handle: "4", name: "標準運費", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 60, FreeShippingThreshold: ptr(int64(500))}}}},
 		},
 		buyers: &fakeBuyers{defaults: map[int64]buyer.Address{buyerA: *townAddress("63000010")}, accounts: map[int64]int64{}, closed: map[int64]bool{}},
 		jobs:   &recorder{},
@@ -199,7 +198,7 @@ func setup(t *testing.T) *fixture {
 	}
 	p := cart.PortsOf(cart.Deps{DB: d, Now: f.now})
 	p.BuyerAccounts = partyfixture.Each(f.buyers.AccountIDByBuyerID, noStoreAccount).Buyers
-	p.Catalog, p.Stores, p.Buyers, p.Jobs = f.catalog, f.stores, f.buyers, f.jobs
+	p.Catalog, p.Stores, p.Shipping, p.Buyers, p.Jobs = f.catalog, f.stores, f.stores, f.buyers, f.jobs
 	f.m = cart.NewForTest(p)
 	return f
 }
@@ -935,8 +934,8 @@ func TestSetQuantityFailsWhenTheLinesSkuIsUnknownToCatalog(t *testing.T) {
 
 func (f *fixture) twoOptions() {
 	f.stores.fees[storeX] = []fakeOption{
-		{handle: "4", name: "標準運費", rate: shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 60}},
-		{handle: "6", name: "快遞", rate: shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 150}},
+		{handle: "4", name: "標準運費", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 60}},
+		{handle: "6", name: "快遞", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 150}},
 	}
 }
 
@@ -989,8 +988,8 @@ func TestShippingSelectionFallsBackToTheCheapestAndFlagsItWhenTheOptionDisappear
 		t.Fatalf("選項消失要退回最便宜並標示：%+v", p)
 	}
 	f.stores.fees[storeX] = []fakeOption{
-		{handle: "4", name: "標準運費", rate: shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 500}},
-		{handle: "7", name: "超商", rate: shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 90}},
+		{handle: "4", name: "標準運費", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 500}},
+		{handle: "7", name: "超商", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 90}},
 	}
 	if p := f.previewOf(buyerA, selected); p.SelectedHandle != "7" || p.Fee != 90 || !p.SelectionChanged {
 		t.Fatalf("退回的是現在最便宜的，不是舊的預設：%+v", p)
@@ -999,11 +998,11 @@ func TestShippingSelectionFallsBackToTheCheapestAndFlagsItWhenTheOptionDisappear
 
 func TestShippingSelectionCanBeTheCombinedHandleAndTiesPickTheFirstOption(t *testing.T) {
 	f := setup(t)
-	f.stores.fees[storeX] = []fakeOption{{handle: seller.CombinedOptionHandle, name: "標準運費", rate: shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 110}}}
+	f.stores.fees[storeX] = []fakeOption{{handle: shipping.CombinedOptionHandle, name: "標準運費", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 110}}}
 	sku := f.sku(storeX, 200, 50)
 	f.add(ownerA, sku, 1)
 	selected := []uuid.UUID{sku}
-	if _, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, seller.CombinedOptionHandle, selected); err != nil {
+	if _, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, shipping.CombinedOptionHandle, selected); err != nil {
 		t.Fatal(err)
 	}
 	var option *int64
@@ -1011,12 +1010,12 @@ func TestShippingSelectionCanBeTheCombinedHandleAndTiesPickTheFirstOption(t *tes
 	if err := f.db.Pool().QueryRow(context.Background(), "SELECT count(*), max(option_id) FROM cart.cart_shipping_selections WHERE buyer_id = $1", buyerA).Scan(&rows, &option); err != nil || rows != 1 || option != nil {
 		t.Fatalf("合成選項存成 NULL：rows=%d option=%v err=%v", rows, option, err)
 	}
-	if p := f.previewOf(buyerA, selected); p.SelectedHandle != seller.CombinedOptionHandle || p.SelectionChanged {
+	if p := f.previewOf(buyerA, selected); p.SelectedHandle != shipping.CombinedOptionHandle || p.SelectionChanged {
 		t.Fatalf("preview = %+v", p)
 	}
 	f.stores.fees[storeX] = []fakeOption{
-		{handle: "4", name: "甲", rate: shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 60}},
-		{handle: "6", name: "乙", rate: shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 60}},
+		{handle: "4", name: "甲", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 60}},
+		{handle: "6", name: "乙", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 60}},
 	}
 	if p := f.previewOf(buyerA, selected); p.SelectedHandle != "4" || !p.SelectionChanged {
 		t.Fatalf("合成選項不再成立，同價時取第一個：%+v", p)

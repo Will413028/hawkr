@@ -35,6 +35,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
@@ -66,7 +67,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatal(err)
 	}
 	sellerAccount := lifecycleAccount(t, ctx, accounts, "seller-lock-order")
-	if _, err := sellerfixture.ExposableStoreNamed(ctx, d, sellerAccount, clock(), "鎖順序測試店"); err != nil {
+	if _, err := sellerfixture.ExposableStoreNamed(ctx, d, sellerAccount, clock(), "鎖順序測試店", shippingfixture.DefaultProfile(d, func() time.Time { return clock() })); err != nil {
 		t.Fatal(err)
 	}
 	store, err := sellers.CurrentStore(ctx, sellerAccount)

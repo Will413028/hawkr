@@ -142,6 +142,7 @@ func setup(t *testing.T) *fixture {
 	var tick atomic.Int64
 	q := &queue{}
 	bus := events.NewBus()
+	sellerfixture.IgnoreStoreOpened(bus)
 	now := func() time.Time { return epoch.Add(time.Duration(tick.Add(1)) * time.Second) }
 	owners := sellerfixture.NewProviders(t, d, now, slog.New(slog.DiscardHandler))
 	owner := buyer.New(buyer.Deps{DB: d, Events: bus, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Media: owners.Media, Jobs: owners.Jobs})

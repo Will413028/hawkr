@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 type moderationDecideFixture struct {
@@ -123,7 +124,7 @@ func TestTakedownAndAccountDeletionRunConcurrentlyWithoutDeadlock(t *testing.T) 
 	f := newModerationDecideFixture(t)
 	_, ownerAccount := f.newBuyer(t)
 	var err error
-	storeID, err := sellerfixture.ExposableStore(context.Background(), f.db, ownerAccount, time.Now())
+	storeID, err := sellerfixture.ExposableStore(context.Background(), f.db, ownerAccount, time.Now(), shippingfixture.DefaultProfile(f.db, func() time.Time { return time.Now() }))
 	if err != nil {
 		t.Fatal(err)
 	}

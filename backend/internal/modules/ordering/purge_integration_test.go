@@ -121,6 +121,7 @@ func setupPurge(t *testing.T) *purgeFixture {
 		Calendar: base.calendar,
 		Buyers:   base.buyers,
 		Stores:   base.sellers,
+		Shipping: base.shippings,
 		Catalog:  base.catalog,
 		Cart:     base.cart,
 		Coupon:   base.coupon,
@@ -860,7 +861,7 @@ func TestPurgeDropsTheCheckoutHashOnlyWhenEveryOrderOfItIsCleared(t *testing.T) 
 		t.Fatal("the hash must be dropped once every order of the checkout is cleared")
 	}
 
-	opts, err := f.sellers.ShippingOptions(ctx, first.StoreID)
+	opts, err := f.shippings.ShippingOptions(ctx, first.StoreID)
 	if err != nil || len(opts) == 0 {
 		t.Fatal(err)
 	}

@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -25,6 +26,7 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 			Media:        &media.Module{},
 			Buyer:        &buyer.Module{},
 			Seller:       &seller.Module{},
+			Shipping:     &shipping.Module{},
 			ContentMatch: &contentmatch.Module{},
 			NewID:        uuid.NewV7,
 			Now:          time.Now,
@@ -38,6 +40,7 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 		"Media":        func(d *Deps) { d.Media = nil },
 		"Buyer":        func(d *Deps) { d.Buyer = nil },
 		"Seller":       func(d *Deps) { d.Seller = nil },
+		"Shipping":     func(d *Deps) { d.Shipping = nil },
 		"ContentMatch": func(d *Deps) { d.ContentMatch = nil },
 		"NewID":        func(d *Deps) { d.NewID = nil },
 		"Now":          func(d *Deps) { d.Now = nil },

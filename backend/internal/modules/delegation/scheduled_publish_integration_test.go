@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/testkit/delegationfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -37,7 +38,7 @@ func (f *fixture) exposableStore(t *testing.T) int64 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	storeID, err := sellerfixture.ExposableStoreNamed(context.Background(), f.db, account, f.now, fmt.Sprintf("測試店 %d", f.next()))
+	storeID, err := sellerfixture.ExposableStoreNamed(context.Background(), f.db, account, f.now, fmt.Sprintf("測試店 %d", f.next()), delegationfixture.DefaultProfile(f.db, func() time.Time { return f.now }))
 	if err != nil {
 		t.Fatal(err)
 	}

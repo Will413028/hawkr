@@ -168,7 +168,7 @@ func setup(t *testing.T) *fixture {
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnStoreProfileUpdated)
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnStoreProfileUpdateRepeated)
 	h, err := httpapi.NewHandler(httpapi.Deps{Prospect: &prospect.Module{}, Idempotency: stack.Idempotency, Procurement: &procurement.Module{}, Catalog: stack.Catalog, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Social: &social.Module{},
-		Ready: d.Ping, Identity: id, Seller: m, Buyer: buyers, Images: images, Logger: log,
+		Ready: d.Ping, Identity: id, Seller: m, Shipping: stack.Shipping, Buyer: buyers, Images: images, Logger: log,
 		Deletion: &offboarding.Module{}, Delegation: delegations, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: noClosingOrders{}, DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: payments, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 	})
 	if err != nil {

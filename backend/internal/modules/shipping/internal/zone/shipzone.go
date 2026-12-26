@@ -1,4 +1,4 @@
-package shipzone
+package zone
 
 import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"

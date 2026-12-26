@@ -4,8 +4,8 @@
 
 ## 4. 結帳
 
-- `PreviewCheckout`：請求帶 `(sku_id, 件數, 預期單價)`、`PostalAddress` 目的地、各店寄送偏好（多店，同幣別依 `store_id ASC` 分組，D37）與可選券（`google.type.Money`）。以 `seller.StoreIDsByAccount` 擋全體買家自買；依 `catalog.CheckoutSnapshot` 與 `seller.QuoteStoreShippingFee`（`postaladdr.ForShipping()`；無涵蓋回 `DESTINATION_NOT_SERVED`）逐店重算，未選選最便宜；券用 `coupon.Quote`（平台券依小計最大餘數法按 `store_id ASC` 分攤，店家券只折抵該店）。單價不符或選項失效回 `CHECKOUT_PRICE_CHANGED`。
-- `ConfirmCheckout`：另帶各店 `shipping_option_handle` 與 `expected_shipping_fee`（須涵蓋全部商品店家）。先查 `checkouts(buyer_id, idempotency_key)` 判定重放（同 `request_hash` 回原訂單、不同回 `IDEMPOTENCY_KEY_REUSED`）；新請求於 tx 外擋自買、讀 `CheckoutSnapshot`、驗運費（不符回 `CHECKOUT_PRICE_CHANGED`），檢查日曆涵蓋 `now + 30m + max(handling_days)`（N3）。進入單一 tx：
+- `PreviewCheckout`：請求帶 `(sku_id, 件數, 預期單價)`、`PostalAddress` 目的地、各店寄送偏好（多店，同幣別依 `store_id ASC` 分組，D37）與可選券（`google.type.Money`）。以 `seller.StoreIDsByAccount` 擋全體買家自買；依 `catalog.CheckoutSnapshot` 與 `shipping.QuoteStoreShippingFee`（`postaladdr.ForShipping()`；無涵蓋回 `DESTINATION_NOT_SERVED`）逐店重算，未選選最便宜；券用 `coupon.Quote`（平台券依小計最大餘數法按 `store_id ASC` 分攤，店家券只折抵該店）。單價不符或選項失效回 `CHECKOUT_PRICE_CHANGED`。
+- `ConfirmCheckout`：另帶各店 `shipping_option_handle` 與 `expected_shipping_fee`（須涵蓋全部商品店家）。先查 `checkouts(buyer_id, idempotency_key)` 判定重放（同 `request_hash` 回原訂單、不同回 `IDEMPOTENCY_KEY_REUSED`）；新請求於 tx 外擋自買、讀 `CheckoutSnapshot`。進入單一 tx（運費只在 tx 內報價一次，檢查、金額與快照用同一個結果；運費不符回 `CHECKOUT_PRICE_CHANGED`，日曆沒有涵蓋付款期限與 `max(handling_days)`、運送天數時拒絕，整筆回滾，N3）：
   0. `INSERT checkouts ... ON CONFLICT DO NOTHING`；撞鍵讀回比對 `request_hash`。新插入依 `lockorder`（buyer→catalog→cart→coupon→ordering）叫 `buyer.LockActive`，接著 `seller.LockOpen` 鎖本次全部店家（依（帳號、店家）遞增、`FOR SHARE`）並以鎖住後的資料重查可接單；任一家不可接單回 `PRODUCT_NOT_PURCHASABLE`，整筆回滾。
   1. 依 `store_id ASC` 叫 `catalog.DeductStock`（鍵 `checkout:<checkout_id>:store:<store_id>`），同 tx 重驗價格、有效狀態（不重檢 `stock_qty`）、店家與幣別、運費及日曆。
   2. `cart.RemovePurchased`（彙總各店品項，不在購物車略過）。

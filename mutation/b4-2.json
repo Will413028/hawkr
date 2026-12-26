@@ -238,8 +238,8 @@
       "id": "update-confirms-images-after-locking-the-product",
       "stack": "go-integration",
       "file": "backend/internal/modules/catalog/internal/product/product.go",
-      "old": "\t\tif err := s.confirmImages(ctx, uploader, &p); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := s.checkProfile(ctx, storeID, p.profileID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tcur, err := s.lock(ctx, q, storeID, productID)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n",
-      "new": "\t\tcur, err := s.lock(ctx, q, storeID, productID)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := s.confirmImages(ctx, uploader, &p); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := s.checkProfile(ctx, storeID, p.profileID); err != nil {\n\t\t\treturn err\n\t\t}\n",
+      "old": "\t\tif err := s.confirmImages(ctx, uploader, &p); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tcur, err := s.lock(ctx, q, storeID, productID)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n",
+      "new": "\t\tcur, err := s.lock(ctx, q, storeID, productID)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := s.confirmImages(ctx, uploader, &p); err != nil {\n\t\t\treturn err\n\t\t}\n",
       "test": "internal/modules/catalog ^TestUpdateConfirmsNewImagesBeforeLockingTheProductRow$",
       "why": "Update 先鎖商品列才 Confirm 新圖，與上層先呼叫下層再鎖自己列的順序相反，測試要紅。"
     }

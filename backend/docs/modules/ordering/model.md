@@ -5,7 +5,7 @@
 ## 1. 範圍與公開介面
 
 - 擁有：結帳（預覽與送出）、訂單、訂單明細、出貨記錄、取消、退貨、「未收到」、退款與轉帳的呼叫意圖（以 River job 承載，不存請求表，§6.4）。沒有 `aftersales` 模組，也沒有 `invoice` 模組（發票退場，ADR invoice-retirement D1）。
-- 不擁有：付款與退款的金流（payment）、庫存與銷量（catalog）、折價券（coupon）、購物車（cart）、運費規則（seller）、媒體（media）。
+- 不擁有：付款與退款的金流（payment）、庫存與銷量（catalog）、折價券（coupon）、購物車（cart）、運費規則（shipping）、媒體（media）。
 - 一位買家在一次結帳可有多筆訂單，一店一單；付款以訂單號群組送 payment（`CreatePayment(ctx, buyerID, orderNos)`，`backend/internal/modules/payment/payment.go:388`）。
 - 讀寫由 Connect 服務與模組公開方法（§8）兩條路徑；handler 在 `internal/httpapi/ordering`，只做身分、ID 解析與畫面組裝，規則都在模組。
 - 事件：發布與訂閱見 §7。背景 job（River）：付款逾時取消、逾期未出貨取消、自動完成、賣家逾期未回應依退貨原因免寄回退款或視為同意、買家逾期未寄回視為撤回、退款、轉帳與關閉付款的送出（`ordering.submit_refund`、`ordering.submit_transfer`、`ordering.close_payment`，§6.4）、營運日曆涵蓋檢查（§5）。

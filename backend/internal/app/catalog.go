@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
@@ -27,7 +28,7 @@ func subscribeCatalogMeasures(bus *events.Bus, module *catalog.Module) {
 }
 
 func subscribeCatalogShippingProfiles(bus *events.Bus, module *catalog.Module) {
-	events.SubscribeNamed(bus, seller.ShippingProfileCatalogSubscriber, module.OnShippingProfileDeleted)
+	events.SubscribeNamed(bus, shipping.ShippingProfileCatalogSubscriber, module.OnShippingProfileDeleted)
 }
 
 func subscribeCatalogAuthorityOrders(bus *events.Bus, module *catalog.Module) {

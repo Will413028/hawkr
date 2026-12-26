@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 type quoteWorld struct {
@@ -83,7 +84,7 @@ func buildQuoteWorld(t *testing.T, unit string, images ...string) *quoteWorld {
 	w.must(err)
 	w.buyerID, w.buyerAccount = profile.BuyerID, buyerAccount
 	sellerAccount := lifecycleAccount(t, ctx, m.accounts, "quote-seller")
-	w.storeID, err = sellerfixture.ExposableStoreNamed(ctx, d, sellerAccount, now, "報價測試店")
+	w.storeID, err = sellerfixture.ExposableStoreNamed(ctx, d, sellerAccount, now, "報價測試店", shippingfixture.DefaultProfile(d, func() time.Time { return now }))
 	w.must(err)
 
 	w.publish(images...)

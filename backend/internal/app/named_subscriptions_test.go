@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -62,7 +63,7 @@ func TestEveryListedNamedSubscriptionIsWired(t *testing.T) {
 	subscribeAppEvents(&assembly.Modules{
 		Core: assembly.Core{
 			Bus: bus, DB: &db.DB{}, Logger: slog.New(slog.DiscardHandler),
-			Buyer: &buyer.Module{}, Seller: &seller.Module{}, Catalog: &catalog.Module{}, ContentMatch: &contentmatch.Module{},
+			Buyer: &buyer.Module{}, Seller: &seller.Module{}, Shipping: &shipping.Module{}, Catalog: &catalog.Module{}, ContentMatch: &contentmatch.Module{},
 		},
 		Coupon: &coupon.Module{}, Cart: &cart.Module{}, Review: &review.Module{}, IM: &im.Module{}, CRM: &crm.Module{},
 		Social: &social.Module{}, ImageAI: &imageai.Module{}, Delegation: &delegation.Module{},

@@ -108,10 +108,10 @@ func (s *Service) Apply(ctx context.Context, in model.ApplyInput) (model.Store, 
 		}); err != nil {
 			return err
 		}
-		if err := events.Publish(ctx, s.d.Events, model.StoreOpened{
+		if err := events.PublishRequired(ctx, s.d.Events, model.StoreOpened{
 			EventID: uuid.NewV7(), OccurredAt: now,
 			StoreID: created.StoreID, StoreCode: created.StoreCode, AccountID: created.AccountID,
-		}); err != nil {
+		}, model.StoreOpenedShippingSubscriber); err != nil {
 			return err
 		}
 		if err := s.retain.StoreOpened(ctx, in.AccountID); err != nil {
@@ -177,11 +177,6 @@ func (s *Service) insert(ctx context.Context, q *store.Queries, accountID int64,
 			continue
 		}
 		if err != nil {
-			return row, err
-		}
-		if _, err := q.InsertStoreShippingOption(ctx, store.InsertStoreShippingOptionParams{
-			StoreID: row.StoreID, Name: model.DefaultShippingOptionName(uitext.LocaleFrom(ctx)), Now: now,
-		}); err != nil {
 			return row, err
 		}
 		return row, nil

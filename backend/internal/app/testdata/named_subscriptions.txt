@@ -41,12 +41,13 @@ internal/modules/seller/internal/model.MeasureEnded contentmatch.measure_ended
 internal/modules/seller/internal/model.MeasureRevised contentmatch.measure_revised
 internal/modules/seller/internal/model.MeasureRevoked contentmatch.measure_revoked
 internal/modules/seller/internal/model.MeasureRevoked review.measure_revoked
-internal/modules/seller/internal/model.ShippingProfileDeleted catalog.shipping_profile_deleted
+internal/modules/seller/internal/model.StoreOpened shipping.store_opened
 internal/modules/seller/internal/model.StoreProfileUpdateRepeated delegation.audit
 internal/modules/seller/internal/model.StoreProfileUpdated delegation.audit
 internal/modules/seller/internal/model.StoreRetired catalog.store_retired
 internal/modules/seller/internal/model.StoreRetired crm.store_retired
 internal/modules/seller/internal/model.StoreRetired moderation.store_retired
+internal/modules/shipping/internal/model.ShippingProfileDeleted catalog.shipping_profile_deleted
 internal/modules/social/internal/model.PostCreated delegation.audit
 internal/modules/social/internal/model.PostDeleted delegation.audit
 internal/modules/social/internal/model.PostPublishRepeated delegation.audit

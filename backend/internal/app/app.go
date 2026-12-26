@@ -349,6 +349,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		AppLogin:              appLogin,
 		Buyer:                 shared.Buyer,
 		Seller:                shared.Seller,
+		Shipping:              shared.Shipping,
 		Payment:               shared.Payment,
 		PaymentPublishableKey: paymentPublishableKey,
 		BizCalendar:           shared.Calendar,

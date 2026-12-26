@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -27,6 +28,7 @@ type sellerCommand struct {
 	Jobs     jobs.Enqueuer
 	Identity *identity.Module
 	Seller   *seller.Module
+	Shipping *shipping.Module
 	Logger   *slog.Logger
 }
 
@@ -68,9 +70,10 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 	subscribeCatalogMeasures(bus, core.Catalog)
 	subscribeCatalogAuthorityOrders(bus, core.Catalog)
 	subscribeCatalogShippingProfiles(bus, core.Catalog)
+	subscribeShippingStoreOpened(bus, core.Shipping)
 	subscribeContentMatchMeasures(bus, d, core.ContentMatch)
 	subscribeSellerPayout(bus, core.Seller)
-	return &sellerCommand{DB: d, Bus: bus, Jobs: jc, Identity: core.Identity, Seller: core.Seller, Logger: log}, nil
+	return &sellerCommand{DB: d, Bus: bus, Jobs: jc, Identity: core.Identity, Seller: core.Seller, Shipping: core.Shipping, Logger: log}, nil
 }
 
 func (c *sellerCommand) Close() { c.DB.Close() }
@@ -120,6 +123,9 @@ func runDevSeed(ctx context.Context, args []string, out io.Writer) error {
 	ids := make([]int64, 0, len(stores))
 	for _, st := range stores {
 		ids = append(ids, st.StoreID)
+	}
+	if err := c.Shipping.SeedDevStores(ctx, ids); err != nil {
+		return err
 	}
 	seedFake := payment.NewAutoActiveFake()
 	if err := seedPaymentAccounts(ctx, c, seedFake, ids, out); err != nil {

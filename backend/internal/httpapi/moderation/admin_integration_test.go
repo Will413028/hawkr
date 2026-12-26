@@ -54,6 +54,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 var pg *testdb.Server
@@ -119,7 +120,7 @@ func startAdminStack(t *testing.T) *adminStack {
 		t.Fatal(err)
 	}
 	h, err := httpapi.NewHandler(httpapi.Deps{Prospect: &prospect.Module{}, Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
-		Ready: d.Ping, Identity: id, Seller: sellers, Social: socialModule, Buyer: buyers, Images: images, Logger: log, Deletion: stack.Offboarding,
+		Ready: d.Ping, Identity: id, Seller: sellers, Shipping: stack.Shipping, Social: socialModule, Buyer: buyers, Images: images, Logger: log, Deletion: stack.Offboarding,
 		Delegation: stack.Delegation, Stats: ch.Stats(t), WebOrigin: ch.WebOrigin(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute,
 		Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: mod, Notification: &notification.Module{},
 		BuyerPorts: httpbuyer.Ports{Stores: sellers},
@@ -195,7 +196,7 @@ func (s *adminStack) world(t *testing.T) world {
 	if err != nil {
 		t.Fatal(err)
 	}
-	storeID, err := sellerfixture.ExposableStore(ctx, s.db, accountID, now)
+	storeID, err := sellerfixture.ExposableStore(ctx, s.db, accountID, now, shippingfixture.DefaultProfile(s.db, func() time.Time { return now }))
 	if err != nil {
 		t.Fatal(err)
 	}

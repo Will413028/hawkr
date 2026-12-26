@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 	"uuid"
 
 	"connectrpc.com/connect"
@@ -18,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 const delegateRefundReason = "店家來電要求退款"
@@ -201,7 +203,7 @@ func TestDelegatedRefundRefusals(t *testing.T) {
 		s := newDelegatedCancellation(t)
 		orderNo := s.shippedOrder()
 		account := lifecycleAccount(t, s.ctx, s.modules.accounts, "other-seller")
-		other, err := sellerfixture.ExposableStoreNamed(s.ctx, s.d, account, s.now, "別家店")
+		other, err := sellerfixture.ExposableStoreNamed(s.ctx, s.d, account, s.now, "別家店", shippingfixture.DefaultProfile(s.d, func() time.Time { return s.now }))
 		s.must(err)
 		session := s.session(other, refundCaps...)
 		s.refusedRefund(session, refundMessage(orderNo, 1), connect.CodeNotFound)

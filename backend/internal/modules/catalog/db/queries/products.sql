@@ -5,7 +5,7 @@ VALUES (sqlc.arg(id), sqlc.arg(store_id), sqlc.arg(category_id), sqlc.arg(title)
         sqlc.arg(min_price), sqlc.arg(max_price), sqlc.arg(currency), sqlc.arg(searchable_text), sqlc.narg(low_stock_threshold), sqlc.narg(shipping_profile_id), sqlc.arg(now), sqlc.arg(now));
 
 -- name: LockOwnProduct :one
-SELECT id, title, status, first_published_at, content_version FROM catalog.products
+SELECT id, title, status, first_published_at, content_version, shipping_profile_id FROM catalog.products
 WHERE id = sqlc.arg(id) AND store_id = sqlc.arg(store_id) AND deleted_at IS NULL
 FOR UPDATE;
 

@@ -134,7 +134,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 		t.Fatal(err)
 	}
 	h, err := httpapi.NewHandler(httpapi.Deps{Prospect: stack.Prospect, Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
-		Ready: d.Ping, Identity: id, Seller: m, Social: socialModule, Buyer: buyers, Images: images, Logger: log, Deletion: deletion,
+		Ready: d.Ping, Identity: id, Seller: m, Shipping: stack.Shipping, Social: socialModule, Buyer: buyers, Images: images, Logger: log, Deletion: deletion,
 		Delegation: stack.Delegation, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: noClosingOrders{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: stack.IM, BizCalendar: calendar, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 	})
 	if err != nil {

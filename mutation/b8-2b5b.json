@@ -3,118 +3,118 @@
     {
       "id": "resolve-ignores-locality",
       "stack": "go",
-      "file": "backend/internal/platform/shipzone/shipzone.go",
+      "file": "backend/internal/modules/shipping/internal/zone/shipzone.go",
       "old": "\tif m.Locality != \"\" && m.Locality != a.Locality {\n\t\treturn false\n\t}\n\treturn true\n}\n\nfunc Overlap",
       "new": "\treturn true\n}\n\nfunc Overlap",
-      "test": "internal/platform/shipzone ^TestResolveUsesTheLocalityLevelOfAMember$",
+      "test": "internal/modules/shipping/internal/zone ^TestResolveUsesTheLocalityLevelOfAMember$",
       "why": "Resolve 不比對 locality 層級，同縣市的其他鄉鎮會被蘭嶼成員命中（失敗行：同縣市的其他鄉鎮要落到其他地區）。"
     },
     {
       "id": "resolve-skips-rest-of-world",
       "stack": "go",
-      "file": "backend/internal/platform/shipzone/shipzone.go",
+      "file": "backend/internal/modules/shipping/internal/zone/shipzone.go",
       "old": "\tif rest != nil {\n\t\treturn *rest, nil\n\t}",
       "new": "\tif rest != nil && len(p.Zones) < 0 {\n\t\treturn *rest, nil\n\t}",
-      "test": "internal/platform/shipzone ^TestResolveFallsBackToRestOfWorldOnlyWhenNothingMatches$",
+      "test": "internal/modules/shipping/internal/zone ^TestResolveFallsBackToRestOfWorldOnlyWhenNothingMatches$",
       "why": "未命中時不用其他地區區域，直接回 DESTINATION_NOT_SERVED（失敗行：未命中要用其他地區）。"
     },
     {
       "id": "overlap-ignores-hierarchy",
       "stack": "go",
-      "file": "backend/internal/platform/shipzone/shipzone.go",
+      "file": "backend/internal/modules/shipping/internal/zone/shipzone.go",
       "old": "\tif a.AdministrativeArea != \"\" && b.AdministrativeArea != \"\" && a.AdministrativeArea != b.AdministrativeArea {",
       "new": "\tif a.AdministrativeArea != b.AdministrativeArea {",
-      "test": "internal/platform/shipzone ^TestOverlapIsHierarchical$",
+      "test": "internal/modules/shipping/internal/zone ^TestOverlapIsHierarchical$",
       "why": "重疊判斷不把空層級當作涵蓋整個上層，國家與縣市成員不算重疊。"
     },
     {
       "id": "profile-save-accepts-overlap",
       "stack": "go",
-      "file": "backend/internal/modules/seller/internal/shipprofile/validate.go",
-      "old": "func zonesOverlap(a, b shipzone.Zone) bool {\n\tfor _, x := range a.Members {",
-      "new": "func zonesOverlap(a, b shipzone.Zone) bool {\n\tfor _, x := range a.Members[:0] {",
-      "test": "internal/modules/seller/internal/shipprofile ^TestValidateRejectsOverlappingMembersInOneProfile$",
+      "file": "backend/internal/modules/shipping/internal/shipprofile/validate.go",
+      "old": "func zonesOverlap(a, b zone.Zone) bool {\n\tfor _, x := range a.Members {",
+      "new": "func zonesOverlap(a, b zone.Zone) bool {\n\tfor _, x := range a.Members[:0] {",
+      "test": "internal/modules/shipping/internal/shipprofile ^TestValidateRejectsOverlappingMembersInOneProfile$",
       "why": "同一個設定檔的不同區域成員重疊仍可存（失敗行：err 的 invalid_argument 與 Zones[1].Members 欄位檢查）。"
     },
     {
       "id": "profile-save-accepts-overlap-integration",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/shipprofile/validate.go",
-      "old": "func zonesOverlap(a, b shipzone.Zone) bool {\n\tfor _, x := range a.Members {",
-      "new": "func zonesOverlap(a, b shipzone.Zone) bool {\n\tfor _, x := range a.Members[:0] {",
-      "test": "internal/modules/seller ^TestShippingProfileRejectsOverlapsAndStaleVersions$",
+      "file": "backend/internal/modules/shipping/internal/shipprofile/validate.go",
+      "old": "func zonesOverlap(a, b zone.Zone) bool {\n\tfor _, x := range a.Members {",
+      "new": "func zonesOverlap(a, b zone.Zone) bool {\n\tfor _, x := range a.Members[:0] {",
+      "test": "internal/modules/shipping ^TestShippingProfileRejectsOverlapsAndStaleVersions$",
       "why": "整合層：重疊的設定檔存進 DB（失敗行：成員重疊的 KindInvalidInput 檢查）。"
     },
     {
       "id": "product-without-profile-skips-default",
       "stack": "go",
-      "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
-      "old": "\t\tid := defaultID\n\t\tif line.ShippingProfileID != nil {",
-      "new": "\t\tid := int64(0)\n\t\tif line.ShippingProfileID != nil {",
-      "test": "internal/modules/seller/internal/shipprofile ^TestGroupLinesUsesTheDefaultProfileWhenAProductHasNone$",
+      "file": "backend/internal/modules/shipping/internal/shipprofile/shipprofile.go",
+      "old": "\t\tid := defaultID\n\t\tif line.ShippingProfileID != nil",
+      "new": "\t\tid := int64(0 * defaultID)\n\t\tif line.ShippingProfileID != nil",
+      "test": "internal/modules/shipping/internal/shipprofile ^TestGroupLinesUsesTheDefaultProfileWhenAProductHasNone$",
       "why": "商品未指定設定檔時不歸到預設檔（失敗行：預設檔 groups[3] 的件數與小計檢查）。"
     },
     {
       "id": "multi-profile-quote-counts-one",
       "stack": "go",
-      "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
+      "file": "backend/internal/modules/shipping/internal/shipprofile/shipprofile.go",
       "old": "\t\t\toq.Fee += pq.Fee",
       "new": "\t\t\toq.Fee = pq.Fee",
-      "test": "internal/modules/seller/internal/shipprofile ^TestPriceProfilesMergesProfilesByOptionIDAndAddsTheFees$",
+      "test": "internal/modules/shipping/internal/shipprofile ^TestPriceProfilesMergesProfilesByOptionIDAndAddsTheFees$",
       "why": "多個設定檔的同一選項運費只算最後一個（失敗行：got.Options[0].Fee != 360 的檢查，只剩 300）。"
     },
     {
       "id": "multi-profile-quote-counts-one-integration",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
+      "file": "backend/internal/modules/shipping/internal/shipprofile/shipprofile.go",
       "old": "\t\t\toq.Fee += pq.Fee",
       "new": "\t\t\toq.Fee = pq.Fee",
-      "test": "internal/modules/seller ^TestQuoteStoreShippingFeeMergesProfilesByOptionAndSynthesizesCombined$",
+      "test": "internal/modules/shipping ^TestQuoteStoreShippingFeeMergesProfilesByOptionAndSynthesizesCombined$",
       "why": "整合層：多設定檔同一選項只算最後一個（失敗行：q.Options[0].Fee != 360，只算最後一個得 300）。"
     },
     {
       "id": "free-shipping-needs-more-than-threshold",
       "stack": "go",
-      "file": "backend/internal/modules/seller/internal/model/shipping_profile.go",
+      "file": "backend/internal/modules/shipping/internal/model/shipping_profile.go",
       "old": "\tif subtotal >= threshold {",
       "new": "\tif subtotal > threshold {",
-      "test": "internal/modules/seller/internal/model ^TestQuoteRateBoundaries$",
+      "test": "internal/modules/shipping/internal/model ^TestQuoteRateBoundaries$",
       "why": "小計剛好等於門檻不免運（失敗行：小計等於門檻免運的 fee 檢查）。"
     },
     {
       "id": "per-item-ignores-additional-items",
       "stack": "go",
-      "file": "backend/internal/modules/seller/internal/model/shipping_profile.go",
+      "file": "backend/internal/modules/shipping/internal/model/shipping_profile.go",
       "old": "\t\tfee += int64(quantity-1) * rate.AdditionalItemAmount",
       "new": "\t\tfee += 0 * int64(quantity-1) * rate.AdditionalItemAmount",
-      "test": "internal/modules/seller/internal/model ^TestQuoteRateBoundaries$",
+      "test": "internal/modules/shipping/internal/model ^TestQuoteRateBoundaries$",
       "why": "按件數計費不加收每多一件（失敗行：按件數每多一件加收的 fee 檢查）。"
     },
     {
       "id": "zero-fee-allows-threshold",
       "stack": "go",
-      "file": "backend/internal/modules/seller/internal/shipprofile/validate.go",
+      "file": "backend/internal/modules/shipping/internal/shipprofile/validate.go",
       "old": "\t\tcase r.Amount == 0:",
       "new": "\t\tcase r.Amount < 0:",
-      "test": "internal/modules/seller/internal/shipprofile ^TestValidateRuleBoundaries$",
+      "test": "internal/modules/shipping/internal/shipprofile ^TestValidateRuleBoundaries$",
       "why": "運費 0 仍可設免運門檻（失敗行：零運費有門檻）。"
     },
     {
       "id": "handling-days-upper-bound-off-by-one",
       "stack": "go",
-      "file": "backend/internal/modules/seller/internal/shipprofile/validate.go",
+      "file": "backend/internal/modules/shipping/internal/shipprofile/validate.go",
       "old": "in.HandlingDays > model.MaxHandlingDays",
       "new": "in.HandlingDays > model.MaxHandlingDays+1",
-      "test": "internal/modules/seller/internal/shipprofile ^TestValidateHandlingDaysLiveOnTheProfile$",
+      "test": "internal/modules/shipping/internal/shipprofile ^TestValidateHandlingDaysLiveOnTheProfile$",
       "why": "處理天數 8 被接受（失敗行：處理天數 8）。"
     },
     {
       "id": "demote-default-demotes-the-new-default",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/store/shipping_profile.sql.go",
+      "file": "backend/internal/modules/shipping/internal/store/shipping_profile.sql.go",
       "old": "WHERE store_id = $2 AND is_default AND profile_id <> $3",
       "new": "WHERE store_id = $2 AND is_default AND profile_id = $3",
-      "test": "internal/modules/seller ^TestShippingProfileKeepsExactlyOneDefault$",
+      "test": "internal/modules/shipping ^TestShippingProfileKeepsExactlyOneDefault$",
       "why": "換預設時降級的是新設定檔而不是舊預設（參數個數不變；失敗行：新預設要取代舊預設的 first.IsDefault 檢查）。"
     },
     {
@@ -163,58 +163,49 @@
       "why": "其他地區仍送出目的地，送出內容測試應變紅（失敗行：expect(input.zones[1]?.members).toEqual([])；該測試的 zone 無成員，故改成讓測試草稿帶成員）。"
     },
     {
-      "id": "profile-in-store-check-takes-no-share-lock",
+      "id": "profile-in-store-check-locks-the-row-again",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/store/shipping_profile.sql.go",
-      "old": "AND profile_id = $2\n    FOR SHARE\n)",
-      "new": "AND profile_id = $2\n)",
-      "test": "internal/modules/seller ^TestShippingProfileDeleteWaitsForAProductWriteThatChecksTheProfile$",
-      "why": "商品存檔檢查設定檔時不鎖列，刪除不再等待（參數個數不變；失敗行：商品存檔還沒提交時刪除不該完成）。FOR UPDATE（刪除端）拿掉不會變紅：刪除的 DELETE 本來就與 FOR SHARE 衝突，FOR UPDATE 只是避免先讀後鎖升級。"
+      "file": "backend/internal/modules/shipping/internal/store/shipping_profile.sql.go",
+      "old": "FROM shipping.shipping_profiles\n    WHERE store_id = $1 AND profile_id = $2\n)",
+      "new": "FROM shipping.shipping_profiles\n    WHERE store_id = $1 AND profile_id = $2\n    FOR SHARE\n)",
+      "test": "internal/modules/shipping/ ^TestAProductWriteThatChecksAProfileDoesNotBlockItsDeletionAndTheStaleReferenceQuotesTheDefault$",
+      "why": "catalog 檢查設定檔又鎖列，商品存檔期間刪除設定檔被擋住"
     },
     {
       "id": "quote-absent-threshold-as-zero",
       "stack": "go",
-      "file": "backend/internal/modules/seller/internal/model/shipping_profile.go",
+      "file": "backend/internal/modules/shipping/internal/model/shipping_profile.go",
       "old": "\tif rate.FreeShippingThreshold == nil {\n\t\treturn RateQuote{Fee: fee}, nil\n\t}\n\tthreshold := *rate.FreeShippingThreshold\n",
       "new": "\tthreshold := int64(0)\n\tif rate.FreeShippingThreshold != nil {\n\t\tthreshold = *rate.FreeShippingThreshold\n\t}\n",
-      "test": "internal/modules/seller/internal/model ^TestQuoteRateBoundaries$",
+      "test": "internal/modules/shipping/internal/model ^TestQuoteRateBoundaries$",
       "why": "沒有免運門檻時把門檻視為 0，無門檻訂單錯誤免運（失敗行：「沒有門檻沒有差額」案例；取代 b3-2a 同名 mutant，指向新程式）。"
     },
     {
       "id": "profile-save-authorized-with-read-capability",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
-      "old": "model.Authorize(uitext.LocaleFrom(ctx), current, model.CapStorefrontWrite); err != nil {\n\t\treturn time.Time{}, err",
-      "new": "model.Authorize(uitext.LocaleFrom(ctx), current, model.CapAccountSelfRead); err != nil {\n\t\treturn time.Time{}, err",
-      "test": "internal/modules/seller ^TestShippingProfileWritesRequireStorefrontWriteAndStayInTheirStore$",
+      "file": "backend/internal/modules/shipping/internal/shipprofile/shipprofile.go",
+      "old": "return current, seller.Authorize(uitext.LocaleFrom(ctx), current, seller.CapStorefrontWrite)",
+      "new": "return current, seller.Authorize(uitext.LocaleFrom(ctx), current, seller.CapAccountSelfRead)",
+      "test": "internal/modules/shipping ^TestShippingProfileWritesRequireStorefrontWriteAndStayInTheirStore$",
       "why": "只讀能力會允許停權店家儲存運送設定檔（失敗行：停權要回 PermissionDenied；取代 b3-2a save-authorized-with-read-capability）。"
     },
     {
       "id": "shipping-fee-configured-always-true",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/shipping_fee.go",
+      "file": "backend/internal/modules/shipping/shipping.go",
       "old": "return m.shipProfile.Configured(ctx, storeID)",
       "new": "return true, nil",
-      "test": "internal/modules/seller ^TestShippingProfileUpdateReplacesTheWholeGroupAndBumpsTheVersion$",
+      "test": "internal/modules/shipping ^TestShippingProfileUpdateReplacesTheWholeGroupAndBumpsTheVersion$",
       "why": "尚未設定的店家必須回報未設定（失敗行：尚未設定 configured=false；取代 b3-2a 同名 mutant）。"
     },
     {
       "id": "wire-always-configured",
       "stack": "go-integration",
       "file": "backend/internal/modules/catalog/catalog.go",
-      "old": "ShippingFeeConfigured: d.Seller.ShippingFeeConfigured,",
+      "old": "ShippingFeeConfigured: d.Shipping.ShippingFeeConfigured,",
       "new": "ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil },",
-      "test": "internal/app ^TestActivationReadsSellerShippingProfiles$",
+      "test": "internal/app/ ^TestActivationReadsShippingProfiles$",
       "why": "接線不讀 seller 的預設設定檔，上架檢查形同虛設（取代 b3-2b 舊測試名）。"
-    },
-    {
-      "id": "update-checks-profile-after-locking-the-product",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/catalog/internal/product/product.go",
-      "old": "\t\tif err := s.checkProfile(ctx, storeID, p.profileID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tcur, err := s.lock(ctx, q, storeID, productID)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n",
-      "new": "\t\tcur, err := s.lock(ctx, q, storeID, productID)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := s.checkProfile(ctx, storeID, p.profileID); err != nil {\n\t\t\treturn err\n\t\t}\n",
-      "test": "internal/modules/catalog ^TestProductShippingProfileMustBelongToTheSameStore$",
-      "why": "Update 先鎖商品列才檢查設定檔（FOR SHARE），鎖順序與刪除端相反；鎖順序檢查器（testdb）會在該測試的 Update 呼叫上失敗（失敗訊息：鎖順序倒退）。前提是該測試有走 Update 路徑，若沒有，CI 會顯示存活。"
     }
   ]
 }

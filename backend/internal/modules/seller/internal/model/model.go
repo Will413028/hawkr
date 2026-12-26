@@ -286,6 +286,8 @@ type StoreProfileUpdated struct{ StoreProfileWritten }
 
 type StoreProfileUpdateRepeated struct{ StoreProfileWritten }
 
+const StoreOpenedShippingSubscriber = "shipping.store_opened"
+
 type StoreOpened struct {
 	OccurredAt                    time.Time
 	EventID                       uuid.UUID

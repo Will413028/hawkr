@@ -488,6 +488,7 @@ func TestCalendarCoverageCheckIntegration(t *testing.T) {
 		Calendar: cal,
 		Buyers:   stubBuyers{},
 		Stores:   stubStores{},
+		Shipping: stubStores{},
 		Catalog:  stubCatalog{},
 		Cart:     stubCart{},
 		Coupon:   stubCoupon{},

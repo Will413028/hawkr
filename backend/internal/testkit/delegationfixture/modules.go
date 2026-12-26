@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
@@ -17,8 +18,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 type Config struct {
@@ -55,11 +58,21 @@ func New(c Config) (Modules, error) {
 		Payment:  sellerfixture.NewPayment(c.DB, c.Events, c.Jobs, c.Now, c.Logger),
 		Registry: registry, ContentMatch: matches, Now: c.Now, Logger: c.Logger,
 	})
-	products := catalog.New(catalog.Deps{DB: c.DB, Events: c.Events, Jobs: c.Jobs, Media: media, ContentMatch: matches, Buyer: buyers, Seller: sellers, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger})
+	shippings := shipping.New(shipping.Deps{DB: c.DB, Events: c.Events, Stores: sellers, Now: c.Now})
+	events.SubscribeNamed(c.Events, seller.StoreOpenedShippingSubscriber, shippings.OnStoreOpened)
+	products := catalog.New(catalog.Deps{DB: c.DB, Events: c.Events, Jobs: c.Jobs, Media: media, ContentMatch: matches, Buyer: buyers, Seller: sellers, Shipping: shippings, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger})
 	return Modules{
 		Seller:       sellers,
 		SellerReader: seller.NewReader(c.DB, c.Now),
 		Catalog:      products,
 		Social:       social.New(social.Deps{DB: c.DB, Events: c.Events, Media: media, ContentMatch: matches, Jobs: c.Jobs, Buyers: buyers, Sellers: sellers, Catalog: products, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger}),
 	}, nil
+}
+
+func DefaultProfile(d *db.DB, now func() time.Time) func(*events.Bus, *seller.Module) {
+	return shippingfixture.DefaultProfile(d, now)
+}
+
+func ShippingMigration() migrate.Module {
+	return shippingfixture.Migration()
 }

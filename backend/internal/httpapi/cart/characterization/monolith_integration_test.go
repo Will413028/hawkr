@@ -85,7 +85,7 @@ func startMonolith(t *testing.T) *monolith {
 	}
 	cartModule := stack.Cart
 	h, err := httpapi.NewHandler(httpapi.Deps{Prospect: &prospect.Module{}, Idempotency: stack.Idempotency, Procurement: &procurement.Module{}, Catalog: stack.Catalog, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
-		Ready: d.Ping, Identity: id, Seller: sellers, Social: &social.Module{}, Buyer: buyers, Images: images, Logger: log, Deletion: stack.Offboarding,
+		Ready: d.Ping, Identity: id, Seller: sellers, Shipping: stack.Shipping, Social: &social.Module{}, Buyer: buyers, Images: images, Logger: log, Deletion: stack.Offboarding,
 		Delegation: stack.Delegation,
 		Stats:      ch.Stats(t), WebOrigin: ch.WebOrigin(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute,
 		Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: cartModule, Ordering: &ordering.Module{},

@@ -1,22 +1,24 @@
 //go:build integration
 
-package seller_test
+package shipping_test
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	. "github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 )
+
+var taipei = postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000010"}
 
 func (f *fixture) standardOption(t *testing.T, storeID int64) int64 {
 	t.Helper()
@@ -28,7 +30,7 @@ func (f *fixture) standardOption(t *testing.T, storeID int64) int64 {
 	return options[0].ID
 }
 
-func (f *fixture) profileInput(t *testing.T, storeID int64, name string, isDefault bool, zones ...shipzone.Zone) ShippingProfileInput {
+func (f *fixture) profileInput(t *testing.T, storeID int64, name string, isDefault bool, zones ...Zone) ShippingProfileInput {
 	t.Helper()
 	option := f.standardOption(t, storeID)
 	zones = slices.Clone(zones)
@@ -43,13 +45,13 @@ func (f *fixture) profileInput(t *testing.T, storeID int64, name string, isDefau
 	return ShippingProfileInput{StoreID: storeID, Name: name, IsDefault: isDefault, HandlingDays: 3, Zones: zones}
 }
 
-func twZone(name string, amount int64, members ...shipzone.Member) shipzone.Zone {
+func twZone(name string, amount int64, members ...Member) Zone {
 	if len(members) == 0 {
-		members = []shipzone.Member{{RegionCode: "TW"}}
+		members = []Member{{RegionCode: "TW"}}
 	}
-	return shipzone.Zone{
+	return Zone{
 		Name: name, Members: members,
-		Rates: []shipzone.Rate{{Kind: shipzone.RateFlat, Currency: "TWD", Amount: amount, TransitDaysMin: 1, TransitDaysMax: 3}},
+		Rates: []Rate{{Kind: RateFlat, Currency: "TWD", Amount: amount, TransitDaysMin: 1, TransitDaysMax: 3}},
 	}
 }
 
@@ -69,7 +71,7 @@ func TestShippingProfileUpdateReplacesTheWholeGroupAndBumpsTheVersion(t *testing
 	if configured, err := f.module.ShippingFeeConfigured(ctx, s.StoreID); err != nil || !configured {
 		t.Fatalf("有預設檔：configured=%v err=%v", configured, err)
 	}
-	in := f.profileInput(t, s.StoreID, "一般", true, twZone("本島", 70, shipzone.Member{RegionCode: "TW", AdministrativeArea: "63000"}), twZone("離島", 200, shipzone.Member{RegionCode: "TW", AdministrativeArea: "10016"}))
+	in := f.profileInput(t, s.StoreID, "一般", true, twZone("本島", 70, Member{RegionCode: "TW", AdministrativeArea: "63000"}), twZone("離島", 200, Member{RegionCode: "TW", AdministrativeArea: "10016"}))
 	in.ProfileID, in.ExpectedVersion = created.ID, created.Version
 	updated, err := f.module.UpdateShippingProfile(ctx, in)
 	must(t, err)
@@ -77,7 +79,7 @@ func TestShippingProfileUpdateReplacesTheWholeGroupAndBumpsTheVersion(t *testing
 		t.Fatalf("updated = %+v", updated)
 	}
 	var zones int
-	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT count(*) FROM seller.shipping_zones WHERE profile_id = $1", created.ID).Scan(&zones))
+	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT count(*) FROM shipping.shipping_zones WHERE profile_id = $1", created.ID).Scan(&zones))
 	if zones != 2 {
 		t.Fatalf("舊區域要整組換掉：%d", zones)
 	}
@@ -94,12 +96,12 @@ func TestShippingProfileRejectsOverlapsAndStaleVersions(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	_, s := f.exposable(t)
-	overlap := f.profileInput(t, s.StoreID, "一般", true, twZone("台灣", 60), twZone("離島", 200, shipzone.Member{RegionCode: "TW", AdministrativeArea: "10016"}))
+	overlap := f.profileInput(t, s.StoreID, "一般", true, twZone("台灣", 60), twZone("離島", 200, Member{RegionCode: "TW", AdministrativeArea: "10016"}))
 	if _, err := f.module.CreateShippingProfile(ctx, overlap); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("成員重疊：%v", err)
 	}
 	var rows int
-	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT count(*) FROM seller.shipping_profiles WHERE store_id = $1", s.StoreID).Scan(&rows))
+	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT count(*) FROM shipping.shipping_profiles WHERE store_id = $1", s.StoreID).Scan(&rows))
 	if rows != 0 {
 		t.Fatalf("驗證失敗不能留列：%d", rows)
 	}
@@ -133,6 +135,13 @@ func TestShippingProfileKeepsExactlyOneDefault(t *testing.T) {
 	must(t, err)
 	if got.IsDefault || got.Version != first.Version+1 || !second.IsDefault {
 		t.Fatalf("新預設要取代舊預設：first=%+v second=%+v", got, second)
+	}
+	listed, err := f.module.ShippingProfiles(ctx, s.StoreID)
+	must(t, err)
+	current, err := f.module.ShippingProfile(ctx, s.StoreID, second.ID)
+	must(t, err)
+	if !reflect.DeepEqual(listed, []ShippingProfile{current, got}) || current.CreatedAt.IsZero() || current.UpdatedAt.IsZero() || len(current.Zones) != 1 {
+		t.Fatalf("列表要回本店每個設定檔、預設在前、內容與單筆讀取相同：%+v", listed)
 	}
 	demote := f.profileInput(t, s.StoreID, "大件", false, twZone("台灣", 300))
 	demote.ProfileID, demote.ExpectedVersion = second.ID, second.Version
@@ -193,7 +202,7 @@ func TestShippingProfileDeleteReleasesProductsAndRemovesRows(t *testing.T) {
 		t.Fatalf("刪除要在同一個 transaction 發出 ShippingProfileDeleted：%+v", got)
 	}
 	var rows int
-	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT (SELECT count(*) FROM seller.shipping_profiles WHERE store_id = $1) + (SELECT count(*) FROM seller.shipping_zones WHERE profile_id = $2) + (SELECT count(*) FROM seller.shipping_rates r WHERE NOT EXISTS (SELECT 1 FROM seller.shipping_zones z WHERE z.zone_id = r.zone_id))", s.StoreID, extra.ID).Scan(&rows))
+	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT (SELECT count(*) FROM shipping.shipping_profiles WHERE store_id = $1) + (SELECT count(*) FROM shipping.shipping_zones WHERE profile_id = $2) + (SELECT count(*) FROM shipping.shipping_rates r WHERE NOT EXISTS (SELECT 1 FROM shipping.shipping_zones z WHERE z.zone_id = r.zone_id))", s.StoreID, extra.ID).Scan(&rows))
 	if rows != 1 {
 		t.Fatalf("只剩預設檔：%d", rows)
 	}
@@ -253,7 +262,7 @@ func TestQuoteStoreShippingFeeAddsEveryProfileAndRefusesUnservedDestinations(t *
 	def, err := f.module.CreateShippingProfile(ctx, f.profileInput(t, s.StoreID, "一般", true, flat))
 	must(t, err)
 	perItem := twZone("台灣", 300)
-	perItem.Rates[0].Kind, perItem.Rates[0].AdditionalItemAmount = shipzone.RatePerItem, 100
+	perItem.Rates[0].Kind, perItem.Rates[0].AdditionalItemAmount = RatePerItem, 100
 	big, err := f.module.CreateShippingProfile(ctx, f.profileInput(t, s.StoreID, "大件", false, perItem))
 	must(t, err)
 	q, err := f.module.QuoteStoreShippingFee(ctx, s.StoreID, lines, tw)
@@ -275,54 +284,46 @@ func TestQuoteStoreShippingFeeAddsEveryProfileAndRefusesUnservedDestinations(t *
 		t.Fatalf("未涵蓋的目的地：%v", err)
 	}
 	_, other := f.exposable(t)
-	if _, err := f.module.QuoteStoreShippingFee(ctx, other.StoreID, []ShippingQuoteLine{{ShippingProfileID: &def.ID, Quantity: 1, Subtotal: 1}}, tw); err == nil {
-		t.Fatal("別家店的設定檔不能拿來報價")
+	foreign := []ShippingQuoteLine{{ShippingProfileID: &def.ID, Quantity: 1, Subtotal: 1}}
+	_, err = f.module.QuoteStoreShippingFee(ctx, other.StoreID, foreign, tw)
+	if reason := apperrOf(t, err).Reason; reason != apperr.ReasonShippingFeeNotConfigured {
+		t.Fatalf("沒有預設檔的店家不能用別家店的設定檔報價：%v", err)
+	}
+	own, err := f.module.CreateShippingProfile(ctx, f.profileInput(t, other.StoreID, "一般", true, twZone("台灣", 90)))
+	must(t, err)
+	q, err = f.module.QuoteStoreShippingFee(ctx, other.StoreID, foreign, tw)
+	must(t, err)
+	if q.Options[0].Fee != 90 || q.Options[0].Profiles[0].ProfileID != own.ID {
+		t.Fatalf("別家店的設定檔不能拿來報價，改用本店預設：%+v", q)
 	}
 }
 
-func TestShippingProfileDeleteWaitsForAProductWriteThatChecksTheProfile(t *testing.T) {
+func TestAProductWriteThatChecksAProfileDoesNotBlockItsDeletionAndTheStaleReferenceQuotesTheDefault(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	f.profileDeletions()
 	ctx := context.Background()
 	_, s := f.exposable(t)
-	_, err := f.module.CreateShippingProfile(ctx, f.profileInput(t, s.StoreID, "一般", true, twZone("台灣", 60)))
+	def, err := f.module.CreateShippingProfile(ctx, f.profileInput(t, s.StoreID, "一般", true, twZone("台灣", 60)))
 	must(t, err)
 	extra, err := f.module.CreateShippingProfile(ctx, f.profileInput(t, s.StoreID, "大件", false, twZone("台灣", 300)))
 	must(t, err)
-
-	deleted := make(chan error, 1)
-	var present bool
 	must(t, f.db.InTx(ctx, func(txCtx context.Context) error {
 		ok, err := f.module.ShippingProfileInStore(txCtx, s.StoreID, extra.ID)
 		if err != nil {
 			return err
 		}
-		present = ok
-		go func() {
-			deleted <- f.module.DeleteShippingProfile(ctx, s.StoreID, extra.ID, extra.Version)
-		}()
-		select {
-		case err := <-deleted:
-			t.Errorf("商品存檔還沒提交時刪除不該完成：%v", err)
-			deleted <- err
-		case <-time.After(750 * time.Millisecond):
+		if !ok {
+			t.Error("檢查時設定檔存在")
 		}
-		return nil
+		limited, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		return f.module.DeleteShippingProfile(limited, s.StoreID, extra.ID, extra.Version)
 	}))
-	if !present {
-		t.Fatal("檢查時設定檔存在")
-	}
-	select {
-	case err := <-deleted:
-		if err != nil {
-			t.Fatalf("提交後刪除要完成：%v", err)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("提交後刪除仍卡住")
-	}
-	if ok, err := f.module.ShippingProfileInStore(ctx, s.StoreID, extra.ID); err != nil || ok {
-		t.Fatalf("刪除後設定檔不存在：ok=%v err=%v", ok, err)
+	q, err := f.module.QuoteStoreShippingFee(ctx, s.StoreID, []ShippingQuoteLine{{ShippingProfileID: &extra.ID, Quantity: 1, Subtotal: 100}}, taipei)
+	must(t, err)
+	if len(q.Options) != 1 || q.Options[0].Fee != 60 || q.Options[0].Profiles[0].ProfileID != def.ID {
+		t.Fatalf("已刪的設定檔要改用預設：%+v", q)
 	}
 }
 
@@ -333,9 +334,9 @@ func (f *fixture) newOption(t *testing.T, storeID int64, name string) ShippingOp
 	return o
 }
 
-func twoOptionZone(name string, std, express int64, expressOption int64) shipzone.Zone {
+func twoOptionZone(name string, std, express int64, expressOption int64) Zone {
 	z := twZone(name, std)
-	z.Rates = append(z.Rates, shipzone.Rate{OptionID: expressOption, Kind: shipzone.RateFlat, Currency: "TWD", Amount: express, TransitDaysMin: 1, TransitDaysMax: 1})
+	z.Rates = append(z.Rates, Rate{OptionID: expressOption, Kind: RateFlat, Currency: "TWD", Amount: express, TransitDaysMin: 1, TransitDaysMax: 1})
 	return z
 }
 
@@ -440,7 +441,7 @@ func TestShippingOptionDeleteRefusesTheLastOptionAndOptionsThatWouldEmptyAZone(t
 		t.Fatalf("最後一個選項不能刪：%v", err)
 	}
 	express := f.newOption(t, s.StoreID, "快遞")
-	zone := twZone("快遞專區", 150, shipzone.Member{RegionCode: "JP"})
+	zone := twZone("快遞專區", 150, Member{RegionCode: "JP"})
 	zone.Rates[0].OptionID = express.ID
 	_, err = f.module.CreateShippingProfile(ctx, f.profileInput(t, s.StoreID, "一般", true, twZone("台灣", 60), zone))
 	must(t, err)
@@ -448,7 +449,7 @@ func TestShippingOptionDeleteRefusesTheLastOptionAndOptionsThatWouldEmptyAZone(t
 		t.Fatalf("有區域只提供這個選項：%v", err)
 	}
 	var rates int
-	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT count(*) FROM seller.shipping_rates WHERE option_id = $1", express.ID).Scan(&rates))
+	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT count(*) FROM shipping.shipping_rates WHERE option_id = $1", express.ID).Scan(&rates))
 	if rates != 1 {
 		t.Fatalf("被拒絕的刪除不能動費率：%d", rates)
 	}

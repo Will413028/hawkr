@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	stdimage "image"
 	"image/png"
 	"io"
@@ -37,9 +38,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 type checkoutFixture struct {
@@ -51,6 +52,7 @@ type checkoutFixture struct {
 	accounts  *sellerfixture.Identity
 	buyers    *buyer.Module
 	sellers   *seller.Module
+	shippings *shipping.Module
 	catalog   *catalog.Module
 	assets    *media.Module
 	cart      *cart.Module
@@ -95,6 +97,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 		migrate.Module{Name: "payment", Dir: payment.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		shippingfixture.Migration(),
 		migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
 		migrate.Module{Name: "cart", Dir: cart.Migrations()},
 		migrate.Module{Name: "coupon", Dir: coupon.Migrations()},
@@ -131,6 +134,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	shippings := shipping.New(shipping.Deps{DB: d, Events: bus, Stores: sellers, Now: clock})
 	queue, err := jobs.NewInsertOnly(d)
 	if err != nil {
 		t.Fatal(err)
@@ -141,10 +145,10 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 		t.Fatal(err)
 	}
 	cat := catalog.New(catalog.Deps{
-		DB: d, Events: bus, Jobs: queue, Media: assets, Buyer: buyers, Seller: sellers, ContentMatch: matcher,
+		DB: d, Events: bus, Jobs: queue, Media: assets, Buyer: buyers, Seller: sellers, Shipping: shippings, ContentMatch: matcher,
 		NewID: uuid.NewV7, Now: clock, Logger: logger,
 	})
-	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Jobs: jobs.NewDiscard(), Buyers: buyers, Now: clock})
+	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Shipping: shippings, Jobs: jobs.NewDiscard(), Buyers: buyers, Now: clock})
 	coup := coupon.New(coupon.Deps{Jobs: jobs.NewDiscard(), DB: d, Stores: sellers, Buyers: buyers, Events: bus, NewID: uuid.NewV7, Now: clock})
 	workspace := &recordingWorkspace{}
 	f.workspace = workspace
@@ -157,6 +161,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 		Calendar: calendar,
 		Buyers:   buyers,
 		Stores:   sellers,
+		Shipping: shippings,
 		Catalog:  cat,
 		Cart:     crt,
 		Coupon:   coup,
@@ -175,6 +180,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 	f.accounts = accounts
 	f.buyers = buyers
 	f.sellers = sellers
+	f.shippings = shippings
 	f.catalog = cat
 	f.assets = assets
 	f.cart = crt
@@ -222,7 +228,7 @@ func (f *checkoutFixture) createStoreAndProduct(t *testing.T, subject, storeName
 	owner := f.newAccountAndBuyer(t, subject)
 	sellerAccount = owner.AccountID
 	var err error
-	storeID, err = sellerfixture.ExposableStoreNamed(ctx, f.d, sellerAccount, f.now, storeName)
+	storeID, err = sellerfixture.ExposableStoreNamed(ctx, f.d, sellerAccount, f.now, storeName, shippingfixture.DefaultProfile(f.d, func() time.Time { return f.now }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +246,7 @@ func (f *checkoutFixture) createStoreAndProduct(t *testing.T, subject, storeName
 	if err != nil {
 		t.Fatal(err)
 	}
-	opts, err := f.sellers.ShippingOptions(ctx, storeID)
+	opts, err := f.shippings.ShippingOptions(ctx, storeID)
 	if err != nil || len(opts) == 0 {
 		t.Fatalf("ShippingOptions(%d): opts=%v err=%v", storeID, opts, err)
 	}
@@ -349,7 +355,7 @@ func TestCheckoutIntegrationHappyPathExactStockAndCoupon(t *testing.T) {
 	}
 
 	_, storeB, _, skuB, optB := f.createStoreAndProduct(t, "seller-happy-b", "免費券店", "香氛蠟燭", 200, 5)
-	profsB, err := f.sellers.ShippingProfiles(ctx, storeB)
+	profsB, err := f.shippings.ShippingProfiles(ctx, storeB)
 	if err != nil || len(profsB) == 0 {
 		t.Fatalf("ShippingProfiles(%d): profs=%v err=%v", storeB, profsB, err)
 	}
@@ -357,17 +363,17 @@ func TestCheckoutIntegrationHappyPathExactStockAndCoupon(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.sellers.UpdateShippingProfile(ctx, seller.ShippingProfileInput{
+	if _, err := f.shippings.UpdateShippingProfile(ctx, shipping.ShippingProfileInput{
 		StoreID:         storeB,
 		ProfileID:       profsB[0].ID,
 		ExpectedVersion: profsB[0].Version,
 		Name:            profsB[0].Name,
 		IsDefault:       profsB[0].IsDefault,
 		HandlingDays:    profsB[0].HandlingDays,
-		Zones: []shipzone.Zone{{
+		Zones: []shipping.Zone{{
 			Name:    "全台灣免運",
-			Members: []shipzone.Member{{RegionCode: "TW"}},
-			Rates:   []shipzone.Rate{{OptionID: optBID, Kind: shipzone.RateFlat, Currency: "TWD", Amount: 0, TransitDaysMin: 1, TransitDaysMax: 2}},
+			Members: []shipping.Member{{RegionCode: "TW"}},
+			Rates:   []shipping.Rate{{OptionID: optBID, Kind: shipping.RateFlat, Currency: "TWD", Amount: 0, TransitDaysMin: 1, TransitDaysMax: 2}},
 		}},
 	}); err != nil {
 		t.Fatal(err)
@@ -557,22 +563,22 @@ func TestCheckoutIntegrationPrechecksPriceFeeSelfBuyMultiStoreDestAndCalendar(t 
 		t.Fatalf("expected multi-store preview sorted by store_id ASC, got %+v err=%v", previewMulti, err)
 	}
 
-	profs, err := f.sellers.ShippingProfiles(ctx, storeB)
+	profs, err := f.shippings.ShippingProfiles(ctx, storeB)
 	if err != nil || len(profs) == 0 {
 		t.Fatal(err)
 	}
 	optBID, _ := strconv.ParseInt(optB, 10, 64)
-	if _, err := f.sellers.UpdateShippingProfile(ctx, seller.ShippingProfileInput{
+	if _, err := f.shippings.UpdateShippingProfile(ctx, shipping.ShippingProfileInput{
 		StoreID:         storeB,
 		ProfileID:       profs[0].ID,
 		ExpectedVersion: profs[0].Version,
 		Name:            profs[0].Name,
 		IsDefault:       profs[0].IsDefault,
 		HandlingDays:    profs[0].HandlingDays,
-		Zones: []shipzone.Zone{{
+		Zones: []shipping.Zone{{
 			Name:    "台北市",
-			Members: []shipzone.Member{{RegionCode: "TW", AdministrativeArea: "63000"}},
-			Rates:   []shipzone.Rate{{OptionID: optBID, Kind: shipzone.RateFlat, Currency: "TWD", Amount: 60, TransitDaysMin: 1, TransitDaysMax: 2}},
+			Members: []shipping.Member{{RegionCode: "TW", AdministrativeArea: "63000"}},
+			Rates:   []shipping.Rate{{OptionID: optBID, Kind: shipping.RateFlat, Currency: "TWD", Amount: 60, TransitDaysMin: 1, TransitDaysMax: 2}},
 		}},
 	}); err != nil {
 		t.Fatal(err)
@@ -683,51 +689,51 @@ func TestCheckoutIntegrationShippingProfilesCombinedAndSnapshotImmutability(t *t
 	ctx := context.Background()
 
 	sellerAccount := f.newAccountAndBuyer(t, "seller-combined").AccountID
-	storeID, err := sellerfixture.ExposableStoreNamed(ctx, f.d, sellerAccount, f.now, "多設定檔合寄店")
+	storeID, err := sellerfixture.ExposableStoreNamed(ctx, f.d, sellerAccount, f.now, "多設定檔合寄店", shippingfixture.DefaultProfile(f.d, func() time.Time { return f.now }))
 	if err != nil {
 		t.Fatal(err)
 	}
-	opts, err := f.sellers.ShippingOptions(ctx, storeID)
+	opts, err := f.shippings.ShippingOptions(ctx, storeID)
 	if err != nil || len(opts) == 0 {
 		t.Fatal(err)
 	}
 	optA := opts[0].ID
-	optBRes, err := f.sellers.CreateShippingOption(ctx, seller.ShippingOptionInput{StoreID: storeID, Name: "冷藏宅配"})
+	optBRes, err := f.shippings.CreateShippingOption(ctx, shipping.ShippingOptionInput{StoreID: storeID, Name: "冷藏宅配"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	profs, err := f.sellers.ShippingProfiles(ctx, storeID)
+	profs, err := f.shippings.ShippingProfiles(ctx, storeID)
 	if err != nil || len(profs) == 0 {
 		t.Fatal(err)
 	}
 	threshold := int64(400)
-	if _, err := f.sellers.UpdateShippingProfile(ctx, seller.ShippingProfileInput{
+	if _, err := f.shippings.UpdateShippingProfile(ctx, shipping.ShippingProfileInput{
 		StoreID:         storeID,
 		ProfileID:       profs[0].ID,
 		ExpectedVersion: profs[0].Version,
 		Name:            profs[0].Name,
 		IsDefault:       true,
 		HandlingDays:    3,
-		Zones: []shipzone.Zone{{
+		Zones: []shipping.Zone{{
 			Name:    "本島常溫",
-			Members: []shipzone.Member{{RegionCode: "TW"}},
-			Rates: []shipzone.Rate{{
-				OptionID: optA, Kind: shipzone.RateFlat, Currency: "TWD", Amount: 60, FreeShippingThreshold: &threshold, TransitDaysMin: 2, TransitDaysMax: 3,
+			Members: []shipping.Member{{RegionCode: "TW"}},
+			Rates: []shipping.Rate{{
+				OptionID: optA, Kind: shipping.RateFlat, Currency: "TWD", Amount: 60, FreeShippingThreshold: &threshold, TransitDaysMin: 2, TransitDaysMax: 3,
 			}},
 		}},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	profB, err := f.sellers.CreateShippingProfile(ctx, seller.ShippingProfileInput{
+	profB, err := f.shippings.CreateShippingProfile(ctx, shipping.ShippingProfileInput{
 		StoreID:      storeID,
 		Name:         "冷藏品",
 		IsDefault:    false,
 		HandlingDays: 5,
-		Zones: []shipzone.Zone{{
+		Zones: []shipping.Zone{{
 			Name:    "本島冷藏",
-			Members: []shipzone.Member{{RegionCode: "TW"}},
-			Rates: []shipzone.Rate{{
-				OptionID: optBRes.ID, Kind: shipzone.RateFlat, Currency: "TWD", Amount: 150, TransitDaysMin: 1, TransitDaysMax: 2,
+			Members: []shipping.Member{{RegionCode: "TW"}},
+			Rates: []shipping.Rate{{
+				OptionID: optBRes.ID, Kind: shipping.RateFlat, Currency: "TWD", Amount: 150, TransitDaysMin: 1, TransitDaysMax: 2,
 			}},
 		}},
 	})
@@ -802,18 +808,18 @@ func TestCheckoutIntegrationShippingProfilesCombinedAndSnapshotImmutability(t *t
 		t.Fatalf("unexpected order shipping summary: handle=%q combined=%v handlingDays=%d", optHandle, optCombined, handlingDays)
 	}
 
-	if _, err := f.sellers.UpdateShippingProfile(ctx, seller.ShippingProfileInput{
+	if _, err := f.shippings.UpdateShippingProfile(ctx, shipping.ShippingProfileInput{
 		StoreID:         storeID,
 		ProfileID:       profB.ID,
 		ExpectedVersion: profB.Version,
 		Name:            "冷藏品新版",
 		IsDefault:       false,
 		HandlingDays:    7,
-		Zones: []shipzone.Zone{{
+		Zones: []shipping.Zone{{
 			Name:    "新版區域",
-			Members: []shipzone.Member{{RegionCode: "TW"}},
-			Rates: []shipzone.Rate{{
-				OptionID: optBRes.ID, Kind: shipzone.RateFlat, Currency: "TWD", Amount: 999, TransitDaysMin: 4, TransitDaysMax: 6,
+			Members: []shipping.Member{{RegionCode: "TW"}},
+			Rates: []shipping.Rate{{
+				OptionID: optBRes.ID, Kind: shipping.RateFlat, Currency: "TWD", Amount: 999, TransitDaysMin: 4, TransitDaysMax: 6,
 			}},
 		}},
 	}); err != nil {
@@ -883,7 +889,7 @@ func TestCheckoutIntegrationShippingProfilesCombinedAndSnapshotImmutability(t *t
 	}
 
 	_, storeNoProf, _, skuNoProf, _ := f.createStoreAndProduct(t, "seller-noprof", "無運費設定店", "木盤", 300, 5)
-	if _, err := f.d.Pool().Exec(ctx, `DELETE FROM seller.shipping_profiles WHERE store_id = $1`, storeNoProf); err != nil {
+	if _, err := f.d.Pool().Exec(ctx, `DELETE FROM shipping.shipping_profiles WHERE store_id = $1`, storeNoProf); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.ordering.PreviewCheckout(ctx, PreviewCheckoutInput{

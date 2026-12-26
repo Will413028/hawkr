@@ -29,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/read"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -304,6 +305,7 @@ type Deps struct {
 	Calendar *bizcalendar.Store
 	Buyers   *buyer.Module
 	Stores   *seller.Module
+	Shipping *shipping.Module
 	Catalog  *catalog.Module
 	Cart     *cart.Module
 	Coupon   *coupon.Module
@@ -321,6 +323,7 @@ type ports struct {
 	Calendar calendar.Loader
 	Buyers   buyers
 	Stores   stores
+	Shipping checkout.Shipping
 	Parties  preservation.PartyAccounts
 	Catalog  products
 	Cart     checkout.Cart
@@ -344,13 +347,13 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("ordering.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Calendar": d.Calendar == nil, "Buyers": d.Buyers == nil, "Stores": d.Stores == nil, "Catalog": d.Catalog == nil, "Cart": d.Cart == nil, "Coupon": d.Coupon == nil, "Payments": d.Payments == nil, "Media": d.Media == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
+	required.Deps("ordering.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Calendar": d.Calendar == nil, "Buyers": d.Buyers == nil, "Stores": d.Stores == nil, "Shipping": d.Shipping == nil, "Catalog": d.Catalog == nil, "Cart": d.Cart == nil, "Coupon": d.Coupon == nil, "Payments": d.Payments == nil, "Media": d.Media == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
 	return newModule(portsOf(d))
 }
 
 func portsOf(d Deps) ports {
 	return ports{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Calendar: d.Calendar, Buyers: d.Buyers, Stores: d.Stores, Catalog: d.Catalog,
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Calendar: d.Calendar, Buyers: d.Buyers, Stores: d.Stores, Shipping: d.Shipping, Catalog: d.Catalog,
 		Cart: d.Cart, Coupon: d.Coupon, Payments: d.Payments, Media: d.Media, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 		Parties: preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
 	}
@@ -391,6 +394,7 @@ func newModule(d ports) *Module {
 		Reader:   reads,
 		checkout: checkout.New(checkout.Deps{
 			Spending: reads,
+			Shipping: d.Shipping,
 			DB:       d.DB,
 			Events:   d.Events,
 			Calendar: d.Calendar,

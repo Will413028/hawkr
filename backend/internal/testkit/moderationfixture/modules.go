@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
@@ -50,6 +51,10 @@ func CatalogMigration() migrate.Module {
 	return migrate.Module{Name: "catalog", Dir: catalog.Migrations()}
 }
 
+func ShippingMigration() migrate.Module {
+	return migrate.Module{Name: "shipping", Dir: shipping.Migrations()}
+}
+
 func OrderingMigration() migrate.Module {
 	return migrate.Module{Name: "ordering", Dir: ordering.Migrations()}
 }
@@ -72,7 +77,9 @@ func New(c Config) (Modules, error) {
 		Payment:  sellerfixture.NewPayment(c.DB, c.Events, c.Jobs, c.Now, c.Logger),
 		Registry: registry, ContentMatch: matches, Now: c.Now, Logger: c.Logger,
 	})
-	products := catalog.New(catalog.Deps{DB: c.DB, Events: c.Events, Jobs: c.Jobs, Media: media, ContentMatch: matches, Buyer: buyers, Seller: sellers, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger})
+	shippings := shipping.New(shipping.Deps{DB: c.DB, Events: c.Events, Stores: sellers, Now: c.Now})
+	events.SubscribeNamed(c.Events, seller.StoreOpenedShippingSubscriber, shippings.OnStoreOpened)
+	products := catalog.New(catalog.Deps{DB: c.DB, Events: c.Events, Jobs: c.Jobs, Media: media, ContentMatch: matches, Buyer: buyers, Seller: sellers, Shipping: shippings, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger})
 	orders := ordering.NewReader(c.DB, c.Now)
 	return Modules{
 		Buyer:        buyers,

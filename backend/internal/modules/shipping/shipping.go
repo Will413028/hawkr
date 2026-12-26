@@ -1,13 +1,65 @@
-package seller
+package shipping
 
 import (
 	"context"
+	"embed"
+	"io/fs"
+	"time"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/devseed"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/shipprofile"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/zone"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
+
+//go:embed db/migrations/*.sql db/migrations/atlas.sum
+var migrationFiles embed.FS
+
+func Migrations() fs.FS {
+	sub, err := fs.Sub(migrationFiles, "db/migrations")
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}
+
+type Deps struct {
+	DB     *db.DB
+	Events *events.Bus
+	Stores *seller.Module
+	Now    func() time.Time
+}
+
+type ports struct {
+	DB     *db.DB
+	Events *events.Bus
+	Stores shipprofile.Stores
+	Now    func() time.Time
+}
+
+type Module struct {
+	d           ports
+	shipProfile *shipprofile.Service
+}
+
+func New(d Deps) *Module {
+	required.Deps("shipping.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Stores": d.Stores == nil, "Now": d.Now == nil})
+	return newModule(ports{DB: d.DB, Events: d.Events, Stores: d.Stores, Now: d.Now})
+}
+
+func newModule(p ports) *Module {
+	return &Module{d: p, shipProfile: shipprofile.New(shipprofile.Deps{DB: p.DB, Events: p.Events, Stores: p.Stores, Now: p.Now})}
+}
+
+const ShippingProfileCatalogSubscriber = model.ShippingProfileCatalogSubscriber
+
+type ShippingProfileDeleted = model.ShippingProfileDeleted
 
 type ShippingProfile = model.ShippingProfile
 type ShippingProfileInput = model.ShippingProfileInput
@@ -17,8 +69,20 @@ type ShippingQuote = model.ShippingQuote
 type ShippingOptionQuote = model.OptionQuote
 type ShippingOption = model.ShippingOption
 type ShippingOptionInput = model.ShippingOptionInput
+type ShippingTemplate = zone.Template
 type ShippingRateQuote = model.RateQuote
-type ShippingTemplate = shipzone.Template
+type Profile = zone.Profile
+type Zone = zone.Zone
+type Member = zone.Member
+type Rate = zone.Rate
+type RateKind = zone.RateKind
+
+const (
+	RateFlat    = zone.RateFlat
+	RatePerItem = zone.RatePerItem
+
+	TemplateTaiwanOffshoreIslands = zone.TemplateTaiwanOffshoreIslands
+)
 
 const (
 	MinHandlingDays      = model.MinHandlingDays
@@ -28,8 +92,18 @@ const (
 	MaxRatesPerZone      = model.MaxRatesPerZone
 )
 
-func QuoteShippingRate(locale uitext.Locale, rate shipzone.Rate, quantity int32, subtotal int64) (ShippingRateQuote, error) {
+func QuoteShippingRate(locale uitext.Locale, rate Rate, quantity int32, subtotal int64) (ShippingRateQuote, error) {
 	return model.QuoteRate(locale, rate, quantity, subtotal)
+}
+
+func ShippingTemplates() []ShippingTemplate { return zone.Templates() }
+
+func (m *Module) OnStoreOpened(ctx context.Context, e seller.StoreOpened) error {
+	return m.shipProfile.CreateDefaultOption(ctx, e.StoreID)
+}
+
+func (m *Module) SeedDevStores(ctx context.Context, storeIDs []int64) error {
+	return devseed.Seed(ctx, m.d.DB, storeIDs, m.d.Now().UTC())
 }
 
 func (m *Module) ShippingProfiles(ctx context.Context, storeID int64) ([]ShippingProfile, error) {
@@ -55,8 +129,6 @@ func (m *Module) UpdateShippingOption(ctx context.Context, in ShippingOptionInpu
 func (m *Module) DeleteShippingOption(ctx context.Context, storeID, optionID, expectedVersion int64) error {
 	return m.shipProfile.DeleteOption(ctx, storeID, optionID, expectedVersion)
 }
-
-func ShippingTemplates() []ShippingTemplate { return shipzone.Templates() }
 
 func (m *Module) ShippingFeeConfigured(ctx context.Context, storeID int64) (bool, error) {
 	return m.shipProfile.Configured(ctx, storeID)

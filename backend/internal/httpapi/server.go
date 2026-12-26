@@ -105,6 +105,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
@@ -132,6 +133,7 @@ type Deps struct {
 
 	AppLogin *httpidentity.AppLogin
 	Seller   *seller.Module
+	Shipping *shipping.Module
 
 	Payment *payment.Module
 
@@ -213,6 +215,9 @@ func NewHandler(deps Deps) (http.Handler, error) {
 	}
 	if deps.Seller == nil {
 		return nil, fmt.Errorf("httpapi：SellerAppService 需要 Seller")
+	}
+	if deps.Shipping == nil {
+		return nil, fmt.Errorf("httpapi：SellerAppService 需要 Shipping")
 	}
 	if deps.Discovery == nil {
 		return nil, fmt.Errorf("httpapi：DiscoveryPublicService 需要 Discovery")
@@ -609,7 +614,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	contentSource := httpseller.NewContentSource(deps.Social, deps.IM, deps.Review)
-	sellerApp, err := httpseller.NewApp(deps.Seller, deps.Catalog, deps.Payment, deps.ClosingOrders, deps.Buyer, deps.Images, dashboard, stats, contentSource, deps.WebOrigin, blocking, deps.Delegation, deps.Idempotency, deps.Logger)
+	sellerApp, err := httpseller.NewApp(deps.Seller, deps.Shipping, deps.Catalog, deps.Payment, deps.ClosingOrders, deps.Buyer, deps.Images, dashboard, stats, contentSource, deps.WebOrigin, blocking, deps.Delegation, deps.Idempotency, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
@@ -617,7 +622,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if err != nil {
 		return nil, err
 	}
-	add(adminsellerconnect.NewSellerAdminServiceHandler(httpseller.NewAdmin(deps.Seller, deps.Images, deps.Payment, contentSource, deps.Logger), opts...))
+	add(adminsellerconnect.NewSellerAdminServiceHandler(httpseller.NewAdmin(deps.Seller, deps.Shipping, deps.Images, deps.Payment, contentSource, deps.Logger), opts...))
 	add(sellerconnect.NewSellerPublicServiceHandler(sellerPublic, opts...))
 	add(sellerconnect.NewSellerAppServiceHandler(sellerApp, append(slices.Clone(opts), connect.WithInterceptors(sellerDelegated, acting))...))
 	governance, err := httpseller.NewGovernance(httpseller.GovernanceDeps{Module: deps.Seller, Images: deps.Images, ContentOwners: deps.Social, Links: contentSource})

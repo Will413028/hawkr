@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
@@ -53,6 +54,7 @@ type Core struct {
 	Buyer        *buyer.Module
 	Payment      *payment.Module
 	Seller       *seller.Module
+	Shipping     *shipping.Module
 	Catalog      *catalog.Module
 }
 
@@ -72,8 +74,9 @@ func NewCore(r CoreResources) Core {
 		Payment: c.Payment, Registry: seller.NewRegistry(r.Registry), Now: now, Logger: log,
 		Calendar: c.Calendar, ContentMatch: c.ContentMatch, Audit: c.Audit,
 	})
+	c.Shipping = shipping.New(shipping.Deps{DB: d, Events: bus, Stores: c.Seller, Now: now})
 	c.Catalog = catalog.New(catalog.Deps{
-		DB: d, Events: bus, Jobs: queue, Media: c.Media, Buyer: c.Buyer, Seller: c.Seller, ContentMatch: c.ContentMatch, NewID: uuid.NewV7, Now: now, Logger: log,
+		DB: d, Events: bus, Jobs: queue, Media: c.Media, Buyer: c.Buyer, Seller: c.Seller, Shipping: c.Shipping, ContentMatch: c.ContentMatch, NewID: uuid.NewV7, Now: now, Logger: log,
 	})
 	return c
 }

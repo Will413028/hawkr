@@ -30,21 +30,6 @@ func (q *Queries) CountProductViews(ctx context.Context, arg CountProductViewsPa
 	return column_1, err
 }
 
-const deleteStoreProductViews = `-- name: DeleteStoreProductViews :exec
-DELETE FROM catalog.product_views
-WHERE store_id = $1 AND product_id = ANY($2::uuid[])
-`
-
-type DeleteStoreProductViewsParams struct {
-	StoreID    int64
-	ProductIds []uuid.UUID
-}
-
-func (q *Queries) DeleteStoreProductViews(ctx context.Context, arg DeleteStoreProductViewsParams) error {
-	_, err := q.db.Exec(ctx, deleteStoreProductViews, arg.StoreID, arg.ProductIds)
-	return err
-}
-
 const insertProductView = `-- name: InsertProductView :execrows
 INSERT INTO catalog.product_views (store_id, view_day, product_id, viewer_key)
 SELECT p.store_id, $1::date, p.id, $2::bytea

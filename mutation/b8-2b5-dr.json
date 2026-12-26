@@ -13,45 +13,45 @@
    "id": "create-handler-routes-to-update",
    "stack": "go",
    "file": "backend/internal/httpapi/seller/shipping_profile.go",
-   "old": "saved, err := h.m.CreateShippingProfile(ctx, in)",
-   "new": "saved, err := h.m.UpdateShippingProfile(ctx, in)",
+   "old": "saved, err := h.shipping.CreateShippingProfile(ctx, in)",
+   "new": "saved, err := h.shipping.UpdateShippingProfile(ctx, in)",
    "test": "internal/httpapi/seller ^TestCreateMyShippingProfileIgnoresIdentityAndEtagAndUsesTheCreatePath$",
    "why": "Create 呼叫了模組的 Update；變紅的行是 t.Fatalf(\"creates=%d saved=%+v\", m.creates, m.saved)。"
   },
   {
    "id": "update-accepts-version-zero",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
+   "file": "backend/internal/modules/shipping/internal/shipprofile/shipprofile.go",
    "old": "if in.ExpectedVersion <= 0 {",
    "new": "if in.ExpectedVersion < 0 {",
-   "test": "internal/modules/seller ^TestShippingProfileRejectsOverlapsAndStaleVersions$",
+   "test": "internal/modules/shipping ^TestShippingProfileRejectsOverlapsAndStaleVersions$",
    "why": "模組的 Update 接受版本 0，回 VERSION_CONFLICT 而不是 invalid_argument；變紅的行是 t.Fatalf(\"更新沒帶版本：%v\", err)。"
   },
   {
    "id": "delete-publishes-without-requiring-a-subscriber",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
+   "file": "backend/internal/modules/shipping/internal/shipprofile/shipprofile.go",
    "old": "return events.PublishRequired(ctx, s.d.Events, model.ShippingProfileDeleted{StoreID: storeID, ProfileID: profileID}, model.ShippingProfileCatalogSubscriber)",
    "new": "return events.Publish(ctx, s.d.Events, model.ShippingProfileDeleted{StoreID: storeID, ProfileID: profileID})",
-   "test": "internal/modules/seller ^TestShippingProfileDeleteFailsAndKeepsTheRowsWhenNoCatalogSubscriberIsWired$",
+   "test": "internal/modules/shipping ^TestShippingProfileDeleteFailsAndKeepsTheRowsWhenNoCatalogSubscriberIsWired$",
    "why": "catalog 沒接線時刪除照常完成，商品留著指向已刪設定檔的參照；變紅的行是 t.Fatalf(\"沒有 catalog 訂閱者時刪除要失敗：%v\", err)。"
   },
   {
    "id": "delete-publishes-nothing",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
+   "file": "backend/internal/modules/shipping/internal/shipprofile/shipprofile.go",
    "old": "return events.PublishRequired(ctx, s.d.Events, model.ShippingProfileDeleted{StoreID: storeID, ProfileID: profileID}, model.ShippingProfileCatalogSubscriber)",
    "new": "_ = events.ErrNoSubscriber\n\t\treturn nil",
-   "test": "internal/modules/seller ^TestShippingProfileDeleteReleasesProductsAndRemovesRows$",
+   "test": "internal/modules/shipping ^TestShippingProfileDeleteReleasesProductsAndRemovesRows$",
    "why": "刪除設定檔不發事件；變紅的行是 t.Fatalf(\"刪除要在同一個 transaction 發出 ShippingProfileDeleted：%+v\", got)。"
   },
   {
    "id": "delete-event-swaps-store-and-profile",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
+   "file": "backend/internal/modules/shipping/internal/shipprofile/shipprofile.go",
    "old": "model.ShippingProfileDeleted{StoreID: storeID, ProfileID: profileID}, model.ShippingProfileCatalogSubscriber)",
    "new": "model.ShippingProfileDeleted{StoreID: profileID, ProfileID: storeID}, model.ShippingProfileCatalogSubscriber)",
-   "test": "internal/modules/seller ^TestShippingProfileDeleteReleasesProductsAndRemovesRows$",
+   "test": "internal/modules/shipping ^TestShippingProfileDeleteReleasesProductsAndRemovesRows$",
    "why": "事件裡店家與設定檔的 ID 對調；變紅的行同上 t.Fatalf(\"刪除要在同一個 transaction 發出 ShippingProfileDeleted：%+v\", got)。"
   },
   {
@@ -67,8 +67,8 @@
    "id": "app-does-not-subscribe-catalog-to-profile-deletion",
    "stack": "go-integration",
    "file": "backend/internal/app/catalog.go",
-   "old": "events.SubscribeNamed(bus, seller.ShippingProfileCatalogSubscriber, module.OnShippingProfileDeleted)",
-   "new": "_ = module",
+   "old": "events.SubscribeNamed(bus, shipping.ShippingProfileCatalogSubscriber, module.OnShippingProfileDeleted)",
+   "new": "events.SubscribeNamed(bus, shipping.ShippingProfileCatalogSubscriber+\".off\", module.OnShippingProfileDeleted)",
    "test": "internal/app ^TestDeletingAShippingProfileClearsTheProductsThatUsedItInTheSameTransaction$",
    "why": "組裝層沒有把 catalog 接到設定檔刪除事件，PublishRequired 讓刪除失敗；變紅的行是刪除呼叫後的 t.Fatal(err)。"
   },

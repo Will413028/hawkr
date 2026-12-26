@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 type delegatedPostSession struct {
@@ -35,7 +36,7 @@ func (m *monolith) delegatedStore(t *testing.T) int64 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := sellerfixture.ExposableStore(t.Context(), m.db, account, time.Now())
+	store, err := sellerfixture.ExposableStore(t.Context(), m.db, account, time.Now(), shippingfixture.DefaultProfile(m.db, func() time.Time { return time.Now() }))
 	if err != nil {
 		t.Fatal(err)
 	}

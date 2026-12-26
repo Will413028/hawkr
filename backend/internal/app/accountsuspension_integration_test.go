@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"sync"
 	"testing"
 	"time"
@@ -38,6 +39,7 @@ func newAccountSuspensionFixture(t *testing.T) *accountSuspensionFixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	bus := events.NewBus()
+	sellerfixture.IgnoreStoreOpened(bus)
 	r := newRealModules(t, d, bus)
 	b := r.buyers
 	f := &accountSuspensionFixture{

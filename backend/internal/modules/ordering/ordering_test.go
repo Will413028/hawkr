@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -41,8 +42,8 @@ type stubStores struct{}
 
 func (stubStores) LockOpen(context.Context, []int64) error                   { return nil }
 func (stubStores) StoreIDsByAccount(context.Context, int64) ([]int64, error) { return nil, nil }
-func (stubStores) QuoteStoreShippingFee(context.Context, int64, []seller.ShippingQuoteLine, postaladdr.Address) (seller.ShippingQuote, error) {
-	return seller.ShippingQuote{}, nil
+func (stubStores) QuoteStoreShippingFee(context.Context, int64, []shipping.ShippingQuoteLine, postaladdr.Address) (shipping.ShippingQuote, error) {
+	return shipping.ShippingQuote{}, nil
 }
 
 func (stubStores) Store(context.Context, int64) (seller.Store, error) { return seller.Store{}, nil }
@@ -124,6 +125,7 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 			Calendar: stubCalendar{},
 			Buyers:   stubBuyers{},
 			Stores:   stubStores{},
+			Shipping: stubStores{},
 			Parties:  preservation.PartyAccounts{Buyers: noAccounts, Stores: noAccounts},
 			Catalog:  stubCatalog{},
 			Cart:     stubCart{},

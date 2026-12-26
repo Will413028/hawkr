@@ -29,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 var pg *testdb.Server
@@ -62,7 +63,7 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.store, err = sellerfixture.ExposableStore(context.Background(), d, account, e.now); err != nil {
+	if e.store, err = sellerfixture.ExposableStore(context.Background(), d, account, e.now, shippingfixture.DefaultProfile(d, func() time.Time { return e.now })); err != nil {
 		t.Fatal(err)
 	}
 	ctx := context.Background()

@@ -5,9 +5,9 @@ import (
 
 	"uuid"
 
-	sellertext "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
+	shippingtext "github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/zone"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -30,11 +30,11 @@ const (
 const CombinedOptionHandle = "combined"
 
 func DefaultShippingOptionName(locale uitext.Locale) string {
-	return sellertext.ShippingFeeDefaultOptionName(locale).String()
+	return shippingtext.ShippingFeeDefaultOptionName(locale).String()
 }
 
 type ShippingProfile struct {
-	shipzone.Profile
+	zone.Profile
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -53,7 +53,7 @@ type ShippingProfileInput struct {
 	Name            string
 	IsDefault       bool
 	HandlingDays    int32
-	Zones           []shipzone.Zone
+	Zones           []zone.Zone
 }
 
 type ShippingOption struct {
@@ -87,7 +87,7 @@ type ProfileQuote struct {
 	IsRestOfWorld         bool
 	OptionID              int64
 	OptionName            string
-	Kind                  shipzone.RateKind
+	Kind                  zone.RateKind
 	Fee                   int64
 	FreeShippingRemaining *int64
 	HandlingDays          int32
@@ -116,15 +116,15 @@ type RateQuote struct {
 	FreeShippingRemaining *int64
 }
 
-func QuoteRate(locale uitext.Locale, rate shipzone.Rate, quantity int32, subtotal int64) (RateQuote, error) {
+func QuoteRate(locale uitext.Locale, rate zone.Rate, quantity int32, subtotal int64) (RateQuote, error) {
 	if subtotal < 0 {
-		return RateQuote{}, apperr.ForUser(apperr.KindInvalidInput, sellertext.ShippingFeeSubtotalNegative(locale)).On("subtotal")
+		return RateQuote{}, apperr.ForUser(apperr.KindInvalidInput, shippingtext.ShippingFeeSubtotalNegative(locale)).On("subtotal")
 	}
 	if quantity < 1 {
-		return RateQuote{}, apperr.ForUser(apperr.KindInvalidInput, sellertext.ShippingFeeQuantityInvalid(locale)).On("quantity")
+		return RateQuote{}, apperr.ForUser(apperr.KindInvalidInput, shippingtext.ShippingFeeQuantityInvalid(locale)).On("quantity")
 	}
 	fee := rate.Amount
-	if rate.Kind == shipzone.RatePerItem {
+	if rate.Kind == zone.RatePerItem {
 		fee += int64(quantity-1) * rate.AdditionalItemAmount
 	}
 	if rate.FreeShippingThreshold == nil {
@@ -137,4 +137,13 @@ func QuoteRate(locale uitext.Locale, rate shipzone.Rate, quantity int32, subtota
 	}
 	remaining := threshold - subtotal
 	return RateQuote{Fee: fee, FreeShippingRemaining: &remaining}, nil
+}
+
+func Positive(ids ...int64) error {
+	for _, id := range ids {
+		if id <= 0 {
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ID must be positive")
+		}
+	}
+	return nil
 }

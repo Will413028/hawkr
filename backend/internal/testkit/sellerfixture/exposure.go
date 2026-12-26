@@ -18,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -51,6 +50,10 @@ func NewModuleWithContentMatch(d *db.DB, bus *events.Bus, now func() time.Time) 
 }
 
 func newModule(d *db.DB, bus *events.Bus, now func() time.Time, configure ...func(*seller.Deps)) (*seller.Module, error) {
+	return newModuleWithSetup(d, bus, now, nil, configure...)
+}
+
+func newModuleWithSetup(d *db.DB, bus *events.Bus, now func() time.Time, setup []func(*events.Bus, *seller.Module), configure ...func(*seller.Deps)) (*seller.Module, error) {
 	if d == nil || now == nil {
 		return nil, fmt.Errorf("sellerfixture: database and clock are required")
 	}
@@ -79,7 +82,14 @@ func newModule(d *db.DB, bus *events.Bus, now func() time.Time, configure ...fun
 	for _, c := range configure {
 		c(&deps)
 	}
-	return seller.New(deps), nil
+	module := seller.New(deps)
+	for _, s := range setup {
+		s(bus, module)
+	}
+	if !events.HasNamed[seller.StoreOpened](bus, seller.StoreOpenedShippingSubscriber) {
+		IgnoreStoreOpened(bus)
+	}
+	return module, nil
 }
 
 func stageLogo(ctx context.Context, d *db.DB, accountID int64, now func() time.Time) (string, error) {
@@ -98,8 +108,12 @@ func stageLogo(ctx context.Context, d *db.DB, accountID int64, now func() time.T
 	return staged.Token, nil
 }
 
-func ExposableStore(ctx context.Context, d *db.DB, accountID int64, now time.Time) (int64, error) {
-	return ExposableStoreNamed(ctx, d, accountID, now, "測試店")
+func IgnoreStoreOpened(bus *events.Bus) {
+	events.SubscribeNamed(bus, seller.StoreOpenedShippingSubscriber, func(context.Context, seller.StoreOpened) error { return nil })
+}
+
+func ExposableStore(ctx context.Context, d *db.DB, accountID int64, now time.Time, setup ...func(*events.Bus, *seller.Module)) (int64, error) {
+	return ExposableStoreNamed(ctx, d, accountID, now, "測試店", setup...)
 }
 
 func NewAccount(ctx context.Context, d *db.DB, now time.Time) (int64, error) {
@@ -116,9 +130,9 @@ func NewAccount(ctx context.Context, d *db.DB, now time.Time) (int64, error) {
 	return login.AccountID, nil
 }
 
-func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID int64, now time.Time, name string) (int64, error) {
+func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID int64, now time.Time, name string, setup ...func(*events.Bus, *seller.Module)) (int64, error) {
 	clock := func() time.Time { return now }
-	module, err := NewModule(d, clock)
+	module, err := newModuleWithSetup(d, events.NewBus(), clock, setup)
 	if err != nil {
 		return 0, err
 	}
@@ -176,13 +190,6 @@ func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID int64, now tim
 	}); err != nil {
 		return 0, err
 	}
-	optionID, err := StandardOptionID(ctx, module, created.StoreID)
-	if err != nil {
-		return 0, err
-	}
-	if _, err := module.CreateShippingProfile(ctx, DefaultShippingProfile(created.StoreID, optionID)); err != nil {
-		return 0, err
-	}
 	exposed, err := module.ExposableStores(ctx, []int64{created.StoreID})
 	if err != nil {
 		return 0, err
@@ -212,30 +219,4 @@ func BlockBuyer(ctx context.Context, d *db.DB, storeID, buyerID int64, now time.
 	}
 	_, err = module.BlockBuyer(ctx, storeID, buyerID)
 	return err
-}
-
-type optionLister interface {
-	ShippingOptions(ctx context.Context, storeID int64) ([]seller.ShippingOption, error)
-}
-
-func StandardOptionID(ctx context.Context, module optionLister, storeID int64) (int64, error) {
-	options, err := module.ShippingOptions(ctx, storeID)
-	if err != nil {
-		return 0, err
-	}
-	if len(options) == 0 {
-		return 0, fmt.Errorf("sellerfixture: store %d has no shipping option", storeID)
-	}
-	return options[0].ID, nil
-}
-
-func DefaultShippingProfile(storeID, optionID int64) seller.ShippingProfileInput {
-	return seller.ShippingProfileInput{
-		StoreID: storeID, Name: "預設", IsDefault: true, HandlingDays: 3,
-		Zones: []shipzone.Zone{{
-			Name:    "台灣",
-			Members: []shipzone.Member{{RegionCode: "TW"}},
-			Rates:   []shipzone.Rate{{OptionID: optionID, Kind: shipzone.RateFlat, Currency: "TWD", Amount: 60, TransitDaysMin: 1, TransitDaysMax: 3}},
-		}},
-	}
 }

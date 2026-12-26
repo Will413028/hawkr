@@ -80,7 +80,7 @@ func (h *App) GetMyOnboarding(ctx context.Context, _ *connect.Request[pb.GetMyOn
 		}
 		return app, err == nil, err
 	}
-	shippingFeeConfigured, err := h.m.ShippingFeeConfigured(ctx, current.StoreID)
+	shippingFeeConfigured, err := h.shipping.ShippingFeeConfigured(ctx, current.StoreID)
 	shippingFee := readShippingFee(ctx, h.log, current.StoreID, shippingFeeConfigured, err)
 	onboarding := readOnboarding(ctx, h.log, current, kyc, h.payments, shippingFee)
 	return connect.NewResponse(&pb.GetMyOnboardingResponse{Tasks: toOnboardingTasks(onboarding), Complete: onboarding.Complete}), nil
@@ -96,7 +96,7 @@ func (h *Admin) GetStoreOnboarding(ctx context.Context, req *connect.Request[adm
 		return nil, err
 	}
 	kyc := func(ctx context.Context) (model.KYCApplication, bool, error) { return h.m.StoreKYC(ctx, id) }
-	shippingFeeConfigured, err := h.m.ShippingFeeConfigured(ctx, id)
+	shippingFeeConfigured, err := h.shipping.ShippingFeeConfigured(ctx, id)
 	shippingFee := readShippingFee(ctx, h.log, id, shippingFeeConfigured, err)
 	onboarding := readOnboarding(ctx, h.log, store, kyc, h.payments, shippingFee)
 	return connect.NewResponse(&adminpb.GetStoreOnboardingResponse{Tasks: toOnboardingTasks(onboarding), Complete: onboarding.Complete}), nil

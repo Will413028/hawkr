@@ -1,0 +1,175 @@
+{
+  "mutants": [
+    {
+      "id": "store-lock-is-shared-profile-limit",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/shipping/internal/store/shipping_profile.sql.go",
+      "old": "SELECT pg_advisory_xact_lock(hashtextextended('shipping.store:'",
+      "new": "SELECT pg_advisory_xact_lock_shared(hashtextextended('shipping.store:'",
+      "test": "./internal/modules/shipping/ ^TestConcurrentProfileCreatesCannotExceedTheStoreLimit$",
+      "why": "依店家的鎖變成共享鎖，並行建立超過每店設定檔上限"
+    },
+    {
+      "id": "store-lock-is-shared-option-limit",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/shipping/internal/store/shipping_profile.sql.go",
+      "old": "SELECT pg_advisory_xact_lock(hashtextextended('shipping.store:'",
+      "new": "SELECT pg_advisory_xact_lock_shared(hashtextextended('shipping.store:'",
+      "test": "./internal/modules/shipping/ ^TestConcurrentOptionCreatesCannotExceedTheStoreLimit$",
+      "why": "依店家的鎖變成共享鎖，並行建立超過每店選項上限"
+    },
+    {
+      "id": "store-lock-is-shared-empty-zone",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/shipping/internal/store/shipping_profile.sql.go",
+      "old": "SELECT pg_advisory_xact_lock(hashtextextended('shipping.store:'",
+      "new": "SELECT pg_advisory_xact_lock_shared(hashtextextended('shipping.store:'",
+      "test": "./internal/modules/shipping/ ^TestDeletingAnOptionWhileAProfileStopsUsingTheOtherCannotEmptyAZone$",
+      "why": "依店家的鎖變成共享鎖，刪選項與存設定檔並行後區域沒有費率"
+    },
+    {
+      "id": "profile-limit-unchecked",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/shipping/internal/shipprofile/shipprofile.go",
+      "old": "count >= model.MaxProfilesPerStore",
+      "new": "count > 2*model.MaxProfilesPerStore",
+      "test": "./internal/modules/shipping/ ^TestConcurrentProfileCreatesCannotExceedTheStoreLimit$",
+      "why": "每店設定檔上限沒檢查"
+    },
+    {
+      "id": "new-default-does-not-demote-the-old-one",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/shipping/internal/shipprofile/shipprofile.go",
+      "old": "if in.IsDefault {\n\t\t\tif _, err := q.DemoteDefaultShippingProfile",
+      "new": "if in.IsDefault && count < 0 {\n\t\t\tif _, err := q.DemoteDefaultShippingProfile",
+      "test": "./internal/modules/shipping/ ^TestShippingProfileKeepsExactlyOneDefault$",
+      "why": "新預設檔沒有降級舊預設"
+    },
+    {
+      "id": "option-delete-can-empty-a-zone",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/shipping/internal/shipprofile/options.go",
+      "old": "if emptied > 0 {",
+      "new": "if emptied > 1<<30 {",
+      "test": "./internal/modules/shipping/ ^TestShippingOptionDeleteRefusesTheLastOptionAndOptionsThatWouldEmptyAZone$",
+      "why": "刪選項後區域沒有費率"
+    },
+    {
+      "id": "rate-may-use-another-stores-option",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/shipping/internal/shipprofile/shipprofile.go",
+      "old": "if !known[r.OptionID] {",
+      "new": "if !known[r.OptionID] && len(found) < 0 {",
+      "test": "./internal/modules/shipping/ ^TestShippingProfileRatesMustUseOptionsOfTheSameStore$",
+      "why": "費率引用別家店的選項不被拒"
+    },
+    {
+      "id": "quote-reads-a-second-time",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/shipping/internal/shipprofile/shipprofile.go",
+      "old": "\tprofiles, options, err := load(ctx, store.New(s.d.DB.Conn(ctx)), store.ShippingSettingsParams{StoreID: storeID, ProfileIds: referenced})",
+      "new": "\tif _, err := store.New(s.d.DB.Conn(ctx)).ShippingProfileConfigured(ctx, storeID); err != nil {\n\t\treturn model.ShippingQuote{}, err\n\t}\n\tprofiles, options, err := load(ctx, store.New(s.d.DB.Conn(ctx)), store.ShippingSettingsParams{StoreID: storeID, ProfileIds: referenced})",
+      "test": "./internal/modules/shipping/ ^TestAQuoteIsReadWithOneStatement$",
+      "why": "報價多讀一次"
+    },
+    {
+      "id": "quote-waits-for-an-uncommitted-save",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/shipping/internal/store/shipping_profile.sql.go",
+      "old": "OR p.profile_id = ANY($3::bigint[]))\n",
+      "new": "OR p.profile_id = ANY($3::bigint[]))\n    FOR SHARE\n",
+      "test": "./internal/modules/shipping/ ^TestAQuoteDuringAnUncommittedSaveReadsTheCommittedVersionWithoutWaiting$",
+      "why": "報價鎖設定檔列，等未提交的存檔"
+    },
+    {
+      "id": "deleted-profile-reference-is-priced-as-its-own-group",
+      "stack": "go",
+      "file": "backend/internal/modules/shipping/internal/shipprofile/shipprofile.go",
+      "old": "line.ShippingProfileID != nil && known[*line.ShippingProfileID]",
+      "new": "line.ShippingProfileID != nil && (known != nil)",
+      "test": "./internal/modules/shipping/internal/shipprofile/ ^TestGroupLinesFallsBackToTheDefaultForAProfileThatNoLongerExists$",
+      "why": "引用已刪除的設定檔時不改用預設"
+    },
+    {
+      "id": "checkout-does-not-fall-back-for-a-deleted-profile",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/shipping/internal/shipprofile/shipprofile.go",
+      "old": "line.ShippingProfileID != nil && known[*line.ShippingProfileID]",
+      "new": "line.ShippingProfileID != nil && (known != nil)",
+      "test": "./internal/modules/ordering/ ^TestCartPreviewAndCheckoutQuoteAStaleProfileReferenceWithTheDefault$",
+      "why": "購物車預覽與結帳遇到失效引用失敗"
+    },
+    {
+      "id": "quote-without-a-default-is-priced",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/shipping/internal/shipprofile/shipprofile.go",
+      "old": "if defaultID == 0 {",
+      "new": "if defaultID < 0 {",
+      "test": "./internal/modules/shipping/ ^TestQuoteStoreShippingFeeAddsEveryProfileAndRefusesUnservedDestinations$",
+      "why": "沒有預設檔時不回 SHIPPING_FEE_NOT_CONFIGURED"
+    },
+    {
+      "id": "store-opening-creates-no-default-option",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/shipping/shipping.go",
+      "old": "return m.shipProfile.CreateDefaultOption(ctx, e.StoreID)",
+      "new": "return nil",
+      "test": "./internal/app/ ^TestOpeningAStoreCreatesOneDefaultShippingOptionInTheSameTransaction$",
+      "why": "開店沒有預設寄送選項"
+    },
+    {
+      "id": "store-opened-subscriber-is-optional",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/onboarding/onboarding.go",
+      "old": "events.PublishRequired(ctx, s.d.Events, model.StoreOpened{\n\t\t\tEventID: uuid.NewV7(), OccurredAt: now,\n\t\t\tStoreID: created.StoreID, StoreCode: created.StoreCode, AccountID: created.AccountID,\n\t\t}, model.StoreOpenedShippingSubscriber)",
+      "new": "events.Publish(ctx, s.d.Events, model.StoreOpened{\n\t\t\tEventID: uuid.NewV7(), OccurredAt: now,\n\t\t\tStoreID: created.StoreID, StoreCode: created.StoreCode, AccountID: created.AccountID,\n\t\t})",
+      "test": "./internal/app/ ^TestOpeningAStoreCreatesOneDefaultShippingOptionInTheSameTransaction$",
+      "why": "沒接 shipping 訂閱時開店仍成功"
+    },
+    {
+      "id": "app-does-not-subscribe-store-opening",
+      "stack": "go",
+      "file": "backend/internal/app/shipping.go",
+      "old": "events.SubscribeNamed(bus, seller.StoreOpenedShippingSubscriber, module.OnStoreOpened)",
+      "new": "events.SubscribeNamed(bus, seller.StoreOpenedShippingSubscriber+\".off\", module.OnStoreOpened)",
+      "test": "./internal/app/ ^TestEveryListedNamedSubscriptionIsWired$",
+      "why": "組裝沒有訂閱 StoreOpened"
+    },
+    {
+      "id": "stale-profile-reference-blocks-the-save",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/product/product.go",
+      "old": "if stored != nil && *stored == *sent {",
+      "new": "if stored != nil && *stored == *sent && ok {",
+      "test": "./internal/modules/catalog/ ^TestResavingAProductWhoseProfileWasDeletedBehindItClearsTheReference$",
+      "why": "失效的引用原樣送回時被拒，商品永遠存不了"
+    },
+    {
+      "id": "unknown-profile-reference-is-silently-cleared",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/product/product.go",
+      "old": "if stored != nil && *stored == *sent {",
+      "new": "if stored != nil {",
+      "test": "./internal/modules/catalog/ ^TestResavingAProductWhoseProfileWasDeletedBehindItClearsTheReference$",
+      "why": "送來別的不存在的設定檔 ID 也被清成未指定"
+    },
+    {
+      "id": "profile-list-reads-only-the-default",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/shipping/internal/shipprofile/shipprofile.go",
+      "old": "EveryProfile: true, ",
+      "new": "EveryProfile: false, ",
+      "test": "./internal/modules/shipping/ ^TestShippingProfileKeepsExactlyOneDefault$",
+      "why": "列表只回預設設定檔"
+    },
+    {
+      "id": "profile-read-loses-timestamps",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/shipping/internal/shipprofile/shipprofile.go",
+      "old": "CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,",
+      "new": "CreatedAt: p.CreatedAt,",
+      "test": "./internal/modules/shipping/ ^TestShippingProfileKeepsExactlyOneDefault$",
+      "why": "讀回的設定檔沒有更新時間"
+    }
+  ]
+}

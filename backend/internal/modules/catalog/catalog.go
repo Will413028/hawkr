@@ -26,6 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/views"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
@@ -275,6 +276,7 @@ type Deps struct {
 	Media        *media.Module
 	Buyer        *buyer.Module
 	Seller       *seller.Module
+	Shipping     *shipping.Module
 	ContentMatch *contentmatch.Module
 	NewID        func() uuid.UUID
 	Now          func() time.Time
@@ -325,7 +327,7 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("catalog.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Media": d.Media == nil, "Buyer": d.Buyer == nil, "Seller": d.Seller == nil, "ContentMatch": d.ContentMatch == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
+	required.Deps("catalog.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Media": d.Media == nil, "Buyer": d.Buyer == nil, "Seller": d.Seller == nil, "Shipping": d.Shipping == nil, "ContentMatch": d.ContentMatch == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
 	return newModule(portsOf(d))
 }
 
@@ -342,7 +344,7 @@ func portsOf(d Deps) ports {
 		},
 		StoreAccount: stores.accountID, HasActiveMeasure: stores.hasActive, HasOpenMatchReview: stores.hasOpenReview,
 		StoreCurrency: d.Seller.StoreCurrency, LockStoreNotRetired: d.Seller.LockNotRetired,
-		ShippingFeeConfigured: d.Seller.ShippingFeeConfigured, ShippingProfileInStore: d.Seller.ShippingProfileInStore,
+		ShippingFeeConfigured: d.Shipping.ShippingFeeConfigured, ShippingProfileInStore: d.Shipping.ShippingProfileInStore,
 		MeasureLinkedAccountIDs: d.Seller.MeasureLinkedAccountIDs, AssessRepost: d.Seller.AssessRepostInTx,
 		RecordMissingEvidence: d.Seller.RecordAuthorityOrderMissingEvidence,
 	}
@@ -602,7 +604,7 @@ func (m *Module) ShippingProfileUsage(ctx context.Context, storeID int64) (map[i
 	return m.product.ProfileUsage(ctx, storeID)
 }
 
-func (m *Module) OnShippingProfileDeleted(ctx context.Context, e seller.ShippingProfileDeleted) error {
+func (m *Module) OnShippingProfileDeleted(ctx context.Context, e shipping.ShippingProfileDeleted) error {
 	return m.product.ReleaseProfile(ctx, e.StoreID, e.ProfileID)
 }
 

@@ -4,9 +4,7 @@ import "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/mod
 
 const AuthorityOrderCatalogSubscriber = model.AuthorityOrderCatalogSubscriber
 
-const ShippingProfileCatalogSubscriber = model.ShippingProfileCatalogSubscriber
-
-type ShippingProfileDeleted = model.ShippingProfileDeleted
+const StoreOpenedShippingSubscriber = model.StoreOpenedShippingSubscriber
 
 type AuthorityOrderTargetsRecorded = model.AuthorityOrderTargetsRecorded
 

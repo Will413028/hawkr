@@ -9,7 +9,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
 )
@@ -220,41 +219,5 @@ func TestPurgeProductViewsRemovesDaysOlderThanSixteenInBatches(t *testing.T) {
 	}
 	if got := f.count(`SELECT count(*) FROM catalog.product_views WHERE view_day = $1`, today.AddDate(0, 0, -15)); got != 1 {
 		t.Fatalf("the oldest retained day has %d rows, want 1", got)
-	}
-}
-
-func TestPurgingARetiredStoreRemovesItsViewsOnlyWhenNothingHoldsIt(t *testing.T) {
-	t.Parallel()
-	f := newProductFixture(t)
-	retired, retiredAcct := f.store()
-	other, otherAcct := f.store()
-	gone := f.activeProduct(retired, retiredAcct, "退場")
-	kept := f.activeProduct(other, otherAcct, "留下")
-	f.view(gone.ID, browser)
-	f.view(kept.ID, browser)
-	registry := preservation.New(f.d, f.clock)
-	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
-	if err := f.d.InTx(f.ct, func(ctx context.Context) error {
-		return registry.PlaceSubject(ctx, preservation.Store(retired), holder, preservation.Indefinite())
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.m.PurgeRetiredStore(f.ct, retired); err != nil {
-		t.Fatal(err)
-	}
-	if got := f.views(retired); got != 1 {
-		t.Fatalf("a held store keeps its views: rows=%d", got)
-	}
-	if err := f.d.InTx(f.ct, func(ctx context.Context) error { return registry.Release(ctx, preservation.OwnerSeller, holder) }); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.m.PurgeRetiredStore(f.ct, retired); err != nil {
-		t.Fatal(err)
-	}
-	if got := f.views(retired); got != 0 {
-		t.Fatalf("retired store views=%d, want 0", got)
-	}
-	if got := f.views(other); got != 1 {
-		t.Fatalf("another store's views=%d, want 1", got)
 	}
 }

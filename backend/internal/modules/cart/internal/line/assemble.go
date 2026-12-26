@@ -9,7 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -38,7 +38,7 @@ func (s *Service) assemble(ctx context.Context, buyerID int64, lines []model.Lin
 	}
 	out := model.Cart{ShippingDestination: dest}
 	index := map[int64]int{}
-	quoteLines := map[int64][]seller.ShippingQuoteLine{}
+	quoteLines := map[int64][]shipping.ShippingQuoteLine{}
 	for _, l := range lines {
 		v := model.LineView{Line: l}
 		snap, ok := snaps[l.SkuID]
@@ -64,7 +64,7 @@ func (s *Service) assemble(ctx context.Context, buyerID int64, lines []model.Lin
 		if chosen[l.SkuID] && v.Purchase.Status == catalog.PurchaseOK {
 			g.SelectedSubtotal += snap.Price * int64(l.Quantity)
 			g.ShippingFee = &model.ShippingFeePreview{}
-			quoteLines[snap.StoreID] = append(quoteLines[snap.StoreID], seller.ShippingQuoteLine{
+			quoteLines[snap.StoreID] = append(quoteLines[snap.StoreID], shipping.ShippingQuoteLine{
 				ProductID: snap.ProductID, ShippingProfileID: snap.ShippingProfileID, Quantity: l.Quantity, Subtotal: snap.Price * int64(l.Quantity),
 			})
 		}
@@ -119,7 +119,7 @@ func (s *Service) shippingSelections(ctx context.Context, buyerID int64) (map[in
 	out := make(map[int64]string, len(rows))
 	for _, r := range rows {
 		if r.OptionID == nil {
-			out[r.StoreID] = seller.CombinedOptionHandle
+			out[r.StoreID] = shipping.CombinedOptionHandle
 		} else {
 			out[r.StoreID] = strconv.FormatInt(*r.OptionID, 10)
 		}
@@ -127,11 +127,11 @@ func (s *Service) shippingSelections(ctx context.Context, buyerID int64) (map[in
 	return out, nil
 }
 
-func (s *Service) preview(ctx context.Context, storeID int64, lines []seller.ShippingQuoteLine, dest *model.ShippingDestination, stored map[int64]string) (model.ShippingFeePreview, error) {
+func (s *Service) preview(ctx context.Context, storeID int64, lines []shipping.ShippingQuoteLine, dest *model.ShippingDestination, stored map[int64]string) (model.ShippingFeePreview, error) {
 	if dest == nil {
 		return model.ShippingFeePreview{State: model.ShippingFeeAddressRequired}, nil
 	}
-	quote, err := s.d.Stores.QuoteStoreShippingFee(ctx, storeID, lines, postaladdr.Address{RegionCode: dest.RegionCode, AdministrativeArea: dest.AdministrativeArea, Locality: dest.Locality})
+	quote, err := s.d.Shipping.QuoteStoreShippingFee(ctx, storeID, lines, postaladdr.Address{RegionCode: dest.RegionCode, AdministrativeArea: dest.AdministrativeArea, Locality: dest.Locality})
 	if e := (*apperr.Error)(nil); errors.As(err, &e) {
 		switch e.Reason {
 		case apperr.ReasonShippingFeeNotConfigured:

@@ -16,7 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -31,7 +31,10 @@ type Catalog interface {
 
 type Stores interface {
 	StoreIDsByAccount(ctx context.Context, accountID int64) ([]int64, error)
-	QuoteStoreShippingFee(ctx context.Context, storeID int64, lines []seller.ShippingQuoteLine, dest postaladdr.Address) (seller.ShippingQuote, error)
+}
+
+type Shipping interface {
+	QuoteStoreShippingFee(ctx context.Context, storeID int64, lines []shipping.ShippingQuoteLine, dest postaladdr.Address) (shipping.ShippingQuote, error)
 }
 
 type Buyers interface {
@@ -44,6 +47,7 @@ type Deps struct {
 	DB            *db.DB
 	Catalog       Catalog
 	Stores        Stores
+	Shipping      Shipping
 	Buyers        Buyers
 	BuyerAccounts func(context.Context, []int64) (map[int64]int64, error)
 	Jobs          jobs.Enqueuer
@@ -165,7 +169,7 @@ func (s *Service) SetQuantity(ctx context.Context, owner model.Owner, skuID uuid
 }
 
 func parseHandle(ctx context.Context, handle string) (*int64, error) {
-	if handle == seller.CombinedOptionHandle {
+	if handle == shipping.CombinedOptionHandle {
 		return nil, nil
 	}
 	id, err := strconv.ParseInt(handle, 10, 64)

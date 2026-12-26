@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"strings"
 	"testing"
 	"time"
@@ -42,6 +43,7 @@ func newOffboardingFixture(t *testing.T) *offboardingFixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	bus := events.NewBus()
+	sellerfixture.IgnoreStoreOpened(bus)
 	w := newOffboardingWiring(t, d, bus)
 	events.Subscribe(bus, w.buyers.OnAccountErasable)
 	return &offboardingFixture{offboardingWiring: w, db: d, bus: bus}

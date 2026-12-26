@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
@@ -59,6 +60,7 @@ func modules() []migrate.Module {
 		{Name: "cart", Dir: cart.Migrations()},
 		{Name: "ordering", Dir: ordering.Migrations()},
 		{Name: "prospect", Dir: prospect.Migrations()},
+		{Name: "shipping", Dir: shipping.Migrations()},
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
@@ -44,6 +45,7 @@ func TestPortsOfSetsOnlyThePortsOfTheGivenModules(t *testing.T) {
 		"Calendar": {Deps{Calendar: &bizcalendar.Store{}}, []string{"Calendar"}},
 		"Buyers":   {Deps{Buyers: &buyer.Module{}}, []string{"Buyers"}},
 		"Stores":   {Deps{Stores: &seller.Module{}}, []string{"Stores"}},
+		"Shipping": {Deps{Shipping: &shipping.Module{}}, []string{"Shipping"}},
 		"Catalog":  {Deps{Catalog: &catalog.Module{}}, []string{"Catalog"}},
 		"Cart":     {Deps{Cart: &cart.Module{}}, []string{"Cart"}},
 		"Coupon":   {Deps{Coupon: &coupon.Module{}}, []string{"Coupon"}},

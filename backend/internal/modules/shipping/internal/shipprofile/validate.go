@@ -6,10 +6,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	sellertext "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/model"
+	shippingtext "github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/zone"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -47,13 +47,13 @@ func Validate(ctx context.Context, currency string, in model.ShippingProfileInpu
 	l := uitext.LocaleFrom(ctx)
 	c := &collector{}
 	if !validName(in.Name) {
-		c.add("Name", sellertext.ShippingFeeProfileNameInvalid(l))
+		c.add("Name", shippingtext.ShippingFeeProfileNameInvalid(l))
 	}
 	if in.HandlingDays < model.MinHandlingDays || in.HandlingDays > model.MaxHandlingDays {
-		c.add("HandlingDays", sellertext.ShippingFeeHandlingDaysRange(l))
+		c.add("HandlingDays", shippingtext.ShippingFeeHandlingDaysRange(l))
 	}
 	if len(in.Zones) < 1 || len(in.Zones) > model.MaxZonesPerProfile {
-		c.add("Zones", sellertext.ShippingFeeZonesRequired(l))
+		c.add("Zones", shippingtext.ShippingFeeZonesRequired(l))
 	}
 	restOfWorld := 0
 	for i, z := range in.Zones {
@@ -61,90 +61,90 @@ func Validate(ctx context.Context, currency string, in model.ShippingProfileInpu
 		if z.IsRestOfWorld {
 			restOfWorld++
 			if restOfWorld > 1 {
-				c.add(fmt.Sprintf("Zones[%d].IsRestOfWorld", i), sellertext.ShippingFeeRestOfWorldInvalid(l))
+				c.add(fmt.Sprintf("Zones[%d].IsRestOfWorld", i), shippingtext.ShippingFeeRestOfWorldInvalid(l))
 			}
 		}
 	}
 	for i := range in.Zones {
 		for j := i + 1; j < len(in.Zones); j++ {
 			if zonesOverlap(in.Zones[i], in.Zones[j]) {
-				c.add(fmt.Sprintf("Zones[%d].Members", j), sellertext.ShippingFeeMembersOverlap(l))
+				c.add(fmt.Sprintf("Zones[%d].Members", j), shippingtext.ShippingFeeMembersOverlap(l))
 			}
 		}
 		if membersSelfOverlap(in.Zones[i].Members) {
-			c.add(fmt.Sprintf("Zones[%d].Members", i), sellertext.ShippingFeeMembersOverlap(l))
+			c.add(fmt.Sprintf("Zones[%d].Members", i), shippingtext.ShippingFeeMembersOverlap(l))
 		}
 	}
 	return c.err()
 }
 
-func validateZone(l uitext.Locale, c *collector, i int, z shipzone.Zone, currency string) {
+func validateZone(l uitext.Locale, c *collector, i int, z zone.Zone, currency string) {
 	at := func(field string) string { return fmt.Sprintf("Zones[%d].%s", i, field) }
 	if !validName(z.Name) {
-		c.add(at("Name"), sellertext.ShippingFeeZoneNameInvalid(l))
+		c.add(at("Name"), shippingtext.ShippingFeeZoneNameInvalid(l))
 	}
 	switch {
 	case z.IsRestOfWorld && len(z.Members) > 0:
-		c.add(at("Members"), sellertext.ShippingFeeRestOfWorldInvalid(l))
+		c.add(at("Members"), shippingtext.ShippingFeeRestOfWorldInvalid(l))
 	case !z.IsRestOfWorld && (len(z.Members) < 1 || len(z.Members) > model.MaxMembersPerZone):
-		c.add(at("Members"), sellertext.ShippingFeeZoneMembersRequired(l))
+		c.add(at("Members"), shippingtext.ShippingFeeZoneMembersRequired(l))
 	}
 	for j, m := range z.Members {
 		if !validRegion(m.RegionCode) || (m.Locality != "" && m.AdministrativeArea == "") {
-			c.add(fmt.Sprintf("Zones[%d].Members[%d]", i, j), sellertext.ShippingFeeMemberInvalid(l))
+			c.add(fmt.Sprintf("Zones[%d].Members[%d]", i, j), shippingtext.ShippingFeeMemberInvalid(l))
 		}
 	}
 	if len(z.Rates) < 1 || len(z.Rates) > model.MaxRatesPerZone {
-		c.add(at("Rates"), sellertext.ShippingFeeRatesRequired(l))
+		c.add(at("Rates"), shippingtext.ShippingFeeRatesRequired(l))
 	}
 	seen := map[int64]bool{}
 	for j, r := range z.Rates {
 		if seen[r.OptionID] {
-			c.add(fmt.Sprintf("Zones[%d].Rates[%d].OptionID", i, j), sellertext.ShippingFeeRatesRequired(l))
+			c.add(fmt.Sprintf("Zones[%d].Rates[%d].OptionID", i, j), shippingtext.ShippingFeeRatesRequired(l))
 		}
 		seen[r.OptionID] = true
 		validateRate(l, c, i, j, r, currency)
 	}
 }
 
-func validateRate(l uitext.Locale, c *collector, i, j int, r shipzone.Rate, currency string) {
+func validateRate(l uitext.Locale, c *collector, i, j int, r zone.Rate, currency string) {
 	at := func(field string) string { return fmt.Sprintf("Zones[%d].Rates[%d].%s", i, j, field) }
 	if r.OptionID <= 0 {
-		c.add(at("OptionID"), sellertext.ShippingFeeOptionUnknown(l))
+		c.add(at("OptionID"), shippingtext.ShippingFeeOptionUnknown(l))
 	}
 	if r.TransitDaysMin < model.MinTransitDays || r.TransitDaysMax > model.MaxTransitDays || r.TransitDaysMax < r.TransitDaysMin {
-		c.add(at("TransitDays"), sellertext.ShippingFeeTransitDaysRange(l))
+		c.add(at("TransitDays"), shippingtext.ShippingFeeTransitDaysRange(l))
 	}
-	if r.Kind != shipzone.RateFlat && r.Kind != shipzone.RatePerItem {
-		c.add(at("Kind"), sellertext.ShippingFeeRateKindInvalid(l))
+	if r.Kind != zone.RateFlat && r.Kind != zone.RatePerItem {
+		c.add(at("Kind"), shippingtext.ShippingFeeRateKindInvalid(l))
 	}
 	if r.Currency != currency {
-		c.add(at("Currency"), sellertext.ShippingFeeCurrencyMismatch(l))
+		c.add(at("Currency"), shippingtext.ShippingFeeCurrencyMismatch(l))
 	}
 	if !validAmount(r.Amount) {
-		c.add(at("Amount"), sellertext.ShippingFeeAmountRange(l))
+		c.add(at("Amount"), shippingtext.ShippingFeeAmountRange(l))
 	}
 	if !validAmount(r.AdditionalItemAmount) {
-		c.add(at("AdditionalItemAmount"), sellertext.ShippingFeeAmountRange(l))
-	} else if r.Kind == shipzone.RateFlat && r.AdditionalItemAmount != 0 {
-		c.add(at("AdditionalItemAmount"), sellertext.ShippingFeeAdditionalItemAmountInvalid(l))
+		c.add(at("AdditionalItemAmount"), shippingtext.ShippingFeeAmountRange(l))
+	} else if r.Kind == zone.RateFlat && r.AdditionalItemAmount != 0 {
+		c.add(at("AdditionalItemAmount"), shippingtext.ShippingFeeAdditionalItemAmountInvalid(l))
 	}
 	if t := r.FreeShippingThreshold; t != nil {
 		switch {
 		case *t <= 0:
-			c.add(at("FreeShippingThreshold"), sellertext.ShippingFeeThresholdNotPositive(l))
+			c.add(at("FreeShippingThreshold"), shippingtext.ShippingFeeThresholdNotPositive(l))
 		case *t > model.MaxShippingAmount:
-			c.add(at("FreeShippingThreshold"), sellertext.ShippingFeeAmountRange(l))
+			c.add(at("FreeShippingThreshold"), shippingtext.ShippingFeeAmountRange(l))
 		case r.Amount == 0:
-			c.add(at("FreeShippingThreshold"), sellertext.ShippingFeeThresholdRequiresPositiveFlatFee(l))
+			c.add(at("FreeShippingThreshold"), shippingtext.ShippingFeeThresholdRequiresPositiveFlatFee(l))
 		}
 	}
 }
 
-func zonesOverlap(a, b shipzone.Zone) bool {
+func zonesOverlap(a, b zone.Zone) bool {
 	for _, x := range a.Members {
 		for _, y := range b.Members {
-			if shipzone.Overlap(x, y) {
+			if zone.Overlap(x, y) {
 				return true
 			}
 		}
@@ -152,10 +152,10 @@ func zonesOverlap(a, b shipzone.Zone) bool {
 	return false
 }
 
-func membersSelfOverlap(ms []shipzone.Member) bool {
+func membersSelfOverlap(ms []zone.Member) bool {
 	for i := range ms {
 		for j := i + 1; j < len(ms); j++ {
-			if shipzone.Overlap(ms[i], ms[j]) {
+			if zone.Overlap(ms[i], ms[j]) {
 				return true
 			}
 		}

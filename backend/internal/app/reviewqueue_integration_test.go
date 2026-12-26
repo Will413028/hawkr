@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 func newReviewQueueFixture(t *testing.T) (*db.DB, *reviewqueue.Module) {
@@ -49,7 +50,7 @@ func reviewQueueSeedStore(t *testing.T, d *db.DB, n int, name string) int64 {
 	ctx := context.Background()
 	accountID, err := sellerfixture.NewAccount(ctx, d, reviewQueueBase)
 	reviewQueueMust(t, err)
-	id, err := sellerfixture.ExposableStoreNamed(ctx, d, accountID, reviewQueueBase, name+fmt.Sprint(n))
+	id, err := sellerfixture.ExposableStoreNamed(ctx, d, accountID, reviewQueueBase, name+fmt.Sprint(n), shippingfixture.DefaultProfile(d, func() time.Time { return reviewQueueBase }))
 	reviewQueueMust(t, err)
 	return id
 }

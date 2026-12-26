@@ -2,7 +2,7 @@
 
 ## 職責
 
-店家業務身分與 profile 擁有者：開店、KYC、運費設定、開通閘門（收款帳戶屬 payment，seller 存轉帳能力副本 `internal/payout`）、措施／內容比對待審與停權、治理（通報、案件、申訴）、關店與清理、刪帳參與者。行為規格索引：`backend/docs/modules/seller.md`（各節在 `seller/`）。
+店家業務身分與 profile 擁有者：開店、KYC、開通閘門（收款帳戶屬 payment，seller 存轉帳能力副本 `internal/payout`）、措施／內容比對待審與停權、治理（通報、案件、申訴）、關店與清理、刪帳參與者。行為規格索引：`backend/docs/modules/seller.md`（各節在 `seller/`）。
 
 ## 擁有的資料
 
@@ -34,6 +34,7 @@ schema `seller`（`db/schema.sql`；view／函式在 `db/objects.sql`），依�
 
 ## 不負責
 
+- 運送設定與運費報價：`shipping`（訂閱本模組的 `StoreOpened`）。
 - Connect 方法、能力宣告與限流、粉絲數與評價補資料：`internal/httpapi/seller`。
 - 刪帳編排、買家側未結訂單：`offboarding`；本模組不查訂單。
 - 通知送達：notification；vendor portal、推薦排行：`agent`、`discovery`。

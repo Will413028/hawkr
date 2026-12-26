@@ -3,13 +3,17 @@
 package catalog
 
 import (
+	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 func (f *productFixture) extraProfile(storeID int64, name string) int64 {
@@ -18,14 +22,15 @@ func (f *productFixture) extraProfile(storeID int64, name string) int64 {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	optionID, err := sellerfixture.StandardOptionID(f.ct, sellers, storeID)
+	shippings := shipping.New(shipping.Deps{DB: f.d, Events: events.NewBus(), Stores: sellers, Now: f.clock})
+	optionID, err := shippingfixture.StandardOptionID(f.ct, shippings, storeID)
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	in := sellerfixture.DefaultShippingProfile(storeID, optionID)
+	in := shippingfixture.Profile(storeID, optionID)
 	in.Name, in.IsDefault = name, false
-	in.Zones[0].Rates[0] = shipzone.Rate{OptionID: optionID, Kind: shipzone.RateFlat, Currency: "TWD", Amount: 300, TransitDaysMin: 1, TransitDaysMax: 3}
-	saved, err := sellers.CreateShippingProfile(f.ct, in)
+	in.Zones[0].Rates[0] = shipping.Rate{OptionID: optionID, Kind: shipping.RateFlat, Currency: "TWD", Amount: 300, TransitDaysMin: 1, TransitDaysMax: 3}
+	saved, err := shippings.CreateShippingProfile(f.ct, in)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -91,11 +96,68 @@ func TestShippingProfileUsageCountsLiveProductsAndTheDeletedEventFallsBackToDefa
 	if err != nil || usage[profile] != 2 || len(usage) != 1 {
 		t.Fatalf("usage = %v %v", usage, err)
 	}
-	if err := f.m.OnShippingProfileDeleted(f.ct, seller.ShippingProfileDeleted{StoreID: storeID, ProfileID: profile}); err != nil {
+	if err := f.m.OnShippingProfileDeleted(f.ct, shipping.ShippingProfileDeleted{StoreID: storeID, ProfileID: profile}); err != nil {
 		t.Fatal(err)
 	}
 	usage, err = f.m.ShippingProfileUsage(f.ct, storeID)
 	if err != nil || len(usage) != 0 {
 		t.Fatalf("release 後 usage = %v %v", usage, err)
+	}
+}
+
+func TestResavingAProductWhoseProfileWasDeletedBehindItClearsTheReference(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	storeID, acct := f.store()
+	up := media.Uploader{ID: acct}
+	sellers, err := sellerfixture.NewModule(f.d, f.clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shippings := shipping.New(shipping.Deps{DB: f.d, Events: f.bus, Stores: sellers, Now: f.clock})
+	events.SubscribeNamed(f.bus, shipping.ShippingProfileCatalogSubscriber, f.m.OnShippingProfileDeleted)
+	optionID, err := shippingfixture.StandardOptionID(f.ct, shippings, storeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	def, err := shippings.CreateShippingProfile(f.ct, shippingfixture.Profile(storeID, optionID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone := f.extraProfile(storeID, "大件")
+	never := gone + 1000
+
+	var p Product
+	if err := f.d.InTx(f.ct, func(txCtx context.Context) error {
+		var err error
+		if p, err = createP(f.m, txCtx, storeID, up, withProfile(f.input("大件商品"), gone)); err != nil {
+			return err
+		}
+		limited, cancel := context.WithTimeout(f.ct, 10*time.Second)
+		defer cancel()
+		return shippings.DeleteShippingProfile(limited, storeID, gone, 1)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.mustProduct(storeID, p.ID); got.ShippingProfileID == nil || *got.ShippingProfileID != gone {
+		t.Fatalf("交錯要留下失效引用：%v", got.ShippingProfileID)
+	}
+	q, err := shippings.QuoteStoreShippingFee(f.ct, storeID, []shipping.ShippingQuoteLine{{ShippingProfileID: &gone, Quantity: 1, Subtotal: 100}}, postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000010"})
+	if err != nil || len(q.Options) != 1 || q.Options[0].Profiles[0].ProfileID != def.ID {
+		t.Fatalf("失效引用用預設報價：%+v %v", q, err)
+	}
+
+	_, err = updateP(f.m, f.ct, storeID, up, p.ID, withProfile(f.input("換成不存在的"), never))
+	var invalid *InvalidInputError
+	if !errors.As(err, &invalid) || invalid.Field != "ShippingProfileID" {
+		t.Fatalf("送來別的不存在值要拒絕：%v", err)
+	}
+
+	saved, err := updateP(f.m, f.ct, storeID, up, p.ID, withProfile(f.input("原樣存檔"), gone))
+	if err != nil {
+		t.Fatalf("原樣送回失效引用要能存檔：%v", err)
+	}
+	if saved.ShippingProfileID != nil {
+		t.Fatalf("失效引用要存成未指定：%v", *saved.ShippingProfileID)
 	}
 }

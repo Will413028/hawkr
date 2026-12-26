@@ -19,7 +19,3 @@ WITH doomed AS (
 )
 DELETE FROM catalog.product_views v USING doomed d
 WHERE v.store_id = d.store_id AND v.view_day = d.view_day AND v.product_id = d.product_id AND v.viewer_key = d.viewer_key;
-
--- name: DeleteStoreProductViews :exec
-DELETE FROM catalog.product_views
-WHERE store_id = sqlc.arg(store_id) AND product_id = ANY(sqlc.arg(product_ids)::uuid[]);

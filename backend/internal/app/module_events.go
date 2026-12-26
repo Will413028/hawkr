@@ -18,6 +18,7 @@ func subscribeAppEvents(w *assembly.Modules, retention *moderation.Retention) {
 	subscribeCatalogMeasures(w.Bus, w.Catalog)
 	subscribeCatalogAuthorityOrders(w.Bus, w.Catalog)
 	subscribeCatalogShippingProfiles(w.Bus, w.Catalog)
+	subscribeShippingStoreOpened(w.Bus, w.Shipping)
 	subscribeSellerPayout(w.Bus, w.Seller)
 	subscribeOffboarding(w.Bus, w.Offboarding)
 	subscribeSellerBuyerErasure(w.Bus, w.Seller)

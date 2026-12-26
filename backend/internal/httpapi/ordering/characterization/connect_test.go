@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 type who struct {
@@ -111,5 +112,5 @@ func (d *connectDriver) CompleteDueOrders(ctx context.Context, t ch.T) {
 }
 
 func exposableStore(ctx context.Context, m *monolith, account int64) (int64, error) {
-	return sellerfixture.ExposableStoreNamed(ctx, m.db, account, time.Now(), "特性測試店"+strconv.FormatInt(account, 10))
+	return sellerfixture.ExposableStoreNamed(ctx, m.db, account, time.Now(), "特性測試店"+strconv.FormatInt(account, 10), shippingfixture.DefaultProfile(m.db, func() time.Time { return time.Now() }))
 }

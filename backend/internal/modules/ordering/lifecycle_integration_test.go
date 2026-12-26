@@ -5,6 +5,7 @@ package ordering
 import (
 	"bytes"
 	"context"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"log/slog"
 	"strconv"
 	"sync"
@@ -34,10 +35,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/lockorder"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 type lifecycleFixture struct {
@@ -51,6 +52,7 @@ type lifecycleFixture struct {
 	accounts  *sellerfixture.Identity
 	buyers    *buyer.Module
 	sellers   *seller.Module
+	shippings *shipping.Module
 	catalog   *catalog.Module
 	assets    *media.Module
 	cart      *cart.Module
@@ -78,6 +80,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		migrate.Module{Name: "payment", Dir: payment.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		shippingfixture.Migration(),
 		migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
 		migrate.Module{Name: "cart", Dir: cart.Migrations()},
 		migrate.Module{Name: "coupon", Dir: coupon.Migrations()},
@@ -111,6 +114,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	shippings := shipping.New(shipping.Deps{DB: d, Events: f.bus, Stores: sellers, Now: clock})
 	queue, err := jobs.NewInsertOnly(d)
 	if err != nil {
 		t.Fatal(err)
@@ -121,10 +125,10 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		t.Fatal(err)
 	}
 	cat := catalog.New(catalog.Deps{
-		DB: d, Events: f.bus, Jobs: queue, Media: assets, Buyer: buyers, Seller: sellers, ContentMatch: matcher,
+		DB: d, Events: f.bus, Jobs: queue, Media: assets, Buyer: buyers, Seller: sellers, Shipping: shippings, ContentMatch: matcher,
 		NewID: uuid.NewV7, Now: clock, Logger: logger,
 	})
-	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Jobs: jobs.NewDiscard(), Buyers: buyers, Now: clock})
+	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Shipping: shippings, Jobs: jobs.NewDiscard(), Buyers: buyers, Now: clock})
 	coup := coupon.New(coupon.Deps{Jobs: jobs.NewDiscard(), DB: d, Stores: sellers, Buyers: buyers, Events: f.bus, NewID: uuid.NewV7, Now: clock})
 	chargeFake := paymenttest.NewChargeFake()
 	box := inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: clock, Logger: logger})
@@ -140,6 +144,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		Calendar: calendar,
 		Buyers:   buyers,
 		Stores:   sellers,
+		Shipping: shippings,
 		Catalog:  cat,
 		Cart:     crt,
 		Coupon:   coup,
@@ -167,6 +172,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 	f.accounts = accounts
 	f.buyers = buyers
 	f.sellers = sellers
+	f.shippings = shippings
 	f.catalog = cat
 	f.assets = assets
 	f.cart = crt
@@ -205,7 +211,7 @@ func (f *lifecycleFixture) createStoreAndProduct(t *testing.T, subject, storeNam
 	t.Helper()
 	ctx := context.Background()
 	owner := f.newBuyer(t, subject)
-	storeID, err := sellerfixture.ExposableStoreNamed(ctx, f.d, owner.AccountID, f.now, storeName)
+	storeID, err := sellerfixture.ExposableStoreNamed(ctx, f.d, owner.AccountID, f.now, storeName, shippingfixture.DefaultProfile(f.d, func() time.Time { return f.now }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +240,7 @@ func (f *lifecycleFixture) createStoreAndProduct(t *testing.T, subject, storeNam
 	if err != nil {
 		t.Fatal(err)
 	}
-	opts, err := f.sellers.ShippingOptions(ctx, storeID)
+	opts, err := f.shippings.ShippingOptions(ctx, storeID)
 	if err != nil || len(opts) == 0 {
 		t.Fatal(err)
 	}
@@ -343,7 +349,7 @@ func (f *lifecycleFixture) cancellationReason(t *testing.T, orderID uuid.UUID) s
 func (f *lifecycleFixture) setZeroShipping(t *testing.T, storeID int64, optHandle string) {
 	t.Helper()
 	ctx := context.Background()
-	profs, err := f.sellers.ShippingProfiles(ctx, storeID)
+	profs, err := f.shippings.ShippingProfiles(ctx, storeID)
 	if err != nil || len(profs) == 0 {
 		t.Fatalf("ShippingProfiles(%d): profs=%v err=%v", storeID, profs, err)
 	}
@@ -351,17 +357,17 @@ func (f *lifecycleFixture) setZeroShipping(t *testing.T, storeID int64, optHandl
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.sellers.UpdateShippingProfile(ctx, seller.ShippingProfileInput{
+	if _, err := f.shippings.UpdateShippingProfile(ctx, shipping.ShippingProfileInput{
 		StoreID:         storeID,
 		ProfileID:       profs[0].ID,
 		ExpectedVersion: profs[0].Version,
 		Name:            profs[0].Name,
 		IsDefault:       profs[0].IsDefault,
 		HandlingDays:    profs[0].HandlingDays,
-		Zones: []shipzone.Zone{{
+		Zones: []shipping.Zone{{
 			Name:    "免運",
-			Members: []shipzone.Member{{RegionCode: "TW"}},
-			Rates:   []shipzone.Rate{{OptionID: optID, Kind: shipzone.RateFlat, Currency: "TWD", Amount: 0, TransitDaysMin: 1, TransitDaysMax: 2}},
+			Members: []shipping.Member{{RegionCode: "TW"}},
+			Rates:   []shipping.Rate{{OptionID: optID, Kind: shipping.RateFlat, Currency: "TWD", Amount: 0, TransitDaysMin: 1, TransitDaysMax: 2}},
 		}},
 	}); err != nil {
 		t.Fatal(err)

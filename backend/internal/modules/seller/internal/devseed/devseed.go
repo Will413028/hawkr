@@ -84,11 +84,6 @@ var clearChildrenSQL = []string{
 	`DELETE FROM seller.case_inquiry_reply_evidence WHERE inquiry_id IN (SELECT id FROM seller.case_inquiries WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.case_inquiries WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.cases WHERE store_id = ANY($1)`,
-	`DELETE FROM seller.shipping_rates WHERE zone_id IN (SELECT zone_id FROM seller.shipping_zones WHERE profile_id IN (SELECT profile_id FROM seller.shipping_profiles WHERE store_id = ANY($1)))`,
-	`DELETE FROM seller.shipping_zone_members WHERE zone_id IN (SELECT zone_id FROM seller.shipping_zones WHERE profile_id IN (SELECT profile_id FROM seller.shipping_profiles WHERE store_id = ANY($1)))`,
-	`DELETE FROM seller.shipping_zones WHERE profile_id IN (SELECT profile_id FROM seller.shipping_profiles WHERE store_id = ANY($1))`,
-	`DELETE FROM seller.shipping_profiles WHERE store_id = ANY($1)`,
-	`DELETE FROM seller.store_shipping_options WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.payout_capabilities WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.agreement_acceptances WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.kyc_document_accesses WHERE application_id IN (SELECT application_id FROM seller.kyc_applications WHERE store_id = ANY($1))`,
@@ -99,24 +94,6 @@ var clearChildrenSQL = []string{
 	`DELETE FROM seller.account_identity_hashes WHERE source_store_id = ANY($1)`,
 	`DELETE FROM seller.kyc_applications WHERE store_id = ANY($1)`,
 }
-
-const insertShippingProfileSQL = `WITH std AS (
-	INSERT INTO seller.store_shipping_options (store_id, name, created_at, updated_at) VALUES ($1, '標準運費', $2, $2) RETURNING option_id
-), express AS (
-	INSERT INTO seller.store_shipping_options (store_id, name, created_at, updated_at) VALUES ($1, '快遞', $2, $2) RETURNING option_id
-), p AS (
-	INSERT INTO seller.shipping_profiles (store_id, name, is_default, handling_days, created_at, updated_at) VALUES ($1, '預設運送設定檔', TRUE, 3, $2, $2) RETURNING profile_id
-), z AS (
-	INSERT INTO seller.shipping_zones (profile_id, position, name, is_rest_of_world)
-	SELECT profile_id, 1, '台灣', FALSE FROM p RETURNING zone_id
-), m AS (
-	INSERT INTO seller.shipping_zone_members (zone_id, region_code) SELECT zone_id, 'TW' FROM z
-), r1 AS (
-	INSERT INTO seller.shipping_rates (zone_id, option_id, kind, amount, free_shipping_threshold, currency, transit_days_min, transit_days_max)
-	SELECT z.zone_id, std.option_id, 'FLAT', 60, 1000, $3, 1, 3 FROM z, std
-)
-INSERT INTO seller.shipping_rates (zone_id, option_id, kind, amount, free_shipping_threshold, currency, transit_days_min, transit_days_max)
-SELECT z.zone_id, express.option_id, 'FLAT', 150, NULL, $3, 1, 1 FROM z, express`
 
 const profileExpr = `jsonb_build_array(s.store_name, s.description, s.contact_phone, s.contact_name, s.contact_mobile, s.support_email, s.region_code, s.postal_code, s.administrative_area, s.locality, s.address_line1, s.address_line2, s.logo_key, s.logo_asset_id,
     s.prize, s.website_url, s.onboarding_completed)::text`
@@ -527,9 +504,6 @@ func (s *Service) seedOne(ctx context.Context, q *store.Queries, st Store, now t
 	}
 	if tag.RowsAffected() == 0 {
 		return errors.New("店家列不在 fixture 的生命週期狀態（ACTIVE、沒有關閉紀錄），種子不還原它")
-	}
-	if _, err := conn.Exec(ctx, insertShippingProfileSQL, st.StoreID, now, currency); err != nil {
-		return err
 	}
 	_, submitID, err := s.d.KYC.SeedApproved(ctx, q, st.StoreID, st.KYC, now)
 	if err != nil {

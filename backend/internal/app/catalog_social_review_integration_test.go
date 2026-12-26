@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 type catalogSocialReviewFixture struct {
@@ -124,7 +125,7 @@ func (f *catalogSocialReviewFixture) seedStore(ctx context.Context, suffix int64
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	storeID, err := sellerfixture.ExposableStoreNamed(ctx, f.d, accountID, f.now, fmt.Sprintf("店%d", suffix))
+	storeID, err := sellerfixture.ExposableStoreNamed(ctx, f.d, accountID, f.now, fmt.Sprintf("店%d", suffix), shippingfixture.DefaultProfile(f.d, func() time.Time { return f.now }))
 	if err != nil {
 		f.t.Fatal(err)
 	}

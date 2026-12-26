@@ -94,6 +94,7 @@ func setupGovernance(t *testing.T, reporters caseReporters) *fixture {
 	logs := &syncBuffer{}
 	log := slog.New(slog.NewTextHandler(logs, nil))
 	bus := events.NewBus()
+	sellerfixture.IgnoreStoreOpened(bus)
 	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: log})
 	owners := sellerfixture.NewProviders(t, d, clock, log)
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: log, Media: owners.Media, Jobs: owners.Jobs})

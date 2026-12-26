@@ -4,8 +4,8 @@
    "id": "update-etag-not-compared",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/product/product.go",
-   "old": "\t\tif cur.ContentVersion != version {\n\t\t\treturn model.ErrVersionConflict\n\t\t}\n\t\tcurrency, err := s.d.StoreCurrency(ctx, storeID)",
-   "new": "\t\tcurrency, err := s.d.StoreCurrency(ctx, storeID)",
+   "old": "\t\tif cur.ContentVersion != version {\n\t\t\treturn model.ErrVersionConflict\n\t\t}\n\t\tprofileID, err := s.keptProfile(",
+   "new": "\t\tprofileID, err := s.keptProfile(",
    "test": "internal/modules/catalog ^TestStaleEtagIsRejectedAndStockChangesDoNotMoveIt$",
    "why": "整體修改不再比對 etag：過期的 etag 也寫入，沒有 VERSION_CONFLICT，測試要紅。"
   },

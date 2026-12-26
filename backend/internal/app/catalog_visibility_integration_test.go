@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
@@ -36,19 +37,21 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 type visibilityFixture struct {
-	t       *testing.T
-	d       *db.DB
-	bus     *events.Bus
-	catalog *catalog.Module
-	seller  *seller.Module
-	media   *media.Module
-	objects *sellerfixture.MemoryStore
-	queue   *jobs.Client
-	now     time.Time
-	seq     int
+	t        *testing.T
+	d        *db.DB
+	bus      *events.Bus
+	catalog  *catalog.Module
+	seller   *seller.Module
+	shipping *shipping.Module
+	media    *media.Module
+	objects  *sellerfixture.MemoryStore
+	queue    *jobs.Client
+	now      time.Time
+	seq      int
 }
 
 func newVisibilityFixture(t *testing.T) *visibilityFixture {
@@ -58,6 +61,7 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 		migrate.Module{Name: "media", Dir: media.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		migrate.Module{Name: "shipping", Dir: shipping.Migrations()},
 		sellerfixture.PaymentMigration(),
 		migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
 		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
@@ -69,7 +73,7 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 	f := &visibilityFixture{t: t, d: d, bus: bus, now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
 	f.objects = sellerfixture.NewMemoryStore()
 	m := assembly.New(f.resources(bus))
-	f.queue, f.media, f.seller, f.catalog = m.Jobs, m.Media, m.Seller, m.Catalog
+	f.queue, f.media, f.seller, f.shipping, f.catalog = m.Jobs, m.Media, m.Seller, m.Shipping, m.Catalog
 	matcher := m.ContentMatch
 	subscribeCatalogMeasures(bus, f.catalog)
 	subscribeCatalogAuthorityOrders(bus, f.catalog)
@@ -190,14 +194,14 @@ func TestDeletingAShippingProfileClearsTheProductsThatUsedItInTheSameTransaction
 	f := newVisibilityFixture(t)
 	ctx := context.Background()
 	storeID, accountID := f.store()
-	optionID, err := sellerfixture.StandardOptionID(ctx, f.seller, storeID)
+	optionID, err := shippingfixture.StandardOptionID(ctx, f.shipping, storeID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := sellerfixture.DefaultShippingProfile(storeID, optionID)
+	in := shippingfixture.Profile(storeID, optionID)
 	in.Name, in.IsDefault = "大件", false
 	in.Zones[0].Rates[0].Amount = 300
-	extra, err := f.seller.CreateShippingProfile(ctx, in)
+	extra, err := f.shipping.CreateShippingProfile(ctx, in)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +226,7 @@ func TestDeletingAShippingProfileClearsTheProductsThatUsedItInTheSameTransaction
 	if p.ShippingProfileID == nil || *p.ShippingProfileID != extra.ID {
 		t.Fatalf("商品要綁著設定檔：%v", p.ShippingProfileID)
 	}
-	if err := f.seller.DeleteShippingProfile(ctx, storeID, extra.ID, extra.Version); err != nil {
+	if err := f.shipping.DeleteShippingProfile(ctx, storeID, extra.ID, extra.Version); err != nil {
 		t.Fatal(err)
 	}
 	after, err := f.catalog.Product(ctx, storeID, p.ID)
@@ -433,7 +437,7 @@ func (f *visibilityFixture) store() (storeID, accountID int64) {
 	if accountID, err = sellerfixture.NewAccount(ctx, f.d, f.now); err != nil {
 		f.t.Fatal(err)
 	}
-	if storeID, err = sellerfixture.ExposableStore(ctx, f.d, accountID, f.now); err != nil {
+	if storeID, err = sellerfixture.ExposableStore(ctx, f.d, accountID, f.now, shippingfixture.DefaultProfile(f.d, func() time.Time { return f.now })); err != nil {
 		f.t.Fatal(err)
 	}
 	return storeID, accountID
@@ -1110,12 +1114,12 @@ func mediaPhysicalState(t *testing.T, f *visibilityFixture, id uuid.UUID) string
 	return state
 }
 
-func TestActivationReadsSellerShippingProfiles(t *testing.T) {
+func TestActivationReadsShippingProfiles(t *testing.T) {
 	t.Parallel()
 	f := newVisibilityFixture(t)
 	ctx := context.Background()
 	storeID, accountID := f.store()
-	if _, err := f.d.Pool().Exec(ctx, `DELETE FROM seller.shipping_profiles WHERE store_id = $1`, storeID); err != nil {
+	if _, err := f.d.Pool().Exec(ctx, `DELETE FROM shipping.shipping_profiles WHERE store_id = $1`, storeID); err != nil {
 		t.Fatal(err)
 	}
 	draft := f.product(storeID, accountID, catalog.StatusDraft, 5)

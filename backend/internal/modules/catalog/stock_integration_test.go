@@ -15,6 +15,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 var epoch = time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
@@ -39,7 +40,7 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	storeID, err := sellerfixture.ExposableStore(products.ct, products.d, accountID, epoch)
+	storeID, err := sellerfixture.ExposableStore(products.ct, products.d, accountID, epoch, shippingfixture.DefaultProfile(products.d, func() time.Time { return epoch }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +48,7 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	otherStoreID, err := sellerfixture.ExposableStore(products.ct, products.d, otherAccountID, epoch)
+	otherStoreID, err := sellerfixture.ExposableStore(products.ct, products.d, otherAccountID, epoch, shippingfixture.DefaultProfile(products.d, func() time.Time { return epoch }))
 	if err != nil {
 		t.Fatal(err)
 	}

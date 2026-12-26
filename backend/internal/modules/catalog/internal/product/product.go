@@ -141,15 +141,16 @@ func (s *Service) Update(ctx context.Context, storeID int64, uploader media.Uplo
 		if err := s.confirmImages(ctx, uploader, &p); err != nil {
 			return err
 		}
-		if err := s.checkProfile(ctx, storeID, p.profileID); err != nil {
-			return err
-		}
 		cur, err := s.lock(ctx, q, storeID, productID)
 		if err != nil {
 			return err
 		}
 		if cur.ContentVersion != version {
 			return model.ErrVersionConflict
+		}
+		profileID, err := s.keptProfile(ctx, storeID, cur.ShippingProfileID, p.profileID)
+		if err != nil {
+			return err
 		}
 		currency, err := s.d.StoreCurrency(ctx, storeID)
 		if err != nil {
@@ -178,7 +179,7 @@ func (s *Service) Update(ctx context.Context, storeID int64, uploader media.Uplo
 			return err
 		}
 		if err := q.UpdateProductContent(ctx, store.UpdateProductContentParams{
-			ID: productID, CategoryID: p.categoryID, Title: p.title, Description: descJSON, SearchableText: searchableText(p, catName), LowStockThreshold: p.lowStock, ShippingProfileID: p.profileID, VersionBump: 1, Now: now,
+			ID: productID, CategoryID: p.categoryID, Title: p.title, Description: descJSON, SearchableText: searchableText(p, catName), LowStockThreshold: p.lowStock, ShippingProfileID: profileID, VersionBump: 1, Now: now,
 		}); err != nil {
 			return err
 		}
@@ -653,6 +654,20 @@ func (s *Service) StockWritten(ctx context.Context, storeID int64, productID uui
 		return delegatedactor.Publish(ctx, s.d.Events, model.ProductStockSet{ProductWritten: w, StockChange: change}, actor)
 	}
 	return delegatedactor.Publish(ctx, s.d.Events, model.ProductStockAdjusted{ProductWritten: w, StockChange: change}, actor)
+}
+
+func (s *Service) keptProfile(ctx context.Context, storeID int64, stored, sent *int64) (*int64, error) {
+	if sent == nil {
+		return nil, nil
+	}
+	ok, err := s.d.ProfileInStore(ctx, storeID, *sent)
+	if err != nil || ok {
+		return sent, err
+	}
+	if stored != nil && *stored == *sent {
+		return nil, nil
+	}
+	return nil, model.Invalid("ShippingProfileID", model.ReasonUnknown)
 }
 
 func (s *Service) checkProfile(ctx context.Context, storeID int64, profileID *int64) error {

@@ -1,4 +1,4 @@
-package shipzone
+package zone
 
 import (
 	"errors"

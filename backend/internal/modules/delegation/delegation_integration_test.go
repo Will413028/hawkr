@@ -91,6 +91,7 @@ func build(t *testing.T, withSocial bool) *fixture {
 			migrate.Module{Name: "seller", Dir: seller.Migrations()},
 			migrate.Module{Name: "social", Dir: social.Migrations()},
 			migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
+			delegationfixture.ShippingMigration(),
 		)
 	}
 	steps := []testdb.Step{testdb.Migrations(modules...)}

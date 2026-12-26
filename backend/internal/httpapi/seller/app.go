@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	modshipping "github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
@@ -54,17 +55,20 @@ type Module interface {
 	AccountInquiries(context.Context, model.AccountInquiryListInput) (model.SellerInquiryPage, error)
 	AccountInquiry(ctx context.Context, accountID int64, inquiryID uuid.UUID) (model.SellerInquiry, error)
 	ReplyToInquiry(context.Context, model.ReplyToInquiryInput) (model.SellerInquiry, error)
-	ShippingProfiles(ctx context.Context, storeID int64) ([]model.ShippingProfile, error)
-	ShippingProfile(ctx context.Context, storeID, profileID int64) (model.ShippingProfile, error)
-	ShippingFeeConfigured(ctx context.Context, storeID int64) (bool, error)
-	CreateShippingProfile(context.Context, model.ShippingProfileInput) (model.ShippingProfile, error)
-	UpdateShippingProfile(context.Context, model.ShippingProfileInput) (model.ShippingProfile, error)
-	DeleteShippingProfile(ctx context.Context, storeID, profileID, expectedVersion int64) error
-	ShippingOptions(ctx context.Context, storeID int64) ([]model.ShippingOption, error)
-	CreateShippingOption(context.Context, model.ShippingOptionInput) (model.ShippingOption, error)
-	UpdateShippingOption(context.Context, model.ShippingOptionInput) (model.ShippingOption, error)
-	DeleteShippingOption(ctx context.Context, storeID, optionID, expectedVersion int64) error
 	blockModule
+}
+
+type Shipping interface {
+	ShippingProfiles(ctx context.Context, storeID int64) ([]modshipping.ShippingProfile, error)
+	ShippingProfile(ctx context.Context, storeID, profileID int64) (modshipping.ShippingProfile, error)
+	ShippingFeeConfigured(ctx context.Context, storeID int64) (bool, error)
+	CreateShippingProfile(context.Context, modshipping.ShippingProfileInput) (modshipping.ShippingProfile, error)
+	UpdateShippingProfile(context.Context, modshipping.ShippingProfileInput) (modshipping.ShippingProfile, error)
+	DeleteShippingProfile(ctx context.Context, storeID, profileID, expectedVersion int64) error
+	ShippingOptions(ctx context.Context, storeID int64) ([]modshipping.ShippingOption, error)
+	CreateShippingOption(context.Context, modshipping.ShippingOptionInput) (modshipping.ShippingOption, error)
+	UpdateShippingOption(context.Context, modshipping.ShippingOptionInput) (modshipping.ShippingOption, error)
+	DeleteShippingOption(ctx context.Context, storeID, optionID, expectedVersion int64) error
 }
 
 type Followers interface {
@@ -78,6 +82,7 @@ type ClosingOrders interface {
 
 type App struct {
 	m         Module
+	shipping  Shipping
 	counts    ProfileProductCounts
 	payments  Payments
 	orders    ClosingOrders
@@ -95,6 +100,8 @@ type App struct {
 
 var _ sellerv1alpha1connect.SellerAppServiceHandler = (*App)(nil)
 
+var ErrShippingRequired = errors.New("httpapi/seller：運送設定需要 shipping 模組")
+
 var ErrDelegationRequired = errors.New("httpapi/seller：GetMyStore 接受代行 session，需要 delegation")
 
 var ErrIdempotencyRequired = errors.New("httpapi/seller：UpdateMyStore 要防重送，需要 idempotency")
@@ -109,7 +116,10 @@ var ErrBlockingRequired = errors.New("httpapi/seller：封鎖需要內容作者�
 
 var ErrLinksRequired = errors.New("httpapi/seller：需要內容快照連結目標是否還在的查詢來源（social 模組）")
 
-func NewApp(m Module, counts ProfileProductCounts, payments Payments, orders ClosingOrders, followers Followers, images rpc.Images, dash Dashboard, stats *StatsSource, links ContentSource, web rpc.WebOrigin, blocking blocks.Sources, runner httpdelegation.Runner, idem rpc.IdempotencyStore, log *slog.Logger) (*App, error) {
+func NewApp(m Module, shipping Shipping, counts ProfileProductCounts, payments Payments, orders ClosingOrders, followers Followers, images rpc.Images, dash Dashboard, stats *StatsSource, links ContentSource, web rpc.WebOrigin, blocking blocks.Sources, runner httpdelegation.Runner, idem rpc.IdempotencyStore, log *slog.Logger) (*App, error) {
+	if shipping == nil {
+		return nil, ErrShippingRequired
+	}
 	if links == nil {
 		return nil, ErrLinksRequired
 	}
@@ -140,7 +150,7 @@ func NewApp(m Module, counts ProfileProductCounts, payments Payments, orders Clo
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &App{m: m, counts: counts, payments: payments, orders: orders, followers: followers, blocking: blocking, images: images, dash: dash, stats: stats, links: links, web: web, runner: runner, idem: idem, log: log}, nil
+	return &App{m: m, shipping: shipping, counts: counts, payments: payments, orders: orders, followers: followers, blocking: blocking, images: images, dash: dash, stats: stats, links: links, web: web, runner: runner, idem: idem, log: log}, nil
 }
 
 func deref(s *string) string {

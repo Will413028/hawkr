@@ -7,23 +7,22 @@ import (
 
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/zone"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func rate(option, amount int64) shipzone.Rate {
-	return shipzone.Rate{OptionID: option, Kind: shipzone.RateFlat, Currency: "TWD", Amount: amount, TransitDaysMin: 1, TransitDaysMax: 3}
+func rate(option, amount int64) zone.Rate {
+	return zone.Rate{OptionID: option, Kind: zone.RateFlat, Currency: "TWD", Amount: amount, TransitDaysMin: 1, TransitDaysMax: 3}
 }
 
-func zone(name string, members ...shipzone.Member) shipzone.Zone {
-	return shipzone.Zone{Name: name, Members: members, Rates: []shipzone.Rate{rate(1, 60)}}
+func zoneOf(name string, members ...zone.Member) zone.Zone {
+	return zone.Zone{Name: name, Members: members, Rates: []zone.Rate{rate(1, 60)}}
 }
 
-func input(zones ...shipzone.Zone) model.ShippingProfileInput {
+func input(zones ...zone.Zone) model.ShippingProfileInput {
 	return model.ShippingProfileInput{StoreID: 1, Name: "一般", IsDefault: true, HandlingDays: 3, Zones: zones}
 }
 
@@ -41,11 +40,11 @@ func fields(err error) map[string]bool {
 }
 
 func TestValidateAcceptsADisjointProfile(t *testing.T) {
-	rest := zone("其他")
+	rest := zoneOf("其他")
 	rest.IsRestOfWorld = true
 	in := input(
-		zone("本島", shipzone.Member{RegionCode: "TW", AdministrativeArea: "63000"}),
-		zone("離島", shipzone.Member{RegionCode: "TW", AdministrativeArea: "10016"}),
+		zoneOf("本島", zone.Member{RegionCode: "TW", AdministrativeArea: "63000"}),
+		zoneOf("離島", zone.Member{RegionCode: "TW", AdministrativeArea: "10016"}),
 		rest,
 	)
 	if err := Validate(context.Background(), "TWD", in); err != nil {
@@ -55,8 +54,8 @@ func TestValidateAcceptsADisjointProfile(t *testing.T) {
 
 func TestValidateRejectsOverlappingMembersInOneProfile(t *testing.T) {
 	in := input(
-		zone("台灣", shipzone.Member{RegionCode: "TW"}),
-		zone("離島", shipzone.Member{RegionCode: "TW", AdministrativeArea: "10016"}),
+		zoneOf("台灣", zone.Member{RegionCode: "TW"}),
+		zoneOf("離島", zone.Member{RegionCode: "TW", AdministrativeArea: "10016"}),
 	)
 	err := Validate(context.Background(), "TWD", in)
 	if apperr.KindOf(err) != apperr.KindInvalidInput || !fields(err)["Zones[1].Members"] {
@@ -65,7 +64,7 @@ func TestValidateRejectsOverlappingMembersInOneProfile(t *testing.T) {
 }
 
 func TestValidateRejectsOverlapInsideOneZone(t *testing.T) {
-	in := input(zone("台灣", shipzone.Member{RegionCode: "TW"}, shipzone.Member{RegionCode: "TW", AdministrativeArea: "10016"}))
+	in := input(zoneOf("台灣", zone.Member{RegionCode: "TW"}, zone.Member{RegionCode: "TW", AdministrativeArea: "10016"}))
 	err := Validate(context.Background(), "TWD", in)
 	if !fields(err)["Zones[0].Members"] {
 		t.Fatalf("fields = %v", fields(err))
@@ -73,8 +72,8 @@ func TestValidateRejectsOverlapInsideOneZone(t *testing.T) {
 }
 
 func TestValidateChecksZonesAndRates(t *testing.T) {
-	bad := zone("", shipzone.Member{RegionCode: "tw"})
-	bad.Rates = []shipzone.Rate{{OptionID: 1, Kind: "WEIGHT", Currency: "USD", Amount: -1, AdditionalItemAmount: 5, FreeShippingThreshold: i64(0), TransitDaysMin: 5, TransitDaysMax: 2}}
+	bad := zoneOf("", zone.Member{RegionCode: "tw"})
+	bad.Rates = []zone.Rate{{OptionID: 1, Kind: "WEIGHT", Currency: "USD", Amount: -1, AdditionalItemAmount: 5, FreeShippingThreshold: i64(0), TransitDaysMin: 5, TransitDaysMax: 2}}
 	in := input(bad)
 	in.HandlingDays = 8
 	err := Validate(context.Background(), "TWD", in)
@@ -91,34 +90,34 @@ func TestValidateChecksZonesAndRates(t *testing.T) {
 }
 
 func TestValidateRuleBoundaries(t *testing.T) {
-	ok := func(mutate func(*shipzone.Zone)) error {
-		z := zone("本島", shipzone.Member{RegionCode: "TW"})
+	ok := func(mutate func(*zone.Zone)) error {
+		z := zoneOf("本島", zone.Member{RegionCode: "TW"})
 		mutate(&z)
 		return Validate(context.Background(), "TWD", input(z))
 	}
 	for name, c := range map[string]struct {
-		mutate func(*shipzone.Zone)
+		mutate func(*zone.Zone)
 		valid  bool
 	}{
-		"門檻 1":          {func(z *shipzone.Zone) { z.Rates[0].FreeShippingThreshold = i64(1) }, true},
-		"零運費有門檻":        {func(z *shipzone.Zone) { z.Rates[0].Amount = 0; z.Rates[0].FreeShippingThreshold = i64(500) }, false},
-		"零運費沒有門檻":       {func(z *shipzone.Zone) { z.Rates[0].Amount = 0 }, true},
-		"固定運費不能設每多一件":   {func(z *shipzone.Zone) { z.Rates[0].AdditionalItemAmount = 5 }, false},
-		"按件數可設每多一件":     {func(z *shipzone.Zone) { z.Rates[0].Kind = shipzone.RatePerItem; z.Rates[0].AdditionalItemAmount = 5 }, true},
-		"運送天數 1 到 90":   {func(z *shipzone.Zone) { z.Rates[0].TransitDaysMax = 90 }, true},
-		"運送天數上限 91":     {func(z *shipzone.Zone) { z.Rates[0].TransitDaysMax = 91 }, false},
-		"一般區域沒有成員":      {func(z *shipzone.Zone) { z.Members = nil }, false},
-		"locality 沒有縣市": {func(z *shipzone.Zone) { z.Members = []shipzone.Member{{RegionCode: "TW", Locality: "10014160"}} }, false},
-		"其他地區帶成員":       {func(z *shipzone.Zone) { z.IsRestOfWorld = true }, false},
-		"其他地區沒有成員":      {func(z *shipzone.Zone) { z.IsRestOfWorld = true; z.Members = nil }, true},
-		"運費超過上限":        {func(z *shipzone.Zone) { z.Rates[0].Amount = model.MaxShippingAmount + 1 }, false},
-		"運費剛好上限":        {func(z *shipzone.Zone) { z.Rates[0].Amount = model.MaxShippingAmount }, true},
-		"區域沒有任何費率":      {func(z *shipzone.Zone) { z.Rates = nil }, false},
-		"同一選項出現兩次":      {func(z *shipzone.Zone) { z.Rates = append(z.Rates, rate(1, 80)) }, false},
-		"兩個不同選項":        {func(z *shipzone.Zone) { z.Rates = append(z.Rates, rate(2, 150)) }, true},
-		"選項代號為 0":       {func(z *shipzone.Zone) { z.Rates[0].OptionID = 0 }, false},
-		"一個區域 10 個選項":   {func(z *shipzone.Zone) { z.Rates = manyRates(model.MaxRatesPerZone) }, true},
-		"一個區域 11 個選項":   {func(z *shipzone.Zone) { z.Rates = manyRates(model.MaxRatesPerZone + 1) }, false},
+		"門檻 1":          {func(z *zone.Zone) { z.Rates[0].FreeShippingThreshold = i64(1) }, true},
+		"零運費有門檻":        {func(z *zone.Zone) { z.Rates[0].Amount = 0; z.Rates[0].FreeShippingThreshold = i64(500) }, false},
+		"零運費沒有門檻":       {func(z *zone.Zone) { z.Rates[0].Amount = 0 }, true},
+		"固定運費不能設每多一件":   {func(z *zone.Zone) { z.Rates[0].AdditionalItemAmount = 5 }, false},
+		"按件數可設每多一件":     {func(z *zone.Zone) { z.Rates[0].Kind = zone.RatePerItem; z.Rates[0].AdditionalItemAmount = 5 }, true},
+		"運送天數 1 到 90":   {func(z *zone.Zone) { z.Rates[0].TransitDaysMax = 90 }, true},
+		"運送天數上限 91":     {func(z *zone.Zone) { z.Rates[0].TransitDaysMax = 91 }, false},
+		"一般區域沒有成員":      {func(z *zone.Zone) { z.Members = nil }, false},
+		"locality 沒有縣市": {func(z *zone.Zone) { z.Members = []zone.Member{{RegionCode: "TW", Locality: "10014160"}} }, false},
+		"其他地區帶成員":       {func(z *zone.Zone) { z.IsRestOfWorld = true }, false},
+		"其他地區沒有成員":      {func(z *zone.Zone) { z.IsRestOfWorld = true; z.Members = nil }, true},
+		"運費超過上限":        {func(z *zone.Zone) { z.Rates[0].Amount = model.MaxShippingAmount + 1 }, false},
+		"運費剛好上限":        {func(z *zone.Zone) { z.Rates[0].Amount = model.MaxShippingAmount }, true},
+		"區域沒有任何費率":      {func(z *zone.Zone) { z.Rates = nil }, false},
+		"同一選項出現兩次":      {func(z *zone.Zone) { z.Rates = append(z.Rates, rate(1, 80)) }, false},
+		"兩個不同選項":        {func(z *zone.Zone) { z.Rates = append(z.Rates, rate(2, 150)) }, true},
+		"選項代號為 0":       {func(z *zone.Zone) { z.Rates[0].OptionID = 0 }, false},
+		"一個區域 10 個選項":   {func(z *zone.Zone) { z.Rates = manyRates(model.MaxRatesPerZone) }, true},
+		"一個區域 11 個選項":   {func(z *zone.Zone) { z.Rates = manyRates(model.MaxRatesPerZone + 1) }, false},
 	} {
 		if err := ok(c.mutate); (err == nil) != c.valid {
 			t.Errorf("%s：err = %v，預期合法 = %v", name, err, c.valid)
@@ -126,8 +125,8 @@ func TestValidateRuleBoundaries(t *testing.T) {
 	}
 }
 
-func manyRates(n int) []shipzone.Rate {
-	out := make([]shipzone.Rate, n)
+func manyRates(n int) []zone.Rate {
+	out := make([]zone.Rate, n)
 	for i := range out {
 		out[i] = rate(int64(i+1), 60)
 	}
@@ -136,7 +135,7 @@ func manyRates(n int) []shipzone.Rate {
 
 func TestValidateHandlingDaysLiveOnTheProfile(t *testing.T) {
 	for days, valid := range map[int32]bool{0: false, 1: true, 7: true, 8: false} {
-		in := input(zone("本島", shipzone.Member{RegionCode: "TW"}))
+		in := input(zoneOf("本島", zone.Member{RegionCode: "TW"}))
 		in.HandlingDays = days
 		if err := Validate(context.Background(), "TWD", in); (err == nil) != valid {
 			t.Errorf("處理天數 %d：err = %v，預期合法 = %v", days, err, valid)
@@ -148,13 +147,13 @@ func TestValidateRequiresAZoneAndOneRestOfWorld(t *testing.T) {
 	if err := Validate(context.Background(), "TWD", input()); !fields(err)["Zones"] {
 		t.Fatalf("沒有區域：%v", err)
 	}
-	a, b := zone("甲"), zone("乙")
+	a, b := zoneOf("甲"), zoneOf("乙")
 	a.IsRestOfWorld, b.IsRestOfWorld = true, true
 	a.Members, b.Members = nil, nil
 	if err := Validate(context.Background(), "TWD", input(a, b)); !fields(err)["Zones[1].IsRestOfWorld"] {
 		t.Fatalf("兩個其他地區：%v", err)
 	}
-	long := input(zone("本島", shipzone.Member{RegionCode: "TW"}))
+	long := input(zoneOf("本島", zone.Member{RegionCode: "TW"}))
 	long.Name = ""
 	if err := Validate(context.Background(), "TWD", long); !fields(err)["Name"] {
 		t.Fatalf("名稱空白：%v", err)
@@ -163,13 +162,13 @@ func TestValidateRequiresAZoneAndOneRestOfWorld(t *testing.T) {
 
 func i64(v int64) *int64 { return &v }
 
-func profileOf(id int64, zones ...shipzone.Zone) model.ShippingProfile {
-	return model.ShippingProfile{Profile: shipzone.Profile{ID: id, Version: id + 10, Zones: zones}}
+func profileOf(id int64, zones ...zone.Zone) model.ShippingProfile {
+	return model.ShippingProfile{Profile: zone.Profile{ID: id, Version: id + 10, Zones: zones}}
 }
 
 func TestGroupLinesUsesTheDefaultProfileWhenAProductHasNone(t *testing.T) {
 	big := int64(7)
-	groups, err := groupLines(uitext.ZhTW, 3, []model.QuoteLine{
+	groups, err := groupLines(uitext.ZhTW, 3, map[int64]bool{3: true, 7: true}, []model.QuoteLine{
 		{ProductID: uuid.NewV7(), Quantity: 2, Subtotal: 200},
 		{ProductID: uuid.NewV7(), ShippingProfileID: &big, Quantity: 1, Subtotal: 900},
 		{ProductID: uuid.NewV7(), Quantity: 1, Subtotal: 50},
@@ -185,31 +184,45 @@ func TestGroupLinesUsesTheDefaultProfileWhenAProductHasNone(t *testing.T) {
 	}
 }
 
-func options(names ...string) []store.StoreShippingOptionsRow {
-	out := make([]store.StoreShippingOptionsRow, len(names))
+func TestGroupLinesFallsBackToTheDefaultForAProfileThatNoLongerExists(t *testing.T) {
+	gone := int64(9)
+	groups, err := groupLines(uitext.ZhTW, 3, map[int64]bool{3: true}, []model.QuoteLine{
+		{ProductID: uuid.NewV7(), ShippingProfileID: &gone, Quantity: 2, Subtotal: 200},
+		{ProductID: uuid.NewV7(), Quantity: 1, Subtotal: 50},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(groups) != 1 || groups[3] == nil || groups[3].quantity != 3 || groups[3].subtotal != 250 {
+		t.Fatalf("groups = %+v", groups)
+	}
+}
+
+func options(names ...string) []storedOption {
+	out := make([]storedOption, len(names))
 	for i, n := range names {
-		out[i] = store.StoreShippingOptionsRow{OptionID: int64(i + 1), Name: n}
+		out[i] = storedOption{ID: int64(i + 1), Name: n}
 	}
 	return out
 }
 
-func rateWith(option, amount int64, transit int32) shipzone.Rate {
+func rateWith(option, amount int64, transit int32) zone.Rate {
 	r := rate(option, amount)
 	r.TransitDaysMax = transit
 	return r
 }
 
-func zoneWith(id int64, rates ...shipzone.Rate) shipzone.Zone {
-	return shipzone.Zone{ID: id, Name: "本島", Members: []shipzone.Member{{RegionCode: "TW"}}, Rates: rates}
+func zoneWith(id int64, rates ...zone.Rate) zone.Zone {
+	return zone.Zone{ID: id, Name: "本島", Members: []zone.Member{{RegionCode: "TW"}}, Rates: rates}
 }
 
-func profileWith(id, days int64, z shipzone.Zone) model.ShippingProfile {
+func profileWith(id, days int64, z zone.Zone) model.ShippingProfile {
 	p := profileOf(id, z)
 	p.HandlingDays = int32(days)
 	return p
 }
 
-func price(t *testing.T, opts []store.StoreShippingOptionsRow, profiles ...model.ShippingProfile) model.ShippingQuote {
+func price(t *testing.T, opts []storedOption, profiles ...model.ShippingProfile) model.ShippingQuote {
 	t.Helper()
 	groups := map[int64]*group{}
 	for _, p := range profiles {
@@ -293,8 +306,8 @@ func TestPriceProfilesAppliesTheFreeShippingThresholdOfEachRate(t *testing.T) {
 }
 
 func TestPriceProfilesFailsWhenAnyProfileDoesNotServeTheDestination(t *testing.T) {
-	a := profileOf(1, shipzone.Zone{ID: 11, Members: []shipzone.Member{{RegionCode: "TW"}}, Rates: []shipzone.Rate{rate(1, 60)}})
-	b := profileOf(2, shipzone.Zone{ID: 21, Members: []shipzone.Member{{RegionCode: "JP"}}, Rates: []shipzone.Rate{rate(1, 60)}})
+	a := profileOf(1, zone.Zone{ID: 11, Members: []zone.Member{{RegionCode: "TW"}}, Rates: []zone.Rate{rate(1, 60)}})
+	b := profileOf(2, zone.Zone{ID: 21, Members: []zone.Member{{RegionCode: "JP"}}, Rates: []zone.Rate{rate(1, 60)}})
 	_, err := priceProfiles(uitext.ZhTW, []model.ShippingProfile{a, b}, map[int64]*group{1: {1, 100}, 2: {1, 100}}, postaladdr.Address{RegionCode: "TW"}, options("標準運費"))
 	var e *apperr.Error
 	errors.As(err, &e)
@@ -304,15 +317,15 @@ func TestPriceProfilesFailsWhenAnyProfileDoesNotServeTheDestination(t *testing.T
 }
 
 func TestSameContentIgnoresMemberOrderRateOrderAndIDs(t *testing.T) {
-	m1, m2 := shipzone.Member{RegionCode: "TW", AdministrativeArea: "10016"}, shipzone.Member{RegionCode: "TW", AdministrativeArea: "09020"}
-	cur := model.ShippingProfile{Profile: shipzone.Profile{ID: 5, Name: "一般", IsDefault: true, HandlingDays: 3, Zones: []shipzone.Zone{{ID: 9, Name: "離島", Members: []shipzone.Member{m1, m2}, Rates: []shipzone.Rate{rate(1, 60), rate(2, 150)}}}}}
-	same := input(shipzone.Zone{Name: "離島", Members: []shipzone.Member{m2, m1}, Rates: []shipzone.Rate{rate(2, 150), rate(1, 60)}})
+	m1, m2 := zone.Member{RegionCode: "TW", AdministrativeArea: "10016"}, zone.Member{RegionCode: "TW", AdministrativeArea: "09020"}
+	cur := model.ShippingProfile{Profile: zone.Profile{ID: 5, Name: "一般", IsDefault: true, HandlingDays: 3, Zones: []zone.Zone{{ID: 9, Name: "離島", Members: []zone.Member{m1, m2}, Rates: []zone.Rate{rate(1, 60), rate(2, 150)}}}}}
+	same := input(zone.Zone{Name: "離島", Members: []zone.Member{m2, m1}, Rates: []zone.Rate{rate(2, 150), rate(1, 60)}})
 	same.Name = "一般"
 	if !sameContent(cur, same) {
 		t.Fatal("成員順序、費率順序與 ID 不算內容差異")
 	}
 	changed := same
-	changed.Zones = []shipzone.Zone{{Name: "離島", Members: []shipzone.Member{m2, m1}, Rates: []shipzone.Rate{rate(2, 150), rate(1, 61)}}}
+	changed.Zones = []zone.Zone{{Name: "離島", Members: []zone.Member{m2, m1}, Rates: []zone.Rate{rate(2, 150), rate(1, 61)}}}
 	if sameContent(cur, changed) {
 		t.Fatal("運費不同要算有變更")
 	}

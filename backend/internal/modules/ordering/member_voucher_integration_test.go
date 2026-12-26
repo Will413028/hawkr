@@ -29,7 +29,7 @@ func (f *lifecycleFixture) claimMemberVoucher(t *testing.T, key string) memberVo
 		t.Fatal(err)
 	}
 	owner, storeID := qualification.Owner, qualification.StoreID
-	opts, err := f.sellers.ShippingOptions(ctx, storeID)
+	opts, err := f.shippings.ShippingOptions(ctx, storeID)
 	if err != nil || len(opts) == 0 {
 		t.Fatal(err)
 	}

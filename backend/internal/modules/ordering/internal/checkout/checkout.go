@@ -22,7 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/orderno"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/text"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -45,7 +45,10 @@ type Buyers interface {
 type Stores interface {
 	LockOpen(ctx context.Context, storeIDs []int64) error
 	StoreIDsByAccount(ctx context.Context, accountID int64) ([]int64, error)
-	QuoteStoreShippingFee(ctx context.Context, storeID int64, lines []seller.ShippingQuoteLine, dest postaladdr.Address) (seller.ShippingQuote, error)
+}
+
+type Shipping interface {
+	QuoteStoreShippingFee(ctx context.Context, storeID int64, lines []shipping.ShippingQuoteLine, dest postaladdr.Address) (shipping.ShippingQuote, error)
 }
 
 type Catalog interface {
@@ -68,6 +71,7 @@ type Deps struct {
 	Calendar Calendar
 	Buyers   Buyers
 	Stores   Stores
+	Shipping Shipping
 	Catalog  Catalog
 	Cart     Cart
 	Coupon   Coupon
@@ -170,6 +174,8 @@ func newWithRepo(d Deps, r repo) *Service {
 		panic("ordering/checkout: missing Buyers")
 	case d.Stores == nil:
 		panic("ordering/checkout: missing Stores")
+	case d.Shipping == nil:
+		panic("ordering/checkout: missing Shipping")
 	case d.Catalog == nil:
 		panic("ordering/checkout: missing Catalog")
 	case d.Cart == nil:
@@ -188,7 +194,7 @@ type preparedStore struct {
 	storeID       int64
 	items         []model.CheckoutItemInput
 	itemsSubtotal int64
-	quoteLines    []seller.ShippingQuoteLine
+	quoteLines    []shipping.ShippingQuoteLine
 }
 
 type preparedCheckout struct {
@@ -221,8 +227,8 @@ func (s *Service) Preview(ctx context.Context, in model.PreviewCheckoutInput) (m
 	if !allSelectionsInStores(selByStore, prepared.stores) {
 		return model.PreviewCheckoutResult{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingStoreSelectionMismatch(l)).On("store_selections")
 	}
-	quotes := make([]seller.ShippingQuote, len(prepared.stores))
-	selectedOpts := make([]seller.ShippingOptionQuote, len(prepared.stores))
+	quotes := make([]shipping.ShippingQuote, len(prepared.stores))
+	selectedOpts := make([]shipping.ShippingOptionQuote, len(prepared.stores))
 	for i, ps := range prepared.stores {
 		quote, err := s.quoteStore(ctx, ps, normDest)
 		if err != nil {
@@ -283,7 +289,7 @@ func (s *Service) memberStores(ctx context.Context, buyerID int64) (coupon.Membe
 	return coupon.NewMemberStores(buyerID, stores), nil
 }
 
-func buildPreviewResult(prepared preparedCheckout, quotes []seller.ShippingQuote, selectedOpts []seller.ShippingOptionQuote, discountByStore map[int64]int64) model.PreviewCheckoutResult {
+func buildPreviewResult(prepared preparedCheckout, quotes []shipping.ShippingQuote, selectedOpts []shipping.ShippingOptionQuote, discountByStore map[int64]int64) model.PreviewCheckoutResult {
 	stores := make([]model.CheckoutStorePreview, len(prepared.stores))
 	var itemsSubtotal, shippingFeeTotal, discountTotal, payableTotal int64
 	for i, ps := range prepared.stores {
@@ -367,20 +373,12 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 	if !exactStoreSelectionMatch(prepared.stores, selMap) {
 		return model.ConfirmCheckoutResult{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingStoreSelectionMismatch(l)).On("store_selections")
 	}
-	_, _, maxHandlingDays, maxTransitDays, err := s.quoteAllAndMatch(ctx, prepared.currency, prepared.stores, normIn.Destination, selMap)
-	if err != nil {
-		return model.ConfirmCheckoutResult{}, err
-	}
 	now := s.d.Now().UTC()
 	paymentDueAt := now.Add(model.PaymentWindow)
 	cal, err := s.d.Calendar.Load(ctx)
 	if err != nil {
 		return model.ConfirmCheckoutResult{}, err
 	}
-	if !calendarCovers(cal, paymentDueAt, int(maxHandlingDays), int(maxTransitDays)) {
-		return model.ConfirmCheckoutResult{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "calendar does not cover payment deadline plus handling days").WithReason(apperr.ReasonCheckoutCalendarNotCovered)
-	}
-
 	var out model.ConfirmCheckoutResult
 	err = s.repo.InTx(ctx, func(ctx context.Context) error {
 		checkoutID := s.d.NewID()
@@ -444,11 +442,11 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 		if preparedTx.currency != prepared.currency || !exactStoreSelectionMatch(preparedTx.stores, selMap) {
 			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "checkout store or currency changed").WithReason(apperr.ReasonCheckoutPriceChanged)
 		}
-		quotesTx, optsTx, maxHandlingDaysTx, maxTransitDaysTx, err := s.quoteAllAndMatch(ctx, preparedTx.currency, preparedTx.stores, normIn.Destination, selMap)
+		quotesTx, optsTx, maxHandlingDays, maxTransitDays, err := s.quoteAllAndMatch(ctx, preparedTx.currency, preparedTx.stores, normIn.Destination, selMap)
 		if err != nil {
 			return err
 		}
-		if !calendarCovers(cal, paymentDueAt, int(maxHandlingDaysTx), int(maxTransitDaysTx)) {
+		if !calendarCovers(cal, paymentDueAt, int(maxHandlingDays), int(maxTransitDays)) {
 			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "calendar does not cover payment deadline plus handling days").WithReason(apperr.ReasonCheckoutCalendarNotCovered)
 		}
 
@@ -615,7 +613,7 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 	return out, nil
 }
 
-func (s *Service) insertStoreOrderChildren(ctx context.Context, orderID uuid.UUID, items []model.CheckoutItemInput, snaps map[uuid.UUID]catalog.SkuSnapshot, profiles []seller.ShippingProfileQuote) error {
+func (s *Service) insertStoreOrderChildren(ctx context.Context, orderID uuid.UUID, items []model.CheckoutItemInput, snaps map[uuid.UUID]catalog.SkuSnapshot, profiles []shipping.ShippingProfileQuote) error {
 	for _, pq := range profiles {
 		freeApplied := pq.FreeShippingRemaining != nil && *pq.FreeShippingRemaining == 0
 		if err := s.repo.InsertOrderShippingProfile(ctx, store.InsertOrderShippingProfileParams{
@@ -685,9 +683,9 @@ func exactStoreSelectionMatch(stores []preparedStore, selMap map[int64]model.Con
 	return true
 }
 
-func (s *Service) quoteAllAndMatch(ctx context.Context, currency string, stores []preparedStore, dest postaladdr.Address, selMap map[int64]model.ConfirmStoreSelection) ([]seller.ShippingQuote, []seller.ShippingOptionQuote, int32, int32, error) {
-	quotes := make([]seller.ShippingQuote, len(stores))
-	opts := make([]seller.ShippingOptionQuote, len(stores))
+func (s *Service) quoteAllAndMatch(ctx context.Context, currency string, stores []preparedStore, dest postaladdr.Address, selMap map[int64]model.ConfirmStoreSelection) ([]shipping.ShippingQuote, []shipping.ShippingOptionQuote, int32, int32, error) {
+	quotes := make([]shipping.ShippingQuote, len(stores))
+	opts := make([]shipping.ShippingOptionQuote, len(stores))
 	var maxHandlingDays, maxTransitDays int32
 	for i, ps := range stores {
 		q, opt, err := s.quoteAndMatch(ctx, currency, ps, dest, selMap[ps.storeID])
@@ -799,7 +797,7 @@ func (s *Service) buildPreparedCheckout(ctx context.Context, l uitext.Locale, it
 		lineTotal := snap.Price * int64(it.Quantity)
 		ps.items = append(ps.items, it)
 		ps.itemsSubtotal += lineTotal
-		ps.quoteLines = append(ps.quoteLines, seller.ShippingQuoteLine{
+		ps.quoteLines = append(ps.quoteLines, shipping.ShippingQuoteLine{
 			ProductID:         snap.ProductID,
 			ShippingProfileID: snap.ShippingProfileID,
 			Quantity:          it.Quantity,
@@ -818,8 +816,8 @@ func (s *Service) buildPreparedCheckout(ctx context.Context, l uitext.Locale, it
 	}, nil
 }
 
-func (s *Service) quoteStore(ctx context.Context, ps preparedStore, dest postaladdr.Address) (seller.ShippingQuote, error) {
-	quote, err := s.d.Stores.QuoteStoreShippingFee(ctx, ps.storeID, ps.quoteLines, dest)
+func (s *Service) quoteStore(ctx context.Context, ps preparedStore, dest postaladdr.Address) (shipping.ShippingQuote, error) {
+	quote, err := s.d.Shipping.QuoteStoreShippingFee(ctx, ps.storeID, ps.quoteLines, dest)
 	var e *apperr.Error
 	if errors.As(err, &e) && (e.Reason == apperr.ReasonDestinationNotServed || e.Reason == apperr.ReasonShippingFeeNotConfigured) {
 		_ = e.WithMetadata("storeId", strconv.FormatInt(ps.storeID, 10))
@@ -827,20 +825,20 @@ func (s *Service) quoteStore(ctx context.Context, ps preparedStore, dest postala
 	return quote, err
 }
 
-func (s *Service) quoteAndMatch(ctx context.Context, currency string, ps preparedStore, dest postaladdr.Address, sel model.ConfirmStoreSelection) (seller.ShippingQuote, seller.ShippingOptionQuote, error) {
+func (s *Service) quoteAndMatch(ctx context.Context, currency string, ps preparedStore, dest postaladdr.Address, sel model.ConfirmStoreSelection) (shipping.ShippingQuote, shipping.ShippingOptionQuote, error) {
 	quote, err := s.quoteStore(ctx, ps, dest)
 	if err != nil {
-		return seller.ShippingQuote{}, seller.ShippingOptionQuote{}, err
+		return shipping.ShippingQuote{}, shipping.ShippingOptionQuote{}, err
 	}
 	if quote.Currency != currency {
-		return seller.ShippingQuote{}, seller.ShippingOptionQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "shipping quote currency changed").WithReason(apperr.ReasonCheckoutPriceChanged)
+		return shipping.ShippingQuote{}, shipping.ShippingOptionQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "shipping quote currency changed").WithReason(apperr.ReasonCheckoutPriceChanged)
 	}
 	opt, err := pickOption(quote.Options, sel.ShippingOptionHandle, false)
 	if err != nil {
-		return seller.ShippingQuote{}, seller.ShippingOptionQuote{}, err
+		return shipping.ShippingQuote{}, shipping.ShippingOptionQuote{}, err
 	}
 	if opt.Fee != sel.ExpectedShippingFee || quote.Currency != sel.ExpectedShippingCurrency {
-		return seller.ShippingQuote{}, seller.ShippingOptionQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "shipping fee changed").WithReason(apperr.ReasonCheckoutPriceChanged)
+		return shipping.ShippingQuote{}, shipping.ShippingOptionQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "shipping fee changed").WithReason(apperr.ReasonCheckoutPriceChanged)
 	}
 	return quote, opt, nil
 }
@@ -887,9 +885,9 @@ func checkPurchase(snap catalog.SkuSnapshot, quantity int32) error {
 	}
 }
 
-func pickOption(options []seller.ShippingOptionQuote, handle string, allowCheapest bool) (seller.ShippingOptionQuote, error) {
+func pickOption(options []shipping.ShippingOptionQuote, handle string, allowCheapest bool) (shipping.ShippingOptionQuote, error) {
 	if len(options) == 0 {
-		return seller.ShippingOptionQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "no shipping options available").WithReason(apperr.ReasonCheckoutPriceChanged)
+		return shipping.ShippingOptionQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "no shipping options available").WithReason(apperr.ReasonCheckoutPriceChanged)
 	}
 	if handle == "" && allowCheapest {
 		best := options[0]
@@ -905,10 +903,10 @@ func pickOption(options []seller.ShippingOptionQuote, handle string, allowCheape
 			return o, nil
 		}
 	}
-	return seller.ShippingOptionQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "selected shipping option is no longer available").WithReason(apperr.ReasonCheckoutPriceChanged)
+	return shipping.ShippingOptionQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "selected shipping option is no longer available").WithReason(apperr.ReasonCheckoutPriceChanged)
 }
 
-func transitRange(profiles []seller.ShippingProfileQuote) (int32, int32) {
+func transitRange(profiles []shipping.ShippingProfileQuote) (int32, int32) {
 	if len(profiles) == 0 {
 		return 0, 0
 	}
@@ -1031,7 +1029,7 @@ func normalizeAndValidateConfirm(l uitext.Locale, in model.ConfirmCheckoutInput)
 }
 
 func validShippingHandle(handle string) bool {
-	if handle == seller.CombinedOptionHandle {
+	if handle == shipping.CombinedOptionHandle {
 		return true
 	}
 	id, err := strconv.ParseInt(handle, 10, 64)

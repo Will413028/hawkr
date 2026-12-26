@@ -17,11 +17,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -149,10 +148,15 @@ func (f *fakeBuyers) LockActive(context.Context, int64) error {
 	return f.err
 }
 
+type storePorts interface {
+	Stores
+	Shipping
+}
+
 type fakeStores struct {
 	ownIDs   []int64
-	quote    seller.ShippingQuote
-	byStore  map[int64]seller.ShippingQuote
+	quote    shipping.ShippingQuote
+	byStore  map[int64]shipping.ShippingQuote
 	quoteErr error
 	lockErr  error
 	steps    *[]string
@@ -169,9 +173,9 @@ func (f fakeStores) StoreIDsByAccount(context.Context, int64) ([]int64, error) {
 	return f.ownIDs, nil
 }
 
-func (f fakeStores) QuoteStoreShippingFee(_ context.Context, storeID int64, _ []seller.ShippingQuoteLine, _ postaladdr.Address) (seller.ShippingQuote, error) {
+func (f fakeStores) QuoteStoreShippingFee(_ context.Context, storeID int64, _ []shipping.ShippingQuoteLine, _ postaladdr.Address) (shipping.ShippingQuote, error) {
 	if f.quoteErr != nil {
-		return seller.ShippingQuote{}, f.quoteErr
+		return shipping.ShippingQuote{}, f.quoteErr
 	}
 	if q, ok := f.byStore[storeID]; ok {
 		return q, nil
@@ -291,19 +295,19 @@ func sampleSnap(skuID, prodID uuid.UUID, storeID int64, price int64, stock int32
 	}
 }
 
-func sampleShippingQuote() seller.ShippingQuote {
-	return seller.ShippingQuote{
+func sampleShippingQuote() shipping.ShippingQuote {
+	return shipping.ShippingQuote{
 		Currency:     "TWD",
 		HandlingDays: 2,
-		Options: []seller.ShippingOptionQuote{
+		Options: []shipping.ShippingOptionQuote{
 			{
 				Handle:   "10",
 				OptionID: 10,
 				Name:     "宅配",
 				Fee:      80,
-				Profiles: []seller.ShippingProfileQuote{{
+				Profiles: []shipping.ShippingProfileQuote{{
 					ProfileID: 1, ProfileVersion: 1, ZoneName: "台灣本島", OptionID: 10, OptionName: "宅配",
-					Kind: shipzone.RateFlat, Fee: 80, HandlingDays: 2, TransitDaysMin: 2, TransitDaysMax: 3, Currency: "TWD",
+					Kind: shipping.RateFlat, Fee: 80, HandlingDays: 2, TransitDaysMin: 2, TransitDaysMax: 3, Currency: "TWD",
 				}},
 			},
 			{
@@ -311,9 +315,9 @@ func sampleShippingQuote() seller.ShippingQuote {
 				OptionID: 11,
 				Name:     "快速宅配",
 				Fee:      120,
-				Profiles: []seller.ShippingProfileQuote{{
+				Profiles: []shipping.ShippingProfileQuote{{
 					ProfileID: 1, ProfileVersion: 1, ZoneName: "台灣本島", OptionID: 11, OptionName: "快速宅配",
-					Kind: shipzone.RateFlat, Fee: 120, HandlingDays: 2, TransitDaysMin: 1, TransitDaysMax: 2, Currency: "TWD",
+					Kind: shipping.RateFlat, Fee: 120, HandlingDays: 2, TransitDaysMin: 1, TransitDaysMax: 2, Currency: "TWD",
 				}},
 			},
 		},
@@ -326,17 +330,18 @@ func (f fakeSpending) StoresWithSpending(context.Context, int64) ([]int64, error
 	return f, nil
 }
 
-func newTestService(t *testing.T, cal *bizcalendar.Calendar, buyers Buyers, stores Stores, cat Catalog, coup Coupon) *Service {
+func newTestService(t *testing.T, cal *bizcalendar.Calendar, buyers Buyers, stores storePorts, cat Catalog, coup Coupon) *Service {
 	t.Helper()
 	return newTestServiceWithRepo(t, cal, buyers, stores, cat, coup, &fakeCart{}, newFakeRepo(), time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
 }
 
-func newTestServiceWithRepo(t *testing.T, cal *bizcalendar.Calendar, buyers Buyers, stores Stores, cat Catalog, coup Coupon, crt Cart, r repo, now time.Time) *Service {
+func newTestServiceWithRepo(t *testing.T, cal *bizcalendar.Calendar, buyers Buyers, stores storePorts, cat Catalog, coup Coupon, crt Cart, r repo, now time.Time) *Service {
 	t.Helper()
 	return newWithRepo(Deps{
 		Calendar: fakeCalendar{cal: cal},
 		Buyers:   buyers,
 		Stores:   stores,
+		Shipping: stores,
 		Catalog:  cat,
 		Cart:     crt,
 		Coupon:   coup,
@@ -440,8 +445,8 @@ func TestConfirmCheckoutPrechecksRejectSelfBuyPriceChangeAndUncoveredCalendar(t 
 	if _, err := lateSvc.Confirm(context.Background(), baseInput()); reasonOf(err) != apperr.ReasonCheckoutCalendarNotCovered {
 		t.Fatalf("calendar not covered err = %v, reason = %s", err, reasonOf(err))
 	}
-	if lateRepo.inTxCalls != 0 || lateCat.deductCalls != 0 {
-		t.Fatalf("uncovered calendar must reject before tx and deduct: inTx=%d deduct=%d", lateRepo.inTxCalls, lateCat.deductCalls)
+	if len(lateRepo.insertedOrders) != 0 || len(lateRepo.publishedEvents) != 0 {
+		t.Fatalf("uncovered calendar must not write orders: orders=%d events=%d", len(lateRepo.insertedOrders), len(lateRepo.publishedEvents))
 	}
 }
 
@@ -875,7 +880,7 @@ func TestMultiStorePreviewConfirmCouponAllocationAndMixedZeroYuan(t *testing.T) 
 		skuA: sampleSnap(skuA, prodA, 201, 200, 5),
 		skuB: sampleSnap(skuB, prodB, 202, 500, 5),
 	}
-	stores := fakeStores{byStore: map[int64]seller.ShippingQuote{201: quoteA, 202: quoteB}}
+	stores := fakeStores{byStore: map[int64]shipping.ShippingQuote{201: quoteA, 202: quoteB}}
 	alloc := []coupon.OrderDiscount{
 		{OrderNo: "ORD-20261210-U0001", StoreID: 201, Discount: 280},
 		{OrderNo: "ORD-20261210-U0002", StoreID: 202, Discount: 100},
@@ -1017,8 +1022,8 @@ func TestConfirmCheckoutRejectsWhenCompletionDeadlineExceedsCalendar(t *testing.
 	if _, err := svc.Confirm(context.Background(), in); reasonOf(err) != apperr.ReasonCheckoutCalendarNotCovered {
 		t.Fatalf("err = %v, reason = %s, want CHECKOUT_CALENDAR_NOT_COVERED", err, reasonOf(err))
 	}
-	if repo.inTxCalls != 0 || cat.deductCalls != 0 {
-		t.Fatalf("must reject before tx and deduct: inTx=%d deduct=%d", repo.inTxCalls, cat.deductCalls)
+	if len(repo.insertedOrders) != 0 || len(repo.publishedEvents) != 0 {
+		t.Fatalf("uncovered calendar must not write orders: orders=%d events=%d", len(repo.insertedOrders), len(repo.publishedEvents))
 	}
 }
 

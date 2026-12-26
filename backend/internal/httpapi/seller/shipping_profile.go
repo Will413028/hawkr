@@ -11,9 +11,8 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	modshipping "github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 )
 
 var shippingProfilePaths = rpc.FieldPaths{
@@ -34,11 +33,11 @@ var shippingOptionPaths = rpc.FieldPaths{
 	"Name": "option.name", "ExpectedVersion": "option.etag",
 }
 
-func toShippingMember(m shipzone.Member) *pb.ShippingZoneMember {
+func toShippingMember(m modshipping.Member) *pb.ShippingZoneMember {
 	return &pb.ShippingZoneMember{RegionCode: m.RegionCode, AdministrativeArea: m.AdministrativeArea, Locality: m.Locality}
 }
 
-func toShippingProfile(p model.ShippingProfile, products int64) (*pb.ShippingProfile, error) {
+func toShippingProfile(p modshipping.ShippingProfile, products int64) (*pb.ShippingProfile, error) {
 	out := &pb.ShippingProfile{
 		ProfileId: rpc.FormatID(p.ID), Name: p.Name, IsDefault: p.IsDefault, HandlingDays: p.HandlingDays, Etag: rpc.Etag(p.Version),
 		ProductCount: int32(min(products, math.MaxInt32)), CreateTime: timestamppb.New(p.CreatedAt), UpdateTime: timestamppb.New(p.UpdatedAt), //nolint:gosec // 已限制在 int32 範圍內
@@ -51,7 +50,7 @@ func toShippingProfile(p model.ShippingProfile, products int64) (*pb.ShippingPro
 				OptionId: rpc.FormatID(r.OptionID), Kind: rpc.EnumToProto[pb.ShippingRateKind](r.Kind), Amount: amounts.Of(r.Amount),
 				FreeShippingThreshold: amounts.Opt(r.FreeShippingThreshold), TransitDaysMin: r.TransitDaysMin, TransitDaysMax: r.TransitDaysMax,
 			}
-			if r.Kind == shipzone.RatePerItem {
+			if r.Kind == modshipping.RatePerItem {
 				rate.AdditionalItemAmount = amounts.Of(r.AdditionalItemAmount)
 			}
 			if err := amounts.Err(); err != nil {
@@ -72,7 +71,7 @@ func (h *App) ListMyShippingProfiles(ctx context.Context, _ *connect.Request[pb.
 	if err != nil {
 		return nil, err
 	}
-	profiles, err := h.m.ShippingProfiles(ctx, current.StoreID)
+	profiles, err := h.shipping.ShippingProfiles(ctx, current.StoreID)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +99,7 @@ func (h *App) GetMyShippingProfile(ctx context.Context, req *connect.Request[pb.
 	if err != nil {
 		return nil, err
 	}
-	p, err := h.m.ShippingProfile(ctx, current.StoreID, id)
+	p, err := h.shipping.ShippingProfile(ctx, current.StoreID, id)
 	if err != nil {
 		return nil, err
 	}
@@ -115,18 +114,18 @@ func (h *App) GetMyShippingProfile(ctx context.Context, req *connect.Request[pb.
 	return connect.NewResponse(&pb.GetMyShippingProfileResponse{Profile: msg}), nil
 }
 
-func parseShippingRate(ctx context.Context, i, j int, rate *pb.ShippingRate) (shipzone.Rate, error) {
+func parseShippingRate(ctx context.Context, i, j int, rate *pb.ShippingRate) (modshipping.Rate, error) {
 	at := func(field string) string { return fmt.Sprintf("profile.zones[%d].rates[%d].%s", i, j, field) }
 	optionID, err := rpc.ParseID(at("option_id"), rate.GetOptionId())
 	if err != nil {
-		return shipzone.Rate{}, err
+		return modshipping.Rate{}, err
 	}
 	currency, amount, err := rpc.ParseMoney(ctx, at("amount"), rate.GetAmount())
 	if err != nil {
-		return shipzone.Rate{}, err
+		return modshipping.Rate{}, err
 	}
-	out := shipzone.Rate{
-		OptionID: optionID, Kind: rpc.EnumFromProto[shipzone.RateKind](rate.GetKind()), Currency: currency, Amount: amount,
+	out := modshipping.Rate{
+		OptionID: optionID, Kind: rpc.EnumFromProto[modshipping.RateKind](rate.GetKind()), Currency: currency, Amount: amount,
 		TransitDaysMin: rate.GetTransitDaysMin(), TransitDaysMax: rate.GetTransitDaysMax(),
 	}
 	for _, c := range []struct {
@@ -143,10 +142,10 @@ func parseShippingRate(ctx context.Context, i, j int, rate *pb.ShippingRate) (sh
 		}
 		cur, v, err := rpc.ParseMoney(ctx, at(c.path), c.in)
 		if err != nil {
-			return shipzone.Rate{}, err
+			return modshipping.Rate{}, err
 		}
 		if cur != currency {
-			return shipzone.Rate{}, rpc.DeveloperFieldError(at(c.path), at(c.path)+" must use the same currency as amount")
+			return modshipping.Rate{}, rpc.DeveloperFieldError(at(c.path), at(c.path)+" must use the same currency as amount")
 		}
 		if c.set != nil {
 			c.set(v)
@@ -157,36 +156,36 @@ func parseShippingRate(ctx context.Context, i, j int, rate *pb.ShippingRate) (sh
 	return out, nil
 }
 
-func parseShippingZone(ctx context.Context, i int, z *pb.ShippingZone) (shipzone.Zone, error) {
-	out := shipzone.Zone{Name: z.GetName(), IsRestOfWorld: z.GetIsRestOfWorld()}
+func parseShippingZone(ctx context.Context, i int, z *pb.ShippingZone) (modshipping.Zone, error) {
+	out := modshipping.Zone{Name: z.GetName(), IsRestOfWorld: z.GetIsRestOfWorld()}
 	for j, r := range z.GetRates() {
 		rate, err := parseShippingRate(ctx, i, j, r)
 		if err != nil {
-			return shipzone.Zone{}, err
+			return modshipping.Zone{}, err
 		}
 		out.Rates = append(out.Rates, rate)
 	}
 	for _, m := range z.GetMembers() {
-		out.Members = append(out.Members, shipzone.Member{
+		out.Members = append(out.Members, modshipping.Member{
 			RegionCode: m.GetRegionCode(), AdministrativeArea: m.GetAdministrativeArea(), Locality: m.GetLocality(),
 		})
 	}
 	return out, nil
 }
 
-func parseShippingProfileInput(ctx context.Context, storeID int64, msg *pb.ShippingProfile) (model.ShippingProfileInput, error) {
-	in := model.ShippingProfileInput{StoreID: storeID, Name: msg.GetName(), IsDefault: msg.GetIsDefault(), HandlingDays: msg.GetHandlingDays()}
+func parseShippingProfileInput(ctx context.Context, storeID int64, msg *pb.ShippingProfile) (modshipping.ShippingProfileInput, error) {
+	in := modshipping.ShippingProfileInput{StoreID: storeID, Name: msg.GetName(), IsDefault: msg.GetIsDefault(), HandlingDays: msg.GetHandlingDays()}
 	for i, z := range msg.GetZones() {
 		zone, err := parseShippingZone(ctx, i, z)
 		if err != nil {
-			return model.ShippingProfileInput{}, err
+			return modshipping.ShippingProfileInput{}, err
 		}
 		in.Zones = append(in.Zones, zone)
 	}
 	return in, nil
 }
 
-func (h *App) shippingProfileResponse(ctx context.Context, storeID int64, saved model.ShippingProfile) (*pb.ShippingProfile, error) {
+func (h *App) shippingProfileResponse(ctx context.Context, storeID int64, saved modshipping.ShippingProfile) (*pb.ShippingProfile, error) {
 	usage, err := h.counts.ShippingProfileUsage(ctx, storeID)
 	if err != nil {
 		return nil, err
@@ -207,7 +206,7 @@ func (h *App) CreateMyShippingProfile(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	saved, err := h.m.CreateShippingProfile(ctx, in)
+	saved, err := h.shipping.CreateShippingProfile(ctx, in)
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, shippingProfilePaths)
 	}
@@ -240,7 +239,7 @@ func (h *App) UpdateMyShippingProfile(ctx context.Context, req *connect.Request[
 		return nil, err
 	}
 	in.ProfileID, in.ExpectedVersion = profileID, version
-	saved, err := h.m.UpdateShippingProfile(ctx, in)
+	saved, err := h.shipping.UpdateShippingProfile(ctx, in)
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, shippingProfilePaths)
 	}
@@ -264,7 +263,7 @@ func (h *App) DeleteMyShippingProfile(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	if err := h.m.DeleteShippingProfile(ctx, current.StoreID, id, version); err != nil {
+	if err := h.shipping.DeleteShippingProfile(ctx, current.StoreID, id, version); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&pb.DeleteMyShippingProfileResponse{}), nil
@@ -272,7 +271,7 @@ func (h *App) DeleteMyShippingProfile(ctx context.Context, req *connect.Request[
 
 func (h *App) ListShippingZoneTemplates(_ context.Context, _ *connect.Request[pb.ListShippingZoneTemplatesRequest]) (*connect.Response[pb.ListShippingZoneTemplatesResponse], error) {
 	out := &pb.ListShippingZoneTemplatesResponse{Templates: []*pb.ShippingZoneTemplate{}, EnabledRegionCodes: postaladdr.EnabledRegions()}
-	for _, t := range model.ShippingTemplates() {
+	for _, t := range modshipping.ShippingTemplates() {
 		tpl := &pb.ShippingZoneTemplate{Key: t.Key}
 		for _, m := range t.Members {
 			tpl.Members = append(tpl.Members, toShippingMember(m))
@@ -282,7 +281,7 @@ func (h *App) ListShippingZoneTemplates(_ context.Context, _ *connect.Request[pb
 	return connect.NewResponse(out), nil
 }
 
-func toShippingOption(o model.ShippingOption) *pb.ShippingOption {
+func toShippingOption(o modshipping.ShippingOption) *pb.ShippingOption {
 	return &pb.ShippingOption{OptionId: rpc.FormatID(o.ID), Name: o.Name, Etag: rpc.Etag(o.Version), ZoneCount: o.ZoneCount}
 }
 
@@ -291,7 +290,7 @@ func (h *App) ListMyShippingOptions(ctx context.Context, _ *connect.Request[pb.L
 	if err != nil {
 		return nil, err
 	}
-	options, err := h.m.ShippingOptions(ctx, current.StoreID)
+	options, err := h.shipping.ShippingOptions(ctx, current.StoreID)
 	if err != nil {
 		return nil, err
 	}
@@ -311,7 +310,7 @@ func (h *App) CreateMyShippingOption(ctx context.Context, req *connect.Request[p
 	if msg == nil {
 		return nil, rpc.DeveloperFieldError("option", "option is required")
 	}
-	saved, err := h.m.CreateShippingOption(ctx, model.ShippingOptionInput{StoreID: current.StoreID, Name: msg.GetName()})
+	saved, err := h.shipping.CreateShippingOption(ctx, modshipping.ShippingOptionInput{StoreID: current.StoreID, Name: msg.GetName()})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, shippingOptionPaths)
 	}
@@ -335,7 +334,7 @@ func (h *App) UpdateMyShippingOption(ctx context.Context, req *connect.Request[p
 	if err != nil {
 		return nil, err
 	}
-	saved, err := h.m.UpdateShippingOption(ctx, model.ShippingOptionInput{StoreID: current.StoreID, OptionID: optionID, ExpectedVersion: version, Name: msg.GetName()})
+	saved, err := h.shipping.UpdateShippingOption(ctx, modshipping.ShippingOptionInput{StoreID: current.StoreID, OptionID: optionID, ExpectedVersion: version, Name: msg.GetName()})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, shippingOptionPaths)
 	}
@@ -355,7 +354,7 @@ func (h *App) DeleteMyShippingOption(ctx context.Context, req *connect.Request[p
 	if err != nil {
 		return nil, err
 	}
-	if err := h.m.DeleteShippingOption(ctx, current.StoreID, id, version); err != nil {
+	if err := h.shipping.DeleteShippingOption(ctx, current.StoreID, id, version); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&pb.DeleteMyShippingOptionResponse{}), nil

@@ -65,8 +65,8 @@ func New(r Resources) *Modules {
 	d, bus, queue, log, now := m.DB, m.Bus, m.Jobs, m.Logger, m.Now
 	m.OrderReads = ordering.NewReader(d, now)
 	m.Coupon = coupon.New(coupon.Deps{DB: d, Stores: m.Seller, Buyers: m.Buyer, Events: bus, Jobs: queue, NewID: uuid.NewV7, Now: now})
-	m.Cart = cart.New(cart.Deps{DB: d, Catalog: m.Catalog, Stores: m.Seller, Buyers: m.Buyer, Jobs: queue, Now: now})
-	m.Ordering = ordering.New(ordering.Deps{DB: d, Events: bus, Jobs: queue, Calendar: m.Calendar, Buyers: m.Buyer, Stores: m.Seller, Catalog: m.Catalog, Cart: m.Cart, Coupon: m.Coupon, Payments: m.Payment, Media: m.Media, NewID: uuid.NewV7, Now: now, Logger: log})
+	m.Cart = cart.New(cart.Deps{DB: d, Catalog: m.Catalog, Stores: m.Seller, Shipping: m.Shipping, Buyers: m.Buyer, Jobs: queue, Now: now})
+	m.Ordering = ordering.New(ordering.Deps{DB: d, Events: bus, Jobs: queue, Calendar: m.Calendar, Buyers: m.Buyer, Stores: m.Seller, Shipping: m.Shipping, Catalog: m.Catalog, Cart: m.Cart, Coupon: m.Coupon, Payments: m.Payment, Media: m.Media, NewID: uuid.NewV7, Now: now, Logger: log})
 	m.Social = social.New(social.Deps{DB: d, Events: bus, Media: m.Media, ContentMatch: m.ContentMatch, Jobs: queue, Buyers: m.Buyer, Sellers: m.Seller, Catalog: m.Catalog, NewID: uuid.NewV7, Now: now, Logger: log})
 	m.Review = review.New(review.Deps{DB: d, Events: bus, Media: m.Media, Jobs: queue, Buyers: m.Buyer, Stores: m.Seller, Orders: m.OrderReads, Catalog: m.Catalog, NewID: uuid.NewV7, Now: now, Logger: log})
 	m.IM = im.New(im.Deps{DB: d, Events: bus, Jobs: queue, Media: m.Media, Buyers: m.Buyer, Stores: m.Seller, Orders: m.OrderReads, NewID: uuid.NewV7, Now: now, Logger: log})

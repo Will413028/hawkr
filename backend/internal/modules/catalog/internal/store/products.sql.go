@@ -1852,7 +1852,7 @@ func (q *Queries) LockLiveStoreProductBatch(ctx context.Context, arg LockLiveSto
 }
 
 const lockOwnProduct = `-- name: LockOwnProduct :one
-SELECT id, title, status, first_published_at, content_version FROM catalog.products
+SELECT id, title, status, first_published_at, content_version, shipping_profile_id FROM catalog.products
 WHERE id = $1 AND store_id = $2 AND deleted_at IS NULL
 FOR UPDATE
 `
@@ -1863,11 +1863,12 @@ type LockOwnProductParams struct {
 }
 
 type LockOwnProductRow struct {
-	ID               uuid.UUID
-	Title            string
-	Status           string
-	FirstPublishedAt *time.Time
-	ContentVersion   int64
+	ID                uuid.UUID
+	Title             string
+	Status            string
+	FirstPublishedAt  *time.Time
+	ContentVersion    int64
+	ShippingProfileID *int64
 }
 
 func (q *Queries) LockOwnProduct(ctx context.Context, arg LockOwnProductParams) (LockOwnProductRow, error) {
@@ -1879,6 +1880,7 @@ func (q *Queries) LockOwnProduct(ctx context.Context, arg LockOwnProductParams) 
 		&i.Status,
 		&i.FirstPublishedAt,
 		&i.ContentVersion,
+		&i.ShippingProfileID,
 	)
 	return i, err
 }

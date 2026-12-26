@@ -10,7 +10,7 @@
 - 事件：訂閱 `buyer.BuyerErasable`（`cart.buyer_erasable`），在發布者的 transaction 內只排 `cart.purge_buyer`。買家停用（刪帳）不動購物車。模組不發布事件。
 - 停用：每條寫入在同一個 transaction 先呼叫 `Deps.Buyers.LockNotClosed`，已關閉的買家回 not_found；讀取由 API 層只接受未關閉的買家。
 - 背景 job：`cart.expire`（每天，見 §2 保存期限）、`cart.purge_buyer`、`cart.purge_sweep`（每 15 分鐘補排可清除而仍有購物車的買家，讀 `buyer.pub_erasable_buyers()`）。清除與到期刪除都先鎖購物車列，再不上鎖讀依法保留；帳號被保留的買家不刪，之後的排程重試。
-- 依賴：catalog（`SkuCartInfo`）、seller（`StoreIDsByAccount`、`QuoteStoreShippingFee`）、buyer（事件型別、`DefaultAddress`、依法保留用的 `AccountLookup`；不接店家的帳號查詢）。
+- 依賴：catalog（`SkuCartInfo`）、seller（`StoreIDsByAccount`）、shipping（`QuoteStoreShippingFee`）、buyer（事件型別、`DefaultAddress`、依法保留用的 `AccountLookup`；不接店家的帳號查詢）。
 
 ## 2. 列與上限
 
@@ -41,7 +41,7 @@
 - 每列的 `MaxQuantity` 是可購買時 `min(MaxLineQuantity, Purchase.Available)`，不能買、庫存為 0 或規格已軟刪時是 0；只有能以目前數量購買的列才會一併產生 `MaxQuantityMessage`。
 - 依店家分組：組內依加入時間由舊到新；組的順序依組內最早加入的列。
 - `TotalQuantity` 是所有列的數量總和。
-- 勾選：呼叫方給的 SKU 清單（最多 100 個，不在購物車裡的忽略、重複的視為一個）。每組的 `SelectedSubtotal` 是勾選而且能買的列的售價乘數量。組內有勾選能買的列時才算運費預覽，目的地是買家的預設收貨地址（buyer `DefaultAddress`，每次讀取查一次，不論有沒有勾選都查，供 `Cart.ShippingDestination`）。四種結果：沒有預設地址是「需要地址」（不呼叫 seller）；店家沒有預設運送設定檔是「未設定」（不是 0）；店家的設定檔不寄到預設地址（seller 回 `DESTINATION_NOT_SERVED`）是「不寄送」，不是 0 也不是錯誤；其餘用 seller `QuoteStoreShippingFee` 依預設地址與小計取得該店的寄送選項（各選項的金額，達免運門檻是 0），再依買家的選擇決定預覽金額：買家每店選一個寄送方式，存在 `cart_shipping_selections(buyer_id, store_id, option_id)`（`option_id` 空代表合成選項 `combined`；PK `(buyer_id, store_id)`，FK 到 `carts` 並 cascade 刪除，所以買家刪除與購物車過期都一併清掉；選擇本身也算修改，會更新 `carts.updated_at`）。沒有選擇時用最便宜的選項（同價取第一個）；已存的選擇不在這次報價的選項裡（賣家刪了選項、這張單的設定檔不再提供，或合成選項不再成立）時退回現在最便宜的選項並標示 `selection_changed`，不改寫已存的選擇；只有一個選項時照樣回 `options`，由 client 決定不顯示選擇器（`TestShippingSelectionDefaultsToTheCheapestOptionAndIsPersisted`、`TestShippingSelectionFallsBackToTheCheapestAndFlagsItWhenTheOptionDisappears`）。預覽只是提示，購物車不擋勾選，不寄送由結帳擋下（ordering）。`ShippingDestination` 只帶預設地址的 `region_code`、`administrative_area`、`locality`，不帶郵遞區號與街道行，沒有預設地址時是空（`TestCartPreviewQuotesTheDefaultAddress`）。
+- 勾選：呼叫方給的 SKU 清單（最多 100 個，不在購物車裡的忽略、重複的視為一個）。每組的 `SelectedSubtotal` 是勾選而且能買的列的售價乘數量。組內有勾選能買的列時才算運費預覽，目的地是買家的預設收貨地址（buyer `DefaultAddress`，每次讀取查一次，不論有沒有勾選都查，供 `Cart.ShippingDestination`）。四種結果：沒有預設地址是「需要地址」（不呼叫 shipping）；店家沒有預設運送設定檔是「未設定」（不是 0）；店家的設定檔不寄到預設地址（shipping 回 `DESTINATION_NOT_SERVED`）是「不寄送」，不是 0 也不是錯誤；其餘用 shipping `QuoteStoreShippingFee` 依預設地址與小計取得該店的寄送選項（各選項的金額，達免運門檻是 0），再依買家的選擇決定預覽金額：買家每店選一個寄送方式，存在 `cart_shipping_selections(buyer_id, store_id, option_id)`（`option_id` 空代表合成選項 `combined`；PK `(buyer_id, store_id)`，FK 到 `carts` 並 cascade 刪除，所以買家刪除與購物車過期都一併清掉；選擇本身也算修改，會更新 `carts.updated_at`）。沒有選擇時用最便宜的選項（同價取第一個）；已存的選擇不在這次報價的選項裡（賣家刪了選項、這張單的設定檔不再提供，或合成選項不再成立）時退回現在最便宜的選項並標示 `selection_changed`，不改寫已存的選擇；只有一個選項時照樣回 `options`，由 client 決定不顯示選擇器（`TestShippingSelectionDefaultsToTheCheapestOptionAndIsPersisted`、`TestShippingSelectionFallsBackToTheCheapestAndFlagsItWhenTheOptionDisappears`）。預覽只是提示，購物車不擋勾選，不寄送由結帳擋下（ordering）。`ShippingDestination` 只帶預設地址的 `region_code`、`administrative_area`、`locality`，不帶郵遞區號與街道行，沒有預設地址時是空（`TestCartPreviewQuotesTheDefaultAddress`）。
 
 ## 5. 給 ordering 的移除
 
@@ -72,4 +72,4 @@ handler 在 `internal/httpapi/cart`，只做身分、ID 解析與畫面組裝；
 
 ## 7. 已知限制
 
-- 讀取時運費預覽每個有勾選的店家查一次 seller 設定（最多 100 家）。量到延遲超出預算時改成批次讀。
+- 讀取時運費預覽每個有勾選的店家查一次 shipping 設定（最多 100 家）。量到延遲超出預算時改成批次讀。

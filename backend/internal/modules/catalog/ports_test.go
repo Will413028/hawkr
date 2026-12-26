@@ -8,6 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
@@ -32,7 +33,7 @@ func TestPortsOfSetsEveryPortOfACompleteAssembly(t *testing.T) {
 		"MatchCandidates", "MeasureLinkedAccountIDs", "Media", "RecordMissingEvidence", "ShippingFeeConfigured",
 		"ShippingProfileInStore", "StoreAccount", "StoreAccounts", "StoreCurrency",
 	}
-	got := setPorts(portsOf(Deps{Jobs: &jobs.Client{}, Media: &media.Module{}, ContentMatch: &contentmatch.Module{}, Buyer: &buyer.Module{}, Seller: &seller.Module{}}))
+	got := setPorts(portsOf(Deps{Jobs: &jobs.Client{}, Media: &media.Module{}, ContentMatch: &contentmatch.Module{}, Buyer: &buyer.Module{}, Seller: &seller.Module{}, Shipping: &shipping.Module{}}))
 	if !slices.Equal(got, want) {
 		t.Errorf("有值的 port = %v，預期 %v", got, want)
 	}

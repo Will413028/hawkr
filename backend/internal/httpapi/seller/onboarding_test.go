@@ -23,6 +23,7 @@ import (
 
 type onboardingModule struct {
 	Module
+	Shipping
 	kyc                   model.KYCApplication
 	kycErr                error
 	shippingFeeConfigured bool
@@ -94,7 +95,7 @@ func TestOnboardingEnumsMatchTheModule(t *testing.T) {
 func TestGetMyOnboardingReturnsOrderedTasksAndTheGate(t *testing.T) {
 	m := &onboardingModule{kyc: model.KYCApplication{Status: model.KYCStatusSubmitted}}
 	pay := &paymentModule{configured: true}
-	h := &App{m: m, payments: pay, log: quietLog}
+	h := &App{m: m, shipping: m, payments: pay, log: quietLog}
 	got, err := h.GetMyOnboarding(ctxWithStore(storeWithGate(false, false)), connect.NewRequest(&pb.GetMyOnboardingRequest{}))
 	if err != nil {
 		t.Fatal(err)
@@ -148,7 +149,7 @@ func TestGetMyOnboardingMarksOnlyTheFailedSourceUnknown(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			m := &onboardingModule{kyc: model.KYCApplication{Status: model.KYCStatusApproved}, kycErr: tc.kycErr, shippingFeeErr: tc.shippingFeeErr}
-			h := &App{m: m, payments: &paymentModule{err: tc.payErr}, log: quietLog}
+			h := &App{m: m, shipping: m, payments: &paymentModule{err: tc.payErr}, log: quietLog}
 			got, err := h.GetMyOnboarding(ctxWithStore(tc.store), connect.NewRequest(&pb.GetMyOnboardingRequest{}))
 			if err != nil {
 				t.Fatalf("單一來源讀取失敗讓方法失敗：%v", err)
@@ -168,7 +169,7 @@ func TestGetMyOnboardingMarksOnlyTheFailedSourceUnknown(t *testing.T) {
 
 func TestRefreshMyPaymentAccountSyncsTheCallersStore(t *testing.T) {
 	pay := &paymentModule{}
-	h := &App{m: &onboardingModule{}, payments: pay, log: quietLog}
+	h := &App{m: &onboardingModule{}, shipping: &onboardingModule{}, payments: pay, log: quietLog}
 	if _, err := h.RefreshMyPaymentAccount(accountContext(7), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: "11"})); err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +178,7 @@ func TestRefreshMyPaymentAccountSyncsTheCallersStore(t *testing.T) {
 	}
 
 	pay = &paymentModule{syncErr: apperr.DeveloperOnly(apperr.KindUnavailable, "payment provider unavailable")}
-	h = &App{m: &onboardingModule{}, payments: pay, log: quietLog}
+	h = &App{m: &onboardingModule{}, shipping: &onboardingModule{}, payments: pay, log: quietLog}
 	_, err := h.RefreshMyPaymentAccount(accountContext(7), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: "11"}))
 	if apperr.KindOf(err) != apperr.KindUnavailable || len(pay.syncedFor) != 1 {
 		t.Fatalf("重讀失敗要回 unavailable：err=%v，同步 %v", err, pay.syncedFor)
@@ -203,7 +204,7 @@ func TestOnboardingMethodsDeclareReadAndWriteCapabilities(t *testing.T) {
 
 func TestGetMyOnboardingStartActionNeedsConfiguredPaymentOnboarding(t *testing.T) {
 	for _, configured := range []bool{true, false} {
-		h := &App{m: &onboardingModule{kyc: model.KYCApplication{Status: model.KYCStatusApproved}}, payments: &paymentModule{
+		h := &App{m: &onboardingModule{kyc: model.KYCApplication{Status: model.KYCStatusApproved}}, shipping: &onboardingModule{}, payments: &paymentModule{
 			configured: configured, account: payment.Account{Status: payment.StatusActionRequired},
 		}, log: quietLog}
 		got, err := h.GetMyOnboarding(ctxWithStore(storeWithGate(true, false)), connect.NewRequest(&pb.GetMyOnboardingRequest{}))
@@ -228,7 +229,7 @@ func TestGetMyOnboardingStartActionNeedsConfiguredPaymentOnboarding(t *testing.T
 
 func TestGetStoreOnboardingUsesTheSameDerivation(t *testing.T) {
 	m := &onboardingAdminModule{store: storeWithGate(true, true)}
-	h := NewAdmin(m, rpc.Images{}, &paymentModule{account: payment.Account{Status: payment.StatusEnabled}}, fakeLinks{}, nil)
+	h := NewAdmin(m, m, rpc.Images{}, &paymentModule{account: payment.Account{Status: payment.StatusEnabled}}, fakeLinks{}, nil)
 	got, err := h.GetStoreOnboarding(adminCtx(1), connect.NewRequest(&adminpb.GetStoreOnboardingRequest{StoreId: "11"}))
 	if err != nil {
 		t.Fatal(err)
@@ -238,7 +239,7 @@ func TestGetStoreOnboardingUsesTheSameDerivation(t *testing.T) {
 	}
 
 	m = &onboardingAdminModule{store: storeWithGate(false, false), kycErr: errors.New("壞了"), shippingFeeErr: errors.New("壞了")}
-	h = NewAdmin(m, rpc.Images{}, nil, fakeLinks{}, nil)
+	h = NewAdmin(m, m, rpc.Images{}, nil, fakeLinks{}, nil)
 	got, err = h.GetStoreOnboarding(adminCtx(1), connect.NewRequest(&adminpb.GetStoreOnboardingRequest{StoreId: "11"}))
 	if err != nil {
 		t.Fatalf("讀取失敗讓方法失敗：%v", err)
@@ -287,7 +288,7 @@ func TestGetMyOnboardingReadsCreateFailedAndConfiguredFromPayment(t *testing.T) 
 			pb.OnboardingTaskState_ONBOARDING_TASK_STATE_IN_PROGRESS, pb.OnboardingAction_ONBOARDING_ACTION_NONE},
 	}
 	for _, tc := range cases {
-		h := &App{m: &onboardingModule{kyc: model.KYCApplication{Status: model.KYCStatusApproved}}, payments: tc.pay, log: quietLog}
+		h := &App{m: &onboardingModule{kyc: model.KYCApplication{Status: model.KYCStatusApproved}}, shipping: &onboardingModule{}, payments: tc.pay, log: quietLog}
 		got, err := h.GetMyOnboarding(ctxWithStore(storeWithGate(true, false)), connect.NewRequest(&pb.GetMyOnboardingRequest{}))
 		if err != nil {
 			t.Fatal(err)
@@ -302,7 +303,7 @@ func TestGetMyOnboardingReadsCreateFailedAndConfiguredFromPayment(t *testing.T) 
 func TestGetMyOnboardingGivesNoWriteActionsToASuspendedStore(t *testing.T) {
 	store := storeWithGate(false, false)
 	store.Sanctions = sanctionsOf(true)
-	h := &App{m: &onboardingModule{}, payments: &paymentModule{configured: true}, log: quietLog}
+	h := &App{m: &onboardingModule{}, shipping: &onboardingModule{}, payments: &paymentModule{configured: true}, log: quietLog}
 	got, err := h.GetMyOnboarding(ctxWithStore(store), connect.NewRequest(&pb.GetMyOnboardingRequest{}))
 	if err != nil {
 		t.Fatal(err)
@@ -316,7 +317,7 @@ func TestGetMyOnboardingGivesNoWriteActionsToASuspendedStore(t *testing.T) {
 
 func TestGetMyOnboardingLogsToItsOwnLogger(t *testing.T) {
 	var buf bytes.Buffer
-	h := &App{m: &onboardingModule{kycErr: errors.New("壞了")}, payments: &paymentModule{}, log: slog.New(slog.NewTextHandler(&buf, nil))}
+	h := &App{m: &onboardingModule{kycErr: errors.New("壞了")}, shipping: &onboardingModule{}, payments: &paymentModule{}, log: slog.New(slog.NewTextHandler(&buf, nil))}
 	if _, err := h.GetMyOnboarding(ctxWithStore(storeWithGate(false, false)), connect.NewRequest(&pb.GetMyOnboardingRequest{})); err != nil {
 		t.Fatal(err)
 	}

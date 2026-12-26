@@ -24,7 +24,6 @@ import (
 type AdminModule interface {
 	Store(ctx context.Context, storeID int64) (model.Store, error)
 	StoresByIDs(ctx context.Context, storeIDs []int64) ([]model.Store, error)
-	ShippingFeeConfigured(ctx context.Context, storeID int64) (bool, error)
 	AdminStores(context.Context, model.StoreListInput) (model.StorePage, error)
 	AdminStoreStats(context.Context) (model.StoreStats, error)
 	StoreKYC(ctx context.Context, storeID int64) (model.KYCApplication, bool, error)
@@ -38,8 +37,13 @@ type AdminModule interface {
 	AdminRevealContact(ctx context.Context, actor adminaudit.Actor, storeID int64, grounds reveal.ContactGrounds) (model.Store, error)
 }
 
+type ShippingFees interface {
+	ShippingFeeConfigured(ctx context.Context, storeID int64) (bool, error)
+}
+
 type Admin struct {
 	m        AdminModule
+	shipping ShippingFees
 	images   rpc.Images
 	payments PaymentReader
 	links    ContentSource
@@ -48,11 +52,11 @@ type Admin struct {
 
 var _ sellerv1alpha1connect.SellerAdminServiceHandler = (*Admin)(nil)
 
-func NewAdmin(m AdminModule, images rpc.Images, payments PaymentReader, links ContentSource, log *slog.Logger) *Admin {
+func NewAdmin(m AdminModule, shipping ShippingFees, images rpc.Images, payments PaymentReader, links ContentSource, log *slog.Logger) *Admin {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Admin{m: m, images: images, payments: payments, links: links, log: log}
+	return &Admin{m: m, shipping: shipping, images: images, payments: payments, links: links, log: log}
 }
 
 var (

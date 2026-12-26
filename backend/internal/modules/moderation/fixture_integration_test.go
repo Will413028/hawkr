@@ -81,6 +81,7 @@ func setup(t *testing.T) *fixture {
 		sellerfixture.MediaMigration(),
 		migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
 		moderationfixture.CatalogMigration(),
+		moderationfixture.ShippingMigration(),
 		moderationfixture.OrderingMigration(),
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()}, sellerfixture.PaymentMigration(),

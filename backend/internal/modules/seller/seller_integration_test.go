@@ -150,6 +150,7 @@ FROM generate_series('2026-01-01'::date, '2026-12-31'::date, '1 day'::interval) 
 	})
 	f.media = f.newMedia(t)
 	f.module = f.newModule(t, f.jobs)
+	events.SubscribeNamed(f.bus, StoreOpenedShippingSubscriber, func(context.Context, StoreOpened) error { return nil })
 	events.Subscribe(f.bus, func(ctx context.Context, e payment.PayoutAccountChanged) error {
 		return f.module.OnPayoutAccountChanged(ctx, e)
 	})

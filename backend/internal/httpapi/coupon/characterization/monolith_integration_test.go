@@ -41,6 +41,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 var pg *testdb.Server
@@ -59,7 +60,7 @@ func (noDashboardOrders) StatusCounts(context.Context, int64) (httpseller.OrderS
 
 func exposableStore(t *testing.T, d *db.DB, accountID int64) {
 	t.Helper()
-	if _, err := sellerfixture.ExposableStore(context.Background(), d, accountID, time.Now()); err != nil {
+	if _, err := sellerfixture.ExposableStore(context.Background(), d, accountID, time.Now(), shippingfixture.DefaultProfile(d, func() time.Time { return time.Now() })); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -91,7 +92,7 @@ func startMonolith(t *testing.T) *monolith {
 		t.Fatal(err)
 	}
 	h, err := httpapi.NewHandler(httpapi.Deps{Prospect: &prospect.Module{}, Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
-		Ready: d.Ping, Identity: id, Seller: sellers, Social: &social.Module{}, Buyer: buyers, Images: images, Logger: log, Deletion: stack.Offboarding,
+		Ready: d.Ping, Identity: id, Seller: sellers, Shipping: stack.Shipping, Social: &social.Module{}, Buyer: buyers, Images: images, Logger: log, Deletion: stack.Offboarding,
 		Delegation: stack.Delegation,
 		Stats:      ch.Stats(t), WebOrigin: ch.WebOrigin(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute,
 		Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: crmModule, Coupon: couponModule, Ordering: stack.Ordering, Cart: &cart.Module{},

@@ -184,7 +184,7 @@ func TestDevSeedWritesStoresThatTheModuleServesAsExposable(t *testing.T) {
 			t.Errorf("種子帳號名下的店家 %d 不在可曝光的集合裡（%v）", s.StoreID, got)
 		}
 		var fees int
-		if err := d.Pool().QueryRow(ctx, `SELECT count(*) FROM seller.shipping_profiles WHERE store_id = $1 AND is_default`, s.StoreID).Scan(&fees); err != nil {
+		if err := d.Pool().QueryRow(ctx, `SELECT count(*) FROM shipping.shipping_profiles WHERE store_id = $1 AND is_default`, s.StoreID).Scan(&fees); err != nil {
 			t.Fatal(err)
 		}
 		if fees != 1 {

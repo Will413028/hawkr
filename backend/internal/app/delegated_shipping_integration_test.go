@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 const adminPrincipalHeader = "X-Test-Admin"
@@ -197,7 +198,7 @@ func TestDelegatedShipOrderRefusals(t *testing.T) {
 		s := newDelegatedShipping(t)
 		orderNo := s.paidOrder()
 		account := lifecycleAccount(t, s.ctx, s.modules.accounts, "other-seller")
-		other, err := sellerfixture.ExposableStoreNamed(s.ctx, s.d, account, s.now, "別家店")
+		other, err := sellerfixture.ExposableStoreNamed(s.ctx, s.d, account, s.now, "別家店", shippingfixture.DefaultProfile(s.d, func() time.Time { return s.now }))
 		s.must(err)
 		session := s.session(other, fulfilCaps...)
 		s.refused(session, orderNo, connect.CodeNotFound)

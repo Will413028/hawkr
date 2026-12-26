@@ -41,7 +41,9 @@ func adminCtx(id int64) context.Context {
 	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: id})
 }
 
-func newTestAdmin(m AdminModule) *Admin { return NewAdmin(m, rpc.Images{}, nil, fakeLinks{}, nil) }
+func newTestAdmin(m AdminModule) *Admin {
+	return NewAdmin(m, &fakeModule{}, rpc.Images{}, nil, fakeLinks{}, nil)
+}
 
 func wantInvalidArgument(t *testing.T, err error) {
 	t.Helper()

@@ -29,7 +29,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/payout"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/profile"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/purge"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/shipprofile"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
@@ -109,18 +108,17 @@ type ports struct {
 }
 
 type Module struct {
-	onboarding  *onboarding.Service
-	profile     *profile.Service
-	suspension  *suspension.Service
-	closing     *closing.Service
-	governance  *governance.Service
-	measure     *measure.Service
-	kyc         *kyc.Service
-	payout      *payout.Service
-	purge       *purge.Service
-	block       *block.Service
-	shipProfile *shipprofile.Service
-	devSeed     *devseed.Service
+	onboarding *onboarding.Service
+	profile    *profile.Service
+	suspension *suspension.Service
+	closing    *closing.Service
+	governance *governance.Service
+	measure    *measure.Service
+	kyc        *kyc.Service
+	payout     *payout.Service
+	purge      *purge.Service
+	block      *block.Service
+	devSeed    *devseed.Service
 }
 
 func New(d Deps) *Module {
@@ -169,12 +167,11 @@ func newModule(d ports) *Module {
 			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: kycService, Closing: closings, Suspensions: suspensions, Now: d.Now,
 			Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Payment: d.Payment,
 		}),
-		kyc:         kycService,
-		payout:      payout.New(payout.Deps{DB: d.DB, Jobs: d.Jobs, Identities: kyc.NewFingerprints(d.KYCMAC)}),
-		purge:       purge.New(purge.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Now: d.Now, Parties: d.Parties}),
-		block:       block.New(block.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Parties: d.Parties}),
-		shipProfile: shipprofile.New(shipprofile.Deps{DB: d.DB, Events: d.Events, Now: d.Now}),
-		devSeed:     devseed.New(devseed.Deps{DB: d.DB, KYC: kycService, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Now: d.Now}),
+		kyc:     kycService,
+		payout:  payout.New(payout.Deps{DB: d.DB, Jobs: d.Jobs, Identities: kyc.NewFingerprints(d.KYCMAC)}),
+		purge:   purge.New(purge.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Now: d.Now, Parties: d.Parties}),
+		block:   block.New(block.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Parties: d.Parties}),
+		devSeed: devseed.New(devseed.Deps{DB: d.DB, KYC: kycService, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Now: d.Now}),
 	}
 }
 

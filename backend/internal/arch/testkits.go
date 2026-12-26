@@ -26,12 +26,13 @@ type TestKit struct {
 }
 
 var TestKits = map[string]TestKit{
-	"internal/testkit/delegationfixture": {Serves: "delegation", Modules: []string{"buyer", "catalog", "seller", "social"}},
+	"internal/testkit/delegationfixture": {Serves: "delegation", Modules: []string{"buyer", "catalog", "seller", "shipping", "social"}},
 	"internal/testkit/jobsfixture":       {},
-	"internal/testkit/moderationfixture": {Serves: "moderation", Modules: []string{"accountsuspension", "buyer", "catalog", "im", "ordering", "review", "seller", "social"}},
+	"internal/testkit/moderationfixture": {Serves: "moderation", Modules: []string{"accountsuspension", "buyer", "catalog", "im", "ordering", "review", "seller", "shipping", "social"}},
 	"internal/testkit/orderfixture":      {},
 	"internal/testkit/partyfixture":      {},
 	"internal/testkit/sellerfixture":     {Builds: "seller", Modules: []string{"buyer", "identity", "media", "payment", "seller"}},
+	"internal/testkit/shippingfixture":   {Builds: "shipping", Modules: []string{"seller", "shipping"}},
 }
 
 type TestKitUsage struct {

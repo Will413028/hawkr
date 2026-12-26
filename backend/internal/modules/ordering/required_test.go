@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -29,6 +30,7 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 			Calendar: &bizcalendar.Store{},
 			Buyers:   &buyer.Module{},
 			Stores:   &seller.Module{},
+			Shipping: &shipping.Module{},
 			Catalog:  &catalog.Module{},
 			Cart:     &cart.Module{},
 			Coupon:   &coupon.Module{},
@@ -46,6 +48,7 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 		"Calendar": func(d *Deps) { d.Calendar = nil },
 		"Buyers":   func(d *Deps) { d.Buyers = nil },
 		"Stores":   func(d *Deps) { d.Stores = nil },
+		"Shipping": func(d *Deps) { d.Shipping = nil },
 		"Catalog":  func(d *Deps) { d.Catalog = nil },
 		"Cart":     func(d *Deps) { d.Cart = nil },
 		"Coupon":   func(d *Deps) { d.Coupon = nil },
