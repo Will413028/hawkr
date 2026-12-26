@@ -65,7 +65,7 @@ func New(c Config) (Modules, error) {
 	sellers := seller.New(seller.Deps{
 		DB: c.DB, Events: c.Events, Jobs: c.Jobs, Identity: identity, Media: media, KYCMAC: c.KYCMAC,
 		Payment:  sellerfixture.NewPayment(c.DB, c.Events, c.Jobs, c.Now, c.Logger),
-		Registry: registry, ProductStores: productStores{catalog.NewReader(c.DB, c.Now)}, Now: c.Now, Logger: c.Logger,
+		Registry: registry, ContentMatch: matches, ProductStores: productStores{catalog.NewReader(c.DB, c.Now)}, Now: c.Now, Logger: c.Logger,
 	})
 	products := catalog.New(catalog.Deps{DB: c.DB, Events: c.Events, Jobs: c.Jobs, Media: media, ContentMatch: matches, Buyer: buyers, Seller: sellers, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger})
 	orders := ordering.NewReader(c.DB, c.Now)

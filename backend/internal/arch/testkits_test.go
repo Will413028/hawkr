@@ -72,6 +72,23 @@ func TestTestKitWithoutModulesImportsNone(t *testing.T) {
 	requireTestKitProblem(t, checkOneTestKit(TestKit{Modules: []string{"a"}}, TestKitUsage{Imports: []string{"a"}}), "超出可 import 的範圍")
 }
 
+func TestTestKitStaysInRangeThroughAnotherKit(t *testing.T) {
+	t.Parallel()
+	kits := map[string]TestKit{"base": {Builds: "a", Modules: []string{"a", "c"}}, "plain": {}, "far": {Serves: "x"}, "near": {Serves: "m"}}
+	base := TestKitUsage{Imports: []string{"a", "c"}}
+	check := func(user string) []string {
+		return CheckTestKits(map[string]TestKit{"base": kits["base"], user: kits[user]}, map[string]TestKitUsage{"base": base, user: {Kits: []string{"base"}}}, testKitTable)
+	}
+	if problems := check("near"); len(problems) != 0 {
+		t.Fatal(problems)
+	}
+	for _, user := range []string{"plain", "far"} {
+		if problems := check(user); len(problems) != 2 || !strings.Contains(problems[0], "經由 base 用到範圍外的 a") {
+			t.Fatalf("%s：%q", user, problems)
+		}
+	}
+}
+
 func TestTestKitDeclarationMatchesItsImports(t *testing.T) {
 	t.Parallel()
 	requireTestKitProblem(t, checkOneTestKit(TestKit{Serves: "m", Modules: []string{"a"}}, TestKitUsage{}), "沒有 import")
@@ -127,17 +144,22 @@ func TestExposedModulesSeesEveryWayOut(t *testing.T) {
 		imp.checked[path] = pkg
 		return pkg
 	}
-	for _, m := range []string{"result", "field", "method", "callback", "variable", "given"} {
+	for _, m := range []string{"result", "field", "method", "callback", "variable", "given", "alias", "unreturned", "option", "configured", "asked"} {
 		check(modulesPath+m, "package "+m+"\n\ntype Module struct{}\n")
 	}
 	kit := check(testKitPath+"k", `package k
 
 import (
+	"`+modulesPath+`alias"
+	"`+modulesPath+`asked"
 	"`+modulesPath+`callback"
+	"`+modulesPath+`configured"
 	"`+modulesPath+`field"
 	"`+modulesPath+`given"
 	"`+modulesPath+`method"
+	"`+modulesPath+`option"
 	"`+modulesPath+`result"
+	"`+modulesPath+`unreturned"
 	"`+modulesPath+`variable"
 )
 
@@ -152,9 +174,24 @@ func New(*given.Module) (Kit, *result.Module) { return Kit{}, nil }
 
 func With(func(*callback.Module)) {}
 
+type Alias = alias.Module
+
+type Unreturned struct{ M *unreturned.Module }
+
+type Config struct {
+	Given *given.Module
+	Ready func(*configured.Module)
+}
+
+type Option func(*option.Module)
+
+func Build(Config, ...Option) {}
+
+func (Kit) Ask(func(*asked.Module)) {}
+
 var Variable *variable.Module
 `)
-	want := []string{"callback", "field", "method", "result", "variable"}
+	want := []string{"alias", "asked", "callback", "configured", "field", "method", "option", "result", "unreturned", "variable"}
 	if got := ExposedModules(kit); !slices.Equal(got, want) {
 		t.Fatalf("got %q，預期 %q", got, want)
 	}

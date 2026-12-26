@@ -58,8 +58,8 @@
    "id": "kit-plain-takes-modules",
    "stack": "go",
    "file": "backend/internal/arch/testkits.go",
-   "old": "if !importable[m] {",
-   "new": "if !importable[m] && (kit.Builds != \"\" || kit.Serves != \"\") {",
+   "old": "for _, m := range kit.Modules {\n\t\tif !importable[m] {",
+   "new": "for _, m := range kit.Modules {\n\t\tif !importable[m] && (kit.Builds != \"\" || kit.Serves != \"\") {",
    "test": "internal/arch ^TestTestKitWithoutModulesImportsNone$",
    "why": "宣告不用模組的工具可以 import 模組"
   },
@@ -85,10 +85,28 @@
    "id": "kit-callback-hidden",
    "stack": "go",
    "file": "backend/internal/arch/testkits.go",
-   "old": "w.walk(callback)",
-   "new": "_ = callback",
+   "old": "\tcase *types.Signature:\n\t\tw.walk(t)\n",
+   "new": "\tcase *types.Signature:\n",
    "test": "internal/arch ^TestExposedModulesSeesEveryWayOut$",
    "why": "經回呼參數交出模組看不到"
+  },
+  {
+   "id": "kit-exported-type-hidden",
+   "stack": "go",
+   "file": "backend/internal/arch/testkits.go",
+   "old": "if !inputs[obj] {",
+   "new": "if false && !inputs[obj] {",
+   "test": "internal/arch ^TestExposedModulesSeesEveryWayOut$",
+   "why": "測試工具用型別別名把表外的模組交給測試"
+  },
+  {
+   "id": "kit-through-kit-allowed",
+   "stack": "go",
+   "file": "backend/internal/arch/testkits.go",
+   "old": "for _, m := range kits[used].Modules {\n\t\t\tif !importable[m] {",
+   "new": "for _, m := range kits[used].Modules {\n\t\t\tif false && !importable[m] {",
+   "test": "internal/arch ^TestTestKitStaysInRangeThroughAnotherKit$",
+   "why": "測試工具經由另一個工具用到範圍外的模組"
   }
  ]
 }

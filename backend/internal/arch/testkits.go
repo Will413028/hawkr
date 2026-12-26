@@ -36,6 +36,7 @@ var TestKits = map[string]TestKit{
 
 type TestKitUsage struct {
 	Imports []string
+	Kits    []string
 	Exposed []string
 }
 
@@ -62,7 +63,8 @@ func directDependencies(module string, deps map[string][]string) map[string]bool
 	return out
 }
 
-func checkTestKit(dir string, kit TestKit, usage TestKitUsage, deps map[string][]string) []string {
+func checkTestKit(dir string, kits map[string]TestKit, usage TestKitUsage, deps map[string][]string) []string {
+	kit := kits[dir]
 	var problems []string
 	add := func(format string, args ...any) {
 		problems = append(problems, dir+"："+fmt.Sprintf(format, args...))
@@ -94,6 +96,13 @@ func checkTestKit(dir string, kit TestKit, usage TestKitUsage, deps map[string][
 			add("import 了 %s 但沒有宣告", m)
 		}
 	}
+	for _, used := range usage.Kits {
+		for _, m := range kits[used].Modules {
+			if !importable[m] {
+				add("經由 %s 用到範圍外的 %s", used, m)
+			}
+		}
+	}
 	for _, m := range usage.Exposed {
 		if !exposable[m] {
 			add("匯出的型別讓測試拿到 %s", m)
@@ -105,12 +114,11 @@ func checkTestKit(dir string, kit TestKit, usage TestKitUsage, deps map[string][
 func CheckTestKits(kits map[string]TestKit, found map[string]TestKitUsage, deps map[string][]string) []string {
 	var problems []string
 	for _, dir := range slices.Sorted(maps.Keys(found)) {
-		kit, ok := kits[dir]
-		if !ok {
+		if _, ok := kits[dir]; !ok {
 			problems = append(problems, dir+"：沒有在 TestKits 宣告")
 			continue
 		}
-		problems = append(problems, checkTestKit(dir, kit, found[dir], deps)...)
+		problems = append(problems, checkTestKit(dir, kits, found[dir], deps)...)
 	}
 	for _, dir := range slices.Sorted(maps.Keys(kits)) {
 		if _, ok := found[dir]; !ok {
@@ -146,8 +154,25 @@ func TestKitImportProblems(filename string, src []byte, kits map[string]TestKit)
 	return problems, nil
 }
 
+func inputTypes(pkg *types.Package) map[types.Object]bool {
+	out := map[types.Object]bool{}
+	for _, name := range pkg.Scope().Names() {
+		f, ok := pkg.Scope().Lookup(name).(*types.Func)
+		if !ok || !f.Exported() {
+			continue
+		}
+		for p := range f.Signature().Params().Variables() {
+			if named, ok := p.Type().(*types.Named); ok && named.Obj().Pkg() == pkg {
+				out[named.Obj()] = true
+			}
+		}
+	}
+	return out
+}
+
 func ExposedModules(pkg *types.Package) []string {
-	w := exposedWalk{seen: map[types.Type]bool{}, found: map[string]bool{}}
+	w := exposedWalk{kit: pkg.Path(), seen: map[types.Type]bool{}, given: map[types.Type]bool{}, found: map[string]bool{}}
+	inputs := inputTypes(pkg)
 	for _, name := range pkg.Scope().Names() {
 		obj := pkg.Scope().Lookup(name)
 		if !obj.Exported() {
@@ -157,10 +182,10 @@ func ExposedModules(pkg *types.Package) []string {
 		case *types.Func:
 			sig := obj.Signature()
 			w.tuple(sig.Results())
-			for p := range sig.Params().Variables() {
-				if callback, ok := p.Type().Underlying().(*types.Signature); ok {
-					w.walk(callback)
-				}
+			w.callbacks(sig.Params())
+		case *types.TypeName:
+			if !inputs[obj] {
+				w.walk(obj.Type())
 			}
 		case *types.Var, *types.Const:
 			w.walk(obj.Type())
@@ -170,13 +195,52 @@ func ExposedModules(pkg *types.Package) []string {
 }
 
 type exposedWalk struct {
+	kit   string
 	seen  map[types.Type]bool
+	given map[types.Type]bool
 	found map[string]bool
 }
 
 func (w *exposedWalk) tuple(t *types.Tuple) {
 	for v := range t.Variables() {
 		w.walk(v.Type())
+	}
+}
+
+func (w *exposedWalk) callbacks(params *types.Tuple) {
+	for v := range params.Variables() {
+		w.callback(v.Type())
+	}
+}
+
+func (w *exposedWalk) callback(t types.Type) {
+	t = types.Unalias(t)
+	if w.given[t] {
+		return
+	}
+	w.given[t] = true
+	switch t := t.(type) {
+	case *types.Signature:
+		w.walk(t)
+	case *types.Pointer:
+		w.callback(t.Elem())
+	case *types.Slice:
+		w.callback(t.Elem())
+	case *types.Array:
+		w.callback(t.Elem())
+	case *types.Map:
+		w.callback(t.Elem())
+	case *types.Struct:
+		for f := range t.Fields() {
+			if f.Exported() || f.Embedded() {
+				w.callback(f.Type())
+			}
+		}
+	case *types.Named:
+		_, function := t.Underlying().(*types.Signature)
+		if function || (t.Obj().Pkg() != nil && t.Obj().Pkg().Path() == w.kit) {
+			w.callback(t.Underlying())
+		}
 	}
 }
 
@@ -199,12 +263,13 @@ func (w *exposedWalk) walk(t types.Type) {
 			w.found[m] = true
 			return
 		}
-		if !strings.HasPrefix(path, testKitPath) {
+		if path != w.kit {
 			return
 		}
 		for method := range t.Methods() {
 			if method.Exported() {
 				w.tuple(method.Signature().Results())
+				w.callbacks(method.Signature().Params())
 			}
 		}
 		w.walk(t.Underlying())
@@ -254,14 +319,17 @@ func LoadTestKits(ctx context.Context, root string) (map[string]TestKitUsage, er
 		if err != nil {
 			return nil, err
 		}
-		modules := map[string]bool{}
+		modules, kits := map[string]bool{}, map[string]bool{}
 		for _, path := range p.Imports {
+			if strings.HasPrefix(path, testKitPath) {
+				kits[strings.TrimPrefix(path, ModulePath+"/")] = true
+			}
 			if m := moduleOfImport(path); m != "" {
 				modules[m] = true
 			}
 		}
 		out[strings.TrimPrefix(p.ImportPath, ModulePath+"/")] = TestKitUsage{
-			Imports: slices.Sorted(maps.Keys(modules)), Exposed: ExposedModules(pkg),
+			Imports: slices.Sorted(maps.Keys(modules)), Kits: slices.Sorted(maps.Keys(kits)), Exposed: ExposedModules(pkg),
 		}
 	}
 	return out, nil

@@ -16,6 +16,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/moderationfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
@@ -104,7 +105,7 @@ func setup(t *testing.T) *fixture {
 	}))
 	f.buyer, f.seller, f.sellerRd, f.social = kit.Buyer, kit.Seller, kit.SellerReader, kit.Social
 	f.review, f.im, f.suspend = kit.Review, kit.IM, kit.Suspension
-	f.module = newModule(ports{Parties: partyfixture.DB(d), DB: d, Jobs: jc, Events: bus, Social: f.social, Review: f.review, IM: f.im, Seller: f.seller, Buyer: f.buyer, Suspension: f.suspend, NewID: uuid.NewV7, Now: f.clock, Logger: log})
+	f.module = newModule(ports{Parties: partyfixture.DB(d), DB: d, Jobs: jobsfixture.Transactional{Queue: jc}, Events: bus, Social: f.social, Review: f.review, IM: f.im, Seller: f.seller, Buyer: f.buyer, Suspension: f.suspend, NewID: uuid.NewV7, Now: f.clock, Logger: log})
 	events.Subscribe(bus, f.buyer.OnAccountCreated)
 	events.Subscribe(bus, f.social.OnBuyerDeletionRequested)
 	events.Subscribe(bus, f.social.OnBuyerDeleted)
