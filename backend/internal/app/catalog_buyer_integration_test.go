@@ -280,6 +280,9 @@ func TestCatalogRestockNotifiesOnlyTheSKUAndPurgesSubscriptions(t *testing.T) {
 		targeted = append(targeted, e)
 		return nil
 	})
+	if _, err := f.d.Pool().Exec(ctx, `DELETE FROM catalog.restock_queue`); err != nil {
+		t.Fatal(err)
+	}
 	occurred := catalogBuyerNow().Add(15 * time.Minute)
 	for round := range 2 {
 		if round > 0 {

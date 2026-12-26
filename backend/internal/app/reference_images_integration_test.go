@@ -110,8 +110,8 @@ func (w *quoteWorld) wantAssets(deleted bool, tokens ...string) {
 	for _, name := range tokens {
 		state, err := w.media.AssetState(w.ctx, w.staged(name).id)
 		w.must(err)
-		if got := state != media.AssetActive; got != deleted {
-			w.t.Fatalf("media 資產 %q 刪除標記 = %v（狀態 %s），要 %v", name, got, state, deleted)
+		if gone := state == media.AssetDeleting || state == media.AssetDeleted; gone != deleted || !deleted && state != media.AssetActive {
+			w.t.Fatalf("media 資產 %q 狀態 %s，要刪除 = %v", name, state, deleted)
 		}
 	}
 }

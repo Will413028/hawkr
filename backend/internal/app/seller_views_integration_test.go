@@ -6,6 +6,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
@@ -23,6 +24,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
+type countedProducts struct {
+	sellerProducts
+	calls atomic.Int32
+}
+
+func (c *countedProducts) StoreIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
+	c.calls.Add(1)
+	return c.sellerProducts.StoreIDs(ctx, ids)
+}
+
 func TestLoggedInProductViewSucceedsWithoutProductServiceAndIsRolledUpLater(t *testing.T) {
 	ctx := context.Background()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
@@ -36,9 +47,10 @@ func TestLoggedInProductViewSucceedsWithoutProductServiceAndIsRolledUpLater(t *t
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	accounts := identity.New(identity.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
+	products := &countedProducts{sellerProducts: sellerProducts{catalog: catalog.NewReader(d, clock)}}
 	sellers := seller.New(seller.Deps{
 		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: newTestMedia(t, d, queue, logger), KYCMAC: sealtest.MAC(t),
-		ProductStores: sellerProducts{catalog: catalog.NewReader(d, clock)}, Registry: seller.NewRegistry(newTestRegistry(t)), Now: clock, Logger: logger,
+		ProductStores: products, Registry: seller.NewRegistry(newTestRegistry(t)), Now: clock, Logger: logger,
 		Payment: newPayment(d, bus, queue, newInbox(d, queue, logger), paymenttest.Provider(paymenttest.NewFake()), nil, accounts, logger),
 	})
 	if _, err := d.Pool().Exec(ctx, "ALTER TABLE catalog.products RENAME TO products_unavailable"); err != nil {
@@ -80,6 +92,9 @@ func TestLoggedInProductViewSucceedsWithoutProductServiceAndIsRolledUpLater(t *t
 		if err := buyers.RecordVisit(ctx, profile.BuyerID, productID); err != nil {
 			t.Fatalf("visit failed while the product service is down: %v", err)
 		}
+	}
+	if calls := products.calls.Load(); calls != 0 {
+		t.Fatalf("the visit path called the product service %d times, want 0", calls)
 	}
 	var events int
 	if err := d.Conn(ctx).QueryRow(ctx, "SELECT count(*) FROM seller.product_view_events WHERE processed_at IS NULL").Scan(&events); err != nil || events != 3 {

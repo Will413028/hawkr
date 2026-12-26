@@ -102,7 +102,7 @@ func requestPendingDeletion(t *testing.T, d *db.DB, accountID int64) {
 		t.Fatal(err)
 	}
 	var storeID int64
-	if err := d.Pool().QueryRow(ctx, `SELECT COALESCE(max(store_id), 0) FROM seller.stores WHERE account_id = $1`, accountID).Scan(&storeID); err != nil {
+	if err := d.Pool().QueryRow(ctx, `SELECT COALESCE(max(store_id), 1) FROM seller.stores WHERE account_id = $1`, accountID).Scan(&storeID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := orderfixture.Insert(ctx, d, orderfixture.Order{BuyerID: profile.BuyerID, StoreID: storeID, Payable: 100, Status: "PAID", CompletedAt: time.Now().UTC()}); err != nil {
