@@ -116,14 +116,11 @@ func TestResavingAProductWhoseProfileWasDeletedBehindItClearsTheReference(t *tes
 	}
 	shippings := shipping.New(shipping.Deps{DB: f.d, Events: f.bus, Stores: sellers, Now: f.clock})
 	events.SubscribeNamed(f.bus, shipping.ShippingProfileCatalogSubscriber, f.m.OnShippingProfileDeleted)
-	optionID, err := shippingfixture.StandardOptionID(f.ct, shippings, storeID)
-	if err != nil {
-		t.Fatal(err)
+	profiles, err := shippings.ShippingProfiles(f.ct, storeID)
+	if err != nil || len(profiles) != 1 || !profiles[0].IsDefault {
+		t.Fatalf("開店後只有一個預設設定檔：%+v %v", profiles, err)
 	}
-	def, err := shippings.CreateShippingProfile(f.ct, shippingfixture.Profile(storeID, optionID))
-	if err != nil {
-		t.Fatal(err)
-	}
+	def := profiles[0]
 	gone := f.extraProfile(storeID, "大件")
 	never := gone + 1000
 

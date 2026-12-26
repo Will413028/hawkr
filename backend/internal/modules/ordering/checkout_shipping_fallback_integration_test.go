@@ -26,7 +26,7 @@ func TestCartPreviewAndCheckoutQuoteAStaleProfileReferenceWithTheDefault(t *test
 	}
 	optionID := options[0].ID
 	extra, err := f.shippings.CreateShippingProfile(ctx, shipping.ShippingProfileInput{
-		StoreID: storeID, Name: "大件",
+		StoreID: storeID, Name: "大件", HandlingDays: 3,
 		Zones: []shipping.Zone{{
 			Name: "台灣", Members: []shipping.Member{{RegionCode: "TW"}},
 			Rates: []shipping.Rate{{OptionID: optionID, Kind: shipping.RateFlat, Currency: "TWD", Amount: 300, TransitDaysMin: 1, TransitDaysMax: 2}},

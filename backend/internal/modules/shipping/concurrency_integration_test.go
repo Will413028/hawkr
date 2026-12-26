@@ -195,28 +195,31 @@ func TestAQuoteDuringAnUncommittedSaveReadsTheCommittedVersionWithoutWaiting(t *
 	must(t, err)
 	edit := f.profileInput(t, s.StoreID, "一般", true, twZone("台灣", 80))
 	edit.ProfileID, edit.ExpectedVersion = saved.ID, saved.Version
-	quote := func(ctx context.Context) (int64, int64) {
+	quote := func(ctx context.Context) (int64, int64, error) {
 		limited, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
 		q, err := f.module.QuoteStoreShippingFee(limited, s.StoreID, []ShippingQuoteLine{{Quantity: 1, Subtotal: 100}}, taipei)
-		must(t, err)
-		return q.Options[0].Fee, q.Options[0].Profiles[0].ProfileVersion
+		if err != nil {
+			return 0, 0, err
+		}
+		return q.Options[0].Fee, q.Options[0].Profiles[0].ProfileVersion, nil
 	}
 	must(t, f.db.InTx(ctx, func(txCtx context.Context) error {
 		if _, err := f.module.UpdateShippingProfile(txCtx, edit); err != nil {
 			return err
 		}
-		if fee, version := quote(ctx); fee != 60 || version != saved.Version {
-			t.Errorf("未提交時報價 = %d v%d，預期舊版", fee, version)
+		if fee, version, err := quote(ctx); err != nil || fee != 60 || version != saved.Version {
+			t.Errorf("未提交時報價 = %d v%d %v，預期舊版", fee, version, err)
 		}
 		return f.db.InTx(ctx, func(other context.Context) error {
-			if fee, _ := quote(other); fee != 60 {
+			fee, _, err := quote(other)
+			if err == nil && fee != 60 {
 				t.Errorf("另一個交易裡的報價 = %d，預期舊版", fee)
 			}
-			return nil
+			return err
 		})
 	}))
-	if fee, version := quote(ctx); fee != 80 || version != saved.Version+1 {
-		t.Errorf("提交後報價 = %d v%d，預期新版", fee, version)
+	if fee, version, err := quote(ctx); err != nil || fee != 80 || version != saved.Version+1 {
+		t.Errorf("提交後報價 = %d v%d %v，預期新版", fee, version, err)
 	}
 }
