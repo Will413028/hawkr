@@ -106,7 +106,29 @@ func TestServingTestKitIsImportedOnlyByTheServedModuleTests(t *testing.T) {
 		"internal/app/a_test.go":        1,
 		"internal/testkit/other/kit.go": 1,
 	} {
-		problems, err := TestKitImportProblems(name, src, kits)
+		problems, err := TestKitImportProblems(name, src, kits, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(problems) != want {
+			t.Errorf("%s：%d 個問題，預期 %d：%q", name, len(problems), want, problems)
+		}
+	}
+}
+
+func TestBuildingTestKitIsImportedOnlyByModulesThatMayUseTheBuiltModule(t *testing.T) {
+	t.Parallel()
+	kits := map[string]TestKit{"internal/testkit/mfixture": {Builds: "m"}}
+	deps := map[string][]string{"m": {}, "above": {"m"}, "below": {}}
+	src := []byte("package p\n\nimport _ \"" + ModulePath + "/internal/testkit/mfixture\"\n")
+	for name, want := range map[string]int{
+		"internal/modules/m/a_test.go":              0,
+		"internal/modules/above/a_test.go":          0,
+		"internal/app/a_test.go":                    0,
+		"internal/modules/below/a_test.go":          1,
+		"internal/modules/below/internal/x_test.go": 1,
+	} {
+		problems, err := TestKitImportProblems(name, src, kits, deps)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -128,7 +150,7 @@ func TestTestKitsAreImportedOnlyByTests(t *testing.T) {
 		"internal/app/app.go":                     1,
 		"cmd/hawkr/main.go":                       1,
 	} {
-		problems, err := TestKitImportProblems(name, src, kits)
+		problems, err := TestKitImportProblems(name, src, kits, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -253,7 +275,7 @@ func TestTestKitsStayWithinTheirDeclarations(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			problems, err := TestKitImportProblems(filepath.ToSlash(rel), src, TestKits)
+			problems, err := TestKitImportProblems(filepath.ToSlash(rel), src, TestKits, Dependencies)
 			for _, p := range problems {
 				t.Error(p)
 			}

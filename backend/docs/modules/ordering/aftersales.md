@@ -75,14 +75,14 @@
   - 查得到退款時金額一律取退款記錄的金額。退貨、未收到與賣家主動退款用同一套推導，只提供自己的鍵與金額。
 - 撤銷退款依據（「確定不退」，`ordering.WaiveRefund`）：同一個 transaction 內不上鎖讀依據 → `payment.WaiveRefund`（鎖付款列、訂單應收列、退款列）→ 條件式更新自己的依據列，寫 `refund_revoked_at`；依據的訂單、金額或狀態對不上就整筆回滾（`FailedPrecondition`）。鎖順序固定 payment 在 ordering 之前。只適用退貨收貨、「未收到」同意、賣家主動退款；取消訂單與取消後到帳的退款回 `FailedPrecondition`。依據由退款的 `request_key` 對回。撤銷的列不計入 `ordering.order_refunds`（已退金額、全額退款、消費統計）、不再補送退款命令；同一個 transaction 清掉訂單的 `transfer_accepted_at`，因全額退款而沒放行的撥款由撥款補送放行。售後的次數上限仍計入該筆申請。 訂單完成後才撤銷，或撤銷之後又作廢，都不回頭調整優惠券與銷量：以訂單完成當下為準。
 - 撤銷後那筆退款晚到成功：payment 發 `RefundWaiverVoided`，ordering 在同一個 transaction 清掉 `refund_revoked_at`；重複送達結果相同。
-- `payment` 發布的 `RefundChanged`、`AutoRefundCompleted` 目前沒有訂閱者；ordering 不訂閱，退款結果一律在讀取時向 payment 問。「已取消訂單收到付款」的自動全額退款由 payment 自己處理，ordering 不入列退款 job。
+- `payment` 發布的 `RefundChanged`、`AutoRefundCompleted` 目前沒有訂閱者；ordering 不訂閱，退款結果一律在讀取時向 payment 問。已取消、查無或金額不符的訂單收到付款時，ordering 在 `PaymentChanged` 的 transaction 內入列 `ordering.submit_refund`（`Auto`），由它向 payment 建立退款。
 - 付款側讀取：`PaymentByOrderNo`、`PaymentsByOrderNos`，給後台用。
 
 ## 7. 事件與訂閱
 
 | 事件 | 方向 | 說明 |
 |---|---|---|
-| `OrderPlaced`、`OrderPaid`、`OrderShipped`、`OrderReceiptConfirmed`、`OrderCompleted`、`OrderCancelled` | 發布（in-tx，`platform/events`） | 下游：notification（`OrderPlaced`、`OrderPaid`、`OrderShipped`、`OrderCancelled`）、offboarding（`OrderPaid`、`OrderCompleted`、`OrderCancelled`）、procurement（`OrderCancelled`）。crm 統計與 coupon 的消費資格在讀取時計算，不靠事件投影 |
+| `OrderPlaced`、`OrderPaid`、`OrderShipped`、`OrderReceiptConfirmed`、`OrderCompleted`、`OrderCancelled` | 發布（in-tx，`platform/events`） | 下游：notification（`OrderPlaced`、`OrderPaid`、`OrderShipped`、`OrderCancelled`）、offboarding（`OrderPaid`、`OrderCompleted`、`OrderCancelled`）、procurement（`OrderCancelled`）、delegation（`OrderShipped`、`OrderCancelled`，代行操作時在同一個 transaction 記稽核）。crm 統計與 coupon 的消費資格在讀取時計算，不靠事件投影 |
 | `CheckoutPaid{CheckoutID, BuyerID, Currency, OrderIDs, OrderNos, PayableTotal, PaidAt}` | 發布（in-tx） | 一次結帳群組「整組成立」時發布一次，供 notification 發買家一則成立通知。成立的定義：同一 `checkout_id` 下沒有任何 `pending_payment` 的訂單，且至少有一張未取消的訂單；已取消的子單不計入、也不出現在 `OrderIDs`；整組都取消則不發。發布時機是訂單轉 `paid`（含 0 元成立）或群組內待付款單被取消（逾時、停權、群組取消）的同一個 tx：先鎖 `checkouts` 列，再重新計算群組，所以最後兩張單同時付款時只會有一個 tx 看到整組成立。QUOTE 單沒有 `checkout_id`，不發。群組中一張單先因 0 元成立、其餘待付款單之後被取消時，取消的 tx 內重算後整組成立，照常發布一次 |
 | `OrderHandlingDueSoon{OrderID, OrderNo, StoreID, HandlingDueAt, WarnAt}` | 發布（in-tx） | 出貨期限前一個營業日結束時（`model.HandlingWarningAt`：由儲存的 `handling_due_at` 反推，取期限當天之前最近一個營業日的結束，必晚於 `paid_at` 且早於 `handling_due_at`；付款後才新增的假日不會讓預警被跳過）仍未出貨的 `paid` 訂單，每分鐘的 `ordering.warn_handling_due` 掃描發布一次。冪等靠 `orders.handling_warned_at`：tx 內守衛式 UPDATE 影響一列才發布，與 job 觸發時間無關 |
 | `OrderPersonalDataCleared{OrderID, OrderNo, QuoteAcceptanceID, OccurredAt}` | 發布（in-tx） | 清除收件資料的同一 tx（§2.1）；`QuoteAcceptanceID` 可空；不帶個資；procurement 訂閱（`procurement.md`） |
@@ -91,7 +91,7 @@
 | `OrderCancelled` 新增欄位 | 發布 | `GroupOrderNos`（同一結帳群組的所有訂單編號，排序，無群組時只有自己）與 `SuspensionEventID`（停權取消時為 `seller.StoreSuspended.EventID`，`CancelStorePendingOrdersArgs.suspension_event_id` 帶入） |
 | 賣家工作區 | 發布 | 訂單進入或離開賣家訂單清單的轉移（0 元成立、付款成立、出貨、確認收貨、逾期取消、完成）在同 tx 以 `events.PublishRequired` 發 `SellerOrdersChanged{StoreID}`，由 notification 以名稱 `SellerOrdersChangedSubscriber` 訂閱後送工作區訊號；沒有訂閱者時整筆回滾；ordering 不 import notification。待付款的建立與取消不在賣家清單內，不發 |
 | `ReturnRequestOpened`、`ReturnRequestApproved`、`ReturnRequestRejected`、`ReturnShipped`、`ReturnConfirmationDelayed`、`ReturnReceiptConfirmed`、`ReturnRequestLapsed`、`NotReceivedOpened`、`NotReceivedReportApproved`、`NotReceivedReportRejected`、`AfterSaleWithdrawn`、`SellerRefundIssued` | 發布（in-tx） | 每個轉移一個事件，共同欄位 `AfterSaleID`、`OrderID`、`OrderNo`、`BuyerID`、`StoreID`、`Currency`、`Amount`（退款事件是退款額，其餘是當下可退金額）、`Reason`（退貨原因碼，或拒絕／扣款／退款理由）、`DueAt`、`At`、`Auto`（期限或系統造成）。`ReturnReceiptConfirmed` 另帶 `ShippedBack`（買家是否已回填寄回）。notification 訂閱並建立通知（`notification.md` §2.2） |
-| `payment.PaymentChanged` | 訂閱 | 付款成功時轉 `paid` |
+| `payment.PaymentChanged` | 訂閱 | 待付款訂單付款成功時轉 `paid`；訂單已取消、查無或金額不符時入列自動全額退款（§6.4） |
 | `payment.RefundWaiverVoided` | 訂閱 | 還原撤銷標記（§6.4） |
 | `seller.StoreSuspended` | 訂閱 | 入列 `ordering.cancel_store_pending_orders`，原子取消該店待付款的結帳群組 |
 | 賣家工作區同步 | 發布 | 每個售後轉移在同 tx 發 `SellerOrdersChanged` |

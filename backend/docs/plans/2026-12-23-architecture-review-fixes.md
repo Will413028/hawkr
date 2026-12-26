@@ -2,7 +2,7 @@
 
 **Goal：** 2026-12-23 架構審查的 18 項發現（附件 `findings.md`）每一項都修到業界從零設計的做法，不留繞路機制。終態：
 
-- 依賴表等於宣告出來的依賴，沒宣告就接不上，反向依賴由編譯器拒絕，步驟 9 之後沒有例外。
+- 依賴表等於宣告出來的依賴，沒宣告就接不上，反向依賴由編譯器拒絕；反向依賴的例外在步驟 9 清空，`contentmatch`、`preservation` 的例外在步驟 11 清空。
 - `seller` 只留店家身分、KYC、封鎖名單與店家層的限制狀態；治理案件、處分與檢舉在頂層的 `moderation`；下架狀態在各內容擁有者。
 - 公開的鎖方法只剩對帳號、買家、店家的狀態檢查，而且只被金錢與法律流程呼叫；`pub_*` 裡沒有會上鎖的函式。
 - 必須完成的金流指令（退款、關閉付款）不會因 job 遺失而停住：由已提交的列推到終態（機制見 D6）。
@@ -205,8 +205,8 @@
     - 7-3c `cart`、`coupon`、`review`、`crm`、`im`；`coupon` 的消費事實改由呼叫端帶入（結帳兩處、HTTP 三處）。
     - 7-3d1 `content`、`discovery`，與 `delegation` 的代行操作拆步驟、刪 `InTx`；7-3d2 `social`、`delegation` 的依賴，代行排程改由 `delegation` 發動。
     - 7-3e 其餘模組：`notification`、`moderation`、`accountsuspension`、`offboarding`、`procurement`、`assistant`、`imageai`。這段超過 5 個模組，各模組改動小；開工盤點後若不小就再拆。
-    - 7-3f 事件訂閱（D16）：訂閱直接寫處理方法，訂閱方對發布方要在依賴表內；`payment` 收關店事件改由 `seller` 直接呼叫；`contentmatch` 的三個訂閱是暫時例外，步驟 9 清空；`PublishRequired` 具名清單。
-    - 檢查只看送進模組的東西：`Deps` 的欄位、匯出函式與方法的參數、匯出變數；模組物件不得有匯出欄位，只能嵌入同模組自己受檢的物件。已知限制：模組主動回傳可改的容器時，外面仍能塞函式進去，靠審查。`contentmatch`、`preservation` 目前不受檢（同一套規則會有 32 個違規），步驟 9 成為模組時納入。
+    - 7-3f 事件訂閱（D16）：訂閱直接寫處理方法，訂閱方對發布方要在依賴表內；`payment` 收關店事件改由 `seller` 直接呼叫；`contentmatch` 的三個訂閱是暫時例外，步驟 11 把它搬成模組時清空；`PublishRequired` 具名清單。
+    - 檢查只看送進模組的東西：`Deps` 的欄位、匯出函式與方法的參數、匯出變數；模組物件不得有匯出欄位，只能嵌入同模組自己受檢的物件。已知限制：模組主動回傳可改的容器時，外面仍能塞函式進去，靠審查。`contentmatch`、`preservation` 目前不受檢（同一套規則會有 32 個違規），步驟 11 成為模組時納入。
     - 供應商改成不公開內容的具體型別：`payment` 兩個與 `seller` 的公司登記、`media` 的物件儲存在 7-3b；`notification` 的推播與寄信、`procurement` 與 `assistant` 的語言模型、`imageai` 的圖片生成在 7-3e。在轉換前暫列具名清單，只能變短，7-3g 清空。
     - 收函式的匯出方法：`procurement.WatchRun` 改成回傳可逐筆讀取的結果、刪掉 `delegation` 的 `InTx`；`DelegatedRead`、`DelegatedWrite` 拆成只收資料的步驟（開始、完成、記失敗、記重送），由 `internal/httpapi/delegation` 的一個讀取與一個寫入函式串接，只有它能呼叫，由測試守住（7-3d）。授權、稽核列、錯誤與重送的行為不變；mutation：漏叫完成、漏記失敗各要失敗。
     - 7-3g 分三段：g1 模組自己的測試與 `internal/testkit`（自己的假介面改走 `export_test.go`，別的套件拿不到）、g2a `internal/app` 的測試改用真模組、g2b `internal/httpapi` 與 `internal/legacy` 的測試改用真模組並刪除 `NewWithPorts`、g3 測試的 import 邊界與文件。
@@ -234,13 +234,13 @@
     - （改）`seller` 的治理案件 18 張表、處分 10 張表搬進 `moderation`；兩套案件合成一套，對象是內容、店家或帳號。它在同一個交易裡往下呼叫擁有者套用或解除；im、review、catalog 各自保存下架狀態（照 social 現有的做法）。
     - （刪）`accountsuspension`；買家限制與帳號停權分成兩種範圍。
     - （刪）`seller.measure_contents` 的內容類型列舉、`seller.pub_content_takedowns`、`seller.pub_lock_content_takedowns`、`internal/platform/contentkind` 在 seller 的用途。
-    - （改）`contentmatch`、`preservation` 搬成一般模組，進依賴表與鎖順序；`internal/platform/evidence` 依 `module-map.csv` 的去向處理；`contentmatch` 移到 `catalog` 之前，撤銷、修訂、結束時先處理完所有比對庫的更新與刪除，再動內容；建立處分時的登記是新增，維持在鎖內容之後；「被依賴者排前面」的測試要為 `preservation` 寫明規則而不是豁免。
+    - （改）`contentmatch`、`preservation` 搬成一般模組，進依賴表與鎖順序；同時清空 `internal/arch` 的 `ClosureSubscriptionExceptions`，並把兩者納入對外型別檢查；`internal/platform/evidence` 依 `module-map.csv` 的去向處理；`contentmatch` 移到 `catalog` 之前，撤銷、修訂、結束時先處理完所有比對庫的更新與刪除，再動內容；建立處分時的登記是新增，維持在鎖內容之後；「被依賴者排前面」的測試要為 `preservation` 寫明規則而不是豁免。
     - （改）`api/`：檢舉合成一個入口；後台的案件、處分、來函放同一個後台審查 package；賣家看自己的處分與申覆留在賣家 package。website、admin、ios 同一次改。
     - 處分交易的鎖順序：先鎖帳號與店家，不上鎖重讀處分狀態，往下呼叫並發事件，最後才鎖並寫自己的列。
     - 新 ADR 整併取代四份舊 ADR 的歸屬段落。
   - 消費端：`rg -n "accountsuspension|contentkind|pub_content_takedowns|pub_lock_content_takedowns" backend`；`rg -n "SellerReportAppService|ModerationAppService|ModerationAdminService|SellerGovernanceAdminService" api website/app website/lib website/features admin/src packages ios mutation`
   - 不能動：「同一個內容同時只有一個生效的下架」；處分的狀態機規則。
-  - 驗收：開工與完成各跑一次獨立設計審查；各子步驟照「模組完成的定義」；步驟 7 的「`pub_*` 不得上鎖」檢查啟用且綠；內容類型代碼在 `seller` 為零（`rg`）。
+  - 驗收：開工與完成各跑一次獨立設計審查；各子步驟照「模組完成的定義」；步驟 7 的「`pub_*` 不得上鎖」檢查啟用且綠；內容類型代碼在 `seller` 為零（`rg`）；`ClosureSubscriptionExceptions` 已清空，`PlatformModules` 不再列 `contentmatch` 與 `preservation`。
 - [ ] **11b. 重複違規內容分級處理**（被擋於：步驟 11 與 D11）
   - 範圍：（改）`contentmatch` 收下兩份 `screen.go` 的比對與分級，只回報命中；`catalog`、`social` 發布時同步詢問：高信心擋下並回錯誤原因，可申請人工覆核；低信心照常發布並送 `moderation` 待審；指紋未就緒由背景補比對；新增違規樣本時回掃既有內容。擋下的文案先給 Will 看過。
   - 驗收：四條路徑各一個 integration 測試；覆核通過後可發布；在 CI 的 integration 以候選上限量發布多出的時間，門檻在 D11 一起定。mutation：把高信心改成低信心的處理要失敗。

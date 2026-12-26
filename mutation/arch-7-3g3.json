@@ -26,6 +26,15 @@
    "new": "return true || strings.HasPrefix(filename, testKitDir)",
    "test": "internal/arch ^TestTestKitsAreImportedOnlyByTests$",
    "why": "正式程式可以 import 測試工具"
+  },
+  {
+   "id": "building-kit-open-to-lower-modules",
+   "stack": "go",
+   "file": "backend/internal/arch/testkits.go",
+   "old": "importer != built && !slices.Contains(deps[importer], built)",
+   "new": "importer != built && slices.Contains(deps[importer], built)",
+   "test": "internal/arch ^TestBuildingTestKitIsImportedOnlyByModulesThatMayUseTheBuiltModule$",
+   "why": "依賴表以外的模組可以經測試工具拿到真模組"
   }
  ]
 }

@@ -14,7 +14,7 @@ schema `review`（`db/schema.sql`）：`reviews`（`order_item_id` UNIQUE）、`
 
 ## 模組內部結構
 
-- 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名、事件與 `Orders` port。
+- 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名與事件。
 - `internal/write`（提交、回覆、隱藏、還原）、`internal/read`（列表、單筆、統計）、`internal/rows`（列轉對外型別）、`internal/purge`（刪帳的訂閱者邏輯與清除 job）、`internal/rating`（評分投影的 worker 與對帳）、`internal/text`（伺服器句子目錄）、`internal/model`、`internal/store`（sqlc）。
 - 依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
 - 依賴收具體型別；訂單由 `*ordering.Reader` 取（`adapters.go`）。

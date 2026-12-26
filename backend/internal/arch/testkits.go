@@ -128,11 +128,20 @@ func CheckTestKits(kits map[string]TestKit, found map[string]TestKitUsage, deps 
 	return problems
 }
 
+func moduleOfFile(filename string) string {
+	rest, ok := strings.CutPrefix(filename, "internal/modules/")
+	if !ok {
+		return ""
+	}
+	module, _, _ := strings.Cut(rest, "/")
+	return module
+}
+
 func mayImportTestKits(filename string) bool {
 	return strings.HasSuffix(filename, "_test.go") || strings.HasPrefix(filename, testKitDir) || strings.HasPrefix(filename, httpTestKitDir+"/")
 }
 
-func TestKitImportProblems(filename string, src []byte, kits map[string]TestKit) ([]string, error) {
+func TestKitImportProblems(filename string, src []byte, kits map[string]TestKit, deps map[string][]string) ([]string, error) {
 	f, err := parser.ParseFile(token.NewFileSet(), filename, src, parser.ImportsOnly)
 	if err != nil {
 		return nil, err
@@ -150,6 +159,10 @@ func TestKitImportProblems(filename string, src []byte, kits map[string]TestKit)
 		if strings.HasPrefix(path, testKitPath) && !mayImportTestKits(filename) {
 			problems = append(problems, fmt.Sprintf("%s：%s 只有測試可以 import", filename, dir))
 			continue
+		}
+		importer := moduleOfFile(filename)
+		if built := kits[dir].Builds; built != "" && importer != "" && importer != built && !slices.Contains(deps[importer], built) {
+			problems = append(problems, fmt.Sprintf("%s：%s 會建出 %s，%s 的依賴表沒有它", filename, dir, built, importer))
 		}
 		served := kits[dir].Serves
 		if served == "" {

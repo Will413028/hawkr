@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will，2026-12-26）；取代 `docs/adr/2026-12-26-module-dependencies-declared-by-assembly-functions.md`；修訂 `docs/adr/2026-12-23-module-boundaries-by-writer-and-transaction.md` 的反向 port（保留 2 條改成 0 條）與 `docs/adr/2026-12-22-coupon-membership-and-crm-stats-read-ordering.md` 的「coupon 定義 port」（改成呼叫端帶入） |
+| 狀態 | accepted（Will，2026-12-26）；取代 `docs/adr/2026-12-26-module-dependencies-declared-by-assembly-functions.md`；修訂 `docs/adr/2026-12-23-module-boundaries-by-writer-and-transaction.md` 的反向 port（保留 2 條改成 0 條）與 `docs/adr/2026-12-22-coupon-membership-and-crm-stats-read-ordering.md` 的「coupon 定義 port」（改成呼叫端帶入）；取代 `2026-12-23-module-boundaries-by-writer-and-transaction.md` 修訂 3 的「一般事件不計入依賴表」（事件訂閱也算依賴） |
 | 領域 | architecture |
 | 日期 | 2026-12-26 |
 | 影響範圍 | `backend/internal/modules` 全部模組、`backend/internal/app`、`backend/internal/arch` |
@@ -37,5 +37,6 @@
 
 - 和 Go「介面放在使用端」的建議有部分出入：介面仍在使用端，但外部不能替換。換來的是依賴方向由編譯器守住。
 - 外部測試不能直接塞假物件，要改用真的模組，只在供應商處放假物件。
+- 接受一個缺口：模組主動回傳可改的容器時，外面仍能塞函式進去，檢查看不到，靠審查。第一次在審查抓到這種寫法時重新評估要不要擋。
 - 新增供應商實作要改擁有它的套件，不能從外面注入。
 - 代行的步驟漏叫完成或記失敗會少稽核，所以集中在一處串接，並由測試限制呼叫端。
