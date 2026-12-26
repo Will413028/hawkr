@@ -28,7 +28,7 @@ func TestContentTakedownHidesTheMessageUntilItIsRevokedAndRejectsASecondOne(t *t
 			switch e := event.(type) {
 			case seller.MeasureCreated:
 				return events.Publish(ctx, f.bus, e)
-			case seller.MeasureRevoked:
+			case seller.ContentReleased:
 				return events.Publish(ctx, f.bus, e)
 			}
 			return errors.New("unknown event")
@@ -63,7 +63,7 @@ func TestContentTakedownHidesTheMessageUntilItIsRevokedAndRejectsASecondOne(t *t
 	if n := f.scalar(t, "SELECT count(*) FROM im.content_takedowns"); n != 1 {
 		t.Fatalf("被拒絕的下架不能留下任何一列：%d", n)
 	}
-	if err := publish(seller.MeasureRevoked{MeasureID: first, StoreID: f.s1, Contents: refs, OccurredAt: f.clock()}); err != nil {
+	if err := publish(seller.ContentReleased{Measures: []seller.MeasureRevoked{{MeasureID: first, StoreID: f.s1, Contents: refs, OccurredAt: f.clock()}}, OccurredAt: f.clock()}); err != nil {
 		t.Fatal(err)
 	}
 	if hidden() {

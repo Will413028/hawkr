@@ -562,8 +562,8 @@
       "id": "b4-5g1c3-release-skips-revoke-auto-measure",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/measure/match_review.go",
-      "old": "\t\t\t\tif open.MeasureID != nil {\n\t\t\t\t\tscope := revokeScope{\n",
-      "new": "\t\t\t\tif false {\n\t\t\t\t\tscope := revokeScope{\n",
+      "old": "\t\t\t\tif open.MeasureID != nil {\n\t\t\t\t\tplan, err := s.planRevoke(",
+      "new": "\t\t\t\tif false {\n\t\t\t\t\tplan, err := s.planRevoke(",
       "test": "internal/modules/seller ^TestRevokeAndReleaseIntermediateMeasuresReopenConfirmedReviewsWithoutDuplicateFinding$",
       "why": "放行高信心待審時必須撤銷自動下架措施，才能重開命中該措施的衍生審核。"
     },

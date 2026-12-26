@@ -51,7 +51,7 @@ func (s *Service) Revoke(ctx context.Context, in model.RevokeMeasureInput) (mode
 		return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			q := store.New(s.d.DB.Conn(ctx))
 			now := s.now()
-			scope, row, err := s.lockForRevoke(ctx, q, in.MeasureID, in.RevokeFindings)
+			scope, row, err := s.lockForRevoke(ctx, q, in.MeasureID, in.RevokeFindings, lockAlso{})
 			if err != nil {
 				return err
 			}
@@ -192,7 +192,40 @@ func (s *Service) discoverReopenTargets(ctx context.Context, q *store.Queries, c
 	return targets, nil
 }
 
-func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID uuid.UUID, revokeFindings bool) (revokeScope, store.SellerMeasure, error) {
+type lockAlso struct {
+	accounts []int64
+	measures []store.SellerMeasure
+}
+
+func (s *Service) lockMeasureScope(ctx context.Context, q *store.Queries, accountIDs []int64, identity bool, lockIDs []uuid.UUID) (map[uuid.UUID]store.SellerMeasure, error) {
+	if identity {
+		for _, id := range accountIDs {
+			if _, err := s.d.Identity.LockAccount(ctx, id); err != nil {
+				return nil, err
+			}
+		}
+		if err := s.lockStoreClosures(ctx, q, accountIDs); err != nil {
+			return nil, err
+		}
+	}
+	if err := stint.LockAccounts(ctx, q, accountIDs); err != nil {
+		return nil, err
+	}
+	locked, err := q.MeasuresByIDs(ctx, lockIDs)
+	if err != nil {
+		return nil, err
+	}
+	if !sameMeasureIDs(lockIDs, measureIDs(locked)) {
+		return nil, errScopeChanged
+	}
+	byID := make(map[uuid.UUID]store.SellerMeasure, len(locked))
+	for _, item := range locked {
+		byID[item.ID] = item
+	}
+	return byID, nil
+}
+
+func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID uuid.UUID, revokeFindings bool, also lockAlso) (revokeScope, store.SellerMeasure, error) {
 	current, err := q.MeasureByID(ctx, measureID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return revokeScope{}, current, errMeasureNotFound(ctx)
@@ -221,38 +254,20 @@ func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID
 	if err != nil {
 		return revokeScope{}, current, err
 	}
-	scope.lockedAccounts = sortedUniqueAccounts(slices.Concat(scope.accounts, initialReopen.accountIDs, initialPending))
-	if scope.identity {
-		for _, id := range scope.lockedAccounts {
-			if _, err := s.d.Identity.LockAccount(ctx, id); err != nil {
-				return revokeScope{}, current, err
-			}
+	lockedAccounts := slices.Concat(scope.accounts, initialReopen.accountIDs, initialPending, also.accounts)
+	for _, m := range also.measures {
+		lockedAccounts = append(lockedAccounts, m.AccountID)
+		if m.Kind == string(model.MeasureTermination) {
+			scope.identity = true
 		}
 	}
-	if scope.identity {
-		if err := s.lockStoreClosures(ctx, q, scope.lockedAccounts); err != nil {
-			return revokeScope{}, current, err
-		}
-	}
-	if err := stint.LockAccounts(ctx, q, scope.lockedAccounts); err != nil {
-		return revokeScope{}, current, err
-	}
-	lockIDs := sortedUniqueUUIDs(append(measureIDs(candidates), initialReopen.measureIDs...))
-	locked, err := q.MeasuresByIDs(ctx, lockIDs)
+	scope.lockedAccounts = sortedUniqueAccounts(lockedAccounts)
+	lockIDs := sortedUniqueUUIDs(slices.Concat(measureIDs(candidates), initialReopen.measureIDs, measureIDs(also.measures)))
+	lockedByID, err := s.lockMeasureScope(ctx, q, scope.lockedAccounts, scope.identity, lockIDs)
 	if err != nil {
 		return revokeScope{}, current, err
 	}
-	if !sameMeasureIDs(lockIDs, measureIDs(locked)) {
-		return revokeScope{}, current, errScopeChanged
-	}
-	var row store.SellerMeasure
-	found := false
-	for _, candidate := range locked {
-		if candidate.ID == measureID {
-			row, found = candidate, true
-			break
-		}
-	}
+	row, found := lockedByID[measureID]
 	if !found {
 		return revokeScope{}, current, errScopeChanged
 	}
@@ -277,10 +292,6 @@ func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID
 	}
 	if !containsAccounts(scope.lockedAccounts, refreshedPending) {
 		return revokeScope{}, current, errScopeChanged
-	}
-	lockedByID := make(map[uuid.UUID]store.SellerMeasure, len(locked))
-	for _, item := range locked {
-		lockedByID[item.ID] = item
 	}
 	for _, id := range refreshedReopen.measureIDs {
 		item, ok := lockedByID[id]

@@ -115,9 +115,16 @@ func (s *Service) AddWorkers(workers *river.Workers) {
 }
 
 func (s *Service) PeriodicJobs() []*river.PeriodicJob {
-	return []*river.PeriodicJob{river.NewPeriodicJob(
-		river.PeriodicInterval(closeEndedInterval),
-		func() (river.JobArgs, *river.InsertOpts) { return CloseEndedArgs{}, nil },
-		&river.PeriodicJobOpts{ID: "seller.measure_close_ended_requests", RunOnStart: true},
-	)}
+	return []*river.PeriodicJob{
+		river.NewPeriodicJob(
+			river.PeriodicInterval(closeEndedInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return CloseEndedArgs{}, nil },
+			&river.PeriodicJobOpts{ID: "seller.measure_close_ended_requests", RunOnStart: true},
+		),
+		river.NewPeriodicJob(
+			river.PeriodicInterval(time.Hour),
+			func() (river.JobArgs, *river.InsertOpts) { return ReconcileTerminationsArgs{}, nil },
+			&river.PeriodicJobOpts{ID: "seller.reconcile_terminations", RunOnStart: true},
+		),
+	}
 }

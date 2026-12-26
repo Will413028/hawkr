@@ -235,7 +235,7 @@ func (s *Service) DecideAppeal(ctx context.Context, in model.DecideAppealInput) 
 		return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			q := store.New(s.d.DB.Conn(ctx))
 			now := s.now()
-			scope, row, err := s.lockForRevoke(ctx, q, in.MeasureID, in.RevokeFindings)
+			scope, row, err := s.lockForRevoke(ctx, q, in.MeasureID, in.RevokeFindings, lockAlso{})
 			if err != nil {
 				return err
 			}

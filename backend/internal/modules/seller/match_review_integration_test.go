@@ -73,6 +73,17 @@ func (f *fixture) resolveMatch(t *testing.T, in ResolveMatchReviewInput) (Resolv
 	return f.module.ResolveMatchReview(context.Background(), in)
 }
 
+func recordClosedReviews(f *fixture) *recorded[MatchReviewClosed] {
+	r := record[MatchReviewClosed](f)
+	events.Subscribe(f.bus, func(_ context.Context, e ContentReleased) error {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.items = append(r.items, e.ReviewsClosed...)
+		return nil
+	})
+	return r
+}
+
 func TestAssessRepostHighAndLowConfidenceAndResolve(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -175,7 +186,7 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 	content := ContentRef{Kind: ContentPost, ID: uuid.NewV7()}
 	snapshotID := uuid.NewV7()
 	registry := preservation.New(f.db, func() time.Time { return f.now })
-	closedEvents := record[MatchReviewClosed](f)
+	closedEvents := recordClosedReviews(f)
 	events.Subscribe(f.bus, func(eventCtx context.Context, event MatchReviewOpened) error {
 		event.EvidenceSnapshots[content] = EvidenceSnapshotRef{OwnerKind: EvidenceOwnerSocial, SnapshotID: snapshotID}
 		return registry.Place(eventCtx, preservation.OwnerSocial, snapshotID,
@@ -662,7 +673,7 @@ func TestLowConfidenceMatchReviewFreezesEvidenceAndConfirmReusesIt(t *testing.T)
 	snapshotID := uuid.NewV7()
 	registry := preservation.New(f.db, func() time.Time { return f.now })
 	opened := record[MatchReviewOpened](f)
-	closed := record[MatchReviewClosed](f)
+	closed := recordClosedReviews(f)
 	var placeErr error
 	events.Subscribe(f.bus, func(ctx context.Context, event MatchReviewOpened) error {
 		event.EvidenceSnapshots[content] = EvidenceSnapshotRef{OwnerKind: EvidenceOwnerSocial, SnapshotID: snapshotID}
@@ -763,7 +774,7 @@ func TestClosedMatchReviewsLeaveTheOpenStatusAndReleaseEmitsEvent(t *testing.T) 
 	t.Parallel()
 	f := setup(t)
 	_, target := f.open(t)
-	closed := record[MatchReviewClosed](f)
+	closed := recordClosedReviews(f)
 	assess := func() (Measure, AssessRepostResult) {
 		root := f.contentMatchRoot(t, target.StoreID, ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 		candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
@@ -823,7 +834,7 @@ func TestLowConfidenceMatchReviewReleaseReleasesHold(t *testing.T) {
 	content := ContentRef{Kind: ContentPost, ID: uuid.NewV7()}
 	snapshotID := uuid.NewV7()
 	registry := preservation.New(f.db, func() time.Time { return f.now })
-	closed := record[MatchReviewClosed](f)
+	closed := recordClosedReviews(f)
 	events.Subscribe(f.bus, func(ctx context.Context, event MatchReviewOpened) error {
 		event.EvidenceSnapshots[content] = EvidenceSnapshotRef{OwnerKind: EvidenceOwnerSocial, SnapshotID: snapshotID}
 		return registry.Place(ctx, preservation.OwnerSocial, snapshotID,
@@ -884,7 +895,7 @@ func TestHighConfidenceMatchReviewReleasePublishesClosedEvent(t *testing.T) {
 	if assessed.Measure == nil || assessed.Review == nil || assessed.Review.MeasureID == nil {
 		t.Fatalf("expected high-confidence review and measure: %+v", assessed)
 	}
-	closed := record[MatchReviewClosed](f)
+	closed := recordClosedReviews(f)
 	released, err := f.resolveMatch(t, ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: assessed.Review.ID,
 		ExpectedVersion: assessed.Review.Version, Decision: MatchReviewRelease,

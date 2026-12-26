@@ -354,120 +354,37 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 				return model.Error(ctx, err)
 			}
 			var target store.SellerMeasure
-			var closure revokeClosure
-			var initialReopen reopenTargets
 			if row.MeasureID != nil {
 				target, err = q.MeasureByID(ctx, *row.MeasureID)
 				if err != nil {
 					return model.Error(ctx, err)
 				}
-				if in.Decision == model.MatchReviewRelease {
-					closure, err = s.cascadeClosure(ctx, q, target, true)
-					if err != nil {
-						return err
-					}
-					initialReopen, err = s.discoverReopenTargets(ctx, q, append([]store.SellerMeasure{target}, closure.measures...))
-					if err != nil {
-						return err
-					}
-				}
 			}
-			revokeAccounts := make([]int64, 0)
-			if row.MeasureID != nil {
-				revokeAccounts = append(revokeAccounts, target.AccountID)
-			}
-			for _, item := range closure.measures {
-				revokeAccounts = append(revokeAccounts, item.AccountID)
-			}
-			revokeAccounts = sortedUniqueAccounts(revokeAccounts)
-			lockedAccounts := []int64{row.AccountID, source.AccountID}
-			lockedAccounts = append(lockedAccounts, revokeAccounts...)
-			lockedAccounts = append(lockedAccounts, initialReopen.accountIDs...)
+			var scope revokeScope
 			if in.Decision == model.MatchReviewRelease && row.MeasureID != nil {
-				pending, err := pendingReviewAccounts(ctx, q, append([]store.SellerMeasure{target}, closure.measures...))
+				scope, target, err = s.lockForRevoke(ctx, q, target.ID, true, lockAlso{accounts: []int64{row.AccountID}, measures: []store.SellerMeasure{source}})
 				if err != nil {
 					return err
 				}
-				lockedAccounts = append(lockedAccounts, pending...)
-			}
-			lockedAccounts = sortedUniqueAccounts(lockedAccounts)
-			identityLocked := source.Kind == string(model.MeasureTermination)
-			if row.MeasureID != nil && target.Kind == string(model.MeasureTermination) {
-				identityLocked = true
-			}
-			for _, item := range closure.measures {
-				identityLocked = identityLocked || item.Kind == string(model.MeasureTermination)
-			}
-			if identityLocked {
-				for _, accountID := range lockedAccounts {
-					if _, err := s.d.Identity.LockAccount(ctx, accountID); err != nil {
-						return err
-					}
+			} else {
+				measures := []store.SellerMeasure{source}
+				if row.MeasureID != nil {
+					measures = append(measures, target)
 				}
-			}
-			if identityLocked {
-				if err := s.lockStoreClosures(ctx, q, lockedAccounts); err != nil {
-					return err
+				accounts := []int64{row.AccountID}
+				identity := false
+				for _, m := range measures {
+					accounts = append(accounts, m.AccountID)
+					identity = identity || m.Kind == string(model.MeasureTermination)
 				}
-			}
-			if err := stint.LockAccounts(ctx, q, lockedAccounts); err != nil {
-				return err
-			}
-			measureRows := []store.SellerMeasure{source}
-			if row.MeasureID != nil {
-				measureRows = append(measureRows, target)
-			}
-			measureRows = append(measureRows, closure.measures...)
-			lockIDs := sortedUniqueUUIDs(append(measureIDs(measureRows), initialReopen.measureIDs...))
-			locked, err := q.MeasuresByIDs(ctx, lockIDs)
-			if err != nil {
-				return err
-			}
-			if !sameMeasureIDs(lockIDs, measureIDs(locked)) {
-				return errScopeChanged
-			}
-			byID := make(map[uuid.UUID]store.SellerMeasure, len(locked))
-			for _, item := range locked {
-				byID[item.ID] = item
-			}
-			source = byID[source.ID]
-			if row.MeasureID != nil {
-				target = byID[target.ID]
-			}
-			if in.Decision == model.MatchReviewRelease && row.MeasureID != nil {
-				candidates := append([]store.SellerMeasure{target}, closure.measures...)
-				before := measureIDs(candidates)
-				refreshed, err := s.cascadeClosure(ctx, q, target, true)
+				byID, err := s.lockMeasureScope(ctx, q, sortedUniqueAccounts(accounts), identity, sortedUniqueUUIDs(measureIDs(measures)))
 				if err != nil {
 					return err
 				}
-				after := measureIDs(append([]store.SellerMeasure{target}, refreshed.measures...))
-				if !sameMeasureIDs(before, after) {
-					return errScopeChanged
+				source = byID[source.ID]
+				if row.MeasureID != nil {
+					target = byID[target.ID]
 				}
-				closure = refreshed
-				candidates = append([]store.SellerMeasure{target}, closure.measures...)
-				refreshedReopen, err := s.discoverReopenTargets(ctx, q, candidates)
-				if err != nil {
-					return err
-				}
-				if !containsUUIDs(lockIDs, refreshedReopen.measureIDs) || !containsAccounts(lockedAccounts, refreshedReopen.accountIDs) {
-					return errScopeChanged
-				}
-				for _, id := range refreshedReopen.measureIDs {
-					item, ok := byID[id]
-					if !ok || item.Status != string(model.MeasureStatusEnforced) {
-						return errScopeChanged
-					}
-				}
-				refreshedPending, err := pendingReviewAccounts(ctx, q, candidates)
-				if err != nil {
-					return err
-				}
-				if !containsAccounts(lockedAccounts, refreshedPending) {
-					return errScopeChanged
-				}
-				initialReopen = refreshedReopen
 			}
 			lockedReview, err := q.MatchReviewByID(ctx, in.ReviewID)
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -514,11 +431,6 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 					return nil
 				}
 				if open.MeasureID != nil {
-					scope := revokeScope{
-						accounts: revokeAccounts, lockedAccounts: lockedAccounts, identity: identityLocked,
-						descendants: closure.measures, rootFindings: closure.rootFindings,
-						cascadeFindings: closure.cascadeFindings, reopenReviewIDs: initialReopen.reviewIDs,
-					}
 					plan, err := s.planRevoke(ctx, q, scope, target, now)
 					if err != nil {
 						return err

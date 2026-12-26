@@ -248,8 +248,11 @@ func TestNonTakedownMeasureEventsAreIgnored(t *testing.T) {
 		if err := events.Publish(ctx, f.bus, seller.MeasureCreated{MeasureID: uuid.NewV7(), OccurredAt: f.clock()}); err != nil {
 			return err
 		}
-		return events.Publish(ctx, f.bus, seller.MeasureRevoked{MeasureID: uuid.NewV7(), OccurredAt: f.clock()})
+		return events.Publish(ctx, f.bus, seller.ContentReleased{Measures: []seller.MeasureRevoked{{MeasureID: uuid.NewV7(), OccurredAt: f.clock()}}, OccurredAt: f.clock()})
 	}))
+	if kinds := f.jobs.kinds(); len(kinds) != 0 {
+		t.Fatalf("非下架措施不該排任何工作：%v", kinds)
+	}
 }
 
 func TestTakedownOfPurgedContentSucceedsWithoutReplica(t *testing.T) {

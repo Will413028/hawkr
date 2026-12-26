@@ -83,9 +83,40 @@ func TestReleasingAMatchReviewWhilePayoutRegistrationHoldsTheStoreClosure(t *tes
 	_, storeA := f.open(t)
 	_, storeB := f.open(t)
 	root := f.contentMatchRoot(t, storeA.StoreID, ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
-	candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
-	high, err := f.assessMatch(t, AssessRepostInput{StoreID: storeB.StoreID, Content: ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, Candidate: candidate, PDQDistance: 17})
+	rootCandidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
+	auto, err := f.assessMatch(t, AssessRepostInput{StoreID: storeB.StoreID, Content: ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, Candidate: rootCandidate, PDQDistance: 17})
 	must(t, err)
+	childCandidate := f.registerMatchCandidate(t, root, *auto.Measure, contentkind.Post)
+	child, err := f.assessMatch(t, AssessRepostInput{StoreID: storeB.StoreID, Content: ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, Candidate: childCandidate, PDQDistance: 18, TitleJaccard: 0.5})
+	must(t, err)
+	confirmed, err := f.resolveMatch(t, ResolveMatchReviewInput{
+		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: child.Review.ID, ExpectedVersion: child.Review.Version,
+		Decision: MatchReviewConfirm, Category: policy.Spam,
+	})
+	must(t, err)
+	if confirmed.Measure == nil || len(confirmed.Measure.Findings) != 1 {
+		t.Fatalf("確認待審要產生帶認定的處分：%+v", confirmed)
+	}
+
+	f.now = f.now.Add(8 * 24 * time.Hour)
+	created, err := f.createTermination(storeB.StoreID, GroundMaterialBreach, func(in *CreateMeasureInput) {
+		in.Termination.Violation = &ViolationBasis{CitedFindingIDs: []uuid.UUID{confirmed.Measure.Findings[0].ID}}
+	})
+	must(t, err)
+	termination := created.Measure
+	f.effect(t, termination)
+	if got := f.storeRow(t, storeB.StoreID); got.Status != Closed {
+		t.Fatalf("終止合作要關閉店家：%s", got.Status)
+	}
+	current := f.measureOf(t, auto.Measure.ID)
+	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: current.ID, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection})
+	must(t, err)
+	reopened, err := f.module.GetMatchReview(ctx, child.Review.ID)
+	must(t, err)
+	if reopened.Status != MatchReviewOpen || reopened.MeasureID == nil || *reopened.MeasureID != confirmed.Measure.ID {
+		t.Fatalf("撤銷中間下架要重開已確認的待審：%+v", reopened)
+	}
+
 	locked, proceed := make(chan struct{}), make(chan struct{})
 	var once sync.Once
 	registered := make(chan error, 1)
@@ -107,15 +138,26 @@ func TestReleasingAMatchReviewWhilePayoutRegistrationHoldsTheStoreClosure(t *tes
 	released := make(chan error, 1)
 	go func() {
 		_, err := f.module.ResolveMatchReview(ctx, ResolveMatchReviewInput{
-			Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: high.Review.ID, ExpectedVersion: high.Review.Version, Decision: MatchReviewRelease,
+			Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reopened.ID, ExpectedVersion: reopened.Version, Decision: MatchReviewRelease,
 		})
 		released <- err
 	}()
+	f.waitForLockWaiters(t, 1)
+	if _, err := f.db.Conn(ctx).Exec(ctx, "SELECT 1 FROM seller.stores WHERE store_id = $1 FOR UPDATE NOWAIT", storeB.StoreID); err != nil {
+		t.Errorf("放行在等收款端的鎖時不能先鎖住店家：%v", err)
+	}
 	close(proceed)
 	must(t, f.receive(t, registered, "撥款登記"))
 	must(t, f.receive(t, released, "放行"))
-	if n := f.count(t, "SELECT count(*) FROM seller.match_reviews r JOIN seller.measures m ON m.id = r.measure_id WHERE r.id = $1 AND r.status = 'RELEASED' AND m.status = 'REVOKED'", high.Review.ID); n != 1 {
-		t.Errorf("待審要放行、自動下架要撤銷：%d", n)
+
+	if n := f.count(t, "SELECT count(*) FROM seller.measures WHERE id = $1 AND status = 'REVOKED'", termination.ID); n != 1 {
+		t.Errorf("放行要連帶撤銷引用認定的終止處分：%d", n)
+	}
+	if got := f.storeRow(t, storeB.StoreID); got.Status == Closed {
+		t.Error("終止處分撤銷後店家要重開")
+	}
+	if n := f.count(t, "SELECT count(*) FROM payment.closed_stores WHERE store_id = $1", storeB.StoreID); n != 0 {
+		t.Errorf("收款端的關店紀錄要清掉：%d", n)
 	}
 	if n := f.count(t, "SELECT count(*) FROM seller.payout_capabilities WHERE store_id = $1 AND transfers_active", storeB.StoreID); n != 1 {
 		t.Errorf("撥款能力要登記：%d", n)

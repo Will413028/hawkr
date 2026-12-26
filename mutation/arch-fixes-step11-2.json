@@ -13,10 +13,10 @@
    "id": "revoke-skips-the-store-closure-lock",
    "stack": "go-integration",
    "file": "backend/internal/modules/seller/internal/measure/revoke.go",
-   "old": "s.lockStoreClosures(ctx, q, scope.lockedAccounts)",
-   "new": "s.lockStoreClosures(ctx, q, nil)",
+   "old": "scope.lockedAccounts, scope.identity, lockIDs",
+   "new": "scope.lockedAccounts, false, lockIDs",
    "test": "internal/modules/seller ^TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore$",
-   "why": "撤銷終止時不先取 payment 的關店列鎖"
+   "why": "撤銷終止時不把鎖範圍當成需要帳號鎖與收款端關店列鎖"
   },
   {
    "id": "revoke-ignores-accounts-of-open-reviews",
@@ -53,6 +53,24 @@
    "new": "return release, reviewHolds, nil",
    "test": "internal/app ^TestRevokingAProductTakedownReleasesTheDerivedPostTakedownInLockOrder$",
    "why": "連帶撤銷整批不通知內容擁有者"
+  },
+  {
+   "id": "termination-reconcile-is-not-scheduled",
+   "stack": "go",
+   "file": "backend/internal/modules/seller/internal/measure/jobs.go",
+   "old": "\t\triver.NewPeriodicJob(\n\t\t\triver.PeriodicInterval(time.Hour),\n\t\t\tfunc() (river.JobArgs, *river.InsertOpts) { return ReconcileTerminationsArgs{}, nil },\n\t\t\t&river.PeriodicJobOpts{ID: \"seller.reconcile_terminations\", RunOnStart: true},\n\t\t),\n",
+   "new": "",
+   "test": "internal/modules/seller/internal/measure ^TestCloseEndedPeriodicConfiguration$",
+   "why": "終止生效的一次性工作遺失時，只有每小時的補救掃描能讓店家進入關閉。"
+  },
+  {
+   "id": "release-skips-the-store-closure-lock",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+   "old": "\t\tif err := s.lockStoreClosures(ctx, q, accountIDs); err != nil {\n\t\t\treturn nil, err\n\t\t}\n",
+   "new": "",
+   "test": "internal/modules/seller ^TestReleasingAMatchReviewWhilePayoutRegistrationHoldsTheStoreClosure$",
+   "why": "放行走到重開店家時要先鎖收款端的關店紀錄再鎖店家，否則和撥款帳戶登記互相死結。"
   }
  ]
 }
