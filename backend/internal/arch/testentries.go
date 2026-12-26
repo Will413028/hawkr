@@ -136,3 +136,22 @@ func HTTPTestKitImportProblems(filename string, src []byte) ([]string, error) {
 	}
 	return problems, nil
 }
+
+func PackagesWithIntegrationTests(ctx context.Context, root string) ([]Package, error) {
+	listed, err := decodeList(root, exec.CommandContext(ctx, "go", "list", "-tags", integrationTag, "-json=ImportPath,Imports,TestImports,XTestImports", "./..."))
+	if err != nil {
+		return nil, err
+	}
+	isTestKit := func(path string) bool {
+		return strings.HasPrefix(path, testKitPath) || path == ModulePath+"/"+httpTestKitDir || path == ModulePath+"/internal/arch"
+	}
+	var out []Package
+	for _, p := range listed {
+		if strings.HasPrefix(p.ImportPath, testKitPath) {
+			continue
+		}
+		imports := slices.DeleteFunc(slices.Concat(p.Imports, p.TestImports, p.XTestImports), isTestKit)
+		out = append(out, Package{ImportPath: p.ImportPath, Imports: imports})
+	}
+	return out, nil
+}

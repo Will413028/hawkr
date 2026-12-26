@@ -23,6 +23,44 @@ func TestRepositoryConformsToArchitecture(t *testing.T) {
 	}
 }
 
+func TestIntegrationTestsConformToTheDependencyTable(t *testing.T) {
+	root := moduleRoot(t)
+	pkgs, err := PackagesWithIntegrationTests(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !containsPackage(pkgs, ModulePath+"/internal/arch") {
+		t.Fatal("go list 沒有列出 internal/arch，檢查範圍不對")
+	}
+	for _, v := range Check(pkgs, Dependencies, modulesOnDisk(t, root)) {
+		t.Error(v)
+	}
+}
+
+func TestIntegrationTestImportOutsideTheTableIsCaught(t *testing.T) {
+	root := writeFixtureModule(t, map[string]string{
+		"internal/modules/x/x.go":        fixtureModule,
+		"internal/modules/y/y.go":        "package y\n",
+		"internal/testkit/xfixture/x.go": "package xfixture\n",
+		"internal/modules/x/x_test.go":   "//go:build integration\n\npackage x_test\n\nimport (\n\t_ \"" + modulesPath + "y\"\n\t_ \"" + testKitPath + "xfixture\"\n)\n",
+	})
+	pkgs, err := PackagesWithIntegrationTests(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		deps map[string][]string
+		want int
+	}{
+		"不在表內": {map[string][]string{"x": {}, "y": {}}, 1},
+		"在表內":  {map[string][]string{"x": {"y"}, "y": {}}, 0},
+	} {
+		if got := Check(pkgs, c.deps, []string{"x", "y"}); len(got) != c.want {
+			t.Errorf("%s：violations = %v，預期 %d 條", name, got, c.want)
+		}
+	}
+}
+
 var (
 	listPackagesOnce sync.Once
 	listedRoot       string

@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -42,6 +43,14 @@ type Modules struct {
 	Review       *review.Module
 	IM           *im.Module
 	Suspension   *accountsuspension.Module
+}
+
+func CatalogMigration() migrate.Module {
+	return migrate.Module{Name: "catalog", Dir: catalog.Migrations()}
+}
+
+func OrderingMigration() migrate.Module {
+	return migrate.Module{Name: "ordering", Dir: ordering.Migrations()}
 }
 
 type productStores struct{ catalog *catalog.Reader }

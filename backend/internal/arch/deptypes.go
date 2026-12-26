@@ -582,11 +582,13 @@ func CheckExceptionsUsed(exceptions []DependencyException, used map[string]bool)
 }
 
 type listedPackage struct {
-	ImportPath string
-	Export     string
-	Imports    []string
-	Dir        string
-	GoFiles    []string
+	ImportPath   string
+	Export       string
+	Imports      []string
+	TestImports  []string
+	XTestImports []string
+	Dir          string
+	GoFiles      []string
 }
 
 func decodeList(root string, cmd *exec.Cmd) ([]listedPackage, error) {

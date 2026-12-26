@@ -1,0 +1,31 @@
+{
+ "mutants": [
+  {
+   "id": "integration-imports-without-tag",
+   "stack": "go",
+   "file": "backend/internal/arch/testentries.go",
+   "old": "\"-tags\", integrationTag, \"-json=ImportPath,Imports,TestImports",
+   "new": "\"-tags\", \"\", \"-json=ImportPath,Imports,TestImports",
+   "test": "internal/arch ^TestIntegrationTestImportOutsideTheTableIsCaught$",
+   "why": "integration 測試的表外 import 不受檢"
+  },
+  {
+   "id": "integration-imports-skip-external-tests",
+   "stack": "go",
+   "file": "backend/internal/arch/testentries.go",
+   "old": "slices.Concat(p.Imports, p.TestImports, p.XTestImports)",
+   "new": "slices.Concat(p.Imports, p.TestImports)",
+   "test": "internal/arch ^TestIntegrationTestImportOutsideTheTableIsCaught$",
+   "why": "外部測試套件的 import 不受檢"
+  },
+  {
+   "id": "testkit-importable-from-production",
+   "stack": "go",
+   "file": "backend/internal/arch/testkits.go",
+   "old": "return strings.HasSuffix(filename, \"_test.go\") || strings.HasPrefix(filename, testKitDir)",
+   "new": "return true || strings.HasPrefix(filename, testKitDir)",
+   "test": "internal/arch ^TestTestKitsAreImportedOnlyByTests$",
+   "why": "正式程式可以 import 測試工具"
+  }
+ ]
+}

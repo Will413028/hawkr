@@ -128,6 +128,10 @@ func CheckTestKits(kits map[string]TestKit, found map[string]TestKitUsage, deps 
 	return problems
 }
 
+func mayImportTestKits(filename string) bool {
+	return strings.HasSuffix(filename, "_test.go") || strings.HasPrefix(filename, testKitDir) || strings.HasPrefix(filename, httpTestKitDir+"/")
+}
+
 func TestKitImportProblems(filename string, src []byte, kits map[string]TestKit) ([]string, error) {
 	f, err := parser.ParseFile(token.NewFileSet(), filename, src, parser.ImportsOnly)
 	if err != nil {
@@ -141,6 +145,10 @@ func TestKitImportProblems(filename string, src []byte, kits map[string]TestKit)
 		}
 		dir, ok := strings.CutPrefix(path, ModulePath+"/")
 		if !ok {
+			continue
+		}
+		if strings.HasPrefix(path, testKitPath) && !mayImportTestKits(filename) {
+			problems = append(problems, fmt.Sprintf("%s：%s 只有測試可以 import", filename, dir))
 			continue
 		}
 		served := kits[dir].Serves

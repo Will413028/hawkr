@@ -22,9 +22,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
-	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -82,8 +80,8 @@ func setup(t *testing.T) *fixture {
 		sellerfixture.IdentityMigration(),
 		sellerfixture.MediaMigration(),
 		migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
-		migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
-		migrate.Module{Name: "ordering", Dir: ordering.Migrations()},
+		moderationfixture.CatalogMigration(),
+		moderationfixture.OrderingMigration(),
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()}, sellerfixture.PaymentMigration(),
 		migrate.Module{Name: "social", Dir: social.Migrations()},

@@ -22,8 +22,8 @@
    "id": "testkit-load-without-tag",
    "stack": "go",
    "file": "backend/internal/arch/testentries.go",
-   "old": "\"go\", \"list\", \"-tags\", integrationTag, ",
-   "new": "\"go\", \"list\", \"-tags\", \"\", ",
+   "old": "\"-tags\", integrationTag, \"-export\"",
+   "new": "\"-tags\", \"\", \"-export\"",
    "test": "internal/arch ^TestTestKitsCannotBuildModulesFromInterfaces$",
    "why": "測試工具套件只看沒有標籤的檔"
   },

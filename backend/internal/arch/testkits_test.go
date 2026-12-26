@@ -116,6 +116,28 @@ func TestServingTestKitIsImportedOnlyByTheServedModuleTests(t *testing.T) {
 	}
 }
 
+func TestTestKitsAreImportedOnlyByTests(t *testing.T) {
+	t.Parallel()
+	kits := map[string]TestKit{"internal/testkit/anyfixture": {}}
+	src := []byte("package p\n\nimport _ \"" + ModulePath + "/internal/testkit/anyfixture\"\n")
+	for name, want := range map[string]int{
+		"internal/modules/a/a_test.go":            0,
+		"internal/testkit/other/kit.go":           0,
+		"internal/httpapi/httpapitest/modules.go": 0,
+		"internal/modules/a/a.go":                 1,
+		"internal/app/app.go":                     1,
+		"cmd/hawkr/main.go":                       1,
+	} {
+		problems, err := TestKitImportProblems(name, src, kits)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(problems) != want {
+			t.Errorf("%s：%d 個問題，預期 %d：%q", name, len(problems), want, problems)
+		}
+	}
+}
+
 type checkedImporter struct {
 	checked map[string]*types.Package
 	std     types.Importer

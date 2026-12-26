@@ -35,44 +35,44 @@
 **模組的定義**：一組業務規則（不變量）與這些規則所管資料的唯一擁有者。
 
 - 位置：`backend/internal/modules/<名稱>/`。
-- 公開：`<名稱>.go`（對外方法與型別）、`events.go`（發出的事件）、`ports.go`（需要上層實作的介面）。
+- 公開：`<名稱>.go`（對外方法與型別）、`events.go`（發出的事件）。
 - 隱藏：`internal/` 底下的實作依子領域分包（`docs/adr/2026-09-27-module-internal-structure.md`），其他模組 import 不到。
 - 擁有：一個 Postgres schema，只有它能寫入。
 - **模組 `AGENTS.md`（2026-10-28、2026-10-31 定案）**：只放改程式前必知的固定七節與不變量摘要（6,000 bytes 上限，由 `.agentfile-lint.toml` 與 CI 守住）；行為規格的唯一來源在 `backend/docs/modules/<模組>.md`（詳見 `docs/adr/2026-10-31-agents-md-layering-consolidated.md`）。
 
-**現行模組與依賴**（機械檢查的唯一來源是 `backend/internal/arch/modules.go`；`platform` 不是模組，可被依賴但不得依賴任何模組；`(http)` 可依賴全部模組）：
+**現行模組**（依賴表只在 `backend/internal/arch/modules.go`，這裡不另抄；`platform` 不是模組，可被依賴但不得依賴任何模組；`(http)` 可依賴全部模組）：
 
-| 模組 | 內容與邊界 | 可依賴 |
-|---|---|---|
-| `preservation` | 跨模組證據保存登記（hold registry） | — |
-| `contentmatch` | 內容下架指紋庫與重刊比對待審 | — |
-| `identity` | 帳號、登入、opaque session、後台角色 | — |
-| `media` | 資產儲存與生命週期（不認識業務） | — |
-| `payment` | 收款帳戶、付款、退款、撥款（Stripe Connect + port；webhook inbox 在 `internal/platform/inbox`） | — |
-| `buyer` | 買家資料、追蹤、收藏、封鎖、補貨訂閱 | `identity`, `media` |
-| `seller` | 賣家入駐、KYC、治理、停權、運費設定、報價函式（不含推薦排行） | `identity`, `media`, `payment` |
-| `content` | 首頁內容、banner、App 版本門檻 | `media`, `social`, `catalog` |
-| `catalog` | 商品、規格 SKU、庫存、平台分類（無配送方式／運費） | `seller`, `buyer`, `media` |
-| `cart` | 購物車 | `catalog`, `buyer`, `seller` |
-| `coupon` | 優惠券錢包與鎖定核銷 | `identity`, `buyer`, `seller` |
-| `ordering` | 訂單、結帳與賣家自寄出貨記錄／狀態機 | `cart`, `coupon`, `catalog`, `payment`, `buyer`, `seller`, `identity`, `media` |
-| `review` | 訂單商品評價 | `ordering`, `catalog`, `buyer`, `seller`, `media` |
-| `im` | 即時聊天 | `ordering`, `buyer`, `seller`, `media` |
-| `crm` | 賣家顧客標籤與會員投射 | `buyer`, `seller`, `ordering` |
-| `social` | 店家貼文、留言、討論區 | `buyer`, `seller`, `media` |
-| `discovery` | 推薦賣家排行 | `ordering`, `catalog`, `buyer`, `seller`, `review` |
-| `delegation` | 代行授權、session、稽核與編排（獨立模組，不拆在 identity） | `identity`, `seller`, `ordering`, `catalog`, `social`, `media` |
-| `accountdeletion` | 刪除帳號申請與清理流程 | `identity`, `buyer`, `seller` |
-| `accountsuspension` | 帳號層停權單一入口 | `identity`, `seller` |
-| `moderation` | 內容檢舉、案件、處置下架 | `social`, `seller`, `buyer`, `accountsuspension`, `media`, `review`, `im` |
-| `reviewqueue` | 後台審閱佇列（聚合 `seller`/`payment`/`moderation`/`contentmatch` `pub_*`） | `seller`, `payment`, `moderation`（加 `PlatformPubDependencies: contentmatch`） |
-| `procurement` | AI 採購（RFQ 與賣家報價；不含已刪的站外供應商入口） | `ordering`, `catalog`, `buyer`, `seller`, `media` |
-| `assistant` | AI 買家助理 | `ordering`, `catalog`, `buyer` |
-| `imageai` | AI 修圖、配額與風格管理 | `seller`, `media` |
-| `notification` | 站內／email／推播通知（顯式訂閱發布方事件） | `identity`, `buyer`, `seller`, `review`, `im`, `social`, `procurement`, `delegation`, `payment`, `accountsuspension`, `moderation`, `coupon`, `ordering` |
+| 模組 | 內容與邊界 |
+|---|---|
+| `preservation` | 跨模組證據保存登記（hold registry） |
+| `contentmatch` | 內容下架指紋庫與重刊比對待審 |
+| `identity` | 帳號、登入、opaque session、後台角色 |
+| `media` | 資產儲存與生命週期（不認識業務） |
+| `payment` | 收款帳戶、付款、退款、撥款（Stripe Connect + port；webhook inbox 在 `internal/platform/inbox`） |
+| `buyer` | 買家資料、追蹤、收藏、封鎖、補貨訂閱 |
+| `seller` | 賣家入駐、KYC、治理、停權、運費設定、報價函式（不含推薦排行） |
+| `content` | 首頁內容、banner、App 版本門檻 |
+| `catalog` | 商品、規格 SKU、庫存、平台分類（無配送方式／運費） |
+| `cart` | 購物車 |
+| `coupon` | 優惠券錢包與鎖定核銷 |
+| `ordering` | 訂單、結帳與賣家自寄出貨記錄／狀態機 |
+| `review` | 訂單商品評價 |
+| `im` | 即時聊天 |
+| `crm` | 賣家顧客標籤與分類 |
+| `social` | 店家貼文、留言、討論區 |
+| `discovery` | 推薦賣家排行 |
+| `delegation` | 代行授權、session、稽核與編排（獨立模組，不拆在 identity） |
+| `offboarding` | 帳號與店家退場流程（取代 `accountdeletion`） |
+| `accountsuspension` | 帳號層停權單一入口 |
+| `moderation` | 內容檢舉、案件、處置下架 |
+| `reviewqueue` | 後台審閱佇列（聚合 `seller`/`payment`/`moderation`/`contentmatch` `pub_*`） |
+| `procurement` | AI 採購（RFQ 與賣家報價；不含已刪的站外供應商入口） |
+| `assistant` | AI 買家助理 |
+| `imageai` | AI 修圖、配額與風格管理 |
+| `notification` | 站內／email／推播通知（顯式訂閱發布方事件） |
 
 - **已裁切或合併而不建的模組**：`pricebook`（`2026-10-27-general-ecommerce-scope-cut.md` D1 刪除）、`productimport`（同 ADR 2026-11-15 修訂刪除）、`fulfillment`（`2026-11-15-fulfillment-seller-managed-shipping.md` 修訂：運費設定歸 `seller`、出貨記錄歸 `ordering`）、`agent`（`2026-11-19-ai-service-monolith-scope.md` 拆為 `procurement`、`assistant`、`imageai` 且刪供應商入口）；定期配送設計書 67 已刪除；`invoice` 退場、`aftersales` 併入 `ordering`（`2026-12-16-invoice-retirement-and-aftersales-in-ordering.md`）、`finance` 隨物流財務刪除。
-- **反方向需要三選一**：(1) 單純顯示組裝移到 `httpapi`；(2) 下層通知上層改用同 tx 事件（D4）；(3) 下層需要上層前置檢查改用 port（目前已知僅剩 `accountdeletion` 定義、由 `ordering` 實作的「無未結訂單」檢查；原 seller 貼文前置檢查已於 2026-10-03 刪除）。
+- **反方向的需要**：(1) 單純顯示組裝移到 `httpapi`；(2) 下層通知上層用同 tx 事件（D4）；(3) 下層需要上層的事實時，由呼叫端先查好帶入，或把流程移到上層發起。不用介面往上呼叫（`docs/adr/2026-12-26-module-dependencies-as-concrete-types.md`）。
 
 ## D3 單一 database、每模組一個 schema、禁止跨 schema SQL
 

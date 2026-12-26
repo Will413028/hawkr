@@ -25,7 +25,7 @@
 
 每條的全文與例外見同一份規範 §2，編號相同。
 
-1. 模組只能 import 依賴表允許的其他模組，而且只能 import 對方的根套件。依賴表在 `internal/arch/modules.go`；改它等於改架構，先說明理由、更新 ADR 或計畫。
+1. 模組（含測試）只能 import 依賴表允許的模組的根套件；對外參數只收具體型別。依賴表在 `internal/arch/modules.go`；改它等於改架構，先說明理由、更新 ADR 或計畫。
 2. SQL 只碰自己模組的 schema，不建跨 schema FK，表名寫完整。跨模組讀取先問資料是否放錯擁有者，再依序用：對方 API、httpapi 的 keyset composition、擁有者發布的唯讀 `<owner>.pub_*`；讀取模型只在量測觸發後才建。`pub.sql` 只放 `CREATE SCHEMA` 與 `pub_*` 的形狀（`internal/arch/sqlc_test.go`、`TestPubContractsMatchMigrations`）。現有的 `pub_*` 見擁有者的 `AGENTS.md`「發布的讀取介面」。
 3. transaction 由最上層的 use case 用 `db.InTx` 開，需要一致快照的唯讀讀取用 `db.InReadSnapshot`（不能開在 `InTx` 內）；repository 一律用 `db.Conn(ctx)`。`InTx` 會重跑。會被別的模組呼叫的方法不用 `InReadSnapshot`，撞唯一鍵後不在同 transaction 繼續下 SQL。
 4. 下層通知上層、而且需要原子性時用 `events.Publish`（transaction 內）；同 transaction 的訂閱者只做原子狀態變更（含複製擁有者的事實進自己的表）、`Enqueue` job／寫 inbox 或送 `pg_notify`，其餘用 `jobs.Enqueue`。跨模組 transaction 每次鎖列都由下往上，全域順序依 `internal/platform/lockorder`（`Modules`；identity 帳號列最先；上層模組依 `modules.go` 依賴表由下往上；delegation 在 moderation 與 accountsuspension 之後；編排者（accountsuspension、offboarding）在其會鎖的模組之後；notification 寫通知列之後，`preservation` 只寫共享 hold 列、不鎖其他模組列，作為全域最後一鎖），由測試檢查器強制、無豁免；同層多列依 ID 升序。模組內順序見 `backend/docs/modules/`（seller §18、social §6）。
