@@ -171,7 +171,7 @@ func inputTypes(pkg *types.Package) map[types.Object]bool {
 }
 
 func ExposedModules(pkg *types.Package) []string {
-	w := exposedWalk{kit: pkg.Path(), seen: map[types.Type]bool{}, given: map[types.Type]bool{}, found: map[string]bool{}}
+	w := exposedWalk{seen: map[types.Type]bool{}, given: map[types.Type]bool{}, found: map[string]bool{}}
 	inputs := inputTypes(pkg)
 	for _, name := range pkg.Scope().Names() {
 		obj := pkg.Scope().Lookup(name)
@@ -195,7 +195,6 @@ func ExposedModules(pkg *types.Package) []string {
 }
 
 type exposedWalk struct {
-	kit   string
 	seen  map[types.Type]bool
 	given map[types.Type]bool
 	found map[string]bool
@@ -238,7 +237,7 @@ func (w *exposedWalk) callback(t types.Type) {
 		}
 	case *types.Named:
 		_, function := t.Underlying().(*types.Signature)
-		if function || (t.Obj().Pkg() != nil && t.Obj().Pkg().Path() == w.kit) {
+		if function || (t.Obj().Pkg() != nil && strings.HasPrefix(t.Obj().Pkg().Path(), testKitPath)) {
 			w.callback(t.Underlying())
 		}
 	}
@@ -263,7 +262,7 @@ func (w *exposedWalk) walk(t types.Type) {
 			w.found[m] = true
 			return
 		}
-		if path != w.kit {
+		if !strings.HasPrefix(path, testKitPath) {
 			return
 		}
 		for method := range t.Methods() {

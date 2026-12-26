@@ -195,6 +195,10 @@ var Variable *variable.Module
 	if got := ExposedModules(kit); !slices.Equal(got, want) {
 		t.Fatalf("got %q，預期 %q", got, want)
 	}
+	outer := check(testKitPath+"o", "package o\n\nimport \""+testKitPath+"k\"\n\ntype Modules struct{ Kit k.Kit }\n")
+	if got := ExposedModules(outer); !slices.Equal(got, []string{"asked", "field", "method"}) {
+		t.Fatalf("另一個測試工具的型別帶出的模組：%q", got)
+	}
 	erased := check(testKitPath+"e", "package e\n\nfunc Anything() any { return nil }\n")
 	if got := ExposedModules(erased); !slices.Equal(got, []string{hiddenType}) {
 		t.Fatalf("any 會藏住模組：%q", got)
