@@ -74,10 +74,10 @@
   },
   {
    "id": "new-without-events-does-not-fail",
-   "stack": "go-integration",
+   "stack": "go",
    "file": "backend/internal/modules/delegation/delegation.go",
-   "old": "\tif d.Events == nil {\n\t\tpanic(\"delegation: missing dependency Events\")",
-   "new": "\tif false {\n\t\tpanic(\"delegation: missing dependency Events\")",
+   "old": "delegation.New\", map[string]bool{\"DB\": d.DB == nil, \"Events\": d.Events == nil,",
+   "new": "delegation.New\", map[string]bool{\"DB\": d.DB == nil, \"Events\": false,",
    "test": "internal/modules/delegation ^TestNewFailsAtConstructionWithoutEventsOrIDs$",
    "why": "New accepts a missing event bus and only fails when a session ends"
   },

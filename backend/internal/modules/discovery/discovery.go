@@ -74,12 +74,6 @@ func portsOf(d Deps) ports {
 }
 
 func newModule(d ports) *Module {
-	if d.DB == nil || d.Orders == nil || d.Products == nil || d.Reviews == nil || d.Stores == nil || d.Collections == nil || d.Audit == nil {
-		panic("discovery: missing dependency")
-	}
-	if d.Now == nil {
-		panic("discovery: Now is required")
-	}
 	return &Module{
 		ranking: ranking.New(ranking.Deps{
 			DB: d.DB, Orders: d.Orders, Products: d.Products, Reviews: d.Reviews, Stores: d.Stores, Now: d.Now, Logger: d.Logger,

@@ -91,20 +91,6 @@ func portsOf(d Deps) ports {
 }
 
 func newModule(d ports) *Module {
-	switch {
-	case d.DB == nil:
-		panic("cart: missing dependency DB")
-	case d.Catalog == nil:
-		panic("cart: missing dependency Catalog")
-	case d.Stores == nil:
-		panic("cart: missing dependency Stores")
-	case d.Buyers == nil:
-		panic("cart: missing dependency Buyers")
-	case d.Jobs == nil:
-		panic("cart: missing dependency Jobs")
-	case d.Now == nil:
-		panic("cart: missing dependency Now")
-	}
 	return &Module{line: line.New(line.Deps{DB: d.DB, Catalog: d.Catalog, Stores: d.Stores, Buyers: d.Buyers, BuyerAccounts: d.BuyerAccounts, Jobs: d.Jobs, Now: d.Now})}
 }
 

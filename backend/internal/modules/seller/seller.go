@@ -144,12 +144,6 @@ func portsOf(d Deps) ports {
 }
 
 func newModule(d ports) *Module {
-	if d.DB == nil || d.Events == nil || d.Jobs == nil || d.Identity == nil || d.Media == nil || d.KYCMAC == nil || d.ProductStores == nil || d.Registry == nil || d.Payment == nil {
-		panic("seller: missing dependency")
-	}
-	if d.Now == nil {
-		panic("seller: Now is required")
-	}
 	if d.Audit == nil {
 		d.Audit = adminaudit.New(d.DB, d.Now)
 	}

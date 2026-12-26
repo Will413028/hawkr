@@ -64,7 +64,7 @@ func newModule(d *db.DB, bus *events.Bus, now func() time.Time, configure ...fun
 		bus = events.NewBus()
 	}
 	queue := jobs.NewDiscard()
-	identityModule := NewIdentity(d, bus, nil, now, discardLogger())
+	identityModule := NewIdentity(d, bus, queue, now, discardLogger())
 	media, err := NewMedia(d, queue, NewMemoryStore(), now, discardLogger())
 	if err != nil {
 		return nil, err

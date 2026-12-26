@@ -357,45 +357,6 @@ func portsOf(d Deps) ports {
 }
 
 func newModule(d ports) *Module {
-	if d.DB == nil {
-		panic("ordering: missing dependency DB")
-	}
-	if d.Jobs == nil {
-		panic("ordering: missing dependency Jobs")
-	}
-	if d.Calendar == nil {
-		panic("ordering: missing dependency Calendar")
-	}
-	if d.Buyers == nil {
-		panic("ordering: missing dependency Buyers")
-	}
-	if d.Stores == nil {
-		panic("ordering: missing dependency Stores")
-	}
-	if d.Catalog == nil {
-		panic("ordering: missing dependency Catalog")
-	}
-	if d.Cart == nil {
-		panic("ordering: missing dependency Cart")
-	}
-	if d.Coupon == nil {
-		panic("ordering: missing dependency Coupon")
-	}
-	if d.Payments == nil {
-		panic("ordering: missing dependency Payments")
-	}
-	if d.Media == nil {
-		panic("ordering: missing dependency Media")
-	}
-	if d.Events == nil {
-		panic("ordering: missing dependency Events")
-	}
-	if d.NewID == nil {
-		panic("ordering: missing dependency NewID")
-	}
-	if d.Now == nil {
-		panic("ordering: missing dependency Now")
-	}
 	if d.Logger == nil {
 		d.Logger = slog.Default()
 	}

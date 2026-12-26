@@ -37,12 +37,6 @@ func New(d Deps) *Module {
 }
 
 func newModule(d ports) *Module {
-	if d.DB == nil || d.Identity == nil || d.Buyer == nil || d.Seller == nil || d.Orders == nil || d.Ordering == nil || d.Events == nil || d.Jobs == nil {
-		panic("offboarding: missing dependency")
-	}
-	if d.Now == nil {
-		panic("offboarding: Now is required")
-	}
 	if d.NewID == nil {
 		d.NewID = uuid.NewV7
 	}

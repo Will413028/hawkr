@@ -129,9 +129,6 @@ func New(d Deps) *Module {
 }
 
 func newModule(d ports) *Module {
-	if d.DB == nil || d.Jobs == nil || d.Events == nil || d.Social == nil || d.Review == nil || d.IM == nil || d.Seller == nil || d.Buyer == nil || d.Suspension == nil || d.NewID == nil || d.Now == nil {
-		panic("moderation: missing dependency")
-	}
 	ret := newRetention(retentionPorts{DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Parties: d.Parties, Now: d.Now, Logger: d.Logger})
 	return &Module{
 		d:         d,

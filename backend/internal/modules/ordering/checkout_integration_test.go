@@ -115,7 +115,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 		defer f.mu.Unlock()
 		return f.now
 	}
-	accounts := sellerfixture.NewIdentity(d, bus, nil, clock, logger)
+	accounts := sellerfixture.NewIdentity(d, bus, jobs.NewDiscard(), clock, logger)
 	buyers := buyer.New(buyer.Deps{Media: &media.Module{}, SKUs: partyfixture.SKUs{}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: logger})
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	med := mediatest.NewFake()

@@ -105,18 +105,6 @@ func New(d Deps) *Module {
 }
 
 func newModule(d ports) *Module {
-	if d.Seller == nil {
-		panic("delegation: missing dependency Seller")
-	}
-	if d.Social == nil {
-		panic("delegation: missing dependency Social")
-	}
-	if d.Events == nil {
-		panic("delegation: missing dependency Events")
-	}
-	if d.NewID == nil {
-		panic("delegation: missing dependency NewID")
-	}
 	storeState := storeStateOf(d.Seller)
 	s := session.New(session.Deps{
 		DB: d.DB, Events: d.Events, NewID: d.NewID, Identity: d.Identity, RoleAllows: d.Identity.AdminAllowsNow, StoreState: storeState,
