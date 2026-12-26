@@ -516,6 +516,17 @@ func (q *Queries) CurrentStoreClosures(ctx context.Context, storeIds []int64) ([
 	return items, nil
 }
 
+const currentStoreExists = `-- name: CurrentStoreExists :one
+SELECT EXISTS (SELECT 1 FROM seller.stores WHERE store_id = $1 AND status <> 'CLOSED')
+`
+
+func (q *Queries) CurrentStoreExists(ctx context.Context, storeID int64) (bool, error) {
+	row := q.db.QueryRow(ctx, currentStoreExists, storeID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const deleteClosingReason = `-- name: DeleteClosingReason :exec
 DELETE FROM seller.store_closing_reasons
 WHERE store_id = $1 AND kind = $2 AND source_id = $3
@@ -981,6 +992,49 @@ type OpenStoreClosureParams struct {
 func (q *Queries) OpenStoreClosure(ctx context.Context, arg OpenStoreClosureParams) error {
 	_, err := q.db.Exec(ctx, openStoreClosure, arg.StoreID, arg.Now)
 	return err
+}
+
+const openStoresByTaxIDs = `-- name: OpenStoresByTaxIDs :many
+SELECT DISTINCT ON (k.tax_id, s.store_id)
+       k.tax_id::text AS tax_id, s.store_id, s.store_name, k.company_name, k.status AS kyc_status
+FROM seller.kyc_applications k
+JOIN seller.stores s ON s.store_id = k.store_id AND s.status <> 'CLOSED'
+WHERE k.tax_id = ANY($1::text[])
+ORDER BY k.tax_id, s.store_id, k.created_at DESC
+`
+
+type OpenStoresByTaxIDsRow struct {
+	TaxID       string
+	StoreID     int64
+	StoreName   *string
+	CompanyName *string
+	KycStatus   string
+}
+
+func (q *Queries) OpenStoresByTaxIDs(ctx context.Context, taxIds []string) ([]OpenStoresByTaxIDsRow, error) {
+	rows, err := q.db.Query(ctx, openStoresByTaxIDs, taxIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OpenStoresByTaxIDsRow{}
+	for rows.Next() {
+		var i OpenStoresByTaxIDsRow
+		if err := rows.Scan(
+			&i.TaxID,
+			&i.StoreID,
+			&i.StoreName,
+			&i.CompanyName,
+			&i.KycStatus,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const reopenStore = `-- name: ReopenStore :one

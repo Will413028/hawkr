@@ -1,10 +1,56 @@
-package seller
+package prospect
 
 import (
 	"context"
+	"embed"
+	"io/fs"
+	"time"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/lead"
+	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
+
+//go:embed db/migrations/*.sql db/migrations/atlas.sum
+var migrationFiles embed.FS
+
+func Migrations() fs.FS {
+	sub, err := fs.Sub(migrationFiles, "db/migrations")
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}
+
+type Deps struct {
+	DB     *db.DB
+	Stores *seller.Module
+	Media  *media.Module
+	Now    func() time.Time
+}
+
+type ports struct {
+	DB     *db.DB
+	Stores lead.Stores
+	Media  model.Media
+	Now    func() time.Time
+}
+
+type Module struct {
+	lead *lead.Service
+}
+
+func New(d Deps) *Module {
+	required.Deps("prospect.New", map[string]bool{"DB": d.DB == nil, "Stores": d.Stores == nil, "Media": d.Media == nil, "Now": d.Now == nil})
+	return newModule(ports{DB: d.DB, Stores: d.Stores, Media: d.Media, Now: d.Now})
+}
+
+func newModule(p ports) *Module {
+	return &Module{lead: lead.New(lead.Deps{DB: p.DB, Stores: p.Stores, Media: p.Media, Now: p.Now})}
+}
 
 type ProspectStatus = model.ProspectStatus
 
@@ -47,12 +93,6 @@ type TaxIDMatchCursor = model.TaxIDMatchCursor
 type TaxIDMatch = model.TaxIDMatch
 
 type TaxIDMatchPage = model.TaxIDMatchPage
-
-type ProspectSearchInput = model.ProspectSearchInput
-
-type ProspectSearchHit = model.ProspectSearchHit
-
-type ProspectContact = model.ProspectContact
 
 type ArchiveProspectInput = model.ArchiveProspectInput
 
@@ -129,57 +169,49 @@ func OutreachStatusValues() []OutreachStatus { return model.OutreachStatusValues
 func ContactKindValues() []ContactKind { return model.ContactKindValues() }
 
 func (m *Module) CreateProspect(ctx context.Context, in CreateProspectInput) (Prospect, error) {
-	return m.prospect.Create(ctx, in)
+	return m.lead.Create(ctx, in)
 }
 
 func (m *Module) PreviewProspect(ctx context.Context, in ProspectPreviewInput) ([]ProspectMatch, error) {
-	return m.prospect.Preview(ctx, in)
+	return m.lead.Preview(ctx, in)
 }
 
 func (m *Module) Prospect(ctx context.Context, id int64) (Prospect, error) {
-	return m.prospect.Get(ctx, id)
+	return m.lead.Get(ctx, id)
 }
 
 func (m *Module) Prospects(ctx context.Context, in ProspectListInput) (ProspectPage, error) {
-	return m.prospect.List(ctx, in)
+	return m.lead.List(ctx, in)
 }
 
 func (m *Module) UpdateProspect(ctx context.Context, in UpdateProspectInput) (Prospect, error) {
-	return m.prospect.Update(ctx, in)
+	return m.lead.Update(ctx, in)
 }
 
 func (m *Module) ArchiveProspect(ctx context.Context, in ArchiveProspectInput) (Prospect, error) {
-	return m.prospect.Archive(ctx, in)
+	return m.lead.Archive(ctx, in)
 }
 
 func (m *Module) RestoreProspect(ctx context.Context, in RestoreProspectInput) (Prospect, error) {
-	return m.prospect.Restore(ctx, in)
+	return m.lead.Restore(ctx, in)
 }
 
 func (m *Module) MarkProspectsDistinct(ctx context.Context, in MarkProspectsDistinctInput) error {
-	return m.prospect.MarkDistinct(ctx, in)
+	return m.lead.MarkDistinct(ctx, in)
 }
 
 func (m *Module) MergeProspects(ctx context.Context, in MergeProspectsInput) (Prospect, error) {
-	return m.prospect.Merge(ctx, in)
+	return m.lead.Merge(ctx, in)
 }
 
 func (m *Module) ConvertProspect(ctx context.Context, in ConvertProspectInput) (Prospect, error) {
-	return m.prospect.Convert(ctx, in)
+	return m.lead.Convert(ctx, in)
 }
 
 func (m *Module) DuplicateProspects(ctx context.Context, pageSize int32, after *DuplicateCursor) (DuplicatePage, error) {
-	return m.prospect.Duplicates(ctx, pageSize, after)
+	return m.lead.Duplicates(ctx, pageSize, after)
 }
 
 func (m *Module) ProspectTaxIDMatches(ctx context.Context, pageSize int32, after *TaxIDMatchCursor) (TaxIDMatchPage, error) {
-	return m.prospect.TaxIDMatches(ctx, pageSize, after)
-}
-
-func (m *Module) SearchProspects(ctx context.Context, in ProspectSearchInput) ([]ProspectSearchHit, error) {
-	return m.prospect.Search(ctx, in)
-}
-
-func (m *Module) ProspectContact(ctx context.Context, id int64) (ProspectContact, error) {
-	return m.prospect.Contact(ctx, id)
+	return m.lead.TaxIDMatches(ctx, pageSize, after)
 }

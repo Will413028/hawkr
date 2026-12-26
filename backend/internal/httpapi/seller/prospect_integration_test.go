@@ -159,7 +159,7 @@ func TestProspectCreatePreviewMatchAndConfirmThroughTheWire(t *testing.T) {
 func (f *adminFixture) dbCountProspects(t *testing.T) int64 {
 	t.Helper()
 	var n int64
-	f.scan(t, &n, `SELECT count(*) FROM seller.prospects`)
+	f.scan(t, &n, `SELECT count(*) FROM prospect.prospects`)
 	return n
 }
 
@@ -597,9 +597,9 @@ func TestMarkProspectsDistinctRemovesTheNameOnlyPairFromTheDuplicatesList(t *tes
 		t.Fatalf("重送要成功：%v", err)
 	}
 	var n int64
-	f.scan(t, &n, `SELECT count(*) FROM seller.prospect_distinct_pairs`)
+	f.scan(t, &n, `SELECT count(*) FROM prospect.prospect_distinct_pairs`)
 	var admin int64
-	f.scan(t, &admin, `SELECT confirmed_by_admin_id FROM seller.prospect_distinct_pairs`)
+	f.scan(t, &admin, `SELECT confirmed_by_admin_id FROM prospect.prospect_distinct_pairs`)
 	if n != 1 || admin != f.adminID {
 		t.Fatalf("pairs=%d admin=%d", n, admin)
 	}

@@ -342,7 +342,7 @@
 | 6d 收不回來的款項認列損失 | 不做 | sandbox 實測；開工前設計審查 8 個發現（blocking 3），因為不做而關閉 | Stripe 自己停用的帳戶與正式環境沒有測 | |
 | 7 依賴表等於宣告的依賴 | 完成 | 每段本機檢查全過、各一輪 `/code-review`，發現都已修或記錄；完成時的設計審查 10 個發現（blocking 0），修正分 7-3h 三批；CI（`c4372201b`）的 backend monolith（含 integration）與 mutation 通過 | 沒有實際啟動 serve 或 worker 手動驗證；改版前的本機資料庫裡，未到點的代行排程會停在 PENDING（未上線，重建即可） | `d8c842c94` 到 `c4372201b` |
 | 8 付款建立不再回頭拉資料 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 0 個發現；CI（`5641a246c`）的 backend monolith（含 integration）與 mutation 通過，六個新 mutant 皆 KILLED | 無 | `be0c203dc`、`5641a246c` |
-| 9 搬只靠外鍵連到店家的資料 | 進行中（9a、9c） | 開工設計審查 14 個發現（blocking 0）：13 個改進計畫，1 個列成 D18（已決） | 子步驟的驗收未跑 | |
+| 9 搬只靠外鍵連到店家的資料 | 進行中（9a、9c 程式完成待驗收；9b、9d 未開始） | 開工設計審查 14 個發現（blocking 0）：13 個改進計畫，1 個列成 D18（已決）。9a、9c：單元測試、lint（含 integration tag）0 issues、vet、integration 編譯、新舊 mutant 編譯；`/code-review` 各一輪，共 3 個發現皆已修 | 9a、9c 的 integration 與 mutation 待 CI | 9a `11ae60574`；9c `ce954756d`、`28d87aa66` |
 | 10 關店流程模組 | 併入 6a | | | |
 | 11 `moderation` 合併 | 未開始 | | | |
 | 11b 重複違規內容分級 | 未開始 | | | |

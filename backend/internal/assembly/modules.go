@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/modules/prospect"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -49,6 +50,7 @@ type Modules struct {
 	Delegation            *delegation.Module
 	Idempotency           *idempotency.Store
 	ImageAI               *imageai.Module
+	Prospect              *prospect.Module
 	Notification          *notification.Module
 	Offboarding           *offboarding.Module
 	Discovery             *discovery.Module
@@ -70,6 +72,7 @@ func New(r Resources) *Modules {
 	m.Delegation = delegation.New(delegation.Deps{DB: d, Events: bus, Identity: m.Identity, Seller: seller.NewReader(d, now), Social: m.Social, Jobs: queue, NewID: uuid.NewV7, Now: now, Logger: log})
 	m.Idempotency = idempotency.NewStore(idempotency.Deps{DB: d, Now: now})
 	m.ImageAI = imageai.New(imageai.Deps{DB: d, Now: now, Seller: m.Seller, Images: r.Images, Log: log, MaxConcurrent: r.ImageMaxConcurrent, Media: m.Media, NewID: uuid.NewV7})
+	m.Prospect = prospect.New(prospect.Deps{DB: d, Stores: m.Seller, Media: m.Media, Now: now})
 	m.Notification = notification.New(notification.Deps{
 		DB: d, Identity: m.Identity, Buyer: m.Buyer, Seller: m.Seller, Coupons: m.Coupon, Cases: moderation.NewCaseReader(d), Jobs: queue, Now: now, NewID: uuid.NewV7, Logger: log,
 		Push: r.Push, Mail: r.Mail, PushImagePrefix: r.PushImagePrefix, SuppressionKeys: r.SuppressionKeys, Inbox: m.Inbox, ResendWebhookSecret: r.ResendWebhookSecret,

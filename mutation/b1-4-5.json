@@ -237,19 +237,19 @@
     {
       "id": "prospect-archive-keeps-images",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/prospect/images.go",
+      "file": "backend/internal/modules/prospect/internal/lead/images.go",
       "old": "\treturn s.d.Media.MarkDeleted(ctx, retired)",
       "new": "\treturn nil",
-      "test": "internal/modules/seller ^TestArchiveAndMergeMarkImagesDeleted$",
+      "test": "internal/modules/prospect ^TestArchiveAndMergeMarkImagesDeleted$",
       "why": "封存與合併時業者圖片不標記刪除"
     },
     {
       "id": "prospect-replaced-image-not-deleted",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/prospect/prospect.go",
+      "file": "backend/internal/modules/prospect/internal/lead/prospect.go",
       "old": "if len(retired) > 0 {",
       "new": "if false {",
-      "test": "internal/modules/seller ^TestProspectImagesAreConfirmedWithTheProspectAndUseVersion$",
+      "test": "internal/modules/prospect ^TestProspectImagesAreConfirmedWithTheProspectAndUseVersion$",
       "why": "業者換圖時舊圖不標記刪除"
     },
     {
@@ -327,10 +327,10 @@
     {
       "id": "prospect-image-must-be-public-removed",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/prospect/images.go",
+      "file": "backend/internal/modules/prospect/internal/lead/images.go",
       "old": "items, media.VisibilityPublic)",
       "new": "items, media.VisibilitySecure)",
-      "test": "internal/modules/seller ^TestProspectImagesMustBePublicAssets$",
+      "test": "internal/modules/prospect ^TestProspectImagesMustBePublicAssets$",
       "why": "業者圖片改要機敏可見性：接受機敏資產"
     },
     {

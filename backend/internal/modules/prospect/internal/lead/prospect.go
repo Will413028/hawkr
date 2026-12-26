@@ -1,4 +1,4 @@
-package prospect
+package lead
 
 import (
 	"context"
@@ -12,32 +12,48 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
+const (
+	defaultTaxIDBatch = 500
+)
+
+type Stores interface {
+	CurrentStoreExists(ctx context.Context, storeID int64) (bool, error)
+	TaxIDStores(ctx context.Context, taxIDs []string) ([]seller.TaxIDStore, error)
+}
+
 type Deps struct {
 	DB     *db.DB
-	Events *events.Bus
+	Stores Stores
 	Media  model.Media
 	Now    func() time.Time
 }
 
-type Service struct{ d Deps }
+type Service struct {
+	d          Deps
+	taxIDBatch int32
+}
 
-func New(d Deps) *Service { return &Service{d: d} }
+func New(d Deps) *Service {
+	return &Service{d: d, taxIDBatch: defaultTaxIDBatch}
+}
+
+func (s *Service) SetTaxIDBatch(batch int32) { s.taxIDBatch = batch }
 
 func errVersionConflict() error {
 	return apperr.DeveloperOnly(apperr.KindVersionConflict, "prospect was modified")
 }
 
-func errNotFound() error { return apperr.ForUser(apperr.KindNotFound, text.ProspectNotFound()) }
+func errNotFound() error { return apperr.ForUser(apperr.KindNotFound, text.NotFound()) }
 
 func notFound(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -56,12 +72,12 @@ func uniqueViolation(err error) (string, bool) {
 
 func conflictError(err error) error {
 	if name, ok := uniqueViolation(err); ok && name == "prospects_converted_store" {
-		return apperr.ForUser(apperr.KindAlreadyExists, text.ProspectStoreClaimed())
+		return apperr.ForUser(apperr.KindAlreadyExists, text.StoreClaimed())
 	}
 	return err
 }
 
-func toProspect(row store.SellerProspect) model.Prospect {
+func toProspect(row store.ProspectProspect) model.Prospect {
 	return model.Prospect{
 		ID: row.ProspectID, Version: row.Version, DisplayName: row.DisplayName, VendorType: model.VendorType(row.VendorType),
 		Status: model.ProspectStatus(row.Status), OutreachStatus: model.OutreachStatus(row.OutreachStatus), TaxID: row.TaxID,
@@ -73,7 +89,7 @@ func toProspect(row store.SellerProspect) model.Prospect {
 	}
 }
 
-func toProspects(rows []store.SellerProspect) []model.Prospect {
+func toProspects(rows []store.ProspectProspect) []model.Prospect {
 	out := make([]model.Prospect, len(rows))
 	for i, row := range rows {
 		out[i] = toProspect(row)
@@ -81,7 +97,7 @@ func toProspects(rows []store.SellerProspect) []model.Prospect {
 	return out
 }
 
-func load(ctx context.Context, q *store.Queries, row store.SellerProspect) (model.Prospect, error) {
+func load(ctx context.Context, q *store.Queries, row store.ProspectProspect) (model.Prospect, error) {
 	p := toProspect(row)
 	var err error
 	if p.Contacts, err = loadContacts(ctx, q, row.ProspectID); err != nil {
@@ -289,7 +305,7 @@ func (s *Service) List(ctx context.Context, in model.ProspectListInput) (model.P
 func ptr[T any](v T) *T { return &v }
 
 type updatePlan struct {
-	row               store.SellerProspect
+	row               store.ProspectProspect
 	fields            model.ProspectFields
 	contacts          []model.ContactPoint
 	contactsChanged   bool
@@ -299,9 +315,9 @@ type updatePlan struct {
 	noop              bool
 }
 
-func planUpdate(ctx context.Context, q *store.Queries, row store.SellerProspect, in model.UpdateProspectInput, contacts *[]model.ContactPoint, categories []string) (updatePlan, error) {
+func planUpdate(ctx context.Context, q *store.Queries, row store.ProspectProspect, in model.UpdateProspectInput, contacts *[]model.ContactPoint, categories []string) (updatePlan, error) {
 	if row.Status != string(model.ProspectStatusActive) {
-		return updatePlan{}, apperr.ForUser(apperr.KindFailedPrecondition, text.ProspectUpdateActiveOnly())
+		return updatePlan{}, apperr.ForUser(apperr.KindFailedPrecondition, text.UpdateActiveOnly())
 	}
 	if row.Version != in.ExpectedVersion {
 		return updatePlan{}, errVersionConflict()
@@ -446,13 +462,13 @@ func (s *Service) Update(ctx context.Context, in model.UpdateProspectInput) (mod
 	return out, nil
 }
 
-func lockOne(ctx context.Context, q *store.Queries, id int64) (store.SellerProspect, error) {
+func lockOne(ctx context.Context, q *store.Queries, id int64) (store.ProspectProspect, error) {
 	rows, err := q.LockProspects(ctx, []int64{id})
 	if err != nil {
-		return store.SellerProspect{}, err
+		return store.ProspectProspect{}, err
 	}
 	if len(rows) == 0 {
-		return store.SellerProspect{}, errNotFound()
+		return store.ProspectProspect{}, errNotFound()
 	}
 	return rows[0], nil
 }

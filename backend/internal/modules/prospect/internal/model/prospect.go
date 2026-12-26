@@ -7,9 +7,10 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
-	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
@@ -95,7 +96,7 @@ func contactValueMax(k ContactKind) int {
 
 func NormalizeContacts(in []ContactPoint) ([]ContactPoint, error) {
 	if len(in) > maxContacts {
-		return nil, apperr.ForUser(apperr.KindInvalidInput, text.ProspectContactsTooMany(text.ProspectContactsTooManyArgs{Max: maxContacts})).On("Contacts")
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.ContactsTooMany(text.ContactsTooManyArgs{Max: maxContacts})).On("Contacts")
 	}
 	type key struct {
 		kind  ContactKind
@@ -110,7 +111,7 @@ func NormalizeContacts(in []ContactPoint) ([]ContactPoint, error) {
 		}
 		c.Value = trimtext.Trim(c.Value)
 		if n := utf8.RuneCountInString(c.Value); n == 0 || n > contactValueMax(c.Kind) {
-			return nil, apperr.ForUser(apperr.KindInvalidInput, text.ProspectContactValueLength(text.ProspectContactValueLengthArgs{Max: contactValueMax(c.Kind)})).On(field + ".Value")
+			return nil, apperr.ForUser(apperr.KindInvalidInput, text.ContactValueLength(text.ContactValueLengthArgs{Max: contactValueMax(c.Kind)})).On(field + ".Value")
 		}
 		if at, ok := merged[key{c.Kind, c.Value}]; ok {
 			out[at].Primary = out[at].Primary || c.Primary
@@ -134,7 +135,7 @@ func NormalizeContacts(in []ContactPoint) ([]ContactPoint, error) {
 		case len(at) == 1:
 			out[at[0]].Primary = true
 		case primaries != 1:
-			return nil, apperr.ForUser(apperr.KindInvalidInput, text.ProspectPrimaryContactRequired(text.ProspectPrimaryContactRequiredArgs{Kind: string(kind)})).On("Contacts")
+			return nil, apperr.ForUser(apperr.KindInvalidInput, text.PrimaryContactRequired(text.PrimaryContactRequiredArgs{Kind: string(kind)})).On("Contacts")
 		}
 	}
 	slices.SortFunc(out, compareContacts)
@@ -330,36 +331,12 @@ type TaxIDMatch struct {
 	StoreID     int64
 	StoreName   *string
 	CompanyName *string
-	KYCStatus   KYCStatus
+	KYCStatus   seller.KYCStatus
 }
 
 type TaxIDMatchPage struct {
 	Items []TaxIDMatch
 	Next  *TaxIDMatchCursor
-}
-
-type ProspectSearchInput struct {
-	Category    string
-	Region      string
-	Keywords    string
-	CategoryIDs []string
-	Limit       int32
-}
-
-type ProspectSearchHit struct {
-	Prospect       Prospect
-	Website        *string
-	HitCategory    bool
-	HitRegion      bool
-	HitKeywords    bool
-	HitCategoryIDs bool
-}
-
-type ProspectContact struct {
-	ProspectID  int64
-	DisplayName string
-	Email       *string
-	Status      ProspectStatus
 }
 
 type ArchiveProspectInput struct{ ProspectID, AdminID, ExpectedVersion int64 }
@@ -432,7 +409,7 @@ func MergeProspect(f ProspectFields, in UpdateProspectInput) ProspectFields {
 func NormalizeProspect(f *ProspectFields, manual bool) error {
 	f.DisplayName = trimtext.Trim(f.DisplayName)
 	if n := utf8.RuneCountInString(f.DisplayName); n == 0 || n > 255 {
-		return apperr.ForUser(apperr.KindInvalidInput, text.ProspectNameLength(text.ProspectNameLengthArgs{Max: 255})).On("DisplayName")
+		return apperr.ForUser(apperr.KindInvalidInput, text.NameLength(text.NameLengthArgs{Max: 255})).On("DisplayName")
 	}
 	if !slices.Contains(VendorTypeValues(), f.VendorType) {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "vendor type is invalid").On("VendorType")
@@ -444,7 +421,7 @@ func NormalizeProspect(f *ProspectFields, manual bool) error {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "outreach status is invalid").On("OutreachStatus")
 	}
 	if manual && f.OutreachStatus == OutreachConverted {
-		return apperr.ForUser(apperr.KindInvalidInput, text.ProspectConvertedStatusManual()).On("OutreachStatus")
+		return apperr.ForUser(apperr.KindInvalidInput, text.ConvertedStatusManual()).On("OutreachStatus")
 	}
 	for _, t := range []struct {
 		value *(*string)
@@ -456,14 +433,14 @@ func NormalizeProspect(f *ProspectFields, manual bool) error {
 		{&f.Positioning, prospectTextMax, "Positioning"}, {&f.ResearchSummary, prospectTextMax, "ResearchSummary"},
 	} {
 		if *t.value = textOrNil(*t.value); *t.value != nil && utf8.RuneCountInString(**t.value) > t.limit {
-			return apperr.ForUser(apperr.KindInvalidInput, text.ProspectFieldTooLong(text.ProspectFieldTooLongArgs{Field: t.field, Max: t.limit})).On(t.field)
+			return apperr.ForUser(apperr.KindInvalidInput, text.FieldTooLong(text.FieldTooLongArgs{Field: t.field, Max: t.limit})).On(t.field)
 		}
 	}
 	if f.TaxID = textOrNil(f.TaxID); f.TaxID != nil && !taxIDPattern.MatchString(*f.TaxID) {
-		return apperr.ForUser(apperr.KindInvalidInput, text.ProspectTaxIdInvalid()).On("TaxID")
+		return apperr.ForUser(apperr.KindInvalidInput, text.TaxIdInvalid()).On("TaxID")
 	}
 	if f.PriorityStars < 0 {
-		return apperr.ForUser(apperr.KindInvalidInput, text.ProspectStarsNegative()).On("PriorityStars")
+		return apperr.ForUser(apperr.KindInvalidInput, text.StarsNegative()).On("PriorityStars")
 	}
 	return nil
 }
@@ -487,19 +464,7 @@ func NormalizeCategoryIDs(ids []string) ([]string, error) {
 	slices.Sort(out)
 	out = slices.Compact(out)
 	if len(out) > prospectCategories {
-		return nil, apperr.ForUser(apperr.KindInvalidInput, text.ProspectCategoriesTooMany(text.ProspectCategoriesTooManyArgs{Max: prospectCategories})).On("CategoryIDs")
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.CategoriesTooMany(text.CategoriesTooManyArgs{Max: prospectCategories})).On("CategoryIDs")
 	}
 	return out, nil
-}
-
-type ProspectArchived struct {
-	OccurredAt time.Time
-	EventID    uuid.UUID
-	ProspectID int64
-}
-
-type ProspectMerged struct {
-	OccurredAt                         time.Time
-	EventID                            uuid.UUID
-	SourceProspectID, TargetProspectID int64
 }

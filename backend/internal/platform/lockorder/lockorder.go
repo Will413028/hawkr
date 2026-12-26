@@ -6,6 +6,7 @@ var Modules = []string{
 	"payment",
 	"buyer",
 	"seller",
+	"prospect",
 	"catalog",
 	"cart",
 	"coupon",

@@ -412,16 +412,6 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 			t.Fatalf("粉絲數失敗：%v %v", r, e)
 		}
 	})
-	t.Run("SearchSellerProspects", func(t *testing.T) {
-		p, err := m.CreateProspect(ctx, seller.CreateProspectInput{AdminID: 1, Fields: seller.ProspectFields{DisplayName: "王記農場", VendorType: seller.VendorBusiness, Category: new("蔬果")}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		r, e := s.SearchSellerProspects(ctx, connect.NewRequest(&pb.SearchSellerProspectsRequest{Category: "蔬果"}))
-		if e != nil || len(r.Msg.GetData()) != 1 || r.Msg.GetData()[0].GetProspect().GetId() != sid(p.ID) || r.Msg.GetData()[0].GetProspect().GetVendorType() != "business" || !r.Msg.GetData()[0].GetHitCategory() {
-			t.Fatalf("%v %v", r, e)
-		}
-	})
 	t.Run("ListStoreIDsByAccount", func(t *testing.T) {
 		r, e := s.ListStoreIDsByAccount(ctx, connect.NewRequest(&pb.ListStoreIDsByAccountRequest{AccountId: closedAccount}))
 		if e != nil || !slices.Equal(r.Msg.GetStoreIds(), []int64{closed.StoreID, reopened.StoreID}) {

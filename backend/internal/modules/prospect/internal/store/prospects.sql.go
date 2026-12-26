@@ -13,7 +13,7 @@ import (
 )
 
 const addProspectCategories = `-- name: AddProspectCategories :exec
-INSERT INTO seller.prospect_categories (prospect_id, category_id)
+INSERT INTO prospect.prospect_categories (prospect_id, category_id)
 SELECT $1, unnest($2::text[])
 ON CONFLICT DO NOTHING
 `
@@ -29,7 +29,7 @@ func (q *Queries) AddProspectCategories(ctx context.Context, arg AddProspectCate
 }
 
 const addProspectContacts = `-- name: AddProspectContacts :exec
-INSERT INTO seller.prospect_contacts (prospect_id, kind, value, match_key, is_primary)
+INSERT INTO prospect.prospect_contacts (prospect_id, kind, value, match_key, is_primary)
 SELECT $1::bigint, ($2::text[])[i], ($3::text[])[i],
        NULLIF(($4::text[])[i], ''), ($5::boolean[])[i]
 FROM generate_series(1, cardinality($2::text[])) AS i
@@ -55,7 +55,7 @@ func (q *Queries) AddProspectContacts(ctx context.Context, arg AddProspectContac
 }
 
 const archiveMergedLoser = `-- name: ArchiveMergedLoser :one
-UPDATE seller.prospects
+UPDATE prospect.prospects
 SET status = 'ARCHIVED',
     merged_into = $1,
     tax_id = NULL,
@@ -75,14 +75,14 @@ type ArchiveMergedLoserParams struct {
 	LoserID  int64
 }
 
-func (q *Queries) ArchiveMergedLoser(ctx context.Context, arg ArchiveMergedLoserParams) (SellerProspect, error) {
+func (q *Queries) ArchiveMergedLoser(ctx context.Context, arg ArchiveMergedLoserParams) (ProspectProspect, error) {
 	row := q.db.QueryRow(ctx, archiveMergedLoser,
 		arg.WinnerID,
 		arg.AdminID,
 		arg.Now,
 		arg.LoserID,
 	)
-	var i SellerProspect
+	var i ProspectProspect
 	err := row.Scan(
 		&i.ProspectID,
 		&i.Version,
@@ -117,7 +117,7 @@ func (q *Queries) ArchiveMergedLoser(ctx context.Context, arg ArchiveMergedLoser
 }
 
 const archiveProspect = `-- name: ArchiveProspect :one
-UPDATE seller.prospects
+UPDATE prospect.prospects
 SET status = 'ARCHIVED',
     logo_key = NULL, logo_asset_id = NULL, logo_source_url = NULL,
     cover_key = NULL, cover_asset_id = NULL, cover_source_url = NULL,
@@ -134,9 +134,9 @@ type ArchiveProspectParams struct {
 	ProspectID int64
 }
 
-func (q *Queries) ArchiveProspect(ctx context.Context, arg ArchiveProspectParams) (SellerProspect, error) {
+func (q *Queries) ArchiveProspect(ctx context.Context, arg ArchiveProspectParams) (ProspectProspect, error) {
 	row := q.db.QueryRow(ctx, archiveProspect, arg.AdminID, arg.Now, arg.ProspectID)
-	var i SellerProspect
+	var i ProspectProspect
 	err := row.Scan(
 		&i.ProspectID,
 		&i.Version,
@@ -171,7 +171,7 @@ func (q *Queries) ArchiveProspect(ctx context.Context, arg ArchiveProspectParams
 }
 
 const carryProspectTaxID = `-- name: CarryProspectTaxID :one
-UPDATE seller.prospects
+UPDATE prospect.prospects
 SET tax_id = $1,
     updated_by_admin_id = $2,
     updated_at = $3,
@@ -187,14 +187,14 @@ type CarryProspectTaxIDParams struct {
 	WinnerID int64
 }
 
-func (q *Queries) CarryProspectTaxID(ctx context.Context, arg CarryProspectTaxIDParams) (SellerProspect, error) {
+func (q *Queries) CarryProspectTaxID(ctx context.Context, arg CarryProspectTaxIDParams) (ProspectProspect, error) {
 	row := q.db.QueryRow(ctx, carryProspectTaxID,
 		arg.TaxID,
 		arg.AdminID,
 		arg.Now,
 		arg.WinnerID,
 	)
-	var i SellerProspect
+	var i ProspectProspect
 	err := row.Scan(
 		&i.ProspectID,
 		&i.Version,
@@ -228,8 +228,32 @@ func (q *Queries) CarryProspectTaxID(ctx context.Context, arg CarryProspectTaxID
 	return i, err
 }
 
+const claimedStores = `-- name: ClaimedStores :many
+SELECT converted_store_id::bigint AS store_id FROM prospect.prospects WHERE converted_store_id = ANY($1::bigint[])
+`
+
+func (q *Queries) ClaimedStores(ctx context.Context, storeIds []int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, claimedStores, storeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var store_id int64
+		if err := rows.Scan(&store_id); err != nil {
+			return nil, err
+		}
+		items = append(items, store_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const clearProspectCategories = `-- name: ClearProspectCategories :exec
-DELETE FROM seller.prospect_categories WHERE prospect_id = $1
+DELETE FROM prospect.prospect_categories WHERE prospect_id = $1
 `
 
 func (q *Queries) ClearProspectCategories(ctx context.Context, prospectID int64) error {
@@ -238,7 +262,7 @@ func (q *Queries) ClearProspectCategories(ctx context.Context, prospectID int64)
 }
 
 const clearProspectContacts = `-- name: ClearProspectContacts :exec
-DELETE FROM seller.prospect_contacts WHERE prospect_id = $1
+DELETE FROM prospect.prospect_contacts WHERE prospect_id = $1
 `
 
 func (q *Queries) ClearProspectContacts(ctx context.Context, prospectID int64) error {
@@ -247,7 +271,7 @@ func (q *Queries) ClearProspectContacts(ctx context.Context, prospectID int64) e
 }
 
 const confirmDistinctProspects = `-- name: ConfirmDistinctProspects :exec
-INSERT INTO seller.prospect_distinct_pairs (low_prospect_id, high_prospect_id, confirmed_by_admin_id, confirmed_at)
+INSERT INTO prospect.prospect_distinct_pairs (low_prospect_id, high_prospect_id, confirmed_by_admin_id, confirmed_at)
 SELECT LEAST($1::bigint, o.id), GREATEST($1::bigint, o.id), $2, $3
 FROM unnest($4::bigint[]) AS o (id)
 ON CONFLICT DO NOTHING
@@ -271,7 +295,7 @@ func (q *Queries) ConfirmDistinctProspects(ctx context.Context, arg ConfirmDisti
 }
 
 const convertProspect = `-- name: ConvertProspect :one
-UPDATE seller.prospects
+UPDATE prospect.prospects
 SET status = 'CONVERTED',
     outreach_status = 'CONVERTED',
     converted_store_id = $1,
@@ -290,14 +314,14 @@ type ConvertProspectParams struct {
 	ProspectID int64
 }
 
-func (q *Queries) ConvertProspect(ctx context.Context, arg ConvertProspectParams) (SellerProspect, error) {
+func (q *Queries) ConvertProspect(ctx context.Context, arg ConvertProspectParams) (ProspectProspect, error) {
 	row := q.db.QueryRow(ctx, convertProspect,
 		arg.StoreID,
 		arg.Now,
 		arg.AdminID,
 		arg.ProspectID,
 	)
-	var i SellerProspect
+	var i ProspectProspect
 	err := row.Scan(
 		&i.ProspectID,
 		&i.Version,
@@ -332,8 +356,8 @@ func (q *Queries) ConvertProspect(ctx context.Context, arg ConvertProspectParams
 }
 
 const copyProspectCategories = `-- name: CopyProspectCategories :exec
-INSERT INTO seller.prospect_categories (prospect_id, category_id)
-SELECT $1, c.category_id FROM seller.prospect_categories c WHERE c.prospect_id = $2
+INSERT INTO prospect.prospect_categories (prospect_id, category_id)
+SELECT $1, c.category_id FROM prospect.prospect_categories c WHERE c.prospect_id = $2
 ON CONFLICT DO NOTHING
 `
 
@@ -348,7 +372,7 @@ func (q *Queries) CopyProspectCategories(ctx context.Context, arg CopyProspectCa
 }
 
 const createProspect = `-- name: CreateProspect :one
-INSERT INTO seller.prospects (
+INSERT INTO prospect.prospects (
     display_name, vendor_type, outreach_status, tax_id,
     category, region, product_summary, positioning, research_summary, priority_letter, priority_stars,
     created_by_admin_id, updated_by_admin_id, created_at, updated_at
@@ -378,7 +402,7 @@ type CreateProspectParams struct {
 	Now             time.Time
 }
 
-func (q *Queries) CreateProspect(ctx context.Context, arg CreateProspectParams) (SellerProspect, error) {
+func (q *Queries) CreateProspect(ctx context.Context, arg CreateProspectParams) (ProspectProspect, error) {
 	row := q.db.QueryRow(ctx, createProspect,
 		arg.DisplayName,
 		arg.VendorType,
@@ -394,7 +418,7 @@ func (q *Queries) CreateProspect(ctx context.Context, arg CreateProspectParams) 
 		arg.AdminID,
 		arg.Now,
 	)
-	var i SellerProspect
+	var i ProspectProspect
 	err := row.Scan(
 		&i.ProspectID,
 		&i.Version,
@@ -428,19 +452,8 @@ func (q *Queries) CreateProspect(ctx context.Context, arg CreateProspectParams) 
 	return i, err
 }
 
-const currentStoreExists = `-- name: CurrentStoreExists :one
-SELECT EXISTS (SELECT 1 FROM seller.stores WHERE store_id = $1 AND status <> 'CLOSED')
-`
-
-func (q *Queries) CurrentStoreExists(ctx context.Context, storeID int64) (bool, error) {
-	row := q.db.QueryRow(ctx, currentStoreExists, storeID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const deleteDistinctPairsOf = `-- name: DeleteDistinctPairsOf :exec
-DELETE FROM seller.prospect_distinct_pairs WHERE low_prospect_id = $1 OR high_prospect_id = $1
+DELETE FROM prospect.prospect_distinct_pairs WHERE low_prospect_id = $1 OR high_prospect_id = $1
 `
 
 func (q *Queries) DeleteDistinctPairsOf(ctx context.Context, lowProspectID int64) error {
@@ -451,15 +464,15 @@ func (q *Queries) DeleteDistinctPairsOf(ctx context.Context, lowProspectID int64
 const duplicateProspectPairs = `-- name: DuplicateProspectPairs :many
 WITH reasons AS (
     SELECT a.prospect_id AS left_id, b.prospect_id AS right_id, 'NAME'::text AS reason
-    FROM seller.prospects a
-    JOIN seller.prospects b ON a.prospect_id < b.prospect_id AND lower(a.display_name) = lower(b.display_name)
+    FROM prospect.prospects a
+    JOIN prospect.prospects b ON a.prospect_id < b.prospect_id AND lower(a.display_name) = lower(b.display_name)
     WHERE a.status = 'ACTIVE' AND b.status = 'ACTIVE'
     UNION
     SELECT ca.prospect_id, cb.prospect_id, split_part(ca.match_key, ':', 1)
-    FROM seller.prospect_contacts ca
-    JOIN seller.prospect_contacts cb ON cb.match_key = ca.match_key AND cb.prospect_id > ca.prospect_id
-    JOIN seller.prospects pa ON pa.prospect_id = ca.prospect_id AND pa.status = 'ACTIVE'
-    JOIN seller.prospects pb ON pb.prospect_id = cb.prospect_id AND pb.status = 'ACTIVE'
+    FROM prospect.prospect_contacts ca
+    JOIN prospect.prospect_contacts cb ON cb.match_key = ca.match_key AND cb.prospect_id > ca.prospect_id
+    JOIN prospect.prospects pa ON pa.prospect_id = ca.prospect_id AND pa.status = 'ACTIVE'
+    JOIN prospect.prospects pb ON pb.prospect_id = cb.prospect_id AND pb.status = 'ACTIVE'
     WHERE ca.match_key IS NOT NULL
 ), candidates AS (
     SELECT left_id, right_id, array_agg(reason ORDER BY reason)::text[] AS matched_on
@@ -468,10 +481,10 @@ WITH reasons AS (
 )
 SELECT a.prospect_id, a.version, a.display_name, a.vendor_type, a.status, a.outreach_status, a.live, a.tax_id, a.converted_store_id, a.converted_at, a.merged_into, a.category, a.region, a.product_summary, a.positioning, a.research_summary, a.priority_letter, a.priority_stars, a.logo_key, a.logo_asset_id, a.logo_source_url, a.cover_key, a.cover_asset_id, a.cover_source_url, a.created_by_admin_id, a.updated_by_admin_id, a.created_at, a.updated_at, b.prospect_id, b.version, b.display_name, b.vendor_type, b.status, b.outreach_status, b.live, b.tax_id, b.converted_store_id, b.converted_at, b.merged_into, b.category, b.region, b.product_summary, b.positioning, b.research_summary, b.priority_letter, b.priority_stars, b.logo_key, b.logo_asset_id, b.logo_source_url, b.cover_key, b.cover_asset_id, b.cover_source_url, b.created_by_admin_id, b.updated_by_admin_id, b.created_at, b.updated_at, c.matched_on
 FROM candidates c
-JOIN seller.prospects a ON a.prospect_id = c.left_id
-JOIN seller.prospects b ON b.prospect_id = c.right_id
+JOIN prospect.prospects a ON a.prospect_id = c.left_id
+JOIN prospect.prospects b ON b.prospect_id = c.right_id
 WHERE NOT EXISTS (
-    SELECT 1 FROM seller.prospect_distinct_pairs d WHERE d.low_prospect_id = c.left_id AND d.high_prospect_id = c.right_id)
+    SELECT 1 FROM prospect.prospect_distinct_pairs d WHERE d.low_prospect_id = c.left_id AND d.high_prospect_id = c.right_id)
   AND (
     $1::bigint IS NULL OR
     (c.left_id, c.right_id) > ($1::bigint, $2::bigint)
@@ -487,9 +500,9 @@ type DuplicateProspectPairsParams struct {
 }
 
 type DuplicateProspectPairsRow struct {
-	SellerProspect   SellerProspect
-	SellerProspect_2 SellerProspect
-	MatchedOn        []string
+	ProspectProspect   ProspectProspect
+	ProspectProspect_2 ProspectProspect
+	MatchedOn          []string
 }
 
 func (q *Queries) DuplicateProspectPairs(ctx context.Context, arg DuplicateProspectPairsParams) ([]DuplicateProspectPairsRow, error) {
@@ -502,62 +515,62 @@ func (q *Queries) DuplicateProspectPairs(ctx context.Context, arg DuplicateProsp
 	for rows.Next() {
 		var i DuplicateProspectPairsRow
 		if err := rows.Scan(
-			&i.SellerProspect.ProspectID,
-			&i.SellerProspect.Version,
-			&i.SellerProspect.DisplayName,
-			&i.SellerProspect.VendorType,
-			&i.SellerProspect.Status,
-			&i.SellerProspect.OutreachStatus,
-			&i.SellerProspect.Live,
-			&i.SellerProspect.TaxID,
-			&i.SellerProspect.ConvertedStoreID,
-			&i.SellerProspect.ConvertedAt,
-			&i.SellerProspect.MergedInto,
-			&i.SellerProspect.Category,
-			&i.SellerProspect.Region,
-			&i.SellerProspect.ProductSummary,
-			&i.SellerProspect.Positioning,
-			&i.SellerProspect.ResearchSummary,
-			&i.SellerProspect.PriorityLetter,
-			&i.SellerProspect.PriorityStars,
-			&i.SellerProspect.LogoKey,
-			&i.SellerProspect.LogoAssetID,
-			&i.SellerProspect.LogoSourceUrl,
-			&i.SellerProspect.CoverKey,
-			&i.SellerProspect.CoverAssetID,
-			&i.SellerProspect.CoverSourceUrl,
-			&i.SellerProspect.CreatedByAdminID,
-			&i.SellerProspect.UpdatedByAdminID,
-			&i.SellerProspect.CreatedAt,
-			&i.SellerProspect.UpdatedAt,
-			&i.SellerProspect_2.ProspectID,
-			&i.SellerProspect_2.Version,
-			&i.SellerProspect_2.DisplayName,
-			&i.SellerProspect_2.VendorType,
-			&i.SellerProspect_2.Status,
-			&i.SellerProspect_2.OutreachStatus,
-			&i.SellerProspect_2.Live,
-			&i.SellerProspect_2.TaxID,
-			&i.SellerProspect_2.ConvertedStoreID,
-			&i.SellerProspect_2.ConvertedAt,
-			&i.SellerProspect_2.MergedInto,
-			&i.SellerProspect_2.Category,
-			&i.SellerProspect_2.Region,
-			&i.SellerProspect_2.ProductSummary,
-			&i.SellerProspect_2.Positioning,
-			&i.SellerProspect_2.ResearchSummary,
-			&i.SellerProspect_2.PriorityLetter,
-			&i.SellerProspect_2.PriorityStars,
-			&i.SellerProspect_2.LogoKey,
-			&i.SellerProspect_2.LogoAssetID,
-			&i.SellerProspect_2.LogoSourceUrl,
-			&i.SellerProspect_2.CoverKey,
-			&i.SellerProspect_2.CoverAssetID,
-			&i.SellerProspect_2.CoverSourceUrl,
-			&i.SellerProspect_2.CreatedByAdminID,
-			&i.SellerProspect_2.UpdatedByAdminID,
-			&i.SellerProspect_2.CreatedAt,
-			&i.SellerProspect_2.UpdatedAt,
+			&i.ProspectProspect.ProspectID,
+			&i.ProspectProspect.Version,
+			&i.ProspectProspect.DisplayName,
+			&i.ProspectProspect.VendorType,
+			&i.ProspectProspect.Status,
+			&i.ProspectProspect.OutreachStatus,
+			&i.ProspectProspect.Live,
+			&i.ProspectProspect.TaxID,
+			&i.ProspectProspect.ConvertedStoreID,
+			&i.ProspectProspect.ConvertedAt,
+			&i.ProspectProspect.MergedInto,
+			&i.ProspectProspect.Category,
+			&i.ProspectProspect.Region,
+			&i.ProspectProspect.ProductSummary,
+			&i.ProspectProspect.Positioning,
+			&i.ProspectProspect.ResearchSummary,
+			&i.ProspectProspect.PriorityLetter,
+			&i.ProspectProspect.PriorityStars,
+			&i.ProspectProspect.LogoKey,
+			&i.ProspectProspect.LogoAssetID,
+			&i.ProspectProspect.LogoSourceUrl,
+			&i.ProspectProspect.CoverKey,
+			&i.ProspectProspect.CoverAssetID,
+			&i.ProspectProspect.CoverSourceUrl,
+			&i.ProspectProspect.CreatedByAdminID,
+			&i.ProspectProspect.UpdatedByAdminID,
+			&i.ProspectProspect.CreatedAt,
+			&i.ProspectProspect.UpdatedAt,
+			&i.ProspectProspect_2.ProspectID,
+			&i.ProspectProspect_2.Version,
+			&i.ProspectProspect_2.DisplayName,
+			&i.ProspectProspect_2.VendorType,
+			&i.ProspectProspect_2.Status,
+			&i.ProspectProspect_2.OutreachStatus,
+			&i.ProspectProspect_2.Live,
+			&i.ProspectProspect_2.TaxID,
+			&i.ProspectProspect_2.ConvertedStoreID,
+			&i.ProspectProspect_2.ConvertedAt,
+			&i.ProspectProspect_2.MergedInto,
+			&i.ProspectProspect_2.Category,
+			&i.ProspectProspect_2.Region,
+			&i.ProspectProspect_2.ProductSummary,
+			&i.ProspectProspect_2.Positioning,
+			&i.ProspectProspect_2.ResearchSummary,
+			&i.ProspectProspect_2.PriorityLetter,
+			&i.ProspectProspect_2.PriorityStars,
+			&i.ProspectProspect_2.LogoKey,
+			&i.ProspectProspect_2.LogoAssetID,
+			&i.ProspectProspect_2.LogoSourceUrl,
+			&i.ProspectProspect_2.CoverKey,
+			&i.ProspectProspect_2.CoverAssetID,
+			&i.ProspectProspect_2.CoverSourceUrl,
+			&i.ProspectProspect_2.CreatedByAdminID,
+			&i.ProspectProspect_2.UpdatedByAdminID,
+			&i.ProspectProspect_2.CreatedAt,
+			&i.ProspectProspect_2.UpdatedAt,
 			&i.MatchedOn,
 		); err != nil {
 			return nil, err
@@ -571,13 +584,13 @@ func (q *Queries) DuplicateProspectPairs(ctx context.Context, arg DuplicateProsp
 }
 
 const ensureProspectPrimaries = `-- name: EnsureProspectPrimaries :exec
-UPDATE seller.prospect_contacts c
+UPDATE prospect.prospect_contacts c
 SET is_primary = true
 FROM (
     SELECT DISTINCT ON (p.kind) p.kind, p.value
-    FROM seller.prospect_contacts p
+    FROM prospect.prospect_contacts p
     WHERE p.prospect_id = $1
-      AND NOT EXISTS (SELECT 1 FROM seller.prospect_contacts q WHERE q.prospect_id = $1 AND q.kind = p.kind AND q.is_primary)
+      AND NOT EXISTS (SELECT 1 FROM prospect.prospect_contacts q WHERE q.prospect_id = $1 AND q.kind = p.kind AND q.is_primary)
     ORDER BY p.kind, p.value
 ) pick
 WHERE c.prospect_id = $1 AND c.kind = pick.kind AND c.value = pick.value
@@ -590,7 +603,7 @@ func (q *Queries) EnsureProspectPrimaries(ctx context.Context, prospectID int64)
 
 const listProspects = `-- name: ListProspects :many
 SELECT prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at
-FROM seller.prospects
+FROM prospect.prospects
 WHERE (CASE WHEN $1::text IS NULL THEN status = 'ACTIVE' ELSE status = $1::text END)
   AND ($2::text IS NULL OR outreach_status = $2::text)
   AND ($3::text IS NULL OR vendor_type = $3::text)
@@ -621,7 +634,7 @@ type ListProspectsParams struct {
 	PageSize       int32
 }
 
-func (q *Queries) ListProspects(ctx context.Context, arg ListProspectsParams) ([]SellerProspect, error) {
+func (q *Queries) ListProspects(ctx context.Context, arg ListProspectsParams) ([]ProspectProspect, error) {
 	rows, err := q.db.Query(ctx, listProspects,
 		arg.Status,
 		arg.OutreachStatus,
@@ -637,9 +650,9 @@ func (q *Queries) ListProspects(ctx context.Context, arg ListProspectsParams) ([
 		return nil, err
 	}
 	defer rows.Close()
-	items := []SellerProspect{}
+	items := []ProspectProspect{}
 	for rows.Next() {
-		var i SellerProspect
+		var i ProspectProspect
 		if err := rows.Scan(
 			&i.ProspectID,
 			&i.Version,
@@ -681,7 +694,7 @@ func (q *Queries) ListProspects(ctx context.Context, arg ListProspectsParams) ([
 }
 
 const liveProspectByTaxID = `-- name: LiveProspectByTaxID :one
-SELECT prospect_id, status FROM seller.prospects WHERE tax_id = $1 AND live
+SELECT prospect_id, status FROM prospect.prospects WHERE tax_id = $1 AND live
 `
 
 type LiveProspectByTaxIDRow struct {
@@ -697,7 +710,7 @@ func (q *Queries) LiveProspectByTaxID(ctx context.Context, taxID *string) (LiveP
 }
 
 const lockProspectTaxID = `-- name: LockProspectTaxID :exec
-SELECT pg_advisory_xact_lock(hashtextextended('seller.prospect_tax_id:' || $1::text, 0))
+SELECT pg_advisory_xact_lock(hashtextextended('prospect.prospect_tax_id:' || $1::text, 0))
 `
 
 func (q *Queries) LockProspectTaxID(ctx context.Context, taxID string) error {
@@ -706,18 +719,18 @@ func (q *Queries) LockProspectTaxID(ctx context.Context, taxID string) error {
 }
 
 const lockProspects = `-- name: LockProspects :many
-SELECT prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at FROM seller.prospects WHERE prospect_id = ANY($1::bigint[]) ORDER BY prospect_id FOR NO KEY UPDATE
+SELECT prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at FROM prospect.prospects WHERE prospect_id = ANY($1::bigint[]) ORDER BY prospect_id FOR NO KEY UPDATE
 `
 
-func (q *Queries) LockProspects(ctx context.Context, prospectIds []int64) ([]SellerProspect, error) {
+func (q *Queries) LockProspects(ctx context.Context, prospectIds []int64) ([]ProspectProspect, error) {
 	rows, err := q.db.Query(ctx, lockProspects, prospectIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []SellerProspect{}
+	items := []ProspectProspect{}
 	for rows.Next() {
-		var i SellerProspect
+		var i ProspectProspect
 		if err := rows.Scan(
 			&i.ProspectID,
 			&i.Version,
@@ -759,7 +772,7 @@ func (q *Queries) LockProspects(ctx context.Context, prospectIds []int64) ([]Sel
 }
 
 const markDistinctPair = `-- name: MarkDistinctPair :exec
-INSERT INTO seller.prospect_distinct_pairs (low_prospect_id, high_prospect_id, confirmed_by_admin_id, confirmed_at)
+INSERT INTO prospect.prospect_distinct_pairs (low_prospect_id, high_prospect_id, confirmed_by_admin_id, confirmed_at)
 VALUES (LEAST($1::bigint, $2::bigint), GREATEST($1::bigint, $2::bigint), $3, $4)
 ON CONFLICT DO NOTHING
 `
@@ -782,12 +795,12 @@ func (q *Queries) MarkDistinctPair(ctx context.Context, arg MarkDistinctPairPara
 }
 
 const prospectByID = `-- name: ProspectByID :one
-SELECT prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at FROM seller.prospects WHERE prospect_id = $1
+SELECT prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at FROM prospect.prospects WHERE prospect_id = $1
 `
 
-func (q *Queries) ProspectByID(ctx context.Context, prospectID int64) (SellerProspect, error) {
+func (q *Queries) ProspectByID(ctx context.Context, prospectID int64) (ProspectProspect, error) {
 	row := q.db.QueryRow(ctx, prospectByID, prospectID)
-	var i SellerProspect
+	var i ProspectProspect
 	err := row.Scan(
 		&i.ProspectID,
 		&i.Version,
@@ -822,7 +835,7 @@ func (q *Queries) ProspectByID(ctx context.Context, prospectID int64) (SellerPro
 }
 
 const prospectCategories = `-- name: ProspectCategories :many
-SELECT category_id FROM seller.prospect_categories WHERE prospect_id = $1 ORDER BY category_id
+SELECT category_id FROM prospect.prospect_categories WHERE prospect_id = $1 ORDER BY category_id
 `
 
 func (q *Queries) ProspectCategories(ctx context.Context, prospectID int64) ([]string, error) {
@@ -845,35 +858,8 @@ func (q *Queries) ProspectCategories(ctx context.Context, prospectID int64) ([]s
 	return items, nil
 }
 
-const prospectContactForShare = `-- name: ProspectContactForShare :one
-SELECT p.prospect_id, p.display_name, p.status, e.value AS primary_email
-FROM seller.prospects p
-LEFT JOIN seller.prospect_contacts e ON e.prospect_id = p.prospect_id AND e.kind = 'EMAIL' AND e.is_primary
-WHERE p.prospect_id = $1
-FOR SHARE OF p
-`
-
-type ProspectContactForShareRow struct {
-	ProspectID   int64
-	DisplayName  string
-	Status       string
-	PrimaryEmail *string
-}
-
-func (q *Queries) ProspectContactForShare(ctx context.Context, prospectID int64) (ProspectContactForShareRow, error) {
-	row := q.db.QueryRow(ctx, prospectContactForShare, prospectID)
-	var i ProspectContactForShareRow
-	err := row.Scan(
-		&i.ProspectID,
-		&i.DisplayName,
-		&i.Status,
-		&i.PrimaryEmail,
-	)
-	return i, err
-}
-
 const prospectContacts = `-- name: ProspectContacts :many
-SELECT kind, value, is_primary FROM seller.prospect_contacts WHERE prospect_id = $1 ORDER BY kind, is_primary DESC, value
+SELECT kind, value, is_primary FROM prospect.prospect_contacts WHERE prospect_id = $1 ORDER BY kind, is_primary DESC, value
 `
 
 type ProspectContactsRow struct {
@@ -902,75 +888,19 @@ func (q *Queries) ProspectContacts(ctx context.Context, prospectID int64) ([]Pro
 	return items, nil
 }
 
-const prospectTaxIDMatches = `-- name: ProspectTaxIDMatches :many
-SELECT prospect_id, store_id, store_name, company_name, kyc_status FROM (
-    SELECT DISTINCT ON (p.prospect_id, s.store_id)
-           p.prospect_id, s.store_id, s.store_name, k.company_name, k.status AS kyc_status
-    FROM seller.prospects p
-    JOIN seller.kyc_applications k ON k.tax_id = p.tax_id
-    JOIN seller.stores s ON s.store_id = k.store_id AND s.status <> 'CLOSED'
-    WHERE p.tax_id IS NOT NULL AND p.status = 'ACTIVE'
-      AND NOT EXISTS (SELECT 1 FROM seller.prospects claimed WHERE claimed.converted_store_id = s.store_id)
-    ORDER BY p.prospect_id, s.store_id, k.created_at DESC
-) m
-WHERE $1::bigint IS NULL OR (m.prospect_id, m.store_id) > ($1::bigint, $2::bigint)
-ORDER BY m.prospect_id, m.store_id
-LIMIT $3
-`
-
-type ProspectTaxIDMatchesParams struct {
-	AfterProspectID *int64
-	AfterStoreID    *int64
-	PageSize        int32
-}
-
-type ProspectTaxIDMatchesRow struct {
-	ProspectID  int64
-	StoreID     int64
-	StoreName   *string
-	CompanyName *string
-	KycStatus   string
-}
-
-func (q *Queries) ProspectTaxIDMatches(ctx context.Context, arg ProspectTaxIDMatchesParams) ([]ProspectTaxIDMatchesRow, error) {
-	rows, err := q.db.Query(ctx, prospectTaxIDMatches, arg.AfterProspectID, arg.AfterStoreID, arg.PageSize)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ProspectTaxIDMatchesRow{}
-	for rows.Next() {
-		var i ProspectTaxIDMatchesRow
-		if err := rows.Scan(
-			&i.ProspectID,
-			&i.StoreID,
-			&i.StoreName,
-			&i.CompanyName,
-			&i.KycStatus,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const prospectsByIDs = `-- name: ProspectsByIDs :many
-SELECT prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at FROM seller.prospects WHERE prospect_id = ANY($1::bigint[]) ORDER BY prospect_id
+SELECT prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at FROM prospect.prospects WHERE prospect_id = ANY($1::bigint[]) ORDER BY prospect_id
 `
 
-func (q *Queries) ProspectsByIDs(ctx context.Context, prospectIds []int64) ([]SellerProspect, error) {
+func (q *Queries) ProspectsByIDs(ctx context.Context, prospectIds []int64) ([]ProspectProspect, error) {
 	rows, err := q.db.Query(ctx, prospectsByIDs, prospectIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []SellerProspect{}
+	items := []ProspectProspect{}
 	for rows.Next() {
-		var i SellerProspect
+		var i ProspectProspect
 		if err := rows.Scan(
 			&i.ProspectID,
 			&i.Version,
@@ -1012,21 +942,82 @@ func (q *Queries) ProspectsByIDs(ctx context.Context, prospectIds []int64) ([]Se
 }
 
 const prospectsByName = `-- name: ProspectsByName :many
-SELECT prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at FROM seller.prospects
+SELECT prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at FROM prospect.prospects
 WHERE status = 'ACTIVE' AND lower(display_name) = lower($1::text)
 ORDER BY prospect_id
 LIMIT 20
 `
 
-func (q *Queries) ProspectsByName(ctx context.Context, displayName string) ([]SellerProspect, error) {
+func (q *Queries) ProspectsByName(ctx context.Context, displayName string) ([]ProspectProspect, error) {
 	rows, err := q.db.Query(ctx, prospectsByName, displayName)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []SellerProspect{}
+	items := []ProspectProspect{}
 	for rows.Next() {
-		var i SellerProspect
+		var i ProspectProspect
+		if err := rows.Scan(
+			&i.ProspectID,
+			&i.Version,
+			&i.DisplayName,
+			&i.VendorType,
+			&i.Status,
+			&i.OutreachStatus,
+			&i.Live,
+			&i.TaxID,
+			&i.ConvertedStoreID,
+			&i.ConvertedAt,
+			&i.MergedInto,
+			&i.Category,
+			&i.Region,
+			&i.ProductSummary,
+			&i.Positioning,
+			&i.ResearchSummary,
+			&i.PriorityLetter,
+			&i.PriorityStars,
+			&i.LogoKey,
+			&i.LogoAssetID,
+			&i.LogoSourceUrl,
+			&i.CoverKey,
+			&i.CoverAssetID,
+			&i.CoverSourceUrl,
+			&i.CreatedByAdminID,
+			&i.UpdatedByAdminID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const prospectsWithTaxID = `-- name: ProspectsWithTaxID :many
+SELECT prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at FROM prospect.prospects
+WHERE status = 'ACTIVE' AND tax_id IS NOT NULL AND prospect_id >= $1::bigint
+ORDER BY prospect_id
+LIMIT $2
+`
+
+type ProspectsWithTaxIDParams struct {
+	FromID   int64
+	RowLimit int32
+}
+
+func (q *Queries) ProspectsWithTaxID(ctx context.Context, arg ProspectsWithTaxIDParams) ([]ProspectProspect, error) {
+	rows, err := q.db.Query(ctx, prospectsWithTaxID, arg.FromID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProspectProspect{}
+	for rows.Next() {
+		var i ProspectProspect
 		if err := rows.Scan(
 			&i.ProspectID,
 			&i.Version,
@@ -1068,12 +1059,12 @@ func (q *Queries) ProspectsByName(ctx context.Context, displayName string) ([]Se
 }
 
 const repointDistinctPairs = `-- name: RepointDistinctPairs :exec
-INSERT INTO seller.prospect_distinct_pairs (low_prospect_id, high_prospect_id, confirmed_by_admin_id, confirmed_at)
+INSERT INTO prospect.prospect_distinct_pairs (low_prospect_id, high_prospect_id, confirmed_by_admin_id, confirmed_at)
 SELECT LEAST($1::bigint, m.other_id), GREATEST($1::bigint, m.other_id), m.confirmed_by_admin_id, m.confirmed_at
 FROM (
     SELECT CASE WHEN low_prospect_id = $2::bigint THEN high_prospect_id ELSE low_prospect_id END AS other_id,
            confirmed_by_admin_id, confirmed_at
-    FROM seller.prospect_distinct_pairs
+    FROM prospect.prospect_distinct_pairs
     WHERE low_prospect_id = $2::bigint OR high_prospect_id = $2::bigint
 ) m
 WHERE m.other_id <> $1::bigint
@@ -1091,7 +1082,7 @@ func (q *Queries) RepointDistinctPairs(ctx context.Context, arg RepointDistinctP
 }
 
 const repointMergedProspects = `-- name: RepointMergedProspects :exec
-UPDATE seller.prospects SET merged_into = $1 WHERE merged_into = $2
+UPDATE prospect.prospects SET merged_into = $1 WHERE merged_into = $2
 `
 
 type RepointMergedProspectsParams struct {
@@ -1105,7 +1096,7 @@ func (q *Queries) RepointMergedProspects(ctx context.Context, arg RepointMergedP
 }
 
 const restoreProspect = `-- name: RestoreProspect :one
-UPDATE seller.prospects
+UPDATE prospect.prospects
 SET status = 'ACTIVE',
     updated_by_admin_id = $1,
     updated_at = $2,
@@ -1120,9 +1111,9 @@ type RestoreProspectParams struct {
 	ProspectID int64
 }
 
-func (q *Queries) RestoreProspect(ctx context.Context, arg RestoreProspectParams) (SellerProspect, error) {
+func (q *Queries) RestoreProspect(ctx context.Context, arg RestoreProspectParams) (ProspectProspect, error) {
 	row := q.db.QueryRow(ctx, restoreProspect, arg.AdminID, arg.Now, arg.ProspectID)
-	var i SellerProspect
+	var i ProspectProspect
 	err := row.Scan(
 		&i.ProspectID,
 		&i.Version,
@@ -1156,127 +1147,14 @@ func (q *Queries) RestoreProspect(ctx context.Context, arg RestoreProspectParams
 	return i, err
 }
 
-const searchProspects = `-- name: SearchProspects :many
-SELECT
-    p.prospect_id, p.version, p.display_name, p.vendor_type, p.status, p.outreach_status, p.live, p.tax_id, p.converted_store_id, p.converted_at, p.merged_into, p.category, p.region, p.product_summary, p.positioning, p.research_summary, p.priority_letter, p.priority_stars, p.logo_key, p.logo_asset_id, p.logo_source_url, p.cover_key, p.cover_asset_id, p.cover_source_url, p.created_by_admin_id, p.updated_by_admin_id, p.created_at, p.updated_at,
-    COALESCE($1::text IS NOT NULL AND p.category ILIKE $1::text ESCAPE '\', false)::boolean AS hit_category,
-    COALESCE($2::text IS NOT NULL AND p.region ILIKE $2::text ESCAPE '\', false)::boolean AS hit_region,
-    COALESCE($3::text IS NOT NULL AND (
-        p.product_summary ILIKE $3::text ESCAPE '\' OR
-        p.positioning ILIKE $3::text ESCAPE '\' OR
-        p.research_summary ILIKE $3::text ESCAPE '\'
-    ), false)::boolean AS hit_keywords,
-    (cardinality($4::text[]) > 0 AND EXISTS (
-        SELECT 1 FROM seller.prospect_categories c
-        WHERE c.prospect_id = p.prospect_id AND c.category_id = ANY($4::text[])
-    ))::boolean AS hit_category_ids,
-    w.value AS primary_website
-FROM seller.prospects p
-LEFT JOIN seller.prospect_contacts w ON w.prospect_id = p.prospect_id AND w.kind = 'WEBSITE' AND w.is_primary
-WHERE p.status = 'ACTIVE'
-  AND (
-    ($1::text IS NULL AND $2::text IS NULL AND $3::text IS NULL AND
-     cardinality($4::text[]) = 0)
-    OR ($1::text IS NOT NULL AND p.category ILIKE $1::text ESCAPE '\')
-    OR ($2::text IS NOT NULL AND p.region ILIKE $2::text ESCAPE '\')
-    OR ($3::text IS NOT NULL AND (
-        p.product_summary ILIKE $3::text ESCAPE '\' OR
-        p.positioning ILIKE $3::text ESCAPE '\' OR
-        p.research_summary ILIKE $3::text ESCAPE '\'
-    ))
-    OR (cardinality($4::text[]) > 0 AND EXISTS (
-        SELECT 1 FROM seller.prospect_categories c
-        WHERE c.prospect_id = p.prospect_id AND c.category_id = ANY($4::text[])
-    ))
-  )
-LIMIT $5
-`
-
-type SearchProspectsParams struct {
-	Category    *string
-	Region      *string
-	Keywords    *string
-	CategoryIds []string
-	RowLimit    int32
-}
-
-type SearchProspectsRow struct {
-	SellerProspect SellerProspect
-	HitCategory    bool
-	HitRegion      bool
-	HitKeywords    bool
-	HitCategoryIds bool
-	PrimaryWebsite *string
-}
-
-func (q *Queries) SearchProspects(ctx context.Context, arg SearchProspectsParams) ([]SearchProspectsRow, error) {
-	rows, err := q.db.Query(ctx, searchProspects,
-		arg.Category,
-		arg.Region,
-		arg.Keywords,
-		arg.CategoryIds,
-		arg.RowLimit,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SearchProspectsRow{}
-	for rows.Next() {
-		var i SearchProspectsRow
-		if err := rows.Scan(
-			&i.SellerProspect.ProspectID,
-			&i.SellerProspect.Version,
-			&i.SellerProspect.DisplayName,
-			&i.SellerProspect.VendorType,
-			&i.SellerProspect.Status,
-			&i.SellerProspect.OutreachStatus,
-			&i.SellerProspect.Live,
-			&i.SellerProspect.TaxID,
-			&i.SellerProspect.ConvertedStoreID,
-			&i.SellerProspect.ConvertedAt,
-			&i.SellerProspect.MergedInto,
-			&i.SellerProspect.Category,
-			&i.SellerProspect.Region,
-			&i.SellerProspect.ProductSummary,
-			&i.SellerProspect.Positioning,
-			&i.SellerProspect.ResearchSummary,
-			&i.SellerProspect.PriorityLetter,
-			&i.SellerProspect.PriorityStars,
-			&i.SellerProspect.LogoKey,
-			&i.SellerProspect.LogoAssetID,
-			&i.SellerProspect.LogoSourceUrl,
-			&i.SellerProspect.CoverKey,
-			&i.SellerProspect.CoverAssetID,
-			&i.SellerProspect.CoverSourceUrl,
-			&i.SellerProspect.CreatedByAdminID,
-			&i.SellerProspect.UpdatedByAdminID,
-			&i.SellerProspect.CreatedAt,
-			&i.SellerProspect.UpdatedAt,
-			&i.HitCategory,
-			&i.HitRegion,
-			&i.HitKeywords,
-			&i.HitCategoryIds,
-			&i.PrimaryWebsite,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const sharedKeyHolders = `-- name: SharedKeyHolders :many
 SELECT DISTINCT c.prospect_id, c.match_key::text AS match_key
-FROM seller.prospect_contacts c
-JOIN seller.prospects p ON p.prospect_id = c.prospect_id AND p.live
+FROM prospect.prospect_contacts c
+JOIN prospect.prospects p ON p.prospect_id = c.prospect_id AND p.live
 WHERE c.prospect_id <> $1::bigint
   AND c.match_key = ANY($2::text[])
   AND NOT EXISTS (
-      SELECT 1 FROM seller.prospect_distinct_pairs d
+      SELECT 1 FROM prospect.prospect_distinct_pairs d
       WHERE d.low_prospect_id = LEAST(c.prospect_id, $1::bigint) AND d.high_prospect_id = GREATEST(c.prospect_id, $1::bigint))
 ORDER BY c.prospect_id, match_key
 `
@@ -1312,7 +1190,7 @@ func (q *Queries) SharedKeyHolders(ctx context.Context, arg SharedKeyHoldersPara
 }
 
 const touchProspect = `-- name: TouchProspect :one
-UPDATE seller.prospects
+UPDATE prospect.prospects
 SET updated_by_admin_id = $1, updated_at = $2, version = version + 1
 WHERE prospect_id = $3
 RETURNING prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at
@@ -1324,9 +1202,9 @@ type TouchProspectParams struct {
 	ProspectID int64
 }
 
-func (q *Queries) TouchProspect(ctx context.Context, arg TouchProspectParams) (SellerProspect, error) {
+func (q *Queries) TouchProspect(ctx context.Context, arg TouchProspectParams) (ProspectProspect, error) {
 	row := q.db.QueryRow(ctx, touchProspect, arg.AdminID, arg.Now, arg.ProspectID)
-	var i SellerProspect
+	var i ProspectProspect
 	err := row.Scan(
 		&i.ProspectID,
 		&i.Version,
@@ -1361,13 +1239,13 @@ func (q *Queries) TouchProspect(ctx context.Context, arg TouchProspectParams) (S
 }
 
 const unionProspectContacts = `-- name: UnionProspectContacts :exec
-INSERT INTO seller.prospect_contacts (prospect_id, kind, value, match_key, is_primary)
+INSERT INTO prospect.prospect_contacts (prospect_id, kind, value, match_key, is_primary)
 SELECT $1::bigint, c.kind, c.value, c.match_key,
-       c.is_primary AND NOT EXISTS (SELECT 1 FROM seller.prospect_contacts w WHERE w.prospect_id = $1::bigint AND w.kind = c.kind)
-FROM seller.prospect_contacts c
+       c.is_primary AND NOT EXISTS (SELECT 1 FROM prospect.prospect_contacts w WHERE w.prospect_id = $1::bigint AND w.kind = c.kind)
+FROM prospect.prospect_contacts c
 WHERE c.prospect_id = $2::bigint
   AND NOT EXISTS (
-      SELECT 1 FROM seller.prospect_contacts w
+      SELECT 1 FROM prospect.prospect_contacts w
       WHERE w.prospect_id = $1::bigint
         AND ((c.match_key IS NOT NULL AND w.match_key = c.match_key) OR (w.kind = c.kind AND w.value = c.value)))
 `
@@ -1383,7 +1261,7 @@ func (q *Queries) UnionProspectContacts(ctx context.Context, arg UnionProspectCo
 }
 
 const updateProspect = `-- name: UpdateProspect :one
-UPDATE seller.prospects
+UPDATE prospect.prospects
 SET display_name = $1,
     vendor_type = $2,
     outreach_status = $3,
@@ -1434,7 +1312,7 @@ type UpdateProspectParams struct {
 	ExpectedVersion int64
 }
 
-func (q *Queries) UpdateProspect(ctx context.Context, arg UpdateProspectParams) (SellerProspect, error) {
+func (q *Queries) UpdateProspect(ctx context.Context, arg UpdateProspectParams) (ProspectProspect, error) {
 	row := q.db.QueryRow(ctx, updateProspect,
 		arg.DisplayName,
 		arg.VendorType,
@@ -1460,7 +1338,7 @@ func (q *Queries) UpdateProspect(ctx context.Context, arg UpdateProspectParams) 
 		arg.ProspectID,
 		arg.ExpectedVersion,
 	)
-	var i SellerProspect
+	var i ProspectProspect
 	err := row.Scan(
 		&i.ProspectID,
 		&i.Version,

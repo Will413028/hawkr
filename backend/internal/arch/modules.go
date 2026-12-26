@@ -28,6 +28,7 @@ var Dependencies = map[string][]string{
 	"procurement":       {"ordering", "catalog", "buyer", "seller", "media"},
 	"assistant":         {"ordering", "buyer", "seller"},
 	"imageai":           {"seller", "media"},
+	"prospect":          {"seller", "media"},
 	"notification": {
 		"identity", "buyer", "catalog", "seller", "review", "im", "social", "procurement", "delegation", "payment", "accountsuspension", "moderation", "coupon", "ordering", "offboarding",
 	},
@@ -229,13 +230,18 @@ var InternalDependencies = map[string]InternalGraph{
 		"payout":      {"exposure", "store", "stint"},
 		"exposure":    {"model", "store", "stint"},
 		"purge":       {"model", "store"},
-		"prospect":    {"model", "store", "text"},
 		"views":       {"model", "store"},
 		"block":       {"model", "store", "text"},
 		"shipprofile": {"model", "store", "stint", "text"},
 		"devseed":     {"agreement", "kyc", "model", "stint", "store"},
 		"stint":       {"model", "store", "text"},
 		"model":       {"text"}, "store": {}, "text": {},
+	}},
+	"prospect": {Packages: map[string][]string{
+		"lead":  {"model", "store", "text"},
+		"model": {"text"},
+		"store": {},
+		"text":  {},
 	}},
 	"delegation": {Packages: map[string][]string{
 		"authorization": {"model", "store", "text"},

@@ -1,0 +1,147 @@
+{
+  "staff": {
+    "already_converted": {
+      "message": "業者已經轉成店家",
+      "description": "轉成店家：已轉過。"
+    },
+    "categories_too_many": {
+      "message": "分類最多 {max} 個",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "業者分類過多。"
+    },
+    "contact_value_length": {
+      "message": "聯絡方式的值必須是 1 到 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "聯絡方式的值空白或過長。"
+    },
+    "contacts_too_many": {
+      "message": "聯絡方式最多 {max} 個",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "聯絡方式過多。"
+    },
+    "convert_inactive": {
+      "message": "已封存或被合併的業者不能轉成店家",
+      "description": "轉成店家：業者已封存或被合併。"
+    },
+    "converted_no_archive": {
+      "message": "已轉成店家的業者不能封存",
+      "description": "封存已轉成店家的業者。"
+    },
+    "converted_no_restore": {
+      "message": "已轉成店家的業者不需要還原",
+      "description": "還原已轉成店家的業者。"
+    },
+    "converted_status_manual": {
+      "message": "招商狀態不可手動設為已入駐，只能由轉成店家寫入",
+      "description": "手動把招商狀態設成已入駐。"
+    },
+    "distinct_active_only": {
+      "message": "只有進行中的業者可以標記，業者 {id} 不是進行中",
+      "params": {
+        "id": {
+          "type": "integer"
+        }
+      },
+      "description": "標記不是同一家：業者非進行中。"
+    },
+    "distinct_self": {
+      "message": "不能把業者標記成與自己不是同一家",
+      "description": "標記不是同一家：同一個業者。"
+    },
+    "field_too_long": {
+      "message": "{field} 不可超過 {max} 字",
+      "params": {
+        "field": {
+          "type": "string"
+        },
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "業者欄位過長。field 是欄位名。"
+    },
+    "image_required": {
+      "message": "必須提供圖片",
+      "description": "業者圖片上傳缺少圖片。"
+    },
+    "merge_active_only": {
+      "message": "業者 {id} 不是進行中，只有進行中的業者可以合併",
+      "params": {
+        "id": {
+          "type": "integer"
+        }
+      },
+      "description": "合併：業者非進行中。"
+    },
+    "merge_self": {
+      "message": "不能把業者合併進自己",
+      "description": "合併同一個業者。"
+    },
+    "merged_no_restore": {
+      "message": "已被合併的業者不可還原",
+      "description": "還原已被合併的業者。"
+    },
+    "name_length": {
+      "message": "業者名稱必須是 1 到 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "業者名稱空白或過長。"
+    },
+    "no_longer_active": {
+      "message": "業者已經不是進行中",
+      "description": "轉成店家時業者狀態已改變。"
+    },
+    "not_found": {
+      "message": "找不到業者",
+      "description": "查無業者。"
+    },
+    "primary_contact_required": {
+      "message": "{kind} 有多個聯絡方式時必須恰好一個是主要的",
+      "params": {
+        "kind": {
+          "type": "string"
+        }
+      },
+      "description": "同類聯絡方式要恰好一個主要。kind 是類型代碼。"
+    },
+    "source_url_invalid": {
+      "message": "素材來源網址必須是 https 網址",
+      "description": "素材來源網址不是 https。"
+    },
+    "stars_negative": {
+      "message": "星等不可為負數",
+      "description": "業者星等為負。"
+    },
+    "store_claimed": {
+      "message": "此店家已被其他業者認領",
+      "description": "店家已掛在其他業者。"
+    },
+    "store_not_found": {
+      "message": "店家不存在或已關閉",
+      "description": "轉成店家時指定的店家不存在或已關閉。"
+    },
+    "tax_id_invalid": {
+      "message": "統一編號必須是 8 位數字",
+      "description": "業者統編格式錯誤。"
+    },
+    "update_active_only": {
+      "message": "只有進行中的業者可以修改",
+      "description": "修改非進行中的業者。"
+    }
+  }
+}

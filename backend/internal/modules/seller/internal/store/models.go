@@ -447,59 +447,6 @@ type SellerProductViewsDaily struct {
 	Views   int64
 }
 
-type SellerProspect struct {
-	ProspectID       int64
-	Version          int64
-	DisplayName      string
-	VendorType       string
-	Status           string
-	OutreachStatus   string
-	Live             *bool
-	TaxID            *string
-	ConvertedStoreID *int64
-	ConvertedAt      *time.Time
-	MergedInto       *int64
-	Category         *string
-	Region           *string
-	ProductSummary   *string
-	Positioning      *string
-	ResearchSummary  *string
-	PriorityLetter   *string
-	PriorityStars    int32
-	LogoKey          *string
-	LogoAssetID      *uuid.UUID
-	LogoSourceUrl    *string
-	CoverKey         *string
-	CoverAssetID     *uuid.UUID
-	CoverSourceUrl   *string
-	CreatedByAdminID *int64
-	UpdatedByAdminID *int64
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
-}
-
-type SellerProspectCategory struct {
-	ProspectID int64
-	CategoryID string
-}
-
-type SellerProspectContact struct {
-	ProspectID    int64
-	Kind          string
-	Value         string
-	MatchKey      *string
-	IsPrimary     bool
-	PrimaryMarker *bool
-	HasContact    *bool
-}
-
-type SellerProspectDistinctPair struct {
-	LowProspectID      int64
-	HighProspectID     int64
-	ConfirmedByAdminID int64
-	ConfirmedAt        time.Time
-}
-
 type SellerReport struct {
 	ID                 uuid.UUID
 	StoreID            int64
