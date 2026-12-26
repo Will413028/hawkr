@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
 )
 
 var pg *testdb.Server
@@ -222,7 +223,7 @@ func TestWorkerRunsQueuedJobs(t *testing.T) {
 	}
 }
 
-var platformDirs = map[string]string{inbox.Schema: "internal/platform/inbox", idempotency.Schema: "internal/platform/idempotency", adminaudit.Schema: "internal/platform/adminaudit", bizcalendar.Schema: "internal/platform/bizcalendar", preservation.Schema: "internal/platform/preservation", contentmatch.Schema: "internal/platform/contentmatch"}
+var platformDirs = map[string]string{inbox.Schema: "internal/platform/inbox", idempotency.Schema: "internal/platform/idempotency", adminaudit.Schema: "internal/platform/adminaudit", bizcalendar.Schema: "internal/platform/bizcalendar", preservation.Schema: "internal/platform/preservation", contentmatch.Schema: "internal/platform/contentmatch", viewerkey.Schema: "internal/platform/viewerkey"}
 
 func sourceDir(name string) string {
 	if dir, ok := platformDirs[name]; ok {

@@ -40,6 +40,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
 )
 
 type EvidenceImageUnavailableError = evidence.EvidenceImageUnavailableError
@@ -251,7 +252,7 @@ func newModule(d ports) *Module {
 		cache:    cache,
 		comment:  comment.New(comment.Deps{DB: d.DB, Events: d.Events, Actors: actors, NewID: d.NewID, Now: d.Now}),
 		forum:    forum.New(forum.Deps{DB: d.DB, Actors: actors, NewID: d.NewID, Now: d.Now}),
-		engage:   engage.New(engage.Deps{DB: d.DB, Events: d.Events, Actors: actors, Now: d.Now}),
+		engage:   engage.New(engage.Deps{DB: d.DB, Events: d.Events, Actors: actors, Viewers: viewerkey.NewStore(viewerkey.Deps{DB: d.DB, Now: d.Now}), Now: d.Now}),
 		sanction: sanctions,
 		evidence: ev,
 		stats:    st,

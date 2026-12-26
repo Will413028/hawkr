@@ -53,6 +53,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -118,6 +119,7 @@ func Migrations() []testdb.Step {
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 		migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()},
 		migrate.Module{Name: idempotency.Schema, Dir: idempotency.Migrations()},
+		migrate.Module{Name: viewerkey.Schema, Dir: viewerkey.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()},
 		migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},

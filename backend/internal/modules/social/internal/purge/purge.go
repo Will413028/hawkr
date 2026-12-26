@@ -529,9 +529,6 @@ func (s *Service) PurgeStore(ctx context.Context, storeID int64) error {
 func (s *Service) CleanupViews(ctx context.Context) error {
 	today := twtime.Day(s.d.Now().UTC())
 	q := s.q(ctx)
-	if _, err := q.DeleteOldViewSalts(ctx, today); err != nil {
-		return fmt.Errorf("social：清除舊的瀏覽 salt：%w", err)
-	}
 	if _, err := q.DeleteOldPostViews(ctx, today.AddDate(0, 0, -1)); err != nil {
 		return fmt.Errorf("social：清除舊的瀏覽去重列：%w", err)
 	}

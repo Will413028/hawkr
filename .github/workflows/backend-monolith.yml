@@ -211,9 +211,9 @@ jobs:
         if: always()
         run: |
           make sqlc
-          if [ -n "$(git status --porcelain -- internal/modules)" ]; then
-            git status --short -- internal/modules
-            echo "::error::模組的 sqlc 生成物與 db/ 不一致，請在本機跑 make sqlc 後 commit"
+          if [ -n "$(git status --porcelain -- internal/modules internal/platform)" ]; then
+            git status --short -- internal/modules internal/platform
+            echo "::error::模組與平台套件的 sqlc 生成物與 db/ 不一致，請在本機跑 make sqlc 後 commit"
             exit 1
           fi
           image=$(sed -n 's/^IMAGE="\(.*\)"$/\1/p' scripts/gen-sqlc.sh)

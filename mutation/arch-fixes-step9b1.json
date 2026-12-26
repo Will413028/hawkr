@@ -1,0 +1,85 @@
+{
+  "mutants": [
+    {
+      "id": "viewerkey-content-id-not-hashed",
+      "stack": "go",
+      "file": "backend/internal/platform/viewerkey/viewerkey.go",
+      "old": "fields := []string{string(purpose), contentID}",
+      "new": "fields := []string{string(purpose), \"\"}",
+      "test": "internal/platform/viewerkey ^TestDigestSeparatesEveryField$",
+      "why": "不同內容的雜湊相同，同一人的瀏覽可串起來"
+    },
+    {
+      "id": "viewerkey-purpose-not-hashed",
+      "stack": "go",
+      "file": "backend/internal/platform/viewerkey/viewerkey.go",
+      "old": "fields := []string{string(purpose), contentID}",
+      "new": "fields := []string{\"\", contentID}",
+      "test": "internal/platform/viewerkey ^TestDigestSeparatesEveryField$",
+      "why": "不同用途的雜湊相同"
+    },
+    {
+      "id": "viewerkey-salt-never-rotates",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/viewerkey/viewerkey.go",
+      "old": "salt, err := s.salt(ctx, day)",
+      "new": "salt, err := s.salt(ctx, day.AddDate(0, 0, 1-day.YearDay()))",
+      "test": "internal/platform/viewerkey ^TestPurgeDropsSaltsBeforeTodayAndNeverRecreatesThem$",
+      "why": "換日後沿用同一把 salt"
+    },
+    {
+      "id": "viewerkey-concurrent-writer-keeps-own-salt",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/viewerkey/viewerkey.go",
+      "old": "salt, err = q.GetSalt(ctx, day)",
+      "new": "salt, err = fresh, nil",
+      "test": "internal/platform/viewerkey ^TestConcurrentFirstWritesConvergeOnOneSalt$",
+      "why": "衝突後用自己產生的 salt，沒有收斂"
+    },
+    {
+      "id": "viewerkey-purge-takes-today",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/viewerkey/internal/store/salts.sql.go",
+      "old": "salt_day < $1",
+      "new": "salt_day <= $1",
+      "test": "internal/platform/viewerkey ^TestPurgeDropsSaltsBeforeTodayAndNeverRecreatesThem$",
+      "why": "清除條件放寬，今天的 salt 被刪"
+    },
+    {
+      "id": "social-post-view-drops-content-id",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/engage/engage.go",
+      "old": "viewerkey.PurposePostView, postID.String()",
+      "new": "viewerkey.PurposePostView, \"\"",
+      "test": "internal/modules/social ^TestSD18ViewsAreDeduplicatedPerTaipeiDay$",
+      "why": "同一人看兩篇貼文的雜湊相同"
+    },
+    {
+      "id": "origin-signed-ip-ignored",
+      "stack": "go",
+      "file": "backend/internal/httpapi/subject.go",
+      "old": "visitorIP = signedIP",
+      "new": "visitorIP = connectionIP",
+      "test": "internal/httpapi ^TestVisitorClientIPComesFromAValidOriginSignature$",
+      "why": "簽章裡的訪客 IP 沒有被採用"
+    },
+    {
+      "id": "origin-invalid-signature-accepted",
+      "stack": "go",
+      "file": "backend/internal/httpapi/subject.go",
+      "old": "!anyMACMatches(candidates, body, mac)",
+      "new": "(anyMACMatches(candidates, body, mac) && false)",
+      "test": "internal/httpapi ^TestVisitorClientIPComesFromAValidOriginSignature$",
+      "why": "簽章無效仍採用裡面的 IP"
+    },
+    {
+      "id": "auth-rate-limit-uses-signed-ip",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ratelimit.go",
+      "old": "visitorSubject(rpc.ConnectionIPFrom(r.Context()))",
+      "new": "visitorSubject(rpc.ClientIPFrom(r.Context()))",
+      "test": "internal/httpapi ^TestAuthRateLimitKeysOnTheConnectionIP$",
+      "why": "登入端點的限流身分跟著簽章 IP 改變"
+    }
+  ]
+}

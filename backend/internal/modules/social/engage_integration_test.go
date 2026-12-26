@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
 )
 
 func TestSD17ConcurrentLikeCountsOnce(t *testing.T) {
@@ -155,14 +156,14 @@ func TestSD18ViewsAreDeduplicatedPerTaipeiDay(t *testing.T) {
 	if !count(anon) || count(anon) || !count(acct) || views() != 6 {
 		t.Fatalf("換日再計一次：%d", views())
 	}
-	if n := f.scalar(t, "SELECT count(DISTINCT salt) FROM social.view_salts"); n != 2 {
+	if n := f.scalar(t, "SELECT count(DISTINCT salt) FROM viewerkey.daily_salts"); n != 2 {
 		t.Fatalf("每個台北日一把 salt：%d", n)
 	}
 	if n := f.scalar(t, "SELECT count(DISTINCT viewer_key) FROM social.post_views WHERE viewer_key IS NOT NULL"); n != 6 {
 		t.Fatalf("換日後同一個觀看者的鍵不同（salt 輪替）：%d", n)
 	}
 	var cols []string
-	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT column_name FROM information_schema.columns WHERE table_schema = 'social' AND table_name IN ('post_views', 'view_salts')")
+	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT column_name FROM information_schema.columns WHERE (table_schema, table_name) IN (('social', 'post_views'), ('viewerkey', 'daily_salts'))")
 	must(t, err)
 	for rows.Next() {
 		var c string
@@ -172,7 +173,7 @@ func TestSD18ViewsAreDeduplicatedPerTaipeiDay(t *testing.T) {
 	must(t, rows.Err())
 	for _, c := range cols {
 		switch c {
-		case "post_id", "view_day", "viewer_key", "salt":
+		case "post_id", "view_day", "viewer_key", "salt_day", "salt":
 		default:
 			t.Fatalf("瀏覽的表不該有欄位 %q", c)
 		}
@@ -181,12 +182,24 @@ func TestSD18ViewsAreDeduplicatedPerTaipeiDay(t *testing.T) {
 	if mustV[bool](t)(f.module.RecordView(ctx, social.Caller{}, draft.ID, anon)) {
 		t.Fatal("草稿不計瀏覽")
 	}
+	other := f.publishedPost(t, storeID, "另一篇")
+	for _, v := range []social.Viewer{anon, acct} {
+		if !mustV[bool](t)(f.module.RecordView(ctx, social.Caller{}, other.ID, v)) {
+			t.Fatalf("另一篇貼文各自計數：%+v", v)
+		}
+	}
+	if n := f.scalar(t, "SELECT count(*) FROM social.post_views a JOIN social.post_views b USING (view_day, viewer_key) WHERE a.post_id < b.post_id"); n != 0 {
+		t.Fatalf("同一人當天看兩篇貼文的雜湊不能相同：%d", n)
+	}
 	f.advance(48 * time.Hour)
 	must(t, f.module.CleanupViews(ctx))
+	if _, err := viewerkey.NewStore(viewerkey.Deps{DB: f.db, Now: f.clock}).Purge(ctx); err != nil {
+		t.Fatal(err)
+	}
 	if n := f.scalar(t, "SELECT count(*) FROM social.post_views"); n != 0 {
 		t.Fatalf("兩天前的去重列已刪：%d", n)
 	}
-	if n := f.scalar(t, "SELECT count(*) FROM social.view_salts"); n != 0 {
+	if n := f.scalar(t, "SELECT count(*) FROM viewerkey.daily_salts"); n != 0 {
 		t.Fatalf("前一日以前的 salt 已刪：%d", n)
 	}
 	if views() != 6 {

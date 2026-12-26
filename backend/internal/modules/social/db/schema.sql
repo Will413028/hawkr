@@ -277,12 +277,6 @@ CREATE TABLE social.post_views (
 );
 CREATE INDEX post_views_day ON social.post_views (view_day);
 
-CREATE TABLE social.view_salts (
-    view_day DATE  PRIMARY KEY,
-    salt     BYTEA NOT NULL,
-    CONSTRAINT view_salts_salt_check CHECK (octet_length(salt) = 32)
-);
-
 CREATE TABLE social.post_shares (
     post_id    UUID        NOT NULL REFERENCES social.posts (id),
     buyer_id   BIGINT      NOT NULL,

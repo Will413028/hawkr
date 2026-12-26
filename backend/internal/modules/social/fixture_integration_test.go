@@ -39,6 +39,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -317,6 +318,7 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()},
 		migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
+		migrate.Module{Name: viewerkey.Schema, Dir: viewerkey.Migrations()},
 	))
 	f := &fixture{
 		db: database, bus: events.NewBus(), jobs: &queue{},

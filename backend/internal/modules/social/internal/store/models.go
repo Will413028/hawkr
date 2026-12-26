@@ -256,8 +256,3 @@ type SocialSanction struct {
 	AdminID        int64
 	CreatedAt      time.Time
 }
-
-type SocialViewSalt struct {
-	ViewDay time.Time
-	Salt    []byte
-}

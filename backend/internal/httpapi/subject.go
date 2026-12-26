@@ -47,11 +47,15 @@ func (c ClientIP) of(r *http.Request) string {
 
 func withSubject(keys OriginAuth, clientIP ClientIP, now func() time.Time, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ip := clientIP.of(r)
-		subject := visitorSubject(ip)
+		connectionIP := clientIP.of(r)
+		visitorIP := connectionIP
+		subject := visitorSubject(connectionIP)
 		if raw := r.Header.Get(originAuthHeader); raw != "" {
-			if s, ok := verifyOriginAuth(keys, r, raw, now()); ok {
+			if s, signedIP, ok := verifyOriginAuth(keys, r, raw, now()); ok {
 				subject = s
+				if signedIP != "" {
+					visitorIP = signedIP
+				}
 			}
 		}
 		if p, ok := rpc.PrincipalFrom(r.Context()); ok {
@@ -61,7 +65,8 @@ func withSubject(keys OriginAuth, clientIP ClientIP, now func() time.Time, next 
 			}
 			subject = prefix + strconv.FormatInt(p.ID, 10)
 		}
-		next.ServeHTTP(w, r.WithContext(rpc.WithClientIP(rpc.WithSubject(r.Context(), subject), ip)))
+		ctx := rpc.WithConnectionIP(rpc.WithSubject(r.Context(), subject), connectionIP)
+		next.ServeHTTP(w, r.WithContext(rpc.WithClientIP(ctx, visitorIP)))
 	})
 }
 
@@ -87,18 +92,18 @@ type originAuthPayload struct {
 	U  string `json:"u"`
 }
 
-func verifyOriginAuth(keys OriginAuth, r *http.Request, raw string, now time.Time) (string, bool) {
-	body, sig, ok := strings.Cut(raw, ".")
-	if !ok || body == "" || sig == "" {
-		return "", false
+func verifyOriginAuth(keys OriginAuth, r *http.Request, raw string, now time.Time) (subject, signedIP string, ok bool) {
+	body, sig, found := strings.Cut(raw, ".")
+	if !found || body == "" || sig == "" {
+		return "", "", false
 	}
 	b, err := base64.RawURLEncoding.DecodeString(body)
 	if err != nil {
-		return "", false
+		return "", "", false
 	}
 	var p originAuthPayload
 	if err := json.Unmarshal(b, &p); err != nil || p.V != originAuthVersion {
-		return "", false
+		return "", "", false
 	}
 	var candidates [][]byte
 	switch p.P {
@@ -107,28 +112,28 @@ func verifyOriginAuth(keys OriginAuth, r *http.Request, raw string, now time.Tim
 	case "ci":
 		candidates = nonEmpty(keys.CI)
 	default:
-		return "", false
+		return "", "", false
 	}
 	mac, err := base64.RawURLEncoding.DecodeString(sig)
 	if err != nil || !anyMACMatches(candidates, body, mac) {
-		return "", false
+		return "", "", false
 	}
 	if p.M != r.Method || p.U != r.URL.Path {
-		return "", false
+		return "", "", false
 	}
 	if d := now.Sub(time.Unix(p.TS, 0)); d > originAuthSkew || d < -originAuthSkew {
-		return "", false
+		return "", "", false
 	}
 	switch p.P {
 	case "ssr":
-		return "s:ssr", true
+		return "s:ssr", "", true
 	case "ci":
-		return "s:ci", true
+		return "s:ci", "", true
 	}
 	if net.ParseIP(p.IP) == nil {
-		return "", false
+		return "", "", false
 	}
-	return visitorSubject(p.IP), true
+	return visitorSubject(p.IP), p.IP, true
 }
 
 func nonEmpty(keys ...[]byte) [][]byte {

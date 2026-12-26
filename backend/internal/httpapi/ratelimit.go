@@ -170,7 +170,7 @@ var tierAuth = rateTier{name: "auth", visitor: 30}
 
 func withAuthRateLimit(l *rateLimiter, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		subject := visitorSubject(rpc.ClientIPFrom(r.Context()))
+		subject := visitorSubject(rpc.ConnectionIPFrom(r.Context()))
 		if ok, wait := l.allow(tierAuth.name+"|"+subject, tierAuth.limit(subject)); !ok {
 			w.Header().Set("Cache-Control", "no-store")
 			w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))

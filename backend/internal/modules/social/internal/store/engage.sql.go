@@ -74,18 +74,6 @@ func (q *Queries) DeleteOldPostViews(ctx context.Context, beforeDay time.Time) (
 	return result.RowsAffected(), nil
 }
 
-const deleteOldViewSalts = `-- name: DeleteOldViewSalts :execrows
-DELETE FROM social.view_salts WHERE view_day < $1
-`
-
-func (q *Queries) DeleteOldViewSalts(ctx context.Context, beforeDay time.Time) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteOldViewSalts, beforeDay)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const deletePostLike = `-- name: DeletePostLike :execrows
 DELETE FROM social.post_likes WHERE post_id = $1 AND buyer_id = $2
 `
@@ -101,17 +89,6 @@ func (q *Queries) DeletePostLike(ctx context.Context, arg DeletePostLikeParams) 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const getViewSalt = `-- name: GetViewSalt :one
-SELECT salt FROM social.view_salts WHERE view_day = $1
-`
-
-func (q *Queries) GetViewSalt(ctx context.Context, viewDay time.Time) ([]byte, error) {
-	row := q.db.QueryRow(ctx, getViewSalt, viewDay)
-	var salt []byte
-	err := row.Scan(&salt)
-	return salt, err
 }
 
 const insertCommentLike = `-- name: InsertCommentLike :execrows
@@ -198,21 +175,6 @@ func (q *Queries) InsertPostView(ctx context.Context, arg InsertPostViewParams) 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const insertViewSalt = `-- name: InsertViewSalt :exec
-INSERT INTO social.view_salts (view_day, salt) VALUES ($1, $2)
-ON CONFLICT (view_day) DO NOTHING
-`
-
-type InsertViewSaltParams struct {
-	ViewDay time.Time
-	Salt    []byte
-}
-
-func (q *Queries) InsertViewSalt(ctx context.Context, arg InsertViewSaltParams) error {
-	_, err := q.db.Exec(ctx, insertViewSalt, arg.ViewDay, arg.Salt)
-	return err
 }
 
 const postsLikedBy = `-- name: PostsLikedBy :many

@@ -539,3 +539,59 @@ func TestSessionFailureResponsesNegotiateTheLocale(t *testing.T) {
 		}
 	}
 }
+
+func TestVisitorClientIPComesFromAValidOriginSignature(t *testing.T) {
+	keys := OriginAuth{Main: []byte("main-secret")}
+	var clientIP, connectionIP string
+	probe := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		clientIP, connectionIP = rpc.ClientIPFrom(r.Context()), rpc.ConnectionIPFrom(r.Context())
+	})
+	h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), withSubject(keys, ClientIP{}, func() time.Time { return entryNow }, probe))
+	for name, c := range map[string]struct {
+		persona, ip, key, token, want string
+	}{
+		"訪客簽章":      {"visitor", "203.0.113.50", "main-secret", "", "203.0.113.50"},
+		"已登入的訪客簽章":  {"visitor", "203.0.113.50", "main-secret", "good", "203.0.113.50"},
+		"IPv6 不遮罩":  {"visitor", "2001:db8::1", "main-secret", "", "2001:db8::1"},
+		"簽章金鑰錯誤":    {"visitor", "203.0.113.50", "other-secret", "", "192.0.2.1"},
+		"簽章的 IP 壞掉": {"visitor", "not-an-ip", "main-secret", "", "192.0.2.1"},
+		"SSR 簽章":    {"ssr", "203.0.113.50", "main-secret", "", "192.0.2.1"},
+	} {
+		clientIP, connectionIP = "", ""
+		r := httptest.NewRequestWithContext(t.Context(), "GET", "/api/v1/app/buyers/me", nil)
+		r.RemoteAddr = "192.0.2.1:1234"
+		payload, _ := json.Marshal(originAuthPayload{V: 1, P: c.persona, IP: c.ip, TS: entryNow.Unix(), M: r.Method, U: r.URL.Path})
+		body := base64.RawURLEncoding.EncodeToString(payload)
+		mac := hmac.New(sha256.New, []byte(c.key))
+		mac.Write([]byte(originAuthDomain + body))
+		r.Header.Set(originAuthHeader, body+"."+base64.RawURLEncoding.EncodeToString(mac.Sum(nil)))
+		if c.token != "" {
+			r.Header.Set("Authorization", "Bearer "+c.token)
+		}
+		do(h, r)
+		if clientIP != c.want || connectionIP != "192.0.2.1" {
+			t.Errorf("%s：ClientIP = %q（預期 %q），ConnectionIP = %q", name, clientIP, c.want, connectionIP)
+		}
+	}
+}
+
+func TestAuthRateLimitKeysOnTheConnectionIP(t *testing.T) {
+	l := newRateLimiter(func() time.Time { return entryNow })
+	h := withAuthRateLimit(l, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	call := func(connectionIP, clientIP string) int {
+		r := httptest.NewRequestWithContext(t.Context(), "GET", "/api/auth/x", nil)
+		r = r.WithContext(rpc.WithClientIP(rpc.WithConnectionIP(r.Context(), connectionIP), clientIP))
+		return do(h, r).Code
+	}
+	for i := range tierAuth.visitor {
+		if code := call("192.0.2.1", fmt.Sprintf("203.0.113.%d", i)); code != http.StatusOK {
+			t.Fatalf("第 %d 次：%d", i+1, code)
+		}
+	}
+	if code := call("192.0.2.1", "203.0.113.200"); code != http.StatusTooManyRequests {
+		t.Fatalf("簽章的訪客 IP 不能換出新的額度：%d", code)
+	}
+	if code := call("192.0.2.2", "203.0.113.200"); code != http.StatusOK {
+		t.Fatalf("另一個連線 IP 有自己的額度：%d", code)
+	}
+}

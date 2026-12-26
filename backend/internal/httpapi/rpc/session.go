@@ -76,6 +76,17 @@ func SubjectFrom(ctx context.Context) string {
 	return s
 }
 
+type connectionIPKey struct{}
+
+func WithConnectionIP(ctx context.Context, ip string) context.Context {
+	return context.WithValue(ctx, connectionIPKey{}, ip)
+}
+
+func ConnectionIPFrom(ctx context.Context) string {
+	s, _ := ctx.Value(connectionIPKey{}).(string)
+	return s
+}
+
 type clientIPKey struct{}
 
 func WithClientIP(ctx context.Context, ip string) context.Context {

@@ -2,12 +2,8 @@ package engage
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/rand"
-	"crypto/sha256"
 	"errors"
 	"fmt"
-	"strconv"
 	"time"
 	"uuid"
 
@@ -23,15 +19,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
 )
 
 type Deps struct {
-	DB     *db.DB
-	Events *events.Bus
-	Actors actor.Resolver
-	Now    func() time.Time
+	DB      *db.DB
+	Events  *events.Bus
+	Actors  actor.Resolver
+	Viewers *viewerkey.Store
+	Now     func() time.Time
 }
 
 type Service struct{ d Deps }
@@ -205,7 +202,6 @@ func (s *Service) RecordView(ctx context.Context, c model.Caller, postID uuid.UU
 		return false, nil
 	}
 	now := s.d.Now().UTC()
-	day := twtime.Day(now)
 	var counted bool
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		counted = false
@@ -229,11 +225,11 @@ func (s *Service) RecordView(ctx context.Context, c model.Caller, postID uuid.UU
 		if !ok {
 			return nil
 		}
-		salt, err := s.salt(ctx, q, day)
+		key, err := s.d.Viewers.Key(ctx, viewerkey.PurposePostView, postID.String(), viewerkey.Visitor(v))
 		if err != nil {
 			return err
 		}
-		n, err := q.InsertPostView(ctx, store.InsertPostViewParams{PostID: postID, ViewDay: day, ViewerKey: viewerKey(salt, postID, v)})
+		n, err := q.InsertPostView(ctx, store.InsertPostViewParams{PostID: postID, ViewDay: key.Day, ViewerKey: key.Sum})
 		if err != nil {
 			return fmt.Errorf("social：記錄瀏覽：%w", err)
 		}
@@ -241,36 +237,4 @@ func (s *Service) RecordView(ctx context.Context, c model.Caller, postID uuid.UU
 		return nil
 	})
 	return counted, err
-}
-
-func (s *Service) salt(ctx context.Context, q *store.Queries, day time.Time) ([]byte, error) {
-	salt, err := q.GetViewSalt(ctx, day)
-	if err == nil {
-		return salt, nil
-	}
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return nil, fmt.Errorf("social：讀取瀏覽的 salt：%w", err)
-	}
-	fresh := make([]byte, 32)
-	if _, err := rand.Read(fresh); err != nil {
-		return nil, fmt.Errorf("social：產生瀏覽的 salt：%w", err)
-	}
-	if err := q.InsertViewSalt(ctx, store.InsertViewSaltParams{ViewDay: day, Salt: fresh}); err != nil {
-		return nil, fmt.Errorf("social：寫入瀏覽的 salt：%w", err)
-	}
-	salt, err = q.GetViewSalt(ctx, day)
-	if err != nil {
-		return nil, fmt.Errorf("social：讀取瀏覽的 salt：%w", err)
-	}
-	return salt, nil
-}
-
-func viewerKey(salt []byte, postID uuid.UUID, v Viewer) []byte {
-	mac := hmac.New(sha256.New, salt)
-	if v.AccountID > 0 {
-		mac.Write([]byte("a:" + strconv.FormatInt(v.AccountID, 10)))
-	} else {
-		mac.Write([]byte("v:" + postID.String() + "\x00" + v.IP + "\x00" + v.UserAgent))
-	}
-	return mac.Sum(nil)
 }

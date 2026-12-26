@@ -28,20 +28,10 @@ INSERT INTO social.post_shares (post_id, buyer_id, created_at)
 VALUES (sqlc.arg(post_id), sqlc.arg(buyer_id), sqlc.arg(now))
 ON CONFLICT (post_id, buyer_id) DO NOTHING;
 
--- name: InsertViewSalt :exec
-INSERT INTO social.view_salts (view_day, salt) VALUES (sqlc.arg(view_day), sqlc.arg(salt))
-ON CONFLICT (view_day) DO NOTHING;
-
--- name: GetViewSalt :one
-SELECT salt FROM social.view_salts WHERE view_day = sqlc.arg(view_day);
-
 -- name: InsertPostView :execrows
 INSERT INTO social.post_views (post_id, view_day, viewer_key)
 VALUES (sqlc.arg(post_id), sqlc.arg(view_day), sqlc.arg(viewer_key))
 ON CONFLICT (post_id, view_day, viewer_key) DO NOTHING;
-
--- name: DeleteOldViewSalts :execrows
-DELETE FROM social.view_salts WHERE view_day < sqlc.arg(before_day);
 
 -- name: DeleteOldPostViews :execrows
 DELETE FROM social.post_views WHERE view_day < sqlc.arg(before_day);

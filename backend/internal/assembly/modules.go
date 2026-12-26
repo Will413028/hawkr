@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
+	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
 )
 
 type Resources struct {
@@ -49,6 +50,7 @@ type Modules struct {
 	CRM                   *crm.Module
 	Delegation            *delegation.Module
 	Idempotency           *idempotency.Store
+	ViewerKeys            *viewerkey.Store
 	ImageAI               *imageai.Module
 	Prospect              *prospect.Module
 	Notification          *notification.Module
@@ -71,6 +73,7 @@ func New(r Resources) *Modules {
 	m.CRM = crm.New(crm.Deps{DB: d, Jobs: queue, Buyers: m.Buyer, Stores: m.Seller, NewID: uuid.NewV7, Now: now, Logger: log})
 	m.Delegation = delegation.New(delegation.Deps{DB: d, Events: bus, Identity: m.Identity, Seller: seller.NewReader(d, now), Social: m.Social, Jobs: queue, NewID: uuid.NewV7, Now: now, Logger: log})
 	m.Idempotency = idempotency.NewStore(idempotency.Deps{DB: d, Now: now})
+	m.ViewerKeys = viewerkey.NewStore(viewerkey.Deps{DB: d, Now: now})
 	m.ImageAI = imageai.New(imageai.Deps{DB: d, Now: now, Seller: m.Seller, Images: r.Images, Log: log, MaxConcurrent: r.ImageMaxConcurrent, Media: m.Media, NewID: uuid.NewV7})
 	m.Prospect = prospect.New(prospect.Deps{DB: d, Stores: m.Seller, Media: m.Media, Now: now})
 	m.Notification = notification.New(notification.Deps{
