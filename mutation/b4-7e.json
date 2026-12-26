@@ -87,7 +87,7 @@
    "file": "backend/internal/modules/moderation/internal/repost/screen.go",
    "old": "\t\tevidence, current, err := owner.FreezeMatched(ctx, args.ContentID, hit.Identity)\n",
    "new": "\t\tvar evidence contentkind.EvidenceSnapshotRef\n\t\tvar current bool\n\t\terr = s.d.DB.InTx(context.WithoutCancel(context.Background()), func(ctx context.Context) error {\n\t\t\tvar ferr error\n\t\t\tevidence, current, ferr = owner.FreezeMatched(ctx, args.ContentID, hit.Identity)\n\t\t\treturn ferr\n\t\t})\n",
-   "test": "internal/app ^TestRepostFromARevokedSourceLeavesNoProductSnapshotOrReview$",
+   "test": "internal/app ^TestScreenThatOpensNoReviewLeavesNoSnapshot$",
    "why": "凍結與 Assess 分屬兩個 transaction，不開待審時快照已提交"
   },
   {
@@ -96,7 +96,7 @@
    "file": "backend/internal/modules/moderation/internal/repost/screen.go",
    "old": "\t\tif result.Action == seller.AssessActionNone {\n\t\t\treturn errNoDecision\n\t\t}\n",
    "new": "\t\tif result.Action == seller.AssessActionNone {\n\t\t\treturn nil\n\t\t}\n",
-   "test": "internal/app ^TestRepostFromARevokedSourceLeavesNoProductSnapshotOrReview$",
+   "test": "internal/app ^TestScreenThatOpensNoReviewLeavesNoSnapshot$",
    "why": "不開待審時不回滾，快照與 SECURE 副本列留下"
   },
   {
@@ -105,7 +105,7 @@
    "file": "backend/internal/modules/moderation/internal/repost/screen.go",
    "old": "\t\tevidence, current, err := owner.FreezeMatched(ctx, args.ContentID, hit.Identity)\n",
    "new": "\t\tvar evidence contentkind.EvidenceSnapshotRef\n\t\tvar current bool\n\t\terr = s.d.DB.InTx(context.WithoutCancel(context.Background()), func(ctx context.Context) error {\n\t\t\tvar ferr error\n\t\t\tevidence, current, ferr = owner.FreezeMatched(ctx, args.ContentID, hit.Identity)\n\t\t\treturn ferr\n\t\t})\n",
-   "test": "internal/app ^TestRepostFromARevokedSourceLeavesNoSnapshotAndNoReview$",
+   "test": "internal/app ^TestPostAlreadyUnderReviewOrTakenDownKeepsNoNewSnapshot$",
    "why": "凍結與 Assess 分屬兩個 transaction，不開待審時快照已提交"
   },
   {
@@ -114,7 +114,7 @@
    "file": "backend/internal/modules/moderation/internal/repost/screen.go",
    "old": "\t\tif result.Action == seller.AssessActionNone {\n\t\t\treturn errNoDecision\n\t\t}\n",
    "new": "\t\tif result.Action == seller.AssessActionNone {\n\t\t\treturn nil\n\t\t}\n",
-   "test": "internal/app ^TestRepostFromARevokedSourceLeavesNoSnapshotAndNoReview$",
+   "test": "internal/app ^TestPostAlreadyUnderReviewOrTakenDownKeepsNoNewSnapshot$",
    "why": "不開待審時不回滾，快照與 SECURE 副本列留下"
   },
   {

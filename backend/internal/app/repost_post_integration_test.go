@@ -214,9 +214,14 @@ func TestPostAlreadyUnderReviewOrTakenDownKeepsNoNewSnapshot(t *testing.T) {
 		p := r.repost(bits)
 		r.screen(r.args(p))
 		before := r.snapshots(p)
+		secure := r.count(`SELECT count(*) FROM media.assets WHERE visibility = 'SECURE'`)
+		requests := r.count(`SELECT count(*) FROM media.asset_copy_requests`)
 		r.screen(r.args(p))
 		if got := r.snapshots(p); got != before {
 			t.Fatalf("%s的貼文再比對凍結了快照：%d→%d", name, before, got)
+		}
+		if got, gotRequests := r.count(`SELECT count(*) FROM media.assets WHERE visibility = 'SECURE'`), r.count(`SELECT count(*) FROM media.asset_copy_requests`); got != secure || gotRequests != requests {
+			t.Fatalf("%s的貼文再比對多了 SECURE 副本 %d、副本請求 %d", name, got-secure, gotRequests-requests)
 		}
 	}
 }
