@@ -394,7 +394,7 @@
 | 8 付款建立不再回頭拉資料 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 0 個發現；CI（`5641a246c`）的 backend monolith（含 integration）與 mutation 通過，六個新 mutant 皆 KILLED | 無 | `be0c203dc`、`5641a246c` |
 | 9 搬只靠外鍵連到店家的資料 | 完成 | 開工設計審查 14 個發現（blocking 0）：13 個改進計畫，1 個列成 D18（已決）。9a、9c：單元測試、lint（含 integration tag）0 issues、vet、integration 編譯、新舊 mutant 編譯；`/code-review` 各一輪，共 3 個發現皆已修；CI 的 integration 全過，mutation 有 1 個存活（買家清除的保留斷言被 9a 刪掉），補回斷言後在 CI 變紅。9b-1：本機檢查全過，`/code-review` 1 個發現已修，CI 的 integration、mutation、jet drift 全過。9b-2：本機檢查全過，`/code-review` 1 個發現（契約檔的過時註解）已修，CI 全過（含 integration、mutation、網站 e2e、iOS）。9d：本機檢查全過；`/code-review` 2 個發現（1 修、1 駁回：本計畫前提是不搬資料）；完成前設計審查 8 個發現（blocking 0）：7 修、1 記入延後；CI 的 integration 與 mutation 全過 | 隱私權政策頁的文字等 Will 同意後另行提交 | 9a `11ae60574`；9c `ce954756d`、`28d87aa66`；9b-1 `62da0b3f7`；9b-2 `dbeed8029`；9d `c561d3369` |
 | 10 關店流程模組 | 併入 6a | | | |
-| 11 `moderation` 合併 | 進行中（11-1 程式完成，待 CI；下一步 11-2） | 開工設計審查第 1 輪 12 個發現（blocking 3），第 2 輪 7 個新發現（blocking 1），18 個已改進計畫、1 個 nit 不採用。11-1：本機檢查全過；`/code-review` 1 個發現（新測試的斷言與作廢規則相反）已修 | 11-1：integration、mutation 待 CI | | |
+| 11 `moderation` 合併 | 進行中（11-1 完成；11-2 實作中） | 開工設計審查第 1 輪 12 個發現（blocking 3），第 2 輪 7 個新發現（blocking 1），18 個已改進計畫、1 個 nit 不採用。11-1：本機檢查全過；`/code-review` 1 個發現（新測試的斷言與作廢規則相反）已修；CI 第一輪 4 個 integration 測試的準備資料有錯、2 個 mutant 存活（一個指錯測試，一個因重構成為等價），修正後 CI（`0ff8c0db3`）的 integration 與 mutation 全過 | 無（11-1） | 11-1 `0d6ae6248`、`7f1c0b051`、`0ff8c0db3` |
 | 11b 重複違規內容分級 | 未開始 | | | |
 | 12 鎖分級與重排 | 未開始 | | | |
 | 13 買家端擁有權宣告 | 未開始 | | | |
