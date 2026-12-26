@@ -15,7 +15,7 @@
    "file": "backend/internal/modules/social/internal/visibility/visibility.go",
    "old": "and(PostPublished(p), postNotTakenDown(p), postNotUnderMatchReview(p),",
    "new": "and(PostPublished(p), postNotUnderMatchReview(p),",
-   "test": "internal/modules/social ^TestScreenHighConfidenceRepostIsTakenDownAutomatically$",
+   "test": "internal/modules/social ^TestContentTakedownHidesTheContentAndRevokeRestoresItImmediately$",
    "why": "公開貼文讀取不看下架"
   },
   {

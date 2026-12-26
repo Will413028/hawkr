@@ -78,7 +78,6 @@ func (s *Service) ApplyTakedowns(ctx context.Context, measureID uuid.UUID, store
 		return nil
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		set := set
 		q := store.New(s.d.DB.Conn(ctx))
 		if len(set.posts) > 0 {
 			if _, err := q.LockPostsByID(ctx, set.posts); err != nil {

@@ -4,8 +4,8 @@
       "id": "takedown-filtered-set-overwritten",
       "stack": "go-integration",
       "file": "backend/internal/modules/social/internal/stats/takedown.go",
-      "old": "\t\tset := set\n",
-      "new": "",
+      "old": "\t\tset, err := s.checkTakedownOwnership(ctx, storeID, set)",
+      "new": "\t\tvar err error\n\t\tset, err = s.checkTakedownOwnership(ctx, storeID, set)",
       "test": "internal/modules/social ^TestApplyTakedownsFiltersTheCallersContentsAgainOnEveryRun$",
       "why": "重跑只在第一次篩過的子集內再篩；紅在 \"重跑要從呼叫方給的內容重新篩選，下架 1 筆，預期 2\"。"
     },
