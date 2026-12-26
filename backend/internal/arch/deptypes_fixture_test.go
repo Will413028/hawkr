@@ -126,6 +126,7 @@ func TestCheckDependencyTypesRejectsOpaqueInputs(t *testing.T) {
 		{"遞迴的具名 slice", "type list []list\ntype Deps struct {\n\tF list\n\tG any\n}\nfunc New(d Deps) {}", "consumer.Deps.G："},
 		{"同一具名型別的第二個參數", "type Hooks []func()\nfunc New(a, b Hooks) {}", "consumer.New(b)[]："},
 		{"建構函式回傳指標的匯出欄位", "type Module struct{ Hook func() }\nfunc New() *Module { return nil }", "consumer.Module.Hook：func() 是函式"},
+		{"指標別名的匯出方法", "type impl struct{}\nfunc (*impl) Bind(f func()) {}\ntype Module = *impl", "consumer.Module.Bind(f)："},
 		{"建構函式回傳值的匯出欄位", "type Module struct{ Port provider.Store }\nfunc NewModule() (Module, error) { return Module{}, nil }", "consumer.Module.Port："},
 		{"建構函式回傳嵌入結構的匯出欄位", "type hidden struct{ F any }\ntype Module struct{ hidden }\nfunc New() *Module { return nil }", "consumer.hidden.F："},
 		{"建構函式回傳匿名結構", "func New() struct{ F any } { return struct{ F any }{} }", "consumer.New().F："},

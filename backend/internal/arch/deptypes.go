@@ -100,7 +100,10 @@ func (d *declaredInputs) methods(name string, t types.Type) {
 	if types.IsInterface(t) {
 		return
 	}
-	for m := range types.NewMethodSet(types.NewPointer(t)).Methods() {
+	if _, isPointer := types.Unalias(t).(*types.Pointer); !isPointer {
+		t = types.NewPointer(t)
+	}
+	for m := range types.NewMethodSet(t).Methods() {
 		if fn, ok := m.Obj().(*types.Func); ok && fn.Exported() && d.inModule(fn.Pkg()) {
 			d.params(name+"."+fn.Name(), fn.Signature())
 		}
