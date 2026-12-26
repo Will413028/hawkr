@@ -78,7 +78,8 @@ func setupGovernance(t *testing.T, reporters caseReporters) *fixture {
 	if reporters == nil {
 		reporters = &fakeReporters{}
 	}
-	d := pg.NewDB(t, testdb.Migrations(
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
+		sellerfixture.MediaMigration(),
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
@@ -91,10 +92,10 @@ func setupGovernance(t *testing.T, reporters caseReporters) *fixture {
 	log := slog.New(slog.NewTextHandler(logs, nil))
 	bus := events.NewBus()
 	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: log})
-	buyers := sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: log}, sellerfixture.BuyerFakes{Media: sellerfixture.NewFakeMedia()})
+	owners := sellerfixture.NewProviders(t, d, clock, log)
+	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
 	events.Subscribe(bus, buyers.OnAccountCreated)
-	q := nopReportingJobs{}
-	sl := sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, ProductStores: dirNoProducts{}, Now: clock, Logger: log, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Now: clock, Logger: log}, q)}, sellerfixture.SellerFakes{Jobs: q, Media: sellerfixture.NewFakeMedia(), Registry: dirNoRegistry{}})
+	sl := seller.New(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, ProductStores: dirNoProducts{}, Now: clock, Logger: log, Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Now: clock, Logger: log, Jobs: owners.Jobs}), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
 	resolver := newResolver(buyers, sl, reporters)
 	rec := &recorder{}
 	push, mail, contacts := fcm.NewFake(nil), resend.NewFake(nil), &fakeContacts{m: map[int64]identity.ContactEmail{}}

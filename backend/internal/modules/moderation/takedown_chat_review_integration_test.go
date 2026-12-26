@@ -35,7 +35,7 @@ func (f *fixture) revokeMeasure(t *testing.T, id uuid.UUID) {
 
 func (f *fixture) storeParty(t *testing.T, storeID int64) im.Party {
 	t.Helper()
-	st := mustV[seller.Store](t)(chatStores{f.seller}.Store(context.Background(), storeID))
+	st := mustV[seller.Store](t)(f.sellerRd.Store(context.Background(), storeID))
 	return im.Party{Kind: im.PartyStore, Store: &st}
 }
 

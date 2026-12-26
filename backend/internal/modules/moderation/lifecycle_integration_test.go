@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -487,15 +488,8 @@ func TestReporterSweepRequeuesErasableReportersWithDataLeft(t *testing.T) {
 		if err != nil || n != want {
 			t.Fatalf("補清排了 %d 個 err=%v，預期 %d", n, err, want)
 		}
-		queued := 0
-		f.jobs.mu.Lock()
-		for _, args := range f.jobs.args {
-			if args.Kind() == "moderation.erase_reporter" {
-				queued++
-			}
-		}
-		f.jobs.args = nil
-		f.jobs.mu.Unlock()
+		queued, err := jobsfixture.Take(ctx, f.db, "moderation.erase_reporter")
+		must(t, err)
 		if queued != want {
 			t.Fatalf("清除 job 入列 %d 個，預期 %d", queued, want)
 		}

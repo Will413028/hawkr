@@ -1,0 +1,94 @@
+{
+ "mutants": [
+  {
+   "id": "kit-undeclared-allowed",
+   "stack": "go",
+   "file": "backend/internal/arch/testkits.go",
+   "old": "problems = append(problems, dir+\"：沒有在 TestKits 宣告\")\n",
+   "new": "_ = dir\n",
+   "test": "internal/arch ^TestTestKitMustBeDeclared$",
+   "why": "沒宣告的測試工具套件放行"
+  },
+  {
+   "id": "kit-stale-entry-allowed",
+   "stack": "go",
+   "file": "backend/internal/arch/testkits.go",
+   "old": "problems = append(problems, dir+\"：TestKits 宣告了不存在的套件，移除\")",
+   "new": "_ = dir",
+   "test": "internal/arch ^TestTestKitDeclarationMustExist$",
+   "why": "清單多一筆沒用到的放行"
+  },
+  {
+   "id": "kit-both-kinds-allowed",
+   "stack": "go",
+   "file": "backend/internal/arch/testkits.go",
+   "old": "add(\"Builds 與 Serves 只能宣告一個\")\n\t\treturn problems",
+   "new": "return nil",
+   "test": "internal/arch ^TestTestKitDeclaresOneKind$",
+   "why": "一個套件同時宣告兩類"
+  },
+  {
+   "id": "kit-builds-takes-closure",
+   "stack": "go",
+   "file": "backend/internal/arch/testkits.go",
+   "old": "importable = directDependencies(kit.Builds, deps)",
+   "new": "importable = dependencyClosure(kit.Builds, deps)",
+   "test": "internal/arch ^TestBuildingTestKitStopsAtDirectDependencies$",
+   "why": "建模組的工具可以用遞移依賴"
+  },
+  {
+   "id": "kit-serves-imports-itself",
+   "stack": "go",
+   "file": "backend/internal/arch/testkits.go",
+   "old": "delete(importable, kit.Serves)",
+   "new": "importable[kit.Serves] = true",
+   "test": "internal/arch ^TestServingTestKitStaysInTheClosureWithoutTheServedModule$",
+   "why": "服務測試的工具可以 import 受測模組"
+  },
+  {
+   "id": "kit-serves-exposes-closure",
+   "stack": "go",
+   "file": "backend/internal/arch/testkits.go",
+   "old": "exposable = directDependencies(kit.Serves, deps)",
+   "new": "exposable = importable",
+   "test": "internal/arch ^TestServingTestKitExposesOnlyDirectDependencies$",
+   "why": "回傳型別可以是表外模組"
+  },
+  {
+   "id": "kit-plain-takes-modules",
+   "stack": "go",
+   "file": "backend/internal/arch/testkits.go",
+   "old": "if !importable[m] {",
+   "new": "if !importable[m] && (kit.Builds != \"\" || kit.Serves != \"\") {",
+   "test": "internal/arch ^TestTestKitWithoutModulesImportsNone$",
+   "why": "宣告不用模組的工具可以 import 模組"
+  },
+  {
+   "id": "kit-unused-declaration-allowed",
+   "stack": "go",
+   "file": "backend/internal/arch/testkits.go",
+   "old": "add(\"宣告了 %s 但沒有 import，移除\", m)",
+   "new": "_ = m",
+   "test": "internal/arch ^TestTestKitDeclarationMatchesItsImports$",
+   "why": "多宣告放行"
+  },
+  {
+   "id": "kit-served-importer-any-test",
+   "stack": "go",
+   "file": "backend/internal/arch/testkits.go",
+   "old": "if served == \"\" {",
+   "new": "if served == \"\" || strings.HasSuffix(filename, \"_test.go\") {",
+   "test": "internal/arch ^TestServingTestKitIsImportedOnlyByTheServedModuleTests$",
+   "why": "別的模組的測試也能 import"
+  },
+  {
+   "id": "kit-callback-hidden",
+   "stack": "go",
+   "file": "backend/internal/arch/testkits.go",
+   "old": "w.walk(callback)",
+   "new": "_ = callback",
+   "test": "internal/arch ^TestExposedModulesSeesEveryWayOut$",
+   "why": "經回呼參數交出模組看不到"
+  }
+ ]
+}

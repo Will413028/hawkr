@@ -23,7 +23,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
@@ -53,12 +52,6 @@ func (q *queue) Enqueue(ctx context.Context, args river.JobArgs, _ *river.Insert
 
 func (*queue) EnqueueReport(context.Context, river.JobArgs, *river.InsertOpts) (bool, error) {
 	return true, nil
-}
-
-type noRegistry struct{}
-
-func (noRegistry) Lookup(context.Context, string) (gcis.Registration, bool, error) {
-	return gcis.Registration{}, false, nil
 }
 
 type noProducts struct{}
@@ -138,7 +131,8 @@ func newIDs() func() uuid.UUID {
 
 func setup(t *testing.T) *fixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Migrations(
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
+		sellerfixture.MediaMigration(),
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		sellerfixture.IdentityMigration(),
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
@@ -151,10 +145,11 @@ func setup(t *testing.T) *fixture {
 	q := &queue{}
 	bus := events.NewBus()
 	now := func() time.Time { return epoch.Add(time.Duration(tick.Add(1)) * time.Second) }
-	owner := sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}, sellerfixture.BuyerFakes{Media: sellerfixture.NewFakeMedia()})
+	owners := sellerfixture.NewProviders(t, d, now, slog.New(slog.DiscardHandler))
+	owner := buyer.New(buyer.Deps{DB: d, Events: bus, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Media: owners.Media, Jobs: owners.Jobs})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	id := sellerfixture.NewIdentity(d, bus, nil, now, log)
-	sl := sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, ProductStores: noProducts{}, Now: now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, q, now, log)}, sellerfixture.SellerFakes{Jobs: q, Media: sellerfixture.NewFakeMedia(), Registry: noRegistry{}})
+	sl := seller.New(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, ProductStores: noProducts{}, Now: now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, owners.Jobs, now, log), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
 	gate := &suspendable{Module: sl}
 	storeIDs := make([]int64, 3)
 	for i, name := range []string{"店 A", "店 B", "店 C"} {

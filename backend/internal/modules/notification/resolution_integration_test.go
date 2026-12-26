@@ -37,7 +37,8 @@ import (
 func setupResolution(t *testing.T) *fixture {
 	t.Helper()
 	t.Parallel()
-	d := pg.NewDB(t, testdb.Migrations(
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
+		sellerfixture.MediaMigration(),
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
@@ -49,10 +50,10 @@ func setupResolution(t *testing.T) *fixture {
 	log := slog.New(slog.NewTextHandler(logs, nil))
 	bus := events.NewBus()
 	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
-	buyers := sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}, sellerfixture.BuyerFakes{Media: sellerfixture.NewFakeMedia()})
+	owners := sellerfixture.NewProviders(t, d, time.Now, log)
+	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
 	events.Subscribe(bus, buyers.OnAccountCreated)
-	q := nopReportingJobs{}
-	sl := sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, ProductStores: dirNoProducts{}, Now: time.Now, Logger: log, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log}, q)}, sellerfixture.SellerFakes{Jobs: q, Media: sellerfixture.NewFakeMedia(), Registry: dirNoRegistry{}})
+	sl := seller.New(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, ProductStores: dirNoProducts{}, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log, Jobs: owners.Jobs}), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
 	resolver := newResolver(buyers, sl, &fakeReporters{})
 	rec := &recorder{}
 	m := newModule(ports{

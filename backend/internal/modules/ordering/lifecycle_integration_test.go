@@ -128,7 +128,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 	coup := coupon.New(coupon.Deps{DB: d, Stores: sellers, Buyers: buyers, Events: f.bus, NewID: uuid.NewV7, Now: clock})
 	chargeFake := paymenttest.NewChargeFake()
 	box := inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: clock, Logger: logger})
-	payments := sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Events: f.bus, Inbox: box, Audit: audit, Provider: paymenttest.Provider(paymenttest.NewFake()), Identity: accounts, Charge: paymenttest.ChargeProvider(chargeFake), Now: clock, Logger: logger}, queue)
+	payments := payment.New(payment.Deps{DB: d, Events: f.bus, Jobs: queue, Inbox: box, Audit: audit, Provider: paymenttest.Provider(paymenttest.NewFake()), Identity: accounts, Charge: paymenttest.ChargeProvider(chargeFake), Now: clock, Logger: logger})
 	workspace := &recordingWorkspace{}
 	f.workspace = workspace
 	workspace.subscribe(f.bus)

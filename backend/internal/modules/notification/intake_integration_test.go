@@ -308,7 +308,8 @@ func (s *syncBuffer) String() string {
 func setupIntake(t *testing.T) *fixture {
 	t.Helper()
 	t.Parallel()
-	d := pg.NewDB(t, testdb.Migrations(
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
+		sellerfixture.MediaMigration(),
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
@@ -321,7 +322,8 @@ func setupIntake(t *testing.T) *fixture {
 	log := slog.New(slog.NewTextHandler(logs, nil))
 	bus := events.NewBus()
 	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
-	buyers := sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}, sellerfixture.BuyerFakes{Media: sellerfixture.NewFakeMedia()})
+	owners := sellerfixture.NewProviders(t, d, time.Now, log)
+	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
 	events.Subscribe[identity.AccountCreated](bus, buyers.OnAccountCreated)
 	stores := &fakeStores{retired: map[int64]bool{}}
 	rec := &recorder{}

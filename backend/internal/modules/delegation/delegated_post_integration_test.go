@@ -151,7 +151,7 @@ func (f *fixture) createPost(c DelegatedCaller, op uuid.UUID, body, token string
 
 func (f *fixture) mustCreate(t *testing.T, o operator, op uuid.UUID, body string) written {
 	t.Helper()
-	r, err := f.createPost(f.caller(t, o, methodCreate), op, body, fmt.Sprintf("tok-%d", f.next()))
+	r, err := f.createPost(f.caller(t, o, methodCreate), op, body, f.postToken(t, o.storeID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -624,7 +624,7 @@ func TestOwnerPostWritesLeaveNoAuditRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := f.realSocial.CreatePost(ctx, st, social.CreatePostInput{Body: "店主的貼文", ImageToken: fmt.Sprintf("tok-%d", f.next())}, nil)
+	p, err := f.realSocial.CreatePost(ctx, st, social.CreatePostInput{Body: "店主的貼文", ImageToken: f.postToken(t, o.session.Session.Target.StoreID)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -721,7 +721,7 @@ func TestDelegatedCreateWithPublishLeavesACreateRowAndAPublishRowForTheDelegate(
 	sid := o.session.Session.ID
 	op := f.op("店家請我們代為建立並上架")
 	method := DelegatedMethod{Capability: CapabilityPostsPublish, Action: AuditPostCreate, Resource: ResourcePost}
-	token := fmt.Sprintf("tok-%d", f.next())
+	token := f.postToken(t, o.storeID)
 	r, err := f.writePost(f.caller(t, o, method), DelegatedWrite{RequestID: op},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
 			p, err := f.realSocial.CreatePost(ctx, st, social.CreatePostInput{Body: "建立並發布", ImageToken: token, Publish: true}, actor)
@@ -796,7 +796,7 @@ func TestDelegatedCreateWithAScheduleLeavesBothAuditRowsOrNothing(t *testing.T) 
 	sid := o.session.Session.ID
 
 	bad := f.op("太近")
-	if _, err := f.createScheduledPost(f.caller(t, o, methodCreateRelease), bad, "排太近", fmt.Sprintf("tok-%d", f.next()), f.now.Add(time.Minute)); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.createScheduledPost(f.caller(t, o, methodCreateRelease), bad, "排太近", f.postToken(t, o.storeID), f.now.Add(time.Minute)); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("時間超出界限：%v", err)
 	}
 	if n := f.postCount(t, o.storeID); n != 0 || f.resultRows(t, sid, "SUCCEEDED") != 0 {
@@ -807,7 +807,7 @@ func TestDelegatedCreateWithAScheduleLeavesBothAuditRowsOrNothing(t *testing.T) 
 	}
 
 	op := f.op("排好")
-	r, err := f.createScheduledPost(f.caller(t, o, methodCreateRelease), op, "排程建立", fmt.Sprintf("tok-%d", f.next()), f.now.Add(time.Hour))
+	r, err := f.createScheduledPost(f.caller(t, o, methodCreateRelease), op, "排程建立", f.postToken(t, o.storeID), f.now.Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}

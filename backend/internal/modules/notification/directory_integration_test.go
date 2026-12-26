@@ -14,8 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 
-	"github.com/riverqueue/river"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/announce"
@@ -23,25 +21,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
-
-type nopReportingJobs struct{}
-
-func (nopReportingJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
-func (nopReportingJobs) EnqueueReport(context.Context, river.JobArgs, *river.InsertOpts) (bool, error) {
-	return true, nil
-}
-
-type dirNoRegistry struct{}
-
-func (dirNoRegistry) Lookup(context.Context, string) (gcis.Registration, bool, error) {
-	return gcis.Registration{}, false, nil
-}
 
 type dirNoProducts struct{}
 
@@ -51,7 +35,8 @@ func (dirNoProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64
 
 func TestNewDirectoryListsBuyersAndStoresWithTheirOwnCursors(t *testing.T) {
 	t.Parallel()
-	d := pg.NewDB(t, testdb.Migrations(
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
+		sellerfixture.MediaMigration(),
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
@@ -60,14 +45,14 @@ func TestNewDirectoryListsBuyersAndStoresWithTheirOwnCursors(t *testing.T) {
 	))
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	bus := events.NewBus()
-	q := nopReportingJobs{}
 	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
-	b := sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}, sellerfixture.BuyerFakes{Media: sellerfixture.NewFakeMedia()})
+	owners := sellerfixture.NewProviders(t, d, time.Now, log)
+	b := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
 	if _, err := id.DevNewAccount(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	events.Subscribe(bus, b.OnAccountCreated)
-	sl := sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, ProductStores: dirNoProducts{}, Now: time.Now, Logger: log, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log}, q)}, sellerfixture.SellerFakes{Jobs: q, Media: sellerfixture.NewFakeMedia(), Registry: dirNoRegistry{}})
+	sl := seller.New(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, ProductStores: dirNoProducts{}, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log, Jobs: owners.Jobs}), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
 	dir := newDirectory(b, sl)
 	ctx := context.Background()
 

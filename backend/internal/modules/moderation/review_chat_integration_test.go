@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -28,15 +29,13 @@ const reverseAction = "/test/ReverseHide"
 
 func (f *fixture) reviewBy(t *testing.T, b buyer.Profile, storeID int64, rating int, content string, tokens ...string) review.Review {
 	t.Helper()
-	n := f.next() + 1000
-	no := fmt.Sprintf("N%d", n)
+	ctx := context.Background()
+	completedAt := f.clock().Add(-24 * time.Hour)
+	orderID, err := orderfixture.Insert(ctx, f.db, orderfixture.Order{StoreID: storeID, BuyerID: b.BuyerID, Payable: 120, CompletedAt: completedAt})
+	must(t, err)
 	itemID := uuid.NewV7()
-	f.orders.mu.Lock()
-	f.orders.byNo[no] = review.OrderForReview{
-		OrderNo: no, BuyerID: b.BuyerID, StoreID: storeID, Status: review.OrderStatusCompleted, CompletedAt: f.clock().Add(-24 * time.Hour),
-		Items: []review.OrderItem{{OrderItemID: itemID, ProductID: uuid.UUID{15: 77}, SkuName: "紅茶 100g", Price: 120}},
-	}
-	f.orders.mu.Unlock()
+	must(t, orderfixture.Item(ctx, f.db, orderID, itemID, uuid.UUID{15: 77}, "紅茶 100g", 120))
+	no := "O" + orderID.String()
 	r, err := f.review.Submit(context.Background(), review.SubmitInput{BuyerID: b.BuyerID, OrderNo: no, OrderItemID: itemID, Rating: rating, Content: content, StagedTokens: tokens})
 	if err != nil {
 		t.Fatal(err)
@@ -178,7 +177,7 @@ func TestReviewReportHideAndReverse(t *testing.T) {
 	storeID, _ := f.exposableStore(t)
 	author := f.buyerProfile(t)
 	reporter, _ := f.newBuyer(t)
-	r := f.reviewBy(t, author, storeID, 2, "不好吃", f.stage(t))
+	r := f.reviewBy(t, author, storeID, 2, "不好吃", f.stageAs(t, author.AccountID))
 	if len(r.Images) != 1 {
 		t.Fatalf("評價要有一張圖：%+v", r.Images)
 	}

@@ -50,7 +50,7 @@ func (f *fixture) draftPost(t *testing.T, storeID int64) social.Post {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := f.realSocial.CreatePost(context.Background(), st, social.CreatePostInput{Body: "代行排程的貼文", ImageToken: fmt.Sprintf("tok-%d", f.next())}, nil)
+	p, err := f.realSocial.CreatePost(context.Background(), st, social.CreatePostInput{Body: "代行排程的貼文", ImageToken: f.postToken(t, storeID)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

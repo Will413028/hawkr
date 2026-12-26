@@ -121,8 +121,6 @@ var TestPortsUsers = []string{
 	"internal/httpapi/ordering/characterization/monolith_integration_test.go",
 	"internal/httpapi/seller/admin_integration_test.go",
 	"internal/httpapi/social/characterization/monolith_integration_test.go",
-	"internal/modules/delegation/delegation_integration_test.go",
-	"internal/modules/moderation/fixture_integration_test.go",
 	"internal/testkit/sellerfixture/ports.go",
 }
 

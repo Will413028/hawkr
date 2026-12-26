@@ -17,8 +17,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
-
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -62,12 +60,6 @@ func (q *testQueue) count(kind string) int {
 
 func (*testQueue) EnqueueReport(context.Context, river.JobArgs, *river.InsertOpts) (bool, error) {
 	return true, nil
-}
-
-type noRegistry struct{}
-
-func (noRegistry) Lookup(context.Context, string) (gcis.Registration, bool, error) {
-	return gcis.Registration{}, false, nil
 }
 
 type noProducts struct{}
@@ -148,16 +140,17 @@ func setup(t *testing.T) *fixture { return setupWith(t) }
 
 func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Migrations(append([]migrate.Module{{Name: "identity", Dir: identity.Migrations()}, {Name: "buyer", Dir: buyer.Migrations()}, {Name: "seller", Dir: seller.Migrations()}, sellerfixture.PaymentMigration(), {Name: "offboarding", Dir: Migrations()}, {Name: preservation.Schema, Dir: preservation.Migrations()}}, extra...)...))
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(append([]migrate.Module{sellerfixture.MediaMigration(), {Name: "identity", Dir: identity.Migrations()}, {Name: "buyer", Dir: buyer.Migrations()}, {Name: "seller", Dir: seller.Migrations()}, sellerfixture.PaymentMigration(), {Name: "offboarding", Dir: Migrations()}, {Name: preservation.Schema, Dir: preservation.Migrations()}}, extra...)...))
 	bus := events.NewBus()
 	queue := &testQueue{}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
-	b := sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}, sellerfixture.BuyerFakes{Jobs: queue, Media: sellerfixture.NewFakeMedia()})
+	owners := sellerfixture.NewProviders(t, d, time.Now, log)
+	b := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
 	events.Subscribe(bus, b.OnAccountErasable)
 	kycMAC := sealtest.MAC(t)
 	orders := &testOrders{}
-	sl := sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: kycMAC, DB: d, Events: bus, Identity: id, ProductStores: noProducts{}, Now: time.Now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, queue, time.Now, log)}, sellerfixture.SellerFakes{Jobs: queue, Media: sellerfixture.NewFakeMedia(), Registry: noRegistry{}})
+	sl := seller.New(seller.Deps{KYCMAC: kycMAC, DB: d, Events: bus, Identity: id, ProductStores: noProducts{}, Now: time.Now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, owners.Jobs, time.Now, log), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
 	m := newModule(ports{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now})
 	return &fixture{db: d, identity: id, buyer: b, seller: sl, orders: orders, module: m, queue: queue, bus: bus}
 }

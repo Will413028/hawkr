@@ -30,7 +30,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
@@ -201,12 +200,6 @@ func (*queue) EnqueueReport(context.Context, river.JobArgs, *river.InsertOpts) (
 	return true, nil
 }
 
-type noRegistry struct{}
-
-func (noRegistry) Lookup(context.Context, string) (gcis.Registration, bool, error) {
-	return gcis.Registration{}, false, nil
-}
-
 type noProducts struct{}
 
 func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
@@ -267,7 +260,8 @@ func setup(t *testing.T) *fixture {
 	f.media = media.New(media.Deps{DB: database, Jobs: jobs.NewDiscard(), Store: mediatest.NewMemoryStore().ObjectStore(), Keyring: ring, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
 	bus := f.bus
 	identityModule := sellerfixture.NewIdentity(database, bus, nil, f.clock, logger)
-	f.stores.owner = sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: sealtest.MAC(t), DB: database, Events: bus, Identity: identityModule, ProductStores: noProducts{}, Now: f.clock, Logger: logger, Payment: sellerfixture.NewPayment(database, bus, f.jobs, f.clock, logger)}, sellerfixture.SellerFakes{Jobs: f.jobs, Media: f.media, Registry: noRegistry{}})
+	owners := sellerfixture.NewProviders(t, database, f.clock, logger)
+	f.stores.owner = seller.New(seller.Deps{KYCMAC: sealtest.MAC(t), DB: database, Events: bus, Identity: identityModule, ProductStores: noProducts{}, Now: f.clock, Logger: logger, Payment: sellerfixture.NewPayment(database, bus, owners.Jobs, f.clock, logger), Jobs: owners.Jobs, Media: f.media, Registry: owners.Registry})
 	seedBuyers(t, database, []int64{b1, b2, 5, 7})
 	for i := range 2 {
 		accountID, err := sellerfixture.NewAccount(context.Background(), database, f.clock())
@@ -287,7 +281,7 @@ func setup(t *testing.T) *fixture {
 			f.s2 = store.StoreID
 		}
 	}
-	f.buyers.owner = sellerfixture.BuyerWithFakes(buyer.Deps{DB: database, Events: f.bus, Now: f.clock, Logger: logger}, sellerfixture.BuyerFakes{Media: f.media})
+	f.buyers.owner = buyer.New(buyer.Deps{DB: database, Events: f.bus, Now: f.clock, Logger: logger, Jobs: owners.Jobs, Media: f.media})
 	ports := im.PortsOf(im.Deps{DB: database, Events: f.bus, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
 	ports.Jobs, ports.Media, ports.Buyers, ports.Stores, ports.Orders, ports.Parties = f.jobs, f.media, f.buyers, f.stores, f.orders, partyfixture.DB(database)
 	f.m = im.NewForTest(ports)

@@ -3,9 +3,12 @@
 package delegation
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	stdimage "image"
+	"image/png"
 	"io"
 	"log/slog"
 	"sync"
@@ -13,6 +16,10 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
+	"github.com/Will413028/hawkr/backend/internal/testkit/delegationfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/riverqueue/river"
@@ -46,7 +53,7 @@ type fixture struct {
 	jobs       *queue
 	realSocial *social.Module
 	catalog    *catalog.Module
-	media      *sellerfixture.FakeMedia
+	media      *sellerfixture.Media
 	sellers    *seller.Reader
 	nextID     int64
 }
@@ -78,6 +85,9 @@ func build(t *testing.T, withSocial bool) *fixture {
 	if withSocial {
 		modules = append(modules,
 			sellerfixture.BuyerMigration(),
+			sellerfixture.MediaMigration(),
+			sellerfixture.PaymentMigration(),
+			migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
 			migrate.Module{Name: "seller", Dir: seller.Migrations()},
 			migrate.Module{Name: "social", Dir: social.Migrations()},
 			migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
@@ -92,16 +102,24 @@ func build(t *testing.T, withSocial bool) *fixture {
 	f.bus = events.NewBus()
 	f.identity = identity.New(identity.Deps{DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if withSocial {
-		f.media = sellerfixture.NewFakeMedia()
-		f.media.Key = func(token string) string { return "post/" + token + ".jpg" }
-		f.sellers = seller.NewReader(d, func() time.Time { return f.now })
-		ports := social.PortsOf(social.Deps{DB: d, Events: f.bus, NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
-		ports.Parties, ports.Media, ports.Fingerprints, ports.Jobs = partyfixture.DB(d), f.media, f.media, &queue{}
-		ports.Stores, ports.StoreBlocks = f.sellers, noStoreBlocks{}
-		ports.HasOpenMatchReview = func(context.Context, uuid.UUID) (bool, error) { return false, nil }
-		f.realSocial = social.NewWithPorts(ports)
+		log := slog.New(slog.NewTextHandler(io.Discard, nil))
+		clock := func() time.Time { return f.now }
+		jc, err := jobs.NewInsertOnly(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		objects := sellerfixture.NewMemoryStore()
+		if f.media, err = sellerfixture.NewMedia(d, jc, objects, clock, log); err != nil {
+			t.Fatal(err)
+		}
+		kit, err := delegationfixture.New(delegationfixture.Config{
+			DB: d, Events: f.bus, Jobs: jc, Objects: objects, KYCMAC: sealtest.MAC(t), Now: clock, Logger: log,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.sellers, f.realSocial, f.catalog = kit.SellerReader, kit.Social, kit.Catalog
 		f.social = f.realSocial
-		f.catalog = catalog.NewWithPorts(withScreenStubs(catalog.Ports{StoreAccounts: partyfixture.DB(d).Stores, DB: d, NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: f.media, Events: f.bus, Restock: noRestock{}, Jobs: &queue{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
 	}
 	f.m = f.newDelegation()
 	events.Subscribe(f.bus, f.m.OnAdminRoleRevoked)
@@ -233,25 +251,32 @@ func (q *queue) optsOf(scheduleID uuid.UUID) *river.InsertOpts {
 	return nil
 }
 
-type noStoreBlocks struct{}
-
-func (noStoreBlocks) StoreBlocksBuyer(context.Context, int64, int64) (bool, error) { return false, nil }
-
 func (noSchedules) PendingSchedulerRefs(context.Context, social.ScheduleKind) ([]string, error) {
-	return nil, nil
-}
-
-type noRestock struct{}
-
-func (noRestock) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
-
-func (noRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error {
-	return nil
-}
-func (noRestock) SubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {
 	return nil, nil
 }
 
 func noBuyerAccount(_ context.Context, buyerID int64) (int64, error) {
 	return 0, fmt.Errorf("delegation 不查買家帳號，卻查了 %d", buyerID)
+}
+
+func (f *fixture) stage(t *testing.T, uploader sellerfixture.Uploader) string {
+	t.Helper()
+	var image bytes.Buffer
+	if err := png.Encode(&image, stdimage.NewRGBA(stdimage.Rect(0, 0, 4, 4))); err != nil {
+		t.Fatal(err)
+	}
+	staged, err := f.media.PutPublic(context.Background(), uploader, &image)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return staged.Token
+}
+
+func (f *fixture) postToken(t *testing.T, storeID int64) string {
+	t.Helper()
+	st, err := f.sellers.Store(context.Background(), storeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f.stage(t, sellerfixture.Uploader{ID: st.AccountID})
 }

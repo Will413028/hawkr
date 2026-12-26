@@ -5,34 +5,33 @@ package moderation
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	stdimage "image"
 	"image/png"
 	"io"
 	"log/slog"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/testkit/moderationfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
-
-	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
@@ -44,86 +43,9 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-type testQueue struct {
-	mu   sync.Mutex
-	args []river.JobArgs
-}
-
-func (q *testQueue) Enqueue(ctx context.Context, args river.JobArgs, _ *river.InsertOpts) error {
-	if _, ok := db.TxFrom(ctx); !ok {
-		return errors.New("enqueue outside transaction")
-	}
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	q.args = append(q.args, args)
-	return nil
-}
-
-func (*testQueue) EnqueueReport(context.Context, river.JobArgs, *river.InsertOpts) (bool, error) {
-	return true, nil
-}
-
-type noRegistry struct{}
-
-func (noRegistry) Lookup(context.Context, string) (gcis.Registration, bool, error) {
-	return gcis.Registration{}, false, nil
-}
-
-type noProducts struct{}
-
-func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
-	return nil, nil
-}
-
-type noProductVerifier struct{}
-
-func (noProductVerifier) VerifyProduct(context.Context, uuid.UUID, int64) error {
-	return social.ErrProductNotAvailable
-}
-
-type storeBlocksFromTable struct{ db *db.DB }
-
-func (s storeBlocksFromTable) StoreBlocksBuyer(ctx context.Context, storeID, buyerID int64) (bool, error) {
-	var blocked bool
-	err := s.db.Conn(ctx).QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM seller.store_blocks WHERE store_id = $1 AND buyer_id = $2)", storeID, buyerID).Scan(&blocked)
-	return blocked, err
-}
-
-type reviewOrders struct {
-	mu   sync.Mutex
-	byNo map[string]review.OrderForReview
-}
-
-func (o *reviewOrders) OrderForReview(_ context.Context, orderNo string) (review.OrderForReview, error) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	v, ok := o.byNo[orderNo]
-	if !ok {
-		return review.OrderForReview{}, review.ErrOrderNotFound
-	}
-	return v, nil
-}
-
-type chatOrders struct{}
-
-func (chatOrders) OpenOrderBetween(context.Context, int64, int64) (bool, error) { return false, nil }
-
-type chatStores struct{ *seller.Module }
-
-func (s chatStores) Store(ctx context.Context, id int64) (seller.Store, error) {
-	st, err := s.Module.Store(ctx, id)
-	if err != nil {
-		return seller.Store{}, err
-	}
-	st.Status, st.Sanctions = seller.Active, seller.NoSanctions()
-	st.Conditions = seller.Conditions{Derived: true, Active: true, NotClosing: true}
-	return st, nil
-}
-
 type fixture struct {
 	review    *review.Module
 	im        *im.Module
-	orders    *reviewOrders
 	db        *db.DB
 	identity  *sellerfixture.Identity
 	buyer     *buyer.Module
@@ -135,9 +57,7 @@ type fixture struct {
 	media     *sellerfixture.Media
 	chatAsset uuid.UUID
 	objects   *sellerfixture.MemoryStore
-	jobs      *testQueue
 	bus       *events.Bus
-	ids       atomic.Int64
 	mu        sync.Mutex
 	now       time.Time
 }
@@ -160,6 +80,9 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 		sellerfixture.IdentityMigration(),
 		sellerfixture.MediaMigration(),
+		migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
+		migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
+		migrate.Module{Name: "ordering", Dir: ordering.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()}, sellerfixture.PaymentMigration(),
 		migrate.Module{Name: "social", Dir: social.Migrations()},
@@ -172,38 +95,16 @@ func setup(t *testing.T) *fixture {
 	bus := events.NewBus()
 	f.bus = bus
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	q := &testQueue{}
-	f.jobs = q
+	jc := mustV[*jobs.Client](t)(jobs.NewInsertOnly(d))
 	f.objects = sellerfixture.NewMemoryStore()
-	fm, err := sellerfixture.NewMedia(d, jobs.NewDiscard(), f.objects, f.clock, log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.media = fm
-	owner := ownerMedia{m: fm}
-	f.identity = sellerfixture.NewIdentity(d, bus, jobs.NewDiscard(), f.clock, log)
-	f.buyer = sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: f.clock, Logger: log}, sellerfixture.BuyerFakes{Media: owner, Jobs: q})
-	f.seller = sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: f.identity, ProductStores: noProducts{}, Now: f.clock, Logger: log, Payment: sellerfixture.NewPayment(d, bus, q, f.clock, log)}, sellerfixture.SellerFakes{Jobs: q, Media: owner, Registry: noRegistry{}})
-	f.sellerRd = seller.NewReader(d, f.clock)
-	socialPorts := social.PortsOf(social.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: f.clock, Logger: log})
-	socialPorts.Parties = partyfixture.DB(d)
-	socialPorts.Media = owner
-	socialPorts.Fingerprints = fm
-	socialPorts.Jobs = q
-	socialPorts.Buyers = f.buyer
-	socialPorts.Stores = f.sellerRd
-	socialPorts.StoreBlocks = storeBlocksFromTable{d}
-	socialPorts.Products = noProductVerifier{}
-	f.social = social.NewWithPorts(socialPorts)
-	f.suspend = accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: f.identity, Seller: f.seller, Logger: log})
-	f.orders = &reviewOrders{byNo: map[string]review.OrderForReview{}}
-	reviewPorts := review.PortsOf(review.Deps{DB: d, Events: bus, Buyers: f.buyer, NewID: uuid.NewV7, Now: f.clock, Logger: log})
-	reviewPorts.Media, reviewPorts.Jobs, reviewPorts.Stores, reviewPorts.Orders, reviewPorts.Catalog, reviewPorts.Parties = owner, q, f.sellerRd, f.orders, ratingSink{}, partyfixture.DB(d)
-	f.review = review.NewWithPorts(reviewPorts)
-	imPorts := im.PortsOf(im.Deps{DB: d, Events: bus, Buyers: f.buyer, NewID: uuid.NewV7, Now: f.clock, Logger: log})
-	imPorts.Jobs, imPorts.Media, imPorts.Stores, imPorts.Orders, imPorts.Parties = q, owner, chatStores{f.seller}, chatOrders{}, partyfixture.DB(d)
-	f.im = im.NewWithPorts(imPorts)
-	f.module = newModule(ports{Parties: partyfixture.DB(d), DB: d, Jobs: q, Events: bus, Social: f.social, Review: f.review, IM: f.im, Seller: f.seller, Buyer: f.buyer, Suspension: f.suspend, NewID: uuid.NewV7, Now: f.clock, Logger: log})
+	f.media = mustV[*sellerfixture.Media](t)(sellerfixture.NewMedia(d, jc, f.objects, f.clock, log))
+	f.identity = sellerfixture.NewIdentity(d, bus, jc, f.clock, log)
+	kit := mustV[moderationfixture.Modules](t)(moderationfixture.New(moderationfixture.Config{
+		DB: d, Events: bus, Jobs: jc, Objects: f.objects, KYCMAC: sealtest.MAC(t), Now: f.clock, Logger: log,
+	}))
+	f.buyer, f.seller, f.sellerRd, f.social = kit.Buyer, kit.Seller, kit.SellerReader, kit.Social
+	f.review, f.im, f.suspend = kit.Review, kit.IM, kit.Suspension
+	f.module = newModule(ports{Parties: partyfixture.DB(d), DB: d, Jobs: jc, Events: bus, Social: f.social, Review: f.review, IM: f.im, Seller: f.seller, Buyer: f.buyer, Suspension: f.suspend, NewID: uuid.NewV7, Now: f.clock, Logger: log})
 	events.Subscribe(bus, f.buyer.OnAccountCreated)
 	events.Subscribe(bus, f.social.OnBuyerDeletionRequested)
 	events.Subscribe(bus, f.social.OnBuyerDeleted)
@@ -218,8 +119,6 @@ func setup(t *testing.T) *fixture {
 	events.Subscribe(bus, f.module.Retention().OnStoreRetired)
 	return f
 }
-
-func (f *fixture) next() int64 { return f.ids.Add(1) + 100 }
 
 func (f *fixture) exec(t *testing.T, sql string, args ...any) {
 	t.Helper()
@@ -283,7 +182,7 @@ func (f *fixture) post(t *testing.T, storeID int64, body string) social.Post {
 		t.Fatal(err)
 	}
 	p, err := f.social.CreatePost(context.Background(), st, social.CreatePostInput{
-		Body: body, ImageToken: f.stage(t), Publish: true,
+		Body: body, ImageToken: f.stageAs(t, st.AccountID), Publish: true,
 	}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -332,24 +231,6 @@ func kindOf(err error) apperr.Kind { return apperr.KindOf(err) }
 
 var stagedUploader = sellerfixture.Uploader{ID: 1}
 
-type ownerMedia struct{ m *sellerfixture.Media }
-
-func (o ownerMedia) Confirm(ctx context.Context, _ sellerfixture.Uploader, token string, want sellerfixture.Visibility) (sellerfixture.ConfirmedAsset, error) {
-	return o.m.Confirm(ctx, stagedUploader, token, want)
-}
-
-func (o ownerMedia) MarkDeleted(ctx context.Context, ids []uuid.UUID) error {
-	return o.m.MarkDeleted(ctx, ids)
-}
-
-func (o ownerMedia) CopyToSecure(ctx context.Context, u sellerfixture.Uploader, id uuid.UUID) (uuid.UUID, error) {
-	return o.m.CopyToSecure(ctx, stagedUploader, id)
-}
-
-func (o ownerMedia) ReadSecure(ctx context.Context, id uuid.UUID) (io.ReadCloser, string, error) {
-	return o.m.ReadSecure(ctx, id)
-}
-
 func tinyPNG(t *testing.T) []byte {
 	t.Helper()
 	var b bytes.Buffer
@@ -361,7 +242,12 @@ func tinyPNG(t *testing.T) []byte {
 
 func (f *fixture) stage(t *testing.T) string {
 	t.Helper()
-	res, err := f.media.PutPublic(context.Background(), stagedUploader, bytes.NewReader(tinyPNG(t)))
+	return f.stageAs(t, stagedUploader.ID)
+}
+
+func (f *fixture) stageAs(t *testing.T, accountID int64) string {
+	t.Helper()
+	res, err := f.media.PutPublic(context.Background(), sellerfixture.Uploader{ID: accountID}, bytes.NewReader(tinyPNG(t)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -376,8 +262,6 @@ func (f *fixture) assetState(t *testing.T, id uuid.UUID) string {
 	}
 	return string(st)
 }
-
-type ratingSink struct{ review.Catalog }
 
 func (f *fixture) stagedAssets(t *testing.T) int {
 	t.Helper()

@@ -393,7 +393,7 @@ func TestBuyerReportSnapshotSurvivesPIIClear(t *testing.T) {
 	ctx := context.Background()
 	target, accountID := f.newBuyer(t)
 	profile := mustV[buyer.Profile](t)(f.buyer.Profile(ctx, accountID))
-	token := f.stage(t)
+	token := f.stageAs(t, accountID)
 	mustV[buyer.Profile](t)(f.buyer.UpdateProfile(ctx, buyer.UpdateProfileInput{BuyerID: target, ExpectedVersion: profile.Version, AvatarStagedToken: &token}))
 	var originalAvatar uuid.UUID
 	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT avatar_asset_id FROM buyer.buyers WHERE buyer_id = $1", target).Scan(&originalAvatar); err != nil {
@@ -429,7 +429,7 @@ func TestReviewReportFreezesReviewAndReply(t *testing.T) {
 	storeID, _ := f.exposableStore(t)
 	author := f.buyerProfile(t)
 	reporter, _ := f.newBuyer(t)
-	r := f.reviewBy(t, author, storeID, 4, "報告時的評價", f.stage(t))
+	r := f.reviewBy(t, author, storeID, 4, "報告時的評價", f.stageAs(t, author.AccountID))
 	st := mustV[seller.Store](t)(f.sellerRd.Store(ctx, storeID))
 	mustV[review.Review](t)(f.review.Reply(ctx, review.ReplyInput{Store: st, ReviewID: r.ID, Content: "報告時的店家回覆"}))
 	report := f.submit(t, reporter, Target{Kind: TargetReview, ContentID: r.ID}, policy.Spam)

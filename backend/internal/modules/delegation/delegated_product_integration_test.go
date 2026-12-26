@@ -5,7 +5,6 @@ package delegation
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"testing"
 	"uuid"
@@ -27,13 +26,13 @@ var (
 	methodProductBatch   = DelegatedMethod{Capability: CapabilityProductsPublish, Action: AuditProductBatchUnpublish, Resource: ResourceProduct}
 )
 
-func (f *fixture) productInput(t *testing.T, title string) catalog.ProductInput {
+func (f *fixture) productInput(t *testing.T, storeID int64, title string) catalog.ProductInput {
 	t.Helper()
 	var leaf uuid.UUID
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT id FROM catalog.categories WHERE parent_id IS NOT NULL ORDER BY id LIMIT 1`).Scan(&leaf); err != nil {
 		t.Fatal(err)
 	}
-	return catalog.ProductInput{Title: title, CategoryID: leaf, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 100}}, Gallery: []catalog.Image{{Token: fmt.Sprintf("prod-tok-%d", f.next())}}}
+	return catalog.ProductInput{Title: title, CategoryID: leaf, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 100}}, Gallery: []catalog.Image{{Token: f.stage(t, f.uploader(storeID))}}}
 }
 
 func (f *fixture) uploader(storeID int64) sellerfixture.Uploader {
@@ -85,7 +84,7 @@ func (f *fixture) createProduct(t *testing.T, c DelegatedCaller, op uuid.UUID, i
 
 func (f *fixture) mustCreateProduct(t *testing.T, o operator, title string) catalog.Product {
 	t.Helper()
-	r, err := f.createProduct(t, f.caller(t, o, methodProductCreate), f.op("建立"), f.productInput(t, title))
+	r, err := f.createProduct(t, f.caller(t, o, methodProductCreate), f.op("建立"), f.productInput(t, o.storeID, title))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +151,7 @@ func TestEveryDelegatedProductWriteLeavesOneSucceededAuditRow(t *testing.T) {
 	sid := o.session.Session.ID
 
 	createOp := f.op("店家請我們代為建立")
-	created, err := f.createProduct(t, f.caller(t, o, methodProductCreate), createOp, f.productInput(t, "山藥"))
+	created, err := f.createProduct(t, f.caller(t, o, methodProductCreate), createOp, f.productInput(t, o.storeID, "山藥"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +159,7 @@ func TestEveryDelegatedProductWriteLeavesOneSucceededAuditRow(t *testing.T) {
 		t.Fatalf("created = %+v", created)
 	}
 	updOp := f.op("修改標題")
-	in := f.productInput(t, "山藥二號")
+	in := f.productInput(t, o.storeID, "山藥二號")
 	in.Gallery = []catalog.Image{{AssetID: created.Product.Gallery[0].AssetID}}
 	updated, err := f.updateProduct(f.caller(t, o, methodProductUpdate), updOp, created.Product.ID, created.Product.Version, in)
 	if err != nil {
@@ -404,7 +403,7 @@ func TestDelegatedProductWritesStayInTheSessionStore(t *testing.T) {
 	theirs := f.activeProduct(t, other, "別家的")
 	sid := o.session.Session.ID
 
-	_, err := f.updateProduct(f.caller(t, o, methodProductUpdate), f.op("越界修改"), theirs.ID, theirs.Version, f.productInput(t, "被改了"))
+	_, err := f.updateProduct(f.caller(t, o, methodProductUpdate), f.op("越界修改"), theirs.ID, theirs.Version, f.productInput(t, o.storeID, "被改了"))
 	if apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("修改別家商品 = %v，預期 not found", err)
 	}
@@ -433,9 +432,9 @@ func TestMissingProductCapabilityIsRejectedForEveryWriteAndLeavesFailedRows(t *t
 			t.Errorf("%s：%v，預期 DenialCapabilityDenied", name, err)
 		}
 	}
-	_, err := f.createProduct(t, f.caller(t, o, methodProductCreate), f.op("r"), f.productInput(t, "x"))
+	_, err := f.createProduct(t, f.caller(t, o, methodProductCreate), f.op("r"), f.productInput(t, o.storeID, "x"))
 	deny("建立", err)
-	_, err = f.updateProduct(f.caller(t, o, methodProductUpdate), f.op("r"), p.ID, p.Version, f.productInput(t, "x"))
+	_, err = f.updateProduct(f.caller(t, o, methodProductUpdate), f.op("r"), p.ID, p.Version, f.productInput(t, o.storeID, "x"))
 	deny("修改", err)
 	_, err = f.setProductStatus(f.caller(t, o, methodProductPublish), f.op("r"), p.ID, p.Version, catalog.StatusActive)
 	deny("上架", err)
@@ -472,7 +471,7 @@ func TestOwnerProductWritesLeaveNoAuditRows(t *testing.T) {
 	f := build(t, true)
 	ctx := context.Background()
 	o := f.newOperator(t, "prod-owner", productCaps...)
-	p, err := f.catalog.CreateProduct(ctx, o.storeID, f.uploader(o.storeID), f.productInput(t, "店主自己建的"), nil)
+	p, err := f.catalog.CreateProduct(ctx, o.storeID, f.uploader(o.storeID), f.productInput(t, o.storeID, "店主自己建的"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
