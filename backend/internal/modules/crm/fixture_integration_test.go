@@ -142,6 +142,7 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		sellerfixture.IdentityMigration(),
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		sellerfixture.PaymentMigration(),
 		migrate.Module{Name: "crm", Dir: crm.Migrations()},
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 		migrate.Module{Name: "ordering", Dir: ordering.Migrations()},

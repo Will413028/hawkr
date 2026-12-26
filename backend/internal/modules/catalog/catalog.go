@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
@@ -592,6 +593,21 @@ func (m *Module) AddFavorite(ctx context.Context, productID uuid.UUID) error {
 
 func (m *Module) RemoveFavorite(ctx context.Context, productID uuid.UUID) error {
 	return m.product.RemoveFavorite(ctx, productID)
+}
+
+func (m *Module) OnFavoriteAdded(ctx context.Context, e buyer.FavoriteAdded) error {
+	err := m.AddFavorite(ctx, e.ProductID)
+	if errors.Is(err, ErrProductNotFound) {
+		return apperr.DeveloperOnly(apperr.KindNotFound, "product not found")
+	}
+	return err
+}
+
+func (m *Module) OnFavoriteRemoved(ctx context.Context, e buyer.FavoriteRemoved) error {
+	if err := m.RemoveFavorite(ctx, e.ProductID); err != nil && !errors.Is(err, ErrProductNotFound) {
+		return err
+	}
+	return nil
 }
 
 func (m *Module) Categories(ctx context.Context) ([]Category, error) { return m.taxonomy.List(ctx) }

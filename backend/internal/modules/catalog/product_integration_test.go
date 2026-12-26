@@ -55,6 +55,7 @@ func newProductFixture(t *testing.T) *productFixture {
 		migrate.Module{Name: "media", Dir: media.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		sellerfixture.PaymentMigration(),
 		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: "catalog", Dir: Migrations()},

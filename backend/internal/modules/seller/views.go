@@ -5,6 +5,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/views"
 )
 
@@ -22,6 +23,10 @@ func (m *Module) RecordProductView(ctx context.Context, productID uuid.UUID) err
 
 func (m *Module) IngestProductView(ctx context.Context, v ProductView) error {
 	return m.views.Ingest(ctx, v.EventID, v.ProductID, v.OccurredAt)
+}
+
+func (m *Module) OnProductViewed(ctx context.Context, e buyer.ProductViewed) error {
+	return m.IngestProductView(ctx, ProductView{EventID: e.EventID, ProductID: e.ProductID, OccurredAt: e.OccurredAt})
 }
 
 func (m *Module) ProductViewsBetween(ctx context.Context, storeID int64, start, end time.Time) (int64, error) {

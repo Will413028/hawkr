@@ -426,7 +426,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
 			Moderation: moderationModule.Retention(), Assistant: newAssistantRetention(d, jc, log), Notification: notificationModule, Ordering: orderingModule, Procurement: newProcurementSubscriber(d, bus, jc, med, log),
 		},
-		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch, Payment: payments, Offboarding: deletion,
+		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch, Offboarding: deletion,
 	}
 	discoveryModule := newDiscovery(d, orderReads, catalogModule, reviewModule, sellerModule, audit, log)
 	gateway, err := gatewayproxy.New(gatewayURL, func(ctx context.Context) (gatewayproxy.Caller, bool) {
@@ -871,7 +871,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
 			Moderation: moderationModule, Assistant: newAssistantRetention(d, jc, log), Notification: notificationModule, Ordering: orderingModule, Procurement: newProcurementSubscriber(d, bus, jc, med, log),
 		},
-		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch, Payment: payments, Offboarding: deletion,
+		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch, Offboarding: deletion,
 	}
 	workerGraph, err := assembleWorkerGraph(workerAssemblyDeps{
 		Events: eventWiring,

@@ -55,6 +55,7 @@ func TestNewDirectoryListsBuyersAndStoresWithTheirOwnCursors(t *testing.T) {
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		sellerfixture.PaymentMigration(),
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))

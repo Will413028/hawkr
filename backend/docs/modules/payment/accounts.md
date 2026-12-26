@@ -16,7 +16,7 @@
   - 退款：`CreatePaymentRefund`（§12）；job 的內容 `RefundPayment`、`SyncPaymentRefund` 給 worker 與測試。
   - 賣家款項（§10）：`ReleaseOrderSettlement`（放行）、`RetryOrderSettlement`（後台重新嘗試）、`OrdersWaitingForAccount`、`ListPaymentMovements`、`ListBlockedSettlements`、`RecordExternalPayout`、`HasUnsettledPayouts`；job 的內容 `SendMovement`、`RunSettle` 給 worker 與測試。
   - 事件：`PayoutAccountChanged`、`PaymentChanged`、`RefundChanged`、`AutoRefundCompleted`（§5）。
-- 擁有者鍵是 `store_id`（seller 的店家；不建跨 schema FK）。出現第二種擁有者時再通用化（D28）。payment 不讀 seller：店家是否關閉讀自己的副本 `closed_stores`（由 seller 的事件同 transaction 寫入）；店主的帳號編號 `owner_account_id` 由 seller 呼叫 `RequestAccount` 時帶入、建立後不改，聯絡信箱與法律保留都用它（信箱向 identity 問）。
+- 擁有者鍵是 `store_id`（seller 的店家；不建跨 schema FK）。出現第二種擁有者時再通用化（D28）。payment 不讀 seller：店家是否關閉讀自己的副本 `closed_stores`（由 seller 同 transaction 呼叫寫入）；店主的帳號編號 `owner_account_id` 由 seller 呼叫 `RequestAccount` 時帶入、建立後不改，聯絡信箱與法律保留都用它（信箱向 identity 問）。
 - 不在本模組：開通閘門（seller 的 `store_requirement_flags`，讀 seller 自存的副本）、防詐 hash（seller 的 `account_identity_hashes`）、可曝光公告（seller）、webhook inbox 的表與派送（platform 的 `internal/platform/inbox`，D29）。
 
 ## 2. 收款帳戶

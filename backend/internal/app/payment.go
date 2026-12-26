@@ -159,15 +159,6 @@ func newPayment(d *db.DB, bus *events.Bus, jc *jobs.Client, box *inbox.Inbox, pr
 	return payment.New(payment.Deps{DB: d, Events: bus, Jobs: jc, Inbox: box, Audit: adminaudit.New(d, time.Now), Provider: provider, Charge: charge, Identity: id, Now: time.Now, Logger: log})
 }
 
-func subscribePaymentStoreState(bus *events.Bus, module *payment.Module) {
-	events.Subscribe(bus, func(ctx context.Context, e seller.StoreClosed) error {
-		return module.StoreClosed(ctx, e.StoreID, e.OccurredAt)
-	})
-	events.Subscribe(bus, func(ctx context.Context, e seller.StoreReopened) error {
-		return module.StoreReopened(ctx, e.StoreID)
-	})
-}
-
 func subscribeSellerPayout(bus *events.Bus, module *seller.Module) {
 	events.Subscribe(bus, module.OnPayoutAccountChanged)
 }

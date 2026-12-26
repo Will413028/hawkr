@@ -778,8 +778,8 @@
       "id": "b4-5g1c4b-app-misses-review-opened",
       "stack": "go-integration",
       "file": "backend/internal/app/catalog.go",
-      "old": "\t\treturn module.OnMatchReviewOpened(ctx, event)",
-      "new": "\t\treturn nil",
+      "old": "\tevents.Subscribe(bus, module.OnMatchReviewOpened)\n",
+      "new": "",
       "test": "internal/app ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesProduct$",
       "why": "app 要把 MatchReviewOpened 接給 catalog 凍結快照。"
     },
@@ -823,8 +823,8 @@
       "id": "b4-5g1c4b-revoke-never-rescreens",
       "stack": "go-integration",
       "file": "backend/internal/app/catalog.go",
-      "old": "\t\treturn module.OnMeasureRevoked(ctx, event)",
-      "new": "\t\treturn nil",
+      "old": "\tevents.Subscribe(bus, module.OnMeasureRevoked)\n",
+      "new": "",
       "test": "internal/app ^TestRevokedTakedownRescreensContentEditedWhileHidden$",
       "why": "下架期間改過內容，撤銷時要重排篩選。"
     },

@@ -140,7 +140,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
 			Moderation: moderationModule.Retention(), Assistant: assistantRetention, Notification: notificationModule, Ordering: orderingModule, Procurement: procurementSubscriberWithMedia(d, bus, queue, med, logger),
 		},
-		Buyer: buyers, Seller: sellers, Catalog: catalogModule, ContentMatch: contentMatch, Payment: payments, Offboarding: deletion,
+		Buyer: buyers, Seller: sellers, Catalog: catalogModule, ContentMatch: contentMatch, Offboarding: deletion,
 	}); err != nil {
 		t.Fatal(err)
 	}

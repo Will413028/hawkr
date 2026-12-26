@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sync"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -76,6 +77,21 @@ func PublishRequired[E any](ctx context.Context, b *Bus, e E, name string) error
 }
 
 func HasNamed[E any](b *Bus, name string) bool { return hasNamed[E](b, name) }
+
+func (b *Bus) Named() []string {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	var out []string
+	for t, hs := range b.handlers {
+		for _, h := range hs {
+			if h.name != "" {
+				out = append(out, t.PkgPath()+"."+t.Name()+" "+h.name)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
 
 func hasNamed[E any](b *Bus, name string) bool {
 	b.mu.RLock()

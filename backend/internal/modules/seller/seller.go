@@ -167,7 +167,7 @@ func newModule(d ports) *Module {
 	exposures := exposure.New()
 	suspensions := suspension.New(suspension.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Parties: d.Parties, Now: d.Now})
 	closings := closing.New(closing.Deps{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Suspensions: suspensions, Now: d.Now,
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Suspensions: suspensions, Payment: d.Payment, Now: d.Now,
 	})
 	kycService := kyc.New(kyc.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Identity: d.Identity, MAC: d.KYCMAC, Registry: d.Registry, Now: d.Now, Logger: d.Logger,

@@ -17,7 +17,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
-	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -51,7 +50,6 @@ type appEventWiring struct {
 	Buyer        *buyer.Module
 	Seller       *seller.Module
 	Catalog      *catalog.Module
-	Payment      *payment.Module
 	Offboarding  *offboarding.Module
 	ContentMatch *contentmatch.Module
 }
@@ -111,9 +109,6 @@ func validateAppEventWiring(w appEventWiring) error {
 	if w.Offboarding == nil {
 		return errors.New("app: missing required event dependency Offboarding")
 	}
-	if w.Payment == nil {
-		return errors.New("app: missing required event dependency Payment")
-	}
 	if w.Catalog == nil {
 		return errors.New("app: missing required event dependency Catalog")
 	}
@@ -140,7 +135,6 @@ func subscribeAppEvents(w appEventWiring) error {
 	subscribeCatalogAuthorityOrders(w.Bus, w.Catalog)
 	subscribeCatalogShippingProfiles(w.Bus, w.Catalog)
 	subscribeSellerPayout(w.Bus, w.Seller)
-	subscribePaymentStoreState(w.Bus, w.Payment)
 	subscribeOffboarding(w.Bus, w.Offboarding)
 	subscribeSellerViews(w.Bus, w.Seller)
 	subscribeSellerBuyerErasure(w.Bus, w.Seller)

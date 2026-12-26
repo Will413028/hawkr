@@ -3,6 +3,7 @@ package seller
 import (
 	"context"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 )
 
@@ -38,8 +39,8 @@ func (m *Module) BuyersBlockedByStore(ctx context.Context, storeID int64, buyerI
 	return m.block.BlockedBuyers(ctx, storeID, buyerIDs)
 }
 
-func (m *Module) OnBuyerErasable(ctx context.Context, buyerID int64) error {
-	return m.block.EnqueueClear(ctx, buyerID)
+func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
+	return m.block.EnqueueClear(ctx, e.BuyerID)
 }
 
 func (m *Module) ClearErasableBuyerBlocks(ctx context.Context, buyerID int64) error {

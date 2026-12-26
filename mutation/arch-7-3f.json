@@ -1,0 +1,112 @@
+{
+ "mutants": [
+  {
+   "id": "close-skips-payment",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/closing/closing.go",
+   "old": "if err := s.d.Payment.StoreClosed(ctx, current.StoreID, now); err != nil {",
+   "new": "if err := error(nil); err != nil {",
+   "test": "internal/modules/seller ^TestEveryCloseRecordsTheClosureInPayment$",
+   "why": "關店不再寫進 payment 的關店紀錄"
+  },
+  {
+   "id": "reopen-skips-payment",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/closing/closing.go",
+   "old": "if err := s.d.Payment.StoreReopened(ctx, storeID); err != nil {",
+   "new": "if err := error(nil); err != nil {",
+   "test": "internal/modules/seller ^TestReopeningClearsTheClosureInPayment$",
+   "why": "恢復營業後 payment 仍把店家當成關閉"
+  },
+  {
+   "id": "close-records-wrong-time",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/closing/closing.go",
+   "old": "s.d.Payment.StoreClosed(ctx, current.StoreID, now)",
+   "new": "s.d.Payment.StoreClosed(ctx, current.StoreID, now.Add(time.Second))",
+   "test": "internal/modules/seller ^TestEveryCloseRecordsTheClosureInPayment$",
+   "why": "payment 記下的關店時間和店家的不同"
+  },
+  {
+   "id": "guard-admits-closures",
+   "stack": "go",
+   "file": "backend/internal/arch/subscriptions.go",
+   "old": "handler := ast.Unparen(call.Args[len(call.Args)-1])\n",
+   "new": "handler := ast.Unparen(call.Args[len(call.Args)-1])\n\t\tif _, ok := handler.(*ast.FuncLit); ok {\n\t\t\tcontinue\n\t\t}\n",
+   "test": "internal/arch ^TestCheckSubscriptionsRejectsEveryIndirectForm$",
+   "why": "守門放行閉包訂閱"
+  },
+  {
+   "id": "guard-admits-foreign-publish",
+   "stack": "go",
+   "file": "backend/internal/arch/subscriptions.go",
+   "old": "if !kind.subscribe && owner != module {",
+   "new": "if !kind.subscribe && owner == \"\" {",
+   "test": "internal/arch ^TestCheckSubscriptionsRejectsEveryIndirectForm$",
+   "why": "模組可以發布別的模組宣告的事件，訂閱方的 import 看不出發布方"
+  },
+  {
+   "id": "named-subscription-unwired",
+   "stack": "go",
+   "file": "backend/internal/app/seller_events.go",
+   "old": "events.SubscribeNamed(bus, \"seller.buyer_erasable\", module.OnBuyerErasable)",
+   "new": "_, _ = bus, module",
+   "test": "internal/app ^TestEveryListedNamedSubscriptionIsWired$",
+   "why": "指名訂閱漏接，買家清除時封鎖紀錄不會清"
+  },
+  {
+   "id": "erasable-clears-the-wrong-id",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/blocks.go",
+   "old": "m.block.EnqueueClear(ctx, e.BuyerID)",
+   "new": "m.block.EnqueueClear(ctx, e.AccountID)",
+   "test": "internal/modules/seller ^TestAnErasableBuyerQueuesTheClearingOfThatBuyersBlocks$",
+   "why": "搬進模組的轉換拿帳號 ID 當買家 ID"
+  },
+  {
+   "id": "view-ingests-the-wrong-product",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/views.go",
+   "old": "ProductID: e.ProductID,",
+   "new": "ProductID: e.EventID,",
+   "test": "internal/app ^TestLoggedInProductViewSucceedsWithoutProductServiceAndIsRolledUpLater$",
+   "why": "搬進模組的轉換帶錯商品"
+  },
+  {
+   "id": "favorite-unknown-product-loses-its-kind",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/catalog.go",
+   "old": "return apperr.DeveloperOnly(apperr.KindNotFound, \"product not found\")\n\t}\n\treturn err\n}\n\nfunc (m *Module) OnFavoriteRemoved",
+   "new": "return err\n\t}\n\treturn apperr.DeveloperOnly(apperr.KindNotFound, \"product not found\")\n}\n\nfunc (m *Module) OnFavoriteRemoved",
+   "test": "internal/app ^TestFavoritingAnUnknownProductIsRejected$",
+   "why": "收藏不存在的商品不再回 not found"
+  },
+  {
+   "id": "unfavorite-unknown-product-fails",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/catalog.go",
+   "old": "err != nil && !errors.Is(err, ErrProductNotFound) {\n\t\treturn err\n\t}\n\treturn nil",
+   "new": "err != nil && errors.Is(err, ErrProductNotFound) {\n\t\treturn err\n\t}\n\treturn nil",
+   "test": "internal/app ^TestFavoritingAnUnknownProductIsRejected$",
+   "why": "取消收藏已不存在的商品變成錯誤"
+  },
+  {
+   "id": "guard-admits-multi-parameter-forwarding",
+   "stack": "go",
+   "file": "backend/internal/arch/subscriptions.go",
+   "old": "wrapper.Signature().TypeParams().Len() != 1 ||",
+   "new": "wrapper == nil ||",
+   "test": "internal/arch ^TestCheckSubscriptionsRejectsEveryIndirectForm$",
+   "why": "轉發函式有多個型別參數時查錯事件"
+  },
+  {
+   "id": "guard-admits-double-forwarding",
+   "stack": "go",
+   "file": "backend/internal/arch/subscriptions.go",
+   "old": "(first != nil && first != id)",
+   "new": "(first != nil && first == nil)",
+   "test": "internal/arch ^TestCheckSubscriptionsRejectsEveryIndirectForm$",
+   "why": "轉發函式做兩次事件呼叫時只查到其中一次"
+  }
+ ]
+}

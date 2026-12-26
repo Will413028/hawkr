@@ -59,6 +59,7 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 		migrate.Module{Name: "media", Dir: media.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		sellerfixture.PaymentMigration(),
 		migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
 		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},

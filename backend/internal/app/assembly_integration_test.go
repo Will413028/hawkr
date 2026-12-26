@@ -176,6 +176,7 @@ func TestServeAppSubscribesTheSellerOrdersSignal(t *testing.T) {
 	if !events.HasNamed[ordering.SellerOrdersChanged](options.bus, ordering.SellerOrdersChangedSubscriber) {
 		t.Fatal("serve app is missing the seller orders signal subscriber")
 	}
+	assertNamedSubscriptions(t, options.bus)
 }
 
 func TestWorkerAppSubscribesTheSellerOrdersSignal(t *testing.T) {
@@ -188,4 +189,5 @@ func TestWorkerAppSubscribesTheSellerOrdersSignal(t *testing.T) {
 	if !events.HasNamed[ordering.SellerOrdersChanged](options.bus, ordering.SellerOrdersChangedSubscriber) {
 		t.Fatal("worker app is missing the seller orders signal subscriber")
 	}
+	assertNamedSubscriptions(t, options.bus)
 }

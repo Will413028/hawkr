@@ -250,6 +250,7 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		sellerfixture.IdentityMigration(),
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		sellerfixture.PaymentMigration(),
 		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
 		migrate.Module{Name: "im", Dir: im.Migrations()},
 	))

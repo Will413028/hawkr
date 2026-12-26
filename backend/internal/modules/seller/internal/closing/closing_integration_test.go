@@ -43,6 +43,20 @@ func (q *queue) Enqueue(ctx context.Context, args river.JobArgs, _ *river.Insert
 	return nil
 }
 
+type payments struct{ closed []int64 }
+
+func (p *payments) StoreClosed(ctx context.Context, storeID int64, _ time.Time) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("store closed outside transaction")
+	}
+	p.closed = append(p.closed, storeID)
+	return nil
+}
+
+func (p *payments) StoreReopened(context.Context, int64) error {
+	return errors.New("unexpected reopening")
+}
+
 func TestCloseKeepsTheImagesAndTheirAssets(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -56,7 +70,8 @@ func TestCloseKeepsTheImagesAndTheirAssets(t *testing.T) {
 	}
 	jobs := &queue{}
 	bus := events.NewBus()
-	s := New(Deps{DB: d, Events: bus, Jobs: jobs, Identity: accounts{}, Now: time.Now})
+	paid := &payments{}
+	s := New(Deps{DB: d, Events: bus, Jobs: jobs, Identity: accounts{}, Payment: paid, Now: time.Now})
 	if _, err := s.CloseCurrent(ctx, accountID); err != nil {
 		t.Fatal(err)
 	}
@@ -65,6 +80,9 @@ func TestCloseKeepsTheImagesAndTheirAssets(t *testing.T) {
 		return err
 	}); err != nil {
 		t.Fatal(err)
+	}
+	if len(paid.closed) != 1 || paid.closed[0] != storeID {
+		t.Fatalf("payment 收到的關店 = %v，預期 [%d]", paid.closed, storeID)
 	}
 	var closed struct {
 		Status            string

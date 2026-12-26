@@ -32,12 +32,18 @@ type Identity interface {
 	Account(context.Context, int64) (identity.Account, error)
 }
 
+type Payment interface {
+	StoreClosed(context.Context, int64, time.Time) error
+	StoreReopened(context.Context, int64) error
+}
+
 type Deps struct {
 	DB          *db.DB
 	Events      *events.Bus
 	Jobs        jobs.Enqueuer
 	Identity    Identity
 	Suspensions *suspension.Service
+	Payment     Payment
 	Now         func() time.Time
 }
 
@@ -344,6 +350,9 @@ func (s *Service) close(ctx context.Context, q *store.Queries, current store.Sel
 	}); err != nil {
 		return err
 	}
+	if err := s.d.Payment.StoreClosed(ctx, current.StoreID, now); err != nil {
+		return err
+	}
 	if err := events.Publish(ctx, s.d.Events, model.StoreClosed{
 		EventID: uuid.NewV7(), OccurredAt: now,
 		StoreID: current.StoreID, StoreCode: current.StoreCode, AccountID: current.AccountID,
@@ -468,6 +477,9 @@ func (s *Service) Reopen(ctx context.Context, q *store.Queries, storeID int64, n
 	if err := s.d.Identity.GrantRole(ctx, identity.GrantRoleInput{
 		AccountID: reopened.AccountID, Role: identity.RoleSeller,
 	}); err != nil {
+		return err
+	}
+	if err := s.d.Payment.StoreReopened(ctx, storeID); err != nil {
 		return err
 	}
 	if err := events.Publish(ctx, s.d.Events, model.StoreReopened{

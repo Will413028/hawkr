@@ -75,17 +75,17 @@
   {
    "id": "favorite-count-subscriber-leaves-the-transaction",
    "stack": "go-integration",
-   "file": "backend/internal/app/catalog.go",
-   "old": "err := module.AddFavorite(ctx, e.ProductID)",
-   "new": "err := module.AddFavorite(context.Background(), e.ProductID)",
+   "file": "backend/internal/modules/catalog/catalog.go",
+   "old": "err := m.AddFavorite(ctx, e.ProductID)",
+   "new": "err := m.AddFavorite(context.Background(), e.ProductID)",
    "test": "internal/app ^TestFavoriteCountFollowsTheFavoriteRowInTheSameTransaction$",
    "why": "收藏數訂閱改用不帶 transaction 的 context：之後的訂閱者讓收藏回滾時收藏數仍然加一，同 transaction 的測試要紅。"
   },
   {
    "id": "favorite-count-subscription-removed",
    "stack": "go-integration",
-   "file": "backend/internal/app/catalog.go",
-   "old": "err := module.AddFavorite(ctx, e.ProductID)",
+   "file": "backend/internal/modules/catalog/catalog.go",
+   "old": "err := m.AddFavorite(ctx, e.ProductID)",
    "new": "var err error",
    "test": "internal/app ^TestFavoriteCountFollowsTheFavoriteRowInTheSameTransaction$",
    "why": "收藏事件不更新 catalog 的收藏數：收藏後計數仍是 0，收藏數測試要紅。"

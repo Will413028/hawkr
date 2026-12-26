@@ -56,6 +56,7 @@ func setupContent(t *testing.T, missing map[int64]bool) *fixture {
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		sellerfixture.PaymentMigration(),
 		migrate.Module{Name: "notification", Dir: Migrations()},
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))

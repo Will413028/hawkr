@@ -217,8 +217,13 @@ func TestFavoritingAnUnknownProductIsRejected(t *testing.T) {
 	f := newCatalogBuyerFixture(t)
 	buyerID := f.newBuyer(ctx)
 	unknown := uuid.NewV7()
-	if err := f.buyers.AddFavorite(ctx, buyerID, unknown); err == nil {
-		t.Fatal("favoriting a product that does not exist succeeded")
+	if err := f.buyers.AddFavorite(ctx, buyerID, unknown); apperr.KindOf(err) != apperr.KindNotFound {
+		t.Fatalf("favoriting a product that does not exist: %v, want not found", err)
+	}
+	if err := f.d.InTx(ctx, func(ctx context.Context) error {
+		return f.catalog.OnFavoriteRemoved(ctx, buyer.FavoriteRemoved{ProductID: unknown})
+	}); err != nil {
+		t.Fatalf("unfavoriting a product that does not exist: %v", err)
 	}
 	if ok, err := f.buyers.CheckFavorite(ctx, buyerID, unknown); err != nil || ok {
 		t.Fatalf("favorite row exists=%v err=%v", ok, err)

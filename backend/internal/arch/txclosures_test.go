@@ -80,6 +80,7 @@ func checkTypes(fset *token.FileSet, imp types.Importer, path string, files []*a
 		Defs:       map[*ast.Ident]types.Object{},
 		Uses:       map[*ast.Ident]types.Object{},
 		Selections: map[*ast.SelectorExpr]*types.Selection{},
+		Instances:  map[*ast.Ident]types.Instance{},
 	}
 	conf := types.Config{Importer: imp, FakeImportC: cgo}
 	if cgo {

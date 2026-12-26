@@ -148,7 +148,7 @@ func setup(t *testing.T) *fixture { return setupWith(t) }
 
 func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Migrations(append([]migrate.Module{{Name: "identity", Dir: identity.Migrations()}, {Name: "buyer", Dir: buyer.Migrations()}, {Name: "seller", Dir: seller.Migrations()}, {Name: "offboarding", Dir: Migrations()}, {Name: preservation.Schema, Dir: preservation.Migrations()}}, extra...)...))
+	d := pg.NewDB(t, testdb.Migrations(append([]migrate.Module{{Name: "identity", Dir: identity.Migrations()}, {Name: "buyer", Dir: buyer.Migrations()}, {Name: "seller", Dir: seller.Migrations()}, sellerfixture.PaymentMigration(), {Name: "offboarding", Dir: Migrations()}, {Name: preservation.Schema, Dir: preservation.Migrations()}}, extra...)...))
 	bus := events.NewBus()
 	queue := &testQueue{}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))

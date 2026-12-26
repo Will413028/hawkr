@@ -12,9 +12,9 @@
     {
       "id": "measure-created-async",
       "stack": "go-integration",
-      "file": "backend/internal/app/catalog.go",
-      "old": "events.Subscribe(bus, func(ctx context.Context, event seller.MeasureCreated) error {\n\t\treturn module.OnMeasureCreated(ctx, event)\n\t})",
-      "new": "events.Subscribe(bus, func(ctx context.Context, event seller.MeasureCreated) error {\n\t\tgo func() { _ = module.OnMeasureCreated(context.Background(), event) }()\n\t\treturn nil\n\t})",
+      "file": "backend/internal/modules/catalog/catalog.go",
+      "old": "return m.evidence.OnMeasureCreated(ctx, event)",
+      "new": "go func() { _ = m.evidence.OnMeasureCreated(context.Background(), event) }()\n\treturn nil",
       "test": "internal/app ^TestMeasureForProductOfOtherStoreRollsBackWhole$",
       "why": "措施事件改成非同步後，錯店商品不再讓建立措施的交易回滾。"
     },
