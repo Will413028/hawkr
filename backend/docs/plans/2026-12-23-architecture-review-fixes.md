@@ -206,7 +206,7 @@
     - 7-3d1 `content`、`discovery`，與 `delegation` 的代行操作拆步驟、刪 `InTx`；7-3d2 `social`、`delegation` 的依賴，代行排程改由 `delegation` 發動。
     - 7-3e 其餘模組：`notification`、`moderation`、`accountsuspension`、`offboarding`、`procurement`、`assistant`、`imageai`。這段超過 5 個模組，各模組改動小；開工盤點後若不小就再拆。
     - 7-3f 事件訂閱（D16）：訂閱直接寫處理方法，訂閱方對發布方要在依賴表內；`payment` 收關店事件改由 `seller` 直接呼叫；`contentmatch` 的三個訂閱是暫時例外，步驟 11 把它搬成模組時清空；`PublishRequired` 具名清單。
-    - 檢查只看送進模組的東西：`Deps` 的欄位、匯出函式與方法的參數、匯出變數；模組物件不得有匯出欄位，只能嵌入同模組自己受檢的物件。已知限制：模組主動回傳可改的容器時，外面仍能塞函式進去，靠審查。`contentmatch`、`preservation` 目前不受檢（同一套規則會有 32 個違規），步驟 11 成為模組時納入。
+    - 檢查只讀宣告（7-3h2 起）：匯出函式、方法、變數的輸入型別，與 `New*` 回傳結構的匯出欄位；範圍、例外與靠審查的寫法見 `docs/adr/2026-12-26-module-dependencies-as-concrete-types.md`。`preservation` 不受檢，步驟 11 成為模組時納入。
     - 供應商改成不公開內容的具體型別：`payment` 兩個與 `seller` 的公司登記、`media` 的物件儲存在 7-3b；`notification` 的推播與寄信、`procurement` 與 `assistant` 的語言模型、`imageai` 的圖片生成在 7-3e。在轉換前暫列具名清單，只能變短，7-3g 清空。
     - 收函式的匯出方法：`procurement.WatchRun` 改成回傳可逐筆讀取的結果、刪掉 `delegation` 的 `InTx`；`DelegatedRead`、`DelegatedWrite` 拆成只收資料的步驟（開始、完成、記失敗、記重送），由 `internal/httpapi/delegation` 的一個讀取與一個寫入函式串接，只有它能呼叫，由測試守住（7-3d）。授權、稽核列、錯誤與重送的行為不變；mutation：漏叫完成、漏記失敗各要失敗。
     - 7-3g 分三段：g1 模組自己的測試與 `internal/testkit`（自己的假介面改走 `export_test.go`，別的套件拿不到）、g2a `internal/app` 的測試改用真模組、g2b `internal/httpapi` 與 `internal/legacy` 的測試改用真模組並刪除 `NewWithPorts`、g3 測試的 import 邊界與文件。
