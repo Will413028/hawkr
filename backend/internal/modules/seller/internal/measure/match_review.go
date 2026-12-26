@@ -383,6 +383,13 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 			lockedAccounts := []int64{row.AccountID, source.AccountID}
 			lockedAccounts = append(lockedAccounts, revokeAccounts...)
 			lockedAccounts = append(lockedAccounts, initialReopen.accountIDs...)
+			if in.Decision == model.MatchReviewRelease && row.MeasureID != nil {
+				pending, err := pendingReviewAccounts(ctx, q, append([]store.SellerMeasure{target}, closure.measures...))
+				if err != nil {
+					return err
+				}
+				lockedAccounts = append(lockedAccounts, pending...)
+			}
 			lockedAccounts = sortedUniqueAccounts(lockedAccounts)
 			identityLocked := source.Kind == string(model.MeasureTermination)
 			if row.MeasureID != nil && target.Kind == string(model.MeasureTermination) {
@@ -398,6 +405,11 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 					}
 				}
 			}
+			if identityLocked {
+				if err := s.lockStoreClosures(ctx, q, lockedAccounts); err != nil {
+					return err
+				}
+			}
 			if err := stint.LockAccounts(ctx, q, lockedAccounts); err != nil {
 				return err
 			}
@@ -407,7 +419,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 			}
 			measureRows = append(measureRows, closure.measures...)
 			lockIDs := sortedUniqueUUIDs(append(measureIDs(measureRows), initialReopen.measureIDs...))
-			locked, err := q.LockMeasuresForRevoke(ctx, lockIDs)
+			locked, err := q.MeasuresByIDs(ctx, lockIDs)
 			if err != nil {
 				return err
 			}
@@ -448,9 +460,16 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 						return errScopeChanged
 					}
 				}
+				refreshedPending, err := pendingReviewAccounts(ctx, q, candidates)
+				if err != nil {
+					return err
+				}
+				if !containsAccounts(lockedAccounts, refreshedPending) {
+					return errScopeChanged
+				}
 				initialReopen = refreshedReopen
 			}
-			lockedReview, err := q.LockMatchReview(ctx, in.ReviewID)
+			lockedReview, err := q.MatchReviewByID(ctx, in.ReviewID)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return apperr.ForUser(apperr.KindNotFound, text.MeasureReviewItemNotFound())
 			}
@@ -480,17 +499,21 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 			now := s.now()
 			var resolvedMeasure *model.Measure
 			if in.Decision == model.MatchReviewRelease {
-				updated, err := q.CloseMatchReview(ctx, store.CloseMatchReviewParams{ID: lockedReview.ID, Status: string(model.MatchReviewReleased), AdminID: &adminID, Now: &now})
-				if err != nil {
-					return err
-				}
-				lockedReview = updated
-				if lockedReview.MeasureID != nil {
-					if note != nil {
-						if _, err := q.InsertGovernanceNote(ctx, store.InsertGovernanceNoteParams{NoteID: uuid.NewV7(), MeasureID: lockedReview.MeasureID, AdminID: adminID, Body: *note, Now: now}); err != nil {
+				open := lockedReview
+				closeReview := func(ctx context.Context) error {
+					if open.MeasureID != nil && note != nil {
+						if _, err := q.InsertGovernanceNote(ctx, store.InsertGovernanceNoteParams{NoteID: uuid.NewV7(), MeasureID: open.MeasureID, AdminID: adminID, Body: *note, Now: now}); err != nil {
 							return err
 						}
 					}
+					updated, err := q.CloseMatchReview(ctx, store.CloseMatchReviewParams{ID: open.ID, Status: string(model.MatchReviewReleased), AdminID: &adminID, Now: &now})
+					if err != nil {
+						return err
+					}
+					lockedReview = updated
+					return nil
+				}
+				if open.MeasureID != nil {
 					scope := revokeScope{
 						accounts: revokeAccounts, lockedAccounts: lockedAccounts, identity: identityLocked,
 						descendants: closure.measures, rootFindings: closure.rootFindings,
@@ -500,7 +523,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 					if err != nil {
 						return err
 					}
-					revoked, err := s.revoke(ctx, q, plan, target, model.MeasureActor{AdminID: &adminID}, model.RevokeAdminCorrection, now, &lockedReview.ID)
+					revoked, err := s.revoke(ctx, q, plan, target, model.MeasureActor{AdminID: &adminID}, model.RevokeAdminCorrection, now, &open, closeReview)
 					if err != nil {
 						return err
 					}
@@ -509,13 +532,13 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 						return err
 					}
 					resolvedMeasure = &measure
-				}
-				if err := events.Publish(ctx, s.d.Events, model.MatchReviewClosed{
-					EventID: uuid.NewV7(), OccurredAt: now, ReviewID: lockedReview.ID, StoreID: lockedReview.StoreID,
-					AccountID: lockedReview.AccountID, Content: model.ContentRef{Kind: contentkind.Kind(lockedReview.ContentKind), ID: lockedReview.ContentID},
-					Status: model.MatchReviewReleased, MeasureID: lockedReview.MeasureID, EvidenceRef: model.EvidenceRefOf(lockedReview.EvidenceOwnerKind, lockedReview.EvidenceSnapshotID),
-				}); err != nil {
-					return err
+				} else {
+					if err := events.Publish(ctx, s.d.Events, closedNotice(open, model.MatchReviewReleased, now)); err != nil {
+						return err
+					}
+					if err := closeReview(ctx); err != nil {
+						return err
+					}
 				}
 			} else {
 				measure, err := s.confirmMatchReview(ctx, q, lockedReview, source, in, statement, note, adminID, now)
@@ -649,6 +672,9 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 			}
 			nextStatement = *statement
 		}
+		if _, err := s.d.ContentMatch.UpdateMeasureEndsAt(ctx, s.d.DB.Conn(ctx), target.ID, target.CurrentRevision+1, target.EndsAt); err != nil {
+			return nil, err
+		}
 		finding, err := q.InsertViolation(ctx, store.InsertViolationParams{
 			ID: uuid.NewV7(), StoreID: target.StoreID, AccountID: target.AccountID, Category: string(category), Severity: string(severity),
 			EscalatedFrom: (*string)(escalatedFrom), OriginMeasureID: target.ID, AdminID: adminID, Now: now,
@@ -685,6 +711,9 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 		if statement != nil && *statement != target.StatementToSeller {
 			if current.Appeal() != nil {
 				return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.ActionUnavailableRequestPendingFrozenUpdateStatement())
+			}
+			if _, err := s.d.ContentMatch.UpdateMeasureEndsAt(ctx, s.d.DB.Conn(ctx), target.ID, target.CurrentRevision+1, target.EndsAt); err != nil {
+				return nil, err
 			}
 			updated, err := q.AdvanceMeasureRevision(ctx, store.AdvanceMeasureRevisionParams{ID: target.ID, ExpectedVersion: target.Version, StatementToSeller: *statement, EndsAt: target.EndsAt, AdminID: &adminID, Now: now})
 			if errors.Is(err, pgx.ErrNoRows) {

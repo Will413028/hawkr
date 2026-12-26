@@ -24,7 +24,7 @@ func subscribeCatalogMeasures(bus *events.Bus, module *catalog.Module) {
 	events.Subscribe(bus, module.OnMeasureCreated)
 	events.Subscribe(bus, module.OnMatchReviewOpened)
 	events.Subscribe(bus, module.OnMatchReviewClosed)
-	events.Subscribe(bus, module.OnMeasureRevoked)
+	events.Subscribe(bus, module.OnContentReleased)
 }
 
 func subscribeCatalogShippingProfiles(bus *events.Bus, module *catalog.Module) {

@@ -18,7 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/closing"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/measure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
@@ -65,7 +65,7 @@ func (f *fixture) terminationJobs(measureID uuid.UUID) (scheduled []time.Time) {
 	f.jobs.mu.Lock()
 	defer f.jobs.mu.Unlock()
 	for i, a := range f.jobs.args {
-		if args, ok := a.(closing.TerminationEffectArgs); ok && args.MeasureID == measureID {
+		if args, ok := a.(measure.TerminationEffectArgs); ok && args.MeasureID == measureID {
 			opts := f.jobs.opts[i]
 			if opts == nil || !opts.UniqueOpts.ByArgs {
 				continue
@@ -533,7 +533,6 @@ func TestStoreClosuresSchemaConstraints(t *testing.T) {
 		"終止合作沒有措施":          {withReason("TERMINATION", noSource), "store_closure_reasons_source_check"},
 		"賣家關店卻有措施":          {withReason("ACCOUNT_OWNER", measureID), "store_closure_reasons_source_check"},
 		"不認得的原因":            {withReason("ADMIN", noSource), "store_closure_reasons_kind_check"},
-		"指向不存在的措施":          {withReason("TERMINATION", measureID), "store_closure_reasons_measure_fkey"},
 		"恢復早於關閉":            {`INSERT INTO seller.store_closures (store_id, closed_at, reopened_at) VALUES ($1, now(), now() - interval '1 hour')`, "store_closures_reopened_check"},
 		"同一個 stint 兩筆目前的紀錄": {`INSERT INTO seller.store_closures (store_id, closed_at) VALUES ($1, now()), ($1, now() + interval '1 second')`, "store_closures_current"},
 	} {

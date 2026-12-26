@@ -121,7 +121,7 @@
       "id": "store-opened-subscriber-is-optional",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/onboarding/onboarding.go",
-      "old": "events.PublishRequired(ctx, s.d.Events, model.StoreOpened{\n\t\t\tEventID: uuid.NewV7(), OccurredAt: now,\n\t\t\tStoreID: created.StoreID, StoreCode: created.StoreCode, AccountID: created.AccountID,\n\t\t}, model.StoreOpenedShippingSubscriber)",
+      "old": "events.PublishRequired(ctx, s.d.Events, model.StoreOpened{\n\t\t\tEventID: uuid.NewV7(), OccurredAt: now,\n\t\t\tStoreID: created.StoreID, StoreCode: created.StoreCode, AccountID: created.AccountID,\n\t\t}, model.StoreOpenedShippingSubscriber, model.StoreOpenedMeasureSubscriber)",
       "new": "events.Publish(ctx, s.d.Events, model.StoreOpened{\n\t\t\tEventID: uuid.NewV7(), OccurredAt: now,\n\t\t\tStoreID: created.StoreID, StoreCode: created.StoreCode, AccountID: created.AccountID,\n\t\t})",
       "test": "./internal/app/ ^TestOpeningAStoreCreatesOneDefaultShippingOptionInTheSameTransaction$",
       "why": "沒接 shipping 訂閱時開店仍成功"

@@ -57,8 +57,8 @@
   {
    "id": "closing-writes-no-termination-hold",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/closing/closing.go",
-   "old": "if err := s.retain.TerminationClosedStores(ctx, current.AccountID); err != nil {",
+   "file": "backend/internal/modules/seller/internal/measure/subscribers.go",
+   "old": "if err := s.holdTerminationClosedStores(ctx, e.AccountID); err != nil {",
    "new": "if err := error(nil); err != nil {",
    "test": "internal/modules/seller ^TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore$",
    "why": "因終止關店不寫保留"
@@ -67,7 +67,7 @@
    "id": "termination-on-closed-store-adds-no-hold",
    "stack": "go-integration",
    "file": "backend/internal/modules/seller/internal/measure/create.go",
-   "old": "if err := s.retain.TerminationClosedStores(ctx, locked.AccountID); err != nil {",
+   "old": "if err := s.holdTerminationClosedStores(ctx, locked.AccountID); err != nil {",
    "new": "if err := error(nil); err != nil {",
    "test": "internal/modules/seller ^TestASecondTerminationOfATerminationClosedStoreAddsItsOwnHold$",
    "why": "已關閉的店再成立終止不補列"
@@ -93,8 +93,8 @@
   {
    "id": "ended-notice-keeps-its-hold",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/closing/closing.go",
-   "old": "if err := s.retain.MeasureEnded(ctx, m.ID); err != nil {",
+   "file": "backend/internal/modules/seller/internal/measure/subscribers.go",
+   "old": "if err := s.releaseMeasureHold(ctx, m.ID); err != nil {",
    "new": "if err := error(nil); err != nil {",
    "test": "internal/modules/seller ^TestEndingANoticeReleasesItsHoldOnAnEarlierTerminationClosedStore$",
    "why": "預告終止結束不刪保留"
@@ -102,7 +102,7 @@
   {
    "id": "termination-hold-ends-late",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/retain/retain.go",
+   "file": "backend/internal/modules/seller/internal/measure/retention.go",
    "old": "until := row.StartsAt.Add(",
    "new": "until := row.StartsAt.Add(time.Hour).Add(",
    "test": "internal/modules/seller ^TestASecondTerminationOfATerminationClosedStoreAddsItsOwnHold$",
@@ -112,7 +112,7 @@
    "id": "revoked-termination-keeps-its-hold",
    "stack": "go-integration",
    "file": "backend/internal/modules/seller/internal/measure/revoke.go",
-   "old": "if err := s.retain.TerminationRevoked(ctx, m.ID, m.AccountID); err != nil {",
+   "old": "if err := s.releaseRevokedTerminationHolds(ctx, m.ID, m.AccountID); err != nil {",
    "new": "if err := error(nil); err != nil {",
    "test": "internal/modules/seller ^TestASecondTerminationOfATerminationClosedStoreAddsItsOwnHold$",
    "why": "撤銷終止留下保留列"
@@ -120,7 +120,7 @@
   {
    "id": "appeal-misses-linked-accounts",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/retain/retain.go",
+   "file": "backend/internal/modules/seller/internal/measure/retention.go",
    "old": "append(linked, accountID)",
    "new": "append(linked[:0], accountID)",
    "test": "internal/modules/seller ^TestASourceAppealHoldsBothAccountsWithoutAnEnd$",
@@ -129,9 +129,9 @@
   {
    "id": "appeal-hold-expires",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/retain/retain.go",
+   "file": "backend/internal/modules/seller/internal/measure/retention.go",
    "old": "preservation.Indefinite()",
-   "new": "preservation.Until(r.now())",
+   "new": "preservation.Until(s.d.Now())",
    "test": "internal/modules/seller ^TestASourceAppealHoldsBothAccountsWithoutAnEnd$",
    "why": "申覆保留有期限"
   },
@@ -139,7 +139,7 @@
    "id": "linked-termination-during-appeal-not-held",
    "stack": "go-integration",
    "file": "backend/internal/modules/seller/internal/measure/create.go",
-   "old": "if err := s.retain.LinkedTerminationCreated(ctx, *source, locked.AccountID); err != nil {",
+   "old": "if err := s.holdSourceAppeals(ctx, *source, locked.AccountID); err != nil {",
    "new": "if err := error(nil); err != nil {",
    "test": "internal/modules/seller ^TestALinkedTerminationAddedDuringAnAppealIsHeldToo$",
    "why": "申覆期間新增的關聯終止不補列"
@@ -148,16 +148,16 @@
    "id": "decided-appeal-keeps-hold",
    "stack": "go-integration",
    "file": "backend/internal/modules/seller/internal/measure/appeal.go",
-   "old": "if err := s.retain.AppealClosed(ctx, decided.ID); err != nil {",
-   "new": "if err := error(nil); err != nil {",
+   "old": "return s.releaseClosedAppeal(ctx, decided.ID)",
+   "new": "return nil",
    "test": "internal/modules/seller ^TestDecidingAnAppealReleasesItsHold$",
    "why": "裁定後留下申覆保留"
   },
   {
    "id": "revocation-closed-appeal-keeps-hold",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/retain/retain.go",
-   "old": "if err := r.pres.ReleaseSubjectExcept(ctx, preservation.Store(id), preservation.HolderAppeal, covering); err != nil {",
+   "file": "backend/internal/modules/seller/internal/measure/retention.go",
+   "old": "if err := s.pres.ReleaseSubjectExcept(ctx, preservation.Store(id), preservation.HolderAppeal, covering); err != nil {",
    "new": "if err := error(nil); err != nil && id > 0 && len(covering) > 0 {",
    "test": "internal/modules/seller ^TestACascadedRevocationReleasesTheClosedAppealsHold$",
    "why": "撤銷結案的申覆留下保留"
@@ -273,9 +273,9 @@
   {
    "id": "store-opening-adds-no-appeal-hold",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/onboarding/onboarding.go",
-   "old": "if err := s.retain.StoreOpened(ctx, in.AccountID); err != nil {",
-   "new": "if err := error(nil); err != nil {",
+   "file": "backend/internal/modules/seller/internal/measure/subscribers.go",
+   "old": "return s.holdAppealsForNewStore(ctx, e.AccountID)",
+   "new": "return nil",
    "test": "internal/modules/seller ^TestAStoreOpenedWhileAnAppealIsPendingIsHeldUntilTheDecision$",
    "why": "開店不補申覆保留"
   },

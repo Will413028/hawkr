@@ -227,7 +227,7 @@ const archiveClosingReasons = `-- name: ArchiveClosingReasons :execrows
 WITH taken AS (
     DELETE FROM seller.store_closing_reasons r
     WHERE r.store_id = $2::bigint
-    RETURNING r.store_id, r.kind, r.source_id, r.created_at, r.measure_id, r.cancel_unshipped_orders
+    RETURNING r.store_id, r.kind, r.source_id, r.created_at, r.cancel_unshipped_orders
 )
 INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, requested_at, cancel_unshipped_orders)
 SELECT t.store_id, $1::timestamptz, t.kind, t.source_id, t.created_at, t.cancel_unshipped_orders
@@ -281,7 +281,7 @@ func (q *Queries) ClosingCancelsUnshippedOrders(ctx context.Context, storeID int
 }
 
 const closingReasons = `-- name: ClosingReasons :many
-SELECT store_id, kind, source_id, created_at, measure_id, cancel_unshipped_orders
+SELECT store_id, kind, source_id, created_at, cancel_unshipped_orders
 FROM seller.store_closing_reasons
 WHERE store_id = ANY($1::bigint[])
 ORDER BY store_id, kind, source_id
@@ -301,7 +301,6 @@ func (q *Queries) ClosingReasons(ctx context.Context, storeIds []int64) ([]Selle
 			&i.Kind,
 			&i.SourceID,
 			&i.CreatedAt,
-			&i.MeasureID,
 			&i.CancelUnshippedOrders,
 		); err != nil {
 			return nil, err
@@ -450,7 +449,7 @@ func (q *Queries) CurrentStore(ctx context.Context, accountID int64) (SellerStor
 }
 
 const currentStoreClosureReasons = `-- name: CurrentStoreClosureReasons :many
-SELECT r.store_id, r.closed_at, r.kind, r.source_id, r.requested_at, r.measure_id, r.cancel_unshipped_orders
+SELECT r.store_id, r.closed_at, r.kind, r.source_id, r.requested_at, r.cancel_unshipped_orders, r.released_at
 FROM seller.store_closure_reasons r
 JOIN seller.store_closures c ON c.store_id = r.store_id AND c.closed_at = r.closed_at
 WHERE r.store_id = ANY($1::bigint[]) AND c.reopened_at IS NULL
@@ -472,8 +471,8 @@ func (q *Queries) CurrentStoreClosureReasons(ctx context.Context, storeIds []int
 			&i.Kind,
 			&i.SourceID,
 			&i.RequestedAt,
-			&i.MeasureID,
 			&i.CancelUnshippedOrders,
+			&i.ReleasedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1035,6 +1034,25 @@ func (q *Queries) OpenStoresByTaxIDs(ctx context.Context, taxIds []string) ([]Op
 		return nil, err
 	}
 	return items, nil
+}
+
+const releaseClosureReasons = `-- name: ReleaseClosureReasons :exec
+UPDATE seller.store_closure_reasons r
+SET released_at = $1::timestamptz
+FROM seller.stores s
+WHERE s.store_id = r.store_id AND s.account_id = $2::bigint
+  AND r.kind = 'TERMINATION' AND r.source_id = $3::uuid AND r.released_at IS NULL
+`
+
+type ReleaseClosureReasonsParams struct {
+	Now       time.Time
+	AccountID int64
+	SourceID  uuid.UUID
+}
+
+func (q *Queries) ReleaseClosureReasons(ctx context.Context, arg ReleaseClosureReasonsParams) error {
+	_, err := q.db.Exec(ctx, releaseClosureReasons, arg.Now, arg.AccountID, arg.SourceID)
+	return err
 }
 
 const reopenStore = `-- name: ReopenStore :one

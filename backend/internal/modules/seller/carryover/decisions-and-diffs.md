@@ -116,3 +116,10 @@ A7-D7：社群內容（店家貼文、留言、討論區留言）的下架是店
 ## 特性測試
 
 不採用雙跑的特性測試（遷移計畫 A3 決定第 11 項，比照 identity、buyer）：舊的一側要起 seller-service、gateway 與它們的資料庫，成本高；API 在步驟 8 重新設計後 REST 與 Connect 兩個 driver 對不上；而且盤點刻意修正的缺陷（先建店後驗證、整筆覆寫清掉電話、以 account_id 釋放圖片、停權的賣家不能關店）會讓兩側得到不同的結果。行為由本目錄與 `internal/closing` 的 integration 測試覆蓋，盤點的缺陷各有一個會在舊行為失敗的回歸測試；Connect handler 的測試在步驟 8。
+
+## 架構審查步驟 11-2：處分表的讀寫離開留在 seller 的套件（2026-12-26）
+
+- `restrictions` 原本的三個 `legacy_*` 欄位有實際讀者（`stint` 組出 `EffectiveMeasure` 的依據、終止事由與風險事由，賣家與舊理由的呈現讀它），改成一般欄位 `basis`、`termination_ground`、`risk_ground`，由寫入限制的呼叫端給值。
+- 兩張關店原因表的 `measure_id` 生成欄只為外鍵存在，隨外鍵刪除；`source_id` 就是來源識別碼。
+- `store_closure_reasons.released_at` 是新欄位。必要條件：關店原因是歷史列、終止要全部撤銷才能重開，而 `closing` 不再讀措施表，撤銷的事實只能記在原因列上。
+- 終止生效與對帳 job、預告終止結束、作廢待審、延長證據保全與申覆保全由 `measure` 執行，以 `StoreClosed`、`StoreRetired`、`StoreOpened` 的指名訂閱觸發；`retain` 只剩來函的保全。

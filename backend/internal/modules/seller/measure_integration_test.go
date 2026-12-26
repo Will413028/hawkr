@@ -17,6 +17,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/measure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -29,7 +30,12 @@ import (
 )
 
 func writeRestriction(ctx context.Context, conn store.DBTX, measureID uuid.UUID) error {
-	return store.New(conn).WriteMeasureRestriction(ctx, store.WriteMeasureRestrictionParams{ID: uuid.NewV7(), MeasureID: measureID})
+	q := store.New(conn)
+	row, err := q.MeasureByID(ctx, measureID)
+	if err != nil {
+		return err
+	}
+	return measure.WriteRestriction(ctx, q, row)
 }
 
 func (f *fixture) openSuspensions(t *testing.T) int64 {

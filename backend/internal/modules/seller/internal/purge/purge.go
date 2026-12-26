@@ -2,14 +2,11 @@ package purge
 
 import (
 	"context"
-	"errors"
-	"slices"
 	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -146,66 +143,6 @@ func (s *Service) retireStore(ctx context.Context, storeID int64) (bool, error) 
 			return err
 		}
 		done = true
-		voidedReviews, err := q.VoidOpenMatchReviewsByStores(ctx, store.VoidOpenMatchReviewsByStoresParams{StoreIds: retired, Now: &now})
-		if err != nil {
-			return err
-		}
-		type reviewHold struct {
-			owner  preservation.Owner
-			holder preservation.Holder
-		}
-		var reviewHolds []reviewHold
-		slices.SortFunc(voidedReviews, func(a, b store.SellerMatchReview) int {
-			return model.CompareContentNotice(
-				model.ContentRef{Kind: contentkind.Kind(a.ContentKind), ID: a.ContentID},
-				model.ContentRef{Kind: contentkind.Kind(b.ContentKind), ID: b.ContentID})
-		})
-		for _, review := range voidedReviews {
-			if err := events.Publish(ctx, s.d.Events, model.MatchReviewClosed{
-				EventID: uuid.NewV7(), OccurredAt: now, ReviewID: review.ID, StoreID: review.StoreID, AccountID: review.AccountID,
-				Content: model.ContentRef{Kind: contentkind.Kind(review.ContentKind), ID: review.ContentID},
-				Status:  model.MatchReviewVoided, MeasureID: review.MeasureID, EvidenceRef: model.EvidenceRefOf(review.EvidenceOwnerKind, review.EvidenceSnapshotID),
-			}); err != nil {
-				return err
-			}
-			if review.MeasureID == nil && review.EvidenceOwnerKind != nil {
-				owner, ok := preservationOwner(model.EvidenceOwnerKind(*review.EvidenceOwnerKind))
-				if !ok {
-					return errors.New("seller/purge: unknown match review evidence owner")
-				}
-				reviewHolds = append(reviewHolds, reviewHold{owner: owner, holder: preservation.Holder{Kind: preservation.HolderMatchReview, ID: review.ID}})
-			}
-		}
-		type measureHold struct {
-			measureID uuid.UUID
-			owner     preservation.Owner
-			until     time.Time
-		}
-		var measureHolds []measureHold
-		seenHolds := make(map[struct {
-			measureID uuid.UUID
-			owner     preservation.Owner
-		}]struct{})
-		refs, err := q.LockActiveMeasureEvidenceRefsByStore(ctx, retired)
-		if err != nil {
-			return err
-		}
-		until := now.Add(retention.Period(retention.StoreClosure))
-		for _, ref := range refs {
-			owner, ok := preservationOwner(model.EvidenceOwnerKind(*ref.EvidenceOwnerKind))
-			if !ok {
-				return errors.New("seller/purge: unknown evidence owner")
-			}
-			key := struct {
-				measureID uuid.UUID
-				owner     preservation.Owner
-			}{ref.MeasureID, owner}
-			if _, ok := seenHolds[key]; ok {
-				continue
-			}
-			seenHolds[key] = struct{}{}
-			measureHolds = append(measureHolds, measureHold{measureID: ref.MeasureID, owner: owner, until: until})
-		}
 		if err := s.d.Jobs.Enqueue(ctx, revalidate.Args{Tags: revalidate.StoreTags(row.StoreID, row.StoreCode)}, nil); err != nil {
 			return err
 		}
@@ -220,39 +157,11 @@ func (s *Service) retireStore(ctx context.Context, storeID int64) (bool, error) 
 				return err
 			}
 		}
-		if err := events.Publish(ctx, s.d.Events, model.StoreRetired{
+		return events.PublishRequired(ctx, s.d.Events, model.StoreRetired{
 			EventID: uuid.NewV7(), OccurredAt: now, StoreID: row.StoreID, StoreCode: row.StoreCode, AccountID: row.AccountID,
-		}); err != nil {
-			return err
-		}
-		for _, hold := range measureHolds {
-			if err := s.pres.SetUntil(ctx, hold.owner, preservation.Holder{Kind: preservation.HolderMeasure, ID: hold.measureID}, hold.until); err != nil {
-				return err
-			}
-		}
-		for _, hold := range reviewHolds {
-			if err := s.pres.Release(ctx, hold.owner, hold.holder); err != nil {
-				return err
-			}
-		}
-		return nil
+		}, model.StoreRetiredMeasureSubscriber)
 	})
 	return done, err
-}
-
-func preservationOwner(owner model.EvidenceOwnerKind) (preservation.Owner, bool) {
-	switch owner {
-	case model.EvidenceOwnerSocial:
-		return preservation.OwnerSocial, true
-	case model.EvidenceOwnerIM:
-		return preservation.OwnerIM, true
-	case model.EvidenceOwnerReview:
-		return preservation.OwnerReview, true
-	case model.EvidenceOwnerCatalog:
-		return preservation.OwnerCatalog, true
-	default:
-		return "", false
-	}
 }
 
 func (s *Service) purgeBatch(ctx context.Context, after *int64) (int, int, *int64, error) {

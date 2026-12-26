@@ -69,9 +69,11 @@ func Publish[E any](ctx context.Context, b *Bus, e E) error {
 	return nil
 }
 
-func PublishRequired[E any](ctx context.Context, b *Bus, e E, name string) error {
-	if !hasNamed[E](b, name) {
-		return fmt.Errorf("%w：%T 沒有名為 %q 的 handler", ErrNoSubscriber, e, name)
+func PublishRequired[E any](ctx context.Context, b *Bus, e E, name string, more ...string) error {
+	for _, required := range append([]string{name}, more...) {
+		if !hasNamed[E](b, required) {
+			return fmt.Errorf("%w：%T 沒有名為 %q 的 handler", ErrNoSubscriber, e, required)
+		}
 	}
 	return Publish(ctx, b, e)
 }

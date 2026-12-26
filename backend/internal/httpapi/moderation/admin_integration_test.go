@@ -113,7 +113,7 @@ func startAdminStack(t *testing.T) *adminStack {
 	id, buyers, sellers, socialModule, mod := stack.Identity, stack.Buyer, stack.Seller, stack.Social, stack.Moderation
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	events.Subscribe(bus, socialModule.OnMeasureCreated)
-	events.Subscribe(bus, socialModule.OnMeasureRevoked)
+	events.Subscribe(bus, socialModule.OnContentReleased)
 	reader := seller.NewReader(d, clock)
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {

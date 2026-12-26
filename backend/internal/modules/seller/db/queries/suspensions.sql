@@ -1,5 +1,5 @@
 -- name: EffectiveRestrictions :many
-SELECT r.account_id, r.source_id::uuid AS measure_id, r.kind, r.legacy_termination_ground, r.legacy_basis, r.legacy_risk_ground
+SELECT r.account_id, r.source_id::uuid AS measure_id, r.kind, r.termination_ground, r.basis, r.risk_ground
 FROM seller.restrictions r
 WHERE r.account_id = ANY(sqlc.arg(account_ids)::bigint[])
   AND r.id IN (
@@ -8,7 +8,7 @@ WHERE r.account_id = ANY(sqlc.arg(account_ids)::bigint[])
 ORDER BY r.account_id, r.id DESC;
 
 -- name: EffectiveRestrictionsAll :many
-SELECT r.account_id, r.source_id::uuid AS measure_id, r.kind, r.legacy_termination_ground, r.legacy_basis, r.legacy_risk_ground
+SELECT r.account_id, r.source_id::uuid AS measure_id, r.kind, r.termination_ground, r.basis, r.risk_ground
 FROM seller.restrictions r
 WHERE r.id IN (SELECT e.id FROM seller.effective_restrictions(sqlc.arg(now)::timestamptz) e)
 ORDER BY r.account_id, r.id DESC;
@@ -19,16 +19,21 @@ SELECT EXISTS (
     WHERE e.source_kind = 'MEASURE' AND e.source_id = sqlc.arg(measure_id)::uuid::text
 )::boolean;
 
--- name: WriteMeasureRestriction :exec
+-- name: WriteRestriction :exec
 INSERT INTO seller.restrictions (
-    id, account_id, kind, source_kind, source_id, affects_identity, starts_at, ends_at, lifted_at, legacy_basis, legacy_termination_ground, legacy_risk_ground
+    id, account_id, kind, source_kind, source_id, affects_identity, starts_at, ends_at, lifted_at, basis, termination_ground, risk_ground
 )
-SELECT sqlc.arg(id)::uuid, m.account_id, CASE m.kind WHEN 'SUSPENSION' THEN 'SUSPENDED' ELSE 'TERMINATED' END, 'MEASURE', m.id::text,
-       (m.kind = 'SUSPENSION' OR m.termination_ground <> 'NOTICE'), m.starts_at, m.ends_at, m.revoked_at, m.basis, m.termination_ground, m.risk_ground
-FROM seller.measures m
-WHERE m.id = sqlc.arg(measure_id)::uuid AND m.kind IN ('SUSPENSION', 'TERMINATION')
+VALUES (
+    sqlc.arg(id), sqlc.arg(account_id), sqlc.arg(kind), sqlc.arg(source_kind), sqlc.arg(source_id), sqlc.arg(affects_identity),
+    sqlc.arg(starts_at), sqlc.narg(ends_at), sqlc.narg(lifted_at), sqlc.narg(basis), sqlc.narg(termination_ground), sqlc.narg(risk_ground)
+)
 ON CONFLICT (source_kind, source_id, kind) DO UPDATE
 SET starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, lifted_at = EXCLUDED.lifted_at;
+
+-- name: RestrictionAccount :one
+SELECT account_id FROM seller.restrictions
+WHERE source_kind = sqlc.arg(source_kind) AND source_id = sqlc.arg(source_id)
+LIMIT 1;
 
 -- name: ActiveMeasureIDs :many
 SELECT e.id::uuid AS id

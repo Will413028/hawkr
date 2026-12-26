@@ -482,18 +482,18 @@ type SellerReportSupplement struct {
 }
 
 type SellerRestriction struct {
-	ID                      uuid.UUID
-	AccountID               int64
-	Kind                    string
-	SourceKind              string
-	SourceID                string
-	AffectsIdentity         bool
-	StartsAt                time.Time
-	EndsAt                  *time.Time
-	LiftedAt                *time.Time
-	LegacyBasis             *string
-	LegacyTerminationGround *string
-	LegacyRiskGround        *string
+	ID                uuid.UUID
+	AccountID         int64
+	Kind              string
+	SourceKind        string
+	SourceID          string
+	AffectsIdentity   bool
+	StartsAt          time.Time
+	EndsAt            *time.Time
+	LiftedAt          *time.Time
+	Basis             *string
+	TerminationGround *string
+	RiskGround        *string
 }
 
 type SellerStore struct {
@@ -543,7 +543,6 @@ type SellerStoreClosingReason struct {
 	Kind                  string
 	SourceID              uuid.UUID
 	CreatedAt             time.Time
-	MeasureID             *uuid.UUID
 	CancelUnshippedOrders bool
 }
 
@@ -560,8 +559,8 @@ type SellerStoreClosureReason struct {
 	Kind                  string
 	SourceID              uuid.UUID
 	RequestedAt           time.Time
-	MeasureID             *uuid.UUID
 	CancelUnshippedOrders bool
+	ReleasedAt            *time.Time
 }
 
 type SellerStoreRequirementFlag struct {

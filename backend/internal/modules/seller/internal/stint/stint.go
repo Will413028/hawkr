@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
@@ -106,15 +105,15 @@ func EffectiveAll(ctx context.Context, q *store.Queries, now time.Time) (map[int
 
 func add(out map[int64]*model.Sanctions, r store.EffectiveRestrictionsAllRow) {
 	entry := model.EffectiveMeasure{MeasureID: r.MeasureID, Kind: model.RestrictionKind(r.Kind).MeasureKind()}
-	if r.LegacyBasis != nil {
-		entry.Basis = model.Basis(*r.LegacyBasis)
+	if r.Basis != nil {
+		entry.Basis = model.Basis(*r.Basis)
 	}
-	if r.LegacyTerminationGround != nil {
-		ground := model.TerminationGround(*r.LegacyTerminationGround)
+	if r.TerminationGround != nil {
+		ground := model.TerminationGround(*r.TerminationGround)
 		entry.TerminationGround = &ground
 	}
-	if r.LegacyRiskGround != nil {
-		ground := model.RiskGround(*r.LegacyRiskGround)
+	if r.RiskGround != nil {
+		ground := model.RiskGround(*r.RiskGround)
 		entry.RiskGround = &ground
 	}
 	sanctions, ok := out[r.AccountID]
@@ -147,30 +146,6 @@ func SuspendedAccounts(ctx context.Context, q *store.Queries, now time.Time) ([]
 	}
 	slices.Sort(out)
 	return out, nil
-}
-
-func ActiveMeasureIDs(ctx context.Context, q *store.Queries, accountID int64, now time.Time) ([]uuid.UUID, error) {
-	var account *int64
-	if accountID != 0 {
-		account = &accountID
-	}
-	ids, err := q.ActiveMeasureIDs(ctx, store.ActiveMeasureIDsParams{Now: now, AccountID: account})
-	if ids == nil {
-		ids = []uuid.UUID{}
-	}
-	return ids, err
-}
-
-func ScheduledMeasureIDs(ctx context.Context, q *store.Queries, accountID int64, now time.Time) ([]uuid.UUID, error) {
-	var account *int64
-	if accountID != 0 {
-		account = &accountID
-	}
-	ids, err := q.ScheduledMeasureIDs(ctx, store.ScheduledMeasureIDsParams{Now: now, AccountID: account})
-	if ids == nil {
-		ids = []uuid.UUID{}
-	}
-	return ids, err
 }
 
 func Derive(ctx context.Context, q *store.Queries, accountID int64, now time.Time) (bool, error) {

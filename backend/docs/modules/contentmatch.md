@@ -14,8 +14,8 @@
 
 - catalog 只登記 `PRODUCT`，social 只登記 `POST`。兩者在 seller 的 `MeasureCreated` transaction 內，對每張被下架內容的公開圖片讀取 media 指紋；指紋缺失或品質不大於 49 時略過。標題採措施建立時的商品標題或貼文本文。entry 的根來源取 `DerivedFromMeasureID`（若有）或該措施自身；`applicable_kinds` 由主要認定的政策類別對 `PRODUCT`、`POST` 的適用性計算，並由 `Register` 與條目自身的內容種類取聯集。
 - 關聯帳號 ID 由 seller 的 `MeasureLinkedAccountIDs` 以措施 owner 當下的 `account_identity_hashes` 計算，查詢重用 `seller.identity_hash_hits` 與 `LinkedAccountHits` 同一套 keyed hash 比對規則。contentmatch 存下當下快照；之後的 KYC 變化不回溯改寫 bank 條目。
-- `MeasureRevised` 只接受較新的 revision 並更新 `ends_at`；`MeasureEnded` 把 `ends_at` 設為事件時間；`MeasureRevoked` 刪除 bank 條目。措施正常到期後不需事件，時間條件進入 180 天 owner-only 保留期。
-- 所有上述寫入加入 owner 措施建立或變更的 transaction。contentmatch 在全域模組鎖序中排在最後的 `preservation` 之前；措施訂閱者先登記 bank、再建立證據 hold。bank 初次登記使用 `ON CONFLICT DO NOTHING`，不更新已存在的 bank 列。
+- seller 在處分 transaction 內直接呼叫：改結束時間時 `UpdateMeasureEndsAt`（只接受較新的 revision），提前結束時 `EndMeasure`，撤銷時 `RevokeMeasure`。措施正常到期後不需事件，時間條件進入 180 天 owner-only 保留期。
+- 所有上述寫入加入 owner 措施建立或變更的 transaction。contentmatch 在全域模組鎖序中排在 `seller` 之後、`catalog` 之前；措施訂閱者先登記 bank、再建立證據 hold。bank 初次登記使用 `ON CONFLICT DO NOTHING`，不更新已存在的 bank 列。
 
 ## 3. 清理與期限
 

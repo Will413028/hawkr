@@ -54,10 +54,10 @@ func (s *Service) stateIDs(ctx context.Context, q *store.Queries, accountID int6
 	if !force && (state == nil || (*state != string(model.StateActive) && *state != string(model.StateScheduled) && *state != string(model.StateEnded))) {
 		return []uuid.UUID{}, []uuid.UUID{}, nil
 	}
-	if active, err = stint.ActiveMeasureIDs(ctx, q, accountID, now); err != nil {
+	if active, err = ActiveMeasureIDs(ctx, q, accountID, now); err != nil {
 		return nil, nil, err
 	}
-	scheduled, err = stint.ScheduledMeasureIDs(ctx, q, accountID, now)
+	scheduled, err = ScheduledMeasureIDs(ctx, q, accountID, now)
 	return active, scheduled, err
 }
 

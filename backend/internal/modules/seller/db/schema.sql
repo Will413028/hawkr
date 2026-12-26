@@ -107,8 +107,8 @@ CREATE TABLE seller.store_closure_reasons (
     kind         TEXT NOT NULL,
     source_id    UUID NOT NULL,
     requested_at TIMESTAMPTZ NOT NULL,
-    measure_id   UUID GENERATED ALWAYS AS (CASE WHEN kind = 'TERMINATION' THEN source_id END) STORED,
     cancel_unshipped_orders BOOLEAN NOT NULL,
+    released_at  TIMESTAMPTZ,
     PRIMARY KEY (store_id, closed_at, kind, source_id),
     CONSTRAINT store_closure_reasons_kind_check CHECK (kind IN ('ACCOUNT_OWNER', 'TERMINATION', 'ACCOUNT_DELETION')),
     CONSTRAINT store_closure_reasons_source_check CHECK ((kind = 'TERMINATION') = (source_id <> '00000000-0000-0000-0000-000000000000'::uuid)),
@@ -120,7 +120,6 @@ CREATE TABLE seller.store_closing_reasons (
     kind       TEXT NOT NULL,
     source_id  UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
-    measure_id UUID GENERATED ALWAYS AS (CASE WHEN kind = 'TERMINATION' THEN source_id END) STORED,
     cancel_unshipped_orders BOOLEAN NOT NULL DEFAULT FALSE,
     PRIMARY KEY (store_id, kind, source_id),
     CONSTRAINT store_closing_reasons_kind_check CHECK (kind IN ('ACCOUNT_OWNER', 'TERMINATION', 'ACCOUNT_DELETION')),
@@ -690,10 +689,6 @@ ALTER TABLE seller.store_closures
     ADD CONSTRAINT store_closures_current_fkey FOREIGN KEY (store_id, open_closed_at) REFERENCES seller.stores (store_id, current_closed_at) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE seller.store_closure_reasons
     ADD CONSTRAINT store_closure_reasons_closure_fkey FOREIGN KEY (store_id, closed_at) REFERENCES seller.store_closures (store_id, closed_at);
-ALTER TABLE seller.store_closure_reasons
-    ADD CONSTRAINT store_closure_reasons_measure_fkey FOREIGN KEY (measure_id) REFERENCES seller.measures (id);
-ALTER TABLE seller.store_closing_reasons
-    ADD CONSTRAINT store_closing_reasons_measure_fkey FOREIGN KEY (measure_id) REFERENCES seller.measures (id);
 ALTER TABLE seller.stores
     ADD CONSTRAINT stores_current_closure_fkey FOREIGN KEY (store_id, current_closed_at) REFERENCES seller.store_closures (store_id, open_closed_at) DEFERRABLE INITIALLY DEFERRED;
 
@@ -845,9 +840,9 @@ CREATE TABLE seller.restrictions (
     starts_at                 TIMESTAMPTZ NOT NULL,
     ends_at                   TIMESTAMPTZ,
     lifted_at                 TIMESTAMPTZ,
-    legacy_basis              TEXT,
-    legacy_termination_ground TEXT,
-    legacy_risk_ground        TEXT,
+    basis                     TEXT,
+    termination_ground        TEXT,
+    risk_ground               TEXT,
     CONSTRAINT restrictions_source_key UNIQUE (source_kind, source_id, kind),
     CONSTRAINT restrictions_kind_check CHECK (kind IN ('SUSPENDED', 'TERMINATED')),
     CONSTRAINT restrictions_source_kind_check CHECK (source_kind IN ('MEASURE')),

@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -44,7 +45,7 @@ var reconcileIdentityHolds = preservation.Policy[identitySnapshots]{
 }
 
 func (s *Service) Expire(ctx context.Context, measureID uuid.UUID, endsAt time.Time) error {
-	measure, err := store.New(s.d.DB.Conn(ctx)).MeasureByID(ctx, measureID)
+	accountID, err := store.New(s.d.DB.Conn(ctx)).RestrictionAccount(ctx, store.RestrictionAccountParams{SourceKind: string(model.RestrictionFromMeasure), SourceID: measureID.String()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -53,15 +54,14 @@ func (s *Service) Expire(ctx context.Context, measureID uuid.UUID, endsAt time.T
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		locked, err := stint.LockAccountOf(ctx, q, measure.StoreID)
-		if err != nil {
+		if err := stint.LockAccounts(ctx, q, []int64{accountID}); err != nil {
 			return err
 		}
 		at := s.d.Now().UTC()
 		if endsAt.After(at) {
 			at = endsAt.UTC()
 		}
-		return s.recompute(ctx, expiryIdentityHolds, locked.AccountID, at)
+		return s.recompute(ctx, expiryIdentityHolds, accountID, at)
 	})
 }
 

@@ -13,7 +13,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
@@ -73,7 +72,7 @@ func (s *Service) Revoke(ctx context.Context, in model.RevokeMeasureInput) (mode
 			if err != nil {
 				return err
 			}
-			revoked, err := s.revoke(ctx, q, plan, row, actor, in.Reason, now, nil)
+			revoked, err := s.revoke(ctx, q, plan, row, actor, in.Reason, now, nil, nil)
 			if err != nil {
 				return err
 			}
@@ -218,7 +217,11 @@ func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID
 		}
 	}
 	scope.accounts = sortedUniqueAccounts(scope.accounts)
-	scope.lockedAccounts = sortedUniqueAccounts(append(slices.Clone(scope.accounts), initialReopen.accountIDs...))
+	initialPending, err := pendingReviewAccounts(ctx, q, candidates)
+	if err != nil {
+		return revokeScope{}, current, err
+	}
+	scope.lockedAccounts = sortedUniqueAccounts(slices.Concat(scope.accounts, initialReopen.accountIDs, initialPending))
 	if scope.identity {
 		for _, id := range scope.lockedAccounts {
 			if _, err := s.d.Identity.LockAccount(ctx, id); err != nil {
@@ -235,7 +238,7 @@ func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID
 		return revokeScope{}, current, err
 	}
 	lockIDs := sortedUniqueUUIDs(append(measureIDs(candidates), initialReopen.measureIDs...))
-	locked, err := q.LockMeasuresForRevoke(ctx, lockIDs)
+	locked, err := q.MeasuresByIDs(ctx, lockIDs)
 	if err != nil {
 		return revokeScope{}, current, err
 	}
@@ -266,6 +269,13 @@ func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID
 		return revokeScope{}, current, err
 	}
 	if !containsUUIDs(lockIDs, refreshedReopen.measureIDs) || !containsAccounts(scope.lockedAccounts, refreshedReopen.accountIDs) {
+		return revokeScope{}, current, errScopeChanged
+	}
+	refreshedPending, err := pendingReviewAccounts(ctx, q, refreshedCandidates)
+	if err != nil {
+		return revokeScope{}, current, err
+	}
+	if !containsAccounts(scope.lockedAccounts, refreshedPending) {
 		return revokeScope{}, current, errScopeChanged
 	}
 	lockedByID := make(map[uuid.UUID]store.SellerMeasure, len(locked))
@@ -414,114 +424,78 @@ func (s *Service) planRevoke(ctx context.Context, q *store.Queries, scope revoke
 	return plan, nil
 }
 
-func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan, row store.SellerMeasure, actor model.MeasureActor, reason model.RevokeReason, now time.Time, skipReviewID *uuid.UUID) (store.SellerMeasure, error) {
-	adminID, systemCause := revokerArgs(actor)
-	revoked, err := q.RevokeMeasure(ctx, store.RevokeMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Reason: string(reason), AdminID: adminID, SystemCause: systemCause, Now: now})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return revoked, errMeasureVersion()
-	}
+func pendingReviewAccounts(ctx context.Context, q *store.Queries, measures []store.SellerMeasure) ([]int64, error) {
+	rows, err := q.OpenMatchReviewsOfMeasures(ctx, measureIDs(measures))
 	if err != nil {
-		return revoked, err
+		return nil, err
 	}
-	if err := suspension.WriteRestriction(ctx, q, revoked.ID); err != nil {
-		return revoked, err
+	accounts := make([]int64, len(rows))
+	for i, row := range rows {
+		accounts[i] = row.AccountID
 	}
-	affected := []store.SellerMeasure{revoked}
-	updates, err := s.publishRevoked(ctx, q, revoked, reason, now)
-	if err != nil {
-		return revoked, err
-	}
-	if len(plan.rootFindings) > 0 {
-		if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{
-			Ids: plan.rootFindings, Reason: string(reason), AdminID: adminID, SystemCause: systemCause, Now: now,
-		}); err != nil {
-			return revoked, err
+	return sortedUniqueAccounts(accounts), nil
+}
+
+type contentRelease struct {
+	event   model.ContentReleased
+	revoked []model.MeasureRevoked
+	updates []preservationUpdate
+}
+
+func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan, row store.SellerMeasure, actor model.MeasureActor, reason model.RevokeReason, now time.Time, released *store.SellerMatchReview, ownRows func(context.Context) error) (store.SellerMeasure, error) {
+	affected := append([]store.SellerMeasure{row}, plan.cascaded...)
+	for _, m := range affected {
+		if _, err := s.d.ContentMatch.RevokeMeasure(ctx, s.d.DB.Conn(ctx), m.ID); err != nil {
+			return row, err
 		}
 	}
-	if len(plan.cascaded) > 0 {
-		done, moreUpdates, err := s.cascadeRevoke(ctx, q, plan.cascaded, actor, row.ID, now)
-		if err != nil {
-			return revoked, err
+	release, reviewHolds, err := s.releaseContent(ctx, q, plan, affected, reason, released, now)
+	if err != nil {
+		return row, err
+	}
+	for _, m := range affected {
+		lifted := m
+		lifted.RevokedAt = &now
+		if err := WriteRestriction(ctx, q, lifted); err != nil {
+			return row, err
 		}
-		affected = append(affected, done...)
-		updates = append(updates, moreUpdates...)
 	}
 	for _, m := range affected {
 		if m.Kind != string(model.MeasureTermination) {
 			continue
 		}
 		if err := s.d.Closing.ReleaseTermination(ctx, q, m.AccountID, m.ID); err != nil {
-			return revoked, err
+			return row, err
 		}
-		if err := s.retain.TerminationRevoked(ctx, m.ID, m.AccountID); err != nil {
-			return revoked, err
+		if err := s.releaseRevokedTerminationHolds(ctx, m.ID, m.AccountID); err != nil {
+			return row, err
 		}
-	}
-	if len(plan.cascadeFindings) > 0 {
-		if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{
-			Ids: plan.cascadeFindings, Reason: string(model.RevokeCascaded), AdminID: adminID, SystemCause: systemCause,
-			CascadeFromMeasureID: &row.ID, Now: now,
-		}); err != nil {
-			return revoked, err
-		}
-	}
-	voidedReviews, err := q.VoidOpenMatchReviews(ctx, store.VoidOpenMatchReviewsParams{AffectedIds: measureIDs(affected), SkipID: skipReviewID, AdminID: adminID, SystemCause: systemCause, Now: &now})
-	if err != nil {
-		return revoked, err
-	}
-	var reviewHolds []preservationUpdate
-	var notices []reviewNotice
-	for _, review := range voidedReviews {
-		closed := model.MatchReviewClosed{
-			EventID: uuid.NewV7(), OccurredAt: now, ReviewID: review.ID, StoreID: review.StoreID, AccountID: review.AccountID,
-			Content: model.ContentRef{Kind: contentkind.Kind(review.ContentKind), ID: review.ContentID},
-			Status:  model.MatchReviewVoided, MeasureID: review.MeasureID, EvidenceRef: model.EvidenceRefOf(review.EvidenceOwnerKind, review.EvidenceSnapshotID),
-		}
-		notices = append(notices, reviewNotice{content: closed.Content, publish: func() error { return events.Publish(ctx, s.d.Events, closed) }})
-		if review.MeasureID == nil && review.EvidenceOwnerKind != nil {
-			owner, ok := preservationOwner(model.EvidenceOwnerKind(*review.EvidenceOwnerKind))
-			if !ok {
-				return revoked, errors.New("seller/measure: unknown match review evidence owner")
-			}
-			reviewHolds = append(reviewHolds, preservationUpdate{owner: owner, holder: preservation.Holder{Kind: preservation.HolderMatchReview, ID: review.ID}})
-		}
-	}
-	if len(plan.reopenReviewIDs) > 0 {
-		reopened, err := s.reopenReviews(ctx, q, plan.reopenReviewIDs, now)
-		if err != nil {
-			return revoked, err
-		}
-		for _, review := range reopened {
-			opened := model.MatchReviewOpened{
-				EventID: uuid.NewV7(), OccurredAt: now, ReviewID: review.ID, StoreID: review.StoreID, AccountID: review.AccountID,
-				Content: model.ContentRef{Kind: contentkind.Kind(review.ContentKind), ID: review.ContentID}, MeasureID: review.MeasureID, Reopened: true,
-			}
-			if ref := model.EvidenceRefOf(review.EvidenceOwnerKind, review.EvidenceSnapshotID); ref != nil {
-				opened.EvidenceSnapshots = map[model.ContentRef]model.EvidenceSnapshotRef{opened.Content: *ref}
-			}
-			notices = append(notices, reviewNotice{content: opened.Content, publish: func() error { return events.Publish(ctx, s.d.Events, opened) }})
-		}
-	}
-	slices.SortStableFunc(notices, func(a, b reviewNotice) int { return model.CompareContentNotice(a.content, b.content) })
-	for _, notice := range notices {
-		if err := notice.publish(); err != nil {
-			return revoked, err
-		}
-	}
-	if err := s.closePendingOfRevoked(ctx, q, affected, actor.AdminID, now); err != nil {
-		return revoked, err
 	}
 	for _, storeID := range plan.reopen {
 		if err := s.d.Closing.Reopen(ctx, q, storeID, now); err != nil {
-			return revoked, err
+			return row, err
 		}
 	}
 	for _, accountID := range plan.accounts {
 		if err := s.d.Suspensions.Recompute(ctx, accountID, now); err != nil {
-			return revoked, err
+			return row, err
 		}
 	}
-	for _, update := range updates {
+	for _, event := range release.revoked {
+		if err := events.Publish(ctx, s.d.Events, event); err != nil {
+			return row, err
+		}
+	}
+	if ownRows != nil {
+		if err := ownRows(ctx); err != nil {
+			return row, err
+		}
+	}
+	revoked, err := s.writeRevocation(ctx, q, plan, row, actor, reason, now, released)
+	if err != nil {
+		return revoked, err
+	}
+	for _, update := range release.updates {
 		if err := s.pres.SetUntil(ctx, update.owner, update.holder, update.until); err != nil {
 			return revoked, err
 		}
@@ -534,9 +508,121 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 	return revoked, nil
 }
 
-type reviewNotice struct {
-	content model.ContentRef
-	publish func() error
+func (s *Service) releaseContent(ctx context.Context, q *store.Queries, plan revokePlan, affected []store.SellerMeasure, reason model.RevokeReason, released *store.SellerMatchReview, now time.Time) (contentRelease, []preservationUpdate, error) {
+	release := contentRelease{event: model.ContentReleased{EventID: uuid.NewV7(), OccurredAt: now}}
+	for i, m := range affected {
+		why := reason
+		if i > 0 {
+			why = model.RevokeCascaded
+		}
+		event, updates, err := s.revokedEvent(ctx, q, m, why, now)
+		if err != nil {
+			return release, nil, err
+		}
+		release.revoked = append(release.revoked, event)
+		release.updates = append(release.updates, updates...)
+		if len(event.Contents) > 0 {
+			release.event.Measures = append(release.event.Measures, event)
+		}
+	}
+	if released != nil {
+		release.event.ReviewsClosed = append(release.event.ReviewsClosed, closedNotice(*released, model.MatchReviewReleased, now))
+	}
+	pending, err := q.OpenMatchReviewsOfMeasures(ctx, measureIDs(affected))
+	if err != nil {
+		return release, nil, err
+	}
+	var reviewHolds []preservationUpdate
+	for _, review := range pending {
+		if released != nil && review.ID == released.ID {
+			continue
+		}
+		release.event.ReviewsClosed = append(release.event.ReviewsClosed, closedNotice(review, model.MatchReviewVoided, now))
+		hold, ok, err := reviewHold(review)
+		if err != nil {
+			return release, nil, err
+		}
+		if ok {
+			reviewHolds = append(reviewHolds, hold)
+		}
+	}
+	if len(plan.reopenReviewIDs) > 0 {
+		reopening, err := q.MatchReviewsByIDs(ctx, plan.reopenReviewIDs)
+		if err != nil {
+			return release, nil, err
+		}
+		for _, review := range reopening {
+			opened := model.MatchReviewOpened{
+				EventID: uuid.NewV7(), OccurredAt: now, ReviewID: review.ID, StoreID: review.StoreID, AccountID: review.AccountID,
+				Content: model.ContentRef{Kind: contentkind.Kind(review.ContentKind), ID: review.ContentID}, MeasureID: review.MeasureID, Reopened: true,
+			}
+			if ref := model.EvidenceRefOf(review.EvidenceOwnerKind, review.EvidenceSnapshotID); ref != nil {
+				opened.EvidenceSnapshots = map[model.ContentRef]model.EvidenceSnapshotRef{opened.Content: *ref}
+			}
+			release.event.ReviewsOpened = append(release.event.ReviewsOpened, opened)
+		}
+	}
+	slices.SortStableFunc(release.event.ReviewsClosed, func(a, b model.MatchReviewClosed) int { return model.CompareContentNotice(a.Content, b.Content) })
+	slices.SortStableFunc(release.event.ReviewsOpened, func(a, b model.MatchReviewOpened) int { return model.CompareContentNotice(a.Content, b.Content) })
+	if len(release.event.Measures)+len(release.event.ReviewsClosed)+len(release.event.ReviewsOpened) == 0 {
+		return release, reviewHolds, nil
+	}
+	return release, reviewHolds, events.Publish(ctx, s.d.Events, release.event)
+}
+
+func (s *Service) writeRevocation(ctx context.Context, q *store.Queries, plan revokePlan, row store.SellerMeasure, actor model.MeasureActor, reason model.RevokeReason, now time.Time, released *store.SellerMatchReview) (store.SellerMeasure, error) {
+	affected := append([]store.SellerMeasure{row}, plan.cascaded...)
+	ids := sortedUniqueUUIDs(measureIDs(affected))
+	if _, err := q.LockMeasuresForRevoke(ctx, ids); err != nil {
+		return row, err
+	}
+	adminID, systemCause := revokerArgs(actor)
+	revoked, err := q.RevokeMeasure(ctx, store.RevokeMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Reason: string(reason), AdminID: adminID, SystemCause: systemCause, Now: now})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return revoked, errMeasureVersion()
+	}
+	if err != nil {
+		return revoked, err
+	}
+	written := []store.SellerMeasure{revoked}
+	if len(plan.cascaded) > 0 {
+		cascaded, err := q.CascadeRevokeMeasures(ctx, store.CascadeRevokeMeasuresParams{
+			Ids: measureIDs(plan.cascaded), Reason: string(model.RevokeCascaded), AdminID: adminID, SystemCause: systemCause,
+			CascadeFromMeasureID: row.ID, Now: now,
+		})
+		if err != nil {
+			return revoked, err
+		}
+		written = append(written, cascaded...)
+	}
+	if len(plan.rootFindings) > 0 {
+		if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{
+			Ids: plan.rootFindings, Reason: string(reason), AdminID: adminID, SystemCause: systemCause, Now: now,
+		}); err != nil {
+			return revoked, err
+		}
+	}
+	if len(plan.cascadeFindings) > 0 {
+		if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{
+			Ids: plan.cascadeFindings, Reason: string(model.RevokeCascaded), AdminID: adminID, SystemCause: systemCause,
+			CascadeFromMeasureID: &row.ID, Now: now,
+		}); err != nil {
+			return revoked, err
+		}
+	}
+	var skip *uuid.UUID
+	if released != nil {
+		skip = &released.ID
+	}
+	if _, err := q.VoidOpenMatchReviews(ctx, store.VoidOpenMatchReviewsParams{AffectedIds: ids, SkipID: skip, AdminID: adminID, SystemCause: systemCause, Now: &now}); err != nil {
+		return revoked, err
+	}
+	if len(plan.reopenReviewIDs) > 0 {
+		if _, err := s.reopenReviews(ctx, q, plan.reopenReviewIDs, now); err != nil {
+			return revoked, err
+		}
+	}
+	return revoked, s.closePendingOfRevoked(ctx, q, written, actor.AdminID, now)
 }
 
 func (s *Service) reopenReviews(ctx context.Context, q *store.Queries, ids []uuid.UUID, now time.Time) ([]store.SellerMatchReview, error) {
@@ -559,34 +645,6 @@ func (s *Service) reopenReviews(ctx context.Context, q *store.Queries, ids []uui
 		return nil, errScopeChanged
 	}
 	return q.ReopenMatchReviewsByIDs(ctx, store.ReopenMatchReviewsByIDsParams{Ids: locked, OpenedAt: now, DueAt: dueAt})
-}
-
-func (s *Service) cascadeRevoke(ctx context.Context, q *store.Queries, measures []store.SellerMeasure, actor model.MeasureActor, rootID uuid.UUID, now time.Time) ([]store.SellerMeasure, []preservationUpdate, error) {
-	if len(measures) == 0 {
-		return nil, nil, nil
-	}
-	adminID, systemCause := revokerArgs(actor)
-	cascaded, err := q.CascadeRevokeMeasures(ctx, store.CascadeRevokeMeasuresParams{
-		Ids: measureIDs(measures), Reason: string(model.RevokeCascaded), AdminID: adminID, SystemCause: systemCause,
-		CascadeFromMeasureID: rootID, Now: now,
-	})
-	if err != nil {
-		return nil, nil, err
-	}
-	for _, m := range cascaded {
-		if err := suspension.WriteRestriction(ctx, q, m.ID); err != nil {
-			return nil, nil, err
-		}
-	}
-	var updates []preservationUpdate
-	for _, m := range cascaded {
-		more, err := s.publishRevoked(ctx, q, m, model.RevokeCascaded, now)
-		if err != nil {
-			return nil, nil, err
-		}
-		updates = append(updates, more...)
-	}
-	return cascaded, updates, nil
 }
 
 func revokerArgs(actor model.MeasureActor) (*int64, *string) {
@@ -647,7 +705,7 @@ type preservationUpdate struct {
 	until  time.Time
 }
 
-func (s *Service) publishRevoked(ctx context.Context, q *store.Queries, row store.SellerMeasure, reason model.RevokeReason, now time.Time) ([]preservationUpdate, error) {
+func (s *Service) revokedEvent(ctx context.Context, q *store.Queries, row store.SellerMeasure, reason model.RevokeReason, now time.Time) (model.MeasureRevoked, []preservationUpdate, error) {
 	event := model.MeasureRevoked{
 		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, StoreID: row.StoreID, AccountID: row.AccountID, Reason: reason,
 	}
@@ -655,7 +713,7 @@ func (s *Service) publishRevoked(ctx context.Context, q *store.Queries, row stor
 	if row.Kind == string(model.MeasureContentTakedown) {
 		contents, err := q.MeasureContentRefs(ctx, row.ID)
 		if err != nil {
-			return nil, err
+			return event, nil, err
 		}
 		owners := make(map[preservation.Owner]struct{})
 		for _, c := range contents {
@@ -664,7 +722,7 @@ func (s *Service) publishRevoked(ctx context.Context, q *store.Queries, row stor
 			if c.EvidenceOwnerKind != nil && c.EvidenceSnapshotID != nil {
 				owner, ok := preservationOwner(model.EvidenceOwnerKind(*c.EvidenceOwnerKind))
 				if !ok {
-					return nil, errors.New("seller/measure: unknown evidence owner")
+					return event, nil, errors.New("seller/measure: unknown evidence owner")
 				}
 				owners[owner] = struct{}{}
 				if event.EvidenceSnapshots == nil {
@@ -675,16 +733,13 @@ func (s *Service) publishRevoked(ctx context.Context, q *store.Queries, row stor
 		}
 		until, found := retention.Until(retention.Applicable{Reason: retention.Appeal, From: now})
 		if !found {
-			return nil, errors.New("seller/measure: revoked evidence has no applicable retention period")
+			return event, nil, errors.New("seller/measure: revoked evidence has no applicable retention period")
 		}
 		for owner := range owners {
 			updates = append(updates, preservationUpdate{owner: owner, holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: row.ID}, until: until})
 		}
 	}
-	if err := events.Publish(ctx, s.d.Events, event); err != nil {
-		return nil, err
-	}
-	return updates, nil
+	return event, updates, nil
 }
 
 func preservationOwner(owner model.EvidenceOwnerKind) (preservation.Owner, bool) {

@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/measure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
@@ -123,7 +124,7 @@ func (f *fixture) seedHistory(t *testing.T, accounts, historical, timed, open, e
 				return err
 			}
 		}
-		_, err := c.Exec(ctx, `INSERT INTO seller.restrictions (id, account_id, kind, source_kind, source_id, affects_identity, starts_at, ends_at, lifted_at, legacy_basis, legacy_risk_ground)
+		_, err := c.Exec(ctx, `INSERT INTO seller.restrictions (id, account_id, kind, source_kind, source_id, affects_identity, starts_at, ends_at, lifted_at, basis, risk_ground)
 			SELECT uuidv7(), account_id, 'SUSPENDED', 'MEASURE', id::text, TRUE, starts_at, ends_at, revoked_at, basis, risk_ground FROM seller.measures`)
 		return err
 	}))
@@ -172,7 +173,7 @@ func TestEffectiveMeasuresReadsScaleWithTheEffectiveSetNotTheHistory(t *testing.
 		}
 	}
 
-	ids, err := stint.ActiveMeasureIDs(ctx, q, 0, f.now)
+	ids, err := measure.ActiveMeasureIDs(ctx, q, 0, f.now)
 	must(t, err)
 	if len(ids) != timed+open {
 		t.Fatalf("生效中的措施 %d 筆，預期 %d", len(ids), timed+open)
@@ -195,7 +196,7 @@ func TestEffectiveMeasuresReadsScaleWithTheEffectiveSetNotTheHistory(t *testing.
 		t.Errorf("單一帳號的 EffectiveRestrictions 要走 restrictions_account：\n%s", plan)
 	}
 
-	scheduled, err := stint.ScheduledMeasureIDs(ctx, q, 0, f.now)
+	scheduled, err := measure.ScheduledMeasureIDs(ctx, q, 0, f.now)
 	must(t, err)
 	for _, state := range []string{"ACTIVE", "ENDED"} {
 		_, err = q.AdminMeasures(ctx, store.AdminMeasuresParams{State: &state, ActiveIds: ids, ScheduledIds: scheduled, PageSize: 21})
@@ -361,7 +362,7 @@ func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *test
 		slices.Sort(out)
 		return out
 	}
-	activeIDs, err := stint.ActiveMeasureIDs(ctx, q, 0, now)
+	activeIDs, err := measure.ActiveMeasureIDs(ctx, q, 0, now)
 	must(t, err)
 	active := map[string]bool{}
 	for _, id := range activeIDs {

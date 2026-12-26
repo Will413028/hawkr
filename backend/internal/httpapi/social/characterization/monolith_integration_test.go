@@ -91,7 +91,7 @@ func startMonolith(t *testing.T) *monolith {
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnPostPublished)
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnPostScheduled)
 	events.Subscribe(bus, socialModule.OnMeasureCreated)
-	events.Subscribe(bus, socialModule.OnMeasureRevoked)
+	events.Subscribe(bus, socialModule.OnContentReleased)
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)

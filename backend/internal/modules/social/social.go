@@ -642,7 +642,26 @@ func (m *Module) EvidenceExcerpts(ctx context.Context, ids []uuid.UUID, excerptR
 
 func (m *Module) CleanupEvidence(ctx context.Context) (int64, error) { return m.evidence.Cleanup(ctx) }
 
-func (m *Module) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) error {
+func (m *Module) OnContentReleased(ctx context.Context, e seller.ContentReleased) error {
+	for _, revoked := range e.Measures {
+		if err := m.onMeasureRevoked(ctx, revoked); err != nil {
+			return err
+		}
+	}
+	for _, closed := range e.ReviewsClosed {
+		if err := m.OnMatchReviewClosed(ctx, closed); err != nil {
+			return err
+		}
+	}
+	for _, opened := range e.ReviewsOpened {
+		if err := m.OnMatchReviewOpened(ctx, opened); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (m *Module) onMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) error {
 	contents := takedownContents(e.Contents)
 	if len(contents) == 0 {
 		return nil

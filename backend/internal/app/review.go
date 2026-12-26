@@ -10,5 +10,5 @@ func subscribeReview(bus *events.Bus, m *review.Module) {
 	events.SubscribeNamed(bus, "review.buyer_deleted", m.OnBuyerDeleted)
 	events.SubscribeNamed(bus, "review.buyer_erasable", m.OnBuyerErasable)
 	events.SubscribeNamed(bus, "review.measure_created", m.OnMeasureCreated)
-	events.SubscribeNamed(bus, "review.measure_revoked", m.OnMeasureRevoked)
+	events.SubscribeNamed(bus, "review.content_released", m.OnContentReleased)
 }

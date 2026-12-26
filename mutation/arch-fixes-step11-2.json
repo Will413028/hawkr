@@ -1,0 +1,58 @@
+{
+ "mutants": [
+  {
+   "id": "content-match-keeps-the-stale-source",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/measure/create.go",
+   "old": "root, err = q.MeasureByID(ctx, input.DerivedFromMeasureID)",
+   "new": "_ = input.DerivedFromMeasureID",
+   "test": "internal/modules/seller ^TestContentMatchMeasureRereadsItsSourceAfterWaitingForARevoke$",
+   "why": "拿到帳號鎖之後不重讀來源處分"
+  },
+  {
+   "id": "revoke-skips-the-store-closure-lock",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+   "old": "s.lockStoreClosures(ctx, q, scope.lockedAccounts)",
+   "new": "s.lockStoreClosures(ctx, q, nil)",
+   "test": "internal/modules/seller ^TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore$",
+   "why": "撤銷終止時不先取 payment 的關店列鎖"
+  },
+  {
+   "id": "revoke-ignores-accounts-of-open-reviews",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+   "old": "return sortedUniqueAccounts(accounts), nil",
+   "new": "return sortedUniqueAccounts(accounts[:0]), nil",
+   "test": "internal/app ^TestRevokingASourceWhileTheReposterStoreRetiresVoidsTheReviewOnce$",
+   "why": "撤銷不把仍開著的待審所屬帳號納入鎖範圍"
+  },
+  {
+   "id": "store-opening-has-no-measure-subscriber",
+   "stack": "go",
+   "file": "backend/internal/modules/seller/seller.go",
+   "old": "events.SubscribeNamed(d.Events, model.StoreOpenedMeasureSubscriber, measures.OnStoreOpened)\n",
+   "new": "",
+   "test": "internal/app ^TestEveryListedNamedSubscriptionIsWired$",
+   "why": "開店事件少了處分的指名訂閱者"
+  },
+  {
+   "id": "publish-required-checks-only-the-first-name",
+   "stack": "go",
+   "file": "backend/internal/platform/events/bus.go",
+   "old": "append([]string{name}, more...)",
+   "new": "append([]string{name}, more[:0]...)",
+   "test": "internal/platform/events ^TestPublishRequiredNeedsEveryNamedSubscriber$",
+   "why": "多個指名訂閱者只檢查第一個"
+  },
+  {
+   "id": "release-drops-content-batch",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+   "old": "return release, reviewHolds, events.Publish(ctx, s.d.Events, release.event)",
+   "new": "return release, reviewHolds, nil",
+   "test": "internal/app ^TestRevokingAProductTakedownReleasesTheDerivedPostTakedownInLockOrder$",
+   "why": "連帶撤銷整批不通知內容擁有者"
+  }
+ ]
+}

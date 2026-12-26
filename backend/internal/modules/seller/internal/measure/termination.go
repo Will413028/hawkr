@@ -1,4 +1,4 @@
-package closing
+package measure
 
 import (
 	"context"
@@ -22,7 +22,7 @@ type TerminationEffectArgs struct {
 
 func (TerminationEffectArgs) Kind() string { return "seller.termination_effect" }
 
-func ScheduleTermination(ctx context.Context, enqueuer jobs.Enqueuer, measureID uuid.UUID, startsAt time.Time) error {
+func scheduleTermination(ctx context.Context, enqueuer jobs.Enqueuer, measureID uuid.UUID, startsAt time.Time) error {
 	opts := jobs.UniqueByArgs(0)
 	opts.ScheduledAt = startsAt
 	return enqueuer.Enqueue(ctx, TerminationEffectArgs{MeasureID: measureID}, &opts)
@@ -41,7 +41,7 @@ func (s *Service) EffectTermination(ctx context.Context, measureID uuid.UUID) er
 		if _, err := stint.LockAccountOf(ctx, q, m.StoreID); err != nil {
 			return err
 		}
-		m, err = q.LockMeasure(ctx, measureID)
+		m, err = q.MeasureByID(ctx, measureID)
 		if err != nil {
 			return err
 		}
@@ -63,13 +63,12 @@ func (s *Service) EffectTermination(ctx context.Context, measureID uuid.UUID) er
 		if err := s.d.Suspensions.Recompute(ctx, m.AccountID, at); err != nil {
 			return err
 		}
-		current, ok := currentOf(stores)
-		if !ok {
-			return nil
+		for _, current := range stores {
+			if current.Status != string(model.Closed) {
+				return s.d.Closing.EnterTermination(ctx, q, current, m.ID, m.CancelUnshippedOrders)
+			}
 		}
-		reason := model.TerminationClosing(m.ID)
-		reason.CancelUnshippedOrders = m.CancelUnshippedOrders
-		return s.enter(ctx, q, current, reason)
+		return nil
 	})
 }
 
@@ -158,17 +157,4 @@ func (w *reconcileWorker) Work(ctx context.Context, _ *river.Job[ReconcileTermin
 
 func (w *reconcileWorker) Timeout(*river.Job[ReconcileTerminationsArgs]) time.Duration {
 	return 10 * time.Minute
-}
-
-func (s *Service) AddWorkers(workers *river.Workers) {
-	river.AddWorker(workers, &effectWorker{service: s})
-	river.AddWorker(workers, &reconcileWorker{service: s})
-}
-
-func (s *Service) PeriodicJobs() []*river.PeriodicJob {
-	return []*river.PeriodicJob{river.NewPeriodicJob(
-		river.PeriodicInterval(time.Hour),
-		func() (river.JobArgs, *river.InsertOpts) { return ReconcileTerminationsArgs{}, nil },
-		&river.PeriodicJobOpts{ID: "seller.reconcile_terminations", RunOnStart: true},
-	)}
 }

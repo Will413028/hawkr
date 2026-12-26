@@ -491,7 +491,26 @@ func (m *Module) OnMatchReviewClosed(ctx context.Context, event seller.MatchRevi
 	return m.rescreenIfChanged(ctx, event.Content.ID, event.EvidenceRef, event.ReviewID)
 }
 
-func (m *Module) OnMeasureRevoked(ctx context.Context, event seller.MeasureRevoked) error {
+func (m *Module) OnContentReleased(ctx context.Context, event seller.ContentReleased) error {
+	for _, revoked := range event.Measures {
+		if err := m.onMeasureRevoked(ctx, revoked); err != nil {
+			return err
+		}
+	}
+	for _, closed := range event.ReviewsClosed {
+		if err := m.OnMatchReviewClosed(ctx, closed); err != nil {
+			return err
+		}
+	}
+	for _, opened := range event.ReviewsOpened {
+		if err := m.OnMatchReviewOpened(ctx, opened); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (m *Module) onMeasureRevoked(ctx context.Context, event seller.MeasureRevoked) error {
 	if hasProductMeasureContent(event.Contents) {
 		if err := m.product.ReleaseTakedown(ctx, event.MeasureID); err != nil {
 			return err

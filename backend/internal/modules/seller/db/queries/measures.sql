@@ -166,13 +166,12 @@ FROM seller.measure_contents
 WHERE measure_id = sqlc.arg(measure_id)
 ORDER BY content_kind COLLATE "C", content_id;
 
--- name: LockActiveMeasureEvidenceRefsByStore :many
+-- name: ActiveMeasureEvidenceRefsByStore :many
 SELECT m.id AS measure_id, c.evidence_owner_kind
 FROM seller.measures m
 JOIN seller.measure_contents c ON c.measure_id = m.id
 WHERE m.store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND m.kind = 'CONTENT_TAKEDOWN' AND m.status = 'ENFORCED' AND c.evidence_owner_kind IS NOT NULL
-ORDER BY m.id, c.evidence_owner_kind
-FOR UPDATE OF m;
+ORDER BY m.id, c.evidence_owner_kind;
 
 -- name: LinkedMeasureExists :one
 SELECT EXISTS (

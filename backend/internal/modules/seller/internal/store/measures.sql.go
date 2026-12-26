@@ -102,6 +102,39 @@ func (q *Queries) AccountMeasures(ctx context.Context, arg AccountMeasuresParams
 	return items, nil
 }
 
+const activeMeasureEvidenceRefsByStore = `-- name: ActiveMeasureEvidenceRefsByStore :many
+SELECT m.id AS measure_id, c.evidence_owner_kind
+FROM seller.measures m
+JOIN seller.measure_contents c ON c.measure_id = m.id
+WHERE m.store_id = ANY($1::bigint[]) AND m.kind = 'CONTENT_TAKEDOWN' AND m.status = 'ENFORCED' AND c.evidence_owner_kind IS NOT NULL
+ORDER BY m.id, c.evidence_owner_kind
+`
+
+type ActiveMeasureEvidenceRefsByStoreRow struct {
+	MeasureID         uuid.UUID
+	EvidenceOwnerKind *string
+}
+
+func (q *Queries) ActiveMeasureEvidenceRefsByStore(ctx context.Context, storeIds []int64) ([]ActiveMeasureEvidenceRefsByStoreRow, error) {
+	rows, err := q.db.Query(ctx, activeMeasureEvidenceRefsByStore, storeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ActiveMeasureEvidenceRefsByStoreRow{}
+	for rows.Next() {
+		var i ActiveMeasureEvidenceRefsByStoreRow
+		if err := rows.Scan(&i.MeasureID, &i.EvidenceOwnerKind); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const activeTakedownOfContent = `-- name: ActiveTakedownOfContent :one
 SELECT measure_id
 FROM seller.measure_contents
@@ -1874,40 +1907,6 @@ func (q *Queries) LinkedMeasuresOf(ctx context.Context, sourceID *uuid.UUID) ([]
 			&i.SourceAuthorityOrderID,
 			&i.CancelUnshippedOrders,
 		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const lockActiveMeasureEvidenceRefsByStore = `-- name: LockActiveMeasureEvidenceRefsByStore :many
-SELECT m.id AS measure_id, c.evidence_owner_kind
-FROM seller.measures m
-JOIN seller.measure_contents c ON c.measure_id = m.id
-WHERE m.store_id = ANY($1::bigint[]) AND m.kind = 'CONTENT_TAKEDOWN' AND m.status = 'ENFORCED' AND c.evidence_owner_kind IS NOT NULL
-ORDER BY m.id, c.evidence_owner_kind
-FOR UPDATE OF m
-`
-
-type LockActiveMeasureEvidenceRefsByStoreRow struct {
-	MeasureID         uuid.UUID
-	EvidenceOwnerKind *string
-}
-
-func (q *Queries) LockActiveMeasureEvidenceRefsByStore(ctx context.Context, storeIds []int64) ([]LockActiveMeasureEvidenceRefsByStoreRow, error) {
-	rows, err := q.db.Query(ctx, lockActiveMeasureEvidenceRefsByStore, storeIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []LockActiveMeasureEvidenceRefsByStoreRow{}
-	for rows.Next() {
-		var i LockActiveMeasureEvidenceRefsByStoreRow
-		if err := rows.Scan(&i.MeasureID, &i.EvidenceOwnerKind); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

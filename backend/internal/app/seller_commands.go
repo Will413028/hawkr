@@ -71,7 +71,6 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 	subscribeCatalogAuthorityOrders(bus, core.Catalog)
 	subscribeCatalogShippingProfiles(bus, core.Catalog)
 	subscribeShippingStoreOpened(bus, core.Shipping)
-	subscribeContentMatchMeasures(bus, d, core.ContentMatch)
 	subscribeSellerPayout(bus, core.Seller)
 	return &sellerCommand{DB: d, Bus: bus, Jobs: jc, Identity: core.Identity, Seller: core.Seller, Shipping: core.Shipping, Logger: log}, nil
 }

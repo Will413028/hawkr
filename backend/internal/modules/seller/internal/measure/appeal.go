@@ -129,7 +129,7 @@ func (s *Service) submitRequest(ctx context.Context, spec requestSpec, in model.
 				return err
 			}
 			if row.Kind == string(model.MeasureTermination) && spec.kind == model.RequestKindAppeal {
-				if err := s.retain.AppealSubmitted(ctx, row.ID, locked.AccountID, request.ID); err != nil {
+				if err := s.holdSubmittedAppeal(ctx, row.ID, locked.AccountID, request.ID); err != nil {
 					return err
 				}
 			}
@@ -257,25 +257,31 @@ func (s *Service) DecideAppeal(ctx context.Context, in model.DecideAppealInput) 
 				return err
 			}
 			appeal := current.Appeal()
-			decided, err := q.DecideRequest(ctx, store.DecideRequestParams{ID: appeal.ID, State: string(in.Outcome), Reason: reason, AdminID: in.AdminID, Now: now})
-			if errors.Is(err, pgx.ErrNoRows) {
-				return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureNoPendingAppeal())
-			}
-			if err != nil {
-				return err
-			}
-			if row.Kind == string(model.MeasureTermination) {
-				if err := s.retain.AppealClosed(ctx, decided.ID); err != nil {
+			var decided store.SellerMeasureRequest
+			decide := func(ctx context.Context) error {
+				var err error
+				decided, err = q.DecideRequest(ctx, store.DecideRequestParams{ID: appeal.ID, State: string(in.Outcome), Reason: reason, AdminID: in.AdminID, Now: now})
+				if errors.Is(err, pgx.ErrNoRows) {
+					return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureNoPendingAppeal())
+				}
+				if err != nil {
 					return err
 				}
+				if row.Kind != string(model.MeasureTermination) {
+					return nil
+				}
+				return s.releaseClosedAppeal(ctx, decided.ID)
 			}
 			var after store.SellerMeasure
 			if in.Outcome == model.RequestAccepted {
 				adminID := in.AdminID
-				if after, err = s.revoke(ctx, q, plan, row, model.MeasureActor{AdminID: &adminID}, model.RevokeAppealAccepted, now, nil); err != nil {
+				if after, err = s.revoke(ctx, q, plan, row, model.MeasureActor{AdminID: &adminID}, model.RevokeAppealAccepted, now, nil, decide); err != nil {
 					return err
 				}
 			} else {
+				if err := decide(ctx); err != nil {
+					return err
+				}
 				after, err = q.TouchMeasure(ctx, store.TouchMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Now: now})
 				if errors.Is(err, pgx.ErrNoRows) {
 					return errMeasureVersion()

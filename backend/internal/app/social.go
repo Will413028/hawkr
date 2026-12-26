@@ -45,7 +45,7 @@ func subscribeSocial(bus *events.Bus, m *social.Module) {
 	events.SubscribeNamed(bus, "social.buyer_erasable", m.OnBuyerErasable)
 	events.Subscribe(bus, m.OnStoreRetired)
 	events.Subscribe(bus, m.OnMeasureCreated)
-	events.Subscribe(bus, m.OnMeasureRevoked)
+	events.Subscribe(bus, m.OnContentReleased)
 	events.Subscribe(bus, m.OnMatchReviewOpened)
 	events.Subscribe(bus, m.OnMatchReviewClosed)
 }

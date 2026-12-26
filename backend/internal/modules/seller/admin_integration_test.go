@@ -27,7 +27,7 @@ import (
 )
 
 const closureRowSQL = `SELECT string_agg(r.kind, ',' ORDER BY r.kind, r.source_id),
-	(array_agg(r.measure_id ORDER BY r.kind, r.source_id) FILTER (WHERE r.measure_id IS NOT NULL))[1]::text
+	(array_agg(r.source_id ORDER BY r.kind, r.source_id) FILTER (WHERE r.kind = 'TERMINATION'))[1]::text
 	FROM seller.store_closures c LEFT JOIN seller.store_closure_reasons r USING (store_id, closed_at)
 	WHERE c.store_id = $1`
 

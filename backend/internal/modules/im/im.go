@@ -412,7 +412,16 @@ func (m *Module) EvidenceExcerpts(ctx context.Context, ids []uuid.UUID, excerptR
 
 func (m *Module) CleanupEvidence(ctx context.Context) (int64, error) { return m.evidence.Cleanup(ctx) }
 
-func (m *Module) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) error {
+func (m *Module) OnContentReleased(ctx context.Context, e seller.ContentReleased) error {
+	for _, revoked := range e.Measures {
+		if err := m.onMeasureRevoked(ctx, revoked); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (m *Module) onMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) error {
 	if err := m.write.TakedownRevoked(ctx, e); err != nil {
 		return err
 	}

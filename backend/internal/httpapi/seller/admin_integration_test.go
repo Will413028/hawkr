@@ -128,7 +128,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	id, buyers, m, deletion, socialModule := stack.Identity, stack.Buyer, stack.Seller, stack.Offboarding, stack.Social
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	events.Subscribe(bus, socialModule.OnMeasureCreated)
-	events.Subscribe(bus, socialModule.OnMeasureRevoked)
+	events.Subscribe(bus, socialModule.OnContentReleased)
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)

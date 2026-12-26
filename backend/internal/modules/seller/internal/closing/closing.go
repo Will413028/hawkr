@@ -12,7 +12,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
@@ -48,13 +47,12 @@ type Deps struct {
 }
 
 type Service struct {
-	d      Deps
-	pres   *preservation.Registry
-	retain *retain.Retainer
+	d    Deps
+	pres *preservation.Registry
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, pres: preservation.New(d.DB, d.Now), retain: retain.New(d.DB, d.Now)}
+	return &Service{d: d, pres: preservation.New(d.DB, d.Now)}
 }
 
 func (s *Service) now() time.Time { return s.d.Now().UTC().Truncate(time.Microsecond) }
@@ -275,7 +273,16 @@ func (s *Service) publishClosing(ctx context.Context, current store.SellerStore,
 	})
 }
 
+func (s *Service) EnterTermination(ctx context.Context, q *store.Queries, current store.SellerStore, measureID uuid.UUID, cancelUnshippedOrders bool) error {
+	reason := model.TerminationClosing(measureID)
+	reason.CancelUnshippedOrders = cancelUnshippedOrders
+	return s.enter(ctx, q, current, reason)
+}
+
 func (s *Service) ReleaseTermination(ctx context.Context, q *store.Queries, accountID int64, measureID uuid.UUID) error {
+	if err := q.ReleaseClosureReasons(ctx, store.ReleaseClosureReasonsParams{AccountID: accountID, SourceID: measureID, Now: s.now()}); err != nil {
+		return err
+	}
 	current, err := q.CurrentStore(ctx, accountID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -333,18 +340,6 @@ func (s *Service) close(ctx context.Context, q *store.Queries, current store.Sel
 	if archived == 0 {
 		return fmt.Errorf("seller：stint %d 沒有關閉原因", current.StoreID)
 	}
-	ended, err := s.endNotices(ctx, q, current.AccountID, now)
-	if err != nil {
-		return err
-	}
-	if err := s.retain.TerminationClosedStores(ctx, current.AccountID); err != nil {
-		return err
-	}
-	if ended > 0 {
-		if err := s.d.Suspensions.Recompute(ctx, current.AccountID, now); err != nil {
-			return err
-		}
-	}
 	if err := s.d.Identity.RemoveRole(ctx, identity.RemoveRoleInput{
 		AccountID: current.AccountID, Role: identity.RoleSeller,
 	}); err != nil {
@@ -353,40 +348,13 @@ func (s *Service) close(ctx context.Context, q *store.Queries, current store.Sel
 	if err := s.d.Payment.StoreClosed(ctx, current.StoreID, now); err != nil {
 		return err
 	}
-	if err := events.Publish(ctx, s.d.Events, model.StoreClosed{
+	if err := events.PublishRequired(ctx, s.d.Events, model.StoreClosed{
 		EventID: uuid.NewV7(), OccurredAt: now,
 		StoreID: current.StoreID, StoreCode: current.StoreCode, AccountID: current.AccountID,
-	}); err != nil {
+	}, model.StoreClosedMeasureSubscriber); err != nil {
 		return err
 	}
 	return stint.Invalidate(ctx, s.d.Jobs, current)
-}
-
-func (s *Service) endNotices(ctx context.Context, q *store.Queries, accountID int64, now time.Time) (int, error) {
-	notices, err := q.OpenNoticeTerminations(ctx, accountID)
-	if err != nil {
-		return 0, err
-	}
-	cause := string(model.MeasureSystemCauseStoreClosed)
-	for _, m := range notices {
-		if _, err := q.AdvanceMeasureRevision(ctx, store.AdvanceMeasureRevisionParams{
-			ID: m.ID, ExpectedVersion: m.Version, StatementToSeller: m.StatementToSeller, EndsAt: &now, SystemCause: &cause, Now: now,
-		}); err != nil {
-			return 0, err
-		}
-		if err := suspension.WriteRestriction(ctx, q, m.ID); err != nil {
-			return 0, err
-		}
-		if err := s.retain.MeasureEnded(ctx, m.ID); err != nil {
-			return 0, err
-		}
-		if err := events.Publish(ctx, s.d.Events, model.MeasureEnded{
-			EventID: uuid.NewV7(), OccurredAt: now, MeasureID: m.ID, StoreID: m.StoreID, AccountID: m.AccountID,
-		}); err != nil {
-			return 0, err
-		}
-	}
-	return len(notices), nil
 }
 
 func (s *Service) ReopenPlan(ctx context.Context, q *store.Queries, accountID int64, revoking []uuid.UUID, now time.Time) (int64, error) {
@@ -413,16 +381,9 @@ func (s *Service) ReopenPlan(ctx context.Context, q *store.Queries, accountID in
 	}
 	closure := stint.ToClosure(closures[0], rows)
 	revoked := slices.Clone(revoking)
-	for _, id := range closure.TerminationMeasureIDs {
-		if slices.Contains(revoking, id) {
-			continue
-		}
-		measure, err := q.MeasureByID(ctx, id)
-		if err != nil {
-			return 0, err
-		}
-		if measure.Status == string(model.MeasureStatusRevoked) {
-			revoked = append(revoked, id)
+	for _, row := range rows {
+		if row.ReleasedAt != nil {
+			revoked = append(revoked, row.SourceID)
 		}
 	}
 	if !closure.UndoneByRevoking(revoked) {

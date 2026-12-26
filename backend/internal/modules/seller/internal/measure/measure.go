@@ -10,7 +10,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/closing"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
@@ -42,6 +41,9 @@ type Calendar interface {
 
 type ContentMatch interface {
 	RecordMatchEvent(context.Context, db.DBTX, contentmatch.MatchEventInput) (contentmatch.MatchEvent, error)
+	UpdateMeasureEndsAt(context.Context, db.DBTX, uuid.UUID, int32, *time.Time) (int64, error)
+	EndMeasure(context.Context, db.DBTX, uuid.UUID, time.Time) (int64, error)
+	RevokeMeasure(context.Context, db.DBTX, uuid.UUID) (int64, error)
 	MatchEventsByEntryMeasure(context.Context, db.DBTX, uuid.UUID) ([]contentmatch.MatchEvent, error)
 	MatchEventByID(context.Context, db.DBTX, uuid.UUID) (contentmatch.MatchEvent, error)
 }
@@ -67,14 +69,13 @@ type StoreClosures interface {
 }
 
 type Service struct {
-	d      Deps
-	pres   *preservation.Registry
-	retain *retain.Retainer
-	hooks  requestHooks
+	d     Deps
+	pres  *preservation.Registry
+	hooks requestHooks
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, pres: preservation.New(d.DB, d.Now), retain: retain.New(d.DB, d.Now)}
+	return &Service{d: d, pres: preservation.New(d.DB, d.Now)}
 }
 
 func (s *Service) now() time.Time { return s.d.Now().UTC().Truncate(time.Microsecond) }
@@ -420,7 +421,7 @@ func (s *Service) lockMeasure(ctx context.Context, q *store.Queries, measureID u
 	if err != nil {
 		return locked, current, err
 	}
-	current, err = q.LockMeasure(ctx, measureID)
+	current, err = q.MeasureByID(ctx, measureID)
 	return locked, current, err
 }
 

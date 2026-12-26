@@ -26,7 +26,7 @@ type takedowns struct {
 func (f *fixture) takedowns(t *testing.T) takedowns {
 	t.Helper()
 	events.Subscribe(f.bus, f.module.OnMeasureCreated)
-	events.Subscribe(f.bus, f.module.OnMeasureRevoked)
+	events.Subscribe(f.bus, f.module.OnContentReleased)
 	return takedowns{f: f}
 }
 

@@ -17,6 +17,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/measure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
@@ -746,7 +747,7 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 	for _, r := range rows {
 		all[r.MeasureID] = true
 	}
-	scheduledIDs, err := stint.ScheduledMeasureIDs(ctx, q, 0, now)
+	scheduledIDs, err := measure.ScheduledMeasureIDs(ctx, q, 0, now)
 	must(t, err)
 	scheduled := map[uuid.UUID]bool{}
 	for _, id := range scheduledIDs {

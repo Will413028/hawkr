@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/assembly"
 
@@ -16,20 +17,27 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 )
 
 func assertNamedSubscriptions(t *testing.T, bus *events.Bus) {
@@ -63,7 +71,10 @@ func TestEveryListedNamedSubscriptionIsWired(t *testing.T) {
 	subscribeAppEvents(&assembly.Modules{
 		Core: assembly.Core{
 			Bus: bus, DB: &db.DB{}, Logger: slog.New(slog.DiscardHandler),
-			Buyer: &buyer.Module{}, Seller: &seller.Module{}, Shipping: &shipping.Module{}, Catalog: &catalog.Module{}, ContentMatch: &contentmatch.Module{},
+			Buyer: &buyer.Module{}, Seller: seller.New(seller.Deps{
+				DB: &db.DB{}, Events: bus, Jobs: jobs.NewDiscard(), Identity: &identity.Module{}, Media: &media.Module{}, KYCMAC: &seal.MAC{},
+				Payment: &payment.Module{}, Registry: seller.NewRegistry(&gcis.Client{}), Now: time.Now, Calendar: &bizcalendar.Store{}, ContentMatch: &contentmatch.Module{},
+			}), Shipping: &shipping.Module{}, Catalog: &catalog.Module{}, ContentMatch: &contentmatch.Module{},
 		},
 		Coupon: &coupon.Module{}, Cart: &cart.Module{}, Review: &review.Module{}, IM: &im.Module{}, CRM: &crm.Module{},
 		Social: &social.Module{}, ImageAI: &imageai.Module{}, Delegation: &delegation.Module{},

@@ -9,7 +9,6 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
@@ -56,7 +55,7 @@ func (s *Service) accountsWithEndedRemediation(ctx context.Context) ([]int64, er
 	var accounts []int64
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		active, err := stint.ActiveMeasureIDs(ctx, q, 0, s.now())
+		active, err := ActiveMeasureIDs(ctx, q, 0, s.now())
 		if err != nil {
 			return err
 		}
@@ -74,7 +73,7 @@ func (s *Service) accountsWithEndedRemediation(ctx context.Context) ([]int64, er
 }
 
 func (s *Service) closeEndedOf(ctx context.Context, q *store.Queries, accountID int64, now time.Time) (int, error) {
-	active, err := stint.ActiveMeasureIDs(ctx, q, accountID, now)
+	active, err := ActiveMeasureIDs(ctx, q, accountID, now)
 	if err != nil {
 		return 0, err
 	}
@@ -111,6 +110,8 @@ func (w *closeEndedWorker) Timeout(*river.Job[CloseEndedArgs]) time.Duration { r
 
 func (s *Service) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &closeEndedWorker{service: s})
+	river.AddWorker(workers, &effectWorker{service: s})
+	river.AddWorker(workers, &reconcileWorker{service: s})
 }
 
 func (s *Service) PeriodicJobs() []*river.PeriodicJob {

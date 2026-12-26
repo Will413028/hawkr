@@ -46,3 +46,19 @@ func TestPublishRequiredFailsClosedWithoutTheNamedHandler(t *testing.T) {
 		t.Fatalf("指名的 handler 在：err = %v，預期通過檢查、停在 ErrNoTransaction", err)
 	}
 }
+
+func TestPublishRequiredNeedsEveryNamedSubscriber(t *testing.T) {
+	for _, present := range []string{"first", "second"} {
+		b := NewBus()
+		SubscribeNamed(b, present, func(context.Context, thingHappened) error { return nil })
+		if err := PublishRequired(context.Background(), b, thingHappened{ID: 1}, "first", "second"); !errors.Is(err, ErrNoSubscriber) {
+			t.Errorf("只有 %s：err = %v，預期 ErrNoSubscriber", present, err)
+		}
+	}
+	b := NewBus()
+	SubscribeNamed(b, "first", func(context.Context, thingHappened) error { return nil })
+	SubscribeNamed(b, "second", func(context.Context, thingHappened) error { return nil })
+	if err := PublishRequired(context.Background(), b, thingHappened{ID: 1}, "first", "second"); !errors.Is(err, ErrNoTransaction) {
+		t.Errorf("兩個都在：err = %v，預期通過檢查、停在 ErrNoTransaction", err)
+	}
+}

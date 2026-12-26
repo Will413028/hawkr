@@ -102,17 +102,14 @@ func (s *Service) Update(ctx context.Context, in model.UpdateMeasureInput) (mode
 			result, err = s.readRow(ctx, q, row, detailAdmin, now)
 			return err
 		}
-		updated, err := q.AdvanceMeasureRevision(ctx, store.AdvanceMeasureRevisionParams{
-			ID: row.ID, ExpectedVersion: in.ExpectedVersion, StatementToSeller: nextStatement, EndsAt: nextEnds, AdminID: &in.AdminID, Now: now,
-		})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return errMeasureVersion()
-		}
-		if err != nil {
+		revision := row.CurrentRevision + 1
+		if _, err := s.d.ContentMatch.UpdateMeasureEndsAt(ctx, s.d.DB.Conn(ctx), row.ID, revision, nextEnds); err != nil {
 			return err
 		}
 		if change != endsUnchanged {
-			if err := suspension.WriteRestriction(ctx, q, row.ID); err != nil {
+			ending := row
+			ending.EndsAt = nextEnds
+			if err := WriteRestriction(ctx, q, ending); err != nil {
 				return err
 			}
 			if nextEnds != nil {
@@ -126,8 +123,17 @@ func (s *Service) Update(ctx context.Context, in model.UpdateMeasureInput) (mode
 		}
 		if err := events.Publish(ctx, s.d.Events, model.MeasureRevised{
 			EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, StoreID: row.StoreID, AccountID: locked.AccountID,
-			Revision: updated.CurrentRevision, EndsAt: nextEnds,
+			Revision: revision, EndsAt: nextEnds,
 		}); err != nil {
+			return err
+		}
+		updated, err := q.AdvanceMeasureRevision(ctx, store.AdvanceMeasureRevisionParams{
+			ID: row.ID, ExpectedVersion: in.ExpectedVersion, StatementToSeller: nextStatement, EndsAt: nextEnds, AdminID: &in.AdminID, Now: now,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errMeasureVersion()
+		}
+		if err != nil {
 			return err
 		}
 		result, err = s.readRow(ctx, q, store.SellerMeasure(updated), detailAdmin, now)
@@ -204,16 +210,12 @@ func (s *Service) End(ctx context.Context, in model.EndMeasureInput) (model.Meas
 }
 
 func (s *Service) endNow(ctx context.Context, q *store.Queries, locked store.SellerStore, row store.SellerMeasure, statement string, adminID int64, requestID uuid.UUID, now time.Time) (store.SellerMeasure, error) {
-	updated, err := q.AdvanceMeasureRevision(ctx, store.AdvanceMeasureRevisionParams{
-		ID: row.ID, ExpectedVersion: row.Version, StatementToSeller: statement, EndsAt: &now, AdminID: &adminID, Now: now,
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return store.SellerMeasure{}, errMeasureVersion()
-	}
-	if err != nil {
+	if _, err := s.d.ContentMatch.EndMeasure(ctx, s.d.DB.Conn(ctx), row.ID, now); err != nil {
 		return store.SellerMeasure{}, err
 	}
-	if err := suspension.WriteRestriction(ctx, q, row.ID); err != nil {
+	ending := row
+	ending.EndsAt = &now
+	if err := WriteRestriction(ctx, q, ending); err != nil {
 		return store.SellerMeasure{}, err
 	}
 	if err := s.d.Suspensions.Recompute(ctx, locked.AccountID, now); err != nil {
@@ -222,6 +224,15 @@ func (s *Service) endNow(ctx context.Context, q *store.Queries, locked store.Sel
 	if err := events.Publish(ctx, s.d.Events, model.MeasureEnded{
 		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, StoreID: row.StoreID, AccountID: locked.AccountID, RequestID: requestID,
 	}); err != nil {
+		return store.SellerMeasure{}, err
+	}
+	updated, err := q.AdvanceMeasureRevision(ctx, store.AdvanceMeasureRevisionParams{
+		ID: row.ID, ExpectedVersion: row.Version, StatementToSeller: statement, EndsAt: &now, AdminID: &adminID, Now: now,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.SellerMeasure{}, errMeasureVersion()
+	}
+	if err != nil {
 		return store.SellerMeasure{}, err
 	}
 	return store.SellerMeasure(updated), nil

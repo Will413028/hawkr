@@ -6,6 +6,7 @@ var Modules = []string{
 	"payment",
 	"buyer",
 	"seller",
+	"contentmatch",
 	"shipping",
 	"prospect",
 	"catalog",
@@ -27,7 +28,6 @@ var Modules = []string{
 	"reviewqueue",
 	"offboarding",
 	"notification",
-	"contentmatch",
 	"preservation",
 }
 

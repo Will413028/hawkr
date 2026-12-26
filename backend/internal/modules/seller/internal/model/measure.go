@@ -1203,6 +1203,14 @@ type MatchReviewClosed struct {
 	EvidenceRef *EvidenceSnapshotRef
 }
 
+type ContentReleased struct {
+	EventID       uuid.UUID
+	OccurredAt    time.Time
+	Measures      []MeasureRevoked
+	ReviewsClosed []MatchReviewClosed
+	ReviewsOpened []MatchReviewOpened
+}
+
 type AssessRepostAction string
 
 const (

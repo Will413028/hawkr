@@ -162,6 +162,13 @@ INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, 
 SELECT t.store_id, sqlc.arg(now)::timestamptz, t.kind, t.source_id, t.created_at, t.cancel_unshipped_orders
 FROM taken t;
 
+-- name: ReleaseClosureReasons :exec
+UPDATE seller.store_closure_reasons r
+SET released_at = sqlc.arg(now)::timestamptz
+FROM seller.stores s
+WHERE s.store_id = r.store_id AND s.account_id = sqlc.arg(account_id)::bigint
+  AND r.kind = 'TERMINATION' AND r.source_id = sqlc.arg(source_id)::uuid AND r.released_at IS NULL;
+
 -- name: ClosingReasons :many
 SELECT *
 FROM seller.store_closing_reasons

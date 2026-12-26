@@ -23,7 +23,6 @@ func subscribeAppEvents(w *assembly.Modules, retention *moderation.Retention) {
 	subscribeOffboarding(w.Bus, w.Offboarding)
 	subscribeSellerBuyerErasure(w.Bus, w.Seller)
 	subscribeModuleEvents(w, retention)
-	subscribeContentMatchMeasures(w.Bus, w.DB, w.ContentMatch)
 }
 
 func subscribeModuleEvents(w *assembly.Modules, retention *moderation.Retention) {

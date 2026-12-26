@@ -60,6 +60,9 @@ type calendar interface {
 
 type contentMatch interface {
 	RecordMatchEvent(context.Context, db.DBTX, contentmatch.MatchEventInput) (contentmatch.MatchEvent, error)
+	UpdateMeasureEndsAt(context.Context, db.DBTX, uuid.UUID, int32, *time.Time) (int64, error)
+	EndMeasure(context.Context, db.DBTX, uuid.UUID, time.Time) (int64, error)
+	RevokeMeasure(context.Context, db.DBTX, uuid.UUID) (int64, error)
 	MatchEventsByEntryMeasure(context.Context, db.DBTX, uuid.UUID) ([]contentmatch.MatchEvent, error)
 	MatchEventByID(context.Context, db.DBTX, uuid.UUID) (contentmatch.MatchEvent, error)
 }
@@ -150,6 +153,13 @@ func newModule(d ports) *Module {
 	kycService := kyc.New(kyc.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Identity: d.Identity, MAC: d.KYCMAC, Registry: d.Registry, Now: d.Now, Logger: d.Logger,
 	})
+	measures := measure.New(measure.Deps{
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: kycService, Closing: closings, Suspensions: suspensions, Now: d.Now,
+		Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Payment: d.Payment,
+	})
+	events.SubscribeNamed(d.Events, model.StoreOpenedMeasureSubscriber, measures.OnStoreOpened)
+	events.SubscribeNamed(d.Events, model.StoreClosedMeasureSubscriber, measures.OnStoreClosed)
+	events.SubscribeNamed(d.Events, model.StoreRetiredMeasureSubscriber, measures.OnStoreRetired)
 	return &Module{
 		onboarding: onboarding.New(onboarding.Deps{
 			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Now: d.Now, StoreCode: d.StoreCode,
@@ -163,10 +173,7 @@ func newModule(d ports) *Module {
 		governance: governance.New(governance.Deps{
 			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Now: d.Now, Logger: d.Logger,
 		}),
-		measure: measure.New(measure.Deps{
-			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: kycService, Closing: closings, Suspensions: suspensions, Now: d.Now,
-			Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Payment: d.Payment,
-		}),
+		measure: measures,
 		kyc:     kycService,
 		payout:  payout.New(payout.Deps{DB: d.DB, Jobs: d.Jobs, Identities: kyc.NewFingerprints(d.KYCMAC)}),
 		purge:   purge.New(purge.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Now: d.Now, Parties: d.Parties}),
@@ -530,11 +537,11 @@ func (m *Module) CloseIfClosing(ctx context.Context, storeID int64) (bool, error
 }
 
 func (m *Module) EffectTermination(ctx context.Context, measureID uuid.UUID) error {
-	return m.closing.EffectTermination(ctx, measureID)
+	return m.measure.EffectTermination(ctx, measureID)
 }
 
 func (m *Module) ReconcileTerminations(ctx context.Context) (int, error) {
-	return m.closing.ReconcileTerminations(ctx)
+	return m.measure.ReconcileTerminations(ctx)
 }
 
 func (m *Module) AdminStores(ctx context.Context, in StoreListInput) (StorePage, error) {
@@ -579,7 +586,6 @@ func (m *Module) CloseForDeletion(ctx context.Context, storeID int64) error {
 
 func (m *Module) AddWorkers(workers *river.Workers) {
 	m.suspension.AddWorkers(workers)
-	m.closing.AddWorkers(workers)
 	m.measure.AddWorkers(workers)
 	m.kyc.AddWorkers(workers)
 	m.purge.AddWorkers(workers)
@@ -588,7 +594,7 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 }
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
-	jobs := append(m.suspension.PeriodicJobs(), m.closing.PeriodicJobs()...)
+	jobs := m.suspension.PeriodicJobs()
 	jobs = append(jobs, m.measure.PeriodicJobs()...)
 	jobs = append(jobs, m.purge.PeriodicJobs()...)
 	jobs = append(jobs, m.profile.PeriodicJobs()...)

@@ -13,7 +13,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/closing"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
@@ -429,14 +428,10 @@ func (s *Service) createContentMatchInTx(ctx context.Context, input model.Create
 		if err != nil {
 			return model.CreateMeasureResult{}, model.Error(ctx, err)
 		}
-		locked, err := q.LockMeasuresForRevoke(ctx, []uuid.UUID{input.DerivedFromMeasureID})
+		root, err = q.MeasureByID(ctx, input.DerivedFromMeasureID)
 		if err != nil {
-			return model.CreateMeasureResult{}, err
+			return model.CreateMeasureResult{}, model.Error(ctx, err)
 		}
-		if len(locked) != 1 {
-			return model.CreateMeasureResult{}, apperr.DeveloperOnly(apperr.KindNotFound, "source measure not found")
-		}
-		root = locked[0]
 	}
 	if root.Status != string(model.MeasureStatusEnforced) || root.Kind != string(model.MeasureContentTakedown) || root.LeadFindingID == nil {
 		return model.CreateMeasureResult{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "source content takedown is no longer active")
@@ -541,12 +536,12 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 		}
 	}
 	measureID := uuid.NewV7()
-	var lead uuid.UUID
-	var findingIDs []uuid.UUID
+	var plan findingPlan
 	if violation != nil {
-		if lead, primaryCategory, findingIDs, err = s.findings(ctx, q, locked, measureID, in, violation, field, now, actor); err != nil {
+		if plan, err = s.planFindings(ctx, q, locked, measureID, in, violation, field, now); err != nil {
 			return model.CreateMeasureResult{}, err
 		}
+		primaryCategory = plan.category
 	}
 	adminID, systemCause := actorRequest(actor)
 	params := store.InsertMeasureParams{
@@ -568,7 +563,7 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 		params.RiskGround = (*string)(&in.Risk.Ground)
 	case violation != nil:
 		params.Basis = string(model.BasisViolation)
-		params.LeadFindingID = &lead
+		params.LeadFindingID = &plan.lead
 	default:
 		params.Basis = string(model.BasisContract)
 	}
@@ -590,32 +585,6 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 		}
 		params.CancelUnshippedOrders = t.CancelsUnshippedOrders(sourceCancels)
 	}
-	var row store.SellerMeasure
-	switch {
-	case in.RequestID == nil:
-		created, insertErr := q.InsertMeasure(ctx, params)
-		err = insertErr
-		row = store.SellerMeasure(created)
-	case actor.AdminID != nil:
-		created, insertErr := q.InsertMeasureWithAdminRequest(ctx, store.InsertMeasureWithAdminRequestParams(params))
-		err = insertErr
-		row = store.SellerMeasure(created)
-	default:
-		created, insertErr := q.InsertMeasureWithSystemRequest(ctx, store.InsertMeasureWithSystemRequestParams(params))
-		err = insertErr
-		row = store.SellerMeasure(created)
-	}
-	if errors.Is(err, pgx.ErrNoRows) && in.RequestID != nil {
-		return model.CreateMeasureResult{}, s.requestIDTakenElsewhere(ctx, q, in, actor, hash)
-	}
-	if err != nil {
-		return model.CreateMeasureResult{}, err
-	}
-	for _, id := range findingIDs {
-		if err := q.InsertMeasureFinding(ctx, store.InsertMeasureFindingParams{MeasureID: measureID, ViolationID: id}); err != nil {
-			return model.CreateMeasureResult{}, err
-		}
-	}
 	var contents []model.ContentRef
 	evidenceSnapshots := make(map[model.ContentRef]model.EvidenceSnapshotRef)
 	if in.Takedown != nil {
@@ -626,16 +595,9 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 			}
 		}
 	}
-	if actor.AdminID != nil && createNote {
-		if _, err := q.InsertGovernanceNote(ctx, store.InsertGovernanceNoteParams{
-			NoteID: uuid.NewV7(), MeasureID: &measureID, AdminID: *actor.AdminID, Body: in.Note, Now: now,
-		}); err != nil {
-			return model.CreateMeasureResult{}, err
-		}
-	}
 	created := model.MeasureCreated{
 		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: measureID, StoreID: in.StoreID, AccountID: locked.AccountID,
-		DerivedFromMeasureID: row.DerivedFromMeasureID, PrimaryCategory: primaryCategory, Kind: in.Kind, Basis: model.Basis(row.Basis), StartsAt: row.StartsAt, EndsAt: in.EndsAt, Contents: contents, EvidenceSnapshots: evidenceSnapshots,
+		DerivedFromMeasureID: params.DerivedFromMeasureID, PrimaryCategory: primaryCategory, Kind: in.Kind, Basis: model.Basis(params.Basis), StartsAt: params.StartsAt, EndsAt: in.EndsAt, Contents: contents, EvidenceSnapshots: evidenceSnapshots,
 	}
 	if in.Risk != nil {
 		created.RiskGround = &in.Risk.Ground
@@ -643,11 +605,52 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 	if in.Termination != nil {
 		created.TerminationGround = &in.Termination.Ground
 	}
-	if err := s.takeEffect(ctx, q, in, row, locked, now); err != nil {
-		return model.CreateMeasureResult{}, err
-	}
 	if err := events.Publish(ctx, s.d.Events, created); err != nil {
 		return model.CreateMeasureResult{}, err
+	}
+	if err := s.takeEffect(ctx, q, in, store.SellerMeasure{
+		ID: measureID, AccountID: params.AccountID, StoreID: params.StoreID, Kind: params.Kind, Basis: params.Basis,
+		TerminationGround: params.TerminationGround, RiskGround: params.RiskGround, StartsAt: params.StartsAt, EndsAt: params.EndsAt,
+	}, locked, now); err != nil {
+		return model.CreateMeasureResult{}, err
+	}
+	if violation != nil {
+		if err := s.writeFindings(ctx, q, locked, in, violation, field, plan); err != nil {
+			return model.CreateMeasureResult{}, err
+		}
+	}
+	var row store.SellerMeasure
+	switch {
+	case in.RequestID == nil:
+		inserted, insertErr := q.InsertMeasure(ctx, params)
+		err = insertErr
+		row = store.SellerMeasure(inserted)
+	case actor.AdminID != nil:
+		inserted, insertErr := q.InsertMeasureWithAdminRequest(ctx, store.InsertMeasureWithAdminRequestParams(params))
+		err = insertErr
+		row = store.SellerMeasure(inserted)
+	default:
+		inserted, insertErr := q.InsertMeasureWithSystemRequest(ctx, store.InsertMeasureWithSystemRequestParams(params))
+		err = insertErr
+		row = store.SellerMeasure(inserted)
+	}
+	if errors.Is(err, pgx.ErrNoRows) && in.RequestID != nil {
+		return model.CreateMeasureResult{}, s.requestIDTakenElsewhere(ctx, q, in, actor, hash)
+	}
+	if err != nil {
+		return model.CreateMeasureResult{}, err
+	}
+	for _, id := range plan.ids {
+		if err := q.InsertMeasureFinding(ctx, store.InsertMeasureFindingParams{MeasureID: measureID, ViolationID: id}); err != nil {
+			return model.CreateMeasureResult{}, err
+		}
+	}
+	if actor.AdminID != nil && createNote {
+		if _, err := q.InsertGovernanceNote(ctx, store.InsertGovernanceNoteParams{
+			NoteID: uuid.NewV7(), MeasureID: &measureID, AdminID: *actor.AdminID, Body: in.Note, Now: now,
+		}); err != nil {
+			return model.CreateMeasureResult{}, err
+		}
 	}
 	if in.Takedown != nil {
 		sorted := sortedContents(in.Takedown.Contents)
@@ -724,7 +727,7 @@ func (s *Service) takeEffect(ctx context.Context, q *store.Queries, in model.Cre
 	if !in.Kind.Restrictive() {
 		return nil
 	}
-	if err := suspension.WriteRestriction(ctx, q, row.ID); err != nil {
+	if err := WriteRestriction(ctx, q, row); err != nil {
 		return err
 	}
 	if err := suspension.RecordIdentities(ctx, q, row.ID, locked.AccountID); err != nil {
@@ -736,14 +739,14 @@ func (s *Service) takeEffect(ctx context.Context, q *store.Queries, in model.Cre
 		}
 	}
 	if in.Kind == model.MeasureTermination {
-		if err := closing.ScheduleTermination(ctx, s.d.Jobs, row.ID, row.StartsAt); err != nil {
+		if err := scheduleTermination(ctx, s.d.Jobs, row.ID, row.StartsAt); err != nil {
 			return err
 		}
-		if err := s.retain.TerminationClosedStores(ctx, locked.AccountID); err != nil {
+		if err := s.holdTerminationClosedStores(ctx, locked.AccountID); err != nil {
 			return err
 		}
 		if source := in.Termination.SourceMeasureID; source != nil {
-			if err := s.retain.LinkedTerminationCreated(ctx, *source, locked.AccountID); err != nil {
+			if err := s.holdSourceAppeals(ctx, *source, locked.AccountID); err != nil {
 				return err
 			}
 		}
@@ -863,57 +866,33 @@ func (s *Service) checkTermination(ctx context.Context, q *store.Queries, in mod
 	return nil
 }
 
-func (s *Service) findings(ctx context.Context, q *store.Queries, locked store.SellerStore, measureID uuid.UUID, in model.CreateMeasureInput, v *model.ViolationBasis, field string, now time.Time, actor model.MeasureActor) (uuid.UUID, policy.Category, []uuid.UUID, error) {
-	var lead uuid.UUID
-	var primaryCategory policy.Category
-	var ids []uuid.UUID
+type findingPlan struct {
+	lead     uuid.UUID
+	category policy.Category
+	ids      []uuid.UUID
+	finding  *store.InsertViolationParams
+}
+
+func (s *Service) planFindings(ctx context.Context, q *store.Queries, locked store.SellerStore, measureID uuid.UUID, in model.CreateMeasureInput, v *model.ViolationBasis, field string, now time.Time) (findingPlan, error) {
+	var plan findingPlan
 	hasLead := false
 	if f := v.Finding; f != nil {
-		if err := lockSourceReports(ctx, q, in.StoreID, sourceReportsField(field), f.SourceReportIDs); err != nil {
-			return uuid.Nil(), "", nil, err
-		}
-		if len(f.SourceAuthorityOrderIDs) > 0 {
-			orders := sortedUUIDs(f.SourceAuthorityOrderIDs)
-			if err := checkNamingOrders(ctx, q, orders, locked.AccountID, in.StoreID, func(i int) string {
-				return apperr.IndexedField(sourceAuthorityOrdersField(field), slices.Index(f.SourceAuthorityOrderIDs, orders[i]))
-			}); err != nil {
-				return uuid.Nil(), "", nil, err
-			}
-		}
 		severity, escalatedFrom, err := escalate(ctx, q, locked.AccountID, f.Severity, now)
 		if err != nil {
-			return uuid.Nil(), "", nil, err
+			return findingPlan{}, err
 		}
-		row, err := q.InsertViolation(ctx, store.InsertViolationParams{
+		plan.finding = &store.InsertViolationParams{
 			ID: uuid.NewV7(), StoreID: in.StoreID, AccountID: locked.AccountID, Category: string(f.Category),
 			Severity: string(severity), EscalatedFrom: (*string)(escalatedFrom), OriginMeasureID: measureID, AdminID: in.AdminID, Now: now,
-		})
-		if err != nil {
-			return uuid.Nil(), "", nil, err
 		}
-		if len(f.SourceReportIDs) > 0 {
-			if err := q.InsertFindingReports(ctx, store.InsertFindingReportsParams{ViolationID: row.ID, ReportIds: f.SourceReportIDs}); err != nil {
-				return uuid.Nil(), "", nil, err
-			}
-		}
-		if len(f.SourceModerationReportIDs) > 0 {
-			if err := q.InsertFindingModerationReports(ctx, store.InsertFindingModerationReportsParams{ViolationID: row.ID, ReportIds: f.SourceModerationReportIDs}); err != nil {
-				return uuid.Nil(), "", nil, err
-			}
-		}
-		if len(f.SourceAuthorityOrderIDs) > 0 {
-			if err := q.InsertFindingAuthorityOrders(ctx, store.InsertFindingAuthorityOrdersParams{ViolationID: row.ID, OrderIds: f.SourceAuthorityOrderIDs}); err != nil {
-				return uuid.Nil(), "", nil, err
-			}
-		}
-		ids = append(ids, row.ID)
-		lead, hasLead = row.ID, true
-		primaryCategory = f.Category
+		plan.ids = append(plan.ids, plan.finding.ID)
+		plan.lead, hasLead = plan.finding.ID, true
+		plan.category = f.Category
 	}
 	if len(v.CitedFindingIDs) > 0 {
 		rows, err := q.ViolationsByIDs(ctx, v.CitedFindingIDs)
 		if err != nil {
-			return uuid.Nil(), "", nil, err
+			return findingPlan{}, err
 		}
 		byID := make(map[uuid.UUID]store.SellerViolation, len(rows))
 		for _, r := range rows {
@@ -923,21 +902,57 @@ func (s *Service) findings(ctx context.Context, q *store.Queries, locked store.S
 		for i, id := range v.CitedFindingIDs {
 			row, ok := byID[id]
 			if !ok || row.AccountID != locked.AccountID || row.Status != string(model.ViolationStatusEnforced) {
-				return uuid.Nil(), "", nil, apperr.ForUser(apperr.KindInvalidInput, text.MeasureCitedFindingInvalid()).On(apperr.IndexedField(citedFindingsField(field), i))
+				return findingPlan{}, apperr.ForUser(apperr.KindInvalidInput, text.MeasureCitedFindingInvalid()).On(apperr.IndexedField(citedFindingsField(field), i))
 			}
 			cited = append(cited, toViolation(row, nil))
 		}
-		ids = append(ids, v.CitedFindingIDs...)
+		plan.ids = append(plan.ids, v.CitedFindingIDs...)
 		if !hasLead {
 			picked, _ := model.LeadFindingOf(cited)
-			lead, hasLead = picked.ID, true
-			primaryCategory = picked.Category
+			plan.lead, hasLead = picked.ID, true
+			plan.category = picked.Category
 		}
 	}
 	if !hasLead {
-		return uuid.Nil(), "", nil, errors.New("seller：依據沒有任何認定")
+		return findingPlan{}, errors.New("seller：依據沒有任何認定")
 	}
-	return lead, primaryCategory, ids, nil
+	return plan, nil
+}
+
+func (s *Service) writeFindings(ctx context.Context, q *store.Queries, locked store.SellerStore, in model.CreateMeasureInput, v *model.ViolationBasis, field string, plan findingPlan) error {
+	f := v.Finding
+	if f == nil {
+		return nil
+	}
+	if err := lockSourceReports(ctx, q, in.StoreID, sourceReportsField(field), f.SourceReportIDs); err != nil {
+		return err
+	}
+	if len(f.SourceAuthorityOrderIDs) > 0 {
+		orders := sortedUUIDs(f.SourceAuthorityOrderIDs)
+		if err := checkNamingOrders(ctx, q, orders, locked.AccountID, in.StoreID, func(i int) string {
+			return apperr.IndexedField(sourceAuthorityOrdersField(field), slices.Index(f.SourceAuthorityOrderIDs, orders[i]))
+		}); err != nil {
+			return err
+		}
+	}
+	row, err := q.InsertViolation(ctx, *plan.finding)
+	if err != nil {
+		return err
+	}
+	if len(f.SourceReportIDs) > 0 {
+		if err := q.InsertFindingReports(ctx, store.InsertFindingReportsParams{ViolationID: row.ID, ReportIds: f.SourceReportIDs}); err != nil {
+			return err
+		}
+	}
+	if len(f.SourceModerationReportIDs) > 0 {
+		if err := q.InsertFindingModerationReports(ctx, store.InsertFindingModerationReportsParams{ViolationID: row.ID, ReportIds: f.SourceModerationReportIDs}); err != nil {
+			return err
+		}
+	}
+	if len(f.SourceAuthorityOrderIDs) > 0 {
+		return q.InsertFindingAuthorityOrders(ctx, store.InsertFindingAuthorityOrdersParams{ViolationID: row.ID, OrderIds: f.SourceAuthorityOrderIDs})
+	}
+	return nil
 }
 
 func lockSourceReports(ctx context.Context, q *store.Queries, storeID int64, field string, ids []uuid.UUID) error {

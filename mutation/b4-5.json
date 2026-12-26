@@ -84,9 +84,9 @@
     {
       "id": "store-retirement-caps-report-case-holds",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/purge/purge.go",
-      "old": "preservation.Holder{Kind: preservation.HolderMeasure, ID: hold.measureID}",
-      "new": "preservation.Holder{Kind: preservation.HolderReportCase, ID: hold.measureID}",
+      "file": "backend/internal/modules/seller/internal/measure/subscribers.go",
+      "old": "preservation.Holder{Kind: preservation.HolderMeasure, ID: ref.MeasureID}",
+      "new": "preservation.Holder{Kind: preservation.HolderReportCase, ID: ref.MeasureID}",
       "test": "internal/modules/moderation ^TestStoreRetirementKeepsOpenCaseHold$",
       "why": "StoreRetired 更新 REPORT_CASE hold，會縮短正在使用的案件快照保全"
     },
@@ -325,13 +325,13 @@
       "why": "刪除超過保留期的條件必須保留在 bank_entries_ended 的 ends_at 索引條件。"
     },
     {
-      "id": "app-drops-contentmatch-measure-subscribers",
+      "id": "revoke-keeps-the-content-bank",
       "stack": "go-integration",
-      "file": "backend/internal/app/module_events.go",
-      "old": "\tsubscribeContentMatchMeasures(w.Bus, w.DB, w.ContentMatch)\n",
-      "new": "",
-      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
-      "why": "組裝不再訂閱措施事件，撤銷或結束的措施不會關閉指紋庫條目"
+      "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+      "old": "s.d.ContentMatch.RevokeMeasure(ctx, s.d.DB.Conn(ctx), m.ID)",
+      "new": "s.d.ContentMatch.RevokeMeasure(ctx, s.d.DB.Conn(ctx), uuid.UUID{m.ID[0]})",
+      "test": "internal/app ^TestMeasureCreatedRegistersEligibleImageFingerprint$",
+      "why": "撤銷措施時不再清掉內容比對庫的指紋"
     },
     {
       "id": "app-drops-contentmatch-workers",
@@ -436,8 +436,8 @@
       "id": "seller-cascade-records-original-root",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/measure/revoke.go",
-      "old": "CascadeFromMeasureID: rootID, Now: now,",
-      "new": "CascadeFromMeasureID: measures[0].ID, Now: now,",
+      "old": "CascadeFromMeasureID: row.ID, Now: now,",
+      "new": "CascadeFromMeasureID: plan.cascaded[0].ID, Now: now,",
       "test": "internal/modules/seller ^TestAcceptingAnAppealWithRevokeFindingsRevokesTheMeasuresThatCiteTheFinding$",
       "why": "CASCADED measures 與認定必須記錄最初觸發撤銷的根措施。"
     },
@@ -517,8 +517,8 @@
       "id": "b4-5g1c2-derived-measure-event-drops-source-id",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/measure/create.go",
-      "old": "DerivedFromMeasureID: row.DerivedFromMeasureID,",
-      "new": "DerivedFromMeasureID: nil,",
+      "old": "DerivedFromMeasureID: params.DerivedFromMeasureID, PrimaryCategory",
+      "new": "DerivedFromMeasureID: nil, PrimaryCategory",
       "test": "internal/modules/seller ^TestLinkedAccountsListCreateAndCascade$",
       "why": "MeasureCreated 必須保留衍生措施的來源 ID。"
     },
@@ -562,8 +562,8 @@
       "id": "b4-5g1c3-release-skips-revoke-auto-measure",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/measure/match_review.go",
-      "old": "if lockedReview.MeasureID != nil {\n\t\t\t\t\tif note != nil {",
-      "new": "if false {\n\t\t\t\t\tif note != nil {",
+      "old": "\t\t\t\tif open.MeasureID != nil {\n\t\t\t\t\tscope := revokeScope{\n",
+      "new": "\t\t\t\tif false {\n\t\t\t\t\tscope := revokeScope{\n",
       "test": "internal/modules/seller ^TestRevokeAndReleaseIntermediateMeasuresReopenConfirmedReviewsWithoutDuplicateFinding$",
       "why": "放行高信心待審時必須撤銷自動下架措施，才能重開命中該措施的衍生審核。"
     },
@@ -580,8 +580,8 @@
       "id": "b4-5g1c3-root-revoke-leaves-review-open",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/measure/revoke.go",
-      "old": "voidedReviews, err := q.VoidOpenMatchReviews(ctx, store.VoidOpenMatchReviewsParams{AffectedIds: measureIDs(affected), SkipID: skipReviewID, AdminID: adminID, SystemCause: systemCause, Now: &now})",
-      "new": "voidedReviews, err := []store.SellerMatchReview{}, error(nil)",
+      "old": "q.VoidOpenMatchReviews(ctx, store.VoidOpenMatchReviewsParams{AffectedIds: ids,",
+      "new": "q.VoidOpenMatchReviews(ctx, store.VoidOpenMatchReviewsParams{AffectedIds: []uuid.UUID{},",
       "test": "internal/modules/seller ^TestMatchReviewAppealRootRevokeAndOverdueOpenState$",
       "why": "撤銷來源措施時必須將它的 OPEN 待審項目設為 VOIDED。"
     },
@@ -589,8 +589,8 @@
       "id": "b4-5g1c3-intermediate-release-skips-reopen",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/measure/revoke.go",
-      "old": "\tif len(plan.reopenReviewIDs) > 0 {\n",
-      "new": "\tif len(plan.reopenReviewIDs) > 0 && false {\n",
+      "old": "if len(plan.reopenReviewIDs) > 0 {\n\t\tif _, err := s.reopenReviews(",
+      "new": "if len(plan.reopenReviewIDs) > 0 && false {\n\t\tif _, err := s.reopenReviews(",
       "test": "internal/modules/seller ^TestRevokeAndReleaseIntermediateMeasuresReopenConfirmedReviewsWithoutDuplicateFinding$",
       "why": "撤銷中間內容下架時必須重開仍生效的衍生措施待審。"
     },
@@ -669,9 +669,9 @@
     {
       "id": "b4-5g1c4a-retire-leaks-match-review-hold",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/purge/purge.go",
-      "old": "voidedReviews, err := q.VoidOpenMatchReviewsByStores(ctx, store.VoidOpenMatchReviewsByStoresParams{StoreIds: retired, Now: &now})",
-      "new": "voidedReviews, err := q.VoidOpenMatchReviewsByStores(ctx, store.VoidOpenMatchReviewsByStoresParams{StoreIds: []int64{}, Now: &now})",
+      "file": "backend/internal/modules/seller/internal/measure/subscribers.go",
+      "old": "StoreIds: storeIDs, Now: &now}",
+      "new": "StoreIds: []int64{}, Now: &now}",
       "test": "internal/modules/seller ^TestStoreRetirementVoidsMatchReviewPublishesEventAndReleasesHold$",
       "why": "StoreRetired 需作廢 OPEN 待審並釋放其 MATCH_REVIEW preservation hold。"
     },
@@ -786,9 +786,9 @@
     {
       "id": "b4-5g1c4b-release-event-drops-evidence",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/measure/match_review.go",
-      "old": "Status: model.MatchReviewReleased, MeasureID: lockedReview.MeasureID, EvidenceRef: model.EvidenceRefOf(lockedReview.EvidenceOwnerKind, lockedReview.EvidenceSnapshotID),",
-      "new": "Status: model.MatchReviewReleased, MeasureID: lockedReview.MeasureID,",
+      "file": "backend/internal/modules/seller/internal/measure/subscribers.go",
+      "old": "Status:  status, MeasureID: review.MeasureID, EvidenceRef: model.EvidenceRefOf(review.EvidenceOwnerKind, review.EvidenceSnapshotID),",
+      "new": "Status:  status, MeasureID: review.MeasureID,",
       "test": "internal/app ^TestReleasedHighConfidenceReviewDoesNotRescreenUnchangedContent$",
       "why": "放行事件要帶待審的證據快照，catalog 才能比對內容是否變過；沒帶就會把管理員已放行的高信心內容再自動下架。"
     },
@@ -814,7 +814,7 @@
       "id": "b4-5g1c4b-revoke-never-rescreens",
       "stack": "go-integration",
       "file": "backend/internal/app/catalog.go",
-      "old": "\tevents.Subscribe(bus, module.OnMeasureRevoked)\n",
+      "old": "\tevents.Subscribe(bus, module.OnContentReleased)\n",
       "new": "",
       "test": "internal/app ^TestRevokedTakedownRescreensContentEditedWhileHidden$",
       "why": "下架期間改過內容，撤銷時要重排篩選。"

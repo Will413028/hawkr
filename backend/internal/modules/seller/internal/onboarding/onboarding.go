@@ -14,7 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/agreement"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -41,8 +40,7 @@ type Deps struct {
 }
 
 type Service struct {
-	d      Deps
-	retain *retain.Retainer
+	d Deps
 }
 
 const maxStoreCodeAttempts = 5
@@ -51,7 +49,7 @@ func New(d Deps) *Service {
 	if d.StoreCode == nil {
 		d.StoreCode = RandomStoreCode
 	}
-	return &Service{d: d, retain: retain.New(d.DB, d.Now)}
+	return &Service{d: d}
 }
 
 func RandomStoreCode(now time.Time) (int64, error) {
@@ -111,10 +109,7 @@ func (s *Service) Apply(ctx context.Context, in model.ApplyInput) (model.Store, 
 		if err := events.PublishRequired(ctx, s.d.Events, model.StoreOpened{
 			EventID: uuid.NewV7(), OccurredAt: now,
 			StoreID: created.StoreID, StoreCode: created.StoreCode, AccountID: created.AccountID,
-		}, model.StoreOpenedShippingSubscriber); err != nil {
-			return err
-		}
-		if err := s.retain.StoreOpened(ctx, in.AccountID); err != nil {
+		}, model.StoreOpenedShippingSubscriber, model.StoreOpenedMeasureSubscriber); err != nil {
 			return err
 		}
 		return stint.Invalidate(ctx, s.d.Jobs, created)

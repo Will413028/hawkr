@@ -15,11 +15,11 @@
 
 - 事件與快取失效都在寫入的 transaction 內：handler 失敗或 job 排入失敗，整筆回滾。進入關閉中只在真的從 ACTIVE 轉移時發一次 `StoreClosing`（`TestDeletionParticipantIdempotency`）。
 
-- 本模組的事件只在單體內以 `platform/events` 發布，沒有外部訊息。關店可逆，所以下游的清理只訂閱 `StoreRetired`（關店 30 天後的退場），不訂閱 `StoreClosed`；可曝光狀態不發事件，消費者直接讀 `seller.pub_exposable_stores(at)`。治理事件（`ReportReceived`、`ReportResolved`（每筆通報有了結果發一次：個別設定、案件結案帶入都算）、`MeasureCreated`、`MeasureRevised`、`MeasureEnded`、`MeasureRevoked`、`MeasureRequestSubmitted`、`MeasureRequestDecided`、`MeasureRequestClosed`）的結果，賣家、檢舉人與 admin 都以拉取的方式看到。
+- 本模組的事件只在單體內以 `platform/events` 發布，沒有外部訊息。關店可逆，所以下游的清理只訂閱 `StoreRetired`（關店 30 天後的退場），不訂閱 `StoreClosed`；可曝光狀態不發事件，消費者直接讀 `seller.pub_exposable_stores(at)`。治理事件（`ReportReceived`、`ReportResolved`（每筆通報有了結果發一次：個別設定、案件結案帶入都算）、`MeasureCreated`、`MeasureRevised`、`MeasureEnded`、`MeasureRevoked`、`ContentReleased`、`MeasureRequestSubmitted`、`MeasureRequestDecided`、`MeasureRequestClosed`）的結果，賣家、檢舉人與 admin 都以拉取的方式看到。
 
 - 同 transaction 發布 lifecycle、profile、治理、KYC 的事件，排入 website 的快取失效。
 
-- 治理事件的發出時機：`ReportReceived`——每次送出：新的通報、補充（帶 `SupplementID`）；`ReportResolved`——通報有了結果，每筆一次（個別設定、不開案件直接設定、案件結案帶入都算）；`MeasureCreated`——建立措施；`MeasureRevised`——賣家看得到的內容（理由、結束時間）實際改變（結束時間改為現在不算，那是 `MeasureEnded`）；`MeasureEnded`——admin 結束 RISK 措施、接受解除請求，或店家關閉而結束預告終止（作者是系統），自然到期不發；`MeasureRevoked`——admin 撤銷、接受申覆或連帶撤銷，效果的解除另由 `StoreUnsuspended` 表示；`MeasureRequestSubmitted`——賣家提出申覆或解除請求（帶 `Kind`）；`MeasureRequestDecided`——admin 裁定（帶 `Kind`、`Outcome`），接受申覆同時發 `MeasureRevoked`，接受解除請求同時發 `MeasureEnded`；`MeasureRequestClosed`——待處理請求由平台結案（`Cause`：`REVOKED` 或 `ENDED`）；`StoreSuspended`／`StoreUnsuspended`——帳號從未停權變停權、恢復（同一段停權帶同一個 `SuspensionID`）。事件不帶原檢舉人的聯絡方式。
+- 治理事件的發出時機：`ReportReceived`——每次送出：新的通報、補充（帶 `SupplementID`）；`ReportResolved`——通報有了結果，每筆一次（個別設定、不開案件直接設定、案件結案帶入都算）；`MeasureCreated`——建立措施；`MeasureRevised`——賣家看得到的內容（理由、結束時間）實際改變（結束時間改為現在不算，那是 `MeasureEnded`）；`MeasureEnded`——admin 結束 RISK 措施、接受解除請求，或店家關閉而結束預告終止（作者是系統），自然到期不發；`MeasureRevoked`——admin 撤銷、接受申覆或連帶撤銷，效果的解除另由 `StoreUnsuspended` 表示；`ContentReleased`——撤銷時一次帶齊解除下架的措施、關閉與重新打開的待審，內容擁有者訂閱它而不逐筆訂閱；`MeasureRequestSubmitted`——賣家提出申覆或解除請求（帶 `Kind`）；`MeasureRequestDecided`——admin 裁定（帶 `Kind`、`Outcome`），接受申覆同時發 `MeasureRevoked`，接受解除請求同時發 `MeasureEnded`；`MeasureRequestClosed`——待處理請求由平台結案（`Cause`：`REVOKED` 或 `ENDED`）；`StoreSuspended`／`StoreUnsuspended`——帳號從未停權變停權、恢復（同一段停權帶同一個 `SuspensionID`）。事件不帶原檢舉人的聯絡方式。
 
 ## 20. 儲存的代碼與 CHECK
 

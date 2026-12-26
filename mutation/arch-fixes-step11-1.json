@@ -58,8 +58,8 @@
    "id": "seller-reopen-does-not-notify",
    "stack": "go-integration",
    "file": "backend/internal/modules/seller/internal/measure/revoke.go",
-   "old": "notices = append(notices, reviewNotice{content: opened.Content, publish: func() error { return events.Publish(ctx, s.d.Events, opened) }})",
-   "new": "notices = append(notices, reviewNotice{content: opened.Content, publish: func() error { return nil }})",
+   "old": "release.event.ReviewsOpened = append(release.event.ReviewsOpened, opened)",
+   "new": "_ = opened",
    "test": "internal/modules/social ^TestReviewReopenedByARevocationIsPendingUntilItsOwnTakedownIsRevoked$",
    "why": "重新打開待審不通知擁有者"
   }

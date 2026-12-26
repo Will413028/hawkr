@@ -77,7 +77,7 @@ func (q *Queries) ActiveMeasureIDs(ctx context.Context, arg ActiveMeasureIDsPara
 }
 
 const effectiveRestrictions = `-- name: EffectiveRestrictions :many
-SELECT r.account_id, r.source_id::uuid AS measure_id, r.kind, r.legacy_termination_ground, r.legacy_basis, r.legacy_risk_ground
+SELECT r.account_id, r.source_id::uuid AS measure_id, r.kind, r.termination_ground, r.basis, r.risk_ground
 FROM seller.restrictions r
 WHERE r.account_id = ANY($1::bigint[])
   AND r.id IN (
@@ -92,12 +92,12 @@ type EffectiveRestrictionsParams struct {
 }
 
 type EffectiveRestrictionsRow struct {
-	AccountID               int64
-	MeasureID               uuid.UUID
-	Kind                    string
-	LegacyTerminationGround *string
-	LegacyBasis             *string
-	LegacyRiskGround        *string
+	AccountID         int64
+	MeasureID         uuid.UUID
+	Kind              string
+	TerminationGround *string
+	Basis             *string
+	RiskGround        *string
 }
 
 func (q *Queries) EffectiveRestrictions(ctx context.Context, arg EffectiveRestrictionsParams) ([]EffectiveRestrictionsRow, error) {
@@ -113,9 +113,9 @@ func (q *Queries) EffectiveRestrictions(ctx context.Context, arg EffectiveRestri
 			&i.AccountID,
 			&i.MeasureID,
 			&i.Kind,
-			&i.LegacyTerminationGround,
-			&i.LegacyBasis,
-			&i.LegacyRiskGround,
+			&i.TerminationGround,
+			&i.Basis,
+			&i.RiskGround,
 		); err != nil {
 			return nil, err
 		}
@@ -128,19 +128,19 @@ func (q *Queries) EffectiveRestrictions(ctx context.Context, arg EffectiveRestri
 }
 
 const effectiveRestrictionsAll = `-- name: EffectiveRestrictionsAll :many
-SELECT r.account_id, r.source_id::uuid AS measure_id, r.kind, r.legacy_termination_ground, r.legacy_basis, r.legacy_risk_ground
+SELECT r.account_id, r.source_id::uuid AS measure_id, r.kind, r.termination_ground, r.basis, r.risk_ground
 FROM seller.restrictions r
 WHERE r.id IN (SELECT e.id FROM seller.effective_restrictions($1::timestamptz) e)
 ORDER BY r.account_id, r.id DESC
 `
 
 type EffectiveRestrictionsAllRow struct {
-	AccountID               int64
-	MeasureID               uuid.UUID
-	Kind                    string
-	LegacyTerminationGround *string
-	LegacyBasis             *string
-	LegacyRiskGround        *string
+	AccountID         int64
+	MeasureID         uuid.UUID
+	Kind              string
+	TerminationGround *string
+	Basis             *string
+	RiskGround        *string
 }
 
 func (q *Queries) EffectiveRestrictionsAll(ctx context.Context, now time.Time) ([]EffectiveRestrictionsAllRow, error) {
@@ -156,9 +156,9 @@ func (q *Queries) EffectiveRestrictionsAll(ctx context.Context, now time.Time) (
 			&i.AccountID,
 			&i.MeasureID,
 			&i.Kind,
-			&i.LegacyTerminationGround,
-			&i.LegacyBasis,
-			&i.LegacyRiskGround,
+			&i.TerminationGround,
+			&i.Basis,
+			&i.RiskGround,
 		); err != nil {
 			return nil, err
 		}
@@ -187,6 +187,24 @@ func (q *Queries) MeasureRestrictionInForce(ctx context.Context, arg MeasureRest
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const restrictionAccount = `-- name: RestrictionAccount :one
+SELECT account_id FROM seller.restrictions
+WHERE source_kind = $1 AND source_id = $2
+LIMIT 1
+`
+
+type RestrictionAccountParams struct {
+	SourceKind string
+	SourceID   string
+}
+
+func (q *Queries) RestrictionAccount(ctx context.Context, arg RestrictionAccountParams) (int64, error) {
+	row := q.db.QueryRow(ctx, restrictionAccount, arg.SourceKind, arg.SourceID)
+	var account_id int64
+	err := row.Scan(&account_id)
+	return account_id, err
 }
 
 const scheduledMeasureIDs = `-- name: ScheduledMeasureIDs :many
@@ -248,24 +266,47 @@ func (q *Queries) SetStoreSuspension(ctx context.Context, arg SetStoreSuspension
 	return err
 }
 
-const writeMeasureRestriction = `-- name: WriteMeasureRestriction :exec
+const writeRestriction = `-- name: WriteRestriction :exec
 INSERT INTO seller.restrictions (
-    id, account_id, kind, source_kind, source_id, affects_identity, starts_at, ends_at, lifted_at, legacy_basis, legacy_termination_ground, legacy_risk_ground
+    id, account_id, kind, source_kind, source_id, affects_identity, starts_at, ends_at, lifted_at, basis, termination_ground, risk_ground
 )
-SELECT $1::uuid, m.account_id, CASE m.kind WHEN 'SUSPENSION' THEN 'SUSPENDED' ELSE 'TERMINATED' END, 'MEASURE', m.id::text,
-       (m.kind = 'SUSPENSION' OR m.termination_ground <> 'NOTICE'), m.starts_at, m.ends_at, m.revoked_at, m.basis, m.termination_ground, m.risk_ground
-FROM seller.measures m
-WHERE m.id = $2::uuid AND m.kind IN ('SUSPENSION', 'TERMINATION')
+VALUES (
+    $1, $2, $3, $4, $5, $6,
+    $7, $8, $9, $10, $11, $12
+)
 ON CONFLICT (source_kind, source_id, kind) DO UPDATE
 SET starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, lifted_at = EXCLUDED.lifted_at
 `
 
-type WriteMeasureRestrictionParams struct {
-	ID        uuid.UUID
-	MeasureID uuid.UUID
+type WriteRestrictionParams struct {
+	ID                uuid.UUID
+	AccountID         int64
+	Kind              string
+	SourceKind        string
+	SourceID          string
+	AffectsIdentity   bool
+	StartsAt          time.Time
+	EndsAt            *time.Time
+	LiftedAt          *time.Time
+	Basis             *string
+	TerminationGround *string
+	RiskGround        *string
 }
 
-func (q *Queries) WriteMeasureRestriction(ctx context.Context, arg WriteMeasureRestrictionParams) error {
-	_, err := q.db.Exec(ctx, writeMeasureRestriction, arg.ID, arg.MeasureID)
+func (q *Queries) WriteRestriction(ctx context.Context, arg WriteRestrictionParams) error {
+	_, err := q.db.Exec(ctx, writeRestriction,
+		arg.ID,
+		arg.AccountID,
+		arg.Kind,
+		arg.SourceKind,
+		arg.SourceID,
+		arg.AffectsIdentity,
+		arg.StartsAt,
+		arg.EndsAt,
+		arg.LiftedAt,
+		arg.Basis,
+		arg.TerminationGround,
+		arg.RiskGround,
+	)
 	return err
 }

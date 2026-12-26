@@ -74,11 +74,9 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 	f.objects = sellerfixture.NewMemoryStore()
 	m := assembly.New(f.resources(bus))
 	f.queue, f.media, f.seller, f.shipping, f.catalog = m.Jobs, m.Media, m.Seller, m.Shipping, m.Catalog
-	matcher := m.ContentMatch
 	subscribeCatalogMeasures(bus, f.catalog)
 	subscribeCatalogAuthorityOrders(bus, f.catalog)
 	subscribeCatalogShippingProfiles(bus, f.catalog)
-	subscribeContentMatchMeasures(bus, d, matcher)
 	return f
 }
 

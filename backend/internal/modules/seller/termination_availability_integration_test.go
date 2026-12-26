@@ -263,7 +263,7 @@ func TestTwoTerminationsKeepTheStoreClosedUntilTheLastOneIsRevoked(t *testing.T)
 				t.Fatalf("最後一筆撤銷要恢復：%+v reopened=%d", back, len(reopened.all()))
 			}
 			var closedMeasures string
-			must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT string_agg(r.measure_id::text, ',') FROM seller.store_closure_reasons r JOIN seller.store_closures c USING (store_id, closed_at) WHERE c.store_id=$1 AND c.reopened_at IS NOT NULL", s.StoreID).Scan(&closedMeasures))
+			must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT string_agg(r.source_id::text, ',') FROM seller.store_closure_reasons r JOIN seller.store_closures c USING (store_id, closed_at) WHERE r.kind = 'TERMINATION' AND c.store_id=$1 AND c.reopened_at IS NOT NULL", s.StoreID).Scan(&closedMeasures))
 			if closedMeasures != closing.ID.String() {
 				t.Fatalf("關店歷史要記當初關店的那一筆：%s，期望 %s", closedMeasures, closing.ID)
 			}

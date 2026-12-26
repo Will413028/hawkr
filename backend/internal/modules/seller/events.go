@@ -16,6 +16,8 @@ type MatchReviewOpened = model.MatchReviewOpened
 
 type MatchReviewClosed = model.MatchReviewClosed
 
+type ContentReleased = model.ContentReleased
+
 type AuthorityOrderRevoked = model.AuthorityOrderRevoked
 
 type StoreOpened = model.StoreOpened

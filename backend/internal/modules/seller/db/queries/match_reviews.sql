@@ -31,14 +31,24 @@ RETURNING *;
 -- name: MatchReviewByID :one
 SELECT * FROM seller.match_reviews WHERE id = sqlc.arg(id)::uuid;
 
--- name: LockMatchReview :one
-SELECT * FROM seller.match_reviews WHERE id = sqlc.arg(id)::uuid FOR UPDATE;
-
 -- name: HasOpenMatchReview :one
 SELECT EXISTS (
     SELECT 1 FROM seller.match_reviews
     WHERE content_kind = sqlc.arg(content_kind)::text AND content_id = sqlc.arg(content_id)::uuid AND status = 'OPEN'
 );
+
+-- name: OpenMatchReviewsOfMeasures :many
+SELECT *
+FROM seller.match_reviews
+WHERE status = 'OPEN'
+  AND (source_measure_id = ANY(sqlc.arg(affected_ids)::uuid[]) OR measure_id = ANY(sqlc.arg(affected_ids)::uuid[]))
+ORDER BY id;
+
+-- name: MatchReviewsByIDs :many
+SELECT *
+FROM seller.match_reviews
+WHERE id = ANY(sqlc.arg(ids)::uuid[])
+ORDER BY id;
 
 -- name: CloseMatchReview :one
 UPDATE seller.match_reviews

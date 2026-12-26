@@ -19,7 +19,7 @@ func TestContentTakedownHidesTheMessageUntilItIsRevokedAndRejectsASecondOne(t *t
 	f := setup(t)
 	ctx := context.Background()
 	events.Subscribe(f.bus, f.m.OnMeasureCreated)
-	events.Subscribe(f.bus, f.m.OnMeasureRevoked)
+	events.Subscribe(f.bus, f.m.OnContentReleased)
 	msg := f.say(t, f.storeParty(t, f.s1), b1, "要下架的訊息")
 	conversation := f.conversation(t, b1, f.s1)
 	refs := []seller.ContentRef{{Kind: contentkind.ChatMessage, ID: msg.ID}}

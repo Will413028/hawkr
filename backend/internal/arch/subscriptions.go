@@ -15,11 +15,7 @@ const (
 	delegatedActorPath = ModulePath + "/internal/platform/delegatedactor"
 )
 
-var ClosureSubscriptionExceptions = []string{
-	"contentmatch.measure_ended",
-	"contentmatch.measure_revised",
-	"contentmatch.measure_revoked",
-}
+var ClosureSubscriptionExceptions = []string{}
 
 type SubscriptionReport struct {
 	Violations []string
@@ -29,7 +25,7 @@ type SubscriptionReport struct {
 
 type eventFunc struct {
 	subscribe bool
-	required  string
+	required  []string
 }
 
 func eventFuncOf(f *types.Func) (eventFunc, bool) {
@@ -162,12 +158,19 @@ func checkModuleEvents(info *types.Info, module string, files []*ast.File, calls
 			if !ok {
 				kind, ok = wrappers[f.Origin()]
 			} else if f.Pkg().Path() == delegatedActorPath {
-				kind.required = "delegation.audit"
+				kind.required = []string{"delegation.audit"}
 			} else if f.Name() == "PublishRequired" {
 				if call := calls[id]; call != nil {
-					kind.required = constantString(info, call.Args[3])
+					for _, arg := range call.Args[3:] {
+						name := constantString(info, arg)
+						if name == "" || call.Ellipsis.IsValid() {
+							fail(id.Pos(), "PublishRequired 的訂閱者名稱必須是常數")
+							break
+						}
+						kind.required = append(kind.required, name)
+					}
 				}
-				if kind.required == "" {
+				if len(kind.required) == 0 {
 					fail(id.Pos(), "PublishRequired 的訂閱者名稱必須是常數")
 				}
 			}
@@ -205,8 +208,8 @@ func checkModuleEvents(info *types.Info, module string, files []*ast.File, calls
 				if !kind.subscribe && owner != module {
 					fail(id.Pos(), "%s 發布別處宣告的事件 %s：訂閱方的 import 就看不出發布方", module, e)
 				}
-				if kind.required != "" {
-					report.Required = append(report.Required, strings.TrimPrefix(e.Obj().Pkg().Path(), ModulePath+"/")+"."+e.Obj().Name()+" "+kind.required)
+				for _, required := range kind.required {
+					report.Required = append(report.Required, strings.TrimPrefix(e.Obj().Pkg().Path(), ModulePath+"/")+"."+e.Obj().Name()+" "+required)
 				}
 			default:
 				fail(id.Pos(), "事件型別 %s 判斷不出擁有者", event)
