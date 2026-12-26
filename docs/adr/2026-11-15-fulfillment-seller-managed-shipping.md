@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted |
+| 狀態 | accepted（2026-11-24 修訂的「運費設定放在 seller 模組」由 `docs/adr/2026-12-26-shipping-settings-own-module.md` 取代，其餘有效） |
 | 領域 | fulfillment |
 | 日期 | 2026-11-15（Will 決定） |
 | 影響範圍 | 單體計畫 B3 fulfillment（Java shipping-service 改寫）、`payuni-webhook-service` 的物流部分、website、兩支 App 的出貨與結帳流程 |

@@ -87,3 +87,7 @@ A5（2026-12-16）由平台手寫互斥區 `TW_MAIN`／`TW_ISLANDS`，每店一�
 ## Followup
 
 - 計畫 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 2b5 依本 ADR 重寫。
+
+## 修訂：歸屬改為 `shipping` 模組（2026-12-26，Will 決定）
+
+運送設定與報價由 `seller` 搬到模組 `shipping`，見 `docs/adr/2026-12-26-shipping-settings-own-module.md`。計價規則與對外契約不變；原決策段保留歷史。

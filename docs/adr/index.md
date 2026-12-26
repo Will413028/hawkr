@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 175 份 ADR：現行有效 143 份、已取代 32 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 176 份 ADR：現行有效 144 份、已取代 32 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -136,6 +136,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-26 | [運送設定成為獨立模組 `shipping`，不再放在 `seller`](2026-12-26-shipping-settings-own-module.md) | accepted（Will，架構審查修正計畫步驟 9d）；取代… |
 | 2026-12-24 | [先記錄信用卡爭議狀態，再做訂單個資到期清除](2026-12-24-record-card-disputes-before-pii-purge.md) |  |
 | 2026-12-24 | [訂單個資清除涵蓋售後內容；AI 助理對話另訂保存期](2026-12-24-order-purge-covers-aftersales-content-and-assistant-chats.md) |  |
 | 2026-12-23 | [賣家負擔退貨運費時必須附退貨單，沒回覆就免寄回退款](2026-12-23-seller-paid-return-label.md) | accepted（Will，2026-12-23）；取代… |
@@ -148,7 +149,7 @@
 | 2026-12-16 | [ordering 模組 B8 的決定：先建單再付款、鑑賞期滿才完成與撥款、售後由子實體推導、刪除補償券](2026-12-16-ordering-b8-checkout-lifecycle-decisions.md) | accepted（Will，2026-12-16）；D6 的「未收到」拒絕後期限與 D13 出貨後不能退款 superseded by… |
 | 2026-12-16 | [ordering 售後主線細則：退款與轉帳經請求列非同步送出、退貨可再申請、賣家逾期視為收到](2026-12-16-ordering-aftersales-mainline-rules.md) | accepted（Will，2026-12-16）；N1 不設次數、N8、N9 的期限 superseded by… |
 | 2026-12-08 | [B3 fulfillment 的執行決定：出貨歸訂單、運費設定歸 seller、舊物流整段刪除不留轉接](2026-12-08-fulfillment-b3-execution-decisions.md) |  |
-| 2026-11-15 | [出貨以賣家自寄為主線，物流商只留 port 與模擬 adapter](2026-11-15-fulfillment-seller-managed-shipping.md) |  |
+| 2026-11-15 | [出貨以賣家自寄為主線，物流商只留 port 與模擬 adapter](2026-11-15-fulfillment-seller-managed-shipping.md) | accepted（2026-11-24 修訂的「運費設定放在 seller 模組」由… |
 
 ## 社群、審核、內容與版本門檻（`social-content`）
 
