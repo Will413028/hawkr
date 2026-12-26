@@ -62,21 +62,64 @@ func TestAppealDecisionAndRevokeConcurrently(t *testing.T) {
 			if c.revokeFirst {
 				first, second = revoke, decide
 			}
+			decideErr, revokeErr := f.raceOnStore(t, s.StoreID, first, second)
+			if c.revokeFirst {
+				decideErr, revokeErr = revokeErr, decideErr
+			}
+			must(t, decideErr)
+			if kind := apperr.KindOf(revokeErr); kind != apperr.KindVersionConflict && kind != apperr.KindFailedPrecondition {
+				t.Fatalf("revoke error = %v", revokeErr)
+			}
+			after := f.measureOf(t, m.ID)
+			if a := after.Appeal(); a == nil || a.State != c.outcome {
+				t.Fatalf("appeal = %+v, want %s", a, c.outcome)
+			}
+			want := int64(0)
+			if c.outcome == RequestRejected {
+				want = 1
+			}
+			if n := f.count(t, "SELECT count(*) FROM seller.restrictions WHERE source_id=$1 AND lifted_at IS NULL", m.ID.String()); n != want {
+				t.Fatalf("restrictions in force = %d, want %d", n, want)
+			}
+		})
+	}
+}
+
+func TestAppealSubmissionAndRevokeConcurrently(t *testing.T) {
+	t.Parallel()
+	for name, revokeFirst := range map[string]bool{"submit before revoke": false, "revoke before submit": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := setup(t)
+			ctx := context.Background()
+			accountID, s, m := f.appealable(t)
+			f.afterCreation(m)
+			submit := func() error {
+				_, err := f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "誤判"})
+				return err
+			}
+			revoke := func() error {
+				_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 8, Reason: RevokeAdminCorrection, RevokeFindings: true})
+				return err
+			}
+			first, second := submit, revoke
+			if revokeFirst {
+				first, second = revoke, submit
+			}
 			firstErr, secondErr := f.raceOnStore(t, s.StoreID, first, second)
 			must(t, firstErr)
 			if kind := apperr.KindOf(secondErr); kind != apperr.KindVersionConflict && kind != apperr.KindFailedPrecondition {
 				t.Fatalf("loser error = %v", secondErr)
 			}
-			after := f.measureOf(t, m.ID)
-			if a := after.Appeal(); a == nil || a.State == RequestPending {
-				t.Fatalf("appeal stayed open: %+v", a)
+			pending, inForce := int64(1), int64(1)
+			if revokeFirst {
+				pending, inForce = 0, 0
 			}
-			want := int64(0)
-			if !c.revokeFirst && c.outcome == RequestRejected {
-				want = 1
+			if n := f.count(t, "SELECT count(*) FROM seller.measure_requests WHERE measure_id=$1 AND state='PENDING'", m.ID); n != pending {
+				t.Fatalf("pending appeals = %d, want %d", n, pending)
 			}
-			if n := f.count(t, "SELECT count(*) FROM seller.restrictions WHERE source_id=$1 AND lifted_at IS NULL", m.ID.String()); n != want {
-				t.Fatalf("restrictions in force = %d, want %d", n, want)
+			if n := f.count(t, "SELECT count(*) FROM seller.restrictions WHERE source_id=$1 AND lifted_at IS NULL", m.ID.String()); n != inForce {
+				t.Fatalf("restrictions in force = %d, want %d", n, inForce)
 			}
 		})
 	}
