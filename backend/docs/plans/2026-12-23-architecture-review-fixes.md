@@ -226,7 +226,7 @@
   - 不能動：多店一次結帳的 `repeated order_nos`、券群組鎖、鎖順序。
   - 驗收：integration：兩個建單入口建立後 payment 都有金額相符的應收資料；多店付款其中一張金額不符 → 該張退款送出、逾時後取消、買家看到已退，另一張正常成立；刪掉退款 job 後由完成程序補送。mutation：拿掉不符的退款入列、完成程序改回排除不符，各要失敗。步驟 7 的反向清單拿掉 `payment`→`ordering` 並調低上限。
   - 停止條件：spike 顯示應收列先於付款列存在要改 payment 的主要資料模型（`payment_orders` 與 `payments` 的關係）→ 帶選項回報，不直接做；完成後正常流程仍到得了金額不符 → 那是另一條要修的規則，回報。
-- [ ] **9. 搬只靠外鍵連到店家的資料**（被擋於：步驟 7；子步驟依 9a → 9b → 9c → 9d 的順序，9c 不依賴前兩個，可以平行）
+- [x] **9. 搬只靠外鍵連到店家的資料**（被擋於：步驟 7；子步驟依 9a → 9b → 9c → 9d 的順序，9c 不依賴前兩個，可以平行）
   - 共同的做法（2026-12-26 對照程式後補）：系統從未上線，搬表就是在新位置建表、在舊位置刪表，不搬資料；IDENTITY 主鍵照舊，換 uuid 屬於階段 C。跨 schema 的外鍵全部拿掉，改由寫入時檢查。每個子步驟同一次改完 `internal/arch` 的依賴表與內部套件圖、`lockorder`、`internal/app/modules.go` 的 migration 登記、`trimmedColumns`、`retention_jobs_test.go`、模組規格 `docs/modules/`、`mutation/` 裡指到舊路徑的清單，以及沿用盤點：新模組寫自己的 `CARRYOVER.md` 與 `AGENTS.md`，搬動的列從 `buyer`、`seller` 移到新擁有者，`module-map.csv` 裡被本步驟推翻的說法一起改。背景 job 的名稱改成新模組的前綴。
   - 共同的不能動：`api/` 的 RPC 形狀；文案內容；錯誤的 `ErrorReason`。
   - 共同的驗收：本機跑 `gofmt -l`、`make lint-monolith`、`go vet -tags integration`、integration 編譯檢查、非 integration 單元測試、`mutation/*.json` 全部 `--validate`；integration 與 mutation 由 CI 跑，結果出來前標「待 CI」。
@@ -248,7 +248,7 @@
     - 轉換時店家是否存在、以統編比對既有店家，改由 `seller` 提供兩個唯讀方法（給一組統編，回傳未關閉的店家，與符合該統編的申請中最新一筆的公司名稱與狀態）。統編比對清單在 `prospect` 以 (名單, 店家) 分批取自己的名單、再向 `seller` 問那一批，湊滿一頁或名單結束為止，不設掃描上限：設了就會出現空頁卻還有下一頁，後台會誤顯示為沒有待對帳的業者；不由 `seller` 發布 `pub_*`，因為 `backend/AGENTS.md` 規則 2 先用對方的 API，而且發布會讓統編對所有模組的 SQL 可見；已被轉換佔用的店家仍排除。
     - 不能動：未封存名單的統編唯一；合併、封存、轉換的狀態規則；後台權限名稱。
     - 驗收：比對清單在跨越批次邊界時不漏、不重複；轉換到已關閉的店家被拒；統編唯一的測試照舊通過。
-  - [ ] **9d. 運送設定成為模組 `shipping`**（牽動 seller、catalog、cart、ordering；被擋於 9b）
+  - [x] **9d. 運送設定成為模組 `shipping`**（牽動 seller、catalog、cart、ordering；被擋於 9b）
     - 範圍：（增）模組 `shipping`，依賴 `seller`，鎖順序在 `seller` 與 `catalog` 之間；5 張表、賣家 RPC 的實作與運費報價搬入；`catalog`、`cart`、`ordering` 改依賴它，`ShippingProfileDeleted` 改由它發布。（改）寫一份新 ADR 取代 `docs/adr/2026-11-15-fulfillment-seller-managed-shipping.md` 的「運費設定放在 seller 模組」，並同時修訂 `docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md` 的歸屬，計價規則不變。（改）只有運送設定在用的 `internal/platform/shipzone` 併入 `shipping`。
     - 開店的預設運送選項：`shipping` 訂閱 `StoreOpened`，在同一個交易建立；發布改用 `PublishRequired` 具名訂閱，漏接時開店失敗，不會產生沒有選項的店家。
     - 寫入前的店家狀態檢查改成不上鎖：用現有的 `Store` 加 `seller.Authorize`（`crm` 的做法）與店家幣別，不新增方法。並行的後果只是剛被停權的店家多改到一次運費，不需要公開的鎖方法（D1）。六支寫入（設定檔與選項各三支）都先取同一把依店家的交易層級 advisory lock，和 `crm.tags` 同一個做法；它守住每店上限、唯一預設、至少一個選項、區域不得沒有費率、費率引用的選項屬於本店。
@@ -343,7 +343,7 @@
 | 6d 收不回來的款項認列損失 | 不做 | sandbox 實測；開工前設計審查 8 個發現（blocking 3），因為不做而關閉 | Stripe 自己停用的帳戶與正式環境沒有測 | |
 | 7 依賴表等於宣告的依賴 | 完成 | 每段本機檢查全過、各一輪 `/code-review`，發現都已修或記錄；完成時的設計審查 10 個發現（blocking 0），修正分 7-3h 三批；CI（`c4372201b`）的 backend monolith（含 integration）與 mutation 通過 | 沒有實際啟動 serve 或 worker 手動驗證；改版前的本機資料庫裡，未到點的代行排程會停在 PENDING（未上線，重建即可） | `d8c842c94` 到 `c4372201b` |
 | 8 付款建立不再回頭拉資料 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 0 個發現；CI（`5641a246c`）的 backend monolith（含 integration）與 mutation 通過，六個新 mutant 皆 KILLED | 無 | `be0c203dc`、`5641a246c` |
-| 9 搬只靠外鍵連到店家的資料 | 進行中（9a、9b、9c 完成；9d 程式完成待驗收） | 開工設計審查 14 個發現（blocking 0）：13 個改進計畫，1 個列成 D18（已決）。9a、9c：單元測試、lint（含 integration tag）0 issues、vet、integration 編譯、新舊 mutant 編譯；`/code-review` 各一輪，共 3 個發現皆已修；CI 的 integration 全過，mutation 有 1 個存活（買家清除的保留斷言被 9a 刪掉），補回斷言後在 CI 變紅。9b-1：本機檢查全過，`/code-review` 1 個發現已修，CI 的 integration、mutation、jet drift 全過。9b-2：本機檢查全過，`/code-review` 1 個發現（契約檔的過時註解）已修，CI 全過（含 integration、mutation、網站 e2e、iOS）。9d：本機檢查全過；`/code-review` 2 個發現（1 修、1 駁回：本計畫前提是不搬資料）；完成前設計審查 8 個發現（blocking 0）：7 修、1 記入延後 | 9d 的 integration 與 mutation 待 CI；隱私權政策頁的文字等 Will 同意後另行提交 | 9a `11ae60574`；9c `ce954756d`、`28d87aa66` |
+| 9 搬只靠外鍵連到店家的資料 | 完成 | 開工設計審查 14 個發現（blocking 0）：13 個改進計畫，1 個列成 D18（已決）。9a、9c：單元測試、lint（含 integration tag）0 issues、vet、integration 編譯、新舊 mutant 編譯；`/code-review` 各一輪，共 3 個發現皆已修；CI 的 integration 全過，mutation 有 1 個存活（買家清除的保留斷言被 9a 刪掉），補回斷言後在 CI 變紅。9b-1：本機檢查全過，`/code-review` 1 個發現已修，CI 的 integration、mutation、jet drift 全過。9b-2：本機檢查全過，`/code-review` 1 個發現（契約檔的過時註解）已修，CI 全過（含 integration、mutation、網站 e2e、iOS）。9d：本機檢查全過；`/code-review` 2 個發現（1 修、1 駁回：本計畫前提是不搬資料）；完成前設計審查 8 個發現（blocking 0）：7 修、1 記入延後；CI 的 integration 與 mutation 全過 | 隱私權政策頁的文字等 Will 同意後另行提交 | 9a `11ae60574`；9c `ce954756d`、`28d87aa66`；9b-1 `62da0b3f7`；9b-2 `dbeed8029`；9d `c561d3369` |
 | 10 關店流程模組 | 併入 6a | | | |
 | 11 `moderation` 合併 | 未開始 | | | |
 | 11b 重複違規內容分級 | 未開始 | | | |
