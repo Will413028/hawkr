@@ -15,3 +15,5 @@ paths:
 - 測樂觀鎖衝突時送非零且不等於目前的版本（`Version+1`），不用 `Version-1`：版本從 1 開始，0 代表不檢查，測試會在沒碰到檢查的情況下過或錯。
 - 送給別的模組或外部服務的命令，在命令所在的那一列記「對方已接受」的時間；補送的定期 job 只掃還沒接受的列（部分索引），不重問全部歷史。
 - 讀不到、解析不出來或還不知道的值要有自己的狀態，而且營運看得到；不當成零、沒有或已結束，也不用某個欄位有沒有內容推斷流程走到哪一步。
+- 刪除或搬移測試前，先 `rg '<測試名>' mutation/`：指到它的 mutant 守的行為還在的話，斷言要留下或搬到新測試，不能跟著功能一起刪。
+- 新增平台或模組 schema、定期 job、事件訂閱時，同一次改自己列清單的測試：`internal/httpapi/httpapitest/modules.go` 的 `Migrations`、各模組 fixture 的 migration 清單、`internal/app/assembly_integration_test.go` 的 job 數量與 kind。這些只在 integration 才會失敗，編譯檢查抓不到。
