@@ -27,20 +27,8 @@ type PaymentPubReviewItem struct {
 	OrderNo *string
 }
 
-type SellerPubContentTakedown struct {
-	MeasureID   uuid.UUID
-	ContentKind string
-	ContentID   uuid.UUID
-}
-
 type SellerPubExposableStore struct {
 	StoreID int64
-}
-
-type SellerPubOpenMatchReview struct {
-	ReviewID    uuid.UUID
-	ContentKind string
-	ContentID   uuid.UUID
 }
 
 type SellerPubRetiredStore struct {

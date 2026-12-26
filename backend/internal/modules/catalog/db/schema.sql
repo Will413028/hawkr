@@ -265,3 +265,16 @@ CREATE TABLE catalog.product_views (
     CONSTRAINT product_views_viewer_key_check CHECK (octet_length(viewer_key) = 32)
 );
 CREATE INDEX product_views_day ON catalog.product_views (view_day);
+
+CREATE TABLE catalog.content_takedowns (
+    measure_id UUID NOT NULL,
+    product_id UUID NOT NULL REFERENCES catalog.products (id)
+);
+CREATE UNIQUE INDEX content_takedowns_measure_product ON catalog.content_takedowns (measure_id, product_id);
+CREATE UNIQUE INDEX content_takedowns_product ON catalog.content_takedowns (product_id);
+
+CREATE TABLE catalog.pending_match_reviews (
+    product_id UUID NOT NULL PRIMARY KEY REFERENCES catalog.products (id),
+    review_id UUID NOT NULL
+);
+CREATE UNIQUE INDEX pending_match_reviews_review ON catalog.pending_match_reviews (review_id);

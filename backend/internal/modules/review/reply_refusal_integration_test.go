@@ -4,10 +4,13 @@ package review_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"unicode"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -86,13 +89,15 @@ func TestReplyRetriesOnceWhenTheTakedownIsRevokedBetweenTheRefusalAndTheDiagnosi
 	r := f.submit(t, f.newBuyer(t), storeID, 700, 5, "好")
 	f.exec(t, "CREATE TABLE public.takedown_calls (n integer NOT NULL)")
 	f.exec(t, "INSERT INTO public.takedown_calls VALUES (0)")
-	f.exec(t, `CREATE OR REPLACE FUNCTION seller.pub_content_takedowns() RETURNS SETOF seller.pub_content_takedown LANGUAGE plpgsql VOLATILE AS $$
+	f.exec(t, `CREATE FUNCTION public.takedown_facts() RETURNS TABLE (measure_id uuid, review_id uuid) LANGUAGE plpgsql VOLATILE AS $$
 		BEGIN
 			UPDATE public.takedown_calls SET n = n + 1;
 			IF (SELECT n FROM public.takedown_calls) = 1 THEN
-				RETURN QUERY SELECT uuidv7(), 'REVIEW_REPLY'::text, '`+r.ID.String()+`'::uuid;
+				RETURN QUERY SELECT uuidv7(), '`+r.ID.String()+`'::uuid;
 			END IF;
 		END $$`)
+	f.exec(t, "DROP TABLE review.content_takedowns")
+	f.exec(t, "CREATE VIEW review.content_takedowns AS SELECT * FROM public.takedown_facts()")
 
 	got, err := f.module.Reply(ctx, review.ReplyInput{Store: f.store(t, storeID), ReviewID: r.ID, Content: "謝謝"})
 	if err != nil || got.Reply == nil || got.Reply.Content != "謝謝" {
@@ -100,5 +105,54 @@ func TestReplyRetriesOnceWhenTheTakedownIsRevokedBetweenTheRefusalAndTheDiagnosi
 	}
 	if n := f.scalar(t, "SELECT n FROM public.takedown_calls"); n != 3 {
 		t.Fatalf("下架事實應被讀 3 次（更新、診斷、重試），實際 %d", n)
+	}
+}
+
+func TestReplyTakedownHidesTheReplyUntilItIsRevokedAndRejectsASecondOne(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	storeID := f.exposableStore(t)
+	r := f.submit(t, f.newBuyer(t), storeID, 700, 5, "好")
+	if _, err := f.module.Reply(ctx, review.ReplyInput{Store: f.store(t, storeID), ReviewID: r.ID, Content: "謝謝"}); err != nil {
+		t.Fatal(err)
+	}
+	replied := func() bool {
+		got, err := f.module.GetReview(ctx, r.ID, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.Reply != nil
+	}
+	sellerModule, err := sellerfixture.NewModuleWithEvents(f.db, f.bus, f.clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	measureID := f.takeDownReply(t, storeID, r.ID)
+	if replied() {
+		t.Fatal("下架中的回覆仍然可見")
+	}
+	err = f.db.InTx(ctx, func(ctx context.Context) error {
+		return events.Publish(ctx, f.bus, seller.MeasureCreated{
+			MeasureID: uuid.NewV7(), StoreID: storeID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(),
+			Contents: []seller.ContentRef{{Kind: "REVIEW_REPLY", ID: r.ID}}, EvidenceSnapshots: make(map[seller.ContentRef]seller.EvidenceSnapshotRef),
+		})
+	})
+	var ae *apperr.Error
+	if !errors.As(err, &ae) || ae.Reason != apperr.ReasonContentTakedownActive {
+		t.Fatalf("同一回覆的第二個下架要回 CONTENT_TAKEDOWN_ACTIVE：%v", err)
+	}
+	if n := f.scalar(t, "SELECT count(*) FROM review.content_takedowns"); n != 1 {
+		t.Fatalf("被拒絕的下架不能留下任何一列：%d", n)
+	}
+	current, err := sellerModule.CurrentMeasure(ctx, measureID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sellerModule.RevokeMeasure(ctx, seller.RevokeMeasureInput{MeasureID: measureID, ExpectedVersion: current.Version, AdminID: 9, Reason: seller.RevokeAdminCorrection}); err != nil {
+		t.Fatal(err)
+	}
+	if !replied() {
+		t.Fatal("撤銷下架後回覆沒有恢復")
 	}
 }

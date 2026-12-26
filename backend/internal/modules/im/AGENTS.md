@@ -6,7 +6,7 @@
 
 ## 擁有的資料
 
-schema `im`（`db/schema.sql`）：`conversations`（`UNIQUE (buyer_id, store_id)`、`last_seq`、兩個已讀游標）、`messages`（`seq`）、`hides`、`evidence_snapshots`（依 `capture_id` 去重，保全由 `internal/platform/preservation` 管理）、`presence_streams`（UNLOGGED：每條串流一列，作在線來源與 Party 並行數全域計數）。圖片訊息的資產 ID（`image_asset_id`）是 UUID，資產由 media 擁有。
+schema `im`（`db/schema.sql`）：`conversations`（`UNIQUE (buyer_id, store_id)`、`last_seq`、兩個已讀游標）、`messages`（`seq`）、`hides`、`evidence_snapshots`（依 `capture_id` 去重，保全由 `internal/platform/preservation` 管理）、`presence_streams`（UNLOGGED：每條串流一列，作在線來源與 Party 並行數全域計數）。圖片訊息的資產 ID（`image_asset_id`）是 UUID，資產由 media 擁有。訊息的下架狀態（`content_takedowns`）由本模組擁有。
 
 ## 發布的讀取介面
 

@@ -59,19 +59,17 @@ func TestTakedownPredicateKeepsTheReadPlansIndexed(t *testing.T) {
 		refs = append(refs, ref(seller.ContentPost, id))
 	}
 	rows.Close()
-	var source uuid.UUID
 	for i := 0; i < len(refs); i += 10 {
-		source = td.create(t, storeID, refs[i:i+10]...)
+		td.create(t, storeID, refs[i:i+10]...)
 	}
-	f.exec(t, `INSERT INTO seller.match_reviews (id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, opened_at, due_at, created_at, updated_at)
-		SELECT uuidv7(), uuidv7(), p.store_id, s.account_id, $1, 'POST', p.id, $2::timestamptz, $2::timestamptz + interval '2 days', $2::timestamptz, $2::timestamptz
-		FROM social.posts p JOIN seller.stores s ON s.store_id = p.store_id
-		WHERE NOT EXISTS (SELECT 1 FROM social.content_takedowns t WHERE t.post_id = p.id) ORDER BY p.published_at DESC LIMIT 500`, source, f.clock())
+	f.exec(t, `INSERT INTO social.pending_match_reviews (post_id, review_id)
+		SELECT p.id, uuidv7() FROM social.posts p
+		WHERE NOT EXISTS (SELECT 1 FROM social.content_takedowns t WHERE t.post_id = p.id) ORDER BY p.published_at DESC LIMIT 500`)
 	f.exec(t, "ANALYZE social.posts")
 	f.exec(t, "ANALYZE social.post_hashtags")
 	f.exec(t, "ANALYZE social.post_stats")
 	f.exec(t, "ANALYZE social.content_takedowns")
-	f.exec(t, "ANALYZE seller.match_reviews")
+	f.exec(t, "ANALYZE social.pending_match_reviews")
 
 	now := f.clock()
 	page := reads.PostPage{AfterPublished: now, AfterID: uuid.UUID{0xff}, Limit: 51}
@@ -125,8 +123,8 @@ func TestTakedownPredicateKeepsTheReadPlansIndexed(t *testing.T) {
 		if strings.Contains(p, "Function Scan") {
 			t.Errorf("%s：計畫有 Function Scan\n%s", sc.name, p)
 		}
-		if strings.Contains(p, "Seq Scan on match_reviews") {
-			t.Errorf("%s：計畫對 seller.match_reviews 做 Seq Scan\n%s", sc.name, p)
+		if strings.Contains(p, "Seq Scan on pending_match_reviews") {
+			t.Errorf("%s：計畫對 social.pending_match_reviews 做 Seq Scan\n%s", sc.name, p)
 		}
 		if strings.Contains(p, "Seq Scan on posts") {
 			t.Errorf("%s：計畫對 posts 做 Seq Scan\n%s", sc.name, p)

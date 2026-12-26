@@ -3,6 +3,7 @@ package purge
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 	"uuid"
 
@@ -89,59 +90,62 @@ func (s *Service) holds(ctx context.Context, stores []storeOwner) (map[int64]boo
 }
 
 func (s *Service) retireBatch(ctx context.Context, after *int64) (int, int, *int64, error) {
-	retiredCount, candidateCount := 0, 0
-	var last *int64
+	var due []int64
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		retiredCount, candidateCount, last = 0, 0, nil
+		rows, err := store.New(s.d.DB.Conn(ctx)).RetireDueStores(ctx, store.RetireDueStoresParams{
+			Now: s.d.Now().UTC(), Hours: model.StoreRetireAfterHours, BatchLimit: batchSize, AfterStoreID: after,
+		})
+		if err != nil {
+			return err
+		}
+		due = make([]int64, len(rows))
+		for i, row := range rows {
+			due[i] = row.StoreID
+		}
+		return nil
+	})
+	if err != nil || len(due) == 0 {
+		return 0, 0, nil, err
+	}
+	last := due[len(due)-1]
+	retiredCount := 0
+	for _, storeID := range due {
+		retired, err := s.retireStore(ctx, storeID)
+		if err != nil {
+			return retiredCount, len(due), &last, err
+		}
+		if retired {
+			retiredCount++
+		}
+	}
+	return retiredCount, len(due), &last, nil
+}
+
+func (s *Service) retireStore(ctx context.Context, storeID int64) (bool, error) {
+	done := false
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		done = false
 		q := store.New(s.d.DB.Conn(ctx))
 		now := s.d.Now().UTC()
-		params := store.RetireDueStoresParams{
-			Now: now, Hours: model.StoreRetireAfterHours, BatchLimit: batchSize, AfterStoreID: after,
-		}
-		due, err := q.RetireDueStores(ctx, params)
-		if err != nil {
+		params := store.RetireDueStoresParams{Now: now, Hours: model.StoreRetireAfterHours, BatchLimit: 1, StoreIds: []int64{storeID}}
+		rows, err := q.RetireDueStores(ctx, params)
+		if err != nil || len(rows) == 0 {
 			return err
 		}
-		if len(due) == 0 {
-			return nil
-		}
-		candidateCount = len(due)
-		lastID := due[len(due)-1].StoreID
-		last = &lastID
 		s.hooks.afterCandidates()
-		candidates := make([]int64, len(due))
-		for i, row := range due {
-			candidates[i] = row.StoreID
-		}
-		params.StoreIds, params.AfterStoreID = candidates, nil
-		if due, err = q.RetireDueStores(ctx, params); err != nil {
+		if rows, err = q.RetireDueStores(ctx, params); err != nil || len(rows) == 0 {
 			return err
 		}
-		owners := make([]storeOwner, len(due))
-		for i, row := range due {
-			owners[i] = storeOwner{row.StoreID, row.AccountID}
-		}
-		held, err := s.holds(ctx, owners)
-		if err != nil {
+		row := rows[0]
+		held, err := s.holds(ctx, []storeOwner{{row.StoreID, row.AccountID}})
+		if err != nil || held[row.StoreID] {
 			return err
 		}
-		candidates = candidates[:0]
-		byID := make(map[int64]store.RetireDueStoresRow, len(due))
-		for _, row := range due {
-			if held[row.StoreID] {
-				continue
-			}
-			candidates = append(candidates, row.StoreID)
-			byID[row.StoreID] = row
-		}
-		if len(candidates) == 0 {
-			return nil
-		}
-		retired, err := q.RetireStores(ctx, store.RetireStoresParams{StoreIds: candidates, Now: &now})
-		if err != nil {
+		retired, err := q.RetireStores(ctx, store.RetireStoresParams{StoreIds: []int64{storeID}, Now: &now})
+		if err != nil || len(retired) == 0 {
 			return err
 		}
-		retiredCount = len(retired)
+		done = true
 		voidedReviews, err := q.VoidOpenMatchReviewsByStores(ctx, store.VoidOpenMatchReviewsByStoresParams{StoreIds: retired, Now: &now})
 		if err != nil {
 			return err
@@ -151,6 +155,11 @@ func (s *Service) retireBatch(ctx context.Context, after *int64) (int, int, *int
 			holder preservation.Holder
 		}
 		var reviewHolds []reviewHold
+		slices.SortFunc(voidedReviews, func(a, b store.SellerMatchReview) int {
+			return model.CompareContentNotice(
+				model.ContentRef{Kind: contentkind.Kind(a.ContentKind), ID: a.ContentID},
+				model.ContentRef{Kind: contentkind.Kind(b.ContentKind), ID: b.ContentID})
+		})
 		for _, review := range voidedReviews {
 			if err := events.Publish(ctx, s.d.Events, model.MatchReviewClosed{
 				EventID: uuid.NewV7(), OccurredAt: now, ReviewID: review.ID, StoreID: review.StoreID, AccountID: review.AccountID,
@@ -177,9 +186,7 @@ func (s *Service) retireBatch(ctx context.Context, after *int64) (int, int, *int
 			measureID uuid.UUID
 			owner     preservation.Owner
 		}]struct{})
-		retiredIDs := make([]int64, len(retired))
-		copy(retiredIDs, retired)
-		refs, err := q.LockActiveMeasureEvidenceRefsByStore(ctx, retiredIDs)
+		refs, err := q.LockActiveMeasureEvidenceRefsByStore(ctx, retired)
 		if err != nil {
 			return err
 		}
@@ -199,27 +206,24 @@ func (s *Service) retireBatch(ctx context.Context, after *int64) (int, int, *int
 			seenHolds[key] = struct{}{}
 			measureHolds = append(measureHolds, measureHold{measureID: ref.MeasureID, owner: owner, until: until})
 		}
-		for _, id := range retired {
-			row := byID[id]
-			if err := s.d.Jobs.Enqueue(ctx, revalidate.Args{Tags: revalidate.StoreTags(row.StoreID, row.StoreCode)}, nil); err != nil {
+		if err := s.d.Jobs.Enqueue(ctx, revalidate.Args{Tags: revalidate.StoreTags(row.StoreID, row.StoreCode)}, nil); err != nil {
+			return err
+		}
+		var released []uuid.UUID
+		for _, asset := range []*uuid.UUID{row.LogoAssetID, row.CoverAssetID} {
+			if asset != nil {
+				released = append(released, *asset)
+			}
+		}
+		if len(released) > 0 {
+			if err := s.d.Media.MarkDeleted(ctx, released); err != nil {
 				return err
 			}
-			var released []uuid.UUID
-			for _, asset := range []*uuid.UUID{row.LogoAssetID, row.CoverAssetID} {
-				if asset != nil {
-					released = append(released, *asset)
-				}
-			}
-			if len(released) > 0 {
-				if err := s.d.Media.MarkDeleted(ctx, released); err != nil {
-					return err
-				}
-			}
-			if err := events.Publish(ctx, s.d.Events, model.StoreRetired{
-				EventID: uuid.NewV7(), OccurredAt: now, StoreID: row.StoreID, StoreCode: row.StoreCode, AccountID: row.AccountID,
-			}); err != nil {
-				return err
-			}
+		}
+		if err := events.Publish(ctx, s.d.Events, model.StoreRetired{
+			EventID: uuid.NewV7(), OccurredAt: now, StoreID: row.StoreID, StoreCode: row.StoreCode, AccountID: row.AccountID,
+		}); err != nil {
+			return err
 		}
 		for _, hold := range measureHolds {
 			if err := s.pres.SetUntil(ctx, hold.owner, preservation.Holder{Kind: preservation.HolderMeasure, ID: hold.measureID}, hold.until); err != nil {
@@ -233,7 +237,7 @@ func (s *Service) retireBatch(ctx context.Context, after *int64) (int, int, *int
 		}
 		return nil
 	})
-	return retiredCount, candidateCount, last, err
+	return done, err
 }
 
 func preservationOwner(owner model.EvidenceOwnerKind) (preservation.Owner, bool) {

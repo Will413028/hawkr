@@ -32,20 +32,8 @@ type BuyerPubInactiveBuyer struct {
 	BuyerID int64
 }
 
-type SellerPubContentTakedown struct {
-	MeasureID   uuid.UUID
-	ContentKind string
-	ContentID   uuid.UUID
-}
-
 type SellerPubExposableStore struct {
 	StoreID int64
-}
-
-type SellerPubOpenMatchReview struct {
-	ReviewID    uuid.UUID
-	ContentKind string
-	ContentID   uuid.UUID
 }
 
 type SellerPubRetiredStore struct {
@@ -174,6 +162,11 @@ type SocialHide struct {
 type SocialInactiveAuthor struct {
 	BuyerID int64
 	Since   time.Time
+}
+
+type SocialPendingMatchReview struct {
+	PostID   uuid.UUID
+	ReviewID uuid.UUID
 }
 
 type SocialPost struct {

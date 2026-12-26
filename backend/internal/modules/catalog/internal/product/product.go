@@ -31,18 +31,16 @@ const (
 )
 
 type Deps struct {
-	DB               *db.DB
-	NewID            func() uuid.UUID
-	Now              func() time.Time
-	Media            model.Media
-	Events           *events.Bus
-	HasActiveMeasure func(context.Context, uuid.UUID) (bool, error)
-	HasOpenReview    func(context.Context, uuid.UUID) (bool, error)
-	ShippingFeeSet   func(context.Context, int64) (bool, error)
-	ProfileInStore   func(context.Context, int64, int64) (bool, error)
-	Screen           func(context.Context, uuid.UUID, int64) error
-	LockStore        func(context.Context, int64) error
-	StoreCurrency    func(context.Context, int64) (string, error)
+	DB             *db.DB
+	NewID          func() uuid.UUID
+	Now            func() time.Time
+	Media          model.Media
+	Events         *events.Bus
+	ShippingFeeSet func(context.Context, int64) (bool, error)
+	ProfileInStore func(context.Context, int64, int64) (bool, error)
+	Screen         func(context.Context, uuid.UUID, int64) error
+	LockStore      func(context.Context, int64) error
+	StoreCurrency  func(context.Context, int64) (string, error)
 
 	Restock *restock.Service
 	Jobs    jobs.Enqueuer
@@ -255,7 +253,7 @@ func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.U
 	}
 	from := model.ProductStatus(cur.Status)
 	if to == model.StatusActive {
-		pending, err := s.d.HasOpenReview(ctx, productID)
+		pending, err := q.HasPendingMatchReview(ctx, productID)
 		if err != nil {
 			return model.Product{}, err
 		}
@@ -286,7 +284,7 @@ func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.U
 		return model.Product{}, model.ErrVersionConflict
 	}
 	if to == model.StatusActive {
-		covered, err := s.d.HasActiveMeasure(ctx, productID)
+		covered, err := q.HasContentTakedown(ctx, productID)
 		if err != nil {
 			return model.Product{}, err
 		}

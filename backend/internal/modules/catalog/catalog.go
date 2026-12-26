@@ -294,8 +294,6 @@ type ports struct {
 	ContentMatch            evidence.ContentMatcher
 	MeasureLinkedAccountIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
 	Events                  *events.Bus
-	HasActiveMeasure        func(context.Context, uuid.UUID) (bool, error)
-	HasOpenMatchReview      func(context.Context, uuid.UUID) (bool, error)
 	ShippingFeeConfigured   func(context.Context, int64) (bool, error)
 	ShippingProfileInStore  func(context.Context, int64, int64) (bool, error)
 	StoreAccount            func(context.Context, int64) (int64, error)
@@ -342,7 +340,7 @@ func portsOf(d Deps) ports {
 			_, err := d.Buyer.ProfileByBuyerID(ctx, buyerID)
 			return err
 		},
-		StoreAccount: stores.accountID, HasActiveMeasure: stores.hasActive, HasOpenMatchReview: stores.hasOpenReview,
+		StoreAccount:  stores.accountID,
 		StoreCurrency: d.Seller.StoreCurrency, LockStoreNotRetired: d.Seller.LockNotRetired,
 		ShippingFeeConfigured: d.Shipping.ShippingFeeConfigured, ShippingProfileInStore: d.Shipping.ShippingProfileInStore,
 		MeasureLinkedAccountIDs: d.Seller.MeasureLinkedAccountIDs, AssessRepost: d.Seller.AssessRepostInTx,
@@ -360,14 +358,8 @@ func newModule(d ports) *Module {
 	if d.Events == nil {
 		panic("catalog：Events 是必要的")
 	}
-	if d.HasActiveMeasure == nil {
-		panic("catalog：HasActiveMeasure 是必要的")
-	}
 	if d.Media == nil {
 		panic("catalog：Media 是必要的")
-	}
-	if d.HasOpenMatchReview == nil {
-		panic("catalog：HasOpenMatchReview 是必要的")
 	}
 	if d.Jobs == nil {
 		panic("catalog：Jobs 是必要的")
@@ -387,7 +379,7 @@ func newModule(d ports) *Module {
 	gate := preservation.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts)
 	rs := restock.New(restock.Deps{DB: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, Jobs: d.Jobs, Events: d.Events, BuyerAccounts: d.BuyerAccounts, BuyerNotClosed: d.BuyerNotClosed})
 	screenJobs := screen.NewEnqueuer(d.Jobs)
-	products := product.New(product.Deps{Gate: gate, DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, HasActiveMeasure: d.HasActiveMeasure, HasOpenReview: d.HasOpenMatchReview, ShippingFeeSet: d.ShippingFeeConfigured, ProfileInStore: d.ShippingProfileInStore, Screen: screenJobs.Enqueue, LockStore: d.LockStoreNotRetired, StoreCurrency: d.StoreCurrency, Jobs: d.Jobs})
+	products := product.New(product.Deps{Gate: gate, DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, ShippingFeeSet: d.ShippingFeeConfigured, ProfileInStore: d.ShippingProfileInStore, Screen: screenJobs.Enqueue, LockStore: d.LockStoreNotRetired, StoreCurrency: d.StoreCurrency, Jobs: d.Jobs})
 	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount, d.StoreAccounts, d.RecordMissingEvidence)
 	sc := screen.New(screen.Deps{DB: d.DB, Products: products, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Freeze: ev.FreezeScreened, Now: d.Now})
 	tax := taxonomy.New(taxonomy.Deps{DB: d.DB})
@@ -487,13 +479,24 @@ func (m *Module) ScreenProduct(ctx context.Context, productID uuid.UUID) error {
 }
 
 func (m *Module) OnMatchReviewClosed(ctx context.Context, event seller.MatchReviewClosed) error {
-	if event.Content.Kind != seller.ContentProduct || (event.Status != seller.MatchReviewReleased && event.Status != seller.MatchReviewVoided) {
+	if event.Content.Kind != seller.ContentProduct {
+		return nil
+	}
+	if err := m.product.CloseMatchReview(ctx, event.ReviewID); err != nil {
+		return err
+	}
+	if event.Status != seller.MatchReviewReleased && event.Status != seller.MatchReviewVoided {
 		return nil
 	}
 	return m.rescreenIfChanged(ctx, event.Content.ID, event.EvidenceRef, event.ReviewID)
 }
 
 func (m *Module) OnMeasureRevoked(ctx context.Context, event seller.MeasureRevoked) error {
+	if hasProductMeasureContent(event.Contents) {
+		if err := m.product.ReleaseTakedown(ctx, event.MeasureID); err != nil {
+			return err
+		}
+	}
 	for _, ref := range event.Contents {
 		if ref.Kind != seller.ContentProduct {
 			continue
@@ -525,12 +528,26 @@ func (m *Module) rescreenIfChanged(ctx context.Context, productID uuid.UUID, evi
 }
 
 func (m *Module) OnMatchReviewOpened(ctx context.Context, event seller.MatchReviewOpened) error {
+	if event.Content.Kind != seller.ContentProduct {
+		return nil
+	}
+	if err := m.product.OpenMatchReview(ctx, event.Content.ID, event.ReviewID); err != nil {
+		return err
+	}
+	if event.Reopened {
+		return nil
+	}
 	return m.evidence.OnMatchReviewOpened(ctx, event)
 }
 
 func (m *Module) OnMeasureCreated(ctx context.Context, event seller.MeasureCreated) error {
 	if !hasProductMeasureContent(event.Contents) {
 		return nil
+	}
+	if event.Kind == seller.MeasureContentTakedown {
+		if err := m.product.ApplyTakedown(ctx, event.MeasureID, productMeasureContentIDs(event.Contents)); err != nil {
+			return err
+		}
 	}
 	return m.evidence.OnMeasureCreated(ctx, event)
 }
@@ -548,12 +565,18 @@ func (m *Module) OnAuthorityOrderRevoked(ctx context.Context, event seller.Autho
 }
 
 func hasProductMeasureContent(refs []seller.ContentRef) bool {
+	return len(productMeasureContentIDs(refs)) > 0
+}
+
+func productMeasureContentIDs(refs []seller.ContentRef) []uuid.UUID {
+	var ids []uuid.UUID
 	for _, ref := range refs {
 		if ref.Kind == seller.ContentProduct {
-			return true
+			ids = append(ids, ref.ID)
 		}
 	}
-	return false
+	slices.SortFunc(ids, uuid.UUID.Compare)
+	return slices.Compact(ids)
 }
 
 func (m *Module) GetEvidenceSnapshot(ctx context.Context, snapshotID uuid.UUID) (EvidenceSnapshot, error) {

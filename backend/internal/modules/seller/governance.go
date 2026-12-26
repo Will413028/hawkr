@@ -720,10 +720,6 @@ func (m *Module) AssessRepostInTx(ctx context.Context, in AssessRepostInput) (As
 	return m.measure.AssessRepostInTx(ctx, in)
 }
 
-func (m *Module) HasOpenMatchReview(ctx context.Context, ref ContentRef) (bool, error) {
-	return m.measure.HasOpenMatchReview(ctx, ref)
-}
-
 func (m *Module) GetMatchReview(ctx context.Context, reviewID uuid.UUID) (MatchReview, error) {
 	return m.measure.GetMatchReview(ctx, reviewID)
 }

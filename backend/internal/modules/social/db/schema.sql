@@ -307,3 +307,9 @@ CREATE TABLE social.evidence_snapshots (
 );
 
 CREATE INDEX evidence_snapshots_author ON social.evidence_snapshots (author_kind, author_id);
+
+CREATE TABLE social.pending_match_reviews (
+    post_id UUID NOT NULL PRIMARY KEY REFERENCES social.posts (id),
+    review_id UUID NOT NULL
+);
+CREATE UNIQUE INDEX pending_match_reviews_review ON social.pending_match_reviews (review_id);

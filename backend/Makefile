@@ -221,7 +221,7 @@ sqlc:
 
 jet:
 	GOWORK=off go run ./cmd/jetgen tables -module social -out internal/modules/social/internal/jet
-	GOWORK=off go run ./cmd/jetgen pub -module social -out internal/modules/social/internal/pubsql -use seller:pub_exposable_stores -use seller:pub_open_match_reviews -use buyer:pub_blocked_buyers -use buyer:pub_blocked_stores
+	GOWORK=off go run ./cmd/jetgen pub -module social -out internal/modules/social/internal/pubsql -use seller:pub_exposable_stores -use buyer:pub_blocked_buyers -use buyer:pub_blocked_stores
 
 atlas-diff:
 	@test -n "$(module)" && test -n "$(name)" || { echo "用法：make atlas-diff module=<模組> name=<migration 名稱>" >&2; exit 2; }

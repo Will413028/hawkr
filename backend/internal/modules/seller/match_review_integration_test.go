@@ -202,9 +202,8 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 		t.Fatalf("opened review preservation holds = %v, want [%s]", held, snapshotID)
 	}
 	f.now = result.Review.DueAt.Add(time.Microsecond)
-	open, err := f.module.HasOpenMatchReview(ctx, ContentRef{Kind: ContentPost, ID: result.Review.ContentID})
-	must(t, err)
-	if !open {
+	openReviews := "SELECT count(*) FROM seller.match_reviews WHERE content_kind = 'POST' AND content_id = $1 AND status = 'OPEN'"
+	if f.count(t, openReviews, result.Review.ContentID) != 1 {
 		t.Fatal("overdue open review must continue to block the content")
 	}
 	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true})
@@ -227,9 +226,7 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 	if len(held) != 0 {
 		t.Fatalf("root revoke retained MatchReview preservation hold: %v", held)
 	}
-	open, err = f.module.HasOpenMatchReview(ctx, ContentRef{Kind: ContentPost, ID: result.Review.ContentID})
-	must(t, err)
-	if open {
+	if f.count(t, openReviews, result.Review.ContentID) != 0 {
 		t.Fatal("voided review must stop blocking the content")
 	}
 
@@ -762,7 +759,7 @@ FROM seller.match_reviews WHERE id = $3`, uuid.NewV7(), uuid.NewV7(), first.Revi
 	}
 }
 
-func TestPubOpenMatchReviewsExcludesClosedStatusesAndReleaseEmitsEvent(t *testing.T) {
+func TestClosedMatchReviewsLeaveTheOpenStatusAndReleaseEmitsEvent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	_, target := f.open(t)
@@ -802,7 +799,7 @@ func TestPubOpenMatchReviewsExcludesClosedStatusesAndReleaseEmitsEvent(t *testin
 	if got := closed.all(); len(got) != 3 || got[0].Status != MatchReviewReleased || got[1].Status != MatchReviewConfirmed || got[2].Status != MatchReviewVoided {
 		t.Fatalf("MatchReviewClosed statuses = %+v", got)
 	}
-	rows, err := f.db.Conn(context.Background()).Query(context.Background(), "SELECT review_id FROM seller.pub_open_match_reviews()")
+	rows, err := f.db.Conn(context.Background()).Query(context.Background(), "SELECT id FROM seller.match_reviews WHERE status = 'OPEN'")
 	must(t, err)
 	defer rows.Close()
 	var ids []uuid.UUID
@@ -813,7 +810,7 @@ func TestPubOpenMatchReviewsExcludesClosedStatusesAndReleaseEmitsEvent(t *testin
 	}
 	must(t, rows.Err())
 	if len(ids) != 1 || ids[0] != open.Review.ID || open.Review.ID == voided.Review.ID {
-		t.Fatalf("pub_open_match_reviews returned %v, want only %s", ids, open.Review.ID)
+		t.Fatalf("open reviews = %v, want only %s", ids, open.Review.ID)
 	}
 }
 

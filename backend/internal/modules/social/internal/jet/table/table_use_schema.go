@@ -19,6 +19,7 @@ func UseSchema(schema string) {
 	ForumEntryStats = ForumEntryStats.FromSchema(schema)
 	Hides = Hides.FromSchema(schema)
 	InactiveAuthors = InactiveAuthors.FromSchema(schema)
+	PendingMatchReviews = PendingMatchReviews.FromSchema(schema)
 	PostHashtags = PostHashtags.FromSchema(schema)
 	PostLikes = PostLikes.FromSchema(schema)
 	PostSchedules = PostSchedules.FromSchema(schema)

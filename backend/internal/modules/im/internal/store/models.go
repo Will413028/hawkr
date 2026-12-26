@@ -32,6 +32,11 @@ type BuyerPubInactiveBuyer struct {
 	BuyerID int64
 }
 
+type ImContentTakedown struct {
+	MeasureID uuid.UUID
+	MessageID uuid.UUID
+}
+
 type ImConversation struct {
 	ID               uuid.UUID
 	BuyerID          int64
@@ -92,20 +97,8 @@ type ImPresenceStream struct {
 	ExpiresAt time.Time
 }
 
-type SellerPubContentTakedown struct {
-	MeasureID   uuid.UUID
-	ContentKind string
-	ContentID   uuid.UUID
-}
-
 type SellerPubExposableStore struct {
 	StoreID int64
-}
-
-type SellerPubOpenMatchReview struct {
-	ReviewID    uuid.UUID
-	ContentKind string
-	ContentID   uuid.UUID
 }
 
 type SellerPubRetiredStore struct {

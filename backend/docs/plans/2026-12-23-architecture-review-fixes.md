@@ -270,7 +270,7 @@
     - 全域順序因此要改一處：`moderation` 從 `delegation` 之前移到之後（兩者互不依賴）。店家限制會發 `StoreSuspended`，`delegation` 的訂閱者先鎖 `social` 的排程與貼文、再鎖自己的列；`moderation` 排在 `delegation` 之前時，自己的列先寫或後寫都會倒退。
     - 不上鎖重讀安全的依據：每一種處分寫入都先鎖該帳號的全部店家列（讀程式核對，未測）；由 11-2 的並行測試守住。
   - 共同的做法、不能動與驗收沿用步驟 9 的「共同」三項；例外是 11-6、11-7、11-8 會改 `api/`。另外不能動：「同一個內容同時只有一個生效的下架」；處分的狀態機規則、申覆次數與期限；通知的種類與文字。
-  - [ ] **11-1. 下架與待審狀態存在內容擁有者**（牽動 catalog、review、im、social、seller；被擋於：無）
+  - [x] **11-1. 下架與待審狀態存在內容擁有者**（牽動 catalog、review、im、social、seller；被擋於：無）
     - 範圍：（增）`catalog`、`review`、`im` 各一張內容下架表，欄位照 `social.content_takedowns`，每個內容一個唯一約束，由擁有者保證「只有一個生效」；`catalog`、`social` 另存「待審比對中」的狀態。寫入沿用現有的 `MeasureCreated`、`MeasureRevoked`、`MatchReviewOpened`、`MatchReviewClosed` 訂閱者，同一個交易。（改）公開讀取、後台讀取、`internal/arch/catalogvis.go` 寫死的條件都改讀自己的表；撞到唯一約束回 `CONTENT_TAKEDOWN_ACTIVE`。待審的每一次狀態轉換都要通知擁有者，包括撤銷處分時重新打開待審（`revoke.go:509`，現在不發事件）。同一個交易通知多個內容時，依全域鎖順序（先 `catalog` 後 `social`）、同模組內依內容 ID 排序。
     - （改）店家退場從「一個交易最多 100 家店」改成一店一交易（`purge.go:91`）：退場會作廢待審、再逐店發 `StoreRetired`，而 `moderation` 已在那個事件裡刪改自己的列，同批第二家店才第一次鎖 `catalog` 或 `social` 就會倒退。
     - （刪）三個 `seller.pub_*`；port `HasActiveMeasure`、`HasOpenMatchReview`；`social` 每日與 `seller` 核對的 `syncTakedowns`。核對存在的條件是「social 那份是複本」，成為唯一一份之後條件不成立。
@@ -290,6 +290,7 @@
       - 寫入：鎖帳號的全部店家、寫入與解除限制、重算停權並發事件、加入與解除關閉原因、重開店家。
       - 讀取：依帳號列店家與目前這一間、依店家編號批次取店名與帳號、個資是否已清除、店家是否曾公開、身分命中與關聯帳號、KYC 核准狀態。
     - 待辦的 10 個種類改由 `moderation.pub_review_items` 發布，只回店家編號；店名由 `internal/httpapi/reviewqueue` 向 `seller` 批次補。`SHARED_BANK_ACCOUNT` 的身分命中由 `seller` 發布唯讀函式。派工前先確認待辦的排序與搜尋沒有用到店名；有的話改由 `seller` 發布唯讀函式。
+    - （改）待審的證據保全：高信心待審建立時掛的 `MATCH_REVIEW` 保全，結案或作廢時沒有釋放（11-1 讀程式推得，11-1 之前就如此）；重新打開的待審則沒有掛。開工時先寫會失敗的測試確認，再改成「待審進行中就有、結束就放」。
     - （改）`internal/platform/lockorder` 把 `moderation` 移到 `delegation` 之後，`backend/AGENTS.md` 規則 4 的順序說明一起改。
     - `notification` 的檢舉人改問 `moderation`。權限名稱與 `api/` 不變；HTTP handler 只換呼叫對象。
     - 關店由 `offboarding` 發起：它在呼叫 `seller` 之前沒有鎖自己的列（`request/closing.go:95-112`），`StoreClosed` 訂閱者在 `delegation` 之後寫處分列，順序成立。
@@ -404,7 +405,7 @@
 | 8 付款建立不再回頭拉資料 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 0 個發現；CI（`5641a246c`）的 backend monolith（含 integration）與 mutation 通過，六個新 mutant 皆 KILLED | 無 | `be0c203dc`、`5641a246c` |
 | 9 搬只靠外鍵連到店家的資料 | 完成 | 開工設計審查 14 個發現（blocking 0）：13 個改進計畫，1 個列成 D18（已決）。9a、9c：單元測試、lint（含 integration tag）0 issues、vet、integration 編譯、新舊 mutant 編譯；`/code-review` 各一輪，共 3 個發現皆已修；CI 的 integration 全過，mutation 有 1 個存活（買家清除的保留斷言被 9a 刪掉），補回斷言後在 CI 變紅。9b-1：本機檢查全過，`/code-review` 1 個發現已修，CI 的 integration、mutation、jet drift 全過。9b-2：本機檢查全過，`/code-review` 1 個發現（契約檔的過時註解）已修，CI 全過（含 integration、mutation、網站 e2e、iOS）。9d：本機檢查全過；`/code-review` 2 個發現（1 修、1 駁回：本計畫前提是不搬資料）；完成前設計審查 8 個發現（blocking 0）：7 修、1 記入延後；CI 的 integration 與 mutation 全過 | 隱私權政策頁的文字等 Will 同意後另行提交 | 9a `11ae60574`；9c `ce954756d`、`28d87aa66`；9b-1 `62da0b3f7`；9b-2 `dbeed8029`；9d `c561d3369` |
 | 10 關店流程模組 | 併入 6a | | | |
-| 11 `moderation` 合併 | 進行中（11-1）：開工設計審查第 1 輪 12 個發現（blocking 3），第 2 輪 7 個新發現（blocking 1），皆已改進計畫（1 個 nit 不採用） | | | |
+| 11 `moderation` 合併 | 進行中（11-1 程式完成，待 CI；下一步 11-2） | 開工設計審查第 1 輪 12 個發現（blocking 3），第 2 輪 7 個新發現（blocking 1），18 個已改進計畫、1 個 nit 不採用。11-1：本機檢查全過；`/code-review` 1 個發現（新測試的斷言與作廢規則相反）已修 | 11-1：integration、mutation 待 CI | | |
 | 11b 重複違規內容分級 | 未開始 | | | |
 | 12 鎖分級與重排 | 未開始 | | | |
 | 13 買家端擁有權宣告 | 未開始 | | | |

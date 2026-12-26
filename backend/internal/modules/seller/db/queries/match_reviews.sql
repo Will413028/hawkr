@@ -95,7 +95,7 @@ WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND status = 'CONFIRMED'
 ORDER BY id
 FOR UPDATE;
 
--- name: ReopenMatchReviewsByIDs :exec
+-- name: ReopenMatchReviewsByIDs :many
 UPDATE seller.match_reviews
 SET status = 'OPEN',
     opened_at = sqlc.arg(opened_at),
@@ -105,4 +105,5 @@ SET status = 'OPEN',
     closed_by_system_cause = NULL,
     version = version + 1,
     updated_at = sqlc.arg(opened_at)
-WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND status = 'CONFIRMED';
+WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND status = 'CONFIRMED'
+RETURNING *;

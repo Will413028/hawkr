@@ -416,7 +416,7 @@ func (q *Queries) MatchReviewByID(ctx context.Context, id uuid.UUID) (SellerMatc
 	return i, err
 }
 
-const reopenMatchReviewsByIDs = `-- name: ReopenMatchReviewsByIDs :exec
+const reopenMatchReviewsByIDs = `-- name: ReopenMatchReviewsByIDs :many
 UPDATE seller.match_reviews
 SET status = 'OPEN',
     opened_at = $1,
@@ -427,6 +427,7 @@ SET status = 'OPEN',
     version = version + 1,
     updated_at = $1
 WHERE id = ANY($3::uuid[]) AND status = 'CONFIRMED'
+RETURNING id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id, measure_id, status, version, opened_at, due_at, created_at, updated_at, closed_at, closed_by_admin_id, closed_by_system_cause
 `
 
 type ReopenMatchReviewsByIDsParams struct {
@@ -435,9 +436,44 @@ type ReopenMatchReviewsByIDsParams struct {
 	Ids      []uuid.UUID
 }
 
-func (q *Queries) ReopenMatchReviewsByIDs(ctx context.Context, arg ReopenMatchReviewsByIDsParams) error {
-	_, err := q.db.Exec(ctx, reopenMatchReviewsByIDs, arg.OpenedAt, arg.DueAt, arg.Ids)
-	return err
+func (q *Queries) ReopenMatchReviewsByIDs(ctx context.Context, arg ReopenMatchReviewsByIDsParams) ([]SellerMatchReview, error) {
+	rows, err := q.db.Query(ctx, reopenMatchReviewsByIDs, arg.OpenedAt, arg.DueAt, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SellerMatchReview{}
+	for rows.Next() {
+		var i SellerMatchReview
+		if err := rows.Scan(
+			&i.ID,
+			&i.MatchEventID,
+			&i.StoreID,
+			&i.AccountID,
+			&i.SourceMeasureID,
+			&i.ContentKind,
+			&i.ContentID,
+			&i.EvidenceOwnerKind,
+			&i.EvidenceSnapshotID,
+			&i.MeasureID,
+			&i.Status,
+			&i.Version,
+			&i.OpenedAt,
+			&i.DueAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ClosedAt,
+			&i.ClosedByAdminID,
+			&i.ClosedBySystemCause,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const voidOpenMatchReviews = `-- name: VoidOpenMatchReviews :many

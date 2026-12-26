@@ -63,7 +63,7 @@ SELECT COALESCE(SUM(last_seq - store_last_read_seq), 0)::bigint FROM im.conversa
 -- name: ListConversationsBuyer :many
 SELECT c.id, c.buyer_id, c.store_id, c.last_seq, c.buyer_last_read_seq AS read_seq, c.store_last_read_seq AS peer_read_seq, c.last_message_at,
        m.id AS message_id, m.sender_kind, m.message_type, m.content, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden,
+       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
             ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
@@ -79,7 +79,7 @@ LIMIT sqlc.arg(max_rows);
 -- name: ListConversationsStore :many
 SELECT c.id, c.buyer_id, c.store_id, c.last_seq, c.store_last_read_seq AS read_seq, c.buyer_last_read_seq AS peer_read_seq, c.last_message_at,
        m.id AS message_id, m.sender_kind, m.message_type, m.content, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden,
+       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
             ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
@@ -95,7 +95,7 @@ LIMIT sqlc.arg(max_rows);
 -- name: GetConversationStoreBuyer :one
 SELECT c.id, c.buyer_id, c.store_id, c.last_seq, c.store_last_read_seq AS read_seq, c.buyer_last_read_seq AS peer_read_seq, c.last_message_at,
        m.id AS message_id, m.sender_kind, m.message_type, m.content, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden,
+       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
             ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)

@@ -470,14 +470,14 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 		return revoked, err
 	}
 	var reviewHolds []preservationUpdate
+	var notices []reviewNotice
 	for _, review := range voidedReviews {
-		if err := events.Publish(ctx, s.d.Events, model.MatchReviewClosed{
+		closed := model.MatchReviewClosed{
 			EventID: uuid.NewV7(), OccurredAt: now, ReviewID: review.ID, StoreID: review.StoreID, AccountID: review.AccountID,
 			Content: model.ContentRef{Kind: contentkind.Kind(review.ContentKind), ID: review.ContentID},
 			Status:  model.MatchReviewVoided, MeasureID: review.MeasureID, EvidenceRef: model.EvidenceRefOf(review.EvidenceOwnerKind, review.EvidenceSnapshotID),
-		}); err != nil {
-			return revoked, err
 		}
+		notices = append(notices, reviewNotice{content: closed.Content, publish: func() error { return events.Publish(ctx, s.d.Events, closed) }})
 		if review.MeasureID == nil && review.EvidenceOwnerKind != nil {
 			owner, ok := preservationOwner(model.EvidenceOwnerKind(*review.EvidenceOwnerKind))
 			if !ok {
@@ -487,28 +487,25 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 		}
 	}
 	if len(plan.reopenReviewIDs) > 0 {
-		if s.d.Calendar == nil {
-			return revoked, errors.New("seller: reopening content-match reviews requires Calendar")
-		}
-		calendar, err := s.d.Calendar.Load(ctx)
+		reopened, err := s.reopenReviews(ctx, q, plan.reopenReviewIDs, now)
 		if err != nil {
 			return revoked, err
 		}
-		dueAt, ok := calendar.AddBusinessDays(now, 2)
-		if !ok {
-			return revoked, model.ErrCalendarCoverage
-		}
-		lockedReviewIDs, err := q.LockMatchReviewsForReopen(ctx, plan.reopenReviewIDs)
-		if err != nil {
-			return revoked, err
-		}
-		if !slices.Equal(plan.reopenReviewIDs, lockedReviewIDs) {
-			return revoked, errScopeChanged
-		}
-		if len(lockedReviewIDs) > 0 {
-			if err := q.ReopenMatchReviewsByIDs(ctx, store.ReopenMatchReviewsByIDsParams{Ids: lockedReviewIDs, OpenedAt: now, DueAt: dueAt}); err != nil {
-				return revoked, err
+		for _, review := range reopened {
+			opened := model.MatchReviewOpened{
+				EventID: uuid.NewV7(), OccurredAt: now, ReviewID: review.ID, StoreID: review.StoreID, AccountID: review.AccountID,
+				Content: model.ContentRef{Kind: contentkind.Kind(review.ContentKind), ID: review.ContentID}, MeasureID: review.MeasureID, Reopened: true,
 			}
+			if ref := model.EvidenceRefOf(review.EvidenceOwnerKind, review.EvidenceSnapshotID); ref != nil {
+				opened.EvidenceSnapshots = map[model.ContentRef]model.EvidenceSnapshotRef{opened.Content: *ref}
+			}
+			notices = append(notices, reviewNotice{content: opened.Content, publish: func() error { return events.Publish(ctx, s.d.Events, opened) }})
+		}
+	}
+	slices.SortStableFunc(notices, func(a, b reviewNotice) int { return model.CompareContentNotice(a.content, b.content) })
+	for _, notice := range notices {
+		if err := notice.publish(); err != nil {
+			return revoked, err
 		}
 	}
 	if err := s.closePendingOfRevoked(ctx, q, affected, actor.AdminID, now); err != nil {
@@ -535,6 +532,33 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 		}
 	}
 	return revoked, nil
+}
+
+type reviewNotice struct {
+	content model.ContentRef
+	publish func() error
+}
+
+func (s *Service) reopenReviews(ctx context.Context, q *store.Queries, ids []uuid.UUID, now time.Time) ([]store.SellerMatchReview, error) {
+	if s.d.Calendar == nil {
+		return nil, errors.New("seller: reopening content-match reviews requires Calendar")
+	}
+	calendar, err := s.d.Calendar.Load(ctx)
+	if err != nil {
+		return nil, err
+	}
+	dueAt, ok := calendar.AddBusinessDays(now, 2)
+	if !ok {
+		return nil, model.ErrCalendarCoverage
+	}
+	locked, err := q.LockMatchReviewsForReopen(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Equal(ids, locked) {
+		return nil, errScopeChanged
+	}
+	return q.ReopenMatchReviewsByIDs(ctx, store.ReopenMatchReviewsByIDsParams{Ids: locked, OpenedAt: now, DueAt: dueAt})
 }
 
 func (s *Service) cascadeRevoke(ctx context.Context, q *store.Queries, measures []store.SellerMeasure, actor model.MeasureActor, rootID uuid.UUID, now time.Time) ([]store.SellerMeasure, []preservationUpdate, error) {

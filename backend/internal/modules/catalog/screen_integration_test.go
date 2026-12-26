@@ -3,12 +3,14 @@
 package catalog
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
 func keepImages(p Product, title string, f *productFixture) ProductInput {
@@ -21,11 +23,20 @@ func keepImages(p Product, title string, f *productFixture) ProductInput {
 	return in
 }
 
+func (f *productFixture) openReview(productID uuid.UUID) {
+	f.t.Helper()
+	if err := f.d.InTx(f.ct, func(ctx context.Context) error {
+		return f.m.OnMatchReviewOpened(ctx, seller.MatchReviewOpened{ReviewID: uuid.NewV7(), Content: seller.ContentRef{Kind: seller.ContentProduct, ID: productID}, Reopened: true})
+	}); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
 func TestOpenMatchReviewBlocksActivationWithoutWrites(t *testing.T) {
 	f := newProductFixture(t)
 	storeID, acct := f.store()
 	draft := f.create(storeID, acct, f.input("待審草稿"))
-	f.open[draft.ID] = true
+	f.openReview(draft.ID)
 	_, err := f.m.SetProductStatus(f.ct, storeID, draft.ID, draft.Version, StatusActive, nil)
 	if !errors.Is(err, ErrMatchReviewPending) {
 		t.Fatalf("有 OPEN 待審時上架 err = %v，預期 ErrMatchReviewPending", err)
@@ -40,7 +51,7 @@ func TestOpenMatchReviewBlocksActivationWithoutWrites(t *testing.T) {
 
 	live := f.active(storeID, acct, f.input("已上架"))
 	before := f.mustProduct(storeID, live.ID)
-	f.open[live.ID] = true
+	f.openReview(live.ID)
 	_, err = f.m.SetProductStatus(f.ct, storeID, live.ID, before.Version, StatusActive, nil)
 	if !errors.Is(err, ErrMatchReviewPending) {
 		t.Fatalf("已上架且有 OPEN 待審時再上架 err = %v，預期 ErrMatchReviewPending", err)

@@ -18,7 +18,7 @@ FROM (
     SELECT 1
     FROM catalog.product_collection_items AS ci
     JOIN catalog.products AS p ON p.id = ci.product_id
-    WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)
+    WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM catalog.content_takedowns t WHERE t.product_id = p.id) AND NOT EXISTS (SELECT 1 FROM catalog.pending_match_reviews r WHERE r.product_id = p.id)
       AND ci.collection_id = $2
     LIMIT $3
 ) t
@@ -254,7 +254,7 @@ CROSS JOIN LATERAL (
     FROM catalog.product_skus k
     WHERE k.product_id = p.id AND k.deleted_at IS NULL
 ) AS s
-WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)
+WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM catalog.content_takedowns t WHERE t.product_id = p.id) AND NOT EXISTS (SELECT 1 FROM catalog.pending_match_reviews r WHERE r.product_id = p.id)
   AND ci.collection_id = $2
   AND ($3::bigint IS NULL OR ci.position > $3::bigint)
 ORDER BY ci.position

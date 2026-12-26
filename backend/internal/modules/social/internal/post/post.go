@@ -48,12 +48,11 @@ type Deps struct {
 
 	Cancel schedule.Canceler
 
-	Stores        readcache.Stores
-	HasOpenReview func(context.Context, uuid.UUID) (bool, error)
-	Screen        func(context.Context, uuid.UUID) error
-	NewID         func() uuid.UUID
-	Now           func() time.Time
-	Logger        *slog.Logger
+	Stores readcache.Stores
+	Screen func(context.Context, uuid.UUID) error
+	NewID  func() uuid.UUID
+	Now    func() time.Time
+	Logger *slog.Logger
 }
 
 type Service struct{ d Deps }
@@ -187,10 +186,7 @@ func (s *Service) publishLocked(ctx context.Context, q *store.Queries, row store
 }
 
 func (s *Service) rejectIfUnderReview(ctx context.Context, postID uuid.UUID) error {
-	if s.d.HasOpenReview == nil {
-		return errors.New("social：沒有設定重刊比對待審的查詢，不能發布或排程")
-	}
-	pending, err := s.d.HasOpenReview(ctx, postID)
+	pending, err := store.New(s.d.DB.Conn(ctx)).HasPendingMatchReview(ctx, postID)
 	if err != nil {
 		return fmt.Errorf("social：讀取貼文的重刊比對待審 %s：%w", postID, err)
 	}

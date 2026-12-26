@@ -9,7 +9,7 @@ SELECT pg_advisory_xact_lock(hashtextextended('im.send:' || sqlc.arg(buyer_id)::
 
 -- name: MessageByRequest :one
 SELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden
+       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden
 FROM im.messages AS m
 JOIN im.conversations AS c ON c.id = m.conversation_id
 LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
@@ -23,7 +23,7 @@ WHERE m.id = sqlc.arg(message_id);
 
 -- name: ListMessagesBefore :many
 SELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden,
+       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
             ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
@@ -38,7 +38,7 @@ LIMIT sqlc.arg(max_rows);
 
 -- name: ListMessagesAfter :many
 SELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden,
+       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
             ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
@@ -53,7 +53,7 @@ LIMIT sqlc.arg(max_rows);
 -- name: GetMessageForRelay :one
 SELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,
        c.buyer_id, c.store_id,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden,
+       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
             ELSE EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
@@ -126,7 +126,7 @@ SELECT CASE WHEN sqlc.arg(kind)::text = 'BUYER'
 SELECT (m.id = sqlc.arg(message_id)::uuid)::boolean AS is_target,
        m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.created_at, m.erased_at,
        c.buyer_id, c.store_id,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden,
+       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
             ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)

@@ -22,7 +22,11 @@ FROM (
                      SELECT td.post_id AS "td.post_id"
                      FROM social.content_takedowns AS td
                      WHERE td.post_id = p0.id
-                )))) AND (NOT (EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() AS pub WHERE pub.content_id = p0.id AND ((content_kind = 'POST')))))) AND (EXISTS (SELECT 1 FROM seller.pub_exposable_stores($1::timestamp with time zone) AS pub WHERE pub.store_id = p0.store_id))
+                )))) AND (NOT (EXISTS (
+                     SELECT mr.post_id AS "mr.post_id"
+                     FROM social.pending_match_reviews AS mr
+                     WHERE mr.post_id = p0.id
+                )))) AND (EXISTS (SELECT 1 FROM seller.pub_exposable_stores($1::timestamp with time zone) AS pub WHERE pub.store_id = p0.store_id))
           ORDER BY p0.published_at DESC, p0.id DESC
           LIMIT $2
      ) AS latest
@@ -32,7 +36,11 @@ WHERE ((((p.status = 'PUBLISHED') AND (p.deleted_at IS NULL)) AND (NOT (EXISTS (
            SELECT td.post_id AS "td.post_id"
            FROM social.content_takedowns AS td
            WHERE td.post_id = p.id
-      )))) AND (NOT (EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() AS pub WHERE pub.content_id = p.id AND ((content_kind = 'POST')))))) AND (EXISTS (SELECT 1 FROM seller.pub_exposable_stores($3::timestamp with time zone) AS pub WHERE pub.store_id = p.store_id))
+      )))) AND (NOT (EXISTS (
+           SELECT mr.post_id AS "mr.post_id"
+           FROM social.pending_match_reviews AS mr
+           WHERE mr.post_id = p.id
+      )))) AND (EXISTS (SELECT 1 FROM seller.pub_exposable_stores($3::timestamp with time zone) AS pub WHERE pub.store_id = p.store_id))
 ORDER BY s.view_count DESC, p.published_at DESC, p.id DESC
 LIMIT $4;
 

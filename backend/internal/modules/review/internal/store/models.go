@@ -32,6 +32,11 @@ type BuyerPubInactiveBuyer struct {
 	BuyerID int64
 }
 
+type ReviewContentTakedown struct {
+	MeasureID uuid.UUID
+	ReviewID  uuid.UUID
+}
+
 type ReviewEvidenceSnapshot struct {
 	ID            uuid.UUID
 	CaptureID     uuid.UUID

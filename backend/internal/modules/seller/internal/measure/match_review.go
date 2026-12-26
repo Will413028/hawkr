@@ -225,13 +225,6 @@ func validateAssessRepost(in model.AssessRepostInput) error {
 	return model.ValidateContentTargets("Content", []model.TakedownContent{{ContentRef: in.Content, EvidenceRef: in.EvidenceRef}})
 }
 
-func (s *Service) HasOpenMatchReview(ctx context.Context, ref model.ContentRef) (bool, error) {
-	if ref.ID == uuid.Nil() || !ref.Kind.Valid() {
-		return false, apperr.DeveloperOnly(apperr.KindInvalidInput, "content kind or id is invalid").On("Content")
-	}
-	return store.New(s.d.DB.Conn(ctx)).HasOpenMatchReview(ctx, store.HasOpenMatchReviewParams{ContentKind: string(ref.Kind), ContentID: ref.ID})
-}
-
 func (s *Service) GetMatchReview(ctx context.Context, reviewID uuid.UUID) (model.MatchReview, error) {
 	if s.d.ContentMatch == nil {
 		return model.MatchReview{}, errors.New("seller: GetMatchReview requires ContentMatch")

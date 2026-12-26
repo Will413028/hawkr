@@ -5,25 +5,18 @@ package social_test
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"slices"
 	"testing"
-	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/readcache"
-	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/schedule"
-	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/stats"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
-	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type takedowns struct {
@@ -35,15 +28,6 @@ func (f *fixture) takedowns(t *testing.T) takedowns {
 	events.Subscribe(f.bus, f.module.OnMeasureCreated)
 	events.Subscribe(f.bus, f.module.OnMeasureRevoked)
 	return takedowns{f: f}
-}
-
-func (d takedowns) seed(t *testing.T, storeID int64, refs []seller.ContentRef) uuid.UUID {
-	t.Helper()
-	module, err := sellerfixture.NewModuleWithEvents(d.f.db, events.NewBus(), d.f.clock)
-	must(t, err)
-	created, err := module.CreateMeasure(context.Background(), d.input(t, storeID, refs))
-	must(t, err)
-	return created.Measure.ID
 }
 
 func (d takedowns) create(t *testing.T, storeID int64, refs ...seller.ContentRef) uuid.UUID {
@@ -60,18 +44,6 @@ func (d takedowns) revoke(t *testing.T, storeID int64, id uuid.UUID, refs ...sel
 	current, err := d.f.sellerMod.CurrentMeasure(context.Background(), id)
 	must(t, err)
 	_, err = d.f.sellerMod.RevokeMeasure(context.Background(), seller.RevokeMeasureInput{
-		MeasureID: id, ExpectedVersion: current.Version, AdminID: 9, Reason: seller.RevokeAdminCorrection,
-	})
-	must(t, err)
-}
-
-func (d takedowns) revokeWithoutEvent(t *testing.T, id uuid.UUID) {
-	t.Helper()
-	module, err := sellerfixture.NewModuleWithEvents(d.f.db, events.NewBus(), d.f.clock)
-	must(t, err)
-	current, err := module.CurrentMeasure(context.Background(), id)
-	must(t, err)
-	_, err = module.RevokeMeasure(context.Background(), seller.RevokeMeasureInput{
 		MeasureID: id, ExpectedVersion: current.Version, AdminID: 9, Reason: seller.RevokeAdminCorrection,
 	})
 	must(t, err)
@@ -280,66 +252,6 @@ func TestNonTakedownMeasureEventsAreIgnored(t *testing.T) {
 	}))
 }
 
-func TestReconcileAddsTheTakedownsTheSubscriberMissed(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	f := setup(t)
-	td := f.takedowns(t)
-	w := f.takedownWorld(t)
-	td.seed(t, w.storeID, []seller.ContentRef{ref(seller.ContentPost, w.post.ID), ref(seller.ContentComment, w.comment.ID), ref(seller.ContentForumEntry, w.entry.ID)})
-	if get, _, _, _ := f.postVisible(t, w.post.ID); !get {
-		t.Fatal("前提：沒有事件，社群不知道")
-	}
-	rep, err := f.module.Reconcile(ctx)
-	must(t, err)
-	if rep.TakedownsAdded != 3 || rep.TakedownsRemoved != 0 || rep.Drifted < 3 {
-		t.Fatalf("對帳要補上 3 列並回報漂移：%+v", rep)
-	}
-	if get, feed, _, _ := f.postVisible(t, w.post.ID); get || feed {
-		t.Fatal("補上之後貼文隱藏")
-	}
-	if got := f.readable(t, w.other.ID, w.storeID); got.comments != 0 || got.forum != 0 {
-		t.Fatalf("補上之後留言與討論區留言隱藏：%+v", got)
-	}
-	f.assertStatsMatchTheDataset(t, "對帳補複本")
-	rep, err = f.module.Reconcile(ctx)
-	must(t, err)
-	if rep.TakedownsAdded != 0 || rep.TakedownsRemoved != 0 || rep.Drifted != 0 {
-		t.Fatalf("補好之後再對帳不該有漂移：%+v", rep)
-	}
-}
-
-func TestReconcileRemovesTheTakedownsTheSubscriberMissedRevoking(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	f := setup(t)
-	td := f.takedowns(t)
-	w := f.takedownWorld(t)
-	refs := []seller.ContentRef{ref(seller.ContentPost, w.post.ID), ref(seller.ContentComment, w.comment.ID), ref(seller.ContentForumEntry, w.entry.ID)}
-	id := td.create(t, w.storeID, refs...)
-	td.revokeWithoutEvent(t, id)
-	if get, _, _, _ := f.postVisible(t, w.post.ID); get {
-		t.Fatal("前提：沒有撤銷事件，複本還在")
-	}
-	rep, err := f.module.Reconcile(ctx)
-	must(t, err)
-	if rep.TakedownsRemoved != 3 || rep.TakedownsAdded != 0 || rep.Drifted < 3 {
-		t.Fatalf("對帳要刪除 3 列並回報漂移：%+v", rep)
-	}
-	if get, feed, _, _ := f.postVisible(t, w.post.ID); !get || !feed {
-		t.Fatal("刪除之後貼文回來")
-	}
-	if got := f.readable(t, w.other.ID, w.storeID); got.comments != 1 || got.forum != 1 {
-		t.Fatalf("刪除之後留言與討論區留言回來：%+v", got)
-	}
-	f.assertStatsMatchTheDataset(t, "對帳刪複本")
-	rep, err = f.module.Reconcile(ctx)
-	must(t, err)
-	if rep.Drifted != 0 {
-		t.Fatalf("再對帳不該有漂移：%+v", rep)
-	}
-}
-
 func TestTakedownOfPurgedContentSucceedsWithoutReplica(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -455,48 +367,6 @@ func TestTakedownOfDeletedOwnContentSucceedsWithoutReplica(t *testing.T) {
 	}
 }
 
-func TestReconcileInsertRechecksThatTheMeasureIsStillActive(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	f := setup(t)
-	td := f.takedowns(t)
-	w := f.takedownWorld(t)
-	refs := []seller.ContentRef{ref(seller.ContentPost, w.post.ID), ref(seller.ContentComment, w.comment.ID)}
-	id := td.seed(t, w.storeID, refs)
-	td.revokeWithoutEvent(t, id)
-	svc := stats.New(stats.Deps{DB: f.db, Logger: slog.New(slog.DiscardHandler), Now: f.clock, Cache: readcache.Cache{Jobs: f.jobs, Stores: f.sellers}, Cancel: schedule.Canceler{DB: f.db, Events: f.bus}})
-	stale := []stats.Content{{Kind: contentkind.Post, ID: w.post.ID}, {Kind: contentkind.Comment, ID: w.comment.ID}}
-	must(t, svc.ApplyMissingTakedowns(ctx, id, f.clock(), stale))
-	if n := f.scalar(t, "SELECT count(*) FROM social.content_takedowns"); n != 0 {
-		t.Fatalf("已撤銷的措施不該被補回複本：%d", n)
-	}
-	if get, feed, _, _ := f.postVisible(t, w.post.ID); !get || !feed {
-		t.Fatal("貼文照常可讀")
-	}
-}
-
-func TestReconcileInsertCancelsOnlyTheSchedulesOfInsertedTakedowns(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	f := setup(t)
-	td := f.takedowns(t)
-	storeID, _ := f.exposableStore(t)
-	p := f.draft(t, storeID)
-	s := f.schedule(t, storeID, p, time.Hour, f.owner())
-	id := td.seed(t, storeID, []seller.ContentRef{ref(seller.ContentPost, p.ID)})
-	td.revokeWithoutEvent(t, id)
-	svc := stats.New(stats.Deps{DB: f.db, Logger: slog.New(slog.DiscardHandler), Now: f.clock, Cache: readcache.Cache{Jobs: f.jobs, Stores: f.sellers}, Cancel: schedule.Canceler{DB: f.db, Events: f.bus}})
-	must(t, svc.ApplyMissingTakedowns(ctx, id, f.clock(), []stats.Content{{Kind: contentkind.Post, ID: p.ID}}))
-	f.wantSchedule(t, s.ID, "PENDING", "")
-	if n := len(f.events.canceledEvents()); n != 0 {
-		t.Fatalf("沒有寫入複本就沒有取消：%d 個事件", n)
-	}
-
-	live := td.seed(t, storeID, []seller.ContentRef{ref(seller.ContentPost, p.ID)})
-	must(t, svc.ApplyMissingTakedowns(ctx, live, f.clock(), []stats.Content{{Kind: contentkind.Post, ID: p.ID}}))
-	f.wantSchedule(t, s.ID, "CANCELED", "TAKEN_DOWN")
-}
-
 func TestSecondReplicaRowForTheSameContentViolatesTheUniqueIndex(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -517,63 +387,24 @@ func TestSecondReplicaRowForTheSameContentViolatesTheUniqueIndex(t *testing.T) {
 	}
 }
 
-func TestReconcileInsertWaitsForAnUncommittedRevokeAndWritesNothing(t *testing.T) {
+func TestSecondTakedownOfTheSameContentIsRejected(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
 	td := f.takedowns(t)
 	w := f.takedownWorld(t)
-	id := td.seed(t, w.storeID, []seller.ContentRef{ref(seller.ContentPost, w.post.ID)})
-	svc := stats.New(stats.Deps{DB: f.db, Logger: slog.New(slog.DiscardHandler), Now: f.clock, Cache: readcache.Cache{Jobs: f.jobs, Stores: f.sellers}, Cancel: schedule.Canceler{DB: f.db, Events: f.bus}})
-	revoker, err := sellerfixture.NewModuleWithEvents(f.db, events.NewBus(), f.clock)
-	must(t, err)
-	current, err := revoker.CurrentMeasure(ctx, id)
-	must(t, err)
-
-	revoking, release := make(chan struct{}), make(chan struct{})
-	revokeDone := make(chan error, 1)
-	go func() {
-		revokeDone <- f.db.InTx(ctx, func(ctx context.Context) error {
-			if _, err := revoker.RevokeMeasure(ctx, seller.RevokeMeasureInput{
-				MeasureID: id, ExpectedVersion: current.Version, AdminID: 9, Reason: seller.RevokeAdminCorrection,
-			}); err != nil {
-				return err
-			}
-			close(revoking)
-			<-release
-			return nil
+	td.create(t, w.storeID, ref(seller.ContentPost, w.post.ID))
+	err := f.db.InTx(ctx, func(ctx context.Context) error {
+		return events.Publish(ctx, f.bus, seller.MeasureCreated{
+			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(),
+			Contents: []seller.ContentRef{ref(seller.ContentPost, w.post.ID), ref(seller.ContentComment, w.comment.ID)}, EvidenceSnapshots: make(map[seller.ContentRef]seller.EvidenceSnapshotRef),
 		})
-	}()
-	select {
-	case <-revoking:
-	case err := <-revokeDone:
-		t.Fatalf("撤銷在持有變更之前就結束了：%v", err)
+	})
+	var ae *apperr.Error
+	if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != apperr.ReasonContentTakedownActive {
+		t.Fatalf("同一內容的第二個下架要回 CONTENT_TAKEDOWN_ACTIVE：%v", err)
 	}
-
-	repairDone := make(chan error, 1)
-	go func() {
-		repairDone <- svc.ApplyMissingTakedowns(ctx, id, f.clock(), []stats.Content{{Kind: contentkind.Post, ID: w.post.ID}})
-	}()
-	waiting := func() bool {
-		return f.scalar(t, `SELECT count(*) FROM pg_stat_activity
-			WHERE datname = current_database() AND pid <> pg_backend_pid() AND wait_event_type = 'Lock' AND query LIKE '%pub_lock_content_takedowns%'`) > 0
-	}
-	for !waiting() {
-		select {
-		case err := <-repairDone:
-			t.Fatalf("補漏沒有等未提交的撤銷就結束了（err=%v）", err)
-		default:
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-
-	close(release)
-	must(t, <-revokeDone)
-	must(t, <-repairDone)
-	if n := f.scalar(t, "SELECT count(*) FROM social.content_takedowns"); n != 0 {
-		t.Fatalf("撤銷提交後補漏不該寫回複本：%d 列", n)
-	}
-	if get, feed, _, _ := f.postVisible(t, w.post.ID); !get || !feed {
-		t.Fatal("貼文照常可讀")
+	if n := f.scalar(t, "SELECT count(*) FROM social.content_takedowns"); n != 1 {
+		t.Fatalf("被拒絕的下架不能留下任何一列：%d", n)
 	}
 }

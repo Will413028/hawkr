@@ -49,7 +49,6 @@ type productFixture struct {
 	now    time.Time
 	seq    int64
 	jobs   *recordedJobs
-	open   map[uuid.UUID]bool
 	noFee  map[int64]bool
 }
 
@@ -70,7 +69,6 @@ func newProductFixture(t *testing.T) *productFixture {
 	f := &productFixture{t: t, d: d, ct: context.Background(), media: mediatest.NewFake(), now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
 	f.rn = &restockRecorder{}
 	f.jobs = &recordedJobs{}
-	f.open = map[uuid.UUID]bool{}
 	f.noFee = map[int64]bool{}
 	f.bus = events.NewBus()
 	events.Subscribe(f.bus, f.rn.handle)
@@ -84,18 +82,12 @@ func (f *productFixture) deps(d *db.DB, m Media) ports {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return withScreenStubs(ports{StoreAccounts: partyfixture.DB(d).Stores, ShippingProfileInStore: shipping.New(shipping.Deps{DB: d, Events: f.bus, Stores: sellers, Now: f.clock}).ShippingProfileInStore, LockStoreNotRetired: sellers.LockNotRetired, StoreCurrency: sellers.StoreCurrency, DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, BuyerAccounts: partyfixture.DB(d).Buyers, BuyerNotClosed: f.buyerNotClosed, Jobs: f.jobs, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: f.hasOpenReview, ShippingFeeConfigured: f.shippingFeeConfigured})
+	return withScreenStubs(ports{StoreAccounts: partyfixture.DB(d).Stores, ShippingProfileInStore: shipping.New(shipping.Deps{DB: d, Events: f.bus, Stores: sellers, Now: f.clock}).ShippingProfileInStore, LockStoreNotRetired: sellers.LockNotRetired, StoreCurrency: sellers.StoreCurrency, DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, BuyerAccounts: partyfixture.DB(d).Buyers, BuyerNotClosed: f.buyerNotClosed, Jobs: f.jobs, ShippingFeeConfigured: f.shippingFeeConfigured})
 }
 
 func (f *productFixture) buyerNotClosed(ctx context.Context, buyerID int64) error {
 	_, err := f.buyers.ProfileByBuyerID(ctx, buyerID)
 	return err
-}
-
-func (f *productFixture) hasOpenReview(_ context.Context, id uuid.UUID) (bool, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.open[id], nil
 }
 
 func (f *productFixture) shippingFeeConfigured(_ context.Context, storeID int64) (bool, error) {

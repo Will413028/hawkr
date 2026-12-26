@@ -7,7 +7,11 @@ WHERE (((((c.actor_kind != 'BUYER') OR (NOT (EXISTS (SELECT 1 FROM buyer.pub_blo
            SELECT td.post_id AS "td.post_id"
            FROM social.content_takedowns AS td
            WHERE td.post_id = p.id
-      )))) AND (NOT (EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() AS pub WHERE pub.content_id = p.id AND ((content_kind = 'POST')))))) AND (EXISTS (SELECT 1 FROM seller.pub_exposable_stores($3::timestamp with time zone) AS pub WHERE pub.store_id = p.store_id)))) AND ((c.parent_id IS NULL) OR (EXISTS (
+      )))) AND (NOT (EXISTS (
+           SELECT mr.post_id AS "mr.post_id"
+           FROM social.pending_match_reviews AS mr
+           WHERE mr.post_id = p.id
+      )))) AND (EXISTS (SELECT 1 FROM seller.pub_exposable_stores($3::timestamp with time zone) AS pub WHERE pub.store_id = p.store_id)))) AND ((c.parent_id IS NULL) OR (EXISTS (
            SELECT pc.id AS "pc.id"
            FROM social.comments AS pc
            WHERE ((pc.actor_kind != 'BUYER') OR (NOT (EXISTS (SELECT 1 FROM buyer.pub_blocked_buyers() AS pub WHERE pub.blocker_buyer_id = pc.actor_id AND ((blocked_buyer_id = $4::bigint)))))) AND (pc.id = c.parent_id)

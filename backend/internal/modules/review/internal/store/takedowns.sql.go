@@ -11,6 +11,32 @@ import (
 	"uuid"
 )
 
+const deleteContentTakedowns = `-- name: DeleteContentTakedowns :exec
+DELETE FROM review.content_takedowns WHERE measure_id = $1
+`
+
+func (q *Queries) DeleteContentTakedowns(ctx context.Context, measureID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteContentTakedowns, measureID)
+	return err
+}
+
+const insertContentTakedowns = `-- name: InsertContentTakedowns :exec
+INSERT INTO review.content_takedowns (measure_id, review_id)
+SELECT $1::uuid, r.id FROM review.reviews AS r
+WHERE r.id = ANY($2::uuid[])
+ORDER BY r.id
+`
+
+type InsertContentTakedownsParams struct {
+	MeasureID uuid.UUID
+	Ids       []uuid.UUID
+}
+
+func (q *Queries) InsertContentTakedowns(ctx context.Context, arg InsertContentTakedownsParams) error {
+	_, err := q.db.Exec(ctx, insertContentTakedowns, arg.MeasureID, arg.Ids)
+	return err
+}
+
 const lockReviewsForTakedown = `-- name: LockReviewsForTakedown :many
 SELECT id, store_id FROM review.reviews
 WHERE id = ANY($1::uuid[])

@@ -281,3 +281,8 @@ func (d *DB) InSavepoint(ctx context.Context, fn func(ctx context.Context) error
 func WithoutTx(ctx context.Context) context.Context {
 	return context.WithValue(ctx, txKey{}, nil)
 }
+
+func ViolatesUniqueOn(err error, table string) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "23505" && pg.TableName == table
+}

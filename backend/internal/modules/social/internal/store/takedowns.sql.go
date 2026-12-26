@@ -11,34 +11,6 @@ import (
 	"uuid"
 )
 
-const deleteTakedownContents = `-- name: DeleteTakedownContents :execrows
-DELETE FROM social.content_takedowns
-WHERE measure_id = $1
-  AND (post_id = ANY($2::uuid[])
-    OR comment_id = ANY($3::uuid[])
-    OR forum_entry_id = ANY($4::uuid[]))
-`
-
-type DeleteTakedownContentsParams struct {
-	MeasureID     uuid.UUID
-	PostIds       []uuid.UUID
-	CommentIds    []uuid.UUID
-	ForumEntryIds []uuid.UUID
-}
-
-func (q *Queries) DeleteTakedownContents(ctx context.Context, arg DeleteTakedownContentsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteTakedownContents,
-		arg.MeasureID,
-		arg.PostIds,
-		arg.CommentIds,
-		arg.ForumEntryIds,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const deleteTakedownsOfMeasure = `-- name: DeleteTakedownsOfMeasure :execrows
 DELETE FROM social.content_takedowns WHERE measure_id = $1
 `
@@ -49,42 +21,6 @@ func (q *Queries) DeleteTakedownsOfMeasure(ctx context.Context, measureID uuid.U
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const extraTakedowns = `-- name: ExtraTakedowns :many
-SELECT c.measure_id, c.post_id, c.comment_id, c.forum_entry_id FROM social.content_takedowns AS c
-WHERE NOT EXISTS (
-    SELECT 1 FROM seller.pub_content_takedowns() AS t
-    WHERE t.measure_id = c.measure_id
-      AND ((t.content_kind = 'POST' AND c.post_id = t.content_id)
-        OR (t.content_kind = 'COMMENT' AND c.comment_id = t.content_id)
-        OR (t.content_kind = 'FORUM_ENTRY' AND c.forum_entry_id = t.content_id)))
-ORDER BY c.measure_id, c.post_id, c.comment_id, c.forum_entry_id
-`
-
-func (q *Queries) ExtraTakedowns(ctx context.Context) ([]SocialContentTakedown, error) {
-	rows, err := q.db.Query(ctx, extraTakedowns)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SocialContentTakedown{}
-	for rows.Next() {
-		var i SocialContentTakedown
-		if err := rows.Scan(
-			&i.MeasureID,
-			&i.PostID,
-			&i.CommentID,
-			&i.ForumEntryID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const goneTakedownContents = `-- name: GoneTakedownContents :many
@@ -130,58 +66,6 @@ func (q *Queries) GoneTakedownContents(ctx context.Context, arg GoneTakedownCont
 	return items, nil
 }
 
-const insertActiveTakedowns = `-- name: InsertActiveTakedowns :many
-INSERT INTO social.content_takedowns (measure_id, post_id, comment_id, forum_entry_id)
-SELECT t.measure_id,
-       CASE WHEN t.content_kind = 'POST' THEN t.content_id END,
-       CASE WHEN t.content_kind = 'COMMENT' THEN t.content_id END,
-       CASE WHEN t.content_kind = 'FORUM_ENTRY' THEN t.content_id END
-FROM seller.pub_lock_content_takedowns($1::uuid) AS t
-WHERE (t.content_kind = 'POST' AND t.content_id = ANY($2::uuid[]))
-   OR (t.content_kind = 'COMMENT' AND t.content_id = ANY($3::uuid[]))
-   OR (t.content_kind = 'FORUM_ENTRY' AND t.content_id = ANY($4::uuid[]))
-ON CONFLICT DO NOTHING
-RETURNING post_id, comment_id, forum_entry_id
-`
-
-type InsertActiveTakedownsParams struct {
-	MeasureID     uuid.UUID
-	PostIds       []uuid.UUID
-	CommentIds    []uuid.UUID
-	ForumEntryIds []uuid.UUID
-}
-
-type InsertActiveTakedownsRow struct {
-	PostID       *uuid.UUID
-	CommentID    *uuid.UUID
-	ForumEntryID *uuid.UUID
-}
-
-func (q *Queries) InsertActiveTakedowns(ctx context.Context, arg InsertActiveTakedownsParams) ([]InsertActiveTakedownsRow, error) {
-	rows, err := q.db.Query(ctx, insertActiveTakedowns,
-		arg.MeasureID,
-		arg.PostIds,
-		arg.CommentIds,
-		arg.ForumEntryIds,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []InsertActiveTakedownsRow{}
-	for rows.Next() {
-		var i InsertActiveTakedownsRow
-		if err := rows.Scan(&i.PostID, &i.CommentID, &i.ForumEntryID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const insertTakedowns = `-- name: InsertTakedowns :many
 INSERT INTO social.content_takedowns (measure_id, post_id, comment_id, forum_entry_id)
 SELECT $1::uuid, p, NULL::uuid, NULL::uuid FROM unnest($2::uuid[]) AS p
@@ -189,7 +73,6 @@ UNION ALL
 SELECT $1::uuid, NULL::uuid, c, NULL::uuid FROM unnest($3::uuid[]) AS c
 UNION ALL
 SELECT $1::uuid, NULL::uuid, NULL::uuid, f FROM unnest($4::uuid[]) AS f
-ON CONFLICT DO NOTHING
 RETURNING post_id, comment_id, forum_entry_id
 `
 
@@ -280,35 +163,6 @@ func (q *Queries) InvalidTakedownContents(ctx context.Context, arg InvalidTakedo
 	return items, nil
 }
 
-const lockActiveTakedownsOfMeasure = `-- name: LockActiveTakedownsOfMeasure :many
-SELECT content_kind, content_id FROM seller.pub_lock_content_takedowns($1::uuid)
-`
-
-type LockActiveTakedownsOfMeasureRow struct {
-	ContentKind string
-	ContentID   uuid.UUID
-}
-
-func (q *Queries) LockActiveTakedownsOfMeasure(ctx context.Context, measureID uuid.UUID) ([]LockActiveTakedownsOfMeasureRow, error) {
-	rows, err := q.db.Query(ctx, lockActiveTakedownsOfMeasure, measureID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []LockActiveTakedownsOfMeasureRow{}
-	for rows.Next() {
-		var i LockActiveTakedownsOfMeasureRow
-		if err := rows.Scan(&i.ContentKind, &i.ContentID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const lockCommentsByID = `-- name: LockCommentsByID :many
 SELECT id FROM social.comments WHERE id = ANY($1::uuid[]) ORDER BY id FOR NO KEY UPDATE
 `
@@ -350,40 +204,6 @@ func (q *Queries) LockForumEntriesByID(ctx context.Context, ids []uuid.UUID) ([]
 			return nil, err
 		}
 		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const missingTakedowns = `-- name: MissingTakedowns :many
-SELECT t.measure_id, t.content_kind, t.content_id FROM seller.pub_content_takedowns() AS t
-WHERE NOT EXISTS (
-    SELECT 1 FROM social.content_takedowns AS c
-    WHERE c.measure_id = t.measure_id
-      AND ((t.content_kind = 'POST' AND c.post_id = t.content_id)
-        OR (t.content_kind = 'COMMENT' AND c.comment_id = t.content_id)
-        OR (t.content_kind = 'FORUM_ENTRY' AND c.forum_entry_id = t.content_id)))
-  AND ((t.content_kind = 'POST' AND EXISTS (SELECT 1 FROM social.posts AS p WHERE p.id = t.content_id))
-    OR (t.content_kind = 'COMMENT' AND EXISTS (SELECT 1 FROM social.comments AS m WHERE m.id = t.content_id))
-    OR (t.content_kind = 'FORUM_ENTRY' AND EXISTS (SELECT 1 FROM social.forum_entries AS f WHERE f.id = t.content_id)))
-ORDER BY t.measure_id, t.content_kind, t.content_id
-`
-
-func (q *Queries) MissingTakedowns(ctx context.Context) ([]SellerPubContentTakedown, error) {
-	rows, err := q.db.Query(ctx, missingTakedowns)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SellerPubContentTakedown{}
-	for rows.Next() {
-		var i SellerPubContentTakedown
-		if err := rows.Scan(&i.MeasureID, &i.ContentKind, &i.ContentID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

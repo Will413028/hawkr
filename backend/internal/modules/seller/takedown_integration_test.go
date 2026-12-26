@@ -273,42 +273,6 @@ func TestContentTakedownSchemaConstraints(t *testing.T) {
 	}
 }
 
-func TestPubContentTakedownsListsOnlyActiveTakedownTargets(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx := context.Background()
-	_, s := f.open(t)
-	list := func() map[ContentRef]int {
-		rows, err := f.db.Conn(ctx).Query(ctx, "SELECT measure_id, content_kind, content_id FROM seller.pub_content_takedowns()")
-		must(t, err)
-		defer rows.Close()
-		out := map[ContentRef]int{}
-		for rows.Next() {
-			var measure, id uuid.UUID
-			var kind string
-			must(t, rows.Scan(&measure, &kind, &id))
-			out[ContentRef{Kind: ContentKind(kind), ID: id}]++
-		}
-		must(t, rows.Err())
-		return out
-	}
-	if got := list(); len(got) != 0 {
-		t.Fatalf("一開始是空的：%v", got)
-	}
-	first := takedownContents(2)
-	m1 := f.takedown(t, s.StoreID, first)
-	f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
-	got := list()
-	if len(got) != 2 || got[first[0]] != 1 || got[first[1]] != 1 {
-		t.Fatalf("兩則內容各一列：%v", got)
-	}
-	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m1.ID, ExpectedVersion: m1.Version, AdminID: 7, Reason: RevokeAdminCorrection})
-	must(t, err)
-	if got := list(); len(got) != 0 {
-		t.Fatalf("撤銷後是空的：%v", got)
-	}
-}
-
 func TestSecondActiveTakedownOfTheSameContentIsRejected(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -1,0 +1,67 @@
+{
+ "mutants": [
+  {
+   "id": "catalog-get-ignores-takedown",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/store/products.sql.go",
+   "old": "p.status IN ('ACTIVE', 'ARCHIVED') AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM catalog.content_takedowns t WHERE t.product_id = p.id)",
+   "new": "p.status IN ('ACTIVE', 'ARCHIVED') AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM catalog.content_takedowns t WHERE t.product_id = p.id AND FALSE)",
+   "test": "internal/app ^TestSecondProductTakedownIsRejectedAndTheFirstStillHides$",
+   "why": "商品單筆讀取不看下架"
+  },
+  {
+   "id": "social-readable-ignores-takedown",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/social/internal/visibility/visibility.go",
+   "old": "and(PostPublished(p), postNotTakenDown(p), postNotUnderMatchReview(p),",
+   "new": "and(PostPublished(p), postNotUnderMatchReview(p),",
+   "test": "internal/modules/social ^TestScreenHighConfidenceRepostIsTakenDownAutomatically$",
+   "why": "公開貼文讀取不看下架"
+  },
+  {
+   "id": "review-reply-ignores-takedown",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/store/hides.sql.go",
+   "old": "SELECT review_id FROM review.content_takedowns\nWHERE review_id = ANY($1::uuid[])",
+   "new": "SELECT review_id FROM review.content_takedowns\nWHERE review_id = ANY($1::uuid[]) AND FALSE",
+   "test": "internal/modules/review ^TestReplyTakedownHidesTheReplyUntilItIsRevokedAndRejectsASecondOne$",
+   "why": "評價讀取不隱藏下架的回覆"
+  },
+  {
+   "id": "im-list-ignores-takedown",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/im/internal/store/messages.sql.go",
+   "old": "const listMessagesBefore = `-- name: ListMessagesBefore :many\nSELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,\n       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,\n",
+   "new": "const listMessagesBefore = `-- name: ListMessagesBefore :many\nSELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,\n       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id AND FALSE))::boolean AS hidden,\n",
+   "test": "internal/modules/im ^TestContentTakedownHidesTheMessageUntilItIsRevokedAndRejectsASecondOne$",
+   "why": "訊息清單不看下架"
+  },
+  {
+   "id": "catalog-deduct-ignores-pending-review",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/store/stock.sql.go",
+   "old": " AND NOT EXISTS (SELECT 1 FROM catalog.pending_match_reviews r WHERE r.product_id = p.id)",
+   "new": " AND NOT EXISTS (SELECT 1 FROM catalog.pending_match_reviews r WHERE r.product_id = p.id AND FALSE)",
+   "test": "internal/app ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesProduct$",
+   "why": "扣庫存不看待審"
+  },
+  {
+   "id": "social-readable-ignores-pending-review",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/social/internal/visibility/visibility.go",
+   "old": "postNotTakenDown(p), postNotUnderMatchReview(p), StoreExposable",
+   "new": "postNotTakenDown(p), StoreExposable",
+   "test": "internal/modules/social ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesPost$",
+   "why": "公開貼文讀取不看待審"
+  },
+  {
+   "id": "seller-reopen-does-not-notify",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+   "old": "notices = append(notices, reviewNotice{content: opened.Content, publish: func() error { return events.Publish(ctx, s.d.Events, opened) }})",
+   "new": "notices = append(notices, reviewNotice{content: opened.Content, publish: func() error { return nil }})",
+   "test": "internal/modules/social ^TestReviewReopenedByARevocationIsPendingUntilItsOwnTakedownIsRevoked$",
+   "why": "重新打開待審不通知擁有者"
+  }
+ ]
+}

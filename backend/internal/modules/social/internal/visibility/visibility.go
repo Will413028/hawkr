@@ -81,7 +81,8 @@ func postNotTakenDown(p *table.PostsTable) BoolExpression {
 }
 
 func postNotUnderMatchReview(p *table.PostsTable) BoolExpression {
-	return NOT(pubsql.SellerOpenMatchReviewsHasContentID(p.ID, StringColumn("content_kind").EQ(NewEnumValue("POST"))))
+	m := table.PendingMatchReviews.AS("mr")
+	return NOT(EXISTS(SELECT(m.PostID).FROM(m).WHERE(m.PostID.EQ(p.ID))))
 }
 
 func ReadablePosts(alias string, at time.Time, v Viewer) Posts {

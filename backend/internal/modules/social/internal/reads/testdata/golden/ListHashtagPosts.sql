@@ -22,7 +22,11 @@ WHERE (((((((p.status = 'PUBLISHED') AND (p.deleted_at IS NULL)) AND (NOT (EXIST
            SELECT td.post_id AS "td.post_id"
            FROM social.content_takedowns AS td
            WHERE td.post_id = p.id
-      )))) AND (NOT (EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() AS pub WHERE pub.content_id = p.id AND ((content_kind = 'POST')))))) AND (EXISTS (SELECT 1 FROM seller.pub_exposable_stores($1::timestamp with time zone) AS pub WHERE pub.store_id = p.store_id))) AND (h.name = $2::text)) AND (h.published_at IS NOT NULL)) AND (ROW(h.published_at, h.post_id) < ROW($3::timestamp with time zone, $4::uuid))
+      )))) AND (NOT (EXISTS (
+           SELECT mr.post_id AS "mr.post_id"
+           FROM social.pending_match_reviews AS mr
+           WHERE mr.post_id = p.id
+      )))) AND (EXISTS (SELECT 1 FROM seller.pub_exposable_stores($1::timestamp with time zone) AS pub WHERE pub.store_id = p.store_id))) AND (h.name = $2::text)) AND (h.published_at IS NOT NULL)) AND (ROW(h.published_at, h.post_id) < ROW($3::timestamp with time zone, $4::uuid))
 ORDER BY h.published_at DESC, h.post_id DESC
 LIMIT $5;
 

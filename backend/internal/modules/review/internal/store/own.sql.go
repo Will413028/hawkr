@@ -27,7 +27,7 @@ const getReviewForDiagnosis = `-- name: GetReviewForDiagnosis :one
 SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency,
   EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL) AS hidden,
   EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id) AS author_inactive,
-  EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'REVIEW_REPLY' AND td.content_id = r.id) AS reply_taken_down
+  EXISTS (SELECT 1 FROM review.content_takedowns AS td WHERE td.review_id = r.id) AS reply_taken_down
 FROM review.reviews AS r
 WHERE r.id = $1
 `
@@ -326,7 +326,7 @@ WHERE r.id = $3
   AND r.store_id = $4
   AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
-  AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'REVIEW_REPLY' AND td.content_id = r.id)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS td WHERE td.review_id = r.id)
 RETURNING r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency
 `
 

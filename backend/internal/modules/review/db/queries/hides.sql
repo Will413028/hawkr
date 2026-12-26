@@ -16,5 +16,5 @@ RETURNING *;
 SELECT EXISTS (SELECT 1 FROM review.hides WHERE review_id = sqlc.arg(review_id) AND restored_at IS NULL);
 
 -- name: TakenDownReplyIDs :many
-SELECT td.content_id::uuid AS review_id FROM seller.pub_content_takedowns() AS td
-WHERE td.content_kind = 'REVIEW_REPLY' AND td.content_id = ANY(sqlc.arg(ids)::uuid[]);
+SELECT review_id FROM review.content_takedowns
+WHERE review_id = ANY(sqlc.arg(ids)::uuid[]);

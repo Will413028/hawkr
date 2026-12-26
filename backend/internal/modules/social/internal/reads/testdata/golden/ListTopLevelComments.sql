@@ -27,7 +27,11 @@ WHERE ((((c.post_id = $4::uuid) AND (c.parent_id IS NULL)) AND (EXISTS (
                       SELECT td.post_id AS "td.post_id"
                       FROM social.content_takedowns AS td
                       WHERE td.post_id = cp.id
-                 )))) AND (NOT (EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() AS pub WHERE pub.content_id = cp.id AND ((content_kind = 'POST')))))) AND (EXISTS (SELECT 1 FROM seller.pub_exposable_stores($5::timestamp with time zone) AS pub WHERE pub.store_id = cp.store_id))) AND (cp.id = $6::uuid)
+                 )))) AND (NOT (EXISTS (
+                      SELECT mr.post_id AS "mr.post_id"
+                      FROM social.pending_match_reviews AS mr
+                      WHERE mr.post_id = cp.id
+                 )))) AND (EXISTS (SELECT 1 FROM seller.pub_exposable_stores($5::timestamp with time zone) AS pub WHERE pub.store_id = cp.store_id))) AND (cp.id = $6::uuid)
       ))) AND (v.visible OR (EXISTS (
            SELECT r.id AS "r.id"
            FROM social.comments AS r

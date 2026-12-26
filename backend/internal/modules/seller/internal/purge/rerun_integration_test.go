@@ -90,8 +90,9 @@ func TestBatchesReportOnlyWhatTheCommittedRunDid(t *testing.T) {
 		table   string
 		retired bool
 		hashes  bool
+		listed  int
 	}{
-		"retire":               {run: (*purge.Service).RetireBatchForTest, table: "seller.stores"},
+		"retire":               {run: (*purge.Service).RetireBatchForTest, table: "seller.stores", listed: 1},
 		"purge":                {run: (*purge.Service).PurgeBatchForTest, table: "seller.stores", retired: true},
 		"expire_identity_hash": {run: (*purge.Service).ExpireIdentityHashBatchForTest, table: "seller.account_identity_hashes", hashes: true},
 	} {
@@ -116,7 +117,7 @@ func TestBatchesReportOnlyWhatTheCommittedRunDid(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if done != 0 || candidates != 0 || last != nil {
+			if done != 0 || candidates != c.listed || (last != nil) != (c.listed != 0) {
 				t.Fatalf("重跑時已沒有可做的：done=%d candidates=%d last=%v", done, candidates, last)
 			}
 		})

@@ -1,15 +1,5 @@
 
 
-CREATE TYPE seller.pub_open_match_review AS (review_id UUID, content_kind TEXT, content_id UUID);
-
-CREATE FUNCTION seller.pub_open_match_reviews() RETURNS SETOF seller.pub_open_match_review
-LANGUAGE sql STABLE
-BEGIN ATOMIC
-    SELECT r.id, r.content_kind, r.content_id
-    FROM seller.match_reviews r
-    WHERE r.status = 'OPEN';
-END;
-
 CREATE VIEW seller.store_requirement_flags AS
 SELECT s.store_id,
        s.account_id,
@@ -325,28 +315,6 @@ BEGIN ATOMIC
     SELECT * FROM seller.review_shared_bank_account(at)
     UNION ALL
     SELECT * FROM seller.review_content_match(at);
-END;
-
-CREATE TYPE seller.pub_content_takedown AS (measure_id UUID, content_kind TEXT, content_id UUID);
-
-CREATE FUNCTION seller.pub_content_takedowns() RETURNS SETOF seller.pub_content_takedown
-LANGUAGE sql STABLE
-BEGIN ATOMIC
-    SELECT c.measure_id, c.content_kind, c.content_id
-    FROM seller.measures m
-    JOIN seller.measure_contents c ON c.measure_id = m.id
-    WHERE m.status = 'ENFORCED' AND m.kind = 'CONTENT_TAKEDOWN' AND c.measure_status = 'ENFORCED';
-END;
-
-CREATE FUNCTION seller.pub_lock_content_takedowns(p_measure_id UUID) RETURNS SETOF seller.pub_content_takedown
-LANGUAGE sql VOLATILE
-BEGIN ATOMIC
-    SELECT c.measure_id, c.content_kind, c.content_id
-    FROM seller.measures m
-    JOIN seller.measure_contents c ON c.measure_id = m.id
-    WHERE m.id = p_measure_id AND m.status = 'ENFORCED' AND m.kind = 'CONTENT_TAKEDOWN'
-    ORDER BY c.content_kind, c.content_id
-    FOR SHARE OF m, c;
 END;
 
 CREATE TYPE seller.pub_retired_store AS (store_id BIGINT);

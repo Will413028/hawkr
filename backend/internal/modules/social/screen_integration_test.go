@@ -237,6 +237,51 @@ func TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesPost(t *testin
 	}
 }
 
+func TestReviewReopenedByARevocationIsPendingUntilItsOwnTakedownIsRevoked(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	w := newRepostWorld(t)
+	auto := w.repost(w.near(8))
+	w.screen(auto.ID)
+	var autoMeasure uuid.UUID
+	must(t, w.db.Conn(ctx).QueryRow(ctx, `SELECT measure_id FROM social.content_takedowns WHERE post_id = $1`, auto.ID).Scan(&autoMeasure))
+	child := w.repost(w.near(32))
+	w.screen(child.ID)
+	reviewID, version, _ := w.openReview(child.ID)
+	w.resolve(reviewID, version, seller.MatchReviewConfirm)
+	var childMeasure uuid.UUID
+	must(t, w.db.Conn(ctx).QueryRow(ctx, `SELECT measure_id FROM social.content_takedowns WHERE post_id = $1`, child.ID).Scan(&childMeasure))
+	revoke := func(measureID uuid.UUID) {
+		t.Helper()
+		current, err := w.sellerMod.CurrentMeasure(ctx, measureID)
+		must(t, err)
+		_, err = w.sellerMod.RevokeMeasure(ctx, seller.RevokeMeasureInput{MeasureID: measureID, ExpectedVersion: current.Version, AdminID: 7, Reason: seller.RevokeAdminCorrection})
+		must(t, err)
+	}
+
+	revoke(autoMeasure)
+	if got := w.scalar(t, `SELECT count(*) FROM seller.match_reviews WHERE id = $1 AND status = 'OPEN'`, reviewID); got != 1 {
+		t.Fatalf("撤銷中間措施要重新打開子貼文的待審：%d", got)
+	}
+	if got := w.scalar(t, `SELECT count(*) FROM social.pending_match_reviews WHERE post_id = $1 AND review_id = $2`, child.ID, reviewID); got != 1 {
+		t.Fatalf("重新打開的待審要記在貼文上：%d", got)
+	}
+	if w.publiclyVisible(child.ID) {
+		t.Fatal("子貼文仍下架且待審中，卻公開")
+	}
+
+	revoke(childMeasure)
+	if got := w.scalar(t, `SELECT count(*) FROM seller.match_reviews WHERE id = $1 AND status = 'VOIDED'`, reviewID); got != 1 {
+		t.Fatalf("撤銷子貼文自己的措施要作廢它的待審：%d", got)
+	}
+	if got := w.scalar(t, `SELECT count(*) FROM social.pending_match_reviews WHERE post_id = $1`, child.ID); got != 0 {
+		t.Fatalf("作廢後貼文仍記著待審：%d", got)
+	}
+	if !w.publiclyVisible(child.ID) {
+		t.Fatal("下架與待審都解除後，貼文沒有恢復公開")
+	}
+}
+
 func TestOpenMatchReviewBlocksPublishAndScheduleWithoutWrites(t *testing.T) {
 	t.Parallel()
 	w := newRepostWorld(t)

@@ -11,6 +11,32 @@ import (
 	"uuid"
 )
 
+const deleteContentTakedowns = `-- name: DeleteContentTakedowns :exec
+DELETE FROM im.content_takedowns WHERE measure_id = $1
+`
+
+func (q *Queries) DeleteContentTakedowns(ctx context.Context, measureID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteContentTakedowns, measureID)
+	return err
+}
+
+const insertContentTakedowns = `-- name: InsertContentTakedowns :exec
+INSERT INTO im.content_takedowns (measure_id, message_id)
+SELECT $1::uuid, m.id FROM im.messages AS m
+WHERE m.id = ANY($2::uuid[])
+ORDER BY m.id
+`
+
+type InsertContentTakedownsParams struct {
+	MeasureID uuid.UUID
+	Ids       []uuid.UUID
+}
+
+func (q *Queries) InsertContentTakedowns(ctx context.Context, arg InsertContentTakedownsParams) error {
+	_, err := q.db.Exec(ctx, insertContentTakedowns, arg.MeasureID, arg.Ids)
+	return err
+}
+
 const lockMessagesForTakedown = `-- name: LockMessagesForTakedown :many
 SELECT m.id, m.conversation_id, c.buyer_id, c.store_id, m.seq, m.sender_kind FROM im.messages AS m
 JOIN im.conversations AS c ON c.id = m.conversation_id

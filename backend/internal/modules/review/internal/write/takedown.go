@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
 type TakedownContentError struct{ ID uuid.UUID }
@@ -39,6 +42,13 @@ func (s *Service) TakedownCreated(ctx context.Context, e seller.MeasureCreated) 
 			return &TakedownContentError{ID: r.ID}
 		}
 	}
+	err = s.q(ctx).InsertContentTakedowns(ctx, store.InsertContentTakedownsParams{MeasureID: e.MeasureID, Ids: ids})
+	if db.ViolatesUniqueOn(err, "content_takedowns") {
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "content already has an active takedown").WithReason(apperr.ReasonContentTakedownActive)
+	}
+	if err != nil {
+		return fmt.Errorf("review：記下回覆下架：%w", err)
+	}
 	return nil
 }
 
@@ -49,6 +59,9 @@ func (s *Service) TakedownRevoked(ctx context.Context, e seller.MeasureRevoked) 
 	}
 	if _, err := s.q(ctx).LockReviewsForTakedown(ctx, ids); err != nil {
 		return fmt.Errorf("review：鎖定被撤銷下架回覆的評價：%w", err)
+	}
+	if err := s.q(ctx).DeleteContentTakedowns(ctx, e.MeasureID); err != nil {
+		return fmt.Errorf("review：解除回覆下架：%w", err)
 	}
 	return nil
 }

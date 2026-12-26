@@ -8,7 +8,7 @@
 
 ## 擁有的資料
 
-schema `catalog`，表與欄位以 `db/schema.sql` 為準。讀取模型：無。依賴擴充 `pg_trgm`（平台安裝）。
+schema `catalog`（`db/schema.sql`）。讀取模型：無。依賴擴充 `pg_trgm`（平台安裝）。含下架與待審狀態。
 
 ## 發布的讀取介面
 

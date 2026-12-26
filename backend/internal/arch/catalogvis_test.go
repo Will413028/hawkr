@@ -44,8 +44,8 @@ func TestCatalogVisibilityLintRejectsUnlistedProductQuery(t *testing.T) {
 		"JOIN 商品表":   "-- name: HashtagsOf :many\nSELECT h.name FROM catalog.product_hashtags h JOIN catalog.products p ON p.id = h.product_id;",
 		"大寫與引號識別字":   "-- name: Quoted :many\nSELECT 1 FROM \"catalog\".\"PRODUCTS\" p;",
 		"沒登記卻帶標準條件":  "-- name: NewBuyerList :many\nSELECT p.id FROM catalog.products p WHERE " + visible("p") + ";",
-		"沒登記又直接讀措施":  "-- name: Takedown :many\nSELECT 1 FROM seller.pub_content_takedowns() t;",
-		"沒登記又直接讀待審":  "-- name: OpenReviews :many\nSELECT 1 FROM seller.pub_open_match_reviews() r;",
+		"沒登記又直接讀措施":  "-- name: Takedown :many\nSELECT 1 FROM catalog.content_takedowns t;",
+		"沒登記又直接讀待審":  "-- name: OpenReviews :many\nSELECT 1 FROM catalog.pending_match_reviews r;",
 	} {
 		if got := CheckCatalogVisibility("q.sql", q, allowed, buyer); len(got) == 0 {
 			t.Errorf("%s：預期被擋下", name)
@@ -88,8 +88,8 @@ func TestCatalogBuyerQueriesMustCarryTheCanonicalPredicate(t *testing.T) {
 		{"只有狀態與刪除", visibleOnly, "SELECT p.id FROM catalog.products p WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL;", true},
 		{"版本錯：單筆頁用了 ACTIVE 版本", viewableOnly, "SELECT p.id FROM catalog.products p WHERE " + visible("p") + ";", true},
 		{"版本錯：列表用了含 ARCHIVED 版本", visibleOnly, "SELECT p.id FROM catalog.products p WHERE " + viewable("p") + ";", true},
-		{"條件少了曝光", visibleOnly, "SELECT p.id FROM catalog.products p WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id);", true},
-		{"條件少了待審比對", visibleOnly, "SELECT p.id FROM catalog.products p WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id);", true},
+		{"條件少了曝光", visibleOnly, "SELECT p.id FROM catalog.products p WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM catalog.content_takedowns t WHERE t.product_id = p.id);", true},
+		{"條件少了待審比對", visibleOnly, "SELECT p.id FROM catalog.products p WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM catalog.content_takedowns t WHERE t.product_id = p.id);", true},
 		{"條件綁在別的別名上", visibleOnly, "SELECT p.id FROM catalog.products p WHERE " + visible("q") + ";", true},
 		{"條件被 OR 繞過", visibleOnly, "SELECT p.id FROM catalog.products p WHERE p.id = sqlc.arg(id)::uuid OR " + visible("p") + ";", true},
 		{"條件前有 OR 讓 AND 的優先權繞過", visibleOnly, "SELECT p.id FROM catalog.products p WHERE p.id = sqlc.arg(id)::uuid OR p.title = 'x' AND " + visible("p") + ";", true},

@@ -107,8 +107,8 @@ func (q *Queries) RestoreHide(ctx context.Context, arg RestoreHideParams) (Revie
 }
 
 const takenDownReplyIDs = `-- name: TakenDownReplyIDs :many
-SELECT td.content_id::uuid AS review_id FROM seller.pub_content_takedowns() AS td
-WHERE td.content_kind = 'REVIEW_REPLY' AND td.content_id = ANY($1::uuid[])
+SELECT review_id FROM review.content_takedowns
+WHERE review_id = ANY($1::uuid[])
 `
 
 func (q *Queries) TakenDownReplyIDs(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {

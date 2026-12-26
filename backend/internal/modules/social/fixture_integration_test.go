@@ -353,9 +353,6 @@ func setup(t *testing.T) *fixture {
 	socialPorts.Products = f.products
 	socialPorts.MatchCandidates = f.contentmatch
 	socialPorts.AssessRepost = f.sellerMod.AssessRepostInTx
-	socialPorts.HasOpenMatchReview = func(ctx context.Context, postID uuid.UUID) (bool, error) {
-		return f.sellerMod.HasOpenMatchReview(ctx, seller.ContentRef{Kind: seller.ContentPost, ID: postID})
-	}
 	socialPorts.StoreAccount = func(ctx context.Context, storeID int64) (int64, error) {
 		st, err := f.sellerMod.Store(ctx, storeID)
 		return st.AccountID, err

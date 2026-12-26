@@ -106,3 +106,10 @@ CREATE TABLE im.evidence_snapshots (
 );
 
 CREATE INDEX evidence_snapshots_author ON im.evidence_snapshots (author_kind, author_id);
+
+CREATE TABLE im.content_takedowns (
+    measure_id UUID NOT NULL,
+    message_id UUID NOT NULL REFERENCES im.messages (id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX content_takedowns_measure_message ON im.content_takedowns (measure_id, message_id);
+CREATE UNIQUE INDEX content_takedowns_message ON im.content_takedowns (message_id);

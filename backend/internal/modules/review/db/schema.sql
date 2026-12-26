@@ -109,3 +109,10 @@ CREATE TABLE review.evidence_snapshots (
 );
 
 CREATE INDEX evidence_snapshots_author ON review.evidence_snapshots (author_kind, author_id);
+
+CREATE TABLE review.content_takedowns (
+    measure_id UUID NOT NULL,
+    review_id UUID NOT NULL REFERENCES review.reviews (id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX content_takedowns_measure_review ON review.content_takedowns (measure_id, review_id);
+CREATE UNIQUE INDEX content_takedowns_review ON review.content_takedowns (review_id);

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-const hiddenExpr = "(h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden"
+const hiddenExpr = "(h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden"
 
 func queryCode(t *testing.T, path string) string {
 	t.Helper()
@@ -34,9 +34,9 @@ func TestEveryHiddenColumnUsesTheCanonicalExpression(t *testing.T) {
 		code := queryCode(t, f)
 		hiddenCols += strings.Count(code, "AS hidden")
 		canonical += strings.Count(code, hiddenExpr)
-		takedownRefs += strings.Count(code, "pub_content_takedowns()")
+		takedownRefs += strings.Count(code, "FROM im.content_takedowns AS ")
 	}
 	if hiddenCols == 0 || hiddenCols != canonical || takedownRefs != canonical {
-		t.Fatalf("hidden 欄位 %d、標準運算式 %d、pub_content_takedowns 出現 %d：每個 hidden 都要用標準運算式，且不得另有寫法", hiddenCols, canonical, takedownRefs)
+		t.Fatalf("hidden 欄位 %d、標準運算式 %d、im.content_takedowns 出現 %d：每個 hidden 都要用標準運算式，且不得另有寫法", hiddenCols, canonical, takedownRefs)
 	}
 }

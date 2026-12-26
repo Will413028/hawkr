@@ -1,16 +1,6 @@
 
 CREATE SCHEMA seller;
 
-CREATE TABLE seller.pub_open_match_review (
-    review_id UUID NOT NULL,
-    content_kind TEXT NOT NULL,
-    content_id UUID NOT NULL
-);
-
-CREATE FUNCTION seller.pub_open_match_reviews() RETURNS SETOF seller.pub_open_match_review
-LANGUAGE sql STABLE
-AS $$ SELECT * FROM seller.pub_open_match_review $$;
-
 CREATE TABLE seller.pub_exposable_store (
     store_id BIGINT NOT NULL
 );
@@ -41,20 +31,6 @@ CREATE TABLE seller.pub_review_item (
 CREATE FUNCTION seller.pub_review_items(at TIMESTAMPTZ) RETURNS SETOF seller.pub_review_item
 LANGUAGE sql STABLE
 AS $$ SELECT * FROM seller.pub_review_item $$;
-
-CREATE TABLE seller.pub_content_takedown (
-    measure_id UUID NOT NULL,
-    content_kind TEXT NOT NULL,
-    content_id UUID NOT NULL
-);
-
-CREATE FUNCTION seller.pub_content_takedowns() RETURNS SETOF seller.pub_content_takedown
-LANGUAGE sql STABLE
-AS $$ SELECT * FROM seller.pub_content_takedown $$;
-
-CREATE FUNCTION seller.pub_lock_content_takedowns(p_measure_id UUID) RETURNS SETOF seller.pub_content_takedown
-LANGUAGE sql VOLATILE
-AS $$ SELECT * FROM seller.pub_content_takedown $$;
 
 CREATE TABLE seller.pub_retired_store (
     store_id BIGINT NOT NULL

@@ -46,9 +46,8 @@ type Report struct {
 
 	AuthorsAdded int
 
-	TakedownsAdded, TakedownsRemoved int
-	Drifted                          int
-	Drifts                           []Drift
+	Drifted int
+	Drifts  []Drift
 }
 
 const (
@@ -274,9 +273,6 @@ func (s *Service) RecountAll(ctx context.Context) (Report, error) {
 	if err := s.syncInactiveAuthors(ctx, &rep); err != nil {
 		return rep, err
 	}
-	if err := s.syncTakedowns(ctx, &rep); err != nil {
-		return rep, err
-	}
 	if err := s.reevaluateAll(ctx, &rep); err != nil {
 		return rep, err
 	}
@@ -416,7 +412,7 @@ func (s *Service) Reconcile(ctx context.Context) (Report, error) {
 		return rep, err
 	}
 	if rep.Drifted > 0 {
-		s.d.Logger.WarnContext(ctx, "social 計數對帳發現漂移並已覆寫", "drifted", rep.Drifted, "flags_fixed", rep.FlagsFixed, "authors_added", rep.AuthorsAdded, "takedowns_added", rep.TakedownsAdded, "takedowns_removed", rep.TakedownsRemoved, "examples", rep.Drifts)
+		s.d.Logger.WarnContext(ctx, "social 計數對帳發現漂移並已覆寫", "drifted", rep.Drifted, "flags_fixed", rep.FlagsFixed, "authors_added", rep.AuthorsAdded, "examples", rep.Drifts)
 	}
 	return rep, nil
 }

@@ -9,7 +9,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/schedule"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
 type TakedownContentError struct {
@@ -52,43 +54,22 @@ func splitContents(cs []Content) (contentSet, error) {
 
 func (c contentSet) empty() bool { return len(c.posts)+len(c.comments)+len(c.entries) == 0 }
 
-func (s *Service) ApplyTakedowns(ctx context.Context, measureID uuid.UUID, storeID int64, at time.Time, contents []Content) error {
-	return s.applyTakedowns(ctx, measureID, at, contents, func(ctx context.Context, set contentSet) (contentSet, error) {
-		return s.checkTakedownOwnership(ctx, storeID, set)
-	}, nil, func(ctx context.Context, q *store.Queries, p store.InsertTakedownsParams) (inserted, error) {
-		rows, err := q.InsertTakedowns(ctx, p)
-		return insertedOf(rows, func(r store.InsertTakedownsRow) *uuid.UUID { return r.PostID }), err
-	})
-}
-
-func (s *Service) ApplyMissingTakedowns(ctx context.Context, measureID uuid.UUID, at time.Time, contents []Content) error {
-	return s.applyTakedowns(ctx, measureID, at, contents, nil, func(ctx context.Context, q *store.Queries) error {
-		if _, err := q.LockActiveTakedownsOfMeasure(ctx, measureID); err != nil {
-			return fmt.Errorf("social：鎖定措施 %s 生效中的內容下架：%w", measureID, err)
-		}
-		return nil
-	}, func(ctx context.Context, q *store.Queries, p store.InsertTakedownsParams) (inserted, error) {
-		rows, err := q.InsertActiveTakedowns(ctx, store.InsertActiveTakedownsParams(p))
-		return insertedOf(rows, func(r store.InsertActiveTakedownsRow) *uuid.UUID { return r.PostID }), err
-	})
-}
-
-type inserted struct {
-	n     int
-	posts []uuid.UUID
-}
-
-func insertedOf[R any](rows []R, post func(R) *uuid.UUID) inserted {
-	out := inserted{n: len(rows)}
-	for _, r := range rows {
-		if id := post(r); id != nil {
-			out.posts = append(out.posts, *id)
-		}
+func (s *Service) OpenMatchReview(ctx context.Context, postID, reviewID uuid.UUID) error {
+	q := store.New(s.d.DB.Conn(ctx))
+	if err := q.InsertPendingMatchReview(ctx, store.InsertPendingMatchReviewParams{PostID: postID, ReviewID: reviewID}); err != nil {
+		return fmt.Errorf("social：記下重刊比對待審 %s：%w", postID, err)
 	}
-	return out
+	return nil
 }
 
-func (s *Service) applyTakedowns(ctx context.Context, measureID uuid.UUID, at time.Time, contents []Content, check func(context.Context, contentSet) (contentSet, error), before func(context.Context, *store.Queries) error, insert func(context.Context, *store.Queries, store.InsertTakedownsParams) (inserted, error)) error {
+func (s *Service) CloseMatchReview(ctx context.Context, reviewID uuid.UUID) error {
+	if err := store.New(s.d.DB.Conn(ctx)).DeletePendingMatchReview(ctx, reviewID); err != nil {
+		return fmt.Errorf("social：解除重刊比對待審 %s：%w", reviewID, err)
+	}
+	return nil
+}
+
+func (s *Service) ApplyTakedowns(ctx context.Context, measureID uuid.UUID, storeID int64, at time.Time, contents []Content) error {
 	set, err := splitContents(contents)
 	if err != nil {
 		return err
@@ -99,11 +80,6 @@ func (s *Service) applyTakedowns(ctx context.Context, measureID uuid.UUID, at ti
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		set := set
 		q := store.New(s.d.DB.Conn(ctx))
-		if before != nil {
-			if err := before(ctx, q); err != nil {
-				return err
-			}
-		}
 		if len(set.posts) > 0 {
 			if _, err := q.LockPostsByID(ctx, set.posts); err != nil {
 				return fmt.Errorf("social：鎖定被下架的貼文：%w", err)
@@ -112,26 +88,29 @@ func (s *Service) applyTakedowns(ctx context.Context, measureID uuid.UUID, at ti
 		if err := s.lockContent(ctx, set); err != nil {
 			return err
 		}
-		if check != nil {
-			live, err := check(ctx, set)
-			if err != nil {
-				return err
-			}
-			set = live
-			if set.empty() {
-				return nil
-			}
+		set, err := s.checkTakedownOwnership(ctx, storeID, set)
+		if err != nil {
+			return err
 		}
-		rows, err := insert(ctx, q, store.InsertTakedownsParams{
+		if set.empty() {
+			return nil
+		}
+		returned, err := q.InsertTakedowns(ctx, store.InsertTakedownsParams{
 			MeasureID: measureID, PostIds: set.posts, CommentIds: set.comments, ForumEntryIds: set.entries,
 		})
+		if db.ViolatesUniqueOn(err, "content_takedowns") {
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "content already has an active takedown").WithReason(apperr.ReasonContentTakedownActive)
+		}
 		if err != nil {
 			return fmt.Errorf("social：記下內容下架 %s：%w", measureID, err)
 		}
-		if rows.n == 0 {
-			return nil
+		var posts []uuid.UUID
+		for _, r := range returned {
+			if r.PostID != nil {
+				posts = append(posts, *r.PostID)
+			}
 		}
-		if _, err := s.d.Cancel.FromLockedPosts(ctx, rows.posts, model.CancelTakenDown, at, schedule.BumpVersion); err != nil {
+		if _, err := s.d.Cancel.FromLockedPosts(ctx, posts, model.CancelTakenDown, at, schedule.BumpVersion); err != nil {
 			return err
 		}
 		return s.afterTakedownChange(ctx, set)
@@ -244,73 +223,6 @@ func (s *Service) afterTakedownChange(ctx context.Context, set contentSet) error
 		if err := s.d.Cache.BustStore(ctx, id); err != nil {
 			return err
 		}
-	}
-	return nil
-}
-
-func (s *Service) syncTakedowns(ctx context.Context, rep *Report) error {
-	q := store.New(s.d.DB.Conn(ctx))
-	missing, err := q.MissingTakedowns(ctx)
-	if err != nil {
-		return fmt.Errorf("social：核對內容下架（缺）：%w", err)
-	}
-	byMeasure := map[uuid.UUID][]Content{}
-	var order []uuid.UUID
-	for _, m := range missing {
-		if _, ok := byMeasure[m.MeasureID]; !ok {
-			order = append(order, m.MeasureID)
-		}
-		byMeasure[m.MeasureID] = append(byMeasure[m.MeasureID], Content{Kind: contentkind.Kind(m.ContentKind), ID: m.ContentID})
-	}
-	for _, id := range order {
-		if err := s.ApplyMissingTakedowns(ctx, id, s.d.Now().UTC(), byMeasure[id]); err != nil {
-			return err
-		}
-		rep.TakedownsAdded += len(byMeasure[id])
-		rep.Drifted += len(byMeasure[id])
-	}
-
-	extra, err := q.ExtraTakedowns(ctx)
-	if err != nil {
-		return fmt.Errorf("social：核對內容下架（多）：%w", err)
-	}
-	removals := map[uuid.UUID]contentSet{}
-	order = order[:0]
-	for _, e := range extra {
-		set, ok := removals[e.MeasureID]
-		if !ok {
-			order = append(order, e.MeasureID)
-		}
-		switch {
-		case e.PostID != nil:
-			set.posts = append(set.posts, *e.PostID)
-		case e.CommentID != nil:
-			set.comments = append(set.comments, *e.CommentID)
-		case e.ForumEntryID != nil:
-			set.entries = append(set.entries, *e.ForumEntryID)
-		}
-		removals[e.MeasureID] = set
-	}
-	for _, id := range order {
-		set := removals[id]
-		set.posts, set.comments, set.entries = Sorted(set.posts), Sorted(set.comments), Sorted(set.entries)
-		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-			if err := s.lockContent(ctx, set); err != nil {
-				return err
-			}
-			if _, err := store.New(s.d.DB.Conn(ctx)).DeleteTakedownContents(ctx, store.DeleteTakedownContentsParams{
-				MeasureID: id, PostIds: set.posts, CommentIds: set.comments, ForumEntryIds: set.entries,
-			}); err != nil {
-				return fmt.Errorf("social：刪除多出來的內容下架 %s：%w", id, err)
-			}
-			return s.afterTakedownChange(ctx, set)
-		})
-		if err != nil {
-			return err
-		}
-		n := len(set.posts) + len(set.comments) + len(set.entries)
-		rep.TakedownsRemoved += n
-		rep.Drifted += n
 	}
 	return nil
 }

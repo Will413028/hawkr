@@ -629,7 +629,6 @@ CREATE INDEX measures_source_authority_order ON seller.measures (source_authorit
 CREATE UNIQUE INDEX measures_id_status ON seller.measures (id, status);
 CREATE UNIQUE INDEX measures_linked_source ON seller.measures (derived_from_measure_id, account_id) WHERE derivation = 'LINKED_ACCOUNT' AND status = 'ENFORCED';
 CREATE INDEX measures_review ON seller.measures (review_by) WHERE status = 'ENFORCED' AND basis = 'RISK';
-CREATE INDEX measures_active_takedown ON seller.measures (id) WHERE status = 'ENFORCED' AND kind = 'CONTENT_TAKEDOWN';
 
 CREATE TABLE seller.measure_findings (
     measure_id   UUID NOT NULL REFERENCES seller.measures (id),

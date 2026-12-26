@@ -589,8 +589,8 @@
       "id": "b4-5g1c3-intermediate-release-skips-reopen",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/measure/revoke.go",
-      "old": "if err := q.ReopenMatchReviewsByIDs(ctx, store.ReopenMatchReviewsByIDsParams{Ids: lockedReviewIDs, OpenedAt: now, DueAt: dueAt}); err != nil {",
-      "new": "_ = dueAt\n\t\t\t\t\tif false {",
+      "old": "\tif len(plan.reopenReviewIDs) > 0 {\n",
+      "new": "\tif len(plan.reopenReviewIDs) > 0 && false {\n",
       "test": "internal/modules/seller ^TestRevokeAndReleaseIntermediateMeasuresReopenConfirmedReviewsWithoutDuplicateFinding$",
       "why": "撤銷中間內容下架時必須重開仍生效的衍生措施待審。"
     },
@@ -620,15 +620,6 @@
       "new": "for _, request := range requests {\n\t\t\t\t\t_ = request\n\t\t\t\t\tif false {\n\t\t\t\t\t\treturn apperr.ForUser(apperr.KindFailedPrecondition, text.ActionUnavailableAppealPending())\n\t\t\t\t\t}\n\t\t\t\t}",
       "test": "internal/modules/seller ^TestMatchReviewAppealRootRevokeAndOverdueOpenState$",
       "why": "措施有待決申覆時不得判定內容比對待審。"
-    },
-    {
-      "id": "b4-5g1c4a-pub-open-match-reviews-empty",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/seller/db/migrations/20261207120001_b4_5g1c_4a_objects.sql",
-      "old": "WHERE r.status = 'OPEN';",
-      "new": "WHERE r.status <> 'OPEN';",
-      "test": "internal/modules/seller ^TestPubOpenMatchReviewsExcludesClosedStatusesAndReleaseEmitsEvent$",
-      "why": "公開函式必須只發布 OPEN 待審項目。"
     },
     {
       "id": "b4-5g1c4a-assess-skips-open-review-dedup",
@@ -688,7 +679,7 @@
       "id": "b4-5g1c4b-predicate-drops-open-review",
       "stack": "go",
       "file": "backend/internal/arch/catalogvis.go",
-      "old": " +\n\t\t\" AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = \" + alias + \".id)\"",
+      "old": " +\n\t\t\" AND NOT EXISTS (SELECT 1 FROM catalog.pending_match_reviews r WHERE r.product_id = \" + alias + \".id)\"",
       "new": "",
       "test": "internal/arch ^TestCatalogBuyerQueriesMustCarryTheCanonicalPredicate$",
       "why": "標準可見性條件必須含 OPEN 比對待審的排除。"
@@ -697,7 +688,7 @@
       "id": "b4-5g1c4b-deduct-ignores-open-review",
       "stack": "go-integration",
       "file": "backend/internal/modules/catalog/internal/store/stock.sql.go",
-      "old": " AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)",
+      "old": " AND NOT EXISTS (SELECT 1 FROM catalog.pending_match_reviews r WHERE r.product_id = p.id)",
       "new": "",
       "test": "internal/app ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesProduct$",
       "why": "OPEN 待審中的商品不能被扣庫存（買家面可見性閘門）。"

@@ -42,7 +42,6 @@ type ports struct {
 	ContentMatch            contentMatcher
 	MeasureLinkedAccountIDs measureLinkedAccountIDs
 	Jobs                    jobs.Enqueuer
-	HasOpenMatchReview      func(context.Context, uuid.UUID) (bool, error)
 	MatchCandidates         screen.CandidateSource
 	AssessRepost            func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
 	StoreAccount            func(context.Context, int64) (int64, error)
@@ -66,9 +65,6 @@ func portsOf(d Deps) ports {
 		Media:   d.Media, Fingerprints: d.Media, ContentMatch: d.ContentMatch, MatchCandidates: d.ContentMatch,
 		Jobs: d.Jobs, Buyers: d.Buyers, Products: catalogProducts{d.Catalog}, Stores: d.Sellers, StoreBlocks: d.Sellers,
 		MeasureLinkedAccountIDs: d.Sellers.MeasureLinkedAccountIDs, AssessRepost: d.Sellers.AssessRepostInTx,
-		HasOpenMatchReview: func(ctx context.Context, postID uuid.UUID) (bool, error) {
-			return d.Sellers.HasOpenMatchReview(ctx, seller.ContentRef{Kind: seller.ContentPost, ID: postID})
-		},
 		StoreAccount: func(ctx context.Context, storeID int64) (int64, error) {
 			st, err := d.Sellers.Store(ctx, storeID)
 			return st.AccountID, err

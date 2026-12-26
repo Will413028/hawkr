@@ -35,14 +35,14 @@ WHERE r.id = sqlc.arg(id)
   AND r.store_id = sqlc.arg(store_id)
   AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
-  AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'REVIEW_REPLY' AND td.content_id = r.id)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS td WHERE td.review_id = r.id)
 RETURNING r.*;
 
 -- name: GetReviewForDiagnosis :one
 SELECT r.*,
   EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL) AS hidden,
   EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id) AS author_inactive,
-  EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'REVIEW_REPLY' AND td.content_id = r.id) AS reply_taken_down
+  EXISTS (SELECT 1 FROM review.content_takedowns AS td WHERE td.review_id = r.id) AS reply_taken_down
 FROM review.reviews AS r
 WHERE r.id = sqlc.arg(id);
 

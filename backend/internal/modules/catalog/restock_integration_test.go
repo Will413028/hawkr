@@ -598,12 +598,18 @@ func TestRestockDoesNotNotifyProductUnderTakedown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sellers.CreateMeasure(f.ct, seller.CreateMeasureInput{
+	measure, err := sellers.CreateMeasure(f.ct, seller.CreateMeasureInput{
 		AdminID: 7, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "商品下架", Note: "內部紀錄",
 		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Counterfeit, Severity: seller.SeverityLow}},
 		Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{{
 			ContentRef: seller.ContentRef{Kind: contentkind.Product, ID: p.ID},
 		}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.d.InTx(f.ct, func(ctx context.Context) error {
+		return f.m.product.ApplyTakedown(ctx, measure.Measure.ID, []uuid.UUID{p.ID})
 	}); err != nil {
 		t.Fatal(err)
 	}

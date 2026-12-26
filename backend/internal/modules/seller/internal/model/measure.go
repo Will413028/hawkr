@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"time"
@@ -1176,6 +1177,18 @@ type MatchReviewOpened struct {
 	Content           ContentRef
 	MeasureID         *uuid.UUID
 	EvidenceSnapshots map[ContentRef]EvidenceSnapshotRef
+	Reopened          bool
+}
+
+func CompareContentNotice(a, b ContentRef) int {
+	return cmp.Or(cmp.Compare(contentNoticeRank(a.Kind), contentNoticeRank(b.Kind)), a.ID.Compare(b.ID))
+}
+
+func contentNoticeRank(kind ContentKind) int {
+	if kind == ContentProduct {
+		return 0
+	}
+	return 1
 }
 
 type MatchReviewClosed struct {

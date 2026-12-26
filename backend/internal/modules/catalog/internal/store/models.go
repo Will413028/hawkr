@@ -40,6 +40,11 @@ type CatalogCategory struct {
 	Position          int32
 }
 
+type CatalogContentTakedown struct {
+	MeasureID uuid.UUID
+	ProductID uuid.UUID
+}
+
 type CatalogEvidenceSnapshot struct {
 	ID             uuid.UUID
 	CaptureID      uuid.UUID
@@ -52,6 +57,11 @@ type CatalogEvidenceSnapshot struct {
 	Content        []byte
 	ContentSha256  []byte
 	CreatedAt      time.Time
+}
+
+type CatalogPendingMatchReview struct {
+	ProductID uuid.UUID
+	ReviewID  uuid.UUID
 }
 
 type CatalogProduct struct {
@@ -190,20 +200,8 @@ type CatalogStockOperation struct {
 	CreatedAt         time.Time
 }
 
-type SellerPubContentTakedown struct {
-	MeasureID   uuid.UUID
-	ContentKind string
-	ContentID   uuid.UUID
-}
-
 type SellerPubExposableStore struct {
 	StoreID int64
-}
-
-type SellerPubOpenMatchReview struct {
-	ReviewID    uuid.UUID
-	ContentKind string
-	ContentID   uuid.UUID
 }
 
 type SellerPubRetiredStore struct {

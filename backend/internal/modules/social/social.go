@@ -246,7 +246,7 @@ func newModule(d ports) *Module {
 	return &Module{
 		post: post.New(post.Deps{
 			DB: d.DB, Media: d.Media, Jobs: d.Jobs, Events: d.Events, Products: d.Products, Cache: cache, Cancel: cancel, Stores: d.Stores,
-			HasOpenReview: d.HasOpenMatchReview, Screen: sc.Enqueue, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+			Screen: sc.Enqueue, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 		}),
 		screen:   sc,
 		cache:    cache,
@@ -669,8 +669,13 @@ func (m *Module) OnMatchReviewOpened(ctx context.Context, e seller.MatchReviewOp
 	if e.Content.Kind != seller.ContentPost {
 		return nil
 	}
-	if err := m.evidence.OnMatchReviewOpened(ctx, e); err != nil {
+	if err := m.stats.OpenMatchReview(ctx, e.Content.ID, e.ReviewID); err != nil {
 		return err
+	}
+	if !e.Reopened {
+		if err := m.evidence.OnMatchReviewOpened(ctx, e); err != nil {
+			return err
+		}
 	}
 	return m.cache.BustPost(ctx, e.Content.ID, e.StoreID)
 }
@@ -678,6 +683,9 @@ func (m *Module) OnMatchReviewOpened(ctx context.Context, e seller.MatchReviewOp
 func (m *Module) OnMatchReviewClosed(ctx context.Context, e seller.MatchReviewClosed) error {
 	if e.Content.Kind != seller.ContentPost {
 		return nil
+	}
+	if err := m.stats.CloseMatchReview(ctx, e.ReviewID); err != nil {
+		return err
 	}
 	if err := m.cache.BustPost(ctx, e.Content.ID, e.StoreID); err != nil {
 		return err

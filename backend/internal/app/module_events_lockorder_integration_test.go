@@ -296,7 +296,8 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		lowHash[2+i/8] ^= 1 << (i % 8)
 	}
 	pendingProduct := screenRepost(lowHash)
-	if open, err := sellers.HasOpenMatchReview(ctx, seller.ContentRef{Kind: seller.ContentProduct, ID: pendingProduct}); err != nil || !open {
+	var open bool
+	if err := d.Pool().QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM catalog.pending_match_reviews WHERE product_id = $1)", pendingProduct).Scan(&open); err != nil || !open {
 		t.Fatalf("catalog screen low confidence review = %v, %v", open, err)
 	}
 	campaign, err := couponModule.CreateCampaign(ctx, coupon.CreateCampaignInput{
