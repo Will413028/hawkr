@@ -279,15 +279,15 @@
     - （改）店家退場從「一個交易最多 100 家店」改成一店一交易（`purge.go:91`）：退場會作廢待審、再逐店發 `StoreRetired`，而 `moderation` 已在那個事件裡刪改自己的列，同批第二家店才第一次鎖 `catalog` 或 `social` 就會倒退。
     - （刪）三個 `seller.pub_*`；port `HasActiveMeasure`、`HasOpenMatchReview`；`social` 每日與 `seller` 核對的 `syncTakedowns`。核對存在的條件是「social 那份是複本」，成為唯一一份之後條件不成立。
     - 驗收：四個擁有者各有下架、撤銷、重複下架被拒的 integration 測試；待審中的商品與貼文不公開、放行後恢復；撤銷處分而重新打開待審後內容仍不公開；兩家各有貼文與商品待審的店同一輪退場，鎖追蹤器無倒退；`rg -n "pub_content_takedowns|pub_lock_content_takedowns|pub_open_match_reviews" backend/internal -g '!**/migrations/**'` 為零。mutation：拿掉每個擁有者讀取時的下架條件。
-  - [ ] **11-2. `seller` 留下的程式不再碰處分表**（牽動 seller；被擋於 11-1）
+  - [x] **11-2. `seller` 留下的程式不再碰處分表**（牽動 seller；被擋於 11-1）
     - 範圍：（改）限制改成由呼叫者給完整內容的寫入方法（帳號、種類、來源、起訖、是否影響身分比對、原因），`WriteMeasureRestriction` 不再從 `measures` 查；`restrictions` 的三個 `legacy_*` 欄位改成一般的原因欄位或刪除（依實際讀者決定，寫進沿用盤點）。關閉原因的外鍵改成來源識別碼；重開條件只看關閉原因自己有沒有全部解除。終止生效的定期 job、結束預告終止、作廢待審比對、延長證據保留、申覆中的保留都移到 `measure`，由 `StoreClosed`、`StoreRetired`、`StoreOpened` 的具名訂閱觸發，以 `PublishRequired` 發布（它現在只收一個訂閱名稱，`StoreOpened` 已指名 `shipping`，擴充成可指名多個）；`StoreOpened` 是因為申覆待處理時開新店，要在同一個交易替新店補保留（`onboarding.go:117`）。
     - （改）處分交易改成上面的鎖順序，`LockMeasuresForRevoke` 移到內容之後；連帶撤銷先算出整批，再逐模組套用一次。同一次把 `contentmatch` 在鎖順序移到 `seller` 之後、`catalog` 之前（依賴表沒有模組宣告依賴它，可以單獨移），處分直接呼叫它，刪除 `internal/app/contentmatch.go` 的三個訂閱並清空 `ClosureSubscriptionExceptions`；只改交易順序不移排序，鎖追蹤器會失敗。（修）`ResolveMatchReview` 先取 `payment.LockStoreClosures`。
     - 驗收：`seller/internal/{suspension,closing,retain,purge,stint,kyc,onboarding,profile}` 用到的 query 都不含要搬的 28 張表（一次性檢查腳本放附件）；並行測試：同時撤銷來源與建立衍生處分、同時放行比對與登記撥付、關店與撤銷終止、撤銷來源與重刊者的店退場，皆無死結且結果一致；放行比對的鎖測試在舊寫法要失敗。連帶撤銷一個商品下架與一個衍生貼文下架時鎖追蹤器無倒退（舊寫法應該失敗，先紅後綠）；申覆待處理時開新店，新店有保留。mutation：拿掉重讀、拿掉 `payment` 的鎖。
   - [ ] **11-3. 重刊比對的工作搬到決定者**（牽動 catalog、social、moderation；被擋於 11-1）
-    - 範圍：（改）`catalog`、`social` 在內容寫入時發一般事件，`moderation` 以具名訂閱只做入列；比對工作由 `moderation` 擁有，往下呼叫：交易外請 `catalog`／`social` 比對並回傳命中；開交易、鎖店家、重讀來源處分；來源仍有效才請擁有者凍結證據並建立待審或下架。命中帶著比對時的內容版本，擁有者凍結時版本不同就放棄，由新版本自己的工作重比。放行、作廢待審、撤銷處分後的重新比對都由 `moderation` 入列。（刪）port `AssessRepost` 與兩個內容模組各自的比對工作。
+    - 範圍：（改）`catalog`、`social` 在內容寫入時發一般事件，`moderation` 以具名訂閱只做入列；比對工作由 `moderation` 擁有，往下呼叫：交易外請 `catalog`／`social` 比對並回傳命中；開交易、鎖店家、請擁有者凍結證據並建立待審或下架；來源處分已失效就整個回滾（11-4 之後改成先重讀來源再凍結，見下）。命中帶著比對時的內容識別（商品是標題與圖片集合，貼文是內文與圖片），擁有者凍結時識別不同就放棄，由新內容自己的工作重比。不用版本欄：只改價格或標籤也會讓版本加一，卻不會排新的比對，舊命中會永久遺失（2026-12-27 盤點，讀程式）。發事件、略過重比、凍結核對共用同一個識別函式。放行、作廢待審、撤銷處分後的重新比對都由 `moderation` 入列。（刪）port `AssessRepost` 與兩個內容模組各自的比對工作。
     - 不採「內容模組發 `RepostDetected`、訂閱者以錯誤回報來源已失效」：那是帶回傳值的指令，違反 `backend/AGENTS.md` 規則 4 與 ADR 2026-12-23；決定者往下呼叫就不需要回傳錯誤、也不必先凍結再回滾。
     - 11-4 之前 `moderation` 先呼叫 `seller.AssessRepostInTx`（依賴表已允許），過渡期維持現在的「先凍結、來源失效就整個交易回滾」，因為證據是那個方法的輸入；11-4 搬移後改成先重讀來源再凍結；所以本步可以單獨推 `dev` 並跑 integration；`moderation` 依賴表加 `catalog`、`contentmatch` 仍是 platform。
-    - 驗收：低信心開一筆待審、高信心直接下架、來源已撤銷時不留快照也不留待審；沒有訂閱時寫入內容失敗而不是默默略過；比對後、凍結前內容改版時，不會拿舊版的命中下架新版。mutation：拿掉交易內對來源的重讀。
+    - 驗收：低信心開一筆待審、高信心直接下架、來源已撤銷時不留快照也不留待審；沒有訂閱時寫入內容失敗而不是默默略過；比對後、凍結前改了標題、內文或圖片時，不會拿舊命中處理新內容；只改價格時仍照常處理。mutation：拿掉交易內對來源的重讀。
   - [ ] **11-4. 治理與處分整塊搬進 `moderation`**（牽動 moderation、seller、catalog、social、im、review、notification、reviewqueue；超過 5 個模組但不能再拆：28 張表以外鍵成環，拆開會讓 `seller` 與 `moderation` 互相 import，編譯不過；被擋於 11-2、11-3）
     - 範圍：（改）`governance`、`measure` 兩個套件與 28 張表搬到 `moderation`，行為不變。和既有 `moderation.cases`、`reports` 撞名的先叫 `store_cases`、`store_reports`，11-8 合併時消失。`finding_moderation_reports` 補真的外鍵。`moderation` 依賴表加 `identity`、`payment`、`media`；處分改成直接呼叫擁有者的 `ApplyTakedowns`、`ReleaseTakedowns`，回傳證據參照，取代「訂閱者改寫事件裡的 map」。`RecordMissingEvidence` 改成 `catalog` 保存證據的方法回傳缺少的商品，由 `moderation` 自己記。
     - （改）`seller` 對外提供的方法（派工前先用 `rg` 對照每個呼叫點補齊，少一個就停下回報）：
@@ -398,7 +398,7 @@
 | 8 付款建立不再回頭拉資料 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 0 個發現；CI（`5641a246c`）的 backend monolith（含 integration）與 mutation 通過，六個新 mutant 皆 KILLED | 無 | `be0c203dc`、`5641a246c` |
 | 9 搬只靠外鍵連到店家的資料 | 完成 | 開工設計審查 14 個發現（blocking 0）：13 個改進計畫，1 個列成 D18（已決）。9a、9c：單元測試、lint（含 integration tag）0 issues、vet、integration 編譯、新舊 mutant 編譯；`/code-review` 各一輪，共 3 個發現皆已修；CI 的 integration 全過，mutation 有 1 個存活（買家清除的保留斷言被 9a 刪掉），補回斷言後在 CI 變紅。9b-1：本機檢查全過，`/code-review` 1 個發現已修，CI 的 integration、mutation、jet drift 全過。9b-2：本機檢查全過，`/code-review` 1 個發現（契約檔的過時註解）已修，CI 全過（含 integration、mutation、網站 e2e、iOS）。9d：本機檢查全過；`/code-review` 2 個發現（1 修、1 駁回：本計畫前提是不搬資料）；完成前設計審查 8 個發現（blocking 0）：7 修、1 記入延後；CI 的 integration 與 mutation 全過 | 隱私權政策頁的文字等 Will 同意後另行提交 | 9a `11ae60574`；9c `ce954756d`、`28d87aa66`；9b-1 `62da0b3f7`；9b-2 `dbeed8029`；9d `c561d3369` |
 | 10 關店流程模組 | 併入 6a | | | |
-| 11 `moderation` 合併 | 進行中（11-1 完成；11-2 實作中） | 開工設計審查第 1 輪 12 個發現（blocking 3），第 2 輪 7 個新發現（blocking 1），18 個已改進計畫、1 個 nit 不採用。11-1：本機檢查全過；`/code-review` 1 個發現（新測試的斷言與作廢規則相反）已修；CI 第一輪 4 個 integration 測試的準備資料有錯、2 個 mutant 存活（一個指錯測試，一個因重構成為等價），修正後 CI（`0ff8c0db3`）的 integration 與 mutation 全過 | 無（11-1） | 11-1 `0d6ae6248`、`7f1c0b051`、`0ff8c0db3` |
+| 11 `moderation` 合併 | 進行中（11-1、11-2 完成；11-3 實作中） | 開工設計審查第 1 輪 12 個發現（blocking 3），第 2 輪 7 個新發現（blocking 1），18 個已改進計畫、1 個 nit 不採用。11-1：本機檢查全過；`/code-review` 1 個發現（新測試的斷言與作廢規則相反）已修；CI 第一輪 4 個 integration 測試的準備資料有錯、2 個 mutant 存活（一個指錯測試，一個因重構成為等價），修正後 CI（`0ff8c0db3`）的 integration 與 mutation 全過。11-2：本機檢查全過；`/code-review` 7 個發現（blocking 1：終止生效的每小時補救沒有排程）全修；CI 第一輪失敗：一支查詢仍讀已刪除的欄位，關店會失敗，另有 2 個新測試的準備資料有錯；修正後 CI（`c39cbab9a`）的 integration、受影響的 45 份 mutation 清單全過 | 無（11-1、11-2） | 11-1 `0d6ae6248`、`7f1c0b051`、`0ff8c0db3`；11-2 `51e901441`、`8dc77727e`、`c39cbab9a` |
 | 11b 重複違規內容分級 | 未開始 | | | |
 | 12 鎖分級與重排 | 未開始 | | | |
 | 13 買家端擁有權宣告 | 未開始 | | | |
