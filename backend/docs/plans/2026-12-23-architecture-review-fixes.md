@@ -268,7 +268,10 @@
     - `ResolveMatchReview` 放行時可能重開店家，卻沒有先取 `payment.LockStoreClosures`，和 `Revoke` 的順序相反（讀程式推得，未重現）。
   - 處分交易的鎖順序：帳號 → `payment` 的關店列 → 店家（同一帳號的全部店）→ 不上鎖重讀處分 → `contentmatch` 的刪改（所有連帶處分一次做完）→ 內容擁有者（依全域順序、各模組一次收整批）→ 套用或解除店家限制與關閉原因（列都在已持有的店家鎖之下），連同它們發的事件 → 最後鎖並寫 `moderation` 自己的列，引用的檢舉與來函也在這時才鎖 → `preservation`。
     - 全域順序因此要改一處：`moderation` 從 `delegation` 之前移到之後（兩者互不依賴）。店家限制會發 `StoreSuspended`，`delegation` 的訂閱者先鎖 `social` 的排程與貼文、再鎖自己的列；`moderation` 排在 `delegation` 之前時，自己的列先寫或後寫都會倒退。
-    - 不上鎖重讀安全的依據：每一種處分寫入都先鎖該帳號的全部店家列（讀程式核對，未測）；由 11-2 的並行測試守住。
+    - 不上鎖重讀安全的依據：每一種處分寫入，都先鎖住它會讀寫的處分與待審所屬的店家。11-2 開工盤點（2026-12-26，讀程式，未重現）發現撤銷不符合：它會作廢重刊者的低信心待審，卻沒有鎖重刊者的店家。11-2 把「來源在撤銷範圍內、仍進行中的待審」的帳號加進鎖範圍，鎖後重查，範圍變了就重試，和現在「重開待審」的做法相同。
+      - 店家退場只鎖退場的那一間：待審與處分都記在那間店，撤銷會鎖到它，兩邊互斥。
+      - 代價：撤銷一個被很多人重刊的來源會鎖很多帳號的店家。高信心重刊的連帶撤銷現在就是這樣，沒有新增另一種風險。
+      - 不採「先寫待審列再改內容」：11-4 把 `moderation` 移到後面之後會倒退。不採上鎖重讀：和「處分自己的列最後鎖」衝突。
   - 共同的做法、不能動與驗收沿用步驟 9 的「共同」三項；例外是 11-6、11-7、11-8 會改 `api/`。另外不能動：「同一個內容同時只有一個生效的下架」；處分的狀態機規則、申覆次數與期限；通知的種類與文字。
   - [x] **11-1. 下架與待審狀態存在內容擁有者**（牽動 catalog、review、im、social、seller；被擋於：無）
     - 範圍：（增）`catalog`、`review`、`im` 各一張內容下架表，欄位照 `social.content_takedowns`，每個內容一個唯一約束，由擁有者保證「只有一個生效」；`catalog`、`social` 另存「待審比對中」的狀態。寫入沿用現有的 `MeasureCreated`、`MeasureRevoked`、`MatchReviewOpened`、`MatchReviewClosed` 訂閱者，同一個交易。（改）公開讀取、後台讀取、`internal/arch/catalogvis.go` 寫死的條件都改讀自己的表；撞到唯一約束回 `CONTENT_TAKEDOWN_ACTIVE`。待審的每一次狀態轉換都要通知擁有者，包括撤銷處分時重新打開待審（`revoke.go:509`，現在不發事件）。同一個交易通知多個內容時，依全域鎖順序（先 `catalog` 後 `social`）、同模組內依內容 ID 排序。
@@ -278,7 +281,7 @@
   - [ ] **11-2. `seller` 留下的程式不再碰處分表**（牽動 seller；被擋於 11-1）
     - 範圍：（改）限制改成由呼叫者給完整內容的寫入方法（帳號、種類、來源、起訖、是否影響身分比對、原因），`WriteMeasureRestriction` 不再從 `measures` 查；`restrictions` 的三個 `legacy_*` 欄位改成一般的原因欄位或刪除（依實際讀者決定，寫進沿用盤點）。關閉原因的外鍵改成來源識別碼；重開條件只看關閉原因自己有沒有全部解除。終止生效的定期 job、結束預告終止、作廢待審比對、延長證據保留、申覆中的保留都移到 `measure`，由 `StoreClosed`、`StoreRetired`、`StoreOpened` 的具名訂閱觸發，以 `PublishRequired` 發布（它現在只收一個訂閱名稱，`StoreOpened` 已指名 `shipping`，擴充成可指名多個）；`StoreOpened` 是因為申覆待處理時開新店，要在同一個交易替新店補保留（`onboarding.go:117`）。
     - （改）處分交易改成上面的鎖順序，`LockMeasuresForRevoke` 移到內容之後；連帶撤銷先算出整批，再逐模組套用一次。同一次把 `contentmatch` 在鎖順序移到 `seller` 之後、`catalog` 之前（依賴表沒有模組宣告依賴它，可以單獨移），處分直接呼叫它，刪除 `internal/app/contentmatch.go` 的三個訂閱並清空 `ClosureSubscriptionExceptions`；只改交易順序不移排序，鎖追蹤器會失敗。（修）`ResolveMatchReview` 先取 `payment.LockStoreClosures`。
-    - 驗收：`seller/internal/{suspension,closing,retain,purge,stint,kyc,onboarding,profile}` 用到的 query 都不含要搬的 28 張表（一次性檢查腳本放附件）；並行測試：同時撤銷來源與建立衍生處分、同時放行比對與登記撥付、關店與撤銷終止，皆無死結且結果一致；放行比對的鎖測試在舊寫法要失敗。連帶撤銷一個商品下架與一個衍生貼文下架時鎖追蹤器無倒退（舊寫法應該失敗，先紅後綠）；申覆待處理時開新店，新店有保留。mutation：拿掉重讀、拿掉 `payment` 的鎖。
+    - 驗收：`seller/internal/{suspension,closing,retain,purge,stint,kyc,onboarding,profile}` 用到的 query 都不含要搬的 28 張表（一次性檢查腳本放附件）；並行測試：同時撤銷來源與建立衍生處分、同時放行比對與登記撥付、關店與撤銷終止、撤銷來源與重刊者的店退場，皆無死結且結果一致；放行比對的鎖測試在舊寫法要失敗。連帶撤銷一個商品下架與一個衍生貼文下架時鎖追蹤器無倒退（舊寫法應該失敗，先紅後綠）；申覆待處理時開新店，新店有保留。mutation：拿掉重讀、拿掉 `payment` 的鎖。
   - [ ] **11-3. 重刊比對的工作搬到決定者**（牽動 catalog、social、moderation；被擋於 11-1）
     - 範圍：（改）`catalog`、`social` 在內容寫入時發一般事件，`moderation` 以具名訂閱只做入列；比對工作由 `moderation` 擁有，往下呼叫：交易外請 `catalog`／`social` 比對並回傳命中；開交易、鎖店家、重讀來源處分；來源仍有效才請擁有者凍結證據並建立待審或下架。命中帶著比對時的內容版本，擁有者凍結時版本不同就放棄，由新版本自己的工作重比。放行、作廢待審、撤銷處分後的重新比對都由 `moderation` 入列。（刪）port `AssessRepost` 與兩個內容模組各自的比對工作。
     - 不採「內容模組發 `RepostDetected`、訂閱者以錯誤回報來源已失效」：那是帶回傳值的指令，違反 `backend/AGENTS.md` 規則 4 與 ADR 2026-12-23；決定者往下呼叫就不需要回傳錯誤、也不必先凍結再回滾。
