@@ -116,7 +116,10 @@ type (
 	CasePage = model.CasePage
 )
 
-const MyReportsMaxPageSize = model.MaxPageSize
+const (
+	MyReportsMaxPageSize = model.MaxPageSize
+	MaxSupplements       = model.MaxSupplements
+)
 
 const (
 	TargetPost          = model.TargetPost
@@ -201,7 +204,7 @@ func newModule(d ports, content measure.Content, evidence governance.OrderEviden
 		measure:   measures,
 		buyers:    buyers,
 		governance: governance.New(governance.Deps{
-			DB: d.DB, Events: d.Events, Audit: d.Audit, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Stores: d.Seller, Now: d.Now, Logger: d.Logger, Evidence: evidence,
+			DB: d.DB, Events: d.Events, Audit: d.Audit, Media: d.Media, Identity: d.Identity, Stores: d.Seller, Now: d.Now, Evidence: evidence,
 		}),
 		report:    report.New(report.Deps{DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, Catalog: d.Catalog, Orders: d.Orders, Media: d.Media, NewID: d.NewID, Now: d.Now}),
 		handle:    handle.New(handle.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Catalog: d.Catalog, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyers: d.Buyer, Measures: measures, BuyerMeasures: buyers, Retain: retain.New(d.DB, d.Now), Audit: d.Audit, Now: d.Now}),

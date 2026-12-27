@@ -71,8 +71,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 161 {
-		t.Fatalf("declarations=%d methods=%d，預期 161", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 152 {
+		t.Fatalf("declarations=%d methods=%d，預期 152", got, want)
 	}
 
 	for procedure := range declarations {
@@ -465,14 +465,9 @@ var frozenAuditPending = []string{
 	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/CompleteAuthorityOrder",
 	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateAuthorityOrder",
 	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateMeasureNote",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/DecideCase",
 	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ExtendAuthorityOrderHold",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/MarkReportSupplementsSeen",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/MoveReport",
 	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/RecordAuthorityTargetNotice",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/ResolveReport",
 	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/RevokeAuthorityOrder",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/TriageReport",
 	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/ArchiveProspect",
 	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/ConvertProspect",
 	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/CreateProspect",

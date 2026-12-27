@@ -2,5 +2,3 @@
 // 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。
 
 import HawkrAPI
-
-public let sellerCreateReportRequestCategory: [Hawkr_Common_V1alpha1_PolicyCategory] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13].compactMap(Hawkr_Common_V1alpha1_PolicyCategory.init(rawValue:))

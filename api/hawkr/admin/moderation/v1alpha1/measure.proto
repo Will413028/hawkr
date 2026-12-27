@@ -40,8 +40,6 @@ message Violation {
   string id = 1 [(google.api.field_behavior) = IDENTIFIER];
   string store_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   string account_id = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 成立這個認定的通報，依 id 排序；沒有時是空。
-  repeated string source_report_ids = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 認定的類別：政策分類中平台判定與認定可用的值（不含 OTHER）。
   hawkr.common.v1alpha1.PolicyCategory category = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 套用的嚴重度。
@@ -58,6 +56,9 @@ message Violation {
   google.protobuf.Timestamp create_time = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
   MeasureActor revoked_by = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
   string revoked_cascade_from_measure_id = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string case_id = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+  reserved 4;
+  reserved "source_report_ids";
 }
 
 // MeasureRevision 是措施的一個版本：賣家看得到的完整內容，與誰、何時寫入。第 1 版在建立措施時寫入，之後每次實際改了
@@ -377,12 +378,11 @@ message CreateMeasureRequest {
     BuyerMeasureSpec buyer = 12;
   }
   string case_id = 13;
-  // 選填：從案件建立時帶案件 id。任何種類與依據都可以帶；措施的店家必須是案件的店家（invalid_argument），案件必須進行中（failed_precondition）。
-  // 之後這個措施算是案件導出的措施（ListMeasuresRequest.source_case_id）。同一個 request_id 帶不同的案件是不同的請求。
-  string source_case_id = 9;
   // 選填：從主管機關來函建立時帶來函 id。任何種類與依據都可以帶；來函必須指名這個措施的帳號（invalid_argument；指名店家時只算那一家）。
   // 來函已完成也可以。之後這個措施算是來函導出的措施（ListMeasuresRequest.source_authority_order_id）。同一個 request_id 帶不同的來函是不同的請求。
   string source_authority_order_id = 10;
+  reserved 9;
+  reserved "source_case_id";
 }
 
 message BuyerMeasureSpec {
@@ -454,11 +454,10 @@ message NewFinding {
   // 認定的類別：政策分類中平台判定與認定可用的值，OTHER 不行（OTHER 只給檢舉人選）；UNSPECIFIED 與 OTHER 回 invalid_argument。
   hawkr.common.v1alpha1.PolicyCategory category = 1 [(google.api.field_behavior) = REQUIRED];
   hawkr.seller.v1alpha1.ViolationSeverity severity = 2 [(google.api.field_behavior) = REQUIRED];
-  // 成立這個認定的通報，最多 20 筆、不可重複，是集合（順序沒有意義）；每一筆都必須是同一家店、而且結果不是未違規、內容不足或濫報
-  // （Report.can_cite_as_source 為 true 的那些）。可以不填。
-  repeated string source_report_ids = 3;
   // 成立這個認定的主管機關來函，最多 5 筆、不可重複，是集合（順序沒有意義）；每一筆都必須指名這個措施的帳號（指名店家時只算那一家）。可以不填。
   repeated string source_authority_order_ids = 4;
+  reserved 3;
+  reserved "source_report_ids";
 }
 
 message RiskBasis {
@@ -520,12 +519,10 @@ message ListMeasuresRequest {
   hawkr.seller.v1alpha1.MeasureRequestState request_state = 8;
   // 只列有任一筆這個種類且（有 request_state 時）符合該狀態的請求的措施；UNSPECIFIED 不篩選種類。
   hawkr.seller.v1alpha1.MeasureRequestKind request_kind = 9;
-  // 只列這個案件導出的措施：source_case_id 是這個案件，或依據的認定（含引用的既有認定）以這個案件的通報為來源；空字串不篩選。
-  string source_case_id = 10;
-  // 只列依據的認定（含引用的既有認定）以這筆通報為來源的措施；空字串不篩選。設定結果的對話框用它提示「這筆通報已是措施的依據來源」。
-  string source_report_id = 11;
   // 只列這份來函導出的措施：source_authority_order_id 是它，或依據的認定（含引用的既有認定）引用了它；空字串不篩選。
   string source_authority_order_id = 12;
+  reserved 10, 11;
+  reserved "source_case_id", "source_report_id";
 }
 
 message ListMeasuresResponse {

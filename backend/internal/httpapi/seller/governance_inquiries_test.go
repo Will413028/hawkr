@@ -8,12 +8,9 @@ import (
 	"time"
 	"uuid"
 
-	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
-	"google.golang.org/protobuf/proto"
 
 	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -83,49 +80,6 @@ func TestCaseInquiryCarriesStateDueAndAvailabilityWithoutReasons(t *testing.T) {
 			t.Errorf("回應不得帶原因的句子 %q：%s", b.Text().String(), raw)
 		}
 	}
-}
-
-func TestCaseCarriesTheAwaitingSellerFacts(t *testing.T) {
-	id := uuid.NewV7()
-	waiting := caseFixture(moderation.CaseFacts{Case: moderation.StoreCase{OpenInquiryID: &id}})
-	got := toCase(waiting)
-	if !got.GetAwaitingSeller() || got.GetOpenInquiryId() != id.String() || got.GetCanCreateInquiry() || !got.GetCanDecide() {
-		t.Fatalf("waiting=%v", got)
-	}
-	idle := toCase(caseFixture(moderation.CaseFacts{}))
-	if idle.GetAwaitingSeller() || idle.GetOpenInquiryId() != "" || !idle.GetCanCreateInquiry() {
-		t.Fatalf("idle=%v", idle)
-	}
-	closedAt := governanceNow.Add(time.Hour)
-	reason := moderation.CaseClosedDecided
-	closed := toCase(caseFixture(moderation.CaseFacts{Case: moderation.StoreCase{ClosedAt: &closedAt, CloseReason: &reason}}))
-	if closed.GetAwaitingSeller() || closed.GetCanCreateInquiry() {
-		t.Fatalf("closed=%v", closed)
-	}
-	purged := toCase(caseFixture(moderation.CaseFacts{StorePurged: true}))
-	if purged.GetCanCreateInquiry() {
-		t.Fatalf("店家個資已清除：%v", purged)
-	}
-}
-
-func TestListCasesAwaitingSellerReachesTheModuleAndBindsThePageToken(t *testing.T) {
-	cursor := &moderation.StoreCaseCursor{OpenedAt: governanceNow, ID: uuid.NewV7()}
-	c := caseFixture(moderation.CaseFacts{})
-	m := &governanceModule{casePage: moderation.AdminCasePage{Items: []moderation.AdminCase{c}, Next: cursor}}
-	h := NewTestGovernance(t, m)
-	req := &adminpb.ListCasesRequest{AwaitingSeller: true, PageSize: 2}
-	got, err := h.ListCases(adminCtx(1), connect.NewRequest(req))
-	if err != nil || !m.caseList.AwaitingSeller {
-		t.Fatalf("in=%+v err=%v", m.caseList, err)
-	}
-	req.PageToken = got.Msg.GetNextPageToken()
-	if _, err := h.ListCases(adminCtx(1), connect.NewRequest(req)); err != nil || m.caseList.After == nil {
-		t.Fatalf("after=%+v err=%v", m.caseList.After, err)
-	}
-	changed := proto.Clone(req).(*adminpb.ListCasesRequest)
-	changed.AwaitingSeller = false
-	_, err = h.ListCases(adminCtx(1), connect.NewRequest(changed))
-	wantInvalidArgument(t, err)
 }
 
 func TestInquiryEvidenceEndpointReadsByInquiryID(t *testing.T) {

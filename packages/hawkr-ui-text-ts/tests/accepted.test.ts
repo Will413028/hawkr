@@ -1,7 +1,6 @@
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import { ContentKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { describe, expect, it } from "vitest";
-import { SELLER_CREATE_REPORT_REQUEST_CATEGORY } from "../src/accepted.gen";
 import {
 	allStoreGovernanceCategories,
 	assessableFor,
@@ -16,24 +15,7 @@ const COMMUNITY = [
 	PolicyCategory.SEXUAL_CONTENT,
 ];
 
-describe("accepted_policy_categories constants", () => {
-	it("never contain UNSPECIFIED or duplicates", () => {
-		for (const list of [
-			SELLER_CREATE_REPORT_REQUEST_CATEGORY,
-			reporterSelectableFor(ContentKind.REVIEW),
-		]) {
-			expect(list).not.toContain(PolicyCategory.UNSPECIFIED);
-			expect(new Set(list).size).toBe(list.length);
-		}
-	});
-
-	it("store reports take 12 values and none of the 4 community categories", () => {
-		expect(SELLER_CREATE_REPORT_REQUEST_CATEGORY).toHaveLength(12);
-		for (const c of [...COMMUNITY, PolicyCategory.PLATFORM_ABUSE]) {
-			expect(SELLER_CREATE_REPORT_REQUEST_CATEGORY).not.toContain(c);
-		}
-	});
-
+describe("reporter selectable categories", () => {
 	it("community reports take the applicable categories plus OTHER, never PLATFORM_ABUSE", () => {
 		for (const kind of [ContentKind.REVIEW, ContentKind.CHAT_MESSAGE]) {
 			expect(reporterSelectableFor(kind)).toEqual([

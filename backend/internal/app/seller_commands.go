@@ -31,6 +31,8 @@ type sellerCommand struct {
 	Seller   *seller.Module
 	Shipping *shipping.Module
 	Logger   *slog.Logger
+
+	Resources assembly.CoreResources
 }
 
 func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCommand, error) {
@@ -64,16 +66,17 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 		return nil, err
 	}
 	bus := events.NewBus()
-	core := assembly.NewCore(assembly.CoreResources{
+	resources := assembly.CoreResources{
 		DB: d, Bus: bus, Jobs: jc, Logger: log, Now: time.Now, IdentityNow: time.Now,
 		MediaStore: mediaStore, MediaKeyring: keyring, KYCMAC: kycMAC, Registry: registry, Payment: paymentProvider,
-	})
+	}
+	core := assembly.NewCore(resources)
 	subscribeRepostQueue(bus, core.RepostQueue)
 	subscribeCatalogShippingProfiles(bus, core.Catalog)
 	subscribeShippingStoreOpened(bus, core.Shipping)
 	subscribeSellerPayout(bus, core.Seller)
 	subscribeAppealHolds(bus, moderation.NewAppealHolds(moderation.AppealHoldDeps{DB: d, Seller: core.Seller, Now: time.Now}))
-	return &sellerCommand{DB: d, Bus: bus, Jobs: jc, Identity: core.Identity, Seller: core.Seller, Shipping: core.Shipping, Logger: log}, nil
+	return &sellerCommand{DB: d, Bus: bus, Jobs: jc, Identity: core.Identity, Seller: core.Seller, Shipping: core.Shipping, Logger: log, Resources: resources}, nil
 }
 
 func (c *sellerCommand) Close() { c.DB.Close() }
@@ -158,6 +161,9 @@ func runDevSeed(ctx context.Context, args []string, out io.Writer) error {
 	}
 	seedFake := payment.NewAutoActiveFake()
 	if err := seedPaymentAccounts(ctx, c, seedFake, ids, out); err != nil {
+		return err
+	}
+	if err := seedDevReports(ctx, c, out); err != nil {
 		return err
 	}
 	_, err = fmt.Fprintf(out, "已寫入 %d 家種子店家\n", len(stores))

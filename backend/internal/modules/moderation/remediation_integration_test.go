@@ -5,7 +5,6 @@ package moderation
 import (
 	"context"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"maps"
 	"slices"
 	"strings"
@@ -13,6 +12,8 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 
 	"github.com/jackc/pgx/v5/pgconn"
 

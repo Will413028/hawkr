@@ -9,20 +9,6 @@ VALUES (
 )
 RETURNING *;
 
--- name: InsertFindingModerationReports :exec
-INSERT INTO moderation.finding_moderation_reports (violation_id, report_id)
-SELECT sqlc.arg(violation_id), unnest(sqlc.arg(report_ids)::uuid[]);
-
--- name: InsertFindingReports :exec
-INSERT INTO moderation.finding_reports (violation_id, report_id)
-SELECT sqlc.arg(violation_id), unnest(sqlc.arg(report_ids)::uuid[]);
-
--- name: FindingReportIDs :many
-SELECT violation_id, report_id
-FROM moderation.finding_reports
-WHERE violation_id = ANY(sqlc.arg(violation_ids)::uuid[])
-ORDER BY violation_id, report_id;
-
 -- name: CountRecentMediumViolations :one
 SELECT count(*)
 FROM moderation.violations
@@ -77,13 +63,13 @@ LIMIT sqlc.arg(page_size);
 WITH created AS (
     INSERT INTO moderation.measures (
         id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at,
-        termination_ground, derived_from_measure_id, derivation, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
+        termination_ground, derived_from_measure_id, derivation, source_authority_order_id, current_revision, request_id, request_hash,
         created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, cancel_unshipped_orders
     )
     VALUES (
         sqlc.arg(id), sqlc.arg(account_id), sqlc.narg(store_id), sqlc.narg(buyer_id), sqlc.arg(kind), sqlc.arg(basis), sqlc.narg(risk_ground),
         sqlc.narg(lead_finding_id), sqlc.narg(review_by), sqlc.arg(statement), sqlc.arg(starts_at), sqlc.narg(ends_at),
-        sqlc.narg(termination_ground), sqlc.narg(derived_from_measure_id), sqlc.narg(derivation), sqlc.narg(source_case_id), sqlc.narg(source_authority_order_id),
+        sqlc.narg(termination_ground), sqlc.narg(derived_from_measure_id), sqlc.narg(derivation), sqlc.narg(source_authority_order_id),
         1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated_detection), sqlc.arg(automated_decision), sqlc.arg(now), sqlc.arg(now), sqlc.arg(cancel_unshipped_orders)
     )
     RETURNING *
@@ -97,13 +83,13 @@ SELECT * FROM created;
 WITH created AS (
     INSERT INTO moderation.measures (
         id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at,
-        termination_ground, derived_from_measure_id, derivation, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
+        termination_ground, derived_from_measure_id, derivation, source_authority_order_id, current_revision, request_id, request_hash,
         created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, cancel_unshipped_orders
     )
     VALUES (
         sqlc.arg(id), sqlc.arg(account_id), sqlc.narg(store_id), sqlc.narg(buyer_id), sqlc.arg(kind), sqlc.arg(basis), sqlc.narg(risk_ground),
         sqlc.narg(lead_finding_id), sqlc.narg(review_by), sqlc.arg(statement), sqlc.arg(starts_at), sqlc.narg(ends_at),
-        sqlc.narg(termination_ground), sqlc.narg(derived_from_measure_id), sqlc.narg(derivation), sqlc.narg(source_case_id), sqlc.narg(source_authority_order_id),
+        sqlc.narg(termination_ground), sqlc.narg(derived_from_measure_id), sqlc.narg(derivation), sqlc.narg(source_authority_order_id),
         1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated_detection), sqlc.arg(automated_decision), sqlc.arg(now), sqlc.arg(now), sqlc.arg(cancel_unshipped_orders)
     )
     ON CONFLICT (created_by_admin_id, request_id) WHERE system_cause IS NULL DO NOTHING
@@ -118,13 +104,13 @@ SELECT * FROM created;
 WITH created AS (
     INSERT INTO moderation.measures (
         id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at,
-        termination_ground, derived_from_measure_id, derivation, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
+        termination_ground, derived_from_measure_id, derivation, source_authority_order_id, current_revision, request_id, request_hash,
         created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, cancel_unshipped_orders
     )
     VALUES (
         sqlc.arg(id), sqlc.arg(account_id), sqlc.narg(store_id), sqlc.narg(buyer_id), sqlc.arg(kind), sqlc.arg(basis), sqlc.narg(risk_ground),
         sqlc.narg(lead_finding_id), sqlc.narg(review_by), sqlc.arg(statement), sqlc.arg(starts_at), sqlc.narg(ends_at),
-        sqlc.narg(termination_ground), sqlc.narg(derived_from_measure_id), sqlc.narg(derivation), sqlc.narg(source_case_id), sqlc.narg(source_authority_order_id),
+        sqlc.narg(termination_ground), sqlc.narg(derived_from_measure_id), sqlc.narg(derivation), sqlc.narg(source_authority_order_id),
         1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated_detection), sqlc.arg(automated_decision), sqlc.arg(now), sqlc.arg(now), sqlc.arg(cancel_unshipped_orders)
     )
     ON CONFLICT (system_cause, request_id) WHERE system_cause IS NOT NULL DO NOTHING
@@ -421,15 +407,6 @@ FROM moderation.measures m
 WHERE m.store_id IS NOT NULL
   AND (sqlc.narg(store_id)::bigint IS NULL OR m.store_id = sqlc.narg(store_id))
   AND (sqlc.narg(account_id)::bigint IS NULL OR m.account_id = sqlc.narg(account_id))
-  AND (sqlc.narg(source_case_id)::uuid IS NULL OR m.source_case_id = sqlc.narg(source_case_id)::uuid OR EXISTS (
-    SELECT 1 FROM moderation.measure_findings mf
-    JOIN moderation.finding_reports fr ON fr.violation_id = mf.violation_id
-    JOIN moderation.store_reports r ON r.id = fr.report_id
-    WHERE mf.measure_id = m.id AND r.case_id = sqlc.narg(source_case_id)::uuid))
-  AND (sqlc.narg(source_report_id)::uuid IS NULL OR EXISTS (
-    SELECT 1 FROM moderation.measure_findings mf
-    JOIN moderation.finding_reports fr ON fr.violation_id = mf.violation_id
-    WHERE mf.measure_id = m.id AND fr.report_id = sqlc.narg(source_report_id)::uuid))
   AND (sqlc.narg(source_authority_order_id)::uuid IS NULL OR m.source_authority_order_id = sqlc.narg(source_authority_order_id)::uuid OR EXISTS (
     SELECT 1 FROM moderation.measure_findings mf
     JOIN moderation.finding_authority_orders fa ON fa.violation_id = mf.violation_id
@@ -462,15 +439,6 @@ JOIN moderation.measure_requests q ON q.measure_id = m.id AND q.state = 'PENDING
 WHERE m.store_id IS NOT NULL
   AND (sqlc.narg(store_id)::bigint IS NULL OR m.store_id = sqlc.narg(store_id))
   AND (sqlc.narg(account_id)::bigint IS NULL OR m.account_id = sqlc.narg(account_id))
-  AND (sqlc.narg(source_case_id)::uuid IS NULL OR m.source_case_id = sqlc.narg(source_case_id)::uuid OR EXISTS (
-    SELECT 1 FROM moderation.measure_findings mf
-    JOIN moderation.finding_reports fr ON fr.violation_id = mf.violation_id
-    JOIN moderation.store_reports r ON r.id = fr.report_id
-    WHERE mf.measure_id = m.id AND r.case_id = sqlc.narg(source_case_id)::uuid))
-  AND (sqlc.narg(source_report_id)::uuid IS NULL OR EXISTS (
-    SELECT 1 FROM moderation.measure_findings mf
-    JOIN moderation.finding_reports fr ON fr.violation_id = mf.violation_id
-    WHERE mf.measure_id = m.id AND fr.report_id = sqlc.narg(source_report_id)::uuid))
   AND (sqlc.narg(source_authority_order_id)::uuid IS NULL OR m.source_authority_order_id = sqlc.narg(source_authority_order_id)::uuid OR EXISTS (
     SELECT 1 FROM moderation.measure_findings mf
     JOIN moderation.finding_authority_orders fa ON fa.violation_id = mf.violation_id
@@ -497,15 +465,6 @@ WHERE m.store_id IS NOT NULL
   AND m.id IN (SELECT r.measure_id FROM moderation.review_measure_review(sqlc.arg(now)::timestamptz) r)
   AND (sqlc.narg(store_id)::bigint IS NULL OR m.store_id = sqlc.narg(store_id))
   AND (sqlc.narg(account_id)::bigint IS NULL OR m.account_id = sqlc.narg(account_id))
-  AND (sqlc.narg(source_case_id)::uuid IS NULL OR m.source_case_id = sqlc.narg(source_case_id)::uuid OR EXISTS (
-    SELECT 1 FROM moderation.measure_findings mf
-    JOIN moderation.finding_reports fr ON fr.violation_id = mf.violation_id
-    JOIN moderation.store_reports r ON r.id = fr.report_id
-    WHERE mf.measure_id = m.id AND r.case_id = sqlc.narg(source_case_id)::uuid))
-  AND (sqlc.narg(source_report_id)::uuid IS NULL OR EXISTS (
-    SELECT 1 FROM moderation.measure_findings mf
-    JOIN moderation.finding_reports fr ON fr.violation_id = mf.violation_id
-    WHERE mf.measure_id = m.id AND fr.report_id = sqlc.narg(source_report_id)::uuid))
   AND (sqlc.narg(source_authority_order_id)::uuid IS NULL OR m.source_authority_order_id = sqlc.narg(source_authority_order_id)::uuid OR EXISTS (
     SELECT 1 FROM moderation.measure_findings mf
     JOIN moderation.finding_authority_orders fa ON fa.violation_id = mf.violation_id

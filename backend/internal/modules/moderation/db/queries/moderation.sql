@@ -151,11 +151,6 @@ WHERE case_id = sqlc.arg(case_id) AND reporter_store_id > sqlc.arg(after_id)::bi
 ORDER BY reporter_store_id
 LIMIT sqlc.arg(max_rows)::int;
 
--- name: ReportIDsOfCase :many
-SELECT id FROM moderation.reports WHERE case_id = sqlc.arg(case_id)
-ORDER BY COALESCE(id = sqlc.narg(required_id)::uuid, false) DESC, created_at, id
-LIMIT sqlc.arg(max_rows)::int;
-
 -- name: CountReportsOfCase :one
 SELECT count(*) FROM moderation.reports WHERE case_id = sqlc.arg(case_id);
 

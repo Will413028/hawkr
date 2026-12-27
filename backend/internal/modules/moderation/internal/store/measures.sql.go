@@ -13,7 +13,7 @@ import (
 )
 
 const accountMeasures = `-- name: AccountMeasures :many
-SELECT m.id, m.account_id, m.store_id, m.buyer_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.source_case_id, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id, m.cancel_unshipped_orders, m.end_notified_at
+SELECT m.id, m.account_id, m.store_id, m.buyer_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id, m.cancel_unshipped_orders, m.end_notified_at
 FROM moderation.measures m
 WHERE m.store_id IS NOT NULL AND m.account_id = $1
   AND ($2::text IS NULL
@@ -73,7 +73,6 @@ func (q *Queries) AccountMeasures(ctx context.Context, arg AccountMeasuresParams
 			&i.TerminationGround,
 			&i.DerivedFromMeasureID,
 			&i.Derivation,
-			&i.SourceCaseID,
 			&i.Status,
 			&i.Version,
 			&i.CurrentRevision,
@@ -178,50 +177,39 @@ func (q *Queries) ActiveTakedownOfContents(ctx context.Context, arg ActiveTakedo
 }
 
 const adminMeasures = `-- name: AdminMeasures :many
-SELECT m.id, m.account_id, m.store_id, m.buyer_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.source_case_id, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id, m.cancel_unshipped_orders, m.end_notified_at
+SELECT m.id, m.account_id, m.store_id, m.buyer_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id, m.cancel_unshipped_orders, m.end_notified_at
 FROM moderation.measures m
 WHERE m.store_id IS NOT NULL
   AND ($1::bigint IS NULL OR m.store_id = $1)
   AND ($2::bigint IS NULL OR m.account_id = $2)
-  AND ($3::uuid IS NULL OR m.source_case_id = $3::uuid OR EXISTS (
-    SELECT 1 FROM moderation.measure_findings mf
-    JOIN moderation.finding_reports fr ON fr.violation_id = mf.violation_id
-    JOIN moderation.store_reports r ON r.id = fr.report_id
-    WHERE mf.measure_id = m.id AND r.case_id = $3::uuid))
-  AND ($4::uuid IS NULL OR EXISTS (
-    SELECT 1 FROM moderation.measure_findings mf
-    JOIN moderation.finding_reports fr ON fr.violation_id = mf.violation_id
-    WHERE mf.measure_id = m.id AND fr.report_id = $4::uuid))
-  AND ($5::uuid IS NULL OR m.source_authority_order_id = $5::uuid OR EXISTS (
+  AND ($3::uuid IS NULL OR m.source_authority_order_id = $3::uuid OR EXISTS (
     SELECT 1 FROM moderation.measure_findings mf
     JOIN moderation.finding_authority_orders fa ON fa.violation_id = mf.violation_id
-    WHERE mf.measure_id = m.id AND fa.order_id = $5::uuid))
-  AND ($6::text IS NULL OR m.basis = $6)
-  AND ($7::text IS NULL AND $8::text IS NULL OR EXISTS (
+    WHERE mf.measure_id = m.id AND fa.order_id = $3::uuid))
+  AND ($4::text IS NULL OR m.basis = $4)
+  AND ($5::text IS NULL AND $6::text IS NULL OR EXISTS (
     SELECT 1 FROM moderation.measure_requests r
     WHERE r.measure_id = m.id
-      AND ($8::text IS NULL OR r.kind = $8::text)
-      AND ($7::text IS NULL OR $7::text =
-        CASE WHEN r.state = 'PENDING' AND r.kind = 'REMEDIATION' AND m.id <> ALL($9::uuid[]) THEN 'CLOSED' ELSE r.state END)))
-  AND ($10::text IS NULL
-    OR ($10::text = 'ISSUED' AND m.status = 'ENFORCED' AND m.kind IN ('WARNING', 'CONTENT_TAKEDOWN'))
-    OR ($10::text = 'REVOKED' AND m.status = 'REVOKED')
-    OR ($10::text = 'ACTIVE' AND m.id = ANY($9::uuid[]))
-    OR ($10::text = 'SCHEDULED' AND m.id = ANY($11::uuid[]))
-    OR ($10::text = 'ENDED' AND m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.id <> ALL($9::uuid[]) AND m.id <> ALL($11::uuid[])))
+      AND ($6::text IS NULL OR r.kind = $6::text)
+      AND ($5::text IS NULL OR $5::text =
+        CASE WHEN r.state = 'PENDING' AND r.kind = 'REMEDIATION' AND m.id <> ALL($7::uuid[]) THEN 'CLOSED' ELSE r.state END)))
+  AND ($8::text IS NULL
+    OR ($8::text = 'ISSUED' AND m.status = 'ENFORCED' AND m.kind IN ('WARNING', 'CONTENT_TAKEDOWN'))
+    OR ($8::text = 'REVOKED' AND m.status = 'REVOKED')
+    OR ($8::text = 'ACTIVE' AND m.id = ANY($7::uuid[]))
+    OR ($8::text = 'SCHEDULED' AND m.id = ANY($9::uuid[]))
+    OR ($8::text = 'ENDED' AND m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.id <> ALL($7::uuid[]) AND m.id <> ALL($9::uuid[])))
   AND (
-    $12::timestamptz IS NULL OR
-    (m.created_at, m.id) < ($12::timestamptz, $13::uuid)
+    $10::timestamptz IS NULL OR
+    (m.created_at, m.id) < ($10::timestamptz, $11::uuid)
   )
 ORDER BY m.created_at DESC, m.id DESC
-LIMIT $14
+LIMIT $12
 `
 
 type AdminMeasuresParams struct {
 	StoreID                *int64
 	AccountID              *int64
-	SourceCaseID           *uuid.UUID
-	SourceReportID         *uuid.UUID
 	SourceAuthorityOrderID *uuid.UUID
 	Basis                  *string
 	RequestState           *string
@@ -238,8 +226,6 @@ func (q *Queries) AdminMeasures(ctx context.Context, arg AdminMeasuresParams) ([
 	rows, err := q.db.Query(ctx, adminMeasures,
 		arg.StoreID,
 		arg.AccountID,
-		arg.SourceCaseID,
-		arg.SourceReportID,
 		arg.SourceAuthorityOrderID,
 		arg.Basis,
 		arg.RequestState,
@@ -274,7 +260,6 @@ func (q *Queries) AdminMeasures(ctx context.Context, arg AdminMeasuresParams) ([
 			&i.TerminationGround,
 			&i.DerivedFromMeasureID,
 			&i.Derivation,
-			&i.SourceCaseID,
 			&i.Status,
 			&i.Version,
 			&i.CurrentRevision,
@@ -306,48 +291,37 @@ func (q *Queries) AdminMeasures(ctx context.Context, arg AdminMeasuresParams) ([
 }
 
 const adminMeasuresPendingRequests = `-- name: AdminMeasuresPendingRequests :many
-SELECT m.id, m.account_id, m.store_id, m.buyer_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.source_case_id, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id, m.cancel_unshipped_orders, m.end_notified_at, q.submitted_at AS sort_at
+SELECT m.id, m.account_id, m.store_id, m.buyer_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id, m.cancel_unshipped_orders, m.end_notified_at, q.submitted_at AS sort_at
 FROM moderation.measures m
 JOIN moderation.measure_requests q ON q.measure_id = m.id AND q.state = 'PENDING'
   AND (q.kind = 'APPEAL' OR m.id = ANY($1::uuid[]))
 WHERE m.store_id IS NOT NULL
   AND ($2::bigint IS NULL OR m.store_id = $2)
   AND ($3::bigint IS NULL OR m.account_id = $3)
-  AND ($4::uuid IS NULL OR m.source_case_id = $4::uuid OR EXISTS (
-    SELECT 1 FROM moderation.measure_findings mf
-    JOIN moderation.finding_reports fr ON fr.violation_id = mf.violation_id
-    JOIN moderation.store_reports r ON r.id = fr.report_id
-    WHERE mf.measure_id = m.id AND r.case_id = $4::uuid))
-  AND ($5::uuid IS NULL OR EXISTS (
-    SELECT 1 FROM moderation.measure_findings mf
-    JOIN moderation.finding_reports fr ON fr.violation_id = mf.violation_id
-    WHERE mf.measure_id = m.id AND fr.report_id = $5::uuid))
-  AND ($6::uuid IS NULL OR m.source_authority_order_id = $6::uuid OR EXISTS (
+  AND ($4::uuid IS NULL OR m.source_authority_order_id = $4::uuid OR EXISTS (
     SELECT 1 FROM moderation.measure_findings mf
     JOIN moderation.finding_authority_orders fa ON fa.violation_id = mf.violation_id
-    WHERE mf.measure_id = m.id AND fa.order_id = $6::uuid))
-  AND ($7::text IS NULL OR m.basis = $7)
-  AND ($8::text IS NULL OR q.kind = $8::text)
-  AND ($9::text IS NULL
-    OR ($9::text = 'ISSUED' AND m.status = 'ENFORCED' AND m.kind IN ('WARNING', 'CONTENT_TAKEDOWN'))
-    OR ($9::text = 'REVOKED' AND m.status = 'REVOKED')
-    OR ($9::text = 'ACTIVE' AND m.id = ANY($1::uuid[]))
-    OR ($9::text = 'SCHEDULED' AND m.id = ANY($10::uuid[]))
-    OR ($9::text = 'ENDED' AND m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.id <> ALL($1::uuid[]) AND m.id <> ALL($10::uuid[])))
+    WHERE mf.measure_id = m.id AND fa.order_id = $4::uuid))
+  AND ($5::text IS NULL OR m.basis = $5)
+  AND ($6::text IS NULL OR q.kind = $6::text)
+  AND ($7::text IS NULL
+    OR ($7::text = 'ISSUED' AND m.status = 'ENFORCED' AND m.kind IN ('WARNING', 'CONTENT_TAKEDOWN'))
+    OR ($7::text = 'REVOKED' AND m.status = 'REVOKED')
+    OR ($7::text = 'ACTIVE' AND m.id = ANY($1::uuid[]))
+    OR ($7::text = 'SCHEDULED' AND m.id = ANY($8::uuid[]))
+    OR ($7::text = 'ENDED' AND m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.id <> ALL($1::uuid[]) AND m.id <> ALL($8::uuid[])))
   AND (
-    $11::timestamptz IS NULL OR
-    (q.submitted_at, m.id) > ($11::timestamptz, $12::uuid)
+    $9::timestamptz IS NULL OR
+    (q.submitted_at, m.id) > ($9::timestamptz, $10::uuid)
   )
 ORDER BY q.submitted_at, m.id
-LIMIT $13
+LIMIT $11
 `
 
 type AdminMeasuresPendingRequestsParams struct {
 	ActiveIds              []uuid.UUID
 	StoreID                *int64
 	AccountID              *int64
-	SourceCaseID           *uuid.UUID
-	SourceReportID         *uuid.UUID
 	SourceAuthorityOrderID *uuid.UUID
 	Basis                  *string
 	RequestKind            *string
@@ -368,8 +342,6 @@ func (q *Queries) AdminMeasuresPendingRequests(ctx context.Context, arg AdminMea
 		arg.ActiveIds,
 		arg.StoreID,
 		arg.AccountID,
-		arg.SourceCaseID,
-		arg.SourceReportID,
 		arg.SourceAuthorityOrderID,
 		arg.Basis,
 		arg.RequestKind,
@@ -402,7 +374,6 @@ func (q *Queries) AdminMeasuresPendingRequests(ctx context.Context, arg AdminMea
 			&i.ModerationMeasure.TerminationGround,
 			&i.ModerationMeasure.DerivedFromMeasureID,
 			&i.ModerationMeasure.Derivation,
-			&i.ModerationMeasure.SourceCaseID,
 			&i.ModerationMeasure.Status,
 			&i.ModerationMeasure.Version,
 			&i.ModerationMeasure.CurrentRevision,
@@ -435,52 +406,41 @@ func (q *Queries) AdminMeasuresPendingRequests(ctx context.Context, arg AdminMea
 }
 
 const adminMeasuresReviewDue = `-- name: AdminMeasuresReviewDue :many
-SELECT m.id, m.account_id, m.store_id, m.buyer_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.source_case_id, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id, m.cancel_unshipped_orders, m.end_notified_at, m.review_by AS sort_at
+SELECT m.id, m.account_id, m.store_id, m.buyer_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id, m.cancel_unshipped_orders, m.end_notified_at, m.review_by AS sort_at
 FROM moderation.measures m
 WHERE m.store_id IS NOT NULL
   AND m.id IN (SELECT r.measure_id FROM moderation.review_measure_review($1::timestamptz) r)
   AND ($2::bigint IS NULL OR m.store_id = $2)
   AND ($3::bigint IS NULL OR m.account_id = $3)
-  AND ($4::uuid IS NULL OR m.source_case_id = $4::uuid OR EXISTS (
-    SELECT 1 FROM moderation.measure_findings mf
-    JOIN moderation.finding_reports fr ON fr.violation_id = mf.violation_id
-    JOIN moderation.store_reports r ON r.id = fr.report_id
-    WHERE mf.measure_id = m.id AND r.case_id = $4::uuid))
-  AND ($5::uuid IS NULL OR EXISTS (
-    SELECT 1 FROM moderation.measure_findings mf
-    JOIN moderation.finding_reports fr ON fr.violation_id = mf.violation_id
-    WHERE mf.measure_id = m.id AND fr.report_id = $5::uuid))
-  AND ($6::uuid IS NULL OR m.source_authority_order_id = $6::uuid OR EXISTS (
+  AND ($4::uuid IS NULL OR m.source_authority_order_id = $4::uuid OR EXISTS (
     SELECT 1 FROM moderation.measure_findings mf
     JOIN moderation.finding_authority_orders fa ON fa.violation_id = mf.violation_id
-    WHERE mf.measure_id = m.id AND fa.order_id = $6::uuid))
-  AND ($7::text IS NULL OR m.basis = $7)
-  AND ($8::text IS NULL AND $9::text IS NULL OR EXISTS (
+    WHERE mf.measure_id = m.id AND fa.order_id = $4::uuid))
+  AND ($5::text IS NULL OR m.basis = $5)
+  AND ($6::text IS NULL AND $7::text IS NULL OR EXISTS (
     SELECT 1 FROM moderation.measure_requests r
     WHERE r.measure_id = m.id
-      AND ($9::text IS NULL OR r.kind = $9::text)
-      AND ($8::text IS NULL OR $8::text =
-        CASE WHEN r.state = 'PENDING' AND r.kind = 'REMEDIATION' AND m.id <> ALL($10::uuid[]) THEN 'CLOSED' ELSE r.state END)))
-  AND ($11::text IS NULL
-    OR ($11::text = 'ISSUED' AND m.status = 'ENFORCED' AND m.kind IN ('WARNING', 'CONTENT_TAKEDOWN'))
-    OR ($11::text = 'REVOKED' AND m.status = 'REVOKED')
-    OR ($11::text = 'ACTIVE' AND m.id = ANY($10::uuid[]))
-    OR ($11::text = 'SCHEDULED' AND m.id = ANY($12::uuid[]))
-    OR ($11::text = 'ENDED' AND m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.id <> ALL($10::uuid[]) AND m.id <> ALL($12::uuid[])))
+      AND ($7::text IS NULL OR r.kind = $7::text)
+      AND ($6::text IS NULL OR $6::text =
+        CASE WHEN r.state = 'PENDING' AND r.kind = 'REMEDIATION' AND m.id <> ALL($8::uuid[]) THEN 'CLOSED' ELSE r.state END)))
+  AND ($9::text IS NULL
+    OR ($9::text = 'ISSUED' AND m.status = 'ENFORCED' AND m.kind IN ('WARNING', 'CONTENT_TAKEDOWN'))
+    OR ($9::text = 'REVOKED' AND m.status = 'REVOKED')
+    OR ($9::text = 'ACTIVE' AND m.id = ANY($8::uuid[]))
+    OR ($9::text = 'SCHEDULED' AND m.id = ANY($10::uuid[]))
+    OR ($9::text = 'ENDED' AND m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.id <> ALL($8::uuid[]) AND m.id <> ALL($10::uuid[])))
   AND (
-    $13::timestamptz IS NULL OR
-    (m.review_by, m.id) > ($13::timestamptz, $14::uuid)
+    $11::timestamptz IS NULL OR
+    (m.review_by, m.id) > ($11::timestamptz, $12::uuid)
   )
 ORDER BY m.review_by, m.id
-LIMIT $15
+LIMIT $13
 `
 
 type AdminMeasuresReviewDueParams struct {
 	Now                    time.Time
 	StoreID                *int64
 	AccountID              *int64
-	SourceCaseID           *uuid.UUID
-	SourceReportID         *uuid.UUID
 	SourceAuthorityOrderID *uuid.UUID
 	Basis                  *string
 	RequestState           *string
@@ -503,8 +463,6 @@ func (q *Queries) AdminMeasuresReviewDue(ctx context.Context, arg AdminMeasuresR
 		arg.Now,
 		arg.StoreID,
 		arg.AccountID,
-		arg.SourceCaseID,
-		arg.SourceReportID,
 		arg.SourceAuthorityOrderID,
 		arg.Basis,
 		arg.RequestState,
@@ -539,7 +497,6 @@ func (q *Queries) AdminMeasuresReviewDue(ctx context.Context, arg AdminMeasuresR
 			&i.ModerationMeasure.TerminationGround,
 			&i.ModerationMeasure.DerivedFromMeasureID,
 			&i.ModerationMeasure.Derivation,
-			&i.ModerationMeasure.SourceCaseID,
 			&i.ModerationMeasure.Status,
 			&i.ModerationMeasure.Version,
 			&i.ModerationMeasure.CurrentRevision,
@@ -653,12 +610,12 @@ WITH advanced AS (
         updated_at = $3,
         version = version + 1
     WHERE id = $4 AND version = $5 AND status = 'ENFORCED'
-    RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
+    RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
 ), history AS (
     INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, system_cause, created_at)
     SELECT id, current_revision, statement, ends_at, $6::bigint, $7::text, updated_at FROM advanced
 )
-SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at FROM advanced
+SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at FROM advanced
 `
 
 type AdvanceMeasureRevisionParams struct {
@@ -687,7 +644,6 @@ type AdvanceMeasureRevisionRow struct {
 	TerminationGround           *string
 	DerivedFromMeasureID        *uuid.UUID
 	Derivation                  *string
-	SourceCaseID                *uuid.UUID
 	Status                      string
 	Version                     int64
 	CurrentRevision             int32
@@ -736,7 +692,6 @@ func (q *Queries) AdvanceMeasureRevision(ctx context.Context, arg AdvanceMeasure
 		&i.TerminationGround,
 		&i.DerivedFromMeasureID,
 		&i.Derivation,
-		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
 		&i.CurrentRevision,
@@ -809,7 +764,7 @@ func (q *Queries) BuyerHasOtherActiveMeasure(ctx context.Context, arg BuyerHasOt
 }
 
 const buyerMeasureByID = `-- name: BuyerMeasureByID :one
-SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
+SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
 FROM moderation.measures
 WHERE id = $1 AND buyer_id IS NOT NULL
 `
@@ -833,7 +788,6 @@ func (q *Queries) BuyerMeasureByID(ctx context.Context, id uuid.UUID) (Moderatio
 		&i.TerminationGround,
 		&i.DerivedFromMeasureID,
 		&i.Derivation,
-		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
 		&i.CurrentRevision,
@@ -858,7 +812,7 @@ func (q *Queries) BuyerMeasureByID(ctx context.Context, id uuid.UUID) (Moderatio
 }
 
 const buyerMeasureForUpdate = `-- name: BuyerMeasureForUpdate :one
-SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at FROM moderation.measures WHERE id = $1 AND buyer_id IS NOT NULL FOR UPDATE
+SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at FROM moderation.measures WHERE id = $1 AND buyer_id IS NOT NULL FOR UPDATE
 `
 
 func (q *Queries) BuyerMeasureForUpdate(ctx context.Context, id uuid.UUID) (ModerationMeasure, error) {
@@ -880,7 +834,6 @@ func (q *Queries) BuyerMeasureForUpdate(ctx context.Context, id uuid.UUID) (Mode
 		&i.TerminationGround,
 		&i.DerivedFromMeasureID,
 		&i.Derivation,
-		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
 		&i.CurrentRevision,
@@ -954,7 +907,7 @@ func (q *Queries) BuyerMeasureViolations(ctx context.Context, measureID uuid.UUI
 }
 
 const buyerMeasuresOfAccount = `-- name: BuyerMeasuresOfAccount :many
-SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at FROM moderation.measures WHERE account_id = $1 AND buyer_id IS NOT NULL ORDER BY id
+SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at FROM moderation.measures WHERE account_id = $1 AND buyer_id IS NOT NULL ORDER BY id
 `
 
 func (q *Queries) BuyerMeasuresOfAccount(ctx context.Context, accountID int64) ([]ModerationMeasure, error) {
@@ -982,7 +935,6 @@ func (q *Queries) BuyerMeasuresOfAccount(ctx context.Context, accountID int64) (
 			&i.TerminationGround,
 			&i.DerivedFromMeasureID,
 			&i.Derivation,
-			&i.SourceCaseID,
 			&i.Status,
 			&i.Version,
 			&i.CurrentRevision,
@@ -1024,7 +976,7 @@ SET status = 'REVOKED',
     revoked_cascade_from_measure_id = $5::uuid,
     version = version + 1
 WHERE id = ANY($6::uuid[]) AND status = 'ENFORCED'
-RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
+RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
 `
 
 type CascadeRevokeMeasuresParams struct {
@@ -1068,7 +1020,6 @@ func (q *Queries) CascadeRevokeMeasures(ctx context.Context, arg CascadeRevokeMe
 			&i.TerminationGround,
 			&i.DerivedFromMeasureID,
 			&i.Derivation,
-			&i.SourceCaseID,
 			&i.Status,
 			&i.Version,
 			&i.CurrentRevision,
@@ -1526,7 +1477,7 @@ func (q *Queries) DecideRequest(ctx context.Context, arg DecideRequestParams) (M
 }
 
 const derivedMeasuresOf = `-- name: DerivedMeasuresOf :many
-SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
+SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
 FROM moderation.measures
 WHERE derived_from_measure_id = $1 AND status = 'ENFORCED'
 ORDER BY id
@@ -1557,7 +1508,6 @@ func (q *Queries) DerivedMeasuresOf(ctx context.Context, derivedFromMeasureID *u
 			&i.TerminationGround,
 			&i.DerivedFromMeasureID,
 			&i.Derivation,
-			&i.SourceCaseID,
 			&i.Status,
 			&i.Version,
 			&i.CurrentRevision,
@@ -1634,33 +1584,6 @@ func (q *Queries) DueBuyerEndNotices(ctx context.Context, arg DueBuyerEndNotices
 	return items, nil
 }
 
-const findingReportIDs = `-- name: FindingReportIDs :many
-SELECT violation_id, report_id
-FROM moderation.finding_reports
-WHERE violation_id = ANY($1::uuid[])
-ORDER BY violation_id, report_id
-`
-
-func (q *Queries) FindingReportIDs(ctx context.Context, violationIds []uuid.UUID) ([]ModerationFindingReport, error) {
-	rows, err := q.db.Query(ctx, findingReportIDs, violationIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ModerationFindingReport{}
-	for rows.Next() {
-		var i ModerationFindingReport
-		if err := rows.Scan(&i.ViolationID, &i.ReportID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const hideAppealsOfCase = `-- name: HideAppealsOfCase :many
 SELECT r.id, r.measure_id, r.hide_violation_id, r.buyer_id, r.request_id, r.kind, r.state, r.reason, r.revision, r.submitted_at, r.decision_reason, r.decided_by_admin_id, r.decided_at, r.basis, r.close_cause
 FROM moderation.measure_requests r
@@ -1703,36 +1626,6 @@ func (q *Queries) HideAppealsOfCase(ctx context.Context, caseID *uuid.UUID) ([]M
 		return nil, err
 	}
 	return items, nil
-}
-
-const insertFindingModerationReports = `-- name: InsertFindingModerationReports :exec
-INSERT INTO moderation.finding_moderation_reports (violation_id, report_id)
-SELECT $1, unnest($2::uuid[])
-`
-
-type InsertFindingModerationReportsParams struct {
-	ViolationID uuid.UUID
-	ReportIds   []uuid.UUID
-}
-
-func (q *Queries) InsertFindingModerationReports(ctx context.Context, arg InsertFindingModerationReportsParams) error {
-	_, err := q.db.Exec(ctx, insertFindingModerationReports, arg.ViolationID, arg.ReportIds)
-	return err
-}
-
-const insertFindingReports = `-- name: InsertFindingReports :exec
-INSERT INTO moderation.finding_reports (violation_id, report_id)
-SELECT $1, unnest($2::uuid[])
-`
-
-type InsertFindingReportsParams struct {
-	ViolationID uuid.UUID
-	ReportIds   []uuid.UUID
-}
-
-func (q *Queries) InsertFindingReports(ctx context.Context, arg InsertFindingReportsParams) error {
-	_, err := q.db.Exec(ctx, insertFindingReports, arg.ViolationID, arg.ReportIds)
-	return err
 }
 
 const insertGovernanceNote = `-- name: InsertGovernanceNote :one
@@ -1826,21 +1719,21 @@ const insertMeasure = `-- name: InsertMeasure :one
 WITH created AS (
     INSERT INTO moderation.measures (
         id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at,
-        termination_ground, derived_from_measure_id, derivation, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
+        termination_ground, derived_from_measure_id, derivation, source_authority_order_id, current_revision, request_id, request_hash,
         created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, cancel_unshipped_orders
     )
     VALUES (
         $1, $2, $3, $4, $5, $6, $7,
         $8, $9, $10, $11, $12,
-        $13, $14, $15, $16, $17,
-        1, $18, $19, $20, $21, $22, $23, $24, $24, $25
+        $13, $14, $15, $16,
+        1, $17, $18, $19, $20, $21, $22, $23, $23, $24
     )
-    RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
+    RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
 ), history AS (
     INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, system_cause, created_at)
     SELECT id, current_revision, statement, ends_at, created_by_admin_id, system_cause, created_at FROM created
 )
-SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at FROM created
+SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at FROM created
 `
 
 type InsertMeasureParams struct {
@@ -1859,7 +1752,6 @@ type InsertMeasureParams struct {
 	TerminationGround      *string
 	DerivedFromMeasureID   *uuid.UUID
 	Derivation             *string
-	SourceCaseID           *uuid.UUID
 	SourceAuthorityOrderID *uuid.UUID
 	RequestID              *uuid.UUID
 	RequestHash            []byte
@@ -1887,7 +1779,6 @@ type InsertMeasureRow struct {
 	TerminationGround           *string
 	DerivedFromMeasureID        *uuid.UUID
 	Derivation                  *string
-	SourceCaseID                *uuid.UUID
 	Status                      string
 	Version                     int64
 	CurrentRevision             int32
@@ -1926,7 +1817,6 @@ func (q *Queries) InsertMeasure(ctx context.Context, arg InsertMeasureParams) (I
 		arg.TerminationGround,
 		arg.DerivedFromMeasureID,
 		arg.Derivation,
-		arg.SourceCaseID,
 		arg.SourceAuthorityOrderID,
 		arg.RequestID,
 		arg.RequestHash,
@@ -1954,7 +1844,6 @@ func (q *Queries) InsertMeasure(ctx context.Context, arg InsertMeasureParams) (I
 		&i.TerminationGround,
 		&i.DerivedFromMeasureID,
 		&i.Derivation,
-		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
 		&i.CurrentRevision,
@@ -2076,22 +1965,22 @@ const insertMeasureWithAdminRequest = `-- name: InsertMeasureWithAdminRequest :o
 WITH created AS (
     INSERT INTO moderation.measures (
         id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at,
-        termination_ground, derived_from_measure_id, derivation, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
+        termination_ground, derived_from_measure_id, derivation, source_authority_order_id, current_revision, request_id, request_hash,
         created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, cancel_unshipped_orders
     )
     VALUES (
         $1, $2, $3, $4, $5, $6, $7,
         $8, $9, $10, $11, $12,
-        $13, $14, $15, $16, $17,
-        1, $18, $19, $20, $21, $22, $23, $24, $24, $25
+        $13, $14, $15, $16,
+        1, $17, $18, $19, $20, $21, $22, $23, $23, $24
     )
     ON CONFLICT (created_by_admin_id, request_id) WHERE system_cause IS NULL DO NOTHING
-    RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
+    RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
 ), history AS (
     INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, system_cause, created_at)
     SELECT id, current_revision, statement, ends_at, created_by_admin_id, system_cause, created_at FROM created
 )
-SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at FROM created
+SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at FROM created
 `
 
 type InsertMeasureWithAdminRequestParams struct {
@@ -2110,7 +1999,6 @@ type InsertMeasureWithAdminRequestParams struct {
 	TerminationGround      *string
 	DerivedFromMeasureID   *uuid.UUID
 	Derivation             *string
-	SourceCaseID           *uuid.UUID
 	SourceAuthorityOrderID *uuid.UUID
 	RequestID              *uuid.UUID
 	RequestHash            []byte
@@ -2138,7 +2026,6 @@ type InsertMeasureWithAdminRequestRow struct {
 	TerminationGround           *string
 	DerivedFromMeasureID        *uuid.UUID
 	Derivation                  *string
-	SourceCaseID                *uuid.UUID
 	Status                      string
 	Version                     int64
 	CurrentRevision             int32
@@ -2177,7 +2064,6 @@ func (q *Queries) InsertMeasureWithAdminRequest(ctx context.Context, arg InsertM
 		arg.TerminationGround,
 		arg.DerivedFromMeasureID,
 		arg.Derivation,
-		arg.SourceCaseID,
 		arg.SourceAuthorityOrderID,
 		arg.RequestID,
 		arg.RequestHash,
@@ -2205,7 +2091,6 @@ func (q *Queries) InsertMeasureWithAdminRequest(ctx context.Context, arg InsertM
 		&i.TerminationGround,
 		&i.DerivedFromMeasureID,
 		&i.Derivation,
-		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
 		&i.CurrentRevision,
@@ -2233,22 +2118,22 @@ const insertMeasureWithSystemRequest = `-- name: InsertMeasureWithSystemRequest 
 WITH created AS (
     INSERT INTO moderation.measures (
         id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at,
-        termination_ground, derived_from_measure_id, derivation, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
+        termination_ground, derived_from_measure_id, derivation, source_authority_order_id, current_revision, request_id, request_hash,
         created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, cancel_unshipped_orders
     )
     VALUES (
         $1, $2, $3, $4, $5, $6, $7,
         $8, $9, $10, $11, $12,
-        $13, $14, $15, $16, $17,
-        1, $18, $19, $20, $21, $22, $23, $24, $24, $25
+        $13, $14, $15, $16,
+        1, $17, $18, $19, $20, $21, $22, $23, $23, $24
     )
     ON CONFLICT (system_cause, request_id) WHERE system_cause IS NOT NULL DO NOTHING
-    RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
+    RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
 ), history AS (
     INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, system_cause, created_at)
     SELECT id, current_revision, statement, ends_at, created_by_admin_id, system_cause, created_at FROM created
 )
-SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at FROM created
+SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at FROM created
 `
 
 type InsertMeasureWithSystemRequestParams struct {
@@ -2267,7 +2152,6 @@ type InsertMeasureWithSystemRequestParams struct {
 	TerminationGround      *string
 	DerivedFromMeasureID   *uuid.UUID
 	Derivation             *string
-	SourceCaseID           *uuid.UUID
 	SourceAuthorityOrderID *uuid.UUID
 	RequestID              *uuid.UUID
 	RequestHash            []byte
@@ -2295,7 +2179,6 @@ type InsertMeasureWithSystemRequestRow struct {
 	TerminationGround           *string
 	DerivedFromMeasureID        *uuid.UUID
 	Derivation                  *string
-	SourceCaseID                *uuid.UUID
 	Status                      string
 	Version                     int64
 	CurrentRevision             int32
@@ -2334,7 +2217,6 @@ func (q *Queries) InsertMeasureWithSystemRequest(ctx context.Context, arg Insert
 		arg.TerminationGround,
 		arg.DerivedFromMeasureID,
 		arg.Derivation,
-		arg.SourceCaseID,
 		arg.SourceAuthorityOrderID,
 		arg.RequestID,
 		arg.RequestHash,
@@ -2362,7 +2244,6 @@ func (q *Queries) InsertMeasureWithSystemRequest(ctx context.Context, arg Insert
 		&i.TerminationGround,
 		&i.DerivedFromMeasureID,
 		&i.Derivation,
-		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
 		&i.CurrentRevision,
@@ -2526,7 +2407,7 @@ func (q *Queries) LinkedMeasureExists(ctx context.Context, arg LinkedMeasureExis
 }
 
 const linkedMeasuresOf = `-- name: LinkedMeasuresOf :many
-SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
+SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
 FROM moderation.measures
 WHERE derived_from_measure_id = $1 AND derivation = 'LINKED_ACCOUNT' AND status = 'ENFORCED'
 ORDER BY id
@@ -2557,7 +2438,6 @@ func (q *Queries) LinkedMeasuresOf(ctx context.Context, sourceID *uuid.UUID) ([]
 			&i.TerminationGround,
 			&i.DerivedFromMeasureID,
 			&i.Derivation,
-			&i.SourceCaseID,
 			&i.Status,
 			&i.Version,
 			&i.CurrentRevision,
@@ -2627,7 +2507,7 @@ func (q *Queries) MarkBuyerEndNotified(ctx context.Context, arg MarkBuyerEndNoti
 }
 
 const measureByAdminRequest = `-- name: MeasureByAdminRequest :one
-SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
+SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
 FROM moderation.measures
 WHERE created_by_admin_id = $1
   AND system_cause IS NULL
@@ -2658,7 +2538,6 @@ func (q *Queries) MeasureByAdminRequest(ctx context.Context, arg MeasureByAdminR
 		&i.TerminationGround,
 		&i.DerivedFromMeasureID,
 		&i.Derivation,
-		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
 		&i.CurrentRevision,
@@ -2683,7 +2562,7 @@ func (q *Queries) MeasureByAdminRequest(ctx context.Context, arg MeasureByAdminR
 }
 
 const measureByID = `-- name: MeasureByID :one
-SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
+SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
 FROM moderation.measures
 WHERE id = $1 AND store_id IS NOT NULL
 `
@@ -2707,7 +2586,6 @@ func (q *Queries) MeasureByID(ctx context.Context, id uuid.UUID) (ModerationMeas
 		&i.TerminationGround,
 		&i.DerivedFromMeasureID,
 		&i.Derivation,
-		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
 		&i.CurrentRevision,
@@ -2732,7 +2610,7 @@ func (q *Queries) MeasureByID(ctx context.Context, id uuid.UUID) (ModerationMeas
 }
 
 const measureBySystemRequest = `-- name: MeasureBySystemRequest :one
-SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
+SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
 FROM moderation.measures
 WHERE system_cause = $1
   AND request_id = $2
@@ -2762,7 +2640,6 @@ func (q *Queries) MeasureBySystemRequest(ctx context.Context, arg MeasureBySyste
 		&i.TerminationGround,
 		&i.DerivedFromMeasureID,
 		&i.Derivation,
-		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
 		&i.CurrentRevision,
@@ -3012,7 +2889,7 @@ func (q *Queries) MeasureRevisions(ctx context.Context, measureID uuid.UUID) ([]
 }
 
 const measuresByIDs = `-- name: MeasuresByIDs :many
-SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
+SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
 FROM moderation.measures
 WHERE id = ANY($1::uuid[]) AND store_id IS NOT NULL
 ORDER BY id
@@ -3043,7 +2920,6 @@ func (q *Queries) MeasuresByIDs(ctx context.Context, ids []uuid.UUID) ([]Moderat
 			&i.TerminationGround,
 			&i.DerivedFromMeasureID,
 			&i.Derivation,
-			&i.SourceCaseID,
 			&i.Status,
 			&i.Version,
 			&i.CurrentRevision,
@@ -3075,7 +2951,7 @@ func (q *Queries) MeasuresByIDs(ctx context.Context, ids []uuid.UUID) ([]Moderat
 }
 
 const measuresCitingFindings = `-- name: MeasuresCitingFindings :many
-SELECT DISTINCT m.id, m.account_id, m.store_id, m.buyer_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.source_case_id, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id, m.cancel_unshipped_orders, m.end_notified_at
+SELECT DISTINCT m.id, m.account_id, m.store_id, m.buyer_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id, m.cancel_unshipped_orders, m.end_notified_at
 FROM moderation.measure_findings mf
 JOIN moderation.measures m ON m.id = mf.measure_id
 WHERE mf.violation_id = ANY($1::uuid[]) AND m.store_id IS NOT NULL AND m.status = 'ENFORCED' AND m.id <> $2
@@ -3112,7 +2988,6 @@ func (q *Queries) MeasuresCitingFindings(ctx context.Context, arg MeasuresCiting
 			&i.TerminationGround,
 			&i.DerivedFromMeasureID,
 			&i.Derivation,
-			&i.SourceCaseID,
 			&i.Status,
 			&i.Version,
 			&i.CurrentRevision,
@@ -3144,7 +3019,7 @@ func (q *Queries) MeasuresCitingFindings(ctx context.Context, arg MeasuresCiting
 }
 
 const measuresWithEndedRemediation = `-- name: MeasuresWithEndedRemediation :many
-SELECT m.id, m.account_id, m.store_id, m.buyer_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.source_case_id, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id, m.cancel_unshipped_orders, m.end_notified_at
+SELECT m.id, m.account_id, m.store_id, m.buyer_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id, m.cancel_unshipped_orders, m.end_notified_at
 FROM moderation.measures m
 WHERE m.status = 'ENFORCED' AND m.kind = 'SUSPENSION' AND m.id <> ALL($1::uuid[])
   AND ($2::bigint IS NULL OR m.account_id = $2)
@@ -3182,7 +3057,6 @@ func (q *Queries) MeasuresWithEndedRemediation(ctx context.Context, arg Measures
 			&i.TerminationGround,
 			&i.DerivedFromMeasureID,
 			&i.Derivation,
-			&i.SourceCaseID,
 			&i.Status,
 			&i.Version,
 			&i.CurrentRevision,
@@ -3268,7 +3142,7 @@ func (q *Queries) MyEnforcements(ctx context.Context, arg MyEnforcementsParams) 
 }
 
 const openNoticeTerminations = `-- name: OpenNoticeTerminations :many
-SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
+SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
 FROM moderation.measures
 WHERE account_id = $1 AND status = 'ENFORCED' AND kind = 'TERMINATION' AND termination_ground = 'NOTICE' AND ends_at IS NULL
 ORDER BY id
@@ -3299,7 +3173,6 @@ func (q *Queries) OpenNoticeTerminations(ctx context.Context, accountID int64) (
 			&i.TerminationGround,
 			&i.DerivedFromMeasureID,
 			&i.Derivation,
-			&i.SourceCaseID,
 			&i.Status,
 			&i.Version,
 			&i.CurrentRevision,
@@ -3742,7 +3615,7 @@ SET status = 'REVOKED',
     updated_at = $4::timestamptz,
     version = version + 1
 WHERE id = $5 AND version = $6 AND status = 'ENFORCED'
-RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
+RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
 `
 
 type RevokeMeasureParams struct {
@@ -3780,7 +3653,6 @@ func (q *Queries) RevokeMeasure(ctx context.Context, arg RevokeMeasureParams) (M
 		&i.TerminationGround,
 		&i.DerivedFromMeasureID,
 		&i.Derivation,
-		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
 		&i.CurrentRevision,
@@ -3884,7 +3756,7 @@ SET review_by = $1::timestamptz,
     updated_at = $2,
     version = version + 1
 WHERE id = $3 AND version = $4 AND status = 'ENFORCED' AND basis = 'RISK'
-RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
+RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
 `
 
 type SetMeasureReviewParams struct {
@@ -3918,7 +3790,6 @@ func (q *Queries) SetMeasureReview(ctx context.Context, arg SetMeasureReviewPara
 		&i.TerminationGround,
 		&i.DerivedFromMeasureID,
 		&i.Derivation,
-		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
 		&i.CurrentRevision,
@@ -3947,7 +3818,7 @@ UPDATE moderation.measures
 SET updated_at = $1,
     version = version + 1
 WHERE id = $2 AND version = $3 AND status = 'ENFORCED'
-RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
+RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
 `
 
 type TouchMeasureParams struct {
@@ -3975,7 +3846,6 @@ func (q *Queries) TouchMeasure(ctx context.Context, arg TouchMeasureParams) (Mod
 		&i.TerminationGround,
 		&i.DerivedFromMeasureID,
 		&i.Derivation,
-		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
 		&i.CurrentRevision,

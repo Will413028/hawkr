@@ -583,9 +583,6 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return m.String(), ok
 	case "seller.PaymentAccount.payouts_inactive_note":
 		return t.SellerPaymentAccountPayoutsInactiveNote().String(), true
-	case "seller.ReportOutcome":
-		m, ok := t.SellerReportOutcome(goldenEnum(c.Value, "REPORT_OUTCOME_"))
-		return m.String(), ok
 	case "seller.RevokeReason":
 		m, ok := t.SellerRevokeReason(goldenEnum(c.Value, "REVOKE_REASON_"))
 		return m.String(), ok
@@ -601,8 +598,6 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 	case "seller.StoreField":
 		m, ok := t.SellerStoreField(goldenEnum(c.Value, "STORE_FIELD_"))
 		return m.String(), ok
-	case "seller.StoreReport.outcome_unset":
-		return t.SellerStoreReportOutcomeUnset().String(), true
 	case "seller.TerminationGround":
 		m, ok := t.SellerTerminationGround(goldenEnum(c.Value, "TERMINATION_GROUND_"))
 		return m.String(), ok

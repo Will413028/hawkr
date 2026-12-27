@@ -32,8 +32,7 @@ export enum ErrorReason {
    * （搭配 already_exists）。client 保留使用者的輸入，並顯示最新的版本讓使用者對照後再送出
    * （ADR 2026-09-25-optimistic-concurrency-etag）。ErrorInfo.metadata 的 conflictTarget 可以說是哪一個物件過時，值由各 API 定義、
    * client 不認得時照一般版本衝突處理。
-   * 商家治理（SellerGovernanceAdminService）：`report` 是請求帶的通報 etag 過時，`case` 是案件指令帶的案件 etag 過時，
-   * `target_case` 是分案或移動要加入的案件不成立（版本前進或已關閉），`category_case_opened` 是分案或移動要開新案件、而這個類別剛有了進行中的案件。`authority_order` 是主管機關來函的指令（完成、延長保存、記下告知）帶的來函 etag 過時。
+   * 商家治理：`authority_order` 是主管機關來函的指令（完成、延長保存、記下告知）帶的來函 etag 過時。
    * 採購（BuyerProcurementAppService、SellerProcurementAppService）：`request_revision` 是需求已被改版（expected_revision_id 過時），`candidate_set` 是候選集已不是需求現行有效的那一個，`publication_approval` 是發布核准已過時（已執行、已過期、版本不符、對應的需求版本或回價期限已不能發布），`publication` 是買家畫面上的詢價內容與賣家報價時依據的那份不同，`seller_response` 是賣家回價的版本已不是目前的（改價、撤回，或帶「尚無正式回價」卻已有一版；client 必須明確告知使用者報價已變動，不得靜默改用最新版重送），`run` 是取消用的 run 版本過時。
    *
    * @generated from enum value: VERSION_CONFLICT = 1;

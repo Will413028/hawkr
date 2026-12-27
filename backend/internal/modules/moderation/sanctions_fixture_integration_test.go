@@ -203,13 +203,6 @@ func (f *fixture) resetJobs(t *testing.T) {
 	must(t, jobsfixture.Clear(context.Background(), f.db))
 }
 
-func (f *fixture) riverJobs(t *testing.T) int {
-	t.Helper()
-	n, err := jobsfixture.Count(context.Background(), f.db)
-	must(t, err)
-	return n
-}
-
 type queuedJob struct {
 	args      []byte
 	scheduled time.Time
@@ -328,13 +321,15 @@ func (f *fixture) newModulesAt(t *testing.T, mac *seal.MAC, clock func() time.Ti
 	river := mustV[*jobs.Client](t)(jobs.NewInsertOnly(d))
 	registry, err := sellerfixture.NewRegistry()
 	must(t, err)
+	buyers := buyer.New(buyer.Deps{DB: d, Events: f.bus, Media: f.probe.Module, Jobs: river, Now: clock, Logger: log})
+	f.buyer = buyers
 	sellers := seller.New(seller.Deps{
-		DB: d, Events: f.bus, Jobs: river, Identity: f.identity, Media: f.probe.Module, Buyer: buyer.New(buyer.Deps{DB: d, Events: f.bus, Media: f.probe.Module, Jobs: river, Now: clock, Logger: log}), KYCMAC: mac, Payment: f.payments, Registry: registry,
+		DB: d, Events: f.bus, Jobs: river, Identity: f.identity, Media: f.probe.Module, Buyer: buyers, KYCMAC: mac, Payment: f.payments, Registry: registry,
 		Now: clock, Logger: log, Audit: audit,
 	})
 	return sellers, newModule(ports{
 		Parties: preservation.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID int64) (int64, error) { return -buyerID, nil }, nil).Buyers, Stores: partyfixture.DB(d).Stores},
-		DB:      d, Events: f.bus, Jobs: jobsfixture.Transactional{Queue: river}, Seller: sellers, Buyer: &buyer.Module{}, NewID: uuid.NewV7, Now: clock, Logger: log,
+		DB:      d, Events: f.bus, Jobs: jobsfixture.Transactional{Queue: river}, Seller: sellers, Buyer: buyers, NewID: uuid.NewV7, Now: clock, Logger: log,
 		Identity: f.identity, Media: f.probe, Payment: f.payments, Calendar: calendar, ContentMatch: f.matcher, Audit: audit,
 	}, f.content, orderRecorder{})
 }

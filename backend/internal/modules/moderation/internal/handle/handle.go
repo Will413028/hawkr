@@ -650,14 +650,6 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 		}
 		return ledger.LinkCase(ctx, q, ledger.CaseLink{CaseID: c.ID, MeasureID: *existing, Relation: model.RelationReused, AdminID: in.Actor.AdminID, At: s.d.Now().UTC()})
 	}
-	var chosen *uuid.UUID
-	if in.Submission != nil {
-		chosen = &in.Submission.ReportID
-	}
-	ids, err := q.ReportIDsOfCase(ctx, store.ReportIDsOfCaseParams{CaseID: c.ID, RequiredID: chosen, MaxRows: model.MaxSourceReports})
-	if err != nil {
-		return fmt.Errorf("moderation：讀取案件的檢舉：%w", err)
-	}
 	total, err := q.CountReportsOfCase(ctx, c.ID)
 	if err != nil {
 		return fmt.Errorf("moderation：計算案件的檢舉數：%w", err)
@@ -671,7 +663,7 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 		Statement: in.Text,
 		Note:      "moderation 案件 " + c.ID.String() + "（" + strconv.FormatInt(total, 10) + " 筆來源檢舉）",
 		Violation: &sanction.ViolationBasis{Finding: &sanction.NewFinding{
-			Category: in.Category, Severity: sanction.Severity(in.Severity), SourceModerationReportIDs: ids,
+			Category: in.Category, Severity: sanction.Severity(in.Severity),
 		}},
 		Takedown: &sanction.ContentTakedown{Contents: []sanction.TakedownContent{{ContentRef: ref, EvidenceRef: evidenceRef}}},
 		CaseID:   &c.ID,

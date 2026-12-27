@@ -74,6 +74,18 @@ func devSeedEnv(t *testing.T) *db.DB {
 		}
 	}
 	identityModule := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: events.NewBus(), Now: time.Now})
+	if _, err := d.Pool().Exec(ctx, `INSERT INTO identity.admins (access_subject, email, created_at, updated_at) VALUES ('dev_ops', 'dev_ops@hawkr.test', now(), now())`); err != nil {
+		t.Fatal(err)
+	}
+	buyers := newRealModules(t, d, events.NewBus()).buyers
+	for _, id := range []int64{devSeedProductReporter, devSeedStoreReporter} {
+		if _, err := d.Pool().Exec(ctx, `INSERT INTO identity.accounts (id, email) OVERRIDING SYSTEM VALUE VALUES ($1, $2)`, id, fmt.Sprintf("buyer%d@hawkr.test", id)); err != nil {
+			t.Fatal(err)
+		}
+		if err := buyers.OnAccountCreated(ctx, identity.AccountCreated{AccountID: id, Name: "測試買家"}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, id := range []int64{9, 4} {
 		if err := identityModule.GrantRole(ctx, identity.GrantRoleInput{AccountID: id, Role: identity.RoleSeller}); err != nil {
 			t.Fatal(err)
@@ -795,11 +807,6 @@ func TestDevSeedDeletesTheEvidenceRowsItOwns(t *testing.T) {
 	id := devSeedStores()[0].StoreID
 	app := rowJSON(t, d, `SELECT application_id::text FROM seller.kyc_applications WHERE store_id = $1`, id)
 	mustExec(t, d, `INSERT INTO seller.kyc_documents (application_id, position, asset_id, object_key) VALUES ($1, 0, '00000000-0000-7000-8000-0000000000c2', 'secure/k1')`, app)
-	if _, err := moderationAt(t, d, time.Now).SubmitStoreReport(context.Background(), moderation.SubmitReportInput{
-		StoreID: id, ReporterBuyerID: 7, AccountID: 4, Category: policy.Fraud, Description: "d", EvidenceTokens: []string{stagedEvidence(t, d, 4)},
-	}); err != nil {
-		t.Fatal(err)
-	}
 	measureID := insertViolationMeasure(t, d, id, "WARNING", true)
 	if n := count(t, d, `SELECT count(*) FROM moderation.measure_request_evidence e JOIN moderation.measure_requests r ON r.id = e.request_id WHERE r.measure_id = $1`, measureID); n < 1 {
 		t.Fatalf("措施 %s 沒有申訴佐證：%d 列", measureID, n)
@@ -808,16 +815,24 @@ func TestDevSeedDeletesTheEvidenceRowsItOwns(t *testing.T) {
 	if n := count(t, d, `SELECT count(*) FROM seller.kyc_documents WHERE asset_id = $1`, kycEvidenceAssetID); n < 1 {
 		t.Fatalf("KYC 證件沒有待刪列：%d 列", n)
 	}
-	if n := count(t, d, `SELECT count(*) FROM moderation.report_evidence`); n < 1 {
-		t.Fatalf("通報沒有佐證列：%d 列", n)
+	const seededReports = `SELECT (SELECT count(*) FROM moderation.reports r JOIN moderation.cases c ON c.id = r.case_id WHERE c.target_kind IN ('PRODUCT', 'STORE')) * 100
+		+ (SELECT count(*) FROM moderation.submission_evidence) * 10 + (SELECT count(*) FROM moderation.case_inquiries)`
+	if n := count(t, d, seededReports); n != 221 {
+		t.Fatalf("種子要有商品與店家檢舉各一筆、附件兩個、詢問一則（221）：%d", n)
 	}
 	if n := count(t, d, `SELECT count(*) FROM moderation.measure_request_evidence`); n < 1 {
 		t.Fatalf("申訴沒有佐證列：%d 列", n)
 	}
 	seedOK(t)
 	if n := count(t, d, `SELECT (SELECT count(*) FROM seller.kyc_documents WHERE asset_id = $1)
-		+ (SELECT count(*) FROM moderation.report_evidence) + (SELECT count(*) FROM moderation.measure_request_evidence)`, kycEvidenceAssetID); n != 0 {
+		+ (SELECT count(*) FROM moderation.measure_request_evidence)`, kycEvidenceAssetID); n != 0 {
 		t.Errorf("種子的證件與佐證列沒有刪乾淨：%d 列", n)
+	}
+	if n := count(t, d, seededReports); n != 221 {
+		t.Errorf("重跑種子後檢舉、附件與詢問要維持同樣的筆數（221）：%d", n)
+	}
+	if n := count(t, d, `SELECT count(*) FROM catalog.products WHERE title = '檢舉種子商品'`); n != 1 {
+		t.Errorf("重跑種子不能重複建立商品：%d", n)
 	}
 }
 

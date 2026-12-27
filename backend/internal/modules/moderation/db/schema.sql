@@ -149,144 +149,6 @@ CREATE TABLE moderation.reporter_daily_counts (
     CONSTRAINT reporter_daily_counts_submitted_check CHECK (submitted >= 1 AND submitted <= 20)
 );
 
-CREATE TABLE moderation.store_cases (
-    id                 UUID PRIMARY KEY,
-    store_id           BIGINT NOT NULL,
-    category           TEXT NOT NULL,
-    severity           TEXT NOT NULL,
-    version            BIGINT NOT NULL DEFAULT 1,
-    opened_at          TIMESTAMPTZ NOT NULL,
-    opened_by_admin_id BIGINT NOT NULL,
-    closed_at          TIMESTAMPTZ,
-    closed_by_admin_id BIGINT,
-    close_reason       TEXT,
-    decision           TEXT,
-    decision_note      TEXT,
-    updated_at         TIMESTAMPTZ NOT NULL,
-    CONSTRAINT cases_report_key UNIQUE (id, store_id, category),
-    CONSTRAINT cases_store_key UNIQUE (id, store_id),
-    CONSTRAINT store_cases_category_check CHECK (category IN (
-        'FOOD_SAFETY', 'PROHIBITED_GOODS', 'UNLICENSED_SALE', 'MISLEADING_INFO', 'FAKE_CERTIFICATION', 'COUNTERFEIT',
-        'IP_INFRINGEMENT', 'FRAUD', 'OFF_PLATFORM_TRADE', 'PRIVACY', 'IMPERSONATION', 'PLATFORM_ABUSE', 'SPAM', 'HARASSMENT', 'HATE', 'SEXUAL_CONTENT'
-    )),
-    CONSTRAINT store_cases_severity_check CHECK (severity IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')),
-    CONSTRAINT store_cases_close_check CHECK ((
-        (closed_at IS NULL AND closed_by_admin_id IS NULL AND close_reason IS NULL AND decision IS NULL AND decision_note IS NULL) OR
-        (closed_at >= opened_at AND closed_by_admin_id > 0 AND close_reason = 'DECIDED' AND decision IN ('ACTION_TAKEN', 'NO_ACTION') AND
-         (decision_note IS NULL OR char_length(decision_note) BETWEEN 1 AND 2000)) OR
-        (closed_at >= opened_at AND closed_by_admin_id > 0 AND close_reason = 'NO_REPORTS' AND decision IS NULL AND decision_note IS NULL)
-    ) IS TRUE),
-    CONSTRAINT cases_decision_note_text_check CHECK (decision_note !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT cases_admin_check CHECK (opened_by_admin_id > 0),
-    CONSTRAINT store_cases_version_check CHECK (version >= 1),
-    CONSTRAINT cases_updated_check CHECK (updated_at >= opened_at)
-);
-CREATE UNIQUE INDEX store_cases_one_open ON moderation.store_cases (store_id, category) WHERE closed_at IS NULL;
-CREATE INDEX store_cases_opened ON moderation.store_cases (opened_at DESC, id DESC);
-CREATE INDEX store_cases_open ON moderation.store_cases (opened_at DESC, id DESC) WHERE closed_at IS NULL;
-CREATE INDEX store_cases_closed ON moderation.store_cases (opened_at DESC, id DESC) WHERE closed_at IS NOT NULL;
-CREATE INDEX store_cases_store ON moderation.store_cases (store_id, opened_at DESC, id DESC);
-
-CREATE TABLE moderation.store_reports (
-    id                    UUID PRIMARY KEY,
-    store_id              BIGINT NOT NULL,
-    product_id            TEXT,
-    order_no              TEXT,
-    category              TEXT NOT NULL,
-    description           TEXT NOT NULL,
-    reporter_buyer_id     BIGINT NOT NULL,
-    case_id               UUID,
-    assessed_category     TEXT,
-    triaged_at            TIMESTAMPTZ,
-    triaged_by_admin_id   BIGINT,
-    outcome               TEXT,
-    resolved_at           TIMESTAMPTZ,
-    resolved_by_admin_id  BIGINT,
-    resolution_note       TEXT,
-    supplements_seen_seq  SMALLINT NOT NULL DEFAULT 0,
-    version               BIGINT NOT NULL DEFAULT 1,
-    created_at            TIMESTAMPTZ NOT NULL,
-    updated_at            TIMESTAMPTZ NOT NULL,
-    CONSTRAINT store_reports_category_check CHECK (category IN (
-        'FOOD_SAFETY', 'PROHIBITED_GOODS', 'UNLICENSED_SALE', 'MISLEADING_INFO', 'FAKE_CERTIFICATION', 'COUNTERFEIT',
-        'IP_INFRINGEMENT', 'FRAUD', 'OFF_PLATFORM_TRADE', 'PRIVACY', 'IMPERSONATION', 'OTHER'
-    )),
-    CONSTRAINT store_reports_outcome_check CHECK (outcome IN ('ACTION_TAKEN', 'NO_VIOLATION', 'INSUFFICIENT', 'DUPLICATE', 'ABUSIVE')),
-    CONSTRAINT reports_description_check CHECK (char_length(description) BETWEEN 1 AND 2000),
-    CONSTRAINT reports_product_id_check CHECK (char_length(product_id) BETWEEN 1 AND 64),
-    CONSTRAINT reports_order_no_check CHECK (char_length(order_no) BETWEEN 1 AND 64),
-    CONSTRAINT store_reports_reporter_check CHECK (reporter_buyer_id > 0),
-    CONSTRAINT store_reports_triage_check CHECK (
-        (case_id IS NULL) = (assessed_category IS NULL) AND (case_id IS NULL) = (triaged_at IS NULL) AND
-        (triaged_at IS NULL) = (triaged_by_admin_id IS NULL) AND (triaged_at IS NULL OR triaged_at >= created_at)
-    ),
-    CONSTRAINT store_reports_resolved_check CHECK (
-        (outcome IS NULL) = (resolved_at IS NULL) AND (resolved_at IS NULL) = (resolved_by_admin_id IS NULL) AND
-        (resolution_note IS NULL OR (resolved_at IS NOT NULL AND char_length(resolution_note) BETWEEN 1 AND 2000)) AND
-        (resolved_at IS NULL OR resolved_at >= created_at)
-    ),
-    CONSTRAINT store_reports_action_taken_check CHECK (outcome IS DISTINCT FROM 'ACTION_TAKEN' OR case_id IS NOT NULL),
-    CONSTRAINT reports_admin_check CHECK (triaged_by_admin_id > 0 AND resolved_by_admin_id > 0),
-    CONSTRAINT store_reports_counts_check CHECK (version >= 1),
-    CONSTRAINT reports_supplements_seen_check CHECK (supplements_seen_seq BETWEEN 0 AND 10),
-    CONSTRAINT reports_store_key UNIQUE (id, store_id),
-    CONSTRAINT store_reports_case_fkey FOREIGN KEY (case_id, store_id, assessed_category) REFERENCES moderation.store_cases (id, store_id, category)
-);
-CREATE INDEX store_reports_created ON moderation.store_reports (created_at DESC, id DESC);
-CREATE INDEX store_reports_store ON moderation.store_reports (store_id, created_at DESC, id DESC);
-CREATE INDEX store_reports_reporter ON moderation.store_reports (reporter_buyer_id, created_at DESC, id DESC);
-CREATE INDEX store_reports_awaiting_triage ON moderation.store_reports (created_at, id) WHERE case_id IS NULL AND outcome IS NULL;
-CREATE INDEX store_reports_case ON moderation.store_reports (case_id, created_at, id) WHERE case_id IS NOT NULL;
-CREATE UNIQUE INDEX store_reports_buyer_daily ON moderation.store_reports (
-    reporter_buyer_id, store_id, category, ((created_at AT TIME ZONE 'Asia/Taipei')::date)
-) WHERE outcome IS NULL;
-
-CREATE TABLE moderation.report_supplements (
-    id          UUID PRIMARY KEY,
-    report_id   UUID NOT NULL REFERENCES moderation.store_reports (id),
-    description TEXT NOT NULL,
-    seq         SMALLINT NOT NULL,
-    created_at  TIMESTAMPTZ NOT NULL,
-    CONSTRAINT report_supplements_report_key UNIQUE (id, report_id),
-    CONSTRAINT report_supplements_seq_key UNIQUE (id, report_id, seq),
-    CONSTRAINT report_supplements_report_seq_key UNIQUE (report_id, seq),
-    CONSTRAINT report_supplements_seq_check CHECK (seq BETWEEN 1 AND 10),
-    CONSTRAINT report_supplements_description_check CHECK (char_length(description) BETWEEN 1 AND 2000)
-);
-CREATE INDEX report_supplements_report ON moderation.report_supplements (report_id, created_at, id);
-
-CREATE TABLE moderation.report_evidence (
-    report_id      UUID NOT NULL REFERENCES moderation.store_reports (id),
-    submission_seq SMALLINT NOT NULL,
-    position       INTEGER NOT NULL,
-    supplement_id  UUID,
-    asset_id       UUID NOT NULL,
-    object_key     TEXT NOT NULL,
-    PRIMARY KEY (report_id, submission_seq, position),
-    CONSTRAINT report_evidence_submission_check CHECK (submission_seq BETWEEN 0 AND 10),
-    CONSTRAINT report_evidence_position_check CHECK (position BETWEEN 0 AND 4),
-    CONSTRAINT report_evidence_supplement_check CHECK ((submission_seq = 0) = (supplement_id IS NULL)),
-    CONSTRAINT report_evidence_asset_check CHECK (object_key <> ''),
-    CONSTRAINT report_evidence_supplement_fkey FOREIGN KEY (supplement_id, report_id, submission_seq) REFERENCES moderation.report_supplements (id, report_id, seq)
-);
-
-CREATE TABLE moderation.report_case_moves (
-    id           UUID PRIMARY KEY,
-    report_id    UUID NOT NULL,
-    store_id     BIGINT NOT NULL,
-    from_case_id UUID NOT NULL,
-    to_case_id   UUID NOT NULL,
-    admin_id     BIGINT NOT NULL,
-    moved_at     TIMESTAMPTZ NOT NULL,
-    CONSTRAINT report_case_moves_report_fkey FOREIGN KEY (report_id, store_id) REFERENCES moderation.store_reports (id, store_id),
-    CONSTRAINT report_case_moves_from_fkey FOREIGN KEY (from_case_id, store_id) REFERENCES moderation.store_cases (id, store_id),
-    CONSTRAINT report_case_moves_to_fkey FOREIGN KEY (to_case_id, store_id) REFERENCES moderation.store_cases (id, store_id),
-    CONSTRAINT report_case_moves_distinct_check CHECK (from_case_id <> to_case_id),
-    CONSTRAINT report_case_moves_admin_check CHECK (admin_id > 0)
-);
-CREATE INDEX report_case_moves_from ON moderation.report_case_moves (from_case_id, moved_at, id);
-CREATE INDEX report_case_moves_to ON moderation.report_case_moves (to_case_id, moved_at, id);
-
 CREATE TABLE moderation.case_inquiries (
     id                         UUID PRIMARY KEY,
     case_id                    UUID NOT NULL,
@@ -406,20 +268,6 @@ CREATE INDEX violations_store ON moderation.violations (store_id, created_at DES
 CREATE INDEX violations_account ON moderation.violations (account_id, created_at DESC, id DESC);
 CREATE INDEX violations_escalation ON moderation.violations (account_id, created_at)
     WHERE store_id IS NOT NULL AND status = 'ENFORCED' AND COALESCE(escalated_from, severity) = 'MEDIUM';
-
-CREATE TABLE moderation.finding_reports (
-    violation_id UUID NOT NULL REFERENCES moderation.violations (id),
-    report_id    UUID NOT NULL REFERENCES moderation.store_reports (id),
-    PRIMARY KEY (violation_id, report_id)
-);
-CREATE INDEX finding_reports_report ON moderation.finding_reports (report_id);
-
-CREATE TABLE moderation.finding_moderation_reports (
-    violation_id UUID NOT NULL REFERENCES moderation.violations (id),
-    report_id    UUID NOT NULL REFERENCES moderation.reports (id),
-    PRIMARY KEY (violation_id, report_id)
-);
-CREATE INDEX finding_moderation_reports_report ON moderation.finding_moderation_reports (report_id);
 
 CREATE TABLE moderation.authority_orders (
     id                     UUID PRIMARY KEY,
@@ -565,7 +413,6 @@ CREATE TABLE moderation.measures (
     termination_ground  TEXT,
     derived_from_measure_id UUID REFERENCES moderation.measures (id),
     derivation          TEXT,
-    source_case_id      UUID,
     status              TEXT NOT NULL DEFAULT 'ENFORCED',
     version             BIGINT NOT NULL DEFAULT 1,
     current_revision    INTEGER NOT NULL,
@@ -588,14 +435,13 @@ CREATE TABLE moderation.measures (
     CONSTRAINT measures_end_notified_check CHECK (
         end_notified_at IS NULL OR (buyer_id IS NOT NULL AND kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION'))
     ),
-    CONSTRAINT measures_source_case_fkey FOREIGN KEY (source_case_id, store_id) REFERENCES moderation.store_cases (id, store_id),
     CONSTRAINT measures_kind_check CHECK (kind IN ('WARNING', 'SUSPENSION', 'TERMINATION', 'CONTENT_TAKEDOWN', 'BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION')),
     CONSTRAINT measures_subject_check CHECK (
         num_nonnulls(store_id, buyer_id) = 1 AND (
             (store_id IS NOT NULL AND kind IN ('WARNING', 'SUSPENSION', 'TERMINATION', 'CONTENT_TAKEDOWN')) OR
             (buyer_id IS NOT NULL AND kind IN ('WARNING', 'BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND basis = 'VIOLATION' AND
              NOT cancel_unshipped_orders AND
-             num_nonnulls(termination_ground, risk_ground, review_by, derived_from_measure_id, derivation, system_cause, source_case_id,
+             num_nonnulls(termination_ground, risk_ground, review_by, derived_from_measure_id, derivation, system_cause,
                           revoked_cascade_from_measure_id) = 0)
         )
     ),
@@ -691,7 +537,6 @@ CREATE INDEX measures_enforced_suspension ON moderation.measures (account_id, st
 CREATE INDEX measures_active_timed ON moderation.measures (ends_at, starts_at) WHERE status = 'ENFORCED' AND kind IN ('SUSPENSION', 'TERMINATION') AND ends_at IS NOT NULL;
 CREATE INDEX measures_active_open ON moderation.measures (starts_at) WHERE status = 'ENFORCED' AND kind IN ('SUSPENSION', 'TERMINATION') AND ends_at IS NULL;
 CREATE INDEX measures_source ON moderation.measures (derived_from_measure_id) WHERE derived_from_measure_id IS NOT NULL;
-CREATE INDEX measures_source_case ON moderation.measures (source_case_id) WHERE source_case_id IS NOT NULL;
 CREATE INDEX measures_source_authority_order ON moderation.measures (source_authority_order_id) WHERE source_authority_order_id IS NOT NULL;
 CREATE UNIQUE INDEX measures_id_status ON moderation.measures (id, status);
 CREATE UNIQUE INDEX measures_linked_source ON moderation.measures (derived_from_measure_id, account_id) WHERE derivation = 'LINKED_ACCOUNT' AND status = 'ENFORCED';

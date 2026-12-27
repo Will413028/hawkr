@@ -1,5 +1,7 @@
 # Seller Violation Management Runbook（商家通報處理）
 
+> **注意（2026-12-28）**：本手冊的通報、分案與「商家通報」頁步驟屬於已刪除的舊流程。檢舉現在送出即進入統一案件，後台 API 是 `ModerationAdminService` 的 `ListCases`、`GetCase`、`DecideCase`、`MarkReport`（行為見 `backend/docs/modules/moderation.md` §10）；畫面步驟隨後台改版重寫。
+
 > 本 runbook 處理登入端買家／賣家對賣家的通報（`seller.reports`，admin 頁面「商家通報」）所開的案件，以及 admin 主動建立措施（無來源通報）。
 >
 > **食安通報**（類別是食安，可匿名送出）同樣在「商家通報」處理，嚴重度與期限不同，見 [`food-safety-incident-runbook.md`](./food-safety-incident-runbook.md)。
@@ -84,7 +86,7 @@
 **詳細判斷（kind 與依據選用、給賣家的理由撰寫）見** [`seller-governance-shared.md` §1, §2](./seller-governance-shared.md)。
 
 - 建立時必填：給賣家的理由（`statement`）與第一則內部註記（`note`）；來源通報（`source_report_ids`，同一家店、結果不是未違規、內容不足或濫報的通報，最多 20 筆）可省略，但沒有來源通報時內部註記必須附明確證據連結（OSS object、後台查詢結果截圖）。
-- 從案件詳情建立時請求帶 `source_case_id`，措施記為案件導出的措施（任何種類都可以）；違規依據的對話框預填案件的類別與案件裡最早的 20 筆可以當來源的通報。在店家詳情建立的措施沒有案件。
+- 從案件詳情建立時請求帶 `case_id`，措施記為案件導出的措施（任何種類都可以）；違規依據的對話框預填案件的類別與案件裡最早的 20 筆可以當來源的通報。在店家詳情建立的措施沒有案件。
 - 重送同一個建立請求用同一個 `request_id`（admin UI 的對話框已處理）；內容不同的重送會被拒絕。
 - RISK 措施的 `statement`（給賣家的理由）**必須寫出補正方式**（條款第 4.3 條：什麼風險、要做到什麼、附什麼事證才能請求解除）；賣家依它請求補正後解除（§5.2）。VIOLATION 措施沒有補正入口，不需要寫。
 - RISK 措施的複審：複審期限預設 7 天、上限 30 天。風險排除時用 `EndMeasure`；需要延後時用 `ScheduleMeasureReview`（必填內部註記說明理由）。複審到期的措施出現在 `ListMeasures` 的複審到期篩選，不處理會一直留在收件匣。
@@ -180,7 +182,7 @@
 
 - 查賣家近 90 天的認定（升級判斷依據，見 [`seller-governance-shared.md` §4](./seller-governance-shared.md)）：`ListViolations(account_id, status=ENFORCED)`
 - 查帳號的所有措施與狀態：`ListMeasures(account_id)`
-- 查案件導出的措施：`ListMeasures(source_case_id)`（案件詳情的「導出的措施」）；以某筆通報為來源的措施：`ListMeasures(source_report_id)`
+- 查案件導出的措施：`ListMeasures(case_id)`（案件詳情的「導出的措施」）；以某筆通報為來源的措施：`ListMeasures(source_report_id)`
 - 查待處理的請求（申訴與補正）：`ListMeasures(request_state=PENDING)`，只看申訴或補正再加 `request_kind`
 - 查複審到期的 RISK 措施：`ListMeasures(review_due=true)`
 

@@ -145,15 +145,6 @@
       "why": "下架決定略過目標內容種類檢查，POST 上的 FOOD_SAFETY 會被接受。"
     },
     {
-      "id": "seller-triage-accepts-community-only-category",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/moderation/internal/governance/triage.go",
-      "old": "if err := validAssessed(in.AssessedCategory); err != nil {",
-      "new": "if err := validAssessed(\"FRAUD\"); err != nil {",
-      "test": "internal/modules/moderation ^TestTriageOfAStoreAcceptsHarassmentButNotOther$",
-      "why": "分案接受平台不能判定的 OTHER。"
-    },
-    {
       "id": "authority-order-targets-event-skipped",
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/governance/authority.go",

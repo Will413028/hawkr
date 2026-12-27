@@ -267,10 +267,6 @@ const ReviewWindow = 30 * 24 * time.Hour
 
 const MaxCitedFindings = 20
 
-const MaxSourceModerationReports = 20
-
-const MaxSourceReports = 20
-
 type MeasureRequest struct {
 	ID             uuid.UUID
 	Kind           RequestKind
@@ -897,13 +893,9 @@ type ViolationBasis struct {
 }
 
 type NewFinding struct {
-	Category        policy.Category
-	Severity        Severity
-	SourceReportIDs []uuid.UUID
-
+	Category                policy.Category
+	Severity                Severity
 	SourceAuthorityOrderIDs []uuid.UUID
-
-	SourceModerationReportIDs []uuid.UUID
 }
 
 type RiskBasis struct{ Ground seller.RiskGround }
@@ -920,8 +912,6 @@ type CreateMeasureInput struct {
 	Note      string
 	Violation *ViolationBasis
 	Risk      *RiskBasis
-
-	SourceCaseID *uuid.UUID
 
 	CaseID *uuid.UUID
 
@@ -1194,8 +1184,6 @@ type AdminMeasureListInput struct {
 	RequestState       *RequestState
 	RequestKind        *RequestKind
 	ReviewDue          bool
-
-	SourceCaseID, SourceReportID *uuid.UUID
 
 	SourceAuthorityOrderID *uuid.UUID
 	PageSize               int32

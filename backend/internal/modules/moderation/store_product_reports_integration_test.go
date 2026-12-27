@@ -503,41 +503,6 @@ func TestReportingAProductConcurrentWithItsDeletion(t *testing.T) {
 	must(t, deleteErr)
 }
 
-func TestTakedownSourcesAlwaysIncludeTheChosenReport(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx := context.Background()
-	s := f.shop(t)
-	reports := make([]uuid.UUID, 23)
-	var last SubmitResult
-	for i := range reports {
-		reporter, _ := f.newBuyer(t)
-		f.advance(time.Second)
-		last = f.send(t, storeReport(reporter, productTarget(s.product), policy.Counterfeit))
-		reports[i] = last.Report.ID
-	}
-	chosen := reports[22]
-	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{
-		CaseID: last.Case.ID, Version: last.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"},
-		Decision: DecisionViolation, Action: ActionTakedown, Category: policy.Counterfeit, Severity: string(SeverityValues()[0]), Text: "仿冒品", Submission: &SubmissionRef{ReportID: chosen},
-	}))
-	sourced := func(ids []uuid.UUID) int {
-		return f.count(t, `SELECT count(*) FROM moderation.finding_moderation_reports r
-			JOIN moderation.case_measures m ON m.case_id = $1
-			JOIN moderation.violations v ON v.id = r.violation_id AND v.origin_measure_id = m.measure_id
-			WHERE r.report_id = ANY($2)`, last.Case.ID, ids)
-	}
-	if n := sourced(reports); n != 20 {
-		t.Fatalf("來源檢舉 %d 筆，預期 20", n)
-	}
-	if sourced([]uuid.UUID{chosen}) != 1 {
-		t.Fatal("指定依據的那筆檢舉一定要在來源裡")
-	}
-	if n := sourced(reports[:19]); n != 19 {
-		t.Fatalf("其餘名額用最舊的補：%d", n)
-	}
-}
-
 func TestProductAndStoreCasesRefuseATakedownMeasureButTakeStoreLevelOnes(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -567,5 +532,19 @@ func TestProductAndStoreCasesRefuseATakedownMeasureButTakeStoreLevelOnes(t *test
 		}
 		in.Kind, in.Takedown = MeasureWarning, nil
 		mustV[CreateMeasureResult](t)(f.module.CreateMeasure(ctx, in))
+	}
+}
+
+func TestAClosedStoreThatWasEverPublicCanStillBeReported(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	account, s := f.open(t)
+	reporter, _ := f.newBuyer(t)
+	f.everExposed(t, s.StoreID)
+	_, err := sellerfixture.Close(ctx, f.db, f.seller, account)
+	must(t, err)
+	if _, err := f.module.SubmitReport(ctx, storeReport(reporter, storeTarget(s.StoreID), policy.FoodSafety)); err != nil {
+		t.Fatalf("曾經公開過、已關閉的店要能檢舉：%v", err)
 	}
 }

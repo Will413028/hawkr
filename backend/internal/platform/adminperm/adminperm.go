@@ -129,15 +129,6 @@ const (
 	SellerKYCApplicationsRequery           Permission = "seller.kyc_applications.requery_registration"
 	SellerKYCDocumentAccessesList          Permission = "seller.kyc_document_accesses.list"
 	SellerKYCDocumentsGet                  Permission = "seller.kyc_documents.get"
-	SellerReportsList                      Permission = "seller.reports.list"
-	SellerReportsGet                       Permission = "seller.reports.get"
-	SellerReportsMarkSupplementsSeen       Permission = "seller.reports.mark_supplements_seen"
-	SellerReportsTriage                    Permission = "seller.reports.triage"
-	SellerReportsResolve                   Permission = "seller.reports.resolve"
-	SellerReportsMove                      Permission = "seller.reports.move"
-	SellerCasesList                        Permission = "seller.cases.list"
-	SellerCasesGet                         Permission = "seller.cases.get"
-	SellerCasesDecide                      Permission = "seller.cases.decide"
 	SellerAuthorityOrdersCreate            Permission = "seller.authority_orders.create"
 	SellerAuthorityOrdersList              Permission = "seller.authority_orders.list"
 	SellerAuthorityOrdersGet               Permission = "seller.authority_orders.get"
@@ -206,8 +197,6 @@ func Catalog() []Permission {
 		SellerKYCApplicationsList, SellerKYCApplicationsGet, SellerKYCApplicationsApprove, SellerKYCApplicationsReject,
 		SellerKYCApplicationsRequery,
 		SellerKYCDocumentAccessesList, SellerKYCDocumentsGet,
-		SellerReportsList, SellerReportsGet, SellerReportsMarkSupplementsSeen, SellerReportsTriage, SellerReportsResolve, SellerReportsMove,
-		SellerCasesList, SellerCasesGet, SellerCasesDecide,
 
 		SellerAuthorityOrdersCreate, SellerAuthorityOrdersList, SellerAuthorityOrdersGet, SellerAuthorityOrdersComplete, SellerAuthorityOrdersExtendHold,
 		SellerAuthorityOrdersRecordNotice, SellerAuthorityOrdersRevoke,

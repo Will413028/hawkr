@@ -69,11 +69,6 @@ func TestRegistryValuesMatchTheOwnersEnums(t *testing.T) {
 		{registry.InquiryKindExplanation, string(moderation.InquiryKindExplanation)},
 		{registry.DeadlineTierSevenDays, string(payment.DeadlineSevenDays)},
 		{registry.DeadlineTierOneDay, string(payment.DeadlineOneDay)},
-		{registry.ReportOutcomeActionTaken, string(moderation.OutcomeActionTaken)},
-		{registry.ReportOutcomeNoViolation, string(moderation.StoreOutcomeNoViolation)},
-		{registry.ReportOutcomeInsufficient, string(moderation.OutcomeInsufficient)},
-		{registry.ReportOutcomeDuplicate, string(moderation.OutcomeDuplicate)},
-		{registry.ReportOutcomeAbusive, string(moderation.OutcomeAbusive)},
 		{registry.ReportOutcomeInsufficient, string(moderation.MarkInsufficient)},
 		{registry.ReportOutcomeDuplicate, string(moderation.MarkDuplicate)},
 		{registry.ReportOutcomeAbusive, string(moderation.MarkAbusive)},
@@ -122,9 +117,9 @@ func TestEveryOwnerEnumValueRenders(t *testing.T) {
 				t.Errorf("詢問 %s/%s：%v", k, l, err)
 			}
 		}
-		for _, o := range moderation.OutcomeValues() {
-			p := registry.ReportResolvedParams{ReportID: id, BuyerID: 1, Outcome: string(o), OccurredAt: at}
-			if o == moderation.OutcomeDuplicate || o == moderation.OutcomeAbusive {
+		for _, o := range []string{registry.ReportOutcomeActionTaken, registry.ReportOutcomeNoViolation, registry.ReportOutcomeInsufficient, registry.ReportOutcomeDuplicate, registry.ReportOutcomeAbusive} {
+			p := registry.ReportResolvedParams{ReportID: id, BuyerID: 1, Outcome: o, OccurredAt: at}
+			if o == registry.ReportOutcomeDuplicate || o == registry.ReportOutcomeAbusive {
 				p.CaseOutcome = registry.ReportOutcomeActionTaken
 			}
 			if err := render(t, "report_resolved", p, l); err != nil {

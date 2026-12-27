@@ -272,6 +272,10 @@ func (m *Module) Admin(ctx context.Context, id int64) (Admin, error) {
 	return m.admin.Admin(ctx, id)
 }
 
+func (m *Module) AdminIDOfSubject(ctx context.Context, subject string) (int64, bool, error) {
+	return m.admin.IDBySubject(ctx, subject)
+}
+
 func (m *Module) Admins(ctx context.Context, ids []int64) (map[int64]Admin, error) {
 	return m.admin.Admins(ctx, ids)
 }

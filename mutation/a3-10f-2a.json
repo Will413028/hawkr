@@ -3,11 +3,11 @@
   {
    "id": "report-reporter-buyer-id-accepts-null",
    "stack": "go-integration",
-   "file": "backend/internal/modules/moderation/db/migrations/20261226223404_moderation_sanctions_schema.sql",
-   "old": "CREATE TABLE \"moderation\".\"store_reports\" (\n  \"id\" uuid NOT NULL,\n  \"store_id\" bigint NOT NULL,\n  \"product_id\" text NULL,\n  \"order_no\" text NULL,\n  \"category\" text NOT NULL,\n  \"description\" text NOT NULL,\n  \"reporter_buyer_id\" bigint NOT NULL,",
-   "new": "CREATE TABLE \"moderation\".\"store_reports\" (\n  \"id\" uuid NOT NULL,\n  \"store_id\" bigint NOT NULL,\n  \"product_id\" text NULL,\n  \"order_no\" text NULL,\n  \"category\" text NOT NULL,\n  \"description\" text NOT NULL,\n  \"reporter_buyer_id\" bigint NULL,",
+   "file": "backend/internal/modules/moderation/db/migrations/20261121104754_report_store_reporters_and_takedown_kinds.sql",
+   "old": "CHECK ((reporter_buyer_id IS NOT NULL) <> (reporter_store_id IS NOT NULL)), ADD CONSTRAINT \"reports_reporter_store_check\"",
+   "new": "CHECK (true), ADD CONSTRAINT \"reports_reporter_store_check\"",
    "test": "internal/modules/moderation ^TestReportSchemaConstraints$",
-   "why": "reports.reporter_buyer_id is no longer NOT NULL, and the CHECK (reporter_buyer_id > 0) lets NULL through, so an anonymous report is accepted again."
+   "why": "A report without any reporter is accepted again."
   }
  ]
 }

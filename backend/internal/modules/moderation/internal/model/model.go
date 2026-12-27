@@ -23,8 +23,6 @@ const (
 
 	MaxOrderNoRunes = 64
 
-	MaxSourceReports = 20
-
 	MaxTextRunes = 500
 
 	ChatContextWindow = 5

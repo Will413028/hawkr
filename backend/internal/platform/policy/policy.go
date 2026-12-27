@@ -53,8 +53,6 @@ func Values() []Category {
 
 func Community() []Category { return []Category{Spam, Harassment, Hate, SexualContent} }
 
-func ReporterSelectable() []Category { return slices.Clone(acceptedSellerCreateReportRequestCategory) }
-
 func ReporterSelectableFor(kind contentkind.Kind) []Category {
 	applicable := AppliesTo(kind)
 	if len(applicable) == 0 {
@@ -73,10 +71,6 @@ func AppliesTo(kind contentkind.Kind) []Category {
 
 func CommunityAssessable() []Category {
 	return slices.Clone(communityAssessableCategoriesGenerated)
-}
-
-func (c Category) ReporterSelectable() bool {
-	return slices.Contains(acceptedSellerCreateReportRequestCategory, c)
 }
 
 func (c Category) Assessable() bool { return c != Other && c.valid() }

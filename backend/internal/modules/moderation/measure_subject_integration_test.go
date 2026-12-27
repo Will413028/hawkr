@@ -102,7 +102,6 @@ func TestMeasureSubjectChecks(t *testing.T) {
 		"買家用內容下架":      {buyer.with(columns{"kind": "CONTENT_TAKEDOWN"}), subject},
 		"買家終止合作":       {buyer.with(columns{"kind": "TERMINATION", "termination_ground": "FRAUD"}), subject},
 		"買家有系統建立欄位":    {buyer.with(columns{"created_by_admin_id": nil, "system_cause": "CONTENT_MATCH", "request_id": uuid.NewV7(), "request_hash": make([]byte, 32), "automated_detection": true, "automated_decision": "FULLY"}), subject},
-		"買家有來源案件":      {buyer.with(columns{"source_case_id": uuid.NewV7()}), subject},
 		"買家有連帶撤銷":      {buyer.with(columns{"status": "REVOKED", "revoked_reason": "CASCADED", "revoked_by_admin_id": int64(1), "revoked_at": later, "revoked_cascade_from_measure_id": existing.ID}), subject},
 		"買家依據風險類型":     {buyer.with(columns{"basis": "RISK", "lead_finding_id": nil, "risk_ground": "FRAUD", "review_by": later}), "measures_basis_check"},
 		"買家取消未出貨訂單":    {buyer.with(columns{"cancel_unshipped_orders": true}), "measures_cancel_unshipped_check"},

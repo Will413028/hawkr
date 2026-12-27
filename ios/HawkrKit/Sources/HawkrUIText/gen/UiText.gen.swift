@@ -2390,35 +2390,6 @@ extension Hawkr_Seller_V1alpha1_OnboardingTaskId {
   }
 }
 
-extension Hawkr_Seller_V1alpha1_ReportOutcome {
-  public func uiText(_ locale: UiLocale) -> String? {
-    switch (locale, self.rawValue) {
-    case (.zhTw, 1):
-      return "已處理（已採取措施）"
-    case (.en, 1):
-      return "Resolved (action taken)"
-    case (.zhTw, 2):
-      return "已處理（不違規）"
-    case (.en, 2):
-      return "Resolved (no violation)"
-    case (.zhTw, 3):
-      return "已處理（資料不足）"
-    case (.en, 3):
-      return "Resolved (insufficient information)"
-    case (.zhTw, 4):
-      return "已處理（重複檢舉）"
-    case (.en, 4):
-      return "Resolved (duplicate report)"
-    case (.zhTw, 5):
-      return "已處理（不受理）"
-    case (.en, 5):
-      return "Resolved (not accepted)"
-    default:
-      return nil
-    }
-  }
-}
-
 extension Hawkr_Seller_V1alpha1_RevokeReason {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
@@ -3598,14 +3569,5 @@ public func sellerPaymentAccountPayoutsInactiveNote(_ locale: UiLocale) -> Strin
     return "撥款到銀行帳戶尚未啟用，金流商可能會通知你補件。"
   case .en:
     return "Payouts to your bank account are not enabled yet. The payment provider may ask you for more information."
-  }
-}
-
-public func sellerStoreReportOutcomeUnset(_ locale: UiLocale) -> String {
-  switch locale {
-  case .zhTw:
-    return "審核中"
-  case .en:
-    return "Under review"
   }
 }

@@ -22,12 +22,3 @@ func CapabilityStatusOf(t *testing.T, caps []*pb.CapabilityStatus, c pb.SellerCa
 	t.Fatalf("GetMyStore 沒有回報能力 %v：%v", c, caps)
 	return nil
 }
-
-func NewTestGovernance(t *testing.T, m GovernanceModule) *Governance {
-	t.Helper()
-	g, err := NewGovernance(GovernanceDeps{Module: m})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return g
-}

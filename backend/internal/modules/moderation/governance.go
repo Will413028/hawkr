@@ -24,22 +24,6 @@ type FileContent = seller.FileContent
 
 type Severity = sanction.Severity
 
-type StoreOutcome = sanction.Outcome
-
-type StoreDecision = sanction.Decision
-
-type CaseCloseReason = sanction.CaseCloseReason
-
-type ReportState = sanction.ReportState
-
-type StoreCaseState = sanction.CaseState
-
-type ReportBlock = sanction.ReportBlock
-
-type CaseBlock = sanction.CaseBlock
-
-type CaseAction = sanction.CaseAction
-
 type InquiryKind = sanction.InquiryKind
 
 type InquiryReplyChannel = sanction.InquiryReplyChannel
@@ -107,36 +91,6 @@ const (
 	SeverityMedium                   = sanction.SeverityMedium
 	SeverityHigh                     = sanction.SeverityHigh
 	SeverityCritical                 = sanction.SeverityCritical
-	OutcomeActionTaken               = sanction.OutcomeActionTaken
-	StoreOutcomeNoViolation          = sanction.OutcomeNoViolation
-	OutcomeInsufficient              = sanction.OutcomeInsufficient
-	OutcomeDuplicate                 = sanction.OutcomeDuplicate
-	OutcomeAbusive                   = sanction.OutcomeAbusive
-	DecisionActionTaken              = sanction.DecisionActionTaken
-	DecisionNoAction                 = sanction.DecisionNoAction
-	CaseClosedDecided                = sanction.CaseClosedDecided
-	CaseClosedNoReports              = sanction.CaseClosedNoReports
-	ReportStateAwaitingTriage        = sanction.ReportStateAwaitingTriage
-	ReportStateInCase                = sanction.ReportStateInCase
-	ReportStateResolved              = sanction.ReportStateResolved
-	CaseStateOpen                    = sanction.CaseStateOpen
-	CaseStateClosed                  = sanction.CaseStateClosed
-	ReportBlockResolved              = sanction.ReportBlockResolved
-	ReportBlockAlreadyTriaged        = sanction.ReportBlockAlreadyTriaged
-	ReportBlockNeedsCase             = sanction.ReportBlockNeedsCase
-	ReportBlockNoActionBasis         = sanction.ReportBlockNoActionBasis
-	ReportBlockNotInOpenCase         = sanction.ReportBlockNotInOpenCase
-	ReportBlockFindingSource         = sanction.ReportBlockFindingSource
-	ReportBlockLastReportWithMeasure = sanction.ReportBlockLastReportWithMeasure
-	ReportBlockNegated               = sanction.ReportBlockNegated
-	ReportBlockStoreClosed           = sanction.ReportBlockStoreClosed
-	CaseBlockClosed                  = sanction.CaseBlockClosed
-	CaseBlockNoActionBasis           = sanction.CaseBlockNoActionBasis
-	CaseBlockUnrevokedMeasureExists  = sanction.CaseBlockUnrevokedMeasureExists
-	CaseBlockReportActionTaken       = sanction.CaseBlockReportActionTaken
-	CaseBlockStoreClosed             = sanction.CaseBlockStoreClosed
-	CaseBlockInquiryOpen             = sanction.CaseBlockInquiryOpen
-	CaseBlockStorePurged             = sanction.CaseBlockStorePurged
 	InquiryKindRecords               = sanction.InquiryKindRecords
 	InquiryKindExplanation           = sanction.InquiryKindExplanation
 	InquiryChannelPhone              = sanction.InquiryChannelPhone
@@ -151,11 +105,6 @@ const (
 	InquiryStateWithdrawn            = sanction.InquiryStateWithdrawn
 	InquiryBlockWithdrawn            = sanction.InquiryBlockWithdrawn
 	InquiryBlockReplied              = sanction.InquiryBlockReplied
-	CaseActionDecide                 = sanction.CaseActionDecide
-	CaseActionChangeSeverity         = sanction.CaseActionChangeSeverity
-	CaseActionLinkMeasure            = sanction.CaseActionLinkMeasure
-	CaseActionCreateMeasure          = sanction.CaseActionCreateMeasure
-	CaseActionCreateInquiry          = sanction.CaseActionCreateInquiry
 	ViolationStatusEnforced          = sanction.ViolationStatusEnforced
 	ViolationStatusRevoked           = sanction.ViolationStatusRevoked
 	RevokeAppealAccepted             = sanction.RevokeAppealAccepted
@@ -225,8 +174,6 @@ const (
 	MeasureActionShorten             = sanction.MeasureActionShorten
 	MeasureActionRevoke              = sanction.MeasureActionRevoke
 	MeasureActionEnd                 = sanction.MeasureActionEnd
-	ReportMaxPageSize                = sanction.ReportMaxPageSize
-	MaxSupplements                   = sanction.MaxSupplements
 	ReviewWindow                     = sanction.ReviewWindow
 	NoticePeriod                     = sanction.NoticePeriod
 	AppealWindow                     = sanction.AppealWindow
@@ -241,20 +188,6 @@ func MatchReviewStatusValues() []MatchReviewStatus { return sanction.MatchReview
 func MatchReviewDecisionValues() []MatchReviewDecision { return sanction.MatchReviewDecisionValues() }
 
 func SeverityValues() []Severity { return sanction.SeverityValues() }
-
-func OutcomeValues() []StoreOutcome { return sanction.OutcomeValues() }
-
-func DecisionValues() []StoreDecision { return sanction.DecisionValues() }
-
-func CaseCloseReasonValues() []CaseCloseReason { return sanction.CaseCloseReasonValues() }
-
-func ReportStateValues() []ReportState { return sanction.ReportStateValues() }
-
-func CaseStateValues() []StoreCaseState { return sanction.CaseStateValues() }
-
-func ReportBlockValues() []ReportBlock { return sanction.ReportBlockValues() }
-
-func CaseBlockValues() []CaseBlock { return sanction.CaseBlockValues() }
 
 func InquiryKindValues() []InquiryKind { return sanction.InquiryKindValues() }
 
@@ -346,36 +279,6 @@ type (
 	InquiryCursor                  = sanction.InquiryCursor
 	CaseInquiryListInput           = sanction.CaseInquiryListInput
 	AdminInquiryPage               = sanction.AdminInquiryPage
-	StoreReport                    = sanction.Report
-	Supplement                     = sanction.Supplement
-	StoreCase                      = sanction.Case
-	ReportMove                     = sanction.ReportMove
-	ReportFacts                    = sanction.ReportFacts
-	CaseFacts                      = sanction.CaseFacts
-	ReportAvailability             = sanction.ReportAvailability
-	CaseAvailability               = sanction.CaseAvailability
-	AdminReport                    = sanction.AdminReport
-	TriageTarget                   = sanction.TriageTarget
-	CaseTarget                     = sanction.CaseTarget
-	JoinCase                       = sanction.JoinCase
-	AdminCase                      = sanction.AdminCase
-	SubmitReportInput              = sanction.SubmitReportInput
-	SubmitReportResult             = sanction.SubmitReportResult
-	TriageReportInput              = sanction.TriageReportInput
-	MarkSupplementsSeenInput       = sanction.MarkSupplementsSeenInput
-	ResolveReportInput             = sanction.ResolveReportInput
-	MoveReportInput                = sanction.MoveReportInput
-	MoveReportResult               = sanction.MoveReportResult
-	DecideCaseInput                = sanction.DecideCaseInput
-	StoreReportCursor              = sanction.ReportCursor
-	ReportListInput                = sanction.ReportListInput
-	AddSupplementInput             = sanction.AddSupplementInput
-	BuyerReportListInput           = sanction.BuyerReportListInput
-	StoreReportPage                = sanction.ReportPage
-	AdminReportPage                = sanction.AdminReportPage
-	StoreCaseCursor                = sanction.CaseCursor
-	CaseListInput                  = sanction.CaseListInput
-	AdminCasePage                  = sanction.AdminCasePage
 	MeasureRequest                 = sanction.MeasureRequest
 	Violation                      = sanction.Violation
 	ViolationCursor                = sanction.ViolationCursor
@@ -422,39 +325,6 @@ type (
 	StoreMeasures                  = sanction.StoreMeasures
 )
 
-func (m *Module) SubmitStoreReport(ctx context.Context, in SubmitReportInput) (SubmitReportResult, error) {
-	if in.StoreID > 0 {
-		cards, err := m.d.Seller.StoreCards(ctx, []int64{in.StoreID})
-		if err != nil {
-			return SubmitReportResult{}, err
-		}
-		if len(cards) == 0 {
-			return SubmitReportResult{}, seller.ErrStoreNotFound(ctx)
-		}
-	}
-	return m.governance.Submit(ctx, in)
-}
-
-func (m *Module) TriageReport(ctx context.Context, in TriageReportInput) (AdminReport, error) {
-	return m.governance.Triage(ctx, in)
-}
-
-func (m *Module) MarkReportSupplementsSeen(ctx context.Context, in MarkSupplementsSeenInput) (AdminReport, error) {
-	return m.governance.MarkSupplementsSeen(ctx, in)
-}
-
-func (m *Module) ResolveReport(ctx context.Context, in ResolveReportInput) (AdminReport, error) {
-	return m.governance.Resolve(ctx, in)
-}
-
-func (m *Module) MoveReport(ctx context.Context, in MoveReportInput) (MoveReportResult, error) {
-	return m.governance.Move(ctx, in)
-}
-
-func (m *Module) DecideStoreCase(ctx context.Context, in DecideCaseInput) (AdminCase, error) {
-	return m.governance.Decide(ctx, in)
-}
-
 func (m *Module) ChangeCaseSeverity(ctx context.Context, in ChangeSeverityInput) (Case, error) {
 	return m.handle.ChangeSeverity(ctx, in)
 }
@@ -489,34 +359,6 @@ func (m *Module) AccountInquiry(ctx context.Context, accountID int64, inquiryID 
 
 func (m *Module) ReplyToInquiry(ctx context.Context, in ReplyToInquiryInput) (SellerInquiry, error) {
 	return m.governance.ReplyToInquiry(ctx, in)
-}
-
-func (m *Module) Report(ctx context.Context, reportID uuid.UUID) (AdminReport, error) {
-	return m.governance.Report(ctx, reportID)
-}
-
-func (m *Module) StoreCase(ctx context.Context, caseID uuid.UUID) (AdminCase, error) {
-	return m.governance.Case(ctx, caseID)
-}
-
-func (m *Module) AdminReports(ctx context.Context, in ReportListInput) (AdminReportPage, error) {
-	return m.governance.AdminReports(ctx, in)
-}
-
-func (m *Module) AdminCases(ctx context.Context, in CaseListInput) (AdminCasePage, error) {
-	return m.governance.AdminCases(ctx, in)
-}
-
-func (m *Module) BuyerReport(ctx context.Context, buyerID int64, reportID uuid.UUID) (StoreReport, error) {
-	return m.governance.BuyerReport(ctx, buyerID, reportID)
-}
-
-func (m *Module) AddReportSupplement(ctx context.Context, in AddSupplementInput) (StoreReport, error) {
-	return m.governance.AddSupplement(ctx, in)
-}
-
-func (m *Module) BuyerReports(ctx context.Context, in BuyerReportListInput) (StoreReportPage, error) {
-	return m.governance.BuyerReports(ctx, in)
 }
 
 func (m *Module) CreateCaseNote(ctx context.Context, in CreateCaseNoteInput) (GovernanceNote, error) {

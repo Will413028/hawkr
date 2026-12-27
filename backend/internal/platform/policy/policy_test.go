@@ -32,8 +32,8 @@ func TestSubsetsAreSubsetsOfValues(t *testing.T) {
 		subset []Category
 		want   int
 	}{
-		"ReporterSelectable": {ReporterSelectable(), len(Values()) - len(Community()) - 1},
-		"Assessable":         {Assessable(), len(Values()) - 1},
+		"ReporterSelectableFor(STORE)": {ReporterSelectableFor(contentkind.Store), len(Values()) - 1},
+		"Assessable":                   {Assessable(), len(Values()) - 1},
 	} {
 		for _, v := range c.subset {
 			if !slices.Contains(Values(), v) {
@@ -47,29 +47,24 @@ func TestSubsetsAreSubsetsOfValues(t *testing.T) {
 }
 
 func TestOtherIsOnlyForReportersAndPlatformAbuseOnlyForAssessment(t *testing.T) {
-	if !slices.Contains(ReporterSelectable(), Other) || slices.Contains(Assessable(), Other) {
-		t.Error("Other 只能在檢舉人的子集")
-	}
-	if slices.Contains(ReporterSelectable(), PlatformAbuse) || !slices.Contains(Assessable(), PlatformAbuse) {
-		t.Error("PlatformAbuse 只能在平台判定與認定的子集")
-	}
-	for _, v := range Values() {
-		if v == Other || v == PlatformAbuse || v.Community() {
-			continue
+	for _, kind := range contentkind.Subjects() {
+		got := ReporterSelectableFor(kind)
+		if !slices.Contains(got, Other) || slices.Contains(got, PlatformAbuse) {
+			t.Errorf("ReporterSelectableFor(%s) = %v，要含 Other、不含 PlatformAbuse", kind, got)
 		}
-		if !slices.Contains(ReporterSelectable(), v) || !slices.Contains(Assessable(), v) {
-			t.Errorf("%q 兩個入口都要接受", v)
-		}
+	}
+	if slices.Contains(Assessable(), Other) || !slices.Contains(Assessable(), PlatformAbuse) {
+		t.Error("平台判定與認定不能用 Other、要能用 PlatformAbuse")
 	}
 }
 
-func TestCommunityCategoriesAreNotReporterSelectable(t *testing.T) {
+func TestCommunityCategoriesAreAssessable(t *testing.T) {
 	if got := Community(); !slices.Equal(got, []Category{Spam, Harassment, Hate, SexualContent}) {
 		t.Fatalf("Community() = %v", got)
 	}
 	for _, v := range Community() {
-		if !slices.Contains(Values(), v) || slices.Contains(ReporterSelectable(), v) || !slices.Contains(Assessable(), v) {
-			t.Errorf("%q 要在 Values() 與 Assessable()，不在 ReporterSelectable()", v)
+		if !slices.Contains(Values(), v) || !slices.Contains(Assessable(), v) {
+			t.Errorf("%q 要在 Values() 與 Assessable()", v)
 		}
 		if !slices.Contains(CommunityAssessable(), v) || !v.CommunityAssessable() || !v.Community() {
 			t.Errorf("%q 要在社群內容的子集", v)
@@ -87,15 +82,12 @@ func TestCommunityCategoriesAreNotReporterSelectable(t *testing.T) {
 
 func TestMethodsAgreeWithTheSubsetFunctions(t *testing.T) {
 	for _, v := range Values() {
-		if got, want := v.ReporterSelectable(), slices.Contains(ReporterSelectable(), v); got != want {
-			t.Errorf("%q.ReporterSelectable() = %v，子集函式說 %v", v, got, want)
-		}
 		if got, want := v.Assessable(), slices.Contains(Assessable(), v); got != want {
 			t.Errorf("%q.Assessable() = %v，子集函式說 %v", v, got, want)
 		}
 	}
 	for _, unknown := range []Category{"", "UNSPECIFIED", "UNAUTHORIZED_SALE", "food_safety"} {
-		if unknown.ReporterSelectable() || unknown.Assessable() {
+		if unknown.Assessable() {
 			t.Errorf("%q 不是政策分類，兩個入口都不能接受", unknown)
 		}
 	}
@@ -177,34 +169,17 @@ func TestApplicabilityTableIsExplicit(t *testing.T) {
 	}
 }
 
-func TestReporterSelectableIsExplicit(t *testing.T) {
+func TestStoreReporterSelectableIsExplicit(t *testing.T) {
 	want := []Category{
 		FoodSafety, ProhibitedGoods, UnlicensedSale, MisleadingInfo, FakeCertification, Counterfeit,
-		IPInfringement, Fraud, OffPlatformTrade, Privacy, Impersonation, Other,
+		IPInfringement, Fraud, OffPlatformTrade, Privacy, Impersonation, Other, Spam, Harassment, Hate, SexualContent,
 	}
-	got := ReporterSelectable()
+	got := ReporterSelectableFor(contentkind.Store)
 	if !slices.Equal(got, want) {
-		t.Fatalf("ReporterSelectable() = %v，預期 %v", got, want)
-	}
-	for _, v := range got {
-		if !slices.Contains(Values(), v) {
-			t.Errorf("%q 不在 Values()", v)
-		}
+		t.Fatalf("ReporterSelectableFor(STORE) = %v，預期 %v", got, want)
 	}
 	got[0] = Spam
-	if ReporterSelectable()[0] != FoodSafety {
-		t.Error("ReporterSelectable() 回傳了共用的切片")
-	}
-}
-
-func TestGeneratedSelectableListsContainOnlyValidCategories(t *testing.T) {
-	for name, list := range map[string][]Category{
-		"seller.CreateReportRequest.category": acceptedSellerCreateReportRequestCategory,
-	} {
-		for _, v := range list {
-			if v == "" || !slices.Contains(Values(), v) {
-				t.Errorf("%s 的 %q 不是有效的 Category", name, v)
-			}
-		}
+	if ReporterSelectableFor(contentkind.Store)[0] != FoodSafety {
+		t.Error("ReporterSelectableFor() 回傳了共用的切片")
 	}
 }

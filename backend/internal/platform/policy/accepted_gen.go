@@ -2,18 +2,3 @@
 // 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。
 
 package policy
-
-var acceptedSellerCreateReportRequestCategory = []Category{
-	Category("FOOD_SAFETY"),
-	Category("PROHIBITED_GOODS"),
-	Category("UNLICENSED_SALE"),
-	Category("MISLEADING_INFO"),
-	Category("FAKE_CERTIFICATION"),
-	Category("COUNTERFEIT"),
-	Category("IP_INFRINGEMENT"),
-	Category("FRAUD"),
-	Category("OFF_PLATFORM_TRADE"),
-	Category("PRIVACY"),
-	Category("IMPERSONATION"),
-	Category("OTHER"),
-}

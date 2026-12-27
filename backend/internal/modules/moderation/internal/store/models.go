@@ -179,16 +179,6 @@ type ModerationFindingAuthorityOrder struct {
 	OrderID     uuid.UUID
 }
 
-type ModerationFindingModerationReport struct {
-	ViolationID uuid.UUID
-	ReportID    uuid.UUID
-}
-
-type ModerationFindingReport struct {
-	ViolationID uuid.UUID
-	ReportID    uuid.UUID
-}
-
 type ModerationGovernanceNote struct {
 	NoteID       uuid.UUID
 	MeasureID    *uuid.UUID
@@ -238,7 +228,6 @@ type ModerationMeasure struct {
 	TerminationGround           *string
 	DerivedFromMeasureID        *uuid.UUID
 	Derivation                  *string
-	SourceCaseID                *uuid.UUID
 	Status                      string
 	Version                     int64
 	CurrentRevision             int32
@@ -329,25 +318,6 @@ type ModerationReport struct {
 	StoreName       *string
 }
 
-type ModerationReportCaseMove struct {
-	ID         uuid.UUID
-	ReportID   uuid.UUID
-	StoreID    int64
-	FromCaseID uuid.UUID
-	ToCaseID   uuid.UUID
-	AdminID    int64
-	MovedAt    time.Time
-}
-
-type ModerationReportEvidence struct {
-	ReportID      uuid.UUID
-	SubmissionSeq int16
-	Position      int32
-	SupplementID  *uuid.UUID
-	AssetID       uuid.UUID
-	ObjectKey     string
-}
-
 type ModerationReportRequest struct {
 	ReporterBuyerID *int64
 	ReporterStoreID *int64
@@ -369,57 +339,11 @@ type ModerationReportSubmission struct {
 	ClearedAt          *time.Time
 }
 
-type ModerationReportSupplement struct {
-	ID          uuid.UUID
-	ReportID    uuid.UUID
-	Description string
-	Seq         int16
-	CreatedAt   time.Time
-}
-
 type ModerationReporterDailyCount struct {
 	ReporterBuyerID *int64
 	ReporterStoreID *int64
 	Day             time.Time
 	Submitted       int32
-}
-
-type ModerationStoreCase struct {
-	ID              uuid.UUID
-	StoreID         int64
-	Category        string
-	Severity        string
-	Version         int64
-	OpenedAt        time.Time
-	OpenedByAdminID int64
-	ClosedAt        *time.Time
-	ClosedByAdminID *int64
-	CloseReason     *string
-	Decision        *string
-	DecisionNote    *string
-	UpdatedAt       time.Time
-}
-
-type ModerationStoreReport struct {
-	ID                 uuid.UUID
-	StoreID            int64
-	ProductID          *string
-	OrderNo            *string
-	Category           string
-	Description        string
-	ReporterBuyerID    int64
-	CaseID             *uuid.UUID
-	AssessedCategory   *string
-	TriagedAt          *time.Time
-	TriagedByAdminID   *int64
-	Outcome            *string
-	ResolvedAt         *time.Time
-	ResolvedByAdminID  *int64
-	ResolutionNote     *string
-	SupplementsSeenSeq int16
-	Version            int64
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
 }
 
 type ModerationSubmissionEvidence struct {

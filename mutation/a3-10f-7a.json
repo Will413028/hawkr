@@ -1,15 +1,6 @@
 {
  "mutants": [
   {
-   "id": "go-store-list-gains-spam",
-   "stack": "go",
-   "file": "backend/internal/platform/policy/accepted_gen.go",
-   "old": "var acceptedSellerCreateReportRequestCategory = []Category{\n\tCategory(\"FOOD_SAFETY\"),",
-   "new": "var acceptedSellerCreateReportRequestCategory = []Category{\n\tCategory(\"SPAM\"),\n\tCategory(\"FOOD_SAFETY\"),",
-   "test": "internal/platform/policy ^TestReporterSelectableIsExplicit$",
-   "why": "A community category (SPAM) is added to the store-report list source."
-  },
-  {
    "id": "go-community-list-loses-hate",
    "stack": "go",
    "file": "backend/internal/platform/policy/policy.go",
@@ -17,15 +8,6 @@
    "new": "return c == PlatformAbuse || c == Hate || c != Other && !slices.Contains(applicable, c)",
    "test": "internal/platform/policy ^TestReporterSelectableForDerivesFromApplicability$",
    "why": "HATE is dropped from the reporter-selectable list."
-  },
-  {
-   "id": "website-store-list-gains-spam",
-   "stack": "website",
-   "file": "packages/hawkr-ui-text-ts/src/accepted.gen.ts",
-   "old": "export const SELLER_CREATE_REPORT_REQUEST_CATEGORY: readonly PolicyCategory[] = [\n",
-   "new": "export const SELLER_CREATE_REPORT_REQUEST_CATEGORY: readonly PolicyCategory[] = [\n\tPolicyCategory.SPAM,\n",
-   "test": "features/report/report-logic.unit.test.ts excludes the 4 community categories, PLATFORM_ABUSE and UNSPECIFIED",
-   "why": "SPAM is added to the store-report category list consumed by the website."
   },
   {
    "id": "website-validate-accepts-any-category",
@@ -37,40 +19,31 @@
    "why": "The draft check stops rejecting categories outside the accepted list."
   },
   {
-   "id": "admin-awaiting-list-gains-spam",
-   "stack": "admin",
-   "file": "packages/hawkr-ui-text-ts/src/accepted.gen.ts",
-   "old": "export const SELLER_CREATE_REPORT_REQUEST_CATEGORY: readonly PolicyCategory[] = [\n",
-   "new": "export const SELLER_CREATE_REPORT_REQUEST_CATEGORY: readonly PolicyCategory[] = [\n\tPolicyCategory.SPAM,\n",
-   "test": "tests/policy-category.test.ts 檢舉人可選的類別（生成的 accepted 常數）：全部除了 PLATFORM_ABUSE 與社群類別（12 個，含 OTHER）",
-   "why": "SPAM is added to the reporter-selectable list the admin triage filter uses."
-  },
-  {
    "id": "can-supplement-always-true-model",
-   "stack": "go",
-   "file": "backend/internal/modules/moderation/internal/sanction/report_case.go",
-   "old": "func (r Report) CanSupplement() bool { return r.SupplementBlock() == SupplementAllowed }",
-   "new": "func (r Report) CanSupplement() bool { return true }",
-   "test": "internal/modules/moderation/internal/sanction ^TestSupplementBlockOfIsTheOnlyRule$",
-   "why": "CanSupplement no longer follows the shared rule and is always true."
+   "stack": "go-integration",
+   "file": "backend/internal/modules/moderation/internal/report/report.go",
+   "old": "CanSupplement: row.ClosedAt == nil && submissions[len(submissions)-1].Seq < model.MaxSupplements}",
+   "new": "CanSupplement: true}",
+   "test": "internal/modules/moderation ^TestTheEleventhSupplementIsRejected$",
+   "why": "The can flag is true after the supplement limit is reached."
   },
   {
    "id": "can-supplement-always-true-flags-test",
    "stack": "go-integration",
-   "file": "backend/internal/modules/moderation/internal/sanction/report_case.go",
-   "old": "func (r Report) CanSupplement() bool { return r.SupplementBlock() == SupplementAllowed }",
-   "new": "func (r Report) CanSupplement() bool { return true }",
-   "test": "internal/modules/moderation ^TestCanFlagsMatchWhetherTheActionSucceeds$",
-   "why": "The can flag says true where AddReportSupplement is blocked (outcome or limit)."
+   "file": "backend/internal/modules/moderation/internal/report/report.go",
+   "old": "CanSupplement: row.ClosedAt == nil && submissions",
+   "new": "CanSupplement: submissions",
+   "test": "internal/modules/moderation ^TestSupplementByReportIDAddsToThatReportOnlyWhileItsCaseIsOpen$",
+   "why": "The can flag stays true after the case is closed."
   },
   {
    "id": "supplement-limit-off-by-one",
-   "stack": "go",
-   "file": "backend/internal/modules/moderation/internal/sanction/report_case.go",
-   "old": "\tcase supplementCount >= MaxSupplements:",
-   "new": "\tcase supplementCount > MaxSupplements:",
-   "test": "internal/modules/moderation/internal/sanction ^TestSupplementBlockOfIsTheOnlyRule$",
-   "why": "The supplement limit allows one more than MaxSupplements."
+   "stack": "go-integration",
+   "file": "backend/internal/modules/moderation/internal/report/report.go",
+   "old": "if last >= model.MaxSupplements {",
+   "new": "if last > model.MaxSupplements {",
+   "test": "internal/modules/moderation ^TestTheEleventhSupplementIsRejected$",
+   "why": "The eleventh supplement is no longer refused as failed_precondition."
   },
   {
    "id": "handler-get-can-supplement-true",

@@ -251,8 +251,8 @@ func TestTakedownUsesTheSnapshotStoreAndRecordsTheMeasure(t *testing.T) {
 	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", w.storeID); n != 1 {
 		t.Fatalf("內容下架措施 %d 個", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM moderation.finding_moderation_reports"); n != 3 {
-		t.Fatalf("認定引用的來源檢舉 %d 筆，預期 3", n)
+	if n := f.count(t, "SELECT count(*) FROM moderation.violations WHERE case_id = $1", c.ID); n != 1 {
+		t.Fatalf("認定要掛在案件上（檢舉來源由此推導）：%d", n)
 	}
 	if f.readable(t, social.TargetPost, w.post.ID) {
 		t.Fatal("貼文要隨措施下架")
@@ -290,8 +290,8 @@ func TestTakedownBindsToTheExistingActiveMeasure(t *testing.T) {
 	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", w.storeID); n != 1 {
 		t.Fatalf("不建第二個措施：%d 個", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM moderation.finding_moderation_reports"); n != 0 {
-		t.Fatalf("不產生新的認定：%d 筆來源檢舉", n)
+	if n := f.count(t, "SELECT count(*) FROM moderation.violations WHERE case_id = $1", c.ID); n != 0 {
+		t.Fatalf("不產生新的認定：%d 筆", n)
 	}
 	if len(d.Measures) != 1 || d.Measures[0].Relation != RelationReused || len(d.Findings) != 0 {
 		t.Fatalf("沿用既有下架要記 REUSED 且本案沒有認定：%+v %+v", d.Measures, d.Findings)

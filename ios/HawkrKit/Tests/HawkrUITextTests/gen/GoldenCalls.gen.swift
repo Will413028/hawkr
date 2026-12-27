@@ -454,12 +454,6 @@ private let enumNumbers: [String: Int] = [
   "hawkr.seller.v1alpha1.OnboardingTaskId.ONBOARDING_TASK_ID_PROFILE": 1,
   "hawkr.seller.v1alpha1.OnboardingTaskId.ONBOARDING_TASK_ID_SHIPPING_FEE": 4,
   "hawkr.seller.v1alpha1.OnboardingTaskId.ONBOARDING_TASK_ID_UNSPECIFIED": 0,
-  "hawkr.seller.v1alpha1.ReportOutcome.REPORT_OUTCOME_ABUSIVE": 5,
-  "hawkr.seller.v1alpha1.ReportOutcome.REPORT_OUTCOME_ACTION_TAKEN": 1,
-  "hawkr.seller.v1alpha1.ReportOutcome.REPORT_OUTCOME_DUPLICATE": 4,
-  "hawkr.seller.v1alpha1.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT": 3,
-  "hawkr.seller.v1alpha1.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION": 2,
-  "hawkr.seller.v1alpha1.ReportOutcome.REPORT_OUTCOME_UNSPECIFIED": 0,
   "hawkr.seller.v1alpha1.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION": 2,
   "hawkr.seller.v1alpha1.RevokeReason.REVOKE_REASON_APPEAL_ACCEPTED": 1,
   "hawkr.seller.v1alpha1.RevokeReason.REVOKE_REASON_CASCADED": 7,
@@ -955,8 +949,6 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Seller_V1alpha1_OnboardingTaskId(rawValue: try number("hawkr.seller.v1alpha1.OnboardingTaskId", golden.value ?? ""))!.panelTitle(locale)
   case "seller.PaymentAccount.payouts_inactive_note":
     return sellerPaymentAccountPayoutsInactiveNote(locale)
-  case "seller.ReportOutcome":
-    return Hawkr_Seller_V1alpha1_ReportOutcome(rawValue: try number("hawkr.seller.v1alpha1.ReportOutcome", golden.value ?? ""))!.uiText(locale)
   case "seller.RevokeReason":
     return Hawkr_Seller_V1alpha1_RevokeReason(rawValue: try number("hawkr.seller.v1alpha1.RevokeReason", golden.value ?? ""))!.uiText(locale)
   case "seller.RiskGround":
@@ -967,8 +959,6 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Seller_V1alpha1_ShippingRateKind(rawValue: try number("hawkr.seller.v1alpha1.ShippingRateKind", golden.value ?? ""))!.uiText(locale)
   case "seller.StoreField":
     return Hawkr_Seller_V1alpha1_StoreField(rawValue: try number("hawkr.seller.v1alpha1.StoreField", golden.value ?? ""))!.uiText(locale)
-  case "seller.StoreReport.outcome_unset":
-    return sellerStoreReportOutcomeUnset(locale)
   case "seller.TerminationGround":
     return Hawkr_Seller_V1alpha1_TerminationGround(rawValue: try number("hawkr.seller.v1alpha1.TerminationGround", golden.value ?? ""))!.uiText(locale)
   case "seller.ViolationSeverity":

@@ -38,16 +38,16 @@ var clearSQL = []string{
 	`DELETE FROM moderation.authority_order_hold_extensions WHERE order_id IN (SELECT order_id FROM moderation.authority_order_targets WHERE store_id = ANY($1) OR account_id IN (SELECT account_id FROM seller.pub_store_standings() WHERE store_id = ANY($1)))`,
 	`DELETE FROM moderation.authority_order_targets WHERE order_id IN (SELECT order_id FROM moderation.authority_order_targets WHERE store_id = ANY($1) OR account_id IN (SELECT account_id FROM seller.pub_store_standings() WHERE store_id = ANY($1)))`,
 	`DELETE FROM moderation.authority_orders WHERE id NOT IN (SELECT order_id FROM moderation.authority_order_targets) AND cardinality($1::bigint[]) >= 0`,
-	`DELETE FROM moderation.finding_reports WHERE violation_id IN (SELECT id FROM moderation.violations WHERE store_id = ANY($1))`,
-	`DELETE FROM moderation.finding_moderation_reports WHERE violation_id IN (SELECT id FROM moderation.violations WHERE store_id = ANY($1))`,
 	`DELETE FROM moderation.violations WHERE store_id = ANY($1)`,
-	`DELETE FROM moderation.report_case_moves WHERE store_id = ANY($1)`,
-	`DELETE FROM moderation.report_evidence WHERE report_id IN (SELECT id FROM moderation.store_reports WHERE store_id = ANY($1))`,
-	`DELETE FROM moderation.report_supplements WHERE report_id IN (SELECT id FROM moderation.store_reports WHERE store_id = ANY($1))`,
-	`DELETE FROM moderation.store_reports WHERE store_id = ANY($1)`,
+	`DELETE FROM moderation.evidence_accesses WHERE report_id IN (SELECT id FROM moderation.reports WHERE case_id IN (SELECT id FROM moderation.cases WHERE subject_store_id = ANY($1)))`,
+	`DELETE FROM moderation.submission_evidence WHERE report_id IN (SELECT id FROM moderation.reports WHERE case_id IN (SELECT id FROM moderation.cases WHERE subject_store_id = ANY($1)))`,
+	`DELETE FROM moderation.report_requests WHERE report_id IN (SELECT id FROM moderation.reports WHERE case_id IN (SELECT id FROM moderation.cases WHERE subject_store_id = ANY($1)))`,
+	`DELETE FROM moderation.reporter_daily_counts WHERE reporter_buyer_id IN (SELECT reporter_buyer_id FROM moderation.reports WHERE case_id IN (SELECT id FROM moderation.cases WHERE subject_store_id = ANY($1)))`,
+	`DELETE FROM moderation.report_submissions WHERE report_id IN (SELECT id FROM moderation.reports WHERE case_id IN (SELECT id FROM moderation.cases WHERE subject_store_id = ANY($1)))`,
+	`DELETE FROM moderation.reports WHERE case_id IN (SELECT id FROM moderation.cases WHERE subject_store_id = ANY($1))`,
 	`DELETE FROM moderation.case_inquiry_reply_evidence WHERE inquiry_id IN (SELECT id FROM moderation.case_inquiries WHERE store_id = ANY($1))`,
 	`DELETE FROM moderation.case_inquiries WHERE store_id = ANY($1)`,
-	`DELETE FROM moderation.store_cases WHERE store_id = ANY($1)`,
+	`DELETE FROM moderation.cases WHERE subject_store_id = ANY($1)`,
 }
 
 const measureIDsSQL = `SELECT id::text FROM moderation.measures WHERE store_id = ANY($1) ORDER BY 1`

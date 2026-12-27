@@ -22,7 +22,7 @@ social-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 | 提交不驗證對象存在、不禁止檢舉自己；`target_snapshot` 欄位從未寫入（SD21、SD23，`SI/schema.sql:86`） | 無（缺陷） | 不成立 | 提交前驗證，凍結當時內容 | 改：對象必須存在而且公開可讀（被隱藏的回 NotFound）；不能檢舉自己（含同一帳號的其他身分與店家所屬帳號）；送出時凍結快照（A7-D20） |
 | 快照內容的保留（舊：無期限，欄位從未寫入） | 申訴與稽核要看當時的內容 | 申訴期至少六個月（DSA 第 20 條）；seller 措施申覆期限 184 天 | 保留期後刪除個資 | 新：owner 以案件 ID 作 `capture_id`，同 transaction 凍結快照並放置首個 `REPORT_CASE` hold；案件結案把此 hold 設為結案加適用的最晚 `APPEAL` 期限。案件措施對同一 snapshot 加 `MEASURE` hold，撤銷時獨立更新；case 與 measure hold 共存。owner 無 grace cleanup 在最後一個 preservation hold 到期或釋放後刪快照，並同 transaction 對 snapshot 擁有的 SECURE 副本呼叫 `MarkDeleted`；案件與檢舉列留著，moderation 只存 owner 種類與 snapshot ID |
 | 案件 `version` 樂觀鎖欄 | 管理員看到的檢舉集合要等於結案時的集合 | 成立：決定與（內容下架的）來源檢舉都基於管理員看過的集合；`closed_at IS NULL` 只保證一次轉移，不保證集合沒變 | 樂觀並行控制（讀到的版本在寫入時還是同一版） | 保留並補完：新檢舉掛進既有案件時 `version` 加一（`AttachToCase`，同 transaction，鎖案件列；開案的那筆不加，版本從 1 起），結案以版本比對，掛入與結案互相等待，所以來源檢舉 ID 不必另外鎖（`TestAReportAttachedAfterTheAdminReadMakesTheCloseConflict`） |
-| 內容下架引用最早的 20 筆來源檢舉 | seller 認定的來源上限 `MaxSourceModerationReports` | 成立 | 引用有上限、備註寫總數 | 保留：引用最早 20 筆，備註寫真正的檢舉數，超過 20 筆時其餘檢舉只在 moderation 看得到（`TestTakedownNoteCountsEveryReportButCitesTheEarliestTwenty`） |
+| 內容下架引用最早的 20 筆來源檢舉 | seller 認定的來源上限 `MaxSourceModerationReports` | 成立 | 引用有上限、備註寫總數 | 改：備註寫真正的檢舉數；「最早 20 筆」的引用隨 `finding_moderation_reports` 刪除，檢舉來源由認定的 `case_id` 推導（`TestTakedownNoteCountsEveryReport`） |
 | `cases_open_by_time` 索引（`opened_at, id` WHERE 進行中） | A7-1e 後台待辦依開案時間 keyset 讀進行中的案件 | 消費者還不存在（預建，沒有量測） | 索引隨第一個讀它的查詢一起建 | 暫留，觸發：A7-1e 的待辦查詢落地時用 `EXPLAIN` 確認有用到；若 A7-1e 改用別的排序鍵就刪 |
 | moderation 快照 job（`moderation.purge_snapshots`） | 檢舉說明與冪等資料到期後清理 | 成立 | moderation 清自有資料，owner 清證據 | 改：moderation 只清檢舉說明與冪等資料；各 owner 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 active preservation hold 的快照，立即符合資格、不設 grace；snapshot 的 SECURE media 副本只在刪除快照的同一 transaction 呼叫 `MarkDeleted` |
 | moderation 複製並保全報告圖片 | 檢舉版本須含可重現的圖片 | 不再成立：快照與媒體副本由 social、im、review、buyer 各自擁有 | owner 在檢舉 transaction 複製安全副本並保全，rollback 隨呼叫方 transaction 回滾 | 改：moderation 不讀媒體、不建立或清除圖片副本；owner evidence API 保存 secure asset ID；snapshot 擁有自己的 SECURE media 副本；`platform/preservation` 是唯一 hold registry，只有 owner cleanup 刪除 snapshot 時才對副本呼叫 `MarkDeleted`；社群與 moderation 的測試覆蓋交易邊界與 holder 引用 |
@@ -115,17 +115,17 @@ legacy-backlog「A7 social」段裡屬於檢舉面的 3 項（A7-5 對照現行�
 | 嚴重度不由檢舉人選 | S8：輸入沒有嚴重度欄位，案件嚴重度由類別推導（`TestFoodSafetyFromAProductOrAStoreIsFourHoursAndNotPaused`） |
 | 說明 1 到 2000 字必填 | 沿用（每次送出）；S8 由 `TestOwnAndNeverPublicTargetsCannotBeReported`、`TestValidateCapsTheDescription` 守 |
 | 商品 ID 與訂單編號是不核對的 1 到 64 字字串 | 依 ADR `2026-12-27`「類別、對象與凍結」刪除：商品是獨立對象，訂單要是本人的（`TestReportOrderNumberMustBeTheReportersOwnOrderOfThatStore`） |
-| 店家通報與內容檢舉分表 | 依 ADR `2026-12-26-unified-moderation-cases-and-buyer-restrictions` 刪除；舊表留給 S9 C 段刪除 |
+| 店家通報與內容檢舉分表 | 依 ADR `2026-12-26-unified-moderation-cases-and-buyer-restrictions` 刪除；舊表已由 migration 刪除，開發資料一併清掉不搬移 |
 | 同一買家、店家、類別、台北日只有一筆，重送變補充並回 Notice | 依 ADR `2026-12-27`「補充、次數上限與冪等」刪除：一案一人一檢舉，進行中再送是補充（`TestProductAndStoreReportsFreezeTheOwnersEvidence`） |
 | 每筆至多補充 10 次，有結果後開新檢舉 | 沿用既有補充路徑，不另寫：`TestConcurrentResendsOfTheTenthSupplementBothSucceed` |
-| 補充已讀標記（`supplements_seen_seq`、`MarkReportSupplementsSeen`） | 留給 S9 C 段（隨舊入口與舊表刪除） |
-| 檢舉自身的狀態、五種結果、分案、移動、逐筆結案 | 依統一案件設計 1.13 與第 3 節刪除；S9 C 段刪舊實作 |
-| 檢舉與案件的版本與 etag | S8 用案件版本（`TestProductTakedownUsesTheChosenSubmissionOfItsOwnCase`）；統一案件的後台指令帶案件 etag（`TestMarkReportIsAuditedVersionedAndClearable`、`TestChangeCaseSeverityWritesANoteAndOnlyWhileOpen`）；舊契約留給 S9 C 段刪除 |
+| 補充已讀標記（`supplements_seen_seq`、`MarkReportSupplementsSeen`） | 依統一案件設計 1.13 刪除：沒有已讀標記；補充讓案件版本前進，帶舊版本的決定回衝突（`TestSupplementSkipsTheQuotaAndMakesAStaleDecisionConflict`） |
+| 檢舉自身的狀態、五種結果、分案、移動、逐筆結案 | 依統一案件設計 1.13 與第 3 節刪除（舊 RPC、權限、資料表與程式已刪）；結果只由案件決定推導（`TestThirtyReportsShareOneOpenCaseAndOutcomesFollowTheDecision`、`TestConcurrentCloseHasExactlyOneWinner`） |
+| 檢舉與案件的版本與 etag | S8 用案件版本（`TestProductTakedownUsesTheChosenSubmissionOfItsOwnCase`）；統一案件的後台指令帶案件 etag（`TestMarkReportIsAuditedVersionedAndClearable`、`TestChangeCaseSeverityWritesANoteAndOnlyWhileOpen`）；舊契約已刪除 |
 | 每次送出發事件，事件失敗整筆回滾 | 沿用既有 `ReportReceived`：`TestSubmitPublishesReportReceivedForEachSubmissionButNotForResends`、`TestSubmitEventFailureRollsBackTheReport`；舊事件已停發停訂（S9 B 段） |
 | 附件在送出的 transaction 內確認、只收 secure、每次至多 5 個 | 沿用，另加每筆累計 20 個；S8 由 `TestReportAttachmentsAreFivePerSubmissionAndTwentyPerReport` 守 |
 | 舊通報附件從不刪除 | 依 ADR `2026-12-27`「保留與清除」刪除該做法：三條清除路徑清掉（`TestReportAttachmentsAreClearedByTheThreeRetentionPaths`、`TestARetiredStoreReportersAttachmentsAreCleared`） |
 | 讀取佐證留 `evidence_accesses`、只有後台能讀 | S9 A 段：附件讀取改讀 `submission_evidence`，先寫紀錄、只有後台能讀（`TestReadingAReportAttachmentLeavesARecordAndClearedOnesAreNotFound`、`TestEvidenceReadIsRecordedBeforeTheBytesAreRead`） |
-| 已作為處分依據的通報不能判不成立、來源通報至多 20 筆 | 依統一案件設計第 3 節刪除舊 finding 表（S9 C 段）；上限 20 沿用 `MaxSourceReports`（S8 下架，`TestProductTakedownUsesTheChosenSubmissionOfItsOwnCase`） |
+| 已作為處分依據的通報不能判不成立、來源通報至多 20 筆 | 依統一案件設計 1.7 與第 3 節刪除舊 finding 表與 `source_report_ids`：檢舉來源由認定的 `case_id` 推導，不再挑通報，上限與「不成立的通報不能當依據」一併取消（`TestTakedownUsesTheSnapshotStoreAndRecordsTheMeasure`、`TestProductTakedownUsesTheChosenSubmissionOfItsOwnCase`） |
 | 短時限流 5 次／10 分鐘、10 次／小時（帳號） | 搬到 `httpapi/moderation`：`TestSubmitReportCountsTheAccountQuotasOfSubmitReport`、`TestFirstProductAndStoreReportsCountAgainstTheRateLimit`、`TestSubmitReportAndAddReportSupplementShareOneQuota`（送出與補充共用一份額度） |
 | 舊店家通報沒有每日上限 | 依 ADR `2026-12-27`「補充、次數上限與冪等」刪除：併入每日 20 筆共用額度（`TestResendingAReportWithAttachmentsReturnsTheFirstResult`） |
 | 已退場的店不能以店家身分操作（`LockNotRetired`） | 店家身分不能檢舉商品與店家；聊天檢舉沿用（`TestRetiredStoreCannotSubmitAsReporter`） |

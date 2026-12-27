@@ -1,5 +1,7 @@
 # Food Safety Incident Runbook（食安事件處理 runbook）
 
+> **注意（2026-12-28）**：本手冊的通報、分案與「商家通報」頁步驟屬於已刪除的舊流程。檢舉現在送出即進入統一案件，後台 API 是 `ModerationAdminService` 的 `ListCases`、`GetCase`、`DecideCase`、`MarkReport`（行為見 `backend/docs/modules/moderation.md` §10）；畫面步驟隨後台改版重寫。
+
 > **適用對象**：hawkr 營運人員（目前單人營運，沒有輪值、主管與 oncall；等有第二位營運人員才適用的段落標「有第二位營運人員時」，K16）。
 > **適用範圍**：買家、賣家或公眾針對「食品安全」面向（疑似食物中毒、商品污染、過敏反應、群聚發病、食品標示異常等）所提交的通報。食安通報可匿名送出（`/public/food_safety_reports`），登入端的通報由通報人選類別，平台分案時判定；兩者都在 admin「商家通報」處理。設計見設計書 32。
 > **與一般通報的差異**：分案期限 4 小時（一般 72 小時）；食安案件另有轉報主管機關（Ch3）。其他類別的通報走 [seller-violation-management-runbook.md](./seller-violation-management-runbook.md)。
@@ -23,7 +25,7 @@ admin「商家通報」→「待分案」分頁（每 30 秒自動更新）。�
          { 種類: 停權, 類別: 食安（案件預填）, 嚴重度: 高 / 嚴重,
            結束時間: <now + N 天>,
            來源通報: 案件裡的通報（預填，最多 20 筆）, ... }
-       API 是 ModerationAdminService/CreateMeasure（帶 source_case_id），欄位見 1.4
+       API 是 ModerationAdminService/CreateMeasure（帶 case_id），欄位見 1.4
        建立措施沒有離線 SQL 後備
   5. 暫不停權？建立警告，或在案件註記寫明「請賣家協助調查／下架自查」並以平台管道聯絡賣家
   6. [結案]：採取措施／不採取措施；還沒有結果的通報會帶入結果，並通知通報人
@@ -56,7 +58,7 @@ admin「商家通報」→「待分案」分頁（每 30 秒自動更新）。�
 
 ## Ch1: admin UI 處理流程
 
-> admin UI 位置：「商家通報」（`/admin/violation-reports`，側欄「賣家 / 商品」群組）。後端是單體的 seller 模組（Connect `SellerGovernanceAdminService`）。
+> admin UI 位置：「商家通報」（`/admin/violation-reports`，側欄「賣家 / 商品」群組）。後端是單體的 seller 模組（Connect `ModerationAdminService`）。
 
 ### 1.1 巡視規範
 
@@ -104,7 +106,7 @@ admin「商家通報」→「待分案」分頁（每 30 秒自動更新）。�
 
 **前提**：通報查證屬實，而且案件還在進行中：導出的措施要在結案**之前**建立（結案後案件詳情沒有建立措施的按鈕；結案後才發現要處分，在店家詳情建立，不會記為案件導出的措施）。
 
-admin UI 案件詳情 → [建立措施]／[建立風險措施]／[終止合作]（權限 `seller.measures.create`；店家詳情與發票申訴頁開的是同一組對話框，從案件開會帶 `source_case_id`，頂端說明「這個措施會記為案件導出的措施」）→ 表單欄位：
+admin UI 案件詳情 → [建立措施]／[建立風險措施]／[終止合作]（權限 `seller.measures.create`；店家詳情與發票申訴頁開的是同一組對話框，從案件開會帶 `case_id`，頂端說明「這個措施會記為案件導出的措施」）→ 表單欄位：
 
 | 欄位 | 值 | 備註 |
 |---|---|---|
@@ -119,7 +121,7 @@ admin UI 案件詳情 → [建立措施]／[建立風險措施]／[終止合作]
 
 **種類與嚴重度的選用建議** → 見 [seller-governance-shared.md §1](./seller-governance-shared.md)。
 
-API 是 Connect 的 `hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateMeasure`（admin UI 的對話框呼叫的就是它）。`request_id`（UUIDv4，選填，AIP-155）：重送同一個請求用同一個 `request_id`，內容相同回傳原本的措施，內容不同的重送會被拒絕；`source_case_id` 不同是不同的請求。API 範例：
+API 是 Connect 的 `hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateMeasure`（admin UI 的對話框呼叫的就是它）。`request_id`（UUIDv4，選填，AIP-155）：重送同一個請求用同一個 `request_id`，內容相同回傳原本的措施，內容不同的重送會被拒絕；`case_id` 不同是不同的請求。API 範例：
 
 ```http
 POST /hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateMeasure

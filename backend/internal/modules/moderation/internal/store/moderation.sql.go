@@ -1844,38 +1844,6 @@ func (q *Queries) ReportCountsOfCases(ctx context.Context, caseIds []uuid.UUID) 
 	return items, nil
 }
 
-const reportIDsOfCase = `-- name: ReportIDsOfCase :many
-SELECT id FROM moderation.reports WHERE case_id = $1
-ORDER BY COALESCE(id = $2::uuid, false) DESC, created_at, id
-LIMIT $3::int
-`
-
-type ReportIDsOfCaseParams struct {
-	CaseID     uuid.UUID
-	RequiredID *uuid.UUID
-	MaxRows    int32
-}
-
-func (q *Queries) ReportIDsOfCase(ctx context.Context, arg ReportIDsOfCaseParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, reportIDsOfCase, arg.CaseID, arg.RequiredID, arg.MaxRows)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const reportOfReporter = `-- name: ReportOfReporter :one
 SELECT r.id, r.case_id, r.reporter_buyer_id, r.reporter_store_id, r.created_at, r.mark, r.marked_at, r.marked_by_admin_id, r.product_name, r.store_name, c.target_kind, c.content_id, c.subject_buyer_id, c.subject_store_id, c.decision, c.decision_note, c.closed_at
 FROM moderation.reports r

@@ -37,12 +37,6 @@ const (
 
 func citedFindingsField(prefix string) string { return prefix + ".CitedFindingIDs" }
 
-func sourceReportsField(prefix string) string { return prefix + ".Finding.SourceReportIDs" }
-
-func sourceModerationReportsField(prefix string) string {
-	return prefix + ".Finding.SourceModerationReportIDs"
-}
-
 func sourceAuthorityOrdersField(prefix string) string {
 	return prefix + ".Finding.SourceAuthorityOrderIDs"
 }
@@ -55,34 +49,6 @@ func validateSourceAuthorityOrders(field string, ids []uuid.UUID) error {
 	for i, id := range ids {
 		if id == uuid.Nil() || seen[id] {
 			return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceAuthorityOrderDuplicate()).On(apperr.IndexedField(field, i))
-		}
-		seen[id] = true
-	}
-	return nil
-}
-
-func validateSourceReports(field string, ids []uuid.UUID) error {
-	if len(ids) > sanction.MaxSourceReports {
-		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceReportsCount(text.MeasureSourceReportsCountArgs{Max: sanction.MaxSourceReports})).On(field)
-	}
-	seen := make(map[uuid.UUID]bool, len(ids))
-	for i, id := range ids {
-		if id == uuid.Nil() || seen[id] {
-			return apperr.DeveloperOnly(apperr.KindInvalidInput, "source report ids must be non-empty and unique").On(apperr.IndexedField(field, i))
-		}
-		seen[id] = true
-	}
-	return nil
-}
-
-func validateSourceModerationReports(field string, ids []uuid.UUID) error {
-	if len(ids) > sanction.MaxSourceModerationReports {
-		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceModerationReportsCount(text.MeasureSourceModerationReportsCountArgs{Max: sanction.MaxSourceModerationReports})).On(field)
-	}
-	seen := make(map[uuid.UUID]bool, len(ids))
-	for i, id := range ids {
-		if id == uuid.Nil() || seen[id] {
-			return apperr.DeveloperOnly(apperr.KindInvalidInput, "source moderation report ids must be non-empty and unique").On(apperr.IndexedField(field, i))
 		}
 		seen[id] = true
 	}
@@ -212,13 +178,7 @@ func validateViolationBasis(prefix string, b *sanction.ViolationBasis, categorie
 		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureBasisNeedsFinding()).On(prefix)
 	}
 	if f := b.Finding; f != nil {
-		if err := validateSourceReports(sourceReportsField(prefix), f.SourceReportIDs); err != nil {
-			return err
-		}
 		if err := validateSourceAuthorityOrders(sourceAuthorityOrdersField(prefix), f.SourceAuthorityOrderIDs); err != nil {
-			return err
-		}
-		if err := validateSourceModerationReports(sourceModerationReportsField(prefix), f.SourceModerationReportIDs); err != nil {
 			return err
 		}
 	}
@@ -288,20 +248,10 @@ func requestHash(in sanction.CreateMeasureInput) []byte {
 	violation := func(v *sanction.ViolationBasis) {
 		put("VIOLATION")
 		if f := v.Finding; f != nil {
-			sources := sortedUUIDs(f.SourceReportIDs)
-			put("FINDING", string(f.Category), string(f.Severity), strconv.Itoa(len(sources)))
-			for _, id := range sources {
-				put(id.String())
-			}
+			put("FINDING", string(f.Category), string(f.Severity))
 			if orders := sortedUUIDs(f.SourceAuthorityOrderIDs); len(orders) > 0 {
 				put("AUTHORITY_ORDERS", strconv.Itoa(len(orders)))
 				for _, id := range orders {
-					put(id.String())
-				}
-			}
-			if reports := sortedUUIDs(f.SourceModerationReportIDs); len(reports) > 0 {
-				put("MODERATION_REPORTS", strconv.Itoa(len(reports)))
-				for _, id := range reports {
 					put(id.String())
 				}
 			}
@@ -339,9 +289,6 @@ func requestHash(in sanction.CreateMeasureInput) []byte {
 		for _, c := range contents {
 			put(string(c.Kind), c.ID.String())
 		}
-	}
-	if in.SourceCaseID != nil {
-		put("SOURCE_CASE", in.SourceCaseID.String())
 	}
 	if in.SourceAuthorityOrderID != nil {
 		put("SOURCE_AUTHORITY_ORDER", in.SourceAuthorityOrderID.String())
@@ -581,11 +528,6 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in sanction.Crea
 	if in.ReviewBy != nil && (!in.ReviewBy.After(now) || in.ReviewBy.After(now.Add(sanction.ReviewWindow))) {
 		return sanction.CreateMeasureResult{}, apperr.ForUser(apperr.KindInvalidInput, text.MeasureReviewByRange()).On("ReviewBy")
 	}
-	if in.SourceCaseID != nil {
-		if err := checkSourceCase(ctx, q, *in.SourceCaseID, in.StoreID); err != nil {
-			return sanction.CreateMeasureResult{}, err
-		}
-	}
 	if in.SourceAuthorityOrderID != nil {
 		if err := checkNamingOrders(ctx, q, []uuid.UUID{*in.SourceAuthorityOrderID}, locked.AccountID, in.StoreID, func(int) string { return "SourceAuthorityOrderID" }); err != nil {
 			return sanction.CreateMeasureResult{}, err
@@ -611,7 +553,7 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in sanction.Crea
 		ID: measureID, AccountID: locked.AccountID, StoreID: &in.StoreID, Kind: string(in.Kind), Basis: string(sanction.BasisRisk),
 		ReviewBy: in.ReviewBy, Statement: in.Statement, StartsAt: now, EndsAt: in.EndsAt, RequestID: in.RequestID, AdminID: adminID, SystemCause: systemCause,
 		AutomatedDetection: automatedDetection, AutomatedDecision: string(automatedDecision), Now: now,
-		SourceCaseID: in.SourceCaseID, SourceAuthorityOrderID: in.SourceAuthorityOrderID,
+		SourceAuthorityOrderID: in.SourceAuthorityOrderID,
 	}
 	params.DerivedFromMeasureID = in.DerivedFromMeasureID
 	if in.Derivation != nil {
@@ -996,7 +938,7 @@ func (s *Service) planFindings(ctx context.Context, q *store.Queries, locked sel
 			if !ok || row.AccountID != locked.AccountID || row.Status != string(sanction.ViolationStatusEnforced) {
 				return findingPlan{}, apperr.ForUser(apperr.KindInvalidInput, text.MeasureCitedFindingInvalid()).On(apperr.IndexedField(citedFindingsField(field), i))
 			}
-			cited = append(cited, toViolation(row, nil))
+			cited = append(cited, toViolation(row))
 		}
 		plan.ids = append(plan.ids, v.CitedFindingIDs...)
 		if !hasLead {
@@ -1016,9 +958,6 @@ func (s *Service) writeFindings(ctx context.Context, q *store.Queries, locked se
 	if f == nil {
 		return nil
 	}
-	if err := lockSourceReports(ctx, q, in.StoreID, sourceReportsField(field), f.SourceReportIDs); err != nil {
-		return err
-	}
 	if len(f.SourceAuthorityOrderIDs) > 0 {
 		orders := sortedUUIDs(f.SourceAuthorityOrderIDs)
 		if err := checkNamingOrders(ctx, q, orders, locked.AccountID, in.StoreID, func(i int) string {
@@ -1028,51 +967,9 @@ func (s *Service) writeFindings(ctx context.Context, q *store.Queries, locked se
 		}
 	}
 	_, err := ledger.AddFinding(ctx, q, ledger.Finding{
-		Violation: *plan.finding, ReportIDs: f.SourceReportIDs, ModerationReportIDs: f.SourceModerationReportIDs, AuthorityOrderIDs: f.SourceAuthorityOrderIDs,
+		Violation: *plan.finding, AuthorityOrderIDs: f.SourceAuthorityOrderIDs,
 	})
 	return err
-}
-
-func lockSourceReports(ctx context.Context, q *store.Queries, storeID int64, field string, ids []uuid.UUID) error {
-	for _, id := range sortedUUIDs(ids) {
-		row, err := q.LockReport(ctx, id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.ForUser(apperr.KindNotFound, text.ReportNotFound())
-		}
-		if err != nil {
-			return err
-		}
-		if row.StoreID != storeID {
-			return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceReportOtherStore()).On(apperr.IndexedField(field, slices.Index(ids, id)))
-		}
-		report := sanction.Report{}
-		if row.Outcome != nil {
-			outcome := sanction.Outcome(*row.Outcome)
-			report.Outcome = &outcome
-		}
-		if !report.Supporting() {
-			return apperr.ForUser(apperr.KindFailedPrecondition, text.SourceReportNegated())
-		}
-	}
-	return nil
-}
-
-func checkSourceCase(ctx context.Context, q *store.Queries, caseID uuid.UUID, storeID int64) error {
-	c, err := q.CaseByID(ctx, caseID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return apperr.ForUser(apperr.KindInvalidInput, text.StoreCaseNotFound()).On("SourceCaseID")
-	}
-	if err != nil {
-		return err
-	}
-	if c.StoreID != storeID {
-		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceCaseOtherStore()).On("SourceCaseID")
-	}
-	facts := sanction.CaseFacts{Case: sanction.Case{ID: c.ID, StoreID: c.StoreID, Category: policy.Category(c.Category), ClosedAt: c.ClosedAt}}
-	if blocks := facts.Availability().LinkMeasure; len(blocks) > 0 {
-		return apperr.ForUser(apperr.KindFailedPrecondition, blocks[0].Text(sanction.CaseActionLinkMeasure))
-	}
-	return nil
 }
 
 func checkNamingOrders(ctx context.Context, q *store.Queries, ids []uuid.UUID, accountID, storeID int64, field func(int) string) error {

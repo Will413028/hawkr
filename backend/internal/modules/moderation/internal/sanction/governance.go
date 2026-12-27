@@ -65,8 +65,7 @@ type Evidence struct {
 	AssetID   uuid.UUID
 	ObjectKey string
 
-	Position     int
-	SupplementID *uuid.UUID
+	Position int
 }
 
 type EvidenceKind string
@@ -90,7 +89,7 @@ type ReadEvidenceInput struct {
 type Violation struct {
 	ID                          uuid.UUID
 	StoreID, AccountID          int64
-	SourceReportIDs             []uuid.UUID
+	CaseID                      *uuid.UUID
 	Category                    policy.Category
 	Severity                    Severity
 	EscalatedFrom               *Severity

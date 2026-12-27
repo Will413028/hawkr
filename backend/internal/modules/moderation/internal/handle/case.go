@@ -205,7 +205,7 @@ func (s *Service) CreateCaseNote(ctx context.Context, in sanction.CreateCaseNote
 }
 
 func (s *Service) CaseNotes(ctx context.Context, in sanction.CaseNoteListInput) (sanction.NotePage, error) {
-	size, err := pagination.PageSize(in.PageSize, sanction.ReportDefaultPageSize, sanction.ReportMaxPageSize)
+	size, err := pagination.PageSize(in.PageSize, sanction.ListDefaultPageSize, sanction.ListMaxPageSize)
 	if err != nil {
 		return sanction.NotePage{}, err
 	}

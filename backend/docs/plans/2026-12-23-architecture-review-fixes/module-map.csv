@@ -5,9 +5,6 @@ table,seller.store_closing_reasons,seller,closing,stores（進入與解除關閉
 table,seller.store_closure_reasons,seller,closing,store_closures（關閉的同一筆）,留在 seller,步驟 6a-4 新增：關店紀錄的原因一列一個，外鍵指向措施
 table,seller.cases,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
 table,seller.reports,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
-table,seller.report_supplements,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
-table,seller.report_evidence,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
-table,seller.report_case_moves,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
 table,seller.case_inquiries,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
 table,seller.case_inquiry_reply_evidence,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
 table,seller.authority_orders,seller,governance,彼此；catalog 證據快照的保存（authority.go:312）,moderation,主管機關來函；prepurged_stores 讀 stores.pii_purged_at 改問 seller 的方法
@@ -17,9 +14,7 @@ table,seller.authority_target_notice_history,seller,governance,彼此；catalog 
 table,seller.authority_order_hold_extensions,seller,governance,彼此；catalog 證據快照的保存（authority.go:312）,moderation,主管機關來函；prepurged_stores 讀 stores.pii_purged_at 改問 seller 的方法
 table,seller.authority_order_missing_evidence,seller,governance,彼此,moderation,主管機關來函的子表；11-4 盤點補列
 table,seller.authority_order_prepurged_accounts,seller,governance,彼此,moderation,主管機關來函的子表；11-4 盤點補列
-table,seller.finding_reports,seller,measure,violations、measures（create.go:356）,moderation,認定與檢舉、來函的關聯；finding_moderation_reports 併入後可補真的外鍵
-table,seller.finding_moderation_reports,seller,measure,violations、measures（create.go:356）,moderation,認定與檢舉、來函的關聯；finding_moderation_reports 併入後可補真的外鍵
-table,seller.finding_authority_orders,seller,measure,violations、measures（create.go:356）,moderation,認定與檢舉、來函的關聯；finding_moderation_reports 併入後可補真的外鍵
+table,seller.finding_authority_orders,seller,measure,violations、measures（create.go:356）,moderation,認定與來函的關聯
 table,seller.evidence_accesses,seller,governance,無,moderation,同時以外鍵指向三張證據表，三張都搬
 table,seller.governance_notes,seller,governance、measure,measures、cases,moderation,兩個寫入套件都搬
 table,seller.violations,seller,measure（measures 與 measure_revisions 另有 closing.go:250 寫入）,彼此；seller 的帳號限制；內容擁有者的下架；preservation.holds；contentmatch.bank_entries,moderation,處分；closing 的寫入改成 moderation 訂閱 StoreClosed 自己結束預告中的終止；measure_contents 的類型列舉不留在 seller

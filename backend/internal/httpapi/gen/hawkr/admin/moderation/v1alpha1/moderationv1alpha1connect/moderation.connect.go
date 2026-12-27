@@ -191,8 +191,8 @@ type ModerationAdminServiceClient interface {
 	// 訊息與 GetStoreResponse.create_measure_unavailabilities 的第一句相同。
 	// 終止合作：NOTICE 建立後 30 日生效（SCHEDULED，期間店家照常營業），其餘事由立即生效、店家暫停營業；生效中的終止在沒有未結訂單時關店
 	// （背景工作，closed_by 是 TERMINATION）。終止不接受 end_time 與 review_by。RISK 必填 review_by，落在現在之後、
-	// 30 天以內。來源通報必須是同一家店、而且結果不是未違規、內容不足或濫報（Report.can_cite_as_source）。從案件建立時帶 source_case_id：任何種類與依據都可以，
-	// 之後這個措施算是案件導出的措施。升級規則：帳號 90 天內第 3 次 MEDIUM 升為 HIGH（認定的 severity
+	// 30 天以內。
+	// 升級規則：帳號 90 天內第 3 次 MEDIUM 升為 HIGH（認定的 severity
 	// 是套用的，escalated_from 是原本的）。同一個 transaction 寫入第 1 版與第一則內部註記（note 必填）。request_id 選填：同一位
 	// 管理員帶同一個 request_id、同樣的內容重送，回傳原本的措施（目前的狀態）；內容不同回 invalid_argument。
 	CreateMeasure(context.Context, *connect.Request[v1alpha1.CreateMeasureRequest]) (*connect.Response[v1alpha1.CreateMeasureResponse], error)
@@ -202,7 +202,7 @@ type ModerationAdminServiceClient interface {
 	ResolveMatchReview(context.Context, *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error)
 	// ListMeasures 列出措施，新到舊。收件匣的排序，優先序是 review_due 是 true 時依 review_by 舊到新，其次 request_state 是 PENDING
 	// 時依請求（申覆與解除請求合在同一個收件匣）提出時間舊到新；篩選條件可以組合，其餘條件都是 AND。
-	// 清單的措施不帶請求的佐證與 revisions（GetMeasure 才有）。source_case_id 只列某個案件導出的措施，source_report_id 只列依據的認定以某筆通報為來源的措施。
+	// 清單的措施不帶請求的佐證與 revisions（GetMeasure 才有）。
 	ListMeasures(context.Context, *connect.Request[v1alpha1.ListMeasuresRequest]) (*connect.Response[v1alpha1.ListMeasuresResponse], error)
 	// UpdateMeasure 修改措施賣家看得到的 statement 與 end_time（update_mask），其他欄位都是 OUTPUT_ONLY。etag 必填。實際改了
 	// 就產生新的一版（revisions）並讓 etag 改變。end_time 必須晚於現在；比目前晚是延長、比目前早是縮短；只有生效中（ACTIVE）的
@@ -756,8 +756,8 @@ type ModerationAdminServiceHandler interface {
 	// 訊息與 GetStoreResponse.create_measure_unavailabilities 的第一句相同。
 	// 終止合作：NOTICE 建立後 30 日生效（SCHEDULED，期間店家照常營業），其餘事由立即生效、店家暫停營業；生效中的終止在沒有未結訂單時關店
 	// （背景工作，closed_by 是 TERMINATION）。終止不接受 end_time 與 review_by。RISK 必填 review_by，落在現在之後、
-	// 30 天以內。來源通報必須是同一家店、而且結果不是未違規、內容不足或濫報（Report.can_cite_as_source）。從案件建立時帶 source_case_id：任何種類與依據都可以，
-	// 之後這個措施算是案件導出的措施。升級規則：帳號 90 天內第 3 次 MEDIUM 升為 HIGH（認定的 severity
+	// 30 天以內。
+	// 升級規則：帳號 90 天內第 3 次 MEDIUM 升為 HIGH（認定的 severity
 	// 是套用的，escalated_from 是原本的）。同一個 transaction 寫入第 1 版與第一則內部註記（note 必填）。request_id 選填：同一位
 	// 管理員帶同一個 request_id、同樣的內容重送，回傳原本的措施（目前的狀態）；內容不同回 invalid_argument。
 	CreateMeasure(context.Context, *connect.Request[v1alpha1.CreateMeasureRequest]) (*connect.Response[v1alpha1.CreateMeasureResponse], error)
@@ -767,7 +767,7 @@ type ModerationAdminServiceHandler interface {
 	ResolveMatchReview(context.Context, *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error)
 	// ListMeasures 列出措施，新到舊。收件匣的排序，優先序是 review_due 是 true 時依 review_by 舊到新，其次 request_state 是 PENDING
 	// 時依請求（申覆與解除請求合在同一個收件匣）提出時間舊到新；篩選條件可以組合，其餘條件都是 AND。
-	// 清單的措施不帶請求的佐證與 revisions（GetMeasure 才有）。source_case_id 只列某個案件導出的措施，source_report_id 只列依據的認定以某筆通報為來源的措施。
+	// 清單的措施不帶請求的佐證與 revisions（GetMeasure 才有）。
 	ListMeasures(context.Context, *connect.Request[v1alpha1.ListMeasuresRequest]) (*connect.Response[v1alpha1.ListMeasuresResponse], error)
 	// UpdateMeasure 修改措施賣家看得到的 statement 與 end_time（update_mask），其他欄位都是 OUTPUT_ONLY。etag 必填。實際改了
 	// 就產生新的一版（revisions）並讓 etag 改變。end_time 必須晚於現在；比目前晚是延長、比目前早是縮短；只有生效中（ACTIVE）的

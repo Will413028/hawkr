@@ -6,12 +6,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -393,10 +394,8 @@ func TestCreateMeasureValidates(t *testing.T) {
 	f := setupSanctions(t)
 	ctx := context.Background()
 	_, s := f.open(t)
-	_, other := f.open(t)
 	past, future, far := f.now.Add(-time.Hour), f.now.Add(time.Hour), f.now.Add(31*24*time.Hour)
 	week := f.now.Add(7 * 24 * time.Hour)
-	foreign := f.buyerReport(t, other.StoreID, 5, policy.Fraud).Report
 	finding := &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow}}
 	risk := &RiskBasis{Ground: seller.RiskFraud}
 	_, otherAccountFinding := f.open(t)
@@ -415,7 +414,6 @@ func TestCreateMeasureValidates(t *testing.T) {
 		"引用別的帳號的認定":      {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{foreignMeasure.Findings[0].ID}}},
 		"引用不存在的認定":       {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{uuid.NewV7()}}},
 		"重複引用":           {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{foreignMeasure.Findings[0].ID, foreignMeasure.Findings[0].ID}}},
-		"來源通報是別的店家的":     {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow, SourceReportIDs: []uuid.UUID{foreign.ID}}}},
 		"RISK 缺複審期限":     {Action: "test", Kind: MeasureSuspension, Risk: risk},
 		"RISK 複審期限在過去":   {Action: "test", Kind: MeasureSuspension, Risk: risk, ReviewBy: &past},
 		"RISK 複審期限超過三十天": {Action: "test", Kind: MeasureSuspension, Risk: risk, ReviewBy: &far},
@@ -1217,63 +1215,6 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 	_, active := violation(MeasureSuspension, long())()
 	if _, err := f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: active.ID, AdminID: 7, ExpectedVersion: active.Version}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("依據認定的措施不能 End：%v", err)
-	}
-
-	supplementScenarios := []struct {
-		name  string
-		build func() SubmitReportResult
-	}{
-		{"沒有補充", func() SubmitReportResult { _, s := f.open(t); return f.reporterReport(t, s.StoreID) }},
-		{"差一則到上限", func() SubmitReportResult {
-			_, s := f.open(t)
-			r := f.reporterReport(t, s.StoreID)
-			for i := range MaxSupplements - 1 {
-				_, err := f.addSupplement(t, r.ReportID, fmt.Sprintf("補充 %d", i+1))
-				must(t, err)
-			}
-			return r
-		}},
-		{"已達上限", func() SubmitReportResult {
-			_, s := f.open(t)
-			r := f.reporterReport(t, s.StoreID)
-			for i := range MaxSupplements {
-				_, err := f.addSupplement(t, r.ReportID, fmt.Sprintf("補充 %d", i+1))
-				must(t, err)
-			}
-			return r
-		}},
-		{"已有結果", func() SubmitReportResult {
-			_, s := f.open(t)
-			r := f.reporterReport(t, s.StoreID)
-			f.mustResolve(t, r.ReportID, OutcomeInsufficient)
-			return r
-		}},
-		{"已有結果且已達上限", func() SubmitReportResult {
-			_, s := f.open(t)
-			r := f.reporterReport(t, s.StoreID)
-			for i := range MaxSupplements {
-				_, err := f.addSupplement(t, r.ReportID, fmt.Sprintf("補充 %d", i+1))
-				must(t, err)
-			}
-			f.mustResolve(t, r.ReportID, OutcomeInsufficient)
-			return r
-		}},
-	}
-	for _, sc := range supplementScenarios {
-		r := sc.build()
-		before, err := f.module.BuyerReport(ctx, reporterBuyer, r.ReportID)
-		must(t, err)
-		want := before.CanSupplement()
-		after, err := f.addSupplement(t, r.ReportID, "再補充")
-		if (err == nil) != want {
-			t.Errorf("補充／%s：can=%v，方法結果=%v", sc.name, want, err)
-		}
-		if err != nil && apperr.KindOf(err) != apperr.KindFailedPrecondition {
-			t.Errorf("補充／%s：被擋下要是 failed_precondition：%v", sc.name, err)
-		}
-		if err == nil && after.SupplementCount != len(before.Supplements)+1 {
-			t.Errorf("補充／%s：回傳的補充數 %d，預期 %d", sc.name, after.SupplementCount, len(before.Supplements)+1)
-		}
 	}
 }
 
@@ -2250,85 +2191,45 @@ func TestAccountMeasuresCarryThePeriodAndState(t *testing.T) {
 func TestReportSchemaConstraints(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
-	ctx := context.Background()
 	_, s := f.open(t)
-	_, other := f.open(t)
-	f.foodSafetyReport(t, s.StoreID, 9)
-	c, members := f.newCase(t, s.StoreID, policy.Fraud, SeverityLow, 2)
-	foreign, _ := f.newCase(t, other.StoreID, policy.Fraud, SeverityLow, 1)
-	foreignSecond, _ := f.newCase(t, other.StoreID, policy.Counterfeit, SeverityLow, 1)
 	m := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
-	if r, err := f.module.SubmitStoreReport(ctx, SubmitReportInput{StoreID: s.StoreID, ReporterBuyerID: members[0].ReporterBuyerID, Category: policy.Fraud, Description: "補充"}); err != nil || !r.Supplemented {
-		t.Fatalf("supplement=%+v err=%v", r, err)
-	}
-	insertReport := "INSERT INTO moderation.store_reports (id, store_id, category, description, created_at, updated_at, "
-	insertMove := "INSERT INTO moderation.report_case_moves (id, report_id, store_id, from_case_id, to_case_id, admin_id, moved_at) VALUES (uuidv7(), '"
-	storeID, otherStoreID := fmt.Sprint(s.StoreID), fmt.Sprint(other.StoreID)
-	report0, report1, caseID, foreignID, foreignSecondID, measureID := members[0].ID.String(), members[1].ID.String(), c.ID.String(), foreign.ID.String(), foreignSecond.ID.String(), m.ID.String()
+	caseID, reportID := uuid.NewV7(), uuid.NewV7()
+	f.exec(t, "INSERT INTO moderation.cases (id, target_kind, subject_store_id, severity, due_at, opened_at) VALUES ($1, 'STORE', $2, 'MEDIUM', $3, $3)", caseID, s.StoreID, f.now)
+	f.exec(t, "INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, created_at) VALUES ($1, $2, 5, $3)", reportID, caseID, f.now)
+	f.exec(t, "INSERT INTO moderation.report_submissions (report_id, seq, category, created_at) VALUES ($1, 1, 'FRAUD', $2)", reportID, f.now)
+	insertEvidence := "INSERT INTO moderation.submission_evidence (report_id, submission_seq, position, asset_id, object_key) VALUES ('" + reportID.String() + "', 1, %d, '019c0000-0000-7000-8000-0000000000a1', 'k')"
+	storeID, cid, rid, mid, violationID := fmt.Sprint(s.StoreID), caseID.String(), reportID.String(), m.ID.String(), m.Findings[0].ID.String()
+	insertReport := "INSERT INTO moderation.reports (id, case_id, created_at, reporter_buyer_id, reporter_store_id) VALUES (uuidv7(), '" + cid + "', now(), "
 	for _, v := range []struct{ name, constraint, sql string }{
-		{"檢舉人不是正數", "store_reports_reporter_check", insertReport + "reporter_buyer_id) VALUES (uuidv7(), $1, 'FRAUD', 'x', now(), now(), 0)"},
-		{"已採取措施而沒有案件", "store_reports_action_taken_check", insertReport + "reporter_buyer_id, outcome, resolved_at, resolved_by_admin_id) VALUES (uuidv7(), $1, 'FRAUD', 'x', now(), now(), 5, 'ACTION_TAKEN', now(), 1)"},
-		{"結果不認得", "store_reports_outcome_check", insertReport + "reporter_buyer_id, outcome, resolved_at, resolved_by_admin_id) VALUES (uuidv7(), $1, 'FRAUD', 'x', now(), now(), 5, 'VERIFIED', now(), 1)"},
-		{"有結果沒有時間", "store_reports_resolved_check", insertReport + "reporter_buyer_id, outcome) VALUES (uuidv7(), $1, 'FRAUD', 'x', now(), now(), 5, 'NO_VIOLATION')"},
-		{"有時間沒有結果", "store_reports_resolved_check", insertReport + "reporter_buyer_id, resolved_at, resolved_by_admin_id) VALUES (uuidv7(), $1, 'FRAUD', 'x', now(), now(), 5, now(), 1)"},
-		{"說明只有空白", "store_reports_resolved_check", insertReport + "reporter_buyer_id, outcome, resolved_at, resolved_by_admin_id, resolution_note) VALUES (uuidv7(), $1, 'FRAUD', 'x', now(), now(), 5, 'ABUSIVE', now(), 1, '')"},
-		{"版本是 0", "store_reports_counts_check", insertReport + "reporter_buyer_id, version) VALUES (uuidv7(), $1, 'FRAUD', 'x', now(), now(), 5, 0)"},
-		{"類別是 PLATFORM_ABUSE（檢舉人不能選）", "store_reports_category_check", insertReport + "reporter_buyer_id) VALUES (uuidv7(), $1, 'PLATFORM_ABUSE', 'x', now(), now(), 5)"},
-		{"掛了案件沒有平台判定類別", "store_reports_triage_check", "UPDATE moderation.store_reports SET case_id = (SELECT id FROM moderation.store_cases WHERE store_id = $1 LIMIT 1) WHERE id = (SELECT id FROM moderation.store_reports WHERE case_id IS NULL AND store_id = $1 LIMIT 1)"},
-		{"通報掛到別家店的案件", "store_reports_case_fkey", "UPDATE moderation.store_reports SET case_id = '" + foreignID + "', assessed_category = 'FRAUD', triaged_at = now(), triaged_by_admin_id = 1 WHERE id = '" + report0 + "'"},
-		{"平台判定類別和案件的不同", "store_reports_case_fkey", "UPDATE moderation.store_reports SET assessed_category = 'COUNTERFEIT' WHERE id = '" + report0 + "'"},
-		{"分案時間早於建立", "store_reports_triage_check", "UPDATE moderation.store_reports SET triaged_at = created_at - interval '1 day' WHERE id = '" + report0 + "'"},
-		{"佐證的位置是負的", "report_evidence_position_check", "INSERT INTO moderation.report_evidence (report_id, submission_seq, position, asset_id, object_key) VALUES ('" + report0 + "', 0, -1, '019c0000-0000-7000-8000-0000000000a1', 'k')"},
-		{"一次送出的佐證超過 5 張（位置 5）", "report_evidence_position_check", fmt.Sprintf("INSERT INTO moderation.report_evidence (report_id, submission_seq, position, asset_id, object_key) VALUES ('%s', 0, %d, '019c0000-0000-7000-8000-0000000000a1', 'k')", report0, MaxEvidence)},
-		{"補充的佐證沒有指向補充", "report_evidence_supplement_check", "INSERT INTO moderation.report_evidence (report_id, submission_seq, position, asset_id, object_key) VALUES ('" + report0 + "', 1, 0, '019c0000-0000-7000-8000-0000000000a1', 'k')"},
-		{"補充的佐證指向的補充不是這一次送出", "report_evidence_supplement_fkey", "INSERT INTO moderation.report_evidence (report_id, submission_seq, position, supplement_id, asset_id, object_key) SELECT '" + report0 + "', 2, 0, id, '019c0000-0000-7000-8000-0000000000a1', 'k' FROM moderation.report_supplements WHERE report_id = '" + report0 + "'"},
-		{"佐證的補充屬於別的通報", "report_evidence_supplement_fkey", "INSERT INTO moderation.report_evidence (report_id, submission_seq, position, supplement_id, asset_id, object_key) SELECT '" + report1 + "', 1, 0, id, '019c0000-0000-7000-8000-0000000000a1', 'k' FROM (SELECT id FROM moderation.report_supplements LIMIT 1) x"},
-		{"補充超過 10 則", "report_supplements_seq_check", fmt.Sprintf("INSERT INTO moderation.report_supplements (id, report_id, seq, description, created_at) VALUES (uuidv7(), '%s', %d, 'x', now())", report0, MaxSupplements+1)},
-		{"同一筆通報的補充序號重複", "report_supplements_report_seq_key", "INSERT INTO moderation.report_supplements (id, report_id, seq, description, created_at) VALUES (uuidv7(), '" + report0 + "', 1, 'x', now())"},
-		{"補充是空的", "report_supplements_description_check", "INSERT INTO moderation.report_supplements (id, report_id, seq, description, created_at) VALUES (uuidv7(), '" + report0 + "', 2, '', now())"},
-		{"移動紀錄的來源案件是別家店的", "report_case_moves_from_fkey", insertMove + report0 + "', $1, '" + foreignID + "', '" + caseID + "', 1, now())"},
-		{"移動紀錄的目標案件是別家店的", "report_case_moves_to_fkey", insertMove + report0 + "', $1, '" + caseID + "', '" + foreignID + "', 1, now())"},
-		{"移動紀錄的通報是別家店的", "report_case_moves_report_fkey", insertMove + report0 + "', " + otherStoreID + ", '" + foreignID + "', '" + foreignSecondID + "', 1, now())"},
-		{"移動紀錄的來源和目標相同", "report_case_moves_distinct_check", insertMove + report0 + "', $1, '" + caseID + "', '" + caseID + "', 1, now())"},
-		{"措施的來源案件是別家店的", "measures_source_case_fkey", "UPDATE moderation.measures SET source_case_id = '" + foreignID + "' WHERE id = '" + measureID + "'"},
+		{"同一家店第二個進行中的店家案件", "cases_one_open_store", "INSERT INTO moderation.cases (id, target_kind, subject_store_id, severity, due_at, opened_at) VALUES (uuidv7(), 'STORE', $1, 'LOW', now(), now())"},
+		{"案件版本是 0", "cases_version_check", "UPDATE moderation.cases SET version = 0 WHERE id = '" + cid + "'"},
+		{"結案沒有決定", "cases_closed_together_check", "UPDATE moderation.cases SET closed_at = opened_at, decided_by_admin_id = 1 WHERE id = '" + cid + "'"},
+		{"結案時間早於開案", "cases_closed_together_check", "UPDATE moderation.cases SET closed_at = opened_at - interval '1 day', decided_by_admin_id = 1, decision = 'NO_VIOLATION' WHERE id = '" + cid + "'"},
+		{"檢舉人不是正數", "reports_reporter_check", insertReport + "0, NULL)"},
+		{"沒有檢舉人", "reports_reporter_kind_check", insertReport + "NULL, NULL)"},
+		{"兩種檢舉人", "reports_reporter_kind_check", insertReport + "6, $1)"},
+		{"同一案件同一檢舉人第二筆", "reports_case_reporter_key", insertReport + "5, NULL)"},
+		{"註記沒有時間和管理員", "reports_marked_together_check", "UPDATE moderation.reports SET mark = 'ABUSIVE' WHERE id = '" + rid + "'"},
+		{"補充超過 10 則", "report_submissions_seq_check", "INSERT INTO moderation.report_submissions (report_id, seq, category, created_at) VALUES ('" + rid + "', 11, 'FRAUD', now())"},
+		{"類別是 PLATFORM_ABUSE（檢舉人不能選）", "report_submissions_category_check", "INSERT INTO moderation.report_submissions (report_id, seq, category, created_at) VALUES ('" + rid + "', 2, 'PLATFORM_ABUSE', now())"},
+		{"第一次送出沒有快照", "report_submissions_first_evidence_check", "INSERT INTO moderation.report_submissions (report_id, seq, category, created_at) VALUES ('" + rid + "', 0, 'FRAUD', now())"},
+		{"佐證的位置是負的", "submission_evidence_position_check", fmt.Sprintf(insertEvidence, -1)},
+		{"一次送出的佐證超過 5 張", "submission_evidence_position_check", fmt.Sprintf(insertEvidence, MaxEvidence)},
 		{"註記兩個都不掛", "governance_notes_owner_check", "INSERT INTO moderation.governance_notes (note_id, admin_id, body, created_at) VALUES (uuidv7(), 1, 'x', now())"},
-		{"註記兩個都掛", "governance_notes_owner_check", "INSERT INTO moderation.governance_notes (note_id, measure_id, case_id, admin_id, body, created_at) VALUES (uuidv7(), '" + measureID + "', '" + caseID + "', 1, 'x', now())"},
-		{"措施的註記帶嚴重度", "governance_notes_severity_check", "INSERT INTO moderation.governance_notes (note_id, measure_id, admin_id, body, severity_from, severity_to, created_at) VALUES (uuidv7(), '" + measureID + "', 1, 'x', 'LOW', 'HIGH', now())"},
-		{"案件的註記改前改後相同", "governance_notes_severity_check", "INSERT INTO moderation.governance_notes (note_id, case_id, admin_id, body, severity_from, severity_to, created_at) VALUES (uuidv7(), '" + caseID + "', 1, 'x', 'LOW', 'LOW', now())"},
-		{"案件的註記只有改前", "governance_notes_severity_check", "INSERT INTO moderation.governance_notes (note_id, case_id, admin_id, body, severity_from, created_at) VALUES (uuidv7(), '" + caseID + "', 1, 'x', 'LOW', now())"},
-		{"同一家店同一個類別第二個進行中的案件", "store_cases_one_open", "INSERT INTO moderation.store_cases (id, store_id, category, severity, opened_at, opened_by_admin_id, updated_at) VALUES (uuidv7(), $1, 'FRAUD', 'LOW', now(), 1, now())"},
-		{"案件的類別是 OTHER", "store_cases_category_check", "INSERT INTO moderation.store_cases (id, store_id, category, severity, opened_at, opened_by_admin_id, updated_at) VALUES (uuidv7(), $1, 'OTHER', 'LOW', now(), 1, now())"},
-		{"案件結案沒有原因", "store_cases_close_check", "UPDATE moderation.store_cases SET closed_at = now(), closed_by_admin_id = 1 WHERE id = '" + caseID + "'"},
-		{"以沒有通報關閉卻帶決定", "store_cases_close_check", "UPDATE moderation.store_cases SET closed_at = now(), closed_by_admin_id = 1, close_reason = 'NO_REPORTS', decision = 'NO_ACTION' WHERE id = '" + caseID + "'"},
-		{"決定了卻沒有決定的值", "store_cases_close_check", "UPDATE moderation.store_cases SET closed_at = now(), closed_by_admin_id = 1, close_reason = 'DECIDED' WHERE id = '" + caseID + "'"},
-		{"結案時間早於開案", "store_cases_close_check", "UPDATE moderation.store_cases SET closed_at = opened_at - interval '1 day', closed_by_admin_id = 1, close_reason = 'DECIDED', decision = 'NO_ACTION' WHERE id = '" + caseID + "'"},
-		{"案件版本是 0", "store_cases_version_check", "UPDATE moderation.store_cases SET version = 0 WHERE id = '" + caseID + "'"},
-		{"認定被撤銷卻沒有撤銷的紀錄", "violations_revoked_check", "UPDATE moderation.violations SET status = 'REVOKED' WHERE id = '" + m.Findings[0].ID.String() + "'"},
-		{"認定帶升級前的嚴重度卻沒有升級", "violations_escalation_check", "UPDATE moderation.violations SET escalated_from = 'MEDIUM' WHERE id = '" + m.Findings[0].ID.String() + "'"},
-		{"認定的嚴重度不認得", "violations_severity_check", "UPDATE moderation.violations SET severity = 'WHATEVER' WHERE id = '" + m.Findings[0].ID.String() + "'"},
+		{"註記兩個都掛", "governance_notes_owner_check", "INSERT INTO moderation.governance_notes (note_id, measure_id, case_id, admin_id, body, created_at) VALUES (uuidv7(), '" + mid + "', '" + cid + "', 1, 'x', now())"},
+		{"措施的註記帶嚴重度", "governance_notes_severity_check", "INSERT INTO moderation.governance_notes (note_id, measure_id, admin_id, body, severity_from, severity_to, created_at) VALUES (uuidv7(), '" + mid + "', 1, 'x', 'LOW', 'HIGH', now())"},
+		{"案件的註記改前改後相同", "governance_notes_severity_check", "INSERT INTO moderation.governance_notes (note_id, case_id, admin_id, body, severity_from, severity_to, created_at) VALUES (uuidv7(), '" + cid + "', 1, 'x', 'LOW', 'LOW', now())"},
+		{"案件的註記只有改前", "governance_notes_severity_check", "INSERT INTO moderation.governance_notes (note_id, case_id, admin_id, body, severity_from, created_at) VALUES (uuidv7(), '" + cid + "', 1, 'x', 'LOW', now())"},
+		{"認定被撤銷卻沒有撤銷的紀錄", "violations_revoked_check", "UPDATE moderation.violations SET status = 'REVOKED' WHERE id = '" + violationID + "'"},
+		{"認定帶升級前的嚴重度卻沒有升級", "violations_escalation_check", "UPDATE moderation.violations SET escalated_from = 'MEDIUM' WHERE id = '" + violationID + "'"},
+		{"認定的嚴重度不認得", "violations_severity_check", "UPDATE moderation.violations SET severity = 'WHATEVER' WHERE id = '" + violationID + "'"},
 	} {
 		f.wantViolates(t, v.name, v.constraint, strings.ReplaceAll(v.sql, "$1", storeID))
 	}
-	_, nullErr := f.db.Conn(ctx).Exec(ctx, "INSERT INTO moderation.store_reports (id, store_id, category, description, created_at, updated_at) VALUES (uuidv7(), $1, 'FOOD_SAFETY', 'x', now(), now())", s.StoreID)
-	var notNull *pgconn.PgError
-	if !errors.As(nullErr, &notNull) || notNull.Code != "23502" || notNull.ColumnName != "reporter_buyer_id" {
-		t.Errorf("reporter_buyer_id 為 NULL 的通報要被 NOT NULL 擋下：%v", nullErr)
-	}
-	for _, e := range []struct{ seq, position int }{{0, 0}, {0, MaxEvidence - 1}} {
-		if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO moderation.report_evidence (report_id, submission_seq, position, asset_id, object_key) VALUES ($1, $2, $3, '019c0000-0000-7000-8000-0000000000a1', 'k')", members[0].ID, e.seq, e.position); err != nil {
-			t.Errorf("第 %d 次送出的位置 %d 的佐證要接受：%v", e.seq, e.position, err)
-		}
-	}
 	for _, position := range []int{0, MaxEvidence - 1} {
-		if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO moderation.report_evidence (report_id, submission_seq, position, supplement_id, asset_id, object_key) SELECT report_id, seq, $2, id, '019c0000-0000-7000-8000-0000000000a1', 'k' FROM moderation.report_supplements WHERE report_id = $1 AND seq = 1", members[0].ID, position); err != nil {
-			t.Errorf("補充的位置 %d 的佐證要接受：%v", position, err)
-		}
+		f.exec(t, fmt.Sprintf(insertEvidence, position))
 	}
-	_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO moderation.report_evidence (report_id, submission_seq, position, asset_id, object_key) VALUES ($1, 0, 0, '019c0000-0000-7000-8000-0000000000a1', 'k')", members[0].ID)
-	var pg *pgconn.PgError
-	if !errors.As(err, &pg) || pg.ConstraintName != "report_evidence_pkey" {
-		t.Errorf("同一次送出的同一個位置要被 report_evidence_pkey 擋下：%v", err)
-	}
+	f.wantViolates(t, "同一次送出的同一個位置", "submission_evidence_pkey", fmt.Sprintf(insertEvidence, 0))
 }
 
 func TestRecomputeReadsMeasuresAfterLockingTheStores(t *testing.T) {
@@ -2588,6 +2489,7 @@ func TestEvidenceFailuresPointAtTheFailingToken(t *testing.T) {
 	ctx := context.Background()
 	accountID, s, m := f.appealable(t)
 	f.everExposed(t, s.StoreID)
+	reporter, reporterAccount := f.newBuyer(t)
 	f.probe.SetFailConfirm("down", errors.New("media：確認失敗（內部錯誤）"))
 	stage := func(uploader media.Uploader, names []string) []string {
 		tokens := make([]string, len(names))
@@ -2600,7 +2502,7 @@ func TestEvidenceFailuresPointAtTheFailingToken(t *testing.T) {
 		return tokens
 	}
 	submitReport := func(names ...string) error {
-		_, err := f.module.SubmitStoreReport(ctx, SubmitReportInput{StoreID: s.StoreID, ReporterBuyerID: 5, AccountID: accountID + 1000, Category: policy.Fraud, Description: "附圖", EvidenceTokens: stage(media.Uploader{ID: accountID + 1000}, names)})
+		_, err := f.module.SubmitReport(ctx, storeReportWith(reporter, s.StoreID, stage(media.Uploader{ID: reporterAccount}, names)...))
 		return err
 	}
 	submitAppeal := func(names ...string) error {
@@ -2636,7 +2538,7 @@ func TestEvidenceFailuresPointAtTheFailingToken(t *testing.T) {
 			t.Errorf("%s：media 的內部錯誤不能變成欄位錯誤：%v", name, err)
 		}
 		var publicTokens []string
-		uploader := media.Uploader{ID: accountID + 1000}
+		uploader := media.Uploader{ID: reporterAccount}
 		if name == "申訴" {
 			uploader = media.Uploader{ID: accountID}
 		}
@@ -2657,10 +2559,11 @@ func TestStoreOwnershipIsTakenFromTheStore(t *testing.T) {
 	accountID, s := f.open(t)
 	_, other := f.open(t)
 	missing := other.StoreID + 1000
+	reporter, _ := f.newBuyer(t)
 	root := f.contentMatchRoot(t, s.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 	candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
 	assess := AssessRepostInput{StoreID: missing, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate, PDQDistance: 18, TitleJaccard: 0.50}
-	_, err := f.module.SubmitStoreReport(ctx, SubmitReportInput{StoreID: missing, ReporterBuyerID: 5, Category: policy.Fraud, Description: "x"})
+	_, err := f.module.SubmitReport(ctx, storeReportWith(reporter, missing))
 	if apperr.KindOf(err) != apperr.KindNotFound {
 		t.Errorf("對不存在的店檢舉：%v", err)
 	}
@@ -2670,10 +2573,13 @@ func TestStoreOwnershipIsTakenFromTheStore(t *testing.T) {
 	if _, err := f.assessMatch(t, assess); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Errorf("對不存在的店送比對：%v", err)
 	}
-	for _, table := range []string{"store_reports", "violations", "measures", "match_reviews"} {
+	for _, table := range []string{"violations", "measures", "match_reviews"} {
 		if n := f.countRows(t, "SELECT count(*) FROM moderation."+table+" WHERE store_id = $1", missing); n != 0 {
 			t.Errorf("%s=%d：不存在的店不得留下任何列", table, n)
 		}
+	}
+	if n := f.countRows(t, "SELECT count(*) FROM moderation.cases WHERE subject_store_id = $1", missing); n != 0 {
+		t.Errorf("cases=%d：不存在的店不得留下案件", n)
 	}
 	assess.StoreID = s.StoreID
 	if _, err := f.assessMatch(t, assess); err != nil {
@@ -2689,5 +2595,61 @@ func TestStoreOwnershipIsTakenFromTheStore(t *testing.T) {
 	}
 	if n := f.countRows(t, `SELECT count(*) FROM information_schema.columns WHERE table_schema = 'moderation' AND table_name = 'measure_requests' AND column_name = 'account_id'`); n != 0 {
 		t.Error("measure_requests 不存 account_id（沒有讀者）")
+	}
+}
+
+func TestStoreMeasureFindingAcceptsEveryAssessableCategory(t *testing.T) {
+	t.Parallel()
+	f := setupSanctions(t)
+	ctx := context.Background()
+	_, s := f.open(t)
+	create := func(c policy.Category) error {
+		_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
+			AdminID: 7, StoreID: s.StoreID, Kind: MeasureWarning, Statement: "警告", Note: "n",
+			Violation: &ViolationBasis{Finding: &NewFinding{Category: c, Severity: SeverityLow}},
+		})
+		return err
+	}
+	rejected := []policy.Category{"", "UNAUTHORIZED_SALE"}
+	for _, c := range rejected {
+		if err := create(c); apperr.KindOf(err) != apperr.KindInvalidInput {
+			t.Errorf("認定的類別 %q：%v，預期 invalid_argument", c, err)
+		}
+	}
+	if n := f.countRows(t, "SELECT count(*) FROM moderation.violations") + f.countRows(t, "SELECT count(*) FROM moderation.measures"); n != 0 {
+		t.Fatalf("被拒絕的請求寫入了 %d 列", n)
+	}
+	accepted := 0
+	for _, c := range policy.Values() {
+		err := create(c)
+		if c != policy.Other {
+			if err != nil {
+				t.Errorf("店家措施可用類別 %q：%v", c, err)
+			}
+			accepted++
+			continue
+		}
+		if apperr.KindOf(err) != apperr.KindInvalidInput {
+			t.Errorf("店家措施不可用類別 %q：%v，預期 invalid_argument", c, err)
+		}
+	}
+	if n := f.countRows(t, "SELECT count(*) FROM moderation.violations"); n != int64(accepted) {
+		t.Fatalf("寫入了 %d 筆認定，預期 %d 筆", n, accepted)
+	}
+}
+
+func TestAppealEvidenceIsConfirmedInTheSubmittingTransaction(t *testing.T) {
+	t.Parallel()
+	f := setupSanctions(t)
+	accountID, _, m := f.appealable(t)
+	token, asset := f.stageSecure(t, media.Uploader{ID: accountID}, evidencePDF("x1"))
+	_, err := f.module.SubmitAppeal(context.Background(), SubmitAppealInput{
+		AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "已改善", EvidenceTokens: []string{token},
+	})
+	must(t, err)
+	f.wantAsset(t, asset, "ACTIVE")
+	evidence := f.measureOf(t, m.ID).Appeal().Evidence
+	if len(evidence) != 1 {
+		t.Fatalf("evidence=%+v", evidence)
 	}
 }

@@ -7,13 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 
 	"github.com/jackc/pgx/v5/pgconn"
 

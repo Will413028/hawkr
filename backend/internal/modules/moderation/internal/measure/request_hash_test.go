@@ -28,8 +28,8 @@ func violationInput(finding *sanction.NewFinding, cited ...uuid.UUID) sanction.C
 	}
 }
 
-func newFinding(sources ...uuid.UUID) *sanction.NewFinding {
-	return &sanction.NewFinding{Category: policy.Fraud, Severity: sanction.SeverityHigh, SourceReportIDs: sources}
+func newFinding() *sanction.NewFinding {
+	return &sanction.NewFinding{Category: policy.Fraud, Severity: sanction.SeverityHigh}
 }
 
 func terminationInput(cited ...uuid.UUID) sanction.CreateMeasureInput {
@@ -56,36 +56,11 @@ func permutations(in []uuid.UUID) [][]uuid.UUID {
 	return out
 }
 
-func TestRequestHashIgnoresTheOrderOfSourceReports(t *testing.T) {
-	r := ids(4)
-	want := requestHash(violationInput(newFinding(r[0], r[1], r[2])))
-	perms := permutations(r[:3])
-	if len(perms) != 6 {
-		t.Fatalf("permutations=%d", len(perms))
-	}
-	for _, p := range perms {
-		if got := requestHash(violationInput(newFinding(p...))); !bytes.Equal(got, want) {
-			t.Errorf("來源通報 %v 的 hash 應與升序相同", p)
-		}
-	}
-	for name, other := range map[string][]uuid.UUID{
-		"少一筆":  {r[0], r[1]},
-		"換一筆":  {r[0], r[1], r[3]},
-		"多一筆":  {r[0], r[1], r[2], r[3]},
-		"沒有來源": nil,
-	} {
-		if bytes.Equal(requestHash(violationInput(newFinding(other...))), want) {
-			t.Errorf("%s：不同的來源通報組合不能有相同的 hash", name)
-		}
-	}
-}
-
 func TestRequestHashIgnoresTheOrderOfCitedFindingsWithANewFinding(t *testing.T) {
 	f := ids(4)
-	source := ids(1)
-	want := requestHash(violationInput(newFinding(source...), f[0], f[1], f[2]))
+	want := requestHash(violationInput(newFinding(), f[0], f[1], f[2]))
 	for _, p := range permutations(f[:3]) {
-		if got := requestHash(violationInput(newFinding(source...), p...)); !bytes.Equal(got, want) {
+		if got := requestHash(violationInput(newFinding(), p...)); !bytes.Equal(got, want) {
 			t.Errorf("引用的認定 %v 的 hash 應與升序相同", p)
 		}
 	}
@@ -94,12 +69,9 @@ func TestRequestHashIgnoresTheOrderOfCitedFindingsWithANewFinding(t *testing.T) 
 		"換一筆":  {f[0], f[1], f[3]},
 		"沒有引用": nil,
 	} {
-		if bytes.Equal(requestHash(violationInput(newFinding(source...), other...)), want) {
+		if bytes.Equal(requestHash(violationInput(newFinding(), other...)), want) {
 			t.Errorf("%s：不同的引用組合不能有相同的 hash", name)
 		}
-	}
-	if bytes.Equal(requestHash(violationInput(newFinding(f[0]))), requestHash(violationInput(newFinding(), f[0]))) {
-		t.Error("同一個 id 在來源通報與引用的認定，hash 不能相同")
 	}
 }
 
@@ -134,24 +106,23 @@ func TestRequestHashIgnoresTheOrderOfCitedFindingsWithoutANewFinding(t *testing.
 func TestRequestHashDoesNotReorderTheCallersLists(t *testing.T) {
 	r := ids(3)
 	reversed := []uuid.UUID{r[2], r[1], r[0]}
-	sources := slices.Clone(reversed)
 	cited := slices.Clone(reversed)
-	requestHash(violationInput(newFinding(sources...), cited...))
+	requestHash(violationInput(newFinding(), cited...))
 	requestHash(terminationInput(cited...))
-	if !slices.Equal(sources, reversed) || !slices.Equal(cited, reversed) {
-		t.Fatalf("輸入被改動：sources=%v cited=%v", sources, cited)
+	if !slices.Equal(cited, reversed) {
+		t.Fatalf("輸入被改動：cited=%v", cited)
 	}
 }
 
 func TestRequestHashStillSeparatesEveryOtherField(t *testing.T) {
-	r := ids(2)
-	base := violationInput(newFinding(r[0]))
+	base := violationInput(newFinding())
 	want := requestHash(base)
 	if !bytes.Equal(requestHash(base), want) {
 		t.Fatal("同一份輸入的 hash 要穩定")
 	}
 	end := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	changes := map[string]func(in *sanction.CreateMeasureInput){
+		"案件":     func(in *sanction.CreateMeasureInput) { in.CaseID = &ids(1)[0] },
 		"店家":     func(in *sanction.CreateMeasureInput) { in.StoreID = 101 },
 		"種類":     func(in *sanction.CreateMeasureInput) { in.Kind = sanction.MeasureSuspension },
 		"給賣家的理由": func(in *sanction.CreateMeasureInput) { in.Statement = "別的理由" },
@@ -161,7 +132,7 @@ func TestRequestHashStillSeparatesEveryOtherField(t *testing.T) {
 		"嚴重度":    func(in *sanction.CreateMeasureInput) { in.Violation.Finding.Severity = sanction.SeverityLow },
 	}
 	for name, change := range changes {
-		in := violationInput(newFinding(r[0]))
+		in := violationInput(newFinding())
 		change(&in)
 		if bytes.Equal(requestHash(in), want) {
 			t.Errorf("%s：改了之後 hash 必須不同", name)

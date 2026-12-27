@@ -10,6 +10,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
+const (
+	ListDefaultPageSize int32 = 20
+	ListMaxPageSize     int32 = 100
+)
+
 func Required(value string, limit int, field string, invalid func(limit int) uitext.Message) (string, error) {
 	value = trimtext.Trim(value)
 	if n := utf8.RuneCountInString(value); n == 0 || n > limit {

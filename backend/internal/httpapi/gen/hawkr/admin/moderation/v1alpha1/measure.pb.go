@@ -562,8 +562,6 @@ type Violation struct {
 	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	StoreId   string                 `protobuf:"bytes,2,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
 	AccountId string                 `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	// 成立這個認定的通報，依 id 排序；沒有時是空。
-	SourceReportIds []string `protobuf:"bytes,4,rep,name=source_report_ids,json=sourceReportIds,proto3" json:"source_report_ids,omitempty"`
 	// 認定的類別：政策分類中平台判定與認定可用的值（不含 OTHER）。
 	Category v1alpha1.PolicyCategory `protobuf:"varint,5,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
 	// 套用的嚴重度。
@@ -580,6 +578,7 @@ type Violation struct {
 	CreateTime                  *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
 	RevokedBy                   *MeasureActor          `protobuf:"bytes,13,opt,name=revoked_by,json=revokedBy,proto3" json:"revoked_by,omitempty"`
 	RevokedCascadeFromMeasureId string                 `protobuf:"bytes,14,opt,name=revoked_cascade_from_measure_id,json=revokedCascadeFromMeasureId,proto3" json:"revoked_cascade_from_measure_id,omitempty"`
+	CaseId                      string                 `protobuf:"bytes,15,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
 	unknownFields               protoimpl.UnknownFields
 	sizeCache                   protoimpl.SizeCache
 }
@@ -633,13 +632,6 @@ func (x *Violation) GetAccountId() string {
 		return x.AccountId
 	}
 	return ""
-}
-
-func (x *Violation) GetSourceReportIds() []string {
-	if x != nil {
-		return x.SourceReportIds
-	}
-	return nil
 }
 
 func (x *Violation) GetCategory() v1alpha1.PolicyCategory {
@@ -708,6 +700,13 @@ func (x *Violation) GetRevokedBy() *MeasureActor {
 func (x *Violation) GetRevokedCascadeFromMeasureId() string {
 	if x != nil {
 		return x.RevokedCascadeFromMeasureId
+	}
+	return ""
+}
+
+func (x *Violation) GetCaseId() string {
+	if x != nil {
+		return x.CaseId
 	}
 	return ""
 }
@@ -2020,9 +2019,6 @@ type CreateMeasureRequest struct {
 	//	*CreateMeasureRequest_Buyer
 	Measure isCreateMeasureRequest_Measure `protobuf_oneof:"measure"`
 	CaseId  string                         `protobuf:"bytes,13,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
-	// 選填：從案件建立時帶案件 id。任何種類與依據都可以帶；措施的店家必須是案件的店家（invalid_argument），案件必須進行中（failed_precondition）。
-	// 之後這個措施算是案件導出的措施（ListMeasuresRequest.source_case_id）。同一個 request_id 帶不同的案件是不同的請求。
-	SourceCaseId string `protobuf:"bytes,9,opt,name=source_case_id,json=sourceCaseId,proto3" json:"source_case_id,omitempty"`
 	// 選填：從主管機關來函建立時帶來函 id。任何種類與依據都可以帶；來函必須指名這個措施的帳號（invalid_argument；指名店家時只算那一家）。
 	// 來函已完成也可以。之後這個措施算是來函導出的措施（ListMeasuresRequest.source_authority_order_id）。同一個 request_id 帶不同的來函是不同的請求。
 	SourceAuthorityOrderId string `protobuf:"bytes,10,opt,name=source_authority_order_id,json=sourceAuthorityOrderId,proto3" json:"source_authority_order_id,omitempty"`
@@ -2161,13 +2157,6 @@ func (x *CreateMeasureRequest) GetBuyer() *BuyerMeasureSpec {
 func (x *CreateMeasureRequest) GetCaseId() string {
 	if x != nil {
 		return x.CaseId
-	}
-	return ""
-}
-
-func (x *CreateMeasureRequest) GetSourceCaseId() string {
-	if x != nil {
-		return x.SourceCaseId
 	}
 	return ""
 }
@@ -2796,9 +2785,6 @@ type NewFinding struct {
 	// 認定的類別：政策分類中平台判定與認定可用的值，OTHER 不行（OTHER 只給檢舉人選）；UNSPECIFIED 與 OTHER 回 invalid_argument。
 	Category v1alpha1.PolicyCategory     `protobuf:"varint,1,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
 	Severity v1alpha11.ViolationSeverity `protobuf:"varint,2,opt,name=severity,proto3,enum=hawkr.seller.v1alpha1.ViolationSeverity" json:"severity,omitempty"`
-	// 成立這個認定的通報，最多 20 筆、不可重複，是集合（順序沒有意義）；每一筆都必須是同一家店、而且結果不是未違規、內容不足或濫報
-	// （Report.can_cite_as_source 為 true 的那些）。可以不填。
-	SourceReportIds []string `protobuf:"bytes,3,rep,name=source_report_ids,json=sourceReportIds,proto3" json:"source_report_ids,omitempty"`
 	// 成立這個認定的主管機關來函，最多 5 筆、不可重複，是集合（順序沒有意義）；每一筆都必須指名這個措施的帳號（指名店家時只算那一家）。可以不填。
 	SourceAuthorityOrderIds []string `protobuf:"bytes,4,rep,name=source_authority_order_ids,json=sourceAuthorityOrderIds,proto3" json:"source_authority_order_ids,omitempty"`
 	unknownFields           protoimpl.UnknownFields
@@ -2847,13 +2833,6 @@ func (x *NewFinding) GetSeverity() v1alpha11.ViolationSeverity {
 		return x.Severity
 	}
 	return v1alpha11.ViolationSeverity(0)
-}
-
-func (x *NewFinding) GetSourceReportIds() []string {
-	if x != nil {
-		return x.SourceReportIds
-	}
-	return nil
 }
 
 func (x *NewFinding) GetSourceAuthorityOrderIds() []string {
@@ -3292,10 +3271,6 @@ type ListMeasuresRequest struct {
 	RequestState v1alpha11.MeasureRequestState `protobuf:"varint,8,opt,name=request_state,json=requestState,proto3,enum=hawkr.seller.v1alpha1.MeasureRequestState" json:"request_state,omitempty"`
 	// 只列有任一筆這個種類且（有 request_state 時）符合該狀態的請求的措施；UNSPECIFIED 不篩選種類。
 	RequestKind v1alpha11.MeasureRequestKind `protobuf:"varint,9,opt,name=request_kind,json=requestKind,proto3,enum=hawkr.seller.v1alpha1.MeasureRequestKind" json:"request_kind,omitempty"`
-	// 只列這個案件導出的措施：source_case_id 是這個案件，或依據的認定（含引用的既有認定）以這個案件的通報為來源；空字串不篩選。
-	SourceCaseId string `protobuf:"bytes,10,opt,name=source_case_id,json=sourceCaseId,proto3" json:"source_case_id,omitempty"`
-	// 只列依據的認定（含引用的既有認定）以這筆通報為來源的措施；空字串不篩選。設定結果的對話框用它提示「這筆通報已是措施的依據來源」。
-	SourceReportId string `protobuf:"bytes,11,opt,name=source_report_id,json=sourceReportId,proto3" json:"source_report_id,omitempty"`
 	// 只列這份來函導出的措施：source_authority_order_id 是它，或依據的認定（含引用的既有認定）引用了它；空字串不篩選。
 	SourceAuthorityOrderId string `protobuf:"bytes,12,opt,name=source_authority_order_id,json=sourceAuthorityOrderId,proto3" json:"source_authority_order_id,omitempty"`
 	unknownFields          protoimpl.UnknownFields
@@ -3393,20 +3368,6 @@ func (x *ListMeasuresRequest) GetRequestKind() v1alpha11.MeasureRequestKind {
 		return x.RequestKind
 	}
 	return v1alpha11.MeasureRequestKind(0)
-}
-
-func (x *ListMeasuresRequest) GetSourceCaseId() string {
-	if x != nil {
-		return x.SourceCaseId
-	}
-	return ""
-}
-
-func (x *ListMeasuresRequest) GetSourceReportId() string {
-	if x != nil {
-		return x.SourceReportId
-	}
-	return ""
 }
 
 func (x *ListMeasuresRequest) GetSourceAuthorityOrderId() string {
@@ -4794,13 +4755,12 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"-hawkr/admin/moderation/v1alpha1/measure.proto\x12\x1fhawkr.admin.moderation.v1alpha1\x1a$hawkr/common/v1alpha1/deadline.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a\"hawkr/seller/v1alpha1/seller.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/rpc/error_details.proto\x1a\x1bgoogle/api/field_info.proto\x1a google/protobuf/field_mask.proto\"A\n" +
 	"\bEvidence\x12\x1a\n" +
 	"\bposition\x18\x01 \x01(\x05R\bposition\x12\x19\n" +
-	"\bview_uri\x18\x02 \x01(\tR\aviewUri\"\xe5\x06\n" +
+	"\bview_uri\x18\x02 \x01(\tR\aviewUri\"\xeb\x06\n" +
 	"\tViolation\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x1e\n" +
 	"\bstore_id\x18\x02 \x01(\tB\x03\xe0A\x03R\astoreId\x12\"\n" +
 	"\n" +
-	"account_id\x18\x03 \x01(\tB\x03\xe0A\x03R\taccountId\x12/\n" +
-	"\x11source_report_ids\x18\x04 \x03(\tB\x03\xe0A\x03R\x0fsourceReportIds\x12F\n" +
+	"account_id\x18\x03 \x01(\tB\x03\xe0A\x03R\taccountId\x12F\n" +
 	"\bcategory\x18\x05 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryB\x03\xe0A\x03R\bcategory\x12I\n" +
 	"\bseverity\x18\x06 \x01(\x0e2(.hawkr.seller.v1alpha1.ViolationSeverityB\x03\xe0A\x03R\bseverity\x12T\n" +
 	"\x0eescalated_from\x18\a \x01(\x0e2(.hawkr.seller.v1alpha1.ViolationSeverityB\x03\xe0A\x03R\rescalatedFrom\x12C\n" +
@@ -4814,7 +4774,8 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"createTime\x12Q\n" +
 	"\n" +
 	"revoked_by\x18\r \x01(\v2-.hawkr.admin.moderation.v1alpha1.MeasureActorB\x03\xe0A\x03R\trevokedBy\x12I\n" +
-	"\x1frevoked_cascade_from_measure_id\x18\x0e \x01(\tB\x03\xe0A\x03R\x1brevokedCascadeFromMeasureId\"\xba\x02\n" +
+	"\x1frevoked_cascade_from_measure_id\x18\x0e \x01(\tB\x03\xe0A\x03R\x1brevokedCascadeFromMeasureId\x12\x1c\n" +
+	"\acase_id\x18\x0f \x01(\tB\x03\xe0A\x03R\x06caseIdJ\x04\b\x04\x10\x05R\x11source_report_ids\"\xba\x02\n" +
 	"\x0fMeasureRevision\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x05R\brevision\x12\x1c\n" +
 	"\tstatement\x18\x02 \x01(\tR\tstatement\x125\n" +
@@ -4959,7 +4920,7 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x0eeffective_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\reffectiveTime\x12C\n" +
 	"\vexplanation\x18\x03 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\vexplanation\x12z\n" +
 	"\x15violation_requirement\x18\x04 \x01(\x0e2@.hawkr.admin.moderation.v1alpha1.TerminationViolationRequirementB\x03\xe0A\x03R\x14violationRequirement\x12J\n" +
-	"\x1fcancel_unshipped_orders_default\x18\x05 \x01(\bB\x03\xe0A\x03R\x1ccancelUnshippedOrdersDefault\"\xe5\x05\n" +
+	"\x1fcancel_unshipped_orders_default\x18\x05 \x01(\bB\x03\xe0A\x03R\x1ccancelUnshippedOrdersDefault\"\xd5\x05\n" +
 	"\x14CreateMeasureRequest\x12'\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tB\b\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\x12\x1b\n" +
@@ -4974,12 +4935,12 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\vtermination\x18\a \x01(\v21.hawkr.admin.moderation.v1alpha1.TerminationInputH\x01R\vtermination\x12b\n" +
 	"\x10content_takedown\x18\b \x01(\v25.hawkr.admin.moderation.v1alpha1.ContentTakedownInputH\x01R\x0fcontentTakedown\x12I\n" +
 	"\x05buyer\x18\f \x01(\v21.hawkr.admin.moderation.v1alpha1.BuyerMeasureSpecH\x01R\x05buyer\x12\x17\n" +
-	"\acase_id\x18\r \x01(\tR\x06caseId\x12$\n" +
-	"\x0esource_case_id\x18\t \x01(\tR\fsourceCaseId\x129\n" +
+	"\acase_id\x18\r \x01(\tR\x06caseId\x129\n" +
 	"\x19source_authority_order_id\x18\n" +
 	" \x01(\tR\x16sourceAuthorityOrderIdB\t\n" +
 	"\asubjectB\t\n" +
-	"\ameasure\"\x9e\x03\n" +
+	"\ameasureJ\x04\b\t\x10\n" +
+	"R\x0esource_case_id\"\x9e\x03\n" +
 	"\x10BuyerMeasureSpec\x12F\n" +
 	"\bcategory\x18\x01 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryB\x03\xe0A\x02R\bcategory\x12I\n" +
 	"\bseverity\x18\x02 \x01(\x0e2(.hawkr.seller.v1alpha1.ViolationSeverityB\x03\xe0A\x02R\bseverity\x12M\n" +
@@ -5013,13 +4974,12 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x18_cancel_unshipped_orders\"\x83\x01\n" +
 	"\x0eViolationBasis\x12E\n" +
 	"\afinding\x18\x01 \x01(\v2+.hawkr.admin.moderation.v1alpha1.NewFindingR\afinding\x12*\n" +
-	"\x11cited_finding_ids\x18\x02 \x03(\tR\x0fcitedFindingIds\"\x88\x02\n" +
+	"\x11cited_finding_ids\x18\x02 \x03(\tR\x0fcitedFindingIds\"\xf5\x01\n" +
 	"\n" +
 	"NewFinding\x12F\n" +
 	"\bcategory\x18\x01 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryB\x03\xe0A\x02R\bcategory\x12I\n" +
-	"\bseverity\x18\x02 \x01(\x0e2(.hawkr.seller.v1alpha1.ViolationSeverityB\x03\xe0A\x02R\bseverity\x12*\n" +
-	"\x11source_report_ids\x18\x03 \x03(\tR\x0fsourceReportIds\x12;\n" +
-	"\x1asource_authority_order_ids\x18\x04 \x03(\tR\x17sourceAuthorityOrderIds\"K\n" +
+	"\bseverity\x18\x02 \x01(\x0e2(.hawkr.seller.v1alpha1.ViolationSeverityB\x03\xe0A\x02R\bseverity\x12;\n" +
+	"\x1asource_authority_order_ids\x18\x04 \x03(\tR\x17sourceAuthorityOrderIdsJ\x04\b\x03\x10\x04R\x11source_report_ids\"K\n" +
 	"\tRiskBasis\x12>\n" +
 	"\x06ground\x18\x01 \x01(\x0e2!.hawkr.seller.v1alpha1.RiskGroundB\x03\xe0A\x02R\x06ground\"[\n" +
 	"\x15CreateMeasureResponse\x12B\n" +
@@ -5042,7 +5002,7 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x04note\x18\a \x01(\tR\x04note\"\xa6\x01\n" +
 	"\x1aResolveMatchReviewResponse\x12D\n" +
 	"\x06review\x18\x01 \x01(\v2,.hawkr.admin.moderation.v1alpha1.MatchReviewR\x06review\x12B\n" +
-	"\ameasure\x18\x02 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"\xca\x04\n" +
+	"\ameasure\x18\x02 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"\xa8\x04\n" +
 	"\x13ListMeasuresRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -5055,11 +5015,9 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\n" +
 	"review_due\x18\a \x01(\bR\treviewDue\x12O\n" +
 	"\rrequest_state\x18\b \x01(\x0e2*.hawkr.seller.v1alpha1.MeasureRequestStateR\frequestState\x12L\n" +
-	"\frequest_kind\x18\t \x01(\x0e2).hawkr.seller.v1alpha1.MeasureRequestKindR\vrequestKind\x12$\n" +
-	"\x0esource_case_id\x18\n" +
-	" \x01(\tR\fsourceCaseId\x12(\n" +
-	"\x10source_report_id\x18\v \x01(\tR\x0esourceReportId\x129\n" +
-	"\x19source_authority_order_id\x18\f \x01(\tR\x16sourceAuthorityOrderId\"\x84\x01\n" +
+	"\frequest_kind\x18\t \x01(\x0e2).hawkr.seller.v1alpha1.MeasureRequestKindR\vrequestKind\x129\n" +
+	"\x19source_authority_order_id\x18\f \x01(\tR\x16sourceAuthorityOrderIdJ\x04\b\n" +
+	"\x10\vJ\x04\b\v\x10\fR\x0esource_case_idR\x10source_report_id\"\x84\x01\n" +
 	"\x14ListMeasuresResponse\x12D\n" +
 	"\bmeasures\x18\x01 \x03(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\bmeasures\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xa1\x01\n" +

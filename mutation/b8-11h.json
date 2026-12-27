@@ -213,7 +213,7 @@
       "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
       "old": "WHERE a.request_id = ANY($1::uuid[])\n",
       "new": "WHERE a.request_id = ANY($1::uuid[]) AND false\n",
-      "test": "internal/modules/procurement ^(TestDeletingAPublishedConversationErasesItsTextAndKeepsTheRecord|TestBuyerDeletedRemovesBuyerDataAndAnonymizesPublishedRecords)$",
+      "test": "internal/modules/procurement ^(TestDeletingAPublishedConversationErasesItsTextAndKeepsTheRecord|TestErasingABuyerRemovesBuyerDataAndAnonymizesPublishedRecords)$",
       "why": "漏刪沒執行的發布預覽（含給賣家的備註草稿）"
     },
     {

@@ -249,10 +249,6 @@ func BuyerAppealWindowEnded(l uitext.Locale) uitext.Message {
 	return uitext.CatalogMessage("moderation.buyer_appeal.window_ended", uitext.ZhTW, "申覆期限已過")
 }
 
-func CaseAwaitingSellerWithClosed() uitext.Message {
-	return uitext.CatalogMessage("moderation.case.awaiting_seller_with_closed", uitext.ZhTW, "「等賣家」只能和進行中的案件一起篩選。")
-}
-
 func CaseInquiryChatWarning() uitext.Message {
 	return uitext.CatalogMessage("moderation.case.inquiry_chat_warning", uitext.ZhTW, "這是聊天訊息的檢舉。向賣家發詢問後，賣家可能因此知道是誰檢舉了他。")
 }
@@ -289,24 +285,12 @@ func CaseUnavailableInquiryOpen() uitext.Message {
 	return uitext.CatalogMessage("moderation.case.unavailable.inquiry_open", uitext.ZhTW, "這個案件已有一筆詢問在等賣家回覆。")
 }
 
-func CaseUnavailableNoActionBasis() uitext.Message {
-	return uitext.CatalogMessage("moderation.case.unavailable.no_action_basis", uitext.ZhTW, "還沒有從這個案件建立的措施，也沒有通報的結果是已採取措施，不能決定採取措施。")
-}
-
 func CaseUnavailableNotStore() uitext.Message {
 	return uitext.CatalogMessage("moderation.case.unavailable.not_store", uitext.ZhTW, "只有店家的案件可以發詢問。")
 }
 
-func CaseUnavailableReportActionTaken() uitext.Message {
-	return uitext.CatalogMessage("moderation.case.unavailable.report_action_taken", uitext.ZhTW, "案件裡有通報的結果是已採取措施，不能決定不採取措施。")
-}
-
 func CaseUnavailableStorePurged() uitext.Message {
 	return uitext.CatalogMessage("moderation.case.unavailable.store_purged", uitext.ZhTW, "店家資料已依保留期限清除，沒有聯絡資料可以詢問賣家。")
-}
-
-func CaseUnavailableUnrevokedMeasureExists() uitext.Message {
-	return uitext.CatalogMessage("moderation.case.unavailable.unrevoked_measure_exists", uitext.ZhTW, "從這個案件建立的措施還沒有撤銷，不能決定不採取措施；請先撤銷措施。")
 }
 
 func CaseMeasureCaseClosed() uitext.Message {
@@ -359,10 +343,6 @@ func DecideContentGone() uitext.Message {
 
 func DecideDecisionInvalid() uitext.Message {
 	return uitext.CatalogMessage("moderation.decide.decision_invalid", uitext.ZhTW, "決定不合法")
-}
-
-func DecideDecisionRequired() uitext.Message {
-	return uitext.CatalogMessage("moderation.decide.decision_required", uitext.ZhTW, "請選擇結案結果。")
 }
 
 func DecideHideStoreContent() uitext.Message {
@@ -539,10 +519,6 @@ func InquiryUnavailableReplied() uitext.Message {
 
 func InquiryUnavailableWithdrawn() uitext.Message {
 	return uitext.CatalogMessage("moderation.inquiry.unavailable.withdrawn", uitext.ZhTW, "這筆詢問已撤回。")
-}
-
-func ListCategoryInvalid() uitext.Message {
-	return uitext.CatalogMessage("moderation.list.category_invalid", uitext.ZhTW, "類別不合法。")
 }
 
 func ListStateInvalid() uitext.Message {
@@ -729,14 +705,6 @@ func MeasureSourceAuthorityOrdersCount() uitext.Message {
 	return uitext.CatalogMessage("moderation.measure.source_authority_orders_count", uitext.ZhTW, "一個認定最多引用 5 份來函。")
 }
 
-func MeasureSourceCaseClosed() uitext.Message {
-	return uitext.CatalogMessage("moderation.measure.source_case_closed", uitext.ZhTW, "案件已結案，不能再從它建立措施。")
-}
-
-func MeasureSourceCaseOtherStore() uitext.Message {
-	return uitext.CatalogMessage("moderation.measure.source_case_other_store", uitext.ZhTW, "案件不是這家店的。")
-}
-
 func MeasureSourceMeasureNotFound() uitext.Message {
 	return uitext.CatalogMessage("moderation.measure.source_measure_not_found", uitext.ZhTW, "找不到來源措施")
 }
@@ -751,26 +719,6 @@ func MeasureSourceMeasureRevoked() uitext.Message {
 
 func MeasureSourceMeasureSameAccount() uitext.Message {
 	return uitext.CatalogMessage("moderation.measure.source_measure_same_account", uitext.ZhTW, "來源措施必須在另一個帳號")
-}
-
-type MeasureSourceModerationReportsCountArgs struct {
-	Max int
-}
-
-func MeasureSourceModerationReportsCount(a MeasureSourceModerationReportsCountArgs) uitext.Message {
-	return uitext.CatalogMessage("moderation.measure.source_moderation_reports_count", uitext.ZhTW, "一個認定最多 "+strconv.Itoa(a.Max)+" 筆來源檢舉")
-}
-
-func MeasureSourceReportOtherStore() uitext.Message {
-	return uitext.CatalogMessage("moderation.measure.source_report_other_store", uitext.ZhTW, "來源通報不是這個店家的")
-}
-
-type MeasureSourceReportsCountArgs struct {
-	Max int
-}
-
-func MeasureSourceReportsCount(a MeasureSourceReportsCountArgs) uitext.Message {
-	return uitext.CatalogMessage("moderation.measure.source_reports_count", uitext.ZhTW, "一個認定最多 "+strconv.Itoa(a.Max)+" 筆來源通報")
 }
 
 type MeasureStatementLengthArgs struct {
@@ -857,10 +805,6 @@ func MeasureViolationNotFound() uitext.Message {
 
 func MeasureViolationSuspensionNeedsEnd() uitext.Message {
 	return uitext.CatalogMessage("moderation.measure.violation_suspension_needs_end", uitext.ZhTW, "依據認定的停權必須有結束時間")
-}
-
-func MoveSameCategory() uitext.Message {
-	return uitext.CatalogMessage("moderation.move.same_category", uitext.ZhTW, "新的平台判定類別和目前相同。")
 }
 
 func NoteBodyLength() uitext.Message {
@@ -1011,24 +955,12 @@ func ReportDescriptionTooLong(l uitext.Locale, a ReportDescriptionTooLongArgs) u
 	return uitext.CatalogMessage("moderation.report.description_too_long", uitext.ZhTW, "檢舉說明不可超過 "+strconv.Itoa(a.Max)+" 個字")
 }
 
-func ReportDuplicateSupplemented(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("moderation.report.duplicate_supplemented", uitext.EN, "You already reported this store in this category today. Your new details were added to the original report.")
-	}
-	return uitext.CatalogMessage("moderation.report.duplicate_supplemented", uitext.ZhTW, "你今天已經檢舉過這家店的這個類別，這次的內容已經補充到原本的檢舉。")
-}
-
 func ReportMyNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
 		return uitext.CatalogMessage("moderation.report.my_not_found", uitext.EN, "This report could not be found.")
 	}
 	return uitext.CatalogMessage("moderation.report.my_not_found", uitext.ZhTW, "找不到這筆檢舉。")
-}
-
-func ReportNotFound() uitext.Message {
-	return uitext.CatalogMessage("moderation.report.not_found", uitext.ZhTW, "找不到這筆通報。")
 }
 
 func ReportOrderNoNotAllowed(l uitext.Locale) uitext.Message {
@@ -1057,18 +989,6 @@ func ReportOwnStore(l uitext.Locale) uitext.Message {
 		return uitext.CatalogMessage("moderation.report.own_store", uitext.EN, "You cannot report your own store.")
 	}
 	return uitext.CatalogMessage("moderation.report.own_store", uitext.ZhTW, "不能檢舉自己的店。")
-}
-
-type ReportProductIdTooLongArgs struct {
-	Max int
-}
-
-func ReportProductIdTooLong(l uitext.Locale, a ReportProductIdTooLongArgs) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("moderation.report.product_id_too_long", uitext.EN, "The product ID can have at most "+strconv.Itoa(a.Max)+" characters.")
-	}
-	return uitext.CatalogMessage("moderation.report.product_id_too_long", uitext.ZhTW, "商品編號不可超過 "+strconv.Itoa(a.Max)+" 字")
 }
 
 func ReportReporterNotFound(l uitext.Locale) uitext.Message {
@@ -1119,32 +1039,12 @@ func ReportSelfContent(l uitext.Locale) uitext.Message {
 	return uitext.CatalogMessage("moderation.report.self_content", uitext.ZhTW, "不能檢舉自己的內容")
 }
 
-func ReportSubmitConflict(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("moderation.report.submit_conflict", uitext.EN, "A conflict occurred while submitting. Please try again shortly.")
-	}
-	return uitext.CatalogMessage("moderation.report.submit_conflict", uitext.ZhTW, "送出時發生衝突，請稍後再試一次。")
-}
-
 func ReportSupplementClosed(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
 		return uitext.CatalogMessage("moderation.report.supplement_closed", uitext.EN, "This report already has an outcome and cannot be supplemented.")
 	}
 	return uitext.CatalogMessage("moderation.report.supplement_closed", uitext.ZhTW, "這筆檢舉已經有處理結果，不能再補充。")
-}
-
-type ReportSupplementLengthArgs struct {
-	Max int
-}
-
-func ReportSupplementLength(l uitext.Locale, a ReportSupplementLengthArgs) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("moderation.report.supplement_length", uitext.EN, "The additional details must be 1 to "+strconv.Itoa(a.Max)+" characters.")
-	}
-	return uitext.CatalogMessage("moderation.report.supplement_length", uitext.ZhTW, "補充內容必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
 }
 
 type ReportSupplementLimitArgs struct {
@@ -1172,42 +1072,6 @@ func ReportTargetInvalid(l uitext.Locale) uitext.Message {
 		return uitext.CatalogMessage("moderation.report.target_invalid", uitext.EN, "Invalid report target")
 	}
 	return uitext.CatalogMessage("moderation.report.target_invalid", uitext.ZhTW, "檢舉對象不合法")
-}
-
-func ReportUnavailableAlreadyTriaged() uitext.Message {
-	return uitext.CatalogMessage("moderation.report.unavailable.already_triaged", uitext.ZhTW, "這筆通報已經分案。")
-}
-
-func ReportUnavailableFindingSource() uitext.Message {
-	return uitext.CatalogMessage("moderation.report.unavailable.finding_source", uitext.ZhTW, "這筆通報已是認定的依據來源，不能移到其他案件。")
-}
-
-func ReportUnavailableLastReportWithMeasure() uitext.Message {
-	return uitext.CatalogMessage("moderation.report.unavailable.last_report_with_measure", uitext.ZhTW, "這個案件已有導出的措施，不能把最後一筆通報移走。")
-}
-
-func ReportUnavailableNeedsCase() uitext.Message {
-	return uitext.CatalogMessage("moderation.report.unavailable.needs_case", uitext.ZhTW, "還沒分案的通報不能設為已採取措施；請先分案。")
-}
-
-func ReportUnavailableNoActionBasis() uitext.Message {
-	return uitext.CatalogMessage("moderation.report.unavailable.no_action_basis", uitext.ZhTW, "案件還沒有從它建立的措施，不能設為已採取措施。")
-}
-
-func ReportUnavailableNotInOpenCase() uitext.Message {
-	return uitext.CatalogMessage("moderation.report.unavailable.not_in_open_case", uitext.ZhTW, "只有在進行中的案件裡、還沒有結果的通報可以移動。")
-}
-
-func ReportUnavailableResolved() uitext.Message {
-	return uitext.CatalogMessage("moderation.report.unavailable.resolved", uitext.ZhTW, "這筆通報已經有結果。")
-}
-
-func ResolveNoteLength() uitext.Message {
-	return uitext.CatalogMessage("moderation.resolve.note_length", uitext.ZhTW, "結果說明最多 2000 字。")
-}
-
-func ResolveOutcomeRequired() uitext.Message {
-	return uitext.CatalogMessage("moderation.resolve.outcome_required", uitext.ZhTW, "請選擇結果。")
 }
 
 type ReverseReasonRequiredArgs struct {
@@ -1238,28 +1102,8 @@ func SeverityNoteLength() uitext.Message {
 	return uitext.CatalogMessage("moderation.severity.note_length", uitext.ZhTW, "請填寫改嚴重度的原因，最多 2000 字。")
 }
 
-func SeverityRequired() uitext.Message {
-	return uitext.CatalogMessage("moderation.severity.required", uitext.ZhTW, "請選擇嚴重度。")
-}
-
 func SeverityUnchanged() uitext.Message {
 	return uitext.CatalogMessage("moderation.severity.unchanged", uitext.ZhTW, "嚴重度和目前相同。")
-}
-
-func SourceReportNegated() uitext.Message {
-	return uitext.CatalogMessage("moderation.source_report.negated", uitext.ZhTW, "結果是未違規、內容不足或濫報的通報，不能當認定的來源。")
-}
-
-func StoreCaseNotFound() uitext.Message {
-	return uitext.CatalogMessage("moderation.store_case.not_found", uitext.ZhTW, "找不到這個案件。")
-}
-
-func StoreReportCategoryInvalid(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("moderation.store_report.category_invalid", uitext.EN, "That report category is not valid.")
-	}
-	return uitext.CatalogMessage("moderation.store_report.category_invalid", uitext.ZhTW, "通報類別不合法")
 }
 
 func TerminationEffectImmediate() uitext.Message {
@@ -1293,20 +1137,4 @@ func TerminationUnavailableStoreClosed() uitext.Message {
 
 func TerminationUnavailableStoreSuperseded() uitext.Message {
 	return uitext.CatalogMessage("moderation.termination.unavailable.store_superseded", uitext.ZhTW, "店家已關閉，帳號有較新的店家。")
-}
-
-func TriageCategoryNotAssessable() uitext.Message {
-	return uitext.CatalogMessage("moderation.triage.category_not_assessable", uitext.ZhTW, "「其他」不能當平台判定類別；請改判成有依據的類別，或直接設定結果。")
-}
-
-func TriageCategoryRequired() uitext.Message {
-	return uitext.CatalogMessage("moderation.triage.category_required", uitext.ZhTW, "請選擇平台判定類別。")
-}
-
-func TriageSeverityRequired() uitext.Message {
-	return uitext.CatalogMessage("moderation.triage.severity_required", uitext.ZhTW, "開新案件要選嚴重度。")
-}
-
-func TriageTargetRequired() uitext.Message {
-	return uitext.CatalogMessage("moderation.triage.target_required", uitext.ZhTW, "請選擇加入的案件，或開新案件。")
 }

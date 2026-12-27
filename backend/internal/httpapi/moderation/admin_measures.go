@@ -63,13 +63,6 @@ func violationBasisFrom(msg *adminpb.ViolationBasis, prefix string) (*moderation
 		v.Finding = &moderation.NewFinding{
 			Category: rpc.EnumFromProto[policy.Category](f.GetCategory()), Severity: rpc.EnumFromProto[moderation.Severity](f.GetSeverity()),
 		}
-		for i, raw := range f.GetSourceReportIds() {
-			source, err := rpc.ParseUUID(apperr.IndexedField(prefix+".finding.source_report_ids", i), raw)
-			if err != nil {
-				return nil, err
-			}
-			v.Finding.SourceReportIDs = append(v.Finding.SourceReportIDs, source)
-		}
 		for i, raw := range f.GetSourceAuthorityOrderIds() {
 			source, err := rpc.ParseUUID(apperr.IndexedField(prefix+".finding.source_authority_order_ids", i), raw)
 			if err != nil {
@@ -119,13 +112,6 @@ func (h *Admin) CreateMeasure(ctx context.Context, req *connect.Request[adminpb.
 	in := moderation.CreateMeasureInput{
 		Action:  req.Spec().Procedure,
 		AdminID: adminID, RequestID: reqID, StoreID: storeID, Statement: msg.GetStatement(), Note: msg.GetNote(), CaseID: caseID,
-	}
-	if raw := msg.GetSourceCaseId(); raw != "" {
-		source, err := rpc.ParseUUID("source_case_id", raw)
-		if err != nil {
-			return nil, err
-		}
-		in.SourceCaseID = &source
 	}
 	if raw := msg.GetSourceAuthorityOrderId(); raw != "" {
 		source, err := rpc.ParseUUID("source_authority_order_id", raw)
@@ -225,7 +211,7 @@ func (h *Admin) createBuyerMeasure(ctx context.Context, msg *adminpb.CreateMeasu
 	if wrapper == nil {
 		return nil, rpc.UserFieldError("buyer", text.SellerMeasureKindRequired())
 	}
-	if msg.GetNote() != "" || msg.GetSourceCaseId() != "" || msg.GetSourceAuthorityOrderId() != "" {
+	if msg.GetNote() != "" || msg.GetSourceAuthorityOrderId() != "" {
 		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "buyer measures take no note or store sources")
 	}
 	buyerID, err := rpc.ParseID("buyer_id", msg.GetBuyerId())
@@ -379,20 +365,6 @@ func (h *Admin) ListMeasures(ctx context.Context, req *connect.Request[adminpb.L
 	if requestKind := rpc.EnumFromProto[moderation.RequestKind](msg.GetRequestKind()); requestKind != "" {
 		in.RequestKind = &requestKind
 	}
-	if msg.GetSourceCaseId() != "" {
-		id, err := rpc.ParseUUID("source_case_id", msg.GetSourceCaseId())
-		if err != nil {
-			return nil, err
-		}
-		in.SourceCaseID = &id
-	}
-	if msg.GetSourceReportId() != "" {
-		id, err := rpc.ParseUUID("source_report_id", msg.GetSourceReportId())
-		if err != nil {
-			return nil, err
-		}
-		in.SourceReportID = &id
-	}
 	if msg.GetSourceAuthorityOrderId() != "" {
 		id, err := rpc.ParseUUID("source_authority_order_id", msg.GetSourceAuthorityOrderId())
 		if err != nil {
@@ -402,7 +374,7 @@ func (h *Admin) ListMeasures(ctx context.Context, req *connect.Request[adminpb.L
 	}
 	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListMeasuresProcedure, msg.GetStoreId(), msg.GetAccountId(),
 		msg.GetState().String(), msg.GetBasis().String(), msg.GetRequestState().String(), msg.GetRequestKind().String(), boolScope(msg.GetReviewDue()),
-		msg.GetSourceCaseId(), msg.GetSourceReportId(), msg.GetSourceAuthorityOrderId())
+		msg.GetSourceAuthorityOrderId())
 	after, err := rpc.ValidCursor[moderation.MeasureCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

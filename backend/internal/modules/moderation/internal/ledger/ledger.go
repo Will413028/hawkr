@@ -29,26 +29,14 @@ func Revise(ctx context.Context, q *store.Queries, p store.AdvanceMeasureRevisio
 }
 
 type Finding struct {
-	Violation           store.InsertViolationParams
-	ReportIDs           []uuid.UUID
-	ModerationReportIDs []uuid.UUID
-	AuthorityOrderIDs   []uuid.UUID
+	Violation         store.InsertViolationParams
+	AuthorityOrderIDs []uuid.UUID
 }
 
 func AddFinding(ctx context.Context, q *store.Queries, f Finding) (store.ModerationViolation, error) {
 	row, err := q.InsertViolation(ctx, f.Violation)
 	if err != nil {
 		return row, err
-	}
-	if len(f.ReportIDs) > 0 {
-		if err := q.InsertFindingReports(ctx, store.InsertFindingReportsParams{ViolationID: row.ID, ReportIds: f.ReportIDs}); err != nil {
-			return row, err
-		}
-	}
-	if len(f.ModerationReportIDs) > 0 {
-		if err := q.InsertFindingModerationReports(ctx, store.InsertFindingModerationReportsParams{ViolationID: row.ID, ReportIds: f.ModerationReportIDs}); err != nil {
-			return row, err
-		}
 	}
 	if len(f.AuthorityOrderIDs) > 0 {
 		err = q.InsertFindingAuthorityOrders(ctx, store.InsertFindingAuthorityOrdersParams{ViolationID: row.ID, OrderIds: f.AuthorityOrderIDs})

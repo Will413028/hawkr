@@ -5,12 +5,13 @@ package moderation
 import (
 	"context"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"slices"
 	"sync"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -432,52 +433,6 @@ func TestEscalationCountsCommunityCategoryFindings(t *testing.T) {
 	}
 	if v := third.Findings[0]; v.Severity != SeverityHigh || v.EscalatedFrom == nil || *v.EscalatedFrom != SeverityMedium {
 		t.Fatalf("第 3 次 MEDIUM 要升為 HIGH：%+v", v)
-	}
-}
-
-func TestFindingStoresModerationReportReferences(t *testing.T) {
-	t.Parallel()
-	f := setupSanctions(t)
-	ctx := context.Background()
-	_, s := f.open(t)
-	caseID := uuid.NewV7()
-	f.exec(t, "INSERT INTO moderation.cases (id, target_kind, content_id, subject_store_id, severity, due_at, opened_at) VALUES ($1, 'POST', $2, $3, 'MEDIUM', $4, $4)", caseID, uuid.NewV7(), s.StoreID, f.now)
-	reports := []uuid.UUID{uuid.NewV7(), uuid.NewV7()}
-	for i, id := range reports {
-		f.exec(t, "INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, created_at) VALUES ($1, $2, $3, $4)", id, caseID, i+1, f.now)
-	}
-	in := f.takedownFrom(s.StoreID, takedownContents(1))
-	in.Violation.Finding.SourceModerationReportIDs = reports
-	r, err := f.module.CreateMeasure(ctx, in)
-	must(t, err)
-	var got []uuid.UUID
-	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT report_id FROM moderation.finding_moderation_reports WHERE violation_id = $1 ORDER BY report_id", r.Measure.Findings[0].ID)
-	must(t, err)
-	defer rows.Close()
-	for rows.Next() {
-		var id uuid.UUID
-		must(t, rows.Scan(&id))
-		got = append(got, id)
-	}
-	if !slices.Equal(got, sortedUUIDs(reports)) {
-		t.Fatalf("來源檢舉 %v，預期 %v", got, sortedUUIDs(reports))
-	}
-	for name, ids := range map[string][]uuid.UUID{
-		"重複":   {reports[0], reports[0]},
-		"空 ID": {uuid.Nil()},
-		"超過上限": func() []uuid.UUID {
-			var out []uuid.UUID
-			for range 21 {
-				out = append(out, uuid.NewV7())
-			}
-			return out
-		}(),
-	} {
-		bad := f.takedownFrom(s.StoreID, takedownContents(1))
-		bad.Violation.Finding.SourceModerationReportIDs = ids
-		if _, err := f.module.CreateMeasure(ctx, bad); apperr.KindOf(err) != apperr.KindInvalidInput {
-			t.Errorf("%s：%v", name, err)
-		}
 	}
 }
 

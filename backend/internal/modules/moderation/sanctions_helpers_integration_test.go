@@ -8,10 +8,17 @@ import (
 	"testing"
 	"time"
 
+	"errors"
+	"strings"
+	"sync"
+	"uuid"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -162,4 +169,126 @@ func (f *fixture) ownerClose(ctx context.Context, accountID, storeID int64) erro
 		_, err := f.seller.CloseIfClosing(ctx, storeID)
 		return err
 	})
+}
+
+func (f *fixture) violate(t *testing.T, storeID int64, severity Severity, kind MeasureKind, endsAt *time.Time) Measure {
+	t.Helper()
+	r, err := f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: storeID, Kind: kind, Statement: "商品頁宣稱有機但沒有認證", Note: "內部紀錄", EndsAt: endsAt,
+		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.MisleadingInfo, Severity: severity}},
+	})
+	must(t, err)
+	return r.Measure
+}
+
+func (f *fixture) riskSuspend(t *testing.T, storeID int64) Measure {
+	t.Helper()
+	review := f.now.Add(7 * 24 * time.Hour)
+	r, err := f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: storeID, Kind: MeasureSuspension, Statement: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review,
+		Risk: &RiskBasis{Ground: seller.RiskFraud},
+	})
+	must(t, err)
+	return r.Measure
+}
+
+func (f *fixture) endRisk(t *testing.T, m Measure) Measure {
+	t.Helper()
+	f.afterCreation(m)
+	ended, err := f.module.EndMeasure(context.Background(), EndMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: m.Version})
+	must(t, err)
+	return ended
+}
+
+func (f *fixture) afterCreation(m Measure) {
+	if !f.now.After(m.CreatedAt) {
+		f.now = m.CreatedAt.Add(time.Microsecond)
+	}
+}
+
+func (f *fixture) measureOf(t *testing.T, id uuid.UUID) Measure {
+	t.Helper()
+	m, err := f.module.Measure(context.Background(), id)
+	must(t, err)
+	return m
+}
+
+func (f *fixture) suspend(t *testing.T, storeID int64) Measure { return f.riskSuspend(t, storeID) }
+
+func (f *fixture) lift(ctx context.Context, m Measure) (Measure, error) {
+	current, err := f.module.Measure(ctx, m.ID)
+	if err != nil {
+		return Measure{}, err
+	}
+	f.afterCreation(current)
+	return f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: current.Version})
+}
+
+func (f *fixture) isSuspended(t *testing.T, storeID int64) bool {
+	t.Helper()
+	s, err := f.seller.Store(context.Background(), storeID)
+	must(t, err)
+	return s.Suspended()
+}
+
+func (f *fixture) wantViolates(t *testing.T, name, constraint, sql string, args ...any) {
+	t.Helper()
+	sellerfixture.WantViolates(t, f.db, name, constraint, sql, args...)
+}
+
+func invalidFields(t *testing.T, err error) []string {
+	t.Helper()
+	var ae *apperr.Error
+	if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput {
+		t.Fatalf("要是 invalid_argument：%v", err)
+	}
+	var out []string
+	for _, v := range ae.FieldViolations() {
+		out = append(out, v.Field)
+	}
+	return out
+}
+
+func wantBlocked(t *testing.T, err error, sentence string) {
+	t.Helper()
+	wantKind(t, err, apperr.KindFailedPrecondition)
+	if !strings.Contains(errsentence.Of(err), sentence) {
+		t.Fatalf("訊息要是 %q：%v（%q）", sentence, err, errsentence.Of(err))
+	}
+}
+
+func (f *fixture) everExposed(t *testing.T, storeID int64) {
+	t.Helper()
+	_, err := f.db.Conn(context.Background()).Exec(context.Background(),
+		"UPDATE seller.stores SET first_exposed_at = COALESCE(first_exposed_at, $2) WHERE store_id = $1", storeID, f.now)
+	must(t, err)
+}
+
+func isDeadlock(err error) bool {
+	return err != nil && (strings.Contains(err.Error(), "40P01") || strings.Contains(err.Error(), "deadlock"))
+}
+
+func race(a, b func() error) (error, error) {
+	var ea, eb error
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	wg.Go(func() { <-start; ea = a() })
+	wg.Go(func() { <-start; eb = b() })
+	close(start)
+	wg.Wait()
+	return ea, eb
+}
+
+func (f *fixture) warningFrom(storeID int64) CreateMeasureInput {
+	return CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: storeID, Kind: MeasureWarning, Statement: "y", Note: "x",
+		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow}},
+	}
+}
+
+func storeReportWith(reporterBuyerID, storeID int64, tokens ...string) SubmitInput {
+	return SubmitInput{
+		RequestID: new(uuid.New()), ReporterBuyerID: reporterBuyerID, Target: Target{Kind: TargetStore, StoreID: storeID},
+		Category: policy.Fraud, Description: "附圖", EvidenceTokens: tokens,
+	}
 }

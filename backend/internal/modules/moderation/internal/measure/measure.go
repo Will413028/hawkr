@@ -297,23 +297,15 @@ func toViolations(ctx context.Context, q *store.Queries, rows []store.Moderation
 	for i, row := range rows {
 		ids[i] = row.ID
 	}
-	links, err := q.FindingReportIDs(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	sources := make(map[uuid.UUID][]uuid.UUID, len(rows))
-	for _, l := range links {
-		sources[l.ViolationID] = append(sources[l.ViolationID], l.ReportID)
-	}
 	for i, row := range rows {
-		out[i] = toViolation(row, sources[row.ID])
+		out[i] = toViolation(row)
 	}
 	return out, nil
 }
 
-func toViolation(row store.ModerationViolation, sourceReportIDs []uuid.UUID) sanction.Violation {
+func toViolation(row store.ModerationViolation) sanction.Violation {
 	v := sanction.Violation{
-		ID: row.ID, StoreID: *row.StoreID, AccountID: row.AccountID, SourceReportIDs: sourceReportIDs,
+		ID: row.ID, StoreID: *row.StoreID, AccountID: row.AccountID, CaseID: row.CaseID,
 		Category: policy.Category(row.Category), Severity: sanction.Severity(row.Severity), Status: sanction.ViolationStatus(row.Status),
 		OriginMeasureID: *row.OriginMeasureID, CreatedByAdminID: row.CreatedByAdminID, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		RevokedBy: sanction.ActorOf(row.RevokedByAdminID, row.RevokedBySystemCause), RevokedAt: row.RevokedAt,

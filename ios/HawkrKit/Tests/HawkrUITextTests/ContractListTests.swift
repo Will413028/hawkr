@@ -14,11 +14,6 @@ import Testing
     #expect(commonError(.internalError, .zhTw) != nil)
   }
 
-  @Test func acceptedCategoriesKeepTheContractValues() {
-    #expect(
-      sellerCreateReportRequestCategory.map(\.rawValue) == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13])
-  }
-
   @Test func assessableCategoriesFollowTheContentKind() {
     #expect(assessableFor(.unspecified).isEmpty)
     #expect(assessableFor(.UNRECOGNIZED(9999)).isEmpty)

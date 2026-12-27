@@ -81,7 +81,7 @@ func civilDate(d *date.Date) *time.Time {
 }
 
 func createMeasurePaths(parts ...rpc.FieldPaths) rpc.FieldPaths {
-	out := rpc.FieldPaths{"RequestID": "request_id", "StoreID": "store_id", "Statement": "statement", "Note": "note", "SourceCaseID": "source_case_id", "CaseID": "case_id", "SourceAuthorityOrderID": "source_authority_order_id"}
+	out := rpc.FieldPaths{"RequestID": "request_id", "StoreID": "store_id", "Statement": "statement", "Note": "note", "CaseID": "case_id", "SourceAuthorityOrderID": "source_authority_order_id"}
 	for _, p := range parts {
 		maps.Copy(out, p)
 	}
@@ -105,7 +105,6 @@ func violationPaths(domain, proto string) rpc.FieldPaths {
 		domain + ".CitedFindingIDs[]":                 proto + ".cited_finding_ids[]",
 		domain + ".Finding.Category":                  proto + ".finding.category",
 		domain + ".Finding.Severity":                  proto + ".finding.severity",
-		domain + ".Finding.SourceReportIDs[]":         proto + ".finding.source_report_ids[]",
 		domain + ".Finding.SourceAuthorityOrderIDs[]": proto + ".finding.source_authority_order_ids[]",
 	}
 }

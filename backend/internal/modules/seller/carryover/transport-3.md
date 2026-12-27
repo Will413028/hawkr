@@ -29,7 +29,7 @@
 | `SubmitAppeal`（賣家） | 必填（8h-1；賣家的 `Measure` 帶 `etag`，由 `current_revision` 產生） | 賣家針對看到的給賣家的理由與結束時間申訴，管理員可在申訴前改掉；重送同一個申訴回 `failed_precondition`（措施已申訴過），不是版本衝突 |
 | `UpdateMeasure`、`EndMeasure`、`ScheduleMeasureReview` | 必填（2c-1） | 改賣家看得到的內容、結束時間或複審期限，都依據讀到的措施；`ScheduleMeasureReview` 只讓後台版本前進、賣家的 etag 不變 |
 | `CreateMeasureNote` | 不帶 | 註記只新增、不能改，不是賣家看得到的內容，不改任何 etag（賣家依舊 etag 的申訴不受影響） |
-| `CreateMeasure` | 不帶（新資源） | 冪等靠選填的 `request_id`（AIP-155）：同一位管理員同樣的 `request_id` 與內容回傳原本的措施，內容不同回 `invalid_argument`（`source_case_id` 也是內容，`TestCreateMeasureCanLinkAnyKindToAnOpenCaseOfTheSameStore`） |
+| `CreateMeasure` | 不帶（新資源） | 冪等靠選填的 `request_id`（AIP-155）：同一位管理員同樣的 `request_id` 與內容回傳原本的措施，內容不同回 `invalid_argument`（`source_case_id` 也是內容，）（店家通報已由統一案件取代，原測試隨舊程式刪除） |
 | `ArchiveProspect`、`MergeProspects`、`ConvertProspect`（商家名單，8h-2 的 RPC：`etag`、`winner_etag`＋`loser_etag`、`etag` 都是 REQUIRED，缺了回 `INVALID_ARGUMENT`，過期回 `ABORTED`／`VERSION_CONFLICT`） | 必填（8h-1a） | 依據名單內容與聯絡方式 |
 | `RestoreProspect`（商家名單，8h-2 的 RPC 沒有 `etag` 欄位） | 不帶 | 只依據狀態（ARCHIVED 才能還原） |
 | `TriageReport`、`ResolveReport`、`MoveReport` | 必填（3c-a；通報的 `etag` 是 `reports.version`） | 決定依據讀到的通報：補充讓通報的版本前進，所以讀到之後又被補充的通報要重讀再決定；分案與移動還依據通報所在的案件 |

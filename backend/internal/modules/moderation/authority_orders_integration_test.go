@@ -5,13 +5,14 @@ package moderation
 import (
 	"context"
 	"fmt"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"

@@ -186,18 +186,14 @@ func (s *Service) CreateInquiry(ctx context.Context, in sanction.CreateCaseInqui
 		if err != nil {
 			return err
 		}
-		var blocks []sanction.CaseBlock
 		if locked.ClosedAt != nil {
-			blocks = append(blocks, sanction.CaseBlockClosed)
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.CaseUnavailableClosed())
 		}
 		if standing.PurgedAt != nil {
-			blocks = append(blocks, sanction.CaseBlockStorePurged)
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.CaseUnavailableStorePurged())
 		}
 		if len(open) > 0 {
-			blocks = append(blocks, sanction.CaseBlockInquiryOpen)
-		}
-		if err := caseBlocked(blocks, sanction.CaseActionCreateInquiry); err != nil {
-			return err
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.CaseUnavailableInquiryOpen())
 		}
 		now := s.now()
 		dueAt := now.Add(sanction.InquiryDefaultDue)

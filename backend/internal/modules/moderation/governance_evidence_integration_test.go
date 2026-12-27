@@ -6,17 +6,15 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) appealable(t *testing.T) (int64, seller.Store, Measure) {
@@ -41,12 +39,10 @@ func TestEvidenceMustBeSecureAssets(t *testing.T) {
 	ctx := context.Background()
 	accountID, s, m := f.appealable(t)
 	f.everExposed(t, s.StoreID)
-	reportToken, reportAsset := f.stagePublic(t, media.Uploader{ID: accountID + 1000})
+	reporter, reporterAccount := f.newBuyer(t)
+	reportToken, reportAsset := f.stagePublic(t, media.Uploader{ID: reporterAccount})
 	appealToken, appealAsset := f.stagePublic(t, media.Uploader{ID: accountID})
-	_, err := f.module.SubmitStoreReport(ctx, SubmitReportInput{
-		StoreID: s.StoreID, ReporterBuyerID: 5, AccountID: accountID + 1000, Category: policy.Fraud, Description: "附圖",
-		EvidenceTokens: []string{reportToken},
-	})
+	_, err := f.module.SubmitReport(ctx, storeReportWith(reporter, s.StoreID, reportToken))
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput || len(ae.FieldViolations()) == 0 || ae.FieldViolations()[0].Field != "EvidenceTokens[0]" {
 		t.Fatalf("report：%v", err)
@@ -54,7 +50,7 @@ func TestEvidenceMustBeSecureAssets(t *testing.T) {
 	if _, err := f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "已改善", EvidenceTokens: []string{appealToken}}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("appeal：%v", err)
 	}
-	if n := f.countRows(t, "SELECT count(*) FROM moderation.store_reports"); n != 0 {
+	if n := f.countRows(t, "SELECT count(*) FROM moderation.reports"); n != 0 {
 		t.Fatalf("被拒絕的通報不能留下：%d", n)
 	}
 	if n := f.countRows(t, "SELECT count(*) FROM moderation.measure_requests"); n != 0 {
@@ -351,31 +347,6 @@ func TestEvidenceAccessesRequireAnOwnerAndExistingEvidence(t *testing.T) {
 	}
 	if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO moderation.evidence_accesses (access_id, request_id, position, admin_id, accessed_at) VALUES (uuidv7(), $1, 0, 1, now())", request); err == nil {
 		t.Fatal("讀取紀錄必須指向存在的佐證")
-	}
-}
-
-func TestOnlyStoresThatWereEverPublicCanBeReported(t *testing.T) {
-	t.Parallel()
-	f := setupSanctions(t)
-	ctx := context.Background()
-	accountID, s := f.open(t)
-	submit := func(storeID int64) error {
-		_, err := f.module.SubmitStoreReport(ctx, SubmitReportInput{StoreID: storeID, ReporterBuyerID: 7, Category: policy.FoodSafety, Description: "x"})
-		return err
-	}
-	never, missing := submit(s.StoreID), submit(s.StoreID+1000)
-	var a, b *apperr.Error
-	if !errors.As(never, &a) || !errors.As(missing, &b) || a.Kind() != apperr.KindNotFound || a.DeveloperMessage() != b.DeveloperMessage() || errsentence.Of(a) != errsentence.Of(b) {
-		t.Fatalf("從沒公開過的店要與不存在的店相同：%v / %v", never, missing)
-	}
-	if n := f.countRows(t, "SELECT count(*) FROM moderation.store_reports"); n != 0 {
-		t.Fatalf("reports=%d", n)
-	}
-	f.everExposed(t, s.StoreID)
-	_, err := sellerfixture.Close(ctx, f.db, f.seller, accountID)
-	must(t, err)
-	if err := submit(s.StoreID); err != nil {
-		t.Fatalf("曾經公開過、已關閉的店可以通報：%v", err)
 	}
 }
 

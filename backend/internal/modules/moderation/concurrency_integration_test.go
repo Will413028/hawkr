@@ -4,10 +4,11 @@ package moderation
 
 import (
 	"context"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"

@@ -14,13 +14,10 @@ import (
 	"time"
 	"uuid"
 
-	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
-	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -33,82 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-type governanceModule struct {
-	GovernanceModule
-	report     moderation.AdminReport
-	cases      moderation.AdminCase
-	reportList moderation.ReportListInput
-	reportPage moderation.AdminReportPage
-	caseList   moderation.CaseListInput
-	casePage   moderation.AdminCasePage
-	triage     moderation.TriageReportInput
-	resolve    moderation.ResolveReportInput
-	markSeen   moderation.MarkSupplementsSeenInput
-	move       moderation.MoveReportInput
-	moveResult moderation.MoveReportResult
-	decideCase moderation.DecideCaseInput
-	calls      int
-}
-
-func (m *governanceModule) AdminReports(_ context.Context, in moderation.ReportListInput) (moderation.AdminReportPage, error) {
-	m.reportList = in
-	return m.reportPage, nil
-}
-
-func (m *governanceModule) Report(context.Context, uuid.UUID) (moderation.AdminReport, error) {
-	return m.report, nil
-}
-
-func (m *governanceModule) TriageReport(_ context.Context, in moderation.TriageReportInput) (moderation.AdminReport, error) {
-	m.triage, m.calls = in, m.calls+1
-	return m.report, nil
-}
-
-func (m *governanceModule) MarkReportSupplementsSeen(_ context.Context, in moderation.MarkSupplementsSeenInput) (moderation.AdminReport, error) {
-	m.markSeen, m.calls = in, m.calls+1
-	return m.report, nil
-}
-
-func (m *governanceModule) ResolveReport(_ context.Context, in moderation.ResolveReportInput) (moderation.AdminReport, error) {
-	m.resolve, m.calls = in, m.calls+1
-	return m.report, nil
-}
-
-func (m *governanceModule) MoveReport(_ context.Context, in moderation.MoveReportInput) (moderation.MoveReportResult, error) {
-	m.move, m.calls = in, m.calls+1
-	return m.moveResult, nil
-}
-
-func (m *governanceModule) AdminCases(_ context.Context, in moderation.CaseListInput) (moderation.AdminCasePage, error) {
-	m.caseList = in
-	return m.casePage, nil
-}
-
-func (m *governanceModule) StoreCase(context.Context, uuid.UUID) (moderation.AdminCase, error) {
-	return m.cases, nil
-}
-
-func (m *governanceModule) DecideStoreCase(_ context.Context, in moderation.DecideCaseInput) (moderation.AdminCase, error) {
-	m.decideCase, m.calls = in, m.calls+1
-	return m.cases, nil
-}
-
 var governanceNow = time.Date(2026, 10, 4, 2, 0, 0, 0, time.UTC)
-
-func foodSafetyReport() moderation.AdminReport {
-	r := moderation.StoreReport{
-		ID: uuid.NewV7(), StoreID: 12, Category: policy.FoodSafety, Description: "吃了不舒服", Version: 4,
-		ReporterBuyerID: 500, CreatedAt: governanceNow, UpdatedAt: governanceNow,
-		Evidence: []moderation.Evidence{{AssetID: secretAssets[0], ObjectKey: "secure/governance/k1"}, {AssetID: secretAssets[1], ObjectKey: "secure/governance/k2"}},
-	}
-	return moderation.AdminReport{Report: r, Availability: moderation.ReportFacts{Report: r}.Availability()}
-}
-
-func caseFixture(facts moderation.CaseFacts) moderation.AdminCase {
-	facts.Case.ID, facts.Case.StoreID, facts.Case.Category, facts.Case.Severity = uuid.NewV7(), 12, policy.FoodSafety, moderation.SeverityHigh
-	facts.Case.Version, facts.Case.OpenedAt, facts.Case.OpenedByAdminID, facts.Case.UpdatedAt = 6, governanceNow, 7, governanceNow
-	return moderation.AdminCase{Case: facts.Case, Availability: facts.Availability()}
-}
 
 func adminIDOf(id int64) *int64 { return &id }
 
@@ -136,11 +58,6 @@ func riskMeasureFixture() moderation.Measure {
 func TestGovernanceEnumsMatchTheModule(t *testing.T) {
 	for name, got := range map[string][]string{
 		"PolicyCategory":                 rpc.EnumMismatches[commonpb.PolicyCategory](policy.Values()),
-		"ReportOutcome":                  rpc.EnumMismatches[pb.ReportOutcome](moderation.OutcomeValues()),
-		"ReportState":                    rpc.EnumMismatches[adminpb.ReportState](moderation.ReportStateValues()),
-		"CaseState":                      rpc.EnumMismatches[adminpb.CaseState](moderation.CaseStateValues()),
-		"CaseCloseReason":                rpc.EnumMismatches[adminpb.CaseCloseReason](moderation.CaseCloseReasonValues()),
-		"CaseDecision":                   rpc.EnumMismatches[adminpb.CaseDecision](moderation.DecisionValues()),
 		"ViolationSeverity":              rpc.EnumMismatches[pb.ViolationSeverity](moderation.SeverityValues()),
 		"MeasureRequestKind":             rpc.EnumMismatches[pb.MeasureRequestKind](moderation.RequestKindValues()),
 		"RemediationUnavailableReason":   rpc.EnumMismatches[pb.RemediationUnavailableReason](moderation.RemediationUnavailableReasonValues()),
@@ -159,30 +76,6 @@ func TestGovernanceEnumsMatchTheModule(t *testing.T) {
 	} {
 		if len(got) != 0 {
 			t.Errorf("%s：%v", name, got)
-		}
-	}
-}
-
-func TestGovernanceResponsesCarryEvidenceOnlyAsViewURIs(t *testing.T) {
-	report := foodSafetyReport()
-	m := &governanceModule{report: report}
-	h := NewTestGovernance(t, m)
-	got, err := h.GetReport(adminCtx(1), connect.NewRequest(&adminpb.GetReportRequest{Id: report.ID.String()}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := got.Msg.GetReport()
-	if len(r.GetEvidence()) != 2 || r.GetEvidence()[1].GetPosition() != 1 ||
-		r.GetEvidence()[1].GetViewUri() != "/api/files/admin/seller/reports/"+report.ID.String()+"/evidence/1" {
-		t.Fatalf("evidence=%v", r.GetEvidence())
-	}
-	if r.GetReporterBuyerId() != "500" || r.GetState() != adminpb.ReportState_REPORT_STATE_AWAITING_TRIAGE ||
-		r.GetTriageTime() != nil || r.GetEtag() != "4" {
-		t.Fatalf("report=%v", r)
-	}
-	for _, raw := range []string{protojson.Format(got.Msg)} {
-		if leaksSecretAsset(raw) || strings.Contains(raw, "secure/governance") {
-			t.Fatalf("回應不得帶佐證的 asset ID 或 object key：%s", raw)
 		}
 	}
 }
@@ -306,75 +199,6 @@ func TestAdminMeasureCarriesTheRemediationRequests(t *testing.T) {
 	cooled := ToAdminMeasure(m)
 	if want := rejectedAt.Add(7 * 24 * time.Hour); !cooled.GetNextRemediationTime().AsTime().Equal(want) {
 		t.Fatalf("三次駁回：冷卻到最近一次駁回後 7 天：%v", cooled.GetNextRemediationTime())
-	}
-}
-
-func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
-	report := foodSafetyReport()
-	m := &governanceModule{report: report, cases: caseFixture(moderation.CaseFacts{})}
-	h := NewTestGovernance(t, m)
-	ctx := adminCtx(42)
-	id := report.ID.String()
-	must := func(err error) {
-		t.Helper()
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	caseID := uuid.NewV7()
-	_, err := h.TriageReport(ctx, connect.NewRequest(&adminpb.TriageReportRequest{
-		Id: id, AssessedCategory: commonpb.PolicyCategory_POLICY_CATEGORY_FOOD_SAFETY, Etag: "4",
-		Target: &adminpb.CaseTarget{Target: &adminpb.CaseTarget_OpenNew{OpenNew: &adminpb.OpenNewCase{Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_CRITICAL}}},
-	}))
-	must(err)
-	_, err = h.ResolveReport(ctx, connect.NewRequest(&adminpb.ResolveReportRequest{Id: id, Outcome: pb.ReportOutcome_REPORT_OUTCOME_NO_VIOLATION, Note: "查無", Etag: "5"}))
-	must(err)
-	moved, err := h.MoveReport(ctx, connect.NewRequest(&adminpb.MoveReportRequest{
-		Id: id, AssessedCategory: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Etag: "6",
-		Target: &adminpb.CaseTarget{Target: &adminpb.CaseTarget_Join{Join: &adminpb.JoinCase{CaseId: caseID.String(), Etag: "3"}}},
-	}))
-	must(err)
-	_, err = h.DecideCase(ctx, connect.NewRequest(&adminpb.DecideCaseRequest{Id: caseID.String(), Decision: adminpb.CaseDecision_CASE_DECISION_NO_ACTION, Note: "已確認", Etag: "7"}))
-	must(err)
-	if m.triage.AdminID != 42 || m.triage.ReportID != report.ID || m.triage.AssessedCategory != policy.FoodSafety || m.triage.Target.OpenNew == nil || *m.triage.Target.OpenNew != moderation.SeverityCritical || m.triage.Target.Join != nil || m.triage.ExpectedVersion != 4 ||
-		m.resolve.AdminID != 42 || m.resolve.Outcome != moderation.StoreOutcomeNoViolation || m.resolve.Note != "查無" || m.resolve.ExpectedVersion != 5 ||
-		m.move.AdminID != 42 || m.move.AssessedCategory != policy.Fraud || m.move.Target.Join == nil || m.move.Target.Join.CaseID != caseID || m.move.Target.Join.ExpectedVersion != 3 || m.move.Target.OpenNew != nil || m.move.ExpectedVersion != 6 || moved.Msg.GetSourceCaseClosed() ||
-		m.decideCase.AdminID != 42 || m.decideCase.CaseID != caseID || m.decideCase.Decision != moderation.DecisionNoAction || m.decideCase.Note != "已確認" || m.decideCase.ExpectedVersion != 7 {
-		t.Fatalf("triage=%+v resolve=%+v move=%+v decide=%+v", m.triage, m.resolve, m.move, m.decideCase)
-	}
-}
-
-func TestListReportsBindsThePageTokenToTheFilters(t *testing.T) {
-	cursor := &moderation.StoreReportCursor{CreatedAt: governanceNow, ID: uuid.NewV7()}
-	m := &governanceModule{reportPage: moderation.AdminReportPage{Items: []moderation.AdminReport{foodSafetyReport()}, Next: cursor}}
-	h := NewTestGovernance(t, m)
-	caseID := uuid.NewV7()
-	req := &adminpb.ListReportsRequest{
-		State: adminpb.ReportState_REPORT_STATE_IN_CASE, Category: commonpb.PolicyCategory_POLICY_CATEGORY_OTHER, StoreId: "12", CaseId: caseID.String(), CitableAsSource: true, PageSize: 1,
-	}
-	got, err := h.ListReports(adminCtx(1), connect.NewRequest(req))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if in := m.reportList; *in.State != moderation.ReportStateInCase || *in.Category != policy.Other || in.StoreID != 12 || in.CaseID == nil || *in.CaseID != caseID || !in.CitableAsSource || in.PageSize != 1 {
-		t.Fatalf("in=%+v", in)
-	}
-	token := got.Msg.GetNextPageToken()
-	req.PageToken = token
-	if _, err := h.ListReports(adminCtx(1), connect.NewRequest(req)); err != nil || m.reportList.After == nil || *m.reportList.After != *cursor {
-		t.Fatalf("after=%+v err=%v", m.reportList.After, err)
-	}
-	for name, change := range map[string]func(*adminpb.ListReportsRequest){
-		"state":    func(r *adminpb.ListReportsRequest) { r.State = adminpb.ReportState_REPORT_STATE_RESOLVED },
-		"category": func(r *adminpb.ListReportsRequest) { r.Category = commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD },
-		"store":    func(r *adminpb.ListReportsRequest) { r.StoreId = "13" },
-		"case":     func(r *adminpb.ListReportsRequest) { r.CaseId = uuid.NewV7().String() },
-		"citable":  func(r *adminpb.ListReportsRequest) { r.CitableAsSource = false },
-	} {
-		changed := proto.Clone(req).(*adminpb.ListReportsRequest)
-		change(changed)
-		_, err := h.ListReports(adminCtx(1), connect.NewRequest(changed))
-		t.Run(name, func(t *testing.T) { wantInvalidArgument(t, err) })
 	}
 }
 
@@ -545,20 +369,6 @@ func TestAdminViolationOutputsRevokerActor(t *testing.T) {
 	}
 }
 
-func TestMarkReportSupplementsSeenForwardsTheEtag(t *testing.T) {
-	report := foodSafetyReport()
-	m := &governanceModule{report: report}
-	h := NewTestGovernance(t, m)
-	got, err := h.MarkReportSupplementsSeen(adminCtx(42), connect.NewRequest(&adminpb.MarkReportSupplementsSeenRequest{Id: report.ID.String(), Etag: "9"}))
-	if err != nil || m.markSeen.ReportID != report.ID || m.markSeen.ExpectedVersion != 9 || got.Msg.GetReport().GetId() != report.ID.String() {
-		t.Fatalf("in=%+v err=%v", m.markSeen, err)
-	}
-	m.calls = 0
-	if _, err := h.MarkReportSupplementsSeen(adminCtx(42), connect.NewRequest(&adminpb.MarkReportSupplementsSeenRequest{Id: report.ID.String()})); err == nil || m.calls != 0 {
-		t.Fatalf("沒有 etag 不能呼叫模組：calls=%d err=%v", m.calls, err)
-	}
-}
-
 func TestToLinkedAccountCarriesTheSharedBankAccountFields(t *testing.T) {
 	reviewed := governanceNow
 	got := toLinkedAccount(moderation.LinkedAccount{AccountID: 5, StoreID: 21, Matched: model.LinkedBankAccount, SharedBankAccountPending: true})
@@ -571,30 +381,14 @@ func TestToLinkedAccountCarriesTheSharedBankAccountFields(t *testing.T) {
 	}
 }
 
-func TestNewGovernanceRejectsMissingDeps(t *testing.T) {
-	if g, err := NewGovernance(GovernanceDeps{}); err == nil || g != nil {
-		t.Errorf("Module 為 nil 時應回錯誤：g=%v err=%v", g, err)
-	}
-	if _, err := NewGovernance(GovernanceDeps{Module: &governanceModule{}}); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestMeasureFieldPathsExistInTheRequests(t *testing.T) {
 	for name, c := range map[string]struct {
 		paths rpc.FieldPaths
 		req   interface{ ProtoReflect() protoreflect.Message }
 	}{
-		"listReports":   {listReportsPaths, &adminpb.ListReportsRequest{}},
-		"triage":        {triagePaths, &adminpb.TriageReportRequest{}},
-		"move":          {triagePaths, &adminpb.MoveReportRequest{}},
-		"resolveReport": {resolvePaths, &adminpb.ResolveReportRequest{}},
-		"markSeen":      {markSeenPaths, &adminpb.MarkReportSupplementsSeenRequest{}},
-		"listCases":     {listCasesPaths, &adminpb.ListCasesRequest{}},
-		"decideCase":    {decideCasePaths, &adminpb.DecideCaseRequest{}},
-		"appeal":        {appealPaths, &pb.SubmitAppealRequest{}},
-		"remedy":        {appealPaths, &pb.RequestRemediationRequest{}},
-		"myList":        {measurePaths, &pb.ListMyMeasuresRequest{}},
+		"appeal": {appealPaths, &pb.SubmitAppealRequest{}},
+		"remedy": {appealPaths, &pb.RequestRemediationRequest{}},
+		"myList": {measurePaths, &pb.ListMyMeasuresRequest{}},
 	} {
 		if missing := rpc.CheckFieldPaths(c.req.ProtoReflect().Descriptor(), c.paths); len(missing) > 0 {
 			t.Errorf("%s：不存在的路徑 %v", name, missing)

@@ -176,10 +176,6 @@
       },
       "description": "檢舉說明超過字數上限（以字元計）。max 是 model.MaxDescriptionRunes。"
     },
-    "report.duplicate_supplemented": {
-      "message": "你今天已經檢舉過這家店的這個類別，這次的內容已經補充到原本的檢舉。",
-      "description": "登入的檢舉人重複送出：去重期間內、還沒有結果的那一筆存在，這次的內容補充到它。CreateReportResponse.notice。"
-    },
     "report.my_not_found": {
       "message": "找不到這筆檢舉。",
       "description": "登入的檢舉人讀或補充自己的檢舉：不存在，或不是他的（兩者同一個回應，不洩漏存在與否）。"
@@ -200,15 +196,6 @@
     "report.own_store": {
       "message": "不能檢舉自己的店。",
       "description": "檢舉自己的店（帳號是店家的擁有者）。"
-    },
-    "report.product_id_too_long": {
-      "message": "商品編號不可超過 {max} 字",
-      "params": {
-        "max": {
-          "type": "integer"
-        }
-      },
-      "description": "檢舉的商品編號過長。max 是字數上限。"
     },
     "report.reporter_not_found": {
       "message": "檢舉人已停用，無法送出檢舉",
@@ -234,22 +221,9 @@
       "message": "不能檢舉自己的內容",
       "description": "檢舉的內容是檢舉人自己（含同一帳號的其他身分）寫的。"
     },
-    "report.submit_conflict": {
-      "message": "送出時發生衝突，請稍後再試一次。",
-      "description": "送出檢舉：撞到去重的那一筆在鎖住時已經有結果，重做一次寫入仍然撞到另一筆（同一位檢舉人的並行送出）。搭配 unavailable，可以重送。"
-    },
     "report.supplement_closed": {
       "message": "這筆檢舉已經有處理結果，不能再補充。",
       "description": "登入的檢舉人主動補充自己的檢舉，而那一筆已經有結果。"
-    },
-    "report.supplement_length": {
-      "message": "補充內容必須是 1 到 {max} 字",
-      "params": {
-        "max": {
-          "type": "integer"
-        }
-      },
-      "description": "檢舉補充內容空白或過長。max 是字數上限。"
     },
     "report.supplement_limit": {
       "message": "{max, plural, other {這筆檢舉已經補充 {max} 次，不能再補充。}}",
@@ -263,10 +237,6 @@
     "report.target_invalid": {
       "message": "檢舉對象不合法",
       "description": "檢舉對象的種類或 ID 不合法。"
-    },
-    "store_report.category_invalid": {
-      "message": "通報類別不合法",
-      "description": "檢舉人送出的類別不在可選清單。"
     }
   },
   "staff": {
@@ -426,10 +396,6 @@
       "message": "這筆來函已撤銷登記。",
       "description": "來函不能完成、延長保存、記下告知或撤銷登記：已撤銷登記（登記錯誤；AuthorityOrderUnavailableReason.REVOKED）。"
     },
-    "case.awaiting_seller_with_closed": {
-      "message": "「等賣家」只能和進行中的案件一起篩選。",
-      "description": "案件清單：awaiting_seller 與 state = CLOSED 一起設。"
-    },
     "case.inquiry_chat_warning": {
       "message": "這是聊天訊息的檢舉。向賣家發詢問後，賣家可能因此知道是誰檢舉了他。",
       "description": "後台對聊天案件發詢問之前顯示的提醒。"
@@ -466,25 +432,13 @@
       "message": "這個案件已有一筆詢問在等賣家回覆。",
       "description": "案件不能發詢問：已經有一筆還沒結束的詢問（CaseBlock.INQUIRY_OPEN）；每個案件同時最多一筆。"
     },
-    "case.unavailable.no_action_basis": {
-      "message": "還沒有從這個案件建立的措施，也沒有通報的結果是已採取措施，不能決定採取措施。",
-      "description": "案件不能決定採取措施：沒有導出的措施（已撤銷的也算），也沒有成員的結果是已採取措施（CaseBlock.NO_ACTION_BASIS）。"
-    },
     "case.unavailable.not_store": {
       "message": "只有店家的案件可以發詢問。",
       "description": "案件不能發詢問：被檢舉方是買家。"
     },
-    "case.unavailable.report_action_taken": {
-      "message": "案件裡有通報的結果是已採取措施，不能決定不採取措施。",
-      "description": "案件不能決定不採取措施：有成員的結果是已採取措施（CaseBlock.REPORT_ACTION_TAKEN）。"
-    },
     "case.unavailable.store_purged": {
       "message": "店家資料已依保留期限清除，沒有聯絡資料可以詢問賣家。",
       "description": "案件不能發詢問：店家的個資已清除（CaseBlock.STORE_PURGED）；只是關店不擋。"
-    },
-    "case.unavailable.unrevoked_measure_exists": {
-      "message": "從這個案件建立的措施還沒有撤銷，不能決定不採取措施；請先撤銷措施。",
-      "description": "案件不能決定不採取措施：有未撤銷的導出措施（CaseBlock.UNREVOKED_MEASURE_EXISTS）。"
     },
     "case_measure.case_closed": {
       "message": "案件已結案，不能再掛處分",
@@ -537,10 +491,6 @@
     "decide.decision_invalid": {
       "message": "決定不合法",
       "description": "決定不是違規或不違規。"
-    },
-    "decide.decision_required": {
-      "message": "請選擇結案結果。",
-      "description": "結案：沒有選決定（或值不認得）。"
     },
     "decide.hide_store_content": {
       "message": "店家寫的內容不能隱藏，要用內容下架",
@@ -659,10 +609,6 @@
     "inquiry.unavailable.withdrawn": {
       "message": "這筆詢問已撤回。",
       "description": "詢問不能記下回覆：已撤回（InquiryBlock.WITHDRAWN）；撤回已撤回的詢問時指令回原本的紀錄，不是錯誤。"
-    },
-    "list.category_invalid": {
-      "message": "類別不合法。",
-      "description": "清單篩選：類別不是合法的值。"
     },
     "list.state_invalid": {
       "message": "狀態不合法。",
@@ -836,14 +782,6 @@
       "message": "一個認定最多引用 5 份來函。",
       "description": "建立措施：新認定引用的來函超過 5 份。"
     },
-    "measure.source_case_closed": {
-      "message": "案件已結案，不能再從它建立措施。",
-      "description": "建立措施帶的來源案件已結案。"
-    },
-    "measure.source_case_other_store": {
-      "message": "案件不是這家店的。",
-      "description": "建立措施帶的來源案件不是措施的店家的。"
-    },
     "measure.source_measure_not_found": {
       "message": "找不到來源措施",
       "description": "建立終止合作：來源措施不存在。"
@@ -859,28 +797,6 @@
     "measure.source_measure_same_account": {
       "message": "來源措施必須在另一個帳號",
       "description": "建立關聯帳號終止：來源措施在同一帳號。"
-    },
-    "measure.source_moderation_reports_count": {
-      "message": "一個認定最多 {max} 筆來源檢舉",
-      "params": {
-        "max": {
-          "type": "integer"
-        }
-      },
-      "description": "建立措施：來源檢舉過多。max 是筆數上限。"
-    },
-    "measure.source_report_other_store": {
-      "message": "來源通報不是這個店家的",
-      "description": "建立措施：來源通報屬於別的店家。"
-    },
-    "measure.source_reports_count": {
-      "message": "一個認定最多 {max} 筆來源通報",
-      "params": {
-        "max": {
-          "type": "integer"
-        }
-      },
-      "description": "建立措施：來源通報過多。max 是筆數上限。"
     },
     "measure.statement_length": {
       "message": "給賣家的理由必須是 1 到 {max} 字",
@@ -978,53 +894,9 @@
       "message": "依據認定的停權必須有結束時間",
       "description": "依據認定的停權缺結束時間。"
     },
-    "move.same_category": {
-      "message": "新的平台判定類別和目前相同。",
-      "description": "移動：新的平台判定類別和通報目前的相同。"
-    },
     "note.body_length": {
       "message": "內部註記必須是 1 到 2000 字。",
       "description": "新增內部註記（措施或案件）：內容是空的或超過 2000 字。"
-    },
-    "report.not_found": {
-      "message": "找不到這筆通報。",
-      "description": "通報不存在（後台讀取或指令、建立措施引用的來源通報）。"
-    },
-    "report.unavailable.already_triaged": {
-      "message": "這筆通報已經分案。",
-      "description": "通報不能分案：已在案件裡（ReportBlock.ALREADY_TRIAGED）。"
-    },
-    "report.unavailable.finding_source": {
-      "message": "這筆通報已是認定的依據來源，不能移到其他案件。",
-      "description": "通報不能移動：它是某個認定的來源（ReportBlock.FINDING_SOURCE）。"
-    },
-    "report.unavailable.last_report_with_measure": {
-      "message": "這個案件已有導出的措施，不能把最後一筆通報移走。",
-      "description": "通報不能移動：它是案件唯一的成員，而案件有導出的措施（ReportBlock.LAST_REPORT_WITH_MEASURE）。"
-    },
-    "report.unavailable.needs_case": {
-      "message": "還沒分案的通報不能設為已採取措施；請先分案。",
-      "description": "通報不能設為已採取措施：還沒分案（ReportBlock.NEEDS_CASE）。"
-    },
-    "report.unavailable.no_action_basis": {
-      "message": "案件還沒有從它建立的措施，不能設為已採取措施。",
-      "description": "通報不能設為已採取措施：案件沒有導出的措施（已撤銷的也算），也沒有成員的結果是已採取措施（ReportBlock.NO_ACTION_BASIS）。"
-    },
-    "report.unavailable.not_in_open_case": {
-      "message": "只有在進行中的案件裡、還沒有結果的通報可以移動。",
-      "description": "通報不能移動：不在進行中的案件裡（ReportBlock.NOT_IN_OPEN_CASE）。"
-    },
-    "report.unavailable.resolved": {
-      "message": "這筆通報已經有結果。",
-      "description": "通報不能做動作：已有結果（ReportBlock.RESOLVED）。"
-    },
-    "resolve.note_length": {
-      "message": "結果說明最多 2000 字。",
-      "description": "設定結果或結案：給檢舉人的結果說明超過 2000 字。"
-    },
-    "resolve.outcome_required": {
-      "message": "請選擇結果。",
-      "description": "設定結果：沒有選結果（或值不認得）。"
     },
     "reverse.reason_required": {
       "message": "撤銷原因必填，最多 {max} 個字",
@@ -1055,21 +927,9 @@
       "message": "請填寫改嚴重度的原因，最多 2000 字。",
       "description": "改嚴重度：原因是空的或超過 2000 字。"
     },
-    "severity.required": {
-      "message": "請選擇嚴重度。",
-      "description": "分案、移動或改嚴重度：沒有選嚴重度（或值不認得）。"
-    },
     "severity.unchanged": {
       "message": "嚴重度和目前相同。",
       "description": "改嚴重度：新的嚴重度和案件目前的相同。"
-    },
-    "source_report.negated": {
-      "message": "結果是未違規、內容不足或濫報的通報，不能當認定的來源。",
-      "description": "建立措施的來源通報被擋下：通報的結果是未違規、內容不足或濫報（ReportBlock.NEGATED；與 can_cite_as_source 同一個規則 Report.Supporting）。"
-    },
-    "store_case.not_found": {
-      "message": "找不到這個案件。",
-      "description": "案件不存在（後台讀取或指令；建立措施帶的來源案件不存在時也用它）。"
     },
     "termination.effect.immediate": {
       "message": "立即生效：店家暫停營業。",
@@ -1107,22 +967,6 @@
     "termination.unavailable.store_superseded": {
       "message": "店家已關閉，帳號有較新的店家。",
       "description": "建立終止合作：目標店家已關閉，而且帳號有較新的店家（TerminationBlockStoreSuperseded，failed_precondition）。"
-    },
-    "triage.category_not_assessable": {
-      "message": "「其他」不能當平台判定類別；請改判成有依據的類別，或直接設定結果。",
-      "description": "分案或移動：平台判定類別選了 OTHER（OTHER 只給檢舉人選，R10 的分界）。"
-    },
-    "triage.category_required": {
-      "message": "請選擇平台判定類別。",
-      "description": "分案或移動：沒有選平台判定類別（或值不認得）。"
-    },
-    "triage.severity_required": {
-      "message": "開新案件要選嚴重度。",
-      "description": "分案或移動：這家店的這個類別沒有進行中的案件，開新案件必須給嚴重度。"
-    },
-    "triage.target_required": {
-      "message": "請選擇加入的案件，或開新案件。",
-      "description": "分案或移動：請求沒有指定去處（加入進行中的案件或開新案件，剛好要選一個）。client 依 Report.triage_targets 組請求，正常不會出現；待文案輪核准（Will 2026-10-18 的核准清單不含這句）。"
     }
   }
 }

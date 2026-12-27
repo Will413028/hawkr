@@ -57,3 +57,14 @@ type Service struct{ d Deps }
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (m *Service) q(ctx context.Context) *store.Queries { return store.New(m.d.DB.Conn(ctx)) }
+
+func (m *Service) IDBySubject(ctx context.Context, subject string) (int64, bool, error) {
+	row, err := m.q(ctx).ResolveAdmin(ctx, subject)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, fmt.Errorf("identity：讀取管理員：%w", err)
+	}
+	return row.ID, true, nil
+}

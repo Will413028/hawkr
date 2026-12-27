@@ -56,11 +56,6 @@ func TestChecksMatchGo(t *testing.T) {
 		{"measure_requests", "measure_requests_close_cause_check", stringsOf(RequestCloseCauseValues())},
 		{"match_reviews", "match_reviews_status_check", stringsOf(MatchReviewStatusValues())},
 		{"match_reviews", "match_reviews_admin_check", stringsOf(MatchReviewSystemCauseValues())},
-		{"store_reports", "store_reports_category_check", stringsOf(policy.ReporterSelectable())},
-		{"store_reports", "store_reports_outcome_check", stringsOf(OutcomeValues())},
-		{"store_cases", "store_cases_category_check", stringsOf(policy.Assessable())},
-		{"store_cases", "store_cases_severity_check", stringsOf(SeverityValues())},
-		{"store_cases", "store_cases_close_check", append(stringsOf(CaseCloseReasonValues()), stringsOf(DecisionValues())...)},
 		{"case_inquiries", "case_inquiries_kind_check", stringsOf(InquiryKindValues())},
 		{"case_inquiries", "case_inquiries_reply_check", stringsOf(InquiryReplyChannelValues())},
 		{"case_inquiries", "case_inquiries_withdraw_check", stringsOf(InquiryWithdrawCauseValues())},
@@ -94,9 +89,7 @@ func TestChecksMatchGo(t *testing.T) {
 		table, name, column string
 		lower, upper        int
 	}{
-		{"report_evidence", "report_evidence_position_check", "position", 0, MaxEvidence - 1},
-		{"report_evidence", "report_evidence_submission_check", "submission_seq", 0, MaxSupplements},
-		{"report_supplements", "report_supplements_seq_check", "seq", 1, MaxSupplements},
+		{"report_submissions", "report_submissions_seq_check", "seq", 0, MaxSupplements},
 		{"case_inquiry_reply_evidence", "case_inquiry_reply_evidence_position_check", "position", 0, MaxEvidence - 1},
 		{"submission_evidence", "submission_evidence_position_check", "position", 0, MaxEvidence - 1},
 	} {

@@ -609,7 +609,7 @@ func TestModerationCaseKindRequiresTheCasesListPermission(t *testing.T) {
 	}{
 		{"有 moderation.cases.list", adminperm.ModerationCasesList, true},
 		{"只有 moderation.cases.get", adminperm.ModerationCasesGet, false},
-		{"只有 seller 的案件讀取權", adminperm.SellerCasesList, false},
+		{"只有 seller 的認定讀取權", adminperm.SellerViolationsList, false},
 	} {
 		f := &fakeLister{}
 		h := newAdmin(f)

@@ -90,8 +90,6 @@ func TestCreateMeasureRejectsBadRequestsBeforeTheModule(t *testing.T) {
 			Violation: &adminpb.ViolationBasis{CitedFindingIds: []string{"x"}}}}},
 		"下架的內容 ID 不是 UUID": {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
 			Contents: []*pb.ContentRef{{Kind: pb.ContentKind_CONTENT_KIND_POST, Id: "x"}}}}},
-		"來源通報不是 UUID": {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{
-			Violation: &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{SourceReportIds: []string{uuid.NewV7().String(), "x"}}}}}},
 	} {
 		_, err := h.CreateMeasure(adminCtx(1), connect.NewRequest(req))
 		if err == nil {
@@ -225,7 +223,7 @@ func TestListMeasuresMapsFiltersAndBindsThePageToken(t *testing.T) {
 	}
 	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListMeasuresProcedure, "", "", pb.MeasureState_MEASURE_STATE_UNSPECIFIED.String(),
 		pb.MeasureBasis_MEASURE_BASIS_UNSPECIFIED.String(), pb.MeasureRequestState_MEASURE_REQUEST_STATE_UNSPECIFIED.String(),
-		pb.MeasureRequestKind_MEASURE_REQUEST_KIND_UNSPECIFIED.String(), "false", "", "", "")
+		pb.MeasureRequestKind_MEASURE_REQUEST_KIND_UNSPECIFIED.String(), "false", "")
 	token := rpc.TokenFor(scope, &moderation.MeasureCursor{SortAt: governanceNow, ID: uuid.NewV7()})
 	if _, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token})); err != nil || m.measureList.After == nil {
 		t.Fatalf("after=%+v err=%v", m.measureList.After, err)
@@ -368,8 +366,6 @@ func TestCreateMeasureKindIsTheInputThatIsSet(t *testing.T) {
 		"警告引用的第二筆認定":     {warning, "Violation.CitedFindingIDs[1]", "warning.violation.cited_finding_ids[1]"},
 		"停權依據認定的結束時間":    {violationSuspension, "EndsAt", "suspension.end_time"},
 		"停權依據認定的新認定類別":   {violationSuspension, "Violation.Finding.Category", "suspension.violation.finding.category"},
-		"新認定的第二筆來源通報":    {violationSuspension, "Violation.Finding.SourceReportIDs[1]", "suspension.violation.finding.source_report_ids[1]"},
-		"新認定的來源通報":       {violationSuspension, "Violation.Finding.SourceReportIDs", "suspension.violation.finding.source_report_ids"},
 		"停權依據風險的複審期限":    {suspension, "ReviewBy", "suspension.review_by"},
 		"停權依據風險的類型":      {suspension, "Risk.Ground", "suspension.risk.ground"},
 		"終止的事由":          {termination, "Termination.Ground", "termination.ground"},
@@ -659,12 +655,10 @@ func TestGovernanceResponsesCarryEvidenceOnlyAsViewURIs(t *testing.T) {
 }
 
 func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
-	reportID, measure := uuid.NewV7(), riskMeasureFixture()
+	measure := riskMeasureFixture()
 	m := &governanceModule{measure: measure}
 	h := newTestAdmin(t, m)
 	ctx := adminCtx(42)
-	id := reportID.String()
-	second := uuid.NewV7()
 	var err error
 	must := func(err error) {
 		t.Helper()
@@ -679,7 +673,7 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 		Measure: &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{
 			EndTime: timestamppb.New(ends),
 			Basis: &adminpb.SuspensionInput_Violation{Violation: &adminpb.ViolationBasis{
-				Finding:         &adminpb.NewFinding{Category: commonpb.PolicyCategory_POLICY_CATEGORY_FOOD_SAFETY, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_MEDIUM, SourceReportIds: []string{id, second.String()}},
+				Finding:         &adminpb.NewFinding{Category: commonpb.PolicyCategory_POLICY_CATEGORY_FOOD_SAFETY, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_MEDIUM},
 				CitedFindingIds: []string{measure.Findings[0].ID.String()},
 			}},
 		}},
@@ -687,7 +681,7 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 	must(err)
 	if c := m.create; c.AdminID != 42 || c.StoreID != 12 || c.RequestID == nil || *c.RequestID != reqID || c.Kind != moderation.MeasureSuspension || c.Statement != "s" || c.Note != "d" ||
 		c.EndsAt == nil || !c.EndsAt.Equal(ends) || c.ReviewBy != nil || c.Risk != nil || c.Violation == nil || c.Violation.Finding == nil ||
-		c.Violation.Finding.Severity != moderation.SeverityMedium || len(c.Violation.Finding.SourceReportIDs) != 2 || c.Violation.Finding.SourceReportIDs[0] != reportID || c.Violation.Finding.SourceReportIDs[1] != second ||
+		c.Violation.Finding.Severity != moderation.SeverityMedium ||
 		len(c.Violation.CitedFindingIDs) != 1 || c.Violation.CitedFindingIDs[0] != measure.Findings[0].ID {
 		t.Fatalf("create=%+v", c)
 	}
@@ -734,7 +728,7 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 	}
 }
 
-func TestListReportsBindsThePageTokenToTheFilters(t *testing.T) {
+func TestListViolationsForwardsItsFilters(t *testing.T) {
 	m := &governanceModule{}
 	h := newTestAdmin(t, m)
 	if _, err := h.ListViolations(adminCtx(1), connect.NewRequest(&adminpb.ListViolationsRequest{StoreId: "12", AccountId: "3"})); err != nil ||

@@ -23,7 +23,6 @@ import type { NotificationCategory, NotificationChannel } from "@hawkr/api/gen/h
 import type { AfterSaleType, Carrier, NotReceivedReportStatus, OrderCancellationReason, OrderCancellationRole, OrderRefundState, OrderSource, OrderStatus, ReturnReason, ReturnRequestStatus, ReturnShippingPayer } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import type { EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentDisputeStatus, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import type { CancelDisposition, QuoteAcceptability, RejectionReason, RunFailureReason, SellerResponseStatus, WriteClosedReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
-import type { ReportOutcome as SellerReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
 import type { ContentKind, InquiryKind, InquiryReplyChannel, InquiryState, KYCField, KYCStatus, MeasureBasis, MeasureKind as SellerMeasureKind, MeasureRequestKind, MeasureRequestState, MeasureState, OnboardingAction, OnboardingTaskId, RevokeReason, RiskGround, SellerRequirement, ShippingRateKind, StoreField, TerminationGround, ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import type { CommentState } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import type { UiMessage } from "./message";
@@ -648,11 +647,6 @@ export type UiTextKey =
 	| "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PROFILE"
 	| "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_SHIPPING_FEE"
 	| "seller.PaymentAccount.payouts_inactive_note"
-	| "seller.ReportOutcome.REPORT_OUTCOME_ABUSIVE"
-	| "seller.ReportOutcome.REPORT_OUTCOME_ACTION_TAKEN"
-	| "seller.ReportOutcome.REPORT_OUTCOME_DUPLICATE"
-	| "seller.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT"
-	| "seller.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION"
 	| "seller.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION"
 	| "seller.RevokeReason.REVOKE_REASON_APPEAL_ACCEPTED"
 	| "seller.RevokeReason.REVOKE_REASON_CASCADED"
@@ -680,7 +674,6 @@ export type UiTextKey =
 	| "seller.StoreField.STORE_FIELD_CONTACT_NAME"
 	| "seller.StoreField.STORE_FIELD_CONTACT_PHONE"
 	| "seller.StoreField.STORE_FIELD_SUPPORT_EMAIL"
-	| "seller.StoreReport.outcome_unset"
 	| "seller.TerminationGround.TERMINATION_GROUND_BANKRUPTCY"
 	| "seller.TerminationGround.TERMINATION_GROUND_CEASED_BUSINESS"
 	| "seller.TerminationGround.TERMINATION_GROUND_DISSOLUTION"
@@ -2643,20 +2636,6 @@ export function sellerPaymentAccountPayoutsInactiveNote(): UiMessage {
 	return { key: "seller.PaymentAccount.payouts_inactive_note" };
 }
 
-const SELLER_REPORT_OUTCOME: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.ReportOutcome.REPORT_OUTCOME_ACTION_TAKEN",
-	2: "seller.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION",
-	3: "seller.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT",
-	4: "seller.ReportOutcome.REPORT_OUTCOME_DUPLICATE",
-	5: "seller.ReportOutcome.REPORT_OUTCOME_ABUSIVE",
-};
-
-export function sellerReportOutcome(v: SellerReportOutcome): UiMessage | undefined {
-	const key = SELLER_REPORT_OUTCOME[v];
-	if (key === undefined) return undefined;
-	return { key };
-}
-
 const SELLER_REVOKE_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "seller.RevokeReason.REVOKE_REASON_APPEAL_ACCEPTED",
 	2: "seller.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION",
@@ -2727,10 +2706,6 @@ export function sellerStoreField(v: StoreField): UiMessage | undefined {
 	const key = SELLER_STORE_FIELD[v];
 	if (key === undefined) return undefined;
 	return { key };
-}
-
-export function sellerStoreReportOutcomeUnset(): UiMessage {
-	return { key: "seller.StoreReport.outcome_unset" };
 }
 
 const SELLER_TERMINATION_GROUND: Readonly<Partial<Record<number, UiTextKey>>> = {

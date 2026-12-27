@@ -126,19 +126,21 @@ func (w delegatedScheduleWorld) assertDelegationEnded(t *testing.T) {
 	}
 }
 
-func TestSuspensionCitingAReportRespectsLockOrderWithDelegation(t *testing.T) {
+func TestSuspensionForAReportedStoreCaseRespectsLockOrderWithDelegation(t *testing.T) {
 	ctx := context.Background()
 	w := newDelegatedScheduleWorld(t)
-	reported, err := w.moderation.SubmitStoreReport(ctx, moderation.SubmitReportInput{
-		StoreID: w.storeID, ReporterBuyerID: w.reportBuyer, Category: policy.MisleadingInfo, Description: "引用的檢舉",
+	requestID := uuid.New()
+	reported, err := w.moderation.SubmitReport(ctx, moderation.SubmitInput{
+		RequestID: &requestID, ReporterBuyerID: w.reportBuyer, Target: moderation.Target{Kind: moderation.TargetStore, StoreID: w.storeID},
+		Category: policy.MisleadingInfo, Description: "案件的檢舉",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	endsAt := time.Now().Add(72 * time.Hour)
 	if _, err := w.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
-		AdminID: 1, StoreID: w.storeID, Kind: moderation.MeasureSuspension, Statement: "停權", Note: "測試", EndsAt: &endsAt,
-		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.MisleadingInfo, Severity: moderation.SeverityHigh, SourceReportIDs: []uuid.UUID{reported.Report.ID}}},
+		AdminID: 1, StoreID: w.storeID, Kind: moderation.MeasureSuspension, Statement: "停權", Note: "測試", EndsAt: &endsAt, CaseID: &reported.Case.ID,
+		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.MisleadingInfo, Severity: moderation.SeverityHigh}},
 	}); err != nil {
 		t.Fatal(err)
 	}

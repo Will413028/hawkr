@@ -5,8 +5,6 @@ import (
 	"testing"
 	"time"
 	"uuid"
-
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 var inquiryEpoch = time.Date(2026, 10, 19, 9, 0, 0, 0, time.UTC)
@@ -49,50 +47,6 @@ func TestInquiryStateIsDerivedFromTheFacts(t *testing.T) {
 	}
 	if got := InquiryStateValues(); !slices.Equal(got, []InquiryState{InquiryStateOpen, InquiryStateReplied, InquiryStateWithdrawn}) {
 		t.Errorf("InquiryStateValues=%v", got)
-	}
-}
-
-func TestAwaitingSellerAndAwaitingDecisionAreExclusive(t *testing.T) {
-	id := uuid.NewV7()
-	open := openCase(policy.FoodSafety)
-	waiting := openCase(policy.FoodSafety)
-	waiting.OpenInquiryID = &id
-	closed := closedCase(policy.FoodSafety, CaseClosedDecided)
-	for name, tt := range map[string]struct {
-		c                Case
-		seller, decision bool
-	}{
-		"進行中、沒有詢問": {open, false, true},
-		"進行中、有詢問":  {waiting, true, false},
-		"已結案":      {closed, false, false},
-	} {
-		if tt.c.AwaitingSeller() != tt.seller || (tt.c.Open() && tt.c.OpenInquiryID == nil) != tt.decision {
-			t.Errorf("%s：AwaitingSeller=%v AwaitingDecision=%v", name, tt.c.AwaitingSeller(), tt.c.Open() && tt.c.OpenInquiryID == nil)
-		}
-	}
-}
-
-func TestCaseCreateInquiryAvailability(t *testing.T) {
-	id := uuid.NewV7()
-	waiting := openCase(policy.FoodSafety)
-	waiting.OpenInquiryID = &id
-	closed := closedCase(policy.FoodSafety, CaseClosedDecided)
-	closedWaiting := closed
-	closedWaiting.OpenInquiryID = &id
-	for name, tt := range map[string]struct {
-		facts CaseFacts
-		want  []CaseBlock
-	}{
-		"進行中":       {CaseFacts{Case: openCase(policy.FoodSafety)}, nil},
-		"只是關店不擋":    {CaseFacts{Case: openCase(policy.FoodSafety), StoreClosed: true}, nil},
-		"店家個資已清除":   {CaseFacts{Case: openCase(policy.FoodSafety), StoreClosed: true, StorePurged: true}, []CaseBlock{CaseBlockStorePurged}},
-		"已有還沒結束的詢問": {CaseFacts{Case: waiting}, []CaseBlock{CaseBlockInquiryOpen}},
-		"已結案":       {CaseFacts{Case: closed}, []CaseBlock{CaseBlockClosed}},
-		"原因依序：已結案、已清除、詢問還開著": {CaseFacts{Case: closedWaiting, StorePurged: true}, []CaseBlock{CaseBlockClosed, CaseBlockStorePurged, CaseBlockInquiryOpen}},
-	} {
-		if got := tt.facts.Availability().CreateInquiry; !slices.Equal(got, tt.want) {
-			t.Errorf("%s：CreateInquiry=%v，預期 %v", name, got, tt.want)
-		}
 	}
 }
 

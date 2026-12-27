@@ -3603,51 +3603,6 @@ func (t Text) SellerPaymentAccountPayoutsInactiveNote() Message {
 	return CatalogMessage("seller.PaymentAccount.payouts_inactive_note", ZhTW, "撥款到銀行帳戶尚未啟用，金流商可能會通知你補件。")
 }
 
-func (t Text) SellerReportOutcome(v string) (Message, bool) {
-	if t.staff {
-		switch v {
-		case "ACTION_TAKEN":
-			return CatalogMessage("seller.ReportOutcome.REPORT_OUTCOME_ACTION_TAKEN", ZhTW, "已採取措施"), true
-		case "NO_VIOLATION":
-			return CatalogMessage("seller.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION", ZhTW, "未違規"), true
-		case "INSUFFICIENT":
-			return CatalogMessage("seller.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT", ZhTW, "內容不足"), true
-		case "DUPLICATE":
-			return CatalogMessage("seller.ReportOutcome.REPORT_OUTCOME_DUPLICATE", ZhTW, "重複"), true
-		case "ABUSIVE":
-			return CatalogMessage("seller.ReportOutcome.REPORT_OUTCOME_ABUSIVE", ZhTW, "濫報"), true
-		}
-		return Message{}, false
-	}
-	if t.Locale() == EN {
-		switch v {
-		case "ACTION_TAKEN":
-			return CatalogMessage("seller.ReportOutcome.REPORT_OUTCOME_ACTION_TAKEN", EN, "Resolved (action taken)"), true
-		case "NO_VIOLATION":
-			return CatalogMessage("seller.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION", EN, "Resolved (no violation)"), true
-		case "INSUFFICIENT":
-			return CatalogMessage("seller.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT", EN, "Resolved (insufficient information)"), true
-		case "DUPLICATE":
-			return CatalogMessage("seller.ReportOutcome.REPORT_OUTCOME_DUPLICATE", EN, "Resolved (duplicate report)"), true
-		case "ABUSIVE":
-			return CatalogMessage("seller.ReportOutcome.REPORT_OUTCOME_ABUSIVE", EN, "Resolved (not accepted)"), true
-		}
-	}
-	switch v {
-	case "ACTION_TAKEN":
-		return CatalogMessage("seller.ReportOutcome.REPORT_OUTCOME_ACTION_TAKEN", ZhTW, "已處理（已採取措施）"), true
-	case "NO_VIOLATION":
-		return CatalogMessage("seller.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION", ZhTW, "已處理（不違規）"), true
-	case "INSUFFICIENT":
-		return CatalogMessage("seller.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT", ZhTW, "已處理（資料不足）"), true
-	case "DUPLICATE":
-		return CatalogMessage("seller.ReportOutcome.REPORT_OUTCOME_DUPLICATE", ZhTW, "已處理（重複檢舉）"), true
-	case "ABUSIVE":
-		return CatalogMessage("seller.ReportOutcome.REPORT_OUTCOME_ABUSIVE", ZhTW, "已處理（不受理）"), true
-	}
-	return Message{}, false
-}
-
 func (t Text) SellerRevokeReason(v string) (Message, bool) {
 	switch v {
 	case "APPEAL_ACCEPTED":
@@ -3744,13 +3699,6 @@ func (t Text) SellerStoreField(v string) (Message, bool) {
 		return CatalogMessage("seller.StoreField.STORE_FIELD_CONTACT_PHONE", ZhTW, "商店電話"), true
 	}
 	return Message{}, false
-}
-
-func (t Text) SellerStoreReportOutcomeUnset() Message {
-	if t.Locale() == EN {
-		return CatalogMessage("seller.StoreReport.outcome_unset", EN, "Under review")
-	}
-	return CatalogMessage("seller.StoreReport.outcome_unset", ZhTW, "審核中")
 }
 
 func (t Text) SellerTerminationGround(v string) (Message, bool) {

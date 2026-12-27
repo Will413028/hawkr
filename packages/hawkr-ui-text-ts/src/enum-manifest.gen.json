@@ -260,27 +260,6 @@
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.seller.v1alpha1.CaseCloseReason",
-      "tsName": "CaseCloseReason",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.admin.seller.v1alpha1.CaseDecision",
-      "tsName": "CaseDecision",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.admin.seller.v1alpha1.CaseState",
-      "tsName": "CaseState",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
       "name": "hawkr.admin.seller.v1alpha1.ContactKind",
       "tsName": "ContactKind",
       "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb",
@@ -340,13 +319,6 @@
       "name": "hawkr.admin.seller.v1alpha1.ProspectStatus",
       "tsName": "ProspectStatus",
       "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.admin.seller.v1alpha1.ReportState",
-      "tsName": "ReportState",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb",
       "inCatalog": false,
       "serverOwned": false
     },
@@ -1210,13 +1182,6 @@
       "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
       "inCatalog": false,
       "serverOwned": true
-    },
-    {
-      "name": "hawkr.seller.v1alpha1.ReportOutcome",
-      "tsName": "ReportOutcome",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb",
-      "inCatalog": true,
-      "serverOwned": false
     },
     {
       "name": "hawkr.seller.v1alpha1.RevokeReason",

@@ -65,8 +65,6 @@ var trimmedColumns = []trimmedColumn{
 		extra: map[string]any{"hide_violation_id": hideTarget, "buyer_id": int64(1), "state": "ACCEPTED", "decided_by_admin_id": int64(1), "decided_at": sellerEpoch, "submitted_at": sellerEpoch}},
 	{table: "moderation.authority_orders", column: "revoke_reason", constraint: "authority_orders_revoke_reason_text_check",
 		extra: map[string]any{"revoked_at": sellerEpoch, "registered_at": sellerEpoch, "revoked_by_admin_id": int64(1)}},
-	{table: "moderation.store_cases", column: "decision_note", constraint: "cases_decision_note_text_check",
-		extra: map[string]any{"closed_at": sellerEpoch, "opened_at": sellerEpoch, "closed_by_admin_id": int64(1), "close_reason": "DECIDED", "decision": "ACTION_TAKEN"}},
 	{table: "prospect.prospects", column: "display_name", constraint: "prospects_display_name_check"},
 	{table: "prospect.prospect_contacts", column: "value", constraint: "prospect_contacts_value_check"},
 	{table: "social.hides", column: "reason_text", constraint: "hides_reason_text_check", extra: map[string]any{"comment_id": hideTarget}},

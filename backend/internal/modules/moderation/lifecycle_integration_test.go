@@ -96,12 +96,12 @@ func TestAReportAttachedAfterTheAdminReadMakesTheCloseConflict(t *testing.T) {
 	}
 	in.Version = later.Case.Version
 	mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), in))
-	if n := f.count(t, "SELECT count(*) FROM moderation.finding_moderation_reports"); n != 2 {
-		t.Fatalf("認定引用的來源檢舉 %d 筆，預期 2（含後來掛進來的）", n)
+	if n := f.count(t, "SELECT count(*) FROM moderation.violations WHERE case_id = $1", read.ID); n != 1 {
+		t.Fatalf("認定要掛在案件上（檢舉來源由此推導）：%d", n)
 	}
 }
 
-func TestTakedownNoteCountsEveryReportButCitesTheEarliestTwenty(t *testing.T) {
+func TestTakedownNoteCountsEveryReport(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	w := f.world(t)
@@ -114,8 +114,8 @@ func TestTakedownNoteCountsEveryReportButCitesTheEarliestTwenty(t *testing.T) {
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
 		Text: "不實", Severity: string(SeverityValues()[0]),
 	}))
-	if n := f.count(t, "SELECT count(*) FROM moderation.finding_moderation_reports"); n != 20 {
-		t.Fatalf("引用 %d 筆，預期上限 20", n)
+	if n := f.count(t, "SELECT count(*) FROM moderation.violations WHERE case_id = $1", c.ID); n != 1 {
+		t.Fatalf("認定要掛在案件上（檢舉來源由此推導）：%d", n)
 	}
 	var note string
 	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT n.body FROM moderation.governance_notes n JOIN moderation.measures m ON m.id = n.measure_id WHERE m.store_id = $1", w.storeID).Scan(&note); err != nil {
@@ -395,8 +395,8 @@ func TestTakedownOfDeletedStoreContentVerifiesAgainstTheSnapshotAndStillCreatesT
 	if n := f.count(t, "SELECT count(*) FROM moderation.measure_contents WHERE content_kind = 'POST' AND content_id = $1", w.post.ID); n != 1 {
 		t.Fatalf("措施的對象要是已刪除的貼文：%d", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM moderation.finding_moderation_reports"); n != 1 {
-		t.Fatalf("認定引用的來源檢舉 %d 筆，預期 1", n)
+	if n := f.count(t, "SELECT count(*) FROM moderation.violations WHERE case_id = $1", c.ID); n != 1 {
+		t.Fatalf("認定要掛在案件上（檢舉來源由此推導）：%d", n)
 	}
 }
 

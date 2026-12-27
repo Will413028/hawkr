@@ -4,11 +4,12 @@ package moderation
 
 import (
 	"context"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
@@ -93,12 +94,6 @@ func TestCreateMeasureOnAClosedStoreIsFailedPreconditionWithOneSentenceEverywher
 	_, err = f.module.CreateMeasure(ctx, f.warningFrom(s.StoreID))
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), want) {
 		t.Fatalf("CreateMeasure：%v", err)
-	}
-	if got := CaseBlockStoreClosed.Text(CaseActionCreateMeasure).String(); got != want {
-		t.Fatalf("案件的原因句 %q", got)
-	}
-	if got := ReportBlockStoreClosed.Text().String(); got != want {
-		t.Fatalf("通報的原因句 %q", got)
 	}
 }
 

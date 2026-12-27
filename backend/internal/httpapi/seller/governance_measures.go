@@ -1,7 +1,9 @@
 package seller
 
 import (
+	"strconv"
 	"time"
+	"uuid"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -10,6 +12,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
 func ToNote(n moderation.GovernanceNote) *modpb.GovernanceNote {
@@ -50,11 +53,11 @@ func ToAdminViolation(v moderation.Violation) *modpb.Violation {
 		Category: rpc.EnumToProto[commonpb.PolicyCategory](v.Category), Severity: rpc.EnumToProto[pb.ViolationSeverity](v.Severity),
 		Status: rpc.EnumToProto[pb.ViolationStatus](v.Status), OriginMeasureId: v.OriginMeasureID.String(), CreateTime: timestamppb.New(v.CreatedAt),
 	}
+	if v.CaseID != nil {
+		out.CaseId = v.CaseID.String()
+	}
 	if v.StoreID > 0 {
 		out.StoreId = rpc.FormatID(v.StoreID)
-	}
-	for _, id := range v.SourceReportIDs {
-		out.SourceReportIds = append(out.SourceReportIds, id.String())
 	}
 	if v.EscalatedFrom != nil {
 		out.EscalatedFrom = rpc.EnumToProto[pb.ViolationSeverity](*v.EscalatedFrom)
@@ -232,4 +235,37 @@ func OptionalTime(t *timestamppb.Timestamp) *time.Time {
 	}
 	v := t.AsTime()
 	return &v
+}
+
+func requestEvidenceURI(requestID uuid.UUID, position int) string {
+	return "/api/files/admin/moderation/measure_requests/" + requestID.String() + "/evidence/" + strconv.Itoa(position)
+}
+
+func toEvidence(n int, uri func(int) string) []*modpb.Evidence {
+	out := make([]*modpb.Evidence, n)
+	for i := range out {
+		out[i] = &modpb.Evidence{Position: int32(i), ViewUri: uri(i)} //nolint:gosec // 佐證最多 MaxEvidence 張
+	}
+	return out
+}
+
+func formatAdminID(id *int64) string {
+	if id == nil {
+		return ""
+	}
+	return rpc.FormatID(*id)
+}
+
+func ToDeadline(d *model.Deadline) *commonpb.Deadline {
+	if d == nil {
+		return nil
+	}
+	return &commonpb.Deadline{StartTime: timestamppb.New(d.Start), DueTime: timestamppb.New(d.Due)}
+}
+
+func OptionalTimestamp(t *time.Time) *timestamppb.Timestamp {
+	if t == nil {
+		return nil
+	}
+	return timestamppb.New(*t)
 }

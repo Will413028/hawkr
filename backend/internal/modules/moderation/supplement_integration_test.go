@@ -108,10 +108,19 @@ func TestTheEleventhSupplementIsRejected(t *testing.T) {
 	w := f.world(t)
 	reporter, _ := f.newBuyer(t)
 	first := f.submit(t, reporter, commentTarget(w.comment), policy.Spam)
+	canSupplement := func() bool {
+		return mustV[MyReport](t)(f.module.MyReport(context.Background(), reporter, first.Report.ID)).CanSupplement
+	}
 	for i := range 10 {
+		if !canSupplement() {
+			t.Fatalf("第 %d 次補充之前要能補充", i+1)
+		}
 		if _, err := f.resubmit(t, reporter, commentTarget(w.comment), policy.Spam, ""); err != nil {
 			t.Fatalf("第 %d 次補充：%v", i+1, err)
 		}
+	}
+	if canSupplement() {
+		t.Fatal("補滿 10 次後不能再補充")
 	}
 	if _, err := f.resubmit(t, reporter, commentTarget(w.comment), policy.Spam, ""); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("第 11 次補充：%v", err)

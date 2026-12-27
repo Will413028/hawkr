@@ -20,61 +20,61 @@ fileprivate nonisolated struct _GeneratedWithProtocGenSwiftVersion: SwiftProtobu
   typealias Version = _2
 }
 
-/// PolicyCategory 是平台共用的政策分類；各檢舉入口的可選子集見請求欄位的 accepted_policy_categories。
+/// PolicyCategory 是平台共用的政策分類。
 /// 內容下架依各值的 applicable_content_kinds option 判定適用種類；店家治理的新認定與案件類別適用除 OTHER 以外的全部值。店家治理的值對應賣家合作條款，給賣家的理由要能指到條款。
 public nonisolated enum Hawkr_Common_V1alpha1_PolicyCategory: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
   case unspecified // = 0
 
-  /// 有健康風險或疑似食物中毒，或未揭露安全疑慮的商品（條款第十一條、第十六條第 1 款）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用。
+  /// 有健康風險或疑似食物中毒，或未揭露安全疑慮的商品（條款第十一條、第十六條第 1 款）。平台判定與認定可用。
   case foodSafety // = 1
 
-  /// 違法、違禁或來源不明，而沒有健康風險的商品（第十六條第 1 款）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用。
+  /// 違法、違禁或來源不明，而沒有健康風險的商品（第十六條第 1 款）。平台判定與認定可用。
   case prohibitedGoods // = 2
 
-  /// 依法應有的登錄、許可或資格沒有完成就販售（第十一條第 2 項）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用。
+  /// 依法應有的登錄、許可或資格沒有完成就販售（第十一條第 2 項）。平台判定與認定可用。
   case unlicensedSale // = 3
 
-  /// 虛假資料、標示不實或誤導的商品或店家資訊（第十六條第 2 款）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用。
+  /// 虛假資料、標示不實或誤導的商品或店家資訊（第十六條第 2 款）。平台判定與認定可用。
   case misleadingInfo // = 4
 
-  /// 不實的認證、檢驗或標章（第十六條第 2 款的一種）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用。
+  /// 不實的認證、檢驗或標章（第十六條第 2 款的一種）。平台判定與認定可用。
   case fakeCertification // = 5
 
-  /// 冒用他人商標或外觀的商品本身（第十六條第 1 款）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用。
+  /// 冒用他人商標或外觀的商品本身（第十六條第 1 款）。平台判定與認定可用。
   case counterfeit // = 6
 
-  /// 侵害他人商標、著作權、專利、營業秘密、肖像或其他權利的使用（第十六條第 5 款），例如店名或商品標題用了別人的商標；仿冒商品本身是 COUNTERFEIT。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用。
+  /// 侵害他人商標、著作權、專利、營業秘密、肖像或其他權利的使用（第十六條第 5 款），例如店名或商品標題用了別人的商標；仿冒商品本身是 COUNTERFEIT。平台判定與認定可用。
   case ipInfringement // = 7
 
-  /// 偽造交易、洗錢、詐欺、濫用優惠、操縱評價或規避風險控管（第十六條第 2 款）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用。
+  /// 偽造交易、洗錢、詐欺、濫用優惠、操縱評價或規避風險控管（第十六條第 2 款）。平台判定與認定可用。
   case fraud // = 8
 
-  /// 引導買家繞過平台付款，或規避平台服務費（第十六條第 3 款）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用。
+  /// 引導買家繞過平台付款，或規避平台服務費（第十六條第 3 款）。平台判定與認定可用。
   case offPlatformTrade // = 9
 
-  /// 未經授權蒐集、利用、揭露或出售買家個人資料（第十六條第 4 款）。適用內容種類見 applicable_content_kinds option；檢舉入口可選與否見請求欄位的 accepted_policy_categories。
+  /// 未經授權蒐集、利用、揭露或出售買家個人資料（第十六條第 4 款）。適用內容種類見 applicable_content_kinds option。
   case privacy // = 10
 
-  /// 冒用平台名義、未經授權的保證，或讓買家誤認交易主體（第十六條第 8 款）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用。
+  /// 冒用平台名義、未經授權的保證，或讓買家誤認交易主體（第十六條第 8 款）。平台判定與認定可用。
   case impersonation // = 11
 
-  /// 干擾、探測或破壞平台與資訊安全，或以爬蟲、自動化不當取得資料（第十六條第 6、7 款）。適用內容種類見 applicable_content_kinds option；檢舉入口可選與否見請求欄位的 accepted_policy_categories。
+  /// 干擾、探測或破壞平台與資訊安全，或以爬蟲、自動化不當取得資料（第十六條第 6、7 款）。適用內容種類見 applicable_content_kinds option。
   case platformAbuse // = 12
 
-  /// 檢舉人無法歸類時選。理由要指到條款，所以分案時要改判成有依據的類別，或直接設定結果。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定不能用。
+  /// 檢舉人無法歸類時選。理由要指到條款，所以分案時要改判成有依據的類別，或直接設定結果。平台判定與認定不能用。
   case other // = 13
 
-  /// 社群內容的垃圾訊息：重複、無關或以廣告洗版的貼文、留言與討論區留言（社群，A7）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用（含內容下架措施的認定）。
+  /// 社群內容的垃圾訊息：重複、無關或以廣告洗版的貼文、留言與討論區留言（社群，A7）。平台判定與認定可用（含內容下架措施的認定）。
   case spam // = 14
 
-  /// 社群內容的騷擾或霸凌：針對特定的人或店家的辱罵、威脅或持續打擾（社群，A7）。檢舉入口可選與否以請求欄位的 accepted_policy_categories 為準（accepted_values.proto）；平台判定與認定可用（含內容下架措施的認定）。
+  /// 社群內容的騷擾或霸凌：針對特定的人或店家的辱罵、威脅或持續打擾（社群，A7）。平台判定與認定可用（含內容下架措施的認定）。
   case harassment // = 15
 
-  /// 仇恨或歧視言論：以身分、族群或特徵攻擊他人。內容下架適用種類見 applicable_content_kinds option；檢舉入口可選與否見請求欄位的 accepted_policy_categories。
+  /// 仇恨或歧視言論：以身分、族群或特徵攻擊他人。內容下架適用種類見 applicable_content_kinds option。
   case hate // = 16
 
-  /// 色情、裸露或性暴力內容。內容下架適用種類見 applicable_content_kinds option；檢舉入口可選與否見請求欄位的 accepted_policy_categories。
+  /// 色情、裸露或性暴力內容。內容下架適用種類見 applicable_content_kinds option。
   case sexualContent // = 17
   case UNRECOGNIZED(Int)
 

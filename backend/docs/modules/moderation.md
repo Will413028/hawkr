@@ -37,7 +37,7 @@
 - 案件：`INSERT … ON CONFLICT DO NOTHING` 之後讀進行中的案件；一個對象至多一個進行中案件（內容、買家、店家三個 partial UNIQUE），檢舉掛進它。結案後新檢舉開新案件。
 - 證據：social（POST、COMMENT、FORUM_ENTRY）、im（CHAT_MESSAGE）、review（REVIEW、REVIEW_REPLY）、buyer（BUYER）、catalog（PRODUCT）與 seller（STORE）在檢舉 transaction 內凍結版本，owner snapshot 以案件 ID 作 `capture_id` 並與首個 `REPORT_CASE` hold 原子提交；重報同案件、同版本重用快照。`reports` 只存 owner 種類與 snapshot ID。REVIEW 保存評分、本文、圖片與店家回覆；BUYER 保存顯示名稱與頭像；圖片由 owner 複製至 SECURE。im 凍結目標訊息與 seq 前後各 5 則，隱藏或抹除的前後文是墓碑，且檢舉人必須是對話一方。owner freeze 的 typed NotFound 由 moderation 映射為 `ReportContentNotFound` 或 `ReportBuyerNotFound`；不可用圖片也映射為 `ReportContentNotFound`。下架措施沿用案件指向的 snapshot，另加 `MEASURE` preservation hold。
 
-### 2.1 合併後的類別、嚴重度與期限（`platform/policy`，尚未接入任何入口）
+### 2.1 合併後的類別、嚴重度與期限（`platform/policy`）
 
 - 適用表的對象是內容種類六種加評價、買家、店家（`contentkind.Subjects()`，proto `seller.v1alpha1.ContentKind`）。下架內容的種類仍是六種（`contentkind.Values()`）。評價與買家的適用類別同其他社群內容；店家是全部可認定的類別（`policy.Assessable()`，含色情、仇恨、騷擾、垃圾訊息）。
 - `ReporterSelectableFor(kind)` 是適用類別去掉平台濫用、加上其他；未知對象回空清單。食安只在商品與店家。
@@ -54,7 +54,7 @@
 - 內容已被刪除時：下架用快照凍結的店家驗證歸屬並建立措施；買家措施針對作者，作者取自案件快照裡凍結的作者，不因作者刪掉內容而躲過。評價與聊天訊息的作者一律取快照凍結的作者，不回頭問擁有者。
 - 隱藏與還原不取擁有者的守門（`LockActive`、`LockNotClosed`、`LockNotRetired`）：守門擋的是停用身分產生新資料，處分不產生；取了反而讓已停用作者的處分失敗。
 - 同一內容已有生效中的下架措施時不建新措施、不另產生認定，案件以 `REUSED` 記下既有措施。
-- 下架分支：店家取自案件快照，必須與 social 回報的作者店家與所屬店家一致，才以本模組的 `CreateInTx` 建立內容下架措施（認定引用案件最早的 20 筆檢舉（指定了依據的送出時，該檢舉一定在內，其餘名額給最早的），`finding_moderation_reports`；備註寫真正的檢舉數）。
+- 下架分支：店家取自案件快照，必須與 social 回報的作者店家與所屬店家一致，才以本模組的 `CreateInTx` 建立內容下架措施（認定記下 `case_id`，檢舉來源由案件推導；備註寫真正的檢舉數）。
 - 結案條件在處置套用之後、同一交易內核對：`VIOLATION` 要至少有一筆本案的生效認定，或一筆仍生效的沿用或本案建立的處分（引用既有認定時本案沒有新認定，類別取處分的主要認定；`TestACaseBoundStoreMeasureCitingAnExistingFindingConcludesAsViolation`）；`NO_VIOLATION` 只被本案建立（`CREATED`）且仍生效的處分擋下，沿用（`REUSED`）與直接處分連上（`LINKED`）的不擋。撤銷、到期結束的不算生效。
 - 全部在一個 transaction：處置之後最後才寫案件的決定；結案 UPDATE 以 `(id, version, closed_at IS NULL)` 轉移，0 列回 VersionConflict 並回滾處置；管理員讀到版本之後有新檢舉、補充或直接處分連上，版本已加一，結案就衝突，所以處置（含內容下架的來源檢舉）一定基於管理員看過的內容。案件已結案、不存在、內容已不存在各有明確的錯誤。
 - 案件結案是終態：不重開、不改判；隱藏的更正是 §3.1 的撤銷，措施的更正在措施上做。

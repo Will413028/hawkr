@@ -44,15 +44,6 @@
       "new": "_ = revision\n\t\treturn nil",
       "test": "internal/modules/moderation ^TestAdminMeasureWritesLeaveOneAuditRecordEach$",
       "why": "後台改措施不留稽核紀錄"
-    },
-    {
-      "id": "resolve-ignores-changed-case",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/moderation/internal/governance/resolve.go",
-      "old": "lockReportInCase(ctx, q, in.ReportID, in.ExpectedVersion, current.CaseID)",
-      "new": "lockReport(ctx, q, in.ReportID, in.ExpectedVersion)",
-      "test": "internal/modules/moderation ^TestResolveRefusesAReportWhoseCaseChangedBeforeItWasLocked$",
-      "why": "鎖到的檢舉已換案件，卻沿用舊案件處理"
     }
   ]
 }

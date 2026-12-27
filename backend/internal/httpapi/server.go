@@ -640,11 +640,6 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(adminmoderationconnect.NewModerationAdminServiceHandler(moderationAdmin, opts...))
-	governance, err := httpseller.NewGovernance(httpseller.GovernanceDeps{Module: deps.Moderation})
-	if err != nil {
-		return nil, err
-	}
-	add(adminsellerconnect.NewSellerGovernanceAdminServiceHandler(governance, opts...))
 	add(adminsellerconnect.NewSellerProspectAdminServiceHandler(httpseller.NewProspects(deps.Prospect, deps.Images), opts...))
 	add(adminpaymentconnect.NewPaymentAdminServiceHandler(httppayment.NewAdmin(deps.Payment), opts...))
 	add(paymentconnect.NewPaymentAppServiceHandler(httppayment.NewApp(deps.Ordering, deps.Payment, deps.Buyer, deps.PaymentPublishableKey), opts...))

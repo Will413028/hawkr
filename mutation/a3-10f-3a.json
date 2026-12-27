@@ -1,22 +1,13 @@
 {
  "mutants": [
   {
-   "id": "supplement-outcome-check-removed",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/moderation/internal/sanction/report_case.go",
-   "old": "\tcase hasOutcome:\n",
-   "new": "\tcase false && hasOutcome:\n",
-   "test": "internal/modules/moderation ^TestReporterCannotSupplementAReportThatHasAnOutcome$",
-   "why": "AddSupplement no longer rejects a report that already has an outcome (SupplementBlockOf is the single rule behind both the pre-check and the check under the lock)"
-  },
-  {
    "id": "get-my-report-owner-check-removed",
    "stack": "go-integration",
-   "file": "backend/internal/modules/moderation/internal/governance/report.go",
-   "old": "(err == nil && row.ReporterBuyerID != buyerID) {\n\t\t\treturn errMyReportNotFound(ctx)\n\t\t}\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tout, err = loadBuyerReport(ctx, q, reportID)",
-   "new": "(err == nil && row.ReporterBuyerID < 0) {\n\t\t\treturn errMyReportNotFound(ctx)\n\t\t}\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tout, err = loadBuyerReport(ctx, q, reportID)",
-   "test": "internal/modules/moderation ^TestReporterOnlySeesAndSupplementsTheirOwnReports$",
-   "why": "BuyerReport (behind GetMyReport) returns another reporter's report instead of not_found"
+   "file": "backend/internal/modules/moderation/internal/store/moderation.sql.go",
+   "old": "WHERE r.id = $1 AND r.reporter_buyer_id = $2\n",
+   "new": "WHERE r.id = $1 AND $2::bigint IS NOT NULL\n",
+   "test": "internal/modules/moderation ^TestSupplementByReportIDAddsToThatReportOnlyWhileItsCaseIsOpen$",
+   "why": "MyReport returns another reporter's report instead of not_found."
   }
  ]
 }
