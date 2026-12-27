@@ -350,7 +350,7 @@ S2 → S3 → S4 ─────┴→ S5 → S6 → S8 → S9 → S10
 - 模組：moderation、buyer、identity、social、notification。相依：S2、11-6c。
 - 補充規則：含修改到期日，以及檢查時比對到期時間。直接處分的案件關聯規則見 1.8。
 - 範圍：`buyermeasure` 的建立與撤銷；兩張限制表重做；案件的 BAN 改走措施，並放寬 `cases_measure_check`（schema:47）；每筆通知；賣家清單只取店家主體。1.9 的 end_notified_at 與 ACCOUNT_DELETED 也在這步加。
-- 不做：到期、申覆、後台入口。
+- 不做：到期通知、申覆、後台入口。
 - 測試：兩筆限制撤一筆仍受限；每筆都有通知並標明 `other_active`；有店不能停權；撤銷同時撤認定；賣家清單看不到買家措施；開店與停權並行。
 - mutation：撤銷不撤認定；第二筆不發事件；先寫自己的列再呼叫 identity。
 - 範圍：WARN 建立買家 WARNING 措施；刪 `social.sanctions`、`Warn`、`MySanctions`、`ListMySanctions`、`BuyerWarned`。
@@ -360,6 +360,7 @@ S2 → S3 → S4 ─────┴→ S5 → S6 → S8 → S9 → S10
 ### S4 決定搬到認定
 - 模組：moderation、api、httpapi、admin、notification。相依：S3。
 - 補充規則：鎖順序的掛點與三組並行測試先單獨 commit 並過 CI，再改契約；測試要斷言檢查器沒有記到死結，因為 `InTx` 會自動重試。
+- 店家類別：店家層級的處分與檢舉收全部類別（其他除外），因此刪掉 `store_assessable` option、生成的清單與 `policy.StoreAssessable()`，改用 `policy.Assessable()`；S1 加的「STORE 必須等於 store_assessable」檢查一起刪，STORE 補上四類。
 - 範圍：建 `case_measures`；隱藏寫認定；`cases` 刪 decision_category、decision_action、measure_id、reversed_*；`DecideCase` 與 `RevokeHide` 新契約；結案事件帶多個類別；`Decide` 改鎖順序；買家決定要填嚴重度。
 - 測試：先建兩筆措施再結案；沿用既有下架記 REUSED 且不加認定；VIOLATION 沒有任何認定或沿用時拒絕；NO_VIOLATION 而本案有生效處分時拒絕；內容已刪時選隱藏被拒絕、選警告成立；撤銷隱藏後認定已撤銷。
 - mutation：REUSED 寫成 CREATED；撤銷隱藏漏撤認定；案件版本不核對。
@@ -393,6 +394,7 @@ S2 → S3 → S4 ─────┴→ S5 → S6 → S8 → S9 → S10
 ### S8 商品與店家對象（模組內）
 - 模組：moderation、arch、assembly。相依：S1、S6。
 - 補充規則：對外仍關閉。測試加：店家身分檢舉商品、店家各被拒絕一次。
+- 接店家快照時，`retainCaseEvidence`（`internal/handle/handle.go`）要加上 `seller`，否則案件掛的保存登記不會到期，快照永遠清不掉；要有測試。
 - 範圍：送出支援 PRODUCT、STORE、附件與訂單參照；商品案件可做店家層級處分；下架指定快照；依賴表加 ordering。
 - 不做：對外仍拒絕這兩種對象。
 - 測試：食安從商品與店家進來都是 4 小時；附件 5 與 20 的上限；不能檢舉自己的店；快照不屬於本案時拒絕；鎖順序檢查。
