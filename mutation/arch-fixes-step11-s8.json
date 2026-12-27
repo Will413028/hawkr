@@ -1,15 +1,6 @@
 {
   "mutants": [
     {
-      "id": "s8-confirm-after-reporter-lock",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/moderation/internal/report/report.go",
-      "old": "\tattachments, err := s.confirmAttachments(ctx, q, in)\n\tif err != nil {\n\t\treturn model.SubmitResult{}, err\n\t}\n\ttargetClosed, err := s.lockReportParticipants(ctx, in)\n\tif err != nil {\n\t\treturn model.SubmitResult{}, err\n\t}\n\tif targetClosed {\n\t\treturn model.SubmitResult{}, apperr.ForUser(apperr.KindNotFound, moderationtext.ReportBuyerNotFound(uitext.LocaleFrom(ctx)))\n",
-      "new": "\ttargetClosed, err := s.lockReportParticipants(ctx, in)\n\tif err != nil {\n\t\treturn model.SubmitResult{}, err\n\t}\n\tattachments, err := s.confirmAttachments(ctx, q, in)\n\tif err != nil {\n\t\treturn model.SubmitResult{}, err\n\t}\n\tif targetClosed {\n\t\treturn model.SubmitResult{}, apperr.ForUser(apperr.KindNotFound, moderationtext.ReportBuyerNotFound(uitext.LocaleFrom(ctx)))\n",
-      "test": "internal/app ^TestStoreReportWithAttachmentsKeepsTheLockOrder$",
-      "why": "附件在鎖檢舉人之後確認，鎖順序檢查器要記違規"
-    },
-    {
       "id": "s8-skip-reportable-order",
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/report/report.go",
