@@ -28,7 +28,7 @@ func (f *fixture) pubReviewItems(t *testing.T, at time.Time) []reviewRow {
 		out = append(out, r)
 	}
 	must(t, rows.Err())
-	return out
+	return append(out, f.sharedBankRows(t, at)...)
 }
 
 func ptrStr[T any](p *T) string {

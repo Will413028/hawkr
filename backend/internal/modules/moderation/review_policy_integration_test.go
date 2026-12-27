@@ -6,13 +6,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
@@ -59,6 +60,9 @@ func reviewPublisherColumns(fn string) string {
 
 func (f *fixture) reviewOf(t *testing.T, fn string, at time.Time) []reviewRow {
 	t.Helper()
+	if fn == "review_shared_bank_account" {
+		return f.sharedBankRows(t, at)
+	}
 	ctx := context.Background()
 	rows, err := f.db.Conn(ctx).Query(ctx, `SELECT kind, item_id, report_id, case_id, inquiry_id, authority_order_id, target_position, account_id,
 		measure_id, request_id, `+reviewPublisherColumns(fn)+`, start_at, due_at

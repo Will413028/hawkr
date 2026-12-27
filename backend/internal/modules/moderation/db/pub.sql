@@ -21,3 +21,22 @@ CREATE TABLE moderation.pub_review_item (
 CREATE FUNCTION moderation.pub_review_items(at TIMESTAMPTZ) RETURNS SETOF moderation.pub_review_item
 LANGUAGE sql STABLE
 AS $$ SELECT * FROM moderation.pub_review_item $$;
+
+CREATE TABLE moderation.pub_measure_party (
+    measure_id UUID NOT NULL,
+    account_id BIGINT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE FUNCTION moderation.pub_measure_parties() RETURNS SETOF moderation.pub_measure_party
+LANGUAGE sql STABLE
+AS $$ SELECT * FROM moderation.pub_measure_party $$;
+
+CREATE TABLE moderation.pub_linked_review (
+    measure_id UUID NOT NULL,
+    account_id BIGINT NOT NULL
+);
+
+CREATE FUNCTION moderation.pub_linked_reviews() RETURNS SETOF moderation.pub_linked_review
+LANGUAGE sql STABLE
+AS $$ SELECT * FROM moderation.pub_linked_review $$;

@@ -334,7 +334,7 @@ func (f *fixture) newModulesAt(t *testing.T, mac *seal.MAC, clock func() time.Ti
 	})
 	return sellers, newModule(ports{
 		Parties: preservation.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID int64) (int64, error) { return -buyerID, nil }, nil).Buyers, Stores: partyfixture.DB(d).Stores},
-		DB:      d, Events: f.bus, Jobs: jobsfixture.Transactional{Queue: river}, Seller: sellers, NewID: uuid.NewV7, Now: clock, Logger: log,
+		DB:      d, Events: f.bus, Jobs: jobsfixture.Transactional{Queue: river}, Seller: sellers, Buyer: &buyer.Module{}, NewID: uuid.NewV7, Now: clock, Logger: log,
 		Identity: f.identity, Media: f.probe, Payment: f.payments, Calendar: calendar, ContentMatch: f.matcher, Audit: audit,
 	}, f.content, orderRecorder{})
 }

@@ -10,7 +10,7 @@ schema `moderation`（表在 `db/schema.sql`，發布的函式與複合型別在
 
 ## 發布的讀取介面
 
-`moderation.pub_review_items(at)`：後台待辦的社群、治理與處分部分（reviewqueue 讀，契約在 `db/pub.sql`）。期限只寫在 `objects.sql` 的 `review_<種類>(at)`，規格見 `backend/docs/modules/moderation.md` §7，讀取介面見 `backend/docs/modules/moderation/internals.md`。
+`moderation.pub_review_items(at)`：後台待辦的社群、治理與處分部分（reviewqueue 讀，契約在 `db/pub.sql`）。期限只寫在 `objects.sql` 的 `review_<種類>(at)`（銀行帳號命中在 reviewqueue `items.sql`），規格見 `backend/docs/modules/moderation.md` §7，讀取介面見 `backend/docs/modules/moderation/internals.md`。
 
 ## 模組內部結構
 

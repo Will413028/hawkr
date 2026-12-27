@@ -4,10 +4,16 @@ package moderation
 
 import (
 	"context"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"os"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/jackc/pgx/v5"
 
 	"uuid"
 
@@ -19,12 +25,57 @@ const sharedBankKind = "SHARED_BANK_ACCOUNT"
 
 func (f *fixture) sharedBankItems(t *testing.T) []reviewRow {
 	t.Helper()
+	return f.sharedBankRows(t, f.now)
+}
+
+func reviewQueueQuery(t *testing.T) string {
+	t.Helper()
+	raw, err := os.ReadFile("../reviewqueue/db/queries/items.sql")
+	must(t, err)
+	query := string(raw)
+	for from, to := range map[string]string{
+		"sqlc.arg(now)": "$1", "sqlc.arg(kinds)": "$2", "sqlc.arg(lim)": "1000",
+		"sqlc.narg(after_id)": "NULL", "sqlc.narg(after_due)": "NULL", "sqlc.narg(after_start)": "NULL", "sqlc.narg(after_kind)": "NULL",
+	} {
+		query = strings.ReplaceAll(query, from, to)
+	}
+	return query
+}
+
+func (f *fixture) sharedBankRows(t *testing.T, at time.Time) []reviewRow {
+	t.Helper()
+	ctx := context.Background()
+	items, err := f.db.Conn(ctx).Query(ctx, reviewQueueQuery(t), at, []string{sharedBankKind})
+	must(t, err)
 	var out []reviewRow
-	for _, r := range f.pubReviewItems(t, f.now) {
-		if r.Kind == sharedBankKind {
-			out = append(out, r)
+	queued := []string{}
+	for items.Next() {
+		var r reviewRow
+		var orderNo *string
+		must(t, items.Scan(&r.Kind, &r.ItemID, &r.ReportID, &r.CaseID, &r.InquiryID, &r.OrderID, &r.Position, &r.AccountID,
+			&r.MeasureID, &r.RequestID, &r.KYCID, &r.MatchReviewID, &orderNo, &r.StoreID, &r.StoreName, &r.Start, &r.Due))
+		out = append(out, r)
+		queued = append(queued, r.ItemID)
+	}
+	must(t, items.Err())
+	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT id FROM moderation.measures")
+	must(t, err)
+	measureIDs, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	must(t, err)
+	pending := []string{}
+	for _, id := range measureIDs {
+		accounts, err := store.New(f.db.Conn(ctx)).SharedBankAccountPendingAccounts(ctx, store.SharedBankAccountPendingAccountsParams{At: at, MeasureID: id})
+		must(t, err)
+		for _, accountID := range accounts {
+			pending = append(pending, id.String()+"/"+strconv.FormatInt(accountID, 10))
 		}
 	}
+	slices.Sort(queued)
+	slices.Sort(pending)
+	if !slices.Equal(queued, pending) {
+		t.Errorf("待辦與措施詳情的成員不一致：待辦 %v，措施詳情 %v", queued, pending)
+	}
+	slices.SortFunc(out, func(a, b reviewRow) int { return strings.Compare(a.ItemID, b.ItemID) })
 	return out
 }
 
@@ -53,7 +104,7 @@ func TestSharedBankAccountIsQueuedForAFingerprintSyncedAfterTheSanction(t *testi
 	}
 	got, start := items[0], f.firstFingerprintAt(t, sO.StoreID)
 	if got.ItemID != m.ID.String()+"/"+strconv.FormatInt(accountO, 10) || got.MeasureID == nil || *got.MeasureID != m.ID || got.AccountID == nil || *got.AccountID != accountO ||
-		got.StoreID == nil || *got.StoreID != sO.StoreID || got.StoreName == nil || got.Start == nil || !got.Start.Equal(start) || got.Due == nil || !got.Due.Equal(start.Add(168*time.Hour)) {
+		got.StoreID == nil || *got.StoreID != sO.StoreID || got.StoreName != nil || got.Start == nil || !got.Start.Equal(start) || got.Due == nil || !got.Due.Equal(start.Add(168*time.Hour)) {
 		t.Fatalf("列：%+v 預期店家 %d 開始 %s", got, sO.StoreID, start)
 	}
 	f.tick(time.Hour)

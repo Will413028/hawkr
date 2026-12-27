@@ -71,10 +71,12 @@ func (q *Queries) MeasureLinkedReviews(ctx context.Context, measureID uuid.UUID)
 }
 
 const sharedBankAccountPendingAccounts = `-- name: SharedBankAccountPendingAccounts :many
-SELECT r.account_id::bigint AS account_id
-FROM moderation.review_shared_bank_account($1::timestamptz) r
-WHERE r.measure_id = $2::uuid
-ORDER BY r.account_id
+SELECT h.account_id::bigint AS account_id
+FROM seller.pub_bank_account_hits($1::timestamptz) h
+JOIN moderation.measures m ON m.id = h.source_id
+WHERE m.id = $2::uuid AND h.account_id <> m.account_id AND NOT h.restricted AND h.first_hit_at > m.created_at
+  AND NOT EXISTS (SELECT 1 FROM moderation.measure_linked_reviews r WHERE r.measure_id = m.id AND r.account_id = h.account_id)
+ORDER BY h.account_id
 `
 
 type SharedBankAccountPendingAccountsParams struct {

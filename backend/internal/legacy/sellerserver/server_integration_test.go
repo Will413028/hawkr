@@ -103,7 +103,7 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 	now := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	bus := events.NewBus()
-	sellerfixture.IgnoreStoreOpened(bus)
+	sellerfixture.FillStoreSubscribers(bus)
 	provider := paymenttest.NewFake()
 	provider.AutoActive = true
 	clock := func() time.Time { return now }

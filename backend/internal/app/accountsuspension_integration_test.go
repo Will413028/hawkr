@@ -40,7 +40,7 @@ func newAccountSuspensionFixture(t *testing.T) *accountSuspensionFixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	bus := events.NewBus()
-	sellerfixture.IgnoreStoreOpened(bus)
+	sellerfixture.FillStoreSubscribers(bus)
 	r := newRealModules(t, d, bus)
 	b := r.buyers
 	f := &accountSuspensionFixture{

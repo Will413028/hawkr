@@ -7,6 +7,8 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"net/url"
+	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -295,7 +297,7 @@ func TestKindsMatchTheSource(t *testing.T) {
 	fns := []string{
 		"moderation.review_report_triage", "moderation.review_case_decision", "moderation.review_case_inquiry_overdue", "moderation.review_authority_order",
 		"moderation.review_authority_target_notice", "moderation.review_measure_appeal", "moderation.review_measure_lift_request", "moderation.review_measure_review",
-		"seller.review_kyc_application", "moderation.review_shared_bank_account", "moderation.review_content_match", "payment.pub_review_items", "moderation.review_moderation_case",
+		"seller.review_kyc_application", "moderation.review_content_match", "payment.pub_review_items", "moderation.review_moderation_case",
 	}
 	var sourceKinds []string
 	for _, fn := range fns {
@@ -321,6 +323,11 @@ func TestKindsMatchTheSource(t *testing.T) {
 		if found == 0 {
 			t.Fatalf("%s：讀不到 kind 字面值", fn)
 		}
+	}
+	composed, err := os.ReadFile("../modules/reviewqueue/db/queries/items.sql")
+	reviewQueueMust(t, err)
+	for _, m := range regexp.MustCompile(`SELECT '([A-Z_]+)'::text`).FindAllStringSubmatch(string(composed), -1) {
+		sourceKinds = append(sourceKinds, m[1])
 	}
 	slices.Sort(sourceKinds)
 	var known []string

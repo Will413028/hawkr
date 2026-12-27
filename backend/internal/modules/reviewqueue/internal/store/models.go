@@ -10,6 +10,17 @@ import (
 	"uuid"
 )
 
+type ModerationPubLinkedReview struct {
+	MeasureID uuid.UUID
+	AccountID int64
+}
+
+type ModerationPubMeasureParty struct {
+	MeasureID uuid.UUID
+	AccountID int64
+	CreatedAt time.Time
+}
+
 type ModerationPubReviewItem struct {
 	Kind             string
 	ItemID           string
@@ -36,16 +47,16 @@ type PaymentPubReviewItem struct {
 	OrderNo *string
 }
 
-type SellerPubExposableStore struct {
-	StoreID int64
+type SellerPubBankAccountHit struct {
+	SourceID   uuid.UUID
+	AccountID  int64
+	FirstHitAt time.Time
+	StoreID    int64
+	Restricted bool
 }
 
-type SellerPubIdentityHit struct {
-	RestrictionID uuid.UUID
-	AccountID     int64
-	Field         string
-	CreatedAt     *time.Time
-	Restricted    bool
+type SellerPubExposableStore struct {
+	StoreID int64
 }
 
 type SellerPubRetiredStore struct {

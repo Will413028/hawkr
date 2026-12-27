@@ -86,9 +86,7 @@ func newModuleWithSetup(d *db.DB, bus *events.Bus, now func() time.Time, setup [
 	for _, s := range setup {
 		s(bus, module)
 	}
-	if !events.HasNamed[seller.StoreOpened](bus, seller.StoreOpenedShippingSubscriber) {
-		IgnoreStoreOpened(bus)
-	}
+	FillStoreSubscribers(bus)
 	return module, nil
 }
 
@@ -108,9 +106,17 @@ func stageLogo(ctx context.Context, d *db.DB, accountID int64, now func() time.T
 	return staged.Token, nil
 }
 
-func IgnoreStoreOpened(bus *events.Bus) {
-	events.SubscribeNamed(bus, seller.StoreOpenedShippingSubscriber, func(context.Context, seller.StoreOpened) error { return nil })
-	events.SubscribeNamed(bus, seller.StoreOpenedMeasureSubscriber, func(context.Context, seller.StoreOpened) error { return nil })
+func FillStoreSubscribers(bus *events.Bus) {
+	fillSubscriber[seller.StoreOpened](bus, seller.StoreOpenedShippingSubscriber)
+	fillSubscriber[seller.StoreOpened](bus, seller.StoreOpenedMeasureSubscriber)
+	fillSubscriber[seller.StoreClosed](bus, seller.StoreClosedMeasureSubscriber)
+	fillSubscriber[seller.StoreRetired](bus, seller.StoreRetiredMeasureSubscriber)
+}
+
+func fillSubscriber[E any](bus *events.Bus, name string) {
+	if !events.HasNamed[E](bus, name) {
+		events.SubscribeNamed(bus, name, func(context.Context, E) error { return nil })
+	}
 }
 
 func ExposableStore(ctx context.Context, d *db.DB, accountID int64, now time.Time, setup ...func(*events.Bus, *seller.Module)) (int64, error) {

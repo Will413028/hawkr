@@ -62,16 +62,16 @@ type OrderingPubStoreCustomer struct {
 	Currency         string
 }
 
-type SellerPubExposableStore struct {
-	StoreID int64
+type SellerPubBankAccountHit struct {
+	SourceID   uuid.UUID
+	AccountID  int64
+	FirstHitAt time.Time
+	StoreID    int64
+	Restricted bool
 }
 
-type SellerPubIdentityHit struct {
-	RestrictionID uuid.UUID
-	AccountID     int64
-	Field         string
-	CreatedAt     *time.Time
-	Restricted    bool
+type SellerPubExposableStore struct {
+	StoreID int64
 }
 
 type SellerPubRetiredStore struct {

@@ -44,7 +44,7 @@ func newOffboardingFixture(t *testing.T) *offboardingFixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	bus := events.NewBus()
-	sellerfixture.IgnoreStoreOpened(bus)
+	sellerfixture.FillStoreSubscribers(bus)
 	w := newOffboardingWiring(t, d, bus)
 	events.Subscribe(bus, w.buyers.OnAccountErasable)
 	return &offboardingFixture{offboardingWiring: w, db: d, bus: bus}

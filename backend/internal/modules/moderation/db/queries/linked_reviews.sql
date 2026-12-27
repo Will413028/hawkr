@@ -1,8 +1,10 @@
 -- name: SharedBankAccountPendingAccounts :many
-SELECT r.account_id::bigint AS account_id
-FROM moderation.review_shared_bank_account(sqlc.arg(at)::timestamptz) r
-WHERE r.measure_id = sqlc.arg(measure_id)::uuid
-ORDER BY r.account_id;
+SELECT h.account_id::bigint AS account_id
+FROM seller.pub_bank_account_hits(sqlc.arg(at)::timestamptz) h
+JOIN moderation.measures m ON m.id = h.source_id
+WHERE m.id = sqlc.arg(measure_id)::uuid AND h.account_id <> m.account_id AND NOT h.restricted AND h.first_hit_at > m.created_at
+  AND NOT EXISTS (SELECT 1 FROM moderation.measure_linked_reviews r WHERE r.measure_id = m.id AND r.account_id = h.account_id)
+ORDER BY h.account_id;
 
 -- name: MeasureLinkedReviews :many
 SELECT account_id, reviewed_at

@@ -52,14 +52,14 @@ CREATE FUNCTION seller.pub_store_standings() RETURNS SETOF seller.pub_store_stan
 LANGUAGE sql STABLE
 AS $$ SELECT * FROM seller.pub_store_standing $$;
 
-CREATE TABLE seller.pub_identity_hit (
-    restriction_id UUID NOT NULL,
+CREATE TABLE seller.pub_bank_account_hit (
+    source_id UUID NOT NULL,
     account_id BIGINT NOT NULL,
-    field TEXT NOT NULL,
-    created_at TIMESTAMPTZ,
+    first_hit_at TIMESTAMPTZ NOT NULL,
+    store_id BIGINT NOT NULL,
     restricted BOOLEAN NOT NULL
 );
 
-CREATE FUNCTION seller.pub_identity_hits(at TIMESTAMPTZ) RETURNS SETOF seller.pub_identity_hit
+CREATE FUNCTION seller.pub_bank_account_hits(at TIMESTAMPTZ) RETURNS SETOF seller.pub_bank_account_hit
 LANGUAGE sql STABLE
-AS $$ SELECT * FROM seller.pub_identity_hit $$;
+AS $$ SELECT * FROM seller.pub_bank_account_hit $$;

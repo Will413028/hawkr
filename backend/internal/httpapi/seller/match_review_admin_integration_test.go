@@ -47,6 +47,12 @@ func TestAdminMatchReviewGetResolvePermissionsAndAudit(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	snapshotID := uuid.NewV7()
+	if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO social.evidence_snapshots (id, capture_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, content, content_sha256, created_at)
+VALUES ($1, $1, 'POST', $2, $3, 'STORE', $3, now(), '{}', sha256('{}'), now())`, snapshotID, targetContent.post, target.StoreID); err != nil {
+		t.Fatal(err)
+	}
+	evidence := contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: snapshotID}
 	var assessed moderation.AssessRepostResult
 	if err := f.db.InTx(ctx, func(tx context.Context) error {
 		var err error
@@ -57,7 +63,7 @@ func TestAdminMatchReviewGetResolvePermissionsAndAudit(t *testing.T) {
 				ContentID: registration.ContentID, OwnerAccountID: registration.OwnerAccountID,
 				Fingerprint: hash, Quality: registration.Quality, Title: registration.Title,
 			},
-			PDQDistance: 18, TitleJaccard: 0.5,
+			PDQDistance: 18, TitleJaccard: 0.5, EvidenceRef: &evidence,
 		})
 		return err
 	}); err != nil {
