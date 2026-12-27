@@ -498,7 +498,7 @@
   {
    "id": "report-request-id-always-new",
    "stack": "website",
-   "file": "website/features/report/CommunityReportDialog.tsx",
+   "file": "website/lib/hooks/useAttemptRequestId.ts",
    "old": "if (attempt.current?.key !== key) {",
    "new": "if (true) {",
    "test": "features/report/community-report.unit.test.ts retries with the same request_id",

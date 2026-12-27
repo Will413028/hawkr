@@ -1,7 +1,7 @@
 "use client";
 
 import { Code, ConnectError } from "@connectrpc/connect";
-import type { GetMyReportResponse } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
+import type { GetMyReportResponse } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
 	useInfiniteQuery,
 	useQuery,
@@ -14,9 +14,9 @@ import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import { queryKeys } from "@/lib/query/keys";
 import { getMyReport, listMyReports } from "./api";
 
-export type StoreReportDetail = Pick<
+export type MyReportDetail = Pick<
 	GetMyReportResponse,
-	"report" | "supplements" | "evidence" | "canSupplement" | "supplementMax"
+	"report" | "submissions" | "canSupplement" | "supplementMax"
 >;
 
 export function useMyReports() {
@@ -56,11 +56,10 @@ export function useMyReport(reportId: string) {
 		queryFn: accountQueryFn(status, () => getMyReport(reportId)),
 	});
 	const adopt = useCallback(
-		(latest: StoreReportDetail) => {
-			queryClient.setQueryData<StoreReportDetail>(key, {
+		(latest: MyReportDetail) => {
+			queryClient.setQueryData<MyReportDetail>(key, {
 				report: latest.report,
-				supplements: latest.supplements,
-				evidence: latest.evidence,
+				submissions: latest.submissions,
 				canSupplement: latest.canSupplement,
 				supplementMax: latest.supplementMax,
 			});

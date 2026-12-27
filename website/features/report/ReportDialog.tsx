@@ -1,19 +1,21 @@
 "use client";
 
 import { fieldMessage } from "@hawkr/api/connect/submit";
-import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
+import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { trimGoSpace } from "@hawkr/api/text/server-text";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { Input, Select } from "@/components/ui";
+import { Input } from "@/components/ui";
 import Button from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import { useAttemptRequestId } from "@/lib/hooks/useAttemptRequestId";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
-import { createReport } from "./api";
+import { submitReport } from "./api";
 import {
+	CategoryField,
 	DescriptionField,
 	EvidenceField,
 	submitFailureView,
@@ -24,7 +26,6 @@ import {
 	ORDER_NO_MAX,
 	type ReportFormError,
 	reportCategoryOptions,
-	reportSuccessText,
 	validateReportDraft,
 } from "./report-logic";
 
@@ -46,7 +47,7 @@ const RENDERED_FIELDS = new Set([
 type Outcome =
 	| { kind: "idle" }
 	| { kind: "error"; message: string }
-	| { kind: "done"; message: string };
+	| { kind: "done" };
 
 export default function ReportDialog({
 	open,
@@ -59,7 +60,15 @@ export default function ReportDialog({
 	const queryClient = useQueryClient();
 	const identity = useQueryIdentity();
 	const defaults = useDefaultErrorText();
-	const categories = React.useMemo(() => reportCategoryOptions(ut), [ut]);
+	const targetKind = product
+		? ReportTargetKind.PRODUCT
+		: ReportTargetKind.STORE;
+	const targetId = product ? product.id : storeId;
+	const categories = React.useMemo(
+		() => reportCategoryOptions(ut, targetKind),
+		[ut, targetKind],
+	);
+	const { requestIdFor, reset: resetRequestId } = useAttemptRequestId();
 	const [category, setCategory] = React.useState<string>("");
 	const [description, setDescription] = React.useState("");
 	const [orderNo, setOrderNo] = React.useState("");
@@ -80,10 +89,12 @@ export default function ReportDialog({
 		setShowErrors(false);
 		setServerFields({});
 		setOutcome({ kind: "idle" });
-	}, [open]);
+		resetRequestId();
+	}, [open, resetRequestId]);
 
 	const selected = categories.find((c) => String(c.value) === category);
 	const draftErrors = validateReportDraft({
+		targetKind,
 		category: selected?.value,
 		description,
 		orderNo,
@@ -116,21 +127,18 @@ export default function ReportDialog({
 		setServerFields({});
 		setOutcome({ kind: "idle" });
 		try {
-			const response = await createReport({
-				storeId,
-				category: selected.value as PolicyCategory,
+			const input = {
+				target: { kind: targetKind, id: targetId },
+				category: selected.value,
 				description: trimGoSpace(description),
-				productId: product?.id,
 				orderNo: trimGoSpace(orderNo),
 				evidenceStagedTokens: evidence.tokens,
-			});
+			};
+			await submitReport({ ...input, requestId: requestIdFor(input) });
 			void queryClient.invalidateQueries({
 				queryKey: queryKeys.buyer.myReports(identity),
 			});
-			setOutcome({
-				kind: "done",
-				message: reportSuccessText(response, t("received")),
-			});
+			setOutcome({ kind: "done" });
 		} catch (e) {
 			const failure = submitFailureView(e, defaults, RENDERED_FIELDS);
 			setServerFields(failure.fields);
@@ -192,7 +200,7 @@ export default function ReportDialog({
 		>
 			{done ? (
 				<p className="m-0 text-sm text-hk-heading" role="status">
-					{outcome.message}
+					{t("received")}
 				</p>
 			) : (
 				<div className="grid gap-4">
@@ -201,26 +209,16 @@ export default function ReportDialog({
 							{t("targetProduct", { name: product.name })}
 						</p>
 					) : null}
-					<Select
-						label={t("category")}
-						size="lg"
-						isRequired
+					<CategoryField
+						options={categories}
 						value={category}
-						onChange={(e) => {
-							setCategory(e.target.value);
+						onChange={(next) => {
+							setCategory(next);
 							clearServerField("category");
 						}}
 						disabled={busy}
-						isInvalid={fieldError("category", "category") !== undefined}
-						errorMessage={fieldError("category", "category")}
-					>
-						<option value="">{t("categoryPlaceholder")}</option>
-						{categories.map((c) => (
-							<option key={c.value} value={String(c.value)}>
-								{c.label}
-							</option>
-						))}
-					</Select>
+						error={fieldError("category", "category")}
+					/>
 					<DescriptionField
 						value={description}
 						onChange={(next) => {

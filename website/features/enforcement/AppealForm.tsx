@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Textarea } from "@/components/ui";
 import Button from "@/components/ui/Button";
+import { useAttemptRequestId } from "@/lib/hooks/useAttemptRequestId";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { submitEnforcementAppeal } from "./api";
 
@@ -31,7 +32,7 @@ export default function AppealForm({
 	const [showErrors, setShowErrors] = React.useState(false);
 	const [fieldError, setFieldError] = React.useState<string>();
 	const [message, setMessage] = React.useState<string>();
-	const attempt = React.useRef({ reason: "", requestId: "" });
+	const { requestIdFor } = useAttemptRequestId();
 
 	const length = goTrimmedRuneCount(reason);
 	const draftError =
@@ -48,9 +49,6 @@ export default function AppealForm({
 		setShowErrors(true);
 		if (draftError !== undefined) return;
 		const sent = trimGoSpace(reason);
-		if (attempt.current.reason !== sent) {
-			attempt.current = { reason: sent, requestId: crypto.randomUUID() };
-		}
 		setBusy(true);
 		setFieldError(undefined);
 		setMessage(undefined);
@@ -58,7 +56,7 @@ export default function AppealForm({
 			const response = await submitEnforcementAppeal({
 				enforcementId,
 				reason: sent,
-				requestId: attempt.current.requestId,
+				requestId: requestIdFor(sent),
 			});
 			if (response.enforcement) onSubmitted(response.enforcement);
 		} catch (e) {

@@ -1,29 +1,26 @@
 // @vitest-environment jsdom
 
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { BadRequestSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
+import {
+	BadRequestSchema,
+	LocalizedMessageSchema,
+} from "@hawkr/api/gen/google/rpc/error_details_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import {
-	CommunityReportSchema,
+	GetMyReportResponseSchema,
 	ListMyReportsResponseSchema,
 	MyReportItemSchema,
+	MyReportSubmissionSchema,
+	ReportOutcome,
 	ReportTargetKind,
-	ReportTargetSchema,
 } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
-	GetMyReportResponseSchema,
-	ReportEvidenceSchema,
-	ReportOutcome,
-	ReportSupplementSchema,
-	StoreReportSchema,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
-import {
-	moderationCommunityReportOutcomeUnset,
+	commonPolicyCategory,
+	moderationMyReportItemOutcomeUnset,
+	moderationReportOutcome,
 	moderationReportTargetKind,
-	sellerReportOutcome,
-	sellerStoreReportOutcomeUnset,
 } from "@hawkr/ui-text/keys";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -108,10 +105,17 @@ function wrap(node: React.ReactNode) {
 	);
 }
 
-function storeReport(over: MessageInitShape<typeof StoreReportSchema> = {}) {
-	return create(StoreReportSchema, {
+function report(
+	over: {
+		id?: string;
+		description?: string;
+		target?: { kind: ReportTargetKind; id: string };
+		outcome?: ReportOutcome;
+	} = {},
+) {
+	return create(MyReportItemSchema, {
 		id: "r1",
-		storeId: "s1",
+		target: { kind: ReportTargetKind.STORE, id: "s1" },
 		category: PolicyCategory.FRAUD,
 		description: "我的檢舉內容",
 		createTime: when,
@@ -120,28 +124,42 @@ function storeReport(over: MessageInitShape<typeof StoreReportSchema> = {}) {
 }
 
 function detail(
-	report: ReturnType<typeof storeReport>,
+	item: ReturnType<typeof report>,
 	supplementCount = 0,
-	evidencePositions: number[] = [],
-	supplementEvidence: number[] = [],
+	evidence: { first?: number; supplement?: number } = {},
 	flags: { canSupplement?: boolean; supplementMax?: number } = {},
 ) {
 	return create(GetMyReportResponseSchema, {
-		report,
+		report: item,
 		canSupplement: flags.canSupplement ?? true,
 		supplementMax: flags.supplementMax ?? 10,
-		supplements: Array.from({ length: supplementCount }, (_, i) =>
-			create(ReportSupplementSchema, {
-				id: `p${i}`,
-				description: `補充內容${i}`,
+		submissions: [
+			create(MyReportSubmissionSchema, {
+				category: item.category,
+				description: "我的檢舉內容",
 				createTime: when,
-				evidencePositions: i === 0 ? supplementEvidence : [],
+				evidenceCount: evidence.first ?? 0,
 			}),
-		),
-		evidence: evidencePositions.map((position) =>
-			create(ReportEvidenceSchema, { position }),
-		),
+			...Array.from({ length: supplementCount }, (_, i) =>
+				create(MyReportSubmissionSchema, {
+					category: item.category,
+					description: `補充內容${i}`,
+					createTime: { seconds: BigInt(1_800_000_000 + i) },
+					evidenceCount: i === 0 ? (evidence.supplement ?? 0) : 0,
+				}),
+			),
+		],
 	});
+}
+
+const text = (m: Parameters<typeof ut>[0] | undefined) =>
+	ut(m ?? { key: "common.unknown" });
+const reason = (c: PolicyCategory) => `原因：${text(commonPolicyCategory(c))}`;
+
+function serverError(code: Code, message: string) {
+	return new ConnectError("server", code, undefined, [
+		{ desc: LocalizedMessageSchema, value: { locale: "zh-TW", message } },
+	]);
 }
 
 const renderDetail = () =>
@@ -156,73 +174,54 @@ afterEach(() => {
 	mocks.cards.missing = false;
 });
 
+const item = (id: string, kind: ReportTargetKind, targetId: string) =>
+	report({ id, description: "", target: { kind, id: targetId } });
 const storeItem = (id: string, storeId: string) =>
-	create(MyReportItemSchema, {
-		id,
-		category: PolicyCategory.FRAUD,
-		createTime: when,
-		subject: { case: "store", value: storeReport({ id, storeId }) },
-	});
-const communityItem = (id: string) =>
-	create(MyReportItemSchema, {
-		id,
-		category: PolicyCategory.SPAM,
-		createTime: when,
-		subject: {
-			case: "community",
-			value: create(CommunityReportSchema, {
-				target: create(ReportTargetSchema, {
-					kind: ReportTargetKind.POST,
-					id: "post1",
-				}),
-			}),
-		},
-	});
+	item(id, ReportTargetKind.STORE, storeId);
+
+const list = (reports: ReturnType<typeof report>[], nextPageToken = "") =>
+	create(ListMyReportsResponseSchema, { reports, nextPageToken });
 
 describe("MyReportsClient", () => {
-	it("renders community and store items; only the store item links to detail", async () => {
+	it("renders every target kind; only product and store items link to detail", async () => {
 		mocks.listMyReports.mockResolvedValue(
-			create(ListMyReportsResponseSchema, {
-				reports: [
-					create(MyReportItemSchema, {
-						id: "c1",
-						category: PolicyCategory.SPAM,
-						createTime: when,
-						subject: {
-							case: "community",
-							value: create(CommunityReportSchema, {
-								target: create(ReportTargetSchema, {
-									kind: ReportTargetKind.POST,
-									id: "post1",
-								}),
-							}),
-						},
-					}),
-					create(MyReportItemSchema, {
-						id: "r1",
-						category: PolicyCategory.FRAUD,
-						description: "店家檢舉說明",
-						createTime: when,
-						subject: { case: "store", value: storeReport() },
-					}),
-				],
-			}),
+			list([
+				item("c1", ReportTargetKind.POST, "post1"),
+				item("p1", ReportTargetKind.PRODUCT, "prod1"),
+				report({ id: "r1", description: "店家檢舉說明" }),
+			]),
 		);
 		render(wrap(React.createElement(MyReportsClient)));
-		const kind = ut(
-			moderationReportTargetKind(ReportTargetKind.POST) ?? {
-				key: "common.unknown",
-			},
+		await screen.findByText(
+			text(moderationReportTargetKind(ReportTargetKind.POST)),
 		);
-		await waitFor(() => expect(screen.getByText(kind)).toBeTruthy());
+		expect(
+			screen.getByText(
+				text(moderationReportTargetKind(ReportTargetKind.PRODUCT)),
+			),
+		).toBeTruthy();
 		expect(screen.getByText("店-s1")).toBeTruthy();
 		expect(screen.getByText("店家檢舉說明")).toBeTruthy();
 		expect(
-			screen.getAllByText(ut(moderationCommunityReportOutcomeUnset())),
-		).toHaveLength(2);
-		const links = screen.getAllByRole("link");
-		expect(links).toHaveLength(1);
-		expect(links[0].getAttribute("href")).toBe("/account/reports/r1");
+			screen.getAllByText(ut(moderationMyReportItemOutcomeUnset())),
+		).toHaveLength(3);
+		expect(
+			screen.getAllByRole("link").map((l) => l.getAttribute("href")),
+		).toEqual(["/account/reports/p1", "/account/reports/r1"]);
+		const withIds = mocks.cardCalls.mock.calls.filter((c) => c[0].length > 0);
+		for (const c of withIds) expect(c[0]).toEqual(["s1"]);
+	});
+
+	it("shows no status text for an outcome added after this build", async () => {
+		mocks.listMyReports.mockResolvedValue(
+			list([report({ outcome: 99 as ReportOutcome })]),
+		);
+		render(wrap(React.createElement(MyReportsClient)));
+		await screen.findByText("店-s1");
+		expect(
+			screen.queryByText(ut(moderationMyReportItemOutcomeUnset())),
+		).toBeNull();
+		expect(screen.getByText(reason(PolicyCategory.FRAUD))).toBeTruthy();
 	});
 
 	it("shows the empty state when there are no reports", async () => {
@@ -288,40 +287,22 @@ describe("MyReportsClient fixes", () => {
 		);
 	});
 
-	it("keeps the load-more button when every loaded item is of an unknown case", async () => {
+	it("keeps the load-more button when a loaded item has no target", async () => {
 		mocks.listMyReports.mockResolvedValue(
-			create(ListMyReportsResponseSchema, {
-				reports: [create(MyReportItemSchema, { id: "x1" })],
-				nextPageToken: "t2",
-			}),
+			list([create(MyReportItemSchema, { id: "x1" })], "t2"),
 		);
 		render(wrap(React.createElement(MyReportsClient)));
 		await screen.findByRole("button", { name: "載入更多" });
 		expect(screen.queryByText("尚無檢舉紀錄")).toBeNull();
 	});
-
-	it("does not collide keys for equal ids of different subject cases", async () => {
-		const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-		mocks.listMyReports.mockResolvedValue(
-			create(ListMyReportsResponseSchema, {
-				reports: [communityItem("1"), storeItem("1", "s1")],
-			}),
-		);
-		render(wrap(React.createElement(MyReportsClient)));
-		await screen.findByText("店-s1");
-		expect(spy.mock.calls.some((c) => String(c[0]).includes("same key"))).toBe(
-			false,
-		);
-		spy.mockRestore();
-	});
 });
 
 describe("StoreReportDetailClient", () => {
 	it("shows the under-review text when the outcome is unset, with the supplement button", async () => {
-		mocks.getMyReport.mockResolvedValue(detail(storeReport(), 2));
+		mocks.getMyReport.mockResolvedValue(detail(report(), 2));
 		renderDetail();
 		await waitFor(() => expect(screen.getByText("店-s1")).toBeTruthy());
-		expect(ut(sellerStoreReportOutcomeUnset())).toBe("審核中");
+		expect(ut(moderationMyReportItemOutcomeUnset())).toBe("審核中");
 		expect(screen.getByText("審核中")).toBeTruthy();
 		expect(screen.getByRole("button", { name: "補充說明" })).toBeTruthy();
 	});
@@ -329,30 +310,46 @@ describe("StoreReportDetailClient", () => {
 	it("hides the supplement button once the report has an outcome", async () => {
 		mocks.getMyReport.mockResolvedValue(
 			detail(
-				storeReport({
-					outcome: ReportOutcome.ACTION_TAKEN,
-					resolutionNote: "已下架商品",
-				}),
+				report({ outcome: ReportOutcome.VIOLATION }),
 				1,
-				[],
-				[],
+				{},
 				{ canSupplement: false },
 			),
 		);
 		renderDetail();
-		await waitFor(() => expect(screen.getByText("已下架商品")).toBeTruthy());
-		const text = ut(
-			sellerReportOutcome(ReportOutcome.ACTION_TAKEN) ?? {
-				key: "common.unknown",
-			},
+		await screen.findByText(
+			text(moderationReportOutcome(ReportOutcome.VIOLATION)),
 		);
-		expect(screen.getByText(text)).toBeTruthy();
 		expect(screen.queryByRole("button", { name: "補充說明" })).toBeNull();
+	});
+
+	it("lists every submission with its own category, order number and time", async () => {
+		const response = detail(
+			report({ target: { kind: ReportTargetKind.PRODUCT, id: "p1" } }),
+			2,
+		);
+		response.submissions[0].orderNo = "A001";
+		response.submissions[1].category = PolicyCategory.COUNTERFEIT;
+		response.submissions[2].orderNo = "B002";
+		mocks.getMyReport.mockResolvedValue(response);
+		renderDetail();
+		await screen.findByText("補充內容0");
+		expect(
+			screen.getByText(
+				text(moderationReportTargetKind(ReportTargetKind.PRODUCT)),
+			),
+		).toBeTruthy();
+		expect(screen.getByText("我的檢舉內容")).toBeTruthy();
+		expect(screen.getByText("補充內容1")).toBeTruthy();
+		expect(screen.getByText("訂單編號：A001")).toBeTruthy();
+		expect(screen.getByText("訂單編號：B002")).toBeTruthy();
+		expect(screen.getByText(reason(PolicyCategory.COUNTERFEIT))).toBeTruthy();
+		expect(screen.getAllByText(reason(PolicyCategory.FRAUD))).toHaveLength(2);
 	});
 
 	it("hides the supplement button when the server says can_supplement is false and shows the count", async () => {
 		mocks.getMyReport.mockResolvedValue(
-			detail(storeReport(), 10, [], [], { canSupplement: false }),
+			detail(report(), 10, {}, { canSupplement: false }),
 		);
 		renderDetail();
 		await waitFor(() =>
@@ -363,7 +360,7 @@ describe("StoreReportDetailClient", () => {
 
 	it("takes the heading's maximum from supplement_max, not a client constant", async () => {
 		mocks.getMyReport.mockResolvedValue(
-			detail(storeReport(), 2, [], [], { supplementMax: 7 }),
+			detail(report(), 2, {}, { supplementMax: 7 }),
 		);
 		renderDetail();
 		await waitFor(() =>
@@ -373,7 +370,7 @@ describe("StoreReportDetailClient", () => {
 
 	it("shows the (n/10) count and the evidence counts without thumbnails", async () => {
 		mocks.getMyReport.mockResolvedValue(
-			detail(storeReport(), 2, [1, 2, 3], [3]),
+			detail(report(), 2, { first: 2, supplement: 1 }),
 		);
 		renderDetail();
 		await waitFor(() =>
@@ -396,8 +393,8 @@ describe("StoreReportDetailClient", () => {
 	});
 
 	it("submits a supplement, shows the received text and refreshes the detail", async () => {
-		mocks.getMyReport.mockResolvedValue(detail(storeReport(), 2));
-		mocks.addReportSupplement.mockResolvedValue(detail(storeReport(), 3));
+		mocks.getMyReport.mockResolvedValue(detail(report(), 2));
+		mocks.addReportSupplement.mockResolvedValue(detail(report(), 3));
 		renderDetail();
 		fireEvent.click(await screen.findByRole("button", { name: "補充說明" }));
 		fireEvent.change(screen.getByLabelText(/^說明/), {
@@ -410,7 +407,9 @@ describe("StoreReportDetailClient", () => {
 		expect(mocks.addReportSupplement).toHaveBeenCalledWith(
 			expect.objectContaining({
 				reportId: "r1",
+				category: PolicyCategory.FRAUD,
 				description: "新的補充",
+				requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
 				evidenceStagedTokens: [],
 			}),
 		);
@@ -418,12 +417,17 @@ describe("StoreReportDetailClient", () => {
 	});
 
 	it("uses can_supplement and supplement_max of the AddReportSupplement response afterwards", async () => {
-		mocks.getMyReport.mockResolvedValue(detail(storeReport(), 2));
+		mocks.getMyReport.mockResolvedValue(detail(report(), 2));
 		mocks.addReportSupplement.mockResolvedValue(
-			detail(storeReport(), 3, [], [], {
-				canSupplement: false,
-				supplementMax: 3,
-			}),
+			detail(
+				report(),
+				3,
+				{},
+				{
+					canSupplement: false,
+					supplementMax: 3,
+				},
+			),
 		);
 		renderDetail();
 		fireEvent.click(await screen.findByRole("button", { name: "補充說明" }));
@@ -438,7 +442,7 @@ describe("StoreReportDetailClient", () => {
 	});
 
 	it("does not submit a blank supplement", async () => {
-		mocks.getMyReport.mockResolvedValue(detail(storeReport(), 0));
+		mocks.getMyReport.mockResolvedValue(detail(report(), 0));
 		renderDetail();
 		fireEvent.click(await screen.findByRole("button", { name: "補充說明" }));
 		fireEvent.change(screen.getByLabelText(/^說明/), {
@@ -450,7 +454,7 @@ describe("StoreReportDetailClient", () => {
 	});
 
 	it("on failed_precondition shows the server error and re-reads the detail", async () => {
-		mocks.getMyReport.mockResolvedValue(detail(storeReport(), 0));
+		mocks.getMyReport.mockResolvedValue(detail(report(), 0));
 		mocks.addReportSupplement.mockRejectedValue(
 			new ConnectError("resolved", Code.FailedPrecondition),
 		);
@@ -476,7 +480,7 @@ describe("SupplementDialog fixes", () => {
 	}
 
 	it("shows a server field violation on the description field", async () => {
-		mocks.getMyReport.mockResolvedValue(detail(storeReport(), 0));
+		mocks.getMyReport.mockResolvedValue(detail(report(), 0));
 		mocks.addReportSupplement.mockRejectedValue(
 			new ConnectError("bad", Code.InvalidArgument, undefined, [
 				{
@@ -504,7 +508,7 @@ describe("SupplementDialog fixes", () => {
 	});
 
 	it("closes the dialog on failed_precondition and shows the error on the page", async () => {
-		mocks.getMyReport.mockResolvedValue(detail(storeReport(), 0));
+		mocks.getMyReport.mockResolvedValue(detail(report(), 0));
 		mocks.addReportSupplement.mockRejectedValue(
 			new ConnectError("已有處理結果", Code.FailedPrecondition),
 		);
@@ -513,6 +517,90 @@ describe("SupplementDialog fixes", () => {
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 		expect(screen.getByRole("alert")).toBeTruthy();
 		expect(screen.queryByRole("button", { name: "送出補充說明" })).toBeNull();
+	});
+});
+
+describe("SupplementDialog category and request_id", () => {
+	const PRODUCT = { kind: ReportTargetKind.PRODUCT, id: "p1" };
+
+	async function open() {
+		mocks.getMyReport.mockResolvedValue(detail(report({ target: PRODUCT }), 0));
+		renderDetail();
+		fireEvent.click(await screen.findByRole("button", { name: "補充說明" }));
+	}
+	const describeIt = (value: string) =>
+		fireEvent.change(screen.getByLabelText(/^說明/), { target: { value } });
+	const pick = (c: PolicyCategory | "") =>
+		fireEvent.change(screen.getByLabelText(/類別/), {
+			target: { value: String(c) },
+		});
+	const send = async (times: number) => {
+		fireEvent.click(screen.getByRole("button", { name: "送出補充說明" }));
+		await waitFor(() =>
+			expect(mocks.addReportSupplement).toHaveBeenCalledTimes(times),
+		);
+		await waitFor(() =>
+			expect(
+				screen
+					.getByRole("button", { name: "送出補充說明" })
+					.hasAttribute("disabled"),
+			).toBe(false),
+		);
+	};
+	const sent = (call: number) => mocks.addReportSupplement.mock.calls[call][0];
+
+	it("defaults to the report's category and offers only those of the target", async () => {
+		await open();
+		const select = screen.getByLabelText(/類別/) as HTMLSelectElement;
+		expect(select.value).toBe(String(PolicyCategory.FRAUD));
+		const values = Array.from(select.options, (o) => o.value);
+		expect(values).toContain(String(PolicyCategory.HATE));
+		expect(values).not.toContain(String(PolicyCategory.PRIVACY));
+	});
+
+	it("does not submit without a category", async () => {
+		await open();
+		pick("");
+		describeIt("內容");
+		fireEvent.click(screen.getByRole("button", { name: "送出補充說明" }));
+		await waitFor(() =>
+			expect(screen.getByLabelText(/類別/).getAttribute("aria-invalid")).toBe(
+				"true",
+			),
+		);
+		expect(mocks.addReportSupplement).not.toHaveBeenCalled();
+	});
+
+	it("reuses the request_id on resend and renews it when the content changes", async () => {
+		mocks.addReportSupplement.mockRejectedValue(
+			serverError(Code.ResourceExhausted, "檢舉太頻繁，請稍後再試"),
+		);
+		await open();
+		describeIt("內容");
+		await send(1);
+		expect(screen.getByRole("alert").textContent).toBe(
+			"檢舉太頻繁，請稍後再試",
+		);
+		await send(2);
+		expect(sent(1).requestId).toBe(sent(0).requestId);
+		pick(PolicyCategory.COUNTERFEIT);
+		await send(3);
+		expect(sent(2).category).toBe(PolicyCategory.COUNTERFEIT);
+		expect(sent(2).requestId).not.toBe(sent(1).requestId);
+		describeIt("改過的內容");
+		await send(4);
+		expect(sent(3).requestId).not.toBe(sent(2).requestId);
+	});
+
+	it("shows the server's sentence when the case is already closed", async () => {
+		mocks.addReportSupplement.mockRejectedValue(
+			serverError(Code.FailedPrecondition, "這件檢舉已結案，無法再補充"),
+		);
+		await open();
+		describeIt("內容");
+		fireEvent.click(screen.getByRole("button", { name: "送出補充說明" }));
+		expect(await screen.findByText("這件檢舉已結案，無法再補充")).toBeTruthy();
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 	});
 });
 

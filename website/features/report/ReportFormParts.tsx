@@ -5,12 +5,16 @@ import { submitError } from "@hawkr/api/connect/submit";
 import { goTrimmedRuneCount } from "@hawkr/api/text/server-text";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { Textarea } from "@/components/ui";
+import { Select, Textarea } from "@/components/ui";
 import AfterSalePhotoUploader, {
 	type StagedPhoto,
 	uploadPublicPhoto,
 } from "@/features/after-sales/components/AfterSalePhotoUploader";
-import { DESCRIPTION_MAX, EVIDENCE_MAX } from "./report-logic";
+import {
+	type CategoryOption,
+	DESCRIPTION_MAX,
+	EVIDENCE_MAX,
+} from "./report-logic";
 
 export function useEvidenceUploads(open: boolean) {
 	const [photos, setPhotos] = React.useState<StagedPhoto[]>([]);
@@ -74,6 +78,41 @@ export function EvidenceField({
 				</p>
 			) : null}
 		</>
+	);
+}
+
+export function CategoryField({
+	options,
+	value,
+	onChange,
+	disabled,
+	error,
+}: {
+	options: CategoryOption[];
+	value: string;
+	onChange: (next: string) => void;
+	disabled: boolean;
+	error?: string;
+}) {
+	const t = useTranslations("report");
+	return (
+		<Select
+			label={t("category")}
+			size="lg"
+			isRequired
+			value={value}
+			onChange={(e) => onChange(e.target.value)}
+			disabled={disabled}
+			isInvalid={error !== undefined}
+			errorMessage={error}
+		>
+			<option value="">{t("categoryPlaceholder")}</option>
+			{options.map((c) => (
+				<option key={c.value} value={String(c.value)}>
+					{c.label}
+				</option>
+			))}
+		</Select>
 	);
 }
 

@@ -486,7 +486,6 @@
 		"orderNoLine": "訂單編號：{orderNo}",
 		"detailTitle": "檢舉詳情",
 		"backToList": "返回我的檢舉",
-		"resolutionNote": "平台說明",
 		"yourReport": "你的檢舉",
 		"evidenceCount": "已附 {count} 張佐證",
 		"supplementsHeading": "補充說明（{count}/{max}）",

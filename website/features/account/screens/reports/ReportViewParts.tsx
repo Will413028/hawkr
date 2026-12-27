@@ -1,8 +1,14 @@
 "use client";
 
 import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
+import {
+	type ReportTarget,
+	ReportTargetKind,
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { moderationReportTargetKind } from "@hawkr/ui-text/keys";
 import { Chip } from "@/components/ui";
 import { formatTaipeiDateTime } from "@/lib/date/taipei";
+import { optionalText, useUiText } from "@/lib/i18n/ui-text";
 import { useStoreCardViews } from "@/lib/seller/useStoreCardViews";
 
 export function formatReportTime(time: Timestamp | undefined): string {
@@ -40,4 +46,27 @@ export function useStoreNames(storeIds: readonly string[]) {
 		name: views.get(storeId)?.name,
 		settled,
 	});
+}
+
+export function reportedStoreIds(
+	targets: readonly (ReportTarget | undefined)[],
+): string[] {
+	return targets.flatMap((target) =>
+		target?.kind === ReportTargetKind.STORE ? [target.id] : [],
+	);
+}
+
+export function ReportTargetName({
+	target,
+	storeName,
+}: {
+	target: ReportTarget | undefined;
+	storeName: (storeId: string) => StoreNameState;
+}) {
+	const ut = useUiText();
+	if (!target) return null;
+	if (target.kind === ReportTargetKind.STORE) {
+		return <StoreName {...storeName(target.id)} />;
+	}
+	return optionalText(ut, moderationReportTargetKind(target.kind)) ?? null;
 }

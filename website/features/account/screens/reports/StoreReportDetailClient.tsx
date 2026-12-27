@@ -1,6 +1,7 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
+import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { commonPolicyCategory } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -9,10 +10,7 @@ import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import Button from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { useMyReport } from "@/features/report/hooks";
-import {
-	ownEvidenceCount,
-	storeReportOutcomeMessage,
-} from "@/features/report/report-logic";
+import { reportOutcomeMessage } from "@/features/report/report-logic";
 import SupplementDialog from "@/features/report/SupplementDialog";
 import {
 	optionalText,
@@ -22,7 +20,8 @@ import {
 import {
 	formatReportTime,
 	ReportOutcomeChip,
-	StoreName,
+	ReportTargetName,
+	reportedStoreIds,
 	useStoreNames,
 } from "./ReportViewParts";
 
@@ -38,9 +37,7 @@ export default function StoreReportDetailClient({
 		useMyReport(reportId);
 	const [supplementOpen, setSupplementOpen] = React.useState(false);
 	const [staleMessage, setStaleMessage] = React.useState<string>();
-	const storeName = useStoreNames(
-		detail?.report ? [detail.report.storeId] : [],
-	);
+	const storeName = useStoreNames(reportedStoreIds([detail?.report?.target]));
 
 	const backLink = (
 		<Link
@@ -80,15 +77,15 @@ export default function StoreReportDetailClient({
 	}
 
 	const r = detail.report;
-	const outcome = optionalText(ut, storeReportOutcomeMessage(r));
+	const outcome = optionalText(ut, reportOutcomeMessage(r));
 	const category = optionalText(ut, commonPolicyCategory(r.category));
-	const own = ownEvidenceCount(detail);
+	const [first, ...supplements] = detail.submissions;
 	return (
 		<SellerPageShell title={title} actions={backLink}>
 			<Card className="flex flex-col gap-3 p-5">
 				<div className="flex items-start justify-between gap-2">
 					<strong className="text-lg text-hk-heading">
-						<StoreName {...storeName(r.storeId)} />
+						<ReportTargetName target={r.target} storeName={storeName} />
 					</strong>
 					{outcome ? <ReportOutcomeChip text={outcome} /> : null}
 				</div>
@@ -97,62 +94,68 @@ export default function StoreReportDetailClient({
 						{t("reasonLine", { category })}
 					</p>
 				) : null}
-				{r.orderNo ? (
+				{first?.orderNo ? (
 					<p className="m-0 text-sm text-hk-body">
-						{t("orderNoLine", { orderNo: r.orderNo })}
+						{t("orderNoLine", { orderNo: first.orderNo })}
 					</p>
-				) : null}
-				{r.resolutionNote ? (
-					<section className="flex flex-col gap-1">
-						<h2 className="m-0 text-base font-semibold">
-							{t("resolutionNote")}
-						</h2>
-						<p
-							data-testid="store-report-resolution-note"
-							className="m-0 whitespace-pre-wrap text-sm text-hk-body"
-						>
-							{r.resolutionNote}
-						</p>
-					</section>
 				) : null}
 				<section className="flex flex-col gap-1">
 					<h2 className="m-0 text-base font-semibold">{t("yourReport")}</h2>
 					<p className="m-0 text-xs text-hk-muted">
-						{formatReportTime(r.createTime)}
+						{formatReportTime(first?.createTime)}
 					</p>
-					{r.description ? (
+					{first?.description ? (
 						<p className="m-0 whitespace-pre-wrap text-sm text-hk-body">
-							{r.description}
+							{first.description}
 						</p>
 					) : null}
-					{own > 0 ? (
+					{first && first.evidenceCount > 0 ? (
 						<p className="m-0 text-xs text-hk-muted">
-							{t("evidenceCount", { count: own })}
+							{t("evidenceCount", { count: first.evidenceCount })}
 						</p>
 					) : null}
 				</section>
 				<section className="flex flex-col gap-2">
 					<h2 className="m-0 text-base font-semibold">
 						{t("supplementsHeading", {
-							count: detail.supplements.length,
+							count: supplements.length,
 							max: detail.supplementMax,
 						})}
 					</h2>
-					{detail.supplements.map((s) => (
-						<div key={s.id} className="flex flex-col gap-1">
-							<p className="m-0 text-xs text-hk-muted">
-								{formatReportTime(s.createTime)}
-							</p>
-							<p className="m-0 whitespace-pre-wrap text-sm text-hk-body">
-								{s.description}
-							</p>
-							{s.evidencePositions.length > 0 ? (
+					{supplements.map((s) => {
+						const supplementCategory = optionalText(
+							ut,
+							commonPolicyCategory(s.category),
+						);
+						return (
+							<div
+								key={`${s.createTime?.seconds}.${s.createTime?.nanos}`}
+								className="flex flex-col gap-1"
+							>
 								<p className="m-0 text-xs text-hk-muted">
-									{t("evidenceCount", { count: s.evidencePositions.length })}
+									{formatReportTime(s.createTime)}
 								</p>
-							) : null}
-						</div>
-					))}
+								{supplementCategory ? (
+									<p className="m-0 text-sm text-hk-body">
+										{t("reasonLine", { category: supplementCategory })}
+									</p>
+								) : null}
+								{s.orderNo ? (
+									<p className="m-0 text-sm text-hk-body">
+										{t("orderNoLine", { orderNo: s.orderNo })}
+									</p>
+								) : null}
+								<p className="m-0 whitespace-pre-wrap text-sm text-hk-body">
+									{s.description}
+								</p>
+								{s.evidenceCount > 0 ? (
+									<p className="m-0 text-xs text-hk-muted">
+										{t("evidenceCount", { count: s.evidenceCount })}
+									</p>
+								) : null}
+							</div>
+						);
+					})}
 				</section>
 				{staleMessage ? (
 					<p className="m-0 text-sm font-semibold text-danger-700" role="alert">
@@ -169,6 +172,8 @@ export default function StoreReportDetailClient({
 				open={supplementOpen}
 				onClose={() => setSupplementOpen(false)}
 				reportId={reportId}
+				targetKind={r.target?.kind ?? ReportTargetKind.UNSPECIFIED}
+				defaultCategory={r.category}
 				onAdded={(latest) => {
 					setStaleMessage(undefined);
 					adopt(latest);

@@ -1,21 +1,18 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
-import type { MyReportItem } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
-	commonPolicyCategory,
-	moderationReportTargetKind,
-} from "@hawkr/ui-text/keys";
+	type MyReportItem,
+	ReportTargetKind,
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { commonPolicyCategory } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import Link from "@/components/shared/Link";
 import { ScEmpty, ScEmptyTitle } from "@/components/shared/ScPrimitives";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import Button from "@/components/ui/Button";
 import { useMyReports } from "@/features/report/hooks";
-import {
-	communityReportOutcomeMessage,
-	storeReportOutcomeMessage,
-} from "@/features/report/report-logic";
+import { reportOutcomeMessage } from "@/features/report/report-logic";
 import {
 	optionalText,
 	useDefaultErrorText,
@@ -24,7 +21,8 @@ import {
 import {
 	formatReportTime,
 	ReportOutcomeChip,
-	StoreName,
+	ReportTargetName,
+	reportedStoreIds,
 	type StoreNameState,
 	useStoreNames,
 } from "./ReportViewParts";
@@ -38,30 +36,16 @@ function ReportCard({
 }) {
 	const t = useTranslations("report");
 	const ut = useUiText();
-	const store = item.subject.case === "store" ? item.subject.value : undefined;
-	const community =
-		item.subject.case === "community" ? item.subject.value : undefined;
-	if (!store && !community) return null;
-	const outcome = store
-		? optionalText(ut, storeReportOutcomeMessage(store))
-		: community
-			? optionalText(ut, communityReportOutcomeMessage(community))
-			: undefined;
+	const outcome = optionalText(ut, reportOutcomeMessage(item));
+	const hasDetail =
+		item.target?.kind === ReportTargetKind.PRODUCT ||
+		item.target?.kind === ReportTargetKind.STORE;
 	const category = optionalText(ut, commonPolicyCategory(item.category));
 	const body = (
 		<div className="flex flex-col gap-1.5 rounded-hkui-lg border border-divider bg-content1 p-4">
 			<div className="flex items-start justify-between gap-2">
 				<strong className="text-base text-hk-heading">
-					{store ? (
-						<StoreName {...storeName(store.storeId)} />
-					) : (
-						optionalText(
-							ut,
-							community?.target
-								? moderationReportTargetKind(community.target.kind)
-								: undefined,
-						)
-					)}
+					<ReportTargetName target={item.target} storeName={storeName} />
 				</strong>
 				{outcome ? <ReportOutcomeChip text={outcome} /> : null}
 			</div>
@@ -80,7 +64,7 @@ function ReportCard({
 			</p>
 		</div>
 	);
-	if (!store) return body;
+	if (!hasDetail) return body;
 	return (
 		<Link
 			href={`/account/reports/${encodeURIComponent(item.id)}`}
@@ -96,13 +80,8 @@ export default function MyReportsClient() {
 	const defaults = useDefaultErrorText();
 	const { reports, loading, error, hasMore, loadingMore, loadMore, refetch } =
 		useMyReports();
-	const visible = reports.filter(
-		(r) => r.subject.case === "community" || r.subject.case === "store",
-	);
 	const storeName = useStoreNames(
-		visible.flatMap((r) =>
-			r.subject.case === "store" ? [r.subject.value.storeId] : [],
-		),
+		reportedStoreIds(reports.map((r) => r.target)),
 	);
 	const nextPageFailed = error != null && reports.length > 0;
 
@@ -119,15 +98,15 @@ export default function MyReportsClient() {
 				</div>
 			) : loading ? (
 				<p className="text-sm text-foreground-soft">{t("loading")}</p>
-			) : visible.length === 0 && !hasMore && !nextPageFailed ? (
+			) : reports.length === 0 && !hasMore && !nextPageFailed ? (
 				<ScEmpty>
 					<ScEmptyTitle>{t("myReportsEmpty")}</ScEmptyTitle>
 				</ScEmpty>
 			) : (
 				<>
 					<ul className="m-0 flex list-none flex-col gap-3 p-0">
-						{visible.map((item) => (
-							<li key={`${item.subject.case}:${item.id}`}>
+						{reports.map((item) => (
+							<li key={item.id}>
 								<ReportCard item={item} storeName={storeName} />
 							</li>
 						))}

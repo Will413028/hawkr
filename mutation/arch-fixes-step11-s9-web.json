@@ -1,0 +1,58 @@
+{
+  "mutants": [
+    {
+      "id": "web-product-reported-as-store",
+      "stack": "website",
+      "file": "website/features/report/ReportDialog.tsx",
+      "old": "? ReportTargetKind.PRODUCT\n\t\t: ReportTargetKind.STORE;",
+      "new": "? ReportTargetKind.STORE\n\t\t: ReportTargetKind.STORE;",
+      "test": "features/report/report-ui.unit.test.ts reports a product as a PRODUCT target and shows the received text when supplemented",
+      "why": "商品檢舉送成 STORE"
+    },
+    {
+      "id": "web-resend-renews-request-id",
+      "stack": "website",
+      "file": "website/features/report/ReportDialog.tsx",
+      "old": "requestId: requestIdFor(input) });",
+      "new": "requestId: requestIdFor([input, Math.random()]) });",
+      "test": "features/report/report-ui.unit.test.ts reuses the request_id on resend, renews it on a change, and shows the rate limit sentence",
+      "why": "重送換了 request_id"
+    },
+    {
+      "id": "web-changed-content-keeps-request-id",
+      "stack": "website",
+      "file": "website/lib/hooks/useAttemptRequestId.ts",
+      "old": "const key = JSON.stringify(content);",
+      "new": "const key = \"\";",
+      "test": "features/report/report-ui.unit.test.ts reuses the request_id on resend, renews it on a change, and shows the rate limit sentence",
+      "why": "改了內容仍沿用 request_id，伺服器會拒絕"
+    },
+    {
+      "id": "web-supplement-without-category",
+      "stack": "website",
+      "file": "website/features/report/SupplementDialog.tsx",
+      "old": "category: selected.value,",
+      "new": "category: 0 as PolicyCategory,",
+      "test": "features/report/my-reports.unit.test.ts submits a supplement, shows the received text and refreshes the detail",
+      "why": "補充沒帶類別"
+    },
+    {
+      "id": "web-supplement-category-not-defaulted",
+      "stack": "website",
+      "file": "website/features/report/SupplementDialog.tsx",
+      "old": "setCategory(String(defaultCategory));",
+      "new": "setCategory(\"\");",
+      "test": "features/report/my-reports.unit.test.ts defaults to the report's category and offers only those of the target",
+      "why": "補充的類別沒預設帶原檢舉的類別"
+    },
+    {
+      "id": "web-detail-drops-supplements",
+      "stack": "website",
+      "file": "website/features/account/screens/reports/StoreReportDetailClient.tsx",
+      "old": "{supplements.map((s) => {",
+      "new": "{supplements.slice(0, 1).map((s) => {",
+      "test": "features/report/my-reports.unit.test.ts lists every submission with its own category, order number and time",
+      "why": "詳情沒列出每次送出"
+    }
+  ]
+}

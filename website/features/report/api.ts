@@ -4,27 +4,21 @@ import {
 	ModerationAppService,
 	ReportTargetKind,
 } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
-import { SellerReportAppService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
 import { authedTransport } from "@/lib/connect/transport";
 
-export interface CreateReportInput {
-	storeId: string;
+export interface SubmitReportInput {
+	target: { kind: ReportTargetKind; id: string };
 	category: PolicyCategory;
 	description: string;
-	productId?: string;
+	requestId: string;
 	orderNo?: string;
-	evidenceStagedTokens: string[];
+	evidenceStagedTokens?: string[];
 }
 
-export function createReport(input: CreateReportInput) {
-	return createClient(SellerReportAppService, authedTransport()).createReport({
-		storeId: input.storeId,
-		category: input.category,
-		description: input.description,
-		productId: input.productId ?? "",
-		orderNo: input.orderNo ?? "",
-		evidenceStagedTokens: input.evidenceStagedTokens,
-	});
+export function submitReport(input: SubmitReportInput) {
+	return createClient(ModerationAppService, authedTransport()).submitReport(
+		input,
+	);
 }
 
 export function listMyReports(pageToken: string) {
@@ -34,18 +28,20 @@ export function listMyReports(pageToken: string) {
 }
 
 export function getMyReport(reportId: string) {
-	return createClient(SellerReportAppService, authedTransport()).getMyReport({
+	return createClient(ModerationAppService, authedTransport()).getMyReport({
 		reportId,
 	});
 }
 
 export function addReportSupplement(input: {
 	reportId: string;
+	category: PolicyCategory;
 	description: string;
 	evidenceStagedTokens: string[];
+	requestId: string;
 }) {
 	return createClient(
-		SellerReportAppService,
+		ModerationAppService,
 		authedTransport(),
 	).addReportSupplement(input);
 }
@@ -66,7 +62,7 @@ export function submitCommunityReport(input: {
 	description: string;
 	requestId: string;
 }) {
-	return createClient(ModerationAppService, authedTransport()).submitReport({
+	return submitReport({
 		target: { kind: TARGET_KIND[input.target.kind], id: input.target.id },
 		category: input.category,
 		description: input.description,

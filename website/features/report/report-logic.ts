@@ -1,20 +1,15 @@
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import type { CommunityReport } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
-import type {
-	CreateReportResponse,
-	GetMyReportResponse,
-	StoreReport,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
+import {
+	type MyReportItem,
+	ReportTargetKind,
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { ContentKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { goTrimmedRuneCount } from "@hawkr/api/text/server-text";
-import { SELLER_CREATE_REPORT_REQUEST_CATEGORY } from "@hawkr/ui-text/accepted";
 import type { UiMessage } from "@hawkr/ui-text/format";
 import {
 	commonPolicyCategory,
-	moderationCommunityReportOutcomeUnset,
+	moderationMyReportItemOutcomeUnset,
 	moderationReportOutcome,
-	sellerReportOutcome,
-	sellerStoreReportOutcomeUnset,
 } from "@hawkr/ui-text/keys";
 import { reporterSelectableFor } from "@hawkr/ui-text/policy-applicability";
 import { optionalText, type UiText } from "@/lib/i18n/ui-text";
@@ -23,22 +18,45 @@ export const DESCRIPTION_MAX = 2000;
 export const ORDER_NO_MAX = 64;
 export const EVIDENCE_MAX = 5;
 
-const SELECTABLE: ReadonlySet<PolicyCategory> = new Set(
-	SELLER_CREATE_REPORT_REQUEST_CATEGORY,
-);
+const TARGET_CONTENT_KIND: Partial<Record<ReportTargetKind, ContentKind>> = {
+	[ReportTargetKind.POST]: ContentKind.POST,
+	[ReportTargetKind.COMMENT]: ContentKind.COMMENT,
+	[ReportTargetKind.FORUM_ENTRY]: ContentKind.FORUM_ENTRY,
+	[ReportTargetKind.BUYER]: ContentKind.BUYER,
+	[ReportTargetKind.REVIEW]: ContentKind.REVIEW,
+	[ReportTargetKind.CHAT_MESSAGE]: ContentKind.CHAT_MESSAGE,
+	[ReportTargetKind.REVIEW_REPLY]: ContentKind.REVIEW_REPLY,
+	[ReportTargetKind.PRODUCT]: ContentKind.PRODUCT,
+	[ReportTargetKind.STORE]: ContentKind.STORE,
+};
+
+function categoriesFor(kind: ReportTargetKind): readonly PolicyCategory[] {
+	const contentKind = TARGET_CONTENT_KIND[kind];
+	return contentKind === undefined ? [] : reporterSelectableFor(contentKind);
+}
 
 export interface CategoryOption {
 	value: PolicyCategory;
 	label: string;
 }
 
-export function reportCategoryOptions(ut: UiText): CategoryOption[] {
+function categoryOptions(
+	ut: UiText,
+	categories: readonly PolicyCategory[],
+): CategoryOption[] {
 	const options: CategoryOption[] = [];
-	for (const value of SELLER_CREATE_REPORT_REQUEST_CATEGORY) {
+	for (const value of categories) {
 		const label = optionalText(ut, commonPolicyCategory(value));
 		if (label !== undefined) options.push({ value, label });
 	}
 	return options;
+}
+
+export function reportCategoryOptions(
+	ut: UiText,
+	kind: ReportTargetKind,
+): CategoryOption[] {
+	return categoryOptions(ut, categoriesFor(kind));
 }
 
 export type ReportFormError =
@@ -48,6 +66,7 @@ export type ReportFormError =
 	| "orderNoTooLong";
 
 export interface ReportDraft {
+	targetKind: ReportTargetKind;
 	category: PolicyCategory | undefined;
 	description: string;
 	orderNo: string;
@@ -57,7 +76,10 @@ export function validateReportDraft(
 	draft: ReportDraft,
 ): Partial<Record<"category" | "description" | "orderNo", ReportFormError>> {
 	const errors: ReturnType<typeof validateReportDraft> = {};
-	if (draft.category === undefined || !SELECTABLE.has(draft.category)) {
+	if (
+		draft.category === undefined ||
+		!categoriesFor(draft.targetKind).includes(draft.category)
+	) {
 		errors.category = "categoryRequired";
 	}
 	const length = goTrimmedRuneCount(draft.description);
@@ -69,39 +91,12 @@ export function validateReportDraft(
 	return errors;
 }
 
-export function reportSuccessText(
-	response: Pick<CreateReportResponse, "supplemented" | "notice">,
-	received: string,
-): string {
-	if (response.supplemented && response.notice?.message) {
-		return response.notice.message;
-	}
-	return received;
-}
-
-export function storeReportOutcomeMessage(
-	report: Pick<StoreReport, "outcome">,
+export function reportOutcomeMessage(
+	report: Pick<MyReportItem, "outcome">,
 ): UiMessage | undefined {
 	return report.outcome === undefined
-		? sellerStoreReportOutcomeUnset()
-		: sellerReportOutcome(report.outcome);
-}
-
-export function communityReportOutcomeMessage(
-	report: Pick<CommunityReport, "outcome">,
-): UiMessage | undefined {
-	return report.outcome === undefined
-		? moderationCommunityReportOutcomeUnset()
+		? moderationMyReportItemOutcomeUnset()
 		: moderationReportOutcome(report.outcome);
-}
-
-export function ownEvidenceCount(
-	detail: Pick<GetMyReportResponse, "supplements" | "evidence">,
-): number {
-	const inSupplements = new Set(
-		detail.supplements.flatMap((s) => s.evidencePositions),
-	);
-	return detail.evidence.filter((e) => !inSupplements.has(e.position)).length;
 }
 
 export type SupplementFormError = "descriptionRequired" | "descriptionTooLong";
@@ -126,12 +121,10 @@ export function communityReportCategoryOptions(
 	ut: UiText,
 	kind: CommunityReportKind,
 ): CategoryOption[] {
-	const options: CategoryOption[] = [];
-	for (const value of reporterSelectableFor(COMMUNITY_CONTENT_KIND[kind])) {
-		const label = optionalText(ut, commonPolicyCategory(value));
-		if (label !== undefined) options.push({ value, label });
-	}
-	return options;
+	return categoryOptions(
+		ut,
+		reporterSelectableFor(COMMUNITY_CONTENT_KIND[kind]),
+	);
 }
 
 export function communityDescriptionRequired(

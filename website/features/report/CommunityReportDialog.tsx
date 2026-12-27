@@ -8,7 +8,7 @@ import * as React from "react";
 import { Select, Textarea } from "@/components/ui";
 import Button from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
-import { newRequestId } from "@/lib/chat/request-id";
+import { useAttemptRequestId } from "@/lib/hooks/useAttemptRequestId";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
@@ -50,10 +50,7 @@ export default function CommunityReportDialog({
 	const [busy, setBusy] = React.useState(false);
 	const [showErrors, setShowErrors] = React.useState(false);
 	const [outcome, setOutcome] = React.useState<Outcome>({ kind: "idle" });
-	const attempt = React.useRef<{
-		key: string;
-		requestId: string;
-	} | null>(null);
+	const { requestIdFor, reset: resetRequestId } = useAttemptRequestId();
 
 	React.useEffect(() => {
 		if (!open) return;
@@ -61,8 +58,8 @@ export default function CommunityReportDialog({
 		setDescription("");
 		setShowErrors(false);
 		setOutcome({ kind: "idle" });
-		attempt.current = null;
-	}, [open]);
+		resetRequestId();
+	}, [open, resetRequestId]);
 
 	const selected = categories.find((c) => String(c.value) === category);
 	const errors = validateCommunityReport({
@@ -80,10 +77,6 @@ export default function CommunityReportDialog({
 		setShowErrors(true);
 		if (Object.keys(errors).length > 0 || !selected) return;
 		const text = trimGoSpace(description);
-		const key = `${selected.value}\u0000${text}`;
-		if (attempt.current?.key !== key) {
-			attempt.current = { key, requestId: newRequestId() };
-		}
 		setBusy(true);
 		setOutcome({ kind: "idle" });
 		try {
@@ -91,7 +84,7 @@ export default function CommunityReportDialog({
 				target,
 				category: selected.value,
 				description: text,
-				requestId: attempt.current.requestId,
+				requestId: requestIdFor([selected.value, text]),
 			});
 			void queryClient.invalidateQueries({
 				queryKey: queryKeys.buyer.myReports(identity),

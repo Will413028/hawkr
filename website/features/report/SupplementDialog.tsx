@@ -3,15 +3,19 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { errorText } from "@hawkr/api/connect/errors";
 import { fieldMessage } from "@hawkr/api/connect/submit";
+import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
+import type { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { trimGoSpace } from "@hawkr/api/text/server-text";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import Button from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
-import { useDefaultErrorText } from "@/lib/i18n/ui-text";
+import { useAttemptRequestId } from "@/lib/hooks/useAttemptRequestId";
+import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 import { addReportSupplement } from "./api";
-import type { StoreReportDetail } from "./hooks";
+import type { MyReportDetail } from "./hooks";
 import {
+	CategoryField,
 	DescriptionField,
 	EvidenceField,
 	submitFailureView,
@@ -19,6 +23,7 @@ import {
 } from "./ReportFormParts";
 import {
 	DESCRIPTION_MAX,
+	reportCategoryOptions,
 	type SupplementFormError,
 	validateSupplementDescription,
 } from "./report-logic";
@@ -27,13 +32,19 @@ export interface SupplementDialogProps {
 	open: boolean;
 	onClose: () => void;
 	reportId: string;
+	targetKind: ReportTargetKind;
+	defaultCategory: PolicyCategory;
 
-	onAdded: (latest: StoreReportDetail) => void;
+	onAdded: (latest: MyReportDetail) => void;
 
 	onStale: (message: string) => void;
 }
 
-const RENDERED_FIELDS = new Set(["description", "evidence_staged_tokens"]);
+const RENDERED_FIELDS = new Set([
+	"category",
+	"description",
+	"evidence_staged_tokens",
+]);
 
 type Outcome =
 	| { kind: "idle" }
@@ -44,12 +55,21 @@ export default function SupplementDialog({
 	open,
 	onClose,
 	reportId,
+	targetKind,
+	defaultCategory,
 	onAdded,
 	onStale,
 }: SupplementDialogProps) {
 	const t = useTranslations("report");
 	const defaults = useDefaultErrorText();
+	const ut = useUiText();
 	const evidence = useEvidenceUploads(open);
+	const categories = React.useMemo(
+		() => reportCategoryOptions(ut, targetKind),
+		[ut, targetKind],
+	);
+	const { requestIdFor, reset: resetRequestId } = useAttemptRequestId();
+	const [category, setCategory] = React.useState("");
 	const [description, setDescription] = React.useState("");
 	const [busy, setBusy] = React.useState(false);
 	const [showErrors, setShowErrors] = React.useState(false);
@@ -60,11 +80,13 @@ export default function SupplementDialog({
 
 	React.useEffect(() => {
 		if (!open) return;
+		setCategory(String(defaultCategory));
 		setDescription("");
 		setShowErrors(false);
 		setOutcome({ kind: "idle" });
 		setServerFields({});
-	}, [open]);
+		resetRequestId();
+	}, [open, defaultCategory, resetRequestId]);
 
 	const draftError: SupplementFormError | undefined =
 		validateSupplementDescription(description);
@@ -77,6 +99,19 @@ export default function SupplementDialog({
 		: undefined;
 	const fieldError = localError ?? fieldMessage(serverFields, "description");
 
+	const selected = categories.find((c) => String(c.value) === category);
+	const categoryError =
+		showErrors && !selected
+			? t("errorCategoryRequired")
+			: fieldMessage(serverFields, "category");
+	const clearServerField = (key: string) =>
+		setServerFields((prev) => {
+			if (!(key in prev)) return prev;
+			const next = { ...prev };
+			delete next[key];
+			return next;
+		});
+
 	const close = () => {
 		if (busy || evidence.uploading) return;
 		onClose();
@@ -86,14 +121,20 @@ export default function SupplementDialog({
 		if (busy) return;
 		setShowErrors(true);
 		if (draftError !== undefined || evidence.uploading) return;
+		if (!selected) return;
 		setBusy(true);
 		setServerFields({});
 		setOutcome({ kind: "idle" });
 		try {
-			const response = await addReportSupplement({
+			const input = {
 				reportId,
+				category: selected.value,
 				description: trimGoSpace(description),
 				evidenceStagedTokens: evidence.tokens,
+			};
+			const response = await addReportSupplement({
+				...input,
+				requestId: requestIdFor(input),
 			});
 			onAdded(response);
 			setOutcome({ kind: "done" });
@@ -151,15 +192,21 @@ export default function SupplementDialog({
 				</p>
 			) : (
 				<div className="grid gap-4">
+					<CategoryField
+						options={categories}
+						value={category}
+						onChange={(next) => {
+							setCategory(next);
+							clearServerField("category");
+						}}
+						disabled={busy}
+						error={categoryError}
+					/>
 					<DescriptionField
 						value={description}
 						onChange={(next) => {
 							setDescription(next);
-							setServerFields((prev) => {
-								if (!("description" in prev)) return prev;
-								const { description: _drop, ...rest } = prev;
-								return rest;
-							});
+							clearServerField("description");
 						}}
 						placeholder={t("supplementPlaceholder")}
 						disabled={busy}

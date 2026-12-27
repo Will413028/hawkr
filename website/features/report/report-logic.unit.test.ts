@@ -1,49 +1,46 @@
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { SELLER_CREATE_REPORT_REQUEST_CATEGORY } from "@hawkr/ui-text/accepted";
+import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { ContentKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { reporterSelectableFor } from "@hawkr/ui-text/policy-applicability";
 import { describe, expect, it } from "vitest";
 import { uiTextFor } from "@/lib/i18n/ui-text";
 import {
 	DESCRIPTION_MAX,
 	reportCategoryOptions,
-	reportSuccessText,
 	validateReportDraft,
 } from "./report-logic";
 
-const COMMUNITY_ONLY = [
-	PolicyCategory.SPAM,
-	PolicyCategory.HARASSMENT,
-	PolicyCategory.HATE,
-	PolicyCategory.SEXUAL_CONTENT,
-];
-
 describe("reportCategoryOptions", () => {
-	const options = reportCategoryOptions(uiTextFor("zh-TW"));
-	const values = options.map((o) => o.value);
+	const values = (kind: ReportTargetKind) =>
+		reportCategoryOptions(uiTextFor("zh-TW"), kind).map((o) => o.value);
 
-	it("is the 12 values of CreateReportRequest.category, in contract order", () => {
-		expect(values).toEqual([...SELLER_CREATE_REPORT_REQUEST_CATEGORY]);
-		expect(values).toHaveLength(12);
-	});
-
-	it("excludes the 4 community categories, PLATFORM_ABUSE and UNSPECIFIED", () => {
-		for (const c of [
-			...COMMUNITY_ONLY,
-			PolicyCategory.PLATFORM_ABUSE,
-			PolicyCategory.UNSPECIFIED,
-		]) {
-			expect(values).not.toContain(c);
-		}
+	it("is the server's reporter-selectable set of the target's content kind", () => {
+		expect(values(ReportTargetKind.PRODUCT)).toEqual(
+			reporterSelectableFor(ContentKind.PRODUCT),
+		);
+		expect(values(ReportTargetKind.STORE)).toEqual(
+			reporterSelectableFor(ContentKind.STORE),
+		);
+		expect(values(ReportTargetKind.UNSPECIFIED)).toEqual([]);
 	});
 
 	it("gives every option a catalog label", () => {
-		for (const o of options) expect(o.label).not.toContain("PolicyCategory");
+		for (const o of reportCategoryOptions(
+			uiTextFor("zh-TW"),
+			ReportTargetKind.STORE,
+		)) {
+			expect(o.label).not.toContain("PolicyCategory");
+		}
 	});
 });
 
 describe("validateReportDraft", () => {
+	const targetKind = ReportTargetKind.PRODUCT;
+
 	it("requires a selectable category and a non-blank description", () => {
 		expect(
 			validateReportDraft({
+				targetKind,
 				category: undefined,
 				description: "  ",
 				orderNo: "",
@@ -52,20 +49,21 @@ describe("validateReportDraft", () => {
 			category: "categoryRequired",
 			description: "descriptionRequired",
 		});
-		expect(
-			validateReportDraft({
-				category: PolicyCategory.PLATFORM_ABUSE,
-				description: "x",
-				orderNo: "",
-			}).category,
-		).toBe("categoryRequired");
 	});
 
-	it("rejects every community category as a store-report category", () => {
-		for (const category of COMMUNITY_ONLY) {
+	it("rejects categories that do not apply to the reported target", () => {
+		for (const category of [
+			PolicyCategory.PRIVACY,
+			PolicyCategory.SPAM,
+			PolicyCategory.PLATFORM_ABUSE,
+		]) {
 			expect(
-				validateReportDraft({ category, description: "x", orderNo: "" })
-					.category,
+				validateReportDraft({
+					targetKind,
+					category,
+					description: "x",
+					orderNo: "",
+				}).category,
 			).toBe("categoryRequired");
 		}
 	});
@@ -74,6 +72,7 @@ describe("validateReportDraft", () => {
 		const ok = "\u{1F600}".repeat(DESCRIPTION_MAX);
 		expect(
 			validateReportDraft({
+				targetKind,
 				category: PolicyCategory.FRAUD,
 				description: ok,
 				orderNo: "",
@@ -81,26 +80,11 @@ describe("validateReportDraft", () => {
 		).toEqual({});
 		expect(
 			validateReportDraft({
+				targetKind,
 				category: PolicyCategory.FRAUD,
 				description: `${ok}x`,
 				orderNo: "",
 			}).description,
 		).toBe("descriptionTooLong");
-	});
-});
-
-describe("reportSuccessText", () => {
-	it("shows the server notice when supplemented", () => {
-		expect(
-			reportSuccessText(
-				{ supplemented: true, notice: { message: "server sentence" } as never },
-				"received",
-			),
-		).toBe("server sentence");
-	});
-	it("falls back to the received text otherwise", () => {
-		expect(
-			reportSuccessText({ supplemented: false, notice: undefined }, "received"),
-		).toBe("received");
 	});
 });

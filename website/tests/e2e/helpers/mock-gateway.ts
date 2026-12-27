@@ -135,13 +135,12 @@ export const LIST_MY_MEASURES_URL = sellerMethod("ListMyMeasures");
 export const LIST_MY_INQUIRIES_URL = sellerMethod("ListMyInquiries");
 export const LIST_MY_REPORTS_URL =
 	/\/api\/connect\/hawkr\.moderation\.v1alpha1\.ModerationAppService\/ListMyReports(?:\?|$)/;
-export const GET_MY_REPORT_URL =
-	/\/api\/connect\/hawkr\.seller\.v1alpha1\.SellerReportAppService\/GetMyReport(?:\?|$)/;
 function moderationMethod(method: string): RegExp {
 	return new RegExp(
 		`/api/connect/hawkr\\.moderation\\.v1alpha1\\.ModerationAppService/${method}(?:\\?|$)`,
 	);
 }
+export const GET_MY_REPORT_URL = moderationMethod("GetMyReport");
 export const LIST_MY_ENFORCEMENTS_URL = moderationMethod("ListMyEnforcements");
 export const GET_MY_ENFORCEMENT_URL = moderationMethod("GetMyEnforcement");
 export const SUBMIT_ENFORCEMENT_APPEAL_URL = moderationMethod(
@@ -1540,13 +1539,18 @@ export async function setupGatewayMocks(
 		void fulfillConnect(route, {
 			report: {
 				id: "route-report-1",
-				storeId: "route-store-1",
+				target: { kind: "REPORT_TARGET_KIND_STORE", id: "route-store-1" },
 				category: "POLICY_CATEGORY_FRAUD",
 				description: "路由測試檢舉內容",
 				createTime: "2026-01-01T00:00:00Z",
 			},
-			supplements: [],
-			evidence: [],
+			submissions: [
+				{
+					category: "POLICY_CATEGORY_FRAUD",
+					description: "路由測試檢舉內容",
+					createTime: "2026-01-01T00:00:00Z",
+				},
+			],
 			canSupplement: true,
 			supplementMax: 10,
 		});
