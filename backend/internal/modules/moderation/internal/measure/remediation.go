@@ -69,21 +69,27 @@ func (s *Service) DecideRemediation(ctx context.Context, in sanction.DecideRemed
 		if !current.CanDecideRemediation() {
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureNoPendingRemediation())
 		}
-		decided, err := q.DecideRequest(ctx, store.DecideRequestParams{
-			ID: current.PendingRemediation().ID, State: string(in.Outcome), Reason: reason, AdminID: in.AdminID, Now: now,
-		})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureNoPendingRemediation())
-		}
-		if err != nil {
+		requestID := current.PendingRemediation().ID
+		var decided store.ModerationMeasureRequest
+		decide := func(ctx context.Context) error {
+			var err error
+			decided, err = q.DecideRequest(ctx, store.DecideRequestParams{
+				ID: requestID, State: string(in.Outcome), Reason: reason, AdminID: in.AdminID, Now: now,
+			})
+			if errors.Is(err, pgx.ErrNoRows) {
+				return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureNoPendingRemediation())
+			}
 			return err
 		}
 		var after store.ModerationMeasure
 		if in.Outcome == sanction.RequestAccepted {
-			if after, err = s.endNow(ctx, q, locked, row, current.StatementToSeller, in.AdminID, decided.ID, now); err != nil {
+			if after, err = s.endNow(ctx, q, locked, row, current.StatementToSeller, in.AdminID, requestID, now, decide); err != nil {
 				return err
 			}
 		} else {
+			if err := decide(ctx); err != nil {
+				return err
+			}
 			after, err = q.TouchMeasure(ctx, store.TouchMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Now: now})
 			if errors.Is(err, pgx.ErrNoRows) {
 				return errMeasureVersion()

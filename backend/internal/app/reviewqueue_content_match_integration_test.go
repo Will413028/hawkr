@@ -36,8 +36,6 @@ func TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows(t *testing.T)
 		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}}},
 	})
 	reviewQueueMust(t, err)
-	var storeName string
-	reviewQueueMust(t, d.Conn(ctx).QueryRow(ctx, "SELECT store_name FROM seller.stores WHERE store_id = $1", storeID).Scan(&storeName))
 	ids := []uuid.UUID{uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()}
 	contentIDs := []uuid.UUID{uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()}
 	statuses := []string{"OPEN", "OPEN", "CONFIRMED", "RELEASED", "VOIDED"}
@@ -83,7 +81,7 @@ VALUES ($1, $2, $3, $4, $5, 'POST', $6, $7, $8, 1, $9, $10, $9, $9, $11, $12, $1
 	for _, index := range []int{0, 1} {
 		item, ok := byID[ids[index].String()]
 		if !ok || item.MatchReviewID == nil || *item.MatchReviewID != ids[index] || item.StoreID == nil || *item.StoreID != storeID ||
-			item.StoreName != storeName || (index == 0 && (item.MeasureID == nil || *item.MeasureID != root.Measure.ID)) ||
+			item.StoreName != "" || (index == 0 && (item.MeasureID == nil || *item.MeasureID != root.Measure.ID)) ||
 			(index == 1 && (item.MeasureID != nil || item.Due.After(now))) {
 			t.Fatalf("content-match queue item %d = %+v", index, item)
 		}

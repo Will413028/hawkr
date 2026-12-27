@@ -494,7 +494,13 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 					}
 				}
 			} else {
-				measure, err := s.confirmMatchReview(ctx, q, lockedReview, source, in, statement, note, adminID, now)
+				closeContent := func(ctx context.Context) error {
+					return s.d.Content.CloseMatchReview(ctx, contentaction.ReviewClosing{
+						ReviewID: lockedReview.ID, StoreID: lockedReview.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Kind(lockedReview.ContentKind), ID: lockedReview.ContentID},
+						EvidenceRef: sanction.EvidenceRefOf(lockedReview.EvidenceOwnerKind, lockedReview.EvidenceSnapshotID),
+					})
+				}
+				measure, err := s.confirmMatchReview(ctx, q, lockedReview, source, in, statement, note, adminID, now, closeContent)
 				if err != nil {
 					return err
 				}
@@ -502,12 +508,6 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 				var measureID *uuid.UUID
 				if measure != nil {
 					measureID = &measure.ID
-				}
-				if err := s.d.Content.CloseMatchReview(ctx, contentaction.ReviewClosing{
-					ReviewID: lockedReview.ID, StoreID: lockedReview.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Kind(lockedReview.ContentKind), ID: lockedReview.ContentID},
-					EvidenceRef: sanction.EvidenceRefOf(lockedReview.EvidenceOwnerKind, lockedReview.EvidenceSnapshotID),
-				}); err != nil {
-					return err
 				}
 				updated, err := q.CloseMatchReview(ctx, store.CloseMatchReviewParams{ID: lockedReview.ID, MeasureID: measureID, Status: string(sanction.MatchReviewConfirmed), AdminID: &adminID, Now: &now})
 				if err != nil {
@@ -542,7 +542,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 	return result, err
 }
 
-func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, review store.ModerationMatchReview, source store.ModerationMeasure, in sanction.ResolveMatchReviewInput, statement, note *string, adminID int64, now time.Time) (*sanction.Measure, error) {
+func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, review store.ModerationMatchReview, source store.ModerationMeasure, in sanction.ResolveMatchReviewInput, statement, note *string, adminID int64, now time.Time, closeContent func(context.Context) error) (*sanction.Measure, error) {
 	if source.LeadFindingID == nil {
 		return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureTakedownNoPrimaryFinding())
 	}
@@ -593,6 +593,9 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 				return nil, err
 			}
 		}
+		if err := closeContent(ctx); err != nil {
+			return nil, err
+		}
 		measure := created.Measure
 		return &measure, nil
 	}
@@ -625,6 +628,9 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 			nextStatement = *statement
 		}
 		if _, err := s.d.ContentMatch.UpdateMeasureEndsAt(ctx, s.d.DB.Conn(ctx), target.ID, target.CurrentRevision+1, target.EndsAt); err != nil {
+			return nil, err
+		}
+		if err := closeContent(ctx); err != nil {
 			return nil, err
 		}
 		finding, err := q.InsertViolation(ctx, store.InsertViolationParams{
@@ -660,13 +666,19 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 		if len(fields) > 0 {
 			return nil, apperr.ForUser(apperr.KindInvalidInput, text.MeasureFindingAlreadyExists()).On(fields...)
 		}
-		if statement != nil && *statement != target.StatementToSeller {
+		changed := statement != nil && *statement != target.StatementToSeller
+		if changed {
 			if current.Appeal() != nil {
 				return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.ActionUnavailableRequestPendingFrozenUpdateStatement())
 			}
 			if _, err := s.d.ContentMatch.UpdateMeasureEndsAt(ctx, s.d.DB.Conn(ctx), target.ID, target.CurrentRevision+1, target.EndsAt); err != nil {
 				return nil, err
 			}
+		}
+		if err := closeContent(ctx); err != nil {
+			return nil, err
+		}
+		if changed {
 			updated, err := q.AdvanceMeasureRevision(ctx, store.AdvanceMeasureRevisionParams{ID: target.ID, ExpectedVersion: target.Version, StatementToSeller: *statement, EndsAt: target.EndsAt, AdminID: &adminID, Now: now})
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, errMeasureVersion()

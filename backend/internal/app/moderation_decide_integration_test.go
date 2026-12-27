@@ -47,7 +47,6 @@ func newModerationDecideFixture(t *testing.T) *moderationDecideFixture {
 	events.Subscribe(bus, socialModule.OnBuyerDeleted)
 	events.Subscribe(bus, socialModule.OnStoreRetired)
 	events.Subscribe(bus, module.Retention().OnBuyerErasable)
-	events.Subscribe(bus, module.Retention().OnStoreRetired)
 	return &moderationDecideFixture{offboardingWiring: w, db: d, social: socialModule, module: module}
 }
 

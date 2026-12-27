@@ -643,3 +643,25 @@ func TestClosedStoresHaveExactlyOneCurrentClosure(t *testing.T) {
 	}
 	check("再次關店")
 }
+
+func TestTheTerminationsCancelChoiceReachesTheClosingStore(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		ground seller.TerminationGround
+		want   bool
+	}{"fraud": {seller.GroundFraud, true}, "ceased business": {seller.GroundCeasedBusiness, false}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := setupSanctions(t)
+			ctx := context.Background()
+			_, s := f.open(t)
+			m := f.terminate(t, s.StoreID, tc.ground)
+			f.enterClosing(t, m)
+			got, err := f.seller.CancelsUnshippedOrders(ctx, s.StoreID)
+			must(t, err)
+			if got != tc.want {
+				t.Fatalf("關閉原因要求取消 = %v，預期 %v", got, tc.want)
+			}
+		})
+	}
+}

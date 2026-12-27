@@ -5,6 +5,7 @@ package moderation
 import (
 	"context"
 	"fmt"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -16,6 +17,8 @@ type purgeStop struct {
 	unlock  func()
 }
 
+var purgeStopKeys atomic.Int64
+
 type purgeHold struct {
 	stops []*purgeStop
 	done  chan struct{}
@@ -26,7 +29,7 @@ type purgeHold struct {
 func (f *fixture) newPurgeStop(t *testing.T, storeID int64) *purgeStop {
 	t.Helper()
 	ctx := context.Background()
-	stop := &purgeStop{f: f, storeID: storeID, key: storeID}
+	stop := &purgeStop{f: f, storeID: storeID, key: purgeStopKeys.Add(1)}
 	f.exec(t, `CREATE OR REPLACE FUNCTION public.wait_for_test() RETURNS trigger LANGUAGE plpgsql AS $$
 		BEGIN PERFORM pg_advisory_xact_lock(TG_ARGV[0]::bigint); RETURN NEW; END $$`)
 	conn, err := f.db.Pool().Acquire(ctx)

@@ -24,6 +24,8 @@ type Sanction struct {
 	EndsAt      *time.Time
 	RevokedAt   *time.Time
 	restriction seller.Restriction
+
+	CancelUnshippedOrders bool
 }
 
 func Suspend(ctx context.Context, d *db.DB, m *seller.Module, storeID int64, at time.Time) error {
@@ -71,7 +73,9 @@ func impose(ctx context.Context, d *db.DB, m *seller.Module, storeID int64, now 
 			}
 		}
 		if r.Kind == seller.RestrictionTerminated {
-			if err := holdTerminationClosed(ctx, d, m, locked.AccountID, now); err != nil {
+			if err := db.BeforeCommit(ctx, func(ctx context.Context) error {
+				return holdTerminationClosed(ctx, d, m, locked.AccountID, now)
+			}); err != nil {
 				return err
 			}
 		}
@@ -102,7 +106,7 @@ func EnterTermination(ctx context.Context, d *db.DB, m *seller.Module, s Sanctio
 		if err := m.RecomputeSuspension(ctx, s.AccountID, at); err != nil {
 			return err
 		}
-		return m.EnterTerminationClosing(ctx, s.AccountID, s.ID, false)
+		return m.EnterTerminationClosing(ctx, s.AccountID, s.ID, s.CancelUnshippedOrders)
 	})
 }
 
@@ -164,19 +168,24 @@ func RevokeSanction(ctx context.Context, d *db.DB, m *seller.Module, s Sanction,
 			if err := m.ReleaseTerminationClosing(ctx, s.AccountID, s.ID); err != nil {
 				return err
 			}
-			registry := preservation.New(d, func() time.Time { return now })
-			holder := preservation.Holder{Kind: preservation.HolderMeasure, ID: s.ID}
-			if err := registry.Release(ctx, preservation.OwnerSeller, holder); err != nil {
-				return err
-			}
-			stores, err := m.UnpurgedStoreIDs(ctx, []int64{s.AccountID})
-			if err != nil {
-				return err
-			}
-			for _, id := range slices.Sorted(slices.Values(stores)) {
-				if err := registry.ReleaseSubjectExcept(ctx, preservation.Store(id), preservation.HolderAppeal, nil); err != nil {
+			if err := db.BeforeCommit(ctx, func(ctx context.Context) error {
+				registry := preservation.New(d, func() time.Time { return now })
+				holder := preservation.Holder{Kind: preservation.HolderMeasure, ID: s.ID}
+				if err := registry.Release(ctx, preservation.OwnerSeller, holder); err != nil {
 					return err
 				}
+				stores, err := m.UnpurgedStoreIDs(ctx, []int64{s.AccountID})
+				if err != nil {
+					return err
+				}
+				for _, id := range slices.Sorted(slices.Values(stores)) {
+					if err := registry.ReleaseSubjectExcept(ctx, preservation.Store(id), preservation.HolderAppeal, nil); err != nil {
+						return err
+					}
+				}
+				return nil
+			}); err != nil {
+				return err
 			}
 		}
 		if reopen != 0 {

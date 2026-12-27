@@ -22,6 +22,7 @@ func TestTheTerminationsCancelChoiceTravelsWithItsClosingReason(t *testing.T) {
 			ctx := context.Background()
 			_, s := f.open(t)
 			m := f.terminate(t, s.StoreID, tc.ground)
+			m.CancelUnshippedOrders = tc.want
 			f.enterClosing(t, m)
 			got, err := f.module.CancelsUnshippedOrders(ctx, s.StoreID)
 			must(t, err)

@@ -9,7 +9,10 @@ import (
 
 func subscribeModeration(bus *events.Bus, r *moderation.Retention) {
 	events.SubscribeNamed(bus, "moderation.buyer_erasable", r.OnBuyerErasable)
-	events.SubscribeNamed(bus, "moderation.store_retired", r.OnStoreRetired)
+}
+
+func subscribeAppealHolds(bus *events.Bus, h *moderation.AppealHolds) {
+	events.SubscribeNamed(bus, moderation.StoreOpenedMeasureSubscriber, h.OnStoreOpened)
 }
 
 func subscribeSanctions(bus *events.Bus, s *moderation.Sanctions) {

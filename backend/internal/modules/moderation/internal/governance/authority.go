@@ -778,7 +778,7 @@ func (s *Service) RevokeAuthorityOrder(ctx context.Context, in sanction.RevokeAu
 		if err := s.lockOrderParties(ctx, q, in.ID); err != nil {
 			return err
 		}
-		row, err := q.LockAuthorityOrder(ctx, in.ID)
+		row, err := q.AuthorityOrderByID(ctx, in.ID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errAuthorityOrderNotFound()
 		}
@@ -797,14 +797,14 @@ func (s *Service) RevokeAuthorityOrder(ctx context.Context, in sanction.RevokeAu
 		if row.Version != in.ExpectedVersion {
 			return errAuthorityOrderVersion()
 		}
+		if err := s.d.Evidence.ReleaseOrderEvidence(ctx, in.ID); err != nil {
+			return err
+		}
 		if _, err := q.RevokeAuthorityOrder(ctx, store.RevokeAuthorityOrderParams{
 			ID: in.ID, ExpectedVersion: row.Version, Now: now, AdminID: in.AdminID, Reason: reason,
 		}); errors.Is(err, pgx.ErrNoRows) {
 			return errAuthorityOrderVersion()
 		} else if err != nil {
-			return err
-		}
-		if err := s.d.Evidence.ReleaseOrderEvidence(ctx, in.ID); err != nil {
 			return err
 		}
 		if err := s.retain.OrderRevoked(ctx, in.ID); err != nil {

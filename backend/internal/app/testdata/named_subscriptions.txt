@@ -42,7 +42,6 @@ internal/modules/seller/internal/model.StoreProfileUpdated delegation.audit
 internal/modules/seller/internal/model.StoreRetired catalog.store_retired
 internal/modules/seller/internal/model.StoreRetired crm.store_retired
 internal/modules/seller/internal/model.StoreRetired moderation.measure_store_retired
-internal/modules/seller/internal/model.StoreRetired moderation.store_retired
 internal/modules/shipping/internal/model.ShippingProfileDeleted catalog.shipping_profile_deleted
 internal/modules/social/internal/model.PostContentChanged moderation.post_content
 internal/modules/social/internal/model.PostCreated delegation.audit

@@ -199,7 +199,7 @@ func (s *Service) End(ctx context.Context, in sanction.EndMeasureInput) (sanctio
 		if !current.CanEnd() {
 			return errActionUnavailable(current, sanction.MeasureActionEnd)
 		}
-		updated, err := s.endNow(ctx, q, locked, row, current.StatementToSeller, in.AdminID, uuid.UUID{}, now)
+		updated, err := s.endNow(ctx, q, locked, row, current.StatementToSeller, in.AdminID, uuid.UUID{}, now, nil)
 		if err != nil {
 			return err
 		}
@@ -209,7 +209,7 @@ func (s *Service) End(ctx context.Context, in sanction.EndMeasureInput) (sanctio
 	return result, err
 }
 
-func (s *Service) endNow(ctx context.Context, q *store.Queries, locked seller.StoreStanding, row store.ModerationMeasure, statement string, adminID int64, requestID uuid.UUID, now time.Time) (store.ModerationMeasure, error) {
+func (s *Service) endNow(ctx context.Context, q *store.Queries, locked seller.StoreStanding, row store.ModerationMeasure, statement string, adminID int64, requestID uuid.UUID, now time.Time, ownRows func(context.Context) error) (store.ModerationMeasure, error) {
 	if _, err := s.d.ContentMatch.EndMeasure(ctx, s.d.DB.Conn(ctx), row.ID, now); err != nil {
 		return store.ModerationMeasure{}, err
 	}
@@ -225,6 +225,11 @@ func (s *Service) endNow(ctx context.Context, q *store.Queries, locked seller.St
 		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, StoreID: row.StoreID, AccountID: locked.AccountID, RequestID: requestID,
 	}); err != nil {
 		return store.ModerationMeasure{}, err
+	}
+	if ownRows != nil {
+		if err := ownRows(ctx); err != nil {
+			return store.ModerationMeasure{}, err
+		}
 	}
 	updated, err := q.AdvanceMeasureRevision(ctx, store.AdvanceMeasureRevisionParams{
 		ID: row.ID, ExpectedVersion: row.Version, StatementToSeller: statement, EndsAt: &now, AdminID: &adminID, Now: now,

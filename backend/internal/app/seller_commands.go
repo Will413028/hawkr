@@ -72,6 +72,7 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 	subscribeCatalogShippingProfiles(bus, core.Catalog)
 	subscribeShippingStoreOpened(bus, core.Shipping)
 	subscribeSellerPayout(bus, core.Seller)
+	subscribeAppealHolds(bus, moderation.NewAppealHolds(moderation.AppealHoldDeps{DB: d, Seller: core.Seller, Now: time.Now}))
 	return &sellerCommand{DB: d, Bus: bus, Jobs: jc, Identity: core.Identity, Seller: core.Seller, Shipping: core.Shipping, Logger: log}, nil
 }
 

@@ -18,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/report"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/view"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
@@ -177,10 +176,6 @@ func newRetention(d retentionPorts) *Retention {
 
 func (r *Retention) PurgeExpiredReports(ctx context.Context) error {
 	return r.svc.PurgeExpiredReports(ctx)
-}
-
-func (r *Retention) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
-	return r.svc.OnStoreRetired(ctx, e)
 }
 
 func (r *Retention) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {

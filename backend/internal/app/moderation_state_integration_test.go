@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -29,10 +30,11 @@ func TestSecondProductTakedownIsRejectedAndTheFirstStillHides(t *testing.T) {
 	p := f.product(storeID, accountID, catalog.StatusActive, 5)
 	measure := f.takedown(storeID, p.ID)
 	err := f.d.InTx(ctx, func(ctx context.Context) error {
-		return events.Publish(ctx, f.bus, moderation.MeasureCreated{
-			MeasureID: uuid.NewV7(), StoreID: storeID, AccountID: accountID, Kind: moderation.MeasureContentTakedown, OccurredAt: f.now,
+		_, err := f.catalog.ApplyTakedown(ctx, contentaction.Takedown{
+			MeasureID: uuid.NewV7(), StoreID: storeID, AccountID: accountID, OccurredAt: f.now,
 			Contents: []contentkind.ContentRef{{Kind: contentkind.Product, ID: p.ID}}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
 		})
+		return err
 	})
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Reason != apperr.ReasonContentTakedownActive {

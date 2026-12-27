@@ -24,46 +24,46 @@ func (s *Service) OnStoreOpened(ctx context.Context, e seller.StoreOpened) error
 
 func (s *Service) OnStoreClosed(ctx context.Context, e seller.StoreClosed) error {
 	q := store.New(s.d.DB.Conn(ctx))
-	ended, err := s.endNotices(ctx, q, e.AccountID, e.OccurredAt)
+	notices, err := q.OpenNoticeTerminations(ctx, e.AccountID)
 	if err != nil {
 		return err
 	}
-	if err := s.holdTerminationClosedStores(ctx, e.AccountID); err != nil {
-		return err
-	}
-	if ended == 0 {
-		return nil
-	}
-	return s.d.Stores.RecomputeSuspension(ctx, e.AccountID, e.OccurredAt)
-}
-
-func (s *Service) endNotices(ctx context.Context, q *store.Queries, accountID int64, now time.Time) (int, error) {
-	notices, err := q.OpenNoticeTerminations(ctx, accountID)
-	if err != nil {
-		return 0, err
-	}
-	cause := string(sanction.MeasureSystemCauseStoreClosed)
 	for _, m := range notices {
 		ending := m
-		ending.EndsAt = &now
+		ending.EndsAt = &e.OccurredAt
 		if err := s.writeRestriction(ctx, ending); err != nil {
-			return 0, err
+			return err
 		}
+	}
+	if len(notices) > 0 {
+		if err := s.d.Stores.RecomputeSuspension(ctx, e.AccountID, e.OccurredAt); err != nil {
+			return err
+		}
+	}
+	if err := s.endNotices(ctx, q, notices, e.OccurredAt); err != nil {
+		return err
+	}
+	return s.holdTerminationClosedStores(ctx, e.AccountID)
+}
+
+func (s *Service) endNotices(ctx context.Context, q *store.Queries, notices []store.ModerationMeasure, now time.Time) error {
+	cause := string(sanction.MeasureSystemCauseStoreClosed)
+	for _, m := range notices {
 		if err := events.Publish(ctx, s.d.Events, sanction.MeasureEnded{
 			EventID: uuid.NewV7(), OccurredAt: now, MeasureID: m.ID, StoreID: m.StoreID, AccountID: m.AccountID,
 		}); err != nil {
-			return 0, err
+			return err
 		}
 		if _, err := q.AdvanceMeasureRevision(ctx, store.AdvanceMeasureRevisionParams{
 			ID: m.ID, ExpectedVersion: m.Version, StatementToSeller: m.StatementToSeller, EndsAt: &now, SystemCause: &cause, Now: now,
 		}); err != nil {
-			return 0, err
+			return err
 		}
 		if err := s.releaseMeasureHold(ctx, m.ID); err != nil {
-			return 0, err
+			return err
 		}
 	}
-	return len(notices), nil
+	return nil
 }
 
 func (s *Service) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {

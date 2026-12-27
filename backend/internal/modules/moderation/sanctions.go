@@ -6,6 +6,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retention"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
@@ -52,6 +54,23 @@ type SanctionsDeps struct {
 	Logger       *slog.Logger
 }
 
+type AppealHoldDeps struct {
+	DB     *db.DB
+	Seller *seller.Module
+	Now    func() time.Time
+}
+
+type AppealHolds struct{ measure *measure.Service }
+
+func NewAppealHolds(d AppealHoldDeps) *AppealHolds {
+	required.Deps("moderation.NewAppealHolds", map[string]bool{"DB": d.DB == nil, "Seller": d.Seller == nil, "Now": d.Now == nil})
+	return &AppealHolds{measure: measure.New(measure.Deps{DB: d.DB, Stores: d.Seller, Now: d.Now})}
+}
+
+func (h *AppealHolds) OnStoreOpened(ctx context.Context, e seller.StoreOpened) error {
+	return h.measure.OnStoreOpened(ctx, e)
+}
+
 type sanctionsPorts struct {
 	Jobs         jobs.Enqueuer
 	DB           *db.DB
@@ -71,7 +90,10 @@ type sanctionsPorts struct {
 	Logger       *slog.Logger
 }
 
-type Sanctions struct{ measure *measure.Service }
+type Sanctions struct {
+	db      *db.DB
+	measure *measure.Service
+}
 
 func NewSanctions(d SanctionsDeps) *Sanctions {
 	required.Deps("moderation.NewSanctions", map[string]bool{"Jobs": d.Jobs == nil, "DB": d.DB == nil, "Events": d.Events == nil, "Social": d.Social == nil, "Review": d.Review == nil, "IM": d.IM == nil, "Seller": d.Seller == nil, "Catalog": d.Catalog == nil, "Identity": d.Identity == nil, "Media": d.Media == nil, "Payment": d.Payment == nil, "Calendar": d.Calendar == nil, "ContentMatch": d.ContentMatch == nil, "Now": d.Now == nil})
@@ -87,7 +109,7 @@ func newSanctions(d sanctionsPorts, content measure.Content) *Sanctions {
 	if d.Logger == nil {
 		d.Logger = slog.Default()
 	}
-	return &Sanctions{measure: measure.New(measure.Deps{
+	return &Sanctions{db: d.DB, measure: measure.New(measure.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: d.Seller, Stores: d.Seller, Now: d.Now,
 		Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Payment: d.Payment,
 		Content: content,
@@ -103,7 +125,10 @@ func (s *Sanctions) OnStoreClosed(ctx context.Context, e seller.StoreClosed) err
 }
 
 func (s *Sanctions) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
-	return s.measure.OnStoreRetired(ctx, e)
+	if err := s.measure.OnStoreRetired(ctx, e); err != nil {
+		return err
+	}
+	return retention.ClearStoreReporter(ctx, s.db, e.StoreID)
 }
 
 func (s *Sanctions) EffectTermination(ctx context.Context, measureID uuid.UUID) error {

@@ -951,6 +951,5 @@ func openSellerCommand(ctx context.Context, prepare func(*config.Env) error) (*s
 	if err != nil {
 		return nil, nil, err
 	}
-	events.SubscribeNamed(c.Bus, seller.StoreOpenedMeasureSubscriber, func(context.Context, seller.StoreOpened) error { return nil })
 	return c.Seller, c.Close, nil
 }

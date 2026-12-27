@@ -77,7 +77,7 @@ ON CONFLICT (day) DO NOTHING`, clock()); err != nil {
 	if _, err := m.Identity.GrantAdminRole(ctx, identity.AdminRoleChangeInput{AdminID: admin, Role: adminperm.RoleOwner, Reason: "test", Source: identity.AdminRoleSourceCLI}); err != nil {
 		t.Fatal(err)
 	}
-	capabilities := []delegation.Capability{delegation.CapabilityPostsPublish}
+	capabilities := []delegation.Capability{delegation.CapabilityPostsRead, delegation.CapabilityPostsWrite, delegation.CapabilityPostsPublish}
 	if _, err := m.Delegation.GrantDelegationAuthorization(ctx, delegation.DelegationAuthorizationChange{
 		AdminID: admin, StoreID: w.storeID, Source: delegation.AuthorizationContract, SourceReference: "CT-2026-0001",
 		Capabilities: capabilities, OperationReason: "test", RequestID: uuid.NewV7().String(), CorrelationID: "corr",

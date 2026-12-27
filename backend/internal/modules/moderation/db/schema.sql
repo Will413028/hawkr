@@ -383,7 +383,7 @@ CREATE TABLE moderation.authority_orders (
     revoke_reason          TEXT,
     CONSTRAINT authority_orders_kind_check CHECK (kind IN ('RESTRICT_PRODUCT', 'DATA_REQUEST', 'SUSPEND_ACCOUNT', 'OTHER')),
     CONSTRAINT authority_orders_text_check CHECK (
-        char_length(agency) BETWEEN 1 AND 100 AND char_length(document_no) BETWEEN 1 AND 100 AND char_length(summary) BETWEEN 1 AND 4000),
+        ((char_length(agency) >= 1) AND (char_length(agency) <= 100)) AND ((char_length(document_no) >= 1) AND (char_length(document_no) <= 100)) AND ((char_length(summary) >= 1) AND (char_length(summary) <= 4000))),
     CONSTRAINT authority_orders_times_check CHECK (registered_at >= received_at AND due_at > received_at AND hold_until > received_at),
     CONSTRAINT authority_orders_complete_check CHECK ((
         (completed_at IS NULL AND completed_by_admin_id IS NULL AND resolution_summary IS NULL) OR

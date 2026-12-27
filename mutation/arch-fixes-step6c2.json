@@ -58,8 +58,8 @@
    "id": "closing-writes-no-termination-hold",
    "stack": "go-integration",
    "file": "backend/internal/modules/moderation/internal/measure/subscribers.go",
-   "old": "if err := s.holdTerminationClosedStores(ctx, e.AccountID); err != nil {",
-   "new": "if err := error(nil); err != nil {",
+   "old": "return s.holdTerminationClosedStores(ctx, e.AccountID)",
+   "new": "return nil",
    "test": "internal/modules/moderation ^TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore$",
    "why": "因終止關店不寫保留"
   },

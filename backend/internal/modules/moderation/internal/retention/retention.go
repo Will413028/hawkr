@@ -139,16 +139,16 @@ func (w *eraseReporterWorker) Work(ctx context.Context, job *river.Job[EraseRepo
 	return w.svc.EraseReporter(ctx, job.Args.BuyerID, job.Args.AccountID)
 }
 
-func (s *Service) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
-	q := store.New(s.d.DB.Conn(ctx))
-	if _, err := q.ClearStoreReporterDescriptions(ctx, &e.StoreID); err != nil {
-		return fmt.Errorf("moderation：清除店家檢舉人 %d 的說明：%w", e.StoreID, err)
+func ClearStoreReporter(ctx context.Context, d *db.DB, storeID int64) error {
+	q := store.New(d.Conn(ctx))
+	if _, err := q.ClearStoreReporterDescriptions(ctx, &storeID); err != nil {
+		return fmt.Errorf("moderation：清除店家檢舉人 %d 的說明：%w", storeID, err)
 	}
-	if _, err := q.DeleteStoreReporterRequests(ctx, &e.StoreID); err != nil {
-		return fmt.Errorf("moderation：刪除店家檢舉人 %d 的冪等紀錄：%w", e.StoreID, err)
+	if _, err := q.DeleteStoreReporterRequests(ctx, &storeID); err != nil {
+		return fmt.Errorf("moderation：刪除店家檢舉人 %d 的冪等紀錄：%w", storeID, err)
 	}
-	if _, err := q.DeleteStoreReporterDailyCount(ctx, &e.StoreID); err != nil {
-		return fmt.Errorf("moderation：刪除店家檢舉人 %d 的每日計數：%w", e.StoreID, err)
+	if _, err := q.DeleteStoreReporterDailyCount(ctx, &storeID); err != nil {
+		return fmt.Errorf("moderation：刪除店家檢舉人 %d 的每日計數：%w", storeID, err)
 	}
 	return nil
 }
