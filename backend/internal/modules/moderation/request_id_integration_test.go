@@ -159,7 +159,7 @@ func TestRequestIDOnADedupedReportIsRecordedAndSurvivesTheCaseClosing(t *testing
 	w := f.world(t)
 	reporter, _ := f.newBuyer(t)
 	r2 := uuid.New()
-	a := f.submitWith(t, reporter, commentTarget(w.comment), policy.Spam, nil)
+	a := f.submitWith(t, reporter, commentTarget(w.comment), policy.Spam, new(uuid.New()))
 	deduped := f.submitWith(t, reporter, commentTarget(w.comment), policy.Spam, &r2)
 	if deduped.Created || deduped.Report.ID != a.Report.ID {
 		t.Fatalf("進行中重複檢舉要回 A：%+v", deduped)
@@ -180,7 +180,7 @@ func TestRequestIDWithDifferentContentIsRejectedOnTheDedupPathToo(t *testing.T) 
 	w := f.world(t)
 	reporter, _ := f.newBuyer(t)
 	rid := uuid.New()
-	f.submitWith(t, reporter, commentTarget(w.comment), policy.Spam, nil)
+	f.submitWith(t, reporter, commentTarget(w.comment), policy.Spam, new(uuid.New()))
 	f.submitWith(t, reporter, commentTarget(w.comment), policy.Spam, &rid)
 	_, err := f.module.SubmitReport(context.Background(), SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Fraud, RequestID: &rid})
 	if kindOf(err) != apperr.KindInvalidInput {

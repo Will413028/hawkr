@@ -183,7 +183,7 @@ func TestStoreReporterIsAcceptedOnlyForChatMessages(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM moderation.reports WHERE id = $1 AND reporter_store_id = $2 AND reporter_buyer_id IS NULL`, first.Report.ID, storeID); n != 1 {
 		t.Fatalf("檢舉列的檢舉人 = %d", n)
 	}
-	again, err := submit(storeID, TargetChatMessage, ids[1], nil)
+	again, err := submit(storeID, TargetChatMessage, ids[1], new(uuid.New()))
 	if err != nil || again.Created || again.Report.ID != first.Report.ID {
 		t.Fatalf("同店家重送回既有：%+v %v", again, err)
 	}
@@ -191,17 +191,17 @@ func TestStoreReporterIsAcceptedOnlyForChatMessages(t *testing.T) {
 	if err != nil || replay.Report.ID != first.Report.ID {
 		t.Fatalf("同 request_id 重送回第一次：%+v %v", replay, err)
 	}
-	if _, err := submit(storeID, TargetChatMessage, ids[2], nil); kindOf(err) != apperr.KindInvalidInput {
+	if _, err := submit(storeID, TargetChatMessage, ids[2], new(uuid.New())); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("店家檢舉自己寄的訊息：%v", err)
 	}
-	if _, err := submit(otherStore, TargetChatMessage, ids[3], nil); kindOf(err) != apperr.KindNotFound {
+	if _, err := submit(otherStore, TargetChatMessage, ids[3], new(uuid.New())); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("非對話方的店家：%v", err)
 	}
 	r := f.reviewBy(t, f.buyerProfile(t), storeID, 2, "普通")
-	if _, err := submit(storeID, TargetReview, r.ID, nil); kindOf(err) != apperr.KindInvalidInput {
+	if _, err := submit(storeID, TargetReview, r.ID, new(uuid.New())); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("店家檢舉評價：%v", err)
 	}
-	if _, err := submit(storeID, TargetReviewReply, r.ID, nil); kindOf(err) != apperr.KindInvalidInput {
+	if _, err := submit(storeID, TargetReviewReply, r.ID, new(uuid.New())); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("店家檢舉評價回覆：%v", err)
 	}
 	if _, err := f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: b, ReporterStoreID: storeID, Target: Target{Kind: TargetChatMessage, ContentID: ids[3]}, Category: policy.Harassment}); kindOf(err) != apperr.KindInvalidInput {
