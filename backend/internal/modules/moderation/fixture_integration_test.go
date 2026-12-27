@@ -120,12 +120,12 @@ func setup(t *testing.T) *fixture {
 	}, contentOwners{catalog: kit.Catalog, review: f.review, im: f.im, social: f.social}, orderEvidence{catalog: kit.Catalog})
 	events.SubscribeNamed(bus, StoreOpenedMeasureSubscriber, f.module.Sanctions().OnStoreOpened)
 	events.SubscribeNamed(bus, StoreClosedMeasureSubscriber, f.module.Sanctions().OnStoreClosed)
-	events.SubscribeNamed(bus, StoreRetiredMeasureSubscriber, f.module.Sanctions().OnStoreRetired)
 	events.Subscribe(bus, f.buyer.OnAccountCreated)
 	events.Subscribe(bus, f.social.OnBuyerDeletionRequested)
 	events.Subscribe(bus, f.social.OnBuyerDeleted)
-	events.Subscribe(bus, f.social.OnStoreRetired)
 	events.Subscribe(bus, kit.Catalog.OnStoreRetired)
+	events.Subscribe(bus, f.social.OnStoreRetired)
+	events.SubscribeNamed(bus, StoreRetiredMeasureSubscriber, f.module.Sanctions().OnStoreRetired)
 	events.Subscribe(bus, f.module.Retention().OnBuyerErasable)
 	return f
 }
