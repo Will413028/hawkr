@@ -394,6 +394,20 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		},
 	},
 	{
+		id: "buyer-enforcement-detail",
+		pattern: "/account/enforcements/[id]",
+		role: "buyer",
+		url: "/account/enforcements/route-enforcement-1",
+		pathname: "/account/enforcements/route-enforcement-1",
+		mocks: [],
+		requiredRequests: [],
+		async assertVisible(page) {
+			await assertHeading(page, "措施詳情");
+			await assertText(page, "路由測試平台說明");
+			await assertText(page, "送出申覆");
+		},
+	},
+	{
 		id: "buyer-store-report-detail",
 		pattern: "/account/reports/[id]",
 		role: "buyer",

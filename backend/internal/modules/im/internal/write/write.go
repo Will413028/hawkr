@@ -176,7 +176,7 @@ func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, err
 		}
 		return events.Publish(ctx, s.d.Events, model.MessageHidden{
 			EventID: s.d.NewID(), OccurredAt: out.HiddenAt, SanctionID: out.ID, ConversationID: msg.ConversationID, MessageID: in.MessageID,
-			AuthorKind: model.PartyBuyer, AuthorID: msg.BuyerID, Category: policy.Category(out.Category), SourceRef: out.SourceRef, AppealPath: policy.AppealNone,
+			AuthorKind: model.PartyBuyer, AuthorID: msg.BuyerID, Category: policy.Category(out.Category), SourceRef: out.SourceRef, EnforcementID: in.EnforcementID, AppealDeadline: in.AppealDeadline,
 		})
 	})
 	return out, err
@@ -221,7 +221,7 @@ func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hid
 		}
 		return events.Publish(ctx, s.d.Events, model.MessageRestored{
 			EventID: s.d.NewID(), OccurredAt: *out.RestoredAt, SanctionID: out.ID, ConversationID: msg.ConversationID, MessageID: in.MessageID,
-			AuthorKind: model.PartyBuyer, AuthorID: msg.BuyerID, Category: policy.Category(out.Category), SourceRef: out.SourceRef, AppealPath: policy.AppealNone, Cause: in.Cause,
+			AuthorKind: model.PartyBuyer, AuthorID: msg.BuyerID, Category: policy.Category(out.Category), SourceRef: out.SourceRef, EnforcementID: in.EnforcementID, Cause: in.Cause,
 		})
 	})
 	return out, err

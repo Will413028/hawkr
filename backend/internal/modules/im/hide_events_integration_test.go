@@ -7,6 +7,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
@@ -44,7 +45,8 @@ func TestHidePublishesMessageHiddenForTheSenderAndRestorePublishesMessageRestore
 	hidden, restored := record[im.MessageHidden](f), record[im.MessageRestored](f)
 	buyerMsg := f.say(t, f.buyerParty(b1), f.s1, "買家說的")
 	storeMsg := f.say(t, f.storeParty(t, f.s1), b1, "店家說的")
-	in := im.HideInput{MessageID: buyerMsg.ID, AdminID: 1, Category: string(policy.Spam), Text: "管理員自由文字", SourceRef: "moderation:case:5"}
+	enforcement, deadline := uuid.NewV7(), time.Date(2027, 6, 1, 0, 0, 0, 0, time.UTC)
+	in := im.HideInput{EnforcementID: enforcement, AppealDeadline: deadline, MessageID: buyerMsg.ID, AdminID: 1, Category: string(policy.Spam), Text: "管理員自由文字", SourceRef: "moderation:case:5"}
 	h := mustHide(t)(f.m.Hide(ctx, in))
 	got := hidden.all()
 	if len(got) != 1 {
@@ -52,7 +54,7 @@ func TestHidePublishesMessageHiddenForTheSenderAndRestorePublishesMessageRestore
 	}
 	e := got[0]
 	if e.SanctionID != h.ID || e.MessageID != buyerMsg.ID || e.ConversationID != buyerMsg.ConversationID || e.AuthorKind != im.PartyBuyer || e.AuthorID != b1 ||
-		e.Category != policy.Spam || e.SourceRef != "moderation:case:5" || e.AppealPath != policy.AppealNone || e.EventID == uuid.Nil() || e.OccurredAt.IsZero() {
+		e.Category != policy.Spam || e.SourceRef != "moderation:case:5" || e.EnforcementID != enforcement || !e.AppealDeadline.Equal(deadline) || e.EventID == uuid.Nil() || e.OccurredAt.IsZero() {
 		t.Fatalf("event=%+v", e)
 	}
 	if again := mustHide(t)(f.m.Hide(ctx, in)); again.Created || len(hidden.all()) != 1 {
@@ -64,10 +66,10 @@ func TestHidePublishesMessageHiddenForTheSenderAndRestorePublishesMessageRestore
 	if n := f.scalar(t, "SELECT count(*) FROM im.hides WHERE message_id = $1", storeMsg.ID); n != 0 || len(hidden.all()) != 1 {
 		t.Fatalf("被拒的隱藏不得留列或發事件：hides=%d events=%d", n, len(hidden.all()))
 	}
-	mustHide(t)(f.m.Restore(ctx, im.RestoreInput{MessageID: buyerMsg.ID, AdminID: 1, Reason: "誤判", SourceRef: "moderation:case:5", Cause: policy.RestoreAppealAccepted}))
+	mustHide(t)(f.m.Restore(ctx, im.RestoreInput{EnforcementID: enforcement, MessageID: buyerMsg.ID, AdminID: 1, Reason: "誤判", SourceRef: "moderation:case:5", Cause: policy.RestoreAppealAccepted}))
 	gotR := restored.all()
 	if len(gotR) != 1 || gotR[0].SanctionID != h.ID || gotR[0].MessageID != buyerMsg.ID || gotR[0].AuthorKind != im.PartyBuyer || gotR[0].AuthorID != b1 ||
-		gotR[0].Category != policy.Spam || gotR[0].SourceRef != "moderation:case:5" || gotR[0].AppealPath != policy.AppealNone || gotR[0].Cause != policy.RestoreAppealAccepted {
+		gotR[0].Category != policy.Spam || gotR[0].SourceRef != "moderation:case:5" || gotR[0].EnforcementID != enforcement || gotR[0].Cause != policy.RestoreAppealAccepted {
 		t.Fatalf("restored=%+v", gotR)
 	}
 }

@@ -4,9 +4,7 @@ import type { RoleSlot } from "./active-role";
 export { getStoredActiveRole as getActiveRole } from "./active-role";
 export type { RoleSlot };
 
-export interface IdentitySuspension {
-	suspendedAt?: string;
-
+export interface IdentityEnforcement {
 	category: PolicyCategory;
 
 	reason: string;
@@ -18,5 +16,6 @@ export interface Identity {
 	isSeller: boolean;
 	nickname?: string;
 	avatarKey?: string;
-	suspension?: IdentitySuspension;
+	suspension?: IdentityEnforcement;
+	restriction?: IdentityEnforcement;
 }

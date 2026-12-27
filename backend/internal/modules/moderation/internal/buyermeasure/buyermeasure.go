@@ -313,7 +313,7 @@ func (s *Service) create(ctx context.Context, in CreateInput, ownRows func(conte
 	}
 	if err := events.Publish(ctx, s.d.Events, BuyerMeasureCreated{
 		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: measureID, BuyerID: in.BuyerID, AccountID: accountID, Kind: in.Kind,
-		Category: in.Category, EndsAt: in.Period.EndsAt, OtherActive: other,
+		Category: in.Category, EndsAt: in.Period.EndsAt, OtherActive: other, AppealDeadline: appealDeadline(now, now, false),
 	}); err != nil {
 		return CreateResult{}, nil, err
 	}
@@ -446,9 +446,13 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (Measure, error) {
 		if err != nil {
 			return err
 		}
+		deadline, err := s.openAppealDeadline(ctx, row.ID, row.CreatedAt, now)
+		if err != nil {
+			return err
+		}
 		if err := events.Publish(ctx, s.d.Events, BuyerMeasureRevised{
 			EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, BuyerID: buyerID, AccountID: row.AccountID, Kind: kind,
-			Revision: updated.CurrentRevision, EndsAt: in.Period.EndsAt, OtherActive: other,
+			Revision: updated.CurrentRevision, EndsAt: in.Period.EndsAt, OtherActive: other, AppealDeadline: deadline,
 		}); err != nil {
 			return err
 		}

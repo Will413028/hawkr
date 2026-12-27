@@ -39,6 +39,7 @@ type appIdentity interface {
 
 type buyerProfiles interface {
 	Profile(ctx context.Context, accountID int64) (buyer.Profile, error)
+	CurrentRestriction(ctx context.Context, accountID int64) (buyer.CurrentRestriction, bool, error)
 }
 
 type suspensionMeasures interface {
@@ -109,6 +110,7 @@ func (h *App) GetSession(ctx context.Context, _ *connect.Request[pb.GetSessionRe
 	if at, suspended := rpc.SuspensionFrom(ctx); suspended {
 		resp.Suspension = h.suspension(ctx, p.ID, at)
 	}
+	resp.Restriction = h.restriction(ctx, p.ID)
 	if profile, err := h.profiles.Profile(ctx, p.ID); err != nil {
 		if apperr.KindOf(err) != apperr.KindNotFound {
 			h.log.ErrorContext(ctx, "GetSession 讀取買家資料失敗，回應不帶顯示資料", "account_id", p.ID, "error", err)
@@ -135,6 +137,26 @@ func (h *App) suspension(ctx context.Context, accountID int64, at time.Time) *pb
 	m, err := h.measures.BuyerMeasure(ctx, rec.MeasureID)
 	if err != nil {
 		h.log.ErrorContext(ctx, "GetSession 讀取停權措施失敗，回應只帶停權時間", "account_id", accountID, "error", err)
+		return out
+	}
+	out.Category = rpc.EnumToProto[commonpb.PolicyCategory](m.Category)
+	out.Reason = m.Statement
+	return out
+}
+
+func (h *App) restriction(ctx context.Context, accountID int64) *pb.Restriction {
+	current, ok, err := h.profiles.CurrentRestriction(ctx, accountID)
+	if err != nil {
+		h.log.ErrorContext(ctx, "GetSession 讀取限制紀錄失敗，回應不帶受限狀態", "account_id", accountID, "error", err)
+		return nil
+	}
+	if !ok {
+		return nil
+	}
+	out := &pb.Restriction{RestrictedAt: timestamppb.New(current.RestrictedAt)}
+	m, err := h.measures.BuyerMeasure(ctx, current.MeasureID)
+	if err != nil {
+		h.log.ErrorContext(ctx, "GetSession 讀取限制措施失敗，回應只帶限制時間", "account_id", accountID, "error", err)
 		return out
 	}
 	out.Category = rpc.EnumToProto[commonpb.PolicyCategory](m.Category)

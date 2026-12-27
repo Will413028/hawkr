@@ -284,7 +284,7 @@ func (x DeleteAccountResponse_DeletionState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DeleteAccountResponse_DeletionState.Descriptor instead.
 func (DeleteAccountResponse_DeletionState) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{21, 0}
+	return file_hawkr_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{22, 0}
 }
 
 // Account 是登入的帳號。
@@ -1169,6 +1169,7 @@ type GetSessionResponse struct {
 	DisplayName string `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	// 買家的頭像，與 Profile.avatar 同一份。沒有頭像、或讀取買家資料失敗時不設。
 	Avatar        *v1alpha1.Image `protobuf:"bytes,4,opt,name=avatar,proto3" json:"avatar,omitempty"`
+	Restriction   *Restriction    `protobuf:"bytes,5,opt,name=restriction,proto3" json:"restriction,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1227,6 +1228,13 @@ func (x *GetSessionResponse) GetDisplayName() string {
 func (x *GetSessionResponse) GetAvatar() *v1alpha1.Image {
 	if x != nil {
 		return x.Avatar
+	}
+	return nil
+}
+
+func (x *GetSessionResponse) GetRestriction() *Restriction {
+	if x != nil {
+		return x.Restriction
 	}
 	return nil
 }
@@ -1295,6 +1303,66 @@ func (x *Suspension) GetReason() string {
 	return ""
 }
 
+type Restriction struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	RestrictedAt  *timestamppb.Timestamp  `protobuf:"bytes,1,opt,name=restricted_at,json=restrictedAt,proto3" json:"restricted_at,omitempty"`
+	Category      v1alpha1.PolicyCategory `protobuf:"varint,2,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
+	Reason        string                  `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Restriction) Reset() {
+	*x = Restriction{}
+	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Restriction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Restriction) ProtoMessage() {}
+
+func (x *Restriction) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Restriction.ProtoReflect.Descriptor instead.
+func (*Restriction) Descriptor() ([]byte, []int) {
+	return file_hawkr_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *Restriction) GetRestrictedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RestrictedAt
+	}
+	return nil
+}
+
+func (x *Restriction) GetCategory() v1alpha1.PolicyCategory {
+	if x != nil {
+		return x.Category
+	}
+	return v1alpha1.PolicyCategory(0)
+}
+
+func (x *Restriction) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 type DeleteAccountRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1303,7 +1371,7 @@ type DeleteAccountRequest struct {
 
 func (x *DeleteAccountRequest) Reset() {
 	*x = DeleteAccountRequest{}
-	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[20]
+	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1315,7 +1383,7 @@ func (x *DeleteAccountRequest) String() string {
 func (*DeleteAccountRequest) ProtoMessage() {}
 
 func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[20]
+	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1328,7 +1396,7 @@ func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountRequest.ProtoReflect.Descriptor instead.
 func (*DeleteAccountRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{20}
+	return file_hawkr_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{21}
 }
 
 type DeleteAccountResponse struct {
@@ -1340,7 +1408,7 @@ type DeleteAccountResponse struct {
 
 func (x *DeleteAccountResponse) Reset() {
 	*x = DeleteAccountResponse{}
-	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[21]
+	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1352,7 +1420,7 @@ func (x *DeleteAccountResponse) String() string {
 func (*DeleteAccountResponse) ProtoMessage() {}
 
 func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[21]
+	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1365,7 +1433,7 @@ func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountResponse.ProtoReflect.Descriptor instead.
 func (*DeleteAccountResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{21}
+	return file_hawkr_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *DeleteAccountResponse) GetState() DeleteAccountResponse_DeletionState {
@@ -1386,7 +1454,7 @@ type ContactEmail struct {
 
 func (x *ContactEmail) Reset() {
 	*x = ContactEmail{}
-	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[22]
+	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1398,7 +1466,7 @@ func (x *ContactEmail) String() string {
 func (*ContactEmail) ProtoMessage() {}
 
 func (x *ContactEmail) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[22]
+	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1411,7 +1479,7 @@ func (x *ContactEmail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContactEmail.ProtoReflect.Descriptor instead.
 func (*ContactEmail) Descriptor() ([]byte, []int) {
-	return file_hawkr_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{22}
+	return file_hawkr_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ContactEmail) GetEmail() string {
@@ -1436,7 +1504,7 @@ type GetContactEmailRequest struct {
 
 func (x *GetContactEmailRequest) Reset() {
 	*x = GetContactEmailRequest{}
-	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[23]
+	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1448,7 +1516,7 @@ func (x *GetContactEmailRequest) String() string {
 func (*GetContactEmailRequest) ProtoMessage() {}
 
 func (x *GetContactEmailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[23]
+	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1461,7 +1529,7 @@ func (x *GetContactEmailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContactEmailRequest.ProtoReflect.Descriptor instead.
 func (*GetContactEmailRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{23}
+	return file_hawkr_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{24}
 }
 
 type GetContactEmailResponse struct {
@@ -1474,7 +1542,7 @@ type GetContactEmailResponse struct {
 
 func (x *GetContactEmailResponse) Reset() {
 	*x = GetContactEmailResponse{}
-	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[24]
+	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1486,7 +1554,7 @@ func (x *GetContactEmailResponse) String() string {
 func (*GetContactEmailResponse) ProtoMessage() {}
 
 func (x *GetContactEmailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[24]
+	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1499,7 +1567,7 @@ func (x *GetContactEmailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContactEmailResponse.ProtoReflect.Descriptor instead.
 func (*GetContactEmailResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{24}
+	return file_hawkr_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetContactEmailResponse) GetContactEmail() *ContactEmail {
@@ -1519,7 +1587,7 @@ type SetContactEmailRequest struct {
 
 func (x *SetContactEmailRequest) Reset() {
 	*x = SetContactEmailRequest{}
-	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[25]
+	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1531,7 +1599,7 @@ func (x *SetContactEmailRequest) String() string {
 func (*SetContactEmailRequest) ProtoMessage() {}
 
 func (x *SetContactEmailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[25]
+	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1544,7 +1612,7 @@ func (x *SetContactEmailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetContactEmailRequest.ProtoReflect.Descriptor instead.
 func (*SetContactEmailRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{25}
+	return file_hawkr_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SetContactEmailRequest) GetEmail() string {
@@ -1564,7 +1632,7 @@ type SetContactEmailResponse struct {
 
 func (x *SetContactEmailResponse) Reset() {
 	*x = SetContactEmailResponse{}
-	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[26]
+	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1576,7 +1644,7 @@ func (x *SetContactEmailResponse) String() string {
 func (*SetContactEmailResponse) ProtoMessage() {}
 
 func (x *SetContactEmailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[26]
+	mi := &file_hawkr_identity_v1alpha1_identity_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1589,7 +1657,7 @@ func (x *SetContactEmailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetContactEmailResponse.ProtoReflect.Descriptor instead.
 func (*SetContactEmailResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{26}
+	return file_hawkr_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SetContactEmailResponse) GetContactEmail() *ContactEmail {
@@ -1654,17 +1722,22 @@ const file_hawkr_identity_v1alpha1_identity_proto_rawDesc = "" +
 	"createTime\x12C\n" +
 	"\rlast_use_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\vlastUseTime\x12\x1d\n" +
 	"\acurrent\x18\x05 \x01(\bB\x03\xe0A\x03R\acurrent\"\x13\n" +
-	"\x11GetSessionRequest\"\xfd\x01\n" +
+	"\x11GetSessionRequest\"\xca\x02\n" +
 	"\x12GetSessionResponse\x12:\n" +
 	"\aaccount\x18\x01 \x01(\v2 .hawkr.identity.v1alpha1.AccountR\aaccount\x12H\n" +
 	"\n" +
 	"suspension\x18\x02 \x01(\v2#.hawkr.identity.v1alpha1.SuspensionB\x03\xe0A\x03R\n" +
 	"suspension\x12&\n" +
 	"\fdisplay_name\x18\x03 \x01(\tB\x03\xe0A\x03R\vdisplayName\x129\n" +
-	"\x06avatar\x18\x04 \x01(\v2\x1c.hawkr.common.v1alpha1.ImageB\x03\xe0A\x03R\x06avatar\"\xb5\x01\n" +
+	"\x06avatar\x18\x04 \x01(\v2\x1c.hawkr.common.v1alpha1.ImageB\x03\xe0A\x03R\x06avatar\x12K\n" +
+	"\vrestriction\x18\x05 \x01(\v2$.hawkr.identity.v1alpha1.RestrictionB\x03\xe0A\x03R\vrestriction\"\xb5\x01\n" +
 	"\n" +
 	"Suspension\x12B\n" +
 	"\fsuspended_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\vsuspendedAt\x12F\n" +
+	"\bcategory\x18\x02 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryB\x03\xe0A\x03R\bcategory\x12\x1b\n" +
+	"\x06reason\x18\x03 \x01(\tB\x03\xe0A\x03R\x06reason\"\xb8\x01\n" +
+	"\vRestriction\x12D\n" +
+	"\rrestricted_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\frestrictedAt\x12F\n" +
 	"\bcategory\x18\x02 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryB\x03\xe0A\x03R\bcategory\x12\x1b\n" +
 	"\x06reason\x18\x03 \x01(\tB\x03\xe0A\x03R\x06reason\"\x16\n" +
 	"\x14DeleteAccountRequest\"\xdb\x01\n" +
@@ -1729,7 +1802,7 @@ func file_hawkr_identity_v1alpha1_identity_proto_rawDescGZIP() []byte {
 }
 
 var file_hawkr_identity_v1alpha1_identity_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_hawkr_identity_v1alpha1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_hawkr_identity_v1alpha1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_hawkr_identity_v1alpha1_identity_proto_goTypes = []any{
 	(Role)(0),                                // 0: hawkr.identity.v1alpha1.Role
 	(LoginProvider)(0),                       // 1: hawkr.identity.v1alpha1.LoginProvider
@@ -1756,68 +1829,72 @@ var file_hawkr_identity_v1alpha1_identity_proto_goTypes = []any{
 	(*GetSessionRequest)(nil),                // 22: hawkr.identity.v1alpha1.GetSessionRequest
 	(*GetSessionResponse)(nil),               // 23: hawkr.identity.v1alpha1.GetSessionResponse
 	(*Suspension)(nil),                       // 24: hawkr.identity.v1alpha1.Suspension
-	(*DeleteAccountRequest)(nil),             // 25: hawkr.identity.v1alpha1.DeleteAccountRequest
-	(*DeleteAccountResponse)(nil),            // 26: hawkr.identity.v1alpha1.DeleteAccountResponse
-	(*ContactEmail)(nil),                     // 27: hawkr.identity.v1alpha1.ContactEmail
-	(*GetContactEmailRequest)(nil),           // 28: hawkr.identity.v1alpha1.GetContactEmailRequest
-	(*GetContactEmailResponse)(nil),          // 29: hawkr.identity.v1alpha1.GetContactEmailResponse
-	(*SetContactEmailRequest)(nil),           // 30: hawkr.identity.v1alpha1.SetContactEmailRequest
-	(*SetContactEmailResponse)(nil),          // 31: hawkr.identity.v1alpha1.SetContactEmailResponse
-	(*timestamppb.Timestamp)(nil),            // 32: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),              // 33: google.protobuf.Duration
-	(*v1alpha1.Image)(nil),                   // 34: hawkr.common.v1alpha1.Image
-	(v1alpha1.PolicyCategory)(0),             // 35: hawkr.common.v1alpha1.PolicyCategory
+	(*Restriction)(nil),                      // 25: hawkr.identity.v1alpha1.Restriction
+	(*DeleteAccountRequest)(nil),             // 26: hawkr.identity.v1alpha1.DeleteAccountRequest
+	(*DeleteAccountResponse)(nil),            // 27: hawkr.identity.v1alpha1.DeleteAccountResponse
+	(*ContactEmail)(nil),                     // 28: hawkr.identity.v1alpha1.ContactEmail
+	(*GetContactEmailRequest)(nil),           // 29: hawkr.identity.v1alpha1.GetContactEmailRequest
+	(*GetContactEmailResponse)(nil),          // 30: hawkr.identity.v1alpha1.GetContactEmailResponse
+	(*SetContactEmailRequest)(nil),           // 31: hawkr.identity.v1alpha1.SetContactEmailRequest
+	(*SetContactEmailResponse)(nil),          // 32: hawkr.identity.v1alpha1.SetContactEmailResponse
+	(*timestamppb.Timestamp)(nil),            // 33: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),              // 34: google.protobuf.Duration
+	(*v1alpha1.Image)(nil),                   // 35: hawkr.common.v1alpha1.Image
+	(v1alpha1.PolicyCategory)(0),             // 36: hawkr.common.v1alpha1.PolicyCategory
 }
 var file_hawkr_identity_v1alpha1_identity_proto_depIdxs = []int32{
 	0,  // 0: hawkr.identity.v1alpha1.Account.roles:type_name -> hawkr.identity.v1alpha1.Role
-	32, // 1: hawkr.identity.v1alpha1.IssueAppLoginNonceResponse.expire_time:type_name -> google.protobuf.Timestamp
+	33, // 1: hawkr.identity.v1alpha1.IssueAppLoginNonceResponse.expire_time:type_name -> google.protobuf.Timestamp
 	1,  // 2: hawkr.identity.v1alpha1.ExchangeIdTokenRequest.provider:type_name -> hawkr.identity.v1alpha1.LoginProvider
-	32, // 3: hawkr.identity.v1alpha1.ExchangeIdTokenResponse.absolute_expire_time:type_name -> google.protobuf.Timestamp
-	33, // 4: hawkr.identity.v1alpha1.ExchangeIdTokenResponse.idle_timeout:type_name -> google.protobuf.Duration
+	33, // 3: hawkr.identity.v1alpha1.ExchangeIdTokenResponse.absolute_expire_time:type_name -> google.protobuf.Timestamp
+	34, // 4: hawkr.identity.v1alpha1.ExchangeIdTokenResponse.idle_timeout:type_name -> google.protobuf.Duration
 	1,  // 5: hawkr.identity.v1alpha1.LinkIdentityRequest.provider:type_name -> hawkr.identity.v1alpha1.LoginProvider
 	21, // 6: hawkr.identity.v1alpha1.ListSessionsResponse.sessions:type_name -> hawkr.identity.v1alpha1.LoginSession
 	18, // 7: hawkr.identity.v1alpha1.ListLinkedIdentitiesResponse.identities:type_name -> hawkr.identity.v1alpha1.LinkedIdentity
 	1,  // 8: hawkr.identity.v1alpha1.LinkedIdentity.provider:type_name -> hawkr.identity.v1alpha1.LoginProvider
-	32, // 9: hawkr.identity.v1alpha1.LinkedIdentity.link_time:type_name -> google.protobuf.Timestamp
+	33, // 9: hawkr.identity.v1alpha1.LinkedIdentity.link_time:type_name -> google.protobuf.Timestamp
 	2,  // 10: hawkr.identity.v1alpha1.LoginSession.client_kind:type_name -> hawkr.identity.v1alpha1.ClientKind
-	32, // 11: hawkr.identity.v1alpha1.LoginSession.create_time:type_name -> google.protobuf.Timestamp
-	32, // 12: hawkr.identity.v1alpha1.LoginSession.last_use_time:type_name -> google.protobuf.Timestamp
+	33, // 11: hawkr.identity.v1alpha1.LoginSession.create_time:type_name -> google.protobuf.Timestamp
+	33, // 12: hawkr.identity.v1alpha1.LoginSession.last_use_time:type_name -> google.protobuf.Timestamp
 	5,  // 13: hawkr.identity.v1alpha1.GetSessionResponse.account:type_name -> hawkr.identity.v1alpha1.Account
 	24, // 14: hawkr.identity.v1alpha1.GetSessionResponse.suspension:type_name -> hawkr.identity.v1alpha1.Suspension
-	34, // 15: hawkr.identity.v1alpha1.GetSessionResponse.avatar:type_name -> hawkr.common.v1alpha1.Image
-	32, // 16: hawkr.identity.v1alpha1.Suspension.suspended_at:type_name -> google.protobuf.Timestamp
-	35, // 17: hawkr.identity.v1alpha1.Suspension.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	4,  // 18: hawkr.identity.v1alpha1.DeleteAccountResponse.state:type_name -> hawkr.identity.v1alpha1.DeleteAccountResponse.DeletionState
-	3,  // 19: hawkr.identity.v1alpha1.ContactEmail.source:type_name -> hawkr.identity.v1alpha1.ContactEmailSource
-	27, // 20: hawkr.identity.v1alpha1.GetContactEmailResponse.contact_email:type_name -> hawkr.identity.v1alpha1.ContactEmail
-	27, // 21: hawkr.identity.v1alpha1.SetContactEmailResponse.contact_email:type_name -> hawkr.identity.v1alpha1.ContactEmail
-	6,  // 22: hawkr.identity.v1alpha1.IdentityPublicService.IssueAppLoginNonce:input_type -> hawkr.identity.v1alpha1.IssueAppLoginNonceRequest
-	8,  // 23: hawkr.identity.v1alpha1.IdentityPublicService.ExchangeIdToken:input_type -> hawkr.identity.v1alpha1.ExchangeIdTokenRequest
-	22, // 24: hawkr.identity.v1alpha1.IdentityAppService.GetSession:input_type -> hawkr.identity.v1alpha1.GetSessionRequest
-	10, // 25: hawkr.identity.v1alpha1.IdentityAppService.SignOut:input_type -> hawkr.identity.v1alpha1.SignOutRequest
-	12, // 26: hawkr.identity.v1alpha1.IdentityAppService.LinkIdentity:input_type -> hawkr.identity.v1alpha1.LinkIdentityRequest
-	14, // 27: hawkr.identity.v1alpha1.IdentityAppService.ListSessions:input_type -> hawkr.identity.v1alpha1.ListSessionsRequest
-	16, // 28: hawkr.identity.v1alpha1.IdentityAppService.ListLinkedIdentities:input_type -> hawkr.identity.v1alpha1.ListLinkedIdentitiesRequest
-	19, // 29: hawkr.identity.v1alpha1.IdentityAppService.RevokeSession:input_type -> hawkr.identity.v1alpha1.RevokeSessionRequest
-	25, // 30: hawkr.identity.v1alpha1.IdentityAppService.DeleteAccount:input_type -> hawkr.identity.v1alpha1.DeleteAccountRequest
-	28, // 31: hawkr.identity.v1alpha1.IdentityAppService.GetContactEmail:input_type -> hawkr.identity.v1alpha1.GetContactEmailRequest
-	30, // 32: hawkr.identity.v1alpha1.IdentityAppService.SetContactEmail:input_type -> hawkr.identity.v1alpha1.SetContactEmailRequest
-	7,  // 33: hawkr.identity.v1alpha1.IdentityPublicService.IssueAppLoginNonce:output_type -> hawkr.identity.v1alpha1.IssueAppLoginNonceResponse
-	9,  // 34: hawkr.identity.v1alpha1.IdentityPublicService.ExchangeIdToken:output_type -> hawkr.identity.v1alpha1.ExchangeIdTokenResponse
-	23, // 35: hawkr.identity.v1alpha1.IdentityAppService.GetSession:output_type -> hawkr.identity.v1alpha1.GetSessionResponse
-	11, // 36: hawkr.identity.v1alpha1.IdentityAppService.SignOut:output_type -> hawkr.identity.v1alpha1.SignOutResponse
-	13, // 37: hawkr.identity.v1alpha1.IdentityAppService.LinkIdentity:output_type -> hawkr.identity.v1alpha1.LinkIdentityResponse
-	15, // 38: hawkr.identity.v1alpha1.IdentityAppService.ListSessions:output_type -> hawkr.identity.v1alpha1.ListSessionsResponse
-	17, // 39: hawkr.identity.v1alpha1.IdentityAppService.ListLinkedIdentities:output_type -> hawkr.identity.v1alpha1.ListLinkedIdentitiesResponse
-	20, // 40: hawkr.identity.v1alpha1.IdentityAppService.RevokeSession:output_type -> hawkr.identity.v1alpha1.RevokeSessionResponse
-	26, // 41: hawkr.identity.v1alpha1.IdentityAppService.DeleteAccount:output_type -> hawkr.identity.v1alpha1.DeleteAccountResponse
-	29, // 42: hawkr.identity.v1alpha1.IdentityAppService.GetContactEmail:output_type -> hawkr.identity.v1alpha1.GetContactEmailResponse
-	31, // 43: hawkr.identity.v1alpha1.IdentityAppService.SetContactEmail:output_type -> hawkr.identity.v1alpha1.SetContactEmailResponse
-	33, // [33:44] is the sub-list for method output_type
-	22, // [22:33] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	35, // 15: hawkr.identity.v1alpha1.GetSessionResponse.avatar:type_name -> hawkr.common.v1alpha1.Image
+	25, // 16: hawkr.identity.v1alpha1.GetSessionResponse.restriction:type_name -> hawkr.identity.v1alpha1.Restriction
+	33, // 17: hawkr.identity.v1alpha1.Suspension.suspended_at:type_name -> google.protobuf.Timestamp
+	36, // 18: hawkr.identity.v1alpha1.Suspension.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	33, // 19: hawkr.identity.v1alpha1.Restriction.restricted_at:type_name -> google.protobuf.Timestamp
+	36, // 20: hawkr.identity.v1alpha1.Restriction.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	4,  // 21: hawkr.identity.v1alpha1.DeleteAccountResponse.state:type_name -> hawkr.identity.v1alpha1.DeleteAccountResponse.DeletionState
+	3,  // 22: hawkr.identity.v1alpha1.ContactEmail.source:type_name -> hawkr.identity.v1alpha1.ContactEmailSource
+	28, // 23: hawkr.identity.v1alpha1.GetContactEmailResponse.contact_email:type_name -> hawkr.identity.v1alpha1.ContactEmail
+	28, // 24: hawkr.identity.v1alpha1.SetContactEmailResponse.contact_email:type_name -> hawkr.identity.v1alpha1.ContactEmail
+	6,  // 25: hawkr.identity.v1alpha1.IdentityPublicService.IssueAppLoginNonce:input_type -> hawkr.identity.v1alpha1.IssueAppLoginNonceRequest
+	8,  // 26: hawkr.identity.v1alpha1.IdentityPublicService.ExchangeIdToken:input_type -> hawkr.identity.v1alpha1.ExchangeIdTokenRequest
+	22, // 27: hawkr.identity.v1alpha1.IdentityAppService.GetSession:input_type -> hawkr.identity.v1alpha1.GetSessionRequest
+	10, // 28: hawkr.identity.v1alpha1.IdentityAppService.SignOut:input_type -> hawkr.identity.v1alpha1.SignOutRequest
+	12, // 29: hawkr.identity.v1alpha1.IdentityAppService.LinkIdentity:input_type -> hawkr.identity.v1alpha1.LinkIdentityRequest
+	14, // 30: hawkr.identity.v1alpha1.IdentityAppService.ListSessions:input_type -> hawkr.identity.v1alpha1.ListSessionsRequest
+	16, // 31: hawkr.identity.v1alpha1.IdentityAppService.ListLinkedIdentities:input_type -> hawkr.identity.v1alpha1.ListLinkedIdentitiesRequest
+	19, // 32: hawkr.identity.v1alpha1.IdentityAppService.RevokeSession:input_type -> hawkr.identity.v1alpha1.RevokeSessionRequest
+	26, // 33: hawkr.identity.v1alpha1.IdentityAppService.DeleteAccount:input_type -> hawkr.identity.v1alpha1.DeleteAccountRequest
+	29, // 34: hawkr.identity.v1alpha1.IdentityAppService.GetContactEmail:input_type -> hawkr.identity.v1alpha1.GetContactEmailRequest
+	31, // 35: hawkr.identity.v1alpha1.IdentityAppService.SetContactEmail:input_type -> hawkr.identity.v1alpha1.SetContactEmailRequest
+	7,  // 36: hawkr.identity.v1alpha1.IdentityPublicService.IssueAppLoginNonce:output_type -> hawkr.identity.v1alpha1.IssueAppLoginNonceResponse
+	9,  // 37: hawkr.identity.v1alpha1.IdentityPublicService.ExchangeIdToken:output_type -> hawkr.identity.v1alpha1.ExchangeIdTokenResponse
+	23, // 38: hawkr.identity.v1alpha1.IdentityAppService.GetSession:output_type -> hawkr.identity.v1alpha1.GetSessionResponse
+	11, // 39: hawkr.identity.v1alpha1.IdentityAppService.SignOut:output_type -> hawkr.identity.v1alpha1.SignOutResponse
+	13, // 40: hawkr.identity.v1alpha1.IdentityAppService.LinkIdentity:output_type -> hawkr.identity.v1alpha1.LinkIdentityResponse
+	15, // 41: hawkr.identity.v1alpha1.IdentityAppService.ListSessions:output_type -> hawkr.identity.v1alpha1.ListSessionsResponse
+	17, // 42: hawkr.identity.v1alpha1.IdentityAppService.ListLinkedIdentities:output_type -> hawkr.identity.v1alpha1.ListLinkedIdentitiesResponse
+	20, // 43: hawkr.identity.v1alpha1.IdentityAppService.RevokeSession:output_type -> hawkr.identity.v1alpha1.RevokeSessionResponse
+	27, // 44: hawkr.identity.v1alpha1.IdentityAppService.DeleteAccount:output_type -> hawkr.identity.v1alpha1.DeleteAccountResponse
+	30, // 45: hawkr.identity.v1alpha1.IdentityAppService.GetContactEmail:output_type -> hawkr.identity.v1alpha1.GetContactEmailResponse
+	32, // 46: hawkr.identity.v1alpha1.IdentityAppService.SetContactEmail:output_type -> hawkr.identity.v1alpha1.SetContactEmailResponse
+	36, // [36:47] is the sub-list for method output_type
+	25, // [25:36] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_identity_v1alpha1_identity_proto_init() }
@@ -1831,7 +1908,7 @@ func file_hawkr_identity_v1alpha1_identity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_identity_v1alpha1_identity_proto_rawDesc), len(file_hawkr_identity_v1alpha1_identity_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   27,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

@@ -52,6 +52,10 @@ export const queryKeys = {
 			["buyer", ...idPrefix(id), "my-reports"] as const,
 		myReport: (id: QueryIdentity, reportId: string) =>
 			["buyer", ...idPrefix(id), "my-reports", reportId] as const,
+		enforcements: (id: QueryIdentity) =>
+			["buyer", ...idPrefix(id), "enforcements"] as const,
+		enforcement: (id: QueryIdentity, enforcementId: string) =>
+			["buyer", ...idPrefix(id), "enforcements", enforcementId] as const,
 		coupons: (id: QueryIdentity, params?: Record<string, unknown>) =>
 			["buyer", ...idPrefix(id), "coupons", params ?? {}] as const,
 		claimableCoupons: (id: QueryIdentity, params?: Record<string, unknown>) =>

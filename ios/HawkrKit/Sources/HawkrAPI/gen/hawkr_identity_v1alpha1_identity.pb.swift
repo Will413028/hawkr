@@ -514,6 +514,15 @@ public nonisolated struct Hawkr_Identity_V1alpha1_GetSessionResponse: Sendable {
   /// Clears the value of `avatar`. Subsequent reads from it will return its default value.
   public mutating func clearAvatar() {self._avatar = nil}
 
+  public var restriction: Hawkr_Identity_V1alpha1_Restriction {
+    get {_restriction ?? Hawkr_Identity_V1alpha1_Restriction()}
+    set {_restriction = newValue}
+  }
+  /// Returns true if `restriction` has been explicitly set.
+  public var hasRestriction: Bool {self._restriction != nil}
+  /// Clears the value of `restriction`. Subsequent reads from it will return its default value.
+  public mutating func clearRestriction() {self._restriction = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -521,6 +530,7 @@ public nonisolated struct Hawkr_Identity_V1alpha1_GetSessionResponse: Sendable {
   fileprivate var _account: Hawkr_Identity_V1alpha1_Account? = nil
   fileprivate var _suspension: Hawkr_Identity_V1alpha1_Suspension? = nil
   fileprivate var _avatar: Hawkr_Common_V1alpha1_Image? = nil
+  fileprivate var _restriction: Hawkr_Identity_V1alpha1_Restriction? = nil
 }
 
 /// Suspension 是帳號的停權狀態。
@@ -550,6 +560,31 @@ public nonisolated struct Hawkr_Identity_V1alpha1_Suspension: Sendable {
   public init() {}
 
   fileprivate var _suspendedAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+}
+
+public nonisolated struct Hawkr_Identity_V1alpha1_Restriction: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var restrictedAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_restrictedAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_restrictedAt = newValue}
+  }
+  /// Returns true if `restrictedAt` has been explicitly set.
+  public var hasRestrictedAt: Bool {self._restrictedAt != nil}
+  /// Clears the value of `restrictedAt`. Subsequent reads from it will return its default value.
+  public mutating func clearRestrictedAt() {self._restrictedAt = nil}
+
+  public var category: Hawkr_Common_V1alpha1_PolicyCategory = .unspecified
+
+  public var reason: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _restrictedAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
 public nonisolated struct Hawkr_Identity_V1alpha1_DeleteAccountRequest: Sendable {
@@ -1275,7 +1310,7 @@ nonisolated extension Hawkr_Identity_V1alpha1_GetSessionRequest: SwiftProtobuf.M
 
 nonisolated extension Hawkr_Identity_V1alpha1_GetSessionResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GetSessionResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}account\0\u{1}suspension\0\u{3}display_name\0\u{1}avatar\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}account\0\u{1}suspension\0\u{3}display_name\0\u{1}avatar\0\u{1}restriction\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1287,6 +1322,7 @@ nonisolated extension Hawkr_Identity_V1alpha1_GetSessionResponse: SwiftProtobuf.
       case 2: try { try decoder.decodeSingularMessageField(value: &self._suspension) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.displayName) }()
       case 4: try { try decoder.decodeSingularMessageField(value: &self._avatar) }()
+      case 5: try { try decoder.decodeSingularMessageField(value: &self._restriction) }()
       default: break
       }
     }
@@ -1309,6 +1345,9 @@ nonisolated extension Hawkr_Identity_V1alpha1_GetSessionResponse: SwiftProtobuf.
     try { if let v = self._avatar {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
     } }()
+    try { if let v = self._restriction {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1317,6 +1356,7 @@ nonisolated extension Hawkr_Identity_V1alpha1_GetSessionResponse: SwiftProtobuf.
     if lhs._suspension != rhs._suspension {return false}
     if lhs.displayName != rhs.displayName {return false}
     if lhs._avatar != rhs._avatar {return false}
+    if lhs._restriction != rhs._restriction {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1359,6 +1399,50 @@ nonisolated extension Hawkr_Identity_V1alpha1_Suspension: SwiftProtobuf.Message,
 
   public static func ==(lhs: Hawkr_Identity_V1alpha1_Suspension, rhs: Hawkr_Identity_V1alpha1_Suspension) -> Bool {
     if lhs._suspendedAt != rhs._suspendedAt {return false}
+    if lhs.category != rhs.category {return false}
+    if lhs.reason != rhs.reason {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Identity_V1alpha1_Restriction: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".Restriction"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}restricted_at\0\u{1}category\0\u{1}reason\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._restrictedAt) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.category) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.reason) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._restrictedAt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    if self.category != .unspecified {
+      try visitor.visitSingularEnumField(value: self.category, fieldNumber: 2)
+    }
+    if !self.reason.isEmpty {
+      try visitor.visitSingularStringField(value: self.reason, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Identity_V1alpha1_Restriction, rhs: Hawkr_Identity_V1alpha1_Restriction) -> Bool {
+    if lhs._restrictedAt != rhs._restrictedAt {return false}
     if lhs.category != rhs.category {return false}
     if lhs.reason != rhs.reason {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}

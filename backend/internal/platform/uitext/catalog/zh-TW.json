@@ -986,6 +986,73 @@
       "message": "審核中",
       "description": "檢舉還沒有結果（outcome 沒有設值）時，結果欄位顯示的文字。"
     },
+    "moderation.Enforcement.appeal_blocked_appealed": {
+      "message": "這筆處分已經申覆過，每筆只能申覆一次。",
+      "description": "不能申覆的原因：已申覆過。"
+    },
+    "moderation.Enforcement.appeal_blocked_expired": {
+      "message": "申覆期限已過，無法再申覆。",
+      "description": "不能申覆的原因：期限已過。"
+    },
+    "moderation.Enforcement.appeal_blocked_revoked": {
+      "message": "這筆處分已撤銷，不需要申覆。",
+      "description": "不能申覆的原因：已撤銷。"
+    },
+    "moderation.Enforcement.open_ended": {
+      "message": "直到解除",
+      "description": "處分沒有結束時間時顯示在迄時間的位置。"
+    },
+    "moderation.EnforcementKind.ENFORCEMENT_KIND_ACCOUNT_SUSPENSION": {
+      "message": "停權",
+      "description": "處分種類：帳號停權。",
+      "descriptionOverride": "處分種類：帳號停權。"
+    },
+    "moderation.EnforcementKind.ENFORCEMENT_KIND_BUYER_RESTRICTION": {
+      "message": "限制買家功能",
+      "description": "處分種類：限制買家功能。",
+      "descriptionOverride": "處分種類：限制買家功能。"
+    },
+    "moderation.EnforcementKind.ENFORCEMENT_KIND_HIDDEN_CONTENT": {
+      "message": "隱藏內容",
+      "description": "處分種類：平台隱藏了買家的內容。",
+      "descriptionOverride": "處分種類：平台隱藏了買家的內容。"
+    },
+    "moderation.EnforcementKind.ENFORCEMENT_KIND_WARNING": {
+      "message": "警告",
+      "description": "處分種類：警告。",
+      "descriptionOverride": "處分種類：警告。"
+    },
+    "moderation.EnforcementKind.effect.ENFORCEMENT_KIND_ACCOUNT_SUSPENSION": {
+      "message": "停權期間可以瀏覽，無法下單、留言、按讚、追蹤或修改資料。",
+      "description": "處分詳情的「影響範圍」，依種類；限制的內容要和伺服器受限守門清單一致。（值 ENFORCEMENT_KIND_ACCOUNT_SUSPENSION）"
+    },
+    "moderation.EnforcementKind.effect.ENFORCEMENT_KIND_BUYER_RESTRICTION": {
+      "message": "受限期間無法下單、接受報價、寫評價、留言、在討論區發言、傳訊息給賣家、按讚、分享、追蹤店家、領取優惠券、加入或調整購物車、發布詢價，也不能申請開店。既有訂單的付款、取消、收貨與售後，以及檢舉照常；以店家身分做的事不受影響。",
+      "description": "處分詳情的「影響範圍」，依種類；限制的內容要和伺服器受限守門清單一致。（值 ENFORCEMENT_KIND_BUYER_RESTRICTION）"
+    },
+    "moderation.EnforcementKind.effect.ENFORCEMENT_KIND_HIDDEN_CONTENT": {
+      "message": "被隱藏的內容不再公開顯示，其他功能不受影響。",
+      "description": "處分詳情的「影響範圍」，依種類；限制的內容要和伺服器受限守門清單一致。（值 ENFORCEMENT_KIND_HIDDEN_CONTENT）"
+    },
+    "moderation.EnforcementKind.effect.ENFORCEMENT_KIND_WARNING": {
+      "message": "警告不限制任何功能，僅記錄在案。",
+      "description": "處分詳情的「影響範圍」，依種類；限制的內容要和伺服器受限守門清單一致。（值 ENFORCEMENT_KIND_WARNING）"
+    },
+    "moderation.EnforcementState.ENFORCEMENT_STATE_ACTIVE": {
+      "message": "生效中",
+      "description": "處分狀態：仍在生效。",
+      "descriptionOverride": "處分狀態：仍在生效。"
+    },
+    "moderation.EnforcementState.ENFORCEMENT_STATE_ENDED": {
+      "message": "已結束",
+      "description": "處分狀態：期限已到。",
+      "descriptionOverride": "處分狀態：期限已到。"
+    },
+    "moderation.EnforcementState.ENFORCEMENT_STATE_REVOKED": {
+      "message": "已撤銷",
+      "description": "處分狀態：平台已撤銷。",
+      "descriptionOverride": "處分狀態：平台已撤銷。"
+    },
     "moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION": {
       "message": "已處理（不違規）",
       "description": "案件認定不違規。"
@@ -3249,6 +3316,9 @@
         ]
       },
       "description": "代行稽核紀錄上的風險標記；只有高風險有標記。"
+    },
+    "moderation.EnforcementKind.effect": {
+      "description": "處分詳情的「影響範圍」，依種類；限制的內容要和伺服器受限守門清單一致。"
     },
     "ordering.NotReceivedReportStatus.seller_label": {
       "description": "賣家端的售後狀態字。"

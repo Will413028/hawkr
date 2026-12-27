@@ -178,18 +178,21 @@ type ReplyInput struct {
 }
 
 type HideInput struct {
-	ReviewID  uuid.UUID
-	Category  string
-	Text      string
-	SourceRef string
-	AdminID   int64
+	EnforcementID  uuid.UUID
+	AppealDeadline time.Time
+	ReviewID       uuid.UUID
+	Category       string
+	Text           string
+	SourceRef      string
+	AdminID        int64
 }
 
 type RestoreInput struct {
-	ReviewID uuid.UUID
-	AdminID  int64
-	Reason   string
-	Cause    policy.RestoreCause
+	EnforcementID uuid.UUID
+	ReviewID      uuid.UUID
+	AdminID       int64
+	Reason        string
+	Cause         policy.RestoreCause
 
 	SourceRef string
 }
@@ -248,24 +251,25 @@ type Catalog interface {
 }
 
 type ReviewHidden struct {
-	EventID    uuid.UUID
-	OccurredAt time.Time
-	SanctionID uuid.UUID
-	ReviewID   uuid.UUID
-	BuyerID    int64
-	Category   policy.Category
-	SourceRef  string
-	AppealPath policy.AppealPath
+	EventID        uuid.UUID
+	OccurredAt     time.Time
+	SanctionID     uuid.UUID
+	ReviewID       uuid.UUID
+	BuyerID        int64
+	Category       policy.Category
+	SourceRef      string
+	EnforcementID  uuid.UUID
+	AppealDeadline time.Time
 }
 
 type ReviewRestored struct {
-	EventID    uuid.UUID
-	OccurredAt time.Time
-	SanctionID uuid.UUID
-	ReviewID   uuid.UUID
-	BuyerID    int64
-	Category   policy.Category
-	SourceRef  string
-	AppealPath policy.AppealPath
-	Cause      policy.RestoreCause
+	EventID       uuid.UUID
+	OccurredAt    time.Time
+	SanctionID    uuid.UUID
+	ReviewID      uuid.UUID
+	BuyerID       int64
+	Category      policy.Category
+	SourceRef     string
+	EnforcementID uuid.UUID
+	Cause         policy.RestoreCause
 }

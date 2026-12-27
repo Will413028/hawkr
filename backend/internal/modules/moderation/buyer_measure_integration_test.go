@@ -68,6 +68,11 @@ func TestEveryBuyerMeasurePublishesWhetherAnotherIsStillActive(t *testing.T) {
 	if len(created) != 3 || created[0].OtherActive || !created[1].OtherActive || !created[2].OtherActive {
 		t.Fatalf("成立事件 = %+v", created)
 	}
+	for _, e := range created {
+		if e.AppealDeadline == nil || !e.AppealDeadline.Equal(f.clock().Add(appealPeriod)) {
+			t.Fatalf("成立事件要帶申覆期限 = %+v", e)
+		}
+	}
 
 	f.revokeBuyerMeasure(t, first)
 	if !f.restricted(t, buyerID) {
@@ -80,6 +85,11 @@ func TestEveryBuyerMeasurePublishesWhetherAnotherIsStillActive(t *testing.T) {
 	f.revokeBuyerMeasure(t, warning)
 	if len(ended) != 3 || !ended[0].OtherActive || ended[1].OtherActive || ended[2].OtherActive || ended[0].Cause != BuyerMeasureRevokedEnd {
 		t.Fatalf("結束事件 = %+v", ended)
+	}
+	for _, e := range ended {
+		if e.AppealDeadline != nil {
+			t.Fatalf("撤銷後不能申覆，事件不帶期限 = %+v", e)
+		}
 	}
 }
 

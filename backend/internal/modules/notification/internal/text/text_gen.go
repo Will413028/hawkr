@@ -657,6 +657,19 @@ func DeviceTokenInvalid(l uitext.Locale) uitext.Message {
 	return uitext.CatalogMessage("notification.device_token.invalid", uitext.ZhTW, "推播 token 必須是 1 到 4096 個字元。")
 }
 
+type EnforcementWithAppealDeadlineArgs struct {
+	Body     string
+	Deadline string
+}
+
+func EnforcementWithAppealDeadline(l uitext.Locale, a EnforcementWithAppealDeadlineArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.enforcement.with_appeal_deadline", uitext.EN, a.Body+" You can appeal once before "+a.Deadline+".")
+	}
+	return uitext.CatalogMessage("notification.enforcement.with_appeal_deadline", uitext.ZhTW, a.Body+"如有異議，可在 "+a.Deadline+" 前提出一次申覆。")
+}
+
 type EnforcementAppealDecidedBodyAcceptedArgs struct {
 	Time string
 }

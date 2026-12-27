@@ -12,6 +12,31 @@ import (
 	"uuid"
 )
 
+const currentRestriction = `-- name: CurrentRestriction :one
+SELECT r.measure_id, r.restricted_at FROM buyer.restrictions r
+JOIN buyer.buyers b ON b.buyer_id = r.buyer_id
+WHERE b.account_id = $1 AND r.released_at IS NULL AND (r.ends_at IS NULL OR r.ends_at > $2::timestamptz)
+ORDER BY r.restricted_at, r.measure_id
+LIMIT 1
+`
+
+type CurrentRestrictionParams struct {
+	AccountID int64
+	Now       time.Time
+}
+
+type CurrentRestrictionRow struct {
+	MeasureID    uuid.UUID
+	RestrictedAt time.Time
+}
+
+func (q *Queries) CurrentRestriction(ctx context.Context, arg CurrentRestrictionParams) (CurrentRestrictionRow, error) {
+	row := q.db.QueryRow(ctx, currentRestriction, arg.AccountID, arg.Now)
+	var i CurrentRestrictionRow
+	err := row.Scan(&i.MeasureID, &i.RestrictedAt)
+	return i, err
+}
+
 const insertRestriction = `-- name: InsertRestriction :execrows
 INSERT INTO buyer.restrictions (measure_id, buyer_id, restricted_at, ends_at)
 VALUES ($1, $2, $3::timestamptz, $4)

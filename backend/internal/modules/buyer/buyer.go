@@ -433,6 +433,12 @@ func (module *Module) PeriodicJobs() []*river.PeriodicJob {
 
 type RestrictInput = model.RestrictInput
 
+type CurrentRestriction = model.CurrentRestriction
+
+func (module *Module) CurrentRestriction(ctx context.Context, accountID int64) (CurrentRestriction, bool, error) {
+	return module.restriction.Current(ctx, accountID)
+}
+
 func (module *Module) RestrictBuyer(ctx context.Context, in RestrictInput) error {
 	return module.restriction.Restrict(ctx, in)
 }

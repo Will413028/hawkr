@@ -17,7 +17,7 @@ import type { SellerDelegationState } from "@hawkr/api/gen/hawkr/delegation/v1al
 import type { AuditAction, AuditResourceType, AuditResult, Capability, DelegationReason, DelegationStatus, RiskLevel } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import type { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1alpha1/discovery_pb";
 import type { RejectReason } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
-import type { ReportOutcome, ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import type { EnforcementKind, EnforcementState, ReportOutcome, ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import type { NotificationCategory, NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
 import type { AfterSaleType, Carrier, NotReceivedReportStatus, OrderCancellationReason, OrderCancellationRole, OrderRefundState, OrderSource, OrderStatus, ReturnReason, ReturnRequestStatus, ReturnShippingPayer } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import type { EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentDisputeStatus, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
@@ -248,6 +248,21 @@ export type UiTextKey =
 	| "media.RejectReason.REJECT_REASON_SIZE_MISMATCH"
 	| "media.RejectReason.REJECT_REASON_UNRECOGNIZED_FORMAT"
 	| "moderation.CommunityReport.outcome_unset"
+	| "moderation.Enforcement.appeal_blocked_appealed"
+	| "moderation.Enforcement.appeal_blocked_expired"
+	| "moderation.Enforcement.appeal_blocked_revoked"
+	| "moderation.Enforcement.open_ended"
+	| "moderation.EnforcementKind.ENFORCEMENT_KIND_ACCOUNT_SUSPENSION"
+	| "moderation.EnforcementKind.ENFORCEMENT_KIND_BUYER_RESTRICTION"
+	| "moderation.EnforcementKind.ENFORCEMENT_KIND_HIDDEN_CONTENT"
+	| "moderation.EnforcementKind.ENFORCEMENT_KIND_WARNING"
+	| "moderation.EnforcementKind.effect.ENFORCEMENT_KIND_ACCOUNT_SUSPENSION"
+	| "moderation.EnforcementKind.effect.ENFORCEMENT_KIND_BUYER_RESTRICTION"
+	| "moderation.EnforcementKind.effect.ENFORCEMENT_KIND_HIDDEN_CONTENT"
+	| "moderation.EnforcementKind.effect.ENFORCEMENT_KIND_WARNING"
+	| "moderation.EnforcementState.ENFORCEMENT_STATE_ACTIVE"
+	| "moderation.EnforcementState.ENFORCEMENT_STATE_ENDED"
+	| "moderation.EnforcementState.ENFORCEMENT_STATE_REVOKED"
 	| "moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION"
 	| "moderation.ReportOutcome.REPORT_OUTCOME_VIOLATION"
 	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_BUYER"
@@ -1344,6 +1359,60 @@ export function mediaRejectReason(v: RejectReason): UiMessage | undefined {
 
 export function moderationCommunityReportOutcomeUnset(): UiMessage {
 	return { key: "moderation.CommunityReport.outcome_unset" };
+}
+
+export function moderationEnforcementAppealBlockedAppealed(): UiMessage {
+	return { key: "moderation.Enforcement.appeal_blocked_appealed" };
+}
+
+export function moderationEnforcementAppealBlockedExpired(): UiMessage {
+	return { key: "moderation.Enforcement.appeal_blocked_expired" };
+}
+
+export function moderationEnforcementAppealBlockedRevoked(): UiMessage {
+	return { key: "moderation.Enforcement.appeal_blocked_revoked" };
+}
+
+export function moderationEnforcementOpenEnded(): UiMessage {
+	return { key: "moderation.Enforcement.open_ended" };
+}
+
+const MODERATION_ENFORCEMENT_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "moderation.EnforcementKind.ENFORCEMENT_KIND_WARNING",
+	2: "moderation.EnforcementKind.ENFORCEMENT_KIND_BUYER_RESTRICTION",
+	3: "moderation.EnforcementKind.ENFORCEMENT_KIND_ACCOUNT_SUSPENSION",
+	4: "moderation.EnforcementKind.ENFORCEMENT_KIND_HIDDEN_CONTENT",
+};
+
+export function moderationEnforcementKind(v: EnforcementKind): UiMessage | undefined {
+	const key = MODERATION_ENFORCEMENT_KIND[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const MODERATION_ENFORCEMENT_KIND_EFFECT: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "moderation.EnforcementKind.effect.ENFORCEMENT_KIND_WARNING",
+	2: "moderation.EnforcementKind.effect.ENFORCEMENT_KIND_BUYER_RESTRICTION",
+	3: "moderation.EnforcementKind.effect.ENFORCEMENT_KIND_ACCOUNT_SUSPENSION",
+	4: "moderation.EnforcementKind.effect.ENFORCEMENT_KIND_HIDDEN_CONTENT",
+};
+
+export function moderationEnforcementKindEffect(v: EnforcementKind): UiMessage | undefined {
+	const key = MODERATION_ENFORCEMENT_KIND_EFFECT[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const MODERATION_ENFORCEMENT_STATE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "moderation.EnforcementState.ENFORCEMENT_STATE_ACTIVE",
+	2: "moderation.EnforcementState.ENFORCEMENT_STATE_ENDED",
+	3: "moderation.EnforcementState.ENFORCEMENT_STATE_REVOKED",
+};
+
+export function moderationEnforcementState(v: EnforcementState): UiMessage | undefined {
+	const key = MODERATION_ENFORCEMENT_STATE[v];
+	if (key === undefined) return undefined;
+	return { key };
 }
 
 const MODERATION_REPORT_OUTCOME: Readonly<Partial<Record<number, UiTextKey>>> = {

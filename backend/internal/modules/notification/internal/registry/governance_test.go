@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
@@ -174,19 +175,21 @@ func TestExpandRejectsValuesThatHaveNoText(t *testing.T) {
 	}
 }
 
-func TestEveryAppealPathRendersAndAnUnknownOneFails(t *testing.T) {
+func TestHiddenNoticeNeedsItsEnforcementAndDeadline(t *testing.T) {
 	hidden := entryOf(t, "content_hidden")
-	for _, path := range policy.AppealPaths() {
-		for _, l := range []uitext.Locale{uitext.ZhTW, uitext.EN} {
-			raw := mustJSON(t, ContentHiddenParams{SanctionID: exampleSanctionID, BuyerID: 42, Source: ContentSourceMessage, Category: policy.Spam, AppealPath: path, OccurredAt: exampleAt})
-			if _, err := hidden.Render(l, raw); err != nil {
-				t.Errorf("申訴途徑 %s/%s：%v", path, l, err)
-			}
-		}
+	good := ContentHiddenParams{
+		SanctionID: exampleSanctionID, EnforcementID: exampleBuyerMeasureID, BuyerID: 42, Source: ContentSourceSocial, Category: policy.Spam,
+		AppealDeadline: exampleAt, OccurredAt: exampleAt,
 	}
-	bad := mustJSON(t, ContentHiddenParams{SanctionID: exampleSanctionID, BuyerID: 42, Source: ContentSourceSocial, Category: policy.Spam, AppealPath: "PORTAL", OccurredAt: exampleAt})
-	if _, err := hidden.Render(uitext.EN, bad); err == nil {
-		t.Error("不認得的申訴途徑應該組字失敗")
+	if _, err := hidden.Render(uitext.EN, mustJSON(t, good)); err != nil {
+		t.Fatal(err)
+	}
+	noID, noDeadline := good, good
+	noID.EnforcementID, noDeadline.AppealDeadline = uuid.UUID{}, time.Time{}
+	for name, p := range map[string]ContentHiddenParams{"缺認定 ID": noID, "缺期限": noDeadline} {
+		if _, err := hidden.Render(uitext.EN, mustJSON(t, p)); err == nil {
+			t.Errorf("%s 應該組字失敗", name)
+		}
 	}
 }
 

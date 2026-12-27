@@ -6,7 +6,6 @@ import TextScaleControl from "@/components/shared/TextScaleControl";
 import ThemeToggle from "@/components/shared/ThemeToggle";
 import { messagesFor } from "@/lib/intl/config";
 import type { AppLocale } from "@/lib/intl/locales";
-import AccountRestrictedSection from "./AccountRestrictedSection";
 import DeleteAccountSection from "./DeleteAccountSection";
 import SignInMethodsSection from "./SignInMethodsSection";
 import { DISPLAY_ROW } from "./settings-row";
@@ -98,7 +97,6 @@ export default function Page({ locale }: { locale: AppLocale }) {
 				subtitle="一站管理你的帳號、購物偏好、通知設定。"
 			>
 				<div className="flex flex-col gap-4">
-					<AccountRestrictedSection />
 					<section className="seller-card">
 						<header className="seller-card__head">
 							<h2>顯示</h2>

@@ -655,14 +655,14 @@
       "name": "hawkr.moderation.v1alpha1.EnforcementKind",
       "tsName": "EnforcementKind",
       "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
-      "inCatalog": false,
+      "inCatalog": true,
       "serverOwned": false
     },
     {
       "name": "hawkr.moderation.v1alpha1.EnforcementState",
       "tsName": "EnforcementState",
       "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
-      "inCatalog": false,
+      "inCatalog": true,
       "serverOwned": false
     },
     {

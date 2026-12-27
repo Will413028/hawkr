@@ -285,6 +285,51 @@
     "moderation.CommunityReport.outcome_unset": {
       "message": "Under review"
     },
+    "moderation.Enforcement.appeal_blocked_appealed": {
+      "message": "You have already appealed this action. Each action can be appealed once."
+    },
+    "moderation.Enforcement.appeal_blocked_expired": {
+      "message": "The appeal period has ended, so this action can no longer be appealed."
+    },
+    "moderation.Enforcement.appeal_blocked_revoked": {
+      "message": "This action has been revoked, so there is nothing to appeal."
+    },
+    "moderation.Enforcement.open_ended": {
+      "message": "Until lifted"
+    },
+    "moderation.EnforcementKind.ENFORCEMENT_KIND_ACCOUNT_SUSPENSION": {
+      "message": "Suspension"
+    },
+    "moderation.EnforcementKind.ENFORCEMENT_KIND_BUYER_RESTRICTION": {
+      "message": "Buying features restricted"
+    },
+    "moderation.EnforcementKind.ENFORCEMENT_KIND_HIDDEN_CONTENT": {
+      "message": "Content hidden"
+    },
+    "moderation.EnforcementKind.ENFORCEMENT_KIND_WARNING": {
+      "message": "Warning"
+    },
+    "moderation.EnforcementKind.effect.ENFORCEMENT_KIND_ACCOUNT_SUSPENSION": {
+      "message": "While suspended you can browse, but you cannot place orders, comment, like, follow or edit your data."
+    },
+    "moderation.EnforcementKind.effect.ENFORCEMENT_KIND_BUYER_RESTRICTION": {
+      "message": "While restricted you cannot place orders, accept quotes, write reviews, comment, post in discussion boards, message sellers, like, share, follow stores, claim coupons, add to or change your cart, publish quote requests or apply to open a store. Payment, cancellation, receiving and after-sales for existing orders, and reporting, still work, and so does anything you do as a store."
+    },
+    "moderation.EnforcementKind.effect.ENFORCEMENT_KIND_HIDDEN_CONTENT": {
+      "message": "The hidden content is no longer publicly visible. Nothing else is affected."
+    },
+    "moderation.EnforcementKind.effect.ENFORCEMENT_KIND_WARNING": {
+      "message": "A warning does not limit any feature. It is kept on record."
+    },
+    "moderation.EnforcementState.ENFORCEMENT_STATE_ACTIVE": {
+      "message": "In effect"
+    },
+    "moderation.EnforcementState.ENFORCEMENT_STATE_ENDED": {
+      "message": "Ended"
+    },
+    "moderation.EnforcementState.ENFORCEMENT_STATE_REVOKED": {
+      "message": "Revoked"
+    },
     "moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION": {
       "message": "Resolved (no violation)"
     },

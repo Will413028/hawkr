@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -25,7 +27,7 @@ type SubmitAppealInput struct {
 	RequestID     uuid.UUID
 }
 
-type RestoreHidden func(ctx context.Context, caseID uuid.UUID, adminID int64, reason string) error
+type RestoreHidden func(ctx context.Context, caseID, violationID uuid.UUID, adminID int64, reason string) error
 
 const appealReasonMaxRunes = 2000
 
@@ -322,7 +324,7 @@ func (s *Service) DecideHideAppeal(ctx context.Context, in sanction.DecideAppeal
 			return fmt.Errorf("moderation：隱藏的認定 %s 沒有案件", finding.ID)
 		}
 		if in.Outcome == sanction.RequestAccepted {
-			if err := restore(ctx, *finding.CaseID, in.AdminID, text.BuyerAppealHideRestored(uitext.ZhTW).String()); err != nil {
+			if err := restore(ctx, *finding.CaseID, finding.ID, in.AdminID, text.BuyerAppealHideRestored(uitext.ZhTW).String()); err != nil {
 				return err
 			}
 		}
@@ -366,4 +368,23 @@ func (s *Service) DecideHideAppeal(ctx context.Context, in sanction.DecideAppeal
 
 func errNoPendingAppeal() error {
 	return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureNoPendingAppeal())
+}
+
+func appealDeadline(createdAt, now time.Time, appealed bool) *time.Time {
+	deadline := createdAt.Add(sanction.AppealWindow)
+	if appealed || !now.Before(deadline) {
+		return nil
+	}
+	return &deadline
+}
+
+func (s *Service) openAppealDeadline(ctx context.Context, measureID uuid.UUID, createdAt, now time.Time) (*time.Time, error) {
+	requests, err := s.q(ctx).RequestsByMeasures(ctx, []uuid.UUID{measureID})
+	if err != nil {
+		return nil, fmt.Errorf("moderation：讀取措施 %s 的申覆：%w", measureID, err)
+	}
+	appealed := slices.ContainsFunc(requests, func(r store.ModerationMeasureRequest) bool {
+		return r.Kind == string(sanction.RequestKindAppeal)
+	})
+	return appealDeadline(createdAt, now, appealed), nil
 }

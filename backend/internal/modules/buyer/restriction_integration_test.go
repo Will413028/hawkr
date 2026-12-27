@@ -95,6 +95,35 @@ func TestLockAnyStintLocksAClosedBuyer(t *testing.T) {
 	}
 }
 
+func TestCurrentRestrictionNamesTheOldestOneInForceForTheAccount(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	b, other := profile(t, f, 1), profile(t, f, 2)
+	past := f.now.Add(-time.Hour)
+	expired := restrictInput(f, b.BuyerID, &past)
+	expired.At = f.now.Add(-4 * time.Hour)
+	older, newer := restrictInput(f, b.BuyerID, nil), restrictInput(f, b.BuyerID, nil)
+	older.At = f.now.Add(-3 * time.Hour)
+	for _, in := range []RestrictInput{expired, newer, older} {
+		must(t, f.module.RestrictBuyer(ctx, in))
+	}
+	got, ok, err := f.module.CurrentRestriction(ctx, b.AccountID)
+	must(t, err)
+	if !ok || got.MeasureID != older.MeasureID || !got.RestrictedAt.Equal(older.At) {
+		t.Fatalf("受限紀錄 %+v %v，預期 %s", got, ok, older.MeasureID)
+	}
+	if _, ok, err := f.module.CurrentRestriction(ctx, other.AccountID); err != nil || ok {
+		t.Fatalf("沒受限的帳號：%v %v", ok, err)
+	}
+	must(t, f.module.LiftRestriction(ctx, b.BuyerID, older.MeasureID, f.now))
+	got, ok, err = f.module.CurrentRestriction(ctx, b.AccountID)
+	must(t, err)
+	if !ok || got.MeasureID != newer.MeasureID {
+		t.Fatalf("解除後 %+v %v，預期 %s", got, ok, newer.MeasureID)
+	}
+}
+
 func TestRestrictionInputsAndBuyerStates(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

@@ -376,15 +376,11 @@
 		},
 		"suspension": {
 			"bannerTitle": "帳號已停權，部分功能受限",
-			"bannerLink": "查看詳情",
-			"sectionTitle": "帳號受限",
-			"date": "停權日期",
-			"category": "類別",
-			"reason": "說明",
-			"note": "停權期間可以瀏覽，無法下單、留言、按讚、追蹤或修改資料。"
+			"bannerLink": "查看詳情"
 		},
 		"menu": {
-			"blocked": "封鎖名單"
+			"blocked": "封鎖名單",
+			"enforcements": "措施與申覆"
 		},
 		"blocked": {
 			"title": "封鎖名單",
@@ -410,6 +406,31 @@
 		},
 		"coupons": {
 			"subtitle": "結帳時可從持有的優惠券中選一張使用。"
+		},
+		"restriction": {
+			"bannerTitle": "買家功能受限"
+		},
+		"enforcements": {
+			"title": "措施與申覆",
+			"detailTitle": "措施詳情",
+			"backToList": "返回措施與申覆",
+			"empty": "尚無措施紀錄",
+			"startLine": "開始時間：{time}",
+			"endLine": "結束時間：{time}",
+			"statement": "平台說明",
+			"scope": "影響範圍",
+			"hiddenContent": "被隱藏的內容",
+			"deadlineLine": "申覆期限：{time}",
+			"appealHeading": "申覆",
+			"appealReason": "申覆理由",
+			"appealPlaceholder": "請說明你認為這項措施有誤的原因",
+			"appealSubmit": "送出申覆",
+			"appealSubmitting": "送出中…",
+			"appealRequired": "請填寫申覆理由",
+			"appealTooLong": "申覆理由最多 {max} 字",
+			"appealSubmittedAt": "送出時間：{time}",
+			"decisionReason": "裁定說明",
+			"decidedAt": "裁定時間：{time}"
 		}
 	},
 	"feed": {

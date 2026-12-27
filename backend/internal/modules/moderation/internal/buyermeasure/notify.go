@@ -90,9 +90,13 @@ func (s *Service) NotifyEnd(ctx context.Context, args NotifyEndArgs) error {
 		if err != nil {
 			return err
 		}
+		deadline, err := s.openAppealDeadline(ctx, row.ID, row.CreatedAt, now)
+		if err != nil {
+			return err
+		}
 		return events.Publish(ctx, s.d.Events, BuyerMeasureEnded{
 			EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, BuyerID: *row.BuyerID, AccountID: row.AccountID, Kind: Kind(row.Kind),
-			Cause: EndExpired, OtherActive: other,
+			Cause: EndExpired, OtherActive: other, AppealDeadline: deadline,
 		})
 	})
 }

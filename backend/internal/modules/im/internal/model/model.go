@@ -215,18 +215,21 @@ type ReportedChatMessage struct {
 }
 
 type HideInput struct {
-	MessageID uuid.UUID
-	AdminID   int64
-	Category  string
-	Text      string
-	SourceRef string
+	EnforcementID  uuid.UUID
+	AppealDeadline time.Time
+	MessageID      uuid.UUID
+	AdminID        int64
+	Category       string
+	Text           string
+	SourceRef      string
 }
 
 type RestoreInput struct {
-	MessageID uuid.UUID
-	AdminID   int64
-	Reason    string
-	Cause     policy.RestoreCause
+	EnforcementID uuid.UUID
+	MessageID     uuid.UUID
+	AdminID       int64
+	Reason        string
+	Cause         policy.RestoreCause
 
 	SourceRef string
 }
@@ -272,7 +275,8 @@ type MessageHidden struct {
 	AuthorID       int64
 	Category       policy.Category
 	SourceRef      string
-	AppealPath     policy.AppealPath
+	EnforcementID  uuid.UUID
+	AppealDeadline time.Time
 }
 
 type MessageRestored struct {
@@ -285,6 +289,6 @@ type MessageRestored struct {
 	AuthorID       int64
 	Category       policy.Category
 	SourceRef      string
-	AppealPath     policy.AppealPath
+	EnforcementID  uuid.UUID
 	Cause          policy.RestoreCause
 }

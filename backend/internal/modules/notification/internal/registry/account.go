@@ -21,32 +21,35 @@ const (
 )
 
 type BuyerMeasureIssuedParams struct {
-	AccountID   int64           `json:"account_id"`
-	MeasureID   uuid.UUID       `json:"measure_id"`
-	Kind        string          `json:"kind"`
-	Category    policy.Category `json:"category"`
-	EndsAt      *time.Time      `json:"ends_at"`
-	OtherActive bool            `json:"other_active"`
-	OccurredAt  time.Time       `json:"occurred_at"`
+	AccountID      int64           `json:"account_id"`
+	MeasureID      uuid.UUID       `json:"measure_id"`
+	Kind           string          `json:"kind"`
+	Category       policy.Category `json:"category"`
+	EndsAt         *time.Time      `json:"ends_at"`
+	OtherActive    bool            `json:"other_active"`
+	OccurredAt     time.Time       `json:"occurred_at"`
+	AppealDeadline *time.Time      `json:"appeal_deadline"`
 }
 
 type BuyerMeasureRevisedParams struct {
-	AccountID   int64      `json:"account_id"`
-	MeasureID   uuid.UUID  `json:"measure_id"`
-	Kind        string     `json:"kind"`
-	Revision    int32      `json:"revision"`
-	EndsAt      *time.Time `json:"ends_at"`
-	OtherActive bool       `json:"other_active"`
-	OccurredAt  time.Time  `json:"occurred_at"`
+	AccountID      int64      `json:"account_id"`
+	MeasureID      uuid.UUID  `json:"measure_id"`
+	Kind           string     `json:"kind"`
+	Revision       int32      `json:"revision"`
+	EndsAt         *time.Time `json:"ends_at"`
+	OtherActive    bool       `json:"other_active"`
+	OccurredAt     time.Time  `json:"occurred_at"`
+	AppealDeadline *time.Time `json:"appeal_deadline"`
 }
 
 type BuyerMeasureEndedParams struct {
-	AccountID   int64     `json:"account_id"`
-	MeasureID   uuid.UUID `json:"measure_id"`
-	Kind        string    `json:"kind"`
-	Cause       string    `json:"cause"`
-	OtherActive bool      `json:"other_active"`
-	OccurredAt  time.Time `json:"occurred_at"`
+	AccountID      int64      `json:"account_id"`
+	MeasureID      uuid.UUID  `json:"measure_id"`
+	Kind           string     `json:"kind"`
+	Cause          string     `json:"cause"`
+	OtherActive    bool       `json:"other_active"`
+	OccurredAt     time.Time  `json:"occurred_at"`
+	AppealDeadline *time.Time `json:"appeal_deadline"`
 }
 
 type EnforcementAppealDecidedParams struct {
@@ -69,6 +72,17 @@ var (
 )
 
 var accountTypes = []Entry{buyerMeasureIssued, buyerMeasureRevised, buyerMeasureEnded, enforcementAppealDecided}
+
+func enforcementPath(id uuid.UUID) string { return "/account/enforcements/" + id.String() }
+
+func withAppealDeadline(l uitext.Locale, c Content, deadline *time.Time) Content {
+	if deadline == nil {
+		return c
+	}
+	c.Fragments = append(c.Fragments, c.Body)
+	c.Body = text.EnforcementWithAppealDeadline(l, text.EnforcementWithAppealDeadlineArgs{Body: c.Body.String(), Deadline: uitext.FormatDateTime(l, *deadline)})
+	return c
+}
 
 func buyerMeasureDefinition[P any](d Definition[P], accountID func(P) int64) Definition[P] {
 	d.Audiences = []model.Audience{model.AudienceBuyer}
@@ -119,9 +133,10 @@ var buyerMeasureIssued = Define(buyerMeasureDefinition(Definition[BuyerMeasureIs
 		default:
 			return Content{}, badParams("買家措施種類 %q 與期限的組合不成立", p.Kind)
 		}
-		return withOtherActive(l, out, p.OtherActive), nil
+		return withOtherActive(l, withAppealDeadline(l, out, p.AppealDeadline), p.OtherActive), nil
 	},
-	Example: BuyerMeasureIssuedParams{AccountID: 42, MeasureID: exampleBuyerMeasureID, Kind: BuyerMeasureWarning, Category: policy.Spam, OccurredAt: exampleAt},
+	DeepLink: func(p BuyerMeasureIssuedParams) string { return enforcementPath(p.MeasureID) },
+	Example:  BuyerMeasureIssuedParams{AccountID: 42, MeasureID: exampleBuyerMeasureID, Kind: BuyerMeasureWarning, Category: policy.Spam, OccurredAt: exampleAt},
 }, func(p BuyerMeasureIssuedParams) int64 { return p.AccountID }))
 
 var buyerMeasureRevised = Define(buyerMeasureDefinition(Definition[BuyerMeasureRevisedParams]{
@@ -150,9 +165,10 @@ var buyerMeasureRevised = Define(buyerMeasureDefinition(Definition[BuyerMeasureR
 		default:
 			return Content{}, badParams("買家措施種類 %q 沒有期限可改", p.Kind)
 		}
-		return withOtherActive(l, out, p.OtherActive), nil
+		return withOtherActive(l, withAppealDeadline(l, out, p.AppealDeadline), p.OtherActive), nil
 	},
-	Example: BuyerMeasureRevisedParams{AccountID: 42, MeasureID: exampleBuyerMeasureID, Kind: BuyerMeasureRestriction, Revision: 2, OccurredAt: exampleAt},
+	DeepLink: func(p BuyerMeasureRevisedParams) string { return enforcementPath(p.MeasureID) },
+	Example:  BuyerMeasureRevisedParams{AccountID: 42, MeasureID: exampleBuyerMeasureID, Kind: BuyerMeasureRestriction, Revision: 2, OccurredAt: exampleAt},
 }, func(p BuyerMeasureRevisedParams) int64 { return p.AccountID }))
 
 var buyerMeasureEnded = Define(buyerMeasureDefinition(Definition[BuyerMeasureEndedParams]{
@@ -182,9 +198,10 @@ var buyerMeasureEnded = Define(buyerMeasureDefinition(Definition[BuyerMeasureEnd
 		default:
 			return Content{}, badParams("買家措施種類 %q 與結束原因 %q 的組合不成立", p.Kind, p.Cause)
 		}
-		return withOtherActive(l, out, p.OtherActive), nil
+		return withOtherActive(l, withAppealDeadline(l, out, p.AppealDeadline), p.OtherActive), nil
 	},
-	Example: BuyerMeasureEndedParams{AccountID: 42, MeasureID: exampleBuyerMeasureID, Kind: BuyerMeasureRestriction, Cause: BuyerMeasureEndRevoked, OccurredAt: exampleAt},
+	DeepLink: func(p BuyerMeasureEndedParams) string { return enforcementPath(p.MeasureID) },
+	Example:  BuyerMeasureEndedParams{AccountID: 42, MeasureID: exampleBuyerMeasureID, Kind: BuyerMeasureRestriction, Cause: BuyerMeasureEndRevoked, OccurredAt: exampleAt},
 }, func(p BuyerMeasureEndedParams) int64 { return p.AccountID }))
 
 var enforcementAppealDecided = Define(buyerMeasureDefinition(Definition[EnforcementAppealDecidedParams]{
@@ -205,5 +222,6 @@ var enforcementAppealDecided = Define(buyerMeasureDefinition(Definition[Enforcem
 		}
 		return withOtherActive(l, out, p.OtherActive), nil
 	},
-	Example: EnforcementAppealDecidedParams{AccountID: 42, RequestID: exampleBuyerMeasureID, EnforcementID: exampleBuyerMeasureID, Outcome: EnforcementAppealAccepted, OccurredAt: exampleAt},
+	DeepLink: func(p EnforcementAppealDecidedParams) string { return enforcementPath(p.EnforcementID) },
+	Example:  EnforcementAppealDecidedParams{AccountID: 42, RequestID: exampleBuyerMeasureID, EnforcementID: exampleBuyerMeasureID, Outcome: EnforcementAppealAccepted, OccurredAt: exampleAt},
 }, func(p EnforcementAppealDecidedParams) int64 { return p.AccountID }))

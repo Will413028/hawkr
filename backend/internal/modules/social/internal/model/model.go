@@ -297,18 +297,21 @@ type Target struct {
 }
 
 type HideInput struct {
-	Target    Target
-	Category  string
-	Text      string
-	SourceRef string
-	AdminID   int64
+	EnforcementID  uuid.UUID
+	AppealDeadline time.Time
+	Target         Target
+	Category       string
+	Text           string
+	SourceRef      string
+	AdminID        int64
 }
 
 type RestoreInput struct {
-	Target  Target
-	AdminID int64
-	Reason  string
-	Cause   policy.RestoreCause
+	EnforcementID uuid.UUID
+	Target        Target
+	AdminID       int64
+	Reason        string
+	Cause         policy.RestoreCause
 
 	SourceRef string
 }

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
@@ -43,7 +44,8 @@ func TestHidePublishesReviewHiddenOnceAndRestorePublishesReviewRestored(t *testi
 	hidden, restored := record[review.ReviewHidden](f), record[review.ReviewRestored](f)
 	b := f.newBuyer(t)
 	r := f.submit(t, b, f.exposableStore(t), 700, 4, "評價")
-	in := review.HideInput{ReviewID: r.ID, Category: "SPAM", Text: "管理員自由文字", SourceRef: "moderation:case:3", AdminID: 1}
+	enforcement, deadline := uuid.NewV7(), time.Date(2027, 6, 1, 0, 0, 0, 0, time.UTC)
+	in := review.HideInput{EnforcementID: enforcement, AppealDeadline: deadline, ReviewID: r.ID, Category: "SPAM", Text: "管理員自由文字", SourceRef: "moderation:case:3", AdminID: 1}
 	h := must[review.Hide](t)(f.module.Hide(ctx, in))
 	got := hidden.all()
 	if len(got) != 1 {
@@ -51,16 +53,16 @@ func TestHidePublishesReviewHiddenOnceAndRestorePublishesReviewRestored(t *testi
 	}
 	e := got[0]
 	if e.SanctionID != h.ID || e.ReviewID != r.ID || e.BuyerID != b.BuyerID || e.Category != policy.Spam || e.SourceRef != "moderation:case:3" ||
-		e.AppealPath != policy.AppealNone || e.EventID == uuid.Nil() || e.OccurredAt.IsZero() {
+		e.EnforcementID != enforcement || !e.AppealDeadline.Equal(deadline) || e.EventID == uuid.Nil() || e.OccurredAt.IsZero() {
 		t.Fatalf("event=%+v", e)
 	}
 	if again := must[review.Hide](t)(f.module.Hide(ctx, in)); again.Created || len(hidden.all()) != 1 {
 		t.Fatalf("冪等的重複隱藏不得再發事件：%+v events=%d", again, len(hidden.all()))
 	}
-	must[review.Hide](t)(f.module.Restore(ctx, review.RestoreInput{ReviewID: r.ID, AdminID: 1, Reason: "誤判", SourceRef: "moderation:case:3", Cause: policy.RestoreAppealAccepted}))
+	must[review.Hide](t)(f.module.Restore(ctx, review.RestoreInput{EnforcementID: enforcement, ReviewID: r.ID, AdminID: 1, Reason: "誤判", SourceRef: "moderation:case:3", Cause: policy.RestoreAppealAccepted}))
 	gotR := restored.all()
 	if len(gotR) != 1 || gotR[0].SanctionID != h.ID || gotR[0].ReviewID != r.ID || gotR[0].BuyerID != b.BuyerID || gotR[0].Category != policy.Spam ||
-		gotR[0].SourceRef != "moderation:case:3" || gotR[0].AppealPath != policy.AppealNone || gotR[0].Cause != policy.RestoreAppealAccepted {
+		gotR[0].SourceRef != "moderation:case:3" || gotR[0].EnforcementID != enforcement || gotR[0].Cause != policy.RestoreAppealAccepted {
 		t.Fatalf("restored=%+v", gotR)
 	}
 }

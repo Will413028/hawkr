@@ -2,7 +2,7 @@ import type { AccountMenuIconName } from "@/features/account/components/AccountM
 import { HAWKR_AGENT_ENABLED } from "@/features/procurement-assistant/availability";
 import { ASSISTANT_PROCUREMENT_PATH } from "@/features/procurement-assistant/routes";
 
-export type BuyerMenuLabelKey = "blocked";
+export type BuyerMenuLabelKey = "blocked" | "enforcements";
 
 export type BuyerMenuItem = {
 	href: string;
@@ -31,6 +31,11 @@ const BASE_BUYER_MENU_ITEMS = [
 	{ label: "個人資料", href: "/account/profile", icon: "profile" },
 	{ label: "收貨地址", href: "/account/addresses", icon: "addresses" },
 	{ label: "我的檢舉", href: "/account/reports", icon: "reports" },
+	{
+		labelKey: "enforcements",
+		href: "/account/enforcements",
+		icon: "enforcements",
+	},
 	{ labelKey: "blocked", href: "/account/blocked", icon: "blocked" },
 ] as const satisfies ReadonlyArray<BuyerMenuItem>;
 
@@ -74,6 +79,7 @@ export const BUYER_MENU_GROUPS: ReadonlyArray<BuyerMenuGroup> = [
 			BASE_BUYER_MENU_ITEMS[7],
 			BASE_BUYER_MENU_ITEMS[10],
 			BASE_BUYER_MENU_ITEMS[11],
+			BASE_BUYER_MENU_ITEMS[12],
 		],
 	},
 	{

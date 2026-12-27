@@ -105,26 +105,27 @@ type PostPublishRepeated struct{ PostWritten }
 type PostUnpublishRepeated struct{ PostWritten }
 
 type ContentHidden struct {
-	EventID    uuid.UUID
-	OccurredAt time.Time
-	SanctionID uuid.UUID
-	Target     Target
-	Author     Actor
-	Category   policy.Category
-	SourceRef  string
-	AppealPath policy.AppealPath
+	EventID        uuid.UUID
+	OccurredAt     time.Time
+	SanctionID     uuid.UUID
+	Target         Target
+	Author         Actor
+	Category       policy.Category
+	SourceRef      string
+	EnforcementID  uuid.UUID
+	AppealDeadline time.Time
 }
 
 type ContentRestored struct {
-	EventID    uuid.UUID
-	OccurredAt time.Time
-	SanctionID uuid.UUID
-	Target     Target
-	Author     Actor
-	Category   policy.Category
-	SourceRef  string
-	AppealPath policy.AppealPath
-	Cause      policy.RestoreCause
+	EventID       uuid.UUID
+	OccurredAt    time.Time
+	SanctionID    uuid.UUID
+	Target        Target
+	Author        Actor
+	Category      policy.Category
+	SourceRef     string
+	EnforcementID uuid.UUID
+	Cause         policy.RestoreCause
 }
 
 type PostContentChanged struct{ PostID uuid.UUID }

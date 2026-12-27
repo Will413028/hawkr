@@ -83,39 +83,42 @@ const (
 )
 
 type BuyerMeasureCreated struct {
-	EventID     uuid.UUID
-	OccurredAt  time.Time
-	MeasureID   uuid.UUID
-	BuyerID     int64
-	AccountID   int64
-	Kind        Kind
-	Category    policy.Category
-	EndsAt      *time.Time
-	OtherActive bool
+	EventID        uuid.UUID
+	OccurredAt     time.Time
+	MeasureID      uuid.UUID
+	BuyerID        int64
+	AccountID      int64
+	Kind           Kind
+	Category       policy.Category
+	EndsAt         *time.Time
+	OtherActive    bool
+	AppealDeadline *time.Time
 }
 
 type BuyerMeasureRevised struct {
-	EventID     uuid.UUID
-	OccurredAt  time.Time
-	MeasureID   uuid.UUID
-	BuyerID     int64
-	AccountID   int64
-	Kind        Kind
-	Revision    int32
-	EndsAt      *time.Time
-	OtherActive bool
+	EventID        uuid.UUID
+	OccurredAt     time.Time
+	MeasureID      uuid.UUID
+	BuyerID        int64
+	AccountID      int64
+	Kind           Kind
+	Revision       int32
+	EndsAt         *time.Time
+	OtherActive    bool
+	AppealDeadline *time.Time
 }
 
 type BuyerMeasureEnded struct {
-	EventID     uuid.UUID
-	OccurredAt  time.Time
-	MeasureID   uuid.UUID
-	BuyerID     int64
-	AccountID   int64
-	Kind        Kind
-	Cause       EndCause
-	Reason      sanction.RevokeReason
-	OtherActive bool
+	EventID        uuid.UUID
+	OccurredAt     time.Time
+	MeasureID      uuid.UUID
+	BuyerID        int64
+	AccountID      int64
+	Kind           Kind
+	Cause          EndCause
+	Reason         sanction.RevokeReason
+	OtherActive    bool
+	AppealDeadline *time.Time
 }
 
 type EnforcementAppealDecided struct {

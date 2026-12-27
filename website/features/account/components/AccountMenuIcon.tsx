@@ -13,6 +13,7 @@ export type AccountMenuIconName =
 	| "addresses"
 	| "findSellers"
 	| "reports"
+	| "enforcements"
 	| "blocked"
 	| "sellerCenter";
 
@@ -34,6 +35,7 @@ const ACCOUNT_MENU_ICONS: Record<AccountMenuIconName, AppIconName> = {
 	addresses: "location",
 	findSellers: "sparkle",
 	reports: "flag",
+	enforcements: "shield",
 	blocked: "block",
 	sellerCenter: "storefront",
 };

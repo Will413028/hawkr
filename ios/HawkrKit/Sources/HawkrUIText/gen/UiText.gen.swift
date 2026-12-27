@@ -717,6 +717,75 @@ extension Hawkr_Media_V1alpha1_RejectReason {
   }
 }
 
+extension Hawkr_Moderation_V1alpha1_EnforcementKind {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "警告"
+    case (.en, 1):
+      return "Warning"
+    case (.zhTw, 2):
+      return "限制買家功能"
+    case (.en, 2):
+      return "Buying features restricted"
+    case (.zhTw, 3):
+      return "停權"
+    case (.en, 3):
+      return "Suspension"
+    case (.zhTw, 4):
+      return "隱藏內容"
+    case (.en, 4):
+      return "Content hidden"
+    default:
+      return nil
+    }
+  }
+
+  public func effect(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "警告不限制任何功能，僅記錄在案。"
+    case (.en, 1):
+      return "A warning does not limit any feature. It is kept on record."
+    case (.zhTw, 2):
+      return "受限期間無法下單、接受報價、寫評價、留言、在討論區發言、傳訊息給賣家、按讚、分享、追蹤店家、領取優惠券、加入或調整購物車、發布詢價，也不能申請開店。既有訂單的付款、取消、收貨與售後，以及檢舉照常；以店家身分做的事不受影響。"
+    case (.en, 2):
+      return "While restricted you cannot place orders, accept quotes, write reviews, comment, post in discussion boards, message sellers, like, share, follow stores, claim coupons, add to or change your cart, publish quote requests or apply to open a store. Payment, cancellation, receiving and after-sales for existing orders, and reporting, still work, and so does anything you do as a store."
+    case (.zhTw, 3):
+      return "停權期間可以瀏覽，無法下單、留言、按讚、追蹤或修改資料。"
+    case (.en, 3):
+      return "While suspended you can browse, but you cannot place orders, comment, like, follow or edit your data."
+    case (.zhTw, 4):
+      return "被隱藏的內容不再公開顯示，其他功能不受影響。"
+    case (.en, 4):
+      return "The hidden content is no longer publicly visible. Nothing else is affected."
+    default:
+      return nil
+    }
+  }
+}
+
+extension Hawkr_Moderation_V1alpha1_EnforcementState {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "生效中"
+    case (.en, 1):
+      return "In effect"
+    case (.zhTw, 2):
+      return "已結束"
+    case (.en, 2):
+      return "Ended"
+    case (.zhTw, 3):
+      return "已撤銷"
+    case (.en, 3):
+      return "Revoked"
+    default:
+      return nil
+    }
+  }
+}
+
 extension Hawkr_Moderation_V1alpha1_ReportOutcome {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
@@ -2652,6 +2721,42 @@ public func moderationCommunityReportOutcomeUnset(_ locale: UiLocale) -> String 
     return "審核中"
   case .en:
     return "Under review"
+  }
+}
+
+public func moderationEnforcementAppealBlockedAppealed(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "這筆處分已經申覆過，每筆只能申覆一次。"
+  case .en:
+    return "You have already appealed this action. Each action can be appealed once."
+  }
+}
+
+public func moderationEnforcementAppealBlockedExpired(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "申覆期限已過，無法再申覆。"
+  case .en:
+    return "The appeal period has ended, so this action can no longer be appealed."
+  }
+}
+
+public func moderationEnforcementAppealBlockedRevoked(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "這筆處分已撤銷，不需要申覆。"
+  case .en:
+    return "This action has been revoked, so there is nothing to appeal."
+  }
+}
+
+public func moderationEnforcementOpenEnded(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "直到解除"
+  case .en:
+    return "Until lifted"
   }
 }
 

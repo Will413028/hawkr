@@ -186,6 +186,9 @@
     "device_token.invalid": {
       "message": "The push token must be 1 to 4096 characters."
     },
+    "enforcement.with_appeal_deadline": {
+      "message": "{body} You can appeal once before {deadline}."
+    },
     "enforcement_appeal_decided.body_accepted": {
       "message": "On {time} the platform accepted your appeal and revoked the enforcement action."
     },

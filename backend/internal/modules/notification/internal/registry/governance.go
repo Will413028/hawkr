@@ -596,27 +596,22 @@ func contentSourceLabel(l uitext.Locale, source string) (uitext.Message, error) 
 	return uitext.Message{}, fmt.Errorf("內容來源 %q 沒有文案", source)
 }
 
-func checkAppealPath(p policy.AppealPath) error {
-	if !p.Valid() {
-		return fmt.Errorf("申訴途徑 %q 沒有文案", p)
-	}
-	return nil
-}
-
 type ContentHiddenParams struct {
-	SanctionID uuid.UUID         `json:"sanction_id"`
-	BuyerID    int64             `json:"buyer_id"`
-	Source     string            `json:"source"`
-	Category   policy.Category   `json:"category"`
-	AppealPath policy.AppealPath `json:"appeal_path"`
-	OccurredAt time.Time         `json:"occurred_at"`
+	SanctionID     uuid.UUID       `json:"sanction_id"`
+	EnforcementID  uuid.UUID       `json:"enforcement_id"`
+	BuyerID        int64           `json:"buyer_id"`
+	Source         string          `json:"source"`
+	Category       policy.Category `json:"category"`
+	AppealDeadline time.Time       `json:"appeal_deadline"`
+	OccurredAt     time.Time       `json:"occurred_at"`
 }
 
 type ContentRestoredParams struct {
-	SanctionID uuid.UUID `json:"sanction_id"`
-	BuyerID    int64     `json:"buyer_id"`
-	Source     string    `json:"source"`
-	OccurredAt time.Time `json:"occurred_at"`
+	SanctionID    uuid.UUID `json:"sanction_id"`
+	EnforcementID uuid.UUID `json:"enforcement_id"`
+	BuyerID       int64     `json:"buyer_id"`
+	Source        string    `json:"source"`
+	OccurredAt    time.Time `json:"occurred_at"`
 }
 
 func authorDefinition[P any](d Definition[P], buyerID func(P) int64, sanctionID func(P) uuid.UUID, occurredAt func(P) time.Time) Definition[P] {
@@ -634,8 +629,8 @@ var contentHidden = Define(authorDefinition(Definition[ContentHiddenParams]{
 	Name:              "content_hidden",
 	IdempotencySource: "social.ContentHidden、review.ReviewHidden、im.MessageHidden 的 SanctionID",
 	Text: func(l uitext.Locale, p ContentHiddenParams) (Content, error) {
-		if err := checkAppealPath(p.AppealPath); err != nil {
-			return Content{}, err
+		if p.EnforcementID == (uuid.UUID{}) || p.AppealDeadline.IsZero() {
+			return Content{}, badParams("隱藏的通知缺認定 ID 或申覆期限")
 		}
 		source, err := contentSourceLabel(l, p.Source)
 		if err != nil {
@@ -645,13 +640,17 @@ var contentHidden = Define(authorDefinition(Definition[ContentHiddenParams]{
 		if err != nil {
 			return Content{}, err
 		}
-		return Content{
+		return withAppealDeadline(l, Content{
 			Title:     text.ContentHiddenTitle(l),
 			Body:      text.ContentHiddenBody(l, text.ContentHiddenBodyArgs{Source: source.String(), Time: messageTime(l, p.OccurredAt), Reason: reason.String()}),
 			Fragments: []uitext.Message{source, reason},
-		}, nil
+		}, &p.AppealDeadline), nil
 	},
-	Example: ContentHiddenParams{SanctionID: exampleSanctionID, BuyerID: 42, Source: ContentSourceSocial, Category: policy.Spam, AppealPath: policy.AppealNone, OccurredAt: exampleAt},
+	DeepLink: func(p ContentHiddenParams) string { return enforcementPath(p.EnforcementID) },
+	Example: ContentHiddenParams{
+		SanctionID: exampleSanctionID, EnforcementID: exampleBuyerMeasureID, BuyerID: 42, Source: ContentSourceSocial, Category: policy.Spam,
+		AppealDeadline: exampleAt.AddDate(1, 0, 0), OccurredAt: exampleAt,
+	},
 },
 	func(p ContentHiddenParams) int64 { return p.BuyerID },
 	func(p ContentHiddenParams) uuid.UUID { return p.SanctionID },
@@ -661,6 +660,9 @@ var contentRestored = Define(authorDefinition(Definition[ContentRestoredParams]{
 	Name:              "content_restored",
 	IdempotencySource: "social.ContentRestored、review.ReviewRestored、im.MessageRestored 的 SanctionID",
 	Text: func(l uitext.Locale, p ContentRestoredParams) (Content, error) {
+		if p.EnforcementID == (uuid.UUID{}) {
+			return Content{}, badParams("內容恢復的通知缺認定 ID")
+		}
 		source, err := contentSourceLabel(l, p.Source)
 		if err != nil {
 			return Content{}, err
@@ -671,7 +673,8 @@ var contentRestored = Define(authorDefinition(Definition[ContentRestoredParams]{
 			Fragments: []uitext.Message{source},
 		}, nil
 	},
-	Example: ContentRestoredParams{SanctionID: exampleSanctionID, BuyerID: 42, Source: ContentSourceReview, OccurredAt: exampleAt},
+	DeepLink: func(p ContentRestoredParams) string { return enforcementPath(p.EnforcementID) },
+	Example:  ContentRestoredParams{SanctionID: exampleSanctionID, EnforcementID: exampleBuyerMeasureID, BuyerID: 42, Source: ContentSourceReview, OccurredAt: exampleAt},
 },
 	func(p ContentRestoredParams) int64 { return p.BuyerID },
 	func(p ContentRestoredParams) uuid.UUID { return p.SanctionID },

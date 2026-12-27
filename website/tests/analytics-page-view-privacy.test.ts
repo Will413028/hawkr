@@ -254,3 +254,14 @@ test("my reports routes keep a static list path and mask the report id", () => {
 		"/en/account/reports/:id",
 	);
 });
+
+test("enforcement routes keep a static list path and mask the action id", () => {
+	assert.equal(
+		privacySafeRoutePathname("/account/enforcements"),
+		"/account/enforcements",
+	);
+	assert.equal(
+		privacySafeRoutePathname("/en/account/enforcements/8438563840634"),
+		"/en/account/enforcements/:id",
+	);
+});

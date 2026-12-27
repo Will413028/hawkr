@@ -2,9 +2,12 @@ package restriction
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 	"uuid"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/store"
@@ -113,6 +116,17 @@ func (s *Service) AccountRestricted(ctx context.Context, accountID int64) (bool,
 		return false, fmt.Errorf("buyer：讀取帳號 %d 的買家是否受限：%w", accountID, err)
 	}
 	return restricted, nil
+}
+
+func (s *Service) Current(ctx context.Context, accountID int64) (model.CurrentRestriction, bool, error) {
+	row, err := s.q(ctx).CurrentRestriction(ctx, store.CurrentRestrictionParams{AccountID: accountID, Now: s.deps.Now()})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.CurrentRestriction{}, false, nil
+	}
+	if err != nil {
+		return model.CurrentRestriction{}, false, fmt.Errorf("buyer：讀取帳號 %d 的限制紀錄：%w", accountID, err)
+	}
+	return model.CurrentRestriction{MeasureID: row.MeasureID, RestrictedAt: row.RestrictedAt}, true, nil
 }
 
 func lockOpenBuyer(ctx context.Context, q *store.Queries, buyerID int64) error {

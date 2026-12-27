@@ -25,6 +25,8 @@ export interface MockIdentity {
 	accountId: string;
 
 	roles: ReadonlyArray<"buyer" | "seller">;
+	suspended?: boolean;
+	restricted?: boolean;
 }
 
 function identityMethod(service: string, method: string): RegExp {
@@ -135,6 +137,16 @@ export const LIST_MY_REPORTS_URL =
 	/\/api\/connect\/hawkr\.moderation\.v1alpha1\.ModerationAppService\/ListMyReports(?:\?|$)/;
 export const GET_MY_REPORT_URL =
 	/\/api\/connect\/hawkr\.seller\.v1alpha1\.SellerReportAppService\/GetMyReport(?:\?|$)/;
+function moderationMethod(method: string): RegExp {
+	return new RegExp(
+		`/api/connect/hawkr\\.moderation\\.v1alpha1\\.ModerationAppService/${method}(?:\\?|$)`,
+	);
+}
+export const LIST_MY_ENFORCEMENTS_URL = moderationMethod("ListMyEnforcements");
+export const GET_MY_ENFORCEMENT_URL = moderationMethod("GetMyEnforcement");
+export const SUBMIT_ENFORCEMENT_APPEAL_URL = moderationMethod(
+	"SubmitEnforcementAppeal",
+);
 export const LIST_BLOCKED_BUYERS_URL = sellerMethod("ListBlockedBuyers");
 export const GET_MY_STORE_OPENING_URL = sellerMethod("GetMyStoreOpening");
 export const GET_MY_PAYOUT_STORES_URL = sellerMethod("GetMyPayoutStores");
@@ -1138,6 +1150,20 @@ export function fulfillConnect(
 	});
 }
 
+export function enforcementJson(overrides: Record<string, unknown> = {}) {
+	return {
+		id: "enforcement-1",
+		kind: "ENFORCEMENT_KIND_ACCOUNT_SUSPENSION",
+		state: "ENFORCEMENT_STATE_ACTIVE",
+		category: "POLICY_CATEGORY_SPAM",
+		statement: "路由測試平台說明",
+		createTime: "2026-01-01T00:00:00Z",
+		canAppeal: true,
+		appealDeadline: "2026-07-04T00:00:00Z",
+		...overrides,
+	};
+}
+
 export interface GatewayMockOptions {
 	identity?: MockIdentity;
 
@@ -1523,6 +1549,15 @@ export async function setupGatewayMocks(
 			evidence: [],
 			canSupplement: true,
 			supplementMax: 10,
+		});
+	});
+
+	await page.route(LIST_MY_ENFORCEMENTS_URL, (route) => {
+		void fulfillConnect(route, {});
+	});
+	await page.route(GET_MY_ENFORCEMENT_URL, (route) => {
+		void fulfillConnect(route, {
+			enforcement: enforcementJson({ id: "route-enforcement-1" }),
 		});
 	});
 

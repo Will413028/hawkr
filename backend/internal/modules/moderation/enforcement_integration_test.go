@@ -379,6 +379,32 @@ func TestAHideAppealRestoresTheContentOnlyWhenAccepted(t *testing.T) {
 	}
 }
 
+func TestHideEventsNameTheFindingAsTheEnforcement(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	var hides []social.ContentHidden
+	var restores []social.ContentRestored
+	events.Subscribe(f.bus, func(_ context.Context, e social.ContentHidden) error {
+		hides = append(hides, e)
+		return nil
+	})
+	events.Subscribe(f.bus, func(_ context.Context, e social.ContentRestored) error {
+		restores = append(restores, e)
+		return nil
+	})
+	decidedAt := f.clock()
+	_, _, finding := f.hiddenComment(t)
+	if len(hides) != 1 || hides[0].EnforcementID != finding || !hides[0].AppealDeadline.Equal(decidedAt.Add(appealPeriod)) {
+		t.Fatalf("隱藏事件 %+v，認定 %s", hides, finding)
+	}
+	mustV[CaseDetail](t)(f.module.RevokeHide(context.Background(), RevokeHideInput{
+		ViolationID: finding, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/RevokeHide"}, Reason: "誤判",
+	}))
+	if len(restores) != 1 || restores[0].EnforcementID != finding {
+		t.Fatalf("還原事件 %+v，認定 %s", restores, finding)
+	}
+}
+
 func TestRevokingAHideClosesItsPendingAppeal(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -25,6 +25,7 @@ func TestGoldenRendering(t *testing.T) {
 			params: `{"measure_id":"0190a000-0000-7000-8000-000000000001","kind":"ACCOUNT_SUSPENSION","category":"SPAM","other_active":false,"occurred_at":"2026-11-23T04:30:00Z"}`,
 			want: Rendered{
 				Title: "帳號已被停權", Body: "你的帳號已於 2026/11/23 12:30 因「垃圾訊息」被停權，直到解除為止，部分功能受到限制。",
+				DeepLink:     "/account/enforcements/0190a000-0000-7000-8000-000000000001",
 				Presentation: model.PresentationAccount, Locale: uitext.ZhTW,
 			},
 		},
@@ -33,6 +34,7 @@ func TestGoldenRendering(t *testing.T) {
 			params: `{"measure_id":"0190a000-0000-7000-8000-000000000001","kind":"ACCOUNT_SUSPENSION","category":"FRAUD","ends_at":"2026-11-24T16:05:00Z","other_active":false,"occurred_at":"2026-11-23T04:30:00Z"}`,
 			want: Rendered{
 				Title: "Your account has been suspended", Body: "Your account was suspended on 2026/11/23 12:30, until 2026/11/25 00:05, for the following reason: Fraud or transaction manipulation. Some features are restricted.",
+				DeepLink:     "/en/account/enforcements/0190a000-0000-7000-8000-000000000001",
 				Presentation: model.PresentationAccount, Locale: uitext.EN,
 			},
 		},
@@ -41,6 +43,16 @@ func TestGoldenRendering(t *testing.T) {
 			params: `{"measure_id":"0190a000-0000-7000-8000-000000000001","kind":"WARNING","category":"HARASSMENT","other_active":true,"occurred_at":"2026-11-23T04:30:00Z"}`,
 			want: Rendered{
 				Title: "你收到一則警告", Body: "你於 2026/11/23 12:30 因「騷擾或霸凌」收到平台的警告。請留意社群規範。另有其他處分仍在生效中，不受這則通知影響。",
+				DeepLink:     "/account/enforcements/0190a000-0000-7000-8000-000000000001",
+				Presentation: model.PresentationAccount, Locale: uitext.ZhTW,
+			},
+		},
+		{
+			typ: "buyer_measure_issued", locale: uitext.ZhTW,
+			params: `{"measure_id":"0190a000-0000-7000-8000-000000000001","kind":"WARNING","category":"SPAM","other_active":false,"appeal_deadline":"2027-05-26T04:30:00Z","occurred_at":"2026-11-23T04:30:00Z"}`,
+			want: Rendered{
+				Title: "你收到一則警告", Body: "你於 2026/11/23 12:30 因「垃圾訊息」收到平台的警告。請留意社群規範。如有異議，可在 2027/05/26 12:30 前提出一次申覆。",
+				DeepLink:     "/account/enforcements/0190a000-0000-7000-8000-000000000001",
 				Presentation: model.PresentationAccount, Locale: uitext.ZhTW,
 			},
 		},
@@ -49,6 +61,7 @@ func TestGoldenRendering(t *testing.T) {
 			params: `{"measure_id":"0190a000-0000-7000-8000-000000000001","kind":"BUYER_RESTRICTION","revision":2,"ends_at":"2026-11-24T16:05:00Z","other_active":false,"occurred_at":"2026-11-23T04:30:00Z"}`,
 			want: Rendered{
 				Title: "買家功能限制的期限已變更", Body: "平台已於 2026/11/23 12:30 變更你的買家功能限制：到 2026/11/25 00:05 為止。",
+				DeepLink:     "/account/enforcements/0190a000-0000-7000-8000-000000000001",
 				Presentation: model.PresentationAccount, Locale: uitext.ZhTW,
 			},
 		},
@@ -57,6 +70,7 @@ func TestGoldenRendering(t *testing.T) {
 			params: `{"measure_id":"0190a000-0000-7000-8000-000000000001","kind":"ACCOUNT_SUSPENSION","cause":"REVOKED","other_active":false,"occurred_at":"2026-11-23T04:30:00Z"}`,
 			want: Rendered{
 				Title: "停權已結束", Body: "平台已於 2026/11/23 12:30 解除一項帳號停權。",
+				DeepLink:     "/account/enforcements/0190a000-0000-7000-8000-000000000001",
 				Presentation: model.PresentationAccount, Locale: uitext.ZhTW,
 			},
 		},
@@ -65,22 +79,25 @@ func TestGoldenRendering(t *testing.T) {
 			params: `{"measure_id":"0190a000-0000-7000-8000-000000000001","kind":"BUYER_RESTRICTION","cause":"EXPIRED","other_active":true,"occurred_at":"2026-11-23T04:30:00Z"}`,
 			want: Rendered{
 				Title: "A restriction on your buying features has ended", Body: "A restriction on your buying features expired on 2026/11/23 12:30. Another action on your account is still in effect and is not changed by this notice.",
+				DeepLink:     "/en/account/enforcements/0190a000-0000-7000-8000-000000000001",
 				Presentation: model.PresentationAccount, Locale: uitext.EN,
 			},
 		},
 		{
 			typ: "enforcement_appeal_decided", locale: uitext.ZhTW,
-			params: `{"outcome":"ACCEPTED","occurred_at":"2026-11-23T04:30:00Z"}`,
+			params: `{"enforcement_id":"0190a000-0000-7000-8000-000000000001","outcome":"ACCEPTED","occurred_at":"2026-11-23T04:30:00Z"}`,
 			want: Rendered{
 				Title: "申覆結果已出", Body: "平台已於 2026/11/23 12:30 裁定你的申覆成立，該處分已撤銷。",
+				DeepLink:     "/account/enforcements/0190a000-0000-7000-8000-000000000001",
 				Presentation: model.PresentationAccount, Locale: uitext.ZhTW,
 			},
 		},
 		{
 			typ: "enforcement_appeal_decided", locale: uitext.EN,
-			params: `{"outcome":"REJECTED","occurred_at":"2026-11-23T04:30:00Z"}`,
+			params: `{"enforcement_id":"0190a000-0000-7000-8000-000000000001","outcome":"REJECTED","occurred_at":"2026-11-23T04:30:00Z"}`,
 			want: Rendered{
 				Title: "Your appeal has been decided", Body: "On 2026/11/23 12:30 the platform rejected your appeal. The enforcement action stays in place.",
+				DeepLink:     "/en/account/enforcements/0190a000-0000-7000-8000-000000000001",
 				Presentation: model.PresentationAccount, Locale: uitext.EN,
 			},
 		},
@@ -96,7 +113,7 @@ func TestGoldenRendering(t *testing.T) {
 			continue
 		}
 		if got.Title != c.want.Title || got.Body != c.want.Body || got.Locale != c.want.Locale || got.Presentation != c.want.Presentation ||
-			got.DeepLink != "" || got.ImageKey != "" || got.AggregationKey != "" || len(got.ActorAccounts) != 0 || got.StateHint != model.StateHintNone {
+			got.DeepLink != c.want.DeepLink || got.ImageKey != "" || got.AggregationKey != "" || len(got.ActorAccounts) != 0 || got.StateHint != model.StateHintNone {
 			t.Errorf("%s/%s 的輸出\n got  %+v\n want %+v", c.typ, c.locale, got, c.want)
 		}
 	}

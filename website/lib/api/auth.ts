@@ -1,4 +1,3 @@
-import { timestampDate } from "@bufbuild/protobuf/wkt";
 import {
 	Code,
 	ConnectError,
@@ -32,6 +31,7 @@ function identityApp(options?: TransportOptions) {
 
 function toIdentity(account: Account, res: GetSessionResponse): Identity {
 	const suspension = res.suspension;
+	const restriction = res.restriction;
 	return {
 		accountId: account.id,
 		isSeller: account.roles.includes(Role.SELLER),
@@ -40,11 +40,16 @@ function toIdentity(account: Account, res: GetSessionResponse): Identity {
 		...(suspension
 			? {
 					suspension: {
-						suspendedAt: suspension.suspendedAt
-							? timestampDate(suspension.suspendedAt).toISOString()
-							: undefined,
 						category: suspension.category,
 						reason: suspension.reason,
+					},
+				}
+			: {}),
+		...(restriction
+			? {
+					restriction: {
+						category: restriction.category,
+						reason: restriction.reason,
 					},
 				}
 			: {}),

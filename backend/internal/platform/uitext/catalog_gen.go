@@ -1010,6 +1010,108 @@ func (t Text) ModerationCommunityReportOutcomeUnset() Message {
 	return CatalogMessage("moderation.CommunityReport.outcome_unset", ZhTW, "審核中")
 }
 
+func (t Text) ModerationEnforcementAppealBlockedAppealed() Message {
+	if t.Locale() == EN {
+		return CatalogMessage("moderation.Enforcement.appeal_blocked_appealed", EN, "You have already appealed this action. Each action can be appealed once.")
+	}
+	return CatalogMessage("moderation.Enforcement.appeal_blocked_appealed", ZhTW, "這筆處分已經申覆過，每筆只能申覆一次。")
+}
+
+func (t Text) ModerationEnforcementAppealBlockedExpired() Message {
+	if t.Locale() == EN {
+		return CatalogMessage("moderation.Enforcement.appeal_blocked_expired", EN, "The appeal period has ended, so this action can no longer be appealed.")
+	}
+	return CatalogMessage("moderation.Enforcement.appeal_blocked_expired", ZhTW, "申覆期限已過，無法再申覆。")
+}
+
+func (t Text) ModerationEnforcementAppealBlockedRevoked() Message {
+	if t.Locale() == EN {
+		return CatalogMessage("moderation.Enforcement.appeal_blocked_revoked", EN, "This action has been revoked, so there is nothing to appeal.")
+	}
+	return CatalogMessage("moderation.Enforcement.appeal_blocked_revoked", ZhTW, "這筆處分已撤銷，不需要申覆。")
+}
+
+func (t Text) ModerationEnforcementOpenEnded() Message {
+	if t.Locale() == EN {
+		return CatalogMessage("moderation.Enforcement.open_ended", EN, "Until lifted")
+	}
+	return CatalogMessage("moderation.Enforcement.open_ended", ZhTW, "直到解除")
+}
+
+func (t Text) ModerationEnforcementKind(v string) (Message, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "WARNING":
+			return CatalogMessage("moderation.EnforcementKind.ENFORCEMENT_KIND_WARNING", EN, "Warning"), true
+		case "BUYER_RESTRICTION":
+			return CatalogMessage("moderation.EnforcementKind.ENFORCEMENT_KIND_BUYER_RESTRICTION", EN, "Buying features restricted"), true
+		case "ACCOUNT_SUSPENSION":
+			return CatalogMessage("moderation.EnforcementKind.ENFORCEMENT_KIND_ACCOUNT_SUSPENSION", EN, "Suspension"), true
+		case "HIDDEN_CONTENT":
+			return CatalogMessage("moderation.EnforcementKind.ENFORCEMENT_KIND_HIDDEN_CONTENT", EN, "Content hidden"), true
+		}
+	}
+	switch v {
+	case "WARNING":
+		return CatalogMessage("moderation.EnforcementKind.ENFORCEMENT_KIND_WARNING", ZhTW, "警告"), true
+	case "BUYER_RESTRICTION":
+		return CatalogMessage("moderation.EnforcementKind.ENFORCEMENT_KIND_BUYER_RESTRICTION", ZhTW, "限制買家功能"), true
+	case "ACCOUNT_SUSPENSION":
+		return CatalogMessage("moderation.EnforcementKind.ENFORCEMENT_KIND_ACCOUNT_SUSPENSION", ZhTW, "停權"), true
+	case "HIDDEN_CONTENT":
+		return CatalogMessage("moderation.EnforcementKind.ENFORCEMENT_KIND_HIDDEN_CONTENT", ZhTW, "隱藏內容"), true
+	}
+	return Message{}, false
+}
+
+func (t Text) ModerationEnforcementKindEffect(v string) (Message, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "WARNING":
+			return CatalogMessage("moderation.EnforcementKind.effect.ENFORCEMENT_KIND_WARNING", EN, "A warning does not limit any feature. It is kept on record."), true
+		case "BUYER_RESTRICTION":
+			return CatalogMessage("moderation.EnforcementKind.effect.ENFORCEMENT_KIND_BUYER_RESTRICTION", EN, "While restricted you cannot place orders, accept quotes, write reviews, comment, post in discussion boards, message sellers, like, share, follow stores, claim coupons, add to or change your cart, publish quote requests or apply to open a store. Payment, cancellation, receiving and after-sales for existing orders, and reporting, still work, and so does anything you do as a store."), true
+		case "ACCOUNT_SUSPENSION":
+			return CatalogMessage("moderation.EnforcementKind.effect.ENFORCEMENT_KIND_ACCOUNT_SUSPENSION", EN, "While suspended you can browse, but you cannot place orders, comment, like, follow or edit your data."), true
+		case "HIDDEN_CONTENT":
+			return CatalogMessage("moderation.EnforcementKind.effect.ENFORCEMENT_KIND_HIDDEN_CONTENT", EN, "The hidden content is no longer publicly visible. Nothing else is affected."), true
+		}
+	}
+	switch v {
+	case "WARNING":
+		return CatalogMessage("moderation.EnforcementKind.effect.ENFORCEMENT_KIND_WARNING", ZhTW, "警告不限制任何功能，僅記錄在案。"), true
+	case "BUYER_RESTRICTION":
+		return CatalogMessage("moderation.EnforcementKind.effect.ENFORCEMENT_KIND_BUYER_RESTRICTION", ZhTW, "受限期間無法下單、接受報價、寫評價、留言、在討論區發言、傳訊息給賣家、按讚、分享、追蹤店家、領取優惠券、加入或調整購物車、發布詢價，也不能申請開店。既有訂單的付款、取消、收貨與售後，以及檢舉照常；以店家身分做的事不受影響。"), true
+	case "ACCOUNT_SUSPENSION":
+		return CatalogMessage("moderation.EnforcementKind.effect.ENFORCEMENT_KIND_ACCOUNT_SUSPENSION", ZhTW, "停權期間可以瀏覽，無法下單、留言、按讚、追蹤或修改資料。"), true
+	case "HIDDEN_CONTENT":
+		return CatalogMessage("moderation.EnforcementKind.effect.ENFORCEMENT_KIND_HIDDEN_CONTENT", ZhTW, "被隱藏的內容不再公開顯示，其他功能不受影響。"), true
+	}
+	return Message{}, false
+}
+
+func (t Text) ModerationEnforcementState(v string) (Message, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "ACTIVE":
+			return CatalogMessage("moderation.EnforcementState.ENFORCEMENT_STATE_ACTIVE", EN, "In effect"), true
+		case "ENDED":
+			return CatalogMessage("moderation.EnforcementState.ENFORCEMENT_STATE_ENDED", EN, "Ended"), true
+		case "REVOKED":
+			return CatalogMessage("moderation.EnforcementState.ENFORCEMENT_STATE_REVOKED", EN, "Revoked"), true
+		}
+	}
+	switch v {
+	case "ACTIVE":
+		return CatalogMessage("moderation.EnforcementState.ENFORCEMENT_STATE_ACTIVE", ZhTW, "生效中"), true
+	case "ENDED":
+		return CatalogMessage("moderation.EnforcementState.ENFORCEMENT_STATE_ENDED", ZhTW, "已結束"), true
+	case "REVOKED":
+		return CatalogMessage("moderation.EnforcementState.ENFORCEMENT_STATE_REVOKED", ZhTW, "已撤銷"), true
+	}
+	return Message{}, false
+}
+
 func (t Text) ModerationReportOutcome(v string) (Message, bool) {
 	if t.staff {
 		switch v {

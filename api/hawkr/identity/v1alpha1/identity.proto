@@ -200,6 +200,7 @@ message GetSessionResponse {
   string display_name = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 買家的頭像，與 Profile.avatar 同一份。沒有頭像、或讀取買家資料失敗時不設。
   hawkr.common.v1alpha1.Image avatar = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  Restriction restriction = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // Suspension 是帳號的停權狀態。
@@ -209,6 +210,12 @@ message Suspension {
   // 停權的政策分類；讀不到停權紀錄時不設（UNSPECIFIED）。
   hawkr.common.v1alpha1.PolicyCategory category = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 給帳號擁有者看的停權理由；沒有補充說明或讀不到停權紀錄時是空字串。
+  string reason = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message Restriction {
+  google.protobuf.Timestamp restricted_at = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.common.v1alpha1.PolicyCategory category = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   string reason = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 

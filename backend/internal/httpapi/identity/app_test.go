@@ -170,6 +170,16 @@ type fakeProfiles struct {
 	profile buyer.Profile
 	err     error
 	calls   []int64
+
+	restriction    *buyer.CurrentRestriction
+	restrictionErr error
+}
+
+func (f *fakeProfiles) CurrentRestriction(context.Context, int64) (buyer.CurrentRestriction, bool, error) {
+	if f.restriction == nil {
+		return buyer.CurrentRestriction{}, false, f.restrictionErr
+	}
+	return *f.restriction, true, f.restrictionErr
 }
 
 func (f *fakeProfiles) Profile(_ context.Context, accountID int64) (buyer.Profile, error) {
@@ -846,5 +856,39 @@ func TestGetSessionWithoutASuspensionDoesNotReadTheRecord(t *testing.T) {
 	resp, err := e.app.GetSession(callerContext(t, 42, uuid.New(), rpc.CredentialCookie), connect.NewRequest(&pb.GetSessionRequest{}))
 	if err != nil || resp.Msg.Suspension != nil {
 		t.Fatalf("沒有停權：%v %v", err, resp.Msg.GetSuspension())
+	}
+}
+
+func TestGetSessionCarriesTheRestrictionCategoryAndReason(t *testing.T) {
+	t.Parallel()
+	e := newAppEnv(t)
+	measureID, at := uuid.New(), appNow.Add(-time.Hour)
+	e.profiles.restriction = &buyer.CurrentRestriction{MeasureID: measureID, RestrictedAt: at}
+	e.m.measure = moderation.BuyerMeasure{Category: "HARASSMENT", Statement: "重複騷擾其他買家"}
+	resp, err := e.app.GetSession(callerContext(t, 42, uuid.New(), rpc.CredentialCookie), connect.NewRequest(&pb.GetSessionRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := resp.Msg.GetRestriction()
+	if r == nil || !r.GetRestrictedAt().AsTime().Equal(at) || r.GetCategory() != commonpb.PolicyCategory_POLICY_CATEGORY_HARASSMENT || r.GetReason() != "重複騷擾其他買家" {
+		t.Fatalf("restriction = %v", r)
+	}
+	if !slices.Equal(e.m.measureCalls, []uuid.UUID{measureID}) {
+		t.Fatalf("讀的措施 = %v，預期受限紀錄指向的那一筆", e.m.measureCalls)
+	}
+}
+
+func TestGetSessionOmitsTheRestrictionWhenThereIsNoneOrItCannotBeRead(t *testing.T) {
+	t.Parallel()
+	for name, failure := range map[string]error{"沒有受限": nil, "讀取失敗": apperr.DeveloperOnly(apperr.KindUnavailable, "buyer down")} {
+		e := newAppEnv(t)
+		e.profiles.restrictionErr = failure
+		resp, err := e.app.GetSession(callerContext(t, 42, uuid.New(), rpc.CredentialCookie), connect.NewRequest(&pb.GetSessionRequest{}))
+		if err != nil || resp.Msg.Restriction != nil {
+			t.Fatalf("%s：%v %v", name, err, resp.Msg.GetRestriction())
+		}
+		if strings.Contains(e.logs.String(), "level=ERROR") != (failure != nil) {
+			t.Errorf("%s 的 log：%q", name, e.logs.String())
+		}
 	}
 }

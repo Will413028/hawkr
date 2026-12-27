@@ -1,5 +1,3 @@
-import { create } from "@bufbuild/protobuf";
-import { TimestampSchema } from "@bufbuild/protobuf/wkt";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpc = vi.hoisted(() => ({
@@ -55,13 +53,10 @@ describe("GetSession → Identity", () => {
 describe("GetSession suspension → Identity.suspension", () => {
 	beforeEach(() => rpc.getSession.mockReset());
 
-	it("carries the suspension time, category and reason", async () => {
+	it("carries the suspension category and reason", async () => {
 		rpc.getSession.mockResolvedValue({
 			account: { id: "7", roles: [] },
 			suspension: {
-				suspendedAt: create(TimestampSchema, {
-					seconds: BigInt(1_700_000_000),
-				}),
 				category: PolicyCategory.HARASSMENT,
 				reason: "repeated abuse",
 			},
@@ -70,7 +65,6 @@ describe("GetSession suspension → Identity.suspension", () => {
 		expect(identity).toMatchObject({
 			accountId: "7",
 			suspension: {
-				suspendedAt: "2023-11-14T22:13:20.000Z",
 				category: PolicyCategory.HARASSMENT,
 				reason: "repeated abuse",
 			},
@@ -81,6 +75,31 @@ describe("GetSession suspension → Identity.suspension", () => {
 		rpc.getSession.mockResolvedValue({ account: { id: "7", roles: [] } });
 		const identity = await fetchSession();
 		expect(identity).not.toHaveProperty("suspension");
+	});
+});
+
+describe("GetSession restriction → Identity.restriction", () => {
+	beforeEach(() => rpc.getSession.mockReset());
+
+	it("carries the restriction category and reason", async () => {
+		rpc.getSession.mockResolvedValue({
+			account: { id: "7", roles: [] },
+			restriction: {
+				category: PolicyCategory.HARASSMENT,
+				reason: "spamming",
+			},
+		});
+		expect(await fetchSession()).toMatchObject({
+			restriction: {
+				category: PolicyCategory.HARASSMENT,
+				reason: "spamming",
+			},
+		});
+	});
+
+	it("has no restriction key when the response carries none", async () => {
+		rpc.getSession.mockResolvedValue({ account: { id: "7", roles: [] } });
+		expect(await fetchSession()).not.toHaveProperty("restriction");
 	});
 });
 

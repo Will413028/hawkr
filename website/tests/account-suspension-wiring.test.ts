@@ -16,12 +16,9 @@ test("停權橫幅掛在根文件的導覽列之後、main 之前（所有頁面
 	);
 });
 
-test("帳號設定頁頂端有受限區塊，刪除帳號沿用既有區塊", () => {
+test("帳號設定頁沒有受限區塊，刪除帳號沿用既有區塊", () => {
 	const page = compact("features/account/screens/settings/SettingsPage.tsx");
-	assert.match(
-		page,
-		/<divclassName="flexflex-colgap-4"><AccountRestrictedSection\/>/,
-	);
+	assert.doesNotMatch(page, /AccountRestrictedSection/);
 	assert.equal(page.split("<DeleteAccountSection/>").length - 1, 1);
 });
 

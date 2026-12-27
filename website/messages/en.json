@@ -376,15 +376,11 @@
 		},
 		"suspension": {
 			"bannerTitle": "Your account is suspended; some features are limited",
-			"bannerLink": "View details",
-			"sectionTitle": "Account restricted",
-			"date": "Suspension date",
-			"category": "Category",
-			"reason": "Explanation",
-			"note": "While suspended you can browse, but you cannot place orders, comment, like, follow or edit your data."
+			"bannerLink": "View details"
 		},
 		"menu": {
-			"blocked": "Blocked list"
+			"blocked": "Blocked list",
+			"enforcements": "Enforcement and appeals"
 		},
 		"blocked": {
 			"title": "Blocked list",
@@ -410,6 +406,31 @@
 		},
 		"coupons": {
 			"subtitle": "At checkout you can use one of the coupons you hold."
+		},
+		"restriction": {
+			"bannerTitle": "Your buying features are restricted"
+		},
+		"enforcements": {
+			"title": "Enforcement and appeals",
+			"detailTitle": "Action details",
+			"backToList": "Back to enforcement and appeals",
+			"empty": "No enforcement actions",
+			"startLine": "Start: {time}",
+			"endLine": "End: {time}",
+			"statement": "Explanation from the platform",
+			"scope": "What this affects",
+			"hiddenContent": "Hidden content",
+			"deadlineLine": "Appeal by: {time}",
+			"appealHeading": "Appeal",
+			"appealReason": "Reason for your appeal",
+			"appealPlaceholder": "Explain why you think this action is wrong",
+			"appealSubmit": "Submit appeal",
+			"appealSubmitting": "Submitting…",
+			"appealRequired": "Enter the reason for your appeal",
+			"appealTooLong": "The reason can be at most {max} characters",
+			"appealSubmittedAt": "Submitted: {time}",
+			"decisionReason": "Decision explanation",
+			"decidedAt": "Decided: {time}"
 		}
 	},
 	"feed": {

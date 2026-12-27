@@ -31,11 +31,18 @@ export const SESSION_VALUE_PREFIX = "e2e-session-";
 export interface SessionIdentity {
 	accountId: string;
 	roles: ReadonlyArray<"buyer" | "seller">;
+	suspended?: boolean;
+	restricted?: boolean;
 }
 
 export function encodeSessionValue(identity: SessionIdentity): string {
 	const payload = Buffer.from(
-		JSON.stringify({ accountId: identity.accountId, roles: identity.roles }),
+		JSON.stringify({
+			accountId: identity.accountId,
+			roles: identity.roles,
+			suspended: identity.suspended,
+			restricted: identity.restricted,
+		}),
 	).toString("base64url");
 	return `${SESSION_VALUE_PREFIX}${payload}`;
 }
@@ -50,7 +57,10 @@ export function decodeSessionValue(value: string): SessionIdentity | null {
 			).toString("utf8"),
 		);
 		if (typeof parsed !== "object" || parsed === null) return null;
-		const { accountId, roles } = parsed as Record<string, unknown>;
+		const { accountId, roles, suspended, restricted } = parsed as Record<
+			string,
+			unknown
+		>;
 		if (typeof accountId !== "string" || !accountId) return null;
 		if (!Array.isArray(roles)) return null;
 		return {
@@ -59,6 +69,8 @@ export function decodeSessionValue(value: string): SessionIdentity | null {
 				(role): role is "buyer" | "seller" =>
 					role === "buyer" || role === "seller",
 			),
+			...(suspended === true ? { suspended } : {}),
+			...(restricted === true ? { restricted } : {}),
 		};
 	} catch {
 		return null;
@@ -71,6 +83,24 @@ export function sessionJson(identity: SessionIdentity) {
 			id: identity.accountId,
 			roles: identity.roles.includes("seller") ? ["ROLE_SELLER"] : [],
 		},
+		...(identity.suspended
+			? {
+					suspension: {
+						suspendedAt: "2026-01-01T00:00:00Z",
+						category: "POLICY_CATEGORY_SPAM",
+						reason: "路由測試停權說明",
+					},
+				}
+			: {}),
+		...(identity.restricted
+			? {
+					restriction: {
+						restrictedAt: "2026-01-01T00:00:00Z",
+						category: "POLICY_CATEGORY_SPAM",
+						reason: "路由測試受限說明",
+					},
+				}
+			: {}),
 	};
 }
 

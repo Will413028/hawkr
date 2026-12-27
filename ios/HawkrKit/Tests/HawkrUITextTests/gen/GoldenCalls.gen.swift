@@ -167,6 +167,15 @@ private let enumNumbers: [String: Int] = [
   "hawkr.media.v1alpha1.RejectReason.REJECT_REASON_SIZE_MISMATCH": 2,
   "hawkr.media.v1alpha1.RejectReason.REJECT_REASON_UNRECOGNIZED_FORMAT": 1,
   "hawkr.media.v1alpha1.RejectReason.REJECT_REASON_UNSPECIFIED": 0,
+  "hawkr.moderation.v1alpha1.EnforcementKind.ENFORCEMENT_KIND_ACCOUNT_SUSPENSION": 3,
+  "hawkr.moderation.v1alpha1.EnforcementKind.ENFORCEMENT_KIND_BUYER_RESTRICTION": 2,
+  "hawkr.moderation.v1alpha1.EnforcementKind.ENFORCEMENT_KIND_HIDDEN_CONTENT": 4,
+  "hawkr.moderation.v1alpha1.EnforcementKind.ENFORCEMENT_KIND_UNSPECIFIED": 0,
+  "hawkr.moderation.v1alpha1.EnforcementKind.ENFORCEMENT_KIND_WARNING": 1,
+  "hawkr.moderation.v1alpha1.EnforcementState.ENFORCEMENT_STATE_ACTIVE": 1,
+  "hawkr.moderation.v1alpha1.EnforcementState.ENFORCEMENT_STATE_ENDED": 2,
+  "hawkr.moderation.v1alpha1.EnforcementState.ENFORCEMENT_STATE_REVOKED": 3,
+  "hawkr.moderation.v1alpha1.EnforcementState.ENFORCEMENT_STATE_UNSPECIFIED": 0,
   "hawkr.moderation.v1alpha1.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION": 3,
   "hawkr.moderation.v1alpha1.ReportOutcome.REPORT_OUTCOME_UNSPECIFIED": 0,
   "hawkr.moderation.v1alpha1.ReportOutcome.REPORT_OUTCOME_VIOLATION": 2,
@@ -621,6 +630,20 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Media_V1alpha1_RejectReason(rawValue: try number("hawkr.media.v1alpha1.RejectReason", golden.value ?? ""))!.uiText(locale)
   case "moderation.CommunityReport.outcome_unset":
     return moderationCommunityReportOutcomeUnset(locale)
+  case "moderation.Enforcement.appeal_blocked_appealed":
+    return moderationEnforcementAppealBlockedAppealed(locale)
+  case "moderation.Enforcement.appeal_blocked_expired":
+    return moderationEnforcementAppealBlockedExpired(locale)
+  case "moderation.Enforcement.appeal_blocked_revoked":
+    return moderationEnforcementAppealBlockedRevoked(locale)
+  case "moderation.Enforcement.open_ended":
+    return moderationEnforcementOpenEnded(locale)
+  case "moderation.EnforcementKind":
+    return Hawkr_Moderation_V1alpha1_EnforcementKind(rawValue: try number("hawkr.moderation.v1alpha1.EnforcementKind", golden.value ?? ""))!.uiText(locale)
+  case "moderation.EnforcementKind.effect":
+    return Hawkr_Moderation_V1alpha1_EnforcementKind(rawValue: try number("hawkr.moderation.v1alpha1.EnforcementKind", golden.value ?? ""))!.effect(locale)
+  case "moderation.EnforcementState":
+    return Hawkr_Moderation_V1alpha1_EnforcementState(rawValue: try number("hawkr.moderation.v1alpha1.EnforcementState", golden.value ?? ""))!.uiText(locale)
   case "moderation.ReportOutcome":
     return Hawkr_Moderation_V1alpha1_ReportOutcome(rawValue: try number("hawkr.moderation.v1alpha1.ReportOutcome", golden.value ?? ""))!.uiText(locale)
   case "moderation.ReportTargetKind":

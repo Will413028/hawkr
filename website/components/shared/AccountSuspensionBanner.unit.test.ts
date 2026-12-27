@@ -38,11 +38,15 @@ const CATEGORY_TEXT = optionalText(
 	commonPolicyCategory(PolicyCategory.HARASSMENT),
 ) as string;
 
-function identity(suspension?: Identity["suspension"]): Identity {
+function identity(
+	suspension?: Identity["suspension"],
+	restriction?: Identity["restriction"],
+): Identity {
 	return {
 		accountId: "7",
 		isSeller: false,
 		...(suspension ? { suspension } : {}),
+		...(restriction ? { restriction } : {}),
 	};
 }
 function show(auth: { status: string; identity: unknown }) {
@@ -58,11 +62,10 @@ afterEach(() => {
 });
 
 describe("AccountSuspensionBanner", () => {
-	it("a suspended signed-in account sees the banner with category, reason and the settings link", () => {
+	it("a suspended signed-in account sees the banner with category, reason and the enforcement link", () => {
 		show({
 			status: "signedIn",
 			identity: identity({
-				suspendedAt: "2026-11-01T00:00:00.000Z",
 				category: PolicyCategory.HARASSMENT,
 				reason: "repeated abuse",
 			}),
@@ -74,10 +77,27 @@ describe("AccountSuspensionBanner", () => {
 		expect(banner.textContent).toContain("repeated abuse");
 		expect(
 			screen.getByRole("link", { name: "查看詳情" }).getAttribute("href"),
-		).toBe("/account/settings");
+		).toBe("/account/enforcements");
 	});
 
-	it("shows nothing for a signed-in account without suspension", () => {
+	it("a restricted account sees the same kind of banner with the enforcement link", () => {
+		show({
+			status: "signedIn",
+			identity: identity(undefined, {
+				category: PolicyCategory.HARASSMENT,
+				reason: "spamming",
+			}),
+		});
+		const banner = screen.getByRole("status");
+		expect(banner.textContent).toContain("買家功能受限");
+		expect(banner.textContent).toContain(CATEGORY_TEXT);
+		expect(banner.textContent).toContain("spamming");
+		expect(
+			screen.getByRole("link", { name: "查看詳情" }).getAttribute("href"),
+		).toBe("/account/enforcements");
+	});
+
+	it("shows nothing for a signed-in account without suspension or restriction", () => {
 		show({ status: "signedIn", identity: identity() });
 		expect(screen.queryByRole("status")).toBeNull();
 	});

@@ -193,6 +193,23 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return m.String(), ok
 	case "moderation.CommunityReport.outcome_unset":
 		return t.ModerationCommunityReportOutcomeUnset().String(), true
+	case "moderation.Enforcement.appeal_blocked_appealed":
+		return t.ModerationEnforcementAppealBlockedAppealed().String(), true
+	case "moderation.Enforcement.appeal_blocked_expired":
+		return t.ModerationEnforcementAppealBlockedExpired().String(), true
+	case "moderation.Enforcement.appeal_blocked_revoked":
+		return t.ModerationEnforcementAppealBlockedRevoked().String(), true
+	case "moderation.Enforcement.open_ended":
+		return t.ModerationEnforcementOpenEnded().String(), true
+	case "moderation.EnforcementKind":
+		m, ok := t.ModerationEnforcementKind(goldenEnum(c.Value, "ENFORCEMENT_KIND_"))
+		return m.String(), ok
+	case "moderation.EnforcementKind.effect":
+		m, ok := t.ModerationEnforcementKindEffect(goldenEnum(c.Value, "ENFORCEMENT_KIND_"))
+		return m.String(), ok
+	case "moderation.EnforcementState":
+		m, ok := t.ModerationEnforcementState(goldenEnum(c.Value, "ENFORCEMENT_STATE_"))
+		return m.String(), ok
 	case "moderation.ReportOutcome":
 		m, ok := t.ModerationReportOutcome(goldenEnum(c.Value, "REPORT_OUTCOME_"))
 		return m.String(), ok

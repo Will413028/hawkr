@@ -7,6 +7,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -51,7 +52,8 @@ func TestHidePublishesContentHiddenOnceAndRestorePublishesContentRestored(t *tes
 	f := setup(t)
 	hidden, restored := recordEvents[social.ContentHidden](f), recordEvents[social.ContentRestored](f)
 	_, buyerID, target := f.hideableComment(t)
-	in := social.HideInput{Target: target, Category: "SPAM", Text: "管理員自由文字", SourceRef: "moderation:case:7", AdminID: 5}
+	enforcement, deadline := uuid.NewV7(), time.Date(2027, 6, 1, 0, 0, 0, 0, time.UTC)
+	in := social.HideInput{EnforcementID: enforcement, AppealDeadline: deadline, Target: target, Category: "SPAM", Text: "管理員自由文字", SourceRef: "moderation:case:7", AdminID: 5}
 	h := mustV[social.Hide](t)(f.module.Hide(ctx, in))
 	got := hidden.all()
 	if len(got) != 1 {
@@ -59,19 +61,19 @@ func TestHidePublishesContentHiddenOnceAndRestorePublishesContentRestored(t *tes
 	}
 	e := got[0]
 	if e.SanctionID != h.ID || e.Target != target || e.Author != (social.Actor{Kind: social.ActorBuyer, ID: buyerID}) || e.Category != policy.Spam ||
-		e.SourceRef != "moderation:case:7" || e.AppealPath != policy.AppealNone || e.EventID == uuid.Nil() || e.OccurredAt.IsZero() {
+		e.SourceRef != "moderation:case:7" || e.EnforcementID != enforcement || !e.AppealDeadline.Equal(deadline) || e.EventID == uuid.Nil() || e.OccurredAt.IsZero() {
 		t.Fatalf("event=%+v hide=%+v", e, h)
 	}
 	if again := mustV[social.Hide](t)(f.module.Hide(ctx, in)); again.Created || len(hidden.all()) != 1 {
 		t.Fatalf("冪等的重複隱藏不得再發事件：%+v events=%d", again, len(hidden.all()))
 	}
-	r := mustV[social.Hide](t)(f.module.Restore(ctx, social.RestoreInput{Target: target, AdminID: 5, Reason: "誤判", SourceRef: "moderation:case:7", Cause: policy.RestoreAppealAccepted}))
+	r := mustV[social.Hide](t)(f.module.Restore(ctx, social.RestoreInput{EnforcementID: enforcement, Target: target, AdminID: 5, Reason: "誤判", SourceRef: "moderation:case:7", Cause: policy.RestoreAppealAccepted}))
 	gotR := restored.all()
 	if len(gotR) != 1 {
 		t.Fatalf("restored events=%d", len(gotR))
 	}
 	er := gotR[0]
-	if er.SanctionID != r.ID || er.SanctionID != h.ID || er.Target != target || er.Author.ID != buyerID || er.Category != policy.Spam || er.SourceRef != "moderation:case:7" || er.AppealPath != policy.AppealNone || er.Cause != policy.RestoreAppealAccepted {
+	if er.SanctionID != r.ID || er.SanctionID != h.ID || er.Target != target || er.Author.ID != buyerID || er.Category != policy.Spam || er.SourceRef != "moderation:case:7" || er.EnforcementID != enforcement || er.Cause != policy.RestoreAppealAccepted {
 		t.Fatalf("event=%+v", er)
 	}
 }

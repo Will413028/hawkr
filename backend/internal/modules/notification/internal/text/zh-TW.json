@@ -440,6 +440,18 @@
       "message": "推播 token 必須是 1 到 4096 個字元。",
       "description": "RegisterDeviceToken、DeleteDeviceToken 的 token 為空或超過 4096 個字元。"
     },
+    "enforcement.with_appeal_deadline": {
+      "message": "{body}如有異議，可在 {deadline} 前提出一次申覆。",
+      "params": {
+        "body": {
+          "type": "string"
+        },
+        "deadline": {
+          "type": "string"
+        }
+      },
+      "description": "處分通知：內文後面接申覆期限。"
+    },
     "enforcement_appeal_decided.body_accepted": {
       "message": "平台已於 {time} 裁定你的申覆成立，該處分已撤銷。",
       "params": {

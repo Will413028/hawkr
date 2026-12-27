@@ -17,3 +17,8 @@ type RestrictInput struct {
 func RestrictedError() error {
 	return apperr.DeveloperOnly(apperr.KindPermissionDenied, "the buyer identity is restricted and cannot perform this action").WithReason(apperr.ReasonBuyerRestricted)
 }
+
+type CurrentRestriction struct {
+	MeasureID    uuid.UUID
+	RestrictedAt time.Time
+}
