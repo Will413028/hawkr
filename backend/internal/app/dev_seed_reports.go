@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
@@ -55,6 +56,9 @@ func seedDevReports(ctx context.Context, c *sellerCommand, out io.Writer) error 
 	serve := assembly.NewServe(shared, assembly.ServeResources{AssistantModel: llm.NewFakeModel(llm.NewFake())})
 	defer func() { _ = serve.Assistant.Shutdown(context.WithoutCancel(ctx)) }()
 
+	if err := seedDevStoreLogos(ctx, shared); err != nil {
+		return fmt.Errorf("寫入種子店家 logo：%w", err)
+	}
 	productID, err := seedDevProduct(ctx, shared)
 	if err != nil {
 		return fmt.Errorf("寫入種子商品：%w", err)
@@ -100,6 +104,32 @@ func seedDevReport(ctx context.Context, shared *assembly.Modules, reports *moder
 	}
 	if caseID != nil {
 		*caseID = result.Case.ID
+	}
+	return nil
+}
+
+func seedDevStoreLogos(ctx context.Context, shared *assembly.Modules) error {
+	for _, st := range devSeedStores() {
+		current, err := shared.Seller.Store(ctx, st.StoreID)
+		if err != nil {
+			return err
+		}
+		if current.LogoKey == nil || *current.LogoKey != st.LogoKey {
+			continue
+		}
+		body, err := devSeedImage()
+		if err != nil {
+			return err
+		}
+		staged, err := shared.Media.PutPublic(ctx, media.Uploader{ID: st.AccountID}, bytes.NewReader(body))
+		if err != nil {
+			return err
+		}
+		if _, err := shared.Seller.UpdateProfile(ctx, seller.UpdateProfileInput{
+			StoreID: st.StoreID, ExpectedVersion: current.Version, LogoToken: staged.Token, UploaderID: st.AccountID,
+		}, nil); err != nil {
+			return err
+		}
 	}
 	return nil
 }

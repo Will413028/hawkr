@@ -69,7 +69,7 @@ func TestPubReviewItemsIsTheUnionOfTheReviewFunctions(t *testing.T) {
 		for _, r := range pub {
 			set, ok := pubSets[r.Kind]
 			if !ok {
-				t.Errorf("%s：pub_review_items 有不在 9 種裡的種類 %q（%s）", tt.name, r.Kind, r.ItemID)
+				t.Errorf("%s：pub_review_items 有不在 reviewKinds 裡的種類 %q（%s）", tt.name, r.Kind, r.ItemID)
 				continue
 			}
 			if _, dup := set[r.ItemID]; dup {
@@ -110,7 +110,7 @@ func TestPubReviewItemsIsTheUnionOfTheReviewFunctions(t *testing.T) {
 			}
 		}
 		if len(pub) != total {
-			t.Errorf("%s：pub_review_items %d 列，9 支函式合計 %d 列", tt.name, len(pub), total)
+			t.Errorf("%s：pub_review_items %d 列，%d 支函式合計 %d 列", tt.name, len(pub), len(reviewKinds), total)
 		}
 		for _, r := range pub {
 			if r.Start == nil || r.Due == nil || r.Due.Before(*r.Start) {

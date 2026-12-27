@@ -28,6 +28,7 @@ var reviewKinds = []struct{ kind, fn string }{
 	{"KYC_APPLICATION", "review_kyc_application"},
 	{"SHARED_BANK_ACCOUNT", "review_shared_bank_account"},
 	{"CONTENT_MATCH", "review_content_match"},
+	{"MODERATION_CASE", "review_moderation_case"},
 }
 
 type reviewRow struct {
@@ -215,15 +216,21 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	openCase, openInquiry := inquireAbout()
 	w.openInquiry, w.openInquiryCase, w.openInquiryDue = openInquiry.Inquiry.ID, openCase, openInquiry.Inquiry.DueAt
 	f.tick(hour)
-	_, repliedInquiry := inquireAbout()
+	repliedOpened := f.now
+	repliedCase, repliedInquiry := inquireAbout()
 	f.tick(2 * hour)
 	_, err := f.reply(t, repliedInquiry.Inquiry.ID, f.now.Add(-time.Hour))
 	must(t, err)
+	repliedDue := repliedOpened.Add(72*hour + 2*hour)
+	add("MODERATION_CASE", repliedCase.String(), 0, repliedDue.Add(-24*hour), repliedDue)
 	f.tick(hour)
-	_, withdrawnInquiry := inquireAbout()
+	withdrawnOpened := f.now
+	withdrawnCase, withdrawnInquiry := inquireAbout()
 	f.tick(90 * time.Minute)
 	_, err = f.withdraw(t, withdrawnInquiry.Inquiry.ID)
 	must(t, err)
+	withdrawnDue := withdrawnOpened.Add(72*hour + 90*time.Minute)
+	add("MODERATION_CASE", withdrawnCase.String(), 0, withdrawnDue.Add(-24*hour), withdrawnDue)
 
 	accountA, sA := f.open(t)
 	accountB, _ := f.open(t)
@@ -443,6 +450,9 @@ func (f *fixture) goReviewSets(t *testing.T) (sets map[string]map[string]bool) {
 		sets[k.kind] = map[string]bool{}
 	}
 	for _, c := range f.allUnifiedCases(t, CaseFilter{}, 100) {
+		if c.Open() && c.PausedAt == nil {
+			sets["MODERATION_CASE"][c.ID.String()] = true
+		}
 		for _, i := range f.inquiriesOf(t, c.ID) {
 			if i.Open() && !now.Before(i.DueAt) {
 				sets["CASE_INQUIRY_OVERDUE"][i.ID.String()] = true
