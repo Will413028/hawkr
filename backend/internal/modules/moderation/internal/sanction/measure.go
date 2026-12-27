@@ -1188,9 +1188,19 @@ type MeasureCursor struct {
 
 func (c MeasureCursor) Valid() bool { return c.ID != uuid.Nil() && !c.SortAt.IsZero() }
 
+type SubjectKind string
+
+const (
+	SubjectStore SubjectKind = "STORE"
+	SubjectBuyer SubjectKind = "BUYER"
+)
+
+func SubjectKindValues() []SubjectKind { return []SubjectKind{SubjectStore, SubjectBuyer} }
+
 type AdminMeasureListInput struct {
 	StoreID, AccountID int64
 	BuyerID            int64
+	SubjectKind        *SubjectKind
 	State              *MeasureState
 	Basis              *seller.MeasureBasis
 	RequestState       *RequestState

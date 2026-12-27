@@ -186,9 +186,37 @@ func TestBuyerSubjectRowsAreInvisibleToStoreMeasures(t *testing.T) {
 	must(t, err)
 	admin, err := f.module.AdminMeasures(ctx, AdminMeasureListInput{AccountID: accountID, PageSize: 10})
 	must(t, err)
-	for name, page := range map[string]MeasurePage{"賣家清單": mine, "後台清單": admin} {
-		if len(page.Items) != 1 || page.Items[0].ID != m.ID {
-			t.Errorf("%s 只有店家措施：%+v", name, page.Items)
+	if len(mine.Items) != 1 || mine.Items[0].ID != m.ID {
+		t.Errorf("賣家清單只有店家措施：%+v", mine.Items)
+	}
+	listed := func(page MeasurePage) []uuid.UUID {
+		out := make([]uuid.UUID, len(page.Items))
+		for i, item := range page.Items {
+			out[i] = item.ID
+		}
+		return out
+	}
+	if got := listed(admin); !sameIDSet(got, []uuid.UUID{m.ID, buyerMeasure}) {
+		t.Errorf("後台的帳號查詢兩種都回：%v", got)
+	}
+	for _, tc := range []struct {
+		kind MeasureSubjectKind
+		want uuid.UUID
+	}{{SubjectStore, m.ID}, {SubjectBuyer, buyerMeasure}} {
+		for name, in := range map[string]AdminMeasureListInput{
+			"全部":  {AccountID: accountID, PageSize: 10},
+			"收件匣": {AccountID: accountID, PageSize: 10, RequestState: new(RequestPending)},
+		} {
+			in.SubjectKind = &tc.kind
+			page, err := f.module.AdminMeasures(ctx, in)
+			must(t, err)
+			var want []uuid.UUID
+			if name == "全部" || tc.kind == SubjectBuyer {
+				want = []uuid.UUID{tc.want}
+			}
+			if got := listed(page); !sameIDSet(got, want) {
+				t.Errorf("%s %s = %v，期望 %v", name, tc.kind, got, want)
+			}
 		}
 	}
 	violations, err := f.module.AdminViolations(ctx, ViolationListInput{AccountID: accountID, PageSize: 10})

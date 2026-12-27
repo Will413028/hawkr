@@ -361,3 +361,17 @@ test("核准與退回：按鈕由 reviewActions（只讀申請上伺服器的旗
 		"通過審核按鈕必須由 reviewable.canApprove 直接包住",
 	);
 });
+
+test("店家頁建立與結束措施後讓全部查詢失效，案件與買家頁才會重讀", async () => {
+	const { readFile } = await import("node:fs/promises");
+	const source = await readFile(
+		"src/app/admin/merchants/[id]/page.tsx",
+		"utf8",
+	);
+	assert.equal(
+		source.match(
+			/\{ onSuccess: \(\) => queryClient\.invalidateQueries\(\) \}/gu,
+		)?.length,
+		2,
+	);
+});

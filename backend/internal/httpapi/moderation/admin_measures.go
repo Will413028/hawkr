@@ -358,6 +358,9 @@ func (h *Admin) ListMeasures(ctx context.Context, req *connect.Request[adminpb.L
 			return nil, err
 		}
 	}
+	if subject := rpc.EnumFromProto[moderation.MeasureSubjectKind](msg.GetSubjectKind()); subject != "" {
+		in.SubjectKind = &subject
+	}
 	if state := rpc.EnumFromProto[moderation.MeasureState](msg.GetState()); state != "" {
 		in.State = &state
 	}
@@ -379,7 +382,7 @@ func (h *Admin) ListMeasures(ctx context.Context, req *connect.Request[adminpb.L
 	}
 	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListMeasuresProcedure, msg.GetStoreId(), msg.GetAccountId(),
 		msg.GetState().String(), msg.GetBasis().String(), msg.GetRequestState().String(), msg.GetRequestKind().String(), boolScope(msg.GetReviewDue()),
-		msg.GetSourceAuthorityOrderId(), msg.GetBuyerId())
+		msg.GetSourceAuthorityOrderId(), msg.GetBuyerId(), msg.GetSubjectKind().String())
 	after, err := rpc.ValidCursor[moderation.MeasureCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

@@ -213,6 +213,7 @@ test("全部檢舉：列出單筆檢舉並點進所屬案件的那一筆；清�
 							id: "r-1",
 							caseId: "c9",
 							target: { kind: ReportTargetKind.PRODUCT, id: "p-1" },
+							targetSnapshotCleared: true,
 							categories: [PolicyCategory.FOOD_SAFETY],
 							mark: ReportMark.DUPLICATE,
 							createTime: timestampFromMs(T0),

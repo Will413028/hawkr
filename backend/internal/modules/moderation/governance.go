@@ -155,6 +155,8 @@ const (
 	MeasureStatusRevoked             = sanction.MeasureStatusRevoked
 	StateIssued                      = sanction.StateIssued
 	StateActive                      = sanction.StateActive
+	SubjectStore                     = sanction.SubjectStore
+	SubjectBuyer                     = sanction.SubjectBuyer
 	StateEnded                       = sanction.StateEnded
 	StateRevoked                     = sanction.StateRevoked
 	StateScheduled                   = sanction.StateScheduled
@@ -322,6 +324,7 @@ type (
 	DecideRemediationInput         = sanction.DecideRemediationInput
 	MeasureCursor                  = sanction.MeasureCursor
 	AdminMeasureListInput          = sanction.AdminMeasureListInput
+	MeasureSubjectKind             = sanction.SubjectKind
 	AccountMeasureListInput        = sanction.AccountMeasureListInput
 	MeasurePage                    = sanction.MeasurePage
 	StoreMeasures                  = sanction.StoreMeasures

@@ -30,21 +30,30 @@ type snapshotRef struct {
 	id    uuid.UUID
 }
 
-func (h *Admin) summaries(ctx context.Context, refs []snapshotRef) (map[uuid.UUID]string, error) {
+type summary struct {
+	text    string
+	cleared bool
+}
+
+func (h *Admin) summaries(ctx context.Context, refs []snapshotRef) (map[uuid.UUID]summary, error) {
 	byOwner := map[string][]uuid.UUID{}
 	for _, r := range refs {
 		if r.id != uuid.Nil() && !slices.Contains(byOwner[r.owner], r.id) {
 			byOwner[r.owner] = append(byOwner[r.owner], r.id)
 		}
 	}
-	out := map[uuid.UUID]string{}
+	found := map[uuid.UUID]string{}
 	for owner, ids := range byOwner {
-		if err := h.ownerSummaries(ctx, owner, ids, out); err != nil {
+		if err := h.ownerSummaries(ctx, owner, ids, found); err != nil {
 			return nil, err
 		}
 	}
-	for id, text := range out {
-		out[id] = excerpt(text)
+	out := map[uuid.UUID]summary{}
+	for _, ids := range byOwner {
+		for _, id := range ids {
+			text, ok := found[id]
+			out[id] = summary{text: excerpt(text), cleared: !ok}
+		}
 	}
 	return out, nil
 }
@@ -123,7 +132,8 @@ func (h *Admin) presentCases(ctx context.Context, cases []moderation.Case) ([]*a
 	out := make([]*adminpb.Case, len(cases))
 	for i, c := range cases {
 		out[i] = casePB(c)
-		out[i].TargetSummary = summaries[c.EvidenceSnapshotID]
+		s := summaries[c.EvidenceSnapshotID]
+		out[i].TargetSummary, out[i].TargetSnapshotCleared = s.text, s.cleared
 	}
 	return out, nil
 }
@@ -178,7 +188,7 @@ func (h *Admin) ListReports(ctx context.Context, req *connect.Request[adminpb.Li
 	out := &adminpb.ListReportsResponse{Reports: make([]*adminpb.ReportListEntry, len(page.Items))}
 	for i, r := range page.Items {
 		entry := &adminpb.ReportListEntry{
-			Id: r.ID.String(), CaseId: r.CaseID.String(), Target: targetPB(r.Target), TargetSummary: summaries[r.EvidenceSnapshotID],
+			Id: r.ID.String(), CaseId: r.CaseID.String(), Target: targetPB(r.Target), TargetSummary: summaries[r.EvidenceSnapshotID].text, TargetSnapshotCleared: summaries[r.EvidenceSnapshotID].cleared,
 			Categories: categoriesPB(r.Categories), CreateTime: timestamppb.New(r.CreatedAt),
 		}
 		if r.Mark != "" {

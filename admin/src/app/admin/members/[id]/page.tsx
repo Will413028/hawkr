@@ -46,6 +46,7 @@ import { formatDateTimeShort } from "@/lib/format";
 import {
 	currentPage,
 	currentToken,
+	EMPTY_PAGE_TEXT,
 	firstPage,
 	nextPage,
 	type PageTokens,
@@ -330,7 +331,11 @@ export default function BuyerDetailPage() {
 					<Section id="buyer-measure-history" icon="history" title="處分歷史">
 						<ReadState
 							read={history}
-							empty="沒有處分紀錄。"
+							empty={
+								currentPage(historyTokens) > 1
+									? EMPTY_PAGE_TEXT
+									: "沒有處分紀錄。"
+							}
 							fallback="處分讀取失敗"
 							count={history.data?.measures.length ?? 0}
 						>
@@ -345,7 +350,9 @@ export default function BuyerDetailPage() {
 					<Section id="buyer-cases" icon="folder" title="相關案件">
 						<ReadState
 							read={cases}
-							empty="沒有相關案件。"
+							empty={
+								currentPage(caseTokens) > 1 ? EMPTY_PAGE_TEXT : "沒有相關案件。"
+							}
 							fallback="案件讀取失敗"
 							count={cases.data?.cases.length ?? 0}
 						>
@@ -364,10 +371,7 @@ export default function BuyerDetailPage() {
 										<tr key={kase.id}>
 											<td>
 												<Link href={caseHref(kase.id, "")}>
-													{targetText(
-														kase.target?.kind ?? 0,
-														kase.targetSummary,
-													)}
+													{targetText(kase.target?.kind ?? 0, kase)}
 												</Link>
 											</td>
 											<td>{categoriesText(kase.categories)}</td>

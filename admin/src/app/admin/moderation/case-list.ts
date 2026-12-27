@@ -164,8 +164,19 @@ export function listReportsRequest(filters: CaseFilters, pageToken: string) {
 
 export const CLEARED_TARGET_TEXT = "內容已清除";
 
-export function targetText(kind: ReportTargetKind, summary: string): string {
-	return `${targetKindText(kind)}・${summary || CLEARED_TARGET_TEXT}`;
+export const NO_TEXT_TARGET_TEXT = "沒有文字內容";
+
+export function targetText(
+	kind: ReportTargetKind,
+	{
+		targetSummary,
+		targetSnapshotCleared,
+	}: { targetSummary: string; targetSnapshotCleared: boolean },
+): string {
+	const content = targetSnapshotCleared
+		? CLEARED_TARGET_TEXT
+		: targetSummary || NO_TEXT_TARGET_TEXT;
+	return `${targetKindText(kind)}・${content}`;
 }
 
 export function categoriesText(categories: readonly PolicyCategory[]): string {
@@ -202,10 +213,7 @@ export interface CaseRow {
 export function caseRow(kase: Case, now: Date): CaseRow {
 	return {
 		id: kase.id,
-		target: targetText(
-			kase.target?.kind ?? ReportTargetKind.UNSPECIFIED,
-			kase.targetSummary,
-		),
+		target: targetText(kase.target?.kind ?? ReportTargetKind.UNSPECIFIED, kase),
 		categories: categoriesText(kase.categories),
 		reportCount:
 			kase.supplementCount > 0

@@ -14,6 +14,7 @@ import { formatStat } from "@/lib/format";
 import {
 	currentPage,
 	currentToken,
+	EMPTY_PAGE_TEXT,
 	firstPage,
 	nextPage,
 	pageCount,
@@ -42,10 +43,16 @@ const MemberList: React.FC = () => {
 
 	const router = useRouter();
 	const listState = parseMemberList(useSearchParams());
-	const { tab, keyword: appliedKeyword, pageTokens } = listState;
+	const { tab } = listState;
 	const enforced = tab.key !== "all";
+	const [search, setSearch] = useState({
+		keyword: "",
+		pageTokens: firstPage(),
+	});
+	const searching = !enforced && search.keyword !== "";
+	const pageTokens = searching ? search.pageTokens : listState.pageTokens;
 	const listHref = memberListHref(listState);
-	const [searchKeyword, setSearchKeyword] = useState(appliedKeyword);
+	const [searchKeyword, setSearchKeyword] = useState("");
 	const [revealed, setRevealed] = useRevealed<{ id: string; email: string }>();
 	const [revealId, setRevealId] = useState<string | null>(null);
 	const pageSize = 10;
@@ -55,7 +62,7 @@ const MemberList: React.FC = () => {
 		{
 			pageSize,
 			pageToken: currentToken(pageTokens),
-			...accountSearch(appliedKeyword),
+			...accountSearch(search.keyword),
 		},
 		{ placeholderData: keepPreviousData, enabled: !enforced },
 	);
@@ -108,11 +115,16 @@ const MemberList: React.FC = () => {
 		setRevealed(null);
 		router.replace(memberListHref({ ...listState, ...next }));
 	};
-	const changePage = (update: typeof previousPage) =>
-		go({ pageTokens: update(pageTokens) });
+	const changePage = (update: typeof previousPage) => {
+		const next = update(pageTokens);
+		if (searching) setSearch({ ...search, pageTokens: next });
+		go(searching ? {} : { pageTokens: next });
+	};
 
-	const applySearch = () =>
-		go({ keyword: searchKeyword, pageTokens: firstPage() });
+	const applySearch = () => {
+		setSearch({ keyword: searchKeyword.trim(), pageTokens: firstPage() });
+		go({ pageTokens: firstPage() });
+	};
 
 	return (
 		<div className="member-list-page">
@@ -149,7 +161,10 @@ const MemberList: React.FC = () => {
 							type="button"
 							className={`filter-tab ${tab.key === item.key ? "active" : ""}`}
 							aria-pressed={tab.key === item.key}
-							onClick={() => go({ tab: item, pageTokens: firstPage() })}
+							onClick={() => {
+								setSearch({ ...search, pageTokens: firstPage() });
+								go({ tab: item, pageTokens: firstPage() });
+							}}
 						>
 							{item.label}
 						</button>
@@ -209,7 +224,11 @@ const MemberList: React.FC = () => {
 								<td colSpan={columns.length} className="empty-cell">
 									<MaterialSymbol name="person_remove" />
 									<p>
-										{enforced ? `沒有${tab.label}的買家` : "查無符合條件的會員"}
+										{page > 1
+											? EMPTY_PAGE_TEXT
+											: enforced
+												? `沒有${tab.label}的買家`
+												: "查無符合條件的會員"}
 									</p>
 								</td>
 							</tr>
@@ -261,7 +280,7 @@ const MemberList: React.FC = () => {
 				</table>
 			</div>
 
-			{totalPages > 1 && (
+			{(totalPages > 1 || page > 1) && (
 				<div className="pagination">
 					<button
 						type="button"
@@ -272,7 +291,7 @@ const MemberList: React.FC = () => {
 						<MaterialSymbol name="keyboard_arrow_left" /> 上一頁
 					</button>
 					<span className="page-info">
-						第 {page} / {totalPages} 頁
+						第 {page} / {Math.max(page, totalPages)} 頁
 					</span>
 					<button
 						type="button"

@@ -437,7 +437,7 @@ func TestListMeasuresPageTokenIsBoundToTheSourceAuthorityOrder(t *testing.T) {
 	h := newTestAdmin(t, m)
 	order := uuid.NewV7()
 	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListMeasuresProcedure, "", "", "MEASURE_STATE_UNSPECIFIED",
-		"MEASURE_BASIS_UNSPECIFIED", "MEASURE_REQUEST_STATE_UNSPECIFIED", "MEASURE_REQUEST_KIND_UNSPECIFIED", "false", order.String(), "")
+		"MEASURE_BASIS_UNSPECIFIED", "MEASURE_REQUEST_STATE_UNSPECIFIED", "MEASURE_REQUEST_KIND_UNSPECIFIED", "false", order.String(), "", "ACTOR_KIND_UNSPECIFIED")
 	token := rpc.TokenFor(scope, &moderation.MeasureCursor{SortAt: governanceNow, ID: uuid.NewV7()})
 	if _, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, SourceAuthorityOrderId: order.String()})); err != nil || m.list.After == nil {
 		t.Fatalf("同一組篩選可以沿用：%v", err)

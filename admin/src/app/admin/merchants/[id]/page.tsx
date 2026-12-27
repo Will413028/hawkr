@@ -310,11 +310,11 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 
 	const createMeasureMutation = useConnectMutation(
 		ModerationAdminService.method.createMeasure,
-		{ onSuccess: invalidateStore },
+		{ onSuccess: () => queryClient.invalidateQueries() },
 	);
 	const endMeasureMutation = useConnectMutation(
 		ModerationAdminService.method.endMeasure,
-		{ onSuccess: invalidateStore },
+		{ onSuccess: () => queryClient.invalidateQueries() },
 	);
 
 	const invalidateKyc = () => {

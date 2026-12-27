@@ -11,8 +11,11 @@ import (
 	"connectrpc.com/connect"
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	sellerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	socialpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -43,8 +46,8 @@ func (f *summarySocial) EvidenceSnapshotsByIDs(_ context.Context, ids []uuid.UUI
 }
 
 func TestCaseSummariesAreReadOncePerOwnerAndStayEmptyWhenTheSnapshotIsGone(t *testing.T) {
-	long, short, purged, post := uuid.New(), uuid.New(), uuid.New(), uuid.New()
-	products := &summaryCatalog{titles: map[uuid.UUID]string{long: strings.Repeat("長", 101), short: "某某保健食品"}}
+	long, short, purged, post, wordless := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	products := &summaryCatalog{titles: map[uuid.UUID]string{long: strings.Repeat("長", 101), short: "某某保健食品", wordless: ""}}
 	posts := &summarySocial{}
 	h := &Admin{owners: EvidenceOwners{Catalog: products, Social: posts}}
 	cases := []moderation.Case{
@@ -53,6 +56,7 @@ func TestCaseSummariesAreReadOncePerOwnerAndStayEmptyWhenTheSnapshotIsGone(t *te
 		{EvidenceOwnerKind: "CATALOG", EvidenceSnapshotID: purged},
 		{EvidenceOwnerKind: "SOCIAL", EvidenceSnapshotID: post},
 		{},
+		{EvidenceOwnerKind: "CATALOG", EvidenceSnapshotID: wordless},
 	}
 	got, err := h.presentCases(context.Background(), cases)
 	if err != nil {
@@ -62,10 +66,17 @@ func TestCaseSummariesAreReadOncePerOwnerAndStayEmptyWhenTheSnapshotIsGone(t *te
 	for _, c := range got {
 		summaries = append(summaries, c.GetTargetSummary())
 	}
-	if want := []string{strings.Repeat("長", 100) + "…", "某某保健食品", "", "", ""}; !slices.Equal(summaries, want) {
+	if want := []string{strings.Repeat("長", 100) + "…", "某某保健食品", "", "", "", ""}; !slices.Equal(summaries, want) {
 		t.Fatalf("摘要 = %q", summaries)
 	}
-	if len(products.asked) != 1 || len(products.asked[0]) != 3 || len(posts.asked) != 1 {
+	var cleared []bool
+	for _, c := range got {
+		cleared = append(cleared, c.GetTargetSnapshotCleared())
+	}
+	if want := []bool{false, false, true, true, false, false}; !slices.Equal(cleared, want) {
+		t.Fatalf("快照已清除 = %v", cleared)
+	}
+	if len(products.asked) != 1 || len(products.asked[0]) != 4 || len(posts.asked) != 1 {
 		t.Fatalf("每個擁有者只查一次：%v %v", products.asked, posts.asked)
 	}
 }
@@ -76,7 +87,7 @@ func TestReportListEntriesCarryNoReporter(t *testing.T) {
 	for i := range fields.Len() {
 		got = append(got, string(fields.Get(i).Name()))
 	}
-	want := []string{"id", "case_id", "target", "target_summary", "categories", "mark", "outcome", "create_time"}
+	want := []string{"id", "case_id", "target", "target_summary", "categories", "mark", "outcome", "create_time", "target_snapshot_cleared"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("單筆檢舉清單的欄位 = %v", got)
 	}
@@ -130,4 +141,36 @@ func TestGetCaseCarriesTheAccountOfABuyerSubjectOnly(t *testing.T) {
 			t.Errorf("%s = %q，查了 %d 次", name, got.Msg.GetCase().GetAccountId(), f.calls["LiveBuyerAccountID"])
 		}
 	}
+}
+
+func TestListMeasuresPassesTheSubjectKindAndBindsItToThePageToken(t *testing.T) {
+	m := &governanceModule{}
+	h := newTestAdmin(t, m)
+	list := func(req *adminpb.ListMeasuresRequest) error {
+		_, err := h.ListMeasures(adminCtx(1), connect.NewRequest(req))
+		return err
+	}
+	for kind, want := range map[socialpb.ActorKind]moderation.MeasureSubjectKind{
+		socialpb.ActorKind_ACTOR_KIND_STORE: moderation.SubjectStore,
+		socialpb.ActorKind_ACTOR_KIND_BUYER: moderation.SubjectBuyer,
+	} {
+		if err := list(&adminpb.ListMeasuresRequest{AccountId: "3", SubjectKind: kind}); err != nil {
+			t.Fatal(err)
+		}
+		if got := m.measureList.SubjectKind; got == nil || *got != want || m.measureList.AccountID != 3 {
+			t.Fatalf("%v = %+v", kind, m.measureList)
+		}
+	}
+	if err := list(&adminpb.ListMeasuresRequest{}); err != nil || m.measureList.SubjectKind != nil {
+		t.Fatalf("不設是全部：%+v, %v", m.measureList, err)
+	}
+	scope := func(kind socialpb.ActorKind) string {
+		return rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListMeasuresProcedure, "", "", "MEASURE_STATE_UNSPECIFIED",
+			"MEASURE_BASIS_UNSPECIFIED", "MEASURE_REQUEST_STATE_UNSPECIFIED", "MEASURE_REQUEST_KIND_UNSPECIFIED", "false", "", "", kind.String())
+	}
+	token := rpc.TokenFor(scope(socialpb.ActorKind_ACTOR_KIND_STORE), &moderation.MeasureCursor{SortAt: governanceNow, ID: uuid.New()})
+	if err := list(&adminpb.ListMeasuresRequest{PageToken: token, SubjectKind: socialpb.ActorKind_ACTOR_KIND_STORE}); err != nil {
+		t.Fatal(err)
+	}
+	wantInvalidArgument(t, list(&adminpb.ListMeasuresRequest{PageToken: token, SubjectKind: socialpb.ActorKind_ACTOR_KIND_BUYER}))
 }

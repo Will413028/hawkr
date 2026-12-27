@@ -186,7 +186,7 @@ owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 ac
 - `ListCases` 的 `categories`、`severities` 可多選，同一欄是或、不同欄是且；類別比對案件任一筆檢舉的任一次送出（`TestCasesFilterByEveryReportsCategoryAndBySeverity`）。換篩選要丟掉 `page_token`。
 - 期限排序的 keyset 排的是可變欄位：換頁途中案件的期限因新送出或改嚴重度而移到游標之前，之後的頁不再列它。
 - `ListCases` 與 `GetCase` 的每個案件帶 `categories`（所有送出的類別，不重複）、`report_count`、`supplement_count`（第一次之後的送出次數）與 `target_summary`；寫入方法回的案件不帶 `target_summary`、`can_create_measure`、`creatable_measure_kinds`。
-- `target_summary` 取自案件最新一次送出的凍結快照：貼文、留言、討論串、回覆、評價與聊天訊息是內文，買家是顯示名稱，商品是標題，店家是店名；去頭尾空白後最多 100 字，超過加「…」。對象改動或刪除後不變（`TestTargetSummariesStayFrozenAfterTheContentChangesOrIsDeleted`）；快照已清除是空字串。每個內容擁有者一次查齊。
+- `target_summary` 取自案件最新一次送出的凍結快照：貼文、留言、討論串、回覆、評價與聊天訊息是內文，買家是顯示名稱，商品是標題，店家是店名；去頭尾空白後最多 100 字，超過加「…」。對象改動或刪除後不變（`TestTargetSummariesStayFrozenAfterTheContentChangesOrIsDeleted`）；快照已清除時是空字串且 `target_snapshot_cleared` 為真；原本就沒有文字（只有圖片的訊息、只有星數的評價、沒有內文的貼文）是空字串且為假。`ListReports` 的每列同樣帶這兩個欄位（`TestAClearedSnapshotIsToldApartFromContentWithoutText`）。每個內容擁有者一次查齊。
 - `GetCase` 的 `can_create_measure`、`creatable_measure_kinds`：已結案是否。買家案件是警告、限制（帳號未刪除）、停權（帳號目前沒有店）；店家案件是警告、停權，內容可下架時加下架，有任一可用的終止依據時加終止合作（`TestCreatableMeasureKindsFollowTheCaseSubject`）。最終檢查仍在 `CreateMeasure`。`IdentityAdminService.GetAccount` 的 `creatable_measure_kinds` 用同一個買家判斷；已在停權或受限中不影響可用種類（可以再建一筆）（`TestGetAccountOffersTheMeasureKindsThatCreateMeasureAccepts`）。
 - `GetCase` 的 `account_id`：買家對象的帳號 ID，用來連到買家詳情頁；案件沒有買家對象、對不到帳號或帳號已刪除（`GetAccount` 會是 `not_found`）時是空字串；`ListCases` 與寫入方法不帶（`TestGetCaseCarriesTheAccountOfABuyerSubjectOnly`、`TestTheCaseSubjectAccountIsGivenOnlyWhileTheAccountLives`）。
 - `CaseFinding.can_decide_appeal`：該筆隱藏的申覆待決時為是。

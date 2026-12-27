@@ -13,6 +13,7 @@ package moderationv1alpha1
 import (
 	v1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	v1alpha11 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	v1alpha12 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	errdetails "google.golang.org/genproto/googleapis/rpc/errdetails"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -3271,8 +3272,9 @@ type ListMeasuresRequest struct {
 	// 只列有任一筆這個種類且（有 request_state 時）符合該狀態的請求的措施；UNSPECIFIED 不篩選種類。
 	RequestKind v1alpha11.MeasureRequestKind `protobuf:"varint,9,opt,name=request_kind,json=requestKind,proto3,enum=hawkr.seller.v1alpha1.MeasureRequestKind" json:"request_kind,omitempty"`
 	// 只列這份來函導出的措施：source_authority_order_id 是它，或依據的認定（含引用的既有認定）引用了它；空字串不篩選。
-	SourceAuthorityOrderId string `protobuf:"bytes,12,opt,name=source_authority_order_id,json=sourceAuthorityOrderId,proto3" json:"source_authority_order_id,omitempty"`
-	BuyerId                string `protobuf:"bytes,13,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`
+	SourceAuthorityOrderId string              `protobuf:"bytes,12,opt,name=source_authority_order_id,json=sourceAuthorityOrderId,proto3" json:"source_authority_order_id,omitempty"`
+	BuyerId                string              `protobuf:"bytes,13,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`
+	SubjectKind            v1alpha12.ActorKind `protobuf:"varint,14,opt,name=subject_kind,json=subjectKind,proto3,enum=hawkr.social.v1alpha1.ActorKind" json:"subject_kind,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -3382,6 +3384,13 @@ func (x *ListMeasuresRequest) GetBuyerId() string {
 		return x.BuyerId
 	}
 	return ""
+}
+
+func (x *ListMeasuresRequest) GetSubjectKind() v1alpha12.ActorKind {
+	if x != nil {
+		return x.SubjectKind
+	}
+	return v1alpha12.ActorKind(0)
 }
 
 type ListMeasuresResponse struct {
@@ -4759,7 +4768,7 @@ var File_hawkr_admin_moderation_v1alpha1_measure_proto protoreflect.FileDescript
 
 const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\n" +
-	"-hawkr/admin/moderation/v1alpha1/measure.proto\x12\x1fhawkr.admin.moderation.v1alpha1\x1a$hawkr/common/v1alpha1/deadline.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a\"hawkr/seller/v1alpha1/seller.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/rpc/error_details.proto\x1a\x1bgoogle/api/field_info.proto\x1a google/protobuf/field_mask.proto\"A\n" +
+	"-hawkr/admin/moderation/v1alpha1/measure.proto\x12\x1fhawkr.admin.moderation.v1alpha1\x1a$hawkr/common/v1alpha1/deadline.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a\"hawkr/seller/v1alpha1/seller.proto\x1a\"hawkr/social/v1alpha1/social.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/rpc/error_details.proto\x1a\x1bgoogle/api/field_info.proto\x1a google/protobuf/field_mask.proto\"A\n" +
 	"\bEvidence\x12\x1a\n" +
 	"\bposition\x18\x01 \x01(\x05R\bposition\x12\x19\n" +
 	"\bview_uri\x18\x02 \x01(\tR\aviewUri\"\xeb\x06\n" +
@@ -5009,7 +5018,7 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x04note\x18\a \x01(\tR\x04note\"\xa6\x01\n" +
 	"\x1aResolveMatchReviewResponse\x12D\n" +
 	"\x06review\x18\x01 \x01(\v2,.hawkr.admin.moderation.v1alpha1.MatchReviewR\x06review\x12B\n" +
-	"\ameasure\x18\x02 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"\xc3\x04\n" +
+	"\ameasure\x18\x02 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"\x88\x05\n" +
 	"\x13ListMeasuresRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -5024,7 +5033,8 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\rrequest_state\x18\b \x01(\x0e2*.hawkr.seller.v1alpha1.MeasureRequestStateR\frequestState\x12L\n" +
 	"\frequest_kind\x18\t \x01(\x0e2).hawkr.seller.v1alpha1.MeasureRequestKindR\vrequestKind\x129\n" +
 	"\x19source_authority_order_id\x18\f \x01(\tR\x16sourceAuthorityOrderId\x12\x19\n" +
-	"\bbuyer_id\x18\r \x01(\tR\abuyerIdJ\x04\b\n" +
+	"\bbuyer_id\x18\r \x01(\tR\abuyerId\x12C\n" +
+	"\fsubject_kind\x18\x0e \x01(\x0e2 .hawkr.social.v1alpha1.ActorKindR\vsubjectKindJ\x04\b\n" +
 	"\x10\vJ\x04\b\v\x10\fR\x0esource_case_idR\x10source_report_id\"\x84\x01\n" +
 	"\x14ListMeasuresResponse\x12D\n" +
 	"\bmeasures\x18\x01 \x03(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\bmeasures\x12&\n" +
@@ -5268,7 +5278,8 @@ var file_hawkr_admin_moderation_v1alpha1_measure_proto_goTypes = []any{
 	(v1alpha11.TerminationGround)(0),          // 77: hawkr.seller.v1alpha1.TerminationGround
 	(*v1alpha11.ContentRef)(nil),              // 78: hawkr.seller.v1alpha1.ContentRef
 	(*errdetails.LocalizedMessage)(nil),       // 79: google.rpc.LocalizedMessage
-	(*fieldmaskpb.FieldMask)(nil),             // 80: google.protobuf.FieldMask
+	(v1alpha12.ActorKind)(0),                  // 80: hawkr.social.v1alpha1.ActorKind
+	(*fieldmaskpb.FieldMask)(nil),             // 81: google.protobuf.FieldMask
 }
 var file_hawkr_admin_moderation_v1alpha1_measure_proto_depIdxs = []int32{
 	63,  // 0: hawkr.admin.moderation.v1alpha1.Violation.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
@@ -5373,34 +5384,35 @@ var file_hawkr_admin_moderation_v1alpha1_measure_proto_depIdxs = []int32{
 	73,  // 99: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.basis:type_name -> hawkr.seller.v1alpha1.MeasureBasis
 	69,  // 100: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.request_state:type_name -> hawkr.seller.v1alpha1.MeasureRequestState
 	71,  // 101: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.request_kind:type_name -> hawkr.seller.v1alpha1.MeasureRequestKind
-	14,  // 102: hawkr.admin.moderation.v1alpha1.ListMeasuresResponse.measures:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	14,  // 103: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	80,  // 104: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest.update_mask:type_name -> google.protobuf.FieldMask
-	14,  // 105: hawkr.admin.moderation.v1alpha1.UpdateMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	14,  // 106: hawkr.admin.moderation.v1alpha1.EndMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	7,   // 107: hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest.reason:type_name -> hawkr.admin.moderation.v1alpha1.AdminRevokeReason
-	14,  // 108: hawkr.admin.moderation.v1alpha1.RevokeMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	67,  // 109: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewRequest.review_by:type_name -> google.protobuf.Timestamp
-	14,  // 110: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	69,  // 111: hawkr.admin.moderation.v1alpha1.DecideAppealRequest.decision:type_name -> hawkr.seller.v1alpha1.MeasureRequestState
-	14,  // 112: hawkr.admin.moderation.v1alpha1.DecideAppealResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	69,  // 113: hawkr.admin.moderation.v1alpha1.DecideRemediationRequest.decision:type_name -> hawkr.seller.v1alpha1.MeasureRequestState
-	14,  // 114: hawkr.admin.moderation.v1alpha1.DecideRemediationResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	67,  // 115: hawkr.admin.moderation.v1alpha1.GovernanceNote.create_time:type_name -> google.protobuf.Timestamp
-	54,  // 116: hawkr.admin.moderation.v1alpha1.GovernanceNote.severity_change:type_name -> hawkr.admin.moderation.v1alpha1.SeverityChange
-	64,  // 117: hawkr.admin.moderation.v1alpha1.SeverityChange.from_severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	64,  // 118: hawkr.admin.moderation.v1alpha1.SeverityChange.to_severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	53,  // 119: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteRequest.note:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
-	53,  // 120: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteResponse.note:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
-	53,  // 121: hawkr.admin.moderation.v1alpha1.ListMeasureNotesResponse.notes:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
-	9,   // 122: hawkr.admin.moderation.v1alpha1.GetViolationResponse.violation:type_name -> hawkr.admin.moderation.v1alpha1.Violation
-	65,  // 123: hawkr.admin.moderation.v1alpha1.ListViolationsRequest.status:type_name -> hawkr.seller.v1alpha1.ViolationStatus
-	9,   // 124: hawkr.admin.moderation.v1alpha1.ListViolationsResponse.violations:type_name -> hawkr.admin.moderation.v1alpha1.Violation
-	125, // [125:125] is the sub-list for method output_type
-	125, // [125:125] is the sub-list for method input_type
-	125, // [125:125] is the sub-list for extension type_name
-	125, // [125:125] is the sub-list for extension extendee
-	0,   // [0:125] is the sub-list for field type_name
+	80,  // 102: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.subject_kind:type_name -> hawkr.social.v1alpha1.ActorKind
+	14,  // 103: hawkr.admin.moderation.v1alpha1.ListMeasuresResponse.measures:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	14,  // 104: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	81,  // 105: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest.update_mask:type_name -> google.protobuf.FieldMask
+	14,  // 106: hawkr.admin.moderation.v1alpha1.UpdateMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	14,  // 107: hawkr.admin.moderation.v1alpha1.EndMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	7,   // 108: hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest.reason:type_name -> hawkr.admin.moderation.v1alpha1.AdminRevokeReason
+	14,  // 109: hawkr.admin.moderation.v1alpha1.RevokeMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	67,  // 110: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewRequest.review_by:type_name -> google.protobuf.Timestamp
+	14,  // 111: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	69,  // 112: hawkr.admin.moderation.v1alpha1.DecideAppealRequest.decision:type_name -> hawkr.seller.v1alpha1.MeasureRequestState
+	14,  // 113: hawkr.admin.moderation.v1alpha1.DecideAppealResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	69,  // 114: hawkr.admin.moderation.v1alpha1.DecideRemediationRequest.decision:type_name -> hawkr.seller.v1alpha1.MeasureRequestState
+	14,  // 115: hawkr.admin.moderation.v1alpha1.DecideRemediationResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	67,  // 116: hawkr.admin.moderation.v1alpha1.GovernanceNote.create_time:type_name -> google.protobuf.Timestamp
+	54,  // 117: hawkr.admin.moderation.v1alpha1.GovernanceNote.severity_change:type_name -> hawkr.admin.moderation.v1alpha1.SeverityChange
+	64,  // 118: hawkr.admin.moderation.v1alpha1.SeverityChange.from_severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
+	64,  // 119: hawkr.admin.moderation.v1alpha1.SeverityChange.to_severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
+	53,  // 120: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteRequest.note:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
+	53,  // 121: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteResponse.note:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
+	53,  // 122: hawkr.admin.moderation.v1alpha1.ListMeasureNotesResponse.notes:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
+	9,   // 123: hawkr.admin.moderation.v1alpha1.GetViolationResponse.violation:type_name -> hawkr.admin.moderation.v1alpha1.Violation
+	65,  // 124: hawkr.admin.moderation.v1alpha1.ListViolationsRequest.status:type_name -> hawkr.seller.v1alpha1.ViolationStatus
+	9,   // 125: hawkr.admin.moderation.v1alpha1.ListViolationsResponse.violations:type_name -> hawkr.admin.moderation.v1alpha1.Violation
+	126, // [126:126] is the sub-list for method output_type
+	126, // [126:126] is the sub-list for method input_type
+	126, // [126:126] is the sub-list for extension type_name
+	126, // [126:126] is the sub-list for extension extendee
+	0,   // [0:126] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_admin_moderation_v1alpha1_measure_proto_init() }

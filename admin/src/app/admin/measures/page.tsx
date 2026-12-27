@@ -11,6 +11,7 @@ import { formatDateTimeShort } from "@/lib/format";
 import {
 	currentPage,
 	currentToken,
+	EMPTY_PAGE_TEXT,
 	firstPage,
 	nextPage,
 	previousPage,
@@ -84,7 +85,7 @@ export default function MeasureInbox() {
 		return (
 			<div className="merchant-table-state">
 				<MaterialSymbol name="verified_user" />
-				<p>{tab.emptyText}</p>
+				<p>{page > 1 ? EMPTY_PAGE_TEXT : tab.emptyText}</p>
 			</div>
 		);
 	};

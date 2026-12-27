@@ -344,6 +344,7 @@ type Case struct {
 	CanCreateMeasure      bool                       `protobuf:"varint,29,opt,name=can_create_measure,json=canCreateMeasure,proto3" json:"can_create_measure,omitempty"`
 	CreatableMeasureKinds []MeasureKind              `protobuf:"varint,30,rep,packed,name=creatable_measure_kinds,json=creatableMeasureKinds,proto3,enum=hawkr.admin.moderation.v1alpha1.MeasureKind" json:"creatable_measure_kinds,omitempty"`
 	AccountId             string                     `protobuf:"bytes,31,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	TargetSnapshotCleared bool                       `protobuf:"varint,32,opt,name=target_snapshot_cleared,json=targetSnapshotCleared,proto3" json:"target_snapshot_cleared,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -565,6 +566,13 @@ func (x *Case) GetAccountId() string {
 		return x.AccountId
 	}
 	return ""
+}
+
+func (x *Case) GetTargetSnapshotCleared() bool {
+	if x != nil {
+		return x.TargetSnapshotCleared
+	}
+	return false
 }
 
 type CaseFinding struct {
@@ -2204,17 +2212,18 @@ func (x *ListReportsResponse) GetNextPageToken() string {
 }
 
 type ReportListEntry struct {
-	state         protoimpl.MessageState     `protogen:"open.v1"`
-	Id            string                     `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	CaseId        string                     `protobuf:"bytes,2,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
-	Target        *v1alpha1.ReportTarget     `protobuf:"bytes,3,opt,name=target,proto3" json:"target,omitempty"`
-	TargetSummary string                     `protobuf:"bytes,4,opt,name=target_summary,json=targetSummary,proto3" json:"target_summary,omitempty"`
-	Categories    []v1alpha12.PolicyCategory `protobuf:"varint,5,rep,packed,name=categories,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"categories,omitempty"`
-	Mark          *ReportMark                `protobuf:"varint,6,opt,name=mark,proto3,enum=hawkr.admin.moderation.v1alpha1.ReportMark,oneof" json:"mark,omitempty"`
-	Outcome       *v1alpha1.ReportOutcome    `protobuf:"varint,7,opt,name=outcome,proto3,enum=hawkr.moderation.v1alpha1.ReportOutcome,oneof" json:"outcome,omitempty"`
-	CreateTime    *timestamppb.Timestamp     `protobuf:"bytes,8,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                 protoimpl.MessageState     `protogen:"open.v1"`
+	Id                    string                     `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	CaseId                string                     `protobuf:"bytes,2,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	Target                *v1alpha1.ReportTarget     `protobuf:"bytes,3,opt,name=target,proto3" json:"target,omitempty"`
+	TargetSummary         string                     `protobuf:"bytes,4,opt,name=target_summary,json=targetSummary,proto3" json:"target_summary,omitempty"`
+	Categories            []v1alpha12.PolicyCategory `protobuf:"varint,5,rep,packed,name=categories,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"categories,omitempty"`
+	Mark                  *ReportMark                `protobuf:"varint,6,opt,name=mark,proto3,enum=hawkr.admin.moderation.v1alpha1.ReportMark,oneof" json:"mark,omitempty"`
+	Outcome               *v1alpha1.ReportOutcome    `protobuf:"varint,7,opt,name=outcome,proto3,enum=hawkr.moderation.v1alpha1.ReportOutcome,oneof" json:"outcome,omitempty"`
+	CreateTime            *timestamppb.Timestamp     `protobuf:"bytes,8,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	TargetSnapshotCleared bool                       `protobuf:"varint,9,opt,name=target_snapshot_cleared,json=targetSnapshotCleared,proto3" json:"target_snapshot_cleared,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *ReportListEntry) Reset() {
@@ -2301,6 +2310,13 @@ func (x *ReportListEntry) GetCreateTime() *timestamppb.Timestamp {
 		return x.CreateTime
 	}
 	return nil
+}
+
+func (x *ReportListEntry) GetTargetSnapshotCleared() bool {
+	if x != nil {
+		return x.TargetSnapshotCleared
+	}
+	return false
 }
 
 type ListEnforcedBuyersRequest struct {
@@ -4214,7 +4230,7 @@ var File_hawkr_admin_moderation_v1alpha1_moderation_proto protoreflect.FileDescr
 
 const file_hawkr_admin_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"\n" +
-	"0hawkr/admin/moderation/v1alpha1/moderation.proto\x12\x1fhawkr.admin.moderation.v1alpha1\x1a&hawkr/identity/v1alpha1/identity.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a*hawkr/moderation/v1alpha1/moderation.proto\x1a\"hawkr/seller/v1alpha1/seller.proto\x1a*hawkr/admin/catalog/v1alpha1/catalog.proto\x1a5hawkr/admin/moderation/v1alpha1/authority_order.proto\x1a2hawkr/admin/moderation/v1alpha1/case_inquiry.proto\x1a-hawkr/admin/moderation/v1alpha1/measure.proto\"\x8f\r\n" +
+	"0hawkr/admin/moderation/v1alpha1/moderation.proto\x12\x1fhawkr.admin.moderation.v1alpha1\x1a&hawkr/identity/v1alpha1/identity.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a*hawkr/moderation/v1alpha1/moderation.proto\x1a\"hawkr/seller/v1alpha1/seller.proto\x1a*hawkr/admin/catalog/v1alpha1/catalog.proto\x1a5hawkr/admin/moderation/v1alpha1/authority_order.proto\x1a2hawkr/admin/moderation/v1alpha1/case_inquiry.proto\x1a-hawkr/admin/moderation/v1alpha1/measure.proto\"\xcc\r\n" +
 	"\x04Case\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12D\n" +
 	"\x06target\x18\x02 \x01(\v2'.hawkr.moderation.v1alpha1.ReportTargetB\x03\xe0A\x03R\x06target\x12E\n" +
@@ -4250,7 +4266,8 @@ const file_hawkr_admin_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"\x12can_create_measure\x18\x1d \x01(\bB\x03\xe0A\x03R\x10canCreateMeasure\x12i\n" +
 	"\x17creatable_measure_kinds\x18\x1e \x03(\x0e2,.hawkr.admin.moderation.v1alpha1.MeasureKindB\x03\xe0A\x03R\x15creatableMeasureKinds\x12\"\n" +
 	"\n" +
-	"account_id\x18\x1f \x01(\tB\x03\xe0A\x03R\taccountIdB\x0f\n" +
+	"account_id\x18\x1f \x01(\tB\x03\xe0A\x03R\taccountId\x12;\n" +
+	"\x17target_snapshot_cleared\x18  \x01(\bB\x03\xe0A\x03R\x15targetSnapshotClearedB\x0f\n" +
 	"\r_resolve_timeB\v\n" +
 	"\t_store_idB\x10\n" +
 	"\x0e_decision_noteB\x14\n" +
@@ -4431,7 +4448,7 @@ const file_hawkr_admin_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"case_state\x18\x06 \x01(\x0e2*.hawkr.admin.moderation.v1alpha1.CaseStateR\tcaseState\"\x89\x01\n" +
 	"\x13ListReportsResponse\x12J\n" +
 	"\areports\x18\x01 \x03(\v20.hawkr.admin.moderation.v1alpha1.ReportListEntryR\areports\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xf2\x03\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xaf\x04\n" +
 	"\x0fReportListEntry\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12\x1c\n" +
 	"\acase_id\x18\x02 \x01(\tB\x03\xe0A\x03R\x06caseId\x12D\n" +
@@ -4443,7 +4460,8 @@ const file_hawkr_admin_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"\x04mark\x18\x06 \x01(\x0e2+.hawkr.admin.moderation.v1alpha1.ReportMarkB\x03\xe0A\x03H\x00R\x04mark\x88\x01\x01\x12L\n" +
 	"\aoutcome\x18\a \x01(\x0e2(.hawkr.moderation.v1alpha1.ReportOutcomeB\x03\xe0A\x03H\x01R\aoutcome\x88\x01\x01\x12@\n" +
 	"\vcreate_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
-	"createTimeB\a\n" +
+	"createTime\x12;\n" +
+	"\x17target_snapshot_cleared\x18\t \x01(\bB\x03\xe0A\x03R\x15targetSnapshotClearedB\a\n" +
 	"\x05_markB\n" +
 	"\n" +
 	"\b_outcome\"\x9b\x01\n" +

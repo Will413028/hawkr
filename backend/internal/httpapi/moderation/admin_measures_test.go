@@ -223,7 +223,7 @@ func TestListMeasuresMapsFiltersAndBindsThePageToken(t *testing.T) {
 	}
 	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListMeasuresProcedure, "", "", pb.MeasureState_MEASURE_STATE_UNSPECIFIED.String(),
 		pb.MeasureBasis_MEASURE_BASIS_UNSPECIFIED.String(), pb.MeasureRequestState_MEASURE_REQUEST_STATE_UNSPECIFIED.String(),
-		pb.MeasureRequestKind_MEASURE_REQUEST_KIND_UNSPECIFIED.String(), "false", "", "")
+		pb.MeasureRequestKind_MEASURE_REQUEST_KIND_UNSPECIFIED.String(), "false", "", "", "ACTOR_KIND_UNSPECIFIED")
 	token := rpc.TokenFor(scope, &moderation.MeasureCursor{SortAt: governanceNow, ID: uuid.NewV7()})
 	if _, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token})); err != nil || m.measureList.After == nil {
 		t.Fatalf("after=%+v err=%v", m.measureList.After, err)

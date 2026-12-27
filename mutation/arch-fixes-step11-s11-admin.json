@@ -71,6 +71,42 @@
       "new": "{finding.appeal && (",
       "test": "tests/buyer-enforcement-pages.test.ts 裁定隱藏的申覆",
       "why": "can_decide_appeal 為 false 仍顯示裁定"
+    },
+    {
+      "id": "measure-write-keeps-stale-buyer",
+      "stack": "admin",
+      "file": "admin/src/app/admin/measures/[id]/page.tsx",
+      "old": "const invalidate = () => queryClient.invalidateQueries();",
+      "new": "const invalidate = () => queryClient.invalidateQueries({ queryKey: [\"stale\"] });",
+      "test": "tests/buyer-enforcement-pages.test.ts 措施頁：買家措施的撤銷與裁定申覆帶 etag",
+      "why": "撤銷後買家與案件頁的查詢沒失效"
+    },
+    {
+      "id": "empty-later-page-hides-pager",
+      "stack": "admin",
+      "file": "admin/src/app/admin/members/page.tsx",
+      "old": "{(totalPages > 1 || page > 1) && (",
+      "new": "{totalPages > 1 && (",
+      "test": "tests/buyer-enforcement-pages.test.ts 換頁後空掉的頁面仍有上一頁",
+      "why": "空掉的後面頁次沒有上一頁"
+    },
+    {
+      "id": "store-history-lists-buyer-measures",
+      "stack": "admin",
+      "file": "admin/src/app/admin/merchants/[id]/MeasureHistoryCard.tsx",
+      "old": "subjectKind: ActorKind.STORE,",
+      "new": "subjectKind: ActorKind.BUYER,",
+      "test": "tests/buyer-enforcement-pages.test.ts 賣家詳情頁的措施歷史用 accountId 加 STORE 查",
+      "why": "店家措施歷史沒限定店家"
+    },
+    {
+      "id": "empty-summary-reads-as-cleared",
+      "stack": "admin",
+      "file": "admin/src/app/admin/moderation/case-list.ts",
+      "old": ": targetSummary || NO_TEXT_TARGET_TEXT;",
+      "new": ": targetSummary || CLEARED_TARGET_TEXT;",
+      "test": "tests/buyer-enforcement-pages.test.ts 案件與檢舉列表：清除的快照才說內容已清除",
+      "why": "沒有文字的內容被說成已清除"
     }
   ]
 }

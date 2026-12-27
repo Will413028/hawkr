@@ -410,6 +410,9 @@ FROM moderation.measures m
 WHERE (sqlc.narg(store_id)::bigint IS NULL OR m.store_id = sqlc.narg(store_id))
   AND (sqlc.narg(account_id)::bigint IS NULL OR m.account_id = sqlc.narg(account_id))
   AND (sqlc.narg(buyer_id)::bigint IS NULL OR m.buyer_id = sqlc.narg(buyer_id))
+  AND (sqlc.narg(subject_kind)::text IS NULL
+    OR (sqlc.narg(subject_kind)::text = 'STORE' AND m.store_id IS NOT NULL)
+    OR (sqlc.narg(subject_kind)::text = 'BUYER' AND m.buyer_id IS NOT NULL))
   AND (sqlc.narg(source_authority_order_id)::uuid IS NULL OR m.source_authority_order_id = sqlc.narg(source_authority_order_id)::uuid OR EXISTS (
     SELECT 1 FROM moderation.measure_findings mf
     JOIN moderation.finding_authority_orders fa ON fa.violation_id = mf.violation_id
@@ -446,6 +449,9 @@ JOIN moderation.measure_requests q ON q.measure_id = m.id AND q.state = 'PENDING
 WHERE (sqlc.narg(store_id)::bigint IS NULL OR m.store_id = sqlc.narg(store_id))
   AND (sqlc.narg(account_id)::bigint IS NULL OR m.account_id = sqlc.narg(account_id))
   AND (sqlc.narg(buyer_id)::bigint IS NULL OR m.buyer_id = sqlc.narg(buyer_id))
+  AND (sqlc.narg(subject_kind)::text IS NULL
+    OR (sqlc.narg(subject_kind)::text = 'STORE' AND m.store_id IS NOT NULL)
+    OR (sqlc.narg(subject_kind)::text = 'BUYER' AND m.buyer_id IS NOT NULL))
   AND (sqlc.narg(source_authority_order_id)::uuid IS NULL OR m.source_authority_order_id = sqlc.narg(source_authority_order_id)::uuid OR EXISTS (
     SELECT 1 FROM moderation.measure_findings mf
     JOIN moderation.finding_authority_orders fa ON fa.violation_id = mf.violation_id
@@ -477,6 +483,9 @@ WHERE m.store_id IS NOT NULL
   AND (sqlc.narg(store_id)::bigint IS NULL OR m.store_id = sqlc.narg(store_id))
   AND (sqlc.narg(account_id)::bigint IS NULL OR m.account_id = sqlc.narg(account_id))
   AND (sqlc.narg(buyer_id)::bigint IS NULL OR m.buyer_id = sqlc.narg(buyer_id))
+  AND (sqlc.narg(subject_kind)::text IS NULL
+    OR (sqlc.narg(subject_kind)::text = 'STORE' AND m.store_id IS NOT NULL)
+    OR (sqlc.narg(subject_kind)::text = 'BUYER' AND m.buyer_id IS NOT NULL))
   AND (sqlc.narg(source_authority_order_id)::uuid IS NULL OR m.source_authority_order_id = sqlc.narg(source_authority_order_id)::uuid OR EXISTS (
     SELECT 1 FROM moderation.measure_findings mf
     JOIN moderation.finding_authority_orders fa ON fa.violation_id = mf.violation_id

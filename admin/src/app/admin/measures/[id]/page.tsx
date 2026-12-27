@@ -1,18 +1,13 @@
 "use client";
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import {
-	createConnectQueryKey,
-	useMutation,
-	useQuery,
-} from "@connectrpc/connect-query";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import type {
 	CreateMeasureRequestSchema,
 	LinkedAccount,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 
-import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -90,27 +85,7 @@ export default function MeasureDetailPage() {
 	});
 	const measure = detail.data?.measure;
 
-	const invalidate = () => {
-		const keys = [
-			createConnectQueryKey({
-				schema: ModerationAdminService.method.getMeasure,
-				cardinality: undefined,
-			}),
-			createConnectQueryKey({
-				schema: ModerationAdminService.method.listMeasures,
-				cardinality: undefined,
-			}),
-			createConnectQueryKey({
-				schema: ModerationAdminService.method.listMeasureNotes,
-				cardinality: undefined,
-			}),
-			createConnectQueryKey({
-				schema: SellerAdminService.method.getStore,
-				cardinality: undefined,
-			}),
-		];
-		for (const queryKey of keys) queryClient.invalidateQueries({ queryKey });
-	};
+	const invalidate = () => queryClient.invalidateQueries();
 	const M = ModerationAdminService.method;
 	const updateMeasure = useMutation(M.updateMeasure, { onSuccess: invalidate });
 	const endMeasure = useMutation(M.endMeasure, { onSuccess: invalidate });

@@ -53,6 +53,24 @@
       "new": "\tcase apperr.KindOf(err) == apperr.KindNotFound:\n\t\tkinds = append(kinds, Suspension)\n\tcase err != nil:\n\t\treturn nil, err\n\tdefault:\n\t\tkinds = append(kinds, Suspension)\n\t}",
       "test": "internal/httpapi/moderation TestGetAccountOffersTheMeasureKindsThatCreateMeasureAccepts",
       "why": "有店的帳號也回停權。"
+    },
+    {
+      "id": "measure-subject-kind-filter-off",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/measure/list.go",
+      "old": "subject = (*string)(in.SubjectKind)",
+      "new": "_ = in.SubjectKind",
+      "test": "internal/modules/moderation TestBuyerSubjectRowsAreInvisibleToStoreMeasures",
+      "why": "只列店家措施的篩選失效，買家措施混進賣家詳情頁。"
+    },
+    {
+      "id": "wordless-content-reported-as-cleared",
+      "stack": "go",
+      "file": "backend/internal/httpapi/moderation/admin_lists.go",
+      "old": "cleared: !ok}",
+      "new": "cleared: !ok || text == \"\"}",
+      "test": "internal/httpapi/moderation TestCaseSummariesAreReadOncePerOwnerAndStayEmptyWhenTheSnapshotIsGone",
+      "why": "快照已清除與原本沒有文字不分。"
     }
   ]
 }

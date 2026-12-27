@@ -17,6 +17,7 @@ import { formatDateTimeShort } from "@/lib/format";
 import {
 	currentPage,
 	currentToken,
+	EMPTY_PAGE_TEXT,
 	firstPage,
 	nextPage,
 	previousPage,
@@ -119,7 +120,13 @@ export default function ReportsAdminPage() {
 		return (
 			<div className="merchant-table-state">
 				<MaterialSymbol name="check_circle" />
-				<p>{reportsTab ? "沒有符合條件的檢舉" : "沒有符合條件的案件"}</p>
+				<p>
+					{page > 1
+						? EMPTY_PAGE_TEXT
+						: reportsTab
+							? "沒有符合條件的檢舉"
+							: "沒有符合條件的案件"}
+				</p>
 			</div>
 		);
 	};
@@ -158,7 +165,7 @@ export default function ReportsAdminPage() {
 						className="merchant-name"
 						href={caseHref(report.caseId, listQuery, report.id)}
 					>
-						{targetText(report.target?.kind ?? 0, report.targetSummary)}
+						{targetText(report.target?.kind ?? 0, report)}
 					</Link>
 				</td>
 				<td>{categoriesText(report.categories)}</td>

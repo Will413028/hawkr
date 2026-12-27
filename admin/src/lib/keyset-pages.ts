@@ -26,3 +26,5 @@ export function previousPage(tokens: PageTokens): PageTokens {
 export function pageCount(totalSize: number, pageSize: number): number {
 	return Math.ceil(totalSize / pageSize);
 }
+
+export const EMPTY_PAGE_TEXT = "這一頁沒有資料，請回上一頁。";

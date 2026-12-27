@@ -37,14 +37,12 @@ export type MemberTab = (typeof MEMBER_TABS)[number];
 
 export interface MemberListState {
 	tab: MemberTab;
-	keyword: string;
 	pageTokens: PageTokens;
 }
 
 export function parseMemberList(params: URLSearchParams): MemberListState {
 	return {
 		tab: MEMBER_TABS.find((t) => t.key === params.get("tab")) ?? MEMBER_TABS[0],
-		keyword: params.get("q") ?? "",
 		pageTokens: [...firstPage(), ...params.getAll("p")],
 	};
 }
@@ -52,7 +50,6 @@ export function parseMemberList(params: URLSearchParams): MemberListState {
 export function memberListHref(state: MemberListState): string {
 	const params = new URLSearchParams();
 	if (state.tab.key !== "all") params.set("tab", state.tab.key);
-	if (state.keyword) params.set("q", state.keyword);
 	for (const token of state.pageTokens.slice(1)) params.append("p", token);
 	const query = params.toString();
 	return query ? `/admin/members?${query}` : "/admin/members";

@@ -255,6 +255,7 @@ message Case {
   bool can_create_measure = 29 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated MeasureKind creatable_measure_kinds = 30 [(google.api.field_behavior) = OUTPUT_ONLY];
   string account_id = 31 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool target_snapshot_cleared = 32 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message CaseFinding {
@@ -497,6 +498,7 @@ message ReportListEntry {
   optional ReportMark mark = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   optional hawkr.moderation.v1alpha1.ReportOutcome outcome = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp create_time = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool target_snapshot_cleared = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message ListEnforcedBuyersRequest {

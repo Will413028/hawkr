@@ -3,6 +3,7 @@ import test from "node:test";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport, type Transport } from "@connectrpc/connect";
+import { createConnectQueryKey } from "@connectrpc/connect-query";
 import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
 import {
 	MeasureKind,
@@ -29,6 +30,7 @@ import {
 	ViolationSeverity,
 	ViolationStatus,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { ActorKind } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import {
 	bodyText,
 	buttonByText,
@@ -51,6 +53,8 @@ const Buyer = page("../src/app/admin/members/[id]/page");
 const CasePage = page("../src/app/admin/moderation/cases/[id]/page");
 const MeasurePage = page("../src/app/admin/measures/[id]/page");
 const MeasureList = page("../src/app/admin/measures/page");
+const Reports = page("../src/app/admin/reports/page");
+const History = page("../src/app/admin/merchants/[id]/MeasureHistoryCard");
 const { ToastProvider } = requireFromTest("../src/components/UI/Toast") as {
 	ToastProvider: unknown;
 };
@@ -88,6 +92,7 @@ async function open(
 	const m = mount(h(ToastProvider, null, h(component)), transport);
 	mounted = m;
 	await m.render();
+	return m;
 }
 
 const pick = (id: string, value: number | string) =>
@@ -479,13 +484,34 @@ test("措施頁：買家措施的撤銷與裁定申覆帶 etag", async () => {
 			return {};
 		},
 	});
-	await open(MeasurePage, transport, { id: "m-1" });
+	const { queryClient } = await open(MeasurePage, transport, { id: "m-1" });
+	const elsewhere = [
+		IdentityAdminService.method.getAccount,
+		ModerationAdminService.method.listEnforcedBuyers,
+		ModerationAdminService.method.getCase,
+		ModerationAdminService.method.listCases,
+	].map((schema) =>
+		createConnectQueryKey({
+			schema: schema as typeof ModerationAdminService.method.listCases,
+			transport,
+			input: {},
+			cardinality: "finite",
+		}),
+	);
+	for (const key of elsewhere) queryClient.setQueryData(key, {} as never);
 	await click("撤銷");
 	await pick("revoke-measure-reason", 1);
 	await click("確認撤銷");
 	await until(() => revoked.length === 1, "撤銷");
 	assert.equal(revoked[0]?.etag, "m-etag");
 	assert.equal(revoked[0]?.id, "m-1");
+	await until(
+		() =>
+			elsewhere.every(
+				(key) => queryClient.getQueryState(key)?.isInvalidated === true,
+			),
+		"買家與案件的查詢失效",
+	);
 
 	await click("裁定申覆");
 	await clickElement(
@@ -551,4 +577,116 @@ test("決定對話框：伺服器沒回停權時處置沒有停權", async () =>
 		"警告買家",
 		"限制買家功能",
 	]);
+});
+
+const previousButton = () =>
+	[...dom.window.document.querySelectorAll("button")].find((b) =>
+		b.textContent?.includes("上一頁"),
+	) as HTMLButtonElement | undefined;
+
+test("換頁後空掉的頁面仍有上一頁，也不說整份清單是空的", async () => {
+	navigation.search = "tab=restricted&p=n2";
+	await open(
+		Members,
+		transportOf({
+			listEnforcedBuyers: () => ({ buyers: [], totalCount: BigInt(10) }),
+		}),
+	);
+	await until(() => bodyText().includes("這一頁沒有資料"), "買家空頁");
+	assert.ok(!bodyText().includes("沒有受限中的買家"));
+	assert.ok(bodyText().includes("第 2 / 2 頁"));
+	assert.equal(previousButton()?.disabled, false);
+	await clickElement(previousButton() as Element);
+	assert.equal(navigation.search, "tab=restricted");
+
+	navigation.search = "p=n2";
+	await open(Reports, transportOf({}));
+	await until(() => bodyText().includes("這一頁沒有資料"), "案件空頁");
+	assert.ok(!bodyText().includes("沒有符合條件的案件"));
+	assert.equal(previousButton()?.disabled, false);
+	navigation.search = "";
+});
+
+test("買家管理：搜尋字只留在頁面狀態，不寫進網址與詳情連結", async () => {
+	navigation.search = "";
+	const accounts: Req[] = [];
+	await open(
+		Members,
+		transportOf(
+			{},
+			{
+				listAccounts: (req) => {
+					accounts.push(req);
+					return {
+						accounts: [{ id: "a-1" }],
+						totalSize: 25,
+						nextPageToken: req.pageToken === "" ? "n2" : "",
+					};
+				},
+			},
+		),
+	);
+	await until(() => links().includes("/admin/members/a-1"), "清單");
+	await React.act(async () => {
+		setValue(
+			dom.window.document.querySelector("input") as HTMLInputElement,
+			"buyer@example.com",
+		);
+	});
+	await clickElement(
+		dom.window.document.querySelector(".btn-search") as Element,
+	);
+	await until(() => accounts.at(-1)?.email === "buyer@example.com", "搜尋");
+	const next = [...dom.window.document.querySelectorAll("button")].find((b) =>
+		b.textContent?.includes("下一頁"),
+	) as HTMLButtonElement;
+	await until(() => !next.disabled, "下一頁可按");
+	await clickElement(next);
+	await until(() => accounts.at(-1)?.pageToken === "n2", "搜尋結果第二頁");
+	assert.equal(accounts.at(-1)?.email, "buyer@example.com");
+	assert.ok(!navigation.replaced.join(" ").includes("example"));
+	assert.equal(navigation.search, "");
+	assert.ok(links().includes("/admin/members/a-1"));
+});
+
+test("賣家詳情頁的措施歷史用 accountId 加 STORE 查，不列買家處分", async () => {
+	const seen: Req[] = [];
+	await mounted?.unmount();
+	const m = mount(
+		h(History as never, { accountId: "a-1" } as never),
+		transportOf({
+			listMeasures: (req) => {
+				seen.push(req);
+				return { measures: [] };
+			},
+		}),
+	);
+	mounted = m;
+	await m.render();
+	await until(() => seen.length > 0, "措施歷史");
+	assert.equal(seen[0]?.accountId, "a-1");
+	assert.equal(seen[0]?.subjectKind, ActorKind.STORE);
+});
+
+test("案件與檢舉列表：清除的快照才說內容已清除，沒有文字的說沒有文字內容", async () => {
+	navigation.search = "";
+	const row = (id: string, targetSnapshotCleared: boolean) => ({
+		id,
+		caseId: id,
+		target: { kind: ReportTargetKind.PRODUCT, id },
+		targetSummary: "",
+		targetSnapshotCleared,
+	});
+	const transport = transportOf({
+		listCases: () => ({ cases: [row("c-1", true), row("c-2", false)] }),
+		listReports: () => ({ reports: [row("r-1", true), row("r-2", false)] }),
+	});
+	for (const search of ["", "tab=reports"]) {
+		navigation.search = search;
+		await open(Reports, transport);
+		await until(() => bodyText().includes("沒有文字內容"), search);
+		assert.equal(bodyText().split("內容已清除").length, 2);
+		assert.equal(bodyText().split("沒有文字內容").length, 2);
+	}
+	navigation.search = "";
 });

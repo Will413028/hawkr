@@ -191,3 +191,59 @@ func TestGetAccountOffersTheMeasureKindsThatCreateMeasureAccepts(t *testing.T) {
 		t.Fatalf("停權中可以再停權：%v", err)
 	}
 }
+
+func TestAClearedSnapshotIsToldApartFromContentWithoutText(t *testing.T) {
+	t.Parallel()
+	s := startAdminStack(t)
+	w := s.world(t)
+	ctx := t.Context()
+	open, err := s.admin.GetCase(ctx, connect.NewRequest(&adminpb.GetCaseRequest{Id: w.postOpen}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	postID := open.Msg.GetCase().GetTarget().GetId()
+	check := func(what string, cleared bool) {
+		t.Helper()
+		got, err := s.admin.GetCase(ctx, connect.NewRequest(&adminpb.GetCaseRequest{Id: w.postOpen}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cases, err := s.admin.ListCases(ctx, connect.NewRequest(&adminpb.ListCasesRequest{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		reports, err := s.admin.ListReports(ctx, connect.NewRequest(&adminpb.ListReportsRequest{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen := 0
+		verify := func(summary string, flag bool) {
+			seen++
+			if summary != "" || flag != cleared {
+				t.Errorf("%s：摘要 = %q、已清除 = %v", what, summary, flag)
+			}
+		}
+		verify(got.Msg.GetCase().GetTargetSummary(), got.Msg.GetCase().GetTargetSnapshotCleared())
+		for _, c := range cases.Msg.GetCases() {
+			if c.GetId() == w.postOpen {
+				verify(c.GetTargetSummary(), c.GetTargetSnapshotCleared())
+			}
+		}
+		for _, r := range reports.Msg.GetReports() {
+			if r.GetCaseId() == w.postOpen {
+				verify(r.GetTargetSummary(), r.GetTargetSnapshotCleared())
+			}
+		}
+		if seen != 3 {
+			t.Fatalf("%s：看到 %d 處", what, seen)
+		}
+	}
+	if _, err := s.db.Conn(ctx).Exec(ctx, "UPDATE social.evidence_snapshots SET content = jsonb_set(content, '{body}', '\"\"') WHERE content_id = $1", postID); err != nil {
+		t.Fatal(err)
+	}
+	check("沒有文字", false)
+	if _, err := s.db.Conn(ctx).Exec(ctx, "DELETE FROM social.evidence_snapshots WHERE content_id = $1", postID); err != nil {
+		t.Fatal(err)
+	}
+	check("快照已清除", true)
+}
