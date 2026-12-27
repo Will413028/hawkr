@@ -85,13 +85,15 @@ function setup(
 	const reverses: RevokeHideRequest[] = [];
 	const transport: Transport = createRouterTransport(({ service }) => {
 		service(ModerationAdminService, {
+			listCaseNotes: () => ({ notes: [] }),
+			listCaseInquiries: () => ({ inquiries: [] }),
 			getCase: () => ({
 				case: current(),
 				reports: [],
 				findings: findings(),
-				snapshot: snapshot
-					? create(ReportedContentSnapshotSchema, snapshot)
-					: undefined,
+				snapshots: snapshot
+					? [create(ReportedContentSnapshotSchema, snapshot)]
+					: [],
 			}),
 			revokeHide: (req: RevokeHideRequest) => {
 				reverses.push(req);

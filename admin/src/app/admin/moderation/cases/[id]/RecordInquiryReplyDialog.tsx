@@ -1,8 +1,8 @@
 "use client";
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import type { CaseInquiry } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/case_inquiry_pb";
-import type { RecordCaseInquiryReplyRequestSchema } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+import type { CaseInquiry } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb";
+import type { RecordCaseInquiryReplyRequestSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { useRef, useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import { toLocalInputSeconds } from "@/app/admin/merchants/[id]/measure";

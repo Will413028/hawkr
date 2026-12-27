@@ -42,6 +42,8 @@ test("每種對象可用的處置與伺服器的 AllowedOn 一致", () => {
 		[ReportTargetKind.REVIEW, hidden],
 		[ReportTargetKind.CHAT_MESSAGE, [...hidden, "takedown"]],
 		[ReportTargetKind.REVIEW_REPLY, ["takedown"]],
+		[ReportTargetKind.PRODUCT, ["takedown"]],
+		[ReportTargetKind.STORE, []],
 	]);
 	for (const kind of TARGET_KIND_OPTIONS) {
 		assert.deepEqual(actionsFor(kind), want.get(kind), String(kind));
@@ -56,6 +58,7 @@ test("下架類別依案件目標種類從生成表推導；買家處置使用�
 		[ReportTargetKind.FORUM_ENTRY, ContentKind.FORUM_ENTRY],
 		[ReportTargetKind.CHAT_MESSAGE, ContentKind.CHAT_MESSAGE],
 		[ReportTargetKind.REVIEW_REPLY, ContentKind.REVIEW_REPLY],
+		[ReportTargetKind.PRODUCT, ContentKind.PRODUCT],
 	] as const) {
 		assert.deepEqual(
 			categoriesFor("takedown", target),

@@ -1,9 +1,16 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type {
+	EvidenceBlock,
+	EvidenceSku,
+	EvidenceSnapshot,
+} from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
+import type {
 	ChatContextMessage,
 	ChatSnapshot,
 	ReportedContentSnapshot,
+	StoreSnapshot,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import { formatMoney } from "@hawkr/api/proto/money";
 import { chatPreviewErased, chatPreviewHidden } from "@hawkr/ui-text/keys";
 import { formatStaff } from "@hawkr/ui-text/zh-TW";
 import { formatDateTimeShort } from "@/lib/format";
@@ -34,6 +41,109 @@ export function timeText(
 	value: Parameters<typeof timestampDate>[0] | undefined,
 ): string {
 	return value ? formatDateTimeShort(timestampDate(value)) : "-";
+}
+
+export function actorTimeText(
+	adminId: string,
+	time: Parameters<typeof timeText>[0],
+): string {
+	if (!adminId && !time) return "-";
+	return `${adminId || "-"}・${timeText(time)}`;
+}
+
+function priceRange(
+	min: Parameters<typeof formatMoney>[0] | undefined,
+	max: Parameters<typeof formatMoney>[0] | undefined,
+): string {
+	if (!min || !max) return "-";
+	const low = formatMoney(min);
+	const high = formatMoney(max);
+	return low === high ? low : `${low} – ${high}`;
+}
+
+function blockText(block: EvidenceBlock): string {
+	const content = block.block;
+	switch (content.case) {
+		case "paragraph":
+			return content.value;
+		case "image":
+			return `（圖片 ${content.value.secureAssetId}）`;
+		case "bulletList":
+			return content.value.items.join("、");
+		case "table":
+			return content.value.rows.map((row) => row.cells.join(" | ")).join("\n");
+		default:
+			return unknownText();
+	}
+}
+
+function skuText(sku: EvidenceSku): string {
+	const name = [sku.option1, sku.option2].filter(Boolean).join("／") || "-";
+	const price = sku.price ? formatMoney(sku.price) : "-";
+	return sku.compareAtPrice
+		? `${name}：${price}（原價 ${formatMoney(sku.compareAtPrice)}）`
+		: `${name}：${price}`;
+}
+
+function productSnapshot(product: EvidenceSnapshot): SnapshotView {
+	return {
+		title: "商品",
+		context: [],
+		fields: [
+			{ label: "商品名稱", value: dash(product.title) },
+			{ label: "商品", value: product.productId },
+			{ label: "店家", value: product.storeId },
+			{ label: "類別 ID", value: dash(product.categoryId) },
+			{ label: "價格", value: priceRange(product.minPrice, product.maxPrice) },
+			{
+				label: "商品圖片",
+				value: dash(
+					product.gallery.map((image) => image.secureAssetId).join("、"),
+				),
+			},
+			{
+				label: "商品描述",
+				value: dash(product.description.map(blockText).join("\n")),
+			},
+			{
+				label: "規格",
+				value: dash(
+					product.axes
+						.map((axis) => `${axis.name}：${axis.values.join("、")}`)
+						.join("\n"),
+				),
+			},
+			{ label: "品項", value: dash(product.skus.map(skuText).join("\n")) },
+			{
+				label: "標籤",
+				value: dash(product.hashtags.map((tag) => tag.display).join("、")),
+			},
+		],
+	};
+}
+
+function storeSnapshot(store: StoreSnapshot): SnapshotView {
+	return {
+		title: "店家",
+		context: [],
+		fields: [
+			{ label: "店名", value: dash(store.storeName) },
+			{ label: "店家", value: store.storeId },
+			{ label: "簡介", value: dash(store.description) },
+			{ label: "獎項", value: dash(store.prize) },
+			{ label: "網站", value: dash(store.websiteUrl) },
+			{
+				label: "所在地",
+				value: dash(
+					[store.regionCode, store.administrativeArea, store.locality]
+						.filter(Boolean)
+						.join(" "),
+				),
+			},
+			{ label: "標誌", value: dash(store.logoAssetId) },
+			{ label: "封面", value: dash(store.coverAssetId) },
+		],
+	};
 }
 
 function dash(value: string): string {
@@ -177,6 +287,10 @@ export function snapshotView(
 				],
 				context: chatTimeline(content.value),
 			};
+		case "product":
+			return productSnapshot(content.value);
+		case "store":
+			return storeSnapshot(content.value);
 		default:
 			return undefined;
 	}

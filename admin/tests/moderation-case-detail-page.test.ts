@@ -54,6 +54,7 @@ function kase(patch: MessageInitShape<typeof CaseSchema> = {}) {
 		state: CaseState.OPEN,
 		createTime: timestampFromMs(T0),
 		etag: "etag-7",
+		canDecide: patch.state !== CaseState.CLOSED,
 		...patch,
 	};
 	return create(CaseSchema, init as MessageInitShape<typeof CaseSchema>);
@@ -63,18 +64,29 @@ const reports = [
 	create(CaseReportSchema, {
 		id: "r-new",
 		reporter: { case: "reporterBuyerId", value: "b-2" },
-		category: PolicyCategory.SPAM,
-		description: "新的檢舉",
 		createTime: timestampFromMs(T0 + 2000),
+		submissions: [
+			{
+				seq: 0,
+				category: PolicyCategory.SPAM,
+				description: "新的檢舉",
+				createTime: timestampFromMs(T0 + 2000),
+			},
+		],
 	}),
 	create(CaseReportSchema, {
 		id: "r-old",
 		reporter: { case: "reporterStoreId", value: "7" },
-		category: PolicyCategory.HATE,
-		description: "舊的檢舉",
 		createTime: timestampFromMs(T0 + 1000),
-		supplements: [
+		submissions: [
 			{
+				seq: 0,
+				category: PolicyCategory.HATE,
+				description: "舊的檢舉",
+				createTime: timestampFromMs(T0 + 1000),
+			},
+			{
+				seq: 1,
 				category: PolicyCategory.HARASSMENT,
 				description: "後來補的說明",
 				createTime: timestampFromMs(T0 + 1500),
@@ -95,6 +107,8 @@ function setup(
 	let reads = 0;
 	const transport: Transport = createRouterTransport(({ service }) => {
 		service(ModerationAdminService, {
+			listCaseNotes: () => ({ notes: [] }),
+			listCaseInquiries: () => ({ inquiries: [] }),
 			getCase: () => {
 				reads++;
 				return { case: current(), reports, ...records() };
@@ -127,7 +141,7 @@ test("案件與全部檢舉，舊到新", async () => {
 	assert.ok(text.includes("留言") && text.includes("comment-1"));
 	assert.ok(text.indexOf("舊的檢舉") < text.indexOf("新的檢舉"));
 	assert.ok(
-		text.includes("補充・") &&
+		text.includes("補充 1・") &&
 			text.indexOf("舊的檢舉") < text.indexOf("後來補的說明") &&
 			text.indexOf("後來補的說明") < text.indexOf("新的檢舉"),
 	);
@@ -421,7 +435,7 @@ test("版本衝突：重讀案件，對話框留著並說明", async () => {
 		() => kase({ etag: version }),
 		() => {
 			version = "etag-8";
-			throw versionConflict("case");
+			throw versionConflict();
 		},
 	);
 	await open(transport);
@@ -444,7 +458,7 @@ test("版本衝突後重讀發現案件已結案：對話框消失，衝突說�
 				: kase(),
 		() => {
 			closed = true;
-			throw versionConflict("case");
+			throw versionConflict();
 		},
 	);
 	await open(transport);

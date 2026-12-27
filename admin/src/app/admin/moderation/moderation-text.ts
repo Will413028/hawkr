@@ -39,6 +39,8 @@ export const TARGET_KIND_OPTIONS: readonly ReportTargetKind[] = [
 	ReportTargetKind.REVIEW,
 	ReportTargetKind.CHAT_MESSAGE,
 	ReportTargetKind.REVIEW_REPLY,
+	ReportTargetKind.PRODUCT,
+	ReportTargetKind.STORE,
 ];
 
 export function targetKindText(kind: ReportTargetKind): string {
@@ -127,10 +129,19 @@ export function reportOutcomeText(outcome: ReportOutcome | undefined): string {
 	);
 }
 
+export function isStoreLevelTarget(kind: ReportTargetKind): boolean {
+	return kind === ReportTargetKind.PRODUCT || kind === ReportTargetKind.STORE;
+}
+
+export function submissionName(seq: number): string {
+	return seq === 0 ? "原檢舉" : `補充 ${seq}`;
+}
+
 export function actionsFor(kind: ReportTargetKind): readonly DecideAction[] {
 	switch (kind) {
 		case ReportTargetKind.POST:
 		case ReportTargetKind.REVIEW_REPLY:
+		case ReportTargetKind.PRODUCT:
 			return ["takedown"];
 		case ReportTargetKind.COMMENT:
 		case ReportTargetKind.FORUM_ENTRY:
@@ -153,6 +164,7 @@ const CONTENT_KIND_BY_TARGET_KIND: Partial<
 	[ReportTargetKind.FORUM_ENTRY]: ContentKind.FORUM_ENTRY,
 	[ReportTargetKind.CHAT_MESSAGE]: ContentKind.CHAT_MESSAGE,
 	[ReportTargetKind.REVIEW_REPLY]: ContentKind.REVIEW_REPLY,
+	[ReportTargetKind.PRODUCT]: ContentKind.PRODUCT,
 };
 
 export function categoriesFor(

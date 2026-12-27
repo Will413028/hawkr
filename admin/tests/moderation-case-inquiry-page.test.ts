@@ -7,15 +7,14 @@ import {
 	createRouterTransport,
 	type Transport,
 } from "@connectrpc/connect";
-import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import {
 	CaseInquiryKind,
 	CaseInquiryReplyChannel,
 	CaseInquirySchema,
 	CaseInquiryState,
 	CaseInquiryWithdrawCause,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/case_inquiry_pb";
-import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { DeadlineSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/deadline_pb";
 import {
@@ -41,27 +40,24 @@ import {
 	withMessage,
 } from "./fixtures/report-fixtures";
 
-const Page = requireFromTest(
-	"../src/app/admin/violation-reports/cases/[id]/page",
-).default as unknown;
+const Page = requireFromTest("../src/app/admin/moderation/cases/[id]/page")
+	.default as unknown;
 const ReplyDialog = requireFromTest(
-	"../src/app/admin/violation-reports/cases/[id]/RecordInquiryReplyDialog",
+	"../src/app/admin/moderation/cases/[id]/RecordInquiryReplyDialog",
 ).default as unknown;
 const h = React.createElement;
+const { ToastProvider } = requireFromTest("../src/components/UI/Toast") as {
+	ToastProvider: unknown;
+};
 
 type Req = Record<string, unknown>;
 type Handler = (req: Req) => unknown;
 
 function transportWith(gov: Record<string, Handler>): Transport {
 	return createRouterTransport(({ service }) => {
-		service(SellerGovernanceAdminService, {
-			listReports: () => ({ reports: [] }),
+		service(ModerationAdminService, {
 			listCaseNotes: () => ({ notes: [] }),
 			listCaseInquiries: () => ({ inquiries: [] }),
-			...gov,
-		} as never);
-		service(ModerationAdminService, {
-			listMeasures: () => ({ measures: [] }),
 			...gov,
 		} as never);
 		service(SellerAdminService, {
@@ -74,7 +70,7 @@ let current: { unmount: () => Promise<void> } | undefined;
 async function openPage(transport: Transport) {
 	await current?.unmount();
 	navigation.params = { id: CASE_ID };
-	const m = mount(h(Page), transport);
+	const m = mount(h(ToastProvider, null, h(Page)), transport);
 	current = m;
 	await m.render();
 	return m;
@@ -138,7 +134,7 @@ test("詢問區塊：固定說明、空狀態、每筆一張卡（{種類}・{�
 	assert.match(bodyText(), /詢問賣家/u);
 	assert.match(
 		bodyText(),
-		/詢問只寫你轉述的內容，不要附上通報原文或通報人的資料。/u,
+		/詢問只寫你轉述的內容，不要附上檢舉原文或檢舉人的資料。/u,
 	);
 	assert.doesNotMatch(bodyText(), /賣家端的畫面上線前/u);
 	assert.match(bodyText(), /還沒有詢問/u);
@@ -211,7 +207,7 @@ test("已回覆的卡：管道、收到的時間、記下、內容與附件連�
 							evidence: [
 								{
 									position: 0,
-									viewUri: `/api/files/admin/seller/case_inquiries/${INQUIRY_ID}/evidence/0`,
+									viewUri: `/api/files/admin/moderation/case_inquiries/${INQUIRY_ID}/evidence/0`,
 								},
 								{ position: 1, viewUri: "https://evil.example/x" },
 							],
@@ -232,7 +228,7 @@ test("已回覆的卡：管道、收到的時間、記下、內容與附件連�
 		[
 			[
 				"附件 1",
-				`/api/bff/api/files/admin/seller/case_inquiries/${INQUIRY_ID}/evidence/0`,
+				`/api/bff/api/files/admin/moderation/case_inquiries/${INQUIRY_ID}/evidence/0`,
 				"noopener noreferrer",
 				"_blank",
 			],
@@ -283,7 +279,7 @@ test("詢問讀取失敗：只影響詢問區塊，顯示失敗句與重試；�
 		}),
 	);
 	await until(() => bodyText().includes("重試"), "失敗與重試");
-	assert.match(bodyText(), /案件詳情/u, "其他區塊照常");
+	assert.match(bodyText(), /檢舉案件/u, "其他區塊照常");
 	await click("重試");
 	await until(() => bodyText().includes("請提供進貨紀錄"), "重試後列出");
 });
@@ -577,15 +573,11 @@ test("撤回詢問：請求只帶詢問 id；伺服器的失敗句顯示在對�
 	assert.deepEqual(requests.map(plain), [{ id: INQUIRY_ID }]);
 });
 
-test("等賣家：頁首狀態旁有「等賣家」標記；結案對話框加提示（不擋送出）", async () => {
+test("等賣家：頁首狀態旁有「等賣家」標記；決定對話框加提示（不擋送出）", async () => {
 	await openPage(
 		transportWith({
 			getCase: () => ({
-				case: kase({
-					awaitingSeller: true,
-					openInquiryId: INQUIRY_ID,
-					canDecide: true,
-				}),
+				case: kase({ awaitingSeller: true, canDecide: true }),
 			}),
 		}),
 	);
@@ -593,16 +585,44 @@ test("等賣家：頁首狀態旁有「等賣家」標記；結案對話框加�
 		dom.window.document.querySelector(".header-title-row")?.textContent ?? "",
 		/進行中.*等賣家/u,
 	);
-	await click("結案");
+	await click("決定");
 	await until(
 		() => bodyText().includes("還有一筆詢問在等賣家回覆；結案會撤回它。"),
 		"結案提示",
 	);
-	assert.ok(footerButton("確認結案")?.hasAttribute("disabled") === false);
+	assert.ok(footerButton("確認決定")?.hasAttribute("disabled") === false);
 
 	await openPage(transportWith({ getCase: () => ({ case: kase({}) }) }));
 	assert.doesNotMatch(
 		dom.window.document.querySelector(".header-title-row")?.textContent ?? "",
 		/等賣家/u,
 	);
+});
+
+const WARNING =
+	"這是聊天訊息的檢舉。向賣家發詢問後，賣家可能因此知道是誰檢舉了他。";
+
+test("詢問賣家：伺服器給了 inquiry_warning 就在對話框顯示；沒給就沒有提醒", async () => {
+	await openPage(
+		transportWith({
+			getCase: () => ({
+				case: kase({ canCreateInquiry: true, inquiryWarning: WARNING }),
+			}),
+		}),
+	);
+	assert.doesNotMatch(bodyText(), /賣家可能因此知道是誰檢舉了他/u);
+	await click("詢問賣家");
+	assert.ok(
+		dom.window.document
+			.querySelector('[role="dialog"]')
+			?.textContent?.includes(WARNING),
+	);
+
+	await openPage(
+		transportWith({
+			getCase: () => ({ case: kase({ canCreateInquiry: true }) }),
+		}),
+	);
+	await click("詢問賣家");
+	assert.doesNotMatch(bodyText(), /賣家可能因此知道是誰檢舉了他/u);
 });

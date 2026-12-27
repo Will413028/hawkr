@@ -486,6 +486,7 @@
 		"orderNoLine": "Order number: {orderNo}",
 		"detailTitle": "Report details",
 		"backToList": "Back to My reports",
+		"resolutionNote": "Platform note",
 		"yourReport": "Your report",
 		"evidenceCount": "{count, plural, one {# evidence photo} other {# evidence photos}} attached",
 		"supplementsHeading": "Additional details ({count}/{max})",

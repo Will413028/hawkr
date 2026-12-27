@@ -1,8 +1,14 @@
 "use client";
 
+import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
+import type { CaseInquiry } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb";
+import type {
+	CreateMeasureRequestSchema,
+	Measure,
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import {
 	CaseDecision,
 	CaseState,
@@ -14,16 +20,42 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Field, Section } from "@/app/admin/governance/DetailBits";
-import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
+import CreateMeasureDialog from "@/app/admin/merchants/[id]/CreateMeasureDialog";
+import CreateRiskMeasureDialog from "@/app/admin/merchants/[id]/CreateRiskMeasureDialog";
+import CreateTerminationDialog from "@/app/admin/merchants/[id]/CreateTerminationDialog";
+import {
+	type GovernanceNotice,
+	GovernanceNoticeBanner,
+} from "@/app/admin/merchants/[id]/GovernanceNotice";
 import {
 	measureKindLabel,
 	measureStateBadge,
+	terminationAvailability,
+	terminationCreatedText,
 	violationSeverityText,
 } from "@/app/admin/merchants/[id]/measure";
-import { Button, Dialog, StatusBadge, useToast } from "@/components/UI";
+import {
+	MEASURE_CREATED_TEXT,
+	VIOLATION_MEASURE_CREATED_TEXT,
+} from "@/app/admin/merchants/[id]/store-detail";
+import { useStoreDetail } from "@/app/admin/merchants/[id]/use-store-detail";
+import {
+	Button,
+	DeadlineText,
+	Dialog,
+	StatusBadge,
+	useToast,
+} from "@/components/UI";
 import { type ConflictText, runAction } from "@/lib/connect-action";
 import { connectErrorText, ShownError } from "@/lib/error-text";
 import { policyCategoryText } from "@/lib/policy-category";
+import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
+import { useScrollToHash } from "@/lib/use-scroll-to-hash";
+import {
+	CASE_CHANGED_TEXT,
+	MARK_FAILED_TEXT,
+	SEVERITY_FAILED_TEXT,
+} from "../../case-actions";
 import {
 	CASE_CONFLICT_TEXT,
 	canDecide,
@@ -31,24 +63,52 @@ import {
 	hasViolationRecord,
 	REASON_MAX_LENGTH,
 	REVERSE_FAILED_TEXT,
+	takedownSubmissions,
 	validateReverseReason,
 } from "../../case-decide";
-import { snapshotView, timeText } from "../../case-snapshot";
+import { caseDueDisplay } from "../../case-list";
+import { timeText } from "../../case-snapshot";
+import {
+	INQUIRY_ALREADY_REPLIED_TEXT,
+	INQUIRY_ALREADY_WITHDRAWN_TEXT,
+	INQUIRY_FAILED_TEXT,
+} from "../../inquiry-actions";
 import {
 	caseDecisionText,
 	caseMeasureRelationText,
 	caseStateText,
 	caseStateVariant,
 	findingStatusText,
-	reporterText,
-	reportOutcomeText,
+	isStoreLevelTarget,
 	targetKindText,
 } from "../../moderation-text";
+import { useCaseInquiries } from "../../use-case-inquiries";
+import { CaseInquiriesSection } from "./CaseInquiries";
+import { CaseNotesSection } from "./CaseNotes";
+import { CaseReportsSection } from "./CaseReports";
+import { CaseSnapshotsSection } from "./CaseSnapshots";
+import ChangeCaseSeverityDialog from "./ChangeCaseSeverityDialog";
+import CreateCaseInquiryDialog from "./CreateCaseInquiryDialog";
 import DecideModerationCaseDialog from "./DecideModerationCaseDialog";
+import MarkReportDialog from "./MarkReportDialog";
+import RecordInquiryReplyDialog from "./RecordInquiryReplyDialog";
+import WithdrawInquiryDialog from "./WithdrawInquiryDialog";
 import "@/styles/pages/MerchantCertificationDetail.css";
 import "@/styles/pages/DelegatedOperations.css";
 
 const conflictText: ConflictText = CASE_CONFLICT_TEXT;
+
+type DialogState =
+	| { name: "decide" }
+	| { name: "severity" }
+	| { name: "mark"; reportId: string }
+	| { name: "inquiry" }
+	| { name: "inquiryReply"; inquiry: CaseInquiry }
+	| { name: "inquiryWithdraw"; inquiry: CaseInquiry }
+	| { name: "measure" }
+	| { name: "risk" }
+	| { name: "termination" }
+	| null;
 
 export default function ModerationCaseDetailPage() {
 	const router = useRouter();
@@ -56,24 +116,37 @@ export default function ModerationCaseDetailPage() {
 	const id = params.id;
 	const queryClient = useQueryClient();
 	const { showToast } = useToast();
-	const [dialog, setDialog] = useState(false);
+	const [dialog, setDialog] = useState<DialogState>(null);
+	const [notice, setNotice] = useState<GovernanceNotice | null>(null);
+	const now = useNow(LIST_REFRESH_MS);
 	const [reverseFindingId, setReverseFindingId] = useState<string | null>(null);
 	const [reverseReason, setReverseReason] = useState("");
 	const [reverseError, setReverseError] = useState<string | null>(null);
 	const [reversing, setReversing] = useState(false);
 	const detail = useQuery(ModerationAdminService.method.getCase, { id });
-	const decide = useMutation(ModerationAdminService.method.decideCase, {
-		onSuccess: () => queryClient.invalidateQueries(),
-	});
-	const reverse = useMutation(ModerationAdminService.method.revokeHide, {
-		onSuccess: () => queryClient.invalidateQueries(),
-	});
+	const M = ModerationAdminService.method;
+	const invalidate = { onSuccess: () => queryClient.invalidateQueries() };
+	const decide = useMutation(M.decideCase, invalidate);
+	const reverse = useMutation(M.revokeHide, invalidate);
+	const changeSeverity = useMutation(M.changeCaseSeverity, invalidate);
+	const mark = useMutation(M.markReport, invalidate);
+	const createInquiry = useMutation(M.createCaseInquiry, invalidate);
+	const inquiryReply = useMutation(M.recordCaseInquiryReply, invalidate);
+	const withdrawInquiry = useMutation(M.withdrawCaseInquiry, invalidate);
+	const createMeasure = useMutation(M.createMeasure, invalidate);
+	const inquiries = useCaseInquiries(id);
 	const kase = detail.data?.case;
+	const targetKind = kase?.target?.kind ?? 0;
+	const storeLevel = isStoreLevelTarget(targetKind);
+	const store = useStoreDetail(storeLevel ? (kase?.storeId ?? "") : "");
+	const termination = terminationAvailability(store.data);
+	useScrollToHash(!detail.isLoading && !!kase && !inquiries.loading);
 	const findings = detail.data?.findings ?? [];
 	const measures = detail.data?.measures ?? [];
 	const revocable = findings.find(
 		(f) => f.id === reverseFindingId && f.canRevokeHide,
 	);
+	const snapshots = detail.data?.snapshots ?? [];
 	const reports = [...(detail.data?.reports ?? [])].sort(
 		(a, b) =>
 			(a.createTime ? timestampMs(a.createTime) : 0) -
@@ -115,27 +188,102 @@ export default function ModerationCaseDetailPage() {
 		);
 	}
 
-	const handleDecide = async (
-		request: Parameters<typeof decide.mutateAsync>[0],
+	const runCase = async (
+		call: () => Promise<unknown>,
+		fallback: string,
+		stillAllowed: (
+			data: NonNullable<typeof detail.data>,
+		) => boolean | undefined,
+		text: ConflictText = CASE_CHANGED_TEXT,
 	) => {
-		let stillDecidable = true;
-		const result = await runAction(() => decide.mutateAsync(request), {
+		let allowed = true;
+		const result = await runAction(call, {
 			reload: async () => {
 				const reloaded = await detail.refetch();
-				stillDecidable = !reloaded.data?.case || canDecide(reloaded.data.case);
+				allowed = !reloaded.data || stillAllowed(reloaded.data) !== false;
 			},
-			fallback: DECIDE_FAILED_TEXT,
-			conflictText,
+			fallback,
+			conflictText: text,
 		});
 		if (!result.ok) {
-			if (result.kind === "conflict" && !stillDecidable) {
-				setDialog(false);
+			if (result.kind === "conflict" && !allowed) {
+				setDialog(null);
 				showToast(result.text, "warning");
 				return;
 			}
 			throw new ShownError(result.text);
 		}
-		setDialog(false);
+		setDialog(null);
+		setNotice(null);
+	};
+
+	const handleDecide = (request: Parameters<typeof decide.mutateAsync>[0]) =>
+		runCase(
+			() => decide.mutateAsync(request),
+			DECIDE_FAILED_TEXT,
+			(data) => data.case && canDecide(data.case),
+			conflictText,
+		);
+	const handleSeverity = (
+		request: Parameters<typeof changeSeverity.mutateAsync>[0],
+	) =>
+		runCase(
+			() => changeSeverity.mutateAsync(request),
+			SEVERITY_FAILED_TEXT,
+			(data) => data.case?.canChangeSeverity,
+		);
+	const handleMark = (request: Parameters<typeof mark.mutateAsync>[0]) =>
+		runCase(
+			() => mark.mutateAsync(request),
+			MARK_FAILED_TEXT,
+			(data) =>
+				data.reports.some((r) => r.id === request.reportId && r.canMark),
+		);
+	const handleCreateInquiry = (
+		request: Parameters<typeof createInquiry.mutateAsync>[0],
+	) =>
+		runCase(
+			() => createInquiry.mutateAsync(request),
+			INQUIRY_FAILED_TEXT,
+			(data) => data.case?.canCreateInquiry,
+		);
+	const handleInquiryReply = async (
+		request: Parameters<typeof inquiryReply.mutateAsync>[0],
+	) => {
+		let alreadyRecorded = false;
+		await runCase(
+			async () => {
+				const res = await inquiryReply.mutateAsync(request);
+				alreadyRecorded = res.alreadyRecorded;
+			},
+			INQUIRY_FAILED_TEXT,
+			() => true,
+		);
+		if (alreadyRecorded) {
+			setNotice({ tone: "success", text: INQUIRY_ALREADY_REPLIED_TEXT });
+		}
+	};
+	const handleWithdrawInquiry = async (inquiryId: string) => {
+		let alreadyWithdrawn = false;
+		await runCase(
+			async () => {
+				const res = await withdrawInquiry.mutateAsync({ id: inquiryId });
+				alreadyWithdrawn = res.alreadyWithdrawn;
+			},
+			INQUIRY_FAILED_TEXT,
+			() => true,
+		);
+		if (alreadyWithdrawn) {
+			setNotice({ tone: "success", text: INQUIRY_ALREADY_WITHDRAWN_TEXT });
+		}
+	};
+	const created = async (
+		request: MessageInitShape<typeof CreateMeasureRequestSchema>,
+		text: (measure: Measure | undefined) => string,
+	) => {
+		const res = await createMeasure.mutateAsync(request);
+		setDialog(null);
+		setNotice({ tone: "success", text: text(res.measure) });
 	};
 
 	const openReverse = (findingId: string) => {
@@ -188,8 +336,14 @@ export default function ModerationCaseDetailPage() {
 		}
 		closeReverse();
 	};
-	const reportedContent = detail.data?.snapshot;
-	const snapshotRows = snapshotView(reportedContent);
+	const storeActions = storeLevel && canDecide(kase);
+	const canCreateMeasure =
+		storeActions && store.data?.canCreateMeasure === true;
+	const due = caseDueDisplay(kase, now);
+	const markReport =
+		dialog?.name === "mark"
+			? reports.find((report) => report.id === dialog.reportId)
+			: undefined;
 
 	return (
 		<div className="certification-detail-page">
@@ -198,10 +352,13 @@ export default function ModerationCaseDetailPage() {
 					{back}
 					<div className="header-info">
 						<div className="header-title-row">
-							<h1 className="merchant-name">社群檢舉案件</h1>
+							<h1 className="merchant-name">檢舉案件</h1>
 							<StatusBadge variant={caseStateVariant(kase.state)}>
 								{caseStateText(kase.state)}
 							</StatusBadge>
+							{kase.awaitingSeller && (
+								<StatusBadge variant="warning">等賣家</StatusBadge>
+							)}
 						</div>
 						<div className="header-meta">
 							案件 {kase.id}・開案於 {timeText(kase.createTime)}
@@ -210,13 +367,67 @@ export default function ModerationCaseDetailPage() {
 				</div>
 			</div>
 
-			{canDecide(kase) && (
-				<div className="header-actions" style={{ display: "flex", gap: 16 }}>
-					<Button variant="primary" onClick={() => setDialog(true)}>
+			<GovernanceNoticeBanner notice={notice} />
+
+			<div
+				className="header-actions"
+				style={{ display: "flex", flexWrap: "wrap", gap: 16 }}
+			>
+				{canDecide(kase) && (
+					<Button
+						variant="primary"
+						onClick={() => setDialog({ name: "decide" })}
+					>
 						決定
 					</Button>
-				</div>
-			)}
+				)}
+				{canCreateMeasure && (
+					<Button
+						variant="outline"
+						onClick={() => setDialog({ name: "measure" })}
+					>
+						建立措施
+					</Button>
+				)}
+				{canCreateMeasure && (
+					<Button variant="outline" onClick={() => setDialog({ name: "risk" })}>
+						建立風險措施
+					</Button>
+				)}
+				{storeActions && termination.canCreate && (
+					<Button
+						variant="outline"
+						onClick={() => setDialog({ name: "termination" })}
+					>
+						終止合作
+					</Button>
+				)}
+				{storeActions && store.isError && (
+					<div className="adm-operation-error" role="alert">
+						<MaterialSymbol name="error" />
+						<div>{connectErrorText(store.error, "店家資料讀取失敗")}</div>
+						<Button variant="outline" onClick={() => void store.refetch()}>
+							重試
+						</Button>
+					</div>
+				)}
+				{kase.canCreateInquiry && (
+					<Button
+						variant="outline"
+						onClick={() => setDialog({ name: "inquiry" })}
+					>
+						詢問賣家
+					</Button>
+				)}
+				{kase.canChangeSeverity && (
+					<Button
+						variant="outline"
+						onClick={() => setDialog({ name: "severity" })}
+					>
+						改嚴重度
+					</Button>
+				)}
+			</div>
 
 			<Section id="moderation-case-summary" icon="folder" title="案件">
 				<div className="info-grid">
@@ -225,7 +436,20 @@ export default function ModerationCaseDetailPage() {
 					</Field>
 					<Field label="對象">{kase.target?.id ?? "-"}</Field>
 					<Field label="檢舉數">{kase.reportCount.toString()}</Field>
-					{kase.storeId && <Field label="店家">{kase.storeId}</Field>}
+					{kase.storeId && (
+						<Field label="店家">
+							<Link href={`/admin/merchants/${kase.storeId}`}>
+								{kase.storeId}
+							</Link>
+						</Field>
+					)}
+					{kase.buyerId && <Field label="買家">{kase.buyerId}</Field>}
+					<Field label="嚴重度">{violationSeverityText(kase.severity)}</Field>
+					<Field label="處理期限">
+						<DeadlineText display={due} title={timeText(kase.dueTime)} />
+						{kase.state !== CaseState.CLOSED && `（${timeText(kase.dueTime)}）`}
+						{kase.pausedTime && `・自 ${timeText(kase.pausedTime)} 起暫停`}
+					</Field>
 					{kase.state === CaseState.CLOSED && (
 						<>
 							<Field label="決定">{caseDecisionText(kase.decision)}</Field>
@@ -239,47 +463,7 @@ export default function ModerationCaseDetailPage() {
 				</div>
 			</Section>
 
-			<Section
-				id="moderation-case-snapshot"
-				icon="description"
-				title="被檢舉內容"
-			>
-				{reportedContent === undefined ? (
-					<p>沒有內容快照（結案滿保留期後已清除）。</p>
-				) : snapshotRows === undefined ? (
-					<p>內容種類無法辨識。</p>
-				) : (
-					<>
-						<p className="adm-operation-field-note">
-							{snapshotRows.title}・檢舉當下的版本
-						</p>
-						<div className="info-grid">
-							{snapshotRows.fields.map((field) => (
-								<Field key={field.label} label={field.label}>
-									{field.value}
-								</Field>
-							))}
-						</div>
-						{snapshotRows.context.length > 0 && (
-							<>
-								<p className="adm-operation-field-note">前後文</p>
-								<ul className="adm-operation-list">
-									{snapshotRows.context.map((line) => (
-										<li
-											key={line.seq}
-											data-tombstone={line.tombstone}
-											data-reported={line.reported}
-										>
-											#{line.seq}・{line.time}・{line.reported && "被檢舉・"}
-											{line.text}
-										</li>
-									))}
-								</ul>
-							</>
-						)}
-					</>
-				)}
-			</Section>
+			<CaseSnapshotsSection snapshots={snapshots} />
 
 			<Section
 				id="moderation-case-findings"
@@ -349,36 +533,19 @@ export default function ModerationCaseDetailPage() {
 				)}
 			</Section>
 
-			<Section
-				id="moderation-case-reports"
-				icon="flag"
-				title={`檢舉（${reports.length}）`}
-			>
-				{reports.length === 0 ? (
-					<p>沒有檢舉。</p>
-				) : (
-					<ul className="adm-operation-list">
-						{reports.map((report) => (
-							<li key={report.id}>
-								<div>
-									{timeText(report.createTime)}・{reporterText(report)}・
-									{policyCategoryText(report.category)}・
-									{reportOutcomeText(report.outcome)}
-								</div>
-								<div>{report.description || "（沒有說明）"}</div>
-								{report.supplements.map((supplement, index) => (
-									// biome-ignore lint/suspicious/noArrayIndexKey: supplements are append-only and carry no id
-									<div key={index}>
-										補充・{timeText(supplement.createTime)}・
-										{policyCategoryText(supplement.category)}・
-										{supplement.description || "（沒有說明）"}
-									</div>
-								))}
-							</li>
-						))}
-					</ul>
-				)}
-			</Section>
+			<CaseReportsSection
+				reports={reports}
+				snapshots={snapshots}
+				onMark={(reportId) => setDialog({ name: "mark", reportId })}
+			/>
+			<CaseInquiriesSection
+				read={inquiries}
+				onReply={(inquiry) => setDialog({ name: "inquiryReply", inquiry })}
+				onWithdraw={(inquiry) =>
+					setDialog({ name: "inquiryWithdraw", inquiry })
+				}
+			/>
+			<CaseNotesSection caseId={kase.id} />
 
 			{revocable && (
 				<Dialog
@@ -431,12 +598,77 @@ export default function ModerationCaseDetailPage() {
 				</Dialog>
 			)}
 
-			{dialog && canDecide(kase) && (
+			{dialog?.name === "decide" && canDecide(kase) && (
 				<DecideModerationCaseDialog
 					kase={kase}
 					recorded={hasViolationRecord(findings, measures)}
-					onClose={() => setDialog(false)}
+					submissions={takedownSubmissions(reports, snapshots)}
+					onClose={() => setDialog(null)}
 					onConfirm={handleDecide}
+				/>
+			)}
+			{dialog?.name === "severity" && (
+				<ChangeCaseSeverityDialog
+					kase={kase}
+					onClose={() => setDialog(null)}
+					onConfirm={handleSeverity}
+				/>
+			)}
+			{markReport && (
+				<MarkReportDialog
+					report={markReport}
+					etag={kase.etag}
+					onClose={() => setDialog(null)}
+					onConfirm={handleMark}
+				/>
+			)}
+			{dialog?.name === "inquiry" && (
+				<CreateCaseInquiryDialog
+					caseId={kase.id}
+					warning={kase.inquiryWarning}
+					onClose={() => setDialog(null)}
+					onConfirm={handleCreateInquiry}
+				/>
+			)}
+			{dialog?.name === "inquiryReply" && (
+				<RecordInquiryReplyDialog
+					inquiry={dialog.inquiry}
+					onClose={() => setDialog(null)}
+					onConfirm={handleInquiryReply}
+				/>
+			)}
+			{dialog?.name === "inquiryWithdraw" && (
+				<WithdrawInquiryDialog
+					inquiry={dialog.inquiry}
+					onClose={() => setDialog(null)}
+					onConfirm={handleWithdrawInquiry}
+				/>
+			)}
+			{dialog?.name === "measure" && kase.storeId && (
+				<CreateMeasureDialog
+					storeId={kase.storeId}
+					caseId={kase.id}
+					onClose={() => setDialog(null)}
+					onConfirm={(request) =>
+						created(request, () => VIOLATION_MEASURE_CREATED_TEXT)
+					}
+				/>
+			)}
+			{dialog?.name === "risk" && kase.storeId && (
+				<CreateRiskMeasureDialog
+					storeId={kase.storeId}
+					onClose={() => setDialog(null)}
+					onConfirm={(request) => created(request, () => MEASURE_CREATED_TEXT)}
+				/>
+			)}
+			{dialog?.name === "termination" && kase.storeId && (
+				<CreateTerminationDialog
+					storeId={kase.storeId}
+					accountId={store.data?.store?.accountId ?? ""}
+					caseId={kase.id}
+					options={termination.options}
+					onClose={() => setDialog(null)}
+					onConfirm={(request) => created(request, terminationCreatedText)}
 				/>
 			)}
 		</div>

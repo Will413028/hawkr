@@ -82,6 +82,7 @@ const { MeasureContentSection } = requireFromTest(
 ) as { MeasureContentSection: unknown };
 
 type Request = {
+	caseId?: string;
 	sourceCaseId?: string;
 	requestId?: string;
 	subject?: { case?: string; value?: string };
@@ -919,20 +920,44 @@ test("措施歷史每一列的「查看」連到該筆措施的詳情頁；請�
 	await m.unmount();
 });
 
-test("從案件開啟：頂端說明措施會記為這個案件導出的措施，請求帶 source_case_id；不是從案件開啟時都沒有", async () => {
-	const fromCase = openTermination(["ok"], { sourceCaseId: "case-77" });
+test("從案件開啟且引用認定：頂端說明措施會記為這個案件導出的措施，請求帶 case_id；沒引用認定不帶、不說明；不是從案件開啟時都沒有", async () => {
+	const handlers = {
+		listViolations: () => ({
+			violations: [create(ViolationSchema, { id: "f1" })],
+		}),
+	};
+	const cite = async (m: { queryClient: QueryClient }) => {
+		await fillCommon(TerminationGround.MATERIAL_BREACH);
+		await settle(m);
+		const box = dom.window.document.querySelector(
+			'input[type="checkbox"]:not(#create-termination-cancel-unshipped)',
+		) as HTMLInputElement;
+		await React.act(async () => {
+			box.click();
+		});
+	};
+	const fromCase = openTermination(["ok"], { caseId: "case-77" }, handlers);
 	await fromCase.mount();
+	assert.doesNotMatch(bodyText(), /導出的措施/u);
+	await cite(fromCase);
 	assert.match(bodyText(), /這個措施會記為案件 case-77 導出的措施。/u);
-	await fillCommon(TerminationGround.CEASED_BUSINESS);
 	await click("確認建立");
-	assert.equal(fromCase.requests[0]?.sourceCaseId, "case-77");
+	assert.equal(fromCase.requests[0]?.caseId, "case-77");
 	await fromCase.unmount();
 
-	const plain = openTermination(["ok"]);
-	await plain.mount();
-	assert.doesNotMatch(bodyText(), /導出的措施/u);
+	const uncited = openTermination(["ok"], { caseId: "case-77" });
+	await uncited.mount();
 	await fillCommon(TerminationGround.CEASED_BUSINESS);
+	assert.doesNotMatch(bodyText(), /導出的措施/u);
 	await click("確認建立");
-	assert.equal("sourceCaseId" in (plain.requests[0] ?? {}), false);
+	assert.equal("caseId" in (uncited.requests[0] ?? {}), false);
+	await uncited.unmount();
+
+	const plain = openTermination(["ok"], {}, handlers);
+	await plain.mount();
+	await cite(plain);
+	assert.doesNotMatch(bodyText(), /導出的措施/u);
+	await click("確認建立");
+	assert.equal("caseId" in (plain.requests[0] ?? {}), false);
 	await plain.unmount();
 });

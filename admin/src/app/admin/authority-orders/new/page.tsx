@@ -12,7 +12,6 @@ import {
 	requestIdFor,
 	toLocalInput,
 } from "@/app/admin/merchants/[id]/measure";
-import { useInvalidateGovernance } from "@/app/admin/violation-reports/governance-queries";
 import { Button } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import {
@@ -28,6 +27,7 @@ import TargetRow from "./TargetRow";
 import "@/styles/pages/MerchantCertificationDetail.css";
 import "@/styles/pages/DelegatedOperations.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
+import { useInvalidateAuthority } from "../use-invalidate-authority";
 
 let rowSeq = 0;
 const newRow = (): TargetRowForm => ({
@@ -40,7 +40,7 @@ const newRow = (): TargetRowForm => ({
 export default function NewAuthorityOrderPage() {
 	const router = useRouter();
 	const requestIdRef = useRef<RequestIdSlot | null>(null);
-	const invalidate = useInvalidateGovernance();
+	const invalidate = useInvalidateAuthority();
 	const create = useMutation(
 		ModerationAdminService.method.createAuthorityOrder,
 		{ onSuccess: invalidate },

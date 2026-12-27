@@ -3,8 +3,10 @@ import test, { mock } from "node:test";
 import { create } from "@bufbuild/protobuf";
 import { createRouterTransport } from "@connectrpc/connect";
 import { MeasureSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-import { CaseState } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+import {
+	CaseState,
+	ModerationAdminService,
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 
 import {
 	KYCSummarySchema,
@@ -64,9 +66,9 @@ const dangerCount = () =>
 const { DeadlineLine } = requireFromTest("../src/components/UI") as {
 	DeadlineLine: unknown;
 };
-const { CaseSummarySection } = requireFromTest(
-	"../src/app/admin/violation-reports/cases/[id]/CaseSections",
-) as { CaseSummarySection: unknown };
+const { caseDueDisplay } = requireFromTest(
+	"../src/app/admin/moderation/case-list",
+) as typeof import("../src/app/admin/moderation/case-list");
 const { PendingRequestSection } = requireFromTest(
 	"../src/app/admin/measures/[id]/MeasureSections",
 ) as { PendingRequestSection: unknown };
@@ -94,42 +96,33 @@ test("DeadlineLine：「{欄名}：{日期時間}（剩／已逾期 …）」；
 	});
 });
 
-test("#127 案件詳情：決定期限放在案件區；有值才顯示，已結案的不出現", async () => {
-	await withNow(async () => {
-		const overdueCase = kase({ decideDeadline: overdue() });
-		const a = mount(
-			h(CaseSummarySection, { kase: overdueCase, now: NOW }),
-			idle(),
-		);
-		await a.render({ settle: false });
-		assert.match(bodyText(), new RegExp(`決定期限：${OVERDUE_TEXT}`, "u"));
-		assert.equal(dangerCount(), 1, "決定期限逾期");
-		await a.unmount();
-
-		const inProgress = mount(
-			h(CaseSummarySection, {
-				kase: kase({ decideDeadline: upcoming() }),
-				now: NOW,
-			}),
-			idle(),
-		);
-		await inProgress.render({ settle: false });
-		assert.match(bodyText(), new RegExp(`決定期限：${UPCOMING_TEXT}`, "u"));
-		assert.equal(dangerCount(), 0);
-		await inProgress.unmount();
-
-		const closed = mount(
-			h(CaseSummarySection, {
-				kase: kase({ state: CaseState.CLOSED }),
-				now: NOW,
-			}),
-			idle(),
-		);
-		await closed.render({ settle: false });
-		assert.doesNotMatch(bodyText(), /決定期限/u, "已結案的案件沒有決定期限");
-		assert.equal(dangerCount(), 0);
-		await closed.unmount();
+test("#127 案件處理期限：進行中顯示剩餘或逾期；暫停與已結案不算逾期", () => {
+	const due = (deadline: ReturnType<typeof upcoming>) => ({
+		createTime: deadline.startTime,
+		dueTime: deadline.dueTime,
 	});
+	assert.deepEqual(caseDueDisplay(kase(due(overdue())), NOW), {
+		text: "已逾期 3 小時",
+		tone: "danger",
+	});
+	assert.deepEqual(caseDueDisplay(kase(due(upcoming())), NOW), {
+		text: "剩 2 天",
+		tone: "",
+	});
+	assert.deepEqual(
+		caseDueDisplay(
+			kase({
+				...due(overdue()),
+				pausedTime: ts(new Date(NOW.getTime() - DAY)),
+			}),
+			NOW,
+		),
+		{ text: "暫停中（等賣家）", tone: "" },
+	);
+	assert.deepEqual(
+		caseDueDisplay(kase({ ...due(overdue()), state: CaseState.CLOSED }), NOW),
+		{ text: "2026/10/20 09:00", tone: "" },
+	);
 });
 
 test("#123 措施詳情的待處理請求：裁定期限；沒有期限是「-」", async () => {

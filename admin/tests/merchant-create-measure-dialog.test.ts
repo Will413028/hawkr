@@ -4,10 +4,8 @@ import test, { afterEach } from "node:test";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
 import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { ReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
 import { ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { defaultErrorTextZhTW } from "@hawkr/ui-text/zh-TW";
 import { QueryClient } from "@tanstack/react-query";
@@ -55,6 +53,7 @@ const Dialog = requireFromTest(
 type Request = {
 	requestId?: string;
 	subject?: { case?: string; value?: string };
+	caseId?: string;
 	sourceCaseId?: string;
 	statement?: string;
 	note?: string;
@@ -71,37 +70,14 @@ type Violation = {
 	finding?: {
 		category?: number;
 		severity?: number;
-		sourceReportIds?: string[];
 	};
 	citedFindingIds?: string[];
 };
 
 const STORE_ID = "100";
 
-function report(
-	id: string,
-	canCiteAsSource: boolean,
-	outcome = ReportOutcome.UNSPECIFIED,
-	storeId = STORE_ID,
-) {
-	return {
-		id,
-		storeId,
-		category: PolicyCategory.FRAUD,
-		outcome,
-		canCiteAsSource,
-		createTime: timestampFromDate(new Date("2025-10-09T08:53:20Z")),
-	};
-}
-
-const NO_OUTCOME_ID = "0190a000-0000-7000-8000-000000000001";
-
-const ACTION_TAKEN_ID = "0190a000-0000-7000-8000-000000000002";
-
-const NO_VIOLATION_ID = "0190a000-0000-7000-8000-000000000003";
-
-const BLOCKED_ID = "0190a000-0000-7000-8000-000000000005";
 const FINDING_ID = "0190a000-0000-7000-8000-0000000000f1";
+const OTHER_FINDING_ID = "0190a000-0000-7000-8000-0000000000f2";
 
 function setValue(el: Element, value: string) {
 	const proto =
@@ -187,33 +163,13 @@ async function until(done: () => boolean, what: string) {
 }
 
 interface Seen {
-	listReports: Array<{ storeId: string }>;
-
-	listReportTokens: string[];
 	listViolations: Array<{ accountId: string; status: number }>;
-
 	getStore: number;
-}
-
-interface ReportPage {
-	reports: ReturnType<typeof report>[];
-	nextPageToken?: string;
 }
 
 interface Scenario {
 	store?: Array<"ok" | "empty" | "fail" | "hang">;
-
-	reportPages?: Record<string, ReportPage>;
 }
-
-const DEFAULT_REPORTS: ReportPage = {
-	reports: [
-		report(NO_OUTCOME_ID, true),
-		report(ACTION_TAKEN_ID, true, ReportOutcome.ACTION_TAKEN),
-		report(NO_VIOLATION_ID, false, ReportOutcome.NO_VIOLATION),
-		report(BLOCKED_ID, false),
-	],
-};
 
 function transportWith(seen: Seen, scenario: Scenario = {}) {
 	const storeOutcomes = [...(scenario.store ?? [])];
@@ -230,13 +186,6 @@ function transportWith(seen: Seen, scenario: Scenario = {}) {
 				return { store: { id: STORE_ID, accountId: "acc-1" } };
 			}) as never,
 		});
-		service(SellerGovernanceAdminService, {
-			listReports: ((req: { storeId: string; pageToken: string }) => {
-				seen.listReports.push({ storeId: req.storeId });
-				seen.listReportTokens.push(req.pageToken);
-				return scenario.reportPages?.[req.pageToken] ?? DEFAULT_REPORTS;
-			}) as never,
-		});
 		service(ModerationAdminService, {
 			listViolations: ((req: { accountId: string; status: number }) => {
 				seen.listViolations.push({
@@ -244,13 +193,11 @@ function transportWith(seen: Seen, scenario: Scenario = {}) {
 					status: req.status,
 				});
 				return {
-					violations: [
-						{
-							id: FINDING_ID,
-							accountId: "acc-1",
-							createTime: timestampFromDate(new Date("2025-10-09T08:53:20Z")),
-						},
-					],
+					violations: [FINDING_ID, OTHER_FINDING_ID].map((id) => ({
+						id,
+						accountId: "acc-1",
+						createTime: timestampFromDate(new Date("2025-10-09T08:53:20Z")),
+					})),
 				};
 			}) as never,
 		});
@@ -270,8 +217,6 @@ function openDialog(
 ) {
 	const requests: Request[] = [];
 	const seen: Seen = {
-		listReports: [],
-		listReportTokens: [],
 		listViolations: [],
 		getStore: 0,
 	};
@@ -348,29 +293,11 @@ async function fillCommon(
 	});
 }
 
-test("來源通報只列這家店、伺服器說可以當來源的（canCiteAsSource，client 不看結果）；引用的認定列帳號生效中的", async () => {
+test("警告：引用帳號生效中的認定，請求是 warning.violation 並帶完整新認定", async () => {
 	const d = openDialog(["ok"]);
 	await d.mount();
-	assert.deepEqual(d.seen.listReports, [{ storeId: STORE_ID }]);
-	assert.ok(checkbox(NO_OUTCOME_ID));
-	assert.ok(checkbox(ACTION_TAKEN_ID));
-	assert.doesNotMatch(bodyText(), new RegExp(NO_VIOLATION_ID, "u"));
-	assert.doesNotMatch(
-		bodyText(),
-		new RegExp(BLOCKED_ID, "u"),
-		"還沒有結果但 canCiteAsSource=false 的通報不列：client 不自己看結果",
-	);
 	assert.equal(d.seen.listViolations[0]?.accountId, "acc-1");
-	assert.ok(checkbox(FINDING_ID));
-	await d.unmount();
-});
-
-test("警告：多選來源通報加引用的認定，請求是 warning.violation 並帶完整新認定", async () => {
-	const d = openDialog(["ok"]);
-	await d.mount();
 	await fillCommon("warning");
-	await toggle(NO_OUTCOME_ID);
-	await toggle(ACTION_TAKEN_ID);
 	await toggle(FINDING_ID);
 	await click("確認建立");
 	assert.equal(d.requests.length, 1);
@@ -380,10 +307,6 @@ test("警告：多選來源通報加引用的認定，請求是 warning.violatio
 	assert.equal(req.statement, "商品頁宣稱有機");
 	assert.equal(req.note, "客服轉來兩筆檢舉");
 	assert.equal(req.measure?.case, "warning");
-	assert.deepEqual(req.measure?.value?.violation?.finding?.sourceReportIds, [
-		NO_OUTCOME_ID,
-		ACTION_TAKEN_ID,
-	]);
 	assert.equal(
 		req.measure?.value?.violation?.finding?.category,
 		PolicyCategory.FRAUD,
@@ -395,22 +318,6 @@ test("警告：多選來源通報加引用的認定，請求是 warning.violatio
 	assert.deepEqual(req.measure?.value?.violation?.citedFindingIds, [
 		FINDING_ID,
 	]);
-	await d.unmount();
-});
-
-test("從通報詳情開啟：預先勾選那一筆，送出的請求帶它", async () => {
-	const d = openDialog(["ok"], {
-		initial: { sourceReportIds: [ACTION_TAKEN_ID] },
-	});
-	await d.mount();
-	assert.equal(checkbox(ACTION_TAKEN_ID).checked, true);
-	assert.equal(checkbox(NO_OUTCOME_ID).checked, false);
-	await fillCommon("warning");
-	await click("確認建立");
-	assert.deepEqual(
-		d.requests[0]?.measure?.value?.violation?.finding?.sourceReportIds,
-		[ACTION_TAKEN_ID],
-	);
 	await d.unmount();
 });
 
@@ -545,12 +452,12 @@ test("同一份內容失敗後重送：request_id 不變；改過內容換新的
 	assert.ok(d.requests[0]?.requestId);
 	assert.equal(d.requests[1]?.requestId, d.requests[0]?.requestId);
 	assert.match(bodyText(), /建立失敗|unavailable|不可用/u);
-	await toggle(NO_OUTCOME_ID);
+	await toggle(FINDING_ID);
 	await click("確認建立");
 	assert.notEqual(
 		d.requests[2]?.requestId,
 		d.requests[0]?.requestId,
-		"來源通報改過必須換新的 request_id",
+		"引用的認定改過必須換新的 request_id",
 	);
 	await d.unmount();
 
@@ -560,71 +467,6 @@ test("同一份內容失敗後重送：request_id 不變；改過內容換新的
 	await click("確認建立");
 	assert.notEqual(again.requests[0]?.requestId, d.requests[0]?.requestId);
 	await again.unmount();
-});
-
-test("來源通報超過 20 筆不送出", async () => {
-	const many = Array.from({ length: 21 }, (_, i) => `r-${i}`);
-	const d = openDialog(["ok"], { initial: { sourceReportIds: many } });
-	await d.mount();
-	await fillCommon("warning");
-	await click("確認建立");
-	assert.equal(d.requests.length, 0);
-	assert.match(bodyText(), /來源通報最多 20 筆/u);
-	await d.unmount();
-});
-
-const OLDER_ID = "0190a000-0000-7000-8000-000000000004";
-
-test("來源通報：已載入的通報全是不能當來源的、但還有下一頁時，仍有「載入更多」，載入後選得到較舊的通報", async () => {
-	const d = openDialog(
-		["ok"],
-		{},
-		{
-			reportPages: {
-				"": {
-					reports: [
-						report(NO_VIOLATION_ID, false, ReportOutcome.NO_VIOLATION),
-						report(BLOCKED_ID, false),
-					],
-					nextPageToken: "page-2",
-				},
-				"page-2": { reports: [report(OLDER_ID, true)] },
-			},
-		},
-	);
-	await d.mount();
-	assert.ok(buttonByText("載入更多"), "還有下一頁就要有「載入更多」");
-	assert.doesNotMatch(
-		bodyText(),
-		/這家店沒有可以當來源的通報/u,
-		"還有下一頁時不能說沒有",
-	);
-	await click("載入更多");
-	await until(() => bodyText().includes(OLDER_ID), "第二頁的通報出現");
-	assert.deepEqual(d.seen.listReportTokens, ["", "page-2"]);
-	await toggle(OLDER_ID);
-	assert.equal(checkbox(OLDER_ID).checked, true);
-	assert.equal(buttonByText("載入更多"), undefined, "最後一頁之後不再有");
-	assert.doesNotMatch(bodyText(), /這家店沒有可以當來源的通報/u);
-	await d.unmount();
-});
-
-test("來源通報：沒有可選的通報、也沒有下一頁時，才說這家店沒有可以當來源的通報", async () => {
-	const d = openDialog(
-		["ok"],
-		{},
-		{
-			reportPages: {
-				"": {
-					reports: [report(NO_VIOLATION_ID, false, ReportOutcome.NO_VIOLATION)],
-				},
-			},
-		},
-	);
-	await d.mount();
-	assert.match(bodyText(), /這家店沒有可以當來源的通報/u);
-	assert.equal(buttonByText("載入更多"), undefined);
-	await d.unmount();
 });
 
 const CITED_FIELD = 'fieldset[aria-describedby="cited-findings-note"]' as const;
@@ -678,17 +520,16 @@ test("依據的認定：店家資料讀到了卻沒有店家時，說認定讀�
 	await d.unmount();
 });
 
-test("來源通報與引用的認定換勾選順序（取消再勾回）是同一份內容：request_id 不變，送出的 id 已排序", async () => {
+test("引用的認定換勾選順序（取消再勾回）是同一份內容：request_id 不變，送出的 id 已排序", async () => {
 	const d = openDialog(["fail", "ok"]);
 	await d.mount();
 	await fillCommon("warning");
-	await toggle(ACTION_TAKEN_ID);
-	await toggle(NO_OUTCOME_ID);
+	await toggle(OTHER_FINDING_ID);
 	await toggle(FINDING_ID);
 	await click("確認建立");
 	assert.equal(d.requests.length, 1);
-	await toggle(ACTION_TAKEN_ID);
-	await toggle(ACTION_TAKEN_ID);
+	await toggle(OTHER_FINDING_ID);
+	await toggle(OTHER_FINDING_ID);
 	await click("確認建立");
 	assert.equal(d.requests.length, 2);
 	assert.equal(
@@ -697,50 +538,32 @@ test("來源通報與引用的認定換勾選順序（取消再勾回）是同�
 		"同一組選擇不能換 request_id",
 	);
 	for (const req of d.requests) {
-		assert.deepEqual(req.measure?.value?.violation?.finding?.sourceReportIds, [
-			NO_OUTCOME_ID,
-			ACTION_TAKEN_ID,
-		]);
 		assert.deepEqual(req.measure?.value?.violation?.citedFindingIds, [
 			FINDING_ID,
+			OTHER_FINDING_ID,
 		]);
 	}
 	await d.unmount();
 });
 
-test("從案件開啟：頂端說明措施會記為這個案件導出的措施，請求帶 source_case_id", async () => {
-	const d = openDialog(["ok"], { sourceCaseId: "case-77" });
+test("從案件開啟：頂端說明措施會記為這個案件導出的措施，請求帶 case_id", async () => {
+	const d = openDialog(["ok"], { caseId: "case-77" });
 	await d.mount();
 	assert.match(bodyText(), /這個措施會記為案件 case-77 導出的措施。/u);
 	await fillCommon("warning");
 	await click("確認建立");
 	assert.equal(d.requests.length, 1);
-	assert.equal(d.requests[0]?.sourceCaseId, "case-77");
+	assert.equal(d.requests[0]?.caseId, "case-77");
+	assert.equal("sourceCaseId" in (d.requests[0] ?? {}), false);
 	await d.unmount();
 });
 
-test("不是從案件開啟：沒有頂端說明，請求不帶 source_case_id", async () => {
+test("不是從案件開啟：沒有頂端說明，請求不帶 case_id", async () => {
 	const d = openDialog(["ok"]);
 	await d.mount();
 	assert.doesNotMatch(bodyText(), /導出的措施/u);
 	await fillCommon("warning");
 	await click("確認建立");
-	assert.equal(d.requests[0]?.sourceCaseId ?? "", "");
-	assert.equal("sourceCaseId" in (d.requests[0] ?? {}), false);
+	assert.equal(d.requests[0]?.caseId ?? "", "");
 	await d.unmount();
-});
-
-test("來源通報欄下面可以帶說明（預先勾選不只一頁時）", async () => {
-	const d = openDialog(["ok"], {
-		sourceReportsNote:
-			"這個案件超過 20 筆可以當來源的通報，已預先勾選最早的 20 筆。",
-	});
-	await d.mount();
-	assert.match(bodyText(), /已預先勾選最早的 20 筆。/u);
-	await d.unmount();
-
-	const plain = openDialog(["ok"]);
-	await plain.mount();
-	assert.doesNotMatch(bodyText(), /已預先勾選/u);
-	await plain.unmount();
 });

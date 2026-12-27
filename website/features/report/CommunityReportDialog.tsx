@@ -29,7 +29,7 @@ export interface CommunityReportDialogProps {
 type Outcome =
 	| { kind: "idle" }
 	| { kind: "error"; message: string }
-	| { kind: "done" };
+	| { kind: "done"; supplemented: boolean };
 
 export default function CommunityReportDialog({
 	open,
@@ -80,7 +80,7 @@ export default function CommunityReportDialog({
 		setBusy(true);
 		setOutcome({ kind: "idle" });
 		try {
-			await submitCommunityReport({
+			const response = await submitCommunityReport({
 				target,
 				category: selected.value,
 				description: text,
@@ -89,7 +89,7 @@ export default function CommunityReportDialog({
 			void queryClient.invalidateQueries({
 				queryKey: queryKeys.buyer.myReports(identity),
 			});
-			setOutcome({ kind: "done" });
+			setOutcome({ kind: "done", supplemented: response.supplemented });
 		} catch (e) {
 			setOutcome({ kind: "error", message: errorText(e, defaults) });
 		} finally {
@@ -151,9 +151,9 @@ export default function CommunityReportDialog({
 				</div>
 			}
 		>
-			{done ? (
+			{outcome.kind === "done" ? (
 				<p className="m-0 text-sm text-hk-heading" role="status">
-					{t("received")}
+					{t(outcome.supplemented ? "supplementReceived" : "received")}
 				</p>
 			) : (
 				<div className="grid gap-4">

@@ -21,8 +21,6 @@ import {
 	formatReportTime,
 	ReportOutcomeChip,
 	ReportTargetName,
-	reportedStoreIds,
-	useStoreNames,
 } from "./ReportViewParts";
 
 export default function StoreReportDetailClient({
@@ -37,7 +35,6 @@ export default function StoreReportDetailClient({
 		useMyReport(reportId);
 	const [supplementOpen, setSupplementOpen] = React.useState(false);
 	const [staleMessage, setStaleMessage] = React.useState<string>();
-	const storeName = useStoreNames(reportedStoreIds([detail?.report?.target]));
 
 	const backLink = (
 		<Link
@@ -85,7 +82,7 @@ export default function StoreReportDetailClient({
 			<Card className="flex flex-col gap-3 p-5">
 				<div className="flex items-start justify-between gap-2">
 					<strong className="text-lg text-hk-heading">
-						<ReportTargetName target={r.target} storeName={storeName} />
+						<ReportTargetName item={r} />
 					</strong>
 					{outcome ? <ReportOutcomeChip text={outcome} /> : null}
 				</div>
@@ -98,6 +95,19 @@ export default function StoreReportDetailClient({
 					<p className="m-0 text-sm text-hk-body">
 						{t("orderNoLine", { orderNo: first.orderNo })}
 					</p>
+				) : null}
+				{r.decisionNote ? (
+					<section className="flex flex-col gap-1">
+						<h2 className="m-0 text-base font-semibold">
+							{t("resolutionNote")}
+						</h2>
+						<p
+							data-testid="store-report-resolution-note"
+							className="m-0 whitespace-pre-wrap text-sm text-hk-body"
+						>
+							{r.decisionNote}
+						</p>
+					</section>
 				) : null}
 				<section className="flex flex-col gap-1">
 					<h2 className="m-0 text-base font-semibold">{t("yourReport")}</h2>

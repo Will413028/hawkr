@@ -16,6 +16,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Field, Section } from "@/app/admin/governance/DetailBits";
+import { useAllMeasures } from "@/app/admin/measures/use-all-measures";
 import CreateMeasureDialog from "@/app/admin/merchants/[id]/CreateMeasureDialog";
 import CreateRiskMeasureDialog from "@/app/admin/merchants/[id]/CreateRiskMeasureDialog";
 import CreateTerminationDialog from "@/app/admin/merchants/[id]/CreateTerminationDialog";
@@ -32,13 +33,7 @@ import {
 	VIOLATION_MEASURE_CREATED_TEXT,
 } from "@/app/admin/merchants/[id]/store-detail";
 import { useStoreDetail } from "@/app/admin/merchants/[id]/use-store-detail";
-import { useInvalidateGovernance } from "@/app/admin/violation-reports/governance-queries";
-import {
-	calendarDateText,
-	derivedMeasureText,
-	timeText,
-} from "@/app/admin/violation-reports/report-view";
-import { useAllMeasures } from "@/app/admin/violation-reports/use-all-measures";
+import { timeText } from "@/app/admin/moderation/case-snapshot";
 import { Button, DeadlineText, StatusBadge } from "@/components/UI";
 import { runAction } from "@/lib/connect-action";
 import { deadlineView } from "@/lib/deadline";
@@ -56,6 +51,8 @@ import {
 	authorityNoticeKindText,
 	authorityStateText,
 	CLEARING_STARTED_TEXT,
+	calendarDateText,
+	derivedMeasureText,
 	holdExtensionText,
 	holdUntilText,
 	MISSING_EVIDENCE_TITLE,
@@ -70,6 +67,7 @@ import CompleteAuthorityOrderDialog from "../CompleteAuthorityOrderDialog";
 import ExtendHoldDialog from "../ExtendHoldDialog";
 import RecordTargetNoticeDialog from "../RecordTargetNoticeDialog";
 import RevokeAuthorityOrderDialog from "../RevokeAuthorityOrderDialog";
+import { useInvalidateAuthority } from "../use-invalidate-authority";
 import "@/styles/pages/MerchantCertificationDetail.css";
 import "@/styles/pages/DelegatedOperations.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
@@ -93,7 +91,7 @@ export default function AuthorityOrderDetailPage() {
 	const [dialog, setDialog] = useState<DialogState>(null);
 	const [notice, setNotice] = useState<GovernanceNotice | null>(null);
 	const [pickedStore, setPickedStore] = useState("");
-	const invalidate = useInvalidateGovernance();
+	const invalidate = useInvalidateAuthority();
 	const now = useNow(LIST_REFRESH_MS);
 
 	const detail = useQuery(ModerationAdminService.method.getAuthorityOrder, {

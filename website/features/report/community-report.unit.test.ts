@@ -128,6 +128,15 @@ describe("CommunityReportDialog", () => {
 		expect(screen.getByText("請填寫說明")).toBeTruthy();
 	});
 
+	it("says the supplement was received when the report was already open", async () => {
+		mocks.submit.mockResolvedValue({ reportId: "r1", supplemented: true });
+		open();
+		pick(PolicyCategory.HARASSMENT);
+		fireEvent.click(screen.getByRole("button", { name: "送出檢舉" }));
+		expect(await screen.findByText("已收到補充說明")).toBeTruthy();
+		expect(screen.queryByText(/已收到檢舉/)).toBeNull();
+	});
+
 	it("submits the message id as a CHAT_MESSAGE target and shows the received text", async () => {
 		mocks.submit.mockResolvedValue({ reportId: "r1" });
 		open();

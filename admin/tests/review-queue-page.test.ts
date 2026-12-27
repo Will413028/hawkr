@@ -107,14 +107,14 @@ test("itemHref：逐種（含錨點）", () => {
 				kind: ReviewQueueItemKind.REPORT_TRIAGE,
 				subject: { case: "reportId", value: "r1" },
 			},
-			"/admin/violation-reports/r1",
+			undefined,
 		],
 		[
 			{
 				kind: ReviewQueueItemKind.CASE_DECISION,
 				subject: { case: "caseId", value: "c1" },
 			},
-			"/admin/violation-reports/cases/c1",
+			undefined,
 		],
 		[
 			{
@@ -124,7 +124,7 @@ test("itemHref：逐種（含錨點）", () => {
 					value: { caseId: "c1", inquiryId: "i1" },
 				},
 			},
-			"/admin/violation-reports/cases/c1#inquiry-i1",
+			"/admin/moderation/cases/c1#inquiry-i1",
 		],
 		[
 			{
@@ -296,7 +296,7 @@ test("種類標籤：涵蓋 enum 的每個非 UNSPECIFIED 值；UNSPECIFIED 不�
 		[ReviewQueueItemKind.PAYMENT_ACCOUNT_CREATE_FAILED, "重試建立收款帳戶"],
 		[ReviewQueueItemKind.SHARED_BANK_ACCOUNT, "共用銀行帳號"],
 		[ReviewQueueItemKind.PAYMENT_ACCOUNT_PURGE_STUCK, "處理無法關閉的收款帳戶"],
-		[ReviewQueueItemKind.MODERATION_CASE, "決定社群檢舉案件"],
+		[ReviewQueueItemKind.MODERATION_CASE, "決定檢舉案件"],
 		[ReviewQueueItemKind.CONTENT_MATCH, "審核疑似重刊內容"],
 		[ReviewQueueItemKind.PAYMENT_REFUND_NEEDS_ACTION, "退款失敗，待處理"],
 		[ReviewQueueItemKind.PAYMENT_REFUND_DUPLICATE, "重複退款"],
@@ -358,6 +358,10 @@ test("頁面：標題、說明、欄位、列內容、連結；期限未逾期�
 						storeName: "",
 						deadline: overdue(),
 					}),
+					item({
+						kind: ReviewQueueItemKind.MODERATION_CASE,
+						subject: { case: "moderationCaseId", value: "c-2" },
+					}),
 				],
 			})),
 		);
@@ -388,7 +392,7 @@ test("頁面：標題、說明、欄位、列內容、連結；期限未逾期�
 		assert.ok(slas[1].classList.contains("adm-sla--danger"));
 		assert.equal(slas[1].getAttribute("title"), "2026/10/20 09:00");
 		assert.ok(
-			doc().querySelector('tbody a[href="/admin/violation-reports/cases/c-1"]'),
+			doc().querySelector('tbody a[href="/admin/moderation/cases/c-2"]'),
 		);
 		assert.ok(doc().querySelector('tbody a[href="/admin/measures/m3"]'));
 	});

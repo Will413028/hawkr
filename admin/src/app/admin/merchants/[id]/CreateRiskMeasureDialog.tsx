@@ -31,8 +31,6 @@ import { SUSPEND_WARNING_TEXT } from "./store-detail";
 interface CreateRiskMeasureDialogProps {
 	storeId: string;
 
-	sourceCaseId?: string;
-
 	sourceAuthorityOrder?: { id: string; documentNo: string };
 	onClose: () => void;
 
@@ -43,7 +41,6 @@ interface CreateRiskMeasureDialogProps {
 
 export default function CreateRiskMeasureDialog({
 	storeId,
-	sourceCaseId,
 	sourceAuthorityOrder,
 	onClose,
 	onConfirm,
@@ -67,7 +64,6 @@ export default function CreateRiskMeasureDialog({
 			endTime,
 			reviewBy,
 			note,
-			sourceCaseId,
 			sourceAuthorityOrderId: sourceAuthorityOrder?.id,
 		};
 		const key = requestKey(storeId, form);
@@ -120,11 +116,6 @@ export default function CreateRiskMeasureDialog({
 				</>
 			}
 		>
-			{sourceCaseId && (
-				<p className="adm-operation-field-note" id="create-measure-source-case">
-					這個措施會記為案件 {sourceCaseId} 導出的措施。
-				</p>
-			)}
 			{sourceAuthorityOrder && (
 				<p
 					className="adm-operation-field-note"

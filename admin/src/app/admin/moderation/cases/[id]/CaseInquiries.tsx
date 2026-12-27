@@ -5,7 +5,7 @@ import {
 	type CaseInquiryReply,
 	CaseInquiryState,
 	CaseInquiryWithdrawCause,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/case_inquiry_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { Field, Section } from "@/app/admin/governance/DetailBits";
 import { documentSrc } from "@/app/admin/merchants/[id]/kyc-application";
@@ -13,6 +13,7 @@ import { Button, DeadlineText, StatusBadge } from "@/components/UI";
 import { deadlineView } from "@/lib/deadline";
 import { connectErrorText } from "@/lib/error-text";
 import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
+import { actorTimeText, timeText } from "../../case-snapshot";
 import { INQUIRY_LATE_REPLY_TEXT } from "../../inquiry-actions";
 import {
 	inquiryChannelText,
@@ -20,11 +21,10 @@ import {
 	inquiryStateText,
 	inquiryWithdrawCauseText,
 } from "../../inquiry-text";
-import { actorTimeText, timeText } from "../../report-view";
 import type { CaseInquiriesRead } from "../../use-case-inquiries";
 
 export const INQUIRY_SECTION_NOTE =
-	"詢問只寫你轉述的內容，不要附上通報原文或通報人的資料。";
+	"詢問只寫你轉述的內容，不要附上檢舉原文或檢舉人的資料。";
 
 export function inquiryHeadingText(inquiry: CaseInquiry): string {
 	return `${inquiryKindText(inquiry.kind)}・${inquiryStateText(inquiry.state)}`;

@@ -47,7 +47,7 @@ const RENDERED_FIELDS = new Set([
 type Outcome =
 	| { kind: "idle" }
 	| { kind: "error"; message: string }
-	| { kind: "done" };
+	| { kind: "done"; supplemented: boolean };
 
 export default function ReportDialog({
 	open,
@@ -134,11 +134,14 @@ export default function ReportDialog({
 				orderNo: trimGoSpace(orderNo),
 				evidenceStagedTokens: evidence.tokens,
 			};
-			await submitReport({ ...input, requestId: requestIdFor(input) });
+			const response = await submitReport({
+				...input,
+				requestId: requestIdFor(input),
+			});
 			void queryClient.invalidateQueries({
 				queryKey: queryKeys.buyer.myReports(identity),
 			});
-			setOutcome({ kind: "done" });
+			setOutcome({ kind: "done", supplemented: response.supplemented });
 		} catch (e) {
 			const failure = submitFailureView(e, defaults, RENDERED_FIELDS);
 			setServerFields(failure.fields);
@@ -200,7 +203,7 @@ export default function ReportDialog({
 		>
 			{done ? (
 				<p className="m-0 text-sm text-hk-heading" role="status">
-					{t("received")}
+					{t(outcome.supplemented ? "supplementReceived" : "received")}
 				</p>
 			) : (
 				<div className="grid gap-4">

@@ -63,8 +63,12 @@ export function useMyReport(reportId: string) {
 				canSupplement: latest.canSupplement,
 				supplementMax: latest.supplementMax,
 			});
+			void queryClient.invalidateQueries({
+				queryKey: queryKeys.buyer.myReports(identity),
+				exact: true,
+			});
 		},
-		[queryClient, key],
+		[queryClient, key, identity],
 	);
 	const invalidate = useCallback(
 		() =>

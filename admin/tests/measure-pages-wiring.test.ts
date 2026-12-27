@@ -10,7 +10,7 @@ const exists = (path: string) =>
 		() => false,
 	);
 
-test("側欄：「措施與申覆」在「賣家 / 商品」分組；「商家通報」不在內容治理", async () => {
+test("側欄：「措施與申覆」在「賣家 / 商品」分組；沒有「商家通報」", async () => {
 	const sidebar = await readFile("src/components/Layout/Sidebar.tsx", "utf8");
 	const measures = sidebar.indexOf('href: "/admin/measures"');
 	const sellerSection = sidebar.indexOf('section: "賣家 / 商品"');
@@ -19,7 +19,7 @@ test("側欄：「措施與申覆」在「賣家 / 商品」分組；「商家�
 		"在賣家 / 商品分組內",
 	);
 	assert.match(sidebar, /label: "措施與申覆"/u);
-	assert.match(sidebar, /label: "商家通報"/u);
+	assert.doesNotMatch(sidebar, /label: "商家通報"/u);
 	assert.doesNotMatch(sidebar, /商家違規 \/ 調查/u);
 	assert.match(sidebar, /label: "內容審核佇列"/u);
 });
@@ -70,18 +70,13 @@ test("舊的措施詳情對話框、違規詳情頁、違規建立頁與舊的�
 	);
 	assert.equal(await exists("src/app/admin/violations/[id]/page.tsx"), false);
 	assert.equal(await exists("src/app/admin/violations/new/page.tsx"), false);
-	assert.equal(
-		await exists("src/app/admin/violation-reports/[source]/[id]/page.tsx"),
-		false,
-	);
+	assert.equal(await exists("src/app/admin/violation-reports"), false);
 	assert.equal(
 		await exists("src/app/admin/merchants/[id]/CreateMeasureDialog.tsx"),
 		true,
 	);
 	for (const sibling of [
-		"src/app/admin/violation-reports/page.tsx",
-		"src/app/admin/violation-reports/[id]/page.tsx",
-		"src/app/admin/violation-reports/cases/[id]/page.tsx",
+		"src/app/admin/moderation/cases/[id]/page.tsx",
 		"src/app/admin/reports/page.tsx",
 	]) {
 		assert.equal(await exists(sibling), true, `${sibling} 不該被刪`);

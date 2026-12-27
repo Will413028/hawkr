@@ -141,7 +141,7 @@ describe("ReportDialog", () => {
 		);
 	};
 
-	it("reports a product as a PRODUCT target and shows the received text when supplemented", async () => {
+	it("reports a product as a PRODUCT target and says the supplement was received", async () => {
 		mocks.submitReport.mockResolvedValue({ supplemented: true });
 		product();
 		expect(screen.getByText("檢舉商品：蘋果")).toBeTruthy();
@@ -155,9 +155,16 @@ describe("ReportDialog", () => {
 			evidenceStagedTokens: [],
 			requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
 		});
-		expect(
-			screen.getByText("已收到檢舉，處理結果可在「我的檢舉」查看"),
-		).toBeTruthy();
+		expect(screen.getByText("已收到補充說明")).toBeTruthy();
+		expect(screen.queryByText(/已收到檢舉/)).toBeNull();
+	});
+
+	it("says the supplement was received for a store report too", async () => {
+		mocks.submitReport.mockResolvedValue({ supplemented: true });
+		renderDialog(vi.fn());
+		fillValid();
+		await send(1);
+		expect(screen.getByText("已收到補充說明")).toBeTruthy();
 	});
 
 	it("reports a store as a STORE target", async () => {

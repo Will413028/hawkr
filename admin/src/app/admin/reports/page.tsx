@@ -2,14 +2,14 @@
 
 import { useQuery } from "@connectrpc/connect-query";
 import {
-	type CaseState,
+	type CaseOrder,
 	ModerationAdminService,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import type { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import Link from "next/link";
 import { useState } from "react";
-import { StatusBadge } from "@/components/UI";
+import { DeadlineText, StatusBadge } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import {
 	currentPage,
@@ -20,6 +20,7 @@ import {
 } from "@/lib/keyset-pages";
 import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
 import {
+	CASE_ORDER_OPTIONS,
 	CASE_STATE_FILTERS,
 	type CaseFilters,
 	caseRow,
@@ -36,7 +37,9 @@ const COLUMNS = [
 	"對象種類",
 	"對象",
 	"檢舉數",
+	"嚴重度",
 	"狀態",
+	"處理期限",
 	"開案時間",
 	"停留時間",
 ] as const;
@@ -97,9 +100,9 @@ export default function ReportsAdminPage() {
 		<div className="merchant-management">
 			<div className="page-header">
 				<div>
-					<h1 className="page-title">社群檢舉</h1>
+					<h1 className="page-title">檢舉案件</h1>
 					<p className="page-subtitle">
-						貼文、留言、討論區留言與買家的檢舉，同一個對象的進行中檢舉合成一個案件。
+						社群內容、買家、商品與店家的檢舉，同一個對象的進行中檢舉合成一個案件。
 					</p>
 				</div>
 			</div>
@@ -107,13 +110,26 @@ export default function ReportsAdminPage() {
 			<div className="merchant-toolbar">
 				<select
 					aria-label="案件狀態"
-					value={filters.state}
-					onChange={(e) =>
-						change({ state: Number(e.target.value) as CaseState })
+					value={
+						CASE_STATE_FILTERS.find(
+							(option) =>
+								option.state === filters.state &&
+								option.awaitingSeller === filters.awaitingSeller,
+						)?.key
 					}
+					onChange={(e) => {
+						const picked = CASE_STATE_FILTERS.find(
+							(option) => option.key === e.target.value,
+						);
+						if (!picked) return;
+						change({
+							state: picked.state,
+							awaitingSeller: picked.awaitingSeller,
+						});
+					}}
 				>
 					{CASE_STATE_FILTERS.map((option) => (
-						<option key={option.state} value={option.state}>
+						<option key={option.key} value={option.key}>
 							{option.label}
 						</option>
 					))}
@@ -129,6 +145,19 @@ export default function ReportsAdminPage() {
 					{TARGET_KIND_OPTIONS.map((kind) => (
 						<option key={kind} value={kind}>
 							{targetKindText(kind)}
+						</option>
+					))}
+				</select>
+				<select
+					aria-label="排序"
+					value={filters.order}
+					onChange={(e) =>
+						change({ order: Number(e.target.value) as CaseOrder })
+					}
+				>
+					{CASE_ORDER_OPTIONS.map((option) => (
+						<option key={option.order} value={option.order}>
+							{option.label}
 						</option>
 					))}
 				</select>
@@ -166,10 +195,17 @@ export default function ReportsAdminPage() {
 									</td>
 									<td>{row.targetId}</td>
 									<td>{row.reportCount}</td>
+									<td>{row.severity}</td>
 									<td>
 										<StatusBadge variant={row.stateVariant}>
 											{row.state}
 										</StatusBadge>
+										{row.awaitingSeller && (
+											<StatusBadge variant="warning">等賣家</StatusBadge>
+										)}
+									</td>
+									<td>
+										<DeadlineText display={row.due} title={row.dueText} />
 									</td>
 									<td>
 										<span className="merchant-date">{row.createTime}</span>

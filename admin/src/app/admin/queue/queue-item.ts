@@ -21,7 +21,7 @@ export const QUEUE_KIND_TEXT: Record<
 	[ReviewQueueItemKind.PAYMENT_ACCOUNT_CREATE_FAILED]: "重試建立收款帳戶",
 	[ReviewQueueItemKind.SHARED_BANK_ACCOUNT]: "共用銀行帳號",
 	[ReviewQueueItemKind.PAYMENT_ACCOUNT_PURGE_STUCK]: "處理無法關閉的收款帳戶",
-	[ReviewQueueItemKind.MODERATION_CASE]: "決定社群檢舉案件",
+	[ReviewQueueItemKind.MODERATION_CASE]: "決定檢舉案件",
 	[ReviewQueueItemKind.CONTENT_MATCH]: "審核疑似重刊內容",
 	[ReviewQueueItemKind.PAYMENT_REFUND_NEEDS_ACTION]: refundStatusText(
 		PaymentRefundStatus.NEEDS_ACTION,
@@ -64,12 +64,8 @@ export function queueStoreText(item: ReviewQueueItem): string {
 export function itemHref(item: ReviewQueueItem): string | undefined {
 	const subject = item.subject;
 	switch (subject.case) {
-		case "reportId":
-			return `/admin/violation-reports/${subject.value}`;
-		case "caseId":
-			return `/admin/violation-reports/cases/${subject.value}`;
 		case "caseInquiry":
-			return `/admin/violation-reports/cases/${subject.value.caseId}#inquiry-${subject.value.inquiryId}`;
+			return `/admin/moderation/cases/${subject.value.caseId}#inquiry-${subject.value.inquiryId}`;
 		case "authorityOrderId":
 			return `/admin/authority-orders/${subject.value}`;
 		case "authorityTarget":

@@ -254,10 +254,10 @@ export function sortedIds(ids: readonly string[]): string[] {
 	return [...ids].sort();
 }
 
-export function sourceCaseField(sourceCaseId: string | undefined): {
-	sourceCaseId?: string;
+export function caseField(caseId: string | undefined): {
+	caseId?: string;
 } {
-	return sourceCaseId ? { sourceCaseId } : {};
+	return caseId ? { caseId } : {};
 }
 
 export function sourceAuthorityOrderField(
@@ -280,8 +280,6 @@ export interface RiskMeasureForm {
 	reviewBy: string;
 
 	note: string;
-
-	sourceCaseId?: string;
 
 	sourceAuthorityOrderId?: string;
 }
@@ -346,7 +344,6 @@ export function buildCreateRiskMeasure(
 		subject: { case: "storeId" as const, value: storeId },
 		statement: trimGoSpace(form.statement),
 		note: trimGoSpace(form.note),
-		...sourceCaseField(form.sourceCaseId),
 		...sourceAuthorityOrderField(form.sourceAuthorityOrderId),
 		measure: {
 			case: "suspension",
@@ -375,7 +372,7 @@ export interface TerminationForm {
 
 	note: string;
 
-	sourceCaseId?: string;
+	caseId?: string;
 
 	sourceAuthorityOrderId?: string;
 
@@ -488,7 +485,7 @@ export function buildCreateTermination(
 		subject: { case: "storeId" as const, value: storeId },
 		statement: trimGoSpace(form.statement),
 		note: trimGoSpace(form.note),
-		...sourceCaseField(form.sourceCaseId),
+		...(cited.length > 0 ? caseField(form.caseId) : {}),
 		...sourceAuthorityOrderField(form.sourceAuthorityOrderId),
 		measure: { case: "termination", value: termination },
 	};
@@ -506,7 +503,7 @@ export function terminationRequestKey(
 		trimGoSpace(form.note),
 		sortedIds(citedFindingIdsToSend(choice)),
 		choice.from === "linked" ? choice.sourceMeasureId : "",
-		form.sourceCaseId ?? "",
+		form.caseId ?? "",
 		form.sourceAuthorityOrderId ?? "",
 		form.cancelOverride ?? null,
 	]);
@@ -554,7 +551,6 @@ export function requestKey(storeId: string, form: RiskMeasureForm): string {
 		form.endTime,
 		form.reviewBy,
 		trimGoSpace(form.note),
-		form.sourceCaseId ?? "",
 		form.sourceAuthorityOrderId ?? "",
 	]);
 }

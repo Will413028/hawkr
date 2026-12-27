@@ -1540,6 +1540,7 @@ export async function setupGatewayMocks(
 			report: {
 				id: "route-report-1",
 				target: { kind: "REPORT_TARGET_KIND_STORE", id: "route-store-1" },
+				storeName: "路由測試商店",
 				category: "POLICY_CATEGORY_FRAUD",
 				description: "路由測試檢舉內容",
 				createTime: "2026-01-01T00:00:00Z",

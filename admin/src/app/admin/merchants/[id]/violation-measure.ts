@@ -10,15 +10,13 @@ import { ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_p
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import { STORE_ASSESSABLE_CATEGORIES } from "@/lib/policy-category";
 import {
+	caseField,
 	fromLocalInput,
 	NOTE_MAX_LENGTH,
 	STATEMENT_MAX_LENGTH,
 	sortedIds,
 	sourceAuthorityOrderField,
-	sourceCaseField,
 } from "./measure";
-
-export const SOURCE_REPORTS_MAX = 20;
 
 export const VIOLATION_MEASURE_OPTIONS = [
 	{ case: "warning", kind: MeasureKind.WARNING },
@@ -42,15 +40,13 @@ export interface ViolationMeasureForm {
 	category: PolicyCategory;
 	severity: ViolationSeverity;
 
-	sourceReportIds: readonly string[];
-
 	citedFindingIds: readonly string[];
 
 	statement: string;
 
 	note: string;
 
-	sourceCaseId?: string;
+	caseId?: string;
 
 	sourceAuthorityOrderId?: string;
 
@@ -62,8 +58,6 @@ export interface CreateMeasureInitial {
 
 	statement?: string;
 	category?: PolicyCategory;
-
-	sourceReportIds?: readonly string[];
 
 	sourceAuthorityOrderIds?: readonly string[];
 }
@@ -79,9 +73,6 @@ export function validateViolationMeasure(
 	}
 	if (!VIOLATION_SEVERITY_OPTIONS.includes(form.severity)) {
 		return "請選擇嚴重度。";
-	}
-	if (form.sourceReportIds.length > SOURCE_REPORTS_MAX) {
-		return `來源通報最多 ${SOURCE_REPORTS_MAX} 筆。`;
 	}
 	const statement = trimGoSpace(form.statement);
 	if (statement.length === 0) return "請填寫給賣家的理由。";
@@ -119,7 +110,6 @@ export function buildCreateViolationMeasure(
 		finding: {
 			category: form.category,
 			severity: form.severity,
-			sourceReportIds: sortedIds(form.sourceReportIds),
 			sourceAuthorityOrderIds: sortedIds(form.sourceAuthorityOrderIds ?? []),
 		},
 		citedFindingIds: sortedIds(form.citedFindingIds),
@@ -129,7 +119,7 @@ export function buildCreateViolationMeasure(
 		subject: { case: "storeId" as const, value: storeId },
 		statement: trimGoSpace(form.statement),
 		note: trimGoSpace(form.note),
-		...sourceCaseField(form.sourceCaseId),
+		...caseField(form.caseId),
 		...sourceAuthorityOrderField(form.sourceAuthorityOrderId),
 	};
 	switch (form.measure.case) {
@@ -163,12 +153,11 @@ export function violationMeasureRequestKey(
 		form.measure.case,
 		form.category,
 		form.severity,
-		sortedIds(form.sourceReportIds),
 		sortedIds(form.citedFindingIds),
 		trimGoSpace(form.statement),
 		form.measure.case === "suspension" ? form.measure.endTime : "",
 		trimGoSpace(form.note),
-		form.sourceCaseId ?? "",
+		form.caseId ?? "",
 		form.sourceAuthorityOrderId ?? "",
 		sortedIds(form.sourceAuthorityOrderIds ?? []),
 	]);

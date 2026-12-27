@@ -63,11 +63,6 @@ const navGroups: Array<{ section: string; items: NavItem[] }> = [
 				icon: "storefront",
 			},
 			{
-				href: "/admin/violation-reports",
-				label: "商家通報",
-				icon: "gpp_bad",
-			},
-			{
 				href: "/admin/authority-orders",
 				label: "主管機關來函",
 				icon: "account_balance",

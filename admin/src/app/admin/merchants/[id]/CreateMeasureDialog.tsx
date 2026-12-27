@@ -28,7 +28,6 @@ import {
 	sourceAuthorityOrderNote,
 	violationSeverityText,
 } from "./measure";
-import SourceReportsField from "./SourceReportsField";
 import { SUSPEND_WARNING_TEXT } from "./store-detail";
 import { useStoreDetail } from "./use-store-detail";
 import {
@@ -44,13 +43,12 @@ import {
 interface CreateMeasureDialogProps {
 	storeId: string;
 
-	sourceCaseId?: string;
+	caseId?: string;
 
 	sourceAuthorityOrder?: { id: string; documentNo: string };
 
 	initial?: CreateMeasureInitial;
 
-	sourceReportsNote?: string;
 	onClose: () => void;
 
 	onConfirm: (
@@ -60,10 +58,9 @@ interface CreateMeasureDialogProps {
 
 export default function CreateMeasureDialog({
 	storeId,
-	sourceCaseId,
+	caseId,
 	sourceAuthorityOrder,
 	initial,
-	sourceReportsNote,
 	onClose,
 	onConfirm,
 }: CreateMeasureDialogProps) {
@@ -89,9 +86,6 @@ export default function CreateMeasureDialog({
 	const [severity, setSeverity] = useState<ViolationSeverity>(
 		ViolationSeverity.UNSPECIFIED,
 	);
-	const [sourceReportIds, setSourceReportIds] = useState<string[]>([
-		...(initial?.sourceReportIds ?? []),
-	]);
 	const [citedFindingIds, setCitedFindingIds] = useState<string[]>([]);
 	const [statement, setStatement] = useState(initial?.statement ?? "");
 	const [endTime, setEndTime] = useState(
@@ -115,11 +109,10 @@ export default function CreateMeasureDialog({
 			measure,
 			category,
 			severity,
-			sourceReportIds,
 			citedFindingIds,
 			statement,
 			note,
-			sourceCaseId,
+			caseId,
 			sourceAuthorityOrderId: sourceAuthorityOrder?.id,
 			sourceAuthorityOrderIds: initial?.sourceAuthorityOrderIds ?? [],
 		};
@@ -173,12 +166,12 @@ export default function CreateMeasureDialog({
 				</>
 			}
 		>
-			{sourceCaseId && (
+			{caseId && (
 				<p
 					className="adm-operation-field-note"
 					id="create-violation-measure-source-case"
 				>
-					這個措施會記為案件 {sourceCaseId} 導出的措施。
+					這個措施會記為案件 {caseId} 導出的措施。
 				</p>
 			)}
 			{sourceAuthorityOrder && (
@@ -273,18 +266,6 @@ export default function CreateMeasureDialog({
 					</option>
 				))}
 			</select>
-			<SourceReportsField
-				storeId={storeId}
-				selected={sourceReportIds}
-				disabled={submitting}
-				onChange={(ids) => {
-					setSourceReportIds(ids);
-					edited();
-				}}
-			/>
-			{sourceReportsNote && (
-				<p className="adm-operation-field-note">{sourceReportsNote}</p>
-			)}
 			<CitedFindingsField
 				account={account}
 				selected={citedFindingIds}

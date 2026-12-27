@@ -17,6 +17,7 @@ import {
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	buildCreateRiskMeasure,
+	caseField,
 	defaultReviewBy,
 	fromLocalInput,
 	isResend,
@@ -31,7 +32,6 @@ import {
 	revokeDetailText,
 	riskGroundLabel,
 	STATEMENT_MAX_LENGTH,
-	sourceCaseField,
 	toLocalInput,
 	validateRiskMeasure,
 } from "../src/app/admin/merchants/[id]/measure";
@@ -570,25 +570,14 @@ test("同一份內容的重送不再用現在的時間擋：結束時間、複�
 	assert.equal(isResend({ key: "other", id: "r1" }, key), false);
 });
 
-test("sourceCaseField：沒有案件（沒給或空字串）時請求不帶這個欄位，有就帶", () => {
-	assert.deepEqual(sourceCaseField(undefined), {});
-	assert.deepEqual(sourceCaseField(""), {});
-	assert.deepEqual(sourceCaseField("case-1"), { sourceCaseId: "case-1" });
+test("caseField：沒有案件（沒給或空字串）時請求不帶這個欄位，有就帶", () => {
+	assert.deepEqual(caseField(undefined), {});
+	assert.deepEqual(caseField(""), {});
+	assert.deepEqual(caseField("case-1"), { caseId: "case-1" });
 });
 
-test("風險措施：從案件建立時請求帶 source_case_id，不是就不帶；來源案件算進 request_id 的鍵（換案件是不同的請求）", () => {
-	const withCase = buildCreateRiskMeasure(
-		"rid",
-		"100",
-		form({ sourceCaseId: "case-1" }),
-	);
-	assert.equal(withCase.sourceCaseId, "case-1");
+test("風險措施：請求不帶案件（案件措施要以違規認定為依據）", () => {
 	const plain = buildCreateRiskMeasure("rid", "100", form());
+	assert.equal("caseId" in plain, false);
 	assert.equal("sourceCaseId" in plain, false);
-
-	const key = (sourceCaseId?: string) =>
-		requestKey("100", form({ sourceCaseId }));
-	assert.equal(key(undefined), key(""), "沒有案件與空字串是同一個請求");
-	assert.notEqual(key("case-1"), key(undefined));
-	assert.notEqual(key("case-1"), key("case-2"));
 });

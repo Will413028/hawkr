@@ -4,21 +4,21 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import type {
 	Case,
 	ChangeCaseSeverityRequestSchema,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import { violationSeverityText } from "@/app/admin/merchants/[id]/measure";
+import { VIOLATION_SEVERITY_OPTIONS } from "@/app/admin/merchants/[id]/violation-measure";
 import { Button, Dialog } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import {
 	buildChangeSeverity,
 	EMPTY_SEVERITY_FORM,
 	SEVERITY_FAILED_TEXT,
-	SEVERITY_OPTIONS,
 	type SeverityForm,
 	validateSeverity,
-} from "../../report-actions";
+} from "../../case-actions";
 
 interface ChangeCaseSeverityDialogProps {
 	kase: Pick<Case, "id" | "severity" | "etag">;
@@ -89,7 +89,7 @@ export default function ChangeCaseSeverityDialog({
 				}
 			>
 				<option value={ViolationSeverity.UNSPECIFIED}>請選擇</option>
-				{SEVERITY_OPTIONS.map((option) => (
+				{VIOLATION_SEVERITY_OPTIONS.map((option) => (
 					<option key={option} value={option}>
 						{violationSeverityText(option)}
 					</option>

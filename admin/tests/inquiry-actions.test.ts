@@ -5,7 +5,7 @@ import {
 	CaseInquiryReplyChannel,
 	CaseInquiryState,
 	CaseInquiryWithdrawCause,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/case_inquiry_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb";
 import {
 	fromLocalInput,
 	toLocalInputSeconds,
@@ -16,7 +16,7 @@ import {
 	emptyReplyForm,
 	inquiryRequestKey,
 	validateInquiry,
-} from "../src/app/admin/violation-reports/inquiry-actions";
+} from "../src/app/admin/moderation/inquiry-actions";
 import {
 	INQUIRY_CHANNEL_OPTIONS,
 	INQUIRY_KIND_OPTIONS,
@@ -24,7 +24,7 @@ import {
 	inquiryKindText,
 	inquiryStateText,
 	inquiryWithdrawCauseText,
-} from "../src/app/admin/violation-reports/inquiry-text";
+} from "../src/app/admin/moderation/inquiry-text";
 
 test("詢問的名稱：種類、狀態、管道、撤回原因逐字；UNSPECIFIED 與不認得的值是「未知」", () => {
 	assert.deepEqual(INQUIRY_KIND_OPTIONS.map(inquiryKindText), [

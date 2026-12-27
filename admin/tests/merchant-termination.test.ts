@@ -746,20 +746,33 @@ test("建立成功提示：生效時間用伺服器回的 period.start_time，�
 	assert.equal(terminationCreatedText(undefined), "已建立終止合作。");
 });
 
-test("終止合作：從案件建立時請求帶 source_case_id，不是就不帶；來源案件算進 request_id 的鍵", () => {
-	const base = ready({ choice: form().choice as TerminationChoice });
+test("終止合作：從案件建立且引用認定時請求帶 case_id，沒有引用認定就不帶；案件算進 request_id 的鍵", () => {
+	const basis = (citedFindingIds: string[]) =>
+		ready({
+			choice: available(
+				TerminationGround.CEASED_BUSINESS,
+				TerminationViolationRequirement.OPTIONAL,
+				citedFindingIds,
+			),
+		});
+	const cited = basis(["f1"]);
 	const withCase = buildCreateTermination("rid", "100", {
-		...base,
-		sourceCaseId: "case-1",
+		...cited,
+		caseId: "case-1",
 	});
-	assert.equal(withCase.sourceCaseId, "case-1");
+	assert.equal(withCase.caseId, "case-1");
+	assert.equal("caseId" in buildCreateTermination("rid", "100", cited), false);
 	assert.equal(
-		"sourceCaseId" in buildCreateTermination("rid", "100", base),
+		"caseId" in
+			buildCreateTermination("rid", "100", {
+				...basis([]),
+				caseId: "case-1",
+			}),
 		false,
 	);
 
-	const key = (sourceCaseId?: string) =>
-		terminationRequestKey("100", { ...base, sourceCaseId });
+	const key = (caseId?: string) =>
+		terminationRequestKey("100", { ...cited, caseId });
 	assert.equal(key(undefined), key(""));
 	assert.notEqual(key("case-1"), key(undefined));
 	assert.notEqual(key("case-1"), key("case-2"));

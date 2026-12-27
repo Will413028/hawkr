@@ -41,7 +41,7 @@ interface CreateTerminationDialogProps {
 
 	sourceCancels?: boolean;
 
-	sourceCaseId?: string;
+	caseId?: string;
 
 	sourceAuthorityOrder?: { id: string; documentNo: string };
 
@@ -58,7 +58,7 @@ export default function CreateTerminationDialog({
 	accountId,
 	sourceMeasureId = "",
 	sourceCancels = false,
-	sourceCaseId,
+	caseId,
 	sourceAuthorityOrder,
 	options = [],
 	onClose,
@@ -92,7 +92,7 @@ export default function CreateTerminationDialog({
 			choice,
 			statement,
 			note,
-			sourceCaseId,
+			caseId,
 			sourceAuthorityOrderId: sourceAuthorityOrder?.id,
 			cancelOverride,
 		};
@@ -144,12 +144,12 @@ export default function CreateTerminationDialog({
 				</>
 			}
 		>
-			{sourceCaseId && (
+			{caseId && citedFindingIds.length > 0 && (
 				<p
 					className="adm-operation-field-note"
 					id="create-termination-source-case"
 				>
-					這個措施會記為案件 {sourceCaseId} 導出的措施。
+					這個措施會記為案件 {caseId} 導出的措施。
 				</p>
 			)}
 			{sourceAuthorityOrder && (

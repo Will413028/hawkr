@@ -6,15 +6,15 @@
       "file": "website/features/report/ReportDialog.tsx",
       "old": "? ReportTargetKind.PRODUCT\n\t\t: ReportTargetKind.STORE;",
       "new": "? ReportTargetKind.STORE\n\t\t: ReportTargetKind.STORE;",
-      "test": "features/report/report-ui.unit.test.ts reports a product as a PRODUCT target and shows the received text when supplemented",
+      "test": "features/report/report-ui.unit.test.ts reports a product as a PRODUCT target and says the supplement was received",
       "why": "商品檢舉送成 STORE"
     },
     {
       "id": "web-resend-renews-request-id",
       "stack": "website",
       "file": "website/features/report/ReportDialog.tsx",
-      "old": "requestId: requestIdFor(input) });",
-      "new": "requestId: requestIdFor([input, Math.random()]) });",
+      "old": "requestId: requestIdFor(input),",
+      "new": "requestId: requestIdFor([input, Math.random()]),",
       "test": "features/report/report-ui.unit.test.ts reuses the request_id on resend, renews it on a change, and shows the rate limit sentence",
       "why": "重送換了 request_id"
     },
@@ -53,6 +53,33 @@
       "new": "{supplements.slice(0, 1).map((s) => {",
       "test": "features/report/my-reports.unit.test.ts lists every submission with its own category, order number and time",
       "why": "詳情沒列出每次送出"
+    },
+    {
+      "id": "web-name-not-from-response",
+      "stack": "website",
+      "file": "website/features/account/screens/reports/ReportViewParts.tsx",
+      "old": "{item.productName || kindText}",
+      "new": "{kindText}",
+      "test": "features/report/my-reports.unit.test.ts renders every target kind; only product and store items link to detail",
+      "why": "商品名稱沒用回應的值"
+    },
+    {
+      "id": "web-supplemented-shows-received",
+      "stack": "website",
+      "file": "website/features/report/ReportDialog.tsx",
+      "old": "outcome.supplemented ? \"supplementReceived\" : \"received\"",
+      "new": "\"received\"",
+      "test": "features/report/report-ui.unit.test.ts says the supplement was received for a store report too",
+      "why": "併入既有檢舉時顯示成新檢舉的提示"
+    },
+    {
+      "id": "web-platform-note-hidden",
+      "stack": "website",
+      "file": "website/features/account/screens/reports/StoreReportDetailClient.tsx",
+      "old": "{r.decisionNote ? (",
+      "new": "{false ? (",
+      "test": "features/report/my-reports.unit.test.ts shows the decision note under the platform note heading",
+      "why": "平台說明不顯示"
     }
   ]
 }

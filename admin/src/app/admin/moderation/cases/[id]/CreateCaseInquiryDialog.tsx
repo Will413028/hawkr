@@ -1,7 +1,8 @@
 "use client";
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import type { CreateCaseInquiryRequestSchema } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+import type { CreateCaseInquiryRequestSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useRef, useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import {
@@ -22,6 +23,7 @@ import { INQUIRY_KIND_OPTIONS, inquiryKindText } from "../../inquiry-text";
 
 interface CreateCaseInquiryDialogProps {
 	caseId: string;
+	warning?: string;
 	onClose: () => void;
 
 	onConfirm: (
@@ -31,6 +33,7 @@ interface CreateCaseInquiryDialogProps {
 
 export default function CreateCaseInquiryDialog({
 	caseId,
+	warning,
 	onClose,
 	onConfirm,
 }: CreateCaseInquiryDialogProps) {
@@ -83,6 +86,12 @@ export default function CreateCaseInquiryDialog({
 				</>
 			}
 		>
+			{warning && (
+				<div className="adm-operation-error" role="status">
+					<MaterialSymbol name="error" />
+					<div>{warning}</div>
+				</div>
+			)}
 			<label className="form-label" htmlFor="create-case-inquiry-kind">
 				種類 <span className="required">*</span>
 			</label>

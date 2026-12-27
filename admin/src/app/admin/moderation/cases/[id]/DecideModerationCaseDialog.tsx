@@ -20,11 +20,15 @@ import {
 	DECIDE_FAILED_TEXT,
 	type DecideForm,
 	EMPTY_DECIDE_FORM,
+	NOTE_MAX_LENGTH,
 	needsPeriod,
+	needsSubmission,
 	type PeriodKind,
 	REASON_MAX_LENGTH,
+	type SubmissionChoice,
 	validateDecide,
 } from "../../case-decide";
+import { CLOSE_WITH_OPEN_INQUIRY_TEXT } from "../../inquiry-actions";
 import {
 	actionsFor,
 	caseActionText,
@@ -36,6 +40,7 @@ import {
 interface Props {
 	kase: Case;
 	recorded: boolean;
+	submissions: readonly SubmissionChoice[];
 	onClose: () => void;
 
 	onConfirm: (
@@ -46,6 +51,7 @@ interface Props {
 export default function DecideModerationCaseDialog({
 	kase,
 	recorded,
+	submissions,
 	onClose,
 	onConfirm,
 }: Props) {
@@ -99,6 +105,11 @@ export default function DecideModerationCaseDialog({
 			}
 		>
 			<p className="adm-operation-field-note">決定即結案，不能重開。</p>
+			{kase.awaitingSeller && (
+				<p className="adm-operation-field-note">
+					{CLOSE_WITH_OPEN_INQUIRY_TEXT}
+				</p>
+			)}
 			<label className="form-label" htmlFor="moderation-decision">
 				決定 <span className="required">*</span>
 			</label>
@@ -111,6 +122,7 @@ export default function DecideModerationCaseDialog({
 					edit({
 						...EMPTY_DECIDE_FORM,
 						decision: Number(e.target.value) as CaseDecision,
+						note: form.note,
 					})
 				}
 			>
@@ -141,6 +153,7 @@ export default function DecideModerationCaseDialog({
 								decision: form.decision,
 								action: e.target.value as DecideAction | "",
 								reason: form.reason,
+								note: form.note,
 							})
 						}
 					>
@@ -153,7 +166,12 @@ export default function DecideModerationCaseDialog({
 					</select>
 				</>
 			)}
-			{violation && acting && (
+			{violation && actions.length === 0 && (
+				<p className="adm-operation-field-note">
+					店家案件沒有可直接選的措施；請先在本頁建立措施，再回來決定違規。
+				</p>
+			)}
+			{violation && acting && actions.length > 0 && (
 				<>
 					<label
 						className="form-label"
@@ -180,6 +198,40 @@ export default function DecideModerationCaseDialog({
 							),
 						)}
 					</select>
+					{takedown && needsSubmission(kase, form.action) && (
+						<>
+							<label
+								className="form-label"
+								htmlFor="moderation-submission"
+								style={{ marginTop: 16 }}
+							>
+								下架依據的送出 <span className="required">*</span>
+							</label>
+							<select
+								id="moderation-submission"
+								className="form-select"
+								value={
+									form.submission
+										? `${form.submission.reportId}:${form.submission.seq}`
+										: ""
+								}
+								disabled={submitting}
+								onChange={(e) =>
+									edit({
+										submission:
+											submissions.find((s) => s.key === e.target.value) ?? null,
+									})
+								}
+							>
+								<option value="">請選擇</option>
+								{submissions.map((option) => (
+									<option key={option.key} value={option.key}>
+										{option.label}
+									</option>
+								))}
+							</select>
+						</>
+					)}
 					{takedown && (
 						<>
 							<div className="form-label" style={{ marginTop: 16 }}>
@@ -283,6 +335,24 @@ export default function DecideModerationCaseDialog({
 					</p>
 				</>
 			)}
+			<label
+				className="form-label"
+				htmlFor="moderation-note"
+				style={{ marginTop: 16 }}
+			>
+				給檢舉人的結果說明（選填）
+			</label>
+			<textarea
+				id="moderation-note"
+				className="form-textarea"
+				rows={3}
+				value={form.note}
+				disabled={submitting}
+				onChange={(e) => edit({ note: e.target.value })}
+			/>
+			<p className="adm-operation-field-note">
+				檢舉人在結案後看得到；最多 {NOTE_MAX_LENGTH} 字。
+			</p>
 			<GovernanceNoticeBanner
 				notice={error ? { tone: "error", text: error } : null}
 			/>

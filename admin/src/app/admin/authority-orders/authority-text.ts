@@ -7,7 +7,26 @@ import {
 	AuthorityStoreCoverage,
 	AuthorityTargetNoticeKind,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
+import type { Measure } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { formatDate as formatCalendarDate } from "@hawkr/api/proto/date";
+import {
+	measureKindLabel,
+	measureStateBadge,
+} from "@/app/admin/merchants/[id]/measure";
 import { unknownText } from "@/lib/ui-text";
+
+export function calendarDateText(
+	date: { year: number; month: number; day: number } | undefined,
+): string {
+	const iso = formatCalendarDate(date);
+	return iso === "" ? "-" : iso.replaceAll("-", "/");
+}
+
+export function derivedMeasureText(
+	measure: Pick<Measure, "id" | "kind" | "state">,
+): string {
+	return `${measureKindLabel(measure.kind)}・${measureStateBadge(measure.state, measure.kind).label}・措施 ${measure.id}`;
+}
 
 function textOf<E extends number>(
 	table: Partial<Record<E, string>>,

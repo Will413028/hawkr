@@ -22,18 +22,9 @@ import {
 	formatReportTime,
 	ReportOutcomeChip,
 	ReportTargetName,
-	reportedStoreIds,
-	type StoreNameState,
-	useStoreNames,
 } from "./ReportViewParts";
 
-function ReportCard({
-	item,
-	storeName,
-}: {
-	item: MyReportItem;
-	storeName: (storeId: string) => StoreNameState;
-}) {
+function ReportCard({ item }: { item: MyReportItem }) {
 	const t = useTranslations("report");
 	const ut = useUiText();
 	const outcome = optionalText(ut, reportOutcomeMessage(item));
@@ -45,7 +36,7 @@ function ReportCard({
 		<div className="flex flex-col gap-1.5 rounded-hkui-lg border border-divider bg-content1 p-4">
 			<div className="flex items-start justify-between gap-2">
 				<strong className="text-base text-hk-heading">
-					<ReportTargetName target={item.target} storeName={storeName} />
+					<ReportTargetName item={item} />
 				</strong>
 				{outcome ? <ReportOutcomeChip text={outcome} /> : null}
 			</div>
@@ -80,9 +71,6 @@ export default function MyReportsClient() {
 	const defaults = useDefaultErrorText();
 	const { reports, loading, error, hasMore, loadingMore, loadMore, refetch } =
 		useMyReports();
-	const storeName = useStoreNames(
-		reportedStoreIds(reports.map((r) => r.target)),
-	);
 	const nextPageFailed = error != null && reports.length > 0;
 
 	return (
@@ -107,7 +95,7 @@ export default function MyReportsClient() {
 					<ul className="m-0 flex list-none flex-col gap-3 p-0">
 						{reports.map((item) => (
 							<li key={item.id}>
-								<ReportCard item={item} storeName={storeName} />
+								<ReportCard item={item} />
 							</li>
 						))}
 					</ul>

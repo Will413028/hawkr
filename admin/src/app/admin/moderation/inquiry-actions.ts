@@ -3,11 +3,11 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
 	CaseInquiryKind,
 	CaseInquiryReplyChannel,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/case_inquiry_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb";
 import type {
 	CreateCaseInquiryRequestSchema,
 	RecordCaseInquiryReplyRequestSchema,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import { fromLocalInput } from "@/app/admin/merchants/[id]/measure";
 

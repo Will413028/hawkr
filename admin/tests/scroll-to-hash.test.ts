@@ -7,14 +7,12 @@ import {
 	AuthorityOrderSchema,
 	AuthorityOrderState,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
-import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-
 import {
 	CaseInquiryKind,
 	CaseInquirySchema,
 	CaseInquiryState,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/case_inquiry_pb";
-import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import {
 	KYCSummarySchema,
 	SellerAdminService,
@@ -35,9 +33,8 @@ import { CASE_ID, kase, STORE_ID, T0, ts } from "./fixtures/report-fixtures";
 const { useScrollToHash } = requireFromTest(
 	"../src/lib/use-scroll-to-hash",
 ) as typeof import("../src/lib/use-scroll-to-hash");
-const CasePage = requireFromTest(
-	"../src/app/admin/violation-reports/cases/[id]/page",
-).default as unknown;
+const CasePage = requireFromTest("../src/app/admin/moderation/cases/[id]/page")
+	.default as unknown;
 const OrderPage = requireFromTest("../src/app/admin/authority-orders/[id]/page")
 	.default as unknown;
 const { ToastProvider } = requireFromTest("../src/components/UI/Toast") as {
@@ -67,11 +64,10 @@ test("案件詳情：詢問卡片有 inquiry-{id}，資料就緒後捲到它", a
 	dom.window.location.hash = `#inquiry-${INQUIRY_ID}`;
 	navigation.params = { id: CASE_ID };
 	const m = mount(
-		h(CasePage),
+		h(ToastProvider, null, h(CasePage)),
 		createRouterTransport(({ service }) => {
-			service(SellerGovernanceAdminService, {
+			service(ModerationAdminService, {
 				getCase: () => ({ case: kase() }),
-				listReports: () => ({ reports: [] }),
 				listCaseNotes: () => ({ notes: [] }),
 				listCaseInquiries: () => ({
 					inquiries: [
@@ -86,9 +82,6 @@ test("案件詳情：詢問卡片有 inquiry-{id}，資料就緒後捲到它", a
 						}),
 					],
 				}),
-			} as never);
-			service(ModerationAdminService, {
-				listMeasures: () => ({ measures: [] }),
 			} as never);
 			service(SellerAdminService, {
 				getStore: () => ({ store: { id: STORE_ID, accountId: "acc-1" } }),
@@ -107,9 +100,6 @@ test("來函詳情：每個對象有 target-{position}，資料就緒後捲到�
 	const m = mount(
 		h(OrderPage),
 		createRouterTransport(({ service }) => {
-			service(SellerGovernanceAdminService, {
-				listReports: () => ({ reports: [] }),
-			} as never);
 			service(ModerationAdminService, {
 				getAuthorityOrder: () => ({
 					order: create(AuthorityOrderSchema, {

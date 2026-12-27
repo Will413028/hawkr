@@ -6,15 +6,12 @@ import {
 	LocalizedMessageSchema,
 } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import {
+	CaseReportSchema,
 	CaseSchema,
 	CaseState,
-	OutcomeOptionSchema,
-	ReportSchema,
-	ReportState,
-	TriageTargetSchema,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import type { ReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
+import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 
 export const STORE_ID = "100";
@@ -27,68 +24,53 @@ export function ts(date: Date) {
 	return timestampFromDate(date);
 }
 
-export function report(patch: MessageInitShape<typeof ReportSchema> = {}) {
-	return create(ReportSchema, {
-		id: REPORT_ID,
-		storeId: STORE_ID,
-		storeName: "阿里山農場",
-		category: PolicyCategory.FOOD_SAFETY,
-		description: "吃了便當之後腹瀉",
-		state: ReportState.AWAITING_TRIAGE,
-		createTime: ts(T0),
-		etag: "r-1",
-		...patch,
-	});
-}
-
-export function outcome(value: ReportOutcome, negatesSource = false) {
-	return create(OutcomeOptionSchema, { outcome: value, negatesSource });
-}
-
-export function target(
-	category: PolicyCategory,
-	joins?: {
-		caseId: string;
-		severity: ViolationSeverity;
-		etag?: string;
-		reportCount?: number;
-	},
-) {
-	return create(TriageTargetSchema, {
-		category,
-		caseId: joins?.caseId ?? "",
-		severity: joins?.severity ?? ViolationSeverity.UNSPECIFIED,
-		caseEtag: joins ? (joins.etag ?? "c-1") : "",
-		caseReportCount: joins?.reportCount ?? 0,
-	});
-}
-
 export function kase(patch: MessageInitShape<typeof CaseSchema> = {}) {
-	return create(CaseSchema, {
+	const init = {
 		id: CASE_ID,
 		storeId: STORE_ID,
-		storeName: "阿里山農場",
-		category: PolicyCategory.FOOD_SAFETY,
+		target: { kind: ReportTargetKind.STORE, id: STORE_ID },
 		severity: ViolationSeverity.HIGH,
 		state: CaseState.OPEN,
-		openedByAdminId: "9001",
-		openTime: ts(T0),
-		reportCount: 1,
+		createTime: ts(T0),
+		dueTime: ts(new Date(T0.getTime() + 72 * 3600000)),
+		reportCount: BigInt(1),
 		etag: "c-1",
 		...patch,
-	});
+	};
+	return create(CaseSchema, init as MessageInitShape<typeof CaseSchema>);
 }
 
-export function versionConflict(
-	conflictTarget?: "report" | "case" | "target_case" | "category_case_opened",
-): ConnectError {
+export function caseReport(
+	patch: MessageInitShape<typeof CaseReportSchema> = {},
+) {
+	const init = {
+		id: REPORT_ID,
+		reporter: { case: "reporterBuyerId" as const, value: "b-1" },
+		createTime: ts(T0),
+		submissions: [
+			{
+				seq: 0,
+				category: PolicyCategory.FOOD_SAFETY,
+				description: "吃了便當之後腹瀉",
+				createTime: ts(T0),
+			},
+		],
+		...patch,
+	};
+	return create(
+		CaseReportSchema,
+		init as MessageInitShape<typeof CaseReportSchema>,
+	);
+}
+
+export function versionConflict(): ConnectError {
 	return new ConnectError("etag mismatch", Code.Aborted, undefined, [
 		{
 			desc: ErrorInfoSchema,
 			value: {
 				reason: "VERSION_CONFLICT",
 				domain: "hawkr",
-				metadata: conflictTarget ? { conflictTarget } : {},
+				metadata: {},
 			},
 		},
 	]);

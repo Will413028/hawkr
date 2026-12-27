@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from "@connectrpc/connect-query";
-import type { CaseInquiry } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/case_inquiry_pb";
-import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+import type { CaseInquiry } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { useEffect, useMemo } from "react";
 
 const PAGE_SIZE = 100;
@@ -16,7 +16,7 @@ export interface CaseInquiriesRead {
 
 export function useCaseInquiries(caseId: string): CaseInquiriesRead {
 	const query = useInfiniteQuery(
-		SellerGovernanceAdminService.method.listCaseInquiries,
+		ModerationAdminService.method.listCaseInquiries,
 		{ caseId, pageSize: PAGE_SIZE, pageToken: "" },
 		{
 			pageParamKey: "pageToken",

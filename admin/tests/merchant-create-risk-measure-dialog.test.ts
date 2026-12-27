@@ -34,7 +34,7 @@ const Dialog = requireFromTest(
 ).default as unknown;
 
 type Request = {
-	sourceCaseId?: string;
+	caseId?: string;
 	requestId?: string;
 	statement?: string;
 	subject?: { case?: string; value?: string };
@@ -209,26 +209,15 @@ test("驗證沒過不送出，也不消耗 request_id：補完欄位後送出的
 	await d.unmount();
 });
 
-test("從案件開啟：頂端說明措施會記為這個案件導出的措施，請求帶 source_case_id；不是從案件開啟時都沒有", async () => {
-	const fromCase = open(["ok"], { sourceCaseId: "case-77" });
-	await fromCase.mount();
-	assert.match(
-		dom.window.document.body.textContent ?? "",
-		/這個措施會記為案件 case-77 導出的措施。/u,
-	);
-	await fill("疑似詐欺");
-	await confirm();
-	assert.equal(fromCase.requests[0]?.sourceCaseId, "case-77");
-	await fromCase.unmount();
-
-	const plain = open(["ok"]);
-	await plain.mount();
+test("風險措施沒有案件欄位：頂端不說明導出案件，請求不帶 case_id", async () => {
+	const d = open(["ok"]);
+	await d.mount();
 	assert.doesNotMatch(
 		dom.window.document.body.textContent ?? "",
 		/導出的措施/u,
 	);
 	await fill("疑似詐欺");
 	await confirm();
-	assert.equal("sourceCaseId" in (plain.requests[0] ?? {}), false);
-	await plain.unmount();
+	assert.equal("caseId" in (d.requests[0] ?? {}), false);
+	await d.unmount();
 });
