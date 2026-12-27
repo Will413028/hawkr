@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 179 份 ADR：現行有效 147 份、已取代 32 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 180 份 ADR：現行有效 148 份、已取代 32 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -10,6 +10,7 @@
 |---|---|---|
 | 2026-12-27 | [合併後的檢舉與案件規則，以及買家限制的確切範圍](2026-12-27-unified-moderation-case-rules.md) |  |
 | 2026-12-27 | [帳號停權時，裝置 token 改由背景工作刪除](2026-12-27-suspension-push-token-purge-in-background.md) |  |
+| 2026-12-27 | [買家處分與店家處分是同一種紀錄；期限、通知、申覆與受限時開店](2026-12-27-buyer-enforcement-as-measures.md) | accepted（Will，2026-12-27：處分機制、期限與申覆、受限時開店、後台版面）；取代… |
 | 2026-12-26 | [檢舉與案件合成一套：一個對象一案；買家限制與帳號停權分成兩種範圍](2026-12-26-unified-moderation-cases-and-buyer-restrictions.md) |  |
 | 2026-12-26 | [模組對外的依賴寫具體型別，循環由編譯器拒絕](2026-12-26-module-dependencies-as-concrete-types.md) | accepted（Will，2026-12-26）；取代… |
 | 2026-12-24 | [審查合成一個決定模組；關店先停止接單再走完；限制與保留每個來源一列；重複違規內容分級處理](2026-12-24-moderation-winddown-restrictions-and-screening.md) | accepted（Will，2026-12-24）；細化… |
