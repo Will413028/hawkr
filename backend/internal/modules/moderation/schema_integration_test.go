@@ -129,7 +129,7 @@ func TestCaseChecksRejectIllegalStates(t *testing.T) {
 			c := uuid.NewV7()
 			contentID = &c
 		}
-		hasMeasure := action != nil && *action == "TAKEDOWN"
+		hasMeasure := action != nil && *action != "HIDE"
 		if len(measureOverride) > 0 {
 			hasMeasure = measureOverride[0]
 		}
@@ -145,16 +145,19 @@ func TestCaseChecksRejectIllegalStates(t *testing.T) {
 	}
 	violation, noViolation := ptr("VIOLATION"), ptr("NO_VIOLATION")
 	for name, c := range map[string]struct {
+		kind                    string
 		decision, category, act *string
 		admin                   *int64
 		closedAt                *time.Time
 		measure                 bool
 	}{
-		"下架沒有措施 ID":    {violation, ptr("FOOD_SAFETY"), ptr("TAKEDOWN"), &admin, &closed, false},
-		"非下架處置帶了措施 ID": {violation, ptr("SPAM"), ptr("WARN"), &admin, &closed, true},
-		"進行中帶了措施 ID":   {none, none, none, nil, nil, true},
+		"下架沒有措施 ID":  {"POST", violation, ptr("FOOD_SAFETY"), ptr("TAKEDOWN"), &admin, &closed, false},
+		"警告沒有措施 ID":  {"COMMENT", violation, ptr("SPAM"), ptr("WARN"), &admin, &closed, false},
+		"停權沒有措施 ID":  {"COMMENT", violation, ptr("SPAM"), ptr("BAN"), &admin, &closed, false},
+		"隱藏帶了措施 ID":  {"COMMENT", violation, ptr("SPAM"), ptr("HIDE"), &admin, &closed, true},
+		"進行中帶了措施 ID": {"POST", none, none, none, nil, nil, true},
 	} {
-		if err := insert("POST", c.decision, c.category, c.act, c.admin, c.closedAt, c.measure); err == nil {
+		if err := insert(c.kind, c.decision, c.category, c.act, c.admin, c.closedAt, c.measure); err == nil {
 			t.Errorf("%s：要被 cases_measure_check 擋下", name)
 		}
 	}
@@ -220,9 +223,13 @@ func TestCaseReversalChecks(t *testing.T) {
 	opened := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
 	closed := opened.Add(time.Hour)
 	insert := func(action string, reversedAt *time.Time, by *int64, reason *string) error {
+		var measureID *uuid.UUID
+		if action != "HIDE" {
+			measureID = ptr(uuid.NewV7())
+		}
 		_, err := f.db.Conn(context.Background()).Exec(context.Background(), `INSERT INTO moderation.cases
-			(id, target_kind, content_id, opened_at, decision, decision_category, decision_action, decided_by_admin_id, closed_at, reversed_at, reversed_by_admin_id, reverse_reason)
-			VALUES ($1, 'COMMENT', $2, $3, 'VIOLATION', 'SPAM', $4, 1, $5, $6, $7, $8)`, uuid.NewV7(), uuid.NewV7(), opened, action, closed, reversedAt, by, reason)
+			(id, target_kind, content_id, opened_at, decision, decision_category, decision_action, decided_by_admin_id, closed_at, reversed_at, reversed_by_admin_id, reverse_reason, measure_id)
+			VALUES ($1, 'COMMENT', $2, $3, 'VIOLATION', 'SPAM', $4, 1, $5, $6, $7, $8, $9)`, uuid.NewV7(), uuid.NewV7(), opened, action, closed, reversedAt, by, reason, measureID)
 		return err
 	}
 	at, early, admin := closed.Add(time.Hour), closed.Add(-time.Minute), int64(3)

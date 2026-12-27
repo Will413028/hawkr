@@ -138,6 +138,7 @@ func (*source) VIPStatuses(context.Context, int64, []int64) (map[int64]bool, err
 }
 
 type fixture struct {
+	moderation *moderation.Module
 	app        buyerconnect.BuyerAppServiceClient
 	admin      adminconnect.BuyerAdminServiceClient
 	identity   identityconnect.IdentityAppServiceClient
@@ -223,14 +224,14 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	sellerModule := stack.Seller
-	h, err := httpapi.NewHandler(httpapi.Deps{Prospect: &prospect.Module{}, Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Social: &social.Module{}, Ready: d.Ping, Buyer: m, Seller: sellerModule, Shipping: stack.Shipping, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, BuyerPorts: httpbuyer.Ports{Products: s, Skus: s, Stores: stores, Orders: s, CRM: s, Restocks: stack.Catalog}, Deletion: stack.Offboarding, Identity: id, Delegation: stack.Delegation, Images: images, Logger: log})
+	h, err := httpapi.NewHandler(httpapi.Deps{Prospect: &prospect.Module{}, Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Social: &social.Module{}, Ready: d.Ping, Buyer: m, Seller: sellerModule, Shipping: stack.Shipping, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: stack.Moderation, Notification: &notification.Module{}, BuyerPorts: httpbuyer.Ports{Products: s, Skus: s, Stores: stores, Orders: s, CRM: s, Restocks: stack.Catalog}, Deletion: stack.Offboarding, Identity: id, Delegation: stack.Delegation, Images: images, Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(h)
 	t.Cleanup(server.Close)
 	stores.current = storeSource{s}
-	f := &fixture{stores: stores, seller: sellerModule, base: server.URL, http: server.Client(), buyerToken: buyerToken, adminToken: adminToken, db: d, module: m, id: id, dev: dev, accountID: authenticated.Principal.ID, buyerID: profile.BuyerID, source: s}
+	f := &fixture{moderation: stack.Moderation, stores: stores, seller: sellerModule, base: server.URL, http: server.Client(), buyerToken: buyerToken, adminToken: adminToken, db: d, module: m, id: id, dev: dev, accountID: authenticated.Principal.ID, buyerID: profile.BuyerID, source: s}
 	f.app = buyerconnect.NewBuyerAppServiceClient(f.http, f.base, clientOptions(buyerToken)...)
 	f.admin = adminconnect.NewBuyerAdminServiceClient(f.http, f.base, clientOptions(adminToken)...)
 	f.identity = identityconnect.NewIdentityAppServiceClient(f.http, f.base, clientOptions(buyerToken)...)

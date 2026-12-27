@@ -621,6 +621,7 @@ func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 		t.Fatal("申訴重送不能寫入")
 	}
 
+	characterize.GrantAdminOwner(t, f.id, f.adminTok)
 	gov := adminmoderationconnect.NewModerationAdminServiceClient(f.http, f.base, clientOptions(f.adminTok)...)
 	decide := func(etag string) (*connect.Response[modpb.DecideAppealResponse], error) {
 		return gov.DecideAppeal(ctx, connect.NewRequest(&modpb.DecideAppealRequest{

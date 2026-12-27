@@ -6,7 +6,7 @@
       "file": "backend/internal/modules/identity/db/migrations/20261227065951_identity_suspension_sources.sql",
       "old": "(\"account_id\", \"source_ref\") WHERE",
       "new": "(\"account_id\") WHERE",
-      "test": "internal/modules/identity ^TestSuspensionTableRejectsInconsistentRows$",
+      "test": "internal/modules/identity ^TestEverySuspensionHoldsUntilItIsLiftedOrExpires$",
       "why": "唯一規則回到一個帳號一筆，第二個來源寫不進去"
     },
     {

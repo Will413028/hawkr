@@ -4,31 +4,33 @@ package buyer_test
 
 import (
 	"context"
-	"fmt"
 	"testing"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
 	buyerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	identitypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
 	identityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
 	sellerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	sellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-func suspensionOf(account int64) uuid.UUID {
-	return uuid.MustParse(fmt.Sprintf("0190a000-0000-7000-8000-%012d", account))
-}
-
-func (f *fixture) suspend(t *testing.T) {
+func (f *fixture) suspend(t *testing.T) moderation.BuyerMeasure {
 	t.Helper()
-	if err := f.id.SuspendAccount(context.Background(), identity.SuspendInput{MeasureID: suspensionOf(f.accountID), AccountID: f.accountID, At: time.Now()}); err != nil {
+	res, err := f.moderation.CreateBuyerMeasure(context.Background(), moderation.CreateBuyerMeasureInput{
+		Actor: adminaudit.Actor{AdminID: 1, Action: "test"}, BuyerID: f.buyerID, Kind: moderation.AccountSuspension, Category: policy.Harassment,
+		Severity: string(moderation.SeverityHigh), Statement: "騷擾其他買家", Period: moderation.BuyerMeasurePeriod{UntilLifted: true},
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
+	return res.Measure
 }
 
 func (f *fixture) relogin(t *testing.T) {
@@ -51,7 +53,7 @@ func TestSuspendedAccountHasRestrictedAccess(t *testing.T) {
 		t.Fatalf("未停權的 GetSession = %v, %v", s, err)
 	}
 	before := time.Now().Add(-time.Minute)
-	f.suspend(t)
+	measure := f.suspend(t)
 	if _, err := f.identity.GetSession(ctx, connect.NewRequest(&identitypb.GetSessionRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("停權後原 session = %v，預期 unauthenticated", err)
 	}
@@ -59,6 +61,9 @@ func TestSuspendedAccountHasRestrictedAccess(t *testing.T) {
 	s, err = f.identity.GetSession(ctx, connect.NewRequest(&identitypb.GetSessionRequest{}))
 	if err != nil || s.Msg.GetAccount().GetId() == "" || s.Msg.GetSuspension() == nil || s.Msg.GetSuspension().GetSuspendedAt().AsTime().Before(before) {
 		t.Fatalf("停權的 GetSession = %v, %v，預期成功並顯示停權中", s, err)
+	}
+	if x := s.Msg.GetSuspension(); x.GetReason() != "騷擾其他買家" || x.GetCategory() != commonpb.PolicyCategory_POLICY_CATEGORY_HARASSMENT {
+		t.Fatalf("停權的理由與類別 = %v", x)
 	}
 	if _, err := f.app.ListAddresses(ctx, connect.NewRequest(&pb.ListAddressesRequest{})); err != nil {
 		t.Fatalf("停權的帳號讀取 = %v", err)
@@ -72,7 +77,9 @@ func TestSuspendedAccountHasRestrictedAccess(t *testing.T) {
 	_, err = f.app.CreateAddress(ctx, connect.NewRequest(&pb.CreateAddressRequest{Address: address("王小明收件人")}))
 	wantCode(t, err, connect.CodePermissionDenied, "ACCOUNT_SUSPENDED")
 
-	if err := f.id.UnsuspendAccount(ctx, f.accountID, suspensionOf(f.accountID), time.Now()); err != nil {
+	if _, err := f.moderation.RevokeBuyerMeasure(ctx, moderation.RevokeBuyerMeasureInput{
+		Actor: adminaudit.Actor{AdminID: 1, Action: "test"}, MeasureID: measure.ID, ExpectedVersion: measure.Version, Reason: moderation.RevokeAdminCorrection,
+	}); err != nil {
 		t.Fatal(err)
 	}
 	s, err = f.identity.GetSession(ctx, connect.NewRequest(&identitypb.GetSessionRequest{}))

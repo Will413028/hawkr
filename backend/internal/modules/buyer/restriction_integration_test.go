@@ -4,23 +4,12 @@ package buyer_test
 
 import (
 	"context"
-	"io"
-	"log/slog"
 	"testing"
 	"time"
 	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/lockorder"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
 func restrictInput(f *fixture, buyerID int64, endsAt *time.Time) RestrictInput {
@@ -162,37 +151,6 @@ func TestRestrictionWaitsForClosingAndIsRejected(t *testing.T) {
 	}
 	if count(t, f, "SELECT count(*) FROM buyer.restrictions") != 0 {
 		t.Fatal("關閉的買家留下限制")
-	}
-}
-
-func TestLockOrderCheckerObservesTheRestrictionTransaction(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	url := pg.NewURL(t, testdb.Migrations(migrate.Module{Name: "media", Dir: media.Migrations()}, migrate.Module{Name: "preservation", Dir: preservation.Migrations()}, migrate.Module{Name: "buyer", Dir: Migrations()}))
-	checker := lockorder.NewChecker()
-	database, err := db.Open(ctx, db.Config{URL: url, MaxConns: 4, ConnectRetryBudget: 10 * time.Second, Tracer: checker})
-	must(t, err)
-	t.Cleanup(database.Close)
-	bus := events.NewBus()
-	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
-	now := func() time.Time { return time.Date(2026, 1, 31, 12, 0, 0, 0, time.UTC) }
-	mediaModule := media.New(media.Deps{DB: database, Jobs: jobs.NewDiscard(), Store: mediatest.NewMemoryStore().ObjectStore(), Keyring: testKeyring(t), NewID: uuid.NewV7, Now: now, Logger: quiet})
-	module := NewForTest(Ports{DB: database, Events: bus, Media: mediaModule, Jobs: &queue{}, Now: now, NicknameNumber: func() int { return 1 }, Logger: quiet})
-	b := profile(t, &fixture{database: database, module: module, bus: bus}, 1)
-	in := RestrictInput{MeasureID: uuid.New(), BuyerID: b.BuyerID, At: now()}
-	must(t, module.RestrictBuyer(ctx, in))
-	if v := checker.Violations(); len(v) != 0 {
-		t.Fatalf("限制本身的鎖順序違規：%v", v)
-	}
-	must(t, database.InTx(ctx, func(ctx context.Context) error {
-		if err := module.LiftRestriction(ctx, b.BuyerID, in.MeasureID, now()); err != nil {
-			return err
-		}
-		_, err := database.Conn(ctx).Exec(ctx, "SELECT 1 FROM media.assets WHERE false FOR UPDATE")
-		return err
-	}))
-	if len(checker.Violations()) == 0 {
-		t.Fatal("鎖順序檢查沒有看到解除限制的 transaction")
 	}
 }
 

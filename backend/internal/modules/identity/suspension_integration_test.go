@@ -131,6 +131,9 @@ func TestEverySuspensionHoldsUntilItIsLiftedOrExpires(t *testing.T) {
 			if a := f.authenticated(t, token); a.SuspendedAt == nil || !a.SuspendedAt.Equal(began) {
 				t.Fatalf("兩筆停權後 = %+v，預期帶最早仍生效的一筆", a)
 			}
+			if cur, ok, err := f.m.CurrentSuspension(context.Background(), id); err != nil || !ok || cur.MeasureID != measures[0] {
+				t.Fatalf("兩筆停權的 CurrentSuspension = %+v, %v, %v，預期最早的一筆", cur, ok, err)
+			}
 			f.lift(t, id, measures[order[0]])
 			f.wantSuspended(t, token, id, true)
 			if cur, ok, err := f.m.CurrentSuspension(context.Background(), id); err != nil || !ok || cur.MeasureID != measures[order[1]] {
