@@ -12,9 +12,11 @@ import (
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/common/v1alpha1"
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1"
+	moderationpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
@@ -56,12 +58,33 @@ func (f *fakeAccounts) AdminRevealEmail(_ context.Context, actor adminaudit.Acto
 	return f.account.Email, grounds.Validate()
 }
 
+type fakeAccountBuyers struct {
+	id         int64
+	restricted bool
+	err        error
+}
+
+func (f fakeAccountBuyers) CurrentBuyerID(context.Context, int64) (int64, error) { return f.id, f.err }
+
+func (f fakeAccountBuyers) AccountRestricted(context.Context, int64) (bool, error) {
+	return f.restricted, nil
+}
+
+type fakeBuyerKinds struct {
+	kinds []moderation.MeasureKind
+	err   error
+}
+
+func (f fakeBuyerKinds) CreatableBuyerMeasureKinds(context.Context, int64) ([]moderation.MeasureKind, error) {
+	return f.kinds, f.err
+}
+
 func adminContext() context.Context {
 	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 9})
 }
 
 func TestAccountReadsMaskTheEmail(t *testing.T) {
-	h := NewAdmin(&fakeAccounts{account: identity.Account{ID: 4, Email: "will@example.com"}}, nil, nil)
+	h := NewAdmin(&fakeAccounts{account: identity.Account{ID: 4, Email: "will@example.com"}}, nil, nil, fakeAccountBuyers{id: 7}, fakeBuyerKinds{})
 	list, err := h.ListAccounts(adminContext(), connect.NewRequest(&adminpb.ListAccountsRequest{}))
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +110,7 @@ func revealEmailRequest(reason commonpb.ContactRevealReason) *connect.Request[ad
 
 func TestRevealAccountEmailNamesTheAdminAndWithholdsOnFailure(t *testing.T) {
 	f := &fakeAccounts{account: identity.Account{ID: 4, Email: "will@example.com"}}
-	h := NewAdmin(f, nil, nil)
+	h := NewAdmin(f, nil, nil, nil, nil)
 	req := revealEmailRequest(commonpb.ContactRevealReason_CONTACT_REVEAL_REASON_USER_SUPPORT)
 	if _, err := h.RevealAccountEmail(context.Background(), req); err == nil || len(f.revealed) != 0 {
 		t.Fatalf("anonymous reveal = %v", err)
@@ -106,9 +129,37 @@ func TestRevealAccountEmailNamesTheAdminAndWithholdsOnFailure(t *testing.T) {
 }
 
 func TestRevealAccountEmailNeedsAReason(t *testing.T) {
-	h := NewAdmin(&fakeAccounts{}, nil, nil)
+	h := NewAdmin(&fakeAccounts{}, nil, nil, nil, nil)
 	res, err := h.RevealAccountEmail(adminContext(), revealEmailRequest(0))
 	if res != nil || apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("reveal = %v, %v", res, err)
+	}
+}
+
+func TestGetAccountReportsTheBuyerTheRestrictionAndTheCreatableKinds(t *testing.T) {
+	account := &fakeAccounts{account: identity.Account{ID: 4}}
+	missing := apperr.DeveloperOnly(apperr.KindNotFound, "none")
+	warning := fakeBuyerKinds{kinds: []moderation.MeasureKind{moderation.MeasureWarning, moderation.MeasureBuyerRestriction}}
+	for name, tc := range map[string]struct {
+		buyers     fakeAccountBuyers
+		buyerID    string
+		restricted bool
+		kinds      []moderationpb.MeasureKind
+	}{
+		"受限中":    {fakeAccountBuyers{id: 7, restricted: true}, "7", true, []moderationpb.MeasureKind{moderationpb.MeasureKind_MEASURE_KIND_WARNING, moderationpb.MeasureKind_MEASURE_KIND_BUYER_RESTRICTION}},
+		"沒有買家身分": {fakeAccountBuyers{err: missing}, "", false, nil},
+	} {
+		h := NewAdmin(account, nil, nil, tc.buyers, warning)
+		got, err := h.GetAccount(adminContext(), connect.NewRequest(&adminpb.GetAccountRequest{AccountId: "4"}))
+		if err != nil {
+			t.Fatalf("%s：%v", name, err)
+		}
+		if got.Msg.GetBuyerId() != tc.buyerID || got.Msg.GetBuyerRestricted() != tc.restricted || !slices.Equal(got.Msg.GetCreatableMeasureKinds(), tc.kinds) {
+			t.Errorf("%s = %v", name, got.Msg)
+		}
+	}
+	h := NewAdmin(account, nil, nil, fakeAccountBuyers{id: 7}, fakeBuyerKinds{err: apperr.DeveloperOnly(apperr.KindInternal, "boom")})
+	if _, err := h.GetAccount(adminContext(), connect.NewRequest(&adminpb.GetAccountRequest{AccountId: "4"})); err == nil {
+		t.Fatal("查可用種類失敗不能當成沒有可用種類")
 	}
 }

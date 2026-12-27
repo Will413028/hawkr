@@ -71,8 +71,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 152 {
-		t.Fatalf("declarations=%d methods=%d，預期 152", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 154 {
+		t.Fatalf("declarations=%d methods=%d，預期 154", got, want)
 	}
 
 	for procedure := range declarations {
@@ -509,6 +509,8 @@ func TestModerationAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 	}{
 		moderationv1alpha1connect.ModerationAdminServiceListCasesProcedure:                 {adminperm.ModerationCasesList, auditReadOnly},
 		moderationv1alpha1connect.ModerationAdminServiceGetCaseProcedure:                   {adminperm.ModerationCasesGet, auditReadOnly},
+		moderationv1alpha1connect.ModerationAdminServiceListReportsProcedure:               {adminperm.ModerationReportsList, auditReadOnly},
+		moderationv1alpha1connect.ModerationAdminServiceListEnforcedBuyersProcedure:        {adminperm.ModerationEnforcedBuyersList, auditReadOnly},
 		moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure:                {adminperm.ModerationCasesDecide, auditAudited},
 		moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure:             {adminperm.SellerMeasuresCreate, auditAudited},
 		moderationv1alpha1connect.ModerationAdminServiceUpdateMeasureProcedure:             {adminperm.SellerMeasuresUpdate, auditAudited},

@@ -45,6 +45,7 @@ type Buyers interface {
 }
 
 type Accounts interface {
+	Account(ctx context.Context, id int64) (identity.Account, error)
 	LockAccount(ctx context.Context, accountID int64) (bool, error)
 	SuspendAccount(ctx context.Context, in identity.SuspendInput) error
 	RescheduleSuspension(ctx context.Context, accountID int64, measureID uuid.UUID, endsAt *time.Time) error

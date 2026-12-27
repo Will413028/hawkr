@@ -111,6 +111,16 @@ type (
 
 	CaseFilter = model.CaseFilter
 
+	ReportEntry       = model.ReportEntry
+	ReportEntryFilter = model.ReportEntryFilter
+	ReportEntryPage   = model.ReportEntryPage
+
+	EnforcedBuyer       = buyermeasure.EnforcedBuyer
+	EnforcedBuyerCursor = buyermeasure.EnforcedCursor
+	EnforcedBuyerFilter = buyermeasure.EnforcedFilter
+	EnforcedBuyerPage   = buyermeasure.EnforcedPage
+	EnforcedMeasure     = buyermeasure.EnforcedMeasure
+
 	CaseCursor = model.CaseCursor
 
 	CasePage = model.CasePage
@@ -315,6 +325,36 @@ func (m *Module) Case(ctx context.Context, id uuid.UUID) (CaseDetail, error) {
 
 func (m *Module) Cases(ctx context.Context, f CaseFilter, after *CaseCursor, size int32) (CasePage, error) {
 	return m.view.Cases(ctx, f, after, size)
+}
+
+func (m *Module) ReportEntries(ctx context.Context, f ReportEntryFilter, after *ReportCursor, size int32) (ReportEntryPage, error) {
+	return m.view.ReportEntries(ctx, f, after, size)
+}
+
+func (m *Module) EnforcedBuyers(ctx context.Context, f EnforcedBuyerFilter, after *EnforcedBuyerCursor, size int32) (EnforcedBuyerPage, error) {
+	return m.buyers.EnforcedBuyers(ctx, f, after, size)
+}
+
+func (m *Module) CreatableMeasureKinds(ctx context.Context, c Case) ([]MeasureKind, error) {
+	if !c.Open() {
+		return nil, nil
+	}
+	if c.SubjectBuyerID > 0 {
+		return m.CreatableBuyerMeasureKinds(ctx, c.SubjectBuyerID)
+	}
+	return m.measure.CreatableKinds(ctx, c.SubjectStoreID, c.Target.Kind.TakedownOutsideDecision())
+}
+
+func (m *Module) CreatableBuyerMeasureKinds(ctx context.Context, buyerID int64) ([]MeasureKind, error) {
+	kinds, err := m.buyers.CreatableKinds(ctx, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]MeasureKind, len(kinds))
+	for i, k := range kinds {
+		out[i] = MeasureKind(k)
+	}
+	return out, nil
 }
 
 func (m *Module) OpenReportCounts(ctx context.Context, postIDs []uuid.UUID) (map[uuid.UUID]int64, error) {

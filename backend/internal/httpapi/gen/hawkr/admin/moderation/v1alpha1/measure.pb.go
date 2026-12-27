@@ -3272,6 +3272,7 @@ type ListMeasuresRequest struct {
 	RequestKind v1alpha11.MeasureRequestKind `protobuf:"varint,9,opt,name=request_kind,json=requestKind,proto3,enum=hawkr.seller.v1alpha1.MeasureRequestKind" json:"request_kind,omitempty"`
 	// 只列這份來函導出的措施：source_authority_order_id 是它，或依據的認定（含引用的既有認定）引用了它；空字串不篩選。
 	SourceAuthorityOrderId string `protobuf:"bytes,12,opt,name=source_authority_order_id,json=sourceAuthorityOrderId,proto3" json:"source_authority_order_id,omitempty"`
+	BuyerId                string `protobuf:"bytes,13,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -3372,6 +3373,13 @@ func (x *ListMeasuresRequest) GetRequestKind() v1alpha11.MeasureRequestKind {
 func (x *ListMeasuresRequest) GetSourceAuthorityOrderId() string {
 	if x != nil {
 		return x.SourceAuthorityOrderId
+	}
+	return ""
+}
+
+func (x *ListMeasuresRequest) GetBuyerId() string {
+	if x != nil {
+		return x.BuyerId
 	}
 	return ""
 }
@@ -5001,7 +5009,7 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x04note\x18\a \x01(\tR\x04note\"\xa6\x01\n" +
 	"\x1aResolveMatchReviewResponse\x12D\n" +
 	"\x06review\x18\x01 \x01(\v2,.hawkr.admin.moderation.v1alpha1.MatchReviewR\x06review\x12B\n" +
-	"\ameasure\x18\x02 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"\xa8\x04\n" +
+	"\ameasure\x18\x02 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"\xc3\x04\n" +
 	"\x13ListMeasuresRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -5015,7 +5023,8 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"review_due\x18\a \x01(\bR\treviewDue\x12O\n" +
 	"\rrequest_state\x18\b \x01(\x0e2*.hawkr.seller.v1alpha1.MeasureRequestStateR\frequestState\x12L\n" +
 	"\frequest_kind\x18\t \x01(\x0e2).hawkr.seller.v1alpha1.MeasureRequestKindR\vrequestKind\x129\n" +
-	"\x19source_authority_order_id\x18\f \x01(\tR\x16sourceAuthorityOrderIdJ\x04\b\n" +
+	"\x19source_authority_order_id\x18\f \x01(\tR\x16sourceAuthorityOrderId\x12\x19\n" +
+	"\bbuyer_id\x18\r \x01(\tR\abuyerIdJ\x04\b\n" +
 	"\x10\vJ\x04\b\v\x10\fR\x0esource_case_idR\x10source_report_id\"\x84\x01\n" +
 	"\x14ListMeasuresResponse\x12D\n" +
 	"\bmeasures\x18\x01 \x03(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\bmeasures\x12&\n" +

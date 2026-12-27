@@ -49,6 +49,12 @@ const (
 	// ModerationAdminServiceDecideCaseProcedure is the fully-qualified name of the
 	// ModerationAdminService's DecideCase RPC.
 	ModerationAdminServiceDecideCaseProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/DecideCase"
+	// ModerationAdminServiceListReportsProcedure is the fully-qualified name of the
+	// ModerationAdminService's ListReports RPC.
+	ModerationAdminServiceListReportsProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ListReports"
+	// ModerationAdminServiceListEnforcedBuyersProcedure is the fully-qualified name of the
+	// ModerationAdminService's ListEnforcedBuyers RPC.
+	ModerationAdminServiceListEnforcedBuyersProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ListEnforcedBuyers"
 	// ModerationAdminServiceRevokeHideProcedure is the fully-qualified name of the
 	// ModerationAdminService's RevokeHide RPC.
 	ModerationAdminServiceRevokeHideProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/RevokeHide"
@@ -155,6 +161,8 @@ type ModerationAdminServiceClient interface {
 	// GetCase 讀一個案件與它的全部檢舉、快照、認定與措施；詢問與註記走 ListCaseInquiries、ListCaseNotes。案件不存在回 NOT_FOUND。
 	GetCase(context.Context, *connect.Request[v1alpha1.GetCaseRequest]) (*connect.Response[v1alpha1.GetCaseResponse], error)
 	DecideCase(context.Context, *connect.Request[v1alpha1.DecideCaseRequest]) (*connect.Response[v1alpha1.DecideCaseResponse], error)
+	ListReports(context.Context, *connect.Request[v1alpha1.ListReportsRequest]) (*connect.Response[v1alpha1.ListReportsResponse], error)
+	ListEnforcedBuyers(context.Context, *connect.Request[v1alpha1.ListEnforcedBuyersRequest]) (*connect.Response[v1alpha1.ListEnforcedBuyersResponse], error)
 	RevokeHide(context.Context, *connect.Request[v1alpha1.RevokeHideRequest]) (*connect.Response[v1alpha1.RevokeHideResponse], error)
 	MarkReport(context.Context, *connect.Request[v1alpha1.MarkReportRequest]) (*connect.Response[v1alpha1.MarkReportResponse], error)
 	ChangeCaseSeverity(context.Context, *connect.Request[v1alpha1.ChangeCaseSeverityRequest]) (*connect.Response[v1alpha1.ChangeCaseSeverityResponse], error)
@@ -278,6 +286,20 @@ func NewModerationAdminServiceClient(httpClient connect.HTTPClient, baseURL stri
 			httpClient,
 			baseURL+ModerationAdminServiceDecideCaseProcedure,
 			connect.WithSchema(moderationAdminServiceMethods.ByName("DecideCase")),
+			connect.WithClientOptions(opts...),
+		),
+		listReports: connect.NewClient[v1alpha1.ListReportsRequest, v1alpha1.ListReportsResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceListReportsProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ListReports")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listEnforcedBuyers: connect.NewClient[v1alpha1.ListEnforcedBuyersRequest, v1alpha1.ListEnforcedBuyersResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceListEnforcedBuyersProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ListEnforcedBuyers")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		revokeHide: connect.NewClient[v1alpha1.RevokeHideRequest, v1alpha1.RevokeHideResponse](
@@ -491,6 +513,8 @@ type moderationAdminServiceClient struct {
 	listCases                   *connect.Client[v1alpha1.ListCasesRequest, v1alpha1.ListCasesResponse]
 	getCase                     *connect.Client[v1alpha1.GetCaseRequest, v1alpha1.GetCaseResponse]
 	decideCase                  *connect.Client[v1alpha1.DecideCaseRequest, v1alpha1.DecideCaseResponse]
+	listReports                 *connect.Client[v1alpha1.ListReportsRequest, v1alpha1.ListReportsResponse]
+	listEnforcedBuyers          *connect.Client[v1alpha1.ListEnforcedBuyersRequest, v1alpha1.ListEnforcedBuyersResponse]
 	revokeHide                  *connect.Client[v1alpha1.RevokeHideRequest, v1alpha1.RevokeHideResponse]
 	markReport                  *connect.Client[v1alpha1.MarkReportRequest, v1alpha1.MarkReportResponse]
 	changeCaseSeverity          *connect.Client[v1alpha1.ChangeCaseSeverityRequest, v1alpha1.ChangeCaseSeverityResponse]
@@ -538,6 +562,17 @@ func (c *moderationAdminServiceClient) GetCase(ctx context.Context, req *connect
 // DecideCase calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.DecideCase.
 func (c *moderationAdminServiceClient) DecideCase(ctx context.Context, req *connect.Request[v1alpha1.DecideCaseRequest]) (*connect.Response[v1alpha1.DecideCaseResponse], error) {
 	return c.decideCase.CallUnary(ctx, req)
+}
+
+// ListReports calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListReports.
+func (c *moderationAdminServiceClient) ListReports(ctx context.Context, req *connect.Request[v1alpha1.ListReportsRequest]) (*connect.Response[v1alpha1.ListReportsResponse], error) {
+	return c.listReports.CallUnary(ctx, req)
+}
+
+// ListEnforcedBuyers calls
+// hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListEnforcedBuyers.
+func (c *moderationAdminServiceClient) ListEnforcedBuyers(ctx context.Context, req *connect.Request[v1alpha1.ListEnforcedBuyersRequest]) (*connect.Response[v1alpha1.ListEnforcedBuyersResponse], error) {
+	return c.listEnforcedBuyers.CallUnary(ctx, req)
 }
 
 // RevokeHide calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.RevokeHide.
@@ -720,6 +755,8 @@ type ModerationAdminServiceHandler interface {
 	// GetCase 讀一個案件與它的全部檢舉、快照、認定與措施；詢問與註記走 ListCaseInquiries、ListCaseNotes。案件不存在回 NOT_FOUND。
 	GetCase(context.Context, *connect.Request[v1alpha1.GetCaseRequest]) (*connect.Response[v1alpha1.GetCaseResponse], error)
 	DecideCase(context.Context, *connect.Request[v1alpha1.DecideCaseRequest]) (*connect.Response[v1alpha1.DecideCaseResponse], error)
+	ListReports(context.Context, *connect.Request[v1alpha1.ListReportsRequest]) (*connect.Response[v1alpha1.ListReportsResponse], error)
+	ListEnforcedBuyers(context.Context, *connect.Request[v1alpha1.ListEnforcedBuyersRequest]) (*connect.Response[v1alpha1.ListEnforcedBuyersResponse], error)
 	RevokeHide(context.Context, *connect.Request[v1alpha1.RevokeHideRequest]) (*connect.Response[v1alpha1.RevokeHideResponse], error)
 	MarkReport(context.Context, *connect.Request[v1alpha1.MarkReportRequest]) (*connect.Response[v1alpha1.MarkReportResponse], error)
 	ChangeCaseSeverity(context.Context, *connect.Request[v1alpha1.ChangeCaseSeverityRequest]) (*connect.Response[v1alpha1.ChangeCaseSeverityResponse], error)
@@ -838,6 +875,20 @@ func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ..
 		ModerationAdminServiceDecideCaseProcedure,
 		svc.DecideCase,
 		connect.WithSchema(moderationAdminServiceMethods.ByName("DecideCase")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceListReportsHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceListReportsProcedure,
+		svc.ListReports,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ListReports")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceListEnforcedBuyersHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceListEnforcedBuyersProcedure,
+		svc.ListEnforcedBuyers,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ListEnforcedBuyers")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	moderationAdminServiceRevokeHideHandler := connect.NewUnaryHandler(
@@ -1051,6 +1102,10 @@ func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ..
 			moderationAdminServiceGetCaseHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceDecideCaseProcedure:
 			moderationAdminServiceDecideCaseHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceListReportsProcedure:
+			moderationAdminServiceListReportsHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceListEnforcedBuyersProcedure:
+			moderationAdminServiceListEnforcedBuyersHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceRevokeHideProcedure:
 			moderationAdminServiceRevokeHideHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceMarkReportProcedure:
@@ -1134,6 +1189,14 @@ func (UnimplementedModerationAdminServiceHandler) GetCase(context.Context, *conn
 
 func (UnimplementedModerationAdminServiceHandler) DecideCase(context.Context, *connect.Request[v1alpha1.DecideCaseRequest]) (*connect.Response[v1alpha1.DecideCaseResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.DecideCase is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ListReports(context.Context, *connect.Request[v1alpha1.ListReportsRequest]) (*connect.Response[v1alpha1.ListReportsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListReports is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ListEnforcedBuyers(context.Context, *connect.Request[v1alpha1.ListEnforcedBuyersRequest]) (*connect.Response[v1alpha1.ListEnforcedBuyersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListEnforcedBuyers is not implemented"))
 }
 
 func (UnimplementedModerationAdminServiceHandler) RevokeHide(context.Context, *connect.Request[v1alpha1.RevokeHideRequest]) (*connect.Response[v1alpha1.RevokeHideResponse], error) {

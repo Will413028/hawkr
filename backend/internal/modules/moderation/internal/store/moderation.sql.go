@@ -1012,9 +1012,13 @@ WHERE ($1::text = ''
   AND ($4::bigint = 0 OR c.subject_buyer_id = $4::bigint)
   AND (NOT $5::bool OR EXISTS (
         SELECT 1 FROM moderation.case_inquiries i WHERE i.case_id = c.id AND i.reply_received_at IS NULL AND i.withdrawn_at IS NULL))
-  AND (c.due_at, c.id) > ($6::timestamptz, $7::uuid)
+  AND (cardinality($6::text[]) = 0 OR c.severity = ANY($6::text[]))
+  AND (cardinality($7::text[]) = 0 OR EXISTS (
+        SELECT 1 FROM moderation.reports r JOIN moderation.report_submissions s ON s.report_id = r.id
+        WHERE r.case_id = c.id AND s.category = ANY($7::text[])))
+  AND (c.due_at, c.id) > ($8::timestamptz, $9::uuid)
 ORDER BY c.due_at, c.id
-LIMIT $8::int
+LIMIT $10::int
 `
 
 type ListCasesByDueParams struct {
@@ -1023,6 +1027,8 @@ type ListCasesByDueParams struct {
 	StoreID        int64
 	BuyerID        int64
 	AwaitingSeller bool
+	Severities     []string
+	Categories     []string
 	AfterAt        time.Time
 	AfterID        uuid.UUID
 	MaxRows        int32
@@ -1035,6 +1041,8 @@ func (q *Queries) ListCasesByDue(ctx context.Context, arg ListCasesByDueParams) 
 		arg.StoreID,
 		arg.BuyerID,
 		arg.AwaitingSeller,
+		arg.Severities,
+		arg.Categories,
 		arg.AfterAt,
 		arg.AfterID,
 		arg.MaxRows,
@@ -1084,9 +1092,13 @@ WHERE ($1::text = ''
   AND ($4::bigint = 0 OR c.subject_buyer_id = $4::bigint)
   AND (NOT $5::bool OR EXISTS (
         SELECT 1 FROM moderation.case_inquiries i WHERE i.case_id = c.id AND i.reply_received_at IS NULL AND i.withdrawn_at IS NULL))
-  AND (c.opened_at, c.id) < ($6::timestamptz, $7::uuid)
+  AND (cardinality($6::text[]) = 0 OR c.severity = ANY($6::text[]))
+  AND (cardinality($7::text[]) = 0 OR EXISTS (
+        SELECT 1 FROM moderation.reports r JOIN moderation.report_submissions s ON s.report_id = r.id
+        WHERE r.case_id = c.id AND s.category = ANY($7::text[])))
+  AND (c.opened_at, c.id) < ($8::timestamptz, $9::uuid)
 ORDER BY c.opened_at DESC, c.id DESC
-LIMIT $8::int
+LIMIT $10::int
 `
 
 type ListCasesByOpenedParams struct {
@@ -1095,6 +1107,8 @@ type ListCasesByOpenedParams struct {
 	StoreID        int64
 	BuyerID        int64
 	AwaitingSeller bool
+	Severities     []string
+	Categories     []string
 	AfterAt        time.Time
 	AfterID        uuid.UUID
 	MaxRows        int32
@@ -1107,6 +1121,8 @@ func (q *Queries) ListCasesByOpened(ctx context.Context, arg ListCasesByOpenedPa
 		arg.StoreID,
 		arg.BuyerID,
 		arg.AwaitingSeller,
+		arg.Severities,
+		arg.Categories,
 		arg.AfterAt,
 		arg.AfterID,
 		arg.MaxRows,
@@ -1215,6 +1231,82 @@ func (q *Queries) ListPurgeCandidates(ctx context.Context, arg ListPurgeCandidat
 	for rows.Next() {
 		var i ListPurgeCandidatesRow
 		if err := rows.Scan(&i.ID, &i.CaseID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReportEntries = `-- name: ListReportEntries :many
+SELECT r.id, r.case_id, r.created_at, r.mark, c.target_kind, c.content_id, c.subject_buyer_id, c.subject_store_id, c.decision
+FROM moderation.reports r
+JOIN moderation.cases c ON c.id = r.case_id
+WHERE ($1::text = ''
+    OR ($1::text = 'OPEN' AND c.closed_at IS NULL)
+    OR ($1::text = 'CLOSED' AND c.closed_at IS NOT NULL))
+  AND (cardinality($2::text[]) = 0 OR c.target_kind = ANY($2::text[]))
+  AND (cardinality($3::text[]) = 0 OR r.mark = ANY($3::text[]))
+  AND (cardinality($4::text[]) = 0 OR EXISTS (
+        SELECT 1 FROM moderation.report_submissions s WHERE s.report_id = r.id AND s.category = ANY($4::text[])))
+  AND (r.created_at, r.id) < ($5::timestamptz, $6::uuid)
+ORDER BY r.created_at DESC, r.id DESC
+LIMIT $7::int
+`
+
+type ListReportEntriesParams struct {
+	State       string
+	TargetKinds []string
+	Marks       []string
+	Categories  []string
+	AfterAt     time.Time
+	AfterID     uuid.UUID
+	MaxRows     int32
+}
+
+type ListReportEntriesRow struct {
+	ID             uuid.UUID
+	CaseID         uuid.UUID
+	CreatedAt      time.Time
+	Mark           *string
+	TargetKind     string
+	ContentID      *uuid.UUID
+	SubjectBuyerID *int64
+	SubjectStoreID *int64
+	Decision       *string
+}
+
+func (q *Queries) ListReportEntries(ctx context.Context, arg ListReportEntriesParams) ([]ListReportEntriesRow, error) {
+	rows, err := q.db.Query(ctx, listReportEntries,
+		arg.State,
+		arg.TargetKinds,
+		arg.Marks,
+		arg.Categories,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListReportEntriesRow{}
+	for rows.Next() {
+		var i ListReportEntriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CaseID,
+			&i.CreatedAt,
+			&i.Mark,
+			&i.TargetKind,
+			&i.ContentID,
+			&i.SubjectBuyerID,
+			&i.SubjectStoreID,
+			&i.Decision,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1983,6 +2075,41 @@ func (q *Queries) SubmissionOfCase(ctx context.Context, arg SubmissionOfCasePara
 	var i SubmissionOfCaseRow
 	err := row.Scan(&i.EvidenceOwnerKind, &i.EvidenceSnapshotID)
 	return i, err
+}
+
+const submissionSummariesOfCases = `-- name: SubmissionSummariesOfCases :many
+SELECT r.case_id, array_agg(DISTINCT s.category ORDER BY s.category)::text[] AS categories,
+       count(*) FILTER (WHERE s.seq > 0)::bigint AS supplements
+FROM moderation.report_submissions s
+JOIN moderation.reports r ON r.id = s.report_id
+WHERE r.case_id = ANY($1::uuid[])
+GROUP BY r.case_id
+`
+
+type SubmissionSummariesOfCasesRow struct {
+	CaseID      uuid.UUID
+	Categories  []string
+	Supplements int64
+}
+
+func (q *Queries) SubmissionSummariesOfCases(ctx context.Context, caseIds []uuid.UUID) ([]SubmissionSummariesOfCasesRow, error) {
+	rows, err := q.db.Query(ctx, submissionSummariesOfCases, caseIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SubmissionSummariesOfCasesRow{}
+	for rows.Next() {
+		var i SubmissionSummariesOfCasesRow
+		if err := rows.Scan(&i.CaseID, &i.Categories, &i.Supplements); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const submissionsOfReports = `-- name: SubmissionsOfReports :many

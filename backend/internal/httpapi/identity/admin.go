@@ -11,11 +11,13 @@ import (
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1/identityv1alpha1connect"
+	moderationpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -31,16 +33,27 @@ type AdminAccounts interface {
 	AdminRevealEmail(ctx context.Context, actor adminaudit.Actor, accountID int64, grounds reveal.ContactGrounds) (string, error)
 }
 
+type AccountBuyers interface {
+	CurrentBuyerID(ctx context.Context, accountID int64) (int64, error)
+	AccountRestricted(ctx context.Context, accountID int64) (bool, error)
+}
+
+type BuyerMeasureKinds interface {
+	CreatableBuyerMeasureKinds(context.Context, int64) ([]moderation.MeasureKind, error)
+}
+
 type Admin struct {
 	m        AdminAccounts
 	d        *delegation.Module
 	deletion *offboarding.Module
+	buyers   AccountBuyers
+	measures BuyerMeasureKinds
 }
 
 var _ identityv1alpha1connect.IdentityAdminServiceHandler = (*Admin)(nil)
 
-func NewAdmin(m AdminAccounts, d *delegation.Module, deletion *offboarding.Module) *Admin {
-	return &Admin{m: m, d: d, deletion: deletion}
+func NewAdmin(m AdminAccounts, d *delegation.Module, deletion *offboarding.Module, buyers AccountBuyers, measures BuyerMeasureKinds) *Admin {
+	return &Admin{m: m, d: d, deletion: deletion, buyers: buyers, measures: measures}
 }
 
 func (h *Admin) GetSession(ctx context.Context, _ *connect.Request[adminpb.GetSessionRequest]) (*connect.Response[adminpb.GetSessionResponse], error) {
@@ -89,12 +102,12 @@ func (h *Admin) ListAccounts(ctx context.Context, req *connect.Request[adminpb.L
 		TotalSize:     int32(min(page.Total, int64(^uint32(0)>>1))), //nolint:gosec // count is nonnegative and capped at MaxInt32
 	}
 	for i, a := range page.Accounts {
-		out.Accounts[i] = accountProto(a)
+		out.Accounts[i] = AccountPB(a)
 	}
 	return connect.NewResponse(out), nil
 }
 
-func accountProto(a identity.Account) *adminpb.Account {
+func AccountPB(a identity.Account) *adminpb.Account {
 	roles := make([]pb.Role, len(a.Roles))
 	for j, r := range a.Roles {
 		roles[j] = rpc.EnumToProto[pb.Role](r)
@@ -117,7 +130,26 @@ func (h *Admin) GetAccount(ctx context.Context, req *connect.Request[adminpb.Get
 	if a.Deleted {
 		return nil, apperr.ForUser(apperr.KindNotFound, text.IdentityAccountNotFound(text.IdentityAccountNotFoundArgs{Id: int(id)}))
 	}
-	return connect.NewResponse(&adminpb.GetAccountResponse{Account: accountProto(a)}), nil
+	out := &adminpb.GetAccountResponse{Account: AccountPB(a)}
+	if out.BuyerRestricted, err = h.buyers.AccountRestricted(ctx, id); err != nil {
+		return nil, err
+	}
+	buyerID, err := h.buyers.CurrentBuyerID(ctx, id)
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return connect.NewResponse(out), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out.BuyerId = rpc.FormatID(buyerID)
+	kinds, err := h.measures.CreatableBuyerMeasureKinds(ctx, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range kinds {
+		out.CreatableMeasureKinds = append(out.CreatableMeasureKinds, rpc.EnumToProto[moderationpb.MeasureKind](k))
+	}
+	return connect.NewResponse(out), nil
 }
 
 var revealEmailPaths = rpc.FieldPaths{"reason": "reason", "case_reference": "case_reference"}

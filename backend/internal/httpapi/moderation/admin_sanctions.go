@@ -28,6 +28,7 @@ type Sanctions interface {
 	ResolveMatchReview(context.Context, moderation.ResolveMatchReviewInput) (moderation.ResolveMatchReviewResult, error)
 	CurrentMeasure(ctx context.Context, measureID uuid.UUID) (moderation.Measure, error)
 	AdminMeasures(context.Context, moderation.AdminMeasureListInput) (moderation.MeasurePage, error)
+	EnforcedBuyers(context.Context, moderation.EnforcedBuyerFilter, *moderation.EnforcedBuyerCursor, int32) (moderation.EnforcedBuyerPage, error)
 	UpdateMeasure(context.Context, moderation.UpdateMeasureInput) (moderation.Measure, error)
 	EndMeasure(context.Context, moderation.EndMeasureInput) (moderation.Measure, error)
 	RevokeMeasure(context.Context, moderation.RevokeMeasureInput) (moderation.Measure, error)

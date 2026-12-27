@@ -128,7 +128,7 @@ func ToAdminMeasure(m moderation.Measure) *modpb.Measure {
 	if m.RevokedCascadeFromMeasureID != nil {
 		out.RevokedCascadeFromMeasureId = m.RevokedCascadeFromMeasureID.String()
 	}
-	if m.Kind.Restrictive() {
+	if m.Kind.Restrictive() || m.Kind == moderation.MeasureBuyerRestriction || m.Kind == moderation.MeasureAccountSuspension {
 		out.Period = &pb.MeasurePeriod{StartTime: timestamppb.New(m.StartsAt)}
 		if m.EndsAt != nil {
 			out.Period.EndTime = timestamppb.New(*m.EndsAt)

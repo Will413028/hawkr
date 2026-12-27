@@ -12,7 +12,8 @@
 package identityv1alpha1
 
 import (
-	v1alpha11 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/common/v1alpha1"
+	v1alpha12 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/common/v1alpha1"
+	v1alpha11 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	_ "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	v1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
@@ -359,10 +360,13 @@ func (x *GetAccountRequest) GetAccountId() string {
 }
 
 type GetAccountResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Account       *Account               `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                 protoimpl.MessageState  `protogen:"open.v1"`
+	Account               *Account                `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	BuyerId               string                  `protobuf:"bytes,2,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`
+	BuyerRestricted       bool                    `protobuf:"varint,3,opt,name=buyer_restricted,json=buyerRestricted,proto3" json:"buyer_restricted,omitempty"`
+	CreatableMeasureKinds []v1alpha11.MeasureKind `protobuf:"varint,4,rep,packed,name=creatable_measure_kinds,json=creatableMeasureKinds,proto3,enum=hawkr.admin.moderation.v1alpha1.MeasureKind" json:"creatable_measure_kinds,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *GetAccountResponse) Reset() {
@@ -398,6 +402,27 @@ func (*GetAccountResponse) Descriptor() ([]byte, []int) {
 func (x *GetAccountResponse) GetAccount() *Account {
 	if x != nil {
 		return x.Account
+	}
+	return nil
+}
+
+func (x *GetAccountResponse) GetBuyerId() string {
+	if x != nil {
+		return x.BuyerId
+	}
+	return ""
+}
+
+func (x *GetAccountResponse) GetBuyerRestricted() bool {
+	if x != nil {
+		return x.BuyerRestricted
+	}
+	return false
+}
+
+func (x *GetAccountResponse) GetCreatableMeasureKinds() []v1alpha11.MeasureKind {
+	if x != nil {
+		return x.CreatableMeasureKinds
 	}
 	return nil
 }
@@ -484,7 +509,7 @@ func (x *Account) GetCreateTime() *timestamppb.Timestamp {
 type RevealAccountEmailRequest struct {
 	state         protoimpl.MessageState        `protogen:"open.v1"`
 	AccountId     string                        `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	Reason        v1alpha11.ContactRevealReason `protobuf:"varint,2,opt,name=reason,proto3,enum=hawkr.admin.common.v1alpha1.ContactRevealReason" json:"reason,omitempty"`
+	Reason        v1alpha12.ContactRevealReason `protobuf:"varint,2,opt,name=reason,proto3,enum=hawkr.admin.common.v1alpha1.ContactRevealReason" json:"reason,omitempty"`
 	CaseReference string                        `protobuf:"bytes,3,opt,name=case_reference,json=caseReference,proto3" json:"case_reference,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -527,11 +552,11 @@ func (x *RevealAccountEmailRequest) GetAccountId() string {
 	return ""
 }
 
-func (x *RevealAccountEmailRequest) GetReason() v1alpha11.ContactRevealReason {
+func (x *RevealAccountEmailRequest) GetReason() v1alpha12.ContactRevealReason {
 	if x != nil {
 		return x.Reason
 	}
-	return v1alpha11.ContactRevealReason(0)
+	return v1alpha12.ContactRevealReason(0)
 }
 
 func (x *RevealAccountEmailRequest) GetCaseReference() string {
@@ -758,7 +783,7 @@ var File_hawkr_admin_identity_v1alpha1_identity_proto protoreflect.FileDescripto
 
 const file_hawkr_admin_identity_v1alpha1_identity_proto_rawDesc = "" +
 	"\n" +
-	",hawkr/admin/identity/v1alpha1/identity.proto\x12\x1dhawkr.admin.identity.v1alpha1\x1a0hawkr/admin/common/v1alpha1/contact_reveal.proto\x1a\"hawkr/common/v1alpha1/limits.proto\x1a&hawkr/identity/v1alpha1/identity.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x13\n" +
+	",hawkr/admin/identity/v1alpha1/identity.proto\x12\x1dhawkr.admin.identity.v1alpha1\x1a-hawkr/admin/moderation/v1alpha1/measure.proto\x1a0hawkr/admin/common/v1alpha1/contact_reveal.proto\x1a\"hawkr/common/v1alpha1/limits.proto\x1a&hawkr/identity/v1alpha1/identity.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x13\n" +
 	"\x11GetSessionRequest\"\x8f\x01\n" +
 	"\x12GetSessionResponse\x12:\n" +
 	"\x05admin\x18\x01 \x01(\v2$.hawkr.admin.identity.v1alpha1.AdminR\x05admin\x12=\n" +
@@ -780,9 +805,12 @@ const file_hawkr_admin_identity_v1alpha1_identity_proto_rawDesc = "" +
 	"total_size\x18\x03 \x01(\x05R\ttotalSize\"7\n" +
 	"\x11GetAccountRequest\x12\"\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tB\x03\xe0A\x02R\taccountId\"V\n" +
+	"account_id\x18\x01 \x01(\tB\x03\xe0A\x02R\taccountId\"\x91\x02\n" +
 	"\x12GetAccountResponse\x12@\n" +
-	"\aaccount\x18\x01 \x01(\v2&.hawkr.admin.identity.v1alpha1.AccountR\aaccount\"\xd8\x01\n" +
+	"\aaccount\x18\x01 \x01(\v2&.hawkr.admin.identity.v1alpha1.AccountR\aaccount\x12\x1e\n" +
+	"\bbuyer_id\x18\x02 \x01(\tB\x03\xe0A\x03R\abuyerId\x12.\n" +
+	"\x10buyer_restricted\x18\x03 \x01(\bB\x03\xe0A\x03R\x0fbuyerRestricted\x12i\n" +
+	"\x17creatable_measure_kinds\x18\x04 \x03(\x0e2,.hawkr.admin.moderation.v1alpha1.MeasureKindB\x03\xe0A\x03R\x15creatableMeasureKinds\"\xd8\x01\n" +
 	"\aAccount\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x19\n" +
 	"\x05email\x18\x02 \x01(\tB\x03\xe0A\x03R\x05email\x128\n" +
@@ -845,36 +873,38 @@ var file_hawkr_admin_identity_v1alpha1_identity_proto_goTypes = []any{
 	(*DeleteAccountRequest)(nil),                      // 12: hawkr.admin.identity.v1alpha1.DeleteAccountRequest
 	(*DeleteAccountResponse)(nil),                     // 13: hawkr.admin.identity.v1alpha1.DeleteAccountResponse
 	(v1alpha1.Role)(0),                                // 14: hawkr.identity.v1alpha1.Role
-	(*timestamppb.Timestamp)(nil),                     // 15: google.protobuf.Timestamp
-	(v1alpha11.ContactRevealReason)(0),                // 16: hawkr.admin.common.v1alpha1.ContactRevealReason
-	(v1alpha1.DeleteAccountResponse_DeletionState)(0), // 17: hawkr.identity.v1alpha1.DeleteAccountResponse.DeletionState
+	(v1alpha11.MeasureKind)(0),                        // 15: hawkr.admin.moderation.v1alpha1.MeasureKind
+	(*timestamppb.Timestamp)(nil),                     // 16: google.protobuf.Timestamp
+	(v1alpha12.ContactRevealReason)(0),                // 17: hawkr.admin.common.v1alpha1.ContactRevealReason
+	(v1alpha1.DeleteAccountResponse_DeletionState)(0), // 18: hawkr.identity.v1alpha1.DeleteAccountResponse.DeletionState
 }
 var file_hawkr_admin_identity_v1alpha1_identity_proto_depIdxs = []int32{
 	2,  // 0: hawkr.admin.identity.v1alpha1.GetSessionResponse.admin:type_name -> hawkr.admin.identity.v1alpha1.Admin
 	14, // 1: hawkr.admin.identity.v1alpha1.ListAccountsRequest.role:type_name -> hawkr.identity.v1alpha1.Role
 	7,  // 2: hawkr.admin.identity.v1alpha1.ListAccountsResponse.accounts:type_name -> hawkr.admin.identity.v1alpha1.Account
 	7,  // 3: hawkr.admin.identity.v1alpha1.GetAccountResponse.account:type_name -> hawkr.admin.identity.v1alpha1.Account
-	14, // 4: hawkr.admin.identity.v1alpha1.Account.roles:type_name -> hawkr.identity.v1alpha1.Role
-	15, // 5: hawkr.admin.identity.v1alpha1.Account.create_time:type_name -> google.protobuf.Timestamp
-	16, // 6: hawkr.admin.identity.v1alpha1.RevealAccountEmailRequest.reason:type_name -> hawkr.admin.common.v1alpha1.ContactRevealReason
-	17, // 7: hawkr.admin.identity.v1alpha1.DeleteAccountResponse.state:type_name -> hawkr.identity.v1alpha1.DeleteAccountResponse.DeletionState
-	0,  // 8: hawkr.admin.identity.v1alpha1.IdentityAdminService.GetSession:input_type -> hawkr.admin.identity.v1alpha1.GetSessionRequest
-	3,  // 9: hawkr.admin.identity.v1alpha1.IdentityAdminService.ListAccounts:input_type -> hawkr.admin.identity.v1alpha1.ListAccountsRequest
-	5,  // 10: hawkr.admin.identity.v1alpha1.IdentityAdminService.GetAccount:input_type -> hawkr.admin.identity.v1alpha1.GetAccountRequest
-	8,  // 11: hawkr.admin.identity.v1alpha1.IdentityAdminService.RevealAccountEmail:input_type -> hawkr.admin.identity.v1alpha1.RevealAccountEmailRequest
-	12, // 12: hawkr.admin.identity.v1alpha1.IdentityAdminService.DeleteAccount:input_type -> hawkr.admin.identity.v1alpha1.DeleteAccountRequest
-	10, // 13: hawkr.admin.identity.v1alpha1.IdentityAdminService.SignOut:input_type -> hawkr.admin.identity.v1alpha1.SignOutRequest
-	1,  // 14: hawkr.admin.identity.v1alpha1.IdentityAdminService.GetSession:output_type -> hawkr.admin.identity.v1alpha1.GetSessionResponse
-	4,  // 15: hawkr.admin.identity.v1alpha1.IdentityAdminService.ListAccounts:output_type -> hawkr.admin.identity.v1alpha1.ListAccountsResponse
-	6,  // 16: hawkr.admin.identity.v1alpha1.IdentityAdminService.GetAccount:output_type -> hawkr.admin.identity.v1alpha1.GetAccountResponse
-	9,  // 17: hawkr.admin.identity.v1alpha1.IdentityAdminService.RevealAccountEmail:output_type -> hawkr.admin.identity.v1alpha1.RevealAccountEmailResponse
-	13, // 18: hawkr.admin.identity.v1alpha1.IdentityAdminService.DeleteAccount:output_type -> hawkr.admin.identity.v1alpha1.DeleteAccountResponse
-	11, // 19: hawkr.admin.identity.v1alpha1.IdentityAdminService.SignOut:output_type -> hawkr.admin.identity.v1alpha1.SignOutResponse
-	14, // [14:20] is the sub-list for method output_type
-	8,  // [8:14] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	15, // 4: hawkr.admin.identity.v1alpha1.GetAccountResponse.creatable_measure_kinds:type_name -> hawkr.admin.moderation.v1alpha1.MeasureKind
+	14, // 5: hawkr.admin.identity.v1alpha1.Account.roles:type_name -> hawkr.identity.v1alpha1.Role
+	16, // 6: hawkr.admin.identity.v1alpha1.Account.create_time:type_name -> google.protobuf.Timestamp
+	17, // 7: hawkr.admin.identity.v1alpha1.RevealAccountEmailRequest.reason:type_name -> hawkr.admin.common.v1alpha1.ContactRevealReason
+	18, // 8: hawkr.admin.identity.v1alpha1.DeleteAccountResponse.state:type_name -> hawkr.identity.v1alpha1.DeleteAccountResponse.DeletionState
+	0,  // 9: hawkr.admin.identity.v1alpha1.IdentityAdminService.GetSession:input_type -> hawkr.admin.identity.v1alpha1.GetSessionRequest
+	3,  // 10: hawkr.admin.identity.v1alpha1.IdentityAdminService.ListAccounts:input_type -> hawkr.admin.identity.v1alpha1.ListAccountsRequest
+	5,  // 11: hawkr.admin.identity.v1alpha1.IdentityAdminService.GetAccount:input_type -> hawkr.admin.identity.v1alpha1.GetAccountRequest
+	8,  // 12: hawkr.admin.identity.v1alpha1.IdentityAdminService.RevealAccountEmail:input_type -> hawkr.admin.identity.v1alpha1.RevealAccountEmailRequest
+	12, // 13: hawkr.admin.identity.v1alpha1.IdentityAdminService.DeleteAccount:input_type -> hawkr.admin.identity.v1alpha1.DeleteAccountRequest
+	10, // 14: hawkr.admin.identity.v1alpha1.IdentityAdminService.SignOut:input_type -> hawkr.admin.identity.v1alpha1.SignOutRequest
+	1,  // 15: hawkr.admin.identity.v1alpha1.IdentityAdminService.GetSession:output_type -> hawkr.admin.identity.v1alpha1.GetSessionResponse
+	4,  // 16: hawkr.admin.identity.v1alpha1.IdentityAdminService.ListAccounts:output_type -> hawkr.admin.identity.v1alpha1.ListAccountsResponse
+	6,  // 17: hawkr.admin.identity.v1alpha1.IdentityAdminService.GetAccount:output_type -> hawkr.admin.identity.v1alpha1.GetAccountResponse
+	9,  // 18: hawkr.admin.identity.v1alpha1.IdentityAdminService.RevealAccountEmail:output_type -> hawkr.admin.identity.v1alpha1.RevealAccountEmailResponse
+	13, // 19: hawkr.admin.identity.v1alpha1.IdentityAdminService.DeleteAccount:output_type -> hawkr.admin.identity.v1alpha1.DeleteAccountResponse
+	11, // 20: hawkr.admin.identity.v1alpha1.IdentityAdminService.SignOut:output_type -> hawkr.admin.identity.v1alpha1.SignOutResponse
+	15, // [15:21] is the sub-list for method output_type
+	9,  // [9:15] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_admin_identity_v1alpha1_identity_proto_init() }

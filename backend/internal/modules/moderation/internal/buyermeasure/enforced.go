@@ -1,0 +1,126 @@
+package buyermeasure
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"slices"
+	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
+)
+
+type EnforcedCursor struct{ BuyerID int64 }
+
+func (c EnforcedCursor) Valid() bool { return c.BuyerID > 0 }
+
+type EnforcedMeasure struct {
+	ID       uuid.UUID
+	Kind     Kind
+	StartsAt time.Time
+	EndsAt   *time.Time
+}
+
+type EnforcedBuyer struct {
+	BuyerID   int64
+	AccountID int64
+	Measures  []EnforcedMeasure
+}
+
+type EnforcedPage struct {
+	Items []EnforcedBuyer
+	Total int64
+	Next  *EnforcedCursor
+}
+
+type EnforcedFilter struct{ Kinds []Kind }
+
+func (s *Service) EnforcedBuyers(ctx context.Context, f EnforcedFilter, after *EnforcedCursor, size int32) (EnforcedPage, error) {
+	kinds := f.Kinds
+	if len(kinds) == 0 {
+		kinds = []Kind{Restriction, Suspension}
+	}
+	params := make([]string, len(kinds))
+	for i, k := range kinds {
+		if !k.HasPeriod() {
+			return EnforcedPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "only restrictions and account suspensions are listed").On("Kinds")
+		}
+		params[i] = string(k)
+	}
+	slices.Sort(params)
+	size, err := pagination.PageSize(size, enforcedDefaultPageSize, enforcedMaxPageSize)
+	if err != nil {
+		return EnforcedPage{}, err
+	}
+	before := int64(math.MaxInt64)
+	if after != nil {
+		before = after.BuyerID
+	}
+	var out EnforcedPage
+	err = s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		now := s.now()
+		rows, err := q.ListEnforcedBuyers(ctx, store.ListEnforcedBuyersParams{Kinds: params, Now: now, BeforeBuyerID: before, MaxRows: size + 1})
+		if err != nil {
+			return fmt.Errorf("moderation：列出受限與停權中的買家：%w", err)
+		}
+		if out.Total, err = q.CountEnforcedBuyers(ctx, store.CountEnforcedBuyersParams{Kinds: params, Now: now}); err != nil {
+			return fmt.Errorf("moderation：計算受限與停權中的買家：%w", err)
+		}
+		more := len(rows) > int(size)
+		if more {
+			rows = rows[:size]
+		}
+		out.Items = make([]EnforcedBuyer, len(rows))
+		ids := make([]int64, len(rows))
+		at := make(map[int64]int, len(rows))
+		for i, r := range rows {
+			out.Items[i] = EnforcedBuyer{BuyerID: r.BuyerID, AccountID: r.AccountID}
+			ids[i], at[r.BuyerID] = r.BuyerID, i
+		}
+		measures, err := q.ActiveMeasuresOfBuyers(ctx, store.ActiveMeasuresOfBuyersParams{BuyerIds: ids, Now: now})
+		if err != nil {
+			return fmt.Errorf("moderation：讀取買家生效中的措施：%w", err)
+		}
+		for _, m := range measures {
+			i := at[m.BuyerID]
+			out.Items[i].Measures = append(out.Items[i].Measures, EnforcedMeasure{ID: m.ID, Kind: Kind(m.Kind), StartsAt: m.StartsAt, EndsAt: m.EndsAt})
+		}
+		if more {
+			out.Next = &EnforcedCursor{BuyerID: rows[len(rows)-1].BuyerID}
+		}
+		return nil
+	})
+	return out, err
+}
+
+const (
+	enforcedDefaultPageSize = 20
+	enforcedMaxPageSize     = 100
+)
+
+func (s *Service) CreatableKinds(ctx context.Context, buyerID int64) ([]Kind, error) {
+	accountID, err := s.d.Buyers.AccountIDByBuyerID(ctx, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	account, err := s.d.Accounts.Account(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	kinds := []Kind{Warning}
+	if account.Deleted {
+		return kinds, nil
+	}
+	kinds = append(kinds, Restriction)
+	switch _, err := s.d.Stores.CurrentStore(ctx, accountID); {
+	case apperr.KindOf(err) == apperr.KindNotFound:
+		kinds = append(kinds, Suspension)
+	case err != nil:
+		return nil, err
+	}
+	return kinds, nil
+}

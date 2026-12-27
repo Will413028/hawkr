@@ -223,7 +223,7 @@ func TestListMeasuresMapsFiltersAndBindsThePageToken(t *testing.T) {
 	}
 	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListMeasuresProcedure, "", "", pb.MeasureState_MEASURE_STATE_UNSPECIFIED.String(),
 		pb.MeasureBasis_MEASURE_BASIS_UNSPECIFIED.String(), pb.MeasureRequestState_MEASURE_REQUEST_STATE_UNSPECIFIED.String(),
-		pb.MeasureRequestKind_MEASURE_REQUEST_KIND_UNSPECIFIED.String(), "false", "")
+		pb.MeasureRequestKind_MEASURE_REQUEST_KIND_UNSPECIFIED.String(), "false", "", "")
 	token := rpc.TokenFor(scope, &moderation.MeasureCursor{SortAt: governanceNow, ID: uuid.NewV7()})
 	if _, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token})); err != nil || m.measureList.After == nil {
 		t.Fatalf("after=%+v err=%v", m.measureList.After, err)
@@ -738,7 +738,7 @@ func TestListViolationsForwardsItsFilters(t *testing.T) {
 }
 
 func TestNewAdminRejectsMissingDeps(t *testing.T) {
-	full := AdminDeps{Module: &moderation.Module{}, ContentOwners: &social.Module{}, Links: &httpseller.OwnerContents{}}
+	full := AdminDeps{Module: &moderation.Module{}, ContentOwners: &social.Module{}, Links: &httpseller.OwnerContents{}, Accounts: &identity.Module{}}
 	for name, mutate := range map[string]func(*AdminDeps){
 		"Module":        func(d *AdminDeps) { d.Module = nil },
 		"ContentOwners": func(d *AdminDeps) { d.ContentOwners = nil },

@@ -278,6 +278,10 @@ WHERE (sqlc.arg(state)::text = ''
   AND (sqlc.arg(buyer_id)::bigint = 0 OR c.subject_buyer_id = sqlc.arg(buyer_id)::bigint)
   AND (NOT sqlc.arg(awaiting_seller)::bool OR EXISTS (
         SELECT 1 FROM moderation.case_inquiries i WHERE i.case_id = c.id AND i.reply_received_at IS NULL AND i.withdrawn_at IS NULL))
+  AND (cardinality(sqlc.arg(severities)::text[]) = 0 OR c.severity = ANY(sqlc.arg(severities)::text[]))
+  AND (cardinality(sqlc.arg(categories)::text[]) = 0 OR EXISTS (
+        SELECT 1 FROM moderation.reports r JOIN moderation.report_submissions s ON s.report_id = r.id
+        WHERE r.case_id = c.id AND s.category = ANY(sqlc.arg(categories)::text[])))
   AND (c.opened_at, c.id) < (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::uuid)
 ORDER BY c.opened_at DESC, c.id DESC
 LIMIT sqlc.arg(max_rows)::int;
@@ -293,6 +297,10 @@ WHERE (sqlc.arg(state)::text = ''
   AND (sqlc.arg(buyer_id)::bigint = 0 OR c.subject_buyer_id = sqlc.arg(buyer_id)::bigint)
   AND (NOT sqlc.arg(awaiting_seller)::bool OR EXISTS (
         SELECT 1 FROM moderation.case_inquiries i WHERE i.case_id = c.id AND i.reply_received_at IS NULL AND i.withdrawn_at IS NULL))
+  AND (cardinality(sqlc.arg(severities)::text[]) = 0 OR c.severity = ANY(sqlc.arg(severities)::text[]))
+  AND (cardinality(sqlc.arg(categories)::text[]) = 0 OR EXISTS (
+        SELECT 1 FROM moderation.reports r JOIN moderation.report_submissions s ON s.report_id = r.id
+        WHERE r.case_id = c.id AND s.category = ANY(sqlc.arg(categories)::text[])))
   AND (c.due_at, c.id) > (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::uuid)
 ORDER BY c.due_at, c.id
 LIMIT sqlc.arg(max_rows)::int;
@@ -385,3 +393,26 @@ WHERE r.id = sqlc.arg(id) AND r.reporter_buyer_id = sqlc.arg(reporter_buyer_id);
 
 -- name: AttachmentCountsOfReport :many
 SELECT submission_seq, count(*)::int AS files FROM moderation.submission_evidence WHERE report_id = sqlc.arg(report_id) GROUP BY submission_seq;
+
+-- name: SubmissionSummariesOfCases :many
+SELECT r.case_id, array_agg(DISTINCT s.category ORDER BY s.category)::text[] AS categories,
+       count(*) FILTER (WHERE s.seq > 0)::bigint AS supplements
+FROM moderation.report_submissions s
+JOIN moderation.reports r ON r.id = s.report_id
+WHERE r.case_id = ANY(sqlc.arg(case_ids)::uuid[])
+GROUP BY r.case_id;
+
+-- name: ListReportEntries :many
+SELECT r.id, r.case_id, r.created_at, r.mark, c.target_kind, c.content_id, c.subject_buyer_id, c.subject_store_id, c.decision
+FROM moderation.reports r
+JOIN moderation.cases c ON c.id = r.case_id
+WHERE (sqlc.arg(state)::text = ''
+    OR (sqlc.arg(state)::text = 'OPEN' AND c.closed_at IS NULL)
+    OR (sqlc.arg(state)::text = 'CLOSED' AND c.closed_at IS NOT NULL))
+  AND (cardinality(sqlc.arg(target_kinds)::text[]) = 0 OR c.target_kind = ANY(sqlc.arg(target_kinds)::text[]))
+  AND (cardinality(sqlc.arg(marks)::text[]) = 0 OR r.mark = ANY(sqlc.arg(marks)::text[]))
+  AND (cardinality(sqlc.arg(categories)::text[]) = 0 OR EXISTS (
+        SELECT 1 FROM moderation.report_submissions s WHERE s.report_id = r.id AND s.category = ANY(sqlc.arg(categories)::text[])))
+  AND (r.created_at, r.id) < (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::uuid)
+ORDER BY r.created_at DESC, r.id DESC
+LIMIT sqlc.arg(max_rows)::int;

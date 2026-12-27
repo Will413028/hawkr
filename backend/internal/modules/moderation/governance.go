@@ -119,6 +119,8 @@ const (
 	MeasureSuspension                = sanction.MeasureSuspension
 	MeasureTermination               = sanction.MeasureTermination
 	MeasureContentTakedown           = sanction.MeasureContentTakedown
+	MeasureBuyerRestriction          = sanction.MeasureBuyerRestriction
+	MeasureAccountSuspension         = sanction.MeasureAccountSuspension
 	MeasureDerivationLinkedAccount   = sanction.MeasureDerivationLinkedAccount
 	MeasureDerivationContentMatch    = sanction.MeasureDerivationContentMatch
 	AutomatedDecisionFully           = sanction.AutomatedDecisionFully

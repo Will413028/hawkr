@@ -125,6 +125,44 @@ func (q *Queries) InsertEvidenceSnapshot(ctx context.Context, arg InsertEvidence
 	return result.RowsAffected(), nil
 }
 
+const listEvidenceSnapshotsByIDs = `-- name: ListEvidenceSnapshotsByIDs :many
+SELECT id, capture_id, content_kind, content_id, product_id, store_id, captured_at, content_version, content, content_sha256, created_at
+FROM catalog.evidence_snapshots WHERE id = ANY($1::uuid[])
+ORDER BY id
+`
+
+func (q *Queries) ListEvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]CatalogEvidenceSnapshot, error) {
+	rows, err := q.db.Query(ctx, listEvidenceSnapshotsByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CatalogEvidenceSnapshot{}
+	for rows.Next() {
+		var i CatalogEvidenceSnapshot
+		if err := rows.Scan(
+			&i.ID,
+			&i.CaptureID,
+			&i.ContentKind,
+			&i.ContentID,
+			&i.ProductID,
+			&i.StoreID,
+			&i.CapturedAt,
+			&i.ContentVersion,
+			&i.Content,
+			&i.ContentSha256,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockEvidenceSnapshotByHash = `-- name: LockEvidenceSnapshotByHash :one
 SELECT id, capture_id, content_kind, content_id, product_id, store_id, captured_at, content_version, content
 FROM catalog.evidence_snapshots

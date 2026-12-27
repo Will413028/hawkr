@@ -106,6 +106,8 @@ var declarations = map[string]declaration{
 
 	moderationv1alpha1connect.ModerationAdminServiceListCasesProcedure:              requires(adminperm.ModerationCasesList, auditReadOnly),
 	moderationv1alpha1connect.ModerationAdminServiceGetCaseProcedure:                requires(adminperm.ModerationCasesGet, auditReadOnly),
+	moderationv1alpha1connect.ModerationAdminServiceListReportsProcedure:            requires(adminperm.ModerationReportsList, auditReadOnly),
+	moderationv1alpha1connect.ModerationAdminServiceListEnforcedBuyersProcedure:     requires(adminperm.ModerationEnforcedBuyersList, auditReadOnly),
 	moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure:             requires(adminperm.ModerationCasesDecide, auditAudited),
 	moderationv1alpha1connect.ModerationAdminServiceRevokeHideProcedure:             requires(adminperm.ModerationCasesReverse, auditAudited),
 	moderationv1alpha1connect.ModerationAdminServiceMarkReportProcedure:             requires(adminperm.ModerationReportsMark, auditAudited),

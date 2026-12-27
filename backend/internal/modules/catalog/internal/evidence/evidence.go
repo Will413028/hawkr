@@ -549,6 +549,25 @@ func (s *Service) OnAuthorityOrderRevoked(ctx context.Context, orderID uuid.UUID
 	})
 }
 
+func (s *Service) ByIDs(ctx context.Context, ids []uuid.UUID) ([]Snapshot, error) {
+	if len(ids) == 0 {
+		return []Snapshot{}, nil
+	}
+	rows, err := s.q(ctx).ListEvidenceSnapshotsByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Snapshot, len(rows))
+	for i, row := range rows {
+		var content SnapshotContent
+		if err := json.Unmarshal(row.Content, &content); err != nil {
+			return nil, fmt.Errorf("catalog: decode evidence snapshot: %w", err)
+		}
+		out[i] = Snapshot{ID: row.ID, ProductID: row.ProductID, StoreID: row.StoreID, CapturedAt: row.CapturedAt, ContentVersion: row.ContentVersion, Content: content}
+	}
+	return out, nil
+}
+
 func (s *Service) Get(ctx context.Context, id uuid.UUID) (Snapshot, error) {
 	if id == uuid.Nil() {
 		return Snapshot{}, ErrNotFound

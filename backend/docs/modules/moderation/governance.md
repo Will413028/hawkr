@@ -15,7 +15,7 @@
 | 方法 | 行為 |
 |---|---|
 | `CreateMeasure` | 建立措施（violation 依據：新建或引用既有認定；risk 依據：風險類型；`request_id` 冪等；第一則內部註記必填；可帶 `case_id` 連到進行中的案件（要有認定依據）、`source_authority_order_id` 連到來函） |
-| `GetMeasure`、`ListMeasures` | 篩選：`account_id`、`store_id`、`kind`、`basis`、`state`、`request_state`、`request_kind`、`review_due`、`source_authority_order_id`；`request_state=PENDING` 是申訴與補正合一的收件匣 |
+| `GetMeasure`、`ListMeasures` | 店家與買家措施都列（`review_due` 只有店家；買家措施的 `store_id` 是空字串）；篩選：`account_id`、`store_id`、`buyer_id`、`kind`、`basis`、`state`、`request_state`、`request_kind`、`review_due`、`source_authority_order_id`；`request_state=PENDING` 是申訴與補正合一的收件匣 |
 | `UpdateMeasure` | `update_mask` 只能列 statement、end_time；etag（`measures.version`）必填；提出申訴後只能縮短 end_time |
 | `EndMeasure` | 結束生效中的 RISK 措施 |
 | `RevokeMeasure` | 撤銷（`revoke_findings` 連帶撤銷，只在 `can_revoke_findings` 時可設）；店家措施的申訴待裁定時回 `failed_precondition`（買家措施見 `../moderation.md` §3.2） |

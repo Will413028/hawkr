@@ -30,6 +30,10 @@ const (
 	MeasureTermination MeasureKind = "TERMINATION"
 
 	MeasureContentTakedown MeasureKind = "CONTENT_TAKEDOWN"
+
+	MeasureBuyerRestriction MeasureKind = "BUYER_RESTRICTION"
+
+	MeasureAccountSuspension MeasureKind = "ACCOUNT_SUSPENSION"
 )
 
 func MeasureKindValues() []MeasureKind {
@@ -37,7 +41,7 @@ func MeasureKindValues() []MeasureKind {
 }
 
 func StoredMeasureKindValues() []MeasureKind {
-	return append(MeasureKindValues(), "BUYER_RESTRICTION", "ACCOUNT_SUSPENSION")
+	return append(MeasureKindValues(), MeasureBuyerRestriction, MeasureAccountSuspension)
 }
 
 func (k MeasureKind) Restrictive() bool { return k == MeasureSuspension || k == MeasureTermination }
@@ -196,6 +200,11 @@ func StateOf(status MeasureStatus, kind MeasureKind, startsAt time.Time, endsAt 
 	switch {
 	case kind == MeasureWarning || kind == MeasureContentTakedown:
 		return StateIssued
+	case kind == MeasureBuyerRestriction || kind == MeasureAccountSuspension:
+		if endsAt != nil && !endsAt.After(now) {
+			return StateEnded
+		}
+		return StateActive
 	case !kind.Restrictive():
 		panic("seller/model：StateOf 遇到不認得的措施種類 " + string(kind))
 	case endsAt != nil && !endsAt.After(now):
@@ -1181,6 +1190,7 @@ func (c MeasureCursor) Valid() bool { return c.ID != uuid.Nil() && !c.SortAt.IsZ
 
 type AdminMeasureListInput struct {
 	StoreID, AccountID int64
+	BuyerID            int64
 	State              *MeasureState
 	Basis              *seller.MeasureBasis
 	RequestState       *RequestState

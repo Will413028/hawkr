@@ -136,6 +136,53 @@ func (q *Queries) ActiveMeasureEvidenceRefsByStore(ctx context.Context, storeIds
 	return items, nil
 }
 
+const activeMeasuresOfBuyers = `-- name: ActiveMeasuresOfBuyers :many
+SELECT m.id, m.buyer_id::bigint AS buyer_id, m.kind, m.starts_at, m.ends_at
+FROM moderation.measures m
+WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND m.buyer_id = ANY($1::bigint[])
+  AND m.starts_at <= $2::timestamptz AND (m.ends_at IS NULL OR m.ends_at > $2::timestamptz)
+ORDER BY m.buyer_id, m.starts_at, m.id
+`
+
+type ActiveMeasuresOfBuyersParams struct {
+	BuyerIds []int64
+	Now      time.Time
+}
+
+type ActiveMeasuresOfBuyersRow struct {
+	ID       uuid.UUID
+	BuyerID  int64
+	Kind     string
+	StartsAt time.Time
+	EndsAt   *time.Time
+}
+
+func (q *Queries) ActiveMeasuresOfBuyers(ctx context.Context, arg ActiveMeasuresOfBuyersParams) ([]ActiveMeasuresOfBuyersRow, error) {
+	rows, err := q.db.Query(ctx, activeMeasuresOfBuyers, arg.BuyerIds, arg.Now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ActiveMeasuresOfBuyersRow{}
+	for rows.Next() {
+		var i ActiveMeasuresOfBuyersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.BuyerID,
+			&i.Kind,
+			&i.StartsAt,
+			&i.EndsAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const activeTakedownOfContent = `-- name: ActiveTakedownOfContent :one
 SELECT measure_id
 FROM moderation.measure_contents
@@ -179,37 +226,42 @@ func (q *Queries) ActiveTakedownOfContents(ctx context.Context, arg ActiveTakedo
 const adminMeasures = `-- name: AdminMeasures :many
 SELECT m.id, m.account_id, m.store_id, m.buyer_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id, m.cancel_unshipped_orders, m.end_notified_at
 FROM moderation.measures m
-WHERE m.store_id IS NOT NULL
-  AND ($1::bigint IS NULL OR m.store_id = $1)
+WHERE ($1::bigint IS NULL OR m.store_id = $1)
   AND ($2::bigint IS NULL OR m.account_id = $2)
-  AND ($3::uuid IS NULL OR m.source_authority_order_id = $3::uuid OR EXISTS (
+  AND ($3::bigint IS NULL OR m.buyer_id = $3)
+  AND ($4::uuid IS NULL OR m.source_authority_order_id = $4::uuid OR EXISTS (
     SELECT 1 FROM moderation.measure_findings mf
     JOIN moderation.finding_authority_orders fa ON fa.violation_id = mf.violation_id
-    WHERE mf.measure_id = m.id AND fa.order_id = $3::uuid))
-  AND ($4::text IS NULL OR m.basis = $4)
-  AND ($5::text IS NULL AND $6::text IS NULL OR EXISTS (
+    WHERE mf.measure_id = m.id AND fa.order_id = $4::uuid))
+  AND ($5::text IS NULL OR m.basis = $5)
+  AND ($6::text IS NULL AND $7::text IS NULL OR EXISTS (
     SELECT 1 FROM moderation.measure_requests r
     WHERE r.measure_id = m.id
-      AND ($6::text IS NULL OR r.kind = $6::text)
-      AND ($5::text IS NULL OR $5::text =
-        CASE WHEN r.state = 'PENDING' AND r.kind = 'REMEDIATION' AND m.id <> ALL($7::uuid[]) THEN 'CLOSED' ELSE r.state END)))
-  AND ($8::text IS NULL
-    OR ($8::text = 'ISSUED' AND m.status = 'ENFORCED' AND m.kind IN ('WARNING', 'CONTENT_TAKEDOWN'))
-    OR ($8::text = 'REVOKED' AND m.status = 'REVOKED')
-    OR ($8::text = 'ACTIVE' AND m.id = ANY($7::uuid[]))
-    OR ($8::text = 'SCHEDULED' AND m.id = ANY($9::uuid[]))
-    OR ($8::text = 'ENDED' AND m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.id <> ALL($7::uuid[]) AND m.id <> ALL($9::uuid[])))
+      AND ($7::text IS NULL OR r.kind = $7::text)
+      AND ($6::text IS NULL OR $6::text =
+        CASE WHEN r.state = 'PENDING' AND r.kind = 'REMEDIATION' AND m.id <> ALL($8::uuid[]) THEN 'CLOSED' ELSE r.state END)))
+  AND ($9::text IS NULL
+    OR ($9::text = 'ISSUED' AND m.status = 'ENFORCED' AND m.kind IN ('WARNING', 'CONTENT_TAKEDOWN'))
+    OR ($9::text = 'REVOKED' AND m.status = 'REVOKED')
+    OR ($9::text = 'ACTIVE' AND m.id = ANY($8::uuid[]))
+    OR ($9::text = 'SCHEDULED' AND m.id = ANY($10::uuid[]))
+    OR ($9::text = 'ACTIVE' AND m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION')
+      AND (m.ends_at IS NULL OR m.ends_at > $11::timestamptz))
+    OR ($9::text = 'ENDED' AND m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION')
+      AND m.ends_at <= $11::timestamptz)
+    OR ($9::text = 'ENDED' AND m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.id <> ALL($8::uuid[]) AND m.id <> ALL($10::uuid[])))
   AND (
-    $10::timestamptz IS NULL OR
-    (m.created_at, m.id) < ($10::timestamptz, $11::uuid)
+    $12::timestamptz IS NULL OR
+    (m.created_at, m.id) < ($12::timestamptz, $13::uuid)
   )
 ORDER BY m.created_at DESC, m.id DESC
-LIMIT $12
+LIMIT $14
 `
 
 type AdminMeasuresParams struct {
 	StoreID                *int64
 	AccountID              *int64
+	BuyerID                *int64
 	SourceAuthorityOrderID *uuid.UUID
 	Basis                  *string
 	RequestState           *string
@@ -217,6 +269,7 @@ type AdminMeasuresParams struct {
 	ActiveIds              []uuid.UUID
 	State                  *string
 	ScheduledIds           []uuid.UUID
+	Now                    time.Time
 	AfterAt                *time.Time
 	AfterID                *uuid.UUID
 	PageSize               int32
@@ -226,6 +279,7 @@ func (q *Queries) AdminMeasures(ctx context.Context, arg AdminMeasuresParams) ([
 	rows, err := q.db.Query(ctx, adminMeasures,
 		arg.StoreID,
 		arg.AccountID,
+		arg.BuyerID,
 		arg.SourceAuthorityOrderID,
 		arg.Basis,
 		arg.RequestState,
@@ -233,6 +287,7 @@ func (q *Queries) AdminMeasures(ctx context.Context, arg AdminMeasuresParams) ([
 		arg.ActiveIds,
 		arg.State,
 		arg.ScheduledIds,
+		arg.Now,
 		arg.AfterAt,
 		arg.AfterID,
 		arg.PageSize,
@@ -295,38 +350,44 @@ SELECT m.id, m.account_id, m.store_id, m.buyer_id, m.kind, m.basis, m.risk_groun
 FROM moderation.measures m
 JOIN moderation.measure_requests q ON q.measure_id = m.id AND q.state = 'PENDING'
   AND (q.kind = 'APPEAL' OR m.id = ANY($1::uuid[]))
-WHERE m.store_id IS NOT NULL
-  AND ($2::bigint IS NULL OR m.store_id = $2)
+WHERE ($2::bigint IS NULL OR m.store_id = $2)
   AND ($3::bigint IS NULL OR m.account_id = $3)
-  AND ($4::uuid IS NULL OR m.source_authority_order_id = $4::uuid OR EXISTS (
+  AND ($4::bigint IS NULL OR m.buyer_id = $4)
+  AND ($5::uuid IS NULL OR m.source_authority_order_id = $5::uuid OR EXISTS (
     SELECT 1 FROM moderation.measure_findings mf
     JOIN moderation.finding_authority_orders fa ON fa.violation_id = mf.violation_id
-    WHERE mf.measure_id = m.id AND fa.order_id = $4::uuid))
-  AND ($5::text IS NULL OR m.basis = $5)
-  AND ($6::text IS NULL OR q.kind = $6::text)
-  AND ($7::text IS NULL
-    OR ($7::text = 'ISSUED' AND m.status = 'ENFORCED' AND m.kind IN ('WARNING', 'CONTENT_TAKEDOWN'))
-    OR ($7::text = 'REVOKED' AND m.status = 'REVOKED')
-    OR ($7::text = 'ACTIVE' AND m.id = ANY($1::uuid[]))
-    OR ($7::text = 'SCHEDULED' AND m.id = ANY($8::uuid[]))
-    OR ($7::text = 'ENDED' AND m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.id <> ALL($1::uuid[]) AND m.id <> ALL($8::uuid[])))
+    WHERE mf.measure_id = m.id AND fa.order_id = $5::uuid))
+  AND ($6::text IS NULL OR m.basis = $6)
+  AND ($7::text IS NULL OR q.kind = $7::text)
+  AND ($8::text IS NULL
+    OR ($8::text = 'ISSUED' AND m.status = 'ENFORCED' AND m.kind IN ('WARNING', 'CONTENT_TAKEDOWN'))
+    OR ($8::text = 'REVOKED' AND m.status = 'REVOKED')
+    OR ($8::text = 'ACTIVE' AND m.id = ANY($1::uuid[]))
+    OR ($8::text = 'SCHEDULED' AND m.id = ANY($9::uuid[]))
+    OR ($8::text = 'ACTIVE' AND m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION')
+      AND (m.ends_at IS NULL OR m.ends_at > $10::timestamptz))
+    OR ($8::text = 'ENDED' AND m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION')
+      AND m.ends_at <= $10::timestamptz)
+    OR ($8::text = 'ENDED' AND m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.id <> ALL($1::uuid[]) AND m.id <> ALL($9::uuid[])))
   AND (
-    $9::timestamptz IS NULL OR
-    (q.submitted_at, m.id) > ($9::timestamptz, $10::uuid)
+    $11::timestamptz IS NULL OR
+    (q.submitted_at, m.id) > ($11::timestamptz, $12::uuid)
   )
 ORDER BY q.submitted_at, m.id
-LIMIT $11
+LIMIT $13
 `
 
 type AdminMeasuresPendingRequestsParams struct {
 	ActiveIds              []uuid.UUID
 	StoreID                *int64
 	AccountID              *int64
+	BuyerID                *int64
 	SourceAuthorityOrderID *uuid.UUID
 	Basis                  *string
 	RequestKind            *string
 	State                  *string
 	ScheduledIds           []uuid.UUID
+	Now                    time.Time
 	AfterAt                *time.Time
 	AfterID                *uuid.UUID
 	PageSize               int32
@@ -342,11 +403,13 @@ func (q *Queries) AdminMeasuresPendingRequests(ctx context.Context, arg AdminMea
 		arg.ActiveIds,
 		arg.StoreID,
 		arg.AccountID,
+		arg.BuyerID,
 		arg.SourceAuthorityOrderID,
 		arg.Basis,
 		arg.RequestKind,
 		arg.State,
 		arg.ScheduledIds,
+		arg.Now,
 		arg.AfterAt,
 		arg.AfterID,
 		arg.PageSize,
@@ -412,35 +475,37 @@ WHERE m.store_id IS NOT NULL
   AND m.id IN (SELECT r.measure_id FROM moderation.review_measure_review($1::timestamptz) r)
   AND ($2::bigint IS NULL OR m.store_id = $2)
   AND ($3::bigint IS NULL OR m.account_id = $3)
-  AND ($4::uuid IS NULL OR m.source_authority_order_id = $4::uuid OR EXISTS (
+  AND ($4::bigint IS NULL OR m.buyer_id = $4)
+  AND ($5::uuid IS NULL OR m.source_authority_order_id = $5::uuid OR EXISTS (
     SELECT 1 FROM moderation.measure_findings mf
     JOIN moderation.finding_authority_orders fa ON fa.violation_id = mf.violation_id
-    WHERE mf.measure_id = m.id AND fa.order_id = $4::uuid))
-  AND ($5::text IS NULL OR m.basis = $5)
-  AND ($6::text IS NULL AND $7::text IS NULL OR EXISTS (
+    WHERE mf.measure_id = m.id AND fa.order_id = $5::uuid))
+  AND ($6::text IS NULL OR m.basis = $6)
+  AND ($7::text IS NULL AND $8::text IS NULL OR EXISTS (
     SELECT 1 FROM moderation.measure_requests r
     WHERE r.measure_id = m.id
-      AND ($7::text IS NULL OR r.kind = $7::text)
-      AND ($6::text IS NULL OR $6::text =
-        CASE WHEN r.state = 'PENDING' AND r.kind = 'REMEDIATION' AND m.id <> ALL($8::uuid[]) THEN 'CLOSED' ELSE r.state END)))
-  AND ($9::text IS NULL
-    OR ($9::text = 'ISSUED' AND m.status = 'ENFORCED' AND m.kind IN ('WARNING', 'CONTENT_TAKEDOWN'))
-    OR ($9::text = 'REVOKED' AND m.status = 'REVOKED')
-    OR ($9::text = 'ACTIVE' AND m.id = ANY($8::uuid[]))
-    OR ($9::text = 'SCHEDULED' AND m.id = ANY($10::uuid[]))
-    OR ($9::text = 'ENDED' AND m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.id <> ALL($8::uuid[]) AND m.id <> ALL($10::uuid[])))
+      AND ($8::text IS NULL OR r.kind = $8::text)
+      AND ($7::text IS NULL OR $7::text =
+        CASE WHEN r.state = 'PENDING' AND r.kind = 'REMEDIATION' AND m.id <> ALL($9::uuid[]) THEN 'CLOSED' ELSE r.state END)))
+  AND ($10::text IS NULL
+    OR ($10::text = 'ISSUED' AND m.status = 'ENFORCED' AND m.kind IN ('WARNING', 'CONTENT_TAKEDOWN'))
+    OR ($10::text = 'REVOKED' AND m.status = 'REVOKED')
+    OR ($10::text = 'ACTIVE' AND m.id = ANY($9::uuid[]))
+    OR ($10::text = 'SCHEDULED' AND m.id = ANY($11::uuid[]))
+    OR ($10::text = 'ENDED' AND m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.id <> ALL($9::uuid[]) AND m.id <> ALL($11::uuid[])))
   AND (
-    $11::timestamptz IS NULL OR
-    (m.review_by, m.id) > ($11::timestamptz, $12::uuid)
+    $12::timestamptz IS NULL OR
+    (m.review_by, m.id) > ($12::timestamptz, $13::uuid)
   )
 ORDER BY m.review_by, m.id
-LIMIT $13
+LIMIT $14
 `
 
 type AdminMeasuresReviewDueParams struct {
 	Now                    time.Time
 	StoreID                *int64
 	AccountID              *int64
+	BuyerID                *int64
 	SourceAuthorityOrderID *uuid.UUID
 	Basis                  *string
 	RequestState           *string
@@ -463,6 +528,7 @@ func (q *Queries) AdminMeasuresReviewDue(ctx context.Context, arg AdminMeasuresR
 		arg.Now,
 		arg.StoreID,
 		arg.AccountID,
+		arg.BuyerID,
 		arg.SourceAuthorityOrderID,
 		arg.Basis,
 		arg.RequestState,
@@ -1326,6 +1392,25 @@ func (q *Queries) CloseRequestsAsEnded(ctx context.Context, arg CloseRequestsAsE
 		return nil, err
 	}
 	return items, nil
+}
+
+const countEnforcedBuyers = `-- name: CountEnforcedBuyers :one
+SELECT count(DISTINCT m.buyer_id)::bigint
+FROM moderation.measures m
+WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND m.kind = ANY($1::text[])
+  AND m.starts_at <= $2::timestamptz AND (m.ends_at IS NULL OR m.ends_at > $2::timestamptz)
+`
+
+type CountEnforcedBuyersParams struct {
+	Kinds []string
+	Now   time.Time
+}
+
+func (q *Queries) CountEnforcedBuyers(ctx context.Context, arg CountEnforcedBuyersParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countEnforcedBuyers, arg.Kinds, arg.Now)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const countRecentMediumViolations = `-- name: CountRecentMediumViolations :one
@@ -2387,6 +2472,54 @@ func (q *Queries) LinkedMeasuresOf(ctx context.Context, sourceID *uuid.UUID) ([]
 	return items, nil
 }
 
+const listEnforcedBuyers = `-- name: ListEnforcedBuyers :many
+SELECT m.buyer_id::bigint AS buyer_id, max(m.account_id)::bigint AS account_id
+FROM moderation.measures m
+WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND m.kind = ANY($1::text[])
+  AND m.starts_at <= $2::timestamptz AND (m.ends_at IS NULL OR m.ends_at > $2::timestamptz)
+  AND m.buyer_id < $3::bigint
+GROUP BY m.buyer_id
+ORDER BY m.buyer_id DESC
+LIMIT $4::int
+`
+
+type ListEnforcedBuyersParams struct {
+	Kinds         []string
+	Now           time.Time
+	BeforeBuyerID int64
+	MaxRows       int32
+}
+
+type ListEnforcedBuyersRow struct {
+	BuyerID   int64
+	AccountID int64
+}
+
+func (q *Queries) ListEnforcedBuyers(ctx context.Context, arg ListEnforcedBuyersParams) ([]ListEnforcedBuyersRow, error) {
+	rows, err := q.db.Query(ctx, listEnforcedBuyers,
+		arg.Kinds,
+		arg.Now,
+		arg.BeforeBuyerID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEnforcedBuyersRow{}
+	for rows.Next() {
+		var i ListEnforcedBuyersRow
+		if err := rows.Scan(&i.BuyerID, &i.AccountID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockCasesByID = `-- name: LockCasesByID :many
 SELECT id FROM moderation.cases WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE
 `
@@ -2660,6 +2793,17 @@ func (q *Queries) MeasureContents(ctx context.Context, measureIds []uuid.UUID) (
 		return nil, err
 	}
 	return items, nil
+}
+
+const measureExists = `-- name: MeasureExists :one
+SELECT EXISTS (SELECT 1 FROM moderation.measures WHERE id = $1)
+`
+
+func (q *Queries) MeasureExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, measureExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const measureFindings = `-- name: MeasureFindings :many

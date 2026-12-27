@@ -16,6 +16,8 @@ func measureCreatedIntent(e moderation.MeasureCreated) (name string, params any,
 	switch e.Kind {
 	case moderation.MeasureSuspension:
 		return "store_suspended", registry.StoreSuspendedParams{StoreID: e.StoreID, MeasureID: e.MeasureID, OccurredAt: e.OccurredAt, AppealDeadline: &e.AppealDeadline}, true
+	case moderation.MeasureBuyerRestriction, moderation.MeasureAccountSuspension:
+		return "", nil, false
 	case moderation.MeasureContentTakedown:
 		return "store_content_taken_down", registry.StoreContentTakenDownParams{
 			StoreID: e.StoreID, MeasureID: e.MeasureID, ItemCount: len(e.Contents), OccurredAt: e.OccurredAt, AppealDeadline: &e.AppealDeadline,

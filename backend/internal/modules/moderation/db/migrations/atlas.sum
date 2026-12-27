@@ -1,4 +1,4 @@
-h1:S+QpgaJ08M45glgBLegbPfGfZrNAbqTo6dEjGM+RIZI=
+h1:sjHhvTBcK7nl0uwxTfPnzUjS2VGlBqUuZyjPrjkywTk=
 20261115033604_moderation_schema.sql h1:rKwqVYa8o+AxsAyfjVHTxeu5tkZNz1uPw5NqaB0XLHQ=
 20261115120000_moderation_objects.sql h1:uL5aAWuI+6EQQjn/CRbxafjk7nIsh2XUqmoS8CMqUpk=
 20261116035903_report_requests.sql h1:eSAuGBZxjh7qTLoxA6a15WDqKLslycusr/nKkNxGDAY=
@@ -23,3 +23,4 @@ h1:S+QpgaJ08M45glgBLegbPfGfZrNAbqTo6dEjGM+RIZI=
 20261227204431_moderation_drop_triage_queue_items.sql h1:zoFeP3jRspaz2ECqO5T4aVodG+NEPSGotkzu9LTJ0Os=
 20261227210802_drop_old_store_report_tables.sql h1:n2y4aHLQbuUvVMER/ErJA+OqGcJsWORFPSqtzCmc394=
 20261227231657_store_suspension_end_notice.sql h1:6Ej/HnQOp2cY1BxkL9c6aAEeOXMWoIKp73blHx3dMJM=
+20261227235846_moderation_admin_list_indexes.sql h1:d6MxxFimcteMkroqAUA7q5lA2NtHDICvMZfzF9tog5Q=

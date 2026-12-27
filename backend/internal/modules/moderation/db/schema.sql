@@ -51,6 +51,7 @@ CREATE INDEX cases_subject_buyer ON moderation.cases (subject_buyer_id, opened_a
 CREATE INDEX cases_subject_store ON moderation.cases (subject_store_id, opened_at DESC, id DESC) WHERE subject_store_id IS NOT NULL;
 CREATE INDEX cases_open_by_time ON moderation.cases (opened_at, id) WHERE closed_at IS NULL;
 CREATE INDEX cases_by_time ON moderation.cases (opened_at DESC, id DESC);
+CREATE INDEX cases_by_due ON moderation.cases (due_at, id);
 CREATE INDEX cases_closed_by_time ON moderation.cases (closed_at) WHERE closed_at IS NOT NULL;
 
 CREATE TABLE moderation.reports (
@@ -74,6 +75,7 @@ CREATE TABLE moderation.reports (
     CONSTRAINT reports_reporter_kind_check CHECK ((reporter_buyer_id IS NOT NULL) <> (reporter_store_id IS NOT NULL))
 );
 CREATE INDEX reports_case_time ON moderation.reports (case_id, created_at, id);
+CREATE INDEX reports_by_time ON moderation.reports (created_at DESC, id DESC);
 CREATE INDEX reports_reporter_time ON moderation.reports (reporter_buyer_id, created_at DESC, id DESC) WHERE reporter_buyer_id IS NOT NULL;
 CREATE INDEX reports_store_reporter_time ON moderation.reports (reporter_store_id, created_at DESC, id DESC) WHERE reporter_store_id IS NOT NULL;
 
@@ -542,6 +544,7 @@ CREATE UNIQUE INDEX measures_id_status ON moderation.measures (id, status);
 CREATE UNIQUE INDEX measures_linked_source ON moderation.measures (derived_from_measure_id, account_id) WHERE derivation = 'LINKED_ACCOUNT' AND status = 'ENFORCED';
 CREATE INDEX measures_review ON moderation.measures (review_by) WHERE status = 'ENFORCED' AND basis = 'RISK';
 CREATE INDEX measures_end_notice ON moderation.measures (ends_at, id) WHERE kind IN ('SUSPENSION', 'BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND status = 'ENFORCED' AND end_notified_at IS NULL;
+CREATE INDEX measures_active_buyer ON moderation.measures (buyer_id DESC) WHERE status = 'ENFORCED' AND kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION');
 
 CREATE TABLE moderation.measure_findings (
     measure_id   UUID NOT NULL REFERENCES moderation.measures (id),

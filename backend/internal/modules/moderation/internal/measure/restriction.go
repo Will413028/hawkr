@@ -28,7 +28,7 @@ func RestrictionOf(m store.ModerationMeasure) (seller.Restriction, bool) {
 	case sanction.MeasureTermination:
 		r.Kind = seller.RestrictionTerminated
 		r.AffectsIdentity = m.TerminationGround != nil && seller.TerminationGround(*m.TerminationGround) != seller.GroundNotice
-	case sanction.MeasureWarning, sanction.MeasureContentTakedown:
+	case sanction.MeasureWarning, sanction.MeasureContentTakedown, sanction.MeasureBuyerRestriction, sanction.MeasureAccountSuspension:
 		return seller.Restriction{}, false
 	}
 	return r, true

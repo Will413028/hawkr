@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
 	httpbuyer "github.com/Will413028/hawkr/backend/internal/httpapi/buyer"
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
+	adminidentityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1/identityv1alpha1connect"
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
@@ -87,6 +88,7 @@ type adminStack struct {
 	noRole          moderationv1alpha1connect.ModerationAdminServiceClient
 	customer        moderationv1alpha1connect.ModerationAdminServiceClient
 	visitor         moderationv1alpha1connect.ModerationAdminServiceClient
+	accounts        adminidentityconnect.IdentityAdminServiceClient
 }
 
 func bearer(token string) connect.ClientOption {
@@ -153,6 +155,7 @@ func startAdminStack(t *testing.T) *adminStack {
 		noRole:   moderationv1alpha1connect.NewModerationAdminServiceClient(hc, srv.URL, bearer(noRoleToken)),
 		customer: moderationv1alpha1connect.NewModerationAdminServiceClient(hc, srv.URL, bearer(customerToken)),
 		visitor:  moderationv1alpha1connect.NewModerationAdminServiceClient(hc, srv.URL),
+		accounts: adminidentityconnect.NewIdentityAdminServiceClient(hc, srv.URL, bearer(ownerToken)),
 	}
 }
 
@@ -284,6 +287,10 @@ func TestModerationAdminMethodsRequirePermissions(t *testing.T) {
 		wantCode(t, name+" ListCases", err, want)
 		_, err = c.GetCase(ctx, connect.NewRequest(&adminpb.GetCaseRequest{Id: w.postOpen}))
 		wantCode(t, name+" GetCase", err, want)
+		_, err = c.ListReports(ctx, connect.NewRequest(&adminpb.ListReportsRequest{}))
+		wantCode(t, name+" ListReports", err, want)
+		_, err = c.ListEnforcedBuyers(ctx, connect.NewRequest(&adminpb.ListEnforcedBuyersRequest{}))
+		wantCode(t, name+" ListEnforcedBuyers", err, want)
 		_, err = c.DecideCase(ctx, connect.NewRequest(&adminpb.DecideCaseRequest{Id: w.postOpen, Etag: "1", Decision: adminpb.CaseDecision_CASE_DECISION_NO_VIOLATION}))
 		wantCode(t, name+" DecideCase", err, want)
 	}

@@ -603,6 +603,10 @@ func (m *Module) GetEvidenceSnapshot(ctx context.Context, snapshotID uuid.UUID) 
 	return m.evidence.Get(ctx, snapshotID)
 }
 
+func (m *Module) EvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]EvidenceSnapshot, error) {
+	return m.evidence.ByIDs(ctx, ids)
+}
+
 func (m *Module) RunEvidenceCleanup(ctx context.Context) (int64, error) {
 	return m.evidence.Cleanup(ctx)
 }

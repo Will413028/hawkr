@@ -522,6 +522,7 @@ message ListMeasuresRequest {
   string source_authority_order_id = 12;
   reserved 10, 11;
   reserved "source_case_id", "source_report_id";
+  string buyer_id = 13;
 }
 
 message ListMeasuresResponse {

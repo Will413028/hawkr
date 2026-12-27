@@ -603,7 +603,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(identityconnect.NewIdentityAppServiceHandler(identityApp, opts...))
-	add(adminidentityconnect.NewIdentityAdminServiceHandler(httpidentity.NewAdmin(deps.Identity, deps.Delegation, deps.Deletion), opts...))
+	add(adminidentityconnect.NewIdentityAdminServiceHandler(httpidentity.NewAdmin(deps.Identity, deps.Delegation, deps.Deletion, deps.Buyer, deps.Moderation), opts...))
 	acting, err := httpseller.NewInterceptor(deps.Seller, accounts)
 	if err != nil {
 		return nil, err
@@ -632,6 +632,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	add(sellerconnect.NewSellerAppServiceHandler(sellerApp, append(slices.Clone(opts), connect.WithInterceptors(sellerDelegated, acting))...))
 	moderationAdmin, err := httpmoderation.NewAdmin(httpmoderation.AdminDeps{
 		Module:        deps.Moderation,
+		Accounts:      deps.Identity,
 		Evidence:      httpmoderation.EvidenceOwners{Social: deps.Social, Buyer: deps.Buyer, Review: deps.Review, IM: deps.IM, Catalog: deps.Catalog, Seller: deps.Seller},
 		ContentOwners: deps.Social,
 		Links:         contentSource,

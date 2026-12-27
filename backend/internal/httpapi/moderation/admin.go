@@ -24,6 +24,7 @@ import (
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
@@ -38,6 +39,12 @@ type Cases interface {
 	Case(ctx context.Context, id uuid.UUID) (moderation.CaseDetail, error)
 	DecideCase(ctx context.Context, in moderation.DecideInput) (moderation.CaseDetail, error)
 	RevokeHide(ctx context.Context, in moderation.RevokeHideInput) (moderation.CaseDetail, error)
+	ReportEntries(ctx context.Context, f moderation.ReportEntryFilter, after *moderation.ReportCursor, size int32) (moderation.ReportEntryPage, error)
+	CreatableMeasureKinds(ctx context.Context, c moderation.Case) ([]moderation.MeasureKind, error)
+}
+
+type Accounts interface {
+	Accounts(ctx context.Context, ids []int64) ([]identity.Account, error)
 }
 
 type CaseWork interface {
@@ -53,6 +60,7 @@ type CaseWork interface {
 
 type CatalogEvidence interface {
 	GetEvidenceSnapshot(context.Context, uuid.UUID) (catalog.EvidenceSnapshot, error)
+	EvidenceSnapshotsByIDs(context.Context, []uuid.UUID) ([]catalog.EvidenceSnapshot, error)
 }
 
 type SellerEvidence interface {
@@ -91,6 +99,7 @@ type Admin struct {
 	sanctions Sanctions
 	contents  ContentOwners
 	links     httpseller.ContentSource
+	accounts  Accounts
 }
 
 var _ moderationv1alpha1connect.ModerationAdminServiceHandler = (*Admin)(nil)
@@ -100,6 +109,7 @@ type AdminDeps struct {
 	Evidence      EvidenceOwners
 	ContentOwners *social.Module
 	Links         *httpseller.OwnerContents
+	Accounts      Accounts
 }
 
 func NewAdmin(d AdminDeps) (*Admin, error) {
@@ -112,11 +122,14 @@ func NewAdmin(d AdminDeps) (*Admin, error) {
 	if d.Links == nil {
 		return nil, errors.New("moderation admin：需要 Links")
 	}
-	return &Admin{cases: d.Module, work: d.Module, owners: d.Evidence, sanctions: d.Module, contents: d.ContentOwners, links: d.Links}, nil
+	if d.Accounts == nil {
+		return nil, errors.New("moderation admin：需要 Accounts")
+	}
+	return &Admin{cases: d.Module, work: d.Module, owners: d.Evidence, sanctions: d.Module, contents: d.ContentOwners, links: d.Links, accounts: d.Accounts}, nil
 }
 
 var (
-	listPaths       = rpc.FieldPaths{"State": "state", "TargetKinds": "target_kinds", "Order": "order"}
+	listPaths       = rpc.FieldPaths{"State": "state", "TargetKinds": "target_kinds", "Order": "order", "Severities": "severities", "Categories": "categories"}
 	revokeHidePaths = rpc.FieldPaths{"ViolationID": "violation_id", "Reason": "reason"}
 	decidePaths     = rpc.FieldPaths{"CaseID": "id", "Version": "etag", "Decision": "decision", "Note": "note", "Action": "measure"}
 	decideHidePaths = decideActionPaths("hide", "hide", "hide.reason", nil)
@@ -156,10 +169,11 @@ func (h *Admin) ListCases(ctx context.Context, req *connect.Request[adminpb.List
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, listPaths)
 	}
-	out := &adminpb.ListCasesResponse{Cases: make([]*adminpb.Case, len(page.Cases))}
-	for i, c := range page.Cases {
-		out.Cases[i] = casePB(c)
+	cases, err := h.presentCases(ctx, page.Cases)
+	if err != nil {
+		return nil, err
 	}
+	out := &adminpb.ListCasesResponse{Cases: cases}
 	if page.Next != nil {
 		out.NextPageToken = rpc.TokenFor(scope, page.Next)
 	}
@@ -179,6 +193,12 @@ func caseFilter(msg *adminpb.ListCasesRequest) (moderation.CaseFilter, string, e
 		kinds[i] = string(kind)
 	}
 	slices.Sort(kinds)
+	for _, c := range msg.GetCategories() {
+		f.Categories = append(f.Categories, rpc.EnumFromProto[policy.Category](c))
+	}
+	for _, s := range msg.GetSeverities() {
+		f.Severities = append(f.Severities, rpc.EnumFromProto[policy.Severity](s))
+	}
 	var err error
 	if raw := msg.GetStoreId(); raw != "" {
 		if f.StoreID, err = rpc.ParseID("store_id", raw); err != nil {
@@ -191,7 +211,8 @@ func caseFilter(msg *adminpb.ListCasesRequest) (moderation.CaseFilter, string, e
 		}
 	}
 	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListCasesProcedure,
-		string(f.State), strings.Join(slices.Compact(kinds), ","), msg.GetStoreId(), msg.GetBuyerId(), strconv.FormatBool(f.AwaitingSeller), msg.GetOrder().String())
+		string(f.State), strings.Join(slices.Compact(kinds), ","), msg.GetStoreId(), msg.GetBuyerId(), strconv.FormatBool(f.AwaitingSeller), msg.GetOrder().String(),
+		sortedScope(f.Categories), sortedScope(f.Severities))
 	return f, scope, nil
 }
 
@@ -208,8 +229,20 @@ func (h *Admin) GetCase(ctx context.Context, req *connect.Request[adminpb.GetCas
 	if err != nil {
 		return nil, err
 	}
+	cases, err := h.presentCases(ctx, []moderation.Case{d.Case})
+	if err != nil {
+		return nil, err
+	}
+	kinds, err := h.cases.CreatableMeasureKinds(ctx, d.Case)
+	if err != nil {
+		return nil, err
+	}
+	cases[0].CanCreateMeasure = len(kinds) > 0
+	for _, k := range kinds {
+		cases[0].CreatableMeasureKinds = append(cases[0].CreatableMeasureKinds, rpc.EnumToProto[adminpb.MeasureKind](k))
+	}
 	return connect.NewResponse(&adminpb.GetCaseResponse{
-		Case: casePB(d.Case), Reports: reportsPB(d.Case, d.Reports), Snapshots: snapshots,
+		Case: cases[0], Reports: reportsPB(d.Case, d.Reports), Snapshots: snapshots,
 		Findings: findingsPB(d.Findings), Measures: caseMeasuresPB(d.Measures),
 	}), nil
 }
@@ -333,6 +366,7 @@ func casePB(c moderation.Case) *adminpb.Case {
 	if c.PausedAt != nil {
 		out.PausedTime = timestamppb.New(*c.PausedAt)
 	}
+	out.Categories, out.SupplementCount = categoriesPB(c.Categories), c.SupplementCount
 	out.AwaitingSeller = c.AwaitingSeller
 	out.CanDecide, out.CanChangeSeverity, out.CanCreateInquiry = c.Open(), c.Open(), c.CanCreateInquiry()
 	if warning := moderation.InquiryWarning(c); warning != "" {
@@ -368,6 +402,7 @@ func findingsPB(findings []moderation.CaseFinding) []*adminpb.CaseFinding {
 		}
 		if f.Appeal != nil {
 			out[i].Appeal = httpseller.ToAdminRequest(*f.Appeal)
+			out[i].CanDecideAppeal = f.Appeal.State == moderation.RequestPending
 		}
 		if f.MeasureID != nil {
 			id := f.MeasureID.String()

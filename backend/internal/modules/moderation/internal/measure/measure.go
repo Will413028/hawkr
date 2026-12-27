@@ -129,7 +129,7 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 	storeIDs := make([]int64, 0, len(rows))
 	seen := make(map[int64]bool, len(rows))
 	for _, row := range rows {
-		if !seen[*row.StoreID] {
+		if row.StoreID != nil && !seen[*row.StoreID] {
 			seen[*row.StoreID] = true
 			storeIDs = append(storeIDs, *row.StoreID)
 		}
@@ -139,7 +139,9 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 		return nil, err
 	}
 	for i, row := range rows {
-		out[i].StoreName = stores[*row.StoreID].Name
+		if row.StoreID != nil {
+			out[i].StoreName = stores[*row.StoreID].Name
+		}
 	}
 	findings, err := q.MeasureFindings(ctx, ids)
 	if err != nil {
@@ -181,6 +183,10 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 	for _, r := range requests {
 		i := index[*r.MeasureID]
 		request := toRequest(r)
+		if out[i].BuyerID > 0 && request.Decider != nil && request.Decider.SystemCause != nil {
+			cause := sanction.MeasureSystemCauseAccountDeleted
+			request.Decider = &sanction.MeasureActor{SystemCause: &cause}
+		}
 		if request.CloseCause != nil && *request.CloseCause == sanction.CloseCauseRevoked && request.Decider == nil {
 			request.Decider = &out[i].RevokedBy
 		}
@@ -260,7 +266,7 @@ func (s *Service) readRow(ctx context.Context, q *store.Queries, row store.Moder
 
 func toMeasure(row store.ModerationMeasure, now time.Time) sanction.Measure {
 	m := sanction.Measure{
-		ID: row.ID, AccountID: row.AccountID, StoreID: *row.StoreID, Kind: sanction.MeasureKind(row.Kind), Basis: seller.MeasureBasis(row.Basis),
+		ID: row.ID, AccountID: row.AccountID, StoreID: deref(row.StoreID), BuyerID: deref(row.BuyerID), Kind: sanction.MeasureKind(row.Kind), Basis: seller.MeasureBasis(row.Basis),
 		ReviewBy: row.ReviewBy, Status: sanction.MeasureStatus(row.Status), Version: row.Version, CurrentRevision: row.CurrentRevision,
 		Creator: sanction.ActorOf(row.CreatedByAdminID, row.SystemCause), AutomatedDetection: row.AutomatedDetection,
 		AutomatedDecision: sanction.AutomatedDecision(row.AutomatedDecision), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
@@ -307,7 +313,7 @@ func toViolations(ctx context.Context, q *store.Queries, rows []store.Moderation
 
 func toViolation(row store.ModerationViolation) sanction.Violation {
 	v := sanction.Violation{
-		ID: row.ID, StoreID: *row.StoreID, AccountID: row.AccountID, CaseID: row.CaseID,
+		ID: row.ID, StoreID: deref(row.StoreID), AccountID: row.AccountID, CaseID: row.CaseID,
 		Category: policy.Category(row.Category), Severity: sanction.Severity(row.Severity), Status: sanction.ViolationStatus(row.Status),
 		OriginMeasureID: *row.OriginMeasureID, CreatedByAdminID: row.CreatedByAdminID, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		RevokedBy: sanction.ActorOf(row.RevokedByAdminID, row.RevokedBySystemCause), RevokedAt: row.RevokedAt,
@@ -466,4 +472,11 @@ func (s *Service) audit(ctx context.Context, adminID int64, action string, measu
 	return s.d.Audit.Record(ctx, adminaudit.Entry{
 		Actor: adminaudit.Actor{AdminID: adminID, Action: action}, TargetType: "measure", TargetID: measureID.String(), Detail: detail,
 	})
+}
+
+func deref(p *int64) int64 {
+	if p == nil {
+		return 0
+	}
+	return *p
 }

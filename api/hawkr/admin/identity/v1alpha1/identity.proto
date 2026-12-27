@@ -6,6 +6,7 @@ syntax = "proto3";
 // Access 白名單開通管理員，第一次認證時以 JWT 的 sub 建立管理員列。
 package hawkr.admin.identity.v1alpha1;
 
+import "hawkr/admin/moderation/v1alpha1/measure.proto";
 import "hawkr/admin/common/v1alpha1/contact_reveal.proto";
 import "hawkr/common/v1alpha1/limits.proto";
 import "hawkr/identity/v1alpha1/identity.proto";
@@ -81,6 +82,9 @@ message GetAccountRequest {
 
 message GetAccountResponse {
   Account account = 1;
+  string buyer_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool buyer_restricted = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated hawkr.admin.moderation.v1alpha1.MeasureKind creatable_measure_kinds = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // Account 是帳號。

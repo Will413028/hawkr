@@ -104,7 +104,7 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 	if err != nil {
 		return sanction.MeasurePage{}, err
 	}
-	if in.StoreID < 0 || in.AccountID < 0 {
+	if in.StoreID < 0 || in.AccountID < 0 || in.BuyerID < 0 {
 		return sanction.MeasurePage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "ids must be positive")
 	}
 	state, err := validState(in.State)
@@ -130,7 +130,10 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 		}
 		requestKind = (*string)(in.RequestKind)
 	}
-	var storeID, accountID *int64
+	var storeID, accountID, buyerID *int64
+	if in.BuyerID > 0 {
+		buyerID = &in.BuyerID
+	}
 	if in.StoreID > 0 {
 		storeID = &in.StoreID
 	}
@@ -155,7 +158,7 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 		switch {
 		case in.ReviewDue:
 			rows, err := q.AdminMeasuresReviewDue(ctx, store.AdminMeasuresReviewDueParams{
-				ActiveIds: active, ScheduledIds: scheduled, Now: now, StoreID: storeID, AccountID: accountID, Basis: basis, RequestState: requestState, RequestKind: requestKind, State: state,
+				ActiveIds: active, ScheduledIds: scheduled, Now: now, StoreID: storeID, AccountID: accountID, BuyerID: buyerID, Basis: basis, RequestState: requestState, RequestKind: requestKind, State: state,
 				SourceAuthorityOrderID: in.SourceAuthorityOrderID, AfterAt: after, AfterID: afterID, PageSize: size + 1,
 			})
 			if err != nil {
@@ -166,7 +169,7 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 			}
 		case inbox:
 			rows, err := q.AdminMeasuresPendingRequests(ctx, store.AdminMeasuresPendingRequestsParams{
-				StoreID: storeID, AccountID: accountID, Basis: basis, RequestKind: requestKind, State: state, ActiveIds: active, ScheduledIds: scheduled,
+				StoreID: storeID, AccountID: accountID, BuyerID: buyerID, Now: now, Basis: basis, RequestKind: requestKind, State: state, ActiveIds: active, ScheduledIds: scheduled,
 				SourceAuthorityOrderID: in.SourceAuthorityOrderID, AfterAt: after, AfterID: afterID, PageSize: size + 1,
 			})
 			if err != nil {
@@ -177,7 +180,7 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 			}
 		default:
 			rows, err := q.AdminMeasures(ctx, store.AdminMeasuresParams{
-				StoreID: storeID, AccountID: accountID, Basis: basis, RequestState: requestState, RequestKind: requestKind, State: state, ActiveIds: active, ScheduledIds: scheduled,
+				StoreID: storeID, AccountID: accountID, BuyerID: buyerID, Now: now, Basis: basis, RequestState: requestState, RequestKind: requestKind, State: state, ActiveIds: active, ScheduledIds: scheduled,
 				SourceAuthorityOrderID: in.SourceAuthorityOrderID, AfterAt: after, AfterID: afterID, PageSize: size + 1,
 			})
 			if err != nil {

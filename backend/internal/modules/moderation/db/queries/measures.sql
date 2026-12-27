@@ -295,6 +295,9 @@ INSERT INTO moderation.governance_notes (note_id, measure_id, case_id, admin_id,
 VALUES (sqlc.arg(note_id), sqlc.narg(measure_id), sqlc.narg(case_id), sqlc.arg(admin_id), sqlc.arg(body), sqlc.narg(severity_from), sqlc.narg(severity_to), sqlc.arg(now))
 RETURNING *;
 
+-- name: MeasureExists :one
+SELECT EXISTS (SELECT 1 FROM moderation.measures WHERE id = sqlc.arg(id));
+
 -- name: MeasureNotes :many
 SELECT *
 FROM moderation.governance_notes
@@ -404,9 +407,9 @@ LIMIT sqlc.arg(page_size);
 -- name: AdminMeasures :many
 SELECT m.*
 FROM moderation.measures m
-WHERE m.store_id IS NOT NULL
-  AND (sqlc.narg(store_id)::bigint IS NULL OR m.store_id = sqlc.narg(store_id))
+WHERE (sqlc.narg(store_id)::bigint IS NULL OR m.store_id = sqlc.narg(store_id))
   AND (sqlc.narg(account_id)::bigint IS NULL OR m.account_id = sqlc.narg(account_id))
+  AND (sqlc.narg(buyer_id)::bigint IS NULL OR m.buyer_id = sqlc.narg(buyer_id))
   AND (sqlc.narg(source_authority_order_id)::uuid IS NULL OR m.source_authority_order_id = sqlc.narg(source_authority_order_id)::uuid OR EXISTS (
     SELECT 1 FROM moderation.measure_findings mf
     JOIN moderation.finding_authority_orders fa ON fa.violation_id = mf.violation_id
@@ -423,6 +426,10 @@ WHERE m.store_id IS NOT NULL
     OR (sqlc.narg(state)::text = 'REVOKED' AND m.status = 'REVOKED')
     OR (sqlc.narg(state)::text = 'ACTIVE' AND m.id = ANY(sqlc.arg(active_ids)::uuid[]))
     OR (sqlc.narg(state)::text = 'SCHEDULED' AND m.id = ANY(sqlc.arg(scheduled_ids)::uuid[]))
+    OR (sqlc.narg(state)::text = 'ACTIVE' AND m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION')
+      AND (m.ends_at IS NULL OR m.ends_at > sqlc.arg(now)::timestamptz))
+    OR (sqlc.narg(state)::text = 'ENDED' AND m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION')
+      AND m.ends_at <= sqlc.arg(now)::timestamptz)
     OR (sqlc.narg(state)::text = 'ENDED' AND m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.id <> ALL(sqlc.arg(active_ids)::uuid[]) AND m.id <> ALL(sqlc.arg(scheduled_ids)::uuid[])))
   AND (
     sqlc.narg(after_at)::timestamptz IS NULL OR
@@ -436,9 +443,9 @@ SELECT sqlc.embed(m), q.submitted_at AS sort_at
 FROM moderation.measures m
 JOIN moderation.measure_requests q ON q.measure_id = m.id AND q.state = 'PENDING'
   AND (q.kind = 'APPEAL' OR m.id = ANY(sqlc.arg(active_ids)::uuid[]))
-WHERE m.store_id IS NOT NULL
-  AND (sqlc.narg(store_id)::bigint IS NULL OR m.store_id = sqlc.narg(store_id))
+WHERE (sqlc.narg(store_id)::bigint IS NULL OR m.store_id = sqlc.narg(store_id))
   AND (sqlc.narg(account_id)::bigint IS NULL OR m.account_id = sqlc.narg(account_id))
+  AND (sqlc.narg(buyer_id)::bigint IS NULL OR m.buyer_id = sqlc.narg(buyer_id))
   AND (sqlc.narg(source_authority_order_id)::uuid IS NULL OR m.source_authority_order_id = sqlc.narg(source_authority_order_id)::uuid OR EXISTS (
     SELECT 1 FROM moderation.measure_findings mf
     JOIN moderation.finding_authority_orders fa ON fa.violation_id = mf.violation_id
@@ -450,6 +457,10 @@ WHERE m.store_id IS NOT NULL
     OR (sqlc.narg(state)::text = 'REVOKED' AND m.status = 'REVOKED')
     OR (sqlc.narg(state)::text = 'ACTIVE' AND m.id = ANY(sqlc.arg(active_ids)::uuid[]))
     OR (sqlc.narg(state)::text = 'SCHEDULED' AND m.id = ANY(sqlc.arg(scheduled_ids)::uuid[]))
+    OR (sqlc.narg(state)::text = 'ACTIVE' AND m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION')
+      AND (m.ends_at IS NULL OR m.ends_at > sqlc.arg(now)::timestamptz))
+    OR (sqlc.narg(state)::text = 'ENDED' AND m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION')
+      AND m.ends_at <= sqlc.arg(now)::timestamptz)
     OR (sqlc.narg(state)::text = 'ENDED' AND m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.id <> ALL(sqlc.arg(active_ids)::uuid[]) AND m.id <> ALL(sqlc.arg(scheduled_ids)::uuid[])))
   AND (
     sqlc.narg(after_at)::timestamptz IS NULL OR
@@ -465,6 +476,7 @@ WHERE m.store_id IS NOT NULL
   AND m.id IN (SELECT r.measure_id FROM moderation.review_measure_review(sqlc.arg(now)::timestamptz) r)
   AND (sqlc.narg(store_id)::bigint IS NULL OR m.store_id = sqlc.narg(store_id))
   AND (sqlc.narg(account_id)::bigint IS NULL OR m.account_id = sqlc.narg(account_id))
+  AND (sqlc.narg(buyer_id)::bigint IS NULL OR m.buyer_id = sqlc.narg(buyer_id))
   AND (sqlc.narg(source_authority_order_id)::uuid IS NULL OR m.source_authority_order_id = sqlc.narg(source_authority_order_id)::uuid OR EXISTS (
     SELECT 1 FROM moderation.measure_findings mf
     JOIN moderation.finding_authority_orders fa ON fa.violation_id = mf.violation_id
@@ -623,3 +635,26 @@ FROM moderation.measure_requests r
 JOIN moderation.violations v ON v.id = r.hide_violation_id
 WHERE v.case_id = sqlc.arg(case_id)
 ORDER BY r.submitted_at, r.id;
+
+-- name: ListEnforcedBuyers :many
+SELECT m.buyer_id::bigint AS buyer_id, max(m.account_id)::bigint AS account_id
+FROM moderation.measures m
+WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND m.kind = ANY(sqlc.arg(kinds)::text[])
+  AND m.starts_at <= sqlc.arg(now)::timestamptz AND (m.ends_at IS NULL OR m.ends_at > sqlc.arg(now)::timestamptz)
+  AND m.buyer_id < sqlc.arg(before_buyer_id)::bigint
+GROUP BY m.buyer_id
+ORDER BY m.buyer_id DESC
+LIMIT sqlc.arg(max_rows)::int;
+
+-- name: CountEnforcedBuyers :one
+SELECT count(DISTINCT m.buyer_id)::bigint
+FROM moderation.measures m
+WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND m.kind = ANY(sqlc.arg(kinds)::text[])
+  AND m.starts_at <= sqlc.arg(now)::timestamptz AND (m.ends_at IS NULL OR m.ends_at > sqlc.arg(now)::timestamptz);
+
+-- name: ActiveMeasuresOfBuyers :many
+SELECT m.id, m.buyer_id::bigint AS buyer_id, m.kind, m.starts_at, m.ends_at
+FROM moderation.measures m
+WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND m.buyer_id = ANY(sqlc.arg(buyer_ids)::bigint[])
+  AND m.starts_at <= sqlc.arg(now)::timestamptz AND (m.ends_at IS NULL OR m.ends_at > sqlc.arg(now)::timestamptz)
+ORDER BY m.buyer_id, m.starts_at, m.id;

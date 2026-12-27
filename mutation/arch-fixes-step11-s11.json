@@ -1,0 +1,58 @@
+{
+  "mutants": [
+    {
+      "id": "case-page-drops-same-open-time",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/store/moderation.sql.go",
+      "old": "AND (c.opened_at, c.id) < ($8::timestamptz, $9::uuid)",
+      "new": "AND c.opened_at < $8::timestamptz AND $9::uuid IS NOT NULL",
+      "test": "internal/modules/moderation TestCasePagingKeepsSameTimeRowsWhileNewCasesArrive",
+      "why": "換頁條件漏掉同一時間開案的列。"
+    },
+    {
+      "id": "case-page-drops-same-due-time",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/store/moderation.sql.go",
+      "old": "AND (c.due_at, c.id) > ($8::timestamptz, $9::uuid)",
+      "new": "AND c.due_at > $8::timestamptz AND $9::uuid IS NOT NULL",
+      "test": "internal/modules/moderation TestCasePagingKeepsSameTimeRowsWhileNewCasesArrive",
+      "why": "期限排序的換頁漏掉同一期限的列。"
+    },
+    {
+      "id": "enforced-buyers-lists-expired",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/store/measures.sql.go",
+      "old": "AND m.starts_at <= $2::timestamptz AND (m.ends_at IS NULL OR m.ends_at > $2::timestamptz)\n  AND m.buyer_id < $3::bigint",
+      "new": "AND m.starts_at <= $2::timestamptz AND (m.ends_at IS NULL OR $2::timestamptz IS NOT NULL)\n  AND m.buyer_id < $3::bigint",
+      "test": "internal/modules/moderation TestEnforcedBuyersListOnlyActiveRestrictionsAndSuspensions",
+      "why": "受限清單列出已到期的措施。"
+    },
+    {
+      "id": "category-filter-reads-only-first-report",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/store/moderation.sql.go",
+      "old": "WHERE r.case_id = c.id AND s.category = ANY($7::text[])))\n  AND (c.opened_at, c.id)",
+      "new": "WHERE r.case_id = c.id AND s.category = ANY($7::text[]) AND s.seq = 0 AND r.created_at = (SELECT min(x.created_at) FROM moderation.reports x WHERE x.case_id = c.id)))\n  AND (c.opened_at, c.id)",
+      "test": "internal/modules/moderation TestCasesFilterByEveryReportsCategoryAndBySeverity",
+      "why": "類別篩選只看第一筆檢舉。"
+    },
+    {
+      "id": "summary-reads-the-live-content",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/store/evidence.sql.go",
+      "old": "const listEvidenceSnapshotsByIDs = `-- name: ListEvidenceSnapshotsByIDs :many\nSELECT id, capture_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, content\n",
+      "new": "const listEvidenceSnapshotsByIDs = `-- name: ListEvidenceSnapshotsByIDs :many\nSELECT id, capture_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, jsonb_set(content, '{body}', to_jsonb(coalesce((SELECT p.body FROM social.posts p WHERE p.id = content_id), content->>'body')))\n",
+      "test": "internal/httpapi/moderation TestTargetSummariesStayFrozenAfterTheContentChangesOrIsDeleted",
+      "why": "摘要改讀貼文現值。"
+    },
+    {
+      "id": "get-account-offers-suspension-to-store-owners",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/buyermeasure/enforced.go",
+      "old": "\tcase apperr.KindOf(err) == apperr.KindNotFound:\n\t\tkinds = append(kinds, Suspension)\n\tcase err != nil:\n\t\treturn nil, err\n\t}",
+      "new": "\tcase apperr.KindOf(err) == apperr.KindNotFound:\n\t\tkinds = append(kinds, Suspension)\n\tcase err != nil:\n\t\treturn nil, err\n\tdefault:\n\t\tkinds = append(kinds, Suspension)\n\t}",
+      "test": "internal/httpapi/moderation TestGetAccountOffersTheMeasureKindsThatCreateMeasureAccepts",
+      "why": "有店的帳號也回停權。"
+    }
+  ]
+}

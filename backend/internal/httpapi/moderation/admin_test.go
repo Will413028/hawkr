@@ -44,6 +44,17 @@ type fakeCases struct {
 	decided   []moderation.DecideInput
 	reversed  []moderation.RevokeHideInput
 	calls     map[string]int
+	entries   moderation.ReportEntryPage
+	kinds     []moderation.MeasureKind
+}
+
+func (f *fakeCases) ReportEntries(context.Context, moderation.ReportEntryFilter, *moderation.ReportCursor, int32) (moderation.ReportEntryPage, error) {
+	f.called("ReportEntries")
+	return f.entries, f.err
+}
+
+func (f *fakeCases) CreatableMeasureKinds(context.Context, moderation.Case) ([]moderation.MeasureKind, error) {
+	return f.kinds, nil
 }
 
 func (f *fakeCases) called(method string) {
@@ -401,7 +412,7 @@ func TestEveryMethodRequiresItsPermission(t *testing.T) {
 			denied[name] = func(role string) error { return callWithEmptyRequest(t.Context(), c, name, role) }
 		}
 	}
-	if len(calls) != 4 || len(denied) != 35 || methods.Len() != len(denied) {
+	if len(calls) != 4 || len(denied) != 37 || methods.Len() != len(denied) {
 		t.Fatalf("ModerationAdminService 有 %d 支方法，案件 %d 支、合計涵蓋 %d 支", methods.Len(), len(calls), len(denied))
 	}
 	for name, call := range denied {

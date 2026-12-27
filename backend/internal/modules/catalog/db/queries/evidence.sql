@@ -12,6 +12,11 @@ ON CONFLICT (capture_id, content_kind, content_id, content_sha256) DO NOTHING;
 SELECT id, capture_id, content_kind, content_id, product_id, store_id, captured_at, content_version, content, content_sha256, created_at
 FROM catalog.evidence_snapshots WHERE id = sqlc.arg(id);
 
+-- name: ListEvidenceSnapshotsByIDs :many
+SELECT id, capture_id, content_kind, content_id, product_id, store_id, captured_at, content_version, content, content_sha256, created_at
+FROM catalog.evidence_snapshots WHERE id = ANY(sqlc.arg(ids)::uuid[])
+ORDER BY id;
+
 -- name: LockEvidenceSnapshotByHash :one
 SELECT id, capture_id, content_kind, content_id, product_id, store_id, captured_at, content_version, content
 FROM catalog.evidence_snapshots

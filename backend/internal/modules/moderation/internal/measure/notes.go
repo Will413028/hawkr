@@ -5,7 +5,6 @@ import (
 	"errors"
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
@@ -53,10 +52,12 @@ func (s *Service) Notes(ctx context.Context, in sanction.MeasureNoteListInput) (
 	var page sanction.NotePage
 	err = s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		if _, err := q.MeasureByID(ctx, in.MeasureID); errors.Is(err, pgx.ErrNoRows) {
-			return errMeasureNotFound(ctx)
-		} else if err != nil {
+		exists, err := q.MeasureExists(ctx, in.MeasureID)
+		if err != nil {
 			return err
+		}
+		if !exists {
+			return errMeasureNotFound(ctx)
 		}
 		rows, err := q.MeasureNotes(ctx, params)
 		if err != nil {

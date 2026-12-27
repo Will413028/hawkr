@@ -250,6 +250,8 @@ type Case struct {
 	PausedAt       *time.Time
 
 	ReportCount        int64
+	SupplementCount    int64
+	Categories         []policy.Category
 	SubjectStoreID     int64
 	SubjectBuyerID     int64
 	AwaitingSeller     bool
@@ -486,9 +488,36 @@ const (
 
 func CaseOrders() []CaseOrder { return []CaseOrder{CaseOrderCreateTime, CaseOrderDueTime} }
 
+type ReportEntryFilter struct {
+	State       CaseState
+	TargetKinds []TargetKind
+	Categories  []policy.Category
+	Marks       []ReportMark
+}
+
+type ReportEntry struct {
+	ID         uuid.UUID
+	CaseID     uuid.UUID
+	Target     Target
+	Categories []policy.Category
+	Mark       ReportMark
+	Outcome    Outcome
+	CreatedAt  time.Time
+
+	EvidenceOwnerKind  string
+	EvidenceSnapshotID uuid.UUID
+}
+
+type ReportEntryPage struct {
+	Items []ReportEntry
+	Next  *ReportCursor
+}
+
 type CaseFilter struct {
 	State          CaseState
 	TargetKinds    []TargetKind
+	Categories     []policy.Category
+	Severities     []policy.Severity
 	StoreID        int64
 	BuyerID        int64
 	AwaitingSeller bool

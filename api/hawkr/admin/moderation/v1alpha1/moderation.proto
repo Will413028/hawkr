@@ -9,6 +9,7 @@ syntax = "proto3";
 // （ADR 2026-09-25-row-identity-by-data-kind D5）。
 package hawkr.admin.moderation.v1alpha1;
 
+import "hawkr/identity/v1alpha1/identity.proto";
 import "google/api/field_behavior.proto";
 import "google/api/field_info.proto";
 import "google/protobuf/timestamp.proto";
@@ -33,6 +34,14 @@ service ModerationAdminService {
   }
 
   rpc DecideCase(DecideCaseRequest) returns (DecideCaseResponse);
+
+  rpc ListReports(ListReportsRequest) returns (ListReportsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc ListEnforcedBuyers(ListEnforcedBuyersRequest) returns (ListEnforcedBuyersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 
   rpc RevokeHide(RevokeHideRequest) returns (RevokeHideResponse);
 
@@ -240,6 +249,11 @@ message Case {
   bool can_create_inquiry = 24 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 發詢問前要給管理員看的提醒（伺服器文字）；沒有要提醒的不設。
   optional string inquiry_warning = 25 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string target_summary = 26 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated hawkr.common.v1alpha1.PolicyCategory categories = 27 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 supplement_count = 28 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool can_create_measure = 29 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated MeasureKind creatable_measure_kinds = 30 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message CaseFinding {
@@ -253,6 +267,7 @@ message CaseFinding {
   bool can_revoke_hide = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   string revoke_note = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   MeasureRequest appeal = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool can_decide_appeal = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 enum CaseMeasureRelation {
@@ -449,11 +464,67 @@ message ListCasesRequest {
   // 只列有詢問還在等賣家回覆的案件。
   bool awaiting_seller = 8;
   CaseOrder order = 9;
+  repeated hawkr.common.v1alpha1.PolicyCategory categories = 10;
+  repeated hawkr.seller.v1alpha1.ViolationSeverity severities = 11;
 }
 
 message ListCasesResponse {
   repeated Case cases = 1;
   string next_page_token = 2;
+}
+
+message ListReportsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+  repeated hawkr.moderation.v1alpha1.ReportTargetKind target_kinds = 3;
+  repeated hawkr.common.v1alpha1.PolicyCategory categories = 4;
+  repeated ReportMark marks = 5;
+  CaseState case_state = 6;
+}
+
+message ListReportsResponse {
+  repeated ReportListEntry reports = 1;
+  string next_page_token = 2;
+}
+
+message ReportListEntry {
+  string id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string case_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.moderation.v1alpha1.ReportTarget target = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string target_summary = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated hawkr.common.v1alpha1.PolicyCategory categories = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional ReportMark mark = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional hawkr.moderation.v1alpha1.ReportOutcome outcome = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ListEnforcedBuyersRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+  repeated MeasureKind kinds = 3;
+}
+
+message ListEnforcedBuyersResponse {
+  repeated EnforcedBuyer buyers = 1;
+  string next_page_token = 2;
+  int64 total_count = 3;
+}
+
+message EnforcedBuyer {
+  string buyer_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string account_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string email = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated hawkr.identity.v1alpha1.Role roles = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool suspended = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated EnforcedMeasure measures = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message EnforcedMeasure {
+  string measure_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  MeasureKind kind = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp start_time = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp end_time = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message GetCaseRequest {
