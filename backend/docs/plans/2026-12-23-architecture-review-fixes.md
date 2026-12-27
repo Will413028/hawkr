@@ -258,7 +258,7 @@
   - 收尾：反向依賴例外兩筆、`internal/assembly/catalog.go`、測試複本 `internal/testkit/{delegationfixture,moderationfixture}/modules.go` 的 `productStores`、`sellerfixture/exposure.go` 的 `products`、`partyfixture/skus.go` 與 buyer HTTP 測試的假件全部刪除；`rg -n "foundSKUs|partyfixture.SKUs|productStores|LockSKUForSubscription|ProductStores|seller\.(prospect|shipping_|store_shipping|product_view)|buyer\.restock_subscriptions" backend/internal -g '!**/migrations/**'` 在程式中為零（不算後台權限名 `seller.prospects.*`、讀遷移前 schema 的遷移測試、沿用盤點的歷史文字）；`module-map.csv` 的去向一致；完成前跑一次設計審查。
 - [x] **10. 關店與終止流程搬到頂層流程模組**：併入步驟 6a（Will 2026-12-24，D4）。由 `seller` 進入關閉中、`offboarding` 依狀態推進，終止不必往上呼叫，所以不必等步驟 11。
 - [ ] **11. `moderation` 成為唯一的審查決定者；下架狀態歸內容擁有者**（被擋於：步驟 6c、7、9（皆已完成），以及本段子步驟計畫經審查；本計畫最大的一塊；ADR `docs/adr/2026-12-24-moderation-winddown-restrictions-and-screening.md`、`docs/adr/2026-12-26-unified-moderation-cases-and-buyer-restrictions.md`）
-  - 子步驟順序：11-1 → 11-2 → 11-3 → 11-4 → 11-5 → 11-7 → 11-8 → 11-10；11-6 在 11-4 之後；11-9 不依賴其他子步驟，但會改 17 個模組的 import，排在沒有別的子步驟進行中的時候。`seller` 的治理是 `moderation` 的下層，內容模組又在 `seller` 之上，所以先把「內容模組往下讀處分」與「`seller` 留下的程式讀處分表」拆掉（11-1 到 11-3），搬移（11-4）才不會出現反向依賴。
+  - 子步驟順序：11-1 → 11-2 → 11-3 → 11-4 → 11-5 → 11-7 → 11-8 → 11-10；11-6 排在 11-8 之前（買家的處分只改一次）；11-9 不依賴其他子步驟，但會改 17 個模組的 import，排在沒有別的子步驟進行中的時候。`seller` 的治理是 `moderation` 的下層，內容模組又在 `seller` 之上，所以先把「內容模組往下讀處分」與「`seller` 留下的程式讀處分表」拆掉（11-1 到 11-3），搬移（11-4）才不會出現反向依賴。
   - 開工盤點（2026-12-26，dev `6c1500f10`，讀程式）：
     - 要搬的表是 28 張。`module-map.csv` 只列 26 張，漏了步驟 6c 新增的 `authority_order_missing_evidence` 與 `authority_order_prepurged_accounts`，在 11-4 補列。它們彼此以外鍵成環（`measures`、`violations`、`cases`、`reports`、`authority_orders`），不能分批搬。
     - 留在 `seller` 的 5 個套件會碰要搬的表：`suspension`（從 `measures` 寫限制）、`closing`（結束預告終止、重開條件、終止生效）、`retain`（申覆中的保留）、`purge`（作廢待審比對、延長證據保留）、`stint`（查生效中的處分）；另有 `devseed` 的清表。`store_closure_reasons`、`store_closing_reasons` 有外鍵指到 `measures`。
@@ -307,15 +307,17 @@
   - [x] **11-5. `contentmatch` 成為一般模組**（牽動 catalog、social、media、moderation；被擋於 11-4：在那之前 `seller` 會依賴它，而依賴規則要求它排在 `seller` 之前，和 11-2 定的鎖順序衝突）
     - 範圍：（改）搬到 `internal/modules/contentmatch` 並進依賴表；鎖順序已在 11-2 移好。純演算法 `pdq`、`textsim` 留在 `internal/platform`（搬出 `contentmatch` 目錄）：`media` 也用 `pdq`，它沒有資料也沒有業務規則，不該讓 `media` 依賴 `contentmatch`。
     - 驗收：鎖順序測試、依賴測試與對外型別檢查綠，沒有新增例外。
-  - [ ] **11-6. 刪除 `accountsuspension`，停權分成兩種範圍**（牽動 moderation、identity、buyer、notification、httpapi、admin；被擋於 11-4；D20 已決）
+  - [ ] **11-6. 刪除 `accountsuspension`，停權分成兩種範圍**（牽動 moderation、identity、buyer、notification、httpapi、admin；被擋於 11-4；D20 已決，確切範圍見 ADR `docs/adr/2026-12-27-unified-moderation-case-rules.md`）
     - 範圍：（刪）`accountsuspension`；`moderation` 直接呼叫 `identity`，`internal/arch/restricted_calls.go` 的允許名單改成 `moderation`。（增）買家限制，每個來源一列。（改）帳號停權也改成每個來源一列，全部解除才恢復：現在已停權的帳號再被停權時不留紀錄（`identity/internal/account/account.go:306`），後台開放解除後，解除一個就會全部解除。（改）只有買家身分能呼叫的 RPC，在 `internal/httpapi/effects.go` 的宣告表判斷；聊天與留言是買賣雙方共用的 RPC，身分在處理時才推導，由 `im`、`social` 推導出買家身分後問 `buyer`。ADR 已寫（D20）。（增）後台解除停權與買家限制：`Unsuspend` 現在沒有正式呼叫端，誤判的停權無法從後台解除。
+    - 分段：11-6a 刪 `accountsuspension`、停權每個來源一列、事件改由 `identity` 發布；11-6b `buyer` 的限制表與入口、`im`、`social` 的檢查、錯誤原因與通知；11-6c 後台「限制買家」與兩種解除（畫面先給 Will 看，並請 Will 決定被限制的買家能否開店）；11-6d website、iOS 的提示。
     - 驗收：有店的帳號可以被限制買家行為而店家照常營運；停權與開店並行的三個既有測試照舊；兩個案件各停權一次，解除一個仍停權、都解除才恢復，下一個請求就生效。
   - [ ] **11-7. 後台審查契約集中到一個 package**（牽動 api、httpapi、admin、packages、ios 生成碼；被擋於 11-4）
     - 範圍：（改）處分、申覆決定、待審比對、認定、來函的 RPC 從 `hawkr.admin.seller` 移到 `hawkr.admin.moderation`；案件與檢舉的 RPC 留給 11-8 一次改完，避免搬兩次。`frozenAuditPending` 只換名稱，筆數不得增加。文案目錄的鍵跟著 package 改名，文字不變。賣家看自己的處分、申覆與詢問留在 `hawkr.seller`。
     - 驗收：admin 型別檢查、測試與後台權限宣告測試綠；RPC 數量前後相同；`auditPending` 筆數不增加。
-  - [ ] **11-8. 兩套檢舉與案件合成一套**（牽動 moderation、api、httpapi、website、admin、ios、notification、reviewqueue；被擋於 11-7；D19、D21 已決；開工時拆成「後端資料與規則」「買家與店家入口」「後台」三段，各自可驗收）
+  - [ ] **11-8. 兩套檢舉與案件合成一套**（牽動 moderation、api、httpapi、website、admin、ios、notification、reviewqueue；被擋於 11-6、11-7；D19、D21 已決，細則見 ADR `docs/adr/2026-12-27-unified-moderation-case-rules.md`；開工時拆成「後端資料與規則」「買家與店家入口」「後台」三段，各自可驗收）
     - 範圍：（改）`store_cases`、`store_reports` 併入 `cases`、`reports`；檢舉一個入口；通報商品時把沒有驗證的 `product_id` 文字改成真正的商品對象，送出時由 `catalog` 凍結內容。（刪）`finding_reports` 與 `finding_moderation_reports` 合成一張。（修）買家刪除時，店家檢舉的說明目前沒有清除路徑，合併後走同一套清除。
-    - 驗收：D19、D21 每條規則各一個測試；食安檢舉不論從哪個入口進來都用 4 小時期限；兩套舊 RPC 與舊表在 `rg` 為零。
+    - 分段：11-8a `catalog` 的檢舉凍結介面；11-8b 新的案件、檢舉、認定模型，待辦、事件與清除；11-8c 買家與店家入口；11-8d 後台合併列表（版面 Will 已同意 2026-12-27）；11-8e 刪舊表與舊 RPC。留下的後台寫入 RPC 都要寫稽核。
+    - 驗收：D19、D21 每條規則各一個測試；食安檢舉不論從商品或店家入口進來都用 4 小時期限；兩套舊 RPC 與舊表在 `rg` 為零。
   - [ ] **11-9. `preservation` 成為一般模組**（使用它的有 17 個模組；被擋於：無）。分兩段：
     - 11-9a 先在 platform 內改介面：保留登記只存資料並回答「哪些對象被保留」；`NewGate`、`NewBuyerGate`、`NewStoreGate`、`Place` 收的函式改成收資料。`Policy` 與 `Drain`（清除迴圈）留在 platform、移到 `internal/platform/retention`，不拆給各模組自己串：迴圈只該有一份，而且 `internal/arch/retention_jobs_test.go` 靠 `preservation.Policy` 確認每個清除工作都查過依法保留，漏查會刪掉不可復原的資料。守門在同一次變更改認 `retention.Policy`，mutation：拿掉一個清除工作的 `Policy`，守門要失敗。`evidence` 的清掃迴圈同樣改成不收 `preservation`，留在 platform 當純函式庫，不併入模組（取代 `module-map.csv` 的「併入」：它會呼叫擁有者與 `media`，併入後 `preservation` 就不是最底層）。
     - 11-9b 搬到 `internal/modules/preservation`，17 條依賴進依賴表。鎖順序測試寫明規則：它只寫自己的 hold 列、不依賴任何模組，所以是「被依賴卻最後上鎖」的唯一例外，由測試檢查這兩個條件，不是豁免。
