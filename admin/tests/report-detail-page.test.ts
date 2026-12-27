@@ -7,12 +7,14 @@ import {
 	createRouterTransport,
 	type Transport,
 } from "@connectrpc/connect";
+import { EvidenceSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import {
 	ReportState,
 	ReportSupplementSchema,
 	SellerGovernanceAdminService,
 } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
-import { EvidenceSchema } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import { ReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
 import { ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
@@ -52,6 +54,7 @@ type Handler = (req: Req) => unknown;
 function transportWith(handlers: Record<string, Handler>): Transport {
 	return createRouterTransport(({ service }) => {
 		service(SellerGovernanceAdminService, handlers as never);
+		service(ModerationAdminService, handlers as never);
 	});
 }
 

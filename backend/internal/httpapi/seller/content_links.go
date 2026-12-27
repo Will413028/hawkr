@@ -8,7 +8,7 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
+	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -132,12 +132,12 @@ func sellerMeasures(ctx context.Context, src ContentSource, ms []moderation.Meas
 	return out, nil
 }
 
-func adminMeasuresWith(ctx context.Context, src ContentSource, ms []moderation.Measure, withBodies bool) ([]*adminpb.Measure, error) {
+func adminMeasuresWith(ctx context.Context, src ContentSource, ms []moderation.Measure, withBodies bool) ([]*modpb.Measure, error) {
 	out := toAdminMeasures(ms)
 	var bodies func(int, EvidenceKey, Evidence)
 	if withBodies {
 		bodies = func(i int, key EvidenceKey, e Evidence) {
-			out[i].ContentBodies = append(out[i].ContentBodies, &adminpb.MeasureContentBody{
+			out[i].ContentBodies = append(out[i].ContentBodies, &modpb.MeasureContentBody{
 				Kind: rpc.EnumToProto[pb.ContentKind](key.Kind), Id: key.ID.String(), Body: e.Body, ImageCount: e.ImageCount,
 			})
 		}
@@ -148,11 +148,11 @@ func adminMeasuresWith(ctx context.Context, src ContentSource, ms []moderation.M
 	return out, nil
 }
 
-func adminMeasures(ctx context.Context, src ContentSource, ms []moderation.Measure) ([]*adminpb.Measure, error) {
+func AdminMeasures(ctx context.Context, src ContentSource, ms []moderation.Measure) ([]*modpb.Measure, error) {
 	return adminMeasuresWith(ctx, src, ms, false)
 }
 
-func adminMeasure(ctx context.Context, src ContentSource, m moderation.Measure) (*adminpb.Measure, error) {
+func AdminMeasure(ctx context.Context, src ContentSource, m moderation.Measure) (*modpb.Measure, error) {
 	out, err := adminMeasuresWith(ctx, src, []moderation.Measure{m}, true)
 	if err != nil {
 		return nil, err

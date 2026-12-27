@@ -1,0 +1,96 @@
+package moderation
+
+import (
+	"context"
+	"maps"
+	"time"
+	"uuid"
+
+	"google.golang.org/genproto/googleapis/type/date"
+
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
+)
+
+type Sanctions interface {
+	CreateAuthorityOrder(context.Context, moderation.CreateAuthorityOrderInput) (moderation.CreateAuthorityOrderResult, error)
+	AuthorityOrders(context.Context, moderation.AuthorityOrderListInput) (moderation.AdminAuthorityOrderPage, error)
+	AuthorityOrder(ctx context.Context, id uuid.UUID) (moderation.AdminAuthorityOrder, error)
+	CompleteAuthorityOrder(context.Context, moderation.CompleteAuthorityOrderInput) (moderation.AdminAuthorityOrder, error)
+	ExtendAuthorityOrderHold(context.Context, moderation.ExtendAuthorityOrderHoldInput) (moderation.AdminAuthorityOrder, error)
+	RecordAuthorityTargetNotice(context.Context, moderation.RecordAuthorityTargetNoticeInput) (moderation.AdminAuthorityOrder, error)
+	RevokeAuthorityOrder(context.Context, moderation.RevokeAuthorityOrderInput) (moderation.RevokeAuthorityOrderResult, error)
+	CreateMeasure(context.Context, moderation.CreateMeasureInput) (moderation.CreateMeasureResult, error)
+	Measure(ctx context.Context, measureID uuid.UUID) (moderation.Measure, error)
+	GetMatchReview(ctx context.Context, reviewID uuid.UUID) (moderation.MatchReview, error)
+	ResolveMatchReview(context.Context, moderation.ResolveMatchReviewInput) (moderation.ResolveMatchReviewResult, error)
+	CurrentMeasure(ctx context.Context, measureID uuid.UUID) (moderation.Measure, error)
+	AdminMeasures(context.Context, moderation.AdminMeasureListInput) (moderation.MeasurePage, error)
+	UpdateMeasure(context.Context, moderation.UpdateMeasureInput) (moderation.Measure, error)
+	EndMeasure(context.Context, moderation.EndMeasureInput) (moderation.Measure, error)
+	RevokeMeasure(context.Context, moderation.RevokeMeasureInput) (moderation.Measure, error)
+	ScheduleMeasureReview(context.Context, moderation.ScheduleReviewInput) (moderation.Measure, error)
+	MarkLinkedAccountReviewed(context.Context, moderation.MarkLinkedAccountReviewedInput) error
+	DecideAppeal(context.Context, moderation.DecideAppealInput) (moderation.Measure, error)
+	DecideRemediation(context.Context, moderation.DecideRemediationInput) (moderation.Measure, error)
+	CreateMeasureNote(context.Context, moderation.CreateMeasureNoteInput) (moderation.GovernanceNote, error)
+	MeasureNotes(context.Context, moderation.MeasureNoteListInput) (moderation.NotePage, error)
+	Violation(ctx context.Context, violationID uuid.UUID) (moderation.Violation, error)
+	AdminViolations(context.Context, moderation.ViolationListInput) (moderation.ViolationPage, error)
+}
+
+type ContentOwners interface {
+	ContentOwner(ctx context.Context, t social.Target) (social.ContentOwner, error)
+}
+
+var (
+	createMeasureNotePaths = rpc.FieldPaths{"Body": "note.body"}
+	createWarningPaths     = createMeasurePaths(violationPaths("Violation", "warning.violation"))
+	createSuspensionPaths  = createMeasurePaths(violationPaths("Violation", "suspension.violation"), rpc.FieldPaths{"Risk.Ground": "suspension.risk.ground", "EndsAt": "suspension.end_time", "ReviewBy": "suspension.review_by"})
+	createTerminationPaths = createMeasurePaths(violationPaths("Termination.Violation", "termination.violation"), rpc.FieldPaths{
+		"Termination": "termination", "Termination.Ground": "termination.ground", "Termination.SourceMeasureID": "termination.source_measure_id",
+	})
+	createTakedownPaths = createMeasurePaths(violationPaths("Violation", "content_takedown.violation"), rpc.FieldPaths{
+		"Takedown": "content_takedown", "Takedown.Contents": "content_takedown.contents", "Takedown.Contents[]": "content_takedown.contents[]",
+	})
+	updateMeasurePaths      = rpc.FieldPaths{"StatementToSeller": "measure.statement", "EndsAt": "measure.end_time", "ExpectedVersion": "measure.etag"}
+	endMeasurePaths         = rpc.FieldPaths{"ExpectedVersion": "etag"}
+	revokeMeasurePaths      = rpc.FieldPaths{"ExpectedVersion": "etag"}
+	scheduleReviewPaths     = rpc.FieldPaths{"ExpectedVersion": "etag"}
+	decideAppealPaths       = rpc.FieldPaths{"Outcome": "decision", "ExpectedVersion": "etag"}
+	decideRemediationPaths  = rpc.FieldPaths{"Outcome": "decision", "ExpectedVersion": "etag"}
+	resolveMatchReviewPaths = rpc.FieldPaths{"ExpectedVersion": "etag", "Decision": "decision", "Category": "category", "Severity": "severity", "Statement": "statement", "Note": "note"}
+	listMeasuresPaths       = rpc.FieldPaths{}
+	listViolationsPaths     = rpc.FieldPaths{}
+)
+
+func civilDate(d *date.Date) *time.Time {
+	if d == nil {
+		return nil
+	}
+	t := time.Date(int(d.GetYear()), time.Month(d.GetMonth()), int(d.GetDay()), 0, 0, 0, 0, time.UTC)
+	if t.Year() != int(d.GetYear()) || int(t.Month()) != int(d.GetMonth()) || t.Day() != int(d.GetDay()) || d.GetYear() < 1 {
+		return &time.Time{}
+	}
+	return &t
+}
+
+func createMeasurePaths(parts ...rpc.FieldPaths) rpc.FieldPaths {
+	out := rpc.FieldPaths{"RequestID": "request_id", "StoreID": "store_id", "StatementToSeller": "statement", "Note": "note", "SourceCaseID": "source_case_id", "SourceAuthorityOrderID": "source_authority_order_id"}
+	for _, p := range parts {
+		maps.Copy(out, p)
+	}
+	return out
+}
+
+func violationPaths(domain, proto string) rpc.FieldPaths {
+	return rpc.FieldPaths{
+		domain:                                        proto,
+		domain + ".CitedFindingIDs[]":                 proto + ".cited_finding_ids[]",
+		domain + ".Finding.Category":                  proto + ".finding.category",
+		domain + ".Finding.Severity":                  proto + ".finding.severity",
+		domain + ".Finding.SourceReportIDs[]":         proto + ".finding.source_report_ids[]",
+		domain + ".Finding.SourceAuthorityOrderIDs[]": proto + ".finding.source_authority_order_ids[]",
+	}
+}

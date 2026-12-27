@@ -12,6 +12,7 @@
 package sellerv1alpha1
 
 import (
+	v1alpha11 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	v1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -425,7 +426,7 @@ type CaseInquiryReply struct {
 	// 回覆內容（管理員記下的是摘錄或轉錄），1 到 4000 字。
 	Body string `protobuf:"bytes,1,opt,name=body,proto3" json:"body,omitempty"`
 	// 附件，機敏檔，只經 view_uri 讀（每次讀取都記錄）：GET /api/files/admin/seller/case_inquiries/{inquiry_id}/evidence/{position}。
-	Evidence []*Evidence             `protobuf:"bytes,2,rep,name=evidence,proto3" json:"evidence,omitempty"`
+	Evidence []*v1alpha11.Evidence   `protobuf:"bytes,2,rep,name=evidence,proto3" json:"evidence,omitempty"`
 	Channel  CaseInquiryReplyChannel `protobuf:"varint,3,opt,name=channel,proto3,enum=hawkr.admin.seller.v1alpha1.CaseInquiryReplyChannel" json:"channel,omitempty"`
 	// 收到的時間；案件的「待決定」從它重新起算。
 	ReceiveTime *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=receive_time,json=receiveTime,proto3" json:"receive_time,omitempty"`
@@ -476,7 +477,7 @@ func (x *CaseInquiryReply) GetBody() string {
 	return ""
 }
 
-func (x *CaseInquiryReply) GetEvidence() []*Evidence {
+func (x *CaseInquiryReply) GetEvidence() []*v1alpha11.Evidence {
 	if x != nil {
 		return x.Evidence
 	}
@@ -522,7 +523,7 @@ var File_hawkr_admin_seller_v1alpha1_case_inquiry_proto protoreflect.FileDescrip
 
 const file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDesc = "" +
 	"\n" +
-	".hawkr/admin/seller/v1alpha1/case_inquiry.proto\x12\x1bhawkr.admin.seller.v1alpha1\x1a)hawkr/admin/seller/v1alpha1/measure.proto\x1a$hawkr/common/v1alpha1/deadline.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x88\a\n" +
+	".hawkr/admin/seller/v1alpha1/case_inquiry.proto\x12\x1bhawkr.admin.seller.v1alpha1\x1a-hawkr/admin/moderation/v1alpha1/measure.proto\x1a$hawkr/common/v1alpha1/deadline.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x88\a\n" +
 	"\vCaseInquiry\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x1c\n" +
 	"\acase_id\x18\x02 \x01(\tB\x03\xe0A\x03R\x06caseId\x12\x1e\n" +
@@ -541,10 +542,10 @@ const file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDesc = "" +
 	"\x10can_record_reply\x18\r \x01(\bB\x03\xe0A\x03R\x0ecanRecordReply\x12&\n" +
 	"\fcan_withdraw\x18\x0e \x01(\bB\x03\xe0A\x03R\vcanWithdraw\x121\n" +
 	"\x12reply_evidence_max\x18\x0f \x01(\x05B\x03\xe0A\x03R\x10replyEvidenceMax\x12K\n" +
-	"\x0ereply_deadline\x18\x10 \x01(\v2\x1f.hawkr.common.v1alpha1.DeadlineB\x03\xe0A\x03R\rreplyDeadline\"\x99\x03\n" +
+	"\x0ereply_deadline\x18\x10 \x01(\v2\x1f.hawkr.common.v1alpha1.DeadlineB\x03\xe0A\x03R\rreplyDeadline\"\x9d\x03\n" +
 	"\x10CaseInquiryReply\x12\x12\n" +
-	"\x04body\x18\x01 \x01(\tR\x04body\x12A\n" +
-	"\bevidence\x18\x02 \x03(\v2%.hawkr.admin.seller.v1alpha1.EvidenceR\bevidence\x12N\n" +
+	"\x04body\x18\x01 \x01(\tR\x04body\x12E\n" +
+	"\bevidence\x18\x02 \x03(\v2).hawkr.admin.moderation.v1alpha1.EvidenceR\bevidence\x12N\n" +
 	"\achannel\x18\x03 \x01(\x0e24.hawkr.admin.seller.v1alpha1.CaseInquiryReplyChannelR\achannel\x12=\n" +
 	"\freceive_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vreceiveTime\x12;\n" +
 	"\vrecord_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
@@ -596,7 +597,7 @@ var file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_goTypes = []any{
 	(*CaseInquiryReply)(nil),      // 5: hawkr.admin.seller.v1alpha1.CaseInquiryReply
 	(*timestamppb.Timestamp)(nil), // 6: google.protobuf.Timestamp
 	(*v1alpha1.Deadline)(nil),     // 7: hawkr.common.v1alpha1.Deadline
-	(*Evidence)(nil),              // 8: hawkr.admin.seller.v1alpha1.Evidence
+	(*v1alpha11.Evidence)(nil),    // 8: hawkr.admin.moderation.v1alpha1.Evidence
 }
 var file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_depIdxs = []int32{
 	0,  // 0: hawkr.admin.seller.v1alpha1.CaseInquiry.kind:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiryKind
@@ -606,7 +607,7 @@ var file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_depIdxs = []int32{
 	3,  // 4: hawkr.admin.seller.v1alpha1.CaseInquiry.withdraw_cause:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiryWithdrawCause
 	6,  // 5: hawkr.admin.seller.v1alpha1.CaseInquiry.withdraw_time:type_name -> google.protobuf.Timestamp
 	7,  // 6: hawkr.admin.seller.v1alpha1.CaseInquiry.reply_deadline:type_name -> hawkr.common.v1alpha1.Deadline
-	8,  // 7: hawkr.admin.seller.v1alpha1.CaseInquiryReply.evidence:type_name -> hawkr.admin.seller.v1alpha1.Evidence
+	8,  // 7: hawkr.admin.seller.v1alpha1.CaseInquiryReply.evidence:type_name -> hawkr.admin.moderation.v1alpha1.Evidence
 	2,  // 8: hawkr.admin.seller.v1alpha1.CaseInquiryReply.channel:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiryReplyChannel
 	6,  // 9: hawkr.admin.seller.v1alpha1.CaseInquiryReply.receive_time:type_name -> google.protobuf.Timestamp
 	6,  // 10: hawkr.admin.seller.v1alpha1.CaseInquiryReply.record_time:type_name -> google.protobuf.Timestamp
@@ -622,7 +623,6 @@ func file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_init() {
 	if File_hawkr_admin_seller_v1alpha1_case_inquiry_proto != nil {
 		return
 	}
-	file_hawkr_admin_seller_v1alpha1_measure_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

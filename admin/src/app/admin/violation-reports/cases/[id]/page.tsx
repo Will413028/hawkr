@@ -3,13 +3,17 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { createClient } from "@connectrpc/connect";
 import { useMutation, useQuery, useTransport } from "@connectrpc/connect-query";
+import type {
+	CreateMeasureRequestSchema,
+	Measure,
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import type { CaseInquiry } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/case_inquiry_pb";
 import {
-	type CreateMeasureRequestSchema,
 	type Report,
 	SellerGovernanceAdminService,
 } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
-import type { Measure } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -112,6 +116,7 @@ export default function CaseDetailPage() {
 	);
 
 	const G = SellerGovernanceAdminService.method;
+	const M = ModerationAdminService.method;
 	const decide = useMutation(G.decideCase, { onSuccess: invalidate });
 	const changeSeverity = useMutation(G.changeCaseSeverity, {
 		onSuccess: invalidate,
@@ -127,7 +132,7 @@ export default function CaseDetailPage() {
 	});
 	const resolve = useMutation(G.resolveReport, { onSuccess: invalidate });
 	const move = useMutation(G.moveReport, { onSuccess: invalidate });
-	const createMeasure = useMutation(G.createMeasure, { onSuccess: invalidate });
+	const createMeasure = useMutation(M.createMeasure, { onSuccess: invalidate });
 
 	const run = async (
 		call: () => Promise<unknown>,

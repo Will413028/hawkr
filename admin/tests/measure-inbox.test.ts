@@ -5,7 +5,8 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
 	MeasureRequestSchema,
 	MeasureSchema,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+
 import {
 	MeasureRequestKind,
 	MeasureRequestState,

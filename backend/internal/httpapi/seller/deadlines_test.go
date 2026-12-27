@@ -47,9 +47,9 @@ func TestEveryDeadlineFieldIsEmittedOnlyWhileTheObligationExists(t *testing.T) {
 
 	m := riskMeasureFixture()
 	m.ReviewDeadline = dl(4*time.Minute, 7*24*time.Hour)
-	wantWire(t, "Measure.review_deadline", toAdminMeasure(m).GetReviewDeadline(), m.ReviewDeadline)
+	wantWire(t, "Measure.review_deadline", ToAdminMeasure(m).GetReviewDeadline(), m.ReviewDeadline)
 	m.ReviewDeadline = nil
-	wantWire(t, "Measure.review_deadline（結束後）", toAdminMeasure(m).GetReviewDeadline(), nil)
+	wantWire(t, "Measure.review_deadline（結束後）", ToAdminMeasure(m).GetReviewDeadline(), nil)
 	request := moderation.MeasureRequest{ID: uuid.NewV7(), Kind: moderation.RequestKindAppeal, State: moderation.RequestPending, SubmittedAt: start, DecideDeadline: dl(0, 7*24*time.Hour)}
 	wantWire(t, "MeasureRequest.decide_deadline", toAdminRequest(request).GetDecideDeadline(), request.DecideDeadline)
 	request.DecideDeadline = nil

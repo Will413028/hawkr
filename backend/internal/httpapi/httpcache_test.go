@@ -16,6 +16,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	modmoderation "github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	modsocial "github.com/Will413028/hawkr/backend/internal/modules/social"
 )
 
 func TestCachePolicyVary(t *testing.T) {
@@ -104,7 +106,7 @@ func TestClaimableCampaignsAreNotSharedCachedWithCredentials(t *testing.T) {
 }
 
 func TestPublicViewerDependenceIsDeclaredForEveryProcedure(t *testing.T) {
-	services, err := connectServices(Deps{Catalog: &modcatalog.Module{}, ClosingOrders: struct{ httpseller.ClosingOrders }{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
+	services, err := connectServices(Deps{Moderation: &modmoderation.Module{}, Social: &modsocial.Module{}, Catalog: &modcatalog.Module{}, ClosingOrders: struct{ httpseller.ClosingOrders }{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatalf("connectServices：%v", err)
 	}

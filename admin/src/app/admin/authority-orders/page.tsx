@@ -5,8 +5,9 @@ import { useQuery } from "@connectrpc/connect-query";
 import {
 	type AuthorityOrder,
 	AuthorityOrderState,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/authority_order_pb";
-import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+
 import Link from "next/link";
 import { useState } from "react";
 import { DeadlineText } from "@/components/UI";
@@ -80,7 +81,7 @@ export default function AuthorityOrdersPage() {
 	const [pageTokens, setPageTokens] = useState(firstPage);
 	const now = useNow(LIST_REFRESH_MS);
 	const orders = useQuery(
-		SellerGovernanceAdminService.method.listAuthorityOrders,
+		ModerationAdminService.method.listAuthorityOrders,
 		{
 			state: tab.state,
 			pageSize: PAGE_SIZE,

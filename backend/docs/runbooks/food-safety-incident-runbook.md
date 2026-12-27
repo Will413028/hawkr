@@ -23,7 +23,7 @@ admin「商家通報」→「待分案」分頁（每 30 秒自動更新）。�
          { 種類: 停權, 類別: 食安（案件預填）, 嚴重度: 高 / 嚴重,
            結束時間: <now + N 天>,
            來源通報: 案件裡的通報（預填，最多 20 筆）, ... }
-       API 是 SellerGovernanceAdminService/CreateMeasure（帶 source_case_id），欄位見 1.4
+       API 是 ModerationAdminService/CreateMeasure（帶 source_case_id），欄位見 1.4
        建立措施沒有離線 SQL 後備
   5. 暫不停權？建立警告，或在案件註記寫明「請賣家協助調查／下架自查」並以平台管道聯絡賣家
   6. [結案]：採取措施／不採取措施；還沒有結果的通報會帶入結果，並通知通報人
@@ -119,10 +119,10 @@ admin UI 案件詳情 → [建立措施]／[建立風險措施]／[終止合作]
 
 **種類與嚴重度的選用建議** → 見 [seller-governance-shared.md §1](./seller-governance-shared.md)。
 
-API 是 Connect 的 `hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/CreateMeasure`（admin UI 的對話框呼叫的就是它）。`request_id`（UUIDv4，選填，AIP-155）：重送同一個請求用同一個 `request_id`，內容相同回傳原本的措施，內容不同的重送會被拒絕；`source_case_id` 不同是不同的請求。API 範例：
+API 是 Connect 的 `hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateMeasure`（admin UI 的對話框呼叫的就是它）。`request_id`（UUIDv4，選填，AIP-155）：重送同一個請求用同一個 `request_id`，內容相同回傳原本的措施，內容不同的重送會被拒絕；`source_case_id` 不同是不同的請求。API 範例：
 
 ```http
-POST /hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/CreateMeasure
+POST /hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateMeasure
 Authorization: Bearer <admin_token>
 Content-Type: application/json
 

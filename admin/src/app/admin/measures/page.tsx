@@ -2,7 +2,7 @@
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useQuery } from "@connectrpc/connect-query";
-import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import Link from "next/link";
 import { useState } from "react";
 import { DeadlineLine, StatusBadge } from "@/components/UI";
@@ -41,7 +41,7 @@ export default function MeasureInbox() {
 	const [tab, setTab] = useState<MeasureListTab>(MEASURE_LIST_TABS[0]);
 
 	const list = useQuery(
-		SellerGovernanceAdminService.method.listMeasures,
+		ModerationAdminService.method.listMeasures,
 		measureListRequest(tab, currentToken(pageTokens), PAGE_SIZE),
 	);
 	const measures = list.data?.measures ?? [];

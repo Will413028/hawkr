@@ -13,13 +13,14 @@ import {
 import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
 import { CouponAdminService } from "@hawkr/api/gen/hawkr/admin/coupon/v1alpha1/coupon_pb";
 import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
+import type {
+	CreateMeasureRequestSchema,
+	Measure,
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { OrderingAdminService } from "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb";
 import { PaymentAdminService } from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
-import {
-	type CreateMeasureRequestSchema,
-	SellerGovernanceAdminService,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
-import type { Measure } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+
 import {
 	type RevealStoreContactResponse,
 	SellerAdminService,
@@ -70,7 +71,6 @@ import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
 import { useRevealed } from "@/lib/use-revealed";
 import { useScrollToHash } from "@/lib/use-scroll-to-hash";
 import { imageUri } from "@/utils/image";
-import { buildImageUrl } from "@/utils/media";
 import { kycBadge } from "../store-row";
 import {
 	ActiveMeasureCards,
@@ -284,13 +284,13 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 		});
 		queryClient.invalidateQueries({
 			queryKey: createConnectQueryKey({
-				schema: SellerGovernanceAdminService.method.listMeasures,
+				schema: ModerationAdminService.method.listMeasures,
 				cardinality: undefined,
 			}),
 		});
 		queryClient.invalidateQueries({
 			queryKey: createConnectQueryKey({
-				schema: SellerGovernanceAdminService.method.getMeasure,
+				schema: ModerationAdminService.method.getMeasure,
 				cardinality: undefined,
 			}),
 		});
@@ -309,11 +309,11 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 	};
 
 	const createMeasureMutation = useConnectMutation(
-		SellerGovernanceAdminService.method.createMeasure,
+		ModerationAdminService.method.createMeasure,
 		{ onSuccess: invalidateStore },
 	);
 	const endMeasureMutation = useConnectMutation(
-		SellerGovernanceAdminService.method.endMeasure,
+		ModerationAdminService.method.endMeasure,
 		{ onSuccess: invalidateStore },
 	);
 

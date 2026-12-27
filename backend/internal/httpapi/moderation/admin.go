@@ -2,17 +2,20 @@ package moderation
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
+	"uuid"
+
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
-	"uuid"
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -53,13 +56,34 @@ type EvidenceOwners struct {
 }
 
 type Admin struct {
-	cases  Cases
-	owners EvidenceOwners
+	cases     Cases
+	owners    EvidenceOwners
+	sanctions Sanctions
+	contents  ContentOwners
+	links     httpseller.ContentSource
 }
 
 var _ moderationv1alpha1connect.ModerationAdminServiceHandler = (*Admin)(nil)
 
-func NewAdmin(cases Cases, owners EvidenceOwners) *Admin { return &Admin{cases: cases, owners: owners} }
+type AdminDeps struct {
+	Module        *moderation.Module
+	Evidence      EvidenceOwners
+	ContentOwners *social.Module
+	Links         *httpseller.OwnerContents
+}
+
+func NewAdmin(d AdminDeps) (*Admin, error) {
+	if d.Module == nil {
+		return nil, errors.New("moderation admin：需要 Module")
+	}
+	if d.ContentOwners == nil {
+		return nil, errors.New("moderation admin：需要 ContentOwners")
+	}
+	if d.Links == nil {
+		return nil, errors.New("moderation admin：需要 Links")
+	}
+	return &Admin{cases: d.Module, owners: d.Evidence, sanctions: d.Module, contents: d.ContentOwners, links: d.Links}, nil
+}
 
 var (
 	listPaths    = rpc.FieldPaths{"State": "state", "TargetKind": "target_kind"}

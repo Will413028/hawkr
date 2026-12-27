@@ -3,7 +3,7 @@
 // Source: hawkr/admin/seller/v1alpha1/seller.proto
 
 // seller 模組給後台的 API：店家的清單與統計、身分認證（KYC）的審核。停權是措施
-// （警告與停權），建立、結束與撤銷在 hawkr.admin.seller.v1alpha1 的 SellerGovernanceAdminService。
+// （警告與停權），建立、結束與撤銷在 hawkr.admin.moderation.v1alpha1 的 ModerationAdminService。
 // 前台的 API 在 hawkr.seller.v1alpha1。
 // 後台刪整個帳號在 hawkr.admin.identity.v1alpha1 的 DeleteAccount。
 //

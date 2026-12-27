@@ -18,10 +18,12 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/adminauth"
 	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	modmoderation "github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	modsocial "github.com/Will413028/hawkr/backend/internal/modules/social"
 )
 
 func TestMountedAdminServicesMatchTheDeclarations(t *testing.T) {
-	services, err := connectServices(Deps{Catalog: &modcatalog.Module{}, ClosingOrders: struct{ httpseller.ClosingOrders }{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
+	services, err := connectServices(Deps{Moderation: &modmoderation.Module{}, Social: &modsocial.Module{}, Catalog: &modcatalog.Module{}, ClosingOrders: struct{ httpseller.ClosingOrders }{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +63,7 @@ func TestMountedAdminServiceWithoutDeclarationsIsRejected(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	real, err := connectServices(Deps{Catalog: &modcatalog.Module{}, ClosingOrders: struct{ httpseller.ClosingOrders }{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
+	real, err := connectServices(Deps{Moderation: &modmoderation.Module{}, Social: &modsocial.Module{}, Catalog: &modcatalog.Module{}, ClosingOrders: struct{ httpseller.ClosingOrders }{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}

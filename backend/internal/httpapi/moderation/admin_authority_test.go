@@ -1,4 +1,4 @@
-package seller
+package moderation
 
 import (
 	"context"
@@ -10,14 +10,15 @@ import (
 	"time"
 	"uuid"
 
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
+
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/type/date"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -28,7 +29,7 @@ import (
 )
 
 type authorityModule struct {
-	GovernanceModule
+	Sanctions
 	create   moderation.CreateAuthorityOrderInput
 	list     moderation.AuthorityOrderListInput
 	complete moderation.CompleteAuthorityOrderInput
@@ -173,7 +174,7 @@ func TestAuthorityOrderCarriesDueCoverageAndNotice(t *testing.T) {
 
 func TestCreateAuthorityOrderParsesTargetsAndRequestID(t *testing.T) {
 	m := &authorityModule{order: authorityFixture(false)}
-	h := NewTestGovernance(t, m)
+	h := newTestAdmin(t, m)
 	req := uuid.NewV4()
 	due := governanceNow.Add(5 * 24 * time.Hour)
 	_, err := h.CreateAuthorityOrder(adminCtx(42), connect.NewRequest(&adminpb.CreateAuthorityOrderRequest{
@@ -214,7 +215,7 @@ func TestCreateAuthorityOrderMapsCatalogErrorsToTargetProductIDs(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := &authorityModule{err: &moderation.AuthorityOrderTargetEventError{TargetPosition: 1, Err: fmt.Errorf("synchronous subscriber: %w", cause)}}
-			h := NewTestGovernance(t, m)
+			h := newTestAdmin(t, m)
 			req := &adminpb.CreateAuthorityOrderRequest{
 				Targets: []*adminpb.AuthorityOrderTarget{
 					{AccountId: "5", ProductIds: []string{bad.String()}},
@@ -225,7 +226,7 @@ func TestCreateAuthorityOrderMapsCatalogErrorsToTargetProductIDs(t *testing.T) {
 			wrapped := rpc.NewInterceptor(slog.New(slog.NewTextHandler(&logs, nil))).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 				return h.CreateAuthorityOrder(ctx, connect.NewRequest(req))
 			})
-			_, err := wrapped(adminCtx(42), fakeRequest{procedure: sellerv1alpha1connect.SellerGovernanceAdminServiceCreateAuthorityOrderProcedure, msg: req})
+			_, err := wrapped(adminCtx(42), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceCreateAuthorityOrderProcedure, msg: req})
 			if connect.CodeOf(err) != connect.CodeInvalidArgument {
 				t.Fatalf("code=%s, err=%v, want invalid_argument", connect.CodeOf(err), err)
 			}
@@ -238,7 +239,7 @@ func TestCreateAuthorityOrderMapsCatalogErrorsToTargetProductIDs(t *testing.T) {
 
 func TestAuthorityFieldErrorsPointToRequestPaths(t *testing.T) {
 	m := &authorityModule{order: authorityFixture(false)}
-	h := NewTestGovernance(t, m)
+	h := newTestAdmin(t, m)
 	id := uuid.NewV7().String()
 	type call func(ctx context.Context) error
 	cases := []struct {
@@ -247,14 +248,14 @@ func TestAuthorityFieldErrorsPointToRequestPaths(t *testing.T) {
 		req       proto.Message
 		fields    map[string]string
 	}{
-		{sellerv1alpha1connect.SellerGovernanceAdminServiceCreateAuthorityOrderProcedure, func(ctx context.Context) error {
+		{moderationv1alpha1connect.ModerationAdminServiceCreateAuthorityOrderProcedure, func(ctx context.Context) error {
 			_, err := h.CreateAuthorityOrder(ctx, connect.NewRequest(&adminpb.CreateAuthorityOrderRequest{}))
 			return err
 		}, &adminpb.CreateAuthorityOrderRequest{}, map[string]string{
 			"Agency": "agency", "DocumentNo": "document_no", "ReceivedAt": "receive_time", "Kind": "kind", "Summary": "summary", "DueAt": "due_time", "RequestID": "request_id",
 			"Targets": "targets", "Targets[0].AccountID": "targets[0].account_id", "Targets[1].StoreID": "targets[1].store_id", "Targets[2].ProductIDs": "targets[2].product_ids",
 		}},
-		{sellerv1alpha1connect.SellerGovernanceAdminServiceCompleteAuthorityOrderProcedure, func(ctx context.Context) error {
+		{moderationv1alpha1connect.ModerationAdminServiceCompleteAuthorityOrderProcedure, func(ctx context.Context) error {
 			_, err := h.CompleteAuthorityOrder(ctx, connect.NewRequest(&adminpb.CompleteAuthorityOrderRequest{Id: id, Etag: "1"}))
 			return err
 		}, &adminpb.CompleteAuthorityOrderRequest{}, map[string]string{
@@ -262,11 +263,11 @@ func TestAuthorityFieldErrorsPointToRequestPaths(t *testing.T) {
 			"TargetNotices[1].Notice.Kind": "target_notices[1].notice.kind", "TargetNotices[0].Notice.NotifiedAt": "target_notices[0].notice.notify_time",
 			"TargetNotices[0].Notice.RecheckOn": "target_notices[0].notice.recheck_date", "TargetNotices[0].Notice.Note": "target_notices[0].notice.note",
 		}},
-		{sellerv1alpha1connect.SellerGovernanceAdminServiceExtendAuthorityOrderHoldProcedure, func(ctx context.Context) error {
+		{moderationv1alpha1connect.ModerationAdminServiceExtendAuthorityOrderHoldProcedure, func(ctx context.Context) error {
 			_, err := h.ExtendAuthorityOrderHold(ctx, connect.NewRequest(&adminpb.ExtendAuthorityOrderHoldRequest{Id: id, Etag: "1", HoldUntil: timestamppb.New(governanceNow)}))
 			return err
 		}, &adminpb.ExtendAuthorityOrderHoldRequest{}, map[string]string{"Reason": "reason", "HoldUntil": "hold_until"}},
-		{sellerv1alpha1connect.SellerGovernanceAdminServiceRecordAuthorityTargetNoticeProcedure, func(ctx context.Context) error {
+		{moderationv1alpha1connect.ModerationAdminServiceRecordAuthorityTargetNoticeProcedure, func(ctx context.Context) error {
 			_, err := h.RecordAuthorityTargetNotice(ctx, connect.NewRequest(&adminpb.RecordAuthorityTargetNoticeRequest{Id: id, Etag: "1"}))
 			return err
 		}, &adminpb.RecordAuthorityTargetNoticeRequest{}, map[string]string{
@@ -290,7 +291,7 @@ func TestAuthorityFieldErrorsPointToRequestPaths(t *testing.T) {
 
 func TestAuthorityCommandsRequireEtagAndConvertNotices(t *testing.T) {
 	m := &authorityModule{order: authorityFixture(true)}
-	h := NewTestGovernance(t, m)
+	h := newTestAdmin(t, m)
 	id := uuid.NewV7()
 	at := governanceNow.Add(-time.Hour)
 	provide := governanceNow.Add(-2 * time.Hour)
@@ -360,7 +361,7 @@ func TestAuthorityCommandsRequireEtagAndConvertNotices(t *testing.T) {
 func TestListAuthorityOrdersBindsThePageTokenToTheFilter(t *testing.T) {
 	cursor := &moderation.AuthorityCursor{At: governanceNow, ID: uuid.NewV7()}
 	m := &authorityModule{page: moderation.AdminAuthorityOrderPage{Items: []moderation.AdminAuthorityOrder{authorityFixture(false)}, Next: cursor}}
-	h := NewTestGovernance(t, m)
+	h := newTestAdmin(t, m)
 	req := &adminpb.ListAuthorityOrdersRequest{PageSize: 2, State: adminpb.AuthorityOrderState_AUTHORITY_ORDER_STATE_OPEN, AccountId: "5"}
 	got, err := h.ListAuthorityOrders(adminCtx(1), connect.NewRequest(req))
 	if err != nil {
@@ -388,7 +389,7 @@ func TestListAuthorityOrdersBindsThePageTokenToTheFilter(t *testing.T) {
 
 func TestCreateMeasureCarriesTheSourceAuthorityOrders(t *testing.T) {
 	m := &measureCapture{}
-	h := NewTestGovernance(t, m)
+	h := newTestAdmin(t, m)
 	order, cited := uuid.NewV7(), uuid.NewV7()
 	_, _ = h.CreateMeasure(adminCtx(42), connect.NewRequest(&adminpb.CreateMeasureRequest{
 		StoreId: "12", Statement: "x", Note: "n", SourceAuthorityOrderId: order.String(),
@@ -416,7 +417,7 @@ func TestCreateMeasureCarriesTheSourceAuthorityOrders(t *testing.T) {
 }
 
 type measureCapture struct {
-	GovernanceModule
+	Sanctions
 	in   moderation.CreateMeasureInput
 	list moderation.AdminMeasureListInput
 }
@@ -433,9 +434,9 @@ func (m *measureCapture) AdminMeasures(_ context.Context, in moderation.AdminMea
 
 func TestListMeasuresPageTokenIsBoundToTheSourceAuthorityOrder(t *testing.T) {
 	m := &measureCapture{}
-	h := NewTestGovernance(t, m)
+	h := newTestAdmin(t, m)
 	order := uuid.NewV7()
-	scope := rpc.FilterScope(sellerv1alpha1connect.SellerGovernanceAdminServiceListMeasuresProcedure, "", "", "MEASURE_STATE_UNSPECIFIED",
+	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListMeasuresProcedure, "", "", "MEASURE_STATE_UNSPECIFIED",
 		"MEASURE_BASIS_UNSPECIFIED", "MEASURE_REQUEST_STATE_UNSPECIFIED", "MEASURE_REQUEST_KIND_UNSPECIFIED", "false", "", "", order.String())
 	token := rpc.TokenFor(scope, &moderation.MeasureCursor{SortAt: governanceNow, ID: uuid.NewV7()})
 	if _, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, SourceAuthorityOrderId: order.String()})); err != nil || m.list.After == nil {
@@ -477,7 +478,7 @@ func TestAuthorityOrderCarriesRevocationAndServerDerivedAvailability(t *testing.
 	}
 
 	m := &authorityModule{order: authorityFixture(false)}
-	h := NewTestGovernance(t, m)
+	h := newTestAdmin(t, m)
 	id := m.order.ID.String()
 	resp, err := h.RevokeAuthorityOrder(adminCtx(42), connect.NewRequest(&adminpb.RevokeAuthorityOrderRequest{Id: id, Etag: "3", Reason: "登記錯誤"}))
 	if err != nil {

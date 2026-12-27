@@ -219,7 +219,7 @@ func (h *Admin) GetStore(ctx context.Context, req *connect.Request[adminpb.GetSt
 	if err != nil {
 		return nil, err
 	}
-	active, err := adminMeasures(ctx, h.links, state.Active)
+	active, err := AdminMeasures(ctx, h.links, state.Active)
 	if err != nil {
 		return nil, err
 	}
@@ -246,7 +246,7 @@ func (h *Admin) GetStore(ctx context.Context, req *connect.Request[adminpb.GetSt
 		if application.DecidedAt != nil {
 			out.Kyc.DecideTime = timestamppb.New(*application.DecidedAt)
 		}
-		out.Kyc.DecideDeadline = toDeadline(application.DecideDeadline)
+		out.Kyc.DecideDeadline = ToDeadline(application.DecideDeadline)
 	}
 	return connect.NewResponse(out), nil
 }

@@ -81,10 +81,10 @@ type dashboardPeriod struct {
 func (p dashboardPeriod) window() SalesWindow { return SalesWindow{Start: p.start, End: p.end} }
 
 func (p dashboardPeriod) proto() *pb.DashboardPeriod {
-	return &pb.DashboardPeriod{FirstDate: protoDate(p.start), LastDate: protoDate(p.end.AddDate(0, 0, -1))}
+	return &pb.DashboardPeriod{FirstDate: ProtoDate(p.start), LastDate: ProtoDate(p.end.AddDate(0, 0, -1))}
 }
 
-func protoDate(t time.Time) *date.Date {
+func ProtoDate(t time.Time) *date.Date {
 	y, m, d := t.Date()
 	return &date.Date{Year: int32(y), Month: int32(m), Day: int32(d)} //nolint:gosec // 年月日在 int32 範圍內
 }

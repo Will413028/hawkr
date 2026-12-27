@@ -5,16 +5,15 @@ import {
 	type CreateMeasureNoteRequestSchema,
 	type DecideAppealRequestSchema,
 	type DecideRemediationRequestSchema,
-	type RevokeMeasureRequestSchema,
-	type ScheduleMeasureReviewRequestSchema,
-	type UpdateMeasureRequestSchema,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
-import {
 	type Evidence,
 	type Measure,
 	type MeasureActionUnavailability,
 	MeasureSchema,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+	type RevokeMeasureRequestSchema,
+	type ScheduleMeasureReviewRequestSchema,
+	type UpdateMeasureRequestSchema,
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+
 import { MeasureRequestState } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";

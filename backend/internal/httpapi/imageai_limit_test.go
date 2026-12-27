@@ -12,6 +12,8 @@ import (
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
+	modmoderation "github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	modsocial "github.com/Will413028/hawkr/backend/internal/modules/social"
 )
 
 func postJSON(t *testing.T, services []service, path, method, body string) int {
@@ -33,7 +35,7 @@ func postJSON(t *testing.T, services []service, path, method, body string) int {
 }
 
 func TestImageAiServiceAcceptsA3MiBRequestAndEveryOtherServiceKeepsTwoMiB(t *testing.T) {
-	services, err := connectServices(Deps{ClosingOrders: struct{ httpseller.ClosingOrders }{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)},
+	services, err := connectServices(Deps{Moderation: &modmoderation.Module{}, Social: &modsocial.Module{}, ClosingOrders: struct{ httpseller.ClosingOrders }{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)},
 		handlerOptions(slog.New(slog.DiscardHandler))...)
 	if err != nil {
 		t.Fatal(err)

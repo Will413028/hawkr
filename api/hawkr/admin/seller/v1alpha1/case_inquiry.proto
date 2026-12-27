@@ -6,7 +6,7 @@ syntax = "proto3";
 // 回應帶 Case，所以請求與回應放在那裡，避免兩個檔案互相 import）。
 package hawkr.admin.seller.v1alpha1;
 
-import "hawkr/admin/seller/v1alpha1/measure.proto";
+import "hawkr/admin/moderation/v1alpha1/measure.proto";
 import "hawkr/common/v1alpha1/deadline.proto";
 import "google/api/field_behavior.proto";
 import "google/protobuf/timestamp.proto";
@@ -82,7 +82,7 @@ message CaseInquiryReply {
   // 回覆內容（管理員記下的是摘錄或轉錄），1 到 4000 字。
   string body = 1;
   // 附件，機敏檔，只經 view_uri 讀（每次讀取都記錄）：GET /api/files/admin/seller/case_inquiries/{inquiry_id}/evidence/{position}。
-  repeated Evidence evidence = 2;
+  repeated hawkr.admin.moderation.v1alpha1.Evidence evidence = 2;
   CaseInquiryReplyChannel channel = 3;
   // 收到的時間；案件的「待決定」從它重新起算。
   google.protobuf.Timestamp receive_time = 4;

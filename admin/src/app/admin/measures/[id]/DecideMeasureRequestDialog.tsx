@@ -1,6 +1,6 @@
 "use client";
 
-import type { Measure } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+import type { Measure } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import { useState } from "react";
 import { Button, Dialog } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";

@@ -91,14 +91,8 @@ test("商品下架走 Connect CreateMeasure，商家詳情與商品列表都不�
 		"utf8",
 	);
 
-	assert.match(
-		merchantPage,
-		/SellerGovernanceAdminService\.method\.createMeasure/u,
-	);
-	assert.match(
-		productsPage,
-		/SellerGovernanceAdminService\.method\.createMeasure/u,
-	);
+	assert.match(merchantPage, /ModerationAdminService\.method\.createMeasure/u);
+	assert.match(productsPage, /ModerationAdminService\.method\.createMeasure/u);
 	assert.match(merchantPage, /ProductTakedownDialog/u);
 	assert.match(productsPage, /ProductTakedownDialog/u);
 	assert.match(dialog, /kind=\{productTakedownKind\(\)\}/u);

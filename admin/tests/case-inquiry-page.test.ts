@@ -7,6 +7,7 @@ import {
 	createRouterTransport,
 	type Transport,
 } from "@connectrpc/connect";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import {
 	CaseInquiryKind,
 	CaseInquiryReplyChannel,
@@ -55,9 +56,12 @@ function transportWith(gov: Record<string, Handler>): Transport {
 	return createRouterTransport(({ service }) => {
 		service(SellerGovernanceAdminService, {
 			listReports: () => ({ reports: [] }),
-			listMeasures: () => ({ measures: [] }),
 			listCaseNotes: () => ({ notes: [] }),
 			listCaseInquiries: () => ({ inquiries: [] }),
+			...gov,
+		} as never);
+		service(ModerationAdminService, {
+			listMeasures: () => ({ measures: [] }),
 			...gov,
 		} as never);
 		service(SellerAdminService, {

@@ -14,7 +14,9 @@ import {
 	AuthorityOrderState,
 	AuthorityStoreCoverage,
 	AuthorityTargetNoticeKind,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/authority_order_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+
 import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
 import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { DeadlineSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/deadline_pb";
@@ -111,10 +113,13 @@ function transportWith(
 ): Transport {
 	return createRouterTransport(({ service }) => {
 		service(SellerGovernanceAdminService, {
+			listReports: () => ({ reports: [] }),
+			...gov,
+		} as never);
+		service(ModerationAdminService, {
 			listAuthorityOrders: () => ({ orders: [] }),
 			getAuthorityOrder: () => ({ order: order() }),
 			listMeasures: () => ({ measures: [] }),
-			listReports: () => ({ reports: [] }),
 			...gov,
 		} as never);
 		service(SellerAdminService, {

@@ -1,4 +1,4 @@
-import type { SeverityChange } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+import type { SeverityChange } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import { violationSeverityText } from "@/app/admin/merchants/[id]/measure";
 
 export function severityChangeText(

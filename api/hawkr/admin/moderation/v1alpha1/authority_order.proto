@@ -5,9 +5,11 @@ syntax = "proto3";
 // 完成時記處理摘要與每個對象的告知（DSA 9(5)、10(5) 的基準：被指名者要被告知，機關要求時可以暫不告知）；保存期限讓被指名者在 seller 的個資不被
 // 關店後的清理刪除（預設收文後 184 天，只能延長，每次延長留下前後值與原因，完成不解除保存）。保存涵蓋被指名帳號與店家的資料。
 // 指令（CreateAuthorityOrder、ListAuthorityOrders、GetAuthorityOrder、
-// CompleteAuthorityOrder、ExtendAuthorityOrderHold、RecordAuthorityTargetNotice、RevokeAuthorityOrder）在 SellerGovernanceAdminService（governance.proto）。
+// CompleteAuthorityOrder、ExtendAuthorityOrderHold、RecordAuthorityTargetNotice、RevokeAuthorityOrder）在 ModerationAdminService（moderation.proto）。
 // 來函建立後不能改（文號、種類、對象）；登記錯了：在完成之前撤銷登記（RevokeAuthorityOrder，附原因、解除保存、紀錄保留），再登記正確的一筆。
-package hawkr.admin.seller.v1alpha1;
+//
+// 版本衝突（aborted、ErrorInfo.reason 是 VERSION_CONFLICT）的 ErrorInfo.metadata 的 `conflictTarget` 是 `authority_order`：來函指令帶的來函 etag 過時。
+package hawkr.admin.moderation.v1alpha1;
 
 import "hawkr/common/v1alpha1/deadline.proto";
 import "google/api/field_behavior.proto";

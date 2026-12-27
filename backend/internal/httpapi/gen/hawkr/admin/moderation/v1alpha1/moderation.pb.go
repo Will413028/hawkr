@@ -1693,7 +1693,7 @@ var File_hawkr_admin_moderation_v1alpha1_moderation_proto protoreflect.FileDescr
 
 const file_hawkr_admin_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"\n" +
-	"0hawkr/admin/moderation/v1alpha1/moderation.proto\x12\x1fhawkr.admin.moderation.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a*hawkr/moderation/v1alpha1/moderation.proto\x1a\"hawkr/seller/v1alpha1/seller.proto\"\xd7\x06\n" +
+	"0hawkr/admin/moderation/v1alpha1/moderation.proto\x12\x1fhawkr.admin.moderation.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a*hawkr/moderation/v1alpha1/moderation.proto\x1a\"hawkr/seller/v1alpha1/seller.proto\x1a5hawkr/admin/moderation/v1alpha1/authority_order.proto\x1a-hawkr/admin/moderation/v1alpha1/measure.proto\"\xd7\x06\n" +
 	"\x04Case\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12D\n" +
 	"\x06target\x18\x02 \x01(\v2'.hawkr.moderation.v1alpha1.ReportTargetB\x03\xe0A\x03R\x06target\x12E\n" +
@@ -1844,13 +1844,38 @@ const file_hawkr_admin_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"\x10CASE_ACTION_HIDE\x10\x01\x12\x14\n" +
 	"\x10CASE_ACTION_WARN\x10\x02\x12\x13\n" +
 	"\x0fCASE_ACTION_BAN\x10\x03\x12\x18\n" +
-	"\x14CASE_ACTION_TAKEDOWN\x10\x042\xf5\x03\n" +
+	"\x14CASE_ACTION_TAKEDOWN\x10\x042\xb8\x1d\n" +
 	"\x16ModerationAdminService\x12w\n" +
 	"\tListCases\x121.hawkr.admin.moderation.v1alpha1.ListCasesRequest\x1a2.hawkr.admin.moderation.v1alpha1.ListCasesResponse\"\x03\x90\x02\x01\x12q\n" +
 	"\aGetCase\x12/.hawkr.admin.moderation.v1alpha1.GetCaseRequest\x1a0.hawkr.admin.moderation.v1alpha1.GetCaseResponse\"\x03\x90\x02\x01\x12u\n" +
 	"\n" +
 	"DecideCase\x122.hawkr.admin.moderation.v1alpha1.DecideCaseRequest\x1a3.hawkr.admin.moderation.v1alpha1.DecideCaseResponse\x12x\n" +
-	"\vReverseHide\x123.hawkr.admin.moderation.v1alpha1.ReverseHideRequest\x1a4.hawkr.admin.moderation.v1alpha1.ReverseHideResponseB\xc2\x02\n" +
+	"\vReverseHide\x123.hawkr.admin.moderation.v1alpha1.ReverseHideRequest\x1a4.hawkr.admin.moderation.v1alpha1.ReverseHideResponse\x12\x93\x01\n" +
+	"\x14CreateAuthorityOrder\x12<.hawkr.admin.moderation.v1alpha1.CreateAuthorityOrderRequest\x1a=.hawkr.admin.moderation.v1alpha1.CreateAuthorityOrderResponse\x12\x95\x01\n" +
+	"\x13ListAuthorityOrders\x12;.hawkr.admin.moderation.v1alpha1.ListAuthorityOrdersRequest\x1a<.hawkr.admin.moderation.v1alpha1.ListAuthorityOrdersResponse\"\x03\x90\x02\x01\x12\x8f\x01\n" +
+	"\x11GetAuthorityOrder\x129.hawkr.admin.moderation.v1alpha1.GetAuthorityOrderRequest\x1a:.hawkr.admin.moderation.v1alpha1.GetAuthorityOrderResponse\"\x03\x90\x02\x01\x12\x99\x01\n" +
+	"\x16CompleteAuthorityOrder\x12>.hawkr.admin.moderation.v1alpha1.CompleteAuthorityOrderRequest\x1a?.hawkr.admin.moderation.v1alpha1.CompleteAuthorityOrderResponse\x12\x9f\x01\n" +
+	"\x18ExtendAuthorityOrderHold\x12@.hawkr.admin.moderation.v1alpha1.ExtendAuthorityOrderHoldRequest\x1aA.hawkr.admin.moderation.v1alpha1.ExtendAuthorityOrderHoldResponse\x12\xa8\x01\n" +
+	"\x1bRecordAuthorityTargetNotice\x12C.hawkr.admin.moderation.v1alpha1.RecordAuthorityTargetNoticeRequest\x1aD.hawkr.admin.moderation.v1alpha1.RecordAuthorityTargetNoticeResponse\x12\x93\x01\n" +
+	"\x14RevokeAuthorityOrder\x12<.hawkr.admin.moderation.v1alpha1.RevokeAuthorityOrderRequest\x1a=.hawkr.admin.moderation.v1alpha1.RevokeAuthorityOrderResponse\x12~\n" +
+	"\rCreateMeasure\x125.hawkr.admin.moderation.v1alpha1.CreateMeasureRequest\x1a6.hawkr.admin.moderation.v1alpha1.CreateMeasureResponse\x12z\n" +
+	"\n" +
+	"GetMeasure\x122.hawkr.admin.moderation.v1alpha1.GetMeasureRequest\x1a3.hawkr.admin.moderation.v1alpha1.GetMeasureResponse\"\x03\x90\x02\x01\x12\x86\x01\n" +
+	"\x0eGetMatchReview\x126.hawkr.admin.moderation.v1alpha1.GetMatchReviewRequest\x1a7.hawkr.admin.moderation.v1alpha1.GetMatchReviewResponse\"\x03\x90\x02\x01\x12\x8d\x01\n" +
+	"\x12ResolveMatchReview\x12:.hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest\x1a;.hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse\x12\x80\x01\n" +
+	"\fListMeasures\x124.hawkr.admin.moderation.v1alpha1.ListMeasuresRequest\x1a5.hawkr.admin.moderation.v1alpha1.ListMeasuresResponse\"\x03\x90\x02\x01\x12~\n" +
+	"\rUpdateMeasure\x125.hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest\x1a6.hawkr.admin.moderation.v1alpha1.UpdateMeasureResponse\x12u\n" +
+	"\n" +
+	"EndMeasure\x122.hawkr.admin.moderation.v1alpha1.EndMeasureRequest\x1a3.hawkr.admin.moderation.v1alpha1.EndMeasureResponse\x12~\n" +
+	"\rRevokeMeasure\x125.hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest\x1a6.hawkr.admin.moderation.v1alpha1.RevokeMeasureResponse\x12\x96\x01\n" +
+	"\x15ScheduleMeasureReview\x12=.hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewRequest\x1a>.hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewResponse\x12\xa7\x01\n" +
+	"\x19MarkLinkedAccountReviewed\x12A.hawkr.admin.moderation.v1alpha1.MarkLinkedAccountReviewedRequest\x1aB.hawkr.admin.moderation.v1alpha1.MarkLinkedAccountReviewedResponse\"\x03\x90\x02\x02\x12{\n" +
+	"\fDecideAppeal\x124.hawkr.admin.moderation.v1alpha1.DecideAppealRequest\x1a5.hawkr.admin.moderation.v1alpha1.DecideAppealResponse\x12\x8a\x01\n" +
+	"\x11DecideRemediation\x129.hawkr.admin.moderation.v1alpha1.DecideRemediationRequest\x1a:.hawkr.admin.moderation.v1alpha1.DecideRemediationResponse\x12\x8a\x01\n" +
+	"\x11CreateMeasureNote\x129.hawkr.admin.moderation.v1alpha1.CreateMeasureNoteRequest\x1a:.hawkr.admin.moderation.v1alpha1.CreateMeasureNoteResponse\x12\x8c\x01\n" +
+	"\x10ListMeasureNotes\x128.hawkr.admin.moderation.v1alpha1.ListMeasureNotesRequest\x1a9.hawkr.admin.moderation.v1alpha1.ListMeasureNotesResponse\"\x03\x90\x02\x01\x12\x80\x01\n" +
+	"\fGetViolation\x124.hawkr.admin.moderation.v1alpha1.GetViolationRequest\x1a5.hawkr.admin.moderation.v1alpha1.GetViolationResponse\"\x03\x90\x02\x01\x12\x86\x01\n" +
+	"\x0eListViolations\x126.hawkr.admin.moderation.v1alpha1.ListViolationsRequest\x1a7.hawkr.admin.moderation.v1alpha1.ListViolationsResponse\"\x03\x90\x02\x01B\xc2\x02\n" +
 	"#com.hawkr.admin.moderation.v1alpha1B\x0fModerationProtoP\x01Zkgithub.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1;moderationv1alpha1\xa2\x02\x03HAM\xaa\x02\x1fHawkr.Admin.Moderation.V1alpha1\xca\x02\x1fHawkr\\Admin\\Moderation\\V1alpha1\xe2\x02+Hawkr\\Admin\\Moderation\\V1alpha1\\GPBMetadata\xea\x02\"Hawkr::Admin::Moderation::V1alpha1b\x06proto3"
 
 var (
@@ -1868,33 +1893,79 @@ func file_hawkr_admin_moderation_v1alpha1_moderation_proto_rawDescGZIP() []byte 
 var file_hawkr_admin_moderation_v1alpha1_moderation_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_hawkr_admin_moderation_v1alpha1_moderation_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_hawkr_admin_moderation_v1alpha1_moderation_proto_goTypes = []any{
-	(CaseState)(0),                   // 0: hawkr.admin.moderation.v1alpha1.CaseState
-	(CaseDecision)(0),                // 1: hawkr.admin.moderation.v1alpha1.CaseDecision
-	(CaseAction)(0),                  // 2: hawkr.admin.moderation.v1alpha1.CaseAction
-	(*Case)(nil),                     // 3: hawkr.admin.moderation.v1alpha1.Case
-	(*CaseReversal)(nil),             // 4: hawkr.admin.moderation.v1alpha1.CaseReversal
-	(*ReportedContentSnapshot)(nil),  // 5: hawkr.admin.moderation.v1alpha1.ReportedContentSnapshot
-	(*SocialSnapshot)(nil),           // 6: hawkr.admin.moderation.v1alpha1.SocialSnapshot
-	(*BuyerSnapshot)(nil),            // 7: hawkr.admin.moderation.v1alpha1.BuyerSnapshot
-	(*ReviewSnapshot)(nil),           // 8: hawkr.admin.moderation.v1alpha1.ReviewSnapshot
-	(*ReviewReplySnapshot)(nil),      // 9: hawkr.admin.moderation.v1alpha1.ReviewReplySnapshot
-	(*ChatSnapshot)(nil),             // 10: hawkr.admin.moderation.v1alpha1.ChatSnapshot
-	(*ChatContextMessage)(nil),       // 11: hawkr.admin.moderation.v1alpha1.ChatContextMessage
-	(*CaseReport)(nil),               // 12: hawkr.admin.moderation.v1alpha1.CaseReport
-	(*ListCasesRequest)(nil),         // 13: hawkr.admin.moderation.v1alpha1.ListCasesRequest
-	(*ListCasesResponse)(nil),        // 14: hawkr.admin.moderation.v1alpha1.ListCasesResponse
-	(*GetCaseRequest)(nil),           // 15: hawkr.admin.moderation.v1alpha1.GetCaseRequest
-	(*GetCaseResponse)(nil),          // 16: hawkr.admin.moderation.v1alpha1.GetCaseResponse
-	(*DecideCaseRequest)(nil),        // 17: hawkr.admin.moderation.v1alpha1.DecideCaseRequest
-	(*DecideCaseResponse)(nil),       // 18: hawkr.admin.moderation.v1alpha1.DecideCaseResponse
-	(*ReverseHideRequest)(nil),       // 19: hawkr.admin.moderation.v1alpha1.ReverseHideRequest
-	(*ReverseHideResponse)(nil),      // 20: hawkr.admin.moderation.v1alpha1.ReverseHideResponse
-	(*v1alpha1.ReportTarget)(nil),    // 21: hawkr.moderation.v1alpha1.ReportTarget
-	(*timestamppb.Timestamp)(nil),    // 22: google.protobuf.Timestamp
-	(v1alpha11.PolicyCategory)(0),    // 23: hawkr.common.v1alpha1.PolicyCategory
-	(v1alpha1.ReportOutcome)(0),      // 24: hawkr.moderation.v1alpha1.ReportOutcome
-	(v1alpha1.ReportTargetKind)(0),   // 25: hawkr.moderation.v1alpha1.ReportTargetKind
-	(v1alpha12.ViolationSeverity)(0), // 26: hawkr.seller.v1alpha1.ViolationSeverity
+	(CaseState)(0),                              // 0: hawkr.admin.moderation.v1alpha1.CaseState
+	(CaseDecision)(0),                           // 1: hawkr.admin.moderation.v1alpha1.CaseDecision
+	(CaseAction)(0),                             // 2: hawkr.admin.moderation.v1alpha1.CaseAction
+	(*Case)(nil),                                // 3: hawkr.admin.moderation.v1alpha1.Case
+	(*CaseReversal)(nil),                        // 4: hawkr.admin.moderation.v1alpha1.CaseReversal
+	(*ReportedContentSnapshot)(nil),             // 5: hawkr.admin.moderation.v1alpha1.ReportedContentSnapshot
+	(*SocialSnapshot)(nil),                      // 6: hawkr.admin.moderation.v1alpha1.SocialSnapshot
+	(*BuyerSnapshot)(nil),                       // 7: hawkr.admin.moderation.v1alpha1.BuyerSnapshot
+	(*ReviewSnapshot)(nil),                      // 8: hawkr.admin.moderation.v1alpha1.ReviewSnapshot
+	(*ReviewReplySnapshot)(nil),                 // 9: hawkr.admin.moderation.v1alpha1.ReviewReplySnapshot
+	(*ChatSnapshot)(nil),                        // 10: hawkr.admin.moderation.v1alpha1.ChatSnapshot
+	(*ChatContextMessage)(nil),                  // 11: hawkr.admin.moderation.v1alpha1.ChatContextMessage
+	(*CaseReport)(nil),                          // 12: hawkr.admin.moderation.v1alpha1.CaseReport
+	(*ListCasesRequest)(nil),                    // 13: hawkr.admin.moderation.v1alpha1.ListCasesRequest
+	(*ListCasesResponse)(nil),                   // 14: hawkr.admin.moderation.v1alpha1.ListCasesResponse
+	(*GetCaseRequest)(nil),                      // 15: hawkr.admin.moderation.v1alpha1.GetCaseRequest
+	(*GetCaseResponse)(nil),                     // 16: hawkr.admin.moderation.v1alpha1.GetCaseResponse
+	(*DecideCaseRequest)(nil),                   // 17: hawkr.admin.moderation.v1alpha1.DecideCaseRequest
+	(*DecideCaseResponse)(nil),                  // 18: hawkr.admin.moderation.v1alpha1.DecideCaseResponse
+	(*ReverseHideRequest)(nil),                  // 19: hawkr.admin.moderation.v1alpha1.ReverseHideRequest
+	(*ReverseHideResponse)(nil),                 // 20: hawkr.admin.moderation.v1alpha1.ReverseHideResponse
+	(*v1alpha1.ReportTarget)(nil),               // 21: hawkr.moderation.v1alpha1.ReportTarget
+	(*timestamppb.Timestamp)(nil),               // 22: google.protobuf.Timestamp
+	(v1alpha11.PolicyCategory)(0),               // 23: hawkr.common.v1alpha1.PolicyCategory
+	(v1alpha1.ReportOutcome)(0),                 // 24: hawkr.moderation.v1alpha1.ReportOutcome
+	(v1alpha1.ReportTargetKind)(0),              // 25: hawkr.moderation.v1alpha1.ReportTargetKind
+	(v1alpha12.ViolationSeverity)(0),            // 26: hawkr.seller.v1alpha1.ViolationSeverity
+	(*CreateAuthorityOrderRequest)(nil),         // 27: hawkr.admin.moderation.v1alpha1.CreateAuthorityOrderRequest
+	(*ListAuthorityOrdersRequest)(nil),          // 28: hawkr.admin.moderation.v1alpha1.ListAuthorityOrdersRequest
+	(*GetAuthorityOrderRequest)(nil),            // 29: hawkr.admin.moderation.v1alpha1.GetAuthorityOrderRequest
+	(*CompleteAuthorityOrderRequest)(nil),       // 30: hawkr.admin.moderation.v1alpha1.CompleteAuthorityOrderRequest
+	(*ExtendAuthorityOrderHoldRequest)(nil),     // 31: hawkr.admin.moderation.v1alpha1.ExtendAuthorityOrderHoldRequest
+	(*RecordAuthorityTargetNoticeRequest)(nil),  // 32: hawkr.admin.moderation.v1alpha1.RecordAuthorityTargetNoticeRequest
+	(*RevokeAuthorityOrderRequest)(nil),         // 33: hawkr.admin.moderation.v1alpha1.RevokeAuthorityOrderRequest
+	(*CreateMeasureRequest)(nil),                // 34: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest
+	(*GetMeasureRequest)(nil),                   // 35: hawkr.admin.moderation.v1alpha1.GetMeasureRequest
+	(*GetMatchReviewRequest)(nil),               // 36: hawkr.admin.moderation.v1alpha1.GetMatchReviewRequest
+	(*ResolveMatchReviewRequest)(nil),           // 37: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest
+	(*ListMeasuresRequest)(nil),                 // 38: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest
+	(*UpdateMeasureRequest)(nil),                // 39: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest
+	(*EndMeasureRequest)(nil),                   // 40: hawkr.admin.moderation.v1alpha1.EndMeasureRequest
+	(*RevokeMeasureRequest)(nil),                // 41: hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest
+	(*ScheduleMeasureReviewRequest)(nil),        // 42: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewRequest
+	(*MarkLinkedAccountReviewedRequest)(nil),    // 43: hawkr.admin.moderation.v1alpha1.MarkLinkedAccountReviewedRequest
+	(*DecideAppealRequest)(nil),                 // 44: hawkr.admin.moderation.v1alpha1.DecideAppealRequest
+	(*DecideRemediationRequest)(nil),            // 45: hawkr.admin.moderation.v1alpha1.DecideRemediationRequest
+	(*CreateMeasureNoteRequest)(nil),            // 46: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteRequest
+	(*ListMeasureNotesRequest)(nil),             // 47: hawkr.admin.moderation.v1alpha1.ListMeasureNotesRequest
+	(*GetViolationRequest)(nil),                 // 48: hawkr.admin.moderation.v1alpha1.GetViolationRequest
+	(*ListViolationsRequest)(nil),               // 49: hawkr.admin.moderation.v1alpha1.ListViolationsRequest
+	(*CreateAuthorityOrderResponse)(nil),        // 50: hawkr.admin.moderation.v1alpha1.CreateAuthorityOrderResponse
+	(*ListAuthorityOrdersResponse)(nil),         // 51: hawkr.admin.moderation.v1alpha1.ListAuthorityOrdersResponse
+	(*GetAuthorityOrderResponse)(nil),           // 52: hawkr.admin.moderation.v1alpha1.GetAuthorityOrderResponse
+	(*CompleteAuthorityOrderResponse)(nil),      // 53: hawkr.admin.moderation.v1alpha1.CompleteAuthorityOrderResponse
+	(*ExtendAuthorityOrderHoldResponse)(nil),    // 54: hawkr.admin.moderation.v1alpha1.ExtendAuthorityOrderHoldResponse
+	(*RecordAuthorityTargetNoticeResponse)(nil), // 55: hawkr.admin.moderation.v1alpha1.RecordAuthorityTargetNoticeResponse
+	(*RevokeAuthorityOrderResponse)(nil),        // 56: hawkr.admin.moderation.v1alpha1.RevokeAuthorityOrderResponse
+	(*CreateMeasureResponse)(nil),               // 57: hawkr.admin.moderation.v1alpha1.CreateMeasureResponse
+	(*GetMeasureResponse)(nil),                  // 58: hawkr.admin.moderation.v1alpha1.GetMeasureResponse
+	(*GetMatchReviewResponse)(nil),              // 59: hawkr.admin.moderation.v1alpha1.GetMatchReviewResponse
+	(*ResolveMatchReviewResponse)(nil),          // 60: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse
+	(*ListMeasuresResponse)(nil),                // 61: hawkr.admin.moderation.v1alpha1.ListMeasuresResponse
+	(*UpdateMeasureResponse)(nil),               // 62: hawkr.admin.moderation.v1alpha1.UpdateMeasureResponse
+	(*EndMeasureResponse)(nil),                  // 63: hawkr.admin.moderation.v1alpha1.EndMeasureResponse
+	(*RevokeMeasureResponse)(nil),               // 64: hawkr.admin.moderation.v1alpha1.RevokeMeasureResponse
+	(*ScheduleMeasureReviewResponse)(nil),       // 65: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewResponse
+	(*MarkLinkedAccountReviewedResponse)(nil),   // 66: hawkr.admin.moderation.v1alpha1.MarkLinkedAccountReviewedResponse
+	(*DecideAppealResponse)(nil),                // 67: hawkr.admin.moderation.v1alpha1.DecideAppealResponse
+	(*DecideRemediationResponse)(nil),           // 68: hawkr.admin.moderation.v1alpha1.DecideRemediationResponse
+	(*CreateMeasureNoteResponse)(nil),           // 69: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteResponse
+	(*ListMeasureNotesResponse)(nil),            // 70: hawkr.admin.moderation.v1alpha1.ListMeasureNotesResponse
+	(*GetViolationResponse)(nil),                // 71: hawkr.admin.moderation.v1alpha1.GetViolationResponse
+	(*ListViolationsResponse)(nil),              // 72: hawkr.admin.moderation.v1alpha1.ListViolationsResponse
 }
 var file_hawkr_admin_moderation_v1alpha1_moderation_proto_depIdxs = []int32{
 	21, // 0: hawkr.admin.moderation.v1alpha1.Case.target:type_name -> hawkr.moderation.v1alpha1.ReportTarget
@@ -1938,12 +2009,58 @@ var file_hawkr_admin_moderation_v1alpha1_moderation_proto_depIdxs = []int32{
 	15, // 38: hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetCase:input_type -> hawkr.admin.moderation.v1alpha1.GetCaseRequest
 	17, // 39: hawkr.admin.moderation.v1alpha1.ModerationAdminService.DecideCase:input_type -> hawkr.admin.moderation.v1alpha1.DecideCaseRequest
 	19, // 40: hawkr.admin.moderation.v1alpha1.ModerationAdminService.ReverseHide:input_type -> hawkr.admin.moderation.v1alpha1.ReverseHideRequest
-	14, // 41: hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListCases:output_type -> hawkr.admin.moderation.v1alpha1.ListCasesResponse
-	16, // 42: hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetCase:output_type -> hawkr.admin.moderation.v1alpha1.GetCaseResponse
-	18, // 43: hawkr.admin.moderation.v1alpha1.ModerationAdminService.DecideCase:output_type -> hawkr.admin.moderation.v1alpha1.DecideCaseResponse
-	20, // 44: hawkr.admin.moderation.v1alpha1.ModerationAdminService.ReverseHide:output_type -> hawkr.admin.moderation.v1alpha1.ReverseHideResponse
-	41, // [41:45] is the sub-list for method output_type
-	37, // [37:41] is the sub-list for method input_type
+	27, // 41: hawkr.admin.moderation.v1alpha1.ModerationAdminService.CreateAuthorityOrder:input_type -> hawkr.admin.moderation.v1alpha1.CreateAuthorityOrderRequest
+	28, // 42: hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListAuthorityOrders:input_type -> hawkr.admin.moderation.v1alpha1.ListAuthorityOrdersRequest
+	29, // 43: hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetAuthorityOrder:input_type -> hawkr.admin.moderation.v1alpha1.GetAuthorityOrderRequest
+	30, // 44: hawkr.admin.moderation.v1alpha1.ModerationAdminService.CompleteAuthorityOrder:input_type -> hawkr.admin.moderation.v1alpha1.CompleteAuthorityOrderRequest
+	31, // 45: hawkr.admin.moderation.v1alpha1.ModerationAdminService.ExtendAuthorityOrderHold:input_type -> hawkr.admin.moderation.v1alpha1.ExtendAuthorityOrderHoldRequest
+	32, // 46: hawkr.admin.moderation.v1alpha1.ModerationAdminService.RecordAuthorityTargetNotice:input_type -> hawkr.admin.moderation.v1alpha1.RecordAuthorityTargetNoticeRequest
+	33, // 47: hawkr.admin.moderation.v1alpha1.ModerationAdminService.RevokeAuthorityOrder:input_type -> hawkr.admin.moderation.v1alpha1.RevokeAuthorityOrderRequest
+	34, // 48: hawkr.admin.moderation.v1alpha1.ModerationAdminService.CreateMeasure:input_type -> hawkr.admin.moderation.v1alpha1.CreateMeasureRequest
+	35, // 49: hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetMeasure:input_type -> hawkr.admin.moderation.v1alpha1.GetMeasureRequest
+	36, // 50: hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetMatchReview:input_type -> hawkr.admin.moderation.v1alpha1.GetMatchReviewRequest
+	37, // 51: hawkr.admin.moderation.v1alpha1.ModerationAdminService.ResolveMatchReview:input_type -> hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest
+	38, // 52: hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListMeasures:input_type -> hawkr.admin.moderation.v1alpha1.ListMeasuresRequest
+	39, // 53: hawkr.admin.moderation.v1alpha1.ModerationAdminService.UpdateMeasure:input_type -> hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest
+	40, // 54: hawkr.admin.moderation.v1alpha1.ModerationAdminService.EndMeasure:input_type -> hawkr.admin.moderation.v1alpha1.EndMeasureRequest
+	41, // 55: hawkr.admin.moderation.v1alpha1.ModerationAdminService.RevokeMeasure:input_type -> hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest
+	42, // 56: hawkr.admin.moderation.v1alpha1.ModerationAdminService.ScheduleMeasureReview:input_type -> hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewRequest
+	43, // 57: hawkr.admin.moderation.v1alpha1.ModerationAdminService.MarkLinkedAccountReviewed:input_type -> hawkr.admin.moderation.v1alpha1.MarkLinkedAccountReviewedRequest
+	44, // 58: hawkr.admin.moderation.v1alpha1.ModerationAdminService.DecideAppeal:input_type -> hawkr.admin.moderation.v1alpha1.DecideAppealRequest
+	45, // 59: hawkr.admin.moderation.v1alpha1.ModerationAdminService.DecideRemediation:input_type -> hawkr.admin.moderation.v1alpha1.DecideRemediationRequest
+	46, // 60: hawkr.admin.moderation.v1alpha1.ModerationAdminService.CreateMeasureNote:input_type -> hawkr.admin.moderation.v1alpha1.CreateMeasureNoteRequest
+	47, // 61: hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListMeasureNotes:input_type -> hawkr.admin.moderation.v1alpha1.ListMeasureNotesRequest
+	48, // 62: hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetViolation:input_type -> hawkr.admin.moderation.v1alpha1.GetViolationRequest
+	49, // 63: hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListViolations:input_type -> hawkr.admin.moderation.v1alpha1.ListViolationsRequest
+	14, // 64: hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListCases:output_type -> hawkr.admin.moderation.v1alpha1.ListCasesResponse
+	16, // 65: hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetCase:output_type -> hawkr.admin.moderation.v1alpha1.GetCaseResponse
+	18, // 66: hawkr.admin.moderation.v1alpha1.ModerationAdminService.DecideCase:output_type -> hawkr.admin.moderation.v1alpha1.DecideCaseResponse
+	20, // 67: hawkr.admin.moderation.v1alpha1.ModerationAdminService.ReverseHide:output_type -> hawkr.admin.moderation.v1alpha1.ReverseHideResponse
+	50, // 68: hawkr.admin.moderation.v1alpha1.ModerationAdminService.CreateAuthorityOrder:output_type -> hawkr.admin.moderation.v1alpha1.CreateAuthorityOrderResponse
+	51, // 69: hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListAuthorityOrders:output_type -> hawkr.admin.moderation.v1alpha1.ListAuthorityOrdersResponse
+	52, // 70: hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetAuthorityOrder:output_type -> hawkr.admin.moderation.v1alpha1.GetAuthorityOrderResponse
+	53, // 71: hawkr.admin.moderation.v1alpha1.ModerationAdminService.CompleteAuthorityOrder:output_type -> hawkr.admin.moderation.v1alpha1.CompleteAuthorityOrderResponse
+	54, // 72: hawkr.admin.moderation.v1alpha1.ModerationAdminService.ExtendAuthorityOrderHold:output_type -> hawkr.admin.moderation.v1alpha1.ExtendAuthorityOrderHoldResponse
+	55, // 73: hawkr.admin.moderation.v1alpha1.ModerationAdminService.RecordAuthorityTargetNotice:output_type -> hawkr.admin.moderation.v1alpha1.RecordAuthorityTargetNoticeResponse
+	56, // 74: hawkr.admin.moderation.v1alpha1.ModerationAdminService.RevokeAuthorityOrder:output_type -> hawkr.admin.moderation.v1alpha1.RevokeAuthorityOrderResponse
+	57, // 75: hawkr.admin.moderation.v1alpha1.ModerationAdminService.CreateMeasure:output_type -> hawkr.admin.moderation.v1alpha1.CreateMeasureResponse
+	58, // 76: hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetMeasure:output_type -> hawkr.admin.moderation.v1alpha1.GetMeasureResponse
+	59, // 77: hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetMatchReview:output_type -> hawkr.admin.moderation.v1alpha1.GetMatchReviewResponse
+	60, // 78: hawkr.admin.moderation.v1alpha1.ModerationAdminService.ResolveMatchReview:output_type -> hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse
+	61, // 79: hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListMeasures:output_type -> hawkr.admin.moderation.v1alpha1.ListMeasuresResponse
+	62, // 80: hawkr.admin.moderation.v1alpha1.ModerationAdminService.UpdateMeasure:output_type -> hawkr.admin.moderation.v1alpha1.UpdateMeasureResponse
+	63, // 81: hawkr.admin.moderation.v1alpha1.ModerationAdminService.EndMeasure:output_type -> hawkr.admin.moderation.v1alpha1.EndMeasureResponse
+	64, // 82: hawkr.admin.moderation.v1alpha1.ModerationAdminService.RevokeMeasure:output_type -> hawkr.admin.moderation.v1alpha1.RevokeMeasureResponse
+	65, // 83: hawkr.admin.moderation.v1alpha1.ModerationAdminService.ScheduleMeasureReview:output_type -> hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewResponse
+	66, // 84: hawkr.admin.moderation.v1alpha1.ModerationAdminService.MarkLinkedAccountReviewed:output_type -> hawkr.admin.moderation.v1alpha1.MarkLinkedAccountReviewedResponse
+	67, // 85: hawkr.admin.moderation.v1alpha1.ModerationAdminService.DecideAppeal:output_type -> hawkr.admin.moderation.v1alpha1.DecideAppealResponse
+	68, // 86: hawkr.admin.moderation.v1alpha1.ModerationAdminService.DecideRemediation:output_type -> hawkr.admin.moderation.v1alpha1.DecideRemediationResponse
+	69, // 87: hawkr.admin.moderation.v1alpha1.ModerationAdminService.CreateMeasureNote:output_type -> hawkr.admin.moderation.v1alpha1.CreateMeasureNoteResponse
+	70, // 88: hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListMeasureNotes:output_type -> hawkr.admin.moderation.v1alpha1.ListMeasureNotesResponse
+	71, // 89: hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetViolation:output_type -> hawkr.admin.moderation.v1alpha1.GetViolationResponse
+	72, // 90: hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListViolations:output_type -> hawkr.admin.moderation.v1alpha1.ListViolationsResponse
+	64, // [64:91] is the sub-list for method output_type
+	37, // [37:64] is the sub-list for method input_type
 	37, // [37:37] is the sub-list for extension type_name
 	37, // [37:37] is the sub-list for extension extendee
 	0,  // [0:37] is the sub-list for field type_name
@@ -1954,6 +2071,8 @@ func file_hawkr_admin_moderation_v1alpha1_moderation_proto_init() {
 	if File_hawkr_admin_moderation_v1alpha1_moderation_proto != nil {
 		return
 	}
+	file_hawkr_admin_moderation_v1alpha1_authority_order_proto_init()
+	file_hawkr_admin_moderation_v1alpha1_measure_proto_init()
 	file_hawkr_admin_moderation_v1alpha1_moderation_proto_msgTypes[0].OneofWrappers = []any{}
 	file_hawkr_admin_moderation_v1alpha1_moderation_proto_msgTypes[2].OneofWrappers = []any{
 		(*ReportedContentSnapshot_Social)(nil),

@@ -14,10 +14,11 @@ import {
 import {
 	AdminRevokeReason,
 	type CreateMeasureRequest,
+	MeasureSchema,
 	type RevokeMeasureRequest,
-	SellerGovernanceAdminService,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
-import { MeasureSchema } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+
 import {
 	AdminPostSchema,
 	type ListPostsRequest,
@@ -83,7 +84,7 @@ function setup(rejectCreate?: ConnectError) {
 					: { posts: [normal, takenDown, takenDownOther], nextPageToken: "t2" };
 			},
 		} as never);
-		service(SellerGovernanceAdminService, {
+		service(ModerationAdminService, {
 			createMeasure: (req: CreateMeasureRequest) => {
 				creates.push(req);
 				if (rejectCreate) throw rejectCreate;

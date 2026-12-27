@@ -3,6 +3,7 @@ import test from "node:test";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport, type Transport } from "@connectrpc/connect";
+import { MeasureSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import {
 	CaseAction,
 	CaseDecision,
@@ -12,8 +13,7 @@ import {
 	type DecideCaseRequest,
 	ModerationAdminService,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
-import { MeasureSchema } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
@@ -91,8 +91,6 @@ function setup(
 				decides.push(req);
 				return onDecide(req);
 			},
-		} as never);
-		service(SellerGovernanceAdminService, {
 			getMeasure: (req: { id: string }) => {
 				measureReads.push(req.id);
 				return {

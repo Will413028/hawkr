@@ -6,6 +6,7 @@ import {
 	createRouterTransport,
 	type Transport,
 } from "@connectrpc/connect";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import {
 	CaseDecision,
 	ReportState,
@@ -60,6 +61,7 @@ type Handlers = Partial<
 function transportWith(handlers: Handlers): Transport {
 	return createRouterTransport(({ service }) => {
 		service(SellerGovernanceAdminService, handlers as never);
+		service(ModerationAdminService, handlers as never);
 	});
 }
 

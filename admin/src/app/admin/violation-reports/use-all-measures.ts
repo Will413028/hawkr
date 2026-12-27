@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from "@connectrpc/connect-query";
-import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
-import type { Measure } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+import type { Measure } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+
 import { useEffect, useMemo } from "react";
 
 const PAGE_SIZE = 100;
@@ -23,7 +24,7 @@ export function useAllMeasures(
 	options: { fresh?: boolean } = {},
 ): AllMeasures {
 	const query = useInfiniteQuery(
-		SellerGovernanceAdminService.method.listMeasures,
+		ModerationAdminService.method.listMeasures,
 		{ ...filter, pageSize: PAGE_SIZE, pageToken: "" },
 		{
 			pageParamKey: "pageToken",

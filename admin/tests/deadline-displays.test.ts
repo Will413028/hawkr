@@ -2,11 +2,10 @@ import assert from "node:assert/strict";
 import test, { mock } from "node:test";
 import { create } from "@bufbuild/protobuf";
 import { createRouterTransport } from "@connectrpc/connect";
-import {
-	CaseState,
-	SellerGovernanceAdminService,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
-import { MeasureSchema } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+import { MeasureSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import { CaseState } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+
 import {
 	KYCSummarySchema,
 	SellerAdminService,
@@ -174,7 +173,7 @@ test("#122／#128 措施清單：複審到期分頁每列「複審期限：…�
 		const m = mount(
 			h(MeasureInbox),
 			createRouterTransport(({ service }) => {
-				service(SellerGovernanceAdminService, {
+				service(ModerationAdminService, {
 					listMeasures: () => ({
 						measures: [
 							measure("measure-id-1", {

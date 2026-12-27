@@ -1,9 +1,10 @@
 import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
+import type { Measure } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import type {
 	Report,
 	ReportMove,
 } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
-import type { Measure } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+
 import { formatDate as formatCalendarDate } from "@hawkr/api/proto/date";
 import { documentSrc } from "@/app/admin/merchants/[id]/kyc-application";
 import {

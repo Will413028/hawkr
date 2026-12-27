@@ -4,7 +4,8 @@ import { create } from "@bufbuild/protobuf";
 import {
 	MeasureActorSchema,
 	MeasureSystemCause,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+
 import { measureActorText } from "../src/lib/measure-actor";
 
 test("措施家族作者依 actor 型別共用顯示", () => {

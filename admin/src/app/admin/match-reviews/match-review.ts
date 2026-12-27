@@ -1,10 +1,11 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import type { ResolveMatchReviewRequestSchema } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
 import {
 	type MatchReview,
 	MatchReviewDecision,
 	MatchReviewStatus,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+	type ResolveMatchReviewRequestSchema,
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import {
 	ContentKind,

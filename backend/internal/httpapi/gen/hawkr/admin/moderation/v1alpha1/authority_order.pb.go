@@ -2,17 +2,19 @@
 // versions:
 // 	protoc-gen-go v1.36.12
 // 	protoc        (unknown)
-// source: hawkr/admin/seller/v1alpha1/authority_order.proto
+// source: hawkr/admin/moderation/v1alpha1/authority_order.proto
 
 // 主管機關來函（step10e-reports-brief R5、step10e-3cb-design §1.4）：主管機關給平台的公文（限制或移除商品、調取資料、暫停帳號等），是獨立的收件，
 // 不是通報：不走通報的去重、限流與事件。來函登記機關、文號、收文時間（管理員填）、種類、內容摘要、期限與指名的對象（任何帳號，選填店家與商品）；
 // 完成時記處理摘要與每個對象的告知（DSA 9(5)、10(5) 的基準：被指名者要被告知，機關要求時可以暫不告知）；保存期限讓被指名者在 seller 的個資不被
 // 關店後的清理刪除（預設收文後 184 天，只能延長，每次延長留下前後值與原因，完成不解除保存）。保存涵蓋被指名帳號與店家的資料。
 // 指令（CreateAuthorityOrder、ListAuthorityOrders、GetAuthorityOrder、
-// CompleteAuthorityOrder、ExtendAuthorityOrderHold、RecordAuthorityTargetNotice、RevokeAuthorityOrder）在 SellerGovernanceAdminService（governance.proto）。
+// CompleteAuthorityOrder、ExtendAuthorityOrderHold、RecordAuthorityTargetNotice、RevokeAuthorityOrder）在 ModerationAdminService（moderation.proto）。
 // 來函建立後不能改（文號、種類、對象）；登記錯了：在完成之前撤銷登記（RevokeAuthorityOrder，附原因、解除保存、紀錄保留），再登記正確的一筆。
+//
+// 版本衝突（aborted、ErrorInfo.reason 是 VERSION_CONFLICT）的 ErrorInfo.metadata 的 `conflictTarget` 是 `authority_order`：來函指令帶的來函 etag 過時。
 
-package sellerv1alpha1
+package moderationv1alpha1
 
 import (
 	v1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
@@ -77,11 +79,11 @@ func (x AuthorityOrderKind) String() string {
 }
 
 func (AuthorityOrderKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_enumTypes[0].Descriptor()
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_enumTypes[0].Descriptor()
 }
 
 func (AuthorityOrderKind) Type() protoreflect.EnumType {
-	return &file_hawkr_admin_seller_v1alpha1_authority_order_proto_enumTypes[0]
+	return &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_enumTypes[0]
 }
 
 func (x AuthorityOrderKind) Number() protoreflect.EnumNumber {
@@ -90,7 +92,7 @@ func (x AuthorityOrderKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AuthorityOrderKind.Descriptor instead.
 func (AuthorityOrderKind) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{0}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{0}
 }
 
 // AuthorityOrderState 由伺服器推導（完成時間有沒有值）。
@@ -133,11 +135,11 @@ func (x AuthorityOrderState) String() string {
 }
 
 func (AuthorityOrderState) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_enumTypes[1].Descriptor()
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_enumTypes[1].Descriptor()
 }
 
 func (AuthorityOrderState) Type() protoreflect.EnumType {
-	return &file_hawkr_admin_seller_v1alpha1_authority_order_proto_enumTypes[1]
+	return &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_enumTypes[1]
 }
 
 func (x AuthorityOrderState) Number() protoreflect.EnumNumber {
@@ -146,7 +148,7 @@ func (x AuthorityOrderState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AuthorityOrderState.Descriptor instead.
 func (AuthorityOrderState) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{1}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{1}
 }
 
 // AuthorityOrderUnavailableReason 是此刻不能對來函（或它的一個對象）做某個動作的原因（AuthorityOrderUnavailability.reason），依優先序排列。
@@ -189,11 +191,11 @@ func (x AuthorityOrderUnavailableReason) String() string {
 }
 
 func (AuthorityOrderUnavailableReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_enumTypes[2].Descriptor()
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_enumTypes[2].Descriptor()
 }
 
 func (AuthorityOrderUnavailableReason) Type() protoreflect.EnumType {
-	return &file_hawkr_admin_seller_v1alpha1_authority_order_proto_enumTypes[2]
+	return &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_enumTypes[2]
 }
 
 func (x AuthorityOrderUnavailableReason) Number() protoreflect.EnumNumber {
@@ -202,7 +204,7 @@ func (x AuthorityOrderUnavailableReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AuthorityOrderUnavailableReason.Descriptor instead.
 func (AuthorityOrderUnavailableReason) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{2}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{2}
 }
 
 // AuthorityStoreCoverage 是保存對指名範圍內某一家店的涵蓋狀態（伺服器推導，逐家列出，不聚合）。
@@ -253,11 +255,11 @@ func (x AuthorityStoreCoverage) String() string {
 }
 
 func (AuthorityStoreCoverage) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_enumTypes[3].Descriptor()
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_enumTypes[3].Descriptor()
 }
 
 func (AuthorityStoreCoverage) Type() protoreflect.EnumType {
-	return &file_hawkr_admin_seller_v1alpha1_authority_order_proto_enumTypes[3]
+	return &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_enumTypes[3]
 }
 
 func (x AuthorityStoreCoverage) Number() protoreflect.EnumNumber {
@@ -266,7 +268,7 @@ func (x AuthorityStoreCoverage) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AuthorityStoreCoverage.Descriptor instead.
 func (AuthorityStoreCoverage) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{3}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{3}
 }
 
 // AuthorityHoldExtensionCause 是保存期限被延長的原因。
@@ -305,11 +307,11 @@ func (x AuthorityHoldExtensionCause) String() string {
 }
 
 func (AuthorityHoldExtensionCause) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_enumTypes[4].Descriptor()
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_enumTypes[4].Descriptor()
 }
 
 func (AuthorityHoldExtensionCause) Type() protoreflect.EnumType {
-	return &file_hawkr_admin_seller_v1alpha1_authority_order_proto_enumTypes[4]
+	return &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_enumTypes[4]
 }
 
 func (x AuthorityHoldExtensionCause) Number() protoreflect.EnumNumber {
@@ -318,7 +320,7 @@ func (x AuthorityHoldExtensionCause) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AuthorityHoldExtensionCause.Descriptor instead.
 func (AuthorityHoldExtensionCause) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{4}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{4}
 }
 
 // AuthorityTargetNoticeKind 是被指名者的告知方式（DSA 9(5)、10(5) 的基準，機關要求時可以延後告知）。
@@ -363,11 +365,11 @@ func (x AuthorityTargetNoticeKind) String() string {
 }
 
 func (AuthorityTargetNoticeKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_enumTypes[5].Descriptor()
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_enumTypes[5].Descriptor()
 }
 
 func (AuthorityTargetNoticeKind) Type() protoreflect.EnumType {
-	return &file_hawkr_admin_seller_v1alpha1_authority_order_proto_enumTypes[5]
+	return &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_enumTypes[5]
 }
 
 func (x AuthorityTargetNoticeKind) Number() protoreflect.EnumNumber {
@@ -376,13 +378,13 @@ func (x AuthorityTargetNoticeKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AuthorityTargetNoticeKind.Descriptor instead.
 func (AuthorityTargetNoticeKind) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{5}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{5}
 }
 
 // AuthorityOrderUnavailability 是此刻不能做某個動作的一個原因；message 與該方法被拒絕時錯誤的 LocalizedMessage 是同一句（同一個 Go 函式）。
 type AuthorityOrderUnavailability struct {
 	state         protoimpl.MessageState          `protogen:"open.v1"`
-	Reason        AuthorityOrderUnavailableReason `protobuf:"varint,1,opt,name=reason,proto3,enum=hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailableReason" json:"reason,omitempty"`
+	Reason        AuthorityOrderUnavailableReason `protobuf:"varint,1,opt,name=reason,proto3,enum=hawkr.admin.moderation.v1alpha1.AuthorityOrderUnavailableReason" json:"reason,omitempty"`
 	Message       *errdetails.LocalizedMessage    `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -390,7 +392,7 @@ type AuthorityOrderUnavailability struct {
 
 func (x *AuthorityOrderUnavailability) Reset() {
 	*x = AuthorityOrderUnavailability{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[0]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -402,7 +404,7 @@ func (x *AuthorityOrderUnavailability) String() string {
 func (*AuthorityOrderUnavailability) ProtoMessage() {}
 
 func (x *AuthorityOrderUnavailability) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[0]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -415,7 +417,7 @@ func (x *AuthorityOrderUnavailability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthorityOrderUnavailability.ProtoReflect.Descriptor instead.
 func (*AuthorityOrderUnavailability) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{0}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *AuthorityOrderUnavailability) GetReason() AuthorityOrderUnavailableReason {
@@ -442,11 +444,11 @@ type AuthorityOrder struct {
 	DocumentNo string `protobuf:"bytes,3,opt,name=document_no,json=documentNo,proto3" json:"document_no,omitempty"`
 	// 收文時間（管理員填）；期限與保存都從它起算。
 	ReceiveTime *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=receive_time,json=receiveTime,proto3" json:"receive_time,omitempty"`
-	Kind        AuthorityOrderKind     `protobuf:"varint,5,opt,name=kind,proto3,enum=hawkr.admin.seller.v1alpha1.AuthorityOrderKind" json:"kind,omitempty"`
+	Kind        AuthorityOrderKind     `protobuf:"varint,5,opt,name=kind,proto3,enum=hawkr.admin.moderation.v1alpha1.AuthorityOrderKind" json:"kind,omitempty"`
 	// 來函內容摘要，1 到 4000 字。
 	Summary            string                  `protobuf:"bytes,6,opt,name=summary,proto3" json:"summary,omitempty"`
 	Targets            []*AuthorityOrderTarget `protobuf:"bytes,7,rep,name=targets,proto3" json:"targets,omitempty"`
-	State              AuthorityOrderState     `protobuf:"varint,8,opt,name=state,proto3,enum=hawkr.admin.seller.v1alpha1.AuthorityOrderState" json:"state,omitempty"`
+	State              AuthorityOrderState     `protobuf:"varint,8,opt,name=state,proto3,enum=hawkr.admin.moderation.v1alpha1.AuthorityOrderState" json:"state,omitempty"`
 	CompleteTime       *timestamppb.Timestamp  `protobuf:"bytes,9,opt,name=complete_time,json=completeTime,proto3" json:"complete_time,omitempty"`
 	CompletedByAdminId string                  `protobuf:"bytes,10,opt,name=completed_by_admin_id,json=completedByAdminId,proto3" json:"completed_by_admin_id,omitempty"`
 	// 處理摘要，1 到 4000 字。
@@ -480,7 +482,7 @@ type AuthorityOrder struct {
 
 func (x *AuthorityOrder) Reset() {
 	*x = AuthorityOrder{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[1]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -492,7 +494,7 @@ func (x *AuthorityOrder) String() string {
 func (*AuthorityOrder) ProtoMessage() {}
 
 func (x *AuthorityOrder) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[1]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -505,7 +507,7 @@ func (x *AuthorityOrder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthorityOrder.ProtoReflect.Descriptor instead.
 func (*AuthorityOrder) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{1}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *AuthorityOrder) GetId() string {
@@ -718,7 +720,7 @@ type AuthorityOrderTarget struct {
 
 func (x *AuthorityOrderTarget) Reset() {
 	*x = AuthorityOrderTarget{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[2]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -730,7 +732,7 @@ func (x *AuthorityOrderTarget) String() string {
 func (*AuthorityOrderTarget) ProtoMessage() {}
 
 func (x *AuthorityOrderTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[2]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -743,7 +745,7 @@ func (x *AuthorityOrderTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthorityOrderTarget.ProtoReflect.Descriptor instead.
 func (*AuthorityOrderTarget) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{2}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *AuthorityOrderTarget) GetAccountId() string {
@@ -822,7 +824,7 @@ type AuthorityTargetStore struct {
 	StoreId string                 `protobuf:"bytes,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
 	// 店名；個資已清理的店家是空字串。
 	StoreName string                 `protobuf:"bytes,2,opt,name=store_name,json=storeName,proto3" json:"store_name,omitempty"`
-	Coverage  AuthorityStoreCoverage `protobuf:"varint,3,opt,name=coverage,proto3,enum=hawkr.admin.seller.v1alpha1.AuthorityStoreCoverage" json:"coverage,omitempty"`
+	Coverage  AuthorityStoreCoverage `protobuf:"varint,3,opt,name=coverage,proto3,enum=hawkr.admin.moderation.v1alpha1.AuthorityStoreCoverage" json:"coverage,omitempty"`
 	// 此刻能不能從這份來函對這家店建立警告、停權或風險措施（與 CreateMeasure 同一份規則：店家還沒關閉）；來函已撤銷登記時一律不行。
 	CanCreateMeasure bool `protobuf:"varint,4,opt,name=can_create_measure,json=canCreateMeasure,proto3" json:"can_create_measure,omitempty"`
 	// 此刻能不能從這份來函對這家店所屬的帳號建立終止合作（與 GetStoreResponse.can_create_termination 同一份規則：開著的店可以；已關閉的店只有帳號最近的一個
@@ -834,7 +836,7 @@ type AuthorityTargetStore struct {
 
 func (x *AuthorityTargetStore) Reset() {
 	*x = AuthorityTargetStore{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[3]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -846,7 +848,7 @@ func (x *AuthorityTargetStore) String() string {
 func (*AuthorityTargetStore) ProtoMessage() {}
 
 func (x *AuthorityTargetStore) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[3]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -859,7 +861,7 @@ func (x *AuthorityTargetStore) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthorityTargetStore.ProtoReflect.Descriptor instead.
 func (*AuthorityTargetStore) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{3}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *AuthorityTargetStore) GetStoreId() string {
@@ -902,7 +904,7 @@ type AuthorityHoldExtension struct {
 	state    protoimpl.MessageState      `protogen:"open.v1"`
 	FromTime *timestamppb.Timestamp      `protobuf:"bytes,1,opt,name=from_time,json=fromTime,proto3" json:"from_time,omitempty"`
 	ToTime   *timestamppb.Timestamp      `protobuf:"bytes,2,opt,name=to_time,json=toTime,proto3" json:"to_time,omitempty"`
-	Cause    AuthorityHoldExtensionCause `protobuf:"varint,3,opt,name=cause,proto3,enum=hawkr.admin.seller.v1alpha1.AuthorityHoldExtensionCause" json:"cause,omitempty"`
+	Cause    AuthorityHoldExtensionCause `protobuf:"varint,3,opt,name=cause,proto3,enum=hawkr.admin.moderation.v1alpha1.AuthorityHoldExtensionCause" json:"cause,omitempty"`
 	// 原因，只有 ADMIN 才有，1 到 2000 字。
 	Reason string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
 	// DATA_PROVIDED 是完成來函的管理員。
@@ -914,7 +916,7 @@ type AuthorityHoldExtension struct {
 
 func (x *AuthorityHoldExtension) Reset() {
 	*x = AuthorityHoldExtension{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[4]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -926,7 +928,7 @@ func (x *AuthorityHoldExtension) String() string {
 func (*AuthorityHoldExtension) ProtoMessage() {}
 
 func (x *AuthorityHoldExtension) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[4]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -939,7 +941,7 @@ func (x *AuthorityHoldExtension) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthorityHoldExtension.ProtoReflect.Descriptor instead.
 func (*AuthorityHoldExtension) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{4}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *AuthorityHoldExtension) GetFromTime() *timestamppb.Timestamp {
@@ -987,7 +989,7 @@ func (x *AuthorityHoldExtension) GetCreateTime() *timestamppb.Timestamp {
 // AuthorityTargetNotice 是一個對象的告知狀態。
 type AuthorityTargetNotice struct {
 	state protoimpl.MessageState    `protogen:"open.v1"`
-	Kind  AuthorityTargetNoticeKind `protobuf:"varint,1,opt,name=kind,proto3,enum=hawkr.admin.seller.v1alpha1.AuthorityTargetNoticeKind" json:"kind,omitempty"`
+	Kind  AuthorityTargetNoticeKind `protobuf:"varint,1,opt,name=kind,proto3,enum=hawkr.admin.moderation.v1alpha1.AuthorityTargetNoticeKind" json:"kind,omitempty"`
 	// 只在 NOTIFIED：告知的時間。
 	NotifyTime *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=notify_time,json=notifyTime,proto3" json:"notify_time,omitempty"`
 	// 告知的方式或說明，最多 2000 字。
@@ -1003,7 +1005,7 @@ type AuthorityTargetNotice struct {
 
 func (x *AuthorityTargetNotice) Reset() {
 	*x = AuthorityTargetNotice{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[5]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1015,7 +1017,7 @@ func (x *AuthorityTargetNotice) String() string {
 func (*AuthorityTargetNotice) ProtoMessage() {}
 
 func (x *AuthorityTargetNotice) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[5]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1028,7 +1030,7 @@ func (x *AuthorityTargetNotice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthorityTargetNotice.ProtoReflect.Descriptor instead.
 func (*AuthorityTargetNotice) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{5}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *AuthorityTargetNotice) GetKind() AuthorityTargetNoticeKind {
@@ -1079,7 +1081,7 @@ type CreateAuthorityOrderRequest struct {
 	DocumentNo string                 `protobuf:"bytes,2,opt,name=document_no,json=documentNo,proto3" json:"document_no,omitempty"`
 	// 不晚於現在、不早於 1 年前。
 	ReceiveTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=receive_time,json=receiveTime,proto3" json:"receive_time,omitempty"`
-	Kind        AuthorityOrderKind     `protobuf:"varint,4,opt,name=kind,proto3,enum=hawkr.admin.seller.v1alpha1.AuthorityOrderKind" json:"kind,omitempty"`
+	Kind        AuthorityOrderKind     `protobuf:"varint,4,opt,name=kind,proto3,enum=hawkr.admin.moderation.v1alpha1.AuthorityOrderKind" json:"kind,omitempty"`
 	Summary     string                 `protobuf:"bytes,5,opt,name=summary,proto3" json:"summary,omitempty"`
 	// 1 到 20 個；同一個 (帳號, 店家) 不可重複；同一個帳號已經整個列為對象（不指定店家）時，不能再列它的店家（重疊，invalid_argument）；
 	// 帳號必須存在（identity），店家必須屬於帳號。
@@ -1094,7 +1096,7 @@ type CreateAuthorityOrderRequest struct {
 
 func (x *CreateAuthorityOrderRequest) Reset() {
 	*x = CreateAuthorityOrderRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[6]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1106,7 +1108,7 @@ func (x *CreateAuthorityOrderRequest) String() string {
 func (*CreateAuthorityOrderRequest) ProtoMessage() {}
 
 func (x *CreateAuthorityOrderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[6]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1119,7 +1121,7 @@ func (x *CreateAuthorityOrderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAuthorityOrderRequest.ProtoReflect.Descriptor instead.
 func (*CreateAuthorityOrderRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{6}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CreateAuthorityOrderRequest) GetAgency() string {
@@ -1187,7 +1189,7 @@ type CreateAuthorityOrderResponse struct {
 
 func (x *CreateAuthorityOrderResponse) Reset() {
 	*x = CreateAuthorityOrderResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[7]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1199,7 +1201,7 @@ func (x *CreateAuthorityOrderResponse) String() string {
 func (*CreateAuthorityOrderResponse) ProtoMessage() {}
 
 func (x *CreateAuthorityOrderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[7]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1212,7 +1214,7 @@ func (x *CreateAuthorityOrderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAuthorityOrderResponse.ProtoReflect.Descriptor instead.
 func (*CreateAuthorityOrderResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{7}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CreateAuthorityOrderResponse) GetOrder() *AuthorityOrder {
@@ -1228,7 +1230,7 @@ type ListAuthorityOrdersRequest struct {
 	PageSize  int32  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	PageToken string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	// OPEN 依期限舊到新；COMPLETED、REVOKED 依收文時間新到舊；UNSPECIFIED 不篩選，依收文時間新到舊。
-	State AuthorityOrderState `protobuf:"varint,3,opt,name=state,proto3,enum=hawkr.admin.seller.v1alpha1.AuthorityOrderState" json:"state,omitempty"`
+	State AuthorityOrderState `protobuf:"varint,3,opt,name=state,proto3,enum=hawkr.admin.moderation.v1alpha1.AuthorityOrderState" json:"state,omitempty"`
 	// 只列指名這個帳號的來函；空字串不篩選。
 	AccountId     string `protobuf:"bytes,4,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1237,7 +1239,7 @@ type ListAuthorityOrdersRequest struct {
 
 func (x *ListAuthorityOrdersRequest) Reset() {
 	*x = ListAuthorityOrdersRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[8]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1249,7 +1251,7 @@ func (x *ListAuthorityOrdersRequest) String() string {
 func (*ListAuthorityOrdersRequest) ProtoMessage() {}
 
 func (x *ListAuthorityOrdersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[8]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1262,7 +1264,7 @@ func (x *ListAuthorityOrdersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuthorityOrdersRequest.ProtoReflect.Descriptor instead.
 func (*ListAuthorityOrdersRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{8}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListAuthorityOrdersRequest) GetPageSize() int32 {
@@ -1304,7 +1306,7 @@ type ListAuthorityOrdersResponse struct {
 
 func (x *ListAuthorityOrdersResponse) Reset() {
 	*x = ListAuthorityOrdersResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[9]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1316,7 +1318,7 @@ func (x *ListAuthorityOrdersResponse) String() string {
 func (*ListAuthorityOrdersResponse) ProtoMessage() {}
 
 func (x *ListAuthorityOrdersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[9]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1329,7 +1331,7 @@ func (x *ListAuthorityOrdersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuthorityOrdersResponse.ProtoReflect.Descriptor instead.
 func (*ListAuthorityOrdersResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{9}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListAuthorityOrdersResponse) GetOrders() []*AuthorityOrder {
@@ -1355,7 +1357,7 @@ type GetAuthorityOrderRequest struct {
 
 func (x *GetAuthorityOrderRequest) Reset() {
 	*x = GetAuthorityOrderRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[10]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1367,7 +1369,7 @@ func (x *GetAuthorityOrderRequest) String() string {
 func (*GetAuthorityOrderRequest) ProtoMessage() {}
 
 func (x *GetAuthorityOrderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[10]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1380,7 +1382,7 @@ func (x *GetAuthorityOrderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAuthorityOrderRequest.ProtoReflect.Descriptor instead.
 func (*GetAuthorityOrderRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{10}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetAuthorityOrderRequest) GetId() string {
@@ -1399,7 +1401,7 @@ type GetAuthorityOrderResponse struct {
 
 func (x *GetAuthorityOrderResponse) Reset() {
 	*x = GetAuthorityOrderResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[11]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1411,7 +1413,7 @@ func (x *GetAuthorityOrderResponse) String() string {
 func (*GetAuthorityOrderResponse) ProtoMessage() {}
 
 func (x *GetAuthorityOrderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[11]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1424,7 +1426,7 @@ func (x *GetAuthorityOrderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAuthorityOrderResponse.ProtoReflect.Descriptor instead.
 func (*GetAuthorityOrderResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{11}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetAuthorityOrderResponse) GetOrder() *AuthorityOrder {
@@ -1452,7 +1454,7 @@ type CompleteAuthorityOrderRequest struct {
 
 func (x *CompleteAuthorityOrderRequest) Reset() {
 	*x = CompleteAuthorityOrderRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[12]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1464,7 +1466,7 @@ func (x *CompleteAuthorityOrderRequest) String() string {
 func (*CompleteAuthorityOrderRequest) ProtoMessage() {}
 
 func (x *CompleteAuthorityOrderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[12]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1477,7 +1479,7 @@ func (x *CompleteAuthorityOrderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteAuthorityOrderRequest.ProtoReflect.Descriptor instead.
 func (*CompleteAuthorityOrderRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{12}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CompleteAuthorityOrderRequest) GetId() string {
@@ -1527,7 +1529,7 @@ type TargetNoticeInput struct {
 
 func (x *TargetNoticeInput) Reset() {
 	*x = TargetNoticeInput{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[13]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1539,7 +1541,7 @@ func (x *TargetNoticeInput) String() string {
 func (*TargetNoticeInput) ProtoMessage() {}
 
 func (x *TargetNoticeInput) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[13]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1552,7 +1554,7 @@ func (x *TargetNoticeInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TargetNoticeInput.ProtoReflect.Descriptor instead.
 func (*TargetNoticeInput) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{13}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *TargetNoticeInput) GetTargetPosition() int32 {
@@ -1578,7 +1580,7 @@ type CompleteAuthorityOrderResponse struct {
 
 func (x *CompleteAuthorityOrderResponse) Reset() {
 	*x = CompleteAuthorityOrderResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[14]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1590,7 +1592,7 @@ func (x *CompleteAuthorityOrderResponse) String() string {
 func (*CompleteAuthorityOrderResponse) ProtoMessage() {}
 
 func (x *CompleteAuthorityOrderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[14]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1603,7 +1605,7 @@ func (x *CompleteAuthorityOrderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteAuthorityOrderResponse.ProtoReflect.Descriptor instead.
 func (*CompleteAuthorityOrderResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{14}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CompleteAuthorityOrderResponse) GetOrder() *AuthorityOrder {
@@ -1627,7 +1629,7 @@ type ExtendAuthorityOrderHoldRequest struct {
 
 func (x *ExtendAuthorityOrderHoldRequest) Reset() {
 	*x = ExtendAuthorityOrderHoldRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[15]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1639,7 +1641,7 @@ func (x *ExtendAuthorityOrderHoldRequest) String() string {
 func (*ExtendAuthorityOrderHoldRequest) ProtoMessage() {}
 
 func (x *ExtendAuthorityOrderHoldRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[15]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1652,7 +1654,7 @@ func (x *ExtendAuthorityOrderHoldRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtendAuthorityOrderHoldRequest.ProtoReflect.Descriptor instead.
 func (*ExtendAuthorityOrderHoldRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{15}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ExtendAuthorityOrderHoldRequest) GetId() string {
@@ -1692,7 +1694,7 @@ type ExtendAuthorityOrderHoldResponse struct {
 
 func (x *ExtendAuthorityOrderHoldResponse) Reset() {
 	*x = ExtendAuthorityOrderHoldResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[16]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1704,7 +1706,7 @@ func (x *ExtendAuthorityOrderHoldResponse) String() string {
 func (*ExtendAuthorityOrderHoldResponse) ProtoMessage() {}
 
 func (x *ExtendAuthorityOrderHoldResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[16]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1717,7 +1719,7 @@ func (x *ExtendAuthorityOrderHoldResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtendAuthorityOrderHoldResponse.ProtoReflect.Descriptor instead.
 func (*ExtendAuthorityOrderHoldResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{16}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ExtendAuthorityOrderHoldResponse) GetOrder() *AuthorityOrder {
@@ -1740,7 +1742,7 @@ type RecordAuthorityTargetNoticeRequest struct {
 
 func (x *RecordAuthorityTargetNoticeRequest) Reset() {
 	*x = RecordAuthorityTargetNoticeRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[17]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1752,7 +1754,7 @@ func (x *RecordAuthorityTargetNoticeRequest) String() string {
 func (*RecordAuthorityTargetNoticeRequest) ProtoMessage() {}
 
 func (x *RecordAuthorityTargetNoticeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[17]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1765,7 +1767,7 @@ func (x *RecordAuthorityTargetNoticeRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use RecordAuthorityTargetNoticeRequest.ProtoReflect.Descriptor instead.
 func (*RecordAuthorityTargetNoticeRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{17}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RecordAuthorityTargetNoticeRequest) GetId() string {
@@ -1805,7 +1807,7 @@ type RecordAuthorityTargetNoticeResponse struct {
 
 func (x *RecordAuthorityTargetNoticeResponse) Reset() {
 	*x = RecordAuthorityTargetNoticeResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[18]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1817,7 +1819,7 @@ func (x *RecordAuthorityTargetNoticeResponse) String() string {
 func (*RecordAuthorityTargetNoticeResponse) ProtoMessage() {}
 
 func (x *RecordAuthorityTargetNoticeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[18]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1830,7 +1832,7 @@ func (x *RecordAuthorityTargetNoticeResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use RecordAuthorityTargetNoticeResponse.ProtoReflect.Descriptor instead.
 func (*RecordAuthorityTargetNoticeResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{18}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RecordAuthorityTargetNoticeResponse) GetOrder() *AuthorityOrder {
@@ -1853,7 +1855,7 @@ type RevokeAuthorityOrderRequest struct {
 
 func (x *RevokeAuthorityOrderRequest) Reset() {
 	*x = RevokeAuthorityOrderRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[19]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1865,7 +1867,7 @@ func (x *RevokeAuthorityOrderRequest) String() string {
 func (*RevokeAuthorityOrderRequest) ProtoMessage() {}
 
 func (x *RevokeAuthorityOrderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[19]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1878,7 +1880,7 @@ func (x *RevokeAuthorityOrderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeAuthorityOrderRequest.ProtoReflect.Descriptor instead.
 func (*RevokeAuthorityOrderRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{19}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RevokeAuthorityOrderRequest) GetId() string {
@@ -1913,7 +1915,7 @@ type RevokeAuthorityOrderResponse struct {
 
 func (x *RevokeAuthorityOrderResponse) Reset() {
 	*x = RevokeAuthorityOrderResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[20]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1925,7 +1927,7 @@ func (x *RevokeAuthorityOrderResponse) String() string {
 func (*RevokeAuthorityOrderResponse) ProtoMessage() {}
 
 func (x *RevokeAuthorityOrderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes[20]
+	mi := &file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1938,7 +1940,7 @@ func (x *RevokeAuthorityOrderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeAuthorityOrderResponse.ProtoReflect.Descriptor instead.
 func (*RevokeAuthorityOrderResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP(), []int{20}
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *RevokeAuthorityOrderResponse) GetOrder() *AuthorityOrder {
@@ -1955,24 +1957,24 @@ func (x *RevokeAuthorityOrderResponse) GetAlreadyRevoked() bool {
 	return false
 }
 
-var File_hawkr_admin_seller_v1alpha1_authority_order_proto protoreflect.FileDescriptor
+var File_hawkr_admin_moderation_v1alpha1_authority_order_proto protoreflect.FileDescriptor
 
-const file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDesc = "" +
+const file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDesc = "" +
 	"\n" +
-	"1hawkr/admin/seller/v1alpha1/authority_order.proto\x12\x1bhawkr.admin.seller.v1alpha1\x1a$hawkr/common/v1alpha1/deadline.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/rpc/error_details.proto\x1a\x16google/type/date.proto\"\xb6\x01\n" +
-	"\x1cAuthorityOrderUnavailability\x12Y\n" +
-	"\x06reason\x18\x01 \x01(\x0e2<.hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailableReasonB\x03\xe0A\x03R\x06reason\x12;\n" +
-	"\amessage\x18\x02 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\amessage\"\xd9\v\n" +
+	"5hawkr/admin/moderation/v1alpha1/authority_order.proto\x12\x1fhawkr.admin.moderation.v1alpha1\x1a$hawkr/common/v1alpha1/deadline.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/rpc/error_details.proto\x1a\x16google/type/date.proto\"\xba\x01\n" +
+	"\x1cAuthorityOrderUnavailability\x12]\n" +
+	"\x06reason\x18\x01 \x01(\x0e2@.hawkr.admin.moderation.v1alpha1.AuthorityOrderUnavailableReasonB\x03\xe0A\x03R\x06reason\x12;\n" +
+	"\amessage\x18\x02 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\amessage\"\xed\v\n" +
 	"\x0eAuthorityOrder\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x1b\n" +
 	"\x06agency\x18\x02 \x01(\tB\x03\xe0A\x03R\x06agency\x12$\n" +
 	"\vdocument_no\x18\x03 \x01(\tB\x03\xe0A\x03R\n" +
 	"documentNo\x12B\n" +
-	"\freceive_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\vreceiveTime\x12H\n" +
-	"\x04kind\x18\x05 \x01(\x0e2/.hawkr.admin.seller.v1alpha1.AuthorityOrderKindB\x03\xe0A\x03R\x04kind\x12\x1d\n" +
-	"\asummary\x18\x06 \x01(\tB\x03\xe0A\x03R\asummary\x12P\n" +
-	"\atargets\x18\a \x03(\v21.hawkr.admin.seller.v1alpha1.AuthorityOrderTargetB\x03\xe0A\x03R\atargets\x12K\n" +
-	"\x05state\x18\b \x01(\x0e20.hawkr.admin.seller.v1alpha1.AuthorityOrderStateB\x03\xe0A\x03R\x05state\x12D\n" +
+	"\freceive_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\vreceiveTime\x12L\n" +
+	"\x04kind\x18\x05 \x01(\x0e23.hawkr.admin.moderation.v1alpha1.AuthorityOrderKindB\x03\xe0A\x03R\x04kind\x12\x1d\n" +
+	"\asummary\x18\x06 \x01(\tB\x03\xe0A\x03R\asummary\x12T\n" +
+	"\atargets\x18\a \x03(\v25.hawkr.admin.moderation.v1alpha1.AuthorityOrderTargetB\x03\xe0A\x03R\atargets\x12O\n" +
+	"\x05state\x18\b \x01(\x0e24.hawkr.admin.moderation.v1alpha1.AuthorityOrderStateB\x03\xe0A\x03R\x05state\x12D\n" +
 	"\rcomplete_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\fcompleteTime\x126\n" +
 	"\x15completed_by_admin_id\x18\n" +
 	" \x01(\tB\x03\xe0A\x03R\x12completedByAdminId\x122\n" +
@@ -1986,17 +1988,17 @@ const file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDesc = "" +
 	"createTime\x12\x12\n" +
 	"\x04etag\x18\x10 \x01(\tR\x04etag\x12&\n" +
 	"\fcan_complete\x18\x11 \x01(\bB\x03\xe0A\x03R\vcanComplete\x12+\n" +
-	"\x0fcan_extend_hold\x18\x12 \x01(\bB\x03\xe0A\x03R\rcanExtendHold\x12a\n" +
-	"\x0fhold_extensions\x18\x13 \x03(\v23.hawkr.admin.seller.v1alpha1.AuthorityHoldExtensionB\x03\xe0A\x03R\x0eholdExtensions\x12@\n" +
+	"\x0fcan_extend_hold\x18\x12 \x01(\bB\x03\xe0A\x03R\rcanExtendHold\x12e\n" +
+	"\x0fhold_extensions\x18\x13 \x03(\v27.hawkr.admin.moderation.v1alpha1.AuthorityHoldExtensionB\x03\xe0A\x03R\x0eholdExtensions\x12@\n" +
 	"\vrevoke_time\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"revokeTime\x122\n" +
 	"\x13revoked_by_admin_id\x18\x15 \x01(\tB\x03\xe0A\x03R\x10revokedByAdminId\x12(\n" +
 	"\rrevoke_reason\x18\x16 \x01(\tB\x03\xe0A\x03R\frevokeReason\x12\"\n" +
 	"\n" +
-	"can_revoke\x18\x17 \x01(\bB\x03\xe0A\x03R\tcanRevoke\x12w\n" +
-	"\x17revoke_unavailabilities\x18\x18 \x03(\v29.hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailabilityB\x03\xe0A\x03R\x16revokeUnavailabilities\x12@\n" +
+	"can_revoke\x18\x17 \x01(\bB\x03\xe0A\x03R\tcanRevoke\x12{\n" +
+	"\x17revoke_unavailabilities\x18\x18 \x03(\v2=.hawkr.admin.moderation.v1alpha1.AuthorityOrderUnavailabilityB\x03\xe0A\x03R\x16revokeUnavailabilities\x12@\n" +
 	"\bdeadline\x18\x19 \x01(\v2\x1f.hawkr.common.v1alpha1.DeadlineB\x03\xe0A\x03R\bdeadline\x12D\n" +
-	"\x1cmissing_evidence_product_ids\x18\x1a \x03(\tB\x03\xe0A\x03R\x19missingEvidenceProductIds\"\xfe\x04\n" +
+	"\x1cmissing_evidence_product_ids\x18\x1a \x03(\tB\x03\xe0A\x03R\x19missingEvidenceProductIds\"\x8a\x05\n" +
 	"\x14AuthorityOrderTarget\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x19\n" +
@@ -2004,97 +2006,97 @@ const file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDesc = "" +
 	"\n" +
 	"store_name\x18\x03 \x01(\tB\x03\xe0A\x03R\tstoreName\x12\x1f\n" +
 	"\vproduct_ids\x18\x04 \x03(\tR\n" +
-	"productIds\x12]\n" +
-	"\x0ecovered_stores\x18\x05 \x03(\v21.hawkr.admin.seller.v1alpha1.AuthorityTargetStoreB\x03\xe0A\x03R\rcoveredStores\x12)\n" +
-	"\x0eno_seller_data\x18\x06 \x01(\bB\x03\xe0A\x03R\fnoSellerData\x12O\n" +
-	"\x06notice\x18\a \x01(\v22.hawkr.admin.seller.v1alpha1.AuthorityTargetNoticeB\x03\xe0A\x03R\x06notice\x12/\n" +
-	"\x11can_record_notice\x18\b \x01(\bB\x03\xe0A\x03R\x0fcanRecordNotice\x12\x84\x01\n" +
-	"\x1erecord_notice_unavailabilities\x18\t \x03(\v29.hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailabilityB\x03\xe0A\x03R\x1crecordNoticeUnavailabilities\x12T\n" +
+	"productIds\x12a\n" +
+	"\x0ecovered_stores\x18\x05 \x03(\v25.hawkr.admin.moderation.v1alpha1.AuthorityTargetStoreB\x03\xe0A\x03R\rcoveredStores\x12)\n" +
+	"\x0eno_seller_data\x18\x06 \x01(\bB\x03\xe0A\x03R\fnoSellerData\x12S\n" +
+	"\x06notice\x18\a \x01(\v26.hawkr.admin.moderation.v1alpha1.AuthorityTargetNoticeB\x03\xe0A\x03R\x06notice\x12/\n" +
+	"\x11can_record_notice\x18\b \x01(\bB\x03\xe0A\x03R\x0fcanRecordNotice\x12\x88\x01\n" +
+	"\x1erecord_notice_unavailabilities\x18\t \x03(\v2=.hawkr.admin.moderation.v1alpha1.AuthorityOrderUnavailabilityB\x03\xe0A\x03R\x1crecordNoticeUnavailabilities\x12T\n" +
 	"$clearing_started_before_registration\x18\n" +
-	" \x01(\bB\x03\xe0A\x03R!clearingStartedBeforeRegistration\"\x8f\x02\n" +
+	" \x01(\bB\x03\xe0A\x03R!clearingStartedBeforeRegistration\"\x93\x02\n" +
 	"\x14AuthorityTargetStore\x12\x19\n" +
 	"\bstore_id\x18\x01 \x01(\tR\astoreId\x12\x1d\n" +
 	"\n" +
-	"store_name\x18\x02 \x01(\tR\tstoreName\x12O\n" +
-	"\bcoverage\x18\x03 \x01(\x0e23.hawkr.admin.seller.v1alpha1.AuthorityStoreCoverageR\bcoverage\x121\n" +
+	"store_name\x18\x02 \x01(\tR\tstoreName\x12S\n" +
+	"\bcoverage\x18\x03 \x01(\x0e27.hawkr.admin.moderation.v1alpha1.AuthorityStoreCoverageR\bcoverage\x121\n" +
 	"\x12can_create_measure\x18\x04 \x01(\bB\x03\xe0A\x03R\x10canCreateMeasure\x129\n" +
-	"\x16can_create_termination\x18\x05 \x01(\bB\x03\xe0A\x03R\x14canCreateTermination\"\xc6\x02\n" +
+	"\x16can_create_termination\x18\x05 \x01(\bB\x03\xe0A\x03R\x14canCreateTermination\"\xca\x02\n" +
 	"\x16AuthorityHoldExtension\x127\n" +
 	"\tfrom_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\bfromTime\x123\n" +
-	"\ato_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06toTime\x12N\n" +
-	"\x05cause\x18\x03 \x01(\x0e28.hawkr.admin.seller.v1alpha1.AuthorityHoldExtensionCauseR\x05cause\x12\x16\n" +
+	"\ato_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06toTime\x12R\n" +
+	"\x05cause\x18\x03 \x01(\x0e2<.hawkr.admin.moderation.v1alpha1.AuthorityHoldExtensionCauseR\x05cause\x12\x16\n" +
 	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x19\n" +
 	"\badmin_id\x18\x05 \x01(\tR\aadminId\x12;\n" +
 	"\vcreate_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"createTime\"\xe2\x02\n" +
-	"\x15AuthorityTargetNotice\x12J\n" +
-	"\x04kind\x18\x01 \x01(\x0e26.hawkr.admin.seller.v1alpha1.AuthorityTargetNoticeKindR\x04kind\x12;\n" +
+	"createTime\"\xe6\x02\n" +
+	"\x15AuthorityTargetNotice\x12N\n" +
+	"\x04kind\x18\x01 \x01(\x0e2:.hawkr.admin.moderation.v1alpha1.AuthorityTargetNoticeKindR\x04kind\x12;\n" +
 	"\vnotify_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"notifyTime\x12\x12\n" +
 	"\x04note\x18\x03 \x01(\tR\x04note\x124\n" +
 	"\frecheck_date\x18\x04 \x01(\v2\x11.google.type.DateR\vrecheckDate\x12@\n" +
 	"\vrecord_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"recordTime\x124\n" +
-	"\x14recorded_by_admin_id\x18\x06 \x01(\tB\x03\xe0A\x03R\x11recordedByAdminId\"\xbf\x03\n" +
+	"\x14recorded_by_admin_id\x18\x06 \x01(\tB\x03\xe0A\x03R\x11recordedByAdminId\"\xc7\x03\n" +
 	"\x1bCreateAuthorityOrderRequest\x12\x1b\n" +
 	"\x06agency\x18\x01 \x01(\tB\x03\xe0A\x02R\x06agency\x12$\n" +
 	"\vdocument_no\x18\x02 \x01(\tB\x03\xe0A\x02R\n" +
 	"documentNo\x12B\n" +
-	"\freceive_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x02R\vreceiveTime\x12H\n" +
-	"\x04kind\x18\x04 \x01(\x0e2/.hawkr.admin.seller.v1alpha1.AuthorityOrderKindB\x03\xe0A\x02R\x04kind\x12\x1d\n" +
-	"\asummary\x18\x05 \x01(\tB\x03\xe0A\x02R\asummary\x12P\n" +
-	"\atargets\x18\x06 \x03(\v21.hawkr.admin.seller.v1alpha1.AuthorityOrderTargetB\x03\xe0A\x02R\atargets\x125\n" +
+	"\freceive_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x02R\vreceiveTime\x12L\n" +
+	"\x04kind\x18\x04 \x01(\x0e23.hawkr.admin.moderation.v1alpha1.AuthorityOrderKindB\x03\xe0A\x02R\x04kind\x12\x1d\n" +
+	"\asummary\x18\x05 \x01(\tB\x03\xe0A\x02R\asummary\x12T\n" +
+	"\atargets\x18\x06 \x03(\v25.hawkr.admin.moderation.v1alpha1.AuthorityOrderTargetB\x03\xe0A\x02R\atargets\x125\n" +
 	"\bdue_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\adueTime\x12'\n" +
 	"\n" +
-	"request_id\x18\b \x01(\tB\b\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\"a\n" +
-	"\x1cCreateAuthorityOrderResponse\x12A\n" +
-	"\x05order\x18\x01 \x01(\v2+.hawkr.admin.seller.v1alpha1.AuthorityOrderR\x05order\"\xbf\x01\n" +
+	"request_id\x18\b \x01(\tB\b\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\"e\n" +
+	"\x1cCreateAuthorityOrderResponse\x12E\n" +
+	"\x05order\x18\x01 \x01(\v2/.hawkr.admin.moderation.v1alpha1.AuthorityOrderR\x05order\"\xc3\x01\n" +
 	"\x1aListAuthorityOrdersRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x02 \x01(\tR\tpageToken\x12F\n" +
-	"\x05state\x18\x03 \x01(\x0e20.hawkr.admin.seller.v1alpha1.AuthorityOrderStateR\x05state\x12\x1d\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\x12J\n" +
+	"\x05state\x18\x03 \x01(\x0e24.hawkr.admin.moderation.v1alpha1.AuthorityOrderStateR\x05state\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x04 \x01(\tR\taccountId\"\x8a\x01\n" +
-	"\x1bListAuthorityOrdersResponse\x12C\n" +
-	"\x06orders\x18\x01 \x03(\v2+.hawkr.admin.seller.v1alpha1.AuthorityOrderR\x06orders\x12&\n" +
+	"account_id\x18\x04 \x01(\tR\taccountId\"\x8e\x01\n" +
+	"\x1bListAuthorityOrdersResponse\x12G\n" +
+	"\x06orders\x18\x01 \x03(\v2/.hawkr.admin.moderation.v1alpha1.AuthorityOrderR\x06orders\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"/\n" +
 	"\x18GetAuthorityOrderRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"^\n" +
-	"\x19GetAuthorityOrderResponse\x12A\n" +
-	"\x05order\x18\x01 \x01(\v2+.hawkr.admin.seller.v1alpha1.AuthorityOrderR\x05order\"\x9c\x02\n" +
+	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"b\n" +
+	"\x19GetAuthorityOrderResponse\x12E\n" +
+	"\x05order\x18\x01 \x01(\v2/.hawkr.admin.moderation.v1alpha1.AuthorityOrderR\x05order\"\xa0\x02\n" +
 	"\x1dCompleteAuthorityOrderRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\x122\n" +
 	"\x12resolution_summary\x18\x02 \x01(\tB\x03\xe0A\x02R\x11resolutionSummary\x12\x17\n" +
 	"\x04etag\x18\x03 \x01(\tB\x03\xe0A\x02R\x04etag\x12=\n" +
-	"\fprovide_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vprovideTime\x12Z\n" +
-	"\x0etarget_notices\x18\x05 \x03(\v2..hawkr.admin.seller.v1alpha1.TargetNoticeInputB\x03\xe0A\x02R\rtargetNotices\"\x88\x01\n" +
+	"\fprovide_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vprovideTime\x12^\n" +
+	"\x0etarget_notices\x18\x05 \x03(\v22.hawkr.admin.moderation.v1alpha1.TargetNoticeInputB\x03\xe0A\x02R\rtargetNotices\"\x8c\x01\n" +
 	"\x11TargetNoticeInput\x12'\n" +
-	"\x0ftarget_position\x18\x01 \x01(\x05R\x0etargetPosition\x12J\n" +
-	"\x06notice\x18\x02 \x01(\v22.hawkr.admin.seller.v1alpha1.AuthorityTargetNoticeR\x06notice\"c\n" +
-	"\x1eCompleteAuthorityOrderResponse\x12A\n" +
-	"\x05order\x18\x01 \x01(\v2+.hawkr.admin.seller.v1alpha1.AuthorityOrderR\x05order\"\xac\x01\n" +
+	"\x0ftarget_position\x18\x01 \x01(\x05R\x0etargetPosition\x12N\n" +
+	"\x06notice\x18\x02 \x01(\v26.hawkr.admin.moderation.v1alpha1.AuthorityTargetNoticeR\x06notice\"g\n" +
+	"\x1eCompleteAuthorityOrderResponse\x12E\n" +
+	"\x05order\x18\x01 \x01(\v2/.hawkr.admin.moderation.v1alpha1.AuthorityOrderR\x05order\"\xac\x01\n" +
 	"\x1fExtendAuthorityOrderHoldRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\x12>\n" +
 	"\n" +
 	"hold_until\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x02R\tholdUntil\x12\x1b\n" +
 	"\x06reason\x18\x03 \x01(\tB\x03\xe0A\x02R\x06reason\x12\x17\n" +
-	"\x04etag\x18\x04 \x01(\tB\x03\xe0A\x02R\x04etag\"e\n" +
-	" ExtendAuthorityOrderHoldResponse\x12A\n" +
-	"\x05order\x18\x01 \x01(\v2+.hawkr.admin.seller.v1alpha1.AuthorityOrderR\x05order\"\xcc\x01\n" +
+	"\x04etag\x18\x04 \x01(\tB\x03\xe0A\x02R\x04etag\"i\n" +
+	" ExtendAuthorityOrderHoldResponse\x12E\n" +
+	"\x05order\x18\x01 \x01(\v2/.hawkr.admin.moderation.v1alpha1.AuthorityOrderR\x05order\"\xd0\x01\n" +
 	"\"RecordAuthorityTargetNoticeRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\x12'\n" +
-	"\x0ftarget_position\x18\x02 \x01(\x05R\x0etargetPosition\x12O\n" +
-	"\x06notice\x18\x03 \x01(\v22.hawkr.admin.seller.v1alpha1.AuthorityTargetNoticeB\x03\xe0A\x02R\x06notice\x12\x17\n" +
-	"\x04etag\x18\x04 \x01(\tB\x03\xe0A\x02R\x04etag\"h\n" +
-	"#RecordAuthorityTargetNoticeResponse\x12A\n" +
-	"\x05order\x18\x01 \x01(\v2+.hawkr.admin.seller.v1alpha1.AuthorityOrderR\x05order\"h\n" +
+	"\x0ftarget_position\x18\x02 \x01(\x05R\x0etargetPosition\x12S\n" +
+	"\x06notice\x18\x03 \x01(\v26.hawkr.admin.moderation.v1alpha1.AuthorityTargetNoticeB\x03\xe0A\x02R\x06notice\x12\x17\n" +
+	"\x04etag\x18\x04 \x01(\tB\x03\xe0A\x02R\x04etag\"l\n" +
+	"#RecordAuthorityTargetNoticeResponse\x12E\n" +
+	"\x05order\x18\x01 \x01(\v2/.hawkr.admin.moderation.v1alpha1.AuthorityOrderR\x05order\"h\n" +
 	"\x1bRevokeAuthorityOrderRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\x12\x1b\n" +
 	"\x06reason\x18\x02 \x01(\tB\x03\xe0A\x02R\x06reason\x12\x17\n" +
-	"\x04etag\x18\x03 \x01(\tB\x03\xe0A\x02R\x04etag\"\x8a\x01\n" +
-	"\x1cRevokeAuthorityOrderResponse\x12A\n" +
-	"\x05order\x18\x01 \x01(\v2+.hawkr.admin.seller.v1alpha1.AuthorityOrderR\x05order\x12'\n" +
+	"\x04etag\x18\x03 \x01(\tB\x03\xe0A\x02R\x04etag\"\x8e\x01\n" +
+	"\x1cRevokeAuthorityOrderResponse\x12E\n" +
+	"\x05order\x18\x01 \x01(\v2/.hawkr.admin.moderation.v1alpha1.AuthorityOrderR\x05order\x12'\n" +
 	"\x0falready_revoked\x18\x02 \x01(\bR\x0ealreadyRevoked*\xd6\x01\n" +
 	"\x12AuthorityOrderKind\x12$\n" +
 	" AUTHORITY_ORDER_KIND_UNSPECIFIED\x10\x00\x12)\n" +
@@ -2127,99 +2129,99 @@ const file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDesc = "" +
 	"(AUTHORITY_TARGET_NOTICE_KIND_UNSPECIFIED\x10\x00\x12)\n" +
 	"%AUTHORITY_TARGET_NOTICE_KIND_NOTIFIED\x10\x01\x12)\n" +
 	"%AUTHORITY_TARGET_NOTICE_KIND_WITHHELD\x10\x02\x122\n" +
-	".AUTHORITY_TARGET_NOTICE_KIND_MEASURE_IS_NOTICE\x10\x03B\xaa\x02\n" +
-	"\x1fcom.hawkr.admin.seller.v1alpha1B\x13AuthorityOrderProtoP\x01Zcgithub.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1;sellerv1alpha1\xa2\x02\x03HAS\xaa\x02\x1bHawkr.Admin.Seller.V1alpha1\xca\x02\x1bHawkr\\Admin\\Seller\\V1alpha1\xe2\x02'Hawkr\\Admin\\Seller\\V1alpha1\\GPBMetadata\xea\x02\x1eHawkr::Admin::Seller::V1alpha1b\x06proto3"
+	".AUTHORITY_TARGET_NOTICE_KIND_MEASURE_IS_NOTICE\x10\x03B\xc6\x02\n" +
+	"#com.hawkr.admin.moderation.v1alpha1B\x13AuthorityOrderProtoP\x01Zkgithub.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1;moderationv1alpha1\xa2\x02\x03HAM\xaa\x02\x1fHawkr.Admin.Moderation.V1alpha1\xca\x02\x1fHawkr\\Admin\\Moderation\\V1alpha1\xe2\x02+Hawkr\\Admin\\Moderation\\V1alpha1\\GPBMetadata\xea\x02\"Hawkr::Admin::Moderation::V1alpha1b\x06proto3"
 
 var (
-	file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescOnce sync.Once
-	file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescData []byte
+	file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescOnce sync.Once
+	file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescData []byte
 )
 
-func file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescGZIP() []byte {
-	file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescOnce.Do(func() {
-		file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDesc), len(file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDesc)))
+func file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescGZIP() []byte {
+	file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescOnce.Do(func() {
+		file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDesc), len(file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDesc)))
 	})
-	return file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDescData
+	return file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDescData
 }
 
-var file_hawkr_admin_seller_v1alpha1_authority_order_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
-var file_hawkr_admin_seller_v1alpha1_authority_order_proto_goTypes = []any{
-	(AuthorityOrderKind)(0),                     // 0: hawkr.admin.seller.v1alpha1.AuthorityOrderKind
-	(AuthorityOrderState)(0),                    // 1: hawkr.admin.seller.v1alpha1.AuthorityOrderState
-	(AuthorityOrderUnavailableReason)(0),        // 2: hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailableReason
-	(AuthorityStoreCoverage)(0),                 // 3: hawkr.admin.seller.v1alpha1.AuthorityStoreCoverage
-	(AuthorityHoldExtensionCause)(0),            // 4: hawkr.admin.seller.v1alpha1.AuthorityHoldExtensionCause
-	(AuthorityTargetNoticeKind)(0),              // 5: hawkr.admin.seller.v1alpha1.AuthorityTargetNoticeKind
-	(*AuthorityOrderUnavailability)(nil),        // 6: hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailability
-	(*AuthorityOrder)(nil),                      // 7: hawkr.admin.seller.v1alpha1.AuthorityOrder
-	(*AuthorityOrderTarget)(nil),                // 8: hawkr.admin.seller.v1alpha1.AuthorityOrderTarget
-	(*AuthorityTargetStore)(nil),                // 9: hawkr.admin.seller.v1alpha1.AuthorityTargetStore
-	(*AuthorityHoldExtension)(nil),              // 10: hawkr.admin.seller.v1alpha1.AuthorityHoldExtension
-	(*AuthorityTargetNotice)(nil),               // 11: hawkr.admin.seller.v1alpha1.AuthorityTargetNotice
-	(*CreateAuthorityOrderRequest)(nil),         // 12: hawkr.admin.seller.v1alpha1.CreateAuthorityOrderRequest
-	(*CreateAuthorityOrderResponse)(nil),        // 13: hawkr.admin.seller.v1alpha1.CreateAuthorityOrderResponse
-	(*ListAuthorityOrdersRequest)(nil),          // 14: hawkr.admin.seller.v1alpha1.ListAuthorityOrdersRequest
-	(*ListAuthorityOrdersResponse)(nil),         // 15: hawkr.admin.seller.v1alpha1.ListAuthorityOrdersResponse
-	(*GetAuthorityOrderRequest)(nil),            // 16: hawkr.admin.seller.v1alpha1.GetAuthorityOrderRequest
-	(*GetAuthorityOrderResponse)(nil),           // 17: hawkr.admin.seller.v1alpha1.GetAuthorityOrderResponse
-	(*CompleteAuthorityOrderRequest)(nil),       // 18: hawkr.admin.seller.v1alpha1.CompleteAuthorityOrderRequest
-	(*TargetNoticeInput)(nil),                   // 19: hawkr.admin.seller.v1alpha1.TargetNoticeInput
-	(*CompleteAuthorityOrderResponse)(nil),      // 20: hawkr.admin.seller.v1alpha1.CompleteAuthorityOrderResponse
-	(*ExtendAuthorityOrderHoldRequest)(nil),     // 21: hawkr.admin.seller.v1alpha1.ExtendAuthorityOrderHoldRequest
-	(*ExtendAuthorityOrderHoldResponse)(nil),    // 22: hawkr.admin.seller.v1alpha1.ExtendAuthorityOrderHoldResponse
-	(*RecordAuthorityTargetNoticeRequest)(nil),  // 23: hawkr.admin.seller.v1alpha1.RecordAuthorityTargetNoticeRequest
-	(*RecordAuthorityTargetNoticeResponse)(nil), // 24: hawkr.admin.seller.v1alpha1.RecordAuthorityTargetNoticeResponse
-	(*RevokeAuthorityOrderRequest)(nil),         // 25: hawkr.admin.seller.v1alpha1.RevokeAuthorityOrderRequest
-	(*RevokeAuthorityOrderResponse)(nil),        // 26: hawkr.admin.seller.v1alpha1.RevokeAuthorityOrderResponse
+var file_hawkr_admin_moderation_v1alpha1_authority_order_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_hawkr_admin_moderation_v1alpha1_authority_order_proto_goTypes = []any{
+	(AuthorityOrderKind)(0),                     // 0: hawkr.admin.moderation.v1alpha1.AuthorityOrderKind
+	(AuthorityOrderState)(0),                    // 1: hawkr.admin.moderation.v1alpha1.AuthorityOrderState
+	(AuthorityOrderUnavailableReason)(0),        // 2: hawkr.admin.moderation.v1alpha1.AuthorityOrderUnavailableReason
+	(AuthorityStoreCoverage)(0),                 // 3: hawkr.admin.moderation.v1alpha1.AuthorityStoreCoverage
+	(AuthorityHoldExtensionCause)(0),            // 4: hawkr.admin.moderation.v1alpha1.AuthorityHoldExtensionCause
+	(AuthorityTargetNoticeKind)(0),              // 5: hawkr.admin.moderation.v1alpha1.AuthorityTargetNoticeKind
+	(*AuthorityOrderUnavailability)(nil),        // 6: hawkr.admin.moderation.v1alpha1.AuthorityOrderUnavailability
+	(*AuthorityOrder)(nil),                      // 7: hawkr.admin.moderation.v1alpha1.AuthorityOrder
+	(*AuthorityOrderTarget)(nil),                // 8: hawkr.admin.moderation.v1alpha1.AuthorityOrderTarget
+	(*AuthorityTargetStore)(nil),                // 9: hawkr.admin.moderation.v1alpha1.AuthorityTargetStore
+	(*AuthorityHoldExtension)(nil),              // 10: hawkr.admin.moderation.v1alpha1.AuthorityHoldExtension
+	(*AuthorityTargetNotice)(nil),               // 11: hawkr.admin.moderation.v1alpha1.AuthorityTargetNotice
+	(*CreateAuthorityOrderRequest)(nil),         // 12: hawkr.admin.moderation.v1alpha1.CreateAuthorityOrderRequest
+	(*CreateAuthorityOrderResponse)(nil),        // 13: hawkr.admin.moderation.v1alpha1.CreateAuthorityOrderResponse
+	(*ListAuthorityOrdersRequest)(nil),          // 14: hawkr.admin.moderation.v1alpha1.ListAuthorityOrdersRequest
+	(*ListAuthorityOrdersResponse)(nil),         // 15: hawkr.admin.moderation.v1alpha1.ListAuthorityOrdersResponse
+	(*GetAuthorityOrderRequest)(nil),            // 16: hawkr.admin.moderation.v1alpha1.GetAuthorityOrderRequest
+	(*GetAuthorityOrderResponse)(nil),           // 17: hawkr.admin.moderation.v1alpha1.GetAuthorityOrderResponse
+	(*CompleteAuthorityOrderRequest)(nil),       // 18: hawkr.admin.moderation.v1alpha1.CompleteAuthorityOrderRequest
+	(*TargetNoticeInput)(nil),                   // 19: hawkr.admin.moderation.v1alpha1.TargetNoticeInput
+	(*CompleteAuthorityOrderResponse)(nil),      // 20: hawkr.admin.moderation.v1alpha1.CompleteAuthorityOrderResponse
+	(*ExtendAuthorityOrderHoldRequest)(nil),     // 21: hawkr.admin.moderation.v1alpha1.ExtendAuthorityOrderHoldRequest
+	(*ExtendAuthorityOrderHoldResponse)(nil),    // 22: hawkr.admin.moderation.v1alpha1.ExtendAuthorityOrderHoldResponse
+	(*RecordAuthorityTargetNoticeRequest)(nil),  // 23: hawkr.admin.moderation.v1alpha1.RecordAuthorityTargetNoticeRequest
+	(*RecordAuthorityTargetNoticeResponse)(nil), // 24: hawkr.admin.moderation.v1alpha1.RecordAuthorityTargetNoticeResponse
+	(*RevokeAuthorityOrderRequest)(nil),         // 25: hawkr.admin.moderation.v1alpha1.RevokeAuthorityOrderRequest
+	(*RevokeAuthorityOrderResponse)(nil),        // 26: hawkr.admin.moderation.v1alpha1.RevokeAuthorityOrderResponse
 	(*errdetails.LocalizedMessage)(nil),         // 27: google.rpc.LocalizedMessage
 	(*timestamppb.Timestamp)(nil),               // 28: google.protobuf.Timestamp
 	(*v1alpha1.Deadline)(nil),                   // 29: hawkr.common.v1alpha1.Deadline
 	(*date.Date)(nil),                           // 30: google.type.Date
 }
-var file_hawkr_admin_seller_v1alpha1_authority_order_proto_depIdxs = []int32{
-	2,  // 0: hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailability.reason:type_name -> hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailableReason
-	27, // 1: hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailability.message:type_name -> google.rpc.LocalizedMessage
-	28, // 2: hawkr.admin.seller.v1alpha1.AuthorityOrder.receive_time:type_name -> google.protobuf.Timestamp
-	0,  // 3: hawkr.admin.seller.v1alpha1.AuthorityOrder.kind:type_name -> hawkr.admin.seller.v1alpha1.AuthorityOrderKind
-	8,  // 4: hawkr.admin.seller.v1alpha1.AuthorityOrder.targets:type_name -> hawkr.admin.seller.v1alpha1.AuthorityOrderTarget
-	1,  // 5: hawkr.admin.seller.v1alpha1.AuthorityOrder.state:type_name -> hawkr.admin.seller.v1alpha1.AuthorityOrderState
-	28, // 6: hawkr.admin.seller.v1alpha1.AuthorityOrder.complete_time:type_name -> google.protobuf.Timestamp
-	28, // 7: hawkr.admin.seller.v1alpha1.AuthorityOrder.hold_until:type_name -> google.protobuf.Timestamp
-	28, // 8: hawkr.admin.seller.v1alpha1.AuthorityOrder.create_time:type_name -> google.protobuf.Timestamp
-	10, // 9: hawkr.admin.seller.v1alpha1.AuthorityOrder.hold_extensions:type_name -> hawkr.admin.seller.v1alpha1.AuthorityHoldExtension
-	28, // 10: hawkr.admin.seller.v1alpha1.AuthorityOrder.revoke_time:type_name -> google.protobuf.Timestamp
-	6,  // 11: hawkr.admin.seller.v1alpha1.AuthorityOrder.revoke_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailability
-	29, // 12: hawkr.admin.seller.v1alpha1.AuthorityOrder.deadline:type_name -> hawkr.common.v1alpha1.Deadline
-	9,  // 13: hawkr.admin.seller.v1alpha1.AuthorityOrderTarget.covered_stores:type_name -> hawkr.admin.seller.v1alpha1.AuthorityTargetStore
-	11, // 14: hawkr.admin.seller.v1alpha1.AuthorityOrderTarget.notice:type_name -> hawkr.admin.seller.v1alpha1.AuthorityTargetNotice
-	6,  // 15: hawkr.admin.seller.v1alpha1.AuthorityOrderTarget.record_notice_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailability
-	3,  // 16: hawkr.admin.seller.v1alpha1.AuthorityTargetStore.coverage:type_name -> hawkr.admin.seller.v1alpha1.AuthorityStoreCoverage
-	28, // 17: hawkr.admin.seller.v1alpha1.AuthorityHoldExtension.from_time:type_name -> google.protobuf.Timestamp
-	28, // 18: hawkr.admin.seller.v1alpha1.AuthorityHoldExtension.to_time:type_name -> google.protobuf.Timestamp
-	4,  // 19: hawkr.admin.seller.v1alpha1.AuthorityHoldExtension.cause:type_name -> hawkr.admin.seller.v1alpha1.AuthorityHoldExtensionCause
-	28, // 20: hawkr.admin.seller.v1alpha1.AuthorityHoldExtension.create_time:type_name -> google.protobuf.Timestamp
-	5,  // 21: hawkr.admin.seller.v1alpha1.AuthorityTargetNotice.kind:type_name -> hawkr.admin.seller.v1alpha1.AuthorityTargetNoticeKind
-	28, // 22: hawkr.admin.seller.v1alpha1.AuthorityTargetNotice.notify_time:type_name -> google.protobuf.Timestamp
-	30, // 23: hawkr.admin.seller.v1alpha1.AuthorityTargetNotice.recheck_date:type_name -> google.type.Date
-	28, // 24: hawkr.admin.seller.v1alpha1.AuthorityTargetNotice.record_time:type_name -> google.protobuf.Timestamp
-	28, // 25: hawkr.admin.seller.v1alpha1.CreateAuthorityOrderRequest.receive_time:type_name -> google.protobuf.Timestamp
-	0,  // 26: hawkr.admin.seller.v1alpha1.CreateAuthorityOrderRequest.kind:type_name -> hawkr.admin.seller.v1alpha1.AuthorityOrderKind
-	8,  // 27: hawkr.admin.seller.v1alpha1.CreateAuthorityOrderRequest.targets:type_name -> hawkr.admin.seller.v1alpha1.AuthorityOrderTarget
-	28, // 28: hawkr.admin.seller.v1alpha1.CreateAuthorityOrderRequest.due_time:type_name -> google.protobuf.Timestamp
-	7,  // 29: hawkr.admin.seller.v1alpha1.CreateAuthorityOrderResponse.order:type_name -> hawkr.admin.seller.v1alpha1.AuthorityOrder
-	1,  // 30: hawkr.admin.seller.v1alpha1.ListAuthorityOrdersRequest.state:type_name -> hawkr.admin.seller.v1alpha1.AuthorityOrderState
-	7,  // 31: hawkr.admin.seller.v1alpha1.ListAuthorityOrdersResponse.orders:type_name -> hawkr.admin.seller.v1alpha1.AuthorityOrder
-	7,  // 32: hawkr.admin.seller.v1alpha1.GetAuthorityOrderResponse.order:type_name -> hawkr.admin.seller.v1alpha1.AuthorityOrder
-	28, // 33: hawkr.admin.seller.v1alpha1.CompleteAuthorityOrderRequest.provide_time:type_name -> google.protobuf.Timestamp
-	19, // 34: hawkr.admin.seller.v1alpha1.CompleteAuthorityOrderRequest.target_notices:type_name -> hawkr.admin.seller.v1alpha1.TargetNoticeInput
-	11, // 35: hawkr.admin.seller.v1alpha1.TargetNoticeInput.notice:type_name -> hawkr.admin.seller.v1alpha1.AuthorityTargetNotice
-	7,  // 36: hawkr.admin.seller.v1alpha1.CompleteAuthorityOrderResponse.order:type_name -> hawkr.admin.seller.v1alpha1.AuthorityOrder
-	28, // 37: hawkr.admin.seller.v1alpha1.ExtendAuthorityOrderHoldRequest.hold_until:type_name -> google.protobuf.Timestamp
-	7,  // 38: hawkr.admin.seller.v1alpha1.ExtendAuthorityOrderHoldResponse.order:type_name -> hawkr.admin.seller.v1alpha1.AuthorityOrder
-	11, // 39: hawkr.admin.seller.v1alpha1.RecordAuthorityTargetNoticeRequest.notice:type_name -> hawkr.admin.seller.v1alpha1.AuthorityTargetNotice
-	7,  // 40: hawkr.admin.seller.v1alpha1.RecordAuthorityTargetNoticeResponse.order:type_name -> hawkr.admin.seller.v1alpha1.AuthorityOrder
-	7,  // 41: hawkr.admin.seller.v1alpha1.RevokeAuthorityOrderResponse.order:type_name -> hawkr.admin.seller.v1alpha1.AuthorityOrder
+var file_hawkr_admin_moderation_v1alpha1_authority_order_proto_depIdxs = []int32{
+	2,  // 0: hawkr.admin.moderation.v1alpha1.AuthorityOrderUnavailability.reason:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityOrderUnavailableReason
+	27, // 1: hawkr.admin.moderation.v1alpha1.AuthorityOrderUnavailability.message:type_name -> google.rpc.LocalizedMessage
+	28, // 2: hawkr.admin.moderation.v1alpha1.AuthorityOrder.receive_time:type_name -> google.protobuf.Timestamp
+	0,  // 3: hawkr.admin.moderation.v1alpha1.AuthorityOrder.kind:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityOrderKind
+	8,  // 4: hawkr.admin.moderation.v1alpha1.AuthorityOrder.targets:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityOrderTarget
+	1,  // 5: hawkr.admin.moderation.v1alpha1.AuthorityOrder.state:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityOrderState
+	28, // 6: hawkr.admin.moderation.v1alpha1.AuthorityOrder.complete_time:type_name -> google.protobuf.Timestamp
+	28, // 7: hawkr.admin.moderation.v1alpha1.AuthorityOrder.hold_until:type_name -> google.protobuf.Timestamp
+	28, // 8: hawkr.admin.moderation.v1alpha1.AuthorityOrder.create_time:type_name -> google.protobuf.Timestamp
+	10, // 9: hawkr.admin.moderation.v1alpha1.AuthorityOrder.hold_extensions:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityHoldExtension
+	28, // 10: hawkr.admin.moderation.v1alpha1.AuthorityOrder.revoke_time:type_name -> google.protobuf.Timestamp
+	6,  // 11: hawkr.admin.moderation.v1alpha1.AuthorityOrder.revoke_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityOrderUnavailability
+	29, // 12: hawkr.admin.moderation.v1alpha1.AuthorityOrder.deadline:type_name -> hawkr.common.v1alpha1.Deadline
+	9,  // 13: hawkr.admin.moderation.v1alpha1.AuthorityOrderTarget.covered_stores:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityTargetStore
+	11, // 14: hawkr.admin.moderation.v1alpha1.AuthorityOrderTarget.notice:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityTargetNotice
+	6,  // 15: hawkr.admin.moderation.v1alpha1.AuthorityOrderTarget.record_notice_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityOrderUnavailability
+	3,  // 16: hawkr.admin.moderation.v1alpha1.AuthorityTargetStore.coverage:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityStoreCoverage
+	28, // 17: hawkr.admin.moderation.v1alpha1.AuthorityHoldExtension.from_time:type_name -> google.protobuf.Timestamp
+	28, // 18: hawkr.admin.moderation.v1alpha1.AuthorityHoldExtension.to_time:type_name -> google.protobuf.Timestamp
+	4,  // 19: hawkr.admin.moderation.v1alpha1.AuthorityHoldExtension.cause:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityHoldExtensionCause
+	28, // 20: hawkr.admin.moderation.v1alpha1.AuthorityHoldExtension.create_time:type_name -> google.protobuf.Timestamp
+	5,  // 21: hawkr.admin.moderation.v1alpha1.AuthorityTargetNotice.kind:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityTargetNoticeKind
+	28, // 22: hawkr.admin.moderation.v1alpha1.AuthorityTargetNotice.notify_time:type_name -> google.protobuf.Timestamp
+	30, // 23: hawkr.admin.moderation.v1alpha1.AuthorityTargetNotice.recheck_date:type_name -> google.type.Date
+	28, // 24: hawkr.admin.moderation.v1alpha1.AuthorityTargetNotice.record_time:type_name -> google.protobuf.Timestamp
+	28, // 25: hawkr.admin.moderation.v1alpha1.CreateAuthorityOrderRequest.receive_time:type_name -> google.protobuf.Timestamp
+	0,  // 26: hawkr.admin.moderation.v1alpha1.CreateAuthorityOrderRequest.kind:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityOrderKind
+	8,  // 27: hawkr.admin.moderation.v1alpha1.CreateAuthorityOrderRequest.targets:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityOrderTarget
+	28, // 28: hawkr.admin.moderation.v1alpha1.CreateAuthorityOrderRequest.due_time:type_name -> google.protobuf.Timestamp
+	7,  // 29: hawkr.admin.moderation.v1alpha1.CreateAuthorityOrderResponse.order:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityOrder
+	1,  // 30: hawkr.admin.moderation.v1alpha1.ListAuthorityOrdersRequest.state:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityOrderState
+	7,  // 31: hawkr.admin.moderation.v1alpha1.ListAuthorityOrdersResponse.orders:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityOrder
+	7,  // 32: hawkr.admin.moderation.v1alpha1.GetAuthorityOrderResponse.order:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityOrder
+	28, // 33: hawkr.admin.moderation.v1alpha1.CompleteAuthorityOrderRequest.provide_time:type_name -> google.protobuf.Timestamp
+	19, // 34: hawkr.admin.moderation.v1alpha1.CompleteAuthorityOrderRequest.target_notices:type_name -> hawkr.admin.moderation.v1alpha1.TargetNoticeInput
+	11, // 35: hawkr.admin.moderation.v1alpha1.TargetNoticeInput.notice:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityTargetNotice
+	7,  // 36: hawkr.admin.moderation.v1alpha1.CompleteAuthorityOrderResponse.order:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityOrder
+	28, // 37: hawkr.admin.moderation.v1alpha1.ExtendAuthorityOrderHoldRequest.hold_until:type_name -> google.protobuf.Timestamp
+	7,  // 38: hawkr.admin.moderation.v1alpha1.ExtendAuthorityOrderHoldResponse.order:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityOrder
+	11, // 39: hawkr.admin.moderation.v1alpha1.RecordAuthorityTargetNoticeRequest.notice:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityTargetNotice
+	7,  // 40: hawkr.admin.moderation.v1alpha1.RecordAuthorityTargetNoticeResponse.order:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityOrder
+	7,  // 41: hawkr.admin.moderation.v1alpha1.RevokeAuthorityOrderResponse.order:type_name -> hawkr.admin.moderation.v1alpha1.AuthorityOrder
 	42, // [42:42] is the sub-list for method output_type
 	42, // [42:42] is the sub-list for method input_type
 	42, // [42:42] is the sub-list for extension type_name
@@ -2227,27 +2229,27 @@ var file_hawkr_admin_seller_v1alpha1_authority_order_proto_depIdxs = []int32{
 	0,  // [0:42] is the sub-list for field type_name
 }
 
-func init() { file_hawkr_admin_seller_v1alpha1_authority_order_proto_init() }
-func file_hawkr_admin_seller_v1alpha1_authority_order_proto_init() {
-	if File_hawkr_admin_seller_v1alpha1_authority_order_proto != nil {
+func init() { file_hawkr_admin_moderation_v1alpha1_authority_order_proto_init() }
+func file_hawkr_admin_moderation_v1alpha1_authority_order_proto_init() {
+	if File_hawkr_admin_moderation_v1alpha1_authority_order_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDesc), len(file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDesc), len(file_hawkr_admin_moderation_v1alpha1_authority_order_proto_rawDesc)),
 			NumEnums:      6,
 			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
-		GoTypes:           file_hawkr_admin_seller_v1alpha1_authority_order_proto_goTypes,
-		DependencyIndexes: file_hawkr_admin_seller_v1alpha1_authority_order_proto_depIdxs,
-		EnumInfos:         file_hawkr_admin_seller_v1alpha1_authority_order_proto_enumTypes,
-		MessageInfos:      file_hawkr_admin_seller_v1alpha1_authority_order_proto_msgTypes,
+		GoTypes:           file_hawkr_admin_moderation_v1alpha1_authority_order_proto_goTypes,
+		DependencyIndexes: file_hawkr_admin_moderation_v1alpha1_authority_order_proto_depIdxs,
+		EnumInfos:         file_hawkr_admin_moderation_v1alpha1_authority_order_proto_enumTypes,
+		MessageInfos:      file_hawkr_admin_moderation_v1alpha1_authority_order_proto_msgTypes,
 	}.Build()
-	File_hawkr_admin_seller_v1alpha1_authority_order_proto = out.File
-	file_hawkr_admin_seller_v1alpha1_authority_order_proto_goTypes = nil
-	file_hawkr_admin_seller_v1alpha1_authority_order_proto_depIdxs = nil
+	File_hawkr_admin_moderation_v1alpha1_authority_order_proto = out.File
+	file_hawkr_admin_moderation_v1alpha1_authority_order_proto_goTypes = nil
+	file_hawkr_admin_moderation_v1alpha1_authority_order_proto_depIdxs = nil
 }

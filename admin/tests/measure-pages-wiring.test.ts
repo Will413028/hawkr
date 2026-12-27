@@ -26,7 +26,7 @@ test("側欄：「措施與申覆」在「賣家 / 商品」分組；「商家�
 
 test("收件匣：用 ListMeasures 的伺服器篩選與排序，不在 client 重排；列連到詳情頁", async () => {
 	const page = await readFile(LIST, "utf8");
-	assert.match(page, /SellerGovernanceAdminService\.method\.listMeasures/u);
+	assert.match(page, /ModerationAdminService\.method\.listMeasures/u);
 	assert.match(page, /measureListRequest\(tab, currentToken\(pageTokens\)/u);
 	assert.doesNotMatch(page, /\.sort\(|\.toSorted\(/u, "排序由伺服器決定");
 	assert.match(page, /href=\{`\/admin\/measures\/\$\{m\.id\}`\}/u);

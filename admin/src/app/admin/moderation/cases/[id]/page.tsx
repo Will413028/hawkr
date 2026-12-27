@@ -8,7 +8,6 @@ import {
 	CaseState,
 	ModerationAdminService,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -67,7 +66,7 @@ export default function ModerationCaseDetailPage() {
 	const kase = detail.data?.case;
 	const measureId = kase?.measureId;
 	const measure = useQuery(
-		SellerGovernanceAdminService.method.getMeasure,
+		ModerationAdminService.method.getMeasure,
 		{ id: measureId ?? "" },
 		{ enabled: Boolean(measureId) },
 	);

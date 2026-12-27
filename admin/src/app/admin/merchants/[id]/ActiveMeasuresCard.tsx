@@ -2,8 +2,9 @@
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useQuery as useConnectQuery } from "@connectrpc/connect-query";
-import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
-import type { Measure } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+import type { Measure } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+
 import { MeasureState } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import Link from "next/link";
@@ -109,10 +110,11 @@ export function ScheduledTerminationNotice({
 }: {
 	accountId: string;
 }) {
-	const query = useConnectQuery(
-		SellerGovernanceAdminService.method.listMeasures,
-		{ accountId, state: MeasureState.SCHEDULED, pageSize: 100 },
-	);
+	const query = useConnectQuery(ModerationAdminService.method.listMeasures, {
+		accountId,
+		state: MeasureState.SCHEDULED,
+		pageSize: 100,
+	});
 	if (query.isError) {
 		return (
 			<div className="audit-notice">

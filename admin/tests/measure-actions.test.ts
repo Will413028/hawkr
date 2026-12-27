@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { create } from "@bufbuild/protobuf";
 import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { AdminRevokeReason } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
 import {
+	AdminRevokeReason,
 	EvidenceSchema,
 	MeasureRevisionSchema,
 	MeasureSchema,
 	MeasureActionUnavailableReason as Reason,
 	ViolationSchema,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+
 import {
 	MeasureBasis,
 	MeasureRequestState,
@@ -774,7 +775,7 @@ test("佐證連結只收伺服器給的 /api/files/admin/ 相對路徑，經同�
 	const links = evidenceLinks([
 		create(EvidenceSchema, {
 			position: 0,
-			viewUri: "/api/files/admin/seller/measure_requests/r1/evidence/0",
+			viewUri: "/api/files/admin/moderation/measure_requests/r1/evidence/0",
 		}),
 		create(EvidenceSchema, {
 			position: 1,
@@ -785,7 +786,7 @@ test("佐證連結只收伺服器給的 /api/files/admin/ 相對路徑，經同�
 	assert.deepEqual(links, [
 		{
 			label: "佐證 1",
-			href: "/api/bff/api/files/admin/seller/measure_requests/r1/evidence/0",
+			href: "/api/bff/api/files/admin/moderation/measure_requests/r1/evidence/0",
 		},
 		{ label: "佐證 2", href: undefined },
 		{ label: "佐證 3", href: undefined },

@@ -2,7 +2,7 @@
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useQuery as useConnectQuery } from "@connectrpc/connect-query";
-import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import Link from "next/link";
 import { useState } from "react";
@@ -33,14 +33,11 @@ export default function MeasureHistoryCard({
 	accountId: string;
 }) {
 	const [pageTokens, setPageTokens] = useState<PageTokens>(firstPage);
-	const query = useConnectQuery(
-		SellerGovernanceAdminService.method.listMeasures,
-		{
-			accountId,
-			pageSize: PAGE_SIZE,
-			pageToken: currentToken(pageTokens),
-		},
-	);
+	const query = useConnectQuery(ModerationAdminService.method.listMeasures, {
+		accountId,
+		pageSize: PAGE_SIZE,
+		pageToken: currentToken(pageTokens),
+	});
 	const measures = query.data?.measures ?? [];
 	const nextPageToken = query.data?.nextPageToken ?? "";
 

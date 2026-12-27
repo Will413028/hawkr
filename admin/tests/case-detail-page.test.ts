@@ -8,14 +8,17 @@ import {
 	type Transport,
 } from "@connectrpc/connect";
 import {
+	GovernanceNoteSchema,
+	SeverityChangeSchema,
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import {
 	CaseCloseReason,
 	CaseDecision,
 	CaseState,
-	GovernanceNoteSchema,
 	ReportMoveSchema,
 	ReportState,
 	SellerGovernanceAdminService,
-	SeverityChangeSchema,
 } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
 import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
@@ -72,9 +75,12 @@ function transportWith(services: Services): Transport {
 	return createRouterTransport(({ service }) => {
 		service(SellerGovernanceAdminService, {
 			listReports: () => ({ reports: [] }),
-			listMeasures: () => ({ measures: [] }),
 			listCaseNotes: () => ({ notes: [] }),
 			listCaseInquiries: () => ({ inquiries: [] }),
+			...services.gov,
+		} as never);
+		service(ModerationAdminService, {
+			listMeasures: () => ({ measures: [] }),
 			listViolations: () => ({ violations: [] }),
 			...services.gov,
 		} as never);

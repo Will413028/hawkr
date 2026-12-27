@@ -123,8 +123,8 @@ func TestGetMyDashboardMapsEverySectionFromTheRightSource(t *testing.T) {
 	d := getDashboard(t, dashboardHandler(t, src, clockAtTaipeiDayBoundary))
 
 	want := &pb.Dashboard{
-		CurrentPeriod:  &pb.DashboardPeriod{FirstDate: protoDate(day(2026, 9, 27)), LastDate: protoDate(day(2026, 10, 3))},
-		PreviousPeriod: &pb.DashboardPeriod{FirstDate: protoDate(day(2026, 9, 20)), LastDate: protoDate(day(2026, 9, 26))},
+		CurrentPeriod:  &pb.DashboardPeriod{FirstDate: ProtoDate(day(2026, 9, 27)), LastDate: ProtoDate(day(2026, 10, 3))},
+		PreviousPeriod: &pb.DashboardPeriod{FirstDate: ProtoDate(day(2026, 9, 20)), LastDate: ProtoDate(day(2026, 9, 26))},
 		Sales: &pb.DashboardSales{
 			Revenue:   &pb.PeriodAmount{Current: 1000, Previous: 900},
 			Orders:    &pb.PeriodCount{Current: 12, Previous: 10},

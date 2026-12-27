@@ -2,7 +2,7 @@
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
-import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import {
 	type AdminPost,
 	SocialAdminService,
@@ -67,7 +67,7 @@ export default function PostManagementPage() {
 		listPostsRequest(tab === "takenDown", currentToken(pageTokens)),
 	);
 	const createMeasure = useMutation(
-		SellerGovernanceAdminService.method.createMeasure,
+		ModerationAdminService.method.createMeasure,
 	);
 	const rows = posts.data?.posts ?? [];
 	const next = posts.data?.nextPageToken ?? "";

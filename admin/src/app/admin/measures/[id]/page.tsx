@@ -6,11 +6,12 @@ import {
 	useMutation,
 	useQuery,
 } from "@connectrpc/connect-query";
-import {
-	type CreateMeasureRequestSchema,
-	SellerGovernanceAdminService,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
-import type { LinkedAccount } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+import type {
+	CreateMeasureRequestSchema,
+	LinkedAccount,
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+
 import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -83,7 +84,7 @@ export default function MeasureDetailPage() {
 	} | null>(null);
 	const [notice, setNotice] = useState<GovernanceNotice | null>(null);
 
-	const detail = useQuery(SellerGovernanceAdminService.method.getMeasure, {
+	const detail = useQuery(ModerationAdminService.method.getMeasure, {
 		id,
 	});
 	const measure = detail.data?.measure;
@@ -91,15 +92,15 @@ export default function MeasureDetailPage() {
 	const invalidate = () => {
 		const keys = [
 			createConnectQueryKey({
-				schema: SellerGovernanceAdminService.method.getMeasure,
+				schema: ModerationAdminService.method.getMeasure,
 				cardinality: undefined,
 			}),
 			createConnectQueryKey({
-				schema: SellerGovernanceAdminService.method.listMeasures,
+				schema: ModerationAdminService.method.listMeasures,
 				cardinality: undefined,
 			}),
 			createConnectQueryKey({
-				schema: SellerGovernanceAdminService.method.listMeasureNotes,
+				schema: ModerationAdminService.method.listMeasureNotes,
 				cardinality: undefined,
 			}),
 			createConnectQueryKey({
@@ -109,19 +110,19 @@ export default function MeasureDetailPage() {
 		];
 		for (const queryKey of keys) queryClient.invalidateQueries({ queryKey });
 	};
-	const G = SellerGovernanceAdminService.method;
-	const updateMeasure = useMutation(G.updateMeasure, { onSuccess: invalidate });
-	const endMeasure = useMutation(G.endMeasure, { onSuccess: invalidate });
-	const revokeMeasure = useMutation(G.revokeMeasure, { onSuccess: invalidate });
-	const scheduleReview = useMutation(G.scheduleMeasureReview, {
+	const M = ModerationAdminService.method;
+	const updateMeasure = useMutation(M.updateMeasure, { onSuccess: invalidate });
+	const endMeasure = useMutation(M.endMeasure, { onSuccess: invalidate });
+	const revokeMeasure = useMutation(M.revokeMeasure, { onSuccess: invalidate });
+	const scheduleReview = useMutation(M.scheduleMeasureReview, {
 		onSuccess: invalidate,
 	});
-	const decideAppeal = useMutation(G.decideAppeal, { onSuccess: invalidate });
-	const decideRemediation = useMutation(G.decideRemediation, {
+	const decideAppeal = useMutation(M.decideAppeal, { onSuccess: invalidate });
+	const decideRemediation = useMutation(M.decideRemediation, {
 		onSuccess: invalidate,
 	});
-	const createMeasure = useMutation(G.createMeasure, { onSuccess: invalidate });
-	const markLinkedAccountReviewed = useMutation(G.markLinkedAccountReviewed, {
+	const createMeasure = useMutation(M.createMeasure, { onSuccess: invalidate });
+	const markLinkedAccountReviewed = useMutation(M.markLinkedAccountReviewed, {
 		onSuccess: invalidate,
 	});
 

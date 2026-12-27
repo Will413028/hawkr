@@ -1,4 +1,4 @@
-package seller
+package moderation
 
 import (
 	"context"
@@ -11,10 +11,11 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -45,11 +46,11 @@ func toAuthorityNotice(n *moderation.AuthorityNotice) *adminpb.AuthorityTargetNo
 		return nil
 	}
 	out := &adminpb.AuthorityTargetNotice{
-		Kind: rpc.EnumToProto[adminpb.AuthorityTargetNoticeKind](n.Kind), NotifyTime: optionalTimestamp(n.NotifiedAt), Note: n.Note,
+		Kind: rpc.EnumToProto[adminpb.AuthorityTargetNoticeKind](n.Kind), NotifyTime: httpseller.OptionalTimestamp(n.NotifiedAt), Note: n.Note,
 		RecordTime: timestamppb.New(n.RecordedAt), RecordedByAdminId: rpc.FormatID(n.RecordedByAdminID),
 	}
 	if n.RecheckOn != nil {
-		out.RecheckDate = protoDate(*n.RecheckOn)
+		out.RecheckDate = httpseller.ProtoDate(*n.RecheckOn)
 	}
 	return out
 }
@@ -74,7 +75,7 @@ func toAuthorityOrder(o moderation.AdminAuthorityOrder) *adminpb.AuthorityOrder 
 		CanRevoke: len(o.Availability.Revoke) == 0, RevokeUnavailabilities: authorityUnavailabilities(o.Availability.Revoke),
 		MissingEvidenceProductIds: o.MissingEvidenceProductIDs,
 	}
-	out.Deadline = toDeadline(o.Deadline)
+	out.Deadline = httpseller.ToDeadline(o.Deadline)
 	if c := o.Completed; c != nil {
 		out.CompleteTime, out.CompletedByAdminId, out.ResolutionSummary = timestamppb.New(c.At), rpc.FormatID(c.AdminID), c.Summary
 	}
@@ -116,12 +117,12 @@ func toAuthorityOrder(o moderation.AdminAuthorityOrder) *adminpb.AuthorityOrder 
 
 func noticeInputFrom(n *adminpb.AuthorityTargetNotice) moderation.AuthorityNoticeInput {
 	return moderation.AuthorityNoticeInput{
-		Kind: rpc.EnumFromProto[moderation.AuthorityNoticeKind](n.GetKind()), NotifiedAt: optionalTime(n.GetNotifyTime()), Note: n.GetNote(),
+		Kind: rpc.EnumFromProto[moderation.AuthorityNoticeKind](n.GetKind()), NotifiedAt: httpseller.OptionalTime(n.GetNotifyTime()), Note: n.GetNote(),
 		RecheckOn: civilDate(n.GetRecheckDate()),
 	}
 }
 
-func (h *Governance) CreateAuthorityOrder(ctx context.Context, req *connect.Request[adminpb.CreateAuthorityOrderRequest]) (*connect.Response[adminpb.CreateAuthorityOrderResponse], error) {
+func (h *Admin) CreateAuthorityOrder(ctx context.Context, req *connect.Request[adminpb.CreateAuthorityOrderRequest]) (*connect.Response[adminpb.CreateAuthorityOrderResponse], error) {
 	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
@@ -132,12 +133,12 @@ func (h *Governance) CreateAuthorityOrder(ctx context.Context, req *connect.Requ
 		return nil, err
 	}
 	var received time.Time
-	if t := optionalTime(msg.GetReceiveTime()); t != nil {
+	if t := httpseller.OptionalTime(msg.GetReceiveTime()); t != nil {
 		received = *t
 	}
 	in := moderation.CreateAuthorityOrderInput{
 		AdminID: adminID, RequestID: reqID, Agency: msg.GetAgency(), DocumentNo: msg.GetDocumentNo(), ReceivedAt: received,
-		Kind: rpc.EnumFromProto[moderation.AuthorityOrderKind](msg.GetKind()), Summary: msg.GetSummary(), DueAt: optionalTime(msg.GetDueTime()),
+		Kind: rpc.EnumFromProto[moderation.AuthorityOrderKind](msg.GetKind()), Summary: msg.GetSummary(), DueAt: httpseller.OptionalTime(msg.GetDueTime()),
 	}
 	for i, t := range msg.GetTargets() {
 		account, err := rpc.ParseID("targets["+strconv.Itoa(i)+"].account_id", t.GetAccountId())
@@ -154,7 +155,7 @@ func (h *Governance) CreateAuthorityOrder(ctx context.Context, req *connect.Requ
 		}
 		in.Targets = append(in.Targets, target)
 	}
-	result, err := h.m.CreateAuthorityOrder(ctx, in)
+	result, err := h.sanctions.CreateAuthorityOrder(ctx, in)
 	if err != nil {
 		if mapped, ok := authorityTargetProductError(ctx, err, in.Targets); ok {
 			return nil, mapped
@@ -196,7 +197,7 @@ func authorityTargetProductError(ctx context.Context, err error, targets []moder
 	return err, false
 }
 
-func (h *Governance) ListAuthorityOrders(ctx context.Context, req *connect.Request[adminpb.ListAuthorityOrdersRequest]) (*connect.Response[adminpb.ListAuthorityOrdersResponse], error) {
+func (h *Admin) ListAuthorityOrders(ctx context.Context, req *connect.Request[adminpb.ListAuthorityOrdersRequest]) (*connect.Response[adminpb.ListAuthorityOrdersResponse], error) {
 	msg := req.Msg
 	in := moderation.AuthorityOrderListInput{PageSize: msg.GetPageSize()}
 	if state := rpc.EnumFromProto[moderation.AuthorityOrderState](msg.GetState()); state != "" {
@@ -209,13 +210,13 @@ func (h *Governance) ListAuthorityOrders(ctx context.Context, req *connect.Reque
 		}
 		in.AccountID = id
 	}
-	scope := rpc.FilterScope(sellerv1alpha1connect.SellerGovernanceAdminServiceListAuthorityOrdersProcedure, msg.GetState().String(), msg.GetAccountId())
+	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListAuthorityOrdersProcedure, msg.GetState().String(), msg.GetAccountId())
 	after, err := rpc.ValidCursor[moderation.AuthorityCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
 	in.After = after
-	page, err := h.m.AuthorityOrders(ctx, in)
+	page, err := h.sanctions.AuthorityOrders(ctx, in)
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, rpc.FieldPaths{"State": "state", "AccountID": "account_id"})
 	}
@@ -229,19 +230,19 @@ func (h *Governance) ListAuthorityOrders(ctx context.Context, req *connect.Reque
 	return connect.NewResponse(out), nil
 }
 
-func (h *Governance) GetAuthorityOrder(ctx context.Context, req *connect.Request[adminpb.GetAuthorityOrderRequest]) (*connect.Response[adminpb.GetAuthorityOrderResponse], error) {
+func (h *Admin) GetAuthorityOrder(ctx context.Context, req *connect.Request[adminpb.GetAuthorityOrderRequest]) (*connect.Response[adminpb.GetAuthorityOrderResponse], error) {
 	id, err := rpc.ParseUUID("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
-	order, err := h.m.AuthorityOrder(ctx, id)
+	order, err := h.sanctions.AuthorityOrder(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&adminpb.GetAuthorityOrderResponse{Order: toAuthorityOrder(order)}), nil
 }
 
-func (h *Governance) CompleteAuthorityOrder(ctx context.Context, req *connect.Request[adminpb.CompleteAuthorityOrderRequest]) (*connect.Response[adminpb.CompleteAuthorityOrderResponse], error) {
+func (h *Admin) CompleteAuthorityOrder(ctx context.Context, req *connect.Request[adminpb.CompleteAuthorityOrderRequest]) (*connect.Response[adminpb.CompleteAuthorityOrderResponse], error) {
 	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
@@ -256,19 +257,19 @@ func (h *Governance) CompleteAuthorityOrder(ctx context.Context, req *connect.Re
 		return nil, err
 	}
 	in := moderation.CompleteAuthorityOrderInput{
-		ID: id, AdminID: adminID, ExpectedVersion: version, ResolutionSummary: msg.GetResolutionSummary(), ProvideTime: optionalTime(msg.GetProvideTime()),
+		ID: id, AdminID: adminID, ExpectedVersion: version, ResolutionSummary: msg.GetResolutionSummary(), ProvideTime: httpseller.OptionalTime(msg.GetProvideTime()),
 	}
 	for _, n := range msg.GetTargetNotices() {
 		in.TargetNotices = append(in.TargetNotices, moderation.TargetNoticeInput{Position: int(n.GetTargetPosition()), Notice: noticeInputFrom(n.GetNotice())})
 	}
-	order, err := h.m.CompleteAuthorityOrder(ctx, in)
+	order, err := h.sanctions.CompleteAuthorityOrder(ctx, in)
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, completeAuthorityOrderPaths)
 	}
 	return connect.NewResponse(&adminpb.CompleteAuthorityOrderResponse{Order: toAuthorityOrder(order)}), nil
 }
 
-func (h *Governance) ExtendAuthorityOrderHold(ctx context.Context, req *connect.Request[adminpb.ExtendAuthorityOrderHoldRequest]) (*connect.Response[adminpb.ExtendAuthorityOrderHoldResponse], error) {
+func (h *Admin) ExtendAuthorityOrderHold(ctx context.Context, req *connect.Request[adminpb.ExtendAuthorityOrderHoldRequest]) (*connect.Response[adminpb.ExtendAuthorityOrderHoldResponse], error) {
 	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
@@ -282,11 +283,11 @@ func (h *Governance) ExtendAuthorityOrderHold(ctx context.Context, req *connect.
 	if err != nil {
 		return nil, err
 	}
-	until := optionalTime(msg.GetHoldUntil())
+	until := httpseller.OptionalTime(msg.GetHoldUntil())
 	if until == nil {
 		return nil, rpc.UserFieldError("hold_until", text.SellerHoldUntilRequired())
 	}
-	order, err := h.m.ExtendAuthorityOrderHold(ctx, moderation.ExtendAuthorityOrderHoldInput{
+	order, err := h.sanctions.ExtendAuthorityOrderHold(ctx, moderation.ExtendAuthorityOrderHoldInput{
 		ID: id, AdminID: adminID, ExpectedVersion: version, HoldUntil: *until, Reason: msg.GetReason(),
 	})
 	if err != nil {
@@ -295,7 +296,7 @@ func (h *Governance) ExtendAuthorityOrderHold(ctx context.Context, req *connect.
 	return connect.NewResponse(&adminpb.ExtendAuthorityOrderHoldResponse{Order: toAuthorityOrder(order)}), nil
 }
 
-func (h *Governance) RecordAuthorityTargetNotice(ctx context.Context, req *connect.Request[adminpb.RecordAuthorityTargetNoticeRequest]) (*connect.Response[adminpb.RecordAuthorityTargetNoticeResponse], error) {
+func (h *Admin) RecordAuthorityTargetNotice(ctx context.Context, req *connect.Request[adminpb.RecordAuthorityTargetNoticeRequest]) (*connect.Response[adminpb.RecordAuthorityTargetNoticeResponse], error) {
 	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
@@ -309,7 +310,7 @@ func (h *Governance) RecordAuthorityTargetNotice(ctx context.Context, req *conne
 	if err != nil {
 		return nil, err
 	}
-	order, err := h.m.RecordAuthorityTargetNotice(ctx, moderation.RecordAuthorityTargetNoticeInput{
+	order, err := h.sanctions.RecordAuthorityTargetNotice(ctx, moderation.RecordAuthorityTargetNoticeInput{
 		ID: id, AdminID: adminID, ExpectedVersion: version, Position: int(msg.GetTargetPosition()), Notice: noticeInputFrom(msg.GetNotice()),
 	})
 	if err != nil {
@@ -318,7 +319,7 @@ func (h *Governance) RecordAuthorityTargetNotice(ctx context.Context, req *conne
 	return connect.NewResponse(&adminpb.RecordAuthorityTargetNoticeResponse{Order: toAuthorityOrder(order)}), nil
 }
 
-func (h *Governance) RevokeAuthorityOrder(ctx context.Context, req *connect.Request[adminpb.RevokeAuthorityOrderRequest]) (*connect.Response[adminpb.RevokeAuthorityOrderResponse], error) {
+func (h *Admin) RevokeAuthorityOrder(ctx context.Context, req *connect.Request[adminpb.RevokeAuthorityOrderRequest]) (*connect.Response[adminpb.RevokeAuthorityOrderResponse], error) {
 	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
@@ -332,7 +333,7 @@ func (h *Governance) RevokeAuthorityOrder(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, err
 	}
-	result, err := h.m.RevokeAuthorityOrder(ctx, moderation.RevokeAuthorityOrderInput{ID: id, AdminID: adminID, ExpectedVersion: version, Reason: msg.GetReason()})
+	result, err := h.sanctions.RevokeAuthorityOrder(ctx, moderation.RevokeAuthorityOrderInput{ID: id, AdminID: adminID, ExpectedVersion: version, Reason: msg.GetReason()})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, revokeAuthorityOrderPaths)
 	}

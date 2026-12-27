@@ -7,11 +7,12 @@ import (
 	"testing"
 	"uuid"
 
+	adminmoderationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
+
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
-	adminsellerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
-	adminsellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
+	adminmoderationpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	sellerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
@@ -22,7 +23,7 @@ type takedownFixture struct {
 	owner      socialv1alpha1connect.SocialAppServiceClient
 	public     socialv1alpha1connect.SocialPublicServiceClient
 	buyer      socialv1alpha1connect.SocialPublicServiceClient
-	governance adminsellerconnect.SellerGovernanceAdminServiceClient
+	governance adminmoderationconnect.ModerationAdminServiceClient
 	post       *pb.Post
 	storeID    string
 }
@@ -45,7 +46,7 @@ func newTakedownFixture(t *testing.T, m *monolith) *takedownFixture {
 		owner:      socialv1alpha1connect.NewSocialAppServiceClient(hc, m.srv.URL, bearer(ownerToken)),
 		public:     socialv1alpha1connect.NewSocialPublicServiceClient(hc, m.srv.URL),
 		buyer:      socialv1alpha1connect.NewSocialPublicServiceClient(hc, m.srv.URL, bearer(m.newCustomer(t, false))),
-		governance: adminsellerconnect.NewSellerGovernanceAdminServiceClient(hc, m.srv.URL, bearer(m.adminToken)),
+		governance: adminmoderationconnect.NewModerationAdminServiceClient(hc, m.srv.URL, bearer(m.adminToken)),
 	}
 	res, err := f.owner.CreatePost(ctx, connect.NewRequest(&pb.CreatePostRequest{RequestId: uuid.NewV4().String(), Body: "下架測試 " + uuid.NewV4().String(), ImageStagedToken: m.image(t, ownerToken, image()), Release: &pb.CreatePostRequest_PublishNow{PublishNow: &pb.PublishNow{}}}))
 	if err != nil {
@@ -59,13 +60,13 @@ func newTakedownFixture(t *testing.T, m *monolith) *takedownFixture {
 	return f
 }
 
-func (f *takedownFixture) takedown(t *testing.T) *adminsellerpb.Measure {
+func (f *takedownFixture) takedown(t *testing.T) *adminmoderationpb.Measure {
 	t.Helper()
-	res, err := f.governance.CreateMeasure(t.Context(), connect.NewRequest(&adminsellerpb.CreateMeasureRequest{
+	res, err := f.governance.CreateMeasure(t.Context(), connect.NewRequest(&adminmoderationpb.CreateMeasureRequest{
 		RequestId: uuid.NewV4().String(), StoreId: f.storeID, Statement: "內容違規", Note: "內部紀錄",
-		Measure: &adminsellerpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminsellerpb.ContentTakedownInput{
+		Measure: &adminmoderationpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminmoderationpb.ContentTakedownInput{
 			Contents: []*sellerpb.ContentRef{{Kind: sellerpb.ContentKind_CONTENT_KIND_POST, Id: f.post.GetId()}},
-			Violation: &adminsellerpb.ViolationBasis{Finding: &adminsellerpb.NewFinding{
+			Violation: &adminmoderationpb.ViolationBasis{Finding: &adminmoderationpb.NewFinding{
 				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: sellerpb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
 			}},
 		}},
@@ -172,8 +173,8 @@ func TestContentTakedownThroughConnect(t *testing.T) {
 			}
 		}
 		measure := f.takedown(t)
-		if _, err := f.governance.RevokeMeasure(t.Context(), connect.NewRequest(&adminsellerpb.RevokeMeasureRequest{
-			Id: measure.GetId(), Reason: adminsellerpb.AdminRevokeReason_ADMIN_REVOKE_REASON_ADMIN_CORRECTION, Etag: measure.GetEtag(),
+		if _, err := f.governance.RevokeMeasure(t.Context(), connect.NewRequest(&adminmoderationpb.RevokeMeasureRequest{
+			Id: measure.GetId(), Reason: adminmoderationpb.AdminRevokeReason_ADMIN_REVOKE_REASON_ADMIN_CORRECTION, Etag: measure.GetEtag(),
 		})); err != nil {
 			t.Fatal(err)
 		}

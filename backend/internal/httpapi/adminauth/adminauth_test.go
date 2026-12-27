@@ -281,7 +281,7 @@ func TestEveryProspectMethodDeclaresItsOwnPermission(t *testing.T) {
 }
 
 func TestMarkLinkedAccountReviewedRequiresItsOwnPermission(t *testing.T) {
-	const procedure = sellerv1alpha1connect.SellerGovernanceAdminServiceMarkLinkedAccountReviewedProcedure
+	const procedure = moderationv1alpha1connect.ModerationAdminServiceMarkLinkedAccountReviewedProcedure
 	got, ok := declarations[procedure]
 	if !ok || got.permission != "seller.measures.review_linked_account" || got.exemptReason != "" {
 		t.Fatalf("宣告 = %+v", got)
@@ -329,8 +329,8 @@ func TestPaymentPurgeActionsRequireTheirOwnPermissions(t *testing.T) {
 
 func TestMatchReviewActionsRequireTheirOwnPermissions(t *testing.T) {
 	for procedure, want := range map[string]adminperm.Permission{
-		sellerv1alpha1connect.SellerGovernanceAdminServiceGetMatchReviewProcedure:     adminperm.SellerMatchReviewsGet,
-		sellerv1alpha1connect.SellerGovernanceAdminServiceResolveMatchReviewProcedure: adminperm.SellerMatchReviewsResolve,
+		moderationv1alpha1connect.ModerationAdminServiceGetMatchReviewProcedure:     adminperm.SellerMatchReviewsGet,
+		moderationv1alpha1connect.ModerationAdminServiceResolveMatchReviewProcedure: adminperm.SellerMatchReviewsResolve,
 	} {
 		got, ok := declarations[procedure]
 		if !ok || got.permission != want || got.exemptReason != "" || !adminperm.InCatalog(want) {
@@ -399,7 +399,7 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 		paymentv1alpha1connect.PaymentAdminServiceAssignPaymentDisputeProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceSetPaymentDisputeAbsorbedProcedure,
 		orderingv1alpha1connect.OrderingAdminServiceWaiveOrderRefundProcedure,
-		sellerv1alpha1connect.SellerGovernanceAdminServiceResolveMatchReviewProcedure,
+		moderationv1alpha1connect.ModerationAdminServiceResolveMatchReviewProcedure,
 		identityv1alpha1connect.IdentityAdminServiceRevealAccountEmailProcedure,
 		sellerv1alpha1connect.SellerAdminServiceRevealStoreContactProcedure,
 	}
@@ -449,28 +449,28 @@ var frozenAuditPending = []string{
 	"/hawkr.admin.seller.v1alpha1.SellerAdminService/RejectKYC",
 	"/hawkr.admin.seller.v1alpha1.SellerAdminService/RequeryKYCRegistration",
 	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/ChangeCaseSeverity",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/CompleteAuthorityOrder",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/CreateAuthorityOrder",
+	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/CompleteAuthorityOrder",
+	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateAuthorityOrder",
 	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/CreateCaseInquiry",
 	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/CreateCaseNote",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/CreateMeasure",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/CreateMeasureNote",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/DecideAppeal",
+	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateMeasure",
+	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateMeasureNote",
+	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/DecideAppeal",
 	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/DecideCase",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/DecideRemediation",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/EndMeasure",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/ExtendAuthorityOrderHold",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/MarkLinkedAccountReviewed",
+	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/DecideRemediation",
+	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/EndMeasure",
+	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ExtendAuthorityOrderHold",
+	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/MarkLinkedAccountReviewed",
 	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/MarkReportSupplementsSeen",
 	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/MoveReport",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/RecordAuthorityTargetNotice",
+	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/RecordAuthorityTargetNotice",
 	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/RecordCaseInquiryReply",
 	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/ResolveReport",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/RevokeAuthorityOrder",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/RevokeMeasure",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/ScheduleMeasureReview",
+	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/RevokeAuthorityOrder",
+	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/RevokeMeasure",
+	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ScheduleMeasureReview",
 	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/TriageReport",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/UpdateMeasure",
+	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/UpdateMeasure",
 	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/WithdrawCaseInquiry",
 	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/ArchiveProspect",
 	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/ConvertProspect",

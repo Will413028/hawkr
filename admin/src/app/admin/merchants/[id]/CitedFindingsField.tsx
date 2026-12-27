@@ -2,7 +2,7 @@
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useInfiniteQuery } from "@connectrpc/connect-query";
-import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { ViolationStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { skipToken } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -42,7 +42,7 @@ export default function CitedFindingsField({
 }: CitedFindingsFieldProps) {
 	const accountId = account.status === "ready" ? account.accountId : undefined;
 	const query = useInfiniteQuery(
-		SellerGovernanceAdminService.method.listViolations,
+		ModerationAdminService.method.listViolations,
 		accountId === undefined
 			? skipToken
 			: {

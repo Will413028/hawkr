@@ -6,7 +6,8 @@ import {
 	MatchReviewDecision,
 	MatchReviewSchema,
 	MatchReviewStatus,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import {
 	ContentKind,

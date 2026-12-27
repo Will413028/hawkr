@@ -1,9 +1,9 @@
 syntax = "proto3";
 
-// 後台看到的措施（警告、停權與終止合作）、措施依據的認定（違規）與申覆，以及佐證。措施的指令在 SellerGovernanceAdminService
-// （governance.proto），店家詳情帶生效中的措施（seller.proto 的 GetStoreResponse.active_measures），所以這些訊息獨立成
+// 後台看到的措施（警告、停權與終止合作）、措施依據的認定（違規）與申覆，以及佐證。措施的指令在 ModerationAdminService
+// （moderation.proto），店家詳情帶生效中的措施（hawkr.admin.seller 的 GetStoreResponse.active_measures），所以這些訊息獨立成
 // 一個檔案，兩邊都 import 它。
-package hawkr.admin.seller.v1alpha1;
+package hawkr.admin.moderation.v1alpha1;
 
 import "hawkr/common/v1alpha1/deadline.proto";
 import "hawkr/common/v1alpha1/policy_category.proto";
@@ -11,13 +11,15 @@ import "hawkr/seller/v1alpha1/seller.proto";
 import "google/api/field_behavior.proto";
 import "google/protobuf/timestamp.proto";
 import "google/rpc/error_details.proto";
+import "google/api/field_info.proto";
+import "google/protobuf/field_mask.proto";
 
 // Evidence 是一張佐證（圖片或 PDF；詢問回覆的附件也是）。佐證是機敏檔：沒有圖片的 ID 與公開網址，只經 view_uri 讀，每次讀取都記錄。
 message Evidence {
   // 佐證在這筆通報或申覆裡的順序（從 0 起）。
   int32 position = 1;
   // 相對於 API 的網址：通報的佐證是 GET /api/files/admin/seller/reports/{report_id}/evidence/{position}，申覆的佐證是
-  // GET /api/files/admin/seller/measure_requests/{request_id}/evidence/{position}，詢問回覆的附件是
+  // GET /api/files/admin/moderation/measure_requests/{request_id}/evidence/{position}，詢問回覆的附件是
   // GET /api/files/admin/seller/case_inquiries/{inquiry_id}/evidence/{position}；管理員的驗證與 Connect 方法相同
   // （Authorization: Bearer；admin 的 BFF 以 /api/bff 為前綴轉送）。回應是檔案本身，Cache-Control: no-store。
   string view_uri = 2;
@@ -299,7 +301,7 @@ message LinkedAccount {
   // can_create_linked_termination 為 true 時，建立這筆關聯終止的生效時機與給員工的說明句；false 時不設。
   TerminationOption termination_option = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 這一對（本措施、這個帳號）此刻在後台待辦（SHARED_BANK_ACCOUNT）：措施建立之後，這個帳號才同步了相同的銀行帳號 fingerprint，而且還沒有人標為已檢視。
-  // 由伺服器推導（待辦的成員定義 seller.review_shared_bank_account）；true 時 client 顯示「標為已檢視」。
+  // 由伺服器推導；true 時 client 顯示「標為已檢視」。
   bool shared_bank_account_pending = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 管理員標為已檢視的時間；還沒有時不設。
   google.protobuf.Timestamp reviewed_time = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -328,4 +330,325 @@ enum TerminationViolationRequirement {
   TERMINATION_VIOLATION_REQUIREMENT_OPTIONAL = 2;
   // 不可帶依據：只能依據契約條款。
   TERMINATION_VIOLATION_REQUIREMENT_FORBIDDEN = 3;
+}
+
+// AdminRevokeReason 是管理員撤銷措施時可以選的原因，是 hawkr.seller.v1alpha1.RevokeReason 的子集：
+// 接受申覆與連帶撤銷只由系統流程寫入，不在這裡，所以請求表示不出這兩個值。
+// 值名去掉前綴就是模組的 RevokeReason 的值。
+enum AdminRevokeReason {
+  ADMIN_REVOKE_REASON_UNSPECIFIED = 0;
+  ADMIN_REVOKE_REASON_ADMIN_CORRECTION = 1;
+  ADMIN_REVOKE_REASON_EXTERNAL_DECISION = 2;
+  ADMIN_REVOKE_REASON_OTHER = 3;
+}
+
+message CreateMeasureRequest {
+
+  // 選填，UUIDv4：同一位管理員的重送用它辨識。同樣的 request_id 與同樣的內容回傳原本的措施（目前的狀態與 etag）；內容不同回
+  // invalid_argument。請求的內容在措施建立之後不論店家、認定、期限怎麼變，重送都先於這些檢查。
+  string request_id = 1 [(google.api.field_info).format = UUID4];
+  string store_id = 2 [(google.api.field_behavior) = REQUIRED];
+  // 給賣家的理由，1 到 2000 字。
+  string statement = 3 [(google.api.field_behavior) = REQUIRED];
+  // 第一則內部註記，1 到 2000 字。
+  string note = 4 [(google.api.field_behavior) = REQUIRED];
+  // 措施的種類：設定的是哪一支就是哪一種，必須設定其中一支。各種類專屬的欄位在那一支裡面，所以不會有跨欄位的種類對應。
+  oneof measure {
+    WarningInput warning = 5;
+    SuspensionInput suspension = 6;
+    TerminationInput termination = 7;
+    ContentTakedownInput content_takedown = 8;
+  }
+  // 選填：從案件建立時帶案件 id。任何種類與依據都可以帶；措施的店家必須是案件的店家（invalid_argument），案件必須進行中（failed_precondition）。
+  // 之後這個措施算是案件導出的措施（ListMeasuresRequest.source_case_id）。同一個 request_id 帶不同的案件是不同的請求。
+  string source_case_id = 9;
+  // 選填：從主管機關來函建立時帶來函 id。任何種類與依據都可以帶；來函必須指名這個措施的帳號（invalid_argument；指名店家時只算那一家）。
+  // 來函已完成也可以。之後這個措施算是來函導出的措施（ListMeasuresRequest.source_authority_order_id）。同一個 request_id 帶不同的來函是不同的請求。
+  string source_authority_order_id = 10;
+}
+
+// WarningInput 是警告：依據違規的認定，沒有結束時間。
+message WarningInput {
+  ViolationBasis violation = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+// SuspensionInput 是停權：依據違規的認定或風險類型。
+message SuspensionInput {
+  oneof basis {
+    ViolationBasis violation = 1;
+    RiskBasis risk = 2;
+  }
+  // 結束時間，必須晚於現在。VIOLATION 依據的停權必填；RISK 選填（不設是沒有固定期間，由平台定期複審）。
+  google.protobuf.Timestamp end_time = 3;
+  // RISK 必填：複審期限，必須晚於現在、不超過 30 天；VIOLATION 依據不可以設。
+  google.protobuf.Timestamp review_by = 4;
+}
+
+// ContentTakedownInput 是內容下架：依據違規的認定，立即生效，沒有結束時間，只能撤銷或申覆成立恢復。
+message ContentTakedownInput {
+  // 下架的內容，1 到 20 則、不可重複，是集合（順序沒有意義）。伺服器向 social 核對每一則：id 存在而且內容屬於 store_id 這家店，否則回 invalid_argument 指到 content_takedown.contents[i]。
+  repeated hawkr.seller.v1alpha1.ContentRef contents = 1 [(google.api.field_behavior) = REQUIRED];
+  ViolationBasis violation = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+// TerminationInput 是終止合作（賣家合作條款第 21.2、21.3 條）的事由與依據。措施的依據（Measure.basis）由伺服器推導：有 violation 是 VIOLATION，
+// 否則是 CONTRACT（NOTICE 與 LINKED_ACCOUNT 一定是 CONTRACT，不可以帶 violation）。終止沒有 end_time 與 review_by。
+message TerminationInput {
+  hawkr.seller.v1alpha1.TerminationGround ground = 1 [(google.api.field_behavior) = REQUIRED];
+  // 依據的認定。需求依事由而定（TerminationOption.violation_requirement：必填、選填或不可以設），條件寫在該選項的 explanation；
+  // 不符回 invalid_argument 指 termination.violation.cited_finding_ids（必填而沒有引用，或引用的認定不符條件）。
+  ViolationBasis violation = 2;
+  // LINKED_ACCOUNT 必填、其他事由不可以設：來源措施的 id。來源必須是另一個帳號、未撤銷、事由不是 NOTICE 或 LINKED_ACCOUNT 的終止合作，
+  // 而且本措施的帳號與來源的身分快照命中（Measure.linked_accounts 列出命中的帳號，伺服器再驗證一次）；同一個來源對同一個帳號只能有一筆生效中的關聯終止
+  // （already_exists）。來源撤銷時這筆一併撤銷。
+  string source_measure_id = 3;
+  optional bool cancel_unshipped_orders = 4 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// ViolationBasis 是措施依據的認定：新的認定與引用的既有認定，合計至少一筆。引用的認定必須是同一個帳號、仍生效的。
+// cited_finding_ids 是集合，順序沒有意義（同一組不論怎麼排都是同一個請求）。主要依據由伺服器的規則決定，不看清單的位置：有新的認定時是新的認定，
+// 否則是引用的認定中最嚴重的（CRITICAL > HIGH > MEDIUM > LOW），同嚴重度取最新建立的。
+message ViolationBasis {
+  NewFinding finding = 1;
+  repeated string cited_finding_ids = 2;
+}
+
+message NewFinding {
+  // 認定的類別：政策分類中平台判定與認定可用的值，OTHER 不行（OTHER 只給檢舉人選）；UNSPECIFIED 與 OTHER 回 invalid_argument。
+  hawkr.common.v1alpha1.PolicyCategory category = 1 [(google.api.field_behavior) = REQUIRED];
+  hawkr.seller.v1alpha1.ViolationSeverity severity = 2 [(google.api.field_behavior) = REQUIRED];
+  // 成立這個認定的通報，最多 20 筆、不可重複，是集合（順序沒有意義）；每一筆都必須是同一家店、而且結果不是未違規、內容不足或濫報
+  // （Report.can_cite_as_source 為 true 的那些）。可以不填。
+  repeated string source_report_ids = 3;
+  // 成立這個認定的主管機關來函，最多 5 筆、不可重複，是集合（順序沒有意義）；每一筆都必須指名這個措施的帳號（指名店家時只算那一家）。可以不填。
+  repeated string source_authority_order_ids = 4;
+}
+
+message RiskBasis {
+  hawkr.seller.v1alpha1.RiskGround ground = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message CreateMeasureResponse {
+  Measure measure = 1;
+}
+
+message GetMeasureRequest {
+  string id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetMeasureResponse {
+  Measure measure = 1;
+}
+
+message GetMatchReviewRequest {
+  string id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetMatchReviewResponse {
+  MatchReview review = 1;
+}
+
+message ResolveMatchReviewRequest {
+  string id = 1 [(google.api.field_behavior) = REQUIRED];
+  string etag = 2 [(google.api.field_behavior) = REQUIRED];
+  MatchReviewDecision decision = 3 [(google.api.field_behavior) = REQUIRED];
+  hawkr.common.v1alpha1.PolicyCategory category = 4;
+  hawkr.seller.v1alpha1.ViolationSeverity severity = 5;
+  string statement = 6;
+  string note = 7;
+}
+
+message ResolveMatchReviewResponse {
+  MatchReview review = 1;
+  Measure measure = 2;
+}
+
+message ListMeasuresRequest {
+  // 每頁筆數：0 用預設值 20，上限 100。
+  int32 page_size = 1;
+  string page_token = 2;
+  // 只列這家店的措施；空字串不篩選。
+  string store_id = 3;
+  // 只列這個帳號的措施（含舊店的）；空字串不篩選。
+  string account_id = 4;
+  // 只列此刻是這個狀態的措施；UNSPECIFIED 不篩選。
+  hawkr.seller.v1alpha1.MeasureState state = 5;
+  // 只列這個依據的措施；UNSPECIFIED 不篩選。
+  hawkr.seller.v1alpha1.MeasureBasis basis = 6;
+  // true 只列複審中的措施：RISK、生效中、現在不早於 review_by 前 24 小時（與 Measure.review_deadline 同一個定義，review_by 過了之後仍在），依 review_by 舊到新；false 與不設不篩選。
+  bool review_due = 7;
+  // 只列有任一筆請求（申覆或解除請求，一個措施可以有多筆不同狀態的）是這個狀態的措施，狀態是伺服器推導的 MeasureRequest.state：措施已不在
+  // 生效中而仍待處理的解除請求算 CLOSED，不算 PENDING。PENDING 是待處理請求的收件匣，依請求提出時間舊到新（優先序在 review_due 之後）；
+  // UNSPECIFIED 不篩選。
+  hawkr.seller.v1alpha1.MeasureRequestState request_state = 8;
+  // 只列有任一筆這個種類且（有 request_state 時）符合該狀態的請求的措施；UNSPECIFIED 不篩選種類。
+  hawkr.seller.v1alpha1.MeasureRequestKind request_kind = 9;
+  // 只列這個案件導出的措施：source_case_id 是這個案件，或依據的認定（含引用的既有認定）以這個案件的通報為來源；空字串不篩選。
+  string source_case_id = 10;
+  // 只列依據的認定（含引用的既有認定）以這筆通報為來源的措施；空字串不篩選。設定結果的對話框用它提示「這筆通報已是措施的依據來源」。
+  string source_report_id = 11;
+  // 只列這份來函導出的措施：source_authority_order_id 是它，或依據的認定（含引用的既有認定）引用了它；空字串不篩選。
+  string source_authority_order_id = 12;
+}
+
+message ListMeasuresResponse {
+  repeated Measure measures = 1;
+  string next_page_token = 2;
+}
+
+message UpdateMeasureRequest {
+  // id 與 etag 必填；只有 statement、end_time 會被採用。
+  Measure measure = 1 [(google.api.field_behavior) = REQUIRED];
+  // 必填，只能列 statement、end_time。
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message UpdateMeasureResponse {
+  Measure measure = 1;
+}
+
+message EndMeasureRequest {
+  string id = 1 [(google.api.field_behavior) = REQUIRED];
+  // 讀到的措施的 etag。
+  string etag = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message EndMeasureResponse {
+  Measure measure = 1;
+}
+
+message RevokeMeasureRequest {
+  string id = 1 [(google.api.field_behavior) = REQUIRED];
+  // 管理員可以選的撤銷原因；不能是 UNSPECIFIED。
+  AdminRevokeReason reason = 2 [(google.api.field_behavior) = REQUIRED];
+  // 是否一併撤銷這個措施自己建立的認定（並連帶撤銷引用它們的其他措施）；只在措施的 can_revoke_findings 為 true 時可以設，否則回 invalid_argument。
+  bool revoke_findings = 3;
+  // 讀到的措施的 etag。
+  string etag = 4 [(google.api.field_behavior) = REQUIRED];
+}
+
+message RevokeMeasureResponse {
+  Measure measure = 1;
+}
+
+message ScheduleMeasureReviewRequest {
+  string id = 1 [(google.api.field_behavior) = REQUIRED];
+  // 新的複審期限：現在之後、30 天以內。
+  google.protobuf.Timestamp review_by = 2 [(google.api.field_behavior) = REQUIRED];
+  // 內部註記（為什麼延後），1 到 2000 字。
+  string note = 3 [(google.api.field_behavior) = REQUIRED];
+  // 讀到的措施的 etag。
+  string etag = 4 [(google.api.field_behavior) = REQUIRED];
+}
+
+message ScheduleMeasureReviewResponse {
+  Measure measure = 1;
+}
+
+message MarkLinkedAccountReviewedRequest {
+  // 措施的 id。
+  string measure_id = 1 [(google.api.field_behavior) = REQUIRED];
+  // 關聯帳號的 id（LinkedAccount.account_id）。
+  string account_id = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message MarkLinkedAccountReviewedResponse {}
+
+message DecideAppealRequest {
+  // 措施的 id。
+  string measure_id = 1 [(google.api.field_behavior) = REQUIRED];
+  // ACCEPTED 或 REJECTED。
+  hawkr.seller.v1alpha1.MeasureRequestState decision = 2 [(google.api.field_behavior) = REQUIRED];
+  // 裁定的理由，1 到 2000 字；接受與駁回都必填，賣家看得到。
+  string reason = 3 [(google.api.field_behavior) = REQUIRED];
+  // ACCEPTED 時是否一併撤銷這個措施自己建立的認定（並連帶撤銷引用它們的其他措施）；只在措施的 can_revoke_findings 為 true 時可以設，REJECTED 時不可以設，否則回 invalid_argument。
+  bool revoke_findings = 4;
+  // 讀到的措施的 etag。
+  string etag = 5 [(google.api.field_behavior) = REQUIRED];
+}
+
+message DecideAppealResponse {
+  Measure measure = 1;
+}
+
+message DecideRemediationRequest {
+  // 措施的 id。
+  string measure_id = 1 [(google.api.field_behavior) = REQUIRED];
+  // ACCEPTED 或 REJECTED。
+  hawkr.seller.v1alpha1.MeasureRequestState decision = 2 [(google.api.field_behavior) = REQUIRED];
+  // 裁定的理由，1 到 2000 字；接受與駁回都必填，賣家看得到。
+  string reason = 3 [(google.api.field_behavior) = REQUIRED];
+  // 讀到的措施的 etag。
+  string etag = 4 [(google.api.field_behavior) = REQUIRED];
+}
+
+message DecideRemediationResponse {
+  Measure measure = 1;
+}
+
+// GovernanceNote 是措施或案件的一則內部註記：平台人員之間的說明，賣家看不到。只新增，不能改也不能刪。
+message GovernanceNote {
+  string id = 1 [(google.api.field_behavior) = IDENTIFIER];
+  // 註記的內容；最多 2000 字。
+  string body = 2 [(google.api.field_behavior) = REQUIRED];
+  string created_by_admin_id = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // 這則註記是改嚴重度時寫的：改前與改後。只有案件的註記可能有，措施的註記不設。
+  SeverityChange severity_change = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// SeverityChange 是案件嚴重度的一次修改（改前與改後），記在修改時寫的那則註記上。
+message SeverityChange {
+  hawkr.seller.v1alpha1.ViolationSeverity from_severity = 1;
+  hawkr.seller.v1alpha1.ViolationSeverity to_severity = 2;
+}
+
+message CreateMeasureNoteRequest {
+  // 措施的 id。
+  string measure_id = 1 [(google.api.field_behavior) = REQUIRED];
+  // 只有 body 會被採用。
+  GovernanceNote note = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message CreateMeasureNoteResponse {
+  GovernanceNote note = 1;
+}
+
+message ListMeasureNotesRequest {
+  // 措施的 id。
+  string measure_id = 1 [(google.api.field_behavior) = REQUIRED];
+  // 每頁筆數：0 用預設值 20，上限 100。
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListMeasureNotesResponse {
+  // 舊到新。
+  repeated GovernanceNote notes = 1;
+  string next_page_token = 2;
+}
+
+message GetViolationRequest {
+  string id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetViolationResponse {
+  Violation violation = 1;
+}
+
+message ListViolationsRequest {
+  // 每頁筆數：0 用預設值 20，上限 100。
+  int32 page_size = 1;
+  string page_token = 2;
+  // 只列這家店的認定；空字串不篩選。
+  string store_id = 3;
+  // 只列這個帳號的認定；空字串不篩選。
+  string account_id = 4;
+  // 只列這個狀態的認定；UNSPECIFIED 不篩選。
+  hawkr.seller.v1alpha1.ViolationStatus status = 5;
+}
+
+message ListViolationsResponse {
+  repeated Violation violations = 1;
+  string next_page_token = 2;
 }

@@ -6,7 +6,7 @@ import {
 	type AuthorityOrderTarget,
 	AuthorityStoreCoverage,
 	AuthorityTargetNoticeKind,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/authority_order_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
 import { unknownText } from "@/lib/ui-text";
 
 function textOf<E extends number>(

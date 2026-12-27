@@ -3,8 +3,10 @@ package moderation
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 	"time"
 	"uuid"
@@ -80,7 +82,7 @@ func newAdminEnv(t *testing.T, f *fakeCases, ownerSets ...EvidenceOwners) modera
 	if len(ownerSets) > 0 {
 		owners = ownerSets[0]
 	}
-	path, handler := moderationv1alpha1connect.NewModerationAdminServiceHandler(NewAdmin(f, owners), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, handler := moderationv1alpha1connect.NewModerationAdminServiceHandler(&Admin{cases: f, owners: owners}, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 42}))
@@ -264,7 +266,7 @@ func TestDecideCaseModuleFieldErrorsPointAtTheRequestFields(t *testing.T) {
 
 func TestAdminHandlerWithoutAnAdminPrincipalDoesNotReachTheModule(t *testing.T) {
 	f := &fakeCases{}
-	h := NewAdmin(f, EvidenceOwners{})
+	h := &Admin{cases: f}
 	_, err := h.DecideCase(t.Context(), connect.NewRequest(&adminpb.DecideCaseRequest{Id: uuid.New().String(), Etag: "1"}))
 	if err == nil || len(f.decided) != 0 {
 		t.Fatalf("沒有管理員要失敗且不到模組：err=%v decided=%d", err, len(f.decided))
@@ -276,7 +278,7 @@ func moderationCategory() policy.Category { return policy.Spam }
 func newGuardedEnv(t *testing.T, f *fakeCases) moderationv1alpha1connect.ModerationAdminServiceClient {
 	t.Helper()
 	log := slog.New(slog.DiscardHandler)
-	path, handler := moderationv1alpha1connect.NewModerationAdminServiceHandler(NewAdmin(f, EvidenceOwners{}), connect.WithInterceptors(rpc.NewInterceptor(log), adminauth.NewInterceptor(log)))
+	path, handler := moderationv1alpha1connect.NewModerationAdminServiceHandler(&Admin{cases: f}, connect.WithInterceptors(rpc.NewInterceptor(log), adminauth.NewInterceptor(log)))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		p := identity.Principal{Kind: identity.PrincipalAdmin, ID: 42}
@@ -313,10 +315,17 @@ func TestEveryMethodRequiresItsPermission(t *testing.T) {
 		},
 	}
 	methods := adminpb.File_hawkr_admin_moderation_v1alpha1_moderation_proto.Services().ByName("ModerationAdminService").Methods()
-	if methods.Len() != len(calls) {
-		t.Fatalf("ModerationAdminService 有 %d 支方法，測試涵蓋 %d 支", methods.Len(), len(calls))
+	denied := maps.Clone(calls)
+	for i := range methods.Len() {
+		name := string(methods.Get(i).Name())
+		if _, ok := denied[name]; !ok {
+			denied[name] = func(role string) error { return callWithEmptyRequest(t.Context(), c, name, role) }
+		}
 	}
-	for name, call := range calls {
+	if len(calls) != 4 || len(denied) != 27 || methods.Len() != len(denied) {
+		t.Fatalf("ModerationAdminService 有 %d 支方法，案件 %d 支、合計涵蓋 %d 支", methods.Len(), len(calls), len(denied))
+	}
+	for name, call := range denied {
 		if err := call(""); connect.CodeOf(err) != connect.CodePermissionDenied {
 			t.Errorf("%s 沒有角色：err = %v，預期 PERMISSION_DENIED", name, err)
 		}
@@ -332,6 +341,16 @@ func TestEveryMethodRequiresItsPermission(t *testing.T) {
 	if f.calls["Cases"] != 1 || f.calls["Case"] != 1 || f.calls["DecideCase"] != 1 || f.calls["ReverseHide"] != 1 {
 		t.Fatalf("OWNER 通過後每個方法恰好到模組一次：%v", f.calls)
 	}
+}
+
+func callWithEmptyRequest(ctx context.Context, c moderationv1alpha1connect.ModerationAdminServiceClient, method, role string) error {
+	m := reflect.ValueOf(c).MethodByName(method)
+	req := reflect.New(m.Type().In(1).Elem())
+	msg := req.Elem().FieldByName("Msg")
+	msg.Set(reflect.New(msg.Type().Elem()))
+	req.MethodByName("Header").Call(nil)[0].Interface().(http.Header).Set("X-Test-Role", role)
+	err, _ := m.Call([]reflect.Value{reflect.ValueOf(ctx), req})[1].Interface().(error)
+	return err
 }
 
 func withRole[T any](msg *T, role string) *connect.Request[T] {

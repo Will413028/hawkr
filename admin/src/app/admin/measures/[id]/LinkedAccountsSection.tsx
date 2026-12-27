@@ -3,7 +3,7 @@
 import type {
 	LinkedAccount,
 	Measure,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import Link from "next/link";
 import { Button } from "@/components/UI";

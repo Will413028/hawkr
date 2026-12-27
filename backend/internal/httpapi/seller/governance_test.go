@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -16,25 +15,19 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect"
-	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
-	"google.golang.org/protobuf/types/known/fieldmaskpb"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
+	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -42,42 +35,23 @@ import (
 
 type governanceModule struct {
 	GovernanceModule
-	report             moderation.AdminReport
-	cases              moderation.AdminCase
-	measure            moderation.Measure
-	violation          moderation.Violation
-	reportList         moderation.ReportListInput
-	reportPage         moderation.AdminReportPage
-	caseList           moderation.CaseListInput
-	casePage           moderation.AdminCasePage
-	measureList        moderation.AdminMeasureListInput
-	violList           moderation.ViolationListInput
-	noteList           moderation.MeasureNoteListInput
-	caseNotes          moderation.CaseNoteListInput
-	notePage           moderation.NotePage
-	triage             moderation.TriageReportInput
-	resolve            moderation.ResolveReportInput
-	markSeen           moderation.MarkSupplementsSeenInput
-	linkedReviewed     moderation.MarkLinkedAccountReviewedInput
-	linkedReviewedErr  error
-	move               moderation.MoveReportInput
-	moveResult         moderation.MoveReportResult
-	decideCase         moderation.DecideCaseInput
-	severity           moderation.ChangeCaseSeverityInput
-	caseNote           moderation.CreateCaseNoteInput
-	create             moderation.CreateMeasureInput
-	update             moderation.UpdateMeasureInput
-	end                moderation.EndMeasureInput
-	note               moderation.CreateMeasureNoteInput
-	revoke             moderation.RevokeMeasureInput
-	review             moderation.ScheduleReviewInput
-	decide             moderation.DecideAppealInput
-	remediate          moderation.DecideRemediationInput
-	matchReview        moderation.MatchReview
-	resolveMatch       moderation.ResolveMatchReviewInput
-	resolveMatchResult moderation.ResolveMatchReviewResult
-	createErr          error
-	calls              int
+	report     moderation.AdminReport
+	cases      moderation.AdminCase
+	reportList moderation.ReportListInput
+	reportPage moderation.AdminReportPage
+	caseList   moderation.CaseListInput
+	casePage   moderation.AdminCasePage
+	caseNotes  moderation.CaseNoteListInput
+	notePage   moderation.NotePage
+	triage     moderation.TriageReportInput
+	resolve    moderation.ResolveReportInput
+	markSeen   moderation.MarkSupplementsSeenInput
+	move       moderation.MoveReportInput
+	moveResult moderation.MoveReportResult
+	decideCase moderation.DecideCaseInput
+	severity   moderation.ChangeCaseSeverityInput
+	caseNote   moderation.CreateCaseNoteInput
+	calls      int
 }
 
 func (m *governanceModule) AdminReports(_ context.Context, in moderation.ReportListInput) (moderation.AdminReportPage, error) {
@@ -136,130 +110,6 @@ func (m *governanceModule) CreateCaseNote(_ context.Context, in moderation.Creat
 func (m *governanceModule) CaseNotes(_ context.Context, in moderation.CaseNoteListInput) (moderation.NotePage, error) {
 	m.caseNotes = in
 	return m.notePage, nil
-}
-
-func (m *governanceModule) CreateMeasure(_ context.Context, in moderation.CreateMeasureInput) (moderation.CreateMeasureResult, error) {
-	m.create, m.calls = in, m.calls+1
-	if m.createErr != nil {
-		return moderation.CreateMeasureResult{}, m.createErr
-	}
-	return moderation.CreateMeasureResult{Measure: m.measure}, nil
-}
-
-func (m *governanceModule) CreateMeasureNote(_ context.Context, in moderation.CreateMeasureNoteInput) (moderation.GovernanceNote, error) {
-	m.note, m.calls = in, m.calls+1
-	return moderation.GovernanceNote{ID: uuid.NewV7(), AdminID: in.AdminID, Body: in.Body, CreatedAt: governanceNow}, nil
-}
-
-func (m *governanceModule) Measure(context.Context, uuid.UUID) (moderation.Measure, error) {
-	return m.measure, nil
-}
-
-func (m *governanceModule) GetMatchReview(context.Context, uuid.UUID) (moderation.MatchReview, error) {
-	return m.matchReview, nil
-}
-
-func (m *governanceModule) ResolveMatchReview(_ context.Context, in moderation.ResolveMatchReviewInput) (moderation.ResolveMatchReviewResult, error) {
-	m.resolveMatch, m.calls = in, m.calls+1
-	return m.resolveMatchResult, nil
-}
-
-func (m *governanceModule) CurrentMeasure(context.Context, uuid.UUID) (moderation.Measure, error) {
-	return m.measure, nil
-}
-
-func (m *governanceModule) MeasureNotes(_ context.Context, in moderation.MeasureNoteListInput) (moderation.NotePage, error) {
-	m.noteList = in
-	return m.notePage, nil
-}
-
-func (m *governanceModule) AdminMeasures(_ context.Context, in moderation.AdminMeasureListInput) (moderation.MeasurePage, error) {
-	m.measureList = in
-	return moderation.MeasurePage{}, nil
-}
-
-func (m *governanceModule) UpdateMeasure(_ context.Context, in moderation.UpdateMeasureInput) (moderation.Measure, error) {
-	m.update, m.calls = in, m.calls+1
-	return m.measure, nil
-}
-
-func (m *governanceModule) EndMeasure(_ context.Context, in moderation.EndMeasureInput) (moderation.Measure, error) {
-	m.end, m.calls = in, m.calls+1
-	return m.measure, nil
-}
-
-func (m *governanceModule) RevokeMeasure(_ context.Context, in moderation.RevokeMeasureInput) (moderation.Measure, error) {
-	m.revoke, m.calls = in, m.calls+1
-	return m.measure, nil
-}
-
-func (m *governanceModule) ScheduleMeasureReview(_ context.Context, in moderation.ScheduleReviewInput) (moderation.Measure, error) {
-	m.review, m.calls = in, m.calls+1
-	return m.measure, nil
-}
-
-func (m *governanceModule) MarkLinkedAccountReviewed(_ context.Context, in moderation.MarkLinkedAccountReviewedInput) error {
-	m.linkedReviewed, m.calls = in, m.calls+1
-	return m.linkedReviewedErr
-}
-
-func (m *governanceModule) DecideAppeal(_ context.Context, in moderation.DecideAppealInput) (moderation.Measure, error) {
-	m.decide, m.calls = in, m.calls+1
-	return m.measure, nil
-}
-
-func (m *governanceModule) DecideRemediation(_ context.Context, in moderation.DecideRemediationInput) (moderation.Measure, error) {
-	m.remediate, m.calls = in, m.calls+1
-	return m.measure, nil
-}
-
-func (m *governanceModule) Violation(context.Context, uuid.UUID) (moderation.Violation, error) {
-	return m.violation, nil
-}
-
-func (m *governanceModule) AdminViolations(_ context.Context, in moderation.ViolationListInput) (moderation.ViolationPage, error) {
-	m.violList = in
-	return moderation.ViolationPage{}, nil
-}
-
-func TestMatchReviewHandlersMapReviewAndResolveFields(t *testing.T) {
-	id, eventID, sourceID, entryID, contentID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	opened := governanceNow
-	review := moderation.MatchReview{
-		ID: id, MatchEventID: eventID, Version: 3, Status: moderation.MatchReviewOpen, StoreID: 42, StoreName: "店家",
-		AccountID: 51, SourceMeasureID: sourceID, EntryMeasureID: entryID, EntryContentKind: contentkind.Product,
-		EntryContentID: uuid.NewV7(), ContentKind: contentkind.Post, ContentID: contentID, OpenedAt: opened,
-		DueAt: opened.Add(48 * time.Hour), CreatedAt: opened, UpdatedAt: opened, CanResolve: true,
-	}
-	gm := &governanceModule{matchReview: review, resolveMatchResult: moderation.ResolveMatchReviewResult{Review: review}}
-	h := &Governance{m: gm}
-	got, err := h.GetMatchReview(context.Background(), connect.NewRequest(&adminpb.GetMatchReviewRequest{Id: id.String()}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Msg.GetReview().GetId() != id.String() || got.Msg.GetReview().GetEtag() != rpc.Etag(3) ||
-		got.Msg.GetReview().GetEntryMeasureId() != entryID.String() || got.Msg.GetReview().GetContentId() != contentID.String() ||
-		!got.Msg.GetReview().GetCanResolve() {
-		t.Fatalf("GetMatchReview = %v", got.Msg.GetReview())
-	}
-
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 77})
-	resolved, err := h.ResolveMatchReview(ctx, connect.NewRequest(&adminpb.ResolveMatchReviewRequest{
-		Id: id.String(), Etag: rpc.Etag(8), Decision: adminpb.MatchReviewDecision_MATCH_REVIEW_DECISION_CONFIRM,
-		Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_HIGH,
-		Statement: "理由", Note: "內部註記",
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if gm.resolveMatch.Actor.AdminID != 77 || gm.resolveMatch.ReviewID != id || gm.resolveMatch.ExpectedVersion != 8 ||
-		gm.resolveMatch.Decision != moderation.MatchReviewConfirm || gm.resolveMatch.Category != policy.Spam ||
-		gm.resolveMatch.Severity != moderation.SeverityHigh || gm.resolveMatch.Statement != "理由" || gm.resolveMatch.Note != "內部註記" {
-		t.Fatalf("ResolveMatchReview input = %+v", gm.resolveMatch)
-	}
-	if resolved.Msg.GetReview().GetId() != id.String() {
-		t.Fatalf("ResolveMatchReview response = %v", resolved.Msg)
-	}
 }
 
 var governanceNow = time.Date(2026, 10, 4, 2, 0, 0, 0, time.UTC)
@@ -322,10 +172,10 @@ func TestGovernanceEnumsMatchTheModule(t *testing.T) {
 		"MeasureBasis":                   rpc.EnumMismatches[pb.MeasureBasis](moderation.BasisValues()),
 		"MeasureState":                   rpc.EnumMismatches[pb.MeasureState](moderation.MeasureStateValues()),
 		"RevokeReason":                   rpc.EnumMismatches[pb.RevokeReason](moderation.RevokeReasonValues()),
-		"AdminRevokeReason":              rpc.EnumMismatches[adminpb.AdminRevokeReason](moderation.ManualRevokeReasonValues()),
-		"LinkedIdentity":                 rpc.EnumMismatches[adminpb.LinkedIdentity](moderation.LinkedIdentityValues()),
-		"MeasureActionUnavailableReason": rpc.EnumMismatches[adminpb.MeasureActionUnavailableReason](moderation.MeasureActionUnavailableReasonValues()),
-		"MeasureSystemCause":             rpc.EnumMismatches[adminpb.MeasureSystemCause](moderation.MeasureSystemCauseValues()),
+		"AdminRevokeReason":              rpc.EnumMismatches[modpb.AdminRevokeReason](moderation.ManualRevokeReasonValues()),
+		"LinkedIdentity":                 rpc.EnumMismatches[modpb.LinkedIdentity](moderation.LinkedIdentityValues()),
+		"MeasureActionUnavailableReason": rpc.EnumMismatches[modpb.MeasureActionUnavailableReason](moderation.MeasureActionUnavailableReasonValues()),
+		"MeasureSystemCause":             rpc.EnumMismatches[modpb.MeasureSystemCause](moderation.MeasureSystemCauseValues()),
 	} {
 		if len(got) != 0 {
 			t.Errorf("%s：%v", name, got)
@@ -334,8 +184,8 @@ func TestGovernanceEnumsMatchTheModule(t *testing.T) {
 }
 
 func TestGovernanceResponsesCarryEvidenceOnlyAsViewURIs(t *testing.T) {
-	report, measure := foodSafetyReport(), riskMeasureFixture()
-	m := &governanceModule{report: report, measure: measure}
+	report := foodSafetyReport()
+	m := &governanceModule{report: report}
 	h := NewTestGovernance(t, m)
 	got, err := h.GetReport(adminCtx(1), connect.NewRequest(&adminpb.GetReportRequest{Id: report.ID.String()}))
 	if err != nil {
@@ -350,24 +200,7 @@ func TestGovernanceResponsesCarryEvidenceOnlyAsViewURIs(t *testing.T) {
 		!r.GetTriageDeadline().GetStartTime().AsTime().Equal(governanceNow) || !r.GetTriageDeadline().GetDueTime().AsTime().Equal(governanceNow.Add(4*time.Hour)) || r.GetTriageTime() != nil || r.GetEtag() != "4" {
 		t.Fatalf("report=%v", r)
 	}
-	v, err := h.GetMeasure(adminCtx(1), connect.NewRequest(&adminpb.GetMeasureRequest{Id: measure.ID.String()}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	pm := v.Msg.GetMeasure()
-	if e := pm.GetRequests()[0].GetEvidence(); len(e) != 1 || e[0].GetViewUri() != "/api/files/admin/seller/measure_requests/"+measure.Requests[0].ID.String()+"/evidence/0" {
-		t.Fatalf("appeal evidence=%v", e)
-	}
-	if !pm.GetEndTime().AsTime().Equal(*measure.EndsAt) || !pm.GetReviewBy().AsTime().Equal(*measure.ReviewBy) || pm.GetEtag() != "3" ||
-		pm.GetState() != pb.MeasureState_MEASURE_STATE_ACTIVE || pm.GetRiskGround() != pb.RiskGround_RISK_GROUND_FRAUD {
-		t.Fatalf("measure=%v", pm)
-	}
-	if pm.GetCurrentRevision() != 2 || len(pm.GetRevisions()) != 2 || pm.GetRevisions()[0].GetStatement() != "原本的理由" ||
-		pm.GetRevisions()[0].GetEndTime() != nil || !pm.GetRevisions()[1].GetEndTime().AsTime().Equal(*measure.EndsAt) || pm.GetRevisions()[1].GetAuthor().GetAdminId() != "8" ||
-		pm.GetRequests()[0].GetRevision() != 1 || pm.GetRequests()[0].GetKind() != pb.MeasureRequestKind_MEASURE_REQUEST_KIND_APPEAL || len(pm.GetFindings()) != 1 || pm.GetFindings()[0].GetOriginMeasureId() != measure.ID.String() {
-		t.Fatalf("revisions=%v", pm)
-	}
-	for _, raw := range []string{protojson.Format(got.Msg), protojson.Format(v.Msg)} {
+	for _, raw := range []string{protojson.Format(got.Msg)} {
 		if leaksSecretAsset(raw) || strings.Contains(raw, "secure/governance") {
 			t.Fatalf("回應不得帶佐證的 asset ID 或 object key：%s", raw)
 		}
@@ -376,7 +209,7 @@ func TestGovernanceResponsesCarryEvidenceOnlyAsViewURIs(t *testing.T) {
 
 func TestAdminMeasureCarriesTheModulesCanFlags(t *testing.T) {
 	m := riskMeasureFixture()
-	out := toAdminMeasure(m)
+	out := ToAdminMeasure(m)
 	if out.GetCanUpdateStatement() != m.CanUpdateStatement() || out.GetCanExtend() != m.CanExtend() || out.GetCanShorten() != m.CanShorten() ||
 		out.GetCanEnd() != m.CanEnd() || out.GetCanRevoke() != m.CanRevoke() || out.GetCanScheduleReview() != m.CanScheduleReview() ||
 		out.GetCanDecideAppeal() != m.CanDecideAppeal() || out.GetCanDecideRemediation() != m.CanDecideRemediation() ||
@@ -387,7 +220,7 @@ func TestAdminMeasureCarriesTheModulesCanFlags(t *testing.T) {
 		t.Fatalf("有待裁定的申訴的 RISK 停權：out=%v", out)
 	}
 	m.Version = 8
-	if toAdminMeasure(m).GetEtag() != "8" {
+	if ToAdminMeasure(m).GetEtag() != "8" {
 		t.Fatal("後台的 etag 取自 version")
 	}
 }
@@ -395,27 +228,27 @@ func TestAdminMeasureCarriesTheModulesCanFlags(t *testing.T) {
 func TestAdminMeasureCarriesTheActionUnavailabilitiesAndStoreName(t *testing.T) {
 	m := riskMeasureFixture()
 	m.StoreName = "小農直送"
-	out := toAdminMeasure(m)
-	frozen := adminpb.MeasureActionUnavailableReason_MEASURE_ACTION_UNAVAILABLE_REASON_REQUEST_PENDING_FROZEN
-	appealPending := adminpb.MeasureActionUnavailableReason_MEASURE_ACTION_UNAVAILABLE_REASON_APPEAL_PENDING
-	reasonsOf := func(us []*adminpb.MeasureActionUnavailability) []adminpb.MeasureActionUnavailableReason {
-		var out []adminpb.MeasureActionUnavailableReason
+	out := ToAdminMeasure(m)
+	frozen := modpb.MeasureActionUnavailableReason_MEASURE_ACTION_UNAVAILABLE_REASON_REQUEST_PENDING_FROZEN
+	appealPending := modpb.MeasureActionUnavailableReason_MEASURE_ACTION_UNAVAILABLE_REASON_APPEAL_PENDING
+	reasonsOf := func(us []*modpb.MeasureActionUnavailability) []modpb.MeasureActionUnavailableReason {
+		var out []modpb.MeasureActionUnavailableReason
 		for _, u := range us {
 			out = append(out, u.GetReason())
 		}
 		return out
 	}
 	if out.GetStoreName() != "小農直送" ||
-		!slices.Equal(reasonsOf(out.GetUpdateStatementUnavailabilities()), []adminpb.MeasureActionUnavailableReason{frozen}) ||
-		!slices.Equal(reasonsOf(out.GetExtendUnavailabilities()), []adminpb.MeasureActionUnavailableReason{frozen}) ||
+		!slices.Equal(reasonsOf(out.GetUpdateStatementUnavailabilities()), []modpb.MeasureActionUnavailableReason{frozen}) ||
+		!slices.Equal(reasonsOf(out.GetExtendUnavailabilities()), []modpb.MeasureActionUnavailableReason{frozen}) ||
 		len(out.GetShortenUnavailabilities()) != 0 ||
-		!slices.Equal(reasonsOf(out.GetRevokeUnavailabilities()), []adminpb.MeasureActionUnavailableReason{appealPending}) {
+		!slices.Equal(reasonsOf(out.GetRevokeUnavailabilities()), []modpb.MeasureActionUnavailableReason{appealPending}) {
 		t.Fatalf("out=%v", out)
 	}
 	for _, c := range []struct {
 		action moderation.MeasureAction
 		can    bool
-		items  []*adminpb.MeasureActionUnavailability
+		items  []*modpb.MeasureActionUnavailability
 	}{
 		{moderation.MeasureActionUpdateStatement, out.GetCanUpdateStatement(), out.GetUpdateStatementUnavailabilities()},
 		{moderation.MeasureActionExtend, out.GetCanExtend(), out.GetExtendUnavailabilities()},
@@ -431,7 +264,7 @@ func TestAdminMeasureCarriesTheActionUnavailabilitiesAndStoreName(t *testing.T) 
 			t.Fatalf("%s：items=%v want=%v", c.action, c.items, want)
 		}
 		for i, u := range c.items {
-			if u.GetReason() == adminpb.MeasureActionUnavailableReason_MEASURE_ACTION_UNAVAILABLE_REASON_UNSPECIFIED {
+			if u.GetReason() == modpb.MeasureActionUnavailableReason_MEASURE_ACTION_UNAVAILABLE_REASON_UNSPECIFIED {
 				t.Errorf("%s：UNSPECIFIED 不得出現在原因裡", c.action)
 			}
 			text := moderation.ActionUnavailableText(want[i], c.action).String()
@@ -463,16 +296,16 @@ func TestAdminMeasureCarriesTheRemediationRequests(t *testing.T) {
 		{ID: uuid.NewV7(), Kind: moderation.RequestKindAppeal, State: moderation.RequestRejected, Reason: "申訴", SubmittedAt: governanceNow.Add(-5 * time.Hour), DecisionReason: &reason,
 			DecidedAt: &rejectedAt, Decider: &moderation.MeasureActor{AdminID: &admin}},
 	}
-	out := toAdminMeasure(m)
+	out := ToAdminMeasure(m)
 	got := out.GetRequests()
 	if len(got) != 5 || got[0].GetReason() != "第四次" || got[3].GetReason() != "第一次" || got[4].GetReason() != "申訴" ||
 		got[0].GetKind() != pb.MeasureRequestKind_MEASURE_REQUEST_KIND_REMEDIATION || got[4].GetKind() != pb.MeasureRequestKind_MEASURE_REQUEST_KIND_APPEAL {
 		t.Fatalf("申訴與補正在同一個清單、新到舊、帶 kind：%v", out)
 	}
-	if e := got[0].GetEvidence(); len(e) != 1 || e[0].GetViewUri() != "/api/files/admin/seller/measure_requests/"+m.Requests[0].ID.String()+"/evidence/0" || got[0].GetRevision() != 2 {
+	if e := got[0].GetEvidence(); len(e) != 1 || e[0].GetViewUri() != "/api/files/admin/moderation/measure_requests/"+m.Requests[0].ID.String()+"/evidence/0" || got[0].GetRevision() != 2 {
 		t.Fatalf("pending=%v", got[0])
 	}
-	if got[1].GetCloseCause() != pb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_ENDED || got[1].GetDecider().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_MEASURE_ENDED ||
+	if got[1].GetCloseCause() != pb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_ENDED || got[1].GetDecider().GetSystemCause() != modpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_MEASURE_ENDED ||
 		got[2].GetCloseCause() != pb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_REVOKED || got[2].GetDecider().GetAdminId() != "9" ||
 		got[3].GetCloseCause() != pb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_UNSPECIFIED || got[3].GetDecisionReason() != "佐證不足" {
 		t.Fatalf("close causes=%v", got)
@@ -490,19 +323,18 @@ func TestAdminMeasureCarriesTheRemediationRequests(t *testing.T) {
 		{Kind: moderation.RequestKindAppeal, State: moderation.RequestRejected, DecidedAt: &rejectedAt},
 		{Kind: moderation.RequestKindRemediation, State: moderation.RequestRejected, DecidedAt: &rejectedAt},
 	}
-	cooled := toAdminMeasure(m)
+	cooled := ToAdminMeasure(m)
 	if want := rejectedAt.Add(7 * 24 * time.Hour); !cooled.GetNextRemediationTime().AsTime().Equal(want) {
 		t.Fatalf("三次駁回：冷卻到最近一次駁回後 7 天：%v", cooled.GetNextRemediationTime())
 	}
 }
 
 func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
-	report, measure := foodSafetyReport(), riskMeasureFixture()
-	m := &governanceModule{report: report, measure: measure, cases: caseFixture(moderation.CaseFacts{})}
+	report := foodSafetyReport()
+	m := &governanceModule{report: report, cases: caseFixture(moderation.CaseFacts{})}
 	h := NewTestGovernance(t, m)
 	ctx := adminCtx(42)
 	id := report.ID.String()
-	second := uuid.NewV7()
 	must := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -535,234 +367,6 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 		m.severity.AdminID != 42 || m.severity.Severity != moderation.SeverityLow || m.severity.Note != "事實更清楚" || m.severity.ExpectedVersion != 8 {
 		t.Fatalf("triage=%+v resolve=%+v move=%+v decide=%+v severity=%+v", m.triage, m.resolve, m.move, m.decideCase, m.severity)
 	}
-	ends := governanceNow.Add(48 * time.Hour)
-	reqID := uuid.New()
-	_, err = h.CreateMeasure(ctx, connect.NewRequest(&adminpb.CreateMeasureRequest{
-		RequestId: reqID.String(), StoreId: "12", Statement: "s", Note: "d",
-		Measure: &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{
-			EndTime: timestamppb.New(ends),
-			Basis: &adminpb.SuspensionInput_Violation{Violation: &adminpb.ViolationBasis{
-				Finding:         &adminpb.NewFinding{Category: commonpb.PolicyCategory_POLICY_CATEGORY_FOOD_SAFETY, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_MEDIUM, SourceReportIds: []string{id, second.String()}},
-				CitedFindingIds: []string{measure.Findings[0].ID.String()},
-			}},
-		}},
-	}))
-	must(err)
-	if c := m.create; c.AdminID != 42 || c.StoreID != 12 || c.RequestID == nil || *c.RequestID != reqID || c.Kind != moderation.MeasureSuspension || c.StatementToSeller != "s" || c.Note != "d" ||
-		c.EndsAt == nil || !c.EndsAt.Equal(ends) || c.ReviewBy != nil || c.Risk != nil || c.Violation == nil || c.Violation.Finding == nil ||
-		c.Violation.Finding.Severity != moderation.SeverityMedium || len(c.Violation.Finding.SourceReportIDs) != 2 || c.Violation.Finding.SourceReportIDs[0] != report.ID || c.Violation.Finding.SourceReportIDs[1] != second ||
-		len(c.Violation.CitedFindingIDs) != 1 || c.Violation.CitedFindingIDs[0] != measure.Findings[0].ID {
-		t.Fatalf("create=%+v", c)
-	}
-	review := governanceNow.Add(5 * 24 * time.Hour)
-	_, err = h.CreateMeasure(ctx, connect.NewRequest(&adminpb.CreateMeasureRequest{
-		StoreId: "12", Statement: "s", Note: "d",
-		Measure: &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{
-			ReviewBy: timestamppb.New(review),
-			Basis:    &adminpb.SuspensionInput_Risk{Risk: &adminpb.RiskBasis{Ground: pb.RiskGround_RISK_GROUND_SECURITY}},
-		}},
-	}))
-	must(err)
-	if c := m.create; c.RequestID != nil || c.Risk == nil || c.Risk.Ground != model.RiskSecurity || c.Violation != nil || c.ReviewBy == nil || !c.ReviewBy.Equal(review) || c.EndsAt != nil {
-		t.Fatalf("risk create=%+v", c)
-	}
-	_, err = h.RevokeMeasure(ctx, connect.NewRequest(&adminpb.RevokeMeasureRequest{Id: measure.ID.String(), Etag: "4", Reason: adminpb.AdminRevokeReason_ADMIN_REVOKE_REASON_EXTERNAL_DECISION, RevokeFindings: true}))
-	must(err)
-	_, err = h.EndMeasure(ctx, connect.NewRequest(&adminpb.EndMeasureRequest{Id: measure.ID.String(), Etag: "7"}))
-	must(err)
-	_, err = h.ScheduleMeasureReview(ctx, connect.NewRequest(&adminpb.ScheduleMeasureReviewRequest{Id: measure.ID.String(), Etag: "8", ReviewBy: timestamppb.New(review), Note: "再觀察"}))
-	must(err)
-	_, err = h.DecideAppeal(ctx, connect.NewRequest(&adminpb.DecideAppealRequest{MeasureId: measure.ID.String(), Etag: "5", Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "證據不足"}))
-	must(err)
-	if m.revoke.AdminID != 42 || m.revoke.ExpectedVersion != 4 || m.revoke.Reason != moderation.RevokeExternalDecision || !m.revoke.RevokeFindings ||
-		m.end.AdminID != 42 || m.end.ExpectedVersion != 7 || m.review.AdminID != 42 || m.review.ExpectedVersion != 8 || m.review.Note != "再觀察" || !m.review.ReviewBy.Equal(review) ||
-		m.decide.AdminID != 42 || m.decide.ExpectedVersion != 5 || m.decide.Outcome != moderation.RequestRejected || m.decide.Reason != "證據不足" || m.decide.RevokeFindings {
-		t.Fatalf("revoke=%+v end=%+v review=%+v decide=%+v", m.revoke, m.end, m.review, m.decide)
-	}
-	_, err = h.DecideAppeal(ctx, connect.NewRequest(&adminpb.DecideAppealRequest{MeasureId: measure.ID.String(), Etag: "6", Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_ACCEPTED, Reason: "接受", RevokeFindings: true}))
-	must(err)
-	if m.decide.Outcome != moderation.RequestAccepted || m.decide.ExpectedVersion != 6 || !m.decide.RevokeFindings {
-		t.Fatalf("decide=%+v", m.decide)
-	}
-	_, err = h.DecideRemediation(ctx, connect.NewRequest(&adminpb.DecideRemediationRequest{MeasureId: measure.ID.String(), Etag: "9", Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_ACCEPTED, Reason: "已確認改善"}))
-	must(err)
-	if want := (moderation.DecideRemediationInput{MeasureID: measure.ID, AdminID: 42, ExpectedVersion: 9, Outcome: moderation.RequestAccepted, Reason: "已確認改善"}); m.remediate != want {
-		t.Fatalf("remediate=%+v", m.remediate)
-	}
-	before := m.calls
-	_, err = h.DecideRemediation(ctx, connect.NewRequest(&adminpb.DecideRemediationRequest{MeasureId: measure.ID.String(), Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "x"}))
-	wantInvalidArgument(t, err)
-	if m.calls != before {
-		t.Fatal("沒有 etag 的裁定不能呼叫模組")
-	}
-}
-
-func TestCreateMeasureRejectsBadRequestsBeforeTheModule(t *testing.T) {
-	m := &governanceModule{measure: riskMeasureFixture()}
-	h := NewTestGovernance(t, m)
-	risk := &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{Basis: &adminpb.SuspensionInput_Risk{Risk: &adminpb.RiskBasis{Ground: pb.RiskGround_RISK_GROUND_FRAUD}}}}
-	for name, req := range map[string]*adminpb.CreateMeasureRequest{
-		"request_id 不是 UUID": {RequestId: "x", StoreId: "12", Measure: risk},
-		"request_id 不是 v4":   {RequestId: uuid.NewV7().String(), StoreId: "12", Measure: risk},
-		"沒有指定措施種類":           {StoreId: "12"},
-		"停權沒有依據":             {StoreId: "12", Measure: &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{}}},
-		"store_id":           {StoreId: "0", Measure: risk},
-		"引用的認定不是 UUID": {StoreId: "12", Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{
-			Violation: &adminpb.ViolationBasis{CitedFindingIds: []string{"x"}}}}},
-		"下架的內容 ID 不是 UUID": {StoreId: "12", Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
-			Contents: []*pb.ContentRef{{Kind: pb.ContentKind_CONTENT_KIND_POST, Id: "x"}}}}},
-		"來源通報不是 UUID": {StoreId: "12", Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{
-			Violation: &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{SourceReportIds: []string{uuid.NewV7().String(), "x"}}}}}},
-	} {
-		_, err := h.CreateMeasure(adminCtx(1), connect.NewRequest(req))
-		if err == nil {
-			t.Errorf("%s：要被拒絕", name)
-			continue
-		}
-		wantInvalidArgument(t, err)
-	}
-	if m.calls != 0 {
-		t.Fatal("被拒絕的請求不能呼叫模組")
-	}
-}
-
-func TestMeasureCommandsRequireAnEtag(t *testing.T) {
-	measure := riskMeasureFixture()
-	m := &governanceModule{measure: measure}
-	h := NewTestGovernance(t, m)
-	ctx := adminCtx(42)
-	id := measure.ID.String()
-	_, err := h.RevokeMeasure(ctx, connect.NewRequest(&adminpb.RevokeMeasureRequest{Id: id, Reason: adminpb.AdminRevokeReason_ADMIN_REVOKE_REASON_OTHER}))
-	if apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Errorf("revoke err=%v", err)
-	}
-	_, err = h.EndMeasure(ctx, connect.NewRequest(&adminpb.EndMeasureRequest{Id: id}))
-	if apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Errorf("end err=%v", err)
-	}
-	_, err = h.ScheduleMeasureReview(ctx, connect.NewRequest(&adminpb.ScheduleMeasureReviewRequest{Id: id, ReviewBy: timestamppb.New(governanceNow), Note: "x"}))
-	if apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Errorf("review err=%v", err)
-	}
-	_, err = h.DecideAppeal(ctx, connect.NewRequest(&adminpb.DecideAppealRequest{MeasureId: id, Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_ACCEPTED, Reason: "x"}))
-	if apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Errorf("decide err=%v", err)
-	}
-	if m.calls != 0 {
-		t.Fatal("沒有 etag 的指令不能呼叫模組")
-	}
-}
-
-func TestUpdateMeasureAppliesTheMaskAndSendsOnlyAChangedEndTime(t *testing.T) {
-	measure := riskMeasureFixture()
-	m := &governanceModule{measure: measure}
-	h := NewTestGovernance(t, m)
-	update := func(v *adminpb.Measure, paths ...string) error {
-		_, err := h.UpdateMeasure(adminCtx(9), connect.NewRequest(&adminpb.UpdateMeasureRequest{Measure: v, UpdateMask: &fieldmaskpb.FieldMask{Paths: paths}}))
-		return err
-	}
-	id := measure.ID.String()
-	if err := update(&adminpb.Measure{Id: id, Etag: "3", Statement: "新的理由", State: pb.MeasureState_MEASURE_STATE_REVOKED}, "statement", "state"); err != nil {
-		t.Fatal(err)
-	}
-	if u := m.update; u.AdminID != 9 || u.ExpectedVersion != 3 || *u.StatementToSeller != "新的理由" || u.ChangeEndsAt || u.EndsAt != nil {
-		t.Fatalf("update=%+v", u)
-	}
-	later := measure.EndsAt.Add(24 * time.Hour)
-	if err := update(&adminpb.Measure{Id: id, Etag: "3", EndTime: timestamppb.New(later)}, "end_time"); err != nil {
-		t.Fatal(err)
-	}
-	if !m.update.ChangeEndsAt || m.update.EndsAt == nil || !m.update.EndsAt.Equal(later) {
-		t.Fatalf("end time=%+v", m.update)
-	}
-	if err := update(&adminpb.Measure{Id: id, Etag: "3"}, "end_time"); err != nil {
-		t.Fatal(err)
-	}
-	if !m.update.ChangeEndsAt || m.update.EndsAt != nil {
-		t.Fatalf("mask 列了 end_time 卻沒有值是清除：%+v", m.update)
-	}
-	calls := m.calls
-	wantInvalidArgument(t, update(&adminpb.Measure{Id: id, Statement: "x"}, "statement"))
-	wantInvalidArgument(t, update(&adminpb.Measure{Id: id, Etag: "3"}, "unknown_field"))
-	wantInvalidArgument(t, update(&adminpb.Measure{Id: id, Etag: "3"}, "description"))
-	if m.calls != calls {
-		t.Fatal("被拒絕的修改不能呼叫模組")
-	}
-}
-
-func TestCreateMeasureNoteUsesTheCallingAdmin(t *testing.T) {
-	measure := riskMeasureFixture()
-	m := &governanceModule{measure: measure}
-	h := NewTestGovernance(t, m)
-	got, err := h.CreateMeasureNote(adminCtx(42), connect.NewRequest(&adminpb.CreateMeasureNoteRequest{
-		MeasureId: measure.ID.String(), Note: &adminpb.GovernanceNote{Body: "補充", CreatedByAdminId: "1"},
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if m.note.MeasureID != measure.ID || m.note.AdminID != 42 || m.note.Body != "補充" || got.Msg.GetNote().GetCreatedByAdminId() != "42" || got.Msg.GetNote().GetBody() != "補充" {
-		t.Fatalf("note=%+v got=%v", m.note, got.Msg)
-	}
-}
-
-func TestListMeasureNotesPagesTheSubCollectionPerMeasure(t *testing.T) {
-	measure := riskMeasureFixture()
-	cursor := &moderation.NoteCursor{CreatedAt: governanceNow, ID: uuid.NewV7()}
-	m := &governanceModule{measure: measure, notePage: moderation.NotePage{
-		Items: []moderation.GovernanceNote{{ID: uuid.NewV7(), AdminID: 7, Body: "內部", CreatedAt: governanceNow}}, Next: cursor,
-	}}
-	h := NewTestGovernance(t, m)
-	req := &adminpb.ListMeasureNotesRequest{MeasureId: measure.ID.String(), PageSize: 1}
-	got, err := h.ListMeasureNotes(adminCtx(1), connect.NewRequest(req))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n := got.Msg.GetNotes(); len(n) != 1 || n[0].GetBody() != "內部" || n[0].GetCreatedByAdminId() != "7" || m.noteList.MeasureID != measure.ID || m.noteList.PageSize != 1 {
-		t.Fatalf("notes=%v in=%+v", got.Msg.GetNotes(), m.noteList)
-	}
-	req.PageToken = got.Msg.GetNextPageToken()
-	if _, err := h.ListMeasureNotes(adminCtx(1), connect.NewRequest(req)); err != nil || m.noteList.After == nil || *m.noteList.After != *cursor {
-		t.Fatalf("after=%+v err=%v", m.noteList.After, err)
-	}
-	req.MeasureId = uuid.NewV7().String()
-	_, err = h.ListMeasureNotes(adminCtx(1), connect.NewRequest(req))
-	wantInvalidArgument(t, err)
-}
-
-func TestListMeasuresMapsFiltersAndBindsThePageToken(t *testing.T) {
-	m := &governanceModule{}
-	h := NewTestGovernance(t, m)
-	if _, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{})); err != nil {
-		t.Fatal(err)
-	}
-	if in := m.measureList; in.State != nil || in.Basis != nil || in.RequestState != nil || in.RequestKind != nil || in.ReviewDue || in.StoreID != 0 || in.AccountID != 0 {
-		t.Fatalf("UNSPECIFIED 不是篩選值：%+v", in)
-	}
-	if _, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{
-		StoreId: "12", AccountId: "3", State: pb.MeasureState_MEASURE_STATE_ACTIVE, Basis: pb.MeasureBasis_MEASURE_BASIS_RISK,
-		RequestState: pb.MeasureRequestState_MEASURE_REQUEST_STATE_PENDING, RequestKind: pb.MeasureRequestKind_MEASURE_REQUEST_KIND_REMEDIATION, ReviewDue: true,
-	})); err != nil {
-		t.Fatal(err)
-	}
-	if in := m.measureList; in.StoreID != 12 || in.AccountID != 3 || *in.State != moderation.StateActive || *in.Basis != moderation.BasisRisk || *in.RequestState != moderation.RequestPending ||
-		*in.RequestKind != moderation.RequestKindRemediation || !in.ReviewDue {
-		t.Fatalf("in=%+v", in)
-	}
-	scope := rpc.FilterScope(sellerv1alpha1connect.SellerGovernanceAdminServiceListMeasuresProcedure, "", "", pb.MeasureState_MEASURE_STATE_UNSPECIFIED.String(),
-		pb.MeasureBasis_MEASURE_BASIS_UNSPECIFIED.String(), pb.MeasureRequestState_MEASURE_REQUEST_STATE_UNSPECIFIED.String(),
-		pb.MeasureRequestKind_MEASURE_REQUEST_KIND_UNSPECIFIED.String(), "false", "", "", "")
-	token := rpc.TokenFor(scope, &moderation.MeasureCursor{SortAt: governanceNow, ID: uuid.NewV7()})
-	if _, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token})); err != nil || m.measureList.After == nil {
-		t.Fatalf("after=%+v err=%v", m.measureList.After, err)
-	}
-	_, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, ReviewDue: true}))
-	wantInvalidArgument(t, err)
-	_, err = h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, State: pb.MeasureState_MEASURE_STATE_ENDED}))
-	wantInvalidArgument(t, err)
-	_, err = h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, RequestState: pb.MeasureRequestState_MEASURE_REQUEST_STATE_PENDING}))
-	wantInvalidArgument(t, err)
-	_, err = h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, RequestKind: pb.MeasureRequestKind_MEASURE_REQUEST_KIND_APPEAL}))
-	wantInvalidArgument(t, err)
 }
 
 func TestListReportsBindsThePageTokenToTheFilters(t *testing.T) {
@@ -797,10 +401,6 @@ func TestListReportsBindsThePageTokenToTheFilters(t *testing.T) {
 		_, err := h.ListReports(adminCtx(1), connect.NewRequest(changed))
 		t.Run(name, func(t *testing.T) { wantInvalidArgument(t, err) })
 	}
-	if _, err := h.ListViolations(adminCtx(1), connect.NewRequest(&adminpb.ListViolationsRequest{StoreId: "12", AccountId: "3"})); err != nil ||
-		m.violList.StoreID != 12 || m.violList.AccountID != 3 || m.violList.Status != nil {
-		t.Fatalf("violations in=%+v err=%v", m.violList, err)
-	}
 }
 
 type evidenceModule struct {
@@ -828,7 +428,7 @@ func serveEvidence(m *evidenceModule, log *slog.Logger, ctx context.Context, pat
 func TestEvidenceEndpointsAuthorizeAdminsAndMapErrorsWithoutLeaking(t *testing.T) {
 	report, request := uuid.NewV7(), uuid.NewV7()
 	reportPath := "/api/files/admin/seller/reports/" + report.String() + "/evidence/1"
-	appealPath := "/api/files/admin/seller/measure_requests/" + request.String() + "/evidence/0"
+	appealPath := "/api/files/admin/moderation/measure_requests/" + request.String() + "/evidence/0"
 	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
 	for name, c := range map[string]struct {
 		ctx  context.Context
@@ -879,44 +479,6 @@ func TestEvidenceEndpointsAuthorizeAdminsAndMapErrorsWithoutLeaking(t *testing.T
 	}
 }
 
-func TestMeasureFieldPathsExistInTheRequests(t *testing.T) {
-	for name, c := range map[string]struct {
-		paths rpc.FieldPaths
-		req   interface{ ProtoReflect() protoreflect.Message }
-	}{
-		"createWarning":     {createWarningPaths, &adminpb.CreateMeasureRequest{}},
-		"createSuspension":  {createSuspensionPaths, &adminpb.CreateMeasureRequest{}},
-		"createTermination": {createTerminationPaths, &adminpb.CreateMeasureRequest{}},
-		"createTakedown":    {createTakedownPaths, &adminpb.CreateMeasureRequest{}},
-		"note":              {createMeasureNotePaths, &adminpb.CreateMeasureNoteRequest{}},
-		"caseNote":          {createNotePaths, &adminpb.CreateCaseNoteRequest{}},
-		"listReports":       {listReportsPaths, &adminpb.ListReportsRequest{}},
-		"triage":            {triagePaths, &adminpb.TriageReportRequest{}},
-		"move":              {triagePaths, &adminpb.MoveReportRequest{}},
-		"resolveReport":     {resolvePaths, &adminpb.ResolveReportRequest{}},
-		"markSeen":          {markSeenPaths, &adminpb.MarkReportSupplementsSeenRequest{}},
-		"listCases":         {listCasesPaths, &adminpb.ListCasesRequest{}},
-		"decideCase":        {decideCasePaths, &adminpb.DecideCaseRequest{}},
-		"severity":          {changeSeverityPaths, &adminpb.ChangeCaseSeverityRequest{}},
-		"update":            {updateMeasurePaths, &adminpb.UpdateMeasureRequest{}},
-		"end":               {endMeasurePaths, &adminpb.EndMeasureRequest{}},
-		"revoke":            {revokeMeasurePaths, &adminpb.RevokeMeasureRequest{}},
-		"review":            {scheduleReviewPaths, &adminpb.ScheduleMeasureReviewRequest{}},
-		"decide":            {decideAppealPaths, &adminpb.DecideAppealRequest{}},
-		"remed":             {decideRemediationPaths, &adminpb.DecideRemediationRequest{}},
-		"match review":      {resolveMatchReviewPaths, &adminpb.ResolveMatchReviewRequest{}},
-		"list":              {listMeasuresPaths, &adminpb.ListMeasuresRequest{}},
-		"listV":             {listViolationsPaths, &adminpb.ListViolationsRequest{}},
-		"appeal":            {appealPaths, &pb.SubmitAppealRequest{}},
-		"remedy":            {appealPaths, &pb.RequestRemediationRequest{}},
-		"myList":            {measurePaths, &pb.ListMyMeasuresRequest{}},
-	} {
-		if missing := rpc.CheckFieldPaths(c.req.ProtoReflect().Descriptor(), c.paths); len(missing) > 0 {
-			t.Errorf("%s：不存在的路徑 %v", name, missing)
-		}
-	}
-}
-
 func terminationFixture(ground model.TerminationGround, basis model.MeasureBasis) moderation.Measure {
 	m := riskMeasureFixture()
 	m.Kind, m.Basis, m.RiskGround, m.ReviewBy, m.EndsAt = moderation.MeasureTermination, basis, nil, nil, nil
@@ -931,47 +493,6 @@ func terminationFixture(ground model.TerminationGround, basis model.MeasureBasis
 	return m
 }
 
-func TestCreateMeasureMapsTheTerminationInput(t *testing.T) {
-	m := &governanceModule{measure: terminationFixture(model.GroundNotice, moderation.BasisContract)}
-	h := NewTestGovernance(t, m)
-	source := uuid.NewV7()
-	cited := uuid.NewV7()
-	_, err := h.CreateMeasure(adminCtx(42), connect.NewRequest(&adminpb.CreateMeasureRequest{
-		StoreId: "12", Statement: "s", Note: "n",
-		Measure: &adminpb.CreateMeasureRequest_Termination{Termination: &adminpb.TerminationInput{
-			Ground: pb.TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT, SourceMeasureId: source.String(),
-		}},
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c := m.create; c.Kind != moderation.MeasureTermination || c.Termination == nil || c.Termination.Ground != model.GroundLinkedAccount ||
-		c.Termination.SourceMeasureID == nil || *c.Termination.SourceMeasureID != source || c.Termination.Violation != nil || c.Violation != nil || c.Risk != nil {
-		t.Fatalf("create=%+v", c)
-	}
-	_, err = h.CreateMeasure(adminCtx(42), connect.NewRequest(&adminpb.CreateMeasureRequest{
-		StoreId: "12", Statement: "s", Note: "n",
-		Measure: &adminpb.CreateMeasureRequest_Termination{Termination: &adminpb.TerminationInput{
-			Ground:    pb.TerminationGround_TERMINATION_GROUND_MATERIAL_BREACH,
-			Violation: &adminpb.ViolationBasis{CitedFindingIds: []string{cited.String()}},
-		}},
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c := m.create; c.Termination == nil || c.Termination.Ground != model.GroundMaterialBreach || c.Termination.Violation == nil ||
-		len(c.Termination.Violation.CitedFindingIDs) != 1 || c.Termination.Violation.CitedFindingIDs[0] != cited {
-		t.Fatalf("create=%+v", c)
-	}
-	_, err = h.CreateMeasure(adminCtx(42), connect.NewRequest(&adminpb.CreateMeasureRequest{
-		StoreId: "12", Statement: "s", Note: "n",
-		Measure: &adminpb.CreateMeasureRequest_Termination{Termination: &adminpb.TerminationInput{
-			Ground: pb.TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT, SourceMeasureId: "not-a-uuid",
-		}},
-	}))
-	wantInvalidArgument(t, err)
-}
-
 func TestAdminTerminationCarriesGroundDeadlineSourceAndLinkedAccounts(t *testing.T) {
 	m := terminationFixture(model.GroundLinkedAccount, moderation.BasisContract)
 	source, linked := uuid.NewV7(), uuid.NewV7()
@@ -981,7 +502,7 @@ func TestAdminTerminationCarriesGroundDeadlineSourceAndLinkedAccounts(t *testing
 	m.LinkedAccounts = []moderation.LinkedAccount{{AccountID: 5, StoreID: 21, StoreCode: 2600000021, Matched: model.LinkedUBN, LinkedMeasureID: &linked, CanCreateLinkedTermination: true}, {AccountID: 6, StoreID: 22, StoreCode: 2600000022, Matched: model.LinkedUBN}}
 	cause := moderation.MeasureSystemCauseStoreClosed
 	m.Revisions = []moderation.MeasureRevision{{Revision: 1, StatementToSeller: "s", Author: moderation.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow}, {Revision: 2, StatementToSeller: "s", Author: moderation.MeasureActor{SystemCause: &cause}, CreatedAt: governanceNow}}
-	out := toAdminMeasure(m)
+	out := ToAdminMeasure(m)
 	if out.GetKind() != pb.MeasureKind_MEASURE_KIND_TERMINATION || out.GetBasis() != pb.MeasureBasis_MEASURE_BASIS_CONTRACT ||
 		out.GetTerminationGround() != pb.TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT || out.GetSourceMeasureId() != source.String() ||
 		out.GetState() != pb.MeasureState_MEASURE_STATE_SCHEDULED {
@@ -995,17 +516,17 @@ func TestAdminTerminationCarriesGroundDeadlineSourceAndLinkedAccounts(t *testing
 		t.Fatalf("linked=%v", out.GetLinkedAccounts())
 	}
 	l := out.GetLinkedAccounts()[0]
-	if l.GetAccountId() != "5" || l.GetStoreId() != "21" || l.GetStoreCode() != "2600000021" || l.GetMatchedIdentity() != adminpb.LinkedIdentity_LINKED_IDENTITY_UBN || l.GetLinkedMeasureId() != linked.String() {
+	if l.GetAccountId() != "5" || l.GetStoreId() != "21" || l.GetStoreCode() != "2600000021" || l.GetMatchedIdentity() != modpb.LinkedIdentity_LINKED_IDENTITY_UBN || l.GetLinkedMeasureId() != linked.String() {
 		t.Fatalf("linked=%v", l)
 	}
 	if r := out.GetRevisions(); r[0].GetAuthor().GetAdminId() != "7" || r[0].GetAuthor().GetActor() == nil ||
-		r[1].GetAuthor().GetAdminId() != "" || r[1].GetAuthor().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_STORE_CLOSED {
+		r[1].GetAuthor().GetAdminId() != "" || r[1].GetAuthor().GetSystemCause() != modpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_STORE_CLOSED {
 		t.Fatalf("revisions=%v", r)
 	}
 	if out.GetCanExtend() || out.GetCanShorten() || out.GetCanEnd() || out.GetCanScheduleReview() || !out.GetCanRevoke() || !out.GetCanUpdateStatement() {
 		t.Fatalf("終止合作的操作：%v", out)
 	}
-	if plain := toAdminMeasure(riskMeasureFixture()); plain.GetTerminationGround() != pb.TerminationGround_TERMINATION_GROUND_UNSPECIFIED || plain.GetAppealDeadlineTime() != nil ||
+	if plain := ToAdminMeasure(riskMeasureFixture()); plain.GetTerminationGround() != pb.TerminationGround_TERMINATION_GROUND_UNSPECIFIED || plain.GetAppealDeadlineTime() != nil ||
 		plain.GetSourceMeasureId() != "" || len(plain.GetLinkedAccounts()) != 0 {
 		t.Fatalf("停權沒有終止的欄位：%v", plain)
 	}
@@ -1023,10 +544,10 @@ func TestAdminMeasureOutputsContentMatchSystemActors(t *testing.T) {
 	revokedAt := governanceNow
 	m.RevokedAt = &revokedAt
 	m.Revisions = []moderation.MeasureRevision{{Revision: 1, StatementToSeller: "自動下架", Author: moderation.MeasureActor{SystemCause: &cause}, CreatedAt: governanceNow}}
-	out := toAdminMeasure(m)
-	if out.GetCreator().GetActor() == nil || out.GetCreator().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH ||
-		!m.AutomatedDetection || m.AutomatedDecision != moderation.AutomatedDecisionFully || out.GetRevisions()[0].GetAuthor().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH ||
-		out.GetRevokedBy().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH || out.GetRevokedCascadeFromMeasureId() != root.String() {
+	out := ToAdminMeasure(m)
+	if out.GetCreator().GetActor() == nil || out.GetCreator().GetSystemCause() != modpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH ||
+		!m.AutomatedDetection || m.AutomatedDecision != moderation.AutomatedDecisionFully || out.GetRevisions()[0].GetAuthor().GetSystemCause() != modpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH ||
+		out.GetRevokedBy().GetSystemCause() != modpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH || out.GetRevokedCascadeFromMeasureId() != root.String() {
 		t.Fatalf("系統作者必須以 MeasureActor oneof 輸出：%v", out)
 	}
 }
@@ -1042,84 +563,9 @@ func TestAdminViolationOutputsRevokerActor(t *testing.T) {
 	}
 	root := uuid.NewV7()
 	violation.RevokedCascadeFromMeasureID = &root
-	out := toAdminViolation(violation)
-	if out.GetRevokeReason() != pb.RevokeReason_REVOKE_REASON_CASCADED || out.GetRevokedBy().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH || out.GetRevokedCascadeFromMeasureId() != root.String() {
+	out := ToAdminViolation(violation)
+	if out.GetRevokeReason() != pb.RevokeReason_REVOKE_REASON_CASCADED || out.GetRevokedBy().GetSystemCause() != modpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH || out.GetRevokedCascadeFromMeasureId() != root.String() {
 		t.Fatalf("revoked violation=%v", out)
-	}
-}
-
-func TestCreateMeasureKindIsTheInputThatIsSet(t *testing.T) {
-	violation := &adminpb.ViolationBasis{CitedFindingIds: []string{uuid.NewV7().String()}}
-	risk := &adminpb.SuspensionInput_Risk{Risk: &adminpb.RiskBasis{Ground: pb.RiskGround_RISK_GROUND_FRAUD}}
-	ends := timestamppb.New(governanceNow.Add(time.Hour))
-	for name, tc := range map[string]struct {
-		input    *adminpb.CreateMeasureRequest
-		kind     moderation.MeasureKind
-		violated bool
-		risk     bool
-		termin   bool
-		endsAt   bool
-	}{
-		"警告": {&adminpb.CreateMeasureRequest{Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{Violation: violation}}}, moderation.MeasureWarning, true, false, false, false},
-		"依據認定的停權": {&adminpb.CreateMeasureRequest{Measure: &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{
-			Basis: &adminpb.SuspensionInput_Violation{Violation: violation}, EndTime: ends}}}, moderation.MeasureSuspension, true, false, false, true},
-		"依據風險的停權": {&adminpb.CreateMeasureRequest{Measure: &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{Basis: risk, ReviewBy: ends}}},
-			moderation.MeasureSuspension, false, true, false, false},
-		"終止合作": {&adminpb.CreateMeasureRequest{Measure: &adminpb.CreateMeasureRequest_Termination{Termination: &adminpb.TerminationInput{
-			Ground: pb.TerminationGround_TERMINATION_GROUND_NOTICE}}}, moderation.MeasureTermination, false, false, true, false},
-	} {
-		m := &governanceModule{measure: riskMeasureFixture()}
-		h := NewTestGovernance(t, m)
-		tc.input.StoreId, tc.input.Statement, tc.input.Note = "12", "s", "n"
-		if _, err := h.CreateMeasure(adminCtx(42), connect.NewRequest(tc.input)); err != nil {
-			t.Fatalf("%s：%v", name, err)
-		}
-		c := m.create
-		if c.Kind != tc.kind || (c.Violation != nil) != tc.violated || (c.Risk != nil) != tc.risk || (c.Termination != nil) != tc.termin || (c.EndsAt != nil) != tc.endsAt ||
-			(c.ReviewBy != nil) != tc.risk {
-			t.Errorf("%s：%+v", name, c)
-		}
-	}
-
-	call := func(t *testing.T, req *adminpb.CreateMeasureRequest, moduleErr error) []string {
-		t.Helper()
-		m := &governanceModule{measure: riskMeasureFixture(), createErr: moduleErr}
-		h := NewTestGovernance(t, m)
-		wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
-			return h.CreateMeasure(ctx, connect.NewRequest(req))
-		})
-		_, err := wrapped(adminCtx(42), fakeRequest{procedure: sellerv1alpha1connect.SellerGovernanceAdminServiceCreateMeasureProcedure})
-		if connect.CodeOf(err) != connect.CodeInvalidArgument {
-			t.Fatalf("code = %v：%v", connect.CodeOf(err), err)
-		}
-		return reportErrFields(t, err)
-	}
-	warning := &adminpb.CreateMeasureRequest{StoreId: "12", Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{Violation: violation}}}
-	suspension := &adminpb.CreateMeasureRequest{StoreId: "12", Measure: &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{Basis: risk}}}
-	violationSuspension := &adminpb.CreateMeasureRequest{StoreId: "12", Measure: &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{
-		Basis: &adminpb.SuspensionInput_Violation{Violation: violation}}}}
-	termination := &adminpb.CreateMeasureRequest{StoreId: "12", Measure: &adminpb.CreateMeasureRequest_Termination{Termination: &adminpb.TerminationInput{Ground: pb.TerminationGround_TERMINATION_GROUND_NOTICE}}}
-	for name, tc := range map[string]struct {
-		req   *adminpb.CreateMeasureRequest
-		field string
-		want  string
-	}{
-		"警告的依據":          {warning, "Violation", "warning.violation"},
-		"警告引用的第二筆認定":     {warning, "Violation.CitedFindingIDs[1]", "warning.violation.cited_finding_ids[1]"},
-		"停權依據認定的結束時間":    {violationSuspension, "EndsAt", "suspension.end_time"},
-		"停權依據認定的新認定類別":   {violationSuspension, "Violation.Finding.Category", "suspension.violation.finding.category"},
-		"新認定的第二筆來源通報":    {violationSuspension, "Violation.Finding.SourceReportIDs[1]", "suspension.violation.finding.source_report_ids[1]"},
-		"新認定的來源通報":       {violationSuspension, "Violation.Finding.SourceReportIDs", "suspension.violation.finding.source_report_ids"},
-		"停權依據風險的複審期限":    {suspension, "ReviewBy", "suspension.review_by"},
-		"停權依據風險的類型":      {suspension, "Risk.Ground", "suspension.risk.ground"},
-		"終止的事由":          {termination, "Termination.Ground", "termination.ground"},
-		"終止引用的認定":        {termination, "Termination.Violation.CitedFindingIDs", "termination.violation.cited_finding_ids"},
-		"終止的來源措施":        {termination, "Termination.SourceMeasureID", "termination.source_measure_id"},
-		"給賣家的理由（每一種都一樣）": {termination, "StatementToSeller", "statement"},
-	} {
-		if got := call(t, tc.req, apperr.DeveloperOnly(apperr.KindInvalidInput, "x").On(tc.field)); !slices.Equal(got, []string{tc.want}) {
-			t.Errorf("%s：%v，要 [%s]", name, got, tc.want)
-		}
 	}
 }
 
@@ -1137,203 +583,6 @@ func TestMarkReportSupplementsSeenForwardsTheEtag(t *testing.T) {
 	}
 }
 
-type ownsEverything struct{ storeID int64 }
-
-func (o ownsEverything) ContentOwner(_ context.Context, _ social.Target) (social.ContentOwner, error) {
-	return social.ContentOwner{
-		Exists: true, Author: social.Actor{Kind: social.ActorStore, ID: o.storeID}, StoreID: o.storeID, Readable: true,
-	}, nil
-}
-
-func TestCreateContentTakedownMapsTheBranchAndTheTargets(t *testing.T) {
-	measure := riskMeasureFixture()
-	measure.Kind, measure.Basis, measure.RiskGround, measure.EndsAt, measure.ReviewBy, measure.State = moderation.MeasureContentTakedown, moderation.BasisViolation, nil, nil, nil, moderation.StateIssued
-	measure.Requests = nil
-	measure.Contents = []moderation.MeasureContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}, {ContentRef: contentkind.ContentRef{Kind: contentkind.ForumEntry, ID: uuid.NewV7()}}}
-	m := &governanceModule{measure: measure}
-	post, forum := uuid.NewV7(), uuid.NewV7()
-	h := NewTestGovernance(t, m)
-	got, err := h.CreateMeasure(adminCtx(42), connect.NewRequest(&adminpb.CreateMeasureRequest{
-		StoreId: "12", Statement: "s", Note: "d",
-		Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
-			Contents: []*pb.ContentRef{
-				{Kind: pb.ContentKind_CONTENT_KIND_POST, Id: post.String()},
-				{Kind: pb.ContentKind_CONTENT_KIND_FORUM_ENTRY, Id: forum.String()},
-			},
-			Violation: &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{
-				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
-		}},
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	c := m.create
-	if c.Kind != moderation.MeasureContentTakedown || c.Takedown == nil || c.Termination != nil || c.Risk != nil || c.EndsAt != nil ||
-		!reflect.DeepEqual(c.Takedown.Contents, []moderation.TakedownContent{
-			{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: post}},
-			{ContentRef: contentkind.ContentRef{Kind: contentkind.ForumEntry, ID: forum}},
-		}) ||
-		c.Violation == nil || c.Violation.Finding == nil || c.Violation.Finding.Category != policy.Spam {
-		t.Fatalf("create=%+v takedown=%+v", c, c.Takedown)
-	}
-	out := got.Msg.GetMeasure()
-	if out.GetKind() != pb.MeasureKind_MEASURE_KIND_CONTENT_TAKEDOWN || out.GetPeriod() != nil || len(out.GetContents()) != 2 ||
-		out.GetContents()[1].GetKind() != pb.ContentKind_CONTENT_KIND_FORUM_ENTRY || out.GetContents()[1].GetId() != measure.Contents[1].ID.String() {
-		t.Fatalf("measure=%v", out)
-	}
-	for _, end := range [][]*adminpb.MeasureActionUnavailability{out.GetExtendUnavailabilities(), out.GetShortenUnavailabilities(), out.GetEndUnavailabilities()} {
-		if len(end) != 1 || end[0].GetReason() != adminpb.MeasureActionUnavailableReason_MEASURE_ACTION_UNAVAILABLE_REASON_CONTENT_TAKEDOWN_REVOKE_ONLY ||
-			end[0].GetMessage().GetMessage() != "內容下架沒有結束時間，要讓內容恢復請撤銷措施，或接受賣家的申覆" {
-			t.Fatalf("unavailabilities=%v", end)
-		}
-	}
-	if out.GetCanEnd() || out.GetCanExtend() || out.GetCanShorten() || !out.GetCanRevoke() {
-		t.Fatalf("can_*=%v", out)
-	}
-}
-
-func TestCreateContentTakedownMapsTheOwnershipErrorToTheOffendingItem(t *testing.T) {
-	own, bad := uuid.NewV7(), uuid.NewV7()
-	req := &adminpb.CreateMeasureRequest{
-		StoreId: "12", Statement: "s", Note: "d",
-		Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
-			Contents: []*pb.ContentRef{
-				{Kind: pb.ContentKind_CONTENT_KIND_POST, Id: own.String()},
-				{Kind: pb.ContentKind_CONTENT_KIND_COMMENT, Id: bad.String()},
-			},
-			Violation: &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{
-				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
-		}},
-	}
-	m := &governanceModule{createErr: fmt.Errorf("events：處理 MeasureCreated：%w", &social.TakedownContentError{Kind: contentkind.Comment, ID: bad})}
-	h := NewTestGovernance(t, m)
-	wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
-		return h.CreateMeasure(ctx, connect.NewRequest(req))
-	})
-	_, err := wrapped(adminCtx(42), fakeRequest{procedure: sellerv1alpha1connect.SellerGovernanceAdminServiceCreateMeasureProcedure})
-	if got := reportErrFields(t, err); connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(got, []string{"content_takedown.contents[1]"}) {
-		t.Fatalf("err=%v fields=%v", err, got)
-	}
-}
-
-func TestCreateProductTakedownMapsTheEvidenceErrorToTheOffendingItem(t *testing.T) {
-	first, bad := uuid.NewV7(), uuid.NewV7()
-	req := &adminpb.CreateMeasureRequest{
-		StoreId: "12", Statement: "s", Note: "d",
-		Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
-			Contents: []*pb.ContentRef{
-				{Kind: pb.ContentKind_CONTENT_KIND_PRODUCT, Id: first.String()},
-				{Kind: pb.ContentKind_CONTENT_KIND_PRODUCT, Id: bad.String()},
-			},
-			Violation: &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{
-				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
-		}},
-	}
-	m := &governanceModule{createErr: fmt.Errorf("events：處理 MeasureCreated：%w", &catalog.TakedownContentError{Kind: contentkind.Product, ID: bad})}
-	h := NewTestGovernance(t, m)
-	wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
-		return h.CreateMeasure(ctx, connect.NewRequest(req))
-	})
-	_, err := wrapped(adminCtx(42), fakeRequest{procedure: sellerv1alpha1connect.SellerGovernanceAdminServiceCreateMeasureProcedure})
-	if got := reportErrFields(t, err); connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(got, []string{"content_takedown.contents[1]"}) {
-		t.Fatalf("err=%v fields=%v", err, got)
-	}
-}
-
-func TestCreateProductTakedownMapsUnavailableEvidenceImageToTheOffendingItem(t *testing.T) {
-	first, bad := uuid.NewV7(), uuid.NewV7()
-	req := &adminpb.CreateMeasureRequest{
-		StoreId: "12", Statement: "s", Note: "d",
-		Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
-			Contents: []*pb.ContentRef{
-				{Kind: pb.ContentKind_CONTENT_KIND_PRODUCT, Id: first.String()},
-				{Kind: pb.ContentKind_CONTENT_KIND_PRODUCT, Id: bad.String()},
-			},
-			Violation: &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{
-				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
-		}},
-	}
-	m := &governanceModule{createErr: fmt.Errorf("events：處理 MeasureCreated：%w", &catalog.EvidenceImageUnavailableError{ContentID: bad})}
-	h := NewTestGovernance(t, m)
-	wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
-		return h.CreateMeasure(ctx, connect.NewRequest(req))
-	})
-	_, err := wrapped(adminCtx(42), fakeRequest{procedure: sellerv1alpha1connect.SellerGovernanceAdminServiceCreateMeasureProcedure})
-	if got := reportErrFields(t, err); connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(got, []string{"content_takedown.contents[1]"}) {
-		t.Fatalf("err=%v fields=%v", err, got)
-	}
-	var ce *connect.Error
-	if !errors.As(err, &ce) {
-		t.Fatalf("err=%v", err)
-	}
-	for _, detail := range ce.Details() {
-		value, detailErr := detail.Value()
-		if detailErr != nil {
-			t.Fatal(detailErr)
-		}
-		if badRequest, ok := value.(*errdetails.BadRequest); ok && len(badRequest.GetFieldViolations()) == 1 {
-			violation := badRequest.GetFieldViolations()[0]
-			if got := violation.GetLocalizedMessage().GetMessage(); got != "商品圖片目前無法作為下架證據，請確認圖片仍可使用" {
-				t.Fatalf("field message=%q", got)
-			}
-			if got, want := violation.GetDescription(), catalog.EvidenceImageUnavailableText(context.Background()).Key(); want == "" || got != want {
-				t.Fatalf("description=%q，預期代號 %q", got, want)
-			}
-			return
-		}
-	}
-	t.Fatal("missing BadRequest field violation")
-}
-
-func TestEvidenceImageUnavailableErrorsMapToTheOffendingContent(t *testing.T) {
-	bad := uuid.NewV7()
-	contents := []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Kind(contentkind.ChatMessage), ID: bad}}, {ContentRef: contentkind.ContentRef{Kind: contentkind.Kind(contentkind.Post), ID: bad}}}
-	for name, tc := range map[string]struct {
-		cause error
-		index string
-	}{
-		"social": {&social.EvidenceImageUnavailableError{ContentID: bad}, "Takedown.Contents[1]"},
-		"im":     {&im.EvidenceImageUnavailableError{ContentID: bad}, "Takedown.Contents[0]"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			got, handled := evidenceImageUnavailableError(context.Background(), tc.cause, contents)
-			var invalid *apperr.Error
-			if !handled || !errors.As(got, &invalid) || invalid.Kind() != apperr.KindInvalidInput || len(invalid.FieldViolations()) != 1 || invalid.FieldViolations()[0].Field != tc.index {
-				t.Fatalf("mapped error = %v, handled = %v", got, handled)
-			}
-		})
-	}
-}
-
-func TestMarkLinkedAccountReviewedForwardsTheIdentifiers(t *testing.T) {
-	measure := uuid.NewV7()
-	m := &governanceModule{}
-	h := NewTestGovernance(t, m)
-	if _, err := h.MarkLinkedAccountReviewed(adminCtx(42), connect.NewRequest(&adminpb.MarkLinkedAccountReviewedRequest{MeasureId: measure.String(), AccountId: "77"})); err != nil {
-		t.Fatal(err)
-	}
-	if got := m.linkedReviewed; got.MeasureID != measure || got.AccountID != 77 || got.AdminID != 42 {
-		t.Fatalf("in=%+v", got)
-	}
-	m.calls = 0
-	for name, req := range map[string]*adminpb.MarkLinkedAccountReviewedRequest{
-		"措施 id 不是 UUID": {MeasureId: "x", AccountId: "77"},
-		"帳號 id 不是正整數":   {MeasureId: measure.String(), AccountId: "0"},
-		"帳號 id 空的":      {MeasureId: measure.String()},
-	} {
-		if _, err := h.MarkLinkedAccountReviewed(adminCtx(42), connect.NewRequest(req)); apperr.KindOf(err) != apperr.KindInvalidInput {
-			t.Errorf("%s：%v", name, err)
-		}
-	}
-	if m.calls != 0 {
-		t.Errorf("格式錯誤仍呼叫模組 %d 次", m.calls)
-	}
-	m.linkedReviewedErr = apperr.DeveloperOnly(apperr.KindNotFound, "none")
-	if _, err := h.MarkLinkedAccountReviewed(adminCtx(42), connect.NewRequest(&adminpb.MarkLinkedAccountReviewedRequest{MeasureId: measure.String(), AccountId: "77"})); apperr.KindOf(err) != apperr.KindNotFound {
-		t.Errorf("NotFound 沒有原樣回傳：%v", err)
-	}
-}
-
 func TestToLinkedAccountCarriesTheSharedBankAccountFields(t *testing.T) {
 	reviewed := governanceNow
 	got := toLinkedAccount(moderation.LinkedAccount{AccountID: 5, StoreID: 21, Matched: model.LinkedBankAccount, SharedBankAccountPending: true})
@@ -1347,77 +596,34 @@ func TestToLinkedAccountCarriesTheSharedBankAccountFields(t *testing.T) {
 }
 
 func TestNewGovernanceRejectsMissingDeps(t *testing.T) {
-	full := GovernanceDeps{Module: &governanceModule{}, ContentOwners: ownsEverything{storeID: 12}, Links: fakeLinks{}}
-	for name, mutate := range map[string]func(*GovernanceDeps){
-		"Module":        func(d *GovernanceDeps) { d.Module = nil },
-		"ContentOwners": func(d *GovernanceDeps) { d.ContentOwners = nil },
-		"Links":         func(d *GovernanceDeps) { d.Links = nil },
-	} {
-		d := full
-		mutate(&d)
-		if g, err := NewGovernance(d); err == nil || g != nil {
-			t.Errorf("%s 為 nil 時應回錯誤：g=%v err=%v", name, g, err)
-		}
+	if g, err := NewGovernance(GovernanceDeps{}); err == nil || g != nil {
+		t.Errorf("Module 為 nil 時應回錯誤：g=%v err=%v", g, err)
 	}
-	if _, err := NewGovernance(full); err != nil {
+	if _, err := NewGovernance(GovernanceDeps{Module: &governanceModule{}}); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func TestTakedownContentsChecksOwnerAndRejectsMissingOrForeign(t *testing.T) {
-	id := uuid.NewV7()
-	ref := []contentkind.ContentRef{{Kind: contentkind.Comment, ID: id}}
-	for name, tc := range map[string]struct {
-		owner social.ContentOwner
-		ok    bool
+func TestMeasureFieldPathsExistInTheRequests(t *testing.T) {
+	for name, c := range map[string]struct {
+		paths rpc.FieldPaths
+		req   interface{ ProtoReflect() protoreflect.Message }
 	}{
-		"有內容":    {social.ContentOwner{Exists: true, StoreID: 12, Author: social.Actor{Kind: social.ActorStore, ID: 12}}, true},
-		"不存在":    {social.ContentOwner{Exists: false, StoreID: 12, Author: social.Actor{Kind: social.ActorStore, ID: 12}}, false},
-		"別家店的內容": {social.ContentOwner{Exists: true, StoreID: 99, Author: social.Actor{Kind: social.ActorStore, ID: 99}}, false},
+		"caseNote":      {createNotePaths, &adminpb.CreateCaseNoteRequest{}},
+		"listReports":   {listReportsPaths, &adminpb.ListReportsRequest{}},
+		"triage":        {triagePaths, &adminpb.TriageReportRequest{}},
+		"move":          {triagePaths, &adminpb.MoveReportRequest{}},
+		"resolveReport": {resolvePaths, &adminpb.ResolveReportRequest{}},
+		"markSeen":      {markSeenPaths, &adminpb.MarkReportSupplementsSeenRequest{}},
+		"listCases":     {listCasesPaths, &adminpb.ListCasesRequest{}},
+		"decideCase":    {decideCasePaths, &adminpb.DecideCaseRequest{}},
+		"severity":      {changeSeverityPaths, &adminpb.ChangeCaseSeverityRequest{}},
+		"appeal":        {appealPaths, &pb.SubmitAppealRequest{}},
+		"remedy":        {appealPaths, &pb.RequestRemediationRequest{}},
+		"myList":        {measurePaths, &pb.ListMyMeasuresRequest{}},
 	} {
-		h := &Governance{owners: fixedOwner{tc.owner}}
-		got, err := h.takedownContents(context.Background(), 12, ref)
-		if (err == nil) != tc.ok {
-			t.Errorf("%s：err=%v", name, err)
-			continue
-		}
-		if tc.ok && (len(got) != 1 || got[0].ContentRef != ref[0]) {
-			t.Errorf("%s：%+v", name, got)
+		if missing := rpc.CheckFieldPaths(c.req.ProtoReflect().Descriptor(), c.paths); len(missing) > 0 {
+			t.Errorf("%s：不存在的路徑 %v", name, missing)
 		}
 	}
-}
-
-func TestTakedownContentsValidatesShapeBeforeReadingSocial(t *testing.T) {
-	id := uuid.NewV7()
-	var many []contentkind.ContentRef
-	for range moderation.MaxTakedownContents + 1 {
-		many = append(many, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()})
-	}
-	for name, refs := range map[string][]contentkind.ContentRef{
-		"重複": {{Kind: contentkind.Post, ID: id}, {Kind: contentkind.Post, ID: id}},
-		"空":  nil,
-		"過多": many,
-	} {
-		counting := &countingOwners{}
-		h := &Governance{owners: counting}
-		if _, err := h.takedownContents(context.Background(), 12, refs); apperr.KindOf(err) != apperr.KindInvalidInput {
-			t.Errorf("%s：%v", name, err)
-		}
-		if counting.reads != 0 {
-			t.Errorf("%s：壞請求讀了 social %d 次", name, counting.reads)
-		}
-	}
-}
-
-type countingOwners struct{ reads int }
-
-func (c *countingOwners) ContentOwner(context.Context, social.Target) (social.ContentOwner, error) {
-	c.reads++
-	return social.ContentOwner{}, nil
-}
-
-type fixedOwner struct{ owner social.ContentOwner }
-
-func (f fixedOwner) ContentOwner(context.Context, social.Target) (social.ContentOwner, error) {
-	return f.owner, nil
 }

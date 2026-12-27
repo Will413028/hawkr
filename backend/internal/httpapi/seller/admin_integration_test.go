@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	adminmoderationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
+
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 
 	"google.golang.org/protobuf/encoding/protojson"
@@ -49,6 +51,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1"
 	adminidentityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1/identityv1alpha1connect"
+	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	adminsellerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	adminsellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
@@ -71,9 +74,9 @@ import (
 
 type adminFixture struct {
 	admin              adminsellerconnect.SellerAdminServiceClient
-	governance         adminsellerconnect.SellerGovernanceAdminServiceClient
-	governanceCustomer adminsellerconnect.SellerGovernanceAdminServiceClient
-	governanceAnon     adminsellerconnect.SellerGovernanceAdminServiceClient
+	governance         adminmoderationconnect.ModerationAdminServiceClient
+	governanceCustomer adminmoderationconnect.ModerationAdminServiceClient
+	governanceAnon     adminmoderationconnect.ModerationAdminServiceClient
 	prospects          adminsellerconnect.SellerProspectAdminServiceClient
 	prospectsCustomer  adminsellerconnect.SellerProspectAdminServiceClient
 	prospectsAnon      adminsellerconnect.SellerProspectAdminServiceClient
@@ -165,9 +168,9 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	characterize.GrantAdminOwner(t, id, otherAdminToken)
 	f.server, f.adminToken, f.customerToken, f.otherAdminToken, f.uploads = server, adminToken, customerToken, otherAdminToken, httpapitest.NewUploads(d, stack.Media)
 	f.admin = adminsellerconnect.NewSellerAdminServiceClient(server.Client(), server.URL, clientOptions(adminToken)...)
-	f.governance = adminsellerconnect.NewSellerGovernanceAdminServiceClient(server.Client(), server.URL, clientOptions(adminToken)...)
-	f.governanceCustomer = adminsellerconnect.NewSellerGovernanceAdminServiceClient(server.Client(), server.URL, clientOptions(customerToken)...)
-	f.governanceAnon = adminsellerconnect.NewSellerGovernanceAdminServiceClient(server.Client(), server.URL)
+	f.governance = adminmoderationconnect.NewModerationAdminServiceClient(server.Client(), server.URL, clientOptions(adminToken)...)
+	f.governanceCustomer = adminmoderationconnect.NewModerationAdminServiceClient(server.Client(), server.URL, clientOptions(customerToken)...)
+	f.governanceAnon = adminmoderationconnect.NewModerationAdminServiceClient(server.Client(), server.URL)
 	f.customer = adminsellerconnect.NewSellerAdminServiceClient(server.Client(), server.URL, clientOptions(customerToken)...)
 	f.prospects = adminsellerconnect.NewSellerProspectAdminServiceClient(server.Client(), server.URL, append(clientOptions(adminToken), connect.WithHTTPGet())...)
 	f.prospectsCustomer = adminsellerconnect.NewSellerProspectAdminServiceClient(server.Client(), server.URL, clientOptions(customerToken)...)
@@ -303,11 +306,11 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 		if o.GetExplanation().GetLocale() != "zh-TW" {
 			t.Fatalf("事由 %v 的說明句語系 = %q，期望 zh-TW", o.GetGround(), o.GetExplanation().GetLocale())
 		}
-		wantReq := adminsellerpb.TerminationViolationRequirement_TERMINATION_VIOLATION_REQUIREMENT_OPTIONAL
+		wantReq := modpb.TerminationViolationRequirement_TERMINATION_VIOLATION_REQUIREMENT_OPTIONAL
 		if o.GetGround() == pb.TerminationGround_TERMINATION_GROUND_NOTICE {
-			wantReq = adminsellerpb.TerminationViolationRequirement_TERMINATION_VIOLATION_REQUIREMENT_FORBIDDEN
+			wantReq = modpb.TerminationViolationRequirement_TERMINATION_VIOLATION_REQUIREMENT_FORBIDDEN
 		} else if o.GetGround() == pb.TerminationGround_TERMINATION_GROUND_MATERIAL_BREACH {
-			wantReq = adminsellerpb.TerminationViolationRequirement_TERMINATION_VIOLATION_REQUIREMENT_REQUIRED
+			wantReq = modpb.TerminationViolationRequirement_TERMINATION_VIOLATION_REQUIREMENT_REQUIRED
 		}
 		if o.GetViolationRequirement() != wantReq {
 			t.Fatalf("事由 %v 的 violation_requirement = %v，期望 %v", o.GetGround(), o.GetViolationRequirement(), wantReq)
@@ -725,7 +728,7 @@ func TestGetStoreAndListStoresShowNoSuspensionAfterAnEarlierStintMeasureEnds(t *
 	if free := suspendedList(false); !slices.Contains(free, sid(newID)) || !slices.Contains(free, sid(bystander.StoreID)) {
 		t.Fatalf("not suspended=%v", free)
 	}
-	historical, err := f.governance.GetMeasure(ctx, connect.NewRequest(&adminsellerpb.GetMeasureRequest{Id: id.String()}))
+	historical, err := f.governance.GetMeasure(ctx, connect.NewRequest(&modpb.GetMeasureRequest{Id: id.String()}))
 	if err != nil || historical.Msg.GetMeasure().GetState() != pb.MeasureState_MEASURE_STATE_ENDED {
 		t.Fatalf("historical=%v err=%v", historical, err)
 	}
@@ -797,12 +800,12 @@ func TestGetMeasureLinkedAccountCarriesTheLinkedTerminationOption(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	read := func() map[string]*adminsellerpb.LinkedAccount {
-		got, err := f.governance.GetMeasure(ctx, connect.NewRequest(&adminsellerpb.GetMeasureRequest{Id: source.Measure.ID.String()}))
+	read := func() map[string]*modpb.LinkedAccount {
+		got, err := f.governance.GetMeasure(ctx, connect.NewRequest(&modpb.GetMeasureRequest{Id: source.Measure.ID.String()}))
 		if err != nil {
 			t.Fatal(err)
 		}
-		out := map[string]*adminsellerpb.LinkedAccount{}
+		out := map[string]*modpb.LinkedAccount{}
 		for _, l := range got.Msg.GetMeasure().GetLinkedAccounts() {
 			out[l.GetStoreId()] = l
 		}
@@ -818,7 +821,7 @@ func TestGetMeasureLinkedAccountCarriesTheLinkedTerminationOption(t *testing.T) 
 		if !l.GetCanCreateLinkedTermination() || o.GetGround() != pb.TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT || o.GetEffectiveTime() != nil ||
 			o.GetExplanation().GetLocale() != "zh-TW" ||
 			o.GetExplanation().GetMessage() != "立即生效：店家暫停營業。來源措施撤銷時，這筆會一併撤銷。賣家可對這筆單獨申覆。" ||
-			o.GetViolationRequirement() != adminsellerpb.TerminationViolationRequirement_TERMINATION_VIOLATION_REQUIREMENT_FORBIDDEN {
+			o.GetViolationRequirement() != modpb.TerminationViolationRequirement_TERMINATION_VIOLATION_REQUIREMENT_FORBIDDEN {
 			t.Fatalf("可建立的關聯帳號 %d 要帶立即生效的選項：%+v", s.StoreID, l)
 		}
 	}
@@ -860,14 +863,14 @@ func TestAdminCreatesAContentTakedownOverConnect(t *testing.T) {
 	_, s := f.newSeller(t, "有貼文的店")
 	content := f.seedContent(t, s.StoreID)
 	post, forum := content.post, content.entry
-	req := &adminsellerpb.CreateMeasureRequest{
+	req := &modpb.CreateMeasureRequest{
 		RequestId: uuid.New().String(), StoreId: sid(s.StoreID), Statement: "貼文含垃圾訊息", Note: "內部紀錄",
-		Measure: &adminsellerpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminsellerpb.ContentTakedownInput{
+		Measure: &modpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &modpb.ContentTakedownInput{
 			Contents: []*pb.ContentRef{
 				{Kind: pb.ContentKind_CONTENT_KIND_FORUM_ENTRY, Id: forum.String()},
 				{Kind: pb.ContentKind_CONTENT_KIND_POST, Id: post.String()},
 			},
-			Violation: &adminsellerpb.ViolationBasis{Finding: &adminsellerpb.NewFinding{
+			Violation: &modpb.ViolationBasis{Finding: &modpb.NewFinding{
 				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
 		}},
 	}
@@ -880,14 +883,14 @@ func TestAdminCreatesAContentTakedownOverConnect(t *testing.T) {
 		len(m.GetFindings()) != 1 || m.GetFindings()[0].GetCategory() != commonpb.PolicyCategory_POLICY_CATEGORY_SPAM ||
 		len(m.GetContents()) != 2 || m.GetContents()[0].GetKind() != pb.ContentKind_CONTENT_KIND_FORUM_ENTRY || m.GetContents()[0].GetId() != forum.String() ||
 		m.GetContents()[1].GetId() != post.String() || m.GetCanEnd() || m.GetCanExtend() || !m.GetCanRevoke() ||
-		len(m.GetEndUnavailabilities()) != 1 || m.GetEndUnavailabilities()[0].GetReason() != adminsellerpb.MeasureActionUnavailableReason_MEASURE_ACTION_UNAVAILABLE_REASON_CONTENT_TAKEDOWN_REVOKE_ONLY {
+		len(m.GetEndUnavailabilities()) != 1 || m.GetEndUnavailabilities()[0].GetReason() != modpb.MeasureActionUnavailableReason_MEASURE_ACTION_UNAVAILABLE_REASON_CONTENT_TAKEDOWN_REVOKE_ONLY {
 		t.Fatalf("measure=%v", m)
 	}
 	again, err := f.governance.CreateMeasure(ctx, connect.NewRequest(req))
 	if err != nil || again.Msg.GetMeasure().GetId() != m.GetId() {
 		t.Fatalf("重送 err=%v id=%v want %v", err, again.Msg.GetMeasure().GetId(), m.GetId())
 	}
-	got, err := f.governance.GetMeasure(ctx, connect.NewRequest(&adminsellerpb.GetMeasureRequest{Id: m.GetId()}))
+	got, err := f.governance.GetMeasure(ctx, connect.NewRequest(&modpb.GetMeasureRequest{Id: m.GetId()}))
 	if err != nil || len(got.Msg.GetMeasure().GetContents()) != 2 {
 		t.Fatalf("GetMeasure err=%v measure=%v", err, got.Msg.GetMeasure())
 	}

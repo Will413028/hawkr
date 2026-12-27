@@ -5,7 +5,7 @@
 // source: hawkr/admin/seller/v1alpha1/seller.proto
 
 // seller 模組給後台的 API：店家的清單與統計、身分認證（KYC）的審核。停權是措施
-// （警告與停權），建立、結束與撤銷在 hawkr.admin.seller.v1alpha1 的 SellerGovernanceAdminService。
+// （警告與停權），建立、結束與撤銷在 hawkr.admin.moderation.v1alpha1 的 ModerationAdminService。
 // 前台的 API 在 hawkr.seller.v1alpha1。
 // 後台刪整個帳號在 hawkr.admin.identity.v1alpha1 的 DeleteAccount。
 //
@@ -18,6 +18,7 @@ package sellerv1alpha1
 
 import (
 	v1alpha12 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/common/v1alpha1"
+	v1alpha13 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	v1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	v1alpha11 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
@@ -1495,8 +1496,8 @@ type GetStoreResponse struct {
 	Kyc *KYCSummary `protobuf:"bytes,2,opt,name=kyc,proto3" json:"kyc,omitempty"`
 	// 帳號此刻所有生效中的措施（停權與生效中的終止合作，終止的 state 是 ACTIVE；預定生效的預告終止 state 是 SCHEDULED，不在內，用 ListMeasures 讀），
 	// 與 store 來自同一次讀取。措施以帳號為範圍，記在舊 stint、新 stint 繼承的也在內。結束或撤銷用 Measure 的 id 與 etag 呼叫
-	// SellerGovernanceAdminService。沒有生效中的措施時是空清單。
-	ActiveMeasures []*Measure `protobuf:"bytes,3,rep,name=active_measures,json=activeMeasures,proto3" json:"active_measures,omitempty"`
+	// ModerationAdminService。沒有生效中的措施時是空清單。
+	ActiveMeasures []*v1alpha13.Measure `protobuf:"bytes,3,rep,name=active_measures,json=activeMeasures,proto3" json:"active_measures,omitempty"`
 	// 此刻能不能對這個店家所屬的帳號建立終止合作（CreateMeasure 的 termination）。由伺服器推導，與 CreateMeasure 的前置條件是同一份規則：
 	// 店家開著時所有事由都可以；店家已經關閉時，只剩帳號最近的一個店家可以建立第 21.3 條的事由（效果只剩禁止入駐），預告終止不行；
 	// 已關閉而且帳號有較新店家時都不行。等於 available_terminations 不為空。client 只呈現，不從 store.status 推導。
@@ -1504,7 +1505,7 @@ type GetStoreResponse struct {
 	// 此刻可以建立的終止合作（依 TerminationGround 的數字順序），每個事由一筆，帶生效時機與給員工的說明句；生效時間與句子由伺服器產生，client 不推算。
 	// 關聯帳號（LINKED_ACCOUNT）不在內：它要指定來源措施，能不能建立看 LinkedAccount.can_create_linked_termination。每個選項的 violation_requirement 說明建立時依據（termination.violation）的需求，
 	// 條件（例如引用的認定須存在多久）寫在它的 explanation；那是輸入的條件，不是帳號的狀態，不符回 invalid_argument 指到 termination.violation.cited_finding_ids。
-	AvailableTerminations []*TerminationOption `protobuf:"bytes,5,rep,name=available_terminations,json=availableTerminations,proto3" json:"available_terminations,omitempty"`
+	AvailableTerminations []*v1alpha13.TerminationOption `protobuf:"bytes,5,rep,name=available_terminations,json=availableTerminations,proto3" json:"available_terminations,omitempty"`
 	// 此刻能不能對這個店家建立警告、停權與風險措施（CreateMeasure）。與 CreateMeasure 的前置條件同一份規則：店家還沒關閉。
 	// 等於 create_measure_unavailabilities 是空的。client 只呈現，不從 store.status 推導。
 	CanCreateMeasure bool `protobuf:"varint,6,opt,name=can_create_measure,json=canCreateMeasure,proto3" json:"can_create_measure,omitempty"`
@@ -1558,7 +1559,7 @@ func (x *GetStoreResponse) GetKyc() *KYCSummary {
 	return nil
 }
 
-func (x *GetStoreResponse) GetActiveMeasures() []*Measure {
+func (x *GetStoreResponse) GetActiveMeasures() []*v1alpha13.Measure {
 	if x != nil {
 		return x.ActiveMeasures
 	}
@@ -1572,7 +1573,7 @@ func (x *GetStoreResponse) GetCanCreateTermination() bool {
 	return false
 }
 
-func (x *GetStoreResponse) GetAvailableTerminations() []*TerminationOption {
+func (x *GetStoreResponse) GetAvailableTerminations() []*v1alpha13.TerminationOption {
 	if x != nil {
 		return x.AvailableTerminations
 	}
@@ -3283,7 +3284,7 @@ var File_hawkr_admin_seller_v1alpha1_seller_proto protoreflect.FileDescriptor
 
 const file_hawkr_admin_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\n" +
-	"(hawkr/admin/seller/v1alpha1/seller.proto\x12\x1bhawkr.admin.seller.v1alpha1\x1a0hawkr/admin/common/v1alpha1/contact_reveal.proto\x1a)hawkr/admin/seller/v1alpha1/measure.proto\x1a$hawkr/common/v1alpha1/deadline.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a\"hawkr/common/v1alpha1/limits.proto\x1a*hawkr/common/v1alpha1/postal_address.proto\x1a\"hawkr/seller/v1alpha1/seller.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/rpc/error_details.proto\x1a\x16google/type/date.proto\"\xb0\x01\n" +
+	"(hawkr/admin/seller/v1alpha1/seller.proto\x12\x1bhawkr.admin.seller.v1alpha1\x1a0hawkr/admin/common/v1alpha1/contact_reveal.proto\x1a-hawkr/admin/moderation/v1alpha1/measure.proto\x1a$hawkr/common/v1alpha1/deadline.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a\"hawkr/common/v1alpha1/limits.proto\x1a*hawkr/common/v1alpha1/postal_address.proto\x1a\"hawkr/seller/v1alpha1/seller.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/rpc/error_details.proto\x1a\x16google/type/date.proto\"\xb0\x01\n" +
 	"\x19StoreActionUnavailability\x12V\n" +
 	"\x06reason\x18\x01 \x01(\x0e29.hawkr.admin.seller.v1alpha1.StoreActionUnavailableReasonB\x03\xe0A\x03R\x06reason\x12;\n" +
 	"\amessage\x18\x02 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\amessage\"u\n" +
@@ -3380,13 +3381,13 @@ const file_hawkr_admin_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\bstore_id\x18\x01 \x01(\tB\x03\xe0A\x02R\astoreId\"\x7f\n" +
 	"\x1aGetStoreOnboardingResponse\x12@\n" +
 	"\x05tasks\x18\x01 \x03(\v2%.hawkr.seller.v1alpha1.OnboardingTaskB\x03\xe0A\x03R\x05tasks\x12\x1f\n" +
-	"\bcomplete\x18\x02 \x01(\bB\x03\xe0A\x03R\bcomplete\"\xb6\x04\n" +
+	"\bcomplete\x18\x02 \x01(\bB\x03\xe0A\x03R\bcomplete\"\xbe\x04\n" +
 	"\x10GetStoreResponse\x128\n" +
 	"\x05store\x18\x01 \x01(\v2\".hawkr.admin.seller.v1alpha1.StoreR\x05store\x129\n" +
-	"\x03kyc\x18\x02 \x01(\v2'.hawkr.admin.seller.v1alpha1.KYCSummaryR\x03kyc\x12M\n" +
-	"\x0factive_measures\x18\x03 \x03(\v2$.hawkr.admin.seller.v1alpha1.MeasureR\x0eactiveMeasures\x129\n" +
-	"\x16can_create_termination\x18\x04 \x01(\bB\x03\xe0A\x03R\x14canCreateTermination\x12j\n" +
-	"\x16available_terminations\x18\x05 \x03(\v2..hawkr.admin.seller.v1alpha1.TerminationOptionB\x03\xe0A\x03R\x15availableTerminations\x121\n" +
+	"\x03kyc\x18\x02 \x01(\v2'.hawkr.admin.seller.v1alpha1.KYCSummaryR\x03kyc\x12Q\n" +
+	"\x0factive_measures\x18\x03 \x03(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\x0eactiveMeasures\x129\n" +
+	"\x16can_create_termination\x18\x04 \x01(\bB\x03\xe0A\x03R\x14canCreateTermination\x12n\n" +
+	"\x16available_terminations\x18\x05 \x03(\v22.hawkr.admin.moderation.v1alpha1.TerminationOptionB\x03\xe0A\x03R\x15availableTerminations\x121\n" +
 	"\x12can_create_measure\x18\x06 \x01(\bB\x03\xe0A\x03R\x10canCreateMeasure\x12\x83\x01\n" +
 	"\x1fcreate_measure_unavailabilities\x18\a \x03(\v26.hawkr.admin.seller.v1alpha1.StoreActionUnavailabilityB\x03\xe0A\x03R\x1dcreateMeasureUnavailabilities\"\x96\x01\n" +
 	"\vKYCDocument\x125\n" +
@@ -3657,8 +3658,8 @@ var file_hawkr_admin_seller_v1alpha1_seller_proto_goTypes = []any{
 	(*v1alpha1.Deadline)(nil),               // 50: hawkr.common.v1alpha1.Deadline
 	(v1alpha12.ContactRevealReason)(0),      // 51: hawkr.admin.common.v1alpha1.ContactRevealReason
 	(*v1alpha11.OnboardingTask)(nil),        // 52: hawkr.seller.v1alpha1.OnboardingTask
-	(*Measure)(nil),                         // 53: hawkr.admin.seller.v1alpha1.Measure
-	(*TerminationOption)(nil),               // 54: hawkr.admin.seller.v1alpha1.TerminationOption
+	(*v1alpha13.Measure)(nil),               // 53: hawkr.admin.moderation.v1alpha1.Measure
+	(*v1alpha13.TerminationOption)(nil),     // 54: hawkr.admin.moderation.v1alpha1.TerminationOption
 	(v1alpha11.KYCField)(0),                 // 55: hawkr.seller.v1alpha1.KYCField
 	(*date.Date)(nil),                       // 56: google.type.Date
 	(*v1alpha11.KYCIssue)(nil),              // 57: hawkr.seller.v1alpha1.KYCIssue
@@ -3691,8 +3692,8 @@ var file_hawkr_admin_seller_v1alpha1_seller_proto_depIdxs = []int32{
 	52, // 24: hawkr.admin.seller.v1alpha1.GetStoreOnboardingResponse.tasks:type_name -> hawkr.seller.v1alpha1.OnboardingTask
 	8,  // 25: hawkr.admin.seller.v1alpha1.GetStoreResponse.store:type_name -> hawkr.admin.seller.v1alpha1.Store
 	10, // 26: hawkr.admin.seller.v1alpha1.GetStoreResponse.kyc:type_name -> hawkr.admin.seller.v1alpha1.KYCSummary
-	53, // 27: hawkr.admin.seller.v1alpha1.GetStoreResponse.active_measures:type_name -> hawkr.admin.seller.v1alpha1.Measure
-	54, // 28: hawkr.admin.seller.v1alpha1.GetStoreResponse.available_terminations:type_name -> hawkr.admin.seller.v1alpha1.TerminationOption
+	53, // 27: hawkr.admin.seller.v1alpha1.GetStoreResponse.active_measures:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	54, // 28: hawkr.admin.seller.v1alpha1.GetStoreResponse.available_terminations:type_name -> hawkr.admin.moderation.v1alpha1.TerminationOption
 	6,  // 29: hawkr.admin.seller.v1alpha1.GetStoreResponse.create_measure_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.StoreActionUnavailability
 	55, // 30: hawkr.admin.seller.v1alpha1.KYCDocument.field:type_name -> hawkr.seller.v1alpha1.KYCField
 	55, // 31: hawkr.admin.seller.v1alpha1.KYCDocumentAccess.field:type_name -> hawkr.seller.v1alpha1.KYCField
@@ -3779,7 +3780,6 @@ func file_hawkr_admin_seller_v1alpha1_seller_proto_init() {
 	if File_hawkr_admin_seller_v1alpha1_seller_proto != nil {
 		return
 	}
-	file_hawkr_admin_seller_v1alpha1_measure_proto_init()
 	file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[3].OneofWrappers = []any{}
 	file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[5].OneofWrappers = []any{}
 	file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[24].OneofWrappers = []any{

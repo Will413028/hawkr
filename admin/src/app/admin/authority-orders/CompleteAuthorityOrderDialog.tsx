@@ -5,7 +5,8 @@ import {
 	type AuthorityOrder,
 	AuthorityOrderKind,
 	type CompleteAuthorityOrderRequestSchema,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/authority_order_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
+
 import { useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import { Button, Dialog } from "@/components/UI";

@@ -52,6 +52,75 @@ const (
 	// ModerationAdminServiceReverseHideProcedure is the fully-qualified name of the
 	// ModerationAdminService's ReverseHide RPC.
 	ModerationAdminServiceReverseHideProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ReverseHide"
+	// ModerationAdminServiceCreateAuthorityOrderProcedure is the fully-qualified name of the
+	// ModerationAdminService's CreateAuthorityOrder RPC.
+	ModerationAdminServiceCreateAuthorityOrderProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateAuthorityOrder"
+	// ModerationAdminServiceListAuthorityOrdersProcedure is the fully-qualified name of the
+	// ModerationAdminService's ListAuthorityOrders RPC.
+	ModerationAdminServiceListAuthorityOrdersProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ListAuthorityOrders"
+	// ModerationAdminServiceGetAuthorityOrderProcedure is the fully-qualified name of the
+	// ModerationAdminService's GetAuthorityOrder RPC.
+	ModerationAdminServiceGetAuthorityOrderProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/GetAuthorityOrder"
+	// ModerationAdminServiceCompleteAuthorityOrderProcedure is the fully-qualified name of the
+	// ModerationAdminService's CompleteAuthorityOrder RPC.
+	ModerationAdminServiceCompleteAuthorityOrderProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/CompleteAuthorityOrder"
+	// ModerationAdminServiceExtendAuthorityOrderHoldProcedure is the fully-qualified name of the
+	// ModerationAdminService's ExtendAuthorityOrderHold RPC.
+	ModerationAdminServiceExtendAuthorityOrderHoldProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ExtendAuthorityOrderHold"
+	// ModerationAdminServiceRecordAuthorityTargetNoticeProcedure is the fully-qualified name of the
+	// ModerationAdminService's RecordAuthorityTargetNotice RPC.
+	ModerationAdminServiceRecordAuthorityTargetNoticeProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/RecordAuthorityTargetNotice"
+	// ModerationAdminServiceRevokeAuthorityOrderProcedure is the fully-qualified name of the
+	// ModerationAdminService's RevokeAuthorityOrder RPC.
+	ModerationAdminServiceRevokeAuthorityOrderProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/RevokeAuthorityOrder"
+	// ModerationAdminServiceCreateMeasureProcedure is the fully-qualified name of the
+	// ModerationAdminService's CreateMeasure RPC.
+	ModerationAdminServiceCreateMeasureProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateMeasure"
+	// ModerationAdminServiceGetMeasureProcedure is the fully-qualified name of the
+	// ModerationAdminService's GetMeasure RPC.
+	ModerationAdminServiceGetMeasureProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/GetMeasure"
+	// ModerationAdminServiceGetMatchReviewProcedure is the fully-qualified name of the
+	// ModerationAdminService's GetMatchReview RPC.
+	ModerationAdminServiceGetMatchReviewProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/GetMatchReview"
+	// ModerationAdminServiceResolveMatchReviewProcedure is the fully-qualified name of the
+	// ModerationAdminService's ResolveMatchReview RPC.
+	ModerationAdminServiceResolveMatchReviewProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ResolveMatchReview"
+	// ModerationAdminServiceListMeasuresProcedure is the fully-qualified name of the
+	// ModerationAdminService's ListMeasures RPC.
+	ModerationAdminServiceListMeasuresProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ListMeasures"
+	// ModerationAdminServiceUpdateMeasureProcedure is the fully-qualified name of the
+	// ModerationAdminService's UpdateMeasure RPC.
+	ModerationAdminServiceUpdateMeasureProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/UpdateMeasure"
+	// ModerationAdminServiceEndMeasureProcedure is the fully-qualified name of the
+	// ModerationAdminService's EndMeasure RPC.
+	ModerationAdminServiceEndMeasureProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/EndMeasure"
+	// ModerationAdminServiceRevokeMeasureProcedure is the fully-qualified name of the
+	// ModerationAdminService's RevokeMeasure RPC.
+	ModerationAdminServiceRevokeMeasureProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/RevokeMeasure"
+	// ModerationAdminServiceScheduleMeasureReviewProcedure is the fully-qualified name of the
+	// ModerationAdminService's ScheduleMeasureReview RPC.
+	ModerationAdminServiceScheduleMeasureReviewProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ScheduleMeasureReview"
+	// ModerationAdminServiceMarkLinkedAccountReviewedProcedure is the fully-qualified name of the
+	// ModerationAdminService's MarkLinkedAccountReviewed RPC.
+	ModerationAdminServiceMarkLinkedAccountReviewedProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/MarkLinkedAccountReviewed"
+	// ModerationAdminServiceDecideAppealProcedure is the fully-qualified name of the
+	// ModerationAdminService's DecideAppeal RPC.
+	ModerationAdminServiceDecideAppealProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/DecideAppeal"
+	// ModerationAdminServiceDecideRemediationProcedure is the fully-qualified name of the
+	// ModerationAdminService's DecideRemediation RPC.
+	ModerationAdminServiceDecideRemediationProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/DecideRemediation"
+	// ModerationAdminServiceCreateMeasureNoteProcedure is the fully-qualified name of the
+	// ModerationAdminService's CreateMeasureNote RPC.
+	ModerationAdminServiceCreateMeasureNoteProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateMeasureNote"
+	// ModerationAdminServiceListMeasureNotesProcedure is the fully-qualified name of the
+	// ModerationAdminService's ListMeasureNotes RPC.
+	ModerationAdminServiceListMeasureNotesProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ListMeasureNotes"
+	// ModerationAdminServiceGetViolationProcedure is the fully-qualified name of the
+	// ModerationAdminService's GetViolation RPC.
+	ModerationAdminServiceGetViolationProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/GetViolation"
+	// ModerationAdminServiceListViolationsProcedure is the fully-qualified name of the
+	// ModerationAdminService's ListViolations RPC.
+	ModerationAdminServiceListViolationsProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ListViolations"
 )
 
 // ModerationAdminServiceClient is a client for the
@@ -68,6 +137,92 @@ type ModerationAdminServiceClient interface {
 	// 由這個案件造成的未還原隱藏。案件不存在回 NOT_FOUND；案件進行中、處置不是隱藏、已撤銷過、沒有未還原的隱藏或未還原的隱藏是別的案件造成的回 FAILED_PRECONDITION；
 	// 內容已被清除或刪除時仍記下撤銷並回成功（同隱藏）。
 	ReverseHide(context.Context, *connect.Request[v1alpha1.ReverseHideRequest]) (*connect.Response[v1alpha1.ReverseHideResponse], error)
+	// CreateAuthorityOrder 登記主管機關的一份來函（機關、文號、收文時間、種類、內容摘要、指名的對象、期限）。來函是獨立的收件，不是通報。
+	// 對象是任何帳號（帳號必須存在），選填店家（必須屬於帳號）與商品；整個帳號加上它的店家是重疊，invalid_argument。登記時保存期限定為收文後 184 天：
+	// 指名的帳號或店家在 seller 的個資在這之前不會被關店後的清理刪除（不影響恢復營業）；帳號在 seller 沒有店家時照樣登記，no_seller_data 為 true。
+	// 不帶 etag；request_id 選填（AIP-155），範圍是（登記的管理員, request_id）。
+	CreateAuthorityOrder(context.Context, *connect.Request[v1alpha1.CreateAuthorityOrderRequest]) (*connect.Response[v1alpha1.CreateAuthorityOrderResponse], error)
+	// ListAuthorityOrders 列出來函：OPEN 依期限舊到新，其餘依收文時間新到舊；可依狀態與指名的帳號篩選。
+	ListAuthorityOrders(context.Context, *connect.Request[v1alpha1.ListAuthorityOrdersRequest]) (*connect.Response[v1alpha1.ListAuthorityOrdersResponse], error)
+	// GetAuthorityOrder 讀一份來函，含對象逐家的涵蓋狀態、告知與保存期限的延長歷史。
+	GetAuthorityOrder(context.Context, *connect.Request[v1alpha1.GetAuthorityOrderRequest]) (*connect.Response[v1alpha1.GetAuthorityOrderResponse], error)
+	// CompleteAuthorityOrder 標記來函完成並寫處理摘要，同時記下每個對象的告知。調取資料的來函可以帶 provide_time，保存期限延到「提供之後 184 天」
+	// （取收文與提供兩者較晚的）。完成不解除保存。etag 必填。
+	CompleteAuthorityOrder(context.Context, *connect.Request[v1alpha1.CompleteAuthorityOrderRequest]) (*connect.Response[v1alpha1.CompleteAuthorityOrderResponse], error)
+	// ExtendAuthorityOrderHold 延長保存期限（只能延長，新值必須晚於目前），每次延長留下前後值、原因與管理員。已完成或已到期的來函也能延長。etag 必填。
+	ExtendAuthorityOrderHold(context.Context, *connect.Request[v1alpha1.ExtendAuthorityOrderHoldRequest]) (*connect.Response[v1alpha1.ExtendAuthorityOrderHoldResponse], error)
+	// RecordAuthorityTargetNotice 記下一個暫不告知（WITHHELD）的對象後來的告知：改成已告知，或寫新的確認日期（每次改變留歷史）。etag 必填。
+	RecordAuthorityTargetNotice(context.Context, *connect.Request[v1alpha1.RecordAuthorityTargetNoticeRequest]) (*connect.Response[v1alpha1.RecordAuthorityTargetNoticeResponse], error)
+	// RevokeAuthorityOrder 撤銷登記錯誤的來函（例如對象或文號登記錯了）：只在還沒完成時可以（can_revoke），必須附原因。撤銷之後來函的保存解除（不再擋個資清理）、
+	// 不再是處理中，也不能再當作措施的來源；紀錄保留（撤銷的時間、管理員與原因）。正確的來函另外登記。etag 必填；同一位管理員重送（已由他撤銷）回傳原本的結果
+	// （already_revoked），不比較 etag 與原因；已由別的管理員撤銷或已完成回 failed_precondition。
+	RevokeAuthorityOrder(context.Context, *connect.Request[v1alpha1.RevokeAuthorityOrderRequest]) (*connect.Response[v1alpha1.RevokeAuthorityOrderResponse], error)
+	// CreateMeasure 建立一個措施。措施的種類就是設定的是哪一支輸入（warning、suspension 或 termination，沒有另外的種類欄位）：
+	// 警告依據違規的認定；停權依據違規的認定（VIOLATION，必填 end_time）或條款第 17.1、17.5 條的風險類型（RISK，必填 review_by）；
+	// 終止合作依據條款第 21.2、21.3 條的事由（依據由伺服器依事由推導）。停權在同一個 transaction 讓帳號立即停權；店家必須還沒關閉
+	// （非預告的終止合作可以建在帳號沒有目前店家的最近一個 stint 上，效果只剩禁止入駐）；店家已關閉而不能建立時回 failed_precondition，
+	// 訊息與 GetStoreResponse.create_measure_unavailabilities 的第一句相同。
+	// 終止合作：NOTICE 建立後 30 日生效（SCHEDULED，期間店家照常營業），其餘事由立即生效、店家暫停營業；生效中的終止在沒有未結訂單時關店
+	// （背景工作，closed_by 是 TERMINATION）。終止不接受 end_time 與 review_by。RISK 必填 review_by，落在現在之後、
+	// 30 天以內。來源通報必須是同一家店、而且結果不是未違規、內容不足或濫報（Report.can_cite_as_source）。從案件建立時帶 source_case_id：任何種類與依據都可以，
+	// 之後這個措施算是案件導出的措施。升級規則：帳號 90 天內第 3 次 MEDIUM 升為 HIGH（認定的 severity
+	// 是套用的，escalated_from 是原本的）。同一個 transaction 寫入第 1 版與第一則內部註記（note 必填）。request_id 選填：同一位
+	// 管理員帶同一個 request_id、同樣的內容重送，回傳原本的措施（目前的狀態）；內容不同回 invalid_argument。
+	CreateMeasure(context.Context, *connect.Request[v1alpha1.CreateMeasureRequest]) (*connect.Response[v1alpha1.CreateMeasureResponse], error)
+	// GetMeasure 讀一筆措施，含全部版本（revisions，舊到新）、依據的認定與申覆的佐證。內部註記不內嵌，用 ListMeasureNotes 讀。
+	GetMeasure(context.Context, *connect.Request[v1alpha1.GetMeasureRequest]) (*connect.Response[v1alpha1.GetMeasureResponse], error)
+	GetMatchReview(context.Context, *connect.Request[v1alpha1.GetMatchReviewRequest]) (*connect.Response[v1alpha1.GetMatchReviewResponse], error)
+	ResolveMatchReview(context.Context, *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error)
+	// ListMeasures 列出措施，新到舊。收件匣的排序，優先序是 review_due 是 true 時依 review_by 舊到新，其次 request_state 是 PENDING
+	// 時依請求（申覆與解除請求合在同一個收件匣）提出時間舊到新；篩選條件可以組合，其餘條件都是 AND。
+	// 清單的措施不帶請求的佐證與 revisions（GetMeasure 才有）。source_case_id 只列某個案件導出的措施，source_report_id 只列依據的認定以某筆通報為來源的措施。
+	ListMeasures(context.Context, *connect.Request[v1alpha1.ListMeasuresRequest]) (*connect.Response[v1alpha1.ListMeasuresResponse], error)
+	// UpdateMeasure 修改措施賣家看得到的 statement 與 end_time（update_mask），其他欄位都是 OUTPUT_ONLY。etag 必填。實際改了
+	// 就產生新的一版（revisions）並讓 etag 改變。end_time 必須晚於現在；比目前晚是延長、比目前早是縮短；只有生效中（ACTIVE）的
+	// 停權可以延長或縮短，警告不能設 end_time，VIOLATION 依據不能清除 end_time；終止合作不接受 end_time（要延後生效請撤銷後重建），statement
+	// 在預定生效與生效中都可以改。提出申覆起措施凍結：不能改 statement、不能延長
+	// （failed_precondition，不帶欄位），只能縮短。沒有任何欄位改變時不寫入，etag 不變。
+	UpdateMeasure(context.Context, *connect.Request[v1alpha1.UpdateMeasureRequest]) (*connect.Response[v1alpha1.UpdateMeasureResponse], error)
+	// EndMeasure 結束 RISK 措施（風險已排除）：寫一版 end_time = 現在。只限生效中的 RISK 停權；VIOLATION 依據的措施要縮短期間或
+	// 撤銷。etag 必填。
+	EndMeasure(context.Context, *connect.Request[v1alpha1.EndMeasureRequest]) (*connect.Response[v1alpha1.EndMeasureResponse], error)
+	// RevokeMeasure 撤銷措施並在同一個 transaction 解除它的效果。etag 必填。申覆待裁定時回 failed_precondition（先裁定申覆）；
+	// 已撤銷的回 failed_precondition。revoke_findings 為 true 時撤銷這個措施自己建立的認定，並連帶撤銷引用那些認定的其他措施
+	// （原因 CASCADED，待處理的請求以 CLOSED 結案）；只在措施的 can_revoke_findings 為 true 時可以設（否則回 invalid_argument）。reason 不可以是 APPEAL_ACCEPTED、
+	// CASCADED。撤銷終止合作：同一個 transaction 恢復同一個店家的條件是，店家是因終止合作而關閉的、造成關店的那一筆（在這次撤銷之後）已撤銷、
+	// 撤銷之後帳號沒有仍生效中的終止（預定生效的預告不算）、還沒到保留期（關店後 184 天，與帳號上未撤銷的終止的最晚申覆期限〔生效後 184 天〕，取較晚者）而且沒有被個資清理；
+	// 帳號已另開新店則只撤銷。不符合時只撤銷紀錄與禁止入駐（例如先撤銷造成關店的那一筆、帳號另有生效中的終止時店家仍關閉，等最後一筆也撤銷才恢復）。撤銷來源終止時，以它為來源的關聯終止在同一個
+	// transaction 一併撤銷（CASCADED）。etag 與目前的版本不符一律回 aborted（VERSION_CONFLICT），不寫入。
+	RevokeMeasure(context.Context, *connect.Request[v1alpha1.RevokeMeasureRequest]) (*connect.Response[v1alpha1.RevokeMeasureResponse], error)
+	// ScheduleMeasureReview 重新排定 RISK 措施的複審期限（落在現在之後、30 天以內），並在同一個 transaction 寫一則內部註記（note
+	// 必填）。只限生效中的 RISK 停權。後台的 etag 改變、賣家的 etag 不變。
+	ScheduleMeasureReview(context.Context, *connect.Request[v1alpha1.ScheduleMeasureReviewRequest]) (*connect.Response[v1alpha1.ScheduleMeasureReviewResponse], error)
+	// MarkLinkedAccountReviewed 把措施詳情上的一個關聯帳號標為已檢視（處置「共用銀行帳號」待辦）：這一對（措施、帳號）此後不再出現在待辦（SHARED_BANK_ACCOUNT）。
+	// 這一對必須是銀行帳號 fingerprint 命中的關聯帳號，措施或命中不存在回 not_found。冪等：已標過回成功、不改原來的時間與管理員。不改 measures，所以不帶 etag，
+	// 措施的 etag 不變。權限是獨立的 seller.measures.review_linked_account（adminauth 一支方法一個權限）。
+	MarkLinkedAccountReviewed(context.Context, *connect.Request[v1alpha1.MarkLinkedAccountReviewedRequest]) (*connect.Response[v1alpha1.MarkLinkedAccountReviewedResponse], error)
+	// DecideAppeal 裁定措施的申覆：ACCEPTED 在同一個 transaction 撤銷措施並解除效果（revoke_findings 為 true 時一併撤銷認定；終止合作的
+	// 恢復店家與關聯終止的連帶撤銷同 RevokeMeasure）；終止合作期滿前提出的申覆，期滿後仍可裁定；
+	// REJECTED 措施不變。兩者都必須附理由，賣家看得到。只有待處理的申覆可以。etag 必填；etag 不符（包含裁定已經生效後再帶舊
+	// etag 送一次）一律回 aborted（VERSION_CONFLICT），不寫入。
+	DecideAppeal(context.Context, *connect.Request[v1alpha1.DecideAppealRequest]) (*connect.Response[v1alpha1.DecideAppealResponse], error)
+	// DecideRemediation 裁定措施待處理的解除請求（賣家依條款第 17.4 條檢具事證請求解除，RISK 依據）：ACCEPTED 在同一個 transaction 寫一版
+	// end_time = 現在（作者是裁定的管理員、statement 不變）並重算停權狀態，措施 state 變 ENDED；這不是撤銷，認定與撤銷原因都不動，
+	// 賣家仍可申覆；REJECTED 措施不變，計入冷卻（Measure.next_remediation_time）。兩者都必須附理由，賣家看得到。只有措施生效中而且
+	// 有待處理的解除請求時可以（can_decide_remediation）。不帶 request_id：同一措施同時最多一筆待處理請求，etag 保證裁定的是管理員看到的
+	// 那一筆。etag 必填；ACCEPTED 寫新的一版，賣家與後台的 etag 都變；REJECTED 只改變後台的 etag。etag 不符（包含裁定已經生效後再帶舊
+	// etag 送一次）一律回 aborted（VERSION_CONFLICT），不寫入。
+	DecideRemediation(context.Context, *connect.Request[v1alpha1.DecideRemediationRequest]) (*connect.Response[v1alpha1.DecideRemediationResponse], error)
+	// CreateMeasureNote 在措施的內部註記時間軸新增一則。註記只新增，不能改也不能刪，更正就再寫一則；不帶 etag，也不改措施的
+	// 任何 etag（註記不是賣家看得到的內容，賣家依舊 etag 的申覆不受影響）。已撤銷或已申覆的措施都可以寫。
+	CreateMeasureNote(context.Context, *connect.Request[v1alpha1.CreateMeasureNoteRequest]) (*connect.Response[v1alpha1.CreateMeasureNoteResponse], error)
+	// ListMeasureNotes 列出措施的內部註記，舊到新。註記是只新增、不經 etag 的子集合，所以不內嵌在 Measure，獨立分頁讀取。措施
+	// 不存在回 not_found。
+	ListMeasureNotes(context.Context, *connect.Request[v1alpha1.ListMeasureNotesRequest]) (*connect.Response[v1alpha1.ListMeasureNotesResponse], error)
+	// GetViolation 讀一筆認定（只讀）。
+	GetViolation(context.Context, *connect.Request[v1alpha1.GetViolationRequest]) (*connect.Response[v1alpha1.GetViolationResponse], error)
+	// ListViolations 列出認定，新到舊。認定只由 CreateMeasure 建立。
+	ListViolations(context.Context, *connect.Request[v1alpha1.ListViolationsRequest]) (*connect.Response[v1alpha1.ListViolationsResponse], error)
 }
 
 // NewModerationAdminServiceClient constructs a client for the
@@ -108,15 +263,185 @@ func NewModerationAdminServiceClient(httpClient connect.HTTPClient, baseURL stri
 			connect.WithSchema(moderationAdminServiceMethods.ByName("ReverseHide")),
 			connect.WithClientOptions(opts...),
 		),
+		createAuthorityOrder: connect.NewClient[v1alpha1.CreateAuthorityOrderRequest, v1alpha1.CreateAuthorityOrderResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceCreateAuthorityOrderProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("CreateAuthorityOrder")),
+			connect.WithClientOptions(opts...),
+		),
+		listAuthorityOrders: connect.NewClient[v1alpha1.ListAuthorityOrdersRequest, v1alpha1.ListAuthorityOrdersResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceListAuthorityOrdersProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ListAuthorityOrders")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getAuthorityOrder: connect.NewClient[v1alpha1.GetAuthorityOrderRequest, v1alpha1.GetAuthorityOrderResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceGetAuthorityOrderProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("GetAuthorityOrder")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		completeAuthorityOrder: connect.NewClient[v1alpha1.CompleteAuthorityOrderRequest, v1alpha1.CompleteAuthorityOrderResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceCompleteAuthorityOrderProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("CompleteAuthorityOrder")),
+			connect.WithClientOptions(opts...),
+		),
+		extendAuthorityOrderHold: connect.NewClient[v1alpha1.ExtendAuthorityOrderHoldRequest, v1alpha1.ExtendAuthorityOrderHoldResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceExtendAuthorityOrderHoldProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ExtendAuthorityOrderHold")),
+			connect.WithClientOptions(opts...),
+		),
+		recordAuthorityTargetNotice: connect.NewClient[v1alpha1.RecordAuthorityTargetNoticeRequest, v1alpha1.RecordAuthorityTargetNoticeResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceRecordAuthorityTargetNoticeProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("RecordAuthorityTargetNotice")),
+			connect.WithClientOptions(opts...),
+		),
+		revokeAuthorityOrder: connect.NewClient[v1alpha1.RevokeAuthorityOrderRequest, v1alpha1.RevokeAuthorityOrderResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceRevokeAuthorityOrderProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("RevokeAuthorityOrder")),
+			connect.WithClientOptions(opts...),
+		),
+		createMeasure: connect.NewClient[v1alpha1.CreateMeasureRequest, v1alpha1.CreateMeasureResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceCreateMeasureProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("CreateMeasure")),
+			connect.WithClientOptions(opts...),
+		),
+		getMeasure: connect.NewClient[v1alpha1.GetMeasureRequest, v1alpha1.GetMeasureResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceGetMeasureProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("GetMeasure")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getMatchReview: connect.NewClient[v1alpha1.GetMatchReviewRequest, v1alpha1.GetMatchReviewResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceGetMatchReviewProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("GetMatchReview")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		resolveMatchReview: connect.NewClient[v1alpha1.ResolveMatchReviewRequest, v1alpha1.ResolveMatchReviewResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceResolveMatchReviewProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ResolveMatchReview")),
+			connect.WithClientOptions(opts...),
+		),
+		listMeasures: connect.NewClient[v1alpha1.ListMeasuresRequest, v1alpha1.ListMeasuresResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceListMeasuresProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ListMeasures")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		updateMeasure: connect.NewClient[v1alpha1.UpdateMeasureRequest, v1alpha1.UpdateMeasureResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceUpdateMeasureProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("UpdateMeasure")),
+			connect.WithClientOptions(opts...),
+		),
+		endMeasure: connect.NewClient[v1alpha1.EndMeasureRequest, v1alpha1.EndMeasureResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceEndMeasureProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("EndMeasure")),
+			connect.WithClientOptions(opts...),
+		),
+		revokeMeasure: connect.NewClient[v1alpha1.RevokeMeasureRequest, v1alpha1.RevokeMeasureResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceRevokeMeasureProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("RevokeMeasure")),
+			connect.WithClientOptions(opts...),
+		),
+		scheduleMeasureReview: connect.NewClient[v1alpha1.ScheduleMeasureReviewRequest, v1alpha1.ScheduleMeasureReviewResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceScheduleMeasureReviewProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ScheduleMeasureReview")),
+			connect.WithClientOptions(opts...),
+		),
+		markLinkedAccountReviewed: connect.NewClient[v1alpha1.MarkLinkedAccountReviewedRequest, v1alpha1.MarkLinkedAccountReviewedResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceMarkLinkedAccountReviewedProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("MarkLinkedAccountReviewed")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		decideAppeal: connect.NewClient[v1alpha1.DecideAppealRequest, v1alpha1.DecideAppealResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceDecideAppealProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("DecideAppeal")),
+			connect.WithClientOptions(opts...),
+		),
+		decideRemediation: connect.NewClient[v1alpha1.DecideRemediationRequest, v1alpha1.DecideRemediationResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceDecideRemediationProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("DecideRemediation")),
+			connect.WithClientOptions(opts...),
+		),
+		createMeasureNote: connect.NewClient[v1alpha1.CreateMeasureNoteRequest, v1alpha1.CreateMeasureNoteResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceCreateMeasureNoteProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("CreateMeasureNote")),
+			connect.WithClientOptions(opts...),
+		),
+		listMeasureNotes: connect.NewClient[v1alpha1.ListMeasureNotesRequest, v1alpha1.ListMeasureNotesResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceListMeasureNotesProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ListMeasureNotes")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getViolation: connect.NewClient[v1alpha1.GetViolationRequest, v1alpha1.GetViolationResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceGetViolationProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("GetViolation")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listViolations: connect.NewClient[v1alpha1.ListViolationsRequest, v1alpha1.ListViolationsResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceListViolationsProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ListViolations")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // moderationAdminServiceClient implements ModerationAdminServiceClient.
 type moderationAdminServiceClient struct {
-	listCases   *connect.Client[v1alpha1.ListCasesRequest, v1alpha1.ListCasesResponse]
-	getCase     *connect.Client[v1alpha1.GetCaseRequest, v1alpha1.GetCaseResponse]
-	decideCase  *connect.Client[v1alpha1.DecideCaseRequest, v1alpha1.DecideCaseResponse]
-	reverseHide *connect.Client[v1alpha1.ReverseHideRequest, v1alpha1.ReverseHideResponse]
+	listCases                   *connect.Client[v1alpha1.ListCasesRequest, v1alpha1.ListCasesResponse]
+	getCase                     *connect.Client[v1alpha1.GetCaseRequest, v1alpha1.GetCaseResponse]
+	decideCase                  *connect.Client[v1alpha1.DecideCaseRequest, v1alpha1.DecideCaseResponse]
+	reverseHide                 *connect.Client[v1alpha1.ReverseHideRequest, v1alpha1.ReverseHideResponse]
+	createAuthorityOrder        *connect.Client[v1alpha1.CreateAuthorityOrderRequest, v1alpha1.CreateAuthorityOrderResponse]
+	listAuthorityOrders         *connect.Client[v1alpha1.ListAuthorityOrdersRequest, v1alpha1.ListAuthorityOrdersResponse]
+	getAuthorityOrder           *connect.Client[v1alpha1.GetAuthorityOrderRequest, v1alpha1.GetAuthorityOrderResponse]
+	completeAuthorityOrder      *connect.Client[v1alpha1.CompleteAuthorityOrderRequest, v1alpha1.CompleteAuthorityOrderResponse]
+	extendAuthorityOrderHold    *connect.Client[v1alpha1.ExtendAuthorityOrderHoldRequest, v1alpha1.ExtendAuthorityOrderHoldResponse]
+	recordAuthorityTargetNotice *connect.Client[v1alpha1.RecordAuthorityTargetNoticeRequest, v1alpha1.RecordAuthorityTargetNoticeResponse]
+	revokeAuthorityOrder        *connect.Client[v1alpha1.RevokeAuthorityOrderRequest, v1alpha1.RevokeAuthorityOrderResponse]
+	createMeasure               *connect.Client[v1alpha1.CreateMeasureRequest, v1alpha1.CreateMeasureResponse]
+	getMeasure                  *connect.Client[v1alpha1.GetMeasureRequest, v1alpha1.GetMeasureResponse]
+	getMatchReview              *connect.Client[v1alpha1.GetMatchReviewRequest, v1alpha1.GetMatchReviewResponse]
+	resolveMatchReview          *connect.Client[v1alpha1.ResolveMatchReviewRequest, v1alpha1.ResolveMatchReviewResponse]
+	listMeasures                *connect.Client[v1alpha1.ListMeasuresRequest, v1alpha1.ListMeasuresResponse]
+	updateMeasure               *connect.Client[v1alpha1.UpdateMeasureRequest, v1alpha1.UpdateMeasureResponse]
+	endMeasure                  *connect.Client[v1alpha1.EndMeasureRequest, v1alpha1.EndMeasureResponse]
+	revokeMeasure               *connect.Client[v1alpha1.RevokeMeasureRequest, v1alpha1.RevokeMeasureResponse]
+	scheduleMeasureReview       *connect.Client[v1alpha1.ScheduleMeasureReviewRequest, v1alpha1.ScheduleMeasureReviewResponse]
+	markLinkedAccountReviewed   *connect.Client[v1alpha1.MarkLinkedAccountReviewedRequest, v1alpha1.MarkLinkedAccountReviewedResponse]
+	decideAppeal                *connect.Client[v1alpha1.DecideAppealRequest, v1alpha1.DecideAppealResponse]
+	decideRemediation           *connect.Client[v1alpha1.DecideRemediationRequest, v1alpha1.DecideRemediationResponse]
+	createMeasureNote           *connect.Client[v1alpha1.CreateMeasureNoteRequest, v1alpha1.CreateMeasureNoteResponse]
+	listMeasureNotes            *connect.Client[v1alpha1.ListMeasureNotesRequest, v1alpha1.ListMeasureNotesResponse]
+	getViolation                *connect.Client[v1alpha1.GetViolationRequest, v1alpha1.GetViolationResponse]
+	listViolations              *connect.Client[v1alpha1.ListViolationsRequest, v1alpha1.ListViolationsResponse]
 }
 
 // ListCases calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListCases.
@@ -139,6 +464,130 @@ func (c *moderationAdminServiceClient) ReverseHide(ctx context.Context, req *con
 	return c.reverseHide.CallUnary(ctx, req)
 }
 
+// CreateAuthorityOrder calls
+// hawkr.admin.moderation.v1alpha1.ModerationAdminService.CreateAuthorityOrder.
+func (c *moderationAdminServiceClient) CreateAuthorityOrder(ctx context.Context, req *connect.Request[v1alpha1.CreateAuthorityOrderRequest]) (*connect.Response[v1alpha1.CreateAuthorityOrderResponse], error) {
+	return c.createAuthorityOrder.CallUnary(ctx, req)
+}
+
+// ListAuthorityOrders calls
+// hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListAuthorityOrders.
+func (c *moderationAdminServiceClient) ListAuthorityOrders(ctx context.Context, req *connect.Request[v1alpha1.ListAuthorityOrdersRequest]) (*connect.Response[v1alpha1.ListAuthorityOrdersResponse], error) {
+	return c.listAuthorityOrders.CallUnary(ctx, req)
+}
+
+// GetAuthorityOrder calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetAuthorityOrder.
+func (c *moderationAdminServiceClient) GetAuthorityOrder(ctx context.Context, req *connect.Request[v1alpha1.GetAuthorityOrderRequest]) (*connect.Response[v1alpha1.GetAuthorityOrderResponse], error) {
+	return c.getAuthorityOrder.CallUnary(ctx, req)
+}
+
+// CompleteAuthorityOrder calls
+// hawkr.admin.moderation.v1alpha1.ModerationAdminService.CompleteAuthorityOrder.
+func (c *moderationAdminServiceClient) CompleteAuthorityOrder(ctx context.Context, req *connect.Request[v1alpha1.CompleteAuthorityOrderRequest]) (*connect.Response[v1alpha1.CompleteAuthorityOrderResponse], error) {
+	return c.completeAuthorityOrder.CallUnary(ctx, req)
+}
+
+// ExtendAuthorityOrderHold calls
+// hawkr.admin.moderation.v1alpha1.ModerationAdminService.ExtendAuthorityOrderHold.
+func (c *moderationAdminServiceClient) ExtendAuthorityOrderHold(ctx context.Context, req *connect.Request[v1alpha1.ExtendAuthorityOrderHoldRequest]) (*connect.Response[v1alpha1.ExtendAuthorityOrderHoldResponse], error) {
+	return c.extendAuthorityOrderHold.CallUnary(ctx, req)
+}
+
+// RecordAuthorityTargetNotice calls
+// hawkr.admin.moderation.v1alpha1.ModerationAdminService.RecordAuthorityTargetNotice.
+func (c *moderationAdminServiceClient) RecordAuthorityTargetNotice(ctx context.Context, req *connect.Request[v1alpha1.RecordAuthorityTargetNoticeRequest]) (*connect.Response[v1alpha1.RecordAuthorityTargetNoticeResponse], error) {
+	return c.recordAuthorityTargetNotice.CallUnary(ctx, req)
+}
+
+// RevokeAuthorityOrder calls
+// hawkr.admin.moderation.v1alpha1.ModerationAdminService.RevokeAuthorityOrder.
+func (c *moderationAdminServiceClient) RevokeAuthorityOrder(ctx context.Context, req *connect.Request[v1alpha1.RevokeAuthorityOrderRequest]) (*connect.Response[v1alpha1.RevokeAuthorityOrderResponse], error) {
+	return c.revokeAuthorityOrder.CallUnary(ctx, req)
+}
+
+// CreateMeasure calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.CreateMeasure.
+func (c *moderationAdminServiceClient) CreateMeasure(ctx context.Context, req *connect.Request[v1alpha1.CreateMeasureRequest]) (*connect.Response[v1alpha1.CreateMeasureResponse], error) {
+	return c.createMeasure.CallUnary(ctx, req)
+}
+
+// GetMeasure calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetMeasure.
+func (c *moderationAdminServiceClient) GetMeasure(ctx context.Context, req *connect.Request[v1alpha1.GetMeasureRequest]) (*connect.Response[v1alpha1.GetMeasureResponse], error) {
+	return c.getMeasure.CallUnary(ctx, req)
+}
+
+// GetMatchReview calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetMatchReview.
+func (c *moderationAdminServiceClient) GetMatchReview(ctx context.Context, req *connect.Request[v1alpha1.GetMatchReviewRequest]) (*connect.Response[v1alpha1.GetMatchReviewResponse], error) {
+	return c.getMatchReview.CallUnary(ctx, req)
+}
+
+// ResolveMatchReview calls
+// hawkr.admin.moderation.v1alpha1.ModerationAdminService.ResolveMatchReview.
+func (c *moderationAdminServiceClient) ResolveMatchReview(ctx context.Context, req *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error) {
+	return c.resolveMatchReview.CallUnary(ctx, req)
+}
+
+// ListMeasures calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListMeasures.
+func (c *moderationAdminServiceClient) ListMeasures(ctx context.Context, req *connect.Request[v1alpha1.ListMeasuresRequest]) (*connect.Response[v1alpha1.ListMeasuresResponse], error) {
+	return c.listMeasures.CallUnary(ctx, req)
+}
+
+// UpdateMeasure calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.UpdateMeasure.
+func (c *moderationAdminServiceClient) UpdateMeasure(ctx context.Context, req *connect.Request[v1alpha1.UpdateMeasureRequest]) (*connect.Response[v1alpha1.UpdateMeasureResponse], error) {
+	return c.updateMeasure.CallUnary(ctx, req)
+}
+
+// EndMeasure calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.EndMeasure.
+func (c *moderationAdminServiceClient) EndMeasure(ctx context.Context, req *connect.Request[v1alpha1.EndMeasureRequest]) (*connect.Response[v1alpha1.EndMeasureResponse], error) {
+	return c.endMeasure.CallUnary(ctx, req)
+}
+
+// RevokeMeasure calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.RevokeMeasure.
+func (c *moderationAdminServiceClient) RevokeMeasure(ctx context.Context, req *connect.Request[v1alpha1.RevokeMeasureRequest]) (*connect.Response[v1alpha1.RevokeMeasureResponse], error) {
+	return c.revokeMeasure.CallUnary(ctx, req)
+}
+
+// ScheduleMeasureReview calls
+// hawkr.admin.moderation.v1alpha1.ModerationAdminService.ScheduleMeasureReview.
+func (c *moderationAdminServiceClient) ScheduleMeasureReview(ctx context.Context, req *connect.Request[v1alpha1.ScheduleMeasureReviewRequest]) (*connect.Response[v1alpha1.ScheduleMeasureReviewResponse], error) {
+	return c.scheduleMeasureReview.CallUnary(ctx, req)
+}
+
+// MarkLinkedAccountReviewed calls
+// hawkr.admin.moderation.v1alpha1.ModerationAdminService.MarkLinkedAccountReviewed.
+func (c *moderationAdminServiceClient) MarkLinkedAccountReviewed(ctx context.Context, req *connect.Request[v1alpha1.MarkLinkedAccountReviewedRequest]) (*connect.Response[v1alpha1.MarkLinkedAccountReviewedResponse], error) {
+	return c.markLinkedAccountReviewed.CallUnary(ctx, req)
+}
+
+// DecideAppeal calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.DecideAppeal.
+func (c *moderationAdminServiceClient) DecideAppeal(ctx context.Context, req *connect.Request[v1alpha1.DecideAppealRequest]) (*connect.Response[v1alpha1.DecideAppealResponse], error) {
+	return c.decideAppeal.CallUnary(ctx, req)
+}
+
+// DecideRemediation calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.DecideRemediation.
+func (c *moderationAdminServiceClient) DecideRemediation(ctx context.Context, req *connect.Request[v1alpha1.DecideRemediationRequest]) (*connect.Response[v1alpha1.DecideRemediationResponse], error) {
+	return c.decideRemediation.CallUnary(ctx, req)
+}
+
+// CreateMeasureNote calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.CreateMeasureNote.
+func (c *moderationAdminServiceClient) CreateMeasureNote(ctx context.Context, req *connect.Request[v1alpha1.CreateMeasureNoteRequest]) (*connect.Response[v1alpha1.CreateMeasureNoteResponse], error) {
+	return c.createMeasureNote.CallUnary(ctx, req)
+}
+
+// ListMeasureNotes calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListMeasureNotes.
+func (c *moderationAdminServiceClient) ListMeasureNotes(ctx context.Context, req *connect.Request[v1alpha1.ListMeasureNotesRequest]) (*connect.Response[v1alpha1.ListMeasureNotesResponse], error) {
+	return c.listMeasureNotes.CallUnary(ctx, req)
+}
+
+// GetViolation calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetViolation.
+func (c *moderationAdminServiceClient) GetViolation(ctx context.Context, req *connect.Request[v1alpha1.GetViolationRequest]) (*connect.Response[v1alpha1.GetViolationResponse], error) {
+	return c.getViolation.CallUnary(ctx, req)
+}
+
+// ListViolations calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListViolations.
+func (c *moderationAdminServiceClient) ListViolations(ctx context.Context, req *connect.Request[v1alpha1.ListViolationsRequest]) (*connect.Response[v1alpha1.ListViolationsResponse], error) {
+	return c.listViolations.CallUnary(ctx, req)
+}
+
 // ModerationAdminServiceHandler is an implementation of the
 // hawkr.admin.moderation.v1alpha1.ModerationAdminService service.
 type ModerationAdminServiceHandler interface {
@@ -153,6 +602,92 @@ type ModerationAdminServiceHandler interface {
 	// 由這個案件造成的未還原隱藏。案件不存在回 NOT_FOUND；案件進行中、處置不是隱藏、已撤銷過、沒有未還原的隱藏或未還原的隱藏是別的案件造成的回 FAILED_PRECONDITION；
 	// 內容已被清除或刪除時仍記下撤銷並回成功（同隱藏）。
 	ReverseHide(context.Context, *connect.Request[v1alpha1.ReverseHideRequest]) (*connect.Response[v1alpha1.ReverseHideResponse], error)
+	// CreateAuthorityOrder 登記主管機關的一份來函（機關、文號、收文時間、種類、內容摘要、指名的對象、期限）。來函是獨立的收件，不是通報。
+	// 對象是任何帳號（帳號必須存在），選填店家（必須屬於帳號）與商品；整個帳號加上它的店家是重疊，invalid_argument。登記時保存期限定為收文後 184 天：
+	// 指名的帳號或店家在 seller 的個資在這之前不會被關店後的清理刪除（不影響恢復營業）；帳號在 seller 沒有店家時照樣登記，no_seller_data 為 true。
+	// 不帶 etag；request_id 選填（AIP-155），範圍是（登記的管理員, request_id）。
+	CreateAuthorityOrder(context.Context, *connect.Request[v1alpha1.CreateAuthorityOrderRequest]) (*connect.Response[v1alpha1.CreateAuthorityOrderResponse], error)
+	// ListAuthorityOrders 列出來函：OPEN 依期限舊到新，其餘依收文時間新到舊；可依狀態與指名的帳號篩選。
+	ListAuthorityOrders(context.Context, *connect.Request[v1alpha1.ListAuthorityOrdersRequest]) (*connect.Response[v1alpha1.ListAuthorityOrdersResponse], error)
+	// GetAuthorityOrder 讀一份來函，含對象逐家的涵蓋狀態、告知與保存期限的延長歷史。
+	GetAuthorityOrder(context.Context, *connect.Request[v1alpha1.GetAuthorityOrderRequest]) (*connect.Response[v1alpha1.GetAuthorityOrderResponse], error)
+	// CompleteAuthorityOrder 標記來函完成並寫處理摘要，同時記下每個對象的告知。調取資料的來函可以帶 provide_time，保存期限延到「提供之後 184 天」
+	// （取收文與提供兩者較晚的）。完成不解除保存。etag 必填。
+	CompleteAuthorityOrder(context.Context, *connect.Request[v1alpha1.CompleteAuthorityOrderRequest]) (*connect.Response[v1alpha1.CompleteAuthorityOrderResponse], error)
+	// ExtendAuthorityOrderHold 延長保存期限（只能延長，新值必須晚於目前），每次延長留下前後值、原因與管理員。已完成或已到期的來函也能延長。etag 必填。
+	ExtendAuthorityOrderHold(context.Context, *connect.Request[v1alpha1.ExtendAuthorityOrderHoldRequest]) (*connect.Response[v1alpha1.ExtendAuthorityOrderHoldResponse], error)
+	// RecordAuthorityTargetNotice 記下一個暫不告知（WITHHELD）的對象後來的告知：改成已告知，或寫新的確認日期（每次改變留歷史）。etag 必填。
+	RecordAuthorityTargetNotice(context.Context, *connect.Request[v1alpha1.RecordAuthorityTargetNoticeRequest]) (*connect.Response[v1alpha1.RecordAuthorityTargetNoticeResponse], error)
+	// RevokeAuthorityOrder 撤銷登記錯誤的來函（例如對象或文號登記錯了）：只在還沒完成時可以（can_revoke），必須附原因。撤銷之後來函的保存解除（不再擋個資清理）、
+	// 不再是處理中，也不能再當作措施的來源；紀錄保留（撤銷的時間、管理員與原因）。正確的來函另外登記。etag 必填；同一位管理員重送（已由他撤銷）回傳原本的結果
+	// （already_revoked），不比較 etag 與原因；已由別的管理員撤銷或已完成回 failed_precondition。
+	RevokeAuthorityOrder(context.Context, *connect.Request[v1alpha1.RevokeAuthorityOrderRequest]) (*connect.Response[v1alpha1.RevokeAuthorityOrderResponse], error)
+	// CreateMeasure 建立一個措施。措施的種類就是設定的是哪一支輸入（warning、suspension 或 termination，沒有另外的種類欄位）：
+	// 警告依據違規的認定；停權依據違規的認定（VIOLATION，必填 end_time）或條款第 17.1、17.5 條的風險類型（RISK，必填 review_by）；
+	// 終止合作依據條款第 21.2、21.3 條的事由（依據由伺服器依事由推導）。停權在同一個 transaction 讓帳號立即停權；店家必須還沒關閉
+	// （非預告的終止合作可以建在帳號沒有目前店家的最近一個 stint 上，效果只剩禁止入駐）；店家已關閉而不能建立時回 failed_precondition，
+	// 訊息與 GetStoreResponse.create_measure_unavailabilities 的第一句相同。
+	// 終止合作：NOTICE 建立後 30 日生效（SCHEDULED，期間店家照常營業），其餘事由立即生效、店家暫停營業；生效中的終止在沒有未結訂單時關店
+	// （背景工作，closed_by 是 TERMINATION）。終止不接受 end_time 與 review_by。RISK 必填 review_by，落在現在之後、
+	// 30 天以內。來源通報必須是同一家店、而且結果不是未違規、內容不足或濫報（Report.can_cite_as_source）。從案件建立時帶 source_case_id：任何種類與依據都可以，
+	// 之後這個措施算是案件導出的措施。升級規則：帳號 90 天內第 3 次 MEDIUM 升為 HIGH（認定的 severity
+	// 是套用的，escalated_from 是原本的）。同一個 transaction 寫入第 1 版與第一則內部註記（note 必填）。request_id 選填：同一位
+	// 管理員帶同一個 request_id、同樣的內容重送，回傳原本的措施（目前的狀態）；內容不同回 invalid_argument。
+	CreateMeasure(context.Context, *connect.Request[v1alpha1.CreateMeasureRequest]) (*connect.Response[v1alpha1.CreateMeasureResponse], error)
+	// GetMeasure 讀一筆措施，含全部版本（revisions，舊到新）、依據的認定與申覆的佐證。內部註記不內嵌，用 ListMeasureNotes 讀。
+	GetMeasure(context.Context, *connect.Request[v1alpha1.GetMeasureRequest]) (*connect.Response[v1alpha1.GetMeasureResponse], error)
+	GetMatchReview(context.Context, *connect.Request[v1alpha1.GetMatchReviewRequest]) (*connect.Response[v1alpha1.GetMatchReviewResponse], error)
+	ResolveMatchReview(context.Context, *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error)
+	// ListMeasures 列出措施，新到舊。收件匣的排序，優先序是 review_due 是 true 時依 review_by 舊到新，其次 request_state 是 PENDING
+	// 時依請求（申覆與解除請求合在同一個收件匣）提出時間舊到新；篩選條件可以組合，其餘條件都是 AND。
+	// 清單的措施不帶請求的佐證與 revisions（GetMeasure 才有）。source_case_id 只列某個案件導出的措施，source_report_id 只列依據的認定以某筆通報為來源的措施。
+	ListMeasures(context.Context, *connect.Request[v1alpha1.ListMeasuresRequest]) (*connect.Response[v1alpha1.ListMeasuresResponse], error)
+	// UpdateMeasure 修改措施賣家看得到的 statement 與 end_time（update_mask），其他欄位都是 OUTPUT_ONLY。etag 必填。實際改了
+	// 就產生新的一版（revisions）並讓 etag 改變。end_time 必須晚於現在；比目前晚是延長、比目前早是縮短；只有生效中（ACTIVE）的
+	// 停權可以延長或縮短，警告不能設 end_time，VIOLATION 依據不能清除 end_time；終止合作不接受 end_time（要延後生效請撤銷後重建），statement
+	// 在預定生效與生效中都可以改。提出申覆起措施凍結：不能改 statement、不能延長
+	// （failed_precondition，不帶欄位），只能縮短。沒有任何欄位改變時不寫入，etag 不變。
+	UpdateMeasure(context.Context, *connect.Request[v1alpha1.UpdateMeasureRequest]) (*connect.Response[v1alpha1.UpdateMeasureResponse], error)
+	// EndMeasure 結束 RISK 措施（風險已排除）：寫一版 end_time = 現在。只限生效中的 RISK 停權；VIOLATION 依據的措施要縮短期間或
+	// 撤銷。etag 必填。
+	EndMeasure(context.Context, *connect.Request[v1alpha1.EndMeasureRequest]) (*connect.Response[v1alpha1.EndMeasureResponse], error)
+	// RevokeMeasure 撤銷措施並在同一個 transaction 解除它的效果。etag 必填。申覆待裁定時回 failed_precondition（先裁定申覆）；
+	// 已撤銷的回 failed_precondition。revoke_findings 為 true 時撤銷這個措施自己建立的認定，並連帶撤銷引用那些認定的其他措施
+	// （原因 CASCADED，待處理的請求以 CLOSED 結案）；只在措施的 can_revoke_findings 為 true 時可以設（否則回 invalid_argument）。reason 不可以是 APPEAL_ACCEPTED、
+	// CASCADED。撤銷終止合作：同一個 transaction 恢復同一個店家的條件是，店家是因終止合作而關閉的、造成關店的那一筆（在這次撤銷之後）已撤銷、
+	// 撤銷之後帳號沒有仍生效中的終止（預定生效的預告不算）、還沒到保留期（關店後 184 天，與帳號上未撤銷的終止的最晚申覆期限〔生效後 184 天〕，取較晚者）而且沒有被個資清理；
+	// 帳號已另開新店則只撤銷。不符合時只撤銷紀錄與禁止入駐（例如先撤銷造成關店的那一筆、帳號另有生效中的終止時店家仍關閉，等最後一筆也撤銷才恢復）。撤銷來源終止時，以它為來源的關聯終止在同一個
+	// transaction 一併撤銷（CASCADED）。etag 與目前的版本不符一律回 aborted（VERSION_CONFLICT），不寫入。
+	RevokeMeasure(context.Context, *connect.Request[v1alpha1.RevokeMeasureRequest]) (*connect.Response[v1alpha1.RevokeMeasureResponse], error)
+	// ScheduleMeasureReview 重新排定 RISK 措施的複審期限（落在現在之後、30 天以內），並在同一個 transaction 寫一則內部註記（note
+	// 必填）。只限生效中的 RISK 停權。後台的 etag 改變、賣家的 etag 不變。
+	ScheduleMeasureReview(context.Context, *connect.Request[v1alpha1.ScheduleMeasureReviewRequest]) (*connect.Response[v1alpha1.ScheduleMeasureReviewResponse], error)
+	// MarkLinkedAccountReviewed 把措施詳情上的一個關聯帳號標為已檢視（處置「共用銀行帳號」待辦）：這一對（措施、帳號）此後不再出現在待辦（SHARED_BANK_ACCOUNT）。
+	// 這一對必須是銀行帳號 fingerprint 命中的關聯帳號，措施或命中不存在回 not_found。冪等：已標過回成功、不改原來的時間與管理員。不改 measures，所以不帶 etag，
+	// 措施的 etag 不變。權限是獨立的 seller.measures.review_linked_account（adminauth 一支方法一個權限）。
+	MarkLinkedAccountReviewed(context.Context, *connect.Request[v1alpha1.MarkLinkedAccountReviewedRequest]) (*connect.Response[v1alpha1.MarkLinkedAccountReviewedResponse], error)
+	// DecideAppeal 裁定措施的申覆：ACCEPTED 在同一個 transaction 撤銷措施並解除效果（revoke_findings 為 true 時一併撤銷認定；終止合作的
+	// 恢復店家與關聯終止的連帶撤銷同 RevokeMeasure）；終止合作期滿前提出的申覆，期滿後仍可裁定；
+	// REJECTED 措施不變。兩者都必須附理由，賣家看得到。只有待處理的申覆可以。etag 必填；etag 不符（包含裁定已經生效後再帶舊
+	// etag 送一次）一律回 aborted（VERSION_CONFLICT），不寫入。
+	DecideAppeal(context.Context, *connect.Request[v1alpha1.DecideAppealRequest]) (*connect.Response[v1alpha1.DecideAppealResponse], error)
+	// DecideRemediation 裁定措施待處理的解除請求（賣家依條款第 17.4 條檢具事證請求解除，RISK 依據）：ACCEPTED 在同一個 transaction 寫一版
+	// end_time = 現在（作者是裁定的管理員、statement 不變）並重算停權狀態，措施 state 變 ENDED；這不是撤銷，認定與撤銷原因都不動，
+	// 賣家仍可申覆；REJECTED 措施不變，計入冷卻（Measure.next_remediation_time）。兩者都必須附理由，賣家看得到。只有措施生效中而且
+	// 有待處理的解除請求時可以（can_decide_remediation）。不帶 request_id：同一措施同時最多一筆待處理請求，etag 保證裁定的是管理員看到的
+	// 那一筆。etag 必填；ACCEPTED 寫新的一版，賣家與後台的 etag 都變；REJECTED 只改變後台的 etag。etag 不符（包含裁定已經生效後再帶舊
+	// etag 送一次）一律回 aborted（VERSION_CONFLICT），不寫入。
+	DecideRemediation(context.Context, *connect.Request[v1alpha1.DecideRemediationRequest]) (*connect.Response[v1alpha1.DecideRemediationResponse], error)
+	// CreateMeasureNote 在措施的內部註記時間軸新增一則。註記只新增，不能改也不能刪，更正就再寫一則；不帶 etag，也不改措施的
+	// 任何 etag（註記不是賣家看得到的內容，賣家依舊 etag 的申覆不受影響）。已撤銷或已申覆的措施都可以寫。
+	CreateMeasureNote(context.Context, *connect.Request[v1alpha1.CreateMeasureNoteRequest]) (*connect.Response[v1alpha1.CreateMeasureNoteResponse], error)
+	// ListMeasureNotes 列出措施的內部註記，舊到新。註記是只新增、不經 etag 的子集合，所以不內嵌在 Measure，獨立分頁讀取。措施
+	// 不存在回 not_found。
+	ListMeasureNotes(context.Context, *connect.Request[v1alpha1.ListMeasureNotesRequest]) (*connect.Response[v1alpha1.ListMeasureNotesResponse], error)
+	// GetViolation 讀一筆認定（只讀）。
+	GetViolation(context.Context, *connect.Request[v1alpha1.GetViolationRequest]) (*connect.Response[v1alpha1.GetViolationResponse], error)
+	// ListViolations 列出認定，新到舊。認定只由 CreateMeasure 建立。
+	ListViolations(context.Context, *connect.Request[v1alpha1.ListViolationsRequest]) (*connect.Response[v1alpha1.ListViolationsResponse], error)
 }
 
 // NewModerationAdminServiceHandler builds an HTTP handler from the service implementation. It
@@ -188,6 +723,153 @@ func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ..
 		connect.WithSchema(moderationAdminServiceMethods.ByName("ReverseHide")),
 		connect.WithHandlerOptions(opts...),
 	)
+	moderationAdminServiceCreateAuthorityOrderHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceCreateAuthorityOrderProcedure,
+		svc.CreateAuthorityOrder,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("CreateAuthorityOrder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceListAuthorityOrdersHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceListAuthorityOrdersProcedure,
+		svc.ListAuthorityOrders,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ListAuthorityOrders")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceGetAuthorityOrderHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceGetAuthorityOrderProcedure,
+		svc.GetAuthorityOrder,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("GetAuthorityOrder")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceCompleteAuthorityOrderHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceCompleteAuthorityOrderProcedure,
+		svc.CompleteAuthorityOrder,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("CompleteAuthorityOrder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceExtendAuthorityOrderHoldHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceExtendAuthorityOrderHoldProcedure,
+		svc.ExtendAuthorityOrderHold,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ExtendAuthorityOrderHold")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceRecordAuthorityTargetNoticeHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceRecordAuthorityTargetNoticeProcedure,
+		svc.RecordAuthorityTargetNotice,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("RecordAuthorityTargetNotice")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceRevokeAuthorityOrderHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceRevokeAuthorityOrderProcedure,
+		svc.RevokeAuthorityOrder,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("RevokeAuthorityOrder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceCreateMeasureHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceCreateMeasureProcedure,
+		svc.CreateMeasure,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("CreateMeasure")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceGetMeasureHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceGetMeasureProcedure,
+		svc.GetMeasure,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("GetMeasure")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceGetMatchReviewHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceGetMatchReviewProcedure,
+		svc.GetMatchReview,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("GetMatchReview")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceResolveMatchReviewHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceResolveMatchReviewProcedure,
+		svc.ResolveMatchReview,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ResolveMatchReview")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceListMeasuresHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceListMeasuresProcedure,
+		svc.ListMeasures,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ListMeasures")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceUpdateMeasureHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceUpdateMeasureProcedure,
+		svc.UpdateMeasure,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("UpdateMeasure")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceEndMeasureHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceEndMeasureProcedure,
+		svc.EndMeasure,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("EndMeasure")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceRevokeMeasureHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceRevokeMeasureProcedure,
+		svc.RevokeMeasure,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("RevokeMeasure")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceScheduleMeasureReviewHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceScheduleMeasureReviewProcedure,
+		svc.ScheduleMeasureReview,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ScheduleMeasureReview")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceMarkLinkedAccountReviewedHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceMarkLinkedAccountReviewedProcedure,
+		svc.MarkLinkedAccountReviewed,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("MarkLinkedAccountReviewed")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceDecideAppealHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceDecideAppealProcedure,
+		svc.DecideAppeal,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("DecideAppeal")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceDecideRemediationHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceDecideRemediationProcedure,
+		svc.DecideRemediation,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("DecideRemediation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceCreateMeasureNoteHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceCreateMeasureNoteProcedure,
+		svc.CreateMeasureNote,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("CreateMeasureNote")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceListMeasureNotesHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceListMeasureNotesProcedure,
+		svc.ListMeasureNotes,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ListMeasureNotes")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceGetViolationHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceGetViolationProcedure,
+		svc.GetViolation,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("GetViolation")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceListViolationsHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceListViolationsProcedure,
+		svc.ListViolations,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ListViolations")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ModerationAdminServiceListCasesProcedure:
@@ -198,6 +880,52 @@ func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ..
 			moderationAdminServiceDecideCaseHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceReverseHideProcedure:
 			moderationAdminServiceReverseHideHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceCreateAuthorityOrderProcedure:
+			moderationAdminServiceCreateAuthorityOrderHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceListAuthorityOrdersProcedure:
+			moderationAdminServiceListAuthorityOrdersHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceGetAuthorityOrderProcedure:
+			moderationAdminServiceGetAuthorityOrderHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceCompleteAuthorityOrderProcedure:
+			moderationAdminServiceCompleteAuthorityOrderHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceExtendAuthorityOrderHoldProcedure:
+			moderationAdminServiceExtendAuthorityOrderHoldHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceRecordAuthorityTargetNoticeProcedure:
+			moderationAdminServiceRecordAuthorityTargetNoticeHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceRevokeAuthorityOrderProcedure:
+			moderationAdminServiceRevokeAuthorityOrderHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceCreateMeasureProcedure:
+			moderationAdminServiceCreateMeasureHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceGetMeasureProcedure:
+			moderationAdminServiceGetMeasureHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceGetMatchReviewProcedure:
+			moderationAdminServiceGetMatchReviewHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceResolveMatchReviewProcedure:
+			moderationAdminServiceResolveMatchReviewHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceListMeasuresProcedure:
+			moderationAdminServiceListMeasuresHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceUpdateMeasureProcedure:
+			moderationAdminServiceUpdateMeasureHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceEndMeasureProcedure:
+			moderationAdminServiceEndMeasureHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceRevokeMeasureProcedure:
+			moderationAdminServiceRevokeMeasureHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceScheduleMeasureReviewProcedure:
+			moderationAdminServiceScheduleMeasureReviewHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceMarkLinkedAccountReviewedProcedure:
+			moderationAdminServiceMarkLinkedAccountReviewedHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceDecideAppealProcedure:
+			moderationAdminServiceDecideAppealHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceDecideRemediationProcedure:
+			moderationAdminServiceDecideRemediationHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceCreateMeasureNoteProcedure:
+			moderationAdminServiceCreateMeasureNoteHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceListMeasureNotesProcedure:
+			moderationAdminServiceListMeasureNotesHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceGetViolationProcedure:
+			moderationAdminServiceGetViolationHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceListViolationsProcedure:
+			moderationAdminServiceListViolationsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -221,4 +949,96 @@ func (UnimplementedModerationAdminServiceHandler) DecideCase(context.Context, *c
 
 func (UnimplementedModerationAdminServiceHandler) ReverseHide(context.Context, *connect.Request[v1alpha1.ReverseHideRequest]) (*connect.Response[v1alpha1.ReverseHideResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ReverseHide is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) CreateAuthorityOrder(context.Context, *connect.Request[v1alpha1.CreateAuthorityOrderRequest]) (*connect.Response[v1alpha1.CreateAuthorityOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.CreateAuthorityOrder is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ListAuthorityOrders(context.Context, *connect.Request[v1alpha1.ListAuthorityOrdersRequest]) (*connect.Response[v1alpha1.ListAuthorityOrdersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListAuthorityOrders is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) GetAuthorityOrder(context.Context, *connect.Request[v1alpha1.GetAuthorityOrderRequest]) (*connect.Response[v1alpha1.GetAuthorityOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetAuthorityOrder is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) CompleteAuthorityOrder(context.Context, *connect.Request[v1alpha1.CompleteAuthorityOrderRequest]) (*connect.Response[v1alpha1.CompleteAuthorityOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.CompleteAuthorityOrder is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ExtendAuthorityOrderHold(context.Context, *connect.Request[v1alpha1.ExtendAuthorityOrderHoldRequest]) (*connect.Response[v1alpha1.ExtendAuthorityOrderHoldResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ExtendAuthorityOrderHold is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) RecordAuthorityTargetNotice(context.Context, *connect.Request[v1alpha1.RecordAuthorityTargetNoticeRequest]) (*connect.Response[v1alpha1.RecordAuthorityTargetNoticeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.RecordAuthorityTargetNotice is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) RevokeAuthorityOrder(context.Context, *connect.Request[v1alpha1.RevokeAuthorityOrderRequest]) (*connect.Response[v1alpha1.RevokeAuthorityOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.RevokeAuthorityOrder is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) CreateMeasure(context.Context, *connect.Request[v1alpha1.CreateMeasureRequest]) (*connect.Response[v1alpha1.CreateMeasureResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.CreateMeasure is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) GetMeasure(context.Context, *connect.Request[v1alpha1.GetMeasureRequest]) (*connect.Response[v1alpha1.GetMeasureResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetMeasure is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) GetMatchReview(context.Context, *connect.Request[v1alpha1.GetMatchReviewRequest]) (*connect.Response[v1alpha1.GetMatchReviewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetMatchReview is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ResolveMatchReview(context.Context, *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ResolveMatchReview is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ListMeasures(context.Context, *connect.Request[v1alpha1.ListMeasuresRequest]) (*connect.Response[v1alpha1.ListMeasuresResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListMeasures is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) UpdateMeasure(context.Context, *connect.Request[v1alpha1.UpdateMeasureRequest]) (*connect.Response[v1alpha1.UpdateMeasureResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.UpdateMeasure is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) EndMeasure(context.Context, *connect.Request[v1alpha1.EndMeasureRequest]) (*connect.Response[v1alpha1.EndMeasureResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.EndMeasure is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) RevokeMeasure(context.Context, *connect.Request[v1alpha1.RevokeMeasureRequest]) (*connect.Response[v1alpha1.RevokeMeasureResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.RevokeMeasure is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ScheduleMeasureReview(context.Context, *connect.Request[v1alpha1.ScheduleMeasureReviewRequest]) (*connect.Response[v1alpha1.ScheduleMeasureReviewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ScheduleMeasureReview is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) MarkLinkedAccountReviewed(context.Context, *connect.Request[v1alpha1.MarkLinkedAccountReviewedRequest]) (*connect.Response[v1alpha1.MarkLinkedAccountReviewedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.MarkLinkedAccountReviewed is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) DecideAppeal(context.Context, *connect.Request[v1alpha1.DecideAppealRequest]) (*connect.Response[v1alpha1.DecideAppealResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.DecideAppeal is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) DecideRemediation(context.Context, *connect.Request[v1alpha1.DecideRemediationRequest]) (*connect.Response[v1alpha1.DecideRemediationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.DecideRemediation is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) CreateMeasureNote(context.Context, *connect.Request[v1alpha1.CreateMeasureNoteRequest]) (*connect.Response[v1alpha1.CreateMeasureNoteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.CreateMeasureNote is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ListMeasureNotes(context.Context, *connect.Request[v1alpha1.ListMeasureNotesRequest]) (*connect.Response[v1alpha1.ListMeasureNotesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListMeasureNotes is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) GetViolation(context.Context, *connect.Request[v1alpha1.GetViolationRequest]) (*connect.Response[v1alpha1.GetViolationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetViolation is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ListViolations(context.Context, *connect.Request[v1alpha1.ListViolationsRequest]) (*connect.Response[v1alpha1.ListViolationsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListViolations is not implemented"))
 }

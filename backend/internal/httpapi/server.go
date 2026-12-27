@@ -241,7 +241,7 @@ func NewHandler(deps Deps) (http.Handler, error) {
 		return nil, fmt.Errorf("httpapi：BizCalendarAdminService 需要 BizCalendar")
 	}
 	if deps.Social == nil {
-		return nil, fmt.Errorf("httpapi：SellerGovernanceAdminService 需要 Social")
+		return nil, fmt.Errorf("httpapi：ModerationAdminService 需要 Social")
 	}
 	if deps.Buyer == nil {
 		return nil, fmt.Errorf("httpapi：BuyerAppService 與 IdentityAppService.GetSession 需要 Buyer")
@@ -537,9 +537,6 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(notificationv1alpha1connect.NewNotificationAppServiceHandler(notificationApp, opts...))
-	add(adminmoderationconnect.NewModerationAdminServiceHandler(httpmoderation.NewAdmin(deps.Moderation, httpmoderation.EvidenceOwners{
-		Social: deps.Social, Buyer: deps.Buyer, Review: deps.Review, IM: deps.IM,
-	}), opts...))
 	add(admindelegationconnect.NewDelegationAdminServiceHandler(httpdelegation.NewAdmin(deps.Delegation, deps.DB, deps.Idempotency), opts...))
 	add(delegationv1alpha1connect.NewDelegationAppServiceHandler(httpdelegation.NewApp(deps.Delegation, deps.Seller), opts...))
 	add(adminnotificationconnect.NewNotificationAdminServiceHandler(httpnotification.NewAdmin(deps.Notification), opts...))
@@ -625,7 +622,17 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	add(adminsellerconnect.NewSellerAdminServiceHandler(httpseller.NewAdmin(sellerAdminModule{deps.Seller, deps.Moderation}, deps.Shipping, deps.Images, deps.Payment, contentSource, deps.Logger), opts...))
 	add(sellerconnect.NewSellerPublicServiceHandler(sellerPublic, opts...))
 	add(sellerconnect.NewSellerAppServiceHandler(sellerApp, append(slices.Clone(opts), connect.WithInterceptors(sellerDelegated, acting))...))
-	governance, err := httpseller.NewGovernance(httpseller.GovernanceDeps{Module: deps.Moderation, Images: deps.Images, ContentOwners: deps.Social, Links: contentSource})
+	moderationAdmin, err := httpmoderation.NewAdmin(httpmoderation.AdminDeps{
+		Module:        deps.Moderation,
+		Evidence:      httpmoderation.EvidenceOwners{Social: deps.Social, Buyer: deps.Buyer, Review: deps.Review, IM: deps.IM},
+		ContentOwners: deps.Social,
+		Links:         contentSource,
+	})
+	if err != nil {
+		return nil, err
+	}
+	add(adminmoderationconnect.NewModerationAdminServiceHandler(moderationAdmin, opts...))
+	governance, err := httpseller.NewGovernance(httpseller.GovernanceDeps{Module: deps.Moderation})
 	if err != nil {
 		return nil, err
 	}

@@ -3,7 +3,7 @@ syntax = "proto3";
 // social 模組給後台的 API：貼文列表（含內容下架狀態與進行中的檢舉數）。前台的 API 在 hawkr.social.v1alpha1。
 //
 // 貼文是店家的內容，平台沒有「隱藏」貼文的入口：平台下架走 seller 的內容下架措施（決定 A7-D5′），
-// 要解除下架就用這裡給的措施 ID 呼叫 hawkr.admin.seller.v1alpha1 的措施撤銷，不在這個 service。
+// 要解除下架就用這裡給的措施 ID 呼叫 hawkr.admin.moderation.v1alpha1 的措施撤銷，不在這個 service。
 // ID 是不透明的字串（貼文與措施是 UUID，店家是過渡期的十進位整數字串），client 不解析、不轉數字
 // （ADR 2026-09-25-row-identity-by-data-kind D5）。
 package hawkr.admin.social.v1alpha1;

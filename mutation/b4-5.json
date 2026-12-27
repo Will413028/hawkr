@@ -373,8 +373,8 @@
       "id": "seller-contentmatch-system-actor-is-output-as-system",
       "stack": "go",
       "file": "backend/internal/httpapi/seller/governance_measures.go",
-      "old": "return &adminpb.MeasureActor{Actor: &adminpb.MeasureActor_SystemCause{SystemCause: rpc.EnumToProto[adminpb.MeasureSystemCause](*actor.SystemCause)}}",
-      "new": "return &adminpb.MeasureActor{Actor: &adminpb.MeasureActor_AdminId{AdminId: \"\"}}",
+      "old": "return &modpb.MeasureActor{Actor: &modpb.MeasureActor_SystemCause{SystemCause: rpc.EnumToProto[modpb.MeasureSystemCause](*actor.SystemCause)}}",
+      "new": "return &modpb.MeasureActor{Actor: &modpb.MeasureActor_AdminId{AdminId: \"\"}}",
       "test": "internal/httpapi/seller ^TestAdminMeasureOutputsContentMatchSystemActors$",
       "why": "讀取系統建立的措施必須輸出 systemCause oneof，不能輸出管理員作者或空作者。"
     },

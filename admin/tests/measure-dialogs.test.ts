@@ -6,13 +6,12 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport } from "@connectrpc/connect";
 import {
 	GovernanceNoteSchema,
-	SellerGovernanceAdminService,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
-import {
 	MeasureSchema,
 	MeasureActionUnavailableReason as Reason,
 	ViolationSchema,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+
 import { MeasureBasis } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { QueryClient } from "@tanstack/react-query";
 import { JSDOM } from "jsdom";
@@ -171,7 +170,7 @@ const notes: ReturnType<typeof create<typeof GovernanceNoteSchema>>[] = [];
 const created: string[] = [];
 function transportWith(init: { notes?: typeof notes } = {}) {
 	return createRouterTransport(({ service }) => {
-		service(SellerGovernanceAdminService, {
+		service(ModerationAdminService, {
 			listMeasureNotes: (() => ({ notes: init.notes ?? [] })) as never,
 			createMeasureNote: ((req: { note?: { body?: string } }) => {
 				created.push(req.note?.body ?? "");

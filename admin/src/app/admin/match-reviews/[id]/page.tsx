@@ -6,8 +6,8 @@ import {
 	useMutation,
 	useQuery,
 } from "@connectrpc/connect-query";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { ReviewQueueAdminService } from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb";
-import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
 import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { sellerContentKind } from "@hawkr/ui-text/keys";
@@ -41,25 +41,25 @@ export default function MatchReviewDetailPage() {
 	const [dialog, setDialog] = useState<"release" | "confirm" | null>(null);
 	const { showToast } = useToast();
 
-	const detail = useQuery(SellerGovernanceAdminService.method.getMatchReview, {
+	const detail = useQuery(ModerationAdminService.method.getMatchReview, {
 		id: params.id,
 	});
 	const review = detail.data?.review;
 	const resolve = useMutation(
-		SellerGovernanceAdminService.method.resolveMatchReview,
+		ModerationAdminService.method.resolveMatchReview,
 		{
 			onSuccess: () => {
 				const keys = [
 					createConnectQueryKey({
-						schema: SellerGovernanceAdminService.method.getMatchReview,
+						schema: ModerationAdminService.method.getMatchReview,
 						cardinality: undefined,
 					}),
 					createConnectQueryKey({
-						schema: SellerGovernanceAdminService.method.getMeasure,
+						schema: ModerationAdminService.method.getMeasure,
 						cardinality: undefined,
 					}),
 					createConnectQueryKey({
-						schema: SellerGovernanceAdminService.method.listMeasures,
+						schema: ModerationAdminService.method.listMeasures,
 						cardinality: undefined,
 					}),
 					createConnectQueryKey({

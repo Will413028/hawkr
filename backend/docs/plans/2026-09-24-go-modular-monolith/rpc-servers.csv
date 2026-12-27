@@ -606,13 +606,13 @@ SellerService,AdminGenerateFDAReport,seller-service,api: SellerGovernanceAdminSe
 SellerService,AdminMarkFDAReported,seller-service,api: SellerGovernanceAdminService（案件、措施與通報；ADR 2026-10-02-seller-governance-in-monolith）
 SellerService,AdminNotifySeller,seller-service,api: SellerGovernanceAdminService（案件、措施與通報；ADR 2026-10-02-seller-governance-in-monolith）
 SellerService,AdminCreateViolation,seller-service,api: SellerGovernanceAdminService.DecideCase
-SellerService,AdminGetViolation,seller-service,api: SellerGovernanceAdminService.GetViolation
+SellerService,AdminGetViolation,seller-service,api: ModerationAdminService.GetViolation
 SellerService,AdminUpdateViolation,seller-service,api: SellerGovernanceAdminService.ChangeCaseSeverity
-SellerService,AdminRevokeViolation,seller-service,api: SellerGovernanceAdminService.RevokeMeasure
-SellerService,AdminDecideAppeal,seller-service,api: SellerGovernanceAdminService.DecideAppeal
-SellerService,SuspendSellerForAdmin,seller-service,api: SellerGovernanceAdminService.CreateMeasure（停權是措施）
-SellerService,LiftSellerSuspensionForAdmin,seller-service,api: SellerGovernanceAdminService.RevokeMeasure
-SellerService,ListSellerSuspensionsForAdmin,seller-service,api: SellerGovernanceAdminService.ListMeasures
+SellerService,AdminRevokeViolation,seller-service,api: ModerationAdminService.RevokeMeasure
+SellerService,AdminDecideAppeal,seller-service,api: ModerationAdminService.DecideAppeal
+SellerService,SuspendSellerForAdmin,seller-service,api: ModerationAdminService.CreateMeasure（停權是措施）
+SellerService,LiftSellerSuspensionForAdmin,seller-service,api: ModerationAdminService.RevokeMeasure
+SellerService,ListSellerSuspensionsForAdmin,seller-service,api: ModerationAdminService.ListMeasures
 SellerService,GetActiveSellerSuspensionForAdmin,seller-service,api: SellerAdminService.GetStore（生效中的措施在店家資料）
 SellerService,AssignSellerMembershipPlan,seller-service,removed: 賣家會員分級方案不搬（A3 決定 7）
 SellerService,GetSellerMembershipPlan,seller-service,removed: 賣家會員分級方案不搬（A3 決定 7）

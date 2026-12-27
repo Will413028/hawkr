@@ -7,10 +7,11 @@ import (
 	"testing"
 	"uuid"
 
+	adminmoderationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
+
 	"connectrpc.com/connect"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
-	adminsellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
+	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
@@ -73,10 +74,10 @@ VALUES ($1, $1, 'POST', $2, $3, 'STORE', $3, now(), '{}', sha256('{}'), now())`,
 		t.Fatal("assessment did not create a review")
 	}
 	reviewID := assessed.Review.ID.String()
-	for name, client := range map[string]adminsellerconnect.SellerGovernanceAdminServiceClient{
+	for name, client := range map[string]adminmoderationconnect.ModerationAdminServiceClient{
 		"customer": f.governanceCustomer, "anonymous": f.governanceAnon,
 	} {
-		_, err := client.GetMatchReview(ctx, connect.NewRequest(&adminpb.GetMatchReviewRequest{Id: reviewID}))
+		_, err := client.GetMatchReview(ctx, connect.NewRequest(&modpb.GetMatchReviewRequest{Id: reviewID}))
 		if err == nil {
 			t.Fatalf("%s could read a match review", name)
 		}
@@ -88,18 +89,18 @@ VALUES ($1, $1, 'POST', $2, $3, 'STORE', $3, now(), '{}', sha256('{}'), now())`,
 			t.Fatalf("%s get code=%s, want %s: %v", name, connect.CodeOf(err), want, err)
 		}
 	}
-	got, err := f.governance.GetMatchReview(ctx, connect.NewRequest(&adminpb.GetMatchReviewRequest{Id: reviewID}))
+	got, err := f.governance.GetMatchReview(ctx, connect.NewRequest(&modpb.GetMatchReviewRequest{Id: reviewID}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Msg.GetReview().GetId() != reviewID || got.Msg.GetReview().GetStatus() != adminpb.MatchReviewStatus_MATCH_REVIEW_STATUS_OPEN ||
+	if got.Msg.GetReview().GetId() != reviewID || got.Msg.GetReview().GetStatus() != modpb.MatchReviewStatus_MATCH_REVIEW_STATUS_OPEN ||
 		got.Msg.GetReview().GetStoreId() != sid(target.StoreID) || got.Msg.GetReview().GetSourceMeasureId() != rootID.String() ||
 		got.Msg.GetReview().GetEntryMeasureId() != rootID.String() || got.Msg.GetReview().GetContentId() != targetContent.post.String() || !got.Msg.GetReview().GetCanResolve() {
 		t.Fatalf("GetMatchReview = %+v", got.Msg.GetReview())
 	}
-	resolve := func(etag string) (*connect.Response[adminpb.ResolveMatchReviewResponse], error) {
-		return f.governance.ResolveMatchReview(ctx, connect.NewRequest(&adminpb.ResolveMatchReviewRequest{
-			Id: reviewID, Etag: etag, Decision: adminpb.MatchReviewDecision_MATCH_REVIEW_DECISION_CONFIRM,
+	resolve := func(etag string) (*connect.Response[modpb.ResolveMatchReviewResponse], error) {
+		return f.governance.ResolveMatchReview(ctx, connect.NewRequest(&modpb.ResolveMatchReviewRequest{
+			Id: reviewID, Etag: etag, Decision: modpb.MatchReviewDecision_MATCH_REVIEW_DECISION_CONFIRM,
 			Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_UNSPECIFIED,
 		}))
 	}
@@ -116,7 +117,7 @@ VALUES ($1, $1, 'POST', $2, $3, 'STORE', $3, now(), '{}', sha256('{}'), now())`,
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resolved.Msg.GetReview().GetStatus() != adminpb.MatchReviewStatus_MATCH_REVIEW_STATUS_CONFIRMED || resolved.Msg.GetMeasure() == nil {
+	if resolved.Msg.GetReview().GetStatus() != modpb.MatchReviewStatus_MATCH_REVIEW_STATUS_CONFIRMED || resolved.Msg.GetMeasure() == nil {
 		t.Fatalf("resolved response = %+v", resolved.Msg)
 	}
 	if n := f.count(t, "SELECT count(*) FROM adminaudit.records WHERE target_type = 'match_review' AND target_id = $1", reviewID); n != 1 {

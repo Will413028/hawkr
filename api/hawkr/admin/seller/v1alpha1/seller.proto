@@ -1,7 +1,7 @@
 syntax = "proto3";
 
 // seller 模組給後台的 API：店家的清單與統計、身分認證（KYC）的審核。停權是措施
-// （警告與停權），建立、結束與撤銷在 hawkr.admin.seller.v1alpha1 的 SellerGovernanceAdminService。
+// （警告與停權），建立、結束與撤銷在 hawkr.admin.moderation.v1alpha1 的 ModerationAdminService。
 // 前台的 API 在 hawkr.seller.v1alpha1。
 // 後台刪整個帳號在 hawkr.admin.identity.v1alpha1 的 DeleteAccount。
 //
@@ -12,7 +12,7 @@ syntax = "proto3";
 package hawkr.admin.seller.v1alpha1;
 
 import "hawkr/admin/common/v1alpha1/contact_reveal.proto";
-import "hawkr/admin/seller/v1alpha1/measure.proto";
+import "hawkr/admin/moderation/v1alpha1/measure.proto";
 import "hawkr/common/v1alpha1/deadline.proto";
 import "hawkr/common/v1alpha1/image.proto";
 import "hawkr/common/v1alpha1/limits.proto";
@@ -281,8 +281,8 @@ message GetStoreResponse {
   KYCSummary kyc = 2;
   // 帳號此刻所有生效中的措施（停權與生效中的終止合作，終止的 state 是 ACTIVE；預定生效的預告終止 state 是 SCHEDULED，不在內，用 ListMeasures 讀），
   // 與 store 來自同一次讀取。措施以帳號為範圍，記在舊 stint、新 stint 繼承的也在內。結束或撤銷用 Measure 的 id 與 etag 呼叫
-  // SellerGovernanceAdminService。沒有生效中的措施時是空清單。
-  repeated Measure active_measures = 3;
+  // ModerationAdminService。沒有生效中的措施時是空清單。
+  repeated hawkr.admin.moderation.v1alpha1.Measure active_measures = 3;
   // 此刻能不能對這個店家所屬的帳號建立終止合作（CreateMeasure 的 termination）。由伺服器推導，與 CreateMeasure 的前置條件是同一份規則：
   // 店家開著時所有事由都可以；店家已經關閉時，只剩帳號最近的一個店家可以建立第 21.3 條的事由（效果只剩禁止入駐），預告終止不行；
   // 已關閉而且帳號有較新店家時都不行。等於 available_terminations 不為空。client 只呈現，不從 store.status 推導。
@@ -290,7 +290,7 @@ message GetStoreResponse {
   // 此刻可以建立的終止合作（依 TerminationGround 的數字順序），每個事由一筆，帶生效時機與給員工的說明句；生效時間與句子由伺服器產生，client 不推算。
   // 關聯帳號（LINKED_ACCOUNT）不在內：它要指定來源措施，能不能建立看 LinkedAccount.can_create_linked_termination。每個選項的 violation_requirement 說明建立時依據（termination.violation）的需求，
   // 條件（例如引用的認定須存在多久）寫在它的 explanation；那是輸入的條件，不是帳號的狀態，不符回 invalid_argument 指到 termination.violation.cited_finding_ids。
-  repeated TerminationOption available_terminations = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated hawkr.admin.moderation.v1alpha1.TerminationOption available_terminations = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 此刻能不能對這個店家建立警告、停權與風險措施（CreateMeasure）。與 CreateMeasure 的前置條件同一份規則：店家還沒關閉。
   // 等於 create_measure_unavailabilities 是空的。client 只呈現，不從 store.status 推導。
   bool can_create_measure = 6 [(google.api.field_behavior) = OUTPUT_ONLY];

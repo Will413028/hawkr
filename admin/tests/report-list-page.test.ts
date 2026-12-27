@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import {
 	CaseCloseReason,
 	CaseDecision,
@@ -37,6 +38,7 @@ function transportWith(handlers: {
 }) {
 	return createRouterTransport(({ service }) => {
 		service(SellerGovernanceAdminService, handlers as never);
+		service(ModerationAdminService, handlers as never);
 	});
 }
 

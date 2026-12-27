@@ -23,13 +23,9 @@ func CapabilityStatusOf(t *testing.T, caps []*pb.CapabilityStatus, c pb.SellerCa
 	return nil
 }
 
-func NewTestGovernance(t *testing.T, m GovernanceModule, override ...func(*GovernanceDeps)) *Governance {
+func NewTestGovernance(t *testing.T, m GovernanceModule) *Governance {
 	t.Helper()
-	d := GovernanceDeps{Module: m, ContentOwners: ownsEverything{storeID: 12}, Links: fakeLinks{}}
-	for _, o := range override {
-		o(&d)
-	}
-	g, err := NewGovernance(d)
+	g, err := NewGovernance(GovernanceDeps{Module: m})
 	if err != nil {
 		t.Fatal(err)
 	}

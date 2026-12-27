@@ -13,7 +13,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
-	adminsellerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
+	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -52,12 +52,12 @@ func (f *adminFixture) seedContent(t *testing.T, storeID int64) seededContent {
 	return c
 }
 
-func (f *adminFixture) takedownRequest(storeID int64, refs ...*pb.ContentRef) *adminsellerpb.CreateMeasureRequest {
-	return &adminsellerpb.CreateMeasureRequest{
+func (f *adminFixture) takedownRequest(storeID int64, refs ...*pb.ContentRef) *modpb.CreateMeasureRequest {
+	return &modpb.CreateMeasureRequest{
 		RequestId: uuid.New().String(), StoreId: sid(storeID), Statement: "內容違規", Note: "內部紀錄",
-		Measure: &adminsellerpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminsellerpb.ContentTakedownInput{
+		Measure: &modpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &modpb.ContentTakedownInput{
 			Contents: refs,
-			Violation: &adminsellerpb.ViolationBasis{Finding: &adminsellerpb.NewFinding{
+			Violation: &modpb.ViolationBasis{Finding: &modpb.NewFinding{
 				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
 		}},
 	}

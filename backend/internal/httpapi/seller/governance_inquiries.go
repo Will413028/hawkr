@@ -75,7 +75,7 @@ func (h *Governance) CreateCaseInquiry(ctx context.Context, req *connect.Request
 	}
 	result, err := h.m.CreateCaseInquiry(ctx, moderation.CreateCaseInquiryInput{
 		CaseID: caseID, AdminID: adminID, Kind: rpc.EnumFromProto[moderation.InquiryKind](msg.GetKind()), Message: msg.GetMessage(),
-		DueAt: optionalTime(msg.GetDueTime()), RequestID: reqID,
+		DueAt: OptionalTime(msg.GetDueTime()), RequestID: reqID,
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, createInquiryPaths)
@@ -119,7 +119,7 @@ func (h *Governance) RecordCaseInquiryReply(ctx context.Context, req *connect.Re
 		return nil, err
 	}
 	var received time.Time
-	if t := optionalTime(msg.GetReceiveTime()); t != nil {
+	if t := OptionalTime(msg.GetReceiveTime()); t != nil {
 		received = *t
 	}
 	result, err := h.m.RecordCaseInquiryReply(ctx, moderation.RecordCaseInquiryReplyInput{

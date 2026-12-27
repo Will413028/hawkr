@@ -57,10 +57,10 @@
     {
       "id": "takedown-unavailable-image-mapping-returns-false",
       "stack": "go",
-      "file": "backend/internal/httpapi/seller/governance_measures.go",
+      "file": "backend/internal/httpapi/moderation/admin_measures.go",
       "old": "if c.ID == id && slices.Contains(kinds, c.Kind) {",
       "new": "if false && c.ID == id && slices.Contains(kinds, c.Kind) {",
-      "test": "internal/httpapi/seller ^TestCreateProductTakedownMapsUnavailableEvidenceImageToTheOffendingItem$",
+      "test": "internal/httpapi/moderation ^TestCreateProductTakedownMapsUnavailableEvidenceImageToTheOffendingItem$",
       "why": "略過圖片不可用型別錯誤的欄位映射後，專屬 handler 測試應失敗。"
     },
     {

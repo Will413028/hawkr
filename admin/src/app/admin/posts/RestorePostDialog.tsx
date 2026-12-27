@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@connectrpc/connect-query";
-import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { Button, Dialog } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
@@ -19,13 +19,13 @@ export default function RestorePostDialog({
 	onClose,
 	onRestored,
 }: Props) {
-	const G = SellerGovernanceAdminService.method;
+	const M = ModerationAdminService.method;
 	const read = useQuery(
-		G.getMeasure,
+		M.getMeasure,
 		{ id: measureId },
 		{ staleTime: 0, refetchOnMount: "always" },
 	);
-	const revoke = useMutation(G.revokeMeasure);
+	const revoke = useMutation(M.revokeMeasure);
 	const measure = read.data?.measure;
 
 	if (!measure) {

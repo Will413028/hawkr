@@ -1,8 +1,9 @@
 "use client";
 
 import { useMutation } from "@connectrpc/connect-query";
-import { AuthorityOrderKind } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/authority_order_pb";
-import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+import { AuthorityOrderKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
@@ -41,7 +42,7 @@ export default function NewAuthorityOrderPage() {
 	const requestIdRef = useRef<RequestIdSlot | null>(null);
 	const invalidate = useInvalidateGovernance();
 	const create = useMutation(
-		SellerGovernanceAdminService.method.createAuthorityOrder,
+		ModerationAdminService.method.createAuthorityOrder,
 		{ onSuccess: invalidate },
 	);
 	const [form, setForm] = useState<AuthorityOrderForm>(() => ({

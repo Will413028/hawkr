@@ -11,11 +11,12 @@ import (
 	"sync"
 	"uuid"
 
+	adminmoderationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
+
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
-	adminsellerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
-	adminsellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
+	adminmoderationpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	buyerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
 	buyerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
@@ -45,7 +46,7 @@ type connectClients struct {
 	app        socialv1alpha1connect.SocialAppServiceClient
 	buyer      buyerconnect.BuyerAppServiceClient
 	seller     sellerconnect.SellerAppServiceClient
-	governance adminsellerconnect.SellerGovernanceAdminServiceClient
+	governance adminmoderationconnect.ModerationAdminServiceClient
 }
 
 var _ Driver = (*connectDriver)(nil)
@@ -71,7 +72,7 @@ func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller
 			app:        socialv1alpha1connect.NewSocialAppServiceClient(httpClient, base, auth),
 			buyer:      buyerconnect.NewBuyerAppServiceClient(httpClient, base, auth),
 			seller:     sellerconnect.NewSellerAppServiceClient(httpClient, base, auth),
-			governance: adminsellerconnect.NewSellerGovernanceAdminServiceClient(httpClient, base, auth),
+			governance: adminmoderationconnect.NewModerationAdminServiceClient(httpClient, base, auth),
 		}
 	}
 	return d
@@ -89,8 +90,8 @@ func (d *connectDriver) ModeratePost(ctx context.Context, c ch.Caller, postID st
 			return fmt.Errorf("driver 沒有記錄貼文 %s 的下架措施", postID)
 		}
 		etag, _ := d.lookup(d.measureEtag, measureID)
-		_, err := g.RevokeMeasure(ctx, connect.NewRequest(&adminsellerpb.RevokeMeasureRequest{
-			Id: measureID, Reason: adminsellerpb.AdminRevokeReason_ADMIN_REVOKE_REASON_ADMIN_CORRECTION, Etag: etag,
+		_, err := g.RevokeMeasure(ctx, connect.NewRequest(&adminmoderationpb.RevokeMeasureRequest{
+			Id: measureID, Reason: adminmoderationpb.AdminRevokeReason_ADMIN_REVOKE_REASON_ADMIN_CORRECTION, Etag: etag,
 		}))
 		if err == nil {
 			d.forget(d.measureOf, postID)
@@ -101,11 +102,11 @@ func (d *connectDriver) ModeratePost(ctx context.Context, c ch.Caller, postID st
 	if !ok {
 		return fmt.Errorf("driver 沒有記錄貼文 %s 的店家", postID)
 	}
-	res, err := g.CreateMeasure(ctx, connect.NewRequest(&adminsellerpb.CreateMeasureRequest{
+	res, err := g.CreateMeasure(ctx, connect.NewRequest(&adminmoderationpb.CreateMeasureRequest{
 		RequestId: uuid.NewV4().String(), StoreId: storeID, Statement: reason, Note: reason,
-		Measure: &adminsellerpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminsellerpb.ContentTakedownInput{
+		Measure: &adminmoderationpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminmoderationpb.ContentTakedownInput{
 			Contents: []*sellerpb.ContentRef{{Kind: sellerpb.ContentKind_CONTENT_KIND_POST, Id: postID}},
-			Violation: &adminsellerpb.ViolationBasis{Finding: &adminsellerpb.NewFinding{
+			Violation: &adminmoderationpb.ViolationBasis{Finding: &adminmoderationpb.NewFinding{
 				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: sellerpb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
 			}},
 		}},

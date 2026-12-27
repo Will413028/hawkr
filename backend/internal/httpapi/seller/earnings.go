@@ -176,7 +176,7 @@ func (h *App) ListMyPayoutTransfers(ctx context.Context, req *connect.Request[pb
 			Amount: amount, TransferTime: timestamppb.New(t.At),
 		}
 		if t.SentOn != nil {
-			transfer.SentDate = protoDate(*t.SentOn)
+			transfer.SentDate = ProtoDate(*t.SentOn)
 		}
 		out.Transfers = append(out.Transfers, transfer)
 	}

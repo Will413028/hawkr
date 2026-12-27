@@ -5,7 +5,7 @@ import {
 	useMutation,
 	useQuery,
 } from "@connectrpc/connect-query";
-import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { useQueryClient } from "@tanstack/react-query";
 import NotesSection from "../../governance/NotesSection";
 import { buildCreateNote } from "../measure-actions";
@@ -13,7 +13,7 @@ import { buildCreateNote } from "../measure-actions";
 const NOTES_PAGE_SIZE = 100;
 
 function useMeasureNotes(measureId: string, pageToken: string) {
-	return useQuery(SellerGovernanceAdminService.method.listMeasureNotes, {
+	return useQuery(ModerationAdminService.method.listMeasureNotes, {
 		measureId,
 		pageSize: NOTES_PAGE_SIZE,
 		pageToken,
@@ -23,12 +23,12 @@ function useMeasureNotes(measureId: string, pageToken: string) {
 function useCreateMeasureNote(measureId: string) {
 	const queryClient = useQueryClient();
 	const mutation = useMutation(
-		SellerGovernanceAdminService.method.createMeasureNote,
+		ModerationAdminService.method.createMeasureNote,
 		{
 			onSuccess: () =>
 				queryClient.invalidateQueries({
 					queryKey: createConnectQueryKey({
-						schema: SellerGovernanceAdminService.method.listMeasureNotes,
+						schema: ModerationAdminService.method.listMeasureNotes,
 						cardinality: undefined,
 					}),
 				}),

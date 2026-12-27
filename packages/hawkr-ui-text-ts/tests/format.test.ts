@@ -203,7 +203,9 @@ describe("manifest", () => {
 			serverOwned: false,
 		});
 		expect(
-			byName.get("hawkr.admin.seller.v1alpha1.MeasureActionUnavailableReason"),
+			byName.get(
+				"hawkr.admin.moderation.v1alpha1.MeasureActionUnavailableReason",
+			),
 		).toMatchObject({
 			serverOwned: true,
 		});

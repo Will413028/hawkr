@@ -7,26 +7,26 @@
 // seller 模組給後台的商家治理 API（ADR 2026-10-18-seller-governance-consolidated、設計書 32、step10e-reports-brief R2、R3）：
 // 通報與案件分開。一筆通報是一位檢舉人的一次送出（含之後的補充）；同一家店、同一個平台判定類別，同時最多一個進行中的案件。
 // 通報先分案（判定類別並掛到案件，或不開案件直接設定結果），案件再由一次決定結案；記內部註記、
-// 導出措施（警告、停權與終止合作，依據是認定、風險類型或契約條款）。措施與它依據的認定、申覆的訊息在 measure.proto。
+// 導出措施（警告、停權與終止合作，依據是認定、風險類型或契約條款）。措施與它依據的認定、申覆的訊息在 hawkr.admin.moderation.v1alpha1。
 // 檢舉人送出檢舉在 hawkr.seller.v1alpha1 的 SellerReportAppService；賣家看措施與申覆在 SellerAppService。
 //
-// 狀態的推進是指令（TriageReport、ResolveReport、MoveReport、DecideCase、ChangeCaseSeverity、CreateCaseInquiry、RecordCaseInquiryReply、WithdrawCaseInquiry、CompleteAuthorityOrder、ExtendAuthorityOrderHold、RecordAuthorityTargetNotice），不是改欄位：每個指令只在前置條件成立時
+// 狀態的推進是指令（TriageReport、ResolveReport、MoveReport、DecideCase、ChangeCaseSeverity、CreateCaseInquiry、RecordCaseInquiryReply、WithdrawCaseInquiry），不是改欄位：每個指令只在前置條件成立時
 // 可以做，其餘回 failed_precondition（訊息是第一個原因的句子）；能不能做看回應裡的 can_*、available_outcomes 與 decision_options（同一個函式，
 // 不輸出原因）。處理狀態（ReportState、CaseState）由伺服器推導、不儲存。管理員只以 ID 記錄，顯示名稱由 client 經 IdentityAdminService 查。
 //
 // 版本衝突（aborted、ErrorInfo.reason 是 VERSION_CONFLICT）的 ErrorInfo.metadata 帶 `conflictTarget`（值的定義在 ErrorReason.VERSION_CONFLICT）：
 // `report` 是請求帶的通報 etag 過時，`case` 是案件指令帶的案件 etag 過時，`target_case` 是分案或移動的去處不成立（target.join 的案件版本前進或已關閉），
-// `category_case_opened` 是 target.open_new 的類別剛有了進行中的案件，`authority_order` 是來函指令帶的來函 etag 過時；client 依它顯示是哪一個物件剛被更新。
+// `category_case_opened` 是 target.open_new 的類別剛有了進行中的案件；client 依它顯示是哪一個物件剛被更新。
 
 package sellerv1alpha1
 
 import (
+	v1alpha12 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	v1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	v1alpha11 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
-	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
@@ -252,61 +252,6 @@ func (CaseDecision) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{3}
 }
 
-// AdminRevokeReason 是管理員撤銷措施時可以選的原因，是 hawkr.seller.v1alpha1.RevokeReason 的子集：
-// 接受申覆與連帶撤銷只由系統流程寫入，不在這裡，所以請求表示不出這兩個值。
-// 值名去掉前綴就是模組的 RevokeReason 的值。
-type AdminRevokeReason int32
-
-const (
-	AdminRevokeReason_ADMIN_REVOKE_REASON_UNSPECIFIED       AdminRevokeReason = 0
-	AdminRevokeReason_ADMIN_REVOKE_REASON_ADMIN_CORRECTION  AdminRevokeReason = 1
-	AdminRevokeReason_ADMIN_REVOKE_REASON_EXTERNAL_DECISION AdminRevokeReason = 2
-	AdminRevokeReason_ADMIN_REVOKE_REASON_OTHER             AdminRevokeReason = 3
-)
-
-// Enum value maps for AdminRevokeReason.
-var (
-	AdminRevokeReason_name = map[int32]string{
-		0: "ADMIN_REVOKE_REASON_UNSPECIFIED",
-		1: "ADMIN_REVOKE_REASON_ADMIN_CORRECTION",
-		2: "ADMIN_REVOKE_REASON_EXTERNAL_DECISION",
-		3: "ADMIN_REVOKE_REASON_OTHER",
-	}
-	AdminRevokeReason_value = map[string]int32{
-		"ADMIN_REVOKE_REASON_UNSPECIFIED":       0,
-		"ADMIN_REVOKE_REASON_ADMIN_CORRECTION":  1,
-		"ADMIN_REVOKE_REASON_EXTERNAL_DECISION": 2,
-		"ADMIN_REVOKE_REASON_OTHER":             3,
-	}
-)
-
-func (x AdminRevokeReason) Enum() *AdminRevokeReason {
-	p := new(AdminRevokeReason)
-	*p = x
-	return p
-}
-
-func (x AdminRevokeReason) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (AdminRevokeReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_enumTypes[4].Descriptor()
-}
-
-func (AdminRevokeReason) Type() protoreflect.EnumType {
-	return &file_hawkr_admin_seller_v1alpha1_governance_proto_enumTypes[4]
-}
-
-func (x AdminRevokeReason) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use AdminRevokeReason.Descriptor instead.
-func (AdminRevokeReason) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{4}
-}
-
 // Report 是後台看到的通報：一位檢舉人的一次送出（含之後併入的補充），有自己的結果；可以掛在案件裡，也可以不開案件直接設定結果。
 type Report struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
@@ -340,7 +285,7 @@ type Report struct {
 	// 給檢舉人的結果說明；沒有時是空字串。
 	ResolutionNote string `protobuf:"bytes,19,opt,name=resolution_note,json=resolutionNote,proto3" json:"resolution_note,omitempty"`
 	// 佐證，原通報與補充的都在這裡（依位置）；只有 GetReport 帶。
-	Evidence []*Evidence `protobuf:"bytes,20,rep,name=evidence,proto3" json:"evidence,omitempty"`
+	Evidence []*v1alpha12.Evidence `protobuf:"bytes,20,rep,name=evidence,proto3" json:"evidence,omitempty"`
 	// 補充，舊到新；只有 GetReport 帶。
 	Supplements     []*ReportSupplement `protobuf:"bytes,21,rep,name=supplements,proto3" json:"supplements,omitempty"`
 	SupplementCount int32               `protobuf:"varint,22,opt,name=supplement_count,json=supplementCount,proto3" json:"supplement_count,omitempty"`
@@ -524,7 +469,7 @@ func (x *Report) GetResolutionNote() string {
 	return ""
 }
 
-func (x *Report) GetEvidence() []*Evidence {
+func (x *Report) GetEvidence() []*v1alpha12.Evidence {
 	if x != nil {
 		return x.Evidence
 	}
@@ -3078,2299 +3023,19 @@ func (x *WithdrawCaseInquiryResponse) GetAlreadyWithdrawn() bool {
 	return false
 }
 
-type CreateMeasureRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 選填，UUIDv4：同一位管理員的重送用它辨識。同樣的 request_id 與同樣的內容回傳原本的措施（目前的狀態與 etag）；內容不同回
-	// invalid_argument。請求的內容在措施建立之後不論店家、認定、期限怎麼變，重送都先於這些檢查。
-	RequestId string `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	StoreId   string `protobuf:"bytes,2,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	// 給賣家的理由，1 到 2000 字。
-	Statement string `protobuf:"bytes,3,opt,name=statement,proto3" json:"statement,omitempty"`
-	// 第一則內部註記，1 到 2000 字。
-	Note string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
-	// 措施的種類：設定的是哪一支就是哪一種，必須設定其中一支。各種類專屬的欄位在那一支裡面，所以不會有跨欄位的種類對應。
-	//
-	// Types that are valid to be assigned to Measure:
-	//
-	//	*CreateMeasureRequest_Warning
-	//	*CreateMeasureRequest_Suspension
-	//	*CreateMeasureRequest_Termination
-	//	*CreateMeasureRequest_ContentTakedown
-	Measure isCreateMeasureRequest_Measure `protobuf_oneof:"measure"`
-	// 選填：從案件建立時帶案件 id。任何種類與依據都可以帶；措施的店家必須是案件的店家（invalid_argument），案件必須進行中（failed_precondition）。
-	// 之後這個措施算是案件導出的措施（ListMeasuresRequest.source_case_id）。同一個 request_id 帶不同的案件是不同的請求。
-	SourceCaseId string `protobuf:"bytes,9,opt,name=source_case_id,json=sourceCaseId,proto3" json:"source_case_id,omitempty"`
-	// 選填：從主管機關來函建立時帶來函 id。任何種類與依據都可以帶；來函必須指名這個措施的帳號（invalid_argument；指名店家時只算那一家）。
-	// 來函已完成也可以。之後這個措施算是來函導出的措施（ListMeasuresRequest.source_authority_order_id）。同一個 request_id 帶不同的來函是不同的請求。
-	SourceAuthorityOrderId string `protobuf:"bytes,10,opt,name=source_authority_order_id,json=sourceAuthorityOrderId,proto3" json:"source_authority_order_id,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
-}
-
-func (x *CreateMeasureRequest) Reset() {
-	*x = CreateMeasureRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[38]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateMeasureRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateMeasureRequest) ProtoMessage() {}
-
-func (x *CreateMeasureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[38]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateMeasureRequest.ProtoReflect.Descriptor instead.
-func (*CreateMeasureRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{38}
-}
-
-func (x *CreateMeasureRequest) GetRequestId() string {
-	if x != nil {
-		return x.RequestId
-	}
-	return ""
-}
-
-func (x *CreateMeasureRequest) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-func (x *CreateMeasureRequest) GetStatement() string {
-	if x != nil {
-		return x.Statement
-	}
-	return ""
-}
-
-func (x *CreateMeasureRequest) GetNote() string {
-	if x != nil {
-		return x.Note
-	}
-	return ""
-}
-
-func (x *CreateMeasureRequest) GetMeasure() isCreateMeasureRequest_Measure {
-	if x != nil {
-		return x.Measure
-	}
-	return nil
-}
-
-func (x *CreateMeasureRequest) GetWarning() *WarningInput {
-	if x != nil {
-		if x, ok := x.Measure.(*CreateMeasureRequest_Warning); ok {
-			return x.Warning
-		}
-	}
-	return nil
-}
-
-func (x *CreateMeasureRequest) GetSuspension() *SuspensionInput {
-	if x != nil {
-		if x, ok := x.Measure.(*CreateMeasureRequest_Suspension); ok {
-			return x.Suspension
-		}
-	}
-	return nil
-}
-
-func (x *CreateMeasureRequest) GetTermination() *TerminationInput {
-	if x != nil {
-		if x, ok := x.Measure.(*CreateMeasureRequest_Termination); ok {
-			return x.Termination
-		}
-	}
-	return nil
-}
-
-func (x *CreateMeasureRequest) GetContentTakedown() *ContentTakedownInput {
-	if x != nil {
-		if x, ok := x.Measure.(*CreateMeasureRequest_ContentTakedown); ok {
-			return x.ContentTakedown
-		}
-	}
-	return nil
-}
-
-func (x *CreateMeasureRequest) GetSourceCaseId() string {
-	if x != nil {
-		return x.SourceCaseId
-	}
-	return ""
-}
-
-func (x *CreateMeasureRequest) GetSourceAuthorityOrderId() string {
-	if x != nil {
-		return x.SourceAuthorityOrderId
-	}
-	return ""
-}
-
-type isCreateMeasureRequest_Measure interface {
-	isCreateMeasureRequest_Measure()
-}
-
-type CreateMeasureRequest_Warning struct {
-	Warning *WarningInput `protobuf:"bytes,5,opt,name=warning,proto3,oneof"`
-}
-
-type CreateMeasureRequest_Suspension struct {
-	Suspension *SuspensionInput `protobuf:"bytes,6,opt,name=suspension,proto3,oneof"`
-}
-
-type CreateMeasureRequest_Termination struct {
-	Termination *TerminationInput `protobuf:"bytes,7,opt,name=termination,proto3,oneof"`
-}
-
-type CreateMeasureRequest_ContentTakedown struct {
-	ContentTakedown *ContentTakedownInput `protobuf:"bytes,8,opt,name=content_takedown,json=contentTakedown,proto3,oneof"`
-}
-
-func (*CreateMeasureRequest_Warning) isCreateMeasureRequest_Measure() {}
-
-func (*CreateMeasureRequest_Suspension) isCreateMeasureRequest_Measure() {}
-
-func (*CreateMeasureRequest_Termination) isCreateMeasureRequest_Measure() {}
-
-func (*CreateMeasureRequest_ContentTakedown) isCreateMeasureRequest_Measure() {}
-
-// WarningInput 是警告：依據違規的認定，沒有結束時間。
-type WarningInput struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Violation     *ViolationBasis        `protobuf:"bytes,1,opt,name=violation,proto3" json:"violation,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *WarningInput) Reset() {
-	*x = WarningInput{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[39]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WarningInput) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WarningInput) ProtoMessage() {}
-
-func (x *WarningInput) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[39]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WarningInput.ProtoReflect.Descriptor instead.
-func (*WarningInput) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{39}
-}
-
-func (x *WarningInput) GetViolation() *ViolationBasis {
-	if x != nil {
-		return x.Violation
-	}
-	return nil
-}
-
-// SuspensionInput 是停權：依據違規的認定或風險類型。
-type SuspensionInput struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Types that are valid to be assigned to Basis:
-	//
-	//	*SuspensionInput_Violation
-	//	*SuspensionInput_Risk
-	Basis isSuspensionInput_Basis `protobuf_oneof:"basis"`
-	// 結束時間，必須晚於現在。VIOLATION 依據的停權必填；RISK 選填（不設是沒有固定期間，由平台定期複審）。
-	EndTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
-	// RISK 必填：複審期限，必須晚於現在、不超過 30 天；VIOLATION 依據不可以設。
-	ReviewBy      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=review_by,json=reviewBy,proto3" json:"review_by,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SuspensionInput) Reset() {
-	*x = SuspensionInput{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[40]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SuspensionInput) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SuspensionInput) ProtoMessage() {}
-
-func (x *SuspensionInput) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[40]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SuspensionInput.ProtoReflect.Descriptor instead.
-func (*SuspensionInput) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{40}
-}
-
-func (x *SuspensionInput) GetBasis() isSuspensionInput_Basis {
-	if x != nil {
-		return x.Basis
-	}
-	return nil
-}
-
-func (x *SuspensionInput) GetViolation() *ViolationBasis {
-	if x != nil {
-		if x, ok := x.Basis.(*SuspensionInput_Violation); ok {
-			return x.Violation
-		}
-	}
-	return nil
-}
-
-func (x *SuspensionInput) GetRisk() *RiskBasis {
-	if x != nil {
-		if x, ok := x.Basis.(*SuspensionInput_Risk); ok {
-			return x.Risk
-		}
-	}
-	return nil
-}
-
-func (x *SuspensionInput) GetEndTime() *timestamppb.Timestamp {
-	if x != nil {
-		return x.EndTime
-	}
-	return nil
-}
-
-func (x *SuspensionInput) GetReviewBy() *timestamppb.Timestamp {
-	if x != nil {
-		return x.ReviewBy
-	}
-	return nil
-}
-
-type isSuspensionInput_Basis interface {
-	isSuspensionInput_Basis()
-}
-
-type SuspensionInput_Violation struct {
-	Violation *ViolationBasis `protobuf:"bytes,1,opt,name=violation,proto3,oneof"`
-}
-
-type SuspensionInput_Risk struct {
-	Risk *RiskBasis `protobuf:"bytes,2,opt,name=risk,proto3,oneof"`
-}
-
-func (*SuspensionInput_Violation) isSuspensionInput_Basis() {}
-
-func (*SuspensionInput_Risk) isSuspensionInput_Basis() {}
-
-// ContentTakedownInput 是內容下架：依據違規的認定，立即生效，沒有結束時間，只能撤銷或申覆成立恢復。
-type ContentTakedownInput struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 下架的內容，1 到 20 則、不可重複，是集合（順序沒有意義）。伺服器向 social 核對每一則：id 存在而且內容屬於 store_id 這家店，否則回 invalid_argument 指到 content_takedown.contents[i]。
-	Contents      []*v1alpha11.ContentRef `protobuf:"bytes,1,rep,name=contents,proto3" json:"contents,omitempty"`
-	Violation     *ViolationBasis         `protobuf:"bytes,2,opt,name=violation,proto3" json:"violation,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ContentTakedownInput) Reset() {
-	*x = ContentTakedownInput{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[41]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ContentTakedownInput) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ContentTakedownInput) ProtoMessage() {}
-
-func (x *ContentTakedownInput) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[41]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ContentTakedownInput.ProtoReflect.Descriptor instead.
-func (*ContentTakedownInput) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{41}
-}
-
-func (x *ContentTakedownInput) GetContents() []*v1alpha11.ContentRef {
-	if x != nil {
-		return x.Contents
-	}
-	return nil
-}
-
-func (x *ContentTakedownInput) GetViolation() *ViolationBasis {
-	if x != nil {
-		return x.Violation
-	}
-	return nil
-}
-
-// TerminationInput 是終止合作（賣家合作條款第 21.2、21.3 條）的事由與依據。措施的依據（Measure.basis）由伺服器推導：有 violation 是 VIOLATION，
-// 否則是 CONTRACT（NOTICE 與 LINKED_ACCOUNT 一定是 CONTRACT，不可以帶 violation）。終止沒有 end_time 與 review_by。
-type TerminationInput struct {
-	state  protoimpl.MessageState      `protogen:"open.v1"`
-	Ground v1alpha11.TerminationGround `protobuf:"varint,1,opt,name=ground,proto3,enum=hawkr.seller.v1alpha1.TerminationGround" json:"ground,omitempty"`
-	// 依據的認定。需求依事由而定（TerminationOption.violation_requirement：必填、選填或不可以設），條件寫在該選項的 explanation；
-	// 不符回 invalid_argument 指 termination.violation.cited_finding_ids（必填而沒有引用，或引用的認定不符條件）。
-	Violation *ViolationBasis `protobuf:"bytes,2,opt,name=violation,proto3" json:"violation,omitempty"`
-	// LINKED_ACCOUNT 必填、其他事由不可以設：來源措施的 id。來源必須是另一個帳號、未撤銷、事由不是 NOTICE 或 LINKED_ACCOUNT 的終止合作，
-	// 而且本措施的帳號與來源的身分快照命中（Measure.linked_accounts 列出命中的帳號，伺服器再驗證一次）；同一個來源對同一個帳號只能有一筆生效中的關聯終止
-	// （already_exists）。來源撤銷時這筆一併撤銷。
-	SourceMeasureId       string `protobuf:"bytes,3,opt,name=source_measure_id,json=sourceMeasureId,proto3" json:"source_measure_id,omitempty"`
-	CancelUnshippedOrders *bool  `protobuf:"varint,4,opt,name=cancel_unshipped_orders,json=cancelUnshippedOrders,proto3,oneof" json:"cancel_unshipped_orders,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
-}
-
-func (x *TerminationInput) Reset() {
-	*x = TerminationInput{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[42]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *TerminationInput) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*TerminationInput) ProtoMessage() {}
-
-func (x *TerminationInput) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[42]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use TerminationInput.ProtoReflect.Descriptor instead.
-func (*TerminationInput) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{42}
-}
-
-func (x *TerminationInput) GetGround() v1alpha11.TerminationGround {
-	if x != nil {
-		return x.Ground
-	}
-	return v1alpha11.TerminationGround(0)
-}
-
-func (x *TerminationInput) GetViolation() *ViolationBasis {
-	if x != nil {
-		return x.Violation
-	}
-	return nil
-}
-
-func (x *TerminationInput) GetSourceMeasureId() string {
-	if x != nil {
-		return x.SourceMeasureId
-	}
-	return ""
-}
-
-func (x *TerminationInput) GetCancelUnshippedOrders() bool {
-	if x != nil && x.CancelUnshippedOrders != nil {
-		return *x.CancelUnshippedOrders
-	}
-	return false
-}
-
-// ViolationBasis 是措施依據的認定：新的認定與引用的既有認定，合計至少一筆。引用的認定必須是同一個帳號、仍生效的。
-// cited_finding_ids 是集合，順序沒有意義（同一組不論怎麼排都是同一個請求）。主要依據由伺服器的規則決定，不看清單的位置：有新的認定時是新的認定，
-// 否則是引用的認定中最嚴重的（CRITICAL > HIGH > MEDIUM > LOW），同嚴重度取最新建立的。
-type ViolationBasis struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Finding         *NewFinding            `protobuf:"bytes,1,opt,name=finding,proto3" json:"finding,omitempty"`
-	CitedFindingIds []string               `protobuf:"bytes,2,rep,name=cited_finding_ids,json=citedFindingIds,proto3" json:"cited_finding_ids,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
-}
-
-func (x *ViolationBasis) Reset() {
-	*x = ViolationBasis{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[43]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ViolationBasis) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ViolationBasis) ProtoMessage() {}
-
-func (x *ViolationBasis) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[43]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ViolationBasis.ProtoReflect.Descriptor instead.
-func (*ViolationBasis) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{43}
-}
-
-func (x *ViolationBasis) GetFinding() *NewFinding {
-	if x != nil {
-		return x.Finding
-	}
-	return nil
-}
-
-func (x *ViolationBasis) GetCitedFindingIds() []string {
-	if x != nil {
-		return x.CitedFindingIds
-	}
-	return nil
-}
-
-type NewFinding struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 認定的類別：政策分類中平台判定與認定可用的值，OTHER 不行（OTHER 只給檢舉人選）；UNSPECIFIED 與 OTHER 回 invalid_argument。
-	Category v1alpha1.PolicyCategory     `protobuf:"varint,1,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
-	Severity v1alpha11.ViolationSeverity `protobuf:"varint,2,opt,name=severity,proto3,enum=hawkr.seller.v1alpha1.ViolationSeverity" json:"severity,omitempty"`
-	// 成立這個認定的通報，最多 20 筆、不可重複，是集合（順序沒有意義）；每一筆都必須是同一家店、而且結果不是未違規、內容不足或濫報
-	// （Report.can_cite_as_source 為 true 的那些）。可以不填。
-	SourceReportIds []string `protobuf:"bytes,3,rep,name=source_report_ids,json=sourceReportIds,proto3" json:"source_report_ids,omitempty"`
-	// 成立這個認定的主管機關來函，最多 5 筆、不可重複，是集合（順序沒有意義）；每一筆都必須指名這個措施的帳號（指名店家時只算那一家）。可以不填。
-	SourceAuthorityOrderIds []string `protobuf:"bytes,4,rep,name=source_authority_order_ids,json=sourceAuthorityOrderIds,proto3" json:"source_authority_order_ids,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
-}
-
-func (x *NewFinding) Reset() {
-	*x = NewFinding{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[44]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *NewFinding) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*NewFinding) ProtoMessage() {}
-
-func (x *NewFinding) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[44]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use NewFinding.ProtoReflect.Descriptor instead.
-func (*NewFinding) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{44}
-}
-
-func (x *NewFinding) GetCategory() v1alpha1.PolicyCategory {
-	if x != nil {
-		return x.Category
-	}
-	return v1alpha1.PolicyCategory(0)
-}
-
-func (x *NewFinding) GetSeverity() v1alpha11.ViolationSeverity {
-	if x != nil {
-		return x.Severity
-	}
-	return v1alpha11.ViolationSeverity(0)
-}
-
-func (x *NewFinding) GetSourceReportIds() []string {
-	if x != nil {
-		return x.SourceReportIds
-	}
-	return nil
-}
-
-func (x *NewFinding) GetSourceAuthorityOrderIds() []string {
-	if x != nil {
-		return x.SourceAuthorityOrderIds
-	}
-	return nil
-}
-
-type RiskBasis struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Ground        v1alpha11.RiskGround   `protobuf:"varint,1,opt,name=ground,proto3,enum=hawkr.seller.v1alpha1.RiskGround" json:"ground,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RiskBasis) Reset() {
-	*x = RiskBasis{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[45]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RiskBasis) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RiskBasis) ProtoMessage() {}
-
-func (x *RiskBasis) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[45]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RiskBasis.ProtoReflect.Descriptor instead.
-func (*RiskBasis) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{45}
-}
-
-func (x *RiskBasis) GetGround() v1alpha11.RiskGround {
-	if x != nil {
-		return x.Ground
-	}
-	return v1alpha11.RiskGround(0)
-}
-
-type CreateMeasureResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Measure       *Measure               `protobuf:"bytes,1,opt,name=measure,proto3" json:"measure,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateMeasureResponse) Reset() {
-	*x = CreateMeasureResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[46]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateMeasureResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateMeasureResponse) ProtoMessage() {}
-
-func (x *CreateMeasureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[46]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateMeasureResponse.ProtoReflect.Descriptor instead.
-func (*CreateMeasureResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{46}
-}
-
-func (x *CreateMeasureResponse) GetMeasure() *Measure {
-	if x != nil {
-		return x.Measure
-	}
-	return nil
-}
-
-type GetMeasureRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetMeasureRequest) Reset() {
-	*x = GetMeasureRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[47]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetMeasureRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetMeasureRequest) ProtoMessage() {}
-
-func (x *GetMeasureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[47]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetMeasureRequest.ProtoReflect.Descriptor instead.
-func (*GetMeasureRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{47}
-}
-
-func (x *GetMeasureRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-type GetMeasureResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Measure       *Measure               `protobuf:"bytes,1,opt,name=measure,proto3" json:"measure,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetMeasureResponse) Reset() {
-	*x = GetMeasureResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[48]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetMeasureResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetMeasureResponse) ProtoMessage() {}
-
-func (x *GetMeasureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[48]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetMeasureResponse.ProtoReflect.Descriptor instead.
-func (*GetMeasureResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{48}
-}
-
-func (x *GetMeasureResponse) GetMeasure() *Measure {
-	if x != nil {
-		return x.Measure
-	}
-	return nil
-}
-
-type GetMatchReviewRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetMatchReviewRequest) Reset() {
-	*x = GetMatchReviewRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[49]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetMatchReviewRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetMatchReviewRequest) ProtoMessage() {}
-
-func (x *GetMatchReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[49]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetMatchReviewRequest.ProtoReflect.Descriptor instead.
-func (*GetMatchReviewRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{49}
-}
-
-func (x *GetMatchReviewRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-type GetMatchReviewResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Review        *MatchReview           `protobuf:"bytes,1,opt,name=review,proto3" json:"review,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetMatchReviewResponse) Reset() {
-	*x = GetMatchReviewResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[50]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetMatchReviewResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetMatchReviewResponse) ProtoMessage() {}
-
-func (x *GetMatchReviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[50]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetMatchReviewResponse.ProtoReflect.Descriptor instead.
-func (*GetMatchReviewResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{50}
-}
-
-func (x *GetMatchReviewResponse) GetReview() *MatchReview {
-	if x != nil {
-		return x.Review
-	}
-	return nil
-}
-
-type ResolveMatchReviewRequest struct {
-	state         protoimpl.MessageState      `protogen:"open.v1"`
-	Id            string                      `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Etag          string                      `protobuf:"bytes,2,opt,name=etag,proto3" json:"etag,omitempty"`
-	Decision      MatchReviewDecision         `protobuf:"varint,3,opt,name=decision,proto3,enum=hawkr.admin.seller.v1alpha1.MatchReviewDecision" json:"decision,omitempty"`
-	Category      v1alpha1.PolicyCategory     `protobuf:"varint,4,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
-	Severity      v1alpha11.ViolationSeverity `protobuf:"varint,5,opt,name=severity,proto3,enum=hawkr.seller.v1alpha1.ViolationSeverity" json:"severity,omitempty"`
-	Statement     string                      `protobuf:"bytes,6,opt,name=statement,proto3" json:"statement,omitempty"`
-	Note          string                      `protobuf:"bytes,7,opt,name=note,proto3" json:"note,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ResolveMatchReviewRequest) Reset() {
-	*x = ResolveMatchReviewRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[51]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ResolveMatchReviewRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ResolveMatchReviewRequest) ProtoMessage() {}
-
-func (x *ResolveMatchReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[51]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ResolveMatchReviewRequest.ProtoReflect.Descriptor instead.
-func (*ResolveMatchReviewRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{51}
-}
-
-func (x *ResolveMatchReviewRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *ResolveMatchReviewRequest) GetEtag() string {
-	if x != nil {
-		return x.Etag
-	}
-	return ""
-}
-
-func (x *ResolveMatchReviewRequest) GetDecision() MatchReviewDecision {
-	if x != nil {
-		return x.Decision
-	}
-	return MatchReviewDecision_MATCH_REVIEW_DECISION_UNSPECIFIED
-}
-
-func (x *ResolveMatchReviewRequest) GetCategory() v1alpha1.PolicyCategory {
-	if x != nil {
-		return x.Category
-	}
-	return v1alpha1.PolicyCategory(0)
-}
-
-func (x *ResolveMatchReviewRequest) GetSeverity() v1alpha11.ViolationSeverity {
-	if x != nil {
-		return x.Severity
-	}
-	return v1alpha11.ViolationSeverity(0)
-}
-
-func (x *ResolveMatchReviewRequest) GetStatement() string {
-	if x != nil {
-		return x.Statement
-	}
-	return ""
-}
-
-func (x *ResolveMatchReviewRequest) GetNote() string {
-	if x != nil {
-		return x.Note
-	}
-	return ""
-}
-
-type ResolveMatchReviewResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Review        *MatchReview           `protobuf:"bytes,1,opt,name=review,proto3" json:"review,omitempty"`
-	Measure       *Measure               `protobuf:"bytes,2,opt,name=measure,proto3" json:"measure,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ResolveMatchReviewResponse) Reset() {
-	*x = ResolveMatchReviewResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[52]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ResolveMatchReviewResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ResolveMatchReviewResponse) ProtoMessage() {}
-
-func (x *ResolveMatchReviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[52]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ResolveMatchReviewResponse.ProtoReflect.Descriptor instead.
-func (*ResolveMatchReviewResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{52}
-}
-
-func (x *ResolveMatchReviewResponse) GetReview() *MatchReview {
-	if x != nil {
-		return x.Review
-	}
-	return nil
-}
-
-func (x *ResolveMatchReviewResponse) GetMeasure() *Measure {
-	if x != nil {
-		return x.Measure
-	}
-	return nil
-}
-
-type ListMeasuresRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 每頁筆數：0 用預設值 20，上限 100。
-	PageSize  int32  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
-	// 只列這家店的措施；空字串不篩選。
-	StoreId string `protobuf:"bytes,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	// 只列這個帳號的措施（含舊店的）；空字串不篩選。
-	AccountId string `protobuf:"bytes,4,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	// 只列此刻是這個狀態的措施；UNSPECIFIED 不篩選。
-	State v1alpha11.MeasureState `protobuf:"varint,5,opt,name=state,proto3,enum=hawkr.seller.v1alpha1.MeasureState" json:"state,omitempty"`
-	// 只列這個依據的措施；UNSPECIFIED 不篩選。
-	Basis v1alpha11.MeasureBasis `protobuf:"varint,6,opt,name=basis,proto3,enum=hawkr.seller.v1alpha1.MeasureBasis" json:"basis,omitempty"`
-	// true 只列複審中的措施：RISK、生效中、現在不早於 review_by 前 24 小時（與 Measure.review_deadline 同一個定義，review_by 過了之後仍在），依 review_by 舊到新；false 與不設不篩選。
-	ReviewDue bool `protobuf:"varint,7,opt,name=review_due,json=reviewDue,proto3" json:"review_due,omitempty"`
-	// 只列有任一筆請求（申覆或解除請求，一個措施可以有多筆不同狀態的）是這個狀態的措施，狀態是伺服器推導的 MeasureRequest.state：措施已不在
-	// 生效中而仍待處理的解除請求算 CLOSED，不算 PENDING。PENDING 是待處理請求的收件匣，依請求提出時間舊到新（優先序在 review_due 之後）；
-	// UNSPECIFIED 不篩選。
-	RequestState v1alpha11.MeasureRequestState `protobuf:"varint,8,opt,name=request_state,json=requestState,proto3,enum=hawkr.seller.v1alpha1.MeasureRequestState" json:"request_state,omitempty"`
-	// 只列有任一筆這個種類且（有 request_state 時）符合該狀態的請求的措施；UNSPECIFIED 不篩選種類。
-	RequestKind v1alpha11.MeasureRequestKind `protobuf:"varint,9,opt,name=request_kind,json=requestKind,proto3,enum=hawkr.seller.v1alpha1.MeasureRequestKind" json:"request_kind,omitempty"`
-	// 只列這個案件導出的措施：source_case_id 是這個案件，或依據的認定（含引用的既有認定）以這個案件的通報為來源；空字串不篩選。
-	SourceCaseId string `protobuf:"bytes,10,opt,name=source_case_id,json=sourceCaseId,proto3" json:"source_case_id,omitempty"`
-	// 只列依據的認定（含引用的既有認定）以這筆通報為來源的措施；空字串不篩選。設定結果的對話框用它提示「這筆通報已是措施的依據來源」。
-	SourceReportId string `protobuf:"bytes,11,opt,name=source_report_id,json=sourceReportId,proto3" json:"source_report_id,omitempty"`
-	// 只列這份來函導出的措施：source_authority_order_id 是它，或依據的認定（含引用的既有認定）引用了它；空字串不篩選。
-	SourceAuthorityOrderId string `protobuf:"bytes,12,opt,name=source_authority_order_id,json=sourceAuthorityOrderId,proto3" json:"source_authority_order_id,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
-}
-
-func (x *ListMeasuresRequest) Reset() {
-	*x = ListMeasuresRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[53]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListMeasuresRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListMeasuresRequest) ProtoMessage() {}
-
-func (x *ListMeasuresRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[53]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListMeasuresRequest.ProtoReflect.Descriptor instead.
-func (*ListMeasuresRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{53}
-}
-
-func (x *ListMeasuresRequest) GetPageSize() int32 {
-	if x != nil {
-		return x.PageSize
-	}
-	return 0
-}
-
-func (x *ListMeasuresRequest) GetPageToken() string {
-	if x != nil {
-		return x.PageToken
-	}
-	return ""
-}
-
-func (x *ListMeasuresRequest) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-func (x *ListMeasuresRequest) GetAccountId() string {
-	if x != nil {
-		return x.AccountId
-	}
-	return ""
-}
-
-func (x *ListMeasuresRequest) GetState() v1alpha11.MeasureState {
-	if x != nil {
-		return x.State
-	}
-	return v1alpha11.MeasureState(0)
-}
-
-func (x *ListMeasuresRequest) GetBasis() v1alpha11.MeasureBasis {
-	if x != nil {
-		return x.Basis
-	}
-	return v1alpha11.MeasureBasis(0)
-}
-
-func (x *ListMeasuresRequest) GetReviewDue() bool {
-	if x != nil {
-		return x.ReviewDue
-	}
-	return false
-}
-
-func (x *ListMeasuresRequest) GetRequestState() v1alpha11.MeasureRequestState {
-	if x != nil {
-		return x.RequestState
-	}
-	return v1alpha11.MeasureRequestState(0)
-}
-
-func (x *ListMeasuresRequest) GetRequestKind() v1alpha11.MeasureRequestKind {
-	if x != nil {
-		return x.RequestKind
-	}
-	return v1alpha11.MeasureRequestKind(0)
-}
-
-func (x *ListMeasuresRequest) GetSourceCaseId() string {
-	if x != nil {
-		return x.SourceCaseId
-	}
-	return ""
-}
-
-func (x *ListMeasuresRequest) GetSourceReportId() string {
-	if x != nil {
-		return x.SourceReportId
-	}
-	return ""
-}
-
-func (x *ListMeasuresRequest) GetSourceAuthorityOrderId() string {
-	if x != nil {
-		return x.SourceAuthorityOrderId
-	}
-	return ""
-}
-
-type ListMeasuresResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Measures      []*Measure             `protobuf:"bytes,1,rep,name=measures,proto3" json:"measures,omitempty"`
-	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListMeasuresResponse) Reset() {
-	*x = ListMeasuresResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[54]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListMeasuresResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListMeasuresResponse) ProtoMessage() {}
-
-func (x *ListMeasuresResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[54]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListMeasuresResponse.ProtoReflect.Descriptor instead.
-func (*ListMeasuresResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{54}
-}
-
-func (x *ListMeasuresResponse) GetMeasures() []*Measure {
-	if x != nil {
-		return x.Measures
-	}
-	return nil
-}
-
-func (x *ListMeasuresResponse) GetNextPageToken() string {
-	if x != nil {
-		return x.NextPageToken
-	}
-	return ""
-}
-
-type UpdateMeasureRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// id 與 etag 必填；只有 statement、end_time 會被採用。
-	Measure *Measure `protobuf:"bytes,1,opt,name=measure,proto3" json:"measure,omitempty"`
-	// 必填，只能列 statement、end_time。
-	UpdateMask    *fieldmaskpb.FieldMask `protobuf:"bytes,2,opt,name=update_mask,json=updateMask,proto3" json:"update_mask,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UpdateMeasureRequest) Reset() {
-	*x = UpdateMeasureRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[55]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpdateMeasureRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpdateMeasureRequest) ProtoMessage() {}
-
-func (x *UpdateMeasureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[55]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpdateMeasureRequest.ProtoReflect.Descriptor instead.
-func (*UpdateMeasureRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{55}
-}
-
-func (x *UpdateMeasureRequest) GetMeasure() *Measure {
-	if x != nil {
-		return x.Measure
-	}
-	return nil
-}
-
-func (x *UpdateMeasureRequest) GetUpdateMask() *fieldmaskpb.FieldMask {
-	if x != nil {
-		return x.UpdateMask
-	}
-	return nil
-}
-
-type UpdateMeasureResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Measure       *Measure               `protobuf:"bytes,1,opt,name=measure,proto3" json:"measure,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UpdateMeasureResponse) Reset() {
-	*x = UpdateMeasureResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[56]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpdateMeasureResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpdateMeasureResponse) ProtoMessage() {}
-
-func (x *UpdateMeasureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[56]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpdateMeasureResponse.ProtoReflect.Descriptor instead.
-func (*UpdateMeasureResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{56}
-}
-
-func (x *UpdateMeasureResponse) GetMeasure() *Measure {
-	if x != nil {
-		return x.Measure
-	}
-	return nil
-}
-
-type EndMeasureRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 讀到的措施的 etag。
-	Etag          string `protobuf:"bytes,2,opt,name=etag,proto3" json:"etag,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *EndMeasureRequest) Reset() {
-	*x = EndMeasureRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[57]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EndMeasureRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EndMeasureRequest) ProtoMessage() {}
-
-func (x *EndMeasureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[57]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EndMeasureRequest.ProtoReflect.Descriptor instead.
-func (*EndMeasureRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{57}
-}
-
-func (x *EndMeasureRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *EndMeasureRequest) GetEtag() string {
-	if x != nil {
-		return x.Etag
-	}
-	return ""
-}
-
-type EndMeasureResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Measure       *Measure               `protobuf:"bytes,1,opt,name=measure,proto3" json:"measure,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *EndMeasureResponse) Reset() {
-	*x = EndMeasureResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[58]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EndMeasureResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EndMeasureResponse) ProtoMessage() {}
-
-func (x *EndMeasureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[58]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EndMeasureResponse.ProtoReflect.Descriptor instead.
-func (*EndMeasureResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{58}
-}
-
-func (x *EndMeasureResponse) GetMeasure() *Measure {
-	if x != nil {
-		return x.Measure
-	}
-	return nil
-}
-
-type RevokeMeasureRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 管理員可以選的撤銷原因；不能是 UNSPECIFIED。
-	Reason AdminRevokeReason `protobuf:"varint,2,opt,name=reason,proto3,enum=hawkr.admin.seller.v1alpha1.AdminRevokeReason" json:"reason,omitempty"`
-	// 是否一併撤銷這個措施自己建立的認定（並連帶撤銷引用它們的其他措施）；只在措施的 can_revoke_findings 為 true 時可以設，否則回 invalid_argument。
-	RevokeFindings bool `protobuf:"varint,3,opt,name=revoke_findings,json=revokeFindings,proto3" json:"revoke_findings,omitempty"`
-	// 讀到的措施的 etag。
-	Etag          string `protobuf:"bytes,4,opt,name=etag,proto3" json:"etag,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RevokeMeasureRequest) Reset() {
-	*x = RevokeMeasureRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[59]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RevokeMeasureRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RevokeMeasureRequest) ProtoMessage() {}
-
-func (x *RevokeMeasureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[59]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RevokeMeasureRequest.ProtoReflect.Descriptor instead.
-func (*RevokeMeasureRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{59}
-}
-
-func (x *RevokeMeasureRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *RevokeMeasureRequest) GetReason() AdminRevokeReason {
-	if x != nil {
-		return x.Reason
-	}
-	return AdminRevokeReason_ADMIN_REVOKE_REASON_UNSPECIFIED
-}
-
-func (x *RevokeMeasureRequest) GetRevokeFindings() bool {
-	if x != nil {
-		return x.RevokeFindings
-	}
-	return false
-}
-
-func (x *RevokeMeasureRequest) GetEtag() string {
-	if x != nil {
-		return x.Etag
-	}
-	return ""
-}
-
-type RevokeMeasureResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Measure       *Measure               `protobuf:"bytes,1,opt,name=measure,proto3" json:"measure,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RevokeMeasureResponse) Reset() {
-	*x = RevokeMeasureResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[60]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RevokeMeasureResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RevokeMeasureResponse) ProtoMessage() {}
-
-func (x *RevokeMeasureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[60]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RevokeMeasureResponse.ProtoReflect.Descriptor instead.
-func (*RevokeMeasureResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{60}
-}
-
-func (x *RevokeMeasureResponse) GetMeasure() *Measure {
-	if x != nil {
-		return x.Measure
-	}
-	return nil
-}
-
-type ScheduleMeasureReviewRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 新的複審期限：現在之後、30 天以內。
-	ReviewBy *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=review_by,json=reviewBy,proto3" json:"review_by,omitempty"`
-	// 內部註記（為什麼延後），1 到 2000 字。
-	Note string `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
-	// 讀到的措施的 etag。
-	Etag          string `protobuf:"bytes,4,opt,name=etag,proto3" json:"etag,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ScheduleMeasureReviewRequest) Reset() {
-	*x = ScheduleMeasureReviewRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[61]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ScheduleMeasureReviewRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ScheduleMeasureReviewRequest) ProtoMessage() {}
-
-func (x *ScheduleMeasureReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[61]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ScheduleMeasureReviewRequest.ProtoReflect.Descriptor instead.
-func (*ScheduleMeasureReviewRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{61}
-}
-
-func (x *ScheduleMeasureReviewRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *ScheduleMeasureReviewRequest) GetReviewBy() *timestamppb.Timestamp {
-	if x != nil {
-		return x.ReviewBy
-	}
-	return nil
-}
-
-func (x *ScheduleMeasureReviewRequest) GetNote() string {
-	if x != nil {
-		return x.Note
-	}
-	return ""
-}
-
-func (x *ScheduleMeasureReviewRequest) GetEtag() string {
-	if x != nil {
-		return x.Etag
-	}
-	return ""
-}
-
-type ScheduleMeasureReviewResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Measure       *Measure               `protobuf:"bytes,1,opt,name=measure,proto3" json:"measure,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ScheduleMeasureReviewResponse) Reset() {
-	*x = ScheduleMeasureReviewResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[62]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ScheduleMeasureReviewResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ScheduleMeasureReviewResponse) ProtoMessage() {}
-
-func (x *ScheduleMeasureReviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[62]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ScheduleMeasureReviewResponse.ProtoReflect.Descriptor instead.
-func (*ScheduleMeasureReviewResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{62}
-}
-
-func (x *ScheduleMeasureReviewResponse) GetMeasure() *Measure {
-	if x != nil {
-		return x.Measure
-	}
-	return nil
-}
-
-type MarkLinkedAccountReviewedRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 措施的 id。
-	MeasureId string `protobuf:"bytes,1,opt,name=measure_id,json=measureId,proto3" json:"measure_id,omitempty"`
-	// 關聯帳號的 id（LinkedAccount.account_id）。
-	AccountId     string `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MarkLinkedAccountReviewedRequest) Reset() {
-	*x = MarkLinkedAccountReviewedRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[63]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MarkLinkedAccountReviewedRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MarkLinkedAccountReviewedRequest) ProtoMessage() {}
-
-func (x *MarkLinkedAccountReviewedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[63]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MarkLinkedAccountReviewedRequest.ProtoReflect.Descriptor instead.
-func (*MarkLinkedAccountReviewedRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{63}
-}
-
-func (x *MarkLinkedAccountReviewedRequest) GetMeasureId() string {
-	if x != nil {
-		return x.MeasureId
-	}
-	return ""
-}
-
-func (x *MarkLinkedAccountReviewedRequest) GetAccountId() string {
-	if x != nil {
-		return x.AccountId
-	}
-	return ""
-}
-
-type MarkLinkedAccountReviewedResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MarkLinkedAccountReviewedResponse) Reset() {
-	*x = MarkLinkedAccountReviewedResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[64]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MarkLinkedAccountReviewedResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MarkLinkedAccountReviewedResponse) ProtoMessage() {}
-
-func (x *MarkLinkedAccountReviewedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[64]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MarkLinkedAccountReviewedResponse.ProtoReflect.Descriptor instead.
-func (*MarkLinkedAccountReviewedResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{64}
-}
-
-type DecideAppealRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 措施的 id。
-	MeasureId string `protobuf:"bytes,1,opt,name=measure_id,json=measureId,proto3" json:"measure_id,omitempty"`
-	// ACCEPTED 或 REJECTED。
-	Decision v1alpha11.MeasureRequestState `protobuf:"varint,2,opt,name=decision,proto3,enum=hawkr.seller.v1alpha1.MeasureRequestState" json:"decision,omitempty"`
-	// 裁定的理由，1 到 2000 字；接受與駁回都必填，賣家看得到。
-	Reason string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
-	// ACCEPTED 時是否一併撤銷這個措施自己建立的認定（並連帶撤銷引用它們的其他措施）；只在措施的 can_revoke_findings 為 true 時可以設，REJECTED 時不可以設，否則回 invalid_argument。
-	RevokeFindings bool `protobuf:"varint,4,opt,name=revoke_findings,json=revokeFindings,proto3" json:"revoke_findings,omitempty"`
-	// 讀到的措施的 etag。
-	Etag          string `protobuf:"bytes,5,opt,name=etag,proto3" json:"etag,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DecideAppealRequest) Reset() {
-	*x = DecideAppealRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[65]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DecideAppealRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DecideAppealRequest) ProtoMessage() {}
-
-func (x *DecideAppealRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[65]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DecideAppealRequest.ProtoReflect.Descriptor instead.
-func (*DecideAppealRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{65}
-}
-
-func (x *DecideAppealRequest) GetMeasureId() string {
-	if x != nil {
-		return x.MeasureId
-	}
-	return ""
-}
-
-func (x *DecideAppealRequest) GetDecision() v1alpha11.MeasureRequestState {
-	if x != nil {
-		return x.Decision
-	}
-	return v1alpha11.MeasureRequestState(0)
-}
-
-func (x *DecideAppealRequest) GetReason() string {
-	if x != nil {
-		return x.Reason
-	}
-	return ""
-}
-
-func (x *DecideAppealRequest) GetRevokeFindings() bool {
-	if x != nil {
-		return x.RevokeFindings
-	}
-	return false
-}
-
-func (x *DecideAppealRequest) GetEtag() string {
-	if x != nil {
-		return x.Etag
-	}
-	return ""
-}
-
-type DecideAppealResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Measure       *Measure               `protobuf:"bytes,1,opt,name=measure,proto3" json:"measure,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DecideAppealResponse) Reset() {
-	*x = DecideAppealResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[66]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DecideAppealResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DecideAppealResponse) ProtoMessage() {}
-
-func (x *DecideAppealResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[66]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DecideAppealResponse.ProtoReflect.Descriptor instead.
-func (*DecideAppealResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{66}
-}
-
-func (x *DecideAppealResponse) GetMeasure() *Measure {
-	if x != nil {
-		return x.Measure
-	}
-	return nil
-}
-
-type DecideRemediationRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 措施的 id。
-	MeasureId string `protobuf:"bytes,1,opt,name=measure_id,json=measureId,proto3" json:"measure_id,omitempty"`
-	// ACCEPTED 或 REJECTED。
-	Decision v1alpha11.MeasureRequestState `protobuf:"varint,2,opt,name=decision,proto3,enum=hawkr.seller.v1alpha1.MeasureRequestState" json:"decision,omitempty"`
-	// 裁定的理由，1 到 2000 字；接受與駁回都必填，賣家看得到。
-	Reason string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
-	// 讀到的措施的 etag。
-	Etag          string `protobuf:"bytes,4,opt,name=etag,proto3" json:"etag,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DecideRemediationRequest) Reset() {
-	*x = DecideRemediationRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[67]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DecideRemediationRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DecideRemediationRequest) ProtoMessage() {}
-
-func (x *DecideRemediationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[67]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DecideRemediationRequest.ProtoReflect.Descriptor instead.
-func (*DecideRemediationRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{67}
-}
-
-func (x *DecideRemediationRequest) GetMeasureId() string {
-	if x != nil {
-		return x.MeasureId
-	}
-	return ""
-}
-
-func (x *DecideRemediationRequest) GetDecision() v1alpha11.MeasureRequestState {
-	if x != nil {
-		return x.Decision
-	}
-	return v1alpha11.MeasureRequestState(0)
-}
-
-func (x *DecideRemediationRequest) GetReason() string {
-	if x != nil {
-		return x.Reason
-	}
-	return ""
-}
-
-func (x *DecideRemediationRequest) GetEtag() string {
-	if x != nil {
-		return x.Etag
-	}
-	return ""
-}
-
-type DecideRemediationResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Measure       *Measure               `protobuf:"bytes,1,opt,name=measure,proto3" json:"measure,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DecideRemediationResponse) Reset() {
-	*x = DecideRemediationResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[68]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DecideRemediationResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DecideRemediationResponse) ProtoMessage() {}
-
-func (x *DecideRemediationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[68]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DecideRemediationResponse.ProtoReflect.Descriptor instead.
-func (*DecideRemediationResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{68}
-}
-
-func (x *DecideRemediationResponse) GetMeasure() *Measure {
-	if x != nil {
-		return x.Measure
-	}
-	return nil
-}
-
-// GovernanceNote 是措施或案件的一則內部註記：平台人員之間的說明，賣家看不到。只新增，不能改也不能刪。
-type GovernanceNote struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 註記的內容；最多 2000 字。
-	Body             string                 `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
-	CreatedByAdminId string                 `protobuf:"bytes,3,opt,name=created_by_admin_id,json=createdByAdminId,proto3" json:"created_by_admin_id,omitempty"`
-	CreateTime       *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	// 這則註記是改嚴重度時寫的：改前與改後。只有案件的註記可能有，措施的註記不設。
-	SeverityChange *SeverityChange `protobuf:"bytes,5,opt,name=severity_change,json=severityChange,proto3" json:"severity_change,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *GovernanceNote) Reset() {
-	*x = GovernanceNote{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[69]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GovernanceNote) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GovernanceNote) ProtoMessage() {}
-
-func (x *GovernanceNote) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[69]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GovernanceNote.ProtoReflect.Descriptor instead.
-func (*GovernanceNote) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{69}
-}
-
-func (x *GovernanceNote) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *GovernanceNote) GetBody() string {
-	if x != nil {
-		return x.Body
-	}
-	return ""
-}
-
-func (x *GovernanceNote) GetCreatedByAdminId() string {
-	if x != nil {
-		return x.CreatedByAdminId
-	}
-	return ""
-}
-
-func (x *GovernanceNote) GetCreateTime() *timestamppb.Timestamp {
-	if x != nil {
-		return x.CreateTime
-	}
-	return nil
-}
-
-func (x *GovernanceNote) GetSeverityChange() *SeverityChange {
-	if x != nil {
-		return x.SeverityChange
-	}
-	return nil
-}
-
-// SeverityChange 是案件嚴重度的一次修改（改前與改後），記在修改時寫的那則註記上。
-type SeverityChange struct {
-	state         protoimpl.MessageState      `protogen:"open.v1"`
-	FromSeverity  v1alpha11.ViolationSeverity `protobuf:"varint,1,opt,name=from_severity,json=fromSeverity,proto3,enum=hawkr.seller.v1alpha1.ViolationSeverity" json:"from_severity,omitempty"`
-	ToSeverity    v1alpha11.ViolationSeverity `protobuf:"varint,2,opt,name=to_severity,json=toSeverity,proto3,enum=hawkr.seller.v1alpha1.ViolationSeverity" json:"to_severity,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SeverityChange) Reset() {
-	*x = SeverityChange{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[70]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SeverityChange) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SeverityChange) ProtoMessage() {}
-
-func (x *SeverityChange) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[70]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SeverityChange.ProtoReflect.Descriptor instead.
-func (*SeverityChange) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{70}
-}
-
-func (x *SeverityChange) GetFromSeverity() v1alpha11.ViolationSeverity {
-	if x != nil {
-		return x.FromSeverity
-	}
-	return v1alpha11.ViolationSeverity(0)
-}
-
-func (x *SeverityChange) GetToSeverity() v1alpha11.ViolationSeverity {
-	if x != nil {
-		return x.ToSeverity
-	}
-	return v1alpha11.ViolationSeverity(0)
-}
-
-type CreateMeasureNoteRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 措施的 id。
-	MeasureId string `protobuf:"bytes,1,opt,name=measure_id,json=measureId,proto3" json:"measure_id,omitempty"`
-	// 只有 body 會被採用。
-	Note          *GovernanceNote `protobuf:"bytes,2,opt,name=note,proto3" json:"note,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateMeasureNoteRequest) Reset() {
-	*x = CreateMeasureNoteRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[71]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateMeasureNoteRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateMeasureNoteRequest) ProtoMessage() {}
-
-func (x *CreateMeasureNoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[71]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateMeasureNoteRequest.ProtoReflect.Descriptor instead.
-func (*CreateMeasureNoteRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{71}
-}
-
-func (x *CreateMeasureNoteRequest) GetMeasureId() string {
-	if x != nil {
-		return x.MeasureId
-	}
-	return ""
-}
-
-func (x *CreateMeasureNoteRequest) GetNote() *GovernanceNote {
-	if x != nil {
-		return x.Note
-	}
-	return nil
-}
-
-type CreateMeasureNoteResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Note          *GovernanceNote        `protobuf:"bytes,1,opt,name=note,proto3" json:"note,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateMeasureNoteResponse) Reset() {
-	*x = CreateMeasureNoteResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[72]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateMeasureNoteResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateMeasureNoteResponse) ProtoMessage() {}
-
-func (x *CreateMeasureNoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[72]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateMeasureNoteResponse.ProtoReflect.Descriptor instead.
-func (*CreateMeasureNoteResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{72}
-}
-
-func (x *CreateMeasureNoteResponse) GetNote() *GovernanceNote {
-	if x != nil {
-		return x.Note
-	}
-	return nil
-}
-
-type ListMeasureNotesRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 措施的 id。
-	MeasureId string `protobuf:"bytes,1,opt,name=measure_id,json=measureId,proto3" json:"measure_id,omitempty"`
-	// 每頁筆數：0 用預設值 20，上限 100。
-	PageSize      int32  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken     string `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListMeasureNotesRequest) Reset() {
-	*x = ListMeasureNotesRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[73]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListMeasureNotesRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListMeasureNotesRequest) ProtoMessage() {}
-
-func (x *ListMeasureNotesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[73]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListMeasureNotesRequest.ProtoReflect.Descriptor instead.
-func (*ListMeasureNotesRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{73}
-}
-
-func (x *ListMeasureNotesRequest) GetMeasureId() string {
-	if x != nil {
-		return x.MeasureId
-	}
-	return ""
-}
-
-func (x *ListMeasureNotesRequest) GetPageSize() int32 {
-	if x != nil {
-		return x.PageSize
-	}
-	return 0
-}
-
-func (x *ListMeasureNotesRequest) GetPageToken() string {
-	if x != nil {
-		return x.PageToken
-	}
-	return ""
-}
-
-type ListMeasureNotesResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 舊到新。
-	Notes         []*GovernanceNote `protobuf:"bytes,1,rep,name=notes,proto3" json:"notes,omitempty"`
-	NextPageToken string            `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListMeasureNotesResponse) Reset() {
-	*x = ListMeasureNotesResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[74]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListMeasureNotesResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListMeasureNotesResponse) ProtoMessage() {}
-
-func (x *ListMeasureNotesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[74]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListMeasureNotesResponse.ProtoReflect.Descriptor instead.
-func (*ListMeasureNotesResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{74}
-}
-
-func (x *ListMeasureNotesResponse) GetNotes() []*GovernanceNote {
-	if x != nil {
-		return x.Notes
-	}
-	return nil
-}
-
-func (x *ListMeasureNotesResponse) GetNextPageToken() string {
-	if x != nil {
-		return x.NextPageToken
-	}
-	return ""
-}
-
 type CreateCaseNoteRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 案件的 id。
 	CaseId string `protobuf:"bytes,1,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
 	// 只有 body 會被採用。
-	Note          *GovernanceNote `protobuf:"bytes,2,opt,name=note,proto3" json:"note,omitempty"`
+	Note          *v1alpha12.GovernanceNote `protobuf:"bytes,2,opt,name=note,proto3" json:"note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateCaseNoteRequest) Reset() {
 	*x = CreateCaseNoteRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[75]
+	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5382,7 +3047,7 @@ func (x *CreateCaseNoteRequest) String() string {
 func (*CreateCaseNoteRequest) ProtoMessage() {}
 
 func (x *CreateCaseNoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[75]
+	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5395,7 +3060,7 @@ func (x *CreateCaseNoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCaseNoteRequest.ProtoReflect.Descriptor instead.
 func (*CreateCaseNoteRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{75}
+	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *CreateCaseNoteRequest) GetCaseId() string {
@@ -5405,7 +3070,7 @@ func (x *CreateCaseNoteRequest) GetCaseId() string {
 	return ""
 }
 
-func (x *CreateCaseNoteRequest) GetNote() *GovernanceNote {
+func (x *CreateCaseNoteRequest) GetNote() *v1alpha12.GovernanceNote {
 	if x != nil {
 		return x.Note
 	}
@@ -5413,15 +3078,15 @@ func (x *CreateCaseNoteRequest) GetNote() *GovernanceNote {
 }
 
 type CreateCaseNoteResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Note          *GovernanceNote        `protobuf:"bytes,1,opt,name=note,proto3" json:"note,omitempty"`
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	Note          *v1alpha12.GovernanceNote `protobuf:"bytes,1,opt,name=note,proto3" json:"note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateCaseNoteResponse) Reset() {
 	*x = CreateCaseNoteResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[76]
+	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5433,7 +3098,7 @@ func (x *CreateCaseNoteResponse) String() string {
 func (*CreateCaseNoteResponse) ProtoMessage() {}
 
 func (x *CreateCaseNoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[76]
+	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5446,10 +3111,10 @@ func (x *CreateCaseNoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCaseNoteResponse.ProtoReflect.Descriptor instead.
 func (*CreateCaseNoteResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{76}
+	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{39}
 }
 
-func (x *CreateCaseNoteResponse) GetNote() *GovernanceNote {
+func (x *CreateCaseNoteResponse) GetNote() *v1alpha12.GovernanceNote {
 	if x != nil {
 		return x.Note
 	}
@@ -5469,7 +3134,7 @@ type ListCaseNotesRequest struct {
 
 func (x *ListCaseNotesRequest) Reset() {
 	*x = ListCaseNotesRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[77]
+	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5481,7 +3146,7 @@ func (x *ListCaseNotesRequest) String() string {
 func (*ListCaseNotesRequest) ProtoMessage() {}
 
 func (x *ListCaseNotesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[77]
+	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5494,7 +3159,7 @@ func (x *ListCaseNotesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCaseNotesRequest.ProtoReflect.Descriptor instead.
 func (*ListCaseNotesRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{77}
+	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListCaseNotesRequest) GetCaseId() string {
@@ -5521,15 +3186,15 @@ func (x *ListCaseNotesRequest) GetPageToken() string {
 type ListCaseNotesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 舊到新。
-	Notes         []*GovernanceNote `protobuf:"bytes,1,rep,name=notes,proto3" json:"notes,omitempty"`
-	NextPageToken string            `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	Notes         []*v1alpha12.GovernanceNote `protobuf:"bytes,1,rep,name=notes,proto3" json:"notes,omitempty"`
+	NextPageToken string                      `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListCaseNotesResponse) Reset() {
 	*x = ListCaseNotesResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[78]
+	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5541,7 +3206,7 @@ func (x *ListCaseNotesResponse) String() string {
 func (*ListCaseNotesResponse) ProtoMessage() {}
 
 func (x *ListCaseNotesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[78]
+	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5554,10 +3219,10 @@ func (x *ListCaseNotesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCaseNotesResponse.ProtoReflect.Descriptor instead.
 func (*ListCaseNotesResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{78}
+	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{41}
 }
 
-func (x *ListCaseNotesResponse) GetNotes() []*GovernanceNote {
+func (x *ListCaseNotesResponse) GetNotes() []*v1alpha12.GovernanceNote {
 	if x != nil {
 		return x.Notes
 	}
@@ -5571,231 +3236,11 @@ func (x *ListCaseNotesResponse) GetNextPageToken() string {
 	return ""
 }
 
-type GetViolationRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetViolationRequest) Reset() {
-	*x = GetViolationRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[79]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetViolationRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetViolationRequest) ProtoMessage() {}
-
-func (x *GetViolationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[79]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetViolationRequest.ProtoReflect.Descriptor instead.
-func (*GetViolationRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{79}
-}
-
-func (x *GetViolationRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-type GetViolationResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Violation     *Violation             `protobuf:"bytes,1,opt,name=violation,proto3" json:"violation,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetViolationResponse) Reset() {
-	*x = GetViolationResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[80]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetViolationResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetViolationResponse) ProtoMessage() {}
-
-func (x *GetViolationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[80]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetViolationResponse.ProtoReflect.Descriptor instead.
-func (*GetViolationResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{80}
-}
-
-func (x *GetViolationResponse) GetViolation() *Violation {
-	if x != nil {
-		return x.Violation
-	}
-	return nil
-}
-
-type ListViolationsRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 每頁筆數：0 用預設值 20，上限 100。
-	PageSize  int32  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
-	// 只列這家店的認定；空字串不篩選。
-	StoreId string `protobuf:"bytes,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	// 只列這個帳號的認定；空字串不篩選。
-	AccountId string `protobuf:"bytes,4,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	// 只列這個狀態的認定；UNSPECIFIED 不篩選。
-	Status        v1alpha11.ViolationStatus `protobuf:"varint,5,opt,name=status,proto3,enum=hawkr.seller.v1alpha1.ViolationStatus" json:"status,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListViolationsRequest) Reset() {
-	*x = ListViolationsRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[81]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListViolationsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListViolationsRequest) ProtoMessage() {}
-
-func (x *ListViolationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[81]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListViolationsRequest.ProtoReflect.Descriptor instead.
-func (*ListViolationsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{81}
-}
-
-func (x *ListViolationsRequest) GetPageSize() int32 {
-	if x != nil {
-		return x.PageSize
-	}
-	return 0
-}
-
-func (x *ListViolationsRequest) GetPageToken() string {
-	if x != nil {
-		return x.PageToken
-	}
-	return ""
-}
-
-func (x *ListViolationsRequest) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-func (x *ListViolationsRequest) GetAccountId() string {
-	if x != nil {
-		return x.AccountId
-	}
-	return ""
-}
-
-func (x *ListViolationsRequest) GetStatus() v1alpha11.ViolationStatus {
-	if x != nil {
-		return x.Status
-	}
-	return v1alpha11.ViolationStatus(0)
-}
-
-type ListViolationsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Violations    []*Violation           `protobuf:"bytes,1,rep,name=violations,proto3" json:"violations,omitempty"`
-	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListViolationsResponse) Reset() {
-	*x = ListViolationsResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[82]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListViolationsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListViolationsResponse) ProtoMessage() {}
-
-func (x *ListViolationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[82]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListViolationsResponse.ProtoReflect.Descriptor instead.
-func (*ListViolationsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP(), []int{82}
-}
-
-func (x *ListViolationsResponse) GetViolations() []*Violation {
-	if x != nil {
-		return x.Violations
-	}
-	return nil
-}
-
-func (x *ListViolationsResponse) GetNextPageToken() string {
-	if x != nil {
-		return x.NextPageToken
-	}
-	return ""
-}
-
 var File_hawkr_admin_seller_v1alpha1_governance_proto protoreflect.FileDescriptor
 
 const file_hawkr_admin_seller_v1alpha1_governance_proto_rawDesc = "" +
 	"\n" +
-	",hawkr/admin/seller/v1alpha1/governance.proto\x12\x1bhawkr.admin.seller.v1alpha1\x1a1hawkr/admin/seller/v1alpha1/authority_order.proto\x1a.hawkr/admin/seller/v1alpha1/case_inquiry.proto\x1a)hawkr/admin/seller/v1alpha1/measure.proto\x1a$hawkr/common/v1alpha1/deadline.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a\"hawkr/seller/v1alpha1/report.proto\x1a\"hawkr/seller/v1alpha1/seller.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb5\x0f\n" +
+	",hawkr/admin/seller/v1alpha1/governance.proto\x12\x1bhawkr.admin.seller.v1alpha1\x1a-hawkr/admin/moderation/v1alpha1/measure.proto\x1a.hawkr/admin/seller/v1alpha1/case_inquiry.proto\x1a$hawkr/common/v1alpha1/deadline.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a\"hawkr/seller/v1alpha1/report.proto\x1a\"hawkr/seller/v1alpha1/seller.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb9\x0f\n" +
 	"\x06Report\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x1e\n" +
 	"\bstore_id\x18\x02 \x01(\tB\x03\xe0A\x03R\astoreId\x12\"\n" +
@@ -5816,8 +3261,8 @@ const file_hawkr_admin_seller_v1alpha1_governance_proto_rawDesc = "" +
 	"\aoutcome\x18\x10 \x01(\x0e2$.hawkr.seller.v1alpha1.ReportOutcomeB\x03\xe0A\x03H\x00R\aoutcome\x88\x01\x01\x12B\n" +
 	"\fresolve_time\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\vresolveTime\x124\n" +
 	"\x14resolved_by_admin_id\x18\x12 \x01(\tB\x03\xe0A\x03R\x11resolvedByAdminId\x12,\n" +
-	"\x0fresolution_note\x18\x13 \x01(\tB\x03\xe0A\x03R\x0eresolutionNote\x12F\n" +
-	"\bevidence\x18\x14 \x03(\v2%.hawkr.admin.seller.v1alpha1.EvidenceB\x03\xe0A\x03R\bevidence\x12T\n" +
+	"\x0fresolution_note\x18\x13 \x01(\tB\x03\xe0A\x03R\x0eresolutionNote\x12J\n" +
+	"\bevidence\x18\x14 \x03(\v2).hawkr.admin.moderation.v1alpha1.EvidenceB\x03\xe0A\x03R\bevidence\x12T\n" +
 	"\vsupplements\x18\x15 \x03(\v2-.hawkr.admin.seller.v1alpha1.ReportSupplementB\x03\xe0A\x03R\vsupplements\x12.\n" +
 	"\x10supplement_count\x18\x16 \x01(\x05B\x03\xe0A\x03R\x0fsupplementCount\x12U\n" +
 	"\x16latest_supplement_time\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x14latestSupplementTime\x12\x12\n" +
@@ -6018,195 +3463,19 @@ const file_hawkr_admin_seller_v1alpha1_governance_proto_rawDesc = "" +
 	"\x1bWithdrawCaseInquiryResponse\x12B\n" +
 	"\ainquiry\x18\x01 \x01(\v2(.hawkr.admin.seller.v1alpha1.CaseInquiryR\ainquiry\x125\n" +
 	"\x04case\x18\x02 \x01(\v2!.hawkr.admin.seller.v1alpha1.CaseR\x04case\x12+\n" +
-	"\x11already_withdrawn\x18\x03 \x01(\bR\x10alreadyWithdrawn\"\xd1\x04\n" +
-	"\x14CreateMeasureRequest\x12'\n" +
-	"\n" +
-	"request_id\x18\x01 \x01(\tB\b\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\x12\x1e\n" +
-	"\bstore_id\x18\x02 \x01(\tB\x03\xe0A\x02R\astoreId\x12!\n" +
-	"\tstatement\x18\x03 \x01(\tB\x03\xe0A\x02R\tstatement\x12\x17\n" +
-	"\x04note\x18\x04 \x01(\tB\x03\xe0A\x02R\x04note\x12E\n" +
-	"\awarning\x18\x05 \x01(\v2).hawkr.admin.seller.v1alpha1.WarningInputH\x00R\awarning\x12N\n" +
-	"\n" +
-	"suspension\x18\x06 \x01(\v2,.hawkr.admin.seller.v1alpha1.SuspensionInputH\x00R\n" +
-	"suspension\x12Q\n" +
-	"\vtermination\x18\a \x01(\v2-.hawkr.admin.seller.v1alpha1.TerminationInputH\x00R\vtermination\x12^\n" +
-	"\x10content_takedown\x18\b \x01(\v21.hawkr.admin.seller.v1alpha1.ContentTakedownInputH\x00R\x0fcontentTakedown\x12$\n" +
-	"\x0esource_case_id\x18\t \x01(\tR\fsourceCaseId\x129\n" +
-	"\x19source_authority_order_id\x18\n" +
-	" \x01(\tR\x16sourceAuthorityOrderIdB\t\n" +
-	"\ameasure\"^\n" +
-	"\fWarningInput\x12N\n" +
-	"\tviolation\x18\x01 \x01(\v2+.hawkr.admin.seller.v1alpha1.ViolationBasisB\x03\xe0A\x02R\tviolation\"\x95\x02\n" +
-	"\x0fSuspensionInput\x12K\n" +
-	"\tviolation\x18\x01 \x01(\v2+.hawkr.admin.seller.v1alpha1.ViolationBasisH\x00R\tviolation\x12<\n" +
-	"\x04risk\x18\x02 \x01(\v2&.hawkr.admin.seller.v1alpha1.RiskBasisH\x00R\x04risk\x125\n" +
-	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\x127\n" +
-	"\treview_by\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\breviewByB\a\n" +
-	"\x05basis\"\xaa\x01\n" +
-	"\x14ContentTakedownInput\x12B\n" +
-	"\bcontents\x18\x01 \x03(\v2!.hawkr.seller.v1alpha1.ContentRefB\x03\xe0A\x02R\bcontents\x12N\n" +
-	"\tviolation\x18\x02 \x01(\v2+.hawkr.admin.seller.v1alpha1.ViolationBasisB\x03\xe0A\x02R\tviolation\"\xae\x02\n" +
-	"\x10TerminationInput\x12E\n" +
-	"\x06ground\x18\x01 \x01(\x0e2(.hawkr.seller.v1alpha1.TerminationGroundB\x03\xe0A\x02R\x06ground\x12I\n" +
-	"\tviolation\x18\x02 \x01(\v2+.hawkr.admin.seller.v1alpha1.ViolationBasisR\tviolation\x12*\n" +
-	"\x11source_measure_id\x18\x03 \x01(\tR\x0fsourceMeasureId\x12@\n" +
-	"\x17cancel_unshipped_orders\x18\x04 \x01(\bB\x03\xe0A\x01H\x00R\x15cancelUnshippedOrders\x88\x01\x01B\x1a\n" +
-	"\x18_cancel_unshipped_orders\"\x7f\n" +
-	"\x0eViolationBasis\x12A\n" +
-	"\afinding\x18\x01 \x01(\v2'.hawkr.admin.seller.v1alpha1.NewFindingR\afinding\x12*\n" +
-	"\x11cited_finding_ids\x18\x02 \x03(\tR\x0fcitedFindingIds\"\x88\x02\n" +
-	"\n" +
-	"NewFinding\x12F\n" +
-	"\bcategory\x18\x01 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryB\x03\xe0A\x02R\bcategory\x12I\n" +
-	"\bseverity\x18\x02 \x01(\x0e2(.hawkr.seller.v1alpha1.ViolationSeverityB\x03\xe0A\x02R\bseverity\x12*\n" +
-	"\x11source_report_ids\x18\x03 \x03(\tR\x0fsourceReportIds\x12;\n" +
-	"\x1asource_authority_order_ids\x18\x04 \x03(\tR\x17sourceAuthorityOrderIds\"K\n" +
-	"\tRiskBasis\x12>\n" +
-	"\x06ground\x18\x01 \x01(\x0e2!.hawkr.seller.v1alpha1.RiskGroundB\x03\xe0A\x02R\x06ground\"W\n" +
-	"\x15CreateMeasureResponse\x12>\n" +
-	"\ameasure\x18\x01 \x01(\v2$.hawkr.admin.seller.v1alpha1.MeasureR\ameasure\"(\n" +
-	"\x11GetMeasureRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"T\n" +
-	"\x12GetMeasureResponse\x12>\n" +
-	"\ameasure\x18\x01 \x01(\v2$.hawkr.admin.seller.v1alpha1.MeasureR\ameasure\",\n" +
-	"\x15GetMatchReviewRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"Z\n" +
-	"\x16GetMatchReviewResponse\x12@\n" +
-	"\x06review\x18\x01 \x01(\v2(.hawkr.admin.seller.v1alpha1.MatchReviewR\x06review\"\xd7\x02\n" +
-	"\x19ResolveMatchReviewRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\x12\x17\n" +
-	"\x04etag\x18\x02 \x01(\tB\x03\xe0A\x02R\x04etag\x12Q\n" +
-	"\bdecision\x18\x03 \x01(\x0e20.hawkr.admin.seller.v1alpha1.MatchReviewDecisionB\x03\xe0A\x02R\bdecision\x12A\n" +
-	"\bcategory\x18\x04 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryR\bcategory\x12D\n" +
-	"\bseverity\x18\x05 \x01(\x0e2(.hawkr.seller.v1alpha1.ViolationSeverityR\bseverity\x12\x1c\n" +
-	"\tstatement\x18\x06 \x01(\tR\tstatement\x12\x12\n" +
-	"\x04note\x18\a \x01(\tR\x04note\"\x9e\x01\n" +
-	"\x1aResolveMatchReviewResponse\x12@\n" +
-	"\x06review\x18\x01 \x01(\v2(.hawkr.admin.seller.v1alpha1.MatchReviewR\x06review\x12>\n" +
-	"\ameasure\x18\x02 \x01(\v2$.hawkr.admin.seller.v1alpha1.MeasureR\ameasure\"\xca\x04\n" +
-	"\x13ListMeasuresRequest\x12\x1b\n" +
-	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
-	"\n" +
-	"page_token\x18\x02 \x01(\tR\tpageToken\x12\x19\n" +
-	"\bstore_id\x18\x03 \x01(\tR\astoreId\x12\x1d\n" +
-	"\n" +
-	"account_id\x18\x04 \x01(\tR\taccountId\x129\n" +
-	"\x05state\x18\x05 \x01(\x0e2#.hawkr.seller.v1alpha1.MeasureStateR\x05state\x129\n" +
-	"\x05basis\x18\x06 \x01(\x0e2#.hawkr.seller.v1alpha1.MeasureBasisR\x05basis\x12\x1d\n" +
-	"\n" +
-	"review_due\x18\a \x01(\bR\treviewDue\x12O\n" +
-	"\rrequest_state\x18\b \x01(\x0e2*.hawkr.seller.v1alpha1.MeasureRequestStateR\frequestState\x12L\n" +
-	"\frequest_kind\x18\t \x01(\x0e2).hawkr.seller.v1alpha1.MeasureRequestKindR\vrequestKind\x12$\n" +
-	"\x0esource_case_id\x18\n" +
-	" \x01(\tR\fsourceCaseId\x12(\n" +
-	"\x10source_report_id\x18\v \x01(\tR\x0esourceReportId\x129\n" +
-	"\x19source_authority_order_id\x18\f \x01(\tR\x16sourceAuthorityOrderId\"\x80\x01\n" +
-	"\x14ListMeasuresResponse\x12@\n" +
-	"\bmeasures\x18\x01 \x03(\v2$.hawkr.admin.seller.v1alpha1.MeasureR\bmeasures\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x9d\x01\n" +
-	"\x14UpdateMeasureRequest\x12C\n" +
-	"\ameasure\x18\x01 \x01(\v2$.hawkr.admin.seller.v1alpha1.MeasureB\x03\xe0A\x02R\ameasure\x12@\n" +
-	"\vupdate_mask\x18\x02 \x01(\v2\x1a.google.protobuf.FieldMaskB\x03\xe0A\x02R\n" +
-	"updateMask\"W\n" +
-	"\x15UpdateMeasureResponse\x12>\n" +
-	"\ameasure\x18\x01 \x01(\v2$.hawkr.admin.seller.v1alpha1.MeasureR\ameasure\"A\n" +
-	"\x11EndMeasureRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\x12\x17\n" +
-	"\x04etag\x18\x02 \x01(\tB\x03\xe0A\x02R\x04etag\"T\n" +
-	"\x12EndMeasureResponse\x12>\n" +
-	"\ameasure\x18\x01 \x01(\v2$.hawkr.admin.seller.v1alpha1.MeasureR\ameasure\"\xba\x01\n" +
-	"\x14RevokeMeasureRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\x12K\n" +
-	"\x06reason\x18\x02 \x01(\x0e2..hawkr.admin.seller.v1alpha1.AdminRevokeReasonB\x03\xe0A\x02R\x06reason\x12'\n" +
-	"\x0frevoke_findings\x18\x03 \x01(\bR\x0erevokeFindings\x12\x17\n" +
-	"\x04etag\x18\x04 \x01(\tB\x03\xe0A\x02R\x04etag\"W\n" +
-	"\x15RevokeMeasureResponse\x12>\n" +
-	"\ameasure\x18\x01 \x01(\v2$.hawkr.admin.seller.v1alpha1.MeasureR\ameasure\"\xa3\x01\n" +
-	"\x1cScheduleMeasureReviewRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\x12<\n" +
-	"\treview_by\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x02R\breviewBy\x12\x17\n" +
-	"\x04note\x18\x03 \x01(\tB\x03\xe0A\x02R\x04note\x12\x17\n" +
-	"\x04etag\x18\x04 \x01(\tB\x03\xe0A\x02R\x04etag\"_\n" +
-	"\x1dScheduleMeasureReviewResponse\x12>\n" +
-	"\ameasure\x18\x01 \x01(\v2$.hawkr.admin.seller.v1alpha1.MeasureR\ameasure\"j\n" +
-	" MarkLinkedAccountReviewedRequest\x12\"\n" +
-	"\n" +
-	"measure_id\x18\x01 \x01(\tB\x03\xe0A\x02R\tmeasureId\x12\"\n" +
-	"\n" +
-	"account_id\x18\x02 \x01(\tB\x03\xe0A\x02R\taccountId\"#\n" +
-	"!MarkLinkedAccountReviewedResponse\"\xe5\x01\n" +
-	"\x13DecideAppealRequest\x12\"\n" +
-	"\n" +
-	"measure_id\x18\x01 \x01(\tB\x03\xe0A\x02R\tmeasureId\x12K\n" +
-	"\bdecision\x18\x02 \x01(\x0e2*.hawkr.seller.v1alpha1.MeasureRequestStateB\x03\xe0A\x02R\bdecision\x12\x1b\n" +
-	"\x06reason\x18\x03 \x01(\tB\x03\xe0A\x02R\x06reason\x12'\n" +
-	"\x0frevoke_findings\x18\x04 \x01(\bR\x0erevokeFindings\x12\x17\n" +
-	"\x04etag\x18\x05 \x01(\tB\x03\xe0A\x02R\x04etag\"V\n" +
-	"\x14DecideAppealResponse\x12>\n" +
-	"\ameasure\x18\x01 \x01(\v2$.hawkr.admin.seller.v1alpha1.MeasureR\ameasure\"\xc1\x01\n" +
-	"\x18DecideRemediationRequest\x12\"\n" +
-	"\n" +
-	"measure_id\x18\x01 \x01(\tB\x03\xe0A\x02R\tmeasureId\x12K\n" +
-	"\bdecision\x18\x02 \x01(\x0e2*.hawkr.seller.v1alpha1.MeasureRequestStateB\x03\xe0A\x02R\bdecision\x12\x1b\n" +
-	"\x06reason\x18\x03 \x01(\tB\x03\xe0A\x02R\x06reason\x12\x17\n" +
-	"\x04etag\x18\x04 \x01(\tB\x03\xe0A\x02R\x04etag\"[\n" +
-	"\x19DecideRemediationResponse\x12>\n" +
-	"\ameasure\x18\x01 \x01(\v2$.hawkr.admin.seller.v1alpha1.MeasureR\ameasure\"\x8f\x02\n" +
-	"\x0eGovernanceNote\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x17\n" +
-	"\x04body\x18\x02 \x01(\tB\x03\xe0A\x02R\x04body\x122\n" +
-	"\x13created_by_admin_id\x18\x03 \x01(\tB\x03\xe0A\x03R\x10createdByAdminId\x12@\n" +
-	"\vcreate_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
-	"createTime\x12Y\n" +
-	"\x0fseverity_change\x18\x05 \x01(\v2+.hawkr.admin.seller.v1alpha1.SeverityChangeB\x03\xe0A\x03R\x0eseverityChange\"\xaa\x01\n" +
-	"\x0eSeverityChange\x12M\n" +
-	"\rfrom_severity\x18\x01 \x01(\x0e2(.hawkr.seller.v1alpha1.ViolationSeverityR\ffromSeverity\x12I\n" +
-	"\vto_severity\x18\x02 \x01(\x0e2(.hawkr.seller.v1alpha1.ViolationSeverityR\n" +
-	"toSeverity\"\x84\x01\n" +
-	"\x18CreateMeasureNoteRequest\x12\"\n" +
-	"\n" +
-	"measure_id\x18\x01 \x01(\tB\x03\xe0A\x02R\tmeasureId\x12D\n" +
-	"\x04note\x18\x02 \x01(\v2+.hawkr.admin.seller.v1alpha1.GovernanceNoteB\x03\xe0A\x02R\x04note\"\\\n" +
-	"\x19CreateMeasureNoteResponse\x12?\n" +
-	"\x04note\x18\x01 \x01(\v2+.hawkr.admin.seller.v1alpha1.GovernanceNoteR\x04note\"y\n" +
-	"\x17ListMeasureNotesRequest\x12\"\n" +
-	"\n" +
-	"measure_id\x18\x01 \x01(\tB\x03\xe0A\x02R\tmeasureId\x12\x1b\n" +
-	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x1d\n" +
-	"\n" +
-	"page_token\x18\x03 \x01(\tR\tpageToken\"\x85\x01\n" +
-	"\x18ListMeasureNotesResponse\x12A\n" +
-	"\x05notes\x18\x01 \x03(\v2+.hawkr.admin.seller.v1alpha1.GovernanceNoteR\x05notes\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"{\n" +
+	"\x11already_withdrawn\x18\x03 \x01(\bR\x10alreadyWithdrawn\"\x7f\n" +
 	"\x15CreateCaseNoteRequest\x12\x1c\n" +
-	"\acase_id\x18\x01 \x01(\tB\x03\xe0A\x02R\x06caseId\x12D\n" +
-	"\x04note\x18\x02 \x01(\v2+.hawkr.admin.seller.v1alpha1.GovernanceNoteB\x03\xe0A\x02R\x04note\"Y\n" +
-	"\x16CreateCaseNoteResponse\x12?\n" +
-	"\x04note\x18\x01 \x01(\v2+.hawkr.admin.seller.v1alpha1.GovernanceNoteR\x04note\"p\n" +
+	"\acase_id\x18\x01 \x01(\tB\x03\xe0A\x02R\x06caseId\x12H\n" +
+	"\x04note\x18\x02 \x01(\v2/.hawkr.admin.moderation.v1alpha1.GovernanceNoteB\x03\xe0A\x02R\x04note\"]\n" +
+	"\x16CreateCaseNoteResponse\x12C\n" +
+	"\x04note\x18\x01 \x01(\v2/.hawkr.admin.moderation.v1alpha1.GovernanceNoteR\x04note\"p\n" +
 	"\x14ListCaseNotesRequest\x12\x1c\n" +
 	"\acase_id\x18\x01 \x01(\tB\x03\xe0A\x02R\x06caseId\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x03 \x01(\tR\tpageToken\"\x82\x01\n" +
-	"\x15ListCaseNotesResponse\x12A\n" +
-	"\x05notes\x18\x01 \x03(\v2+.hawkr.admin.seller.v1alpha1.GovernanceNoteR\x05notes\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"*\n" +
-	"\x13GetViolationRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"\\\n" +
-	"\x14GetViolationResponse\x12D\n" +
-	"\tviolation\x18\x01 \x01(\v2&.hawkr.admin.seller.v1alpha1.ViolationR\tviolation\"\xcd\x01\n" +
-	"\x15ListViolationsRequest\x12\x1b\n" +
-	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
-	"\n" +
-	"page_token\x18\x02 \x01(\tR\tpageToken\x12\x19\n" +
-	"\bstore_id\x18\x03 \x01(\tR\astoreId\x12\x1d\n" +
-	"\n" +
-	"account_id\x18\x04 \x01(\tR\taccountId\x12>\n" +
-	"\x06status\x18\x05 \x01(\x0e2&.hawkr.seller.v1alpha1.ViolationStatusR\x06status\"\x88\x01\n" +
-	"\x16ListViolationsResponse\x12F\n" +
-	"\n" +
-	"violations\x18\x01 \x03(\v2&.hawkr.admin.seller.v1alpha1.ViolationR\n" +
-	"violations\x12&\n" +
+	"page_token\x18\x03 \x01(\tR\tpageToken\"\x86\x01\n" +
+	"\x15ListCaseNotesResponse\x12E\n" +
+	"\x05notes\x18\x01 \x03(\v2/.hawkr.admin.moderation.v1alpha1.GovernanceNoteR\x05notes\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken*\x82\x01\n" +
 	"\vReportState\x12\x1c\n" +
 	"\x18REPORT_STATE_UNSPECIFIED\x10\x00\x12 \n" +
@@ -6224,12 +3493,7 @@ const file_hawkr_admin_seller_v1alpha1_governance_proto_rawDesc = "" +
 	"\fCaseDecision\x12\x1d\n" +
 	"\x19CASE_DECISION_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aCASE_DECISION_ACTION_TAKEN\x10\x01\x12\x1b\n" +
-	"\x17CASE_DECISION_NO_ACTION\x10\x02*\xac\x01\n" +
-	"\x11AdminRevokeReason\x12#\n" +
-	"\x1fADMIN_REVOKE_REASON_UNSPECIFIED\x10\x00\x12(\n" +
-	"$ADMIN_REVOKE_REASON_ADMIN_CORRECTION\x10\x01\x12)\n" +
-	"%ADMIN_REVOKE_REASON_EXTERNAL_DECISION\x10\x02\x12\x1d\n" +
-	"\x19ADMIN_REVOKE_REASON_OTHER\x10\x032\x84(\n" +
+	"\x17CASE_DECISION_NO_ACTION\x10\x022\xfd\x0f\n" +
 	"\x1cSellerGovernanceAdminService\x12u\n" +
 	"\vListReports\x12/.hawkr.admin.seller.v1alpha1.ListReportsRequest\x1a0.hawkr.admin.seller.v1alpha1.ListReportsResponse\"\x03\x90\x02\x01\x12o\n" +
 	"\tGetReport\x12-.hawkr.admin.seller.v1alpha1.GetReportRequest\x1a..hawkr.admin.seller.v1alpha1.GetReportResponse\"\x03\x90\x02\x01\x12\x9f\x01\n" +
@@ -6246,34 +3510,9 @@ const file_hawkr_admin_seller_v1alpha1_governance_proto_rawDesc = "" +
 	"\x11CreateCaseInquiry\x125.hawkr.admin.seller.v1alpha1.CreateCaseInquiryRequest\x1a6.hawkr.admin.seller.v1alpha1.CreateCaseInquiryResponse\x12\x87\x01\n" +
 	"\x11ListCaseInquiries\x125.hawkr.admin.seller.v1alpha1.ListCaseInquiriesRequest\x1a6.hawkr.admin.seller.v1alpha1.ListCaseInquiriesResponse\"\x03\x90\x02\x01\x12\x91\x01\n" +
 	"\x16RecordCaseInquiryReply\x12:.hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyRequest\x1a;.hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyResponse\x12\x88\x01\n" +
-	"\x13WithdrawCaseInquiry\x127.hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryRequest\x1a8.hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryResponse\x12\x8b\x01\n" +
-	"\x14CreateAuthorityOrder\x128.hawkr.admin.seller.v1alpha1.CreateAuthorityOrderRequest\x1a9.hawkr.admin.seller.v1alpha1.CreateAuthorityOrderResponse\x12\x8d\x01\n" +
-	"\x13ListAuthorityOrders\x127.hawkr.admin.seller.v1alpha1.ListAuthorityOrdersRequest\x1a8.hawkr.admin.seller.v1alpha1.ListAuthorityOrdersResponse\"\x03\x90\x02\x01\x12\x87\x01\n" +
-	"\x11GetAuthorityOrder\x125.hawkr.admin.seller.v1alpha1.GetAuthorityOrderRequest\x1a6.hawkr.admin.seller.v1alpha1.GetAuthorityOrderResponse\"\x03\x90\x02\x01\x12\x91\x01\n" +
-	"\x16CompleteAuthorityOrder\x12:.hawkr.admin.seller.v1alpha1.CompleteAuthorityOrderRequest\x1a;.hawkr.admin.seller.v1alpha1.CompleteAuthorityOrderResponse\x12\x97\x01\n" +
-	"\x18ExtendAuthorityOrderHold\x12<.hawkr.admin.seller.v1alpha1.ExtendAuthorityOrderHoldRequest\x1a=.hawkr.admin.seller.v1alpha1.ExtendAuthorityOrderHoldResponse\x12\xa0\x01\n" +
-	"\x1bRecordAuthorityTargetNotice\x12?.hawkr.admin.seller.v1alpha1.RecordAuthorityTargetNoticeRequest\x1a@.hawkr.admin.seller.v1alpha1.RecordAuthorityTargetNoticeResponse\x12\x8b\x01\n" +
-	"\x14RevokeAuthorityOrder\x128.hawkr.admin.seller.v1alpha1.RevokeAuthorityOrderRequest\x1a9.hawkr.admin.seller.v1alpha1.RevokeAuthorityOrderResponse\x12v\n" +
-	"\rCreateMeasure\x121.hawkr.admin.seller.v1alpha1.CreateMeasureRequest\x1a2.hawkr.admin.seller.v1alpha1.CreateMeasureResponse\x12r\n" +
-	"\n" +
-	"GetMeasure\x12..hawkr.admin.seller.v1alpha1.GetMeasureRequest\x1a/.hawkr.admin.seller.v1alpha1.GetMeasureResponse\"\x03\x90\x02\x01\x12~\n" +
-	"\x0eGetMatchReview\x122.hawkr.admin.seller.v1alpha1.GetMatchReviewRequest\x1a3.hawkr.admin.seller.v1alpha1.GetMatchReviewResponse\"\x03\x90\x02\x01\x12\x85\x01\n" +
-	"\x12ResolveMatchReview\x126.hawkr.admin.seller.v1alpha1.ResolveMatchReviewRequest\x1a7.hawkr.admin.seller.v1alpha1.ResolveMatchReviewResponse\x12x\n" +
-	"\fListMeasures\x120.hawkr.admin.seller.v1alpha1.ListMeasuresRequest\x1a1.hawkr.admin.seller.v1alpha1.ListMeasuresResponse\"\x03\x90\x02\x01\x12v\n" +
-	"\rUpdateMeasure\x121.hawkr.admin.seller.v1alpha1.UpdateMeasureRequest\x1a2.hawkr.admin.seller.v1alpha1.UpdateMeasureResponse\x12m\n" +
-	"\n" +
-	"EndMeasure\x12..hawkr.admin.seller.v1alpha1.EndMeasureRequest\x1a/.hawkr.admin.seller.v1alpha1.EndMeasureResponse\x12v\n" +
-	"\rRevokeMeasure\x121.hawkr.admin.seller.v1alpha1.RevokeMeasureRequest\x1a2.hawkr.admin.seller.v1alpha1.RevokeMeasureResponse\x12\x8e\x01\n" +
-	"\x15ScheduleMeasureReview\x129.hawkr.admin.seller.v1alpha1.ScheduleMeasureReviewRequest\x1a:.hawkr.admin.seller.v1alpha1.ScheduleMeasureReviewResponse\x12\x9f\x01\n" +
-	"\x19MarkLinkedAccountReviewed\x12=.hawkr.admin.seller.v1alpha1.MarkLinkedAccountReviewedRequest\x1a>.hawkr.admin.seller.v1alpha1.MarkLinkedAccountReviewedResponse\"\x03\x90\x02\x02\x12s\n" +
-	"\fDecideAppeal\x120.hawkr.admin.seller.v1alpha1.DecideAppealRequest\x1a1.hawkr.admin.seller.v1alpha1.DecideAppealResponse\x12\x82\x01\n" +
-	"\x11DecideRemediation\x125.hawkr.admin.seller.v1alpha1.DecideRemediationRequest\x1a6.hawkr.admin.seller.v1alpha1.DecideRemediationResponse\x12\x82\x01\n" +
-	"\x11CreateMeasureNote\x125.hawkr.admin.seller.v1alpha1.CreateMeasureNoteRequest\x1a6.hawkr.admin.seller.v1alpha1.CreateMeasureNoteResponse\x12\x84\x01\n" +
-	"\x10ListMeasureNotes\x124.hawkr.admin.seller.v1alpha1.ListMeasureNotesRequest\x1a5.hawkr.admin.seller.v1alpha1.ListMeasureNotesResponse\"\x03\x90\x02\x01\x12y\n" +
+	"\x13WithdrawCaseInquiry\x127.hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryRequest\x1a8.hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryResponse\x12y\n" +
 	"\x0eCreateCaseNote\x122.hawkr.admin.seller.v1alpha1.CreateCaseNoteRequest\x1a3.hawkr.admin.seller.v1alpha1.CreateCaseNoteResponse\x12{\n" +
-	"\rListCaseNotes\x121.hawkr.admin.seller.v1alpha1.ListCaseNotesRequest\x1a2.hawkr.admin.seller.v1alpha1.ListCaseNotesResponse\"\x03\x90\x02\x01\x12x\n" +
-	"\fGetViolation\x120.hawkr.admin.seller.v1alpha1.GetViolationRequest\x1a1.hawkr.admin.seller.v1alpha1.GetViolationResponse\"\x03\x90\x02\x01\x12~\n" +
-	"\x0eListViolations\x122.hawkr.admin.seller.v1alpha1.ListViolationsRequest\x1a3.hawkr.admin.seller.v1alpha1.ListViolationsResponse\"\x03\x90\x02\x01B\xa6\x02\n" +
+	"\rListCaseNotes\x121.hawkr.admin.seller.v1alpha1.ListCaseNotesRequest\x1a2.hawkr.admin.seller.v1alpha1.ListCaseNotesResponse\"\x03\x90\x02\x01B\xa6\x02\n" +
 	"\x1fcom.hawkr.admin.seller.v1alpha1B\x0fGovernanceProtoP\x01Zcgithub.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1;sellerv1alpha1\xa2\x02\x03HAS\xaa\x02\x1bHawkr.Admin.Seller.V1alpha1\xca\x02\x1bHawkr\\Admin\\Seller\\V1alpha1\xe2\x02'Hawkr\\Admin\\Seller\\V1alpha1\\GPBMetadata\xea\x02\x1eHawkr::Admin::Seller::V1alpha1b\x06proto3"
 
 var (
@@ -6288,341 +3527,175 @@ func file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescGZIP() []byte {
 	return file_hawkr_admin_seller_v1alpha1_governance_proto_rawDescData
 }
 
-var file_hawkr_admin_seller_v1alpha1_governance_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes = make([]protoimpl.MessageInfo, 83)
+var file_hawkr_admin_seller_v1alpha1_governance_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_hawkr_admin_seller_v1alpha1_governance_proto_goTypes = []any{
-	(ReportState)(0),                            // 0: hawkr.admin.seller.v1alpha1.ReportState
-	(CaseState)(0),                              // 1: hawkr.admin.seller.v1alpha1.CaseState
-	(CaseCloseReason)(0),                        // 2: hawkr.admin.seller.v1alpha1.CaseCloseReason
-	(CaseDecision)(0),                           // 3: hawkr.admin.seller.v1alpha1.CaseDecision
-	(AdminRevokeReason)(0),                      // 4: hawkr.admin.seller.v1alpha1.AdminRevokeReason
-	(*Report)(nil),                              // 5: hawkr.admin.seller.v1alpha1.Report
-	(*ReportSupplement)(nil),                    // 6: hawkr.admin.seller.v1alpha1.ReportSupplement
-	(*Case)(nil),                                // 7: hawkr.admin.seller.v1alpha1.Case
-	(*OutcomeOption)(nil),                       // 8: hawkr.admin.seller.v1alpha1.OutcomeOption
-	(*TriageTarget)(nil),                        // 9: hawkr.admin.seller.v1alpha1.TriageTarget
-	(*CaseTarget)(nil),                          // 10: hawkr.admin.seller.v1alpha1.CaseTarget
-	(*JoinCase)(nil),                            // 11: hawkr.admin.seller.v1alpha1.JoinCase
-	(*OpenNewCase)(nil),                         // 12: hawkr.admin.seller.v1alpha1.OpenNewCase
-	(*DecisionOption)(nil),                      // 13: hawkr.admin.seller.v1alpha1.DecisionOption
-	(*ReportMove)(nil),                          // 14: hawkr.admin.seller.v1alpha1.ReportMove
-	(*ListReportsRequest)(nil),                  // 15: hawkr.admin.seller.v1alpha1.ListReportsRequest
-	(*ListReportsResponse)(nil),                 // 16: hawkr.admin.seller.v1alpha1.ListReportsResponse
-	(*GetReportRequest)(nil),                    // 17: hawkr.admin.seller.v1alpha1.GetReportRequest
-	(*GetReportResponse)(nil),                   // 18: hawkr.admin.seller.v1alpha1.GetReportResponse
-	(*MarkReportSupplementsSeenRequest)(nil),    // 19: hawkr.admin.seller.v1alpha1.MarkReportSupplementsSeenRequest
-	(*MarkReportSupplementsSeenResponse)(nil),   // 20: hawkr.admin.seller.v1alpha1.MarkReportSupplementsSeenResponse
-	(*TriageReportRequest)(nil),                 // 21: hawkr.admin.seller.v1alpha1.TriageReportRequest
-	(*TriageReportResponse)(nil),                // 22: hawkr.admin.seller.v1alpha1.TriageReportResponse
-	(*ResolveReportRequest)(nil),                // 23: hawkr.admin.seller.v1alpha1.ResolveReportRequest
-	(*ResolveReportResponse)(nil),               // 24: hawkr.admin.seller.v1alpha1.ResolveReportResponse
-	(*MoveReportRequest)(nil),                   // 25: hawkr.admin.seller.v1alpha1.MoveReportRequest
-	(*MoveReportResponse)(nil),                  // 26: hawkr.admin.seller.v1alpha1.MoveReportResponse
-	(*ListCasesRequest)(nil),                    // 27: hawkr.admin.seller.v1alpha1.ListCasesRequest
-	(*ListCasesResponse)(nil),                   // 28: hawkr.admin.seller.v1alpha1.ListCasesResponse
-	(*GetCaseRequest)(nil),                      // 29: hawkr.admin.seller.v1alpha1.GetCaseRequest
-	(*GetCaseResponse)(nil),                     // 30: hawkr.admin.seller.v1alpha1.GetCaseResponse
-	(*DecideCaseRequest)(nil),                   // 31: hawkr.admin.seller.v1alpha1.DecideCaseRequest
-	(*DecideCaseResponse)(nil),                  // 32: hawkr.admin.seller.v1alpha1.DecideCaseResponse
-	(*ChangeCaseSeverityRequest)(nil),           // 33: hawkr.admin.seller.v1alpha1.ChangeCaseSeverityRequest
-	(*ChangeCaseSeverityResponse)(nil),          // 34: hawkr.admin.seller.v1alpha1.ChangeCaseSeverityResponse
-	(*CreateCaseInquiryRequest)(nil),            // 35: hawkr.admin.seller.v1alpha1.CreateCaseInquiryRequest
-	(*CreateCaseInquiryResponse)(nil),           // 36: hawkr.admin.seller.v1alpha1.CreateCaseInquiryResponse
-	(*ListCaseInquiriesRequest)(nil),            // 37: hawkr.admin.seller.v1alpha1.ListCaseInquiriesRequest
-	(*ListCaseInquiriesResponse)(nil),           // 38: hawkr.admin.seller.v1alpha1.ListCaseInquiriesResponse
-	(*RecordCaseInquiryReplyRequest)(nil),       // 39: hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyRequest
-	(*RecordCaseInquiryReplyResponse)(nil),      // 40: hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyResponse
-	(*WithdrawCaseInquiryRequest)(nil),          // 41: hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryRequest
-	(*WithdrawCaseInquiryResponse)(nil),         // 42: hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryResponse
-	(*CreateMeasureRequest)(nil),                // 43: hawkr.admin.seller.v1alpha1.CreateMeasureRequest
-	(*WarningInput)(nil),                        // 44: hawkr.admin.seller.v1alpha1.WarningInput
-	(*SuspensionInput)(nil),                     // 45: hawkr.admin.seller.v1alpha1.SuspensionInput
-	(*ContentTakedownInput)(nil),                // 46: hawkr.admin.seller.v1alpha1.ContentTakedownInput
-	(*TerminationInput)(nil),                    // 47: hawkr.admin.seller.v1alpha1.TerminationInput
-	(*ViolationBasis)(nil),                      // 48: hawkr.admin.seller.v1alpha1.ViolationBasis
-	(*NewFinding)(nil),                          // 49: hawkr.admin.seller.v1alpha1.NewFinding
-	(*RiskBasis)(nil),                           // 50: hawkr.admin.seller.v1alpha1.RiskBasis
-	(*CreateMeasureResponse)(nil),               // 51: hawkr.admin.seller.v1alpha1.CreateMeasureResponse
-	(*GetMeasureRequest)(nil),                   // 52: hawkr.admin.seller.v1alpha1.GetMeasureRequest
-	(*GetMeasureResponse)(nil),                  // 53: hawkr.admin.seller.v1alpha1.GetMeasureResponse
-	(*GetMatchReviewRequest)(nil),               // 54: hawkr.admin.seller.v1alpha1.GetMatchReviewRequest
-	(*GetMatchReviewResponse)(nil),              // 55: hawkr.admin.seller.v1alpha1.GetMatchReviewResponse
-	(*ResolveMatchReviewRequest)(nil),           // 56: hawkr.admin.seller.v1alpha1.ResolveMatchReviewRequest
-	(*ResolveMatchReviewResponse)(nil),          // 57: hawkr.admin.seller.v1alpha1.ResolveMatchReviewResponse
-	(*ListMeasuresRequest)(nil),                 // 58: hawkr.admin.seller.v1alpha1.ListMeasuresRequest
-	(*ListMeasuresResponse)(nil),                // 59: hawkr.admin.seller.v1alpha1.ListMeasuresResponse
-	(*UpdateMeasureRequest)(nil),                // 60: hawkr.admin.seller.v1alpha1.UpdateMeasureRequest
-	(*UpdateMeasureResponse)(nil),               // 61: hawkr.admin.seller.v1alpha1.UpdateMeasureResponse
-	(*EndMeasureRequest)(nil),                   // 62: hawkr.admin.seller.v1alpha1.EndMeasureRequest
-	(*EndMeasureResponse)(nil),                  // 63: hawkr.admin.seller.v1alpha1.EndMeasureResponse
-	(*RevokeMeasureRequest)(nil),                // 64: hawkr.admin.seller.v1alpha1.RevokeMeasureRequest
-	(*RevokeMeasureResponse)(nil),               // 65: hawkr.admin.seller.v1alpha1.RevokeMeasureResponse
-	(*ScheduleMeasureReviewRequest)(nil),        // 66: hawkr.admin.seller.v1alpha1.ScheduleMeasureReviewRequest
-	(*ScheduleMeasureReviewResponse)(nil),       // 67: hawkr.admin.seller.v1alpha1.ScheduleMeasureReviewResponse
-	(*MarkLinkedAccountReviewedRequest)(nil),    // 68: hawkr.admin.seller.v1alpha1.MarkLinkedAccountReviewedRequest
-	(*MarkLinkedAccountReviewedResponse)(nil),   // 69: hawkr.admin.seller.v1alpha1.MarkLinkedAccountReviewedResponse
-	(*DecideAppealRequest)(nil),                 // 70: hawkr.admin.seller.v1alpha1.DecideAppealRequest
-	(*DecideAppealResponse)(nil),                // 71: hawkr.admin.seller.v1alpha1.DecideAppealResponse
-	(*DecideRemediationRequest)(nil),            // 72: hawkr.admin.seller.v1alpha1.DecideRemediationRequest
-	(*DecideRemediationResponse)(nil),           // 73: hawkr.admin.seller.v1alpha1.DecideRemediationResponse
-	(*GovernanceNote)(nil),                      // 74: hawkr.admin.seller.v1alpha1.GovernanceNote
-	(*SeverityChange)(nil),                      // 75: hawkr.admin.seller.v1alpha1.SeverityChange
-	(*CreateMeasureNoteRequest)(nil),            // 76: hawkr.admin.seller.v1alpha1.CreateMeasureNoteRequest
-	(*CreateMeasureNoteResponse)(nil),           // 77: hawkr.admin.seller.v1alpha1.CreateMeasureNoteResponse
-	(*ListMeasureNotesRequest)(nil),             // 78: hawkr.admin.seller.v1alpha1.ListMeasureNotesRequest
-	(*ListMeasureNotesResponse)(nil),            // 79: hawkr.admin.seller.v1alpha1.ListMeasureNotesResponse
-	(*CreateCaseNoteRequest)(nil),               // 80: hawkr.admin.seller.v1alpha1.CreateCaseNoteRequest
-	(*CreateCaseNoteResponse)(nil),              // 81: hawkr.admin.seller.v1alpha1.CreateCaseNoteResponse
-	(*ListCaseNotesRequest)(nil),                // 82: hawkr.admin.seller.v1alpha1.ListCaseNotesRequest
-	(*ListCaseNotesResponse)(nil),               // 83: hawkr.admin.seller.v1alpha1.ListCaseNotesResponse
-	(*GetViolationRequest)(nil),                 // 84: hawkr.admin.seller.v1alpha1.GetViolationRequest
-	(*GetViolationResponse)(nil),                // 85: hawkr.admin.seller.v1alpha1.GetViolationResponse
-	(*ListViolationsRequest)(nil),               // 86: hawkr.admin.seller.v1alpha1.ListViolationsRequest
-	(*ListViolationsResponse)(nil),              // 87: hawkr.admin.seller.v1alpha1.ListViolationsResponse
-	(v1alpha1.PolicyCategory)(0),                // 88: hawkr.common.v1alpha1.PolicyCategory
-	(*timestamppb.Timestamp)(nil),               // 89: google.protobuf.Timestamp
-	(v1alpha11.ReportOutcome)(0),                // 90: hawkr.seller.v1alpha1.ReportOutcome
-	(*Evidence)(nil),                            // 91: hawkr.admin.seller.v1alpha1.Evidence
-	(*v1alpha1.Deadline)(nil),                   // 92: hawkr.common.v1alpha1.Deadline
-	(v1alpha11.ViolationSeverity)(0),            // 93: hawkr.seller.v1alpha1.ViolationSeverity
-	(CaseInquiryKind)(0),                        // 94: hawkr.admin.seller.v1alpha1.CaseInquiryKind
-	(*CaseInquiry)(nil),                         // 95: hawkr.admin.seller.v1alpha1.CaseInquiry
-	(CaseInquiryReplyChannel)(0),                // 96: hawkr.admin.seller.v1alpha1.CaseInquiryReplyChannel
-	(*v1alpha11.ContentRef)(nil),                // 97: hawkr.seller.v1alpha1.ContentRef
-	(v1alpha11.TerminationGround)(0),            // 98: hawkr.seller.v1alpha1.TerminationGround
-	(v1alpha11.RiskGround)(0),                   // 99: hawkr.seller.v1alpha1.RiskGround
-	(*Measure)(nil),                             // 100: hawkr.admin.seller.v1alpha1.Measure
-	(*MatchReview)(nil),                         // 101: hawkr.admin.seller.v1alpha1.MatchReview
-	(MatchReviewDecision)(0),                    // 102: hawkr.admin.seller.v1alpha1.MatchReviewDecision
-	(v1alpha11.MeasureState)(0),                 // 103: hawkr.seller.v1alpha1.MeasureState
-	(v1alpha11.MeasureBasis)(0),                 // 104: hawkr.seller.v1alpha1.MeasureBasis
-	(v1alpha11.MeasureRequestState)(0),          // 105: hawkr.seller.v1alpha1.MeasureRequestState
-	(v1alpha11.MeasureRequestKind)(0),           // 106: hawkr.seller.v1alpha1.MeasureRequestKind
-	(*fieldmaskpb.FieldMask)(nil),               // 107: google.protobuf.FieldMask
-	(*Violation)(nil),                           // 108: hawkr.admin.seller.v1alpha1.Violation
-	(v1alpha11.ViolationStatus)(0),              // 109: hawkr.seller.v1alpha1.ViolationStatus
-	(*CreateAuthorityOrderRequest)(nil),         // 110: hawkr.admin.seller.v1alpha1.CreateAuthorityOrderRequest
-	(*ListAuthorityOrdersRequest)(nil),          // 111: hawkr.admin.seller.v1alpha1.ListAuthorityOrdersRequest
-	(*GetAuthorityOrderRequest)(nil),            // 112: hawkr.admin.seller.v1alpha1.GetAuthorityOrderRequest
-	(*CompleteAuthorityOrderRequest)(nil),       // 113: hawkr.admin.seller.v1alpha1.CompleteAuthorityOrderRequest
-	(*ExtendAuthorityOrderHoldRequest)(nil),     // 114: hawkr.admin.seller.v1alpha1.ExtendAuthorityOrderHoldRequest
-	(*RecordAuthorityTargetNoticeRequest)(nil),  // 115: hawkr.admin.seller.v1alpha1.RecordAuthorityTargetNoticeRequest
-	(*RevokeAuthorityOrderRequest)(nil),         // 116: hawkr.admin.seller.v1alpha1.RevokeAuthorityOrderRequest
-	(*CreateAuthorityOrderResponse)(nil),        // 117: hawkr.admin.seller.v1alpha1.CreateAuthorityOrderResponse
-	(*ListAuthorityOrdersResponse)(nil),         // 118: hawkr.admin.seller.v1alpha1.ListAuthorityOrdersResponse
-	(*GetAuthorityOrderResponse)(nil),           // 119: hawkr.admin.seller.v1alpha1.GetAuthorityOrderResponse
-	(*CompleteAuthorityOrderResponse)(nil),      // 120: hawkr.admin.seller.v1alpha1.CompleteAuthorityOrderResponse
-	(*ExtendAuthorityOrderHoldResponse)(nil),    // 121: hawkr.admin.seller.v1alpha1.ExtendAuthorityOrderHoldResponse
-	(*RecordAuthorityTargetNoticeResponse)(nil), // 122: hawkr.admin.seller.v1alpha1.RecordAuthorityTargetNoticeResponse
-	(*RevokeAuthorityOrderResponse)(nil),        // 123: hawkr.admin.seller.v1alpha1.RevokeAuthorityOrderResponse
+	(ReportState)(0),                          // 0: hawkr.admin.seller.v1alpha1.ReportState
+	(CaseState)(0),                            // 1: hawkr.admin.seller.v1alpha1.CaseState
+	(CaseCloseReason)(0),                      // 2: hawkr.admin.seller.v1alpha1.CaseCloseReason
+	(CaseDecision)(0),                         // 3: hawkr.admin.seller.v1alpha1.CaseDecision
+	(*Report)(nil),                            // 4: hawkr.admin.seller.v1alpha1.Report
+	(*ReportSupplement)(nil),                  // 5: hawkr.admin.seller.v1alpha1.ReportSupplement
+	(*Case)(nil),                              // 6: hawkr.admin.seller.v1alpha1.Case
+	(*OutcomeOption)(nil),                     // 7: hawkr.admin.seller.v1alpha1.OutcomeOption
+	(*TriageTarget)(nil),                      // 8: hawkr.admin.seller.v1alpha1.TriageTarget
+	(*CaseTarget)(nil),                        // 9: hawkr.admin.seller.v1alpha1.CaseTarget
+	(*JoinCase)(nil),                          // 10: hawkr.admin.seller.v1alpha1.JoinCase
+	(*OpenNewCase)(nil),                       // 11: hawkr.admin.seller.v1alpha1.OpenNewCase
+	(*DecisionOption)(nil),                    // 12: hawkr.admin.seller.v1alpha1.DecisionOption
+	(*ReportMove)(nil),                        // 13: hawkr.admin.seller.v1alpha1.ReportMove
+	(*ListReportsRequest)(nil),                // 14: hawkr.admin.seller.v1alpha1.ListReportsRequest
+	(*ListReportsResponse)(nil),               // 15: hawkr.admin.seller.v1alpha1.ListReportsResponse
+	(*GetReportRequest)(nil),                  // 16: hawkr.admin.seller.v1alpha1.GetReportRequest
+	(*GetReportResponse)(nil),                 // 17: hawkr.admin.seller.v1alpha1.GetReportResponse
+	(*MarkReportSupplementsSeenRequest)(nil),  // 18: hawkr.admin.seller.v1alpha1.MarkReportSupplementsSeenRequest
+	(*MarkReportSupplementsSeenResponse)(nil), // 19: hawkr.admin.seller.v1alpha1.MarkReportSupplementsSeenResponse
+	(*TriageReportRequest)(nil),               // 20: hawkr.admin.seller.v1alpha1.TriageReportRequest
+	(*TriageReportResponse)(nil),              // 21: hawkr.admin.seller.v1alpha1.TriageReportResponse
+	(*ResolveReportRequest)(nil),              // 22: hawkr.admin.seller.v1alpha1.ResolveReportRequest
+	(*ResolveReportResponse)(nil),             // 23: hawkr.admin.seller.v1alpha1.ResolveReportResponse
+	(*MoveReportRequest)(nil),                 // 24: hawkr.admin.seller.v1alpha1.MoveReportRequest
+	(*MoveReportResponse)(nil),                // 25: hawkr.admin.seller.v1alpha1.MoveReportResponse
+	(*ListCasesRequest)(nil),                  // 26: hawkr.admin.seller.v1alpha1.ListCasesRequest
+	(*ListCasesResponse)(nil),                 // 27: hawkr.admin.seller.v1alpha1.ListCasesResponse
+	(*GetCaseRequest)(nil),                    // 28: hawkr.admin.seller.v1alpha1.GetCaseRequest
+	(*GetCaseResponse)(nil),                   // 29: hawkr.admin.seller.v1alpha1.GetCaseResponse
+	(*DecideCaseRequest)(nil),                 // 30: hawkr.admin.seller.v1alpha1.DecideCaseRequest
+	(*DecideCaseResponse)(nil),                // 31: hawkr.admin.seller.v1alpha1.DecideCaseResponse
+	(*ChangeCaseSeverityRequest)(nil),         // 32: hawkr.admin.seller.v1alpha1.ChangeCaseSeverityRequest
+	(*ChangeCaseSeverityResponse)(nil),        // 33: hawkr.admin.seller.v1alpha1.ChangeCaseSeverityResponse
+	(*CreateCaseInquiryRequest)(nil),          // 34: hawkr.admin.seller.v1alpha1.CreateCaseInquiryRequest
+	(*CreateCaseInquiryResponse)(nil),         // 35: hawkr.admin.seller.v1alpha1.CreateCaseInquiryResponse
+	(*ListCaseInquiriesRequest)(nil),          // 36: hawkr.admin.seller.v1alpha1.ListCaseInquiriesRequest
+	(*ListCaseInquiriesResponse)(nil),         // 37: hawkr.admin.seller.v1alpha1.ListCaseInquiriesResponse
+	(*RecordCaseInquiryReplyRequest)(nil),     // 38: hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyRequest
+	(*RecordCaseInquiryReplyResponse)(nil),    // 39: hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyResponse
+	(*WithdrawCaseInquiryRequest)(nil),        // 40: hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryRequest
+	(*WithdrawCaseInquiryResponse)(nil),       // 41: hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryResponse
+	(*CreateCaseNoteRequest)(nil),             // 42: hawkr.admin.seller.v1alpha1.CreateCaseNoteRequest
+	(*CreateCaseNoteResponse)(nil),            // 43: hawkr.admin.seller.v1alpha1.CreateCaseNoteResponse
+	(*ListCaseNotesRequest)(nil),              // 44: hawkr.admin.seller.v1alpha1.ListCaseNotesRequest
+	(*ListCaseNotesResponse)(nil),             // 45: hawkr.admin.seller.v1alpha1.ListCaseNotesResponse
+	(v1alpha1.PolicyCategory)(0),              // 46: hawkr.common.v1alpha1.PolicyCategory
+	(*timestamppb.Timestamp)(nil),             // 47: google.protobuf.Timestamp
+	(v1alpha11.ReportOutcome)(0),              // 48: hawkr.seller.v1alpha1.ReportOutcome
+	(*v1alpha12.Evidence)(nil),                // 49: hawkr.admin.moderation.v1alpha1.Evidence
+	(*v1alpha1.Deadline)(nil),                 // 50: hawkr.common.v1alpha1.Deadline
+	(v1alpha11.ViolationSeverity)(0),          // 51: hawkr.seller.v1alpha1.ViolationSeverity
+	(CaseInquiryKind)(0),                      // 52: hawkr.admin.seller.v1alpha1.CaseInquiryKind
+	(*CaseInquiry)(nil),                       // 53: hawkr.admin.seller.v1alpha1.CaseInquiry
+	(CaseInquiryReplyChannel)(0),              // 54: hawkr.admin.seller.v1alpha1.CaseInquiryReplyChannel
+	(*v1alpha12.GovernanceNote)(nil),          // 55: hawkr.admin.moderation.v1alpha1.GovernanceNote
 }
 var file_hawkr_admin_seller_v1alpha1_governance_proto_depIdxs = []int32{
-	88,  // 0: hawkr.admin.seller.v1alpha1.Report.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	0,   // 1: hawkr.admin.seller.v1alpha1.Report.state:type_name -> hawkr.admin.seller.v1alpha1.ReportState
-	88,  // 2: hawkr.admin.seller.v1alpha1.Report.assessed_category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	89,  // 3: hawkr.admin.seller.v1alpha1.Report.triage_time:type_name -> google.protobuf.Timestamp
-	90,  // 4: hawkr.admin.seller.v1alpha1.Report.outcome:type_name -> hawkr.seller.v1alpha1.ReportOutcome
-	89,  // 5: hawkr.admin.seller.v1alpha1.Report.resolve_time:type_name -> google.protobuf.Timestamp
-	91,  // 6: hawkr.admin.seller.v1alpha1.Report.evidence:type_name -> hawkr.admin.seller.v1alpha1.Evidence
-	6,   // 7: hawkr.admin.seller.v1alpha1.Report.supplements:type_name -> hawkr.admin.seller.v1alpha1.ReportSupplement
-	89,  // 8: hawkr.admin.seller.v1alpha1.Report.latest_supplement_time:type_name -> google.protobuf.Timestamp
-	8,   // 9: hawkr.admin.seller.v1alpha1.Report.available_outcomes:type_name -> hawkr.admin.seller.v1alpha1.OutcomeOption
-	88,  // 10: hawkr.admin.seller.v1alpha1.Report.effective_category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	9,   // 11: hawkr.admin.seller.v1alpha1.Report.triage_targets:type_name -> hawkr.admin.seller.v1alpha1.TriageTarget
-	89,  // 12: hawkr.admin.seller.v1alpha1.Report.create_time:type_name -> google.protobuf.Timestamp
-	89,  // 13: hawkr.admin.seller.v1alpha1.Report.update_time:type_name -> google.protobuf.Timestamp
-	92,  // 14: hawkr.admin.seller.v1alpha1.Report.triage_deadline:type_name -> hawkr.common.v1alpha1.Deadline
-	89,  // 15: hawkr.admin.seller.v1alpha1.ReportSupplement.create_time:type_name -> google.protobuf.Timestamp
-	88,  // 16: hawkr.admin.seller.v1alpha1.Case.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	93,  // 17: hawkr.admin.seller.v1alpha1.Case.severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	1,   // 18: hawkr.admin.seller.v1alpha1.Case.state:type_name -> hawkr.admin.seller.v1alpha1.CaseState
-	2,   // 19: hawkr.admin.seller.v1alpha1.Case.close_reason:type_name -> hawkr.admin.seller.v1alpha1.CaseCloseReason
-	3,   // 20: hawkr.admin.seller.v1alpha1.Case.decision:type_name -> hawkr.admin.seller.v1alpha1.CaseDecision
-	89,  // 21: hawkr.admin.seller.v1alpha1.Case.open_time:type_name -> google.protobuf.Timestamp
-	89,  // 22: hawkr.admin.seller.v1alpha1.Case.close_time:type_name -> google.protobuf.Timestamp
-	14,  // 23: hawkr.admin.seller.v1alpha1.Case.moves:type_name -> hawkr.admin.seller.v1alpha1.ReportMove
-	89,  // 24: hawkr.admin.seller.v1alpha1.Case.update_time:type_name -> google.protobuf.Timestamp
-	13,  // 25: hawkr.admin.seller.v1alpha1.Case.decision_options:type_name -> hawkr.admin.seller.v1alpha1.DecisionOption
-	92,  // 26: hawkr.admin.seller.v1alpha1.Case.decide_deadline:type_name -> hawkr.common.v1alpha1.Deadline
-	90,  // 27: hawkr.admin.seller.v1alpha1.OutcomeOption.outcome:type_name -> hawkr.seller.v1alpha1.ReportOutcome
-	88,  // 28: hawkr.admin.seller.v1alpha1.TriageTarget.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	93,  // 29: hawkr.admin.seller.v1alpha1.TriageTarget.severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	11,  // 30: hawkr.admin.seller.v1alpha1.CaseTarget.join:type_name -> hawkr.admin.seller.v1alpha1.JoinCase
-	12,  // 31: hawkr.admin.seller.v1alpha1.CaseTarget.open_new:type_name -> hawkr.admin.seller.v1alpha1.OpenNewCase
-	93,  // 32: hawkr.admin.seller.v1alpha1.OpenNewCase.severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	3,   // 33: hawkr.admin.seller.v1alpha1.DecisionOption.decision:type_name -> hawkr.admin.seller.v1alpha1.CaseDecision
-	90,  // 34: hawkr.admin.seller.v1alpha1.DecisionOption.default_outcome:type_name -> hawkr.seller.v1alpha1.ReportOutcome
-	89,  // 35: hawkr.admin.seller.v1alpha1.ReportMove.move_time:type_name -> google.protobuf.Timestamp
-	88,  // 36: hawkr.admin.seller.v1alpha1.ListReportsRequest.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	0,   // 37: hawkr.admin.seller.v1alpha1.ListReportsRequest.state:type_name -> hawkr.admin.seller.v1alpha1.ReportState
-	5,   // 38: hawkr.admin.seller.v1alpha1.ListReportsResponse.reports:type_name -> hawkr.admin.seller.v1alpha1.Report
-	5,   // 39: hawkr.admin.seller.v1alpha1.GetReportResponse.report:type_name -> hawkr.admin.seller.v1alpha1.Report
-	5,   // 40: hawkr.admin.seller.v1alpha1.MarkReportSupplementsSeenResponse.report:type_name -> hawkr.admin.seller.v1alpha1.Report
-	88,  // 41: hawkr.admin.seller.v1alpha1.TriageReportRequest.assessed_category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	10,  // 42: hawkr.admin.seller.v1alpha1.TriageReportRequest.target:type_name -> hawkr.admin.seller.v1alpha1.CaseTarget
-	5,   // 43: hawkr.admin.seller.v1alpha1.TriageReportResponse.report:type_name -> hawkr.admin.seller.v1alpha1.Report
-	90,  // 44: hawkr.admin.seller.v1alpha1.ResolveReportRequest.outcome:type_name -> hawkr.seller.v1alpha1.ReportOutcome
-	5,   // 45: hawkr.admin.seller.v1alpha1.ResolveReportResponse.report:type_name -> hawkr.admin.seller.v1alpha1.Report
-	88,  // 46: hawkr.admin.seller.v1alpha1.MoveReportRequest.assessed_category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	10,  // 47: hawkr.admin.seller.v1alpha1.MoveReportRequest.target:type_name -> hawkr.admin.seller.v1alpha1.CaseTarget
-	5,   // 48: hawkr.admin.seller.v1alpha1.MoveReportResponse.report:type_name -> hawkr.admin.seller.v1alpha1.Report
-	1,   // 49: hawkr.admin.seller.v1alpha1.ListCasesRequest.state:type_name -> hawkr.admin.seller.v1alpha1.CaseState
-	88,  // 50: hawkr.admin.seller.v1alpha1.ListCasesRequest.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	7,   // 51: hawkr.admin.seller.v1alpha1.ListCasesResponse.cases:type_name -> hawkr.admin.seller.v1alpha1.Case
-	7,   // 52: hawkr.admin.seller.v1alpha1.GetCaseResponse.case:type_name -> hawkr.admin.seller.v1alpha1.Case
-	3,   // 53: hawkr.admin.seller.v1alpha1.DecideCaseRequest.decision:type_name -> hawkr.admin.seller.v1alpha1.CaseDecision
-	7,   // 54: hawkr.admin.seller.v1alpha1.DecideCaseResponse.case:type_name -> hawkr.admin.seller.v1alpha1.Case
-	93,  // 55: hawkr.admin.seller.v1alpha1.ChangeCaseSeverityRequest.severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	7,   // 56: hawkr.admin.seller.v1alpha1.ChangeCaseSeverityResponse.case:type_name -> hawkr.admin.seller.v1alpha1.Case
-	94,  // 57: hawkr.admin.seller.v1alpha1.CreateCaseInquiryRequest.kind:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiryKind
-	89,  // 58: hawkr.admin.seller.v1alpha1.CreateCaseInquiryRequest.due_time:type_name -> google.protobuf.Timestamp
-	95,  // 59: hawkr.admin.seller.v1alpha1.CreateCaseInquiryResponse.inquiry:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiry
-	7,   // 60: hawkr.admin.seller.v1alpha1.CreateCaseInquiryResponse.case:type_name -> hawkr.admin.seller.v1alpha1.Case
-	95,  // 61: hawkr.admin.seller.v1alpha1.ListCaseInquiriesResponse.inquiries:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiry
-	96,  // 62: hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyRequest.channel:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiryReplyChannel
-	89,  // 63: hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyRequest.receive_time:type_name -> google.protobuf.Timestamp
-	95,  // 64: hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyResponse.inquiry:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiry
-	7,   // 65: hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyResponse.case:type_name -> hawkr.admin.seller.v1alpha1.Case
-	95,  // 66: hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryResponse.inquiry:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiry
-	7,   // 67: hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryResponse.case:type_name -> hawkr.admin.seller.v1alpha1.Case
-	44,  // 68: hawkr.admin.seller.v1alpha1.CreateMeasureRequest.warning:type_name -> hawkr.admin.seller.v1alpha1.WarningInput
-	45,  // 69: hawkr.admin.seller.v1alpha1.CreateMeasureRequest.suspension:type_name -> hawkr.admin.seller.v1alpha1.SuspensionInput
-	47,  // 70: hawkr.admin.seller.v1alpha1.CreateMeasureRequest.termination:type_name -> hawkr.admin.seller.v1alpha1.TerminationInput
-	46,  // 71: hawkr.admin.seller.v1alpha1.CreateMeasureRequest.content_takedown:type_name -> hawkr.admin.seller.v1alpha1.ContentTakedownInput
-	48,  // 72: hawkr.admin.seller.v1alpha1.WarningInput.violation:type_name -> hawkr.admin.seller.v1alpha1.ViolationBasis
-	48,  // 73: hawkr.admin.seller.v1alpha1.SuspensionInput.violation:type_name -> hawkr.admin.seller.v1alpha1.ViolationBasis
-	50,  // 74: hawkr.admin.seller.v1alpha1.SuspensionInput.risk:type_name -> hawkr.admin.seller.v1alpha1.RiskBasis
-	89,  // 75: hawkr.admin.seller.v1alpha1.SuspensionInput.end_time:type_name -> google.protobuf.Timestamp
-	89,  // 76: hawkr.admin.seller.v1alpha1.SuspensionInput.review_by:type_name -> google.protobuf.Timestamp
-	97,  // 77: hawkr.admin.seller.v1alpha1.ContentTakedownInput.contents:type_name -> hawkr.seller.v1alpha1.ContentRef
-	48,  // 78: hawkr.admin.seller.v1alpha1.ContentTakedownInput.violation:type_name -> hawkr.admin.seller.v1alpha1.ViolationBasis
-	98,  // 79: hawkr.admin.seller.v1alpha1.TerminationInput.ground:type_name -> hawkr.seller.v1alpha1.TerminationGround
-	48,  // 80: hawkr.admin.seller.v1alpha1.TerminationInput.violation:type_name -> hawkr.admin.seller.v1alpha1.ViolationBasis
-	49,  // 81: hawkr.admin.seller.v1alpha1.ViolationBasis.finding:type_name -> hawkr.admin.seller.v1alpha1.NewFinding
-	88,  // 82: hawkr.admin.seller.v1alpha1.NewFinding.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	93,  // 83: hawkr.admin.seller.v1alpha1.NewFinding.severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	99,  // 84: hawkr.admin.seller.v1alpha1.RiskBasis.ground:type_name -> hawkr.seller.v1alpha1.RiskGround
-	100, // 85: hawkr.admin.seller.v1alpha1.CreateMeasureResponse.measure:type_name -> hawkr.admin.seller.v1alpha1.Measure
-	100, // 86: hawkr.admin.seller.v1alpha1.GetMeasureResponse.measure:type_name -> hawkr.admin.seller.v1alpha1.Measure
-	101, // 87: hawkr.admin.seller.v1alpha1.GetMatchReviewResponse.review:type_name -> hawkr.admin.seller.v1alpha1.MatchReview
-	102, // 88: hawkr.admin.seller.v1alpha1.ResolveMatchReviewRequest.decision:type_name -> hawkr.admin.seller.v1alpha1.MatchReviewDecision
-	88,  // 89: hawkr.admin.seller.v1alpha1.ResolveMatchReviewRequest.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	93,  // 90: hawkr.admin.seller.v1alpha1.ResolveMatchReviewRequest.severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	101, // 91: hawkr.admin.seller.v1alpha1.ResolveMatchReviewResponse.review:type_name -> hawkr.admin.seller.v1alpha1.MatchReview
-	100, // 92: hawkr.admin.seller.v1alpha1.ResolveMatchReviewResponse.measure:type_name -> hawkr.admin.seller.v1alpha1.Measure
-	103, // 93: hawkr.admin.seller.v1alpha1.ListMeasuresRequest.state:type_name -> hawkr.seller.v1alpha1.MeasureState
-	104, // 94: hawkr.admin.seller.v1alpha1.ListMeasuresRequest.basis:type_name -> hawkr.seller.v1alpha1.MeasureBasis
-	105, // 95: hawkr.admin.seller.v1alpha1.ListMeasuresRequest.request_state:type_name -> hawkr.seller.v1alpha1.MeasureRequestState
-	106, // 96: hawkr.admin.seller.v1alpha1.ListMeasuresRequest.request_kind:type_name -> hawkr.seller.v1alpha1.MeasureRequestKind
-	100, // 97: hawkr.admin.seller.v1alpha1.ListMeasuresResponse.measures:type_name -> hawkr.admin.seller.v1alpha1.Measure
-	100, // 98: hawkr.admin.seller.v1alpha1.UpdateMeasureRequest.measure:type_name -> hawkr.admin.seller.v1alpha1.Measure
-	107, // 99: hawkr.admin.seller.v1alpha1.UpdateMeasureRequest.update_mask:type_name -> google.protobuf.FieldMask
-	100, // 100: hawkr.admin.seller.v1alpha1.UpdateMeasureResponse.measure:type_name -> hawkr.admin.seller.v1alpha1.Measure
-	100, // 101: hawkr.admin.seller.v1alpha1.EndMeasureResponse.measure:type_name -> hawkr.admin.seller.v1alpha1.Measure
-	4,   // 102: hawkr.admin.seller.v1alpha1.RevokeMeasureRequest.reason:type_name -> hawkr.admin.seller.v1alpha1.AdminRevokeReason
-	100, // 103: hawkr.admin.seller.v1alpha1.RevokeMeasureResponse.measure:type_name -> hawkr.admin.seller.v1alpha1.Measure
-	89,  // 104: hawkr.admin.seller.v1alpha1.ScheduleMeasureReviewRequest.review_by:type_name -> google.protobuf.Timestamp
-	100, // 105: hawkr.admin.seller.v1alpha1.ScheduleMeasureReviewResponse.measure:type_name -> hawkr.admin.seller.v1alpha1.Measure
-	105, // 106: hawkr.admin.seller.v1alpha1.DecideAppealRequest.decision:type_name -> hawkr.seller.v1alpha1.MeasureRequestState
-	100, // 107: hawkr.admin.seller.v1alpha1.DecideAppealResponse.measure:type_name -> hawkr.admin.seller.v1alpha1.Measure
-	105, // 108: hawkr.admin.seller.v1alpha1.DecideRemediationRequest.decision:type_name -> hawkr.seller.v1alpha1.MeasureRequestState
-	100, // 109: hawkr.admin.seller.v1alpha1.DecideRemediationResponse.measure:type_name -> hawkr.admin.seller.v1alpha1.Measure
-	89,  // 110: hawkr.admin.seller.v1alpha1.GovernanceNote.create_time:type_name -> google.protobuf.Timestamp
-	75,  // 111: hawkr.admin.seller.v1alpha1.GovernanceNote.severity_change:type_name -> hawkr.admin.seller.v1alpha1.SeverityChange
-	93,  // 112: hawkr.admin.seller.v1alpha1.SeverityChange.from_severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	93,  // 113: hawkr.admin.seller.v1alpha1.SeverityChange.to_severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	74,  // 114: hawkr.admin.seller.v1alpha1.CreateMeasureNoteRequest.note:type_name -> hawkr.admin.seller.v1alpha1.GovernanceNote
-	74,  // 115: hawkr.admin.seller.v1alpha1.CreateMeasureNoteResponse.note:type_name -> hawkr.admin.seller.v1alpha1.GovernanceNote
-	74,  // 116: hawkr.admin.seller.v1alpha1.ListMeasureNotesResponse.notes:type_name -> hawkr.admin.seller.v1alpha1.GovernanceNote
-	74,  // 117: hawkr.admin.seller.v1alpha1.CreateCaseNoteRequest.note:type_name -> hawkr.admin.seller.v1alpha1.GovernanceNote
-	74,  // 118: hawkr.admin.seller.v1alpha1.CreateCaseNoteResponse.note:type_name -> hawkr.admin.seller.v1alpha1.GovernanceNote
-	74,  // 119: hawkr.admin.seller.v1alpha1.ListCaseNotesResponse.notes:type_name -> hawkr.admin.seller.v1alpha1.GovernanceNote
-	108, // 120: hawkr.admin.seller.v1alpha1.GetViolationResponse.violation:type_name -> hawkr.admin.seller.v1alpha1.Violation
-	109, // 121: hawkr.admin.seller.v1alpha1.ListViolationsRequest.status:type_name -> hawkr.seller.v1alpha1.ViolationStatus
-	108, // 122: hawkr.admin.seller.v1alpha1.ListViolationsResponse.violations:type_name -> hawkr.admin.seller.v1alpha1.Violation
-	15,  // 123: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListReports:input_type -> hawkr.admin.seller.v1alpha1.ListReportsRequest
-	17,  // 124: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetReport:input_type -> hawkr.admin.seller.v1alpha1.GetReportRequest
-	19,  // 125: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.MarkReportSupplementsSeen:input_type -> hawkr.admin.seller.v1alpha1.MarkReportSupplementsSeenRequest
-	21,  // 126: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.TriageReport:input_type -> hawkr.admin.seller.v1alpha1.TriageReportRequest
-	23,  // 127: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ResolveReport:input_type -> hawkr.admin.seller.v1alpha1.ResolveReportRequest
-	25,  // 128: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.MoveReport:input_type -> hawkr.admin.seller.v1alpha1.MoveReportRequest
-	27,  // 129: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListCases:input_type -> hawkr.admin.seller.v1alpha1.ListCasesRequest
-	29,  // 130: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetCase:input_type -> hawkr.admin.seller.v1alpha1.GetCaseRequest
-	31,  // 131: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.DecideCase:input_type -> hawkr.admin.seller.v1alpha1.DecideCaseRequest
-	33,  // 132: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ChangeCaseSeverity:input_type -> hawkr.admin.seller.v1alpha1.ChangeCaseSeverityRequest
-	35,  // 133: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateCaseInquiry:input_type -> hawkr.admin.seller.v1alpha1.CreateCaseInquiryRequest
-	37,  // 134: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListCaseInquiries:input_type -> hawkr.admin.seller.v1alpha1.ListCaseInquiriesRequest
-	39,  // 135: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.RecordCaseInquiryReply:input_type -> hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyRequest
-	41,  // 136: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.WithdrawCaseInquiry:input_type -> hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryRequest
-	110, // 137: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateAuthorityOrder:input_type -> hawkr.admin.seller.v1alpha1.CreateAuthorityOrderRequest
-	111, // 138: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListAuthorityOrders:input_type -> hawkr.admin.seller.v1alpha1.ListAuthorityOrdersRequest
-	112, // 139: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetAuthorityOrder:input_type -> hawkr.admin.seller.v1alpha1.GetAuthorityOrderRequest
-	113, // 140: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CompleteAuthorityOrder:input_type -> hawkr.admin.seller.v1alpha1.CompleteAuthorityOrderRequest
-	114, // 141: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ExtendAuthorityOrderHold:input_type -> hawkr.admin.seller.v1alpha1.ExtendAuthorityOrderHoldRequest
-	115, // 142: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.RecordAuthorityTargetNotice:input_type -> hawkr.admin.seller.v1alpha1.RecordAuthorityTargetNoticeRequest
-	116, // 143: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.RevokeAuthorityOrder:input_type -> hawkr.admin.seller.v1alpha1.RevokeAuthorityOrderRequest
-	43,  // 144: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateMeasure:input_type -> hawkr.admin.seller.v1alpha1.CreateMeasureRequest
-	52,  // 145: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetMeasure:input_type -> hawkr.admin.seller.v1alpha1.GetMeasureRequest
-	54,  // 146: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetMatchReview:input_type -> hawkr.admin.seller.v1alpha1.GetMatchReviewRequest
-	56,  // 147: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ResolveMatchReview:input_type -> hawkr.admin.seller.v1alpha1.ResolveMatchReviewRequest
-	58,  // 148: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListMeasures:input_type -> hawkr.admin.seller.v1alpha1.ListMeasuresRequest
-	60,  // 149: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.UpdateMeasure:input_type -> hawkr.admin.seller.v1alpha1.UpdateMeasureRequest
-	62,  // 150: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.EndMeasure:input_type -> hawkr.admin.seller.v1alpha1.EndMeasureRequest
-	64,  // 151: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.RevokeMeasure:input_type -> hawkr.admin.seller.v1alpha1.RevokeMeasureRequest
-	66,  // 152: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ScheduleMeasureReview:input_type -> hawkr.admin.seller.v1alpha1.ScheduleMeasureReviewRequest
-	68,  // 153: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.MarkLinkedAccountReviewed:input_type -> hawkr.admin.seller.v1alpha1.MarkLinkedAccountReviewedRequest
-	70,  // 154: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.DecideAppeal:input_type -> hawkr.admin.seller.v1alpha1.DecideAppealRequest
-	72,  // 155: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.DecideRemediation:input_type -> hawkr.admin.seller.v1alpha1.DecideRemediationRequest
-	76,  // 156: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateMeasureNote:input_type -> hawkr.admin.seller.v1alpha1.CreateMeasureNoteRequest
-	78,  // 157: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListMeasureNotes:input_type -> hawkr.admin.seller.v1alpha1.ListMeasureNotesRequest
-	80,  // 158: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateCaseNote:input_type -> hawkr.admin.seller.v1alpha1.CreateCaseNoteRequest
-	82,  // 159: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListCaseNotes:input_type -> hawkr.admin.seller.v1alpha1.ListCaseNotesRequest
-	84,  // 160: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetViolation:input_type -> hawkr.admin.seller.v1alpha1.GetViolationRequest
-	86,  // 161: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListViolations:input_type -> hawkr.admin.seller.v1alpha1.ListViolationsRequest
-	16,  // 162: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListReports:output_type -> hawkr.admin.seller.v1alpha1.ListReportsResponse
-	18,  // 163: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetReport:output_type -> hawkr.admin.seller.v1alpha1.GetReportResponse
-	20,  // 164: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.MarkReportSupplementsSeen:output_type -> hawkr.admin.seller.v1alpha1.MarkReportSupplementsSeenResponse
-	22,  // 165: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.TriageReport:output_type -> hawkr.admin.seller.v1alpha1.TriageReportResponse
-	24,  // 166: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ResolveReport:output_type -> hawkr.admin.seller.v1alpha1.ResolveReportResponse
-	26,  // 167: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.MoveReport:output_type -> hawkr.admin.seller.v1alpha1.MoveReportResponse
-	28,  // 168: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListCases:output_type -> hawkr.admin.seller.v1alpha1.ListCasesResponse
-	30,  // 169: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetCase:output_type -> hawkr.admin.seller.v1alpha1.GetCaseResponse
-	32,  // 170: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.DecideCase:output_type -> hawkr.admin.seller.v1alpha1.DecideCaseResponse
-	34,  // 171: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ChangeCaseSeverity:output_type -> hawkr.admin.seller.v1alpha1.ChangeCaseSeverityResponse
-	36,  // 172: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateCaseInquiry:output_type -> hawkr.admin.seller.v1alpha1.CreateCaseInquiryResponse
-	38,  // 173: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListCaseInquiries:output_type -> hawkr.admin.seller.v1alpha1.ListCaseInquiriesResponse
-	40,  // 174: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.RecordCaseInquiryReply:output_type -> hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyResponse
-	42,  // 175: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.WithdrawCaseInquiry:output_type -> hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryResponse
-	117, // 176: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateAuthorityOrder:output_type -> hawkr.admin.seller.v1alpha1.CreateAuthorityOrderResponse
-	118, // 177: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListAuthorityOrders:output_type -> hawkr.admin.seller.v1alpha1.ListAuthorityOrdersResponse
-	119, // 178: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetAuthorityOrder:output_type -> hawkr.admin.seller.v1alpha1.GetAuthorityOrderResponse
-	120, // 179: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CompleteAuthorityOrder:output_type -> hawkr.admin.seller.v1alpha1.CompleteAuthorityOrderResponse
-	121, // 180: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ExtendAuthorityOrderHold:output_type -> hawkr.admin.seller.v1alpha1.ExtendAuthorityOrderHoldResponse
-	122, // 181: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.RecordAuthorityTargetNotice:output_type -> hawkr.admin.seller.v1alpha1.RecordAuthorityTargetNoticeResponse
-	123, // 182: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.RevokeAuthorityOrder:output_type -> hawkr.admin.seller.v1alpha1.RevokeAuthorityOrderResponse
-	51,  // 183: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateMeasure:output_type -> hawkr.admin.seller.v1alpha1.CreateMeasureResponse
-	53,  // 184: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetMeasure:output_type -> hawkr.admin.seller.v1alpha1.GetMeasureResponse
-	55,  // 185: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetMatchReview:output_type -> hawkr.admin.seller.v1alpha1.GetMatchReviewResponse
-	57,  // 186: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ResolveMatchReview:output_type -> hawkr.admin.seller.v1alpha1.ResolveMatchReviewResponse
-	59,  // 187: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListMeasures:output_type -> hawkr.admin.seller.v1alpha1.ListMeasuresResponse
-	61,  // 188: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.UpdateMeasure:output_type -> hawkr.admin.seller.v1alpha1.UpdateMeasureResponse
-	63,  // 189: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.EndMeasure:output_type -> hawkr.admin.seller.v1alpha1.EndMeasureResponse
-	65,  // 190: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.RevokeMeasure:output_type -> hawkr.admin.seller.v1alpha1.RevokeMeasureResponse
-	67,  // 191: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ScheduleMeasureReview:output_type -> hawkr.admin.seller.v1alpha1.ScheduleMeasureReviewResponse
-	69,  // 192: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.MarkLinkedAccountReviewed:output_type -> hawkr.admin.seller.v1alpha1.MarkLinkedAccountReviewedResponse
-	71,  // 193: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.DecideAppeal:output_type -> hawkr.admin.seller.v1alpha1.DecideAppealResponse
-	73,  // 194: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.DecideRemediation:output_type -> hawkr.admin.seller.v1alpha1.DecideRemediationResponse
-	77,  // 195: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateMeasureNote:output_type -> hawkr.admin.seller.v1alpha1.CreateMeasureNoteResponse
-	79,  // 196: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListMeasureNotes:output_type -> hawkr.admin.seller.v1alpha1.ListMeasureNotesResponse
-	81,  // 197: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateCaseNote:output_type -> hawkr.admin.seller.v1alpha1.CreateCaseNoteResponse
-	83,  // 198: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListCaseNotes:output_type -> hawkr.admin.seller.v1alpha1.ListCaseNotesResponse
-	85,  // 199: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetViolation:output_type -> hawkr.admin.seller.v1alpha1.GetViolationResponse
-	87,  // 200: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListViolations:output_type -> hawkr.admin.seller.v1alpha1.ListViolationsResponse
-	162, // [162:201] is the sub-list for method output_type
-	123, // [123:162] is the sub-list for method input_type
-	123, // [123:123] is the sub-list for extension type_name
-	123, // [123:123] is the sub-list for extension extendee
-	0,   // [0:123] is the sub-list for field type_name
+	46, // 0: hawkr.admin.seller.v1alpha1.Report.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	0,  // 1: hawkr.admin.seller.v1alpha1.Report.state:type_name -> hawkr.admin.seller.v1alpha1.ReportState
+	46, // 2: hawkr.admin.seller.v1alpha1.Report.assessed_category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	47, // 3: hawkr.admin.seller.v1alpha1.Report.triage_time:type_name -> google.protobuf.Timestamp
+	48, // 4: hawkr.admin.seller.v1alpha1.Report.outcome:type_name -> hawkr.seller.v1alpha1.ReportOutcome
+	47, // 5: hawkr.admin.seller.v1alpha1.Report.resolve_time:type_name -> google.protobuf.Timestamp
+	49, // 6: hawkr.admin.seller.v1alpha1.Report.evidence:type_name -> hawkr.admin.moderation.v1alpha1.Evidence
+	5,  // 7: hawkr.admin.seller.v1alpha1.Report.supplements:type_name -> hawkr.admin.seller.v1alpha1.ReportSupplement
+	47, // 8: hawkr.admin.seller.v1alpha1.Report.latest_supplement_time:type_name -> google.protobuf.Timestamp
+	7,  // 9: hawkr.admin.seller.v1alpha1.Report.available_outcomes:type_name -> hawkr.admin.seller.v1alpha1.OutcomeOption
+	46, // 10: hawkr.admin.seller.v1alpha1.Report.effective_category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	8,  // 11: hawkr.admin.seller.v1alpha1.Report.triage_targets:type_name -> hawkr.admin.seller.v1alpha1.TriageTarget
+	47, // 12: hawkr.admin.seller.v1alpha1.Report.create_time:type_name -> google.protobuf.Timestamp
+	47, // 13: hawkr.admin.seller.v1alpha1.Report.update_time:type_name -> google.protobuf.Timestamp
+	50, // 14: hawkr.admin.seller.v1alpha1.Report.triage_deadline:type_name -> hawkr.common.v1alpha1.Deadline
+	47, // 15: hawkr.admin.seller.v1alpha1.ReportSupplement.create_time:type_name -> google.protobuf.Timestamp
+	46, // 16: hawkr.admin.seller.v1alpha1.Case.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	51, // 17: hawkr.admin.seller.v1alpha1.Case.severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
+	1,  // 18: hawkr.admin.seller.v1alpha1.Case.state:type_name -> hawkr.admin.seller.v1alpha1.CaseState
+	2,  // 19: hawkr.admin.seller.v1alpha1.Case.close_reason:type_name -> hawkr.admin.seller.v1alpha1.CaseCloseReason
+	3,  // 20: hawkr.admin.seller.v1alpha1.Case.decision:type_name -> hawkr.admin.seller.v1alpha1.CaseDecision
+	47, // 21: hawkr.admin.seller.v1alpha1.Case.open_time:type_name -> google.protobuf.Timestamp
+	47, // 22: hawkr.admin.seller.v1alpha1.Case.close_time:type_name -> google.protobuf.Timestamp
+	13, // 23: hawkr.admin.seller.v1alpha1.Case.moves:type_name -> hawkr.admin.seller.v1alpha1.ReportMove
+	47, // 24: hawkr.admin.seller.v1alpha1.Case.update_time:type_name -> google.protobuf.Timestamp
+	12, // 25: hawkr.admin.seller.v1alpha1.Case.decision_options:type_name -> hawkr.admin.seller.v1alpha1.DecisionOption
+	50, // 26: hawkr.admin.seller.v1alpha1.Case.decide_deadline:type_name -> hawkr.common.v1alpha1.Deadline
+	48, // 27: hawkr.admin.seller.v1alpha1.OutcomeOption.outcome:type_name -> hawkr.seller.v1alpha1.ReportOutcome
+	46, // 28: hawkr.admin.seller.v1alpha1.TriageTarget.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	51, // 29: hawkr.admin.seller.v1alpha1.TriageTarget.severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
+	10, // 30: hawkr.admin.seller.v1alpha1.CaseTarget.join:type_name -> hawkr.admin.seller.v1alpha1.JoinCase
+	11, // 31: hawkr.admin.seller.v1alpha1.CaseTarget.open_new:type_name -> hawkr.admin.seller.v1alpha1.OpenNewCase
+	51, // 32: hawkr.admin.seller.v1alpha1.OpenNewCase.severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
+	3,  // 33: hawkr.admin.seller.v1alpha1.DecisionOption.decision:type_name -> hawkr.admin.seller.v1alpha1.CaseDecision
+	48, // 34: hawkr.admin.seller.v1alpha1.DecisionOption.default_outcome:type_name -> hawkr.seller.v1alpha1.ReportOutcome
+	47, // 35: hawkr.admin.seller.v1alpha1.ReportMove.move_time:type_name -> google.protobuf.Timestamp
+	46, // 36: hawkr.admin.seller.v1alpha1.ListReportsRequest.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	0,  // 37: hawkr.admin.seller.v1alpha1.ListReportsRequest.state:type_name -> hawkr.admin.seller.v1alpha1.ReportState
+	4,  // 38: hawkr.admin.seller.v1alpha1.ListReportsResponse.reports:type_name -> hawkr.admin.seller.v1alpha1.Report
+	4,  // 39: hawkr.admin.seller.v1alpha1.GetReportResponse.report:type_name -> hawkr.admin.seller.v1alpha1.Report
+	4,  // 40: hawkr.admin.seller.v1alpha1.MarkReportSupplementsSeenResponse.report:type_name -> hawkr.admin.seller.v1alpha1.Report
+	46, // 41: hawkr.admin.seller.v1alpha1.TriageReportRequest.assessed_category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	9,  // 42: hawkr.admin.seller.v1alpha1.TriageReportRequest.target:type_name -> hawkr.admin.seller.v1alpha1.CaseTarget
+	4,  // 43: hawkr.admin.seller.v1alpha1.TriageReportResponse.report:type_name -> hawkr.admin.seller.v1alpha1.Report
+	48, // 44: hawkr.admin.seller.v1alpha1.ResolveReportRequest.outcome:type_name -> hawkr.seller.v1alpha1.ReportOutcome
+	4,  // 45: hawkr.admin.seller.v1alpha1.ResolveReportResponse.report:type_name -> hawkr.admin.seller.v1alpha1.Report
+	46, // 46: hawkr.admin.seller.v1alpha1.MoveReportRequest.assessed_category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	9,  // 47: hawkr.admin.seller.v1alpha1.MoveReportRequest.target:type_name -> hawkr.admin.seller.v1alpha1.CaseTarget
+	4,  // 48: hawkr.admin.seller.v1alpha1.MoveReportResponse.report:type_name -> hawkr.admin.seller.v1alpha1.Report
+	1,  // 49: hawkr.admin.seller.v1alpha1.ListCasesRequest.state:type_name -> hawkr.admin.seller.v1alpha1.CaseState
+	46, // 50: hawkr.admin.seller.v1alpha1.ListCasesRequest.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	6,  // 51: hawkr.admin.seller.v1alpha1.ListCasesResponse.cases:type_name -> hawkr.admin.seller.v1alpha1.Case
+	6,  // 52: hawkr.admin.seller.v1alpha1.GetCaseResponse.case:type_name -> hawkr.admin.seller.v1alpha1.Case
+	3,  // 53: hawkr.admin.seller.v1alpha1.DecideCaseRequest.decision:type_name -> hawkr.admin.seller.v1alpha1.CaseDecision
+	6,  // 54: hawkr.admin.seller.v1alpha1.DecideCaseResponse.case:type_name -> hawkr.admin.seller.v1alpha1.Case
+	51, // 55: hawkr.admin.seller.v1alpha1.ChangeCaseSeverityRequest.severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
+	6,  // 56: hawkr.admin.seller.v1alpha1.ChangeCaseSeverityResponse.case:type_name -> hawkr.admin.seller.v1alpha1.Case
+	52, // 57: hawkr.admin.seller.v1alpha1.CreateCaseInquiryRequest.kind:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiryKind
+	47, // 58: hawkr.admin.seller.v1alpha1.CreateCaseInquiryRequest.due_time:type_name -> google.protobuf.Timestamp
+	53, // 59: hawkr.admin.seller.v1alpha1.CreateCaseInquiryResponse.inquiry:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiry
+	6,  // 60: hawkr.admin.seller.v1alpha1.CreateCaseInquiryResponse.case:type_name -> hawkr.admin.seller.v1alpha1.Case
+	53, // 61: hawkr.admin.seller.v1alpha1.ListCaseInquiriesResponse.inquiries:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiry
+	54, // 62: hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyRequest.channel:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiryReplyChannel
+	47, // 63: hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyRequest.receive_time:type_name -> google.protobuf.Timestamp
+	53, // 64: hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyResponse.inquiry:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiry
+	6,  // 65: hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyResponse.case:type_name -> hawkr.admin.seller.v1alpha1.Case
+	53, // 66: hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryResponse.inquiry:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiry
+	6,  // 67: hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryResponse.case:type_name -> hawkr.admin.seller.v1alpha1.Case
+	55, // 68: hawkr.admin.seller.v1alpha1.CreateCaseNoteRequest.note:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
+	55, // 69: hawkr.admin.seller.v1alpha1.CreateCaseNoteResponse.note:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
+	55, // 70: hawkr.admin.seller.v1alpha1.ListCaseNotesResponse.notes:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
+	14, // 71: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListReports:input_type -> hawkr.admin.seller.v1alpha1.ListReportsRequest
+	16, // 72: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetReport:input_type -> hawkr.admin.seller.v1alpha1.GetReportRequest
+	18, // 73: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.MarkReportSupplementsSeen:input_type -> hawkr.admin.seller.v1alpha1.MarkReportSupplementsSeenRequest
+	20, // 74: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.TriageReport:input_type -> hawkr.admin.seller.v1alpha1.TriageReportRequest
+	22, // 75: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ResolveReport:input_type -> hawkr.admin.seller.v1alpha1.ResolveReportRequest
+	24, // 76: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.MoveReport:input_type -> hawkr.admin.seller.v1alpha1.MoveReportRequest
+	26, // 77: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListCases:input_type -> hawkr.admin.seller.v1alpha1.ListCasesRequest
+	28, // 78: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetCase:input_type -> hawkr.admin.seller.v1alpha1.GetCaseRequest
+	30, // 79: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.DecideCase:input_type -> hawkr.admin.seller.v1alpha1.DecideCaseRequest
+	32, // 80: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ChangeCaseSeverity:input_type -> hawkr.admin.seller.v1alpha1.ChangeCaseSeverityRequest
+	34, // 81: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateCaseInquiry:input_type -> hawkr.admin.seller.v1alpha1.CreateCaseInquiryRequest
+	36, // 82: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListCaseInquiries:input_type -> hawkr.admin.seller.v1alpha1.ListCaseInquiriesRequest
+	38, // 83: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.RecordCaseInquiryReply:input_type -> hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyRequest
+	40, // 84: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.WithdrawCaseInquiry:input_type -> hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryRequest
+	42, // 85: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateCaseNote:input_type -> hawkr.admin.seller.v1alpha1.CreateCaseNoteRequest
+	44, // 86: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListCaseNotes:input_type -> hawkr.admin.seller.v1alpha1.ListCaseNotesRequest
+	15, // 87: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListReports:output_type -> hawkr.admin.seller.v1alpha1.ListReportsResponse
+	17, // 88: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetReport:output_type -> hawkr.admin.seller.v1alpha1.GetReportResponse
+	19, // 89: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.MarkReportSupplementsSeen:output_type -> hawkr.admin.seller.v1alpha1.MarkReportSupplementsSeenResponse
+	21, // 90: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.TriageReport:output_type -> hawkr.admin.seller.v1alpha1.TriageReportResponse
+	23, // 91: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ResolveReport:output_type -> hawkr.admin.seller.v1alpha1.ResolveReportResponse
+	25, // 92: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.MoveReport:output_type -> hawkr.admin.seller.v1alpha1.MoveReportResponse
+	27, // 93: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListCases:output_type -> hawkr.admin.seller.v1alpha1.ListCasesResponse
+	29, // 94: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetCase:output_type -> hawkr.admin.seller.v1alpha1.GetCaseResponse
+	31, // 95: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.DecideCase:output_type -> hawkr.admin.seller.v1alpha1.DecideCaseResponse
+	33, // 96: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ChangeCaseSeverity:output_type -> hawkr.admin.seller.v1alpha1.ChangeCaseSeverityResponse
+	35, // 97: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateCaseInquiry:output_type -> hawkr.admin.seller.v1alpha1.CreateCaseInquiryResponse
+	37, // 98: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListCaseInquiries:output_type -> hawkr.admin.seller.v1alpha1.ListCaseInquiriesResponse
+	39, // 99: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.RecordCaseInquiryReply:output_type -> hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyResponse
+	41, // 100: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.WithdrawCaseInquiry:output_type -> hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryResponse
+	43, // 101: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateCaseNote:output_type -> hawkr.admin.seller.v1alpha1.CreateCaseNoteResponse
+	45, // 102: hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListCaseNotes:output_type -> hawkr.admin.seller.v1alpha1.ListCaseNotesResponse
+	87, // [87:103] is the sub-list for method output_type
+	71, // [71:87] is the sub-list for method input_type
+	71, // [71:71] is the sub-list for extension type_name
+	71, // [71:71] is the sub-list for extension extendee
+	0,  // [0:71] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_admin_seller_v1alpha1_governance_proto_init() }
@@ -6630,32 +3703,19 @@ func file_hawkr_admin_seller_v1alpha1_governance_proto_init() {
 	if File_hawkr_admin_seller_v1alpha1_governance_proto != nil {
 		return
 	}
-	file_hawkr_admin_seller_v1alpha1_authority_order_proto_init()
 	file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_init()
-	file_hawkr_admin_seller_v1alpha1_measure_proto_init()
 	file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[0].OneofWrappers = []any{}
 	file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[5].OneofWrappers = []any{
 		(*CaseTarget_Join)(nil),
 		(*CaseTarget_OpenNew)(nil),
 	}
-	file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[38].OneofWrappers = []any{
-		(*CreateMeasureRequest_Warning)(nil),
-		(*CreateMeasureRequest_Suspension)(nil),
-		(*CreateMeasureRequest_Termination)(nil),
-		(*CreateMeasureRequest_ContentTakedown)(nil),
-	}
-	file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[40].OneofWrappers = []any{
-		(*SuspensionInput_Violation)(nil),
-		(*SuspensionInput_Risk)(nil),
-	}
-	file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[42].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_admin_seller_v1alpha1_governance_proto_rawDesc), len(file_hawkr_admin_seller_v1alpha1_governance_proto_rawDesc)),
-			NumEnums:      5,
-			NumMessages:   83,
+			NumEnums:      4,
+			NumMessages:   42,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

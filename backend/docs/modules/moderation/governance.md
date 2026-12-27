@@ -43,7 +43,7 @@
 | `ChangeCaseSeverity` | 改嚴重度：必須附原因，寫成案件的註記；etag 必填 |
 | `CreateCaseNote`、`ListCaseNotes` | 案件的內部註記，只新增，不帶 etag |
 
-案件詢問與主管機關來函的方法見 §8。措施與認定（權限 `moderation.measures.*`、`seller.measure_notes.*`、`moderation.violations.*`；註記存在 `governance_notes`，掛在措施或案件剛好一個）：
+案件詢問與主管機關來函的方法見 §8。措施、認定、待審比對與主管機關來函在 `hawkr.admin.moderation` 的 `ModerationAdminService`（`internal/httpapi/moderation`），通報、案件與詢問仍在 `SellerGovernanceAdminService`。措施與認定（權限 `moderation.measures.*`、`seller.measure_notes.*`、`moderation.violations.*`；註記存在 `governance_notes`，掛在措施或案件剛好一個）：
 
 | 方法 | 行為 |
 |---|---|
@@ -61,7 +61,7 @@
 
 賣家端（`SellerAppService`）：`ListMyMeasures`（`state` 篩選）、`GetMyMeasure`、`SubmitAppeal`、`RequestRemediation`（etag 是賣家的 `current_revision`，必填；提出請求不改變 etag，重送回 `failed_precondition`）；`GetMyStore.suspended` 是帳號此刻是否停權。檢舉人端（`SellerReportAppService`，登入）：`CreateReport`、`GetMyReport`、`AddReportSupplement`；沒有匿名入口。公開的違規列表不存在；停權的店家依停權事件下架。
 
-佐證讀取：`GET /api/files/admin/seller/reports/{report_id}/evidence/{position}`、`GET /api/files/admin/seller/measure_requests/{request_id}/evidence/{position}`、`GET /api/files/admin/seller/case_inquiries/{inquiry_id}/evidence/{position}`（權限 `moderation.report_evidence.get`、`moderation.measure_request_evidence.get`、`seller.case_inquiry_evidence.get`），每次讀取先寫 `evidence_accesses`。管理員停權就是建立 RISK 停權措施，沒有獨立的停權方法，也沒有 SQL 後備流程：直接改表會繞過推導點、事件與稽核，也會讓限制與措施不一致。
+佐證讀取：`GET /api/files/admin/seller/reports/{report_id}/evidence/{position}`、`GET /api/files/admin/moderation/measure_requests/{request_id}/evidence/{position}`、`GET /api/files/admin/seller/case_inquiries/{inquiry_id}/evidence/{position}`（權限 `moderation.report_evidence.get`、`moderation.measure_request_evidence.get`、`seller.case_inquiry_evidence.get`），每次讀取先寫 `evidence_accesses`。管理員停權就是建立 RISK 停權措施，沒有獨立的停權方法，也沒有 SQL 後備流程：直接改表會繞過推導點、事件與稽核，也會讓限制與措施不一致。
 
 ## 8. 主管機關來函與案件詢問
 

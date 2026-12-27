@@ -1,8 +1,3 @@
-import {
-	type MeasureActor,
-	MeasureSystemCause,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
-
 export function measureActorText(
 	actor: MeasureActor | undefined,
 	context: "measure" | "revision" | "table" = "measure",
@@ -33,3 +28,8 @@ export function measureActorText(
 			return "-";
 	}
 }
+
+import {
+	type MeasureActor,
+	MeasureSystemCause,
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";

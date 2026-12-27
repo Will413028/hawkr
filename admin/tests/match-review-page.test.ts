@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createRouterTransport, type Transport } from "@connectrpc/connect";
-import { ReviewQueueAdminService } from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb";
-import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
 import {
 	MatchReviewDecision,
 	MatchReviewStatus,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import { ReviewQueueAdminService } from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb";
+
 import { ContentKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	bodyText,
@@ -50,7 +51,7 @@ function transportWith(opts: {
 }): Transport {
 	let reads = 0;
 	return createRouterTransport(({ service }) => {
-		service(SellerGovernanceAdminService, {
+		service(ModerationAdminService, {
 			getMatchReview: () => ({
 				review: opts.reviews[Math.min(reads++, opts.reviews.length - 1)],
 			}),

@@ -69,7 +69,7 @@ type IdentityAdminServiceClient interface {
 	RevealAccountEmail(context.Context, *connect.Request[v1alpha1.RevealAccountEmailRequest]) (*connect.Response[v1alpha1.RevealAccountEmailResponse], error)
 	// DeleteAccount 刪除整個帳號（連同買家與目前的店家）。帳號與店家沒有未完成的訂單時立即刪除，否則帳號、買家與店家一起進入
 	// 等待，最後一筆訂單完成後自動刪除（state 回報是哪一種）；流程中再呼叫回目前的狀態，每次受理都記管理員與理由。只讓店家退出
-	// （帳號留著）要建立終止合作的措施（SellerGovernanceAdminService.CreateMeasure，帶 termination）；管理員沒有直接關店的方法。管理員也不能
+	// （帳號留著）要建立終止合作的措施（ModerationAdminService.CreateMeasure，帶 termination）；管理員沒有直接關店的方法。管理員也不能
 	// 略過未完成的訂單。
 	DeleteAccount(context.Context, *connect.Request[v1alpha1.DeleteAccountRequest]) (*connect.Response[v1alpha1.DeleteAccountResponse], error)
 	// SignOut 在管理員登出之前呼叫：結束他進行中的代行。登出本身由 Access 處理；沒有進行中的代行時
@@ -183,7 +183,7 @@ type IdentityAdminServiceHandler interface {
 	RevealAccountEmail(context.Context, *connect.Request[v1alpha1.RevealAccountEmailRequest]) (*connect.Response[v1alpha1.RevealAccountEmailResponse], error)
 	// DeleteAccount 刪除整個帳號（連同買家與目前的店家）。帳號與店家沒有未完成的訂單時立即刪除，否則帳號、買家與店家一起進入
 	// 等待，最後一筆訂單完成後自動刪除（state 回報是哪一種）；流程中再呼叫回目前的狀態，每次受理都記管理員與理由。只讓店家退出
-	// （帳號留著）要建立終止合作的措施（SellerGovernanceAdminService.CreateMeasure，帶 termination）；管理員沒有直接關店的方法。管理員也不能
+	// （帳號留著）要建立終止合作的措施（ModerationAdminService.CreateMeasure，帶 termination）；管理員沒有直接關店的方法。管理員也不能
 	// 略過未完成的訂單。
 	DeleteAccount(context.Context, *connect.Request[v1alpha1.DeleteAccountRequest]) (*connect.Response[v1alpha1.DeleteAccountResponse], error)
 	// SignOut 在管理員登出之前呼叫：結束他進行中的代行。登出本身由 Access 處理；沒有進行中的代行時

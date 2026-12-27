@@ -57,6 +57,55 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.admin.moderation.v1alpha1.AdminRevokeReason",
+      "tsName": "AdminRevokeReason",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.moderation.v1alpha1.AuthorityHoldExtensionCause",
+      "tsName": "AuthorityHoldExtensionCause",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.moderation.v1alpha1.AuthorityOrderKind",
+      "tsName": "AuthorityOrderKind",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.moderation.v1alpha1.AuthorityOrderState",
+      "tsName": "AuthorityOrderState",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.moderation.v1alpha1.AuthorityOrderUnavailableReason",
+      "tsName": "AuthorityOrderUnavailableReason",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb",
+      "inCatalog": false,
+      "serverOwned": true
+    },
+    {
+      "name": "hawkr.admin.moderation.v1alpha1.AuthorityStoreCoverage",
+      "tsName": "AuthorityStoreCoverage",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.moderation.v1alpha1.AuthorityTargetNoticeKind",
+      "tsName": "AuthorityTargetNoticeKind",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.admin.moderation.v1alpha1.CaseAction",
       "tsName": "CaseAction",
       "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb",
@@ -74,6 +123,48 @@
       "name": "hawkr.admin.moderation.v1alpha1.CaseState",
       "tsName": "CaseState",
       "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.moderation.v1alpha1.LinkedIdentity",
+      "tsName": "LinkedIdentity",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.moderation.v1alpha1.MatchReviewDecision",
+      "tsName": "MatchReviewDecision",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.moderation.v1alpha1.MatchReviewStatus",
+      "tsName": "MatchReviewStatus",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.moderation.v1alpha1.MeasureActionUnavailableReason",
+      "tsName": "MeasureActionUnavailableReason",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "inCatalog": false,
+      "serverOwned": true
+    },
+    {
+      "name": "hawkr.admin.moderation.v1alpha1.MeasureSystemCause",
+      "tsName": "MeasureSystemCause",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.moderation.v1alpha1.TerminationViolationRequirement",
+      "tsName": "TerminationViolationRequirement",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
       "inCatalog": false,
       "serverOwned": false
     },
@@ -116,55 +207,6 @@
       "name": "hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKind",
       "tsName": "ReviewQueueItemKind",
       "tsModule": "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.admin.seller.v1alpha1.AdminRevokeReason",
-      "tsName": "AdminRevokeReason",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.admin.seller.v1alpha1.AuthorityHoldExtensionCause",
-      "tsName": "AuthorityHoldExtensionCause",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/authority_order_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.admin.seller.v1alpha1.AuthorityOrderKind",
-      "tsName": "AuthorityOrderKind",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/authority_order_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.admin.seller.v1alpha1.AuthorityOrderState",
-      "tsName": "AuthorityOrderState",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/authority_order_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailableReason",
-      "tsName": "AuthorityOrderUnavailableReason",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/authority_order_pb",
-      "inCatalog": false,
-      "serverOwned": true
-    },
-    {
-      "name": "hawkr.admin.seller.v1alpha1.AuthorityStoreCoverage",
-      "tsName": "AuthorityStoreCoverage",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/authority_order_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.admin.seller.v1alpha1.AuthorityTargetNoticeKind",
-      "tsName": "AuthorityTargetNoticeKind",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/authority_order_pb",
       "inCatalog": false,
       "serverOwned": false
     },
@@ -253,41 +295,6 @@
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.seller.v1alpha1.LinkedIdentity",
-      "tsName": "LinkedIdentity",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.admin.seller.v1alpha1.MatchReviewDecision",
-      "tsName": "MatchReviewDecision",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.admin.seller.v1alpha1.MatchReviewStatus",
-      "tsName": "MatchReviewStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.admin.seller.v1alpha1.MeasureActionUnavailableReason",
-      "tsName": "MeasureActionUnavailableReason",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb",
-      "inCatalog": false,
-      "serverOwned": true
-    },
-    {
-      "name": "hawkr.admin.seller.v1alpha1.MeasureSystemCause",
-      "tsName": "MeasureSystemCause",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
       "name": "hawkr.admin.seller.v1alpha1.OutreachStatus",
       "tsName": "OutreachStatus",
       "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb",
@@ -333,13 +340,6 @@
       "name": "hawkr.admin.seller.v1alpha1.StoreCloser",
       "tsName": "StoreCloser",
       "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.admin.seller.v1alpha1.TerminationViolationRequirement",
-      "tsName": "TerminationViolationRequirement",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb",
       "inCatalog": false,
       "serverOwned": false
     },

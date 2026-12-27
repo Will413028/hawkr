@@ -3,14 +3,13 @@ import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
 	AdminRevokeReason,
 	type CreateMeasureRequestSchema,
-	type TerminationInputSchema,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
-import {
 	LinkedIdentity,
 	type Measure,
+	type TerminationInputSchema,
 	type TerminationOption,
 	TerminationViolationRequirement,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+
 import {
 	MeasureBasis,
 	MeasureKind,

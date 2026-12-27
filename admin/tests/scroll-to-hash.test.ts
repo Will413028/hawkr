@@ -6,7 +6,9 @@ import {
 	AuthorityOrderKind,
 	AuthorityOrderSchema,
 	AuthorityOrderState,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/authority_order_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+
 import {
 	CaseInquiryKind,
 	CaseInquirySchema,
@@ -70,7 +72,6 @@ test("案件詳情：詢問卡片有 inquiry-{id}，資料就緒後捲到它", a
 			service(SellerGovernanceAdminService, {
 				getCase: () => ({ case: kase() }),
 				listReports: () => ({ reports: [] }),
-				listMeasures: () => ({ measures: [] }),
 				listCaseNotes: () => ({ notes: [] }),
 				listCaseInquiries: () => ({
 					inquiries: [
@@ -85,6 +86,9 @@ test("案件詳情：詢問卡片有 inquiry-{id}，資料就緒後捲到它", a
 						}),
 					],
 				}),
+			} as never);
+			service(ModerationAdminService, {
+				listMeasures: () => ({ measures: [] }),
 			} as never);
 			service(SellerAdminService, {
 				getStore: () => ({ store: { id: STORE_ID, accountId: "acc-1" } }),
@@ -104,6 +108,9 @@ test("來函詳情：每個對象有 target-{position}，資料就緒後捲到�
 		h(OrderPage),
 		createRouterTransport(({ service }) => {
 			service(SellerGovernanceAdminService, {
+				listReports: () => ({ reports: [] }),
+			} as never);
+			service(ModerationAdminService, {
 				getAuthorityOrder: () => ({
 					order: create(AuthorityOrderSchema, {
 						id: ORDER_ID,
@@ -120,7 +127,6 @@ test("來函詳情：每個對象有 target-{position}，資料就緒後捲到�
 					}),
 				}),
 				listMeasures: () => ({ measures: [] }),
-				listReports: () => ({ reports: [] }),
 			} as never);
 			service(SellerAdminService, {
 				getStore: () => ({ store: { id: "55", accountId: "101" } }),

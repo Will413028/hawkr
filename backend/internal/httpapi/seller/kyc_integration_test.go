@@ -12,11 +12,14 @@ import (
 	"time"
 	"uuid"
 
+	httpmoderation "github.com/Will413028/hawkr/backend/internal/httpapi/moderation"
+
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
+	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	adminsellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
@@ -27,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
@@ -621,10 +625,13 @@ func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 		t.Fatal("申訴重送不能寫入")
 	}
 
-	gov := httpsellerpkg.NewTestGovernance(t, f.moderation)
+	gov, err := httpmoderation.NewAdmin(httpmoderation.AdminDeps{Module: f.moderation, ContentOwners: &social.Module{}, Links: httpsellerpkg.NewContentSource(nil, nil, nil)})
+	if err != nil {
+		t.Fatal(err)
+	}
 	admin := rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
-	decide := func(etag string) (*connect.Response[adminpb.DecideAppealResponse], error) {
-		return gov.DecideAppeal(admin, connect.NewRequest(&adminpb.DecideAppealRequest{
+	decide := func(etag string) (*connect.Response[modpb.DecideAppealResponse], error) {
+		return gov.DecideAppeal(admin, connect.NewRequest(&modpb.DecideAppealRequest{
 			MeasureId: id, Etag: etag, Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "證據不足",
 		}))
 	}
@@ -653,9 +660,9 @@ func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 	}
 	afterDecide := decided.Msg.GetMeasure().GetEtag()
 
-	revoke := func(etag string) (*connect.Response[adminpb.RevokeMeasureResponse], error) {
-		return gov.RevokeMeasure(admin, connect.NewRequest(&adminpb.RevokeMeasureRequest{
-			Id: id, Etag: etag, Reason: adminpb.AdminRevokeReason_ADMIN_REVOKE_REASON_ADMIN_CORRECTION,
+	revoke := func(etag string) (*connect.Response[modpb.RevokeMeasureResponse], error) {
+		return gov.RevokeMeasure(admin, connect.NewRequest(&modpb.RevokeMeasureRequest{
+			Id: id, Etag: etag, Reason: modpb.AdminRevokeReason_ADMIN_REVOKE_REASON_ADMIN_CORRECTION,
 		}))
 	}
 	_, err = revoke("")

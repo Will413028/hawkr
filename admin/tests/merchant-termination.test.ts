@@ -8,7 +8,8 @@ import {
 	type TerminationOption,
 	TerminationOptionSchema,
 	TerminationViolationRequirement,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+
 import {
 	MeasureBasis,
 	MeasureKind,

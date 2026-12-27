@@ -13,7 +13,7 @@ import (
 
 const (
 	EvidenceReportRoute  = "GET /api/files/admin/seller/reports/{report_id}/evidence/{position}"
-	EvidenceRequestRoute = "GET /api/files/admin/seller/measure_requests/{request_id}/evidence/{position}"
+	EvidenceRequestRoute = "GET /api/files/admin/moderation/measure_requests/{request_id}/evidence/{position}"
 	EvidenceInquiryRoute = "GET /api/files/admin/seller/case_inquiries/{inquiry_id}/evidence/{position}"
 )
 

@@ -65,7 +65,7 @@ func TestLinkAvailabilityFollowsTheTargetAndAsksOnce(t *testing.T) {
 		{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}},
 	}
 	m2 := m1
-	got, err := adminMeasures(context.Background(), src, []moderation.Measure{m1, m2})
+	got, err := AdminMeasures(context.Background(), src, []moderation.Measure{m1, m2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,12 +89,12 @@ func TestLinkAvailabilityFollowsTheTargetAndAsksOnce(t *testing.T) {
 func TestContentsWithoutEvidenceAreClearedAndNeedASource(t *testing.T) {
 	var calls [][]uuid.UUID
 	plain := riskMeasureFixture()
-	if _, err := adminMeasures(context.Background(), fakeLinks{calls: &calls}, []moderation.Measure{plain}); err != nil || len(calls) != 0 {
+	if _, err := AdminMeasures(context.Background(), fakeLinks{calls: &calls}, []moderation.Measure{plain}); err != nil || len(calls) != 0 {
 		t.Fatalf("沒有目標：calls=%v err=%v", calls, err)
 	}
 	cleared := riskMeasureFixture()
 	cleared.Contents = []moderation.MeasureContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}}
-	got, err := adminMeasures(context.Background(), fakeLinks{calls: &calls}, []moderation.Measure{cleared})
+	got, err := AdminMeasures(context.Background(), fakeLinks{calls: &calls}, []moderation.Measure{cleared})
 	if err != nil || len(calls) != 0 {
 		t.Fatalf("沒有快照不該問 social：calls=%v err=%v", calls, err)
 	}
@@ -102,7 +102,7 @@ func TestContentsWithoutEvidenceAreClearedAndNeedASource(t *testing.T) {
 	if c.GetSnapshotState().String() != "CONTENT_SNAPSHOT_STATE_CLEARED" || c.GetExcerpt() != "" || c.GetLinkAvailable() {
 		t.Errorf("沒有擁有模組的快照應是 CLEARED 且沒有內容：%v", c)
 	}
-	if _, err := adminMeasures(context.Background(), nil, []moderation.Measure{cleared}); err == nil {
+	if _, err := AdminMeasures(context.Background(), nil, []moderation.Measure{cleared}); err == nil {
 		t.Fatal("有內容對象卻沒有來源應回錯誤")
 	}
 }
@@ -119,14 +119,14 @@ func TestAdminDetailCarriesTheFullBodyAndListsOnlyTheExcerpt(t *testing.T) {
 	ev[EvidenceKey{MeasureID: m.ID, Kind: c.Kind, ID: c.ID}] = Evidence{State: moderation.SnapshotCaptured, Body: long, AuthoredAt: evidenceAuthoredAt, ImageCount: 1}
 	m.Contents = []moderation.MeasureContent{c}
 	src := fakeLinks{evidence: ev}
-	detail, err := adminMeasure(context.Background(), src, m)
+	detail, err := AdminMeasure(context.Background(), src, m)
 	if err != nil || len(detail.GetContentBodies()) != 1 || detail.GetContentBodies()[0].GetBody() != long || detail.GetContentBodies()[0].GetImageCount() != 1 {
 		t.Fatalf("詳情要帶全文：%v err=%v", detail.GetContentBodies(), err)
 	}
 	if got := detail.GetContents()[0].GetExcerpt(); got != moderation.Excerpt(long) || got == long {
 		t.Errorf("摘要要截斷：%q", got)
 	}
-	list, err := adminMeasures(context.Background(), src, []moderation.Measure{m})
+	list, err := AdminMeasures(context.Background(), src, []moderation.Measure{m})
 	if err != nil || len(list[0].GetContentBodies()) != 0 {
 		t.Fatalf("清單不帶全文：%v err=%v", list[0].GetContentBodies(), err)
 	}
@@ -161,10 +161,10 @@ func TestListReadsUseExcerptsAndDetailUsesSnapshots(t *testing.T) {
 	m.Contents = []moderation.MeasureContent{c}
 	var calls []bool
 	src := fakeLinks{evidence: ev, fullCalls: &calls}
-	if _, err := adminMeasures(context.Background(), src, []moderation.Measure{m}); err != nil {
+	if _, err := AdminMeasures(context.Background(), src, []moderation.Measure{m}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := adminMeasure(context.Background(), src, m); err != nil {
+	if _, err := AdminMeasure(context.Background(), src, m); err != nil {
 		t.Fatal(err)
 	}
 	if len(calls) != 2 || calls[0] || !calls[1] {
@@ -180,7 +180,7 @@ func TestListExcerptRequestsOneExtraRuneToMarkTruncation(t *testing.T) {
 	long := strings.Repeat("x", moderation.ExcerptRunes+2)
 	ev[EvidenceKey{MeasureID: m.ID, Kind: c.Kind, ID: c.ID}] = Evidence{State: moderation.SnapshotCaptured, Body: long}
 	m.Contents = []moderation.MeasureContent{c}
-	got, err := adminMeasures(context.Background(), fakeLinks{evidence: ev}, []moderation.Measure{m})
+	got, err := AdminMeasures(context.Background(), fakeLinks{evidence: ev}, []moderation.Measure{m})
 	if err != nil || !strings.HasSuffix(got[0].GetContents()[0].GetExcerpt(), "…") {
 		t.Fatalf("excerpt=%q err=%v", got[0].GetContents()[0].GetExcerpt(), err)
 	}

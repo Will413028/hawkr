@@ -4,7 +4,6 @@ import test, { afterEach, mock } from "node:test";
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
-import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
 import {
 	LinkedAccountSchema,
 	LinkedIdentity,
@@ -13,7 +12,9 @@ import {
 	TerminationOptionSchema,
 	TerminationViolationRequirement,
 	ViolationSchema,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+
 import {
 	MeasureKind,
 	MeasurePeriodSchema,
@@ -194,7 +195,7 @@ function transportWith(handlers: {
 	listMeasures?: () => { measures: unknown[]; nextPageToken?: string };
 }) {
 	return createRouterTransport(({ service }) => {
-		service(SellerGovernanceAdminService, {
+		service(ModerationAdminService, {
 			listViolations: (() =>
 				handlers.listViolations?.() ?? { violations: [] }) as never,
 			getMeasure: ((req: { id: string }) =>
@@ -435,7 +436,7 @@ test("說明文字依事由：第一句是伺服器給的生效時機句，共�
 test("重大違約：出現「依據的認定」複選（只列生效中的認定），沒選不送出，選了送出所選的 id", async () => {
 	let statusSeen: number | undefined;
 	const transport = createRouterTransport(({ service }) => {
-		service(SellerGovernanceAdminService, {
+		service(ModerationAdminService, {
 			listViolations: (req) => {
 				statusSeen = req.status;
 				return {
@@ -500,7 +501,7 @@ test("重大違約：出現「依據的認定」複選（只列生效中的認�
 
 test("依據的認定欄位依選項的需求：選填的事由出現欄位、不選也能送出；選了送出所選的 id；不可帶的事由沒有欄位；文字不寫 7 日規則", async () => {
 	const transport = createRouterTransport(({ service }) => {
-		service(SellerGovernanceAdminService, {
+		service(ModerationAdminService, {
 			listViolations: () => ({
 				violations: [create(ViolationSchema, { id: "f1" })],
 			}),
@@ -567,7 +568,7 @@ test("依據的認定欄位依選項的需求：選填的事由出現欄位、�
 
 test("帳號沒有生效中的認定：必填的事由說「無法以這個事由終止」、選填的事由說「沒有生效中的認定」，文字由選項的需求決定", async () => {
 	const transport = createRouterTransport(({ service }) => {
-		service(SellerGovernanceAdminService, {
+		service(ModerationAdminService, {
 			listViolations: () => ({ violations: [] }),
 		});
 	});
@@ -789,7 +790,7 @@ test("預定終止：以帳號與 state=SCHEDULED 讀 ListMeasures，顯示最�
 		}),
 	];
 	const transport = createRouterTransport(({ service }) => {
-		service(SellerGovernanceAdminService, {
+		service(ModerationAdminService, {
 			listMeasures: (req) => {
 				seen = { accountId: req.accountId, state: req.state };
 				return { measures: items as never };
@@ -825,7 +826,7 @@ test("預定終止：以帳號與 state=SCHEDULED 讀 ListMeasures，顯示最�
 
 test("預定終止讀取失敗：說出來並可重試，不當成沒有預定終止", async () => {
 	const transport = createRouterTransport(({ service }) => {
-		service(SellerGovernanceAdminService, {
+		service(ModerationAdminService, {
 			listMeasures: () => {
 				throw new ConnectError("boom", Code.Unavailable);
 			},

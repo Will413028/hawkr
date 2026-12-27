@@ -5,12 +5,13 @@ import { useMutation, useQuery } from "@connectrpc/connect-query";
 import {
 	AuthorityOrderState,
 	AuthorityTargetNoticeKind,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/authority_order_pb";
-import {
-	type CreateMeasureRequestSchema,
-	SellerGovernanceAdminService,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
-import type { Measure } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
+import type {
+	CreateMeasureRequestSchema,
+	Measure,
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -95,12 +96,9 @@ export default function AuthorityOrderDetailPage() {
 	const invalidate = useInvalidateGovernance();
 	const now = useNow(LIST_REFRESH_MS);
 
-	const detail = useQuery(
-		SellerGovernanceAdminService.method.getAuthorityOrder,
-		{
-			id,
-		},
-	);
+	const detail = useQuery(ModerationAdminService.method.getAuthorityOrder, {
+		id,
+	});
 	const order = detail.data?.order;
 	useScrollToHash(!detail.isLoading && !!order);
 	const derived = useAllMeasures({ sourceAuthorityOrderId: id });
@@ -128,18 +126,18 @@ export default function AuthorityOrderDetailPage() {
 	const store = useStoreDetail(terminationReady ? storeId : "");
 	const termination = terminationAvailability(store.data);
 
-	const G = SellerGovernanceAdminService.method;
-	const complete = useMutation(G.completeAuthorityOrder, {
+	const M = ModerationAdminService.method;
+	const complete = useMutation(M.completeAuthorityOrder, {
 		onSuccess: invalidate,
 	});
-	const extend = useMutation(G.extendAuthorityOrderHold, {
+	const extend = useMutation(M.extendAuthorityOrderHold, {
 		onSuccess: invalidate,
 	});
-	const recordNotice = useMutation(G.recordAuthorityTargetNotice, {
+	const recordNotice = useMutation(M.recordAuthorityTargetNotice, {
 		onSuccess: invalidate,
 	});
-	const revoke = useMutation(G.revokeAuthorityOrder, { onSuccess: invalidate });
-	const createMeasure = useMutation(G.createMeasure, { onSuccess: invalidate });
+	const revoke = useMutation(M.revokeAuthorityOrder, { onSuccess: invalidate });
+	const createMeasure = useMutation(M.createMeasure, { onSuccess: invalidate });
 
 	const run = async (call: () => Promise<unknown>): Promise<void> => {
 		const result = await runAction(call, {
