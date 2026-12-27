@@ -15,6 +15,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -24,7 +25,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -144,7 +144,7 @@ func setupSanctions(t *testing.T) *fixture {
 	f := &fixture{db: d, bus: events.NewBus(), content: &contentRecorder{}, now: time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	clock := func() time.Time { return f.now }
-	f.matcher = contentmatch.New(d, clock, uuid.NewV7)
+	f.matcher = contentmatch.New(contentmatch.Deps{DB: d, Now: clock, NewID: uuid.NewV7})
 	_, err := d.Conn(context.Background()).Exec(context.Background(), `INSERT INTO bizcalendar.days (day, holiday, note)
 SELECT d::date, EXTRACT(ISODOW FROM d)::int IN (6, 7), ''
 FROM generate_series('2026-01-01'::date, '2026-12-31'::date, '1 day'::interval) AS d`)
@@ -330,7 +330,7 @@ func (f *fixture) newModulesAt(t *testing.T, mac *seal.MAC, clock func() time.Ti
 	must(t, err)
 	sellers := seller.New(seller.Deps{
 		DB: d, Events: f.bus, Jobs: river, Identity: f.identity, Media: f.probe.Module, KYCMAC: mac, Payment: f.payments, Registry: registry,
-		Now: clock, Logger: log, Calendar: calendar, ContentMatch: f.matcher, Audit: audit,
+		Now: clock, Logger: log, Audit: audit,
 	})
 	return sellers, newModule(ports{
 		Parties: preservation.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID int64) (int64, error) { return -buyerID, nil }, nil).Buyers, Stores: partyfixture.DB(d).Stores},

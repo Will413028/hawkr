@@ -157,7 +157,7 @@ func (s *Service) discoverReopenTargets(ctx context.Context, q *store.Queries, c
 		if measure.Kind != string(sanction.MeasureContentTakedown) {
 			continue
 		}
-		events, err := s.d.ContentMatch.MatchEventsByEntryMeasure(ctx, s.d.DB.Conn(ctx), measure.ID)
+		events, err := s.d.ContentMatch.MatchEventsByEntryMeasure(ctx, measure.ID)
 		if err != nil {
 			return reopenTargets{}, err
 		}
@@ -469,7 +469,7 @@ type contentRelease struct {
 func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan, row store.ModerationMeasure, actor sanction.MeasureActor, reason sanction.RevokeReason, now time.Time, released *store.ModerationMatchReview, ownRows func(context.Context) error) (store.ModerationMeasure, error) {
 	affected := append([]store.ModerationMeasure{row}, plan.cascaded...)
 	for _, m := range affected {
-		if _, err := s.d.ContentMatch.RevokeMeasure(ctx, s.d.DB.Conn(ctx), m.ID); err != nil {
+		if _, err := s.d.ContentMatch.RevokeMeasure(ctx, m.ID); err != nil {
 			return row, err
 		}
 	}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
@@ -17,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -47,12 +47,12 @@ type Calendar interface {
 }
 
 type ContentMatch interface {
-	RecordMatchEvent(context.Context, db.DBTX, contentmatch.MatchEventInput) (contentmatch.MatchEvent, error)
-	UpdateMeasureEndsAt(context.Context, db.DBTX, uuid.UUID, int32, *time.Time) (int64, error)
-	EndMeasure(context.Context, db.DBTX, uuid.UUID, time.Time) (int64, error)
-	RevokeMeasure(context.Context, db.DBTX, uuid.UUID) (int64, error)
-	MatchEventsByEntryMeasure(context.Context, db.DBTX, uuid.UUID) ([]contentmatch.MatchEvent, error)
-	MatchEventByID(context.Context, db.DBTX, uuid.UUID) (contentmatch.MatchEvent, error)
+	RecordMatchEvent(context.Context, contentmatch.MatchEventInput) (contentmatch.MatchEvent, error)
+	UpdateMeasureEndsAt(context.Context, uuid.UUID, int32, *time.Time) (int64, error)
+	EndMeasure(context.Context, uuid.UUID, time.Time) (int64, error)
+	RevokeMeasure(context.Context, uuid.UUID) (int64, error)
+	MatchEventsByEntryMeasure(context.Context, uuid.UUID) ([]contentmatch.MatchEvent, error)
+	MatchEventByID(context.Context, uuid.UUID) (contentmatch.MatchEvent, error)
 }
 
 type Deps struct {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
@@ -17,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -121,7 +121,7 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in sanction.AssessRepost
 	if !ok {
 		return sanction.AssessRepostResult{}, sanction.ErrCalendarCoverage
 	}
-	event, err := s.d.ContentMatch.RecordMatchEvent(ctx, s.d.DB.Conn(ctx), contentmatch.MatchEventInput{
+	event, err := s.d.ContentMatch.RecordMatchEvent(ctx, contentmatch.MatchEventInput{
 		ContentKind: in.Content.Kind, ContentID: in.Content.ID, OwnerAccountID: owner.AccountID,
 		Entry: in.Candidate, PDQDistance: in.PDQDistance, TitleJaccard: in.TitleJaccard, CreatedAt: now,
 	})
@@ -297,7 +297,7 @@ func (s *Service) getMatchReview(ctx context.Context, q *store.Queries, reviewID
 	if err != nil {
 		return sanction.MatchReview{}, err
 	}
-	event, err := s.d.ContentMatch.MatchEventByID(ctx, s.d.DB.Conn(ctx), row.MatchEventID)
+	event, err := s.d.ContentMatch.MatchEventByID(ctx, row.MatchEventID)
 	if err != nil {
 		return sanction.MatchReview{}, err
 	}
@@ -627,7 +627,7 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 			}
 			nextStatement = *statement
 		}
-		if _, err := s.d.ContentMatch.UpdateMeasureEndsAt(ctx, s.d.DB.Conn(ctx), target.ID, target.CurrentRevision+1, target.EndsAt); err != nil {
+		if _, err := s.d.ContentMatch.UpdateMeasureEndsAt(ctx, target.ID, target.CurrentRevision+1, target.EndsAt); err != nil {
 			return nil, err
 		}
 		if err := closeContent(ctx); err != nil {
@@ -671,7 +671,7 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 			if current.Appeal() != nil {
 				return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.ActionUnavailableRequestPendingFrozenUpdateStatement())
 			}
-			if _, err := s.d.ContentMatch.UpdateMeasureEndsAt(ctx, s.d.DB.Conn(ctx), target.ID, target.CurrentRevision+1, target.EndsAt); err != nil {
+			if _, err := s.d.ContentMatch.UpdateMeasureEndsAt(ctx, target.ID, target.CurrentRevision+1, target.EndsAt); err != nil {
 				return nil, err
 			}
 		}

@@ -16,7 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
@@ -62,7 +61,6 @@ func migrations() []testdb.Step {
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()},
-		migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		shippingfixture.Migration(),
 	)}
@@ -73,7 +71,7 @@ func setup(t *testing.T) *fixture {
 	d := pg.NewDB(t, migrations()...)
 	f := &fixture{db: d, bus: events.NewBus(), now: time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)}
 	clock := func() time.Time { return f.now }
-	sellers, err := sellerfixture.NewModuleWithContentMatch(d, f.bus, clock)
+	sellers, err := sellerfixture.NewModuleWithEvents(d, f.bus, clock)
 	must(t, err)
 	f.sellers = sellers
 	f.module = New(Deps{DB: d, Events: f.bus, Stores: sellers, Now: clock})

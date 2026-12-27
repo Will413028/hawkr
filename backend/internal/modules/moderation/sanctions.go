@@ -8,9 +8,9 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retention"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 
 	"github.com/riverqueue/river"
 

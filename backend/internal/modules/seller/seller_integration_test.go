@@ -13,7 +13,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -26,8 +25,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
@@ -108,8 +105,6 @@ type fixture struct {
 	payment  *paymenttest.Fake
 	payments *payment.Module
 	registry *fakeRegistry
-	calendar *bizcalendar.Store
-	matcher  *contentmatch.Module
 	audit    *adminaudit.Log
 	now      time.Time
 	codes    []int64
@@ -122,20 +117,12 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, migrate.Module{Name: "identity", Dir: identity.Migrations()},
 		migrate.Module{Name: "payment", Dir: payment.Migrations()}, migrate.Module{Name: "media", Dir: media.Migrations()},
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
-		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: Migrations()},
+		migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: Migrations()},
 	))
 	f := &fixture{db: d, bus: events.NewBus(), jobs: &queue{}, payment: paymenttest.NewFake(), registry: &fakeRegistry{t: t}, now: time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	clock := func() time.Time { return f.now }
 	f.audit = adminaudit.New(d, clock)
-	f.calendar = bizcalendar.New(d, f.audit)
-	f.matcher = contentmatch.New(d, clock, uuid.NewV7)
-	_, err := d.Conn(context.Background()).Exec(context.Background(), `INSERT INTO bizcalendar.days (day, holiday, note)
-SELECT d::date, EXTRACT(ISODOW FROM d)::int IN (6, 7), ''
-FROM generate_series('2026-01-01'::date, '2026-12-31'::date, '1 day'::interval) AS d`)
-	if err != nil {
-		t.Fatal(err)
-	}
 	f.identity = identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: log})
 	river, err := jobs.NewInsertOnly(d)
 	must(t, err)
@@ -172,7 +159,7 @@ func (f *fixture) newModuleClock(t *testing.T, jc jobs.ReportingEnqueuer, kycMAC
 	return NewForTest(Ports{
 		Parties: preservation.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID int64) (int64, error) { return -buyerID, nil }, nil).Buyers, Stores: partyfixture.DB(f.db).Stores},
 		DB:      f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, KYCMAC: kycMAC, Payment: f.payments, Registry: f.registry,
-		Now: now, Logger: log, Calendar: f.calendar, ContentMatch: f.matcher, Audit: f.audit,
+		Now: now, Logger: log, Audit: f.audit,
 		StoreCode: func(now time.Time) (int64, error) {
 			if len(f.codes) > 0 {
 				code := f.codes[0]

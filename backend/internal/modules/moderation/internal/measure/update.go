@@ -103,7 +103,7 @@ func (s *Service) Update(ctx context.Context, in sanction.UpdateMeasureInput) (s
 			return err
 		}
 		revision := row.CurrentRevision + 1
-		if _, err := s.d.ContentMatch.UpdateMeasureEndsAt(ctx, s.d.DB.Conn(ctx), row.ID, revision, nextEnds); err != nil {
+		if _, err := s.d.ContentMatch.UpdateMeasureEndsAt(ctx, row.ID, revision, nextEnds); err != nil {
 			return err
 		}
 		if change != endsUnchanged {
@@ -210,7 +210,7 @@ func (s *Service) End(ctx context.Context, in sanction.EndMeasureInput) (sanctio
 }
 
 func (s *Service) endNow(ctx context.Context, q *store.Queries, locked seller.StoreStanding, row store.ModerationMeasure, statement string, adminID int64, requestID uuid.UUID, now time.Time, ownRows func(context.Context) error) (store.ModerationMeasure, error) {
-	if _, err := s.d.ContentMatch.EndMeasure(ctx, s.d.DB.Conn(ctx), row.ID, now); err != nil {
+	if _, err := s.d.ContentMatch.EndMeasure(ctx, row.ID, now); err != nil {
 		return store.ModerationMeasure{}, err
 	}
 	ending := row

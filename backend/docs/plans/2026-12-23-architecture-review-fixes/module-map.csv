@@ -60,8 +60,8 @@ table,moderation.cases,moderation,report、handle,處分（handle.go:126 同交�
 table,moderation.reports,moderation,report、retention,處分（handle.go:126 同交易建立措施）,留在 moderation,檢舉處理和處分同一個交易
 table,moderation.report_requests,moderation,report、retention,處分（handle.go:126 同交易建立措施）,留在 moderation,檢舉處理和處分同一個交易
 table,moderation.reporter_daily_counts,moderation,report、retention,處分（handle.go:126 同交易建立措施）,留在 moderation,檢舉處理和處分同一個交易
-table,contentmatch.bank_entries,platform/contentmatch,contentmatch（catalog、social、措施事件呼叫）,處分的狀態,contentmatch（一般模組）,有自己的資料與規則；沒有依賴任何模組
-table,contentmatch.match_events,platform/contentmatch,contentmatch（措施比對呼叫）,match_reviews,contentmatch（一般模組）,同上
+table,contentmatch.bank_entries,modules/contentmatch,contentmatch（catalog、social、措施事件呼叫）,處分的狀態,contentmatch（一般模組）,有自己的資料與規則；沒有依賴任何模組
+table,contentmatch.match_events,modules/contentmatch,contentmatch（措施比對呼叫）,match_reviews,contentmatch（一般模組）,同上
 table,preservation.holds,platform/preservation,preservation（證據擁有者與處分呼叫）,呼叫端的證據快照,preservation（一般模組）；步驟 6c 把對象擴大到店家與帳號,有自己的資料；最後一鎖
 package,seller/internal/agreement,seller,,,留在 seller,條款同意
 package,seller/internal/block,seller,,,留在 seller,封鎖名單
@@ -168,8 +168,6 @@ port,seller.Media,實作者：media,,正向且已在表,不變,
 port,seller.Payment,實作者：payment,,正向且已在表,不變,
 port,seller.ProductStores,實作者：catalog,,反向要消除,步驟 9b 已刪除,rollup.go:48
 port,seller.ProfileProducts,實作者：catalog,,反向要消除,步驟 7：改由 httpapi/seller 問 catalog,shipprofile.go:83
-port,seller.ContentMatch,實作者：contentmatch,,正向但漏登記,步驟 11：改由 moderation 呼叫,match_review.go:125、revoke.go:161
-port,seller.Calendar,實作者：platform/bizcalendar,,platform,不變；治理搬走後由 moderation 注入,measure 用
 port,ordering.Calendar,實作者：platform/bizcalendar,,platform,不變,
 port,payment.Owners,實作者：seller,,反向要消除,步驟 7-1b：改問 identity（D14）,account/service.go:180，不在交易內
 port,procurement.Sellers,實作者：seller,,正向且已在表,不變,
@@ -272,7 +270,7 @@ test_import,reviewqueue->social,integration 測試,,,整個檔搬到 internal/ap
 test_import,seller->buyer,integration 測試,,,改用測試內的假買家或搬到 internal/app,views、purge、kyc 的 rerun 測試；views 隨步驟 9 進 catalog
 test_import,social->accountdeletion,integration 測試,,,用到刪帳號的案例搬到 internal/app,fixture_integration_test.go
 test_import,social->identity,integration 測試,,,由 internal/testkit/sellerfixture 包住 identity、payment、media，測試不再直接 import,fixture_integration_test.go
-platform,internal/platform/contentmatch,platform,,,一般模組 contentmatch，沒有依賴,有自己的 schema 與規則
+platform,internal/modules/contentmatch,platform,,,一般模組 contentmatch，沒有依賴,有自己的 schema 與規則
 platform,internal/platform/preservation,platform,,,一般模組 preservation，沒有依賴；仍是最後一鎖,有自己的 schema
 platform,internal/platform/evidence,platform,,,併入 preservation 的根套件,只包 preservation 的登記簿（evidence.go:14）；五個使用者也都 import preservation
 platform,internal/platform/contentkind,platform,,,留在 platform，只當共用字彙；seller 不再使用,platform/policy 與 contentmatch 也用它

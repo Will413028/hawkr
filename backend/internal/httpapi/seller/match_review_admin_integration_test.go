@@ -13,10 +13,10 @@ import (
 	adminsellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
+	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 )
 
 func TestAdminMatchReviewGetResolvePermissionsAndAudit(t *testing.T) {
@@ -43,7 +43,7 @@ func TestAdminMatchReviewGetResolvePermissionsAndAudit(t *testing.T) {
 		Fingerprint: hash, Quality: 92, Title: "示範貼文", CreatedAt: f.now(),
 	}
 	if err := f.db.InTx(ctx, func(tx context.Context) error {
-		return f.matcher.Register(tx, f.db.Conn(tx), registration)
+		return f.matcher.Register(tx, registration)
 	}); err != nil {
 		t.Fatal(err)
 	}

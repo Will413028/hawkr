@@ -16,7 +16,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/testkit/delegationfixture"
@@ -87,7 +86,7 @@ func build(t *testing.T, withSocial bool) *fixture {
 			sellerfixture.BuyerMigration(),
 			sellerfixture.MediaMigration(),
 			sellerfixture.PaymentMigration(),
-			migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
+			delegationfixture.ContentMatchMigration(),
 			migrate.Module{Name: "seller", Dir: seller.Migrations()},
 			migrate.Module{Name: "social", Dir: social.Migrations()},
 			migrate.Module{Name: "catalog", Dir: catalog.Migrations()},

@@ -1,0 +1,234 @@
+package bank
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"slices"
+	"time"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
+)
+
+const linkedIDCleanupBatchSize = 1000
+
+type Deps struct {
+	DB    *db.DB
+	Now   func() time.Time
+	NewID func() uuid.UUID
+}
+
+type Service struct {
+	db    *db.DB
+	now   func() time.Time
+	newID func() uuid.UUID
+}
+
+func New(d Deps) *Service {
+	return &Service{db: d.DB, now: d.Now, newID: d.NewID}
+}
+
+func (s *Service) queries(ctx context.Context) *store.Queries {
+	return store.New(s.db.Conn(ctx))
+}
+
+func (s *Service) Register(ctx context.Context, in model.Registration) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("contentmatch: registration requires the caller's transaction")
+	}
+	if in.ID == uuid.Nil() || in.MeasureID == uuid.Nil() || in.RootMeasureID == uuid.Nil() || in.ContentID == uuid.Nil() || in.OwnerAccountID <= 0 || !model.ValidContentKind(in.ContentKind) || in.Quality < 50 || in.Quality > 100 || in.CreatedAt.IsZero() {
+		return errors.New("contentmatch: invalid bank registration")
+	}
+	applicableKinds := slices.Clone(in.ApplicableKinds)
+	for _, kind := range applicableKinds {
+		if !model.ValidContentKind(kind) {
+			return errors.New("contentmatch: invalid applicable content kind")
+		}
+	}
+	applicableKinds = append(applicableKinds, in.ContentKind)
+	slices.Sort(applicableKinds)
+	applicableKinds = slices.Compact(applicableKinds)
+	linkedIDs := slices.Clone(in.LinkedAccountIDs)
+	if linkedIDs == nil {
+		linkedIDs = []int64{}
+	}
+	for _, id := range linkedIDs {
+		if id <= 0 {
+			return errors.New("contentmatch: linked account ID must be positive")
+		}
+	}
+	linkedIDs = slices.DeleteFunc(linkedIDs, func(id int64) bool { return id == in.OwnerAccountID })
+	slices.Sort(linkedIDs)
+	linkedIDs = slices.Compact(linkedIDs)
+	applicableValues := make([]string, len(applicableKinds))
+	for i, kind := range applicableKinds {
+		applicableValues[i] = string(kind)
+	}
+	createdAt := in.CreatedAt.UTC()
+	if in.EndsAt != nil {
+		endsAt := in.EndsAt.UTC()
+		in.EndsAt = &endsAt
+	}
+	return s.queries(ctx).RegisterBankEntry(ctx, store.RegisterBankEntryParams{
+		ID: in.ID, MeasureID: in.MeasureID, RootMeasureID: in.RootMeasureID, ApplicableKinds: applicableValues, ContentKind: string(in.ContentKind), ContentID: in.ContentID,
+		OwnerAccountID: in.OwnerAccountID, LinkedAccountIds: linkedIDs, PdqHash: in.Fingerprint[:],
+		PdqQuality: in.Quality, Title: in.Title, EndsAt: in.EndsAt, CreatedAt: createdAt,
+	})
+}
+
+func (s *Service) UpdateMeasureEndsAt(ctx context.Context, measureID uuid.UUID, revision int32, endsAt *time.Time) (int64, error) {
+	if err := requireWrite(ctx); err != nil {
+		return 0, err
+	}
+	if measureID == uuid.Nil() || revision < 1 {
+		return 0, errors.New("contentmatch: invalid measure revision")
+	}
+	if endsAt != nil {
+		utc := endsAt.UTC()
+		endsAt = &utc
+	}
+	return s.queries(ctx).UpdateMeasureEndsAt(ctx, store.UpdateMeasureEndsAtParams{EndsAt: endsAt, Revision: revision, MeasureID: measureID})
+}
+
+func (s *Service) EndMeasure(ctx context.Context, measureID uuid.UUID, occurredAt time.Time) (int64, error) {
+	if err := requireWrite(ctx); err != nil {
+		return 0, err
+	}
+	if measureID == uuid.Nil() || occurredAt.IsZero() {
+		return 0, errors.New("contentmatch: invalid measure end")
+	}
+	return s.queries(ctx).EndMeasureEntries(ctx, store.EndMeasureEntriesParams{OccurredAt: occurredAt.UTC(), MeasureID: measureID})
+}
+
+func (s *Service) RevokeMeasure(ctx context.Context, measureID uuid.UUID) (int64, error) {
+	if err := requireWrite(ctx); err != nil {
+		return 0, err
+	}
+	if measureID == uuid.Nil() {
+		return 0, errors.New("contentmatch: invalid measure ID")
+	}
+	return s.queries(ctx).RevokeMeasureEntries(ctx, measureID)
+}
+
+func (s *Service) Candidates(ctx context.Context, at time.Time, accountID int64, kind contentkind.Kind) ([]model.Candidate, error) {
+	if at.IsZero() || accountID <= 0 || !model.ValidContentKind(kind) {
+		return nil, errors.New("contentmatch: invalid candidate query")
+	}
+	rows, err := s.queries(ctx).CandidateBankEntries(ctx, store.CandidateBankEntriesParams{AccountID: accountID, Kind: string(kind), At: at.UTC()})
+	if err != nil {
+		return nil, err
+	}
+	result := make([]model.Candidate, len(rows))
+	for i, row := range rows {
+		if len(row.PdqHash) != 32 {
+			return nil, fmt.Errorf("contentmatch: bank entry %s has invalid PDQ hash length", row.ID)
+		}
+		var hash pdq.Hash
+		copy(hash[:], row.PdqHash)
+		result[i] = model.Candidate{
+			ID: row.ID, MeasureID: row.MeasureID, RootMeasureID: row.RootMeasureID, ContentKind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID,
+			OwnerAccountID: row.OwnerAccountID, Fingerprint: hash, Quality: row.PdqQuality, Title: row.Title, EndsAt: row.EndsAt,
+		}
+	}
+	return result, nil
+}
+
+func (s *Service) RecordMatchEvent(ctx context.Context, in model.MatchEventInput) (model.MatchEvent, error) {
+	if err := requireWrite(ctx); err != nil {
+		return model.MatchEvent{}, err
+	}
+	if !model.ValidContentKind(in.ContentKind) || in.ContentID == uuid.Nil() || in.OwnerAccountID <= 0 || in.Entry.ID == uuid.Nil() || in.Entry.MeasureID == uuid.Nil() || in.Entry.RootMeasureID == uuid.Nil() || in.Entry.ContentID == uuid.Nil() || !model.ValidContentKind(in.Entry.ContentKind) || in.PDQDistance < 0 || in.PDQDistance > 256 || math.IsNaN(in.TitleJaccard) || in.TitleJaccard < 0 || in.TitleJaccard > 1 || in.CreatedAt.IsZero() {
+		return model.MatchEvent{}, errors.New("contentmatch: invalid match event")
+	}
+	event := model.MatchEvent{
+		ID: s.newID(), CreatedAt: in.CreatedAt.UTC(), ContentKind: in.ContentKind, ContentID: in.ContentID,
+		OwnerAccountID: in.OwnerAccountID, BankEntryID: in.Entry.ID, EntryMeasureID: in.Entry.MeasureID,
+		RootMeasureID: in.Entry.RootMeasureID, EntryContentKind: in.Entry.ContentKind, EntryContentID: in.Entry.ContentID,
+		PDQDistance: in.PDQDistance, TitleJaccard: in.TitleJaccard,
+	}
+	if event.ID == uuid.Nil() {
+		return model.MatchEvent{}, errors.New("contentmatch: match event ID is required")
+	}
+	if err := s.queries(ctx).InsertMatchEvent(ctx, store.InsertMatchEventParams{
+		ID: event.ID, CreatedAt: event.CreatedAt, ContentKind: string(event.ContentKind), ContentID: event.ContentID,
+		OwnerAccountID: event.OwnerAccountID, BankEntryID: event.BankEntryID, EntryMeasureID: event.EntryMeasureID,
+		RootMeasureID: event.RootMeasureID, EntryContentKind: string(event.EntryContentKind), EntryContentID: event.EntryContentID,
+		PdqDistance: event.PDQDistance, TitleJaccard: event.TitleJaccard,
+	}); err != nil {
+		return model.MatchEvent{}, err
+	}
+	return event, nil
+}
+
+func (s *Service) MatchEventsByEntryMeasure(ctx context.Context, measureID uuid.UUID) ([]model.MatchEvent, error) {
+	if measureID == uuid.Nil() {
+		return nil, errors.New("contentmatch: invalid match event query")
+	}
+	rows, err := s.queries(ctx).MatchEventsByEntryMeasure(ctx, measureID)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]model.MatchEvent, len(rows))
+	for i, row := range rows {
+		result[i] = model.MatchEvent{
+			ID: row.ID, CreatedAt: row.CreatedAt, ContentKind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID,
+			OwnerAccountID: row.OwnerAccountID, BankEntryID: row.BankEntryID, EntryMeasureID: row.EntryMeasureID,
+			RootMeasureID: row.RootMeasureID, EntryContentKind: contentkind.Kind(row.EntryContentKind), EntryContentID: row.EntryContentID,
+			PDQDistance: row.PdqDistance, TitleJaccard: row.TitleJaccard,
+		}
+	}
+	return result, nil
+}
+
+func (s *Service) MatchEventByID(ctx context.Context, id uuid.UUID) (model.MatchEvent, error) {
+	if id == uuid.Nil() {
+		return model.MatchEvent{}, errors.New("contentmatch: invalid match event query")
+	}
+	row, err := s.queries(ctx).MatchEventByID(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.MatchEvent{}, model.ErrMatchEventNotFound
+	}
+	if err != nil {
+		return model.MatchEvent{}, err
+	}
+	return model.MatchEvent{
+		ID: row.ID, CreatedAt: row.CreatedAt, ContentKind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID,
+		OwnerAccountID: row.OwnerAccountID, BankEntryID: row.BankEntryID, EntryMeasureID: row.EntryMeasureID,
+		RootMeasureID: row.RootMeasureID, EntryContentKind: contentkind.Kind(row.EntryContentKind), EntryContentID: row.EntryContentID,
+		PDQDistance: row.PdqDistance, TitleJaccard: row.TitleJaccard,
+	}, nil
+}
+
+func (s *Service) CleanupExpired(ctx context.Context) (int64, error) {
+	var changed int64
+	at := s.now().UTC()
+	err := s.db.InTx(ctx, func(ctx context.Context) error {
+		q := s.queries(ctx)
+		cleared, err := q.ClearEndedLinkedAccounts(ctx, store.ClearEndedLinkedAccountsParams{At: at, BatchSize: linkedIDCleanupBatchSize})
+		if err != nil {
+			return err
+		}
+		deleted, err := q.DeleteExpiredBankEntries(ctx, store.DeleteExpiredBankEntriesParams{At: at, BatchSize: linkedIDCleanupBatchSize})
+		if err != nil {
+			return err
+		}
+		changed = cleared + deleted
+		return nil
+	})
+	return changed, err
+}
+
+func requireWrite(ctx context.Context) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("contentmatch: write requires the caller's transaction")
+	}
+	return nil
+}

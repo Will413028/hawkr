@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
@@ -31,8 +32,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
@@ -73,7 +72,7 @@ func TestEveryListedNamedSubscriptionIsWired(t *testing.T) {
 			Bus: bus, DB: &db.DB{}, Logger: slog.New(slog.DiscardHandler),
 			Buyer: &buyer.Module{}, Seller: seller.New(seller.Deps{
 				DB: &db.DB{}, Events: bus, Jobs: jobs.NewDiscard(), Identity: &identity.Module{}, Media: &media.Module{}, KYCMAC: &seal.MAC{},
-				Payment: &payment.Module{}, Registry: seller.NewRegistry(&gcis.Client{}), Now: time.Now, Calendar: &bizcalendar.Store{}, ContentMatch: &contentmatch.Module{},
+				Payment: &payment.Module{}, Registry: seller.NewRegistry(&gcis.Client{}), Now: time.Now,
 			}), Shipping: &shipping.Module{}, Catalog: &catalog.Module{}, ContentMatch: &contentmatch.Module{}, RepostQueue: &moderation.RepostQueue{},
 		},
 		Coupon: &coupon.Module{}, Cart: &cart.Module{}, Review: &review.Module{}, IM: &im.Module{}, CRM: &crm.Module{},

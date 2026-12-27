@@ -10,8 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
@@ -53,7 +53,7 @@ func (s *Service) MatchContent(ctx context.Context, productID uuid.UUID) (conten
 	if err != nil {
 		return none, false, err
 	}
-	candidates, err := s.candidates.Candidates(ctx, conn, s.now(), accountID, contentkind.Product)
+	candidates, err := s.candidates.Candidates(ctx, s.now(), accountID, contentkind.Product)
 	if err != nil {
 		return none, false, err
 	}

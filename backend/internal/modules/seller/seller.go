@@ -30,8 +30,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/standing"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -53,19 +51,6 @@ func Migrations() fs.FS {
 	return sub
 }
 
-type calendar interface {
-	Load(context.Context) (*bizcalendar.Calendar, error)
-}
-
-type contentMatch interface {
-	RecordMatchEvent(context.Context, db.DBTX, contentmatch.MatchEventInput) (contentmatch.MatchEvent, error)
-	UpdateMeasureEndsAt(context.Context, db.DBTX, uuid.UUID, int32, *time.Time) (int64, error)
-	EndMeasure(context.Context, db.DBTX, uuid.UUID, time.Time) (int64, error)
-	RevokeMeasure(context.Context, db.DBTX, uuid.UUID) (int64, error)
-	MatchEventsByEntryMeasure(context.Context, db.DBTX, uuid.UUID) ([]contentmatch.MatchEvent, error)
-	MatchEventByID(context.Context, db.DBTX, uuid.UUID) (contentmatch.MatchEvent, error)
-}
-
 type Deps struct {
 	DB       *db.DB
 	Events   *events.Bus
@@ -79,11 +64,9 @@ type Deps struct {
 
 	Registry *Registry
 
-	Now          func() time.Time
-	Logger       *slog.Logger
-	Calendar     *bizcalendar.Store
-	ContentMatch *contentmatch.Module
-	Audit        *adminaudit.Log
+	Now    func() time.Time
+	Logger *slog.Logger
+	Audit  *adminaudit.Log
 }
 
 type ports struct {
@@ -101,12 +84,10 @@ type ports struct {
 
 	Registry kyc.Registry
 
-	Now          func() time.Time
-	StoreCode    func(now time.Time) (int64, error)
-	Logger       *slog.Logger
-	Calendar     calendar
-	ContentMatch contentMatch
-	Audit        *adminaudit.Log
+	Now       func() time.Time
+	StoreCode func(now time.Time) (int64, error)
+	Logger    *slog.Logger
+	Audit     *adminaudit.Log
 }
 
 type Module struct {
@@ -123,14 +104,13 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("seller.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Identity": d.Identity == nil, "Media": d.Media == nil, "KYCMAC": d.KYCMAC == nil, "Payment": d.Payment == nil, "Registry": d.Registry == nil, "Now": d.Now == nil, "Calendar": d.Calendar == nil, "ContentMatch": d.ContentMatch == nil})
+	required.Deps("seller.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Identity": d.Identity == nil, "Media": d.Media == nil, "KYCMAC": d.KYCMAC == nil, "Payment": d.Payment == nil, "Registry": d.Registry == nil, "Now": d.Now == nil})
 	return newModule(portsOf(d))
 }
 
 func portsOf(d Deps) ports {
 	return ports{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Media: d.Media, KYCMAC: d.KYCMAC, Payment: d.Payment,
-		Calendar: d.Calendar, ContentMatch: d.ContentMatch,
 		Parties:  preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: AccountLookup(d.DB)},
 		Registry: kyc.RegistryOf(d.Registry), Now: d.Now, Logger: d.Logger, Audit: d.Audit,
 	}

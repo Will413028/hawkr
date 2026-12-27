@@ -10,12 +10,10 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -51,13 +49,12 @@ func New(c Config) (Modules, error) {
 	if err != nil {
 		return Modules{}, err
 	}
-	matches := contentmatch.New(c.DB, c.Now, uuid.NewV7)
+	matches := contentmatch.New(contentmatch.Deps{DB: c.DB, Now: c.Now, NewID: uuid.NewV7})
 	buyers := buyer.New(buyer.Deps{DB: c.DB, Events: c.Events, Media: media, Jobs: c.Jobs, Now: c.Now, Logger: c.Logger})
 	sellers := seller.New(seller.Deps{
-		Calendar: bizcalendar.New(c.DB, adminaudit.New(c.DB, c.Now)),
-		DB:       c.DB, Events: c.Events, Jobs: c.Jobs, Identity: sellerfixture.NewIdentity(c.DB, c.Events, c.Jobs, c.Now, c.Logger), Media: media, KYCMAC: c.KYCMAC,
+		DB: c.DB, Events: c.Events, Jobs: c.Jobs, Identity: sellerfixture.NewIdentity(c.DB, c.Events, c.Jobs, c.Now, c.Logger), Media: media, KYCMAC: c.KYCMAC,
 		Payment:  sellerfixture.NewPayment(c.DB, c.Events, c.Jobs, c.Now, c.Logger),
-		Registry: registry, ContentMatch: matches, Now: c.Now, Logger: c.Logger,
+		Registry: registry, Now: c.Now, Logger: c.Logger,
 	})
 	shippings := shipping.New(shipping.Deps{DB: c.DB, Events: c.Events, Stores: sellers, Now: c.Now})
 	events.SubscribeNamed(c.Events, seller.StoreOpenedShippingSubscriber, shippings.OnStoreOpened)
@@ -75,6 +72,10 @@ func New(c Config) (Modules, error) {
 
 func DefaultProfile(d *db.DB, now func() time.Time) func(*events.Bus, *seller.Module) {
 	return shippingfixture.DefaultProfile(d, now)
+}
+
+func ContentMatchMigration() migrate.Module {
+	return migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()}
 }
 
 func ShippingMigration() migrate.Module {

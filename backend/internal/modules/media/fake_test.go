@@ -6,7 +6,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
+	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 )
 
 func TestFakeImageFingerprintsCopiesSourceFingerprint(t *testing.T) {

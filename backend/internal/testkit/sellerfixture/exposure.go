@@ -15,14 +15,11 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -39,14 +36,6 @@ func NewModule(d *db.DB, now func() time.Time) (*seller.Module, error) {
 
 func NewModuleWithEvents(d *db.DB, bus *events.Bus, now func() time.Time) (*seller.Module, error) {
 	return newModule(d, bus, now)
-}
-
-func NewModuleWithContentMatch(d *db.DB, bus *events.Bus, now func() time.Time) (*seller.Module, error) {
-	return newModule(d, bus, now, func(deps *seller.Deps) {
-		deps.Audit = adminaudit.New(d, now)
-		deps.Calendar = bizcalendar.New(d, deps.Audit)
-		deps.ContentMatch = contentmatch.New(d, now, uuid.NewV7)
-	})
 }
 
 func newModule(d *db.DB, bus *events.Bus, now func() time.Time, configure ...func(*seller.Deps)) (*seller.Module, error) {
@@ -75,7 +64,6 @@ func newModuleWithSetup(d *db.DB, bus *events.Bus, now func() time.Time, setup [
 		return nil, err
 	}
 	deps := seller.Deps{
-		Calendar: bizcalendar.New(d, adminaudit.New(d, now)), ContentMatch: contentmatch.New(d, now, uuid.NewV7),
 		DB: d, Events: bus, Identity: identityModule, Jobs: queue, Media: media, Registry: registry,
 		KYCMAC: mac, Payment: NewPayment(d, bus, queue, now, discardLogger()), Now: now,
 	}

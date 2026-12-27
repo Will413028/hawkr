@@ -17,9 +17,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
@@ -259,7 +256,7 @@ func setup(t *testing.T) *fixture {
 	sellerfixture.FillStoreSubscribers(bus)
 	identityModule := sellerfixture.NewIdentity(database, bus, jobs.NewDiscard(), f.clock, logger)
 	owners := sellerfixture.NewProviders(t, database, f.clock, logger)
-	f.stores.owner = seller.New(seller.Deps{Calendar: bizcalendar.New(database, adminaudit.New(database, f.clock)), ContentMatch: contentmatch.New(database, f.clock, uuid.NewV7), KYCMAC: sealtest.MAC(t), DB: database, Events: bus, Identity: identityModule, Now: f.clock, Logger: logger, Payment: sellerfixture.NewPayment(database, bus, owners.Jobs, f.clock, logger), Jobs: owners.Jobs, Media: f.media, Registry: owners.Registry})
+	f.stores.owner = seller.New(seller.Deps{KYCMAC: sealtest.MAC(t), DB: database, Events: bus, Identity: identityModule, Now: f.clock, Logger: logger, Payment: sellerfixture.NewPayment(database, bus, owners.Jobs, f.clock, logger), Jobs: owners.Jobs, Media: f.media, Registry: owners.Registry})
 	seedBuyers(t, database, []int64{b1, b2, 5, 7})
 	for i := range 2 {
 		accountID, err := sellerfixture.NewAccount(context.Background(), database, f.clock())

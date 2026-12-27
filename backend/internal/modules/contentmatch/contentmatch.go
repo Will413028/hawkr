@@ -1,0 +1,122 @@
+package contentmatch
+
+import (
+	"context"
+	"embed"
+	"io/fs"
+	"time"
+	"uuid"
+
+	"github.com/riverqueue/river"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch/internal/bank"
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
+)
+
+//go:embed db/migrations/*.sql db/migrations/atlas.sum
+var migrationFiles embed.FS
+
+const Schema = "contentmatch"
+
+var ErrMatchEventNotFound = model.ErrMatchEventNotFound
+
+type Registration = model.Registration
+
+type Candidate = model.Candidate
+
+type MatchEventInput = model.MatchEventInput
+
+type MatchEvent = model.MatchEvent
+
+type Deps struct {
+	DB    *db.DB
+	Now   func() time.Time
+	NewID func() uuid.UUID
+}
+
+type Module struct {
+	bank *bank.Service
+}
+
+func Migrations() fs.FS {
+	sub, err := fs.Sub(migrationFiles, "db/migrations")
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}
+
+func New(d Deps) *Module {
+	required.Deps("contentmatch.New", map[string]bool{"DB": d.DB == nil, "Now": d.Now == nil, "NewID": d.NewID == nil})
+	return &Module{bank: bank.New(bank.Deps{DB: d.DB, Now: d.Now, NewID: d.NewID})}
+}
+
+func (m *Module) Register(ctx context.Context, in Registration) error {
+	return m.bank.Register(ctx, in)
+}
+
+func (m *Module) UpdateMeasureEndsAt(ctx context.Context, measureID uuid.UUID, revision int32, endsAt *time.Time) (int64, error) {
+	return m.bank.UpdateMeasureEndsAt(ctx, measureID, revision, endsAt)
+}
+
+func (m *Module) EndMeasure(ctx context.Context, measureID uuid.UUID, occurredAt time.Time) (int64, error) {
+	return m.bank.EndMeasure(ctx, measureID, occurredAt)
+}
+
+func (m *Module) RevokeMeasure(ctx context.Context, measureID uuid.UUID) (int64, error) {
+	return m.bank.RevokeMeasure(ctx, measureID)
+}
+
+func (m *Module) Candidates(ctx context.Context, at time.Time, accountID int64, kind contentkind.Kind) ([]Candidate, error) {
+	return m.bank.Candidates(ctx, at, accountID, kind)
+}
+
+func (m *Module) RecordMatchEvent(ctx context.Context, in MatchEventInput) (MatchEvent, error) {
+	return m.bank.RecordMatchEvent(ctx, in)
+}
+
+func (m *Module) MatchEventsByEntryMeasure(ctx context.Context, measureID uuid.UUID) ([]MatchEvent, error) {
+	return m.bank.MatchEventsByEntryMeasure(ctx, measureID)
+}
+
+func (m *Module) MatchEventByID(ctx context.Context, id uuid.UUID) (MatchEvent, error) {
+	return m.bank.MatchEventByID(ctx, id)
+}
+
+func (m *Module) CleanupExpired(ctx context.Context) (int64, error) {
+	return m.bank.CleanupExpired(ctx)
+}
+
+func (m *Module) AddWorkers(workers *river.Workers) {
+	river.AddWorker(workers, &cleanupWorker{module: m})
+}
+
+func (m *Module) PeriodicJobs() []*river.PeriodicJob {
+	return []*river.PeriodicJob{river.NewPeriodicJob(
+		river.PeriodicInterval(15*time.Minute),
+		func() (river.JobArgs, *river.InsertOpts) { return CleanupArgs{}, nil },
+		&river.PeriodicJobOpts{ID: "contentmatch.cleanup_expired_bank_entries", RunOnStart: true},
+	)}
+}
+
+type CleanupArgs struct{}
+
+func (CleanupArgs) Kind() string { return "contentmatch.cleanup_expired_bank_entries" }
+
+func (CleanupArgs) InsertOpts() river.InsertOpts { return jobs.SweepOpts(15 * time.Minute) }
+
+type cleanupWorker struct {
+	river.WorkerDefaults[CleanupArgs]
+	module *Module
+}
+
+func (w *cleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) error {
+	_, err := w.module.CleanupExpired(ctx)
+	return err
+}
+
+func (w *cleanupWorker) Timeout(*river.Job[CleanupArgs]) time.Duration { return 5 * time.Minute }

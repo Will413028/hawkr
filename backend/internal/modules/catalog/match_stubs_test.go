@@ -7,14 +7,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/evidence"
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
-	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
 type noCandidates struct{}
 
-func (noCandidates) Candidates(context.Context, db.DBTX, time.Time, int64, contentkind.Kind) ([]contentmatch.Candidate, error) {
+func (noCandidates) Candidates(context.Context, time.Time, int64, contentkind.Kind) ([]contentmatch.Candidate, error) {
 	return nil, nil
 }
 

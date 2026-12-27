@@ -15,14 +15,14 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	pevidence "github.com/Will413028/hawkr/backend/internal/platform/evidence"
+	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
@@ -55,11 +55,11 @@ type FingerprintReader interface {
 }
 
 type ContentMatcher interface {
-	Register(context.Context, db.DBTX, contentmatch.Registration) error
+	Register(context.Context, contentmatch.Registration) error
 }
 
 type CandidateSource interface {
-	Candidates(context.Context, db.DBTX, time.Time, int64, contentkind.Kind) ([]contentmatch.Candidate, error)
+	Candidates(context.Context, time.Time, int64, contentkind.Kind) ([]contentmatch.Candidate, error)
 }
 
 var _ Media = (*media.Module)(nil)
@@ -306,7 +306,7 @@ func (s *Service) registerFingerprints(ctx context.Context, event contentaction.
 			}
 			linkedIDsLoaded = true
 		}
-		if err := s.contentmatch.Register(ctx, q, contentmatch.Registration{
+		if err := s.contentmatch.Register(ctx, contentmatch.Registration{
 			ID: s.newID(), MeasureID: event.MeasureID, RootMeasureID: rootMeasureID, ApplicableKinds: applicableKinds, ContentKind: contentkind.Product, ContentID: product.ID,
 			OwnerAccountID: event.AccountID, LinkedAccountIDs: linkedIDs, Fingerprint: fingerprint.Hash,
 			Quality: fingerprint.Quality, Title: product.Title, EndsAt: event.EndsAt, CreatedAt: event.OccurredAt,
@@ -389,7 +389,7 @@ func (s *Service) registerSnapshot(ctx context.Context, event contentaction.Take
 		}
 		var hash pdq.Hash
 		copy(hash[:], image.PDQHash)
-		if err := s.contentmatch.Register(ctx, q, contentmatch.Registration{
+		if err := s.contentmatch.Register(ctx, contentmatch.Registration{
 			ID: s.newID(), MeasureID: event.MeasureID, RootMeasureID: rootMeasureID, ApplicableKinds: event.PrimaryCategory.ApplicableContentKinds(), ContentKind: contentkind.Product, ContentID: productID,
 			OwnerAccountID: event.AccountID, LinkedAccountIDs: linkedIDs, Fingerprint: hash,
 			Quality: *image.PDQQuality, Title: content.Title, EndsAt: event.EndsAt, CreatedAt: event.OccurredAt,

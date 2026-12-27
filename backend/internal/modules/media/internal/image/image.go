@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
+	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/cshum/vipsgen/vips"
 )
 

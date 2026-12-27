@@ -30,7 +30,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -58,7 +57,7 @@ func setup(t *testing.T) *fixture {
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
 		migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, sellerfixture.IdentityMigration(), sellerfixture.PaymentMigration(), sellerfixture.MediaMigration(),
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
-		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
+		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()},
 		sellerfixture.BuyerMigration(), migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: "prospect", Dir: Migrations()},
 	))
 	f := &fixture{db: d, now: time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)}

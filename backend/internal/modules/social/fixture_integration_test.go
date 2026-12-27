@@ -24,6 +24,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -32,7 +33,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -339,11 +339,11 @@ func setup(t *testing.T) *fixture {
 	owners := sellerfixture.NewProviders(t, database, f.clock, logger)
 	f.buyers = buyer.New(buyer.Deps{DB: database, Events: f.bus, Now: f.clock, Logger: logger, Jobs: owners.Jobs, Media: f.media})
 	f.sellers = seller.NewReader(database, f.clock)
-	f.sellerMod, err = sellerfixture.NewModuleWithContentMatch(database, f.bus, f.clock)
+	f.sellerMod, err = sellerfixture.NewModuleWithEvents(database, f.bus, f.clock)
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.contentmatch = contentmatch.New(database, f.clock, uuid.NewV7)
+	f.contentmatch = contentmatch.New(contentmatch.Deps{DB: database, Now: f.clock, NewID: uuid.NewV7})
 	socialPorts := social.PortsOf(social.Deps{DB: database, Events: f.bus, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
 	socialPorts.Parties = partyfixture.DB(database)
 	socialPorts.Media = f.posts

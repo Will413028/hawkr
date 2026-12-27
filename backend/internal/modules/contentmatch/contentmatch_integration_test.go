@@ -11,12 +11,12 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -79,7 +79,7 @@ func setup(t *testing.T) *fixture {
 	now := time.Date(2026, 5, 4, 9, 0, 0, 0, time.UTC)
 	return &fixture{
 		database: database, now: now,
-		module: contentmatch.New(database, func() time.Time { return now }, uuid.NewV7),
+		module: contentmatch.New(contentmatch.Deps{DB: database, Now: func() time.Time { return now }, NewID: uuid.NewV7}),
 	}
 }
 
@@ -96,7 +96,7 @@ func (f *fixture) registerWith(t *testing.T, measureID, rootMeasureID uuid.UUID,
 		hash[i] = seed + byte(i)
 	}
 	err := f.database.InTx(t.Context(), func(ctx context.Context) error {
-		return f.module.Register(ctx, f.database.Conn(ctx), contentmatch.Registration{
+		return f.module.Register(ctx, contentmatch.Registration{
 			ID: id, MeasureID: measureID, RootMeasureID: rootMeasureID, ApplicableKinds: applicableKinds, ContentKind: entryKind, ContentID: contentID,
 			OwnerAccountID: owner, LinkedAccountIDs: linked, Fingerprint: hash, Quality: 88,
 			Title: "商品標題", EndsAt: endsAt, CreatedAt: f.now,
@@ -120,7 +120,7 @@ func TestCandidatesApplyMeasureAndRetentionTimeWithoutCleanup(t *testing.T) {
 	f.register(t, uuid.NewV7(), 101, []int64{202}, &ended, 3)
 	f.register(t, uuid.NewV7(), 101, []int64{202}, &expired, 4)
 
-	linked, err := f.module.Candidates(t.Context(), f.database.Conn(t.Context()), at, 202, contentkind.Product)
+	linked, err := f.module.Candidates(t.Context(), at, 202, contentkind.Product)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,14 +132,14 @@ func TestCandidatesApplyMeasureAndRetentionTimeWithoutCleanup(t *testing.T) {
 			t.Errorf("ended entry matched linked account: %+v", candidate)
 		}
 	}
-	owner, err := f.module.Candidates(t.Context(), f.database.Conn(t.Context()), at, 101, contentkind.Product)
+	owner, err := f.module.Candidates(t.Context(), at, 101, contentkind.Product)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(owner) != 3 {
 		t.Fatalf("owner must match active and retained entries but not expired: got %d candidates", len(owner))
 	}
-	retentionEnd, err := f.module.Candidates(t.Context(), f.database.Conn(t.Context()), ended.Add(180*24*time.Hour), 202, contentkind.Product)
+	retentionEnd, err := f.module.Candidates(t.Context(), ended.Add(180*24*time.Hour), 202, contentkind.Product)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,14 +154,14 @@ func TestCandidatesFilterLinkedAccountByApplicableContentKind(t *testing.T) {
 	measureID := uuid.NewV7()
 	f.registerWith(t, measureID, measureID, nil, contentkind.Product, 101, []int64{202}, nil, 5)
 
-	product, err := f.module.Candidates(t.Context(), f.database.Conn(t.Context()), f.now, 202, contentkind.Product)
+	product, err := f.module.Candidates(t.Context(), f.now, 202, contentkind.Product)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(product) != 1 || product[0].MeasureID != measureID {
 		t.Fatalf("linked account must match the entry's own PRODUCT kind: %+v", product)
 	}
-	post, err := f.module.Candidates(t.Context(), f.database.Conn(t.Context()), f.now, 202, contentkind.Post)
+	post, err := f.module.Candidates(t.Context(), f.now, 202, contentkind.Post)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ FROM generate_series(1, 40000) g`); err != nil {
 		t.Fatal(err)
 	}
 	recorder := &queryRecorder{DBTX: f.database.Conn(ctx)}
-	candidates, err := f.module.Candidates(ctx, recorder, f.now, 424242, contentkind.Product)
+	candidates, err := store.New(recorder).CandidateBankEntries(ctx, store.CandidateBankEntriesParams{AccountID: 424242, Kind: string(contentkind.Product), At: f.now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,10 +243,10 @@ FROM generate_series(1, 40000) g`, f.now); err != nil {
 		t.Fatal(err)
 	}
 	recorder := &queryRecorder{DBTX: f.database.Conn(ctx)}
-	if _, err := store.ClearEndedLinkedAccounts(ctx, recorder, f.now, 64); err != nil {
+	if _, err := store.New(recorder).ClearEndedLinkedAccounts(ctx, store.ClearEndedLinkedAccountsParams{At: f.now, BatchSize: 64}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.DeleteExpiredBankEntries(ctx, recorder, f.now, 64); err != nil {
+	if _, err := store.New(recorder).DeleteExpiredBankEntries(ctx, store.DeleteExpiredBankEntriesParams{At: f.now, BatchSize: 64}); err != nil {
 		t.Fatal(err)
 	}
 	if len(recorder.execs) != 2 {
@@ -311,7 +311,7 @@ func TestMeasureEventsUpdateAndRevokeBankEntries(t *testing.T) {
 	entryID := f.register(t, measureID, 351, []int64{352}, &future, 11)
 	revised := f.now.Add(20 * 24 * time.Hour)
 	if err := f.database.InTx(t.Context(), func(ctx context.Context) error {
-		_, err := f.module.UpdateMeasureEndsAt(ctx, f.database.Conn(ctx), measureID, 2, &revised)
+		_, err := f.module.UpdateMeasureEndsAt(ctx, measureID, 2, &revised)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -326,12 +326,12 @@ func TestMeasureEventsUpdateAndRevokeBankEntries(t *testing.T) {
 	}
 	endedAt := f.now.Add(10 * 24 * time.Hour)
 	if err := f.database.InTx(t.Context(), func(ctx context.Context) error {
-		_, err := f.module.EndMeasure(ctx, f.database.Conn(ctx), measureID, endedAt)
+		_, err := f.module.EndMeasure(ctx, measureID, endedAt)
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
-	linked, err := f.module.Candidates(t.Context(), f.database.Conn(t.Context()), endedAt, 352, contentkind.Product)
+	linked, err := f.module.Candidates(t.Context(), endedAt, 352, contentkind.Product)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -339,7 +339,7 @@ func TestMeasureEventsUpdateAndRevokeBankEntries(t *testing.T) {
 		t.Fatalf("linked account remained eligible after measure ended: %d", len(linked))
 	}
 	if err := f.database.InTx(t.Context(), func(ctx context.Context) error {
-		_, err := f.module.RevokeMeasure(ctx, f.database.Conn(ctx), measureID)
+		_, err := f.module.RevokeMeasure(ctx, measureID)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -351,7 +351,7 @@ func TestMeasureEventsUpdateAndRevokeBankEntries(t *testing.T) {
 	if count != 0 {
 		t.Fatalf("revoked measure retained bank row: %d", count)
 	}
-	candidates, err := f.module.Candidates(t.Context(), f.database.Conn(t.Context()), endedAt, 351, contentkind.Product)
+	candidates, err := f.module.Candidates(t.Context(), endedAt, 351, contentkind.Product)
 	if err != nil || len(candidates) != 0 {
 		t.Fatalf("revoked measure candidates = %d, err=%v", len(candidates), err)
 	}
@@ -363,12 +363,12 @@ func TestRevokedMeasureDoesNotReturnCandidate(t *testing.T) {
 	measureID := uuid.NewV7()
 	f.register(t, measureID, 355, nil, nil, 13)
 	if err := f.database.InTx(t.Context(), func(ctx context.Context) error {
-		_, err := f.module.RevokeMeasure(ctx, f.database.Conn(ctx), measureID)
+		_, err := f.module.RevokeMeasure(ctx, measureID)
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
-	candidates, err := f.module.Candidates(t.Context(), f.database.Conn(t.Context()), f.now, 355, contentkind.Product)
+	candidates, err := f.module.Candidates(t.Context(), f.now, 355, contentkind.Product)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,11 +383,11 @@ func TestCandidatesFilterByApplicableContentKind(t *testing.T) {
 	measureID := uuid.NewV7()
 	f.registerWith(t, measureID, measureID, nil, contentkind.Product, 501, nil, nil, 31)
 
-	products, err := f.module.Candidates(t.Context(), f.database.Conn(t.Context()), f.now, 501, contentkind.Product)
+	products, err := f.module.Candidates(t.Context(), f.now, 501, contentkind.Product)
 	if err != nil {
 		t.Fatal(err)
 	}
-	posts, err := f.module.Candidates(t.Context(), f.database.Conn(t.Context()), f.now, 501, contentkind.Post)
+	posts, err := f.module.Candidates(t.Context(), f.now, 501, contentkind.Post)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -409,14 +409,14 @@ func TestRegisterUnionsEntryKindIntoApplicableKinds(t *testing.T) {
 	if !slices.Equal(applicableKinds, []string{"POST", "PRODUCT"}) {
 		t.Fatalf("stored applicable kinds = %v, want entry kind unioned with category kinds", applicableKinds)
 	}
-	candidates, err := f.module.Candidates(t.Context(), f.database.Conn(t.Context()), f.now, 505, contentkind.Product)
+	candidates, err := f.module.Candidates(t.Context(), f.now, 505, contentkind.Product)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(candidates) != 1 || candidates[0].ID != entryID {
 		t.Fatalf("PRODUCT entry must remain a candidate for PRODUCT: %+v", candidates)
 	}
-	posts, err := f.module.Candidates(t.Context(), f.database.Conn(t.Context()), f.now, 505, contentkind.Post)
+	posts, err := f.module.Candidates(t.Context(), f.now, 505, contentkind.Post)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -432,7 +432,7 @@ func TestCandidateForDerivedEntryReportsRootMeasure(t *testing.T) {
 	derivedMeasureID := uuid.NewV7()
 	f.registerWith(t, derivedMeasureID, rootMeasureID, []contentkind.Kind{contentkind.Product}, contentkind.Product, 502, nil, nil, 32)
 
-	candidates, err := f.module.Candidates(t.Context(), f.database.Conn(t.Context()), f.now, 502, contentkind.Product)
+	candidates, err := f.module.Candidates(t.Context(), f.now, 502, contentkind.Product)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -447,7 +447,7 @@ func TestMatchEventRetainedAfterEntryMeasureRevocation(t *testing.T) {
 	rootMeasureID := uuid.NewV7()
 	entryMeasureID := uuid.NewV7()
 	entryID := f.registerWith(t, entryMeasureID, rootMeasureID, []contentkind.Kind{contentkind.Post}, contentkind.Product, 503, nil, nil, 33)
-	candidates, err := f.module.Candidates(t.Context(), f.database.Conn(t.Context()), f.now, 503, contentkind.Post)
+	candidates, err := f.module.Candidates(t.Context(), f.now, 503, contentkind.Post)
 	if err != nil || len(candidates) != 1 || candidates[0].ID != entryID {
 		t.Fatalf("entry candidate = %+v, err=%v", candidates, err)
 	}
@@ -458,31 +458,76 @@ func TestMatchEventRetainedAfterEntryMeasureRevocation(t *testing.T) {
 	var event contentmatch.MatchEvent
 	if err := f.database.InTx(t.Context(), func(ctx context.Context) error {
 		var err error
-		event, err = f.module.RecordMatchEvent(ctx, f.database.Conn(ctx), input)
+		event, err = f.module.RecordMatchEvent(ctx, input)
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.database.InTx(t.Context(), func(ctx context.Context) error {
-		_, err := f.module.RevokeMeasure(ctx, f.database.Conn(ctx), entryMeasureID)
+		_, err := f.module.RevokeMeasure(ctx, entryMeasureID)
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
-	stored, err := f.module.MatchEventsByEntryMeasure(t.Context(), f.database.Conn(t.Context()), entryMeasureID)
+	stored, err := f.module.MatchEventsByEntryMeasure(t.Context(), entryMeasureID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(stored) != 1 || stored[0].ID != event.ID || stored[0].BankEntryID != entryID || stored[0].RootMeasureID != rootMeasureID || stored[0].EntryMeasureID != entryMeasureID {
 		t.Fatalf("event snapshot after entry deletion = %+v", stored)
 	}
-	byID, err := f.module.MatchEventByID(t.Context(), f.database.Conn(t.Context()), event.ID)
+	byID, err := f.module.MatchEventByID(t.Context(), event.ID)
 	byID.CreatedAt = byID.CreatedAt.UTC()
 	event.CreatedAt = event.CreatedAt.UTC()
 	if err != nil || byID != event {
 		t.Fatalf("MatchEventByID = %+v, err=%v; want %+v", byID, err, event)
 	}
-	if _, err := f.module.MatchEventByID(t.Context(), f.database.Conn(t.Context()), uuid.NewV7()); !errors.Is(err, contentmatch.ErrMatchEventNotFound) {
+	if _, err := f.module.MatchEventByID(t.Context(), uuid.NewV7()); !errors.Is(err, contentmatch.ErrMatchEventNotFound) {
 		t.Fatalf("missing MatchEventByID error = %v, want ErrMatchEventNotFound", err)
+	}
+}
+
+func TestWritesRequireTheCallersTransaction(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := t.Context()
+	measureID := uuid.NewV7()
+	f.register(t, measureID, 601, nil, nil, 41)
+	candidates, err := f.module.Candidates(ctx, f.now, 601, contentkind.Product)
+	if err != nil || len(candidates) != 1 {
+		t.Fatalf("candidates = %+v, err=%v", candidates, err)
+	}
+	hash := pdq.Hash{1}
+	writes := map[string]func() error{
+		"Register": func() error {
+			return f.module.Register(ctx, contentmatch.Registration{
+				ID: uuid.NewV7(), MeasureID: uuid.NewV7(), RootMeasureID: uuid.NewV7(), ContentKind: contentkind.Product, ContentID: uuid.NewV7(),
+				OwnerAccountID: 601, Fingerprint: hash, Quality: 88, Title: "商品標題", CreatedAt: f.now,
+			})
+		},
+		"UpdateMeasureEndsAt": func() error {
+			_, err := f.module.UpdateMeasureEndsAt(ctx, measureID, 2, nil)
+			return err
+		},
+		"EndMeasure": func() error {
+			_, err := f.module.EndMeasure(ctx, measureID, f.now)
+			return err
+		},
+		"RevokeMeasure": func() error {
+			_, err := f.module.RevokeMeasure(ctx, measureID)
+			return err
+		},
+		"RecordMatchEvent": func() error {
+			_, err := f.module.RecordMatchEvent(ctx, contentmatch.MatchEventInput{
+				ContentKind: contentkind.Product, ContentID: uuid.NewV7(), OwnerAccountID: 602,
+				Entry: candidates[0], PDQDistance: 1, CreatedAt: f.now,
+			})
+			return err
+		},
+	}
+	for name, write := range writes {
+		if err := write(); err == nil || !strings.Contains(err.Error(), "requires the caller's transaction") {
+			t.Errorf("%s outside a transaction: err=%v", name, err)
+		}
 	}
 }

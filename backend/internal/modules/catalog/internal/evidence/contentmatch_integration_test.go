@@ -9,12 +9,12 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
@@ -37,7 +37,7 @@ type catalogContentMatcher struct {
 	registrations []contentmatch.Registration
 }
 
-func (m *catalogContentMatcher) Register(_ context.Context, _ db.DBTX, registration contentmatch.Registration) error {
+func (m *catalogContentMatcher) Register(_ context.Context, registration contentmatch.Registration) error {
 	m.registrations = append(m.registrations, registration)
 	return nil
 }

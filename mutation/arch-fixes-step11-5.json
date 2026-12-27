@@ -1,0 +1,22 @@
+{
+ "mutants": [
+  {
+   "id": "contentmatch-register-runs-outside-a-transaction",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/contentmatch/internal/bank/bank.go",
+   "old": "_, ok := db.TxFrom(ctx); !ok {\n\t\treturn errors.New(\"contentmatch: registration requires",
+   "new": "_, ok := db.TxFrom(ctx); !ok && false {\n\t\treturn errors.New(\"contentmatch: registration requires",
+   "test": "internal/modules/contentmatch ^TestWritesRequireTheCallersTransaction$",
+   "why": "指紋登記脫離措施的 transaction，措施回滾後指紋仍留著"
+  },
+  {
+   "id": "contentmatch-writes-run-outside-a-transaction",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/contentmatch/internal/bank/bank.go",
+   "old": "_, ok := db.TxFrom(ctx); !ok {\n\t\treturn errors.New(\"contentmatch: write requires",
+   "new": "_, ok := db.TxFrom(ctx); !ok && false {\n\t\treturn errors.New(\"contentmatch: write requires",
+   "test": "internal/modules/contentmatch ^TestWritesRequireTheCallersTransaction$",
+   "why": "指紋的改期、撤銷與命中事件脫離呼叫端 transaction，和措施狀態各自提交"
+  }
+ ]
+}

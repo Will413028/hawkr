@@ -12,7 +12,7 @@ const (
 	platformPath = ModulePath + "/internal/platform/"
 )
 
-var PlatformModules = []string{"contentmatch", "fcm", "resend", "llm", "bizcalendar", "gcis", "seal"}
+var PlatformModules = []string{"fcm", "resend", "llm", "bizcalendar", "gcis", "seal"}
 
 var AllowedDependencyTypes = []string{
 	"context.Context",

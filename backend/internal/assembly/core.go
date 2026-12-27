@@ -7,6 +7,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -15,7 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
@@ -66,7 +66,7 @@ func NewCore(r CoreResources) Core {
 	c.Media = media.New(media.Deps{DB: d, Jobs: queue, Store: r.MediaStore, NewID: uuid.NewV7, Now: now, Logger: log, Keyring: r.MediaKeyring})
 	c.Audit = adminaudit.New(d, now)
 	c.Calendar = bizcalendar.New(d, c.Audit)
-	c.ContentMatch = contentmatch.New(d, now, uuid.NewV7)
+	c.ContentMatch = contentmatch.New(contentmatch.Deps{DB: d, Now: now, NewID: uuid.NewV7})
 	c.Identity = identity.New(identity.Deps{DB: d, Events: bus, Jobs: queue, Providers: r.Providers, Now: r.IdentityNow, Logger: log})
 	c.Buyer = buyer.New(buyer.Deps{DB: d, Events: bus, Media: c.Media, Jobs: queue, Now: now, Logger: log})
 	c.Inbox = inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: now, Logger: log})
@@ -74,7 +74,7 @@ func NewCore(r CoreResources) Core {
 	c.Seller = seller.New(seller.Deps{
 		DB: d, Events: bus, Jobs: queue, Identity: c.Identity, Media: c.Media, KYCMAC: r.KYCMAC,
 		Payment: c.Payment, Registry: seller.NewRegistry(r.Registry), Now: now, Logger: log,
-		Calendar: c.Calendar, ContentMatch: c.ContentMatch, Audit: c.Audit,
+		Audit: c.Audit,
 	})
 	c.Shipping = shipping.New(shipping.Deps{DB: d, Events: bus, Stores: c.Seller, Now: now})
 	c.RepostQueue = moderation.NewRepostQueue(queue)

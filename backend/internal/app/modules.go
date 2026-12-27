@@ -6,6 +6,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/content"
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
@@ -27,7 +28,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
@@ -61,11 +61,12 @@ func modules() []migrate.Module {
 		{Name: "ordering", Dir: ordering.Migrations()},
 		{Name: "prospect", Dir: prospect.Migrations()},
 		{Name: "shipping", Dir: shipping.Migrations()},
+		{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
 	}
 }
 
 func platformData() []migrate.Module {
-	return []migrate.Module{{Name: preservation.Schema, Dir: preservation.Migrations()}, {Name: inbox.Schema, Dir: inbox.Migrations()}, {Name: idempotency.Schema, Dir: idempotency.Migrations()}, {Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, {Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, {Name: contentmatch.Schema, Dir: contentmatch.Migrations()}, {Name: viewerkey.Schema, Dir: viewerkey.Migrations()}}
+	return []migrate.Module{{Name: preservation.Schema, Dir: preservation.Migrations()}, {Name: inbox.Schema, Dir: inbox.Migrations()}, {Name: idempotency.Schema, Dir: idempotency.Migrations()}, {Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, {Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, {Name: viewerkey.Schema, Dir: viewerkey.Migrations()}}
 }
 
 func migrations() []migrate.Module { return append(platformData(), modules()...) }

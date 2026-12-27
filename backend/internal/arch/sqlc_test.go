@@ -157,7 +157,7 @@ func TestCheckSQLCConfigFlagsForbiddenSchemas(t *testing.T) {
 
 func TestSQLCRejectsPlatformPub(t *testing.T) {
 	deps := map[string][]string{"reviewqueue": {"seller", "payment", "moderation"}}
-	for _, module := range []string{"contentmatch", "seller"} {
+	for _, module := range []string{"preservation", "seller"} {
 		config := []byte("version: \"2\"\nsql:\n  - schema: \"../../platform/" + module + "/db/pub.sql\"\n")
 		if got := CheckSQLCConfig("reviewqueue", config, deps, false, false); !anyContains(got, "不得讀平台 pub.sql") {
 			t.Fatalf("platform %s pub was not rejected: %v", module, got)

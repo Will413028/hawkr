@@ -5,19 +5,20 @@ package moderation
 import (
 	"context"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -45,7 +46,7 @@ func (f *fixture) registerMatchCandidate(t *testing.T, root, entry Measure, appl
 		Fingerprint: hash, Quality: 91, Title: "相同商品標題", CreatedAt: f.now,
 	}
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {
-		return f.matcher.Register(ctx, f.db.Conn(ctx), registration)
+		return f.matcher.Register(ctx, registration)
 	}))
 	return contentmatch.Candidate{
 		ID: id, MeasureID: entry.ID, RootMeasureID: root.ID, ContentKind: registration.ContentKind,

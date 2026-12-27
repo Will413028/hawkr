@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/assembly"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -26,9 +27,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -184,7 +184,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 			ID: id, MeasureID: entry.ID, RootMeasureID: matchRoot.Measure.ID, ApplicableKinds: []contentkind.Kind{contentkind.Post},
 			ContentKind: contentkind.Post, ContentID: uuid.NewV7(), OwnerAccountID: sellerAccount, Fingerprint: hash, Quality: 91, Title: title, CreatedAt: now,
 		}
-		if err := d.InTx(ctx, func(tx context.Context) error { return contentMatch.Register(tx, d.Conn(tx), registration) }); err != nil {
+		if err := d.InTx(ctx, func(tx context.Context) error { return contentMatch.Register(tx, registration) }); err != nil {
 			t.Fatal(err)
 		}
 		return contentmatch.Candidate{
@@ -255,7 +255,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	var productHash pdq.Hash
 	productHash[1] = 0x77
 	if err := d.InTx(ctx, func(tx context.Context) error {
-		return contentMatch.Register(tx, d.Conn(tx), contentmatch.Registration{
+		return contentMatch.Register(tx, contentmatch.Registration{
 			ID: uuid.NewV7(), MeasureID: matchRoot.Measure.ID, RootMeasureID: matchRoot.Measure.ID, ApplicableKinds: []contentkind.Kind{contentkind.Product},
 			ContentKind: contentkind.Product, ContentID: uuid.NewV7(), OwnerAccountID: sellerAccount, Fingerprint: productHash, Quality: 91, Title: "鎖順序來源商品", CreatedAt: now,
 		})

@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	stdimage "image"
 	"image/png"
 	"io"
@@ -16,6 +15,8 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
@@ -30,7 +31,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -39,6 +39,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/catalogfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
@@ -91,7 +92,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()},
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
-		migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
+		catalogfixture.ContentMatchMigration(),
 		sellerfixture.IdentityMigration(),
 		migrate.Module{Name: "media", Dir: media.Migrations()},
 		migrate.Module{Name: "payment", Dir: payment.Migrations()},
@@ -139,13 +140,12 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	matcher := contentmatch.New(d, clock, uuid.NewV7)
 	assets, err := sellerfixture.NewMedia(d, queue, sellerfixture.NewMemoryStore(), clock, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cat := catalog.New(catalog.Deps{
-		DB: d, Events: bus, Jobs: queue, Media: assets, Buyer: buyers, Seller: sellers, Shipping: shippings, ContentMatch: matcher,
+	cat := catalogfixture.New(catalog.Deps{
+		DB: d, Events: bus, Jobs: queue, Media: assets, Buyer: buyers, Seller: sellers, Shipping: shippings,
 		NewID: uuid.NewV7, Now: clock, Logger: logger,
 	})
 	events.SubscribeNamed(bus, catalog.ContentSubscriber, func(context.Context, catalog.ProductContentChanged) error { return nil })
