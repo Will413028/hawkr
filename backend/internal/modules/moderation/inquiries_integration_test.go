@@ -133,7 +133,7 @@ func (f *fixture) inquiriesOf(t *testing.T, caseID uuid.UUID) []AdminInquiry {
 
 func (f *fixture) caseAuditRows(t *testing.T, caseID uuid.UUID) int {
 	t.Helper()
-	return f.count(t, "SELECT count(*) FROM platform_admin.audit_events WHERE target_type = 'moderation_case' AND target_id = $1", caseID.String())
+	return f.count(t, "SELECT count(*) FROM adminaudit.records WHERE target_type = 'moderation_case' AND target_id = $1", caseID.String())
 }
 
 func TestCreateInquiryStartsTheWaitAndAllowsOnlyOneOpenInquiry(t *testing.T) {

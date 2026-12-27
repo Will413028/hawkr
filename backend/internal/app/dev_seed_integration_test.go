@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -23,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
@@ -36,6 +38,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
+
+var devSeedObjects = mediatest.NewMemoryStore().ObjectStore()
+
+func devSeed(ctx context.Context, args []string, out io.Writer) error {
+	return runDevSeed(ctx, args, out, func(media.StoreConfig) (*media.ObjectStore, error) { return devSeedObjects, nil })
+}
 
 func setSellerEnv(t *testing.T) {
 	t.Helper()
@@ -74,18 +82,6 @@ func devSeedEnv(t *testing.T) *db.DB {
 		}
 	}
 	identityModule := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: events.NewBus(), Now: time.Now})
-	if _, err := d.Pool().Exec(ctx, `INSERT INTO identity.admins (access_subject, email, created_at, updated_at) VALUES ('dev_ops', 'dev_ops@hawkr.test', now(), now())`); err != nil {
-		t.Fatal(err)
-	}
-	buyers := newRealModules(t, d, events.NewBus()).buyers
-	for _, id := range []int64{devSeedProductReporter, devSeedStoreReporter} {
-		if _, err := d.Pool().Exec(ctx, `INSERT INTO identity.accounts (id, email) OVERRIDING SYSTEM VALUE VALUES ($1, $2)`, id, fmt.Sprintf("buyer%d@hawkr.test", id)); err != nil {
-			t.Fatal(err)
-		}
-		if err := buyers.OnAccountCreated(ctx, identity.AccountCreated{AccountID: id, Name: "測試買家"}); err != nil {
-			t.Fatal(err)
-		}
-	}
 	for _, id := range []int64{9, 4} {
 		if err := identityModule.GrantRole(ctx, identity.GrantRoleInput{AccountID: id, Role: identity.RoleSeller}); err != nil {
 			t.Fatal(err)
@@ -171,7 +167,7 @@ func TestDevSeedWritesStoresThatTheModuleServesAsExposable(t *testing.T) {
 	ctx := context.Background()
 	d := devSeedEnv(t)
 	var out bytes.Buffer
-	if err := runDevSeed(ctx, nil, &out); err != nil {
+	if err := devSeed(ctx, nil, &out); err != nil {
 		t.Fatalf("dev-seed：%v", err)
 	}
 	module, closeFn, err := openSellerCommand(ctx, nil)
@@ -234,13 +230,13 @@ func TestDevSeedPaymentAccountsAreCreatedWithTheOwnersContactEmail(t *testing.T)
 	ctx := context.Background()
 	d := devSeedEnv(t)
 	var out bytes.Buffer
-	if err := runDevSeed(ctx, nil, &out); err != nil {
+	if err := devSeed(ctx, nil, &out); err != nil {
 		t.Fatalf("dev-seed：%v", err)
 	}
 	if _, err := d.Pool().Exec(ctx, `DELETE FROM payment.accounts`); err != nil {
 		t.Fatal(err)
 	}
-	c, err := openSeller(ctx, requireDevEnvironment)
+	c, err := openSeller(ctx, requireDevEnvironment, media.OpenStore)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +258,7 @@ func TestDevSeedPaymentAccountsFailsWhenAnOwnerHasNoContactEmail(t *testing.T) {
 	ctx := context.Background()
 	d := devSeedEnv(t)
 	var out bytes.Buffer
-	if err := runDevSeed(ctx, nil, &out); err != nil {
+	if err := devSeed(ctx, nil, &out); err != nil {
 		t.Fatalf("dev-seed：%v", err)
 	}
 	if _, err := d.Pool().Exec(ctx, `DELETE FROM payment.accounts`); err != nil {
@@ -271,7 +267,7 @@ func TestDevSeedPaymentAccountsFailsWhenAnOwnerHasNoContactEmail(t *testing.T) {
 	if _, err := d.Pool().Exec(ctx, `UPDATE identity.accounts SET email = NULL, self_entered_email = NULL WHERE id = (SELECT account_id FROM seller.stores WHERE store_id = $1)`, devSeedStoreA); err != nil {
 		t.Fatal(err)
 	}
-	c, err := openSeller(ctx, requireDevEnvironment)
+	c, err := openSeller(ctx, requireDevEnvironment, media.OpenStore)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,13 +284,13 @@ func TestDevSeedPaymentAccountsKeepsAnotherProvidersRowWithoutExternalID(t *test
 	ctx := context.Background()
 	d := devSeedEnv(t)
 	var out bytes.Buffer
-	if err := runDevSeed(ctx, nil, &out); err != nil {
+	if err := devSeed(ctx, nil, &out); err != nil {
 		t.Fatalf("dev-seed：%v", err)
 	}
 	if _, err := d.Pool().Exec(ctx, `UPDATE payment.accounts SET provider = 'stripe', external_account_id = NULL, create_completed_at = NULL, status = 'NOT_CREATED', transfers_active = false, payouts_active = false, fetched_at = NULL, status_reason = NULL, first_activated_at = NULL, requirements_deadline = NULL WHERE store_id = $1`, devSeedStoreA); err != nil {
 		t.Fatal(err)
 	}
-	c, err := openSeller(ctx, requireDevEnvironment)
+	c, err := openSeller(ctx, requireDevEnvironment, media.OpenStore)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,7 +311,7 @@ func TestDevSeedWritesTheAgreementAcceptancesTheInvariantRequires(t *testing.T) 
 	d := devSeedEnv(t)
 	want := append(seller.CurrentApplyAcceptances(), seller.CurrentKYCAcceptances()...)
 	for range 2 {
-		if err := runDevSeed(ctx, nil, new(bytes.Buffer)); err != nil {
+		if err := devSeed(ctx, nil, new(bytes.Buffer)); err != nil {
 			t.Fatalf("dev-seed：%v", err)
 		}
 		for _, st := range devSeedStores() {
@@ -335,12 +331,12 @@ func TestDevSeedWritesTheAgreementAcceptancesTheInvariantRequires(t *testing.T) 
 func TestDevSeedRerunLeavesNoOrphanedViewRows(t *testing.T) {
 	ctx := context.Background()
 	d := devSeedEnv(t)
-	if err := runDevSeed(ctx, nil, new(bytes.Buffer)); err != nil {
+	if err := devSeed(ctx, nil, new(bytes.Buffer)); err != nil {
 		t.Fatalf("dev-seed：%v", err)
 	}
 	storeID := devSeedStores()[0].StoreID
 	recordSeedProductView(t, d, storeID)
-	if err := runDevSeed(ctx, nil, new(bytes.Buffer)); err != nil {
+	if err := devSeed(ctx, nil, new(bytes.Buffer)); err != nil {
 		t.Fatalf("第二次 dev-seed：%v", err)
 	}
 	if n := count(t, d, `SELECT count(*) FROM catalog.product_views v WHERE NOT EXISTS (SELECT 1 FROM seller.stores s WHERE s.store_id = v.store_id)`); n != 0 {
@@ -360,7 +356,7 @@ func newAccount(t *testing.T, d *db.DB, id int64) {
 
 func openStore(t *testing.T, accountID int64, name string) int64 {
 	t.Helper()
-	c, err := openSeller(context.Background(), nil)
+	c, err := openSeller(context.Background(), nil, media.OpenStore)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -389,7 +385,7 @@ func TestDevSeedRerunRestoresSeedStoresAndLeavesOtherStoresUntouched(t *testing.
 	d := devSeedEnv(t)
 	fixture := devSeedStores()
 	ids := []int64{fixture[0].StoreID, fixture[1].StoreID}
-	if err := runDevSeed(ctx, nil, new(bytes.Buffer)); err != nil {
+	if err := devSeed(ctx, nil, new(bytes.Buffer)); err != nil {
 		t.Fatalf("dev-seed：%v", err)
 	}
 	newAccount(t, d, 50001)
@@ -403,7 +399,7 @@ func TestDevSeedRerunRestoresSeedStoresAndLeavesOtherStoresUntouched(t *testing.
 		t.Fatal(err)
 	}
 
-	if err := runDevSeed(ctx, nil, new(bytes.Buffer)); err != nil {
+	if err := devSeed(ctx, nil, new(bytes.Buffer)); err != nil {
 		t.Fatalf("重跑 dev-seed：%v", err)
 	}
 
@@ -461,14 +457,14 @@ func TestDevSeedRerunRestoresSeedStoresAndLeavesOtherStoresUntouched(t *testing.
 func TestDevSeedCheckRefusesSeedAccountsThatOwnOtherStores(t *testing.T) {
 	ctx := context.Background()
 	d := devSeedEnv(t)
-	if err := runDevSeed(ctx, []string{"-check"}, new(bytes.Buffer)); err != nil {
+	if err := devSeed(ctx, []string{"-check"}, new(bytes.Buffer)); err != nil {
 		t.Fatalf("乾淨的資料庫上前提檢查應該成立：%v", err)
 	}
 	other := openStore(t, 9, "種子帳號的店")
-	if err := runDevSeed(ctx, nil, new(bytes.Buffer)); err == nil {
+	if err := devSeed(ctx, nil, new(bytes.Buffer)); err == nil {
 		t.Fatal("種子帳號名下有種子以外的店家時 dev-seed 不該寫入")
 	}
-	err := runDevSeed(ctx, []string{"-check"}, new(bytes.Buffer))
+	err := devSeed(ctx, []string{"-check"}, new(bytes.Buffer))
 	if err == nil {
 		t.Fatal("前提檢查應該失敗")
 	}
@@ -485,7 +481,7 @@ func TestDevSeedCheckRefusesSeedAccountsThatOwnOtherStores(t *testing.T) {
 	}
 	newAccount(t, d, 2001)
 	buyerStore := openStore(t, 2001, "買家帳號的店")
-	if err := runDevSeed(ctx, []string{"-check"}, new(bytes.Buffer)); err == nil || !strings.Contains(err.Error(), "店家 "+strconv.FormatInt(buyerStore, 10)) {
+	if err := devSeed(ctx, []string{"-check"}, new(bytes.Buffer)); err == nil || !strings.Contains(err.Error(), "店家 "+strconv.FormatInt(buyerStore, 10)) {
 		t.Fatalf("種子買家帳號名下的店家應該被擋下：%v", err)
 	}
 	closeSeedStore(t, d, buyerStore)
@@ -504,7 +500,7 @@ func TestDevSeedCheckRefusesSeedAccountsThatOwnOtherStores(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustExec(t, d, `UPDATE seller.stores SET store_code = 9 WHERE store_id = $1`, occupier.StoreID)
-	if err := runDevSeed(ctx, []string{"-check"}, new(bytes.Buffer)); err == nil || !strings.Contains(err.Error(), "store_code 9") {
+	if err := devSeed(ctx, []string{"-check"}, new(bytes.Buffer)); err == nil || !strings.Contains(err.Error(), "store_code 9") {
 		t.Fatalf("佔用種子 store_code 的店家應該被擋下：%v", err)
 	}
 }
@@ -520,7 +516,7 @@ func TestDevSeedRefusesASeedStoreOwnedByAnotherAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustExec(t, d, `ALTER TABLE seller.stores ENABLE TRIGGER stores_account_immutable`)
-	err := runDevSeed(ctx, nil, new(bytes.Buffer))
+	err := devSeed(ctx, nil, new(bytes.Buffer))
 	if err == nil || !strings.Contains(err.Error(), "種子店家 "+strconv.FormatInt(storeID, 10)+"：資料庫裡屬於帳號 60010") || !strings.Contains(err.Error(), "重建本機資料庫") {
 		t.Fatalf("種子店家屬於別的帳號時應該拒絕：%v", err)
 	}
@@ -534,7 +530,7 @@ func TestDevSeedLeavesStoresOfNonSeedAccountsUntouched(t *testing.T) {
 	d := devSeedEnv(t)
 	newAccount(t, d, 3002)
 	other := openStore(t, 3002, "開店的買家")
-	if err := runDevSeed(ctx, []string{"-check"}, new(bytes.Buffer)); err != nil {
+	if err := devSeed(ctx, []string{"-check"}, new(bytes.Buffer)); err != nil {
 		t.Fatalf("非種子帳號的店家不該擋前提檢查：%v", err)
 	}
 	before := rowJSON(t, d, `SELECT to_jsonb(s)::text FROM seller.stores s WHERE store_id = $1`, other)
@@ -550,7 +546,7 @@ func TestDevSeedLeavesStoresOfNonSeedAccountsUntouched(t *testing.T) {
 
 func seedOK(t *testing.T) {
 	t.Helper()
-	if err := runDevSeed(context.Background(), nil, new(bytes.Buffer)); err != nil {
+	if err := devSeed(context.Background(), nil, new(bytes.Buffer)); err != nil {
 		t.Fatalf("dev-seed：%v", err)
 	}
 }
@@ -690,7 +686,7 @@ func TestDevSeedRefusesLifecycleStateItWouldHaveToRevert(t *testing.T) {
 			tc.setup(t, d)
 			before := rowJSON(t, d, `SELECT jsonb_agg(to_jsonb(s) ORDER BY store_id)::text FROM seller.stores s`)
 			for _, args := range [][]string{{"-check"}, nil} {
-				err := runDevSeed(ctx, args, new(bytes.Buffer))
+				err := devSeed(ctx, args, new(bytes.Buffer))
 				if err == nil {
 					t.Fatalf("dev-seed %v 應該拒絕", args)
 				}
@@ -727,7 +723,7 @@ func TestDevSeedRefusesSanctionOnAnotherStintOfASeedAccount(t *testing.T) {
 			}
 			closeSeedStore(t, d, old)
 			for _, args := range [][]string{{"-check"}, nil} {
-				err := runDevSeed(ctx, args, new(bytes.Buffer))
+				err := devSeed(ctx, args, new(bytes.Buffer))
 				if err == nil {
 					t.Fatalf("dev-seed %v 應該拒絕", args)
 				}
@@ -765,7 +761,7 @@ func TestDevSeedCheckAllowsAClosedStoreOfASeedAccount(t *testing.T) {
 	d := devSeedEnv(t)
 	closed := openStore(t, 9, "開過又關掉的店")
 	closeSeedStore(t, d, closed)
-	if err := runDevSeed(ctx, []string{"-check"}, new(bytes.Buffer)); err != nil {
+	if err := devSeed(ctx, []string{"-check"}, new(bytes.Buffer)); err != nil {
 		t.Fatalf("已關閉的非種子店家不該擋前提檢查：%v", err)
 	}
 	before := rowJSON(t, d, `SELECT to_jsonb(s)::text FROM seller.stores s WHERE store_id = $1`, closed)
@@ -803,6 +799,9 @@ func TestDevSeedRevalidatesTheStoreWhenItRestoresTheProfile(t *testing.T) {
 
 func TestDevSeedDeletesTheEvidenceRowsItOwns(t *testing.T) {
 	d := devSeedEnv(t)
+	if err := runAccountSeed(t, d); err != nil {
+		t.Fatal(err)
+	}
 	seedOK(t)
 	id := devSeedStores()[0].StoreID
 	app := rowJSON(t, d, `SELECT application_id::text FROM seller.kyc_applications WHERE store_id = $1`, id)
@@ -854,7 +853,7 @@ func TestDevSeedRefusesAnEnvironmentThatIsNotLocalDevelopment(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			d := devSeedEnv(t)
 			setup(t)
-			if err := runDevSeed(ctx, nil, new(bytes.Buffer)); err == nil {
+			if err := devSeed(ctx, nil, new(bytes.Buffer)); err == nil {
 				t.Fatal("非本機開發的環境不該能執行 dev-seed")
 			}
 			if n := count(t, d, `SELECT count(*) FROM seller.stores`); n != 0 {
@@ -968,7 +967,7 @@ func TestAccountSeedRefusesStateItWouldHaveToRevert(t *testing.T) {
 }
 
 func openSellerCommand(ctx context.Context, prepare func(*config.Env) error) (*seller.Module, func(), error) {
-	c, err := openSeller(ctx, prepare)
+	c, err := openSeller(ctx, prepare, media.OpenStore)
 	if err != nil {
 		return nil, nil, err
 	}

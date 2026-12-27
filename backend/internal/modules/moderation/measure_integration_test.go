@@ -2229,7 +2229,11 @@ func TestReportSchemaConstraints(t *testing.T) {
 	for _, position := range []int{0, MaxEvidence - 1} {
 		f.exec(t, fmt.Sprintf(insertEvidence, position))
 	}
-	f.wantViolates(t, "同一次送出的同一個位置", "submission_evidence_pkey", fmt.Sprintf(insertEvidence, 0))
+	_, err := f.db.Conn(context.Background()).Exec(context.Background(), fmt.Sprintf(insertEvidence, 0))
+	var pg *pgconn.PgError
+	if !errors.As(err, &pg) || pg.ConstraintName != "submission_evidence_pkey" {
+		t.Errorf("同一次送出的同一個位置：要被 submission_evidence_pkey 擋下：%v", err)
+	}
 }
 
 func TestRecomputeReadsMeasuresAfterLockingTheStores(t *testing.T) {

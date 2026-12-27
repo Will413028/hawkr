@@ -35,7 +35,7 @@ type sellerCommand struct {
 	Resources assembly.CoreResources
 }
 
-func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCommand, error) {
+func openSeller(ctx context.Context, prepare func(*config.Env) error, openStore func(media.StoreConfig) (*media.ObjectStore, error)) (*sellerCommand, error) {
 	e := config.NewEnv()
 	if prepare != nil {
 		if err := prepare(e); err != nil {
@@ -60,7 +60,7 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 		d.Close()
 		return nil, err
 	}
-	mediaStore, keyring, err := openMedia(mediaCfg, media.OpenStore)
+	mediaStore, keyring, err := openMedia(mediaCfg, openStore)
 	if err != nil {
 		d.Close()
 		return nil, err
@@ -83,7 +83,7 @@ func (c *sellerCommand) Close() { c.DB.Close() }
 
 const devSeedUsage = "用法：dev-seed [-check]（只給本機開發；-check 只檢查前提、不寫資料，在 01-account.sql 之前執行）"
 
-func runDevSeed(ctx context.Context, args []string, out io.Writer) error {
+func runDevSeed(ctx context.Context, args []string, out io.Writer, openStore func(media.StoreConfig) (*media.ObjectStore, error)) error {
 	checkOnly := false
 	switch {
 	case len(args) == 0:
@@ -92,7 +92,7 @@ func runDevSeed(ctx context.Context, args []string, out io.Writer) error {
 	default:
 		return errors.New(devSeedUsage)
 	}
-	c, err := openSeller(ctx, requireDevEnvironment)
+	c, err := openSeller(ctx, requireDevEnvironment, openStore)
 	if err != nil {
 		return err
 	}

@@ -52,7 +52,6 @@ func seedDevReports(ctx context.Context, c *sellerCommand, out io.Writer) error 
 		_, err = fmt.Fprintf(out, "沒有寫入檢舉種子：缺種子買家或管理員 %s（先匯入 01-account.sql）\n", devSeedAdminSubject)
 		return err
 	}
-	subscribeRepostQueue(c.Resources.Bus, shared.RepostQueue)
 	serve := assembly.NewServe(shared, assembly.ServeResources{AssistantModel: llm.NewFakeModel(llm.NewFake())})
 	defer func() { _ = serve.Assistant.Shutdown(context.WithoutCancel(ctx)) }()
 

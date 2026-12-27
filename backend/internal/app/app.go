@@ -142,7 +142,7 @@ func run(ctx context.Context, args []string) error {
 	case "dev-token":
 		return runDevToken(ctx, args[1:], os.Stdout, os.Stderr)
 	case "dev-seed":
-		return runDevSeed(ctx, args[1:], os.Stdout)
+		return runDevSeed(ctx, args[1:], os.Stdout, media.OpenStore)
 	case "admin-role":
 		return runAdminRole(ctx, args[1:], os.Stdout)
 	case "admin-audit":
