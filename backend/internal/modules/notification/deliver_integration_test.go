@@ -368,7 +368,7 @@ func TestSuspensionPurgesOnlyTheTokensRegisteredByThenInAJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	subscriber := purge.New(purge.Deps{DB: f.db, Jobs: client, Now: time.Now, Logger: slog.Default()})
+	subscriber := purge.New(purge.Deps{DB: f.db, Accounts: f.identity, Jobs: client, Now: time.Now, Logger: slog.Default(), StoreAccounts: func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }})
 	queued := func() [][]byte {
 		t.Helper()
 		args, err := jobsfixture.Args(ctx, f.db, purge.SuspendedTokensArgs{}.Kind())
