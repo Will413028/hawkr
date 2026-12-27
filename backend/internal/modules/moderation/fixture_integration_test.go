@@ -117,7 +117,7 @@ func setup(t *testing.T) *fixture {
 	audit := adminaudit.New(d, f.clock)
 	f.module = newModule(ports{
 		Parties: partyfixture.DB(d), DB: d, Jobs: jobsfixture.Transactional{Queue: jc}, Events: bus, Social: f.social, Review: f.review, IM: f.im, Seller: f.seller, Buyer: f.buyer, NewID: uuid.NewV7, Now: f.clock, Logger: log,
-		Identity: f.identity, Media: f.media, Payment: sellerfixture.NewPayment(d, bus, jc, f.clock, log), Calendar: bizcalendar.New(d, audit), ContentMatch: contentmatch.New(contentmatch.Deps{DB: d, Now: f.clock, NewID: uuid.NewV7}), Audit: audit, Orders: ordering.NewReader(d, f.clock),
+		Catalog: f.catalog, Identity: f.identity, Media: f.media, Payment: sellerfixture.NewPayment(d, bus, jc, f.clock, log), Calendar: bizcalendar.New(d, audit), ContentMatch: contentmatch.New(contentmatch.Deps{DB: d, Now: f.clock, NewID: uuid.NewV7}), Audit: audit, Orders: ordering.NewReader(d, f.clock),
 	}, contentOwners{catalog: kit.Catalog, review: f.review, im: f.im, social: f.social}, orderEvidence{catalog: kit.Catalog})
 	events.SubscribeNamed(bus, StoreOpenedMeasureSubscriber, f.module.Sanctions().OnStoreOpened)
 	events.SubscribeNamed(bus, StoreClosedMeasureSubscriber, f.module.Sanctions().OnStoreClosed)

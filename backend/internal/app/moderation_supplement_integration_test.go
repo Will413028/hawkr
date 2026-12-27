@@ -3,14 +3,17 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *moderationDecideFixture) report(ctx context.Context, reporter int64, target moderation.Target) (moderation.SubmitResult, error) {
@@ -63,6 +66,31 @@ func TestTwoFirstReportsAtOnceOpenOneCase(t *testing.T) {
 				t.Fatalf("同時的第一筆要併成一案：%v %v %s %s", aErr, bErr, a.Case.ID, b.Case.ID)
 			}
 		}
+	}
+	f.assertNoLockProblems(t)
+}
+
+func TestStoreReportWithAttachmentsKeepsTheLockOrder(t *testing.T) {
+	t.Parallel()
+	f := newModerationDecideFixture(t)
+	ctx := context.Background()
+	storeID := f.exposableStore(t)
+	reporter, accountID := f.newBuyer(t)
+	for range 2 {
+		data := sellerfixture.EvidencePDF("附件" + uuid.New().String())
+		staged, err := f.media.PutSecure(ctx, media.Uploader{ID: accountID}, bytes.NewReader(data), int64(len(data)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.module.SubmitReport(ctx, moderation.SubmitInput{
+			RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: moderation.Target{Kind: moderation.TargetStore, StoreID: storeID},
+			Category: policy.Fraud, Description: "說明", EvidenceTokens: []string{staged.Token},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := f.count(t, "SELECT count(*) FROM moderation.submission_evidence"); n != 2 {
+		t.Fatalf("附件 %d 個", n)
 	}
 	f.assertNoLockProblems(t)
 }
