@@ -51,7 +51,7 @@ func TestStoreChatTakedownTombstonesAndRevokeRestores(t *testing.T) {
 
 	res := f.submit(t, b, Target{Kind: TargetChatMessage, ContentID: ids[2]}, policy.Harassment)
 	d := mustV[CaseDetail](t)(f.module.DecideCase(ctx, f.takedownInput(res.Case)))
-	if decidedMeasure(d) == nil || d.Case.StoreID == nil || *d.Case.StoreID != storeID {
+	if decidedMeasure(d) == nil || d.Case.SubjectStoreID != storeID {
 		t.Fatalf("案件要綁定措施與店家：%+v", d.Case)
 	}
 	if n := f.count(t, `SELECT count(*) FROM moderation.measure_contents WHERE measure_id = $1 AND content_kind = 'CHAT_MESSAGE' AND content_id = $2`, decidedMeasure(d), ids[2]); n != 1 {

@@ -161,6 +161,28 @@ func (t Text) AdminModerationMeasureKindLabel(v string) (Message, bool) {
 	return Message{}, false
 }
 
+func (t Text) AdminModerationReportMark(v string) (Message, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "INSUFFICIENT":
+			return CatalogMessage("admin.moderation.ReportMark.REPORT_MARK_INSUFFICIENT", EN, "Insufficient"), true
+		case "DUPLICATE":
+			return CatalogMessage("admin.moderation.ReportMark.REPORT_MARK_DUPLICATE", EN, "Duplicate"), true
+		case "ABUSIVE":
+			return CatalogMessage("admin.moderation.ReportMark.REPORT_MARK_ABUSIVE", EN, "Abusive"), true
+		}
+	}
+	switch v {
+	case "INSUFFICIENT":
+		return CatalogMessage("admin.moderation.ReportMark.REPORT_MARK_INSUFFICIENT", ZhTW, "內容不足"), true
+	case "DUPLICATE":
+		return CatalogMessage("admin.moderation.ReportMark.REPORT_MARK_DUPLICATE", ZhTW, "重複檢舉"), true
+	case "ABUSIVE":
+		return CatalogMessage("admin.moderation.ReportMark.REPORT_MARK_ABUSIVE", ZhTW, "濫用檢舉"), true
+	}
+	return Message{}, false
+}
+
 func (t Text) AdminOrderingRecipientRevealReason(v string) (Message, bool) {
 	switch v {
 	case "BUYER_COMPLAINT":
@@ -1119,6 +1141,12 @@ func (t Text) ModerationReportOutcome(v string) (Message, bool) {
 			return CatalogMessage("moderation.ReportOutcome.REPORT_OUTCOME_VIOLATION", ZhTW, "認定違規"), true
 		case "NO_VIOLATION":
 			return CatalogMessage("moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION", ZhTW, "認定不違規"), true
+		case "INSUFFICIENT":
+			return CatalogMessage("moderation.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT", ZhTW, "內容不足"), true
+		case "DUPLICATE":
+			return CatalogMessage("moderation.ReportOutcome.REPORT_OUTCOME_DUPLICATE", ZhTW, "重複檢舉"), true
+		case "ABUSIVE":
+			return CatalogMessage("moderation.ReportOutcome.REPORT_OUTCOME_ABUSIVE", ZhTW, "濫用檢舉"), true
 		}
 		return Message{}, false
 	}
@@ -1128,6 +1156,12 @@ func (t Text) ModerationReportOutcome(v string) (Message, bool) {
 			return CatalogMessage("moderation.ReportOutcome.REPORT_OUTCOME_VIOLATION", EN, "Resolved (violation)"), true
 		case "NO_VIOLATION":
 			return CatalogMessage("moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION", EN, "Resolved (no violation)"), true
+		case "INSUFFICIENT":
+			return CatalogMessage("moderation.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT", EN, "More information needed"), true
+		case "DUPLICATE":
+			return CatalogMessage("moderation.ReportOutcome.REPORT_OUTCOME_DUPLICATE", EN, "Closed as a duplicate report"), true
+		case "ABUSIVE":
+			return CatalogMessage("moderation.ReportOutcome.REPORT_OUTCOME_ABUSIVE", EN, "Closed as an abusive report"), true
 		}
 	}
 	switch v {
@@ -1135,6 +1169,12 @@ func (t Text) ModerationReportOutcome(v string) (Message, bool) {
 		return CatalogMessage("moderation.ReportOutcome.REPORT_OUTCOME_VIOLATION", ZhTW, "已處理（違規）"), true
 	case "NO_VIOLATION":
 		return CatalogMessage("moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION", ZhTW, "已處理（不違規）"), true
+	case "INSUFFICIENT":
+		return CatalogMessage("moderation.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT", ZhTW, "需要補充內容"), true
+	case "DUPLICATE":
+		return CatalogMessage("moderation.ReportOutcome.REPORT_OUTCOME_DUPLICATE", ZhTW, "已結案（重複檢舉）"), true
+	case "ABUSIVE":
+		return CatalogMessage("moderation.ReportOutcome.REPORT_OUTCOME_ABUSIVE", ZhTW, "已結案（濫用檢舉）"), true
 	}
 	return Message{}, false
 }

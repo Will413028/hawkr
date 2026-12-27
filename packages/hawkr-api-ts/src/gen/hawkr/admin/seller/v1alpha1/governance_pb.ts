@@ -8,7 +8,7 @@
 // 導出措施（警告、停權與終止合作，依據是認定、風險類型或契約條款）。措施與它依據的認定、申覆的訊息在 hawkr.admin.moderation.v1alpha1。
 // 檢舉人送出檢舉在 hawkr.seller.v1alpha1 的 SellerReportAppService；賣家看措施與申覆在 SellerAppService。
 //
-// 狀態的推進是指令（TriageReport、ResolveReport、MoveReport、DecideCase、ChangeCaseSeverity、CreateCaseInquiry、RecordCaseInquiryReply、WithdrawCaseInquiry），不是改欄位：每個指令只在前置條件成立時
+// 狀態的推進是指令（TriageReport、ResolveReport、MoveReport、DecideCase），不是改欄位：每個指令只在前置條件成立時
 // 可以做，其餘回 failed_precondition（訊息是第一個原因的句子）；能不能做看回應裡的 can_*、available_outcomes 與 decision_options（同一個函式，
 // 不輸出原因）。處理狀態（ReportState、CaseState）由伺服器推導、不儲存。管理員只以 ID 記錄，顯示名稱由 client 經 IdentityAdminService 查。
 //
@@ -18,10 +18,8 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { Evidence, GovernanceNote } from "../../moderation/v1alpha1/measure_pb";
+import type { Evidence } from "../../moderation/v1alpha1/measure_pb";
 import { file_hawkr_admin_moderation_v1alpha1_measure } from "../../moderation/v1alpha1/measure_pb";
-import type { CaseInquiry, CaseInquiryKind, CaseInquiryReplyChannel } from "./case_inquiry_pb";
-import { file_hawkr_admin_seller_v1alpha1_case_inquiry } from "./case_inquiry_pb";
 import type { Deadline } from "../../../common/v1alpha1/deadline_pb";
 import { file_hawkr_common_v1alpha1_deadline } from "../../../common/v1alpha1/deadline_pb";
 import type { PolicyCategory } from "../../../common/v1alpha1/policy_category_pb";
@@ -31,7 +29,6 @@ import { file_hawkr_seller_v1alpha1_report } from "../../../seller/v1alpha1/repo
 import type { ViolationSeverity } from "../../../seller/v1alpha1/seller_pb";
 import { file_hawkr_seller_v1alpha1_seller } from "../../../seller/v1alpha1/seller_pb";
 import { file_google_api_field_behavior } from "../../../../google/api/field_behavior_pb";
-import { file_google_api_field_info } from "../../../../google/api/field_info_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
@@ -40,7 +37,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hawkr/admin/seller/v1alpha1/governance.proto.
  */
 export const file_hawkr_admin_seller_v1alpha1_governance: GenFile = /*@__PURE__*/
-  fileDesc("CixoYXdrci9hZG1pbi9zZWxsZXIvdjFhbHBoYTEvZ292ZXJuYW5jZS5wcm90bxIbaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExIoUMCgZSZXBvcnQSDwoCaWQYASABKAlCA+BBCBIVCghzdG9yZV9pZBgCIAEoCUID4EEDEhcKCnN0b3JlX25hbWUYAyABKAlCA+BBAxIXCgpwcm9kdWN0X2lkGAQgASgJQgPgQQMSFQoIb3JkZXJfbm8YBSABKAlCA+BBAxI8CghjYXRlZ29yeRgGIAEoDjIlLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb2xpY3lDYXRlZ29yeUID4EEDEhgKC2Rlc2NyaXB0aW9uGAcgASgJQgPgQQMSHgoRcmVwb3J0ZXJfYnV5ZXJfaWQYCCABKAlCA+BBAxI8CgVzdGF0ZRgLIAEoDjIoLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5SZXBvcnRTdGF0ZUID4EEDEhQKB2Nhc2VfaWQYDCABKAlCA+BBAxJFChFhc3Nlc3NlZF9jYXRlZ29yeRgNIAEoDjIlLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb2xpY3lDYXRlZ29yeUID4EEDEjQKC3RyaWFnZV90aW1lGA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEiAKE3RyaWFnZWRfYnlfYWRtaW5faWQYDyABKAlCA+BBAxI/CgdvdXRjb21lGBAgASgOMiQuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLlJlcG9ydE91dGNvbWVCA+BBA0gAiAEBEjUKDHJlc29sdmVfdGltZRgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIhChRyZXNvbHZlZF9ieV9hZG1pbl9pZBgSIAEoCUID4EEDEhwKD3Jlc29sdXRpb25fbm90ZRgTIAEoCUID4EEDEkAKCGV2aWRlbmNlGBQgAygLMikuaGF3a3IuYWRtaW4ubW9kZXJhdGlvbi52MWFscGhhMS5FdmlkZW5jZUID4EEDEkcKC3N1cHBsZW1lbnRzGBUgAygLMi0uaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlJlcG9ydFN1cHBsZW1lbnRCA+BBAxIdChBzdXBwbGVtZW50X2NvdW50GBYgASgFQgPgQQMSPwoWbGF0ZXN0X3N1cHBsZW1lbnRfdGltZRgXIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIMCgRldGFnGBkgASgJEhcKCmNhbl90cmlhZ2UYGiABKAhCA+BBAxIYCgtjYW5fcmVzb2x2ZRgbIAEoCEID4EEDEksKEmF2YWlsYWJsZV9vdXRjb21lcxgcIAMoCzIqLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5PdXRjb21lT3B0aW9uQgPgQQMSFQoIY2FuX21vdmUYHSABKAhCA+BBAxIfChJjYW5fY2l0ZV9hc19zb3VyY2UYHiABKAhCA+BBAxJGChJlZmZlY3RpdmVfY2F0ZWdvcnkYHyABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnlCA+BBAxIjChZoYXNfdW5zZWVuX3N1cHBsZW1lbnRzGCAgASgIQgPgQQMSRgoOdHJpYWdlX3RhcmdldHMYISADKAsyKS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuVHJpYWdlVGFyZ2V0QgPgQQMSNAoLY3JlYXRlX3RpbWUYIiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSNAoLdXBkYXRlX3RpbWUYIyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSPQoPdHJpYWdlX2RlYWRsaW5lGCQgASgLMh8uaGF3a3IuY29tbW9uLnYxYWxwaGExLkRlYWRsaW5lQgPgQQNCCgoIX291dGNvbWVKBAgJEApKBAgKEAtKBAgYEBlSB2NvbnRhY3RSEmNvbnRhY3RfZXJhc2VfdGltZVIaZGlzY2FyZGVkX3N1Ym1pc3Npb25fY291bnQikgEKEFJlcG9ydFN1cHBsZW1lbnQSCgoCaWQYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSLwoLY3JlYXRlX3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmV2aWRlbmNlX3Bvc2l0aW9ucxgEIAMoBUoECAUQBlIKbWF0Y2hlZF9ieSKmCQoEQ2FzZRIPCgJpZBgBIAEoCUID4EEIEhUKCHN0b3JlX2lkGAIgASgJQgPgQQMSFwoKc3RvcmVfbmFtZRgDIAEoCUID4EEDEjwKCGNhdGVnb3J5GAQgASgOMiUuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvbGljeUNhdGVnb3J5QgPgQQMSPwoIc2V2ZXJpdHkYBSABKA4yKC5oYXdrci5zZWxsZXIudjFhbHBoYTEuVmlvbGF0aW9uU2V2ZXJpdHlCA+BBAxI6CgVzdGF0ZRgGIAEoDjImLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5DYXNlU3RhdGVCA+BBAxJHCgxjbG9zZV9yZWFzb24YByABKA4yLC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQ2FzZUNsb3NlUmVhc29uQgPgQQMSQAoIZGVjaXNpb24YCCABKA4yKS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQ2FzZURlY2lzaW9uQgPgQQMSGgoNZGVjaXNpb25fbm90ZRgJIAEoCUID4EEDEh8KEm9wZW5lZF9ieV9hZG1pbl9pZBgKIAEoCUID4EEDEjIKCW9wZW5fdGltZRgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIfChJjbG9zZWRfYnlfYWRtaW5faWQYDCABKAlCA+BBAxIzCgpjbG9zZV90aW1lGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEhkKDHJlcG9ydF9jb3VudBgOIAEoBUID4EEDEiQKF3VucmVzb2x2ZWRfcmVwb3J0X2NvdW50GA8gASgFQgPgQQMSOwoFbW92ZXMYECADKAsyJy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuUmVwb3J0TW92ZUID4EEDEjQKC3VwZGF0ZV90aW1lGBEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEgwKBGV0YWcYEiABKAkSFwoKY2FuX2RlY2lkZRgTIAEoCEID4EEDEkoKEGRlY2lzaW9uX29wdGlvbnMYFCADKAsyKy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuRGVjaXNpb25PcHRpb25CA+BBAxIgChNjYW5fY2hhbmdlX3NldmVyaXR5GBUgASgIQgPgQQMSHQoQY2FuX2xpbmtfbWVhc3VyZRgWIAEoCEID4EEDEh8KEmNhbl9jcmVhdGVfbWVhc3VyZRgXIAEoCEID4EEDEisKHnVuc2Vlbl9zdXBwbGVtZW50X3JlcG9ydF9jb3VudBgYIAEoBUID4EEDEhwKD2F3YWl0aW5nX3NlbGxlchgZIAEoCEID4EEDEhwKD29wZW5faW5xdWlyeV9pZBgaIAEoCUID4EEDEh8KEmNhbl9jcmVhdGVfaW5xdWlyeRgbIAEoCEID4EEDEj0KD2RlY2lkZV9kZWFkbGluZRgcIAEoCzIfLmhhd2tyLmNvbW1vbi52MWFscGhhMS5EZWFkbGluZUID4EEDIl4KDU91dGNvbWVPcHRpb24SNQoHb3V0Y29tZRgBIAEoDjIkLmhhd2tyLnNlbGxlci52MWFscGhhMS5SZXBvcnRPdXRjb21lEhYKDm5lZ2F0ZXNfc291cmNlGAIgASgIIsIBCgxUcmlhZ2VUYXJnZXQSNwoIY2F0ZWdvcnkYASABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnkSDwoHY2FzZV9pZBgCIAEoCRI6CghzZXZlcml0eRgDIAEoDjIoLmhhd2tyLnNlbGxlci52MWFscGhhMS5WaW9sYXRpb25TZXZlcml0eRIRCgljYXNlX2V0YWcYBCABKAkSGQoRY2FzZV9yZXBvcnRfY291bnQYBSABKAUiiwEKCkNhc2VUYXJnZXQSNQoEam9pbhgBIAEoCzIlLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5Kb2luQ2FzZUgAEjwKCG9wZW5fbmV3GAIgASgLMiguaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLk9wZW5OZXdDYXNlSABCCAoGdGFyZ2V0IjMKCEpvaW5DYXNlEhQKB2Nhc2VfaWQYASABKAlCA+BBAhIRCgRldGFnGAIgASgJQgPgQQIiTgoLT3Blbk5ld0Nhc2USPwoIc2V2ZXJpdHkYASABKA4yKC5oYXdrci5zZWxsZXIudjFhbHBoYTEuVmlvbGF0aW9uU2V2ZXJpdHlCA+BBAiKMAQoORGVjaXNpb25PcHRpb24SOwoIZGVjaXNpb24YASABKA4yKS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQ2FzZURlY2lzaW9uEj0KD2RlZmF1bHRfb3V0Y29tZRgCIAEoDjIkLmhhd2tyLnNlbGxlci52MWFscGhhMS5SZXBvcnRPdXRjb21lIpMBCgpSZXBvcnRNb3ZlEhEKCXJlcG9ydF9pZBgBIAEoCRIUCgxmcm9tX2Nhc2VfaWQYAiABKAkSEgoKdG9fY2FzZV9pZBgDIAEoCRIZChFtb3ZlZF9ieV9hZG1pbl9pZBgEIAEoCRItCgltb3ZlX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIusBChJMaXN0UmVwb3J0c1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkSNwoIY2F0ZWdvcnkYAyABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnkSEAoIc3RvcmVfaWQYBCABKAkSNwoFc3RhdGUYBSABKA4yKC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuUmVwb3J0U3RhdGUSDwoHY2FzZV9pZBgGIAEoCRIZChFjaXRhYmxlX2FzX3NvdXJjZRgHIAEoCCJkChNMaXN0UmVwb3J0c1Jlc3BvbnNlEjQKB3JlcG9ydHMYASADKAsyIy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuUmVwb3J0EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSIjChBHZXRSZXBvcnRSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQIiSAoRR2V0UmVwb3J0UmVzcG9uc2USMwoGcmVwb3J0GAEgASgLMiMuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlJlcG9ydCJGCiBNYXJrUmVwb3J0U3VwcGxlbWVudHNTZWVuUmVxdWVzdBIPCgJpZBgBIAEoCUID4EECEhEKBGV0YWcYAiABKAlCA+BBAiJYCiFNYXJrUmVwb3J0U3VwcGxlbWVudHNTZWVuUmVzcG9uc2USMwoGcmVwb3J0GAEgASgLMiMuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlJlcG9ydCK+AQoTVHJpYWdlUmVwb3J0UmVxdWVzdBIPCgJpZBgBIAEoCUID4EECEkUKEWFzc2Vzc2VkX2NhdGVnb3J5GAIgASgOMiUuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvbGljeUNhdGVnb3J5QgPgQQISPAoGdGFyZ2V0GAMgASgLMicuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkNhc2VUYXJnZXRCA+BBAhIRCgRldGFnGAQgASgJQgPgQQIiSwoUVHJpYWdlUmVwb3J0UmVzcG9uc2USMwoGcmVwb3J0GAEgASgLMiMuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlJlcG9ydCKEAQoUUmVzb2x2ZVJlcG9ydFJlcXVlc3QSDwoCaWQYASABKAlCA+BBAhI6CgdvdXRjb21lGAIgASgOMiQuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLlJlcG9ydE91dGNvbWVCA+BBAhIMCgRub3RlGAMgASgJEhEKBGV0YWcYBCABKAlCA+BBAiJMChVSZXNvbHZlUmVwb3J0UmVzcG9uc2USMwoGcmVwb3J0GAEgASgLMiMuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlJlcG9ydCK8AQoRTW92ZVJlcG9ydFJlcXVlc3QSDwoCaWQYASABKAlCA+BBAhJFChFhc3Nlc3NlZF9jYXRlZ29yeRgCIAEoDjIlLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb2xpY3lDYXRlZ29yeUID4EECEjwKBnRhcmdldBgDIAEoCzInLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5DYXNlVGFyZ2V0QgPgQQISEQoEZXRhZxgEIAEoCUID4EECImUKEk1vdmVSZXBvcnRSZXNwb25zZRIzCgZyZXBvcnQYASABKAsyIy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuUmVwb3J0EhoKEnNvdXJjZV9jYXNlX2Nsb3NlZBgCIAEoCCLUAQoQTGlzdENhc2VzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCRI1CgVzdGF0ZRgDIAEoDjImLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5DYXNlU3RhdGUSNwoIY2F0ZWdvcnkYBCABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnkSEAoIc3RvcmVfaWQYBSABKAkSFwoPYXdhaXRpbmdfc2VsbGVyGAYgASgIIl4KEUxpc3RDYXNlc1Jlc3BvbnNlEjAKBWNhc2VzGAEgAygLMiEuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkNhc2USFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIiEKDkdldENhc2VSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQIiQgoPR2V0Q2FzZVJlc3BvbnNlEi8KBGNhc2UYASABKAsyIS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQ2FzZSKHAQoRRGVjaWRlQ2FzZVJlcXVlc3QSDwoCaWQYASABKAlCA+BBAhJACghkZWNpc2lvbhgCIAEoDjIpLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5DYXNlRGVjaXNpb25CA+BBAhIMCgRub3RlGAMgASgJEhEKBGV0YWcYBCABKAlCA+BBAiJFChJEZWNpZGVDYXNlUmVzcG9uc2USLwoEY2FzZRgBIAEoCzIhLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5DYXNlIpMBChlDaGFuZ2VDYXNlU2V2ZXJpdHlSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQISPwoIc2V2ZXJpdHkYAiABKA4yKC5oYXdrci5zZWxsZXIudjFhbHBoYTEuVmlvbGF0aW9uU2V2ZXJpdHlCA+BBAhIRCgRub3RlGAMgASgJQgPgQQISEQoEZXRhZxgEIAEoCUID4EECIk0KGkNoYW5nZUNhc2VTZXZlcml0eVJlc3BvbnNlEi8KBGNhc2UYASABKAsyIS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQ2FzZSLTAQoYQ3JlYXRlQ2FzZUlucXVpcnlSZXF1ZXN0EhQKB2Nhc2VfaWQYASABKAlCA+BBAhI/CgRraW5kGAIgASgOMiwuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkNhc2VJbnF1aXJ5S2luZEID4EECEhQKB21lc3NhZ2UYAyABKAlCA+BBAhIsCghkdWVfdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHAoKcmVxdWVzdF9pZBgFIAEoCUII4ozP1wgCCAEihwEKGUNyZWF0ZUNhc2VJbnF1aXJ5UmVzcG9uc2USOQoHaW5xdWlyeRgBIAEoCzIoLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5DYXNlSW5xdWlyeRIvCgRjYXNlGAIgASgLMiEuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkNhc2UiVwoYTGlzdENhc2VJbnF1aXJpZXNSZXF1ZXN0EhQKB2Nhc2VfaWQYASABKAlCA+BBAhIRCglwYWdlX3NpemUYAiABKAUSEgoKcGFnZV90b2tlbhgDIAEoCSJxChlMaXN0Q2FzZUlucXVpcmllc1Jlc3BvbnNlEjsKCWlucXVpcmllcxgBIAMoCzIoLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5DYXNlSW5xdWlyeRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAki3wEKHVJlY29yZENhc2VJbnF1aXJ5UmVwbHlSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQISSgoHY2hhbm5lbBgCIAEoDjI0Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5DYXNlSW5xdWlyeVJlcGx5Q2hhbm5lbEID4EECEjUKDHJlY2VpdmVfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAhIRCgRib2R5GAQgASgJQgPgQQISFwoPZXZpZGVuY2VfdG9rZW5zGAUgAygJIqYBCh5SZWNvcmRDYXNlSW5xdWlyeVJlcGx5UmVzcG9uc2USOQoHaW5xdWlyeRgBIAEoCzIoLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5DYXNlSW5xdWlyeRIvCgRjYXNlGAIgASgLMiEuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkNhc2USGAoQYWxyZWFkeV9yZWNvcmRlZBgDIAEoCCItChpXaXRoZHJhd0Nhc2VJbnF1aXJ5UmVxdWVzdBIPCgJpZBgBIAEoCUID4EECIqQBChtXaXRoZHJhd0Nhc2VJbnF1aXJ5UmVzcG9uc2USOQoHaW5xdWlyeRgBIAEoCzIoLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5DYXNlSW5xdWlyeRIvCgRjYXNlGAIgASgLMiEuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkNhc2USGQoRYWxyZWFkeV93aXRoZHJhd24YAyABKAgicQoVQ3JlYXRlQ2FzZU5vdGVSZXF1ZXN0EhQKB2Nhc2VfaWQYASABKAlCA+BBAhJCCgRub3RlGAIgASgLMi8uaGF3a3IuYWRtaW4ubW9kZXJhdGlvbi52MWFscGhhMS5Hb3Zlcm5hbmNlTm90ZUID4EECIlcKFkNyZWF0ZUNhc2VOb3RlUmVzcG9uc2USPQoEbm90ZRgBIAEoCzIvLmhhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEuR292ZXJuYW5jZU5vdGUiUwoUTGlzdENhc2VOb3Rlc1JlcXVlc3QSFAoHY2FzZV9pZBgBIAEoCUID4EECEhEKCXBhZ2Vfc2l6ZRgCIAEoBRISCgpwYWdlX3Rva2VuGAMgASgJInAKFUxpc3RDYXNlTm90ZXNSZXNwb25zZRI+CgVub3RlcxgBIAMoCzIvLmhhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEuR292ZXJuYW5jZU5vdGUSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJKoIBCgtSZXBvcnRTdGF0ZRIcChhSRVBPUlRfU1RBVEVfVU5TUEVDSUZJRUQQABIgChxSRVBPUlRfU1RBVEVfQVdBSVRJTkdfVFJJQUdFEAESGAoUUkVQT1JUX1NUQVRFX0lOX0NBU0UQAhIZChVSRVBPUlRfU1RBVEVfUkVTT0xWRUQQAypTCglDYXNlU3RhdGUSGgoWQ0FTRV9TVEFURV9VTlNQRUNJRklFRBAAEhMKD0NBU0VfU1RBVEVfT1BFThABEhUKEUNBU0VfU1RBVEVfQ0xPU0VEEAIqdQoPQ2FzZUNsb3NlUmVhc29uEiEKHUNBU0VfQ0xPU0VfUkVBU09OX1VOU1BFQ0lGSUVEEAASHQoZQ0FTRV9DTE9TRV9SRUFTT05fREVDSURFRBABEiAKHENBU0VfQ0xPU0VfUkVBU09OX05PX1JFUE9SVFMQAipqCgxDYXNlRGVjaXNpb24SHQoZQ0FTRV9ERUNJU0lPTl9VTlNQRUNJRklFRBAAEh4KGkNBU0VfREVDSVNJT05fQUNUSU9OX1RBS0VOEAESGwoXQ0FTRV9ERUNJU0lPTl9OT19BQ1RJT04QAjL9DwocU2VsbGVyR292ZXJuYW5jZUFkbWluU2VydmljZRJ1CgtMaXN0UmVwb3J0cxIvLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5MaXN0UmVwb3J0c1JlcXVlc3QaMC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTGlzdFJlcG9ydHNSZXNwb25zZSIDkAIBEm8KCUdldFJlcG9ydBItLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5HZXRSZXBvcnRSZXF1ZXN0Gi4uaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkdldFJlcG9ydFJlc3BvbnNlIgOQAgESnwEKGU1hcmtSZXBvcnRTdXBwbGVtZW50c1NlZW4SPS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWFya1JlcG9ydFN1cHBsZW1lbnRzU2VlblJlcXVlc3QaPi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWFya1JlcG9ydFN1cHBsZW1lbnRzU2VlblJlc3BvbnNlIgOQAgIScwoMVHJpYWdlUmVwb3J0EjAuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlRyaWFnZVJlcG9ydFJlcXVlc3QaMS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuVHJpYWdlUmVwb3J0UmVzcG9uc2USdgoNUmVzb2x2ZVJlcG9ydBIxLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5SZXNvbHZlUmVwb3J0UmVxdWVzdBoyLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5SZXNvbHZlUmVwb3J0UmVzcG9uc2USbQoKTW92ZVJlcG9ydBIuLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5Nb3ZlUmVwb3J0UmVxdWVzdBovLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5Nb3ZlUmVwb3J0UmVzcG9uc2USbwoJTGlzdENhc2VzEi0uaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkxpc3RDYXNlc1JlcXVlc3QaLi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTGlzdENhc2VzUmVzcG9uc2UiA5ACARJpCgdHZXRDYXNlEisuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkdldENhc2VSZXF1ZXN0GiwuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkdldENhc2VSZXNwb25zZSIDkAIBEm0KCkRlY2lkZUNhc2USLi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuRGVjaWRlQ2FzZVJlcXVlc3QaLy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuRGVjaWRlQ2FzZVJlc3BvbnNlEoUBChJDaGFuZ2VDYXNlU2V2ZXJpdHkSNi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQ2hhbmdlQ2FzZVNldmVyaXR5UmVxdWVzdBo3Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5DaGFuZ2VDYXNlU2V2ZXJpdHlSZXNwb25zZRKCAQoRQ3JlYXRlQ2FzZUlucXVpcnkSNS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQ3JlYXRlQ2FzZUlucXVpcnlSZXF1ZXN0GjYuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkNyZWF0ZUNhc2VJbnF1aXJ5UmVzcG9uc2UShwEKEUxpc3RDYXNlSW5xdWlyaWVzEjUuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkxpc3RDYXNlSW5xdWlyaWVzUmVxdWVzdBo2Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5MaXN0Q2FzZUlucXVpcmllc1Jlc3BvbnNlIgOQAgESkQEKFlJlY29yZENhc2VJbnF1aXJ5UmVwbHkSOi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuUmVjb3JkQ2FzZUlucXVpcnlSZXBseVJlcXVlc3QaOy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuUmVjb3JkQ2FzZUlucXVpcnlSZXBseVJlc3BvbnNlEogBChNXaXRoZHJhd0Nhc2VJbnF1aXJ5EjcuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLldpdGhkcmF3Q2FzZUlucXVpcnlSZXF1ZXN0GjguaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLldpdGhkcmF3Q2FzZUlucXVpcnlSZXNwb25zZRJ5Cg5DcmVhdGVDYXNlTm90ZRIyLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5DcmVhdGVDYXNlTm90ZVJlcXVlc3QaMy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQ3JlYXRlQ2FzZU5vdGVSZXNwb25zZRJ7Cg1MaXN0Q2FzZU5vdGVzEjEuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkxpc3RDYXNlTm90ZXNSZXF1ZXN0GjIuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkxpc3RDYXNlTm90ZXNSZXNwb25zZSIDkAIBYgZwcm90bzM", [file_hawkr_admin_moderation_v1alpha1_measure, file_hawkr_admin_seller_v1alpha1_case_inquiry, file_hawkr_common_v1alpha1_deadline, file_hawkr_common_v1alpha1_policy_category, file_hawkr_seller_v1alpha1_report, file_hawkr_seller_v1alpha1_seller, file_google_api_field_behavior, file_google_api_field_info, file_google_protobuf_timestamp]);
+  fileDesc("CixoYXdrci9hZG1pbi9zZWxsZXIvdjFhbHBoYTEvZ292ZXJuYW5jZS5wcm90bxIbaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExIoUMCgZSZXBvcnQSDwoCaWQYASABKAlCA+BBCBIVCghzdG9yZV9pZBgCIAEoCUID4EEDEhcKCnN0b3JlX25hbWUYAyABKAlCA+BBAxIXCgpwcm9kdWN0X2lkGAQgASgJQgPgQQMSFQoIb3JkZXJfbm8YBSABKAlCA+BBAxI8CghjYXRlZ29yeRgGIAEoDjIlLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb2xpY3lDYXRlZ29yeUID4EEDEhgKC2Rlc2NyaXB0aW9uGAcgASgJQgPgQQMSHgoRcmVwb3J0ZXJfYnV5ZXJfaWQYCCABKAlCA+BBAxI8CgVzdGF0ZRgLIAEoDjIoLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5SZXBvcnRTdGF0ZUID4EEDEhQKB2Nhc2VfaWQYDCABKAlCA+BBAxJFChFhc3Nlc3NlZF9jYXRlZ29yeRgNIAEoDjIlLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb2xpY3lDYXRlZ29yeUID4EEDEjQKC3RyaWFnZV90aW1lGA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEiAKE3RyaWFnZWRfYnlfYWRtaW5faWQYDyABKAlCA+BBAxI/CgdvdXRjb21lGBAgASgOMiQuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLlJlcG9ydE91dGNvbWVCA+BBA0gAiAEBEjUKDHJlc29sdmVfdGltZRgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIhChRyZXNvbHZlZF9ieV9hZG1pbl9pZBgSIAEoCUID4EEDEhwKD3Jlc29sdXRpb25fbm90ZRgTIAEoCUID4EEDEkAKCGV2aWRlbmNlGBQgAygLMikuaGF3a3IuYWRtaW4ubW9kZXJhdGlvbi52MWFscGhhMS5FdmlkZW5jZUID4EEDEkcKC3N1cHBsZW1lbnRzGBUgAygLMi0uaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlJlcG9ydFN1cHBsZW1lbnRCA+BBAxIdChBzdXBwbGVtZW50X2NvdW50GBYgASgFQgPgQQMSPwoWbGF0ZXN0X3N1cHBsZW1lbnRfdGltZRgXIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIMCgRldGFnGBkgASgJEhcKCmNhbl90cmlhZ2UYGiABKAhCA+BBAxIYCgtjYW5fcmVzb2x2ZRgbIAEoCEID4EEDEksKEmF2YWlsYWJsZV9vdXRjb21lcxgcIAMoCzIqLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5PdXRjb21lT3B0aW9uQgPgQQMSFQoIY2FuX21vdmUYHSABKAhCA+BBAxIfChJjYW5fY2l0ZV9hc19zb3VyY2UYHiABKAhCA+BBAxJGChJlZmZlY3RpdmVfY2F0ZWdvcnkYHyABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnlCA+BBAxIjChZoYXNfdW5zZWVuX3N1cHBsZW1lbnRzGCAgASgIQgPgQQMSRgoOdHJpYWdlX3RhcmdldHMYISADKAsyKS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuVHJpYWdlVGFyZ2V0QgPgQQMSNAoLY3JlYXRlX3RpbWUYIiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSNAoLdXBkYXRlX3RpbWUYIyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSPQoPdHJpYWdlX2RlYWRsaW5lGCQgASgLMh8uaGF3a3IuY29tbW9uLnYxYWxwaGExLkRlYWRsaW5lQgPgQQNCCgoIX291dGNvbWVKBAgJEApKBAgKEAtKBAgYEBlSB2NvbnRhY3RSEmNvbnRhY3RfZXJhc2VfdGltZVIaZGlzY2FyZGVkX3N1Ym1pc3Npb25fY291bnQikgEKEFJlcG9ydFN1cHBsZW1lbnQSCgoCaWQYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSLwoLY3JlYXRlX3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmV2aWRlbmNlX3Bvc2l0aW9ucxgEIAMoBUoECAUQBlIKbWF0Y2hlZF9ieSKmCQoEQ2FzZRIPCgJpZBgBIAEoCUID4EEIEhUKCHN0b3JlX2lkGAIgASgJQgPgQQMSFwoKc3RvcmVfbmFtZRgDIAEoCUID4EEDEjwKCGNhdGVnb3J5GAQgASgOMiUuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvbGljeUNhdGVnb3J5QgPgQQMSPwoIc2V2ZXJpdHkYBSABKA4yKC5oYXdrci5zZWxsZXIudjFhbHBoYTEuVmlvbGF0aW9uU2V2ZXJpdHlCA+BBAxI6CgVzdGF0ZRgGIAEoDjImLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5DYXNlU3RhdGVCA+BBAxJHCgxjbG9zZV9yZWFzb24YByABKA4yLC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQ2FzZUNsb3NlUmVhc29uQgPgQQMSQAoIZGVjaXNpb24YCCABKA4yKS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQ2FzZURlY2lzaW9uQgPgQQMSGgoNZGVjaXNpb25fbm90ZRgJIAEoCUID4EEDEh8KEm9wZW5lZF9ieV9hZG1pbl9pZBgKIAEoCUID4EEDEjIKCW9wZW5fdGltZRgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIfChJjbG9zZWRfYnlfYWRtaW5faWQYDCABKAlCA+BBAxIzCgpjbG9zZV90aW1lGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEhkKDHJlcG9ydF9jb3VudBgOIAEoBUID4EEDEiQKF3VucmVzb2x2ZWRfcmVwb3J0X2NvdW50GA8gASgFQgPgQQMSOwoFbW92ZXMYECADKAsyJy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuUmVwb3J0TW92ZUID4EEDEjQKC3VwZGF0ZV90aW1lGBEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEgwKBGV0YWcYEiABKAkSFwoKY2FuX2RlY2lkZRgTIAEoCEID4EEDEkoKEGRlY2lzaW9uX29wdGlvbnMYFCADKAsyKy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuRGVjaXNpb25PcHRpb25CA+BBAxIgChNjYW5fY2hhbmdlX3NldmVyaXR5GBUgASgIQgPgQQMSHQoQY2FuX2xpbmtfbWVhc3VyZRgWIAEoCEID4EEDEh8KEmNhbl9jcmVhdGVfbWVhc3VyZRgXIAEoCEID4EEDEisKHnVuc2Vlbl9zdXBwbGVtZW50X3JlcG9ydF9jb3VudBgYIAEoBUID4EEDEhwKD2F3YWl0aW5nX3NlbGxlchgZIAEoCEID4EEDEhwKD29wZW5faW5xdWlyeV9pZBgaIAEoCUID4EEDEh8KEmNhbl9jcmVhdGVfaW5xdWlyeRgbIAEoCEID4EEDEj0KD2RlY2lkZV9kZWFkbGluZRgcIAEoCzIfLmhhd2tyLmNvbW1vbi52MWFscGhhMS5EZWFkbGluZUID4EEDIl4KDU91dGNvbWVPcHRpb24SNQoHb3V0Y29tZRgBIAEoDjIkLmhhd2tyLnNlbGxlci52MWFscGhhMS5SZXBvcnRPdXRjb21lEhYKDm5lZ2F0ZXNfc291cmNlGAIgASgIIsIBCgxUcmlhZ2VUYXJnZXQSNwoIY2F0ZWdvcnkYASABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnkSDwoHY2FzZV9pZBgCIAEoCRI6CghzZXZlcml0eRgDIAEoDjIoLmhhd2tyLnNlbGxlci52MWFscGhhMS5WaW9sYXRpb25TZXZlcml0eRIRCgljYXNlX2V0YWcYBCABKAkSGQoRY2FzZV9yZXBvcnRfY291bnQYBSABKAUiiwEKCkNhc2VUYXJnZXQSNQoEam9pbhgBIAEoCzIlLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5Kb2luQ2FzZUgAEjwKCG9wZW5fbmV3GAIgASgLMiguaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLk9wZW5OZXdDYXNlSABCCAoGdGFyZ2V0IjMKCEpvaW5DYXNlEhQKB2Nhc2VfaWQYASABKAlCA+BBAhIRCgRldGFnGAIgASgJQgPgQQIiTgoLT3Blbk5ld0Nhc2USPwoIc2V2ZXJpdHkYASABKA4yKC5oYXdrci5zZWxsZXIudjFhbHBoYTEuVmlvbGF0aW9uU2V2ZXJpdHlCA+BBAiKMAQoORGVjaXNpb25PcHRpb24SOwoIZGVjaXNpb24YASABKA4yKS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQ2FzZURlY2lzaW9uEj0KD2RlZmF1bHRfb3V0Y29tZRgCIAEoDjIkLmhhd2tyLnNlbGxlci52MWFscGhhMS5SZXBvcnRPdXRjb21lIpMBCgpSZXBvcnRNb3ZlEhEKCXJlcG9ydF9pZBgBIAEoCRIUCgxmcm9tX2Nhc2VfaWQYAiABKAkSEgoKdG9fY2FzZV9pZBgDIAEoCRIZChFtb3ZlZF9ieV9hZG1pbl9pZBgEIAEoCRItCgltb3ZlX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIusBChJMaXN0UmVwb3J0c1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkSNwoIY2F0ZWdvcnkYAyABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnkSEAoIc3RvcmVfaWQYBCABKAkSNwoFc3RhdGUYBSABKA4yKC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuUmVwb3J0U3RhdGUSDwoHY2FzZV9pZBgGIAEoCRIZChFjaXRhYmxlX2FzX3NvdXJjZRgHIAEoCCJkChNMaXN0UmVwb3J0c1Jlc3BvbnNlEjQKB3JlcG9ydHMYASADKAsyIy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuUmVwb3J0EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSIjChBHZXRSZXBvcnRSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQIiSAoRR2V0UmVwb3J0UmVzcG9uc2USMwoGcmVwb3J0GAEgASgLMiMuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlJlcG9ydCJGCiBNYXJrUmVwb3J0U3VwcGxlbWVudHNTZWVuUmVxdWVzdBIPCgJpZBgBIAEoCUID4EECEhEKBGV0YWcYAiABKAlCA+BBAiJYCiFNYXJrUmVwb3J0U3VwcGxlbWVudHNTZWVuUmVzcG9uc2USMwoGcmVwb3J0GAEgASgLMiMuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlJlcG9ydCK+AQoTVHJpYWdlUmVwb3J0UmVxdWVzdBIPCgJpZBgBIAEoCUID4EECEkUKEWFzc2Vzc2VkX2NhdGVnb3J5GAIgASgOMiUuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvbGljeUNhdGVnb3J5QgPgQQISPAoGdGFyZ2V0GAMgASgLMicuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkNhc2VUYXJnZXRCA+BBAhIRCgRldGFnGAQgASgJQgPgQQIiSwoUVHJpYWdlUmVwb3J0UmVzcG9uc2USMwoGcmVwb3J0GAEgASgLMiMuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlJlcG9ydCKEAQoUUmVzb2x2ZVJlcG9ydFJlcXVlc3QSDwoCaWQYASABKAlCA+BBAhI6CgdvdXRjb21lGAIgASgOMiQuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLlJlcG9ydE91dGNvbWVCA+BBAhIMCgRub3RlGAMgASgJEhEKBGV0YWcYBCABKAlCA+BBAiJMChVSZXNvbHZlUmVwb3J0UmVzcG9uc2USMwoGcmVwb3J0GAEgASgLMiMuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlJlcG9ydCK8AQoRTW92ZVJlcG9ydFJlcXVlc3QSDwoCaWQYASABKAlCA+BBAhJFChFhc3Nlc3NlZF9jYXRlZ29yeRgCIAEoDjIlLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb2xpY3lDYXRlZ29yeUID4EECEjwKBnRhcmdldBgDIAEoCzInLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5DYXNlVGFyZ2V0QgPgQQISEQoEZXRhZxgEIAEoCUID4EECImUKEk1vdmVSZXBvcnRSZXNwb25zZRIzCgZyZXBvcnQYASABKAsyIy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuUmVwb3J0EhoKEnNvdXJjZV9jYXNlX2Nsb3NlZBgCIAEoCCLUAQoQTGlzdENhc2VzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCRI1CgVzdGF0ZRgDIAEoDjImLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5DYXNlU3RhdGUSNwoIY2F0ZWdvcnkYBCABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnkSEAoIc3RvcmVfaWQYBSABKAkSFwoPYXdhaXRpbmdfc2VsbGVyGAYgASgIIl4KEUxpc3RDYXNlc1Jlc3BvbnNlEjAKBWNhc2VzGAEgAygLMiEuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkNhc2USFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIiEKDkdldENhc2VSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQIiQgoPR2V0Q2FzZVJlc3BvbnNlEi8KBGNhc2UYASABKAsyIS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQ2FzZSKHAQoRRGVjaWRlQ2FzZVJlcXVlc3QSDwoCaWQYASABKAlCA+BBAhJACghkZWNpc2lvbhgCIAEoDjIpLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5DYXNlRGVjaXNpb25CA+BBAhIMCgRub3RlGAMgASgJEhEKBGV0YWcYBCABKAlCA+BBAiJFChJEZWNpZGVDYXNlUmVzcG9uc2USLwoEY2FzZRgBIAEoCzIhLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5DYXNlKoIBCgtSZXBvcnRTdGF0ZRIcChhSRVBPUlRfU1RBVEVfVU5TUEVDSUZJRUQQABIgChxSRVBPUlRfU1RBVEVfQVdBSVRJTkdfVFJJQUdFEAESGAoUUkVQT1JUX1NUQVRFX0lOX0NBU0UQAhIZChVSRVBPUlRfU1RBVEVfUkVTT0xWRUQQAypTCglDYXNlU3RhdGUSGgoWQ0FTRV9TVEFURV9VTlNQRUNJRklFRBAAEhMKD0NBU0VfU1RBVEVfT1BFThABEhUKEUNBU0VfU1RBVEVfQ0xPU0VEEAIqdQoPQ2FzZUNsb3NlUmVhc29uEiEKHUNBU0VfQ0xPU0VfUkVBU09OX1VOU1BFQ0lGSUVEEAASHQoZQ0FTRV9DTE9TRV9SRUFTT05fREVDSURFRBABEiAKHENBU0VfQ0xPU0VfUkVBU09OX05PX1JFUE9SVFMQAipqCgxDYXNlRGVjaXNpb24SHQoZQ0FTRV9ERUNJU0lPTl9VTlNQRUNJRklFRBAAEh4KGkNBU0VfREVDSVNJT05fQUNUSU9OX1RBS0VOEAESGwoXQ0FTRV9ERUNJU0lPTl9OT19BQ1RJT04QAjLPCAocU2VsbGVyR292ZXJuYW5jZUFkbWluU2VydmljZRJ1CgtMaXN0UmVwb3J0cxIvLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5MaXN0UmVwb3J0c1JlcXVlc3QaMC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTGlzdFJlcG9ydHNSZXNwb25zZSIDkAIBEm8KCUdldFJlcG9ydBItLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5HZXRSZXBvcnRSZXF1ZXN0Gi4uaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkdldFJlcG9ydFJlc3BvbnNlIgOQAgESnwEKGU1hcmtSZXBvcnRTdXBwbGVtZW50c1NlZW4SPS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWFya1JlcG9ydFN1cHBsZW1lbnRzU2VlblJlcXVlc3QaPi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWFya1JlcG9ydFN1cHBsZW1lbnRzU2VlblJlc3BvbnNlIgOQAgIScwoMVHJpYWdlUmVwb3J0EjAuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlRyaWFnZVJlcG9ydFJlcXVlc3QaMS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuVHJpYWdlUmVwb3J0UmVzcG9uc2USdgoNUmVzb2x2ZVJlcG9ydBIxLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5SZXNvbHZlUmVwb3J0UmVxdWVzdBoyLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5SZXNvbHZlUmVwb3J0UmVzcG9uc2USbQoKTW92ZVJlcG9ydBIuLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5Nb3ZlUmVwb3J0UmVxdWVzdBovLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5Nb3ZlUmVwb3J0UmVzcG9uc2USbwoJTGlzdENhc2VzEi0uaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkxpc3RDYXNlc1JlcXVlc3QaLi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTGlzdENhc2VzUmVzcG9uc2UiA5ACARJpCgdHZXRDYXNlEisuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkdldENhc2VSZXF1ZXN0GiwuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkdldENhc2VSZXNwb25zZSIDkAIBEm0KCkRlY2lkZUNhc2USLi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuRGVjaWRlQ2FzZVJlcXVlc3QaLy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuRGVjaWRlQ2FzZVJlc3BvbnNlYgZwcm90bzM", [file_hawkr_admin_moderation_v1alpha1_measure, file_hawkr_common_v1alpha1_deadline, file_hawkr_common_v1alpha1_policy_category, file_hawkr_seller_v1alpha1_report, file_hawkr_seller_v1alpha1_seller, file_google_api_field_behavior, file_google_protobuf_timestamp]);
 
 /**
  * Report 是後台看到的通報：一位檢舉人的一次送出（含之後併入的補充），有自己的結果；可以掛在案件裡，也可以不開案件直接設定結果。
@@ -895,7 +892,7 @@ export type TriageReportRequest = Message<"hawkr.admin.seller.v1alpha1.TriageRep
   assessedCategory: PolicyCategory;
 
   /**
-   * 去處：取自 Report.triage_targets 對應類別的那一筆（有 case_id 就 join，沒有就 open_new 並選嚴重度）。必填；嚴重度以案件為準，要改請用 ChangeCaseSeverity。
+   * 去處：取自 Report.triage_targets 對應類別的那一筆（有 case_id 就 join，沒有就 open_new 並選嚴重度）。必填；嚴重度以案件為準，以案件為準。
    *
    * @generated from field: hawkr.admin.seller.v1alpha1.CaseTarget target = 3;
    */
@@ -1215,395 +1212,6 @@ export const DecideCaseResponseSchema: GenMessage<DecideCaseResponse> = /*@__PUR
   messageDesc(file_hawkr_admin_seller_v1alpha1_governance, 27);
 
 /**
- * @generated from message hawkr.admin.seller.v1alpha1.ChangeCaseSeverityRequest
- */
-export type ChangeCaseSeverityRequest = Message<"hawkr.admin.seller.v1alpha1.ChangeCaseSeverityRequest"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-
-  /**
-   * 必須和目前的不同。
-   *
-   * @generated from field: hawkr.seller.v1alpha1.ViolationSeverity severity = 2;
-   */
-  severity: ViolationSeverity;
-
-  /**
-   * 原因，1 到 2000 字；寫成案件的一則內部註記。
-   *
-   * @generated from field: string note = 3;
-   */
-  note: string;
-
-  /**
-   * 讀到的案件的 etag。
-   *
-   * @generated from field: string etag = 4;
-   */
-  etag: string;
-};
-
-/**
- * Describes the message hawkr.admin.seller.v1alpha1.ChangeCaseSeverityRequest.
- * Use `create(ChangeCaseSeverityRequestSchema)` to create a new message.
- */
-export const ChangeCaseSeverityRequestSchema: GenMessage<ChangeCaseSeverityRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_seller_v1alpha1_governance, 28);
-
-/**
- * @generated from message hawkr.admin.seller.v1alpha1.ChangeCaseSeverityResponse
- */
-export type ChangeCaseSeverityResponse = Message<"hawkr.admin.seller.v1alpha1.ChangeCaseSeverityResponse"> & {
-  /**
-   * @generated from field: hawkr.admin.seller.v1alpha1.Case case = 1;
-   */
-  case?: Case | undefined;
-};
-
-/**
- * Describes the message hawkr.admin.seller.v1alpha1.ChangeCaseSeverityResponse.
- * Use `create(ChangeCaseSeverityResponseSchema)` to create a new message.
- */
-export const ChangeCaseSeverityResponseSchema: GenMessage<ChangeCaseSeverityResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_seller_v1alpha1_governance, 29);
-
-/**
- * @generated from message hawkr.admin.seller.v1alpha1.CreateCaseInquiryRequest
- */
-export type CreateCaseInquiryRequest = Message<"hawkr.admin.seller.v1alpha1.CreateCaseInquiryRequest"> & {
-  /**
-   * @generated from field: string case_id = 1;
-   */
-  caseId: string;
-
-  /**
-   * @generated from field: hawkr.admin.seller.v1alpha1.CaseInquiryKind kind = 2;
-   */
-  kind: CaseInquiryKind;
-
-  /**
-   * 給賣家的說明，1 到 2000 字。要同時要紀錄又要說明，寫在同一則說明裡，種類選主要的那個。
-   *
-   * @generated from field: string message = 3;
-   */
-  message: string;
-
-  /**
-   * 選填：期限。不設時是建立後 72 小時；設定時必須在建立後 24 小時到 14 天之間。
-   *
-   * @generated from field: google.protobuf.Timestamp due_time = 4;
-   */
-  dueTime?: Timestamp | undefined;
-
-  /**
-   * 選填，UUIDv4（AIP-155）：同一位管理員以同一個 request_id 重送回原本那一筆；內容不同回 invalid_argument。範圍是（建立的管理員, request_id），同 CreateMeasure。
-   *
-   * @generated from field: string request_id = 5;
-   */
-  requestId: string;
-};
-
-/**
- * Describes the message hawkr.admin.seller.v1alpha1.CreateCaseInquiryRequest.
- * Use `create(CreateCaseInquiryRequestSchema)` to create a new message.
- */
-export const CreateCaseInquiryRequestSchema: GenMessage<CreateCaseInquiryRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_seller_v1alpha1_governance, 30);
-
-/**
- * @generated from message hawkr.admin.seller.v1alpha1.CreateCaseInquiryResponse
- */
-export type CreateCaseInquiryResponse = Message<"hawkr.admin.seller.v1alpha1.CreateCaseInquiryResponse"> & {
-  /**
-   * @generated from field: hawkr.admin.seller.v1alpha1.CaseInquiry inquiry = 1;
-   */
-  inquiry?: CaseInquiry | undefined;
-
-  /**
-   * 更新後的案件：awaiting_seller、etag 與 decision_options 都因詢問改變。
-   *
-   * @generated from field: hawkr.admin.seller.v1alpha1.Case case = 2;
-   */
-  case?: Case | undefined;
-};
-
-/**
- * Describes the message hawkr.admin.seller.v1alpha1.CreateCaseInquiryResponse.
- * Use `create(CreateCaseInquiryResponseSchema)` to create a new message.
- */
-export const CreateCaseInquiryResponseSchema: GenMessage<CreateCaseInquiryResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_seller_v1alpha1_governance, 31);
-
-/**
- * @generated from message hawkr.admin.seller.v1alpha1.ListCaseInquiriesRequest
- */
-export type ListCaseInquiriesRequest = Message<"hawkr.admin.seller.v1alpha1.ListCaseInquiriesRequest"> & {
-  /**
-   * @generated from field: string case_id = 1;
-   */
-  caseId: string;
-
-  /**
-   * 每頁筆數：0 用預設值 50，上限 100。舊到新。
-   *
-   * @generated from field: int32 page_size = 2;
-   */
-  pageSize: number;
-
-  /**
-   * @generated from field: string page_token = 3;
-   */
-  pageToken: string;
-};
-
-/**
- * Describes the message hawkr.admin.seller.v1alpha1.ListCaseInquiriesRequest.
- * Use `create(ListCaseInquiriesRequestSchema)` to create a new message.
- */
-export const ListCaseInquiriesRequestSchema: GenMessage<ListCaseInquiriesRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_seller_v1alpha1_governance, 32);
-
-/**
- * @generated from message hawkr.admin.seller.v1alpha1.ListCaseInquiriesResponse
- */
-export type ListCaseInquiriesResponse = Message<"hawkr.admin.seller.v1alpha1.ListCaseInquiriesResponse"> & {
-  /**
-   * @generated from field: repeated hawkr.admin.seller.v1alpha1.CaseInquiry inquiries = 1;
-   */
-  inquiries: CaseInquiry[];
-
-  /**
-   * @generated from field: string next_page_token = 2;
-   */
-  nextPageToken: string;
-};
-
-/**
- * Describes the message hawkr.admin.seller.v1alpha1.ListCaseInquiriesResponse.
- * Use `create(ListCaseInquiriesResponseSchema)` to create a new message.
- */
-export const ListCaseInquiriesResponseSchema: GenMessage<ListCaseInquiriesResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_seller_v1alpha1_governance, 33);
-
-/**
- * @generated from message hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyRequest
- */
-export type RecordCaseInquiryReplyRequest = Message<"hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyRequest"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-
-  /**
-   * @generated from field: hawkr.admin.seller.v1alpha1.CaseInquiryReplyChannel channel = 2;
-   */
-  channel: CaseInquiryReplyChannel;
-
-  /**
-   * 收到的時間：不早於詢問建立、不晚於現在。精確度是秒：與詢問建立同一秒的時間視為建立當下（伺服器記為建立時間），不會因為詢問建立時間有微秒而被擋。
-   *
-   * @generated from field: google.protobuf.Timestamp receive_time = 3;
-   */
-  receiveTime?: Timestamp | undefined;
-
-  /**
-   * 回覆內容，1 到 4000 字。
-   *
-   * @generated from field: string body = 4;
-   */
-  body: string;
-
-  /**
-   * 附件的 staged token（機敏上傳），最多 5 份。
-   *
-   * @generated from field: repeated string evidence_tokens = 5;
-   */
-  evidenceTokens: string[];
-};
-
-/**
- * Describes the message hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyRequest.
- * Use `create(RecordCaseInquiryReplyRequestSchema)` to create a new message.
- */
-export const RecordCaseInquiryReplyRequestSchema: GenMessage<RecordCaseInquiryReplyRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_seller_v1alpha1_governance, 34);
-
-/**
- * @generated from message hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyResponse
- */
-export type RecordCaseInquiryReplyResponse = Message<"hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyResponse"> & {
-  /**
-   * @generated from field: hawkr.admin.seller.v1alpha1.CaseInquiry inquiry = 1;
-   */
-  inquiry?: CaseInquiry | undefined;
-
-  /**
-   * @generated from field: hawkr.admin.seller.v1alpha1.Case case = 2;
-   */
-  case?: Case | undefined;
-
-  /**
-   * 這筆詢問之前已經記過回覆：inquiry.reply 是原本那一則，這次的輸入沒有寫入。
-   *
-   * @generated from field: bool already_recorded = 3;
-   */
-  alreadyRecorded: boolean;
-};
-
-/**
- * Describes the message hawkr.admin.seller.v1alpha1.RecordCaseInquiryReplyResponse.
- * Use `create(RecordCaseInquiryReplyResponseSchema)` to create a new message.
- */
-export const RecordCaseInquiryReplyResponseSchema: GenMessage<RecordCaseInquiryReplyResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_seller_v1alpha1_governance, 35);
-
-/**
- * @generated from message hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryRequest
- */
-export type WithdrawCaseInquiryRequest = Message<"hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryRequest"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-};
-
-/**
- * Describes the message hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryRequest.
- * Use `create(WithdrawCaseInquiryRequestSchema)` to create a new message.
- */
-export const WithdrawCaseInquiryRequestSchema: GenMessage<WithdrawCaseInquiryRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_seller_v1alpha1_governance, 36);
-
-/**
- * @generated from message hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryResponse
- */
-export type WithdrawCaseInquiryResponse = Message<"hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryResponse"> & {
-  /**
-   * @generated from field: hawkr.admin.seller.v1alpha1.CaseInquiry inquiry = 1;
-   */
-  inquiry?: CaseInquiry | undefined;
-
-  /**
-   * @generated from field: hawkr.admin.seller.v1alpha1.Case case = 2;
-   */
-  case?: Case | undefined;
-
-  /**
-   * 這筆詢問之前已經撤回。
-   *
-   * @generated from field: bool already_withdrawn = 3;
-   */
-  alreadyWithdrawn: boolean;
-};
-
-/**
- * Describes the message hawkr.admin.seller.v1alpha1.WithdrawCaseInquiryResponse.
- * Use `create(WithdrawCaseInquiryResponseSchema)` to create a new message.
- */
-export const WithdrawCaseInquiryResponseSchema: GenMessage<WithdrawCaseInquiryResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_seller_v1alpha1_governance, 37);
-
-/**
- * @generated from message hawkr.admin.seller.v1alpha1.CreateCaseNoteRequest
- */
-export type CreateCaseNoteRequest = Message<"hawkr.admin.seller.v1alpha1.CreateCaseNoteRequest"> & {
-  /**
-   * 案件的 id。
-   *
-   * @generated from field: string case_id = 1;
-   */
-  caseId: string;
-
-  /**
-   * 只有 body 會被採用。
-   *
-   * @generated from field: hawkr.admin.moderation.v1alpha1.GovernanceNote note = 2;
-   */
-  note?: GovernanceNote | undefined;
-};
-
-/**
- * Describes the message hawkr.admin.seller.v1alpha1.CreateCaseNoteRequest.
- * Use `create(CreateCaseNoteRequestSchema)` to create a new message.
- */
-export const CreateCaseNoteRequestSchema: GenMessage<CreateCaseNoteRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_seller_v1alpha1_governance, 38);
-
-/**
- * @generated from message hawkr.admin.seller.v1alpha1.CreateCaseNoteResponse
- */
-export type CreateCaseNoteResponse = Message<"hawkr.admin.seller.v1alpha1.CreateCaseNoteResponse"> & {
-  /**
-   * @generated from field: hawkr.admin.moderation.v1alpha1.GovernanceNote note = 1;
-   */
-  note?: GovernanceNote | undefined;
-};
-
-/**
- * Describes the message hawkr.admin.seller.v1alpha1.CreateCaseNoteResponse.
- * Use `create(CreateCaseNoteResponseSchema)` to create a new message.
- */
-export const CreateCaseNoteResponseSchema: GenMessage<CreateCaseNoteResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_seller_v1alpha1_governance, 39);
-
-/**
- * @generated from message hawkr.admin.seller.v1alpha1.ListCaseNotesRequest
- */
-export type ListCaseNotesRequest = Message<"hawkr.admin.seller.v1alpha1.ListCaseNotesRequest"> & {
-  /**
-   * 案件的 id。
-   *
-   * @generated from field: string case_id = 1;
-   */
-  caseId: string;
-
-  /**
-   * 每頁筆數：0 用預設值 20，上限 100。
-   *
-   * @generated from field: int32 page_size = 2;
-   */
-  pageSize: number;
-
-  /**
-   * @generated from field: string page_token = 3;
-   */
-  pageToken: string;
-};
-
-/**
- * Describes the message hawkr.admin.seller.v1alpha1.ListCaseNotesRequest.
- * Use `create(ListCaseNotesRequestSchema)` to create a new message.
- */
-export const ListCaseNotesRequestSchema: GenMessage<ListCaseNotesRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_seller_v1alpha1_governance, 40);
-
-/**
- * @generated from message hawkr.admin.seller.v1alpha1.ListCaseNotesResponse
- */
-export type ListCaseNotesResponse = Message<"hawkr.admin.seller.v1alpha1.ListCaseNotesResponse"> & {
-  /**
-   * 舊到新。
-   *
-   * @generated from field: repeated hawkr.admin.moderation.v1alpha1.GovernanceNote notes = 1;
-   */
-  notes: GovernanceNote[];
-
-  /**
-   * @generated from field: string next_page_token = 2;
-   */
-  nextPageToken: string;
-};
-
-/**
- * Describes the message hawkr.admin.seller.v1alpha1.ListCaseNotesResponse.
- * Use `create(ListCaseNotesResponseSchema)` to create a new message.
- */
-export const ListCaseNotesResponseSchema: GenMessage<ListCaseNotesResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_seller_v1alpha1_governance, 41);
-
-/**
  * ReportState 是通報此刻在後台的處理狀態，由伺服器推導（不儲存）。
  *
  * @generated from enum hawkr.admin.seller.v1alpha1.ReportState
@@ -1842,83 +1450,6 @@ export const SellerGovernanceAdminService: GenService<{
     methodKind: "unary";
     input: typeof DecideCaseRequestSchema;
     output: typeof DecideCaseResponseSchema;
-  },
-  /**
-   * ChangeCaseSeverity 修改案件的嚴重度，必須附原因：原因寫成案件的一則內部註記，改前改後記在那則註記上。只限進行中的案件。etag 必填。
-   *
-   * @generated from rpc hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ChangeCaseSeverity
-   */
-  changeCaseSeverity: {
-    methodKind: "unary";
-    input: typeof ChangeCaseSeverityRequestSchema;
-    output: typeof ChangeCaseSeverityResponseSchema;
-  },
-  /**
-   * CreateCaseInquiry 對案件的賣家發一筆詢問（提供紀錄或請說明，有期限；詢問只帶管理員轉述的說明，不附通報原文、佐證與檢舉人）。每個案件同時最多
-   * 一筆還沒結束的詢問；案件結案後、店家的個資已依保留期限清除後不能發（關店不擋）。建立讓案件的 etag 前進，案件進入「等賣家」（awaiting_seller），
-   * 不在「待決定」。不帶 etag；request_id 選填（AIP-155）：同一位管理員以同一個 request_id 重送，回傳原本那一筆，內容不同回 invalid_argument。
-   * 詢問建立後即出現在賣家中心，賣家在那裡回覆；推播與 email 由通知功能處理。
-   *
-   * @generated from rpc hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateCaseInquiry
-   */
-  createCaseInquiry: {
-    methodKind: "unary";
-    input: typeof CreateCaseInquiryRequestSchema;
-    output: typeof CreateCaseInquiryResponseSchema;
-  },
-  /**
-   * ListCaseInquiries 列出案件的詢問，舊到新。案件不存在回 not_found。
-   *
-   * @generated from rpc hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListCaseInquiries
-   */
-  listCaseInquiries: {
-    methodKind: "unary";
-    input: typeof ListCaseInquiriesRequestSchema;
-    output: typeof ListCaseInquiriesResponseSchema;
-  },
-  /**
-   * RecordCaseInquiryReply 記下系統外收到的賣家回覆（管道、收到的時間、內容與最多 5 份附件），記下之後這筆詢問就結束；要再問，另發一筆詢問。
-   * 收到的時間不早於詢問建立、不晚於現在；案件的「待決定」從這個時間重新起算。管道不能選 SELLER_CENTER（那是賣家自己在賣家中心的回覆），選了回 invalid_argument。附件是機敏檔（先以機敏上傳取得 staged token）。已經記過時回原本那一則
-   * （already_recorded）；詢問已撤回回 failed_precondition。不帶 etag。
-   *
-   * @generated from rpc hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.RecordCaseInquiryReply
-   */
-  recordCaseInquiryReply: {
-    methodKind: "unary";
-    input: typeof RecordCaseInquiryReplyRequestSchema;
-    output: typeof RecordCaseInquiryReplyResponseSchema;
-  },
-  /**
-   * WithdrawCaseInquiry 撤回還沒回覆的詢問（賣家不必再回覆）。案件因決定或通報都移走而結案時，還沒結束的詢問由系統撤回（withdraw_cause 是 CASE_CLOSED）。
-   * 已經撤回時回 already_withdrawn；已回覆回 failed_precondition。不帶 etag。
-   *
-   * @generated from rpc hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.WithdrawCaseInquiry
-   */
-  withdrawCaseInquiry: {
-    methodKind: "unary";
-    input: typeof WithdrawCaseInquiryRequestSchema;
-    output: typeof WithdrawCaseInquiryResponseSchema;
-  },
-  /**
-   * CreateCaseNote 在案件的內部註記時間軸新增一則，規則同 CreateMeasureNote：只新增、不帶 etag、不改案件的 etag，已結案的案件也可以寫；案件不存在回 not_found。
-   * note.severity_change 只由 ChangeCaseSeverity 寫入，這裡不採用。
-   *
-   * @generated from rpc hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateCaseNote
-   */
-  createCaseNote: {
-    methodKind: "unary";
-    input: typeof CreateCaseNoteRequestSchema;
-    output: typeof CreateCaseNoteResponseSchema;
-  },
-  /**
-   * ListCaseNotes 列出案件的內部註記，舊到新（含改嚴重度時寫的那幾則）。案件不存在回 not_found。
-   *
-   * @generated from rpc hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListCaseNotes
-   */
-  listCaseNotes: {
-    methodKind: "unary";
-    input: typeof ListCaseNotesRequestSchema;
-    output: typeof ListCaseNotesResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_hawkr_admin_seller_v1alpha1_governance, 0);

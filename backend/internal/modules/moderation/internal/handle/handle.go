@@ -222,9 +222,6 @@ func (s *Service) Decide(ctx context.Context, in model.DecideInput) (model.CaseD
 			return err
 		}
 		out.Findings, out.Measures = findings, measures
-		if res.storeID > 0 {
-			out.Case.StoreID = &res.storeID
-		}
 		return nil
 	})
 	return out, err
@@ -331,6 +328,11 @@ func (s *Service) caseLock(q *store.Queries, in model.DecideInput) func(context.
 		}
 		if row.Version != in.Version || row.ClosedAt != nil {
 			return errCaseModified()
+		}
+		if _, err := q.WithdrawOpenCaseInquiry(ctx, store.WithdrawOpenCaseInquiryParams{
+			Now: s.d.Now().UTC(), AdminID: in.Actor.AdminID, CaseID: in.CaseID,
+		}); err != nil {
+			return fmt.Errorf("moderation：撤回案件 %s 的詢問：%w", in.CaseID, err)
 		}
 		locked = true
 		return nil

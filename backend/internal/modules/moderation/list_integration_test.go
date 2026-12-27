@@ -65,19 +65,19 @@ func TestCasesFilterByStateAndTargetKind(t *testing.T) {
 	if got := ids(closed); !sameIDs(got, lw.postClosed.ID) || closed.Cases[0].ClosedAt == nil || closed.Cases[0].Decision == nil {
 		t.Fatalf("已結案 = %+v", closed.Cases)
 	}
-	if got := ids(list(CaseFilter{TargetKind: TargetPost})); !sameIDs(got, lw.postOpen.ID, lw.postClosed.ID) {
+	if got := ids(list(CaseFilter{TargetKinds: []TargetKind{TargetPost}})); !sameIDs(got, lw.postOpen.ID, lw.postClosed.ID) {
 		t.Fatalf("貼文 = %v", got)
 	}
-	if got := ids(list(CaseFilter{TargetKind: TargetComment})); !sameIDs(got, lw.commentOpen.ID) {
+	if got := ids(list(CaseFilter{TargetKinds: []TargetKind{TargetComment}})); !sameIDs(got, lw.commentOpen.ID) {
 		t.Fatalf("留言 = %v", got)
 	}
-	if got := ids(list(CaseFilter{State: CaseOpen, TargetKind: TargetPost})); !sameIDs(got, lw.postOpen.ID) {
+	if got := ids(list(CaseFilter{State: CaseOpen, TargetKinds: []TargetKind{TargetPost}})); !sameIDs(got, lw.postOpen.ID) {
 		t.Fatalf("進行中的貼文 = %v", got)
 	}
-	if got := ids(list(CaseFilter{State: CaseClosed, TargetKind: TargetComment})); len(got) != 0 {
+	if got := ids(list(CaseFilter{State: CaseClosed, TargetKinds: []TargetKind{TargetComment}})); len(got) != 0 {
 		t.Fatalf("已結案的留言應該沒有：%v", got)
 	}
-	if got := ids(list(CaseFilter{TargetKind: TargetBuyer})); len(got) != 0 {
+	if got := ids(list(CaseFilter{TargetKinds: []TargetKind{TargetBuyer}})); len(got) != 0 {
 		t.Fatalf("買家案件應該沒有：%v", got)
 	}
 }
@@ -140,7 +140,8 @@ func TestCasesRejectsInvalidFilterAndPageSize(t *testing.T) {
 	ctx := context.Background()
 	for name, fl := range map[string]CaseFilter{
 		"狀態不合法":   {State: "REOPENED"},
-		"對象種類不合法": {TargetKind: "CHAT"},
+		"對象種類不合法": {TargetKinds: []TargetKind{"CHAT"}},
+		"排序不合法":   {Order: "NEWEST"},
 	} {
 		if _, err := f.module.Cases(ctx, fl, nil, 0); kindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：err = %v", name, err)

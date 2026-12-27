@@ -430,9 +430,17 @@
       "message": "「等賣家」只能和進行中的案件一起篩選。",
       "description": "案件清單：awaiting_seller 與 state = CLOSED 一起設。"
     },
+    "case.inquiry_chat_warning": {
+      "message": "這是聊天訊息的檢舉。向賣家發詢問後，賣家可能因此知道是誰檢舉了他。",
+      "description": "後台對聊天案件發詢問之前顯示的提醒。"
+    },
     "case.list_kind_invalid": {
       "message": "對象種類不合法",
       "description": "列案件的對象種類篩選不是檢舉對象的種類。"
+    },
+    "case.list_order_invalid": {
+      "message": "案件排序不合法",
+      "description": "列案件的排序不是開案時間或處理期限。"
     },
     "case.list_state_invalid": {
       "message": "案件狀態不合法",
@@ -441,6 +449,14 @@
     "case.not_found": {
       "message": "案件不存在",
       "description": "案件 ID 查無案件。"
+    },
+    "case.report_mark_invalid": {
+      "message": "檢舉標記不合法",
+      "description": "標記檢舉的值不是內容不足、重複或濫報，也不是清除。"
+    },
+    "case.report_not_found": {
+      "message": "找不到這筆檢舉",
+      "description": "標記檢舉時檢舉 ID 查無檢舉。"
     },
     "case.unavailable.closed": {
       "message": "案件已結案。",
@@ -453,6 +469,10 @@
     "case.unavailable.no_action_basis": {
       "message": "還沒有從這個案件建立的措施，也沒有通報的結果是已採取措施，不能決定採取措施。",
       "description": "案件不能決定採取措施：沒有導出的措施（已撤銷的也算），也沒有成員的結果是已採取措施（CaseBlock.NO_ACTION_BASIS）。"
+    },
+    "case.unavailable.not_store": {
+      "message": "只有店家的案件可以發詢問。",
+      "description": "案件不能發詢問：被檢舉方是買家。"
     },
     "case.unavailable.report_action_taken": {
       "message": "案件裡有通報的結果是已採取措施，不能決定不採取措施。",

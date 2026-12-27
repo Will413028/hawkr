@@ -399,7 +399,7 @@ func TestSubmitReportCountsTheAccountQuotasOfSubmitReport(t *testing.T) {
 	}
 	want := []httpseller.Limit{{Quota: 5, Window: 10 * time.Minute}, {Quota: 10, Window: time.Hour}}
 	for i, l := range e.limiter.got {
-		if l.Quota != want[i].Quota || l.Window != want[i].Window || !strings.Contains(l.Key, moderationv1alpha1connect.ModerationAppServiceSubmitReportProcedure) || !strings.HasSuffix(l.Key, "|7") {
+		if l.Quota != want[i].Quota || l.Window != want[i].Window || !strings.HasSuffix(l.Key, "|7") {
 			t.Fatalf("第 %d 個額度：%+v", i, l)
 		}
 	}
@@ -472,7 +472,7 @@ func violatedFields(t *testing.T, err error) []string {
 	return out
 }
 
-func TestAddReportSupplementSendsTheReportsTargetAndItsOwnQuota(t *testing.T) {
+func TestAddReportSupplementSendsTheReportsTargetAndCountsTheQuota(t *testing.T) {
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	reportID, product := uuid.UUID{1}, uuid.UUID{2}
 	r := &fakeReports{open: true, mine: moderation.MyReport{
@@ -497,12 +497,41 @@ func TestAddReportSupplementSendsTheReportsTargetAndItsOwnQuota(t *testing.T) {
 	if len(got) != 2 || got[1].GetEvidenceCount() != 2 || got[1].GetOrderNo() != "A1" || !resp.Msg.GetCanSupplement() || resp.Msg.GetSupplementMax() != moderation.MaxSupplements {
 		t.Fatalf("回應：%v", resp.Msg)
 	}
-	if len(e.limiter.got) != len(reportQuotas) || !strings.Contains(e.limiter.got[0].Key, moderationv1alpha1connect.ModerationAppServiceAddReportSupplementProcedure) {
+	if len(e.limiter.got) != len(reportQuotas) || !strings.HasSuffix(e.limiter.got[0].Key, "|7") {
 		t.Fatalf("額度：%+v", e.limiter.got)
 	}
 	e.limiter.deny = true
 	if _, err := e.client.AddReportSupplement(context.Background(), signedIn(req)); connect.CodeOf(err) != connect.CodeResourceExhausted || len(r.in) != 1 {
 		t.Fatalf("超過短時限流不呼叫模組：%v %d", err, len(r.in))
+	}
+}
+
+func TestSubmitReportAndAddReportSupplementShareOneQuota(t *testing.T) {
+	reportID, product := uuid.New(), uuid.New()
+	r := &fakeReports{open: true}
+	r.mine.Item.Report.ID, r.mine.Item.Target = reportID, moderation.Target{Kind: moderation.TargetProduct, ContentID: product}
+	e := newEnv(t, r)
+	keys := func() []string {
+		out := make([]string, len(e.limiter.got))
+		for i, l := range e.limiter.got {
+			out[i] = l.Key
+		}
+		return out
+	}
+	if _, err := e.client.SubmitReport(context.Background(), signedIn(&pb.SubmitReportRequest{
+		Target:   &pb.ReportTarget{Kind: pb.ReportTargetKind_REPORT_TARGET_KIND_PRODUCT, Id: product.String()},
+		Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Description: "補充", RequestId: uuid.New().String(),
+	})); err != nil {
+		t.Fatal(err)
+	}
+	submitted := keys()
+	if _, err := e.client.AddReportSupplement(context.Background(), signedIn(&pb.AddReportSupplementRequest{
+		ReportId: reportID.String(), Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Description: "補充", RequestId: uuid.New().String(),
+	})); err != nil {
+		t.Fatal(err)
+	}
+	if len(submitted) != len(reportQuotas) || !slices.Equal(submitted, keys()[len(submitted):]) {
+		t.Fatalf("兩個入口的額度鍵：%v %v", submitted, keys())
 	}
 }
 

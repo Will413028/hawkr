@@ -41,16 +41,12 @@ type governanceModule struct {
 	reportPage moderation.AdminReportPage
 	caseList   moderation.CaseListInput
 	casePage   moderation.AdminCasePage
-	caseNotes  moderation.CaseNoteListInput
-	notePage   moderation.NotePage
 	triage     moderation.TriageReportInput
 	resolve    moderation.ResolveReportInput
 	markSeen   moderation.MarkSupplementsSeenInput
 	move       moderation.MoveReportInput
 	moveResult moderation.MoveReportResult
 	decideCase moderation.DecideCaseInput
-	severity   moderation.ChangeCaseSeverityInput
-	caseNote   moderation.CreateCaseNoteInput
 	calls      int
 }
 
@@ -95,21 +91,6 @@ func (m *governanceModule) StoreCase(context.Context, uuid.UUID) (moderation.Adm
 func (m *governanceModule) DecideStoreCase(_ context.Context, in moderation.DecideCaseInput) (moderation.AdminCase, error) {
 	m.decideCase, m.calls = in, m.calls+1
 	return m.cases, nil
-}
-
-func (m *governanceModule) ChangeCaseSeverity(_ context.Context, in moderation.ChangeCaseSeverityInput) (moderation.AdminCase, error) {
-	m.severity, m.calls = in, m.calls+1
-	return m.cases, nil
-}
-
-func (m *governanceModule) CreateCaseNote(_ context.Context, in moderation.CreateCaseNoteInput) (moderation.GovernanceNote, error) {
-	m.caseNote, m.calls = in, m.calls+1
-	return moderation.GovernanceNote{ID: uuid.NewV7(), AdminID: in.AdminID, Body: in.Body, CreatedAt: governanceNow}, nil
-}
-
-func (m *governanceModule) CaseNotes(_ context.Context, in moderation.CaseNoteListInput) (moderation.NotePage, error) {
-	m.caseNotes = in
-	return m.notePage, nil
 }
 
 var governanceNow = time.Date(2026, 10, 4, 2, 0, 0, 0, time.UTC)
@@ -356,16 +337,11 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 	must(err)
 	_, err = h.DecideCase(ctx, connect.NewRequest(&adminpb.DecideCaseRequest{Id: caseID.String(), Decision: adminpb.CaseDecision_CASE_DECISION_NO_ACTION, Note: "已確認", Etag: "7"}))
 	must(err)
-	_, err = h.ChangeCaseSeverity(ctx, connect.NewRequest(&adminpb.ChangeCaseSeverityRequest{
-		Id: caseID.String(), Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW, Note: "事實更清楚", Etag: "8",
-	}))
-	must(err)
 	if m.triage.AdminID != 42 || m.triage.ReportID != report.ID || m.triage.AssessedCategory != policy.FoodSafety || m.triage.Target.OpenNew == nil || *m.triage.Target.OpenNew != moderation.SeverityCritical || m.triage.Target.Join != nil || m.triage.ExpectedVersion != 4 ||
 		m.resolve.AdminID != 42 || m.resolve.Outcome != moderation.StoreOutcomeNoViolation || m.resolve.Note != "查無" || m.resolve.ExpectedVersion != 5 ||
 		m.move.AdminID != 42 || m.move.AssessedCategory != policy.Fraud || m.move.Target.Join == nil || m.move.Target.Join.CaseID != caseID || m.move.Target.Join.ExpectedVersion != 3 || m.move.Target.OpenNew != nil || m.move.ExpectedVersion != 6 || moved.Msg.GetSourceCaseClosed() ||
-		m.decideCase.AdminID != 42 || m.decideCase.CaseID != caseID || m.decideCase.Decision != moderation.DecisionNoAction || m.decideCase.Note != "已確認" || m.decideCase.ExpectedVersion != 7 ||
-		m.severity.AdminID != 42 || m.severity.Severity != moderation.SeverityLow || m.severity.Note != "事實更清楚" || m.severity.ExpectedVersion != 8 {
-		t.Fatalf("triage=%+v resolve=%+v move=%+v decide=%+v severity=%+v", m.triage, m.resolve, m.move, m.decideCase, m.severity)
+		m.decideCase.AdminID != 42 || m.decideCase.CaseID != caseID || m.decideCase.Decision != moderation.DecisionNoAction || m.decideCase.Note != "已確認" || m.decideCase.ExpectedVersion != 7 {
+		t.Fatalf("triage=%+v resolve=%+v move=%+v decide=%+v", m.triage, m.resolve, m.move, m.decideCase)
 	}
 }
 
@@ -427,7 +403,7 @@ func serveEvidence(m *evidenceModule, log *slog.Logger, ctx context.Context, pat
 
 func TestEvidenceEndpointsAuthorizeAdminsAndMapErrorsWithoutLeaking(t *testing.T) {
 	report, request := uuid.NewV7(), uuid.NewV7()
-	reportPath := "/api/files/admin/seller/reports/" + report.String() + "/evidence/1"
+	reportPath := "/api/files/admin/moderation/reports/" + report.String() + "/submissions/2/evidence/1"
 	appealPath := "/api/files/admin/moderation/measure_requests/" + request.String() + "/evidence/0"
 	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
 	for name, c := range map[string]struct {
@@ -442,15 +418,16 @@ func TestEvidenceEndpointsAuthorizeAdminsAndMapErrorsWithoutLeaking(t *testing.T
 	m := &evidenceModule{content: model.FileContent{Body: io.NopCloser(strings.NewReader("PDF")), ContentType: "application/pdf"}}
 	rec := serveEvidence(m, nil, adminCtx(42), reportPath)
 	if rec.Code != 200 || rec.Body.String() != "PDF" || rec.Header().Get("Content-Type") != "application/pdf" || rec.Header().Get("X-Content-Type-Options") != "nosniff" ||
-		m.in != (moderation.ReadEvidenceInput{AdminID: 42, Kind: moderation.EvidenceReport, RefID: report, Position: 1}) {
+		m.in != (moderation.ReadEvidenceInput{AdminID: 42, Kind: moderation.EvidenceReport, RefID: report, SubmissionSeq: 2, Position: 1}) {
 		t.Fatalf("report：code=%d in=%+v", rec.Code, m.in)
 	}
 	if rec := serveEvidence(m, nil, adminCtx(42), appealPath); rec.Code != 200 || m.in != (moderation.ReadEvidenceInput{AdminID: 42, Kind: moderation.EvidenceRequest, RefID: request, Position: 0}) {
 		t.Fatalf("appeal：code=%d in=%+v", rec.Code, m.in)
 	}
 	for _, bad := range []string{
-		"/api/files/admin/seller/reports/not-a-uuid/evidence/0", "/api/files/admin/seller/reports/" + report.String() + "/evidence/x",
-		"/api/files/admin/seller/reports/" + report.String() + "/evidence/-1",
+		"/api/files/admin/moderation/reports/not-a-uuid/submissions/0/evidence/0", "/api/files/admin/moderation/reports/" + report.String() + "/submissions/0/evidence/x",
+		"/api/files/admin/moderation/reports/" + report.String() + "/submissions/0/evidence/-1",
+		"/api/files/admin/moderation/reports/" + report.String() + "/submissions/-1/evidence/0",
 	} {
 		m := &evidenceModule{}
 		if rec := serveEvidence(m, nil, adminCtx(42), bad); rec.Code != 404 || m.calls != 0 {
@@ -609,7 +586,6 @@ func TestMeasureFieldPathsExistInTheRequests(t *testing.T) {
 		paths rpc.FieldPaths
 		req   interface{ ProtoReflect() protoreflect.Message }
 	}{
-		"caseNote":      {createNotePaths, &adminpb.CreateCaseNoteRequest{}},
 		"listReports":   {listReportsPaths, &adminpb.ListReportsRequest{}},
 		"triage":        {triagePaths, &adminpb.TriageReportRequest{}},
 		"move":          {triagePaths, &adminpb.MoveReportRequest{}},
@@ -617,7 +593,6 @@ func TestMeasureFieldPathsExistInTheRequests(t *testing.T) {
 		"markSeen":      {markSeenPaths, &adminpb.MarkReportSupplementsSeenRequest{}},
 		"listCases":     {listCasesPaths, &adminpb.ListCasesRequest{}},
 		"decideCase":    {decideCasePaths, &adminpb.DecideCaseRequest{}},
-		"severity":      {changeSeverityPaths, &adminpb.ChangeCaseSeverityRequest{}},
 		"appeal":        {appealPaths, &pb.SubmitAppealRequest{}},
 		"remedy":        {appealPaths, &pb.RequestRemediationRequest{}},
 		"myList":        {measurePaths, &pb.ListMyMeasuresRequest{}},

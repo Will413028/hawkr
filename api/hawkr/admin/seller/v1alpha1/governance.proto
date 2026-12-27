@@ -6,7 +6,7 @@ syntax = "proto3";
 // 導出措施（警告、停權與終止合作，依據是認定、風險類型或契約條款）。措施與它依據的認定、申覆的訊息在 hawkr.admin.moderation.v1alpha1。
 // 檢舉人送出檢舉在 hawkr.seller.v1alpha1 的 SellerReportAppService；賣家看措施與申覆在 SellerAppService。
 //
-// 狀態的推進是指令（TriageReport、ResolveReport、MoveReport、DecideCase、ChangeCaseSeverity、CreateCaseInquiry、RecordCaseInquiryReply、WithdrawCaseInquiry），不是改欄位：每個指令只在前置條件成立時
+// 狀態的推進是指令（TriageReport、ResolveReport、MoveReport、DecideCase），不是改欄位：每個指令只在前置條件成立時
 // 可以做，其餘回 failed_precondition（訊息是第一個原因的句子）；能不能做看回應裡的 can_*、available_outcomes 與 decision_options（同一個函式，
 // 不輸出原因）。處理狀態（ReportState、CaseState）由伺服器推導、不儲存。管理員只以 ID 記錄，顯示名稱由 client 經 IdentityAdminService 查。
 //
@@ -16,13 +16,11 @@ syntax = "proto3";
 package hawkr.admin.seller.v1alpha1;
 
 import "hawkr/admin/moderation/v1alpha1/measure.proto";
-import "hawkr/admin/seller/v1alpha1/case_inquiry.proto";
 import "hawkr/common/v1alpha1/deadline.proto";
 import "hawkr/common/v1alpha1/policy_category.proto";
 import "hawkr/seller/v1alpha1/report.proto";
 import "hawkr/seller/v1alpha1/seller.proto";
 import "google/api/field_behavior.proto";
-import "google/api/field_info.proto";
 import "google/protobuf/timestamp.proto";
 
 // SellerGovernanceAdminService 只有管理員能呼叫。
@@ -73,37 +71,6 @@ service SellerGovernanceAdminService {
   // decision 必須在案件的 decision_options 裡。etag 必填。
   rpc DecideCase(DecideCaseRequest) returns (DecideCaseResponse);
 
-  // ChangeCaseSeverity 修改案件的嚴重度，必須附原因：原因寫成案件的一則內部註記，改前改後記在那則註記上。只限進行中的案件。etag 必填。
-  rpc ChangeCaseSeverity(ChangeCaseSeverityRequest) returns (ChangeCaseSeverityResponse);
-
-  // CreateCaseInquiry 對案件的賣家發一筆詢問（提供紀錄或請說明，有期限；詢問只帶管理員轉述的說明，不附通報原文、佐證與檢舉人）。每個案件同時最多
-  // 一筆還沒結束的詢問；案件結案後、店家的個資已依保留期限清除後不能發（關店不擋）。建立讓案件的 etag 前進，案件進入「等賣家」（awaiting_seller），
-  // 不在「待決定」。不帶 etag；request_id 選填（AIP-155）：同一位管理員以同一個 request_id 重送，回傳原本那一筆，內容不同回 invalid_argument。
-  // 詢問建立後即出現在賣家中心，賣家在那裡回覆；推播與 email 由通知功能處理。
-  rpc CreateCaseInquiry(CreateCaseInquiryRequest) returns (CreateCaseInquiryResponse);
-
-  // ListCaseInquiries 列出案件的詢問，舊到新。案件不存在回 not_found。
-  rpc ListCaseInquiries(ListCaseInquiriesRequest) returns (ListCaseInquiriesResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;
-  }
-
-  // RecordCaseInquiryReply 記下系統外收到的賣家回覆（管道、收到的時間、內容與最多 5 份附件），記下之後這筆詢問就結束；要再問，另發一筆詢問。
-  // 收到的時間不早於詢問建立、不晚於現在；案件的「待決定」從這個時間重新起算。管道不能選 SELLER_CENTER（那是賣家自己在賣家中心的回覆），選了回 invalid_argument。附件是機敏檔（先以機敏上傳取得 staged token）。已經記過時回原本那一則
-  // （already_recorded）；詢問已撤回回 failed_precondition。不帶 etag。
-  rpc RecordCaseInquiryReply(RecordCaseInquiryReplyRequest) returns (RecordCaseInquiryReplyResponse);
-
-  // WithdrawCaseInquiry 撤回還沒回覆的詢問（賣家不必再回覆）。案件因決定或通報都移走而結案時，還沒結束的詢問由系統撤回（withdraw_cause 是 CASE_CLOSED）。
-  // 已經撤回時回 already_withdrawn；已回覆回 failed_precondition。不帶 etag。
-  rpc WithdrawCaseInquiry(WithdrawCaseInquiryRequest) returns (WithdrawCaseInquiryResponse);
-
-  // CreateCaseNote 在案件的內部註記時間軸新增一則，規則同 CreateMeasureNote：只新增、不帶 etag、不改案件的 etag，已結案的案件也可以寫；案件不存在回 not_found。
-  // note.severity_change 只由 ChangeCaseSeverity 寫入，這裡不採用。
-  rpc CreateCaseNote(CreateCaseNoteRequest) returns (CreateCaseNoteResponse);
-
-  // ListCaseNotes 列出案件的內部註記，舊到新（含改嚴重度時寫的那幾則）。案件不存在回 not_found。
-  rpc ListCaseNotes(ListCaseNotesRequest) returns (ListCaseNotesResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;
-  }
 }
 
 // ReportState 是通報此刻在後台的處理狀態，由伺服器推導（不儲存）。
@@ -383,7 +350,7 @@ message TriageReportRequest {
   string id = 1 [(google.api.field_behavior) = REQUIRED];
   // 平台判定類別：政策分類中平台判定與認定可用的值，OTHER 不行（OTHER 只給檢舉人選）；UNSPECIFIED 與 OTHER 回 invalid_argument。
   hawkr.common.v1alpha1.PolicyCategory assessed_category = 2 [(google.api.field_behavior) = REQUIRED];
-  // 去處：取自 Report.triage_targets 對應類別的那一筆（有 case_id 就 join，沒有就 open_new 並選嚴重度）。必填；嚴重度以案件為準，要改請用 ChangeCaseSeverity。
+  // 去處：取自 Report.triage_targets 對應類別的那一筆（有 case_id 就 join，沒有就 open_new 並選嚴重度）。必填；嚴重度以案件為準，以案件為準。
   CaseTarget target = 3 [(google.api.field_behavior) = REQUIRED];
   // 讀到的通報的 etag。
   string etag = 4 [(google.api.field_behavior) = REQUIRED];
@@ -464,101 +431,4 @@ message DecideCaseRequest {
 
 message DecideCaseResponse {
   Case case = 1;
-}
-
-message ChangeCaseSeverityRequest {
-  string id = 1 [(google.api.field_behavior) = REQUIRED];
-  // 必須和目前的不同。
-  hawkr.seller.v1alpha1.ViolationSeverity severity = 2 [(google.api.field_behavior) = REQUIRED];
-  // 原因，1 到 2000 字；寫成案件的一則內部註記。
-  string note = 3 [(google.api.field_behavior) = REQUIRED];
-  // 讀到的案件的 etag。
-  string etag = 4 [(google.api.field_behavior) = REQUIRED];
-}
-
-message ChangeCaseSeverityResponse {
-  Case case = 1;
-}
-
-message CreateCaseInquiryRequest {
-  string case_id = 1 [(google.api.field_behavior) = REQUIRED];
-  CaseInquiryKind kind = 2 [(google.api.field_behavior) = REQUIRED];
-  // 給賣家的說明，1 到 2000 字。要同時要紀錄又要說明，寫在同一則說明裡，種類選主要的那個。
-  string message = 3 [(google.api.field_behavior) = REQUIRED];
-  // 選填：期限。不設時是建立後 72 小時；設定時必須在建立後 24 小時到 14 天之間。
-  google.protobuf.Timestamp due_time = 4;
-  // 選填，UUIDv4（AIP-155）：同一位管理員以同一個 request_id 重送回原本那一筆；內容不同回 invalid_argument。範圍是（建立的管理員, request_id），同 CreateMeasure。
-  string request_id = 5 [(google.api.field_info).format = UUID4];
-}
-
-message CreateCaseInquiryResponse {
-  CaseInquiry inquiry = 1;
-  // 更新後的案件：awaiting_seller、etag 與 decision_options 都因詢問改變。
-  Case case = 2;
-}
-
-message ListCaseInquiriesRequest {
-  string case_id = 1 [(google.api.field_behavior) = REQUIRED];
-  // 每頁筆數：0 用預設值 50，上限 100。舊到新。
-  int32 page_size = 2;
-  string page_token = 3;
-}
-
-message ListCaseInquiriesResponse {
-  repeated CaseInquiry inquiries = 1;
-  string next_page_token = 2;
-}
-
-message RecordCaseInquiryReplyRequest {
-  string id = 1 [(google.api.field_behavior) = REQUIRED];
-  CaseInquiryReplyChannel channel = 2 [(google.api.field_behavior) = REQUIRED];
-  // 收到的時間：不早於詢問建立、不晚於現在。精確度是秒：與詢問建立同一秒的時間視為建立當下（伺服器記為建立時間），不會因為詢問建立時間有微秒而被擋。
-  google.protobuf.Timestamp receive_time = 3 [(google.api.field_behavior) = REQUIRED];
-  // 回覆內容，1 到 4000 字。
-  string body = 4 [(google.api.field_behavior) = REQUIRED];
-  // 附件的 staged token（機敏上傳），最多 5 份。
-  repeated string evidence_tokens = 5;
-}
-
-message RecordCaseInquiryReplyResponse {
-  CaseInquiry inquiry = 1;
-  Case case = 2;
-  // 這筆詢問之前已經記過回覆：inquiry.reply 是原本那一則，這次的輸入沒有寫入。
-  bool already_recorded = 3;
-}
-
-message WithdrawCaseInquiryRequest {
-  string id = 1 [(google.api.field_behavior) = REQUIRED];
-}
-
-message WithdrawCaseInquiryResponse {
-  CaseInquiry inquiry = 1;
-  Case case = 2;
-  // 這筆詢問之前已經撤回。
-  bool already_withdrawn = 3;
-}
-
-message CreateCaseNoteRequest {
-  // 案件的 id。
-  string case_id = 1 [(google.api.field_behavior) = REQUIRED];
-  // 只有 body 會被採用。
-  hawkr.admin.moderation.v1alpha1.GovernanceNote note = 2 [(google.api.field_behavior) = REQUIRED];
-}
-
-message CreateCaseNoteResponse {
-  hawkr.admin.moderation.v1alpha1.GovernanceNote note = 1;
-}
-
-message ListCaseNotesRequest {
-  // 案件的 id。
-  string case_id = 1 [(google.api.field_behavior) = REQUIRED];
-  // 每頁筆數：0 用預設值 20，上限 100。
-  int32 page_size = 2;
-  string page_token = 3;
-}
-
-message ListCaseNotesResponse {
-  // 舊到新。
-  repeated hawkr.admin.moderation.v1alpha1.GovernanceNote notes = 1;
-  string next_page_token = 2;
 }

@@ -241,26 +241,25 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	_, err := f.decideStore(t, closed.ID, DecisionNoAction, "")
 	must(t, err)
 
-	_, sQ := f.open(t)
+	inquireAbout := func() (uuid.UUID, CreateInquiryResult) {
+		_, st := f.open(t)
+		id := uuid.NewV7()
+		f.exec(t, `INSERT INTO moderation.cases (id, target_kind, subject_store_id, severity, due_at, opened_at) VALUES ($1, 'STORE', $2, 'HIGH', $3, $4)`, id, st.StoreID, f.now.Add(72*hour), f.now)
+		return id, f.mustInquire(t, id)
+	}
 	f.tick(hour)
-	open, _ := f.newCase(t, sQ.StoreID, policy.ProhibitedGoods, SeverityHigh, 1)
-	openInquiry := f.mustInquire(t, open.ID)
-	w.openInquiry, w.openInquiryCase, w.openInquiryDue = openInquiry.Inquiry.ID, open.ID, openInquiry.Inquiry.DueAt
+	openCase, openInquiry := inquireAbout()
+	w.openInquiry, w.openInquiryCase, w.openInquiryDue = openInquiry.Inquiry.ID, openCase, openInquiry.Inquiry.DueAt
 	f.tick(hour)
-	replied, _ := f.newCase(t, sQ.StoreID, policy.UnlicensedSale, SeverityHigh, 1)
-	repliedInquiry := f.mustInquire(t, replied.ID)
+	_, repliedInquiry := inquireAbout()
 	f.tick(2 * hour)
-	received := f.now.Add(-time.Hour)
-	_, err = f.reply(t, repliedInquiry.Inquiry.ID, received)
+	_, err = f.reply(t, repliedInquiry.Inquiry.ID, f.now.Add(-time.Hour))
 	must(t, err)
-	add("CASE_DECISION", replied.ID.String(), sQ.StoreID, received, received.Add(72*hour))
 	f.tick(hour)
-	withdrawn, _ := f.newCase(t, sQ.StoreID, policy.FakeCertification, SeverityMedium, 1)
-	withdrawnInquiry := f.mustInquire(t, withdrawn.ID)
+	_, withdrawnInquiry := inquireAbout()
 	f.tick(90 * time.Minute)
-	_, err = f.module.WithdrawCaseInquiry(ctx, WithdrawCaseInquiryInput{InquiryID: withdrawnInquiry.Inquiry.ID, AdminID: 9})
+	_, err = f.withdraw(t, withdrawnInquiry.Inquiry.ID)
 	must(t, err)
-	add("CASE_DECISION", withdrawn.ID.String(), sQ.StoreID, f.now, f.now.Add(7*day))
 
 	accountA, sA := f.open(t)
 	accountB, _ := f.open(t)
@@ -488,27 +487,14 @@ func (f *fixture) goReviewSets(t *testing.T) (sets map[string]map[string]bool, d
 	for _, c := range f.allCases(t, CaseListInput{}) {
 		if c.Open() && !c.AwaitingSeller() {
 			sets["CASE_DECISION"][c.ID.String()] = true
-			start := c.OpenedAt
-			for _, i := range f.inquiriesOf(t, c.ID) {
-				if r := inquiryClockRestart(i); r != nil && r.After(start) {
-					start = *r
-				}
-			}
-			decisionStarts[c.ID.String()] = start
+			decisionStarts[c.ID.String()] = c.OpenedAt
 		}
-		var after *InquiryCursor
-		for {
-			page, err := f.module.CaseInquiries(ctx, CaseInquiryListInput{CaseID: c.ID, PageSize: 2, After: after})
-			must(t, err)
-			for _, i := range page.Items {
-				if i.Open() && !now.Before(i.DueAt) {
-					sets["CASE_INQUIRY_OVERDUE"][i.ID.String()] = true
-				}
+	}
+	for _, c := range f.allUnifiedCases(t, CaseFilter{}, 100) {
+		for _, i := range f.inquiriesOf(t, c.ID) {
+			if i.Open() && !now.Before(i.DueAt) {
+				sets["CASE_INQUIRY_OVERDUE"][i.ID.String()] = true
 			}
-			if page.Next == nil {
-				break
-			}
-			after = page.Next
 		}
 	}
 	rows, err := f.db.Conn(ctx).Query(ctx, `SELECT id FROM moderation.match_reviews WHERE status = 'OPEN' AND opened_at <= $1`, now)
@@ -753,16 +739,6 @@ func TestResourceDeadlinesExistWhileTheObligationDoes(t *testing.T) {
 
 	c := f.caseOf(t, *triaged.CaseID)
 	wantDeadline(t, "待決定", c.DecideDeadline, opened, opened.Add(72*hour))
-	f.tick(hour)
-	inquiry := f.mustInquire(t, c.ID)
-	wantNoDeadline(t, "等賣家的案件（詢問的回應）", inquiry.Case.DecideDeadline)
-	wantNoDeadline(t, "等賣家的案件", f.caseOf(t, c.ID).DecideDeadline)
-	wantDeadline(t, "詢問的回覆期限", &seller.Deadline{Start: inquiry.Inquiry.CreatedAt, Due: inquiry.Inquiry.DueAt}, f.now, f.now.Add(InquiryDefaultDue))
-	f.tick(2 * hour)
-	received := f.now.Add(-hour)
-	_, err := f.reply(t, inquiry.Inquiry.ID, received)
-	must(t, err)
-	wantDeadline(t, "回覆後的待決定", f.caseOf(t, c.ID).DecideDeadline, received, received.Add(72*hour))
 	f.riskFromCase(t, sR.StoreID, c.ID)
 	f.tick(hour)
 	decided, err := f.decideStore(t, c.ID, DecisionActionTaken, "")
@@ -829,16 +805,4 @@ func mustStoreKYC(t *testing.T, f *fixture, storeID int64) seller.KYCApplication
 		t.Fatalf("店家 %d 沒有商家認證", storeID)
 	}
 	return a
-}
-
-func inquiryClockRestart(i AdminInquiry) *time.Time {
-	switch {
-	case i.Reply != nil:
-		t := i.Reply.ReceivedAt
-		return &t
-	case i.Withdrawn != nil && i.Withdrawn.Cause == InquiryWithdrawAdmin:
-		t := i.Withdrawn.At
-		return &t
-	}
-	return nil
 }

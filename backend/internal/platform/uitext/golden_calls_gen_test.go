@@ -69,6 +69,9 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 	case "admin.moderation.MeasureKind.label":
 		m, ok := t.AdminModerationMeasureKindLabel(goldenEnum(c.Value, "MEASURE_KIND_"))
 		return m.String(), ok
+	case "admin.moderation.ReportMark":
+		m, ok := t.AdminModerationReportMark(goldenEnum(c.Value, "REPORT_MARK_"))
+		return m.String(), ok
 	case "admin.ordering.RecipientRevealReason":
 		m, ok := t.AdminOrderingRecipientRevealReason(goldenEnum(c.Value, "RECIPIENT_REVEAL_REASON_"))
 		return m.String(), ok

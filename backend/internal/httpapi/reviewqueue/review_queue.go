@@ -31,7 +31,7 @@ const (
 var kindPermissions = map[rq.Kind]adminperm.Permission{
 	rq.ReportTriage:               adminperm.SellerReportsList,
 	rq.CaseDecision:               adminperm.SellerCasesList,
-	rq.CaseInquiryOverdue:         adminperm.SellerCaseInquiriesList,
+	rq.CaseInquiryOverdue:         adminperm.ModerationCaseInquiriesList,
 	rq.AuthorityOrder:             adminperm.SellerAuthorityOrdersList,
 	rq.AuthorityTargetNotice:      adminperm.SellerAuthorityOrdersList,
 	rq.MeasureAppeal:              adminperm.SellerMeasuresList,

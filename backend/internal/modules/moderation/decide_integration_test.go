@@ -242,8 +242,8 @@ func TestTakedownUsesTheSnapshotStoreAndRecordsTheMeasure(t *testing.T) {
 	if d.Case.ClosedAt == nil || len(d.Reports) != 3 || d.Case.ReportCount != 3 {
 		t.Fatalf("%+v", d)
 	}
-	if d.Case.StoreID == nil || *d.Case.StoreID != w.storeID {
-		t.Fatalf("案件的店家要是快照的店家 %d：%v", w.storeID, d.Case.StoreID)
+	if d.Case.SubjectStoreID != w.storeID {
+		t.Fatalf("案件的店家要是快照的店家 %d：%v", w.storeID, d.Case.SubjectStoreID)
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE id = $1 AND store_id = $2", decidedMeasure(d), w.storeID); decidedMeasure(d) == nil || n != 1 {
 		t.Fatalf("案件的 measure_id 要指向下架措施：%v", decidedMeasure(d))

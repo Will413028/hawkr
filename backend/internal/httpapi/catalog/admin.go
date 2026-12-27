@@ -145,6 +145,14 @@ func (h *Admin) GetEvidenceSnapshot(ctx context.Context, req *connect.Request[ad
 	if err != nil {
 		return nil, failure(ctx, err, noPaths)
 	}
+	out, err := EvidenceSnapshotPB(snapshot)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.GetEvidenceSnapshotResponse{Snapshot: out}), nil
+}
+
+func EvidenceSnapshotPB(snapshot catalog.EvidenceSnapshot) (*adminpb.EvidenceSnapshot, error) {
 	image := func(originalID, secureID string, alt string) *adminpb.EvidenceImage {
 		return &adminpb.EvidenceImage{OriginalAssetId: originalID, SecureAssetId: secureID, Alt: alt}
 	}
@@ -193,10 +201,10 @@ func (h *Admin) GetEvidenceSnapshot(ctx context.Context, req *connect.Request[ad
 	if err := amounts.Err(); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&adminpb.GetEvidenceSnapshotResponse{Snapshot: &adminpb.EvidenceSnapshot{
+	return &adminpb.EvidenceSnapshot{
 		SnapshotId: snapshot.ID.String(), ProductId: snapshot.ProductID.String(), StoreId: rpc.FormatID(snapshot.StoreID),
 		ContentVersion: snapshot.ContentVersion, CapturedAt: timestamppb.New(snapshot.CapturedAt),
 		Title: snapshot.Content.Title, CategoryId: snapshot.Content.CategoryID.String(), MinPrice: minPrice, MaxPrice: maxPrice,
 		Gallery: gallery, Description: description, Axes: axes, Skus: skus, Hashtags: hashtags,
-	}}), nil
+	}, nil
 }

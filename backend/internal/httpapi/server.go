@@ -356,7 +356,7 @@ func sellerFileRoutes(deps Deps) []fileRoute {
 	}, {
 		pattern:    httpseller.EvidenceReportRoute,
 		handler:    httpseller.NewAdminEvidence(deps.Moderation, moderation.EvidenceReport, deps.Logger),
-		permission: adminperm.SellerReportEvidenceGet,
+		permission: adminperm.ModerationReportEvidenceGet,
 	}, {
 		pattern:    httpseller.EvidenceRequestRoute,
 		handler:    httpseller.NewAdminEvidence(deps.Moderation, moderation.EvidenceRequest, deps.Logger),
@@ -364,7 +364,7 @@ func sellerFileRoutes(deps Deps) []fileRoute {
 	}, {
 		pattern:    httpseller.EvidenceInquiryRoute,
 		handler:    httpseller.NewAdminEvidence(deps.Moderation, moderation.EvidenceInquiry, deps.Logger),
-		permission: adminperm.SellerCaseInquiryEvidenceGet,
+		permission: adminperm.ModerationCaseInquiryEvidenceGet,
 	}}
 }
 
@@ -632,7 +632,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	add(sellerconnect.NewSellerAppServiceHandler(sellerApp, append(slices.Clone(opts), connect.WithInterceptors(sellerDelegated, acting))...))
 	moderationAdmin, err := httpmoderation.NewAdmin(httpmoderation.AdminDeps{
 		Module:        deps.Moderation,
-		Evidence:      httpmoderation.EvidenceOwners{Social: deps.Social, Buyer: deps.Buyer, Review: deps.Review, IM: deps.IM},
+		Evidence:      httpmoderation.EvidenceOwners{Social: deps.Social, Buyer: deps.Buyer, Review: deps.Review, IM: deps.IM, Catalog: deps.Catalog, Seller: deps.Seller},
 		ContentOwners: deps.Social,
 		Links:         contentSource,
 	})

@@ -158,7 +158,7 @@ func (s *Service) ReplyToInquiry(ctx context.Context, in sanction.ReplyToInquiry
 	var out sanction.SellerInquiry
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		locked, err := s.lockInquiry(ctx, q, in.InquiryID)
+		locked, c, err := s.lockInquiry(ctx, q, in.InquiryID)
 		if err != nil {
 			return err
 		}
@@ -181,7 +181,7 @@ func (s *Service) ReplyToInquiry(ctx context.Context, in sanction.ReplyToInquiry
 				return err
 			}
 		}
-		if err := q.BumpCase(ctx, store.BumpCaseParams{ID: inquiry.CaseID, Now: now}); err != nil {
+		if err := s.resume(ctx, q, c, now); err != nil {
 			return err
 		}
 		row, err := q.CaseInquiryByID(ctx, inquiry.ID)

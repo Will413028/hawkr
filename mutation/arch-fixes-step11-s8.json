@@ -13,8 +13,8 @@
       "id": "s8-own-store-reportable",
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/report/report.go",
-      "old": "\t\tif same {\n\t\t\treturn \"\", uuid.Nil(), apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportOwnStore",
-      "new": "\t\tif same && false {\n\t\t\treturn \"\", uuid.Nil(), apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportOwnStore",
+      "old": "\t\tif same {\n\t\t\treturn \"\", uuid.Nil(), subjectNames{}, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportOwnStore",
+      "new": "\t\tif same && false {\n\t\t\treturn \"\", uuid.Nil(), subjectNames{}, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportOwnStore",
       "test": "internal/modules/moderation ^TestOwnAndNeverPublicTargetsCannotBeReported$",
       "why": "可以檢舉自己的店"
     },

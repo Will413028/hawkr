@@ -158,7 +158,7 @@ var InternalDependencies = map[string]InternalGraph{
 	"moderation": {Packages: map[string][]string{
 		"buyermeasure": {"ledger", "model", "retain", "sanction", "store", "text", "view"},
 		"devseed":      {},
-		"governance":   {"retain", "sanction", "store", "text"},
+		"governance":   {"model", "retain", "sanction", "store", "text", "view"},
 		"handle":       {"buyermeasure", "ledger", "measure", "model", "retain", "sanction", "store", "text", "view"},
 		"ledger":       {"model", "store"},
 		"measure":      {"ledger", "model", "sanction", "store", "text"},

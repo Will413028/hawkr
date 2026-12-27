@@ -9,7 +9,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
+	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -155,13 +155,13 @@ func TestAdminInquiryShowsWhoReplied(t *testing.T) {
 	at := sellerInquiryFixture().CreatedAt
 	seller := moderation.AdminInquiry{CaseInquiry: sellerInquiryFixture().CaseInquiry}
 	seller.Reply = &moderation.InquiryReply{Body: "好", Channel: moderation.InquiryChannelSellerCenter, ReceivedAt: at, RecordedAt: at, RepliedByAccountID: 9}
-	got := toCaseInquiry(seller).GetReply()
-	if got.GetChannel() != adminpb.CaseInquiryReplyChannel_CASE_INQUIRY_REPLY_CHANNEL_SELLER_CENTER || got.GetRepliedByAccountId() != "9" || got.GetRecordedByAdminId() != "" {
+	got := ToCaseInquiry(seller).GetReply()
+	if got.GetChannel() != modpb.CaseInquiryReplyChannel_CASE_INQUIRY_REPLY_CHANNEL_SELLER_CENTER || got.GetRepliedByAccountId() != "9" || got.GetRecordedByAdminId() != "" {
 		t.Fatalf("reply=%v", got)
 	}
 	admin := moderation.AdminInquiry{CaseInquiry: sellerInquiryFixture().CaseInquiry}
 	admin.Reply = &moderation.InquiryReply{Body: "好", Channel: moderation.InquiryChannelPhone, ReceivedAt: at, RecordedAt: at, RecordedByAdminID: 8}
-	got = toCaseInquiry(admin).GetReply()
+	got = ToCaseInquiry(admin).GetReply()
 	if got.GetRecordedByAdminId() != "8" || got.GetRepliedByAccountId() != "" {
 		t.Fatalf("reply=%v", got)
 	}

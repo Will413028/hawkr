@@ -73,6 +73,11 @@
           "MEASURE_KIND_TERMINATION": "終止合作",
           "MEASURE_KIND_WARNING": "警告"
         }
+      },
+      "ReportMark": {
+        "REPORT_MARK_ABUSIVE": "濫用檢舉",
+        "REPORT_MARK_DUPLICATE": "重複檢舉",
+        "REPORT_MARK_INSUFFICIENT": "內容不足"
       }
     },
     "ordering": {
@@ -382,6 +387,9 @@
       "outcome_unset": "審核中"
     },
     "ReportOutcome": {
+      "REPORT_OUTCOME_ABUSIVE": "已結案（濫用檢舉）",
+      "REPORT_OUTCOME_DUPLICATE": "已結案（重複檢舉）",
+      "REPORT_OUTCOME_INSUFFICIENT": "需要補充內容",
       "REPORT_OUTCOME_NO_VIOLATION": "已處理（不違規）",
       "REPORT_OUTCOME_VIOLATION": "已處理（違規）"
     },

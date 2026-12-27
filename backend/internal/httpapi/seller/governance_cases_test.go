@@ -10,7 +10,6 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
-	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
@@ -142,18 +141,11 @@ func TestStateChangingReportAndCaseCommandsRequireAnEtag(t *testing.T) {
 			_, err := h.DecideCase(ctx, connect.NewRequest(&adminpb.DecideCaseRequest{Id: caseID, Decision: adminpb.CaseDecision_CASE_DECISION_NO_ACTION}))
 			return err
 		},
-		"severity": func() error {
-			_, err := h.ChangeCaseSeverity(ctx, connect.NewRequest(&adminpb.ChangeCaseSeverityRequest{Id: caseID, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW, Note: "原因"}))
-			return err
-		},
 	} {
 		wantInvalidArgument(t, call())
 		if m.calls != 0 {
 			t.Fatalf("%s：沒有 etag 的指令不能呼叫模組", name)
 		}
-	}
-	if _, err := h.CreateCaseNote(ctx, connect.NewRequest(&adminpb.CreateCaseNoteRequest{CaseId: caseID, Note: &modpb.GovernanceNote{Body: "x"}})); err != nil {
-		t.Fatal(err)
 	}
 }
 
@@ -211,44 +203,6 @@ func TestListCasesBindsThePageTokenAndGetCaseCarriesMoves(t *testing.T) {
 	if len(pc.GetMoves()) != 1 || pc.GetMoves()[0].GetMovedByAdminId() != "5" || pc.GetUnseenSupplementReportCount() != 1 {
 		t.Fatalf("case=%v", pc)
 	}
-}
-
-func TestCaseNotesUseTheCallingAdminAndCarryTheSeverityChange(t *testing.T) {
-	caseID := uuid.NewV7()
-	cursor := &moderation.NoteCursor{CreatedAt: governanceNow, ID: uuid.NewV7()}
-	m := &governanceModule{notePage: moderation.NotePage{Items: []moderation.GovernanceNote{
-		{ID: uuid.NewV7(), AdminID: 7, Body: "改嚴重度", CreatedAt: governanceNow, SeverityChange: &moderation.SeverityChange{From: moderation.SeverityMedium, To: moderation.SeverityHigh}},
-		{ID: uuid.NewV7(), AdminID: 8, Body: "一般註記", CreatedAt: governanceNow},
-	}, Next: cursor}}
-	h := NewTestGovernance(t, m)
-	created, err := h.CreateCaseNote(adminCtx(42), connect.NewRequest(&adminpb.CreateCaseNoteRequest{
-		CaseId: caseID.String(), Note: &modpb.GovernanceNote{
-			Body: "補充", CreatedByAdminId: "1", SeverityChange: &modpb.SeverityChange{FromSeverity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW, ToSeverity: pb.ViolationSeverity_VIOLATION_SEVERITY_HIGH},
-		},
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if m.caseNote.CaseID != caseID || m.caseNote.AdminID != 42 || m.caseNote.Body != "補充" || created.Msg.GetNote().GetCreatedByAdminId() != "42" || created.Msg.GetNote().GetSeverityChange() != nil {
-		t.Fatalf("note=%+v got=%v（severity_change 只由 ChangeCaseSeverity 寫，這裡不採用）", m.caseNote, created.Msg)
-	}
-	req := &adminpb.ListCaseNotesRequest{CaseId: caseID.String(), PageSize: 2}
-	got, err := h.ListCaseNotes(adminCtx(1), connect.NewRequest(req))
-	if err != nil {
-		t.Fatal(err)
-	}
-	notes := got.Msg.GetNotes()
-	if len(notes) != 2 || notes[0].GetSeverityChange().GetFromSeverity() != pb.ViolationSeverity_VIOLATION_SEVERITY_MEDIUM ||
-		notes[0].GetSeverityChange().GetToSeverity() != pb.ViolationSeverity_VIOLATION_SEVERITY_HIGH || notes[1].GetSeverityChange() != nil || m.caseNotes.CaseID != caseID {
-		t.Fatalf("notes=%v in=%+v", notes, m.caseNotes)
-	}
-	req.PageToken = got.Msg.GetNextPageToken()
-	if _, err := h.ListCaseNotes(adminCtx(1), connect.NewRequest(req)); err != nil || m.caseNotes.After == nil || *m.caseNotes.After != *cursor {
-		t.Fatalf("after=%+v err=%v", m.caseNotes.After, err)
-	}
-	req.CaseId = uuid.NewV7().String()
-	_, err = h.ListCaseNotes(adminCtx(1), connect.NewRequest(req))
-	wantInvalidArgument(t, err)
 }
 
 func TestReportCarriesTheDerivedFactsTheClientUsedToCompute(t *testing.T) {

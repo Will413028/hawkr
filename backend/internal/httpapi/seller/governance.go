@@ -31,13 +31,6 @@ type GovernanceModule interface {
 	AdminCases(context.Context, moderation.CaseListInput) (moderation.AdminCasePage, error)
 	StoreCase(ctx context.Context, caseID uuid.UUID) (moderation.AdminCase, error)
 	DecideStoreCase(context.Context, moderation.DecideCaseInput) (moderation.AdminCase, error)
-	ChangeCaseSeverity(context.Context, moderation.ChangeCaseSeverityInput) (moderation.AdminCase, error)
-	CreateCaseInquiry(context.Context, moderation.CreateCaseInquiryInput) (moderation.CreateCaseInquiryResult, error)
-	CaseInquiries(context.Context, moderation.CaseInquiryListInput) (moderation.AdminInquiryPage, error)
-	RecordCaseInquiryReply(context.Context, moderation.RecordCaseInquiryReplyInput) (moderation.RecordCaseInquiryReplyResult, error)
-	WithdrawCaseInquiry(context.Context, moderation.WithdrawCaseInquiryInput) (moderation.WithdrawCaseInquiryResult, error)
-	CreateCaseNote(context.Context, moderation.CreateCaseNoteInput) (moderation.GovernanceNote, error)
-	CaseNotes(context.Context, moderation.CaseNoteListInput) (moderation.NotePage, error)
 }
 
 type Governance struct {
@@ -58,14 +51,12 @@ func NewGovernance(d GovernanceDeps) (*Governance, error) {
 }
 
 var (
-	listReportsPaths    = rpc.FieldPaths{}
-	triagePaths         = rpc.FieldPaths{"AssessedCategory": "assessed_category", "Target": "target", "ExpectedVersion": "etag"}
-	markSeenPaths       = rpc.FieldPaths{"ExpectedVersion": "etag"}
-	resolvePaths        = rpc.FieldPaths{"ExpectedVersion": "etag"}
-	listCasesPaths      = rpc.FieldPaths{}
-	decideCasePaths     = rpc.FieldPaths{"ExpectedVersion": "etag"}
-	changeSeverityPaths = rpc.FieldPaths{"ExpectedVersion": "etag"}
-	createNotePaths     = rpc.FieldPaths{"Body": "note.body"}
+	listReportsPaths = rpc.FieldPaths{}
+	triagePaths      = rpc.FieldPaths{"AssessedCategory": "assessed_category", "Target": "target", "ExpectedVersion": "etag"}
+	markSeenPaths    = rpc.FieldPaths{"ExpectedVersion": "etag"}
+	resolvePaths     = rpc.FieldPaths{"ExpectedVersion": "etag"}
+	listCasesPaths   = rpc.FieldPaths{}
+	decideCasePaths  = rpc.FieldPaths{"ExpectedVersion": "etag"}
 )
 
 func reportEvidenceURI(reportID uuid.UUID, position int) string {
@@ -439,68 +430,4 @@ func (h *Governance) DecideCase(ctx context.Context, req *connect.Request[adminp
 		return nil, rpc.WithFieldPaths(err, decideCasePaths)
 	}
 	return connect.NewResponse(&adminpb.DecideCaseResponse{Case: toCase(c)}), nil
-}
-
-func (h *Governance) ChangeCaseSeverity(ctx context.Context, req *connect.Request[adminpb.ChangeCaseSeverityRequest]) (*connect.Response[adminpb.ChangeCaseSeverityResponse], error) {
-	adminID, err := rpc.RequireAdmin(ctx)
-	if err != nil {
-		return nil, err
-	}
-	msg := req.Msg
-	id, err := rpc.ParseUUID("id", msg.GetId())
-	if err != nil {
-		return nil, err
-	}
-	version, err := rpc.RequiredVersionField(msg.GetEtag(), "etag")
-	if err != nil {
-		return nil, err
-	}
-	c, err := h.m.ChangeCaseSeverity(ctx, moderation.ChangeCaseSeverityInput{
-		CaseID: id, AdminID: adminID, Severity: rpc.EnumFromProto[moderation.Severity](msg.GetSeverity()), Note: msg.GetNote(), ExpectedVersion: version,
-	})
-	if err != nil {
-		return nil, rpc.WithFieldPaths(err, changeSeverityPaths)
-	}
-	return connect.NewResponse(&adminpb.ChangeCaseSeverityResponse{Case: toCase(c)}), nil
-}
-
-func (h *Governance) CreateCaseNote(ctx context.Context, req *connect.Request[adminpb.CreateCaseNoteRequest]) (*connect.Response[adminpb.CreateCaseNoteResponse], error) {
-	adminID, err := rpc.RequireAdmin(ctx)
-	if err != nil {
-		return nil, err
-	}
-	id, err := rpc.ParseUUID("case_id", req.Msg.GetCaseId())
-	if err != nil {
-		return nil, err
-	}
-	note, err := h.m.CreateCaseNote(ctx, moderation.CreateCaseNoteInput{CaseID: id, AdminID: adminID, Body: req.Msg.GetNote().GetBody()})
-	if err != nil {
-		return nil, rpc.WithFieldPaths(err, createNotePaths)
-	}
-	return connect.NewResponse(&adminpb.CreateCaseNoteResponse{Note: ToNote(note)}), nil
-}
-
-func (h *Governance) ListCaseNotes(ctx context.Context, req *connect.Request[adminpb.ListCaseNotesRequest]) (*connect.Response[adminpb.ListCaseNotesResponse], error) {
-	msg := req.Msg
-	id, err := rpc.ParseUUID("case_id", msg.GetCaseId())
-	if err != nil {
-		return nil, err
-	}
-	scope := rpc.FilterScope(sellerv1alpha1connect.SellerGovernanceAdminServiceListCaseNotesProcedure, msg.GetCaseId())
-	after, err := rpc.ValidCursor[moderation.NoteCursor](scope, msg.GetPageToken())
-	if err != nil {
-		return nil, err
-	}
-	page, err := h.m.CaseNotes(ctx, moderation.CaseNoteListInput{CaseID: id, PageSize: msg.GetPageSize(), After: after})
-	if err != nil {
-		return nil, err
-	}
-	out := &adminpb.ListCaseNotesResponse{Notes: make([]*modpb.GovernanceNote, len(page.Items))}
-	for i, n := range page.Items {
-		out.Notes[i] = ToNote(n)
-	}
-	if page.Next != nil {
-		out.NextPageToken = rpc.TokenFor(scope, page.Next)
-	}
-	return connect.NewResponse(out), nil
 }

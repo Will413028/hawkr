@@ -73,6 +73,11 @@
           "MEASURE_KIND_TERMINATION": "終止合作",
           "MEASURE_KIND_WARNING": "警告"
         }
+      },
+      "ReportMark": {
+        "REPORT_MARK_ABUSIVE": "Abusive",
+        "REPORT_MARK_DUPLICATE": "Duplicate",
+        "REPORT_MARK_INSUFFICIENT": "Insufficient"
       }
     },
     "ordering": {
@@ -382,6 +387,9 @@
       "outcome_unset": "Under review"
     },
     "ReportOutcome": {
+      "REPORT_OUTCOME_ABUSIVE": "Closed as an abusive report",
+      "REPORT_OUTCOME_DUPLICATE": "Closed as a duplicate report",
+      "REPORT_OUTCOME_INSUFFICIENT": "More information needed",
       "REPORT_OUTCOME_NO_VIOLATION": "Resolved (no violation)",
       "REPORT_OUTCOME_VIOLATION": "Resolved (violation)"
     },

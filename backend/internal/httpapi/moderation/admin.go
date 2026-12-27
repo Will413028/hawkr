@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"uuid"
@@ -12,6 +15,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	httpcatalog "github.com/Will413028/hawkr/backend/internal/httpapi/catalog"
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
@@ -19,9 +23,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -32,6 +38,25 @@ type Cases interface {
 	Case(ctx context.Context, id uuid.UUID) (moderation.CaseDetail, error)
 	DecideCase(ctx context.Context, in moderation.DecideInput) (moderation.CaseDetail, error)
 	RevokeHide(ctx context.Context, in moderation.RevokeHideInput) (moderation.CaseDetail, error)
+}
+
+type CaseWork interface {
+	MarkReport(ctx context.Context, in moderation.MarkReportInput) (moderation.CaseDetail, error)
+	ChangeCaseSeverity(ctx context.Context, in moderation.ChangeSeverityInput) (moderation.Case, error)
+	CreateCaseNote(ctx context.Context, in moderation.CreateCaseNoteInput) (moderation.GovernanceNote, error)
+	CaseNotes(ctx context.Context, in moderation.CaseNoteListInput) (moderation.NotePage, error)
+	CreateCaseInquiry(ctx context.Context, in moderation.CreateCaseInquiryInput) (moderation.CreateInquiryResult, error)
+	CaseInquiries(ctx context.Context, in moderation.CaseInquiryListInput) (moderation.AdminInquiryPage, error)
+	RecordCaseInquiryReply(ctx context.Context, in moderation.RecordCaseInquiryReplyInput) (moderation.RecordInquiryReplyResult, error)
+	WithdrawCaseInquiry(ctx context.Context, in moderation.WithdrawCaseInquiryInput) (moderation.WithdrawInquiryResult, error)
+}
+
+type CatalogEvidence interface {
+	GetEvidenceSnapshot(context.Context, uuid.UUID) (catalog.EvidenceSnapshot, error)
+}
+
+type SellerEvidence interface {
+	EvidenceSnapshotsByIDs(context.Context, []uuid.UUID) ([]seller.EvidenceSnapshot, error)
 }
 
 type SocialEvidence interface {
@@ -51,14 +76,17 @@ type IMEvidence interface {
 }
 
 type EvidenceOwners struct {
-	Social SocialEvidence
-	Buyer  BuyerEvidence
-	Review ReviewEvidence
-	IM     IMEvidence
+	Social  SocialEvidence
+	Buyer   BuyerEvidence
+	Review  ReviewEvidence
+	IM      IMEvidence
+	Catalog CatalogEvidence
+	Seller  SellerEvidence
 }
 
 type Admin struct {
 	cases     Cases
+	work      CaseWork
 	owners    EvidenceOwners
 	sanctions Sanctions
 	contents  ContentOwners
@@ -84,11 +112,11 @@ func NewAdmin(d AdminDeps) (*Admin, error) {
 	if d.Links == nil {
 		return nil, errors.New("moderation admin：需要 Links")
 	}
-	return &Admin{cases: d.Module, owners: d.Evidence, sanctions: d.Module, contents: d.ContentOwners, links: d.Links}, nil
+	return &Admin{cases: d.Module, work: d.Module, owners: d.Evidence, sanctions: d.Module, contents: d.ContentOwners, links: d.Links}, nil
 }
 
 var (
-	listPaths       = rpc.FieldPaths{"State": "state", "TargetKind": "target_kind"}
+	listPaths       = rpc.FieldPaths{"State": "state", "TargetKinds": "target_kinds", "Order": "order"}
 	revokeHidePaths = rpc.FieldPaths{"ViolationID": "violation_id", "Reason": "reason"}
 	decidePaths     = rpc.FieldPaths{"CaseID": "id", "Version": "etag", "Decision": "decision", "Note": "note", "Action": "measure"}
 	decideHidePaths = decideActionPaths("hide", "hide", "hide.reason", nil)
@@ -96,7 +124,7 @@ var (
 	decideWarningPaths     = decideBuyerPaths("warning")
 	decideRestrictionPaths = decideBuyerPaths("restriction")
 	decideSuspensionPaths  = decideBuyerPaths("suspension")
-	decideTakedownPaths    = decideActionPaths("measure", "measure.content_takedown", "measure.reason", nil)
+	decideTakedownPaths    = decideActionPaths("measure", "measure.content_takedown", "measure.reason", rpc.FieldPaths{"Submission": "measure.content_takedown.submission"})
 )
 
 func decideActionPaths(action, fields, reason string, extra rpc.FieldPaths) rpc.FieldPaths {
@@ -116,11 +144,10 @@ func decideBuyerPaths(kind string) rpc.FieldPaths {
 }
 
 func (h *Admin) ListCases(ctx context.Context, req *connect.Request[adminpb.ListCasesRequest]) (*connect.Response[adminpb.ListCasesResponse], error) {
-	filter := moderation.CaseFilter{
-		State:      rpc.EnumFromProto[moderation.CaseState](req.Msg.GetState()),
-		TargetKind: rpc.EnumFromProto[moderation.TargetKind](req.Msg.GetTargetKind()),
+	filter, scope, err := caseFilter(req.Msg)
+	if err != nil {
+		return nil, err
 	}
-	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListCasesProcedure, string(filter.State), string(filter.TargetKind))
 	after, err := rpc.ValidCursor[moderation.CaseCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -128,13 +155,6 @@ func (h *Admin) ListCases(ctx context.Context, req *connect.Request[adminpb.List
 	page, err := h.cases.Cases(ctx, filter, after, req.Msg.GetPageSize())
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, listPaths)
-	}
-	casePtrs := make([]*moderation.Case, len(page.Cases))
-	for i := range page.Cases {
-		casePtrs[i] = &page.Cases[i]
-	}
-	if err := h.annotateStoreIDs(ctx, casePtrs); err != nil {
-		return nil, err
 	}
 	out := &adminpb.ListCasesResponse{Cases: make([]*adminpb.Case, len(page.Cases))}
 	for i, c := range page.Cases {
@@ -146,6 +166,35 @@ func (h *Admin) ListCases(ctx context.Context, req *connect.Request[adminpb.List
 	return connect.NewResponse(out), nil
 }
 
+func caseFilter(msg *adminpb.ListCasesRequest) (moderation.CaseFilter, string, error) {
+	f := moderation.CaseFilter{
+		State:          rpc.EnumFromProto[moderation.CaseState](msg.GetState()),
+		AwaitingSeller: msg.GetAwaitingSeller(),
+		Order:          rpc.EnumFromProto[moderation.CaseOrder](msg.GetOrder()),
+	}
+	kinds := make([]string, len(msg.GetTargetKinds()))
+	for i, k := range msg.GetTargetKinds() {
+		kind := rpc.EnumFromProto[moderation.TargetKind](k)
+		f.TargetKinds = append(f.TargetKinds, kind)
+		kinds[i] = string(kind)
+	}
+	slices.Sort(kinds)
+	var err error
+	if raw := msg.GetStoreId(); raw != "" {
+		if f.StoreID, err = rpc.ParseID("store_id", raw); err != nil {
+			return f, "", err
+		}
+	}
+	if raw := msg.GetBuyerId(); raw != "" {
+		if f.BuyerID, err = rpc.ParseID("buyer_id", raw); err != nil {
+			return f, "", err
+		}
+	}
+	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListCasesProcedure,
+		string(f.State), strings.Join(slices.Compact(kinds), ","), msg.GetStoreId(), msg.GetBuyerId(), strconv.FormatBool(f.AwaitingSeller), msg.GetOrder().String())
+	return f, scope, nil
+}
+
 func (h *Admin) GetCase(ctx context.Context, req *connect.Request[adminpb.GetCaseRequest]) (*connect.Response[adminpb.GetCaseResponse], error) {
 	id, err := rpc.ParseUUID("id", req.Msg.GetId())
 	if err != nil {
@@ -155,23 +204,12 @@ func (h *Admin) GetCase(ctx context.Context, req *connect.Request[adminpb.GetCas
 	if err != nil {
 		return nil, err
 	}
-	d.Case.StoreID = nil
-	caseValue := casePB(d.Case)
-	var snapshot *adminpb.ReportedContentSnapshot
-	if d.Case.EvidenceSnapshotID != uuid.Nil() {
-		var storeID int64
-		snapshot, storeID, err = h.reportedSnapshot(ctx, d.Case.EvidenceOwnerKind, d.Case.EvidenceSnapshotID)
-		if err != nil {
-			return nil, err
-		}
-		if storeID > 0 {
-			d.Case.StoreID = &storeID
-			value := rpc.FormatID(storeID)
-			caseValue.StoreId = &value
-		}
+	snapshots, err := h.snapshots(ctx, d.Reports)
+	if err != nil {
+		return nil, err
 	}
 	return connect.NewResponse(&adminpb.GetCaseResponse{
-		Case: caseValue, Reports: reportsPB(d.Reports), Snapshot: snapshot,
+		Case: casePB(d.Case), Reports: reportsPB(d.Case, d.Reports), Snapshots: snapshots,
 		Findings: findingsPB(d.Findings), Measures: caseMeasuresPB(d.Measures),
 	}), nil
 }
@@ -191,11 +229,7 @@ func (h *Admin) RevokeHide(ctx context.Context, req *connect.Request[adminpb.Rev
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, revokeHidePaths)
 	}
-	d.Case.StoreID = nil
-	if err := h.annotateStoreIDs(ctx, []*moderation.Case{&d.Case}); err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&adminpb.RevokeHideResponse{Case: casePB(d.Case), Reports: reportsPB(d.Reports)}), nil
+	return connect.NewResponse(&adminpb.RevokeHideResponse{Case: casePB(d.Case), Reports: reportsPB(d.Case, d.Reports)}), nil
 }
 
 func (h *Admin) DecideCase(ctx context.Context, req *connect.Request[adminpb.DecideCaseRequest]) (*connect.Response[adminpb.DecideCaseResponse], error) {
@@ -217,15 +251,18 @@ func (h *Admin) DecideCase(ctx context.Context, req *connect.Request[adminpb.Dec
 		Decision: rpc.EnumFromProto[moderation.Decision](msg.GetDecision()), Note: msg.GetNote(),
 	}
 	paths := decideAction(msg, &in)
+	if ref := msg.GetMeasure().GetContentTakedown().GetSubmission(); ref != nil {
+		reportID, err := rpc.ParseUUID("measure.content_takedown.submission.report_id", ref.GetReportId())
+		if err != nil {
+			return nil, err
+		}
+		in.Submission = &moderation.SubmissionRef{ReportID: reportID, Seq: ref.GetSeq()}
+	}
 	d, err := h.cases.DecideCase(ctx, in)
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, paths)
 	}
-	d.Case.StoreID = nil
-	if err := h.annotateStoreIDs(ctx, []*moderation.Case{&d.Case}); err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&adminpb.DecideCaseResponse{Case: casePB(d.Case), Reports: reportsPB(d.Reports)}), nil
+	return connect.NewResponse(&adminpb.DecideCaseResponse{Case: casePB(d.Case), Reports: reportsPB(d.Case, d.Reports)}), nil
 }
 
 const unsetAction = moderation.Action("UNSPECIFIED")
@@ -271,55 +308,6 @@ func buyerPeriod(p *adminpb.BuyerPeriod) (*time.Time, bool) {
 	return httpseller.OptionalTime(p.GetEndTime()), p.GetUntilLifted()
 }
 
-func (h *Admin) annotateStoreIDs(ctx context.Context, cases []*moderation.Case) error {
-	ids := map[string][]uuid.UUID{"SOCIAL": {}, "IM": {}, "REVIEW": {}}
-	for _, c := range cases {
-		if c.EvidenceSnapshotID != uuid.Nil() {
-			ids[c.EvidenceOwnerKind] = append(ids[c.EvidenceOwnerKind], c.EvidenceSnapshotID)
-		}
-	}
-	stores := map[uuid.UUID]int64{}
-	if len(ids["SOCIAL"]) > 0 {
-		rows, err := h.owners.Social.EvidenceSnapshotsByIDs(ctx, ids["SOCIAL"])
-		if err != nil {
-			return err
-		}
-		for _, row := range rows {
-			if row.AuthorKind == "STORE" {
-				stores[row.ID] = row.AuthorID
-			}
-		}
-	}
-	if len(ids["IM"]) > 0 {
-		rows, err := h.owners.IM.EvidenceSnapshotsByIDs(ctx, ids["IM"])
-		if err != nil {
-			return err
-		}
-		for _, row := range rows {
-			if row.AuthorKind == "STORE" {
-				stores[row.ID] = row.AuthorID
-			}
-		}
-	}
-	if len(ids["REVIEW"]) > 0 {
-		rows, err := h.owners.Review.EvidenceSnapshotsByIDs(ctx, ids["REVIEW"])
-		if err != nil {
-			return err
-		}
-		for _, row := range rows {
-			if row.AuthorKind == "STORE" {
-				stores[row.ID] = row.AuthorID
-			}
-		}
-	}
-	for _, c := range cases {
-		if storeID := stores[c.EvidenceSnapshotID]; storeID > 0 {
-			c.StoreID = &storeID
-		}
-	}
-	return nil
-}
-
 func casePB(c moderation.Case) *adminpb.Case {
 	out := &adminpb.Case{
 		Id:          c.ID.String(),
@@ -329,9 +317,26 @@ func casePB(c moderation.Case) *adminpb.Case {
 		Etag:        rpc.Etag(c.Version),
 		ReportCount: c.ReportCount,
 	}
-	if c.StoreID != nil {
-		id := rpc.FormatID(*c.StoreID)
+	if c.SubjectStoreID > 0 {
+		id := rpc.FormatID(c.SubjectStoreID)
 		out.StoreId = &id
+	}
+	if c.SubjectBuyerID > 0 {
+		id := rpc.FormatID(c.SubjectBuyerID)
+		out.BuyerId = &id
+	}
+	out.Severity = rpc.EnumToProto[sellerpb.ViolationSeverity](c.Severity)
+	out.DueTime = timestamppb.New(c.DueAt)
+	if c.SeveritySetAt != nil {
+		out.SeveritySetTime = timestamppb.New(*c.SeveritySetAt)
+	}
+	if c.PausedAt != nil {
+		out.PausedTime = timestamppb.New(*c.PausedAt)
+	}
+	out.AwaitingSeller = c.AwaitingSeller
+	out.CanDecide, out.CanChangeSeverity, out.CanCreateInquiry = c.Open(), c.Open(), c.CanCreateInquiry()
+	if warning := moderation.InquiryWarning(c); warning != "" {
+		out.InquiryWarning = &warning
 	}
 	if c.Decision != nil {
 		out.Decision = rpc.EnumToProto[adminpb.CaseDecision](*c.Decision)
@@ -391,16 +396,23 @@ func caseMeasuresPB(measures []moderation.CaseMeasure) []*adminpb.CaseMeasure {
 	return out
 }
 
-func reportsPB(reports []moderation.Report) []*adminpb.CaseReport {
+func reportsPB(c moderation.Case, reports []moderation.Report) []*adminpb.CaseReport {
 	out := make([]*adminpb.CaseReport, len(reports))
 	for i, r := range reports {
 		out[i] = &adminpb.CaseReport{
 			Id:          r.ID.String(),
-			Category:    rpc.EnumToProto[commonpb.PolicyCategory](r.Category),
-			Description: r.Description,
 			Outcome:     outcomePB(r.Outcome),
 			CreateTime:  timestamppb.New(r.CreatedAt),
-			Supplements: supplementsPB(r.Submissions),
+			Submissions: caseSubmissionsPB(r),
+			CanMark:     c.Open(),
+		}
+		if r.Mark != "" {
+			mark := rpc.EnumToProto[adminpb.ReportMark](r.Mark)
+			out[i].Mark = &mark
+			out[i].MarkedByAdminId = rpc.FormatID(r.MarkedByAdmin)
+		}
+		if r.MarkedAt != nil {
+			out[i].MarkTime = timestamppb.New(*r.MarkedAt)
 		}
 		if r.ReporterStoreID > 0 {
 			out[i].Reporter = &adminpb.CaseReport_ReporterStoreId{ReporterStoreId: rpc.FormatID(r.ReporterStoreID)}
@@ -411,68 +423,106 @@ func reportsPB(reports []moderation.Report) []*adminpb.CaseReport {
 	return out
 }
 
-func supplementsPB(submissions []moderation.Submission) []*adminpb.CaseReportSubmission {
-	var out []*adminpb.CaseReportSubmission
-	for _, s := range submissions {
-		if s.Seq == 0 {
-			continue
+func reportAttachmentURI(reportID uuid.UUID, seq, position int32) string {
+	return fmt.Sprintf("/api/files/admin/moderation/reports/%s/submissions/%d/evidence/%d", reportID, seq, position)
+}
+
+func caseSubmissionsPB(r moderation.Report) []*adminpb.CaseReportSubmission {
+	out := make([]*adminpb.CaseReportSubmission, len(r.Submissions))
+	for i, s := range r.Submissions {
+		out[i] = &adminpb.CaseReportSubmission{
+			Seq: s.Seq, Category: rpc.EnumToProto[commonpb.PolicyCategory](s.Category), Description: s.Description, OrderNo: s.OrderNo,
+			CreateTime: timestamppb.New(s.CreatedAt),
 		}
-		out = append(out, &adminpb.CaseReportSubmission{
-			Category: rpc.EnumToProto[commonpb.PolicyCategory](s.Category), Description: s.Description, CreateTime: timestamppb.New(s.CreatedAt),
-		})
+		if s.EvidenceSnapshotID != uuid.Nil() {
+			id := s.EvidenceSnapshotID.String()
+			out[i].SnapshotId = &id
+		}
+		for _, f := range s.Files {
+			if f.Cleared {
+				out[i].ClearedEvidenceCount++
+				continue
+			}
+			out[i].Evidence = append(out[i].Evidence, &adminpb.Evidence{Position: f.Position, ViewUri: reportAttachmentURI(r.ID, s.Seq, f.Position)})
+		}
 	}
 	return out
 }
 
-func (h *Admin) reportedSnapshot(ctx context.Context, ownerKind string, id uuid.UUID) (*adminpb.ReportedContentSnapshot, int64, error) {
+func (h *Admin) snapshots(ctx context.Context, reports []moderation.Report) ([]*adminpb.ReportedContentSnapshot, error) {
+	var frozen []moderation.Submission
+	for _, r := range reports {
+		for _, s := range r.Submissions {
+			if s.EvidenceSnapshotID != uuid.Nil() {
+				frozen = append(frozen, s)
+			}
+		}
+	}
+	slices.SortStableFunc(frozen, func(a, b moderation.Submission) int { return b.CreatedAt.Compare(a.CreatedAt) })
+	seen := map[uuid.UUID]bool{}
+	var out []*adminpb.ReportedContentSnapshot
+	for _, s := range frozen {
+		if seen[s.EvidenceSnapshotID] {
+			continue
+		}
+		seen[s.EvidenceSnapshotID] = true
+		snapshot, err := h.reportedSnapshot(ctx, s.EvidenceOwnerKind, s.EvidenceSnapshotID)
+		if err != nil {
+			return nil, err
+		}
+		if snapshot != nil {
+			snapshot.Id = s.EvidenceSnapshotID.String()
+			out = append(out, snapshot)
+		}
+	}
+	return out, nil
+}
+
+func (h *Admin) reportedSnapshot(ctx context.Context, ownerKind string, id uuid.UUID) (*adminpb.ReportedContentSnapshot, error) {
 	switch ownerKind {
 	case "SOCIAL":
 		rows, err := h.owners.Social.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{id})
 		if err != nil {
-			return nil, 0, err
+			return nil, err
 		}
 		if len(rows) != 1 || rows[0].ID != id {
-			return nil, 0, nil
+			return nil, nil
 		}
 		x := rows[0]
 		assets := make([]string, len(x.Content.Images))
 		for i, image := range x.Content.Images {
 			assets[i] = image.SecureAssetID.String()
 		}
-		storeID := int64(0)
-		if x.AuthorKind == "STORE" {
-			storeID = x.AuthorID
-		}
 		return &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Social{Social: &adminpb.SocialSnapshot{
 			AuthorKind: x.AuthorKind, AuthorId: rpc.FormatID(x.AuthorID), Body: x.Content.Body, AssetIds: assets, AuthoredTime: optionalTime(x.Content.AuthoredAt),
-		}}}, storeID, nil
+		}}}, nil
 	case "BUYER":
 		rows, err := h.owners.Buyer.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{id})
 		if err != nil {
-			return nil, 0, err
+			return nil, err
 		}
 		if len(rows) != 1 || rows[0].ID != id {
-			return nil, 0, nil
+			return nil, nil
 		}
 		x := rows[0]
 		avatar := ""
 		if x.Content.Avatar != nil {
 			avatar = x.Content.Avatar.SecureAssetID.String()
 		}
-		return &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Buyer{Buyer: &adminpb.BuyerSnapshot{DisplayName: x.Content.DisplayName, AvatarAssetId: avatar}}}, 0, nil
+		return &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Buyer{Buyer: &adminpb.BuyerSnapshot{DisplayName: x.Content.DisplayName, AvatarAssetId: avatar}}}, nil
 	case "REVIEW":
 		rows, err := h.owners.Review.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{id})
 		if err != nil {
-			return nil, 0, err
+			return nil, err
 		}
 		if len(rows) != 1 || rows[0].ID != id {
-			return nil, 0, nil
+			return nil, nil
 		}
 		x := rows[0]
 		if string(x.Kind) == "REVIEW_REPLY" {
 			return &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_ReviewReply{ReviewReply: &adminpb.ReviewReplySnapshot{
 				StoreId: rpc.FormatID(x.StoreID), ReviewId: x.ContentID.String(), ReviewerId: rpc.FormatID(x.Content.ReviewerID), Body: x.Content.Body, AuthoredTime: optionalTime(x.Content.AuthoredAt),
-			}}}, x.AuthorID, nil
+			}}}, nil
 		}
 		assets := make([]string, len(x.Content.Images))
 		for i, image := range x.Content.Images {
@@ -480,19 +530,19 @@ func (h *Admin) reportedSnapshot(ctx context.Context, ownerKind string, id uuid.
 		}
 		ratings := [...]int32{0, 1, 2, 3, 4, 5}
 		if x.Content.Rating < 1 || x.Content.Rating >= len(ratings) {
-			return nil, 0, fmt.Errorf("moderation: invalid review evidence rating %d", x.Content.Rating)
+			return nil, fmt.Errorf("moderation: invalid review evidence rating %d", x.Content.Rating)
 		}
 		return &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Review{Review: &adminpb.ReviewSnapshot{
 			AuthorId: rpc.FormatID(x.AuthorID), StoreId: rpc.FormatID(x.StoreID), ProductId: x.Content.ProductID.String(), Rating: ratings[x.Content.Rating], Body: x.Content.Body,
 			AssetIds: assets, AuthoredTime: optionalTime(x.Content.AuthoredAt), ReplyBody: x.Content.ReplyBody,
-		}}}, 0, nil
+		}}}, nil
 	case "IM":
 		rows, err := h.owners.IM.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{id})
 		if err != nil {
-			return nil, 0, err
+			return nil, err
 		}
 		if len(rows) != 1 || rows[0].ID != id {
-			return nil, 0, nil
+			return nil, nil
 		}
 		x := rows[0]
 		assets := make([]string, len(x.Content.Images))
@@ -513,13 +563,42 @@ func (h *Admin) reportedSnapshot(ctx context.Context, ownerKind string, id uuid.
 				SendTime: timestamppb.New(m.SentAt), Hidden: m.Hidden, Erased: m.Erased,
 			}
 		}
-		storeID := int64(0)
-		if x.AuthorKind == "STORE" {
-			storeID = x.AuthorID
+		return &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Chat{Chat: out}}, nil
+	case "CATALOG":
+		x, err := h.owners.Catalog.GetEvidenceSnapshot(ctx, id)
+		if errors.Is(err, catalog.ErrEvidenceSnapshotNotFound) {
+			return nil, nil
 		}
-		return &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Chat{Chat: out}}, storeID, nil
+		if err != nil {
+			return nil, err
+		}
+		product, err := httpcatalog.EvidenceSnapshotPB(x)
+		if err != nil {
+			return nil, err
+		}
+		return &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Product{Product: product}}, nil
+	case "SELLER":
+		rows, err := h.owners.Seller.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{id})
+		if err != nil {
+			return nil, err
+		}
+		if len(rows) != 1 || rows[0].ID != id {
+			return nil, nil
+		}
+		x := rows[0]
+		store := &adminpb.StoreSnapshot{
+			StoreId: rpc.FormatID(x.StoreID), CaptureTime: timestamppb.New(x.CapturedAt), StoreName: x.Content.StoreName, Description: x.Content.Description,
+			Prize: x.Content.Prize, WebsiteUrl: x.Content.WebsiteURL, RegionCode: x.Content.RegionCode, AdministrativeArea: x.Content.AdministrativeArea, Locality: x.Content.Locality,
+		}
+		if x.Content.Logo != nil {
+			store.LogoAssetId = x.Content.Logo.SecureAssetID.String()
+		}
+		if x.Content.Cover != nil {
+			store.CoverAssetId = x.Content.Cover.SecureAssetID.String()
+		}
+		return &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Store{Store: store}}, nil
 	default:
-		return nil, 0, nil
+		return nil, nil
 	}
 }
 

@@ -311,10 +311,10 @@ func TestListCasesFiltersAndPagesThroughTheConnectEntry(t *testing.T) {
 	if closed[0].GetState() != adminpb.CaseState_CASE_STATE_CLOSED || closed[0].GetDecision() != adminpb.CaseDecision_CASE_DECISION_NO_VIOLATION || closed[0].GetResolveTime() == nil {
 		t.Fatalf("已結案的案件欄位：%+v", closed[0])
 	}
-	wantSet(t, "貼文", caseIDs(list(&adminpb.ListCasesRequest{TargetKind: pb.ReportTargetKind_REPORT_TARGET_KIND_POST}).GetCases()), w.postOpen, w.postClosed)
-	wantSet(t, "留言", caseIDs(list(&adminpb.ListCasesRequest{TargetKind: pb.ReportTargetKind_REPORT_TARGET_KIND_COMMENT}).GetCases()), w.commentOpen)
+	wantSet(t, "貼文", caseIDs(list(&adminpb.ListCasesRequest{TargetKinds: []pb.ReportTargetKind{pb.ReportTargetKind_REPORT_TARGET_KIND_POST}}).GetCases()), w.postOpen, w.postClosed)
+	wantSet(t, "留言", caseIDs(list(&adminpb.ListCasesRequest{TargetKinds: []pb.ReportTargetKind{pb.ReportTargetKind_REPORT_TARGET_KIND_COMMENT}}).GetCases()), w.commentOpen)
 	wantSet(t, "進行中的貼文", caseIDs(list(&adminpb.ListCasesRequest{
-		State: adminpb.CaseState_CASE_STATE_OPEN, TargetKind: pb.ReportTargetKind_REPORT_TARGET_KIND_POST,
+		State: adminpb.CaseState_CASE_STATE_OPEN, TargetKinds: []pb.ReportTargetKind{pb.ReportTargetKind_REPORT_TARGET_KIND_POST},
 	}).GetCases()), w.postOpen)
 
 	var got []string

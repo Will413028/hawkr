@@ -253,8 +253,16 @@ func CaseAwaitingSellerWithClosed() uitext.Message {
 	return uitext.CatalogMessage("moderation.case.awaiting_seller_with_closed", uitext.ZhTW, "「等賣家」只能和進行中的案件一起篩選。")
 }
 
+func CaseInquiryChatWarning() uitext.Message {
+	return uitext.CatalogMessage("moderation.case.inquiry_chat_warning", uitext.ZhTW, "這是聊天訊息的檢舉。向賣家發詢問後，賣家可能因此知道是誰檢舉了他。")
+}
+
 func CaseListKindInvalid() uitext.Message {
 	return uitext.CatalogMessage("moderation.case.list_kind_invalid", uitext.ZhTW, "對象種類不合法")
+}
+
+func CaseListOrderInvalid() uitext.Message {
+	return uitext.CatalogMessage("moderation.case.list_order_invalid", uitext.ZhTW, "案件排序不合法")
 }
 
 func CaseListStateInvalid() uitext.Message {
@@ -263,6 +271,14 @@ func CaseListStateInvalid() uitext.Message {
 
 func CaseNotFound() uitext.Message {
 	return uitext.CatalogMessage("moderation.case.not_found", uitext.ZhTW, "案件不存在")
+}
+
+func CaseReportMarkInvalid() uitext.Message {
+	return uitext.CatalogMessage("moderation.case.report_mark_invalid", uitext.ZhTW, "檢舉標記不合法")
+}
+
+func CaseReportNotFound() uitext.Message {
+	return uitext.CatalogMessage("moderation.case.report_not_found", uitext.ZhTW, "找不到這筆檢舉")
 }
 
 func CaseUnavailableClosed() uitext.Message {
@@ -275,6 +291,10 @@ func CaseUnavailableInquiryOpen() uitext.Message {
 
 func CaseUnavailableNoActionBasis() uitext.Message {
 	return uitext.CatalogMessage("moderation.case.unavailable.no_action_basis", uitext.ZhTW, "還沒有從這個案件建立的措施，也沒有通報的結果是已採取措施，不能決定採取措施。")
+}
+
+func CaseUnavailableNotStore() uitext.Message {
+	return uitext.CatalogMessage("moderation.case.unavailable.not_store", uitext.ZhTW, "只有店家的案件可以發詢問。")
 }
 
 func CaseUnavailableReportActionTaken() uitext.Message {

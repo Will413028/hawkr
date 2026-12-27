@@ -98,11 +98,6 @@ func (s *Service) Move(ctx context.Context, in sanction.MoveReportInput) (sancti
 		}
 		_, closeErr := q.CloseEmptyCase(ctx, store.CloseEmptyCaseParams{Now: now, AdminID: in.AdminID, ID: source.ID})
 		closed := closeErr == nil
-		if closed {
-			if err := withdrawOpenInquiry(ctx, q, source.ID, in.AdminID, now); err != nil {
-				return err
-			}
-		}
 		switch {
 		case errors.Is(closeErr, pgx.ErrNoRows):
 			if err := q.BumpCase(ctx, store.BumpCaseParams{ID: source.ID, Now: now}); err != nil {

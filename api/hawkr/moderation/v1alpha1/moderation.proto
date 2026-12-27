@@ -68,6 +68,12 @@ enum ReportOutcome {
   REPORT_OUTCOME_VIOLATION = 2;
   // 案件認定不違規。
   REPORT_OUTCOME_NO_VIOLATION = 3;
+  // 內容不足：仍可補充，補充後回到沒有結果。
+  REPORT_OUTCOME_INSUFFICIENT = 4;
+  // 重複：結案後才出現。
+  REPORT_OUTCOME_DUPLICATE = 5;
+  // 濫報：結案後才出現。
+  REPORT_OUTCOME_ABUSIVE = 6;
 }
 
 // ReportTarget 是被檢舉的對象。
@@ -126,6 +132,9 @@ message MyReportItem {
   optional google.protobuf.Timestamp resolve_time = 5;
   ReportTarget target = 8;
   optional ReportOutcome outcome = 9;
+  optional string product_name = 10;
+  optional string store_name = 11;
+  optional string decision_note = 12;
 }
 
 message MyReportSubmission {

@@ -5,7 +5,10 @@ import (
 	"errors"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
@@ -22,17 +25,13 @@ func (s *Service) ReadEvidence(ctx context.Context, in sanction.ReadEvidenceInpu
 	if err := sanction.Positive(in.AdminID); err != nil {
 		return seller.FileContent{}, err
 	}
-	limit := sanction.MaxEvidence
-	if in.Kind == sanction.EvidenceReport {
-		limit = sanction.MaxReportEvidence
-	}
-	if in.Position < 0 || in.Position >= limit {
+	if in.Position < 0 || in.Position >= sanction.MaxEvidence || in.SubmissionSeq < 0 || in.SubmissionSeq > model.MaxSupplements {
 		return seller.FileContent{}, errEvidenceNotFound(ctx)
 	}
 	var evidence sanction.Evidence
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		found, err := evidenceAt(ctx, q, in.Kind, in.RefID, in.Position)
+		found, err := evidenceAt(ctx, q, in)
 		if err != nil {
 			return err
 		}
@@ -46,7 +45,8 @@ func (s *Service) ReadEvidence(ctx context.Context, in sanction.ReadEvidenceInpu
 			AccessID: uuid.NewV7(), Position: found.rowPosition, AdminID: in.AdminID, Now: s.d.Now().UTC(),
 		}
 		if in.Kind == sanction.EvidenceReport {
-			access.ReportID, access.SubmissionSeq = &in.RefID, &found.submissionSeq
+			seq := int16(in.SubmissionSeq) //nolint:gosec // 上限已檢查
+			access.ReportID, access.SubmissionSeq = &in.RefID, &seq
 		} else {
 			access.RequestID = &in.RefID
 		}
@@ -67,23 +67,25 @@ func (s *Service) ReadEvidence(ctx context.Context, in sanction.ReadEvidenceInpu
 
 type evidenceRow struct {
 	sanction.Evidence
-	submissionSeq int16
-	rowPosition   int32
+	rowPosition int32
 }
 
-func evidenceAt(ctx context.Context, q *store.Queries, kind sanction.EvidenceKind, refID uuid.UUID, n int) (evidenceRow, error) {
-	switch kind {
+func evidenceAt(ctx context.Context, q *store.Queries, in sanction.ReadEvidenceInput) (evidenceRow, error) {
+	n := in.Position
+	switch in.Kind {
 	case sanction.EvidenceReport:
-		rows, err := q.ReportEvidence(ctx, refID)
+		r, err := q.SubmissionEvidenceAt(ctx, store.SubmissionEvidenceAtParams{ReportID: in.RefID, SubmissionSeq: int16(in.SubmissionSeq), Position: int16(n)}) //nolint:gosec // 上限已檢查
+		if errors.Is(err, pgx.ErrNoRows) {
+			break
+		}
 		if err != nil {
 			return evidenceRow{}, err
 		}
-		if n < len(rows) {
-			r := rows[n]
-			return evidenceRow{Evidence: sanction.Evidence{AssetID: r.AssetID, ObjectKey: r.ObjectKey}, submissionSeq: r.SubmissionSeq, rowPosition: r.Position}, nil
+		if r.AssetID != nil && r.ObjectKey != nil {
+			return evidenceRow{Evidence: sanction.Evidence{AssetID: *r.AssetID, ObjectKey: *r.ObjectKey}, rowPosition: int32(n)}, nil //nolint:gosec // 上限已檢查
 		}
 	case sanction.EvidenceRequest:
-		rows, err := q.RequestEvidence(ctx, refID)
+		rows, err := q.RequestEvidence(ctx, in.RefID)
 		if err != nil {
 			return evidenceRow{}, err
 		}
@@ -93,7 +95,7 @@ func evidenceAt(ctx context.Context, q *store.Queries, kind sanction.EvidenceKin
 			}
 		}
 	case sanction.EvidenceInquiry:
-		rows, err := q.CaseInquiryEvidence(ctx, []uuid.UUID{refID})
+		rows, err := q.CaseInquiryEvidence(ctx, []uuid.UUID{in.RefID})
 		if err != nil {
 			return evidenceRow{}, err
 		}

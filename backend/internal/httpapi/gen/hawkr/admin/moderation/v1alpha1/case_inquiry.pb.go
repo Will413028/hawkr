@@ -2,17 +2,16 @@
 // versions:
 // 	protoc-gen-go v1.36.12
 // 	protoc        (unknown)
-// source: hawkr/admin/seller/v1alpha1/case_inquiry.proto
+// source: hawkr/admin/moderation/v1alpha1/case_inquiry.proto
 
 // 案件的詢問（step10e-reports-brief R4、step10e-3cb-design）：平台對案件的賣家的一次要求（提供紀錄或請求說明），有期限、一則回覆、可撤回；
 // 每個案件同時最多一筆還沒結束的詢問。回覆有兩種來源：管理員記下系統外收到的內容，或賣家在賣家中心回覆（賣家端的方法在 SellerAppService）。指令（CreateCaseInquiry、
-// ListCaseInquiries、RecordCaseInquiryReply、WithdrawCaseInquiry）與它們的請求、回應在 SellerGovernanceAdminService（governance.proto；
+// ListCaseInquiries、RecordCaseInquiryReply、WithdrawCaseInquiry）與它們的請求、回應在 ModerationAdminService（moderation.proto；
 // 回應帶 Case，所以請求與回應放在那裡，避免兩個檔案互相 import）。
 
-package sellerv1alpha1
+package moderationv1alpha1
 
 import (
-	v1alpha11 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	v1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -66,11 +65,11 @@ func (x CaseInquiryKind) String() string {
 }
 
 func (CaseInquiryKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_enumTypes[0].Descriptor()
+	return file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_enumTypes[0].Descriptor()
 }
 
 func (CaseInquiryKind) Type() protoreflect.EnumType {
-	return &file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_enumTypes[0]
+	return &file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_enumTypes[0]
 }
 
 func (x CaseInquiryKind) Number() protoreflect.EnumNumber {
@@ -79,7 +78,7 @@ func (x CaseInquiryKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CaseInquiryKind.Descriptor instead.
 func (CaseInquiryKind) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDescGZIP(), []int{0}
+	return file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_rawDescGZIP(), []int{0}
 }
 
 // CaseInquiryState 由伺服器推導（不儲存）。逾期不是狀態：OPEN 而且現在晚於 reply_deadline.due_time。
@@ -122,11 +121,11 @@ func (x CaseInquiryState) String() string {
 }
 
 func (CaseInquiryState) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_enumTypes[1].Descriptor()
+	return file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_enumTypes[1].Descriptor()
 }
 
 func (CaseInquiryState) Type() protoreflect.EnumType {
-	return &file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_enumTypes[1]
+	return &file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_enumTypes[1]
 }
 
 func (x CaseInquiryState) Number() protoreflect.EnumNumber {
@@ -135,7 +134,7 @@ func (x CaseInquiryState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CaseInquiryState.Descriptor instead.
 func (CaseInquiryState) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDescGZIP(), []int{1}
+	return file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_rawDescGZIP(), []int{1}
 }
 
 // CaseInquiryReplyChannel 是回覆怎麼收到的。SELLER_CENTER 是賣家在賣家中心回覆，只由賣家的回覆產生，RecordCaseInquiryReply 不能選。
@@ -183,11 +182,11 @@ func (x CaseInquiryReplyChannel) String() string {
 }
 
 func (CaseInquiryReplyChannel) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_enumTypes[2].Descriptor()
+	return file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_enumTypes[2].Descriptor()
 }
 
 func (CaseInquiryReplyChannel) Type() protoreflect.EnumType {
-	return &file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_enumTypes[2]
+	return &file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_enumTypes[2]
 }
 
 func (x CaseInquiryReplyChannel) Number() protoreflect.EnumNumber {
@@ -196,7 +195,7 @@ func (x CaseInquiryReplyChannel) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CaseInquiryReplyChannel.Descriptor instead.
 func (CaseInquiryReplyChannel) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDescGZIP(), []int{2}
+	return file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_rawDescGZIP(), []int{2}
 }
 
 // CaseInquiryWithdrawCause 是撤回的原因：管理員撤回，或案件結案（決定，或通報都移走）時系統撤回。
@@ -233,11 +232,11 @@ func (x CaseInquiryWithdrawCause) String() string {
 }
 
 func (CaseInquiryWithdrawCause) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_enumTypes[3].Descriptor()
+	return file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_enumTypes[3].Descriptor()
 }
 
 func (CaseInquiryWithdrawCause) Type() protoreflect.EnumType {
-	return &file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_enumTypes[3]
+	return &file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_enumTypes[3]
 }
 
 func (x CaseInquiryWithdrawCause) Number() protoreflect.EnumNumber {
@@ -246,7 +245,7 @@ func (x CaseInquiryWithdrawCause) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CaseInquiryWithdrawCause.Descriptor instead.
 func (CaseInquiryWithdrawCause) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDescGZIP(), []int{3}
+	return file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_rawDescGZIP(), []int{3}
 }
 
 // CaseInquiry 是案件上對賣家的一筆詢問。詢問建立後即出現在賣家中心，回覆期限從建立時間起算（賣家端以待回覆數提示；推播與 email 由通知功能處理）。
@@ -255,16 +254,16 @@ type CaseInquiry struct {
 	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	CaseId  string                 `protobuf:"bytes,2,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
 	StoreId string                 `protobuf:"bytes,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	Kind    CaseInquiryKind        `protobuf:"varint,4,opt,name=kind,proto3,enum=hawkr.admin.seller.v1alpha1.CaseInquiryKind" json:"kind,omitempty"`
+	Kind    CaseInquiryKind        `protobuf:"varint,4,opt,name=kind,proto3,enum=hawkr.admin.moderation.v1alpha1.CaseInquiryKind" json:"kind,omitempty"`
 	// 給賣家的說明。只寫管理員的轉述：不放通報原文、佐證或通報人。
 	Message          string                 `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
 	CreateTime       *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
 	CreatedByAdminId string                 `protobuf:"bytes,7,opt,name=created_by_admin_id,json=createdByAdminId,proto3" json:"created_by_admin_id,omitempty"`
-	State            CaseInquiryState       `protobuf:"varint,8,opt,name=state,proto3,enum=hawkr.admin.seller.v1alpha1.CaseInquiryState" json:"state,omitempty"`
+	State            CaseInquiryState       `protobuf:"varint,8,opt,name=state,proto3,enum=hawkr.admin.moderation.v1alpha1.CaseInquiryState" json:"state,omitempty"`
 	// 只在 REPLIED 時設。
 	Reply *CaseInquiryReply `protobuf:"bytes,9,opt,name=reply,proto3" json:"reply,omitempty"`
 	// 只在 WITHDRAWN 時設。
-	WithdrawCause CaseInquiryWithdrawCause `protobuf:"varint,10,opt,name=withdraw_cause,json=withdrawCause,proto3,enum=hawkr.admin.seller.v1alpha1.CaseInquiryWithdrawCause" json:"withdraw_cause,omitempty"`
+	WithdrawCause CaseInquiryWithdrawCause `protobuf:"varint,10,opt,name=withdraw_cause,json=withdrawCause,proto3,enum=hawkr.admin.moderation.v1alpha1.CaseInquiryWithdrawCause" json:"withdraw_cause,omitempty"`
 	WithdrawTime  *timestamppb.Timestamp   `protobuf:"bytes,11,opt,name=withdraw_time,json=withdrawTime,proto3" json:"withdraw_time,omitempty"`
 	// 系統撤回（案件結案）時是結案的管理員。
 	WithdrawnByAdminId string `protobuf:"bytes,12,opt,name=withdrawn_by_admin_id,json=withdrawnByAdminId,proto3" json:"withdrawn_by_admin_id,omitempty"`
@@ -280,7 +279,7 @@ type CaseInquiry struct {
 
 func (x *CaseInquiry) Reset() {
 	*x = CaseInquiry{}
-	mi := &file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_msgTypes[0]
+	mi := &file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -292,7 +291,7 @@ func (x *CaseInquiry) String() string {
 func (*CaseInquiry) ProtoMessage() {}
 
 func (x *CaseInquiry) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_msgTypes[0]
+	mi := &file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -305,7 +304,7 @@ func (x *CaseInquiry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaseInquiry.ProtoReflect.Descriptor instead.
 func (*CaseInquiry) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDescGZIP(), []int{0}
+	return file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *CaseInquiry) GetId() string {
@@ -425,9 +424,9 @@ type CaseInquiryReply struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 回覆內容（管理員記下的是摘錄或轉錄），1 到 4000 字。
 	Body string `protobuf:"bytes,1,opt,name=body,proto3" json:"body,omitempty"`
-	// 附件，機敏檔，只經 view_uri 讀（每次讀取都記錄）：GET /api/files/admin/seller/case_inquiries/{inquiry_id}/evidence/{position}。
-	Evidence []*v1alpha11.Evidence   `protobuf:"bytes,2,rep,name=evidence,proto3" json:"evidence,omitempty"`
-	Channel  CaseInquiryReplyChannel `protobuf:"varint,3,opt,name=channel,proto3,enum=hawkr.admin.seller.v1alpha1.CaseInquiryReplyChannel" json:"channel,omitempty"`
+	// 附件，機敏檔，只經 view_uri 讀（每次讀取都記錄）：GET /api/files/admin/moderation/case_inquiries/{inquiry_id}/evidence/{position}。
+	Evidence []*Evidence             `protobuf:"bytes,2,rep,name=evidence,proto3" json:"evidence,omitempty"`
+	Channel  CaseInquiryReplyChannel `protobuf:"varint,3,opt,name=channel,proto3,enum=hawkr.admin.moderation.v1alpha1.CaseInquiryReplyChannel" json:"channel,omitempty"`
 	// 收到的時間；案件的「待決定」從它重新起算。
 	ReceiveTime *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=receive_time,json=receiveTime,proto3" json:"receive_time,omitempty"`
 	// 記進系統的時間。
@@ -442,7 +441,7 @@ type CaseInquiryReply struct {
 
 func (x *CaseInquiryReply) Reset() {
 	*x = CaseInquiryReply{}
-	mi := &file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_msgTypes[1]
+	mi := &file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -454,7 +453,7 @@ func (x *CaseInquiryReply) String() string {
 func (*CaseInquiryReply) ProtoMessage() {}
 
 func (x *CaseInquiryReply) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_msgTypes[1]
+	mi := &file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -467,7 +466,7 @@ func (x *CaseInquiryReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaseInquiryReply.ProtoReflect.Descriptor instead.
 func (*CaseInquiryReply) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDescGZIP(), []int{1}
+	return file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *CaseInquiryReply) GetBody() string {
@@ -477,7 +476,7 @@ func (x *CaseInquiryReply) GetBody() string {
 	return ""
 }
 
-func (x *CaseInquiryReply) GetEvidence() []*v1alpha11.Evidence {
+func (x *CaseInquiryReply) GetEvidence() []*Evidence {
 	if x != nil {
 		return x.Evidence
 	}
@@ -519,34 +518,34 @@ func (x *CaseInquiryReply) GetRepliedByAccountId() string {
 	return ""
 }
 
-var File_hawkr_admin_seller_v1alpha1_case_inquiry_proto protoreflect.FileDescriptor
+var File_hawkr_admin_moderation_v1alpha1_case_inquiry_proto protoreflect.FileDescriptor
 
-const file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDesc = "" +
+const file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_rawDesc = "" +
 	"\n" +
-	".hawkr/admin/seller/v1alpha1/case_inquiry.proto\x12\x1bhawkr.admin.seller.v1alpha1\x1a-hawkr/admin/moderation/v1alpha1/measure.proto\x1a$hawkr/common/v1alpha1/deadline.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x88\a\n" +
+	"2hawkr/admin/moderation/v1alpha1/case_inquiry.proto\x12\x1fhawkr.admin.moderation.v1alpha1\x1a-hawkr/admin/moderation/v1alpha1/measure.proto\x1a$hawkr/common/v1alpha1/deadline.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x98\a\n" +
 	"\vCaseInquiry\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x1c\n" +
 	"\acase_id\x18\x02 \x01(\tB\x03\xe0A\x03R\x06caseId\x12\x1e\n" +
-	"\bstore_id\x18\x03 \x01(\tB\x03\xe0A\x03R\astoreId\x12E\n" +
-	"\x04kind\x18\x04 \x01(\x0e2,.hawkr.admin.seller.v1alpha1.CaseInquiryKindB\x03\xe0A\x03R\x04kind\x12\x1d\n" +
+	"\bstore_id\x18\x03 \x01(\tB\x03\xe0A\x03R\astoreId\x12I\n" +
+	"\x04kind\x18\x04 \x01(\x0e20.hawkr.admin.moderation.v1alpha1.CaseInquiryKindB\x03\xe0A\x03R\x04kind\x12\x1d\n" +
 	"\amessage\x18\x05 \x01(\tB\x03\xe0A\x03R\amessage\x12@\n" +
 	"\vcreate_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"createTime\x122\n" +
-	"\x13created_by_admin_id\x18\a \x01(\tB\x03\xe0A\x03R\x10createdByAdminId\x12H\n" +
-	"\x05state\x18\b \x01(\x0e2-.hawkr.admin.seller.v1alpha1.CaseInquiryStateB\x03\xe0A\x03R\x05state\x12H\n" +
-	"\x05reply\x18\t \x01(\v2-.hawkr.admin.seller.v1alpha1.CaseInquiryReplyB\x03\xe0A\x03R\x05reply\x12a\n" +
+	"\x13created_by_admin_id\x18\a \x01(\tB\x03\xe0A\x03R\x10createdByAdminId\x12L\n" +
+	"\x05state\x18\b \x01(\x0e21.hawkr.admin.moderation.v1alpha1.CaseInquiryStateB\x03\xe0A\x03R\x05state\x12L\n" +
+	"\x05reply\x18\t \x01(\v21.hawkr.admin.moderation.v1alpha1.CaseInquiryReplyB\x03\xe0A\x03R\x05reply\x12e\n" +
 	"\x0ewithdraw_cause\x18\n" +
-	" \x01(\x0e25.hawkr.admin.seller.v1alpha1.CaseInquiryWithdrawCauseB\x03\xe0A\x03R\rwithdrawCause\x12D\n" +
+	" \x01(\x0e29.hawkr.admin.moderation.v1alpha1.CaseInquiryWithdrawCauseB\x03\xe0A\x03R\rwithdrawCause\x12D\n" +
 	"\rwithdraw_time\x18\v \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\fwithdrawTime\x126\n" +
 	"\x15withdrawn_by_admin_id\x18\f \x01(\tB\x03\xe0A\x03R\x12withdrawnByAdminId\x12-\n" +
 	"\x10can_record_reply\x18\r \x01(\bB\x03\xe0A\x03R\x0ecanRecordReply\x12&\n" +
 	"\fcan_withdraw\x18\x0e \x01(\bB\x03\xe0A\x03R\vcanWithdraw\x121\n" +
 	"\x12reply_evidence_max\x18\x0f \x01(\x05B\x03\xe0A\x03R\x10replyEvidenceMax\x12K\n" +
-	"\x0ereply_deadline\x18\x10 \x01(\v2\x1f.hawkr.common.v1alpha1.DeadlineB\x03\xe0A\x03R\rreplyDeadline\"\x9d\x03\n" +
+	"\x0ereply_deadline\x18\x10 \x01(\v2\x1f.hawkr.common.v1alpha1.DeadlineB\x03\xe0A\x03R\rreplyDeadline\"\xa1\x03\n" +
 	"\x10CaseInquiryReply\x12\x12\n" +
 	"\x04body\x18\x01 \x01(\tR\x04body\x12E\n" +
-	"\bevidence\x18\x02 \x03(\v2).hawkr.admin.moderation.v1alpha1.EvidenceR\bevidence\x12N\n" +
-	"\achannel\x18\x03 \x01(\x0e24.hawkr.admin.seller.v1alpha1.CaseInquiryReplyChannelR\achannel\x12=\n" +
+	"\bevidence\x18\x02 \x03(\v2).hawkr.admin.moderation.v1alpha1.EvidenceR\bevidence\x12R\n" +
+	"\achannel\x18\x03 \x01(\x0e28.hawkr.admin.moderation.v1alpha1.CaseInquiryReplyChannelR\achannel\x12=\n" +
 	"\freceive_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vreceiveTime\x12;\n" +
 	"\vrecord_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"recordTime\x12/\n" +
@@ -571,46 +570,46 @@ const file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDesc = "" +
 	"\x18CaseInquiryWithdrawCause\x12+\n" +
 	"'CASE_INQUIRY_WITHDRAW_CAUSE_UNSPECIFIED\x10\x00\x12%\n" +
 	"!CASE_INQUIRY_WITHDRAW_CAUSE_ADMIN\x10\x01\x12+\n" +
-	"'CASE_INQUIRY_WITHDRAW_CAUSE_CASE_CLOSED\x10\x02B\xa7\x02\n" +
-	"\x1fcom.hawkr.admin.seller.v1alpha1B\x10CaseInquiryProtoP\x01Zcgithub.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1;sellerv1alpha1\xa2\x02\x03HAS\xaa\x02\x1bHawkr.Admin.Seller.V1alpha1\xca\x02\x1bHawkr\\Admin\\Seller\\V1alpha1\xe2\x02'Hawkr\\Admin\\Seller\\V1alpha1\\GPBMetadata\xea\x02\x1eHawkr::Admin::Seller::V1alpha1b\x06proto3"
+	"'CASE_INQUIRY_WITHDRAW_CAUSE_CASE_CLOSED\x10\x02B\xc3\x02\n" +
+	"#com.hawkr.admin.moderation.v1alpha1B\x10CaseInquiryProtoP\x01Zkgithub.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1;moderationv1alpha1\xa2\x02\x03HAM\xaa\x02\x1fHawkr.Admin.Moderation.V1alpha1\xca\x02\x1fHawkr\\Admin\\Moderation\\V1alpha1\xe2\x02+Hawkr\\Admin\\Moderation\\V1alpha1\\GPBMetadata\xea\x02\"Hawkr::Admin::Moderation::V1alpha1b\x06proto3"
 
 var (
-	file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDescOnce sync.Once
-	file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDescData []byte
+	file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_rawDescOnce sync.Once
+	file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_rawDescData []byte
 )
 
-func file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDescGZIP() []byte {
-	file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDescOnce.Do(func() {
-		file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDesc), len(file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDesc)))
+func file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_rawDescGZIP() []byte {
+	file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_rawDescOnce.Do(func() {
+		file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_rawDesc), len(file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_rawDesc)))
 	})
-	return file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDescData
+	return file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_rawDescData
 }
 
-var file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
-var file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_goTypes = []any{
-	(CaseInquiryKind)(0),          // 0: hawkr.admin.seller.v1alpha1.CaseInquiryKind
-	(CaseInquiryState)(0),         // 1: hawkr.admin.seller.v1alpha1.CaseInquiryState
-	(CaseInquiryReplyChannel)(0),  // 2: hawkr.admin.seller.v1alpha1.CaseInquiryReplyChannel
-	(CaseInquiryWithdrawCause)(0), // 3: hawkr.admin.seller.v1alpha1.CaseInquiryWithdrawCause
-	(*CaseInquiry)(nil),           // 4: hawkr.admin.seller.v1alpha1.CaseInquiry
-	(*CaseInquiryReply)(nil),      // 5: hawkr.admin.seller.v1alpha1.CaseInquiryReply
+var file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_goTypes = []any{
+	(CaseInquiryKind)(0),          // 0: hawkr.admin.moderation.v1alpha1.CaseInquiryKind
+	(CaseInquiryState)(0),         // 1: hawkr.admin.moderation.v1alpha1.CaseInquiryState
+	(CaseInquiryReplyChannel)(0),  // 2: hawkr.admin.moderation.v1alpha1.CaseInquiryReplyChannel
+	(CaseInquiryWithdrawCause)(0), // 3: hawkr.admin.moderation.v1alpha1.CaseInquiryWithdrawCause
+	(*CaseInquiry)(nil),           // 4: hawkr.admin.moderation.v1alpha1.CaseInquiry
+	(*CaseInquiryReply)(nil),      // 5: hawkr.admin.moderation.v1alpha1.CaseInquiryReply
 	(*timestamppb.Timestamp)(nil), // 6: google.protobuf.Timestamp
 	(*v1alpha1.Deadline)(nil),     // 7: hawkr.common.v1alpha1.Deadline
-	(*v1alpha11.Evidence)(nil),    // 8: hawkr.admin.moderation.v1alpha1.Evidence
+	(*Evidence)(nil),              // 8: hawkr.admin.moderation.v1alpha1.Evidence
 }
-var file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_depIdxs = []int32{
-	0,  // 0: hawkr.admin.seller.v1alpha1.CaseInquiry.kind:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiryKind
-	6,  // 1: hawkr.admin.seller.v1alpha1.CaseInquiry.create_time:type_name -> google.protobuf.Timestamp
-	1,  // 2: hawkr.admin.seller.v1alpha1.CaseInquiry.state:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiryState
-	5,  // 3: hawkr.admin.seller.v1alpha1.CaseInquiry.reply:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiryReply
-	3,  // 4: hawkr.admin.seller.v1alpha1.CaseInquiry.withdraw_cause:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiryWithdrawCause
-	6,  // 5: hawkr.admin.seller.v1alpha1.CaseInquiry.withdraw_time:type_name -> google.protobuf.Timestamp
-	7,  // 6: hawkr.admin.seller.v1alpha1.CaseInquiry.reply_deadline:type_name -> hawkr.common.v1alpha1.Deadline
-	8,  // 7: hawkr.admin.seller.v1alpha1.CaseInquiryReply.evidence:type_name -> hawkr.admin.moderation.v1alpha1.Evidence
-	2,  // 8: hawkr.admin.seller.v1alpha1.CaseInquiryReply.channel:type_name -> hawkr.admin.seller.v1alpha1.CaseInquiryReplyChannel
-	6,  // 9: hawkr.admin.seller.v1alpha1.CaseInquiryReply.receive_time:type_name -> google.protobuf.Timestamp
-	6,  // 10: hawkr.admin.seller.v1alpha1.CaseInquiryReply.record_time:type_name -> google.protobuf.Timestamp
+var file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_depIdxs = []int32{
+	0,  // 0: hawkr.admin.moderation.v1alpha1.CaseInquiry.kind:type_name -> hawkr.admin.moderation.v1alpha1.CaseInquiryKind
+	6,  // 1: hawkr.admin.moderation.v1alpha1.CaseInquiry.create_time:type_name -> google.protobuf.Timestamp
+	1,  // 2: hawkr.admin.moderation.v1alpha1.CaseInquiry.state:type_name -> hawkr.admin.moderation.v1alpha1.CaseInquiryState
+	5,  // 3: hawkr.admin.moderation.v1alpha1.CaseInquiry.reply:type_name -> hawkr.admin.moderation.v1alpha1.CaseInquiryReply
+	3,  // 4: hawkr.admin.moderation.v1alpha1.CaseInquiry.withdraw_cause:type_name -> hawkr.admin.moderation.v1alpha1.CaseInquiryWithdrawCause
+	6,  // 5: hawkr.admin.moderation.v1alpha1.CaseInquiry.withdraw_time:type_name -> google.protobuf.Timestamp
+	7,  // 6: hawkr.admin.moderation.v1alpha1.CaseInquiry.reply_deadline:type_name -> hawkr.common.v1alpha1.Deadline
+	8,  // 7: hawkr.admin.moderation.v1alpha1.CaseInquiryReply.evidence:type_name -> hawkr.admin.moderation.v1alpha1.Evidence
+	2,  // 8: hawkr.admin.moderation.v1alpha1.CaseInquiryReply.channel:type_name -> hawkr.admin.moderation.v1alpha1.CaseInquiryReplyChannel
+	6,  // 9: hawkr.admin.moderation.v1alpha1.CaseInquiryReply.receive_time:type_name -> google.protobuf.Timestamp
+	6,  // 10: hawkr.admin.moderation.v1alpha1.CaseInquiryReply.record_time:type_name -> google.protobuf.Timestamp
 	11, // [11:11] is the sub-list for method output_type
 	11, // [11:11] is the sub-list for method input_type
 	11, // [11:11] is the sub-list for extension type_name
@@ -618,27 +617,28 @@ var file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_depIdxs = []int32{
 	0,  // [0:11] is the sub-list for field type_name
 }
 
-func init() { file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_init() }
-func file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_init() {
-	if File_hawkr_admin_seller_v1alpha1_case_inquiry_proto != nil {
+func init() { file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_init() }
+func file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_init() {
+	if File_hawkr_admin_moderation_v1alpha1_case_inquiry_proto != nil {
 		return
 	}
+	file_hawkr_admin_moderation_v1alpha1_measure_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDesc), len(file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_rawDesc), len(file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_rawDesc)),
 			NumEnums:      4,
 			NumMessages:   2,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
-		GoTypes:           file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_goTypes,
-		DependencyIndexes: file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_depIdxs,
-		EnumInfos:         file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_enumTypes,
-		MessageInfos:      file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_msgTypes,
+		GoTypes:           file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_goTypes,
+		DependencyIndexes: file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_depIdxs,
+		EnumInfos:         file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_enumTypes,
+		MessageInfos:      file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_msgTypes,
 	}.Build()
-	File_hawkr_admin_seller_v1alpha1_case_inquiry_proto = out.File
-	file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_goTypes = nil
-	file_hawkr_admin_seller_v1alpha1_case_inquiry_proto_depIdxs = nil
+	File_hawkr_admin_moderation_v1alpha1_case_inquiry_proto = out.File
+	file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_goTypes = nil
+	file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_depIdxs = nil
 }

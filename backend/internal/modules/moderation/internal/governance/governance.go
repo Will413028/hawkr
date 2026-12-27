@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -27,6 +28,7 @@ import (
 
 type Deps struct {
 	DB     *db.DB
+	Audit  *adminaudit.Log
 	Events *events.Bus
 	Jobs   jobs.Enqueuer
 	Media  seller.Media
@@ -504,13 +506,6 @@ func validAssessed(category policy.Category) error {
 		return invalidOn("AssessedCategory", text.TriageCategoryNotAssessable())
 	case !category.Assessable():
 		return invalidOn("AssessedCategory", text.TriageCategoryRequired())
-	}
-	return nil
-}
-
-func validSeverity(severity sanction.Severity) error {
-	if !slices.Contains(sanction.SeverityValues(), severity) {
-		return invalidOn("Severity", text.SeverityRequired())
 	}
 	return nil
 }

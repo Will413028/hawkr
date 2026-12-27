@@ -188,7 +188,43 @@ const (
 	OutcomeViolation Outcome = "VIOLATION"
 
 	OutcomeNoViolation Outcome = "NO_VIOLATION"
+
+	OutcomeInsufficient Outcome = "INSUFFICIENT"
+
+	OutcomeDuplicate Outcome = "DUPLICATE"
+
+	OutcomeAbusive Outcome = "ABUSIVE"
 )
+
+type ReportMark string
+
+const (
+	MarkInsufficient ReportMark = "INSUFFICIENT"
+
+	MarkDuplicate ReportMark = "DUPLICATE"
+
+	MarkAbusive ReportMark = "ABUSIVE"
+)
+
+func ReportMarks() []ReportMark {
+	return []ReportMark{MarkDuplicate, MarkInsufficient, MarkAbusive}
+}
+
+func OutcomeFor(mark ReportMark, decision *string) Outcome {
+	switch mark {
+	case MarkInsufficient:
+		return OutcomeInsufficient
+	case MarkDuplicate:
+		if decision != nil {
+			return OutcomeDuplicate
+		}
+	case MarkAbusive:
+		if decision != nil {
+			return OutcomeAbusive
+		}
+	}
+	return OutcomeOf(decision)
+}
 
 func OutcomeOf(decision *string) Outcome {
 	switch {
@@ -210,12 +246,28 @@ type Case struct {
 	DecisionNote   string
 	DecidedByAdmin *int64
 	ClosedAt       *time.Time
+	Severity       policy.Severity
+	SeveritySetAt  *time.Time
+	DueAt          time.Time
+	PausedAt       *time.Time
 
 	ReportCount        int64
-	StoreID            *int64
 	SubjectStoreID     int64
+	SubjectBuyerID     int64
+	AwaitingSeller     bool
+	StorePurged        bool
 	EvidenceOwnerKind  string
 	EvidenceSnapshotID uuid.UUID
+}
+
+func (c Case) Open() bool { return c.ClosedAt == nil }
+
+func (c Case) CanCreateInquiry() bool {
+	return c.Open() && c.SubjectStoreID > 0 && !c.StorePurged && !c.AwaitingSeller
+}
+
+func (c Case) WarnsBeforeInquiry() bool {
+	return c.CanCreateInquiry() && c.Target.Kind == TargetChatMessage
 }
 
 type CaseFinding struct {
@@ -243,7 +295,13 @@ type CaseMeasure struct {
 	Category  policy.Category
 }
 
+type SubmissionFile struct {
+	Position int32
+	Cleared  bool
+}
+
 type Submission struct {
+	Files              []SubmissionFile
 	Seq                int32
 	Category           policy.Category
 	Description        string
@@ -266,6 +324,9 @@ type Report struct {
 	CreatedAt          time.Time
 	Outcome            Outcome
 	Submissions        []Submission
+	Mark               ReportMark
+	MarkedAt           *time.Time
+	MarkedByAdmin      int64
 }
 
 type SubmitInput struct {
@@ -324,6 +385,39 @@ type RevokeHideInput struct {
 	Reason string
 }
 
+type MarkReportInput struct {
+	ReportID uuid.UUID
+	Version  int64
+	Actor    adminaudit.Actor
+	Mark     *ReportMark
+}
+
+type ChangeSeverityInput struct {
+	CaseID   uuid.UUID
+	Version  int64
+	Actor    adminaudit.Actor
+	Severity policy.Severity
+	Note     string
+}
+
+type CreateInquiryResult struct {
+	Inquiry  sanction.AdminInquiry
+	Case     Case
+	Replayed bool
+}
+
+type RecordInquiryReplyResult struct {
+	Inquiry         sanction.AdminInquiry
+	Case            Case
+	AlreadyRecorded bool
+}
+
+type WithdrawInquiryResult struct {
+	Inquiry          sanction.AdminInquiry
+	Case             Case
+	AlreadyWithdrawn bool
+}
+
 type CaseDetail struct {
 	Case     Case
 	Reports  []Report
@@ -337,9 +431,12 @@ const (
 )
 
 type ReportItem struct {
-	Report   Report
-	Target   Target
-	ClosedAt *time.Time
+	Report       Report
+	Target       Target
+	ClosedAt     *time.Time
+	ProductName  string
+	StoreName    string
+	DecisionNote string
 }
 
 var (
@@ -382,24 +479,30 @@ const (
 
 func CaseStates() []CaseState { return []CaseState{CaseOpen, CaseClosed} }
 
+type CaseOrder string
+
+const (
+	CaseOrderCreateTime CaseOrder = "CREATE_TIME"
+	CaseOrderDueTime    CaseOrder = "DUE_TIME"
+)
+
+func CaseOrders() []CaseOrder { return []CaseOrder{CaseOrderCreateTime, CaseOrderDueTime} }
+
 type CaseFilter struct {
-	State      CaseState
-	TargetKind TargetKind
+	State          CaseState
+	TargetKinds    []TargetKind
+	StoreID        int64
+	BuyerID        int64
+	AwaitingSeller bool
+	Order          CaseOrder
 }
 
 type CaseCursor struct {
-	OpenedAt time.Time
-	ID       uuid.UUID
+	At time.Time
+	ID uuid.UUID
 }
 
-func (c CaseCursor) Valid() bool { return !c.OpenedAt.IsZero() && c.ID != uuid.UUID{} }
-
-func (c *CaseCursor) Key() (time.Time, uuid.UUID) {
-	if c == nil {
-		return cursorTimeMax, cursorIDMax
-	}
-	return c.OpenedAt, c.ID
-}
+func (c CaseCursor) Valid() bool { return !c.At.IsZero() && c.ID != uuid.UUID{} }
 
 type CasePage struct {
 	Cases []Case
@@ -431,6 +534,7 @@ type Reporter struct {
 	ReportID uuid.UUID
 	BuyerID  int64
 	StoreID  int64
+	Mark     ReportMark
 }
 
 type ReporterSide string

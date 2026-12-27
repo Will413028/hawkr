@@ -52,6 +52,30 @@ const (
 	// ModerationAdminServiceRevokeHideProcedure is the fully-qualified name of the
 	// ModerationAdminService's RevokeHide RPC.
 	ModerationAdminServiceRevokeHideProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/RevokeHide"
+	// ModerationAdminServiceMarkReportProcedure is the fully-qualified name of the
+	// ModerationAdminService's MarkReport RPC.
+	ModerationAdminServiceMarkReportProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/MarkReport"
+	// ModerationAdminServiceChangeCaseSeverityProcedure is the fully-qualified name of the
+	// ModerationAdminService's ChangeCaseSeverity RPC.
+	ModerationAdminServiceChangeCaseSeverityProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ChangeCaseSeverity"
+	// ModerationAdminServiceCreateCaseNoteProcedure is the fully-qualified name of the
+	// ModerationAdminService's CreateCaseNote RPC.
+	ModerationAdminServiceCreateCaseNoteProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateCaseNote"
+	// ModerationAdminServiceListCaseNotesProcedure is the fully-qualified name of the
+	// ModerationAdminService's ListCaseNotes RPC.
+	ModerationAdminServiceListCaseNotesProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ListCaseNotes"
+	// ModerationAdminServiceCreateCaseInquiryProcedure is the fully-qualified name of the
+	// ModerationAdminService's CreateCaseInquiry RPC.
+	ModerationAdminServiceCreateCaseInquiryProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateCaseInquiry"
+	// ModerationAdminServiceListCaseInquiriesProcedure is the fully-qualified name of the
+	// ModerationAdminService's ListCaseInquiries RPC.
+	ModerationAdminServiceListCaseInquiriesProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ListCaseInquiries"
+	// ModerationAdminServiceRecordCaseInquiryReplyProcedure is the fully-qualified name of the
+	// ModerationAdminService's RecordCaseInquiryReply RPC.
+	ModerationAdminServiceRecordCaseInquiryReplyProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/RecordCaseInquiryReply"
+	// ModerationAdminServiceWithdrawCaseInquiryProcedure is the fully-qualified name of the
+	// ModerationAdminService's WithdrawCaseInquiry RPC.
+	ModerationAdminServiceWithdrawCaseInquiryProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/WithdrawCaseInquiry"
 	// ModerationAdminServiceCreateAuthorityOrderProcedure is the fully-qualified name of the
 	// ModerationAdminService's CreateAuthorityOrder RPC.
 	ModerationAdminServiceCreateAuthorityOrderProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateAuthorityOrder"
@@ -126,12 +150,20 @@ const (
 // ModerationAdminServiceClient is a client for the
 // hawkr.admin.moderation.v1alpha1.ModerationAdminService service.
 type ModerationAdminServiceClient interface {
-	// ListCases 列出案件，開案時間新到舊（同時間依案件 ID 由大到小）；依狀態與對象種類篩選。
+	// ListCases 列出案件，預設開案時間新到舊；排序見 CaseOrder，篩選條件之間是 AND。
 	ListCases(context.Context, *connect.Request[v1alpha1.ListCasesRequest]) (*connect.Response[v1alpha1.ListCasesResponse], error)
-	// GetCase 讀一個案件與它的全部檢舉。案件不存在回 NOT_FOUND。
+	// GetCase 讀一個案件與它的全部檢舉、快照、認定與措施；詢問與註記走 ListCaseInquiries、ListCaseNotes。案件不存在回 NOT_FOUND。
 	GetCase(context.Context, *connect.Request[v1alpha1.GetCaseRequest]) (*connect.Response[v1alpha1.GetCaseResponse], error)
 	DecideCase(context.Context, *connect.Request[v1alpha1.DecideCaseRequest]) (*connect.Response[v1alpha1.DecideCaseResponse], error)
 	RevokeHide(context.Context, *connect.Request[v1alpha1.RevokeHideRequest]) (*connect.Response[v1alpha1.RevokeHideResponse], error)
+	MarkReport(context.Context, *connect.Request[v1alpha1.MarkReportRequest]) (*connect.Response[v1alpha1.MarkReportResponse], error)
+	ChangeCaseSeverity(context.Context, *connect.Request[v1alpha1.ChangeCaseSeverityRequest]) (*connect.Response[v1alpha1.ChangeCaseSeverityResponse], error)
+	CreateCaseNote(context.Context, *connect.Request[v1alpha1.CreateCaseNoteRequest]) (*connect.Response[v1alpha1.CreateCaseNoteResponse], error)
+	ListCaseNotes(context.Context, *connect.Request[v1alpha1.ListCaseNotesRequest]) (*connect.Response[v1alpha1.ListCaseNotesResponse], error)
+	CreateCaseInquiry(context.Context, *connect.Request[v1alpha1.CreateCaseInquiryRequest]) (*connect.Response[v1alpha1.CreateCaseInquiryResponse], error)
+	ListCaseInquiries(context.Context, *connect.Request[v1alpha1.ListCaseInquiriesRequest]) (*connect.Response[v1alpha1.ListCaseInquiriesResponse], error)
+	RecordCaseInquiryReply(context.Context, *connect.Request[v1alpha1.RecordCaseInquiryReplyRequest]) (*connect.Response[v1alpha1.RecordCaseInquiryReplyResponse], error)
+	WithdrawCaseInquiry(context.Context, *connect.Request[v1alpha1.WithdrawCaseInquiryRequest]) (*connect.Response[v1alpha1.WithdrawCaseInquiryResponse], error)
 	// CreateAuthorityOrder 登記主管機關的一份來函（機關、文號、收文時間、種類、內容摘要、指名的對象、期限）。來函是獨立的收件，不是通報。
 	// 對象是任何帳號（帳號必須存在），選填店家（必須屬於帳號）與商品；整個帳號加上它的店家是重疊，invalid_argument。登記時保存期限定為收文後 184 天：
 	// 指名的帳號或店家在 seller 的個資在這之前不會被關店後的清理刪除（不影響恢復營業）；帳號在 seller 沒有店家時照樣登記，no_seller_data 為 true。
@@ -252,6 +284,56 @@ func NewModerationAdminServiceClient(httpClient connect.HTTPClient, baseURL stri
 			httpClient,
 			baseURL+ModerationAdminServiceRevokeHideProcedure,
 			connect.WithSchema(moderationAdminServiceMethods.ByName("RevokeHide")),
+			connect.WithClientOptions(opts...),
+		),
+		markReport: connect.NewClient[v1alpha1.MarkReportRequest, v1alpha1.MarkReportResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceMarkReportProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("MarkReport")),
+			connect.WithClientOptions(opts...),
+		),
+		changeCaseSeverity: connect.NewClient[v1alpha1.ChangeCaseSeverityRequest, v1alpha1.ChangeCaseSeverityResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceChangeCaseSeverityProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ChangeCaseSeverity")),
+			connect.WithClientOptions(opts...),
+		),
+		createCaseNote: connect.NewClient[v1alpha1.CreateCaseNoteRequest, v1alpha1.CreateCaseNoteResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceCreateCaseNoteProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("CreateCaseNote")),
+			connect.WithClientOptions(opts...),
+		),
+		listCaseNotes: connect.NewClient[v1alpha1.ListCaseNotesRequest, v1alpha1.ListCaseNotesResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceListCaseNotesProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ListCaseNotes")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		createCaseInquiry: connect.NewClient[v1alpha1.CreateCaseInquiryRequest, v1alpha1.CreateCaseInquiryResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceCreateCaseInquiryProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("CreateCaseInquiry")),
+			connect.WithClientOptions(opts...),
+		),
+		listCaseInquiries: connect.NewClient[v1alpha1.ListCaseInquiriesRequest, v1alpha1.ListCaseInquiriesResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceListCaseInquiriesProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ListCaseInquiries")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		recordCaseInquiryReply: connect.NewClient[v1alpha1.RecordCaseInquiryReplyRequest, v1alpha1.RecordCaseInquiryReplyResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceRecordCaseInquiryReplyProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("RecordCaseInquiryReply")),
+			connect.WithClientOptions(opts...),
+		),
+		withdrawCaseInquiry: connect.NewClient[v1alpha1.WithdrawCaseInquiryRequest, v1alpha1.WithdrawCaseInquiryResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceWithdrawCaseInquiryProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("WithdrawCaseInquiry")),
 			connect.WithClientOptions(opts...),
 		),
 		createAuthorityOrder: connect.NewClient[v1alpha1.CreateAuthorityOrderRequest, v1alpha1.CreateAuthorityOrderResponse](
@@ -410,6 +492,14 @@ type moderationAdminServiceClient struct {
 	getCase                     *connect.Client[v1alpha1.GetCaseRequest, v1alpha1.GetCaseResponse]
 	decideCase                  *connect.Client[v1alpha1.DecideCaseRequest, v1alpha1.DecideCaseResponse]
 	revokeHide                  *connect.Client[v1alpha1.RevokeHideRequest, v1alpha1.RevokeHideResponse]
+	markReport                  *connect.Client[v1alpha1.MarkReportRequest, v1alpha1.MarkReportResponse]
+	changeCaseSeverity          *connect.Client[v1alpha1.ChangeCaseSeverityRequest, v1alpha1.ChangeCaseSeverityResponse]
+	createCaseNote              *connect.Client[v1alpha1.CreateCaseNoteRequest, v1alpha1.CreateCaseNoteResponse]
+	listCaseNotes               *connect.Client[v1alpha1.ListCaseNotesRequest, v1alpha1.ListCaseNotesResponse]
+	createCaseInquiry           *connect.Client[v1alpha1.CreateCaseInquiryRequest, v1alpha1.CreateCaseInquiryResponse]
+	listCaseInquiries           *connect.Client[v1alpha1.ListCaseInquiriesRequest, v1alpha1.ListCaseInquiriesResponse]
+	recordCaseInquiryReply      *connect.Client[v1alpha1.RecordCaseInquiryReplyRequest, v1alpha1.RecordCaseInquiryReplyResponse]
+	withdrawCaseInquiry         *connect.Client[v1alpha1.WithdrawCaseInquiryRequest, v1alpha1.WithdrawCaseInquiryResponse]
 	createAuthorityOrder        *connect.Client[v1alpha1.CreateAuthorityOrderRequest, v1alpha1.CreateAuthorityOrderResponse]
 	listAuthorityOrders         *connect.Client[v1alpha1.ListAuthorityOrdersRequest, v1alpha1.ListAuthorityOrdersResponse]
 	getAuthorityOrder           *connect.Client[v1alpha1.GetAuthorityOrderRequest, v1alpha1.GetAuthorityOrderResponse]
@@ -453,6 +543,49 @@ func (c *moderationAdminServiceClient) DecideCase(ctx context.Context, req *conn
 // RevokeHide calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.RevokeHide.
 func (c *moderationAdminServiceClient) RevokeHide(ctx context.Context, req *connect.Request[v1alpha1.RevokeHideRequest]) (*connect.Response[v1alpha1.RevokeHideResponse], error) {
 	return c.revokeHide.CallUnary(ctx, req)
+}
+
+// MarkReport calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.MarkReport.
+func (c *moderationAdminServiceClient) MarkReport(ctx context.Context, req *connect.Request[v1alpha1.MarkReportRequest]) (*connect.Response[v1alpha1.MarkReportResponse], error) {
+	return c.markReport.CallUnary(ctx, req)
+}
+
+// ChangeCaseSeverity calls
+// hawkr.admin.moderation.v1alpha1.ModerationAdminService.ChangeCaseSeverity.
+func (c *moderationAdminServiceClient) ChangeCaseSeverity(ctx context.Context, req *connect.Request[v1alpha1.ChangeCaseSeverityRequest]) (*connect.Response[v1alpha1.ChangeCaseSeverityResponse], error) {
+	return c.changeCaseSeverity.CallUnary(ctx, req)
+}
+
+// CreateCaseNote calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.CreateCaseNote.
+func (c *moderationAdminServiceClient) CreateCaseNote(ctx context.Context, req *connect.Request[v1alpha1.CreateCaseNoteRequest]) (*connect.Response[v1alpha1.CreateCaseNoteResponse], error) {
+	return c.createCaseNote.CallUnary(ctx, req)
+}
+
+// ListCaseNotes calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListCaseNotes.
+func (c *moderationAdminServiceClient) ListCaseNotes(ctx context.Context, req *connect.Request[v1alpha1.ListCaseNotesRequest]) (*connect.Response[v1alpha1.ListCaseNotesResponse], error) {
+	return c.listCaseNotes.CallUnary(ctx, req)
+}
+
+// CreateCaseInquiry calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.CreateCaseInquiry.
+func (c *moderationAdminServiceClient) CreateCaseInquiry(ctx context.Context, req *connect.Request[v1alpha1.CreateCaseInquiryRequest]) (*connect.Response[v1alpha1.CreateCaseInquiryResponse], error) {
+	return c.createCaseInquiry.CallUnary(ctx, req)
+}
+
+// ListCaseInquiries calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListCaseInquiries.
+func (c *moderationAdminServiceClient) ListCaseInquiries(ctx context.Context, req *connect.Request[v1alpha1.ListCaseInquiriesRequest]) (*connect.Response[v1alpha1.ListCaseInquiriesResponse], error) {
+	return c.listCaseInquiries.CallUnary(ctx, req)
+}
+
+// RecordCaseInquiryReply calls
+// hawkr.admin.moderation.v1alpha1.ModerationAdminService.RecordCaseInquiryReply.
+func (c *moderationAdminServiceClient) RecordCaseInquiryReply(ctx context.Context, req *connect.Request[v1alpha1.RecordCaseInquiryReplyRequest]) (*connect.Response[v1alpha1.RecordCaseInquiryReplyResponse], error) {
+	return c.recordCaseInquiryReply.CallUnary(ctx, req)
+}
+
+// WithdrawCaseInquiry calls
+// hawkr.admin.moderation.v1alpha1.ModerationAdminService.WithdrawCaseInquiry.
+func (c *moderationAdminServiceClient) WithdrawCaseInquiry(ctx context.Context, req *connect.Request[v1alpha1.WithdrawCaseInquiryRequest]) (*connect.Response[v1alpha1.WithdrawCaseInquiryResponse], error) {
+	return c.withdrawCaseInquiry.CallUnary(ctx, req)
 }
 
 // CreateAuthorityOrder calls
@@ -582,12 +715,20 @@ func (c *moderationAdminServiceClient) ListViolations(ctx context.Context, req *
 // ModerationAdminServiceHandler is an implementation of the
 // hawkr.admin.moderation.v1alpha1.ModerationAdminService service.
 type ModerationAdminServiceHandler interface {
-	// ListCases 列出案件，開案時間新到舊（同時間依案件 ID 由大到小）；依狀態與對象種類篩選。
+	// ListCases 列出案件，預設開案時間新到舊；排序見 CaseOrder，篩選條件之間是 AND。
 	ListCases(context.Context, *connect.Request[v1alpha1.ListCasesRequest]) (*connect.Response[v1alpha1.ListCasesResponse], error)
-	// GetCase 讀一個案件與它的全部檢舉。案件不存在回 NOT_FOUND。
+	// GetCase 讀一個案件與它的全部檢舉、快照、認定與措施；詢問與註記走 ListCaseInquiries、ListCaseNotes。案件不存在回 NOT_FOUND。
 	GetCase(context.Context, *connect.Request[v1alpha1.GetCaseRequest]) (*connect.Response[v1alpha1.GetCaseResponse], error)
 	DecideCase(context.Context, *connect.Request[v1alpha1.DecideCaseRequest]) (*connect.Response[v1alpha1.DecideCaseResponse], error)
 	RevokeHide(context.Context, *connect.Request[v1alpha1.RevokeHideRequest]) (*connect.Response[v1alpha1.RevokeHideResponse], error)
+	MarkReport(context.Context, *connect.Request[v1alpha1.MarkReportRequest]) (*connect.Response[v1alpha1.MarkReportResponse], error)
+	ChangeCaseSeverity(context.Context, *connect.Request[v1alpha1.ChangeCaseSeverityRequest]) (*connect.Response[v1alpha1.ChangeCaseSeverityResponse], error)
+	CreateCaseNote(context.Context, *connect.Request[v1alpha1.CreateCaseNoteRequest]) (*connect.Response[v1alpha1.CreateCaseNoteResponse], error)
+	ListCaseNotes(context.Context, *connect.Request[v1alpha1.ListCaseNotesRequest]) (*connect.Response[v1alpha1.ListCaseNotesResponse], error)
+	CreateCaseInquiry(context.Context, *connect.Request[v1alpha1.CreateCaseInquiryRequest]) (*connect.Response[v1alpha1.CreateCaseInquiryResponse], error)
+	ListCaseInquiries(context.Context, *connect.Request[v1alpha1.ListCaseInquiriesRequest]) (*connect.Response[v1alpha1.ListCaseInquiriesResponse], error)
+	RecordCaseInquiryReply(context.Context, *connect.Request[v1alpha1.RecordCaseInquiryReplyRequest]) (*connect.Response[v1alpha1.RecordCaseInquiryReplyResponse], error)
+	WithdrawCaseInquiry(context.Context, *connect.Request[v1alpha1.WithdrawCaseInquiryRequest]) (*connect.Response[v1alpha1.WithdrawCaseInquiryResponse], error)
 	// CreateAuthorityOrder 登記主管機關的一份來函（機關、文號、收文時間、種類、內容摘要、指名的對象、期限）。來函是獨立的收件，不是通報。
 	// 對象是任何帳號（帳號必須存在），選填店家（必須屬於帳號）與商品；整個帳號加上它的店家是重疊，invalid_argument。登記時保存期限定為收文後 184 天：
 	// 指名的帳號或店家在 seller 的個資在這之前不會被關店後的清理刪除（不影響恢復營業）；帳號在 seller 沒有店家時照樣登記，no_seller_data 為 true。
@@ -703,6 +844,56 @@ func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ..
 		ModerationAdminServiceRevokeHideProcedure,
 		svc.RevokeHide,
 		connect.WithSchema(moderationAdminServiceMethods.ByName("RevokeHide")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceMarkReportHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceMarkReportProcedure,
+		svc.MarkReport,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("MarkReport")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceChangeCaseSeverityHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceChangeCaseSeverityProcedure,
+		svc.ChangeCaseSeverity,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ChangeCaseSeverity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceCreateCaseNoteHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceCreateCaseNoteProcedure,
+		svc.CreateCaseNote,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("CreateCaseNote")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceListCaseNotesHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceListCaseNotesProcedure,
+		svc.ListCaseNotes,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ListCaseNotes")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceCreateCaseInquiryHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceCreateCaseInquiryProcedure,
+		svc.CreateCaseInquiry,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("CreateCaseInquiry")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceListCaseInquiriesHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceListCaseInquiriesProcedure,
+		svc.ListCaseInquiries,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ListCaseInquiries")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceRecordCaseInquiryReplyHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceRecordCaseInquiryReplyProcedure,
+		svc.RecordCaseInquiryReply,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("RecordCaseInquiryReply")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceWithdrawCaseInquiryHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceWithdrawCaseInquiryProcedure,
+		svc.WithdrawCaseInquiry,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("WithdrawCaseInquiry")),
 		connect.WithHandlerOptions(opts...),
 	)
 	moderationAdminServiceCreateAuthorityOrderHandler := connect.NewUnaryHandler(
@@ -862,6 +1053,22 @@ func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ..
 			moderationAdminServiceDecideCaseHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceRevokeHideProcedure:
 			moderationAdminServiceRevokeHideHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceMarkReportProcedure:
+			moderationAdminServiceMarkReportHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceChangeCaseSeverityProcedure:
+			moderationAdminServiceChangeCaseSeverityHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceCreateCaseNoteProcedure:
+			moderationAdminServiceCreateCaseNoteHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceListCaseNotesProcedure:
+			moderationAdminServiceListCaseNotesHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceCreateCaseInquiryProcedure:
+			moderationAdminServiceCreateCaseInquiryHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceListCaseInquiriesProcedure:
+			moderationAdminServiceListCaseInquiriesHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceRecordCaseInquiryReplyProcedure:
+			moderationAdminServiceRecordCaseInquiryReplyHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceWithdrawCaseInquiryProcedure:
+			moderationAdminServiceWithdrawCaseInquiryHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceCreateAuthorityOrderProcedure:
 			moderationAdminServiceCreateAuthorityOrderHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceListAuthorityOrdersProcedure:
@@ -931,6 +1138,38 @@ func (UnimplementedModerationAdminServiceHandler) DecideCase(context.Context, *c
 
 func (UnimplementedModerationAdminServiceHandler) RevokeHide(context.Context, *connect.Request[v1alpha1.RevokeHideRequest]) (*connect.Response[v1alpha1.RevokeHideResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.RevokeHide is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) MarkReport(context.Context, *connect.Request[v1alpha1.MarkReportRequest]) (*connect.Response[v1alpha1.MarkReportResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.MarkReport is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ChangeCaseSeverity(context.Context, *connect.Request[v1alpha1.ChangeCaseSeverityRequest]) (*connect.Response[v1alpha1.ChangeCaseSeverityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ChangeCaseSeverity is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) CreateCaseNote(context.Context, *connect.Request[v1alpha1.CreateCaseNoteRequest]) (*connect.Response[v1alpha1.CreateCaseNoteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.CreateCaseNote is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ListCaseNotes(context.Context, *connect.Request[v1alpha1.ListCaseNotesRequest]) (*connect.Response[v1alpha1.ListCaseNotesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListCaseNotes is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) CreateCaseInquiry(context.Context, *connect.Request[v1alpha1.CreateCaseInquiryRequest]) (*connect.Response[v1alpha1.CreateCaseInquiryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.CreateCaseInquiry is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ListCaseInquiries(context.Context, *connect.Request[v1alpha1.ListCaseInquiriesRequest]) (*connect.Response[v1alpha1.ListCaseInquiriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListCaseInquiries is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) RecordCaseInquiryReply(context.Context, *connect.Request[v1alpha1.RecordCaseInquiryReplyRequest]) (*connect.Response[v1alpha1.RecordCaseInquiryReplyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.RecordCaseInquiryReply is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) WithdrawCaseInquiry(context.Context, *connect.Request[v1alpha1.WithdrawCaseInquiryRequest]) (*connect.Response[v1alpha1.WithdrawCaseInquiryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.WithdrawCaseInquiry is not implemented"))
 }
 
 func (UnimplementedModerationAdminServiceHandler) CreateAuthorityOrder(context.Context, *connect.Request[v1alpha1.CreateAuthorityOrderRequest]) (*connect.Response[v1alpha1.CreateAuthorityOrderResponse], error) {

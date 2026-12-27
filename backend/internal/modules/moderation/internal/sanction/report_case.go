@@ -571,14 +571,6 @@ type DecideCaseInput struct {
 	ExpectedVersion int64
 }
 
-type ChangeCaseSeverityInput struct {
-	CaseID          uuid.UUID
-	AdminID         int64
-	Severity        Severity
-	Note            string
-	ExpectedVersion int64
-}
-
 type ReportCursor struct {
 	CreatedAt time.Time
 	ID        uuid.UUID

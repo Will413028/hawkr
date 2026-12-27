@@ -14,10 +14,10 @@
 
 ## 1. 範圍與公開介面
 
-- 根套件公開 `Module`：`SubmitReport`、`MyReports`、`DecideCase`、`RevokeHide`（撤銷隱藏認定，§3.1）、`Enforcements`／`Enforcement`／`SubmitEnforcementAppeal`／`DecideAppeal`（買家的處分與申覆，§3.2）、`CreateMeasure`／`CreateBuyerMeasure`（可帶案件，§3.3）、`Case`、`OpenReportCounts`（貼文在進行中案件裡的檢舉數，只算進行中案件，後台貼文列表 A7-2f-5 用）、`Cases`（後台列案件：狀態與對象種類篩選、`(opened_at, id)` 由大到小的 keyset，預設 20、上限 50）、`PurgeExpiredReports`、`AddWorkers`、`PeriodicJobs`，以及只靠 DB、buyer 與 job 佇列的 `Retention`（只處理檢舉說明、冪等紀錄與買家刪除事件；owner 證據清理由各擁有模組負責）。對外 API 是 `httpapi/moderation`：`ModerationAppService`（買家）與 `ModerationAdminService`（`ListCases`、`GetCase`、`DecideCase`、`RevokeHide`，權限 `moderation.cases.list`、`get`、`decide`、`reverse`）（同一個 service 另有措施、申覆決定、認定、待審比對與主管機關來函的方法，見 `moderation/governance.md` §7.1）；`GetCase` 透過 owner API 讀取被檢舉版本；`DecideCase` 在結案的同一個 transaction 寫後台動作紀錄（`platform/adminaudit`，對象 `moderation_case`，detail 只放決定、處置、類別、對象種類與版本，不放理由與說明文字）。後台待辦在 A7-1e.
+- 根套件公開 `Module`：`SubmitReport`、`MyReports`、`DecideCase`、`RevokeHide`（撤銷隱藏認定，§3.1）、`Enforcements`／`Enforcement`／`SubmitEnforcementAppeal`／`DecideAppeal`（買家的處分與申覆，§3.2）、`CreateMeasure`／`CreateBuyerMeasure`（可帶案件，§3.3）、`Case`、`OpenReportCounts`（貼文在進行中案件裡的檢舉數，只算進行中案件，後台貼文列表 A7-2f-5 用）、`Cases`（後台列案件，§10）、`MarkReport`、`ChangeCaseSeverity`、案件的內部註記與詢問（§10）、`PurgeExpiredReports`、`AddWorkers`、`PeriodicJobs`，以及只靠 DB、buyer 與 job 佇列的 `Retention`（只處理檢舉說明、冪等紀錄與買家刪除事件；owner 證據清理由各擁有模組負責）。對外 API 是 `httpapi/moderation`：`ModerationAppService`（買家）與 `ModerationAdminService`（案件的方法與權限見 §10）（同一個 service 另有措施、申覆決定、認定、待審比對與主管機關來函的方法，見 `moderation/governance.md` §7.1）；`GetCase` 透過 owner API 讀取被檢舉版本；`DecideCase` 在結案的同一個 transaction 寫後台動作紀錄（`platform/adminaudit`，對象 `moderation_case`，detail 只放決定、處置、類別、對象種類與版本，不放理由與說明文字）。後台待辦在 A7-1e.
 - 依賴 social、review、im、catalog、seller、buyer、identity、ordering（只用 `ReportableOrder`）；圖片複製、保全與清理由 owner 模組透過 media 完成。
-- 擁有的資料：`moderation.cases`、`reports`、`report_submissions`、`submission_evidence`（每次送出的附件）、`report_requests`、`reporter_daily_counts`。`reports` 一位檢舉人一案一列，只記誰與何時；每次送出（含補充）是一列 `report_submissions`（序號 0 起），類別、說明、訂單編號與證據擁有者種類、snapshot ID 都在這裡，不存證據內容；主鍵 UUIDv7，不建跨 schema FK。案件記主體（買家或店家恰好一個）、嚴重度、`due_at` 與 `paused_at`。
-- `ListCases`、`GetCase`、`DecideCase`、`RevokeHide` 的案件回應都只在 `AuthorKind = STORE` 時設定 `store_id = AuthorID`；它指作者店，不是內容位置店。social 的 STORE author 要符合 `AuthorID = StoreID`。案件的 snapshot 是案件裡最近一次有附證據的送出（`TestCaseReferencesTheEvidenceOfTheLatestSubmission`）；`GetCase` 讀一次，每筆檢舉帶第一次送出的內容與之後的補充（`supplements`）。
+- 擁有的資料：`moderation.cases`、`reports`、`report_submissions`、`submission_evidence`（每次送出的附件）、`report_requests`、`reporter_daily_counts`。`reports` 一位檢舉人一案一列，記誰、何時、標記（值、時間、管理員），以及商品與店家檢舉在第一次送出時的 `product_name`、`store_name`；每次送出（含補充）是一列 `report_submissions`（序號 0 起），類別、說明、訂單編號與證據擁有者種類、snapshot ID 都在這裡，不存證據內容；主鍵 UUIDv7，不建跨 schema FK。案件記主體（買家或店家恰好一個）、嚴重度、`due_at` 與 `paused_at`。
+- 回傳案件的 RPC 以案件主體設定 `store_id` 或 `buyer_id`（恰好一個）。案件的 snapshot 是案件裡最近一次有附證據的送出（`TestCaseReferencesTheEvidenceOfTheLatestSubmission`）；`GetCase` 每筆檢舉列出每一次送出（`submissions`）與它指到的 snapshot ID。
 - 對象：貼文、留言、討論區留言、評價、聊天訊息（`content_id`）與買家（`buyer_id`）。另有店家對評價的回覆（`REVIEW_REPLY`，`content_id` 是評價 ID）。檢舉人是買家或店家（`reporter_buyer_id`、`reporter_store_id` 恰好一欄）：店家只能檢舉聊天訊息；評價、評價回覆與其他對象只有買家檢舉。
 - 商品（`PRODUCT`，`content_id` 是商品 ID）與店家（`STORE`，`subject_store_id`）：模組已支援，對外仍關閉（`httpapi` 的契約沒有這兩種對象，舊的店家檢舉入口不變）。檢舉人只能是買家；曾公開過的店與曾上架過的商品才能檢舉（其他回與不存在相同的 NotFound）；不能檢舉自己的店與自己店的商品（帳號比對）；說明每次送出必填。
 - 發布：`moderation.pub_review_items(at)`（後台待辦，見 §7）；`db/objects.sql` 放函式與複合型別，`db/pub.sql` 是消費端 sqlc 讀的形狀。
@@ -31,7 +31,7 @@
 - 訂單編號（`order_no`，只有商品與店家檢舉可帶，最多 64 字）：`ordering.ReportableOrder` 核對是檢舉人本人在該店的訂單（檢舉商品時訂單要含該商品），不符回同一個 NotFound；每次送出（含補充）都核對。
 - 順序：先驗輸入，再查 (檢舉人, `request_id`)，既有請求回第一次結果（內容不同回 InvalidInput）。重送先於每日額度、短時限流、補充上限與案件狀態，並行時也一樣：拿到案件鎖之後、任何一項額度或上限檢查之前重查一次（`TestConcurrentResendsOfTheTenthSupplementBothSucceed`、`TestConcurrentResendsOfTheLastDailyReportBothSucceed`）。進行中案件已有該檢舉人時是補充（下一點）。新檢舉先做不鎖列的每日額度預檢，再讀對象與作者並由 owner 凍結證據（owner 列鎖在 moderation 案件列之前），建立 snapshot 與第一個 `REPORT_CASE` preservation hold，然後才鎖或插入案件列並重新檢查、增加額度。超額時整個 transaction 回滾，包括 snapshot、SECURE 副本與 preservation hold。掛入既有案件時 `version` 加一；已結案就重試，自己開的案件版本從 1 起。並行撞到唯一鍵時整筆回滾後重試。
 - 補充：同一人對同一對象、案件仍進行中時的再次送出，掛在原檢舉下，回應 `supplemented` 為 true、`create_time` 是原檢舉的收件時間。不吃每日額度，走帳號的短時限流（下一點）；最多 10 次，第 11 次是 FailedPrecondition；案件版本加一，管理員手上的舊版本結案會衝突。內容沒變時重用快照；對象已讀不到、或被檢舉的買家已關閉帳號時只收文字（圖片不可用仍回錯誤；檢舉人自己已關閉仍拒絕，`TestSupplementOfAClosedBuyerTargetKeepsOnlyTheText`）。
-- 短時限流（帳號 10 分鐘 5 次、1 小時 10 次，`SubmitReport` 與 `AddReportSupplement` 各自計數）：`httpapi/moderation` 送出前問 `CountsTowardReportLimit`，補充與第一次檢舉商品、店家才扣；`request_id` 記過的重送、超過補充上限、結案後以 `report_id` 補充不扣。第一次還沒寫入時的並行重送會各扣一次（`TestOnlyNewSupplementsCountAgainstTheRateLimit`、`TestFirstProductAndStoreReportsCountAgainstTheRateLimit`）。
+- 短時限流（帳號 10 分鐘 5 次、1 小時 10 次，`SubmitReport` 與 `AddReportSupplement` 同一帳號共用同一份額度，`TestSubmitReportAndAddReportSupplementShareOneQuota`）：`httpapi/moderation` 送出前問 `CountsTowardReportLimit`，補充與第一次檢舉商品、店家才扣；`request_id` 記過的重送、超過補充上限、結案後以 `report_id` 補充不扣。第一次還沒寫入時的並行重送會各扣一次（`TestOnlyNewSupplementsCountAgainstTheRateLimit`、`TestFirstProductAndStoreReportsCountAgainstTheRateLimit`）。
 - 期限：每次送出以該類別計算（`model.Clock`），案件取最早者；嚴重度取較重者，管理員改過就以管理員的為準；補充解除暫停並把暫停時間加回期限（`TestClockFollowsTheDeadlineRules`、`TestSupplementRaisesSeverityAndNeverDelaysTheDeadline`）。
 - 每日上限：每位檢舉人（買家與店家各自計數，上限相同）每個台北日（`platform/twtime.Day`）最多新增 20 筆，單一 upsert 原子地換日重算、未達上限才加一；到上限且是新檢舉回 ResourceExhausted，重試時間是到下一個台北午夜。
 - 案件：`INSERT … ON CONFLICT DO NOTHING` 之後讀進行中的案件；一個對象至多一個進行中案件（內容、買家、店家三個 partial UNIQUE），檢舉掛進它。結案後新檢舉開新案件。
@@ -143,7 +143,8 @@ owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 ac
 
 ## 8. 我的檢舉（`internal/httpapi/moderation`）
 
-- `ListMyReports`、`ListMyStoreReports` 只讀 moderation 的檢舉，所有對象同一個形狀（`MyReportItem`：`id`、`category`、`description`、`create_time`、`resolve_time`、`target`、`outcome`）。新到舊，keyset `(created_at, id)`，`page_size` 預設 20、上限 50；token 綁 procedure 與檢舉人。案件進行中時 `outcome` 與 `resolve_time` 不設。守門：`TestListMyReportsPagesOnlyTheCallersReports`、`TestListMyReportsMapsItemsAndPages`。
+- `ListMyReports`、`ListMyStoreReports` 只讀 moderation 的檢舉，所有對象同一個形狀（`MyReportItem`：`id`、`category`、`description`、`create_time`、`resolve_time`、`target`、`outcome`、`product_name`、`store_name`、`decision_note`）。新到舊，keyset `(created_at, id)`，`page_size` 預設 20、上限 50；token 綁 procedure 與檢舉人。案件進行中時 `resolve_time` 不設，`outcome` 只在該檢舉被標為內容不足時設為 `INSUFFICIENT`（§10）。守門：`TestListMyReportsPagesOnlyTheCallersReports`、`TestListMyReportsMapsItemsAndPages`。
+- 名稱與說明：對象是商品時 `product_name` 是商品名稱、`store_name` 是店家名稱；對象是店家時只有 `store_name`；其他對象兩者都不設。兩個名稱是檢舉第一次送出時讀到、存在 `reports` 列上的值，之後改名、下架或刪除不變，清單一次查齊；沒有值時不設，由 client 顯示對象種類。`decision_note` 是案件給檢舉人的說明，只在結案後且非空時設；內部註記與給被處分者的說明不出現（`TestMyReportsKeepTheNamesFrozenAtSubmissionAndHideTheNoteUntilDecided`）。
 - `GetMyReport` 只給買家檢舉人，別人的與不存在的同一個 NotFound；`submissions` 依序號列每次送出（類別、說明、訂單編號、時間、附件數），`can_supplement` 是案件進行中且未達 10 則。停權帳號可讀。
 - `AddReportSupplement` 以 `report_id` 補充：對象取自原檢舉，走與 `SubmitReport` 補充相同的路徑（`request_id` 必填、附件、凍結、期限）。案件已結案是 FailedPrecondition，不開新檢舉、不扣額度；重送仍回第一次結果（`TestSupplementByReportIDAddsToThatReportOnlyWhileItsCaseIsOpen`）。受限中的買家可用，停權中的不可。
 
@@ -153,3 +154,21 @@ owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 ac
 - 沒有唯一鍵：job 執行時才讀現行內容，任何以內容 ID 或識別組成的鍵都可能讓需要的 job 被執行中、已讀到舊內容的 job 去重（A→B→A）。重複的 job 無害：店家列鎖序列化它們，後到的 `AssessRepostInTx` 回 `AssessActionNone`。
 - 執行：交易外呼叫擁有者的 `MatchContent`；命中後開一個交易：`LockRepostParties`（經 `seller.LockAccountStores`，重刊者、根來源、命中來源三個帳號的全部店家，帳號升序），鎖後重讀根來源與命中來源，已失效就放棄、不凍結 → 擁有者的 `FreezeMatched`（核對內容識別並凍結）→ `AssessRepostInTx`（鎖後重讀來源處分）。擁有者放棄或處置結果是 `AssessActionNone` 時整個交易回滾，不留快照與 SECURE 副本列；開待審時同一交易直接呼叫擁有者的 `OpenMatchReview`，由它掛 `MATCH_REVIEW` 保全，沒有 grace。輸入、找不到、前提或權限類錯誤取消 job，其餘交給 River 重試。
 - 鎖序：`seller` 店家列 → 內容列 → 處分列 → `contentmatch` → `preservation`。守門：`internal/app` 的 `TestProductionLifecycleEventsRespectLockOrder`。
+
+## 10. 後台案件操作（`httpapi/moderation` 的 `ModerationAdminService`）
+
+| 方法 | 權限 | 行為 |
+|---|---|---|
+| `ListCases` | `moderation.cases.list` | 篩選 `state`、`target_kinds`、`store_id`、`buyer_id`、`awaiting_seller`（有未回覆詢問的進行中案件）；`order` 是開案時間新到舊（預設）或期限早到晚（暫停的案件照凍結的 `due_at` 排），keyset 加 id 分頁，預設 20、上限 50 |
+| `GetCase` | `moderation.cases.get` | 案件、每筆檢舉的每次送出與附件檢視網址、各次送出指到的快照（新到舊、不重複）、認定與措施；詢問與註記另外分頁讀 |
+| `DecideCase`、`RevokeHide` | `moderation.cases.decide`、`reverse` | §3；下架以 `submission`（檢舉 ID 與送出序號）指定證據 |
+| `MarkReport` | `moderation.reports.mark` | 對一筆檢舉設定或清除一個標記 `INSUFFICIENT`、`DUPLICATE`、`ABUSIVE` |
+| `ChangeCaseSeverity` | `moderation.cases.change_severity` | 改嚴重度，必須附原因，寫成案件的內部註記並以現在時間重算期限 |
+| `CreateCaseNote`、`ListCaseNotes` | `moderation.case_notes.create`、`list` | 內部註記，只新增，不改案件版本，已結案也可寫 |
+| `CreateCaseInquiry`、`ListCaseInquiries`、`RecordCaseInquiryReply`、`WithdrawCaseInquiry` | `moderation.case_inquiries.create`、`list`、`record_reply`、`withdraw` | 只有主體是店家的案件可發（外鍵 `(case_id, store_id)`）；欄位與重送規則見 `moderation/governance.md` §8 |
+
+- 版本：`MarkReport`、`ChangeCaseSeverity`、決定帶案件的 etag，過期或已結案是版本衝突。標記、改嚴重度、詢問的建立、回覆與撤回讓版本前進並在同一個 transaction 寫後台動作紀錄（`TestMarkReportIsAuditedVersionedAndClearable`）。
+- 標記：同一個標記重送不寫入。`INSUFFICIENT` 立即出現在檢舉人的 `outcome`，檢舉人補充後清除；`DUPLICATE`、`ABUSIVE` 結案後才出現在 `outcome`，補充不清除。全部檢舉都被標記也不自動結案（`TestInsufficientShowsImmediatelyAndASupplementClearsIt`、`TestMarkingEveryReportDoesNotCloseTheCase`）。
+- 期限與詢問：發詢問讓案件暫停（`paused_at`），有 `FOOD_SAFETY` 送出的案件不暫停；回覆、撤回或新的送出解除暫停並把暫停時間加回期限，以記錄當下的時間計算（`TestInquiryPausesTheDeadlineAndReplyOrWithdrawalResumesIt`、`TestFoodSafetyCaseIsNotPausedByAnInquiry`、`TestANewSubmissionResumesAPausedCase`）。結案撤回未回覆的詢問。
+- 聊天訊息案件的 `inquiry_warning` 由伺服器給句子：向賣家發詢問可能讓賣家知道檢舉人是誰。
+- 附件：`GET /api/files/admin/moderation/reports/{report_id}/submissions/{seq}/evidence/{position}`（`moderation.report_evidence.get`），每次讀取先寫 `evidence_accesses`，寫不進去就不讀；已清除的附件是 NotFound（`TestReadingAReportAttachmentLeavesARecordAndClearedOnesAreNotFound`）。

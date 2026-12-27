@@ -76,6 +76,16 @@ const (
 	ModerationCasesGet                     Permission = "moderation.cases.get"
 	ModerationCasesDecide                  Permission = "moderation.cases.decide"
 	ModerationCasesReverse                 Permission = "moderation.cases.reverse"
+	ModerationCasesChangeSeverity          Permission = "moderation.cases.change_severity"
+	ModerationReportsMark                  Permission = "moderation.reports.mark"
+	ModerationReportEvidenceGet            Permission = "moderation.report_evidence.get"
+	ModerationCaseNotesCreate              Permission = "moderation.case_notes.create"
+	ModerationCaseNotesList                Permission = "moderation.case_notes.list"
+	ModerationCaseInquiriesCreate          Permission = "moderation.case_inquiries.create"
+	ModerationCaseInquiriesList            Permission = "moderation.case_inquiries.list"
+	ModerationCaseInquiriesRecordReply     Permission = "moderation.case_inquiries.record_reply"
+	ModerationCaseInquiriesWithdraw        Permission = "moderation.case_inquiries.withdraw"
+	ModerationCaseInquiryEvidenceGet       Permission = "moderation.case_inquiry_evidence.get"
 	NotificationAnnouncementsList          Permission = "notification.announcements.list"
 	NotificationAnnouncementsCreate        Permission = "notification.announcements.create"
 	NotificationDeliveriesResend           Permission = "notification.deliveries.resend"
@@ -128,14 +138,6 @@ const (
 	SellerCasesList                        Permission = "seller.cases.list"
 	SellerCasesGet                         Permission = "seller.cases.get"
 	SellerCasesDecide                      Permission = "seller.cases.decide"
-	SellerCasesChangeSeverity              Permission = "seller.cases.change_severity"
-	SellerCaseNotesCreate                  Permission = "seller.case_notes.create"
-	SellerCaseNotesList                    Permission = "seller.case_notes.list"
-	SellerCaseInquiriesCreate              Permission = "seller.case_inquiries.create"
-	SellerCaseInquiriesList                Permission = "seller.case_inquiries.list"
-	SellerCaseInquiriesRecordReply         Permission = "seller.case_inquiries.record_reply"
-	SellerCaseInquiriesWithdraw            Permission = "seller.case_inquiries.withdraw"
-	SellerCaseInquiryEvidenceGet           Permission = "seller.case_inquiry_evidence.get"
 	SellerAuthorityOrdersCreate            Permission = "seller.authority_orders.create"
 	SellerAuthorityOrdersList              Permission = "seller.authority_orders.list"
 	SellerAuthorityOrdersGet               Permission = "seller.authority_orders.get"
@@ -143,7 +145,6 @@ const (
 	SellerAuthorityOrdersExtendHold        Permission = "seller.authority_orders.extend_hold"
 	SellerAuthorityOrdersRecordNotice      Permission = "seller.authority_orders.record_target_notice"
 	SellerAuthorityOrdersRevoke            Permission = "seller.authority_orders.revoke"
-	SellerReportEvidenceGet                Permission = "seller.report_evidence.get"
 	SellerViolationsList                   Permission = "seller.violations.list"
 	SellerViolationsGet                    Permission = "seller.violations.get"
 	SellerMeasuresList                     Permission = "seller.measures.list"
@@ -193,6 +194,8 @@ func Catalog() []Permission {
 		ImageaiAiQuotasGet, ImageaiAiQuotasUpdate, ImageaiAiQuotasDelete,
 		LegacyGatewayForward,
 		ModerationCasesList, ModerationCasesGet, ModerationCasesDecide, ModerationCasesReverse,
+		ModerationCasesChangeSeverity, ModerationReportsMark, ModerationReportEvidenceGet, ModerationCaseNotesCreate, ModerationCaseNotesList,
+		ModerationCaseInquiriesCreate, ModerationCaseInquiriesList, ModerationCaseInquiriesRecordReply, ModerationCaseInquiriesWithdraw, ModerationCaseInquiryEvidenceGet,
 		NotificationAnnouncementsList, NotificationAnnouncementsCreate, NotificationDeliveriesResend, NotificationUnreachedNotificationsList,
 		OrderingOrdersList, OrderingOrdersGet, OrderingRecipientContactsReveal, OrderingReturnDetailsReveal, OrderingRefundsWaive,
 		PaymentAccountsGet, PaymentAccountsRefresh, PaymentAccountsRetryCreate, PaymentAccountsRetryPurge, PaymentAccountsDeleteMapping,
@@ -204,9 +207,8 @@ func Catalog() []Permission {
 		SellerKYCApplicationsRequery,
 		SellerKYCDocumentAccessesList, SellerKYCDocumentsGet,
 		SellerReportsList, SellerReportsGet, SellerReportsMarkSupplementsSeen, SellerReportsTriage, SellerReportsResolve, SellerReportsMove,
-		SellerCasesList, SellerCasesGet, SellerCasesDecide, SellerCasesChangeSeverity,
-		SellerCaseNotesCreate, SellerCaseNotesList, SellerReportEvidenceGet,
-		SellerCaseInquiriesCreate, SellerCaseInquiriesList, SellerCaseInquiriesRecordReply, SellerCaseInquiriesWithdraw, SellerCaseInquiryEvidenceGet,
+		SellerCasesList, SellerCasesGet, SellerCasesDecide,
+
 		SellerAuthorityOrdersCreate, SellerAuthorityOrdersList, SellerAuthorityOrdersGet, SellerAuthorityOrdersComplete, SellerAuthorityOrdersExtendHold,
 		SellerAuthorityOrdersRecordNotice, SellerAuthorityOrdersRevoke,
 		SellerViolationsList, SellerViolationsGet,

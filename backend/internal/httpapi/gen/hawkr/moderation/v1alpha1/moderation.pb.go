@@ -115,6 +115,12 @@ const (
 	ReportOutcome_REPORT_OUTCOME_VIOLATION ReportOutcome = 2
 	// 案件認定不違規。
 	ReportOutcome_REPORT_OUTCOME_NO_VIOLATION ReportOutcome = 3
+	// 內容不足：仍可補充，補充後回到沒有結果。
+	ReportOutcome_REPORT_OUTCOME_INSUFFICIENT ReportOutcome = 4
+	// 重複：結案後才出現。
+	ReportOutcome_REPORT_OUTCOME_DUPLICATE ReportOutcome = 5
+	// 濫報：結案後才出現。
+	ReportOutcome_REPORT_OUTCOME_ABUSIVE ReportOutcome = 6
 )
 
 // Enum value maps for ReportOutcome.
@@ -123,11 +129,17 @@ var (
 		0: "REPORT_OUTCOME_UNSPECIFIED",
 		2: "REPORT_OUTCOME_VIOLATION",
 		3: "REPORT_OUTCOME_NO_VIOLATION",
+		4: "REPORT_OUTCOME_INSUFFICIENT",
+		5: "REPORT_OUTCOME_DUPLICATE",
+		6: "REPORT_OUTCOME_ABUSIVE",
 	}
 	ReportOutcome_value = map[string]int32{
 		"REPORT_OUTCOME_UNSPECIFIED":  0,
 		"REPORT_OUTCOME_VIOLATION":    2,
 		"REPORT_OUTCOME_NO_VIOLATION": 3,
+		"REPORT_OUTCOME_INSUFFICIENT": 4,
+		"REPORT_OUTCOME_DUPLICATE":    5,
+		"REPORT_OUTCOME_ABUSIVE":      6,
 	}
 )
 
@@ -681,6 +693,9 @@ type MyReportItem struct {
 	ResolveTime   *timestamppb.Timestamp  `protobuf:"bytes,5,opt,name=resolve_time,json=resolveTime,proto3,oneof" json:"resolve_time,omitempty"`
 	Target        *ReportTarget           `protobuf:"bytes,8,opt,name=target,proto3" json:"target,omitempty"`
 	Outcome       *ReportOutcome          `protobuf:"varint,9,opt,name=outcome,proto3,enum=hawkr.moderation.v1alpha1.ReportOutcome,oneof" json:"outcome,omitempty"`
+	ProductName   *string                 `protobuf:"bytes,10,opt,name=product_name,json=productName,proto3,oneof" json:"product_name,omitempty"`
+	StoreName     *string                 `protobuf:"bytes,11,opt,name=store_name,json=storeName,proto3,oneof" json:"store_name,omitempty"`
+	DecisionNote  *string                 `protobuf:"bytes,12,opt,name=decision_note,json=decisionNote,proto3,oneof" json:"decision_note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -762,6 +777,27 @@ func (x *MyReportItem) GetOutcome() ReportOutcome {
 		return *x.Outcome
 	}
 	return ReportOutcome_REPORT_OUTCOME_UNSPECIFIED
+}
+
+func (x *MyReportItem) GetProductName() string {
+	if x != nil && x.ProductName != nil {
+		return *x.ProductName
+	}
+	return ""
+}
+
+func (x *MyReportItem) GetStoreName() string {
+	if x != nil && x.StoreName != nil {
+		return *x.StoreName
+	}
+	return ""
+}
+
+func (x *MyReportItem) GetDecisionNote() string {
+	if x != nil && x.DecisionNote != nil {
+		return *x.DecisionNote
+	}
+	return ""
 }
 
 type MyReportSubmission struct {
@@ -1702,7 +1738,7 @@ const file_hawkr_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\"\x87\x01\n" +
 	"\x1aListMyStoreReportsResponse\x12A\n" +
 	"\areports\x18\x01 \x03(\v2'.hawkr.moderation.v1alpha1.MyReportItemR\areports\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xc9\x03\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xf1\x04\n" +
 	"\fMyReportItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12A\n" +
 	"\bcategory\x18\x02 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryR\bcategory\x12 \n" +
@@ -1711,10 +1747,18 @@ const file_hawkr_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"createTime\x12B\n" +
 	"\fresolve_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampH\x00R\vresolveTime\x88\x01\x01\x12?\n" +
 	"\x06target\x18\b \x01(\v2'.hawkr.moderation.v1alpha1.ReportTargetR\x06target\x12G\n" +
-	"\aoutcome\x18\t \x01(\x0e2(.hawkr.moderation.v1alpha1.ReportOutcomeH\x01R\aoutcome\x88\x01\x01B\x0f\n" +
+	"\aoutcome\x18\t \x01(\x0e2(.hawkr.moderation.v1alpha1.ReportOutcomeH\x01R\aoutcome\x88\x01\x01\x12&\n" +
+	"\fproduct_name\x18\n" +
+	" \x01(\tH\x02R\vproductName\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"store_name\x18\v \x01(\tH\x03R\tstoreName\x88\x01\x01\x12(\n" +
+	"\rdecision_note\x18\f \x01(\tH\x04R\fdecisionNote\x88\x01\x01B\x0f\n" +
 	"\r_resolve_timeB\n" +
 	"\n" +
-	"\b_outcomeJ\x04\b\x06\x10\aJ\x04\b\a\x10\bR\tcommunityR\x05store\"\xf8\x01\n" +
+	"\b_outcomeB\x0f\n" +
+	"\r_product_nameB\r\n" +
+	"\v_store_nameB\x10\n" +
+	"\x0e_decision_noteJ\x04\b\x06\x10\aJ\x04\b\a\x10\bR\tcommunityR\x05store\"\xf8\x01\n" +
 	"\x12MyReportSubmission\x12A\n" +
 	"\bcategory\x18\x01 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryR\bcategory\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x19\n" +
@@ -1802,11 +1846,14 @@ const file_hawkr_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"\x1fREPORT_TARGET_KIND_CHAT_MESSAGE\x10\x06\x12#\n" +
 	"\x1fREPORT_TARGET_KIND_REVIEW_REPLY\x10\a\x12\x1e\n" +
 	"\x1aREPORT_TARGET_KIND_PRODUCT\x10\b\x12\x1c\n" +
-	"\x18REPORT_TARGET_KIND_STORE\x10\t*\x8c\x01\n" +
+	"\x18REPORT_TARGET_KIND_STORE\x10\t*\xe7\x01\n" +
 	"\rReportOutcome\x12\x1e\n" +
 	"\x1aREPORT_OUTCOME_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18REPORT_OUTCOME_VIOLATION\x10\x02\x12\x1f\n" +
-	"\x1bREPORT_OUTCOME_NO_VIOLATION\x10\x03\"\x04\b\x01\x10\x01*\x16REPORT_OUTCOME_PENDING*\xc7\x01\n" +
+	"\x1bREPORT_OUTCOME_NO_VIOLATION\x10\x03\x12\x1f\n" +
+	"\x1bREPORT_OUTCOME_INSUFFICIENT\x10\x04\x12\x1c\n" +
+	"\x18REPORT_OUTCOME_DUPLICATE\x10\x05\x12\x1a\n" +
+	"\x16REPORT_OUTCOME_ABUSIVE\x10\x06\"\x04\b\x01\x10\x01*\x16REPORT_OUTCOME_PENDING*\xc7\x01\n" +
 	"\x0fEnforcementKind\x12 \n" +
 	"\x1cENFORCEMENT_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18ENFORCEMENT_KIND_WARNING\x10\x01\x12&\n" +

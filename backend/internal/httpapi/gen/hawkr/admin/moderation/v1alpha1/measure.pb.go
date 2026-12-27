@@ -503,9 +503,9 @@ type Evidence struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 佐證在這筆通報或申覆裡的順序（從 0 起）。
 	Position int32 `protobuf:"varint,1,opt,name=position,proto3" json:"position,omitempty"`
-	// 相對於 API 的網址：通報的佐證是 GET /api/files/admin/seller/reports/{report_id}/evidence/{position}，申覆的佐證是
+	// 相對於 API 的網址：通報的佐證是 GET /api/files/admin/moderation/reports/{report_id}/submissions/{seq}/evidence/{position}，申覆的佐證是
 	// GET /api/files/admin/moderation/measure_requests/{request_id}/evidence/{position}，詢問回覆的附件是
-	// GET /api/files/admin/seller/case_inquiries/{inquiry_id}/evidence/{position}；管理員的驗證與 Connect 方法相同
+	// GET /api/files/admin/moderation/case_inquiries/{inquiry_id}/evidence/{position}；管理員的驗證與 Connect 方法相同
 	// （Authorization: Bearer；admin 的 BFF 以 /api/bff 為前綴轉送）。回應是檔案本身，Cache-Control: no-store。
 	ViewUri       string `protobuf:"bytes,2,opt,name=view_uri,json=viewUri,proto3" json:"view_uri,omitempty"`
 	unknownFields protoimpl.UnknownFields

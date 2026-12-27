@@ -4,6 +4,7 @@ import type { CollectionKind } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1
 import type { ContactRevealReason } from "@hawkr/api/gen/hawkr/admin/common/v1alpha1/contact_reveal_pb";
 import type { AuditOrigin, AuthorizationAction, AuthorizationSource, AuthorizationStatusFilter, GrantOutcome, PreflightDenial } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import type { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import type { ReportMark } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import type { RecipientRevealReason } from "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb";
 import type { AssistantTool } from "@hawkr/api/gen/hawkr/assistant/v1alpha1/assistant_pb";
 import type { Gender } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
@@ -71,6 +72,9 @@ export type UiTextKey =
 	| "admin.moderation.MeasureKind.label.MEASURE_KIND_SUSPENSION"
 	| "admin.moderation.MeasureKind.label.MEASURE_KIND_TERMINATION"
 	| "admin.moderation.MeasureKind.label.MEASURE_KIND_WARNING"
+	| "admin.moderation.ReportMark.REPORT_MARK_ABUSIVE"
+	| "admin.moderation.ReportMark.REPORT_MARK_DUPLICATE"
+	| "admin.moderation.ReportMark.REPORT_MARK_INSUFFICIENT"
 	| "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_BUYER_COMPLAINT"
 	| "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_DELIVERY_DISPUTE"
 	| "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_LEGAL_REQUEST"
@@ -263,6 +267,9 @@ export type UiTextKey =
 	| "moderation.EnforcementState.ENFORCEMENT_STATE_ENDED"
 	| "moderation.EnforcementState.ENFORCEMENT_STATE_REVOKED"
 	| "moderation.MyReportItem.outcome_unset"
+	| "moderation.ReportOutcome.REPORT_OUTCOME_ABUSIVE"
+	| "moderation.ReportOutcome.REPORT_OUTCOME_DUPLICATE"
+	| "moderation.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT"
 	| "moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION"
 	| "moderation.ReportOutcome.REPORT_OUTCOME_VIOLATION"
 	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_BUYER"
@@ -848,6 +855,18 @@ export function adminModerationMeasureKindLabel(v: MeasureKind): UiMessage | und
 	return { key };
 }
 
+const ADMIN_MODERATION_REPORT_MARK: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.moderation.ReportMark.REPORT_MARK_INSUFFICIENT",
+	2: "admin.moderation.ReportMark.REPORT_MARK_DUPLICATE",
+	3: "admin.moderation.ReportMark.REPORT_MARK_ABUSIVE",
+};
+
+export function adminModerationReportMark(v: ReportMark): UiMessage | undefined {
+	const key = ADMIN_MODERATION_REPORT_MARK[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
 const ADMIN_ORDERING_RECIPIENT_REVEAL_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_BUYER_COMPLAINT",
 	2: "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_DELIVERY_DISPUTE",
@@ -1420,6 +1439,9 @@ export function moderationMyReportItemOutcomeUnset(): UiMessage {
 const MODERATION_REPORT_OUTCOME: Readonly<Partial<Record<number, UiTextKey>>> = {
 	2: "moderation.ReportOutcome.REPORT_OUTCOME_VIOLATION",
 	3: "moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION",
+	4: "moderation.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT",
+	5: "moderation.ReportOutcome.REPORT_OUTCOME_DUPLICATE",
+	6: "moderation.ReportOutcome.REPORT_OUTCOME_ABUSIVE",
 };
 
 export function moderationReportOutcome(v: ReportOutcome): UiMessage | undefined {

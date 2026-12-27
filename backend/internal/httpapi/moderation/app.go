@@ -139,7 +139,7 @@ func (h *App) SubmitReport(ctx context.Context, req *connect.Request[pb.SubmitRe
 	if err != nil {
 		return nil, err
 	}
-	res, err := h.submit(ctx, acct.ID, moderationv1alpha1connect.ModerationAppServiceSubmitReportProcedure, reporter)
+	res, err := h.submit(ctx, acct.ID, reporter)
 	if err != nil {
 		return nil, err
 	}
@@ -150,8 +150,8 @@ func (h *App) SubmitReport(ctx context.Context, req *connect.Request[pb.SubmitRe
 	}), nil
 }
 
-func (h *App) submit(ctx context.Context, accountID int64, procedure string, in moderation.SubmitInput) (moderation.SubmitResult, error) {
-	if err := h.countReport(ctx, accountID, procedure, in); err != nil {
+func (h *App) submit(ctx context.Context, accountID int64, in moderation.SubmitInput) (moderation.SubmitResult, error) {
+	if err := h.countReport(ctx, accountID, in); err != nil {
 		return moderation.SubmitResult{}, rpc.WithFieldPaths(err, submitPaths)
 	}
 	res, err := h.reports.SubmitReport(ctx, in)
@@ -161,7 +161,7 @@ func (h *App) submit(ctx context.Context, accountID int64, procedure string, in 
 	return res, nil
 }
 
-func (h *App) countReport(ctx context.Context, accountID int64, procedure string, in moderation.SubmitInput) error {
+func (h *App) countReport(ctx context.Context, accountID int64, in moderation.SubmitInput) error {
 	counts, err := h.reports.CountsTowardReportLimit(ctx, in)
 	if err != nil || !counts {
 		return err
@@ -169,7 +169,7 @@ func (h *App) countReport(ctx context.Context, accountID int64, procedure string
 	limits := make([]httpseller.Limit, len(reportQuotas))
 	for i, q := range reportQuotas {
 		limits[i] = httpseller.Limit{
-			Key:   "report|" + procedure + "|" + q.window.String() + "|" + strconv.FormatInt(accountID, 10),
+			Key:   "report|" + q.window.String() + "|" + strconv.FormatInt(accountID, 10),
 			Quota: q.limit, Window: q.window,
 		}
 	}
@@ -218,7 +218,7 @@ func (h *App) AddReportSupplement(ctx context.Context, req *connect.Request[pb.A
 	if err != nil {
 		return nil, err
 	}
-	if _, err := h.submit(ctx, acct.ID, moderationv1alpha1connect.ModerationAppServiceAddReportSupplementProcedure, moderation.SubmitInput{
+	if _, err := h.submit(ctx, acct.ID, moderation.SubmitInput{
 		ReporterBuyerID: buyerID, Target: mine.Item.Target, ReportID: &id, RequestID: requestID,
 		Category: rpc.EnumFromProto[policy.Category](req.Msg.GetCategory()), Description: req.Msg.GetDescription(), EvidenceTokens: req.Msg.GetEvidenceStagedTokens(),
 	}); err != nil {
@@ -341,6 +341,15 @@ func reportItemPB(it moderation.ReportItem) *pb.MyReportItem {
 		CreateTime:  timestamppb.New(it.Report.CreatedAt),
 		Target:      targetPB(it.Target),
 		Outcome:     outcomePB(it.Report.Outcome),
+	}
+	if it.ProductName != "" {
+		item.ProductName = &it.ProductName
+	}
+	if it.StoreName != "" {
+		item.StoreName = &it.StoreName
+	}
+	if it.DecisionNote != "" {
+		item.DecisionNote = &it.DecisionNote
 	}
 	if it.ClosedAt != nil {
 		item.ResolveTime = timestamppb.New(*it.ClosedAt)

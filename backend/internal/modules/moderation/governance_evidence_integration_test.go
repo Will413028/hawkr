@@ -19,18 +19,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) reportWithEvidence(t *testing.T, storeID, ownerAccountID int64, names ...string) StoreReport {
-	t.Helper()
-	f.everExposed(t, storeID)
-	reporter := ownerAccountID + 1000
-	r, err := f.module.SubmitStoreReport(context.Background(), SubmitReportInput{
-		StoreID: storeID, ReporterBuyerID: 5, AccountID: reporter, Category: policy.FoodSafety,
-		Description: "附圖", EvidenceTokens: f.evidence(t, media.Uploader{ID: reporter}, names...),
-	})
-	must(t, err)
-	return *r.Report
-}
-
 func (f *fixture) appealable(t *testing.T) (int64, seller.Store, Measure) {
 	t.Helper()
 	accountID, s := f.open(t)
@@ -85,21 +73,19 @@ func TestEvidenceReadIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	ctx := context.Background()
-	accountID, s, m := f.appealable(t)
-	report := f.reportWithEvidence(t, s.StoreID, accountID, "r0", "r1")
-	f.appeal(t, accountID, m, "已改善", "a0")
+	accountID, _, m := f.appealable(t)
+	f.appeal(t, accountID, m, "已改善", "a0", "a1")
 	appealed := f.measureOf(t, m.ID)
 	request := appealed.Appeal().ID
 
 	for name, in := range map[string]ReadEvidenceInput{
-		"位置沒有佐證":     {AdminID: 9, Kind: EvidenceReport, RefID: report.ID, Position: 2},
-		"負的位置":       {AdminID: 9, Kind: EvidenceReport, RefID: report.ID, Position: -1},
-		"位置超出上限":     {AdminID: 9, Kind: EvidenceReport, RefID: report.ID, Position: 5},
-		"不存在的通報":     {AdminID: 9, Kind: EvidenceReport, RefID: uuid.NewV7(), Position: 0},
+		"位置沒有佐證":     {AdminID: 9, Kind: EvidenceRequest, RefID: request, Position: 2},
+		"負的位置":       {AdminID: 9, Kind: EvidenceRequest, RefID: request, Position: -1},
+		"位置超出上限":     {AdminID: 9, Kind: EvidenceRequest, RefID: request, Position: 5},
+		"不存在的請求":     {AdminID: 9, Kind: EvidenceRequest, RefID: uuid.NewV7(), Position: 0},
 		"以請求 ID 讀通報": {AdminID: 9, Kind: EvidenceReport, RefID: request, Position: 0},
 		"以措施 ID 讀申訴": {AdminID: 9, Kind: EvidenceRequest, RefID: m.ID, Position: 0},
-		"以通報 ID 讀申訴": {AdminID: 9, Kind: EvidenceRequest, RefID: report.ID, Position: 0},
-		"不認得的種類":     {AdminID: 9, Kind: "OTHER", RefID: report.ID, Position: 0},
+		"不認得的種類":     {AdminID: 9, Kind: "OTHER", RefID: request, Position: 0},
 	} {
 		if _, err := f.module.ReadEvidence(ctx, in); apperr.KindOf(err) != apperr.KindNotFound {
 			t.Fatalf("%s：%v", name, err)
@@ -109,28 +95,19 @@ func TestEvidenceReadIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 		t.Fatal("找不到的佐證不能留下紀錄或問 media")
 	}
 
-	got, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceReport, RefID: report.ID, Position: 1})
+	got, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 11, Kind: EvidenceRequest, RefID: request, Position: 1})
 	must(t, err)
-	if !bytes.Equal(fileData(t, got), evidencePDF("r1")) || got.ContentType != "application/pdf" {
-		t.Fatalf("report evidence type=%s", got.ContentType)
-	}
-	got, err = f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 11, Kind: EvidenceRequest, RefID: request, Position: 0})
-	must(t, err)
-	if !bytes.Equal(fileData(t, got), evidencePDF("a0")) || got.ContentType != "application/pdf" {
+	if !bytes.Equal(fileData(t, got), evidencePDF("a1")) || got.ContentType != "application/pdf" {
 		t.Fatalf("appeal evidence type=%s", got.ContentType)
 	}
-	if n := f.countRows(t, "SELECT count(*) FROM moderation.evidence_accesses WHERE report_id = $1 AND request_id IS NULL AND position = 1 AND admin_id = 9 AND accessed_at = $2",
-		report.ID, f.now); n != 1 {
-		t.Fatalf("report access rows=%d", n)
-	}
-	if n := f.countRows(t, "SELECT count(*) FROM moderation.evidence_accesses WHERE request_id = $1 AND report_id IS NULL AND position = 0 AND admin_id = 11", request); n != 1 {
+	if n := f.countRows(t, "SELECT count(*) FROM moderation.evidence_accesses WHERE request_id = $1 AND report_id IS NULL AND position = 1 AND admin_id = 11 AND accessed_at = $2", request, f.now); n != 1 {
 		t.Fatalf("appeal access rows=%d", n)
 	}
 
 	_, err = f.db.Conn(ctx).Exec(ctx, "ALTER TABLE moderation.evidence_accesses ADD CONSTRAINT test_no_writes CHECK (false) NOT VALID")
 	must(t, err)
 	calls := f.readSecureCalls()
-	got, err = f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceReport, RefID: report.ID, Position: 0})
+	got, err = f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceRequest, RefID: request, Position: 0})
 	if err == nil || got.Body != nil || f.readSecureCalls() != calls {
 		t.Fatalf("紀錄寫不進去就不能讀：err=%v", err)
 	}
@@ -138,11 +115,11 @@ func TestEvidenceReadIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 	must(t, err)
 
 	f.probe.SetFailRead(errors.New("media down"))
-	if _, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceReport, RefID: report.ID, Position: 0}); err == nil {
+	if _, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceRequest, RefID: request, Position: 0}); err == nil {
 		t.Fatal("media 失敗要回錯誤")
 	}
 	f.probe.SetFailRead(nil)
-	if n := f.countRows(t, "SELECT count(*) FROM moderation.evidence_accesses"); n != 3 {
+	if n := f.countRows(t, "SELECT count(*) FROM moderation.evidence_accesses"); n != 2 {
 		t.Fatalf("accesses=%d", n)
 	}
 }
@@ -151,22 +128,19 @@ func TestEvidenceReadFailuresAreDistinguished(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	ctx := context.Background()
-	accountID, s := f.open(t)
-	f.everExposed(t, s.StoreID)
-	r, err := f.module.SubmitStoreReport(ctx, SubmitReportInput{
-		StoreID: s.StoreID, ReporterBuyerID: 5, AccountID: accountID + 1000, Category: policy.Fraud, Description: "附圖",
-		EvidenceTokens: f.evidence(t, media.Uploader{ID: accountID + 1000}, "x0"),
-	})
-	must(t, err)
+	accountID, _, m := f.appealable(t)
+	f.appeal(t, accountID, m, "已改善", "x0")
+	appealed := f.measureOf(t, m.ID)
+	request := appealed.Appeal().ID
 	read := func() error {
-		_, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceReport, RefID: r.ReportID, Position: 0})
+		_, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceRequest, RefID: request, Position: 0})
 		return err
 	}
 	if err := read(); err != nil {
 		t.Fatalf("正常讀取：%v", err)
 	}
 	var evidenceAsset uuid.UUID
-	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT asset_id FROM moderation.report_evidence WHERE report_id = $1", r.ReportID).Scan(&evidenceAsset))
+	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT asset_id FROM moderation.measure_request_evidence WHERE request_id = $1", request).Scan(&evidenceAsset))
 	f.markAssetDeleted(t, ctx, evidenceAsset)
 	if err := read(); !errors.Is(err, seller.ErrFileMissing) {
 		t.Fatalf("media 說沒有：%v", err)

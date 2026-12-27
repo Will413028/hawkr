@@ -115,19 +115,19 @@ legacy-backlog「A7 social」段裡屬於檢舉面的 3 項（A7-5 對照現行�
 | 嚴重度不由檢舉人選 | S8：輸入沒有嚴重度欄位，案件嚴重度由類別推導（`TestFoodSafetyFromAProductOrAStoreIsFourHoursAndNotPaused`） |
 | 說明 1 到 2000 字必填 | 沿用（每次送出）；S8 由 `TestOwnAndNeverPublicTargetsCannotBeReported`、`TestValidateCapsTheDescription` 守 |
 | 商品 ID 與訂單編號是不核對的 1 到 64 字字串 | 依 ADR `2026-12-27`「類別、對象與凍結」刪除：商品是獨立對象，訂單要是本人的（`TestReportOrderNumberMustBeTheReportersOwnOrderOfThatStore`） |
-| 店家通報與內容檢舉分表 | 依 ADR `2026-12-26-unified-moderation-cases-and-buyer-restrictions` 刪除；舊表 S9 刪 |
+| 店家通報與內容檢舉分表 | 依 ADR `2026-12-26-unified-moderation-cases-and-buyer-restrictions` 刪除；舊表留給 S9 C 段刪除 |
 | 同一買家、店家、類別、台北日只有一筆，重送變補充並回 Notice | 依 ADR `2026-12-27`「補充、次數上限與冪等」刪除：一案一人一檢舉，進行中再送是補充（`TestProductAndStoreReportsFreezeTheOwnersEvidence`） |
 | 每筆至多補充 10 次，有結果後開新檢舉 | 沿用既有補充路徑，不另寫：`TestConcurrentResendsOfTheTenthSupplementBothSucceed` |
-| 補充已讀標記（`supplements_seen_seq`、`MarkReportSupplementsSeen`） | 留給 S9（入口層與舊表刪除） |
-| 檢舉自身的狀態、五種結果、分案、移動、逐筆結案 | 依統一案件設計 1.13 與第 3 節刪除；S9 刪舊實作 |
-| 檢舉與案件的版本與 etag | S8 用案件版本（`TestProductTakedownUsesTheChosenSubmissionOfItsOwnCase`）；舊契約留給 S9 |
-| 每次送出發事件，事件失敗整筆回滾 | 沿用既有 `ReportReceived`：`TestSubmitPublishesReportReceivedForEachSubmissionButNotForResends`；舊事件停訂留給 S9 |
+| 補充已讀標記（`supplements_seen_seq`、`MarkReportSupplementsSeen`） | 留給 S9 C 段（隨舊入口與舊表刪除） |
+| 檢舉自身的狀態、五種結果、分案、移動、逐筆結案 | 依統一案件設計 1.13 與第 3 節刪除；S9 C 段刪舊實作 |
+| 檢舉與案件的版本與 etag | S8 用案件版本（`TestProductTakedownUsesTheChosenSubmissionOfItsOwnCase`）；統一案件的後台指令帶案件 etag（`TestMarkReportIsAuditedVersionedAndClearable`、`TestChangeCaseSeverityWritesANoteAndOnlyWhileOpen`）；舊契約留給 S9 C 段刪除 |
+| 每次送出發事件，事件失敗整筆回滾 | 沿用既有 `ReportReceived`：`TestSubmitPublishesReportReceivedForEachSubmissionButNotForResends`；舊事件停訂留給 S9 B 段 |
 | 附件在送出的 transaction 內確認、只收 secure、每次至多 5 個 | 沿用，另加每筆累計 20 個；S8 由 `TestReportAttachmentsAreFivePerSubmissionAndTwentyPerReport` 守 |
 | 舊通報附件從不刪除 | 依 ADR `2026-12-27`「保留與清除」刪除該做法：三條清除路徑清掉（`TestReportAttachmentsAreClearedByTheThreeRetentionPaths`、`TestARetiredStoreReportersAttachmentsAreCleared`） |
-| 讀取佐證留 `evidence_accesses`、只有後台能讀 | 留給 S9（入口層） |
-| 已作為處分依據的通報不能判不成立、來源通報至多 20 筆 | 依統一案件設計第 3 節刪除舊 finding 表（S9）；上限 20 沿用 `MaxSourceReports`（S8 下架，`TestProductTakedownUsesTheChosenSubmissionOfItsOwnCase`） |
-| 短時限流 5 次／10 分鐘、10 次／小時（帳號） | 搬到 `httpapi/moderation`：`TestSubmitReportCountsTheAccountQuotasOfSubmitReport`、`TestFirstProductAndStoreReportsCountAgainstTheRateLimit`、`TestAddReportSupplementSendsTheReportsTargetAndItsOwnQuota` |
+| 讀取佐證留 `evidence_accesses`、只有後台能讀 | S9 A 段：附件讀取改讀 `submission_evidence`，先寫紀錄、只有後台能讀（`TestReadingAReportAttachmentLeavesARecordAndClearedOnesAreNotFound`、`TestEvidenceReadIsRecordedBeforeTheBytesAreRead`） |
+| 已作為處分依據的通報不能判不成立、來源通報至多 20 筆 | 依統一案件設計第 3 節刪除舊 finding 表（S9 C 段）；上限 20 沿用 `MaxSourceReports`（S8 下架，`TestProductTakedownUsesTheChosenSubmissionOfItsOwnCase`） |
+| 短時限流 5 次／10 分鐘、10 次／小時（帳號） | 搬到 `httpapi/moderation`：`TestSubmitReportCountsTheAccountQuotasOfSubmitReport`、`TestFirstProductAndStoreReportsCountAgainstTheRateLimit`、`TestSubmitReportAndAddReportSupplementShareOneQuota`（送出與補充共用一份額度） |
 | 舊店家通報沒有每日上限 | 依 ADR `2026-12-27`「補充、次數上限與冪等」刪除：併入每日 20 筆共用額度（`TestResendingAReportWithAttachmentsReturnsTheFirstResult`） |
 | 已退場的店不能以店家身分操作（`LockNotRetired`） | 店家身分不能檢舉商品與店家；聊天檢舉沿用（`TestRetiredStoreCannotSubmitAsReporter`） |
 | 冪等鍵 `request_id`，先於限制重播，內容不同回錯 | 沿用；S8 由 `TestResendingAReportWithAttachmentsReturnsTheFirstResult` 守 |
-| 後台清單 keyset | 留給 S9（入口層） |
+| 後台清單 keyset | S9 A 段：開案時間或期限加 id（`TestCaseListPagesByDeadlineAndByOpeningWithoutGapsOrRepeats`） |

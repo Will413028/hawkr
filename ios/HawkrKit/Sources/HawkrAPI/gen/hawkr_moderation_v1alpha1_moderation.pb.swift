@@ -105,6 +105,15 @@ public nonisolated enum Hawkr_Moderation_V1alpha1_ReportOutcome: SwiftProtobuf.E
 
   /// 案件認定不違規。
   case noViolation // = 3
+
+  /// 內容不足：仍可補充，補充後回到沒有結果。
+  case insufficient // = 4
+
+  /// 重複：結案後才出現。
+  case duplicate // = 5
+
+  /// 濫報：結案後才出現。
+  case abusive // = 6
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -116,6 +125,9 @@ public nonisolated enum Hawkr_Moderation_V1alpha1_ReportOutcome: SwiftProtobuf.E
     case 0: self = .unspecified
     case 2: self = .violation
     case 3: self = .noViolation
+    case 4: self = .insufficient
+    case 5: self = .duplicate
+    case 6: self = .abusive
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -125,6 +137,9 @@ public nonisolated enum Hawkr_Moderation_V1alpha1_ReportOutcome: SwiftProtobuf.E
     case .unspecified: return 0
     case .violation: return 2
     case .noViolation: return 3
+    case .insufficient: return 4
+    case .duplicate: return 5
+    case .abusive: return 6
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -134,6 +149,9 @@ public nonisolated enum Hawkr_Moderation_V1alpha1_ReportOutcome: SwiftProtobuf.E
     .unspecified,
     .violation,
     .noViolation,
+    .insufficient,
+    .duplicate,
+    .abusive,
   ]
 
 }
@@ -402,6 +420,33 @@ public nonisolated struct Hawkr_Moderation_V1alpha1_MyReportItem: Sendable {
   /// Clears the value of `outcome`. Subsequent reads from it will return its default value.
   public mutating func clearOutcome() {self._outcome = nil}
 
+  public var productName: String {
+    get {_productName ?? String()}
+    set {_productName = newValue}
+  }
+  /// Returns true if `productName` has been explicitly set.
+  public var hasProductName: Bool {self._productName != nil}
+  /// Clears the value of `productName`. Subsequent reads from it will return its default value.
+  public mutating func clearProductName() {self._productName = nil}
+
+  public var storeName: String {
+    get {_storeName ?? String()}
+    set {_storeName = newValue}
+  }
+  /// Returns true if `storeName` has been explicitly set.
+  public var hasStoreName: Bool {self._storeName != nil}
+  /// Clears the value of `storeName`. Subsequent reads from it will return its default value.
+  public mutating func clearStoreName() {self._storeName = nil}
+
+  public var decisionNote: String {
+    get {_decisionNote ?? String()}
+    set {_decisionNote = newValue}
+  }
+  /// Returns true if `decisionNote` has been explicitly set.
+  public var hasDecisionNote: Bool {self._decisionNote != nil}
+  /// Clears the value of `decisionNote`. Subsequent reads from it will return its default value.
+  public mutating func clearDecisionNote() {self._decisionNote = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -410,6 +455,9 @@ public nonisolated struct Hawkr_Moderation_V1alpha1_MyReportItem: Sendable {
   fileprivate var _resolveTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
   fileprivate var _target: Hawkr_Moderation_V1alpha1_ReportTarget? = nil
   fileprivate var _outcome: Hawkr_Moderation_V1alpha1_ReportOutcome? = nil
+  fileprivate var _productName: String? = nil
+  fileprivate var _storeName: String? = nil
+  fileprivate var _decisionNote: String? = nil
 }
 
 public nonisolated struct Hawkr_Moderation_V1alpha1_MyReportSubmission: Sendable {
@@ -795,7 +843,7 @@ nonisolated extension Hawkr_Moderation_V1alpha1_ReportTargetKind: SwiftProtobuf.
 }
 
 nonisolated extension Hawkr_Moderation_V1alpha1_ReportOutcome: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0REPORT_OUTCOME_UNSPECIFIED\0\u{2}\u{2}REPORT_OUTCOME_VIOLATION\0\u{1}REPORT_OUTCOME_NO_VIOLATION\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0REPORT_OUTCOME_UNSPECIFIED\0\u{2}\u{2}REPORT_OUTCOME_VIOLATION\0\u{1}REPORT_OUTCOME_NO_VIOLATION\0\u{1}REPORT_OUTCOME_INSUFFICIENT\0\u{1}REPORT_OUTCOME_DUPLICATE\0\u{1}REPORT_OUTCOME_ABUSIVE\0")
 }
 
 nonisolated extension Hawkr_Moderation_V1alpha1_EnforcementKind: SwiftProtobuf._ProtoNameProviding {
@@ -1086,7 +1134,7 @@ nonisolated extension Hawkr_Moderation_V1alpha1_ListMyStoreReportsResponse: Swif
 
 nonisolated extension Hawkr_Moderation_V1alpha1_MyReportItem: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".MyReportItem"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}category\0\u{1}description\0\u{3}create_time\0\u{3}resolve_time\0\u{2}\u{3}target\0\u{1}outcome\0\u{b}community\0\u{b}store\0\u{c}\u{6}\u{1}\u{c}\u{7}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}category\0\u{1}description\0\u{3}create_time\0\u{3}resolve_time\0\u{2}\u{3}target\0\u{1}outcome\0\u{3}product_name\0\u{3}store_name\0\u{3}decision_note\0\u{b}community\0\u{b}store\0\u{c}\u{6}\u{1}\u{c}\u{7}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1101,6 +1149,9 @@ nonisolated extension Hawkr_Moderation_V1alpha1_MyReportItem: SwiftProtobuf.Mess
       case 5: try { try decoder.decodeSingularMessageField(value: &self._resolveTime) }()
       case 8: try { try decoder.decodeSingularMessageField(value: &self._target) }()
       case 9: try { try decoder.decodeSingularEnumField(value: &self._outcome) }()
+      case 10: try { try decoder.decodeSingularStringField(value: &self._productName) }()
+      case 11: try { try decoder.decodeSingularStringField(value: &self._storeName) }()
+      case 12: try { try decoder.decodeSingularStringField(value: &self._decisionNote) }()
       default: break
       }
     }
@@ -1132,6 +1183,15 @@ nonisolated extension Hawkr_Moderation_V1alpha1_MyReportItem: SwiftProtobuf.Mess
     try { if let v = self._outcome {
       try visitor.visitSingularEnumField(value: v, fieldNumber: 9)
     } }()
+    try { if let v = self._productName {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 10)
+    } }()
+    try { if let v = self._storeName {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 11)
+    } }()
+    try { if let v = self._decisionNote {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 12)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1143,6 +1203,9 @@ nonisolated extension Hawkr_Moderation_V1alpha1_MyReportItem: SwiftProtobuf.Mess
     if lhs._resolveTime != rhs._resolveTime {return false}
     if lhs._target != rhs._target {return false}
     if lhs._outcome != rhs._outcome {return false}
+    if lhs._productName != rhs._productName {return false}
+    if lhs._storeName != rhs._storeName {return false}
+    if lhs._decisionNote != rhs._decisionNote {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

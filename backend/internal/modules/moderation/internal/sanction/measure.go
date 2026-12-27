@@ -1152,6 +1152,7 @@ type CreateMeasureNoteInput struct {
 type CreateCaseNoteInput struct {
 	CaseID  uuid.UUID
 	AdminID int64
+	Action  string
 	Body    string
 }
 

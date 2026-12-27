@@ -322,6 +322,11 @@ type ModerationReport struct {
 	ReporterBuyerID *int64
 	ReporterStoreID *int64
 	CreatedAt       time.Time
+	Mark            *string
+	MarkedAt        *time.Time
+	MarkedByAdminID *int64
+	ProductName     *string
+	StoreName       *string
 }
 
 type ModerationReportCaseMove struct {

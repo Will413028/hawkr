@@ -3,6 +3,15 @@
     "admin.moderation.CaseReport.outcome_unset": {
       "message": "Under review"
     },
+    "admin.moderation.ReportMark.REPORT_MARK_ABUSIVE": {
+      "message": "Abusive"
+    },
+    "admin.moderation.ReportMark.REPORT_MARK_DUPLICATE": {
+      "message": "Duplicate"
+    },
+    "admin.moderation.ReportMark.REPORT_MARK_INSUFFICIENT": {
+      "message": "Insufficient"
+    },
     "assistant.AssistantTool.ASSISTANT_TOOL_GET_BUYER_ORDER_DETAIL": {
       "message": "Looking up the order details"
     },
@@ -329,6 +338,15 @@
     },
     "moderation.MyReportItem.outcome_unset": {
       "message": "Under review"
+    },
+    "moderation.ReportOutcome.REPORT_OUTCOME_ABUSIVE": {
+      "message": "Closed as an abusive report"
+    },
+    "moderation.ReportOutcome.REPORT_OUTCOME_DUPLICATE": {
+      "message": "Closed as a duplicate report"
+    },
+    "moderation.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT": {
+      "message": "More information needed"
     },
     "moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION": {
       "message": "Resolved (no violation)"

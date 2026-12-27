@@ -71,8 +71,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 160 {
-		t.Fatalf("declarations=%d methods=%d，預期 160", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 161 {
+		t.Fatalf("declarations=%d methods=%d，預期 161", got, want)
 	}
 
 	for procedure := range declarations {
@@ -383,6 +383,12 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 		moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceRevokeHideProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure,
+		moderationv1alpha1connect.ModerationAdminServiceMarkReportProcedure,
+		moderationv1alpha1connect.ModerationAdminServiceChangeCaseSeverityProcedure,
+		moderationv1alpha1connect.ModerationAdminServiceCreateCaseNoteProcedure,
+		moderationv1alpha1connect.ModerationAdminServiceCreateCaseInquiryProcedure,
+		moderationv1alpha1connect.ModerationAdminServiceRecordCaseInquiryReplyProcedure,
+		moderationv1alpha1connect.ModerationAdminServiceWithdrawCaseInquiryProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceUpdateMeasureProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceEndMeasureProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceRevokeMeasureProcedure,
@@ -456,22 +462,17 @@ var frozenAuditPending = []string{
 	"/hawkr.admin.seller.v1alpha1.SellerAdminService/ApproveKYC",
 	"/hawkr.admin.seller.v1alpha1.SellerAdminService/RejectKYC",
 	"/hawkr.admin.seller.v1alpha1.SellerAdminService/RequeryKYCRegistration",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/ChangeCaseSeverity",
 	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/CompleteAuthorityOrder",
 	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateAuthorityOrder",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/CreateCaseInquiry",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/CreateCaseNote",
 	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateMeasureNote",
 	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/DecideCase",
 	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ExtendAuthorityOrderHold",
 	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/MarkReportSupplementsSeen",
 	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/MoveReport",
 	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/RecordAuthorityTargetNotice",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/RecordCaseInquiryReply",
 	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/ResolveReport",
 	"/hawkr.admin.moderation.v1alpha1.ModerationAdminService/RevokeAuthorityOrder",
 	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/TriageReport",
-	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/WithdrawCaseInquiry",
 	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/ArchiveProspect",
 	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/ConvertProspect",
 	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/CreateProspect",

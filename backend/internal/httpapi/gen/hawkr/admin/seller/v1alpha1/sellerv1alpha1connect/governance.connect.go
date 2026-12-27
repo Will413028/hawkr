@@ -8,7 +8,7 @@
 // 導出措施（警告、停權與終止合作，依據是認定、風險類型或契約條款）。措施與它依據的認定、申覆的訊息在 hawkr.admin.moderation.v1alpha1。
 // 檢舉人送出檢舉在 hawkr.seller.v1alpha1 的 SellerReportAppService；賣家看措施與申覆在 SellerAppService。
 //
-// 狀態的推進是指令（TriageReport、ResolveReport、MoveReport、DecideCase、ChangeCaseSeverity、CreateCaseInquiry、RecordCaseInquiryReply、WithdrawCaseInquiry），不是改欄位：每個指令只在前置條件成立時
+// 狀態的推進是指令（TriageReport、ResolveReport、MoveReport、DecideCase），不是改欄位：每個指令只在前置條件成立時
 // 可以做，其餘回 failed_precondition（訊息是第一個原因的句子）；能不能做看回應裡的 can_*、available_outcomes 與 decision_options（同一個函式，
 // 不輸出原因）。處理狀態（ReportState、CaseState）由伺服器推導、不儲存。管理員只以 ID 記錄，顯示名稱由 client 經 IdentityAdminService 查。
 //
@@ -74,27 +74,6 @@ const (
 	// SellerGovernanceAdminServiceDecideCaseProcedure is the fully-qualified name of the
 	// SellerGovernanceAdminService's DecideCase RPC.
 	SellerGovernanceAdminServiceDecideCaseProcedure = "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/DecideCase"
-	// SellerGovernanceAdminServiceChangeCaseSeverityProcedure is the fully-qualified name of the
-	// SellerGovernanceAdminService's ChangeCaseSeverity RPC.
-	SellerGovernanceAdminServiceChangeCaseSeverityProcedure = "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/ChangeCaseSeverity"
-	// SellerGovernanceAdminServiceCreateCaseInquiryProcedure is the fully-qualified name of the
-	// SellerGovernanceAdminService's CreateCaseInquiry RPC.
-	SellerGovernanceAdminServiceCreateCaseInquiryProcedure = "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/CreateCaseInquiry"
-	// SellerGovernanceAdminServiceListCaseInquiriesProcedure is the fully-qualified name of the
-	// SellerGovernanceAdminService's ListCaseInquiries RPC.
-	SellerGovernanceAdminServiceListCaseInquiriesProcedure = "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/ListCaseInquiries"
-	// SellerGovernanceAdminServiceRecordCaseInquiryReplyProcedure is the fully-qualified name of the
-	// SellerGovernanceAdminService's RecordCaseInquiryReply RPC.
-	SellerGovernanceAdminServiceRecordCaseInquiryReplyProcedure = "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/RecordCaseInquiryReply"
-	// SellerGovernanceAdminServiceWithdrawCaseInquiryProcedure is the fully-qualified name of the
-	// SellerGovernanceAdminService's WithdrawCaseInquiry RPC.
-	SellerGovernanceAdminServiceWithdrawCaseInquiryProcedure = "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/WithdrawCaseInquiry"
-	// SellerGovernanceAdminServiceCreateCaseNoteProcedure is the fully-qualified name of the
-	// SellerGovernanceAdminService's CreateCaseNote RPC.
-	SellerGovernanceAdminServiceCreateCaseNoteProcedure = "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/CreateCaseNote"
-	// SellerGovernanceAdminServiceListCaseNotesProcedure is the fully-qualified name of the
-	// SellerGovernanceAdminService's ListCaseNotes RPC.
-	SellerGovernanceAdminServiceListCaseNotesProcedure = "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/ListCaseNotes"
 )
 
 // SellerGovernanceAdminServiceClient is a client for the
@@ -127,27 +106,6 @@ type SellerGovernanceAdminServiceClient interface {
 	// 還沒結束的詢問在同一個 transaction 由系統撤回（withdraw_cause 是 CASE_CLOSED）。
 	// decision 必須在案件的 decision_options 裡。etag 必填。
 	DecideCase(context.Context, *connect.Request[v1alpha1.DecideCaseRequest]) (*connect.Response[v1alpha1.DecideCaseResponse], error)
-	// ChangeCaseSeverity 修改案件的嚴重度，必須附原因：原因寫成案件的一則內部註記，改前改後記在那則註記上。只限進行中的案件。etag 必填。
-	ChangeCaseSeverity(context.Context, *connect.Request[v1alpha1.ChangeCaseSeverityRequest]) (*connect.Response[v1alpha1.ChangeCaseSeverityResponse], error)
-	// CreateCaseInquiry 對案件的賣家發一筆詢問（提供紀錄或請說明，有期限；詢問只帶管理員轉述的說明，不附通報原文、佐證與檢舉人）。每個案件同時最多
-	// 一筆還沒結束的詢問；案件結案後、店家的個資已依保留期限清除後不能發（關店不擋）。建立讓案件的 etag 前進，案件進入「等賣家」（awaiting_seller），
-	// 不在「待決定」。不帶 etag；request_id 選填（AIP-155）：同一位管理員以同一個 request_id 重送，回傳原本那一筆，內容不同回 invalid_argument。
-	// 詢問建立後即出現在賣家中心，賣家在那裡回覆；推播與 email 由通知功能處理。
-	CreateCaseInquiry(context.Context, *connect.Request[v1alpha1.CreateCaseInquiryRequest]) (*connect.Response[v1alpha1.CreateCaseInquiryResponse], error)
-	// ListCaseInquiries 列出案件的詢問，舊到新。案件不存在回 not_found。
-	ListCaseInquiries(context.Context, *connect.Request[v1alpha1.ListCaseInquiriesRequest]) (*connect.Response[v1alpha1.ListCaseInquiriesResponse], error)
-	// RecordCaseInquiryReply 記下系統外收到的賣家回覆（管道、收到的時間、內容與最多 5 份附件），記下之後這筆詢問就結束；要再問，另發一筆詢問。
-	// 收到的時間不早於詢問建立、不晚於現在；案件的「待決定」從這個時間重新起算。管道不能選 SELLER_CENTER（那是賣家自己在賣家中心的回覆），選了回 invalid_argument。附件是機敏檔（先以機敏上傳取得 staged token）。已經記過時回原本那一則
-	// （already_recorded）；詢問已撤回回 failed_precondition。不帶 etag。
-	RecordCaseInquiryReply(context.Context, *connect.Request[v1alpha1.RecordCaseInquiryReplyRequest]) (*connect.Response[v1alpha1.RecordCaseInquiryReplyResponse], error)
-	// WithdrawCaseInquiry 撤回還沒回覆的詢問（賣家不必再回覆）。案件因決定或通報都移走而結案時，還沒結束的詢問由系統撤回（withdraw_cause 是 CASE_CLOSED）。
-	// 已經撤回時回 already_withdrawn；已回覆回 failed_precondition。不帶 etag。
-	WithdrawCaseInquiry(context.Context, *connect.Request[v1alpha1.WithdrawCaseInquiryRequest]) (*connect.Response[v1alpha1.WithdrawCaseInquiryResponse], error)
-	// CreateCaseNote 在案件的內部註記時間軸新增一則，規則同 CreateMeasureNote：只新增、不帶 etag、不改案件的 etag，已結案的案件也可以寫；案件不存在回 not_found。
-	// note.severity_change 只由 ChangeCaseSeverity 寫入，這裡不採用。
-	CreateCaseNote(context.Context, *connect.Request[v1alpha1.CreateCaseNoteRequest]) (*connect.Response[v1alpha1.CreateCaseNoteResponse], error)
-	// ListCaseNotes 列出案件的內部註記，舊到新（含改嚴重度時寫的那幾則）。案件不存在回 not_found。
-	ListCaseNotes(context.Context, *connect.Request[v1alpha1.ListCaseNotesRequest]) (*connect.Response[v1alpha1.ListCaseNotesResponse], error)
 }
 
 // NewSellerGovernanceAdminServiceClient constructs a client for the
@@ -221,50 +179,6 @@ func NewSellerGovernanceAdminServiceClient(httpClient connect.HTTPClient, baseUR
 			connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("DecideCase")),
 			connect.WithClientOptions(opts...),
 		),
-		changeCaseSeverity: connect.NewClient[v1alpha1.ChangeCaseSeverityRequest, v1alpha1.ChangeCaseSeverityResponse](
-			httpClient,
-			baseURL+SellerGovernanceAdminServiceChangeCaseSeverityProcedure,
-			connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("ChangeCaseSeverity")),
-			connect.WithClientOptions(opts...),
-		),
-		createCaseInquiry: connect.NewClient[v1alpha1.CreateCaseInquiryRequest, v1alpha1.CreateCaseInquiryResponse](
-			httpClient,
-			baseURL+SellerGovernanceAdminServiceCreateCaseInquiryProcedure,
-			connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("CreateCaseInquiry")),
-			connect.WithClientOptions(opts...),
-		),
-		listCaseInquiries: connect.NewClient[v1alpha1.ListCaseInquiriesRequest, v1alpha1.ListCaseInquiriesResponse](
-			httpClient,
-			baseURL+SellerGovernanceAdminServiceListCaseInquiriesProcedure,
-			connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("ListCaseInquiries")),
-			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-			connect.WithClientOptions(opts...),
-		),
-		recordCaseInquiryReply: connect.NewClient[v1alpha1.RecordCaseInquiryReplyRequest, v1alpha1.RecordCaseInquiryReplyResponse](
-			httpClient,
-			baseURL+SellerGovernanceAdminServiceRecordCaseInquiryReplyProcedure,
-			connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("RecordCaseInquiryReply")),
-			connect.WithClientOptions(opts...),
-		),
-		withdrawCaseInquiry: connect.NewClient[v1alpha1.WithdrawCaseInquiryRequest, v1alpha1.WithdrawCaseInquiryResponse](
-			httpClient,
-			baseURL+SellerGovernanceAdminServiceWithdrawCaseInquiryProcedure,
-			connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("WithdrawCaseInquiry")),
-			connect.WithClientOptions(opts...),
-		),
-		createCaseNote: connect.NewClient[v1alpha1.CreateCaseNoteRequest, v1alpha1.CreateCaseNoteResponse](
-			httpClient,
-			baseURL+SellerGovernanceAdminServiceCreateCaseNoteProcedure,
-			connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("CreateCaseNote")),
-			connect.WithClientOptions(opts...),
-		),
-		listCaseNotes: connect.NewClient[v1alpha1.ListCaseNotesRequest, v1alpha1.ListCaseNotesResponse](
-			httpClient,
-			baseURL+SellerGovernanceAdminServiceListCaseNotesProcedure,
-			connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("ListCaseNotes")),
-			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
@@ -279,13 +193,6 @@ type sellerGovernanceAdminServiceClient struct {
 	listCases                 *connect.Client[v1alpha1.ListCasesRequest, v1alpha1.ListCasesResponse]
 	getCase                   *connect.Client[v1alpha1.GetCaseRequest, v1alpha1.GetCaseResponse]
 	decideCase                *connect.Client[v1alpha1.DecideCaseRequest, v1alpha1.DecideCaseResponse]
-	changeCaseSeverity        *connect.Client[v1alpha1.ChangeCaseSeverityRequest, v1alpha1.ChangeCaseSeverityResponse]
-	createCaseInquiry         *connect.Client[v1alpha1.CreateCaseInquiryRequest, v1alpha1.CreateCaseInquiryResponse]
-	listCaseInquiries         *connect.Client[v1alpha1.ListCaseInquiriesRequest, v1alpha1.ListCaseInquiriesResponse]
-	recordCaseInquiryReply    *connect.Client[v1alpha1.RecordCaseInquiryReplyRequest, v1alpha1.RecordCaseInquiryReplyResponse]
-	withdrawCaseInquiry       *connect.Client[v1alpha1.WithdrawCaseInquiryRequest, v1alpha1.WithdrawCaseInquiryResponse]
-	createCaseNote            *connect.Client[v1alpha1.CreateCaseNoteRequest, v1alpha1.CreateCaseNoteResponse]
-	listCaseNotes             *connect.Client[v1alpha1.ListCaseNotesRequest, v1alpha1.ListCaseNotesResponse]
 }
 
 // ListReports calls hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListReports.
@@ -334,46 +241,6 @@ func (c *sellerGovernanceAdminServiceClient) DecideCase(ctx context.Context, req
 	return c.decideCase.CallUnary(ctx, req)
 }
 
-// ChangeCaseSeverity calls
-// hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ChangeCaseSeverity.
-func (c *sellerGovernanceAdminServiceClient) ChangeCaseSeverity(ctx context.Context, req *connect.Request[v1alpha1.ChangeCaseSeverityRequest]) (*connect.Response[v1alpha1.ChangeCaseSeverityResponse], error) {
-	return c.changeCaseSeverity.CallUnary(ctx, req)
-}
-
-// CreateCaseInquiry calls
-// hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateCaseInquiry.
-func (c *sellerGovernanceAdminServiceClient) CreateCaseInquiry(ctx context.Context, req *connect.Request[v1alpha1.CreateCaseInquiryRequest]) (*connect.Response[v1alpha1.CreateCaseInquiryResponse], error) {
-	return c.createCaseInquiry.CallUnary(ctx, req)
-}
-
-// ListCaseInquiries calls
-// hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListCaseInquiries.
-func (c *sellerGovernanceAdminServiceClient) ListCaseInquiries(ctx context.Context, req *connect.Request[v1alpha1.ListCaseInquiriesRequest]) (*connect.Response[v1alpha1.ListCaseInquiriesResponse], error) {
-	return c.listCaseInquiries.CallUnary(ctx, req)
-}
-
-// RecordCaseInquiryReply calls
-// hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.RecordCaseInquiryReply.
-func (c *sellerGovernanceAdminServiceClient) RecordCaseInquiryReply(ctx context.Context, req *connect.Request[v1alpha1.RecordCaseInquiryReplyRequest]) (*connect.Response[v1alpha1.RecordCaseInquiryReplyResponse], error) {
-	return c.recordCaseInquiryReply.CallUnary(ctx, req)
-}
-
-// WithdrawCaseInquiry calls
-// hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.WithdrawCaseInquiry.
-func (c *sellerGovernanceAdminServiceClient) WithdrawCaseInquiry(ctx context.Context, req *connect.Request[v1alpha1.WithdrawCaseInquiryRequest]) (*connect.Response[v1alpha1.WithdrawCaseInquiryResponse], error) {
-	return c.withdrawCaseInquiry.CallUnary(ctx, req)
-}
-
-// CreateCaseNote calls hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateCaseNote.
-func (c *sellerGovernanceAdminServiceClient) CreateCaseNote(ctx context.Context, req *connect.Request[v1alpha1.CreateCaseNoteRequest]) (*connect.Response[v1alpha1.CreateCaseNoteResponse], error) {
-	return c.createCaseNote.CallUnary(ctx, req)
-}
-
-// ListCaseNotes calls hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListCaseNotes.
-func (c *sellerGovernanceAdminServiceClient) ListCaseNotes(ctx context.Context, req *connect.Request[v1alpha1.ListCaseNotesRequest]) (*connect.Response[v1alpha1.ListCaseNotesResponse], error) {
-	return c.listCaseNotes.CallUnary(ctx, req)
-}
-
 // SellerGovernanceAdminServiceHandler is an implementation of the
 // hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService service.
 type SellerGovernanceAdminServiceHandler interface {
@@ -404,27 +271,6 @@ type SellerGovernanceAdminServiceHandler interface {
 	// 還沒結束的詢問在同一個 transaction 由系統撤回（withdraw_cause 是 CASE_CLOSED）。
 	// decision 必須在案件的 decision_options 裡。etag 必填。
 	DecideCase(context.Context, *connect.Request[v1alpha1.DecideCaseRequest]) (*connect.Response[v1alpha1.DecideCaseResponse], error)
-	// ChangeCaseSeverity 修改案件的嚴重度，必須附原因：原因寫成案件的一則內部註記，改前改後記在那則註記上。只限進行中的案件。etag 必填。
-	ChangeCaseSeverity(context.Context, *connect.Request[v1alpha1.ChangeCaseSeverityRequest]) (*connect.Response[v1alpha1.ChangeCaseSeverityResponse], error)
-	// CreateCaseInquiry 對案件的賣家發一筆詢問（提供紀錄或請說明，有期限；詢問只帶管理員轉述的說明，不附通報原文、佐證與檢舉人）。每個案件同時最多
-	// 一筆還沒結束的詢問；案件結案後、店家的個資已依保留期限清除後不能發（關店不擋）。建立讓案件的 etag 前進，案件進入「等賣家」（awaiting_seller），
-	// 不在「待決定」。不帶 etag；request_id 選填（AIP-155）：同一位管理員以同一個 request_id 重送，回傳原本那一筆，內容不同回 invalid_argument。
-	// 詢問建立後即出現在賣家中心，賣家在那裡回覆；推播與 email 由通知功能處理。
-	CreateCaseInquiry(context.Context, *connect.Request[v1alpha1.CreateCaseInquiryRequest]) (*connect.Response[v1alpha1.CreateCaseInquiryResponse], error)
-	// ListCaseInquiries 列出案件的詢問，舊到新。案件不存在回 not_found。
-	ListCaseInquiries(context.Context, *connect.Request[v1alpha1.ListCaseInquiriesRequest]) (*connect.Response[v1alpha1.ListCaseInquiriesResponse], error)
-	// RecordCaseInquiryReply 記下系統外收到的賣家回覆（管道、收到的時間、內容與最多 5 份附件），記下之後這筆詢問就結束；要再問，另發一筆詢問。
-	// 收到的時間不早於詢問建立、不晚於現在；案件的「待決定」從這個時間重新起算。管道不能選 SELLER_CENTER（那是賣家自己在賣家中心的回覆），選了回 invalid_argument。附件是機敏檔（先以機敏上傳取得 staged token）。已經記過時回原本那一則
-	// （already_recorded）；詢問已撤回回 failed_precondition。不帶 etag。
-	RecordCaseInquiryReply(context.Context, *connect.Request[v1alpha1.RecordCaseInquiryReplyRequest]) (*connect.Response[v1alpha1.RecordCaseInquiryReplyResponse], error)
-	// WithdrawCaseInquiry 撤回還沒回覆的詢問（賣家不必再回覆）。案件因決定或通報都移走而結案時，還沒結束的詢問由系統撤回（withdraw_cause 是 CASE_CLOSED）。
-	// 已經撤回時回 already_withdrawn；已回覆回 failed_precondition。不帶 etag。
-	WithdrawCaseInquiry(context.Context, *connect.Request[v1alpha1.WithdrawCaseInquiryRequest]) (*connect.Response[v1alpha1.WithdrawCaseInquiryResponse], error)
-	// CreateCaseNote 在案件的內部註記時間軸新增一則，規則同 CreateMeasureNote：只新增、不帶 etag、不改案件的 etag，已結案的案件也可以寫；案件不存在回 not_found。
-	// note.severity_change 只由 ChangeCaseSeverity 寫入，這裡不採用。
-	CreateCaseNote(context.Context, *connect.Request[v1alpha1.CreateCaseNoteRequest]) (*connect.Response[v1alpha1.CreateCaseNoteResponse], error)
-	// ListCaseNotes 列出案件的內部註記，舊到新（含改嚴重度時寫的那幾則）。案件不存在回 not_found。
-	ListCaseNotes(context.Context, *connect.Request[v1alpha1.ListCaseNotesRequest]) (*connect.Response[v1alpha1.ListCaseNotesResponse], error)
 }
 
 // NewSellerGovernanceAdminServiceHandler builds an HTTP handler from the service implementation. It
@@ -493,50 +339,6 @@ func NewSellerGovernanceAdminServiceHandler(svc SellerGovernanceAdminServiceHand
 		connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("DecideCase")),
 		connect.WithHandlerOptions(opts...),
 	)
-	sellerGovernanceAdminServiceChangeCaseSeverityHandler := connect.NewUnaryHandler(
-		SellerGovernanceAdminServiceChangeCaseSeverityProcedure,
-		svc.ChangeCaseSeverity,
-		connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("ChangeCaseSeverity")),
-		connect.WithHandlerOptions(opts...),
-	)
-	sellerGovernanceAdminServiceCreateCaseInquiryHandler := connect.NewUnaryHandler(
-		SellerGovernanceAdminServiceCreateCaseInquiryProcedure,
-		svc.CreateCaseInquiry,
-		connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("CreateCaseInquiry")),
-		connect.WithHandlerOptions(opts...),
-	)
-	sellerGovernanceAdminServiceListCaseInquiriesHandler := connect.NewUnaryHandler(
-		SellerGovernanceAdminServiceListCaseInquiriesProcedure,
-		svc.ListCaseInquiries,
-		connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("ListCaseInquiries")),
-		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-		connect.WithHandlerOptions(opts...),
-	)
-	sellerGovernanceAdminServiceRecordCaseInquiryReplyHandler := connect.NewUnaryHandler(
-		SellerGovernanceAdminServiceRecordCaseInquiryReplyProcedure,
-		svc.RecordCaseInquiryReply,
-		connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("RecordCaseInquiryReply")),
-		connect.WithHandlerOptions(opts...),
-	)
-	sellerGovernanceAdminServiceWithdrawCaseInquiryHandler := connect.NewUnaryHandler(
-		SellerGovernanceAdminServiceWithdrawCaseInquiryProcedure,
-		svc.WithdrawCaseInquiry,
-		connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("WithdrawCaseInquiry")),
-		connect.WithHandlerOptions(opts...),
-	)
-	sellerGovernanceAdminServiceCreateCaseNoteHandler := connect.NewUnaryHandler(
-		SellerGovernanceAdminServiceCreateCaseNoteProcedure,
-		svc.CreateCaseNote,
-		connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("CreateCaseNote")),
-		connect.WithHandlerOptions(opts...),
-	)
-	sellerGovernanceAdminServiceListCaseNotesHandler := connect.NewUnaryHandler(
-		SellerGovernanceAdminServiceListCaseNotesProcedure,
-		svc.ListCaseNotes,
-		connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("ListCaseNotes")),
-		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SellerGovernanceAdminServiceListReportsProcedure:
@@ -557,20 +359,6 @@ func NewSellerGovernanceAdminServiceHandler(svc SellerGovernanceAdminServiceHand
 			sellerGovernanceAdminServiceGetCaseHandler.ServeHTTP(w, r)
 		case SellerGovernanceAdminServiceDecideCaseProcedure:
 			sellerGovernanceAdminServiceDecideCaseHandler.ServeHTTP(w, r)
-		case SellerGovernanceAdminServiceChangeCaseSeverityProcedure:
-			sellerGovernanceAdminServiceChangeCaseSeverityHandler.ServeHTTP(w, r)
-		case SellerGovernanceAdminServiceCreateCaseInquiryProcedure:
-			sellerGovernanceAdminServiceCreateCaseInquiryHandler.ServeHTTP(w, r)
-		case SellerGovernanceAdminServiceListCaseInquiriesProcedure:
-			sellerGovernanceAdminServiceListCaseInquiriesHandler.ServeHTTP(w, r)
-		case SellerGovernanceAdminServiceRecordCaseInquiryReplyProcedure:
-			sellerGovernanceAdminServiceRecordCaseInquiryReplyHandler.ServeHTTP(w, r)
-		case SellerGovernanceAdminServiceWithdrawCaseInquiryProcedure:
-			sellerGovernanceAdminServiceWithdrawCaseInquiryHandler.ServeHTTP(w, r)
-		case SellerGovernanceAdminServiceCreateCaseNoteProcedure:
-			sellerGovernanceAdminServiceCreateCaseNoteHandler.ServeHTTP(w, r)
-		case SellerGovernanceAdminServiceListCaseNotesProcedure:
-			sellerGovernanceAdminServiceListCaseNotesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -614,32 +402,4 @@ func (UnimplementedSellerGovernanceAdminServiceHandler) GetCase(context.Context,
 
 func (UnimplementedSellerGovernanceAdminServiceHandler) DecideCase(context.Context, *connect.Request[v1alpha1.DecideCaseRequest]) (*connect.Response[v1alpha1.DecideCaseResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.DecideCase is not implemented"))
-}
-
-func (UnimplementedSellerGovernanceAdminServiceHandler) ChangeCaseSeverity(context.Context, *connect.Request[v1alpha1.ChangeCaseSeverityRequest]) (*connect.Response[v1alpha1.ChangeCaseSeverityResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ChangeCaseSeverity is not implemented"))
-}
-
-func (UnimplementedSellerGovernanceAdminServiceHandler) CreateCaseInquiry(context.Context, *connect.Request[v1alpha1.CreateCaseInquiryRequest]) (*connect.Response[v1alpha1.CreateCaseInquiryResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateCaseInquiry is not implemented"))
-}
-
-func (UnimplementedSellerGovernanceAdminServiceHandler) ListCaseInquiries(context.Context, *connect.Request[v1alpha1.ListCaseInquiriesRequest]) (*connect.Response[v1alpha1.ListCaseInquiriesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListCaseInquiries is not implemented"))
-}
-
-func (UnimplementedSellerGovernanceAdminServiceHandler) RecordCaseInquiryReply(context.Context, *connect.Request[v1alpha1.RecordCaseInquiryReplyRequest]) (*connect.Response[v1alpha1.RecordCaseInquiryReplyResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.RecordCaseInquiryReply is not implemented"))
-}
-
-func (UnimplementedSellerGovernanceAdminServiceHandler) WithdrawCaseInquiry(context.Context, *connect.Request[v1alpha1.WithdrawCaseInquiryRequest]) (*connect.Response[v1alpha1.WithdrawCaseInquiryResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.WithdrawCaseInquiry is not implemented"))
-}
-
-func (UnimplementedSellerGovernanceAdminServiceHandler) CreateCaseNote(context.Context, *connect.Request[v1alpha1.CreateCaseNoteRequest]) (*connect.Response[v1alpha1.CreateCaseNoteResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.CreateCaseNote is not implemented"))
-}
-
-func (UnimplementedSellerGovernanceAdminServiceHandler) ListCaseNotes(context.Context, *connect.Request[v1alpha1.ListCaseNotesRequest]) (*connect.Response[v1alpha1.ListCaseNotesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListCaseNotes is not implemented"))
 }

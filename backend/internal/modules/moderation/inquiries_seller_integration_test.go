@@ -4,13 +4,13 @@ package moderation
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -19,7 +19,7 @@ import (
 func (f *fixture) sellerReply(t *testing.T, accountID int64, inquiryID uuid.UUID, body string, names ...string) (SellerInquiry, error) {
 	t.Helper()
 	return f.module.ReplyToInquiry(context.Background(), ReplyToInquiryInput{
-		AccountID: accountID, InquiryID: inquiryID, Body: body, EvidenceTokens: f.evidence(t, media.Uploader{ID: accountID}, names...),
+		AccountID: accountID, InquiryID: inquiryID, Body: body, EvidenceTokens: f.secureFiles(t, sellerfixture.Uploader{ID: accountID}, names...),
 	})
 }
 
@@ -41,18 +41,19 @@ func (f *fixture) sellerList(t *testing.T, accountID int64, state *InquiryState)
 
 func TestSellerCannotReadOrReplyToAnotherStoresInquiry(t *testing.T) {
 	t.Parallel()
-	f := setupSanctions(t)
+	f := setup(t)
 	ctx := context.Background()
-	owner, s := f.open(t)
-	stranger, other := f.open(t)
-	i := f.mustInquire(t, f.foodCase(t, s.StoreID).ID).Inquiry
-	f.mustInquire(t, f.foodCase(t, other.StoreID).ID)
+	mineCase, theirs := f.foodCase(t), f.foodCase(t)
+	owner, stranger := mineCase.account, theirs.account
+	i := f.mustInquire(t, mineCase.ID).Inquiry
+	f.mustInquire(t, theirs.ID)
 
 	_, err := f.module.AccountInquiry(ctx, stranger, i.ID)
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = f.module.AccountInquiry(ctx, owner, uuid.NewV7())
 	wantKind(t, err, apperr.KindNotFound)
-	strangerToken, strangerAsset := f.stageSecure(t, media.Uploader{ID: stranger}, evidencePDF("doc"))
+	strangerToken := f.secureFiles(t, sellerfixture.Uploader{ID: stranger}, "doc")[0]
+	strangerAsset := sellerfixture.AssetIDOfToken(t, f.db, strangerToken)
 	_, err = f.module.ReplyToInquiry(ctx, ReplyToInquiryInput{AccountID: stranger, InquiryID: i.ID, Body: "不是我的店", EvidenceTokens: []string{strangerToken}})
 	wantKind(t, err, apperr.KindNotFound)
 	f.wantAsset(t, strangerAsset, "STAGED")
@@ -77,13 +78,13 @@ func TestSellerCannotReadOrReplyToAnotherStoresInquiry(t *testing.T) {
 
 func TestSellerReplyEndsTheInquiryAndIsVisibleToAdmin(t *testing.T) {
 	t.Parallel()
-	f := setupSanctions(t)
+	f := setup(t)
 	ctx := context.Background()
-	owner, s := f.open(t)
-	c := f.foodCase(t, s.StoreID)
+	c := f.foodCase(t)
+	owner := c.account
 	i := f.mustInquire(t, c.ID).Inquiry
-	before := f.caseOf(t, c.ID)
-	f.now = f.now.Add(2 * time.Hour)
+	before := f.caseNow(t, c.ID)
+	f.advance(2 * time.Hour)
 
 	for name, tt := range map[string]struct {
 		body   string
@@ -107,15 +108,15 @@ func TestSellerReplyEndsTheInquiryAndIsVisibleToAdmin(t *testing.T) {
 	must(t, err)
 	r := got.Reply
 	if got.State() != InquiryStateReplied || got.CanReply || got.AttachmentCount != 2 || r == nil || r.Body != "已附上進貨單" || r.Channel != InquiryChannelSellerCenter ||
-		r.RepliedByAccountID != owner || r.RecordedByAdminID != 0 || !r.ReceivedAt.Equal(f.now) || !r.RecordedAt.Equal(f.now) || len(r.Evidence) != 0 {
+		r.RepliedByAccountID != owner || r.RecordedByAdminID != 0 || !r.ReceivedAt.Equal(f.clock()) || !r.RecordedAt.Equal(f.clock()) || len(r.Evidence) != 0 {
 		t.Fatalf("reply=%+v", got)
 	}
 	if n := f.activeEvidenceAssets(t, i.ID); n != 2 {
 		t.Fatalf("有效的附件資產=%d", n)
 	}
-	after := f.caseOf(t, c.ID)
-	if after.Version != before.Version+1 || !after.UpdatedAt.Equal(f.now) || after.AwaitingSeller() {
-		t.Fatalf("case=%+v", after.Case)
+	after := f.caseNow(t, c.ID)
+	if after.Version != before.Version+1 || after.AwaitingSeller {
+		t.Fatalf("case=%+v", after)
 	}
 	if n := f.countRows(t, "SELECT count(*) FROM moderation.evidence_accesses"); n != 0 {
 		t.Fatalf("賣家自己上傳的附件不寫 evidence_accesses：%d", n)
@@ -126,13 +127,13 @@ func TestSellerReplyEndsTheInquiryAndIsVisibleToAdmin(t *testing.T) {
 		t.Fatalf("admin view=%+v", view.Reply)
 	}
 
-	f.now = f.now.Add(time.Hour)
+	f.advance(time.Hour)
 	_, err = f.sellerReply(t, owner, i.ID, "再回一次")
 	wantBlocked(t, err, "這筆詢問已經回覆過")
 	if f.countRows(t, "SELECT count(*) FROM moderation.case_inquiries WHERE reply_body = '再回一次'") != 0 {
 		t.Fatal("第二次回覆寫入了")
 	}
-	rec, err := f.reply(t, i.ID, f.now)
+	rec, err := f.reply(t, i.ID, f.clock())
 	must(t, err)
 	if !rec.AlreadyRecorded || rec.Inquiry.Reply.RepliedByAccountID != owner {
 		t.Fatalf("rec=%+v", rec.Inquiry.Reply)
@@ -146,15 +147,16 @@ func TestSellerReplyEndsTheInquiryAndIsVisibleToAdmin(t *testing.T) {
 
 func TestSellerSeesTheAdminRecordedReplyAndAdminCannotPickTheSellerCenterChannel(t *testing.T) {
 	t.Parallel()
-	f := setupSanctions(t)
+	f := setup(t)
 	ctx := context.Background()
-	owner, s := f.open(t)
-	i := f.mustInquire(t, f.foodCase(t, s.StoreID).ID).Inquiry
-	_, err := f.module.RecordCaseInquiryReply(ctx, RecordCaseInquiryReplyInput{InquiryID: i.ID, AdminID: inquiryRecorder, Channel: InquiryChannelSellerCenter, ReceivedAt: f.now, Body: "x"})
+	c := f.foodCase(t)
+	owner := c.account
+	i := f.mustInquire(t, c.ID).Inquiry
+	_, err := f.module.RecordCaseInquiryReply(ctx, RecordCaseInquiryReplyInput{InquiryID: i.ID, AdminID: inquiryRecorder, Action: inquiryAction, Channel: InquiryChannelSellerCenter, ReceivedAt: f.clock(), Body: "x"})
 	if fields := invalidFields(t, err); !slices.Equal(fields, []string{"Channel"}) {
 		t.Fatalf("fields=%v err=%v", fields, err)
 	}
-	_, err = f.reply(t, i.ID, f.now, "e0")
+	_, err = f.reply(t, i.ID, f.clock(), f.secureFiles(t, sellerfixture.Uploader{ID: inquiryRecorder, Admin: true}, "e0")...)
 	must(t, err)
 	got, err := f.module.AccountInquiry(ctx, owner, i.ID)
 	must(t, err)
@@ -167,13 +169,15 @@ func TestSellerSeesTheAdminRecordedReplyAndAdminCannotPickTheSellerCenterChannel
 
 func TestSellerCannotReplyToAWithdrawnInquiry(t *testing.T) {
 	t.Parallel()
-	f := setupSanctions(t)
+	f := setup(t)
 	ctx := context.Background()
-	owner, s := f.open(t)
-	i := f.mustInquire(t, f.foodCase(t, s.StoreID).ID).Inquiry
-	_, err := f.module.WithdrawCaseInquiry(ctx, WithdrawCaseInquiryInput{InquiryID: i.ID, AdminID: inquiryWithdraw})
+	c := f.foodCase(t)
+	owner := c.account
+	i := f.mustInquire(t, c.ID).Inquiry
+	_, err := f.withdraw(t, i.ID)
 	must(t, err)
-	lateToken, lateAsset := f.stageSecure(t, media.Uploader{ID: owner}, evidencePDF("doc"))
+	lateToken := f.secureFiles(t, sellerfixture.Uploader{ID: owner}, "doc")[0]
+	lateAsset := sellerfixture.AssetIDOfToken(t, f.db, lateToken)
 	_, err = f.module.ReplyToInquiry(ctx, ReplyToInquiryInput{AccountID: owner, InquiryID: i.ID, Body: "太晚了", EvidenceTokens: []string{lateToken}})
 	wantBlocked(t, err, "這筆詢問已撤回")
 	f.wantAsset(t, lateAsset, "STAGED")
@@ -189,11 +193,12 @@ func TestSellerCannotReplyToAWithdrawnInquiry(t *testing.T) {
 
 func TestSellerCanReplyAfterTheDeadlineAndAfterTheStoreClosed(t *testing.T) {
 	t.Parallel()
-	f := setupSanctions(t)
+	f := setup(t)
 	ctx := context.Background()
-	owner, s := f.open(t)
-	i := f.mustInquire(t, f.foodCase(t, s.StoreID).ID).Inquiry
-	f.now = i.DueAt.Add(48 * time.Hour)
+	c := f.foodCase(t)
+	owner := c.account
+	i := f.mustInquire(t, c.ID).Inquiry
+	f.advance(i.DueAt.Add(48 * time.Hour).Sub(f.clock()))
 	if page := f.sellerList(t, owner, nil); page.PendingReplyCount != 1 || !page.Items[0].CanReply {
 		t.Fatalf("逾期仍算待回覆：%+v", page)
 	}
@@ -204,27 +209,30 @@ func TestSellerCanReplyAfterTheDeadlineAndAfterTheStoreClosed(t *testing.T) {
 	}
 	got, err := f.sellerReply(t, owner, i.ID, "逾期且關店後回覆")
 	must(t, err)
-	if got.State() != InquiryStateReplied || !got.Reply.ReceivedAt.Equal(f.now) {
+	if got.State() != InquiryStateReplied || !got.Reply.ReceivedAt.Equal(f.clock()) {
 		t.Fatalf("got=%+v", got)
 	}
 }
 
 func TestSellerInquiryListIsNewestFirstFilteredAndCounted(t *testing.T) {
 	t.Parallel()
-	f := setupSanctions(t)
+	f := setup(t)
 	ctx := context.Background()
-	owner, s := f.open(t)
-	_, other := f.open(t)
-	f.mustInquire(t, f.foodCase(t, other.StoreID).ID)
+	mine := f.foodCase(t)
+	owner := mine.account
+	f.mustInquire(t, f.foodCase(t).ID)
 	var ids []uuid.UUID
-	for _, category := range []policy.Category{policy.FoodSafety, policy.Counterfeit, policy.UnlicensedSale, policy.ProhibitedGoods} {
-		f.now = f.now.Add(time.Hour)
-		c, _ := f.newCase(t, s.StoreID, category, SeverityHigh, 1)
-		ids = append(ids, f.mustInquire(t, c.ID).Inquiry.ID)
+	for n := range 4 {
+		f.advance(time.Hour)
+		id := mine.ID
+		if n > 0 {
+			id = f.reportTarget(t, productTarget(f.listedProduct(t, mine.storeID, fmt.Sprintf("商品%d", n))), policy.Counterfeit).Case.ID
+		}
+		ids = append(ids, f.mustInquire(t, id).Inquiry.ID)
 	}
 	_, err := f.sellerReply(t, owner, ids[0], "回覆")
 	must(t, err)
-	_, err = f.module.WithdrawCaseInquiry(ctx, WithdrawCaseInquiryInput{InquiryID: ids[1], AdminID: inquiryWithdraw})
+	_, err = f.withdraw(t, ids[1])
 	must(t, err)
 
 	all := f.sellerList(t, owner, nil)

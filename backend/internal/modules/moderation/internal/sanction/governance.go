@@ -80,10 +80,11 @@ const (
 )
 
 type ReadEvidenceInput struct {
-	AdminID  int64
-	Kind     EvidenceKind
-	RefID    uuid.UUID
-	Position int
+	AdminID       int64
+	Kind          EvidenceKind
+	RefID         uuid.UUID
+	SubmissionSeq int
+	Position      int
 }
 
 type Violation struct {

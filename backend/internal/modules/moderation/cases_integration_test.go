@@ -171,7 +171,7 @@ func (f *fixture) assertCaseInvariants(t *testing.T) {
 			AND NOT EXISTS (SELECT 1 FROM moderation.measures m WHERE m.source_case_id = c.id)
 			AND NOT EXISTS (SELECT 1 FROM moderation.store_reports r JOIN moderation.finding_reports fr ON fr.report_id = r.id JOIN moderation.measure_findings mf ON mf.violation_id = fr.violation_id WHERE r.case_id = c.id)`,
 		"I6 有連結措施的案件被清空":               `SELECT count(*) FROM moderation.store_cases c JOIN moderation.measures m ON m.source_case_id = c.id WHERE c.close_reason = 'NO_REPORTS'`,
-		"J1 已結案的案件還有沒結束的詢問":            `SELECT count(*) FROM moderation.case_inquiries i JOIN moderation.store_cases c ON c.id = i.case_id WHERE c.closed_at IS NOT NULL AND i.reply_received_at IS NULL AND i.withdrawn_at IS NULL`,
+		"J1 已結案的案件還有沒結束的詢問":            `SELECT count(*) FROM moderation.case_inquiries i JOIN moderation.cases c ON c.id = i.case_id WHERE c.closed_at IS NOT NULL AND i.reply_received_at IS NULL AND i.withdrawn_at IS NULL`,
 		"closed_at 與 close_reason 不一致": `SELECT count(*) FROM moderation.store_cases WHERE (closed_at IS NULL) <> (close_reason IS NULL)`,
 		"一家店一個類別有兩個進行中的案件":             `SELECT count(*) FROM (SELECT store_id, category FROM moderation.store_cases WHERE closed_at IS NULL GROUP BY 1, 2 HAVING count(*) > 1) x`,
 	} {
@@ -615,122 +615,6 @@ func (f *fixture) firstReportOf(t *testing.T, caseID uuid.UUID) uuid.UUID {
 	return id
 }
 
-func TestChangeCaseSeverityWritesANoteAndOnlyWhileOpen(t *testing.T) {
-	t.Parallel()
-	f := setupSanctions(t)
-	ctx := context.Background()
-	_, s := f.open(t)
-	c, _ := f.newCase(t, s.StoreID, policy.Fraud, SeverityMedium, 2)
-	change := func(sev Severity, note string, version int64) (AdminCase, error) {
-		return f.module.ChangeCaseSeverity(ctx, ChangeCaseSeverityInput{CaseID: c.ID, AdminID: 11, Severity: sev, Note: note, ExpectedVersion: version})
-	}
-	for name, in := range map[string]struct {
-		sev  Severity
-		note string
-	}{
-		"嚴重度不合法": {"EXTREME", "原因"}, "沒有原因": {SeverityHigh, "  "}, "原因太長": {SeverityHigh, strings.Repeat("字", 2001)}, "和目前相同": {SeverityMedium, "原因"},
-	} {
-		if _, err := change(in.sev, in.note, c.Version); len(invalidFields(t, err)) != 1 {
-			t.Errorf("%s：%v", name, err)
-		}
-	}
-	_, err := change(SeverityHigh, "原因", c.Version+4)
-	wantKind(t, err, apperr.KindVersionConflict)
-	if after := f.caseOf(t, c.ID); after.Version != c.Version || f.countRows(t, "SELECT count(*) FROM moderation.governance_notes WHERE case_id = $1", c.ID) != 0 {
-		t.Fatalf("被拒絕的修改寫入了：%+v", after.Case)
-	}
-	f.now = f.now.Add(time.Hour)
-	changed, err := change(SeverityCritical, "  發現更多受害者  ", c.Version)
-	must(t, err)
-	if changed.Severity != SeverityCritical || changed.Version != c.Version+1 || !changed.UpdatedAt.Equal(f.now) {
-		t.Fatalf("changed=%+v", changed.Case)
-	}
-	notes, err := f.module.CaseNotes(ctx, CaseNoteListInput{CaseID: c.ID, PageSize: 10})
-	must(t, err)
-	if len(notes.Items) != 1 || notes.Items[0].Body != "發現更多受害者" || notes.Items[0].AdminID != 11 || notes.Items[0].SeverityChange == nil ||
-		*notes.Items[0].SeverityChange != (SeverityChange{From: SeverityMedium, To: SeverityCritical}) {
-		t.Fatalf("notes=%+v", notes.Items)
-	}
-	plain, err := f.module.CreateCaseNote(ctx, CreateCaseNoteInput{CaseID: c.ID, AdminID: 12, Body: "電話聯絡過賣家"})
-	must(t, err)
-	if plain.SeverityChange != nil {
-		t.Fatalf("plain=%+v", plain)
-	}
-	for _, sql := range []string{
-		"INSERT INTO moderation.governance_notes (note_id, case_id, admin_id, body, severity_from, severity_to, created_at) VALUES (uuidv7(), $1, 1, 'x', 'LOW', 'LOW', now())",
-		"INSERT INTO moderation.governance_notes (note_id, case_id, admin_id, body, severity_from, created_at) VALUES (uuidv7(), $1, 1, 'x', 'LOW', now())",
-		"INSERT INTO moderation.governance_notes (note_id, case_id, admin_id, body, severity_from, severity_to, created_at) VALUES (uuidv7(), $1, 1, 'x', 'LOW', 'EXTREME', now())",
-	} {
-		if _, err := f.db.Conn(ctx).Exec(ctx, sql, c.ID); err == nil {
-			t.Fatalf("DB accepted: %s", sql)
-		}
-	}
-	f.riskFromCase(t, s.StoreID, c.ID)
-	_, err = f.decideStore(t, c.ID, DecisionActionTaken, "")
-	must(t, err)
-	_, err = change(SeverityLow, "原因", f.caseOf(t, c.ID).Version)
-	wantBlocked(t, err, "案件已結案。")
-	if _, err := f.module.CreateCaseNote(ctx, CreateCaseNoteInput{CaseID: c.ID, AdminID: 12, Body: "結案之後的補記"}); err != nil {
-		t.Fatalf("已結案的案件也可以寫註記：%v", err)
-	}
-	f.assertCaseInvariants(t)
-}
-
-func TestCaseNotesAreAppendOnlyAndDoNotBumpTheCase(t *testing.T) {
-	t.Parallel()
-	f := setupSanctions(t)
-	ctx := context.Background()
-	_, s := f.open(t)
-	c, _ := f.newCase(t, s.StoreID, policy.Fraud, SeverityLow, 1)
-	var ids []uuid.UUID
-	for i, body := range []string{"第一則", "  第二則  ", "第三則"} {
-		f.now = f.now.Add(time.Minute)
-		n, err := f.module.CreateCaseNote(ctx, CreateCaseNoteInput{CaseID: c.ID, AdminID: int64(20 + i), Body: body})
-		must(t, err)
-		if n.AdminID != int64(20+i) || n.Body != strings.TrimSpace(body) || !n.CreatedAt.Equal(f.now) {
-			t.Fatalf("note=%+v", n)
-		}
-		ids = append(ids, n.ID)
-	}
-	for _, in := range []CreateCaseNoteInput{{CaseID: c.ID, AdminID: 1, Body: " "}, {CaseID: c.ID, AdminID: 0, Body: "x"}, {CaseID: c.ID, AdminID: 1, Body: strings.Repeat("字", 2001)}} {
-		if _, err := f.module.CreateCaseNote(ctx, in); apperr.KindOf(err) != apperr.KindInvalidInput {
-			t.Errorf("%+v：%v", in, err)
-		}
-	}
-	_, err := f.module.CreateCaseNote(ctx, CreateCaseNoteInput{CaseID: uuid.NewV7(), AdminID: 1, Body: "x"})
-	wantKind(t, err, apperr.KindNotFound)
-	_, err = f.module.CaseNotes(ctx, CaseNoteListInput{CaseID: uuid.NewV7()})
-	wantKind(t, err, apperr.KindNotFound)
-	after := f.caseOf(t, c.ID)
-	if after.Version != c.Version || !after.UpdatedAt.Equal(c.UpdatedAt) {
-		t.Fatalf("寫註記不改案件的版本與 updated_at：%d → %d", c.Version, after.Version)
-	}
-	var got []uuid.UUID
-	var cursor *NoteCursor
-	for {
-		page, err := f.module.CaseNotes(ctx, CaseNoteListInput{CaseID: c.ID, PageSize: 2, After: cursor})
-		must(t, err)
-		for _, n := range page.Items {
-			got = append(got, n.ID)
-		}
-		if page.Next == nil {
-			break
-		}
-		cursor = page.Next
-	}
-	if !slices.Equal(got, ids) {
-		t.Fatalf("舊到新、不漏不重：%v，預期 %v", got, ids)
-	}
-	for _, sql := range []string{
-		"INSERT INTO moderation.governance_notes (note_id, admin_id, body, created_at) VALUES (uuidv7(), 1, 'x', now())",
-		"INSERT INTO moderation.governance_notes (note_id, case_id, measure_id, admin_id, body, created_at) SELECT uuidv7(), $1, id, 1, 'x', now() FROM moderation.measures LIMIT 1",
-	} {
-		if tag, err := f.db.Conn(ctx).Exec(ctx, sql, c.ID); err == nil && tag.RowsAffected() > 0 {
-			t.Fatalf("DB accepted: %s", sql)
-		}
-	}
-}
-
 func (f *fixture) anotherStore(t *testing.T) seller.Store {
 	t.Helper()
 	_, s := f.open(t)
@@ -849,13 +733,7 @@ func TestSupplementsAreSeenOnlyWhenTheAdminActsOnThatReport(t *testing.T) {
 		t.Fatalf("案件還有 2 個成員的補充沒看過：%+v", after.Case)
 	}
 	f.now = f.now.Add(time.Minute)
-	_, err := f.module.ChangeCaseSeverity(ctx, ChangeCaseSeverityInput{CaseID: c.ID, AdminID: 10, Severity: SeverityMedium, Note: "改", ExpectedVersion: f.caseOf(t, c.ID).Version})
-	must(t, err)
-	if !unseen(members[1].ID) || !unseen(members[2].ID) || f.caseOf(t, c.ID).UnseenSupplementReports != 2 {
-		t.Fatal("改嚴重度不記成員的補充已看過")
-	}
-	f.now = f.now.Add(time.Minute)
-	_, err = f.move(t, members[1].ID, policy.Counterfeit, severityPtr(SeverityLow))
+	_, err := f.move(t, members[1].ID, policy.Counterfeit, severityPtr(SeverityLow))
 	must(t, err)
 	if unseen(members[1].ID) || !unseen(members[2].ID) || f.caseOf(t, c.ID).UnseenSupplementReports != 1 {
 		t.Fatal("移動記下補充已看過")

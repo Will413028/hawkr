@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/report"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retention"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/view"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -64,6 +65,22 @@ type (
 	SubmissionRef = model.SubmissionRef
 
 	RevokeHideInput = model.RevokeHideInput
+
+	ReportMark = model.ReportMark
+
+	MarkReportInput = model.MarkReportInput
+
+	ChangeSeverityInput = model.ChangeSeverityInput
+
+	CreateInquiryResult = model.CreateInquiryResult
+
+	RecordInquiryReplyResult = model.RecordInquiryReplyResult
+
+	WithdrawInquiryResult = model.WithdrawInquiryResult
+
+	CaseOrder = model.CaseOrder
+
+	SubmissionFile = model.SubmissionFile
 
 	CaseFinding = model.CaseFinding
 
@@ -119,10 +136,19 @@ const (
 	OutcomeNone         = model.OutcomeNone
 	OutcomeViolation    = model.OutcomeViolation
 	OutcomeNoViolation  = model.OutcomeNoViolation
-	ReporterSideBuyer   = model.ReporterSideBuyer
-	ReporterSideStore   = model.ReporterSideStore
-	CaseOpen            = model.CaseOpen
-	CaseClosed          = model.CaseClosed
+
+	CaseOutcomeInsufficient = model.OutcomeInsufficient
+	CaseOutcomeDuplicate    = model.OutcomeDuplicate
+	CaseOutcomeAbusive      = model.OutcomeAbusive
+	MarkInsufficient        = model.MarkInsufficient
+	MarkDuplicate           = model.MarkDuplicate
+	MarkAbusive             = model.MarkAbusive
+	CaseOrderCreateTime     = model.CaseOrderCreateTime
+	CaseOrderDueTime        = model.CaseOrderDueTime
+	ReporterSideBuyer       = model.ReporterSideBuyer
+	ReporterSideStore       = model.ReporterSideStore
+	CaseOpen                = model.CaseOpen
+	CaseClosed              = model.CaseClosed
 
 	ChatContextWindow = model.ChatContextWindow
 
@@ -173,7 +199,7 @@ func newModule(d ports, content measure.Content, evidence governance.OrderEviden
 		measure:   measures,
 		buyers:    buyers,
 		governance: governance.New(governance.Deps{
-			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Stores: d.Seller, Now: d.Now, Logger: d.Logger, Evidence: evidence,
+			DB: d.DB, Events: d.Events, Audit: d.Audit, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Stores: d.Seller, Now: d.Now, Logger: d.Logger, Evidence: evidence,
 		}),
 		report:    report.New(report.Deps{DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, Catalog: d.Catalog, Orders: d.Orders, Media: d.Media, NewID: d.NewID, Now: d.Now}),
 		handle:    handle.New(handle.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Catalog: d.Catalog, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyers: d.Buyer, Measures: measures, BuyerMeasures: buyers, Retain: retain.New(d.DB, d.Now), Audit: d.Audit, Now: d.Now}),
@@ -300,4 +326,11 @@ func (m *Module) PurgeExpiredReports(ctx context.Context) error {
 
 func (m *Module) SweepReporters(ctx context.Context) (int, error) {
 	return m.retention.SweepReporters(ctx)
+}
+
+func InquiryWarning(c Case) string {
+	if !c.WarnsBeforeInquiry() {
+		return ""
+	}
+	return text.CaseInquiryChatWarning().String()
 }

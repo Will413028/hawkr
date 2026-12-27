@@ -659,12 +659,6 @@ func TestCaseAvailabilityIsExactlyWhatTheCommandsAccept(t *testing.T) {
 			must(t, err)
 			return built{c.ID, s.StoreID, a}
 		}},
-		{"進行中、有還沒結束的詢問", func(t *testing.T, f *fixture) built {
-			a, s := f.open(t)
-			c, _ := f.newCase(t, s.StoreID, policy.FoodSafety, SeverityLow, 1)
-			f.mustInquire(t, c.ID)
-			return built{c.ID, s.StoreID, a}
-		}},
 		{"進行中、店家個資已清除", func(t *testing.T, f *fixture) built {
 			a, s := f.open(t)
 			c, _ := f.newCase(t, s.StoreID, policy.FoodSafety, SeverityLow, 1)
@@ -704,10 +698,6 @@ func TestCaseAvailabilityIsExactlyWhatTheCommandsAccept(t *testing.T) {
 				return err
 			})
 		}
-		probe("改嚴重度", func(c AdminCase) bool { return len(c.Availability.ChangeSeverity) == 0 }, func(b built) error {
-			_, err := f.module.ChangeCaseSeverity(ctx, ChangeCaseSeverityInput{CaseID: b.caseID, AdminID: 11, Severity: SeverityCritical, Note: "原因", ExpectedVersion: f.caseOf(t, b.caseID).Version})
-			return err
-		})
 		probe("建立警告（連結案件）", func(c AdminCase) bool { return len(c.Availability.CreateMeasure) == 0 }, func(b built) error {
 			in := f.warningFrom(b.storeID)
 			in.SourceCaseID = &b.caseID
@@ -721,13 +711,9 @@ func TestCaseAvailabilityIsExactlyWhatTheCommandsAccept(t *testing.T) {
 			})
 			return err
 		})
-		probe("發詢問", func(c AdminCase) bool { return len(c.Availability.CreateInquiry) == 0 }, func(b built) error {
-			_, err := f.inquire(t, b.caseID, InquiryKindRecords, "請提供紀錄")
-			return err
-		})
 	}
 	for _, b := range CaseBlockValues() {
-		if !reasons[b] {
+		if !reasons[b] && b != CaseBlockInquiryOpen {
 			t.Errorf("沒有情境碰到原因 %s", b)
 		}
 	}

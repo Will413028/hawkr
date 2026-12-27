@@ -4,7 +4,8 @@
 
 ## 不變量
 
-- 案件結案是終態，不重開、不改判；結案 UPDATE 以 `(id, version, closed_at IS NULL)` 轉移，0 列回 `VersionConflict` 並回滾處置（`TestDecideRollsBackTheActionWhenCloseLosesTheRace`）；新檢舉掛進既有案件讓 `version` 加一，管理員讀到之後才掛進來的檢舉讓結案衝突（`TestAReportAttachedAfterTheAdminReadMakesTheCloseConflict`）。決定只存在案件，檢舉的結果由案件推導，不存逐筆 outcome。
+- 案件結案是終態，不重開、不改判；結案 UPDATE 以 `(id, version, closed_at IS NULL)` 轉移，0 列回 `VersionConflict` 並回滾處置（`TestDecideRollsBackTheActionWhenCloseLosesTheRace`）；新檢舉掛進既有案件讓 `version` 加一，管理員讀到之後才掛進來的檢舉讓結案衝突（`TestAReportAttachedAfterTheAdminReadMakesTheCloseConflict`）。決定只存在案件，檢舉的結果由案件的決定與檢舉的標記推導，不存逐筆 outcome。
+- 標記、改嚴重度鎖案件列並核對版本，寫入後版本前進並記稽核；同一標記重送不寫（`TestMarkReportIsAuditedVersionedAndClearable`、`TestChangeCaseSeverityWritesANoteAndOnlyWhileOpen`）。結案撤回未回覆的詢問（`TestClosingTheCaseWithdrawsItsOpenInquiry`）。
 - 內容已被刪除時：警告、限制、停權用快照裡凍結的作者；隱藏回 FailedPrecondition、什麼都不寫（`TestHideOfDeletedBuyerContentIsRefusedWithoutCallingSocial`、`TestHideOfAPurgedReviewIsRefusedAndAWarningStillWorks`），內容下架用快照凍結的店家驗證並建立措施（`TestTakedownOfDeletedStoreContentVerifiesAgainstTheSnapshotAndStillCreatesTheMeasure`、`TestWarnAndBanUseTheFrozenAuthorWhenTheContentIsGone`）。
 - 評價與聊天訊息：作者一律取快照凍結的作者（不回頭問 review、im）；隱藏評價走 `review.Hide`、聊天訊息走 `im.Hide`（`TestChatHideAndReverseThroughIM`）；隱藏與還原不取擁有者的守門（`TestHideWorksWhileTheAuthorIsDeactivated`）；店家寄的聊天訊息隱藏與買家措施回 FailedPrecondition（只能下架）。
 - 店家寄的聊天訊息（CHAT_MESSAGE）與店家的評價回覆（REVIEW_REPLY，`content_id` 是評價 ID）只能 TAKEDOWN：措施以案件快照參照存證，`Decide` 先呼叫 seller 建立措施、im／review 訂閱者鎖內容列並核歸屬，之後鎖案件列（鎖序 seller → im／review → moderation，`TestTakedownRacesWithEraseAndSendWithoutDeadlock`、`TestReplyTakedownRacesWithReviewHideWithoutDeadlock`）；回覆 HIDE、WARN、BAN 是 InvalidInput（`AllowedOn`）。

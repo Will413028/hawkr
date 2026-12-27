@@ -40,6 +40,7 @@ func TestChecksMatchGo(t *testing.T) {
 		{"cases", "cases_decision_check", []string{string(DecisionViolation), string(DecisionNoViolation)}},
 		{"case_measures", "case_measures_relation_check", stringsOf(model.CaseRelations())},
 		{"cases", "cases_severity_check", stringsOf(policy.SeverityValues())},
+		{"reports", "reports_mark_check", stringsOf(model.ReportMarks())},
 		{"report_submissions", "report_submissions_category_check", stringsOf(policy.ReporterSelectableFor(contentkind.Store))},
 		{"report_submissions", "report_submissions_evidence_owner_kind_check", stringsOf(model.EvidenceOwners())},
 		{"measures", "measures_kind_check", stringsOf(StoredMeasureKindValues())},

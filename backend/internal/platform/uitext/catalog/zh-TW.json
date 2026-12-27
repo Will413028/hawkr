@@ -197,6 +197,18 @@
       "description": "後台措施種類：沒有限制，也沒有期間（值 MEASURE_KIND_WARNING）",
       "descriptionOverride": "後台措施種類：沒有限制，也沒有期間"
     },
+    "admin.moderation.ReportMark.REPORT_MARK_ABUSIVE": {
+      "message": "濫用檢舉",
+      "description": "濫報：結案時才通知。"
+    },
+    "admin.moderation.ReportMark.REPORT_MARK_DUPLICATE": {
+      "message": "重複檢舉",
+      "description": "重複：結案時才通知。"
+    },
+    "admin.moderation.ReportMark.REPORT_MARK_INSUFFICIENT": {
+      "message": "內容不足",
+      "description": "內容不足：立即通知檢舉人，仍可補充，補充後清除。"
+    },
     "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_BUYER_COMPLAINT": {
       "message": "買家客訴",
       "description": "後台揭露訂單收件資料時，管理員選的理由：買家客訴",
@@ -1052,6 +1064,18 @@
     "moderation.MyReportItem.outcome_unset": {
       "message": "審核中",
       "description": "檢舉還沒有結果（outcome 沒有設值）時，結果欄位顯示的文字。"
+    },
+    "moderation.ReportOutcome.REPORT_OUTCOME_ABUSIVE": {
+      "message": "已結案（濫用檢舉）",
+      "description": "濫報：結案後才出現。"
+    },
+    "moderation.ReportOutcome.REPORT_OUTCOME_DUPLICATE": {
+      "message": "已結案（重複檢舉）",
+      "description": "重複：結案後才出現。"
+    },
+    "moderation.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT": {
+      "message": "需要補充內容",
+      "description": "內容不足：仍可補充，補充後回到沒有結果。"
     },
     "moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION": {
       "message": "已處理（不違規）",
@@ -3109,6 +3133,18 @@
     "admin.moderation.CaseReport.outcome_unset": {
       "message": "處理中",
       "description": "案件內的檢舉還沒有結果（outcome 沒有設值）時，結果欄位顯示的文字。\n受眾：後台員工"
+    },
+    "moderation.ReportOutcome.REPORT_OUTCOME_ABUSIVE": {
+      "message": "濫用檢舉",
+      "description": "濫報：結案後才出現。\n受眾：後台員工"
+    },
+    "moderation.ReportOutcome.REPORT_OUTCOME_DUPLICATE": {
+      "message": "重複檢舉",
+      "description": "重複：結案後才出現。\n受眾：後台員工"
+    },
+    "moderation.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT": {
+      "message": "內容不足",
+      "description": "內容不足：仍可補充，補充後回到沒有結果。\n受眾：後台員工"
     },
     "moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION": {
       "message": "認定不違規",

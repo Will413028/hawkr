@@ -797,6 +797,18 @@ extension Hawkr_Moderation_V1alpha1_ReportOutcome {
       return "已處理（不違規）"
     case (.en, 3):
       return "Resolved (no violation)"
+    case (.zhTw, 4):
+      return "需要補充內容"
+    case (.en, 4):
+      return "More information needed"
+    case (.zhTw, 5):
+      return "已結案（重複檢舉）"
+    case (.en, 5):
+      return "Closed as a duplicate report"
+    case (.zhTw, 6):
+      return "已結案（濫用檢舉）"
+    case (.en, 6):
+      return "Closed as an abusive report"
     default:
       return nil
     }

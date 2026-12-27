@@ -201,42 +201,27 @@ type AdminInquiry struct {
 type CreateCaseInquiryInput struct {
 	CaseID    uuid.UUID
 	AdminID   int64
+	Action    string
 	Kind      InquiryKind
 	Message   string
 	DueAt     *time.Time
 	RequestID *uuid.UUID
 }
 
-type CreateCaseInquiryResult struct {
-	Inquiry  AdminInquiry
-	Case     AdminCase
-	Replayed bool
-}
-
 type RecordCaseInquiryReplyInput struct {
 	InquiryID      uuid.UUID
 	AdminID        int64
+	Action         string
 	Channel        InquiryReplyChannel
 	ReceivedAt     time.Time
 	Body           string
 	EvidenceTokens []string
 }
 
-type RecordCaseInquiryReplyResult struct {
-	Inquiry         AdminInquiry
-	Case            AdminCase
-	AlreadyRecorded bool
-}
-
 type WithdrawCaseInquiryInput struct {
 	InquiryID uuid.UUID
 	AdminID   int64
-}
-
-type WithdrawCaseInquiryResult struct {
-	Inquiry          AdminInquiry
-	Case             AdminCase
-	AlreadyWithdrawn bool
+	Action    string
 }
 
 type InquiryCursor struct {

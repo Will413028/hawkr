@@ -15,11 +15,15 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/view"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -95,6 +99,20 @@ func readInquiry(ctx context.Context, q *store.Queries, id uuid.UUID) (sanction.
 	return views[0], nil
 }
 
+func requireActor(actor adminaudit.Actor) error {
+	switch {
+	case actor.AdminID <= 0:
+		return errors.New("moderation：Actor.AdminID 不是正數，handler 沒有帶管理員")
+	case actor.Action == "":
+		return errors.New("moderation：Actor.Action 空白，handler 沒有帶 procedure 名稱")
+	}
+	return nil
+}
+
+func errModerationCaseNotFound() error {
+	return apperr.ForUser(apperr.KindNotFound, text.CaseNotFound())
+}
+
 func inquiryBlocked(blocks []sanction.InquiryBlock) error {
 	if len(blocks) == 0 {
 		return nil
@@ -114,16 +132,17 @@ func inquiryRequestHash(in sanction.CreateCaseInquiryInput, message string, due 
 	return h.Sum(nil)
 }
 
-func (s *Service) CreateInquiry(ctx context.Context, in sanction.CreateCaseInquiryInput) (sanction.CreateCaseInquiryResult, error) {
-	if err := sanction.Positive(in.AdminID); err != nil {
-		return sanction.CreateCaseInquiryResult{}, err
+func (s *Service) CreateInquiry(ctx context.Context, in sanction.CreateCaseInquiryInput) (model.CreateInquiryResult, error) {
+	actor := adminaudit.Actor{AdminID: in.AdminID, Action: in.Action}
+	if err := requireActor(actor); err != nil {
+		return model.CreateInquiryResult{}, err
 	}
 	if !slices.Contains(sanction.InquiryKindValues(), in.Kind) {
-		return sanction.CreateCaseInquiryResult{}, invalidOn("Kind", text.InquiryKindRequired())
+		return model.CreateInquiryResult{}, invalidOn("Kind", text.InquiryKindRequired())
 	}
 	message := strings.TrimSpace(in.Message)
 	if n := utf8.RuneCountInString(message); n == 0 || n > sanction.InquiryMessageMaxRunes {
-		return sanction.CreateCaseInquiryResult{}, invalidOn("Message", text.InquiryMessageLength())
+		return model.CreateInquiryResult{}, invalidOn("Message", text.InquiryMessageLength())
 	}
 	var due *time.Time
 	if in.DueAt != nil {
@@ -134,25 +153,28 @@ func (s *Service) CreateInquiry(ctx context.Context, in sanction.CreateCaseInqui
 	if in.RequestID != nil {
 		hash = inquiryRequestHash(in, message, due)
 	}
-	var result sanction.CreateCaseInquiryResult
+	var result model.CreateInquiryResult
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
 		if replayed, ok, err := s.replayInquiry(ctx, q, in, hash); err != nil || ok {
 			result = replayed
 			return err
 		}
-		found, err := q.CaseByID(ctx, in.CaseID)
+		found, err := q.GetCase(ctx, in.CaseID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return errCaseNotFound()
+			return errModerationCaseNotFound()
 		}
 		if err != nil {
 			return err
 		}
-		storeRow, err := s.d.Stores.LockStoreAccount(ctx, found.StoreID)
+		if found.SubjectStoreID == nil {
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.CaseUnavailableNotStore()).On("CaseID")
+		}
+		standing, err := s.d.Stores.LockStoreAccount(ctx, *found.SubjectStoreID)
 		if err != nil {
 			return err
 		}
-		locked, err := lockCase(ctx, q, in.CaseID, 0)
+		locked, err := q.LockCaseByID(ctx, in.CaseID)
 		if err != nil {
 			return err
 		}
@@ -160,11 +182,21 @@ func (s *Service) CreateInquiry(ctx context.Context, in sanction.CreateCaseInqui
 			result = replayed
 			return err
 		}
-		facts, err := caseFactsOf(ctx, q, locked.ID)
+		open, err := q.OpenCaseInquiries(ctx, []uuid.UUID{locked.ID})
 		if err != nil {
 			return err
 		}
-		if err := caseBlocked(facts.Availability().CreateInquiry, sanction.CaseActionCreateInquiry); err != nil {
+		var blocks []sanction.CaseBlock
+		if locked.ClosedAt != nil {
+			blocks = append(blocks, sanction.CaseBlockClosed)
+		}
+		if standing.PurgedAt != nil {
+			blocks = append(blocks, sanction.CaseBlockStorePurged)
+		}
+		if len(open) > 0 {
+			blocks = append(blocks, sanction.CaseBlockInquiryOpen)
+		}
+		if err := caseBlocked(blocks, sanction.CaseActionCreateInquiry); err != nil {
 			return err
 		}
 		now := s.now()
@@ -176,7 +208,7 @@ func (s *Service) CreateInquiry(ctx context.Context, in sanction.CreateCaseInqui
 			}
 		}
 		row, err := q.InsertCaseInquiry(ctx, store.InsertCaseInquiryParams{
-			ID: uuid.NewV7(), CaseID: locked.ID, StoreID: locked.StoreID, Kind: string(in.Kind), Message: message, Now: now, AdminID: in.AdminID,
+			ID: uuid.NewV7(), CaseID: locked.ID, StoreID: standing.StoreID, Kind: string(in.Kind), Message: message, Now: now, AdminID: in.AdminID,
 			DueAt: dueAt, RequestID: in.RequestID, RequestHash: hash,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -193,75 +225,83 @@ func (s *Service) CreateInquiry(ctx context.Context, in sanction.CreateCaseInqui
 		if err != nil {
 			return err
 		}
-		if err := q.BumpCase(ctx, store.BumpCaseParams{ID: locked.ID, Now: now}); err != nil {
+		food, err := q.CaseHasSubmissionOfCategory(ctx, store.CaseHasSubmissionOfCategoryParams{CaseID: locked.ID, Category: string(policy.FoodSafety)})
+		if err != nil {
+			return err
+		}
+		if _, err := q.SetCaseClock(ctx, view.ClockParams(locked.ID, view.Clock(locked).Inquired(now, food))); err != nil {
 			return err
 		}
 		if err := events.Publish(ctx, s.d.Events, sanction.CaseInquiryCreated{
-			EventID: uuid.NewV7(), OccurredAt: now, InquiryID: row.ID, CaseID: locked.ID, StoreID: locked.StoreID,
-			AccountID: storeRow.AccountID, Kind: in.Kind, DueAt: dueAt,
+			EventID: uuid.NewV7(), OccurredAt: now, InquiryID: row.ID, CaseID: locked.ID, StoreID: standing.StoreID,
+			AccountID: standing.AccountID, Kind: in.Kind, DueAt: dueAt,
 		}); err != nil {
+			return err
+		}
+		if err := s.audit(ctx, actor, locked.ID, row.ID); err != nil {
 			return err
 		}
 		inquiry, err := readInquiry(ctx, q, row.ID)
 		if err != nil {
 			return err
 		}
-		view, err := readCase(ctx, q, locked.ID, s.now())
-		result = sanction.CreateCaseInquiryResult{Inquiry: inquiry, Case: view}
+		c, err := view.Summary(ctx, q, locked.ID)
+		result = model.CreateInquiryResult{Inquiry: inquiry, Case: c}
 		return err
 	})
 	return result, err
 }
 
-func (s *Service) replayInquiry(ctx context.Context, q *store.Queries, in sanction.CreateCaseInquiryInput, hash []byte) (sanction.CreateCaseInquiryResult, bool, error) {
+func (s *Service) replayInquiry(ctx context.Context, q *store.Queries, in sanction.CreateCaseInquiryInput, hash []byte) (model.CreateInquiryResult, bool, error) {
 	if in.RequestID == nil {
-		return sanction.CreateCaseInquiryResult{}, false, nil
+		return model.CreateInquiryResult{}, false, nil
 	}
 	row, err := q.CaseInquiryByRequest(ctx, store.CaseInquiryByRequestParams{AdminID: in.AdminID, RequestID: in.RequestID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return sanction.CreateCaseInquiryResult{}, false, nil
+		return model.CreateInquiryResult{}, false, nil
 	}
 	if err != nil {
-		return sanction.CreateCaseInquiryResult{}, false, err
+		return model.CreateInquiryResult{}, false, err
 	}
 	if !bytes.Equal(row.RequestHash, hash) {
-		return sanction.CreateCaseInquiryResult{}, false, invalidOn("RequestID", text.InquiryRequestIdReused())
+		return model.CreateInquiryResult{}, false, invalidOn("RequestID", text.InquiryRequestIdReused())
 	}
 	inquiry, err := readInquiry(ctx, q, row.ID)
 	if err != nil {
-		return sanction.CreateCaseInquiryResult{}, false, err
+		return model.CreateInquiryResult{}, false, err
 	}
-	view, err := readCase(ctx, q, row.CaseID, s.now())
-	return sanction.CreateCaseInquiryResult{Inquiry: inquiry, Case: view, Replayed: true}, true, err
+	c, err := view.Summary(ctx, q, row.CaseID)
+	return model.CreateInquiryResult{Inquiry: inquiry, Case: c, Replayed: true}, true, err
 }
 
-func (s *Service) RecordInquiryReply(ctx context.Context, in sanction.RecordCaseInquiryReplyInput) (sanction.RecordCaseInquiryReplyResult, error) {
-	if err := sanction.Positive(in.AdminID); err != nil {
-		return sanction.RecordCaseInquiryReplyResult{}, err
+func (s *Service) RecordInquiryReply(ctx context.Context, in sanction.RecordCaseInquiryReplyInput) (model.RecordInquiryReplyResult, error) {
+	actor := adminaudit.Actor{AdminID: in.AdminID, Action: in.Action}
+	if err := requireActor(actor); err != nil {
+		return model.RecordInquiryReplyResult{}, err
 	}
 	if !slices.Contains(sanction.AdminRecordableChannels(), in.Channel) {
-		return sanction.RecordCaseInquiryReplyResult{}, invalidOn("Channel", text.InquiryChannelRequired())
+		return model.RecordInquiryReplyResult{}, invalidOn("Channel", text.InquiryChannelRequired())
 	}
 	if in.ReceivedAt.IsZero() {
-		return sanction.RecordCaseInquiryReplyResult{}, invalidOn("ReceivedAt", text.InquiryReceiveTimeRange())
+		return model.RecordInquiryReplyResult{}, invalidOn("ReceivedAt", text.InquiryReceiveTimeRange())
 	}
 	body := strings.TrimSpace(in.Body)
 	if n := utf8.RuneCountInString(body); n == 0 || n > sanction.InquiryReplyMaxRunes {
-		return sanction.RecordCaseInquiryReplyResult{}, invalidOn("Body", text.InquiryBodyLength())
+		return model.RecordInquiryReplyResult{}, invalidOn("Body", text.InquiryBodyLength())
 	}
 	if err := sanction.CheckEvidenceTokens(uitext.LocaleFrom(ctx), in.EvidenceTokens); err != nil {
-		return sanction.RecordCaseInquiryReplyResult{}, err
+		return model.RecordInquiryReplyResult{}, err
 	}
 	received := in.ReceivedAt.UTC().Truncate(time.Microsecond)
 	if _, err := store.New(s.d.DB.Conn(ctx)).CaseInquiryByID(ctx, in.InquiryID); errors.Is(err, pgx.ErrNoRows) {
-		return sanction.RecordCaseInquiryReplyResult{}, errInquiryNotFound(ctx)
+		return model.RecordInquiryReplyResult{}, errInquiryNotFound(ctx)
 	} else if err != nil {
-		return sanction.RecordCaseInquiryReplyResult{}, err
+		return model.RecordInquiryReplyResult{}, err
 	}
-	var result sanction.RecordCaseInquiryReplyResult
+	var result model.RecordInquiryReplyResult
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		locked, err := s.lockInquiry(ctx, q, in.InquiryID)
+		locked, c, err := s.lockInquiry(ctx, q, in.InquiryID)
 		if err != nil {
 			return err
 		}
@@ -298,7 +338,10 @@ func (s *Service) RecordInquiryReply(ctx context.Context, in sanction.RecordCase
 				return err
 			}
 		}
-		if err := q.BumpCase(ctx, store.BumpCaseParams{ID: inquiry.CaseID, Now: now}); err != nil {
+		if err := s.resume(ctx, q, c, now); err != nil {
+			return err
+		}
+		if err := s.audit(ctx, actor, inquiry.CaseID, inquiry.ID); err != nil {
 			return err
 		}
 		result, err = s.inquiryResult(ctx, q, inquiry)
@@ -307,14 +350,15 @@ func (s *Service) RecordInquiryReply(ctx context.Context, in sanction.RecordCase
 	return result, err
 }
 
-func (s *Service) WithdrawInquiry(ctx context.Context, in sanction.WithdrawCaseInquiryInput) (sanction.WithdrawCaseInquiryResult, error) {
-	if err := sanction.Positive(in.AdminID); err != nil {
-		return sanction.WithdrawCaseInquiryResult{}, err
+func (s *Service) WithdrawInquiry(ctx context.Context, in sanction.WithdrawCaseInquiryInput) (model.WithdrawInquiryResult, error) {
+	actor := adminaudit.Actor{AdminID: in.AdminID, Action: in.Action}
+	if err := requireActor(actor); err != nil {
+		return model.WithdrawInquiryResult{}, err
 	}
-	var result sanction.WithdrawCaseInquiryResult
+	var result model.WithdrawInquiryResult
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		locked, err := s.lockInquiry(ctx, q, in.InquiryID)
+		locked, c, err := s.lockInquiry(ctx, q, in.InquiryID)
 		if err != nil {
 			return err
 		}
@@ -322,7 +366,7 @@ func (s *Service) WithdrawInquiry(ctx context.Context, in sanction.WithdrawCaseI
 		blocks := inquiry.Availability().Withdraw
 		if len(blocks) > 0 && blocks[0] == sanction.InquiryBlockWithdrawn {
 			view, err := s.inquiryResult(ctx, q, inquiry)
-			result = sanction.WithdrawCaseInquiryResult{Inquiry: view.Inquiry, Case: view.Case, AlreadyWithdrawn: true}
+			result = model.WithdrawInquiryResult{Inquiry: view.Inquiry, Case: view.Case, AlreadyWithdrawn: true}
 			return err
 		}
 		if err := inquiryBlocked(blocks); err != nil {
@@ -332,49 +376,59 @@ func (s *Service) WithdrawInquiry(ctx context.Context, in sanction.WithdrawCaseI
 		if _, err := q.WithdrawCaseInquiry(ctx, store.WithdrawCaseInquiryParams{Now: now, AdminID: in.AdminID, ID: inquiry.ID}); err != nil {
 			return err
 		}
-		if err := q.BumpCase(ctx, store.BumpCaseParams{ID: inquiry.CaseID, Now: now}); err != nil {
+		if err := s.resume(ctx, q, c, now); err != nil {
+			return err
+		}
+		if err := s.audit(ctx, actor, inquiry.CaseID, inquiry.ID); err != nil {
 			return err
 		}
 		view, err := s.inquiryResult(ctx, q, inquiry)
-		result = sanction.WithdrawCaseInquiryResult{Inquiry: view.Inquiry, Case: view.Case}
+		result = model.WithdrawInquiryResult{Inquiry: view.Inquiry, Case: view.Case}
 		return err
 	})
 	return result, err
 }
 
-func (s *Service) lockInquiry(ctx context.Context, q *store.Queries, id uuid.UUID) (store.ModerationCaseInquiry, error) {
+func (s *Service) lockInquiry(ctx context.Context, q *store.Queries, id uuid.UUID) (store.ModerationCaseInquiry, store.ModerationCase, error) {
+	var c store.ModerationCase
 	found, err := q.CaseInquiryByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return found, errInquiryNotFound(ctx)
+		return found, c, errInquiryNotFound(ctx)
 	}
 	if err != nil {
-		return found, err
+		return found, c, err
 	}
 	if _, err := s.d.Stores.LockStoreAccount(ctx, found.StoreID); err != nil {
-		return found, err
+		return found, c, err
 	}
-	if _, err := lockCase(ctx, q, found.CaseID, 0); err != nil {
-		return found, err
+	if c, err = q.LockCaseByID(ctx, found.CaseID); err != nil {
+		return found, c, err
 	}
 	locked, err := q.LockCaseInquiry(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return locked, errInquiryNotFound(ctx)
+		return locked, c, errInquiryNotFound(ctx)
 	}
-	return locked, err
+	return locked, c, err
 }
 
-func (s *Service) inquiryResult(ctx context.Context, q *store.Queries, inquiry sanction.CaseInquiry) (sanction.RecordCaseInquiryReplyResult, error) {
-	view, err := readInquiry(ctx, q, inquiry.ID)
-	if err != nil {
-		return sanction.RecordCaseInquiryReplyResult{}, err
-	}
-	c, err := readCase(ctx, q, inquiry.CaseID, s.now())
-	return sanction.RecordCaseInquiryReplyResult{Inquiry: view, Case: c}, err
-}
-
-func withdrawOpenInquiry(ctx context.Context, q *store.Queries, caseID uuid.UUID, adminID int64, now time.Time) error {
-	_, err := q.WithdrawOpenCaseInquiry(ctx, store.WithdrawOpenCaseInquiryParams{Now: now, AdminID: adminID, CaseID: caseID})
+func (s *Service) resume(ctx context.Context, q *store.Queries, c store.ModerationCase, now time.Time) error {
+	_, err := q.SetCaseClock(ctx, view.ClockParams(c.ID, view.Clock(c).Resumed(now)))
 	return err
+}
+
+func (s *Service) audit(ctx context.Context, actor adminaudit.Actor, caseID, inquiryID uuid.UUID) error {
+	return s.d.Audit.Record(ctx, adminaudit.Entry{
+		Actor: actor, TargetType: "moderation_case", TargetID: caseID.String(), Detail: map[string]any{"inquiry_id": inquiryID.String()},
+	})
+}
+
+func (s *Service) inquiryResult(ctx context.Context, q *store.Queries, inquiry sanction.CaseInquiry) (model.RecordInquiryReplyResult, error) {
+	read, err := readInquiry(ctx, q, inquiry.ID)
+	if err != nil {
+		return model.RecordInquiryReplyResult{}, err
+	}
+	c, err := view.Summary(ctx, q, inquiry.CaseID)
+	return model.RecordInquiryReplyResult{Inquiry: read, Case: c}, err
 }
 
 func (s *Service) Inquiries(ctx context.Context, in sanction.CaseInquiryListInput) (sanction.AdminInquiryPage, error) {
@@ -389,8 +443,8 @@ func (s *Service) Inquiries(ctx context.Context, in sanction.CaseInquiryListInpu
 	var page sanction.AdminInquiryPage
 	err = s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		if _, err := q.CaseByID(ctx, in.CaseID); errors.Is(err, pgx.ErrNoRows) {
-			return errCaseNotFound()
+		if _, err := q.GetCase(ctx, in.CaseID); errors.Is(err, pgx.ErrNoRows) {
+			return errModerationCaseNotFound()
 		} else if err != nil {
 			return err
 		}

@@ -297,7 +297,7 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.SubmitI
 		}
 		return c.ID, nil
 	}
-	ownerKind, evidenceSnapshotID, err := s.freezeEvidence(ctx, in, now, capture)
+	ownerKind, evidenceSnapshotID, names, err := s.freezeEvidence(ctx, in, now, capture)
 	if err != nil {
 		return model.SubmitResult{}, err
 	}
@@ -311,6 +311,7 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.SubmitI
 	}
 	row, err := q.InsertReport(ctx, store.InsertReportParams{
 		ID: reportID, CaseID: c.ID, ReporterBuyerID: buyerPtr(in), ReporterStoreID: storePtr(in), CreatedAt: now,
+		ProductName: names.product, StoreName: names.store,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.SubmitResult{}, errRetry
@@ -359,7 +360,7 @@ func (s *Service) supplement(ctx context.Context, q *store.Queries, in model.Sub
 	var ownerKind *string
 	var snapshotID *uuid.UUID
 	if !targetClosed {
-		kind, id, err := s.freezeEvidence(ctx, in, now, func(ctx context.Context, _ social.Actor) (uuid.UUID, error) { return lockCase(ctx) })
+		kind, id, _, err := s.freezeEvidence(ctx, in, now, func(ctx context.Context, _ social.Actor) (uuid.UUID, error) { return lockCase(ctx) })
 		var unreadable unreadableTarget
 		switch {
 		case err == nil:
@@ -386,10 +387,21 @@ func (s *Service) supplement(ctx context.Context, q *store.Queries, in model.Sub
 	if c, err = s.applySubmission(ctx, q, c, in.Category, now); err != nil {
 		return model.SubmitResult{}, err
 	}
+	if err := q.ClearReportMarkOfKind(ctx, store.ClearReportMarkOfKindParams{ID: report.ID, Mark: string(model.MarkInsufficient)}); err != nil {
+		return model.SubmitResult{}, fmt.Errorf("moderation：清除內容不足標記：%w", err)
+	}
+	report.Mark, report.MarkedAt, report.MarkedByAdminID = clearedMark(report)
 	if err := s.addSubmission(ctx, q, in, report, c.ID, seq, ownerKind, snapshotID, attachments, hash, now); err != nil {
 		return model.SubmitResult{}, err
 	}
 	return s.result(ctx, q, report, false, true)
+}
+
+func clearedMark(r store.ModerationReport) (*string, *time.Time, *int64) {
+	if r.Mark != nil && model.ReportMark(*r.Mark) == model.MarkInsufficient {
+		return nil, nil, nil
+	}
+	return r.Mark, r.MarkedAt, r.MarkedByAdminID
 }
 
 func (s *Service) nextSeq(ctx context.Context, q *store.Queries, reportID uuid.UUID) (int16, error) {
@@ -614,7 +626,7 @@ func (s *Service) MyReports(ctx context.Context, buyerID int64, after *model.Rep
 	rows, more := model.TrimPage(rows, size)
 	items := make([]model.ReportItem, len(rows))
 	for i, r := range rows {
-		items[i] = reportItem(r.ModerationReport, r.ModerationReportSubmission, r.TargetKind, r.ContentID, r.SubjectBuyerID, r.SubjectStoreID, r.Decision, r.ClosedAt)
+		items[i] = reportItem(r.ModerationReport, r.ModerationReportSubmission, r.TargetKind, r.ContentID, r.SubjectBuyerID, r.SubjectStoreID, r.Decision, r.DecisionNote, r.ClosedAt)
 	}
 	return reportPage(items, rows, more, func(r store.ListReportsOfReporterRow) store.ModerationReport { return r.ModerationReport }), nil
 }
@@ -638,7 +650,7 @@ func (s *Service) MyReport(ctx context.Context, buyerID int64, id uuid.UUID) (mo
 		if err != nil {
 			return fmt.Errorf("moderation：讀取檢舉 %s 的附件：%w", id, err)
 		}
-		item := reportItem(row.ModerationReport, submissions[0], row.TargetKind, row.ContentID, row.SubjectBuyerID, row.SubjectStoreID, row.Decision, row.ClosedAt)
+		item := reportItem(row.ModerationReport, submissions[0], row.TargetKind, row.ContentID, row.SubjectBuyerID, row.SubjectStoreID, row.Decision, row.DecisionNote, row.ClosedAt)
 		item.Report = view.Report(row.ModerationReport, submissions, row.Decision)
 		out = model.MyReport{Item: item, EvidenceCounts: make(map[int32]int32, len(counts)), CanSupplement: row.ClosedAt == nil && submissions[len(submissions)-1].Seq < model.MaxSupplements}
 		for _, c := range counts {
@@ -664,12 +676,12 @@ func (s *Service) MyStoreReports(ctx context.Context, storeID int64, after *mode
 	rows, more := model.TrimPage(rows, size)
 	items := make([]model.ReportItem, len(rows))
 	for i, r := range rows {
-		items[i] = reportItem(r.ModerationReport, r.ModerationReportSubmission, r.TargetKind, r.ContentID, r.SubjectBuyerID, r.SubjectStoreID, r.Decision, r.ClosedAt)
+		items[i] = reportItem(r.ModerationReport, r.ModerationReportSubmission, r.TargetKind, r.ContentID, r.SubjectBuyerID, r.SubjectStoreID, r.Decision, r.DecisionNote, r.ClosedAt)
 	}
 	return reportPage(items, rows, more, func(r store.ListReportsOfStoreReporterRow) store.ModerationReport { return r.ModerationReport }), nil
 }
 
-func reportItem(r store.ModerationReport, first store.ModerationReportSubmission, targetKind string, contentID *uuid.UUID, buyerID, storeID *int64, decision *string, closedAt *time.Time) model.ReportItem {
+func reportItem(r store.ModerationReport, first store.ModerationReportSubmission, targetKind string, contentID *uuid.UUID, buyerID, storeID *int64, decision, decisionNote *string, closedAt *time.Time) model.ReportItem {
 	t := model.Target{Kind: model.TargetKind(targetKind)}
 	if contentID != nil {
 		t.ContentID = *contentID
@@ -680,7 +692,17 @@ func reportItem(r store.ModerationReport, first store.ModerationReportSubmission
 	if t.Kind == model.TargetBuyer && buyerID != nil {
 		t.BuyerID = *buyerID
 	}
-	return model.ReportItem{Report: view.Report(r, []store.ModerationReportSubmission{first}, decision), Target: t, ClosedAt: closedAt}
+	return model.ReportItem{
+		Report: view.Report(r, []store.ModerationReportSubmission{first}, decision), Target: t, ClosedAt: closedAt,
+		ProductName: deref(r.ProductName), StoreName: deref(r.StoreName), DecisionNote: deref(decisionNote),
+	}
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 func reportPage[R any](items []model.ReportItem, rows []R, more bool, report func(R) store.ModerationReport) model.ReportPage {
@@ -739,72 +761,76 @@ func (s *Service) lockOpenCase(ctx context.Context, q *store.Queries, t model.Ta
 	return row, nil
 }
 
-func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now time.Time, capture func(context.Context, social.Actor) (uuid.UUID, error)) (model.EvidenceOwner, uuid.UUID, error) {
+type subjectNames struct {
+	product, store *string
+}
+
+func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now time.Time, capture func(context.Context, social.Actor) (uuid.UUID, error)) (model.EvidenceOwner, uuid.UUID, subjectNames, error) {
 	accountID, err := s.accountOf(ctx, in)
 	if err != nil {
-		return "", uuid.Nil(), err
+		return "", uuid.Nil(), subjectNames{}, err
 	}
-	missing := func() (model.EvidenceOwner, uuid.UUID, error) {
-		return "", uuid.Nil(), unreadableTarget{apperr.ForUser(apperr.KindNotFound, moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))}
+	missing := func() (model.EvidenceOwner, uuid.UUID, subjectNames, error) {
+		return "", uuid.Nil(), subjectNames{}, unreadableTarget{apperr.ForUser(apperr.KindNotFound, moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))}
 	}
 	switch in.Target.Kind {
 	case model.TargetBuyer:
 		same, err := s.sameAccount(ctx, in, social.Actor{Kind: social.ActorBuyer, ID: in.Target.BuyerID})
 		if err != nil {
-			return "", uuid.Nil(), err
+			return "", uuid.Nil(), subjectNames{}, err
 		}
 		if same {
-			return "", uuid.Nil(), apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportSelfBuyer(uitext.LocaleFrom(ctx))).On("Target")
+			return "", uuid.Nil(), subjectNames{}, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportSelfBuyer(uitext.LocaleFrom(ctx))).On("Target")
 		}
 		target, err := s.d.Buyer.LockReportEvidenceTarget(ctx, buyer.EvidenceFreezeInput{BuyerID: in.Target.BuyerID, AccountID: accountID, CapturedAt: now})
 		if err != nil {
-			return "", uuid.Nil(), buyerEvidenceError(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, buyerEvidenceError(ctx, err)
 		}
 		caseID, err := capture(ctx, social.Actor{Kind: social.ActorBuyer, ID: in.Target.BuyerID})
 		if err != nil {
-			return "", uuid.Nil(), buyerEvidenceError(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, buyerEvidenceError(ctx, err)
 		}
 		snap, err := s.d.Buyer.FreezeReportEvidence(ctx, target, caseID)
 		if err != nil {
-			return "", uuid.Nil(), buyerEvidenceError(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, buyerEvidenceError(ctx, err)
 		}
-		return model.EvidenceBuyer, snap.ID, nil
+		return model.EvidenceBuyer, snap.ID, subjectNames{}, nil
 	case model.TargetPost, model.TargetComment, model.TargetForumEntry:
 		target, err := s.d.Social.LockReportEvidenceTarget(ctx, social.ReportEvidenceInput{
 			Ref: social.EvidenceRef{Kind: contentkind.Kind(in.Target.Kind), ID: in.Target.ContentID}, AccountID: accountID, CapturedAt: now,
 		})
 		if err != nil {
-			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}
 		owner, err := s.d.Social.ContentOwner(ctx, social.Target{Kind: social.TargetKind(in.Target.Kind), ID: in.Target.ContentID})
 		if err != nil {
-			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}
 		if !owner.Exists {
 			return missing()
 		}
 		if err := s.notSelf(ctx, in, owner.Author); err != nil {
-			return "", uuid.Nil(), err
+			return "", uuid.Nil(), subjectNames{}, err
 		}
 		caseID, err := capture(ctx, owner.Author)
 		if err != nil {
-			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}
 		snap, err := s.d.Social.FreezeReportEvidence(ctx, target, caseID)
 		if err != nil {
-			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}
-		return model.EvidenceSocial, snap.ID, nil
+		return model.EvidenceSocial, snap.ID, subjectNames{}, nil
 	case model.TargetReview, model.TargetReviewReply:
 		reported, err := s.d.Review.ReviewForReport(ctx, in.Target.ContentID, in.ReporterBuyerID)
 		if err != nil {
-			return "", uuid.Nil(), contentNotFound(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, contentNotFound(ctx, err)
 		}
 		kind := contentkind.Kind("REVIEW")
 		subject := social.Actor{Kind: social.ActorBuyer, ID: reported.BuyerID}
 		if in.Target.Kind == model.TargetReview {
 			if err := s.notSelf(ctx, in, subject); err != nil {
-				return "", uuid.Nil(), err
+				return "", uuid.Nil(), subjectNames{}, err
 			}
 		} else {
 			if reported.Reply == nil {
@@ -813,99 +839,103 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 			kind = contentkind.ReviewReply
 			subject = social.Actor{Kind: social.ActorStore, ID: reported.StoreID}
 			if err := s.notSelf(ctx, in, subject); err != nil {
-				return "", uuid.Nil(), err
+				return "", uuid.Nil(), subjectNames{}, err
 			}
 		}
 		target, err := s.d.Review.LockReportEvidenceTarget(ctx, review.ReportEvidenceInput{AccountID: accountID, CapturedAt: now, Ref: review.EvidenceRef{Kind: kind, ID: in.Target.ContentID}})
 		if err != nil {
-			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}
 		caseID, err := capture(ctx, subject)
 		if err != nil {
-			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}
 		snap, err := s.d.Review.FreezeReportEvidence(ctx, target, caseID)
 		if err != nil {
-			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}
-		return model.EvidenceReview, snap.ID, nil
+		return model.EvidenceReview, snap.ID, subjectNames{}, nil
 	case model.TargetChatMessage:
 		party := im.Party{Kind: im.PartyBuyer, BuyerID: in.ReporterBuyerID}
 		if in.ReporterStoreID > 0 {
 			st, err := s.d.Seller.Store(ctx, in.ReporterStoreID)
 			if err != nil {
-				return "", uuid.Nil(), contentNotFound(ctx, err)
+				return "", uuid.Nil(), subjectNames{}, contentNotFound(ctx, err)
 			}
 			party = im.Party{Kind: im.PartyStore, Store: &st}
 		}
 		reported, err := s.d.IM.MessageForReport(ctx, in.Target.ContentID, party, model.ChatContextWindow)
 		if err != nil {
-			return "", uuid.Nil(), contentNotFound(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, contentNotFound(ctx, err)
 		}
 		author := social.Actor{Kind: social.ActorBuyer, ID: reported.Message.SenderID}
 		if reported.Message.SenderKind == im.PartyStore {
 			author.Kind = social.ActorStore
 		}
 		if err := s.notSelf(ctx, in, author); err != nil {
-			return "", uuid.Nil(), err
+			return "", uuid.Nil(), subjectNames{}, err
 		}
 		target, err := s.d.IM.LockReportEvidenceTarget(ctx, im.ReportEvidenceFreezeInput{
 			MessageID: in.Target.ContentID, AccountID: accountID, CapturedAt: now, Reporter: party, Window: model.ChatContextWindow,
 		})
 		if err != nil {
-			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}
 		caseID, err := capture(ctx, author)
 		if err != nil {
-			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}
 		snap, err := s.d.IM.FreezeReportEvidence(ctx, target, caseID)
 		if err != nil {
-			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}
-		return model.EvidenceIM, snap.ID, nil
+		return model.EvidenceIM, snap.ID, subjectNames{}, nil
 	case model.TargetStore:
 		target, err := s.d.Seller.LockReportEvidenceTarget(ctx, seller.EvidenceFreezeInput{StoreID: in.Target.StoreID, AccountID: accountID, CapturedAt: now})
 		if err != nil {
-			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}
 		subject := social.Actor{Kind: social.ActorStore, ID: in.Target.StoreID}
 		same, err := s.sameAccount(ctx, in, subject)
 		if err != nil {
-			return "", uuid.Nil(), err
+			return "", uuid.Nil(), subjectNames{}, err
 		}
 		if same {
-			return "", uuid.Nil(), apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportOwnStore(uitext.LocaleFrom(ctx))).On("Target")
+			return "", uuid.Nil(), subjectNames{}, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportOwnStore(uitext.LocaleFrom(ctx))).On("Target")
 		}
 		caseID, err := capture(ctx, subject)
 		if err != nil {
-			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}
 		snap, err := s.d.Seller.FreezeReportEvidence(ctx, target, caseID)
 		if err != nil {
-			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}
-		return model.EvidenceSeller, snap.ID, nil
+		return model.EvidenceSeller, snap.ID, subjectNames{store: &snap.Content.StoreName}, nil
 	case model.TargetProduct:
 		target, err := s.d.Catalog.LockReportEvidenceTarget(ctx, catalog.ReportEvidenceInput{ProductID: in.Target.ContentID, AccountID: accountID, CapturedAt: now})
 		if err != nil {
-			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}
 		subject := social.Actor{Kind: social.ActorStore, ID: target.StoreID()}
 		if err := s.notSelf(ctx, in, subject); err != nil {
-			return "", uuid.Nil(), err
+			return "", uuid.Nil(), subjectNames{}, err
 		}
 		caseID, err := capture(ctx, subject)
 		if err != nil {
-			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}
 		snap, err := s.d.Catalog.FreezeReportEvidence(ctx, target, caseID)
 		if err != nil {
-			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+			return "", uuid.Nil(), subjectNames{}, reportEvidenceError(ctx, err)
 		}
-		return model.EvidenceCatalog, snap.ID, nil
+		reportedStore, err := s.d.Seller.Store(ctx, subject.ID)
+		if err != nil {
+			return "", uuid.Nil(), subjectNames{}, contentNotFound(ctx, err)
+		}
+		return model.EvidenceCatalog, snap.ID, subjectNames{product: &snap.Content.Title, store: &reportedStore.StoreName}, nil
 	default:
-		return "", uuid.Nil(), apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportTargetInvalid(uitext.LocaleFrom(ctx))).On("Target")
+		return "", uuid.Nil(), subjectNames{}, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportTargetInvalid(uitext.LocaleFrom(ctx))).On("Target")
 	}
 }
 

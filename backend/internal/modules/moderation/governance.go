@@ -337,11 +337,8 @@ type (
 	InquiryAvailability            = sanction.InquiryAvailability
 	AdminInquiry                   = sanction.AdminInquiry
 	CreateCaseInquiryInput         = sanction.CreateCaseInquiryInput
-	CreateCaseInquiryResult        = sanction.CreateCaseInquiryResult
 	RecordCaseInquiryReplyInput    = sanction.RecordCaseInquiryReplyInput
-	RecordCaseInquiryReplyResult   = sanction.RecordCaseInquiryReplyResult
 	WithdrawCaseInquiryInput       = sanction.WithdrawCaseInquiryInput
-	WithdrawCaseInquiryResult      = sanction.WithdrawCaseInquiryResult
 	SellerInquiry                  = sanction.SellerInquiry
 	SellerInquiryPage              = sanction.SellerInquiryPage
 	AccountInquiryListInput        = sanction.AccountInquiryListInput
@@ -370,7 +367,6 @@ type (
 	MoveReportInput                = sanction.MoveReportInput
 	MoveReportResult               = sanction.MoveReportResult
 	DecideCaseInput                = sanction.DecideCaseInput
-	ChangeCaseSeverityInput        = sanction.ChangeCaseSeverityInput
 	StoreReportCursor              = sanction.ReportCursor
 	ReportListInput                = sanction.ReportListInput
 	AddSupplementInput             = sanction.AddSupplementInput
@@ -459,19 +455,23 @@ func (m *Module) DecideStoreCase(ctx context.Context, in DecideCaseInput) (Admin
 	return m.governance.Decide(ctx, in)
 }
 
-func (m *Module) ChangeCaseSeverity(ctx context.Context, in ChangeCaseSeverityInput) (AdminCase, error) {
-	return m.governance.ChangeSeverity(ctx, in)
+func (m *Module) ChangeCaseSeverity(ctx context.Context, in ChangeSeverityInput) (Case, error) {
+	return m.handle.ChangeSeverity(ctx, in)
 }
 
-func (m *Module) CreateCaseInquiry(ctx context.Context, in CreateCaseInquiryInput) (CreateCaseInquiryResult, error) {
+func (m *Module) MarkReport(ctx context.Context, in MarkReportInput) (CaseDetail, error) {
+	return m.handle.MarkReport(ctx, in)
+}
+
+func (m *Module) CreateCaseInquiry(ctx context.Context, in CreateCaseInquiryInput) (CreateInquiryResult, error) {
 	return m.governance.CreateInquiry(ctx, in)
 }
 
-func (m *Module) RecordCaseInquiryReply(ctx context.Context, in RecordCaseInquiryReplyInput) (RecordCaseInquiryReplyResult, error) {
+func (m *Module) RecordCaseInquiryReply(ctx context.Context, in RecordCaseInquiryReplyInput) (RecordInquiryReplyResult, error) {
 	return m.governance.RecordInquiryReply(ctx, in)
 }
 
-func (m *Module) WithdrawCaseInquiry(ctx context.Context, in WithdrawCaseInquiryInput) (WithdrawCaseInquiryResult, error) {
+func (m *Module) WithdrawCaseInquiry(ctx context.Context, in WithdrawCaseInquiryInput) (WithdrawInquiryResult, error) {
 	return m.governance.WithdrawInquiry(ctx, in)
 }
 
@@ -520,11 +520,11 @@ func (m *Module) BuyerReports(ctx context.Context, in BuyerReportListInput) (Sto
 }
 
 func (m *Module) CreateCaseNote(ctx context.Context, in CreateCaseNoteInput) (GovernanceNote, error) {
-	return m.governance.CreateCaseNote(ctx, in)
+	return m.handle.CreateCaseNote(ctx, in)
 }
 
 func (m *Module) CaseNotes(ctx context.Context, in CaseNoteListInput) (NotePage, error) {
-	return m.governance.CaseNotes(ctx, in)
+	return m.handle.CaseNotes(ctx, in)
 }
 
 func (m *Module) CreateMeasure(ctx context.Context, in CreateMeasureInput) (CreateMeasureResult, error) {

@@ -12,9 +12,9 @@ import (
 )
 
 const (
-	EvidenceReportRoute  = "GET /api/files/admin/seller/reports/{report_id}/evidence/{position}"
+	EvidenceReportRoute  = "GET /api/files/admin/moderation/reports/{report_id}/submissions/{seq}/evidence/{position}"
 	EvidenceRequestRoute = "GET /api/files/admin/moderation/measure_requests/{request_id}/evidence/{position}"
-	EvidenceInquiryRoute = "GET /api/files/admin/seller/case_inquiries/{inquiry_id}/evidence/{position}"
+	EvidenceInquiryRoute = "GET /api/files/admin/moderation/case_inquiries/{inquiry_id}/evidence/{position}"
 )
 
 type EvidenceModule interface {
@@ -54,7 +54,14 @@ func (h *AdminEvidence) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	content, err := h.m.ReadEvidence(r.Context(), moderation.ReadEvidenceInput{AdminID: adminID, Kind: h.kind, RefID: id, Position: position})
+	seq := 0
+	if h.kind == moderation.EvidenceReport {
+		if seq, err = strconv.Atoi(r.PathValue("seq")); err != nil || seq < 0 {
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+	}
+	content, err := h.m.ReadEvidence(r.Context(), moderation.ReadEvidenceInput{AdminID: adminID, Kind: h.kind, RefID: id, SubmissionSeq: seq, Position: position})
 	if err != nil {
 		fileFailure(w, r, h.log, err, "治理佐證")
 		return

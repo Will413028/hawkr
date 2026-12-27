@@ -28,7 +28,7 @@ schema `moderation`（表在 `db/schema.sql`，發布的函式與複合型別在
 - `moderation.purge_expired_reports` 依保存理由表清過期檢舉說明與冪等紀錄（`TestDescriptionsAreClearedWithTheSnapshots`、`TestReportRequestsArePurgedWithTheDescriptions`），案件與檢舉列留著。
 - 對象必須存在而且公開可讀（補充例外：讀不到時只收文字），不能檢舉自己（含同帳號其他身分）；類別只能是 `policy.ReporterSelectableFor(種類)`。
 - `OpenReportCounts` 只算進行中案件（`closed_at IS NULL`）的檢舉，已結案案件的檢舉不算，沒有進行中檢舉的貼文不在結果裡（`TestOpenReportCountsCountsOnlyReportsInOpenCases`）；`SocialAdminService.ListPosts` 在 `httpapi/social` 組合它與 social 的 `ListAdminPosts`，moderation 不依賴 social 的後台讀取。
-- `Cases` 列案件新到舊（keyset `(opened_at, id)`），狀態與對象種類空值是不篩、不合法的值回 InvalidInput（`TestCasesFilterByStateAndTargetKind`、`TestCasesKeysetPagingHasNoDuplicatesOrGaps`）。
+- `Cases` 的 keyset 是開案時間（新到舊）或期限加 id；篩選空值是不篩、不合法回 InvalidInput（`TestCasesFilterByStateAndTargetKind`）。
 - 案件處理（`internal/handle`）的不變量：結案終態與版本轉移、處置與結案同一個 transaction 與鎖順序、停權前的店家檢查、內容下架的店家核對、後台決定的稽核紀錄，見 `internal/handle/AGENTS.md`；送出路徑 quota 預檢、owner freeze 先於 case lock 的順序見 `internal/report/AGENTS.md`；清除訂閱者與檢舉資料清除見 `internal/retention/AGENTS.md`；措施與比對待審見 `internal/measure/AGENTS.md`，來函見 `internal/governance/AGENTS.md`。
 
 ## 不負責
