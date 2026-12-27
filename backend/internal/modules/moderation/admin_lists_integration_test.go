@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) caseIDs(t *testing.T, filter CaseFilter, size int32) []uuid.UUID {
@@ -293,5 +294,30 @@ func TestCreatableMeasureKindsFollowTheCaseSubject(t *testing.T) {
 	must(t, err)
 	if len(got) != 0 {
 		t.Fatalf("已結案 = %v", got)
+	}
+}
+
+func TestTheCaseSubjectAccountIsGivenOnlyWhileTheAccountLives(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	w := f.world(t)
+	reporter, _ := f.newBuyer(t)
+	buyerCase := f.caseDetail(t, f.submit(t, reporter, commentTarget(w.comment), policy.Spam).Report.CaseID).Case
+	storeCase := f.caseDetail(t, f.submit(t, reporter, Target{Kind: TargetPost, ContentID: w.post.ID}, policy.Spam).Report.CaseID).Case
+	if storeCase.SubjectBuyerID != 0 {
+		t.Fatalf("店家案件沒有買家對象 = %+v", storeCase)
+	}
+	got, err := f.module.LiveBuyerAccountID(ctx, buyerCase.SubjectBuyerID)
+	must(t, err)
+	if got != w.authorAccount {
+		t.Fatalf("帳號 = %d，期望 %d", got, w.authorAccount)
+	}
+	f.deleteComment(t, w.author, w.comment.ID)
+	must(t, sellerfixture.RequestDeletion(ctx, f.db, f.identity, f.buyer, f.seller, w.authorAccount, false))
+	got, err = f.module.LiveBuyerAccountID(ctx, buyerCase.SubjectBuyerID)
+	must(t, err)
+	if got != 0 {
+		t.Fatalf("已刪除的帳號 = %d", got)
 	}
 }

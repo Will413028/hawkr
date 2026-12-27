@@ -7,6 +7,7 @@ import { connectErrorText } from "@/lib/error-text";
 import { GovernanceNoticeBanner } from "../../merchants/[id]/GovernanceNotice";
 import { STATEMENT_MAX_LENGTH } from "../../merchants/[id]/measure";
 import {
+	canBeUntilLifted,
 	endTimeField,
 	initialUpdateForm,
 	rebaseForm,
@@ -47,6 +48,7 @@ export default function UpdateMeasureDialog({
 	const changed = updatePaths(measure, form, baseline).length > 0;
 	const statementReasons = statementLockReasons(measure);
 	const endField = endTimeField(measure, new Date());
+	const buyer = measure.buyerId !== "";
 
 	const submit = async () => {
 		if (submitting || !changed) return;
@@ -96,7 +98,7 @@ export default function UpdateMeasureDialog({
 			}
 		>
 			<label className="form-label" htmlFor="update-measure-statement">
-				給賣家的理由
+				給{buyer ? "買家" : "賣家"}的理由
 			</label>
 			<textarea
 				id="update-measure-statement"
@@ -125,6 +127,38 @@ export default function UpdateMeasureDialog({
 					最多 {STATEMENT_MAX_LENGTH} 字。
 				</p>
 			)}
+			{canBeUntilLifted(measure) && (
+				<>
+					<label
+						className="form-label"
+						htmlFor="update-measure-period"
+						style={{ marginTop: 16 }}
+					>
+						期限
+					</label>
+					<select
+						id="update-measure-period"
+						className="form-select"
+						value={form.untilLifted ? "lifted" : "until"}
+						disabled={submitting || endField.disabled}
+						onChange={(e) =>
+							edit(
+								e.target.value === "lifted"
+									? { untilLifted: true, endTime: "" }
+									: { untilLifted: false, endTime: baseline.endTime },
+							)
+						}
+					>
+						<option value="until">指定到期時間</option>
+						<option
+							value="lifted"
+							disabled={!measure.canExtend && !baseline.untilLifted}
+						>
+							直到解除
+						</option>
+					</select>
+				</>
+			)}
 			<label
 				className="form-label"
 				htmlFor="update-measure-end-time"
@@ -139,7 +173,7 @@ export default function UpdateMeasureDialog({
 				value={form.endTime}
 				min={endField.min}
 				max={endField.max}
-				disabled={submitting || endField.disabled}
+				disabled={submitting || endField.disabled || form.untilLifted}
 				aria-describedby={
 					endField.reasons.length > 0
 						? "update-measure-end-time-reasons"
@@ -158,7 +192,9 @@ export default function UpdateMeasureDialog({
 				</ul>
 			)}
 			<p className="adm-operation-field-note">
-				賣家會看到新的理由與期間，並產生新的版本
+				{buyer
+					? "買家會看到新的期間，並產生新的版本"
+					: "賣家會看到新的理由與期間，並產生新的版本"}
 			</p>
 			<GovernanceNoticeBanner
 				notice={error ? { tone: "error", text: error } : null}

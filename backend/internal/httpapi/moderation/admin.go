@@ -41,6 +41,7 @@ type Cases interface {
 	RevokeHide(ctx context.Context, in moderation.RevokeHideInput) (moderation.CaseDetail, error)
 	ReportEntries(ctx context.Context, f moderation.ReportEntryFilter, after *moderation.ReportCursor, size int32) (moderation.ReportEntryPage, error)
 	CreatableMeasureKinds(ctx context.Context, c moderation.Case) ([]moderation.MeasureKind, error)
+	LiveBuyerAccountID(ctx context.Context, buyerID int64) (int64, error)
 }
 
 type Accounts interface {
@@ -240,6 +241,15 @@ func (h *Admin) GetCase(ctx context.Context, req *connect.Request[adminpb.GetCas
 	cases[0].CanCreateMeasure = len(kinds) > 0
 	for _, k := range kinds {
 		cases[0].CreatableMeasureKinds = append(cases[0].CreatableMeasureKinds, rpc.EnumToProto[adminpb.MeasureKind](k))
+	}
+	if d.Case.SubjectBuyerID > 0 {
+		accountID, err := h.cases.LiveBuyerAccountID(ctx, d.Case.SubjectBuyerID)
+		if err != nil {
+			return nil, err
+		}
+		if accountID > 0 {
+			cases[0].AccountId = rpc.FormatID(accountID)
+		}
 	}
 	return connect.NewResponse(&adminpb.GetCaseResponse{
 		Case: cases[0], Reports: reportsPB(d.Case, d.Reports), Snapshots: snapshots,

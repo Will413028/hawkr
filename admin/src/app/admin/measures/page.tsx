@@ -25,10 +25,10 @@ import {
 	MEASURE_LIST_TABS,
 	type MeasureListTab,
 	measureListRequest,
+	measureSubjectText,
 	pendingRequestOf,
 	requestKindLabel,
 	rowWaitingText,
-	storeColumnText,
 } from "./measure-inbox";
 import "@/styles/pages/MerchantManagement.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
@@ -116,7 +116,7 @@ export default function MeasureInbox() {
 				<table className="merchant-table">
 					<thead>
 						<tr>
-							<th>店家</th>
+							<th>對象</th>
 							<th>種類</th>
 							<th>依據</th>
 							<th>請求</th>
@@ -147,7 +147,7 @@ export default function MeasureInbox() {
 												href={`/admin/measures/${m.id}`}
 												title={m.storeName}
 											>
-												{storeColumnText(m)}
+												{measureSubjectText(m)}
 											</Link>
 											{tab.key === "review-due" && (
 												<div className="merchant-date">

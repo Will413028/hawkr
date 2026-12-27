@@ -343,6 +343,7 @@ type Case struct {
 	SupplementCount       int64                      `protobuf:"varint,28,opt,name=supplement_count,json=supplementCount,proto3" json:"supplement_count,omitempty"`
 	CanCreateMeasure      bool                       `protobuf:"varint,29,opt,name=can_create_measure,json=canCreateMeasure,proto3" json:"can_create_measure,omitempty"`
 	CreatableMeasureKinds []MeasureKind              `protobuf:"varint,30,rep,packed,name=creatable_measure_kinds,json=creatableMeasureKinds,proto3,enum=hawkr.admin.moderation.v1alpha1.MeasureKind" json:"creatable_measure_kinds,omitempty"`
+	AccountId             string                     `protobuf:"bytes,31,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -557,6 +558,13 @@ func (x *Case) GetCreatableMeasureKinds() []MeasureKind {
 		return x.CreatableMeasureKinds
 	}
 	return nil
+}
+
+func (x *Case) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
 }
 
 type CaseFinding struct {
@@ -4206,7 +4214,7 @@ var File_hawkr_admin_moderation_v1alpha1_moderation_proto protoreflect.FileDescr
 
 const file_hawkr_admin_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"\n" +
-	"0hawkr/admin/moderation/v1alpha1/moderation.proto\x12\x1fhawkr.admin.moderation.v1alpha1\x1a&hawkr/identity/v1alpha1/identity.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a*hawkr/moderation/v1alpha1/moderation.proto\x1a\"hawkr/seller/v1alpha1/seller.proto\x1a*hawkr/admin/catalog/v1alpha1/catalog.proto\x1a5hawkr/admin/moderation/v1alpha1/authority_order.proto\x1a2hawkr/admin/moderation/v1alpha1/case_inquiry.proto\x1a-hawkr/admin/moderation/v1alpha1/measure.proto\"\xeb\f\n" +
+	"0hawkr/admin/moderation/v1alpha1/moderation.proto\x12\x1fhawkr.admin.moderation.v1alpha1\x1a&hawkr/identity/v1alpha1/identity.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a*hawkr/moderation/v1alpha1/moderation.proto\x1a\"hawkr/seller/v1alpha1/seller.proto\x1a*hawkr/admin/catalog/v1alpha1/catalog.proto\x1a5hawkr/admin/moderation/v1alpha1/authority_order.proto\x1a2hawkr/admin/moderation/v1alpha1/case_inquiry.proto\x1a-hawkr/admin/moderation/v1alpha1/measure.proto\"\x8f\r\n" +
 	"\x04Case\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12D\n" +
 	"\x06target\x18\x02 \x01(\v2'.hawkr.moderation.v1alpha1.ReportTargetB\x03\xe0A\x03R\x06target\x12E\n" +
@@ -4240,7 +4248,9 @@ const file_hawkr_admin_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"categories\x12.\n" +
 	"\x10supplement_count\x18\x1c \x01(\x03B\x03\xe0A\x03R\x0fsupplementCount\x121\n" +
 	"\x12can_create_measure\x18\x1d \x01(\bB\x03\xe0A\x03R\x10canCreateMeasure\x12i\n" +
-	"\x17creatable_measure_kinds\x18\x1e \x03(\x0e2,.hawkr.admin.moderation.v1alpha1.MeasureKindB\x03\xe0A\x03R\x15creatableMeasureKindsB\x0f\n" +
+	"\x17creatable_measure_kinds\x18\x1e \x03(\x0e2,.hawkr.admin.moderation.v1alpha1.MeasureKindB\x03\xe0A\x03R\x15creatableMeasureKinds\x12\"\n" +
+	"\n" +
+	"account_id\x18\x1f \x01(\tB\x03\xe0A\x03R\taccountIdB\x0f\n" +
 	"\r_resolve_timeB\v\n" +
 	"\t_store_idB\x10\n" +
 	"\x0e_decision_noteB\x14\n" +

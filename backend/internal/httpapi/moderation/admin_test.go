@@ -34,6 +34,7 @@ import (
 )
 
 type fakeCases struct {
+	accountID int64
 	page      moderation.CasePage
 	detail    moderation.CaseDetail
 	err       error
@@ -55,6 +56,11 @@ func (f *fakeCases) ReportEntries(context.Context, moderation.ReportEntryFilter,
 
 func (f *fakeCases) CreatableMeasureKinds(context.Context, moderation.Case) ([]moderation.MeasureKind, error) {
 	return f.kinds, nil
+}
+
+func (f *fakeCases) LiveBuyerAccountID(context.Context, int64) (int64, error) {
+	f.called("LiveBuyerAccountID")
+	return f.accountID, nil
 }
 
 func (f *fakeCases) called(method string) {

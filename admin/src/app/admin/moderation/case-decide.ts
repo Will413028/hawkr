@@ -1,5 +1,6 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import {
 	type Case,
 	CaseDecision,
@@ -39,6 +40,19 @@ export const CASE_CONFLICT_TEXT =
 
 export function canDecide(kase: Case): boolean {
 	return kase.canDecide;
+}
+
+const BUYER_ACTION_KIND: Partial<Record<DecideAction, MeasureKind>> = {
+	warn: MeasureKind.WARNING,
+	restrict: MeasureKind.BUYER_RESTRICTION,
+	ban: MeasureKind.ACCOUNT_SUSPENSION,
+};
+
+export function decideActions(kase: Case): DecideAction[] {
+	return actionsFor(kase.target?.kind ?? 0).filter((action) => {
+		const kind = BUYER_ACTION_KIND[action];
+		return kind === undefined || kase.creatableMeasureKinds.includes(kind);
+	});
 }
 
 export function hasViolationRecord(
@@ -152,7 +166,7 @@ export function validateDecide(
 	if (form.decision !== CaseDecision.VIOLATION) return "請選擇決定。";
 	const kind = kase.target?.kind ?? 0;
 	if (form.action === "record" && recorded) return undefined;
-	if (form.action === "" || !actionsFor(kind).includes(form.action)) {
+	if (form.action === "" || !decideActions(kase).includes(form.action)) {
 		return "請選擇處置。";
 	}
 	if (!categoriesFor(form.action, kind).includes(form.category)) {

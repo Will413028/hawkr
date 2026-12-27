@@ -3,7 +3,10 @@
 import { useQuery as useConnectQuery } from "@connectrpc/connect-query";
 import { BuyerAdminService } from "@hawkr/api/gen/hawkr/admin/buyer/v1alpha1/buyer_pb";
 import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { keepPreviousData } from "@tanstack/react-query";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import type React from "react";
 import { useState } from "react";
 import { RevealAccountEmailDialog } from "@/components/reveal/RevealContactDialogs";
@@ -17,8 +20,18 @@ import {
 	previousPage,
 } from "@/lib/keyset-pages";
 import { useRevealed } from "@/lib/use-revealed";
-import { accountSearch, formatCreateDate } from "./account-list";
+import {
+	accountSearch,
+	buyerHref,
+	enforcedMeasureText,
+	formatCreateDate,
+	MEMBER_TABS,
+	type MemberListState,
+	memberListHref,
+	parseMemberList,
+} from "./account-list";
 import "@/styles/pages/MemberList.css";
+import "@/styles/pages/MerchantManagement.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 
 const MemberList: React.FC = () => {
@@ -27,9 +40,12 @@ const MemberList: React.FC = () => {
 		{},
 	);
 
-	const [pageTokens, setPageTokens] = useState(firstPage);
-	const [searchKeyword, setSearchKeyword] = useState("");
-	const [appliedKeyword, setAppliedKeyword] = useState("");
+	const router = useRouter();
+	const listState = parseMemberList(useSearchParams());
+	const { tab, keyword: appliedKeyword, pageTokens } = listState;
+	const enforced = tab.key !== "all";
+	const listHref = memberListHref(listState);
+	const [searchKeyword, setSearchKeyword] = useState(appliedKeyword);
 	const [revealed, setRevealed] = useRevealed<{ id: string; email: string }>();
 	const [revealId, setRevealId] = useState<string | null>(null);
 	const pageSize = 10;
@@ -41,25 +57,62 @@ const MemberList: React.FC = () => {
 			pageToken: currentToken(pageTokens),
 			...accountSearch(appliedKeyword),
 		},
-		{ placeholderData: keepPreviousData },
+		{ placeholderData: keepPreviousData, enabled: !enforced },
 	);
+	const enforcedQuery = useConnectQuery(
+		ModerationAdminService.method.listEnforcedBuyers,
+		{
+			pageSize,
+			pageToken: currentToken(pageTokens),
+			kinds: [...tab.kinds],
+		},
+		{ placeholderData: keepPreviousData, enabled: enforced },
+	);
+	const active = enforced ? enforcedQuery : listQuery;
 
-	const accountList = listQuery.data?.accounts ?? [];
+	const rows = enforced
+		? (enforcedQuery.data?.buyers ?? []).map((buyer) => ({
+				key: buyer.buyerId,
+				accountId: buyer.accountId,
+				label: buyer.accountId || `買家 ${buyer.buyerId}`,
+				email: buyer.email,
+				createTime: buyer.createTime,
+				measures: buyer.measures.map((measure) => ({
+					id: measure.measureId,
+					text: enforcedMeasureText(measure),
+				})),
+			}))
+		: (listQuery.data?.accounts ?? []).map((account) => ({
+				key: account.id,
+				accountId: account.id,
+				label: account.id,
+				email: account.email,
+				createTime: account.createTime,
+				measures: [],
+			}));
+	const columns = enforced
+		? ["帳號 ID", "Email", "建立時間", "生效中的處分"]
+		: ["帳號 ID", "Email", "建立時間"];
 	const page = currentPage(pageTokens);
-	const totalPages = pageCount(listQuery.data?.totalSize ?? 0, pageSize);
-	const nextPageToken = listQuery.isPlaceholderData
+	const totalPages = pageCount(
+		enforced
+			? Number(enforcedQuery.data?.totalCount ?? 0)
+			: (listQuery.data?.totalSize ?? 0),
+		pageSize,
+	);
+	const nextPageToken = active.isPlaceholderData
 		? ""
-		: (listQuery.data?.nextPageToken ?? "");
+		: (active.data?.nextPageToken ?? "");
 
-	const changePage = (update: typeof previousPage) => {
+	const go = (next: Partial<MemberListState>) => {
 		setRevealed(null);
-		setPageTokens(update);
+		router.replace(memberListHref({ ...listState, ...next }));
 	};
+	const changePage = (update: typeof previousPage) =>
+		go({ pageTokens: update(pageTokens) });
 
-	const applySearch = () => {
-		changePage(firstPage);
-		setAppliedKeyword(searchKeyword);
-	};
+	const applySearch = () =>
+		go({ keyword: searchKeyword, pageTokens: firstPage() });
 
 	return (
 		<div className="member-list-page">
@@ -88,37 +141,55 @@ const MemberList: React.FC = () => {
 				</div>
 			</div>
 
-			<div className="toolbar">
-				<div className="search-input">
-					<MaterialSymbol name="search" />
-					<input
-						type="text"
-						placeholder="搜尋帳號 ID / 完整 Email"
-						value={searchKeyword}
-						onChange={(e) => setSearchKeyword(e.target.value)}
-						onKeyDown={(e) => {
-							if (e.key === "Enter") applySearch();
-						}}
-					/>
+			<div className="merchant-toolbar">
+				<div className="merchant-filter-tabs">
+					{MEMBER_TABS.map((item) => (
+						<button
+							key={item.key}
+							type="button"
+							className={`filter-tab ${tab.key === item.key ? "active" : ""}`}
+							aria-pressed={tab.key === item.key}
+							onClick={() => go({ tab: item, pageTokens: firstPage() })}
+						>
+							{item.label}
+						</button>
+					))}
 				</div>
-				<button type="button" className="btn-search" onClick={applySearch}>
-					<MaterialSymbol name="search" /> 搜尋
-				</button>
 			</div>
+
+			{!enforced && (
+				<div className="toolbar">
+					<div className="search-input">
+						<MaterialSymbol name="search" />
+						<input
+							type="text"
+							placeholder="搜尋帳號 ID / 完整 Email"
+							value={searchKeyword}
+							onChange={(e) => setSearchKeyword(e.target.value)}
+							onKeyDown={(e) => {
+								if (e.key === "Enter") applySearch();
+							}}
+						/>
+					</div>
+					<button type="button" className="btn-search" onClick={applySearch}>
+						<MaterialSymbol name="search" /> 搜尋
+					</button>
+				</div>
+			)}
 
 			<div className="table-container">
 				<table className="member-table">
 					<thead>
 						<tr>
-							<th>帳號 ID</th>
-							<th>Email</th>
-							<th>建立時間</th>
+							{columns.map((column) => (
+								<th key={column}>{column}</th>
+							))}
 						</tr>
 					</thead>
 					<tbody>
-						{listQuery.isLoading ? (
+						{active.isLoading ? (
 							<tr>
-								<td colSpan={3} className="loading-cell">
+								<td colSpan={columns.length} className="loading-cell">
 									<MaterialSymbol
 										name="progress_activity"
 										className="icon-spin"
@@ -126,43 +197,63 @@ const MemberList: React.FC = () => {
 									<p>載入中…</p>
 								</td>
 							</tr>
-						) : listQuery.isError ? (
+						) : active.isError ? (
 							<tr>
-								<td colSpan={3} className="empty-cell">
+								<td colSpan={columns.length} className="empty-cell">
 									<MaterialSymbol name="error" />
 									<p>載入失敗，請重新整理</p>
 								</td>
 							</tr>
-						) : accountList.length === 0 ? (
+						) : rows.length === 0 ? (
 							<tr>
-								<td colSpan={3} className="empty-cell">
+								<td colSpan={columns.length} className="empty-cell">
 									<MaterialSymbol name="person_remove" />
-									<p>查無符合條件的會員</p>
+									<p>
+										{enforced ? `沒有${tab.label}的買家` : "查無符合條件的會員"}
+									</p>
 								</td>
 							</tr>
 						) : (
-							accountList.map((account) => (
-								<tr key={account.id}>
-									<td>{account.id}</td>
+							rows.map((row) => (
+								<tr key={row.key}>
 									<td>
-										{revealed?.id === account.id
+										{row.accountId ? (
+											<Link
+												className="merchant-name"
+												href={buyerHref(row.accountId, listHref)}
+											>
+												{row.label}
+											</Link>
+										) : (
+											row.label
+										)}
+									</td>
+									<td>
+										{revealed?.id === row.accountId
 											? revealed.email || "-"
-											: account.email || "-"}
-										{account.email && revealed?.id !== account.id && (
+											: row.email || "-"}
+										{row.email && revealed?.id !== row.accountId && (
 											<>
 												{" "}
 												<button
 													type="button"
 													className="btn-reset"
-													aria-label={`查看帳號 ${account.id} 的完整信箱`}
-													onClick={() => setRevealId(account.id)}
+													aria-label={`查看帳號 ${row.accountId} 的完整信箱`}
+													onClick={() => setRevealId(row.accountId)}
 												>
 													查看完整信箱
 												</button>
 											</>
 										)}
 									</td>
-									<td>{formatCreateDate(account.createTime)}</td>
+									<td>{formatCreateDate(row.createTime)}</td>
+									{enforced && (
+										<td>
+											{row.measures.map((measure) => (
+												<div key={measure.id}>{measure.text}</div>
+											))}
+										</td>
+									)}
 								</tr>
 							))
 						)}

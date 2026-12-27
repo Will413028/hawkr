@@ -19,6 +19,7 @@ import {
 	violationSeverityText,
 } from "../../merchants/[id]/measure";
 import {
+	canBeUntilLifted,
 	evidenceLinks,
 	revisionComparison,
 	submittedVersionText,
@@ -31,6 +32,14 @@ import {
 
 function timeText(value: Parameters<typeof timestampDate>[0] | undefined) {
 	return value ? formatDateTimeShort(timestampDate(value)) : "-";
+}
+
+function statementLabel(measure: Measure): string {
+	return measure.buyerId ? "給買家的理由" : "給賣家的理由";
+}
+
+function openEndText(measure: Measure): string {
+	return canBeUntilLifted(measure) ? "直到解除" : "-";
 }
 
 function EvidenceList({
@@ -92,7 +101,13 @@ export function PendingRequestSection({
 					now={now}
 				/>
 			</p>
-			<p>{submittedVersionText(request.revision, measure.currentRevision)}</p>
+			<p>
+				{submittedVersionText(
+					request.revision,
+					measure.currentRevision,
+					measure.buyerId ? "買家" : "賣家",
+				)}
+			</p>
 			{comparison && (
 				<div style={{ overflowX: "auto" }}>
 					<table className="tab-table">
@@ -105,7 +120,7 @@ export function PendingRequestSection({
 						</thead>
 						<tbody>
 							<tr>
-								<th scope="row">給賣家的理由</th>
+								<th scope="row">{statementLabel(measure)}</th>
 								<td style={{ whiteSpace: "pre-wrap" }}>
 									{comparison.submitted.statement || "-"}
 								</td>
@@ -118,12 +133,12 @@ export function PendingRequestSection({
 								<td>
 									{comparison.submitted.endTime
 										? formatDateTimeShort(comparison.submitted.endTime)
-										: "-"}
+										: openEndText(measure)}
 								</td>
 								<td>
 									{comparison.current.endTime
 										? formatDateTimeShort(comparison.current.endTime)
-										: "-"}
+										: openEndText(measure)}
 								</td>
 							</tr>
 						</tbody>
@@ -149,7 +164,7 @@ export function MeasureContentSection({ measure }: { measure: Measure }) {
 					{revoked && `（撤銷：${revoked}）`}
 					{revoked && `・${measureActorText(measure.revokedBy)}`}
 				</Field>
-				<Field label="給賣家的理由" fullWidth>
+				<Field label={statementLabel(measure)} fullWidth>
 					<span style={{ whiteSpace: "pre-wrap" }}>
 						{measure.statement || "-"}
 					</span>
@@ -162,8 +177,8 @@ export function MeasureContentSection({ measure }: { measure: Measure }) {
 				{measure.period?.startTime && (
 					<Field label="生效時間">{timeText(measure.period.startTime)}</Field>
 				)}
-				{endTimeText(measure) && (
-					<Field label="結束時間">{endTimeText(measure)}</Field>
+				{(endTimeText(measure) || canBeUntilLifted(measure)) && (
+					<Field label="結束時間">{endTimeText(measure) ?? "直到解除"}</Field>
 				)}
 				{measure.reviewBy && (
 					<Field label="複審期限">{timeText(measure.reviewBy)}</Field>
@@ -265,7 +280,7 @@ export function RevisionsSection({ measure }: { measure: Measure }) {
 					<thead>
 						<tr>
 							<th>版本</th>
-							<th>給賣家的理由</th>
+							<th>{statementLabel(measure)}</th>
 							<th>結束時間</th>
 							<th>操作者</th>
 							<th>建立時間</th>
@@ -278,7 +293,11 @@ export function RevisionsSection({ measure }: { measure: Measure }) {
 								<td style={{ whiteSpace: "pre-wrap" }}>
 									{revision.statement || "-"}
 								</td>
-								<td>{timeText(revision.endTime)}</td>
+								<td>
+									{revision.endTime
+										? timeText(revision.endTime)
+										: openEndText(measure)}
+								</td>
 								<td>{measureActorText(revision.author, "revision")}</td>
 								<td>{timeText(revision.createTime)}</td>
 							</tr>

@@ -254,6 +254,7 @@ message Case {
   int64 supplement_count = 28 [(google.api.field_behavior) = OUTPUT_ONLY];
   bool can_create_measure = 29 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated MeasureKind creatable_measure_kinds = 30 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string account_id = 31 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message CaseFinding {

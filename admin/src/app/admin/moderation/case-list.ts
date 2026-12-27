@@ -4,89 +4,172 @@ import {
 	CaseOrder,
 	CaseState,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { violationSeverityText } from "@/app/admin/merchants/[id]/measure";
-import {
-	type DeadlineDisplay,
-	deadlineDisplay,
-	durationText,
-} from "@/lib/deadline";
-import { formatDateTimeShort } from "@/lib/format";
+import { VIOLATION_SEVERITY_OPTIONS } from "@/app/admin/merchants/[id]/violation-measure";
+import { type DeadlineDisplay, deadlineDisplay } from "@/lib/deadline";
+import { firstPage, type PageTokens } from "@/lib/keyset-pages";
+import { policyCategoryText } from "@/lib/policy-category";
 import { timeText } from "./case-snapshot";
 import {
 	caseStateText,
 	caseStateVariant,
+	TARGET_KIND_OPTIONS,
 	targetKindText,
 } from "./moderation-text";
 
 export const CASES_PAGE_SIZE = 20;
 
-export const CASE_STATE_FILTERS: readonly {
-	key: string;
-	state: CaseState;
-	awaitingSeller: boolean;
-	label: string;
-}[] = [
-	{
-		key: "open",
-		state: CaseState.OPEN,
-		awaitingSeller: false,
-		label: "進行中",
-	},
-	{
-		key: "awaiting-seller",
-		state: CaseState.OPEN,
-		awaitingSeller: true,
-		label: "等賣家",
-	},
-	{
-		key: "closed",
-		state: CaseState.CLOSED,
-		awaitingSeller: false,
-		label: "已結案",
-	},
-	{
-		key: "all",
-		state: CaseState.UNSPECIFIED,
-		awaitingSeller: false,
-		label: "全部",
-	},
-];
+export const CASE_LIST_PATH = "/admin/reports";
 
-export const CASE_ORDER_OPTIONS: readonly {
-	order: CaseOrder;
-	label: string;
-}[] = [
-	{ order: CaseOrder.CREATE_TIME, label: "開案時間新到舊" },
-	{ order: CaseOrder.DUE_TIME, label: "處理期限近到遠" },
-];
+export const CASE_LIST_TABS = [
+	{ key: "open", label: "進行中" },
+	{ key: "closed", label: "已結案" },
+	{ key: "reports", label: "全部檢舉" },
+] as const;
+
+export type CaseListTab = (typeof CASE_LIST_TABS)[number]["key"];
+
+export const REPORT_CATEGORY_OPTIONS: readonly PolicyCategory[] = Object.values(
+	PolicyCategory,
+).filter(
+	(value): value is PolicyCategory =>
+		typeof value === "number" && value !== PolicyCategory.UNSPECIFIED,
+);
 
 export interface CaseFilters {
-	state: CaseState;
-	awaitingSeller: boolean;
+	tab: CaseListTab;
 	targetKind: ReportTargetKind;
-	order: CaseOrder;
+	category: PolicyCategory;
+	severity: ViolationSeverity;
+	awaitingSeller: boolean;
 }
 
 export const DEFAULT_CASE_FILTERS: CaseFilters = {
-	state: CaseState.OPEN,
-	awaitingSeller: false,
+	tab: "open",
 	targetKind: ReportTargetKind.UNSPECIFIED,
-	order: CaseOrder.CREATE_TIME,
+	category: PolicyCategory.UNSPECIFIED,
+	severity: ViolationSeverity.UNSPECIFIED,
+	awaitingSeller: false,
 };
 
+export function parseCaseList(params: URLSearchParams): {
+	filters: CaseFilters;
+	pageTokens: PageTokens;
+} {
+	const named = <E extends number>(
+		name: string,
+		options: readonly E[],
+		names: Record<number, string>,
+		fallback: E,
+	): E => {
+		const raw = params.get(name);
+		return options.find((option) => names[option] === raw) ?? fallback;
+	};
+	return {
+		filters: {
+			tab:
+				CASE_LIST_TABS.find((t) => t.key === params.get("tab"))?.key ??
+				DEFAULT_CASE_FILTERS.tab,
+			targetKind: named(
+				"target",
+				TARGET_KIND_OPTIONS,
+				ReportTargetKind,
+				ReportTargetKind.UNSPECIFIED,
+			),
+			category: named(
+				"category",
+				REPORT_CATEGORY_OPTIONS,
+				PolicyCategory,
+				PolicyCategory.UNSPECIFIED,
+			),
+			severity: named(
+				"severity",
+				VIOLATION_SEVERITY_OPTIONS,
+				ViolationSeverity,
+				ViolationSeverity.UNSPECIFIED,
+			),
+			awaitingSeller: params.get("awaiting") === "1",
+		},
+		pageTokens: [...firstPage(), ...params.getAll("p")],
+	};
+}
+
+export function caseListQuery(
+	filters: CaseFilters,
+	pageTokens: PageTokens = firstPage(),
+): string {
+	const params = new URLSearchParams();
+	if (filters.tab !== DEFAULT_CASE_FILTERS.tab) params.set("tab", filters.tab);
+	if (filters.targetKind) {
+		params.set("target", ReportTargetKind[filters.targetKind]);
+	}
+	if (filters.category) {
+		params.set("category", PolicyCategory[filters.category]);
+	}
+	if (filters.severity) {
+		params.set("severity", ViolationSeverity[filters.severity]);
+	}
+	if (filters.awaitingSeller) params.set("awaiting", "1");
+	for (const token of pageTokens.slice(1)) params.append("p", token);
+	return params.toString();
+}
+
+export function caseListHref(query: string | null): string {
+	return query ? `${CASE_LIST_PATH}?${query}` : CASE_LIST_PATH;
+}
+
+export function caseHref(
+	caseId: string,
+	listQuery: string,
+	reportId?: string,
+): string {
+	const query = listQuery ? `?list=${encodeURIComponent(listQuery)}` : "";
+	const hash = reportId ? `#${reportAnchorId(reportId)}` : "";
+	return `/admin/moderation/cases/${caseId}${query}${hash}`;
+}
+
+export function reportAnchorId(reportId: string): string {
+	return `report-${reportId}`;
+}
+
+function selected<E extends number>(value: E): E[] {
+	return value ? [value] : [];
+}
+
 export function listCasesRequest(filters: CaseFilters, pageToken: string) {
+	const closed = filters.tab === "closed";
 	return {
 		pageSize: CASES_PAGE_SIZE,
 		pageToken,
-		state: filters.state,
-		awaitingSeller: filters.awaitingSeller,
-		targetKinds:
-			filters.targetKind === ReportTargetKind.UNSPECIFIED
-				? []
-				: [filters.targetKind],
-		order: filters.order,
+		state: closed ? CaseState.CLOSED : CaseState.OPEN,
+		targetKinds: selected(filters.targetKind),
+		categories: selected(filters.category),
+		severities: selected(filters.severity),
+		awaitingSeller: !closed && filters.awaitingSeller,
+		order: closed ? CaseOrder.CREATE_TIME : CaseOrder.DUE_TIME,
 	};
+}
+
+export function listReportsRequest(filters: CaseFilters, pageToken: string) {
+	return {
+		pageSize: CASES_PAGE_SIZE,
+		pageToken,
+		targetKinds: selected(filters.targetKind),
+		categories: selected(filters.category),
+	};
+}
+
+export const CLEARED_TARGET_TEXT = "內容已清除";
+
+export function targetText(kind: ReportTargetKind, summary: string): string {
+	return `${targetKindText(kind)}・${summary || CLEARED_TARGET_TEXT}`;
+}
+
+export function categoriesText(categories: readonly PolicyCategory[]): string {
+	return categories.map(policyCategoryText).join("、") || "-";
 }
 
 export function caseDueDisplay(kase: Case, now: Date): DeadlineDisplay {
@@ -105,8 +188,8 @@ export function caseDueDisplay(kase: Case, now: Date): DeadlineDisplay {
 
 export interface CaseRow {
 	id: string;
-	targetKind: string;
-	targetId: string;
+	target: string;
+	categories: string;
 	reportCount: string;
 	state: string;
 	stateVariant: "warning" | "gray";
@@ -114,27 +197,25 @@ export interface CaseRow {
 	awaitingSeller: boolean;
 	due: DeadlineDisplay;
 	dueText: string;
-	createTime: string;
-	dwell: string;
 }
 
 export function caseRow(kase: Case, now: Date): CaseRow {
-	const created = kase.createTime ? timestampDate(kase.createTime) : undefined;
-	const end = kase.resolveTime ? timestampDate(kase.resolveTime) : now;
 	return {
 		id: kase.id,
-		targetKind: targetKindText(
+		target: targetText(
 			kase.target?.kind ?? ReportTargetKind.UNSPECIFIED,
+			kase.targetSummary,
 		),
-		targetId: kase.target?.id ?? "",
-		reportCount: kase.reportCount.toString(),
+		categories: categoriesText(kase.categories),
+		reportCount:
+			kase.supplementCount > 0
+				? `${kase.reportCount} 有補充`
+				: kase.reportCount.toString(),
 		state: caseStateText(kase.state),
 		stateVariant: caseStateVariant(kase.state),
 		severity: violationSeverityText(kase.severity),
 		awaitingSeller: kase.awaitingSeller,
 		due: caseDueDisplay(kase, now),
 		dueText: timeText(kase.dueTime),
-		createTime: created ? formatDateTimeShort(created) : "-",
-		dwell: created ? durationText(end.getTime() - created.getTime()) : "-",
 	};
 }

@@ -55,6 +55,11 @@ function kase(patch: MessageInitShape<typeof CaseSchema> = {}) {
 		createTime: timestampFromMs(T0),
 		etag: "etag-7",
 		canDecide: patch.state !== CaseState.CLOSED,
+		creatableMeasureKinds: [
+			MeasureKind.WARNING,
+			MeasureKind.BUYER_RESTRICTION,
+			MeasureKind.ACCOUNT_SUSPENSION,
+		],
 		...patch,
 	};
 	return create(CaseSchema, init as MessageInitShape<typeof CaseSchema>);
@@ -348,7 +353,7 @@ test("下架：案件沒有快照店家時不送出", async () => {
 	assert.ok(bodyText().includes("沒有內容快照的店家"));
 });
 
-test("案件頁列出認定與處分：建立、沿用、連上；店家處分有連結", async () => {
+test("案件頁列出認定與處分：建立、沿用、連上；處分都連到措施頁", async () => {
 	const { transport } = setup(
 		() => kase({ state: CaseState.CLOSED, decision: CaseDecision.VIOLATION }),
 		undefined,
@@ -410,7 +415,7 @@ test("案件頁列出認定與處分：建立、沿用、連上；店家處分�
 		a.getAttribute("href"),
 	);
 	assert.ok(links.includes("/admin/measures/m-reused"));
-	assert.ok(!links.includes("/admin/measures/m-created"));
+	assert.ok(links.includes("/admin/measures/m-created"));
 });
 
 test("已結案是終態：沒有決定的操作，顯示決定結果", async () => {

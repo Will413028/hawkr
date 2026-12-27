@@ -357,6 +357,10 @@ func (m *Module) CreatableBuyerMeasureKinds(ctx context.Context, buyerID int64) 
 	return out, nil
 }
 
+func (m *Module) LiveBuyerAccountID(ctx context.Context, buyerID int64) (int64, error) {
+	return m.buyers.LiveAccountID(ctx, buyerID)
+}
+
 func (m *Module) OpenReportCounts(ctx context.Context, postIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
 	return m.view.OpenReportCounts(ctx, postIDs)
 }

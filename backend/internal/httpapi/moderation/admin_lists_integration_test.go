@@ -91,6 +91,17 @@ func TestTheNewAdminReadsThroughTheConnectEntry(t *testing.T) {
 	}
 
 	buyerID := got.Msg.GetCase().GetBuyerId()
+	var accountID int64
+	if err := s.db.Conn(ctx).QueryRow(ctx, "SELECT account_id FROM buyer.buyers WHERE buyer_id = $1", w.commentAuthor).Scan(&accountID); err != nil {
+		t.Fatal(err)
+	}
+	post, err := s.admin.GetCase(ctx, connect.NewRequest(&adminpb.GetCaseRequest{Id: w.postOpen}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Msg.GetCase().GetAccountId() != rpc.FormatID(accountID) || post.Msg.GetCase().GetAccountId() != "" {
+		t.Fatalf("案件的買家帳號 = %q、店家案件 = %q", got.Msg.GetCase().GetAccountId(), post.Msg.GetCase().GetAccountId())
+	}
 	created, err := s.admin.CreateMeasure(ctx, connect.NewRequest(&adminpb.CreateMeasureRequest{
 		Subject: &adminpb.CreateMeasureRequest_BuyerId{BuyerId: buyerID}, Statement: "限制發言",
 		Measure: &adminpb.CreateMeasureRequest_Buyer{Buyer: &adminpb.BuyerMeasureSpec{

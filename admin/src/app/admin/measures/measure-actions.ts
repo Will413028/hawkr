@@ -30,6 +30,7 @@ import {
 	STATEMENT_MAX_LENGTH,
 	toLocalInput,
 } from "../merchants/[id]/measure";
+import { hasPeriod } from "./buyer-measure";
 
 export interface ActionState {
 	visible: boolean;
@@ -86,16 +87,33 @@ export interface UpdateForm {
 	statement: string;
 
 	endTime: string;
+
+	untilLifted?: boolean;
+}
+
+type PeriodSource = Pick<Measure, "endTime" | "buyerId" | "kind">;
+
+export function canBeUntilLifted(
+	measure: Pick<Measure, "buyerId" | "kind">,
+): boolean {
+	return measure.buyerId !== "" && hasPeriod(measure.kind);
+}
+
+function isUntilLifted(measure: PeriodSource): boolean {
+	return canBeUntilLifted(measure) && !measure.endTime;
+}
+
+function currentEndInput(measure: Pick<Measure, "endTime">): string {
+	return measure.endTime ? toLocalInput(timestampDate(measure.endTime)) : "";
 }
 
 export function initialUpdateForm(
-	measure: Pick<Measure, "statement" | "endTime">,
+	measure: PeriodSource & Pick<Measure, "statement">,
 ): UpdateForm {
 	return {
 		statement: measure.statement,
-		endTime: measure.endTime
-			? toLocalInput(timestampDate(measure.endTime))
-			: "",
+		endTime: currentEndInput(measure),
+		...(canBeUntilLifted(measure) ? { untilLifted: !measure.endTime } : {}),
 	};
 }
 
@@ -150,15 +168,21 @@ export function editedFields(
 	if (trimGoSpace(form.statement) !== trimGoSpace(baseline.statement)) {
 		edited.push("statement");
 	}
-	if (form.endTime !== baseline.endTime) edited.push("end_time");
+	if (
+		form.endTime !== baseline.endTime ||
+		form.untilLifted !== baseline.untilLifted
+	) {
+		edited.push("end_time");
+	}
 	return edited;
 }
 
 export function rebaseForm(
-	measure: Pick<
-		Measure,
-		"statement" | "endTime" | "canUpdateStatement" | "canExtend" | "canShorten"
-	>,
+	measure: PeriodSource &
+		Pick<
+			Measure,
+			"statement" | "canUpdateStatement" | "canExtend" | "canShorten"
+		>,
 	baseline: UpdateForm,
 	form: UpdateForm,
 ): { baseline: UpdateForm; form: UpdateForm } {
@@ -175,6 +199,10 @@ export function rebaseForm(
 	) {
 		next.baseline.endTime = fresh.endTime;
 		next.form.endTime = fresh.endTime;
+		if (fresh.untilLifted !== undefined) {
+			next.baseline.untilLifted = fresh.untilLifted;
+			next.form.untilLifted = fresh.untilLifted;
+		}
 	}
 	return next;
 }
@@ -193,12 +221,13 @@ export function updatePaths(
 	) {
 		paths.push("statement");
 	}
+	const periodChanged = form.untilLifted
+		? !isUntilLifted(measure)
+		: form.endTime !== "" && form.endTime !== currentEndInput(measure);
 	if (
 		edited.includes("end_time") &&
 		(measure.canExtend || measure.canShorten) &&
-		form.endTime !== "" &&
-		form.endTime !==
-			(measure.endTime ? toLocalInput(timestampDate(measure.endTime)) : "")
+		periodChanged
 	) {
 		paths.push("end_time");
 	}
@@ -219,10 +248,15 @@ export function validateUpdate(
 			return `給賣家的理由最多 ${STATEMENT_MAX_LENGTH} 字。`;
 		}
 	}
-	if (paths.includes("end_time")) {
+	if (paths.includes("end_time") && form.untilLifted) {
+		if (!measure.canExtend) return "結束時間不能晚於目前的結束時間。";
+	} else if (paths.includes("end_time")) {
 		const end = fromLocalInput(form.endTime);
 		if (!end) return "結束時間的格式不正確。";
 		if (end.getTime() <= now.getTime()) return "結束時間必須晚於現在。";
+		if (isUntilLifted(measure) && !measure.canShorten) {
+			return "結束時間不能早於目前的結束時間。";
+		}
 		if (measure.endTime) {
 			const current = toLocalInput(timestampDate(measure.endTime));
 			const later = form.endTime > current;
@@ -249,7 +283,7 @@ export function buildUpdateMeasure(
 		etag: measure.etag,
 	};
 	if (paths.includes("statement")) next.statement = trimGoSpace(form.statement);
-	if (paths.includes("end_time")) {
+	if (paths.includes("end_time") && !form.untilLifted) {
 		const end = fromLocalInput(form.endTime);
 		if (!end) throw new Error("end time is not a valid time");
 		next.endTime = timestampFromDate(end);
@@ -269,7 +303,11 @@ export function decideAcceptLabel(kind: DecideKind): string {
 }
 
 export const DECIDE_REJECT_LABEL = "駁回";
-export const DECIDE_REASON_LABEL = "裁定理由（賣家看得到）";
+export type MeasureParty = "賣家" | "買家";
+export function decideReasonLabel(party: MeasureParty): string {
+	return `裁定理由（${party}看得到）`;
+}
+export const HIDE_APPEAL_ACCEPT_LABEL = "接受（撤銷隱藏，恢復內容）";
 export const DECIDE_REVOKE_FINDINGS_LABEL =
 	"一併撤銷這個措施建立的認定（引用它們的其他措施也會撤銷）";
 export const REMEDIATION_REJECT_HINT =
@@ -317,6 +355,17 @@ export function buildDecideAppeal(
 		revokeFindings:
 			form.accept === true && form.revokeFindings && measure.canRevokeFindings,
 		etag: measure.etag,
+	};
+}
+
+export function buildDecideHideAppeal(
+	requestId: string,
+	form: DecideForm,
+): MessageInitShape<typeof DecideAppealRequestSchema> {
+	return {
+		requestId,
+		decision: decisionOf(form),
+		reason: trimGoSpace(form.reason),
 	};
 }
 
@@ -411,8 +460,9 @@ export function buildCreateNote(
 export function submittedVersionText(
 	submittedRevision: number,
 	currentRevision: number,
+	party: MeasureParty = "賣家",
 ): string {
-	return `賣家提出時是第 ${submittedRevision} 版，目前是第 ${currentRevision} 版`;
+	return `${party}提出時是第 ${submittedRevision} 版，目前是第 ${currentRevision} 版`;
 }
 
 export function revisionComparison(

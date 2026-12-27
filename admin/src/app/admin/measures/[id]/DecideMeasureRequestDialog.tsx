@@ -7,21 +7,22 @@ import { connectErrorText } from "@/lib/error-text";
 import { GovernanceNoticeBanner } from "../../merchants/[id]/GovernanceNotice";
 import {
 	canSubmitDecision,
-	DECIDE_REASON_LABEL,
 	DECIDE_REJECT_LABEL,
 	DECIDE_REVOKE_FINDINGS_LABEL,
 	DECISION_REASON_MAX_LENGTH,
 	type DecideForm,
 	type DecideKind,
 	decideAcceptLabel,
+	decideReasonLabel,
 	decideTitle,
+	HIDE_APPEAL_ACCEPT_LABEL,
 	REMEDIATION_REJECT_HINT,
 	validateDecision,
 } from "../measure-actions";
 
 interface DecideMeasureRequestDialogProps {
 	kind: DecideKind;
-	measure: Measure;
+	measure?: Measure;
 	onClose: () => void;
 
 	onConfirm: (form: DecideForm) => Promise<void>;
@@ -64,8 +65,12 @@ export default function DecideMeasureRequestDialog({
 		}
 	};
 
+	const party = !measure || measure.buyerId ? "買家" : "賣家";
+	const acceptLabel = measure
+		? decideAcceptLabel(kind)
+		: HIDE_APPEAL_ACCEPT_LABEL;
 	const showRevokeFindings =
-		kind === "appeal" && accept === true && measure.canRevokeFindings;
+		kind === "appeal" && accept === true && measure?.canRevokeFindings === true;
 	const reasonError = reason.trim() === "" ? undefined : validateDecision(form);
 	const shownError = error ?? reasonError ?? null;
 
@@ -91,7 +96,7 @@ export default function DecideMeasureRequestDialog({
 		>
 			<div role="radiogroup" aria-label={decideTitle(kind)}>
 				{[
-					{ value: true, label: decideAcceptLabel(kind) },
+					{ value: true, label: acceptLabel },
 					{ value: false, label: DECIDE_REJECT_LABEL },
 				].map((option) => (
 					<label
@@ -127,7 +132,7 @@ export default function DecideMeasureRequestDialog({
 				htmlFor="decide-measure-request-reason"
 				style={{ marginTop: 16 }}
 			>
-				{DECIDE_REASON_LABEL} <span className="required">*</span>
+				{decideReasonLabel(party)} <span className="required">*</span>
 			</label>
 			<textarea
 				id="decide-measure-request-reason"

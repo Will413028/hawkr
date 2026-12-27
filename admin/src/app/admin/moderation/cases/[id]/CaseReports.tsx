@@ -10,6 +10,7 @@ import { documentSrc } from "@/app/admin/merchants/[id]/kyc-application";
 import { Button, StatusBadge } from "@/components/UI";
 import { policyCategoryText } from "@/lib/policy-category";
 import { reportMarkText } from "../../case-actions";
+import { reportAnchorId } from "../../case-list";
 import { actorTimeText, timeText } from "../../case-snapshot";
 import {
 	reporterText,
@@ -85,7 +86,11 @@ export function CaseReportsSection({
 			) : (
 				<ul className="adm-operation-list">
 					{reports.map((report) => (
-						<li key={report.id} data-report-id={report.id}>
+						<li
+							key={report.id}
+							id={reportAnchorId(report.id)}
+							data-report-id={report.id}
+						>
 							<div>
 								<div>
 									{timeText(report.createTime)}・{reporterText(report)}・

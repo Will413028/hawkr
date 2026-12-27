@@ -21,6 +21,7 @@ import { Button, StatusBadge } from "@/components/UI";
 import { runAction } from "@/lib/connect-action";
 import { connectErrorText, ShownError } from "@/lib/error-text";
 import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
+import { buyerHref } from "../../members/account-list";
 import CreateTerminationDialog from "../../merchants/[id]/CreateTerminationDialog";
 import EndMeasureDialog from "../../merchants/[id]/EndMeasureDialog";
 import {
@@ -231,9 +232,21 @@ export default function MeasureDetailPage() {
 							<StatusBadge variant={state.variant}>{state.label}</StatusBadge>
 						</div>
 						<div className="header-meta">
-							<span>{measure.storeName || "-"}</span>
-							<span className="meta-separator">·</span>
-							<Link href={`/admin/merchants/${measure.storeId}`}>查看店家</Link>
+							{measure.buyerId ? (
+								<>
+									<span>買家 {measure.buyerId}</span>
+									<span className="meta-separator">·</span>
+									<Link href={buyerHref(measure.accountId)}>查看買家</Link>
+								</>
+							) : (
+								<>
+									<span>{measure.storeName || "-"}</span>
+									<span className="meta-separator">·</span>
+									<Link href={`/admin/merchants/${measure.storeId}`}>
+										查看店家
+									</Link>
+								</>
+							)}
 							<span className="meta-separator">·</span>
 							<span>措施 {measure.id}</span>
 						</div>

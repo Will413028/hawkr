@@ -5,21 +5,33 @@ import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import type { CaseInquiry } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb";
-import type {
-	CreateMeasureRequestSchema,
-	Measure,
+import {
+	type CreateMeasureRequestSchema,
+	type Measure,
+	MeasureKind,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import {
-	CaseDecision,
 	CaseState,
 	ModerationAdminService,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Field, Section } from "@/app/admin/governance/DetailBits";
+import DecideMeasureRequestDialog from "@/app/admin/measures/[id]/DecideMeasureRequestDialog";
+import {
+	BUYER_MEASURE_CREATED_TEXT,
+	buyerKindOptions,
+} from "@/app/admin/measures/buyer-measure";
+import CreateBuyerMeasureDialog from "@/app/admin/measures/CreateBuyerMeasureDialog";
+import {
+	buildDecideHideAppeal,
+	type DecideForm,
+} from "@/app/admin/measures/measure-actions";
+import { requestStateText } from "@/app/admin/measures/measure-inbox";
+import { buyerHref } from "@/app/admin/members/account-list";
 import CreateMeasureDialog from "@/app/admin/merchants/[id]/CreateMeasureDialog";
 import CreateRiskMeasureDialog from "@/app/admin/merchants/[id]/CreateRiskMeasureDialog";
 import CreateTerminationDialog from "@/app/admin/merchants/[id]/CreateTerminationDialog";
@@ -66,7 +78,7 @@ import {
 	takedownSubmissions,
 	validateReverseReason,
 } from "../../case-decide";
-import { caseDueDisplay } from "../../case-list";
+import { caseDueDisplay, caseListHref } from "../../case-list";
 import { timeText } from "../../case-snapshot";
 import {
 	INQUIRY_ALREADY_REPLIED_TEXT,
@@ -79,7 +91,6 @@ import {
 	caseStateText,
 	caseStateVariant,
 	findingStatusText,
-	isStoreLevelTarget,
 	targetKindText,
 } from "../../moderation-text";
 import { useCaseInquiries } from "../../use-case-inquiries";
@@ -108,6 +119,8 @@ type DialogState =
 	| { name: "measure" }
 	| { name: "risk" }
 	| { name: "termination" }
+	| { name: "buyerMeasure" }
+	| { name: "hideAppeal"; requestId: string }
 	| null;
 
 export default function ModerationCaseDetailPage() {
@@ -134,11 +147,13 @@ export default function ModerationCaseDetailPage() {
 	const inquiryReply = useMutation(M.recordCaseInquiryReply, invalidate);
 	const withdrawInquiry = useMutation(M.withdrawCaseInquiry, invalidate);
 	const createMeasure = useMutation(M.createMeasure, invalidate);
+	const decideAppeal = useMutation(M.decideAppeal, invalidate);
+	const listQuery = useSearchParams().get("list");
 	const inquiries = useCaseInquiries(id);
 	const kase = detail.data?.case;
-	const targetKind = kase?.target?.kind ?? 0;
-	const storeLevel = isStoreLevelTarget(targetKind);
-	const store = useStoreDetail(storeLevel ? (kase?.storeId ?? "") : "");
+	const creatable = kase?.canCreateMeasure ? kase.creatableMeasureKinds : [];
+	const storeTermination = creatable.includes(MeasureKind.TERMINATION);
+	const store = useStoreDetail(storeTermination ? (kase?.storeId ?? "") : "");
 	const termination = terminationAvailability(store.data);
 	useScrollToHash(!detail.isLoading && !!kase && !inquiries.loading);
 	const findings = detail.data?.findings ?? [];
@@ -158,7 +173,7 @@ export default function ModerationCaseDetailPage() {
 			type="button"
 			className="btn-back"
 			aria-label="返回列表"
-			onClick={() => router.push("/admin/reports")}
+			onClick={() => router.push(caseListHref(listQuery))}
 		>
 			<MaterialSymbol name="keyboard_arrow_left" />
 		</button>
@@ -286,6 +301,16 @@ export default function ModerationCaseDetailPage() {
 		setNotice({ tone: "success", text: text(res.measure) });
 	};
 
+	const handleHideAppeal = (requestId: string, form: DecideForm) =>
+		runCase(
+			() => decideAppeal.mutateAsync(buildDecideHideAppeal(requestId, form)),
+			"裁定失敗，案件沒有變動；請確認網路狀態後再試一次。",
+			(data) =>
+				data.findings.some(
+					(f) => f.appeal?.id === requestId && f.canDecideAppeal,
+				),
+		);
+
 	const openReverse = (findingId: string) => {
 		setReverseReason("");
 		setReverseError(null);
@@ -336,9 +361,15 @@ export default function ModerationCaseDetailPage() {
 		}
 		closeReverse();
 	};
-	const storeActions = storeLevel && canDecide(kase);
-	const canCreateMeasure =
-		storeActions && store.data?.canCreateMeasure === true;
+	const storeSubject = !!kase.storeId;
+	const canWarnOrSuspend =
+		storeSubject &&
+		(creatable.includes(MeasureKind.WARNING) ||
+			creatable.includes(MeasureKind.SUSPENSION));
+	const canSuspendStore =
+		storeSubject && creatable.includes(MeasureKind.SUSPENSION);
+	const canTerminate = storeSubject && storeTermination;
+	const buyerKinds = kase.buyerId ? buyerKindOptions(creatable) : [];
 	const due = caseDueDisplay(kase, now);
 	const markReport =
 		dialog?.name === "mark"
@@ -381,7 +412,7 @@ export default function ModerationCaseDetailPage() {
 						決定
 					</Button>
 				)}
-				{canCreateMeasure && (
+				{canWarnOrSuspend && (
 					<Button
 						variant="outline"
 						onClick={() => setDialog({ name: "measure" })}
@@ -389,12 +420,20 @@ export default function ModerationCaseDetailPage() {
 						建立措施
 					</Button>
 				)}
-				{canCreateMeasure && (
+				{canSuspendStore && (
 					<Button variant="outline" onClick={() => setDialog({ name: "risk" })}>
 						建立風險措施
 					</Button>
 				)}
-				{storeActions && termination.canCreate && (
+				{buyerKinds.length > 0 && (
+					<Button
+						variant="outline"
+						onClick={() => setDialog({ name: "buyerMeasure" })}
+					>
+						建立處分
+					</Button>
+				)}
+				{canTerminate && termination.canCreate && (
 					<Button
 						variant="outline"
 						onClick={() => setDialog({ name: "termination" })}
@@ -402,7 +441,7 @@ export default function ModerationCaseDetailPage() {
 						終止合作
 					</Button>
 				)}
-				{storeActions && store.isError && (
+				{canTerminate && store.isError && (
 					<div className="adm-operation-error" role="alert">
 						<MaterialSymbol name="error" />
 						<div>{connectErrorText(store.error, "店家資料讀取失敗")}</div>
@@ -443,7 +482,15 @@ export default function ModerationCaseDetailPage() {
 							</Link>
 						</Field>
 					)}
-					{kase.buyerId && <Field label="買家">{kase.buyerId}</Field>}
+					{kase.buyerId && (
+						<Field label="買家">
+							{kase.accountId ? (
+								<Link href={buyerHref(kase.accountId)}>{kase.buyerId}</Link>
+							) : (
+								kase.buyerId
+							)}
+						</Field>
+					)}
 					<Field label="嚴重度">{violationSeverityText(kase.severity)}</Field>
 					<Field label="處理期限">
 						<DeadlineText display={due} title={timeText(kase.dueTime)} />
@@ -483,7 +530,27 @@ export default function ModerationCaseDetailPage() {
 									{findingStatusText(finding.status)}
 									{finding.hiddenContent && "・隱藏內容"}
 									{finding.revokeNote && `・撤銷說明：${finding.revokeNote}`}
+									{finding.appeal && (
+										<div style={{ whiteSpace: "pre-wrap" }}>
+											{`${requestStateText(finding.appeal)}・${timeText(finding.appeal.submitTime)}・${finding.appeal.reason}`}
+											{finding.appeal.decisionReason &&
+												`・裁定理由：${finding.appeal.decisionReason}`}
+										</div>
+									)}
 								</div>
+								{finding.canDecideAppeal && finding.appeal && (
+									<Button
+										variant="primary"
+										onClick={() =>
+											setDialog({
+												name: "hideAppeal",
+												requestId: finding.appeal?.id ?? "",
+											})
+										}
+									>
+										裁定申覆
+									</Button>
+								)}
 								{finding.canRevokeHide && (
 									<Button
 										variant="outline"
@@ -514,13 +581,9 @@ export default function ModerationCaseDetailPage() {
 									<div>
 										{caseMeasureRelationText(measure.relation)}・
 										{measureKindLabel(measure.kind)}・
-										{measure.subject.case === "storeId" ? (
-											<Link href={`/admin/measures/${measure.measureId}`}>
-												{measure.measureId}
-											</Link>
-										) : (
-											measure.measureId
-										)}
+										<Link href={`/admin/measures/${measure.measureId}`}>
+											{measure.measureId}
+										</Link>
 										{measure.endTime && `・到期 ${timeText(measure.endTime)}`}
 									</div>
 									<StatusBadge variant={state.variant}>
@@ -644,8 +707,27 @@ export default function ModerationCaseDetailPage() {
 					onConfirm={handleWithdrawInquiry}
 				/>
 			)}
+			{dialog?.name === "hideAppeal" && (
+				<DecideMeasureRequestDialog
+					kind="appeal"
+					onClose={() => setDialog(null)}
+					onConfirm={(form) => handleHideAppeal(dialog.requestId, form)}
+				/>
+			)}
+			{dialog?.name === "buyerMeasure" && kase.buyerId && (
+				<CreateBuyerMeasureDialog
+					buyerId={kase.buyerId}
+					caseId={kase.id}
+					creatableKinds={creatable}
+					onClose={() => setDialog(null)}
+					onConfirm={(request) =>
+						created(request, () => BUYER_MEASURE_CREATED_TEXT)
+					}
+				/>
+			)}
 			{dialog?.name === "measure" && kase.storeId && (
 				<CreateMeasureDialog
+					kinds={creatable}
 					storeId={kase.storeId}
 					caseId={kase.id}
 					onClose={() => setDialog(null)}

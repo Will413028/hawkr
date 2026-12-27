@@ -19,6 +19,7 @@ import {
 	buildDecide,
 	DECIDE_FAILED_TEXT,
 	type DecideForm,
+	decideActions,
 	EMPTY_DECIDE_FORM,
 	NOTE_MAX_LENGTH,
 	needsPeriod,
@@ -30,7 +31,6 @@ import {
 } from "../../case-decide";
 import { CLOSE_WITH_OPEN_INQUIRY_TEXT } from "../../inquiry-actions";
 import {
-	actionsFor,
 	caseActionText,
 	caseDecisionText,
 	categoriesFor,
@@ -64,7 +64,7 @@ export default function DecideModerationCaseDialog({
 	};
 	const violation = form.decision === CaseDecision.VIOLATION;
 	const actions: readonly DecideAction[] = [
-		...actionsFor(kase.target?.kind ?? 0),
+		...decideActions(kase),
 		...(recorded ? (["record"] as const) : []),
 	];
 	const takedown = violation && form.action === "takedown";

@@ -1,7 +1,10 @@
 "use client";
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import type { CreateMeasureRequestSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import type {
+	CreateMeasureRequestSchema,
+	MeasureKind,
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import { ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
@@ -49,6 +52,8 @@ interface CreateMeasureDialogProps {
 
 	initial?: CreateMeasureInitial;
 
+	kinds?: readonly MeasureKind[];
+
 	onClose: () => void;
 
 	onConfirm: (
@@ -61,6 +66,7 @@ export default function CreateMeasureDialog({
 	caseId,
 	sourceAuthorityOrder,
 	initial,
+	kinds,
 	onClose,
 	onConfirm,
 }: CreateMeasureDialogProps) {
@@ -199,7 +205,9 @@ export default function CreateMeasureDialog({
 				}}
 			>
 				<option value="">請選擇</option>
-				{VIOLATION_MEASURE_OPTIONS.map((option) => (
+				{VIOLATION_MEASURE_OPTIONS.filter(
+					(option) => !kinds || kinds.includes(option.kind),
+				).map((option) => (
 					<option key={option.case} value={option.case}>
 						{measureKindLabel(option.kind)}
 					</option>

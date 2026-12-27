@@ -110,3 +110,24 @@ func TestListCasesPageTokensDoNotCrossCategoryOrSeverityFilters(t *testing.T) {
 		}
 	}
 }
+
+func TestGetCaseCarriesTheAccountOfABuyerSubjectOnly(t *testing.T) {
+	for name, tc := range map[string]struct {
+		subject, account int64
+		want             string
+		looked           int
+	}{
+		"買家案件":     {5, 77, "77", 1},
+		"買家對不到帳號":  {5, 0, "", 1},
+		"店家案件沒有買家": {0, 77, "", 0},
+	} {
+		f := &fakeCases{accountID: tc.account, detail: moderation.CaseDetail{Case: moderation.Case{ID: uuid.New(), SubjectBuyerID: tc.subject}}}
+		got, err := newAdminEnv(t, f).GetCase(context.Background(), connect.NewRequest(&adminpb.GetCaseRequest{Id: f.detail.Case.ID.String()}))
+		if err != nil {
+			t.Fatalf("%s：%v", name, err)
+		}
+		if got.Msg.GetCase().GetAccountId() != tc.want || f.calls["LiveBuyerAccountID"] != tc.looked {
+			t.Errorf("%s = %q，查了 %d 次", name, got.Msg.GetCase().GetAccountId(), f.calls["LiveBuyerAccountID"])
+		}
+	}
+}

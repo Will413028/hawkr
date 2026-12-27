@@ -274,7 +274,7 @@
    "id": "admin-member-reveal-shows-on-every-row",
    "stack": "admin",
    "file": "admin/src/app/admin/members/page.tsx",
-   "old": "{revealed?.id === account.id\n",
+   "old": "{revealed?.id === row.accountId\n",
    "new": "{revealed\n",
    "test": "tests/contact-reveal.test.ts 買家列表：逐列揭露信箱",
    "why": "揭露一個帳號後每一列都顯示它的信箱"

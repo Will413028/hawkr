@@ -65,6 +65,7 @@ const SELLER_KIND: Readonly<Partial<Record<MeasureKind, SellerMeasureKind>>> = {
 	[MeasureKind.SUSPENSION]: SellerMeasureKind.SUSPENSION,
 	[MeasureKind.TERMINATION]: SellerMeasureKind.TERMINATION,
 	[MeasureKind.CONTENT_TAKEDOWN]: SellerMeasureKind.CONTENT_TAKEDOWN,
+	[MeasureKind.ACCOUNT_SUSPENSION]: SellerMeasureKind.SUSPENSION,
 };
 
 export function measureStateBadge(

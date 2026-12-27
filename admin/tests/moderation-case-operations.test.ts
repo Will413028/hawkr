@@ -8,6 +8,7 @@ import {
 } from "@connectrpc/connect";
 import {
 	GovernanceNoteSchema,
+	MeasureKind,
 	SeverityChangeSchema,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import {
@@ -36,6 +37,7 @@ import {
 	navigation,
 	React,
 	requireFromTest,
+	setSearch,
 	setValue,
 	until,
 } from "./fixtures/dom-harness";
@@ -117,8 +119,18 @@ const actionButtons = () =>
 		(b) => b.textContent ?? "",
 	);
 
-const ALL_CAN = {
+const STORE_CAN = {
 	canDecide: true,
+	canCreateMeasure: true,
+	creatableMeasureKinds: [
+		MeasureKind.WARNING,
+		MeasureKind.SUSPENSION,
+		MeasureKind.TERMINATION,
+	],
+};
+
+const ALL_CAN = {
+	...STORE_CAN,
 	canChangeSeverity: true,
 	canCreateInquiry: true,
 };
@@ -177,7 +189,7 @@ test("can_* 全為 false：沒有任何操作入口", async () => {
 	assert.equal(buttonByText("標記"), undefined);
 });
 
-test("社群內容案件沒有店家層級處分的入口", async () => {
+test("伺服器沒回可建立的種類就沒有處分入口", async () => {
 	await openPage(
 		transportWith({
 			getCase: () => ({
@@ -191,33 +203,50 @@ test("社群內容案件沒有店家層級處分的入口", async () => {
 	assert.deepEqual(actionButtons(), ["決定"]);
 });
 
-test("店家已不能建立措施時仍可終止合作；讀取失敗可重試", async () => {
+test("伺服器只回終止合作時只有終止合作；店家讀取失敗可重試", async () => {
 	await openPage(
-		transportWith(
-			{ getCase: () => ({ case: kase({ canDecide: true }) }) },
-			() => ({
-				...STORE_READ,
-				canCreateMeasure: false,
+		transportWith({
+			getCase: () => ({
+				case: kase({
+					...STORE_CAN,
+					creatableMeasureKinds: [MeasureKind.TERMINATION],
+				}),
 			}),
-		),
+		}),
 	);
 	await until(() => actionButtons().includes("終止合作"), "終止合作");
 	assert.deepEqual(actionButtons(), ["決定", "終止合作"]);
 
 	let calls = 0;
 	await openPage(
-		transportWith(
-			{ getCase: () => ({ case: kase({ canDecide: true }) }) },
-			() => {
-				calls++;
-				if (calls === 1) throw withMessage(Code.Unavailable, "服務暫時不可用");
-				return STORE_READ;
-			},
-		),
+		transportWith({ getCase: () => ({ case: kase(STORE_CAN) }) }, () => {
+			calls++;
+			if (calls === 1) throw withMessage(Code.Unavailable, "服務暫時不可用");
+			return STORE_READ;
+		}),
 	);
 	await until(() => bodyText().includes("服務暫時不可用"), "店家讀取失敗");
 	await click("重試");
-	await until(() => actionButtons().includes("建立措施"), "重試後出現入口");
+	await until(() => actionButtons().includes("終止合作"), "重試後出現入口");
+});
+
+test("伺服器沒回停權時沒有風險措施入口，建立措施的種類也沒有停權", async () => {
+	await openPage(
+		transportWith({
+			getCase: () => ({
+				case: kase({
+					...STORE_CAN,
+					creatableMeasureKinds: [MeasureKind.WARNING],
+				}),
+			}),
+		}),
+	);
+	assert.deepEqual(actionButtons(), ["決定", "建立措施"]);
+	await click("建立措施");
+	const options = [
+		...byId("create-violation-measure-kind").querySelectorAll("option"),
+	].map((option) => option.textContent);
+	assert.deepEqual(options, ["請選擇", "警告"]);
 });
 
 test("改嚴重度：帶案件 etag；版本衝突重讀後用新版本重送", async () => {
@@ -524,7 +553,7 @@ test("建立措施帶 case_id；風險措施不帶案件（案件措施要以違
 	const created: Req[] = [];
 	await openPage(
 		transportWith({
-			getCase: () => ({ case: kase({ canDecide: true }) }),
+			getCase: () => ({ case: kase(STORE_CAN) }),
 			createMeasure: (req) => {
 				created.push(req);
 				return { measure: { id: "m-new" } };
@@ -559,7 +588,7 @@ test("沒有引用認定的終止合作不帶 case_id", async () => {
 	const created: Req[] = [];
 	await openPage(
 		transportWith({
-			getCase: () => ({ case: kase({ canDecide: true }) }),
+			getCase: () => ({ case: kase(STORE_CAN) }),
 			createMeasure: (req) => {
 				created.push(req);
 				return { measure: { id: "m-new" } };
@@ -581,4 +610,13 @@ test("返回鈕回到案件清單", async () => {
 	const back = dom.window.document.querySelector(".btn-back") as HTMLElement;
 	await clickElement(back);
 	assert.deepEqual(navigation.pushed, ["/admin/reports"]);
+
+	navigation.pushed.length = 0;
+	setSearch("list=tab%3Dclosed%26p%3Dt2");
+	await openPage(transportWith({ getCase: () => ({ case: kase() }) }));
+	await clickElement(
+		dom.window.document.querySelector(".btn-back") as HTMLElement,
+	);
+	assert.deepEqual(navigation.pushed, ["/admin/reports?tab=closed&p=t2"]);
+	setSearch("");
 });

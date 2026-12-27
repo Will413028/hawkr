@@ -124,3 +124,21 @@ func (s *Service) CreatableKinds(ctx context.Context, buyerID int64) ([]Kind, er
 	}
 	return kinds, nil
 }
+
+func (s *Service) LiveAccountID(ctx context.Context, buyerID int64) (int64, error) {
+	accountID, err := s.d.Buyers.AccountIDByBuyerID(ctx, buyerID)
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	account, err := s.d.Accounts.Account(ctx, accountID)
+	if apperr.KindOf(err) == apperr.KindNotFound || err == nil && account.Deleted {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return accountID, nil
+}

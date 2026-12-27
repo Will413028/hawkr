@@ -1,0 +1,76 @@
+{
+  "mutants": [
+    {
+      "id": "period-not-selected-submits",
+      "stack": "admin",
+      "file": "admin/src/app/admin/measures/buyer-measure.ts",
+      "old": "!hasPeriod(form.kind) || form.period === \"lifted\"",
+      "new": "!hasPeriod(form.kind) || form.period !== \"until\"",
+      "test": "tests/buyer-enforcement-pages.test.ts 買家處分：期間沒選不能送出",
+      "why": "期間沒選也通過驗證"
+    },
+    {
+      "id": "buyer-kinds-ignore-server",
+      "stack": "admin",
+      "file": "admin/src/app/admin/measures/buyer-measure.ts",
+      "old": "return BUYER_MEASURE_KINDS.filter((kind) => creatable.includes(kind));",
+      "new": "return BUYER_MEASURE_KINDS.filter(() => creatable.length > 0);",
+      "test": "tests/buyer-enforcement-pages.test.ts 伺服器沒回停權時選單沒有停權",
+      "why": "停權選項沒看伺服器種類"
+    },
+    {
+      "id": "decide-actions-ignore-server",
+      "stack": "admin",
+      "file": "admin/src/app/admin/moderation/case-decide.ts",
+      "old": "return kind === undefined || kase.creatableMeasureKinds.includes(kind);",
+      "new": "return kind === undefined || kase.id !== \"\";",
+      "test": "tests/buyer-enforcement-pages.test.ts 伺服器沒回停權時處置沒有停權",
+      "why": "決定對話框的停權沒看伺服器種類"
+    },
+    {
+      "id": "hide-appeal-todo-wrong-page",
+      "stack": "admin",
+      "file": "admin/src/app/admin/queue/queue-item.ts",
+      "old": "case \"moderationCaseId\":\n\t\t\treturn `/admin/moderation/cases/${subject.value}`;",
+      "new": "case \"moderationCaseId\":\n\t\t\treturn `/admin/measures/${subject.value}`;",
+      "test": "tests/buyer-enforcement-pages.test.ts 申覆待辦",
+      "why": "隱藏的申覆待辦連到措施頁"
+    },
+    {
+      "id": "severity-filter-not-sent",
+      "stack": "admin",
+      "file": "admin/src/app/admin/moderation/case-list.ts",
+      "old": "severities: selected(filters.severity),",
+      "new": "severities: [],",
+      "test": "tests/moderation-reports-page.test.ts 換篩選回第一頁",
+      "why": "嚴重度篩選沒帶進請求"
+    },
+    {
+      "id": "page-not-written-to-url",
+      "stack": "admin",
+      "file": "admin/src/app/admin/moderation/case-list.ts",
+      "old": "for (const token of pageTokens.slice(1)) params.append(\"p\", token);\n\treturn params.toString();",
+      "new": "return params.toString();",
+      "test": "tests/moderation-reports-page.test.ts 換篩選回第一頁",
+      "why": "換頁沒寫進網址"
+    },
+    {
+      "id": "until-lifted-keeps-end-time",
+      "stack": "admin",
+      "file": "admin/src/app/admin/measures/measure-actions.ts",
+      "old": "if (paths.includes(\"end_time\") && !form.untilLifted) {",
+      "new": "if (paths.includes(\"end_time\")) {",
+      "test": "tests/buyer-enforcement-pages.test.ts 改成直到解除",
+      "why": "買家措施改不成直到解除"
+    },
+    {
+      "id": "hide-appeal-button-ignores-can",
+      "stack": "admin",
+      "file": "admin/src/app/admin/moderation/cases/[id]/page.tsx",
+      "old": "{finding.canDecideAppeal && finding.appeal && (",
+      "new": "{finding.appeal && (",
+      "test": "tests/buyer-enforcement-pages.test.ts 裁定隱藏的申覆",
+      "why": "can_decide_appeal 為 false 仍顯示裁定"
+    }
+  ]
+}
