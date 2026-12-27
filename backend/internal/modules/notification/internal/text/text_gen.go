@@ -1310,6 +1310,30 @@ func ProductRestockedTitle(l uitext.Locale) uitext.Message {
 	return uitext.CatalogMessage("notification.product_restocked.title", uitext.ZhTW, "商品補貨通知")
 }
 
+func ReportInsufficientBody(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.report_insufficient.body", uitext.EN, "There is not enough information to review your report yet. Add more details or attachments under My reports.")
+	}
+	return uitext.CatalogMessage("notification.report_insufficient.body", uitext.ZhTW, "目前的資料不足以判斷，請到「我的檢舉」補充說明或附件。")
+}
+
+func ReportInsufficientStoreBody(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.report_insufficient.store_body", uitext.EN, "There is not enough information to review your report yet. To add details, report the same message again.")
+	}
+	return uitext.CatalogMessage("notification.report_insufficient.store_body", uitext.ZhTW, "目前的資料不足以判斷。如要補充，請對同一則訊息再送一次檢舉。")
+}
+
+func ReportInsufficientTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.report_insufficient.title", uitext.EN, "Your report needs more information")
+	}
+	return uitext.CatalogMessage("notification.report_insufficient.title", uitext.ZhTW, "你的檢舉需要補充內容")
+}
+
 func ReportOutcomeAbusive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1376,6 +1400,19 @@ func ReportResolvedBody(l uitext.Locale, a ReportResolvedBodyArgs) uitext.Messag
 		return uitext.CatalogMessage("notification.report_resolved.body", uitext.EN, "Your report has been handled: "+a.Outcome)
 	}
 	return uitext.CatalogMessage("notification.report_resolved.body", uitext.ZhTW, "你的檢舉已處理完畢："+a.Outcome)
+}
+
+type ReportResolvedBodyWithCaseArgs struct {
+	CaseOutcome string
+	Outcome     string
+}
+
+func ReportResolvedBodyWithCase(l uitext.Locale, a ReportResolvedBodyWithCaseArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.report_resolved.body_with_case", uitext.EN, "Your report has been handled: "+a.Outcome+" Result of the case: "+a.CaseOutcome)
+	}
+	return uitext.CatalogMessage("notification.report_resolved.body_with_case", uitext.ZhTW, "你的檢舉已處理完畢："+a.Outcome+"本案的處理結果："+a.CaseOutcome)
 }
 
 func ReportResolvedTitle(l uitext.Locale) uitext.Message {

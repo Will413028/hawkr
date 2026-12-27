@@ -211,8 +211,3 @@ GROUP BY report_id;
 -- name: InsertEvidenceAccess :exec
 INSERT INTO moderation.evidence_accesses (access_id, report_id, submission_seq, request_id, position, admin_id, accessed_at)
 VALUES (sqlc.arg(access_id), sqlc.narg(report_id), sqlc.narg(submission_seq), sqlc.narg(request_id), sqlc.arg(position), sqlc.arg(admin_id), sqlc.arg(now));
-
--- name: ReviewReportTriageByIDs :many
-SELECT r.report_id::uuid AS report_id, r.start_at::timestamptz AS start_at, r.due_at::timestamptz AS due_at
-FROM moderation.review_report_triage(sqlc.arg(at)::timestamptz) r
-WHERE r.report_id = ANY(sqlc.arg(ids)::uuid[]);

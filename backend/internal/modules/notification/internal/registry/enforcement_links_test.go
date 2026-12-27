@@ -35,7 +35,7 @@ func TestEveryNotificationIsClassifiedAndEnforcementOnesLinkToTheirDetail(t *tes
 		"store_measure_issued", "store_measure_revised", "store_measure_ended", "store_measure_revoked", "store_measure_request_decided", "kyc_approved",
 		"kyc_rejected", "store_case_inquiry", "store_deletion_requested", "store_closed", "store_resumed", "buyer_deletion_requested",
 		"payout_account_activated", "payout_account_deadline", "rfq_invited", "report_received", "store_report_received", "report_resolved",
-		"store_report_resolved", "seller_report_resolved", "delegation_session_ended",
+		"store_report_resolved", "report_insufficient", "store_report_insufficient", "delegation_session_ended",
 	}
 	for _, e := range All() {
 		name := e.Spec().Name

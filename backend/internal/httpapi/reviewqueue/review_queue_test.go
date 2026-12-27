@@ -65,9 +65,9 @@ func (f *fakeLister) List(_ context.Context, at time.Time, kinds []rq.Kind, afte
 	return out, nil
 }
 
-func reportItem(id string, due time.Time) rq.Item {
-	r := uuid.NewV7()
-	return rq.Item{Kind: rq.ReportTriage, ItemID: id, ReportID: &r, Start: due.Add(-72 * time.Hour), Due: due}
+func caseItem(id string, due time.Time) rq.Item {
+	c := uuid.NewV7()
+	return rq.Item{Kind: rq.ModerationCase, ItemID: id, CaseID: &c, Start: due.Add(-24 * time.Hour), Due: due}
 }
 
 type fakeNames struct {
@@ -199,12 +199,10 @@ func TestKindsAreOneToOneWithTheContract(t *testing.T) {
 	if !slices.Equal(fromProto, all) {
 		t.Errorf("proto %v，模組 %v", fromProto, all)
 	}
-	if len(all) != 19 {
-		t.Errorf("種類 %d 個，預期 19 個", len(all))
+	if len(all) != 17 {
+		t.Errorf("種類 %d 個，預期 17 個", len(all))
 	}
 	wantPerm := map[rq.Kind]adminperm.Permission{
-		rq.ReportTriage:               adminperm.SellerReportsList,
-		rq.CaseDecision:               adminperm.SellerCasesList,
 		rq.CaseInquiryOverdue:         adminperm.ModerationCaseInquiriesList,
 		rq.AuthorityOrder:             adminperm.SellerAuthorityOrdersList,
 		rq.AuthorityTargetNotice:      adminperm.SellerAuthorityOrdersList,
@@ -245,7 +243,7 @@ func TestKindsAreOneToOneWithTheContract(t *testing.T) {
 func TestPagesWalkAllItemsAndRequestOneExtraRow(t *testing.T) {
 	f := &fakeLister{}
 	for i := range 5 {
-		f.items = append(f.items, reportItem(string(rune('a'+i)), now.Add(time.Duration(i)*time.Hour)))
+		f.items = append(f.items, caseItem(string(rune('a'+i)), now.Add(time.Duration(i)*time.Hour)))
 	}
 	h := newAdmin(f)
 	who := asOwner
@@ -259,7 +257,7 @@ func TestPagesWalkAllItemsAndRequestOneExtraRow(t *testing.T) {
 		}
 		pages++
 		for _, it := range resp.Items {
-			ids = append(ids, it.GetReportId())
+			ids = append(ids, it.GetModerationCaseId())
 		}
 		if last := f.calls[len(f.calls)-1]; last.limit != 3 {
 			t.Errorf("page_size 2 向模組要 %d 筆，預期 3（N＋1）", last.limit)
@@ -274,7 +272,7 @@ func TestPagesWalkAllItemsAndRequestOneExtraRow(t *testing.T) {
 	}
 	var want []string
 	for _, it := range slices.SortedFunc(slices.Values(f.items), order) {
-		want = append(want, it.ReportID.String())
+		want = append(want, it.CaseID.String())
 	}
 	if pages != 3 || !slices.Equal(ids, want) {
 		t.Errorf("%d 頁，讀到 %v，預期 3 頁 %v", pages, ids, want)
@@ -317,7 +315,7 @@ func TestKindsRejectUnspecifiedAndUnknown(t *testing.T) {
 		"UNSPECIFIED": {[]adminpb.ReviewQueueItemKind{adminpb.ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_UNSPECIFIED}, "kinds[0]"},
 		"未知數字":        {[]adminpb.ReviewQueueItemKind{adminpb.ReviewQueueItemKind(99)}, "kinds[0]"},
 		"負數":          {[]adminpb.ReviewQueueItemKind{adminpb.ReviewQueueItemKind(-1)}, "kinds[0]"},
-		"有效的種類之間夾著未知的值": {[]adminpb.ReviewQueueItemKind{adminpb.ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_REPORT_TRIAGE, adminpb.ReviewQueueItemKind(20)}, "kinds[1]"},
+		"有效的種類之間夾著未知的值": {[]adminpb.ReviewQueueItemKind{adminpb.ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_MODERATION_CASE, adminpb.ReviewQueueItemKind(20)}, "kinds[1]"},
 		"有效的種類後面接著未指定":  {[]adminpb.ReviewQueueItemKind{adminpb.ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_KYC_APPLICATION, 0}, "kinds[1]"},
 	} {
 		f := &fakeLister{}
@@ -358,12 +356,12 @@ func badRequestFields(err error) []string {
 func TestPageTokenIsBoundToTheRequestedKinds(t *testing.T) {
 	f := &fakeLister{}
 	for i := range 4 {
-		it := reportItem(string(rune('a'+i)), now.Add(time.Duration(i)*time.Hour))
+		it := caseItem(string(rune('a'+i)), now.Add(time.Duration(i)*time.Hour))
 		f.items = append(f.items, it)
 	}
 	h := newAdmin(f)
 	who := asOwner
-	k := adminpb.ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_REPORT_TRIAGE
+	k := adminpb.ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_MODERATION_CASE
 	m := adminpb.ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_MEASURE_REVIEW
 	first, err := list(t, h, who, &adminpb.ListReviewQueueRequest{PageSize: 2, Kinds: []adminpb.ReviewQueueItemKind{k, m}})
 	if err != nil || first.NextPageToken == "" {
@@ -387,7 +385,7 @@ func TestPageTokenIsBoundToTheRequestedKinds(t *testing.T) {
 		_, err := list(t, h, who, &adminpb.ListReviewQueueRequest{PageToken: bad, Kinds: []adminpb.ReviewQueueItemKind{k, m}})
 		wantInvalid(t, "壞 token "+name, err)
 	}
-	foreign := rpc.TokenFor(rpc.FilterScope("/other.Service/List", "MEASURE_REVIEW", "REPORT_TRIAGE"), rq.CursorOf(f.items[0]))
+	foreign := rpc.TokenFor(rpc.FilterScope("/other.Service/List", "MEASURE_REVIEW", "MODERATION_CASE"), rq.CursorOf(f.items[0]))
 	_, err = list(t, h, who, &adminpb.ListReviewQueueRequest{PageToken: foreign, Kinds: []adminpb.ReviewQueueItemKind{k, m}})
 	wantInvalid(t, "別的 procedure 的 token", err)
 	invalid := rpc.TokenFor(rpc.FilterScope("/hawkr.admin.reviewqueue.v1alpha1.ReviewQueueAdminService/ListReviewQueue"), rq.Cursor{ID: "x"})
@@ -415,14 +413,14 @@ func TestKindsAreIntersectedWithThePermissionsOfTheCaller(t *testing.T) {
 		t.Errorf("空的 kinds 展開成 %v，預期有權的全部 %v", got, want)
 	}
 	f.calls = nil
-	if _, err := list(t, h, who, kinds(enum(rq.ReportTriage), enum(rq.KYCApplication), enum(rq.CaseDecision))); err != nil {
+	if _, err := list(t, h, who, kinds(enum(rq.ModerationCase), enum(rq.KYCApplication), enum(rq.CaseInquiryOverdue))); err != nil {
 		t.Fatal(err)
 	}
 	if len(f.calls) != 1 || !slices.Equal(f.calls[0].kinds, []rq.Kind{rq.KYCApplication}) {
 		t.Errorf("請求 3 種、有權 1 種，向模組要 %v", f.calls)
 	}
 	f.calls = nil
-	resp, err := list(t, h, who, kinds(enum(rq.ReportTriage), enum(rq.AuthorityOrder)))
+	resp, err := list(t, h, who, kinds(enum(rq.ModerationCase), enum(rq.AuthorityOrder)))
 	if err != nil || len(resp.Items) != 0 || resp.NextPageToken != "" || len(f.calls) != 0 {
 		t.Errorf("全部沒有權限：err=%v items=%d token=%q 呼叫=%v", err, len(resp.GetItems()), resp.GetNextPageToken(), f.calls)
 	}
@@ -433,7 +431,7 @@ func TestKindsAreIntersectedWithThePermissionsOfTheCaller(t *testing.T) {
 		t.Errorf("沒有角色：err=%v items=%d 呼叫=%v", err, len(resp.GetItems()), f.calls)
 	}
 	f.calls = nil
-	if _, err := list(t, newAdmin(f), asOwner, kinds()); err != nil || len(f.calls[0].kinds) != 19 {
+	if _, err := list(t, newAdmin(f), asOwner, kinds()); err != nil || len(f.calls[0].kinds) != 17 {
 		t.Errorf("OWNER：%v %v", err, f.calls)
 	}
 	f.calls = nil
@@ -466,8 +464,6 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 		want func(*adminpb.ReviewQueueItem) string
 		with string
 	}{
-		{rq.Item{Kind: rq.ReportTriage, ReportID: id()}, func(p *adminpb.ReviewQueueItem) string { return p.GetReportId() }, "report"},
-		{rq.Item{Kind: rq.CaseDecision, CaseID: id()}, func(p *adminpb.ReviewQueueItem) string { return p.GetCaseId() }, "case"},
 		{rq.Item{Kind: rq.CaseInquiryOverdue, CaseID: id(), InquiryID: id()}, func(p *adminpb.ReviewQueueItem) string {
 			return p.GetCaseInquiry().GetCaseId() + "/" + p.GetCaseInquiry().GetInquiryId()
 		}, "case_inquiry"},
@@ -521,7 +517,7 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 			continue
 		}
 		var ids []string
-		for _, u := range []*uuid.UUID{it.ReportID, it.CaseID, it.InquiryID, it.AuthorityOrderID, it.MeasureID, it.RequestID, it.KYCApplicationID, it.MatchReviewID} {
+		for _, u := range []*uuid.UUID{it.CaseID, it.InquiryID, it.AuthorityOrderID, it.MeasureID, it.RequestID, it.KYCApplicationID, it.MatchReviewID} {
 			if u != nil {
 				ids = append(ids, u.String())
 			}
@@ -545,7 +541,7 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 			t.Errorf("%s：期限 %v", it.Kind, p.GetDeadline())
 		}
 		set := 0
-		for _, s := range []string{p.GetReportId(), p.GetCaseId(), p.GetAuthorityOrderId(), p.GetMeasureId(), p.GetModerationCaseId()} {
+		for _, s := range []string{p.GetAuthorityOrderId(), p.GetMeasureId(), p.GetModerationCaseId()} {
 			if s != "" {
 				set++
 			}
@@ -559,14 +555,14 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 			t.Errorf("%s：設了 %d 支 subject", it.Kind, set)
 		}
 		for name, drop := range map[string]func(*rq.Item){
-			"report_id": func(i *rq.Item) { i.ReportID = nil }, "case_id": func(i *rq.Item) { i.CaseID = nil }, "inquiry_id": func(i *rq.Item) { i.InquiryID = nil },
+			"case_id": func(i *rq.Item) { i.CaseID = nil }, "inquiry_id": func(i *rq.Item) { i.InquiryID = nil },
 			"authority_order_id": func(i *rq.Item) { i.AuthorityOrderID = nil }, "position": func(i *rq.Item) { i.TargetPosition = nil },
 			"account_id": func(i *rq.Item) { i.AccountID = nil }, "measure_id": func(i *rq.Item) { i.MeasureID = nil }, "request_id": func(i *rq.Item) { i.RequestID = nil },
 			"kyc_application_id": func(i *rq.Item) { i.KYCApplicationID = nil }, "match_review_id": func(i *rq.Item) { i.MatchReviewID = nil },
 		} {
 			c := it
 			drop(&c)
-			needed := (name == "report_id" && c.ReportID == nil && it.ReportID != nil) || (name == "case_id" && it.CaseID != nil) || (name == "inquiry_id" && it.InquiryID != nil) ||
+			needed := (name == "case_id" && it.CaseID != nil) || (name == "inquiry_id" && it.InquiryID != nil) ||
 				(name == "authority_order_id" && it.AuthorityOrderID != nil) || (name == "position" && it.TargetPosition != nil) || (name == "account_id" && it.AccountID != nil) ||
 				(name == "measure_id" && it.MeasureID != nil) || (name == "request_id" && it.RequestID != nil) ||
 				(name == "kyc_application_id" && it.KYCApplicationID != nil) || (name == "match_review_id" && it.MatchReviewID != nil)
@@ -589,9 +585,9 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 func TestPageTokenSurvivesAPermissionChangeMidwayThroughThePages(t *testing.T) {
 	f := &fakeLister{}
 	for i := range 4 {
-		f.items = append(f.items, reportItem(string(rune('a'+i)), now.Add(time.Duration(i)*time.Hour)))
+		f.items = append(f.items, caseItem(string(rune('a'+i)), now.Add(time.Duration(i)*time.Hour)))
 	}
-	allowed := map[adminperm.Permission]bool{adminperm.SellerReportsList: true}
+	allowed := map[adminperm.Permission]bool{adminperm.ModerationCasesList: true}
 	h := newAdmin(f)
 	h.allows = func(_ identity.Principal, p adminperm.Permission) bool { return allowed[p] }
 	first, err := list(t, h, asOwner, &adminpb.ListReviewQueueRequest{PageSize: 2})

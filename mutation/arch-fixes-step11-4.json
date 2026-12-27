@@ -64,8 +64,8 @@
    "id": "published-review-helper-locks-rows",
    "stack": "go",
    "file": "backend/internal/modules/moderation/db/objects.sql",
-   "old": "WHERE r.case_id IS NULL AND r.outcome IS NULL;",
-   "new": "WHERE r.case_id IS NULL AND r.outcome IS NULL FOR UPDATE;",
+   "old": "WHERE o.completed_at IS NULL AND o.revoked_at IS NULL;",
+   "new": "WHERE o.completed_at IS NULL AND o.revoked_at IS NULL FOR UPDATE;",
    "test": "internal/arch ^TestPublishedSQLTakesNoLock$",
    "why": "pub_review_items 經 helper 上鎖，跨模組唯讀發布不得上鎖"
   },

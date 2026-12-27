@@ -32,6 +32,37 @@ func entryOf(t *testing.T, name string) Entry {
 	return e
 }
 
+func TestCaseClosedFanoutTellsMarkedReportersApartAndKeepsTheCaseResult(t *testing.T) {
+	caseID := exampleCaseID
+	refs := []ReporterRef{}
+	for i, mark := range []string{"", ReportOutcomeInsufficient, ReportOutcomeDuplicate, ReportOutcomeAbusive} {
+		refs = append(refs, ReporterRef{ID: int64(i + 1), ReportID: exampleReportID, Mark: mark})
+	}
+	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: refs}}}
+	for decision, result := range map[string]string{ModerationOutcomeViolation: ReportOutcomeActionTaken, ModerationOutcomeNoViolation: ReportOutcomeNoViolation} {
+		page, err := entryOf(t, "moderation_case_closed_buyers").Spawn(context.Background(), r,
+			mustJSON(t, ModerationCaseClosedParams{CaseID: caseID, Outcome: decision, OccurredAt: exampleAt}), PageRequest{Limit: 10, OccurredAt: exampleAt})
+		if err != nil || len(page.Items) != 4 {
+			t.Fatalf("%s：%d 件，%v", decision, len(page.Items), err)
+		}
+		want := [][2]string{{result, ""}, {ReportOutcomeInsufficient, ""}, {ReportOutcomeDuplicate, result}, {ReportOutcomeAbusive, result}}
+		for i, it := range page.Items {
+			var p ReportResolvedParams
+			if err := json.Unmarshal(it.Params, &p); err != nil {
+				t.Fatal(err)
+			}
+			if got := [2]string{p.Outcome, p.CaseOutcome}; got != want[i] {
+				t.Errorf("%s 第 %d 位檢舉人 %v，預期 %v", decision, i, got, want[i])
+			}
+		}
+	}
+	bad := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{ID: 1, ReportID: exampleReportID, Mark: "OTHER"}}}}}
+	if _, err := entryOf(t, "moderation_case_closed_buyers").Spawn(context.Background(), bad,
+		mustJSON(t, ModerationCaseClosedParams{CaseID: caseID, Outcome: ModerationOutcomeViolation, OccurredAt: exampleAt}), PageRequest{Limit: 10, OccurredAt: exampleAt}); err == nil {
+		t.Error("不認得的標記要失敗")
+	}
+}
+
 func TestCaseClosedFanoutReadsOnlyItsSideAndPagesFromTheCursor(t *testing.T) {
 	caseID := exampleCaseID
 	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {
@@ -61,7 +92,7 @@ func TestCaseClosedFanoutReadsOnlyItsSideAndPagesFromTheCursor(t *testing.T) {
 				if err := json.Unmarshal(it.Params, &p); err != nil {
 					t.Fatal(err)
 				}
-				if p.ReportSource != ReportSourceModeration || p.Outcome != ReportOutcomeActionTaken || (store && p.StoreID != it.ID) || (!store && p.BuyerID != it.ID) {
+				if p.Outcome != ReportOutcomeActionTaken || (store && p.StoreID != it.ID) || (!store && p.BuyerID != it.ID) {
 					t.Fatalf("%s 的子參數 %+v", parent, p)
 				}
 			}
@@ -118,27 +149,6 @@ func TestModerationOutcomesMapToTheReportOutcomeCategories(t *testing.T) {
 	}
 }
 
-func TestSellerReportResolvedSpawnsExactlyTheReporter(t *testing.T) {
-	e := entryOf(t, "seller_report_resolved")
-	params := mustJSON(t, SellerReportResolvedParams{ReportID: exampleReportID, BuyerID: 42, Outcome: ReportOutcomeDuplicate, OccurredAt: exampleAt})
-	page, err := e.Spawn(context.Background(), fakeResolver{}, params, PageRequest{Limit: 10})
-	if err != nil || len(page.Items) != 1 || page.Items[0].ID != 42 || !page.Done {
-		t.Fatalf("第一頁：%+v %v", page, err)
-	}
-	var p ReportResolvedParams
-	if err := json.Unmarshal(page.Items[0].Params, &p); err != nil || p.ReportSource != ReportSourceSeller || p.BuyerID != 42 || p.ReportID != exampleReportID || p.Outcome != ReportOutcomeDuplicate {
-		t.Errorf("子參數 %+v（%v）", p, err)
-	}
-	again, err := e.Spawn(context.Background(), fakeResolver{}, params, PageRequest{After: 42, Limit: 10})
-	if err != nil || len(again.Items) != 0 || !again.Done {
-		t.Errorf("游標越過後不再展開：%+v %v", again, err)
-	}
-	bad := mustJSON(t, SellerReportResolvedParams{ReportID: exampleReportID, OccurredAt: exampleAt})
-	if _, err := e.Spawn(context.Background(), fakeResolver{}, bad, PageRequest{Limit: 10}); !errors.Is(err, ErrBadParams) {
-		t.Errorf("沒有檢舉人要是永久錯誤：%v", err)
-	}
-}
-
 func TestStoreSideTypesResolveTheStoreOwner(t *testing.T) {
 	r := fakeResolver{stores: map[int64]int64{11: 501}}
 	e := entryOf(t, "store_suspended")
@@ -154,20 +164,35 @@ func TestStoreSideTypesResolveTheStoreOwner(t *testing.T) {
 	}
 }
 
+func TestReportNoticesSkipReportersWhoAreGone(t *testing.T) {
+	r := fakeResolver{buyers: map[int64]int64{42: 4}, stores: map[int64]int64{11: 1}}
+	for name, gone := range map[string]ReportSubmissionParams{
+		"report_insufficient":       {ReportID: exampleReportID, BuyerID: 43, OccurredAt: exampleAt},
+		"store_report_insufficient": {ReportID: exampleReportID, StoreID: 12, OccurredAt: exampleAt},
+	} {
+		if _, ok, err := entryOf(t, name).Expand(context.Background(), r, mustJSON(t, gone)); err != nil || ok {
+			t.Errorf("%s：已刪帳號或已關閉的檢舉人沒有收件人：ok=%v %v", name, ok, err)
+		}
+	}
+}
+
 func TestExpandRejectsValuesThatHaveNoText(t *testing.T) {
 	r := fakeResolver{buyers: map[int64]int64{42: 4}, stores: map[int64]int64{11: 1}}
 	for name, c := range map[string]struct {
 		typ    string
 		params any
 	}{
-		"措施種類":   {"store_measure_issued", StoreMeasureIssuedParams{StoreID: 11, MeasureID: exampleMeasureID, Kind: MeasureKindSuspension, OccurredAt: exampleAt}},
-		"請求種類":   {"store_measure_request_decided", StoreMeasureRequestDecidedParams{StoreID: 11, MeasureID: exampleMeasureID, RequestID: exampleRequestID, RequestKind: "OTHER", OccurredAt: exampleAt}},
-		"詢問種類":   {"store_case_inquiry", StoreCaseInquiryParams{StoreID: 11, InquiryID: exampleRequestID, Kind: "OTHER", DueAt: exampleDueAt, OccurredAt: exampleAt}},
-		"補件檔位":   {"payout_account_deadline", PayoutAccountDeadlineParams{StoreID: 11, Deadline: exampleDueAt, Tier: "OTHER", OccurredAt: exampleAt}},
-		"檢舉來源":   {"report_received", ReportReceivedParams{ReportSource: "OTHER", ReportID: exampleReportID, BuyerID: 42, OccurredAt: exampleAt}},
-		"結果類別":   {"report_resolved", ReportResolvedParams{ReportSource: ReportSourceSeller, ReportID: exampleReportID, BuyerID: 42, Outcome: "OTHER", OccurredAt: exampleAt}},
-		"買家型別帶店": {"report_received", ReportReceivedParams{ReportSource: ReportSourceSeller, ReportID: exampleReportID, BuyerID: 42, StoreID: 11, OccurredAt: exampleAt}},
-		"店型別帶買家": {"store_report_received", ReportReceivedParams{ReportSource: ReportSourceModeration, ReportID: exampleReportID, BuyerID: 42, StoreID: 11, OccurredAt: exampleAt}},
+		"措施種類":        {"store_measure_issued", StoreMeasureIssuedParams{StoreID: 11, MeasureID: exampleMeasureID, Kind: MeasureKindSuspension, OccurredAt: exampleAt}},
+		"請求種類":        {"store_measure_request_decided", StoreMeasureRequestDecidedParams{StoreID: 11, MeasureID: exampleMeasureID, RequestID: exampleRequestID, RequestKind: "OTHER", OccurredAt: exampleAt}},
+		"詢問種類":        {"store_case_inquiry", StoreCaseInquiryParams{StoreID: 11, InquiryID: exampleRequestID, Kind: "OTHER", DueAt: exampleDueAt, OccurredAt: exampleAt}},
+		"補件檔位":        {"payout_account_deadline", PayoutAccountDeadlineParams{StoreID: 11, Deadline: exampleDueAt, Tier: "OTHER", OccurredAt: exampleAt}},
+		"重複沒有案件結果":    {"report_resolved", ReportResolvedParams{ReportID: exampleReportID, BuyerID: 42, Outcome: ReportOutcomeDuplicate, OccurredAt: exampleAt}},
+		"濫用的案件結果不認得":  {"report_resolved", ReportResolvedParams{ReportID: exampleReportID, BuyerID: 42, Outcome: ReportOutcomeAbusive, CaseOutcome: "OTHER", OccurredAt: exampleAt}},
+		"沒標記卻帶案件結果":   {"report_resolved", ReportResolvedParams{ReportID: exampleReportID, BuyerID: 42, Outcome: ReportOutcomeActionTaken, CaseOutcome: ReportOutcomeActionTaken, OccurredAt: exampleAt}},
+		"內容不足的店型別帶買家": {"store_report_insufficient", ReportSubmissionParams{ReportID: exampleReportID, BuyerID: 42, StoreID: 11, OccurredAt: exampleAt}},
+		"結果類別":        {"report_resolved", ReportResolvedParams{ReportID: exampleReportID, BuyerID: 42, Outcome: "OTHER", OccurredAt: exampleAt}},
+		"買家型別帶店":      {"report_received", ReportSubmissionParams{ReportID: exampleReportID, BuyerID: 42, StoreID: 11, OccurredAt: exampleAt}},
+		"店型別帶買家":      {"store_report_received", ReportSubmissionParams{ReportID: exampleReportID, BuyerID: 42, StoreID: 11, OccurredAt: exampleAt}},
 	} {
 		if _, _, err := entryOf(t, c.typ).Expand(context.Background(), r, mustJSON(t, c.params)); !errors.Is(err, ErrBadParams) {
 			t.Errorf("%s：%v", name, err)

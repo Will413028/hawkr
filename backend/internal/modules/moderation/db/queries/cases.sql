@@ -155,8 +155,3 @@ SELECT *
 FROM moderation.report_case_moves
 WHERE from_case_id = $1 OR to_case_id = $1
 ORDER BY moved_at, id;
-
--- name: ReviewCaseDecisionByIDs :many
-SELECT r.case_id::uuid AS case_id, r.start_at::timestamptz AS start_at, r.due_at::timestamptz AS due_at
-FROM moderation.review_case_decision(sqlc.arg(at)::timestamptz) r
-WHERE r.case_id = ANY(sqlc.arg(ids)::uuid[]);

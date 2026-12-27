@@ -24,7 +24,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
@@ -57,14 +56,12 @@ func reviewQueueSeedStore(t *testing.T, d *db.DB, n int, name string) int64 {
 	return id
 }
 
-func reviewQueueSeedReport(t *testing.T, d *db.DB, storeID int64, category string, created time.Time) uuid.UUID {
+func reviewQueueSeedDeadlineCase(t *testing.T, d *db.DB, storeID int64, limit time.Duration, opened time.Time) {
 	t.Helper()
 	ctx := context.Background()
-	buyer := reviewQueueReporterSeq.Add(1)
-	module := moderationAt(t, d, func() time.Time { return created })
-	report, err := module.SubmitStoreReport(ctx, moderation.SubmitReportInput{StoreID: storeID, Category: policy.Category(category), Description: "測試", ReporterBuyerID: buyer})
+	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.cases (id, target_kind, content_id, subject_store_id, severity, due_at, opened_at)
+		VALUES ($1, 'POST', $2, $3, 'HIGH', $4, $5)`, uuid.NewV7(), uuid.NewV7(), storeID, opened.Add(limit), opened)
 	reviewQueueMust(t, err)
-	return report.ReportID
 }
 
 func reviewQueueSeedOrder(t *testing.T, d *db.DB, no int, received, due time.Time) uuid.UUID {
@@ -87,21 +84,21 @@ func reviewQueueWorld(t *testing.T, d *db.DB) {
 	other := reviewQueueSeedStore(t, d, 2, "晴空果園")
 	T := reviewQueueBase
 	for range 4 {
-		reviewQueueSeedReport(t, d, store, "OTHER", T)
+		reviewQueueSeedDeadlineCase(t, d, store, 72*time.Hour, T)
 		reviewQueueSeedOrder(t, d, int(T.Unix()), T, T.Add(72*time.Hour))
 	}
 	for range 3 {
-		reviewQueueSeedReport(t, d, other, "OTHER", T)
+		reviewQueueSeedDeadlineCase(t, d, other, 72*time.Hour, T)
 	}
-	reviewQueueSeedReport(t, d, store, "OTHER", T.Add(time.Hour))
-	reviewQueueSeedReport(t, d, other, "FOOD_SAFETY", T.Add(68*time.Hour))
-	reviewQueueSeedReport(t, d, other, "FOOD_SAFETY", T.Add(68*time.Hour))
-	reviewQueueSeedReport(t, d, store, "FOOD_SAFETY", T.Add(2*time.Hour))
+	reviewQueueSeedDeadlineCase(t, d, store, 72*time.Hour, T.Add(time.Hour))
+	reviewQueueSeedDeadlineCase(t, d, other, 4*time.Hour, T.Add(68*time.Hour))
+	reviewQueueSeedDeadlineCase(t, d, other, 4*time.Hour, T.Add(68*time.Hour))
+	reviewQueueSeedDeadlineCase(t, d, store, 4*time.Hour, T.Add(2*time.Hour))
 	reviewQueueSeedOrder(t, d, 100, T.Add(-24*time.Hour), T.Add(6*time.Hour))
 	reviewQueueSeedOrder(t, d, 101, T.Add(2*time.Hour), T.Add(6*time.Hour))
 	reviewQueueSeedOrder(t, d, 102, T.Add(2*time.Hour), T.Add(6*time.Hour))
 	reviewQueueSeedOrder(t, d, 103, T.Add(100*time.Hour), T.Add(240*time.Hour))
-	reviewQueueSeedReport(t, d, store, "OTHER", T.Add(500*time.Hour))
+	reviewQueueSeedDeadlineCase(t, d, store, 72*time.Hour, T.Add(500*time.Hour))
 }
 
 func reviewQueueReference(t *testing.T, d *db.DB, now time.Time) []reviewqueue.Item {
@@ -234,7 +231,7 @@ func TestListFiltersByKinds(t *testing.T) {
 			t.Errorf("%s：篩選的序列與全部裡那一種不同（%d 頁）\n got: %v\nwant: %v", k, pages, reviewQueueIdent(got), reviewQueueIdent(wantKind))
 		}
 	}
-	both, err := m.List(ctx, now, []reviewqueue.Kind{reviewqueue.ReportTriage, reviewqueue.AuthorityOrder}, nil, 1000)
+	both, err := m.List(ctx, now, []reviewqueue.Kind{reviewqueue.ModerationCase, reviewqueue.AuthorityOrder}, nil, 1000)
 	reviewQueueMust(t, err)
 	if len(both) != len(want) {
 		t.Errorf("兩種合起來 %d 列，這份資料集只有這兩種，預期 %d 列", len(both), len(want))
@@ -250,7 +247,7 @@ func TestListRejectsInvalidInput(t *testing.T) {
 	t.Parallel()
 	_, m := newReviewQueueFixture(t)
 	ctx := context.Background()
-	good := reviewqueue.Cursor{Due: reviewQueueBase, Start: reviewQueueBase, Kind: reviewqueue.ReportTriage, ID: "x"}
+	good := reviewqueue.Cursor{Due: reviewQueueBase, Start: reviewQueueBase, Kind: reviewqueue.ModerationCase, ID: "x"}
 	for name, call := range map[string]func() error{
 		"limit 0":  func() error { _, err := m.List(ctx, reviewQueueBase, reviewqueue.Kinds(), nil, 0); return err },
 		"limit 負數": func() error { _, err := m.List(ctx, reviewQueueBase, reviewqueue.Kinds(), nil, -1); return err },
@@ -295,7 +292,7 @@ func TestKindsMatchTheSource(t *testing.T) {
 	d, _ := newReviewQueueFixture(t)
 	ctx := context.Background()
 	fns := []string{
-		"moderation.review_report_triage", "moderation.review_case_decision", "moderation.review_case_inquiry_overdue", "moderation.review_authority_order",
+		"moderation.review_case_inquiry_overdue", "moderation.review_authority_order",
 		"moderation.review_authority_target_notice", "moderation.review_measure_appeal", "moderation.review_measure_lift_request", "moderation.review_measure_review",
 		"seller.review_kyc_application", "moderation.review_content_match", "payment.pub_review_items", "moderation.review_moderation_case",
 	}
@@ -372,7 +369,7 @@ func TestOrderingIsBytewiseNotLocale(t *testing.T) {
 		CREATE OR REPLACE FUNCTION seller.pub_review_items(at TIMESTAMPTZ) RETURNS SETOF seller.pub_review_item
 		LANGUAGE sql STABLE
 		BEGIN ATOMIC
-		    SELECT 'REPORT_TRIAGE'::text, v.id::text, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint,
+		    SELECT 'KYC_APPLICATION'::text, v.id::text, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint,
 		           NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::bigint, NULL::text, at, at
 		    FROM (VALUES ('B'), ('a'), ('A'), ('b'), ('a-1'), ('a/1'), ('ab'), ('Ab'), ('_x'), ('1')) AS v(id);
 		END`)
@@ -400,7 +397,7 @@ func TestOrderingIsBytewiseNotLocale(t *testing.T) {
 		t.Fatalf("COLLATE \"C\" 的順序 %v 不是位元組順序 %v", bytewise, want)
 	}
 	for _, size := range []int32{1, 2, 3, 7} {
-		got, _ := reviewQueuePageAll(t, m, reviewQueueBase, []reviewqueue.Kind{reviewqueue.ReportTriage}, size)
+		got, _ := reviewQueuePageAll(t, m, reviewQueueBase, []reviewqueue.Kind{reviewqueue.KYCApplication}, size)
 		ids := make([]string, len(got))
 		for i, it := range got {
 			ids[i] = it.ItemID
@@ -642,9 +639,9 @@ func TestCrossSourceKeysetPagingWithModeration(t *testing.T) {
 	ctx := context.Background()
 	store := reviewQueueSeedStore(t, d, 1, "範例小農")
 	open, _ := reviewQueueModerationWorld(t, d)
-	reviewQueueSeedReport(t, d, store, "OTHER", reviewQueueBase.Add(1*time.Hour))
-	reviewQueueSeedReport(t, d, store, "OTHER", reviewQueueBase.Add(2*time.Hour))
-	reviewQueueSeedReport(t, d, store, "FOOD_SAFETY", reviewQueueBase.Add(69*time.Hour))
+	reviewQueueSeedDeadlineCase(t, d, store, 72*time.Hour, reviewQueueBase.Add(1*time.Hour))
+	reviewQueueSeedDeadlineCase(t, d, store, 72*time.Hour, reviewQueueBase.Add(2*time.Hour))
+	reviewQueueSeedDeadlineCase(t, d, store, 4*time.Hour, reviewQueueBase.Add(69*time.Hour))
 	for i, at := range []time.Time{reviewQueueBase.Add(49 * time.Hour), reviewQueueBase.Add(50 * time.Hour)} {
 		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO payment.accounts (store_id, owner_account_id, provider, requirement_collection, create_failed_at, created_at, updated_at)
 			VALUES ($1, $1, 'fake', 'PROVIDER', $2, $2, $2)`, int64(900+i), at)

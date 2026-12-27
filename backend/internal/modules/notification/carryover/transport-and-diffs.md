@@ -64,7 +64,7 @@
 ## 治理與交易側型別（A8-3c）
 
 - 舊服務的治理模板（`seller_account`、`content` 等）從未建立，這批型別是新的：店家面（停權、措施、KYC、詢問、撥款、代行）、買家作者（隱藏、還原、警告）、檢舉人（確認與結果）、刪帳確認信、詢價邀請；事件裁決見 `git show fc5131393:./backend/docs/plans/2026-11-23-a8-notification/event-adjudication.md`。
-- 一個意圖型別只有一個受眾、Spawned 型別沒有自己的冪等鍵：檢舉人是買家或店家，所以 `report_received`、`report_resolved` 各拆成買家與店家兩個型別（參數同為 `ReportSource`），`report_resolved` 一律經 fan-out 母意圖建立。計畫 D24 寫「統一為 `report_received`／`report_resolved`」，這裡是統一參數與文案、型別名稱依受眾拆開。
+- 一個意圖型別只有一個受眾、Spawned 型別沒有自己的冪等鍵：檢舉人是買家或店家，所以 `report_received`、`report_resolved` 各拆成買家與店家兩個型別（參數同為檢舉 ID 與檢舉人），`report_resolved` 一律經 `CaseClosedEvent` 的 fan-out 母意圖建立。計畫 D24 寫「統一為 `report_received`／`report_resolved`」，這裡是統一參數與文案、型別名稱依受眾拆開。
 - 措施請求的裁定依 D3 一律通知 `store_measure_request_decided`（接受與駁回，文案依裁定）；接受申覆的撤銷與接受解除請求的結束由事件本身辨認（`MeasureRevoked.Reason` 是 `APPEAL_ACCEPTED`、`MeasureEnded.RequestID` 非零，seller 為此在 `MeasureEnded` 加 `RequestID`），intake 不另登記，同一次處置只通知一則；不需要 worker 端讀 seller。
 - 補件期限提醒由 payment 的每小時掃描發布 `PayoutDeadlineApproaching`、notification 以「店家＋期限＋檔位」去重，取代計畫 D23 的「每日 job 排 `payout_account_deadline`」：期限在 payment 的表裡，notification 不讀別的模組的表。
 - 結案的檢舉人 fan-out 的游標是檢舉人號碼（buyer_id 或 store_id，`Resolver.CaseReporters`）：買家與店家的母意圖各讀 moderation 自己那一邊（`ReporterSide`），一案一位檢舉人一筆（UNIQUE (case_id, reporter_*_id)）讓號碼可當 keyset，每頁從游標接著讀，不從頭走。

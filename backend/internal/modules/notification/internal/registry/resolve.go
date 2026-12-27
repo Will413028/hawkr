@@ -47,6 +47,7 @@ type Resolver interface {
 type ReporterRef struct {
 	ID       int64
 	ReportID uuid.UUID
+	Mark     string
 }
 
 type Principal struct {

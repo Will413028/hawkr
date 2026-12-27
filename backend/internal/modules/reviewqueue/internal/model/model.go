@@ -9,8 +9,6 @@ import (
 type Kind string
 
 const (
-	ReportTriage          Kind = "REPORT_TRIAGE"
-	CaseDecision          Kind = "CASE_DECISION"
 	CaseInquiryOverdue    Kind = "CASE_INQUIRY_OVERDUE"
 	AuthorityOrder        Kind = "AUTHORITY_ORDER"
 	AuthorityTargetNotice Kind = "AUTHORITY_TARGET_NOTICE"
@@ -37,7 +35,7 @@ const (
 )
 
 var Kinds = []Kind{
-	ReportTriage, CaseDecision, CaseInquiryOverdue, AuthorityOrder, AuthorityTargetNotice,
+	CaseInquiryOverdue, AuthorityOrder, AuthorityTargetNotice,
 	MeasureAppeal, MeasureLiftRequest, MeasureReview, KYCApplication, PaymentAccountCreateFailed, PaymentAccountPurgeStuck, SharedBankAccount, ModerationCase, ContentMatch,
 	PaymentRefundNeedsAction, PaymentRefundDuplicate, PaymentDisputeNeedsAssignment, PaymentDisputeDebitUnreadable, PaymentEarningsMismatch,
 }
@@ -47,7 +45,6 @@ func (k Kind) Valid() bool { return slices.Contains(Kinds, k) }
 type Item struct {
 	Kind             Kind
 	ItemID           string
-	ReportID         *uuid.UUID
 	CaseID           *uuid.UUID
 	InquiryID        *uuid.UUID
 	AuthorityOrderID *uuid.UUID

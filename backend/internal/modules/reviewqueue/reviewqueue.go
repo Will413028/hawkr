@@ -30,8 +30,6 @@ type (
 )
 
 const (
-	ReportTriage               = model.ReportTriage
-	CaseDecision               = model.CaseDecision
 	CaseInquiryOverdue         = model.CaseInquiryOverdue
 	AuthorityOrder             = model.AuthorityOrder
 	AuthorityTargetNotice      = model.AuthorityTargetNotice

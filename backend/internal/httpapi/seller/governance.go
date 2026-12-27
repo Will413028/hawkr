@@ -102,7 +102,7 @@ func toReport(r moderation.AdminReport) *adminpb.Report {
 		Id: r.ID.String(), StoreId: rpc.FormatID(r.StoreID), StoreName: deref(r.StoreName), ProductId: deref(r.ProductID), OrderNo: deref(r.OrderNo),
 		Category: rpc.EnumToProto[commonpb.PolicyCategory](r.Category), Description: r.Description,
 		State: rpc.EnumToProto[adminpb.ReportState](r.State()), TriagedByAdminId: formatAdminID(r.TriagedByAdminID),
-		TriageTime: OptionalTimestamp(r.TriagedAt), TriageDeadline: ToDeadline(r.TriageDeadline),
+		TriageTime:        OptionalTimestamp(r.TriagedAt),
 		ResolvedByAdminId: formatAdminID(r.ResolvedByAdminID), ResolveTime: OptionalTimestamp(r.ResolvedAt), ResolutionNote: deref(r.ResolutionNote),
 		SupplementCount: int32(r.SupplementCount), LatestSupplementTime: OptionalTimestamp(r.LatestSupplementAt), //nolint:gosec // 補充最多 MaxSupplements 則
 		Etag:      rpc.Etag(r.Version),
@@ -179,7 +179,6 @@ func toCase(c moderation.AdminCase) *adminpb.Case {
 		Etag:       rpc.Etag(c.Version), CanDecide: len(options) > 0, CanChangeSeverity: len(c.Availability.ChangeSeverity) == 0,
 		CanLinkMeasure: len(c.Availability.LinkMeasure) == 0, CanCreateMeasure: len(c.Availability.CreateMeasure) == 0,
 		AwaitingSeller: c.AwaitingSeller(), CanCreateInquiry: len(c.Availability.CreateInquiry) == 0,
-		DecideDeadline: ToDeadline(c.DecideDeadline),
 	}
 	if c.AwaitingSeller() {
 		out.OpenInquiryId = c.OpenInquiryID.String()

@@ -152,7 +152,7 @@ func (r resolver) CaseReporters(ctx context.Context, caseID uuid.UUID, audience 
 			if side == moderation.ReporterSideStore {
 				id = it.StoreID
 			}
-			out = append(out, registry.ReporterRef{ID: id, ReportID: it.ReportID})
+			out = append(out, registry.ReporterRef{ID: id, ReportID: it.ReportID, Mark: string(it.Mark)})
 		}
 		if page.Next == 0 {
 			break

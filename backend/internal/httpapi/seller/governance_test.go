@@ -99,8 +99,7 @@ func foodSafetyReport() moderation.AdminReport {
 	r := moderation.StoreReport{
 		ID: uuid.NewV7(), StoreID: 12, Category: policy.FoodSafety, Description: "吃了不舒服", Version: 4,
 		ReporterBuyerID: 500, CreatedAt: governanceNow, UpdatedAt: governanceNow,
-		Evidence:       []moderation.Evidence{{AssetID: secretAssets[0], ObjectKey: "secure/governance/k1"}, {AssetID: secretAssets[1], ObjectKey: "secure/governance/k2"}},
-		TriageDeadline: &model.Deadline{Start: governanceNow, Due: governanceNow.Add(4 * time.Hour)},
+		Evidence: []moderation.Evidence{{AssetID: secretAssets[0], ObjectKey: "secure/governance/k1"}, {AssetID: secretAssets[1], ObjectKey: "secure/governance/k2"}},
 	}
 	return moderation.AdminReport{Report: r, Availability: moderation.ReportFacts{Report: r}.Availability()}
 }
@@ -178,7 +177,7 @@ func TestGovernanceResponsesCarryEvidenceOnlyAsViewURIs(t *testing.T) {
 		t.Fatalf("evidence=%v", r.GetEvidence())
 	}
 	if r.GetReporterBuyerId() != "500" || r.GetState() != adminpb.ReportState_REPORT_STATE_AWAITING_TRIAGE ||
-		!r.GetTriageDeadline().GetStartTime().AsTime().Equal(governanceNow) || !r.GetTriageDeadline().GetDueTime().AsTime().Equal(governanceNow.Add(4*time.Hour)) || r.GetTriageTime() != nil || r.GetEtag() != "4" {
+		r.GetTriageTime() != nil || r.GetEtag() != "4" {
 		t.Fatalf("report=%v", r)
 	}
 	for _, raw := range []string{protojson.Format(got.Msg)} {

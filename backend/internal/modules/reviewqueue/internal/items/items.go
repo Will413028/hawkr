@@ -49,7 +49,7 @@ func (s *Service) List(ctx context.Context, now time.Time, kinds []model.Kind, a
 		kind := model.Kind(r.Kind)
 		item := model.Item{
 			Kind: kind, ItemID: r.ItemID,
-			ReportID: r.ReportID, CaseID: r.CaseID, InquiryID: r.InquiryID, AuthorityOrderID: r.AuthorityOrderID,
+			CaseID: r.CaseID, InquiryID: r.InquiryID, AuthorityOrderID: r.AuthorityOrderID,
 			TargetPosition: r.TargetPosition, AccountID: r.AccountID, MeasureID: r.MeasureID, RequestID: r.RequestID,
 			KYCApplicationID: r.KycApplicationID, MatchReviewID: r.MatchReviewID, OrderNo: r.OrderNo,
 			StoreID: r.StoreID, Start: r.StartAt, Due: r.DueAt,

@@ -150,6 +150,32 @@ func TestInsufficientShowsImmediatelyAndASupplementClearsIt(t *testing.T) {
 	}
 }
 
+func TestOnlyANewInsufficientMarkPublishesAtOnce(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	marked := record[ReportMarkedInsufficient](f)
+	c := f.markedCase(t)
+	d := f.mustMark(t, c.Case, c.report, MarkDuplicate)
+	d = f.mustMark(t, d.Case, c.report, MarkAbusive)
+	if got := marked.all(); len(got) != 0 {
+		t.Fatalf("重複與濫用不立即發：%+v", got)
+	}
+	d = f.mustMark(t, d.Case, c.report, MarkInsufficient)
+	f.mustMark(t, d.Case, c.report, MarkInsufficient)
+	got := marked.all()
+	if len(got) != 1 || got[0].ReportID != c.report || got[0].SubmissionSeq != 0 || got[0].ReporterBuyerID != c.reporter || got[0].ReporterStoreID != 0 || !got[0].OccurredAt.Equal(f.clock()) {
+		t.Fatalf("標記內容不足立即發一次，重送不發：%+v", got)
+	}
+	f.mustMark(t, d.Case, c.report, "")
+	f.advance(time.Minute)
+	_, err := f.supplementAs(t, c.reporter, c.storeID, "補充內容")
+	must(t, err)
+	f.mustMark(t, f.caseNow(t, c.ID), c.report, MarkInsufficient)
+	if got := marked.all(); len(got) != 2 || got[1].SubmissionSeq != 1 || got[1].EventID == got[0].EventID {
+		t.Fatalf("補充後再次標記帶新的送出序號：%+v", got)
+	}
+}
+
 func TestDuplicateAndAbusiveStayHiddenUntilTheCaseIsDecidedAndSurviveSupplements(t *testing.T) {
 	t.Parallel()
 	for mark, outcome := range map[ReportMark]Outcome{MarkDuplicate: CaseOutcomeDuplicate, MarkAbusive: CaseOutcomeAbusive} {

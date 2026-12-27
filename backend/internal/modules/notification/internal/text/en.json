@@ -378,6 +378,15 @@
     "product_restocked.title": {
       "message": "Back in stock"
     },
+    "report_insufficient.body": {
+      "message": "There is not enough information to review your report yet. Add more details or attachments under My reports."
+    },
+    "report_insufficient.store_body": {
+      "message": "There is not enough information to review your report yet. To add details, report the same message again."
+    },
+    "report_insufficient.title": {
+      "message": "Your report needs more information"
+    },
     "report_outcome.abusive": {
       "message": "this report does not meet the acceptance rules."
     },
@@ -401,6 +410,9 @@
     },
     "report_resolved.body": {
       "message": "Your report has been handled: {outcome}"
+    },
+    "report_resolved.body_with_case": {
+      "message": "Your report has been handled: {outcome} Result of the case: {caseOutcome}"
     },
     "report_resolved.title": {
       "message": "Your report has an outcome"

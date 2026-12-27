@@ -18,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -137,19 +136,9 @@ func TestSubmitReportValidatesTheInput(t *testing.T) {
 	if foodSafety.Supplemented || foodSafety.Report.ReporterBuyerID != 6 || foodSafety.Report.Outcome != nil || foodSafety.Report.State() != ReportStateAwaitingTriage || foodSafety.Report.Version != 1 {
 		t.Fatalf("foodSafety=%+v", foodSafety)
 	}
-	read, err := f.module.Report(ctx, foodSafety.Report.ID)
-	must(t, err)
-	if d := read.TriageDeadline; d == nil || !d.Start.Equal(f.now) || !d.Due.Equal(f.now.Add(4*time.Hour)) {
-		t.Fatalf("food-safety triage deadline=%+v", d)
-	}
 	loggedIn := f.buyerReport(t, s.StoreID, 5, policy.Fraud)
 	if loggedIn.Report.ReporterBuyerID != 5 {
 		t.Fatalf("logged-in=%+v", loggedIn.Report)
-	}
-	readLoggedIn, err := f.module.Report(ctx, loggedIn.Report.ID)
-	must(t, err)
-	if d := readLoggedIn.TriageDeadline; d == nil || !d.Start.Equal(f.now) || !d.Due.Equal(f.now.Add(72*time.Hour)) {
-		t.Fatalf("other-category triage deadline=%+v", d)
 	}
 }
 
@@ -294,7 +283,6 @@ func TestSupplementsAttachToTheOriginalReport(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	ctx := context.Background()
-	received := record[StoreReportReceived](f)
 	accountID, s := f.open(t)
 	f.everExposed(t, s.StoreID)
 	buyerAccount := accountID + 1000
@@ -338,11 +326,6 @@ func TestSupplementsAttachToTheOriginalReport(t *testing.T) {
 	if f.caseOf(t, *c.CaseID).UnseenSupplementReports != 0 {
 		t.Fatal("處理之後不再有新的補充")
 	}
-	events := received.all()
-	if len(events) != 2 || events[0].SupplementID != nil || events[1].SupplementID == nil || *events[1].SupplementID != detail.Supplements[0].ID ||
-		events[1].ReportID != first.ReportID || events[1].ReporterBuyerID != 5 || events[1].Category != policy.Fraud {
-		t.Fatalf("events=%+v", events)
-	}
 	if n := f.countRows(t, "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'moderation' AND table_name = 'report_supplements' AND column_name LIKE 'reporter%'"); n != 0 {
 		t.Fatalf("report_supplements 不存檢舉人的聯絡方式：%d 欄", n)
 	}
@@ -352,7 +335,6 @@ func TestSupplementLimitIsTen(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	ctx := context.Background()
-	received := record[StoreReportReceived](f)
 	accountID, s := f.open(t)
 	f.everExposed(t, s.StoreID)
 
@@ -384,53 +366,9 @@ func TestSupplementLimitIsTen(t *testing.T) {
 		t.Fatal("前提：同一個計數看得到排入的 job")
 	}
 	f.wantAsset(t, over, "STAGED")
-	if got := len(received.all()); got != 1+MaxSupplements {
-		t.Fatalf("被擋下的第 11 次不發事件：%d", got)
-	}
 	if v := f.reportOf(t, original.ReportID).Version; v != 1+MaxSupplements {
 		t.Fatalf("版本只隨存下的補充前進：%d", v)
 	}
-}
-
-func TestEventFailuresRollBackTheWholeCommand(t *testing.T) {
-	t.Parallel()
-	f := setupSanctions(t)
-	ctx := context.Background()
-	_, s := f.open(t)
-	f.everExposed(t, s.StoreID)
-	first := f.buyerReport(t, s.StoreID, 5, policy.Fraud)
-	c, members := f.newCaseForRollback(t, s.StoreID)
-	reportsBefore := f.countRows(t, "SELECT count(*) FROM moderation.store_reports")
-	events.Subscribe(f.bus, func(context.Context, StoreReportReceived) error { return errors.New("subscriber failed") })
-	_, err := f.module.SubmitStoreReport(ctx, SubmitReportInput{StoreID: s.StoreID, ReporterBuyerID: 6, Category: policy.Fraud, Description: "新的"})
-	if err == nil {
-		t.Fatal("訂閱者失敗要讓送出失敗")
-	}
-	_, err = f.module.SubmitStoreReport(ctx, SubmitReportInput{StoreID: s.StoreID, ReporterBuyerID: 5, Category: policy.Fraud, Description: "補充"})
-	if err == nil {
-		t.Fatal("訂閱者失敗要讓補充失敗")
-	}
-	if n := f.countRows(t, "SELECT count(*) FROM moderation.store_reports"); n != reportsBefore || f.countRows(t, "SELECT count(*) FROM moderation.report_supplements") != 0 || f.reportOf(t, first.ReportID).Version != 1 {
-		t.Fatalf("回滾之後什麼都不能留下：reports=%d，預期 %d", n, reportsBefore)
-	}
-	events.Subscribe(f.bus, func(context.Context, ReportResolved) error { return errors.New("subscriber failed") })
-	if _, err := f.resolve(t, first.ReportID, StoreOutcomeNoViolation, ""); err == nil {
-		t.Fatal("訂閱者失敗要讓設定結果失敗")
-	}
-	if r := f.reportOf(t, first.ReportID); r.Outcome != nil || r.Version != 1 {
-		t.Fatalf("結果不得留下：%+v", r.Report)
-	}
-	if _, err := f.decideStore(t, c.ID, DecisionNoAction, ""); err == nil {
-		t.Fatal("訂閱者失敗要讓結案失敗")
-	}
-	if after := f.caseOf(t, c.ID); after.State() != CaseStateOpen || after.Version != c.Version || f.reportOf(t, members[0].ID).Outcome != nil {
-		t.Fatalf("結案要整筆回滾：%+v", after.Case)
-	}
-}
-
-func (f *fixture) newCaseForRollback(t *testing.T, storeID int64) (AdminCase, []AdminReport) {
-	t.Helper()
-	return f.newCase(t, storeID, policy.Counterfeit, SeverityLow, 1)
 }
 
 func TestConcurrentResolutionsTransitionOnce(t *testing.T) {

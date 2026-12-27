@@ -15,13 +15,10 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
 var reviewKinds = []struct{ kind, fn string }{
-	{"REPORT_TRIAGE", "review_report_triage"},
-	{"CASE_DECISION", "review_case_decision"},
 	{"CASE_INQUIRY_OVERDUE", "review_case_inquiry_overdue"},
 	{"AUTHORITY_ORDER", "review_authority_order"},
 	{"AUTHORITY_TARGET_NOTICE", "review_authority_target_notice"},
@@ -208,39 +205,6 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 		day  = 24 * time.Hour
 	)
 
-	_, sR := f.open(t)
-	ra := f.reportBy(t, sR.StoreID, policy.Fraud)
-	add("REPORT_TRIAGE", ra.ID.String(), sR.StoreID, f.now, f.now.Add(72*hour))
-	f.tick(hour)
-	rb := f.reportBy(t, sR.StoreID, policy.FoodSafety)
-	add("REPORT_TRIAGE", rb.ID.String(), sR.StoreID, f.now, f.now.Add(4*hour))
-	f.tick(hour)
-	f.mustResolve(t, f.reportBy(t, sR.StoreID, policy.Fraud).ID, StoreOutcomeNoViolation)
-
-	_, sK := f.open(t)
-	severityDue := map[Severity]time.Duration{
-		SeverityCritical: 24 * hour, SeverityHigh: 72 * hour, SeverityMedium: 7 * day, SeverityLow: 14 * day,
-	}
-	severityCategory := map[Severity]policy.Category{
-		SeverityCritical: policy.Fraud, SeverityHigh: policy.Privacy, SeverityMedium: policy.MisleadingInfo, SeverityLow: policy.Counterfeit,
-	}
-	for _, sev := range SeverityValues() {
-		due, ok := severityDue[sev]
-		if !ok {
-			t.Fatalf("嚴重度 %s 沒有預期的決定期限：審閱政策（moderation.review_case_decision 的 CASE）與這張表要一起補", sev)
-		}
-		category, ok := severityCategory[sev]
-		if !ok {
-			category = policy.Fraud
-		}
-		f.tick(hour)
-		opened, _ := f.newCase(t, sK.StoreID, category, sev, 1)
-		add("CASE_DECISION", opened.ID.String(), sK.StoreID, f.now, f.now.Add(due))
-	}
-	closed, _ := f.newCase(t, sK.StoreID, policy.ProhibitedGoods, SeverityHigh, 1)
-	_, err := f.decideStore(t, closed.ID, DecisionNoAction, "")
-	must(t, err)
-
 	inquireAbout := func() (uuid.UUID, CreateInquiryResult) {
 		_, st := f.open(t)
 		id := uuid.NewV7()
@@ -253,7 +217,7 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	f.tick(hour)
 	_, repliedInquiry := inquireAbout()
 	f.tick(2 * hour)
-	_, err = f.reply(t, repliedInquiry.Inquiry.ID, f.now.Add(-time.Hour))
+	_, err := f.reply(t, repliedInquiry.Inquiry.ID, f.now.Add(-time.Hour))
 	must(t, err)
 	f.tick(hour)
 	_, withdrawnInquiry := inquireAbout()
@@ -470,25 +434,13 @@ func TestReviewBoundariesAreExactToTheMicrosecond(t *testing.T) {
 	}
 }
 
-func (f *fixture) goReviewSets(t *testing.T) (sets map[string]map[string]bool, decisionStarts map[string]time.Time) {
+func (f *fixture) goReviewSets(t *testing.T) (sets map[string]map[string]bool) {
 	t.Helper()
 	ctx := context.Background()
 	now := f.now
 	sets = map[string]map[string]bool{}
 	for _, k := range reviewKinds {
 		sets[k.kind] = map[string]bool{}
-	}
-	decisionStarts = map[string]time.Time{}
-	for _, r := range f.allReports(t, ReportListInput{}) {
-		if r.State() == ReportStateAwaitingTriage {
-			sets["REPORT_TRIAGE"][r.ID.String()] = true
-		}
-	}
-	for _, c := range f.allCases(t, CaseListInput{}) {
-		if c.Open() && !c.AwaitingSeller() {
-			sets["CASE_DECISION"][c.ID.String()] = true
-			decisionStarts[c.ID.String()] = c.OpenedAt
-		}
 	}
 	for _, c := range f.allUnifiedCases(t, CaseFilter{}, 100) {
 		for _, i := range f.inquiriesOf(t, c.ID) {
@@ -584,7 +536,7 @@ func (f *fixture) goReviewSets(t *testing.T) (sets map[string]map[string]bool, d
 		}
 		afterKYC = page.Next
 	}
-	return sets, decisionStarts
+	return sets
 }
 
 func TestReviewMembersAgreeWithTheGoPredicates(t *testing.T) {
@@ -596,7 +548,7 @@ func TestReviewMembersAgreeWithTheGoPredicates(t *testing.T) {
 		at   time.Time
 	}{{"建完的那一刻", w.at}, {"一週後", w.at.Add(7 * 24 * time.Hour)}} {
 		f.now = tt.at
-		goSets, starts := f.goReviewSets(t)
+		goSets := f.goReviewSets(t)
 		for _, k := range reviewKinds {
 			got := f.reviewSet(t, k.fn, tt.at)
 			if len(got) != len(goSets[k.kind]) {
@@ -616,11 +568,6 @@ func TestReviewMembersAgreeWithTheGoPredicates(t *testing.T) {
 				t.Errorf("%s／%s：資料集裡沒有成員，比對是空轉", tt.name, k.kind)
 			}
 		}
-		for id, start := range starts {
-			if r := f.reviewSet(t, "review_case_decision", tt.at)[id]; r.Start == nil || !r.Start.Equal(start) {
-				t.Errorf("%s：案件 %s 待決定的開始 %v，事實算出 %v", tt.name, id, fmtTime(r.Start), start)
-			}
-		}
 	}
 }
 
@@ -630,8 +577,6 @@ func TestReviewDeadlinePushdown(t *testing.T) {
 	w := newReviewWorld(t, f)
 	ctx := context.Background()
 	for _, tt := range []struct{ fn, key, table, column string }{
-		{"review_report_triage", "report_id", "store_reports", "id"},
-		{"review_case_decision", "case_id", "store_cases", "id"},
 		{"review_authority_order", "authority_order_id", "authority_orders", "id"},
 		{"review_measure_appeal", "request_id", "measure_requests", "id"},
 		{"review_measure_lift_request", "request_id", "measure_requests", "id"},
@@ -716,34 +661,6 @@ func TestResourceDeadlinesExistWhileTheObligationDoes(t *testing.T) {
 	f := setupSanctions(t)
 	ctx := context.Background()
 	const hour = time.Hour
-
-	_, sR := f.open(t)
-	food := f.reportBy(t, sR.StoreID, policy.FoodSafety)
-	fraud := f.reportBy(t, sR.StoreID, policy.Fraud)
-	created := f.now
-	wantDeadline(t, "食安通報", f.reportOf(t, food.ID).TriageDeadline, created, created.Add(4*hour))
-	wantDeadline(t, "其他類別通報", f.reportOf(t, fraud.ID).TriageDeadline, created, created.Add(72*hour))
-	for _, r := range f.allReports(t, ReportListInput{}) {
-		switch r.ID {
-		case food.ID:
-			wantDeadline(t, "清單的食安通報", r.TriageDeadline, created, created.Add(4*hour))
-		case fraud.ID:
-			wantDeadline(t, "清單的其他類別通報", r.TriageDeadline, created, created.Add(72*hour))
-		}
-	}
-	f.tick(hour)
-	triaged := f.mustTriage(t, food.ID, policy.FoodSafety, severityPtr(SeverityHigh))
-	wantNoDeadline(t, "分案後的通報", f.reportOf(t, food.ID).TriageDeadline)
-	wantNoDeadline(t, "分案後的通報（分案的回應）", triaged.TriageDeadline)
-	opened := f.now
-
-	c := f.caseOf(t, *triaged.CaseID)
-	wantDeadline(t, "待決定", c.DecideDeadline, opened, opened.Add(72*hour))
-	f.riskFromCase(t, sR.StoreID, c.ID)
-	f.tick(hour)
-	decided, err := f.decideStore(t, c.ID, DecisionActionTaken, "")
-	must(t, err)
-	wantNoDeadline(t, "結案後的決定期限", decided.DecideDeadline)
 
 	accountA, _ := f.open(t)
 	f.tick(hour)

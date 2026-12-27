@@ -225,6 +225,34 @@ func TestInquiryPausesTheDeadlineAndReplyOrWithdrawalResumesIt(t *testing.T) {
 	}
 }
 
+func TestAPausedCaseLeavesTheReviewQueueUntilItResumes(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	c := f.storeCase(t, policy.Fraud)
+	queued := func() (time.Time, bool) {
+		t.Helper()
+		row, ok := f.reviewSet(t, "review_moderation_case", f.clock())[c.ID.String()]
+		if !ok {
+			return time.Time{}, false
+		}
+		return *row.Due, true
+	}
+	if due, ok := queued(); !ok || !due.Equal(c.DueAt) {
+		t.Fatalf("進行中的案件照期限列出：%v %v", due, ok)
+	}
+	f.advance(time.Hour)
+	inquiry := f.mustInquire(t, c.ID)
+	if due, ok := queued(); ok {
+		t.Fatalf("等賣家回覆時不列：%v", due)
+	}
+	f.advance(5 * time.Hour)
+	_, err := f.reply(t, inquiry.Inquiry.ID, f.clock())
+	must(t, err)
+	if due, ok := queued(); !ok || !due.Equal(c.DueAt.Add(5*time.Hour)) {
+		t.Fatalf("恢復後帶新期限回到待辦：%v %v", due, ok)
+	}
+}
+
 func TestFoodSafetyCaseIsNotPausedByAnInquiry(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

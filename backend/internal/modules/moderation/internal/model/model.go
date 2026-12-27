@@ -521,6 +521,15 @@ type ReportReceived struct {
 	Category        policy.Category
 }
 
+type ReportMarkedInsufficient struct {
+	EventID         uuid.UUID
+	OccurredAt      time.Time
+	ReportID        uuid.UUID
+	SubmissionSeq   int32
+	ReporterBuyerID int64
+	ReporterStoreID int64
+}
+
 type CaseClosedEvent struct {
 	EventID    uuid.UUID
 	OccurredAt time.Time

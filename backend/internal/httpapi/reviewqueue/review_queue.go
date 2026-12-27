@@ -29,8 +29,6 @@ const (
 )
 
 var kindPermissions = map[rq.Kind]adminperm.Permission{
-	rq.ReportTriage:               adminperm.SellerReportsList,
-	rq.CaseDecision:               adminperm.SellerCasesList,
 	rq.CaseInquiryOverdue:         adminperm.ModerationCaseInquiriesList,
 	rq.AuthorityOrder:             adminperm.SellerAuthorityOrdersList,
 	rq.AuthorityTargetNotice:      adminperm.SellerAuthorityOrdersList,
@@ -240,16 +238,6 @@ func toProto(item rq.Item) (*adminpb.ReviewQueueItem, error) {
 		return fmt.Errorf("httpapi/reviewqueue：%s 的待辦 %s 沒有 %s", item.Kind, item.ItemID, field)
 	}
 	switch item.Kind {
-	case rq.ReportTriage:
-		if item.ReportID == nil {
-			return nil, missing("report_id")
-		}
-		out.Subject = &adminpb.ReviewQueueItem_ReportId{ReportId: item.ReportID.String()}
-	case rq.CaseDecision:
-		if item.CaseID == nil {
-			return nil, missing("case_id")
-		}
-		out.Subject = &adminpb.ReviewQueueItem_CaseId{CaseId: item.CaseID.String()}
 	case rq.CaseInquiryOverdue:
 		if item.CaseID == nil || item.InquiryID == nil {
 			return nil, missing("case_id 或 inquiry_id")

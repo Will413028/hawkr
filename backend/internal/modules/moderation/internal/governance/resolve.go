@@ -5,14 +5,12 @@ import (
 	"errors"
 	"slices"
 	"unicode/utf8"
-	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
 func resultNote(note string) (*string, error) {
@@ -82,12 +80,6 @@ func (s *Service) Resolve(ctx context.Context, in sanction.ResolveReportInput) (
 			if err := q.BumpCase(ctx, store.BumpCaseParams{ID: *locked.CaseID, Now: now}); err != nil {
 				return err
 			}
-		}
-		if err := events.Publish(ctx, s.d.Events, sanction.ReportResolved{
-			EventID: uuid.NewV7(), OccurredAt: now, ReportID: updated.ID, StoreID: updated.StoreID, ReporterBuyerID: updated.ReporterBuyerID,
-			Outcome: in.Outcome, CaseID: updated.CaseID,
-		}); err != nil {
-			return err
 		}
 		result, err = readReport(ctx, q, updated.ID, now)
 		return err

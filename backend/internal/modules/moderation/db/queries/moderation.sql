@@ -365,7 +365,11 @@ SELECT EXISTS (
 SELECT case_id FROM moderation.reports WHERE id = sqlc.arg(id);
 
 -- name: LockReportMark :one
-SELECT mark FROM moderation.reports WHERE id = sqlc.arg(id) FOR UPDATE;
+SELECT r.mark, r.reporter_buyer_id, r.reporter_store_id,
+       (SELECT max(s.seq) FROM moderation.report_submissions s WHERE s.report_id = r.id)::smallint AS latest_seq
+FROM moderation.reports r
+WHERE r.id = sqlc.arg(id)
+FOR UPDATE OF r;
 
 -- name: SetReportMark :exec
 UPDATE moderation.reports

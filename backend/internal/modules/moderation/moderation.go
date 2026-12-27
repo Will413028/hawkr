@@ -92,6 +92,8 @@ type (
 
 	CaseClosedEvent = model.CaseClosedEvent
 
+	ReportMarkedInsufficient = model.ReportMarkedInsufficient
+
 	Reporter = model.Reporter
 
 	ReporterPage = model.ReporterPage

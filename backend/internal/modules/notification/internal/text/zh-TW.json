@@ -902,6 +902,18 @@
       "message": "商品補貨通知",
       "description": "收件匣與推播的標題：商品補貨（product_restocked 型別，收件人是買家）。"
     },
+    "report_insufficient.body": {
+      "message": "目前的資料不足以判斷，請到「我的檢舉」補充說明或附件。",
+      "description": "內文：買家檢舉人的內容不足通知。"
+    },
+    "report_insufficient.store_body": {
+      "message": "目前的資料不足以判斷。如要補充，請對同一則訊息再送一次檢舉。",
+      "description": "內文：店家檢舉人（聊天檢舉）的內容不足通知。"
+    },
+    "report_insufficient.title": {
+      "message": "你的檢舉需要補充內容",
+      "description": "標題：檢舉被標記為內容不足（report_insufficient 型別，買家與店家同文）。"
+    },
     "report_outcome.abusive": {
       "message": "這項檢舉不符合受理規定。",
       "description": "檢舉結果的類別（report_resolved 內文的 outcome）：abusive。"
@@ -938,6 +950,18 @@
         }
       },
       "description": "內文：只說結果類別（report_outcome.*），不說處置種類與對象。"
+    },
+    "report_resolved.body_with_case": {
+      "message": "你的檢舉已處理完畢：{outcome}本案的處理結果：{caseOutcome}",
+      "params": {
+        "caseOutcome": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        }
+      },
+      "description": "內文：標為重複或濫用的檢舉人；outcome、caseOutcome 都是 report_outcome.*。"
     },
     "report_resolved.title": {
       "message": "你的檢舉有結果了",

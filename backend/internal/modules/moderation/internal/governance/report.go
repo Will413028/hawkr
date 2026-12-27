@@ -14,7 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -119,12 +118,6 @@ func (s *Service) created(ctx context.Context, q *store.Queries, row store.Moder
 	}
 	report := toReport(row)
 	report.Evidence = evidence
-	if err := events.Publish(ctx, s.d.Events, sanction.StoreReportReceived{
-		EventID: uuid.NewV7(), OccurredAt: now, ReportID: row.ID, StoreID: row.StoreID, ReporterBuyerID: row.ReporterBuyerID,
-		Category: report.Category,
-	}); err != nil {
-		return sanction.SubmitReportResult{}, err
-	}
 	return sanction.SubmitReportResult{ReportID: row.ID, Report: &report}, nil
 }
 
@@ -161,10 +154,6 @@ func (s *Service) appendSupplement(ctx context.Context, q *store.Queries, locked
 	if err != nil {
 		return err
 	}
-	received := sanction.StoreReportReceived{
-		EventID: uuid.NewV7(), OccurredAt: now, ReportID: locked.ID, StoreID: locked.StoreID, ReporterBuyerID: locked.ReporterBuyerID,
-		Category: policy.Category(locked.Category),
-	}
 	if err := supplementBlockError(ctx, sanction.SupplementBlockOf(locked.Outcome != nil, int(count))); err != nil {
 		return err
 	}
@@ -178,11 +167,7 @@ func (s *Service) appendSupplement(ctx context.Context, q *store.Queries, locked
 	if err := s.writeEvidence(ctx, q, locked.ID, &supplementID, seq, evidence); err != nil {
 		return err
 	}
-	if err := q.BumpReportVersion(ctx, store.BumpReportVersionParams{ID: locked.ID, Now: now}); err != nil {
-		return err
-	}
-	received.SupplementID = &supplementID
-	return events.Publish(ctx, s.d.Events, received)
+	return q.BumpReportVersion(ctx, store.BumpReportVersionParams{ID: locked.ID, Now: now})
 }
 
 func (s *Service) AddSupplement(ctx context.Context, in sanction.AddSupplementInput) (sanction.Report, error) {

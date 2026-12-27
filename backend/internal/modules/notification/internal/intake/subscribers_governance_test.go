@@ -19,7 +19,7 @@ import (
 )
 
 var pureHelpers = []string{
-	"measureCreatedIntent", "requestDecidedIntent", "measureRevokedNotified", "measureEndedNotified", "buyerMeasureEndedNotified", "contentRestoredNotified", "moderationReportReceivedIntent", "socialAuthorBuyer", "messageAuthorBuyer", "delegationEndKind", "string",
+	"measureCreatedIntent", "requestDecidedIntent", "measureRevokedNotified", "measureEndedNotified", "buyerMeasureEndedNotified", "contentRestoredNotified", "moderationReportReceivedIntent", "reporterNotice", "socialAuthorBuyer", "messageAuthorBuyer", "delegationEndKind", "string",
 }
 
 func TestGovernanceSubscribersOnlyAccept(t *testing.T) {
@@ -44,7 +44,7 @@ func TestGovernanceSubscribersOnlyAccept(t *testing.T) {
 }
 
 func TestGovernanceIntentHelpersArePure(t *testing.T) {
-	allowed := []string{"len", "string", "fmt.Errorf", ".Revokes"}
+	allowed := []string{"len", "string", "fmt.Errorf", ".Revokes", "reporterNotice"}
 	fns, imports := funcs(t, "governance_intents.go")
 	for _, fn := range fns {
 		for _, c := range calls(fn, imports) {
@@ -74,6 +74,9 @@ func TestRegistryValuesMatchTheOwnersEnums(t *testing.T) {
 		{registry.ReportOutcomeInsufficient, string(moderation.OutcomeInsufficient)},
 		{registry.ReportOutcomeDuplicate, string(moderation.OutcomeDuplicate)},
 		{registry.ReportOutcomeAbusive, string(moderation.OutcomeAbusive)},
+		{registry.ReportOutcomeInsufficient, string(moderation.MarkInsufficient)},
+		{registry.ReportOutcomeDuplicate, string(moderation.MarkDuplicate)},
+		{registry.ReportOutcomeAbusive, string(moderation.MarkAbusive)},
 		{registry.ModerationOutcomeViolation, string(moderation.OutcomeViolation)},
 		{registry.ModerationOutcomeNoViolation, string(moderation.OutcomeNoViolation)},
 	} {
@@ -120,7 +123,11 @@ func TestEveryOwnerEnumValueRenders(t *testing.T) {
 			}
 		}
 		for _, o := range moderation.OutcomeValues() {
-			if err := render(t, "report_resolved", registry.ReportResolvedParams{ReportSource: registry.ReportSourceSeller, ReportID: id, BuyerID: 1, Outcome: string(o), OccurredAt: at}, l); err != nil {
+			p := registry.ReportResolvedParams{ReportID: id, BuyerID: 1, Outcome: string(o), OccurredAt: at}
+			if o == moderation.OutcomeDuplicate || o == moderation.OutcomeAbusive {
+				p.CaseOutcome = registry.ReportOutcomeActionTaken
+			}
+			if err := render(t, "report_resolved", p, l); err != nil {
 				t.Errorf("檢舉結果 %s/%s：%v", o, l, err)
 			}
 		}
@@ -183,6 +190,15 @@ func TestMeasureRevokedAndEndedSkipTheAcceptedRequestDisposition(t *testing.T) {
 	}
 	if !measureEndedNotified(moderation.MeasureEnded{}) {
 		t.Error("管理員直接結束要通知")
+	}
+}
+
+func TestReportMarkedInsufficientNoticeSplitsBuyerAndStoreReporters(t *testing.T) {
+	id := uuid.MustParse("0190a000-0000-7000-8000-000000000004")
+	for want, got := range map[string][2]int64{"report_insufficient": {7, 0}, "store_report_insufficient": {0, 7}} {
+		if name, err := reporterNotice(id, got[0], got[1], "report_insufficient", "store_report_insufficient"); err != nil || name != want {
+			t.Errorf("%s：%q %v", want, name, err)
+		}
 	}
 }
 

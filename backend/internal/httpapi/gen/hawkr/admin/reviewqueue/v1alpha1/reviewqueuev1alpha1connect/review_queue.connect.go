@@ -46,7 +46,7 @@ const (
 // hawkr.admin.reviewqueue.v1alpha1.ReviewQueueAdminService service.
 type ReviewQueueAdminServiceClient interface {
 	// ListReviewQueue 列出此刻等待營運處理的事項，依期限由急到緩：期限、開始時間、種類、對象鍵的全序（同期限同開始時間的項目順序固定，翻頁不重複也不漏）。
-	// 權限 reviewqueue.items.list 只決定能不能呼叫；看得到哪些種類由呼叫者對各來源（通報與案件、來函、措施、商家認證）的讀取權決定：
+	// 權限 reviewqueue.items.list 只決定能不能呼叫；看得到哪些種類由呼叫者對各來源（案件、來函、措施、商家認證）的讀取權決定：
 	// 沒有讀取權的種類不出現，kinds 空的時候就是有權的全部，全部都沒有權限時回空清單（不是 PERMISSION_DENIED）。
 	// 翻頁途中被營運自己改過排序鍵的項目（改案件嚴重度、延後複審、暫不告知換成仍已到期的確認日期），可能在後面的頁重複或不出現，重新整理就正確。
 	ListReviewQueue(context.Context, *connect.Request[v1alpha1.ListReviewQueueRequest]) (*connect.Response[v1alpha1.ListReviewQueueResponse], error)
@@ -88,7 +88,7 @@ func (c *reviewQueueAdminServiceClient) ListReviewQueue(ctx context.Context, req
 // hawkr.admin.reviewqueue.v1alpha1.ReviewQueueAdminService service.
 type ReviewQueueAdminServiceHandler interface {
 	// ListReviewQueue 列出此刻等待營運處理的事項，依期限由急到緩：期限、開始時間、種類、對象鍵的全序（同期限同開始時間的項目順序固定，翻頁不重複也不漏）。
-	// 權限 reviewqueue.items.list 只決定能不能呼叫；看得到哪些種類由呼叫者對各來源（通報與案件、來函、措施、商家認證）的讀取權決定：
+	// 權限 reviewqueue.items.list 只決定能不能呼叫；看得到哪些種類由呼叫者對各來源（案件、來函、措施、商家認證）的讀取權決定：
 	// 沒有讀取權的種類不出現，kinds 空的時候就是有權的全部，全部都沒有權限時回空清單（不是 PERMISSION_DENIED）。
 	// 翻頁途中被營運自己改過排序鍵的項目（改案件嚴重度、延後複審、暫不告知換成仍已到期的確認日期），可能在後面的頁重複或不出現，重新整理就正確。
 	ListReviewQueue(context.Context, *connect.Request[v1alpha1.ListReviewQueueRequest]) (*connect.Response[v1alpha1.ListReviewQueueResponse], error)

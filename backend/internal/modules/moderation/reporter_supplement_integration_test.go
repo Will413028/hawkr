@@ -38,7 +38,6 @@ func TestReporterSupplementUsesTheSamePathAsTheDedupeSupplement(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	ctx := context.Background()
-	received := record[StoreReportReceived](f)
 	_, s := f.open(t)
 	original := f.reporterReport(t, s.StoreID)
 	f.mustTriage(t, original.ReportID, policy.Fraud, severityPtr(SeverityMedium))
@@ -73,18 +72,12 @@ func TestReporterSupplementUsesTheSamePathAsTheDedupeSupplement(t *testing.T) {
 	if !admin.HasUnseenSupplements() || admin.SupplementCount != 2 {
 		t.Fatalf("admin 看得到同一串補充且有新的補充：%+v", admin)
 	}
-	events := received.all()
-	if len(events) != 3 || events[1].SupplementID == nil || *events[1].SupplementID != detail.Supplements[0].ID || events[1].ReportID != original.ReportID ||
-		events[1].ReporterBuyerID != reporterBuyer || events[1].Category != policy.Fraud {
-		t.Fatalf("主動補充要發帶 SupplementID 的 ReportReceived：%+v", events)
-	}
 }
 
 func TestReporterAndDedupeSupplementsShareTheTenSupplementCap(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	ctx := context.Background()
-	received := record[StoreReportReceived](f)
 	_, s := f.open(t)
 	original := f.reporterReport(t, s.StoreID)
 	for i := range 5 {
@@ -99,9 +92,6 @@ func TestReporterAndDedupeSupplementsShareTheTenSupplementCap(t *testing.T) {
 	wantBlocked(t, err, "這筆檢舉已經補充 10 次，不能再補充。")
 	if n := f.countRows(t, "SELECT count(*) FROM moderation.report_supplements WHERE report_id = $1", original.ReportID); n != MaxSupplements {
 		t.Fatalf("supplements=%d", n)
-	}
-	if got := len(received.all()); got != 1+MaxSupplements {
-		t.Fatalf("被擋下的不發事件：%d", got)
 	}
 }
 
@@ -122,7 +112,6 @@ func TestReporterOnlySeesAndSupplementsTheirOwnReports(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	ctx := context.Background()
-	received := record[StoreReportReceived](f)
 	_, s := f.open(t)
 	original := f.reporterReport(t, s.StoreID)
 	const stranger = int64(6)
@@ -135,8 +124,8 @@ func TestReporterOnlySeesAndSupplementsTheirOwnReports(t *testing.T) {
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = f.module.AddReportSupplement(ctx, AddSupplementInput{ReportID: uuid.NewV7(), BuyerID: reporterBuyer, AccountID: reporterAccount, Description: "不存在"})
 	wantKind(t, err, apperr.KindNotFound)
-	if n := f.countRows(t, "SELECT count(*) FROM moderation.report_supplements"); n != 0 || len(received.all()) != 1 {
-		t.Fatalf("別人的 id 不寫入、不發事件：supplements=%d events=%d", n, len(received.all()))
+	if n := f.countRows(t, "SELECT count(*) FROM moderation.report_supplements"); n != 0 {
+		t.Fatalf("別人的 id 不寫入：supplements=%d", n)
 	}
 	f.wantAsset(t, strangerAsset, "STAGED")
 	got, err := f.module.BuyerReport(ctx, reporterBuyer, original.ReportID)

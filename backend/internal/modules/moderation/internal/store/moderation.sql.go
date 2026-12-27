@@ -1662,14 +1662,30 @@ func (q *Queries) LockOpenStoreTargetCase(ctx context.Context, storeID *int64) (
 }
 
 const lockReportMark = `-- name: LockReportMark :one
-SELECT mark FROM moderation.reports WHERE id = $1 FOR UPDATE
+SELECT r.mark, r.reporter_buyer_id, r.reporter_store_id,
+       (SELECT max(s.seq) FROM moderation.report_submissions s WHERE s.report_id = r.id)::smallint AS latest_seq
+FROM moderation.reports r
+WHERE r.id = $1
+FOR UPDATE OF r
 `
 
-func (q *Queries) LockReportMark(ctx context.Context, id uuid.UUID) (*string, error) {
+type LockReportMarkRow struct {
+	Mark            *string
+	ReporterBuyerID *int64
+	ReporterStoreID *int64
+	LatestSeq       int16
+}
+
+func (q *Queries) LockReportMark(ctx context.Context, id uuid.UUID) (LockReportMarkRow, error) {
 	row := q.db.QueryRow(ctx, lockReportMark, id)
-	var mark *string
-	err := row.Scan(&mark)
-	return mark, err
+	var i LockReportMarkRow
+	err := row.Scan(
+		&i.Mark,
+		&i.ReporterBuyerID,
+		&i.ReporterStoreID,
+		&i.LatestSeq,
+	)
+	return i, err
 }
 
 const openCaseByTarget = `-- name: OpenCaseByTarget :one

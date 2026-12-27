@@ -138,7 +138,7 @@ owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 ac
 
 - `moderation.pub_review_items(at)` 一列是一個進行中且沒有暫停的案件（`closed_at IS NULL AND paused_at IS NULL`，部分索引 `cases_due`；一案一列）。沒有排序，reviewqueue 排序與分頁。
 - 欄位：`kind` 固定 `MODERATION_CASE`；`item_id` 與 `case_id` 是案件 ID（`item_id` 是它的文字）；`start_at`、`due_at`。
-- 期限：`due_at` 取自 `cases.due_at`（送出時寫入，規則見 §2），開始（轉黃）是期限前 24 小時；`at` 由呼叫方傳入，不用 `now()`，期限與 `at` 無關。暫停的案件不列（`TestPausedCasesAreNotTodoItems`）。
+- 期限：`due_at` 取自 `cases.due_at`（送出時寫入，規則見 §2），開始（轉黃）是期限前 24 小時；`at` 由呼叫方傳入，不用 `now()`，期限與 `at` 無關。暫停的案件不列，恢復後帶新期限回來（`TestPausedCasesAreNotTodoItems`、`TestAPausedCaseLeavesTheReviewQueueUntilItResumes`）。
 - 守門：`reviewqueue` 的 `TestModerationCasesAreInTheQueueExactlyWhenOpen`（每種領域狀態進不進待辦）、`TestCrossSourceKeysetPagingWithModeration`；`internal/app` 的 `TestPubContractsMatchMigrations` 比對 `pub.sql`。
 
 ## 8. 我的檢舉（`internal/httpapi/moderation`）
@@ -168,7 +168,7 @@ owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 ac
 | `CreateCaseInquiry`、`ListCaseInquiries`、`RecordCaseInquiryReply`、`WithdrawCaseInquiry` | `moderation.case_inquiries.create`、`list`、`record_reply`、`withdraw` | 只有主體是店家的案件可發（外鍵 `(case_id, store_id)`）；欄位與重送規則見 `moderation/governance.md` §8 |
 
 - 版本：`MarkReport`、`ChangeCaseSeverity`、決定帶案件的 etag，過期或已結案是版本衝突。標記、改嚴重度、詢問的建立、回覆與撤回讓版本前進並在同一個 transaction 寫後台動作紀錄（`TestMarkReportIsAuditedVersionedAndClearable`）。
-- 標記：同一個標記重送不寫入。`INSUFFICIENT` 立即出現在檢舉人的 `outcome`，檢舉人補充後清除；`DUPLICATE`、`ABUSIVE` 結案後才出現在 `outcome`，補充不清除。全部檢舉都被標記也不自動結案（`TestInsufficientShowsImmediatelyAndASupplementClearsIt`、`TestMarkingEveryReportDoesNotCloseTheCase`）。
+- 標記：同一個標記重送不寫入。`INSUFFICIENT` 立即出現在檢舉人的 `outcome`，檢舉人補充後清除；`DUPLICATE`、`ABUSIVE` 結案後才出現在 `outcome`，補充不清除。新標為 `INSUFFICIENT` 在同一 transaction 發 `ReportMarkedInsufficient`（`TestOnlyANewInsufficientMarkPublishesAtOnce`）。全部檢舉都被標記也不自動結案（`TestInsufficientShowsImmediatelyAndASupplementClearsIt`、`TestMarkingEveryReportDoesNotCloseTheCase`）。
 - 期限與詢問：發詢問讓案件暫停（`paused_at`），有 `FOOD_SAFETY` 送出的案件不暫停；回覆、撤回或新的送出解除暫停並把暫停時間加回期限，以記錄當下的時間計算（`TestInquiryPausesTheDeadlineAndReplyOrWithdrawalResumesIt`、`TestFoodSafetyCaseIsNotPausedByAnInquiry`、`TestANewSubmissionResumesAPausedCase`）。結案撤回未回覆的詢問。
 - 聊天訊息案件的 `inquiry_warning` 由伺服器給句子：向賣家發詢問可能讓賣家知道檢舉人是誰。
 - 附件：`GET /api/files/admin/moderation/reports/{report_id}/submissions/{seq}/evidence/{position}`（`moderation.report_evidence.get`），每次讀取先寫 `evidence_accesses`，寫不進去就不讀；已清除的附件是 NotFound（`TestReadingAReportAttachmentLeavesARecordAndClearedOnesAreNotFound`）。

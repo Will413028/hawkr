@@ -121,7 +121,7 @@ legacy-backlog「A7 social」段裡屬於檢舉面的 3 項（A7-5 對照現行�
 | 補充已讀標記（`supplements_seen_seq`、`MarkReportSupplementsSeen`） | 留給 S9 C 段（隨舊入口與舊表刪除） |
 | 檢舉自身的狀態、五種結果、分案、移動、逐筆結案 | 依統一案件設計 1.13 與第 3 節刪除；S9 C 段刪舊實作 |
 | 檢舉與案件的版本與 etag | S8 用案件版本（`TestProductTakedownUsesTheChosenSubmissionOfItsOwnCase`）；統一案件的後台指令帶案件 etag（`TestMarkReportIsAuditedVersionedAndClearable`、`TestChangeCaseSeverityWritesANoteAndOnlyWhileOpen`）；舊契約留給 S9 C 段刪除 |
-| 每次送出發事件，事件失敗整筆回滾 | 沿用既有 `ReportReceived`：`TestSubmitPublishesReportReceivedForEachSubmissionButNotForResends`；舊事件停訂留給 S9 B 段 |
+| 每次送出發事件，事件失敗整筆回滾 | 沿用既有 `ReportReceived`：`TestSubmitPublishesReportReceivedForEachSubmissionButNotForResends`、`TestSubmitEventFailureRollsBackTheReport`；舊事件已停發停訂（S9 B 段） |
 | 附件在送出的 transaction 內確認、只收 secure、每次至多 5 個 | 沿用，另加每筆累計 20 個；S8 由 `TestReportAttachmentsAreFivePerSubmissionAndTwentyPerReport` 守 |
 | 舊通報附件從不刪除 | 依 ADR `2026-12-27`「保留與清除」刪除該做法：三條清除路徑清掉（`TestReportAttachmentsAreClearedByTheThreeRetentionPaths`、`TestARetiredStoreReportersAttachmentsAreCleared`） |
 | 讀取佐證留 `evidence_accesses`、只有後台能讀 | S9 A 段：附件讀取改讀 `submission_evidence`，先寫紀錄、只有後台能讀（`TestReadingAReportAttachmentLeavesARecordAndClearedOnesAreNotFound`、`TestEvidenceReadIsRecordedBeforeTheBytesAreRead`） |

@@ -310,7 +310,6 @@ func TestResolveRulesFollowTheCaseAndItsMeasures(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	ctx := context.Background()
-	resolved := record[ReportResolved](f)
 	_, s := f.open(t)
 
 	var direct []AdminReport
@@ -363,26 +362,12 @@ func TestResolveRulesFollowTheCaseAndItsMeasures(t *testing.T) {
 		t.Fatalf("got=%+v", got)
 	}
 	f.assertCaseInvariants(t)
-
-	events := resolved.all()
-	if len(events) != 6 {
-		t.Fatalf("ReportResolved 每筆通報各發一次：%d", len(events))
-	}
-	for i, e := range events[:4] {
-		if e.Outcome != *direct[i].Outcome || e.CaseID != nil || e.ReporterBuyerID <= 0 || e.StoreID != s.StoreID {
-			t.Errorf("直接結掉的事件 %d：%+v", i, e)
-		}
-	}
-	if last := events[5]; last.Outcome != OutcomeActionTaken || last.CaseID == nil || *last.CaseID != c.ID || last.ReportID != members[1].ID {
-		t.Fatalf("案件裡的事件：%+v", last)
-	}
 }
 
 func TestMoveReportsBetweenCasesKeepsARecordAndClosesAnEmptiedCase(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	ctx := context.Background()
-	resolved := record[ReportResolved](f)
 	_, s := f.open(t)
 	c1, members := f.newCase(t, s.StoreID, policy.Fraud, SeverityHigh, 3)
 	a, b, c := members[0], members[1], members[2]
@@ -430,15 +415,14 @@ func TestMoveReportsBetweenCasesKeepsARecordAndClosesAnEmptiedCase(t *testing.T)
 		t.Fatalf("joined=%+v", joined)
 	}
 
-	events := len(resolved.all())
 	f.now = f.now.Add(time.Hour)
 	last, err := f.move(t, c.ID, policy.MisleadingInfo, nil)
 	must(t, err)
 	closed := f.caseOf(t, c1.ID)
 	if !last.SourceCaseClosed || closed.State() != CaseStateClosed || closed.CloseReason == nil || *closed.CloseReason != CaseClosedNoReports || closed.Decision != nil ||
 		closed.DecisionNote != nil || closed.ClosedByAdminID == nil || *closed.ClosedByAdminID != 9 || closed.ClosedAt == nil || !closed.ClosedAt.Equal(f.now) ||
-		closed.ReportCount != 0 || len(closed.Availability.DecisionOptions()) != 0 || len(resolved.all()) != events {
-		t.Fatalf("closed=%+v events=%d→%d", closed.Case, events, len(resolved.all()))
+		closed.ReportCount != 0 || len(closed.Availability.DecisionOptions()) != 0 {
+		t.Fatalf("closed=%+v", closed.Case)
 	}
 	again := f.reportBy(t, s.StoreID, policy.Fraud)
 	reopened := f.mustTriage(t, again.ID, policy.Fraud, severityPtr(SeverityCritical))
@@ -495,12 +479,10 @@ func sameUUIDPtr(a, b *uuid.UUID) bool {
 func TestDecideClosesTheCaseAndCarriesTheDefaultOutcomeIntoUnresolvedReports(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
-	resolved := record[ReportResolved](f)
 	_, s := f.open(t)
 	c, members := f.newCase(t, s.StoreID, policy.Fraud, SeverityHigh, 3)
 	f.riskFromCase(t, s.StoreID, c.ID)
 	early := f.resolveWithNote(t, members[0].ID, OutcomeInsufficient, "資料不足")
-	events := len(resolved.all())
 
 	if _, err := f.module.DecideStoreCase(context.Background(), DecideCaseInput{CaseID: c.ID, AdminID: 10, Decision: DecisionActionTaken, ExpectedVersion: 1}); err == nil {
 		t.Fatal("過期的版本")
@@ -534,10 +516,6 @@ func TestDecideClosesTheCaseAndCarriesTheDefaultOutcomeIntoUnresolvedReports(t *
 	}
 	if got := f.reportOf(t, members[0].ID); *got.Outcome != OutcomeInsufficient || *got.ResolutionNote != "資料不足" || got.Version != early.Version {
 		t.Fatalf("先個別設定結果的通報不受影響：%+v", got.Report)
-	}
-	got := resolved.all()[events:]
-	if len(got) != 2 || got[0].Outcome != OutcomeActionTaken || got[0].CaseID == nil || *got[0].CaseID != c.ID {
-		t.Fatalf("每筆帶入結果的通報各發一個 ReportResolved：%+v", got)
 	}
 	_, err = f.decideStore(t, c.ID, DecisionNoAction, "")
 	wantBlocked(t, err, "案件已結案。")

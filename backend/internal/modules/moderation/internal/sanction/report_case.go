@@ -127,8 +127,6 @@ type Report struct {
 	Supplements          []Supplement
 	Evidence             []Evidence
 	CreatedAt, UpdatedAt time.Time
-
-	TriageDeadline *seller.Deadline
 }
 
 func (r Report) State() ReportState {
@@ -207,8 +205,6 @@ type Case struct {
 	UpdatedAt               time.Time
 
 	OpenInquiryID *uuid.UUID
-
-	DecideDeadline *seller.Deadline
 }
 
 func (c Case) Open() bool { return c.ClosedAt == nil }
@@ -628,24 +624,4 @@ type CaseListInput struct {
 type AdminCasePage struct {
 	Items []AdminCase
 	Next  *CaseCursor
-}
-
-type StoreReportReceived struct {
-	OccurredAt      time.Time
-	EventID         uuid.UUID
-	ReportID        uuid.UUID
-	SupplementID    *uuid.UUID
-	StoreID         int64
-	ReporterBuyerID int64
-	Category        policy.Category
-}
-
-type ReportResolved struct {
-	OccurredAt      time.Time
-	EventID         uuid.UUID
-	ReportID        uuid.UUID
-	StoreID         int64
-	ReporterBuyerID int64
-	Outcome         Outcome
-	CaseID          *uuid.UUID
 }

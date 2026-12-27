@@ -337,8 +337,8 @@
       "id": "report-received-address-into-intent-params",
       "stack": "go-integration",
       "file": "backend/internal/modules/notification/internal/intake/subscribers_governance.go",
-      "old": "return s.Accept(ctx, \"report_received\", registry.ReportReceivedParams{\n\t\tReportSource: registry.ReportSourceSeller, ReportID: e.ReportID, SupplementID: e.SupplementID, BuyerID: e.ReporterBuyerID, OccurredAt: e.OccurredAt,\n\t})",
-      "new": "return s.Accept(ctx, \"report_received\", map[string]any{\"report_source\": registry.ReportSourceSeller, \"report_id\": e.ReportID, \"buyer_id\": e.ReporterBuyerID, \"occurred_at\": e.OccurredAt, \"contact\": \"reporting-buyer@example.com\"})",
+      "old": "func (s *Service) OnModerationReportReceived(ctx context.Context, e moderation.ReportReceived) error {\n\tname, params, err := moderationReportReceivedIntent(e)\n\tif err != nil {\n\t\treturn err\n\t}\n\treturn s.Accept(ctx, name, params)\n}\n",
+      "new": "func (s *Service) OnModerationReportReceived(ctx context.Context, e moderation.ReportReceived) error {\n\tname, params, err := moderationReportReceivedIntent(e)\n\tif err != nil {\n\t\treturn err\n\t}\n\t_ = params\n\treturn s.Accept(ctx, name, map[string]any{\"report_id\": e.ReportID, \"buyer_id\": e.ReporterBuyerID, \"store_id\": e.ReporterStoreID, \"occurred_at\": e.OccurredAt, \"contact\": \"reporting-buyer@example.com\"})\n}\n",
       "test": "internal/modules/notification ^TestReportReceivedConfirmationEmailsReadTheAddressAtDelivery$",
       "why": "檢舉確認信的意圖參數帶了信箱位址：位址進入 job 參數"
     },

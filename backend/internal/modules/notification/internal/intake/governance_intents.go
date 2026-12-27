@@ -54,16 +54,23 @@ func measureEndedNotified(e moderation.MeasureEnded) bool {
 }
 
 func moderationReportReceivedIntent(e moderation.ReportReceived) (name string, params any, err error) {
-	p := registry.ReportReceivedParams{
-		ReportSource: registry.ReportSourceModeration, ReportID: e.ReportID, SubmissionSeq: e.SubmissionSeq, BuyerID: e.ReporterBuyerID, StoreID: e.ReporterStoreID, OccurredAt: e.OccurredAt,
+	name, err = reporterNotice(e.ReportID, e.ReporterBuyerID, e.ReporterStoreID, "report_received", "store_report_received")
+	if err != nil {
+		return "", nil, err
 	}
+	return name, registry.ReportSubmissionParams{
+		ReportID: e.ReportID, SubmissionSeq: e.SubmissionSeq, BuyerID: e.ReporterBuyerID, StoreID: e.ReporterStoreID, OccurredAt: e.OccurredAt,
+	}, nil
+}
+
+func reporterNotice(reportID uuid.UUID, buyerID, storeID int64, buyerName, storeName string) (string, error) {
 	switch {
-	case e.ReporterBuyerID > 0 && e.ReporterStoreID == 0:
-		return "report_received", p, nil
-	case e.ReporterStoreID > 0 && e.ReporterBuyerID == 0:
-		return "store_report_received", p, nil
+	case buyerID > 0 && storeID == 0:
+		return buyerName, nil
+	case storeID > 0 && buyerID == 0:
+		return storeName, nil
 	}
-	return "", nil, fmt.Errorf("moderation 檢舉 %s 的檢舉人要恰好有買家或店家一個（%d、%d）", e.ReportID, e.ReporterBuyerID, e.ReporterStoreID)
+	return "", fmt.Errorf("moderation 檢舉 %s 的檢舉人要恰好有買家或店家一個（%d、%d）", reportID, buyerID, storeID)
 }
 
 func socialAuthorBuyer(a social.Actor) (int64, bool) {

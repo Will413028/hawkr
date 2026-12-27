@@ -7,10 +7,6 @@ import (
 
 type AuthorityOrderTargetEventError = sanction.AuthorityOrderTargetEventError
 
-type StoreReportReceived = sanction.StoreReportReceived
-
-type ReportResolved = sanction.ReportResolved
-
 type CaseInquiryCreated = sanction.CaseInquiryCreated
 
 type MeasureCreated = sanction.MeasureCreated

@@ -33,18 +33,6 @@ func TestEveryDeadlineFieldIsEmittedOnlyWhileTheObligationExists(t *testing.T) {
 		return &model.Deadline{Start: start.Add(startOffset), Due: start.Add(dueOffset)}
 	}
 
-	report := foodSafetyReport()
-	report.TriageDeadline = dl(time.Minute, 4*time.Hour)
-	wantWire(t, "Report.triage_deadline", toReport(report).GetTriageDeadline(), report.TriageDeadline)
-	report.TriageDeadline = nil
-	wantWire(t, "Report.triage_deadline（分案後）", toReport(report).GetTriageDeadline(), nil)
-
-	c := caseFixture(moderation.CaseFacts{})
-	c.DecideDeadline = dl(2*time.Minute, 72*time.Hour)
-	wantWire(t, "Case.decide_deadline", toCase(c).GetDecideDeadline(), c.DecideDeadline)
-	c.DecideDeadline = nil
-	wantWire(t, "Case.decide_deadline（結案後）", toCase(c).GetDecideDeadline(), nil)
-
 	m := riskMeasureFixture()
 	m.ReviewDeadline = dl(4*time.Minute, 7*24*time.Hour)
 	wantWire(t, "Measure.review_deadline", ToAdminMeasure(m).GetReviewDeadline(), m.ReviewDeadline)

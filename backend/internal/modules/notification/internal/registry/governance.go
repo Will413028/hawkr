@@ -21,7 +21,7 @@ var governanceTypes = []Entry{
 	payoutAccountActivated, payoutAccountDeadline, rfqInvited,
 	contentHidden, contentRestored,
 	reportReceived, storeReportReceived, reportResolved, storeReportResolved,
-	sellerReportResolved, moderationCaseClosedBuyers, moderationCaseClosedStores,
+	reportInsufficient, storeReportInsufficient, moderationCaseClosedBuyers, moderationCaseClosedStores,
 }
 
 const (
@@ -55,11 +55,6 @@ const (
 	ContentSourceSocial  = "SOCIAL"
 	ContentSourceReview  = "REVIEW"
 	ContentSourceMessage = "MESSAGE"
-)
-
-const (
-	ReportSourceModeration = "MODERATION"
-	ReportSourceSeller     = "SELLER"
 )
 
 const (
@@ -680,96 +675,138 @@ var contentRestored = Define(authorDefinition(Definition[ContentRestoredParams]{
 	func(p ContentRestoredParams) uuid.UUID { return p.SanctionID },
 	func(p ContentRestoredParams) time.Time { return p.OccurredAt }))
 
-func reporterSource(source string) error {
-	if source != ReportSourceModeration && source != ReportSourceSeller {
-		return badParams("檢舉來源 %q 不是 MODERATION 或 SELLER", source)
-	}
-	return nil
+type ReportSubmissionParams struct {
+	ReportID      uuid.UUID `json:"report_id"`
+	SubmissionSeq int32     `json:"submission_seq,omitempty"`
+	BuyerID       int64     `json:"buyer_id,omitempty"`
+	StoreID       int64     `json:"store_id,omitempty"`
+	OccurredAt    time.Time `json:"occurred_at"`
 }
 
-type ReportReceivedParams struct {
-	ReportSource  string     `json:"report_source"`
-	ReportID      uuid.UUID  `json:"report_id"`
-	SupplementID  *uuid.UUID `json:"supplement_id,omitempty"`
-	SubmissionSeq int32      `json:"submission_seq,omitempty"`
-	BuyerID       int64      `json:"buyer_id,omitempty"`
-	StoreID       int64      `json:"store_id,omitempty"`
-	OccurredAt    time.Time  `json:"occurred_at"`
-}
-
-func reportReceivedKey(p ReportReceivedParams) string {
-	if p.SupplementID != nil {
-		return p.ReportID.String() + "/" + p.SupplementID.String()
-	}
+func reportSubmissionKey(p ReportSubmissionParams) string {
 	if p.SubmissionSeq > 0 {
 		return p.ReportID.String() + "/" + strconv.FormatInt(int64(p.SubmissionSeq), 10)
 	}
 	return p.ReportID.String()
 }
 
-func reportPath(source string, id uuid.UUID) string {
-	if source == ReportSourceSeller {
-		return "/account/reports/" + id.String()
+func reportPath(id uuid.UUID) string { return "/account/reports/" + id.String() }
+
+func buyerReporter(ctx context.Context, r Resolver, buyerID, storeID int64) (*Expansion, error) {
+	if storeID != 0 {
+		return nil, badParams("買家檢舉人的通知不能帶 store_id（%d）", storeID)
 	}
-	return ""
+	return BuyerRecipient(ctx, r, buyerID)
 }
 
-func receivedText(l uitext.Locale, _ ReportReceivedParams) (Content, error) {
+func storeReporter(ctx context.Context, r Resolver, buyerID, storeID int64) (*Expansion, error) {
+	if buyerID != 0 {
+		return nil, badParams("店家檢舉人的通知不能帶 buyer_id（%d）", buyerID)
+	}
+	return StoreRecipient(ctx, r, storeID)
+}
+
+func receivedText(l uitext.Locale, _ ReportSubmissionParams) (Content, error) {
 	return Content{Title: text.ReportReceivedTitle(l), Body: text.ReportReceivedBody(l)}, nil
 }
 
-var reportReceived = Define(Definition[ReportReceivedParams]{
+var reportReceived = Define(Definition[ReportSubmissionParams]{
 	Name:              "report_received",
 	Audiences:         []model.Audience{model.AudienceBuyer},
 	Category:          model.CategoryAccount,
 	Presentation:      model.PresentationAccount,
 	Channels:          inboxPushEmail,
-	IdempotencySource: "moderation.StoreReportReceived 的 ReportID 與 SupplementID；moderation.ReportReceived 的 ReportID 與 SubmissionSeq",
-	IdempotencyKey:    reportReceivedKey,
-	OccurredAt:        func(p ReportReceivedParams) time.Time { return p.OccurredAt },
-	Expand: func(ctx context.Context, r Resolver, p ReportReceivedParams) (*Expansion, error) {
-		if err := reporterSource(p.ReportSource); err != nil {
-			return nil, err
-		}
-		if p.StoreID != 0 {
-			return nil, badParams("買家檢舉人的通知不能帶 store_id（%d）", p.StoreID)
-		}
-		return BuyerRecipient(ctx, r, p.BuyerID)
+	IdempotencySource: "moderation.ReportReceived 的 ReportID 與 SubmissionSeq",
+	IdempotencyKey:    reportSubmissionKey,
+	OccurredAt:        func(p ReportSubmissionParams) time.Time { return p.OccurredAt },
+	Expand: func(ctx context.Context, r Resolver, p ReportSubmissionParams) (*Expansion, error) {
+		return buyerReporter(ctx, r, p.BuyerID, p.StoreID)
 	},
 	Text:     receivedText,
-	DeepLink: func(p ReportReceivedParams) string { return reportPath(p.ReportSource, p.ReportID) },
-	Example:  ReportReceivedParams{ReportSource: ReportSourceSeller, ReportID: exampleReportID, BuyerID: 42, OccurredAt: exampleAt},
+	DeepLink: func(p ReportSubmissionParams) string { return reportPath(p.ReportID) },
+	Example:  ReportSubmissionParams{ReportID: exampleReportID, BuyerID: 42, OccurredAt: exampleAt},
 })
 
-var storeReportReceived = Define(Definition[ReportReceivedParams]{
+var storeReportReceived = Define(Definition[ReportSubmissionParams]{
 	Name:              "store_report_received",
 	Audiences:         []model.Audience{model.AudienceStore},
 	Category:          model.CategoryAccount,
 	Presentation:      model.PresentationAccount,
 	Channels:          inboxPushEmail,
 	IdempotencySource: "moderation.ReportReceived 的 ReportID 與 SubmissionSeq（店家檢舉人）",
-	IdempotencyKey:    reportReceivedKey,
-	OccurredAt:        func(p ReportReceivedParams) time.Time { return p.OccurredAt },
-	Expand: func(ctx context.Context, r Resolver, p ReportReceivedParams) (*Expansion, error) {
-		if err := reporterSource(p.ReportSource); err != nil {
-			return nil, err
-		}
-		if p.BuyerID != 0 {
-			return nil, badParams("店家檢舉人的通知不能帶 buyer_id（%d）", p.BuyerID)
-		}
-		return StoreRecipient(ctx, r, p.StoreID)
+	IdempotencyKey:    reportSubmissionKey,
+	OccurredAt:        func(p ReportSubmissionParams) time.Time { return p.OccurredAt },
+	Expand: func(ctx context.Context, r Resolver, p ReportSubmissionParams) (*Expansion, error) {
+		return storeReporter(ctx, r, p.BuyerID, p.StoreID)
 	},
 	Text:    receivedText,
-	Example: ReportReceivedParams{ReportSource: ReportSourceModeration, ReportID: exampleReportID, StoreID: 11, OccurredAt: exampleAt},
+	Example: ReportSubmissionParams{ReportID: exampleReportID, StoreID: 11, OccurredAt: exampleAt},
+})
+
+var reportInsufficient = Define(Definition[ReportSubmissionParams]{
+	Name:              "report_insufficient",
+	Audiences:         []model.Audience{model.AudienceBuyer},
+	Category:          model.CategoryAccount,
+	Presentation:      model.PresentationAccount,
+	Channels:          inboxPushEmail,
+	IdempotencySource: "moderation.ReportMarkedInsufficient 的 ReportID 與 SubmissionSeq",
+	IdempotencyKey:    reportSubmissionKey,
+	OccurredAt:        func(p ReportSubmissionParams) time.Time { return p.OccurredAt },
+	Expand: func(ctx context.Context, r Resolver, p ReportSubmissionParams) (*Expansion, error) {
+		return buyerReporter(ctx, r, p.BuyerID, p.StoreID)
+	},
+	Text: func(l uitext.Locale, _ ReportSubmissionParams) (Content, error) {
+		return Content{Title: text.ReportInsufficientTitle(l), Body: text.ReportInsufficientBody(l)}, nil
+	},
+	DeepLink: func(p ReportSubmissionParams) string { return reportPath(p.ReportID) },
+	Example:  ReportSubmissionParams{ReportID: exampleReportID, BuyerID: 42, OccurredAt: exampleAt},
+})
+
+var storeReportInsufficient = Define(Definition[ReportSubmissionParams]{
+	Name:              "store_report_insufficient",
+	Audiences:         []model.Audience{model.AudienceStore},
+	Category:          model.CategoryAccount,
+	Presentation:      model.PresentationAccount,
+	Channels:          inboxPushEmail,
+	IdempotencySource: "moderation.ReportMarkedInsufficient 的 ReportID 與 SubmissionSeq（店家檢舉人）",
+	IdempotencyKey:    reportSubmissionKey,
+	OccurredAt:        func(p ReportSubmissionParams) time.Time { return p.OccurredAt },
+	Expand: func(ctx context.Context, r Resolver, p ReportSubmissionParams) (*Expansion, error) {
+		return storeReporter(ctx, r, p.BuyerID, p.StoreID)
+	},
+	Text: func(l uitext.Locale, _ ReportSubmissionParams) (Content, error) {
+		return Content{Title: text.ReportInsufficientTitle(l), Body: text.ReportInsufficientStoreBody(l)}, nil
+	},
+	Example: ReportSubmissionParams{ReportID: exampleReportID, StoreID: 11, OccurredAt: exampleAt},
 })
 
 type ReportResolvedParams struct {
-	ReportSource string    `json:"report_source"`
-	ReportID     uuid.UUID `json:"report_id"`
-	BuyerID      int64     `json:"buyer_id,omitempty"`
-	StoreID      int64     `json:"store_id,omitempty"`
-	Outcome      string    `json:"outcome"`
-	OccurredAt   time.Time `json:"occurred_at"`
+	ReportID    uuid.UUID `json:"report_id"`
+	BuyerID     int64     `json:"buyer_id,omitempty"`
+	StoreID     int64     `json:"store_id,omitempty"`
+	Outcome     string    `json:"outcome"`
+	CaseOutcome string    `json:"case_outcome,omitempty"`
+	OccurredAt  time.Time `json:"occurred_at"`
+}
+
+func reportOutcomeByMark(outcome string) bool {
+	return outcome == ReportOutcomeDuplicate || outcome == ReportOutcomeAbusive
+}
+
+func checkReportOutcome(p ReportResolvedParams) error {
+	if _, err := reportOutcomeLabel(uitext.ZhTW, p.Outcome); err != nil {
+		return badParams("%v", err)
+	}
+	if !reportOutcomeByMark(p.Outcome) {
+		if p.CaseOutcome != "" {
+			return badParams("檢舉結果 %q 不帶案件結果", p.Outcome)
+		}
+		return nil
+	}
+	if p.CaseOutcome != ReportOutcomeActionTaken && p.CaseOutcome != ReportOutcomeNoViolation {
+		return badParams("檢舉結果 %q 要帶案件結果（%q）", p.Outcome, p.CaseOutcome)
+	}
+	return nil
 }
 
 func reportOutcomeLabel(l uitext.Locale, outcome string) (uitext.Message, error) {
@@ -793,10 +830,21 @@ func resolvedText(l uitext.Locale, p ReportResolvedParams) (Content, error) {
 	if err != nil {
 		return Content{}, err
 	}
+	if !reportOutcomeByMark(p.Outcome) {
+		return Content{
+			Title:     text.ReportResolvedTitle(l),
+			Body:      text.ReportResolvedBody(l, text.ReportResolvedBodyArgs{Outcome: outcome.String()}),
+			Fragments: []uitext.Message{outcome},
+		}, nil
+	}
+	caseOutcome, err := reportOutcomeLabel(l, p.CaseOutcome)
+	if err != nil {
+		return Content{}, err
+	}
 	return Content{
 		Title:     text.ReportResolvedTitle(l),
-		Body:      text.ReportResolvedBody(l, text.ReportResolvedBodyArgs{Outcome: outcome.String()}),
-		Fragments: []uitext.Message{outcome},
+		Body:      text.ReportResolvedBodyWithCase(l, text.ReportResolvedBodyWithCaseArgs{Outcome: outcome.String(), CaseOutcome: caseOutcome.String()}),
+		Fragments: []uitext.Message{outcome, caseOutcome},
 	}, nil
 }
 
@@ -808,17 +856,14 @@ var reportResolved = Define(Definition[ReportResolvedParams]{
 	Channels:     inboxPush,
 	Spawned:      true,
 	Expand: func(ctx context.Context, r Resolver, p ReportResolvedParams) (*Expansion, error) {
-		if err := reporterSource(p.ReportSource); err != nil {
+		if err := checkReportOutcome(p); err != nil {
 			return nil, err
-		}
-		if _, err := reportOutcomeLabel(uitext.ZhTW, p.Outcome); err != nil {
-			return nil, badParams("%v", err)
 		}
 		return BuyerRecipient(ctx, r, p.BuyerID)
 	},
 	Text:     resolvedText,
-	DeepLink: func(p ReportResolvedParams) string { return reportPath(p.ReportSource, p.ReportID) },
-	Example:  ReportResolvedParams{ReportSource: ReportSourceSeller, ReportID: exampleReportID, BuyerID: 42, Outcome: ReportOutcomeActionTaken, OccurredAt: exampleAt},
+	DeepLink: func(p ReportResolvedParams) string { return reportPath(p.ReportID) },
+	Example:  ReportResolvedParams{ReportID: exampleReportID, BuyerID: 42, Outcome: ReportOutcomeActionTaken, OccurredAt: exampleAt},
 })
 
 var storeReportResolved = Define(Definition[ReportResolvedParams]{
@@ -829,48 +874,13 @@ var storeReportResolved = Define(Definition[ReportResolvedParams]{
 	Channels:     inboxPush,
 	Spawned:      true,
 	Expand: func(ctx context.Context, r Resolver, p ReportResolvedParams) (*Expansion, error) {
-		if err := reporterSource(p.ReportSource); err != nil {
+		if err := checkReportOutcome(p); err != nil {
 			return nil, err
-		}
-		if _, err := reportOutcomeLabel(uitext.ZhTW, p.Outcome); err != nil {
-			return nil, badParams("%v", err)
 		}
 		return StoreRecipient(ctx, r, p.StoreID)
 	},
 	Text:    resolvedText,
-	Example: ReportResolvedParams{ReportSource: ReportSourceModeration, ReportID: exampleReportID, StoreID: 11, Outcome: ReportOutcomeNoViolation, OccurredAt: exampleAt},
-})
-
-type SellerReportResolvedParams struct {
-	ReportID   uuid.UUID `json:"report_id"`
-	BuyerID    int64     `json:"buyer_id"`
-	Outcome    string    `json:"outcome"`
-	OccurredAt time.Time `json:"occurred_at"`
-}
-
-var sellerReportResolved = Define(Definition[SellerReportResolvedParams]{
-	Name:              "seller_report_resolved",
-	IdempotencySource: "moderation.ReportResolved.ReportID",
-	IdempotencyKey:    func(p SellerReportResolvedParams) string { return p.ReportID.String() },
-	OccurredAt:        func(p SellerReportResolvedParams) time.Time { return p.OccurredAt },
-	Broadcast: &Broadcast[SellerReportResolvedParams]{
-		Child: "report_resolved",
-		Targets: func(_ context.Context, _ Resolver, p SellerReportResolvedParams, req PageRequest) (TargetPage, error) {
-			if p.BuyerID <= 0 {
-				return TargetPage{}, badParams("檢舉人買家號碼 %d 不合法", p.BuyerID)
-			}
-			if req.After >= p.BuyerID {
-				return TargetPage{Next: req.After, Done: true}, nil
-			}
-			return TargetPage{
-				Targets: []Target{{ID: p.BuyerID, Params: ReportResolvedParams{
-					ReportSource: ReportSourceSeller, ReportID: p.ReportID, BuyerID: p.BuyerID, Outcome: p.Outcome, OccurredAt: p.OccurredAt,
-				}}},
-				Next: p.BuyerID, Done: true,
-			}, nil
-		},
-	},
-	Example: SellerReportResolvedParams{ReportID: exampleReportID, BuyerID: 42, Outcome: ReportOutcomeActionTaken, OccurredAt: exampleAt},
+	Example: ReportResolvedParams{ReportID: exampleReportID, StoreID: 11, Outcome: ReportOutcomeNoViolation, OccurredAt: exampleAt},
 })
 
 type ModerationCaseClosedParams struct {
@@ -906,7 +916,16 @@ func caseReporterTargets(ctx context.Context, r Resolver, p ModerationCaseClosed
 			return TargetPage{}, fmt.Errorf("案件 %s 的檢舉人號碼 %d 沒有大於游標 %d", p.CaseID, ref.ID, page.Next)
 		}
 		page.Next = ref.ID
-		child := ReportResolvedParams{ReportSource: ReportSourceModeration, ReportID: ref.ReportID, Outcome: outcome, OccurredAt: p.OccurredAt}
+		child := ReportResolvedParams{ReportID: ref.ReportID, Outcome: outcome, OccurredAt: p.OccurredAt}
+		switch ref.Mark {
+		case "":
+		case ReportOutcomeInsufficient:
+			child.Outcome = ref.Mark
+		case ReportOutcomeDuplicate, ReportOutcomeAbusive:
+			child.Outcome, child.CaseOutcome = ref.Mark, outcome
+		default:
+			return TargetPage{}, fmt.Errorf("案件 %s 的檢舉標記 %q 沒有文案", p.CaseID, ref.Mark)
+		}
 		if audience == model.AudienceBuyer {
 			child.BuyerID = ref.ID
 		} else {

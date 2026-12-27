@@ -34,10 +34,6 @@ type ReviewQueueItemKind int32
 
 const (
 	ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_UNSPECIFIED ReviewQueueItemKind = 0
-	// 待分案的通報（subject 是 report_id）。
-	ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_REPORT_TRIAGE ReviewQueueItemKind = 1
-	// 待決定的案件（subject 是 case_id）。
-	ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_CASE_DECISION ReviewQueueItemKind = 2
 	// 案件裡逾期未回覆的詢問，營運要跟進（subject 是 case_inquiry）。
 	ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_CASE_INQUIRY_OVERDUE ReviewQueueItemKind = 3
 	// 處理中的主管機關來函（subject 是 authority_order_id）。
@@ -72,8 +68,6 @@ const (
 var (
 	ReviewQueueItemKind_name = map[int32]string{
 		0:  "REVIEW_QUEUE_ITEM_KIND_UNSPECIFIED",
-		1:  "REVIEW_QUEUE_ITEM_KIND_REPORT_TRIAGE",
-		2:  "REVIEW_QUEUE_ITEM_KIND_CASE_DECISION",
 		3:  "REVIEW_QUEUE_ITEM_KIND_CASE_INQUIRY_OVERDUE",
 		4:  "REVIEW_QUEUE_ITEM_KIND_AUTHORITY_ORDER",
 		5:  "REVIEW_QUEUE_ITEM_KIND_AUTHORITY_TARGET_NOTICE",
@@ -94,8 +88,6 @@ var (
 	}
 	ReviewQueueItemKind_value = map[string]int32{
 		"REVIEW_QUEUE_ITEM_KIND_UNSPECIFIED":                      0,
-		"REVIEW_QUEUE_ITEM_KIND_REPORT_TRIAGE":                    1,
-		"REVIEW_QUEUE_ITEM_KIND_CASE_DECISION":                    2,
 		"REVIEW_QUEUE_ITEM_KIND_CASE_INQUIRY_OVERDUE":             3,
 		"REVIEW_QUEUE_ITEM_KIND_AUTHORITY_ORDER":                  4,
 		"REVIEW_QUEUE_ITEM_KIND_AUTHORITY_TARGET_NOTICE":          5,
@@ -263,12 +255,8 @@ func (x *ListReviewQueueResponse) GetNextPageToken() string {
 type ReviewQueueItem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Kind  ReviewQueueItemKind    `protobuf:"varint,1,opt,name=kind,proto3,enum=hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKind" json:"kind,omitempty"`
-	// 待辦的對象；設定的是哪一支由 kind 決定（見 ReviewQueueItemKind 各值的註解）。
-	//
 	// Types that are valid to be assigned to Subject:
 	//
-	//	*ReviewQueueItem_ReportId
-	//	*ReviewQueueItem_CaseId
 	//	*ReviewQueueItem_CaseInquiry
 	//	*ReviewQueueItem_AuthorityOrderId
 	//	*ReviewQueueItem_AuthorityTarget
@@ -336,24 +324,6 @@ func (x *ReviewQueueItem) GetSubject() isReviewQueueItem_Subject {
 		return x.Subject
 	}
 	return nil
-}
-
-func (x *ReviewQueueItem) GetReportId() string {
-	if x != nil {
-		if x, ok := x.Subject.(*ReviewQueueItem_ReportId); ok {
-			return x.ReportId
-		}
-	}
-	return ""
-}
-
-func (x *ReviewQueueItem) GetCaseId() string {
-	if x != nil {
-		if x, ok := x.Subject.(*ReviewQueueItem_CaseId); ok {
-			return x.CaseId
-		}
-	}
-	return ""
 }
 
 func (x *ReviewQueueItem) GetCaseInquiry() *CaseInquiryRef {
@@ -507,14 +477,6 @@ type isReviewQueueItem_Subject interface {
 	isReviewQueueItem_Subject()
 }
 
-type ReviewQueueItem_ReportId struct {
-	ReportId string `protobuf:"bytes,2,opt,name=report_id,json=reportId,proto3,oneof"`
-}
-
-type ReviewQueueItem_CaseId struct {
-	CaseId string `protobuf:"bytes,3,opt,name=case_id,json=caseId,proto3,oneof"`
-}
-
 type ReviewQueueItem_CaseInquiry struct {
 	CaseInquiry *CaseInquiryRef `protobuf:"bytes,4,opt,name=case_inquiry,json=caseInquiry,proto3,oneof"`
 }
@@ -548,7 +510,6 @@ type ReviewQueueItem_SharedBankAccount struct {
 }
 
 type ReviewQueueItem_ModerationCaseId struct {
-	// moderation 的案件 ID（與 case_id 不同：case_id 是 seller 的案件）。
 	ModerationCaseId string `protobuf:"bytes,15,opt,name=moderation_case_id,json=moderationCaseId,proto3,oneof"`
 }
 
@@ -571,10 +532,6 @@ type ReviewQueueItem_PaymentDispute struct {
 type ReviewQueueItem_PaymentEarningsMismatch struct {
 	PaymentEarningsMismatch *PaymentEarningsMismatchRef `protobuf:"bytes,20,opt,name=payment_earnings_mismatch,json=paymentEarningsMismatch,proto3,oneof"`
 }
-
-func (*ReviewQueueItem_ReportId) isReviewQueueItem_Subject() {}
-
-func (*ReviewQueueItem_CaseId) isReviewQueueItem_Subject() {}
 
 func (*ReviewQueueItem_CaseInquiry) isReviewQueueItem_Subject() {}
 
@@ -1152,11 +1109,9 @@ const file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_rawDesc = "" +
 	"\x05kinds\x18\x03 \x03(\x0e25.hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKindR\x05kinds\"\x8a\x01\n" +
 	"\x17ListReviewQueueResponse\x12G\n" +
 	"\x05items\x18\x01 \x03(\v21.hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemR\x05items\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xc3\v\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xa9\v\n" +
 	"\x0fReviewQueueItem\x12N\n" +
-	"\x04kind\x18\x01 \x01(\x0e25.hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKindB\x03\xe0A\x02R\x04kind\x12\x1d\n" +
-	"\treport_id\x18\x02 \x01(\tH\x00R\breportId\x12\x19\n" +
-	"\acase_id\x18\x03 \x01(\tH\x00R\x06caseId\x12U\n" +
+	"\x04kind\x18\x01 \x01(\x0e25.hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKindB\x03\xe0A\x02R\x04kind\x12U\n" +
 	"\fcase_inquiry\x18\x04 \x01(\v20.hawkr.admin.reviewqueue.v1alpha1.CaseInquiryRefH\x00R\vcaseInquiry\x12.\n" +
 	"\x12authority_order_id\x18\x05 \x01(\tH\x00R\x10authorityOrderId\x12a\n" +
 	"\x10authority_target\x18\x06 \x01(\v24.hawkr.admin.reviewqueue.v1alpha1.AuthorityTargetRefH\x00R\x0fauthorityTarget\x12^\n" +
@@ -1177,7 +1132,7 @@ const file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_rawDesc = "" +
 	"\n" +
 	"store_name\x18\r \x01(\tR\tstoreName\x12@\n" +
 	"\bdeadline\x18\x0e \x01(\v2\x1f.hawkr.common.v1alpha1.DeadlineB\x03\xe0A\x02R\bdeadlineB\t\n" +
-	"\asubject\"H\n" +
+	"\asubjectJ\x04\b\x02\x10\x03J\x04\b\x03\x10\x04R\treport_idR\acase_id\"H\n" +
 	"\x0eCaseInquiryRef\x12\x17\n" +
 	"\acase_id\x18\x01 \x01(\tR\x06caseId\x12\x1d\n" +
 	"\n" +
@@ -1215,11 +1170,9 @@ const file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_rawDesc = "" +
 	"\x1aPaymentEarningsMismatchRef\x12\x19\n" +
 	"\border_no\x18\x01 \x01(\tR\aorderNo\x12;\n" +
 	"\x0frecorded_amount\x18\x02 \x01(\v2\x12.google.type.MoneyR\x0erecordedAmount\x12;\n" +
-	"\x0fexpected_amount\x18\x03 \x01(\v2\x12.google.type.MoneyR\x0eexpectedAmount*\xea\a\n" +
+	"\x0fexpected_amount\x18\x03 \x01(\v2\x12.google.type.MoneyR\x0eexpectedAmount*\xee\a\n" +
 	"\x13ReviewQueueItemKind\x12&\n" +
-	"\"REVIEW_QUEUE_ITEM_KIND_UNSPECIFIED\x10\x00\x12(\n" +
-	"$REVIEW_QUEUE_ITEM_KIND_REPORT_TRIAGE\x10\x01\x12(\n" +
-	"$REVIEW_QUEUE_ITEM_KIND_CASE_DECISION\x10\x02\x12/\n" +
+	"\"REVIEW_QUEUE_ITEM_KIND_UNSPECIFIED\x10\x00\x12/\n" +
 	"+REVIEW_QUEUE_ITEM_KIND_CASE_INQUIRY_OVERDUE\x10\x03\x12*\n" +
 	"&REVIEW_QUEUE_ITEM_KIND_AUTHORITY_ORDER\x10\x04\x122\n" +
 	".REVIEW_QUEUE_ITEM_KIND_AUTHORITY_TARGET_NOTICE\x10\x05\x12)\n" +
@@ -1237,7 +1190,7 @@ const file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_rawDesc = "" +
 	"/REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_DUPLICATE\x10\x10\x12;\n" +
 	"7REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_NEEDS_ASSIGNMENT\x10\x11\x12;\n" +
 	"7REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_DEBIT_UNREADABLE\x10\x12\x124\n" +
-	"0REVIEW_QUEUE_ITEM_KIND_PAYMENT_EARNINGS_MISMATCH\x10\x132\xa7\x01\n" +
+	"0REVIEW_QUEUE_ITEM_KIND_PAYMENT_EARNINGS_MISMATCH\x10\x13\"\x04\b\x01\x10\x01\"\x04\b\x02\x10\x02*$REVIEW_QUEUE_ITEM_KIND_REPORT_TRIAGE*$REVIEW_QUEUE_ITEM_KIND_CASE_DECISION2\xa7\x01\n" +
 	"\x17ReviewQueueAdminService\x12\x8b\x01\n" +
 	"\x0fListReviewQueue\x128.hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueRequest\x1a9.hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueResponse\"\x03\x90\x02\x01B\xca\x02\n" +
 	"$com.hawkr.admin.reviewqueue.v1alpha1B\x10ReviewQueueProtoP\x01Zmgithub.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/reviewqueue/v1alpha1;reviewqueuev1alpha1\xa2\x02\x03HAR\xaa\x02 Hawkr.Admin.Reviewqueue.V1alpha1\xca\x02 Hawkr\\Admin\\Reviewqueue\\V1alpha1\xe2\x02,Hawkr\\Admin\\Reviewqueue\\V1alpha1\\GPBMetadata\xea\x02#Hawkr::Admin::Reviewqueue::V1alpha1b\x06proto3"
@@ -1306,8 +1259,6 @@ func file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_init() {
 		return
 	}
 	file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_msgTypes[2].OneofWrappers = []any{
-		(*ReviewQueueItem_ReportId)(nil),
-		(*ReviewQueueItem_CaseId)(nil),
 		(*ReviewQueueItem_CaseInquiry)(nil),
 		(*ReviewQueueItem_AuthorityOrderId)(nil),
 		(*ReviewQueueItem_AuthorityTarget)(nil),

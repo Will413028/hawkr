@@ -92,15 +92,13 @@ func (s *Service) OnBuyerDeletionRequested(ctx context.Context, e buyer.BuyerDel
 	return s.Accept(ctx, "buyer_deletion_requested", registry.BuyerDeletionRequestedParams{BuyerID: e.BuyerID, EventID: e.EventID, OccurredAt: e.OccurredAt})
 }
 
-func (s *Service) OnSellerReportReceived(ctx context.Context, e moderation.StoreReportReceived) error {
-	return s.Accept(ctx, "report_received", registry.ReportReceivedParams{
-		ReportSource: registry.ReportSourceSeller, ReportID: e.ReportID, SupplementID: e.SupplementID, BuyerID: e.ReporterBuyerID, OccurredAt: e.OccurredAt,
-	})
-}
-
-func (s *Service) OnSellerReportResolved(ctx context.Context, e moderation.ReportResolved) error {
-	return s.Accept(ctx, "seller_report_resolved", registry.SellerReportResolvedParams{
-		ReportID: e.ReportID, BuyerID: e.ReporterBuyerID, Outcome: string(e.Outcome), OccurredAt: e.OccurredAt,
+func (s *Service) OnReportMarkedInsufficient(ctx context.Context, e moderation.ReportMarkedInsufficient) error {
+	name, err := reporterNotice(e.ReportID, e.ReporterBuyerID, e.ReporterStoreID, "report_insufficient", "store_report_insufficient")
+	if err != nil {
+		return err
+	}
+	return s.Accept(ctx, name, registry.ReportSubmissionParams{
+		ReportID: e.ReportID, SubmissionSeq: e.SubmissionSeq, BuyerID: e.ReporterBuyerID, StoreID: e.ReporterStoreID, OccurredAt: e.OccurredAt,
 	})
 }
 

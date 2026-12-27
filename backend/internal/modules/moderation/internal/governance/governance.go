@@ -278,9 +278,6 @@ func adminReports(ctx context.Context, q *store.Queries, rows []reportRow, detai
 			return nil, err
 		}
 	}
-	if err := loadTriageDeadlines(ctx, q, now, reportIDs, reports); err != nil {
-		return nil, err
-	}
 	out := make([]sanction.AdminReport, len(rows))
 	for i, row := range rows {
 		r := reports[i]
@@ -293,44 +290,6 @@ func adminReports(ctx context.Context, q *store.Queries, rows []reportRow, detai
 		out[i] = sanction.AdminReport{Report: r, Availability: facts.Availability()}
 	}
 	return out, nil
-}
-
-func loadTriageDeadlines(ctx context.Context, q *store.Queries, now time.Time, ids []uuid.UUID, reports []sanction.Report) error {
-	if len(ids) == 0 {
-		return nil
-	}
-	rows, err := q.ReviewReportTriageByIDs(ctx, store.ReviewReportTriageByIDsParams{At: now, Ids: ids})
-	if err != nil {
-		return err
-	}
-	byID := make(map[uuid.UUID]*seller.Deadline, len(rows))
-	for _, r := range rows {
-		byID[r.ReportID] = &seller.Deadline{Start: r.StartAt, Due: r.DueAt}
-	}
-	for i := range reports {
-		reports[i].TriageDeadline = byID[reports[i].ID]
-	}
-	return nil
-}
-
-func loadCaseDeadlines(ctx context.Context, q *store.Queries, now time.Time, facts map[uuid.UUID]sanction.CaseFacts) error {
-	if len(facts) == 0 {
-		return nil
-	}
-	ids := make([]uuid.UUID, 0, len(facts))
-	for id := range facts {
-		ids = append(ids, id)
-	}
-	decide, err := q.ReviewCaseDecisionByIDs(ctx, store.ReviewCaseDecisionByIDsParams{At: now, Ids: ids})
-	if err != nil {
-		return err
-	}
-	for _, r := range decide {
-		f := facts[r.CaseID]
-		f.Case.DecideDeadline = &seller.Deadline{Start: r.StartAt, Due: r.DueAt}
-		facts[r.CaseID] = f
-	}
-	return nil
 }
 
 func loadReportDetail(ctx context.Context, q *store.Queries, ids []uuid.UUID, reports []sanction.Report) error {
@@ -466,10 +425,6 @@ func readCase(ctx context.Context, q *store.Queries, caseID uuid.UUID, now time.
 	if !ok {
 		return sanction.AdminCase{}, errCaseNotFound()
 	}
-	if err := loadCaseDeadlines(ctx, q, now, facts); err != nil {
-		return sanction.AdminCase{}, err
-	}
-	f = facts[caseID]
 	moves, err := q.CaseMoves(ctx, caseID)
 	if err != nil {
 		return sanction.AdminCase{}, err

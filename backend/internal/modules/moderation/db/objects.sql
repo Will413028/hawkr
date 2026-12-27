@@ -36,33 +36,6 @@ BEGIN ATOMIC
     WHERE m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.starts_at <= at AND (m.ends_at IS NULL OR m.ends_at > at);
 END;
 
-CREATE FUNCTION moderation.review_report_triage(at TIMESTAMPTZ) RETURNS SETOF moderation.pub_review_item
-LANGUAGE sql STABLE
-BEGIN ATOMIC
-    SELECT 'REPORT_TRIAGE'::text, r.id::text, r.id, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint, NULL::uuid, NULL::uuid, NULL::uuid, r.store_id, r.created_at, r.created_at + CASE WHEN r.category = 'FOOD_SAFETY' THEN INTERVAL '4 hours' ELSE INTERVAL '72 hours' END
-    FROM moderation.store_reports r
-    WHERE r.case_id IS NULL AND r.outcome IS NULL;
-END;
-
-CREATE FUNCTION moderation.review_case_decision(at TIMESTAMPTZ) RETURNS SETOF moderation.pub_review_item
-LANGUAGE sql STABLE
-BEGIN ATOMIC
-    SELECT 'CASE_DECISION'::text, c.id::text, NULL::uuid, c.id, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint, NULL::uuid, NULL::uuid, NULL::uuid, c.store_id, k.start_at, k.start_at + CASE c.severity
-               WHEN 'CRITICAL' THEN INTERVAL '24 hours'
-               WHEN 'HIGH' THEN INTERVAL '72 hours'
-               WHEN 'MEDIUM' THEN INTERVAL '168 hours'
-               WHEN 'LOW' THEN INTERVAL '336 hours'
-           END
-    FROM moderation.store_cases c
-    CROSS JOIN LATERAL (
-        SELECT greatest(c.opened_at, max(i.reply_received_at), max(i.withdrawn_at) FILTER (WHERE i.withdraw_cause = 'ADMIN')) AS start_at
-        FROM moderation.case_inquiries i
-        WHERE i.case_id = c.id
-    ) k
-    WHERE c.closed_at IS NULL
-      AND NOT EXISTS (SELECT 1 FROM moderation.case_inquiries o WHERE o.case_id = c.id AND o.reply_received_at IS NULL AND o.withdrawn_at IS NULL);
-END;
-
 CREATE FUNCTION moderation.review_case_inquiry_overdue(at TIMESTAMPTZ) RETURNS SETOF moderation.pub_review_item
 LANGUAGE sql STABLE
 BEGIN ATOMIC
@@ -147,10 +120,6 @@ CREATE FUNCTION moderation.pub_review_items(at TIMESTAMPTZ) RETURNS SETOF modera
 LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT * FROM moderation.review_moderation_case(at)
-    UNION ALL
-    SELECT * FROM moderation.review_report_triage(at)
-    UNION ALL
-    SELECT * FROM moderation.review_case_decision(at)
     UNION ALL
     SELECT * FROM moderation.review_case_inquiry_overdue(at)
     UNION ALL

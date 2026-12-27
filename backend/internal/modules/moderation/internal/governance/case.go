@@ -12,7 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -93,20 +92,10 @@ func (s *Service) Decide(ctx context.Context, in sanction.DecideCaseInput) (sanc
 			}
 			return err
 		}
-		outcome := in.Decision.DefaultOutcome()
-		resolved, err := q.ResolveCaseReports(ctx, store.ResolveCaseReportsParams{
-			Outcome: string(outcome), Now: now, AdminID: in.AdminID, Note: note, CaseID: &locked.ID,
-		})
-		if err != nil {
+		if _, err := q.ResolveCaseReports(ctx, store.ResolveCaseReportsParams{
+			Outcome: string(in.Decision.DefaultOutcome()), Now: now, AdminID: in.AdminID, Note: note, CaseID: &locked.ID,
+		}); err != nil {
 			return err
-		}
-		caseID := locked.ID
-		for _, r := range resolved {
-			if err := events.Publish(ctx, s.d.Events, sanction.ReportResolved{
-				EventID: uuid.NewV7(), OccurredAt: now, ReportID: r.ID, StoreID: r.StoreID, ReporterBuyerID: r.ReporterBuyerID, Outcome: outcome, CaseID: &caseID,
-			}); err != nil {
-				return err
-			}
 		}
 		result, err = readCase(ctx, q, locked.ID, s.now())
 		return err
@@ -178,9 +167,6 @@ func (s *Service) AdminCases(ctx context.Context, in sanction.CaseListInput) (sa
 			return err
 		}
 		now := s.now()
-		if err := loadCaseDeadlines(ctx, q, now, facts); err != nil {
-			return err
-		}
 		page.Items = adminCases(rows, facts, now)
 		if more {
 			last := page.Items[size-1]

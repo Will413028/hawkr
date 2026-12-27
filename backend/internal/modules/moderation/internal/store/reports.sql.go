@@ -990,43 +990,6 @@ func (q *Queries) ResolveReport(ctx context.Context, arg ResolveReportParams) (M
 	return i, err
 }
 
-const reviewReportTriageByIDs = `-- name: ReviewReportTriageByIDs :many
-SELECT r.report_id::uuid AS report_id, r.start_at::timestamptz AS start_at, r.due_at::timestamptz AS due_at
-FROM moderation.review_report_triage($1::timestamptz) r
-WHERE r.report_id = ANY($2::uuid[])
-`
-
-type ReviewReportTriageByIDsParams struct {
-	At  time.Time
-	Ids []uuid.UUID
-}
-
-type ReviewReportTriageByIDsRow struct {
-	ReportID uuid.UUID
-	StartAt  time.Time
-	DueAt    time.Time
-}
-
-func (q *Queries) ReviewReportTriageByIDs(ctx context.Context, arg ReviewReportTriageByIDsParams) ([]ReviewReportTriageByIDsRow, error) {
-	rows, err := q.db.Query(ctx, reviewReportTriageByIDs, arg.At, arg.Ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ReviewReportTriageByIDsRow{}
-	for rows.Next() {
-		var i ReviewReportTriageByIDsRow
-		if err := rows.Scan(&i.ReportID, &i.StartAt, &i.DueAt); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const supplementCount = `-- name: SupplementCount :one
 SELECT count(*)::int
 FROM moderation.report_supplements

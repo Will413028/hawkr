@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -17,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/view"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
@@ -73,13 +75,13 @@ func (s *Service) MarkReport(ctx context.Context, in model.MarkReportInput) (mod
 			return fmt.Errorf("moderation：鎖檢舉 %s：%w", in.ReportID, err)
 		}
 		var mark model.ReportMark
-		if current != nil {
-			mark = model.ReportMark(*current)
+		if current.Mark != nil {
+			mark = model.ReportMark(*current.Mark)
 		}
 		if mark != target {
-			p := store.SetReportMarkParams{ID: in.ReportID}
+			p, now := store.SetReportMarkParams{ID: in.ReportID}, s.d.Now().UTC()
 			if target != "" {
-				value, now := string(target), s.d.Now().UTC()
+				value := string(target)
 				p.Mark, p.MarkedAt, p.AdminID = &value, &now, &in.Actor.AdminID
 			}
 			if err := q.SetReportMark(ctx, p); err != nil {
@@ -94,11 +96,27 @@ func (s *Service) MarkReport(ctx context.Context, in model.MarkReportInput) (mod
 			}); err != nil {
 				return err
 			}
+			if target == model.MarkInsufficient {
+				if err := s.publishInsufficient(ctx, in.ReportID, current, now); err != nil {
+					return err
+				}
+			}
 		}
 		out, err = s.detail(ctx, q, caseID)
 		return err
 	})
 	return out, err
+}
+
+func (s *Service) publishInsufficient(ctx context.Context, reportID uuid.UUID, report store.LockReportMarkRow, now time.Time) error {
+	e := model.ReportMarkedInsufficient{EventID: s.d.NewID(), OccurredAt: now, ReportID: reportID, SubmissionSeq: int32(report.LatestSeq)}
+	if report.ReporterBuyerID != nil {
+		e.ReporterBuyerID = *report.ReporterBuyerID
+	}
+	if report.ReporterStoreID != nil {
+		e.ReporterStoreID = *report.ReporterStoreID
+	}
+	return events.Publish(ctx, s.d.Events, e)
 }
 
 func (s *Service) detail(ctx context.Context, q *store.Queries, caseID uuid.UUID) (model.CaseDetail, error) {

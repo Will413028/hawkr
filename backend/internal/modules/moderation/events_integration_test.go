@@ -86,6 +86,19 @@ func TestSubmitEventFailureRollsBackTheReport(t *testing.T) {
 	}
 }
 
+func TestMarkEventFailureRollsBackTheMark(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	c := f.markedCase(t)
+	events.Subscribe(f.bus, func(context.Context, ReportMarkedInsufficient) error { return errors.New("reject") })
+	if _, err := f.markReport(t, c.Case, c.report, MarkInsufficient); err == nil {
+		t.Fatal("event failure lost")
+	}
+	if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE mark IS NOT NULL"); n != 0 || f.caseNow(t, c.ID).Version != c.Version {
+		t.Fatalf("標記要整筆回滾：marks=%d", n)
+	}
+}
+
 func TestDecidePublishesCaseClosedWithOutcomeAndCategoryOnly(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

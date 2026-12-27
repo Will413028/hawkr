@@ -392,7 +392,7 @@ func TestReportReceivedConfirmationEmailsReadTheAddressAtDelivery(t *testing.T) 
 	f.contacts.set(storeAccount, storeAddress, identity.ContactEmailVerified)
 	f.contacts.set(buyerAccount, buyerAddr, identity.ContactEmailVerified)
 
-	emit(t, f, moderation.StoreReportReceived{ReportID: uuid.NewV7(), StoreID: storeID, ReporterBuyerID: buyerID, Category: policy.Spam, OccurredAt: governanceAt})
+	emit(t, f, moderation.ReportReceived{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: uuid.NewV7(), CaseID: uuid.NewV7(), ReporterBuyerID: buyerID, Category: policy.Spam})
 	emit(t, f, moderation.ReportReceived{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: uuid.NewV7(), CaseID: uuid.NewV7(), ReporterStoreID: storeID, Category: policy.Spam})
 
 	for _, account := range []int64{storeAccount, buyerAccount} {
@@ -465,34 +465,46 @@ func TestAuthorNoticesGoToBuyerAuthorsOnly(t *testing.T) {
 
 func TestReporterNoticesCoverBuyersAndStores(t *testing.T) {
 	f := setupGovernance(t, nil)
-	ctx := context.Background()
 	buyerAccount, buyerID := f.newBuyer(t)
 	storeAccount, storeID := f.storeOwner(t)
+
 	report := uuid.NewV7()
-
-	emit(t, f, moderation.StoreReportReceived{ReportID: report, StoreID: storeID, ReporterBuyerID: buyerID, Category: policy.Spam, OccurredAt: governanceAt})
-	supplement := uuid.NewV7()
-	emit(t, f, moderation.StoreReportReceived{ReportID: report, SupplementID: &supplement, StoreID: storeID, ReporterBuyerID: buyerID, Category: policy.Spam, OccurredAt: governanceAt})
-	emit(t, f, moderation.ReportResolved{ReportID: report, StoreID: storeID, ReporterBuyerID: buyerID, Outcome: moderation.StoreOutcomeNoViolation, OccurredAt: governanceAt})
-	if got := f.inboxTypes(t, buyerAccount); !slices.Equal(got, []string{"report_received", "report_received", "report_resolved"}) {
-		t.Fatalf("買家檢舉人（seller 來源）%v", got)
+	for seq := range int32(2) {
+		emit(t, f, moderation.ReportReceived{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: report, SubmissionSeq: seq, CaseID: uuid.NewV7(), ReporterBuyerID: buyerID, Category: policy.Spam})
 	}
-
-	modReport := uuid.NewV7()
-	emit(t, f, moderation.ReportReceived{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: modReport, CaseID: uuid.NewV7(), ReporterStoreID: storeID, Category: policy.Spam})
-	emit(t, f, moderation.ReportReceived{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: uuid.NewV7(), CaseID: uuid.NewV7(), ReporterBuyerID: buyerID, Category: policy.Spam})
+	if got := f.inboxTypes(t, buyerAccount); !slices.Equal(got, []string{"report_received", "report_received"}) {
+		t.Fatalf("買家檢舉人的送出與補充各通知一次：%v", got)
+	}
+	emit(t, f, moderation.ReportReceived{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: uuid.NewV7(), CaseID: uuid.NewV7(), ReporterStoreID: storeID, Category: policy.Spam})
 	if got := f.inboxTypes(t, storeAccount); !slices.Equal(got, []string{"store_report_received"}) {
-		t.Fatalf("店家檢舉人（moderation 來源）%v", got)
+		t.Fatalf("店家檢舉人 %v", got)
 	}
 	if n := f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND audience = 'STORE' AND store_id = $2`, storeAccount, storeID); n != 1 {
 		t.Fatalf("店家檢舉人的列要帶店：%d", n)
 	}
-	if got := f.inboxTypes(t, buyerAccount); len(got) != 4 {
-		t.Fatalf("買家檢舉人累計 %v", got)
+}
+
+func TestInsufficientReportersAreToldAtOnceAndAgainAfterASupplement(t *testing.T) {
+	f := setupGovernance(t, nil)
+	buyerAccount, buyerID := f.newBuyer(t)
+	storeAccount, storeID := f.storeOwner(t)
+	report, storeReport := uuid.NewV7(), uuid.NewV7()
+	marked := func(id uuid.UUID, seq int32, buyer, store int64) moderation.ReportMarkedInsufficient {
+		return moderation.ReportMarkedInsufficient{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: id, SubmissionSeq: seq, ReporterBuyerID: buyer, ReporterStoreID: store}
 	}
-	var params string
-	if err := f.db.Pool().QueryRow(ctx, `SELECT params::text FROM notification.inbox_items WHERE account_id = $1 AND type = 'report_resolved'`, buyerAccount).Scan(&params); err != nil || !strings.Contains(params, `"outcome": "NO_VIOLATION"`) {
-		t.Fatalf("結果類別 %s（%v）", params, err)
+
+	emit(t, f, marked(report, 0, buyerID, 0))
+	emit(t, f, marked(report, 0, buyerID, 0))
+	if got := f.inboxTypes(t, buyerAccount); !slices.Equal(got, []string{"report_insufficient"}) {
+		t.Fatalf("同一次送出只通知一次：%v", got)
+	}
+	emit(t, f, marked(report, 1, buyerID, 0))
+	if got := f.inboxTypes(t, buyerAccount); !slices.Equal(got, []string{"report_insufficient", "report_insufficient"}) {
+		t.Fatalf("補充後再次標記要再通知：%v", got)
+	}
+	emit(t, f, marked(storeReport, 0, 0, storeID))
+	if got := f.inboxTypes(t, storeAccount); !slices.Equal(got, []string{"store_report_insufficient"}) {
+		t.Fatalf("店家檢舉人 %v", got)
 	}
 }
 
@@ -513,9 +525,10 @@ func TestCaseClosedFansOutToBuyerAndStoreReportersAcrossPages(t *testing.T) {
 	order := []struct {
 		isStore bool
 		idx     int
-	}{{false, 0}, {true, 0}, {false, 1}, {true, 1}, {false, 2}}
+		mark    moderation.ReportMark
+	}{{false, 0, ""}, {true, 0, moderation.MarkAbusive}, {false, 1, moderation.MarkDuplicate}, {true, 1, ""}, {false, 2, moderation.MarkInsufficient}}
 	for _, o := range order {
-		r := moderation.Reporter{ReportID: uuid.NewV7()}
+		r := moderation.Reporter{ReportID: uuid.NewV7(), Mark: o.mark}
 		if o.isStore {
 			r.StoreID = stores[o.idx].id
 		} else {
@@ -547,6 +560,18 @@ func TestCaseClosedFansOutToBuyerAndStoreReportersAcrossPages(t *testing.T) {
 	total := f.count(t, `SELECT count(*) FROM notification.inbox_items`)
 	if total != 5 {
 		t.Fatalf("共 %d 列，預期 5", total)
+	}
+	for account, want := range map[int64][2]string{
+		buyers[0].account: {"ACTION_TAKEN", ""}, buyers[1].account: {"DUPLICATE", "ACTION_TAKEN"}, buyers[2].account: {"INSUFFICIENT", ""},
+		stores[0].account: {"ABUSIVE", "ACTION_TAKEN"}, stores[1].account: {"ACTION_TAKEN", ""},
+	} {
+		var outcome, caseOutcome string
+		if err := f.db.Pool().QueryRow(context.Background(), `SELECT params->>'outcome', coalesce(params->>'case_outcome', '') FROM notification.inbox_items WHERE account_id = $1`, account).Scan(&outcome, &caseOutcome); err != nil {
+			t.Fatal(err)
+		}
+		if got := [2]string{outcome, caseOutcome}; got != want {
+			t.Errorf("帳號 %d 的結果 %v，預期 %v", account, got, want)
+		}
 	}
 	fromStart := 0
 	for _, a := range reporters.afters {
