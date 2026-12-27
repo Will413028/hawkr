@@ -14,6 +14,7 @@ var CatalogNonBuyerProductQueries = map[string]string{
 	"IncrementProductFavorites":     "收藏數加一",
 	"DecrementProductFavorites":     "收藏數減一",
 	"GetProductStoreIDs":            "商品所屬店家（內部歸屬查詢，不看可見性）",
+	"DeleteStorePendingReviews":     "店家退場時清該店的重刊比對待審（寫入端，不看可見性）",
 	"ListRetiredStoresWithProducts": "每日補掃：已退場且仍有商品的店家",
 	"CountAdminProducts":            "後台計數",
 	"AdminProductStatusCounts":      "後台各狀態商品數（GetProductStats）",
@@ -81,12 +82,13 @@ var CatalogBuyerFacingQueries = map[string]CatalogBuyerQuery{
 }
 
 var CatalogModerationQueries = map[string]bool{
-	"InsertContentTakedowns":   true,
-	"DeleteContentTakedowns":   true,
-	"HasContentTakedown":       true,
-	"InsertPendingMatchReview": true,
-	"DeletePendingMatchReview": true,
-	"HasPendingMatchReview":    true,
+	"InsertContentTakedowns":    true,
+	"DeleteContentTakedowns":    true,
+	"HasContentTakedown":        true,
+	"InsertPendingMatchReview":  true,
+	"DeletePendingMatchReview":  true,
+	"DeleteStorePendingReviews": true,
+	"HasPendingMatchReview":     true,
 }
 
 func CatalogVisibilityPredicate(variant CatalogVariant, alias string) string {

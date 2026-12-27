@@ -75,11 +75,6 @@ WHERE status = 'OPEN'
   AND (sqlc.narg(skip_id)::uuid IS NULL OR id <> sqlc.narg(skip_id)::uuid)
 RETURNING *;
 
--- name: OpenMatchReviewsByStores :many
-SELECT *
-FROM moderation.match_reviews
-WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND status = 'OPEN';
-
 -- name: VoidOpenMatchReviewsByStores :many
 UPDATE moderation.match_reviews
 SET status = 'VOIDED',

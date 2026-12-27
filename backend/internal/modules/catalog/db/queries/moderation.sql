@@ -23,5 +23,10 @@ VALUES (sqlc.arg(product_id), sqlc.arg(review_id));
 -- name: DeletePendingMatchReview :exec
 DELETE FROM catalog.pending_match_reviews WHERE review_id = sqlc.arg(review_id);
 
+-- name: DeleteStorePendingReviews :exec
+DELETE FROM catalog.pending_match_reviews WHERE product_id IN (
+    SELECT r.product_id FROM catalog.pending_match_reviews r JOIN catalog.products p ON p.id = r.product_id
+    WHERE p.store_id = sqlc.arg(store_id) ORDER BY r.product_id FOR UPDATE OF r);
+
 -- name: HasPendingMatchReview :one
 SELECT EXISTS (SELECT 1 FROM catalog.pending_match_reviews WHERE product_id = sqlc.arg(product_id));

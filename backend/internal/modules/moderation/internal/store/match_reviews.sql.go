@@ -434,52 +434,6 @@ func (q *Queries) MatchReviewsByIDs(ctx context.Context, ids []uuid.UUID) ([]Mod
 	return items, nil
 }
 
-const openMatchReviewsByStores = `-- name: OpenMatchReviewsByStores :many
-SELECT id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id, measure_id, status, version, opened_at, due_at, created_at, updated_at, closed_at, closed_by_admin_id, closed_by_system_cause
-FROM moderation.match_reviews
-WHERE store_id = ANY($1::bigint[]) AND status = 'OPEN'
-`
-
-func (q *Queries) OpenMatchReviewsByStores(ctx context.Context, storeIds []int64) ([]ModerationMatchReview, error) {
-	rows, err := q.db.Query(ctx, openMatchReviewsByStores, storeIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ModerationMatchReview{}
-	for rows.Next() {
-		var i ModerationMatchReview
-		if err := rows.Scan(
-			&i.ID,
-			&i.MatchEventID,
-			&i.StoreID,
-			&i.AccountID,
-			&i.SourceMeasureID,
-			&i.ContentKind,
-			&i.ContentID,
-			&i.EvidenceOwnerKind,
-			&i.EvidenceSnapshotID,
-			&i.MeasureID,
-			&i.Status,
-			&i.Version,
-			&i.OpenedAt,
-			&i.DueAt,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.ClosedAt,
-			&i.ClosedByAdminID,
-			&i.ClosedBySystemCause,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const openMatchReviewsOfMeasures = `-- name: OpenMatchReviewsOfMeasures :many
 SELECT id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id, measure_id, status, version, opened_at, due_at, created_at, updated_at, closed_at, closed_by_admin_id, closed_by_system_cause
 FROM moderation.match_reviews

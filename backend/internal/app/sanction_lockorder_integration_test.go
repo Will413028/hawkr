@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -30,6 +31,7 @@ type delegatedScheduleWorld struct {
 	d           *db.DB
 	moderation  *moderation.Module
 	sellers     *seller.Module
+	closing     *offboarding.Module
 	sellerID    int64
 	storeID     int64
 	reportBuyer int64
@@ -54,7 +56,7 @@ ON CONFLICT (day) DO NOTHING`, clock()); err != nil {
 	}
 	subscribeAppEvents(m, serve.Moderation.Retention(), serve.Moderation.Sanctions())
 
-	w := delegatedScheduleWorld{d: d, moderation: serve.Moderation, sellers: m.Seller}
+	w := delegatedScheduleWorld{d: d, moderation: serve.Moderation, sellers: m.Seller, closing: m.Offboarding}
 	buyer, err := m.Buyer.Profile(ctx, lifecycleAccount(t, ctx, m.Identity, "buyer-sanction-order"))
 	if err != nil {
 		t.Fatal(err)
@@ -154,6 +156,9 @@ func TestClosingAStoreUnderNoticeTerminationRespectsLockOrderWithDelegation(t *t
 		t.Fatal(err)
 	}
 	if _, err := w.sellers.CloseCurrent(ctx, w.sellerID); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.closing.AdvanceClosingStore(ctx, w.storeID); err != nil {
 		t.Fatal(err)
 	}
 	var endedByClosure bool

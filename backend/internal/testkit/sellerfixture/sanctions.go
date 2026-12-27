@@ -10,6 +10,8 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -154,6 +156,11 @@ func EndSanction(ctx context.Context, d *db.DB, m *seller.Module, s Sanction, no
 func RevokeSanction(ctx context.Context, d *db.DB, m *seller.Module, s Sanction, now time.Time) (Sanction, error) {
 	s.RevokedAt, s.restriction.LiftedAt = &now, &now
 	err := d.InTx(ctx, func(ctx context.Context) error {
+		if s.restriction.Kind == seller.RestrictionTerminated {
+			if err := lockReopenOwners(ctx, d, m, s.AccountID, now); err != nil {
+				return err
+			}
+		}
 		if _, err := m.LockStoreAccount(ctx, s.StoreID); err != nil {
 			return err
 		}
@@ -196,4 +203,17 @@ func RevokeSanction(ctx context.Context, d *db.DB, m *seller.Module, s Sanction,
 		return m.RecomputeSuspension(ctx, s.AccountID, now)
 	})
 	return s, err
+}
+
+func lockReopenOwners(ctx context.Context, d *db.DB, m *seller.Module, accountID int64, now time.Time) error {
+	clock := func() time.Time { return now }
+	bus := events.NewBus()
+	if _, err := NewIdentity(d, bus, jobs.NewDiscard(), clock, discardLogger()).LockAccount(ctx, accountID); err != nil {
+		return err
+	}
+	latest, err := m.LatestStoreStanding(ctx, accountID)
+	if err != nil {
+		return err
+	}
+	return NewPayment(d, bus, jobs.NewDiscard(), clock, discardLogger()).LockStoreClosures(ctx, []int64{latest.StoreID})
 }

@@ -20,6 +20,33 @@ func (q *Queries) DeletePendingMatchReview(ctx context.Context, reviewID uuid.UU
 	return err
 }
 
+const deleteStorePendingReviews = `-- name: DeleteStorePendingReviews :many
+DELETE FROM social.pending_match_reviews WHERE post_id IN (
+    SELECT r.post_id FROM social.pending_match_reviews r JOIN social.posts p ON p.id = r.post_id
+    WHERE p.store_id = $1 ORDER BY r.post_id FOR UPDATE OF r)
+RETURNING post_id
+`
+
+func (q *Queries) DeleteStorePendingReviews(ctx context.Context, storeID int64) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, deleteStorePendingReviews, storeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var post_id uuid.UUID
+		if err := rows.Scan(&post_id); err != nil {
+			return nil, err
+		}
+		items = append(items, post_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const hasPendingMatchReview = `-- name: HasPendingMatchReview :one
 SELECT EXISTS (SELECT 1 FROM social.pending_match_reviews WHERE post_id = $1)
 `

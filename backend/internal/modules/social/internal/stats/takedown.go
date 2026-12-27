@@ -3,6 +3,7 @@ package stats
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 	"uuid"
 
@@ -67,6 +68,15 @@ func (s *Service) CloseMatchReview(ctx context.Context, reviewID uuid.UUID) erro
 		return fmt.Errorf("social：解除重刊比對待審 %s：%w", reviewID, err)
 	}
 	return nil
+}
+
+func (s *Service) ClearStoreMatchReviews(ctx context.Context, storeID int64) ([]uuid.UUID, error) {
+	postIDs, err := store.New(s.d.DB.Conn(ctx)).DeleteStorePendingReviews(ctx, storeID)
+	if err != nil {
+		return nil, fmt.Errorf("social：清除店家 %d 的重刊比對待審：%w", storeID, err)
+	}
+	slices.SortFunc(postIDs, uuid.UUID.Compare)
+	return postIDs, nil
 }
 
 func (s *Service) ApplyTakedowns(ctx context.Context, measureID uuid.UUID, storeID int64, at time.Time, contents []Content) error {

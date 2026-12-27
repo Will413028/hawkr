@@ -450,6 +450,9 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 }
 
 func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
+	if err := m.product.ClearStoreMatchReviews(ctx, e.StoreID); err != nil {
+		return err
+	}
 	return product.EnqueueRetiredStore(ctx, m.jobs, e.StoreID)
 }
 

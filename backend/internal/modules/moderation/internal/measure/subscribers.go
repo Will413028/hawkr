@@ -70,20 +70,6 @@ func (s *Service) OnStoreRetired(ctx context.Context, e seller.StoreRetired) err
 	q := store.New(s.d.DB.Conn(ctx))
 	now := e.OccurredAt
 	storeIDs := []int64{e.StoreID}
-	open, err := q.OpenMatchReviewsByStores(ctx, storeIDs)
-	if err != nil {
-		return err
-	}
-	slices.SortFunc(open, func(a, b store.ModerationMatchReview) int {
-		return sanction.CompareContentNotice(
-			contentkind.ContentRef{Kind: contentkind.Kind(a.ContentKind), ID: a.ContentID},
-			contentkind.ContentRef{Kind: contentkind.Kind(b.ContentKind), ID: b.ContentID})
-	})
-	for _, review := range open {
-		if err := s.d.Content.CloseMatchReview(ctx, closedNotice(review, sanction.MatchReviewVoided)); err != nil {
-			return err
-		}
-	}
 	voided, err := q.VoidOpenMatchReviewsByStores(ctx, store.VoidOpenMatchReviewsByStoresParams{StoreIds: storeIDs, Now: &now})
 	if err != nil {
 		return err

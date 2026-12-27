@@ -723,6 +723,15 @@ func takedownContents(refs []contentkind.ContentRef) []stats.Content {
 }
 
 func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
+	postIDs, err := m.stats.ClearStoreMatchReviews(ctx, e.StoreID)
+	if err != nil {
+		return err
+	}
+	for _, postID := range postIDs {
+		if err := m.cache.BustPost(ctx, postID, e.StoreID); err != nil {
+			return err
+		}
+	}
 	return purge.EnqueueStore(ctx, m.jobs, e.StoreID)
 }
 

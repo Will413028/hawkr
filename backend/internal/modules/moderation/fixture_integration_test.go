@@ -125,6 +125,7 @@ func setup(t *testing.T) *fixture {
 	events.Subscribe(bus, f.social.OnBuyerDeletionRequested)
 	events.Subscribe(bus, f.social.OnBuyerDeleted)
 	events.Subscribe(bus, f.social.OnStoreRetired)
+	events.Subscribe(bus, kit.Catalog.OnStoreRetired)
 	events.Subscribe(bus, f.module.Retention().OnBuyerErasable)
 	return f
 }

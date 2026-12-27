@@ -62,8 +62,11 @@ func TestStoreRetirementVoidsMatchReviewPublishesEventAndReleasesHold(t *testing
 	if !f.retired(t, target.StoreID) {
 		t.Fatal("store was not retired")
 	}
-	if got := closed.all(); len(got) != 1 || got[0].ReviewID != assessed.Review.ID || got[0].Status != MatchReviewVoided {
-		t.Fatalf("retirement MatchReviewClosed event = %+v", got)
+	if got := closed.all(); len(got) != 0 {
+		t.Fatalf("退場的待審由內容擁有者自己清，moderation 不回頭呼叫：%+v", got)
+	}
+	if n := f.countRows(t, "SELECT count(*) FROM moderation.match_reviews WHERE id = $1 AND status = 'VOIDED'", assessed.Review.ID); n != 1 {
+		t.Fatalf("退場要作廢待審：%d", n)
 	}
 	if err := f.db.InTx(ctx, func(ctx context.Context) error {
 		var err error

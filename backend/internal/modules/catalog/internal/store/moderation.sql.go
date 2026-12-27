@@ -29,6 +29,17 @@ func (q *Queries) DeletePendingMatchReview(ctx context.Context, reviewID uuid.UU
 	return err
 }
 
+const deleteStorePendingReviews = `-- name: DeleteStorePendingReviews :exec
+DELETE FROM catalog.pending_match_reviews WHERE product_id IN (
+    SELECT r.product_id FROM catalog.pending_match_reviews r JOIN catalog.products p ON p.id = r.product_id
+    WHERE p.store_id = $1 ORDER BY r.product_id FOR UPDATE OF r)
+`
+
+func (q *Queries) DeleteStorePendingReviews(ctx context.Context, storeID int64) error {
+	_, err := q.db.Exec(ctx, deleteStorePendingReviews, storeID)
+	return err
+}
+
 const hasContentTakedown = `-- name: HasContentTakedown :one
 SELECT EXISTS (SELECT 1 FROM catalog.content_takedowns WHERE product_id = $1)
 `
