@@ -14,11 +14,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 var pureHelpers = []string{
-	"measureCreatedIntent", "requestDecidedIntent", "measureRevokedNotified", "measureEndedNotified", "moderationReportReceivedIntent", "socialAuthorBuyer", "messageAuthorBuyer", "delegationEndKind", "string",
+	"measureCreatedIntent", "requestDecidedIntent", "measureRevokedNotified", "measureEndedNotified", "buyerMeasureEndedNotified", "contentRestoredNotified", "moderationReportReceivedIntent", "socialAuthorBuyer", "messageAuthorBuyer", "delegationEndKind", "string",
 }
 
 func TestGovernanceSubscribersOnlyAccept(t *testing.T) {
@@ -232,5 +233,46 @@ func TestDelegationEndKindSplitsExpiredAndRevoked(t *testing.T) {
 		if got := delegationEndKind(c.reason); got != c.want {
 			t.Errorf("%s 應為 %s，得到 %s", c.reason, c.want, got)
 		}
+	}
+}
+
+func TestAcceptedAppealsAreNotAlsoReportedAsEndedOrRestored(t *testing.T) {
+	for name, tt := range map[string]struct {
+		event moderation.BuyerMeasureEnded
+		want  bool
+	}{
+		"到期":   {moderation.BuyerMeasureEnded{Cause: moderation.BuyerMeasureExpired}, true},
+		"撤銷":   {moderation.BuyerMeasureEnded{Cause: moderation.BuyerMeasureRevokedEnd, Reason: moderation.RevokeAdminCorrection}, true},
+		"申覆成立": {moderation.BuyerMeasureEnded{Cause: moderation.BuyerMeasureRevokedEnd, Reason: moderation.RevokeAppealAccepted}, false},
+		"刪帳號":  {moderation.BuyerMeasureEnded{Cause: moderation.BuyerMeasureAccountClosed}, false},
+	} {
+		if got := buyerMeasureEndedNotified(tt.event); got != tt.want {
+			t.Errorf("%s：%v", name, got)
+		}
+	}
+	if !contentRestoredNotified("") || contentRestoredNotified(policy.RestoreAppealAccepted) {
+		t.Error("直接撤銷隱藏要通知內容恢復，申覆成立不重複通知")
+	}
+}
+
+func TestBuyerMeasureEndedCauseIsPartOfTheNoticeKey(t *testing.T) {
+	entry, ok := registry.Lookup("buyer_measure_ended")
+	if !ok {
+		t.Fatal("沒有這個通知種類")
+	}
+	measure := uuid.NewV7()
+	key := func(cause string) string {
+		raw, err := json.Marshal(registry.BuyerMeasureEndedParams{MeasureID: measure, Kind: registry.BuyerMeasureRestriction, Cause: cause, OccurredAt: time.Now()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		k, err := entry.IdempotencyKey(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return k
+	}
+	if key(registry.BuyerMeasureEndExpired) == key(registry.BuyerMeasureEndRevoked) {
+		t.Fatal("先到期、後撤銷是兩則通知")
 	}
 }

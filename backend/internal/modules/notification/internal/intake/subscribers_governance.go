@@ -133,7 +133,7 @@ func (s *Service) OnContentHidden(ctx context.Context, e social.ContentHidden) e
 
 func (s *Service) OnContentRestored(ctx context.Context, e social.ContentRestored) error {
 	buyerID, ok := socialAuthorBuyer(e.Author)
-	if !ok {
+	if !ok || !contentRestoredNotified(e.Cause) {
 		return nil
 	}
 	return s.Accept(ctx, "content_restored", registry.ContentRestoredParams{SanctionID: e.SanctionID, BuyerID: buyerID, Source: registry.ContentSourceSocial, OccurredAt: e.OccurredAt})
@@ -146,6 +146,9 @@ func (s *Service) OnReviewHidden(ctx context.Context, e review.ReviewHidden) err
 }
 
 func (s *Service) OnReviewRestored(ctx context.Context, e review.ReviewRestored) error {
+	if !contentRestoredNotified(e.Cause) {
+		return nil
+	}
 	return s.Accept(ctx, "content_restored", registry.ContentRestoredParams{SanctionID: e.SanctionID, BuyerID: e.BuyerID, Source: registry.ContentSourceReview, OccurredAt: e.OccurredAt})
 }
 
@@ -161,7 +164,7 @@ func (s *Service) OnMessageHidden(ctx context.Context, e im.MessageHidden) error
 
 func (s *Service) OnMessageRestored(ctx context.Context, e im.MessageRestored) error {
 	buyerID, ok := messageAuthorBuyer(e.AuthorKind, e.AuthorID)
-	if !ok {
+	if !ok || !contentRestoredNotified(e.Cause) {
 		return nil
 	}
 	return s.Accept(ctx, "content_restored", registry.ContentRestoredParams{SanctionID: e.SanctionID, BuyerID: buyerID, Source: registry.ContentSourceMessage, OccurredAt: e.OccurredAt})
@@ -217,7 +220,7 @@ func (s *Service) OnBuyerMeasureRevised(ctx context.Context, e moderation.BuyerM
 }
 
 func (s *Service) OnBuyerMeasureEnded(ctx context.Context, e moderation.BuyerMeasureEnded) error {
-	if e.Cause == moderation.BuyerMeasureAccountClosed {
+	if !buyerMeasureEndedNotified(e) {
 		return nil
 	}
 	return s.Accept(ctx, "buyer_measure_ended", registry.BuyerMeasureEndedParams{

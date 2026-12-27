@@ -157,8 +157,8 @@ var buyerMeasureRevised = Define(buyerMeasureDefinition(Definition[BuyerMeasureR
 
 var buyerMeasureEnded = Define(buyerMeasureDefinition(Definition[BuyerMeasureEndedParams]{
 	Name:              "buyer_measure_ended",
-	IdempotencySource: "moderation.BuyerMeasureEnded.MeasureID",
-	IdempotencyKey:    func(p BuyerMeasureEndedParams) string { return p.MeasureID.String() },
+	IdempotencySource: "moderation.BuyerMeasureEnded.MeasureID 與 Cause",
+	IdempotencyKey:    func(p BuyerMeasureEndedParams) string { return p.MeasureID.String() + "/" + p.Cause },
 	OccurredAt:        func(p BuyerMeasureEndedParams) time.Time { return p.OccurredAt },
 	Text: func(l uitext.Locale, p BuyerMeasureEndedParams) (Content, error) {
 		t := uitext.FormatDateTime(l, p.OccurredAt)

@@ -71,7 +71,7 @@ func (s *Service) View(ctx context.Context, measureID uuid.UUID) (sanction.Measu
 		for _, r := range revisions {
 			out.Revisions = append(out.Revisions, sanction.MeasureRevision{
 				Revision: r.Revision, Statement: r.Statement, EndsAt: r.EndsAt, CreatedAt: r.CreatedAt,
-				Author: sanction.MeasureActor{AdminID: r.AdminID},
+				Author: sanction.ActorOf(r.AdminID, r.SystemCause),
 			})
 		}
 		return nil
@@ -84,8 +84,8 @@ func viewOf(row store.ModerationMeasure, now time.Time) sanction.Measure {
 		ID: row.ID, BuyerID: *row.BuyerID, AccountID: row.AccountID, Kind: sanction.MeasureKind(row.Kind), Basis: seller.MeasureBasis(row.Basis),
 		Statement: row.Statement, Status: sanction.MeasureStatus(row.Status), Version: row.Version, CurrentRevision: row.CurrentRevision,
 		StartsAt: row.StartsAt, EndsAt: row.EndsAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, ReadAt: now,
-		Creator: sanction.MeasureActor{AdminID: row.CreatedByAdminID}, RevokedAt: row.RevokedAt,
-		RevokedBy: sanction.MeasureActor{AdminID: row.RevokedByAdminID},
+		Creator: sanction.ActorOf(row.CreatedByAdminID, row.SystemCause), RevokedAt: row.RevokedAt,
+		RevokedBy: sanction.ActorOf(row.RevokedByAdminID, row.RevokedBySystemCause),
 	}
 	if row.RevokedReason != nil {
 		reason := sanction.RevokeReason(*row.RevokedReason)
@@ -109,7 +109,7 @@ func findingOf(row store.ModerationViolation) sanction.Violation {
 		ID: row.ID, AccountID: row.AccountID, Category: policy.Category(row.Category), Severity: sanction.Severity(row.Severity),
 		Status: sanction.ViolationStatus(row.Status), OriginMeasureID: *row.OriginMeasureID, CreatedByAdminID: row.CreatedByAdminID,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, RevokedAt: row.RevokedAt,
-		RevokedBy: sanction.MeasureActor{AdminID: row.RevokedByAdminID},
+		RevokedBy: sanction.ActorOf(row.RevokedByAdminID, row.RevokedBySystemCause),
 	}
 	if row.RevokedReason != nil {
 		reason := sanction.RevokeReason(*row.RevokedReason)

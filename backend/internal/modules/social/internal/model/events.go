@@ -124,6 +124,7 @@ type ContentRestored struct {
 	Category   policy.Category
 	SourceRef  string
 	AppealPath policy.AppealPath
+	Cause      policy.RestoreCause
 }
 
 type PostContentChanged struct{ PostID uuid.UUID }

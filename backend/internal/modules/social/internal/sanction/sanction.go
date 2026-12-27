@@ -362,7 +362,7 @@ func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hid
 		}
 		return events.Publish(ctx, s.d.Events, model.ContentRestored{
 			EventID: s.d.NewID(), OccurredAt: now, SanctionID: out.ID, Target: in.Target, Author: o.Author,
-			Category: policy.Category(out.Category), SourceRef: out.SourceRef, AppealPath: policy.AppealNone,
+			Category: policy.Category(out.Category), SourceRef: out.SourceRef, AppealPath: policy.AppealNone, Cause: in.Cause,
 		})
 	})
 	return out, err

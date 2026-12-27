@@ -53,7 +53,7 @@ func TestChecksMatchGo(t *testing.T) {
 		{"measure_requests", "measure_requests_state_check", stringsOf(RequestStateValues())},
 		{"measure_requests", "measure_requests_close_cause_check", stringsOf(RequestCloseCauseValues())},
 		{"match_reviews", "match_reviews_status_check", stringsOf(MatchReviewStatusValues())},
-		{"match_reviews", "match_reviews_admin_check", stringsOf(MeasureSystemCauseValues())},
+		{"match_reviews", "match_reviews_admin_check", stringsOf(MatchReviewSystemCauseValues())},
 		{"store_reports", "store_reports_category_check", stringsOf(policy.ReporterSelectable())},
 		{"store_reports", "store_reports_outcome_check", stringsOf(OutcomeValues())},
 		{"store_cases", "store_cases_category_check", stringsOf(policy.Assessable())},

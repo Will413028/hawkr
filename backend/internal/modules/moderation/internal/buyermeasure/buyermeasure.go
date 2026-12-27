@@ -399,18 +399,15 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (Measure, error) {
 		}
 		row := l.row
 		kind, buyerID := Kind(row.Kind), *row.BuyerID
-		if row.Status != string(sanction.MeasureStatusEnforced) {
-			return apperr.ForUser(apperr.KindFailedPrecondition, text.ActionUnavailableRevoked())
-		}
-		if !kind.HasPeriod() {
-			return apperr.ForUser(apperr.KindFailedPrecondition, text.ActionUnavailableKindHasNoEndTime())
+		now := s.now()
+		if reasons := viewOf(row, now).ExtendUnavailableReasons(); len(reasons) > 0 {
+			if reasons[0] == sanction.ActionReasonNotActive {
+				return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureBuyerEnded())
+			}
+			return apperr.ForUser(apperr.KindFailedPrecondition, sanction.ActionUnavailableText(reasons[0], sanction.MeasureActionExtend))
 		}
 		if err := checkPeriod(ctx, kind, in.Period); err != nil {
 			return err
-		}
-		now := s.now()
-		if row.EndsAt != nil && !row.EndsAt.After(now) {
-			return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureBuyerEnded())
 		}
 		if err := checkFuture(in.Period.EndsAt, now); err != nil {
 			return err
@@ -487,9 +484,6 @@ func (s *Service) Revoke(ctx context.Context, in RevokeInput) (Measure, error) {
 			return err
 		}
 		row := l.row
-		if row.Status != statusEnforced {
-			return apperr.ForUser(apperr.KindFailedPrecondition, text.ActionUnavailableRevoked())
-		}
 		if err := s.revokeLocked(ctx, l, in.Reason, in.Actor.AdminID, nil); err != nil {
 			return err
 		}
@@ -504,8 +498,8 @@ func (s *Service) Revoke(ctx context.Context, in RevokeInput) (Measure, error) {
 func (s *Service) revokeLocked(ctx context.Context, l locked, reason sanction.RevokeReason, adminID int64, decide func(context.Context) error) error {
 	row := l.row
 	kind, buyerID := Kind(row.Kind), *row.BuyerID
-	if row.Status != statusEnforced {
-		return apperr.ForUser(apperr.KindFailedPrecondition, text.ActionUnavailableRevoked())
+	if reasons := viewOf(row, s.now()).RevokeUnavailableReasons(); len(reasons) > 0 {
+		return apperr.ForUser(apperr.KindFailedPrecondition, sanction.ActionUnavailableText(reasons[0], sanction.MeasureActionRevoke))
 	}
 	if _, err := s.d.Buyers.LockExisting(ctx, []int64{buyerID}); err != nil {
 		return err
@@ -568,7 +562,7 @@ func (s *Service) revokeLocked(ctx context.Context, l locked, reason sanction.Re
 	}
 	return events.Publish(ctx, s.d.Events, BuyerMeasureEnded{
 		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, BuyerID: buyerID, AccountID: row.AccountID, Kind: kind,
-		Cause: EndRevoked, OtherActive: other,
+		Cause: EndRevoked, Reason: reason, OtherActive: other,
 	})
 }
 

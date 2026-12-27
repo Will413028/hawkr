@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 func measureCreatedIntent(e moderation.MeasureCreated) (name string, params any, ok bool) {
@@ -38,6 +39,14 @@ func requestDecidedIntent(e moderation.MeasureRequestDecided) (name string, para
 
 func measureRevokedNotified(e moderation.MeasureRevoked) bool {
 	return e.Reason != moderation.RevokeAppealAccepted
+}
+
+func buyerMeasureEndedNotified(e moderation.BuyerMeasureEnded) bool {
+	return e.Cause != moderation.BuyerMeasureAccountClosed && e.Reason != moderation.RevokeAppealAccepted
+}
+
+func contentRestoredNotified(cause policy.RestoreCause) bool {
+	return cause != policy.RestoreAppealAccepted
 }
 
 func measureEndedNotified(e moderation.MeasureEnded) bool {

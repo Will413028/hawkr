@@ -202,7 +202,7 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 			out[i].Revisions = make([]sanction.MeasureRevision, len(revisions))
 			for j, r := range revisions {
 				out[i].Revisions[j] = sanction.MeasureRevision{
-					Revision: r.Revision, Statement: r.Statement, EndsAt: r.EndsAt, Author: measureActor(r.AdminID, r.SystemCause), CreatedAt: r.CreatedAt,
+					Revision: r.Revision, Statement: r.Statement, EndsAt: r.EndsAt, Author: sanction.ActorOf(r.AdminID, r.SystemCause), CreatedAt: r.CreatedAt,
 				}
 			}
 		}
@@ -260,9 +260,9 @@ func toMeasure(row store.ModerationMeasure, now time.Time) sanction.Measure {
 	m := sanction.Measure{
 		ID: row.ID, AccountID: row.AccountID, StoreID: *row.StoreID, Kind: sanction.MeasureKind(row.Kind), Basis: seller.MeasureBasis(row.Basis),
 		ReviewBy: row.ReviewBy, Status: sanction.MeasureStatus(row.Status), Version: row.Version, CurrentRevision: row.CurrentRevision,
-		Creator: measureActor(row.CreatedByAdminID, row.SystemCause), AutomatedDetection: row.AutomatedDetection,
+		Creator: sanction.ActorOf(row.CreatedByAdminID, row.SystemCause), AutomatedDetection: row.AutomatedDetection,
 		AutomatedDecision: sanction.AutomatedDecision(row.AutomatedDecision), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
-		RevokedBy: measureActor(row.RevokedByAdminID, row.RevokedBySystemCause), RevokedAt: row.RevokedAt,
+		RevokedBy: sanction.ActorOf(row.RevokedByAdminID, row.RevokedBySystemCause), RevokedAt: row.RevokedAt,
 		RevokedCascadeFromMeasureID: row.RevokedCascadeFromMeasureID,
 		Statement:                   row.Statement, StartsAt: row.StartsAt, EndsAt: row.EndsAt, DerivedFromMeasureID: row.DerivedFromMeasureID,
 		CancelUnshippedOrders: row.CancelUnshippedOrders,
@@ -316,7 +316,7 @@ func toViolation(row store.ModerationViolation, sourceReportIDs []uuid.UUID) san
 		ID: row.ID, StoreID: *row.StoreID, AccountID: row.AccountID, SourceReportIDs: sourceReportIDs,
 		Category: policy.Category(row.Category), Severity: sanction.Severity(row.Severity), Status: sanction.ViolationStatus(row.Status),
 		OriginMeasureID: *row.OriginMeasureID, CreatedByAdminID: row.CreatedByAdminID, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
-		RevokedBy: measureActor(row.RevokedByAdminID, row.RevokedBySystemCause), RevokedAt: row.RevokedAt,
+		RevokedBy: sanction.ActorOf(row.RevokedByAdminID, row.RevokedBySystemCause), RevokedAt: row.RevokedAt,
 		RevokedCascadeFromMeasureID: row.RevokedCascadeFromMeasureID,
 	}
 	if row.EscalatedFrom != nil {
@@ -347,17 +347,6 @@ func toRequest(row store.ModerationMeasureRequest) sanction.MeasureRequest {
 		}
 	}
 	return r
-}
-
-func measureActor(adminID *int64, systemCause *string) sanction.MeasureActor {
-	if adminID != nil {
-		return sanction.MeasureActor{AdminID: adminID}
-	}
-	if systemCause != nil {
-		cause := sanction.MeasureSystemCause(*systemCause)
-		return sanction.MeasureActor{SystemCause: &cause}
-	}
-	return sanction.MeasureActor{}
 }
 
 func (s *Service) Measure(ctx context.Context, measureID uuid.UUID) (sanction.Measure, error) {

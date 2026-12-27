@@ -36,6 +36,10 @@ test("措施家族作者依 actor 型別共用顯示", () => {
 		"店家關閉，預告終止隨之結束",
 	);
 	assert.equal(
+		measureActorText(system(MeasureSystemCause.ACCOUNT_DELETED), "revision"),
+		"帳號已刪除，處分隨之結束",
+	);
+	assert.equal(
 		measureActorText(system(MeasureSystemCause.MEASURE_ENDED)),
 		"操作者：系統",
 	);

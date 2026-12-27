@@ -226,6 +226,7 @@ type RestoreInput struct {
 	MessageID uuid.UUID
 	AdminID   int64
 	Reason    string
+	Cause     policy.RestoreCause
 
 	SourceRef string
 }
@@ -285,4 +286,5 @@ type MessageRestored struct {
 	Category       policy.Category
 	SourceRef      string
 	AppealPath     policy.AppealPath
+	Cause          policy.RestoreCause
 }

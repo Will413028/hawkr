@@ -644,7 +644,7 @@ func (s *Service) RevokeHide(ctx context.Context, in model.RevokeHideInput) (mod
 			return fmt.Errorf("moderation：讀取案件 %s：%w", *finding.CaseID, err)
 		}
 		c := view.Case(row)
-		restored, err := s.restore(ctx, c, in)
+		restored, err := s.restore(ctx, c, in, "")
 		if err != nil {
 			return err
 		}
@@ -685,17 +685,17 @@ func (s *Service) RevokeHide(ctx context.Context, in model.RevokeHideInput) (mod
 	return out, err
 }
 
-func (s *Service) restore(ctx context.Context, c model.Case, in model.RevokeHideInput) (bool, error) {
+func (s *Service) restore(ctx context.Context, c model.Case, in model.RevokeHideInput, cause policy.RestoreCause) (bool, error) {
 	ref := SourceRefPrefix + c.ID.String()
 	var err error
 	switch c.Target.Kind {
 	case model.TargetReview:
-		_, err = s.d.Review.Restore(ctx, review.RestoreInput{ReviewID: c.Target.ContentID, AdminID: in.Actor.AdminID, Reason: in.Reason, SourceRef: ref})
+		_, err = s.d.Review.Restore(ctx, review.RestoreInput{ReviewID: c.Target.ContentID, AdminID: in.Actor.AdminID, Reason: in.Reason, SourceRef: ref, Cause: cause})
 	case model.TargetChatMessage:
-		_, err = s.d.IM.Restore(ctx, im.RestoreInput{MessageID: c.Target.ContentID, AdminID: in.Actor.AdminID, Reason: in.Reason, SourceRef: ref})
+		_, err = s.d.IM.Restore(ctx, im.RestoreInput{MessageID: c.Target.ContentID, AdminID: in.Actor.AdminID, Reason: in.Reason, SourceRef: ref, Cause: cause})
 	case model.TargetComment, model.TargetForumEntry:
 		_, err = s.d.Social.Restore(ctx, social.RestoreInput{
-			Target: social.Target{Kind: social.TargetKind(c.Target.Kind), ID: c.Target.ContentID}, AdminID: in.Actor.AdminID, Reason: in.Reason, SourceRef: ref,
+			Target: social.Target{Kind: social.TargetKind(c.Target.Kind), ID: c.Target.ContentID}, AdminID: in.Actor.AdminID, Reason: in.Reason, SourceRef: ref, Cause: cause,
 		})
 	case model.TargetPost, model.TargetBuyer, model.TargetReviewReply:
 		return false, apperr.ForUser(apperr.KindFailedPrecondition, text.RevokeHideNotHide())
@@ -711,7 +711,7 @@ func (s *Service) RestoreHidden(ctx context.Context, caseID uuid.UUID, adminID i
 	if err != nil {
 		return fmt.Errorf("moderation：讀取案件 %s：%w", caseID, err)
 	}
-	_, err = s.restore(ctx, view.Case(row), model.RevokeHideInput{Actor: adminaudit.Actor{AdminID: adminID}, Reason: reason})
+	_, err = s.restore(ctx, view.Case(row), model.RevokeHideInput{Actor: adminaudit.Actor{AdminID: adminID}, Reason: reason}, policy.RestoreAppealAccepted)
 	return err
 }
 

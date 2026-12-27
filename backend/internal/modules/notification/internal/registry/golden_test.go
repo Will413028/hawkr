@@ -107,7 +107,7 @@ func TestGoldenIdempotencyKeys(t *testing.T) {
 	for typ, c := range map[string]struct{ params, key string }{
 		"buyer_measure_issued":  {`{"measure_id":"` + id + `"}`, id},
 		"buyer_measure_revised": {`{"measure_id":"` + id + `","revision":3}`, id + "/3"},
-		"buyer_measure_ended":   {`{"measure_id":"` + id + `"}`, id},
+		"buyer_measure_ended":   {`{"measure_id":"` + id + `","cause":"EXPIRED"}`, id + "/EXPIRED"},
 	} {
 		e, _ := Lookup(typ)
 		got, err := e.IdempotencyKey([]byte(c.params))

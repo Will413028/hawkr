@@ -57,10 +57,10 @@ func TestHidePublishesReviewHiddenOnceAndRestorePublishesReviewRestored(t *testi
 	if again := must[review.Hide](t)(f.module.Hide(ctx, in)); again.Created || len(hidden.all()) != 1 {
 		t.Fatalf("冪等的重複隱藏不得再發事件：%+v events=%d", again, len(hidden.all()))
 	}
-	must[review.Hide](t)(f.module.Restore(ctx, review.RestoreInput{ReviewID: r.ID, AdminID: 1, Reason: "誤判", SourceRef: "moderation:case:3"}))
+	must[review.Hide](t)(f.module.Restore(ctx, review.RestoreInput{ReviewID: r.ID, AdminID: 1, Reason: "誤判", SourceRef: "moderation:case:3", Cause: policy.RestoreAppealAccepted}))
 	gotR := restored.all()
 	if len(gotR) != 1 || gotR[0].SanctionID != h.ID || gotR[0].ReviewID != r.ID || gotR[0].BuyerID != b.BuyerID || gotR[0].Category != policy.Spam ||
-		gotR[0].SourceRef != "moderation:case:3" || gotR[0].AppealPath != policy.AppealNone {
+		gotR[0].SourceRef != "moderation:case:3" || gotR[0].AppealPath != policy.AppealNone || gotR[0].Cause != policy.RestoreAppealAccepted {
 		t.Fatalf("restored=%+v", gotR)
 	}
 }

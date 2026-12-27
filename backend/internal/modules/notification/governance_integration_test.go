@@ -622,3 +622,43 @@ func TestRfqPublishedInvitesEachStoreOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestABuyerMeasureEndedByExpiryAndLaterRevokedSendsBothNotices(t *testing.T) {
+	f := setupGovernance(t, nil)
+	account, buyerID := f.newBuyer(t)
+	measure := uuid.NewV7()
+	ended := moderation.BuyerMeasureEnded{
+		EventID: uuid.NewV7(), OccurredAt: governanceAt, MeasureID: measure, BuyerID: buyerID, AccountID: account, Kind: moderation.BuyerRestriction, Cause: moderation.BuyerMeasureExpired,
+	}
+	emit(t, f, ended)
+	ended.EventID, ended.Cause, ended.Reason = uuid.NewV7(), moderation.BuyerMeasureRevokedEnd, moderation.RevokeAdminCorrection
+	emit(t, f, ended)
+	if got, want := f.inboxTypes(t, account), []string{"buyer_measure_ended", "buyer_measure_ended"}; !slices.Equal(got, want) {
+		t.Fatalf("到期與撤銷各一則 %v", got)
+	}
+}
+
+func TestAnAcceptedAppealSendsOnlyTheAppealResult(t *testing.T) {
+	f := setupGovernance(t, nil)
+	account, buyerID := f.newBuyer(t)
+	decided := func(kind moderation.EnforcementKind) moderation.EnforcementAppealDecided {
+		return moderation.EnforcementAppealDecided{
+			EventID: uuid.NewV7(), OccurredAt: governanceAt, RequestID: uuid.NewV7(), EnforcementID: uuid.NewV7(), BuyerID: buyerID, AccountID: account, Kind: kind, Outcome: moderation.RequestAccepted,
+		}
+	}
+	for _, kind := range []moderation.BuyerMeasureKind{moderation.BuyerWarning, moderation.BuyerRestriction, moderation.AccountSuspension} {
+		emit(t, f, moderation.BuyerMeasureEnded{
+			EventID: uuid.NewV7(), OccurredAt: governanceAt, MeasureID: uuid.NewV7(), BuyerID: buyerID, AccountID: account, Kind: kind,
+			Cause: moderation.BuyerMeasureRevokedEnd, Reason: moderation.RevokeAppealAccepted,
+		})
+		emit(t, f, decided(moderation.EnforcementKind(kind)))
+	}
+	emit(t, f, social.ContentRestored{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: uuid.NewV7(), Target: social.Target{Kind: social.TargetComment, ID: uuid.NewV7()}, Author: social.Actor{Kind: social.ActorBuyer, ID: buyerID}, Category: policy.Spam, AppealPath: policy.AppealNone, Cause: policy.RestoreAppealAccepted})
+	emit(t, f, review.ReviewRestored{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: uuid.NewV7(), ReviewID: uuid.NewV7(), BuyerID: buyerID, Category: policy.Spam, AppealPath: policy.AppealNone, Cause: policy.RestoreAppealAccepted})
+	emit(t, f, im.MessageRestored{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: uuid.NewV7(), ConversationID: uuid.NewV7(), MessageID: uuid.NewV7(), AuthorKind: im.PartyBuyer, AuthorID: buyerID, Category: policy.Spam, AppealPath: policy.AppealNone, Cause: policy.RestoreAppealAccepted})
+	emit(t, f, decided(moderation.EnforcementHiddenContent))
+	want := []string{"enforcement_appeal_decided", "enforcement_appeal_decided", "enforcement_appeal_decided", "enforcement_appeal_decided"}
+	if got := f.inboxTypes(t, account); !slices.Equal(got, want) {
+		t.Fatalf("申覆成立各只有一則 %v", got)
+	}
+}

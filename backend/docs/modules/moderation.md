@@ -91,11 +91,12 @@
 - `state`：`REVOKED`（撤銷）、`ENDED`（期限已過）、其餘 `ACTIVE`。`category` 取認定；`statement` 是措施理由，隱藏則是擁有者存的隱藏理由；`hidden_content` 帶種類、內容 ID、本文（已刪除時空字串）與貼文或店家 ID。
 - 申覆只收文字（1 到 2000 字）；警告、隱藏、限制、停權各一筆一次，期限是處分成立起未滿 184 天（`appeal_deadline`、`can_appeal`）；已撤銷的不能申覆（`TestAnAppealIsAllowedOncePerEnforcementWithin184Days`）。
 - `request_id` 必填：同一買家同一 `request_id` 重送回第一次的結果，先於次數與期限；換了對象或理由是 invalid_argument。
-- 裁定走 `DecideAppeal`（以申覆的 ID 定位）：成立等於撤銷（原因 `APPEAL_ACCEPTED`；隱藏由擁有者還原內容後撤認定），駁回處分不變；發 `EnforcementAppealDecided`，通知 `enforcement_appeal_decided`。措施的申覆要帶措施 etag；隱藏沒有措施，etag 留空、回應不帶 `measure`，也不能設 `revoke_findings`。買家措施同樣不能設 `revoke_findings`（撤銷一律連認定）。帳號已刪除的不能裁定。
+- 裁定走 `DecideAppeal`（以申覆的 ID 定位）：成立等於撤銷（原因 `APPEAL_ACCEPTED`；隱藏由擁有者還原內容後撤認定），駁回處分不變；發 `EnforcementAppealDecided`，通知 `enforcement_appeal_decided`。成立時只寄這一則：`BuyerMeasureEnded` 帶撤銷原因、三個內容擁有者的還原事件帶 `RestoreCause`，通知端遇 `APPEAL_ACCEPTED` 不另寄（`TestAnAcceptedAppealSendsOnlyTheAppealResult`）；直接撤銷隱藏仍寄內容恢復。措施的申覆要帶措施 etag；隱藏沒有措施，etag 留空、回應不帶 `measure`，也不能設 `revoke_findings`。買家措施同樣不能設 `revoke_findings`（撤銷一律連認定）。帳號已刪除的不能裁定。
 - 撤銷處分（含案件頁撤銷隱藏）同時關閉它的待決申覆；後台案件的 `CaseFinding.appeal` 帶隱藏的申覆。
 - 申覆的取鎖順序：identity 帳號列 → 買家列 → 案件列 → 認定或措施 → `measure_requests` → preservation（提交前）。
-- 守門：`TestAnAcceptedAppealRevokesEachKindAndARejectedOneChangesNothing`、`TestAHideAppealRestoresTheContentOnlyWhenAccepted`、`TestRevokingAHideClosesItsPendingAppeal`、`TestConcurrentResendsOfOneAppealRecordItOnce`、`TestAnAppealAndAccountDeletionRunTogether`。
+- 守門：`TestAnAcceptedAppealRevokesEachKindAndARejectedOneChangesNothing`、`TestAHideAppealRestoresTheContentOnlyWhenAccepted`、`TestRevokingAHideClosesItsPendingAppeal`、`TestConcurrentResendsOfOneAppealRecordItOnce`、`TestAnAppealAndAccountDeletionRunTogether`、`TestAHideRulingAndAccountDeletionRunTogether`、`TestAHideRulingAndARevocationOfTheHideRunTogether`。
 - `UpdateMeasure` 對買家措施只收 `end_time`（不設是直到解除），改 `statement` 是 invalid_argument（`BUYER_STATEMENT_FIXED`）；`RevokeMeasure` 的原因與店家手動撤銷相同，認定一律一併撤銷，帶 `revoke_findings` 是 invalid_argument。`EndMeasure`、`ScheduleMeasureReview`、裁定與讀註記對買家措施回 NotFound（`TestAWrongCaseBoundBuyerRestrictionCanBeRevokedAndTheCaseConcluded`、`TestABuyerRestrictionCanBeRescheduledThroughUpdateMeasure`）。
+- 買家措施不因申覆凍結：申覆待決或已裁定時仍可改到期日與撤銷（撤銷關閉待決申覆），`can_*` 與伺服器用同一組判斷（`TestBuyerMeasureActionsMatchWhatTheServerAccepts`）。帳號刪除到收尾工作完成之間，改到期日與裁定仍會被拒。刪帳號結束的版本作者是系統原因 `ACCOUNT_DELETED`。
 - 賣家的措施清單與詳情只看店家主體。
 
 ### 3.3 案件與處分

@@ -51,7 +51,7 @@
 | `GetMeasure`、`ListMeasures` | 篩選：`account_id`、`store_id`、`kind`、`basis`、`state`、`request_state`、`request_kind`、`review_due`、`source_case_id`、`source_report_id`、`source_authority_order_id`；`request_state=PENDING` 是申訴與補正合一的收件匣 |
 | `UpdateMeasure` | `update_mask` 只能列 statement、end_time；etag（`measures.version`）必填；提出申訴後只能縮短 end_time |
 | `EndMeasure` | 結束生效中的 RISK 措施 |
-| `RevokeMeasure` | 撤銷（`revoke_findings` 連帶撤銷，只在 `can_revoke_findings` 時可設）；申訴待裁定時回 `failed_precondition` |
+| `RevokeMeasure` | 撤銷（`revoke_findings` 連帶撤銷，只在 `can_revoke_findings` 時可設）；店家措施的申訴待裁定時回 `failed_precondition`（買家措施見 `../moderation.md` §3.2） |
 | `ScheduleMeasureReview` | 重排 RISK 的複審期限（必填內部註記） |
 | `MarkLinkedAccountReviewed` | 把措施詳情上銀行帳號 fingerprint 命中的關聯帳號標為已檢視（權限 `moderation.measures.review_linked_account`；不帶 etag、不改 `measures`；措施或命中不存在回 NOT_FOUND） |
 | `DecideAppeal` | 以申覆的 `request_id` 裁定申訴，理由 1 到 2000 字必填（接受 ⇔ 撤銷，`APPEAL_ACCEPTED`）；措施的申覆帶 etag，不符（含裁定後重送舊 etag）回 `VERSION_CONFLICT`；隱藏與買家處分的規則見 `../moderation.md` §3.2 |

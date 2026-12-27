@@ -114,6 +114,7 @@ type BuyerMeasureEnded struct {
 	AccountID   int64
 	Kind        Kind
 	Cause       EndCause
+	Reason      sanction.RevokeReason
 	OtherActive bool
 }
 

@@ -325,6 +325,10 @@ const (
 )
 
 func MeasureSystemCauseValues() []MeasureSystemCause {
+	return append(MatchReviewSystemCauseValues(), MeasureSystemCauseAccountDeleted)
+}
+
+func MatchReviewSystemCauseValues() []MeasureSystemCause {
 	return []MeasureSystemCause{MeasureSystemCauseStoreClosed, MeasureSystemCauseContentMatch, MeasureSystemCauseMeasureEnded}
 }
 
@@ -519,6 +523,17 @@ func (m Measure) MootRemediation() *MeasureRequest {
 	return nil
 }
 
+func ActorOf(adminID *int64, systemCause *string) MeasureActor {
+	if adminID != nil {
+		return MeasureActor{AdminID: adminID}
+	}
+	if systemCause != nil {
+		cause := MeasureSystemCause(*systemCause)
+		return MeasureActor{SystemCause: &cause}
+	}
+	return MeasureActor{}
+}
+
 func (m Measure) Appeal() *MeasureRequest { return m.request(RequestKindAppeal) }
 
 func (m Measure) request(kind RequestKind) *MeasureRequest {
@@ -682,7 +697,9 @@ func ActionUnavailableText(reason MeasureActionUnavailableReason, action Measure
 	return uitext.Message{}
 }
 
-func (m Measure) frozenByRequest() bool { return m.Appeal() != nil || m.PendingRemediation() != nil }
+func (m Measure) frozenByRequest() bool {
+	return m.BuyerID == 0 && (m.Appeal() != nil || m.PendingRemediation() != nil)
+}
 
 func (m Measure) UpdateStatementUnavailableReasons() []MeasureActionUnavailableReason {
 	var out []MeasureActionUnavailableReason
@@ -777,7 +794,7 @@ func (m Measure) RevokeUnavailableReasons() []MeasureActionUnavailableReason {
 	if m.Status != MeasureStatusEnforced {
 		out = append(out, ActionReasonRevoked)
 	}
-	if pending := m.Pending(); pending != nil && pending.Kind == RequestKindAppeal {
+	if pending := m.Pending(); m.BuyerID == 0 && pending != nil && pending.Kind == RequestKindAppeal {
 		out = append(out, ActionReasonAppealPending)
 	}
 	return out

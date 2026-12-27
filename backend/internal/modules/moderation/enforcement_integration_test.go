@@ -8,6 +8,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -193,6 +194,13 @@ func TestAccountDeletionEndsBuyerMeasuresAndClosesTheirAppeals(t *testing.T) {
 	if n := f.count(t, "SELECT count(*) FROM moderation.measure_revisions WHERE measure_id = ANY($1) AND system_cause = 'ACCOUNT_DELETED'", []uuid.UUID{restriction.ID, suspension.ID}); n != 2 {
 		t.Fatalf("結束的版本要記系統原因：%d", n)
 	}
+	for _, id := range []uuid.UUID{restriction.ID, suspension.ID} {
+		view := mustV[Measure](t)(f.module.Measure(ctx, id))
+		last := view.Revisions[len(view.Revisions)-1]
+		if last.Author.AdminID != nil || last.Author.SystemCause == nil || *last.Author.SystemCause != MeasureSystemCauseAccountDeleted {
+			t.Fatalf("後台版本歷史的作者要是帳號已刪除：%+v", last.Author)
+		}
+	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.measure_requests WHERE state = 'CLOSED' AND close_cause = 'ENDED'"); n != 3 {
 		t.Fatalf("三筆申覆要關閉：%d", n)
 	}
@@ -308,6 +316,14 @@ func TestAnAcceptedAppealRevokesEachKindAndARejectedOneChangesNothing(t *testing
 			}
 		}
 	}
+	if len(seen.ended) != 3 {
+		t.Fatalf("三種處分成立各一個結束事件：%+v", seen.ended)
+	}
+	for _, e := range seen.ended {
+		if e.Reason != RevokeAppealAccepted {
+			t.Fatalf("結束事件要帶申覆成立，通知才只寄申覆結果：%+v", e)
+		}
+	}
 	if len(seen.decided) != 6 {
 		t.Fatalf("裁定事件 %d 筆", len(seen.decided))
 	}
@@ -336,6 +352,11 @@ func TestAHideAppealRestoresTheContentOnlyWhenAccepted(t *testing.T) {
 			t.Parallel()
 			f := setup(t)
 			seen := f.watchEnforcements()
+			var causes []policy.RestoreCause
+			events.Subscribe(f.bus, func(_ context.Context, e social.ContentRestored) error {
+				causes = append(causes, e.Cause)
+				return nil
+			})
 			w, caseID, hidden := f.hiddenComment(t)
 			f.enforcementAppeal(t, w.author, w.authorAccount, hidden)
 			f.ruleOnAppeal(t, hidden, outcome)
@@ -343,6 +364,9 @@ func TestAHideAppealRestoresTheContentOnlyWhenAccepted(t *testing.T) {
 			revoked := f.count(t, "SELECT count(*) FROM moderation.violations WHERE id = $1 AND status = 'REVOKED'", hidden) == 1
 			if restored != (outcome == RequestAccepted) || revoked != (outcome == RequestAccepted) {
 				t.Fatalf("restored=%v revoked=%v", restored, revoked)
+			}
+			if outcome == RequestAccepted && (len(causes) != 1 || causes[0] != policy.RestoreAppealAccepted) {
+				t.Fatalf("還原事件要帶申覆成立，通知才只寄申覆結果：%v", causes)
 			}
 			if len(seen.decided) != 1 || seen.decided[0].Kind != EnforcementHiddenContent || seen.decided[0].Outcome != outcome {
 				t.Fatalf("裁定事件 %+v", seen.decided)
@@ -357,6 +381,11 @@ func TestAHideAppealRestoresTheContentOnlyWhenAccepted(t *testing.T) {
 func TestRevokingAHideClosesItsPendingAppeal(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
+	var causes []policy.RestoreCause
+	events.Subscribe(f.bus, func(_ context.Context, e social.ContentRestored) error {
+		causes = append(causes, e.Cause)
+		return nil
+	})
 	w, caseID, hidden := f.hiddenComment(t)
 	f.enforcementAppeal(t, w.author, w.authorAccount, hidden)
 	detail := mustV[CaseDetail](t)(f.module.Case(context.Background(), caseID))
@@ -371,6 +400,9 @@ func TestRevokingAHideClosesItsPendingAppeal(t *testing.T) {
 	}
 	if n := f.indefiniteCaseHolds(t, caseID); n != 0 {
 		t.Fatalf("快照要回到有期限：%d", n)
+	}
+	if len(causes) != 1 || causes[0] != "" {
+		t.Fatalf("直接撤銷隱藏的還原事件不能標成申覆成立，通知才會寄：%v", causes)
 	}
 }
 
@@ -391,5 +423,44 @@ func TestALateAppealKeepsTheSnapshotsUntilItIsDecided(t *testing.T) {
 	f.ruleOnAppeal(t, hidden, RequestRejected)
 	if f.indefiniteCaseHolds(t, caseID) != 0 || f.caseHoldsUntil(t, caseID, f.clock().Add(appealPeriod)) == 0 {
 		t.Fatal("裁定後從裁定時間起算期限")
+	}
+}
+
+func TestBuyerMeasureActionsMatchWhatTheServerAccepts(t *testing.T) {
+	t.Parallel()
+	for name, rule := range map[string]bool{"申覆待決": false, "申覆駁回後": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			f := setup(t)
+			buyerID, accountID := f.newBuyer(t)
+			created := f.buyerMeasure(t, buyerID, BuyerRestriction, BuyerMeasurePeriod{UntilLifted: true})
+			f.enforcementAppeal(t, buyerID, accountID, created.ID)
+			if rule {
+				f.ruleOnAppeal(t, created.ID, RequestRejected)
+			}
+			m := mustV[Measure](t)(f.module.Measure(ctx, created.ID))
+			if !m.CanExtend() || !m.CanShorten() || !m.CanRevoke() || m.CanEnd() || m.CanUpdateStatement() || m.CanDecideAppeal() == rule {
+				t.Fatalf("可做的動作：extend=%v shorten=%v revoke=%v end=%v statement=%v decide=%v", m.CanExtend(), m.CanShorten(), m.CanRevoke(), m.CanEnd(), m.CanUpdateStatement(), m.CanDecideAppeal())
+			}
+			if reasons := m.ActionUnavailableReasons(MeasureActionUpdateStatement); len(reasons) != 1 {
+				t.Fatalf("理由不可改只有一個原因：%v", reasons)
+			}
+			end := f.clock().Add(48 * time.Hour)
+			updated := mustV[Measure](t)(f.module.UpdateMeasure(ctx, UpdateMeasureInput{
+				MeasureID: m.ID, AdminID: 9, Action: "/test/Update", ExpectedVersion: m.Version, ChangeEndsAt: true, EndsAt: &end,
+			}))
+			revoked := mustV[Measure](t)(f.module.RevokeMeasure(ctx, RevokeMeasureInput{
+				MeasureID: m.ID, AdminID: 9, Action: "/test/Revoke", ExpectedVersion: updated.Version, Reason: RevokeAdminCorrection,
+			}))
+			if revoked.CanRevoke() || revoked.CanExtend() {
+				t.Fatalf("撤銷後不能再改：revoke=%v extend=%v", revoked.CanRevoke(), revoked.CanExtend())
+			}
+			if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{
+				MeasureID: m.ID, AdminID: 9, Action: "/test/Revoke", ExpectedVersion: revoked.Version, Reason: RevokeAdminCorrection,
+			}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+				t.Fatalf("伺服器要拒絕：%v", err)
+			}
+		})
 	}
 }

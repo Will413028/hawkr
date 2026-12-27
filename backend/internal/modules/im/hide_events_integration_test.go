@@ -64,10 +64,10 @@ func TestHidePublishesMessageHiddenForTheSenderAndRestorePublishesMessageRestore
 	if n := f.scalar(t, "SELECT count(*) FROM im.hides WHERE message_id = $1", storeMsg.ID); n != 0 || len(hidden.all()) != 1 {
 		t.Fatalf("被拒的隱藏不得留列或發事件：hides=%d events=%d", n, len(hidden.all()))
 	}
-	mustHide(t)(f.m.Restore(ctx, im.RestoreInput{MessageID: buyerMsg.ID, AdminID: 1, Reason: "誤判", SourceRef: "moderation:case:5"}))
+	mustHide(t)(f.m.Restore(ctx, im.RestoreInput{MessageID: buyerMsg.ID, AdminID: 1, Reason: "誤判", SourceRef: "moderation:case:5", Cause: policy.RestoreAppealAccepted}))
 	gotR := restored.all()
 	if len(gotR) != 1 || gotR[0].SanctionID != h.ID || gotR[0].MessageID != buyerMsg.ID || gotR[0].AuthorKind != im.PartyBuyer || gotR[0].AuthorID != b1 ||
-		gotR[0].Category != policy.Spam || gotR[0].SourceRef != "moderation:case:5" || gotR[0].AppealPath != policy.AppealNone {
+		gotR[0].Category != policy.Spam || gotR[0].SourceRef != "moderation:case:5" || gotR[0].AppealPath != policy.AppealNone || gotR[0].Cause != policy.RestoreAppealAccepted {
 		t.Fatalf("restored=%+v", gotR)
 	}
 }

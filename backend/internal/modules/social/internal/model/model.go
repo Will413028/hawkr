@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 const (
@@ -307,6 +308,7 @@ type RestoreInput struct {
 	Target  Target
 	AdminID int64
 	Reason  string
+	Cause   policy.RestoreCause
 
 	SourceRef string
 }

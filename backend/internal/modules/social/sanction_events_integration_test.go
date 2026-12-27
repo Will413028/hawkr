@@ -65,13 +65,13 @@ func TestHidePublishesContentHiddenOnceAndRestorePublishesContentRestored(t *tes
 	if again := mustV[social.Hide](t)(f.module.Hide(ctx, in)); again.Created || len(hidden.all()) != 1 {
 		t.Fatalf("冪等的重複隱藏不得再發事件：%+v events=%d", again, len(hidden.all()))
 	}
-	r := mustV[social.Hide](t)(f.module.Restore(ctx, social.RestoreInput{Target: target, AdminID: 5, Reason: "誤判", SourceRef: "moderation:case:7"}))
+	r := mustV[social.Hide](t)(f.module.Restore(ctx, social.RestoreInput{Target: target, AdminID: 5, Reason: "誤判", SourceRef: "moderation:case:7", Cause: policy.RestoreAppealAccepted}))
 	gotR := restored.all()
 	if len(gotR) != 1 {
 		t.Fatalf("restored events=%d", len(gotR))
 	}
 	er := gotR[0]
-	if er.SanctionID != r.ID || er.SanctionID != h.ID || er.Target != target || er.Author.ID != buyerID || er.Category != policy.Spam || er.SourceRef != "moderation:case:7" || er.AppealPath != policy.AppealNone {
+	if er.SanctionID != r.ID || er.SanctionID != h.ID || er.Target != target || er.Author.ID != buyerID || er.Category != policy.Spam || er.SourceRef != "moderation:case:7" || er.AppealPath != policy.AppealNone || er.Cause != policy.RestoreAppealAccepted {
 		t.Fatalf("event=%+v", er)
 	}
 }

@@ -199,6 +199,7 @@ const (
 	MeasureSystemCauseStoreClosed    = sanction.MeasureSystemCauseStoreClosed
 	MeasureSystemCauseContentMatch   = sanction.MeasureSystemCauseContentMatch
 	MeasureSystemCauseMeasureEnded   = sanction.MeasureSystemCauseMeasureEnded
+	MeasureSystemCauseAccountDeleted = sanction.MeasureSystemCauseAccountDeleted
 	MeasureStatusEnforced            = sanction.MeasureStatusEnforced
 	MeasureStatusRevoked             = sanction.MeasureStatusRevoked
 	StateIssued                      = sanction.StateIssued
@@ -306,6 +307,10 @@ func ActionUnavailableText(reason MeasureActionUnavailableReason, action Measure
 }
 
 func MeasureSystemCauseValues() []MeasureSystemCause { return sanction.MeasureSystemCauseValues() }
+
+func MatchReviewSystemCauseValues() []MeasureSystemCause {
+	return sanction.MatchReviewSystemCauseValues()
+}
 
 func MeasureCreatorSystemCauseValues() []MeasureSystemCause {
 	return sanction.MeasureCreatorSystemCauseValues()
