@@ -4,7 +4,7 @@
 
 ## 不變量
 
-- 每次送出在呼叫方 transaction 凍結 owner 證據並放 `REPORT_CASE` hold；`report_submissions` 只保存 owner kind 與快照 ID。新檢舉順序是無鎖 quota 預檢 → owner row lock 與 freeze → moderation case lock／insert → quota recheck 與 bump；超額時整筆回滾。補充（`supplement`）同樣先 owner 後 case，不動額度。跨模組鎖依 backend 的全域底層到上層順序，owner snapshot 與 hold 原子提交。
+- 每次送出在呼叫方 transaction 凍結 owner 證據並放 `REPORT_CASE` hold；`report_submissions` 只保存 owner kind 與快照 ID。新檢舉順序是無鎖 quota 預檢 → owner row lock 與 freeze → moderation case lock／insert → quota recheck 與 bump；超額時整筆回滾。補充（`supplement`）同樣先 owner 後 case，不動額度。`request_id` 重送先於任何額度、限流與上限：case lock 之後用 `replayFirst` 重查再檢查；短時限流先問 `CountsAsSupplement`。跨模組鎖依 backend 的全域底層到上層順序，owner snapshot 與 hold 原子提交。
 - 檢舉人守門鎖（`lockReporter`：店家 `Seller.LockNotRetired`、買家 `Buyer.LockNotClosed`，`FOR KEY SHARE`）與目標 owner row locks 都在 moderation case lock 前；已退場或關閉回檢舉人專屬 NotFound，並與清除訂閱者序列化（見 `internal/retention/AGENTS.md`）。必要條件：新檢舉在凍結前，店家已被 `CapChatRead` 擋、買家沒有；鎖擋的是凍結前返回的重送與對進行中案件的補充。
 - 每日額度、去重與冪等的規則見模組 `AGENTS.md`。
 - 檢舉人是買家或店家（`SubmitInput.ReporterBuyerID`、`ReporterStoreID` 恰好一個為正）：店家只能檢舉 CHAT_MESSAGE，`MessageForReport` 以 `im.Party` 的店家核對對話方；本人核對（`notSelf`）以帳號比，店家取 `seller.Store` 的 `AccountID`；額度走 `BumpStoreDailyCount`。REVIEW_REPLY 由買家檢舉，經 `ReviewForReport` 讀回覆，沒有回覆或已被下架是 NotFound（`TestReviewReplyTakedownHidesOnlyTheReply`）。

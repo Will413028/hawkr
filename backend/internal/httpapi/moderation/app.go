@@ -30,7 +30,7 @@ import (
 
 type Reports interface {
 	SubmitReport(ctx context.Context, in moderation.SubmitInput) (moderation.SubmitResult, error)
-	HasOpenReport(ctx context.Context, in moderation.SubmitInput) (bool, error)
+	CountsAsSupplement(ctx context.Context, in moderation.SubmitInput) (bool, error)
 	MyReports(ctx context.Context, buyerID int64, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
 	MyStoreReports(ctx context.Context, storeID int64, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
 }
@@ -116,8 +116,12 @@ func (h *App) SubmitReport(ctx context.Context, req *connect.Request[pb.SubmitRe
 	reporter.Category = rpc.EnumFromProto[policy.Category](req.Msg.GetCategory())
 	reporter.Description = req.Msg.GetDescription()
 	reporter.RequestID = requestID
-	if err := h.countSupplement(ctx, reporter); err != nil {
+	acct, err := rpc.RequireAccount(ctx)
+	if err != nil {
 		return nil, err
+	}
+	if err := h.countSupplement(ctx, acct.ID, reporter); err != nil {
+		return nil, rpc.WithFieldPaths(err, submitPaths)
 	}
 	res, err := h.reports.SubmitReport(ctx, reporter)
 	if err != nil {
@@ -130,19 +134,15 @@ func (h *App) SubmitReport(ctx context.Context, req *connect.Request[pb.SubmitRe
 	}), nil
 }
 
-func (h *App) countSupplement(ctx context.Context, in moderation.SubmitInput) error {
-	supplement, err := h.reports.HasOpenReport(ctx, in)
+func (h *App) countSupplement(ctx context.Context, accountID int64, in moderation.SubmitInput) error {
+	supplement, err := h.reports.CountsAsSupplement(ctx, in)
 	if err != nil || !supplement {
-		return err
-	}
-	acct, err := rpc.RequireAccount(ctx)
-	if err != nil {
 		return err
 	}
 	limits := make([]httpseller.Limit, len(httpseller.ReportSubmitQuotas))
 	for i, q := range httpseller.ReportSubmitQuotas {
 		limits[i] = httpseller.Limit{
-			Key:   "report|" + moderationv1alpha1connect.ModerationAppServiceSubmitReportProcedure + "|" + q.Window.String() + "|" + strconv.FormatInt(acct.ID, 10),
+			Key:   "report|" + moderationv1alpha1connect.ModerationAppServiceSubmitReportProcedure + "|" + q.Window.String() + "|" + strconv.FormatInt(accountID, 10),
 			Quota: q.Limit, Window: q.Window,
 		}
 	}

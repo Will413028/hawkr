@@ -40,10 +40,6 @@ type fakeReports struct {
 	open     bool
 }
 
-func (f *fakeReports) HasOpenReport(context.Context, moderation.SubmitInput) (bool, error) {
-	return f.open, f.err
-}
-
 type fakeLimiter struct {
 	got  []httpseller.Limit
 	deny bool
@@ -57,6 +53,10 @@ func (f *fakeLimiter) Allow(limits ...httpseller.Limit) (bool, time.Duration) {
 func (f *fakeReports) MyStoreReports(_ context.Context, storeID int64, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error) {
 	f.gotStore, f.gotSize, f.gotAfter = storeID, size, after
 	return f.page, f.err
+}
+
+func (f *fakeReports) CountsAsSupplement(context.Context, moderation.SubmitInput) (bool, error) {
+	return f.open, f.err
 }
 
 func (f *fakeReports) SubmitReport(_ context.Context, in moderation.SubmitInput) (moderation.SubmitResult, error) {

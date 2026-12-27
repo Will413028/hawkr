@@ -98,7 +98,7 @@ var trimmedColumns = []trimmedColumn{
 	{table: "moderation.violations", column: "revoke_note", constraint: "violations_revoke_note_check",
 		extra: map[string]any{"store_id": int64(1), "origin_measure_id": hideTarget, "status": "REVOKED", "revoked_at": sellerEpoch, "revoked_reason": "OTHER", "revoked_by_admin_id": int64(1)}},
 	{table: "moderation.cases", column: "decision_note", constraint: "cases_decision_note_check",
-		extra: map[string]any{"closed_at": sellerEpoch, "opened_at": sellerEpoch, "decision": "VIOLATION", "decided_by_admin_id": int64(1)}},
+		extra: map[string]any{"subject_buyer_id": int64(1), "closed_at": sellerEpoch, "opened_at": sellerEpoch, "decision": "VIOLATION", "decided_by_admin_id": int64(1)}},
 	{table: "social.post_schedules", column: "scheduled_by_ref", constraint: "post_schedules_by_ref_check"},
 	{table: "social.posts", column: "body", constraint: "posts_body_check"},
 	{table: "social.comments", column: "body", constraint: "comments_body_check"},

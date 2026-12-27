@@ -214,8 +214,8 @@ func (m *Module) SubmitReport(ctx context.Context, in SubmitInput) (SubmitResult
 	return m.report.Submit(ctx, in)
 }
 
-func (m *Module) HasOpenReport(ctx context.Context, in SubmitInput) (bool, error) {
-	return m.report.HasOpenReport(ctx, in)
+func (m *Module) CountsAsSupplement(ctx context.Context, in SubmitInput) (bool, error) {
+	return m.report.CountsAsSupplement(ctx, in)
 }
 
 func (m *Module) MyReports(ctx context.Context, buyerID int64, after *ReportCursor, size int32) (ReportPage, error) {

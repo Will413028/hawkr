@@ -30,7 +30,7 @@ func (p *pagedCommunity) SubmitReport(context.Context, moderation.SubmitInput) (
 	return moderation.SubmitResult{}, nil
 }
 
-func (p *pagedCommunity) HasOpenReport(context.Context, moderation.SubmitInput) (bool, error) {
+func (p *pagedCommunity) CountsAsSupplement(context.Context, moderation.SubmitInput) (bool, error) {
 	return false, nil
 }
 
