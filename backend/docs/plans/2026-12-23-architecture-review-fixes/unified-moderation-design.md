@@ -427,6 +427,7 @@ S2 → S3 → S4 ─────┴→ S5 → S6 → S8 → S9 → S10
 - **13a（admin）**：合併列表的篩選與排序，待辦連結。
 - **13b（api、httpapi、identity、buyer、admin）**：會員列表篩選、詳情頁、直接下處分。受限清單由 `moderation` 分頁、httpapi 向 `identity` 補顯示資料，不跨模組查表。測試：翻頁不漏不重；期間沒選不能送出。
 - **13c（admin、httpapi）**：措施頁支援買家與解除，案件頁裁定隱藏的申覆。
+- S4 留下的兩項，在 13c 做：`ListMeasureNotes` 支援買家措施（`CreateMeasureNote` 寫得進去，讀取卻回找不到）；決定對話框加「給檢舉人的說明」輸入欄（`decision_note` 已能儲存與顯示）。
 - 13a、13b、13c 的檔案不重疊，前提是各自只改 `reports/`、`members/`、`measures/` 與案件頁。案件頁只由 13c 改。
 
 ---
