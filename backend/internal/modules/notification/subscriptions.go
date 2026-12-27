@@ -47,6 +47,8 @@ func (m *Module) subscriptions() []subscription {
 		notify(m.OnSuspended, "account_suspended"),
 		erase(m.PurgeTokensOnSuspended),
 		notify(m.OnUnsuspended, "account_unsuspended"),
+		notify(m.OnBuyerRestricted, "buyer_restricted"),
+		notify(m.OnBuyerRestrictionLifted, "buyer_restriction_lifted"),
 
 		notify(m.OnCommentCreated, "comment_created"),
 		notify(m.OnCommentRepliedToBuyer, "comment_replied_buyer"),

@@ -61,6 +61,17 @@ type BuyerFavorite struct {
 	CreatedAt time.Time
 }
 
+type BuyerRestriction struct {
+	ID             uuid.UUID
+	BuyerID        int64
+	ReasonCategory string
+	ReasonText     string
+	SourceRef      string
+	RestrictedAt   time.Time
+	ReleasedAt     *time.Time
+	ReleaseReason  *string
+}
+
 type BuyerSellerSubscription struct {
 	BuyerID   int64
 	StoreID   int64

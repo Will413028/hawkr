@@ -75,6 +75,11 @@ func (s *Service) Send(ctx context.Context, in model.SendInput) (model.Message, 
 		if err := s.closedGuardError(l, buyerErr, storeErr, sender); err != nil {
 			return err
 		}
+		if sender == model.PartyBuyer {
+			if err := s.d.Buyers.RequireUnrestricted(ctx, t.buyerID); err != nil {
+				return err
+			}
+		}
 		seq, err := q.AllocateSeq(ctx, store.AllocateSeqParams{
 			NewID: s.d.NewID(), BuyerID: t.buyerID, StoreID: t.store.StoreID, SenderKind: string(sender),
 		})

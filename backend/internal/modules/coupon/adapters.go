@@ -30,6 +30,11 @@ type couponBuyers struct{ buyers buyerReader }
 type buyerReader interface {
 	BatchMeta(ctx context.Context, ids []int64) ([]buyer.Profile, error)
 	LockExisting(ctx context.Context, ids []int64) ([]int64, error)
+	RequireUnrestricted(ctx context.Context, buyerID int64) error
+}
+
+func (b couponBuyers) RequireUnrestricted(ctx context.Context, buyerID int64) error {
+	return b.buyers.RequireUnrestricted(ctx, buyerID)
 }
 
 func (b couponBuyers) Existing(ctx context.Context, ids []int64) ([]int64, error) {

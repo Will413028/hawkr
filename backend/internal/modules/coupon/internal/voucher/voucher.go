@@ -21,6 +21,7 @@ import (
 type Buyers interface {
 	Existing(ctx context.Context, ids []int64) ([]int64, error)
 	LockExisting(ctx context.Context, ids []int64) ([]int64, error)
+	RequireUnrestricted(ctx context.Context, buyerID int64) error
 }
 
 type Deps struct {
@@ -129,6 +130,9 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 		now := s.d.Now()
 		if len(open) != 1 {
 			return model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
+		}
+		if err := s.d.Buyers.RequireUnrestricted(ctx, buyerID); err != nil {
+			return err
 		}
 		if err := qualifier.Check(ctx, c, buyerID, members, now); err != nil {
 			return err

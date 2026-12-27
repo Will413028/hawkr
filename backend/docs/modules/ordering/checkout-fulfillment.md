@@ -15,6 +15,7 @@
   - `OnPaymentChanged(SUCCEEDED)` 同 tx 逐單鎖表（查無訂單記 `ordering.payment_order_missing` error 並入列該張的自動全額退款）：`PENDING_PAYMENT` 驗金額與幣別（D-3，不符不轉 `PAID`、記 `ordering.payment_amount_mismatch` error 並入列只退這一張的自動全額退款，金額是付款列上這張訂單的金額，同一筆付款的其他訂單照常成立；訂單不在這個 transaction 取消，還庫存要鎖 catalog 會違反鎖順序，由付款逾時 job 取消），相符轉 `PAID` 算 `handling_due_at` 發 `OrderPaid`；`PAID`/`SHIPPED`/`COMPLETED` 冪等不退款（D-4）；`CANCELLED` 入列 `ordering.submit_refund`（`Auto: true`，鍵 `late_pay:<payment_id>:<order_no>`，N10；不符與查無訂單的退款用同一把鍵與同一段程式）。
   - 付款期限 30 分鐘：週期 job `ordering.cancel_expired_payments`（每分鐘）與停權（`seller.StoreSuspended` 入列 `ordering.cancel_store_pending_orders`）走群組原子取消（見 §3），到期兄弟單記 `PAYMENT_TIMEOUT`、連帶兄弟單記 `CHECKOUT_GROUP_CANCELLED`，並入列 `ordering.close_payment`。兩個 job 逐群組處理：一個群組失敗記 log、繼續下一個，整輪結束回傳合併的錯誤讓 job 重試；ctx 取消時立即停止。
 - 冪等：`request_hash` 使用 `platform/idempotency.Hash`（32-byte `BYTEA`），依序納入：依 `sku_id` 排序的品項（`sku_id`、件數、預期單價、幣別）、券 id（空為 `""`）、收件人（去空白姓名、`phone.NormalizeToLocal` 電話、`postaladdr.Normalize` 地址）、依 `store_id` 排序的各店選擇（`shipping_option_handle`、`expected_shipping_fee` 與幣別、去空白備註）；不含 `idempotency_key` 與時間。
+- 買家限制（`backend/docs/modules/buyer.md` §6a）：`ConfirmCheckout` 在冪等重送判定之後、鎖住買家之後檢查；同鍵重送回原訂單，新的結帳回 `PERMISSION_DENIED` 與 `BUYER_RESTRICTED`，不留結帳列、不扣庫存。`CreateFromAcceptance` 不查，由 procurement 在接受報價時查。
 - RFQ 接受報價建單：模組 API `CreateFromAcceptance`（§8），與 procurement 的接受報價同 tx，冪等鍵是接受單 UUID。明細與地址見 §9.1（D8）。
 
 ## 5. 完成與撥款

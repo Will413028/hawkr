@@ -14,6 +14,7 @@ import (
 
 type Buyers interface {
 	LockActive(ctx context.Context, buyerID int64) error
+	RequireUnrestricted(ctx context.Context, buyerID int64) error
 	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
 }
 
@@ -37,7 +38,10 @@ func (r Resolver) requireBuyer(ctx context.Context, buyerID int64) error {
 	if buyerID <= 0 {
 		return apperr.ForUser(apperr.KindPermissionDenied, text.CallerBuyerRequired(uitext.LocaleFrom(ctx)))
 	}
-	return r.Buyers.LockActive(ctx, buyerID)
+	if err := r.Buyers.LockActive(ctx, buyerID); err != nil {
+		return err
+	}
+	return r.Buyers.RequireUnrestricted(ctx, buyerID)
 }
 
 func (r Resolver) buyerWrite(ctx context.Context, buyerID, storeID int64) error {

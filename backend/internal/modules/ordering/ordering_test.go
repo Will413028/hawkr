@@ -34,6 +34,8 @@ type stubBuyers struct{}
 
 func (stubBuyers) LockActive(context.Context, int64) error { return nil }
 
+func (stubBuyers) RequireUnrestricted(context.Context, int64) error { return nil }
+
 func (stubBuyers) AccountIDByBuyerID(_ context.Context, buyerID int64) (int64, error) {
 	return buyerID, nil
 }

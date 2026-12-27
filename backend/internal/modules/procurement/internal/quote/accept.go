@@ -92,6 +92,9 @@ func (s Service) acceptOnce(ctx context.Context, in AcceptInput, hash []byte) (m
 		if j.refusal != nil {
 			return j.refusal
 		}
+		if err := s.Buyers.RequireUnrestricted(ctx, in.BuyerID); err != nil {
+			return err
+		}
 		resp, version, published := j.response, j.version, j.published
 		if !sameArea(published, in.Recipient) {
 			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the delivery address is outside the area the rfq was published for").WithReason(apperr.ReasonRfqDestinationMismatch)

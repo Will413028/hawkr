@@ -158,7 +158,7 @@ func (f *fixture) revise(edit func(*store.InsertRevisionParams)) {
 func (f *fixture) publish() (uuid.UUID, string) {
 	f.t.Helper()
 	ctx := context.Background()
-	svc := rfq.Service{DB: f.d, Now: func() time.Time { return f.now }, Events: f.bus, Blocks: allStores{}, Open: allStores{}}
+	svc := rfq.Service{DB: f.d, Now: func() time.Time { return f.now }, Events: f.bus, Blocks: allStores{}, Open: allStores{}, Buyers: acceptParties{}}
 	q := store.New(f.d.Conn(ctx))
 	set := uuid.NewV7()
 	must(f.t, q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: set, RequestID: f.request, RequestRevisionID: f.revision, BuyerID: f.buyer, Now: f.now}))
@@ -280,7 +280,9 @@ func (allStores) OpenStoreIDs(_ context.Context, ids []int64) (map[int64]struct{
 type acceptParties struct{}
 
 func (acceptParties) LockActive(context.Context, int64) error { return nil }
-func (acceptParties) LockOpen(context.Context, []int64) error { return nil }
+
+func (acceptParties) RequireUnrestricted(context.Context, int64) error { return nil }
+func (acceptParties) LockOpen(context.Context, []int64) error          { return nil }
 
 type acceptOrders struct{}
 

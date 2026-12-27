@@ -791,3 +791,26 @@ func TestPublicationCarriesTheSpecAndTheExactMatchRequirementToSellers(t *testin
 	_, err = f.service().PreviewPublication(ctx, replayed)
 	wantInvalid(t, err, "client_request_id")
 }
+
+func TestARestrictedBuyerReplaysAPublicationAndCannotExecuteAnother(t *testing.T) {
+	f := newFixture(t)
+	in := f.executeIn(f.approved(f.publicationIn()))
+	first, err := f.execute(in)
+	must(t, err)
+	restricted := f.service()
+	restricted.Buyers = fakeBuyer{restricted: apperr.DeveloperOnly(apperr.KindPermissionDenied, "restricted").WithReason(apperr.ReasonBuyerRestricted)}
+	again, err := restricted.ExecutePublication(t.Context(), in)
+	must(t, err)
+	if !again.Replayed || again.ID != first.ID {
+		t.Fatalf("受限買家重送要回原結果：%+v", again)
+	}
+	next := f.approved(f.publicationIn())
+	_, err = restricted.ExecutePublication(t.Context(), f.executeIn(next))
+	wantKind(t, err, apperr.KindPermissionDenied)
+	if n, e := f.count("procurement.rfq_publications"), len(f.events()); n != 1 || e != 1 {
+		t.Fatalf("發布 %d、事件 %d（要 1、1）", n, e)
+	}
+	if state, _ := f.approvalState(next.ApprovalID); state != "PENDING" {
+		t.Fatalf("被拒的發布動到核准：%s", state)
+	}
+}

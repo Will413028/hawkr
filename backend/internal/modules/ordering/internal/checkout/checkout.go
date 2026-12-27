@@ -40,6 +40,7 @@ type Calendar interface {
 
 type Buyers interface {
 	LockActive(ctx context.Context, buyerID int64) error
+	RequireUnrestricted(ctx context.Context, buyerID int64) error
 }
 
 type Stores interface {
@@ -408,6 +409,9 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 			if kind := apperr.KindOf(err); kind == apperr.KindNotFound || kind == apperr.KindFailedPrecondition {
 				return apperr.ForUser(apperr.KindFailedPrecondition, text.OrderingBuyerInactive(l))
 			}
+			return err
+		}
+		if err := s.d.Buyers.RequireUnrestricted(ctx, normIn.Owner.BuyerID); err != nil {
 			return err
 		}
 

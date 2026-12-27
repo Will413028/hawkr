@@ -263,3 +263,28 @@ func TestAcceptRequiresItsPorts(t *testing.T) {
 	}
 	f.noAcceptance()
 }
+
+func TestARestrictedBuyerReplaysAnAcceptanceAndCannotAcceptAnother(t *testing.T) {
+	f := newFixture(t)
+	r := f.respond(f.publication, 11, version{goods: 400})
+	restricted := f.service()
+	restricted.Buyers = fakeParties{restricted: apperr.DeveloperOnly(apperr.KindPermissionDenied, "restricted").WithReason(apperr.ReasonBuyerRestricted)}
+	_, err := restricted.Accept(t.Context(), f.acceptIn(r, 1))
+	wantKind(t, err, apperr.KindPermissionDenied)
+	f.noAcceptance()
+
+	in := f.acceptIn(r, 1)
+	first, err := f.service().Accept(t.Context(), in)
+	must(t, err)
+	again, err := restricted.Accept(t.Context(), in)
+	must(t, err)
+	if !again.Replayed || again.ID != first.ID || again.OrderNo != first.OrderNo {
+		t.Fatalf("受限買家重送要回原結果：%+v", again)
+	}
+	must(t, f.service().OnOrderCancelled(t.Context(), ordering.OrderCancelled{OrderNo: first.OrderNo}))
+	_, err = restricted.Accept(t.Context(), f.acceptIn(r, 1))
+	wantKind(t, err, apperr.KindPermissionDenied)
+	if n := f.count("procurement.buyer_quote_acceptances"); n != 1 {
+		t.Fatalf("被拒的接受留下了紀錄：%d", n)
+	}
+}

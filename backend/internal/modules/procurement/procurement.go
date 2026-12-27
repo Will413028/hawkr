@@ -174,7 +174,7 @@ func newModule(d ports) *Module {
 	m.snapshots = snapshot.Reader{DB: d.DB, Ledger: ledger}
 	m.convs = conversation.Service{DB: d.DB, Now: d.Now, Retention: m.retention}
 	m.candidates = search.Reader{DB: d.DB}
-	m.rfq = rfq.Service{DB: d.DB, Now: d.Now, Events: d.Events}
+	m.rfq = rfq.Service{DB: d.DB, Now: d.Now, Events: d.Events, Buyers: d.Buyers}
 	if d.Sellers != nil {
 		m.rfq.Blocks, m.rfq.Open = blockingStores{d.Sellers}, openStores{d.Sellers}
 	}

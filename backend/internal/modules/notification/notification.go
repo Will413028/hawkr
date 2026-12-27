@@ -180,6 +180,14 @@ func (m *Module) OnUnsuspended(ctx context.Context, e identity.AccountUnsuspende
 	return m.intake.OnUnsuspended(ctx, e)
 }
 
+func (m *Module) OnBuyerRestricted(ctx context.Context, e buyer.BuyerRestricted) error {
+	return m.intake.OnBuyerRestricted(ctx, e)
+}
+
+func (m *Module) OnBuyerRestrictionLifted(ctx context.Context, e buyer.BuyerRestrictionLifted) error {
+	return m.intake.OnBuyerRestrictionLifted(ctx, e)
+}
+
 func (m *Module) OnCommentCreated(ctx context.Context, e social.CommentCreated) error {
 	return m.intake.OnCommentCreated(ctx, e)
 }

@@ -1,0 +1,337 @@
+{
+  "mutants": [
+    {
+      "id": "one-row-per-buyer",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/db/migrations/20261227090425_buyer_restrictions.sql",
+      "old": "(\"buyer_id\", \"source_ref\") WHERE",
+      "new": "(\"buyer_id\") WHERE",
+      "test": "internal/modules/buyer ^TestEachSourceRestrictsUntilEveryOneIsLifted$",
+      "why": "唯一規則變成一個買家一筆，第二個來源寫不進去"
+    },
+    {
+      "id": "same-source-inserts-again",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/restriction/restriction.go",
+      "old": "if err == nil {\n\t\t\trec = restrictionOf(current)",
+      "new": "if err == nil && false {\n\t\t\trec = restrictionOf(current)",
+      "test": "internal/modules/buyer ^TestEachSourceRestrictsUntilEveryOneIsLifted$",
+      "why": "重送同一來源不回既有紀錄"
+    },
+    {
+      "id": "second-source-publishes-again",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/restriction/restriction.go",
+      "old": "if restricted {\n\t\t\treturn nil\n\t\t}\n\t\treturn events.Publish(ctx, s.deps.Events, model.BuyerRestricted{",
+      "new": "if restricted && false {\n\t\t\treturn nil\n\t\t}\n\t\treturn events.Publish(ctx, s.deps.Events, model.BuyerRestricted{",
+      "test": "internal/modules/buyer ^TestEachSourceRestrictsUntilEveryOneIsLifted$",
+      "why": "第二個來源再發一次成立事件"
+    },
+    {
+      "id": "lifting-one-source-publishes",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/restriction/restriction.go",
+      "old": "if restricted {\n\t\t\treturn nil\n\t\t}\n\t\treturn events.Publish(ctx, s.deps.Events, model.BuyerRestrictionLifted{",
+      "new": "if restricted && false {\n\t\t\treturn nil\n\t\t}\n\t\treturn events.Publish(ctx, s.deps.Events, model.BuyerRestrictionLifted{",
+      "test": "internal/modules/buyer ^TestEachSourceRestrictsUntilEveryOneIsLifted$",
+      "why": "還有來源未解除就發解除事件"
+    },
+    {
+      "id": "released-rows-still-restrict",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/store/restrictions.sql.go",
+      "old": "    WHERE buyer_id = $1 AND released_at IS NULL",
+      "new": "    WHERE buyer_id = $1",
+      "test": "internal/modules/buyer ^TestEachSourceRestrictsUntilEveryOneIsLifted$",
+      "why": "解除過的列仍算受限"
+    },
+    {
+      "id": "closed-buyer-can-be-restricted",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/restriction/restriction.go",
+      "old": "if buyerRow.Status == string(model.Closed) {",
+      "new": "if buyerRow.Status == string(model.Closed) && false {",
+      "test": "internal/modules/buyer ^TestRestrictionInputsAndBuyerStates$",
+      "why": "已關閉的買家仍可限制"
+    },
+    {
+      "id": "restriction-reads-without-the-lock",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/restriction/restriction.go",
+      "old": "q.LockBuyerForTransition(ctx, buyerID)",
+      "new": "q.ByID(ctx, buyerID)",
+      "test": "internal/modules/buyer ^TestRestrictionWaitsForClosingAndIsRejected$",
+      "why": "限制不鎖買家列，與關閉並行時寫進已關閉的買家"
+    },
+    {
+      "id": "reserved-release-reason-accepted",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/restriction/restriction.go",
+      "old": "if reason == model.ReleaseReasonAccountDeleted {",
+      "new": "if reason == model.ReleaseReasonAccountDeleted && false {",
+      "test": "internal/modules/buyer ^TestRestrictionInputsAndBuyerStates$",
+      "why": "手動解除可以用帳號刪除保留的原因"
+    },
+    {
+      "id": "unknown-category-reaches-the-database",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/restriction/restriction.go",
+      "old": "if !slices.Contains(policy.Values(), in.Category) {",
+      "new": "if !slices.Contains(policy.Values(), in.Category) && false {",
+      "test": "internal/modules/buyer ^TestRestrictionInputsAndBuyerStates$",
+      "why": "類別不在政策分類時不回輸入錯誤"
+    },
+    {
+      "id": "blank-source-reaches-the-database",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/restriction/restriction.go",
+      "old": "if ref == \"\" {",
+      "new": "if ref == \"\" && false {",
+      "test": "internal/modules/buyer ^TestRestrictionInputsAndBuyerStates$",
+      "why": "空白的來源參照不回輸入錯誤"
+    },
+    {
+      "id": "closing-keeps-the-restriction",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/deletion/deletion.go",
+      "old": "BuyerID: current.BuyerID, Now: now, ReleaseReason: &reason",
+      "new": "BuyerID: -current.BuyerID, Now: now, ReleaseReason: &reason",
+      "test": "internal/modules/buyer ^TestRestrictionInputsAndBuyerStates$",
+      "why": "買家關閉後限制沒有解除"
+    },
+    {
+      "id": "require-by-buyer-never-denies",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/restriction/restriction.go",
+      "old": "if restricted {\n\t\treturn model.RestrictedError()\n\t}\n\treturn nil\n}\n\nfunc (s *Service) RequireAccount",
+      "new": "if restricted && false {\n\t\treturn model.RestrictedError()\n\t}\n\treturn nil\n}\n\nfunc (s *Service) RequireAccount",
+      "test": "internal/modules/buyer ^TestEachSourceRestrictsUntilEveryOneIsLifted$",
+      "why": "模組檢查永遠放行"
+    },
+    {
+      "id": "require-by-account-never-denies",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/restriction/restriction.go",
+      "old": "restricted, err := s.q(ctx).IsRestrictedByAccount(ctx, accountID)\n",
+      "new": "restricted, err := s.q(ctx).IsRestrictedByAccount(ctx, accountID)\n\trestricted = false\n",
+      "test": "internal/modules/buyer ^TestEachSourceRestrictsUntilEveryOneIsLifted$",
+      "why": "入口檢查永遠放行"
+    },
+    {
+      "id": "restricted-is-not-found",
+      "stack": "go",
+      "file": "backend/internal/modules/buyer/internal/model/restriction.go",
+      "old": "apperr.KindPermissionDenied",
+      "new": "apperr.KindNotFound",
+      "test": "internal/modules/buyer/internal/model ^TestRestrictedBuyerIsDeniedNotHidden$",
+      "why": "受限回 NotFound，checkout 等路徑會吞掉"
+    },
+    {
+      "id": "interceptor-ignores-the-restriction",
+      "stack": "go",
+      "file": "backend/internal/httpapi/buyer_restrictions.go",
+      "old": "return i.buyers.RequireAccountUnrestricted(ctx, p.ID)",
+      "new": "_ = i.buyers.RequireAccountUnrestricted(ctx, p.ID)\n\treturn nil",
+      "test": "internal/httpapi ^TestOnlyBlockedProceduresLookUpTheBuyerRestriction$",
+      "why": "查了限制但不擋"
+    },
+    {
+      "id": "every-unlisted-call-is-looked-up",
+      "stack": "go",
+      "file": "backend/internal/httpapi/buyer_restrictions.go",
+      "old": "if buyerRestrictionRules[procedure] != restrictedBuyerBlocked {",
+      "new": "if buyerRestrictionRules[procedure] == restrictedBuyerAllowed {",
+      "test": "internal/httpapi ^TestOnlyBlockedProceduresLookUpTheBuyerRestriction$",
+      "why": "讀取與模組檢查的呼叫也多一次查詢"
+    },
+    {
+      "id": "unmarked-write-passes-the-check",
+      "stack": "go",
+      "file": "backend/internal/httpapi/buyer_restrictions.go",
+      "old": "case needed && !declared:",
+      "new": "case needed && !declared && false:",
+      "test": "internal/httpapi ^TestBuyerRestrictionTableMustCoverEveryAppWrite$",
+      "why": "漏標的寫入不報錯"
+    },
+    {
+      "id": "interceptor-not-installed",
+      "stack": "go",
+      "file": "backend/internal/httpapi/server.go",
+      "old": "opts = append(slices.Clone(opts), connect.WithInterceptors(buyerRestrictionInterceptor{buyers: restrictions}))",
+      "new": "_ = buyerRestrictionInterceptor{buyers: restrictions}",
+      "test": "internal/httpapi ^TestOnlyBlockedProceduresLookUpTheBuyerRestriction$",
+      "why": "server 沒有裝入口檢查"
+    },
+    {
+      "id": "social-skips-the-restriction",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/actor/actor.go",
+      "old": "return r.Buyers.RequireUnrestricted(ctx, buyerID)",
+      "new": "return nil",
+      "test": "internal/modules/social ^TestRestrictedBuyerCannotInteractButItsStoreCan$",
+      "why": "social 的買家互動不查限制"
+    },
+    {
+      "id": "im-checks-the-wrong-sender",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/internal/write/send.go",
+      "old": "if sender == model.PartyBuyer {\n\t\t\tif err := s.d.Buyers.RequireUnrestricted",
+      "new": "if sender == model.PartyStore {\n\t\t\tif err := s.d.Buyers.RequireUnrestricted",
+      "test": "internal/modules/im ^TestRestrictedBuyerCannotSendButTheStoreCanStillReply$",
+      "why": "限制套到店家寄件而不是買家寄件"
+    },
+    {
+      "id": "any-module-may-restrict",
+      "stack": "go",
+      "file": "backend/internal/arch/restricted_calls.go",
+      "old": "AllowedDirs: []string{\"internal/modules/moderation\", \"internal/modules/buyer\"},",
+      "new": "AllowedDirs: []string{\"internal/modules/moderation\", \"internal/modules/buyer\", \"internal/httpapi\"},",
+      "test": "internal/arch ^TestBuyerRestrictionEntriesFlagOtherCallers$",
+      "why": "httpapi 也能直接限制買家"
+    },
+    {
+      "id": "restriction-not-notified",
+      "stack": "go",
+      "file": "backend/internal/modules/notification/subscriptions.go",
+      "old": "\t\tnotify(m.OnBuyerRestricted, \"buyer_restricted\"),\n",
+      "new": "",
+      "test": "internal/modules/notification ^TestSubscriptionsMatchTheEventAdjudication$",
+      "why": "限制成立不發通知"
+    },
+    {
+      "id": "restriction-notifies-the-store-audience",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/internal/registry/account.go",
+      "old": "Name:              \"buyer_restricted\",\n\tAudiences:         []model.Audience{model.AudienceBuyer},",
+      "new": "Name:              \"buyer_restricted\",\n\tAudiences:         []model.Audience{model.AudienceStore},",
+      "test": "internal/modules/notification ^TestBuyerRestrictionEventsReachOnlyTheBuyerAudience$",
+      "why": "通知發給店家受眾"
+    },
+    {
+      "id": "notice-omits-what-stays",
+      "stack": "go",
+      "file": "backend/internal/modules/notification/internal/text/text_gen.go",
+      "old": "既有訂單的收貨、售後、付款與取消不受影響，",
+      "new": "",
+      "test": "internal/modules/notification/internal/registry ^TestBuyerRestrictionTextsSayWhatIsBlockedAndWhatStays$",
+      "why": "通知沒有說明既有訂單不受影響"
+    },
+    {
+      "id": "add-to-cart-is-allowed",
+      "stack": "go",
+      "file": "backend/internal/httpapi/buyer_restrictions.go",
+      "old": "\"/hawkr.cart.v1alpha1.CartAppService/AddCartItem\":                                  restrictedBuyerBlocked,",
+      "new": "\"/hawkr.cart.v1alpha1.CartAppService/AddCartItem\":                                  restrictedBuyerAllowed,",
+      "test": "internal/httpapi ^TestOnlyBlockedProceduresLookUpTheBuyerRestriction$",
+      "why": "加入購物車標成放行"
+    },
+    {
+      "id": "checkout-is-blocked-at-the-entry",
+      "stack": "go",
+      "file": "backend/internal/httpapi/buyer_restrictions.go",
+      "old": "\"/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmCheckout\":                      restrictedBuyerCheckedByModule,",
+      "new": "\"/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmCheckout\":                      restrictedBuyerBlocked,",
+      "test": "internal/httpapi ^TestOnlyBlockedProceduresLookUpTheBuyerRestriction$",
+      "why": "下單回到入口擋，重送拿不到原訂單"
+    },
+    {
+      "id": "checkout-checks-the-restriction-before-the-replay",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
+      "old": "reqHash := hashConfirmRequest(normIn)\n",
+      "new": "reqHash := hashConfirmRequest(normIn)\n\tif err := s.d.Buyers.RequireUnrestricted(ctx, normIn.Owner.BuyerID); err != nil {\n\t\treturn model.ConfirmCheckoutResult{}, err\n\t}\n",
+      "test": "internal/modules/ordering/internal/checkout ^TestARestrictedBuyerCanReplayACheckoutButNotStartOne$",
+      "why": "限制檢查排在重送之前"
+    },
+    {
+      "id": "checkout-skips-the-restriction",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
+      "old": "if err := s.d.Buyers.RequireUnrestricted(ctx, normIn.Owner.BuyerID); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/ordering/internal/checkout ^TestARestrictedBuyerCanReplayACheckoutButNotStartOne$",
+      "why": "ordering 漏查限制"
+    },
+    {
+      "id": "publication-checks-the-restriction-before-the-replay",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/rfq/publication_execute.go",
+      "old": "var err error\n\t\tif out, err = replayPublication",
+      "new": "var err error\n\t\tif s.Buyers != nil {\n\t\t\tif err := s.Buyers.RequireUnrestricted(ctx, in.BuyerID); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t}\n\t\tif out, err = replayPublication",
+      "test": "internal/modules/procurement/internal/rfq ^TestARestrictedBuyerReplaysAPublicationAndCannotExecuteAnother$",
+      "why": "限制檢查排在重送之前"
+    },
+    {
+      "id": "publication-skips-the-restriction",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/rfq/publication_execute.go",
+      "old": "if err := s.Buyers.RequireUnrestricted(ctx, in.BuyerID); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/procurement/internal/rfq ^TestARestrictedBuyerReplaysAPublicationAndCannotExecuteAnother$",
+      "why": "procurement 發布漏查限制"
+    },
+    {
+      "id": "acceptance-checks-the-restriction-before-the-replay",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/quote/accept.go",
+      "old": "var found bool\n",
+      "new": "var found bool\n\t\tif err := s.Buyers.RequireUnrestricted(ctx, in.BuyerID); err != nil {\n\t\t\treturn err\n\t\t}\n",
+      "test": "internal/modules/procurement/internal/quote ^TestARestrictedBuyerReplaysAnAcceptanceAndCannotAcceptAnother$",
+      "why": "限制檢查排在重送之前"
+    },
+    {
+      "id": "acceptance-skips-the-restriction",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/quote/accept.go",
+      "old": "if err := s.Buyers.RequireUnrestricted(ctx, in.BuyerID); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/procurement/internal/quote ^TestARestrictedBuyerReplaysAnAcceptanceAndCannotAcceptAnother$",
+      "why": "procurement 接受報價漏查限制"
+    },
+    {
+      "id": "claim-checks-the-restriction-before-the-replay",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
+      "old": "c := rows.Campaign(crow)\n\t\theld, err",
+      "new": "c := rows.Campaign(crow)\n\t\tif err := s.d.Buyers.RequireUnrestricted(ctx, buyerID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\theld, err",
+      "test": "internal/modules/coupon ^TestARestrictedBuyerKeepsAHeldVoucherButCannotClaimAnother$",
+      "why": "重領已持有的券也被擋"
+    },
+    {
+      "id": "claim-skips-the-restriction",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
+      "old": "if err := s.d.Buyers.RequireUnrestricted(ctx, buyerID); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/coupon ^TestARestrictedBuyerKeepsAHeldVoucherButCannotClaimAnother$",
+      "why": "coupon 漏查限制"
+    },
+    {
+      "id": "follow-checks-the-restriction-before-the-replay",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/follow/follow.go",
+      "old": "if followed {",
+      "new": "if err := service.deps.Restrictions.Require(ctx, buyerID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif followed {",
+      "test": "internal/modules/buyer ^TestARestrictedBuyerCanRepeatAFollowButNotStartOne$",
+      "why": "重送追蹤也被擋"
+    },
+    {
+      "id": "follow-skips-the-restriction",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/follow/follow.go",
+      "old": "if err := service.deps.Restrictions.Require(ctx, buyerID); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/buyer ^TestARestrictedBuyerCanRepeatAFollowButNotStartOne$",
+      "why": "追蹤漏查限制"
+    },
+    {
+      "id": "restricted-checkout-is-an-unknown-outcome",
+      "stack": "website",
+      "file": "website/lib/checkout/failure.ts",
+      "old": "decision.reason === ErrorReason.BUYER_RESTRICTED ||\n\t\t\t",
+      "new": "",
+      "test": "lib/checkout/failure.unit.test.ts treats a restricted buyer as a definite rejection",
+      "why": "受限買家下單被當成結果不明"
+    }
+  ]
+}

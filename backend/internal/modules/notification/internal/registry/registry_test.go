@@ -46,7 +46,7 @@ func TestRegistryHoldsTheTypesOfThisStep(t *testing.T) {
 		governance = append(governance, e.Spec().Name)
 	}
 	want := append([]string{
-		"account_suspended", "account_unsuspended", "announcement",
+		"account_suspended", "account_unsuspended", "buyer_restricted", "buyer_restriction_lifted", "announcement",
 		"comment_created", "comment_replied_buyer", "comment_replied_store", "comment_liked_buyer", "comment_liked_store", "post_liked", "store_followed",
 		"review_created", "post_published", "post_published_item", "chat_message_buyer", "chat_message_store", "product_restocked",
 	}, governance...)

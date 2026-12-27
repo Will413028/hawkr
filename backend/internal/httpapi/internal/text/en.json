@@ -309,7 +309,7 @@
   },
   "reasons": {
     "ACCOUNT_HAS_STORE": {
-      "message": "This account owns a store and cannot be suspended. Handle the store first (an enforcement action or closing it), then suspend the account."
+      "message": "This account owns a store and cannot be suspended. To limit what it does as a buyer, use a buyer restriction; to act on the store, use an enforcement action or close it."
     },
     "ACCOUNT_SUSPENDED": {
       "message": "This account is suspended, so this action is not available."
@@ -349,6 +349,9 @@
     },
     "ASSISTANT_TURN_IN_PROGRESS": {
       "message": "This conversation still has a reply in progress. Please wait for it to finish before sending."
+    },
+    "BUYER_RESTRICTED": {
+      "message": "Your buying features are restricted, so this action is not available."
     },
     "CANCEL_REASON_REQUIRED": {
       "message": "Enter a reason."

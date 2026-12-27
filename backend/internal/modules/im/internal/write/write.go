@@ -32,6 +32,7 @@ type Buyers interface {
 	IsBlockingStore(ctx context.Context, buyerID, storeID int64) (bool, error)
 
 	LockNotClosed(ctx context.Context, buyerID int64) error
+	RequireUnrestricted(ctx context.Context, buyerID int64) error
 }
 
 type Stores interface {

@@ -36,7 +36,12 @@ const (
 	TargetPublicationApproval = "publication_approval"
 )
 
+type Buyers interface {
+	RequireUnrestricted(ctx context.Context, buyerID int64) error
+}
+
 type Service struct {
+	Buyers Buyers
 	DB     *db.DB
 	Now    func() time.Time
 	Events *events.Bus

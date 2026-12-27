@@ -195,6 +195,8 @@ type Deps struct {
 	Logger *slog.Logger
 
 	Tracer trace.TracerProvider
+
+	restrictions buyerRestrictions
 }
 
 const maxRequestBytes = 2 << 20
@@ -455,6 +457,11 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		now = time.Now
 	}
 	stats := deps.Stats
+	restrictions := deps.restrictions
+	if restrictions == nil {
+		restrictions = deps.Buyer
+	}
+	opts = append(slices.Clone(opts), connect.WithInterceptors(buyerRestrictionInterceptor{buyers: restrictions}))
 	add(contentv1alpha1connect.NewContentPublicServiceHandler(httpcontent.NewPublic(deps.Content, deps.Images), opts...))
 	add(admincontentconnect.NewContentAdminServiceHandler(httpcontent.NewAdmin(deps.Content, deps.Images), opts...))
 	socialPublic, err := httpsocial.NewPublic(deps.Social, deps.Social, deps.Buyer, deps.Seller, deps.SocialProducts, deps.Images, deps.WebOrigin, deps.Now, deps.Logger)
@@ -660,6 +667,9 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	if err := checkCustomerEffects(out); err != nil {
+		return nil, err
+	}
+	if err := checkBuyerRestrictionRules(out); err != nil {
 		return nil, err
 	}
 	if err := checkPublicViewerDependence(out); err != nil {

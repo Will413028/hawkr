@@ -93,6 +93,35 @@
       "message": "已收到帳號刪除申請",
       "description": "email 標題：買家刪帳申請確認（buyer_deletion_requested 型別，只寄 email）。"
     },
+    "buyer_restricted.body": {
+      "message": "你的帳號已於 {time} 因「{reason}」被限制買家功能：不能下單、接受報價、寫評價、留言、在討論區發言、聊天、按讚、分享、追蹤店家、領取優惠券、使用購物車或發布詢價。既有訂單的收貨、售後、付款與取消不受影響，以店家身分做的事也不受影響。",
+      "params": {
+        "reason": {
+          "type": "string"
+        },
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "收件匣與 email 的內文：買家功能被限制（buyer_restricted 型別）。time 是限制時間（台北時間，到分鐘），reason 是政策分類的顯示文字。"
+    },
+    "buyer_restricted.title": {
+      "message": "買家功能已受限制",
+      "description": "收件匣與 email 的標題：買家功能被限制（buyer_restricted 型別）。"
+    },
+    "buyer_restriction_lifted.body": {
+      "message": "你的帳號已於 {time} 解除買家功能限制，可以正常使用。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "收件匣與 email 的內文：買家限制解除（buyer_restriction_lifted 型別）。time 是解除時間（台北時間，到分鐘）。"
+    },
+    "buyer_restriction_lifted.title": {
+      "message": "買家功能限制已解除",
+      "description": "收件匣與 email 的標題：買家限制解除（buyer_restriction_lifted 型別）。"
+    },
     "chat_message_buyer.body": {
       "message": "店家傳了一則訊息給你。",
       "description": "收件匣與推播的內文：聊天新訊息的推播（chat_message_buyer 型別，收件人是買家）。"

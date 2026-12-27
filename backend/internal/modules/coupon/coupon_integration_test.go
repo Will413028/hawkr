@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
@@ -64,7 +65,11 @@ type fakeBuyers struct {
 	missing map[int64]bool
 	calls   [][]int64
 	onLock  func(ctx context.Context)
+
+	restricted error
 }
+
+func (f *fakeBuyers) RequireUnrestricted(context.Context, int64) error { return f.restricted }
 
 func (f *fakeBuyers) LockExisting(ctx context.Context, ids []int64) ([]int64, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
@@ -321,4 +326,24 @@ func parallel(n int, fn func(i int) error) []error {
 func (f *fixture) voucherOf(c coupon.Campaign, buyer int64) coupon.Voucher {
 	f.t.Helper()
 	return f.claim(c, buyer)
+}
+
+func TestARestrictedBuyerKeepsAHeldVoucherButCannotClaimAnother(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	held := f.campaign()
+	other := f.campaign()
+	first := f.claim(held, 7)
+	f.buyers.restricted = apperr.DeveloperOnly(apperr.KindPermissionDenied, "restricted").WithReason(apperr.ReasonBuyerRestricted)
+	if again := f.claim(held, 7); again.ID != first.ID {
+		t.Fatalf("受限買家重送要回原本的券：%+v", again)
+	}
+	_, err := f.m.Claim(context.Background(), other.ID, 7, f.facts(7))
+	var denied *apperr.Error
+	if !errors.As(err, &denied) || denied.Reason != apperr.ReasonBuyerRestricted {
+		t.Fatalf("受限買家領新券要回 BUYER_RESTRICTED：%v", err)
+	}
+	if n := f.issued(other.ID); n != 0 {
+		t.Fatalf("被拒的領券發出了 %d 張", n)
+	}
 }

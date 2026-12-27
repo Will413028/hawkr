@@ -39,6 +39,18 @@
     "buyer_deletion_requested.title": {
       "message": "We received your account deletion request"
     },
+    "buyer_restricted.body": {
+      "message": "Your buying features were restricted on {time} for the following reason: {reason}. You cannot place orders, accept quotes, write reviews, comment, post in discussion boards, chat, like, share, follow stores, claim coupons, use the cart or publish quote requests. Receiving, after-sales, payment and cancellation for existing orders are not affected, and neither is anything you do as a store."
+    },
+    "buyer_restricted.title": {
+      "message": "Your buying features have been restricted"
+    },
+    "buyer_restriction_lifted.body": {
+      "message": "The restriction on your buying features was lifted on {time}. You can use them normally again."
+    },
+    "buyer_restriction_lifted.title": {
+      "message": "Your buying features have been restored"
+    },
     "chat_message_buyer.body": {
       "message": "A store sent you a message."
     },

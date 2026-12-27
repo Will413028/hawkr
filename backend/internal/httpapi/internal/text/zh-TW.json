@@ -781,7 +781,7 @@
   },
   "reasons": {
     "ACCOUNT_HAS_STORE": {
-      "message": "這個帳號擁有商店，不能停權。請先處理店家（措施或關店），再停權帳號。",
+      "message": "這個帳號擁有商店，不能停權。要限制它以買家身分做的事，請改用買家限制；要處置店家，請用店家措施或關店。",
       "description": "停權帳號時，帳號擁有商店；只出現在後台與內部的處分路徑。"
     },
     "ACCOUNT_SUSPENDED": {
@@ -835,6 +835,10 @@
     "ASSISTANT_TURN_IN_PROGRESS": {
       "message": "這個對話還有一則回覆進行中，請等它結束再送出。",
       "description": "對話已有進行中的回覆，又送出新的訊息。"
+    },
+    "BUYER_RESTRICTED": {
+      "message": "你的買家功能受到限制，無法執行這個操作。",
+      "description": "帳號的買家身分受限制，這個操作是限制期間不能做的買家寫入。"
     },
     "CANCEL_REASON_REQUIRED": {
       "message": "請填寫取消原因",

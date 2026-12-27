@@ -40,6 +40,8 @@ func (f *fakeBuyers) ProfileByBuyerID(context.Context, int64) (buyer.Profile, er
 
 func (f *fakeBuyers) LockNotClosed(context.Context, int64) error { return nil }
 
+func (f *fakeBuyers) RequireUnrestricted(context.Context, int64) error { return nil }
+
 func (f *fakeBuyers) IsBlockingStore(context.Context, int64, int64) (bool, error) {
 	return f.blocking, f.blockingErr
 }

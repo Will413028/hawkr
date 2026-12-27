@@ -28,6 +28,7 @@ const (
 
 type Buyers interface {
 	LockActive(ctx context.Context, buyerID int64) error
+	RequireUnrestricted(ctx context.Context, buyerID int64) error
 }
 
 type Stores interface {

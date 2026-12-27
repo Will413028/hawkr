@@ -113,7 +113,8 @@ func TestSellerIdentityAndSuspensionReasonsRenderTheirSentencePerLocale(t *testi
 		reason apperr.Reason
 		zh, en string
 	}{
-		{apperr.ReasonAccountHasStore, "這個帳號擁有商店，不能停權。請先處理店家（措施或關店），再停權帳號。", "This account owns a store and cannot be suspended. Handle the store first (an enforcement action or closing it), then suspend the account."},
+		{apperr.ReasonAccountHasStore, "這個帳號擁有商店，不能停權。要限制它以買家身分做的事，請改用買家限制；要處置店家，請用店家措施或關店。", "This account owns a store and cannot be suspended. To limit what it does as a buyer, use a buyer restriction; to act on the store, use an enforcement action or close it."},
+		{apperr.ReasonBuyerRestricted, "你的買家功能受到限制，無法執行這個操作。", "Your buying features are restricted, so this action is not available."},
 		{apperr.ReasonAgreementOutdated, "文件已更新，請重新閱讀並同意後再送出。", "The documents have been updated. Please review and accept them again before submitting."},
 		{apperr.ReasonContactEmailRequired, "請先填寫聯絡信箱，再送出申請。", "Add a contact email before submitting your application."},
 		{apperr.ReasonContentTakedownActive, "這則內容已經有生效中的下架措施；請在該措施上操作，或先撤銷它。", "This content already has an active takedown. Work on that action, or revoke it first."},

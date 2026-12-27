@@ -36,6 +36,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/lockorder"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -957,4 +958,51 @@ func TestCheckoutIntegrationCouponErrors(t *testing.T) {
 		t.Fatalf("expected COUPON_OUTSIDE_WINDOW, got %v", err)
 	}
 	f.assertLockOrderClean(t)
+}
+
+func TestARestrictedBuyerReplaysAPlacedCheckoutAndCannotPlaceAnother(t *testing.T) {
+	t.Parallel()
+	f := setupCheckoutFixture(t, 2026, 2027)
+	ctx := context.Background()
+	_, storeID, _, skuID, option := f.createStoreAndProduct(t, "seller-restricted", "限制商店", "木梳", 300, 10)
+	owner := f.newAccountAndBuyer(t, "buyer-restricted")
+	req := ConfirmCheckoutInput{
+		Owner:          owner,
+		IdempotencyKey: "restricted-replay",
+		Items:          []CheckoutItemInput{{SkuID: skuID, Quantity: 2, ExpectedUnitPrice: 300, ExpectedCurrency: "TWD"}},
+		ReceiverName:   "王小明",
+		ReceiverPhone:  "0912345678",
+		Destination:    checkoutTWDest(),
+		StoreSelections: []ConfirmStoreSelection{{
+			StoreID: storeID, ShippingOptionHandle: option, ExpectedShippingFee: 60, ExpectedShippingCurrency: "TWD",
+		}},
+	}
+	first, err := f.ordering.ConfirmCheckout(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.buyers.RestrictBuyer(ctx, buyer.RestrictInput{BuyerID: owner.BuyerID, Category: policy.Fraud, SourceRef: "case:1"}); err != nil {
+		t.Fatal(err)
+	}
+	replay, err := f.ordering.ConfirmCheckout(ctx, req)
+	if err != nil || replay.CheckoutID != first.CheckoutID || replay.Orders[0].OrderNo != first.Orders[0].OrderNo {
+		t.Fatalf("受限買家重送要回原結果：%+v, %v", replay, err)
+	}
+	next := req
+	next.IdempotencyKey = "restricted-new"
+	_, err = f.ordering.ConfirmCheckout(ctx, next)
+	if apperr.KindOf(err) != apperr.KindPermissionDenied || checkoutReasonOf(err) != apperr.ReasonBuyerRestricted {
+		t.Fatalf("受限買家的新下單要回 BUYER_RESTRICTED：%v", err)
+	}
+	var checkouts, orders int
+	if err := f.d.Pool().QueryRow(ctx, "SELECT (SELECT count(*) FROM ordering.checkouts WHERE buyer_id = $1), (SELECT count(*) FROM ordering.orders WHERE buyer_id = $1)", owner.BuyerID).Scan(&checkouts, &orders); err != nil {
+		t.Fatal(err)
+	}
+	snaps, err := f.catalog.CheckoutSnapshot(ctx, []uuid.UUID{skuID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if checkouts != 1 || orders != 1 || snaps[skuID].StockQty != 8 {
+		t.Fatalf("被拒的下單留下了東西：checkouts %d、orders %d、庫存 %d", checkouts, orders, snaps[skuID].StockQty)
+	}
 }

@@ -64,6 +64,18 @@
 - 買家個資放行清除時（`buyer.erase` job，`internal/deletion`）同 transaction 刪他發起的兩種封鎖與以他為對象的 `blocked_buyers` 列；封鎖者帳號有未到期保留的那一列留著，補清時重試。各店對他的封鎖在 seller（seller 自己清）。以店為對象的列在店退場後保留。
 - 封鎖買家在同一個 transaction 依 buyer_id 升冪鎖兩列（發起者 `LockBuyer`、對象 `LockBuyerShared`），鎖到後才檢查狀態：與對象刪帳並發不會留下指向已關閉買家的列，兩人同時互相封鎖不會互等。封鎖店只鎖發起者。
 
+## 6a. 買家限制
+
+ADR `docs/adr/2026-12-26-unified-moderation-cases-and-buyer-restrictions.md`、`docs/adr/2026-12-27-unified-moderation-case-rules.md`。限制帳號的買家身分，店家身分不受影響；停權整個帳號是 identity 的事。
+
+- `buyer.restrictions` 每個來源一列：理由類別（`platform/policy.Category`）、理由、來源參照（1 到 200 字，buyer 不解讀）、成立時間、解除時間與解除原因。同一買家同一來源未解除的至多一列（`uidx_restrictions_active`）。沒有期限。
+- `RestrictBuyer`、`LiftRestriction`（帶來源參照）只有 `moderation` 能呼叫（`internal/arch` 的 `TestBuyerRestrictionEntriesAreOnlyCalledByModeration`）。兩者先以 `FOR UPDATE` 鎖買家列（與 `LockActive`、`LockNotClosed` 序列化）；刪除中的買家照常受理，已關閉的回 `NOT_FOUND`。重送同一來源回既有紀錄、不改理由；解除沒有未解除紀錄的來源成功並回 `released=false`。
+- `BuyerRestricted` 只在第一個來源成立時、`BuyerRestrictionLifted` 只在最後一個來源解除時，在同一個 transaction 發布。
+- 買家關閉時全部未解除的紀錄以 `ACCOUNT_DELETED` 解除，不發事件；`LiftRestriction` 拒絕這個原因。清除個資不動限制紀錄（同 `identity.account_suspensions`）。
+- 受限與否每個請求直接讀資料表：`RequireUnrestricted`（買家 ID）、`RequireAccountUnrestricted`（帳號 ID），受限回 `PERMISSION_DENIED` 與 `BUYER_RESTRICTED`。
+- 入口：`internal/httpapi/buyer_restrictions.go` 把每個 App 寫入 RPC 標成「受限就擋」「放行」或「由模組檢查」，漏標時啟動與測試失敗；只有「擋」的 RPC 在入口查一次。呼叫者沒有帳號身分時不查，由 handler 的認證回應。
+- 「由模組檢查」的兩種：身分在處理時才知道的（im 送訊息、social 互動），以及重送已成功的呼叫要回原結果的（`ConfirmCheckout`、`ExecuteRfqPublication`、`AcceptSellerQuote`、`ClaimCoupon`、`FollowStore`）。後者在寫入 transaction 內，鎖住買家、查過重送之後、任何寫入之前檢查：已有的結帳、發布、接受單、券、追蹤照原樣回應，新的回 `BUYER_RESTRICTED`。其餘「擋」的 RPC 沒有重送回原結果的路徑（購物車是直接寫入；`CreateReview` 重送回 `ALREADY_EXISTS`）。
+
 ## 7. 瀏覽
 
 - `RecordVisit(buyerID, productID)` 只記買家自己的瀏覽紀錄，不帶店家、不解析商品、不發事件。商品瀏覽數屬 catalog（`backend/docs/modules/catalog.md` §12），由 client 另送 `RecordProductView`。

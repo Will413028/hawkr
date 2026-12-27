@@ -346,6 +346,8 @@ func setupIntake(t *testing.T) *fixture {
 	events.Subscribe[identity.AccountSuspended](bus, m.OnSuspended)
 	events.Subscribe[identity.AccountSuspended](bus, m.PurgeTokensOnSuspended)
 	events.Subscribe[identity.AccountUnsuspended](bus, m.OnUnsuspended)
+	events.Subscribe[buyer.BuyerRestricted](bus, m.OnBuyerRestricted)
+	events.Subscribe[buyer.BuyerRestrictionLifted](bus, m.OnBuyerRestrictionLifted)
 	events.Subscribe[identity.AccountErasable](bus, m.OnAccountErasable)
 	events.Subscribe[identity.AccountDeleted](bus, m.PurgeTokensOnAccountDeleted)
 	events.Subscribe[buyer.BuyerErasable](bus, m.OnBuyerErasable)
@@ -369,6 +371,10 @@ func (f *fixture) publish(t *testing.T, e any) {
 		case identity.AccountSuspended:
 			return events.Publish(ctx, f.bus, e)
 		case identity.AccountUnsuspended:
+			return events.Publish(ctx, f.bus, e)
+		case buyer.BuyerRestricted:
+			return events.Publish(ctx, f.bus, e)
+		case buyer.BuyerRestrictionLifted:
 			return events.Publish(ctx, f.bus, e)
 		}
 		panic("unknown event")
@@ -476,6 +482,22 @@ func TestUnsuspendedEventCreatesTheInboxRow(t *testing.T) {
 	f.run(t)
 	if n := f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND type = 'account_unsuspended'`, acct); n != 1 {
 		t.Fatalf("解除停權的收件匣列 %d，預期 1", n)
+	}
+}
+
+func TestBuyerRestrictionEventsReachOnlyTheBuyerAudience(t *testing.T) {
+	f := setupIntake(t)
+	acct := f.newAccount(t)
+	f.publish(t, buyer.BuyerRestricted{EventID: uuid.NewV7(), OccurredAt: epoch, BuyerID: 1, AccountID: acct, RestrictionID: uuid.NewV7(), Category: policy.Spam})
+	f.publish(t, buyer.BuyerRestrictionLifted{EventID: uuid.NewV7(), OccurredAt: epoch, BuyerID: 1, AccountID: acct, RestrictionID: uuid.NewV7(), Category: policy.Spam})
+	if n := f.count(t, `SELECT count(*) FROM notification.inbox_items`); n != 0 {
+		t.Fatalf("訂閱者在事件的 transaction 內只排意圖，卻寫了 %d 列收件匣", n)
+	}
+	f.run(t)
+	for _, typ := range []string{"buyer_restricted", "buyer_restriction_lifted"} {
+		if n := f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND type = $2 AND audience = 'BUYER' AND store_id IS NULL`, acct, typ); n != 1 {
+			t.Fatalf("%s 的收件匣列 %d，預期 1", typ, n)
+		}
 	}
 }
 

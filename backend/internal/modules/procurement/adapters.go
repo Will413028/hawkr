@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/resolver"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfq"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/sellerside"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/turn"
@@ -110,6 +111,7 @@ type entitlementReader interface {
 type buyerGuard interface {
 	quote.Buyers
 	turn.Buyers
+	rfq.Buyers
 }
 
 type orderModule interface {

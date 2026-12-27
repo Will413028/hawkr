@@ -69,6 +69,7 @@
 - 不套個人封鎖的讀取：店主以店家身分讀自己的店（`OwnerPosts`、`ListOwner*`、`actor.ViewerFor` 對自己的店回零值）、治理讀取（`GetCommentOwner` 等）、hashtag 的全域彙總。
 - 寫入端的讀取類前置檢查（貼文公開可讀、回覆目標可讀、讚的對象可讀、討論區可讀）帶呼叫者本人的觀看者，讀不到就不能寫。
 - 店家封鎖（`seller.StoreBlocksBuyer`，單向，不發布 `seller.pub_*`）併在寫入的身分解析：買家身分的寫入一律經 `actor.Resolver` 的 `ForWrite`（留言、討論區發言、留言讚）、`ForAuthor`（編輯自己的留言與發言）、`ForBuyerWrite`（貼文讚）。這三個入口先確認買家營運中，再檢查這家店有沒有封鎖他（PermissionDenied）。
+- 買家限制（`backend/docs/modules/buyer.md` §6a）併在同一個身分解析：`actor.Resolver` 確認買家營運中之後檢查，涵蓋上列三個入口與分享（`ForSelfService`），受限回 `BUYER_RESTRICTED`。編輯也算寫入；刪除與取消讚、店家身分的互動不受影響。
 - 不檢查店家封鎖的路徑：`ForSelfService`（分享）、刪除自己的內容、取消讚（不解析買家身分）；瀏覽不經身分解析。被店家封鎖的買家仍讀得到店家的公開內容。
 - 封鎖檢查的來源是 `Deps.StoreBlocks`：必要依賴，`New` 缺它就 panic；型別是只含 `StoreBlocksBuyer` 的介面，正式組裝傳 `seller.Module`（`seller.Reader` 不提供它）。封鎖查詢的量測在 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social/step-1b-perf/README.md`。
 

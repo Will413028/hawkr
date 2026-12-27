@@ -438,6 +438,8 @@ func (openBuyers) LockNotClosed(context.Context, int64) error { return nil }
 
 func (openBuyers) LockActive(context.Context, int64) error { return nil }
 
+func (openBuyers) RequireUnrestricted(context.Context, int64) error { return nil }
+
 func TestResendingASubmitAfterItsConversationWasDeletedCreatesNothing(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)

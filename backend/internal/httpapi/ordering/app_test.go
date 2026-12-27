@@ -536,3 +536,26 @@ func TestCancelSellerOrderResolvesTheActingStoreWithContractCapability(t *testin
 		t.Fatal("module must not be called")
 	}
 }
+
+func TestARestrictedBuyerSeesTheReasonFromConfirmCheckout(t *testing.T) {
+	t.Parallel()
+	m := &fakeModule{confirmErr: apperr.DeveloperOnly(apperr.KindPermissionDenied, "restricted").WithReason(apperr.ReasonBuyerRestricted)}
+	_, err := newTestApp(t, m, &fakeCards{}).ConfirmCheckout(accountCtx(5), connect.NewRequest(&pb.ConfirmCheckoutRequest{
+		IdempotencyKey: "k-restricted",
+		Items: []*pb.CheckoutItemInput{{
+			SkuId: uuid.NewV7().String(), Quantity: 1, ExpectedUnitPrice: &moneypb.Money{CurrencyCode: "TWD", Units: 250},
+		}},
+		ReceiverName:  "王小明",
+		ReceiverPhone: "0912345678",
+		Destination: &commonpb.PostalAddress{
+			RegionCode: "TW", PostalCode: "106", AdministrativeArea: "63000", Locality: "63000030", AddressLines: []string{"信義路 1 號"},
+		},
+		StoreSelections: []*pb.CheckoutStoreSelectionInput{{
+			StoreId: "201", ShippingOptionHandle: "10", ExpectedShippingFee: &moneypb.Money{CurrencyCode: "TWD", Units: 80},
+		}},
+	}))
+	code, info := errorInfoOf(t, err)
+	if code != connect.CodePermissionDenied || info.GetReason() != "BUYER_RESTRICTED" || m.confirmIn == nil {
+		t.Fatalf("code=%v info=%v", code, info)
+	}
+}

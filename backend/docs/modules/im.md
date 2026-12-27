@@ -40,7 +40,7 @@
 
 ### 3.3 拒絕
 
-對方不存在是 not_found，`SendMessageToBuyer` 的買家已刪除時也是（用 `SendMessage` 對既有對話送出則依下表）；買家與店家是同一個帳號是 invalid_argument 與 `SELF_MESSAGE_NOT_ALLOWED`。之後依下列順序判斷，第一個成立的就是回應：
+對方不存在是 not_found，`SendMessageToBuyer` 的買家已刪除時也是（用 `SendMessage` 對既有對話送出則依下表）；買家與店家是同一個帳號是 invalid_argument 與 `SELF_MESSAGE_NOT_ALLOWED`。之後依下列順序判斷，第一個成立的就是回應（買家寄件另外受 `buyer` 的買家限制，見表後）：
 
 | 順序 | 條件 | 回應 | 有進行中訂單時 |
 |---|---|---|---|
@@ -50,6 +50,7 @@
 | 4 | 收件方已刪除或已退場 | failed_precondition 與 `RECEIVER_DELETED` | 照樣拒絕 |
 | 5 | 文字命中髒字詞典 | invalid_argument，指向內容，不帶 reason | 照樣拒絕 |
 
+- 寄件方是買家且買家受限（`backend/docs/modules/buyer.md` §6a）時回 `PERMISSION_DENIED` 與 `BUYER_RESTRICTED`，有進行中訂單也一樣；在寫入 transaction 內、上表之後檢查。店家寄件不受影響，重送已寫入的訊息仍回原訊息。
 - 店家已退場時，買家送出回 `RECEIVER_DELETED`，不回 `STORE_CLOSED`；寄件方自己已刪除或已退場是 failed_precondition，不帶 reason。
 - 停權的店家仍能收到買家的訊息。店家關閉中時雙向都能聊；買家申請刪帳後、關閉前也能聊。
 - 「進行中訂單」是雙方之間任一張已付款（`PAID`）、已出貨（`SHIPPED`）或有未結案售後的訂單；待付款不算。

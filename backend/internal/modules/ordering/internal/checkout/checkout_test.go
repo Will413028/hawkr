@@ -138,6 +138,14 @@ type fakeBuyers struct {
 	err       error
 	lockCalls int
 	steps     *[]string
+
+	restricted       error
+	restrictionCalls int
+}
+
+func (f *fakeBuyers) RequireUnrestricted(context.Context, int64) error {
+	f.restrictionCalls++
+	return f.restricted
 }
 
 func (f *fakeBuyers) LockActive(context.Context, int64) error {
@@ -1048,5 +1056,47 @@ func TestAKeyWhoseRequestHashWasRemovedIsAConflictAndCreatesNoOrder(t *testing.T
 	}
 	if buyers.lockCalls != 0 || cat.deductCalls != 0 {
 		t.Fatalf("a new order was attempted: lock=%d deduct=%d", buyers.lockCalls, cat.deductCalls)
+	}
+}
+
+func TestARestrictedBuyerCanReplayACheckoutButNotStartOne(t *testing.T) {
+	t.Parallel()
+	skuID := uuid.NewV7()
+	in := model.ConfirmCheckoutInput{
+		Owner:          model.Owner{BuyerID: 101, AccountID: 1},
+		IdempotencyKey: "idem-restricted",
+		Items:          []model.CheckoutItemInput{{SkuID: skuID, Quantity: 1, ExpectedUnitPrice: 250, ExpectedCurrency: "TWD"}},
+		ReceiverName:   "王小明",
+		ReceiverPhone:  "0912345678",
+		Destination:    validTWDest(),
+		StoreSelections: []model.ConfirmStoreSelection{{
+			StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
+		}},
+	}
+	normIn, _, _, err := normalizeAndValidateConfirm(uitext.ZhTW, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkoutID := uuid.NewV7()
+	r := newFakeRepo()
+	r.checkoutsByKey[keyFor(101, "idem-restricted")] = store.OrderingCheckout{ID: checkoutID, BuyerID: 101, IdempotencyKey: "idem-restricted", RequestHash: hashConfirmRequest(normIn)}
+	r.ordersByCheckoutID[checkoutID] = []store.ListOrdersByCheckoutIDRow{{ID: uuid.NewV7(), OrderNo: "20261227-FIRST", StoreID: 201, Currency: "TWD"}}
+	buyers := &fakeBuyers{restricted: apperr.DeveloperOnly(apperr.KindPermissionDenied, "restricted").WithReason(apperr.ReasonBuyerRestricted)}
+	cat := &fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, uuid.NewV7(), 201, 250, 5)}}
+	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026, 2027), buyers, fakeStores{quote: sampleShippingQuote()}, cat, fakeCoupon{}, &fakeCart{}, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
+
+	replayed, err := svc.Confirm(context.Background(), in)
+	if err != nil || len(replayed.Orders) != 1 || replayed.Orders[0].OrderNo != "20261227-FIRST" || buyers.restrictionCalls != 0 {
+		t.Fatalf("受限買家重送要回原結果：%+v, %v, 查限制 %d 次", replayed, err, buyers.restrictionCalls)
+	}
+
+	next := in
+	next.IdempotencyKey = "idem-restricted-new"
+	_, err = svc.Confirm(context.Background(), next)
+	if apperr.KindOf(err) != apperr.KindPermissionDenied || reasonOf(err) != apperr.ReasonBuyerRestricted {
+		t.Fatalf("受限買家的新下單要回 BUYER_RESTRICTED：%v", err)
+	}
+	if cat.deductCalls != 0 || len(r.insertedOrders) != 0 {
+		t.Fatalf("被拒的下單扣了 %d 次庫存、寫了 %d 張訂單", cat.deductCalls, len(r.insertedOrders))
 	}
 }

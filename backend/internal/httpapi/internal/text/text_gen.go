@@ -1041,9 +1041,9 @@ func PaymentTransferredOnRequired() uitext.Message {
 func ReasonAccountHasStore(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage("httpapi.reasons.ACCOUNT_HAS_STORE", uitext.EN, "This account owns a store and cannot be suspended. Handle the store first (an enforcement action or closing it), then suspend the account.")
+		return uitext.CatalogMessage("httpapi.reasons.ACCOUNT_HAS_STORE", uitext.EN, "This account owns a store and cannot be suspended. To limit what it does as a buyer, use a buyer restriction; to act on the store, use an enforcement action or close it.")
 	}
-	return uitext.CatalogMessage("httpapi.reasons.ACCOUNT_HAS_STORE", uitext.ZhTW, "這個帳號擁有商店，不能停權。請先處理店家（措施或關店），再停權帳號。")
+	return uitext.CatalogMessage("httpapi.reasons.ACCOUNT_HAS_STORE", uitext.ZhTW, "這個帳號擁有商店，不能停權。要限制它以買家身分做的事，請改用買家限制；要處置店家，請用店家措施或關店。")
 }
 
 func ReasonAccountSuspended(l uitext.Locale) uitext.Message {
@@ -1148,6 +1148,14 @@ func ReasonAssistantTurnInProgress(l uitext.Locale) uitext.Message {
 		return uitext.CatalogMessage("httpapi.reasons.ASSISTANT_TURN_IN_PROGRESS", uitext.EN, "This conversation still has a reply in progress. Please wait for it to finish before sending.")
 	}
 	return uitext.CatalogMessage("httpapi.reasons.ASSISTANT_TURN_IN_PROGRESS", uitext.ZhTW, "這個對話還有一則回覆進行中，請等它結束再送出。")
+}
+
+func ReasonBuyerRestricted(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("httpapi.reasons.BUYER_RESTRICTED", uitext.EN, "Your buying features are restricted, so this action is not available.")
+	}
+	return uitext.CatalogMessage("httpapi.reasons.BUYER_RESTRICTED", uitext.ZhTW, "你的買家功能受到限制，無法執行這個操作。")
 }
 
 func ReasonCancelReasonRequired(l uitext.Locale) uitext.Message {
@@ -1892,6 +1900,8 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonAssistantTurnFailed(l), true
 	case "ASSISTANT_TURN_IN_PROGRESS":
 		return ReasonAssistantTurnInProgress(l), true
+	case "BUYER_RESTRICTED":
+		return ReasonBuyerRestricted(l), true
 	case "CANCEL_REASON_REQUIRED":
 		return ReasonCancelReasonRequired(l), true
 	case "CART_LINE_LIMIT_REACHED":

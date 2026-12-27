@@ -34,6 +34,12 @@ func (s Service) ExecutePublication(ctx context.Context, in ExecuteInput) (model
 		if out, err = replayPublication(ctx, q, in); err != nil || out.ID != (uuid.UUID{}) {
 			return err
 		}
+		if s.Buyers == nil {
+			return errors.New("rfq：Service.Buyers 必填：發布要檢查買家限制")
+		}
+		if err := s.Buyers.RequireUnrestricted(ctx, in.BuyerID); err != nil {
+			return err
+		}
 		req, rev, err := lockRequest(ctx, q, in.BuyerID, in.RequestID, in.ExpectedRevisionID)
 		if err != nil {
 			return err

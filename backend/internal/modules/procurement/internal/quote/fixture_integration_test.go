@@ -110,7 +110,7 @@ func (f *fixture) revise(edit func(*store.InsertRevisionParams)) {
 func (f *fixture) publish() (uuid.UUID, string) {
 	f.t.Helper()
 	ctx := context.Background()
-	svc := rfq.Service{DB: f.d, Now: func() time.Time { return f.now }, Events: f.bus, Blocks: allStores{}, Open: allStores{}}
+	svc := rfq.Service{DB: f.d, Now: func() time.Time { return f.now }, Events: f.bus, Blocks: allStores{}, Open: allStores{}, Buyers: fakeParties{}}
 	q := store.New(f.d.Conn(ctx))
 	set := uuid.NewV7()
 	must(f.t, q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: set, RequestID: f.request, RequestRevisionID: f.revision, BuyerID: f.buyer, Now: f.now}))
@@ -159,10 +159,12 @@ type version struct {
 	quantity   int32
 }
 
-type fakeParties struct{}
+type fakeParties struct{ restricted error }
 
 func (fakeParties) LockActive(context.Context, int64) error { return nil }
-func (fakeParties) LockOpen(context.Context, []int64) error { return nil }
+
+func (p fakeParties) RequireUnrestricted(context.Context, int64) error { return p.restricted }
+func (fakeParties) LockOpen(context.Context, []int64) error            { return nil }
 
 type fakeOrders struct{ err error }
 

@@ -13,3 +13,7 @@ type BuyerDeleted = model.BuyerDeleted
 type BuyerErasable = model.BuyerErasable
 
 type BuyerDeletionRequested = model.BuyerDeletionRequested
+
+type BuyerRestricted = model.BuyerRestricted
+
+type BuyerRestrictionLifted = model.BuyerRestrictionLifted

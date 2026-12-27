@@ -2,6 +2,7 @@ package buyerprocurement
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
@@ -283,6 +285,7 @@ func TestAcceptSellerQuoteMapsTheAcceptanceAndTheErrors(t *testing.T) {
 		"賣家已婉拒": {apperr.DeveloperOnly(apperr.KindFailedPrecondition, "x").WithReason(apperr.ReasonRfqDeclinedBySeller), connect.CodeFailedPrecondition},
 		"進行中":   {apperr.DeveloperOnly(apperr.KindFailedPrecondition, "x").WithReason(apperr.ReasonRfqCheckoutAlreadyActive).WithMetadata("orderNo", "HK1"), connect.CodeFailedPrecondition},
 		"不屬於本人": {apperr.DeveloperOnly(apperr.KindNotFound, "x"), connect.CodeNotFound},
+		"買家受限":  {apperr.DeveloperOnly(apperr.KindPermissionDenied, "x").WithReason(apperr.ReasonBuyerRestricted), connect.CodePermissionDenied},
 	} {
 		m.quote.err = c2.err
 		_, err := c.AcceptSellerQuote(t.Context(), as(connect.NewRequest(req), accountID))
@@ -320,5 +323,35 @@ func TestPreviewQuoteCheckoutMapsTheQuoteAndThePublishableKey(t *testing.T) {
 	}
 	if got := violationFields(t, err); len(got) != 1 || got[0] != "expected_seller_response_version" {
 		t.Fatalf("欄位 = %v", got)
+	}
+}
+
+func TestARestrictedBuyerSeesTheReasonFromExecuteAndAccept(t *testing.T) {
+	restricted := apperr.DeveloperOnly(apperr.KindPermissionDenied, "restricted").WithReason(apperr.ReasonBuyerRestricted)
+	m := &fakeModule{rfq: rfqFake{err: restricted}}
+	m.quote.err = restricted
+	c := setup(t, m)
+	_, executeErr := c.ExecuteRfqPublication(t.Context(), as(connect.NewRequest(&pb.ExecuteRfqPublicationRequest{
+		RequestId: goodID, ClientRequestId: goodID, ApprovalId: goodID, ApprovalVersion: "1", ExpectedRevisionId: goodID, PayloadHash: "s",
+	}), accountID))
+	_, acceptErr := c.AcceptSellerQuote(t.Context(), as(connect.NewRequest(acceptRequest()), accountID))
+	for name, err := range map[string]error{"發布": executeErr, "接受": acceptErr} {
+		var ce *connect.Error
+		if !errors.As(err, &ce) || ce.Code() != connect.CodePermissionDenied {
+			t.Fatalf("%s：%v", name, err)
+		}
+		reason := ""
+		for _, detail := range ce.Details() {
+			value, e := detail.Value()
+			if e != nil {
+				t.Fatal(e)
+			}
+			if info, ok := value.(*errdetails.ErrorInfo); ok {
+				reason = info.GetReason()
+			}
+		}
+		if reason != "BUYER_RESTRICTED" {
+			t.Fatalf("%s 的原因 = %q", name, reason)
+		}
 	}
 }

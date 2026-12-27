@@ -11,6 +11,8 @@ import (
 var adjudicatedEvents = map[string][]string{
 	"identity.AccountSuspended":         {"account_suspended"},
 	"identity.AccountUnsuspended":       {"account_unsuspended"},
+	"buyer.BuyerRestricted":             {"buyer_restricted"},
+	"buyer.BuyerRestrictionLifted":      {"buyer_restriction_lifted"},
 	"social.CommentCreated":             {"comment_created"},
 	"social.CommentReplied":             {"comment_replied_buyer", "comment_replied_store"},
 	"social.CommentLiked":               {"comment_liked_buyer", "comment_liked_store"},

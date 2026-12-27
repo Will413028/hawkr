@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/membership"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/profile"
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/restriction"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/visit"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -70,6 +71,8 @@ type Module struct {
 	membership *membership.Service
 	deletion   *deletion.Service
 	evidence   *evidence.Service
+
+	restriction *restriction.Service
 }
 
 func New(deps Deps) *Module {
@@ -97,6 +100,7 @@ func newModule(deps ports) *Module {
 	})
 	buyers := AccountLookup(deps.DB)
 	ev := evidence.New(deps.DB, deps.Media, buyers, deps.Now, uuid.NewV7)
+	restrictions := restriction.New(restriction.Deps{DB: deps.DB, Events: deps.Events, Now: deps.Now})
 	return &Module{
 		profile:    profiles,
 		address:    address.New(address.Deps{DB: deps.DB, Now: deps.Now}),
@@ -110,11 +114,12 @@ func newModule(deps ports) *Module {
 			Buyers:   buyers,
 			Now:      deps.Now,
 		}),
-		evidence: ev,
-		favorite: favorite.New(favorite.Deps{DB: deps.DB, Events: deps.Events, Now: deps.Now}),
-		follow:   follow.New(follow.Deps{DB: deps.DB, Events: deps.Events, Now: deps.Now}),
-		block:    block.New(block.Deps{DB: deps.DB, Now: deps.Now}),
-		visit:    visit.New(visit.Deps{DB: deps.DB, Now: deps.Now}),
+		evidence:    ev,
+		restriction: restrictions,
+		favorite:    favorite.New(favorite.Deps{DB: deps.DB, Events: deps.Events, Now: deps.Now}),
+		follow:      follow.New(follow.Deps{DB: deps.DB, Events: deps.Events, Restrictions: restrictions, Now: deps.Now}),
+		block:       block.New(block.Deps{DB: deps.DB, Now: deps.Now}),
+		visit:       visit.New(visit.Deps{DB: deps.DB, Now: deps.Now}),
 	}
 }
 
@@ -420,6 +425,28 @@ func (module *Module) AddWorkers(workers *river.Workers) {
 
 func (module *Module) PeriodicJobs() []*river.PeriodicJob {
 	return append(module.deletion.PeriodicJobs(), evidence.PeriodicJobs()...)
+}
+
+type RestrictInput = model.RestrictInput
+
+type Restriction = model.Restriction
+
+const RestrictionReleaseReasonAccountDeleted = model.ReleaseReasonAccountDeleted
+
+func (module *Module) RestrictBuyer(ctx context.Context, in RestrictInput) (Restriction, bool, error) {
+	return module.restriction.Restrict(ctx, in)
+}
+
+func (module *Module) LiftRestriction(ctx context.Context, buyerID int64, sourceRef, reason string) (Restriction, bool, error) {
+	return module.restriction.Lift(ctx, buyerID, sourceRef, reason)
+}
+
+func (module *Module) RequireUnrestricted(ctx context.Context, buyerID int64) error {
+	return module.restriction.Require(ctx, buyerID)
+}
+
+func (module *Module) RequireAccountUnrestricted(ctx context.Context, accountID int64) error {
+	return module.restriction.RequireAccount(ctx, accountID)
 }
 
 func StatusValues() []Status { return model.StatusValues() }

@@ -175,6 +175,47 @@ func BuyerDeletionRequestedTitle(l uitext.Locale) uitext.Message {
 	return uitext.CatalogMessage("notification.buyer_deletion_requested.title", uitext.ZhTW, "已收到帳號刪除申請")
 }
 
+type BuyerRestrictedBodyArgs struct {
+	Reason string
+	Time   string
+}
+
+func BuyerRestrictedBody(l uitext.Locale, a BuyerRestrictedBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_restricted.body", uitext.EN, "Your buying features were restricted on "+a.Time+" for the following reason: "+a.Reason+". You cannot place orders, accept quotes, write reviews, comment, post in discussion boards, chat, like, share, follow stores, claim coupons, use the cart or publish quote requests. Receiving, after-sales, payment and cancellation for existing orders are not affected, and neither is anything you do as a store.")
+	}
+	return uitext.CatalogMessage("notification.buyer_restricted.body", uitext.ZhTW, "你的帳號已於 "+a.Time+" 因「"+a.Reason+"」被限制買家功能：不能下單、接受報價、寫評價、留言、在討論區發言、聊天、按讚、分享、追蹤店家、領取優惠券、使用購物車或發布詢價。既有訂單的收貨、售後、付款與取消不受影響，以店家身分做的事也不受影響。")
+}
+
+func BuyerRestrictedTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_restricted.title", uitext.EN, "Your buying features have been restricted")
+	}
+	return uitext.CatalogMessage("notification.buyer_restricted.title", uitext.ZhTW, "買家功能已受限制")
+}
+
+type BuyerRestrictionLiftedBodyArgs struct {
+	Time string
+}
+
+func BuyerRestrictionLiftedBody(l uitext.Locale, a BuyerRestrictionLiftedBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_restriction_lifted.body", uitext.EN, "The restriction on your buying features was lifted on "+a.Time+". You can use them normally again.")
+	}
+	return uitext.CatalogMessage("notification.buyer_restriction_lifted.body", uitext.ZhTW, "你的帳號已於 "+a.Time+" 解除買家功能限制，可以正常使用。")
+}
+
+func BuyerRestrictionLiftedTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_restriction_lifted.title", uitext.EN, "Your buying features have been restored")
+	}
+	return uitext.CatalogMessage("notification.buyer_restriction_lifted.title", uitext.ZhTW, "買家功能限制已解除")
+}
+
 func ChatMessageBuyerBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

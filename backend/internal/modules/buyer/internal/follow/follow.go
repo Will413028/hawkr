@@ -15,10 +15,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
+type Restrictions interface {
+	Require(ctx context.Context, buyerID int64) error
+}
+
 type Deps struct {
-	DB     *db.DB
-	Events *events.Bus
-	Now    func() time.Time
+	DB           *db.DB
+	Events       *events.Bus
+	Restrictions Restrictions
+	Now          func() time.Time
 }
 
 type Service struct {
@@ -34,6 +39,16 @@ func (service *Service) Add(ctx context.Context, buyerID, id int64) error {
 	return service.deps.DB.InTx(ctx, func(ctx context.Context) error {
 		queries := store.New(service.deps.DB.Conn(ctx))
 		if _, err := stint.Require(ctx, queries, buyerID, true); err != nil {
+			return err
+		}
+		followed, err := queries.CheckFollow(ctx, store.CheckFollowParams{BuyerID: buyerID, StoreID: id})
+		if err != nil {
+			return err
+		}
+		if followed {
+			return nil
+		}
+		if err := service.deps.Restrictions.Require(ctx, buyerID); err != nil {
 			return err
 		}
 		count, err := queries.AddFollow(ctx, store.AddFollowParams{BuyerID: buyerID, StoreID: id, CreatedAt: service.deps.Now().UTC()})

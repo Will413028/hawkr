@@ -47,7 +47,9 @@ export function checkoutFailure(err: unknown): CheckoutFailure {
 		storeId: STORE_REASONS.includes(decision.reason)
 			? decision.metadata?.storeId || undefined
 			: undefined,
-		rejected: !UNKNOWN_OUTCOME.includes(error.code),
+		rejected:
+			decision.reason === ErrorReason.BUYER_RESTRICTED ||
+			!UNKNOWN_OUTCOME.includes(error.code),
 		removeVoucher: VOUCHER_REASONS.includes(decision.reason),
 	};
 }

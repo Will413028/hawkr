@@ -163,3 +163,67 @@ func TestCheckRestrictedPackageCallsResolvesTheImport(t *testing.T) {
 		})
 	}
 }
+
+func TestBuyerRestrictionEntriesAreOnlyCalledByModeration(t *testing.T) {
+	root := moduleRoot(t)
+	scanned := 0
+	for _, top := range []string{"cmd", "internal"} {
+		err := filepath.WalkDir(filepath.Join(root, top), func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || strings.Contains(path, "/testdata/") {
+				return nil
+			}
+			src, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			if generatedFile(src) {
+				return nil
+			}
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			res, err := CheckRestrictedCalls(filepath.ToSlash(rel), src, BuyerRestrictionEntries)
+			if err != nil {
+				return err
+			}
+			scanned++
+			for _, v := range res.Violations {
+				t.Error(v)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if scanned < 300 {
+		t.Fatalf("只掃到 %d 個檔：檢查範圍不對", scanned)
+	}
+}
+
+func TestBuyerRestrictionEntriesFlagOtherCallers(t *testing.T) {
+	const restrict = "package x\n\nfunc f() { _, _, _ = m.buyers.RestrictBuyer(ctx, in) }\n"
+	const lift = "package x\n\nfunc f() { g := buyers.LiftRestriction; _ = g }\n"
+	for _, c := range []struct {
+		file, src string
+		want      int
+	}{
+		{"internal/httpapi/buyer/admin.go", restrict, 1},
+		{"internal/modules/seller/seller.go", lift, 1},
+		{"internal/modules/moderationx/x.go", restrict, 1},
+		{"internal/modules/moderation/internal/handle/handle.go", restrict, 0},
+		{"internal/modules/buyer/buyer.go", lift, 0},
+	} {
+		res, err := CheckRestrictedCalls(c.file, []byte(c.src), BuyerRestrictionEntries)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Violations) != c.want {
+			t.Errorf("%s：違規 %d 處，預期 %d：%v", c.file, len(res.Violations), c.want, res.Violations)
+		}
+	}
+}

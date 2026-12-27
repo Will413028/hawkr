@@ -89,7 +89,7 @@ func (f *fixture) setStatus(status string) {
 }
 
 func (f *fixture) service() rfq.Service {
-	return rfq.Service{DB: f.d, Now: func() time.Time { return f.now }, Events: f.bus, Blocks: &f.stores, Open: &f.stores}
+	return rfq.Service{DB: f.d, Now: func() time.Time { return f.now }, Events: f.bus, Blocks: &f.stores, Open: &f.stores, Buyers: fakeBuyer{}}
 }
 
 type stores struct {
@@ -295,3 +295,7 @@ func wantReason(t *testing.T, err error, reason apperr.Reason, present bool) {
 		t.Fatalf("reason %v 應該%s，得到 %v", reason, map[bool]string{true: "有", false: "沒有"}[present], ae.Reason)
 	}
 }
+
+type fakeBuyer struct{ restricted error }
+
+func (b fakeBuyer) RequireUnrestricted(context.Context, int64) error { return b.restricted }

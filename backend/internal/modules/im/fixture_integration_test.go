@@ -114,6 +114,10 @@ func (b *buyers) LockNotClosed(ctx context.Context, id int64) error {
 	return b.owner.LockNotClosed(ctx, id)
 }
 
+func (b *buyers) RequireUnrestricted(ctx context.Context, id int64) error {
+	return b.owner.RequireUnrestricted(ctx, id)
+}
+
 func (b *buyers) AccountIDByBuyerID(_ context.Context, id int64) (int64, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
