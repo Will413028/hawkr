@@ -128,7 +128,7 @@ export default function EnforcementDetailClient({
 						</p>
 					</Section>
 				) : null}
-				{effect ? (
+				{effect && item.state === EnforcementState.ACTIVE ? (
 					<Section title={t("scope")}>
 						<p className="m-0 text-sm text-hk-body">{effect}</p>
 					</Section>

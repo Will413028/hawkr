@@ -2,6 +2,7 @@
 
 import {
 	type Enforcement,
+	EnforcementKind,
 	EnforcementState,
 } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
@@ -35,11 +36,13 @@ export function EnforcementFacts({ item }: { item: Enforcement }) {
 	const tReport = useTranslations("report");
 	const ut = useUiText();
 	const category = optionalText(ut, commonPolicyCategory(item.category));
+	const hasPeriod =
+		item.kind === EnforcementKind.BUYER_RESTRICTION ||
+		item.kind === EnforcementKind.ACCOUNT_SUSPENSION;
+	const showsEnd = hasPeriod && item.state !== EnforcementState.REVOKED;
 	const end = item.endTime
 		? formatReportTime(item.endTime)
-		: item.state === EnforcementState.REVOKED
-			? undefined
-			: ut(moderationEnforcementOpenEnded());
+		: ut(moderationEnforcementOpenEnded());
 	return (
 		<>
 			{category ? (
@@ -50,7 +53,7 @@ export function EnforcementFacts({ item }: { item: Enforcement }) {
 			<p className="m-0 text-xs text-hk-muted">
 				{t("startLine", { time: formatReportTime(item.createTime) })}
 			</p>
-			{end ? (
+			{showsEnd ? (
 				<p className="m-0 text-xs text-hk-muted">
 					{t("endLine", { time: end })}
 				</p>

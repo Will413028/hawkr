@@ -143,15 +143,31 @@ describe("EnforcementDetailClient", () => {
 
 	it("撤銷的處分沒有表單與迄時間，說明原因", () => {
 		showDetail(
-			enforcement({ state: EnforcementState.REVOKED, canAppeal: false }),
+			enforcement({
+				state: EnforcementState.REVOKED,
+				canAppeal: false,
+				endTime: at("2027-02-01T00:00:00Z"),
+			}),
 		);
 
 		expect(text()).toContain("已撤銷");
+		expect(text()).not.toContain("結束時間：");
+		expect(text()).not.toContain("影響範圍");
 		expect(text()).toContain("這筆處分已撤銷，不需要申覆。");
 		expect(text()).not.toContain("直到解除");
 		expect(text()).not.toContain("申覆期限：");
 		expect(submitButton()).toBeNull();
 	});
+
+	it.each([EnforcementKind.WARNING, EnforcementKind.HIDDEN_CONTENT])(
+		"沒有期間的處分（%s）不顯示結束時間",
+		(kind) => {
+			showDetail(enforcement({ kind }));
+
+			expect(text()).toContain("生效中");
+			expect(text()).not.toContain("結束時間：");
+		},
+	);
 
 	it("超過期限沒有表單，說明原因", () => {
 		showDetail(enforcement({ canAppeal: false }));
