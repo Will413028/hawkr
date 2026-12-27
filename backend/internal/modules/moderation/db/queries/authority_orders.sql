@@ -165,10 +165,10 @@ ORDER BY o.id;
 -- name: AuthorityOrderMeasureTargets :many
 SELECT DISTINCT m.account_id, m.store_id
 FROM moderation.measures m
-WHERE m.source_authority_order_id = sqlc.arg(order_id) OR EXISTS (
+WHERE m.store_id IS NOT NULL AND (m.source_authority_order_id = sqlc.arg(order_id) OR EXISTS (
     SELECT 1 FROM moderation.measure_findings mf
     JOIN moderation.finding_authority_orders fa ON fa.violation_id = mf.violation_id
-    WHERE mf.measure_id = m.id AND fa.order_id = sqlc.arg(order_id));
+    WHERE mf.measure_id = m.id AND fa.order_id = sqlc.arg(order_id)));
 
 -- name: InsertFindingAuthorityOrders :exec
 INSERT INTO moderation.finding_authority_orders (violation_id, order_id)

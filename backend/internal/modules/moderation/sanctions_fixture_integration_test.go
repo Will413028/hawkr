@@ -342,7 +342,7 @@ func (f *fixture) newModulesAt(t *testing.T, mac *seal.MAC, clock func() time.Ti
 func (f *fixture) assertCurrentValuesMatchHistory(t *testing.T) {
 	t.Helper()
 	if n := f.countRows(t, `SELECT count(*) FROM moderation.measures m LEFT JOIN moderation.measure_revisions r ON r.measure_id = m.id AND r.revision = m.current_revision
-		WHERE r.measure_id IS NULL OR r.statement_to_seller <> m.statement_to_seller OR r.ends_at IS DISTINCT FROM m.ends_at`); n != 0 {
+		WHERE r.measure_id IS NULL OR r.statement <> m.statement OR r.ends_at IS DISTINCT FROM m.ends_at`); n != 0 {
 		t.Errorf("%d 筆措施的目前值與 current_revision 那一版的快照不同", n)
 	}
 	if n := f.countRows(t, `SELECT count(*) FROM moderation.measures m WHERE m.current_revision <> (SELECT count(*) FROM moderation.measure_revisions r WHERE r.measure_id = m.id)

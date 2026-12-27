@@ -139,11 +139,15 @@ func (w *eraseReporterWorker) Work(ctx context.Context, job *river.Job[EraseRepo
 	return w.svc.EraseReporter(ctx, job.Args.BuyerID, job.Args.AccountID)
 }
 
-func ClearStoreReporter(ctx context.Context, d *db.DB, storeID int64) error {
-	q := store.New(d.Conn(ctx))
-	if _, err := q.ClearStoreReporterDescriptions(ctx, &storeID); err != nil {
+func ClearStoreReporterDescriptions(ctx context.Context, d *db.DB, storeID int64) error {
+	if _, err := store.New(d.Conn(ctx)).ClearStoreReporterDescriptions(ctx, &storeID); err != nil {
 		return fmt.Errorf("moderation：清除店家檢舉人 %d 的說明：%w", storeID, err)
 	}
+	return nil
+}
+
+func ClearStoreReporterRecords(ctx context.Context, d *db.DB, storeID int64) error {
+	q := store.New(d.Conn(ctx))
 	if _, err := q.DeleteStoreReporterRequests(ctx, &storeID); err != nil {
 		return fmt.Errorf("moderation：刪除店家檢舉人 %d 的冪等紀錄：%w", storeID, err)
 	}

@@ -140,11 +140,11 @@ func riskMeasureFixture() moderation.Measure {
 	return moderation.Measure{
 		ID: id, AccountID: 3, StoreID: 12, Kind: moderation.MeasureSuspension, Basis: moderation.BasisRisk, RiskGround: &ground, ReviewBy: &review,
 		Status: moderation.MeasureStatusEnforced, Version: 3, CurrentRevision: 2, Creator: moderation.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow, StartsAt: governanceNow, UpdatedAt: governanceNow,
-		StatementToSeller: "給賣家", EndsAt: &ends, State: moderation.StateActive,
+		Statement: "給賣家", EndsAt: &ends, State: moderation.StateActive,
 		Findings: []moderation.Violation{{ID: uuid.NewV7(), StoreID: 12, AccountID: 3, Category: policy.Fraud, Severity: moderation.SeverityHigh, Status: moderation.ViolationStatusEnforced, OriginMeasureID: id, CreatedAt: governanceNow}},
 		Revisions: []moderation.MeasureRevision{
-			{Revision: 1, StatementToSeller: "原本的理由", Author: moderation.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow},
-			{Revision: 2, StatementToSeller: "給賣家", EndsAt: &ends, Author: moderation.MeasureActor{AdminID: adminIDOf(8)}, CreatedAt: governanceNow},
+			{Revision: 1, Statement: "原本的理由", Author: moderation.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow},
+			{Revision: 2, Statement: "給賣家", EndsAt: &ends, Author: moderation.MeasureActor{AdminID: adminIDOf(8)}, CreatedAt: governanceNow},
 		},
 		Requests: []moderation.MeasureRequest{{
 			ID: uuid.NewV7(), Kind: moderation.RequestKindAppeal, State: moderation.RequestPending, Reason: "已改善", SubmittedAt: governanceNow, Revision: 1,
@@ -501,9 +501,9 @@ func TestAdminTerminationCarriesGroundDeadlineSourceAndLinkedAccounts(t *testing
 	m.Derivation = &derivation
 	m.LinkedAccounts = []moderation.LinkedAccount{{AccountID: 5, StoreID: 21, StoreCode: 2600000021, Matched: model.LinkedUBN, LinkedMeasureID: &linked, CanCreateLinkedTermination: true}, {AccountID: 6, StoreID: 22, StoreCode: 2600000022, Matched: model.LinkedUBN}}
 	cause := moderation.MeasureSystemCauseStoreClosed
-	m.Revisions = []moderation.MeasureRevision{{Revision: 1, StatementToSeller: "s", Author: moderation.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow}, {Revision: 2, StatementToSeller: "s", Author: moderation.MeasureActor{SystemCause: &cause}, CreatedAt: governanceNow}}
+	m.Revisions = []moderation.MeasureRevision{{Revision: 1, Statement: "s", Author: moderation.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow}, {Revision: 2, Statement: "s", Author: moderation.MeasureActor{SystemCause: &cause}, CreatedAt: governanceNow}}
 	out := ToAdminMeasure(m)
-	if out.GetKind() != pb.MeasureKind_MEASURE_KIND_TERMINATION || out.GetBasis() != pb.MeasureBasis_MEASURE_BASIS_CONTRACT ||
+	if out.GetKind() != modpb.MeasureKind_MEASURE_KIND_TERMINATION || out.GetBasis() != pb.MeasureBasis_MEASURE_BASIS_CONTRACT ||
 		out.GetTerminationGround() != pb.TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT || out.GetSourceMeasureId() != source.String() ||
 		out.GetState() != pb.MeasureState_MEASURE_STATE_SCHEDULED {
 		t.Fatalf("out=%v", out)
@@ -543,7 +543,7 @@ func TestAdminMeasureOutputsContentMatchSystemActors(t *testing.T) {
 	m.RevokedCascadeFromMeasureID = &root
 	revokedAt := governanceNow
 	m.RevokedAt = &revokedAt
-	m.Revisions = []moderation.MeasureRevision{{Revision: 1, StatementToSeller: "自動下架", Author: moderation.MeasureActor{SystemCause: &cause}, CreatedAt: governanceNow}}
+	m.Revisions = []moderation.MeasureRevision{{Revision: 1, Statement: "自動下架", Author: moderation.MeasureActor{SystemCause: &cause}, CreatedAt: governanceNow}}
 	out := ToAdminMeasure(m)
 	if out.GetCreator().GetActor() == nil || out.GetCreator().GetSystemCause() != modpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH ||
 		!m.AutomatedDetection || m.AutomatedDecision != moderation.AutomatedDecisionFully || out.GetRevisions()[0].GetAuthor().GetSystemCause() != modpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH ||

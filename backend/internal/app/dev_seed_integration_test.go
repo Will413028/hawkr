@@ -553,15 +553,15 @@ func mustExec(t *testing.T, d *db.DB, query string, args ...any) {
 func insertRiskSuspension(t *testing.T, d *db.DB, storeID int64, revoked bool) {
 	t.Helper()
 	reviewBy := time.Now().Add(7 * 24 * time.Hour)
-	created, err := moderationAt(t, d, time.Now).CreateMeasure(context.Background(), moderation.CreateMeasureInput{
-		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureSuspension, StatementToSeller: "s", Note: "n", ReviewBy: &reviewBy,
+	created, err := moderationAt(t, d, time.Now).CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
+		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureSuspension, Statement: "s", Note: "n", ReviewBy: &reviewBy,
 		Risk: &moderation.RiskBasis{Ground: seller.RiskFraud},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if revoked {
-		if _, err := moderationAt(t, d, time.Now).RevokeMeasure(context.Background(), moderation.RevokeMeasureInput{
+		if _, err := moderationAt(t, d, time.Now).RevokeMeasure(context.Background(), moderation.RevokeMeasureInput{Action: "test",
 			MeasureID: created.Measure.ID, AdminID: 1, ExpectedVersion: created.Measure.Version, Reason: moderation.RevokeAdminCorrection,
 		}); err != nil {
 			t.Fatal(err)
@@ -573,8 +573,8 @@ func insertExpiredRiskSuspension(t *testing.T, d *db.DB, storeID int64) {
 	t.Helper()
 	startedAt := time.Now().UTC().Add(-48 * time.Hour)
 	endsAt := startedAt.Add(24 * time.Hour)
-	if _, err := moderationAt(t, d, func() time.Time { return startedAt }).CreateMeasure(context.Background(), moderation.CreateMeasureInput{
-		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureSuspension, StatementToSeller: "s", Note: "n", EndsAt: &endsAt,
+	if _, err := moderationAt(t, d, func() time.Time { return startedAt }).CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
+		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureSuspension, Statement: "s", Note: "n", EndsAt: &endsAt,
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Fraud, Severity: moderation.SeverityLow}},
 	}); err != nil {
 		t.Fatal(err)
@@ -583,8 +583,8 @@ func insertExpiredRiskSuspension(t *testing.T, d *db.DB, storeID int64) {
 
 func insertTermination(t *testing.T, d *db.DB, storeID int64) {
 	t.Helper()
-	if _, err := moderationAt(t, d, time.Now).CreateMeasure(context.Background(), moderation.CreateMeasureInput{
-		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureTermination, StatementToSeller: "s", Note: "n",
+	if _, err := moderationAt(t, d, time.Now).CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
+		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureTermination, Statement: "s", Note: "n",
 		Termination: &moderation.TerminationBasis{Ground: seller.GroundCeasedBusiness},
 	}); err != nil {
 		t.Fatal(err)
@@ -609,8 +609,8 @@ func insertViolationMeasure(t *testing.T, d *db.DB, storeID int64, kind string, 
 		ends := time.Now().Add(24 * time.Hour)
 		endsAt = &ends
 	}
-	created, err := moderationAt(t, d, time.Now).CreateMeasure(ctx, moderation.CreateMeasureInput{
-		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureKind(kind), StatementToSeller: "s", Note: "n", EndsAt: endsAt,
+	created, err := moderationAt(t, d, time.Now).CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
+		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureKind(kind), Statement: "s", Note: "n", EndsAt: endsAt,
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Fraud, Severity: moderation.SeverityLow}},
 	})
 	if err != nil {

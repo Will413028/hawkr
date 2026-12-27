@@ -128,8 +128,8 @@ func (s *Service) Decide(ctx context.Context, in model.DecideInput) (model.CaseD
 	var out model.CaseDetail
 	var res applied
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		res = applied{}
 		q := store.New(s.d.DB.Conn(ctx))
+		res = applied{lockCase: s.caseLock(q, in)}
 		row, err := q.GetCase(ctx, in.CaseID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apperr.ForUser(apperr.KindNotFound, text.CaseNotFound())
@@ -157,6 +157,9 @@ func (s *Service) Decide(ctx context.Context, in model.DecideInput) (model.CaseD
 			if err := s.apply(ctx, q, c, in, &res); err != nil {
 				return err
 			}
+		}
+		if err := res.lockCase(ctx); err != nil {
+			return err
 		}
 		now := s.d.Now().UTC()
 		if err := s.close(ctx, q, in, res.measureID, now); err != nil {
@@ -208,7 +211,7 @@ func (s *Service) close(ctx context.Context, q *store.Queries, in model.DecideIn
 		return fmt.Errorf("moderation：結案 %s：%w", in.CaseID, err)
 	}
 	if n == 0 {
-		return apperr.DeveloperOnly(apperr.KindVersionConflict, "the case was modified since it was read")
+		return errCaseModified()
 	}
 	return nil
 }
@@ -227,7 +230,30 @@ func (s *Service) publishClosed(ctx context.Context, c model.Case, in model.Deci
 
 func ptr[T any](v T) *T { return &v }
 
+func (s *Service) caseLock(q *store.Queries, in model.DecideInput) func(context.Context) error {
+	locked := false
+	return func(ctx context.Context) error {
+		if locked {
+			return nil
+		}
+		row, err := q.LockContentCase(ctx, in.CaseID)
+		if err != nil {
+			return fmt.Errorf("moderation：鎖案件 %s：%w", in.CaseID, err)
+		}
+		if row.Version != in.Version || row.ClosedAt != nil {
+			return errCaseModified()
+		}
+		locked = true
+		return nil
+	}
+}
+
+func errCaseModified() error {
+	return apperr.DeveloperOnly(apperr.KindVersionConflict, "the case was modified since it was read")
+}
+
 type applied struct {
+	lockCase    func(context.Context) error
 	storeID     int64
 	measureID   *uuid.UUID
 	evidenceRef *contentkind.EvidenceSnapshotRef
@@ -443,16 +469,16 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 	ownerKind := contentkind.EvidenceOwnerKind(evidence.ownerKind)
 	evidenceRef := &contentkind.EvidenceSnapshotRef{OwnerKind: ownerKind, SnapshotID: evidence.snapshotID}
 	created, err := s.d.Measures.CreateInTx(ctx, sanction.CreateMeasureInput{
-		AdminID:           in.Actor.AdminID,
-		StoreID:           storeID,
-		Kind:              sanction.MeasureContentTakedown,
-		StatementToSeller: in.Text,
-		Note:              "moderation 案件 " + c.ID.String() + "（" + strconv.FormatInt(total, 10) + " 筆來源檢舉）",
+		AdminID:   in.Actor.AdminID,
+		StoreID:   storeID,
+		Kind:      sanction.MeasureContentTakedown,
+		Statement: in.Text,
+		Note:      "moderation 案件 " + c.ID.String() + "（" + strconv.FormatInt(total, 10) + " 筆來源檢舉）",
 		Violation: &sanction.ViolationBasis{Finding: &sanction.NewFinding{
 			Category: in.Category, Severity: sanction.Severity(in.Severity), SourceModerationReportIDs: ids,
 		}},
 		Takedown: &sanction.ContentTakedown{Contents: []sanction.TakedownContent{{ContentRef: ref, EvidenceRef: evidenceRef}}},
-	})
+	}, res.lockCase)
 	if err != nil {
 		return err
 	}

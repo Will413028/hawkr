@@ -282,8 +282,8 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 	f := setupAdmin(t)
 	ctx := context.Background()
 	accountID, s := f.newSeller(t, "要終止的店")
-	created, err := f.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{
-		AdminID: f.adminID, StoreID: s.StoreID, Kind: moderation.MeasureTermination, StatementToSeller: "停業", Note: "已確認",
+	created, err := f.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
+		AdminID: f.adminID, StoreID: s.StoreID, Kind: moderation.MeasureTermination, Statement: "停業", Note: "已確認",
 		Termination: &moderation.TerminationBasis{Ground: seller.GroundCeasedBusiness},
 	})
 	if err != nil {
@@ -362,7 +362,7 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 		len(st.GetClosingReasons()) != 1 || st.GetClosingReasons()[0].GetCloser() != adminsellerpb.StoreCloser_STORE_CLOSER_TERMINATION || st.GetClosingReasons()[0].GetMeasureId() != created.Measure.ID.String() {
 		t.Fatalf("store=%+v", st)
 	}
-	if len(got.Msg.GetActiveMeasures()) != 1 || got.Msg.GetActiveMeasures()[0].GetKind() != pb.MeasureKind_MEASURE_KIND_TERMINATION {
+	if len(got.Msg.GetActiveMeasures()) != 1 || got.Msg.GetActiveMeasures()[0].GetKind() != modpb.MeasureKind_MEASURE_KIND_TERMINATION {
 		t.Fatalf("active measures=%+v", got.Msg.GetActiveMeasures())
 	}
 	if grounds := terminationGrounds(got.Msg); !got.Msg.GetCanCreateTermination() || len(grounds) != 9 ||
@@ -658,8 +658,8 @@ func TestDeleteAccountValidatesItsInput(t *testing.T) {
 
 func (f *adminFixture) suspendWithRisk(t *testing.T, storeID int64) uuid.UUID {
 	t.Helper()
-	res, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{
-		AdminID: f.adminID, StoreID: storeID, Kind: moderation.MeasureSuspension, StatementToSeller: "風險處置", ReviewBy: ptr(f.now().Add(7 * 24 * time.Hour)), Note: "內部",
+	res, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
+		AdminID: f.adminID, StoreID: storeID, Kind: moderation.MeasureSuspension, Statement: "風險處置", ReviewBy: ptr(f.now().Add(7 * 24 * time.Hour)), Note: "內部",
 		Risk: &moderation.RiskBasis{Ground: seller.RiskFraud},
 	})
 	if err != nil {
@@ -689,7 +689,7 @@ func TestGetStoreAndListStoresShowNoSuspensionAfterAnEarlierStintMeasureEnds(t *
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.moderation.EndMeasure(ctx, moderation.EndMeasureInput{AdminID: f.adminID, MeasureID: id, ExpectedVersion: measure.Version}); err != nil {
+	if _, err := f.moderation.EndMeasure(ctx, moderation.EndMeasureInput{Action: "test", AdminID: f.adminID, MeasureID: id, ExpectedVersion: measure.Version}); err != nil {
 		t.Fatal(err)
 	}
 	newStore, err := f.module.Apply(ctx, seller.ApplyInput{
@@ -748,15 +748,15 @@ func TestGetStoreListsEveryEffectiveSuspensionOfTheAccountAndNothingElse(t *test
 	_, s := f.newSeller(t, "多筆措施的店")
 	a := f.suspendWithRisk(t, s.StoreID)
 	b := f.suspendWithRisk(t, s.StoreID)
-	warning, err := f.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{
-		AdminID: f.adminID, StoreID: s.StoreID, Kind: moderation.MeasureWarning, StatementToSeller: "警告", Note: "內部",
+	warning, err := f.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
+		AdminID: f.adminID, StoreID: s.StoreID, Kind: moderation.MeasureWarning, Statement: "警告", Note: "內部",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.MisleadingInfo, Severity: moderation.SeverityLow}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	revoked := f.suspendWithRisk(t, s.StoreID)
-	if _, err := f.moderation.RevokeMeasure(ctx, moderation.RevokeMeasureInput{AdminID: f.adminID, MeasureID: revoked, ExpectedVersion: 1, Reason: moderation.RevokeAdminCorrection}); err != nil {
+	if _, err := f.moderation.RevokeMeasure(ctx, moderation.RevokeMeasureInput{Action: "test", AdminID: f.adminID, MeasureID: revoked, ExpectedVersion: 1, Reason: moderation.RevokeAdminCorrection}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: sid(s.StoreID)}))
@@ -793,8 +793,8 @@ func TestGetMeasureLinkedAccountCarriesTheLinkedTerminationOption(t *testing.T) 
 	for _, s := range []seller.Store{sA, sB, sC} {
 		f.submitKYC(t, s.StoreID, "33330333")
 	}
-	source, err := f.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{
-		AdminID: f.adminID, StoreID: sA.StoreID, Kind: moderation.MeasureTermination, StatementToSeller: "終止合作", Note: "內部",
+	source, err := f.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
+		AdminID: f.adminID, StoreID: sA.StoreID, Kind: moderation.MeasureTermination, Statement: "終止合作", Note: "內部",
 		Termination: &moderation.TerminationBasis{Ground: seller.GroundFraud},
 	})
 	if err != nil {
@@ -825,8 +825,8 @@ func TestGetMeasureLinkedAccountCarriesTheLinkedTerminationOption(t *testing.T) 
 			t.Fatalf("可建立的關聯帳號 %d 要帶立即生效的選項：%+v", s.StoreID, l)
 		}
 	}
-	if _, err := f.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{
-		AdminID: f.adminID, StoreID: sB.StoreID, Kind: moderation.MeasureTermination, StatementToSeller: "關聯終止", Note: "內部",
+	if _, err := f.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
+		AdminID: f.adminID, StoreID: sB.StoreID, Kind: moderation.MeasureTermination, Statement: "關聯終止", Note: "內部",
 		Termination: &moderation.TerminationBasis{Ground: seller.GroundLinkedAccount, SourceMeasureID: &source.Measure.ID},
 	}); err != nil {
 		t.Fatal(err)
@@ -879,7 +879,7 @@ func TestAdminCreatesAContentTakedownOverConnect(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := created.Msg.GetMeasure()
-	if m.GetKind() != pb.MeasureKind_MEASURE_KIND_CONTENT_TAKEDOWN || m.GetState() != pb.MeasureState_MEASURE_STATE_ISSUED || m.GetEndTime() != nil ||
+	if m.GetKind() != modpb.MeasureKind_MEASURE_KIND_CONTENT_TAKEDOWN || m.GetState() != pb.MeasureState_MEASURE_STATE_ISSUED || m.GetEndTime() != nil ||
 		len(m.GetFindings()) != 1 || m.GetFindings()[0].GetCategory() != commonpb.PolicyCategory_POLICY_CATEGORY_SPAM ||
 		len(m.GetContents()) != 2 || m.GetContents()[0].GetKind() != pb.ContentKind_CONTENT_KIND_FORUM_ENTRY || m.GetContents()[0].GetId() != forum.String() ||
 		m.GetContents()[1].GetId() != post.String() || m.GetCanEnd() || m.GetCanExtend() || !m.GetCanRevoke() ||

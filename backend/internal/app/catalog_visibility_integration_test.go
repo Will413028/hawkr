@@ -484,8 +484,8 @@ func (f *visibilityFixture) productWithoutImages(storeID, accountID int64) catal
 func (f *visibilityFixture) suspend(storeID int64) moderation.Measure {
 	f.t.Helper()
 	review := f.now.Add(7 * 24 * time.Hour)
-	r, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{
-		AdminID: 7, StoreID: storeID, Kind: moderation.MeasureSuspension, StatementToSeller: "風險", Note: "內部紀錄", ReviewBy: &review,
+	r, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: storeID, Kind: moderation.MeasureSuspension, Statement: "風險", Note: "內部紀錄", ReviewBy: &review,
 		Risk: &moderation.RiskBasis{Ground: seller.RiskFraud},
 	})
 	if err != nil {
@@ -496,8 +496,8 @@ func (f *visibilityFixture) suspend(storeID int64) moderation.Measure {
 
 func (f *visibilityFixture) takedown(storeID int64, productID uuid.UUID) moderation.Measure {
 	f.t.Helper()
-	r, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{
-		AdminID: 7, StoreID: storeID, Kind: moderation.MeasureContentTakedown, StatementToSeller: "商品下架", Note: "內部紀錄",
+	r, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: storeID, Kind: moderation.MeasureContentTakedown, Statement: "商品下架", Note: "內部紀錄",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Counterfeit, Severity: moderation.SeverityLow}},
 		Takedown: &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{
 			ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: productID},
@@ -519,7 +519,7 @@ func evidenceSnapshotID(t *testing.T, measure moderation.Measure) uuid.UUID {
 
 func (f *visibilityFixture) revoke(m moderation.Measure) {
 	f.t.Helper()
-	if _, err := f.moderation.RevokeMeasure(context.Background(), moderation.RevokeMeasureInput{
+	if _, err := f.moderation.RevokeMeasure(context.Background(), moderation.RevokeMeasureInput{Action: "test",
 		MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 7, Reason: moderation.RevokeAdminCorrection,
 	}); err != nil {
 		f.t.Fatal(err)
@@ -828,8 +828,8 @@ func TestMeasureForProductOfOtherStoreRollsBackWhole(t *testing.T) {
 	storeA, _ := f.store()
 	storeB, accountB := f.store()
 	p := f.product(storeB, accountB, catalog.StatusActive, 5)
-	_, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{
-		AdminID: 7, StoreID: storeA, Kind: moderation.MeasureContentTakedown, StatementToSeller: "商品下架", Note: "內部紀錄",
+	_, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: storeA, Kind: moderation.MeasureContentTakedown, Statement: "商品下架", Note: "內部紀錄",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Counterfeit, Severity: moderation.SeverityLow}},
 		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID}}}},
 	})

@@ -37,8 +37,13 @@ func (s *Service) MarkLinkedAccountReviewed(ctx context.Context, in sanction.Mar
 	if !slices.ContainsFunc(hits, func(h seller.LinkedHit) bool { return h.Identity == seller.LinkedBankAccount }) {
 		return notFound
 	}
-	_, err = q.MarkLinkedAccountReviewed(ctx, store.MarkLinkedAccountReviewedParams{
-		MeasureID: in.MeasureID, AccountID: in.AccountID, Now: s.now(), AdminID: in.AdminID,
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		marked, err := store.New(s.d.DB.Conn(ctx)).MarkLinkedAccountReviewed(ctx, store.MarkLinkedAccountReviewedParams{
+			MeasureID: in.MeasureID, AccountID: in.AccountID, Now: s.now(), AdminID: in.AdminID,
+		})
+		if err != nil || marked == 0 {
+			return err
+		}
+		return s.audit(ctx, in.AdminID, in.Action, in.MeasureID, map[string]any{"linked_account_id": in.AccountID})
 	})
-	return err
 }

@@ -306,13 +306,17 @@ CREATE TABLE moderation.case_inquiry_reply_evidence (
 
 CREATE TABLE moderation.violations (
     id                  UUID PRIMARY KEY,
-    store_id            BIGINT NOT NULL,
+    store_id            BIGINT,
+    buyer_id            BIGINT,
     account_id          BIGINT NOT NULL,
+    case_id             UUID REFERENCES moderation.cases (id),
     category            TEXT NOT NULL,
     severity            TEXT NOT NULL,
     escalated_from      TEXT,
     status              TEXT NOT NULL DEFAULT 'ENFORCED',
-    origin_measure_id   UUID NOT NULL,
+    origin_measure_id   UUID,
+    hide_owner_kind     TEXT,
+    hide_id             UUID,
     created_by_admin_id BIGINT NOT NULL,
     created_at          TIMESTAMPTZ NOT NULL,
     updated_at          TIMESTAMPTZ NOT NULL,
@@ -321,6 +325,16 @@ CREATE TABLE moderation.violations (
     revoked_by_system_cause TEXT,
     revoked_at          TIMESTAMPTZ,
     revoked_cascade_from_measure_id UUID,
+    CONSTRAINT violations_subject_check CHECK (num_nonnulls(store_id, buyer_id) = 1),
+    CONSTRAINT violations_hide_check CHECK (
+        (hide_owner_kind IS NULL) = (hide_id IS NULL) AND hide_owner_kind IN ('SOCIAL', 'REVIEW', 'IM') AND
+        (hide_id IS NULL OR buyer_id IS NOT NULL)
+    ),
+    CONSTRAINT violations_origin_check CHECK (num_nonnulls(origin_measure_id, hide_id) = 1),
+    CONSTRAINT violations_buyer_check CHECK (
+        buyer_id IS NULL OR num_nonnulls(escalated_from, revoked_cascade_from_measure_id) = 0
+    ),
+    CONSTRAINT violations_hide_key UNIQUE (hide_owner_kind, hide_id),
     CONSTRAINT violations_category_check CHECK (category IN (
         'FOOD_SAFETY', 'PROHIBITED_GOODS', 'UNLICENSED_SALE', 'MISLEADING_INFO', 'FAKE_CERTIFICATION', 'COUNTERFEIT',
         'IP_INFRINGEMENT', 'FRAUD', 'OFF_PLATFORM_TRADE', 'PRIVACY', 'IMPERSONATION', 'PLATFORM_ABUSE', 'SPAM', 'HARASSMENT', 'HATE', 'SEXUAL_CONTENT'
@@ -345,7 +359,7 @@ CREATE INDEX violations_created ON moderation.violations (created_at DESC, id DE
 CREATE INDEX violations_store ON moderation.violations (store_id, created_at DESC, id DESC);
 CREATE INDEX violations_account ON moderation.violations (account_id, created_at DESC, id DESC);
 CREATE INDEX violations_escalation ON moderation.violations (account_id, created_at)
-    WHERE status = 'ENFORCED' AND COALESCE(escalated_from, severity) = 'MEDIUM';
+    WHERE store_id IS NOT NULL AND status = 'ENFORCED' AND COALESCE(escalated_from, severity) = 'MEDIUM';
 
 CREATE TABLE moderation.finding_reports (
     violation_id UUID NOT NULL REFERENCES moderation.violations (id),
@@ -492,13 +506,14 @@ CREATE INDEX finding_authority_orders_order ON moderation.finding_authority_orde
 CREATE TABLE moderation.measures (
     id                  UUID PRIMARY KEY,
     account_id          BIGINT NOT NULL,
-    store_id            BIGINT NOT NULL,
+    store_id            BIGINT,
+    buyer_id            BIGINT,
     kind                TEXT NOT NULL,
     basis               TEXT NOT NULL,
     risk_ground         TEXT,
     lead_finding_id     UUID,
     review_by           TIMESTAMPTZ,
-    statement_to_seller TEXT NOT NULL,
+    statement           TEXT NOT NULL,
     starts_at           TIMESTAMPTZ NOT NULL,
     ends_at             TIMESTAMPTZ,
     termination_ground  TEXT,
@@ -524,7 +539,16 @@ CREATE TABLE moderation.measures (
     source_authority_order_id UUID REFERENCES moderation.authority_orders (id),
     cancel_unshipped_orders BOOLEAN NOT NULL DEFAULT FALSE,
     CONSTRAINT measures_source_case_fkey FOREIGN KEY (source_case_id, store_id) REFERENCES moderation.store_cases (id, store_id),
-    CONSTRAINT measures_kind_check CHECK (kind IN ('WARNING', 'SUSPENSION', 'TERMINATION', 'CONTENT_TAKEDOWN')),
+    CONSTRAINT measures_kind_check CHECK (kind IN ('WARNING', 'SUSPENSION', 'TERMINATION', 'CONTENT_TAKEDOWN', 'BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION')),
+    CONSTRAINT measures_subject_check CHECK (
+        num_nonnulls(store_id, buyer_id) = 1 AND (
+            (store_id IS NOT NULL AND kind IN ('WARNING', 'SUSPENSION', 'TERMINATION', 'CONTENT_TAKEDOWN')) OR
+            (buyer_id IS NOT NULL AND kind IN ('WARNING', 'BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND basis = 'VIOLATION' AND
+             NOT cancel_unshipped_orders AND
+             num_nonnulls(termination_ground, risk_ground, review_by, derived_from_measure_id, derivation, system_cause, source_case_id,
+                          revoked_cascade_from_measure_id) = 0)
+        )
+    ),
     CONSTRAINT measures_basis_value_check CHECK (basis IN ('VIOLATION', 'RISK', 'CONTRACT')),
     CONSTRAINT measures_termination_ground_check CHECK (termination_ground IN (
         'NOTICE', 'MATERIAL_BREACH', 'CEASED_BUSINESS', 'DISSOLUTION', 'BANKRUPTCY', 'LICENSE_REVOKED', 'FOOD_SAFETY_INCIDENT', 'FRAUD',
@@ -560,7 +584,7 @@ CREATE TABLE moderation.measures (
         (basis = 'RISK') = (review_by IS NOT NULL) AND (basis <> 'RISK' OR kind = 'SUSPENSION')
     ),
     CONSTRAINT measures_review_check CHECK (review_by IS NULL OR review_by > created_at),
-    CONSTRAINT measures_statement_check CHECK (char_length(statement_to_seller) >= 1 AND char_length(statement_to_seller) <= 2000 AND statement_to_seller !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
+    CONSTRAINT measures_statement_check CHECK (char_length(statement) >= 1 AND char_length(statement) <= 2000 AND statement !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT measures_takedown_check CHECK (
         kind <> 'CONTENT_TAKEDOWN' OR ((basis = 'VIOLATION' OR (basis = 'CONTRACT' AND derivation IS NOT DISTINCT FROM 'CONTENT_MATCH')) AND starts_at = created_at AND ends_at IS NULL)
     ),
@@ -598,6 +622,7 @@ CREATE TABLE moderation.measures (
 CREATE UNIQUE INDEX measures_request_admin ON moderation.measures (created_by_admin_id, request_id) WHERE system_cause IS NULL;
 CREATE UNIQUE INDEX measures_request_system ON moderation.measures (system_cause, request_id) WHERE system_cause IS NOT NULL;
 CREATE INDEX measures_account ON moderation.measures (account_id, created_at DESC, id DESC);
+CREATE INDEX measures_buyer ON moderation.measures (buyer_id, created_at DESC, id DESC);
 CREATE INDEX measures_created ON moderation.measures (created_at DESC, id DESC);
 CREATE INDEX measures_enforced_suspension ON moderation.measures (account_id, starts_at, ends_at) WHERE status = 'ENFORCED' AND kind IN ('SUSPENSION', 'TERMINATION');
 CREATE INDEX measures_active_timed ON moderation.measures (ends_at, starts_at) WHERE status = 'ENFORCED' AND kind IN ('SUSPENSION', 'TERMINATION') AND ends_at IS NOT NULL;
@@ -642,16 +667,16 @@ CREATE UNIQUE INDEX measure_contents_one_enforced ON moderation.measure_contents
 CREATE TABLE moderation.measure_revisions (
     measure_id          UUID NOT NULL REFERENCES moderation.measures (id),
     revision            INTEGER NOT NULL,
-    statement_to_seller TEXT NOT NULL,
+    statement TEXT NOT NULL,
     ends_at             TIMESTAMPTZ,
     admin_id            BIGINT,
     system_cause        TEXT,
     created_at          TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (measure_id, revision),
     CONSTRAINT measure_revisions_revision_check CHECK (revision >= 1),
-    CONSTRAINT measure_revisions_statement_check CHECK (char_length(statement_to_seller) >= 1 AND char_length(statement_to_seller) <= 2000 AND statement_to_seller !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
+    CONSTRAINT measure_revisions_statement_check CHECK (char_length(statement) >= 1 AND char_length(statement) <= 2000 AND statement !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT measure_revisions_admin_check CHECK (admin_id > 0),
-    CONSTRAINT measure_revisions_system_cause_check CHECK (system_cause IN ('STORE_CLOSED', 'CONTENT_MATCH')),
+    CONSTRAINT measure_revisions_system_cause_check CHECK (system_cause IN ('STORE_CLOSED', 'CONTENT_MATCH', 'ACCOUNT_DELETED')),
     CONSTRAINT measure_revisions_author_check CHECK ((system_cause IS NULL) = (admin_id IS NOT NULL))
 );
 ALTER TABLE moderation.measures

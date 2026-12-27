@@ -169,6 +169,26 @@
       "message": "審核中",
       "description": "案件內的檢舉還沒有結果（outcome 沒有設值）時，結果欄位顯示的文字。"
     },
+    "admin.moderation.MeasureKind.label.MEASURE_KIND_CONTENT_TAKEDOWN": {
+      "message": "內容下架",
+      "description": "後台措施種類：店家指定的內容不再公開（值 MEASURE_KIND_CONTENT_TAKEDOWN）",
+      "descriptionOverride": "後台措施種類：店家指定的內容不再公開"
+    },
+    "admin.moderation.MeasureKind.label.MEASURE_KIND_SUSPENSION": {
+      "message": "停權",
+      "description": "後台措施種類：帳號在期間內被限制（值 MEASURE_KIND_SUSPENSION）",
+      "descriptionOverride": "後台措施種類：帳號在期間內被限制"
+    },
+    "admin.moderation.MeasureKind.label.MEASURE_KIND_TERMINATION": {
+      "message": "終止合作",
+      "description": "後台措施種類：終止賣家合作條款（值 MEASURE_KIND_TERMINATION）",
+      "descriptionOverride": "後台措施種類：終止賣家合作條款"
+    },
+    "admin.moderation.MeasureKind.label.MEASURE_KIND_WARNING": {
+      "message": "警告",
+      "description": "後台措施種類：沒有限制，也沒有期間（值 MEASURE_KIND_WARNING）",
+      "descriptionOverride": "後台措施種類：沒有限制，也沒有期間"
+    },
     "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_BUYER_COMPLAINT": {
       "message": "買家客訴",
       "description": "後台揭露訂單收件資料時，管理員選的理由：買家客訴",
@@ -3182,6 +3202,15 @@
     },
     "admin.delegation.GrantOutcome.saved_notice": {
       "description": "開通代行授權成功後的提示句，只由開通結果（GrantOutcome）決定。"
+    },
+    "admin.moderation.MeasureKind.label": {
+      "omit": {
+        "default": [
+          "MEASURE_KIND_BUYER_RESTRICTION",
+          "MEASURE_KIND_ACCOUNT_SUSPENSION"
+        ]
+      },
+      "description": "後台措施種類的名稱；買家的兩種在有建立路徑時才定文案。"
     },
     "delegation.AuditResult.diff_summary_empty": {
       "description": "代行稽核表格的「變更摘要」欄在沒有欄位差異時的短句，只由結果（AuditResult）決定。"

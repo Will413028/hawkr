@@ -7,6 +7,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/ledger"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -50,12 +51,12 @@ func (s *Service) endNotices(ctx context.Context, q *store.Queries, notices []st
 	cause := string(sanction.MeasureSystemCauseStoreClosed)
 	for _, m := range notices {
 		if err := events.Publish(ctx, s.d.Events, sanction.MeasureEnded{
-			EventID: uuid.NewV7(), OccurredAt: now, MeasureID: m.ID, StoreID: m.StoreID, AccountID: m.AccountID,
+			EventID: uuid.NewV7(), OccurredAt: now, MeasureID: m.ID, StoreID: *m.StoreID, AccountID: m.AccountID,
 		}); err != nil {
 			return err
 		}
-		if _, err := q.AdvanceMeasureRevision(ctx, store.AdvanceMeasureRevisionParams{
-			ID: m.ID, ExpectedVersion: m.Version, StatementToSeller: m.StatementToSeller, EndsAt: &now, SystemCause: &cause, Now: now,
+		if _, err := ledger.Revise(ctx, q, store.AdvanceMeasureRevisionParams{
+			ID: m.ID, ExpectedVersion: m.Version, Statement: m.Statement, EndsAt: &now, SystemCause: &cause, Now: now,
 		}); err != nil {
 			return err
 		}

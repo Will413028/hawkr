@@ -72,15 +72,29 @@ func (s *Service) Revoke(ctx context.Context, in sanction.RevokeMeasureInput) (s
 			if err != nil {
 				return err
 			}
-			revoked, err := s.revoke(ctx, q, plan, row, actor, in.Reason, now, nil, nil)
+			revoked, err := s.revoke(ctx, q, plan, row, actor, in.Reason, now, nil, ownRows{})
 			if err != nil {
 				return err
 			}
-			result, err = s.readRow(ctx, q, revoked, detailAdmin, now)
-			return err
+			if result, err = s.readRow(ctx, q, revoked, detailAdmin, now); err != nil || actor.AdminID == nil {
+				return err
+			}
+			return s.audit(ctx, *actor.AdminID, in.Action, row.ID, map[string]any{"reason": string(in.Reason), "revoke_findings": in.RevokeFindings})
 		})
 	})
 	return result, err
+}
+
+type ownRows struct {
+	review  func(context.Context) error
+	request func(context.Context) error
+}
+
+func runOwnRows(ctx context.Context, write func(context.Context) error) error {
+	if write == nil {
+		return nil
+	}
+	return write(ctx)
 }
 
 var errScopeChanged = errors.New("seller/measure：要鎖的帳號範圍變了")
@@ -466,7 +480,7 @@ type contentRelease struct {
 	updates  []preservationUpdate
 }
 
-func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan, row store.ModerationMeasure, actor sanction.MeasureActor, reason sanction.RevokeReason, now time.Time, released *store.ModerationMatchReview, ownRows func(context.Context) error) (store.ModerationMeasure, error) {
+func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan, row store.ModerationMeasure, actor sanction.MeasureActor, reason sanction.RevokeReason, now time.Time, released *store.ModerationMatchReview, rows ownRows) (store.ModerationMeasure, error) {
 	affected := append([]store.ModerationMeasure{row}, plan.cascaded...)
 	for _, m := range affected {
 		if _, err := s.d.ContentMatch.RevokeMeasure(ctx, m.ID); err != nil {
@@ -510,12 +524,7 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 			return row, err
 		}
 	}
-	if ownRows != nil {
-		if err := ownRows(ctx); err != nil {
-			return row, err
-		}
-	}
-	revoked, err := s.writeRevocation(ctx, q, plan, row, actor, reason, now, released)
+	revoked, err := s.writeRevocation(ctx, q, plan, row, actor, reason, now, released, rows)
 	if err != nil {
 		return revoked, err
 	}
@@ -593,10 +602,25 @@ func (s *Service) releaseContent(ctx context.Context, q *store.Queries, plan rev
 	return release, reviewHolds, s.d.Content.Release(ctx, release.releases, release.closings, release.openings)
 }
 
-func (s *Service) writeRevocation(ctx context.Context, q *store.Queries, plan revokePlan, row store.ModerationMeasure, actor sanction.MeasureActor, reason sanction.RevokeReason, now time.Time, released *store.ModerationMatchReview) (store.ModerationMeasure, error) {
+func (s *Service) writeRevocation(ctx context.Context, q *store.Queries, plan revokePlan, row store.ModerationMeasure, actor sanction.MeasureActor, reason sanction.RevokeReason, now time.Time, released *store.ModerationMatchReview, rows ownRows) (store.ModerationMeasure, error) {
 	affected := append([]store.ModerationMeasure{row}, plan.cascaded...)
 	ids := sortedUniqueUUIDs(measureIDs(affected))
 	adminID, systemCause := revokerArgs(actor)
+	if len(plan.rootFindings) > 0 {
+		if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{
+			Ids: plan.rootFindings, Reason: string(reason), AdminID: adminID, SystemCause: systemCause, Now: now,
+		}); err != nil {
+			return store.ModerationMeasure{}, err
+		}
+	}
+	if len(plan.cascadeFindings) > 0 {
+		if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{
+			Ids: plan.cascadeFindings, Reason: string(sanction.RevokeCascaded), AdminID: adminID, SystemCause: systemCause,
+			CascadeFromMeasureID: &row.ID, Now: now,
+		}); err != nil {
+			return store.ModerationMeasure{}, err
+		}
+	}
 	revoked, err := q.RevokeMeasure(ctx, store.RevokeMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Reason: string(reason), AdminID: adminID, SystemCause: systemCause, Now: now})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return revoked, errMeasureVersion()
@@ -615,24 +639,12 @@ func (s *Service) writeRevocation(ctx context.Context, q *store.Queries, plan re
 		}
 		written = append(written, cascaded...)
 	}
-	if len(plan.rootFindings) > 0 {
-		if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{
-			Ids: plan.rootFindings, Reason: string(reason), AdminID: adminID, SystemCause: systemCause, Now: now,
-		}); err != nil {
-			return revoked, err
-		}
-	}
-	if len(plan.cascadeFindings) > 0 {
-		if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{
-			Ids: plan.cascadeFindings, Reason: string(sanction.RevokeCascaded), AdminID: adminID, SystemCause: systemCause,
-			CascadeFromMeasureID: &row.ID, Now: now,
-		}); err != nil {
-			return revoked, err
-		}
-	}
 	var skip *uuid.UUID
 	if released != nil {
 		skip = &released.ID
+	}
+	if err := runOwnRows(ctx, rows.review); err != nil {
+		return revoked, err
 	}
 	if _, err := q.VoidOpenMatchReviews(ctx, store.VoidOpenMatchReviewsParams{AffectedIds: ids, SkipID: skip, AdminID: adminID, SystemCause: systemCause, Now: &now}); err != nil {
 		return revoked, err
@@ -641,6 +653,9 @@ func (s *Service) writeRevocation(ctx context.Context, q *store.Queries, plan re
 		if _, err := s.reopenReviews(ctx, q, plan.reopenReviewIDs, now); err != nil {
 			return revoked, err
 		}
+	}
+	if err := runOwnRows(ctx, rows.request); err != nil {
+		return revoked, err
 	}
 	return revoked, s.closePendingOfRevoked(ctx, q, written, actor.AdminID, now)
 }
@@ -711,7 +726,7 @@ func (s *Service) publishClosed(ctx context.Context, measures []store.Moderation
 		owner := owners[request.MeasureID]
 		if err := events.Publish(ctx, s.d.Events, sanction.MeasureRequestClosed{
 			EventID: uuid.NewV7(), OccurredAt: now, MeasureID: owner.ID, RequestID: request.ID, Kind: sanction.RequestKind(request.Kind),
-			Cause: cause, StoreID: owner.StoreID, AccountID: owner.AccountID,
+			Cause: cause, StoreID: *owner.StoreID, AccountID: owner.AccountID,
 		}); err != nil {
 			return err
 		}
@@ -727,7 +742,7 @@ type preservationUpdate struct {
 
 func (s *Service) revokedEvent(ctx context.Context, q *store.Queries, row store.ModerationMeasure, reason sanction.RevokeReason, now time.Time) (sanction.MeasureRevoked, []preservationUpdate, error) {
 	event := sanction.MeasureRevoked{
-		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, StoreID: row.StoreID, AccountID: row.AccountID, Reason: reason,
+		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, StoreID: *row.StoreID, AccountID: row.AccountID, Reason: reason,
 	}
 	var updates []preservationUpdate
 	if row.Kind == string(sanction.MeasureContentTakedown) {

@@ -960,6 +960,25 @@ func (q *Queries) ListReportsOfStoreReporter(ctx context.Context, arg ListReport
 	return items, nil
 }
 
+const lockContentCase = `-- name: LockContentCase :one
+SELECT version, closed_at
+FROM moderation.cases
+WHERE id = $1
+FOR UPDATE
+`
+
+type LockContentCaseRow struct {
+	Version  int64
+	ClosedAt *time.Time
+}
+
+func (q *Queries) LockContentCase(ctx context.Context, id uuid.UUID) (LockContentCaseRow, error) {
+	row := q.db.QueryRow(ctx, lockContentCase, id)
+	var i LockContentCaseRow
+	err := row.Scan(&i.Version, &i.ClosedAt)
+	return i, err
+}
+
 const openCaseByTarget = `-- name: OpenCaseByTarget :one
 SELECT id, target_kind, content_id, buyer_id, version, opened_at, decision, decision_category, decision_action, decided_by_admin_id, closed_at, measure_id, reversed_at, reversed_by_admin_id, reverse_reason FROM moderation.cases
 WHERE target_kind = $1 AND closed_at IS NULL

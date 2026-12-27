@@ -55,8 +55,8 @@ func (f *fixture) contentTakedownInput(storeID int64, refs ...contentkind.Conten
 	for i, r := range refs {
 		contents[i] = TakedownContent{ContentRef: r}
 	}
-	return CreateMeasureInput{
-		AdminID: 9, StoreID: storeID, Kind: MeasureContentTakedown, StatementToSeller: "下架", Note: "測試處置",
+	return CreateMeasureInput{Action: "test",
+		AdminID: 9, StoreID: storeID, Kind: MeasureContentTakedown, Statement: "下架", Note: "測試處置",
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Spam, Severity: SeverityLow}},
 		Takedown:  &ContentTakedown{Contents: contents},
 	}
@@ -241,7 +241,7 @@ func TestReviewReopenedByARevocationIsPendingUntilItsOwnTakedownIsRevoked(t *tes
 		t.Helper()
 		current, err := w.module.CurrentMeasure(ctx, measureID)
 		must(t, err)
-		_, err = w.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: measureID, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection})
+		_, err = w.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: measureID, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection})
 		must(t, err)
 	}
 

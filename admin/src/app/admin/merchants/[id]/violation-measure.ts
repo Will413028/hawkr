@@ -1,12 +1,12 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import type { CreateMeasureRequestSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import {
+	type CreateMeasureRequestSchema,
+	MeasureKind,
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 
 import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import {
-	MeasureKind,
-	ViolationSeverity,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import { STORE_ASSESSABLE_CATEGORIES } from "@/lib/policy-category";
 import {

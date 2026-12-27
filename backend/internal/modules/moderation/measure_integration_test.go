@@ -155,7 +155,7 @@ func TestSuspensionStateChangesTogetherEverywhere(t *testing.T) {
 	m := f.violate(t, s.StoreID, SeverityHigh, MeasureSuspension, &ends)
 	f.wantSuspended(t, "認定停權", accountID, s.StoreID, true)
 	shorter := f.now.Add(30 * time.Minute)
-	m, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, ChangeEndsAt: true, EndsAt: &shorter})
+	m, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, ChangeEndsAt: true, EndsAt: &shorter})
 	must(t, err)
 	f.wantSuspended(t, "縮短到未來", accountID, s.StoreID, true)
 	f.now = shorter.Add(time.Minute)
@@ -164,7 +164,7 @@ func TestSuspensionStateChangesTogetherEverywhere(t *testing.T) {
 	f.now = f.now.Add(time.Hour)
 	second := f.violate(t, s.StoreID, SeverityHigh, MeasureSuspension, ptr(f.now.Add(48*time.Hour)))
 	f.wantSuspended(t, "第二個認定停權", accountID, s.StoreID, true)
-	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: second.ID, ExpectedVersion: second.Version, AdminID: 7, Reason: RevokeAdminCorrection})
+	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: second.ID, ExpectedVersion: second.Version, AdminID: 7, Reason: RevokeAdminCorrection})
 	must(t, err)
 	f.wantSuspended(t, "撤銷", accountID, s.StoreID, false)
 	_ = m
@@ -237,15 +237,15 @@ func TestMeasureSchemaConstraints(t *testing.T) {
 	tx, err := f.db.Pool().Begin(ctx)
 	must(t, err)
 	defer func() { _ = tx.Rollback(ctx) }()
-	_, err = tx.Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, lead_finding_id, statement_to_seller, current_revision, created_by_admin_id, created_at, updated_at, starts_at)
+	_, err = tx.Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, lead_finding_id, statement, current_revision, created_by_admin_id, created_at, updated_at, starts_at)
 		VALUES ($1, $4, $2, 'WARNING', 'VIOLATION', $3, 'x', 1, 1, now(), now(), now())`, id, s.StoreID, m.Findings[0].ID, accountID)
 	must(t, err)
-	_, err = tx.Exec(ctx, `INSERT INTO moderation.measure_revisions (measure_id, revision, statement_to_seller, admin_id, created_at) VALUES ($1, 1, 'x', 1, now())`, id)
+	_, err = tx.Exec(ctx, `INSERT INTO moderation.measure_revisions (measure_id, revision, statement, admin_id, created_at) VALUES ($1, 1, 'x', 1, now())`, id)
 	must(t, err)
 	if err := tx.Commit(ctx); err == nil {
 		t.Fatal("沒有 measure_findings 的 VIOLATION 措施必須在 commit 時失敗")
 	}
-	if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, statement_to_seller, current_revision, created_by_admin_id, created_at, updated_at, starts_at)
+	if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, statement, current_revision, created_by_admin_id, created_at, updated_at, starts_at)
 		VALUES ($1, $3, $2, 'WARNING', 'RISK', 'FRAUD', now() + interval '1 day', 'x', 1, 1, now(), now(), now())`, uuid.NewV7(), s.StoreID, accountID); err == nil {
 		t.Fatal("警告不能依據風險類型")
 	}
@@ -257,7 +257,7 @@ func TestMeasureSchemaConstraints(t *testing.T) {
 		"警告有結束時間":       {"WARNING", &endsInFuture},
 		"依據認定的停權沒有結束時間": {"SUSPENSION", nil},
 	} {
-		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, lead_finding_id, statement_to_seller, ends_at, current_revision, created_by_admin_id, created_at, updated_at, starts_at)
+		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, lead_finding_id, statement, ends_at, current_revision, created_by_admin_id, created_at, updated_at, starts_at)
 			VALUES ($1, $3, $2, $4, 'VIOLATION', $5, 'x', $6, 1, 1, now(), now(), now())`, uuid.NewV7(), s.StoreID, accountID, c.kind, uuid.NewV7(), c.ends)
 		var pgErr *pgconn.PgError
 		if !errors.As(err, &pgErr) || pgErr.ConstraintName != "measures_period_check" {
@@ -265,7 +265,7 @@ func TestMeasureSchemaConstraints(t *testing.T) {
 		}
 	}
 	for name, statement := range map[string]string{"理由是空字串": "", "理由超過 2000 字": strings.Repeat("字", 2001)} {
-		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, lead_finding_id, statement_to_seller, current_revision, created_by_admin_id, created_at, updated_at, starts_at)
+		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, lead_finding_id, statement, current_revision, created_by_admin_id, created_at, updated_at, starts_at)
 			VALUES ($1, $3, $2, 'WARNING', 'VIOLATION', $4, $5, 1, 1, now(), now(), now())`, uuid.NewV7(), s.StoreID, accountID, uuid.NewV7(), statement)
 		var pgErr *pgconn.PgError
 		if !errors.As(err, &pgErr) || pgErr.ConstraintName != "measures_statement_check" {
@@ -296,12 +296,12 @@ func TestSystemMeasureSchemaAcceptsAutomatedContentMatch(t *testing.T) {
 	must(t, err)
 	defer func() { _ = tx.Rollback(ctx) }()
 	_, err = tx.Exec(ctx, `INSERT INTO moderation.measures (
-		id, account_id, store_id, kind, basis, lead_finding_id, statement_to_seller, starts_at, current_revision,
+		id, account_id, store_id, kind, basis, lead_finding_id, statement, starts_at, current_revision,
 		derived_from_measure_id, derivation, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at
 	) VALUES ($1, $2, $3, 'CONTENT_TAKEDOWN', 'CONTRACT', NULL, 'x', $4, 1, $5, 'CONTENT_MATCH', $6, $7, NULL, 'CONTENT_MATCH', TRUE, 'FULLY', $4, $4)`,
 		measureID, s.AccountID, s.StoreID, now, origin.ID, eventID, make([]byte, 32))
 	must(t, err)
-	_, err = tx.Exec(ctx, `INSERT INTO moderation.measure_revisions (measure_id, revision, statement_to_seller, system_cause, created_at) VALUES ($1, 1, 'x', 'CONTENT_MATCH', $2)`, measureID, now)
+	_, err = tx.Exec(ctx, `INSERT INTO moderation.measure_revisions (measure_id, revision, statement, system_cause, created_at) VALUES ($1, 1, 'x', 'CONTENT_MATCH', $2)`, measureID, now)
 	must(t, err)
 	must(t, tx.Commit(ctx))
 	var valid bool
@@ -318,7 +318,7 @@ func TestSystemMeasureCannotUseAutomatedDecisionNot(t *testing.T) {
 	_, s := f.open(t)
 	root := f.takedown(t, s.StoreID, []contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}})
 	input := CreateContentMatchMeasureInput{
-		MatchEventID: uuid.NewV7(), StoreID: s.StoreID, StatementToSeller: "比對命中",
+		MatchEventID: uuid.NewV7(), StoreID: s.StoreID, Statement: "比對命中",
 		DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf([]contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}})},
 	}
 	var result CreateMeasureResult
@@ -351,7 +351,7 @@ func TestSystemActorCanRevokeMeasureWithPendingRequest(t *testing.T) {
 	})
 	must(t, err)
 	actor := MeasureActor{SystemCause: ptr(MeasureSystemCauseContentMatch)}
-	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{
+	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test",
 		MeasureID: measure.ID, Revoker: actor, ExpectedVersion: measure.Version, Reason: RevokeOther,
 	})
 	must(t, err)
@@ -375,9 +375,9 @@ func TestMeasureOnClosedStintIsRejected(t *testing.T) {
 	review := f.now.Add(24 * time.Hour)
 	for name, in := range map[string]CreateMeasureInput{
 		"警告": f.warningFrom(s.StoreID),
-		"認定停權": {AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "y", Note: "x", EndsAt: &ends,
+		"認定停權": {Action: "test", AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "y", Note: "x", EndsAt: &ends,
 			Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityHigh}}},
-		"RISK 停權": {AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "y", Note: "x", ReviewBy: &review, Risk: &RiskBasis{Ground: seller.RiskFraud}},
+		"RISK 停權": {Action: "test", AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "y", Note: "x", ReviewBy: &review, Risk: &RiskBasis{Ground: seller.RiskFraud}},
 	} {
 		if _, err := f.module.CreateMeasure(ctx, in); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), seller.StoreActionUnavailableText(seller.StoreReasonStoreClosed, seller.StoreActionCreateMeasure).String()) {
 			t.Fatalf("%s on a closed stint: %v", name, err)
@@ -402,29 +402,29 @@ func TestCreateMeasureValidates(t *testing.T) {
 	_, otherAccountFinding := f.open(t)
 	foreignMeasure := f.violate(t, otherAccountFinding.StoreID, SeverityLow, MeasureWarning, nil)
 	for name, in := range map[string]CreateMeasureInput{
-		"認定停權沒有結束時間":     {Kind: MeasureSuspension, Violation: finding},
-		"結束時間在過去":        {Kind: MeasureSuspension, Violation: finding, EndsAt: &past},
-		"警告設結束時間":        {Kind: MeasureWarning, Violation: finding, EndsAt: &future},
-		"不認得的種類":         {Kind: "FINE", Violation: finding},
-		"沒有依據":           {Kind: MeasureWarning},
-		"兩種依據":           {Kind: MeasureSuspension, Violation: finding, Risk: risk, ReviewBy: &week, EndsAt: &future},
-		"認定沒有任何一筆":       {Kind: MeasureWarning, Violation: &ViolationBasis{}},
-		"不認得的類別":         {Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: "X", Severity: SeverityLow}}},
-		"不認得的嚴重度":        {Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: "X"}}},
-		"店家措施新增社群認定":     {Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Spam, Severity: SeverityLow}}},
-		"引用別的帳號的認定":      {Kind: MeasureWarning, Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{foreignMeasure.Findings[0].ID}}},
-		"引用不存在的認定":       {Kind: MeasureWarning, Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{uuid.NewV7()}}},
-		"重複引用":           {Kind: MeasureWarning, Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{foreignMeasure.Findings[0].ID, foreignMeasure.Findings[0].ID}}},
-		"來源通報是別的店家的":     {Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow, SourceReportIDs: []uuid.UUID{foreign.ID}}}},
-		"RISK 缺複審期限":     {Kind: MeasureSuspension, Risk: risk},
-		"RISK 複審期限在過去":   {Kind: MeasureSuspension, Risk: risk, ReviewBy: &past},
-		"RISK 複審期限超過三十天": {Kind: MeasureSuspension, Risk: risk, ReviewBy: &far},
-		"RISK 是警告":       {Kind: MeasureWarning, Risk: risk, ReviewBy: &week},
-		"RISK 結束時間在過去":   {Kind: MeasureSuspension, Risk: risk, ReviewBy: &week, EndsAt: &past},
-		"不認得的風險類型":       {Kind: MeasureSuspension, Risk: &RiskBasis{Ground: "X"}, ReviewBy: &week},
-		"認定依據帶複審期限":      {Kind: MeasureWarning, Violation: finding, ReviewBy: &week},
+		"認定停權沒有結束時間":     {Action: "test", Kind: MeasureSuspension, Violation: finding},
+		"結束時間在過去":        {Action: "test", Kind: MeasureSuspension, Violation: finding, EndsAt: &past},
+		"警告設結束時間":        {Action: "test", Kind: MeasureWarning, Violation: finding, EndsAt: &future},
+		"不認得的種類":         {Action: "test", Kind: "FINE", Violation: finding},
+		"沒有依據":           {Action: "test", Kind: MeasureWarning},
+		"兩種依據":           {Action: "test", Kind: MeasureSuspension, Violation: finding, Risk: risk, ReviewBy: &week, EndsAt: &future},
+		"認定沒有任何一筆":       {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{}},
+		"不認得的類別":         {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: "X", Severity: SeverityLow}}},
+		"不認得的嚴重度":        {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: "X"}}},
+		"店家措施新增社群認定":     {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Spam, Severity: SeverityLow}}},
+		"引用別的帳號的認定":      {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{foreignMeasure.Findings[0].ID}}},
+		"引用不存在的認定":       {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{uuid.NewV7()}}},
+		"重複引用":           {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{foreignMeasure.Findings[0].ID, foreignMeasure.Findings[0].ID}}},
+		"來源通報是別的店家的":     {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow, SourceReportIDs: []uuid.UUID{foreign.ID}}}},
+		"RISK 缺複審期限":     {Action: "test", Kind: MeasureSuspension, Risk: risk},
+		"RISK 複審期限在過去":   {Action: "test", Kind: MeasureSuspension, Risk: risk, ReviewBy: &past},
+		"RISK 複審期限超過三十天": {Action: "test", Kind: MeasureSuspension, Risk: risk, ReviewBy: &far},
+		"RISK 是警告":       {Action: "test", Kind: MeasureWarning, Risk: risk, ReviewBy: &week},
+		"RISK 結束時間在過去":   {Action: "test", Kind: MeasureSuspension, Risk: risk, ReviewBy: &week, EndsAt: &past},
+		"不認得的風險類型":       {Action: "test", Kind: MeasureSuspension, Risk: &RiskBasis{Ground: "X"}, ReviewBy: &week},
+		"認定依據帶複審期限":      {Action: "test", Kind: MeasureWarning, Violation: finding, ReviewBy: &week},
 	} {
-		in.StoreID, in.StatementToSeller, in.Note, in.AdminID = s.StoreID, "y", "x", 7
+		in.StoreID, in.Statement, in.Note, in.AdminID = s.StoreID, "y", "x", 7
 		if _, err := f.module.CreateMeasure(ctx, in); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：%v", name, err)
 		}
@@ -436,7 +436,7 @@ func TestCreateMeasureValidates(t *testing.T) {
 		return err
 	}
 	for name, mut := range map[string]func(*CreateMeasureInput){
-		"沒有給賣家的理由": func(in *CreateMeasureInput) { in.StatementToSeller = " " },
+		"沒有給賣家的理由": func(in *CreateMeasureInput) { in.Statement = " " },
 		"沒有第一則註記":  func(in *CreateMeasureInput) { in.Note = "" },
 		"沒有管理員":    func(in *CreateMeasureInput) { in.AdminID = 0 },
 		"沒有店家":     func(in *CreateMeasureInput) { in.StoreID = 0 },
@@ -446,7 +446,7 @@ func TestCreateMeasureValidates(t *testing.T) {
 		}
 	}
 	own := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
-	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: own.ID, ExpectedVersion: own.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true})
+	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: own.ID, ExpectedVersion: own.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true})
 	must(t, err)
 	in := f.warningFrom(s.StoreID)
 	in.Violation = &ViolationBasis{CitedFindingIDs: []uuid.UUID{own.Findings[0].ID}}
@@ -463,7 +463,7 @@ func TestEscalationThirdMediumWithinNinetyDays(t *testing.T) {
 	old := f.violate(t, s.StoreID, SeverityMedium, MeasureWarning, nil)
 	f.now = f.now.Add(91 * 24 * time.Hour)
 	revoked := f.violate(t, s.StoreID, SeverityMedium, MeasureWarning, nil)
-	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: revoked.ID, ExpectedVersion: revoked.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true})
+	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: revoked.ID, ExpectedVersion: revoked.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true})
 	must(t, err)
 	first := f.violate(t, s.StoreID, SeverityMedium, MeasureWarning, nil)
 	second := f.violate(t, s.StoreID, SeverityMedium, MeasureWarning, nil)
@@ -549,8 +549,8 @@ func TestCreateMeasureRequestIDIsIdempotent(t *testing.T) {
 	accountID, s := f.open(t)
 	review := f.now.Add(7 * 24 * time.Hour)
 	requestID := uuid.New()
-	in := CreateMeasureInput{
-		AdminID: 7, RequestID: &requestID, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "疑似詐欺", Note: "內部", ReviewBy: &review,
+	in := CreateMeasureInput{Action: "test",
+		AdminID: 7, RequestID: &requestID, StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "疑似詐欺", Note: "內部", ReviewBy: &review,
 		Risk: &RiskBasis{Ground: seller.RiskFraud},
 	}
 	first, err := f.module.CreateMeasure(ctx, in)
@@ -572,9 +572,9 @@ func TestCreateMeasureRequestIDIsIdempotent(t *testing.T) {
 	}
 
 	statement := "改過的理由"
-	updated, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: first.Measure.ID, AdminID: 8, ExpectedVersion: first.Measure.Version, StatementToSeller: &statement})
+	updated, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: first.Measure.ID, AdminID: 8, ExpectedVersion: first.Measure.Version, Statement: &statement})
 	must(t, err)
-	if r, err := f.module.CreateMeasure(ctx, in); err != nil || !r.Replayed || r.Measure.Version != updated.Version || r.Measure.StatementToSeller != statement {
+	if r, err := f.module.CreateMeasure(ctx, in); err != nil || !r.Replayed || r.Measure.Version != updated.Version || r.Measure.Statement != statement {
 		t.Fatalf("重送回傳目前的狀態：%+v err=%v", r, err)
 	}
 
@@ -594,7 +594,7 @@ func TestCreateMeasureRequestIDIsIdempotent(t *testing.T) {
 	}
 
 	different := in
-	different.StatementToSeller = "不一樣的理由"
+	different.Statement = "不一樣的理由"
 	_, err = f.module.CreateMeasure(ctx, different)
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "RequestID" {
@@ -614,7 +614,7 @@ func TestCreateMeasureRequestIDIsScopedToTheAdminAndFailuresLeaveNoRecord(t *tes
 	in := f.warningFrom(s.StoreID)
 	in.RequestID = &requestID
 	invalid := in
-	invalid.StatementToSeller = " "
+	invalid.Statement = " "
 	if _, err := f.module.CreateMeasure(ctx, invalid); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("invalid: %v", err)
 	}
@@ -675,8 +675,8 @@ func (f *fixture) cascadeWorld(t *testing.T) (accountID int64, s seller.Store, m
 	accountID, s = f.open(t)
 	ends := f.now.Add(30 * 24 * time.Hour)
 	m1 = f.violate(t, s.StoreID, SeverityHigh, MeasureSuspension, &ends)
-	r, err := f.module.CreateMeasure(context.Background(), CreateMeasureInput{
-		AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "加重", Note: "內部", EndsAt: &ends,
+	r, err := f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "加重", Note: "內部", EndsAt: &ends,
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityHigh}, CitedFindingIDs: []uuid.UUID{m1.Findings[0].ID}},
 	})
 	must(t, err)
@@ -701,8 +701,8 @@ func TestSuspensionCanCiteAnEnforcedCounterfeitFinding(t *testing.T) {
 		t.Fatalf("COUNTERFEIT 認定要是已執行：%+v", origin.Measure)
 	}
 	ends := f.now.Add(30 * 24 * time.Hour)
-	suspension, err := f.module.CreateMeasure(ctx, CreateMeasureInput{
-		AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "累犯", Note: "內部紀錄", EndsAt: &ends,
+	suspension, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "累犯", Note: "內部紀錄", EndsAt: &ends,
 		Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{origin.Measure.Findings[0].ID}},
 	})
 	must(t, err)
@@ -750,7 +750,7 @@ func TestAcceptingAnAppealWithRevokeFindingsRevokesTheMeasuresThatCiteTheFinding
 	m3 := m3Result.Measure
 	f.appeal(t, accountID, m1, "誤判")
 	admin := f.measureOf(t, m1.ID)
-	accepted, err := f.module.DecideAppeal(ctx, DecideAppealInput{
+	accepted, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test",
 		MeasureID: m1.ID, AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestAccepted, Reason: "查證不屬實", RevokeFindings: true,
 	})
 	must(t, err)
@@ -805,7 +805,7 @@ func TestCascadeClosesThePendingAppealOfTheRevokedMeasure(t *testing.T) {
 	closed := record[MeasureRequestClosed](f)
 	accountID, _, m1, m2 := f.cascadeWorld(t)
 	f.appeal(t, accountID, m2, "我也要申訴")
-	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m1.ID, ExpectedVersion: m1.Version, AdminID: 9, Reason: RevokeAdminCorrection, RevokeFindings: true})
+	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m1.ID, ExpectedVersion: m1.Version, AdminID: 9, Reason: RevokeAdminCorrection, RevokeFindings: true})
 	must(t, err)
 	if *revoked.RevokedReason != RevokeAdminCorrection {
 		t.Fatalf("revoked=%+v", revoked)
@@ -827,7 +827,7 @@ func TestRevokeWithoutRevokeFindingsLeavesTheCitingMeasuresAlone(t *testing.T) {
 	f := setupSanctions(t)
 	ctx := context.Background()
 	accountID, s, m1, m2 := f.cascadeWorld(t)
-	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m1.ID, ExpectedVersion: m1.Version, AdminID: 9, Reason: RevokeAdminCorrection})
+	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m1.ID, ExpectedVersion: m1.Version, AdminID: 9, Reason: RevokeAdminCorrection})
 	must(t, err)
 	after := f.measureOf(t, m2.ID)
 	if after.Status != MeasureStatusEnforced || after.Version != m2.Version || after.State != StateActive || !f.isSuspended(t, s.StoreID) {
@@ -847,11 +847,11 @@ func TestRevokeInputRules(t *testing.T) {
 	risk := f.riskSuspend(t, s.StoreID)
 	warning := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
 	for name, in := range map[string]RevokeMeasureInput{
-		"不認得的原因":        {MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7, Reason: RevokeReason("99")},
-		"沒有原因":          {MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7},
-		"接受申訴只由裁定寫入":    {MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7, Reason: RevokeAppealAccepted},
-		"連帶撤銷的原因不能手動選":  {MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7, Reason: RevokeCascaded},
-		"RISK 沒有可撤銷的認定": {MeasureID: risk.ID, ExpectedVersion: risk.Version, AdminID: 7, Reason: RevokeOther, RevokeFindings: true},
+		"不認得的原因":        {Action: "test", MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7, Reason: RevokeReason("99")},
+		"沒有原因":          {Action: "test", MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7},
+		"接受申訴只由裁定寫入":    {Action: "test", MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7, Reason: RevokeAppealAccepted},
+		"連帶撤銷的原因不能手動選":  {Action: "test", MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7, Reason: RevokeCascaded},
+		"RISK 沒有可撤銷的認定": {Action: "test", MeasureID: risk.ID, ExpectedVersion: risk.Version, AdminID: 7, Reason: RevokeOther, RevokeFindings: true},
 	} {
 		if _, err := f.module.RevokeMeasure(ctx, in); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：%v", name, err)
@@ -860,12 +860,12 @@ func TestRevokeInputRules(t *testing.T) {
 	if m := f.measureOf(t, warning.ID); m.Status != MeasureStatusEnforced || m.Version != warning.Version {
 		t.Fatalf("被拒絕的撤銷不能寫入：%+v", m)
 	}
-	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: risk.ID, ExpectedVersion: risk.Version, AdminID: 7, Reason: RevokeOther})
+	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: risk.ID, ExpectedVersion: risk.Version, AdminID: 7, Reason: RevokeOther})
 	must(t, err)
-	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: risk.ID, ExpectedVersion: revoked.Version, AdminID: 7, Reason: RevokeOther}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: risk.ID, ExpectedVersion: revoked.Version, AdminID: 7, Reason: RevokeOther}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("已撤銷：%v", err)
 	}
-	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: uuid.NewV7(), ExpectedVersion: 1, AdminID: 7, Reason: RevokeOther}); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: uuid.NewV7(), ExpectedVersion: 1, AdminID: 7, Reason: RevokeOther}); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在：%v", err)
 	}
 }
@@ -876,13 +876,13 @@ func TestUpdateRevokedMeasureIsRejectedEvenWhenNothingChanges(t *testing.T) {
 	ctx := context.Background()
 	_, s := f.open(t)
 	warning := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
-	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7, Reason: RevokeOther})
+	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7, Reason: RevokeOther})
 	must(t, err)
-	same := revoked.StatementToSeller
+	same := revoked.Statement
 	changed := "改過的理由"
 	for name, in := range map[string]UpdateMeasureInput{
-		"沒有任何改動":  {MeasureID: warning.ID, AdminID: 7, ExpectedVersion: revoked.Version, StatementToSeller: &same},
-		"改給賣家的理由": {MeasureID: warning.ID, AdminID: 7, ExpectedVersion: revoked.Version, StatementToSeller: &changed},
+		"沒有任何改動":  {Action: "test", MeasureID: warning.ID, AdminID: 7, ExpectedVersion: revoked.Version, Statement: &same},
+		"改給賣家的理由": {Action: "test", MeasureID: warning.ID, AdminID: 7, ExpectedVersion: revoked.Version, Statement: &changed},
 	} {
 		_, err := f.module.UpdateMeasure(ctx, in)
 		if apperr.KindOf(err) != apperr.KindFailedPrecondition || err == nil || !strings.Contains(errsentence.Of(err), "已撤銷") {
@@ -899,7 +899,7 @@ func TestRevokeFindingsOnlyRevokesTheFindingsTheMeasureCreated(t *testing.T) {
 	f := setupSanctions(t)
 	ctx := context.Background()
 	_, _, m1, m2 := f.cascadeWorld(t)
-	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m2.ID, ExpectedVersion: m2.Version, AdminID: 9, Reason: RevokeExternalDecision, RevokeFindings: true})
+	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m2.ID, ExpectedVersion: m2.Version, AdminID: 9, Reason: RevokeExternalDecision, RevokeFindings: true})
 	must(t, err)
 	if status, reason := f.findingStatus(t, m2.Findings[0].ID); status != ViolationStatusRevoked || *reason != RevokeExternalDecision {
 		t.Fatalf("G 是 M2 自己建立的，要撤銷：%s %v", status, reason)
@@ -919,8 +919,8 @@ func TestRevokeFindingsIsRejectedWhenTheMeasureOnlyCitesOthersFindings(t *testin
 	ctx := context.Background()
 	accountID, s, m1, m2 := f.cascadeWorld(t)
 	ends := f.now.Add(30 * 24 * time.Hour)
-	r, err := f.module.CreateMeasure(ctx, CreateMeasureInput{
-		AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "只引用", Note: "內部", EndsAt: &ends,
+	r, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "只引用", Note: "內部", EndsAt: &ends,
 		Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{m1.Findings[0].ID}},
 	})
 	must(t, err)
@@ -928,12 +928,12 @@ func TestRevokeFindingsIsRejectedWhenTheMeasureOnlyCitesOthersFindings(t *testin
 	if m3.Basis != BasisViolation || m3.CanRevokeFindings() || !m2.CanRevokeFindings() || !m1.CanRevokeFindings() {
 		t.Fatalf("m3 只引用別人的認定：m3=%+v can(m1,m2)=%v %v", m3, m1.CanRevokeFindings(), m2.CanRevokeFindings())
 	}
-	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m3.ID, ExpectedVersion: m3.Version, AdminID: 9, Reason: RevokeOther, RevokeFindings: true}); apperr.KindOf(err) != apperr.KindInvalidInput || !slices.Equal(errField(err), []string{"RevokeFindings"}) {
+	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m3.ID, ExpectedVersion: m3.Version, AdminID: 9, Reason: RevokeOther, RevokeFindings: true}); apperr.KindOf(err) != apperr.KindInvalidInput || !slices.Equal(errField(err), []string{"RevokeFindings"}) {
 		t.Fatalf("撤銷：%v %v", err, errField(err))
 	}
 	f.appeal(t, accountID, m3, "申訴")
 	pending := f.measureOf(t, m3.ID)
-	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: m3.ID, ExpectedVersion: pending.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "查證不屬實", RevokeFindings: true}); apperr.KindOf(err) != apperr.KindInvalidInput || !slices.Equal(errField(err), []string{"RevokeFindings"}) {
+	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m3.ID, ExpectedVersion: pending.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "查證不屬實", RevokeFindings: true}); apperr.KindOf(err) != apperr.KindInvalidInput || !slices.Equal(errField(err), []string{"RevokeFindings"}) {
 		t.Fatalf("接受申訴：%v %v", err, errField(err))
 	}
 	if after := f.measureOf(t, m3.ID); after.Status != MeasureStatusEnforced || after.Version != pending.Version {
@@ -942,7 +942,7 @@ func TestRevokeFindingsIsRejectedWhenTheMeasureOnlyCitesOthersFindings(t *testin
 	if status, _ := f.findingStatus(t, m1.Findings[0].ID); status != ViolationStatusEnforced {
 		t.Fatalf("別人建立的認定不動：%s", status)
 	}
-	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: m3.ID, ExpectedVersion: pending.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "查證不屬實"}); err != nil {
+	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m3.ID, ExpectedVersion: pending.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "查證不屬實"}); err != nil {
 		t.Fatalf("不帶 revoke_findings 的接受照常：%v", err)
 	}
 	f.assertMeasureInvariants(t)
@@ -969,8 +969,8 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 		return func() (int64, Measure) {
 			accountID, s := f.open(t)
 			review := base.Add(7 * 24 * time.Hour)
-			r, err := f.module.CreateMeasure(ctx, CreateMeasureInput{
-				AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "風險", Note: "n", ReviewBy: &review, EndsAt: ends,
+			r, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
+				AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "風險", Note: "n", ReviewBy: &review, EndsAt: ends,
 				Risk: &RiskBasis{Ground: seller.RiskFraud},
 			})
 			must(t, err)
@@ -997,7 +997,7 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 	rejected := func(inner func() (int64, Measure)) func() (int64, Measure) {
 		return func() (int64, Measure) {
 			accountID, m := appealed(inner)()
-			_, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, Outcome: RequestRejected, Reason: "不成立"})
+			_, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, Outcome: RequestRejected, Reason: "不成立"})
 			must(t, err)
 			return accountID, f.measureOf(t, m.ID)
 		}
@@ -1064,7 +1064,7 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 		{"風險停權，補正待處理而措施已結束", 2 * time.Hour, remediating(risk(short()))},
 		{"風險停權，補正待處理，縮短後已結束", 2 * time.Hour, func() (int64, Measure) {
 			accountID, m := remediating(risk(long()))()
-			_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, ChangeEndsAt: true, EndsAt: short()})
+			_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, ChangeEndsAt: true, EndsAt: short()})
 			must(t, err)
 			return accountID, f.measureOf(t, m.ID)
 		}},
@@ -1082,13 +1082,13 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 		}},
 		{"內容下架，已撤銷", 0, func() (int64, Measure) {
 			accountID, m := takedown()
-			_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 7, Reason: RevokeOther})
+			_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 7, Reason: RevokeOther})
 			must(t, err)
 			return accountID, f.measureOf(t, m.ID)
 		}},
 		{"已撤銷", 0, func() (int64, Measure) {
 			accountID, m := violation(MeasureSuspension, long())()
-			_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 7, Reason: RevokeOther})
+			_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 7, Reason: RevokeOther})
 			must(t, err)
 			return accountID, f.measureOf(t, m.ID)
 		}},
@@ -1107,7 +1107,7 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 	}
 	actions := []action{
 		{"改理由", Measure.CanUpdateStatement, func(_ int64, m Measure) error {
-			_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, StatementToSeller: ptr("新的理由")})
+			_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, Statement: ptr("新的理由")})
 			return err
 		}, nil},
 		{"延長", Measure.CanExtend, func(_ int64, m Measure) error {
@@ -1115,28 +1115,28 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 			if m.State != StateActive || end == nil {
 				end = ptr(f.now.Add(24 * time.Hour))
 			}
-			_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, ChangeEndsAt: true, EndsAt: end})
+			_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, ChangeEndsAt: true, EndsAt: end})
 			return err
 		}, func(m Measure) bool { return m.State == StateActive && m.EndsAt == nil && m.Kind != MeasureTermination }},
 		{"縮短", Measure.CanShorten, func(_ int64, m Measure) error {
-			_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, ChangeEndsAt: true, EndsAt: ptr(f.now.Add(30 * time.Minute))})
+			_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, ChangeEndsAt: true, EndsAt: ptr(f.now.Add(30 * time.Minute))})
 			return err
 		}, nil},
 		{"結束", Measure.CanEnd, func(_ int64, m Measure) error {
 			f.afterCreation(m)
-			_, err := f.module.EndMeasure(ctx, EndMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version})
+			_, err := f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version})
 			return err
 		}, nil},
 		{"撤銷", Measure.CanRevoke, func(_ int64, m Measure) error {
-			_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, Reason: RevokeOther})
+			_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, Reason: RevokeOther})
 			return err
 		}, nil},
 		{"重排複審", Measure.CanScheduleReview, func(_ int64, m Measure) error {
-			_, err := f.module.ScheduleMeasureReview(ctx, ScheduleReviewInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, ReviewBy: f.now.Add(3 * 24 * time.Hour), Note: "延後"})
+			_, err := f.module.ScheduleMeasureReview(ctx, ScheduleReviewInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, ReviewBy: f.now.Add(3 * 24 * time.Hour), Note: "延後"})
 			return err
 		}, nil},
 		{"裁定申訴", Measure.CanDecideAppeal, func(_ int64, m Measure) error {
-			_, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, Outcome: RequestRejected, Reason: "不成立"})
+			_, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, Outcome: RequestRejected, Reason: "不成立"})
 			return err
 		}, nil},
 		{"賣家申訴", Measure.CanAppeal, func(accountID int64, m Measure) error {
@@ -1148,7 +1148,7 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 			return err
 		}, nil},
 		{"裁定補正", Measure.CanDecideRemediation, func(_ int64, m Measure) error {
-			_, err := f.module.DecideRemediation(ctx, DecideRemediationInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, Outcome: RequestRejected, Reason: "不足"})
+			_, err := f.module.DecideRemediation(ctx, DecideRemediationInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, Outcome: RequestRejected, Reason: "不足"})
 			return err
 		}, nil},
 	}
@@ -1205,7 +1205,7 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 	if ended.State != StateEnded || ended.CanExtend() || ended.CanEnd() || !ended.CanAppeal() {
 		t.Fatalf("ENDED：不能延長、不能 End、可以申訴：%+v", ended)
 	}
-	if _, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: ended.ID, AdminID: 7, ExpectedVersion: ended.Version, ChangeEndsAt: true, EndsAt: ptr(f.now.Add(24 * time.Hour))}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: ended.ID, AdminID: 7, ExpectedVersion: ended.Version, ChangeEndsAt: true, EndsAt: ptr(f.now.Add(24 * time.Hour))}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("ENDED 時延長要 failed_precondition：%v", err)
 	}
 	f.now = base
@@ -1215,7 +1215,7 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 		t.Fatalf("申訴待裁定：凍結理由與延長、只能縮短、撤銷只經裁定：%+v", pending)
 	}
 	_, active := violation(MeasureSuspension, long())()
-	if _, err := f.module.EndMeasure(ctx, EndMeasureInput{MeasureID: active.ID, AdminID: 7, ExpectedVersion: active.Version}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: active.ID, AdminID: 7, ExpectedVersion: active.Version}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("依據認定的措施不能 End：%v", err)
 	}
 
@@ -1294,7 +1294,7 @@ func TestEndTimeRules(t *testing.T) {
 	f := setupSanctions(t)
 	ctx := context.Background()
 	update := func(m Measure, ends *time.Time) (Measure, error) {
-		return f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: f.measureOf(t, m.ID).Version, ChangeEndsAt: true, EndsAt: ends})
+		return f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: f.measureOf(t, m.ID).Version, ChangeEndsAt: true, EndsAt: ends})
 	}
 	_, s := f.open(t)
 	ends := f.now.Add(24 * time.Hour)
@@ -1338,7 +1338,7 @@ func TestEndTimeRules(t *testing.T) {
 	if _, err := update(shortened, nil); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("凍結後清除 RISK 的結束時間是延長：%v", err)
 	}
-	cleared, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: risk.ID, AdminID: 7, ExpectedVersion: f.measureOf(t, risk.ID).Version, ChangeEndsAt: true, EndsAt: ptr(f.now.Add(24 * time.Hour))})
+	cleared, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: risk.ID, AdminID: 7, ExpectedVersion: f.measureOf(t, risk.ID).Version, ChangeEndsAt: true, EndsAt: ptr(f.now.Add(24 * time.Hour))})
 	must(t, err)
 	if cleared.EndsAt == nil {
 		t.Fatal("凍結後仍可縮短")
@@ -1360,19 +1360,19 @@ func TestMeasureIsFrozenFromTheAppealSubmission(t *testing.T) {
 	ctx := context.Background()
 	accountID, s := f.open(t)
 	review := f.now.Add(7 * 24 * time.Hour)
-	r, err := f.module.CreateMeasure(ctx, CreateMeasureInput{
-		AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "風險", Note: "n", ReviewBy: &review,
+	r, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "風險", Note: "n", ReviewBy: &review,
 		EndsAt: ptr(f.now.Add(10 * 24 * time.Hour)), Risk: &RiskBasis{Ground: seller.RiskFraud},
 	})
 	must(t, err)
 	m := r.Measure
 
 	freeStatement := "沒申訴過可以改的理由"
-	free, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{
-		MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, StatementToSeller: &freeStatement, ChangeEndsAt: true, EndsAt: ptr(m.EndsAt.Add(48 * time.Hour)),
+	free, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test",
+		MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, Statement: &freeStatement, ChangeEndsAt: true, EndsAt: ptr(m.EndsAt.Add(48 * time.Hour)),
 	})
 	must(t, err)
-	if free.StatementToSeller != freeStatement || !free.EndsAt.Equal(m.EndsAt.Add(48*time.Hour)) {
+	if free.Statement != freeStatement || !free.EndsAt.Equal(m.EndsAt.Add(48*time.Hour)) {
 		t.Fatalf("沒申訴過的措施要可以改：%+v", free)
 	}
 
@@ -1383,9 +1383,9 @@ func TestMeasureIsFrozenFromTheAppealSubmission(t *testing.T) {
 			in     UpdateMeasureInput
 			action MeasureAction
 		}{
-			"extend":    {UpdateMeasureInput{ChangeEndsAt: true, EndsAt: ptr(cur.EndsAt.Add(time.Hour))}, MeasureActionExtend},
-			"statement": {UpdateMeasureInput{StatementToSeller: &changed}, MeasureActionUpdateStatement},
-			"clear":     {UpdateMeasureInput{ChangeEndsAt: true}, MeasureActionExtend},
+			"extend":    {UpdateMeasureInput{Action: "test", ChangeEndsAt: true, EndsAt: ptr(cur.EndsAt.Add(time.Hour))}, MeasureActionExtend},
+			"statement": {UpdateMeasureInput{Action: "test", Statement: &changed}, MeasureActionUpdateStatement},
+			"clear":     {UpdateMeasureInput{Action: "test", ChangeEndsAt: true}, MeasureActionExtend},
 		} {
 			in := c.in
 			in.MeasureID, in.AdminID, in.ExpectedVersion = m.ID, 7, cur.Version
@@ -1399,14 +1399,14 @@ func TestMeasureIsFrozenFromTheAppealSubmission(t *testing.T) {
 				t.Fatalf("%s: %s error text %v must be the first reason's text (reasons=%v)", stage, name, err, reasons)
 			}
 		}
-		unchanged, ends := cur.StatementToSeller, *cur.EndsAt
-		same, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: cur.Version, StatementToSeller: &unchanged, ChangeEndsAt: true, EndsAt: &ends})
+		unchanged, ends := cur.Statement, *cur.EndsAt
+		same, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: cur.Version, Statement: &unchanged, ChangeEndsAt: true, EndsAt: &ends})
 		must(t, err)
 		if same.Version != cur.Version {
 			t.Fatalf("%s: resending the current values must stay a no-op: %+v", stage, same)
 		}
 		shorter := ends.Add(-time.Hour)
-		shortened, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: cur.Version, ChangeEndsAt: true, EndsAt: &shorter})
+		shortened, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: cur.Version, ChangeEndsAt: true, EndsAt: &shorter})
 		must(t, err)
 		if !shortened.EndsAt.Equal(shorter) || shortened.Version != cur.Version+1 {
 			t.Fatalf("%s: shortening must stay allowed: %+v", stage, shortened)
@@ -1415,13 +1415,13 @@ func TestMeasureIsFrozenFromTheAppealSubmission(t *testing.T) {
 	}
 	f.appeal(t, accountID, free, "誤判")
 	pending := frozen("pending", f.measureOf(t, m.ID))
-	rejected, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: m.ID, ExpectedVersion: pending.Version, AdminID: 7, Outcome: RequestRejected, Reason: "證據不足"})
+	rejected, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, ExpectedVersion: pending.Version, AdminID: 7, Outcome: RequestRejected, Reason: "證據不足"})
 	must(t, err)
 	after := frozen("rejected", rejected)
-	reviewed, err := f.module.ScheduleMeasureReview(ctx, ScheduleReviewInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: after.Version, ReviewBy: f.now.Add(3 * 24 * time.Hour), Note: "延後"})
+	reviewed, err := f.module.ScheduleMeasureReview(ctx, ScheduleReviewInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: after.Version, ReviewBy: f.now.Add(3 * 24 * time.Hour), Note: "延後"})
 	must(t, err)
 	f.afterCreation(reviewed)
-	if _, err := f.module.EndMeasure(ctx, EndMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: reviewed.Version}); err != nil {
+	if _, err := f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: reviewed.Version}); err != nil {
 		t.Fatalf("凍結後仍可 End：%v", err)
 	}
 }
@@ -1439,7 +1439,7 @@ func TestSellerAndAdminEtagsFollowWhatEachSideSees(t *testing.T) {
 		t.Fatalf("寫註記兩種 etag 都不變：%d/%d → %d/%d", risk.Version, risk.SellerVersion(), afterNote.Version, afterNote.SellerVersion())
 	}
 	newReview := f.now.Add(10 * 24 * time.Hour)
-	reviewed, err := f.module.ScheduleMeasureReview(ctx, ScheduleReviewInput{MeasureID: risk.ID, AdminID: 9, ExpectedVersion: afterNote.Version, ReviewBy: newReview, Note: "延後複審"})
+	reviewed, err := f.module.ScheduleMeasureReview(ctx, ScheduleReviewInput{Action: "test", MeasureID: risk.ID, AdminID: 9, ExpectedVersion: afterNote.Version, ReviewBy: newReview, Note: "延後複審"})
 	must(t, err)
 	if reviewed.Version != afterNote.Version+1 || reviewed.SellerVersion() != afterNote.SellerVersion() || !reviewed.ReviewBy.Equal(newReview) {
 		t.Fatalf("ScheduleMeasureReview 只改後台的 etag：%+v", reviewed)
@@ -1453,7 +1453,7 @@ func TestSellerAndAdminEtagsFollowWhatEachSideSees(t *testing.T) {
 		t.Fatalf("seller=%+v", seller)
 	}
 	statement := "更新後的理由"
-	edited, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: risk.ID, AdminID: 9, ExpectedVersion: reviewed.Version, StatementToSeller: &statement})
+	edited, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: risk.ID, AdminID: 9, ExpectedVersion: reviewed.Version, Statement: &statement})
 	must(t, err)
 	if edited.SellerVersion() == seller.SellerVersion() {
 		t.Fatal("改理由要讓賣家的 etag 改變")
@@ -1473,8 +1473,8 @@ func TestReviewDueListsOnlyDueActiveRiskMeasuresOldestFirst(t *testing.T) {
 	mk := func(days float64) Measure {
 		_, s := f.open(t)
 		review := f.now.Add(time.Duration(days * float64(24*time.Hour)))
-		r, err := f.module.CreateMeasure(ctx, CreateMeasureInput{
-			AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "風險", Note: "n", ReviewBy: &review, Risk: &RiskBasis{Ground: seller.RiskFraud},
+		r, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
+			AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "風險", Note: "n", ReviewBy: &review, Risk: &RiskBasis{Ground: seller.RiskFraud},
 		})
 		must(t, err)
 		return r.Measure
@@ -1513,14 +1513,14 @@ func TestReviewDueListsOnlyDueActiveRiskMeasuresOldestFirst(t *testing.T) {
 	}
 	cur := f.measureOf(t, soon.ID)
 	for name, at := range map[string]time.Time{"過去": f.now, "超過三十天": f.now.Add(31 * 24 * time.Hour)} {
-		if _, err := f.module.ScheduleMeasureReview(ctx, ScheduleReviewInput{MeasureID: soon.ID, AdminID: 7, ExpectedVersion: cur.Version, ReviewBy: at, Note: "x"}); apperr.KindOf(err) != apperr.KindInvalidInput {
+		if _, err := f.module.ScheduleMeasureReview(ctx, ScheduleReviewInput{Action: "test", MeasureID: soon.ID, AdminID: 7, ExpectedVersion: cur.Version, ReviewBy: at, Note: "x"}); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("重排到%s：%v", name, err)
 		}
 	}
-	if _, err := f.module.ScheduleMeasureReview(ctx, ScheduleReviewInput{MeasureID: soon.ID, AdminID: 7, ExpectedVersion: cur.Version, ReviewBy: f.now.Add(time.Hour), Note: " "}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.ScheduleMeasureReview(ctx, ScheduleReviewInput{Action: "test", MeasureID: soon.ID, AdminID: 7, ExpectedVersion: cur.Version, ReviewBy: f.now.Add(time.Hour), Note: " "}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Errorf("沒有註記：%v", err)
 	}
-	if _, err := f.module.ScheduleMeasureReview(ctx, ScheduleReviewInput{MeasureID: soon.ID, AdminID: 7, ExpectedVersion: cur.Version, ReviewBy: f.now.Add(5 * 24 * time.Hour), Note: "再觀察"}); err != nil {
+	if _, err := f.module.ScheduleMeasureReview(ctx, ScheduleReviewInput{Action: "test", MeasureID: soon.ID, AdminID: 7, ExpectedVersion: cur.Version, ReviewBy: f.now.Add(5 * 24 * time.Hour), Note: "再觀察"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := due(); !slices.Equal(got, []uuid.UUID{later.ID}) {
@@ -1536,8 +1536,8 @@ func TestReviewDueAppliesEveryOtherFilterToo(t *testing.T) {
 	review := f.now.Add(24 * time.Hour)
 	mk := func() (int64, seller.Store, Measure) {
 		accountID, s := f.open(t)
-		r, err := f.module.CreateMeasure(ctx, CreateMeasureInput{
-			AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "風險", Note: "n", ReviewBy: &review, Risk: &RiskBasis{Ground: seller.RiskFraud},
+		r, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
+			AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "風險", Note: "n", ReviewBy: &review, Risk: &RiskBasis{Ground: seller.RiskFraud},
 		})
 		must(t, err)
 		return accountID, s, r.Measure
@@ -1643,7 +1643,7 @@ func TestRiskAndViolationMeasuresShareThePeriod(t *testing.T) {
 	if !f.isSuspended(t, s.StoreID) || len(unsuspended.all()) != 0 {
 		t.Fatalf("ending the risk leaves the violation: events=%+v", unsuspended.all())
 	}
-	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: v.ID, ExpectedVersion: v.Version, AdminID: 9, Reason: RevokeAdminCorrection})
+	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: v.ID, ExpectedVersion: v.Version, AdminID: 9, Reason: RevokeAdminCorrection})
 	must(t, err)
 	if got := unsuspended.all(); len(got) != 1 || got[0].SuspensionID != suspended.all()[0].SuspensionID {
 		t.Fatalf("one continuous suspension must carry one period id: suspended=%+v unsuspended=%+v", suspended.all(), got)
@@ -1702,9 +1702,9 @@ func TestShorteningRecomputesAndAnEndedMeasureCannotBeExtended(t *testing.T) {
 	v := f.violate(t, s.StoreID, SeverityHigh, MeasureSuspension, &ends)
 	f.resetJobs(t)
 	shorter := start.Add(24 * time.Hour)
-	updated, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: v.ID, AdminID: 7, ExpectedVersion: v.Version, ChangeEndsAt: true, EndsAt: &shorter})
+	updated, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: 7, ExpectedVersion: v.Version, ChangeEndsAt: true, EndsAt: &shorter})
 	must(t, err)
-	if updated.Version != v.Version+1 || !updated.EndsAt.Equal(shorter) || updated.StatementToSeller != v.StatementToSeller {
+	if updated.Version != v.Version+1 || !updated.EndsAt.Equal(shorter) || updated.Statement != v.Statement {
 		t.Fatalf("updated=%+v", updated)
 	}
 	if jobs := expiryJobs(t, f); len(jobs) != 1 {
@@ -1716,19 +1716,19 @@ func TestShorteningRecomputesAndAnEndedMeasureCannotBeExtended(t *testing.T) {
 		t.Fatalf("expired: events=%+v", unsuspended.all())
 	}
 	longer := f.now.Add(5 * 24 * time.Hour)
-	if _, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: v.ID, AdminID: 7, ExpectedVersion: updated.Version, ChangeEndsAt: true, EndsAt: &longer}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: 7, ExpectedVersion: updated.Version, ChangeEndsAt: true, EndsAt: &longer}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("extending an ended measure must be refused: %v", err)
 	}
 	if f.isSuspended(t, s.StoreID) || len(suspended.all()) != 1 {
 		t.Fatalf("a refused extension must not suspend again: %+v", suspended.all())
 	}
 	statement := "  改寫的理由  "
-	same, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: v.ID, AdminID: 7, ExpectedVersion: updated.Version, StatementToSeller: &statement})
+	same, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: 7, ExpectedVersion: updated.Version, Statement: &statement})
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("改已結束措施的理由：%v %+v", err, same)
 	}
-	again, err := f.module.CreateMeasure(ctx, CreateMeasureInput{
-		AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "再限制", Note: "n", EndsAt: &longer,
+	again, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "再限制", Note: "n", EndsAt: &longer,
 		Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{v.Findings[0].ID}},
 	})
 	must(t, err)
@@ -1759,7 +1759,7 @@ func TestReconcileScansOnlyAccountsWithAnOpenPeriodOrAnEffectiveSuspension(t *te
 	f.riskSuspend(t, lostPeriod.StoreID)
 	f.endRisk(t, f.riskSuspend(t, endedRisk.StoreID))
 	r := f.violate(t, revoked.StoreID, SeverityHigh, MeasureSuspension, &long)
-	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: r.ID, ExpectedVersion: r.Version, AdminID: 7, Reason: RevokeOther})
+	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: r.ID, ExpectedVersion: r.Version, AdminID: 7, Reason: RevokeOther})
 	must(t, err)
 
 	f.now = short.Add(time.Minute)
@@ -1845,7 +1845,7 @@ func TestExpiryOnAnAccountWithoutAStintEndsThePeriodOnTheClosedStint(t *testing.
 		t.Fatalf("expiry must end the period on the closed stint: events=%+v", unsuspended.all())
 	}
 	longer := start.Add(5 * 24 * time.Hour)
-	if _, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: v.ID, AdminID: 7, ExpectedVersion: v.Version, ChangeEndsAt: true, EndsAt: &longer}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: 7, ExpectedVersion: v.Version, ChangeEndsAt: true, EndsAt: &longer}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("an ended measure cannot be extended: %v", err)
 	}
 	if _, err := f.seller.Apply(ctx, validApply(accountID)); err != nil {
@@ -1920,7 +1920,7 @@ func TestStaleExpiryJobAfterExtendingTheMeasureKeepsItEffective(t *testing.T) {
 	ends := start.Add(24 * time.Hour)
 	v := f.violate(t, s.StoreID, SeverityHigh, MeasureSuspension, &ends)
 	longer := start.Add(5 * 24 * time.Hour)
-	_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: v.ID, AdminID: 7, ExpectedVersion: v.Version, ChangeEndsAt: true, EndsAt: &longer})
+	_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: 7, ExpectedVersion: v.Version, ChangeEndsAt: true, EndsAt: &longer})
 	must(t, err)
 	f.now = ends
 	must(t, f.seller.ExpireMeasure(ctx, v.ID, ends))
@@ -1954,7 +1954,7 @@ func TestAppealAcceptEndsTheEffectInTheSameTransaction(t *testing.T) {
 		}
 		return nil
 	})
-	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: m.ID, ExpectedVersion: admin.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "接受"}); err == nil {
+	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, ExpectedVersion: admin.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "接受"}); err == nil {
 		t.Fatal("decide must fail with its event")
 	}
 	rolledBack := f.measureOf(t, m.ID)
@@ -1963,7 +1963,7 @@ func TestAppealAcceptEndsTheEffectInTheSameTransaction(t *testing.T) {
 	}
 	unsuspended.got = nil
 	failing = false
-	accepted, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: m.ID, ExpectedVersion: admin.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "接受"})
+	accepted, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, ExpectedVersion: admin.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "接受"})
 	must(t, err)
 	if accepted.Status != MeasureStatusRevoked || *accepted.RevokedReason != RevokeAppealAccepted || accepted.Appeal().State != RequestAccepted ||
 		*accepted.Appeal().DecisionReason != "接受" || f.isSuspended(t, s.StoreID) || len(unsuspended.all()) != 1 {
@@ -1997,11 +1997,11 @@ func TestAppealRules(t *testing.T) {
 		t.Fatalf("second appeal: %v", err)
 	}
 	admin := f.measureOf(t, m.ID)
-	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m.ID, ExpectedVersion: admin.Version, AdminID: 7, Reason: RevokeOther}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, ExpectedVersion: admin.Version, AdminID: 7, Reason: RevokeOther}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("revoke while the appeal is pending: %v", err)
 	}
 	decide := func(outcome RequestState, reason string, revokeFindings bool) error {
-		_, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: m.ID, ExpectedVersion: f.measureOf(t, m.ID).Version, AdminID: 7, Outcome: outcome, Reason: reason, RevokeFindings: revokeFindings})
+		_, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, ExpectedVersion: f.measureOf(t, m.ID).Version, AdminID: 7, Outcome: outcome, Reason: reason, RevokeFindings: revokeFindings})
 		return err
 	}
 	for name, err := range map[string]error{
@@ -2166,13 +2166,13 @@ func TestAdminMeasuresCarryTheStoreNameAndActionReasons(t *testing.T) {
 	ends := f.now.Add(48 * time.Hour)
 	suspension := f.violate(t, a.StoreID, SeverityHigh, MeasureSuspension, &ends)
 	shorter := f.now.Add(24 * time.Hour)
-	updated, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: suspension.ID, AdminID: 7, ExpectedVersion: suspension.Version, ChangeEndsAt: true, EndsAt: &shorter})
+	updated, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: suspension.ID, AdminID: 7, ExpectedVersion: suspension.Version, ChangeEndsAt: true, EndsAt: &shorter})
 	must(t, err)
 	if updated.StoreName != a.StoreName {
 		t.Fatalf("UpdateMeasure 回應店名=%q want=%q", updated.StoreName, a.StoreName)
 	}
 	f.now = f.now.Add(time.Minute)
-	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: suspension.ID, AdminID: 7, ExpectedVersion: updated.Version, Reason: RevokeAdminCorrection})
+	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: suspension.ID, AdminID: 7, ExpectedVersion: updated.Version, Reason: RevokeAdminCorrection})
 	must(t, err)
 	if revoked.StoreName != a.StoreName {
 		t.Fatalf("RevokeMeasure 回應店名=%q want=%q", revoked.StoreName, a.StoreName)
@@ -2233,13 +2233,13 @@ func TestAccountMeasuresCarryThePeriodAndState(t *testing.T) {
 	f.now = f.now.Add(time.Minute)
 	active := f.violate(t, s.StoreID, SeverityHigh, MeasureSuspension, ptr(f.now.Add(48*time.Hour)))
 	shorter := f.now.Add(24 * time.Hour)
-	updated, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: active.ID, AdminID: 7, ExpectedVersion: active.Version, ChangeEndsAt: true, EndsAt: &shorter})
+	updated, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: active.ID, AdminID: 7, ExpectedVersion: active.Version, ChangeEndsAt: true, EndsAt: &shorter})
 	must(t, err)
 	if now := list()[active.ID]; now.SellerVersion() != active.SellerVersion()+1 || !now.EndsAt.Equal(shorter) || updated.Version != now.Version {
 		t.Fatalf("changing the end time is a seller-visible change: %+v", now)
 	}
 	f.now = f.now.Add(time.Minute)
-	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: active.ID, AdminID: 7, ExpectedVersion: updated.Version, Reason: RevokeAdminCorrection})
+	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: active.ID, AdminID: 7, ExpectedVersion: updated.Version, Reason: RevokeAdminCorrection})
 	must(t, err)
 	got2 := list()[active.ID]
 	if got2.Version != revoked.Version || got2.State != StateRevoked || got2.RevokedAt == nil || !got2.RevokedAt.Equal(f.now) || *got2.RevokedReason != RevokeAdminCorrection {
@@ -2340,11 +2340,11 @@ func TestRecomputeReadsMeasuresAfterLockingTheStores(t *testing.T) {
 	measureID := uuid.NewV7()
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		conn := f.db.Conn(ctx)
-		if _, err := conn.Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, statement_to_seller, current_revision, created_by_admin_id, created_at, updated_at, starts_at)
+		if _, err := conn.Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, statement, current_revision, created_by_admin_id, created_at, updated_at, starts_at)
 			VALUES ($1, $2, $3, 'SUSPENSION', 'RISK', 'FRAUD', $4, 'x', 1, 1, $5, $5, $5)`, measureID, accountID, s.StoreID, f.now.Add(7*24*time.Hour), f.now); err != nil {
 			return err
 		}
-		if _, err := conn.Exec(ctx, `INSERT INTO moderation.measure_revisions (measure_id, revision, statement_to_seller, admin_id, created_at) VALUES ($1, 1, 'x', 1, $2)`, measureID, f.now); err != nil {
+		if _, err := conn.Exec(ctx, `INSERT INTO moderation.measure_revisions (measure_id, revision, statement, admin_id, created_at) VALUES ($1, 1, 'x', 1, $2)`, measureID, f.now); err != nil {
 			return err
 		}
 		return f.writeRestriction(ctx, measureID)
@@ -2403,7 +2403,7 @@ func TestAppealWorksForAnAccountWhoseStintsAreAllClosed(t *testing.T) {
 		t.Fatalf("another account: %v", err)
 	}
 	admin := f.measureOf(t, m.ID)
-	accepted, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: m.ID, ExpectedVersion: admin.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "接受"})
+	accepted, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, ExpectedVersion: admin.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "接受"})
 	must(t, err)
 	if accepted.State != StateRevoked || f.openSuspensions(t) != 0 {
 		t.Fatalf("accepting must end the effect and the period on the closed stint: %+v open=%d", accepted, f.openSuspensions(t))
@@ -2421,7 +2421,7 @@ func TestMeasureCommandsRequireTheCurrentVersion(t *testing.T) {
 	stale := func(m Measure) Measure {
 		edits++
 		statement := fmt.Sprintf("更新後的理由 %d", edits)
-		updated, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: f.measureOf(t, m.ID).Version, StatementToSeller: &statement})
+		updated, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: f.measureOf(t, m.ID).Version, Statement: &statement})
 		must(t, err)
 		if updated.Version != m.Version+1 && updated.Version <= m.Version {
 			t.Fatalf("UpdateMeasure 必須讓版本前進：%d → %d", m.Version, updated.Version)
@@ -2430,18 +2430,18 @@ func TestMeasureCommandsRequireTheCurrentVersion(t *testing.T) {
 	}
 	accountID, _, m := f.appealable(t)
 
-	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m.ID, AdminID: 7, Reason: RevokeOther}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, Reason: RevokeOther}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("revoke 沒帶版本：%v", err)
 	}
 	if _, err := f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountID, MeasureID: m.ID, Reason: "誤判"}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("appeal 沒帶版本：%v", err)
 	}
-	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: m.ID, AdminID: 7, Outcome: RequestAccepted, Reason: "x"}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, AdminID: 7, Outcome: RequestAccepted, Reason: "x"}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("decide 沒帶版本：%v", err)
 	}
 
 	updated := stale(m)
-	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, Reason: RevokeOther}); apperr.KindOf(err) != apperr.KindVersionConflict {
+	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, Reason: RevokeOther}); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("revoke 過時版本：%v", err)
 	}
 	if _, err := f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "誤判"}); apperr.KindOf(err) != apperr.KindVersionConflict {
@@ -2463,45 +2463,45 @@ func TestMeasureCommandsRequireTheCurrentVersion(t *testing.T) {
 	}
 
 	shorter := appealed.EndsAt.Add(-time.Hour)
-	changed, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: appealed.Version, ChangeEndsAt: true, EndsAt: &shorter})
+	changed, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: appealed.Version, ChangeEndsAt: true, EndsAt: &shorter})
 	must(t, err)
 	if changed.Version != appealed.Version+1 {
 		t.Fatalf("縮短必須讓版本加一：%d → %d", appealed.Version, changed.Version)
 	}
-	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: appealed.Version, Outcome: RequestAccepted, Reason: "x"}); apperr.KindOf(err) != apperr.KindVersionConflict {
+	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: appealed.Version, Outcome: RequestAccepted, Reason: "x"}); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("decide 過時版本：%v", err)
 	}
-	accepted, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: changed.Version, Outcome: RequestAccepted, Reason: "接受"})
+	accepted, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: changed.Version, Outcome: RequestAccepted, Reason: "接受"})
 	must(t, err)
 	if accepted.Version != changed.Version+1 || accepted.Status != MeasureStatusRevoked {
 		t.Fatalf("accepted=%+v", accepted)
 	}
-	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: changed.Version, Outcome: RequestAccepted, Reason: "接受"}); apperr.KindOf(err) != apperr.KindVersionConflict {
+	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: changed.Version, Outcome: RequestAccepted, Reason: "接受"}); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("裁定重送：%v", err)
 	}
 	if got := f.measureOf(t, m.ID); got.Version != accepted.Version || len(decided.all()) != 1 || len(revokedEvents.all()) != 1 {
 		t.Fatalf("裁定重送不能寫入：version=%d decided=%d revoked=%d", got.Version, len(decided.all()), len(revokedEvents.all()))
 	}
-	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: accepted.Version, Outcome: RequestAccepted, Reason: "接受"}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: accepted.Version, Outcome: RequestAccepted, Reason: "接受"}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("帶目前版本再裁定：%v", err)
 	}
 
 	_, s := f.open(t)
 	w := f.violate(t, s.StoreID, SeverityMedium, MeasureWarning, nil)
 	w2 := stale(w)
-	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: w.ID, AdminID: 7, ExpectedVersion: w.Version, Reason: RevokeAdminCorrection}); apperr.KindOf(err) != apperr.KindVersionConflict {
+	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: w.ID, AdminID: 7, ExpectedVersion: w.Version, Reason: RevokeAdminCorrection}); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("revoke 過時版本：%v", err)
 	}
-	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: w.ID, AdminID: 7, ExpectedVersion: w2.Version, Reason: RevokeAdminCorrection})
+	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: w.ID, AdminID: 7, ExpectedVersion: w2.Version, Reason: RevokeAdminCorrection})
 	must(t, err)
 	before := len(revokedEvents.all())
-	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: w.ID, AdminID: 7, ExpectedVersion: w2.Version, Reason: RevokeAdminCorrection}); apperr.KindOf(err) != apperr.KindVersionConflict {
+	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: w.ID, AdminID: 7, ExpectedVersion: w2.Version, Reason: RevokeAdminCorrection}); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("撤銷重送：%v", err)
 	}
 	if got := f.measureOf(t, w.ID); got.Version != revoked.Version || len(revokedEvents.all()) != before {
 		t.Fatalf("撤銷重送不能寫入：version=%d events=%d→%d", got.Version, before, len(revokedEvents.all()))
 	}
-	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: w.ID, AdminID: 7, ExpectedVersion: revoked.Version, Reason: RevokeAdminCorrection}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: w.ID, AdminID: 7, ExpectedVersion: revoked.Version, Reason: RevokeAdminCorrection}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("帶目前版本再撤銷：%v", err)
 	}
 }
@@ -2513,7 +2513,7 @@ func TestStaleSellerEtagDoesNotConfirmOrWrite(t *testing.T) {
 	submitted := record[MeasureRequestSubmitted](f)
 	accountID, _, m := f.appealable(t)
 	statement := "管理員改過的理由"
-	_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, StatementToSeller: &statement})
+	_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, Statement: &statement})
 	must(t, err)
 	newToken, newAsset := f.stageSecure(t, media.Uploader{ID: accountID}, evidencePDF("new1"))
 	for _, in := range []SubmitAppealInput{
@@ -2548,7 +2548,7 @@ func TestMeasureCanAppealFollowsTheSubmitAppealRule(t *testing.T) {
 		t.Fatal("the seller read must agree after the appeal")
 	}
 	other := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
-	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: other.ID, ExpectedVersion: other.Version, AdminID: 7, Reason: RevokeAdminCorrection})
+	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: other.ID, ExpectedVersion: other.Version, AdminID: 7, Reason: RevokeAdminCorrection})
 	must(t, err)
 	if revoked.CanAppeal() {
 		t.Fatal("a revoked measure must not be appealable")
@@ -2566,7 +2566,7 @@ func TestUpdateMeasureComparesEndTimeAtMicrosecondPrecision(t *testing.T) {
 	resend := func(stage string, cur Measure) {
 		t.Helper()
 		sub := cur.EndsAt.Add(500 * time.Nanosecond)
-		got, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: f.measureOf(t, m.ID).Version, ChangeEndsAt: true, EndsAt: &sub})
+		got, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: f.measureOf(t, m.ID).Version, ChangeEndsAt: true, EndsAt: &sub})
 		if err != nil {
 			t.Fatalf("%s: a sub-microsecond difference must be a no-op, got %v", stage, err)
 		}

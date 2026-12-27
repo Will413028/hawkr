@@ -93,8 +93,8 @@ func (f *dispositionFixture) product(accountID, storeID int64) contentkind.Conte
 
 func (f *dispositionFixture) takedown(storeID int64, ref contentkind.ContentRef) moderation.Measure {
 	f.t.Helper()
-	out, err := moderationOf(f.m).CreateMeasure(context.Background(), moderation.CreateMeasureInput{
-		AdminID: 7, StoreID: storeID, Kind: moderation.MeasureContentTakedown, StatementToSeller: "詐騙訊息", Note: "內部紀錄",
+	out, err := moderationOf(f.m).CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: storeID, Kind: moderation.MeasureContentTakedown, Statement: "詐騙訊息", Note: "內部紀錄",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Fraud, Severity: moderation.SeverityLow}},
 		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: ref}}},
 	})
@@ -159,7 +159,7 @@ func (f *dispositionFixture) revoke(root moderation.Measure) error {
 	if err != nil {
 		return err
 	}
-	_, err = moderationOf(f.m).RevokeMeasure(context.Background(), moderation.RevokeMeasureInput{
+	_, err = moderationOf(f.m).RevokeMeasure(context.Background(), moderation.RevokeMeasureInput{Action: "test",
 		MeasureID: root.ID, ExpectedVersion: current.Version, AdminID: 7, Reason: moderation.RevokeAdminCorrection, RevokeFindings: true,
 	})
 	return err

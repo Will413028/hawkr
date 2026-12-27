@@ -127,9 +127,9 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 	storeIDs := make([]int64, 0, len(rows))
 	seen := make(map[int64]bool, len(rows))
 	for _, row := range rows {
-		if !seen[row.StoreID] {
-			seen[row.StoreID] = true
-			storeIDs = append(storeIDs, row.StoreID)
+		if !seen[*row.StoreID] {
+			seen[*row.StoreID] = true
+			storeIDs = append(storeIDs, *row.StoreID)
 		}
 	}
 	stores, err := s.d.Stores.StoreStandings(ctx, storeIDs)
@@ -137,7 +137,7 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 		return nil, err
 	}
 	for i, row := range rows {
-		out[i].StoreName = stores[row.StoreID].Name
+		out[i].StoreName = stores[*row.StoreID].Name
 	}
 	findings, err := q.MeasureFindings(ctx, ids)
 	if err != nil {
@@ -202,7 +202,7 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 			out[i].Revisions = make([]sanction.MeasureRevision, len(revisions))
 			for j, r := range revisions {
 				out[i].Revisions[j] = sanction.MeasureRevision{
-					Revision: r.Revision, StatementToSeller: r.StatementToSeller, EndsAt: r.EndsAt, Author: measureActor(r.AdminID, r.SystemCause), CreatedAt: r.CreatedAt,
+					Revision: r.Revision, Statement: r.Statement, EndsAt: r.EndsAt, Author: measureActor(r.AdminID, r.SystemCause), CreatedAt: r.CreatedAt,
 				}
 			}
 		}
@@ -258,13 +258,13 @@ func (s *Service) readRow(ctx context.Context, q *store.Queries, row store.Moder
 
 func toMeasure(row store.ModerationMeasure, now time.Time) sanction.Measure {
 	m := sanction.Measure{
-		ID: row.ID, AccountID: row.AccountID, StoreID: row.StoreID, Kind: sanction.MeasureKind(row.Kind), Basis: seller.MeasureBasis(row.Basis),
+		ID: row.ID, AccountID: row.AccountID, StoreID: *row.StoreID, Kind: sanction.MeasureKind(row.Kind), Basis: seller.MeasureBasis(row.Basis),
 		ReviewBy: row.ReviewBy, Status: sanction.MeasureStatus(row.Status), Version: row.Version, CurrentRevision: row.CurrentRevision,
 		Creator: measureActor(row.CreatedByAdminID, row.SystemCause), AutomatedDetection: row.AutomatedDetection,
 		AutomatedDecision: sanction.AutomatedDecision(row.AutomatedDecision), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		RevokedBy: measureActor(row.RevokedByAdminID, row.RevokedBySystemCause), RevokedAt: row.RevokedAt,
 		RevokedCascadeFromMeasureID: row.RevokedCascadeFromMeasureID,
-		StatementToSeller:           row.StatementToSeller, StartsAt: row.StartsAt, EndsAt: row.EndsAt, DerivedFromMeasureID: row.DerivedFromMeasureID,
+		Statement:                   row.Statement, StartsAt: row.StartsAt, EndsAt: row.EndsAt, DerivedFromMeasureID: row.DerivedFromMeasureID,
 		CancelUnshippedOrders: row.CancelUnshippedOrders,
 	}
 	if row.Derivation != nil {
@@ -313,9 +313,9 @@ func toViolations(ctx context.Context, q *store.Queries, rows []store.Moderation
 
 func toViolation(row store.ModerationViolation, sourceReportIDs []uuid.UUID) sanction.Violation {
 	v := sanction.Violation{
-		ID: row.ID, StoreID: row.StoreID, AccountID: row.AccountID, SourceReportIDs: sourceReportIDs,
+		ID: row.ID, StoreID: *row.StoreID, AccountID: row.AccountID, SourceReportIDs: sourceReportIDs,
 		Category: policy.Category(row.Category), Severity: sanction.Severity(row.Severity), Status: sanction.ViolationStatus(row.Status),
-		OriginMeasureID: row.OriginMeasureID, CreatedByAdminID: row.CreatedByAdminID, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+		OriginMeasureID: *row.OriginMeasureID, CreatedByAdminID: row.CreatedByAdminID, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		RevokedBy: measureActor(row.RevokedByAdminID, row.RevokedBySystemCause), RevokedAt: row.RevokedAt,
 		RevokedCascadeFromMeasureID: row.RevokedCascadeFromMeasureID,
 	}
@@ -418,7 +418,7 @@ func (s *Service) lockMeasure(ctx context.Context, q *store.Queries, measureID u
 	if err != nil {
 		return seller.StoreStanding{}, current, err
 	}
-	locked, err := s.d.Stores.LockStoreAccount(ctx, current.StoreID)
+	locked, err := s.d.Stores.LockStoreAccount(ctx, *current.StoreID)
 	if err != nil {
 		return locked, current, err
 	}
@@ -477,4 +477,10 @@ func loadDeadlines(ctx context.Context, q *store.Queries, measures []sanction.Me
 		}
 	}
 	return nil
+}
+
+func (s *Service) audit(ctx context.Context, adminID int64, action string, measureID uuid.UUID, detail map[string]any) error {
+	return s.d.Audit.Record(ctx, adminaudit.Entry{
+		Actor: adminaudit.Actor{AdminID: adminID, Action: action}, TargetType: "measure", TargetID: measureID.String(), Detail: detail,
+	})
 }

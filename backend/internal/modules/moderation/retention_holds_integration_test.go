@@ -201,7 +201,7 @@ func TestDecidingAnAppealReleasesItsHold(t *testing.T) {
 		t.Fatal("要有申覆的保留")
 	}
 	cur := f.measureOf(t, m.ID)
-	_, err := f.module.DecideAppeal(context.Background(), DecideAppealInput{MeasureID: m.ID, AdminID: 9, ExpectedVersion: cur.Version, Outcome: RequestRejected, Reason: "不成立"})
+	_, err := f.module.DecideAppeal(context.Background(), DecideAppealInput{Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: cur.Version, Outcome: RequestRejected, Reason: "不成立"})
 	must(t, err)
 	if f.holdsOfHolder(t, request) != 0 {
 		t.Fatal("裁定之後刪掉申覆的保留")
@@ -390,7 +390,7 @@ func TestAStoreOpenedWhileAnAppealIsPendingIsHeldUntilTheDecision(t *testing.T) 
 		t.Fatal("申覆待處理的新店關閉滿 30 天仍不清除")
 	}
 	cur := f.measureOf(t, notice.ID)
-	_, err = f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: notice.ID, AdminID: 9, ExpectedVersion: cur.Version, Outcome: RequestRejected, Reason: "不成立"})
+	_, err = f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: notice.ID, AdminID: 9, ExpectedVersion: cur.Version, Outcome: RequestRejected, Reason: "不成立"})
 	must(t, err)
 	_, err = f.seller.PurgePII(ctx)
 	must(t, err)

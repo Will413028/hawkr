@@ -443,8 +443,8 @@ func TestApprovedKYCCannotBeResubmittedAndStoreContactUpdate(t *testing.T) {
 func (f *fixture) suspendStore(t *testing.T, storeID int64) moderation.Measure {
 	t.Helper()
 	review := time.Now().Add(7 * 24 * time.Hour)
-	res, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{
-		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureSuspension, StatementToSeller: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review,
+	res, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
+		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureSuspension, Statement: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review,
 		Risk: &moderation.RiskBasis{Ground: seller.RiskFraud},
 	})
 	if err != nil {
@@ -455,8 +455,8 @@ func (f *fixture) suspendStore(t *testing.T, storeID int64) moderation.Measure {
 
 func (f *fixture) createMeasure(t *testing.T, kind moderation.MeasureKind) string {
 	t.Helper()
-	in := moderation.CreateMeasureInput{
-		AdminID: 1, StoreID: f.storeID(t), Kind: kind, StatementToSeller: "商品說明不實", Note: "內部紀錄",
+	in := moderation.CreateMeasureInput{Action: "test",
+		AdminID: 1, StoreID: f.storeID(t), Kind: kind, Statement: "商品說明不實", Note: "內部紀錄",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.MisleadingInfo, Severity: moderation.SeverityLow}},
 	}
 	if kind == moderation.MeasureSuspension {
@@ -602,7 +602,7 @@ func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.moderation.UpdateMeasure(ctx, moderation.UpdateMeasureInput{MeasureID: measureID, AdminID: 1, ExpectedVersion: admin0.Version, StatementToSeller: &statement}); err != nil {
+	if _, err := f.moderation.UpdateMeasure(ctx, moderation.UpdateMeasureInput{Action: "test", MeasureID: measureID, AdminID: 1, ExpectedVersion: admin0.Version, Statement: &statement}); err != nil {
 		t.Fatal(err)
 	}
 	if got := read(); got.GetEtag() == first.GetEtag() || got.GetStatement() != statement {
@@ -643,7 +643,7 @@ func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 	}
 	staleAdmin := rpc.Etag(stored.Version)
 	shorter := stored.EndsAt.Add(-24 * time.Hour)
-	if _, err := f.moderation.UpdateMeasure(ctx, moderation.UpdateMeasureInput{MeasureID: measureID, AdminID: 1, ExpectedVersion: stored.Version, ChangeEndsAt: true, EndsAt: &shorter}); err != nil {
+	if _, err := f.moderation.UpdateMeasure(ctx, moderation.UpdateMeasureInput{Action: "test", MeasureID: measureID, AdminID: 1, ExpectedVersion: stored.Version, ChangeEndsAt: true, EndsAt: &shorter}); err != nil {
 		t.Fatal(err)
 	}
 	_, err = decide(staleAdmin)
@@ -979,12 +979,12 @@ func TestSuspendedFlagCapabilityAndAdminListChangeTogetherOnEndAndRevoke(t *test
 	}
 	for name, release := range map[string]func(moderation.Measure){
 		"end": func(m moderation.Measure) {
-			if _, err := f.moderation.EndMeasure(ctx, moderation.EndMeasureInput{MeasureID: m.ID, AdminID: 1, ExpectedVersion: m.Version}); err != nil {
+			if _, err := f.moderation.EndMeasure(ctx, moderation.EndMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 1, ExpectedVersion: m.Version}); err != nil {
 				t.Fatal(err)
 			}
 		},
 		"revoke": func(m moderation.Measure) {
-			if _, err := f.moderation.RevokeMeasure(ctx, moderation.RevokeMeasureInput{MeasureID: m.ID, AdminID: 1, ExpectedVersion: m.Version, Reason: moderation.RevokeAdminCorrection}); err != nil {
+			if _, err := f.moderation.RevokeMeasure(ctx, moderation.RevokeMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 1, ExpectedVersion: m.Version, Reason: moderation.RevokeAdminCorrection}); err != nil {
 				t.Fatal(err)
 			}
 		},

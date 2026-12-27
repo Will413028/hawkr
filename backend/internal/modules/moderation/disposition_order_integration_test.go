@@ -47,7 +47,7 @@ func TestContentMatchMeasureRereadsItsSourceAfterWaitingForARevoke(t *testing.T)
 	})
 	revoked := make(chan error, 1)
 	go func() {
-		_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true})
+		_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true})
 		revoked <- err
 	}()
 	select {
@@ -59,7 +59,7 @@ func TestContentMatchMeasureRereadsItsSourceAfterWaitingForARevoke(t *testing.T)
 	go func() {
 		created <- f.db.InTx(ctx, func(ctx context.Context) error {
 			_, err := f.module.CreateContentMatchMeasureInTx(ctx, CreateContentMatchMeasureInput{
-				MatchEventID: uuid.NewV7(), StoreID: storeB.StoreID, StatementToSeller: "內容比對命中", DerivedFromMeasureID: root.ID,
+				MatchEventID: uuid.NewV7(), StoreID: storeB.StoreID, Statement: "內容比對命中", DerivedFromMeasureID: root.ID,
 				Takedown: ContentTakedown{Contents: targetsOf([]contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}})},
 			})
 			return err
@@ -109,7 +109,7 @@ func TestReleasingAMatchReviewWhilePayoutRegistrationHoldsTheStoreClosure(t *tes
 		t.Fatalf("終止合作要關閉店家：%s", got.Status)
 	}
 	current := f.measureOf(t, auto.Measure.ID)
-	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: current.ID, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection})
+	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: current.ID, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection})
 	must(t, err)
 	reopened, err := f.module.GetMatchReview(ctx, child.Review.ID)
 	must(t, err)
@@ -179,7 +179,7 @@ func TestClosingAStoreWhileRevokingItsNoticeTermination(t *testing.T) {
 	}()
 	go func() {
 		<-start
-		_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: notice.ID, ExpectedVersion: notice.Version, AdminID: 7, Reason: RevokeAdminCorrection})
+		_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: notice.ID, ExpectedVersion: notice.Version, AdminID: 7, Reason: RevokeAdminCorrection})
 		revoked <- err
 	}()
 	close(start)

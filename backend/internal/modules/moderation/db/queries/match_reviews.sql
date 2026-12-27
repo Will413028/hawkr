@@ -4,15 +4,15 @@ WITH advanced AS (
     SET basis = 'VIOLATION',
         lead_finding_id = sqlc.arg(lead_finding_id),
         automated_decision = 'PARTIALLY',
-        statement_to_seller = sqlc.arg(statement_to_seller)::text,
+        statement = sqlc.arg(statement)::text,
         current_revision = current_revision + 1,
         updated_at = sqlc.arg(now),
         version = version + 1
     WHERE id = sqlc.arg(id) AND version = sqlc.arg(expected_version) AND status = 'ENFORCED' AND basis = 'CONTRACT'
     RETURNING *
 ), history AS (
-    INSERT INTO moderation.measure_revisions (measure_id, revision, statement_to_seller, ends_at, admin_id, system_cause, created_at)
-    SELECT id, current_revision, statement_to_seller, ends_at, sqlc.arg(admin_id)::bigint, NULL, updated_at FROM advanced
+    INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, system_cause, created_at)
+    SELECT id, current_revision, statement, ends_at, sqlc.arg(admin_id)::bigint, NULL, updated_at FROM advanced
 )
 SELECT * FROM advanced;
 

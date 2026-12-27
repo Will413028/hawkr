@@ -74,38 +74,39 @@ WITH advanced AS (
     SET basis = 'VIOLATION',
         lead_finding_id = $1,
         automated_decision = 'PARTIALLY',
-        statement_to_seller = $2::text,
+        statement = $2::text,
         current_revision = current_revision + 1,
         updated_at = $3,
         version = version + 1
     WHERE id = $4 AND version = $5 AND status = 'ENFORCED' AND basis = 'CONTRACT'
-    RETURNING id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders
+    RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders
 ), history AS (
-    INSERT INTO moderation.measure_revisions (measure_id, revision, statement_to_seller, ends_at, admin_id, system_cause, created_at)
-    SELECT id, current_revision, statement_to_seller, ends_at, $6::bigint, NULL, updated_at FROM advanced
+    INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, system_cause, created_at)
+    SELECT id, current_revision, statement, ends_at, $6::bigint, NULL, updated_at FROM advanced
 )
-SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders FROM advanced
+SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders FROM advanced
 `
 
 type ConfirmContentMatchMeasureParams struct {
-	LeadFindingID     *uuid.UUID
-	StatementToSeller string
-	Now               time.Time
-	ID                uuid.UUID
-	ExpectedVersion   int64
-	AdminID           int64
+	LeadFindingID   *uuid.UUID
+	Statement       string
+	Now             time.Time
+	ID              uuid.UUID
+	ExpectedVersion int64
+	AdminID         int64
 }
 
 type ConfirmContentMatchMeasureRow struct {
 	ID                          uuid.UUID
 	AccountID                   int64
-	StoreID                     int64
+	StoreID                     *int64
+	BuyerID                     *int64
 	Kind                        string
 	Basis                       string
 	RiskGround                  *string
 	LeadFindingID               *uuid.UUID
 	ReviewBy                    *time.Time
-	StatementToSeller           string
+	Statement                   string
 	StartsAt                    time.Time
 	EndsAt                      *time.Time
 	TerminationGround           *string
@@ -135,7 +136,7 @@ type ConfirmContentMatchMeasureRow struct {
 func (q *Queries) ConfirmContentMatchMeasure(ctx context.Context, arg ConfirmContentMatchMeasureParams) (ConfirmContentMatchMeasureRow, error) {
 	row := q.db.QueryRow(ctx, confirmContentMatchMeasure,
 		arg.LeadFindingID,
-		arg.StatementToSeller,
+		arg.Statement,
 		arg.Now,
 		arg.ID,
 		arg.ExpectedVersion,
@@ -146,12 +147,13 @@ func (q *Queries) ConfirmContentMatchMeasure(ctx context.Context, arg ConfirmCon
 		&i.ID,
 		&i.AccountID,
 		&i.StoreID,
+		&i.BuyerID,
 		&i.Kind,
 		&i.Basis,
 		&i.RiskGround,
 		&i.LeadFindingID,
 		&i.ReviewBy,
-		&i.StatementToSeller,
+		&i.Statement,
 		&i.StartsAt,
 		&i.EndsAt,
 		&i.TerminationGround,

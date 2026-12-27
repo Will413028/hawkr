@@ -10,12 +10,12 @@ schema `moderation`（表在 `db/schema.sql`，發布的函式與複合型別在
 
 ## 發布的讀取介面
 
-`moderation.pub_review_items(at)`：後台待辦的社群、治理與處分部分（reviewqueue 讀，契約在 `db/pub.sql`）。期限只寫在 `objects.sql` 的 `review_<種類>(at)`（銀行帳號命中在 reviewqueue `items.sql`），規格見 `backend/docs/modules/moderation.md` §7，讀取介面見 `backend/docs/modules/moderation/internals.md`。
+`moderation.pub_review_items(at)`：後台待辦的部分（reviewqueue 讀，契約在 `db/pub.sql`）。期限只寫在 `objects.sql` 的 `review_<種類>(at)`（銀行帳號命中在 reviewqueue `items.sql`），規格見 `backend/docs/modules/moderation.md` §7，讀取介面見 `backend/docs/modules/moderation/internals.md`。
 
 ## 模組內部結構
 
 - 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名與 River 登記。
-- `internal/model` 型別與值域；`report` 送出；`handle` 處理與結案；`retention` 檢舉說明與冪等紀錄的保存、買家刪除與店家退場訂閱者；`text` 伺服器句子（`make uitext`）；`view` 讀取與轉換；`store` 是 sqlc；`sanction` 處分型別；`measure`、`governance` 見其 `AGENTS.md`。`repost` 重刊比對的排程與處置（`RepostQueue`、`Repost`，不變量見其 `AGENTS.md`）。`Retention`（`NewRetention`）是 worker 與事件組裝用的子集，不需要 social、seller。
+- `internal/model` 型別與值域；`report` 送出；`handle` 處理與結案；`retention` 檢舉說明與冪等紀錄的保存、買家刪除與店家退場訂閱者；`text` 伺服器句子（`make uitext`）；`view` 讀取與轉換；`store` 是 sqlc；`sanction` 型別；`ledger` 只寫列；`measure`、`governance` 見其 `AGENTS.md`。`repost` 重刊比對的排程與處置（`RepostQueue`、`Repost`，不變量見其 `AGENTS.md`）。`Retention`（`NewRetention`）是 worker 與事件組裝用的子集，不需要 social、seller。
 - 依賴圖的唯一來源是 `internal/arch/modules.go`；依賴 catalog、social、review、im、seller、identity、media、payment、buyer、`internal/platform/preservation`；不依賴 notification。
 
 ## 不變量

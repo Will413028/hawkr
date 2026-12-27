@@ -83,13 +83,10 @@ func (s *Service) DecideRemediation(ctx context.Context, in sanction.DecideRemed
 		}
 		var after store.ModerationMeasure
 		if in.Outcome == sanction.RequestAccepted {
-			if after, err = s.endNow(ctx, q, locked, row, current.StatementToSeller, in.AdminID, requestID, now, decide); err != nil {
+			if after, err = s.endNow(ctx, q, locked, row, current.Statement, in.AdminID, requestID, now, ownRows{request: decide}); err != nil {
 				return err
 			}
 		} else {
-			if err := decide(ctx); err != nil {
-				return err
-			}
 			after, err = q.TouchMeasure(ctx, store.TouchMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Now: now})
 			if errors.Is(err, pgx.ErrNoRows) {
 				return errMeasureVersion()
@@ -97,14 +94,20 @@ func (s *Service) DecideRemediation(ctx context.Context, in sanction.DecideRemed
 			if err != nil {
 				return err
 			}
+			if err := decide(ctx); err != nil {
+				return err
+			}
 		}
 		if result, err = s.readRow(ctx, q, after, detailAdmin, now); err != nil {
 			return err
 		}
-		return events.Publish(ctx, s.d.Events, sanction.MeasureRequestDecided{
+		if err := events.Publish(ctx, s.d.Events, sanction.MeasureRequestDecided{
 			EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, RequestID: decided.ID, Kind: sanction.RequestKind(decided.Kind),
-			StoreID: row.StoreID, AccountID: locked.AccountID, Outcome: in.Outcome,
-		})
+			StoreID: *row.StoreID, AccountID: locked.AccountID, Outcome: in.Outcome,
+		}); err != nil {
+			return err
+		}
+		return s.audit(ctx, in.AdminID, in.Action, row.ID, map[string]any{"outcome": string(in.Outcome)})
 	})
 	return result, err
 }

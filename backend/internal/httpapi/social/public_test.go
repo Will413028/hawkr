@@ -336,10 +336,10 @@ func TestOnlyRecordPostViewIsAWriteInSocialPublicService(t *testing.T) {
 
 func TestOnlyOwnerReadsInSocialAppServiceAreNoSideEffects(t *testing.T) {
 	methods := pb.File_hawkr_social_v1alpha1_social_proto.Services().ByName("SocialAppService").Methods()
-	if methods.Len() != 24 {
-		t.Fatalf("SocialAppService 有 %d 支方法，預期 24", methods.Len())
+	if methods.Len() != 23 {
+		t.Fatalf("SocialAppService 有 %d 支方法，預期 23", methods.Len())
 	}
-	reads := map[string]bool{"GetMyPost": true, "ListMyPosts": true, "ListStoreComments": true, "GetStoreSocialSummary": true, "ListMySanctions": true, "ListMyHiddenContent": true}
+	reads := map[string]bool{"GetMyPost": true, "ListMyPosts": true, "ListStoreComments": true, "GetStoreSocialSummary": true, "ListMyHiddenContent": true}
 	seen := 0
 	for i := range methods.Len() {
 		m := methods.Get(i)

@@ -7,9 +7,9 @@ import {
 	ErrorInfoSchema,
 	LocalizedMessageSchema,
 } from "@hawkr/api/gen/google/rpc/error_details_pb";
+import { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import {
 	MeasureBasis,
-	MeasureKind,
 	MeasureState,
 	RevokeReason,
 	RiskGround,

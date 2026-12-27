@@ -355,8 +355,8 @@
       "id": "seller-contentmatch-measure-does-not-create-finding",
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/measure/create.go",
-      "old": "RequestID: &requestID, StoreID: input.StoreID, Kind: sanction.MeasureContentTakedown,\n\t\tStatementToSeller:    input.StatementToSeller,",
-      "new": "RequestID: &requestID, StoreID: input.StoreID, Kind: sanction.MeasureContentTakedown,\n\t\tStatementToSeller: input.StatementToSeller,\n\t\tViolation: &sanction.ViolationBasis{Finding: &sanction.NewFinding{Category: policy.Spam, Severity: sanction.SeverityLow}},",
+      "old": "RequestID: &requestID, StoreID: input.StoreID, Kind: sanction.MeasureContentTakedown,\n\t\tStatement:            input.Statement,",
+      "new": "RequestID: &requestID, StoreID: input.StoreID, Kind: sanction.MeasureContentTakedown,\n\t\tStatement: input.Statement,\n\t\tViolation: &sanction.ViolationBasis{Finding: &sanction.NewFinding{Category: policy.Spam, Severity: sanction.SeverityLow}},",
       "test": "internal/modules/moderation ^TestContentMatchMeasureUsesContractBasisAndDerivesFromSource$",
       "why": "內容比對自動下架只能引用既有認定，不得在建立時新增認定。"
     },

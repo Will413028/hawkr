@@ -36,6 +36,10 @@ func MeasureKindValues() []MeasureKind {
 	return []MeasureKind{MeasureWarning, MeasureSuspension, MeasureTermination, MeasureContentTakedown}
 }
 
+func StoredMeasureKindValues() []MeasureKind {
+	return append(MeasureKindValues(), "BUYER_RESTRICTION", "ACCOUNT_SUSPENSION")
+}
+
 func (k MeasureKind) Restrictive() bool { return k == MeasureSuspension || k == MeasureTermination }
 
 func (k MeasureKind) HasEndTime() bool { return k == MeasureSuspension || k == MeasureTermination }
@@ -284,19 +288,20 @@ type MeasureRequest struct {
 }
 
 type MeasureRevision struct {
-	Revision          int32
-	StatementToSeller string
-	EndsAt            *time.Time
-	Author            MeasureActor
-	CreatedAt         time.Time
+	Revision  int32
+	Statement string
+	EndsAt    *time.Time
+	Author    MeasureActor
+	CreatedAt time.Time
 }
 
 type MeasureSystemCause string
 
 const (
-	MeasureSystemCauseStoreClosed  MeasureSystemCause = "STORE_CLOSED"
-	MeasureSystemCauseContentMatch MeasureSystemCause = "CONTENT_MATCH"
-	MeasureSystemCauseMeasureEnded MeasureSystemCause = "MEASURE_ENDED"
+	MeasureSystemCauseStoreClosed    MeasureSystemCause = "STORE_CLOSED"
+	MeasureSystemCauseContentMatch   MeasureSystemCause = "CONTENT_MATCH"
+	MeasureSystemCauseMeasureEnded   MeasureSystemCause = "MEASURE_ENDED"
+	MeasureSystemCauseAccountDeleted MeasureSystemCause = "ACCOUNT_DELETED"
 )
 
 type MeasureActor struct {
@@ -328,7 +333,7 @@ func MeasureCreatorSystemCauseValues() []MeasureSystemCause {
 }
 
 func MeasureRevisionSystemCauseValues() []MeasureSystemCause {
-	return []MeasureSystemCause{MeasureSystemCauseStoreClosed, MeasureSystemCauseContentMatch}
+	return []MeasureSystemCause{MeasureSystemCauseStoreClosed, MeasureSystemCauseContentMatch, MeasureSystemCauseAccountDeleted}
 }
 
 type GovernanceNote struct {
@@ -359,7 +364,7 @@ type Measure struct {
 	RevokedBy                   MeasureActor
 	RevokedAt                   *time.Time
 	RevokedCascadeFromMeasureID *uuid.UUID
-	StatementToSeller           string
+	Statement                   string
 	StartsAt                    time.Time
 	EndsAt                      *time.Time
 	TerminationGround           *seller.TerminationGround
@@ -398,6 +403,7 @@ type LinkedAccount struct {
 }
 
 type MarkLinkedAccountReviewedInput struct {
+	Action    string
 	MeasureID uuid.UUID
 	AccountID int64
 	AdminID   int64
@@ -878,16 +884,17 @@ type NewFinding struct {
 type RiskBasis struct{ Ground seller.RiskGround }
 
 type CreateMeasureInput struct {
-	AdminID           int64
-	RequestID         *uuid.UUID
-	StoreID           int64
-	Kind              MeasureKind
-	StatementToSeller string
-	EndsAt            *time.Time
-	ReviewBy          *time.Time
-	Note              string
-	Violation         *ViolationBasis
-	Risk              *RiskBasis
+	Action    string
+	AdminID   int64
+	RequestID *uuid.UUID
+	StoreID   int64
+	Kind      MeasureKind
+	Statement string
+	EndsAt    *time.Time
+	ReviewBy  *time.Time
+	Note      string
+	Violation *ViolationBasis
+	Risk      *RiskBasis
 
 	SourceCaseID *uuid.UUID
 
@@ -1009,7 +1016,7 @@ type ResolveMatchReviewResult struct {
 type CreateContentMatchMeasureInput struct {
 	MatchEventID         uuid.UUID
 	StoreID              int64
-	StatementToSeller    string
+	Statement            string
 	DerivedFromMeasureID uuid.UUID
 	Takedown             ContentTakedown
 }
@@ -1039,21 +1046,24 @@ type CreateMeasureResult struct {
 }
 
 type UpdateMeasureInput struct {
-	MeasureID         uuid.UUID
-	AdminID           int64
-	ExpectedVersion   int64
-	StatementToSeller *string
-	ChangeEndsAt      bool
-	EndsAt            *time.Time
+	Action          string
+	MeasureID       uuid.UUID
+	AdminID         int64
+	ExpectedVersion int64
+	Statement       *string
+	ChangeEndsAt    bool
+	EndsAt          *time.Time
 }
 
 type EndMeasureInput struct {
+	Action          string
 	MeasureID       uuid.UUID
 	AdminID         int64
 	ExpectedVersion int64
 }
 
 type RevokeMeasureInput struct {
+	Action          string
 	MeasureID       uuid.UUID
 	AdminID         int64
 	Revoker         MeasureActor
@@ -1063,6 +1073,7 @@ type RevokeMeasureInput struct {
 }
 
 type ScheduleReviewInput struct {
+	Action          string
 	MeasureID       uuid.UUID
 	AdminID         int64
 	ExpectedVersion int64
@@ -1079,6 +1090,7 @@ type SubmitAppealInput struct {
 }
 
 type DecideAppealInput struct {
+	Action          string
 	MeasureID       uuid.UUID
 	AdminID         int64
 	ExpectedVersion int64
@@ -1096,6 +1108,7 @@ type RequestRemediationInput struct {
 }
 
 type DecideRemediationInput struct {
+	Action          string
 	MeasureID       uuid.UUID
 	AdminID         int64
 	ExpectedVersion int64

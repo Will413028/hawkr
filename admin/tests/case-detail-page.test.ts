@@ -9,6 +9,7 @@ import {
 } from "@connectrpc/connect";
 import {
 	GovernanceNoteSchema,
+	MeasureKind,
 	SeverityChangeSchema,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
@@ -24,7 +25,6 @@ import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/s
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import { ReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
 import {
-	MeasureKind,
 	MeasureState,
 	RiskGround,
 	TerminationGround,

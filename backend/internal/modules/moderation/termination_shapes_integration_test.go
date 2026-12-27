@@ -69,13 +69,13 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 			if sh.kind == "SUSPENSION" {
 				basis, risk, review = "RISK", "FRAUD", sh.created.Add(24*time.Hour)
 			}
-			if _, err := c.Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, termination_ground, statement_to_seller, ends_at, status,
+			if _, err := c.Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, termination_ground, statement, ends_at, status,
 					current_revision, created_by_admin_id, created_at, updated_at, starts_at, revoked_reason, revoked_by_admin_id, revoked_at)
 				VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), 'x', $9, $10, 1, 1, $11, $11, $12, $13, $14, $15)`,
 				ids[i], account, storeID, sh.kind, basis, risk, review, sh.ground, sh.ends, status, sh.created, starts, reason, by, revokedAt); err != nil {
 				return err
 			}
-			if _, err := c.Exec(ctx, `INSERT INTO moderation.measure_revisions (measure_id, revision, statement_to_seller, ends_at, admin_id, created_at) VALUES ($1, 1, 'x', $2, 1, $3)`,
+			if _, err := c.Exec(ctx, `INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, created_at) VALUES ($1, 1, 'x', $2, 1, $3)`,
 				ids[i], sh.ends, sh.created); err != nil {
 				return err
 			}

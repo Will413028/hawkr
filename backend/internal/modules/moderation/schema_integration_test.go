@@ -39,7 +39,7 @@ func TestChecksMatchGo(t *testing.T) {
 		{"cases", "cases_decision_category_check", stringsOf(policy.Assessable())},
 		{"cases", "cases_decision_action_check", stringsOf(model.Actions())},
 		{"reports", "reports_category_check", stringsOf(policy.CommunityReporterSelectable())},
-		{"measures", "measures_kind_check", stringsOf(MeasureKindValues())},
+		{"measures", "measures_kind_check", stringsOf(StoredMeasureKindValues())},
 		{"measures", "measures_basis_value_check", stringsOf(BasisValues())},
 		{"measures", "measures_risk_ground_check", stringsOf(seller.RiskGroundValues())},
 		{"measures", "measures_status_check", stringsOf(sanction.MeasureStatusValues())},

@@ -30,7 +30,7 @@ func (f *fixture) takedownInput(c Case) DecideInput {
 func (f *fixture) revokeMeasure(t *testing.T, id uuid.UUID) {
 	t.Helper()
 	m := mustV[Measure](t)(f.module.CurrentMeasure(context.Background(), id))
-	mustV[Measure](t)(f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{MeasureID: id, ExpectedVersion: m.Version, AdminID: 7, Reason: RevokeAdminCorrection}))
+	mustV[Measure](t)(f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{Action: "test", MeasureID: id, ExpectedVersion: m.Version, AdminID: 7, Reason: RevokeAdminCorrection}))
 }
 
 func (f *fixture) storeParty(t *testing.T, storeID int64) im.Party {
@@ -273,8 +273,8 @@ func TestTakedownRejectsAMessageThatIsNotTheMeasureStores(t *testing.T) {
 	b, _ := f.newBuyer(t)
 	_, ids := f.seedChat(t, b, storeID, 2, 0)
 	create := func(store int64, id uuid.UUID) error {
-		_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{
-			AdminID: 3, StoreID: store, Kind: MeasureContentTakedown, StatementToSeller: "下架", Note: "測試",
+		_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
+			AdminID: 3, StoreID: store, Kind: MeasureContentTakedown, Statement: "下架", Note: "測試",
 			Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Spam, Severity: Severity(SeverityValues()[0])}},
 			Takedown: &ContentTakedown{Contents: []TakedownContent{{
 				ContentRef: contentkind.ContentRef{Kind: contentkind.ChatMessage, ID: id},

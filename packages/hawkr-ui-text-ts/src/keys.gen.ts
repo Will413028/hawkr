@@ -3,6 +3,7 @@ import { Code } from "@connectrpc/connect";
 import type { CollectionKind } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
 import type { ContactRevealReason } from "@hawkr/api/gen/hawkr/admin/common/v1alpha1/contact_reveal_pb";
 import type { AuditOrigin, AuthorizationAction, AuthorizationSource, AuthorizationStatusFilter, GrantOutcome, PreflightDenial } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import type { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import type { RecipientRevealReason } from "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb";
 import type { AssistantTool } from "@hawkr/api/gen/hawkr/assistant/v1alpha1/assistant_pb";
 import type { Gender } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
@@ -22,7 +23,7 @@ import type { AfterSaleType, Carrier, NotReceivedReportStatus, OrderCancellation
 import type { EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentDisputeStatus, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import type { CancelDisposition, QuoteAcceptability, RejectionReason, RunFailureReason, SellerResponseStatus, WriteClosedReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import type { ReportOutcome as SellerReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
-import type { ContentKind, InquiryKind, InquiryReplyChannel, InquiryState, KYCField, KYCStatus, MeasureBasis, MeasureKind, MeasureRequestKind, MeasureRequestState, MeasureState, OnboardingAction, OnboardingTaskId, RevokeReason, RiskGround, SellerRequirement, ShippingRateKind, StoreField, TerminationGround, ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import type { ContentKind, InquiryKind, InquiryReplyChannel, InquiryState, KYCField, KYCStatus, MeasureBasis, MeasureKind as SellerMeasureKind, MeasureRequestKind, MeasureRequestState, MeasureState, OnboardingAction, OnboardingTaskId, RevokeReason, RiskGround, SellerRequirement, ShippingRateKind, StoreField, TerminationGround, ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import type { CommentState } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import type { UiMessage } from "./message";
 
@@ -64,6 +65,10 @@ export type UiTextKey =
 	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_DELEGABLE"
 	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_OPERABLE"
 	| "admin.moderation.CaseReport.outcome_unset"
+	| "admin.moderation.MeasureKind.label.MEASURE_KIND_CONTENT_TAKEDOWN"
+	| "admin.moderation.MeasureKind.label.MEASURE_KIND_SUSPENSION"
+	| "admin.moderation.MeasureKind.label.MEASURE_KIND_TERMINATION"
+	| "admin.moderation.MeasureKind.label.MEASURE_KIND_WARNING"
 	| "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_BUYER_COMPLAINT"
 	| "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_DELIVERY_DISPUTE"
 	| "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_LEGAL_REQUEST"
@@ -807,6 +812,19 @@ export function adminDelegationPreflightDenial(v: PreflightDenial): UiMessage | 
 
 export function adminModerationCaseReportOutcomeUnset(): UiMessage {
 	return { key: "admin.moderation.CaseReport.outcome_unset" };
+}
+
+const ADMIN_MODERATION_MEASURE_KIND_LABEL: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.moderation.MeasureKind.label.MEASURE_KIND_WARNING",
+	2: "admin.moderation.MeasureKind.label.MEASURE_KIND_SUSPENSION",
+	3: "admin.moderation.MeasureKind.label.MEASURE_KIND_TERMINATION",
+	4: "admin.moderation.MeasureKind.label.MEASURE_KIND_CONTENT_TAKEDOWN",
+};
+
+export function adminModerationMeasureKindLabel(v: MeasureKind): UiMessage | undefined {
+	const key = ADMIN_MODERATION_MEASURE_KIND_LABEL[v];
+	if (key === undefined) return undefined;
+	return { key };
 }
 
 const ADMIN_ORDERING_RECIPIENT_REVEAL_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
@@ -2307,7 +2325,7 @@ export function sellerMeasureAppealDeadline(a: { deadline: string }): UiMessage 
 	return { key: "seller.Measure.appeal_deadline", values: { deadline: a.deadline } };
 }
 
-export function sellerMeasureMetaKind(a: { kind: MeasureKind }): UiMessage | undefined {
+export function sellerMeasureMetaKind(a: { kind: SellerMeasureKind }): UiMessage | undefined {
 	const kindKey = SELLER_MEASURE_KIND[a.kind];
 	if (kindKey === undefined) return undefined;
 	return { key: "seller.Measure.meta_kind", values: { kind: { key: kindKey } } };
@@ -2398,7 +2416,7 @@ const SELLER_MEASURE_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
 	4: "seller.MeasureKind.MEASURE_KIND_CONTENT_TAKEDOWN",
 };
 
-export function sellerMeasureKind(v: MeasureKind): UiMessage | undefined {
+export function sellerMeasureKind(v: SellerMeasureKind): UiMessage | undefined {
 	const key = SELLER_MEASURE_KIND[v];
 	if (key === undefined) return undefined;
 	return { key };
@@ -2463,7 +2481,7 @@ const SELLER_MEASURE_STATE: Readonly<Partial<Record<number, UiTextKey>>> = {
 	5: "seller.MeasureState.MEASURE_STATE_SCHEDULED",
 };
 
-export function sellerMeasureState(v: MeasureState, a: { kind: MeasureKind }): UiMessage | undefined {
+export function sellerMeasureState(v: MeasureState, a: { kind: SellerMeasureKind }): UiMessage | undefined {
 	const key = SELLER_MEASURE_STATE[v];
 	if (key === undefined) return undefined;
 	return { key, values: { kind: SELLER_MEASURE_KIND_NAME[a.kind] ?? "" } };

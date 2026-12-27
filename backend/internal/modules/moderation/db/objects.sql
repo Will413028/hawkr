@@ -93,7 +93,7 @@ BEGIN ATOMIC
     SELECT 'MEASURE_APPEAL'::text, q.id::text, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint, q.measure_id, q.id, NULL::uuid, m.store_id, q.submitted_at, q.submitted_at + INTERVAL '168 hours'
     FROM moderation.measure_requests q
     JOIN moderation.measures m ON m.id = q.measure_id
-    WHERE q.state = 'PENDING' AND q.kind = 'APPEAL';
+    WHERE q.state = 'PENDING' AND q.kind = 'APPEAL' AND m.store_id IS NOT NULL;
 END;
 
 CREATE FUNCTION moderation.review_measure_lift_request(at TIMESTAMPTZ) RETURNS SETOF moderation.pub_review_item
@@ -121,7 +121,8 @@ CREATE FUNCTION moderation.pub_measure_parties() RETURNS SETOF moderation.pub_me
 LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT m.id, m.account_id, m.created_at
-    FROM moderation.measures m;
+    FROM moderation.measures m
+    WHERE m.store_id IS NOT NULL;
 END;
 
 CREATE TYPE moderation.pub_linked_review AS (measure_id UUID, account_id BIGINT);

@@ -25,6 +25,16 @@ message Evidence {
   string view_uri = 2;
 }
 
+enum MeasureKind {
+  MEASURE_KIND_UNSPECIFIED = 0;
+  MEASURE_KIND_WARNING = 1;
+  MEASURE_KIND_SUSPENSION = 2;
+  MEASURE_KIND_TERMINATION = 3;
+  MEASURE_KIND_CONTENT_TAKEDOWN = 4;
+  MEASURE_KIND_BUYER_RESTRICTION = 5;
+  MEASURE_KIND_ACCOUNT_SUSPENSION = 6;
+}
+
 // Violation 是措施依據的認定（違規）：只讀。
 message Violation {
   string id = 1 [(google.api.field_behavior) = IDENTIFIER];
@@ -147,7 +157,7 @@ message Measure {
   string id = 1 [(google.api.field_behavior) = IDENTIFIER];
   string store_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   string account_id = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
-  hawkr.seller.v1alpha1.MeasureKind kind = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  MeasureKind kind = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   hawkr.seller.v1alpha1.MeasureBasis basis = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   // VIOLATION 依據的認定；第一筆是主要依據（建立時由規則決定：有新的認定是新的認定，否則是最嚴重、同嚴重度最新建立的引用認定），其餘依建立時間。
   // RISK 依據沒有。清單（ListMeasures）也帶。

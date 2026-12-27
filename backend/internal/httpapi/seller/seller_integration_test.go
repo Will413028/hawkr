@@ -849,7 +849,7 @@ func TestGetMyStoreShowsAnEarlierStintMeasureAsEndedAfterReapply(t *testing.T) {
 	}
 	_, err = f.app.ApplyStore(ctx, connect.NewRequest(validApply()))
 	wantCode(t, err, connect.CodeFailedPrecondition, "STORE_OPENING_SUSPENDED")
-	if _, err := f.moderation.EndMeasure(ctx, moderation.EndMeasureInput{MeasureID: record.ID, AdminID: 1, ExpectedVersion: record.Version}); err != nil {
+	if _, err := f.moderation.EndMeasure(ctx, moderation.EndMeasureInput{Action: "test", MeasureID: record.ID, AdminID: 1, ExpectedVersion: record.Version}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.app.ApplyStore(ctx, connect.NewRequest(validApply())); err != nil {

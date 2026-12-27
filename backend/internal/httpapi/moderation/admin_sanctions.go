@@ -54,7 +54,7 @@ var (
 	createTakedownPaths = createMeasurePaths(violationPaths("Violation", "content_takedown.violation"), rpc.FieldPaths{
 		"Takedown": "content_takedown", "Takedown.Contents": "content_takedown.contents", "Takedown.Contents[]": "content_takedown.contents[]",
 	})
-	updateMeasurePaths      = rpc.FieldPaths{"StatementToSeller": "measure.statement", "EndsAt": "measure.end_time", "ExpectedVersion": "measure.etag"}
+	updateMeasurePaths      = rpc.FieldPaths{"Statement": "measure.statement", "EndsAt": "measure.end_time", "ExpectedVersion": "measure.etag"}
 	endMeasurePaths         = rpc.FieldPaths{"ExpectedVersion": "etag"}
 	revokeMeasurePaths      = rpc.FieldPaths{"ExpectedVersion": "etag"}
 	scheduleReviewPaths     = rpc.FieldPaths{"ExpectedVersion": "etag"}
@@ -77,7 +77,7 @@ func civilDate(d *date.Date) *time.Time {
 }
 
 func createMeasurePaths(parts ...rpc.FieldPaths) rpc.FieldPaths {
-	out := rpc.FieldPaths{"RequestID": "request_id", "StoreID": "store_id", "StatementToSeller": "statement", "Note": "note", "SourceCaseID": "source_case_id", "SourceAuthorityOrderID": "source_authority_order_id"}
+	out := rpc.FieldPaths{"RequestID": "request_id", "StoreID": "store_id", "Statement": "statement", "Note": "note", "SourceCaseID": "source_case_id", "SourceAuthorityOrderID": "source_authority_order_id"}
 	for _, p := range parts {
 		maps.Copy(out, p)
 	}

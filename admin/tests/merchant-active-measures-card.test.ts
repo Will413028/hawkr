@@ -8,13 +8,13 @@ import {
 	MeasureActionUnavailabilitySchema,
 	MeasureActionUnavailableReason,
 	MeasureActorSchema,
+	MeasureKind,
 	MeasureSchema,
 	ViolationSchema,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 
 import {
 	MeasureBasis,
-	MeasureKind,
 	MeasurePeriodSchema,
 	MeasureState,
 	RiskGround,

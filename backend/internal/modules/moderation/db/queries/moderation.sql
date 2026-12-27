@@ -123,6 +123,12 @@ FROM moderation.reports r
 JOIN moderation.cases c ON c.id = r.case_id
 WHERE r.id = sqlc.arg(id);
 
+-- name: LockContentCase :one
+SELECT version, closed_at
+FROM moderation.cases
+WHERE id = $1
+FOR UPDATE;
+
 -- name: CloseCase :execrows
 UPDATE moderation.cases
 SET decision = sqlc.arg(decision), decision_category = sqlc.narg(decision_category), decision_action = sqlc.narg(decision_action),

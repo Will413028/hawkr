@@ -24,9 +24,13 @@ type Violation struct {
 }
 
 func (v Violation) String() string {
-	return fmt.Sprintf("鎖順序倒退：先鎖 %s（%s，%s，%s），再等 %s（%s，%s，%s）；全域順序見 platform/lockorder.Modules（backend/AGENTS.md 規則 4）",
+	order := "全域順序見 platform/lockorder.Modules（backend/AGENTS.md 規則 4）"
+	if v.Held.Lock.Schema == v.Then.Lock.Schema {
+		order = "模組內的表順序見 platform/lockorder.Tables"
+	}
+	return fmt.Sprintf("鎖順序倒退：先鎖 %s（%s，%s，%s），再等 %s（%s，%s，%s）；%s",
 		qualified(v.Held.Lock), v.Held.Lock.Kind, v.Held.Statement, v.Held.Site,
-		qualified(v.Then.Lock), v.Then.Lock.Kind, v.Then.Statement, v.Then.Site)
+		qualified(v.Then.Lock), v.Then.Lock.Kind, v.Then.Statement, v.Then.Site, order)
 }
 
 func qualified(l Lock) string { return l.Schema + "." + l.Table }
@@ -42,11 +46,18 @@ type Checker struct {
 	summary    *summaryWriter
 }
 
+type tableState struct {
+	top      Acquisition
+	topIndex int
+	locked   map[string]bool
+}
+
 type txState struct {
 	top     Acquisition
 	topRank int
 	held    bool
 	locked  map[int]bool
+	tables  map[string]*tableState
 	byTest  bool
 	begin   string
 	locks   []TxTouch
@@ -110,7 +121,7 @@ func (c *Checker) observe(key any, sql string) {
 		begin := callSite()
 		byTest := strings.Contains(begin, "_test.go:")
 		c.mu.Lock()
-		c.txs[key] = &txState{locked: map[int]bool{}, byTest: byTest, begin: begin}
+		c.txs[key] = &txState{locked: map[int]bool{}, tables: map[string]*tableState{}, byTest: byTest, begin: begin}
 		c.mu.Unlock()
 		return
 	case "end":
@@ -130,7 +141,14 @@ func (c *Checker) observe(key any, sql string) {
 		c.mu.Unlock()
 		return
 	}
-	c.collect(st, sql, locks)
+	inserts, err := plainInserts(sql)
+	if err != nil {
+		c.mu.Lock()
+		c.errs = append(c.errs, err)
+		c.mu.Unlock()
+		return
+	}
+	c.collect(st, sql, locks, inserts)
 	var site string
 	for _, l := range locks {
 		rank, ok := Rank(l.Schema)
@@ -145,6 +163,7 @@ func (c *Checker) observe(key any, sql string) {
 		if st.held && rank < st.topRank && l.Waits && !st.locked[rank] {
 			c.record(Violation{Held: st.top, Then: acq})
 		}
+		c.observeTable(st, acq, l.Waits)
 		if l.Waits {
 			st.locked[rank] = true
 		}
@@ -153,19 +172,53 @@ func (c *Checker) observe(key any, sql string) {
 		}
 		c.mu.Unlock()
 	}
+	for _, l := range inserts {
+		if _, ok := tablePositions[l.Schema][l.Table]; !ok {
+			continue
+		}
+		if site == "" {
+			site = callSite()
+		}
+		c.mu.Lock()
+		c.raiseTable(st, Acquisition{Lock: l, Statement: statementName(sql), Site: site})
+		c.mu.Unlock()
+	}
 }
 
-func (c *Checker) collect(st *txState, sql string, locks []Lock) {
+func (c *Checker) observeTable(st *txState, acq Acquisition, waits bool) {
+	index, ok := tablePositions[acq.Lock.Schema][acq.Lock.Table]
+	if !ok {
+		return
+	}
+	held := st.tables[acq.Lock.Schema]
+	if held != nil && waits && index < held.topIndex && !held.locked[acq.Lock.Table] {
+		c.record(Violation{Held: held.top, Then: acq})
+	}
+	c.raiseTable(st, acq)
+	if waits {
+		st.tables[acq.Lock.Schema].locked[acq.Lock.Table] = true
+	}
+}
+
+func (c *Checker) raiseTable(st *txState, acq Acquisition) {
+	index := tablePositions[acq.Lock.Schema][acq.Lock.Table]
+	held := st.tables[acq.Lock.Schema]
+	if held == nil {
+		held = &tableState{top: acq, topIndex: index, locked: map[string]bool{}}
+		st.tables[acq.Lock.Schema] = held
+		return
+	}
+	if index > held.topIndex {
+		held.top, held.topIndex = acq, index
+	}
+}
+
+func (c *Checker) collect(st *txState, sql string, locks, inserts []Lock) {
 	if c.summary == nil {
 		return
 	}
-	inserts, err := plainInserts(sql)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if err != nil {
-		c.errs = append(c.errs, err)
-		return
-	}
 	for _, l := range locks {
 		st.locks = addTouch(st.locks, l, sql)
 	}

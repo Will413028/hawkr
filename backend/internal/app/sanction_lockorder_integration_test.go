@@ -136,8 +136,8 @@ func TestSuspensionCitingAReportRespectsLockOrderWithDelegation(t *testing.T) {
 		t.Fatal(err)
 	}
 	endsAt := time.Now().Add(72 * time.Hour)
-	if _, err := w.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{
-		AdminID: 1, StoreID: w.storeID, Kind: moderation.MeasureSuspension, StatementToSeller: "停權", Note: "測試", EndsAt: &endsAt,
+	if _, err := w.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
+		AdminID: 1, StoreID: w.storeID, Kind: moderation.MeasureSuspension, Statement: "停權", Note: "測試", EndsAt: &endsAt,
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.MisleadingInfo, Severity: moderation.SeverityHigh, SourceReportIDs: []uuid.UUID{reported.Report.ID}}},
 	}); err != nil {
 		t.Fatal(err)
@@ -148,8 +148,8 @@ func TestSuspensionCitingAReportRespectsLockOrderWithDelegation(t *testing.T) {
 func TestClosingAStoreUnderNoticeTerminationRespectsLockOrderWithDelegation(t *testing.T) {
 	ctx := context.Background()
 	w := newDelegatedScheduleWorld(t)
-	terminated, err := w.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{
-		AdminID: 1, StoreID: w.storeID, Kind: moderation.MeasureTermination, StatementToSeller: "預告終止", Note: "測試",
+	terminated, err := w.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
+		AdminID: 1, StoreID: w.storeID, Kind: moderation.MeasureTermination, Statement: "預告終止", Note: "測試",
 		Termination: &moderation.TerminationBasis{Ground: seller.GroundNotice},
 	})
 	if err != nil {

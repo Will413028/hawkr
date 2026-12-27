@@ -15,36 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 )
 
-func TestListMySanctionsCarriesKindCategoryAndReasonAndPages(t *testing.T) {
-	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-	id := uuid.UUID{1}
-	w := &fakeWrites{sanction: social.SanctionPage{
-		Sanctions: []social.Sanction{{ID: id, BuyerID: 7, Kind: social.SanctionWarning, Category: "HARASSMENT", Text: "請友善發言", CreatedAt: at}},
-		Next:      &social.SanctionCursor{CreatedAt: at, ID: id},
-	}}
-	e := newAppEnv(t, w, &fakeStores{})
-	resp, err := e.client.ListMySanctions(context.Background(), signedIn(&pb.ListMySanctionsRequest{PageSize: 5}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := resp.Msg.GetSanctions()
-	if len(got) != 1 || got[0].GetKind() != pb.SanctionKind_SANCTION_KIND_WARNING || got[0].GetCategory() != commonpb.PolicyCategory_POLICY_CATEGORY_HARASSMENT || got[0].GetReason() != "請友善發言" || !got[0].GetCreateTime().AsTime().Equal(at) {
-		t.Fatalf("處分：%v", got)
-	}
-	if w.gotBuyer != 7 || w.gotSize != 5 {
-		t.Fatalf("要以呼叫者的買家身分讀、帶頁大小：%d %d", w.gotBuyer, w.gotSize)
-	}
-	if resp.Msg.GetNextPageToken() == "" {
-		t.Fatal("有下一頁要帶 token")
-	}
-	if _, err := e.client.ListMySanctions(context.Background(), signedIn(&pb.ListMySanctionsRequest{PageToken: resp.Msg.GetNextPageToken()})); err != nil || w.gotSAft == nil || w.gotSAft.ID != id {
-		t.Fatalf("游標：%v %+v", err, w.gotSAft)
-	}
-	if _, err := e.client.ListMySanctions(context.Background(), signedIn(&pb.ListMySanctionsRequest{PageToken: "garbage"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("壞 token：%v", err)
-	}
-}
-
 func TestListMyHiddenContentCarriesTheBodyAndReason(t *testing.T) {
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	postID := uuid.UUID{2}
@@ -78,11 +48,8 @@ func TestListMyHiddenContentCarriesTheBodyAndReason(t *testing.T) {
 	}
 }
 
-func TestSanctionReadsRequireTheBuyerIdentity(t *testing.T) {
+func TestHiddenContentReadRequiresTheBuyerIdentity(t *testing.T) {
 	e := newAppEnv(t, &fakeWrites{}, &fakeStores{})
-	if _, err := e.client.ListMySanctions(context.Background(), connect.NewRequest(&pb.ListMySanctionsRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("未登入：%v", err)
-	}
 	if _, err := e.client.ListMyHiddenContent(context.Background(), connect.NewRequest(&pb.ListMyHiddenContentRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("未登入：%v", err)
 	}
@@ -91,9 +58,6 @@ func TestSanctionReadsRequireTheBuyerIdentity(t *testing.T) {
 func TestAuthoredListsDoNotLookUpTheStore(t *testing.T) {
 	s := &fakeStores{own: &seller.Store{StoreID: 5}}
 	e := newAppEnv(t, &fakeWrites{}, s)
-	if _, err := e.client.ListMySanctions(context.Background(), signedIn(&pb.ListMySanctionsRequest{})); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := e.client.ListMyHiddenContent(context.Background(), signedIn(&pb.ListMyHiddenContentRequest{})); err != nil {
 		t.Fatal(err)
 	}
@@ -102,10 +66,7 @@ func TestAuthoredListsDoNotLookUpTheStore(t *testing.T) {
 	}
 }
 
-func TestSanctionAndHiddenContentEnumsMatchTheContract(t *testing.T) {
-	if got := rpc.EnumMismatches[pb.SanctionKind](social.SanctionKindValues()); len(got) != 0 {
-		t.Fatalf("SanctionKind：%v", got)
-	}
+func TestHiddenContentKindMatchesTheContract(t *testing.T) {
 	if got := rpc.EnumMismatches[pb.HiddenContentKind]([]social.TargetKind{social.TargetComment, social.TargetForumEntry}); len(got) != 0 {
 		t.Fatalf("HiddenContentKind：%v", got)
 	}

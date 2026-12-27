@@ -304,7 +304,7 @@ func TestAppealOfARevokedTerminationOnAPurgedStoreReportsRevokedFirst(t *testing
 			t.Errorf("店家要被清理（n=%d err=%v）", n, err)
 		}
 		cur := f.measureOf(t, m.ID)
-		_, revokeErr = f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m.ID, AdminID: 9, ExpectedVersion: cur.Version, Reason: RevokeAdminCorrection})
+		_, revokeErr = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: cur.Version, Reason: RevokeAdminCorrection})
 	}, nil)
 	t.Cleanup(func() { f.module.SetRequestHooks(nil, nil) })
 

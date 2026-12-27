@@ -5,6 +5,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
 	type Measure,
+	MeasureKind,
 	MeasureSchema,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 
@@ -16,7 +17,6 @@ import { PostalAddressSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/postal
 import { DeleteAccountResponse_DeletionState } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
 import {
 	MeasureBasis,
-	MeasureKind,
 	MeasureState,
 	RiskGround,
 	StoreStatus,

@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/ledger"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
@@ -54,8 +55,8 @@ func (s *Service) Update(ctx context.Context, in sanction.UpdateMeasureInput) (s
 		return sanction.Measure{}, errExpectedVersion()
 	}
 	var statement *string
-	if in.StatementToSeller != nil {
-		value, err := sanction.Required(*in.StatementToSeller, 2000, "StatementToSeller", func(n int) uitext.Message {
+	if in.Statement != nil {
+		value, err := sanction.Required(*in.Statement, 2000, "Statement", func(n int) uitext.Message {
 			return text.MeasureStatementLength(text.MeasureStatementLengthArgs{Max: n})
 		})
 		if err != nil {
@@ -81,7 +82,7 @@ func (s *Service) Update(ctx context.Context, in sanction.UpdateMeasureInput) (s
 		if current.Status != sanction.MeasureStatusEnforced {
 			return errMeasureRevoked()
 		}
-		nextStatement, nextEnds := current.StatementToSeller, current.EndsAt
+		nextStatement, nextEnds := current.Statement, current.EndsAt
 		if statement != nil {
 			nextStatement = *statement
 		}
@@ -92,13 +93,13 @@ func (s *Service) Update(ctx context.Context, in sanction.UpdateMeasureInput) (s
 		}
 		change := compareEnds(current.EndsAt, nextEnds)
 		switch {
-		case nextStatement != current.StatementToSeller && !current.CanUpdateStatement():
+		case nextStatement != current.Statement && !current.CanUpdateStatement():
 			return errActionUnavailable(current, sanction.MeasureActionUpdateStatement)
 		case change == endsExtended && !current.CanExtend():
 			return errActionUnavailable(current, sanction.MeasureActionExtend)
 		case change == endsShortened && !current.CanShorten():
 			return errActionUnavailable(current, sanction.MeasureActionShorten)
-		case nextStatement == current.StatementToSeller && change == endsUnchanged:
+		case nextStatement == current.Statement && change == endsUnchanged:
 			result, err = s.readRow(ctx, q, row, detailAdmin, now)
 			return err
 		}
@@ -122,13 +123,13 @@ func (s *Service) Update(ctx context.Context, in sanction.UpdateMeasureInput) (s
 			}
 		}
 		if err := events.Publish(ctx, s.d.Events, sanction.MeasureRevised{
-			EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, StoreID: row.StoreID, AccountID: locked.AccountID,
+			EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, StoreID: *row.StoreID, AccountID: locked.AccountID,
 			Revision: revision, EndsAt: nextEnds,
 		}); err != nil {
 			return err
 		}
-		updated, err := q.AdvanceMeasureRevision(ctx, store.AdvanceMeasureRevisionParams{
-			ID: row.ID, ExpectedVersion: in.ExpectedVersion, StatementToSeller: nextStatement, EndsAt: nextEnds, AdminID: &in.AdminID, Now: now,
+		updated, err := ledger.Revise(ctx, q, store.AdvanceMeasureRevisionParams{
+			ID: row.ID, ExpectedVersion: in.ExpectedVersion, Statement: nextStatement, EndsAt: nextEnds, AdminID: &in.AdminID, Now: now,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errMeasureVersion()
@@ -136,8 +137,10 @@ func (s *Service) Update(ctx context.Context, in sanction.UpdateMeasureInput) (s
 		if err != nil {
 			return err
 		}
-		result, err = s.readRow(ctx, q, store.ModerationMeasure(updated), detailAdmin, now)
-		return err
+		if result, err = s.readRow(ctx, q, updated, detailAdmin, now); err != nil {
+			return err
+		}
+		return s.audit(ctx, in.AdminID, in.Action, row.ID, map[string]any{"revision": revision})
 	})
 	return result, err
 }
@@ -199,17 +202,19 @@ func (s *Service) End(ctx context.Context, in sanction.EndMeasureInput) (sanctio
 		if !current.CanEnd() {
 			return errActionUnavailable(current, sanction.MeasureActionEnd)
 		}
-		updated, err := s.endNow(ctx, q, locked, row, current.StatementToSeller, in.AdminID, uuid.UUID{}, now, nil)
+		updated, err := s.endNow(ctx, q, locked, row, current.Statement, in.AdminID, uuid.UUID{}, now, ownRows{})
 		if err != nil {
 			return err
 		}
-		result, err = s.readRow(ctx, q, updated, detailAdmin, now)
-		return err
+		if result, err = s.readRow(ctx, q, updated, detailAdmin, now); err != nil {
+			return err
+		}
+		return s.audit(ctx, in.AdminID, in.Action, row.ID, map[string]any{"version": in.ExpectedVersion})
 	})
 	return result, err
 }
 
-func (s *Service) endNow(ctx context.Context, q *store.Queries, locked seller.StoreStanding, row store.ModerationMeasure, statement string, adminID int64, requestID uuid.UUID, now time.Time, ownRows func(context.Context) error) (store.ModerationMeasure, error) {
+func (s *Service) endNow(ctx context.Context, q *store.Queries, locked seller.StoreStanding, row store.ModerationMeasure, statement string, adminID int64, requestID uuid.UUID, now time.Time, rows ownRows) (store.ModerationMeasure, error) {
 	if _, err := s.d.ContentMatch.EndMeasure(ctx, row.ID, now); err != nil {
 		return store.ModerationMeasure{}, err
 	}
@@ -222,17 +227,12 @@ func (s *Service) endNow(ctx context.Context, q *store.Queries, locked seller.St
 		return store.ModerationMeasure{}, err
 	}
 	if err := events.Publish(ctx, s.d.Events, sanction.MeasureEnded{
-		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, StoreID: row.StoreID, AccountID: locked.AccountID, RequestID: requestID,
+		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, StoreID: *row.StoreID, AccountID: locked.AccountID, RequestID: requestID,
 	}); err != nil {
 		return store.ModerationMeasure{}, err
 	}
-	if ownRows != nil {
-		if err := ownRows(ctx); err != nil {
-			return store.ModerationMeasure{}, err
-		}
-	}
-	updated, err := q.AdvanceMeasureRevision(ctx, store.AdvanceMeasureRevisionParams{
-		ID: row.ID, ExpectedVersion: row.Version, StatementToSeller: statement, EndsAt: &now, AdminID: &adminID, Now: now,
+	updated, err := ledger.Revise(ctx, q, store.AdvanceMeasureRevisionParams{
+		ID: row.ID, ExpectedVersion: row.Version, Statement: statement, EndsAt: &now, AdminID: &adminID, Now: now,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return store.ModerationMeasure{}, errMeasureVersion()
@@ -240,7 +240,10 @@ func (s *Service) endNow(ctx context.Context, q *store.Queries, locked seller.St
 	if err != nil {
 		return store.ModerationMeasure{}, err
 	}
-	return store.ModerationMeasure(updated), nil
+	if err := runOwnRows(ctx, rows.request); err != nil {
+		return store.ModerationMeasure{}, err
+	}
+	return updated, nil
 }
 
 func (s *Service) ScheduleReview(ctx context.Context, in sanction.ScheduleReviewInput) (sanction.Measure, error) {
@@ -288,8 +291,10 @@ func (s *Service) ScheduleReview(ctx context.Context, in sanction.ScheduleReview
 		}); err != nil {
 			return err
 		}
-		result, err = s.readRow(ctx, q, updated, detailAdmin, now)
-		return err
+		if result, err = s.readRow(ctx, q, updated, detailAdmin, now); err != nil {
+			return err
+		}
+		return s.audit(ctx, in.AdminID, in.Action, in.MeasureID, map[string]any{"review_by": reviewBy})
 	})
 	return result, err
 }

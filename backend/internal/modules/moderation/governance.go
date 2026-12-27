@@ -277,6 +277,8 @@ func SnapshotStateValues() []SnapshotState { return sanction.SnapshotStateValues
 
 func MeasureKindValues() []MeasureKind { return sanction.MeasureKindValues() }
 
+func StoredMeasureKindValues() []MeasureKind { return sanction.StoredMeasureKindValues() }
+
 func BasisValues() []MeasureBasis { return sanction.BasisValues() }
 
 func MeasureStateValues() []MeasureState { return sanction.MeasureStateValues() }
@@ -523,7 +525,7 @@ func (m *Module) CreateMeasure(ctx context.Context, in CreateMeasureInput) (Crea
 }
 
 func (m *Module) CreateMeasureInTx(ctx context.Context, in CreateMeasureInput) (CreateMeasureResult, error) {
-	return m.measure.CreateInTx(ctx, in)
+	return m.measure.CreateInTx(ctx, in, nil)
 }
 
 func (m *Module) ActiveTakedownOfContent(ctx context.Context, ref contentkind.ContentRef) (*uuid.UUID, error) {

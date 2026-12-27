@@ -26,7 +26,7 @@ func ToNote(n moderation.GovernanceNote) *modpb.GovernanceNote {
 
 func toRevision(r moderation.MeasureRevision) *modpb.MeasureRevision {
 	out := &modpb.MeasureRevision{
-		Revision: r.Revision, Statement: r.StatementToSeller, Author: ToMeasureActor(r.Author), CreateTime: timestamppb.New(r.CreatedAt),
+		Revision: r.Revision, Statement: r.Statement, Author: ToMeasureActor(r.Author), CreateTime: timestamppb.New(r.CreatedAt),
 	}
 	if r.EndsAt != nil {
 		out.EndTime = timestamppb.New(*r.EndsAt)
@@ -83,8 +83,8 @@ func toActionUnavailabilities(m moderation.Measure, action moderation.MeasureAct
 func ToAdminMeasure(m moderation.Measure) *modpb.Measure {
 	out := &modpb.Measure{
 		Id: m.ID.String(), StoreId: rpc.FormatID(m.StoreID), AccountId: rpc.FormatID(m.AccountID),
-		Kind: rpc.EnumToProto[pb.MeasureKind](m.Kind), Basis: rpc.EnumToProto[pb.MeasureBasis](m.Basis),
-		Statement: m.StatementToSeller, State: rpc.EnumToProto[pb.MeasureState](m.State),
+		Kind: rpc.EnumToProto[modpb.MeasureKind](m.Kind), Basis: rpc.EnumToProto[pb.MeasureBasis](m.Basis),
+		Statement: m.Statement, State: rpc.EnumToProto[pb.MeasureState](m.State),
 		Creator:    ToMeasureActor(m.Creator),
 		CreateTime: timestamppb.New(m.CreatedAt), UpdateTime: timestamppb.New(m.UpdatedAt),
 		Etag: rpc.Etag(m.Version), CurrentRevision: m.CurrentRevision,

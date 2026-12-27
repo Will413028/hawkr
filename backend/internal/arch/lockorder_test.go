@@ -1,6 +1,8 @@
 package arch
 
 import (
+	"os"
+	"regexp"
 	"slices"
 	"testing"
 
@@ -55,4 +57,24 @@ func lockOrderProblems(deps map[string][]string, order []string) []string {
 		}
 	}
 	return out
+}
+
+func TestDeclaredTableOrderCoversExactlyTheTablesOfEachSchema(t *testing.T) {
+	t.Parallel()
+	for schema, groups := range lockorder.Tables {
+		raw, err := os.ReadFile("../modules/" + schema + "/db/schema.sql")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var existing []string
+		for _, m := range regexp.MustCompile(`(?m)^CREATE TABLE `+schema+`\.(\w+)`).FindAllStringSubmatch(string(raw), -1) {
+			existing = append(existing, m[1])
+		}
+		declared := slices.Concat(groups...)
+		slices.Sort(existing)
+		slices.Sort(declared)
+		if !slices.Equal(existing, declared) {
+			t.Errorf("lockorder.Tables[%q] = %q，schema.sql 的表 = %q", schema, declared, existing)
+		}
+	}
 }

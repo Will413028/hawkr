@@ -28,8 +28,8 @@ const oneDay = 24 * time.Hour
 func (f *fixture) riskMeasure(t *testing.T, storeID int64, ends *time.Time) Measure {
 	t.Helper()
 	review := f.now.Add(7 * oneDay)
-	r, err := f.module.CreateMeasure(context.Background(), CreateMeasureInput{
-		AdminID: 7, StoreID: storeID, Kind: MeasureSuspension, StatementToSeller: "疑似詐欺，請依通知補正", Note: "內部紀錄", ReviewBy: &review,
+	r, err := f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: storeID, Kind: MeasureSuspension, Statement: "疑似詐欺，請依通知補正", Note: "內部紀錄", ReviewBy: &review,
 		EndsAt: ends, Risk: &RiskBasis{Ground: seller.RiskFraud},
 	})
 	must(t, err)
@@ -72,7 +72,7 @@ func (f *fixture) decideRemediation(id uuid.UUID, adminID int64, outcome Request
 	if outcome == RequestAccepted {
 		f.afterCreation(current)
 	}
-	return f.module.DecideRemediation(context.Background(), DecideRemediationInput{
+	return f.module.DecideRemediation(context.Background(), DecideRemediationInput{Action: "test",
 		MeasureID: id, AdminID: adminID, ExpectedVersion: current.Version, Outcome: outcome, Reason: reason,
 	})
 }
@@ -80,7 +80,7 @@ func (f *fixture) decideRemediation(id uuid.UUID, adminID int64, outcome Request
 func (f *fixture) decideAppeal(t *testing.T, id uuid.UUID, outcome RequestState, reason string) Measure {
 	t.Helper()
 	current := f.measureOf(t, id)
-	m, err := f.module.DecideAppeal(context.Background(), DecideAppealInput{
+	m, err := f.module.DecideAppeal(context.Background(), DecideAppealInput{Action: "test",
 		MeasureID: id, AdminID: 9, ExpectedVersion: current.Version, Outcome: outcome, Reason: reason,
 	})
 	must(t, err)
@@ -305,7 +305,7 @@ func TestAcceptingARemediationEndsTheMeasureWithoutRevokingIt(t *testing.T) {
 	if pending.CanEnd() {
 		t.Fatal("補正待處理時 can_end 為假")
 	}
-	if _, err := f.module.EndMeasure(ctx, EndMeasureInput{MeasureID: m.ID, AdminID: 9, ExpectedVersion: pending.Version}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: pending.Version}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("補正待處理時 End 要 failed_precondition：%v", err)
 	}
 	sellerBefore := f.sellerView(t, accountID, m.ID)
@@ -313,7 +313,7 @@ func TestAcceptingARemediationEndsTheMeasureWithoutRevokingIt(t *testing.T) {
 	accepted, err := f.decideRemediation(m.ID, 11, RequestAccepted, "已確認改善")
 	must(t, err)
 	if accepted.Status != MeasureStatusEnforced || accepted.RevokedReason != nil || accepted.State != StateEnded || accepted.EndsAt == nil || !accepted.EndsAt.Equal(f.now) ||
-		accepted.StatementToSeller != pending.StatementToSeller || accepted.Version != pending.Version+1 || accepted.CurrentRevision != pending.CurrentRevision+1 ||
+		accepted.Statement != pending.Statement || accepted.Version != pending.Version+1 || accepted.CurrentRevision != pending.CurrentRevision+1 ||
 		accepted.PendingRemediation() != nil || len(accepted.Findings) != 0 {
 		t.Fatalf("accepted=%+v", accepted)
 	}
@@ -322,7 +322,7 @@ func TestAcceptingARemediationEndsTheMeasureWithoutRevokingIt(t *testing.T) {
 		t.Fatalf("request=%+v", r)
 	}
 	last := accepted.Revisions[len(accepted.Revisions)-1]
-	if last.Author.AdminID == nil || *last.Author.AdminID != 11 || last.StatementToSeller != pending.StatementToSeller || last.EndsAt == nil || !last.EndsAt.Equal(f.now) || last.Revision != accepted.CurrentRevision {
+	if last.Author.AdminID == nil || *last.Author.AdminID != 11 || last.Statement != pending.Statement || last.EndsAt == nil || !last.EndsAt.Equal(f.now) || last.Revision != accepted.CurrentRevision {
 		t.Fatalf("revision=%+v", last)
 	}
 	sellerAfter := f.sellerView(t, accountID, m.ID)
@@ -383,28 +383,28 @@ func TestDecideRemediationRules(t *testing.T) {
 	ctx := context.Background()
 	accountID, _, m := f.remediable(t)
 	admin := f.measureOf(t, m.ID)
-	_, err := f.module.DecideRemediation(ctx, DecideRemediationInput{MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestRejected, Reason: "x"})
+	_, err := f.module.DecideRemediation(ctx, DecideRemediationInput{Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestRejected, Reason: "x"})
 	wantFailure(t, "沒有待處理的補正", err, apperr.KindFailedPrecondition)
 	f.remediate(t, accountID, m.ID, "已改善")
 	admin = f.measureOf(t, m.ID)
 	for name, in := range map[string]DecideRemediationInput{
-		"沒有 etag":    {MeasureID: m.ID, AdminID: 9, Outcome: RequestRejected, Reason: "x"},
-		"沒有理由":       {MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestAccepted},
-		"裁定是待處理":     {MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestPending, Reason: "x"},
-		"裁定是 CLOSED": {MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestClosed, Reason: "x"},
-		"沒有裁定":       {MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, Reason: "x"},
-		"沒有管理員":      {MeasureID: m.ID, ExpectedVersion: admin.Version, Outcome: RequestRejected, Reason: "x"},
+		"沒有 etag":    {Action: "test", MeasureID: m.ID, AdminID: 9, Outcome: RequestRejected, Reason: "x"},
+		"沒有理由":       {Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestAccepted},
+		"裁定是待處理":     {Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestPending, Reason: "x"},
+		"裁定是 CLOSED": {Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestClosed, Reason: "x"},
+		"沒有裁定":       {Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, Reason: "x"},
+		"沒有管理員":      {Action: "test", MeasureID: m.ID, ExpectedVersion: admin.Version, Outcome: RequestRejected, Reason: "x"},
 	} {
 		_, err := f.module.DecideRemediation(ctx, in)
 		wantFailure(t, name, err, apperr.KindInvalidInput)
 	}
-	_, err = f.module.DecideRemediation(ctx, DecideRemediationInput{MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version + 1, Outcome: RequestRejected, Reason: "x"})
+	_, err = f.module.DecideRemediation(ctx, DecideRemediationInput{Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version + 1, Outcome: RequestRejected, Reason: "x"})
 	wantFailure(t, "舊 etag", err, apperr.KindVersionConflict)
 	_, err = f.decideRemediation(m.ID, 9, RequestRejected, "佐證不足")
 	must(t, err)
-	_, err = f.module.DecideRemediation(ctx, DecideRemediationInput{MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestRejected, Reason: "佐證不足"})
+	_, err = f.module.DecideRemediation(ctx, DecideRemediationInput{Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestRejected, Reason: "佐證不足"})
 	wantFailure(t, "重送", err, apperr.KindVersionConflict)
-	_, err = f.module.DecideRemediation(ctx, DecideRemediationInput{MeasureID: uuid.NewV7(), AdminID: 9, ExpectedVersion: 1, Outcome: RequestRejected, Reason: "x"})
+	_, err = f.module.DecideRemediation(ctx, DecideRemediationInput{Action: "test", MeasureID: uuid.NewV7(), AdminID: 9, ExpectedVersion: 1, Outcome: RequestRejected, Reason: "x"})
 	wantFailure(t, "不存在", err, apperr.KindNotFound)
 }
 
@@ -419,7 +419,7 @@ func TestRevokingAMeasureClosesAPendingRemediationAsRevoked(t *testing.T) {
 	if !admin.CanRevoke() {
 		t.Fatal("待處理的補正不擋撤銷")
 	}
-	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m.ID, ExpectedVersion: admin.Version, AdminID: 12, Reason: RevokeAdminCorrection})
+	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, ExpectedVersion: admin.Version, AdminID: 12, Reason: RevokeAdminCorrection})
 	must(t, err)
 	r := remediationsOf(revoked)[0]
 	if r.State != RequestClosed || r.CloseCause == nil || *r.CloseCause != CloseCauseRevoked || r.Decider == nil || r.Decider.AdminID == nil || *r.Decider.AdminID != 12 || r.DecisionReason != nil {
@@ -440,13 +440,13 @@ func TestPendingRemediationFreezesAggravationButNotShortening(t *testing.T) {
 	m := f.riskMeasure(t, s.StoreID, ptr(f.now.Add(30*oneDay)))
 	f.remediate(t, accountID, m.ID, "已改善")
 	admin := f.measureOf(t, m.ID)
-	_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, ChangeEndsAt: true, EndsAt: ptr(f.now.Add(40 * oneDay))})
+	_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, ChangeEndsAt: true, EndsAt: ptr(f.now.Add(40 * oneDay))})
 	wantFailure(t, "延長", err, apperr.KindFailedPrecondition)
-	_, err = f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, StatementToSeller: ptr("加重的理由")})
+	_, err = f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, Statement: ptr("加重的理由")})
 	wantFailure(t, "改理由", err, apperr.KindFailedPrecondition)
 
 	short := f.now.Add(2 * time.Hour)
-	shortened, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, ChangeEndsAt: true, EndsAt: &short})
+	shortened, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, ChangeEndsAt: true, EndsAt: &short})
 	must(t, err)
 	if shortened.PendingRemediation() == nil || len(closed.all()) != 0 {
 		t.Fatalf("縮短當下補正仍待處理：%+v", shortened.Requests)
@@ -531,7 +531,7 @@ func TestAnEndedMeasureWithAStaleRemediationStillAllowsAnAppeal(t *testing.T) {
 		!slices.Equal(seller.RemediationUnavailableReasons(), []RemediationUnavailableReason{ReasonNotActive}) {
 		t.Fatalf("儲存值仍是 PENDING，但對外已是 CLOSED、賣家可申訴：seller=%+v", seller)
 	}
-	_, err := f.module.DecideRemediation(ctx, DecideRemediationInput{MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestAccepted, Reason: "x"})
+	_, err := f.module.DecideRemediation(ctx, DecideRemediationInput{Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestAccepted, Reason: "x"})
 	wantFailure(t, "已結束的措施不能裁定補正", err, apperr.KindFailedPrecondition)
 	_, err = f.module.RequestRemediation(ctx, f.remediationInput(t, accountID, m.ID, "再來一次"))
 	wantFailure(t, "已結束的措施不能補正", err, apperr.KindFailedPrecondition)
@@ -894,7 +894,7 @@ func TestCloseEndedSweepClosesAStaleRemediationAfterAnInterveningRecompute(t *te
 
 	other := f.riskMeasure(t, s.StoreID, nil)
 	otherView := f.measureOf(t, other.ID)
-	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: other.ID, ExpectedVersion: otherView.Version, AdminID: 12, Reason: RevokeAdminCorrection})
+	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: other.ID, ExpectedVersion: otherView.Version, AdminID: 12, Reason: RevokeAdminCorrection})
 	must(t, err)
 	if f.measureOf(t, m.ID).MootRemediation() == nil || len(closed.all()) != 0 {
 		t.Fatal("前提：其他寫入的重算與對帳都不結案，儲存值仍是 PENDING")

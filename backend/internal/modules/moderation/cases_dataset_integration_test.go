@@ -322,8 +322,8 @@ func TestDerivedMeasuresHaveOneDefinitionInAllFourQueries(t *testing.T) {
 
 func (f *fixture) warningCitingExisting(t *testing.T, storeID int64, from Measure) Measure {
 	t.Helper()
-	r, err := f.module.CreateMeasure(context.Background(), CreateMeasureInput{
-		AdminID: 7, StoreID: storeID, Kind: MeasureWarning, StatementToSeller: "y", Note: "x",
+	r, err := f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: storeID, Kind: MeasureWarning, Statement: "y", Note: "x",
 		Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{from.Findings[0].ID}},
 	})
 	must(t, err)
@@ -341,14 +341,14 @@ func TestCreateMeasureCanLinkAnyKindToAnOpenCaseOfTheSameStore(t *testing.T) {
 	review := f.now.Add(7 * 24 * time.Hour)
 	ends := f.now.Add(72 * time.Hour)
 	inputs := map[string]CreateMeasureInput{
-		"警告（違規）": {Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow}}},
-		"停權（違規）": {Kind: MeasureSuspension, EndsAt: &ends, Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow}}},
-		"停權（風險）": {Kind: MeasureSuspension, ReviewBy: &review, Risk: &RiskBasis{Ground: seller.RiskFoodSafety}},
-		"終止（事由）": {Kind: MeasureTermination, Termination: &TerminationBasis{Ground: seller.GroundFoodSafetyIncident}},
+		"警告（違規）": {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow}}},
+		"停權（違規）": {Action: "test", Kind: MeasureSuspension, EndsAt: &ends, Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow}}},
+		"停權（風險）": {Action: "test", Kind: MeasureSuspension, ReviewBy: &review, Risk: &RiskBasis{Ground: seller.RiskFoodSafety}},
+		"終止（事由）": {Action: "test", Kind: MeasureTermination, Termination: &TerminationBasis{Ground: seller.GroundFoodSafetyIncident}},
 	}
 	var linked []uuid.UUID
 	for name, in := range inputs {
-		in.AdminID, in.StoreID, in.StatementToSeller, in.Note, in.SourceCaseID = 7, s.StoreID, "理由", "註記", &c.ID
+		in.Action, in.AdminID, in.StoreID, in.Statement, in.Note, in.SourceCaseID = "test", 7, s.StoreID, "理由", "註記", &c.ID
 		if name == "終止（事由）" {
 			continue
 		}
@@ -367,7 +367,7 @@ func TestCreateMeasureCanLinkAnyKindToAnOpenCaseOfTheSameStore(t *testing.T) {
 		t.Fatalf("導出的措施 %d 筆，預期 %d", len(page.Items), len(linked))
 	}
 	base := inputs["警告（違規）"]
-	base.AdminID, base.StoreID, base.StatementToSeller, base.Note = 7, s.StoreID, "理由", "註記"
+	base.AdminID, base.StoreID, base.Statement, base.Note = 7, s.StoreID, "理由", "註記"
 	wrong := base
 	wrong.SourceCaseID = &otherCase.ID
 	_, err = f.module.CreateMeasure(ctx, wrong)
@@ -415,7 +415,7 @@ func TestCreateMeasureCanLinkAnyKindToAnOpenCaseOfTheSameStore(t *testing.T) {
 		t.Fatalf("同一個 request_id 拿掉案件要回「內容不同」：%v", err)
 	}
 	ter := inputs["終止（事由）"]
-	ter.AdminID, ter.StoreID, ter.StatementToSeller, ter.Note, ter.SourceCaseID = 7, s.StoreID, "理由", "註記", &third.ID
+	ter.AdminID, ter.StoreID, ter.Statement, ter.Note, ter.SourceCaseID = 7, s.StoreID, "理由", "註記", &third.ID
 	if _, err := f.module.CreateMeasure(ctx, ter); err != nil {
 		t.Fatalf("終止合作連到案件：%v", err)
 	}
@@ -715,8 +715,8 @@ func TestCaseAvailabilityIsExactlyWhatTheCommandsAccept(t *testing.T) {
 			return err
 		})
 		probe("連結終止合作", func(c AdminCase) bool { return len(c.Availability.LinkMeasure) == 0 }, func(b built) error {
-			_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{
-				AdminID: 7, StoreID: b.storeID, Kind: MeasureTermination, StatementToSeller: "理由", Note: "註記", SourceCaseID: &b.caseID,
+			_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
+				AdminID: 7, StoreID: b.storeID, Kind: MeasureTermination, Statement: "理由", Note: "註記", SourceCaseID: &b.caseID,
 				Termination: &TerminationBasis{Ground: seller.GroundFoodSafetyIncident},
 			})
 			return err

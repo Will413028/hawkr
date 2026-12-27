@@ -16,8 +16,8 @@ import (
 )
 
 func (f *fixture) takedownTargetInput(storeID int64, kind contentkind.Kind, id uuid.UUID) CreateMeasureInput {
-	return CreateMeasureInput{
-		AdminID: 3, StoreID: storeID, Kind: MeasureContentTakedown, StatementToSeller: "下架", Note: "測試",
+	return CreateMeasureInput{Action: "test",
+		AdminID: 3, StoreID: storeID, Kind: MeasureContentTakedown, Statement: "下架", Note: "測試",
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Spam, Severity: Severity(SeverityValues()[0])}},
 		Takedown:  &ContentTakedown{Contents: []TakedownContent{{ContentRef: contentkind.ContentRef{Kind: kind, ID: id}}}},
 	}

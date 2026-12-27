@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -21,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/lockorder"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -29,14 +31,15 @@ import (
 
 type moderationDecideFixture struct {
 	offboardingWiring
-	db     *db.DB
-	social *social.Module
-	module *moderation.Module
+	db      *db.DB
+	social  *social.Module
+	module  *moderation.Module
+	checker *lockorder.Checker
 }
 
 func newModerationDecideFixture(t *testing.T) *moderationDecideFixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
+	d, checker := pg.NewDBWithChecker(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	bus := events.NewBus()
 	w := newOffboardingWiring(t, d, bus)
 	subscribeRepostQueue(bus, w.modules.RepostQueue)
@@ -47,7 +50,7 @@ func newModerationDecideFixture(t *testing.T) *moderationDecideFixture {
 	events.Subscribe(bus, socialModule.OnBuyerDeleted)
 	events.Subscribe(bus, socialModule.OnStoreRetired)
 	events.Subscribe(bus, module.Retention().OnBuyerErasable)
-	return &moderationDecideFixture{offboardingWiring: w, db: d, social: socialModule, module: module}
+	return &moderationDecideFixture{offboardingWiring: w, db: d, social: socialModule, module: module, checker: checker}
 }
 
 func (f *moderationDecideFixture) newBuyer(t *testing.T) (buyerID, accountID int64) {
@@ -159,4 +162,102 @@ func TestTakedownAndAccountDeletionRunConcurrentlyWithoutDeadlock(t *testing.T) 
 	if closed != (measures == 1) || (decideErr == nil) != closed {
 		t.Fatalf("結案 %v 與措施 %d 個要同進退（decide=%v）", closed, measures, decideErr)
 	}
+	f.assertNoLockProblems(t)
+}
+
+func (f *moderationDecideFixture) assertNoLockProblems(t *testing.T) {
+	t.Helper()
+	if errs := f.checker.Errors(); len(errs) != 0 {
+		t.Fatalf("鎖順序檢查器的錯誤（含自動重試掉的死結）：%v", errs)
+	}
+	if vs := f.checker.Violations(); len(vs) != 0 {
+		t.Fatalf("鎖順序違規：%v", vs)
+	}
+}
+
+func (f *moderationDecideFixture) exposableStore(t *testing.T) int64 {
+	t.Helper()
+	_, ownerAccount := f.newBuyer(t)
+	storeID, err := sellerfixture.ExposableStore(context.Background(), f.db, ownerAccount, time.Now(), shippingfixture.DefaultProfile(f.db, func() time.Time { return time.Now() }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return storeID
+}
+
+func (f *moderationDecideFixture) takedownDecision(ctx context.Context, caseID uuid.UUID) error {
+	_, err := f.module.DecideCase(ctx, moderation.DecideInput{
+		CaseID: caseID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: moderation.DecisionViolation, Category: policy.MisleadingInfo, Action: moderation.ActionTakedown,
+		Text: "不實", Severity: string(moderation.SeverityValues()[0]),
+	})
+	return err
+}
+
+func runTogether(a, b func()) {
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for _, fn := range []func(){a, b} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			fn()
+		}()
+	}
+	close(start)
+	wg.Wait()
+}
+
+func TestDecideAndANewReportOnTheSameCaseKeepTheLockOrder(t *testing.T) {
+	t.Parallel()
+	f := newModerationDecideFixture(t)
+	ctx := context.Background()
+	storeID := f.exposableStore(t)
+	for range 10 {
+		post := f.post(t, storeID, "貼文")
+		target := moderation.Target{Kind: moderation.TargetPost, ContentID: post.ID}
+		first, _ := f.newBuyer(t)
+		second, _ := f.newBuyer(t)
+		c := f.submit(t, first, target, policy.MisleadingInfo).Case
+		var decideErr, reportErr error
+		runTogether(
+			func() { decideErr = f.takedownDecision(ctx, c.ID) },
+			func() {
+				_, reportErr = f.module.SubmitReport(ctx, moderation.SubmitInput{ReporterBuyerID: second, Target: target, Category: policy.MisleadingInfo})
+			},
+		)
+		if decideErr != nil && apperr.KindOf(decideErr) != apperr.KindVersionConflict {
+			t.Fatalf("decide = %v", decideErr)
+		}
+		if reportErr != nil && apperr.KindOf(reportErr) != apperr.KindNotFound {
+			t.Fatalf("report = %v", reportErr)
+		}
+	}
+	f.assertNoLockProblems(t)
+}
+
+func TestDecideAndADirectMeasureOnTheSameStoreKeepTheLockOrder(t *testing.T) {
+	t.Parallel()
+	f := newModerationDecideFixture(t)
+	ctx := context.Background()
+	storeID := f.exposableStore(t)
+	for range 10 {
+		post := f.post(t, storeID, "貼文")
+		reporter, _ := f.newBuyer(t)
+		c := f.submit(t, reporter, moderation.Target{Kind: moderation.TargetPost, ContentID: post.ID}, policy.MisleadingInfo).Case
+		var decideErr, createErr error
+		runTogether(
+			func() { decideErr = f.takedownDecision(ctx, c.ID) },
+			func() {
+				_, createErr = f.module.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
+					AdminID: 7, StoreID: storeID, Kind: moderation.MeasureWarning, Statement: "警告", Note: "內部紀錄",
+					Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Counterfeit, Severity: moderation.SeverityLow}},
+				})
+			},
+		)
+		if decideErr != nil || createErr != nil {
+			t.Fatalf("decide=%v create=%v", decideErr, createErr)
+		}
+	}
+	f.assertNoLockProblems(t)
 }

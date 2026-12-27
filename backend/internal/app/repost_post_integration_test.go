@@ -158,8 +158,8 @@ func (r *repostPosts) freeze(id uuid.UUID) contentkind.EvidenceSnapshotRef {
 
 func (r *repostPosts) takedownWithEvidence(id uuid.UUID, evidence contentkind.EvidenceSnapshotRef) moderation.Measure {
 	r.t.Helper()
-	out, err := moderationOf(r.m).CreateMeasure(context.Background(), moderation.CreateMeasureInput{
-		AdminID: 7, StoreID: r.storeID, Kind: moderation.MeasureContentTakedown, StatementToSeller: "詐騙訊息", Note: "內部紀錄",
+	out, err := moderationOf(r.m).CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: r.storeID, Kind: moderation.MeasureContentTakedown, Statement: "詐騙訊息", Note: "內部紀錄",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Fraud, Severity: moderation.SeverityLow}},
 		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: id}, EvidenceRef: &evidence}}},
 	})

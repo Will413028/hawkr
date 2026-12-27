@@ -163,7 +163,7 @@ func TestContentTakedownThroughConnectWritesAndRemovesTheSocialCopy(t *testing.T
 		t.Fatalf("後台回應帶三則全文：%v", got)
 	}
 	id := uuid.MustParse(created.Msg.GetMeasure().GetId())
-	if _, err := f.moderation.RevokeMeasure(ctx, moderation.RevokeMeasureInput{AdminID: f.adminID, MeasureID: id, ExpectedVersion: 1, Reason: moderation.RevokeAdminCorrection}); err != nil {
+	if _, err := f.moderation.RevokeMeasure(ctx, moderation.RevokeMeasureInput{Action: "test", AdminID: f.adminID, MeasureID: id, ExpectedVersion: 1, Reason: moderation.RevokeAdminCorrection}); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.count(t, "SELECT count(*) FROM social.content_takedowns"); n != 0 {
@@ -186,8 +186,8 @@ func TestContentTakedownRollsBackWithTheCallersTransaction(t *testing.T) {
 	finding := moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Spam, Severity: moderation.SeverityLow}}
 	errRollback := errors.New("rollback")
 	err := f.db.InTx(ctx, func(ctx context.Context) error {
-		if _, err := f.moderation.CreateMeasureInTx(ctx, moderation.CreateMeasureInput{
-			AdminID: f.adminID, StoreID: s.StoreID, Kind: moderation.MeasureContentTakedown, StatementToSeller: "內容違規", Note: "內部紀錄", Violation: &finding,
+		if _, err := f.moderation.CreateMeasureInTx(ctx, moderation.CreateMeasureInput{Action: "test",
+			AdminID: f.adminID, StoreID: s.StoreID, Kind: moderation.MeasureContentTakedown, Statement: "內容違規", Note: "內部紀錄", Violation: &finding,
 			Takedown: &moderation.ContentTakedown{Contents: []moderation.TakedownContent{
 				takedownSnapshot(contentkind.ContentRef{Kind: contentkind.Post, ID: c.post}), takedownSnapshot(contentkind.ContentRef{Kind: contentkind.Comment, ID: c.comment}),
 			}},
@@ -231,8 +231,8 @@ func TestContentTakedownThroughCreateInTxChecksOnlyWhoseContentItIs(t *testing.T
 	finding := moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Spam, Severity: moderation.SeverityLow}}
 	create := func(ref contentkind.ContentRef) error {
 		return f.db.InTx(ctx, func(ctx context.Context) error {
-			_, err := f.moderation.CreateMeasureInTx(ctx, moderation.CreateMeasureInput{
-				AdminID: f.adminID, StoreID: target.StoreID, Kind: moderation.MeasureContentTakedown, StatementToSeller: "內容違規", Note: "內部紀錄", Violation: &finding,
+			_, err := f.moderation.CreateMeasureInTx(ctx, moderation.CreateMeasureInput{Action: "test",
+				AdminID: f.adminID, StoreID: target.StoreID, Kind: moderation.MeasureContentTakedown, Statement: "內容違規", Note: "內部紀錄", Violation: &finding,
 				Takedown: &moderation.ContentTakedown{Contents: []moderation.TakedownContent{takedownSnapshot(ref)}},
 			})
 			return err

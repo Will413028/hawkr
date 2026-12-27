@@ -77,8 +77,8 @@ func TestRetiringTwoStoresWithPendingPostsAndProductsKeepsLockOrder(t *testing.T
 			VALUES ($1, $2, $3, 'p', 'ACTIVE', $4, 100, 100, 'TWD', $4, $4)`, productID, storeID, leaf, now)
 		exec(`INSERT INTO social.posts (id, store_id, body, status, published_at, created_at, updated_at)
 			VALUES ($1, $2, 'p', 'PUBLISHED', $3, $3, $3)`, postID, storeID, now)
-		source, err := moderationOf(m).CreateMeasure(ctx, moderation.CreateMeasureInput{
-			AdminID: 7, StoreID: storeID, Kind: moderation.MeasureWarning, StatementToSeller: "警告", Note: "測試",
+		source, err := moderationOf(m).CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
+			AdminID: 7, StoreID: storeID, Kind: moderation.MeasureWarning, Statement: "警告", Note: "測試",
 			Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Fraud, Severity: moderation.SeverityLow}},
 		})
 		if err != nil {

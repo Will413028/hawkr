@@ -63,6 +63,14 @@
     "moderation": {
       "CaseReport": {
         "outcome_unset": "審核中"
+      },
+      "MeasureKind": {
+        "label": {
+          "MEASURE_KIND_CONTENT_TAKEDOWN": "內容下架",
+          "MEASURE_KIND_SUSPENSION": "停權",
+          "MEASURE_KIND_TERMINATION": "終止合作",
+          "MEASURE_KIND_WARNING": "警告"
+        }
       }
     },
     "ordering": {

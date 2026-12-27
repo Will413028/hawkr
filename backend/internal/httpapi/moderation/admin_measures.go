@@ -103,7 +103,8 @@ func (h *Admin) CreateMeasure(ctx context.Context, req *connect.Request[adminpb.
 		return nil, err
 	}
 	in := moderation.CreateMeasureInput{
-		AdminID: adminID, RequestID: reqID, StoreID: storeID, StatementToSeller: msg.GetStatement(), Note: msg.GetNote(),
+		Action:  req.Spec().Procedure,
+		AdminID: adminID, RequestID: reqID, StoreID: storeID, Statement: msg.GetStatement(), Note: msg.GetNote(),
 	}
 	if raw := msg.GetSourceCaseId(); raw != "" {
 		source, err := rpc.ParseUUID("source_case_id", raw)
@@ -391,7 +392,7 @@ func (h *Admin) UpdateMeasure(ctx context.Context, req *connect.Request[adminpb.
 	if err := rpc.ApplyUpdateMask(merged, msg, req.Msg.GetUpdateMask()); err != nil {
 		return nil, err
 	}
-	in := moderation.UpdateMeasureInput{MeasureID: id, AdminID: adminID, ExpectedVersion: version, StatementToSeller: &merged.Statement}
+	in := moderation.UpdateMeasureInput{Action: req.Spec().Procedure, MeasureID: id, AdminID: adminID, ExpectedVersion: version, Statement: &merged.Statement}
 	if after := merged.GetEndTime(); !sameInstant(before, after) {
 		in.ChangeEndsAt, in.EndsAt = true, httpseller.OptionalTime(after)
 	}
@@ -426,7 +427,7 @@ func (h *Admin) EndMeasure(ctx context.Context, req *connect.Request[adminpb.End
 	if err != nil {
 		return nil, err
 	}
-	m, err := h.sanctions.EndMeasure(ctx, moderation.EndMeasureInput{MeasureID: id, AdminID: adminID, ExpectedVersion: version})
+	m, err := h.sanctions.EndMeasure(ctx, moderation.EndMeasureInput{Action: req.Spec().Procedure, MeasureID: id, AdminID: adminID, ExpectedVersion: version})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, endMeasurePaths)
 	}
@@ -451,6 +452,7 @@ func (h *Admin) RevokeMeasure(ctx context.Context, req *connect.Request[adminpb.
 		return nil, err
 	}
 	m, err := h.sanctions.RevokeMeasure(ctx, moderation.RevokeMeasureInput{
+		Action:    req.Spec().Procedure,
 		MeasureID: id, AdminID: adminID, ExpectedVersion: version, Reason: rpc.EnumFromProto[moderation.RevokeReason](req.Msg.GetReason()),
 		RevokeFindings: req.Msg.GetRevokeFindings(),
 	})
@@ -481,6 +483,7 @@ func (h *Admin) ScheduleMeasureReview(ctx context.Context, req *connect.Request[
 		return nil, rpc.UserFieldError("review_by", text.SellerReviewByRequired())
 	}
 	m, err := h.sanctions.ScheduleMeasureReview(ctx, moderation.ScheduleReviewInput{
+		Action:    req.Spec().Procedure,
 		MeasureID: id, AdminID: adminID, ExpectedVersion: version, ReviewBy: req.Msg.GetReviewBy().AsTime(), Note: req.Msg.GetNote(),
 	})
 	if err != nil {
@@ -507,6 +510,7 @@ func (h *Admin) DecideAppeal(ctx context.Context, req *connect.Request[adminpb.D
 		return nil, err
 	}
 	m, err := h.sanctions.DecideAppeal(ctx, moderation.DecideAppealInput{
+		Action:    req.Spec().Procedure,
 		MeasureID: id, AdminID: adminID, ExpectedVersion: version, Outcome: rpc.EnumFromProto[moderation.RequestState](req.Msg.GetDecision()),
 		Reason: req.Msg.GetReason(), RevokeFindings: req.Msg.GetRevokeFindings(),
 	})
@@ -534,6 +538,7 @@ func (h *Admin) DecideRemediation(ctx context.Context, req *connect.Request[admi
 		return nil, err
 	}
 	m, err := h.sanctions.DecideRemediation(ctx, moderation.DecideRemediationInput{
+		Action:    req.Spec().Procedure,
 		MeasureID: id, AdminID: adminID, ExpectedVersion: version, Outcome: rpc.EnumFromProto[moderation.RequestState](req.Msg.GetDecision()),
 		Reason: req.Msg.GetReason(),
 	})
@@ -693,7 +698,7 @@ func (h *Admin) MarkLinkedAccountReviewed(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, err
 	}
-	if err := h.sanctions.MarkLinkedAccountReviewed(ctx, moderation.MarkLinkedAccountReviewedInput{MeasureID: measureID, AccountID: accountID, AdminID: adminID}); err != nil {
+	if err := h.sanctions.MarkLinkedAccountReviewed(ctx, moderation.MarkLinkedAccountReviewedInput{Action: req.Spec().Procedure, MeasureID: measureID, AccountID: accountID, AdminID: adminID}); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&adminpb.MarkLinkedAccountReviewedResponse{}), nil

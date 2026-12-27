@@ -67,15 +67,15 @@ func (s *Service) Decide(ctx context.Context, in sanction.DecideCaseInput) (sanc
 		if _, err := s.d.Stores.LockStoreAccount(ctx, found.StoreID); err != nil {
 			return err
 		}
+		locked, err := lockCase(ctx, q, in.CaseID, in.ExpectedVersion)
+		if err != nil {
+			return err
+		}
 		members, err := q.CaseReportIDs(ctx, &in.CaseID)
 		if err != nil {
 			return err
 		}
 		if _, err := q.LockReports(ctx, members); err != nil {
-			return err
-		}
-		locked, err := lockCase(ctx, q, in.CaseID, in.ExpectedVersion)
-		if err != nil {
 			return err
 		}
 		facts, err := caseFactsOf(ctx, q, locked.ID)

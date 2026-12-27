@@ -140,7 +140,7 @@ func toRequest(r moderation.MeasureRequest) *pb.MeasureRequest {
 func toMeasure(l uitext.Locale, m moderation.Measure) *pb.Measure {
 	out := &pb.Measure{
 		Id: m.ID.String(), Kind: rpc.EnumToProto[pb.MeasureKind](m.Kind), Basis: rpc.EnumToProto[pb.MeasureBasis](m.Basis),
-		Statement: m.StatementToSeller, State: rpc.EnumToProto[pb.MeasureState](m.State), CreateTime: timestamppb.New(m.CreatedAt),
+		Statement: m.Statement, State: rpc.EnumToProto[pb.MeasureState](m.State), CreateTime: timestamppb.New(m.CreatedAt),
 		Etag: rpc.Etag(m.SellerVersion()), CanAppeal: m.CanAppeal(), CanRequestRemediation: m.CanRequestRemediation(),
 	}
 	if m.RiskGround != nil {

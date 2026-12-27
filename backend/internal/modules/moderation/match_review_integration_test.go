@@ -191,7 +191,7 @@ func TestAssessRepostHighAndLowConfidenceAndResolve(t *testing.T) {
 	if lowConfirmed.Review.Status != MatchReviewConfirmed || lowConfirmed.Measure == nil || lowConfirmed.Measure.StoreID != storeB.StoreID ||
 		lowConfirmed.Measure.AccountID != storeB.AccountID || lowConfirmed.Measure.DerivedFromMeasureID == nil || *lowConfirmed.Measure.DerivedFromMeasureID != rootLow.ID ||
 		len(lowConfirmed.Measure.Findings) != 1 || lowConfirmed.Measure.Findings[0].Severity != SeverityMedium ||
-		lowConfirmed.Measure.StatementToSeller == "" || lowConfirmed.Measure.AutomatedDecision != AutomatedDecisionNot || !lowConfirmed.Measure.AutomatedDetection {
+		lowConfirmed.Measure.Statement == "" || lowConfirmed.Measure.AutomatedDecision != AutomatedDecisionNot || !lowConfirmed.Measure.AutomatedDetection {
 		t.Fatalf("confirmed cross-account low review = %+v", lowConfirmed)
 	}
 }
@@ -237,7 +237,7 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 	if f.countRows(t, openReviews, result.Review.ContentID) != 1 {
 		t.Fatal("overdue open review must continue to block the content")
 	}
-	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true})
+	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true})
 	must(t, err)
 	closed, err := f.module.GetMatchReview(ctx, result.Review.ID)
 	must(t, err)
@@ -284,7 +284,7 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("pending appeal resolution error=%v", err)
 	}
-	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: high.Measure.ID, AdminID: 7, ExpectedVersion: f.measureOf(t, high.Measure.ID).Version, Outcome: RequestAccepted, Reason: "申覆成立"}); err != nil {
+	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: high.Measure.ID, AdminID: 7, ExpectedVersion: f.measureOf(t, high.Measure.ID).Version, Outcome: RequestAccepted, Reason: "申覆成立"}); err != nil {
 		t.Fatalf("accept appeal: %v", err)
 	}
 	voided, err := f.module.GetMatchReview(ctx, high.Review.ID)
@@ -300,7 +300,7 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 	current3 := f.measureOf(t, high3.Measure.ID)
 	_, err = f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: store3.AccountID, MeasureID: current3.ID, ExpectedVersion: current3.SellerVersion(), Reason: "內容不是重製"})
 	must(t, err)
-	_, err = f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: current3.ID, AdminID: 7, ExpectedVersion: f.measureOf(t, current3.ID).Version, Outcome: RequestRejected, Reason: "維持下架"})
+	_, err = f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: current3.ID, AdminID: 7, ExpectedVersion: f.measureOf(t, current3.ID).Version, Outcome: RequestRejected, Reason: "維持下架"})
 	must(t, err)
 	available, err := f.module.GetMatchReview(ctx, high3.Review.ID)
 	must(t, err)
@@ -354,7 +354,7 @@ func TestRevokeAndReleaseIntermediateMeasuresReopenConfirmedReviewsWithoutDuplic
 			})
 		} else {
 			current := f.measureOf(t, auto.Measure.ID)
-			_, err = f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{
+			_, err = f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{Action: "test",
 				MeasureID: current.ID, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection,
 			})
 		}
@@ -420,7 +420,7 @@ func TestMatchReviewLocaleCalendarAndReleaseAuditNote(t *testing.T) {
 		high, err = f.module.AssessRepostInTx(tx, AssessRepostInput{StoreID: store.StoreID, Content: highContent, Candidate: candidate, PDQDistance: 17})
 		return err
 	}))
-	if high.Measure == nil || high.Measure.StatementToSeller != "系統偵測到此內容與先前遭下架的內容高度相似，已自動下架。如有異議可提出申覆。" {
+	if high.Measure == nil || high.Measure.Statement != "系統偵測到此內容與先前遭下架的內容高度相似，已自動下架。如有異議可提出申覆。" {
 		t.Fatalf("English context changed automatic statement: %+v", high.Measure)
 	}
 
@@ -433,7 +433,7 @@ func TestMatchReviewLocaleCalendarAndReleaseAuditNote(t *testing.T) {
 		Decision: MatchReviewConfirm, Category: policy.Spam,
 	})
 	must(t, err)
-	if got := f.countRows(t, "SELECT count(*) FROM moderation.measures WHERE request_id IS NULL AND statement_to_seller = $1", "經人工審核確認，此內容與先前遭下架的內容高度相似，已予以下架。如有異議可提出申覆。"); got != 1 {
+	if got := f.countRows(t, "SELECT count(*) FROM moderation.measures WHERE request_id IS NULL AND statement = $1", "經人工審核確認，此內容與先前遭下架的內容高度相似，已予以下架。如有異議可提出申覆。"); got != 1 {
 		t.Fatalf("English context should retain fixed Chinese low-confidence statement: %d", got)
 	}
 
@@ -546,7 +546,7 @@ func TestConcurrentIntermediateRevokeNeverLeavesOpenReviewOnRevokedMeasures(t *t
 			revokeInputs := []RevokeMeasureInput{}
 			for _, id := range []uuid.UUID{auto.Measure.ID, otherID} {
 				current := f.measureOf(t, id)
-				revokeInputs = append(revokeInputs, RevokeMeasureInput{
+				revokeInputs = append(revokeInputs, RevokeMeasureInput{Action: "test",
 					MeasureID: id, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: id == root.ID,
 				})
 			}
@@ -613,7 +613,7 @@ func TestAcceptedAppealOnIntermediateMeasureReopensConfirmedReview(t *testing.T)
 		AccountID: intermediateStore.AccountID, MeasureID: intermediate.Measure.ID, ExpectedVersion: f.measureOf(t, intermediate.Measure.ID).SellerVersion(), Reason: "比對內容並非相同",
 	})
 	must(t, err)
-	_, err = f.module.DecideAppeal(context.Background(), DecideAppealInput{
+	_, err = f.module.DecideAppeal(context.Background(), DecideAppealInput{Action: "test",
 		MeasureID: intermediate.Measure.ID, AdminID: 7, ExpectedVersion: f.measureOf(t, intermediate.Measure.ID).Version,
 		Outcome: RequestAccepted, Reason: "申覆成立",
 	})
@@ -639,7 +639,7 @@ func TestAssessRepostStopsAfterConcurrentSourceRevoke(t *testing.T) {
 	must(t, err)
 	revoked := make(chan error, 1)
 	go func() {
-		_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true})
+		_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true})
 		revoked <- err
 	}()
 	f.waitForLockWaiters(t, 1)
@@ -821,7 +821,7 @@ func TestClosedMatchReviewsLeaveTheOpenStatusAndReleaseEmitsEvent(t *testing.T) 
 		t.Fatal(err)
 	}
 	root, voided := assess()
-	_, err = f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{
+	_, err = f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{Action: "test",
 		MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true,
 	})
 	must(t, err)

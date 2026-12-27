@@ -23,7 +23,7 @@ func TestContentMatchMeasureUsesContractBasisAndDerivesFromSource(t *testing.T) 
 	content := contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}
 	matchEventID := uuid.NewV7()
 	in := CreateContentMatchMeasureInput{
-		MatchEventID: matchEventID, StoreID: s.StoreID, StatementToSeller: "內容比對命中",
+		MatchEventID: matchEventID, StoreID: s.StoreID, Statement: "內容比對命中",
 		DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf([]contentkind.ContentRef{content})},
 	}
 	findingsBefore := f.countRows(t, "SELECT count(*) FROM moderation.violations")
@@ -70,7 +70,7 @@ func TestMeasuresLinkedSourceIndexExcludesContentMatchDerivations(t *testing.T) 
 	source := f.takedown(t, s.StoreID, []contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}})
 	create := func() Measure {
 		input := CreateContentMatchMeasureInput{
-			MatchEventID: uuid.NewV7(), StoreID: s.StoreID, StatementToSeller: "比對命中",
+			MatchEventID: uuid.NewV7(), StoreID: s.StoreID, Statement: "比對命中",
 			DerivedFromMeasureID: source.ID,
 			Takedown:             ContentTakedown{Contents: targetsOf([]contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}})},
 		}
@@ -100,7 +100,7 @@ func TestContentMatchReplayWithDifferentContentsReturnsRequestIDInvalidInput(t *
 	_, s := f.open(t)
 	root := f.takedownTargetsWithCategory(t, s.StoreID, targetsOf([]contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}}), policy.Harassment)
 	base := CreateContentMatchMeasureInput{
-		MatchEventID: uuid.NewV7(), StoreID: s.StoreID, StatementToSeller: "內容比對命中",
+		MatchEventID: uuid.NewV7(), StoreID: s.StoreID, Statement: "內容比對命中",
 		DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf([]contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}})},
 	}
 	create := func(in CreateContentMatchMeasureInput) error {
@@ -127,8 +127,8 @@ func TestConcurrentContentMatchMeasureUsesMatchEventIDAsGlobalIdempotencyKey(t *
 	created := record[MeasureCreated](f)
 	matchEventID := uuid.NewV7()
 	inputs := []CreateContentMatchMeasureInput{
-		{MatchEventID: matchEventID, StoreID: firstStore.StoreID, StatementToSeller: "比對命中", DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf(takedownContents(1))}},
-		{MatchEventID: matchEventID, StoreID: secondStore.StoreID, StatementToSeller: "比對命中", DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf(takedownContents(1))}},
+		{MatchEventID: matchEventID, StoreID: firstStore.StoreID, Statement: "比對命中", DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf(takedownContents(1))}},
+		{MatchEventID: matchEventID, StoreID: secondStore.StoreID, Statement: "比對命中", DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf(takedownContents(1))}},
 	}
 	lock, err := f.db.Pool().Begin(ctx)
 	must(t, err)

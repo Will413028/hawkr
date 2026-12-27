@@ -222,7 +222,7 @@ func TestKYCReviewPausesDuringSuspensionAndResumesWhenItEnds(t *testing.T) {
 	submittedAt := f.now
 	f.tick(time.Hour)
 	ends := f.now.Add(24 * time.Hour)
-	_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "y", Note: "x", EndsAt: &ends,
+	_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test", AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "y", Note: "x", EndsAt: &ends,
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityHigh}}})
 	must(t, err)
 	a, r, _ := f.reasonsOf(t, sub)

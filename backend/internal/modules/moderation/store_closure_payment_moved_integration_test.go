@@ -17,7 +17,7 @@ func TestAReopenRollsBackWhenPaymentCannotClearTheClosure(t *testing.T) {
 	accountID, s, m := f.terminated(t, seller.GroundCeasedBusiness)
 	sellerfixture.FailPaymentStoreState(t, f.db, "DELETE")
 	current := f.measureOf(t, m.ID)
-	if _, err := f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{MeasureID: m.ID, AdminID: 9, ExpectedVersion: current.Version, Reason: RevokeAdminCorrection}); err == nil {
+	if _, err := f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: current.Version, Reason: RevokeAdminCorrection}); err == nil {
 		t.Fatal("payment 清不掉關店紀錄時撤銷要失敗")
 	}
 	got := f.storeRow(t, s.StoreID)

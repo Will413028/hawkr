@@ -159,8 +159,8 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 	review := now.Add(7 * 24 * time.Hour)
 	riskSuspend := func(storeID int64, ground seller.RiskGround) moderation.Measure {
 		t.Helper()
-		created, err := stack.Moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{
-			AdminID: 7, StoreID: storeID, Kind: moderation.MeasureSuspension, StatementToSeller: "風險", Note: "內部紀錄", ReviewBy: &review,
+		created, err := stack.Moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
+			AdminID: 7, StoreID: storeID, Kind: moderation.MeasureSuspension, Statement: "風險", Note: "內部紀錄", ReviewBy: &review,
 			Risk: &moderation.RiskBasis{Ground: ground},
 		})
 		if err != nil {
@@ -195,7 +195,7 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 		t.Fatalf("apply during suspension: %v", err)
 	}
 	now = now.Add(time.Second)
-	if _, err := stack.Moderation.EndMeasure(ctx, moderation.EndMeasureInput{AdminID: 7, MeasureID: inheritedMeasure.ID, ExpectedVersion: inheritedMeasure.Version}); err != nil {
+	if _, err := stack.Moderation.EndMeasure(ctx, moderation.EndMeasureInput{Action: "test", AdminID: 7, MeasureID: inheritedMeasure.ID, ExpectedVersion: inheritedMeasure.Version}); err != nil {
 		t.Fatal(err)
 	}
 	inherited, err := m.Apply(ctx, seller.ApplyInput{
@@ -207,8 +207,8 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 	inheritedNew := inherited.StoreID
 	_, governance := exposable("違規停權")
 	ends := now.Add(30 * 24 * time.Hour)
-	if _, err := stack.Moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{
-		AdminID: 7, StoreID: governance.StoreID, Kind: moderation.MeasureSuspension, StatementToSeller: "商品頁宣稱有機但沒有認證", Note: "內部紀錄", EndsAt: &ends,
+	if _, err := stack.Moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: governance.StoreID, Kind: moderation.MeasureSuspension, Statement: "商品頁宣稱有機但沒有認證", Note: "內部紀錄", EndsAt: &ends,
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.MisleadingInfo, Severity: moderation.SeverityHigh}},
 	}); err != nil {
 		t.Fatal(err)

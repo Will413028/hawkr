@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/ledger"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
@@ -99,29 +100,27 @@ func (s *Service) submitRequest(ctx context.Context, spec requestSpec, in sancti
 					return apperr.ForUser(apperr.KindFailedPrecondition, text.AppealUnavailableWindowEnded(uitext.LocaleFrom(ctx)))
 				}
 			}
+			evidence, err := sanction.ConfirmEvidence(ctx, s.d.Media, media.Uploader{ID: in.AccountID}, in.EvidenceTokens)
+			if err != nil {
+				return err
+			}
+			touched, err := q.TouchMeasure(ctx, store.TouchMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Now: now})
+			if err != nil {
+				return err
+			}
 			if fresh.MootRemediation() != nil {
 				if _, err := s.closeEndedRemediations(ctx, q, []store.ModerationMeasure{row}, now); err != nil {
 					return err
 				}
 			}
-			request, err := q.InsertMeasureRequest(ctx, store.InsertMeasureRequestParams{
-				ID: uuid.NewV7(), MeasureID: row.ID, Kind: string(spec.kind), Reason: reason, Revision: row.CurrentRevision, Now: now,
-			})
-			if err != nil {
-				return err
-			}
-			evidence, err := sanction.ConfirmEvidence(ctx, s.d.Media, media.Uploader{ID: in.AccountID}, in.EvidenceTokens)
-			if err != nil {
-				return err
-			}
+			attached := make([]store.InsertRequestEvidenceParams, len(evidence))
 			for i, e := range evidence {
-				if err := q.InsertRequestEvidence(ctx, store.InsertRequestEvidenceParams{
-					RequestID: request.ID, Position: int32(i), AssetID: e.AssetID, ObjectKey: e.ObjectKey, //nolint:gosec // 佐證最多 MaxEvidence 張
-				}); err != nil {
-					return err
-				}
+				attached[i] = store.InsertRequestEvidenceParams{AssetID: e.AssetID, ObjectKey: e.ObjectKey}
 			}
-			touched, err := q.TouchMeasure(ctx, store.TouchMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Now: now})
+			request, err := ledger.AddRequest(ctx, q, ledger.Request{
+				Row:      store.InsertMeasureRequestParams{ID: uuid.NewV7(), MeasureID: row.ID, Kind: string(spec.kind), Reason: reason, Revision: row.CurrentRevision, Now: now},
+				Evidence: attached,
+			})
 			if err != nil {
 				return err
 			}
@@ -135,7 +134,7 @@ func (s *Service) submitRequest(ctx context.Context, spec requestSpec, in sancti
 			}
 			return events.Publish(ctx, s.d.Events, sanction.MeasureRequestSubmitted{
 				EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, RequestID: request.ID, Kind: spec.kind,
-				StoreID: row.StoreID, AccountID: locked.AccountID,
+				StoreID: *row.StoreID, AccountID: locked.AccountID,
 			})
 		})
 	})
@@ -149,7 +148,7 @@ func (s *Service) closedByTermination(ctx context.Context, m store.ModerationMea
 	if m.Kind != string(sanction.MeasureTermination) {
 		return false, nil
 	}
-	return s.d.Stores.ClosedByTermination(ctx, m.StoreID, m.ID)
+	return s.d.Stores.ClosedByTermination(ctx, *m.StoreID, m.ID)
 }
 
 func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureID uuid.UUID) (seller.StoreStanding, store.ModerationMeasure, error) {
@@ -194,7 +193,7 @@ func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureI
 			}
 		}
 	}
-	locked, err := s.d.Stores.StoreStanding(ctx, row.StoreID)
+	locked, err := s.d.Stores.StoreStanding(ctx, *row.StoreID)
 	if err != nil {
 		return seller.StoreStanding{}, row, seller.StoreError(ctx, err)
 	}
@@ -266,13 +265,10 @@ func (s *Service) DecideAppeal(ctx context.Context, in sanction.DecideAppealInpu
 			var after store.ModerationMeasure
 			if in.Outcome == sanction.RequestAccepted {
 				adminID := in.AdminID
-				if after, err = s.revoke(ctx, q, plan, row, sanction.MeasureActor{AdminID: &adminID}, sanction.RevokeAppealAccepted, now, nil, decide); err != nil {
+				if after, err = s.revoke(ctx, q, plan, row, sanction.MeasureActor{AdminID: &adminID}, sanction.RevokeAppealAccepted, now, nil, ownRows{request: decide}); err != nil {
 					return err
 				}
 			} else {
-				if err := decide(ctx); err != nil {
-					return err
-				}
 				after, err = q.TouchMeasure(ctx, store.TouchMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Now: now})
 				if errors.Is(err, pgx.ErrNoRows) {
 					return errMeasureVersion()
@@ -280,14 +276,20 @@ func (s *Service) DecideAppeal(ctx context.Context, in sanction.DecideAppealInpu
 				if err != nil {
 					return err
 				}
+				if err := decide(ctx); err != nil {
+					return err
+				}
 			}
 			if result, err = s.readRow(ctx, q, after, detailAdmin, now); err != nil {
 				return err
 			}
-			return events.Publish(ctx, s.d.Events, sanction.MeasureRequestDecided{
+			if err := events.Publish(ctx, s.d.Events, sanction.MeasureRequestDecided{
 				EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, RequestID: decided.ID, Kind: sanction.RequestKind(decided.Kind),
-				StoreID: row.StoreID, AccountID: row.AccountID, Outcome: in.Outcome,
-			})
+				StoreID: *row.StoreID, AccountID: row.AccountID, Outcome: in.Outcome,
+			}); err != nil {
+				return err
+			}
+			return s.audit(ctx, in.AdminID, in.Action, row.ID, map[string]any{"outcome": string(in.Outcome), "revoke_findings": in.RevokeFindings})
 		})
 	})
 	return result, err

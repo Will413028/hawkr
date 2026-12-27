@@ -335,8 +335,8 @@ func TestAcceptSellerQuoteRejectsAnInactiveBuyer(t *testing.T) {
 
 func (w *quoteWorld) suspension() moderation.CreateMeasureInput {
 	reviewBy := time.Now().Add(24 * time.Hour)
-	return moderation.CreateMeasureInput{
-		AdminID: 1, StoreID: w.storeID, Kind: moderation.MeasureSuspension, StatementToSeller: "風險措施", Note: "測試",
+	return moderation.CreateMeasureInput{Action: "test",
+		AdminID: 1, StoreID: w.storeID, Kind: moderation.MeasureSuspension, Statement: "風險措施", Note: "測試",
 		ReviewBy: &reviewBy, Risk: &moderation.RiskBasis{Ground: seller.RiskFraud},
 	}
 }

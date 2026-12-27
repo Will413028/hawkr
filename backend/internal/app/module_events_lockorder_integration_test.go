@@ -143,33 +143,33 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatal(err)
 	}
 	reviewBy := time.Now().Add(24 * time.Hour)
-	suspended, err := sanctioning.CreateMeasure(ctx, moderation.CreateMeasureInput{
-		AdminID: 1, StoreID: store.StoreID, Kind: moderation.MeasureSuspension, StatementToSeller: "風險措施", Note: "測試",
+	suspended, err := sanctioning.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
+		AdminID: 1, StoreID: store.StoreID, Kind: moderation.MeasureSuspension, Statement: "風險措施", Note: "測試",
 		ReviewBy: &reviewBy, Risk: &moderation.RiskBasis{Ground: seller.RiskFraud},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sanctioning.RevokeMeasure(ctx, moderation.RevokeMeasureInput{
+	if _, err := sanctioning.RevokeMeasure(ctx, moderation.RevokeMeasureInput{Action: "test",
 		MeasureID: suspended.Measure.ID, AdminID: 1, ExpectedVersion: suspended.Measure.Version, Reason: moderation.RevokeAdminCorrection,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	takedown, err := sanctioning.CreateMeasure(ctx, moderation.CreateMeasureInput{
-		AdminID: 1, StoreID: store.StoreID, Kind: moderation.MeasureContentTakedown, StatementToSeller: "內容處置", Note: "測試",
+	takedown, err := sanctioning.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
+		AdminID: 1, StoreID: store.StoreID, Kind: moderation.MeasureContentTakedown, Statement: "內容處置", Note: "測試",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Spam, Severity: moderation.SeverityLow}},
 		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: post.ID}}}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sanctioning.RevokeMeasure(ctx, moderation.RevokeMeasureInput{
+	if _, err := sanctioning.RevokeMeasure(ctx, moderation.RevokeMeasureInput{Action: "test",
 		MeasureID: takedown.Measure.ID, AdminID: 1, ExpectedVersion: takedown.Measure.Version, Reason: moderation.RevokeAdminCorrection,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	matchRoot, err := sanctioning.CreateMeasure(ctx, moderation.CreateMeasureInput{
-		AdminID: 1, StoreID: store.StoreID, Kind: moderation.MeasureContentTakedown, StatementToSeller: "比對來源內容處置", Note: "測試來源措施",
+	matchRoot, err := sanctioning.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
+		AdminID: 1, StoreID: store.StoreID, Kind: moderation.MeasureContentTakedown, Statement: "比對來源內容處置", Note: "測試來源措施",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Spam, Severity: moderation.SeverityLow}},
 		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}}},
 	})
@@ -240,7 +240,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sanctioning.RevokeMeasure(ctx, moderation.RevokeMeasureInput{
+	if _, err := sanctioning.RevokeMeasure(ctx, moderation.RevokeMeasureInput{Action: "test",
 		MeasureID: automatic.ID, AdminID: 1, ExpectedVersion: automatic.Version, Reason: moderation.RevokeAdminCorrection,
 	}); err != nil {
 		t.Fatal(err)

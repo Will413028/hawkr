@@ -123,8 +123,8 @@ func (f *fixture) newCase(t *testing.T, storeID int64, category policy.Category,
 func (f *fixture) riskFromCase(t *testing.T, storeID int64, caseID uuid.UUID) Measure {
 	t.Helper()
 	review := f.now.Add(7 * 24 * time.Hour)
-	r, err := f.module.CreateMeasure(context.Background(), CreateMeasureInput{
-		AdminID: 7, StoreID: storeID, Kind: MeasureSuspension, StatementToSeller: "疑似食安事件", Note: "從案件建立", ReviewBy: &review,
+	r, err := f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: storeID, Kind: MeasureSuspension, Statement: "疑似食安事件", Note: "從案件建立", ReviewBy: &review,
 		Risk: &RiskBasis{Ground: seller.RiskFoodSafety}, SourceCaseID: &caseID,
 	})
 	must(t, err)

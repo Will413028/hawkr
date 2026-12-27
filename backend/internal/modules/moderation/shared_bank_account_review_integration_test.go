@@ -147,9 +147,9 @@ func TestSharedBankAccountLeavesTheQueueOnlyWhenMarkedReviewedOrNoLongerApplicab
 		t.Fatalf("關聯帳號列要帶在待辦：%+v", l)
 	}
 	for name, in := range map[string]MarkLinkedAccountReviewedInput{
-		"帳號沒有命中":   {MeasureID: m.ID, AccountID: accountN, AdminID: 9},
-		"措施不存在":    {MeasureID: uuid.NewV7(), AccountID: accountO, AdminID: 9},
-		"被處分的帳號本身": {MeasureID: m.ID, AccountID: m.AccountID, AdminID: 9},
+		"帳號沒有命中":   {Action: "test", MeasureID: m.ID, AccountID: accountN, AdminID: 9},
+		"措施不存在":    {Action: "test", MeasureID: uuid.NewV7(), AccountID: accountO, AdminID: 9},
+		"被處分的帳號本身": {Action: "test", MeasureID: m.ID, AccountID: m.AccountID, AdminID: 9},
 	} {
 		if err := f.module.MarkLinkedAccountReviewed(ctx, in); apperr.KindOf(err) != apperr.KindNotFound {
 			t.Errorf("%s：%v", name, err)
@@ -160,12 +160,12 @@ func TestSharedBankAccountLeavesTheQueueOnlyWhenMarkedReviewedOrNoLongerApplicab
 	}
 	f.tick(time.Hour)
 	first := f.now
-	must(t, f.module.MarkLinkedAccountReviewed(ctx, MarkLinkedAccountReviewedInput{MeasureID: m.ID, AccountID: accountO, AdminID: 9}))
+	must(t, f.module.MarkLinkedAccountReviewed(ctx, MarkLinkedAccountReviewedInput{Action: "test", MeasureID: m.ID, AccountID: accountO, AdminID: 9}))
 	if items := f.sharedBankItems(t); len(items) != 0 {
 		t.Fatalf("標為已檢視後消失：%+v", items)
 	}
 	f.tick(time.Hour)
-	must(t, f.module.MarkLinkedAccountReviewed(ctx, MarkLinkedAccountReviewedInput{MeasureID: m.ID, AccountID: accountO, AdminID: 10}))
+	must(t, f.module.MarkLinkedAccountReviewed(ctx, MarkLinkedAccountReviewedInput{Action: "test", MeasureID: m.ID, AccountID: accountO, AdminID: 10}))
 	var at time.Time
 	var admin int64
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT reviewed_at, reviewed_by_admin_id FROM moderation.measure_linked_reviews WHERE measure_id = $1 AND account_id = $2", m.ID, accountO).Scan(&at, &admin))

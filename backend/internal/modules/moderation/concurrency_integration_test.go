@@ -51,11 +51,11 @@ func TestAppealDecisionAndRevokeConcurrently(t *testing.T) {
 			appealed := f.appeal(t, accountID, m, "誤判")
 			f.afterCreation(appealed)
 			decide := func() error {
-				_, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: appealed.Version, Outcome: c.outcome, Reason: "裁決"})
+				_, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: appealed.Version, Outcome: c.outcome, Reason: "裁決"})
 				return err
 			}
 			revoke := func() error {
-				_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m.ID, ExpectedVersion: appealed.Version, AdminID: 8, Reason: RevokeAdminCorrection, RevokeFindings: true})
+				_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, ExpectedVersion: appealed.Version, AdminID: 8, Reason: RevokeAdminCorrection, RevokeFindings: true})
 				return err
 			}
 			first, second := decide, revoke
@@ -99,7 +99,7 @@ func TestAppealSubmissionAndRevokeConcurrently(t *testing.T) {
 				return err
 			}
 			revoke := func() error {
-				_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 8, Reason: RevokeAdminCorrection, RevokeFindings: true})
+				_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 8, Reason: RevokeAdminCorrection, RevokeFindings: true})
 				return err
 			}
 			first, second := submit, revoke
@@ -154,7 +154,7 @@ func TestRepostAssessmentAndSourceRevokeConcurrently(t *testing.T) {
 				return err
 			}
 			revoke := func() error {
-				_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true})
+				_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true})
 				return err
 			}
 			first, second := revoke, assess
@@ -270,8 +270,8 @@ func TestMeasureCitingAnOrderAndItsRevocationConcurrently(t *testing.T) {
 			order := f.holdOrder(t, accountID)
 			review := f.now.Add(7 * 24 * time.Hour)
 			create := func() error {
-				_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{
-					AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "依主管機關來函暫停", Note: "來函導出", ReviewBy: &review,
+				_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
+					AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "依主管機關來函暫停", Note: "來函導出", ReviewBy: &review,
 					Risk: &RiskBasis{Ground: seller.RiskFraud}, SourceAuthorityOrderID: &order.ID,
 				})
 				return err

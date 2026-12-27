@@ -51,8 +51,8 @@ func (f *fixture) foodSafetyReport(t *testing.T, storeID, buyerID int64) SubmitR
 
 func (f *fixture) violate(t *testing.T, storeID int64, severity Severity, kind MeasureKind, endsAt *time.Time) Measure {
 	t.Helper()
-	r, err := f.module.CreateMeasure(context.Background(), CreateMeasureInput{
-		AdminID: 7, StoreID: storeID, Kind: kind, StatementToSeller: "商品頁宣稱有機但沒有認證", Note: "內部紀錄", EndsAt: endsAt,
+	r, err := f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: storeID, Kind: kind, Statement: "商品頁宣稱有機但沒有認證", Note: "內部紀錄", EndsAt: endsAt,
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.MisleadingInfo, Severity: severity}},
 	})
 	must(t, err)
@@ -62,8 +62,8 @@ func (f *fixture) violate(t *testing.T, storeID int64, severity Severity, kind M
 func (f *fixture) riskSuspend(t *testing.T, storeID int64) Measure {
 	t.Helper()
 	review := f.now.Add(7 * 24 * time.Hour)
-	r, err := f.module.CreateMeasure(context.Background(), CreateMeasureInput{
-		AdminID: 7, StoreID: storeID, Kind: MeasureSuspension, StatementToSeller: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review,
+	r, err := f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: storeID, Kind: MeasureSuspension, Statement: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review,
 		Risk: &RiskBasis{Ground: seller.RiskFraud},
 	})
 	must(t, err)
@@ -73,7 +73,7 @@ func (f *fixture) riskSuspend(t *testing.T, storeID int64) Measure {
 func (f *fixture) endRisk(t *testing.T, m Measure) Measure {
 	t.Helper()
 	f.afterCreation(m)
-	ended, err := f.module.EndMeasure(context.Background(), EndMeasureInput{MeasureID: m.ID, AdminID: 9, ExpectedVersion: m.Version})
+	ended, err := f.module.EndMeasure(context.Background(), EndMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: m.Version})
 	must(t, err)
 	return ended
 }
@@ -99,7 +99,7 @@ func (f *fixture) lift(ctx context.Context, m Measure) (Measure, error) {
 		return Measure{}, err
 	}
 	f.afterCreation(current)
-	return f.module.EndMeasure(ctx, EndMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: current.Version})
+	return f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: current.Version})
 }
 
 func (f *fixture) isSuspended(t *testing.T, storeID int64) bool {
@@ -697,8 +697,8 @@ func TestStoreMeasureFindingCategoryIsLimitedToStoreAssessable(t *testing.T) {
 	ctx := context.Background()
 	_, s := f.open(t)
 	create := func(c policy.Category) error {
-		_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{
-			AdminID: 7, StoreID: s.StoreID, Kind: MeasureWarning, StatementToSeller: "警告", Note: "n",
+		_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
+			AdminID: 7, StoreID: s.StoreID, Kind: MeasureWarning, Statement: "警告", Note: "n",
 			Violation: &ViolationBasis{Finding: &NewFinding{Category: c, Severity: SeverityLow}},
 		})
 		return err
@@ -757,8 +757,8 @@ func TestAppealEvidenceIsConfirmedInTheSubmittingTransaction(t *testing.T) {
 }
 
 func (f *fixture) warningFrom(storeID int64, sources ...uuid.UUID) CreateMeasureInput {
-	return CreateMeasureInput{
-		AdminID: 7, StoreID: storeID, Kind: MeasureWarning, StatementToSeller: "y", Note: "x",
+	return CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: storeID, Kind: MeasureWarning, Statement: "y", Note: "x",
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow, SourceReportIDs: sources}},
 	}
 }

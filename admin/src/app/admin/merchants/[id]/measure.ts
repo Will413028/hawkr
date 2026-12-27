@@ -5,6 +5,7 @@ import {
 	type CreateMeasureRequestSchema,
 	LinkedIdentity,
 	type Measure,
+	MeasureKind,
 	type TerminationInputSchema,
 	type TerminationOption,
 	TerminationViolationRequirement,
@@ -12,18 +13,18 @@ import {
 
 import {
 	MeasureBasis,
-	MeasureKind,
 	MeasureState,
 	RevokeReason,
 	RiskGround,
+	MeasureKind as SellerMeasureKind,
 	type TerminationGround,
 	type ViolationSeverity,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import {
+	adminModerationMeasureKindLabel,
 	sellerMeasureAppealDeadline,
 	sellerMeasureBasis,
-	sellerMeasureKind,
 	sellerMeasureState,
 	sellerRevokeReason,
 	sellerRiskGround,
@@ -59,12 +60,23 @@ const STATE_VARIANT: Readonly<
 	[MeasureState.REVOKED]: "gray",
 };
 
+const SELLER_KIND: Readonly<Partial<Record<MeasureKind, SellerMeasureKind>>> = {
+	[MeasureKind.WARNING]: SellerMeasureKind.WARNING,
+	[MeasureKind.SUSPENSION]: SellerMeasureKind.SUSPENSION,
+	[MeasureKind.TERMINATION]: SellerMeasureKind.TERMINATION,
+	[MeasureKind.CONTENT_TAKEDOWN]: SellerMeasureKind.CONTENT_TAKEDOWN,
+};
+
 export function measureStateBadge(
 	state: MeasureState,
 	kind: MeasureKind,
 ): { label: string; variant: "danger" | "warning" | "gray" } {
 	return {
-		label: staffTextOrUnknown(sellerMeasureState(state, { kind })),
+		label: staffTextOrUnknown(
+			sellerMeasureState(state, {
+				kind: SELLER_KIND[kind] ?? SellerMeasureKind.UNSPECIFIED,
+			}),
+		),
 		variant: STATE_VARIANT[state] ?? "gray",
 	};
 }
@@ -76,7 +88,7 @@ export function measureBasisLabel(basis: MeasureBasis): string {
 export function measureBasisText(
 	measure: Pick<Measure, "kind" | "basis" | "riskGround" | "terminationGround">,
 ): string {
-	const kindMessage = sellerMeasureKind(measure.kind);
+	const kindMessage = adminModerationMeasureKindLabel(measure.kind);
 	const basisMessage = sellerMeasureBasis(measure.basis);
 	if (kindMessage === undefined || basisMessage === undefined) {
 		return unknownText();
@@ -105,7 +117,7 @@ export function violationSeverityText(severity: ViolationSeverity): string {
 }
 
 export function measureKindLabel(kind: MeasureKind): string {
-	return staffTextOrUnknown(sellerMeasureKind(kind));
+	return staffTextOrUnknown(adminModerationMeasureKindLabel(kind));
 }
 
 export function availableTerminationOptions(

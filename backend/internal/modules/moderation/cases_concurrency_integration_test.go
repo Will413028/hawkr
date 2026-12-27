@@ -224,3 +224,70 @@ func TestASupplementNeverInvalidatesTheCaseVersion(t *testing.T) {
 		t.Fatalf("以補充之前讀到的案件版本結案仍成立（補充由 unseen_supplement_report_count 提醒，不擋結案）：%v", err)
 	}
 }
+
+func (f *fixture) changeReportCaseWhileWaiting(t *testing.T, held, reportID, next uuid.UUID, category policy.Category, write func() error) error {
+	t.Helper()
+	ctx := context.Background()
+	holder, err := f.db.Pool().Begin(ctx)
+	must(t, err)
+	defer func() { _ = holder.Rollback(context.Background()) }()
+	var pid int
+	must(t, holder.QueryRow(ctx, "SELECT pg_backend_pid() FROM moderation.store_cases WHERE id = $1 FOR UPDATE", held).Scan(&pid))
+	done := make(chan error, 1)
+	go func() { done <- write() }()
+	for {
+		var blocked bool
+		must(t, f.db.Pool().QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND $1::int = ANY(pg_blocking_pids(pid)))", pid).Scan(&blocked))
+		if blocked {
+			break
+		}
+		select {
+		case err := <-done:
+			t.Fatalf("寫入沒有等案件鎖就結束：%v", err)
+		default:
+		}
+	}
+	_, err = holder.Exec(ctx, "UPDATE moderation.store_reports SET case_id = $2, assessed_category = $3 WHERE id = $1", reportID, next, string(category))
+	must(t, err)
+	must(t, holder.Commit(ctx))
+	return <-done
+}
+
+func TestResolveRefusesAReportWhoseCaseChangedBeforeItWasLocked(t *testing.T) {
+	t.Parallel()
+	f := setupSanctions(t)
+	_, s := f.open(t)
+	from, members := f.newCase(t, s.StoreID, policy.Fraud, SeverityLow, 2)
+	to, _ := f.newCase(t, s.StoreID, policy.Counterfeit, SeverityLow, 1)
+	version := f.reportOf(t, members[0].ID).Version
+	err := f.changeReportCaseWhileWaiting(t, from.ID, members[0].ID, to.ID, policy.Counterfeit, func() error {
+		_, err := f.module.ResolveReport(context.Background(), ResolveReportInput{ReportID: members[0].ID, AdminID: 8, Outcome: OutcomeInsufficient, ExpectedVersion: version})
+		return err
+	})
+	if apperr.KindOf(err) != apperr.KindVersionConflict {
+		t.Fatalf("案件換掉了要回版本衝突：%v", err)
+	}
+	if n := f.countRows(t, "SELECT count(*) FROM moderation.store_reports WHERE id = $1 AND outcome IS NULL", members[0].ID); n != 1 {
+		t.Fatalf("檢舉不得被處理：%d", n)
+	}
+}
+
+func TestMoveRefusesAReportWhoseCaseChangedBeforeItWasLocked(t *testing.T) {
+	t.Parallel()
+	f := setupSanctions(t)
+	_, s := f.open(t)
+	from, members := f.newCase(t, s.StoreID, policy.Fraud, SeverityLow, 2)
+	to, _ := f.newCase(t, s.StoreID, policy.Counterfeit, SeverityLow, 1)
+	version := f.reportOf(t, members[0].ID).Version
+	severity := SeverityLow
+	err := f.changeReportCaseWhileWaiting(t, from.ID, members[0].ID, to.ID, policy.Counterfeit, func() error {
+		_, err := f.module.MoveReport(context.Background(), MoveReportInput{ReportID: members[0].ID, AdminID: 9, AssessedCategory: policy.Privacy, Target: CaseTarget{OpenNew: &severity}, ExpectedVersion: version})
+		return err
+	})
+	if apperr.KindOf(err) != apperr.KindVersionConflict {
+		t.Fatalf("案件換掉了要回版本衝突：%v", err)
+	}
+	if n := f.countRows(t, "SELECT count(*) FROM moderation.report_case_moves WHERE report_id = $1", members[0].ID); n != 0 {
+		t.Fatalf("不得留下移動紀錄：%d", n)
+	}
+}

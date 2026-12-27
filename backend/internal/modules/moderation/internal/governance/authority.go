@@ -559,7 +559,7 @@ func validateNotice(order sanction.AuthorityOrder, target sanction.AuthorityOrde
 		day := civilDay(*in.RecheckOn)
 		v.recheckOn = &day
 	case sanction.AuthorityNoticeMeasure:
-		named := slices.ContainsFunc(derived, func(d store.AuthorityOrderMeasureTargetsRow) bool { return target.Names(d.AccountID, d.StoreID) })
+		named := slices.ContainsFunc(derived, func(d store.AuthorityOrderMeasureTargetsRow) bool { return target.Names(d.AccountID, *d.StoreID) })
 		if !order.Kind.MeasureCanNotify() || !named {
 			return noticeValue{}, invalidOn(field+".Kind", text.AuthorityOrderMeasureIsNoticeInvalid())
 		}

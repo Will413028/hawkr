@@ -36,31 +36,35 @@ func (s *Service) Move(ctx context.Context, in sanction.MoveReportInput) (sancti
 		if err != nil {
 			return err
 		}
-		locked, err := lockReport(ctx, q, in.ReportID, in.ExpectedVersion)
+		current, err := q.ReportByID(ctx, in.ReportID)
 		if err != nil {
 			return err
 		}
 		category := string(in.AssessedCategory)
-		var source *store.ModerationStoreCase
-		var target *store.ModerationStoreCase
-		if locked.CaseID != nil {
-			ids := []uuid.UUID{*locked.CaseID}
-			if open, err := q.OpenCaseOf(ctx, store.OpenCaseOfParams{StoreID: locked.StoreID, Category: category}); err == nil {
+		var rows []store.ModerationStoreCase
+		if current.CaseID != nil {
+			ids := []uuid.UUID{*current.CaseID}
+			if open, err := q.OpenCaseOf(ctx, store.OpenCaseOfParams{StoreID: current.StoreID, Category: category}); err == nil {
 				ids = append(ids, open.ID)
 			} else if !errors.Is(err, pgx.ErrNoRows) {
 				return err
 			}
-			rows, err := q.LockCases(ctx, ids)
-			if err != nil {
+			if rows, err = q.LockCases(ctx, ids); err != nil {
 				return err
 			}
-			for i := range rows {
-				switch {
-				case rows[i].ID == *locked.CaseID:
-					source = &rows[i]
-				case rows[i].Category == category && rows[i].ClosedAt == nil:
-					target = &rows[i]
-				}
+		}
+		locked, err := lockReportInCase(ctx, q, in.ReportID, in.ExpectedVersion, current.CaseID)
+		if err != nil {
+			return err
+		}
+		var source *store.ModerationStoreCase
+		var target *store.ModerationStoreCase
+		for i := range rows {
+			switch {
+			case locked.CaseID != nil && rows[i].ID == *locked.CaseID:
+				source = &rows[i]
+			case rows[i].Category == category && rows[i].ClosedAt == nil:
+				target = &rows[i]
 			}
 		}
 		facts, err := reportFactsOf(ctx, q, locked, owner.Closed)

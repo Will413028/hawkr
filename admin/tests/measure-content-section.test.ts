@@ -5,6 +5,7 @@ import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
 	MeasureActorSchema,
+	MeasureKind,
 	MeasureSchema,
 	ViolationSchema,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
@@ -12,7 +13,6 @@ import {
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import {
 	MeasureBasis,
-	MeasureKind,
 	MeasurePeriodSchema,
 	MeasureState,
 	RevokeReason,

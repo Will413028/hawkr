@@ -23,7 +23,7 @@ func ids(n int) []uuid.UUID {
 
 func violationInput(finding *sanction.NewFinding, cited ...uuid.UUID) sanction.CreateMeasureInput {
 	return sanction.CreateMeasureInput{
-		AdminID: 7, StoreID: 100, Kind: sanction.MeasureWarning, StatementToSeller: "商品頁宣稱有機", Note: "客服轉來兩筆檢舉",
+		AdminID: 7, StoreID: 100, Kind: sanction.MeasureWarning, Statement: "商品頁宣稱有機", Note: "客服轉來兩筆檢舉",
 		Violation: &sanction.ViolationBasis{Finding: finding, CitedFindingIDs: cited},
 	}
 }
@@ -34,7 +34,7 @@ func newFinding(sources ...uuid.UUID) *sanction.NewFinding {
 
 func terminationInput(cited ...uuid.UUID) sanction.CreateMeasureInput {
 	return sanction.CreateMeasureInput{
-		AdminID: 7, StoreID: 100, Kind: sanction.MeasureTermination, StatementToSeller: "未改善", Note: "內部",
+		AdminID: 7, StoreID: 100, Kind: sanction.MeasureTermination, Statement: "未改善", Note: "內部",
 		Termination: &sanction.TerminationBasis{
 			Ground:    seller.GroundMaterialBreach,
 			Violation: &sanction.ViolationBasis{CitedFindingIDs: cited},
@@ -154,7 +154,7 @@ func TestRequestHashStillSeparatesEveryOtherField(t *testing.T) {
 	changes := map[string]func(in *sanction.CreateMeasureInput){
 		"店家":     func(in *sanction.CreateMeasureInput) { in.StoreID = 101 },
 		"種類":     func(in *sanction.CreateMeasureInput) { in.Kind = sanction.MeasureSuspension },
-		"給賣家的理由": func(in *sanction.CreateMeasureInput) { in.StatementToSeller = "別的理由" },
+		"給賣家的理由": func(in *sanction.CreateMeasureInput) { in.Statement = "別的理由" },
 		"內部註記":   func(in *sanction.CreateMeasureInput) { in.Note = "別的註記" },
 		"結束時間":   func(in *sanction.CreateMeasureInput) { in.EndsAt = &end },
 		"類別":     func(in *sanction.CreateMeasureInput) { in.Violation.Finding.Category = policy.Counterfeit },

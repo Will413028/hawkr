@@ -185,7 +185,7 @@ func TestEveryDeclaredProcedureBehavesAsDeclaredForASuspendedAccount(t *testing.
 func TestSuspendedAccountCannotWriteSocialButViewsAsAGuest(t *testing.T) {
 	h := suspendedEntry()
 	methods := socialv1alpha1.File_hawkr_social_v1alpha1_social_proto.Services().ByName("SocialAppService").Methods()
-	if methods.Len() != 24 {
+	if methods.Len() != 23 {
 		t.Fatalf("SocialAppService 有 %d 支方法", methods.Len())
 	}
 	reads := 0
@@ -203,8 +203,8 @@ func TestSuspendedAccountCannotWriteSocialButViewsAsAGuest(t *testing.T) {
 			t.Errorf("%s：%d %q called=%v，預期 ACCOUNT_SUSPENDED", proc, rec.Code, rec.Body, s.Called)
 		}
 	}
-	if reads != 6 {
-		t.Errorf("SocialAppService 的讀取方法有 %d 支，預期 6（GetMyPost、ListMyPosts、ListStoreComments、GetStoreSocialSummary、ListMySanctions、ListMyHiddenContent）", reads)
+	if reads != 5 {
+		t.Errorf("SocialAppService 的讀取方法有 %d 支，預期 5（GetMyPost、ListMyPosts、ListStoreComments、GetStoreSocialSummary、ListMyHiddenContent）", reads)
 	}
 	rec, s := callAs(t, h, "suspended", http.MethodPost, "/hawkr.social.v1alpha1.SocialPublicService/RecordPostView")
 	if rec.Code != http.StatusOK || !s.Called || s.Principal {
@@ -367,7 +367,6 @@ func TestSuspendedAccountCannotUpgradeALegacyRESTConnection(t *testing.T) {
 func TestSuspendedAccountCanReadItsOwnSanctionsAndManageItsBlocks(t *testing.T) {
 	h := suspendedEntry()
 	for _, proc := range []string{
-		"/hawkr.social.v1alpha1.SocialAppService/ListMySanctions",
 		"/hawkr.social.v1alpha1.SocialAppService/ListMyHiddenContent",
 		"/hawkr.buyer.v1alpha1.BuyerAppService/ListBlockedBuyers",
 		"/hawkr.buyer.v1alpha1.BuyerAppService/ListBlockedStores",

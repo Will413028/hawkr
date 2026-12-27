@@ -31,13 +31,13 @@ func measureFixture() moderation.Measure {
 	return moderation.Measure{
 		ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000002"), AccountID: 7, StoreID: 11, Kind: moderation.MeasureSuspension, Basis: moderation.BasisRisk,
 		RiskGround: &ground, ReviewBy: &end, Status: moderation.MeasureStatusEnforced, Version: 9, CurrentRevision: 2, Creator: moderation.MeasureActor{AdminID: int64Ptr(7771)}, CreatedAt: at, StartsAt: at,
-		StatementToSeller: "商品說明不實", EndsAt: &end, State: moderation.StateActive,
+		Statement: "商品說明不實", EndsAt: &end, State: moderation.StateActive,
 		Findings: []moderation.Violation{{ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000003"), Category: policy.MisleadingInfo, Severity: moderation.SeverityMedium, CreatedByAdminID: 7772, CreatedAt: at}},
 		Requests: []moderation.MeasureRequest{{
 			ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000004"), Kind: moderation.RequestKindAppeal, State: moderation.RequestRejected, Reason: "我沒有",
 			SubmittedAt: at, DecisionReason: &decision, DecidedAt: &at, Decider: &moderation.MeasureActor{AdminID: int64Ptr(7773)},
 		}},
-		Revisions: []moderation.MeasureRevision{{Revision: 1, StatementToSeller: "舊的理由不可外流", Author: moderation.MeasureActor{AdminID: int64Ptr(7774)}, CreatedAt: at}},
+		Revisions: []moderation.MeasureRevision{{Revision: 1, Statement: "舊的理由不可外流", Author: moderation.MeasureActor{AdminID: int64Ptr(7774)}, CreatedAt: at}},
 	}
 }
 

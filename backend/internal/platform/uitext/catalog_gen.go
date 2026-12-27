@@ -143,6 +143,20 @@ func (t Text) AdminModerationCaseReportOutcomeUnset() Message {
 	return CatalogMessage("admin.moderation.CaseReport.outcome_unset", ZhTW, "審核中")
 }
 
+func (t Text) AdminModerationMeasureKindLabel(v string) (Message, bool) {
+	switch v {
+	case "WARNING":
+		return CatalogMessage("admin.moderation.MeasureKind.label.MEASURE_KIND_WARNING", ZhTW, "警告"), true
+	case "SUSPENSION":
+		return CatalogMessage("admin.moderation.MeasureKind.label.MEASURE_KIND_SUSPENSION", ZhTW, "停權"), true
+	case "TERMINATION":
+		return CatalogMessage("admin.moderation.MeasureKind.label.MEASURE_KIND_TERMINATION", ZhTW, "終止合作"), true
+	case "CONTENT_TAKEDOWN":
+		return CatalogMessage("admin.moderation.MeasureKind.label.MEASURE_KIND_CONTENT_TAKEDOWN", ZhTW, "內容下架"), true
+	}
+	return Message{}, false
+}
+
 func (t Text) AdminOrderingRecipientRevealReason(v string) (Message, bool) {
 	switch v {
 	case "BUYER_COMPLAINT":

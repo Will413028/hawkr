@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/ledger"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
@@ -134,7 +135,7 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in sanction.AssessRepost
 	evidenceRef := in.EvidenceRef
 	if confidence == contentmatch.MatchConfidenceHigh {
 		created, err := s.createContentMatchInTx(ctx, sanction.CreateContentMatchMeasureInput{
-			MatchEventID: event.ID, StoreID: owner.StoreID, StatementToSeller: text.MeasureContentMatchAutoStatement().String(),
+			MatchEventID: event.ID, StoreID: owner.StoreID, Statement: text.MeasureContentMatchAutoStatement().String(),
 			DerivedFromMeasureID: root.ID, Takedown: sanction.ContentTakedown{Contents: []sanction.TakedownContent{{ContentRef: in.Content, EvidenceRef: in.EvidenceRef}}},
 		}, true)
 		if err != nil {
@@ -476,7 +477,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 					if err != nil {
 						return err
 					}
-					revoked, err := s.revoke(ctx, q, plan, target, sanction.MeasureActor{AdminID: &adminID}, sanction.RevokeAdminCorrection, now, &open, closeReview)
+					revoked, err := s.revoke(ctx, q, plan, target, sanction.MeasureActor{AdminID: &adminID}, sanction.RevokeAdminCorrection, now, &open, ownRows{review: closeReview})
 					if err != nil {
 						return err
 					}
@@ -579,12 +580,12 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 			evidenceRef = &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerKind(*review.EvidenceOwnerKind), SnapshotID: *review.EvidenceSnapshotID}
 		}
 		created, err := s.create(ctx, q, sanction.CreateMeasureInput{
-			AdminID: adminID, StoreID: review.StoreID, Kind: sanction.MeasureContentTakedown, StatementToSeller: statementText,
+			AdminID: adminID, StoreID: review.StoreID, Kind: sanction.MeasureContentTakedown, Statement: statementText,
 			Violation:            &sanction.ViolationBasis{Finding: &sanction.NewFinding{Category: category, Severity: severity}},
 			Takedown:             &sanction.ContentTakedown{Contents: []sanction.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentKind, ID: review.ContentID}, EvidenceRef: evidenceRef}}},
 			DerivedFromMeasureID: &review.SourceMeasureID, Derivation: &derivation, AutomatedDetection: true,
 			AutomatedDecision: &automatedDecision,
-		}, nil, sanction.MeasureActor{AdminID: &adminID}, false, &lockedStore)
+		}, nil, sanction.MeasureActor{AdminID: &adminID}, false, &lockedStore, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -620,8 +621,8 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 		if err != nil {
 			return nil, err
 		}
-		nextStatement := target.StatementToSeller
-		if statement != nil && *statement != target.StatementToSeller {
+		nextStatement := target.Statement
+		if statement != nil && *statement != target.Statement {
 			if current.Appeal() != nil {
 				return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.ActionUnavailableRequestPendingFrozenUpdateStatement())
 			}
@@ -633,18 +634,18 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 		if err := closeContent(ctx); err != nil {
 			return nil, err
 		}
-		finding, err := q.InsertViolation(ctx, store.InsertViolationParams{
+		finding, err := ledger.AddFinding(ctx, q, ledger.Finding{Violation: store.InsertViolationParams{
 			ID: uuid.NewV7(), StoreID: target.StoreID, AccountID: target.AccountID, Category: string(category), Severity: string(severity),
-			EscalatedFrom: (*string)(escalatedFrom), OriginMeasureID: target.ID, AdminID: adminID, Now: now,
-		})
+			EscalatedFrom: (*string)(escalatedFrom), OriginMeasureID: &target.ID, AdminID: adminID, Now: now,
+		}})
 		if err != nil {
 			return nil, err
 		}
-		if err := q.InsertMeasureFinding(ctx, store.InsertMeasureFindingParams{MeasureID: target.ID, ViolationID: finding.ID}); err != nil {
+		if err := ledger.Cite(ctx, q, target.ID, finding.ID); err != nil {
 			return nil, err
 		}
 		updated, err := q.ConfirmContentMatchMeasure(ctx, store.ConfirmContentMatchMeasureParams{
-			LeadFindingID: &finding.ID, StatementToSeller: nextStatement, Now: now, AdminID: adminID, ID: target.ID, ExpectedVersion: target.Version,
+			LeadFindingID: &finding.ID, Statement: nextStatement, Now: now, AdminID: adminID, ID: target.ID, ExpectedVersion: target.Version,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, errMeasureVersion()
@@ -652,7 +653,7 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 		if err != nil {
 			return nil, err
 		}
-		if err := events.Publish(ctx, s.d.Events, sanction.MeasureRevised{EventID: uuid.NewV7(), OccurredAt: now, MeasureID: target.ID, StoreID: target.StoreID, AccountID: target.AccountID, Revision: updated.CurrentRevision, EndsAt: updated.EndsAt}); err != nil {
+		if err := events.Publish(ctx, s.d.Events, sanction.MeasureRevised{EventID: uuid.NewV7(), OccurredAt: now, MeasureID: target.ID, StoreID: *target.StoreID, AccountID: target.AccountID, Revision: updated.CurrentRevision, EndsAt: updated.EndsAt}); err != nil {
 			return nil, err
 		}
 	} else {
@@ -666,7 +667,7 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 		if len(fields) > 0 {
 			return nil, apperr.ForUser(apperr.KindInvalidInput, text.MeasureFindingAlreadyExists()).On(fields...)
 		}
-		changed := statement != nil && *statement != target.StatementToSeller
+		changed := statement != nil && *statement != target.Statement
 		if changed {
 			if current.Appeal() != nil {
 				return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.ActionUnavailableRequestPendingFrozenUpdateStatement())
@@ -679,14 +680,14 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 			return nil, err
 		}
 		if changed {
-			updated, err := q.AdvanceMeasureRevision(ctx, store.AdvanceMeasureRevisionParams{ID: target.ID, ExpectedVersion: target.Version, StatementToSeller: *statement, EndsAt: target.EndsAt, AdminID: &adminID, Now: now})
+			updated, err := ledger.Revise(ctx, q, store.AdvanceMeasureRevisionParams{ID: target.ID, ExpectedVersion: target.Version, Statement: *statement, EndsAt: target.EndsAt, AdminID: &adminID, Now: now})
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, errMeasureVersion()
 			}
 			if err != nil {
 				return nil, err
 			}
-			if err := events.Publish(ctx, s.d.Events, sanction.MeasureRevised{EventID: uuid.NewV7(), OccurredAt: now, MeasureID: target.ID, StoreID: target.StoreID, AccountID: target.AccountID, Revision: updated.CurrentRevision, EndsAt: updated.EndsAt}); err != nil {
+			if err := events.Publish(ctx, s.d.Events, sanction.MeasureRevised{EventID: uuid.NewV7(), OccurredAt: now, MeasureID: target.ID, StoreID: *target.StoreID, AccountID: target.AccountID, Revision: updated.CurrentRevision, EndsAt: updated.EndsAt}); err != nil {
 				return nil, err
 			}
 		}

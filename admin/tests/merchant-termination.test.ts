@@ -5,6 +5,7 @@ import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
 	LinkedIdentity,
+	MeasureKind,
 	type TerminationOption,
 	TerminationOptionSchema,
 	TerminationViolationRequirement,
@@ -12,7 +13,6 @@ import {
 
 import {
 	MeasureBasis,
-	MeasureKind,
 	MeasurePeriodSchema,
 	MeasureState,
 	RevokeReason,
@@ -155,7 +155,14 @@ function ready(
 }
 
 test("文字窮舉 enum：種類、依據、終止事由、撤銷原因（共用目錄）與身分類別（admin 單端的表）", () => {
-	assertCatalogCovers("measureKindLabel", measureKindLabel, MeasureKind);
+	assertCatalogCovers("measureKindLabel", measureKindLabel, {
+		WARNING: MeasureKind.WARNING,
+		SUSPENSION: MeasureKind.SUSPENSION,
+		TERMINATION: MeasureKind.TERMINATION,
+		CONTENT_TAKEDOWN: MeasureKind.CONTENT_TAKEDOWN,
+	});
+	assert.equal(measureKindLabel(MeasureKind.BUYER_RESTRICTION), "未知");
+	assert.equal(measureKindLabel(MeasureKind.ACCOUNT_SUSPENSION), "未知");
 	assertCatalogCovers("measureBasisLabel", measureBasisLabel, MeasureBasis);
 	assertCatalogCovers(
 		"terminationGroundLabel",

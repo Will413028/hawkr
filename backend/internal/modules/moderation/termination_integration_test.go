@@ -35,8 +35,8 @@ func (f *fixture) terminate(t *testing.T, storeID int64, ground seller.Terminati
 }
 
 func (f *fixture) createTermination(storeID int64, ground seller.TerminationGround, mutate func(*CreateMeasureInput)) (CreateMeasureResult, error) {
-	in := CreateMeasureInput{
-		AdminID: 7, StoreID: storeID, Kind: MeasureTermination, StatementToSeller: "終止合作", Note: "內部紀錄",
+	in := CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: storeID, Kind: MeasureTermination, Statement: "終止合作", Note: "內部紀錄",
 		Termination: &TerminationBasis{Ground: ground},
 	}
 	if mutate != nil {
@@ -86,8 +86,8 @@ func TestInsertMeasureReturnsLinkedSourceUniqueViolation(t *testing.T) {
 	derivation := "LINKED_ACCOUNT"
 	insert := func() error {
 		_, err := store.New(f.db.Conn(context.Background())).InsertMeasure(context.Background(), store.InsertMeasureParams{
-			ID: uuid.NewV7(), AccountID: source.AccountID, StoreID: sourceStore.StoreID,
-			Kind: string(MeasureTermination), Basis: string(BasisContract), StatementToSeller: "終止合作",
+			ID: uuid.NewV7(), AccountID: source.AccountID, StoreID: &sourceStore.StoreID,
+			Kind: string(MeasureTermination), Basis: string(BasisContract), Statement: "終止合作",
 			StartsAt: f.now, TerminationGround: &ground, DerivedFromMeasureID: &sourceID, Derivation: &derivation,
 			AdminID: &adminID, AutomatedDecision: "NOT", Now: f.now,
 		})
@@ -169,7 +169,7 @@ func TestNoticeTerminationIsScheduledThenTakesEffect(t *testing.T) {
 		t.Fatalf("after=%+v", after)
 	}
 	last := after.Revisions[1]
-	if last.Author.AdminID != nil || last.Author.SystemCause == nil || *last.Author.SystemCause != MeasureSystemCauseStoreClosed || last.StatementToSeller != "終止合作" {
+	if last.Author.AdminID != nil || last.Author.SystemCause == nil || *last.Author.SystemCause != MeasureSystemCauseStoreClosed || last.Statement != "終止合作" {
 		t.Fatalf("系統版本：%+v", last)
 	}
 	if got := ended.all(); len(got) != 1 || got[0].MeasureID != m.ID {
@@ -194,7 +194,7 @@ func TestTerminationSchemaConstraints(t *testing.T) {
 		tx, err := f.db.Pool().Begin(ctx)
 		must(t, err)
 		defer func() { _ = tx.Rollback(ctx) }()
-		if _, err = tx.Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, termination_ground, derived_from_measure_id, derivation, statement_to_seller, ends_at,
+		if _, err = tx.Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, termination_ground, derived_from_measure_id, derivation, statement, ends_at,
 				current_revision, created_by_admin_id, created_at, updated_at, starts_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9, CASE WHEN NULLIF($8, '') = 'LINKED_ACCOUNT' THEN 'LINKED_ACCOUNT' END, 'x', $10, 1, 1, $11::timestamptz, $11::timestamptz, $11::timestamptz + $12::interval)`,
 			id, accountID, s.StoreID, kind, basis, riskGround, review, ground, source, ends, f.now, fmt.Sprintf("%d hours", int(startsOffset.Hours()))); err != nil {
@@ -506,7 +506,7 @@ func TestMaterialBreachNeedsAFindingOlderThanSevenDays(t *testing.T) {
 	_, s2 := f.open(t)
 	warn2 := f.violate(t, s2.StoreID, SeverityLow, MeasureWarning, nil)
 	f.now = f.now.Add(8 * 24 * time.Hour)
-	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: warn2.ID, AdminID: 9, ExpectedVersion: warn2.Version, Reason: RevokeOther, RevokeFindings: true})
+	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: warn2.ID, AdminID: 9, ExpectedVersion: warn2.Version, Reason: RevokeOther, RevokeFindings: true})
 	must(t, err)
 	_, err = f.createTermination(s2.StoreID, seller.GroundMaterialBreach, func(in *CreateMeasureInput) {
 		in.Termination.Violation = &ViolationBasis{CitedFindingIDs: []uuid.UUID{warn2.Findings[0].ID}}

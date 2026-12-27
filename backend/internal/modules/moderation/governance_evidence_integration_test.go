@@ -192,38 +192,38 @@ func TestMeasureRevisionsRecordEachSellerVisibleVersion(t *testing.T) {
 		t.Fatalf("current revision=%d", v.CurrentRevision)
 	}
 	if n := f.countRows(t, `SELECT count(*) FROM moderation.measure_revisions WHERE measure_id = $1 AND revision = 1 AND admin_id = 7 AND created_at = $2
-		AND statement_to_seller = $3 AND ends_at = $4`, v.ID, f.now, v.StatementToSeller, ends); n != 1 {
+		AND statement = $3 AND ends_at = $4`, v.ID, f.now, v.Statement, ends); n != 1 {
 		t.Fatalf("第 1 版：%d", n)
 	}
 	longer := f.now.Add(72 * time.Hour)
-	if _, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: v.ID, AdminID: 0, ExpectedVersion: v.Version, ChangeEndsAt: true, EndsAt: &longer}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: 0, ExpectedVersion: v.Version, ChangeEndsAt: true, EndsAt: &longer}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("沒有管理員：%v", err)
 	}
-	if _, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: v.ID, AdminID: 8, ExpectedVersion: v.Version + 1, ChangeEndsAt: true, EndsAt: &longer}); apperr.KindOf(err) != apperr.KindVersionConflict {
+	if _, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: 8, ExpectedVersion: v.Version + 1, ChangeEndsAt: true, EndsAt: &longer}); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("stale：%v", err)
 	}
 	f.now = f.now.Add(time.Hour)
-	updated, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: v.ID, AdminID: 8, ExpectedVersion: v.Version, ChangeEndsAt: true, EndsAt: &longer})
+	updated, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: 8, ExpectedVersion: v.Version, ChangeEndsAt: true, EndsAt: &longer})
 	must(t, err)
 	if updated.Version != v.Version+1 || updated.CurrentRevision != 2 {
 		t.Fatalf("updated version=%d revision=%d", updated.Version, updated.CurrentRevision)
 	}
 	if n := f.countRows(t, `SELECT count(*) FROM moderation.measure_revisions WHERE measure_id = $1 AND revision = 2 AND admin_id = 8 AND created_at = $2
-		AND statement_to_seller = $3 AND ends_at = $4`, v.ID, f.now, v.StatementToSeller, longer); n != 1 {
+		AND statement = $3 AND ends_at = $4`, v.ID, f.now, v.Statement, longer); n != 1 {
 		t.Fatalf("結束時間的版本：%d", n)
 	}
 	statement := "新的理由"
 	f.now = f.now.Add(time.Hour)
-	again, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: v.ID, AdminID: 9, ExpectedVersion: updated.Version, StatementToSeller: &statement})
+	again, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: 9, ExpectedVersion: updated.Version, Statement: &statement})
 	must(t, err)
 	if again.CurrentRevision != 3 {
 		t.Fatalf("revision=%d", again.CurrentRevision)
 	}
 	if n := f.countRows(t, `SELECT count(*) FROM moderation.measure_revisions WHERE measure_id = $1 AND revision = 3 AND admin_id = 9
-		AND statement_to_seller = $2 AND ends_at = $3`, v.ID, statement, longer); n != 1 {
+		AND statement = $2 AND ends_at = $3`, v.ID, statement, longer); n != 1 {
 		t.Fatalf("理由的版本（結束時間沿用目前的）：%d", n)
 	}
-	same, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: v.ID, AdminID: 9, ExpectedVersion: again.Version, StatementToSeller: &statement})
+	same, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: 9, ExpectedVersion: again.Version, Statement: &statement})
 	must(t, err)
 	if same.Version != again.Version || same.CurrentRevision != 3 {
 		t.Fatalf("沒有改變不能產生版本：%+v", same)
@@ -232,11 +232,11 @@ func TestMeasureRevisionsRecordEachSellerVisibleVersion(t *testing.T) {
 		t.Fatalf("版本數：%d", n)
 	}
 	got := f.measureOf(t, v.ID)
-	if len(got.Revisions) != 3 || got.Revisions[0].StatementToSeller != v.StatementToSeller || got.Revisions[2].StatementToSeller != statement ||
+	if len(got.Revisions) != 3 || got.Revisions[0].Statement != v.Statement || got.Revisions[2].Statement != statement ||
 		!got.Revisions[0].EndsAt.Equal(ends) || !got.Revisions[1].EndsAt.Equal(longer) || got.Revisions[1].Author.AdminID == nil || *got.Revisions[1].Author.AdminID != 8 {
 		t.Fatalf("revisions=%+v", got.Revisions)
 	}
-	if n := f.countRows(t, "SELECT count(*) FROM moderation.measures WHERE id = $1 AND statement_to_seller = $2 AND ends_at = $3 AND current_revision = 3", v.ID, statement, longer); n != 1 {
+	if n := f.countRows(t, "SELECT count(*) FROM moderation.measures WHERE id = $1 AND statement = $2 AND ends_at = $3 AND current_revision = 3", v.ID, statement, longer); n != 1 {
 		t.Fatalf("measures 存的是目前值（第 3 版的理由與結束時間）：%d", n)
 	}
 	warning := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
@@ -245,9 +245,9 @@ func TestMeasureRevisionsRecordEachSellerVisibleVersion(t *testing.T) {
 	}
 	f.assertCurrentValuesMatchHistory(t)
 	for name, sql := range map[string]string{
-		"第 0 版":    "INSERT INTO moderation.measure_revisions (measure_id, revision, statement_to_seller, admin_id, created_at) VALUES ($1, 0, 'x', 1, now())",
-		"空的理由":     "INSERT INTO moderation.measure_revisions (measure_id, revision, statement_to_seller, admin_id, created_at) VALUES ($1, 9, '', 1, now())",
-		"重複的版本":    "INSERT INTO moderation.measure_revisions (measure_id, revision, statement_to_seller, admin_id, created_at) VALUES ($1, 1, 'x', 1, now())",
+		"第 0 版":    "INSERT INTO moderation.measure_revisions (measure_id, revision, statement, admin_id, created_at) VALUES ($1, 0, 'x', 1, now())",
+		"空的理由":     "INSERT INTO moderation.measure_revisions (measure_id, revision, statement, admin_id, created_at) VALUES ($1, 9, '', 1, now())",
+		"重複的版本":    "INSERT INTO moderation.measure_revisions (measure_id, revision, statement, admin_id, created_at) VALUES ($1, 1, 'x', 1, now())",
 		"目前的版本不存在": "UPDATE moderation.measures SET current_revision = 9 WHERE id = $1",
 	} {
 		if _, err := f.db.Conn(ctx).Exec(ctx, sql, v.ID); err == nil {
@@ -263,7 +263,7 @@ func TestAppealRecordsTheRevisionItWasSubmittedAgainst(t *testing.T) {
 	accountID, _, v := f.appealable(t)
 	statement := "第二版的理由"
 	f.now = f.now.Add(time.Hour)
-	second, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: v.ID, AdminID: 8, ExpectedVersion: v.Version, StatementToSeller: &statement})
+	second, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: 8, ExpectedVersion: v.Version, Statement: &statement})
 	must(t, err)
 	appealed := f.appeal(t, accountID, second, "誤判")
 	if appealed.Appeal().Revision != 2 || appealed.CurrentRevision != 2 {
@@ -271,13 +271,13 @@ func TestAppealRecordsTheRevisionItWasSubmittedAgainst(t *testing.T) {
 	}
 	shorter := appealed.EndsAt.Add(-time.Hour)
 	admin := f.measureOf(t, v.ID)
-	third, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: v.ID, AdminID: 8, ExpectedVersion: admin.Version, ChangeEndsAt: true, EndsAt: &shorter})
+	third, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: 8, ExpectedVersion: admin.Version, ChangeEndsAt: true, EndsAt: &shorter})
 	must(t, err)
 	if third.CurrentRevision != 3 || third.Appeal().Revision != 2 {
 		t.Fatalf("申訴之後的修改不能改申訴的版本：current=%d appeal=%d", third.CurrentRevision, third.Appeal().Revision)
 	}
 	got := f.measureOf(t, v.ID)
-	if got.Appeal().Revision != 2 || got.CurrentRevision != 3 || got.Revisions[got.Appeal().Revision-1].StatementToSeller != statement {
+	if got.Appeal().Revision != 2 || got.CurrentRevision != 3 || got.Revisions[got.Appeal().Revision-1].Statement != statement {
 		t.Fatalf("got=%+v", got)
 	}
 	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE moderation.measure_requests SET revision = 9 WHERE measure_id = $1", v.ID); err == nil {
@@ -352,7 +352,7 @@ func TestMeasureNotesAreAppendOnlyAndDoNotBumpAnyVersion(t *testing.T) {
 	if adminView.Version != v.Version+1 || appealed.Version != v.Version+1 {
 		t.Fatalf("appealed.Version=%d", appealed.Version)
 	}
-	decided, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: v.ID, AdminID: 7, ExpectedVersion: adminView.Version, Outcome: RequestAccepted, Reason: "接受"})
+	decided, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: v.ID, AdminID: 7, ExpectedVersion: adminView.Version, Outcome: RequestAccepted, Reason: "接受"})
 	must(t, err)
 	if _, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: v.ID, AdminID: 9, Body: "已撤銷之後的說明"}); err != nil {
 		t.Fatal(err)
@@ -418,7 +418,7 @@ func TestMeasureCreateAndNoteResponsesEqualTheStoredRows(t *testing.T) {
 		t.Fatalf("revisions created=%+v read=%+v", created.Revisions, read.Revisions)
 	}
 	cr, rr := created.Revisions[0], read.Revisions[0]
-	if cr.Revision != rr.Revision || cr.StatementToSeller != rr.StatementToSeller || !sameAdmin(cr.Author.AdminID, rr.Author.AdminID) ||
+	if cr.Revision != rr.Revision || cr.Statement != rr.Statement || !sameAdmin(cr.Author.AdminID, rr.Author.AdminID) ||
 		!cr.CreatedAt.Equal(rr.CreatedAt) || (cr.EndsAt == nil) != (rr.EndsAt == nil) || (cr.EndsAt != nil && !cr.EndsAt.Equal(*rr.EndsAt)) {
 		t.Fatalf("建立的第 1 版與之後讀到的不同：\n created %+v\n read    %+v", cr, rr)
 	}

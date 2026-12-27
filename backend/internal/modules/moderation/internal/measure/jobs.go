@@ -81,17 +81,14 @@ func (s *Service) closeEndedOf(ctx context.Context, q *store.Queries, accountID 
 	if err != nil || len(ended) == 0 {
 		return 0, err
 	}
-	closed, err := s.closeEndedRemediations(ctx, q, ended, now)
-	if err != nil {
-		return 0, err
-	}
 	for _, m := range ended {
-		if !slices.ContainsFunc(closed, func(r store.ModerationMeasureRequest) bool { return r.MeasureID == m.ID }) {
-			continue
-		}
 		if _, err := q.TouchMeasure(ctx, store.TouchMeasureParams{ID: m.ID, ExpectedVersion: m.Version, Now: now}); err != nil {
 			return 0, err
 		}
+	}
+	closed, err := s.closeEndedRemediations(ctx, q, ended, now)
+	if err != nil {
+		return 0, err
 	}
 	return len(closed), nil
 }

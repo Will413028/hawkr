@@ -14,38 +14,7 @@ import (
 )
 
 type Authored interface {
-	MySanctions(ctx context.Context, buyerID int64, after *social.SanctionCursor, size int32) (social.SanctionPage, error)
 	MyHiddenContent(ctx context.Context, buyerID int64, after *social.HiddenCursor, size int32) (social.HiddenPage, error)
-}
-
-func (h *App) ListMySanctions(ctx context.Context, req *connect.Request[pb.ListMySanctionsRequest]) (*connect.Response[pb.ListMySanctionsResponse], error) {
-	buyerID, err := rpc.AccountBuyerID(ctx, h.buyers)
-	if err != nil {
-		return nil, err
-	}
-	scope := rpc.PageScope(socialv1alpha1connect.SocialAppServiceListMySanctionsProcedure, buyerID)
-	after, err := rpc.ValidCursor[social.SanctionCursor](scope, req.Msg.GetPageToken())
-	if err != nil {
-		return nil, err
-	}
-	page, err := h.authored.MySanctions(ctx, buyerID, after, req.Msg.GetPageSize())
-	if err != nil {
-		return nil, err
-	}
-	out := &pb.ListMySanctionsResponse{Sanctions: make([]*pb.Sanction, len(page.Sanctions))}
-	for i, s := range page.Sanctions {
-		out.Sanctions[i] = &pb.Sanction{
-			Id:         s.ID.String(),
-			Kind:       rpc.EnumToProto[pb.SanctionKind](s.Kind),
-			Category:   rpc.EnumToProto[commonpb.PolicyCategory](s.Category),
-			Reason:     s.Text,
-			CreateTime: timestamppb.New(s.CreatedAt),
-		}
-	}
-	if page.Next != nil {
-		out.NextPageToken = rpc.TokenFor(scope, page.Next)
-	}
-	return connect.NewResponse(out), nil
 }
 
 func (h *App) ListMyHiddenContent(ctx context.Context, req *connect.Request[pb.ListMyHiddenContentRequest]) (*connect.Response[pb.ListMyHiddenContentResponse], error) {

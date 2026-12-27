@@ -48,14 +48,18 @@ func (s *Service) Resolve(ctx context.Context, in sanction.ResolveReportInput) (
 		if err != nil {
 			return err
 		}
-		locked, err := lockReport(ctx, q, in.ReportID, in.ExpectedVersion)
+		current, err := q.ReportByID(ctx, in.ReportID)
 		if err != nil {
 			return err
 		}
-		if locked.CaseID != nil {
-			if _, err := q.LockCase(ctx, *locked.CaseID); err != nil {
+		if current.CaseID != nil {
+			if _, err := q.LockCase(ctx, *current.CaseID); err != nil {
 				return err
 			}
+		}
+		locked, err := lockReportInCase(ctx, q, in.ReportID, in.ExpectedVersion, current.CaseID)
+		if err != nil {
+			return err
 		}
 		facts, err := reportFactsOf(ctx, q, locked, owner.Closed)
 		if err != nil {

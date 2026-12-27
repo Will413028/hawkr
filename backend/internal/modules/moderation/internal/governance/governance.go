@@ -389,6 +389,17 @@ func lockReport(ctx context.Context, q *store.Queries, reportID uuid.UUID, expec
 	return row, nil
 }
 
+func lockReportInCase(ctx context.Context, q *store.Queries, reportID uuid.UUID, expected int64, caseID *uuid.UUID) (store.ModerationStoreReport, error) {
+	row, err := lockReport(ctx, q, reportID, expected)
+	if err != nil {
+		return row, err
+	}
+	if (row.CaseID == nil) != (caseID == nil) || (caseID != nil && *row.CaseID != *caseID) {
+		return row, errReportVersion()
+	}
+	return row, nil
+}
+
 func readReport(ctx context.Context, q *store.Queries, reportID uuid.UUID, now time.Time) (sanction.AdminReport, error) {
 	rows, err := q.ReportDetails(ctx, []uuid.UUID{reportID})
 	if err != nil {

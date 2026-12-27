@@ -148,7 +148,6 @@ var customerEffects = map[string]Effect{
 	"/hawkr.social.v1alpha1.SocialAppService/CancelPostSchedule":    EffectWrite,
 	"/hawkr.social.v1alpha1.SocialAppService/ListStoreComments":     EffectRead,
 	"/hawkr.social.v1alpha1.SocialAppService/GetStoreSocialSummary": EffectRead,
-	"/hawkr.social.v1alpha1.SocialAppService/ListMySanctions":       EffectRead,
 	"/hawkr.social.v1alpha1.SocialAppService/ListMyHiddenContent":   EffectRead,
 
 	"/hawkr.review.v1alpha1.ReviewPublicService/ListProductReviews":    EffectRead,

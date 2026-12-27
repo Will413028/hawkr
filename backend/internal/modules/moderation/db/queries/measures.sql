@@ -1,10 +1,10 @@
 -- name: InsertViolation :one
 INSERT INTO moderation.violations (
-    id, store_id, account_id, category, severity, escalated_from, origin_measure_id,
+    id, store_id, buyer_id, account_id, category, severity, escalated_from, origin_measure_id,
     created_by_admin_id, created_at, updated_at
 )
 VALUES (
-    sqlc.arg(id), sqlc.arg(store_id), sqlc.arg(account_id), sqlc.arg(category), sqlc.arg(severity),
+    sqlc.arg(id), sqlc.narg(store_id), sqlc.narg(buyer_id), sqlc.arg(account_id), sqlc.arg(category), sqlc.arg(severity),
     sqlc.narg(escalated_from), sqlc.arg(origin_measure_id), sqlc.arg(admin_id), sqlc.arg(now), sqlc.arg(now)
 )
 RETURNING *;
@@ -26,24 +26,24 @@ ORDER BY violation_id, report_id;
 -- name: CountRecentMediumViolations :one
 SELECT count(*)
 FROM moderation.violations
-WHERE account_id = sqlc.arg(account_id) AND status = 'ENFORCED' AND COALESCE(escalated_from, severity) = 'MEDIUM'
+WHERE store_id IS NOT NULL AND account_id = sqlc.arg(account_id) AND status = 'ENFORCED' AND COALESCE(escalated_from, severity) = 'MEDIUM'
   AND created_at >= sqlc.arg(since);
 
 -- name: ViolationByID :one
 SELECT *
 FROM moderation.violations
-WHERE id = $1;
+WHERE id = $1 AND store_id IS NOT NULL;
 
 -- name: ViolationsByIDs :many
 SELECT *
 FROM moderation.violations
-WHERE id = ANY(sqlc.arg(ids)::uuid[])
+WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND store_id IS NOT NULL
 ORDER BY id;
 
 -- name: OriginFindings :many
 SELECT *
 FROM moderation.violations
-WHERE origin_measure_id = $1 AND status = 'ENFORCED'
+WHERE origin_measure_id = sqlc.arg(measure_id)::uuid AND store_id IS NOT NULL AND status = 'ENFORCED'
 ORDER BY created_at, id;
 
 -- name: RevokeViolations :many
@@ -61,7 +61,8 @@ RETURNING *;
 -- name: AdminViolations :many
 SELECT *
 FROM moderation.violations v
-WHERE (sqlc.narg(store_id)::bigint IS NULL OR v.store_id = sqlc.narg(store_id))
+WHERE v.store_id IS NOT NULL
+  AND (sqlc.narg(store_id)::bigint IS NULL OR v.store_id = sqlc.narg(store_id))
   AND (sqlc.narg(account_id)::bigint IS NULL OR v.account_id = sqlc.narg(account_id))
   AND (sqlc.narg(status)::text IS NULL OR v.status = sqlc.narg(status))
   AND (
@@ -74,62 +75,62 @@ LIMIT sqlc.arg(page_size);
 -- name: InsertMeasure :one
 WITH created AS (
     INSERT INTO moderation.measures (
-        id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at,
+        id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at,
         termination_ground, derived_from_measure_id, derivation, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
         created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, cancel_unshipped_orders
     )
     VALUES (
-        sqlc.arg(id), sqlc.arg(account_id), sqlc.arg(store_id), sqlc.arg(kind), sqlc.arg(basis), sqlc.narg(risk_ground),
-        sqlc.narg(lead_finding_id), sqlc.narg(review_by), sqlc.arg(statement_to_seller), sqlc.arg(starts_at), sqlc.narg(ends_at),
+        sqlc.arg(id), sqlc.arg(account_id), sqlc.narg(store_id), sqlc.narg(buyer_id), sqlc.arg(kind), sqlc.arg(basis), sqlc.narg(risk_ground),
+        sqlc.narg(lead_finding_id), sqlc.narg(review_by), sqlc.arg(statement), sqlc.arg(starts_at), sqlc.narg(ends_at),
         sqlc.narg(termination_ground), sqlc.narg(derived_from_measure_id), sqlc.narg(derivation), sqlc.narg(source_case_id), sqlc.narg(source_authority_order_id),
         1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated_detection), sqlc.arg(automated_decision), sqlc.arg(now), sqlc.arg(now), sqlc.arg(cancel_unshipped_orders)
     )
     RETURNING *
 ), history AS (
-    INSERT INTO moderation.measure_revisions (measure_id, revision, statement_to_seller, ends_at, admin_id, system_cause, created_at)
-    SELECT id, current_revision, statement_to_seller, ends_at, created_by_admin_id, system_cause, created_at FROM created
+    INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, system_cause, created_at)
+    SELECT id, current_revision, statement, ends_at, created_by_admin_id, system_cause, created_at FROM created
 )
 SELECT * FROM created;
 
 -- name: InsertMeasureWithAdminRequest :one
 WITH created AS (
     INSERT INTO moderation.measures (
-        id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at,
+        id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at,
         termination_ground, derived_from_measure_id, derivation, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
         created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, cancel_unshipped_orders
     )
     VALUES (
-        sqlc.arg(id), sqlc.arg(account_id), sqlc.arg(store_id), sqlc.arg(kind), sqlc.arg(basis), sqlc.narg(risk_ground),
-        sqlc.narg(lead_finding_id), sqlc.narg(review_by), sqlc.arg(statement_to_seller), sqlc.arg(starts_at), sqlc.narg(ends_at),
+        sqlc.arg(id), sqlc.arg(account_id), sqlc.narg(store_id), sqlc.narg(buyer_id), sqlc.arg(kind), sqlc.arg(basis), sqlc.narg(risk_ground),
+        sqlc.narg(lead_finding_id), sqlc.narg(review_by), sqlc.arg(statement), sqlc.arg(starts_at), sqlc.narg(ends_at),
         sqlc.narg(termination_ground), sqlc.narg(derived_from_measure_id), sqlc.narg(derivation), sqlc.narg(source_case_id), sqlc.narg(source_authority_order_id),
         1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated_detection), sqlc.arg(automated_decision), sqlc.arg(now), sqlc.arg(now), sqlc.arg(cancel_unshipped_orders)
     )
     ON CONFLICT (created_by_admin_id, request_id) WHERE system_cause IS NULL DO NOTHING
     RETURNING *
 ), history AS (
-    INSERT INTO moderation.measure_revisions (measure_id, revision, statement_to_seller, ends_at, admin_id, system_cause, created_at)
-    SELECT id, current_revision, statement_to_seller, ends_at, created_by_admin_id, system_cause, created_at FROM created
+    INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, system_cause, created_at)
+    SELECT id, current_revision, statement, ends_at, created_by_admin_id, system_cause, created_at FROM created
 )
 SELECT * FROM created;
 
 -- name: InsertMeasureWithSystemRequest :one
 WITH created AS (
     INSERT INTO moderation.measures (
-        id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at,
+        id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at,
         termination_ground, derived_from_measure_id, derivation, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
         created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, cancel_unshipped_orders
     )
     VALUES (
-        sqlc.arg(id), sqlc.arg(account_id), sqlc.arg(store_id), sqlc.arg(kind), sqlc.arg(basis), sqlc.narg(risk_ground),
-        sqlc.narg(lead_finding_id), sqlc.narg(review_by), sqlc.arg(statement_to_seller), sqlc.arg(starts_at), sqlc.narg(ends_at),
+        sqlc.arg(id), sqlc.arg(account_id), sqlc.narg(store_id), sqlc.narg(buyer_id), sqlc.arg(kind), sqlc.arg(basis), sqlc.narg(risk_ground),
+        sqlc.narg(lead_finding_id), sqlc.narg(review_by), sqlc.arg(statement), sqlc.arg(starts_at), sqlc.narg(ends_at),
         sqlc.narg(termination_ground), sqlc.narg(derived_from_measure_id), sqlc.narg(derivation), sqlc.narg(source_case_id), sqlc.narg(source_authority_order_id),
         1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated_detection), sqlc.arg(automated_decision), sqlc.arg(now), sqlc.arg(now), sqlc.arg(cancel_unshipped_orders)
     )
     ON CONFLICT (system_cause, request_id) WHERE system_cause IS NOT NULL DO NOTHING
     RETURNING *
 ), history AS (
-    INSERT INTO moderation.measure_revisions (measure_id, revision, statement_to_seller, ends_at, admin_id, system_cause, created_at)
-    SELECT id, current_revision, statement_to_seller, ends_at, created_by_admin_id, system_cause, created_at FROM created
+    INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, system_cause, created_at)
+    SELECT id, current_revision, statement, ends_at, created_by_admin_id, system_cause, created_at FROM created
 )
 SELECT * FROM created;
 
@@ -207,7 +208,7 @@ ORDER BY mf.measure_id, (v.id = m.lead_finding_id) DESC, v.created_at, v.id;
 SELECT DISTINCT m.*
 FROM moderation.measure_findings mf
 JOIN moderation.measures m ON m.id = mf.measure_id
-WHERE mf.violation_id = ANY(sqlc.arg(violation_ids)::uuid[]) AND m.status = 'ENFORCED' AND m.id <> sqlc.arg(except_id)
+WHERE mf.violation_id = ANY(sqlc.arg(violation_ids)::uuid[]) AND m.store_id IS NOT NULL AND m.status = 'ENFORCED' AND m.id <> sqlc.arg(except_id)
 ORDER BY m.id;
 
 -- name: DerivedMeasuresOf :many
@@ -219,12 +220,12 @@ ORDER BY id;
 -- name: MeasureByID :one
 SELECT *
 FROM moderation.measures
-WHERE id = $1;
+WHERE id = $1 AND store_id IS NOT NULL;
 
 -- name: MeasuresByIDs :many
 SELECT *
 FROM moderation.measures
-WHERE id = ANY(sqlc.arg(ids)::uuid[])
+WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND store_id IS NOT NULL
 ORDER BY id;
 
 -- name: MeasureByAdminRequest :one
@@ -250,15 +251,15 @@ ORDER BY revision;
 WITH advanced AS (
     UPDATE moderation.measures
     SET current_revision = current_revision + 1,
-        statement_to_seller = sqlc.arg(statement_to_seller)::text,
+        statement = sqlc.arg(statement)::text,
         ends_at = sqlc.narg(ends_at)::timestamptz,
         updated_at = sqlc.arg(now),
         version = version + 1
     WHERE id = sqlc.arg(id) AND version = sqlc.arg(expected_version) AND status = 'ENFORCED'
     RETURNING *
 ), history AS (
-    INSERT INTO moderation.measure_revisions (measure_id, revision, statement_to_seller, ends_at, admin_id, system_cause, created_at)
-    SELECT id, current_revision, statement_to_seller, ends_at, sqlc.narg(admin_id)::bigint, sqlc.narg(system_cause)::text, updated_at FROM advanced
+    INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, system_cause, created_at)
+    SELECT id, current_revision, statement, ends_at, sqlc.narg(admin_id)::bigint, sqlc.narg(system_cause)::text, updated_at FROM advanced
 )
 SELECT * FROM advanced;
 
@@ -398,7 +399,7 @@ ORDER BY m.id;
 -- name: AccountMeasures :many
 SELECT m.*
 FROM moderation.measures m
-WHERE m.account_id = sqlc.arg(account_id)
+WHERE m.store_id IS NOT NULL AND m.account_id = sqlc.arg(account_id)
   AND (sqlc.narg(state)::text IS NULL
     OR (sqlc.narg(state)::text = 'ISSUED' AND m.status = 'ENFORCED' AND m.kind IN ('WARNING', 'CONTENT_TAKEDOWN'))
     OR (sqlc.narg(state)::text = 'REVOKED' AND m.status = 'REVOKED')
@@ -415,7 +416,8 @@ LIMIT sqlc.arg(page_size);
 -- name: AdminMeasures :many
 SELECT m.*
 FROM moderation.measures m
-WHERE (sqlc.narg(store_id)::bigint IS NULL OR m.store_id = sqlc.narg(store_id))
+WHERE m.store_id IS NOT NULL
+  AND (sqlc.narg(store_id)::bigint IS NULL OR m.store_id = sqlc.narg(store_id))
   AND (sqlc.narg(account_id)::bigint IS NULL OR m.account_id = sqlc.narg(account_id))
   AND (sqlc.narg(source_case_id)::uuid IS NULL OR m.source_case_id = sqlc.narg(source_case_id)::uuid OR EXISTS (
     SELECT 1 FROM moderation.measure_findings mf
@@ -455,7 +457,8 @@ SELECT sqlc.embed(m), q.submitted_at AS sort_at
 FROM moderation.measures m
 JOIN moderation.measure_requests q ON q.measure_id = m.id AND q.state = 'PENDING'
   AND (q.kind = 'APPEAL' OR m.id = ANY(sqlc.arg(active_ids)::uuid[]))
-WHERE (sqlc.narg(store_id)::bigint IS NULL OR m.store_id = sqlc.narg(store_id))
+WHERE m.store_id IS NOT NULL
+  AND (sqlc.narg(store_id)::bigint IS NULL OR m.store_id = sqlc.narg(store_id))
   AND (sqlc.narg(account_id)::bigint IS NULL OR m.account_id = sqlc.narg(account_id))
   AND (sqlc.narg(source_case_id)::uuid IS NULL OR m.source_case_id = sqlc.narg(source_case_id)::uuid OR EXISTS (
     SELECT 1 FROM moderation.measure_findings mf
@@ -488,7 +491,8 @@ LIMIT sqlc.arg(page_size);
 -- name: AdminMeasuresReviewDue :many
 SELECT sqlc.embed(m), m.review_by AS sort_at
 FROM moderation.measures m
-WHERE m.id IN (SELECT r.measure_id FROM moderation.review_measure_review(sqlc.arg(now)::timestamptz) r)
+WHERE m.store_id IS NOT NULL
+  AND m.id IN (SELECT r.measure_id FROM moderation.review_measure_review(sqlc.arg(now)::timestamptz) r)
   AND (sqlc.narg(store_id)::bigint IS NULL OR m.store_id = sqlc.narg(store_id))
   AND (sqlc.narg(account_id)::bigint IS NULL OR m.account_id = sqlc.narg(account_id))
   AND (sqlc.narg(source_case_id)::uuid IS NULL OR m.source_case_id = sqlc.narg(source_case_id)::uuid OR EXISTS (
@@ -528,7 +532,7 @@ LIMIT sqlc.arg(page_size);
 SELECT v.id
 FROM moderation.violations v
 JOIN moderation.measures om ON om.id = v.origin_measure_id
-WHERE v.id = ANY(sqlc.arg(ids)::uuid[]) AND v.account_id = sqlc.arg(account_id) AND v.status = 'ENFORCED'
+WHERE v.id = ANY(sqlc.arg(ids)::uuid[]) AND v.store_id IS NOT NULL AND v.account_id = sqlc.arg(account_id) AND v.status = 'ENFORCED'
   AND om.created_at <= sqlc.arg(older_than)::timestamptz
 ORDER BY v.id;
 

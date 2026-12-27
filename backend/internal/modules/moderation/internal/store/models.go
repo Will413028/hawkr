@@ -217,13 +217,14 @@ type ModerationMatchReview struct {
 type ModerationMeasure struct {
 	ID                          uuid.UUID
 	AccountID                   int64
-	StoreID                     int64
+	StoreID                     *int64
+	BuyerID                     *int64
 	Kind                        string
 	Basis                       string
 	RiskGround                  *string
 	LeadFindingID               *uuid.UUID
 	ReviewBy                    *time.Time
-	StatementToSeller           string
+	Statement                   string
 	StartsAt                    time.Time
 	EndsAt                      *time.Time
 	TerminationGround           *string
@@ -294,13 +295,13 @@ type ModerationMeasureRequestEvidence struct {
 }
 
 type ModerationMeasureRevision struct {
-	MeasureID         uuid.UUID
-	Revision          int32
-	StatementToSeller string
-	EndsAt            *time.Time
-	AdminID           *int64
-	SystemCause       *string
-	CreatedAt         time.Time
+	MeasureID   uuid.UUID
+	Revision    int32
+	Statement   string
+	EndsAt      *time.Time
+	AdminID     *int64
+	SystemCause *string
+	CreatedAt   time.Time
 }
 
 type ModerationReport struct {
@@ -397,13 +398,17 @@ type ModerationStoreReport struct {
 
 type ModerationViolation struct {
 	ID                          uuid.UUID
-	StoreID                     int64
+	StoreID                     *int64
+	BuyerID                     *int64
 	AccountID                   int64
+	CaseID                      *uuid.UUID
 	Category                    string
 	Severity                    string
 	EscalatedFrom               *string
 	Status                      string
-	OriginMeasureID             uuid.UUID
+	OriginMeasureID             *uuid.UUID
+	HideOwnerKind               *string
+	HideID                      *uuid.UUID
 	CreatedByAdminID            int64
 	CreatedAt                   time.Time
 	UpdatedAt                   time.Time

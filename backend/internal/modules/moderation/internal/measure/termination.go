@@ -38,7 +38,7 @@ func (s *Service) EffectTermination(ctx context.Context, measureID uuid.UUID) er
 		if err != nil {
 			return err
 		}
-		if _, err := s.d.Stores.LockStoreAccount(ctx, m.StoreID); err != nil {
+		if _, err := s.d.Stores.LockStoreAccount(ctx, *m.StoreID); err != nil {
 			return err
 		}
 		m, err = q.MeasureByID(ctx, measureID)

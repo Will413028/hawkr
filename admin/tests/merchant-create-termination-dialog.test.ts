@@ -7,6 +7,7 @@ import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
 	LinkedAccountSchema,
 	LinkedIdentity,
+	MeasureKind,
 	MeasureRequestSchema,
 	MeasureSchema,
 	TerminationOptionSchema,
@@ -16,7 +17,6 @@ import {
 import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 
 import {
-	MeasureKind,
 	MeasurePeriodSchema,
 	MeasureRequestKind,
 	MeasureRequestState,

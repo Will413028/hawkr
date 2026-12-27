@@ -256,8 +256,8 @@ func TestTakedownBindsToTheExistingActiveMeasure(t *testing.T) {
 		r, _ := f.newBuyer(t)
 		c = f.submit(t, r, Target{Kind: TargetPost, ContentID: w.post.ID}, policy.MisleadingInfo).Case
 	}
-	existing := mustV[CreateMeasureResult](t)(f.module.CreateMeasure(context.Background(), CreateMeasureInput{
-		AdminID: 3, StoreID: w.storeID, Kind: MeasureContentTakedown, StatementToSeller: "後台先下架", Note: "貼文頁",
+	existing := mustV[CreateMeasureResult](t)(f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",
+		AdminID: 3, StoreID: w.storeID, Kind: MeasureContentTakedown, Statement: "後台先下架", Note: "貼文頁",
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.MisleadingInfo, Severity: Severity(SeverityValues()[0])}},
 		Takedown: &ContentTakedown{Contents: []TakedownContent{{
 			ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: w.post.ID},

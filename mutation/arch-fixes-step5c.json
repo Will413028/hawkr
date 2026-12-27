@@ -94,8 +94,8 @@
       "id": "decide-keeps-cached-evidence",
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/handle/handle.go",
-      "old": "\t\tres = applied{}\n",
-      "new": "",
+      "old": "\t\tres = applied{lockCase: s.caseLock(q, in)}\n",
+      "new": "\t\tres.lockCase = s.caseLock(q, in)\n",
       "test": "internal/modules/moderation ^TestDecideReadsTheEvidenceAgainWhenTheTransactionIsRerun$",
       "why": "沿用回滾那次快取的證據，警告給舊作者；紅在 \"重跑要重讀證據，警告給證據記的作者\"。"
     },

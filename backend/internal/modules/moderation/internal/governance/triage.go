@@ -69,6 +69,15 @@ func (s *Service) Triage(ctx context.Context, in sanction.TriageReportInput) (sa
 		if err != nil {
 			return err
 		}
+		category := string(in.AssessedCategory)
+		var existing *store.ModerationStoreCase
+		open, err := q.LockOpenCase(ctx, store.LockOpenCaseParams{StoreID: found.StoreID, Category: category})
+		switch {
+		case err == nil:
+			existing = &open
+		case !errors.Is(err, pgx.ErrNoRows):
+			return err
+		}
 		locked, err := lockReport(ctx, q, in.ReportID, in.ExpectedVersion)
 		if err != nil {
 			return err
@@ -81,15 +90,6 @@ func (s *Service) Triage(ctx context.Context, in sanction.TriageReportInput) (sa
 			return err
 		}
 		now := s.now()
-		category := string(in.AssessedCategory)
-		var existing *store.ModerationStoreCase
-		open, err := q.LockOpenCase(ctx, store.LockOpenCaseParams{StoreID: locked.StoreID, Category: category})
-		switch {
-		case err == nil:
-			existing = &open
-		case !errors.Is(err, pgx.ErrNoRows):
-			return err
-		}
 		target, created, err := joinCase(ctx, q, existing, locked.StoreID, category, in.Target, in.AdminID, now)
 		if err != nil {
 			return err

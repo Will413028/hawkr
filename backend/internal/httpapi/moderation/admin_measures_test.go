@@ -144,7 +144,7 @@ func TestUpdateMeasureAppliesTheMaskAndSendsOnlyAChangedEndTime(t *testing.T) {
 	if err := update(&adminpb.Measure{Id: id, Etag: "3", Statement: "新的理由", State: pb.MeasureState_MEASURE_STATE_REVOKED}, "statement", "state"); err != nil {
 		t.Fatal(err)
 	}
-	if u := m.update; u.AdminID != 9 || u.ExpectedVersion != 3 || *u.StatementToSeller != "新的理由" || u.ChangeEndsAt || u.EndsAt != nil {
+	if u := m.update; u.AdminID != 9 || u.ExpectedVersion != 3 || *u.Statement != "新的理由" || u.ChangeEndsAt || u.EndsAt != nil {
 		t.Fatalf("update=%+v", u)
 	}
 	later := measure.EndsAt.Add(24 * time.Hour)
@@ -378,7 +378,7 @@ func TestCreateMeasureKindIsTheInputThatIsSet(t *testing.T) {
 		"終止的事由":          {termination, "Termination.Ground", "termination.ground"},
 		"終止引用的認定":        {termination, "Termination.Violation.CitedFindingIDs", "termination.violation.cited_finding_ids"},
 		"終止的來源措施":        {termination, "Termination.SourceMeasureID", "termination.source_measure_id"},
-		"給賣家的理由（每一種都一樣）": {termination, "StatementToSeller", "statement"},
+		"給賣家的理由（每一種都一樣）": {termination, "Statement", "statement"},
 	} {
 		if got := call(t, tc.req, apperr.DeveloperOnly(apperr.KindInvalidInput, "x").On(tc.field)); !slices.Equal(got, []string{tc.want}) {
 			t.Errorf("%s：%v，要 [%s]", name, got, tc.want)
@@ -418,7 +418,7 @@ func TestCreateContentTakedownMapsTheBranchAndTheTargets(t *testing.T) {
 		t.Fatalf("create=%+v takedown=%+v", c, c.Takedown)
 	}
 	out := got.Msg.GetMeasure()
-	if out.GetKind() != pb.MeasureKind_MEASURE_KIND_CONTENT_TAKEDOWN || out.GetPeriod() != nil || len(out.GetContents()) != 2 ||
+	if out.GetKind() != adminpb.MeasureKind_MEASURE_KIND_CONTENT_TAKEDOWN || out.GetPeriod() != nil || len(out.GetContents()) != 2 ||
 		out.GetContents()[1].GetKind() != pb.ContentKind_CONTENT_KIND_FORUM_ENTRY || out.GetContents()[1].GetId() != measure.Contents[1].ID.String() {
 		t.Fatalf("measure=%v", out)
 	}
@@ -688,7 +688,7 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 		}},
 	}))
 	must(err)
-	if c := m.create; c.AdminID != 42 || c.StoreID != 12 || c.RequestID == nil || *c.RequestID != reqID || c.Kind != moderation.MeasureSuspension || c.StatementToSeller != "s" || c.Note != "d" ||
+	if c := m.create; c.AdminID != 42 || c.StoreID != 12 || c.RequestID == nil || *c.RequestID != reqID || c.Kind != moderation.MeasureSuspension || c.Statement != "s" || c.Note != "d" ||
 		c.EndsAt == nil || !c.EndsAt.Equal(ends) || c.ReviewBy != nil || c.Risk != nil || c.Violation == nil || c.Violation.Finding == nil ||
 		c.Violation.Finding.Severity != moderation.SeverityMedium || len(c.Violation.Finding.SourceReportIDs) != 2 || c.Violation.Finding.SourceReportIDs[0] != reportID || c.Violation.Finding.SourceReportIDs[1] != second ||
 		len(c.Violation.CitedFindingIDs) != 1 || c.Violation.CitedFindingIDs[0] != measure.Findings[0].ID {

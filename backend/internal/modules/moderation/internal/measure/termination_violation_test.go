@@ -39,7 +39,7 @@ func TestTerminationViolationRequirementIsTheSameRuleAsCreateMeasure(t *testing.
 			t.Errorf("%s 的 CitedFindingMinAge = %s，期望 %s", g, got, want)
 		}
 	}
-	err := validateTermination(&sanction.CreateMeasureInput{Kind: sanction.MeasureTermination, Termination: &sanction.TerminationBasis{Ground: seller.GroundMaterialBreach}})
+	err := validateTermination(&sanction.CreateMeasureInput{Action: "test", Kind: sanction.MeasureTermination, Termination: &sanction.TerminationBasis{Ground: seller.GroundMaterialBreach}})
 	if err == nil || !strings.Contains(errsentence.Of(err), fmt.Sprintf("已存在 %d 日以上", int(seller.MaterialBreachCure/(24*time.Hour)))) {
 		t.Errorf("錯誤句要帶 MaterialBreachCure 的天數：%v", err)
 	}
@@ -64,7 +64,7 @@ func TestTerminationViolationRequirementIsTheSameRuleAsCreateMeasure(t *testing.
 				source := uuid.MustParse("0190a000-0000-7000-8000-0000000000aa")
 				basis.SourceMeasureID = &source
 			}
-			err := validateTermination(&sanction.CreateMeasureInput{Kind: sanction.MeasureTermination, Termination: basis})
+			err := validateTermination(&sanction.CreateMeasureInput{Action: "test", Kind: sanction.MeasureTermination, Termination: basis})
 			if want := in.allowedBy(g.ViolationRequirement()); (err == nil) != want {
 				t.Errorf("%s ×「%s」：驗證 err=%v，需求 %s 允許=%v", g, in.name, err, g.ViolationRequirement(), want)
 			}

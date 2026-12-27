@@ -307,8 +307,8 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	reviewRisk := func(in time.Duration) riskMember {
 		_, s := f.open(t)
 		review := f.now.Add(in)
-		r, err := f.module.CreateMeasure(ctx, CreateMeasureInput{
-			AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review, Risk: &RiskBasis{Ground: seller.RiskFraud},
+		r, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
+			AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review, Risk: &RiskBasis{Ground: seller.RiskFraud},
 		})
 		must(t, err)
 		m := riskOf(r.Measure)
@@ -788,7 +788,7 @@ func TestResourceDeadlinesExistWhileTheObligationDoes(t *testing.T) {
 	wantDeadline(t, "待處理的申覆", admin.Pending().DecideDeadline, submitted, submitted.Add(7*24*hour))
 	wantNoDeadline(t, "申覆的措施沒有複審", admin.ReviewDeadline)
 	f.tick(hour)
-	_, err = f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: appealable.ID, AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestRejected, Reason: "維持"})
+	_, err = f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: appealable.ID, AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestRejected, Reason: "維持"})
 	must(t, err)
 	after, err := f.module.Measure(ctx, appealable.ID)
 	must(t, err)
@@ -798,8 +798,8 @@ func TestResourceDeadlinesExistWhileTheObligationDoes(t *testing.T) {
 
 	_, sRisk := f.open(t)
 	review := f.now.Add(30 * hour)
-	risk, err := f.module.CreateMeasure(ctx, CreateMeasureInput{
-		AdminID: 7, StoreID: sRisk.StoreID, Kind: MeasureSuspension, StatementToSeller: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review, Risk: &RiskBasis{Ground: seller.RiskFraud},
+	risk, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: sRisk.StoreID, Kind: MeasureSuspension, Statement: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review, Risk: &RiskBasis{Ground: seller.RiskFraud},
 	})
 	must(t, err)
 	wantNoDeadline(t, "review_by 前 24 小時以前", risk.Measure.ReviewDeadline)

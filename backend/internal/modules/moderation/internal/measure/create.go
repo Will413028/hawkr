@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/ledger"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
@@ -102,7 +103,7 @@ func validateCreate(in *sanction.CreateMeasureInput, requireAdmin bool) error {
 		return err
 	}
 	var err error
-	if in.StatementToSeller, err = sanction.Required(in.StatementToSeller, 2000, "StatementToSeller", func(n int) uitext.Message {
+	if in.Statement, err = sanction.Required(in.Statement, 2000, "Statement", func(n int) uitext.Message {
 		return text.MeasureStatementLength(text.MeasureStatementLengthArgs{Max: n})
 	}); err != nil {
 		return err
@@ -277,7 +278,7 @@ func requestHash(in sanction.CreateMeasureInput) []byte {
 		}
 		return t.UTC().Format(time.RFC3339Nano)
 	}
-	put(strconv.FormatInt(in.StoreID, 10), string(in.Kind), in.StatementToSeller, at(in.EndsAt), at(in.ReviewBy), in.Note)
+	put(strconv.FormatInt(in.StoreID, 10), string(in.Kind), in.Statement, at(in.EndsAt), at(in.ReviewBy), in.Note)
 	if in.DerivedFromMeasureID != nil {
 		put("DERIVED_FROM_MEASURE", in.DerivedFromMeasureID.String())
 	}
@@ -360,13 +361,16 @@ func (s *Service) Create(ctx context.Context, in sanction.CreateMeasureInput) (s
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		var err error
 		adminID := in.AdminID
-		result, err = s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, hash, sanction.MeasureActor{AdminID: &adminID}, true, nil)
-		return err
+		result, err = s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, hash, sanction.MeasureActor{AdminID: &adminID}, true, nil, nil)
+		if err != nil || result.Replayed {
+			return err
+		}
+		return s.audit(ctx, in.AdminID, in.Action, result.Measure.ID, map[string]any{"store_id": in.StoreID, "kind": string(in.Kind)})
 	})
 	return result, err
 }
 
-func (s *Service) CreateInTx(ctx context.Context, in sanction.CreateMeasureInput) (sanction.CreateMeasureResult, error) {
+func (s *Service) CreateInTx(ctx context.Context, in sanction.CreateMeasureInput, ownRows func(context.Context) error) (sanction.CreateMeasureResult, error) {
 	if in.RequestID != nil {
 		return sanction.CreateMeasureResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "request_id is not accepted when creating inside the caller transaction").On("RequestID")
 	}
@@ -377,7 +381,7 @@ func (s *Service) CreateInTx(ctx context.Context, in sanction.CreateMeasureInput
 		return sanction.CreateMeasureResult{}, err
 	}
 	adminID := in.AdminID
-	return s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, nil, sanction.MeasureActor{AdminID: &adminID}, true, nil)
+	return s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, nil, sanction.MeasureActor{AdminID: &adminID}, true, nil, ownRows)
 }
 
 func (s *Service) CreateContentMatchInTx(ctx context.Context, input sanction.CreateContentMatchMeasureInput) (sanction.CreateMeasureResult, error) {
@@ -402,7 +406,7 @@ func (s *Service) createContentMatchInTx(ctx context.Context, input sanction.Cre
 	derivation := sanction.MeasureDerivationContentMatch
 	in := sanction.CreateMeasureInput{
 		RequestID: &requestID, StoreID: input.StoreID, Kind: sanction.MeasureContentTakedown,
-		StatementToSeller:    input.StatementToSeller,
+		Statement:            input.Statement,
 		DerivedFromMeasureID: &derivedFrom, Derivation: &derivation, Takedown: &input.Takedown,
 	}
 	if err := validateCreate(&in, false); err != nil {
@@ -443,7 +447,7 @@ func (s *Service) createContentMatchInTx(ctx context.Context, input sanction.Cre
 	in.PrimaryCategory = policy.Category(finding.Category)
 	hash := requestHash(in)
 	cause := sanction.MeasureSystemCauseContentMatch
-	return s.create(ctx, q, in, hash, sanction.MeasureActor{SystemCause: &cause}, false, &target)
+	return s.create(ctx, q, in, hash, sanction.MeasureActor{SystemCause: &cause}, false, &target, nil)
 }
 
 func actorRequest(in sanction.MeasureActor) (adminID *int64, systemCause *string) {
@@ -480,7 +484,7 @@ func measureByRequest(ctx context.Context, q *store.Queries, actor sanction.Meas
 	return q.MeasureBySystemRequest(ctx, store.MeasureBySystemRequestParams{SystemCause: &cause, RequestID: requestID})
 }
 
-func (s *Service) create(ctx context.Context, q *store.Queries, in sanction.CreateMeasureInput, hash []byte, actor sanction.MeasureActor, createNote bool, lockedStore *seller.StoreStanding) (sanction.CreateMeasureResult, error) {
+func (s *Service) create(ctx context.Context, q *store.Queries, in sanction.CreateMeasureInput, hash []byte, actor sanction.MeasureActor, createNote bool, lockedStore *seller.StoreStanding, ownRows func(context.Context) error) (sanction.CreateMeasureResult, error) {
 	automatedDetection := actor.SystemCause != nil || in.AutomatedDetection
 	automatedDecision := sanction.AutomatedDecisionNot
 	if automatedDetection {
@@ -545,8 +549,8 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in sanction.Crea
 	}
 	adminID, systemCause := actorRequest(actor)
 	params := store.InsertMeasureParams{
-		ID: measureID, AccountID: locked.AccountID, StoreID: in.StoreID, Kind: string(in.Kind), Basis: string(sanction.BasisRisk),
-		ReviewBy: in.ReviewBy, StatementToSeller: in.StatementToSeller, StartsAt: now, EndsAt: in.EndsAt, RequestID: in.RequestID, AdminID: adminID, SystemCause: systemCause,
+		ID: measureID, AccountID: locked.AccountID, StoreID: &in.StoreID, Kind: string(in.Kind), Basis: string(sanction.BasisRisk),
+		ReviewBy: in.ReviewBy, Statement: in.Statement, StartsAt: now, EndsAt: in.EndsAt, RequestID: in.RequestID, AdminID: adminID, SystemCause: systemCause,
 		AutomatedDetection: automatedDetection, AutomatedDecision: string(automatedDecision), Now: now,
 		SourceCaseID: in.SourceCaseID, SourceAuthorityOrderID: in.SourceAuthorityOrderID,
 	}
@@ -624,36 +628,25 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in sanction.Crea
 	}, locked, now); err != nil {
 		return sanction.CreateMeasureResult{}, err
 	}
+	if ownRows != nil {
+		if err := ownRows(ctx); err != nil {
+			return sanction.CreateMeasureResult{}, err
+		}
+	}
 	if violation != nil {
 		if err := s.writeFindings(ctx, q, locked, in, violation, field, plan); err != nil {
 			return sanction.CreateMeasureResult{}, err
 		}
 	}
-	var row store.ModerationMeasure
-	switch {
-	case in.RequestID == nil:
-		inserted, insertErr := q.InsertMeasure(ctx, params)
-		err = insertErr
-		row = store.ModerationMeasure(inserted)
-	case actor.AdminID != nil:
-		inserted, insertErr := q.InsertMeasureWithAdminRequest(ctx, store.InsertMeasureWithAdminRequestParams(params))
-		err = insertErr
-		row = store.ModerationMeasure(inserted)
-	default:
-		inserted, insertErr := q.InsertMeasureWithSystemRequest(ctx, store.InsertMeasureWithSystemRequestParams(params))
-		err = insertErr
-		row = store.ModerationMeasure(inserted)
-	}
+	row, err := ledger.AddMeasure(ctx, q, params)
 	if errors.Is(err, pgx.ErrNoRows) && in.RequestID != nil {
 		return sanction.CreateMeasureResult{}, s.requestIDTakenElsewhere(ctx, q, in, actor, hash)
 	}
 	if err != nil {
 		return sanction.CreateMeasureResult{}, err
 	}
-	for _, id := range plan.ids {
-		if err := q.InsertMeasureFinding(ctx, store.InsertMeasureFindingParams{MeasureID: measureID, ViolationID: id}); err != nil {
-			return sanction.CreateMeasureResult{}, err
-		}
+	if err := ledger.Cite(ctx, q, measureID, plan.ids...); err != nil {
+		return sanction.CreateMeasureResult{}, err
 	}
 	if actor.AdminID != nil && createNote {
 		if _, err := q.InsertGovernanceNote(ctx, store.InsertGovernanceNoteParams{
@@ -892,8 +885,8 @@ func (s *Service) planFindings(ctx context.Context, q *store.Queries, locked sel
 			return findingPlan{}, err
 		}
 		plan.finding = &store.InsertViolationParams{
-			ID: uuid.NewV7(), StoreID: in.StoreID, AccountID: locked.AccountID, Category: string(f.Category),
-			Severity: string(severity), EscalatedFrom: (*string)(escalatedFrom), OriginMeasureID: measureID, AdminID: in.AdminID, Now: now,
+			ID: uuid.NewV7(), StoreID: &in.StoreID, AccountID: locked.AccountID, Category: string(f.Category),
+			Severity: string(severity), EscalatedFrom: (*string)(escalatedFrom), OriginMeasureID: &measureID, AdminID: in.AdminID, Now: now,
 		}
 		plan.ids = append(plan.ids, plan.finding.ID)
 		plan.lead, hasLead = plan.finding.ID, true
@@ -945,24 +938,10 @@ func (s *Service) writeFindings(ctx context.Context, q *store.Queries, locked se
 			return err
 		}
 	}
-	row, err := q.InsertViolation(ctx, *plan.finding)
-	if err != nil {
-		return err
-	}
-	if len(f.SourceReportIDs) > 0 {
-		if err := q.InsertFindingReports(ctx, store.InsertFindingReportsParams{ViolationID: row.ID, ReportIds: f.SourceReportIDs}); err != nil {
-			return err
-		}
-	}
-	if len(f.SourceModerationReportIDs) > 0 {
-		if err := q.InsertFindingModerationReports(ctx, store.InsertFindingModerationReportsParams{ViolationID: row.ID, ReportIds: f.SourceModerationReportIDs}); err != nil {
-			return err
-		}
-	}
-	if len(f.SourceAuthorityOrderIDs) > 0 {
-		return q.InsertFindingAuthorityOrders(ctx, store.InsertFindingAuthorityOrdersParams{ViolationID: row.ID, OrderIds: f.SourceAuthorityOrderIDs})
-	}
-	return nil
+	_, err := ledger.AddFinding(ctx, q, ledger.Finding{
+		Violation: *plan.finding, ReportIDs: f.SourceReportIDs, ModerationReportIDs: f.SourceModerationReportIDs, AuthorityOrderIDs: f.SourceAuthorityOrderIDs,
+	})
+	return err
 }
 
 func lockSourceReports(ctx context.Context, q *store.Queries, storeID int64, field string, ids []uuid.UUID) error {

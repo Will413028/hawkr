@@ -65,7 +65,6 @@ var declarations = map[string]declaration{
 	socialv1alpha1connect.SocialAppServiceListStoreCommentsProcedure:     requires(seller.CapContentContract),
 	socialv1alpha1connect.SocialAppServiceGetStoreSocialSummaryProcedure: delegable(seller.CapContentContract, postRead),
 
-	socialv1alpha1connect.SocialAppServiceListMySanctionsProcedure:     exempt(buyerOnlyReason),
 	socialv1alpha1connect.SocialAppServiceListMyHiddenContentProcedure: exempt(buyerOnlyReason),
 
 	socialv1alpha1connect.SocialAppServiceSharePostProcedure:        exempt(buyerOnlyReason),

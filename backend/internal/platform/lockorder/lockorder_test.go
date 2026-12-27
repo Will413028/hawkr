@@ -401,3 +401,69 @@ func TestCheckerReportsADeadlockEvenWhenTheCallerRetriesIt(t *testing.T) {
 		}
 	}
 }
+
+func runTx(statements ...string) *Checker {
+	c := NewChecker()
+	conn := new(int)
+	c.observe(conn, "begin")
+	for _, s := range statements {
+		c.observe(conn, s)
+	}
+	c.observe(conn, "commit")
+	return c
+}
+
+const (
+	lockCaseSQL    = "-- name: LockCase :one\nSELECT 1 FROM moderation.cases WHERE id = $1 FOR UPDATE"
+	lockReportSQL  = "-- name: LockReport :one\nSELECT 1 FROM moderation.reports WHERE id = $1 FOR UPDATE"
+	lockMeasureSQL = "-- name: TouchMeasure :exec\nUPDATE moderation.measures SET version = version + 1 WHERE id = $1"
+)
+
+func TestCheckerAcceptsTheDeclaredTableOrderAndRepeatedLocks(t *testing.T) {
+	t.Parallel()
+	c := runTx(lockCaseSQL, lockReportSQL, lockMeasureSQL, lockMeasureSQL, lockCaseSQL,
+		"UPDATE moderation.report_requests SET request_hash = $1")
+	if vs := c.Violations(); len(vs) != 0 {
+		t.Fatalf("violations = %v，預期沒有", vs)
+	}
+	if errs := c.Errors(); len(errs) != 0 {
+		t.Fatalf("errors = %v", errs)
+	}
+}
+
+func TestCheckerFlagsATableLockedAfterALaterOneOfTheSameModule(t *testing.T) {
+	t.Parallel()
+	vs := runTx(lockMeasureSQL, lockCaseSQL).Violations()
+	if len(vs) != 1 {
+		t.Fatalf("violations = %v，預期一筆", vs)
+	}
+	v := vs[0]
+	if v.Held.Statement != "TouchMeasure" || v.Then.Statement != "LockCase" || !strings.Contains(v.String(), "lockorder.Tables") {
+		t.Fatalf("violation = %s", v)
+	}
+}
+
+func TestCheckerCountsAPlainInsertAsHeldButNotAsWaiting(t *testing.T) {
+	t.Parallel()
+	const insertMeasure = "-- name: InsertMeasure :exec\nINSERT INTO moderation.measures (id) VALUES ($1)"
+	if vs := runTx(insertMeasure, lockCaseSQL).Violations(); len(vs) != 1 || vs[0].Held.Statement != "InsertMeasure" {
+		t.Fatalf("violations = %v，預期插入措施之後鎖案件被抓", vs)
+	}
+	if vs := runTx(lockMeasureSQL, "INSERT INTO moderation.cases (id) VALUES ($1)").Violations(); len(vs) != 0 {
+		t.Fatalf("violations = %v，插入本身不等鎖", vs)
+	}
+}
+
+func TestCheckerIgnoresTableOrderWhereNothingIsDeclared(t *testing.T) {
+	t.Parallel()
+	for name, statements := range map[string][]string{
+		"沒宣告的 schema": {"UPDATE seller.stores SET x = 1", "UPDATE seller.restrictions SET x = 1", "UPDATE seller.stores SET x = 1"},
+		"沒宣告的表":       {lockMeasureSQL, "UPDATE moderation.scratch SET x = 1"},
+		"沒宣告的表在前":     {"UPDATE moderation.scratch SET x = 1", lockCaseSQL},
+		"不等鎖的取法":      {lockMeasureSQL, "SELECT 1 FROM moderation.cases FOR UPDATE SKIP LOCKED"},
+	} {
+		if vs := runTx(statements...).Violations(); len(vs) != 0 {
+			t.Errorf("%s：violations = %v，預期沒有", name, vs)
+		}
+	}
+}

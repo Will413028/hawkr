@@ -145,9 +145,9 @@ func TestMixedAuthorityOrdersListsOnlyTheOrdersReachingBeyondTheSeed(t *testing.
 		t.Fatal(err)
 	}
 	for _, stmt := range []string{
-		`INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, statement_to_seller, starts_at, current_revision, created_by_admin_id, created_at, updated_at, source_authority_order_id)
+		`INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, statement, starts_at, current_revision, created_by_admin_id, created_at, updated_at, source_authority_order_id)
 		 VALUES ('` + measureUID + `', 100, ` + itoa(oldStore) + `, 'SUSPENSION', 'RISK', 'FRAUD', '2026-10-20T00:00:00Z', 's', '2026-10-01T04:00:00Z', 1, 31, '2026-10-01T04:00:00Z', '2026-10-01T04:00:00Z', '` + measureID + `')`,
-		`INSERT INTO moderation.measure_revisions (measure_id, revision, statement_to_seller, admin_id, created_at) VALUES ('` + measureUID + `', 1, 's', 31, '2026-10-01T04:00:00Z')`,
+		`INSERT INTO moderation.measure_revisions (measure_id, revision, statement, admin_id, created_at) VALUES ('` + measureUID + `', 1, 's', 31, '2026-10-01T04:00:00Z')`,
 	} {
 		if _, err := tx.Exec(ctx, stmt); err != nil {
 			t.Fatal(err)
@@ -161,9 +161,9 @@ func TestMixedAuthorityOrdersListsOnlyTheOrdersReachingBeyondTheSeed(t *testing.
 		t.Fatal(err)
 	}
 	for _, stmt := range []string{
-		`INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, lead_finding_id, statement_to_seller, starts_at, ends_at, current_revision, created_by_admin_id, created_at, updated_at)
+		`INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, lead_finding_id, statement, starts_at, ends_at, current_revision, created_by_admin_id, created_at, updated_at)
 		 VALUES ('00000000-0000-7000-8000-0000000000a2', 100, ` + itoa(oldStore) + `, 'SUSPENSION', 'VIOLATION', '` + violation + `', 's', '2026-10-01T04:00:00Z', '2026-10-08T04:00:00Z', 1, 31, '2026-10-01T04:00:00Z', '2026-10-01T04:00:00Z')`,
-		`INSERT INTO moderation.measure_revisions (measure_id, revision, statement_to_seller, ends_at, admin_id, created_at) VALUES ('00000000-0000-7000-8000-0000000000a2', 1, 's', '2026-10-08T04:00:00Z', 31, '2026-10-01T04:00:00Z')`,
+		`INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, created_at) VALUES ('00000000-0000-7000-8000-0000000000a2', 1, 's', '2026-10-08T04:00:00Z', 31, '2026-10-01T04:00:00Z')`,
 		`INSERT INTO moderation.violations (id, store_id, account_id, category, severity, origin_measure_id, created_by_admin_id, created_at, updated_at)
 		 VALUES ('` + violation + `', ` + itoa(oldStore) + `, 100, 'FRAUD', 'LOW', '00000000-0000-7000-8000-0000000000a2', 31, '2026-10-01T04:00:00Z', '2026-10-01T04:00:00Z')`,
 		`INSERT INTO moderation.measure_findings (measure_id, violation_id) VALUES ('00000000-0000-7000-8000-0000000000a2', '` + violation + `')`,
