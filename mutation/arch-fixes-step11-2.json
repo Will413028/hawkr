@@ -24,7 +24,7 @@
    "file": "backend/internal/modules/moderation/internal/measure/revoke.go",
    "old": "return sortedUniqueAccounts(accounts), nil",
    "new": "return sortedUniqueAccounts(accounts[:0]), nil",
-   "test": "internal/app ^TestRevokingASourceWhileTheReposterStoreRetiresVoidsTheReviewOnce$",
+   "test": "internal/app ^TestRevokingASourceWaitsForTheStoreOfItsOpenReview$",
    "why": "撤銷不把仍開著的待審所屬帳號納入鎖範圍"
   },
   {

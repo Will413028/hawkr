@@ -3,9 +3,9 @@
   {
    "id": "report-reporter-buyer-id-accepts-null",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/db/migrations/20261121014310_seller_reports_buyer_only.sql",
-   "old": ", ALTER COLUMN \"reporter_buyer_id\" SET NOT NULL",
-   "new": "",
+   "file": "backend/internal/modules/moderation/db/migrations/20261226223404_moderation_sanctions_schema.sql",
+   "old": "CREATE TABLE \"moderation\".\"store_reports\" (\n  \"id\" uuid NOT NULL,\n  \"store_id\" bigint NOT NULL,\n  \"product_id\" text NULL,\n  \"order_no\" text NULL,\n  \"category\" text NOT NULL,\n  \"description\" text NOT NULL,\n  \"reporter_buyer_id\" bigint NOT NULL,",
+   "new": "CREATE TABLE \"moderation\".\"store_reports\" (\n  \"id\" uuid NOT NULL,\n  \"store_id\" bigint NOT NULL,\n  \"product_id\" text NULL,\n  \"order_no\" text NULL,\n  \"category\" text NOT NULL,\n  \"description\" text NOT NULL,\n  \"reporter_buyer_id\" bigint NULL,",
    "test": "internal/modules/moderation ^TestReportSchemaConstraints$",
    "why": "reports.reporter_buyer_id is no longer NOT NULL, and the CHECK (reporter_buyer_id > 0) lets NULL through, so an anonymous report is accepted again."
   }

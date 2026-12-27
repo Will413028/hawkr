@@ -212,6 +212,49 @@ func TestRevokingAProductTakedownReleasesTheDerivedPostTakedownInLockOrder(t *te
 	}
 }
 
+func TestRevokingASourceWaitsForTheStoreOfItsOpenReview(t *testing.T) {
+	t.Parallel()
+	f := newDispositionFixture(t)
+	ctx := context.Background()
+	accountA, storeA := f.store()
+	accountB, storeB := f.store()
+	root := f.takedown(storeA, f.post(accountA, storeA))
+	pending := f.repost(root, contentkind.Post, storeB, f.post(accountB, storeB), 18, 0.5)
+	if pending.Review == nil || pending.Measure != nil {
+		t.Fatalf("要是待審：%+v", pending)
+	}
+	blocker, err := f.d.Pool().Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = blocker.Rollback(context.Background()) })
+	if _, err := blocker.Exec(ctx, "SELECT 1 FROM seller.stores WHERE store_id = $1 FOR UPDATE", storeB); err != nil {
+		t.Fatal(err)
+	}
+	revoked := make(chan error, 1)
+	go func() { revoked <- f.revoke(root) }()
+	deadline := time.Now().Add(15 * time.Second)
+	for f.count("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") == 0 {
+		select {
+		case err := <-revoked:
+			t.Fatalf("撤銷沒有等重刊者的店家鎖就結束：%v", err)
+		case <-time.After(10 * time.Millisecond):
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("撤銷沒有在重刊者的店家鎖上等待")
+		}
+	}
+	if err := blocker.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-revoked; err != nil {
+		t.Fatal(err)
+	}
+	if n := f.count("SELECT count(*) FROM moderation.match_reviews WHERE id = $1 AND status = 'VOIDED'", pending.Review.ID); n != 1 {
+		t.Errorf("來源撤銷後待審要作廢：%d", n)
+	}
+}
+
 func TestRevokingASourceWhileTheReposterStoreRetiresVoidsTheReviewOnce(t *testing.T) {
 	t.Parallel()
 	f := newDispositionFixture(t)

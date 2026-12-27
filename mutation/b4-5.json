@@ -444,36 +444,36 @@
     {
       "id": "seller-revoker-check-requires-one-actor",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/db/migrations/20261206130001_b4_5g1c_1.sql",
-      "old": "ADD CONSTRAINT measures_revoked_check CHECK (\n        (status = 'REVOKED') = (revoked_at IS NOT NULL) AND\n        (revoked_at IS NULL) = (revoked_reason IS NULL) AND\n        ((revoked_at IS NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 0) OR\n         (revoked_at IS NOT NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 1)) AND",
-      "new": "ADD CONSTRAINT measures_revoked_check CHECK (\n        (status = 'REVOKED') = (revoked_at IS NOT NULL) AND\n        (revoked_at IS NULL) = (revoked_reason IS NULL) AND\n        ((revoked_at IS NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 0) OR\n         (revoked_at IS NOT NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) IN (0, 1))) AND",
+      "file": "backend/internal/modules/moderation/db/migrations/20261226223404_moderation_sanctions_schema.sql",
+      "old": "CONSTRAINT \"measures_revoked_check\" CHECK (((status = 'REVOKED'::text) = (revoked_at IS NOT NULL)) AND ((revoked_at IS NULL) = (revoked_reason IS NULL)) AND (((revoked_at IS NULL) AND (num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 0)) OR ((revoked_at IS NOT NULL) AND (num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 1",
+      "new": "CONSTRAINT \"measures_revoked_check\" CHECK (((status = 'REVOKED'::text) = (revoked_at IS NOT NULL)) AND ((revoked_at IS NULL) = (revoked_reason IS NULL)) AND (((revoked_at IS NULL) AND (num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 0)) OR ((revoked_at IS NOT NULL) AND (num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) IN (0, 1)",
       "test": "internal/modules/moderation ^TestRevokerChecksRequireExactlyOneActor$",
       "why": "撤銷的措施若沒有且只有一個撤銷者就必須被拒絕；測試分別驗證 measures 與 violations。"
     },
     {
       "id": "seller-linked-source-unique-index-filters-derivation",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/db/migrations/20261206130001_b4_5g1c_1.sql",
-      "old": "CREATE UNIQUE INDEX measures_linked_source ON seller.measures (derived_from_measure_id, account_id)\n    WHERE derivation = 'LINKED_ACCOUNT' AND status = 'ENFORCED';",
-      "new": "CREATE UNIQUE INDEX measures_linked_source ON seller.measures (derived_from_measure_id, account_id)\n    WHERE status = 'ENFORCED';",
+      "file": "backend/internal/modules/moderation/db/migrations/20261226223404_moderation_sanctions_schema.sql",
+      "old": "CREATE UNIQUE INDEX \"measures_linked_source\" ON \"moderation\".\"measures\" (\"derived_from_measure_id\", \"account_id\") WHERE ((derivation = 'LINKED_ACCOUNT'::text) AND (status = 'ENFORCED'::text));",
+      "new": "CREATE UNIQUE INDEX \"measures_linked_source\" ON \"moderation\".\"measures\" (\"derived_from_measure_id\", \"account_id\") WHERE (status = 'ENFORCED'::text);",
       "test": "internal/modules/moderation ^TestMeasuresLinkedSourceIndexExcludesContentMatchDerivations$",
       "why": "linked-account 唯一索引不可限制同來源同帳號的多筆 CONTENT_MATCH 衍生措施。"
     },
     {
       "id": "seller-system-automated-decision-cannot-be-not",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/db/migrations/20261206130001_b4_5g1c_1.sql",
-      "old": "ADD CONSTRAINT measures_automated_check CHECK (\n        (system_cause IS NOT NULL AND automated_detection AND automated_decision IN ('FULLY', 'PARTIALLY')) OR\n        (system_cause IS NULL AND automated_decision = 'NOT')\n    ),",
-      "new": "ADD CONSTRAINT measures_automated_check CHECK (\n        (system_cause IS NOT NULL AND automated_detection) OR\n        (system_cause IS NULL AND automated_decision = 'NOT')\n    ),",
+      "file": "backend/internal/modules/moderation/db/migrations/20261226223404_moderation_sanctions_schema.sql",
+      "old": "CONSTRAINT \"measures_automated_check\" CHECK (((system_cause IS NOT NULL) AND automated_detection AND (automated_decision = ANY (ARRAY['FULLY'::text, 'PARTIALLY'::text]))",
+      "new": "CONSTRAINT \"measures_automated_check\" CHECK (((system_cause IS NOT NULL) AND automated_detection",
       "test": "internal/modules/moderation ^TestSystemMeasureCannotUseAutomatedDecisionNot$",
       "why": "有 system_cause 的措施不可把自動化決策標成 NOT。"
     },
     {
       "id": "seller-violation-revoker-check-requires-one-actor",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/db/migrations/20261206130001_b4_5g1c_1.sql",
-      "old": "ADD CONSTRAINT violations_revoked_check CHECK (\n        (status = 'REVOKED') = (revoked_at IS NOT NULL) AND\n        (revoked_at IS NULL) = (revoked_reason IS NULL) AND\n        ((revoked_at IS NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 0) OR\n         (revoked_at IS NOT NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 1)) AND",
-      "new": "ADD CONSTRAINT violations_revoked_check CHECK (\n        (status = 'REVOKED') = (revoked_at IS NOT NULL) AND\n        (revoked_at IS NULL) = (revoked_reason IS NULL) AND\n        ((revoked_at IS NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 0) OR\n         (revoked_at IS NOT NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) IN (0, 1))) AND",
+      "file": "backend/internal/modules/moderation/db/migrations/20261226223404_moderation_sanctions_schema.sql",
+      "old": "CONSTRAINT \"violations_revoked_check\" CHECK (((status = 'REVOKED'::text) = (revoked_at IS NOT NULL)) AND ((revoked_at IS NULL) = (revoked_reason IS NULL)) AND (((revoked_at IS NULL) AND (num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 0)) OR ((revoked_at IS NOT NULL) AND (num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 1",
+      "new": "CONSTRAINT \"violations_revoked_check\" CHECK (((status = 'REVOKED'::text) = (revoked_at IS NOT NULL)) AND ((revoked_at IS NULL) = (revoked_reason IS NULL)) AND (((revoked_at IS NULL) AND (num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 0)) OR ((revoked_at IS NOT NULL) AND (num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) IN (0, 1)",
       "test": "internal/modules/moderation ^TestRevokerChecksRequireExactlyOneActor$",
       "why": "撤銷的措施若沒有且只有一個撤銷者就必須被拒絕；測試分別驗證 measures 與 violations。"
     },
@@ -595,13 +595,13 @@
       "why": "撤銷中間內容下架時必須重開仍生效的衍生措施待審。"
     },
     {
-      "id": "b4-5g1c3-reviewqueue-drops-seller-content-match",
+      "id": "b4-5g1c3-reviewqueue-drops-moderation-content-match",
       "stack": "go-integration",
       "file": "backend/internal/modules/reviewqueue/internal/store/items.sql.go",
-      "old": "FROM seller.pub_review_items($1::timestamptz) s",
-      "new": "FROM seller.pub_review_items($1::timestamptz) s WHERE false",
+      "old": "FROM moderation.pub_review_items($1::timestamptz) m",
+      "new": "FROM moderation.pub_review_items($1::timestamptz) m WHERE false",
       "test": "internal/app ^TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows$",
-      "why": "reviewqueue 必須保留 seller 發布的 CONTENT_MATCH 待審項目。"
+      "why": "reviewqueue 必須保留 moderation 發布的 CONTENT_MATCH 待審項目。"
     },
     {
       "id": "b4-5g1c3-resolve-skips-admin-audit",
