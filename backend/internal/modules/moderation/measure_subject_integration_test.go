@@ -197,8 +197,11 @@ func TestBuyerSubjectRowsAreInvisibleToStoreMeasures(t *testing.T) {
 	if len(violations.Items) != 1 || violations.Items[0].ID != m.Findings[0].ID {
 		t.Errorf("認定清單只有店家認定：%+v", violations.Items)
 	}
-	if _, err := f.module.Measure(ctx, buyerMeasure); apperr.KindOf(err) != apperr.KindNotFound {
-		t.Errorf("店家措施的讀取找不到買家措施：%v", err)
+	if _, err := f.module.AccountMeasure(ctx, accountID, buyerMeasure); apperr.KindOf(err) != apperr.KindNotFound {
+		t.Errorf("賣家讀不到同一個帳號的買家措施：%v", err)
+	}
+	if got, err := f.module.Measure(ctx, buyerMeasure); err != nil || got.BuyerID <= 0 || got.StoreID != 0 {
+		t.Errorf("後台讀到的買家措施 = %+v, %v", got, err)
 	}
 	if _, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
 		AdminID: 7, StoreID: s.StoreID, Kind: MeasureWarning, Statement: "警告", Note: "內部紀錄",
