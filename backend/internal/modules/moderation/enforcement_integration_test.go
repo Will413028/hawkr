@@ -183,6 +183,7 @@ func TestAccountDeletionEndsBuyerMeasuresAndClosesTheirAppeals(t *testing.T) {
 	f.enforcementAppeal(t, w.author, w.authorAccount, restriction.ID)
 	f.enforcementAppeal(t, w.author, w.authorAccount, warning.ID)
 	f.enforcementAppeal(t, w.author, w.authorAccount, hidden)
+	f.advance(time.Minute)
 	f.exec(t, "UPDATE identity.accounts SET deleted_at = $2 WHERE id = $1", w.authorAccount, f.clock())
 
 	must(t, f.module.Sanctions().CloseDeletedAccount(ctx, w.authorAccount))

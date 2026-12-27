@@ -2438,6 +2438,7 @@ func TestMeasureCommandsRequireTheCurrentVersion(t *testing.T) {
 	}
 	appellant, _, contested := f.appealable(t)
 	f.appeal(t, appellant, contested, "誤判")
+	submits := len(submitted.all())
 	if _, err := decideMeasureAppeal(ctx, f.module, contested.ID, DecideAppealInput{Action: "test", AdminID: 7, Outcome: RequestAccepted, Reason: "x"}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("decide 沒帶版本：%v", err)
 	}
@@ -2460,7 +2461,7 @@ func TestMeasureCommandsRequireTheCurrentVersion(t *testing.T) {
 	if _, err := f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: updated.SellerVersion(), Reason: "誤判"}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("申訴重送：%v", err)
 	}
-	if got := f.measureOf(t, m.ID); got.Version != appealed.Version || len(submitted.all()) != 1 {
+	if got := f.measureOf(t, m.ID); got.Version != appealed.Version || len(submitted.all()) != submits+1 {
 		t.Fatalf("申訴重送不能寫入：version=%d events=%d", got.Version, len(submitted.all()))
 	}
 

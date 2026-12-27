@@ -140,6 +140,7 @@ func TestAnAppealAndAccountDeletionRunTogether(t *testing.T) {
 	f := newAppealRace(t)
 	buyerID, accountID := f.buyer(t, "appeal-delete")
 	m := f.restriction(t, buyerID, nil)
+	f.now = f.now.Add(time.Minute)
 	var appealErr, closeErr error
 	runTogether(
 		func() { appealErr = f.appeal(accountID, buyerID, m.ID, uuid.New()) },
