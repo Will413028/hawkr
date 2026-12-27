@@ -56,14 +56,6 @@ func (m *Model) Outputs() (map[string][]byte, error) {
 	if out[tsDir+"/src/enum-manifest.gen.json"], err = m.Manifest(); err != nil {
 		return nil, err
 	}
-	accepted, err := m.Schema.AcceptedFields()
-	if err != nil {
-		return nil, err
-	}
-	if out[policyDir+"/accepted_gen.go"], err = EmitGoAccepted(accepted); err != nil {
-		return nil, fmt.Errorf("accepted_gen.go：%w", err)
-	}
-	out[tsDir+"/src/accepted.gen.ts"] = EmitTSAccepted(accepted)
 	applicability, err := m.Schema.policyApplicability()
 	if err != nil {
 		return nil, err
@@ -90,7 +82,6 @@ func (m *Model) Outputs() (map[string][]byte, error) {
 	if out[swiftSourceDir+"/UiText.gen.swift"], err = m.EmitSwiftText(); err != nil {
 		return nil, fmt.Errorf("UiText.gen.swift：%w", err)
 	}
-	out[swiftSourceDir+"/Accepted.gen.swift"] = m.EmitSwiftAccepted(accepted)
 	out[swiftSourceDir+"/Limits.gen.swift"] = m.EmitSwiftLimits(limits)
 	out[swiftSourceDir+"/PolicyApplicability.gen.swift"] = emitSwiftPolicyApplicability(applicability)
 	out[swiftTestDir+"/GoldenCalls.gen.swift"] = m.EmitSwiftGoldenCalls()

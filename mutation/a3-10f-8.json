@@ -33,7 +33,7 @@
    "file": "website/features/report/report-logic.ts",
    "old": "? moderationMyReportItemOutcomeUnset()",
    "new": "? undefined",
-   "test": "features/report/my-reports.unit.test.ts renders every target kind; only product and store items link to detail",
+   "test": "features/report/my-reports.unit.test.ts renders every target kind and links each item to its detail",
    "why": "An unset community outcome renders no status text instead of the under-review text."
   },
   {

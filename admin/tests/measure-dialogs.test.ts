@@ -552,7 +552,7 @@ test("內部註記：標題、說明、placeholder、按鈕；沒有註記時顯
 	assert.match(bodyText(), /內部註記/u);
 	assert.match(
 		bodyText(),
-		/只有後台看得到。送出後不能修改或刪除，要更正請再寫一則。不要寫通報人的聯絡方式。/u,
+		/只有後台看得到。送出後不能修改或刪除，要更正請再寫一則。不要寫檢舉人的聯絡方式。/u,
 	);
 	assert.match(bodyText(), /還沒有註記/u);
 	assert.equal(

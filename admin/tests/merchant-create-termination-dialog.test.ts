@@ -83,7 +83,6 @@ const { MeasureContentSection } = requireFromTest(
 
 type Request = {
 	caseId?: string;
-	sourceCaseId?: string;
 	requestId?: string;
 	subject?: { case?: string; value?: string };
 	statement?: string;

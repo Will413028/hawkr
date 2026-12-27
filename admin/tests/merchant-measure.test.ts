@@ -579,5 +579,4 @@ test("caseField：沒有案件（沒給或空字串）時請求不帶這個欄�
 test("風險措施：請求不帶案件（案件措施要以違規認定為依據）", () => {
 	const plain = buildCreateRiskMeasure("rid", "100", form());
 	assert.equal("caseId" in plain, false);
-	assert.equal("sourceCaseId" in plain, false);
 });

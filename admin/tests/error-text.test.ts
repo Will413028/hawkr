@@ -13,15 +13,15 @@ import {
 const wrapped = () => ConnectError.from(new TypeError("Failed to fetch"));
 
 test("connectErrorText：網路層失敗用呼叫端的句子（不是「系統錯誤」），Connect 錯誤照預設文字", () => {
-	assert.equal(connectErrorText(wrapped(), "通報讀取失敗"), "通報讀取失敗");
+	assert.equal(connectErrorText(wrapped(), "檢舉讀取失敗"), "檢舉讀取失敗");
 	assert.equal(
-		connectErrorText(new TypeError("x"), "通報讀取失敗"),
-		"通報讀取失敗",
+		connectErrorText(new TypeError("x"), "檢舉讀取失敗"),
+		"檢舉讀取失敗",
 	);
 	assert.equal(
 		connectErrorText(
 			new ConnectError("down", Code.Unavailable),
-			"通報讀取失敗",
+			"檢舉讀取失敗",
 		),
 		defaultErrorTextZhTW(Code.Unavailable),
 	);
@@ -55,13 +55,13 @@ test("actionErrorText 與 runAction：網路層失敗回呼叫端的句子，不
 		reload: async () => {
 			reloads++;
 		},
-		fallback: "分案失敗，通報沒有變動；請確認網路狀態後再試一次。",
+		fallback: "標記失敗，檢舉沒有變動；請確認網路狀態後再試一次。",
 		conflictText: "衝突",
 	});
 	assert.deepEqual(result, {
 		ok: false,
 		kind: "message",
-		text: "分案失敗，通報沒有變動；請確認網路狀態後再試一次。",
+		text: "標記失敗，檢舉沒有變動；請確認網路狀態後再試一次。",
 		noResponse: true,
 	});
 	assert.equal(reloads, 0);

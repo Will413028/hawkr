@@ -139,12 +139,15 @@ export default function SupplementDialog({
 			onAdded(response);
 			setOutcome({ kind: "done" });
 		} catch (e) {
-			if (ConnectError.from(e).code === Code.FailedPrecondition) {
+			const failure = submitFailureView(e, defaults, RENDERED_FIELDS);
+			if (
+				ConnectError.from(e).code === Code.FailedPrecondition &&
+				Object.keys(failure.fields).length === 0
+			) {
 				onStale(errorText(e, defaults));
 				onClose();
 				return;
 			}
-			const failure = submitFailureView(e, defaults, RENDERED_FIELDS);
 			setServerFields(failure.fields);
 			setOutcome({ kind: "error", message: failure.message });
 		} finally {
@@ -216,6 +219,7 @@ export default function SupplementDialog({
 						evidence={evidence}
 						disabled={busy}
 						error={fieldMessage(serverFields, "evidence_staged_tokens")}
+						onChanged={() => clearServerField("evidence_staged_tokens")}
 					/>
 					{outcome.kind === "error" && outcome.message ? (
 						<p

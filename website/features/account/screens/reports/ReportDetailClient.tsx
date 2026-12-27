@@ -23,11 +23,7 @@ import {
 	ReportTargetName,
 } from "./ReportViewParts";
 
-export default function StoreReportDetailClient({
-	reportId,
-}: {
-	reportId: string;
-}) {
+export default function ReportDetailClient({ reportId }: { reportId: string }) {
 	const t = useTranslations("report");
 	const ut = useUiText();
 	const defaults = useDefaultErrorText();

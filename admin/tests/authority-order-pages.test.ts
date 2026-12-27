@@ -902,7 +902,7 @@ test("從來函建立措施（違規依據）：頂端說明來函文號，請�
 		bodyText(),
 		/這個措施會記為主管機關來函 北衛食字第 1150001 號 導出的措施。/u,
 	);
-	await until(() => !bodyText().includes("載入通報中..."), "來源通報清單讀完");
+	await until(() => !bodyText().includes("載入認定中..."), "認定清單讀完");
 	await fill("create-violation-measure-kind", "warning");
 	await fill("create-violation-measure-category", String(PolicyCategory.FRAUD));
 	await fill(
@@ -916,7 +916,7 @@ test("從來函建立措施（違規依據）：頂端說明來函文號，請�
 	const request = plain(created[0]);
 	assert.equal(request.sourceAuthorityOrderId, ORDER_ID);
 	assert.equal(request.subject?.value, "55");
-	assert.ok(!request.sourceCaseId, "不是從案件建立的");
+	assert.ok(!request.caseId, "不是從案件建立的");
 	assert.deepEqual(
 		request.measure.value.violation.finding.sourceAuthorityOrderIds,
 		[ORDER_ID],

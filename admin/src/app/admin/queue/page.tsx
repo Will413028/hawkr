@@ -132,7 +132,7 @@ export default function ReviewQueuePage() {
 				<div>
 					<h1 className="page-title">待辦</h1>
 					<p className="page-subtitle">
-						通報與案件、主管機關來函、措施與商家認證中等待處理的事項，依期限由急到緩。每
+						檢舉案件、主管機關來函、措施與商家認證中等待處理的事項，依期限由急到緩。每
 						30 秒自動更新。
 					</p>
 				</div>

@@ -461,18 +461,6 @@ func swiftList(name string, e *EnumInfo, values []protoreflect.EnumValueDescript
 	return fmt.Sprintf("public let %s: [%s] = %s\n", name, typeName, swiftValues(typeName, values))
 }
 
-func (m *Model) EmitSwiftAccepted(fields []*AcceptedField) []byte {
-	var b strings.Builder
-	b.WriteString(swiftHeader + "\nimport HawkrAPI\n")
-	for _, a := range fields {
-		if m.Schema.isAdminPath(a.Path) || isAdminEnum(a.Enum) {
-			continue
-		}
-		b.WriteString("\n" + swiftList(lowerFirst(pascal(a.Path)), a.Enum, a.Values))
-	}
-	return []byte(b.String())
-}
-
 var swiftLimitSuffixes = map[string]string{
 	limitItems:      "MaxItems",
 	limitRunes:      "MaxRunes",

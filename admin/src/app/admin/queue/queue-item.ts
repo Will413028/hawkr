@@ -9,8 +9,6 @@ export const QUEUE_KIND_TEXT: Record<
 	Exclude<ReviewQueueItemKind, ReviewQueueItemKind.UNSPECIFIED>,
 	string
 > = {
-	[ReviewQueueItemKind.REPORT_TRIAGE]: "分案通報",
-	[ReviewQueueItemKind.CASE_DECISION]: "決定案件",
 	[ReviewQueueItemKind.CASE_INQUIRY_OVERDUE]: "跟進逾期的詢問",
 	[ReviewQueueItemKind.AUTHORITY_ORDER]: "處理主管機關來函",
 	[ReviewQueueItemKind.AUTHORITY_TARGET_NOTICE]: "確認是否告知被指名者",

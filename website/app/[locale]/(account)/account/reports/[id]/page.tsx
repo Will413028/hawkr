@@ -1,4 +1,4 @@
-import StoreReportDetailClient from "@/features/account/screens/reports/StoreReportDetailClient";
+import ReportDetailClient from "@/features/account/screens/reports/ReportDetailClient";
 
 export const metadata = { title: "檢舉詳情" };
 
@@ -8,5 +8,5 @@ export default async function Page({
 	params: Promise<{ id: string }>;
 }) {
 	const { id } = await params;
-	return <StoreReportDetailClient reportId={id} />;
+	return <ReportDetailClient reportId={id} />;
 }

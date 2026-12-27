@@ -408,7 +408,7 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		},
 	},
 	{
-		id: "buyer-store-report-detail",
+		id: "buyer-report-detail",
 		pattern: "/account/reports/[id]",
 		role: "buyer",
 		url: "/account/reports/route-report-1",

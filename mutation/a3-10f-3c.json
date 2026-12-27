@@ -3,7 +3,7 @@
   {
    "id": "supplement-button-always",
    "stack": "website",
-   "file": "website/features/account/screens/reports/StoreReportDetailClient.tsx",
+   "file": "website/features/account/screens/reports/ReportDetailClient.tsx",
    "old": "{detail.canSupplement ? (",
    "new": "{true ? (",
    "test": "features/report/my-reports.unit.test.ts hides the supplement button once the report has an outcome",
@@ -12,7 +12,7 @@
   {
    "id": "supplement-max-hardcoded",
    "stack": "website",
-   "file": "website/features/account/screens/reports/StoreReportDetailClient.tsx",
+   "file": "website/features/account/screens/reports/ReportDetailClient.tsx",
    "old": "max: detail.supplementMax,",
    "new": "max: 10,",
    "test": "features/report/my-reports.unit.test.ts takes the heading's maximum from supplement_max, not a client constant",
@@ -41,8 +41,8 @@
    "stack": "website",
    "file": "website/features/account/screens/reports/MyReportsClient.tsx",
    "old": "{reports.map((item) => (",
-   "new": "{reports.filter((r) => r.target?.kind !== ReportTargetKind.STORE).map((item) => (",
-   "test": "features/report/my-reports.unit.test.ts renders every target kind; only product and store items link to detail",
+   "new": "{reports.filter((r) => !r.storeName).map((item) => (",
+   "test": "features/report/my-reports.unit.test.ts renders every target kind and links each item to its detail",
    "why": "我的檢舉清單只留社群項目，店家項目消失"
   },
   {

@@ -545,7 +545,6 @@ test("建立措施帶 case_id；風險措施不帶案件（案件措施要以違
 	await click("確認建立");
 	await until(() => created.length === 1, "違規措施");
 	assert.equal(created[0]?.caseId, CASE_ID);
-	assert.equal(created[0]?.sourceCaseId, "");
 
 	await createMeasure("建立風險措施", [
 		["create-measure-ground", RiskGround.FOOD_SAFETY],
@@ -554,7 +553,6 @@ test("建立措施帶 case_id；風險措施不帶案件（案件措施要以違
 	]);
 	await until(() => created.length === 2, "風險措施");
 	assert.equal(created[1]?.caseId, "");
-	assert.equal(created[1]?.sourceCaseId, "");
 });
 
 test("沒有引用認定的終止合作不帶 case_id", async () => {

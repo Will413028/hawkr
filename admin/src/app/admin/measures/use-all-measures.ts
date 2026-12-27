@@ -17,10 +17,7 @@ export interface AllMeasures {
 }
 
 export function useAllMeasures(
-	filter:
-		| { sourceCaseId: string }
-		| { sourceReportId: string }
-		| { sourceAuthorityOrderId: string },
+	filter: { sourceAuthorityOrderId: string },
 	options: { fresh?: boolean } = {},
 ): AllMeasures {
 	const query = useInfiniteQuery(

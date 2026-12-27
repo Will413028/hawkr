@@ -109,7 +109,6 @@ export function buildTakedown(
 					finding: {
 						category: form.category,
 						severity: form.severity,
-						sourceReportIds: [],
 						sourceAuthorityOrderIds: [],
 					},
 					citedFindingIds: [],

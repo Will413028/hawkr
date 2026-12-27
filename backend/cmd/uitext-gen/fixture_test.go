@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protodesc"
 	"google.golang.org/protobuf/types/descriptorpb"
@@ -91,10 +92,9 @@ func fixtureImage(opts ...func(*descriptorpb.FileDescriptorSet)) *descriptorpb.F
 		Syntax:   proto.String("proto3"),
 		EnumType: []*descriptorpb.EnumDescriptorProto{enumProto("ErrorReason", "", "BOOM")},
 	}
-	policy, ext := acceptedDefinitionFiles()
 	contentKind, applicability := applicabilityDefinitionFiles()
 	fds := &descriptorpb.FileDescriptorSet{File: []*descriptorpb.FileDescriptorProto{
-		fx, protodesc.ToFileDescriptorProto(descriptorpb.File_google_protobuf_descriptor_proto), adminRoot, adminFx, common, policy, ext, contentKind, applicability, limitsDefinitionFile(),
+		fx, protodesc.ToFileDescriptorProto(descriptorpb.File_google_protobuf_descriptor_proto), adminRoot, adminFx, common, policyDefinitionFile(), contentKind, applicability, limitsDefinitionFile(),
 	}}
 	for _, o := range opts {
 		o(fds)
@@ -227,3 +227,56 @@ const typeEnum = descriptorpb.FieldDescriptorProto_TYPE_ENUM
 func ptr[T any](v T) *T { return &v }
 
 func protoName(s string) protoreflect.FullName { return protoreflect.FullName(s) }
+
+func policyDefinitionFile() *descriptorpb.FileDescriptorProto {
+	policyEnum := enumProto("PolicyCategory", "POLICY_CATEGORY_", "FOOD_SAFETY", "SPAM", "OTHER")
+	policyEnum.Value[1].Options = applicabilityOptions([]string{"CONTENT_KIND_PRODUCT"})
+	policyEnum.Value[2].Options = applicabilityOptions([]string{"CONTENT_KIND_POST"})
+	policyEnum.Value[3].Options = applicabilityOptions(nil)
+	return &descriptorpb.FileDescriptorProto{
+		Name:       proto.String("hawkr/common/v1alpha1/policy_category.proto"),
+		Package:    proto.String("hawkr.common.v1alpha1"),
+		Syntax:     proto.String("proto3"),
+		Dependency: []string{"hawkr/common/v1alpha1/policy_category_applicability.proto"},
+		EnumType:   []*descriptorpb.EnumDescriptorProto{policyEnum},
+	}
+}
+
+func applicabilityOptions(kinds []string) *descriptorpb.EnumValueOptions {
+	var raw []byte
+	for _, kind := range kinds {
+		raw = protowire.AppendTag(raw, 50002, protowire.BytesType)
+		raw = protowire.AppendString(raw, kind)
+	}
+	opts := &descriptorpb.EnumValueOptions{}
+	opts.ProtoReflect().SetUnknown(protoreflect.RawFields(raw))
+	return opts
+}
+
+func applicabilityDefinitionFiles() (contentKind, ext *descriptorpb.FileDescriptorProto) {
+	contentKind = &descriptorpb.FileDescriptorProto{
+		Name:    proto.String("hawkr/seller/v1alpha1/content_kind.proto"),
+		Package: proto.String("hawkr.seller.v1alpha1"),
+		Syntax:  proto.String("proto3"),
+		EnumType: []*descriptorpb.EnumDescriptorProto{
+			enumProto("ContentKind", "CONTENT_KIND_", "POST", "PRODUCT"),
+		},
+	}
+	ext = &descriptorpb.FileDescriptorProto{
+		Name:       proto.String("hawkr/common/v1alpha1/policy_category_applicability.proto"),
+		Package:    proto.String("hawkr.common.v1alpha1"),
+		Syntax:     proto.String("proto3"),
+		Dependency: []string{"google/protobuf/descriptor.proto"},
+		Extension: []*descriptorpb.FieldDescriptorProto{
+			{
+				Name:     proto.String("applicable_content_kinds"),
+				Number:   proto.Int32(50002),
+				Label:    descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(),
+				Type:     descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum(),
+				Extendee: proto.String(".google.protobuf.EnumValueOptions"),
+				JsonName: proto.String("applicableContentKinds"),
+			},
+		},
+	}
+	return contentKind, ext
+}

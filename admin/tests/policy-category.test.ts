@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import { ContentKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { SELLER_CREATE_REPORT_REQUEST_CATEGORY } from "@hawkr/ui-text/accepted";
 import {
 	ALL_CATEGORIES,
 	COMMUNITY_ASSESSABLE_CATEGORIES,
@@ -23,19 +22,6 @@ const COMMUNITY = [
 	PolicyCategory.SEXUAL_CONTENT,
 ];
 
-test("檢舉人可選的類別（生成的 accepted 常數）：全部除了 PLATFORM_ABUSE 與社群類別（12 個，含 OTHER）", () => {
-	assert.equal(ALL_VALUES.length, 17);
-	assert.deepEqual(
-		[...SELLER_CREATE_REPORT_REQUEST_CATEGORY].sort((a, b) => a - b),
-		ALL_VALUES.filter(
-			(v) => v !== PolicyCategory.PLATFORM_ABUSE && !COMMUNITY.includes(v),
-		),
-	);
-	assert.ok(
-		SELLER_CREATE_REPORT_REQUEST_CATEGORY.includes(PolicyCategory.OTHER),
-	);
-});
-
 test("店家治理新認定可用的類別：全部除了 OTHER（16 個，含社群類別與 PLATFORM_ABUSE）", () => {
 	assert.deepEqual(
 		[...STORE_ASSESSABLE_CATEGORIES].sort((a, b) => a - b),
@@ -43,16 +29,15 @@ test("店家治理新認定可用的類別：全部除了 OTHER（16 個，含�
 	);
 });
 
-test("全部的類別：17 個值，一個不多一個不少（所有通報清單的類別篩選）", () => {
+test("全部的類別：17 個值，一個不多一個不少", () => {
 	assert.deepEqual(
 		[...ALL_CATEGORIES].sort((a, b) => a - b),
 		ALL_VALUES,
 	);
 });
 
-test("三個清單都沒有重複，也不含 UNSPECIFIED；顯示順序同契約的數字", () => {
+test("清單都沒有重複，也不含 UNSPECIFIED；顯示順序同契約的數字", () => {
 	for (const subset of [
-		SELLER_CREATE_REPORT_REQUEST_CATEGORY,
 		STORE_ASSESSABLE_CATEGORIES,
 		COMMUNITY_ASSESSABLE_CATEGORIES,
 		ALL_CATEGORIES,

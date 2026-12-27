@@ -90,7 +90,7 @@ export default function NotesSection({
 			</div>
 			<div className="card-body">
 				<p className="adm-operation-field-note">
-					只有後台看得到。送出後不能修改或刪除，要更正請再寫一則。不要寫通報人的聯絡方式。
+					只有後台看得到。送出後不能修改或刪除，要更正請再寫一則。不要寫檢舉人的聯絡方式。
 				</p>
 				{list.isLoading ? (
 					<p role="status">載入中...</p>

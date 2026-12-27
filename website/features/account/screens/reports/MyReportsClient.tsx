@@ -1,10 +1,7 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
-import {
-	type MyReportItem,
-	ReportTargetKind,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import type { MyReportItem } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { commonPolicyCategory } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import Link from "@/components/shared/Link";
@@ -28,9 +25,6 @@ function ReportCard({ item }: { item: MyReportItem }) {
 	const t = useTranslations("report");
 	const ut = useUiText();
 	const outcome = optionalText(ut, reportOutcomeMessage(item));
-	const hasDetail =
-		item.target?.kind === ReportTargetKind.PRODUCT ||
-		item.target?.kind === ReportTargetKind.STORE;
 	const category = optionalText(ut, commonPolicyCategory(item.category));
 	const body = (
 		<div className="flex flex-col gap-1.5 rounded-hkui-lg border border-divider bg-content1 p-4">
@@ -55,7 +49,6 @@ function ReportCard({ item }: { item: MyReportItem }) {
 			</p>
 		</div>
 	);
-	if (!hasDetail) return body;
 	return (
 		<Link
 			href={`/account/reports/${encodeURIComponent(item.id)}`}

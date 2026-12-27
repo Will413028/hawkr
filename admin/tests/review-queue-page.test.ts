@@ -56,8 +56,8 @@ const overdue = () =>
 	});
 function item(patch: Init = {}): ReviewQueueItem {
 	return create(ReviewQueueItemSchema, {
-		kind: ReviewQueueItemKind.CASE_DECISION,
-		subject: { case: "caseId", value: "c-1" },
+		kind: ReviewQueueItemKind.MODERATION_CASE,
+		subject: { case: "moderationCaseId", value: "c-1" },
 		storeId: "55",
 		storeName: "阿里山農場",
 		deadline: upcoming(),
@@ -102,20 +102,6 @@ const ALL_KIND_VALUES = (
 
 test("itemHref：逐種（含錨點）", () => {
 	const cases: [Init, string | undefined][] = [
-		[
-			{
-				kind: ReviewQueueItemKind.REPORT_TRIAGE,
-				subject: { case: "reportId", value: "r1" },
-			},
-			undefined,
-		],
-		[
-			{
-				kind: ReviewQueueItemKind.CASE_DECISION,
-				subject: { case: "caseId", value: "c1" },
-			},
-			undefined,
-		],
 		[
 			{
 				kind: ReviewQueueItemKind.CASE_INQUIRY_OVERDUE,
@@ -284,8 +270,6 @@ test("種類標籤：涵蓋 enum 的每個非 UNSPECIFIED 值；UNSPECIFIED 不�
 	assert.equal(Object.keys(QUEUE_KIND_TEXT).length, ALL_KIND_VALUES.length);
 	assert.equal(queueKindText(ReviewQueueItemKind.UNSPECIFIED), undefined);
 	const expected: [ReviewQueueItemKind, string][] = [
-		[ReviewQueueItemKind.REPORT_TRIAGE, "分案通報"],
-		[ReviewQueueItemKind.CASE_DECISION, "決定案件"],
 		[ReviewQueueItemKind.CASE_INQUIRY_OVERDUE, "跟進逾期的詢問"],
 		[ReviewQueueItemKind.AUTHORITY_ORDER, "處理主管機關來函"],
 		[ReviewQueueItemKind.AUTHORITY_TARGET_NOTICE, "確認是否告知被指名者"],
@@ -358,17 +342,13 @@ test("頁面：標題、說明、欄位、列內容、連結；期限未逾期�
 						storeName: "",
 						deadline: overdue(),
 					}),
-					item({
-						kind: ReviewQueueItemKind.MODERATION_CASE,
-						subject: { case: "moderationCaseId", value: "c-2" },
-					}),
 				],
 			})),
 		);
 		assert.equal(doc().querySelector("h1")?.textContent, "待辦");
 		assert.match(
 			bodyText(),
-			/通報與案件、主管機關來函、措施與商家認證中等待處理的事項，依期限由急到緩。每\s*30 秒自動更新。/u,
+			/檢舉案件、主管機關來函、措施與商家認證中等待處理的事項，依期限由急到緩。每\s*30 秒自動更新。/u,
 		);
 		assert.deepEqual(
 			[...doc().querySelectorAll("thead th")].map((th) => th.textContent),
@@ -376,7 +356,7 @@ test("頁面：標題、說明、欄位、列內容、連結；期限未逾期�
 		);
 		const rows = cells();
 		assert.deepEqual(rows[0], [
-			"決定案件",
+			"決定檢舉案件",
 			"阿里山農場",
 			"2026/10/19 12:00",
 			"剩 2 天",
@@ -392,7 +372,7 @@ test("頁面：標題、說明、欄位、列內容、連結；期限未逾期�
 		assert.ok(slas[1].classList.contains("adm-sla--danger"));
 		assert.equal(slas[1].getAttribute("title"), "2026/10/20 09:00");
 		assert.ok(
-			doc().querySelector('tbody a[href="/admin/moderation/cases/c-2"]'),
+			doc().querySelector('tbody a[href="/admin/moderation/cases/c-1"]'),
 		);
 		assert.ok(doc().querySelector('tbody a[href="/admin/measures/m3"]'));
 	});
@@ -461,7 +441,7 @@ test("讀取失敗：網路層「待辦讀取失敗」、Connect 錯誤照伺服
 	assert.match(bodyText(), /伺服器說的句子/u);
 	await click("重試");
 	await until(
-		() => cells().length === 1 && cells()[0][0] === "決定案件",
+		() => cells().length === 1 && cells()[0][0] === "決定檢舉案件",
 		"重試後列出",
 	);
 

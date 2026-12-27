@@ -61,13 +61,43 @@ vi.mock("@/components/shared/Link", async () => {
 		}) => react.createElement("a", { href, ...rest }, children),
 	};
 });
-vi.mock("@/features/after-sales/components/AfterSalePhotoUploader", () => ({
-	uploadPublicPhoto: vi.fn(),
-	default: () => null,
-}));
+vi.mock(
+	"@/features/after-sales/components/AfterSalePhotoUploader",
+	async () => {
+		const react = await import("react");
+		return {
+			uploadPublicPhoto: vi.fn(),
+			default: (props: {
+				value: { token: string; previewUrl: string }[];
+				error?: string;
+				onChange: (next: { token: string; previewUrl: string }[]) => void;
+				onUploadingChange: (v: boolean) => void;
+			}) => {
+				const button = (label: string, onClick: () => void) =>
+					react.createElement("button", { type: "button", onClick }, label);
+				return react.createElement(
+					"div",
+					null,
+					react.createElement(
+						"p",
+						{ "data-testid": "evidence-error" },
+						props.error,
+					),
+					react.createElement("p", null, `附件數 ${props.value.length}`),
+					button("加附件", () => {
+						props.onUploadingChange(true);
+						props.onChange([{ token: "t1", previewUrl: "u" }]);
+						props.onUploadingChange(false);
+					}),
+					button("移除附件", () => props.onChange([])),
+				);
+			},
+		};
+	},
+);
 
 import MyReportsClient from "@/features/account/screens/reports/MyReportsClient";
-import StoreReportDetailClient from "@/features/account/screens/reports/StoreReportDetailClient";
+import ReportDetailClient from "@/features/account/screens/reports/ReportDetailClient";
 
 const ut = uiTextFor("zh-TW");
 const when = timestampFromDate(new Date("2026-11-01T02:03:00Z"));
@@ -149,9 +179,7 @@ function serverError(code: Code, message: string) {
 }
 
 const renderDetail = () =>
-	render(
-		wrap(React.createElement(StoreReportDetailClient, { reportId: "r1" })),
-	);
+	render(wrap(React.createElement(ReportDetailClient, { reportId: "r1" })));
 
 afterEach(() => {
 	cleanup();
@@ -178,7 +206,7 @@ const list = (reports: ReturnType<typeof report>[], nextPageToken = "") =>
 	create(ListMyReportsResponseSchema, { reports, nextPageToken });
 
 describe("MyReportsClient", () => {
-	it("renders every target kind; only product and store items link to detail", async () => {
+	it("renders every target kind and links each item to its detail", async () => {
 		mocks.listMyReports.mockResolvedValue(
 			list([
 				item("c1", ReportTargetKind.POST, "post1"),
@@ -202,7 +230,11 @@ describe("MyReportsClient", () => {
 		).toHaveLength(3);
 		expect(
 			screen.getAllByRole("link").map((l) => l.getAttribute("href")),
-		).toEqual(["/account/reports/p1", "/account/reports/r1"]);
+		).toEqual([
+			"/account/reports/c1",
+			"/account/reports/p1",
+			"/account/reports/r1",
+		]);
 	});
 
 	it("shows no status text for an outcome added after this build", async () => {
@@ -284,7 +316,7 @@ describe("MyReportsClient fixes", () => {
 	});
 });
 
-describe("StoreReportDetailClient", () => {
+describe("ReportDetailClient", () => {
 	it("shows the under-review text when the outcome is unset, with the supplement button", async () => {
 		mocks.getMyReport.mockResolvedValue(detail(report(), 2));
 		renderDetail();
@@ -556,6 +588,109 @@ describe("SupplementDialog fixes", () => {
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 		expect(screen.getByRole("alert")).toBeTruthy();
 		expect(screen.queryByRole("button", { name: "送出補充說明" })).toBeNull();
+	});
+});
+
+const ALL_KINDS = Object.values(ReportTargetKind).filter(
+	(k): k is ReportTargetKind =>
+		typeof k === "number" && k !== ReportTargetKind.UNSPECIFIED,
+);
+
+describe("report of every target kind", () => {
+	it.each(ALL_KINDS)("kind %s is linked from the list", async (kind) => {
+		mocks.listMyReports.mockResolvedValue(list([item("k1", kind, "x1")]));
+		render(wrap(React.createElement(MyReportsClient)));
+		expect((await screen.findByRole("link")).getAttribute("href")).toBe(
+			"/account/reports/k1",
+		);
+	});
+
+	it.each(ALL_KINDS)("kind %s without a name shows the kind", async (kind) => {
+		mocks.getMyReport.mockResolvedValue(
+			detail(report({ target: { kind, id: "x1" }, storeName: undefined }), 0),
+		);
+		renderDetail();
+		expect(
+			await screen.findByText(text(moderationReportTargetKind(kind))),
+		).toBeTruthy();
+		expect(screen.getByRole("button", { name: "補充說明" })).toBeTruthy();
+	});
+
+	it("supplements a chat message report marked insufficient", async () => {
+		const target = { kind: ReportTargetKind.CHAT_MESSAGE, id: "m1" };
+		const chat = { target, storeName: undefined, description: "" };
+		mocks.getMyReport.mockResolvedValue(
+			detail(report({ ...chat, outcome: ReportOutcome.INSUFFICIENT }), 0),
+		);
+		mocks.addReportSupplement.mockResolvedValue(detail(report(chat), 1));
+		renderDetail();
+		await screen.findByText("需要補充內容");
+		fireEvent.click(screen.getByRole("button", { name: "補充說明" }));
+		fireEvent.change(screen.getByLabelText(/^說明/), {
+			target: { value: "補上的內容" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "送出補充說明" }));
+		await screen.findByText("已收到補充說明");
+		expect(mocks.addReportSupplement).toHaveBeenCalledWith(
+			expect.objectContaining({ category: PolicyCategory.FRAUD }),
+		);
+	});
+});
+
+describe("SupplementDialog rejected attachments", () => {
+	const rejected = new ConnectError(
+		"server",
+		Code.FailedPrecondition,
+		undefined,
+		[
+			{
+				desc: BadRequestSchema,
+				value: {
+					fieldViolations: [
+						{
+							field: "evidence_staged_tokens",
+							description: "x",
+							localizedMessage: {
+								locale: "zh-TW",
+								message: "附件超過上限",
+							},
+						},
+					],
+				},
+			},
+		],
+	);
+
+	it("keeps the input, shows the sentence on the field and resends without the attachment", async () => {
+		mocks.getMyReport.mockResolvedValue(detail(report(), 0));
+		mocks.addReportSupplement
+			.mockRejectedValueOnce(rejected)
+			.mockResolvedValue(detail(report(), 1));
+		renderDetail();
+		fireEvent.click(await screen.findByRole("button", { name: "補充說明" }));
+		fireEvent.change(screen.getByLabelText(/^說明/), {
+			target: { value: "打好的內容" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "加附件" }));
+		fireEvent.click(screen.getByRole("button", { name: "送出補充說明" }));
+		await waitFor(() =>
+			expect(screen.getByTestId("evidence-error").textContent).toBe(
+				"附件超過上限",
+			),
+		);
+		expect((screen.getByLabelText(/^說明/) as HTMLTextAreaElement).value).toBe(
+			"打好的內容",
+		);
+		expect(screen.getByText("附件數 1")).toBeTruthy();
+		expect(mocks.getMyReport).toHaveBeenCalledTimes(1);
+		fireEvent.click(screen.getByRole("button", { name: "移除附件" }));
+		expect(screen.getByTestId("evidence-error").textContent).toBe("");
+		fireEvent.click(screen.getByRole("button", { name: "送出補充說明" }));
+		await screen.findByText("已收到補充說明");
+		expect(mocks.addReportSupplement.mock.calls[1][0]).toMatchObject({
+			description: "打好的內容",
+			evidenceStagedTokens: [],
+		});
 	});
 });
 

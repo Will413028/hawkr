@@ -143,3 +143,19 @@ test("措施與認定撤銷後顯示型別化撤銷者", () => {
 	);
 	assert.match(findings, /已撤銷：.*・9/u);
 });
+
+test("依據的認定：有 case_id 就連到統一案件頁，沒有就顯示「-」", () => {
+	const html = renderToStaticMarkup(
+		createElement(CitedFindingsSection, {
+			measure: create(MeasureSchema, {
+				id: "m1",
+				findings: [
+					{ id: "f1", caseId: "case-9", originMeasureId: "m1" },
+					{ id: "f2", originMeasureId: "m1" },
+				],
+			}),
+		}),
+	);
+	assert.match(html, /href="\/admin\/moderation\/cases\/case-9"/u);
+	assert.equal(html.match(/\/admin\/moderation\/cases\//gu)?.length, 1);
+});

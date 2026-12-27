@@ -63,7 +63,7 @@ test("詳情頁：操作列只看 actionBar（伺服器的 can_* 與原因），
 	assert.doesNotMatch(page, /\balert\(|\bconfirm\(/u);
 });
 
-test("舊的措施詳情對話框、違規詳情頁、違規建立頁與舊的通報詳情頁已刪除（建立改為對話框）；兄弟頁還在", async () => {
+test("舊的措施詳情對話框、違規詳情頁、違規建立頁與舊的檢舉詳情頁已刪除（建立改為對話框）；兄弟頁還在", async () => {
 	assert.equal(
 		await exists("src/app/admin/merchants/[id]/MeasureDetailDialog.tsx"),
 		false,

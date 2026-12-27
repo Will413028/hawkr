@@ -204,6 +204,7 @@ export function CitedFindingsSection({ measure }: { measure: Measure }) {
 					<thead>
 						<tr>
 							<th>認定</th>
+							<th>案件</th>
 							<th>類別</th>
 							<th>嚴重度</th>
 							<th>建立時間</th>
@@ -215,6 +216,15 @@ export function CitedFindingsSection({ measure }: { measure: Measure }) {
 						{measure.findings.map((finding) => (
 							<tr key={finding.id}>
 								<td>{finding.id}</td>
+								<td>
+									{finding.caseId ? (
+										<Link href={`/admin/moderation/cases/${finding.caseId}`}>
+											{finding.caseId}
+										</Link>
+									) : (
+										"-"
+									)}
+								</td>
 								<td>{policyCategoryText(finding.category)}</td>
 								<td>{violationSeverityText(finding.severity)}</td>
 								<td>{timeText(finding.createTime)}</td>

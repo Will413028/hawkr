@@ -54,7 +54,6 @@ type Request = {
 	requestId?: string;
 	subject?: { case?: string; value?: string };
 	caseId?: string;
-	sourceCaseId?: string;
 	statement?: string;
 	note?: string;
 	measure?: {
@@ -554,7 +553,6 @@ test("從案件開啟：頂端說明措施會記為這個案件導出的措施�
 	await click("確認建立");
 	assert.equal(d.requests.length, 1);
 	assert.equal(d.requests[0]?.caseId, "case-77");
-	assert.equal("sourceCaseId" in (d.requests[0] ?? {}), false);
 	await d.unmount();
 });
 
