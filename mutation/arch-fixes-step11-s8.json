@@ -1,0 +1,76 @@
+{
+  "mutants": [
+    {
+      "id": "s8-confirm-after-reporter-lock",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/report/report.go",
+      "old": "\tattachments, err := s.confirmAttachments(ctx, q, in)\n\tif err != nil {\n\t\treturn model.SubmitResult{}, err\n\t}\n\ttargetClosed, err := s.lockReportParticipants(ctx, in)\n\tif err != nil {\n\t\treturn model.SubmitResult{}, err\n\t}\n\tif targetClosed {\n\t\treturn model.SubmitResult{}, apperr.ForUser(apperr.KindNotFound, moderationtext.ReportBuyerNotFound(uitext.LocaleFrom(ctx)))\n",
+      "new": "\ttargetClosed, err := s.lockReportParticipants(ctx, in)\n\tif err != nil {\n\t\treturn model.SubmitResult{}, err\n\t}\n\tattachments, err := s.confirmAttachments(ctx, q, in)\n\tif err != nil {\n\t\treturn model.SubmitResult{}, err\n\t}\n\tif targetClosed {\n\t\treturn model.SubmitResult{}, apperr.ForUser(apperr.KindNotFound, moderationtext.ReportBuyerNotFound(uitext.LocaleFrom(ctx)))\n",
+      "test": "internal/modules/moderation ^TestReportAttachmentsAreFivePerSubmissionAndTwentyPerReport$",
+      "why": "附件在鎖檢舉人之後確認，鎖順序檢查器要記違規"
+    },
+    {
+      "id": "s8-skip-reportable-order",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/report/report.go",
+      "old": "return s.d.Orders.ReportableOrder(ctx, in.ReporterBuyerID, *storeID, productID, in.OrderNo)",
+      "new": "_ = productID\n\treturn nil",
+      "test": "internal/modules/moderation ^TestReportOrderNumberMustBeTheReportersOwnOrderOfThatStore$",
+      "why": "別人的訂單編號也收"
+    },
+    {
+      "id": "s8-own-store-reportable",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/report/report.go",
+      "old": "\t\tif same {\n\t\t\treturn \"\", uuid.Nil(), apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportOwnStore",
+      "new": "\t\tif same && false {\n\t\t\treturn \"\", uuid.Nil(), apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportOwnStore",
+      "test": "internal/modules/moderation ^TestOwnAndNeverPublicTargetsCannotBeReported$",
+      "why": "可以檢舉自己的店"
+    },
+    {
+      "id": "s8-attachment-total-unchecked",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/report/report.go",
+      "old": "if count+int64(adding) > model.MaxReportAttachments {",
+      "new": "if count+int64(adding) > model.MaxReportAttachments && false {",
+      "test": "internal/modules/moderation ^TestReportAttachmentsAreFivePerSubmissionAndTwentyPerReport$",
+      "why": "累計附件上限不檢查"
+    },
+    {
+      "id": "s8-snapshot-ownership-unchecked",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/store/moderation.sql.go",
+      "old": "WHERE r.case_id = $1 AND s.report_id = $2 AND s.seq = $3",
+      "new": "WHERE $1::uuid IS NOT NULL AND s.report_id = $2 AND s.seq = $3",
+      "test": "internal/modules/moderation ^TestProductTakedownUsesTheChosenSubmissionOfItsOwnCase$",
+      "why": "指定的送出不核對是否屬於本案"
+    },
+    {
+      "id": "s8-seller-snapshot-never-expires",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/retain/retain.go",
+      "old": "if err := r.pres.SetUntil(ctx, owner, holder, until); err != nil {",
+      "new": "if owner == preservation.OwnerSeller {\n\t\t\t\t\tcontinue\n\t\t\t\t}\n\t\t\t\tif err := r.pres.SetUntil(ctx, owner, holder, until); err != nil {",
+      "test": "internal/modules/moderation ^TestClosingAProductOrStoreCaseExpiresItsSnapshotHolds$",
+      "why": "結案後店家快照的保存登記沒有到期日"
+    },
+    {
+      "id": "s8-never-public-store-reportable",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/evidence/evidence.go",
+      "old": "if !model.HasPublicCard(row.FirstExposedAt, verdicts[0].Exposable) {",
+      "new": "if !model.HasPublicCard(row.FirstExposedAt, verdicts[0].Exposable) && false {",
+      "test": "internal/modules/moderation ^TestOwnAndNeverPublicTargetsCannotBeReported$",
+      "why": "從沒公開過的店可以檢舉"
+    },
+    {
+      "id": "s8-direct-measure-not-linked",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/measure/create.go",
+      "old": "if in.CaseID == nil && actor.AdminID != nil && in.Kind != sanction.MeasureContentTakedown {",
+      "new": "if in.CaseID == nil && actor.AdminID != nil && in.Kind != sanction.MeasureContentTakedown && false {",
+      "test": "internal/modules/moderation ^TestADirectStoreMeasureLinksOnlyTheStoreCase$",
+      "why": "直接處分店家不連店家案件"
+    }
+  ]
+}

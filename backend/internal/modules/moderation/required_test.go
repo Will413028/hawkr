@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -39,6 +40,7 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 			Media:    &media.Module{},
 			Payment:  &payment.Module{},
 			Calendar: &bizcalendar.Store{},
+			Orders:   &ordering.Reader{},
 
 			ContentMatch: &contentmatch.Module{},
 			NewID:        uuid.NewV7,
@@ -60,6 +62,7 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 		"Media":    func(d *Deps) { d.Media = nil },
 		"Payment":  func(d *Deps) { d.Payment = nil },
 		"Calendar": func(d *Deps) { d.Calendar = nil },
+		"Orders":   func(d *Deps) { d.Orders = nil },
 
 		"ContentMatch": func(d *Deps) { d.ContentMatch = nil },
 		"NewID":        func(d *Deps) { d.NewID = nil },
@@ -86,6 +89,7 @@ func TestNewRetentionNamesEveryMissingDependency(t *testing.T) {
 			Jobs:   &jobs.Client{},
 			Buyer:  &buyer.Module{},
 			Seller: &seller.Module{},
+			Media:  &media.Module{},
 			Now:    time.Now,
 		}
 	}
@@ -95,6 +99,7 @@ func TestNewRetentionNamesEveryMissingDependency(t *testing.T) {
 		"Jobs":   func(d *RetentionDeps) { d.Jobs = nil },
 		"Buyer":  func(d *RetentionDeps) { d.Buyer = nil },
 		"Seller": func(d *RetentionDeps) { d.Seller = nil },
+		"Media":  func(d *RetentionDeps) { d.Media = nil },
 		"Now":    func(d *RetentionDeps) { d.Now = nil },
 	} {
 		t.Run(name, func(t *testing.T) {

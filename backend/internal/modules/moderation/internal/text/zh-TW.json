@@ -124,6 +124,19 @@
       "message": "這筆措施的解除請求審核中，審核完成前不能再提出",
       "description": "解除請求不可用：已有待處理的解除請求（REMEDIATION_PENDING）。"
     },
+    "report.attachment_limit": {
+      "message": "每筆檢舉的附件合計最多 {max} 個",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "補充檢舉時附件累計超過上限。"
+    },
+    "report.attachments_need_target": {
+      "message": "檢舉對象已經無法讀取，這次只能補充文字",
+      "description": "補充檢舉時對象已讀不到，又附了附件。"
+    },
     "report.buyer_not_found": {
       "message": "找不到要檢舉的買家",
       "description": "檢舉的買家不存在或已刪除。"
@@ -170,6 +183,10 @@
     "report.my_not_found": {
       "message": "找不到這筆檢舉。",
       "description": "登入的檢舉人讀或補充自己的檢舉：不存在，或不是他的（兩者同一個回應，不洩漏存在與否）。"
+    },
+    "report.order_no_not_allowed": {
+      "message": "只有檢舉商品或店家時可以附訂單編號",
+      "description": "其他檢舉對象帶了訂單編號。"
     },
     "report.order_no_too_long": {
       "message": "訂單編號不可超過 {max} 字",
@@ -550,6 +567,18 @@
     "decide.snapshot_missing": {
       "message": "內容已不存在而且沒有快照，無法確認作者",
       "description": "內容已被刪除，案件也沒有快照可以確認作者（警告、停權或隱藏的歸屬驗證）。"
+    },
+    "decide.submission_not_for_action": {
+      "message": "只有下架商品可以指定依據的送出內容",
+      "description": "下架商品以外的決定帶了指定的送出。"
+    },
+    "decide.submission_not_in_case": {
+      "message": "指定的送出內容不屬於這個案件，或沒有可依據的快照",
+      "description": "下架依據的送出不屬於本案或沒有快照。"
+    },
+    "decide.submission_required": {
+      "message": "下架商品要指定依據哪一次送出的內容",
+      "description": "下架商品沒有指定送出。"
     },
     "decide.takedown_snapshot_missing": {
       "message": "案件沒有內容快照，無法確認要下架的店家",

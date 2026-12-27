@@ -78,6 +78,12 @@
     "remediation.unavailable.remediation_pending": {
       "message": "The request to lift this action is under review. You cannot submit another until the review is complete."
     },
+    "report.attachment_limit": {
+      "message": "A report can have at most {max} attachments in total."
+    },
+    "report.attachments_need_target": {
+      "message": "The reported item can no longer be read, so only text can be added."
+    },
     "report.buyer_not_found": {
       "message": "We could not find the buyer you are reporting"
     },
@@ -101,6 +107,9 @@
     },
     "report.my_not_found": {
       "message": "This report could not be found."
+    },
+    "report.order_no_not_allowed": {
+      "message": "An order number can only be attached to a product or store report."
     },
     "report.order_no_too_long": {
       "message": "The order number can have at most {max} characters."

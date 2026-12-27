@@ -27,6 +27,7 @@ type Deps struct {
 	Jobs    jobs.Enqueuer
 	Buyer   *buyer.Module
 	Seller  *seller.Module
+	Media   seller.Media
 	Parties preservation.PartyAccounts
 	Now     func() time.Time
 	Logger  *slog.Logger
@@ -59,8 +60,15 @@ func (s *Service) PurgeExpiredReports(ctx context.Context) error {
 		}
 		return out, err
 	}, func(ctx context.Context, q *store.Queries, ids []uuid.UUID) error {
-		_, err := q.ClearDescriptionsByID(ctx, store.ClearDescriptionsByIDParams{Now: s.d.Now().UTC(), Ids: ids})
-		return err
+		now := s.d.Now().UTC()
+		if _, err := q.ClearDescriptionsByID(ctx, store.ClearDescriptionsByIDParams{Now: now, Ids: ids}); err != nil {
+			return err
+		}
+		assets, err := q.ClearEvidenceByID(ctx, store.ClearEvidenceByIDParams{Now: now, Ids: ids})
+		if err != nil {
+			return err
+		}
+		return s.d.Media.MarkDeleted(ctx, assets)
 	}); err != nil {
 		return err
 	}
@@ -139,9 +147,17 @@ func (w *eraseReporterWorker) Work(ctx context.Context, job *river.Job[EraseRepo
 	return w.svc.EraseReporter(ctx, job.Args.BuyerID, job.Args.AccountID)
 }
 
-func ClearStoreReporterDescriptions(ctx context.Context, d *db.DB, storeID int64, now time.Time) error {
-	if _, err := store.New(d.Conn(ctx)).ClearStoreReporterDescriptions(ctx, store.ClearStoreReporterDescriptionsParams{Now: now, ReporterStoreID: &storeID}); err != nil {
+func ClearStoreReporterDescriptions(ctx context.Context, d *db.DB, m seller.Media, storeID int64, now time.Time) error {
+	q := store.New(d.Conn(ctx))
+	if _, err := q.ClearStoreReporterDescriptions(ctx, store.ClearStoreReporterDescriptionsParams{Now: now, ReporterStoreID: &storeID}); err != nil {
 		return fmt.Errorf("moderation：清除店家檢舉人 %d 的說明：%w", storeID, err)
+	}
+	assets, err := q.ClearStoreReporterEvidence(ctx, store.ClearStoreReporterEvidenceParams{Now: now, ReporterStoreID: &storeID})
+	if err != nil {
+		return fmt.Errorf("moderation：清除店家檢舉人 %d 的附件：%w", storeID, err)
+	}
+	if err := m.MarkDeleted(ctx, assets); err != nil {
+		return fmt.Errorf("moderation：刪除店家檢舉人 %d 的附件檔案：%w", storeID, err)
 	}
 	return nil
 }
@@ -173,6 +189,13 @@ func (s *Service) clearReporter(ctx context.Context, buyerID, accountID int64) e
 	for _, id := range ids {
 		if _, err := q.ClearReporterDescriptions(ctx, store.ClearReporterDescriptionsParams{Now: s.d.Now().UTC(), ReporterBuyerID: &id}); err != nil {
 			return fmt.Errorf("moderation：清除檢舉人 %d 的說明：%w", id, err)
+		}
+		assets, err := q.ClearReporterEvidence(ctx, store.ClearReporterEvidenceParams{Now: s.d.Now().UTC(), ReporterBuyerID: &id})
+		if err != nil {
+			return fmt.Errorf("moderation：清除檢舉人 %d 的附件：%w", id, err)
+		}
+		if err := s.d.Media.MarkDeleted(ctx, assets); err != nil {
+			return fmt.Errorf("moderation：刪除檢舉人 %d 的附件檔案：%w", id, err)
 		}
 		if _, err := q.DeleteReporterRequests(ctx, &id); err != nil {
 			return fmt.Errorf("moderation：刪除檢舉人 %d 的冪等紀錄：%w", id, err)

@@ -9,3 +9,4 @@
 - 鎖的必要條件：新檢舉在凍結時已因 `CapChatRead` 被擋，鎖擋的是凍結前返回的重送與對進行中案件的補充。
 - 買家檢舉人同理以 `Buyer.LockNotClosed` 與 `OnBuyerDeleted` 序列化（`TestClosedBuyerCannotSubmitAsReporter`），買家沒有凍結前的擋，鎖是唯一守門。依賴 `reports_store_reporter_time` 索引找該店的檢舉列。
 - 證據快照與其 SECURE 媒體副本不由此套件清除；`platform/preservation` 管理 holder，owner cleanup 在無 active hold 後刪快照並同 transaction 對副本呼叫 `MarkDeleted`。此套件只清 `report_submissions` 的說明與訂單編號（記 `cleared_at`）、冪等紀錄與每日計數列，檢舉列、送出列及 reporter ID 留著。資料清除守門見 `lifecycle_integration_test.go` 的 `TestDescriptionsAreClearedWithTheSnapshots`、`TestStoreRetirementClearsStoreReporterDataButKeepsTheReports`；報告說明到期與冪等清除也由同檔覆蓋。
+- `submission_evidence` 走與說明相同的三條清除路徑：列留著、清掉檔案參照，同 transaction 呼叫 media `MarkDeleted`（`TestReportAttachmentsAreClearedByTheThreeRetentionPaths`、`TestARetiredStoreReportersAttachmentsAreCleared`）。結案設到期日涵蓋每一種快照擁有者（`TestClosingAProductOrStoreCaseExpiresItsSnapshotHolds`）。

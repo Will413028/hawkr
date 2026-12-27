@@ -389,6 +389,18 @@ func DecideSnapshotMissing() uitext.Message {
 	return uitext.CatalogMessage("moderation.decide.snapshot_missing", uitext.ZhTW, "內容已不存在而且沒有快照，無法確認作者")
 }
 
+func DecideSubmissionNotForAction() uitext.Message {
+	return uitext.CatalogMessage("moderation.decide.submission_not_for_action", uitext.ZhTW, "只有下架商品可以指定依據的送出內容")
+}
+
+func DecideSubmissionNotInCase() uitext.Message {
+	return uitext.CatalogMessage("moderation.decide.submission_not_in_case", uitext.ZhTW, "指定的送出內容不屬於這個案件，或沒有可依據的快照")
+}
+
+func DecideSubmissionRequired() uitext.Message {
+	return uitext.CatalogMessage("moderation.decide.submission_required", uitext.ZhTW, "下架商品要指定依據哪一次送出的內容")
+}
+
 func DecideTakedownSnapshotMissing() uitext.Message {
 	return uitext.CatalogMessage("moderation.decide.takedown_snapshot_missing", uitext.ZhTW, "案件沒有內容快照，無法確認要下架的店家")
 }
@@ -895,6 +907,26 @@ func RemediationUnavailableRemediationPending(l uitext.Locale) uitext.Message {
 	return uitext.CatalogMessage("moderation.remediation.unavailable.remediation_pending", uitext.ZhTW, "這筆措施的解除請求審核中，審核完成前不能再提出")
 }
 
+type ReportAttachmentLimitArgs struct {
+	Max int
+}
+
+func ReportAttachmentLimit(l uitext.Locale, a ReportAttachmentLimitArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("moderation.report.attachment_limit", uitext.EN, "A report can have at most "+strconv.Itoa(a.Max)+" attachments in total.")
+	}
+	return uitext.CatalogMessage("moderation.report.attachment_limit", uitext.ZhTW, "每筆檢舉的附件合計最多 "+strconv.Itoa(a.Max)+" 個")
+}
+
+func ReportAttachmentsNeedTarget(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("moderation.report.attachments_need_target", uitext.EN, "The reported item can no longer be read, so only text can be added.")
+	}
+	return uitext.CatalogMessage("moderation.report.attachments_need_target", uitext.ZhTW, "檢舉對象已經無法讀取，這次只能補充文字")
+}
+
 func ReportBuyerNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -973,6 +1005,14 @@ func ReportMyNotFound(l uitext.Locale) uitext.Message {
 
 func ReportNotFound() uitext.Message {
 	return uitext.CatalogMessage("moderation.report.not_found", uitext.ZhTW, "找不到這筆通報。")
+}
+
+func ReportOrderNoNotAllowed(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("moderation.report.order_no_not_allowed", uitext.EN, "An order number can only be attached to a product or store report.")
+	}
+	return uitext.CatalogMessage("moderation.report.order_no_not_allowed", uitext.ZhTW, "只有檢舉商品或店家時可以附訂單編號")
 }
 
 type ReportOrderNoTooLongArgs struct {

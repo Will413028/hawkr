@@ -28,7 +28,7 @@ func NewServe(m *Modules, r ServeResources) *Serve {
 	s := &Serve{}
 	s.Moderation = moderation.New(moderation.Deps{
 		DB: d, Jobs: queue, Events: bus, Social: m.Social, Review: m.Review, IM: m.IM, Seller: m.Seller, Buyer: m.Buyer,
-		Catalog: m.Catalog, Identity: m.Identity, Media: m.Media, Payment: m.Payment, Calendar: m.Calendar, ContentMatch: m.ContentMatch, Audit: m.Audit,
+		Catalog: m.Catalog, Identity: m.Identity, Media: m.Media, Orders: m.OrderReads, Payment: m.Payment, Calendar: m.Calendar, ContentMatch: m.ContentMatch, Audit: m.Audit,
 		NewID: uuid.NewV7, Now: now, Logger: log,
 	})
 	s.Content = content.New(content.Deps{DB: d, Social: m.Social, Products: m.Catalog, Media: m.Media, NewID: uuid.NewV7, Now: now, Logger: log})

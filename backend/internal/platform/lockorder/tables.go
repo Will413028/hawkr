@@ -4,7 +4,7 @@ var Tables = map[string][][]string{
 	"moderation": {
 		{"cases", "store_cases"},
 		{"reports", "store_reports"},
-		{"report_submissions", "report_supplements", "report_evidence", "report_case_moves", "evidence_accesses"},
+		{"report_submissions", "submission_evidence", "report_supplements", "report_evidence", "report_case_moves", "evidence_accesses"},
 		{"case_inquiries", "case_inquiry_reply_evidence"},
 		{
 			"authority_orders", "authority_order_targets", "authority_order_prepurged_stores", "authority_order_prepurged_accounts",

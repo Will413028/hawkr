@@ -30,7 +30,13 @@ func Case(r store.ModerationCase) model.Case {
 	if t.Kind == model.TargetBuyer && r.SubjectBuyerID != nil {
 		t.BuyerID = *r.SubjectBuyerID
 	}
+	if t.Kind == model.TargetStore && r.SubjectStoreID != nil {
+		t.StoreID = *r.SubjectStoreID
+	}
 	c := model.Case{ID: r.ID, Target: t, Version: r.Version, OpenedAt: r.OpenedAt, DecidedByAdmin: r.DecidedByAdminID, ClosedAt: r.ClosedAt}
+	if r.SubjectStoreID != nil {
+		c.SubjectStoreID = *r.SubjectStoreID
+	}
 	if r.Decision != nil {
 		d := model.Decision(*r.Decision)
 		c.Decision = &d
@@ -61,6 +67,9 @@ func Submission(r store.ModerationReportSubmission) model.Submission {
 	out := model.Submission{Seq: int32(r.Seq), Category: policy.Category(r.Category), CreatedAt: r.CreatedAt}
 	if r.Description != nil {
 		out.Description = *r.Description
+	}
+	if r.OrderNo != nil {
+		out.OrderNo = *r.OrderNo
 	}
 	if r.EvidenceOwnerKind != nil && r.EvidenceSnapshotID != nil {
 		out.EvidenceOwnerKind, out.EvidenceSnapshotID = *r.EvidenceOwnerKind, *r.EvidenceSnapshotID

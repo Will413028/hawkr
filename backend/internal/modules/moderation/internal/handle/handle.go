@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/buyermeasure"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/ledger"
@@ -51,11 +52,16 @@ type Chats interface {
 	EvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]im.EvidenceSnapshot, error)
 }
 
+type Catalog interface {
+	GetEvidenceSnapshot(ctx context.Context, snapshotID uuid.UUID) (catalog.EvidenceSnapshot, error)
+}
+
 type Buyers interface {
 	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
 }
 
 type Deps struct {
+	Catalog       Catalog
 	Buyers        Buyers
 	DB            *db.DB
 	Events        *events.Bus
@@ -92,7 +98,7 @@ func Validate(in model.DecideInput) (model.DecideInput, error) {
 	if utf8.RuneCountInString(in.Note) > model.MaxDecisionNoteRunes {
 		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideNoteTooLong(text.DecideNoteTooLongArgs{Max: model.MaxDecisionNoteRunes})).On("Note")
 	}
-	untouched := in.Category == "" && in.Severity == "" && in.Text == "" && in.EndsAt == nil && !in.UntilLifted
+	untouched := in.Category == "" && in.Severity == "" && in.Text == "" && in.EndsAt == nil && !in.UntilLifted && in.Submission == nil
 	switch in.Decision {
 	case model.DecisionNoViolation:
 		if in.Action != "" || !untouched {
@@ -121,6 +127,9 @@ func validateAction(in model.DecideInput) (model.DecideInput, error) {
 	}
 	if in.Action != model.ActionTakedown && !in.Action.BuyerContentCategoryAllowed(in.Category) {
 		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideCategoryNotForAction()).On("Category")
+	}
+	if in.Submission != nil && in.Action != model.ActionTakedown {
+		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideSubmissionNotForAction()).On("Submission")
 	}
 	if in.Text == "" {
 		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideReasonRequired()).On("Text")
@@ -175,6 +184,12 @@ func (s *Service) Decide(ctx context.Context, in model.DecideInput) (model.CaseD
 			}
 			if !categoryAllowed {
 				return apperr.ForUser(apperr.KindInvalidInput, text.DecideCategoryNotForAction()).On("Category")
+			}
+			if c.Target.Kind == model.TargetProduct && in.Submission == nil {
+				return apperr.ForUser(apperr.KindInvalidInput, text.DecideSubmissionRequired()).On("Submission")
+			}
+			if c.Target.Kind != model.TargetProduct && in.Submission != nil {
+				return apperr.ForUser(apperr.KindInvalidInput, text.DecideSubmissionNotForAction()).On("Submission")
 			}
 			if err := s.apply(ctx, q, c, in, &res); err != nil {
 				return err
@@ -257,6 +272,10 @@ func (s *Service) audit(ctx context.Context, c model.Case, in model.DecideInput,
 		detail["severity"] = in.Severity
 		if in.Action == model.ActionTakedown {
 			detail["store_id"] = res.storeID
+		}
+		if in.Submission != nil {
+			detail["report_id"] = in.Submission.ReportID.String()
+			detail["submission_seq"] = in.Submission.Seq
 		}
 		if res.measureID != nil {
 			detail["measure_id"] = res.measureID.String()
@@ -432,8 +451,11 @@ func (s *Service) author(ctx context.Context, q *store.Queries, c model.Case, re
 	switch t.Kind {
 	case model.TargetBuyer:
 		return social.Actor{Kind: social.ActorBuyer, ID: t.BuyerID}, social.ContentOwner{}, nil
+	case model.TargetProduct, model.TargetStore:
+		subject := social.Actor{Kind: social.ActorStore, ID: c.SubjectStoreID}
+		return subject, social.ContentOwner{Author: subject, StoreID: c.SubjectStoreID, Exists: true}, nil
 	case model.TargetReview, model.TargetChatMessage, model.TargetReviewReply:
-		evidence, err := s.caseEvidence(ctx, q, c, res, text.DecideSnapshotMissing())
+		evidence, err := s.caseEvidence(ctx, q, c, res, text.DecideSnapshotMissing(), nil)
 		if err != nil {
 			return social.Actor{}, social.ContentOwner{}, err
 		}
@@ -449,7 +471,7 @@ func (s *Service) author(ctx context.Context, q *store.Queries, c model.Case, re
 		if owner.Exists {
 			return owner.Author, owner, nil
 		}
-		evidence, err := s.caseEvidence(ctx, q, c, res, text.DecideSnapshotMissing())
+		evidence, err := s.caseEvidence(ctx, q, c, res, text.DecideSnapshotMissing(), nil)
 		if err != nil {
 			return social.Actor{}, social.ContentOwner{}, err
 		}
@@ -461,21 +483,36 @@ func (s *Service) author(ctx context.Context, q *store.Queries, c model.Case, re
 	return social.Actor{}, social.ContentOwner{}, fmt.Errorf("moderation：不認得的對象種類 %q", t.Kind)
 }
 
-func (s *Service) caseEvidence(ctx context.Context, q *store.Queries, c model.Case, res *applied, missing uitext.Message) (*caseEvidence, error) {
+func (s *Service) caseEvidence(ctx context.Context, q *store.Queries, c model.Case, res *applied, missing uitext.Message, picked *model.SubmissionRef) (*caseEvidence, error) {
 	if res.evidence != nil {
 		return res.evidence, nil
 	}
-	latest, err := q.LatestEvidenceReportsOfCases(ctx, []uuid.UUID{c.ID})
+	ownerKind, snapshotID, err := s.evidenceRef(ctx, q, c.ID, missing, picked)
 	if err != nil {
 		return nil, err
 	}
-	if len(latest) == 0 {
-		return nil, apperr.ForUser(apperr.KindFailedPrecondition, missing)
-	}
-	ownerKind, snapshotID := view.Evidence(latest[0])
 	e := &caseEvidence{ownerKind: ownerKind, snapshotID: snapshotID, kind: c.Target.Kind, contentID: c.Target.ContentID}
-	switch ownerKind {
-	case "SOCIAL":
+	switch model.EvidenceOwner(ownerKind) {
+	case model.EvidenceCatalog:
+		row, err := s.d.Catalog.GetEvidenceSnapshot(ctx, e.snapshotID)
+		if err != nil {
+			return nil, err
+		}
+		e.kind, e.contentID, e.storeID = model.TargetProduct, row.ProductID, row.StoreID
+		e.author = social.Actor{Kind: social.ActorStore, ID: row.StoreID}
+	case model.EvidenceSeller:
+		rows, err := s.d.Seller.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{e.snapshotID})
+		if err != nil {
+			return nil, err
+		}
+		if len(rows) != 1 {
+			return nil, apperr.ForUser(apperr.KindFailedPrecondition, missing)
+		}
+		e.kind, e.contentID, e.storeID = model.TargetStore, uuid.Nil(), rows[0].StoreID
+		e.author = social.Actor{Kind: social.ActorStore, ID: rows[0].StoreID}
+	case model.EvidenceBuyer:
+		return nil, fmt.Errorf("moderation：案件 %s 的對象沒有用到買家快照", c.ID)
+	case model.EvidenceSocial:
 		rows, err := s.d.Social.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{e.snapshotID})
 		if err != nil {
 			return nil, err
@@ -486,7 +523,7 @@ func (s *Service) caseEvidence(ctx context.Context, q *store.Queries, c model.Ca
 		row := rows[0]
 		e.kind, e.contentID, e.storeID = model.TargetKind(row.Kind), row.ContentID, row.StoreID
 		e.author = social.Actor{Kind: social.ActorKind(row.AuthorKind), ID: row.AuthorID}
-	case "IM":
+	case model.EvidenceIM:
 		rows, err := s.d.IM.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{e.snapshotID})
 		if err != nil {
 			return nil, err
@@ -497,7 +534,7 @@ func (s *Service) caseEvidence(ctx context.Context, q *store.Queries, c model.Ca
 		row := rows[0]
 		e.kind, e.contentID, e.storeID = model.TargetKind(row.Kind), row.ContentID, row.StoreID
 		e.author = social.Actor{Kind: social.ActorKind(row.AuthorKind), ID: row.AuthorID}
-	case "REVIEW":
+	case model.EvidenceReview:
 		rows, err := s.d.Review.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{e.snapshotID})
 		if err != nil {
 			return nil, err
@@ -513,6 +550,28 @@ func (s *Service) caseEvidence(ctx context.Context, q *store.Queries, c model.Ca
 	}
 	res.evidence = e
 	return e, nil
+}
+
+func (s *Service) evidenceRef(ctx context.Context, q *store.Queries, caseID uuid.UUID, missing uitext.Message, picked *model.SubmissionRef) (string, uuid.UUID, error) {
+	if picked != nil {
+		row, err := q.SubmissionOfCase(ctx, store.SubmissionOfCaseParams{CaseID: caseID, ReportID: picked.ReportID, Seq: int16(picked.Seq)}) //nolint:gosec // 超出範圍的序號查不到
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && (row.EvidenceOwnerKind == nil || row.EvidenceSnapshotID == nil)) {
+			return "", uuid.Nil(), apperr.ForUser(apperr.KindFailedPrecondition, text.DecideSubmissionNotInCase()).On("Submission")
+		}
+		if err != nil {
+			return "", uuid.Nil(), fmt.Errorf("moderation：讀取指定的送出：%w", err)
+		}
+		return *row.EvidenceOwnerKind, *row.EvidenceSnapshotID, nil
+	}
+	latest, err := q.LatestEvidenceReportsOfCases(ctx, []uuid.UUID{caseID})
+	if err != nil {
+		return "", uuid.Nil(), err
+	}
+	if len(latest) == 0 {
+		return "", uuid.Nil(), apperr.ForUser(apperr.KindFailedPrecondition, missing)
+	}
+	ownerKind, snapshotID := view.Evidence(latest[0])
+	return ownerKind, snapshotID, nil
 }
 
 type hidden struct {
@@ -545,7 +604,7 @@ func (s *Service) hide(ctx context.Context, c model.Case, in model.DecideInput, 
 			EnforcementID: finding.id, AppealDeadline: finding.appealDeadline(),
 		})
 		out, created = hidden{owner: "SOCIAL", id: h.ID}, h.Created
-	case model.TargetPost, model.TargetBuyer, model.TargetReviewReply:
+	case model.TargetPost, model.TargetBuyer, model.TargetReviewReply, model.TargetProduct, model.TargetStore:
 		return out, apperr.ForUser(apperr.KindInvalidInput, text.DecideActionNotForTarget()).On("Action")
 	}
 	if apperr.KindOf(err) == apperr.KindNotFound {
@@ -568,7 +627,7 @@ func CheckTakedownStore(owner social.ContentOwner, frozenStoreID int64) error {
 }
 
 func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, owner social.ContentOwner, in model.DecideInput, res *applied) error {
-	evidence, err := s.caseEvidence(ctx, q, c, res, text.DecideTakedownSnapshotMissing())
+	evidence, err := s.caseEvidence(ctx, q, c, res, text.DecideTakedownSnapshotMissing(), in.Submission)
 	if err != nil {
 		return err
 	}
@@ -713,7 +772,7 @@ func (s *Service) restore(ctx context.Context, c model.Case, in model.RevokeHide
 		_, err = s.d.Social.Restore(ctx, social.RestoreInput{
 			Target: social.Target{Kind: social.TargetKind(c.Target.Kind), ID: c.Target.ContentID}, AdminID: in.Actor.AdminID, Reason: in.Reason, SourceRef: ref, Cause: cause, EnforcementID: in.ViolationID,
 		})
-	case model.TargetPost, model.TargetBuyer, model.TargetReviewReply:
+	case model.TargetPost, model.TargetBuyer, model.TargetReviewReply, model.TargetProduct, model.TargetStore:
 		return false, apperr.ForUser(apperr.KindFailedPrecondition, text.RevokeHideNotHide())
 	}
 	if apperr.KindOf(err) == apperr.KindNotFound {

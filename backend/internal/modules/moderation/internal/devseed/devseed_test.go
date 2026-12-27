@@ -8,7 +8,7 @@ import (
 )
 
 func TestEveryModerationTableHasASeedDecision(t *testing.T) {
-	kept := []string{"cases", "reports", "report_submissions", "report_requests", "reporter_daily_counts"}
+	kept := []string{"cases", "reports", "report_submissions", "submission_evidence", "report_requests", "reporter_daily_counts"}
 	schema, err := os.ReadFile("../../db/schema.sql")
 	if err != nil {
 		t.Fatal(err)

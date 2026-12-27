@@ -417,6 +417,15 @@ type ModerationStoreReport struct {
 	UpdatedAt          time.Time
 }
 
+type ModerationSubmissionEvidence struct {
+	ReportID      uuid.UUID
+	SubmissionSeq int16
+	Position      int16
+	AssetID       *uuid.UUID
+	ObjectKey     *string
+	ClearedAt     *time.Time
+}
+
 type ModerationViolation struct {
 	ID                          uuid.UUID
 	StoreID                     *int64

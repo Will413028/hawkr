@@ -243,3 +243,22 @@ func TestViolationCategoriesAreTheDistinctEnforcedAndReusedOnes(t *testing.T) {
 		t.Fatalf("類別 = %v，預期 %v", got, want)
 	}
 }
+
+func TestValidateTakesASubmissionOnlyForATakedown(t *testing.T) {
+	in := model.DecideInput{
+		CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: 1, Action: "/test/Decide"}, Decision: model.DecisionViolation,
+		Action: model.ActionTakedown, Category: policy.Counterfeit, Severity: string(sanction.SeverityValues()[0]), Text: "理由",
+		Submission: &model.SubmissionRef{ReportID: uuid.NewV7()},
+	}
+	if _, err := Validate(in); err != nil {
+		t.Fatal(err)
+	}
+	in.Action, in.Category = model.ActionHide, policy.Spam
+	if _, err := Validate(in); apperr.KindOf(err) != apperr.KindInvalidInput {
+		t.Fatalf("下架以外不能指定送出：%v", err)
+	}
+	in = model.DecideInput{CaseID: in.CaseID, Version: 1, Actor: in.Actor, Decision: model.DecisionNoViolation, Submission: in.Submission}
+	if _, err := Validate(in); apperr.KindOf(err) != apperr.KindInvalidInput {
+		t.Fatalf("不違規不能指定送出：%v", err)
+	}
+}

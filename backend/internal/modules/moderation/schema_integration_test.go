@@ -41,6 +41,7 @@ func TestChecksMatchGo(t *testing.T) {
 		{"case_measures", "case_measures_relation_check", stringsOf(model.CaseRelations())},
 		{"cases", "cases_severity_check", stringsOf(policy.SeverityValues())},
 		{"report_submissions", "report_submissions_category_check", stringsOf(policy.ReporterSelectableFor(contentkind.Store))},
+		{"report_submissions", "report_submissions_evidence_owner_kind_check", stringsOf(model.EvidenceOwners())},
 		{"measures", "measures_kind_check", stringsOf(StoredMeasureKindValues())},
 		{"measures", "measures_basis_value_check", stringsOf(BasisValues())},
 		{"measures", "measures_risk_ground_check", stringsOf(seller.RiskGroundValues())},
@@ -96,6 +97,7 @@ func TestChecksMatchGo(t *testing.T) {
 		{"report_evidence", "report_evidence_submission_check", "submission_seq", 0, MaxSupplements},
 		{"report_supplements", "report_supplements_seq_check", "seq", 1, MaxSupplements},
 		{"case_inquiry_reply_evidence", "case_inquiry_reply_evidence_position_check", "position", 0, MaxEvidence - 1},
+		{"submission_evidence", "submission_evidence_position_check", "position", 0, MaxEvidence - 1},
 	} {
 		var def string
 		must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid=$1::regclass AND conname=$2", "moderation."+tt.table, tt.name).Scan(&def))

@@ -19,7 +19,7 @@ CREATE TABLE moderation.cases (
     decision_note       TEXT,
     decided_by_admin_id BIGINT,
     closed_at           TIMESTAMPTZ,
-    CONSTRAINT cases_target_kind_check CHECK (target_kind IN ('POST', 'COMMENT', 'FORUM_ENTRY', 'BUYER', 'REVIEW', 'CHAT_MESSAGE', 'REVIEW_REPLY')),
+    CONSTRAINT cases_target_kind_check CHECK (target_kind IN ('POST', 'COMMENT', 'FORUM_ENTRY', 'BUYER', 'REVIEW', 'CHAT_MESSAGE', 'REVIEW_REPLY', 'PRODUCT', 'STORE')),
     CONSTRAINT cases_subject_check CHECK (
         num_nonnulls(subject_buyer_id, subject_store_id) = 1 AND subject_buyer_id > 0 AND subject_store_id > 0
     ),
@@ -27,6 +27,8 @@ CREATE TABLE moderation.cases (
         (target_kind = 'BUYER' AND content_id IS NULL AND subject_buyer_id IS NOT NULL)
         OR (target_kind = 'REVIEW' AND content_id IS NOT NULL AND subject_buyer_id IS NOT NULL)
         OR (target_kind = 'REVIEW_REPLY' AND content_id IS NOT NULL AND subject_store_id IS NOT NULL)
+        OR (target_kind = 'PRODUCT' AND content_id IS NOT NULL AND subject_store_id IS NOT NULL)
+        OR (target_kind = 'STORE' AND content_id IS NULL AND subject_store_id IS NOT NULL)
         OR (target_kind IN ('POST', 'COMMENT', 'FORUM_ENTRY', 'CHAT_MESSAGE') AND content_id IS NOT NULL)
     ),
     CONSTRAINT cases_severity_check CHECK (severity IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')),
@@ -42,6 +44,7 @@ CREATE TABLE moderation.cases (
 );
 CREATE UNIQUE INDEX cases_one_open_content ON moderation.cases (target_kind, content_id) WHERE closed_at IS NULL AND content_id IS NOT NULL;
 CREATE UNIQUE INDEX cases_one_open_buyer ON moderation.cases (subject_buyer_id) WHERE closed_at IS NULL AND target_kind = 'BUYER';
+CREATE UNIQUE INDEX cases_one_open_store ON moderation.cases (subject_store_id) WHERE closed_at IS NULL AND target_kind = 'STORE';
 CREATE INDEX cases_due ON moderation.cases (due_at, id) WHERE closed_at IS NULL AND paused_at IS NULL;
 CREATE INDEX cases_subject_buyer ON moderation.cases (subject_buyer_id, opened_at DESC, id DESC) WHERE subject_buyer_id IS NOT NULL;
 CREATE INDEX cases_subject_store ON moderation.cases (subject_store_id, opened_at DESC, id DESC) WHERE subject_store_id IS NOT NULL;
@@ -90,6 +93,22 @@ CREATE TABLE moderation.report_submissions (
 );
 CREATE INDEX report_submissions_evidence ON moderation.report_submissions (evidence_owner_kind, evidence_snapshot_id);
 CREATE INDEX report_submissions_uncleared ON moderation.report_submissions (report_id) WHERE cleared_at IS NULL;
+
+CREATE TABLE moderation.submission_evidence (
+    report_id      UUID        NOT NULL,
+    submission_seq SMALLINT    NOT NULL,
+    position       SMALLINT    NOT NULL,
+    asset_id       UUID,
+    object_key     TEXT,
+    cleared_at     TIMESTAMPTZ,
+    PRIMARY KEY (report_id, submission_seq, position),
+    CONSTRAINT submission_evidence_submission_fk FOREIGN KEY (report_id, submission_seq) REFERENCES moderation.report_submissions (report_id, seq),
+    CONSTRAINT submission_evidence_position_check CHECK (position >= 0 AND position <= 4),
+    CONSTRAINT submission_evidence_file_check CHECK (
+        (cleared_at IS NULL AND asset_id IS NOT NULL AND object_key IS NOT NULL AND object_key <> '')
+        OR (cleared_at IS NOT NULL AND asset_id IS NULL AND object_key IS NULL)
+    )
+);
 
 CREATE TABLE moderation.report_requests (
     reporter_buyer_id BIGINT,

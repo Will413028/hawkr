@@ -19,6 +19,10 @@ const (
 
 	MaxSupplements = 10
 
+	MaxReportAttachments = 20
+
+	MaxOrderNoRunes = 64
+
 	MaxSourceReports = 20
 
 	MaxTextRunes = 500
@@ -38,10 +42,13 @@ const (
 	TargetChatMessage TargetKind = "CHAT_MESSAGE"
 
 	TargetReviewReply TargetKind = "REVIEW_REPLY"
+
+	TargetProduct TargetKind = "PRODUCT"
+	TargetStore   TargetKind = "STORE"
 )
 
 func TargetKinds() []TargetKind {
-	return []TargetKind{TargetPost, TargetComment, TargetForumEntry, TargetBuyer, TargetReview, TargetChatMessage, TargetReviewReply}
+	return []TargetKind{TargetPost, TargetComment, TargetForumEntry, TargetBuyer, TargetReview, TargetChatMessage, TargetReviewReply, TargetProduct, TargetStore}
 }
 
 func (k TargetKind) Valid() bool { return slices.Contains(TargetKinds(), k) }
@@ -50,10 +57,11 @@ type Target struct {
 	Kind      TargetKind
 	ContentID uuid.UUID
 	BuyerID   int64
+	StoreID   int64
 }
 
 func (t Target) ContentIDPtr() *uuid.UUID {
-	if t.Kind == TargetBuyer {
+	if t.Kind == TargetBuyer || t.Kind == TargetStore {
 		return nil
 	}
 	return &t.ContentID
@@ -66,14 +74,42 @@ func (t Target) BuyerIDPtr() *int64 {
 	return &t.BuyerID
 }
 
+func (t Target) StoreIDPtr() *int64 {
+	if t.Kind != TargetStore {
+		return nil
+	}
+	return &t.StoreID
+}
+
 func (t Target) Validate() bool {
 	if !t.Kind.Valid() {
 		return false
 	}
-	if t.Kind == TargetBuyer {
-		return t.BuyerID > 0 && t.ContentID == uuid.UUID{}
+	switch t.Kind {
+	case TargetBuyer:
+		return t.BuyerID > 0 && t.StoreID == 0 && t.ContentID == uuid.UUID{}
+	case TargetStore:
+		return t.StoreID > 0 && t.BuyerID == 0 && t.ContentID == uuid.UUID{}
+	case TargetPost, TargetComment, TargetForumEntry, TargetReview, TargetChatMessage, TargetReviewReply, TargetProduct:
 	}
-	return t.ContentID != uuid.UUID{} && t.BuyerID == 0
+	return t.ContentID != uuid.UUID{} && t.BuyerID == 0 && t.StoreID == 0
+}
+
+func (k TargetKind) OwnsStoreReportFields() bool { return k == TargetProduct || k == TargetStore }
+
+type EvidenceOwner string
+
+const (
+	EvidenceSocial  EvidenceOwner = "SOCIAL"
+	EvidenceIM      EvidenceOwner = "IM"
+	EvidenceReview  EvidenceOwner = "REVIEW"
+	EvidenceBuyer   EvidenceOwner = "BUYER"
+	EvidenceCatalog EvidenceOwner = "CATALOG"
+	EvidenceSeller  EvidenceOwner = "SELLER"
+)
+
+func EvidenceOwners() []EvidenceOwner {
+	return []EvidenceOwner{EvidenceSocial, EvidenceIM, EvidenceReview, EvidenceBuyer, EvidenceCatalog, EvidenceSeller}
 }
 
 type Decision string
@@ -125,7 +161,7 @@ func (a Action) AllowedOn(k TargetKind) bool {
 	case ActionWarn, ActionRestrict, ActionBan:
 		return k == TargetComment || k == TargetForumEntry || k == TargetBuyer || k == TargetReview || k == TargetChatMessage
 	case ActionTakedown:
-		return k == TargetPost || k == TargetComment || k == TargetForumEntry || k == TargetChatMessage || k == TargetReviewReply
+		return k == TargetPost || k == TargetComment || k == TargetForumEntry || k == TargetChatMessage || k == TargetReviewReply || k == TargetProduct
 	}
 	return false
 }
@@ -171,6 +207,7 @@ type Case struct {
 
 	ReportCount        int64
 	StoreID            *int64
+	SubjectStoreID     int64
 	EvidenceOwnerKind  string
 	EvidenceSnapshotID uuid.UUID
 }
@@ -204,6 +241,7 @@ type Submission struct {
 	Seq                int32
 	Category           policy.Category
 	Description        string
+	OrderNo            string
 	EvidenceOwnerKind  string
 	EvidenceSnapshotID uuid.UUID
 	CreatedAt          time.Time
@@ -230,6 +268,8 @@ type SubmitInput struct {
 	Target          Target
 	Category        policy.Category
 	Description     string
+	OrderNo         string
+	EvidenceTokens  []string
 
 	RequestID *uuid.UUID
 }
@@ -255,6 +295,13 @@ type DecideInput struct {
 	Text        string
 	EndsAt      *time.Time
 	UntilLifted bool
+
+	Submission *SubmissionRef
+}
+
+type SubmissionRef struct {
+	ReportID uuid.UUID
+	Seq      int32
 }
 
 type RevokeHideInput struct {

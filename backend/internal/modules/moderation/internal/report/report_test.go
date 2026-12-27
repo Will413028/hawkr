@@ -33,8 +33,15 @@ func TestValidateAcceptsExactlyTheApplicableCategoriesOfTheTarget(t *testing.T) 
 			in := input()
 			in.Category = c
 			in.Target = model.Target{Kind: kind, ContentID: uuid.NewV7()}
-			if kind == model.TargetBuyer {
+			switch kind {
+			case model.TargetBuyer:
 				in.Target = model.Target{Kind: kind, BuyerID: 9}
+			case model.TargetStore:
+				in.Target = model.Target{Kind: kind, StoreID: 9}
+			case model.TargetPost, model.TargetComment, model.TargetForumEntry, model.TargetReview, model.TargetChatMessage, model.TargetReviewReply, model.TargetProduct:
+			}
+			if kind.OwnsStoreReportFields() {
+				in.Description = "說明"
 			}
 			_, err := Validate(context.Background(), in)
 			want := slices.Contains(policy.ReporterSelectableFor(contentkind.Kind(kind)), c)
@@ -174,5 +181,35 @@ func TestRawNoRowsDoesNotBecomeAReportNotFound(t *testing.T) {
 	}
 	if got := buyerEvidenceError(context.Background(), pgx.ErrNoRows); !errors.Is(got, pgx.ErrNoRows) {
 		t.Fatalf("buyer evidence errors must be typed before moderation maps them: %v", got)
+	}
+}
+
+func TestValidateTakesAnOrderNumberOnlyForProductsAndStores(t *testing.T) {
+	in := input()
+	in.OrderNo = "O1"
+	_, err := Validate(context.Background(), in)
+	var ae *apperr.Error
+	if !errors.As(err, &ae) || ae.FieldViolations()[0].Field != "OrderNo" {
+		t.Fatalf("err = %v", err)
+	}
+	in.Target, in.Description = model.Target{Kind: model.TargetStore, StoreID: 9}, "說明"
+	if _, err := Validate(context.Background(), in); err != nil {
+		t.Fatal(err)
+	}
+	in.OrderNo = strings.Repeat("1", model.MaxOrderNoRunes+1)
+	if _, err := Validate(context.Background(), in); err == nil {
+		t.Error("訂單編號超過上限不能通過")
+	}
+}
+
+func TestValidateLimitsAttachmentsPerSubmission(t *testing.T) {
+	in := input()
+	in.EvidenceTokens = []string{"a", "b", "c", "d", "e"}
+	if _, err := Validate(context.Background(), in); err != nil {
+		t.Fatal(err)
+	}
+	in.EvidenceTokens = append(in.EvidenceTokens, "f")
+	if _, err := Validate(context.Background(), in); err == nil {
+		t.Error("一次超過 5 個附件不能通過")
 	}
 }

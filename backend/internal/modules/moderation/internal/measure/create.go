@@ -661,6 +661,12 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in sanction.Crea
 			return sanction.CreateMeasureResult{}, err
 		}
 	}
+	var linked *uuid.UUID
+	if in.CaseID == nil && actor.AdminID != nil && in.Kind != sanction.MeasureContentTakedown {
+		if linked, err = lockStoreTargetCase(ctx, q, in.StoreID); err != nil {
+			return sanction.CreateMeasureResult{}, err
+		}
+	}
 	if violation != nil {
 		if err := s.writeFindings(ctx, q, locked, in, violation, field, plan); err != nil {
 			return sanction.CreateMeasureResult{}, err
@@ -678,6 +684,11 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in sanction.Crea
 	}
 	if in.CaseID != nil {
 		if err := ledger.LinkCase(ctx, q, ledger.CaseLink{CaseID: *in.CaseID, MeasureID: measureID, Relation: model.RelationCreated, AdminID: in.AdminID, At: now}); err != nil {
+			return sanction.CreateMeasureResult{}, err
+		}
+	}
+	if linked != nil {
+		if err := ledger.LinkCase(ctx, q, ledger.CaseLink{CaseID: *linked, MeasureID: measureID, Relation: model.RelationLinked, AdminID: in.AdminID, At: now}); err != nil {
 			return sanction.CreateMeasureResult{}, err
 		}
 	}
@@ -702,6 +713,20 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in sanction.Crea
 	}
 	measure, err := s.readRow(ctx, q, row, detailAdmin, now)
 	return sanction.CreateMeasureResult{Measure: measure}, err
+}
+
+func lockStoreTargetCase(ctx context.Context, q *store.Queries, storeID int64) (*uuid.UUID, error) {
+	id, err := q.LockOpenStoreTargetCase(ctx, &storeID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("moderation：鎖店家 %d 的進行中案件：%w", storeID, err)
+	}
+	if err := q.BumpCaseVersion(ctx, id); err != nil {
+		return nil, fmt.Errorf("moderation：前進案件版本：%w", err)
+	}
+	return &id, nil
 }
 
 func insertContentsParams(measureID uuid.UUID, contents []sanction.TakedownContent) store.InsertMeasureContentsParams {

@@ -22,8 +22,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
@@ -45,6 +47,7 @@ var pg *testdb.Server
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type fixture struct {
+	catalog     *catalog.Module
 	review      *review.Module
 	im          *im.Module
 	db          *db.DB
@@ -110,11 +113,11 @@ func setup(t *testing.T) *fixture {
 		DB: d, Events: bus, Jobs: jc, Objects: f.objects, KYCMAC: sealtest.MAC(t), Now: f.clock, Logger: log,
 	}))
 	f.buyer, f.seller, f.sellerRd, f.social = kit.Buyer, kit.Seller, kit.SellerReader, kit.Social
-	f.review, f.im = kit.Review, kit.IM
+	f.review, f.im, f.catalog = kit.Review, kit.IM, kit.Catalog
 	audit := adminaudit.New(d, f.clock)
 	f.module = newModule(ports{
 		Parties: partyfixture.DB(d), DB: d, Jobs: jobsfixture.Transactional{Queue: jc}, Events: bus, Social: f.social, Review: f.review, IM: f.im, Seller: f.seller, Buyer: f.buyer, NewID: uuid.NewV7, Now: f.clock, Logger: log,
-		Identity: f.identity, Media: f.media, Payment: sellerfixture.NewPayment(d, bus, jc, f.clock, log), Calendar: bizcalendar.New(d, audit), ContentMatch: contentmatch.New(contentmatch.Deps{DB: d, Now: f.clock, NewID: uuid.NewV7}), Audit: audit,
+		Identity: f.identity, Media: f.media, Payment: sellerfixture.NewPayment(d, bus, jc, f.clock, log), Calendar: bizcalendar.New(d, audit), ContentMatch: contentmatch.New(contentmatch.Deps{DB: d, Now: f.clock, NewID: uuid.NewV7}), Audit: audit, Orders: ordering.NewReader(d, f.clock),
 	}, contentOwners{catalog: kit.Catalog, review: f.review, im: f.im, social: f.social}, orderEvidence{catalog: kit.Catalog})
 	events.SubscribeNamed(bus, StoreOpenedMeasureSubscriber, f.module.Sanctions().OnStoreOpened)
 	events.SubscribeNamed(bus, StoreClosedMeasureSubscriber, f.module.Sanctions().OnStoreClosed)

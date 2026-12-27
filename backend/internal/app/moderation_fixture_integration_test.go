@@ -17,7 +17,7 @@ import (
 func moderationOf(m *assembly.Modules) *moderation.Module {
 	return moderation.New(moderation.Deps{
 		DB: m.DB, Jobs: m.Jobs, Events: m.Bus, Social: m.Social, Review: m.Review, IM: m.IM, Seller: m.Seller, Buyer: m.Buyer,
-		Catalog: m.Catalog, Identity: m.Identity, Media: m.Media, Payment: m.Payment, Calendar: m.Calendar, ContentMatch: m.ContentMatch, Audit: m.Audit,
+		Catalog: m.Catalog, Identity: m.Identity, Media: m.Media, Payment: m.Payment, Calendar: m.Calendar, ContentMatch: m.ContentMatch, Audit: m.Audit, Orders: m.OrderReads,
 		NewID: uuid.NewV7, Now: m.Now, Logger: m.Logger,
 	})
 }

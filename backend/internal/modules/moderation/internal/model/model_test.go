@@ -1,11 +1,14 @@
 package model
 
 import (
+	"slices"
+	"strings"
 	"testing"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 func TestActionAllowedOnMatchesTheDocumentedMatrix(t *testing.T) {
@@ -14,7 +17,7 @@ func TestActionAllowedOnMatchesTheDocumentedMatrix(t *testing.T) {
 		ActionWarn:     {TargetComment: true, TargetForumEntry: true, TargetBuyer: true, TargetReview: true, TargetChatMessage: true},
 		ActionRestrict: {TargetComment: true, TargetForumEntry: true, TargetBuyer: true, TargetReview: true, TargetChatMessage: true},
 		ActionBan:      {TargetComment: true, TargetForumEntry: true, TargetBuyer: true, TargetReview: true, TargetChatMessage: true},
-		ActionTakedown: {TargetPost: true, TargetComment: true, TargetForumEntry: true, TargetChatMessage: true, TargetReviewReply: true},
+		ActionTakedown: {TargetPost: true, TargetComment: true, TargetForumEntry: true, TargetChatMessage: true, TargetReviewReply: true, TargetProduct: true},
 	}
 	for _, a := range Actions() {
 		for _, k := range TargetKinds() {
@@ -71,13 +74,23 @@ func TestTargetShape(t *testing.T) {
 		"留言帶買家":    {Target{Kind: TargetComment, ContentID: id, BuyerID: 1}, false},
 		"買家帶內容 ID": {Target{Kind: TargetBuyer, BuyerID: 1, ContentID: id}, false},
 		"買家 ID 為零": {Target{Kind: TargetBuyer}, false},
+		"商品":       {Target{Kind: TargetProduct, ContentID: id}, true},
+		"商品帶店家":    {Target{Kind: TargetProduct, ContentID: id, StoreID: 1}, false},
+		"店家":       {Target{Kind: TargetStore, StoreID: 7}, true},
+		"店家帶內容 ID": {Target{Kind: TargetStore, StoreID: 7, ContentID: id}, false},
 		"不認得的種類":   {Target{Kind: "CHAT", ContentID: id}, false},
 	} {
 		if got := c.t.Validate(); got != c.valid {
 			t.Errorf("%s：Validate = %v", name, got)
 		}
-		if c.valid && (c.t.ContentIDPtr() == nil) == (c.t.BuyerIDPtr() == nil) {
-			t.Errorf("%s：內容 ID 與買家 ID 要恰好一個有值", name)
+		values := 0
+		for _, set := range []bool{c.t.ContentIDPtr() != nil, c.t.BuyerIDPtr() != nil, c.t.StoreIDPtr() != nil} {
+			if set {
+				values++
+			}
+		}
+		if c.valid && values != 1 {
+			t.Errorf("%s：內容、買家、店家 ID 要恰好一個有值", name)
 		}
 	}
 }
@@ -90,6 +103,14 @@ func TestOutcomeIsDerivedFromTheCaseDecision(t *testing.T) {
 	}{"進行中": {nil, OutcomeNone}, "違規": {&v, OutcomeViolation}, "不違規": {&n, OutcomeNoViolation}} {
 		if got := OutcomeOf(c.decision); got != c.want {
 			t.Errorf("%s：%s，預期 %s", name, got, c.want)
+		}
+	}
+}
+
+func TestEveryEvidenceOwnerOfASubmissionIsASnapshotOwnerWhoseHoldsExpire(t *testing.T) {
+	for _, owner := range EvidenceOwners() {
+		if !slices.Contains(preservation.SnapshotOwners(), preservation.Owner(strings.ToLower(string(owner)))) {
+			t.Errorf("%s 的快照不在結案設到期日的擁有者裡", owner)
 		}
 	}
 }

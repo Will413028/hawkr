@@ -14,8 +14,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	moderationtext "github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/view"
@@ -54,16 +57,28 @@ type Chats interface {
 	FreezeReportEvidence(ctx context.Context, target im.EvidenceTarget, caseID uuid.UUID) (im.EvidenceSnapshot, error)
 }
 
+type Catalog interface {
+	LockReportEvidenceTarget(ctx context.Context, in catalog.ReportEvidenceInput) (catalog.EvidenceTarget, error)
+	FreezeReportEvidence(ctx context.Context, target catalog.EvidenceTarget, caseID uuid.UUID) (catalog.EvidenceSnapshot, error)
+}
+
+type Orders interface {
+	ReportableOrder(ctx context.Context, buyerID, storeID int64, productID *uuid.UUID, orderNo string) error
+}
+
 type Deps struct {
-	DB     *db.DB
-	Events *events.Bus
-	Social *social.Module
-	Review Reviews
-	IM     Chats
-	Seller *seller.Module
-	Buyer  *buyer.Module
-	NewID  func() uuid.UUID
-	Now    func() time.Time
+	DB      *db.DB
+	Catalog Catalog
+	Orders  Orders
+	Media   seller.Media
+	Events  *events.Bus
+	Social  *social.Module
+	Review  Reviews
+	IM      Chats
+	Seller  *seller.Module
+	Buyer   *buyer.Module
+	NewID   func() uuid.UUID
+	Now     func() time.Time
 }
 
 type Service struct {
@@ -101,6 +116,19 @@ func Validate(ctx context.Context, in model.SubmitInput) (model.SubmitInput, err
 	in.Description = trimtext.Trim(in.Description)
 	if utf8.RuneCountInString(in.Description) > model.MaxDescriptionRunes {
 		return in, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportDescriptionTooLong(l, moderationtext.ReportDescriptionTooLongArgs{Max: model.MaxDescriptionRunes})).On("Description")
+	}
+	if in.Target.Kind.OwnsStoreReportFields() && in.Description == "" {
+		return in, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportDescriptionLength(l, moderationtext.ReportDescriptionLengthArgs{Max: model.MaxDescriptionRunes})).On("Description")
+	}
+	in.OrderNo = trimtext.Trim(in.OrderNo)
+	if in.OrderNo != "" && !in.Target.Kind.OwnsStoreReportFields() {
+		return in, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportOrderNoNotAllowed(l)).On("OrderNo")
+	}
+	if utf8.RuneCountInString(in.OrderNo) > model.MaxOrderNoRunes {
+		return in, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportOrderNoTooLong(l, moderationtext.ReportOrderNoTooLongArgs{Max: model.MaxOrderNoRunes})).On("OrderNo")
+	}
+	if err := sanction.CheckEvidenceTokens(l, in.EvidenceTokens); err != nil {
+		return in, err
 	}
 	return in, nil
 }
@@ -179,7 +207,7 @@ func (s *Service) attempt(ctx context.Context, in model.SubmitInput) (model.Subm
 
 func (s *Service) existingReport(ctx context.Context, q *store.Queries, in model.SubmitInput) (store.ModerationReport, error) {
 	return q.ExistingOpenReport(ctx, store.ExistingOpenReportParams{
-		TargetKind: string(in.Target.Kind), ContentID: in.Target.ContentIDPtr(), BuyerID: in.Target.BuyerIDPtr(), ReporterBuyerID: buyerPtr(in), ReporterStoreID: storePtr(in),
+		TargetKind: string(in.Target.Kind), ContentID: in.Target.ContentIDPtr(), BuyerID: in.Target.BuyerIDPtr(), StoreID: in.Target.StoreIDPtr(), ReporterBuyerID: buyerPtr(in), ReporterStoreID: storePtr(in),
 	})
 }
 
@@ -234,6 +262,10 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.SubmitI
 		}
 		return model.SubmitResult{}, err
 	}
+	attachments, err := s.confirmAttachments(ctx, q, in)
+	if err != nil {
+		return model.SubmitResult{}, err
+	}
 	targetClosed, err := s.lockReportParticipants(ctx, in)
 	if err != nil {
 		return model.SubmitResult{}, err
@@ -264,6 +296,9 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.SubmitI
 	if err != nil {
 		return model.SubmitResult{}, err
 	}
+	if err := s.checkOrder(ctx, in, c.SubjectStoreID); err != nil {
+		return model.SubmitResult{}, err
+	}
 	if !created {
 		if c, err = s.applySubmission(ctx, q, c, in.Category, now); err != nil {
 			return model.SubmitResult{}, err
@@ -278,7 +313,8 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.SubmitI
 	if err != nil {
 		return model.SubmitResult{}, fmt.Errorf("moderation：寫入檢舉：%w", err)
 	}
-	if err := s.addSubmission(ctx, q, in, row, c.ID, 0, &ownerKind, &evidenceSnapshotID, hash, now); err != nil {
+	owner := string(ownerKind)
+	if err := s.addSubmission(ctx, q, in, row, c.ID, 0, &owner, &evidenceSnapshotID, attachments, hash, now); err != nil {
 		return model.SubmitResult{}, err
 	}
 	return s.result(ctx, q, row, true, false)
@@ -286,6 +322,10 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.SubmitI
 
 func (s *Service) supplement(ctx context.Context, q *store.Queries, in model.SubmitInput, report store.ModerationReport, hash []byte) (model.SubmitResult, error) {
 	now := s.d.Now().UTC()
+	attachments, err := s.confirmAttachments(ctx, q, in)
+	if err != nil {
+		return model.SubmitResult{}, err
+	}
 	targetClosed, err := s.lockReportParticipants(ctx, in)
 	if err != nil {
 		return model.SubmitResult{}, err
@@ -318,7 +358,8 @@ func (s *Service) supplement(ctx context.Context, q *store.Queries, in model.Sub
 		var unreadable unreadableTarget
 		switch {
 		case err == nil:
-			ownerKind, snapshotID = &kind, &id
+			owner := string(kind)
+			ownerKind, snapshotID = &owner, &id
 		case !errors.As(err, &unreadable):
 			return model.SubmitResult{}, err
 		}
@@ -328,10 +369,19 @@ func (s *Service) supplement(ctx context.Context, q *store.Queries, in model.Sub
 			return model.SubmitResult{}, err
 		}
 	}
+	if ownerKind == nil && len(attachments) > 0 {
+		return model.SubmitResult{}, apperr.ForUser(apperr.KindFailedPrecondition, moderationtext.ReportAttachmentsNeedTarget(uitext.LocaleFrom(ctx))).On("EvidenceTokens")
+	}
+	if err := s.checkAttachmentLimit(ctx, q, report.ID, len(attachments)); err != nil {
+		return model.SubmitResult{}, err
+	}
+	if err := s.checkOrder(ctx, in, c.SubjectStoreID); err != nil {
+		return model.SubmitResult{}, err
+	}
 	if c, err = s.applySubmission(ctx, q, c, in.Category, now); err != nil {
 		return model.SubmitResult{}, err
 	}
-	if err := s.addSubmission(ctx, q, in, report, c.ID, seq, ownerKind, snapshotID, hash, now); err != nil {
+	if err := s.addSubmission(ctx, q, in, report, c.ID, seq, ownerKind, snapshotID, attachments, hash, now); err != nil {
 		return model.SubmitResult{}, err
 	}
 	return s.result(ctx, q, report, false, true)
@@ -364,17 +414,27 @@ func (s *Service) applySubmission(ctx context.Context, q *store.Queries, c store
 }
 
 func (s *Service) addSubmission(ctx context.Context, q *store.Queries, in model.SubmitInput, report store.ModerationReport, caseID uuid.UUID, seq int16,
-	ownerKind *string, snapshotID *uuid.UUID, hash []byte, now time.Time,
+	ownerKind *string, snapshotID *uuid.UUID, attachments []sanction.Evidence, hash []byte, now time.Time,
 ) error {
-	var desc *string
+	var desc, orderNo *string
 	if in.Description != "" {
 		desc = &in.Description
 	}
+	if in.OrderNo != "" {
+		orderNo = &in.OrderNo
+	}
 	if _, err := q.InsertSubmission(ctx, store.InsertSubmissionParams{
-		ReportID: report.ID, Seq: seq, Category: string(in.Category), Description: desc,
+		ReportID: report.ID, Seq: seq, Category: string(in.Category), Description: desc, OrderNo: orderNo,
 		EvidenceOwnerKind: ownerKind, EvidenceSnapshotID: snapshotID, CreatedAt: now,
 	}); err != nil {
 		return fmt.Errorf("moderation：寫入檢舉的送出內容：%w", err)
+	}
+	for position, a := range attachments {
+		if err := q.InsertSubmissionEvidence(ctx, store.InsertSubmissionEvidenceParams{
+			ReportID: report.ID, SubmissionSeq: seq, Position: int16(position), AssetID: &a.AssetID, ObjectKey: &a.ObjectKey, //nolint:gosec // 位置最多 MaxEvidence
+		}); err != nil {
+			return fmt.Errorf("moderation：寫入檢舉附件：%w", err)
+		}
 	}
 	if err := s.recordRequest(ctx, q, in, report.ID, seq, hash); err != nil {
 		return err
@@ -395,6 +455,55 @@ func (s *Service) result(ctx context.Context, q *store.Queries, r store.Moderati
 		return model.SubmitResult{}, fmt.Errorf("moderation：讀取檢舉 %s 的送出內容：%w", r.ID, err)
 	}
 	return model.SubmitResult{Report: view.Report(r, submissions, row.Decision), Case: view.Case(row), Created: created, Supplemented: supplemented}, nil
+}
+
+func (s *Service) confirmAttachments(ctx context.Context, q *store.Queries, in model.SubmitInput) ([]sanction.Evidence, error) {
+	if len(in.EvidenceTokens) == 0 {
+		return nil, nil
+	}
+	accountID, err := s.accountOf(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	attachments, err := sanction.ConfirmEvidence(ctx, s.d.Media, media.Uploader{ID: accountID}, in.EvidenceTokens)
+	if err != nil {
+		if replay := s.replayFirst(ctx, q, in); replay != nil {
+			return nil, replay
+		}
+		return nil, err
+	}
+	return attachments, nil
+}
+
+func (s *Service) checkAttachmentLimit(ctx context.Context, q *store.Queries, reportID uuid.UUID, adding int) error {
+	if adding == 0 {
+		return nil
+	}
+	if _, err := q.LockContentReport(ctx, reportID); err != nil {
+		return fmt.Errorf("moderation：鎖檢舉 %s：%w", reportID, err)
+	}
+	count, err := q.CountReportAttachments(ctx, reportID)
+	if err != nil {
+		return fmt.Errorf("moderation：計算檢舉 %s 的附件：%w", reportID, err)
+	}
+	if count+int64(adding) > model.MaxReportAttachments {
+		return apperr.ForUser(apperr.KindFailedPrecondition, moderationtext.ReportAttachmentLimit(uitext.LocaleFrom(ctx), moderationtext.ReportAttachmentLimitArgs{Max: model.MaxReportAttachments})).On("EvidenceTokens")
+	}
+	return nil
+}
+
+func (s *Service) checkOrder(ctx context.Context, in model.SubmitInput, storeID *int64) error {
+	if in.OrderNo == "" {
+		return nil
+	}
+	if storeID == nil {
+		return fmt.Errorf("moderation：%s 的案件沒有被檢舉的店家", in.Target.Kind)
+	}
+	var productID *uuid.UUID
+	if in.Target.Kind == model.TargetProduct {
+		productID = &in.Target.ContentID
+	}
+	return s.d.Orders.ReportableOrder(ctx, in.ReporterBuyerID, *storeID, productID, in.OrderNo)
 }
 
 func (s *Service) checkQuota(ctx context.Context, q *store.Queries, in model.SubmitInput, now time.Time) error {
@@ -474,10 +583,15 @@ func (s *Service) recordRequest(ctx context.Context, q *store.Queries, in model.
 
 func requestHash(in model.SubmitInput) []byte {
 	id := in.Target.ContentID.String()
-	if in.Target.Kind == model.TargetBuyer {
+	switch in.Target.Kind {
+	case model.TargetBuyer:
 		id = fmt.Sprint(in.Target.BuyerID)
+	case model.TargetStore:
+		id = fmt.Sprint(in.Target.StoreID)
+	case model.TargetPost, model.TargetComment, model.TargetForumEntry, model.TargetReview, model.TargetChatMessage, model.TargetReviewReply, model.TargetProduct:
 	}
-	return idempotency.Hash("report", string(in.Target.Kind), id, string(in.Category), in.Description)
+	parts := []string{"report", string(in.Target.Kind), id, string(in.Category), in.Description, in.OrderNo}
+	return idempotency.Hash(append(parts, in.EvidenceTokens...)...)
 }
 
 func (s *Service) MyReports(ctx context.Context, buyerID int64, after *model.ReportCursor, size int32) (model.ReportPage, error) {
@@ -495,7 +609,7 @@ func (s *Service) MyReports(ctx context.Context, buyerID int64, after *model.Rep
 	rows, more := model.TrimPage(rows, size)
 	items := make([]model.ReportItem, len(rows))
 	for i, r := range rows {
-		items[i] = reportItem(r.ModerationReport, r.ModerationReportSubmission, r.TargetKind, r.ContentID, r.SubjectBuyerID, r.Decision, r.ClosedAt)
+		items[i] = reportItem(r.ModerationReport, r.ModerationReportSubmission, r.TargetKind, r.ContentID, r.SubjectBuyerID, r.SubjectStoreID, r.Decision, r.ClosedAt)
 	}
 	return reportPage(items, rows, more, func(r store.ListReportsOfReporterRow) store.ModerationReport { return r.ModerationReport }), nil
 }
@@ -515,15 +629,18 @@ func (s *Service) MyStoreReports(ctx context.Context, storeID int64, after *mode
 	rows, more := model.TrimPage(rows, size)
 	items := make([]model.ReportItem, len(rows))
 	for i, r := range rows {
-		items[i] = reportItem(r.ModerationReport, r.ModerationReportSubmission, r.TargetKind, r.ContentID, r.SubjectBuyerID, r.Decision, r.ClosedAt)
+		items[i] = reportItem(r.ModerationReport, r.ModerationReportSubmission, r.TargetKind, r.ContentID, r.SubjectBuyerID, r.SubjectStoreID, r.Decision, r.ClosedAt)
 	}
 	return reportPage(items, rows, more, func(r store.ListReportsOfStoreReporterRow) store.ModerationReport { return r.ModerationReport }), nil
 }
 
-func reportItem(r store.ModerationReport, first store.ModerationReportSubmission, targetKind string, contentID *uuid.UUID, buyerID *int64, decision *string, closedAt *time.Time) model.ReportItem {
+func reportItem(r store.ModerationReport, first store.ModerationReportSubmission, targetKind string, contentID *uuid.UUID, buyerID, storeID *int64, decision *string, closedAt *time.Time) model.ReportItem {
 	t := model.Target{Kind: model.TargetKind(targetKind)}
 	if contentID != nil {
 		t.ContentID = *contentID
+	}
+	if t.Kind == model.TargetStore && storeID != nil {
+		t.StoreID = *storeID
 	}
 	if t.Kind == model.TargetBuyer && buyerID != nil {
 		t.BuyerID = *buyerID
@@ -555,9 +672,12 @@ func (s *Service) openCase(ctx context.Context, q *store.Queries, in model.Submi
 	default:
 		return store.ModerationCase{}, false, fmt.Errorf("moderation：案件的被檢舉方種類 %q 不認得", subject.Kind)
 	}
-	if t.Kind == model.TargetBuyer {
+	switch t.Kind {
+	case model.TargetStore:
+		row, err = q.InsertStoreCase(ctx, store.InsertStoreCaseParams{ID: s.d.NewID(), StoreID: subjectStore, Severity: string(clock.Severity), DueAt: clock.DueAt, OpenedAt: now})
+	case model.TargetBuyer:
 		row, err = q.InsertBuyerCase(ctx, store.InsertBuyerCaseParams{ID: s.d.NewID(), BuyerID: subjectBuyer, Severity: string(clock.Severity), DueAt: clock.DueAt, OpenedAt: now})
-	} else {
+	case model.TargetPost, model.TargetComment, model.TargetForumEntry, model.TargetReview, model.TargetChatMessage, model.TargetReviewReply, model.TargetProduct:
 		row, err = q.InsertContentCase(ctx, store.InsertContentCaseParams{
 			ID: s.d.NewID(), TargetKind: string(t.Kind), ContentID: &t.ContentID, SubjectBuyerID: subjectBuyer, SubjectStoreID: subjectStore,
 			Severity: string(clock.Severity), DueAt: clock.DueAt, OpenedAt: now,
@@ -574,7 +694,7 @@ func (s *Service) openCase(ctx context.Context, q *store.Queries, in model.Submi
 }
 
 func (s *Service) lockOpenCase(ctx context.Context, q *store.Queries, t model.Target) (store.ModerationCase, error) {
-	row, err := q.OpenCaseByTarget(ctx, store.OpenCaseByTargetParams{TargetKind: string(t.Kind), ContentID: t.ContentIDPtr(), BuyerID: t.BuyerIDPtr()})
+	row, err := q.OpenCaseByTarget(ctx, store.OpenCaseByTargetParams{TargetKind: string(t.Kind), ContentID: t.ContentIDPtr(), BuyerID: t.BuyerIDPtr(), StoreID: t.StoreIDPtr()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return store.ModerationCase{}, errRetry
 	}
@@ -584,12 +704,12 @@ func (s *Service) lockOpenCase(ctx context.Context, q *store.Queries, t model.Ta
 	return row, nil
 }
 
-func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now time.Time, capture func(context.Context, social.Actor) (uuid.UUID, error)) (string, uuid.UUID, error) {
+func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now time.Time, capture func(context.Context, social.Actor) (uuid.UUID, error)) (model.EvidenceOwner, uuid.UUID, error) {
 	accountID, err := s.accountOf(ctx, in)
 	if err != nil {
 		return "", uuid.Nil(), err
 	}
-	missing := func() (string, uuid.UUID, error) {
+	missing := func() (model.EvidenceOwner, uuid.UUID, error) {
 		return "", uuid.Nil(), unreadableTarget{apperr.ForUser(apperr.KindNotFound, moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))}
 	}
 	switch in.Target.Kind {
@@ -613,7 +733,7 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		if err != nil {
 			return "", uuid.Nil(), buyerEvidenceError(ctx, err)
 		}
-		return "BUYER", snap.ID, nil
+		return model.EvidenceBuyer, snap.ID, nil
 	case model.TargetPost, model.TargetComment, model.TargetForumEntry:
 		target, err := s.d.Social.LockReportEvidenceTarget(ctx, social.ReportEvidenceInput{
 			Ref: social.EvidenceRef{Kind: contentkind.Kind(in.Target.Kind), ID: in.Target.ContentID}, AccountID: accountID, CapturedAt: now,
@@ -639,7 +759,7 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		if err != nil {
 			return "", uuid.Nil(), reportEvidenceError(ctx, err)
 		}
-		return "SOCIAL", snap.ID, nil
+		return model.EvidenceSocial, snap.ID, nil
 	case model.TargetReview, model.TargetReviewReply:
 		reported, err := s.d.Review.ReviewForReport(ctx, in.Target.ContentID, in.ReporterBuyerID)
 		if err != nil {
@@ -673,7 +793,7 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		if err != nil {
 			return "", uuid.Nil(), reportEvidenceError(ctx, err)
 		}
-		return "REVIEW", snap.ID, nil
+		return model.EvidenceReview, snap.ID, nil
 	case model.TargetChatMessage:
 		party := im.Party{Kind: im.PartyBuyer, BuyerID: in.ReporterBuyerID}
 		if in.ReporterStoreID > 0 {
@@ -708,7 +828,47 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		if err != nil {
 			return "", uuid.Nil(), reportEvidenceError(ctx, err)
 		}
-		return "IM", snap.ID, nil
+		return model.EvidenceIM, snap.ID, nil
+	case model.TargetStore:
+		target, err := s.d.Seller.LockReportEvidenceTarget(ctx, seller.EvidenceFreezeInput{StoreID: in.Target.StoreID, AccountID: accountID, CapturedAt: now})
+		if err != nil {
+			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+		}
+		subject := social.Actor{Kind: social.ActorStore, ID: in.Target.StoreID}
+		same, err := s.sameAccount(ctx, in, subject)
+		if err != nil {
+			return "", uuid.Nil(), err
+		}
+		if same {
+			return "", uuid.Nil(), apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportOwnStore(uitext.LocaleFrom(ctx))).On("Target")
+		}
+		caseID, err := capture(ctx, subject)
+		if err != nil {
+			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+		}
+		snap, err := s.d.Seller.FreezeReportEvidence(ctx, target, caseID)
+		if err != nil {
+			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+		}
+		return model.EvidenceSeller, snap.ID, nil
+	case model.TargetProduct:
+		target, err := s.d.Catalog.LockReportEvidenceTarget(ctx, catalog.ReportEvidenceInput{ProductID: in.Target.ContentID, AccountID: accountID, CapturedAt: now})
+		if err != nil {
+			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+		}
+		subject := social.Actor{Kind: social.ActorStore, ID: target.StoreID()}
+		if err := s.notSelf(ctx, in, subject); err != nil {
+			return "", uuid.Nil(), err
+		}
+		caseID, err := capture(ctx, subject)
+		if err != nil {
+			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+		}
+		snap, err := s.d.Catalog.FreezeReportEvidence(ctx, target, caseID)
+		if err != nil {
+			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+		}
+		return model.EvidenceCatalog, snap.ID, nil
 	default:
 		return "", uuid.Nil(), apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportTargetInvalid(uitext.LocaleFrom(ctx))).On("Target")
 	}
@@ -729,7 +889,9 @@ func reportEvidenceError(ctx context.Context, err error) error {
 	var socialImage *social.EvidenceImageUnavailableError
 	var imImage *im.EvidenceImageUnavailableError
 	var buyerImage *buyer.EvidenceImageUnavailableError
-	if errors.As(err, &socialImage) || errors.As(err, &imImage) || errors.As(err, &buyerImage) {
+	var sellerImage *seller.EvidenceImageUnavailableError
+	var catalogImage *catalog.EvidenceImageUnavailableError
+	if errors.As(err, &socialImage) || errors.As(err, &imImage) || errors.As(err, &buyerImage) || errors.As(err, &sellerImage) || errors.As(err, &catalogImage) {
 		return apperr.ForUser(apperr.KindNotFound, moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
 	}
 	return contentNotFound(ctx, err)
