@@ -94,7 +94,7 @@ func (f *moderationDecideFixture) post(t *testing.T, storeID int64, body string)
 
 func (f *moderationDecideFixture) submit(t *testing.T, reporter int64, target moderation.Target, category policy.Category) moderation.SubmitResult {
 	t.Helper()
-	return moderationDecideMustV[moderation.SubmitResult](t)(f.module.SubmitReport(context.Background(), moderation.SubmitInput{ReporterBuyerID: reporter, Target: target, Category: category}))
+	return moderationDecideMustV[moderation.SubmitResult](t)(f.module.SubmitReport(context.Background(), moderation.SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: target, Category: category}))
 }
 
 func (f *moderationDecideFixture) count(t *testing.T, sql string, args ...any) int {
@@ -224,7 +224,7 @@ func TestDecideAndANewReportOnTheSameCaseKeepTheLockOrder(t *testing.T) {
 		runTogether(
 			func() { decideErr = f.takedownDecision(ctx, c.ID) },
 			func() {
-				_, reportErr = f.module.SubmitReport(ctx, moderation.SubmitInput{ReporterBuyerID: second, Target: target, Category: policy.MisleadingInfo})
+				_, reportErr = f.module.SubmitReport(ctx, moderation.SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: second, Target: target, Category: policy.MisleadingInfo})
 			},
 		)
 		if decideErr != nil && apperr.KindOf(decideErr) != apperr.KindVersionConflict {
@@ -289,7 +289,7 @@ func TestBuyerDecisionAndANewReportKeepTheLockOrder(t *testing.T) {
 		runTogether(
 			func() { decideErr = f.ban(ctx, c) },
 			func() {
-				_, reportErr = f.module.SubmitReport(ctx, moderation.SubmitInput{ReporterBuyerID: second, Target: moderation.Target{Kind: moderation.TargetBuyer, BuyerID: buyerID}, Category: policy.Spam})
+				_, reportErr = f.module.SubmitReport(ctx, moderation.SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: second, Target: moderation.Target{Kind: moderation.TargetBuyer, BuyerID: buyerID}, Category: policy.Spam})
 			},
 		)
 		if decideErr != nil && apperr.KindOf(decideErr) != apperr.KindVersionConflict {

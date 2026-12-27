@@ -3,6 +3,4 @@
 
 import HawkrAPI
 
-public let moderationSubmitReportRequestCategory: [Hawkr_Common_V1alpha1_PolicyCategory] = [14, 15, 16, 17, 4, 1, 8, 13].compactMap(Hawkr_Common_V1alpha1_PolicyCategory.init(rawValue:))
-
 public let sellerCreateReportRequestCategory: [Hawkr_Common_V1alpha1_PolicyCategory] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13].compactMap(Hawkr_Common_V1alpha1_PolicyCategory.init(rawValue:))

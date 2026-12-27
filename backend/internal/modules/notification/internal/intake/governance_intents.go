@@ -46,7 +46,7 @@ func measureEndedNotified(e moderation.MeasureEnded) bool {
 
 func moderationReportReceivedIntent(e moderation.ReportReceived) (name string, params any, err error) {
 	p := registry.ReportReceivedParams{
-		ReportSource: registry.ReportSourceModeration, ReportID: e.ReportID, BuyerID: e.ReporterBuyerID, StoreID: e.ReporterStoreID, OccurredAt: e.OccurredAt,
+		ReportSource: registry.ReportSourceModeration, ReportID: e.ReportID, SubmissionSeq: e.SubmissionSeq, BuyerID: e.ReporterBuyerID, StoreID: e.ReporterStoreID, OccurredAt: e.OccurredAt,
 	}
 	switch {
 	case e.ReporterBuyerID > 0 && e.ReporterStoreID == 0:

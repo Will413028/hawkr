@@ -334,6 +334,13 @@ message CaseReport {
   // 結果由案件的決定推導：進行中不設值。
   optional hawkr.moderation.v1alpha1.ReportOutcome outcome = 5;
   google.protobuf.Timestamp create_time = 6;
+  repeated CaseReportSubmission supplements = 8;
+}
+
+message CaseReportSubmission {
+  hawkr.common.v1alpha1.PolicyCategory category = 1;
+  string description = 2;
+  google.protobuf.Timestamp create_time = 3;
 }
 
 message ListCasesRequest {

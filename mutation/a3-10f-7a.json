@@ -12,11 +12,11 @@
   {
    "id": "go-community-list-loses-hate",
    "stack": "go",
-   "file": "backend/internal/platform/policy/accepted_gen.go",
-   "old": "\tCategory(\"HATE\"),\n",
-   "new": "",
-   "test": "internal/platform/policy ^TestCommunityReporterSelectableIsExplicit$",
-   "why": "HATE is dropped from the community-report list source."
+   "file": "backend/internal/platform/policy/policy.go",
+   "old": "return c == PlatformAbuse || c != Other && !slices.Contains(applicable, c)",
+   "new": "return c == PlatformAbuse || c == Hate || c != Other && !slices.Contains(applicable, c)",
+   "test": "internal/platform/policy ^TestReporterSelectableForDerivesFromApplicability$",
+   "why": "HATE is dropped from the reporter-selectable list."
   },
   {
    "id": "website-store-list-gains-spam",

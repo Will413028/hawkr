@@ -219,7 +219,7 @@ func (s *adminStack) world(t *testing.T) world {
 	}
 	reporter := s.newBuyer(t)
 	submit := func(target moderation.Target) string {
-		r, err := s.moderation.SubmitReport(ctx, moderation.SubmitInput{ReporterBuyerID: reporter, Target: target, Category: policy.Spam})
+		r, err := s.moderation.SubmitReport(ctx, moderation.SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: target, Category: policy.Spam})
 		if err != nil {
 			t.Fatal(err)
 		}

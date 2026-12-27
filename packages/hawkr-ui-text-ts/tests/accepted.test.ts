@@ -1,14 +1,12 @@
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import { ContentKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { describe, expect, it } from "vitest";
-import {
-	MODERATION_SUBMIT_REPORT_REQUEST_CATEGORY,
-	SELLER_CREATE_REPORT_REQUEST_CATEGORY,
-} from "../src/accepted.gen";
+import { SELLER_CREATE_REPORT_REQUEST_CATEGORY } from "../src/accepted.gen";
 import {
 	allStoreGovernanceCategories,
 	assessableFor,
 	communityAssessableCategories,
+	reporterSelectableFor,
 } from "../src/policy-applicability.gen";
 
 const COMMUNITY = [
@@ -22,7 +20,7 @@ describe("accepted_policy_categories constants", () => {
 	it("never contain UNSPECIFIED or duplicates", () => {
 		for (const list of [
 			SELLER_CREATE_REPORT_REQUEST_CATEGORY,
-			MODERATION_SUBMIT_REPORT_REQUEST_CATEGORY,
+			reporterSelectableFor(ContentKind.REVIEW),
 		]) {
 			expect(list).not.toContain(PolicyCategory.UNSPECIFIED);
 			expect(new Set(list).size).toBe(list.length);
@@ -36,11 +34,19 @@ describe("accepted_policy_categories constants", () => {
 		}
 	});
 
-	it("community reports take 8 values, the 4 community categories included", () => {
-		expect(MODERATION_SUBMIT_REPORT_REQUEST_CATEGORY).toHaveLength(8);
-		for (const c of COMMUNITY) {
-			expect(MODERATION_SUBMIT_REPORT_REQUEST_CATEGORY).toContain(c);
+	it("community reports take the applicable categories plus OTHER, never PLATFORM_ABUSE", () => {
+		for (const kind of [ContentKind.REVIEW, ContentKind.CHAT_MESSAGE]) {
+			expect(reporterSelectableFor(kind)).toEqual([
+				...assessableFor(kind).filter(
+					(c) => c !== PolicyCategory.PLATFORM_ABUSE,
+				),
+				PolicyCategory.OTHER,
+			]);
+			for (const c of COMMUNITY) {
+				expect(reporterSelectableFor(kind)).toContain(c);
+			}
 		}
+		expect(reporterSelectableFor(ContentKind.UNSPECIFIED)).toEqual([]);
 	});
 });
 

@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -38,7 +39,8 @@ func TestChecksMatchGo(t *testing.T) {
 		{"cases", "cases_target_kind_check", stringsOf(model.TargetKinds())},
 		{"cases", "cases_decision_check", []string{string(DecisionViolation), string(DecisionNoViolation)}},
 		{"case_measures", "case_measures_relation_check", stringsOf(model.CaseRelations())},
-		{"reports", "reports_category_check", stringsOf(policy.CommunityReporterSelectable())},
+		{"cases", "cases_severity_check", stringsOf(policy.SeverityValues())},
+		{"report_submissions", "report_submissions_category_check", stringsOf(policy.ReporterSelectableFor(contentkind.Store))},
 		{"measures", "measures_kind_check", stringsOf(StoredMeasureKindValues())},
 		{"measures", "measures_basis_value_check", stringsOf(BasisValues())},
 		{"measures", "measures_risk_ground_check", stringsOf(seller.RiskGroundValues())},
@@ -121,8 +123,8 @@ func TestCaseChecksRejectIllegalStates(t *testing.T) {
 	var none *string
 	insert := func(decision, note *string, adminID *int64, closedAt *time.Time) error {
 		_, err := f.db.Conn(context.Background()).Exec(context.Background(), `INSERT INTO moderation.cases
-			(id, target_kind, content_id, opened_at, decision, decision_note, decided_by_admin_id, closed_at)
-			VALUES ($1, 'COMMENT', $2, $3, $4, $5, $6, $7)`, uuid.NewV7(), uuid.NewV7(), opened, decision, note, adminID, closedAt)
+			(id, target_kind, content_id, subject_buyer_id, severity, due_at, opened_at, decision, decision_note, decided_by_admin_id, closed_at)
+			VALUES ($1, 'COMMENT', $2, 1, 'MEDIUM', $3, $3, $4, $5, $6, $7)`, uuid.NewV7(), uuid.NewV7(), opened, decision, note, adminID, closedAt)
 		return err
 	}
 	violation, noViolation := ptr("VIOLATION"), ptr("NO_VIOLATION")

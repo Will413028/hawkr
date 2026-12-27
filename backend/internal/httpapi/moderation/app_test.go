@@ -19,6 +19,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1/moderationv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -36,6 +37,21 @@ type fakeReports struct {
 	gotSize  int32
 	gotAfter *moderation.ReportCursor
 	gotStore int64
+	open     bool
+}
+
+func (f *fakeReports) HasOpenReport(context.Context, moderation.SubmitInput) (bool, error) {
+	return f.open, f.err
+}
+
+type fakeLimiter struct {
+	got  []httpseller.Limit
+	deny bool
+}
+
+func (f *fakeLimiter) Allow(limits ...httpseller.Limit) (bool, time.Duration) {
+	f.got = append(f.got, limits...)
+	return !f.deny, time.Minute
 }
 
 func (f *fakeReports) MyStoreReports(_ context.Context, storeID int64, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error) {
@@ -79,10 +95,11 @@ func (f fakeMessages) MessageParties(_ context.Context, id uuid.UUID) (im.Conver
 }
 
 type env struct {
-	r      *fakeReports
-	client moderationv1alpha1connect.ModerationAppServiceClient
-	url    string
-	logs   *bytes.Buffer
+	r       *fakeReports
+	client  moderationv1alpha1connect.ModerationAppServiceClient
+	url     string
+	logs    *bytes.Buffer
+	limiter *fakeLimiter
 }
 
 func newEnv(t *testing.T, r *fakeReports) *env {
@@ -105,7 +122,8 @@ func newEnvIdentities(t *testing.T, reports Reports, stores StoreReports, ids id
 	r, _ := reports.(*fakeReports)
 	logs := &bytes.Buffer{}
 	log := slog.New(slog.NewTextHandler(logs, nil))
-	app, err := NewApp(reports, stores, ids.buyers, ids.messages, log)
+	limiter := &fakeLimiter{}
+	app, err := NewApp(reports, stores, ids.buyers, ids.messages, limiter, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +140,7 @@ func newEnvIdentities(t *testing.T, reports Reports, stores StoreReports, ids id
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &env{r: r, logs: logs, url: srv.URL, client: moderationv1alpha1connect.NewModerationAppServiceClient(srv.Client(), srv.URL)}
+	return &env{r: r, limiter: limiter, logs: logs, url: srv.URL, client: moderationv1alpha1connect.NewModerationAppServiceClient(srv.Client(), srv.URL)}
 }
 
 func signedIn[T any](msg *T) *connect.Request[T] {
@@ -167,7 +185,7 @@ func TestOnlyABuyerAccountCanCall(t *testing.T) {
 	}
 }
 
-func TestSubmitReportSendsTheCallersBuyerAndRequestIDAndReturnsOnlyTheReportIDAndTime(t *testing.T) {
+func TestSubmitReportSendsTheCallersBuyerAndRequestIDAndReturnsNoCaseID(t *testing.T) {
 	at := time.Date(2026, 11, 1, 3, 4, 5, 0, time.UTC)
 	reportID, caseID := uuid.New(), uuid.New()
 	r := &fakeReports{result: moderation.SubmitResult{Report: moderation.Report{ID: reportID, CaseID: caseID, CreatedAt: at}, Case: moderation.Case{ID: caseID}, Created: true}}
@@ -195,8 +213,32 @@ func TestSubmitReportSendsTheCallersBuyerAndRequestIDAndReturnsOnlyTheReportIDAn
 	if strings.Contains(resp.Msg.String(), caseID.String()) {
 		t.Fatalf("回應不能露案件 ID：%v", resp.Msg)
 	}
-	if n := pb.File_hawkr_moderation_v1alpha1_moderation_proto.Messages().ByName("SubmitReportResponse").Fields().Len(); n != 2 {
-		t.Fatalf("SubmitReportResponse 有 %d 個欄位，預期只有 report_id 與 create_time", n)
+	if n := pb.File_hawkr_moderation_v1alpha1_moderation_proto.Messages().ByName("SubmitReportResponse").Fields().Len(); n != 3 {
+		t.Fatalf("SubmitReportResponse 有 %d 個欄位，預期只有 report_id、create_time 與 supplemented", n)
+	}
+}
+
+func TestSubmitReportLimitsOnlySupplements(t *testing.T) {
+	req := func() *connect.Request[pb.SubmitReportRequest] {
+		return signedIn(&pb.SubmitReportRequest{
+			Target:   &pb.ReportTarget{Kind: pb.ReportTargetKind_REPORT_TARGET_KIND_COMMENT, Id: uuid.New().String()},
+			Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, RequestId: uuid.New().String(),
+		})
+	}
+	first := &fakeReports{}
+	e := newEnv(t, first)
+	if resp, err := e.client.SubmitReport(context.Background(), req()); err != nil || resp.Msg.GetSupplemented() || len(e.limiter.got) != 0 {
+		t.Fatalf("第一次送出不走短時限流：%v %v %d", err, resp, len(e.limiter.got))
+	}
+
+	again := &fakeReports{open: true, result: moderation.SubmitResult{Supplemented: true}}
+	e = newEnv(t, again)
+	if resp, err := e.client.SubmitReport(context.Background(), req()); err != nil || !resp.Msg.GetSupplemented() || len(e.limiter.got) != len(httpseller.ReportSubmitQuotas) {
+		t.Fatalf("補充走短時限流：%v %v %d", err, resp, len(e.limiter.got))
+	}
+	e.limiter.deny = true
+	if _, err := e.client.SubmitReport(context.Background(), req()); connect.CodeOf(err) != connect.CodeResourceExhausted || len(again.in) != 1 {
+		t.Fatalf("超過短時限流不呼叫模組：%v %d", err, len(again.in))
 	}
 }
 

@@ -112,7 +112,12 @@ type ModerationCase struct {
 	ID               uuid.UUID
 	TargetKind       string
 	ContentID        *uuid.UUID
-	BuyerID          *int64
+	SubjectBuyerID   *int64
+	SubjectStoreID   *int64
+	Severity         string
+	SeveritySetAt    *time.Time
+	DueAt            time.Time
+	PausedAt         *time.Time
 	Version          int64
 	OpenedAt         time.Time
 	Decision         *string
@@ -309,15 +314,11 @@ type ModerationMeasureRevision struct {
 }
 
 type ModerationReport struct {
-	ID                 uuid.UUID
-	CaseID             uuid.UUID
-	ReporterBuyerID    *int64
-	ReporterStoreID    *int64
-	Category           string
-	Description        *string
-	EvidenceOwnerKind  string
-	EvidenceSnapshotID uuid.UUID
-	CreatedAt          time.Time
+	ID              uuid.UUID
+	CaseID          uuid.UUID
+	ReporterBuyerID *int64
+	ReporterStoreID *int64
+	CreatedAt       time.Time
 }
 
 type ModerationReportCaseMove struct {
@@ -344,7 +345,20 @@ type ModerationReportRequest struct {
 	ReporterStoreID *int64
 	RequestID       uuid.UUID
 	ReportID        uuid.UUID
+	SubmissionSeq   int16
 	RequestHash     []byte
+}
+
+type ModerationReportSubmission struct {
+	ReportID           uuid.UUID
+	Seq                int16
+	Category           string
+	Description        *string
+	OrderNo            *string
+	EvidenceOwnerKind  *string
+	EvidenceSnapshotID *uuid.UUID
+	CreatedAt          time.Time
+	ClearedAt          *time.Time
 }
 
 type ModerationReportSupplement struct {

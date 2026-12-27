@@ -366,6 +366,14 @@ export default function ModerationCaseDetailPage() {
 									{reportOutcomeText(report.outcome)}
 								</div>
 								<div>{report.description || "（沒有說明）"}</div>
+								{report.supplements.map((supplement, index) => (
+									// biome-ignore lint/suspicious/noArrayIndexKey: supplements are append-only and carry no id
+									<div key={index}>
+										補充・{timeText(supplement.createTime)}・
+										{policyCategoryText(supplement.category)}・
+										{supplement.description || "（沒有說明）"}
+									</div>
+								))}
 							</li>
 						))}
 					</ul>

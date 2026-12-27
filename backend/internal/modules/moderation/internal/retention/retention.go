@@ -59,7 +59,7 @@ func (s *Service) PurgeExpiredReports(ctx context.Context) error {
 		}
 		return out, err
 	}, func(ctx context.Context, q *store.Queries, ids []uuid.UUID) error {
-		_, err := q.ClearDescriptionsByID(ctx, ids)
+		_, err := q.ClearDescriptionsByID(ctx, store.ClearDescriptionsByIDParams{Now: s.d.Now().UTC(), Ids: ids})
 		return err
 	}); err != nil {
 		return err
@@ -139,8 +139,8 @@ func (w *eraseReporterWorker) Work(ctx context.Context, job *river.Job[EraseRepo
 	return w.svc.EraseReporter(ctx, job.Args.BuyerID, job.Args.AccountID)
 }
 
-func ClearStoreReporterDescriptions(ctx context.Context, d *db.DB, storeID int64) error {
-	if _, err := store.New(d.Conn(ctx)).ClearStoreReporterDescriptions(ctx, &storeID); err != nil {
+func ClearStoreReporterDescriptions(ctx context.Context, d *db.DB, storeID int64, now time.Time) error {
+	if _, err := store.New(d.Conn(ctx)).ClearStoreReporterDescriptions(ctx, store.ClearStoreReporterDescriptionsParams{Now: now, ReporterStoreID: &storeID}); err != nil {
 		return fmt.Errorf("moderation：清除店家檢舉人 %d 的說明：%w", storeID, err)
 	}
 	return nil
@@ -171,7 +171,7 @@ func (s *Service) clearReporter(ctx context.Context, buyerID, accountID int64) e
 	}
 	q := store.New(s.d.DB.Conn(ctx))
 	for _, id := range ids {
-		if _, err := q.ClearReporterDescriptions(ctx, &id); err != nil {
+		if _, err := q.ClearReporterDescriptions(ctx, store.ClearReporterDescriptionsParams{Now: s.d.Now().UTC(), ReporterBuyerID: &id}); err != nil {
 			return fmt.Errorf("moderation：清除檢舉人 %d 的說明：%w", id, err)
 		}
 		if _, err := q.DeleteReporterRequests(ctx, &id); err != nil {

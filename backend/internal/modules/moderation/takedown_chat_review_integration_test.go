@@ -110,7 +110,7 @@ func TestReviewReplyTakedownHidesOnlyTheReply(t *testing.T) {
 	if st := mustV[review.ProductStats](t)(f.review.ProductStats(ctx, r.ProductID)); st.Count != 1 || st.Average != 3 || st.Distribution != [5]int64{0, 0, 1, 0, 0} {
 		t.Fatalf("回覆下架不影響評價數、平均與分佈：評價照常計入：%+v", st)
 	}
-	if _, err := f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: Target{Kind: TargetReviewReply, ContentID: r.ID}, Category: policy.Harassment}); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: Target{Kind: TargetReviewReply, ContentID: r.ID}, Category: policy.Harassment}); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("已下架的回覆不能再檢舉：%v", err)
 	}
 
@@ -151,7 +151,7 @@ func TestReviewReplyReportRequiresAReplyAndRejectsBuyerActions(t *testing.T) {
 	storeID, _ := f.exposableStore(t)
 	reporter, _ := f.newBuyer(t)
 	r := f.reviewBy(t, f.buyerProfile(t), storeID, 3, "普通")
-	if _, err := f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: Target{Kind: TargetReviewReply, ContentID: r.ID}, Category: policy.Harassment}); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: Target{Kind: TargetReviewReply, ContentID: r.ID}, Category: policy.Harassment}); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("沒有回覆：%v", err)
 	}
 	st := mustV[seller.Store](t)(f.sellerRd.Store(ctx, storeID))
@@ -204,7 +204,7 @@ func TestStoreReporterIsAcceptedOnlyForChatMessages(t *testing.T) {
 	if _, err := submit(storeID, TargetReviewReply, r.ID, nil); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("店家檢舉評價回覆：%v", err)
 	}
-	if _, err := f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: b, ReporterStoreID: storeID, Target: Target{Kind: TargetChatMessage, ContentID: ids[3]}, Category: policy.Harassment}); kindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: b, ReporterStoreID: storeID, Target: Target{Kind: TargetChatMessage, ContentID: ids[3]}, Category: policy.Harassment}); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("買家與店家同時：%v", err)
 	}
 }
@@ -218,14 +218,14 @@ func TestStoreDailyQuotaIsCountedSeparatelyFromTheBuyer(t *testing.T) {
 	_, ids := f.seedChat(t, b, storeID, 44, 0)
 	for i := range DailyReportLimit {
 		seq := int64(2*i + 1)
-		if _, err := f.module.SubmitReport(ctx, SubmitInput{ReporterStoreID: storeID, Target: Target{Kind: TargetChatMessage, ContentID: ids[seq]}, Category: policy.Harassment}); err != nil {
+		if _, err := f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: storeID, Target: Target{Kind: TargetChatMessage, ContentID: ids[seq]}, Category: policy.Harassment}); err != nil {
 			t.Fatalf("第 %d 筆：%v", i+1, err)
 		}
 	}
-	if _, err := f.module.SubmitReport(ctx, SubmitInput{ReporterStoreID: storeID, Target: Target{Kind: TargetChatMessage, ContentID: ids[41]}, Category: policy.Harassment}); kindOf(err) != apperr.KindResourceExhausted {
+	if _, err := f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: storeID, Target: Target{Kind: TargetChatMessage, ContentID: ids[41]}, Category: policy.Harassment}); kindOf(err) != apperr.KindResourceExhausted {
 		t.Fatalf("第 21 筆：%v", err)
 	}
-	if _, err := f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: b, Target: Target{Kind: TargetChatMessage, ContentID: ids[2]}, Category: policy.Harassment}); err != nil {
+	if _, err := f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: b, Target: Target{Kind: TargetChatMessage, ContentID: ids[2]}, Category: policy.Harassment}); err != nil {
 		t.Fatalf("買家的額度不受店家影響：%v", err)
 	}
 	if n := f.count(t, `SELECT count(*) FROM moderation.reporter_daily_counts WHERE reporter_store_id = $1 AND submitted = $2`, storeID, DailyReportLimit); n != 1 {
@@ -243,17 +243,15 @@ func TestReporterKindCheckRejectsNoneAndBoth(t *testing.T) {
 	res := f.submit(t, b, Target{Kind: TargetChatMessage, ContentID: ids[2]}, policy.Harassment)
 	caseArg := map[string]bool{"reports 皆空": true, "reports 皆有": true, "requests 皆空": true, "requests 皆有": true}
 	for name, sql := range map[string]string{
-		"reports 皆空":      `INSERT INTO moderation.reports (id, case_id, category, evidence_owner_kind, evidence_snapshot_id, created_at) VALUES (gen_random_uuid(), $1, 'SPAM', 'IM', $2, now())`,
-		"reports 皆有":      `INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, reporter_store_id, category, evidence_owner_kind, evidence_snapshot_id, created_at) VALUES (gen_random_uuid(), $1, 8, 9, 'SPAM', 'IM', $2, now())`,
-		"requests 皆空":     `INSERT INTO moderation.report_requests (request_id, report_id, request_hash) VALUES (gen_random_uuid(), (SELECT id FROM moderation.reports WHERE case_id = $1 LIMIT 1), '\x0000000000000000000000000000000000000000000000000000000000000000')`,
-		"requests 皆有":     `INSERT INTO moderation.report_requests (reporter_buyer_id, reporter_store_id, request_id, report_id, request_hash) VALUES (8, 9, gen_random_uuid(), (SELECT id FROM moderation.reports WHERE case_id = $1 LIMIT 1), '\x0000000000000000000000000000000000000000000000000000000000000000')`,
+		"reports 皆空":      `INSERT INTO moderation.reports (id, case_id, created_at) VALUES (gen_random_uuid(), $1, now())`,
+		"reports 皆有":      `INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, reporter_store_id, created_at) VALUES (gen_random_uuid(), $1, 8, 9, now())`,
+		"requests 皆空":     `INSERT INTO moderation.report_requests (request_id, report_id, submission_seq, request_hash) VALUES (gen_random_uuid(), (SELECT id FROM moderation.reports WHERE case_id = $1 LIMIT 1), 0, '\x0000000000000000000000000000000000000000000000000000000000000000')`,
+		"requests 皆有":     `INSERT INTO moderation.report_requests (reporter_buyer_id, reporter_store_id, request_id, report_id, submission_seq, request_hash) VALUES (8, 9, gen_random_uuid(), (SELECT id FROM moderation.reports WHERE case_id = $1 LIMIT 1), 0, '\x0000000000000000000000000000000000000000000000000000000000000000')`,
 		"daily counts 皆空": `INSERT INTO moderation.reporter_daily_counts (day, submitted) VALUES (current_date, 1)`,
 		"daily counts 皆有": `INSERT INTO moderation.reporter_daily_counts (reporter_buyer_id, reporter_store_id, day, submitted) VALUES (8, 9, current_date, 1)`,
 	} {
 		var args []any
-		if caseArg[name] && name[:len("reports")] == "reports" {
-			args = []any{res.Case.ID, res.Report.EvidenceSnapshotID}
-		} else if caseArg[name] {
+		if caseArg[name] {
 			args = []any{res.Case.ID}
 		}
 		_, err := f.db.Conn(ctx).Exec(ctx, sql, args...)

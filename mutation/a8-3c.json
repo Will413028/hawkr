@@ -94,8 +94,8 @@
       "id": "report-received-event-error-swallowed",
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/report/report.go",
-      "old": "ReporterStoreID: in.ReporterStoreID, Category: in.Category,\n\t}); err != nil {\n\t\treturn model.SubmitResult{}, err\n\t}",
-      "new": "ReporterStoreID: in.ReporterStoreID, Category: in.Category,\n\t}); err != nil {\n\t\t_ = err\n\t}",
+      "old": "\treturn events.Publish(ctx, s.d.Events, model.ReportReceived{\n\t\tEventID: s.d.NewID(), OccurredAt: now, ReportID: report.ID, SubmissionSeq: int32(seq), CaseID: caseID, Target: in.Target,\n\t\tReporterBuyerID: in.ReporterBuyerID, ReporterStoreID: in.ReporterStoreID, Category: in.Category,\n\t})",
+      "new": "\t_ = events.Publish(ctx, s.d.Events, model.ReportReceived{\n\t\tEventID: s.d.NewID(), OccurredAt: now, ReportID: report.ID, SubmissionSeq: int32(seq), CaseID: caseID, Target: in.Target,\n\t\tReporterBuyerID: in.ReporterBuyerID, ReporterStoreID: in.ReporterStoreID, Category: in.Category,\n\t})\n\treturn nil",
       "test": "internal/modules/moderation ^TestSubmitEventFailureRollsBackTheReport$",
       "why": "訂閱者失敗不再讓檢舉 rollback：ReportReceived 不在送出的同一個 transaction 的保證消失"
     },

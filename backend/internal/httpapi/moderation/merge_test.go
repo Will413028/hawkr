@@ -30,6 +30,10 @@ func (p *pagedCommunity) SubmitReport(context.Context, moderation.SubmitInput) (
 	return moderation.SubmitResult{}, nil
 }
 
+func (p *pagedCommunity) HasOpenReport(context.Context, moderation.SubmitInput) (bool, error) {
+	return false, nil
+}
+
 func (p *pagedCommunity) MyStoreReports(context.Context, int64, *moderation.ReportCursor, int32) (moderation.ReportPage, error) {
 	return moderation.ReportPage{}, nil
 }

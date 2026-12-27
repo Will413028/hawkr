@@ -206,14 +206,11 @@ func (x *ReportTarget) GetId() string {
 }
 
 type SubmitReportRequest struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	Target *ReportTarget          `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	// 檢舉原因：只接受 accepted_policy_categories 列出的值，其他值（含 UNSPECIFIED）回 invalid_argument。
-	Category v1alpha1.PolicyCategory `protobuf:"varint,2,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
-	// 選填的說明，去除首尾空白後最多 500 個字元（以 Unicode 字元計）。
-	Description string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	// 選填，UUIDv4（AIP-155）：同一位檢舉人以同一個 request_id 重送回第一次的結果；內容不同回 invalid_argument。
-	RequestId     string `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Target        *ReportTarget           `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Category      v1alpha1.PolicyCategory `protobuf:"varint,2,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
+	Description   string                  `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	RequestId     string                  `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -277,11 +274,10 @@ func (x *SubmitReportRequest) GetRequestId() string {
 }
 
 type SubmitReportResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 檢舉 ID。
-	ReportId string `protobuf:"bytes,1,opt,name=report_id,json=reportId,proto3" json:"report_id,omitempty"`
-	// 收件時間；重送回第一次的時間。
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ReportId      string                 `protobuf:"bytes,1,opt,name=report_id,json=reportId,proto3" json:"report_id,omitempty"`
 	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	Supplemented  bool                   `protobuf:"varint,3,opt,name=supplemented,proto3" json:"supplemented,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -328,6 +324,13 @@ func (x *SubmitReportResponse) GetCreateTime() *timestamppb.Timestamp {
 		return x.CreateTime
 	}
 	return nil
+}
+
+func (x *SubmitReportResponse) GetSupplemented() bool {
+	if x != nil {
+		return x.Supplemented
+	}
+	return false
 }
 
 type ListMyReportsRequest struct {
@@ -723,20 +726,21 @@ var File_hawkr_moderation_v1alpha1_moderation_proto protoreflect.FileDescriptor
 
 const file_hawkr_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"\n" +
-	"*hawkr/moderation/v1alpha1/moderation.proto\x12\x19hawkr.moderation.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+hawkr/common/v1alpha1/accepted_values.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a\"hawkr/seller/v1alpha1/report.proto\"i\n" +
+	"*hawkr/moderation/v1alpha1/moderation.proto\x12\x19hawkr.moderation.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a\"hawkr/seller/v1alpha1/report.proto\"i\n" +
 	"\fReportTarget\x12D\n" +
 	"\x04kind\x18\x01 \x01(\x0e2+.hawkr.moderation.v1alpha1.ReportTargetKindB\x03\xe0A\x02R\x04kind\x12\x13\n" +
-	"\x02id\x18\x02 \x01(\tB\x03\xe0A\x02R\x02id\"\xfa\x01\n" +
+	"\x02id\x18\x02 \x01(\tB\x03\xe0A\x02R\x02id\"\xf1\x01\n" +
 	"\x13SubmitReportRequest\x12D\n" +
-	"\x06target\x18\x01 \x01(\v2'.hawkr.moderation.v1alpha1.ReportTargetB\x03\xe0A\x02R\x06target\x12R\n" +
-	"\bcategory\x18\x02 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryB\x0f\xe0A\x02\x8a\xb5\x18\b\x0e\x0f\x10\x11\x04\x01\b\rR\bcategory\x12 \n" +
-	"\vdescription\x18\x03 \x01(\tR\vdescription\x12'\n" +
+	"\x06target\x18\x01 \x01(\v2'.hawkr.moderation.v1alpha1.ReportTargetB\x03\xe0A\x02R\x06target\x12F\n" +
+	"\bcategory\x18\x02 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryB\x03\xe0A\x02R\bcategory\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x12*\n" +
 	"\n" +
-	"request_id\x18\x04 \x01(\tB\b\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\"p\n" +
+	"request_id\x18\x04 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\"\x94\x01\n" +
 	"\x14SubmitReportResponse\x12\x1b\n" +
 	"\treport_id\x18\x01 \x01(\tR\breportId\x12;\n" +
 	"\vcreate_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"createTime\"R\n" +
+	"createTime\x12\"\n" +
+	"\fsupplemented\x18\x03 \x01(\bR\fsupplemented\"R\n" +
 	"\x14ListMyReportsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +

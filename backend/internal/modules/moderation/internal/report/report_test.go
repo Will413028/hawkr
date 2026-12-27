@@ -14,29 +14,61 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 func input() model.SubmitInput {
+	request := uuid.New()
 	return model.SubmitInput{
+		RequestID:       &request,
 		ReporterBuyerID: 1, Target: model.Target{Kind: model.TargetComment, ContentID: uuid.NewV7()}, Category: policy.Spam,
 	}
 }
 
-func TestValidateAcceptsExactlyTheCommunityReporterCategories(t *testing.T) {
-	for _, c := range policy.Values() {
-		in := input()
-		in.Category = c
-		_, err := Validate(context.Background(), in)
-		if (err == nil) != c.CommunityReporterSelectable() {
-			t.Errorf("%s：err = %v，CommunityReporterSelectable = %v", c, err, c.CommunityReporterSelectable())
+func TestValidateAcceptsExactlyTheApplicableCategoriesOfTheTarget(t *testing.T) {
+	for _, kind := range model.TargetKinds() {
+		for _, c := range policy.Values() {
+			in := input()
+			in.Category = c
+			in.Target = model.Target{Kind: kind, ContentID: uuid.NewV7()}
+			if kind == model.TargetBuyer {
+				in.Target = model.Target{Kind: kind, BuyerID: 9}
+			}
+			_, err := Validate(context.Background(), in)
+			want := slices.Contains(policy.ReporterSelectableFor(contentkind.Kind(kind)), c)
+			if (err == nil) != want {
+				t.Errorf("%s %s：err = %v，預期可選 = %v", kind, c, err, want)
+			}
 		}
 	}
 	in := input()
 	in.Category = ""
 	if _, err := Validate(context.Background(), in); err == nil {
 		t.Error("空的類別不能通過")
+	}
+}
+
+func TestValidateRequiresARequestID(t *testing.T) {
+	in := input()
+	in.RequestID = nil
+	_, err := Validate(context.Background(), in)
+	var ae *apperr.Error
+	if !errors.As(err, &ae) || ae.FieldViolations()[0].Field != "RequestID" {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestValidateCapsTheDescription(t *testing.T) {
+	in := input()
+	in.Description = strings.Repeat("字", model.MaxDescriptionRunes)
+	if _, err := Validate(context.Background(), in); err != nil {
+		t.Fatal(err)
+	}
+	in.Description += "字"
+	if _, err := Validate(context.Background(), in); err == nil {
+		t.Error("超過上限不能通過")
 	}
 }
 

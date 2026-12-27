@@ -221,5 +221,6 @@ func emitTSPolicyApplicability(a *policyApplicability) []byte {
 		b.WriteString("\t]],\n")
 	}
 	b.WriteString("]);\n\nexport function assessableFor(kind: ContentKind): readonly PolicyCategory[] {\n\treturn categoriesByContentKind.get(kind) ?? [];\n}\n")
+	fmt.Fprintf(&b, "\nexport function reporterSelectableFor(\n\tkind: ContentKind,\n): readonly PolicyCategory[] {\n\tconst applicable = assessableFor(kind);\n\tif (applicable.length === 0) return [];\n\treturn [\n\t\t...applicable.filter((c) => c !== PolicyCategory.%s),\n\t\tPolicyCategory.%s,\n\t];\n}\n", "PLATFORM_ABUSE", "OTHER")
 	return []byte(b.String())
 }

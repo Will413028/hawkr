@@ -481,8 +481,8 @@
    "id": "report-description-cap",
    "stack": "website",
    "file": "website/features/report/report-logic.ts",
-   "old": "length > COMMUNITY_DESCRIPTION_MAX",
-   "new": "length > COMMUNITY_DESCRIPTION_MAX + 1",
+   "old": "\tif (length > DESCRIPTION_MAX) {\n\t\terrors.description = \"descriptionTooLong\";\n\t} else if",
+   "new": "\tif (length > DESCRIPTION_MAX + 1) {\n\t\terrors.description = \"descriptionTooLong\";\n\t} else if",
    "test": "features/report/community-report.unit.test.ts needs a category; description is required only for OTHER",
    "why": "說明上限放寬一個字"
   },

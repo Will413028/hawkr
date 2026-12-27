@@ -53,41 +53,50 @@ afterEach(() => {
 });
 
 describe("validateCommunityReport", () => {
-	it("needs a category; description is required only for OTHER and capped at 500 characters", () => {
+	it("needs a category; description is required only for OTHER and capped at 2000 characters", () => {
 		expect(
-			validateCommunityReport({ category: undefined, description: "" }),
+			validateCommunityReport({
+				kind: "chatMessage",
+				category: undefined,
+				description: "",
+			}),
 		).toEqual({
 			category: "categoryRequired",
 		});
 		expect(
 			validateCommunityReport({
+				kind: "chatMessage",
 				category: PolicyCategory.SPAM,
 				description: "",
 			}),
 		).toEqual({});
 		expect(
 			validateCommunityReport({
+				kind: "chatMessage",
 				category: PolicyCategory.OTHER,
 				description: "  ",
 			}),
 		).toEqual({ description: "descriptionRequired" });
 		expect(
 			validateCommunityReport({
+				kind: "chatMessage",
 				category: PolicyCategory.SPAM,
-				description: "字".repeat(501),
+				description: "字".repeat(2001),
 			}),
 		).toEqual({ description: "descriptionTooLong" });
 		expect(
 			validateCommunityReport({
+				kind: "chatMessage",
 				category: PolicyCategory.SPAM,
-				description: "字".repeat(500),
+				description: "字".repeat(2000),
 			}),
 		).toEqual({});
 	});
 
-	it("rejects a category outside accepted_policy_categories", () => {
+	it("rejects a category that does not apply to the reported content", () => {
 		expect(
 			validateCommunityReport({
+				kind: "chatMessage",
 				category: PolicyCategory.COUNTERFEIT,
 				description: "",
 			}),

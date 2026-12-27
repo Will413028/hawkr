@@ -93,6 +93,7 @@ type sanctionsPorts struct {
 type Sanctions struct {
 	db      *db.DB
 	measure *measure.Service
+	now     func() time.Time
 }
 
 func NewSanctions(d SanctionsDeps) *Sanctions {
@@ -109,7 +110,7 @@ func newSanctions(d sanctionsPorts, content measure.Content) *Sanctions {
 	if d.Logger == nil {
 		d.Logger = slog.Default()
 	}
-	return &Sanctions{db: d.DB, measure: measure.New(measure.Deps{
+	return &Sanctions{db: d.DB, now: d.Now, measure: measure.New(measure.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: d.Seller, Stores: d.Seller, Now: d.Now,
 		Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Payment: d.Payment,
 		Content: content,
@@ -125,7 +126,7 @@ func (s *Sanctions) OnStoreClosed(ctx context.Context, e seller.StoreClosed) err
 }
 
 func (s *Sanctions) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
-	if err := retention.ClearStoreReporterDescriptions(ctx, s.db, e.StoreID); err != nil {
+	if err := retention.ClearStoreReporterDescriptions(ctx, s.db, e.StoreID, s.now().UTC()); err != nil {
 		return err
 	}
 	if err := s.measure.OnStoreRetired(ctx, e); err != nil {

@@ -116,6 +116,7 @@ func TestGoldenGovernanceIdempotencyKeys(t *testing.T) {
 		{"report_received", `{"report_source":"SELLER","report_id":"` + id + `","buyer_id":42,"occurred_at":"` + at + `"}`, "report_received:" + id},
 		{"report_received", `{"report_source":"SELLER","report_id":"` + id + `","supplement_id":"` + sup + `","buyer_id":42,"occurred_at":"` + at + `"}`, "report_received:" + id + "/" + sup},
 		{"store_report_received", `{"report_source":"MODERATION","report_id":"` + id + `","store_id":11,"occurred_at":"` + at + `"}`, "store_report_received:" + id},
+		{"report_received", `{"report_source":"MODERATION","report_id":"` + id + `","submission_seq":2,"buyer_id":42,"occurred_at":"` + at + `"}`, "report_received:" + id + "/2"},
 		{"seller_report_resolved", `{"report_id":"` + id + `","buyer_id":42,"outcome":"ACTION_TAKEN","occurred_at":"` + at + `"}`, "seller_report_resolved:" + id},
 		{"moderation_case_closed_buyers", `{"case_id":"` + id + `","outcome":"VIOLATION","occurred_at":"` + at + `"}`, "moderation_case_closed_buyers:" + id},
 		{"moderation_case_closed_stores", `{"case_id":"` + id + `","outcome":"VIOLATION","occurred_at":"` + at + `"}`, "moderation_case_closed_stores:" + id},

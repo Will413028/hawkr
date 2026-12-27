@@ -441,10 +441,10 @@ func TestFindingStoresModerationReportReferences(t *testing.T) {
 	ctx := context.Background()
 	_, s := f.open(t)
 	caseID := uuid.NewV7()
-	f.exec(t, "INSERT INTO moderation.cases (id, target_kind, content_id, opened_at) VALUES ($1, 'POST', $2, $3)", caseID, uuid.NewV7(), f.now)
+	f.exec(t, "INSERT INTO moderation.cases (id, target_kind, content_id, subject_store_id, severity, due_at, opened_at) VALUES ($1, 'POST', $2, $3, 'MEDIUM', $4, $4)", caseID, uuid.NewV7(), s.StoreID, f.now)
 	reports := []uuid.UUID{uuid.NewV7(), uuid.NewV7()}
 	for i, id := range reports {
-		f.exec(t, "INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, category, evidence_owner_kind, evidence_snapshot_id, created_at) VALUES ($1, $2, $3, 'SPAM', 'SOCIAL', $4, $5)", id, caseID, i+1, uuid.NewV7(), f.now)
+		f.exec(t, "INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, created_at) VALUES ($1, $2, $3, $4)", id, caseID, i+1, f.now)
 	}
 	in := f.takedownFrom(s.StoreID, takedownContents(1))
 	in.Violation.Finding.SourceModerationReportIDs = reports

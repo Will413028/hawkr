@@ -97,7 +97,7 @@ func (f *fixture) hideMessage(t *testing.T, id uuid.UUID) {
 
 func (f *fixture) openStoreChatCase(t *testing.T, messageID uuid.UUID, reporterStoreID int64) Case {
 	t.Helper()
-	return mustV[SubmitResult](t)(f.module.SubmitReport(context.Background(), SubmitInput{ReporterStoreID: reporterStoreID, Target: Target{Kind: TargetChatMessage, ContentID: messageID}, Category: policy.Harassment})).Case
+	return mustV[SubmitResult](t)(f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: reporterStoreID, Target: Target{Kind: TargetChatMessage, ContentID: messageID}, Category: policy.Harassment})).Case
 }
 
 func TestConcurrentChatReportsShareOneSnapshotAndMediaCopy(t *testing.T) {
@@ -106,7 +106,7 @@ func TestConcurrentChatReportsShareOneSnapshotAndMediaCopy(t *testing.T) {
 	storeID, _ := f.exposableStore(t)
 	buyerID, _ := f.newBuyer(t)
 	_, ids := f.seedChat(t, buyerID, storeID, 3, 2)
-	input := SubmitInput{ReporterBuyerID: buyerID, Target: Target{Kind: TargetChatMessage, ContentID: ids[2]}, Category: policy.Harassment}
+	input := SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: buyerID, Target: Target{Kind: TargetChatMessage, ContentID: ids[2]}, Category: policy.Harassment}
 	start := make(chan struct{})
 	type result struct {
 		report SubmitResult
@@ -139,18 +139,15 @@ func TestConcurrentChatReportsShareOneSnapshotAndMediaCopy(t *testing.T) {
 func (f *fixture) cloneCase(t *testing.T, src Case) Case {
 	t.Helper()
 	ctx := context.Background()
-	var reporterBuyerID, reporterStoreID int64
-	var category, ownerKind string
-	var snapshotID uuid.UUID
-	if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT coalesce(reporter_buyer_id, 0), coalesce(reporter_store_id, 0), category, evidence_owner_kind, evidence_snapshot_id
-		FROM moderation.reports WHERE case_id = $1 ORDER BY created_at, id LIMIT 1`, src.ID).Scan(&reporterBuyerID, &reporterStoreID, &category, &ownerKind, &snapshotID); err != nil {
-		t.Fatal(err)
-	}
-	id := uuid.NewV7()
+	id, reportID := uuid.NewV7(), uuid.NewV7()
 	now := f.clock()
-	f.exec(t, `INSERT INTO moderation.cases (id, target_kind, content_id, opened_at) VALUES ($1, $2, $3, $4)`, id, src.Target.Kind, src.Target.ContentID, now)
-	f.exec(t, `INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, reporter_store_id, category, evidence_owner_kind, evidence_snapshot_id, created_at)
-		VALUES ($1, $2, NULLIF($3::bigint, 0), NULLIF($4::bigint, 0), $5, $6, $7, $8)`, uuid.NewV7(), id, reporterBuyerID, reporterStoreID, category, ownerKind, snapshotID, now)
+	f.exec(t, `INSERT INTO moderation.cases (id, target_kind, content_id, subject_buyer_id, subject_store_id, severity, due_at, opened_at)
+		SELECT $2, target_kind, content_id, subject_buyer_id, subject_store_id, severity, due_at, $3 FROM moderation.cases WHERE id = $1`, src.ID, id, now)
+	f.exec(t, `INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, reporter_store_id, created_at)
+		SELECT $2, $3, reporter_buyer_id, reporter_store_id, $4 FROM moderation.reports WHERE case_id = $1 ORDER BY created_at, id LIMIT 1`, src.ID, reportID, id, now)
+	f.exec(t, `INSERT INTO moderation.report_submissions (report_id, seq, category, evidence_owner_kind, evidence_snapshot_id, created_at)
+		SELECT $2, 0, s.category, s.evidence_owner_kind, s.evidence_snapshot_id, $3 FROM moderation.report_submissions s
+		JOIN moderation.reports r ON r.id = s.report_id WHERE r.case_id = $1 AND s.seq = 0 ORDER BY r.created_at, r.id LIMIT 1`, src.ID, reportID, now)
 	return mustV[CaseDetail](t)(f.module.Case(ctx, id)).Case
 }
 
@@ -427,7 +424,7 @@ func TestReportAuthorizationForChatAndReview(t *testing.T) {
 	stranger, _ := f.newBuyer(t)
 	_, ids := f.seedChat(t, party, storeID, 6, 0)
 	submit := func(reporter int64, kind TargetKind, id uuid.UUID) error {
-		_, err := f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: Target{Kind: kind, ContentID: id}, Category: policy.Harassment})
+		_, err := f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: Target{Kind: kind, ContentID: id}, Category: policy.Harassment})
 		return err
 	}
 	if err := submit(stranger, TargetChatMessage, ids[2]); kindOf(err) != apperr.KindNotFound {

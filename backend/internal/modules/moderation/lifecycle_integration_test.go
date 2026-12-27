@@ -57,12 +57,12 @@ func TestResendAfterTheContentIsHiddenReturnsTheExistingReport(t *testing.T) {
 	mustV[social.Hide](t)(f.social.Hide(context.Background(), social.HideInput{
 		Target: social.Target{Kind: social.TargetComment, ID: w.comment.ID}, Category: string(policy.Spam), Text: "隱藏", SourceRef: "test", AdminID: 9,
 	}))
-	again, err := f.module.SubmitReport(context.Background(), SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam})
+	again, err := f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam})
 	if err != nil || again.Created || again.Report.ID != first.Report.ID {
 		t.Fatalf("內容被隱藏之後重送要回傳既有的檢舉：%+v %v", again, err)
 	}
 	other, _ := f.newBuyer(t)
-	if _, err := f.module.SubmitReport(context.Background(), SubmitInput{ReporterBuyerID: other, Target: commentTarget(w.comment), Category: policy.Spam}); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: other, Target: commentTarget(w.comment), Category: policy.Spam}); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("別的檢舉人看不到被隱藏的內容：%v", err)
 	}
 }
@@ -142,7 +142,7 @@ func TestReportRollbackLeavesNoEvidenceCopy(t *testing.T) {
 	before := f.stagedAssets(t)
 	beforeCopies := f.count(t, "SELECT count(*) FROM media.asset_copy_requests")
 	reporter, _ := f.newBuyer(t)
-	if _, err := f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: Target{Kind: TargetPost, ContentID: w.post.ID}, Category: policy.MisleadingInfo}); err == nil {
+	if _, err := f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: Target{Kind: TargetPost, ContentID: w.post.ID}, Category: policy.MisleadingInfo}); err == nil {
 		t.Fatal("寫入檢舉被觸發器擋下，送出要失敗")
 	}
 	if n := f.count(t, "SELECT count(*) FROM social.evidence_snapshots WHERE content_id = $1", w.post.ID); n != 0 {
@@ -166,20 +166,21 @@ func TestDescriptionsAreClearedWithTheSnapshots(t *testing.T) {
 	other := f.comment(t, w.post.ID, w.author, "另一則")
 	ctx := context.Background()
 	reporter, _ := f.newBuyer(t)
-	closed := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam, Description: "已結案的說明"}))
-	open := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(other), Category: policy.Spam, Description: "進行中的說明"}))
-	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: closed.Case.ID, Version: closed.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
+	closed := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam, Description: "已結案的說明"}))
+	open := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: commentTarget(other), Category: policy.Spam, Description: "進行中的說明"}))
+	supplemented := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam, Description: "已結案的補充"}))
+	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: closed.Case.ID, Version: supplemented.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
 	f.advance(retention.Period(retention.Appeal) - time.Hour)
 	must(t, f.module.PurgeExpiredReports(ctx))
-	if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE description IS NOT NULL"); n != 2 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.reports JOIN moderation.report_submissions ON report_id = id WHERE description IS NOT NULL"); n != 3 {
 		t.Fatalf("未滿保留期說明都要留著：%d", n)
 	}
 	f.advance(2 * time.Hour)
 	must(t, f.module.PurgeExpiredReports(ctx))
-	if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE id = $1 AND description IS NULL", closed.Report.ID); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.reports JOIN moderation.report_submissions ON report_id = id WHERE id = $1 AND description IS NULL AND cleared_at IS NOT NULL", closed.Report.ID); n != 2 {
 		t.Fatal("結案滿 184 天的說明要清掉，檢舉列留著")
 	}
-	if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE id = $1 AND description IS NOT NULL", open.Report.ID); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.reports JOIN moderation.report_submissions ON report_id = id WHERE id = $1 AND description IS NOT NULL", open.Report.ID); n != 1 {
 		t.Fatal("進行中案件的說明不能清")
 	}
 }
@@ -194,24 +195,25 @@ func TestReporterDeletionClearsDescriptionsAndDailyCountButKeepsTheReports(t *te
 	mineRID, theirRID := uuid.New(), uuid.New()
 	mine := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam, Description: "我的說明", RequestID: &mineRID}))
 	theirs := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: bystander, Target: commentTarget(w.comment), Category: policy.Spam, Description: "別人的說明", RequestID: &theirRID}))
-	if n := f.count(t, "SELECT count(*) FROM moderation.report_requests WHERE reporter_buyer_id IN ($1, $2)", reporter, bystander); n != 2 {
+	mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam, Description: "我的補充"}))
+	if n := f.count(t, "SELECT count(*) FROM moderation.report_requests WHERE reporter_buyer_id IN ($1, $2)", reporter, bystander); n != 3 {
 		t.Fatalf("送出之後各有一筆冪等紀錄：%d", n)
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.reporter_daily_counts WHERE reporter_buyer_id = $1", reporter); n != 1 {
 		t.Fatalf("送出之後有每日計數列：%d", n)
 	}
 	must(t, sellerfixture.RequestDeletion(ctx, f.db, f.identity, f.buyer, f.seller, reporterAccount, false))
-	if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE id = $1 AND description = '我的說明'", mine.Report.ID); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.reports JOIN moderation.report_submissions ON report_id = id WHERE id = $1 AND description = '我的說明'", mine.Report.ID); n != 1 {
 		t.Fatal("只刪帳、還不可清除時說明要留著")
 	}
 	must(t, f.module.Retention().EraseReporter(ctx, reporter, reporterAccount))
-	if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE id = $1 AND reporter_buyer_id = $2 AND description IS NULL", mine.Report.ID, reporter); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.reports JOIN moderation.report_submissions ON report_id = id WHERE id = $1 AND reporter_buyer_id = $2 AND description IS NULL AND cleared_at IS NOT NULL", mine.Report.ID, reporter); n != 2 {
 		t.Fatal("清除之後說明要清掉，檢舉列與 reporter_buyer_id 留著")
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.reporter_daily_counts WHERE reporter_buyer_id = $1", reporter); n != 0 {
 		t.Fatalf("每日計數列要刪：%d", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE id = $1 AND description = '別人的說明'", theirs.Report.ID); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.reports JOIN moderation.report_submissions ON report_id = id WHERE id = $1 AND description = '別人的說明'", theirs.Report.ID); n != 1 {
 		t.Fatal("別人的說明不能動")
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.report_requests WHERE reporter_buyer_id = $1", reporter); n != 0 {
@@ -237,8 +239,9 @@ func TestStoreRetirementClearsStoreReporterDataButKeepsTheReports(t *testing.T) 
 	mine := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterStoreID: storeID, Target: target, Category: policy.Harassment, Description: "店家的說明", RequestID: &mineRID}))
 	theirs := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterStoreID: otherStore, Target: otherTarget, Category: policy.Harassment, Description: "別的店家的說明", RequestID: &otherRID}))
 	buyerReport := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: b, Target: buyerTarget, Category: policy.Harassment, Description: "買家的說明", RequestID: &buyerRID}))
-	if n := f.count(t, "SELECT count(*) FROM moderation.report_requests WHERE reporter_store_id = $1", storeID); n != 1 {
-		t.Fatalf("送出之後店家有一筆冪等紀錄：%d", n)
+	mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: storeID, Target: target, Category: policy.Harassment, Description: "店家的補充"}))
+	if n := f.count(t, "SELECT count(*) FROM moderation.report_requests WHERE reporter_store_id = $1", storeID); n != 2 {
+		t.Fatalf("送出與補充各有一筆冪等紀錄：%d", n)
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.reporter_daily_counts WHERE reporter_store_id = $1", storeID); n != 1 {
 		t.Fatalf("送出之後店家有每日計數列：%d", n)
@@ -254,7 +257,7 @@ func TestStoreRetirementClearsStoreReporterDataButKeepsTheReports(t *testing.T) 
 	}
 	check := func(round string) {
 		t.Helper()
-		if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE id = $1 AND reporter_store_id = $2 AND description IS NULL", mine.Report.ID, storeID); n != 1 {
+		if n := f.count(t, "SELECT count(*) FROM moderation.reports JOIN moderation.report_submissions ON report_id = id WHERE id = $1 AND reporter_store_id = $2 AND description IS NULL AND cleared_at IS NOT NULL", mine.Report.ID, storeID); n != 2 {
 			t.Fatalf("%s：店家的說明要清掉，檢舉列與 reporter_store_id 留著", round)
 		}
 		if n := f.count(t, "SELECT count(*) FROM moderation.report_requests WHERE reporter_store_id = $1", storeID); n != 0 {
@@ -263,10 +266,10 @@ func TestStoreRetirementClearsStoreReporterDataButKeepsTheReports(t *testing.T) 
 		if n := f.count(t, "SELECT count(*) FROM moderation.reporter_daily_counts WHERE reporter_store_id = $1", storeID); n != 0 {
 			t.Fatalf("%s：店家的每日計數列要刪：%d", round, n)
 		}
-		if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE id = $1 AND description = '別的店家的說明'", theirs.Report.ID); n != 1 {
+		if n := f.count(t, "SELECT count(*) FROM moderation.reports JOIN moderation.report_submissions ON report_id = id WHERE id = $1 AND description = '別的店家的說明'", theirs.Report.ID); n != 1 {
 			t.Fatalf("%s：別的店家的說明不能動", round)
 		}
-		if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE id = $1 AND reporter_buyer_id = $2 AND description = '買家的說明'", buyerReport.Report.ID, b); n != 1 {
+		if n := f.count(t, "SELECT count(*) FROM moderation.reports JOIN moderation.report_submissions ON report_id = id WHERE id = $1 AND reporter_buyer_id = $2 AND description = '買家的說明'", buyerReport.Report.ID, b); n != 1 {
 			t.Fatalf("%s：買家檢舉人的說明不能動", round)
 		}
 		if n := f.count(t, "SELECT count(*) FROM moderation.report_requests WHERE reporter_buyer_id = $1 OR reporter_store_id = $2", b, otherStore); n != 2 {
@@ -477,11 +480,11 @@ func TestMyStoreReportsListsOnlyTheStoresOwnReportsPaged(t *testing.T) {
 	_, ids := f.seedChat(t, b, storeID, 6, 0)
 	_, otherIDs := f.seedChat(t, b, otherStore, 4, 0)
 	chat := func(id uuid.UUID) Target { return Target{Kind: TargetChatMessage, ContentID: id} }
-	first := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterStoreID: storeID, Target: chat(ids[1]), Category: policy.Harassment}))
+	first := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: storeID, Target: chat(ids[1]), Category: policy.Harassment}))
 	f.advance(time.Second)
-	second := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterStoreID: storeID, Target: chat(ids[3]), Category: policy.Harassment}))
-	mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterStoreID: otherStore, Target: chat(otherIDs[1]), Category: policy.Harassment}))
-	mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: b, Target: chat(ids[2]), Category: policy.Harassment}))
+	second := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: storeID, Target: chat(ids[3]), Category: policy.Harassment}))
+	mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: otherStore, Target: chat(otherIDs[1]), Category: policy.Harassment}))
+	mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: b, Target: chat(ids[2]), Category: policy.Harassment}))
 
 	p1, err := f.module.MyStoreReports(ctx, storeID, nil, 1)
 	must(t, err)
@@ -554,7 +557,7 @@ func TestExpiredReportDataStaysWhileTheReporterIsHeld(t *testing.T) {
 		return registry.PlaceSubject(ctx, preservation.Subject{Kind: preservation.SubjectAccount, ID: account}, holder, preservation.Indefinite())
 	}))
 	must(t, f.module.PurgeExpiredReports(ctx))
-	const kept = "SELECT count(*) FROM moderation.reports WHERE id = $1 AND description IS NOT NULL"
+	const kept = "SELECT count(*) FROM moderation.reports JOIN moderation.report_submissions ON report_id = id WHERE id = $1 AND description IS NOT NULL"
 	const requests = "SELECT count(*) FROM moderation.report_requests WHERE report_id = $1"
 	if f.count(t, kept, submitted.Report.ID) != 1 || f.count(t, requests, submitted.Report.ID) != 1 {
 		t.Fatal("檢舉人被保留時說明與冪等紀錄要留著")
@@ -579,7 +582,7 @@ func TestAHoldPlacedAfterTheReleaseKeepsTheReportersDescriptions(t *testing.T) {
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return registry.PlaceSubject(ctx, preservation.Account(account), holder, preservation.Indefinite())
 	}))
-	const kept = "SELECT count(*) FROM moderation.reports WHERE id = $1 AND description IS NOT NULL"
+	const kept = "SELECT count(*) FROM moderation.reports JOIN moderation.report_submissions ON report_id = id WHERE id = $1 AND description IS NOT NULL"
 
 	must(t, f.module.Retention().EraseReporter(ctx, reporter, account))
 	if f.count(t, kept, submitted.Report.ID) != 1 {

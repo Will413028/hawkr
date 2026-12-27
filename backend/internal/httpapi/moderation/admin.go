@@ -155,13 +155,12 @@ func (h *Admin) GetCase(ctx context.Context, req *connect.Request[adminpb.GetCas
 	if err != nil {
 		return nil, err
 	}
-	d.Case = latestReportRef(d.Case, d.Reports)
 	d.Case.StoreID = nil
 	caseValue := casePB(d.Case)
 	var snapshot *adminpb.ReportedContentSnapshot
-	if len(d.Reports) > 0 {
+	if d.Case.EvidenceSnapshotID != uuid.Nil() {
 		var storeID int64
-		snapshot, storeID, err = h.reportedSnapshot(ctx, d.Reports[len(d.Reports)-1])
+		snapshot, storeID, err = h.reportedSnapshot(ctx, d.Case.EvidenceOwnerKind, d.Case.EvidenceSnapshotID)
 		if err != nil {
 			return nil, err
 		}
@@ -192,7 +191,7 @@ func (h *Admin) RevokeHide(ctx context.Context, req *connect.Request[adminpb.Rev
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, revokeHidePaths)
 	}
-	d.Case = latestReportRef(d.Case, d.Reports)
+	d.Case.StoreID = nil
 	if err := h.annotateStoreIDs(ctx, []*moderation.Case{&d.Case}); err != nil {
 		return nil, err
 	}
@@ -222,7 +221,7 @@ func (h *Admin) DecideCase(ctx context.Context, req *connect.Request[adminpb.Dec
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, paths)
 	}
-	d.Case = latestReportRef(d.Case, d.Reports)
+	d.Case.StoreID = nil
 	if err := h.annotateStoreIDs(ctx, []*moderation.Case{&d.Case}); err != nil {
 		return nil, err
 	}
@@ -270,16 +269,6 @@ func decideAction(msg *adminpb.DecideCaseRequest, in *moderation.DecideInput) rp
 
 func buyerPeriod(p *adminpb.BuyerPeriod) (*time.Time, bool) {
 	return httpseller.OptionalTime(p.GetEndTime()), p.GetUntilLifted()
-}
-
-func latestReportRef(c moderation.Case, reports []moderation.Report) moderation.Case {
-	c.StoreID = nil
-	if len(reports) > 0 {
-		latest := reports[len(reports)-1]
-		c.EvidenceOwnerKind = latest.EvidenceOwnerKind
-		c.EvidenceSnapshotID = latest.EvidenceSnapshotID
-	}
-	return c
 }
 
 func (h *Admin) annotateStoreIDs(ctx context.Context, cases []*moderation.Case) error {
@@ -408,6 +397,7 @@ func reportsPB(reports []moderation.Report) []*adminpb.CaseReport {
 			Description: r.Description,
 			Outcome:     outcomePB(r.Outcome),
 			CreateTime:  timestamppb.New(r.CreatedAt),
+			Supplements: supplementsPB(r.Submissions),
 		}
 		if r.ReporterStoreID > 0 {
 			out[i].Reporter = &adminpb.CaseReport_ReporterStoreId{ReporterStoreId: rpc.FormatID(r.ReporterStoreID)}
@@ -418,9 +408,21 @@ func reportsPB(reports []moderation.Report) []*adminpb.CaseReport {
 	return out
 }
 
-func (h *Admin) reportedSnapshot(ctx context.Context, report moderation.Report) (*adminpb.ReportedContentSnapshot, int64, error) {
-	id := report.EvidenceSnapshotID
-	switch report.EvidenceOwnerKind {
+func supplementsPB(submissions []moderation.Submission) []*adminpb.CaseReportSubmission {
+	var out []*adminpb.CaseReportSubmission
+	for _, s := range submissions {
+		if s.Seq == 0 {
+			continue
+		}
+		out = append(out, &adminpb.CaseReportSubmission{
+			Category: rpc.EnumToProto[commonpb.PolicyCategory](s.Category), Description: s.Description, CreateTime: timestamppb.New(s.CreatedAt),
+		})
+	}
+	return out
+}
+
+func (h *Admin) reportedSnapshot(ctx context.Context, ownerKind string, id uuid.UUID) (*adminpb.ReportedContentSnapshot, int64, error) {
+	switch ownerKind {
 	case "SOCIAL":
 		rows, err := h.owners.Social.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{id})
 		if err != nil {

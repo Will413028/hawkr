@@ -14,9 +14,9 @@ import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
 import { type CommunityReportTarget, submitCommunityReport } from "./api";
 import {
-	COMMUNITY_DESCRIPTION_MAX,
 	communityDescriptionRequired,
 	communityReportCategoryOptions,
+	DESCRIPTION_MAX,
 	validateCommunityReport,
 } from "./report-logic";
 
@@ -42,8 +42,8 @@ export default function CommunityReportDialog({
 	const identity = useQueryIdentity();
 	const defaults = useDefaultErrorText();
 	const categories = React.useMemo(
-		() => communityReportCategoryOptions(ut),
-		[ut],
+		() => communityReportCategoryOptions(ut, target.kind),
+		[ut, target.kind],
 	);
 	const [category, setCategory] = React.useState("");
 	const [description, setDescription] = React.useState("");
@@ -66,6 +66,7 @@ export default function CommunityReportDialog({
 
 	const selected = categories.find((c) => String(c.value) === category);
 	const errors = validateCommunityReport({
+		kind: target.kind,
 		category: selected?.value,
 		description,
 	});
@@ -120,7 +121,7 @@ export default function CommunityReportDialog({
 							descriptionTooLong: "errorDescriptionTooLong",
 						} as const
 					)[e],
-					{ max: COMMUNITY_DESCRIPTION_MAX },
+					{ max: DESCRIPTION_MAX },
 				);
 	const done = outcome.kind === "done";
 	const descriptionRequired = communityDescriptionRequired(selected?.value);
@@ -200,7 +201,7 @@ export default function CommunityReportDialog({
 							}
 						/>
 						<span className="text-right text-xs text-hk-muted tabular-nums">
-							{goTrimmedRuneCount(description)}/{COMMUNITY_DESCRIPTION_MAX}
+							{goTrimmedRuneCount(description)}/{DESCRIPTION_MAX}
 						</span>
 					</div>
 					{outcome.kind === "error" && outcome.message ? (

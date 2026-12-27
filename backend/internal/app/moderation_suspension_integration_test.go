@@ -99,7 +99,7 @@ func (f *suspensionFixture) buyerCase(t *testing.T, accountID int64) moderation.
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := f.moderation.SubmitReport(ctx, moderation.SubmitInput{
+	res, err := f.moderation.SubmitReport(ctx, moderation.SubmitInput{RequestID: new(uuid.New()),
 		ReporterBuyerID: reporter.BuyerID, Target: moderation.Target{Kind: moderation.TargetBuyer, BuyerID: target.BuyerID}, Category: policy.Spam,
 	})
 	if err != nil {

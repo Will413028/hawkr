@@ -51,6 +51,8 @@ type (
 
 	Report = model.Report
 
+	Submission = model.Submission
+
 	CaseDetail = model.CaseDetail
 
 	SubmitInput = model.SubmitInput
@@ -210,6 +212,10 @@ func (r *Retention) PeriodicJobs() []*river.PeriodicJob { return r.svc.PeriodicJ
 
 func (m *Module) SubmitReport(ctx context.Context, in SubmitInput) (SubmitResult, error) {
 	return m.report.Submit(ctx, in)
+}
+
+func (m *Module) HasOpenReport(ctx context.Context, in SubmitInput) (bool, error) {
+	return m.report.HasOpenReport(ctx, in)
 }
 
 func (m *Module) MyReports(ctx context.Context, buyerID int64, after *ReportCursor, size int32) (ReportPage, error) {

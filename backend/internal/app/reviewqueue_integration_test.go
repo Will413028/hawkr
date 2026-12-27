@@ -511,18 +511,20 @@ type reviewQueueCase struct {
 func reviewQueueSeedCase(t *testing.T, d *db.DB, c reviewQueueCase, contentID *uuid.UUID, buyerID *int64) {
 	t.Helper()
 	ctx := context.Background()
+	var subjectStore *int64
+	if buyerID == nil {
+		subjectStore = new(int64(1))
+	}
+	due := c.opened.Add(72 * time.Hour)
 	switch c.decision {
 	case "":
-		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.cases (id, target_kind, content_id, buyer_id, opened_at) VALUES ($1, $2, $3, $4, $5)`,
-			c.id, c.target, contentID, buyerID, c.opened)
+		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.cases (id, target_kind, content_id, subject_buyer_id, subject_store_id, severity, due_at, opened_at)
+			VALUES ($1, $2, $3, $4, $5, 'MEDIUM', $6, $7)`, c.id, c.target, contentID, buyerID, subjectStore, due, c.opened)
 		reviewQueueMust(t, err)
-	case "VIOLATION":
-		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.cases (id, target_kind, content_id, buyer_id, opened_at, decision, decided_by_admin_id, closed_at)
-			VALUES ($1, $2, $3, $4, $5::timestamptz, 'VIOLATION', 1, $5::timestamptz + interval '1 hour')`, c.id, c.target, contentID, buyerID, c.opened)
-		reviewQueueMust(t, err)
-	case "NO_VIOLATION":
-		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.cases (id, target_kind, content_id, buyer_id, opened_at, decision, decided_by_admin_id, closed_at)
-			VALUES ($1, $2, $3, $4, $5::timestamptz, 'NO_VIOLATION', 1, $5::timestamptz + interval '1 hour')`, c.id, c.target, contentID, buyerID, c.opened)
+	case "VIOLATION", "NO_VIOLATION":
+		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.cases (id, target_kind, content_id, subject_buyer_id, subject_store_id, severity, due_at, opened_at, decision, decided_by_admin_id, closed_at)
+			VALUES ($1, $2, $3, $4, $5, 'MEDIUM', $6, $7::timestamptz, $8, 1, $7::timestamptz + interval '1 hour')`,
+			c.id, c.target, contentID, buyerID, subjectStore, due, c.opened, c.decision)
 		reviewQueueMust(t, err)
 	default:
 		t.Fatalf("不認得的決定 %q", c.decision)
@@ -545,8 +547,12 @@ func reviewQueueSeedCase(t *testing.T, d *db.DB, c reviewQueueCase, contentID *u
 	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO preservation.holds (subject_kind, owner_module, subject_id, holder_kind, holder_id, placed_at) VALUES ('EVIDENCE_SNAPSHOT', $1, ($2::uuid)::text, 'REPORT_CASE', $3, $4)`, map[string]string{"SOCIAL": "social", "BUYER": "buyer"}[owner], snapshotID, c.id, c.opened)
 	reviewQueueMust(t, err)
 	for i := 0; i < c.reports; i++ {
-		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, category, evidence_owner_kind, evidence_snapshot_id, created_at) VALUES ($1, $2, $3, 'SPAM', $4, $5, $6)`,
-			uuid.NewV7(), c.id, reviewQueueReporterSeq.Add(1), owner, snapshotID, c.opened.Add(time.Duration(i)*time.Minute))
+		reportID, at := uuid.NewV7(), c.opened.Add(time.Duration(i)*time.Minute)
+		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, created_at) VALUES ($1, $2, $3, $4)`,
+			reportID, c.id, reviewQueueReporterSeq.Add(1), at)
+		reviewQueueMust(t, err)
+		_, err = d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.report_submissions (report_id, seq, category, evidence_owner_kind, evidence_snapshot_id, created_at)
+			VALUES ($1, 0, 'SPAM', $2, $3, $4)`, reportID, owner, snapshotID, at)
 		reviewQueueMust(t, err)
 	}
 }

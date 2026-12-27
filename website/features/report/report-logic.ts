@@ -5,11 +5,9 @@ import type {
 	GetMyReportResponse,
 	StoreReport,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
+import { ContentKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { goTrimmedRuneCount } from "@hawkr/api/text/server-text";
-import {
-	MODERATION_SUBMIT_REPORT_REQUEST_CATEGORY,
-	SELLER_CREATE_REPORT_REQUEST_CATEGORY,
-} from "@hawkr/ui-text/accepted";
+import { SELLER_CREATE_REPORT_REQUEST_CATEGORY } from "@hawkr/ui-text/accepted";
 import type { UiMessage } from "@hawkr/ui-text/format";
 import {
 	commonPolicyCategory,
@@ -18,6 +16,7 @@ import {
 	sellerReportOutcome,
 	sellerStoreReportOutcomeUnset,
 } from "@hawkr/ui-text/keys";
+import { reporterSelectableFor } from "@hawkr/ui-text/policy-applicability";
 import { optionalText, type UiText } from "@/lib/i18n/ui-text";
 
 export const DESCRIPTION_MAX = 2000;
@@ -116,11 +115,19 @@ export function validateSupplementDescription(
 	return undefined;
 }
 
-export const COMMUNITY_DESCRIPTION_MAX = 500;
+const COMMUNITY_CONTENT_KIND = {
+	review: ContentKind.REVIEW,
+	chatMessage: ContentKind.CHAT_MESSAGE,
+} as const;
 
-export function communityReportCategoryOptions(ut: UiText): CategoryOption[] {
+export type CommunityReportKind = keyof typeof COMMUNITY_CONTENT_KIND;
+
+export function communityReportCategoryOptions(
+	ut: UiText,
+	kind: CommunityReportKind,
+): CategoryOption[] {
 	const options: CategoryOption[] = [];
-	for (const value of MODERATION_SUBMIT_REPORT_REQUEST_CATEGORY) {
+	for (const value of reporterSelectableFor(COMMUNITY_CONTENT_KIND[kind])) {
 		const label = optionalText(ut, commonPolicyCategory(value));
 		if (label !== undefined) options.push({ value, label });
 	}
@@ -134,6 +141,7 @@ export function communityDescriptionRequired(
 }
 
 export function validateCommunityReport(draft: {
+	kind: CommunityReportKind;
 	category: PolicyCategory | undefined;
 	description: string;
 }): Partial<
@@ -145,12 +153,14 @@ export function validateCommunityReport(draft: {
 	const errors: ReturnType<typeof validateCommunityReport> = {};
 	if (
 		draft.category === undefined ||
-		!MODERATION_SUBMIT_REPORT_REQUEST_CATEGORY.includes(draft.category)
+		!reporterSelectableFor(COMMUNITY_CONTENT_KIND[draft.kind]).includes(
+			draft.category,
+		)
 	) {
 		errors.category = "categoryRequired";
 	}
 	const length = goTrimmedRuneCount(draft.description);
-	if (length > COMMUNITY_DESCRIPTION_MAX) {
+	if (length > DESCRIPTION_MAX) {
 		errors.description = "descriptionTooLong";
 	} else if (communityDescriptionRequired(draft.category) && length === 0) {
 		errors.description = "descriptionRequired";

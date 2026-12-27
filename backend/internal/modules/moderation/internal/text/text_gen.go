@@ -983,6 +983,14 @@ func ReportReporterRequired(l uitext.Locale) uitext.Message {
 	return uitext.CatalogMessage("moderation.report.reporter_required", uitext.ZhTW, "需要買家身分")
 }
 
+func ReportRequestIdRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("moderation.report.request_id_required", uitext.EN, "The request is missing its ID. Please refresh the page and try again.")
+	}
+	return uitext.CatalogMessage("moderation.report.request_id_required", uitext.ZhTW, "缺少請求編號，請重新整理頁面後再試。")
+}
+
 func ReportRequestIdReused(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

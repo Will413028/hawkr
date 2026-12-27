@@ -534,7 +534,8 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	}
 	add(adminorderingconnect.NewOrderingAdminServiceHandler(orderingAdmin, opts...))
 	add(admincouponconnect.NewCouponAdminServiceHandler(httpcoupon.NewAdmin(deps.Coupon, deps.Seller, deps.Images, deps.Logger), opts...))
-	moderationApp, err := httpmoderation.NewApp(deps.Moderation, moderationStores{deps.Seller, deps.Moderation}, deps.Buyer, deps.IM, deps.Logger)
+	accounts := newAccountLimiter(deps.Now)
+	moderationApp, err := httpmoderation.NewApp(deps.Moderation, moderationStores{deps.Seller, deps.Moderation}, deps.Buyer, deps.IM, accounts, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
@@ -602,7 +603,6 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	}
 	add(identityconnect.NewIdentityAppServiceHandler(identityApp, opts...))
 	add(adminidentityconnect.NewIdentityAdminServiceHandler(httpidentity.NewAdmin(deps.Identity, deps.Delegation, deps.Deletion), opts...))
-	accounts := newAccountLimiter(deps.Now)
 	acting, err := httpseller.NewInterceptor(deps.Seller, accounts)
 	if err != nil {
 		return nil, err

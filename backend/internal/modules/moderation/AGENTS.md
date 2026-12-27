@@ -6,7 +6,7 @@
 
 ## 擁有的資料
 
-schema `moderation`（表在 `db/schema.sql`，發布的函式與複合型別在 `db/objects.sql`）：社群的 `cases`、`reports`（不存結果，只存證據擁有者與快照 ID）、`reporter_daily_counts`、`case_measures`；店家 `store_cases`、`store_reports`、`measures`、`violations`、`match_reviews`、`authority_orders` 與其附屬表。讀取模型：無。
+schema `moderation`（表在 `db/schema.sql`，發布的函式與複合型別在 `db/objects.sql`）：社群的 `cases`、`reports`（不存結果）、`report_submissions`、`reporter_daily_counts`、`case_measures`；店家 `store_cases`、`store_reports`、`measures`、`violations`、`match_reviews`、`authority_orders` 與其附屬表。讀取模型：無。
 
 ## 發布的讀取介面
 
@@ -21,12 +21,12 @@ schema `moderation`（表在 `db/schema.sql`，發布的函式與複合型別在
 ## 不變量
 
 - 一個對象至多一個進行中案件：partial UNIQUE `cases_one_open_content`、`cases_one_open_buyer`；開案用 `INSERT … ON CONFLICT DO NOTHING` 再讀（`TestThirtyReportsShareOneOpenCaseAndOutcomesFollowTheDecision`）。
-- 去重是 `UNIQUE (case_id, reporter_buyer_id)`：進行中案件重送回傳既有檢舉、不吃額度、不論內容看不看得到，結案後可再檢舉（`TestResendAfterTheContentIsHiddenReturnsTheExistingReport`）。
-- 冪等：檢舉帶 `request_id` 時，`report_requests` 表以 `(reporter_buyer_id, request_id)` 為主鍵記下對應的檢舉與 `request_hash`（新建與併入既有檢舉都記，並行搶先時整輪重試）；同一位檢舉人的同一個 `request_id` 一律回第一次的檢舉，先於案件去重與每日額度，不看案件狀態（A7-D28 第 3 點）；內容不同是 InvalidInput。對外只回檢舉 ID 與收件時間，不露案件 ID。
-- 每日上限（`model.DailyReportLimit`）是單一 upsert（`BumpDailyCount`），重送已檢舉過的對象在扣額度之前回傳（`TestConcurrentSubmitsAreCappedAtTheDailyLimit`、`TestAtTheLimitAResendSucceedsButANewTargetIsRefused`）。
-- 每筆新檢舉同 transaction 由目標 owner 凍結證據並放置首個 `REPORT_CASE` hold；`reports` 只存 owner kind 和 snapshot ID。結案更新 case hold，案件措施另加 `MEASURE` hold；期限由 `internal/platform/preservation` 管，快照與媒體清理由 owner 執行。
+- 一人一案一檢舉（`UNIQUE (case_id, reporter_buyer_id)`）：進行中再送是補充（不吃額度、推進案件版本、至多 10 次），結案後可再檢舉（`TestSupplementSkipsTheQuotaAndMakesAStaleDecisionConflict`）。
+- 冪等：`request_id` 必填，`report_requests` 以 (檢舉人, `request_id`) 記下檢舉、送出序號與 `request_hash`；重送回第一次結果，先於額度與案件狀態；內容不同是 InvalidInput。對外不露案件 ID。
+- 每日上限（`model.DailyReportLimit`）是單一 upsert（`BumpDailyCount`），只算新檢舉（`TestConcurrentSubmitsAreCappedAtTheDailyLimit`、`TestAtTheLimitAResendSucceedsButANewTargetIsRefused`）。
+- 每次送出同 transaction 由目標 owner 凍結證據並放 `REPORT_CASE` hold；`report_submissions` 只存 owner kind 和 snapshot ID。結案更新 case hold，案件措施另加 `MEASURE` hold；期限由 `internal/platform/preservation` 管，清理由 owner 執行。
 - `moderation.purge_expired_reports` 依保存理由表清過期檢舉說明與冪等紀錄（`TestDescriptionsAreClearedWithTheSnapshots`、`TestReportRequestsArePurgedWithTheDescriptions`），案件與檢舉列留著。
-- 對象必須存在而且公開可讀，不能檢舉自己（含同一帳號的其他身分）；檢舉原因只能是 `policy.CommunityReporterSelectable()` 的八個值。
+- 對象必須存在而且公開可讀（補充例外：讀不到時只收文字），不能檢舉自己（含同帳號其他身分）；類別只能是 `policy.ReporterSelectableFor(種類)`。
 - `OpenReportCounts` 只算進行中案件（`closed_at IS NULL`）的檢舉，已結案案件的檢舉不算，沒有進行中檢舉的貼文不在結果裡（`TestOpenReportCountsCountsOnlyReportsInOpenCases`）；`SocialAdminService.ListPosts` 在 `httpapi/social` 組合它與 social 的 `ListAdminPosts`，moderation 不依賴 social 的後台讀取。
 - `Cases` 列案件新到舊（keyset `(opened_at, id)`），狀態與對象種類空值是不篩、不合法的值回 InvalidInput（`TestCasesFilterByStateAndTargetKind`、`TestCasesKeysetPagingHasNoDuplicatesOrGaps`）。
 - 案件處理（`internal/handle`）的不變量：結案終態與版本轉移、處置與結案同一個 transaction 與鎖順序、停權前的店家檢查、內容下架的店家核對、後台決定的稽核紀錄，見 `internal/handle/AGENTS.md`；送出路徑 quota 預檢、owner freeze 先於 case lock 的順序見 `internal/report/AGENTS.md`；清除訂閱者與檢舉資料清除見 `internal/retention/AGENTS.md`；措施與比對待審見 `internal/measure/AGENTS.md`，來函見 `internal/governance/AGENTS.md`。

@@ -165,3 +165,14 @@ const categoriesByContentKind: ReadonlyMap<ContentKind, readonly PolicyCategory[
 export function assessableFor(kind: ContentKind): readonly PolicyCategory[] {
 	return categoriesByContentKind.get(kind) ?? [];
 }
+
+export function reporterSelectableFor(
+	kind: ContentKind,
+): readonly PolicyCategory[] {
+	const applicable = assessableFor(kind);
+	if (applicable.length === 0) return [];
+	return [
+		...applicable.filter((c) => c !== PolicyCategory.PLATFORM_ABUSE),
+		PolicyCategory.OTHER,
+	];
+}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strconv"
 	"time"
 	"uuid"
 
@@ -29,6 +30,7 @@ import (
 
 type Reports interface {
 	SubmitReport(ctx context.Context, in moderation.SubmitInput) (moderation.SubmitResult, error)
+	HasOpenReport(ctx context.Context, in moderation.SubmitInput) (bool, error)
 	MyReports(ctx context.Context, buyerID int64, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
 	MyStoreReports(ctx context.Context, storeID int64, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
 }
@@ -51,16 +53,20 @@ type App struct {
 	stores   StoreReports
 	buyers   Buyers
 	messages Messages
+	limiter  httpseller.Limiter
 	log      *slog.Logger
 }
 
 var _ moderationv1alpha1connect.ModerationAppServiceHandler = (*App)(nil)
 
-func NewApp(reports Reports, stores StoreReports, buyers Buyers, messages Messages, log *slog.Logger) (*App, error) {
+func NewApp(reports Reports, stores StoreReports, buyers Buyers, messages Messages, limiter httpseller.Limiter, log *slog.Logger) (*App, error) {
+	if limiter == nil {
+		return nil, errors.New("httpapi/moderation：補充檢舉的帳號額度需要 limiter")
+	}
 	if err := checkDeclarations(declarations, serviceDescriptor()); err != nil {
 		return nil, err
 	}
-	return &App{reports: reports, stores: stores, buyers: buyers, messages: messages, log: log}, nil
+	return &App{reports: reports, stores: stores, buyers: buyers, messages: messages, limiter: limiter, log: log}, nil
 }
 
 var submitPaths = rpc.FieldPaths{
@@ -110,14 +116,40 @@ func (h *App) SubmitReport(ctx context.Context, req *connect.Request[pb.SubmitRe
 	reporter.Category = rpc.EnumFromProto[policy.Category](req.Msg.GetCategory())
 	reporter.Description = req.Msg.GetDescription()
 	reporter.RequestID = requestID
+	if err := h.countSupplement(ctx, reporter); err != nil {
+		return nil, err
+	}
 	res, err := h.reports.SubmitReport(ctx, reporter)
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, submitPaths)
 	}
 	return connect.NewResponse(&pb.SubmitReportResponse{
-		ReportId:   res.Report.ID.String(),
-		CreateTime: timestamppb.New(res.Report.CreatedAt),
+		ReportId:     res.Report.ID.String(),
+		CreateTime:   timestamppb.New(res.Report.CreatedAt),
+		Supplemented: res.Supplemented,
 	}), nil
+}
+
+func (h *App) countSupplement(ctx context.Context, in moderation.SubmitInput) error {
+	supplement, err := h.reports.HasOpenReport(ctx, in)
+	if err != nil || !supplement {
+		return err
+	}
+	acct, err := rpc.RequireAccount(ctx)
+	if err != nil {
+		return err
+	}
+	limits := make([]httpseller.Limit, len(httpseller.ReportSubmitQuotas))
+	for i, q := range httpseller.ReportSubmitQuotas {
+		limits[i] = httpseller.Limit{
+			Key:   "report|" + moderationv1alpha1connect.ModerationAppServiceSubmitReportProcedure + "|" + q.Window.String() + "|" + strconv.FormatInt(acct.ID, 10),
+			Quota: q.Limit, Window: q.Window,
+		}
+	}
+	if ok, wait := h.limiter.Allow(limits...); !ok {
+		return apperr.ForUser(apperr.KindResourceExhausted, text.SellerReportTooFrequent(uitext.LocaleFrom(ctx))).WithRetryAfter(wait)
+	}
+	return nil
 }
 
 func (h *App) chatReporter(ctx context.Context, messageID uuid.UUID) (moderation.SubmitInput, error) {

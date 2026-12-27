@@ -32,7 +32,7 @@ func TestReportFreezesOwnerSnapshotAndCaseHoldsReference(t *testing.T) {
 	var snapshotID uuid.UUID
 	err := f.db.Conn(context.Background()).QueryRow(context.Background(), `
 		SELECT evidence_owner_kind, evidence_snapshot_id
-		FROM moderation.reports WHERE id = $1`, r.Report.ID).Scan(&owner, &snapshotID)
+		FROM moderation.report_submissions WHERE report_id = $1 AND seq = 0`, r.Report.ID).Scan(&owner, &snapshotID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func TestReportLockOrderQuotaOwnerThenCase(t *testing.T) {
 		t.Fatal(err)
 	}
 	limitedCtx, cancelLimited := context.WithTimeout(ctx, 2*time.Second)
-	_, limitedErr := f.module.SubmitReport(limitedCtx, SubmitInput{ReporterBuyerID: reporter, Target: Target{Kind: TargetPost, ContentID: w.post.ID}, Category: policy.Spam})
+	_, limitedErr := f.module.SubmitReport(limitedCtx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: Target{Kind: TargetPost, ContentID: w.post.ID}, Category: policy.Spam})
 	cancelLimited()
 	if kindOf(limitedErr) != apperr.KindResourceExhausted {
 		t.Fatalf("quota precheck must reject before waiting on the owner row: %v", limitedErr)
@@ -222,7 +222,7 @@ func TestReportLockOrderQuotaOwnerThenCase(t *testing.T) {
 		defer wg.Done()
 		submitCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 		defer cancel()
-		value, err := f.module.SubmitReport(submitCtx, SubmitInput{ReporterBuyerID: reporter, Target: Target{Kind: TargetPost, ContentID: w.post.ID}, Category: policy.Spam})
+		value, err := f.module.SubmitReport(submitCtx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: Target{Kind: TargetPost, ContentID: w.post.ID}, Category: policy.Spam})
 		done <- result{value: value, err: err}
 	}()
 	deadline := time.Now().Add(10 * time.Second)
@@ -277,7 +277,7 @@ func TestConcurrentSameCaseReportsCopyMediaOnce(t *testing.T) {
 	results := make(chan result, 2)
 	for _, reporter := range []int64{firstReporter, secondReporter} {
 		go func(reporter int64) {
-			submit, err := f.module.SubmitReport(context.Background(), SubmitInput{ReporterBuyerID: reporter, Target: Target{Kind: TargetPost, ContentID: w.post.ID}, Category: policy.Spam})
+			submit, err := f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: Target{Kind: TargetPost, ContentID: w.post.ID}, Category: policy.Spam})
 			results <- result{submit: submit, err: err}
 		}(reporter)
 	}
@@ -525,8 +525,8 @@ func TestConcurrentMutualBuyerReportsBothSucceed(t *testing.T) {
 	buyerTwo, _ := f.newBuyer(t)
 	results := make(chan error, 2)
 	for _, in := range []SubmitInput{
-		{ReporterBuyerID: buyerOne, Target: Target{Kind: TargetBuyer, BuyerID: buyerTwo}, Category: policy.Spam},
-		{ReporterBuyerID: buyerTwo, Target: Target{Kind: TargetBuyer, BuyerID: buyerOne}, Category: policy.Spam},
+		{RequestID: new(uuid.New()), ReporterBuyerID: buyerOne, Target: Target{Kind: TargetBuyer, BuyerID: buyerTwo}, Category: policy.Spam},
+		{RequestID: new(uuid.New()), ReporterBuyerID: buyerTwo, Target: Target{Kind: TargetBuyer, BuyerID: buyerOne}, Category: policy.Spam},
 	} {
 		go func(in SubmitInput) { _, err := f.module.SubmitReport(context.Background(), in); results <- err }(in)
 	}

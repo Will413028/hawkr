@@ -7,7 +7,12 @@ CREATE TABLE moderation.cases (
     id                  UUID        PRIMARY KEY,
     target_kind         TEXT        NOT NULL,
     content_id          UUID,
-    buyer_id            BIGINT,
+    subject_buyer_id    BIGINT,
+    subject_store_id    BIGINT,
+    severity            TEXT        NOT NULL,
+    severity_set_at     TIMESTAMPTZ,
+    due_at              TIMESTAMPTZ NOT NULL,
+    paused_at           TIMESTAMPTZ,
     version             BIGINT      NOT NULL DEFAULT 1,
     opened_at           TIMESTAMPTZ NOT NULL,
     decision            TEXT,
@@ -15,10 +20,17 @@ CREATE TABLE moderation.cases (
     decided_by_admin_id BIGINT,
     closed_at           TIMESTAMPTZ,
     CONSTRAINT cases_target_kind_check CHECK (target_kind IN ('POST', 'COMMENT', 'FORUM_ENTRY', 'BUYER', 'REVIEW', 'CHAT_MESSAGE', 'REVIEW_REPLY')),
-    CONSTRAINT cases_target_check CHECK (
-        (target_kind = 'BUYER' AND buyer_id > 0 AND content_id IS NULL)
-        OR (target_kind <> 'BUYER' AND content_id IS NOT NULL AND buyer_id IS NULL)
+    CONSTRAINT cases_subject_check CHECK (
+        num_nonnulls(subject_buyer_id, subject_store_id) = 1 AND subject_buyer_id > 0 AND subject_store_id > 0
     ),
+    CONSTRAINT cases_target_check CHECK (
+        (target_kind = 'BUYER' AND content_id IS NULL AND subject_buyer_id IS NOT NULL)
+        OR (target_kind = 'REVIEW' AND content_id IS NOT NULL AND subject_buyer_id IS NOT NULL)
+        OR (target_kind = 'REVIEW_REPLY' AND content_id IS NOT NULL AND subject_store_id IS NOT NULL)
+        OR (target_kind IN ('POST', 'COMMENT', 'FORUM_ENTRY', 'CHAT_MESSAGE') AND content_id IS NOT NULL)
+    ),
+    CONSTRAINT cases_severity_check CHECK (severity IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')),
+    CONSTRAINT cases_paused_check CHECK (paused_at IS NULL OR (closed_at IS NULL AND subject_store_id IS NOT NULL)),
     CONSTRAINT cases_version_check CHECK (version >= 1),
     CONSTRAINT cases_decision_check CHECK (decision IN ('VIOLATION', 'NO_VIOLATION')),
     CONSTRAINT cases_decided_by_check CHECK (decided_by_admin_id > 0),
@@ -29,7 +41,10 @@ CREATE TABLE moderation.cases (
     CONSTRAINT cases_decision_note_check CHECK (decision_note IS NULL OR (decision IS NOT NULL AND char_length(decision_note) >= 1 AND char_length(decision_note) <= 2000 AND decision_note !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'))
 );
 CREATE UNIQUE INDEX cases_one_open_content ON moderation.cases (target_kind, content_id) WHERE closed_at IS NULL AND content_id IS NOT NULL;
-CREATE UNIQUE INDEX cases_one_open_buyer ON moderation.cases (buyer_id) WHERE closed_at IS NULL AND buyer_id IS NOT NULL;
+CREATE UNIQUE INDEX cases_one_open_buyer ON moderation.cases (subject_buyer_id) WHERE closed_at IS NULL AND target_kind = 'BUYER';
+CREATE INDEX cases_due ON moderation.cases (due_at, id) WHERE closed_at IS NULL AND paused_at IS NULL;
+CREATE INDEX cases_subject_buyer ON moderation.cases (subject_buyer_id, opened_at DESC, id DESC) WHERE subject_buyer_id IS NOT NULL;
+CREATE INDEX cases_subject_store ON moderation.cases (subject_store_id, opened_at DESC, id DESC) WHERE subject_store_id IS NOT NULL;
 CREATE INDEX cases_open_by_time ON moderation.cases (opened_at, id) WHERE closed_at IS NULL;
 CREATE INDEX cases_by_time ON moderation.cases (opened_at DESC, id DESC);
 CREATE INDEX cases_closed_by_time ON moderation.cases (closed_at) WHERE closed_at IS NOT NULL;
@@ -39,36 +54,57 @@ CREATE TABLE moderation.reports (
     case_id           UUID        NOT NULL REFERENCES moderation.cases (id),
     reporter_buyer_id BIGINT,
     reporter_store_id BIGINT,
-    category          TEXT        NOT NULL,
-    description       TEXT,
-    evidence_owner_kind TEXT        NOT NULL,
-    evidence_snapshot_id UUID       NOT NULL,
     created_at        TIMESTAMPTZ NOT NULL,
     CONSTRAINT reports_case_reporter_key UNIQUE (case_id, reporter_buyer_id),
     CONSTRAINT reports_case_store_reporter_key UNIQUE (case_id, reporter_store_id),
     CONSTRAINT reports_reporter_check CHECK (reporter_buyer_id > 0),
     CONSTRAINT reports_reporter_store_check CHECK (reporter_store_id > 0),
-    CONSTRAINT reports_reporter_kind_check CHECK ((reporter_buyer_id IS NOT NULL) <> (reporter_store_id IS NOT NULL)),
-    CONSTRAINT reports_category_check CHECK (category IN ('SPAM', 'HARASSMENT', 'HATE', 'SEXUAL_CONTENT', 'MISLEADING_INFO', 'FOOD_SAFETY', 'FRAUD', 'OTHER')),
-    CONSTRAINT reports_evidence_owner_kind_check CHECK (evidence_owner_kind IN ('SOCIAL', 'IM', 'REVIEW', 'BUYER')),
-    CONSTRAINT reports_description_check CHECK (description IS NULL OR (char_length(description) >= 1 AND char_length(description) <= 500 AND description !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'))
+    CONSTRAINT reports_reporter_kind_check CHECK ((reporter_buyer_id IS NOT NULL) <> (reporter_store_id IS NOT NULL))
 );
 CREATE INDEX reports_case_time ON moderation.reports (case_id, created_at, id);
 CREATE INDEX reports_reporter_time ON moderation.reports (reporter_buyer_id, created_at DESC, id DESC) WHERE reporter_buyer_id IS NOT NULL;
 CREATE INDEX reports_store_reporter_time ON moderation.reports (reporter_store_id, created_at DESC, id DESC) WHERE reporter_store_id IS NOT NULL;
 
+CREATE TABLE moderation.report_submissions (
+    report_id            UUID        NOT NULL REFERENCES moderation.reports (id),
+    seq                  SMALLINT    NOT NULL,
+    category             TEXT        NOT NULL,
+    description          TEXT,
+    order_no             TEXT,
+    evidence_owner_kind  TEXT,
+    evidence_snapshot_id UUID,
+    created_at           TIMESTAMPTZ NOT NULL,
+    cleared_at           TIMESTAMPTZ,
+    PRIMARY KEY (report_id, seq),
+    CONSTRAINT report_submissions_seq_check CHECK (seq >= 0 AND seq <= 10),
+    CONSTRAINT report_submissions_category_check CHECK (category IN (
+        'FOOD_SAFETY', 'PROHIBITED_GOODS', 'UNLICENSED_SALE', 'MISLEADING_INFO', 'FAKE_CERTIFICATION', 'COUNTERFEIT',
+        'IP_INFRINGEMENT', 'FRAUD', 'OFF_PLATFORM_TRADE', 'PRIVACY', 'IMPERSONATION', 'SPAM', 'HARASSMENT', 'HATE', 'SEXUAL_CONTENT', 'OTHER'
+    )),
+    CONSTRAINT report_submissions_description_check CHECK (description IS NULL OR (char_length(description) >= 1 AND char_length(description) <= 2000 AND description !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$')),
+    CONSTRAINT report_submissions_order_no_check CHECK (order_no IS NULL OR (char_length(order_no) >= 1 AND char_length(order_no) <= 64 AND order_no !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$')),
+    CONSTRAINT report_submissions_evidence_owner_kind_check CHECK (evidence_owner_kind IN ('SOCIAL', 'IM', 'REVIEW', 'BUYER', 'CATALOG', 'SELLER')),
+    CONSTRAINT report_submissions_evidence_check CHECK ((evidence_owner_kind IS NULL) = (evidence_snapshot_id IS NULL)),
+    CONSTRAINT report_submissions_first_evidence_check CHECK (seq > 0 OR evidence_snapshot_id IS NOT NULL),
+    CONSTRAINT report_submissions_cleared_check CHECK (cleared_at IS NULL OR (description IS NULL AND order_no IS NULL))
+);
+CREATE INDEX report_submissions_evidence ON moderation.report_submissions (evidence_owner_kind, evidence_snapshot_id);
+CREATE INDEX report_submissions_uncleared ON moderation.report_submissions (report_id) WHERE cleared_at IS NULL;
+
 CREATE TABLE moderation.report_requests (
     reporter_buyer_id BIGINT,
     reporter_store_id BIGINT,
     request_id        UUID   NOT NULL,
-    report_id         UUID   NOT NULL REFERENCES moderation.reports (id),
+    report_id         UUID     NOT NULL,
+    submission_seq    SMALLINT NOT NULL,
     request_hash      BYTEA  NOT NULL,
     CONSTRAINT report_requests_buyer_key UNIQUE (reporter_buyer_id, request_id),
     CONSTRAINT report_requests_store_key UNIQUE (reporter_store_id, request_id),
     CONSTRAINT report_requests_reporter_check CHECK (reporter_buyer_id > 0),
     CONSTRAINT report_requests_reporter_store_check CHECK (reporter_store_id > 0),
     CONSTRAINT report_requests_reporter_kind_check CHECK ((reporter_buyer_id IS NOT NULL) <> (reporter_store_id IS NOT NULL)),
-    CONSTRAINT report_requests_hash_check CHECK (octet_length(request_hash) = 32)
+    CONSTRAINT report_requests_hash_check CHECK (octet_length(request_hash) = 32),
+    CONSTRAINT report_requests_submission_fkey FOREIGN KEY (report_id, submission_seq) REFERENCES moderation.report_submissions (report_id, seq)
 );
 CREATE INDEX report_requests_report ON moderation.report_requests (report_id);
 

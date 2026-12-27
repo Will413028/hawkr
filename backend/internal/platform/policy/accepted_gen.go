@@ -3,17 +3,6 @@
 
 package policy
 
-var acceptedModerationSubmitReportRequestCategory = []Category{
-	Category("SPAM"),
-	Category("HARASSMENT"),
-	Category("HATE"),
-	Category("SEXUAL_CONTENT"),
-	Category("MISLEADING_INFO"),
-	Category("FOOD_SAFETY"),
-	Category("FRAUD"),
-	Category("OTHER"),
-}
-
 var acceptedSellerCreateReportRequestCategory = []Category{
 	Category("FOOD_SAFETY"),
 	Category("PROHIBITED_GOODS"),

@@ -75,10 +75,6 @@ func CommunityAssessable() []Category {
 	return slices.Clone(communityAssessableCategoriesGenerated)
 }
 
-func CommunityReporterSelectable() []Category {
-	return slices.Clone(acceptedModerationSubmitReportRequestCategory)
-}
-
 func (c Category) ReporterSelectable() bool {
 	return slices.Contains(acceptedSellerCreateReportRequestCategory, c)
 }
@@ -92,10 +88,6 @@ func (c Category) AppliesTo(kind contentkind.Kind) bool {
 func (c Category) ApplicableContentKinds() []contentkind.Kind {
 	kinds := []contentkind.Kind{contentkind.Product, contentkind.Post}
 	return slices.DeleteFunc(kinds, func(kind contentkind.Kind) bool { return !c.AppliesTo(kind) })
-}
-
-func (c Category) CommunityReporterSelectable() bool {
-	return slices.Contains(acceptedModerationSubmitReportRequestCategory, c)
 }
 
 func (c Category) CommunityAssessable() bool { return slices.Contains(CommunityAssessable(), c) }

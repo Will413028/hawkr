@@ -159,13 +159,10 @@ public nonisolated struct Hawkr_Moderation_V1alpha1_SubmitReportRequest: Sendabl
   /// Clears the value of `target`. Subsequent reads from it will return its default value.
   public mutating func clearTarget() {self._target = nil}
 
-  /// 檢舉原因：只接受 accepted_policy_categories 列出的值，其他值（含 UNSPECIFIED）回 invalid_argument。
   public var category: Hawkr_Common_V1alpha1_PolicyCategory = .unspecified
 
-  /// 選填的說明，去除首尾空白後最多 500 個字元（以 Unicode 字元計）。
   public var description_p: String = String()
 
-  /// 選填，UUIDv4（AIP-155）：同一位檢舉人以同一個 request_id 重送回第一次的結果；內容不同回 invalid_argument。
   public var requestID: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -180,10 +177,8 @@ public nonisolated struct Hawkr_Moderation_V1alpha1_SubmitReportResponse: Sendab
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// 檢舉 ID。
   public var reportID: String = String()
 
-  /// 收件時間；重送回第一次的時間。
   public var createTime: SwiftProtobuf.Google_Protobuf_Timestamp {
     get {_createTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
     set {_createTime = newValue}
@@ -192,6 +187,8 @@ public nonisolated struct Hawkr_Moderation_V1alpha1_SubmitReportResponse: Sendab
   public var hasCreateTime: Bool {self._createTime != nil}
   /// Clears the value of `createTime`. Subsequent reads from it will return its default value.
   public mutating func clearCreateTime() {self._createTime = nil}
+
+  public var supplemented: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -464,7 +461,7 @@ nonisolated extension Hawkr_Moderation_V1alpha1_SubmitReportRequest: SwiftProtob
 
 nonisolated extension Hawkr_Moderation_V1alpha1_SubmitReportResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SubmitReportResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}report_id\0\u{3}create_time\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}report_id\0\u{3}create_time\0\u{1}supplemented\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -474,6 +471,7 @@ nonisolated extension Hawkr_Moderation_V1alpha1_SubmitReportResponse: SwiftProto
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.reportID) }()
       case 2: try { try decoder.decodeSingularMessageField(value: &self._createTime) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.supplemented) }()
       default: break
       }
     }
@@ -490,12 +488,16 @@ nonisolated extension Hawkr_Moderation_V1alpha1_SubmitReportResponse: SwiftProto
     try { if let v = self._createTime {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
     } }()
+    if self.supplemented != false {
+      try visitor.visitSingularBoolField(value: self.supplemented, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hawkr_Moderation_V1alpha1_SubmitReportResponse, rhs: Hawkr_Moderation_V1alpha1_SubmitReportResponse) -> Bool {
     if lhs.reportID != rhs.reportID {return false}
     if lhs._createTime != rhs._createTime {return false}
+    if lhs.supplemented != rhs.supplemented {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

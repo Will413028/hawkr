@@ -36,7 +36,7 @@ func (f *fixture) world(t *testing.T) world {
 
 func (f *fixture) submit(t *testing.T, reporter int64, target Target, category policy.Category) SubmitResult {
 	t.Helper()
-	return mustV[SubmitResult](t)(f.module.SubmitReport(context.Background(), SubmitInput{ReporterBuyerID: reporter, Target: target, Category: category}))
+	return mustV[SubmitResult](t)(f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: target, Category: category}))
 }
 
 func (f *fixture) decideHide(t *testing.T, caseID uuid.UUID, version int64) (CaseDetail, error) {
@@ -71,9 +71,10 @@ func TestThirtyReportsShareOneOpenCaseAndOutcomesFollowTheDecision(t *testing.T)
 	if n := f.count(t, "SELECT count(*) FROM moderation.cases WHERE closed_at IS NULL"); n != 1 {
 		t.Fatalf("進行中案件 %d 個", n)
 	}
-	if n := f.count(t, `SELECT count(*) FROM moderation.reports r JOIN social.evidence_snapshots e ON e.id = r.evidence_snapshot_id
+	if n := f.count(t, `SELECT count(*) FROM moderation.reports r JOIN moderation.report_submissions s ON s.report_id = r.id AND s.seq = 0
+		JOIN social.evidence_snapshots e ON e.id = s.evidence_snapshot_id
 		WHERE r.case_id = (SELECT id FROM moderation.cases WHERE target_kind = 'COMMENT' AND content_id = $1 ORDER BY opened_at DESC LIMIT 1)
-		AND r.evidence_owner_kind = 'SOCIAL' AND e.content_kind = 'COMMENT' AND e.content_id = $1`, w.comment.ID); n != 30 {
+		AND s.evidence_owner_kind = 'SOCIAL' AND e.content_kind = 'COMMENT' AND e.content_id = $1`, w.comment.ID); n != 30 {
 		t.Fatalf("每筆檢舉都要參照 owner 證據：%d", n)
 	}
 	if n := f.count(t, "SELECT count(*) FROM social.evidence_snapshots WHERE content_kind = 'COMMENT' AND content_id = $1", w.comment.ID); n != 1 {
@@ -118,7 +119,7 @@ func TestResendReturnsTheExistingReportAndAClosedCaseAllowsANewOne(t *testing.T)
 	if again.Created || again.Report.ID != first.Report.ID || again.Report.Category != policy.Spam || again.Case.ID != first.Case.ID {
 		t.Fatalf("重送要回傳既有的檢舉：%+v", again)
 	}
-	must(t, errOf(f.module.DecideCase(context.Background(), DecideInput{CaseID: first.Case.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation})))
+	must(t, errOf(f.module.DecideCase(context.Background(), DecideInput{CaseID: first.Case.ID, Version: again.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation})))
 	next := f.submit(t, reporter, commentTarget(w.comment), policy.Spam)
 	if !next.Created || next.Case.ID == first.Case.ID || next.Report.ID == first.Report.ID {
 		t.Fatalf("結案後要開新案件：%+v", next)
@@ -180,7 +181,7 @@ func TestConcurrentSubmitsAreCappedAtTheDailyLimit(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			_, err := f.module.SubmitReport(context.Background(), SubmitInput{ReporterBuyerID: reporter, Target: tg, Category: policy.Spam})
+			_, err := f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: tg, Category: policy.Spam})
 			switch {
 			case err == nil:
 				ok.Add(1)
@@ -218,7 +219,7 @@ func TestAtTheLimitAResendSucceedsButANewTargetIsRefused(t *testing.T) {
 		t.Fatalf("重送要回傳既有的：%+v", again)
 	}
 	extra := commentTarget(f.comment(t, w.post.ID, w.author, "第 21 則"))
-	_, err := f.module.SubmitReport(context.Background(), SubmitInput{ReporterBuyerID: reporter, Target: extra, Category: policy.Spam})
+	_, err := f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: extra, Category: policy.Spam})
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindResourceExhausted || ae.RetryAfter <= 0 {
 		t.Fatalf("對新對象要被上限拒絕：%v", err)
@@ -238,7 +239,7 @@ func TestSubmitValidatesTheTargetAndForbidsSelfReports(t *testing.T) {
 	w := f.world(t)
 	other, _ := f.newBuyer(t)
 	submit := func(reporter int64, tg Target, c policy.Category) error {
-		_, err := f.module.SubmitReport(context.Background(), SubmitInput{ReporterBuyerID: reporter, Target: tg, Category: c})
+		_, err := f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: tg, Category: c})
 		return err
 	}
 	for name, c := range map[string]struct {
@@ -299,7 +300,7 @@ func TestConcurrentReportsOfOneTargetShareExactlyOneOpenCase(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			r, err := f.module.SubmitReport(context.Background(), SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam})
+			r, err := f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam})
 			if err != nil {
 				t.Errorf("檢舉人 %d：%v", i, err)
 				return

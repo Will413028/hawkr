@@ -3,6 +3,8 @@
 package moderation_test
 
 import (
+	"uuid"
+
 	"slices"
 	"testing"
 	"time"
@@ -30,7 +32,7 @@ func TestListMyReportsMergesTheRealModulesInterleavedOwnerOnly(t *testing.T) {
 	var want []string
 	for i := range 4 {
 		*s.now = base.Add(-time.Duration(2*i+1) * time.Minute)
-		c, err := s.moderation.SubmitReport(ctx, moderation.SubmitInput{ReporterBuyerID: me, Target: moderation.Target{Kind: moderation.TargetBuyer, BuyerID: s.newBuyer(t)}, Category: policy.Spam})
+		c, err := s.moderation.SubmitReport(ctx, moderation.SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: me, Target: moderation.Target{Kind: moderation.TargetBuyer, BuyerID: s.newBuyer(t)}, Category: policy.Spam})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -41,7 +43,7 @@ func TestListMyReportsMergesTheRealModulesInterleavedOwnerOnly(t *testing.T) {
 		}
 		want = append(want, c.Report.ID.String(), st.ReportID.String())
 	}
-	if _, err := s.moderation.SubmitReport(ctx, moderation.SubmitInput{ReporterBuyerID: other, Target: moderation.Target{Kind: moderation.TargetBuyer, BuyerID: me}, Category: policy.Spam}); err != nil {
+	if _, err := s.moderation.SubmitReport(ctx, moderation.SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: other, Target: moderation.Target{Kind: moderation.TargetBuyer, BuyerID: me}, Category: policy.Spam}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.moderation.SubmitStoreReport(ctx, moderation.SubmitReportInput{StoreID: storeID, ReporterBuyerID: other, Category: policy.Fraud, Description: "別人的"}); err != nil {

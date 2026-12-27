@@ -21,9 +21,9 @@ LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT 'MODERATION_CASE'::text, c.id::text, NULL::uuid, c.id, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint,
            NULL::uuid, NULL::uuid, NULL::uuid, NULL::bigint,
-           c.opened_at + INTERVAL '72 hours' - INTERVAL '24 hours', c.opened_at + INTERVAL '72 hours'
+           c.due_at - INTERVAL '24 hours', c.due_at
     FROM moderation.cases c
-    WHERE c.closed_at IS NULL;
+    WHERE c.closed_at IS NULL AND c.paused_at IS NULL;
 END;
 
 CREATE TYPE moderation.active_measure AS (id UUID, account_id BIGINT);

@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -36,6 +37,10 @@ import (
 const maxAttempts = 4
 
 var errRetry = errors.New("moderation：並行競爭，重來")
+
+type unreadableTarget struct{ error }
+
+func (e unreadableTarget) Unwrap() error { return e.error }
 
 type Reviews interface {
 	ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyerID int64) (review.ReportedReview, error)
@@ -87,7 +92,10 @@ func Validate(ctx context.Context, in model.SubmitInput) (model.SubmitInput, err
 	if !in.Target.Validate() || (in.ReporterStoreID > 0 && in.Target.Kind != model.TargetChatMessage) {
 		return in, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportTargetInvalid(l)).On("Target")
 	}
-	if !in.Category.CommunityReporterSelectable() {
+	if in.RequestID == nil {
+		return in, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportRequestIdRequired(l)).On("RequestID")
+	}
+	if !slices.Contains(policy.ReporterSelectableFor(contentkind.Kind(in.Target.Kind)), in.Category) {
 		return in, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportCategoryInvalid(l)).On("Category")
 	}
 	in.Description = trimtext.Trim(in.Description)
@@ -145,39 +153,48 @@ func (s *Service) lockReporter(ctx context.Context, in model.SubmitInput) error 
 
 func (s *Service) attempt(ctx context.Context, in model.SubmitInput) (model.SubmitResult, error) {
 	q := store.New(s.d.DB.Conn(ctx))
-	var hash []byte
-	if in.RequestID != nil {
-		hash = requestHash(in)
-		first, err := q.ReportByRequest(ctx, store.ReportByRequestParams{ReporterBuyerID: buyerPtr(in), ReporterStoreID: storePtr(in), RequestID: *in.RequestID})
-		switch {
-		case err == nil:
-			if !bytes.Equal(first.RequestHash, hash) {
-				return model.SubmitResult{}, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportRequestIdReused(uitext.LocaleFrom(ctx))).On("RequestID")
-			}
-			if err := s.lockReporter(ctx, in); err != nil {
-				return model.SubmitResult{}, err
-			}
-			return s.replay(ctx, q, first.ModerationReport)
-		case !errors.Is(err, pgx.ErrNoRows):
-			return model.SubmitResult{}, fmt.Errorf("moderation：查 request_id 的檢舉：%w", err)
-		}
-	}
-	existing, err := q.ExistingOpenReport(ctx, store.ExistingOpenReportParams{
-		TargetKind: string(in.Target.Kind), ContentID: in.Target.ContentIDPtr(), BuyerID: in.Target.BuyerIDPtr(), ReporterBuyerID: buyerPtr(in), ReporterStoreID: storePtr(in),
-	})
+	hash := requestHash(in)
+	first, err := q.ReportByRequest(ctx, store.ReportByRequestParams{ReporterBuyerID: buyerPtr(in), ReporterStoreID: storePtr(in), RequestID: *in.RequestID})
 	switch {
 	case err == nil:
+		if !bytes.Equal(first.RequestHash, hash) {
+			return model.SubmitResult{}, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportRequestIdReused(uitext.LocaleFrom(ctx))).On("RequestID")
+		}
 		if err := s.lockReporter(ctx, in); err != nil {
 			return model.SubmitResult{}, err
 		}
-		if err := s.recordRequest(ctx, q, in, existing.ID, hash); err != nil {
-			return model.SubmitResult{}, err
-		}
-		return s.replay(ctx, q, existing)
+		return s.result(ctx, q, first.ModerationReport, false, first.ModerationReportSubmission.Seq > 0)
+	case !errors.Is(err, pgx.ErrNoRows):
+		return model.SubmitResult{}, fmt.Errorf("moderation：查 request_id 的檢舉：%w", err)
+	}
+	existing, err := s.existingReport(ctx, q, in)
+	switch {
+	case err == nil:
+		return s.supplement(ctx, q, in, existing, hash)
 	case !errors.Is(err, pgx.ErrNoRows):
 		return model.SubmitResult{}, fmt.Errorf("moderation：查既有的檢舉：%w", err)
 	}
+	return s.create(ctx, q, in, hash)
+}
 
+func (s *Service) existingReport(ctx context.Context, q *store.Queries, in model.SubmitInput) (store.ModerationReport, error) {
+	return q.ExistingOpenReport(ctx, store.ExistingOpenReportParams{
+		TargetKind: string(in.Target.Kind), ContentID: in.Target.ContentIDPtr(), BuyerID: in.Target.BuyerIDPtr(), ReporterBuyerID: buyerPtr(in), ReporterStoreID: storePtr(in),
+	})
+}
+
+func (s *Service) HasOpenReport(ctx context.Context, in model.SubmitInput) (bool, error) {
+	_, err := s.existingReport(ctx, store.New(s.d.DB.Conn(ctx)), in)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("moderation：查既有的檢舉：%w", err)
+	}
+	return true, nil
+}
+
+func (s *Service) create(ctx context.Context, q *store.Queries, in model.SubmitInput, hash []byte) (model.SubmitResult, error) {
 	now := s.d.Now().UTC()
 	if err := s.checkQuota(ctx, q, in, now); err != nil {
 		return model.SubmitResult{}, err
@@ -188,9 +205,9 @@ func (s *Service) attempt(ctx context.Context, in model.SubmitInput) (model.Subm
 	reportID := s.d.NewID()
 	var c store.ModerationCase
 	var created bool
-	prepareCapture := func(ctx context.Context) (uuid.UUID, error) {
+	capture := func(ctx context.Context, subject social.Actor) (uuid.UUID, error) {
 		var err error
-		c, created, err = s.openCase(ctx, q, in.Target, now)
+		c, created, err = s.openCase(ctx, q, in, subject, now)
 		if err != nil {
 			return uuid.Nil(), err
 		}
@@ -201,27 +218,17 @@ func (s *Service) attempt(ctx context.Context, in model.SubmitInput) (model.Subm
 		}
 		return c.ID, nil
 	}
-	ownerKind, evidenceSnapshotID, err := s.freezeEvidence(ctx, in, now, prepareCapture)
+	ownerKind, evidenceSnapshotID, err := s.freezeEvidence(ctx, in, now, capture)
 	if err != nil {
 		return model.SubmitResult{}, err
 	}
 	if !created {
-		c, err = q.AttachToCase(ctx, c.ID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return model.SubmitResult{}, errRetry
+		if c, err = s.applySubmission(ctx, q, c, in.Category, now); err != nil {
+			return model.SubmitResult{}, err
 		}
-		if err != nil {
-			return model.SubmitResult{}, fmt.Errorf("moderation：掛進案件 %s：%w", c.ID, err)
-		}
-	}
-
-	var desc *string
-	if in.Description != "" {
-		desc = &in.Description
 	}
 	row, err := q.InsertReport(ctx, store.InsertReportParams{
-		ID: reportID, CaseID: c.ID, ReporterBuyerID: buyerPtr(in), ReporterStoreID: storePtr(in), Category: string(in.Category),
-		Description: desc, EvidenceOwnerKind: ownerKind, EvidenceSnapshotID: evidenceSnapshotID, CreatedAt: now,
+		ID: reportID, CaseID: c.ID, ReporterBuyerID: buyerPtr(in), ReporterStoreID: storePtr(in), CreatedAt: now,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.SubmitResult{}, errRetry
@@ -229,16 +236,120 @@ func (s *Service) attempt(ctx context.Context, in model.SubmitInput) (model.Subm
 	if err != nil {
 		return model.SubmitResult{}, fmt.Errorf("moderation：寫入檢舉：%w", err)
 	}
-	if err := s.recordRequest(ctx, q, in, row.ID, hash); err != nil {
+	if err := s.addSubmission(ctx, q, in, row, c.ID, 0, &ownerKind, &evidenceSnapshotID, hash, now); err != nil {
 		return model.SubmitResult{}, err
 	}
-	if err := events.Publish(ctx, s.d.Events, model.ReportReceived{
-		EventID: s.d.NewID(), OccurredAt: now, ReportID: row.ID, CaseID: c.ID, Target: in.Target,
-		ReporterBuyerID: in.ReporterBuyerID, ReporterStoreID: in.ReporterStoreID, Category: in.Category,
+	return s.result(ctx, q, row, true, false)
+}
+
+func (s *Service) supplement(ctx context.Context, q *store.Queries, in model.SubmitInput, report store.ModerationReport, hash []byte) (model.SubmitResult, error) {
+	now := s.d.Now().UTC()
+	if _, err := s.nextSeq(ctx, q, report.ID); err != nil {
+		return model.SubmitResult{}, err
+	}
+	if err := s.lockReportParticipants(ctx, in); err != nil {
+		return model.SubmitResult{}, err
+	}
+	var c store.ModerationCase
+	var locked bool
+	lockCase := func(ctx context.Context) (uuid.UUID, error) {
+		var err error
+		c, err = s.lockOpenCase(ctx, q, in.Target)
+		if err != nil {
+			return uuid.Nil(), err
+		}
+		if c.ID != report.CaseID {
+			return uuid.Nil(), errRetry
+		}
+		locked = true
+		return c.ID, nil
+	}
+	var ownerKind *string
+	var snapshotID *uuid.UUID
+	kind, id, err := s.freezeEvidence(ctx, in, now, func(ctx context.Context, _ social.Actor) (uuid.UUID, error) { return lockCase(ctx) })
+	var unreadable unreadableTarget
+	switch {
+	case err == nil:
+		ownerKind, snapshotID = &kind, &id
+	case !errors.As(err, &unreadable):
+		return model.SubmitResult{}, err
+	}
+	if !locked {
+		if _, err := lockCase(ctx); err != nil {
+			return model.SubmitResult{}, err
+		}
+	}
+	seq, err := s.nextSeq(ctx, q, report.ID)
+	if err != nil {
+		return model.SubmitResult{}, err
+	}
+	if c, err = s.applySubmission(ctx, q, c, in.Category, now); err != nil {
+		return model.SubmitResult{}, err
+	}
+	if err := s.addSubmission(ctx, q, in, report, c.ID, seq, ownerKind, snapshotID, hash, now); err != nil {
+		return model.SubmitResult{}, err
+	}
+	return s.result(ctx, q, report, false, true)
+}
+
+func (s *Service) nextSeq(ctx context.Context, q *store.Queries, reportID uuid.UUID) (int16, error) {
+	last, err := q.LastSubmissionSeq(ctx, reportID)
+	if err != nil {
+		return 0, fmt.Errorf("moderation：讀取檢舉的補充：%w", err)
+	}
+	if last >= model.MaxSupplements {
+		return 0, apperr.ForUser(apperr.KindFailedPrecondition, moderationtext.ReportSupplementLimit(uitext.LocaleFrom(ctx), moderationtext.ReportSupplementLimitArgs{Max: model.MaxSupplements}))
+	}
+	return last + 1, nil
+}
+
+func (s *Service) applySubmission(ctx context.Context, q *store.Queries, c store.ModerationCase, category policy.Category, now time.Time) (store.ModerationCase, error) {
+	clock, err := model.Clock{Severity: policy.Severity(c.Severity), SeveritySetAt: c.SeveritySetAt, DueAt: c.DueAt, PausedAt: c.PausedAt}.Submitted(category, now)
+	if err != nil {
+		return store.ModerationCase{}, err
+	}
+	row, err := q.ApplySubmission(ctx, store.ApplySubmissionParams{ID: c.ID, Severity: string(clock.Severity), DueAt: clock.DueAt, PausedAt: clock.PausedAt})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.ModerationCase{}, errRetry
+	}
+	if err != nil {
+		return store.ModerationCase{}, fmt.Errorf("moderation：掛進案件 %s：%w", c.ID, err)
+	}
+	return row, nil
+}
+
+func (s *Service) addSubmission(ctx context.Context, q *store.Queries, in model.SubmitInput, report store.ModerationReport, caseID uuid.UUID, seq int16,
+	ownerKind *string, snapshotID *uuid.UUID, hash []byte, now time.Time,
+) error {
+	var desc *string
+	if in.Description != "" {
+		desc = &in.Description
+	}
+	if _, err := q.InsertSubmission(ctx, store.InsertSubmissionParams{
+		ReportID: report.ID, Seq: seq, Category: string(in.Category), Description: desc,
+		EvidenceOwnerKind: ownerKind, EvidenceSnapshotID: snapshotID, CreatedAt: now,
 	}); err != nil {
-		return model.SubmitResult{}, err
+		return fmt.Errorf("moderation：寫入檢舉的送出內容：%w", err)
 	}
-	return model.SubmitResult{Report: view.Report(row, nil), Case: view.Case(c), Created: true}, nil
+	if err := s.recordRequest(ctx, q, in, report.ID, seq, hash); err != nil {
+		return err
+	}
+	return events.Publish(ctx, s.d.Events, model.ReportReceived{
+		EventID: s.d.NewID(), OccurredAt: now, ReportID: report.ID, SubmissionSeq: int32(seq), CaseID: caseID, Target: in.Target,
+		ReporterBuyerID: in.ReporterBuyerID, ReporterStoreID: in.ReporterStoreID, Category: in.Category,
+	})
+}
+
+func (s *Service) result(ctx context.Context, q *store.Queries, r store.ModerationReport, created, supplemented bool) (model.SubmitResult, error) {
+	row, err := q.GetCase(ctx, r.CaseID)
+	if err != nil {
+		return model.SubmitResult{}, fmt.Errorf("moderation：讀取案件 %s：%w", r.CaseID, err)
+	}
+	submissions, err := q.SubmissionsOfReports(ctx, []uuid.UUID{r.ID})
+	if err != nil {
+		return model.SubmitResult{}, fmt.Errorf("moderation：讀取檢舉 %s 的送出內容：%w", r.ID, err)
+	}
+	return model.SubmitResult{Report: view.Report(r, submissions, row.Decision), Case: view.Case(row), Created: created, Supplemented: supplemented}, nil
 }
 
 func (s *Service) checkQuota(ctx context.Context, q *store.Queries, in model.SubmitInput, now time.Time) error {
@@ -303,11 +414,8 @@ func (s *Service) bump(ctx context.Context, q *store.Queries, in model.SubmitInp
 	return q.BumpDailyCount(ctx, store.BumpDailyCountParams{ReporterBuyerID: &in.ReporterBuyerID, Day: twtime.Day(now), DailyLimit: model.DailyReportLimit})
 }
 
-func (s *Service) recordRequest(ctx context.Context, q *store.Queries, in model.SubmitInput, reportID uuid.UUID, hash []byte) error {
-	if in.RequestID == nil {
-		return nil
-	}
-	n, err := q.InsertReportRequest(ctx, store.InsertReportRequestParams{ReporterBuyerID: buyerPtr(in), ReporterStoreID: storePtr(in), RequestID: *in.RequestID, ReportID: reportID, RequestHash: hash})
+func (s *Service) recordRequest(ctx context.Context, q *store.Queries, in model.SubmitInput, reportID uuid.UUID, seq int16, hash []byte) error {
+	n, err := q.InsertReportRequest(ctx, store.InsertReportRequestParams{ReporterBuyerID: buyerPtr(in), ReporterStoreID: storePtr(in), RequestID: *in.RequestID, ReportID: reportID, SubmissionSeq: seq, RequestHash: hash})
 	if err != nil {
 		return fmt.Errorf("moderation：記下 request_id：%w", err)
 	}
@@ -340,7 +448,7 @@ func (s *Service) MyReports(ctx context.Context, buyerID int64, after *model.Rep
 	rows, more := model.TrimPage(rows, size)
 	items := make([]model.ReportItem, len(rows))
 	for i, r := range rows {
-		items[i] = reportItem(r.ModerationReport, r.TargetKind, r.ContentID, r.BuyerID, r.Decision, r.ClosedAt)
+		items[i] = reportItem(r.ModerationReport, r.ModerationReportSubmission, r.TargetKind, r.ContentID, r.SubjectBuyerID, r.Decision, r.ClosedAt)
 	}
 	return reportPage(items, rows, more, func(r store.ListReportsOfReporterRow) store.ModerationReport { return r.ModerationReport }), nil
 }
@@ -360,20 +468,20 @@ func (s *Service) MyStoreReports(ctx context.Context, storeID int64, after *mode
 	rows, more := model.TrimPage(rows, size)
 	items := make([]model.ReportItem, len(rows))
 	for i, r := range rows {
-		items[i] = reportItem(r.ModerationReport, r.TargetKind, r.ContentID, r.BuyerID, r.Decision, r.ClosedAt)
+		items[i] = reportItem(r.ModerationReport, r.ModerationReportSubmission, r.TargetKind, r.ContentID, r.SubjectBuyerID, r.Decision, r.ClosedAt)
 	}
 	return reportPage(items, rows, more, func(r store.ListReportsOfStoreReporterRow) store.ModerationReport { return r.ModerationReport }), nil
 }
 
-func reportItem(r store.ModerationReport, targetKind string, contentID *uuid.UUID, buyerID *int64, decision *string, closedAt *time.Time) model.ReportItem {
+func reportItem(r store.ModerationReport, first store.ModerationReportSubmission, targetKind string, contentID *uuid.UUID, buyerID *int64, decision *string, closedAt *time.Time) model.ReportItem {
 	t := model.Target{Kind: model.TargetKind(targetKind)}
 	if contentID != nil {
 		t.ContentID = *contentID
 	}
-	if buyerID != nil {
+	if t.Kind == model.TargetBuyer && buyerID != nil {
 		t.BuyerID = *buyerID
 	}
-	return model.ReportItem{Report: view.Report(r, decision), Target: t, ClosedAt: closedAt}
+	return model.ReportItem{Report: view.Report(r, []store.ModerationReportSubmission{first}, decision), Target: t, ClosedAt: closedAt}
 }
 
 func reportPage[R any](items []model.ReportItem, rows []R, more bool, report func(R) store.ModerationReport) model.ReportPage {
@@ -385,19 +493,28 @@ func reportPage[R any](items []model.ReportItem, rows []R, more bool, report fun
 	return out
 }
 
-func (s *Service) replay(ctx context.Context, q *store.Queries, r store.ModerationReport) (model.SubmitResult, error) {
-	row, err := q.GetCase(ctx, r.CaseID)
+func (s *Service) openCase(ctx context.Context, q *store.Queries, in model.SubmitInput, subject social.Actor, now time.Time) (row store.ModerationCase, created bool, err error) {
+	clock, err := model.OpenClock(in.Category, now)
 	if err != nil {
-		return model.SubmitResult{}, fmt.Errorf("moderation：讀取案件 %s：%w", r.CaseID, err)
+		return store.ModerationCase{}, false, err
 	}
-	return model.SubmitResult{Report: view.Report(r, row.Decision), Case: view.Case(row)}, nil
-}
-
-func (s *Service) openCase(ctx context.Context, q *store.Queries, t model.Target, now time.Time) (row store.ModerationCase, created bool, err error) {
+	t := in.Target
+	var subjectBuyer, subjectStore *int64
+	switch subject.Kind {
+	case social.ActorBuyer:
+		subjectBuyer = &subject.ID
+	case social.ActorStore:
+		subjectStore = &subject.ID
+	default:
+		return store.ModerationCase{}, false, fmt.Errorf("moderation：案件的被檢舉方種類 %q 不認得", subject.Kind)
+	}
 	if t.Kind == model.TargetBuyer {
-		row, err = q.InsertBuyerCase(ctx, store.InsertBuyerCaseParams{ID: s.d.NewID(), BuyerID: &t.BuyerID, OpenedAt: now})
+		row, err = q.InsertBuyerCase(ctx, store.InsertBuyerCaseParams{ID: s.d.NewID(), BuyerID: subjectBuyer, Severity: string(clock.Severity), DueAt: clock.DueAt, OpenedAt: now})
 	} else {
-		row, err = q.InsertContentCase(ctx, store.InsertContentCaseParams{ID: s.d.NewID(), TargetKind: string(t.Kind), ContentID: &t.ContentID, OpenedAt: now})
+		row, err = q.InsertContentCase(ctx, store.InsertContentCaseParams{
+			ID: s.d.NewID(), TargetKind: string(t.Kind), ContentID: &t.ContentID, SubjectBuyerID: subjectBuyer, SubjectStoreID: subjectStore,
+			Severity: string(clock.Severity), DueAt: clock.DueAt, OpenedAt: now,
+		})
 	}
 	if err == nil {
 		return row, true, nil
@@ -405,23 +522,28 @@ func (s *Service) openCase(ctx context.Context, q *store.Queries, t model.Target
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return store.ModerationCase{}, false, fmt.Errorf("moderation：開案：%w", err)
 	}
-	row, err = q.OpenCaseByTarget(ctx, store.OpenCaseByTargetParams{TargetKind: string(t.Kind), ContentID: t.ContentIDPtr(), BuyerID: t.BuyerIDPtr()})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return store.ModerationCase{}, false, errRetry
-	}
-	if err != nil {
-		return store.ModerationCase{}, false, fmt.Errorf("moderation：讀進行中的案件：%w", err)
-	}
-	return row, false, nil
+	row, err = s.lockOpenCase(ctx, q, t)
+	return row, false, err
 }
 
-func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now time.Time, prepareCapture func(context.Context) (uuid.UUID, error)) (string, uuid.UUID, error) {
+func (s *Service) lockOpenCase(ctx context.Context, q *store.Queries, t model.Target) (store.ModerationCase, error) {
+	row, err := q.OpenCaseByTarget(ctx, store.OpenCaseByTargetParams{TargetKind: string(t.Kind), ContentID: t.ContentIDPtr(), BuyerID: t.BuyerIDPtr()})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.ModerationCase{}, errRetry
+	}
+	if err != nil {
+		return store.ModerationCase{}, fmt.Errorf("moderation：讀進行中的案件：%w", err)
+	}
+	return row, nil
+}
+
+func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now time.Time, capture func(context.Context, social.Actor) (uuid.UUID, error)) (string, uuid.UUID, error) {
 	accountID, err := s.accountOf(ctx, in)
 	if err != nil {
 		return "", uuid.Nil(), err
 	}
 	missing := func() (string, uuid.UUID, error) {
-		return "", uuid.Nil(), apperr.ForUser(apperr.KindNotFound, moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
+		return "", uuid.Nil(), unreadableTarget{apperr.ForUser(apperr.KindNotFound, moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))}
 	}
 	switch in.Target.Kind {
 	case model.TargetBuyer:
@@ -436,7 +558,7 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		if err != nil {
 			return "", uuid.Nil(), buyerEvidenceError(ctx, err)
 		}
-		caseID, err := prepareCapture(ctx)
+		caseID, err := capture(ctx, social.Actor{Kind: social.ActorBuyer, ID: in.Target.BuyerID})
 		if err != nil {
 			return "", uuid.Nil(), buyerEvidenceError(ctx, err)
 		}
@@ -452,16 +574,23 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		if err != nil {
 			return "", uuid.Nil(), reportEvidenceError(ctx, err)
 		}
-		caseID, err := prepareCapture(ctx)
+		owner, err := s.d.Social.ContentOwner(ctx, social.Target{Kind: social.TargetKind(in.Target.Kind), ID: in.Target.ContentID})
+		if err != nil {
+			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+		}
+		if !owner.Exists {
+			return missing()
+		}
+		if err := s.notSelf(ctx, in, owner.Author); err != nil {
+			return "", uuid.Nil(), err
+		}
+		caseID, err := capture(ctx, owner.Author)
 		if err != nil {
 			return "", uuid.Nil(), reportEvidenceError(ctx, err)
 		}
 		snap, err := s.d.Social.FreezeReportEvidence(ctx, target, caseID)
 		if err != nil {
 			return "", uuid.Nil(), reportEvidenceError(ctx, err)
-		}
-		if err := s.notSelf(ctx, in, social.Actor{Kind: social.ActorKind(snap.AuthorKind), ID: snap.AuthorID}); err != nil {
-			return "", uuid.Nil(), err
 		}
 		return "SOCIAL", snap.ID, nil
 	case model.TargetReview, model.TargetReviewReply:
@@ -470,8 +599,9 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 			return "", uuid.Nil(), contentNotFound(ctx, err)
 		}
 		kind := contentkind.Kind("REVIEW")
+		subject := social.Actor{Kind: social.ActorBuyer, ID: reported.BuyerID}
 		if in.Target.Kind == model.TargetReview {
-			if err := s.notSelf(ctx, in, social.Actor{Kind: social.ActorBuyer, ID: reported.BuyerID}); err != nil {
+			if err := s.notSelf(ctx, in, subject); err != nil {
 				return "", uuid.Nil(), err
 			}
 		} else {
@@ -479,7 +609,8 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 				return missing()
 			}
 			kind = contentkind.ReviewReply
-			if err := s.notSelf(ctx, in, social.Actor{Kind: social.ActorStore, ID: reported.StoreID}); err != nil {
+			subject = social.Actor{Kind: social.ActorStore, ID: reported.StoreID}
+			if err := s.notSelf(ctx, in, subject); err != nil {
 				return "", uuid.Nil(), err
 			}
 		}
@@ -487,7 +618,7 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		if err != nil {
 			return "", uuid.Nil(), reportEvidenceError(ctx, err)
 		}
-		caseID, err := prepareCapture(ctx)
+		caseID, err := capture(ctx, subject)
 		if err != nil {
 			return "", uuid.Nil(), reportEvidenceError(ctx, err)
 		}
@@ -522,7 +653,7 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		if err != nil {
 			return "", uuid.Nil(), reportEvidenceError(ctx, err)
 		}
-		caseID, err := prepareCapture(ctx)
+		caseID, err := capture(ctx, author)
 		if err != nil {
 			return "", uuid.Nil(), reportEvidenceError(ctx, err)
 		}
@@ -542,7 +673,7 @@ func buyerEvidenceError(ctx context.Context, err error) error {
 		return apperr.ForUser(apperr.KindNotFound, moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if apperr.KindOf(err) == apperr.KindNotFound {
-		return apperr.ForUser(apperr.KindNotFound, moderationtext.ReportBuyerNotFound(uitext.LocaleFrom(ctx)))
+		return unreadableTarget{apperr.ForUser(apperr.KindNotFound, moderationtext.ReportBuyerNotFound(uitext.LocaleFrom(ctx)))}
 	}
 	return err
 }
@@ -551,10 +682,10 @@ func reportEvidenceError(ctx context.Context, err error) error {
 	var socialImage *social.EvidenceImageUnavailableError
 	var imImage *im.EvidenceImageUnavailableError
 	var buyerImage *buyer.EvidenceImageUnavailableError
-	if errors.As(err, &socialImage) || errors.As(err, &imImage) || errors.As(err, &buyerImage) || apperr.KindOf(err) == apperr.KindNotFound {
+	if errors.As(err, &socialImage) || errors.As(err, &imImage) || errors.As(err, &buyerImage) {
 		return apperr.ForUser(apperr.KindNotFound, moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
 	}
-	return err
+	return contentNotFound(ctx, err)
 }
 
 func (s *Service) notSelf(ctx context.Context, in model.SubmitInput, author social.Actor) error {
@@ -570,7 +701,7 @@ func (s *Service) notSelf(ctx context.Context, in model.SubmitInput, author soci
 
 func contentNotFound(ctx context.Context, err error) error {
 	if apperr.KindOf(err) == apperr.KindNotFound {
-		return apperr.ForUser(apperr.KindNotFound, moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
+		return unreadableTarget{apperr.ForUser(apperr.KindNotFound, moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))}
 	}
 	return err
 }

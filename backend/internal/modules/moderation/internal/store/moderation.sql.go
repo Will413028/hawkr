@@ -12,20 +12,38 @@ import (
 	"uuid"
 )
 
-const attachToCase = `-- name: AttachToCase :one
-UPDATE moderation.cases SET version = version + 1
-WHERE id = $1 AND closed_at IS NULL
-RETURNING id, target_kind, content_id, buyer_id, version, opened_at, decision, decision_note, decided_by_admin_id, closed_at
+const applySubmission = `-- name: ApplySubmission :one
+UPDATE moderation.cases
+SET version = version + 1, severity = $1, due_at = $2, paused_at = $3
+WHERE id = $4 AND closed_at IS NULL
+RETURNING id, target_kind, content_id, subject_buyer_id, subject_store_id, severity, severity_set_at, due_at, paused_at, version, opened_at, decision, decision_note, decided_by_admin_id, closed_at
 `
 
-func (q *Queries) AttachToCase(ctx context.Context, id uuid.UUID) (ModerationCase, error) {
-	row := q.db.QueryRow(ctx, attachToCase, id)
+type ApplySubmissionParams struct {
+	Severity string
+	DueAt    time.Time
+	PausedAt *time.Time
+	ID       uuid.UUID
+}
+
+func (q *Queries) ApplySubmission(ctx context.Context, arg ApplySubmissionParams) (ModerationCase, error) {
+	row := q.db.QueryRow(ctx, applySubmission,
+		arg.Severity,
+		arg.DueAt,
+		arg.PausedAt,
+		arg.ID,
+	)
 	var i ModerationCase
 	err := row.Scan(
 		&i.ID,
 		&i.TargetKind,
 		&i.ContentID,
-		&i.BuyerID,
+		&i.SubjectBuyerID,
+		&i.SubjectStoreID,
+		&i.Severity,
+		&i.SeveritySetAt,
+		&i.DueAt,
+		&i.PausedAt,
 		&i.Version,
 		&i.OpenedAt,
 		&i.Decision,
@@ -247,11 +265,17 @@ func (q *Queries) CaseMeasuresOf(ctx context.Context, caseID uuid.UUID) ([]CaseM
 }
 
 const clearDescriptionsByID = `-- name: ClearDescriptionsByID :execrows
-UPDATE moderation.reports SET description = NULL WHERE id = ANY ($1::uuid[])
+UPDATE moderation.report_submissions SET description = NULL, order_no = NULL, cleared_at = $1::timestamptz
+WHERE report_id = ANY ($2::uuid[]) AND cleared_at IS NULL
 `
 
-func (q *Queries) ClearDescriptionsByID(ctx context.Context, ids []uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, clearDescriptionsByID, ids)
+type ClearDescriptionsByIDParams struct {
+	Now time.Time
+	Ids []uuid.UUID
+}
+
+func (q *Queries) ClearDescriptionsByID(ctx context.Context, arg ClearDescriptionsByIDParams) (int64, error) {
+	result, err := q.db.Exec(ctx, clearDescriptionsByID, arg.Now, arg.Ids)
 	if err != nil {
 		return 0, err
 	}
@@ -259,11 +283,18 @@ func (q *Queries) ClearDescriptionsByID(ctx context.Context, ids []uuid.UUID) (i
 }
 
 const clearReporterDescriptions = `-- name: ClearReporterDescriptions :execrows
-UPDATE moderation.reports SET description = NULL WHERE reporter_buyer_id = $1 AND description IS NOT NULL
+UPDATE moderation.report_submissions s SET description = NULL, order_no = NULL, cleared_at = $1::timestamptz
+FROM moderation.reports r
+WHERE r.id = s.report_id AND r.reporter_buyer_id = $2 AND s.cleared_at IS NULL AND (s.description IS NOT NULL OR s.order_no IS NOT NULL)
 `
 
-func (q *Queries) ClearReporterDescriptions(ctx context.Context, reporterBuyerID *int64) (int64, error) {
-	result, err := q.db.Exec(ctx, clearReporterDescriptions, reporterBuyerID)
+type ClearReporterDescriptionsParams struct {
+	Now             time.Time
+	ReporterBuyerID *int64
+}
+
+func (q *Queries) ClearReporterDescriptions(ctx context.Context, arg ClearReporterDescriptionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, clearReporterDescriptions, arg.Now, arg.ReporterBuyerID)
 	if err != nil {
 		return 0, err
 	}
@@ -271,11 +302,18 @@ func (q *Queries) ClearReporterDescriptions(ctx context.Context, reporterBuyerID
 }
 
 const clearStoreReporterDescriptions = `-- name: ClearStoreReporterDescriptions :execrows
-UPDATE moderation.reports SET description = NULL WHERE reporter_store_id = $1 AND description IS NOT NULL
+UPDATE moderation.report_submissions s SET description = NULL, order_no = NULL, cleared_at = $1::timestamptz
+FROM moderation.reports r
+WHERE r.id = s.report_id AND r.reporter_store_id = $2 AND s.cleared_at IS NULL AND (s.description IS NOT NULL OR s.order_no IS NOT NULL)
 `
 
-func (q *Queries) ClearStoreReporterDescriptions(ctx context.Context, reporterStoreID *int64) (int64, error) {
-	result, err := q.db.Exec(ctx, clearStoreReporterDescriptions, reporterStoreID)
+type ClearStoreReporterDescriptionsParams struct {
+	Now             time.Time
+	ReporterStoreID *int64
+}
+
+func (q *Queries) ClearStoreReporterDescriptions(ctx context.Context, arg ClearStoreReporterDescriptionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, clearStoreReporterDescriptions, arg.Now, arg.ReporterStoreID)
 	if err != nil {
 		return 0, err
 	}
@@ -385,10 +423,10 @@ func (q *Queries) DeleteStoreReporterRequests(ctx context.Context, reporterStore
 }
 
 const existingOpenReport = `-- name: ExistingOpenReport :one
-SELECT r.id, r.case_id, r.reporter_buyer_id, r.reporter_store_id, r.category, r.description, r.evidence_owner_kind, r.evidence_snapshot_id, r.created_at FROM moderation.reports r
+SELECT r.id, r.case_id, r.reporter_buyer_id, r.reporter_store_id, r.created_at FROM moderation.reports r
 JOIN moderation.cases c ON c.id = r.case_id
 WHERE c.target_kind = $1 AND c.closed_at IS NULL
-  AND (c.content_id = $2 OR c.buyer_id = $3)
+  AND (c.content_id = $2 OR (c.target_kind = 'BUYER' AND c.subject_buyer_id = $3))
   AND (r.reporter_buyer_id = $4 OR r.reporter_store_id = $5)
 `
 
@@ -414,17 +452,13 @@ func (q *Queries) ExistingOpenReport(ctx context.Context, arg ExistingOpenReport
 		&i.CaseID,
 		&i.ReporterBuyerID,
 		&i.ReporterStoreID,
-		&i.Category,
-		&i.Description,
-		&i.EvidenceOwnerKind,
-		&i.EvidenceSnapshotID,
 		&i.CreatedAt,
 	)
 	return i, err
 }
 
 const getCase = `-- name: GetCase :one
-SELECT id, target_kind, content_id, buyer_id, version, opened_at, decision, decision_note, decided_by_admin_id, closed_at FROM moderation.cases WHERE id = $1
+SELECT id, target_kind, content_id, subject_buyer_id, subject_store_id, severity, severity_set_at, due_at, paused_at, version, opened_at, decision, decision_note, decided_by_admin_id, closed_at FROM moderation.cases WHERE id = $1
 `
 
 func (q *Queries) GetCase(ctx context.Context, id uuid.UUID) (ModerationCase, error) {
@@ -434,7 +468,12 @@ func (q *Queries) GetCase(ctx context.Context, id uuid.UUID) (ModerationCase, er
 		&i.ID,
 		&i.TargetKind,
 		&i.ContentID,
-		&i.BuyerID,
+		&i.SubjectBuyerID,
+		&i.SubjectStoreID,
+		&i.Severity,
+		&i.SeveritySetAt,
+		&i.DueAt,
+		&i.PausedAt,
 		&i.Version,
 		&i.OpenedAt,
 		&i.Decision,
@@ -446,26 +485,39 @@ func (q *Queries) GetCase(ctx context.Context, id uuid.UUID) (ModerationCase, er
 }
 
 const insertBuyerCase = `-- name: InsertBuyerCase :one
-INSERT INTO moderation.cases (id, target_kind, buyer_id, opened_at)
-VALUES ($1, 'BUYER', $2, $3)
-ON CONFLICT (buyer_id) WHERE closed_at IS NULL AND buyer_id IS NOT NULL DO NOTHING
-RETURNING id, target_kind, content_id, buyer_id, version, opened_at, decision, decision_note, decided_by_admin_id, closed_at
+INSERT INTO moderation.cases (id, target_kind, subject_buyer_id, severity, due_at, opened_at)
+VALUES ($1, 'BUYER', $2, $3, $4, $5)
+ON CONFLICT (subject_buyer_id) WHERE closed_at IS NULL AND target_kind = 'BUYER' DO NOTHING
+RETURNING id, target_kind, content_id, subject_buyer_id, subject_store_id, severity, severity_set_at, due_at, paused_at, version, opened_at, decision, decision_note, decided_by_admin_id, closed_at
 `
 
 type InsertBuyerCaseParams struct {
 	ID       uuid.UUID
 	BuyerID  *int64
+	Severity string
+	DueAt    time.Time
 	OpenedAt time.Time
 }
 
 func (q *Queries) InsertBuyerCase(ctx context.Context, arg InsertBuyerCaseParams) (ModerationCase, error) {
-	row := q.db.QueryRow(ctx, insertBuyerCase, arg.ID, arg.BuyerID, arg.OpenedAt)
+	row := q.db.QueryRow(ctx, insertBuyerCase,
+		arg.ID,
+		arg.BuyerID,
+		arg.Severity,
+		arg.DueAt,
+		arg.OpenedAt,
+	)
 	var i ModerationCase
 	err := row.Scan(
 		&i.ID,
 		&i.TargetKind,
 		&i.ContentID,
-		&i.BuyerID,
+		&i.SubjectBuyerID,
+		&i.SubjectStoreID,
+		&i.Severity,
+		&i.SeveritySetAt,
+		&i.DueAt,
+		&i.PausedAt,
 		&i.Version,
 		&i.OpenedAt,
 		&i.Decision,
@@ -502,17 +554,21 @@ func (q *Queries) InsertCaseMeasure(ctx context.Context, arg InsertCaseMeasurePa
 }
 
 const insertContentCase = `-- name: InsertContentCase :one
-INSERT INTO moderation.cases (id, target_kind, content_id, opened_at)
-VALUES ($1, $2, $3, $4)
+INSERT INTO moderation.cases (id, target_kind, content_id, subject_buyer_id, subject_store_id, severity, due_at, opened_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 ON CONFLICT (target_kind, content_id) WHERE closed_at IS NULL AND content_id IS NOT NULL DO NOTHING
-RETURNING id, target_kind, content_id, buyer_id, version, opened_at, decision, decision_note, decided_by_admin_id, closed_at
+RETURNING id, target_kind, content_id, subject_buyer_id, subject_store_id, severity, severity_set_at, due_at, paused_at, version, opened_at, decision, decision_note, decided_by_admin_id, closed_at
 `
 
 type InsertContentCaseParams struct {
-	ID         uuid.UUID
-	TargetKind string
-	ContentID  *uuid.UUID
-	OpenedAt   time.Time
+	ID             uuid.UUID
+	TargetKind     string
+	ContentID      *uuid.UUID
+	SubjectBuyerID *int64
+	SubjectStoreID *int64
+	Severity       string
+	DueAt          time.Time
+	OpenedAt       time.Time
 }
 
 func (q *Queries) InsertContentCase(ctx context.Context, arg InsertContentCaseParams) (ModerationCase, error) {
@@ -520,6 +576,10 @@ func (q *Queries) InsertContentCase(ctx context.Context, arg InsertContentCasePa
 		arg.ID,
 		arg.TargetKind,
 		arg.ContentID,
+		arg.SubjectBuyerID,
+		arg.SubjectStoreID,
+		arg.Severity,
+		arg.DueAt,
 		arg.OpenedAt,
 	)
 	var i ModerationCase
@@ -527,7 +587,12 @@ func (q *Queries) InsertContentCase(ctx context.Context, arg InsertContentCasePa
 		&i.ID,
 		&i.TargetKind,
 		&i.ContentID,
-		&i.BuyerID,
+		&i.SubjectBuyerID,
+		&i.SubjectStoreID,
+		&i.Severity,
+		&i.SeveritySetAt,
+		&i.DueAt,
+		&i.PausedAt,
 		&i.Version,
 		&i.OpenedAt,
 		&i.Decision,
@@ -539,22 +604,18 @@ func (q *Queries) InsertContentCase(ctx context.Context, arg InsertContentCasePa
 }
 
 const insertReport = `-- name: InsertReport :one
-INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, reporter_store_id, category, description, evidence_owner_kind, evidence_snapshot_id, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, reporter_store_id, created_at)
+VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT DO NOTHING
-RETURNING id, case_id, reporter_buyer_id, reporter_store_id, category, description, evidence_owner_kind, evidence_snapshot_id, created_at
+RETURNING id, case_id, reporter_buyer_id, reporter_store_id, created_at
 `
 
 type InsertReportParams struct {
-	ID                 uuid.UUID
-	CaseID             uuid.UUID
-	ReporterBuyerID    *int64
-	ReporterStoreID    *int64
-	Category           string
-	Description        *string
-	EvidenceOwnerKind  string
-	EvidenceSnapshotID uuid.UUID
-	CreatedAt          time.Time
+	ID              uuid.UUID
+	CaseID          uuid.UUID
+	ReporterBuyerID *int64
+	ReporterStoreID *int64
+	CreatedAt       time.Time
 }
 
 func (q *Queries) InsertReport(ctx context.Context, arg InsertReportParams) (ModerationReport, error) {
@@ -563,10 +624,6 @@ func (q *Queries) InsertReport(ctx context.Context, arg InsertReportParams) (Mod
 		arg.CaseID,
 		arg.ReporterBuyerID,
 		arg.ReporterStoreID,
-		arg.Category,
-		arg.Description,
-		arg.EvidenceOwnerKind,
-		arg.EvidenceSnapshotID,
 		arg.CreatedAt,
 	)
 	var i ModerationReport
@@ -575,18 +632,14 @@ func (q *Queries) InsertReport(ctx context.Context, arg InsertReportParams) (Mod
 		&i.CaseID,
 		&i.ReporterBuyerID,
 		&i.ReporterStoreID,
-		&i.Category,
-		&i.Description,
-		&i.EvidenceOwnerKind,
-		&i.EvidenceSnapshotID,
 		&i.CreatedAt,
 	)
 	return i, err
 }
 
 const insertReportRequest = `-- name: InsertReportRequest :execrows
-INSERT INTO moderation.report_requests (reporter_buyer_id, reporter_store_id, request_id, report_id, request_hash)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO moderation.report_requests (reporter_buyer_id, reporter_store_id, request_id, report_id, submission_seq, request_hash)
+VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT DO NOTHING
 `
 
@@ -595,6 +648,7 @@ type InsertReportRequestParams struct {
 	ReporterStoreID *int64
 	RequestID       uuid.UUID
 	ReportID        uuid.UUID
+	SubmissionSeq   int16
 	RequestHash     []byte
 }
 
@@ -604,6 +658,7 @@ func (q *Queries) InsertReportRequest(ctx context.Context, arg InsertReportReque
 		arg.ReporterStoreID,
 		arg.RequestID,
 		arg.ReportID,
+		arg.SubmissionSeq,
 		arg.RequestHash,
 	)
 	if err != nil {
@@ -612,17 +667,70 @@ func (q *Queries) InsertReportRequest(ctx context.Context, arg InsertReportReque
 	return result.RowsAffected(), nil
 }
 
+const insertSubmission = `-- name: InsertSubmission :one
+INSERT INTO moderation.report_submissions (report_id, seq, category, description, evidence_owner_kind, evidence_snapshot_id, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING report_id, seq, category, description, order_no, evidence_owner_kind, evidence_snapshot_id, created_at, cleared_at
+`
+
+type InsertSubmissionParams struct {
+	ReportID           uuid.UUID
+	Seq                int16
+	Category           string
+	Description        *string
+	EvidenceOwnerKind  *string
+	EvidenceSnapshotID *uuid.UUID
+	CreatedAt          time.Time
+}
+
+func (q *Queries) InsertSubmission(ctx context.Context, arg InsertSubmissionParams) (ModerationReportSubmission, error) {
+	row := q.db.QueryRow(ctx, insertSubmission,
+		arg.ReportID,
+		arg.Seq,
+		arg.Category,
+		arg.Description,
+		arg.EvidenceOwnerKind,
+		arg.EvidenceSnapshotID,
+		arg.CreatedAt,
+	)
+	var i ModerationReportSubmission
+	err := row.Scan(
+		&i.ReportID,
+		&i.Seq,
+		&i.Category,
+		&i.Description,
+		&i.OrderNo,
+		&i.EvidenceOwnerKind,
+		&i.EvidenceSnapshotID,
+		&i.CreatedAt,
+		&i.ClearedAt,
+	)
+	return i, err
+}
+
+const lastSubmissionSeq = `-- name: LastSubmissionSeq :one
+SELECT max(seq)::smallint FROM moderation.report_submissions WHERE report_id = $1
+`
+
+func (q *Queries) LastSubmissionSeq(ctx context.Context, reportID uuid.UUID) (int16, error) {
+	row := q.db.QueryRow(ctx, lastSubmissionSeq, reportID)
+	var column_1 int16
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const latestEvidenceReportsOfCases = `-- name: LatestEvidenceReportsOfCases :many
-SELECT DISTINCT ON (case_id) case_id, evidence_owner_kind, evidence_snapshot_id
-FROM moderation.reports
-WHERE case_id = ANY($1::uuid[])
-ORDER BY case_id, created_at DESC, id DESC
+SELECT DISTINCT ON (r.case_id) r.case_id, s.evidence_owner_kind, s.evidence_snapshot_id
+FROM moderation.report_submissions s
+JOIN moderation.reports r ON r.id = s.report_id
+WHERE r.case_id = ANY($1::uuid[]) AND s.evidence_snapshot_id IS NOT NULL
+ORDER BY r.case_id, s.created_at DESC, s.report_id DESC, s.seq DESC
 `
 
 type LatestEvidenceReportsOfCasesRow struct {
 	CaseID             uuid.UUID
-	EvidenceOwnerKind  string
-	EvidenceSnapshotID uuid.UUID
+	EvidenceOwnerKind  *string
+	EvidenceSnapshotID *uuid.UUID
 }
 
 func (q *Queries) LatestEvidenceReportsOfCases(ctx context.Context, caseIds []uuid.UUID) ([]LatestEvidenceReportsOfCasesRow, error) {
@@ -646,7 +754,7 @@ func (q *Queries) LatestEvidenceReportsOfCases(ctx context.Context, caseIds []uu
 }
 
 const listAllCases = `-- name: ListAllCases :many
-SELECT id, target_kind, content_id, buyer_id, version, opened_at, decision, decision_note, decided_by_admin_id, closed_at
+SELECT id, target_kind, content_id, subject_buyer_id, subject_store_id, severity, severity_set_at, due_at, paused_at, version, opened_at, decision, decision_note, decided_by_admin_id, closed_at
 FROM moderation.cases
 WHERE ($1::text = '' OR target_kind = $1::text)
   AND (opened_at, id) < ($2::timestamptz, $3::uuid)
@@ -679,7 +787,12 @@ func (q *Queries) ListAllCases(ctx context.Context, arg ListAllCasesParams) ([]M
 			&i.ID,
 			&i.TargetKind,
 			&i.ContentID,
-			&i.BuyerID,
+			&i.SubjectBuyerID,
+			&i.SubjectStoreID,
+			&i.Severity,
+			&i.SeveritySetAt,
+			&i.DueAt,
+			&i.PausedAt,
 			&i.Version,
 			&i.OpenedAt,
 			&i.Decision,
@@ -698,7 +811,7 @@ func (q *Queries) ListAllCases(ctx context.Context, arg ListAllCasesParams) ([]M
 }
 
 const listClosedCases = `-- name: ListClosedCases :many
-SELECT id, target_kind, content_id, buyer_id, version, opened_at, decision, decision_note, decided_by_admin_id, closed_at
+SELECT id, target_kind, content_id, subject_buyer_id, subject_store_id, severity, severity_set_at, due_at, paused_at, version, opened_at, decision, decision_note, decided_by_admin_id, closed_at
 FROM moderation.cases
 WHERE closed_at IS NOT NULL
   AND ($1::text = '' OR target_kind = $1::text)
@@ -732,7 +845,12 @@ func (q *Queries) ListClosedCases(ctx context.Context, arg ListClosedCasesParams
 			&i.ID,
 			&i.TargetKind,
 			&i.ContentID,
-			&i.BuyerID,
+			&i.SubjectBuyerID,
+			&i.SubjectStoreID,
+			&i.Severity,
+			&i.SeveritySetAt,
+			&i.DueAt,
+			&i.PausedAt,
 			&i.Version,
 			&i.OpenedAt,
 			&i.Decision,
@@ -754,7 +872,8 @@ const listErasableBuyersWithReporterData = `-- name: ListErasableBuyersWithRepor
 SELECT eb.buyer_id FROM buyer.pub_erasable_buyers() AS eb
 WHERE eb.buyer_id > $1::bigint
   AND (
-    EXISTS (SELECT 1 FROM moderation.reports r WHERE r.reporter_buyer_id = eb.buyer_id AND r.description IS NOT NULL)
+    EXISTS (SELECT 1 FROM moderation.reports r JOIN moderation.report_submissions s ON s.report_id = r.id
+            WHERE r.reporter_buyer_id = eb.buyer_id AND s.cleared_at IS NULL AND (s.description IS NOT NULL OR s.order_no IS NOT NULL))
     OR EXISTS (SELECT 1 FROM moderation.report_requests q WHERE q.reporter_buyer_id = eb.buyer_id)
     OR EXISTS (SELECT 1 FROM moderation.reporter_daily_counts c WHERE c.reporter_buyer_id = eb.buyer_id)
   )
@@ -790,7 +909,9 @@ func (q *Queries) ListErasableBuyersWithReporterData(ctx context.Context, arg Li
 const listExpiredDescriptions = `-- name: ListExpiredDescriptions :many
 SELECT r.id, r.reporter_buyer_id, r.reporter_store_id FROM moderation.reports r
 JOIN moderation.cases c ON c.id = r.case_id
-WHERE r.description IS NOT NULL AND c.closed_at IS NOT NULL AND c.closed_at < $1
+WHERE c.closed_at IS NOT NULL AND c.closed_at < $1
+  AND EXISTS (SELECT 1 FROM moderation.report_submissions s
+              WHERE s.report_id = r.id AND s.cleared_at IS NULL AND (s.description IS NOT NULL OR s.order_no IS NOT NULL))
   AND r.id > $2::uuid
 ORDER BY r.id
 LIMIT $3::int
@@ -872,7 +993,7 @@ func (q *Queries) ListExpiredReportRequests(ctx context.Context, arg ListExpired
 }
 
 const listOpenCases = `-- name: ListOpenCases :many
-SELECT id, target_kind, content_id, buyer_id, version, opened_at, decision, decision_note, decided_by_admin_id, closed_at
+SELECT id, target_kind, content_id, subject_buyer_id, subject_store_id, severity, severity_set_at, due_at, paused_at, version, opened_at, decision, decision_note, decided_by_admin_id, closed_at
 FROM moderation.cases
 WHERE closed_at IS NULL
   AND ($1::text = '' OR target_kind = $1::text)
@@ -906,7 +1027,12 @@ func (q *Queries) ListOpenCases(ctx context.Context, arg ListOpenCasesParams) ([
 			&i.ID,
 			&i.TargetKind,
 			&i.ContentID,
-			&i.BuyerID,
+			&i.SubjectBuyerID,
+			&i.SubjectStoreID,
+			&i.Severity,
+			&i.SeveritySetAt,
+			&i.DueAt,
+			&i.PausedAt,
 			&i.Version,
 			&i.OpenedAt,
 			&i.Decision,
@@ -925,9 +1051,10 @@ func (q *Queries) ListOpenCases(ctx context.Context, arg ListOpenCasesParams) ([
 }
 
 const listReportsOfReporter = `-- name: ListReportsOfReporter :many
-SELECT r.id, r.case_id, r.reporter_buyer_id, r.reporter_store_id, r.category, r.description, r.evidence_owner_kind, r.evidence_snapshot_id, r.created_at, c.target_kind, c.content_id, c.buyer_id, c.decision, c.closed_at
+SELECT r.id, r.case_id, r.reporter_buyer_id, r.reporter_store_id, r.created_at, s.report_id, s.seq, s.category, s.description, s.order_no, s.evidence_owner_kind, s.evidence_snapshot_id, s.created_at, s.cleared_at, c.target_kind, c.content_id, c.subject_buyer_id, c.decision, c.closed_at
 FROM moderation.reports r
 JOIN moderation.cases c ON c.id = r.case_id
+JOIN moderation.report_submissions s ON s.report_id = r.id AND s.seq = 0
 WHERE r.reporter_buyer_id = $1
   AND (r.created_at, r.id) < ($2::timestamptz, $3::uuid)
 ORDER BY r.created_at DESC, r.id DESC
@@ -942,12 +1069,13 @@ type ListReportsOfReporterParams struct {
 }
 
 type ListReportsOfReporterRow struct {
-	ModerationReport ModerationReport
-	TargetKind       string
-	ContentID        *uuid.UUID
-	BuyerID          *int64
-	Decision         *string
-	ClosedAt         *time.Time
+	ModerationReport           ModerationReport
+	ModerationReportSubmission ModerationReportSubmission
+	TargetKind                 string
+	ContentID                  *uuid.UUID
+	SubjectBuyerID             *int64
+	Decision                   *string
+	ClosedAt                   *time.Time
 }
 
 func (q *Queries) ListReportsOfReporter(ctx context.Context, arg ListReportsOfReporterParams) ([]ListReportsOfReporterRow, error) {
@@ -969,14 +1097,19 @@ func (q *Queries) ListReportsOfReporter(ctx context.Context, arg ListReportsOfRe
 			&i.ModerationReport.CaseID,
 			&i.ModerationReport.ReporterBuyerID,
 			&i.ModerationReport.ReporterStoreID,
-			&i.ModerationReport.Category,
-			&i.ModerationReport.Description,
-			&i.ModerationReport.EvidenceOwnerKind,
-			&i.ModerationReport.EvidenceSnapshotID,
 			&i.ModerationReport.CreatedAt,
+			&i.ModerationReportSubmission.ReportID,
+			&i.ModerationReportSubmission.Seq,
+			&i.ModerationReportSubmission.Category,
+			&i.ModerationReportSubmission.Description,
+			&i.ModerationReportSubmission.OrderNo,
+			&i.ModerationReportSubmission.EvidenceOwnerKind,
+			&i.ModerationReportSubmission.EvidenceSnapshotID,
+			&i.ModerationReportSubmission.CreatedAt,
+			&i.ModerationReportSubmission.ClearedAt,
 			&i.TargetKind,
 			&i.ContentID,
-			&i.BuyerID,
+			&i.SubjectBuyerID,
 			&i.Decision,
 			&i.ClosedAt,
 		); err != nil {
@@ -991,9 +1124,10 @@ func (q *Queries) ListReportsOfReporter(ctx context.Context, arg ListReportsOfRe
 }
 
 const listReportsOfStoreReporter = `-- name: ListReportsOfStoreReporter :many
-SELECT r.id, r.case_id, r.reporter_buyer_id, r.reporter_store_id, r.category, r.description, r.evidence_owner_kind, r.evidence_snapshot_id, r.created_at, c.target_kind, c.content_id, c.buyer_id, c.decision, c.closed_at
+SELECT r.id, r.case_id, r.reporter_buyer_id, r.reporter_store_id, r.created_at, s.report_id, s.seq, s.category, s.description, s.order_no, s.evidence_owner_kind, s.evidence_snapshot_id, s.created_at, s.cleared_at, c.target_kind, c.content_id, c.subject_buyer_id, c.decision, c.closed_at
 FROM moderation.reports r
 JOIN moderation.cases c ON c.id = r.case_id
+JOIN moderation.report_submissions s ON s.report_id = r.id AND s.seq = 0
 WHERE r.reporter_store_id = $1
   AND (r.created_at, r.id) < ($2::timestamptz, $3::uuid)
 ORDER BY r.created_at DESC, r.id DESC
@@ -1008,12 +1142,13 @@ type ListReportsOfStoreReporterParams struct {
 }
 
 type ListReportsOfStoreReporterRow struct {
-	ModerationReport ModerationReport
-	TargetKind       string
-	ContentID        *uuid.UUID
-	BuyerID          *int64
-	Decision         *string
-	ClosedAt         *time.Time
+	ModerationReport           ModerationReport
+	ModerationReportSubmission ModerationReportSubmission
+	TargetKind                 string
+	ContentID                  *uuid.UUID
+	SubjectBuyerID             *int64
+	Decision                   *string
+	ClosedAt                   *time.Time
 }
 
 func (q *Queries) ListReportsOfStoreReporter(ctx context.Context, arg ListReportsOfStoreReporterParams) ([]ListReportsOfStoreReporterRow, error) {
@@ -1035,14 +1170,19 @@ func (q *Queries) ListReportsOfStoreReporter(ctx context.Context, arg ListReport
 			&i.ModerationReport.CaseID,
 			&i.ModerationReport.ReporterBuyerID,
 			&i.ModerationReport.ReporterStoreID,
-			&i.ModerationReport.Category,
-			&i.ModerationReport.Description,
-			&i.ModerationReport.EvidenceOwnerKind,
-			&i.ModerationReport.EvidenceSnapshotID,
 			&i.ModerationReport.CreatedAt,
+			&i.ModerationReportSubmission.ReportID,
+			&i.ModerationReportSubmission.Seq,
+			&i.ModerationReportSubmission.Category,
+			&i.ModerationReportSubmission.Description,
+			&i.ModerationReportSubmission.OrderNo,
+			&i.ModerationReportSubmission.EvidenceOwnerKind,
+			&i.ModerationReportSubmission.EvidenceSnapshotID,
+			&i.ModerationReportSubmission.CreatedAt,
+			&i.ModerationReportSubmission.ClearedAt,
 			&i.TargetKind,
 			&i.ContentID,
-			&i.BuyerID,
+			&i.SubjectBuyerID,
 			&i.Decision,
 			&i.ClosedAt,
 		); err != nil {
@@ -1092,7 +1232,7 @@ func (q *Queries) LockContentCase(ctx context.Context, id uuid.UUID) (LockConten
 const lockOpenBuyerCase = `-- name: LockOpenBuyerCase :one
 SELECT id
 FROM moderation.cases
-WHERE buyer_id = $1 AND closed_at IS NULL
+WHERE target_kind = 'BUYER' AND subject_buyer_id = $1 AND closed_at IS NULL
 FOR UPDATE
 `
 
@@ -1104,9 +1244,9 @@ func (q *Queries) LockOpenBuyerCase(ctx context.Context, buyerID *int64) (uuid.U
 }
 
 const openCaseByTarget = `-- name: OpenCaseByTarget :one
-SELECT id, target_kind, content_id, buyer_id, version, opened_at, decision, decision_note, decided_by_admin_id, closed_at FROM moderation.cases
+SELECT id, target_kind, content_id, subject_buyer_id, subject_store_id, severity, severity_set_at, due_at, paused_at, version, opened_at, decision, decision_note, decided_by_admin_id, closed_at FROM moderation.cases
 WHERE target_kind = $1 AND closed_at IS NULL
-  AND (content_id = $2 OR buyer_id = $3)
+  AND (content_id = $2 OR (target_kind = 'BUYER' AND subject_buyer_id = $3))
 FOR UPDATE
 `
 
@@ -1123,7 +1263,12 @@ func (q *Queries) OpenCaseByTarget(ctx context.Context, arg OpenCaseByTargetPara
 		&i.ID,
 		&i.TargetKind,
 		&i.ContentID,
-		&i.BuyerID,
+		&i.SubjectBuyerID,
+		&i.SubjectStoreID,
+		&i.Severity,
+		&i.SeveritySetAt,
+		&i.DueAt,
+		&i.PausedAt,
 		&i.Version,
 		&i.OpenedAt,
 		&i.Decision,
@@ -1168,9 +1313,10 @@ func (q *Queries) OpenReportCountsOfPosts(ctx context.Context, postIds []uuid.UU
 }
 
 const reportByRequest = `-- name: ReportByRequest :one
-SELECT r.id, r.case_id, r.reporter_buyer_id, r.reporter_store_id, r.category, r.description, r.evidence_owner_kind, r.evidence_snapshot_id, r.created_at, q.request_hash
+SELECT r.id, r.case_id, r.reporter_buyer_id, r.reporter_store_id, r.created_at, s.report_id, s.seq, s.category, s.description, s.order_no, s.evidence_owner_kind, s.evidence_snapshot_id, s.created_at, s.cleared_at, q.request_hash
 FROM moderation.report_requests q
 JOIN moderation.reports r ON r.id = q.report_id
+JOIN moderation.report_submissions s ON s.report_id = q.report_id AND s.seq = q.submission_seq
 WHERE (q.reporter_buyer_id = $1 OR q.reporter_store_id = $2) AND q.request_id = $3
 `
 
@@ -1181,8 +1327,9 @@ type ReportByRequestParams struct {
 }
 
 type ReportByRequestRow struct {
-	ModerationReport ModerationReport
-	RequestHash      []byte
+	ModerationReport           ModerationReport
+	ModerationReportSubmission ModerationReportSubmission
+	RequestHash                []byte
 }
 
 func (q *Queries) ReportByRequest(ctx context.Context, arg ReportByRequestParams) (ReportByRequestRow, error) {
@@ -1193,11 +1340,16 @@ func (q *Queries) ReportByRequest(ctx context.Context, arg ReportByRequestParams
 		&i.ModerationReport.CaseID,
 		&i.ModerationReport.ReporterBuyerID,
 		&i.ModerationReport.ReporterStoreID,
-		&i.ModerationReport.Category,
-		&i.ModerationReport.Description,
-		&i.ModerationReport.EvidenceOwnerKind,
-		&i.ModerationReport.EvidenceSnapshotID,
 		&i.ModerationReport.CreatedAt,
+		&i.ModerationReportSubmission.ReportID,
+		&i.ModerationReportSubmission.Seq,
+		&i.ModerationReportSubmission.Category,
+		&i.ModerationReportSubmission.Description,
+		&i.ModerationReportSubmission.OrderNo,
+		&i.ModerationReportSubmission.EvidenceOwnerKind,
+		&i.ModerationReportSubmission.EvidenceSnapshotID,
+		&i.ModerationReportSubmission.CreatedAt,
+		&i.ModerationReportSubmission.ClearedAt,
 		&i.RequestHash,
 	)
 	return i, err
@@ -1264,40 +1416,8 @@ func (q *Queries) ReportIDsOfCase(ctx context.Context, arg ReportIDsOfCaseParams
 	return items, nil
 }
 
-const reportWithOutcome = `-- name: ReportWithOutcome :one
-SELECT r.id, r.case_id, r.reporter_buyer_id, r.reporter_store_id, r.category, r.description, r.evidence_owner_kind, r.evidence_snapshot_id, r.created_at, c.decision, c.closed_at
-FROM moderation.reports r
-JOIN moderation.cases c ON c.id = r.case_id
-WHERE r.id = $1
-`
-
-type ReportWithOutcomeRow struct {
-	ModerationReport ModerationReport
-	Decision         *string
-	ClosedAt         *time.Time
-}
-
-func (q *Queries) ReportWithOutcome(ctx context.Context, id uuid.UUID) (ReportWithOutcomeRow, error) {
-	row := q.db.QueryRow(ctx, reportWithOutcome, id)
-	var i ReportWithOutcomeRow
-	err := row.Scan(
-		&i.ModerationReport.ID,
-		&i.ModerationReport.CaseID,
-		&i.ModerationReport.ReporterBuyerID,
-		&i.ModerationReport.ReporterStoreID,
-		&i.ModerationReport.Category,
-		&i.ModerationReport.Description,
-		&i.ModerationReport.EvidenceOwnerKind,
-		&i.ModerationReport.EvidenceSnapshotID,
-		&i.ModerationReport.CreatedAt,
-		&i.Decision,
-		&i.ClosedAt,
-	)
-	return i, err
-}
-
 const reportsOfCase = `-- name: ReportsOfCase :many
-SELECT id, case_id, reporter_buyer_id, reporter_store_id, category, description, evidence_owner_kind, evidence_snapshot_id, created_at FROM moderation.reports WHERE case_id = $1 ORDER BY created_at, id
+SELECT id, case_id, reporter_buyer_id, reporter_store_id, created_at FROM moderation.reports WHERE case_id = $1 ORDER BY created_at, id
 `
 
 func (q *Queries) ReportsOfCase(ctx context.Context, caseID uuid.UUID) ([]ModerationReport, error) {
@@ -1314,10 +1434,6 @@ func (q *Queries) ReportsOfCase(ctx context.Context, caseID uuid.UUID) ([]Modera
 			&i.CaseID,
 			&i.ReporterBuyerID,
 			&i.ReporterStoreID,
-			&i.Category,
-			&i.Description,
-			&i.EvidenceOwnerKind,
-			&i.EvidenceSnapshotID,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -1374,6 +1490,40 @@ func (q *Queries) StoreReportersOfCase(ctx context.Context, arg StoreReportersOf
 	for rows.Next() {
 		var i StoreReportersOfCaseRow
 		if err := rows.Scan(&i.ID, &i.ReporterID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const submissionsOfReports = `-- name: SubmissionsOfReports :many
+SELECT report_id, seq, category, description, order_no, evidence_owner_kind, evidence_snapshot_id, created_at, cleared_at FROM moderation.report_submissions WHERE report_id = ANY($1::uuid[]) ORDER BY report_id, seq
+`
+
+func (q *Queries) SubmissionsOfReports(ctx context.Context, reportIds []uuid.UUID) ([]ModerationReportSubmission, error) {
+	rows, err := q.db.Query(ctx, submissionsOfReports, reportIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ModerationReportSubmission{}
+	for rows.Next() {
+		var i ModerationReportSubmission
+		if err := rows.Scan(
+			&i.ReportID,
+			&i.Seq,
+			&i.Category,
+			&i.Description,
+			&i.OrderNo,
+			&i.EvidenceOwnerKind,
+			&i.EvidenceSnapshotID,
+			&i.CreatedAt,
+			&i.ClearedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

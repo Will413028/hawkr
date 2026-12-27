@@ -181,6 +181,10 @@
       "message": "需要買家身分",
       "description": "檢舉人沒有買家身分（沒有買家 ID）。"
     },
+    "report.request_id_required": {
+      "message": "缺少請求編號，請重新整理頁面後再試。",
+      "description": "送出檢舉沒有帶 request_id（重送會變成多一則補充，所以必填）。"
+    },
     "report.request_id_reused": {
       "message": "這次送出的內容和同一個請求先前送出的不同，請重新整理頁面後再試。",
       "description": "送出檢舉：同一位檢舉人的 request_id 已經用在內容不同的請求（AIP-155）。"

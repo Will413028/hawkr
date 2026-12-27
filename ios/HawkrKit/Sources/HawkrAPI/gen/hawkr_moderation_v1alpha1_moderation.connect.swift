@@ -13,10 +13,6 @@ import SwiftProtobuf
 /// 管理員等非顧客帳號的身分不能呼叫（permission_denied）。
 public protocol Hawkr_Moderation_V1alpha1_ModerationAppServiceClientInterface: Sendable {
 
-    /// SubmitReport 送出一筆檢舉。檢舉人是買家；對象是聊天訊息時，呼叫者是該訊息所屬對話的任一方（買家，或呼叫者此刻的店）都可以送，不是對話的一方回 not_found，與訊息不存在相同。
-    /// 對象不存在、已刪除或不是公開可讀回 not_found；檢舉自己的內容或自己回 invalid_argument；每位檢舉人每個台北日最多新增 20 筆，
-    /// 超過回 resource_exhausted。同一位檢舉人對同一個對象在案件進行中時再送，回原本那一筆（不吃額度）；案件結案後再送是新的檢舉。
-    /// 帶 request_id 時，同一個 request_id 重送一律回第一次的結果，不看案件現在的狀態；內容不同回 invalid_argument。
     @available(iOS 13, *)
     func `submitReport`(request: Hawkr_Moderation_V1alpha1_SubmitReportRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Moderation_V1alpha1_SubmitReportResponse>
 

@@ -38,7 +38,7 @@ func (r *recorded[E]) all() []E {
 	return append([]E(nil), r.got...)
 }
 
-func TestSubmitPublishesReportReceivedOnlyForANewReport(t *testing.T) {
+func TestSubmitPublishesReportReceivedForEachSubmissionButNotForResends(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	w := f.world(t)
@@ -58,12 +58,13 @@ func TestSubmitPublishesReportReceivedOnlyForANewReport(t *testing.T) {
 	if replay := f.submitWith(t, reporter, commentTarget(w.comment), policy.Harassment, &rid); replay.Created || len(received.all()) != 1 {
 		t.Fatalf("同一個 request_id 重送不得再發事件：%+v events=%d", replay, len(received.all()))
 	}
-	if merged := f.submit(t, reporter, commentTarget(w.comment), policy.Harassment); merged.Created || len(received.all()) != 1 {
-		t.Fatalf("併入自己既有的檢舉不得再發事件：%+v events=%d", merged, len(received.all()))
+	merged := f.submit(t, reporter, commentTarget(w.comment), policy.Harassment)
+	if all := received.all(); merged.Created || len(all) != 2 || all[1].ReportID != first.Report.ID || all[1].SubmissionSeq != 1 {
+		t.Fatalf("補充要發帶序號的事件：%+v events=%+v", merged, all)
 	}
 	other, _ := f.newBuyer(t)
 	second := f.submit(t, other, commentTarget(w.comment), policy.Spam)
-	if all := received.all(); len(all) != 2 || all[1].ReportID != second.Report.ID || all[1].CaseID != first.Case.ID || all[1].ReporterBuyerID != other || all[1].Category != policy.Spam {
+	if all := received.all(); len(all) != 3 || all[2].ReportID != second.Report.ID || all[2].CaseID != first.Case.ID || all[2].ReporterBuyerID != other || all[2].Category != policy.Spam || all[2].SubmissionSeq != 0 {
 		t.Fatalf("別的檢舉人掛進同一案是新的檢舉：%+v", all)
 	}
 }
@@ -74,7 +75,7 @@ func TestSubmitEventFailureRollsBackTheReport(t *testing.T) {
 	w := f.world(t)
 	events.Subscribe(f.bus, func(context.Context, ReportReceived) error { return errors.New("reject") })
 	reporter, _ := f.newBuyer(t)
-	if _, err := f.module.SubmitReport(context.Background(), SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam}); err == nil {
+	if _, err := f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam}); err == nil {
 		t.Fatal("event failure lost")
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.reports"); n != 0 {

@@ -14,7 +14,9 @@ import (
 const (
 	DailyReportLimit = 20
 
-	MaxDescriptionRunes = 500
+	MaxDescriptionRunes = 2000
+
+	MaxSupplements = 10
 
 	MaxSourceReports = 20
 
@@ -196,6 +198,15 @@ type CaseMeasure struct {
 	Category  policy.Category
 }
 
+type Submission struct {
+	Seq                int32
+	Category           policy.Category
+	Description        string
+	EvidenceOwnerKind  string
+	EvidenceSnapshotID uuid.UUID
+	CreatedAt          time.Time
+}
+
 type Report struct {
 	ID     uuid.UUID
 	CaseID uuid.UUID
@@ -208,6 +219,7 @@ type Report struct {
 	EvidenceSnapshotID uuid.UUID
 	CreatedAt          time.Time
 	Outcome            Outcome
+	Submissions        []Submission
 }
 
 type SubmitInput struct {
@@ -221,9 +233,10 @@ type SubmitInput struct {
 }
 
 type SubmitResult struct {
-	Report  Report
-	Case    Case
-	Created bool
+	Report       Report
+	Case         Case
+	Created      bool
+	Supplemented bool
 }
 
 type DecideInput struct {
@@ -335,6 +348,7 @@ type ReportReceived struct {
 	EventID         uuid.UUID
 	OccurredAt      time.Time
 	ReportID        uuid.UUID
+	SubmissionSeq   int32
 	CaseID          uuid.UUID
 	Target          Target
 	ReporterBuyerID int64

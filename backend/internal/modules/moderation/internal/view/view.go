@@ -26,8 +26,8 @@ func Case(r store.ModerationCase) model.Case {
 	if r.ContentID != nil {
 		t.ContentID = *r.ContentID
 	}
-	if r.BuyerID != nil {
-		t.BuyerID = *r.BuyerID
+	if t.Kind == model.TargetBuyer && r.SubjectBuyerID != nil {
+		t.BuyerID = *r.SubjectBuyerID
 	}
 	c := model.Case{ID: r.ID, Target: t, Version: r.Version, OpenedAt: r.OpenedAt, DecidedByAdmin: r.DecidedByAdminID, ClosedAt: r.ClosedAt}
 	if r.Decision != nil {
@@ -40,13 +40,29 @@ func Case(r store.ModerationCase) model.Case {
 	return c
 }
 
-func Report(r store.ModerationReport, decision *string) model.Report {
+func Report(r store.ModerationReport, submissions []store.ModerationReportSubmission, decision *string) model.Report {
 	out := model.Report{
-		ID: r.ID, CaseID: r.CaseID, ReporterBuyerID: deref(r.ReporterBuyerID), ReporterStoreID: deref(r.ReporterStoreID), Category: policy.Category(r.Category),
-		EvidenceOwnerKind: r.EvidenceOwnerKind, EvidenceSnapshotID: r.EvidenceSnapshotID, CreatedAt: r.CreatedAt, Outcome: model.OutcomeOf(decision),
+		ID: r.ID, CaseID: r.CaseID, ReporterBuyerID: deref(r.ReporterBuyerID), ReporterStoreID: deref(r.ReporterStoreID),
+		CreatedAt: r.CreatedAt, Outcome: model.OutcomeOf(decision), Submissions: make([]model.Submission, len(submissions)),
 	}
+	for i, sub := range submissions {
+		out.Submissions[i] = Submission(sub)
+	}
+	if len(out.Submissions) > 0 {
+		first := out.Submissions[0]
+		out.Category, out.Description = first.Category, first.Description
+		out.EvidenceOwnerKind, out.EvidenceSnapshotID = first.EvidenceOwnerKind, first.EvidenceSnapshotID
+	}
+	return out
+}
+
+func Submission(r store.ModerationReportSubmission) model.Submission {
+	out := model.Submission{Seq: int32(r.Seq), Category: policy.Category(r.Category), CreatedAt: r.CreatedAt}
 	if r.Description != nil {
 		out.Description = *r.Description
+	}
+	if r.EvidenceOwnerKind != nil && r.EvidenceSnapshotID != nil {
+		out.EvidenceOwnerKind, out.EvidenceSnapshotID = *r.EvidenceOwnerKind, *r.EvidenceSnapshotID
 	}
 	return out
 }
@@ -60,16 +76,38 @@ func Detail(ctx context.Context, q *store.Queries, id uuid.UUID) (model.CaseDeta
 	if err != nil {
 		return model.CaseDetail{}, err
 	}
+	ids := make([]uuid.UUID, len(reports))
+	for i, r := range reports {
+		ids[i] = r.ID
+	}
+	submissions, err := q.SubmissionsOfReports(ctx, ids)
+	if err != nil {
+		return model.CaseDetail{}, err
+	}
+	byReport := make(map[uuid.UUID][]store.ModerationReportSubmission, len(reports))
+	for _, sub := range submissions {
+		byReport[sub.ReportID] = append(byReport[sub.ReportID], sub)
+	}
 	out := model.CaseDetail{Case: Case(row), Reports: make([]model.Report, 0, len(reports))}
 	out.Case.ReportCount = int64(len(reports))
 	for _, r := range reports {
-		out.Reports = append(out.Reports, Report(r, row.Decision))
+		out.Reports = append(out.Reports, Report(r, byReport[r.ID], row.Decision))
 	}
-	if len(reports) > 0 {
-		out.Case.EvidenceOwnerKind = reports[len(reports)-1].EvidenceOwnerKind
-		out.Case.EvidenceSnapshotID = reports[len(reports)-1].EvidenceSnapshotID
+	latest, err := q.LatestEvidenceReportsOfCases(ctx, []uuid.UUID{id})
+	if err != nil {
+		return model.CaseDetail{}, err
+	}
+	if len(latest) > 0 {
+		out.Case.EvidenceOwnerKind, out.Case.EvidenceSnapshotID = Evidence(latest[0])
 	}
 	return out, nil
+}
+
+func Evidence(r store.LatestEvidenceReportsOfCasesRow) (string, uuid.UUID) {
+	if r.EvidenceOwnerKind == nil || r.EvidenceSnapshotID == nil {
+		return "", uuid.Nil()
+	}
+	return *r.EvidenceOwnerKind, *r.EvidenceSnapshotID
 }
 
 func Records(ctx context.Context, q *store.Queries, caseID uuid.UUID, now time.Time) ([]model.CaseFinding, []model.CaseMeasure, error) {
@@ -210,8 +248,7 @@ func (r Reader) annotate(ctx context.Context, q *store.Queries, rows []store.Mod
 	}
 	for i := range cases {
 		if row, ok := byCase[cases[i].ID]; ok {
-			cases[i].EvidenceOwnerKind = row.EvidenceOwnerKind
-			cases[i].EvidenceSnapshotID = row.EvidenceSnapshotID
+			cases[i].EvidenceOwnerKind, cases[i].EvidenceSnapshotID = Evidence(row)
 		}
 	}
 	return nil

@@ -455,16 +455,16 @@ func (s *Service) caseEvidence(ctx context.Context, q *store.Queries, c model.Ca
 	if res.evidence != nil {
 		return res.evidence, nil
 	}
-	reports, err := q.ReportsOfCase(ctx, c.ID)
+	latest, err := q.LatestEvidenceReportsOfCases(ctx, []uuid.UUID{c.ID})
 	if err != nil {
 		return nil, err
 	}
-	if len(reports) == 0 {
+	if len(latest) == 0 {
 		return nil, apperr.ForUser(apperr.KindFailedPrecondition, missing)
 	}
-	report := reports[len(reports)-1]
-	e := &caseEvidence{ownerKind: report.EvidenceOwnerKind, snapshotID: report.EvidenceSnapshotID, kind: c.Target.Kind, contentID: c.Target.ContentID}
-	switch report.EvidenceOwnerKind {
+	ownerKind, snapshotID := view.Evidence(latest[0])
+	e := &caseEvidence{ownerKind: ownerKind, snapshotID: snapshotID, kind: c.Target.Kind, contentID: c.Target.ContentID}
+	switch ownerKind {
 	case "SOCIAL":
 		rows, err := s.d.Social.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{e.snapshotID})
 		if err != nil {
@@ -499,7 +499,7 @@ func (s *Service) caseEvidence(ctx context.Context, q *store.Queries, c model.Ca
 		e.kind, e.contentID, e.storeID = model.TargetKind(row.Kind), row.ContentID, row.StoreID
 		e.author = social.Actor{Kind: social.ActorKind(row.AuthorKind), ID: row.AuthorID}
 	default:
-		return nil, fmt.Errorf("moderation：不認得的證據擁有模組 %q", report.EvidenceOwnerKind)
+		return nil, fmt.Errorf("moderation：不認得的證據擁有模組 %q", ownerKind)
 	}
 	res.evidence = e
 	return e, nil

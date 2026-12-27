@@ -73,6 +73,13 @@ const reports = [
 		category: PolicyCategory.HATE,
 		description: "舊的檢舉",
 		createTime: timestampFromMs(T0 + 1000),
+		supplements: [
+			{
+				category: PolicyCategory.HARASSMENT,
+				description: "後來補的說明",
+				createTime: timestampFromMs(T0 + 1500),
+			},
+		],
 	}),
 ];
 
@@ -119,6 +126,11 @@ test("案件與全部檢舉，舊到新", async () => {
 	const text = bodyText();
 	assert.ok(text.includes("留言") && text.includes("comment-1"));
 	assert.ok(text.indexOf("舊的檢舉") < text.indexOf("新的檢舉"));
+	assert.ok(
+		text.includes("補充・") &&
+			text.indexOf("舊的檢舉") < text.indexOf("後來補的說明") &&
+			text.indexOf("後來補的說明") < text.indexOf("新的檢舉"),
+	);
 	assert.equal(text.split("處理中").length - 1, 2);
 	assert.ok(
 		text.includes("檢舉人（買家）b-2") && text.includes("檢舉人（店家）7"),

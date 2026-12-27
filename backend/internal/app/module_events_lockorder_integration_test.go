@@ -121,13 +121,13 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := moderationModule.SubmitReport(ctx, moderation.SubmitInput{
+	if _, err := moderationModule.SubmitReport(ctx, moderation.SubmitInput{RequestID: new(uuid.New()),
 		ReporterBuyerID: buyerProfile.BuyerID, Target: moderation.Target{Kind: moderation.TargetPost, ContentID: post.ID},
 		Category: policy.Spam, Description: "測試檢舉",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := moderationModule.SubmitReport(ctx, moderation.SubmitInput{
+	if _, err := moderationModule.SubmitReport(ctx, moderation.SubmitInput{RequestID: new(uuid.New()),
 		ReporterStoreID: store.StoreID, Target: moderation.Target{Kind: moderation.TargetChatMessage, ContentID: chatMessage.ID},
 		Category: policy.Spam, Description: "店家測試檢舉",
 	}); err != nil {

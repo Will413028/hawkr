@@ -685,17 +685,21 @@ func reporterSource(source string) error {
 }
 
 type ReportReceivedParams struct {
-	ReportSource string     `json:"report_source"`
-	ReportID     uuid.UUID  `json:"report_id"`
-	SupplementID *uuid.UUID `json:"supplement_id,omitempty"`
-	BuyerID      int64      `json:"buyer_id,omitempty"`
-	StoreID      int64      `json:"store_id,omitempty"`
-	OccurredAt   time.Time  `json:"occurred_at"`
+	ReportSource  string     `json:"report_source"`
+	ReportID      uuid.UUID  `json:"report_id"`
+	SupplementID  *uuid.UUID `json:"supplement_id,omitempty"`
+	SubmissionSeq int32      `json:"submission_seq,omitempty"`
+	BuyerID       int64      `json:"buyer_id,omitempty"`
+	StoreID       int64      `json:"store_id,omitempty"`
+	OccurredAt    time.Time  `json:"occurred_at"`
 }
 
 func reportReceivedKey(p ReportReceivedParams) string {
 	if p.SupplementID != nil {
 		return p.ReportID.String() + "/" + p.SupplementID.String()
+	}
+	if p.SubmissionSeq > 0 {
+		return p.ReportID.String() + "/" + strconv.FormatInt(int64(p.SubmissionSeq), 10)
 	}
 	return p.ReportID.String()
 }
@@ -717,7 +721,7 @@ var reportReceived = Define(Definition[ReportReceivedParams]{
 	Category:          model.CategoryAccount,
 	Presentation:      model.PresentationAccount,
 	Channels:          inboxPushEmail,
-	IdempotencySource: "moderation.StoreReportReceived 的 ReportID 與 SupplementID；moderation.ReportReceived.ReportID",
+	IdempotencySource: "moderation.StoreReportReceived 的 ReportID 與 SupplementID；moderation.ReportReceived 的 ReportID 與 SubmissionSeq",
 	IdempotencyKey:    reportReceivedKey,
 	OccurredAt:        func(p ReportReceivedParams) time.Time { return p.OccurredAt },
 	Expand: func(ctx context.Context, r Resolver, p ReportReceivedParams) (*Expansion, error) {
@@ -740,7 +744,7 @@ var storeReportReceived = Define(Definition[ReportReceivedParams]{
 	Category:          model.CategoryAccount,
 	Presentation:      model.PresentationAccount,
 	Channels:          inboxPushEmail,
-	IdempotencySource: "moderation.ReportReceived.ReportID（店家檢舉人）",
+	IdempotencySource: "moderation.ReportReceived 的 ReportID 與 SubmissionSeq（店家檢舉人）",
 	IdempotencyKey:    reportReceivedKey,
 	OccurredAt:        func(p ReportReceivedParams) time.Time { return p.OccurredAt },
 	Expand: func(ctx context.Context, r Resolver, p ReportReceivedParams) (*Expansion, error) {

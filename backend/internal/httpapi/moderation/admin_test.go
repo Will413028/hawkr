@@ -53,6 +53,14 @@ func (f *fakeCases) called(method string) {
 	f.calls[method]++
 }
 
+func (f *fakeCases) withCaseEvidence() moderation.CaseDetail {
+	d := f.detail
+	if n := len(d.Reports); n > 0 {
+		d.Case.EvidenceOwnerKind, d.Case.EvidenceSnapshotID = d.Reports[n-1].EvidenceOwnerKind, d.Reports[n-1].EvidenceSnapshotID
+	}
+	return d
+}
+
 func (f *fakeCases) Cases(_ context.Context, fl moderation.CaseFilter, after *moderation.CaseCursor, size int32) (moderation.CasePage, error) {
 	f.called("Cases")
 	f.gotFilter, f.gotAfter, f.gotSize = fl, after, size
@@ -62,19 +70,19 @@ func (f *fakeCases) Cases(_ context.Context, fl moderation.CaseFilter, after *mo
 func (f *fakeCases) Case(_ context.Context, id uuid.UUID) (moderation.CaseDetail, error) {
 	f.called("Case")
 	f.gotID = id
-	return f.detail, f.err
+	return f.withCaseEvidence(), f.err
 }
 
 func (f *fakeCases) DecideCase(_ context.Context, in moderation.DecideInput) (moderation.CaseDetail, error) {
 	f.called("DecideCase")
 	f.decided = append(f.decided, in)
-	return f.detail, f.err
+	return f.withCaseEvidence(), f.err
 }
 
 func (f *fakeCases) RevokeHide(_ context.Context, in moderation.RevokeHideInput) (moderation.CaseDetail, error) {
 	f.called("RevokeHide")
 	f.reversed = append(f.reversed, in)
-	return f.detail, f.err
+	return f.withCaseEvidence(), f.err
 }
 
 func newAdminEnv(t *testing.T, f *fakeCases, ownerSets ...EvidenceOwners) moderationv1alpha1connect.ModerationAdminServiceClient {
@@ -699,5 +707,17 @@ func TestStoreIDIsAuthorStoreNotLocationStore(t *testing.T) {
 	}
 	if got := resp.Msg.GetCase().GetStoreId(); got != "8" {
 		t.Fatalf("store_id=%q, want author store B (8), while location store is A (7)", got)
+	}
+}
+
+func TestReportsPBCarriesTheSupplements(t *testing.T) {
+	at := time.Date(2026, 11, 1, 3, 0, 0, 0, time.UTC)
+	got := reportsPB([]moderation.Report{{ID: uuid.NewV7(), ReporterBuyerID: 5, Submissions: []moderation.Submission{
+		{Seq: 0, Category: policy.Spam, Description: "第一次", CreatedAt: at},
+		{Seq: 1, Category: policy.Harassment, Description: "後來補的", CreatedAt: at.Add(time.Hour)},
+	}}})
+	s := got[0].GetSupplements()
+	if len(s) != 1 || s[0].GetDescription() != "後來補的" || s[0].GetCategory() != commonpb.PolicyCategory_POLICY_CATEGORY_HARASSMENT || !s[0].GetCreateTime().AsTime().Equal(at.Add(time.Hour)) {
+		t.Fatalf("supplements = %+v", s)
 	}
 }

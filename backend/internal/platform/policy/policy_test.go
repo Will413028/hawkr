@@ -177,39 +177,6 @@ func TestApplicabilityTableIsExplicit(t *testing.T) {
 	}
 }
 
-func TestCommunityReporterSelectableIsExplicit(t *testing.T) {
-	want := []Category{Spam, Harassment, Hate, SexualContent, MisleadingInfo, FoodSafety, Fraud, Other}
-	got := CommunityReporterSelectable()
-	if !slices.Equal(got, want) || len(got) != 8 {
-		t.Fatalf("CommunityReporterSelectable() = %v，預期 %v", got, want)
-	}
-	for _, v := range Values() {
-		if g, w := v.CommunityReporterSelectable(), slices.Contains(want, v); g != w {
-			t.Errorf("%q.CommunityReporterSelectable() = %v，預期 %v", v, g, w)
-		}
-	}
-	for _, v := range Community() {
-		if v.ReporterSelectable() {
-			t.Errorf("%q 是社群類別，店家通報的檢舉人不能選", v)
-		}
-		if !v.CommunityReporterSelectable() {
-			t.Errorf("%q 是社群類別，社群檢舉的檢舉人要能選", v)
-		}
-	}
-	if PlatformAbuse.CommunityReporterSelectable() {
-		t.Error("PlatformAbuse 只給平台判定與認定")
-	}
-	for _, unknown := range []Category{"", "SEXUAL", "POLITICAL", "FAKE_NEWS"} {
-		if unknown.CommunityReporterSelectable() {
-			t.Errorf("%q 不是政策分類", unknown)
-		}
-	}
-	got[0] = Other
-	if CommunityReporterSelectable()[0] != Spam {
-		t.Error("CommunityReporterSelectable() 回傳了共用的切片")
-	}
-}
-
 func TestReporterSelectableIsExplicit(t *testing.T) {
 	want := []Category{
 		FoodSafety, ProhibitedGoods, UnlicensedSale, MisleadingInfo, FakeCertification, Counterfeit,
@@ -232,8 +199,7 @@ func TestReporterSelectableIsExplicit(t *testing.T) {
 
 func TestGeneratedSelectableListsContainOnlyValidCategories(t *testing.T) {
 	for name, list := range map[string][]Category{
-		"seller.CreateReportRequest.category":     acceptedSellerCreateReportRequestCategory,
-		"moderation.SubmitReportRequest.category": acceptedModerationSubmitReportRequestCategory,
+		"seller.CreateReportRequest.category": acceptedSellerCreateReportRequestCategory,
 	} {
 		for _, v := range list {
 			if v == "" || !slices.Contains(Values(), v) {
