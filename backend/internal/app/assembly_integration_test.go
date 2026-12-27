@@ -152,7 +152,7 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	}
 	wantKinds := []string{
 		"coupon.expiry_reminder", "procurement.run", "procurement.clear_acceptance_data", "procurement.clear_acceptance_sweep", "crm.erase_party", "crm.erase_sweep",
-		"review.purge_author", "review.hide_author", "review.hide_sweep", "im.hide_buyer", "im.hide_sweep", "moderation.erase_reporter", "moderation.erase_reporter_sweep", "moderation.close_deleted_account", "moderation.notify_buyer_measure_end", "moderation.notify_buyer_measure_end_sweep", "seller.clear_buyer_blocks", "seller.clear_buyer_blocks_sweep",
+		"review.purge_author", "review.hide_author", "review.hide_sweep", "im.hide_buyer", "im.hide_sweep", "moderation.erase_reporter", "moderation.erase_reporter_sweep", "moderation.close_deleted_account", "moderation.notify_measure_end", "moderation.notify_measure_end_sweep", "seller.clear_buyer_blocks", "seller.clear_buyer_blocks_sweep",
 		"contentmatch.cleanup_expired_bank_entries", "viewerkey.purge", "seller.cleanup_evidence_snapshots", "catalog.product_views_purge",
 		"catalog.restock_run", "catalog.purge_retired_store", "catalog.retired_store_sweep", "catalog.restock_orphan_sweep", "catalog.restock_buyer_purge_sweep", "catalog.restock_purge_buyer", "notification.departed_sweep", "notification.purge_suspended_tokens", "cart.expire", "ordering.calendar_coverage_check", "ordering.cancel_expired_payments",
 		"ordering.cancel_overdue_shipments", "ordering.warn_handling_due", "ordering.complete_due_orders", "ordering.resubmit_transfers", "ordering.resubmit_payment_commands", "ordering.submit_transfer",

@@ -433,7 +433,7 @@ CREATE TABLE moderation.measures (
     cancel_unshipped_orders BOOLEAN NOT NULL DEFAULT FALSE,
     end_notified_at     TIMESTAMPTZ,
     CONSTRAINT measures_end_notified_check CHECK (
-        end_notified_at IS NULL OR (buyer_id IS NOT NULL AND kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION'))
+        end_notified_at IS NULL OR kind IN ('SUSPENSION', 'BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION')
     ),
     CONSTRAINT measures_kind_check CHECK (kind IN ('WARNING', 'SUSPENSION', 'TERMINATION', 'CONTENT_TAKEDOWN', 'BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION')),
     CONSTRAINT measures_subject_check CHECK (
@@ -541,7 +541,7 @@ CREATE INDEX measures_source_authority_order ON moderation.measures (source_auth
 CREATE UNIQUE INDEX measures_id_status ON moderation.measures (id, status);
 CREATE UNIQUE INDEX measures_linked_source ON moderation.measures (derived_from_measure_id, account_id) WHERE derivation = 'LINKED_ACCOUNT' AND status = 'ENFORCED';
 CREATE INDEX measures_review ON moderation.measures (review_by) WHERE status = 'ENFORCED' AND basis = 'RISK';
-CREATE INDEX measures_end_notice ON moderation.measures (ends_at, id) WHERE buyer_id IS NOT NULL AND status = 'ENFORCED' AND end_notified_at IS NULL;
+CREATE INDEX measures_end_notice ON moderation.measures (ends_at, id) WHERE kind IN ('SUSPENSION', 'BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND status = 'ENFORCED' AND end_notified_at IS NULL;
 
 CREATE TABLE moderation.measure_findings (
     measure_id   UUID NOT NULL REFERENCES moderation.measures (id),

@@ -108,7 +108,8 @@ func EnterTermination(ctx context.Context, d *db.DB, m *seller.Module, s Sanctio
 		if err := m.RecomputeSuspension(ctx, s.AccountID, at); err != nil {
 			return err
 		}
-		return m.EnterTerminationClosing(ctx, s.AccountID, s.ID, s.CancelUnshippedOrders)
+		_, err = m.EnterTerminationClosing(ctx, s.AccountID, s.ID, s.CancelUnshippedOrders)
+		return err
 	})
 }
 

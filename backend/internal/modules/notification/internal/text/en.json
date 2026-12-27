@@ -567,6 +567,9 @@
     "store_measure_issued.warning.title": {
       "message": "Your store received a warning"
     },
+    "store_measure_issued.with_effective_date": {
+      "message": "{body} The termination takes effect on {date}."
+    },
     "store_measure_request_decided.appeal_accepted.body": {
       "message": "Your appeal against a measure on your store was reviewed on {time} and was accepted; the measure has been revoked. See the seller center."
     },
@@ -614,6 +617,12 @@
     },
     "store_suspended.title": {
       "message": "Your store has been suspended"
+    },
+    "store_suspension.with_lifted": {
+      "message": "{body} Your store suspension was lifted on {time}. You can run your store normally again."
+    },
+    "store_suspension.with_other_active": {
+      "message": "{body} Another suspension on your store is still in effect."
     },
     "store_unsuspended.body": {
       "message": "Your store suspension was lifted on {time}. You can run your store normally again."

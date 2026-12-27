@@ -121,8 +121,8 @@
       "id": "new-reason-announced-only-when-entering",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/closing/closing.go",
-      "old": "if !added {\n\t\treturn nil",
-      "new": "if !added || current.Status != string(model.Active) {\n\t\treturn nil",
+      "old": "if !added {\n\t\treturn false, nil",
+      "new": "if !added || current.Status != string(model.Active) {\n\t\treturn false, nil",
       "test": "internal/modules/offboarding ^TestANewReasonOnAStoreAlreadyClosingEnqueuesTheAdvance$",
       "why": "已在關閉中新增原因不入列"
     },
@@ -130,8 +130,8 @@
       "id": "duplicate-reason-announced",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/closing/closing.go",
-      "old": "if !added {\n\t\treturn nil",
-      "new": "if !added && current.Status == \"\" {\n\t\treturn nil",
+      "old": "if !added {\n\t\treturn false, nil",
+      "new": "if !added && current.Status == \"\" {\n\t\treturn false, nil",
       "test": "internal/modules/seller ^TestATerminationOfAStoreAlreadyClosingAnnouncesTheNewReasonOnce$",
       "why": "重複的來源也發事件"
     },

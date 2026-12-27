@@ -1103,30 +1103,6 @@ func (q *Queries) CaseNotes(ctx context.Context, arg CaseNotesParams) ([]Moderat
 	return items, nil
 }
 
-const casesOfMeasures = `-- name: CasesOfMeasures :many
-SELECT DISTINCT case_id FROM moderation.case_measures WHERE measure_id = ANY($1::uuid[]) ORDER BY case_id
-`
-
-func (q *Queries) CasesOfMeasures(ctx context.Context, measureIds []uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, casesOfMeasures, measureIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var case_id uuid.UUID
-		if err := rows.Scan(&case_id); err != nil {
-			return nil, err
-		}
-		items = append(items, case_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const casesOfViolations = `-- name: CasesOfViolations :many
 SELECT DISTINCT case_id::uuid FROM moderation.violations WHERE id = ANY($1::uuid[]) AND case_id IS NOT NULL ORDER BY 1
 `
@@ -1480,29 +1456,30 @@ func (q *Queries) DerivedMeasuresOf(ctx context.Context, derivedFromMeasureID *u
 	return items, nil
 }
 
-const dueBuyerEndNotices = `-- name: DueBuyerEndNotices :many
+const dueEndNotices = `-- name: DueEndNotices :many
 SELECT id, ends_at::timestamptz AS ends_at
 FROM moderation.measures
-WHERE buyer_id IS NOT NULL AND status = 'ENFORCED' AND end_notified_at IS NULL AND ends_at <= $1::timestamptz
+WHERE kind IN ('SUSPENSION', 'BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND status = 'ENFORCED' AND end_notified_at IS NULL
+  AND ends_at <= $1::timestamptz
   AND (ends_at, id) > ($2::timestamptz, $3::uuid)
 ORDER BY ends_at, id
 LIMIT $4
 `
 
-type DueBuyerEndNoticesParams struct {
+type DueEndNoticesParams struct {
 	Now         time.Time
 	AfterEndsAt time.Time
 	AfterID     uuid.UUID
 	MaxRows     int32
 }
 
-type DueBuyerEndNoticesRow struct {
+type DueEndNoticesRow struct {
 	ID     uuid.UUID
 	EndsAt time.Time
 }
 
-func (q *Queries) DueBuyerEndNotices(ctx context.Context, arg DueBuyerEndNoticesParams) ([]DueBuyerEndNoticesRow, error) {
-	rows, err := q.db.Query(ctx, dueBuyerEndNotices,
+func (q *Queries) DueEndNotices(ctx context.Context, arg DueEndNoticesParams) ([]DueEndNoticesRow, error) {
+	rows, err := q.db.Query(ctx, dueEndNotices,
 		arg.Now,
 		arg.AfterEndsAt,
 		arg.AfterID,
@@ -1512,9 +1489,9 @@ func (q *Queries) DueBuyerEndNotices(ctx context.Context, arg DueBuyerEndNotices
 		return nil, err
 	}
 	defer rows.Close()
-	items := []DueBuyerEndNoticesRow{}
+	items := []DueEndNoticesRow{}
 	for rows.Next() {
-		var i DueBuyerEndNoticesRow
+		var i DueEndNoticesRow
 		if err := rows.Scan(&i.ID, &i.EndsAt); err != nil {
 			return nil, err
 		}
@@ -2434,17 +2411,17 @@ func (q *Queries) LockCasesByID(ctx context.Context, ids []uuid.UUID) ([]uuid.UU
 	return items, nil
 }
 
-const markBuyerEndNotified = `-- name: MarkBuyerEndNotified :exec
+const markEndNotified = `-- name: MarkEndNotified :exec
 UPDATE moderation.measures SET end_notified_at = $1::timestamptz WHERE id = $2 AND end_notified_at IS NULL
 `
 
-type MarkBuyerEndNotifiedParams struct {
+type MarkEndNotifiedParams struct {
 	Now time.Time
 	ID  uuid.UUID
 }
 
-func (q *Queries) MarkBuyerEndNotified(ctx context.Context, arg MarkBuyerEndNotifiedParams) error {
-	_, err := q.db.Exec(ctx, markBuyerEndNotified, arg.Now, arg.ID)
+func (q *Queries) MarkEndNotified(ctx context.Context, arg MarkEndNotifiedParams) error {
+	_, err := q.db.Exec(ctx, markEndNotified, arg.Now, arg.ID)
 	return err
 }
 

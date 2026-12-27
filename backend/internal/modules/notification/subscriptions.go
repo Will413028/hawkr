@@ -69,9 +69,8 @@ func (m *Module) subscriptions() []subscription {
 		erase(m.OnBuyerErasable),
 		erase(m.OnStoreRetired),
 
-		notify(in.OnStoreSuspended, "store_suspended"),
-		notify(in.OnStoreUnsuspended, "store_unsuspended"),
-		notify(in.OnMeasureCreated, "store_content_taken_down", "store_measure_issued"),
+		notify(in.OnTerminationTookEffect, "store_suspended"),
+		notify(in.OnMeasureCreated, "store_suspended", "store_content_taken_down", "store_measure_issued"),
 		notify(in.OnMeasureRevised, "store_measure_revised"),
 		notify(in.OnMeasureEnded, "store_measure_ended"),
 		notify(in.OnMeasureRevoked, "store_measure_revoked"),

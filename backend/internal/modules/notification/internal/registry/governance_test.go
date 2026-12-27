@@ -153,14 +153,14 @@ func TestModerationOutcomesMapToTheReportOutcomeCategories(t *testing.T) {
 func TestStoreSideTypesResolveTheStoreOwner(t *testing.T) {
 	r := fakeResolver{stores: map[int64]int64{11: 501}}
 	e := entryOf(t, "store_suspended")
-	x, ok, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: 11, SuspensionID: exampleBuyerMeasureID, OccurredAt: exampleAt}))
+	x, ok, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: 11, MeasureID: exampleMeasureID, OccurredAt: exampleAt}))
 	if err != nil || !ok || x.Recipient != (Recipient{AccountID: 501, StoreID: 11}) {
 		t.Fatalf("存活的店：%+v %v %v", x, ok, err)
 	}
-	if _, ok, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: 12, SuspensionID: exampleBuyerMeasureID, OccurredAt: exampleAt})); err != nil || ok {
+	if _, ok, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: 12, MeasureID: exampleMeasureID, OccurredAt: exampleAt})); err != nil || ok {
 		t.Errorf("已關閉或不存在的店沒有收件人：ok=%v %v", ok, err)
 	}
-	if _, _, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: 0, SuspensionID: exampleBuyerMeasureID, OccurredAt: exampleAt})); !errors.Is(err, ErrBadParams) {
+	if _, _, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: 0, MeasureID: exampleMeasureID, OccurredAt: exampleAt})); !errors.Is(err, ErrBadParams) {
 		t.Errorf("店家號碼不合法要是永久錯誤：%v", err)
 	}
 }

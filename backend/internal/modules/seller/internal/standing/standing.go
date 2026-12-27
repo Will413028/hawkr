@@ -114,18 +114,18 @@ func (s *Service) EffectiveSanctions(ctx context.Context, now time.Time) (map[in
 	return stint.EffectiveAll(ctx, s.queries(ctx), now)
 }
 
-func (s *Service) EnterTermination(ctx context.Context, accountID int64, restrictionID uuid.UUID, cancelUnshippedOrders bool) error {
+func (s *Service) EnterTermination(ctx context.Context, accountID int64, restrictionID uuid.UUID, cancelUnshippedOrders bool) (bool, error) {
 	q := s.queries(ctx)
 	stores, err := q.LockAccountStores(ctx, accountID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	for _, current := range stores {
 		if current.Status != string(model.Closed) {
 			return s.d.Closing.EnterTermination(ctx, q, current, restrictionID, cancelUnshippedOrders)
 		}
 	}
-	return nil
+	return false, nil
 }
 
 func (s *Service) ReleaseTermination(ctx context.Context, accountID int64, restrictionID uuid.UUID) error {

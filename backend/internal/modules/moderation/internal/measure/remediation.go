@@ -82,8 +82,16 @@ func (s *Service) DecideRemediation(ctx context.Context, in sanction.DecideRemed
 			return err
 		}
 		var after store.ModerationMeasure
+		var suspension sanction.SuspensionAfter
 		if in.Outcome == sanction.RequestAccepted {
+			wasInForce, err := ActiveMeasureIDs(ctx, q, locked.AccountID, now)
+			if err != nil {
+				return err
+			}
 			if after, err = s.endNow(ctx, q, locked, row, current.Statement, in.AdminID, requestID, now, ownRows{request: decide}); err != nil {
+				return err
+			}
+			if suspension, err = suspensionAfter(ctx, q, locked.AccountID, wasInForce, []uuid.UUID{row.ID}, row.ID, now); err != nil {
 				return err
 			}
 		} else {
@@ -103,7 +111,7 @@ func (s *Service) DecideRemediation(ctx context.Context, in sanction.DecideRemed
 		}
 		if err := events.Publish(ctx, s.d.Events, sanction.MeasureRequestDecided{
 			EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, RequestID: decided.ID, Kind: sanction.RequestKind(decided.Kind),
-			StoreID: *row.StoreID, AccountID: locked.AccountID, Outcome: in.Outcome,
+			StoreID: *row.StoreID, AccountID: locked.AccountID, Outcome: in.Outcome, Suspension: suspension,
 		}); err != nil {
 			return err
 		}

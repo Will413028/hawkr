@@ -1354,6 +1354,18 @@
       "message": "店家收到警告",
       "description": "標題：店家收到警告措施（store_measure_issued 型別，種類 WARNING）。"
     },
+    "store_measure_issued.with_effective_date": {
+      "message": "{body}本次終止合作自 {date} 起生效。",
+      "params": {
+        "body": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        }
+      },
+      "description": "預告終止的通知：內文後面接生效時間。"
+    },
     "store_measure_request_decided.appeal_accepted.body": {
       "message": "你對店家措施提出的申覆已於 {time} 審理完畢，獲得通過，措施已撤銷。請到賣家中心查看。",
       "params": {
@@ -1455,11 +1467,32 @@
           "type": "string"
         }
       },
-      "description": "內文：店家被停權。time 是停權時間（台北時間，到分鐘）。不放措施內容，詳情在賣家中心。"
+      "description": "內文：店家被停權。time 是停權時間（台北時間，到分鐘）。不放措施內容，詳情在措施頁。"
     },
     "store_suspended.title": {
       "message": "店家已被停權",
-      "description": "收件匣、推播與 email 的標題：店家被停權（store_suspended 型別）。"
+      "description": "收件匣、推播與 email 的標題：停權措施建立或預告終止生效（store_suspended 型別）。"
+    },
+    "store_suspension.with_lifted": {
+      "message": "{body}你的店家已於 {time} 解除停權，可以恢復經營。",
+      "params": {
+        "body": {
+          "type": "string"
+        },
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "措施裁定通知：內文後面接「停權已全部解除」。"
+    },
+    "store_suspension.with_other_active": {
+      "message": "{body}你的店家仍有其他停權生效中。",
+      "params": {
+        "body": {
+          "type": "string"
+        }
+      },
+      "description": "措施結束、撤銷與裁定通知：內文後面接「仍有其他停權」。"
     },
     "store_unsuspended.body": {
       "message": "你的店家已於 {time} 解除停權，可以恢復經營。",
@@ -1468,11 +1501,11 @@
           "type": "string"
         }
       },
-      "description": "內文：店家解除停權。time 是解除時間。"
+      "description": "內文：停權措施結束或撤銷後店家已沒有生效中的停權。time 是解除時間。"
     },
     "store_unsuspended.title": {
       "message": "店家已解除停權",
-      "description": "標題：店家解除停權（store_unsuspended 型別）。"
+      "description": "標題：停權已全部解除。"
     },
     "stream.too_many": {
       "message": "同時開著的通知串流太多，請關掉不用的分頁後再試",

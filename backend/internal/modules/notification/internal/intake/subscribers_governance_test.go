@@ -140,12 +140,13 @@ func TestMeasureCreatedIntentPicksTheTypeByKind(t *testing.T) {
 		t.Errorf("終止：%q %v", name, ok)
 	}
 	e.Kind = moderation.MeasureSuspension
-	if _, _, ok := measureCreatedIntent(e); ok {
-		t.Error("停權措施由 StoreSuspended 通知，不另發")
+	name, params, ok := measureCreatedIntent(e)
+	if p, isSuspended := params.(registry.StoreSuspendedParams); !ok || name != "store_suspended" || !isSuspended || p.MeasureID != id || p.AppealDeadline == nil {
+		t.Errorf("停權措施：%q %+v %v", name, params, ok)
 	}
 	e.Kind = moderation.MeasureContentTakedown
 	e.Contents = make([]contentkind.ContentRef, 3)
-	name, params, ok := measureCreatedIntent(e)
+	name, params, ok = measureCreatedIntent(e)
 	if p, isTakedown := params.(registry.StoreContentTakenDownParams); !ok || name != "store_content_taken_down" || !isTakedown || p.ItemCount != 3 {
 		t.Errorf("內容下架：%q %+v %v", name, params, ok)
 	}

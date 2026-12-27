@@ -106,22 +106,22 @@ func TestTheEndNoticeFollowsTheCurrentEndTime(t *testing.T) {
 	later := first.Add(48 * time.Hour)
 	m = mustV[BuyerMeasure](t)(f.module.UpdateBuyerMeasure(ctx, UpdateBuyerMeasureInput{Actor: buyerMeasureActor, MeasureID: m.ID, ExpectedVersion: m.Version, Period: BuyerMeasurePeriod{EndsAt: &later}}))
 	f.advance(25 * time.Hour)
-	must(t, s.NotifyBuyerMeasureEnd(ctx, m.ID, first))
+	must(t, s.NotifyMeasureEnd(ctx, m.ID, first))
 	if len(seen.ended) != 0 || !f.restricted(t, buyerID) {
 		t.Fatalf("延長後舊工作不發通知也不解除：%+v", seen.ended)
 	}
 
 	sooner := f.clock().Add(time.Hour)
 	mustV[BuyerMeasure](t)(f.module.UpdateBuyerMeasure(ctx, UpdateBuyerMeasureInput{Actor: buyerMeasureActor, MeasureID: m.ID, ExpectedVersion: m.Version, Period: BuyerMeasurePeriod{EndsAt: &sooner}}))
-	if err := s.NotifyBuyerMeasureEnd(ctx, m.ID, sooner); err == nil || len(seen.ended) != 0 {
+	if err := s.NotifyMeasureEnd(ctx, m.ID, sooner); err == nil || len(seen.ended) != 0 {
 		t.Fatalf("還沒到期的工作要回錯讓它重排：%v %+v", err, seen.ended)
 	}
 	f.advance(2 * time.Hour)
 	if f.restricted(t, buyerID) {
 		t.Fatal("工作還沒跑，到期時間一過就不受限")
 	}
-	must(t, s.NotifyBuyerMeasureEnd(ctx, m.ID, sooner))
-	must(t, s.NotifyBuyerMeasureEnd(ctx, m.ID, sooner))
+	must(t, s.NotifyMeasureEnd(ctx, m.ID, sooner))
+	must(t, s.NotifyMeasureEnd(ctx, m.ID, sooner))
 	if len(seen.ended) != 1 || seen.ended[0].Cause != BuyerMeasureExpired || seen.ended[0].OtherActive || seen.ended[0].MeasureID != m.ID {
 		t.Fatalf("縮短後新工作發一次到期事件：%+v", seen.ended)
 	}
@@ -139,7 +139,7 @@ func TestTheEndNoticeSaysAnotherRestrictionIsStillActive(t *testing.T) {
 	ending := f.buyerMeasure(t, buyerID, BuyerRestriction, BuyerMeasurePeriod{EndsAt: &end})
 	f.buyerMeasure(t, buyerID, BuyerRestriction, BuyerMeasurePeriod{UntilLifted: true})
 	f.advance(2 * time.Hour)
-	must(t, f.module.Sanctions().NotifyBuyerMeasureEnd(context.Background(), ending.ID, end))
+	must(t, f.module.Sanctions().NotifyMeasureEnd(context.Background(), ending.ID, end))
 	if len(seen.ended) != 1 || !seen.ended[0].OtherActive || !f.restricted(t, buyerID) {
 		t.Fatalf("另一筆仍生效：%+v", seen.ended)
 	}
@@ -159,14 +159,14 @@ func TestTheEndNoticeSweepSchedulesOnlyDueMeasuresNotYetNotified(t *testing.T) {
 	f.buyerMeasure(t, buyerID, BuyerRestriction, BuyerMeasurePeriod{UntilLifted: true})
 	f.revokeBuyerMeasure(t, revoked)
 	f.advance(2 * time.Hour)
-	must(t, s.NotifyBuyerMeasureEnd(ctx, notified.ID, soon))
-	f.exec(t, "DELETE FROM "+jobs.Schema+".river_job WHERE kind = 'moderation.notify_buyer_measure_end'")
+	must(t, s.NotifyMeasureEnd(ctx, notified.ID, soon))
+	f.exec(t, "DELETE FROM "+jobs.Schema+".river_job WHERE kind = 'moderation.notify_measure_end'")
 
-	n := mustV[int](t)(s.SweepBuyerMeasureEndNotices(ctx))
+	n := mustV[int](t)(s.SweepMeasureEndNotices(ctx))
 	if n != 1 {
 		t.Fatalf("補排了 %d 筆", n)
 	}
-	if got := f.count(t, "SELECT count(*) FROM "+jobs.Schema+".river_job WHERE kind = 'moderation.notify_buyer_measure_end' AND args->>'measure_id' = $1", due.ID.String()); got != 1 {
+	if got := f.count(t, "SELECT count(*) FROM "+jobs.Schema+".river_job WHERE kind = 'moderation.notify_measure_end' AND args->>'measure_id' = $1", due.ID.String()); got != 1 {
 		t.Fatalf("到期未通知的那筆要有工作：%d", got)
 	}
 }

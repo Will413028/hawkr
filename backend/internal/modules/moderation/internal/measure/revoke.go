@@ -544,6 +544,14 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 
 func (s *Service) releaseContent(ctx context.Context, q *store.Queries, plan revokePlan, affected []store.ModerationMeasure, reason sanction.RevokeReason, released *store.ModerationMatchReview, now time.Time) (contentRelease, []preservationUpdate, error) {
 	release := contentRelease{}
+	wasInForce := map[int64][]uuid.UUID{}
+	for _, m := range affected {
+		active, err := ActiveMeasureIDs(ctx, q, m.AccountID, now)
+		if err != nil {
+			return release, nil, err
+		}
+		wasInForce[m.AccountID] = active
+	}
 	for i, m := range affected {
 		why := reason
 		if i > 0 {
@@ -551,6 +559,9 @@ func (s *Service) releaseContent(ctx context.Context, q *store.Queries, plan rev
 		}
 		event, updates, err := s.revokedEvent(ctx, q, m, why, now)
 		if err != nil {
+			return release, nil, err
+		}
+		if event.Suspension, err = suspensionAfter(ctx, q, m.AccountID, wasInForce[m.AccountID], measureIDs(affected), m.ID, now); err != nil {
 			return release, nil, err
 		}
 		release.revoked = append(release.revoked, event)
@@ -607,13 +618,13 @@ func (s *Service) writeRevocation(ctx context.Context, q *store.Queries, plan re
 	affected := append([]store.ModerationMeasure{row}, plan.cascaded...)
 	ids := sortedUniqueUUIDs(measureIDs(affected))
 	adminID, systemCause := revokerArgs(actor)
-	appealed, err := q.CasesWithPendingAppealOn(ctx, ids)
+	appealed, err := s.retain.CasesAffectedByAppealOf(ctx, ids)
 	if err != nil {
-		return store.ModerationMeasure{}, fmt.Errorf("moderation：讀取待決申覆的案件：%w", err)
+		return store.ModerationMeasure{}, err
 	}
 	if len(appealed) > 0 {
 		if appealed, err = q.LockCasesByID(ctx, appealed); err != nil {
-			return store.ModerationMeasure{}, fmt.Errorf("moderation：鎖待決申覆的案件：%w", err)
+			return store.ModerationMeasure{}, fmt.Errorf("moderation：鎖申覆影響的案件：%w", err)
 		}
 	}
 	if len(plan.rootFindings) > 0 {

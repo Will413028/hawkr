@@ -16,12 +16,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 )
 
-func (s *Service) OnStoreSuspended(ctx context.Context, e seller.StoreSuspended) error {
-	return s.Accept(ctx, "store_suspended", registry.StoreSuspendedParams{StoreID: e.StoreID, SuspensionID: e.SuspensionID, OccurredAt: e.OccurredAt})
-}
-
-func (s *Service) OnStoreUnsuspended(ctx context.Context, e seller.StoreUnsuspended) error {
-	return s.Accept(ctx, "store_unsuspended", registry.StoreUnsuspendedParams{StoreID: e.StoreID, SuspensionID: e.SuspensionID, OccurredAt: e.OccurredAt})
+func (s *Service) OnTerminationTookEffect(ctx context.Context, e moderation.TerminationTookEffect) error {
+	return s.Accept(ctx, "store_suspended", registry.StoreSuspendedParams{StoreID: e.StoreID, MeasureID: e.MeasureID, OccurredAt: e.OccurredAt, AppealDeadline: &e.AppealDeadline})
 }
 
 func (s *Service) OnMeasureCreated(ctx context.Context, e moderation.MeasureCreated) error {
@@ -40,14 +36,14 @@ func (s *Service) OnMeasureEnded(ctx context.Context, e moderation.MeasureEnded)
 	if !measureEndedNotified(e) {
 		return nil
 	}
-	return s.Accept(ctx, "store_measure_ended", registry.StoreMeasureStateParams{StoreID: e.StoreID, MeasureID: e.MeasureID, OccurredAt: e.OccurredAt})
+	return s.Accept(ctx, "store_measure_ended", registry.StoreMeasureStateParams{StoreID: e.StoreID, MeasureID: e.MeasureID, OccurredAt: e.OccurredAt, StoreSuspension: string(e.Suspension)})
 }
 
 func (s *Service) OnMeasureRevoked(ctx context.Context, e moderation.MeasureRevoked) error {
 	if !measureRevokedNotified(e) {
 		return nil
 	}
-	return s.Accept(ctx, "store_measure_revoked", registry.StoreMeasureStateParams{StoreID: e.StoreID, MeasureID: e.MeasureID, OccurredAt: e.OccurredAt})
+	return s.Accept(ctx, "store_measure_revoked", registry.StoreMeasureStateParams{StoreID: e.StoreID, MeasureID: e.MeasureID, OccurredAt: e.OccurredAt, StoreSuspension: string(e.Suspension)})
 }
 
 func (s *Service) OnMeasureRequestDecided(ctx context.Context, e moderation.MeasureRequestDecided) error {

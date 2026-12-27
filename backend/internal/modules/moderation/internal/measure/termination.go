@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -62,7 +63,17 @@ func (s *Service) EffectTermination(ctx context.Context, measureID uuid.UUID) er
 		if err := s.d.Stores.RecomputeSuspension(ctx, m.AccountID, at); err != nil {
 			return err
 		}
-		return s.d.Stores.EnterTerminationClosing(ctx, m.AccountID, m.ID, m.CancelUnshippedOrders)
+		entered, err := s.d.Stores.EnterTerminationClosing(ctx, m.AccountID, m.ID, m.CancelUnshippedOrders)
+		if err != nil {
+			return err
+		}
+		if !entered || !m.StartsAt.After(m.CreatedAt) {
+			return nil
+		}
+		return events.Publish(ctx, s.d.Events, sanction.TerminationTookEffect{
+			EventID: uuid.NewV7(), OccurredAt: at, MeasureID: m.ID, StoreID: *m.StoreID, AccountID: m.AccountID,
+			AppealDeadline: (sanction.Measure{Kind: sanction.MeasureTermination, CreatedAt: m.CreatedAt, StartsAt: m.StartsAt}).AppealDeadline(),
+		})
 	})
 }
 

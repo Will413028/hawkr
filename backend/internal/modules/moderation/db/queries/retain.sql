@@ -16,15 +16,10 @@ ORDER BY r.id;
 -- name: CaseClocksOf :many
 SELECT c.id, c.closed_at,
     (EXISTS (
-        SELECT 1 FROM moderation.case_measures cm
-        JOIN moderation.measures m ON m.id = cm.measure_id
-        JOIN moderation.measure_requests r ON r.measure_id IN (m.id, m.derived_from_measure_id)
-        WHERE cm.case_id = c.id AND r.kind = 'APPEAL' AND r.state = 'PENDING'
-    ) OR EXISTS (
         SELECT 1 FROM moderation.violations v
         JOIN moderation.measure_requests r ON r.hide_violation_id = v.id
         WHERE v.case_id = c.id AND r.kind = 'APPEAL' AND r.state = 'PENDING'
-    ))::boolean AS appeal_pending
+    ))::boolean AS hide_appeal_pending
 FROM moderation.cases c
 WHERE c.id = ANY (sqlc.arg(case_ids)::uuid[])
 ORDER BY c.id;
@@ -43,9 +38,16 @@ FROM (
 ) a
 ORDER BY a.case_id, a.created_at;
 
--- name: CasesWithPendingAppealOn :many
-SELECT DISTINCT cm.case_id
+-- name: AppealCaseLinks :many
+SELECT DISTINCT cm.case_id, a.id AS measure_id
 FROM moderation.case_measures cm
-JOIN moderation.measure_requests r ON r.measure_id = cm.measure_id
-WHERE cm.measure_id = ANY (sqlc.arg(measure_ids)::uuid[]) AND r.kind = 'APPEAL' AND r.state = 'PENDING'
-ORDER BY cm.case_id;
+JOIN moderation.measures m ON m.id = cm.measure_id
+JOIN moderation.measures a ON a.id = m.id OR a.id = m.derived_from_measure_id
+WHERE (sqlc.narg(case_ids)::uuid[] IS NULL OR cm.case_id = ANY (sqlc.narg(case_ids)::uuid[]))
+  AND (sqlc.narg(measure_ids)::uuid[] IS NULL OR a.id = ANY (sqlc.narg(measure_ids)::uuid[]))
+ORDER BY cm.case_id, a.id;
+
+-- name: MeasuresWithPendingAppeal :many
+SELECT measure_id::uuid AS measure_id
+FROM moderation.measure_requests
+WHERE measure_id = ANY (sqlc.arg(measure_ids)::uuid[]) AND kind = 'APPEAL' AND state = 'PENDING';

@@ -93,7 +93,7 @@ func (s *Service) CloseDeletedAccount(ctx context.Context, accountID int64) erro
 					return fmt.Errorf("moderation：刪帳號結束買家措施：%w", err)
 				}
 			}
-			if err := q.MarkBuyerEndNotified(ctx, store.MarkBuyerEndNotifiedParams{ID: row.ID, Now: now}); err != nil {
+			if err := q.MarkEndNotified(ctx, store.MarkEndNotifiedParams{ID: row.ID, Now: now}); err != nil {
 				return fmt.Errorf("moderation：記下到期通知：%w", err)
 			}
 			if active {

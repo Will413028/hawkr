@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/endnotice"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/ledger"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
@@ -117,6 +118,11 @@ func (s *Service) Update(ctx context.Context, in sanction.UpdateMeasureInput) (s
 				if err := s.d.Stores.ScheduleRestrictionExpiry(ctx, row.ID, *nextEnds); err != nil {
 					return err
 				}
+				if sanction.MeasureKind(row.Kind) == sanction.MeasureSuspension {
+					if err := endnotice.Schedule(ctx, s.d.Jobs, row.ID, nextEnds); err != nil {
+						return err
+					}
+				}
 			}
 			if err := s.d.Stores.RecomputeSuspension(ctx, locked.AccountID, now); err != nil {
 				return err
@@ -218,6 +224,10 @@ func (s *Service) endNow(ctx context.Context, q *store.Queries, locked seller.St
 	if _, err := s.d.ContentMatch.EndMeasure(ctx, row.ID, now); err != nil {
 		return store.ModerationMeasure{}, err
 	}
+	wasInForce, err := ActiveMeasureIDs(ctx, q, locked.AccountID, now)
+	if err != nil {
+		return store.ModerationMeasure{}, err
+	}
 	ending := row
 	ending.EndsAt = &now
 	if err := s.writeRestriction(ctx, ending); err != nil {
@@ -226,8 +236,18 @@ func (s *Service) endNow(ctx context.Context, q *store.Queries, locked seller.St
 	if err := s.d.Stores.RecomputeSuspension(ctx, locked.AccountID, now); err != nil {
 		return store.ModerationMeasure{}, err
 	}
+	if sanction.MeasureKind(row.Kind) == sanction.MeasureSuspension {
+		if err := q.MarkEndNotified(ctx, store.MarkEndNotifiedParams{ID: row.ID, Now: now}); err != nil {
+			return store.ModerationMeasure{}, err
+		}
+	}
+	suspension, err := suspensionAfter(ctx, q, locked.AccountID, wasInForce, []uuid.UUID{row.ID}, row.ID, now)
+	if err != nil {
+		return store.ModerationMeasure{}, err
+	}
 	if err := events.Publish(ctx, s.d.Events, sanction.MeasureEnded{
 		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, StoreID: *row.StoreID, AccountID: locked.AccountID, RequestID: requestID,
+		Suspension: suspension,
 	}); err != nil {
 		return store.ModerationMeasure{}, err
 	}

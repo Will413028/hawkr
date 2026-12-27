@@ -587,21 +587,19 @@ SELECT * FROM moderation.violations WHERE id = $1 FOR UPDATE;
 -- name: LockCasesByID :many
 SELECT id FROM moderation.cases WHERE id = ANY(sqlc.arg(ids)::uuid[]) ORDER BY id FOR UPDATE;
 
--- name: CasesOfMeasures :many
-SELECT DISTINCT case_id FROM moderation.case_measures WHERE measure_id = ANY(sqlc.arg(measure_ids)::uuid[]) ORDER BY case_id;
-
 -- name: CasesOfViolations :many
 SELECT DISTINCT case_id::uuid FROM moderation.violations WHERE id = ANY(sqlc.arg(violation_ids)::uuid[]) AND case_id IS NOT NULL ORDER BY 1;
 
--- name: DueBuyerEndNotices :many
+-- name: DueEndNotices :many
 SELECT id, ends_at::timestamptz AS ends_at
 FROM moderation.measures
-WHERE buyer_id IS NOT NULL AND status = 'ENFORCED' AND end_notified_at IS NULL AND ends_at <= sqlc.arg(now)::timestamptz
+WHERE kind IN ('SUSPENSION', 'BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND status = 'ENFORCED' AND end_notified_at IS NULL
+  AND ends_at <= sqlc.arg(now)::timestamptz
   AND (ends_at, id) > (sqlc.arg(after_ends_at)::timestamptz, sqlc.arg(after_id)::uuid)
 ORDER BY ends_at, id
 LIMIT sqlc.arg(max_rows);
 
--- name: MarkBuyerEndNotified :exec
+-- name: MarkEndNotified :exec
 UPDATE moderation.measures SET end_notified_at = sqlc.arg(now)::timestamptz WHERE id = sqlc.arg(id) AND end_notified_at IS NULL;
 
 -- name: MyEnforcements :many

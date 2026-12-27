@@ -1232,13 +1232,30 @@ type MeasureRevised struct {
 	EndsAt             *time.Time
 }
 
+type SuspensionAfter string
+
+const (
+	SuspensionUnaffected SuspensionAfter = ""
+	SuspensionContinues  SuspensionAfter = "CONTINUES"
+	SuspensionLifted     SuspensionAfter = "LIFTED"
+)
+
+type TerminationTookEffect struct {
+	OccurredAt         time.Time
+	EventID            uuid.UUID
+	MeasureID          uuid.UUID
+	StoreID, AccountID int64
+	AppealDeadline     time.Time
+}
+
 type MeasureEnded struct {
 	OccurredAt         time.Time
 	EventID            uuid.UUID
 	MeasureID          uuid.UUID
 	StoreID, AccountID int64
 
-	RequestID uuid.UUID
+	RequestID  uuid.UUID
+	Suspension SuspensionAfter
 }
 
 type MeasureRevoked struct {
@@ -1250,6 +1267,7 @@ type MeasureRevoked struct {
 
 	Contents          []contentkind.ContentRef
 	EvidenceSnapshots map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef
+	Suspension        SuspensionAfter
 }
 
 type MeasureRequestSubmitted struct {
@@ -1269,6 +1287,7 @@ type MeasureRequestDecided struct {
 	Kind               RequestKind
 	StoreID, AccountID int64
 	Outcome            RequestState
+	Suspension         SuspensionAfter
 }
 
 type MeasureRequestClosed struct {

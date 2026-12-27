@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/buyermeasure"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/endnotice"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/measure"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -101,6 +102,7 @@ type Sanctions struct {
 	db      *db.DB
 	measure *measure.Service
 	buyers  *buyermeasure.Service
+	ends    *endnotice.Service
 }
 
 func NewSanctions(d SanctionsDeps) *Sanctions {
@@ -121,11 +123,13 @@ func newSanctions(d sanctionsPorts, content measure.Content) *Sanctions {
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Buyers: d.Buyer, Accounts: d.Identity, Stores: d.Seller, Retain: retain.New(d.DB, d.Now),
 		Audit: d.Audit, Now: d.Now,
 	})
-	return &Sanctions{db: d.DB, buyers: buyers, measure: measure.New(measure.Deps{
+	s := &Sanctions{db: d.DB, buyers: buyers, measure: measure.New(measure.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: d.Seller, Stores: d.Seller, Now: d.Now,
 		Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Payment: d.Payment,
 		Content: content,
 	})}
+	s.ends = endnotice.New(endnotice.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Buyer: s.buyers.NotifyEnd, Store: s.measure.NotifyEnd})
+	return s
 }
 
 func (s *Sanctions) OnStoreOpened(ctx context.Context, e seller.StoreOpened) error {
@@ -163,19 +167,20 @@ func (s *Sanctions) CloseDeletedAccount(ctx context.Context, accountID int64) er
 	return s.buyers.CloseDeletedAccount(ctx, accountID)
 }
 
-func (s *Sanctions) NotifyBuyerMeasureEnd(ctx context.Context, measureID uuid.UUID, endsAt time.Time) error {
-	return s.buyers.NotifyEnd(ctx, buyermeasure.NotifyEndArgs{MeasureID: measureID, EndsAt: endsAt})
+func (s *Sanctions) NotifyMeasureEnd(ctx context.Context, measureID uuid.UUID, endsAt time.Time) error {
+	return s.ends.Notify(ctx, endnotice.Args{MeasureID: measureID, EndsAt: endsAt})
 }
 
-func (s *Sanctions) SweepBuyerMeasureEndNotices(ctx context.Context) (int, error) {
-	return s.buyers.SweepEndNotices(ctx)
+func (s *Sanctions) SweepMeasureEndNotices(ctx context.Context) (int, error) {
+	return s.ends.Sweep(ctx)
 }
 
 func (s *Sanctions) AddWorkers(workers *river.Workers) {
 	s.measure.AddWorkers(workers)
 	s.buyers.AddWorkers(workers)
+	s.ends.AddWorkers(workers)
 }
 
 func (s *Sanctions) PeriodicJobs() []*river.PeriodicJob {
-	return append(s.measure.PeriodicJobs(), s.buyers.PeriodicJobs()...)
+	return append(s.measure.PeriodicJobs(), s.ends.PeriodicJobs()...)
 }

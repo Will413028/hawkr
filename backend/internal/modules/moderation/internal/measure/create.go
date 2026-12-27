@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/endnotice"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/ledger"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
@@ -770,6 +771,9 @@ func (s *Service) takeEffect(ctx context.Context, q *store.Queries, in sanction.
 	}
 	if in.Kind == sanction.MeasureSuspension && in.EndsAt != nil {
 		if err := s.d.Stores.ScheduleRestrictionExpiry(ctx, row.ID, *in.EndsAt); err != nil {
+			return err
+		}
+		if err := endnotice.Schedule(ctx, s.d.Jobs, row.ID, in.EndsAt); err != nil {
 			return err
 		}
 	}

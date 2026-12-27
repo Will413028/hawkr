@@ -186,7 +186,7 @@ func TestARulingAndTheEndNoticeRunTogether(t *testing.T) {
 						Action: "/test/DecideAppeal", RequestID: requestID, AdminID: 9, ExpectedVersion: version, Outcome: outcome, Reason: "裁定",
 					})
 				},
-				func() { notifyErr = f.sanctions.NotifyBuyerMeasureEnd(ctx, m.ID, end) },
+				func() { notifyErr = f.sanctions.NotifyMeasureEnd(ctx, m.ID, end) },
 			)
 			if decideErr != nil || notifyErr != nil {
 				t.Fatalf("裁定與到期通知都要完成：%v / %v", decideErr, notifyErr)

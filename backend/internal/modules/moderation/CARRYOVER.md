@@ -131,3 +131,11 @@ legacy-backlog「A7 social」段裡屬於檢舉面的 3 項（A7-5 對照現行�
 | 已退場的店不能以店家身分操作（`LockNotRetired`） | 店家身分不能檢舉商品與店家；聊天檢舉沿用（`TestRetiredStoreCannotSubmitAsReporter`） |
 | 冪等鍵 `request_id`，先於限制重播，內容不同回錯 | 沿用；S8 由 `TestResendingAReportWithAttachmentsReturnsTheFirstResult` 守 |
 | 後台清單 keyset | S9 A 段：開案時間或期限加 id（`TestCaseListPagesByDeadlineAndByOpeningWithoutGapsOrRepeats`） |
+
+## 架構審查步驟 11-9 S10：停權通知與申覆影響範圍
+
+| 沿用項目 | 結論 |
+|---|---|
+| 由店家進出停權（`StoreSuspended`／`StoreUnsuspended`）發通知 | 刪除通知訂閱：已停權的店再被停權會收不到通知而申覆期限已起算；改為每筆措施各一次（`TestMeasureCreatedIntentPicksTheTypeByKind`、`TestEndingASuspensionSaysWhetherTheStoreIsStillSuspended`） |
+| 到期通知只有買家措施 | 停權措施併入同一支到期工作、查詢與欄位（`TestAnExpiredSuspensionIsAnnouncedOnceWithTheStateOfTheStore`、`TestTheSweepSchedulesTheEndNoticeOfASuspensionThatLostItsJob`） |
+| 「一筆申覆影響哪些案件」分在送出、撤銷與可清判斷三處 | 併為 `AppealCaseLinks` 一支查詢（`TestAnAppealOnTheSourceMeasureCoversTheCasesOfDerivedMeasures`） |

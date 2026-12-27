@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
@@ -416,5 +417,131 @@ func TestAuthorityOrderAndMeasureNoteWritesLeaveOneAuditRecordEach(t *testing.T)
 	before = f.auditRows(t)
 	if _, err := f.module.CreateAuthorityOrder(ctx, f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: accountID})); err == nil || f.auditRows(t) != before {
 		t.Fatalf("寫入在提交時失敗，稽核要一起回滾：%v，稽核列差 %d", err, f.auditRows(t)-before)
+	}
+}
+
+type lineage struct {
+	source, derived uuid.UUID
+	sourceStore     shop
+	report          uuid.UUID
+	derivedCase     uuid.UUID
+}
+
+func (f *fixture) derivedTerminationCase(t *testing.T) lineage {
+	t.Helper()
+	first, second := f.shop(t), f.shop(t)
+	reporter, _ := f.newBuyer(t)
+	own := f.send(t, storeReport(reporter, storeTarget(first.storeID), policy.Fraud))
+	f.dismiss(t, own.Case)
+	f.advance(time.Second)
+	r := f.send(t, storeReport(reporter, storeTarget(second.storeID), policy.Fraud))
+	f.dismiss(t, r.Case)
+	terminate := func(storeID int64) uuid.UUID {
+		return mustV[CreateMeasureResult](t)(f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",
+			AdminID: 7, StoreID: storeID, Kind: MeasureTermination, Statement: "終止合作", Note: "內部紀錄",
+			Termination: &TerminationBasis{Ground: seller.GroundFraud},
+		})).Measure.ID
+	}
+	l := lineage{source: terminate(first.storeID), derived: terminate(second.storeID), sourceStore: first, report: r.Report.ID, derivedCase: r.Case.ID}
+	f.exec(t, "UPDATE moderation.measures SET derived_from_measure_id = $1, derivation = 'LINKED_ACCOUNT', termination_ground = 'LINKED_ACCOUNT', basis = 'CONTRACT' WHERE id = $2", l.source, l.derived)
+	const link = "INSERT INTO moderation.case_measures (case_id, measure_id, relation, linked_by_admin_id, linked_at) VALUES ($1, $2, 'LINKED', 7, $3)"
+	f.exec(t, link, own.Case.ID, l.source, f.clock())
+	f.exec(t, link, l.derivedCase, l.derived, f.clock())
+	return l
+}
+
+func (f *fixture) appealSource(t *testing.T, l lineage) {
+	t.Helper()
+	m := mustV[Measure](t)(f.module.Measure(context.Background(), l.source))
+	mustV[Measure](t)(f.module.SubmitAppeal(context.Background(), SubmitAppealInput{AccountID: l.sourceStore.account, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "沒有詐欺"}))
+}
+
+func (f *fixture) ruleSource(t *testing.T, l lineage, outcome RequestState) {
+	t.Helper()
+	m := mustV[Measure](t)(f.module.Measure(context.Background(), l.source))
+	mustV[Measure](t)(decideMeasureAppeal(context.Background(), f.module, l.source, DecideAppealInput{Action: "test", AdminID: 9, ExpectedVersion: m.Version, Outcome: outcome, Reason: "查證"}))
+}
+
+func (f *fixture) finiteCaseHolds(t *testing.T, caseID uuid.UUID) int {
+	t.Helper()
+	return f.count(t, "SELECT count(*) FROM preservation.holds WHERE holder_kind = 'REPORT_CASE' AND holder_id = $1 AND until IS NOT NULL", caseID)
+}
+
+func TestAnAppealOnTheSourceMeasureCoversTheCasesOfDerivedMeasures(t *testing.T) {
+	t.Parallel()
+	for _, outcome := range []RequestState{RequestRejected, RequestAccepted} {
+		t.Run(string(outcome), func(t *testing.T) {
+			t.Parallel()
+			f := setup(t)
+			l := f.derivedTerminationCase(t)
+			f.appealSource(t, l)
+			if f.indefiniteCaseHolds(t, l.derivedCase) == 0 || f.finiteCaseHolds(t, l.derivedCase) != 0 {
+				t.Fatal("來源處分的申覆待決時，衍生處分的案件改為不定期保存")
+			}
+			f.advance(2 * appealPeriod)
+			f.purgeReports(t)
+			if n := f.count(t, clearedDescription, l.report); n != 0 {
+				t.Fatalf("待決時期滿也不清：%d", n)
+			}
+			f.ruleSource(t, l, outcome)
+			if f.indefiniteCaseHolds(t, l.derivedCase) != 0 || f.finiteCaseHolds(t, l.derivedCase) == 0 {
+				t.Fatal("裁定後衍生處分的案件要有期限")
+			}
+			f.purgeReports(t)
+			if n := f.count(t, clearedDescription, l.report); n != 1 {
+				t.Fatalf("裁定後期滿要清：%d", n)
+			}
+		})
+	}
+}
+
+func TestRevokingTheDerivedMeasureBeforeOrAfterTheSourceAppealIsDecided(t *testing.T) {
+	t.Parallel()
+	for name, revokeFirst := range map[string]bool{"先撤銷衍生處分": true, "先裁定來源申覆": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := setup(t)
+			l := f.derivedTerminationCase(t)
+			f.appealSource(t, l)
+			revoke := func() {
+				f.advance(time.Second)
+				f.revoke(t, mustV[Measure](t)(f.module.Measure(context.Background(), l.derived)))
+			}
+			if revokeFirst {
+				revoke()
+				if f.indefiniteCaseHolds(t, l.derivedCase) == 0 {
+					t.Fatal("撤銷衍生處分時來源申覆仍待決，保存不能變成有期限")
+				}
+				f.ruleSource(t, l, RequestRejected)
+			} else {
+				f.ruleSource(t, l, RequestRejected)
+				revoke()
+			}
+			if f.indefiniteCaseHolds(t, l.derivedCase) != 0 || f.finiteCaseHolds(t, l.derivedCase) == 0 {
+				t.Fatal("兩個順序最後都要有期限")
+			}
+		})
+	}
+}
+
+func TestSubmittingASourceAppealWhileThePurgeRunsKeepsTheDerivedCase(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	l := f.derivedTerminationCase(t)
+	f.advance(appealPeriod - time.Second)
+	m := mustV[Measure](t)(f.module.Measure(context.Background(), l.source))
+	var wg sync.WaitGroup
+	var submitErr, purgeErr error
+	wg.Go(func() {
+		_, submitErr = f.module.SubmitAppeal(context.Background(), SubmitAppealInput{AccountID: l.sourceStore.account, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "沒有詐欺"})
+	})
+	wg.Go(func() { purgeErr = f.module.Retention().PurgeExpiredReports(context.Background()) })
+	wg.Wait()
+	must(t, submitErr)
+	must(t, purgeErr)
+	f.advance(2 * appealPeriod)
+	f.purgeReports(t)
+	if n := f.count(t, clearedDescription, l.report); n != 0 {
+		t.Fatalf("待決申覆不清：%d", n)
 	}
 }

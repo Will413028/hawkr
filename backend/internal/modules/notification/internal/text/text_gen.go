@@ -1978,6 +1978,19 @@ func StoreMeasureIssuedWarningTitle(l uitext.Locale) uitext.Message {
 	return uitext.CatalogMessage("notification.store_measure_issued.warning.title", uitext.ZhTW, "店家收到警告")
 }
 
+type StoreMeasureIssuedWithEffectiveDateArgs struct {
+	Body string
+	Date string
+}
+
+func StoreMeasureIssuedWithEffectiveDate(l uitext.Locale, a StoreMeasureIssuedWithEffectiveDateArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.store_measure_issued.with_effective_date", uitext.EN, a.Body+" The termination takes effect on "+a.Date+".")
+	}
+	return uitext.CatalogMessage("notification.store_measure_issued.with_effective_date", uitext.ZhTW, a.Body+"本次終止合作自 "+a.Date+" 起生效。")
+}
+
 type StoreMeasureRequestDecidedAppealAcceptedBodyArgs struct {
 	Time string
 }
@@ -2137,6 +2150,31 @@ func StoreSuspendedTitle(l uitext.Locale) uitext.Message {
 		return uitext.CatalogMessage("notification.store_suspended.title", uitext.EN, "Your store has been suspended")
 	}
 	return uitext.CatalogMessage("notification.store_suspended.title", uitext.ZhTW, "店家已被停權")
+}
+
+type StoreSuspensionWithLiftedArgs struct {
+	Body string
+	Time string
+}
+
+func StoreSuspensionWithLifted(l uitext.Locale, a StoreSuspensionWithLiftedArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.store_suspension.with_lifted", uitext.EN, a.Body+" Your store suspension was lifted on "+a.Time+". You can run your store normally again.")
+	}
+	return uitext.CatalogMessage("notification.store_suspension.with_lifted", uitext.ZhTW, a.Body+"你的店家已於 "+a.Time+" 解除停權，可以恢復經營。")
+}
+
+type StoreSuspensionWithOtherActiveArgs struct {
+	Body string
+}
+
+func StoreSuspensionWithOtherActive(l uitext.Locale, a StoreSuspensionWithOtherActiveArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.store_suspension.with_other_active", uitext.EN, a.Body+" Another suspension on your store is still in effect.")
+	}
+	return uitext.CatalogMessage("notification.store_suspension.with_other_active", uitext.ZhTW, a.Body+"你的店家仍有其他停權生效中。")
 }
 
 type StoreUnsuspendedBodyArgs struct {

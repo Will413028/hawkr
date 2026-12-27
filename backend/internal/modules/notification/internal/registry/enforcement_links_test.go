@@ -31,7 +31,7 @@ func TestEveryNotificationIsClassifiedAndEnforcementOnesLinkToTheirDetail(t *tes
 		"order_cancelled_by_delegate_seller", "order_handling_due_soon_seller", "order_handling_overdue_seller", "transfer_succeeded_seller", "return_requested_seller", "not_received_reported_seller",
 		"after_sale_withdrawn_seller", "return_shipped_seller", "return_auto_approved_seller", "return_auto_refunded_seller", "return_lapsed_seller", "not_received_auto_approved_seller",
 		"return_approved_buyer", "return_rejected_buyer", "return_refunded_buyer", "return_lapsed_buyer", "return_confirmation_delayed_buyer", "not_received_approved_buyer",
-		"not_received_rejected_buyer", "seller_refund_buyer", "order_refunded_by_delegate_seller", "store_suspended", "store_unsuspended", "store_content_taken_down",
+		"not_received_rejected_buyer", "seller_refund_buyer", "order_refunded_by_delegate_seller", "store_suspended", "store_content_taken_down",
 		"store_measure_issued", "store_measure_revised", "store_measure_ended", "store_measure_revoked", "store_measure_request_decided", "kyc_approved",
 		"kyc_rejected", "store_case_inquiry", "store_deletion_requested", "store_closed", "store_resumed", "buyer_deletion_requested",
 		"payout_account_activated", "payout_account_deadline", "rfq_invited", "report_received", "store_report_received", "report_resolved",

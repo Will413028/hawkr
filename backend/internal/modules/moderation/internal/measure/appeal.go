@@ -106,7 +106,7 @@ func (s *Service) submitRequest(ctx context.Context, spec requestSpec, in sancti
 			}
 			var cases []uuid.UUID
 			if spec.kind == sanction.RequestKindAppeal {
-				if cases, err = lockCasesOfMeasure(ctx, q, row.ID); err != nil {
+				if cases, err = s.lockCasesOfMeasure(ctx, q, row.ID); err != nil {
 					return err
 				}
 			}
@@ -153,8 +153,8 @@ func (s *Service) submitRequest(ctx context.Context, spec requestSpec, in sancti
 	return result, nil
 }
 
-func lockCasesOfMeasure(ctx context.Context, q *store.Queries, measureID uuid.UUID) ([]uuid.UUID, error) {
-	ids, err := q.CasesOfMeasures(ctx, []uuid.UUID{measureID})
+func (s *Service) lockCasesOfMeasure(ctx context.Context, q *store.Queries, measureID uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := s.retain.CasesAffectedByAppealOf(ctx, []uuid.UUID{measureID})
 	if err != nil || len(ids) == 0 {
 		return nil, err
 	}
@@ -272,14 +272,22 @@ func (s *Service) DecideAppeal(ctx context.Context, measureID uuid.UUID, in sanc
 				}
 				return s.releaseClosedAppeal(ctx, decided.ID)
 			}
+			var suspension sanction.SuspensionAfter
 			var after store.ModerationMeasure
 			if in.Outcome == sanction.RequestAccepted {
+				wasInForce, err := ActiveMeasureIDs(ctx, q, row.AccountID, now)
+				if err != nil {
+					return err
+				}
 				adminID := in.AdminID
 				if after, err = s.revoke(ctx, q, plan, row, sanction.MeasureActor{AdminID: &adminID}, sanction.RevokeAppealAccepted, now, nil, ownRows{request: decide}); err != nil {
 					return err
 				}
+				if suspension, err = suspensionAfter(ctx, q, row.AccountID, wasInForce, []uuid.UUID{row.ID}, row.ID, now); err != nil {
+					return err
+				}
 			} else {
-				cases, err := lockCasesOfMeasure(ctx, q, row.ID)
+				cases, err := s.lockCasesOfMeasure(ctx, q, row.ID)
 				if err != nil {
 					return err
 				}
@@ -302,7 +310,7 @@ func (s *Service) DecideAppeal(ctx context.Context, measureID uuid.UUID, in sanc
 			}
 			if err := events.Publish(ctx, s.d.Events, sanction.MeasureRequestDecided{
 				EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, RequestID: decided.ID, Kind: sanction.RequestKind(decided.Kind),
-				StoreID: *row.StoreID, AccountID: row.AccountID, Outcome: in.Outcome,
+				StoreID: *row.StoreID, AccountID: row.AccountID, Outcome: in.Outcome, Suspension: suspension,
 			}); err != nil {
 				return err
 			}

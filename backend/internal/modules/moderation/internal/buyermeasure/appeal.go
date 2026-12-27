@@ -68,7 +68,7 @@ func (s *Service) lockAppealCases(ctx context.Context, measureIDs, violationIDs 
 	q := s.q(ctx)
 	var ids []uuid.UUID
 	if len(measureIDs) > 0 {
-		cases, err := q.CasesOfMeasures(ctx, measureIDs)
+		cases, err := s.d.Retain.CasesAffectedByAppealOf(ctx, measureIDs)
 		if err != nil {
 			return nil, err
 		}

@@ -15,6 +15,16 @@ type MeasureRevised = sanction.MeasureRevised
 
 type MeasureEnded = sanction.MeasureEnded
 
+type TerminationTookEffect = sanction.TerminationTookEffect
+
+type SuspensionAfter = sanction.SuspensionAfter
+
+const (
+	SuspensionUnaffected = sanction.SuspensionUnaffected
+	SuspensionContinues  = sanction.SuspensionContinues
+	SuspensionLifted     = sanction.SuspensionLifted
+)
+
 type MeasureRevoked = sanction.MeasureRevoked
 
 type MeasureRequestSubmitted = sanction.MeasureRequestSubmitted

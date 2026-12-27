@@ -187,7 +187,7 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 		channels []string
 	}{
 		{"停權", func() {
-			emit(t, f, seller.StoreSuspended{StoreID: storeID, AccountID: owner, SuspensionID: uuid.NewV7(), EventID: uuid.NewV7(), OccurredAt: governanceAt})
+			emit(t, f, moderation.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), Kind: moderation.MeasureSuspension, OccurredAt: governanceAt, AppealDeadline: governanceAt.Add(moderation.AppealWindow)})
 		}, "store_suspended", []string{"EMAIL", "PUSH"}},
 		{"商店關閉", func() {
 			emit(t, f, seller.StoreClosed{StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
@@ -195,9 +195,6 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 		{"取消關閉", func() {
 			emit(t, f, seller.StoreResumed{StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
 		}, "store_resumed", []string{"EMAIL", "PUSH"}},
-		{"解除停權", func() {
-			emit(t, f, seller.StoreUnsuspended{StoreID: storeID, AccountID: owner, SuspensionID: uuid.NewV7(), EventID: uuid.NewV7(), OccurredAt: governanceAt})
-		}, "store_unsuspended", []string{"EMAIL", "PUSH"}},
 		{"內容下架", func() {
 			emit(t, f, moderation.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), Kind: moderation.MeasureContentTakedown, Contents: make([]contentkind.ContentRef, 2), OccurredAt: governanceAt, AppealDeadline: governanceAt.Add(moderation.AppealWindow)})
 		}, "store_content_taken_down", []string{"EMAIL", "PUSH"}},
@@ -243,16 +240,17 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 		t.Fatalf("收件匣列的受眾與店 = %s %v（%v）", audience, rowStore, err)
 	}
 
-	suspension := f.inboxTypes(t, owner)
-	emit(t, f, moderation.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), Kind: moderation.MeasureSuspension, OccurredAt: governanceAt})
-	if got := f.inboxTypes(t, owner); !slices.Equal(got, suspension) {
-		t.Errorf("停權措施由 StoreSuspended 通知，不另發：%v → %v", suspension, got)
+	before := f.inboxTypes(t, owner)
+	emit(t, f, seller.StoreSuspended{StoreID: storeID, AccountID: owner, SuspensionID: uuid.NewV7(), EventID: uuid.NewV7(), OccurredAt: governanceAt})
+	emit(t, f, seller.StoreUnsuspended{StoreID: storeID, AccountID: owner, SuspensionID: uuid.NewV7(), EventID: uuid.NewV7(), OccurredAt: governanceAt})
+	if got := f.inboxTypes(t, owner); !slices.Equal(got, before) {
+		t.Errorf("店家進出停權不另發通知：%v → %v", before, got)
 	}
 	closedOwner, closedStore := f.storeOwner(t)
 	if _, err := sellerfixture.Close(context.Background(), f.db, f.sellerMod, closedOwner); err != nil {
 		t.Fatal(err)
 	}
-	emit(t, f, seller.StoreSuspended{StoreID: closedStore, AccountID: closedOwner, SuspensionID: uuid.NewV7(), EventID: uuid.NewV7(), OccurredAt: governanceAt})
+	emit(t, f, moderation.MeasureCreated{StoreID: closedStore, AccountID: closedOwner, MeasureID: uuid.NewV7(), Kind: moderation.MeasureSuspension, OccurredAt: governanceAt, AppealDeadline: governanceAt.Add(moderation.AppealWindow)})
 	if got := f.inboxTypes(t, closedOwner); !slices.Equal(got, []string{"store_closed"}) {
 		t.Errorf("已關閉的店只收關閉通知，之後的店家通知不寫收件匣：%v", got)
 	}
@@ -685,5 +683,20 @@ func TestAnAcceptedAppealSendsOnlyTheAppealResult(t *testing.T) {
 	want := []string{"enforcement_appeal_decided", "enforcement_appeal_decided", "enforcement_appeal_decided", "enforcement_appeal_decided"}
 	if got := f.inboxTypes(t, account); !slices.Equal(got, want) {
 		t.Fatalf("申覆成立各只有一則 %v", got)
+	}
+}
+
+func TestEverySuspensionMeasureIsAnnouncedOnce(t *testing.T) {
+	f := setupGovernance(t, nil)
+	owner, storeID := f.storeOwner(t)
+	suspension := func(measure uuid.UUID) moderation.MeasureCreated {
+		return moderation.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: measure, Kind: moderation.MeasureSuspension, OccurredAt: governanceAt, AppealDeadline: governanceAt.Add(moderation.AppealWindow)}
+	}
+	first, second := uuid.NewV7(), uuid.NewV7()
+	for _, id := range []uuid.UUID{first, second, first} {
+		emit(t, f, suspension(id))
+	}
+	if got := f.inboxTypes(t, owner); !slices.Equal(got, []string{"store_suspended", "store_suspended"}) {
+		t.Errorf("兩筆停權各一則、重送不重複：%v", got)
 	}
 }

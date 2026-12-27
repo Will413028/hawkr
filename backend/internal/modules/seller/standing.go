@@ -68,7 +68,7 @@ func (m *Module) EffectiveSanctions(ctx context.Context, now time.Time) (map[int
 	return m.stores.EffectiveSanctions(ctx, now)
 }
 
-func (m *Module) EnterTerminationClosing(ctx context.Context, accountID int64, restrictionID uuid.UUID, cancelUnshippedOrders bool) error {
+func (m *Module) EnterTerminationClosing(ctx context.Context, accountID int64, restrictionID uuid.UUID, cancelUnshippedOrders bool) (bool, error) {
 	return m.stores.EnterTermination(ctx, accountID, restrictionID, cancelUnshippedOrders)
 }
 

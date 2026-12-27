@@ -14,7 +14,7 @@ import (
 )
 
 var governanceTypes = []Entry{
-	storeSuspended, storeUnsuspended, storeContentTakenDown,
+	storeSuspended, storeContentTakenDown,
 	storeMeasureIssued, storeMeasureRevised, storeMeasureEnded, storeMeasureRevoked, storeMeasureRequestDecided,
 	kycApproved, kycRejected, storeCaseInquiry,
 	storeDeletionRequested, storeClosed, storeResumed, buyerDeletionRequested, delegationSessionEnded,
@@ -121,46 +121,46 @@ func buyerExpand[P any](buyerID func(P) int64) func(ctx context.Context, r Resol
 }
 
 type StoreSuspendedParams struct {
-	StoreID      int64     `json:"store_id"`
-	SuspensionID uuid.UUID `json:"suspension_id"`
-	OccurredAt   time.Time `json:"occurred_at"`
+	StoreID    int64     `json:"store_id"`
+	MeasureID  uuid.UUID `json:"measure_id"`
+	OccurredAt time.Time `json:"occurred_at"`
+
+	AppealDeadline *time.Time `json:"appeal_deadline"`
 }
 
-type StoreUnsuspendedParams struct {
-	StoreID      int64     `json:"store_id"`
-	SuspensionID uuid.UUID `json:"suspension_id"`
-	OccurredAt   time.Time `json:"occurred_at"`
-}
+const (
+	StoreSuspensionContinues = "CONTINUES"
+	StoreSuspensionLifted    = "LIFTED"
+)
 
-func suspensionKey(storeID int64, suspensionID uuid.UUID) string {
-	return strconv.FormatInt(storeID, 10) + "/" + suspensionID.String()
+func withStoreSuspension(l uitext.Locale, c Content, suspension string, at time.Time) (Content, error) {
+	switch suspension {
+	case "":
+		return c, nil
+	case StoreSuspensionContinues:
+		c.Fragments = append(c.Fragments, c.Body)
+		c.Body = text.StoreSuspensionWithOtherActive(l, text.StoreSuspensionWithOtherActiveArgs{Body: c.Body.String()})
+	case StoreSuspensionLifted:
+		c.Fragments = append(c.Fragments, c.Body)
+		c.Body = text.StoreSuspensionWithLifted(l, text.StoreSuspensionWithLiftedArgs{Body: c.Body.String(), Time: messageTime(l, at)})
+	default:
+		return Content{}, fmt.Errorf("停權狀態 %q 沒有文案", suspension)
+	}
+	return c, nil
 }
 
 var storeSuspended = Define(withStore(Definition[StoreSuspendedParams]{
 	Name:              "store_suspended",
 	StateHint:         model.StateHintSellerStatus,
-	IdempotencySource: "seller.StoreSuspended.StoreID 與 SuspensionID",
-	IdempotencyKey:    func(p StoreSuspendedParams) string { return suspensionKey(p.StoreID, p.SuspensionID) },
+	IdempotencySource: "moderation.MeasureCreated 或 moderation.TerminationTookEffect 的 MeasureID",
+	IdempotencyKey:    func(p StoreSuspendedParams) string { return p.MeasureID.String() },
 	OccurredAt:        func(p StoreSuspendedParams) time.Time { return p.OccurredAt },
 	Expand:            storeExpand(func(p StoreSuspendedParams) int64 { return p.StoreID }),
 	Text: func(l uitext.Locale, p StoreSuspendedParams) (Content, error) {
-		return Content{Title: text.StoreSuspendedTitle(l), Body: text.StoreSuspendedBody(l, text.StoreSuspendedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
+		return withAppealDeadline(l, Content{Title: text.StoreSuspendedTitle(l), Body: text.StoreSuspendedBody(l, text.StoreSuspendedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, p.AppealDeadline), nil
 	},
-	DeepLink: func(StoreSuspendedParams) string { return sellerSuspendedPath },
-	Example:  StoreSuspendedParams{StoreID: 11, SuspensionID: exampleBuyerMeasureID, OccurredAt: exampleAt},
-}, inboxPushEmail))
-
-var storeUnsuspended = Define(withStore(Definition[StoreUnsuspendedParams]{
-	Name:              "store_unsuspended",
-	StateHint:         model.StateHintSellerStatus,
-	IdempotencySource: "seller.StoreUnsuspended.StoreID 與 SuspensionID",
-	IdempotencyKey:    func(p StoreUnsuspendedParams) string { return suspensionKey(p.StoreID, p.SuspensionID) },
-	OccurredAt:        func(p StoreUnsuspendedParams) time.Time { return p.OccurredAt },
-	Expand:            storeExpand(func(p StoreUnsuspendedParams) int64 { return p.StoreID }),
-	Text: func(l uitext.Locale, p StoreUnsuspendedParams) (Content, error) {
-		return Content{Title: text.StoreUnsuspendedTitle(l), Body: text.StoreUnsuspendedBody(l, text.StoreUnsuspendedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
-	},
-	Example: StoreUnsuspendedParams{StoreID: 11, SuspensionID: exampleBuyerMeasureID, OccurredAt: exampleAt},
+	DeepLink: func(p StoreSuspendedParams) string { return measurePath(p.MeasureID) },
+	Example:  StoreSuspendedParams{StoreID: 11, MeasureID: exampleMeasureID, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
 type StoreContentTakenDownParams struct {
@@ -195,6 +195,7 @@ type StoreMeasureIssuedParams struct {
 	Kind       string    `json:"kind"`
 	OccurredAt time.Time `json:"occurred_at"`
 
+	StartsAt       *time.Time `json:"starts_at"`
 	AppealDeadline *time.Time `json:"appeal_deadline"`
 }
 
@@ -220,6 +221,10 @@ var storeMeasureIssued = Define(withStore(Definition[StoreMeasureIssuedParams]{
 			out = Content{Title: text.StoreMeasureIssuedTerminationTitle(l), Body: text.StoreMeasureIssuedTerminationBody(l, text.StoreMeasureIssuedTerminationBodyArgs{Time: t})}
 		default:
 			return Content{}, fmt.Errorf("措施種類 %q 沒有文案", p.Kind)
+		}
+		if p.Kind == MeasureKindTermination && p.StartsAt != nil && p.StartsAt.After(p.OccurredAt) {
+			out.Fragments = append(out.Fragments, out.Body)
+			out.Body = text.StoreMeasureIssuedWithEffectiveDate(l, text.StoreMeasureIssuedWithEffectiveDateArgs{Body: out.Body.String(), Date: messageTime(l, *p.StartsAt)})
 		}
 		return withAppealDeadline(l, out, p.AppealDeadline), nil
 	},
@@ -257,6 +262,15 @@ type StoreMeasureStateParams struct {
 	StoreID    int64     `json:"store_id"`
 	MeasureID  uuid.UUID `json:"measure_id"`
 	OccurredAt time.Time `json:"occurred_at"`
+
+	StoreSuspension string `json:"store_suspension,omitempty"`
+}
+
+func measureStateText(l uitext.Locale, p StoreMeasureStateParams, own Content) (Content, error) {
+	if p.StoreSuspension == StoreSuspensionLifted {
+		return Content{Title: text.StoreUnsuspendedTitle(l), Body: text.StoreUnsuspendedBody(l, text.StoreUnsuspendedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
+	}
+	return withStoreSuspension(l, own, p.StoreSuspension, p.OccurredAt)
 }
 
 var storeMeasureEnded = Define(withStore(Definition[StoreMeasureStateParams]{
@@ -267,7 +281,7 @@ var storeMeasureEnded = Define(withStore(Definition[StoreMeasureStateParams]{
 	OccurredAt:        func(p StoreMeasureStateParams) time.Time { return p.OccurredAt },
 	Expand:            storeExpand(func(p StoreMeasureStateParams) int64 { return p.StoreID }),
 	Text: func(l uitext.Locale, p StoreMeasureStateParams) (Content, error) {
-		return Content{Title: text.StoreMeasureEndedTitle(l), Body: text.StoreMeasureEndedBody(l, text.StoreMeasureEndedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
+		return measureStateText(l, p, Content{Title: text.StoreMeasureEndedTitle(l), Body: text.StoreMeasureEndedBody(l, text.StoreMeasureEndedBodyArgs{Time: messageTime(l, p.OccurredAt)})})
 	},
 	DeepLink: func(p StoreMeasureStateParams) string { return measurePath(p.MeasureID) },
 	Example:  StoreMeasureStateParams{StoreID: 11, MeasureID: exampleMeasureID, OccurredAt: exampleAt},
@@ -281,7 +295,7 @@ var storeMeasureRevoked = Define(withStore(Definition[StoreMeasureStateParams]{
 	OccurredAt:        func(p StoreMeasureStateParams) time.Time { return p.OccurredAt },
 	Expand:            storeExpand(func(p StoreMeasureStateParams) int64 { return p.StoreID }),
 	Text: func(l uitext.Locale, p StoreMeasureStateParams) (Content, error) {
-		return Content{Title: text.StoreMeasureRevokedTitle(l), Body: text.StoreMeasureRevokedBody(l, text.StoreMeasureRevokedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
+		return measureStateText(l, p, Content{Title: text.StoreMeasureRevokedTitle(l), Body: text.StoreMeasureRevokedBody(l, text.StoreMeasureRevokedBodyArgs{Time: messageTime(l, p.OccurredAt)})})
 	},
 	DeepLink: func(p StoreMeasureStateParams) string { return measurePath(p.MeasureID) },
 	Example:  StoreMeasureStateParams{StoreID: 11, MeasureID: exampleMeasureID, OccurredAt: exampleAt},
@@ -294,6 +308,16 @@ type StoreMeasureRequestDecidedParams struct {
 	RequestKind string    `json:"request_kind"`
 	Outcome     string    `json:"outcome"`
 	OccurredAt  time.Time `json:"occurred_at"`
+
+	StoreSuspension string `json:"store_suspension,omitempty"`
+}
+
+func requestDecidedWithSuspensionText(l uitext.Locale, p StoreMeasureRequestDecidedParams) (Content, error) {
+	c, err := requestDecidedText(l, p)
+	if err != nil {
+		return Content{}, err
+	}
+	return withStoreSuspension(l, c, p.StoreSuspension, p.OccurredAt)
 }
 
 func requestDecidedText(l uitext.Locale, p StoreMeasureRequestDecidedParams) (Content, error) {
@@ -338,7 +362,7 @@ var storeMeasureRequestDecided = Define(withStore(Definition[StoreMeasureRequest
 		}
 		return StoreRecipient(ctx, r, p.StoreID)
 	},
-	Text:     requestDecidedText,
+	Text:     requestDecidedWithSuspensionText,
 	DeepLink: func(p StoreMeasureRequestDecidedParams) string { return measurePath(p.MeasureID) },
 	Example:  StoreMeasureRequestDecidedParams{StoreID: 11, MeasureID: exampleMeasureID, RequestID: exampleRequestID, RequestKind: RequestKindAppeal, Outcome: RequestOutcomeRejected, OccurredAt: exampleAt},
 }, inboxPushEmail))

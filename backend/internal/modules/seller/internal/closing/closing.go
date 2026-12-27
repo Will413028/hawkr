@@ -97,7 +97,8 @@ func (s *Service) BeginDeletion(ctx context.Context, storeID int64) error {
 		if err != nil {
 			return err
 		}
-		return s.enter(ctx, q, current, model.DeletionClosing())
+		_, err = s.enter(ctx, q, current, model.DeletionClosing())
+		return err
 	})
 }
 
@@ -184,7 +185,8 @@ func (s *Service) CloseCurrent(ctx context.Context, accountID int64) (model.Stor
 		if err := model.Authorize(uitext.LocaleFrom(ctx), loaded, model.CapAccountClose); err != nil {
 			return err
 		}
-		return s.enter(ctx, q, current, model.OwnerClosing())
+		_, err = s.enter(ctx, q, current, model.OwnerClosing())
+		return err
 	})
 }
 
@@ -234,24 +236,24 @@ func (s *Service) addReason(ctx context.Context, q *store.Queries, storeID int64
 	return added == 1, err
 }
 
-func (s *Service) enter(ctx context.Context, q *store.Queries, current store.SellerStore, reason model.ClosingReason) error {
+func (s *Service) enter(ctx context.Context, q *store.Queries, current store.SellerStore, reason model.ClosingReason) (bool, error) {
 	if current.Status == string(model.Closed) {
-		return nil
+		return false, nil
 	}
 	added, err := s.addReason(ctx, q, current.StoreID, reason)
 	if err != nil {
-		return err
+		return false, err
 	}
 	now := s.now()
 	if current.Status == string(model.Active) {
 		if err := s.startClosing(ctx, q, current, reason, now); err != nil {
-			return err
+			return false, err
 		}
 	}
 	if !added {
-		return nil
+		return false, nil
 	}
-	return events.Publish(ctx, s.d.Events, model.StoreClosingReasonAdded{
+	return true, events.Publish(ctx, s.d.Events, model.StoreClosingReasonAdded{
 		EventID: uuid.NewV7(), OccurredAt: now, StoreID: current.StoreID, AccountID: current.AccountID, Reason: reason.Kind,
 	})
 }
@@ -273,7 +275,7 @@ func (s *Service) publishClosing(ctx context.Context, current store.SellerStore,
 	})
 }
 
-func (s *Service) EnterTermination(ctx context.Context, q *store.Queries, current store.SellerStore, measureID uuid.UUID, cancelUnshippedOrders bool) error {
+func (s *Service) EnterTermination(ctx context.Context, q *store.Queries, current store.SellerStore, measureID uuid.UUID, cancelUnshippedOrders bool) (bool, error) {
 	reason := model.TerminationClosing(measureID)
 	reason.CancelUnshippedOrders = cancelUnshippedOrders
 	return s.enter(ctx, q, current, reason)

@@ -15,6 +15,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/endnotice"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/ledger"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retain"
@@ -301,7 +302,7 @@ func (s *Service) create(ctx context.Context, in CreateInput, ownRows func(conte
 	if err := s.linkCase(ctx, q, in, measureID, linked, now); err != nil {
 		return CreateResult{}, nil, err
 	}
-	if err := s.scheduleEndNotice(ctx, measureID, in.Period.EndsAt); err != nil {
+	if err := endnotice.Schedule(ctx, s.d.Jobs, measureID, in.Period.EndsAt); err != nil {
 		return CreateResult{}, nil, err
 	}
 	if deleted {
@@ -439,7 +440,7 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (Measure, error) {
 		if err != nil {
 			return fmt.Errorf("moderation：改買家措施期限：%w", err)
 		}
-		if err := s.scheduleEndNotice(ctx, row.ID, in.Period.EndsAt); err != nil {
+		if err := endnotice.Schedule(ctx, s.d.Jobs, row.ID, in.Period.EndsAt); err != nil {
 			return err
 		}
 		other, err := s.otherActive(ctx, buyerID, row.ID, now)

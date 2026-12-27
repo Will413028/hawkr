@@ -15,14 +15,14 @@ import (
 func measureCreatedIntent(e moderation.MeasureCreated) (name string, params any, ok bool) {
 	switch e.Kind {
 	case moderation.MeasureSuspension:
-		return "", nil, false
+		return "store_suspended", registry.StoreSuspendedParams{StoreID: e.StoreID, MeasureID: e.MeasureID, OccurredAt: e.OccurredAt, AppealDeadline: &e.AppealDeadline}, true
 	case moderation.MeasureContentTakedown:
 		return "store_content_taken_down", registry.StoreContentTakenDownParams{
 			StoreID: e.StoreID, MeasureID: e.MeasureID, ItemCount: len(e.Contents), OccurredAt: e.OccurredAt, AppealDeadline: &e.AppealDeadline,
 		}, true
 	case moderation.MeasureWarning, moderation.MeasureTermination:
 		return "store_measure_issued", registry.StoreMeasureIssuedParams{
-			StoreID: e.StoreID, MeasureID: e.MeasureID, Kind: string(e.Kind), OccurredAt: e.OccurredAt, AppealDeadline: &e.AppealDeadline,
+			StoreID: e.StoreID, MeasureID: e.MeasureID, Kind: string(e.Kind), OccurredAt: e.OccurredAt, StartsAt: &e.StartsAt, AppealDeadline: &e.AppealDeadline,
 		}, true
 	}
 	return "", nil, false
@@ -34,6 +34,7 @@ func requestDecidedIntent(e moderation.MeasureRequestDecided) (name string, para
 	}
 	return "store_measure_request_decided", registry.StoreMeasureRequestDecidedParams{
 		StoreID: e.StoreID, MeasureID: e.MeasureID, RequestID: e.RequestID, RequestKind: string(e.Kind), Outcome: string(e.Outcome), OccurredAt: e.OccurredAt,
+		StoreSuspension: string(e.Suspension),
 	}, nil
 }
 
