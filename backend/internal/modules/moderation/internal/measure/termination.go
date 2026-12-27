@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 	"uuid"
 
@@ -70,11 +71,29 @@ func (s *Service) EffectTermination(ctx context.Context, measureID uuid.UUID) er
 		if !entered || !m.StartsAt.After(m.CreatedAt) {
 			return nil
 		}
+		deadline, err := s.openAppealDeadline(ctx, m)
+		if err != nil {
+			return err
+		}
 		return events.Publish(ctx, s.d.Events, sanction.TerminationTookEffect{
 			EventID: uuid.NewV7(), OccurredAt: at, MeasureID: m.ID, StoreID: *m.StoreID, AccountID: m.AccountID,
-			AppealDeadline: (sanction.Measure{Kind: sanction.MeasureTermination, CreatedAt: m.CreatedAt, StartsAt: m.StartsAt}).AppealDeadline(),
+			AppealDeadline: deadline,
 		})
 	})
+}
+
+func (s *Service) openAppealDeadline(ctx context.Context, m store.ModerationMeasure) (*time.Time, error) {
+	requests, err := store.New(s.d.DB.Conn(ctx)).RequestsByMeasures(ctx, []uuid.UUID{m.ID})
+	if err != nil {
+		return nil, fmt.Errorf("moderation：讀取措施 %s 的申覆：%w", m.ID, err)
+	}
+	if slices.ContainsFunc(requests, func(r store.ModerationMeasureRequest) bool {
+		return r.Kind == string(sanction.RequestKindAppeal)
+	}) {
+		return nil, nil
+	}
+	deadline := sanction.AppealDeadline(sanction.MeasureTermination, m.CreatedAt, m.StartsAt)
+	return &deadline, nil
 }
 
 func laterOf(a, b time.Time) time.Time {

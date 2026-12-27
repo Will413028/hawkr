@@ -150,8 +150,23 @@ func TestOnlyAScheduledTerminationAnnouncesWhenItTakesEffect(t *testing.T) {
 	f.enterClosing(t, later)
 	f.enterClosing(t, later)
 	got := took.all()
-	if len(got) != 1 || got[0].MeasureID != later.ID || !got[0].AppealDeadline.Equal(later.StartsAt.Add(4416*time.Hour)) {
+	if len(got) != 1 || got[0].MeasureID != later.ID || got[0].AppealDeadline == nil || !got[0].AppealDeadline.Equal(later.StartsAt.Add(4416*time.Hour)) {
 		t.Fatalf("預告終止生效發一次：%+v", got)
+	}
+}
+
+func TestATerminationAppealedDuringItsNoticeOffersNoSecondAppeal(t *testing.T) {
+	t.Parallel()
+	f := setupSanctions(t)
+	took := record[TerminationTookEffect](f)
+	accountID, s := f.open(t)
+	m := f.terminate(t, s.StoreID, seller.GroundNotice)
+	f.appeal(t, accountID, f.measureOf(t, m.ID), "沒有這回事")
+	f.now = m.StartsAt
+	f.enterClosing(t, m)
+	got := took.all()
+	if len(got) != 1 || got[0].AppealDeadline != nil {
+		t.Fatalf("已申覆過就不再提示申覆期限：%+v", got)
 	}
 }
 

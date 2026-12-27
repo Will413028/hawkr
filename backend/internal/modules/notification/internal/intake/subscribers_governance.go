@@ -17,7 +17,7 @@ import (
 )
 
 func (s *Service) OnTerminationTookEffect(ctx context.Context, e moderation.TerminationTookEffect) error {
-	return s.Accept(ctx, "store_suspended", registry.StoreSuspendedParams{StoreID: e.StoreID, MeasureID: e.MeasureID, OccurredAt: e.OccurredAt, AppealDeadline: &e.AppealDeadline})
+	return s.Accept(ctx, "store_suspended", registry.StoreSuspendedParams{StoreID: e.StoreID, MeasureID: e.MeasureID, OccurredAt: e.OccurredAt, AppealDeadline: e.AppealDeadline})
 }
 
 func (s *Service) OnMeasureCreated(ctx context.Context, e moderation.MeasureCreated) error {

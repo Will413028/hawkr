@@ -1245,7 +1245,7 @@ type TerminationTookEffect struct {
 	EventID            uuid.UUID
 	MeasureID          uuid.UUID
 	StoreID, AccountID int64
-	AppealDeadline     time.Time
+	AppealDeadline     *time.Time
 }
 
 type MeasureEnded struct {
