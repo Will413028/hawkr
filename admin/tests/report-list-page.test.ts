@@ -313,7 +313,7 @@ test("所有通報：不篩狀態；欄位是店家、類別（生效的）、�
 	);
 });
 
-test("類別篩選的選項：待分案 12 類、案件 12 類（沒有其他）、所有通報 13 類，第一個是「所有類別」；換分頁清掉篩選", async () => {
+test("類別篩選的選項：待分案 12 類、案件 16 類（沒有其他）、所有通報 17 類，第一個是「所有類別」；換分頁清掉篩選", async () => {
 	const requests: Req[] = [];
 	await openList({
 		listReports: (req) => {
@@ -333,7 +333,7 @@ test("類別篩選的選項：待分案 12 類、案件 12 類（沒有其他）
 	assert.equal(requests[1].category, PolicyCategory.FRAUD);
 	await click("案件");
 	await until(
-		() => texts().length === 13 && !texts().includes("其他"),
+		() => texts().length === 17 && !texts().includes("其他"),
 		"案件分頁的選項",
 	);
 	assert.ok(texts().includes("干擾或濫用平台"));
@@ -343,7 +343,7 @@ test("類別篩選的選項：待分案 12 類、案件 12 類（沒有其他）
 		"換分頁清掉類別篩選",
 	);
 	await click("所有通報");
-	await until(() => texts().length === 14, "所有通報分頁的選項");
+	await until(() => texts().length === 18, "所有通報分頁的選項");
 	assert.ok(texts().includes("其他") && texts().includes("干擾或濫用平台"));
 });
 

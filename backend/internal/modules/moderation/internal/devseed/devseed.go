@@ -28,6 +28,7 @@ var clearSQL = []string{
 	`DELETE FROM moderation.measure_findings WHERE measure_id IN (SELECT id FROM moderation.measures WHERE store_id = ANY($1))`,
 	`DELETE FROM moderation.measure_revisions WHERE measure_id IN (SELECT id FROM moderation.measures WHERE store_id = ANY($1))`,
 	`DELETE FROM moderation.measure_contents WHERE measure_id IN (SELECT id FROM moderation.measures WHERE store_id = ANY($1))`,
+	`DELETE FROM moderation.case_measures WHERE measure_id IN (SELECT id FROM moderation.measures WHERE store_id = ANY($1))`,
 	`DELETE FROM moderation.measures WHERE store_id = ANY($1)`,
 	`DELETE FROM moderation.finding_authority_orders WHERE violation_id IN (SELECT id FROM moderation.violations WHERE store_id = ANY($1))`,
 	`DELETE FROM moderation.authority_target_notice_history WHERE order_id IN (SELECT order_id FROM moderation.authority_order_targets WHERE store_id = ANY($1) OR account_id IN (SELECT account_id FROM seller.pub_store_standings() WHERE store_id = ANY($1)))`,

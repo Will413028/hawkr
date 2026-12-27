@@ -36,7 +36,7 @@ import { report, T0, ts } from "./fixtures/report-fixtures";
 
 const [AWAITING, CASES, ALL] = REPORT_LIST_TABS;
 
-test("三個分頁：待分案｜案件｜所有通報，各自的來源與類別選項（檢舉人可選的 12 類、平台判定的 12 類、全部 13 類）", () => {
+test("三個分頁：待分案｜案件｜所有通報，各自的來源與類別選項（檢舉人可選的 12 類、平台判定的 16 類、全部 17 類）", () => {
 	assert.deepEqual(
 		REPORT_LIST_TABS.map((tab) => [tab.key, tab.label, tab.source]),
 		[
@@ -49,8 +49,8 @@ test("三個分頁：待分案｜案件｜所有通報，各自的來源與類�
 	assert.equal(CASES.categories, STORE_ASSESSABLE_CATEGORIES);
 	assert.equal(ALL.categories, ALL_CATEGORIES);
 	assert.equal(AWAITING.categories.length, 12);
-	assert.equal(CASES.categories.length, 12);
-	assert.equal(ALL.categories.length, 13);
+	assert.equal(CASES.categories.length, 16);
+	assert.equal(ALL.categories.length, 17);
 });
 
 test("待分案分頁：ListReports 只列 AWAITING_TRIAGE；沒有篩選時不帶類別", () => {

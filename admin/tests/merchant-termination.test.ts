@@ -161,8 +161,8 @@ test("文字窮舉 enum：種類、依據、終止事由、撤銷原因（共用
 		TERMINATION: MeasureKind.TERMINATION,
 		CONTENT_TAKEDOWN: MeasureKind.CONTENT_TAKEDOWN,
 	});
-	assert.equal(measureKindLabel(MeasureKind.BUYER_RESTRICTION), "未知");
-	assert.equal(measureKindLabel(MeasureKind.ACCOUNT_SUSPENSION), "未知");
+	assert.equal(measureKindLabel(MeasureKind.BUYER_RESTRICTION), "限制買家功能");
+	assert.equal(measureKindLabel(MeasureKind.ACCOUNT_SUSPENSION), "停權");
 	assertCatalogCovers("measureBasisLabel", measureBasisLabel, MeasureBasis);
 	assertCatalogCovers(
 		"terminationGroundLabel",
@@ -346,7 +346,7 @@ test("請求：事由是選項的 ground，依據只帶選項要的欄位，沒�
 	);
 	assert.deepEqual(plain, {
 		requestId: "rid",
-		storeId: "100",
+		subject: { case: "storeId", value: "100" },
 		statement: "店家已停業",
 		note: "電話確認",
 		measure: {
@@ -426,7 +426,11 @@ test("請求：事由是選項的 ground，依據只帶選項要的欄位，沒�
 			sourceMeasureId: "9",
 		},
 	});
-	assert.equal(fromLinked.storeId, "200", "關聯終止的目標是該列帳號的店家");
+	assert.equal(
+		fromLinked.subject?.value,
+		"200",
+		"關聯終止的目標是該列帳號的店家",
+	);
 });
 
 test("request_id 的鍵：只含會送出的欄位；同一份內容沿用，內容改過換新的", () => {

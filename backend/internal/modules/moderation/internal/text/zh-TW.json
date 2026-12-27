@@ -233,6 +233,10 @@
       "message": "申覆待裁定，請先裁定",
       "description": "admin 不能做動作：申覆待裁定，要先裁定（APPEAL_PENDING）。"
     },
+    "action_unavailable.buyer_statement_fixed": {
+      "message": "買家處分的理由不能修改",
+      "description": "admin 不能改買家處分的理由（BUYER_STATEMENT_FIXED）。"
+    },
     "action_unavailable.content_takedown_revoke_only": {
       "message": "內容下架沒有結束時間，要讓內容恢復請撤銷措施，或接受賣家的申覆",
       "description": "admin 不能延長、縮短或結束內容下架：內容下架沒有結束時間，也沒有結束入口，恢復內容只能撤銷或接受申覆（CONTENT_TAKEDOWN_REVOKE_ONLY）。"
@@ -421,13 +425,33 @@
       "message": "從這個案件建立的措施還沒有撤銷，不能決定不採取措施；請先撤銷措施。",
       "description": "案件不能決定不採取措施：有未撤銷的導出措施（CaseBlock.UNREVOKED_MEASURE_EXISTS）。"
     },
+    "case_measure.case_closed": {
+      "message": "案件已結案，不能再掛處分",
+      "description": "建立處分帶的案件已經結案。"
+    },
+    "case_measure.subject_mismatch": {
+      "message": "處分的對象必須是這個案件的當事人",
+      "description": "建立處分帶的案件，當事人與處分對象不同。"
+    },
+    "case_measure.violation_required": {
+      "message": "掛到案件的處分必須以違規認定為依據",
+      "description": "建立店家處分帶案件，但依據是風險或合約條款。"
+    },
     "decide.action_invalid": {
       "message": "處置種類不合法",
-      "description": "處置種類不是 HIDE、WARN、BAN、TAKEDOWN。"
+      "description": "處置種類不是 HIDE、WARN、RESTRICT、BAN、TAKEDOWN。"
     },
     "decide.action_not_for_target": {
       "message": "這個處置不適用於這種對象",
       "description": "處置種類與對象種類的搭配不合法。"
+    },
+    "decide.action_shape": {
+      "message": "沒有選處置時不填類別、嚴重度、理由與期限",
+      "description": "違規但沒有處置，卻帶了處置的欄位。"
+    },
+    "decide.already_hidden": {
+      "message": "這則內容已經被隱藏",
+      "description": "隱藏的對象已有未還原的隱藏。"
     },
     "decide.ban_not_buyer": {
       "message": "作者不是買家，不能停權",
@@ -441,6 +465,10 @@
       "message": "認定類別不適用這個處置",
       "description": "認定類別不在這個處置接受的子集。"
     },
+    "decide.content_gone": {
+      "message": "內容已刪除，不能隱藏；要處分請改用警告",
+      "description": "隱藏時內容已經刪除或清除。"
+    },
     "decide.decision_invalid": {
       "message": "決定不合法",
       "description": "決定不是違規或不違規。"
@@ -453,9 +481,26 @@
       "message": "店家寫的內容不能隱藏，要用內容下架",
       "description": "隱藏的對象是店家寫的內容。"
     },
+    "decide.no_violation_has_measure": {
+      "message": "本案建立的處分還在生效，請先撤銷才能結成不違規",
+      "description": "不違規的決定被本案建立且仍生效的處分擋下。"
+    },
     "decide.no_violation_shape": {
-      "message": "不違規不帶類別、處置與理由",
-      "description": "決定是不違規卻帶了類別、處置、理由、店家或嚴重度。"
+      "message": "不違規不帶處置、類別、嚴重度、理由與期限",
+      "description": "決定是不違規卻帶了處置的欄位。"
+    },
+    "decide.note_too_long": {
+      "message": "給檢舉人的說明不能超過 {max} 個字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "決定的說明超過上限。max 是 model.MaxDecisionNoteRunes。"
+    },
+    "decide.period_not_allowed": {
+      "message": "這個處置沒有期限",
+      "description": "警告、隱藏或下架帶了期限。"
     },
     "decide.reason_required": {
       "message": "給作者的理由必填",
@@ -470,6 +515,10 @@
       },
       "description": "給作者的理由超過上限。max 是 model.MaxTextRunes。"
     },
+    "decide.restrict_not_buyer": {
+      "message": "作者不是買家，不能限制買家功能",
+      "description": "限制買家功能的對象作者不是買家。"
+    },
     "decide.severity_invalid": {
       "message": "嚴重度不合法",
       "description": "認定嚴重度不合法。"
@@ -477,10 +526,6 @@
     "decide.snapshot_missing": {
       "message": "內容已不存在而且沒有快照，無法確認作者",
       "description": "內容已被刪除，案件也沒有快照可以確認作者（警告、停權或隱藏的歸屬驗證）。"
-    },
-    "decide.store_only_takedown": {
-      "message": "這個處置不填嚴重度",
-      "description": "隱藏內容帶了認定嚴重度。"
     },
     "decide.takedown_snapshot_missing": {
       "message": "案件沒有內容快照，無法確認要下架的店家",
@@ -493,6 +538,10 @@
     "decide.version_required": {
       "message": "案件版本必填",
       "description": "處理案件沒有案件版本。"
+    },
+    "decide.violation_needs_record": {
+      "message": "違規決定至少要有一筆本案的認定或沿用的處分",
+      "description": "違規決定時案件沒有任何生效的認定或沿用的處分。"
     },
     "decide.warn_not_buyer": {
       "message": "作者不是買家，不能警告",
@@ -561,6 +610,10 @@
     "measure.buyer_period_required": {
       "message": "限制與停權要填到期時間，或選擇直到解除，兩者擇一",
       "description": "建立或改期買家限制、停權時沒有指定期限，或兩種都指定。"
+    },
+    "measure.buyer_revoke_findings_fixed": {
+      "message": "撤銷買家處分一律一併撤銷認定，不能另外指定",
+      "description": "撤銷買家措施時帶了 revoke_findings。"
     },
     "measure.buyer_statement_length": {
       "message": "處分理由必須是 1 到 {max} 字",
@@ -896,18 +949,6 @@
       "message": "請選擇結果。",
       "description": "設定結果：沒有選結果（或值不認得）。"
     },
-    "reverse.already_reversed": {
-      "message": "這個案件的隱藏已經撤銷過",
-      "description": "撤銷的案件已有撤銷紀錄（reversed_at 不是 NULL）。"
-    },
-    "reverse.case_required": {
-      "message": "案件必填",
-      "description": "撤銷隱藏沒有案件 ID。"
-    },
-    "reverse.not_hide": {
-      "message": "只有處置是隱藏的已結案案件能撤銷",
-      "description": "案件還在進行中，或決定不是以 HIDE 處置。"
-    },
     "reverse.reason_required": {
       "message": "撤銷原因必填，最多 {max} 個字",
       "params": {
@@ -916,6 +957,22 @@
         }
       },
       "description": "撤銷原因空白、只有空白或超過上限。max 是 model.MaxTextRunes。"
+    },
+    "revoke_hide.already_revoked": {
+      "message": "這筆隱藏的認定已經撤銷過",
+      "description": "撤銷隱藏的認定已經是撤銷狀態。"
+    },
+    "revoke_hide.not_hide": {
+      "message": "只有隱藏的認定能撤銷隱藏",
+      "description": "撤銷隱藏的認定不是隱藏。"
+    },
+    "revoke_hide.violation_not_found": {
+      "message": "找不到這筆認定",
+      "description": "撤銷隱藏的認定不存在。"
+    },
+    "revoke_hide.violation_required": {
+      "message": "認定必填",
+      "description": "撤銷隱藏沒有認定 ID。"
     },
     "severity.note_length": {
       "message": "請填寫改嚴重度的原因，最多 2000 字。",

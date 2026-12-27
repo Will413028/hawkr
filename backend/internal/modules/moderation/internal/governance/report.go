@@ -3,7 +3,6 @@ package governance
 import (
 	"context"
 	"errors"
-	"slices"
 	"time"
 	"uuid"
 
@@ -315,7 +314,7 @@ func (s *Service) AdminReports(ctx context.Context, in sanction.ReportListInput)
 		}
 	}
 	if in.Category != nil {
-		if err := sanction.OneOf(*in.Category, reportFilterCategories(), "Category", apperr.ForUser(apperr.KindInvalidInput, text.ListCategoryInvalid())); err != nil {
+		if err := sanction.OneOf(*in.Category, policy.Values(), "Category", apperr.ForUser(apperr.KindInvalidInput, text.ListCategoryInvalid())); err != nil {
 			return sanction.AdminReportPage{}, err
 		}
 	}
@@ -423,8 +422,4 @@ func (s *Service) BuyerReports(ctx context.Context, in sanction.BuyerReportListI
 		page.Next = &sanction.ReportCursor{CreatedAt: last.CreatedAt, ID: last.ID}
 	}
 	return page, nil
-}
-
-func reportFilterCategories() []policy.Category {
-	return slices.DeleteFunc(policy.Values(), policy.Category.Community)
 }

@@ -67,8 +67,6 @@ func ReporterSelectableFor(kind contentkind.Kind) []Category {
 
 func Assessable() []Category { return without(Values(), Other) }
 
-func StoreAssessable() []Category { return slices.Clone(storeAssessableCategoriesGenerated) }
-
 func AppliesTo(kind contentkind.Kind) []Category {
 	return slices.Clone(applicableCategoriesByKind[kind])
 }
@@ -86,8 +84,6 @@ func (c Category) ReporterSelectable() bool {
 }
 
 func (c Category) Assessable() bool { return c != Other && c.valid() }
-
-func (c Category) StoreAssessable() bool { return slices.Contains(StoreAssessable(), c) }
 
 func (c Category) AppliesTo(kind contentkind.Kind) bool {
 	return slices.Contains(applicableCategoriesByKind[kind], c)

@@ -104,10 +104,10 @@ var declarations = map[string]declaration{
 	imageaiv1alpha1connect.ImageAiAdminServiceUpdateAiQuotaProcedure:        requires(adminperm.ImageaiAiQuotasUpdate, auditAudited),
 	imageaiv1alpha1connect.ImageAiAdminServiceDeleteAiQuotaProcedure:        requires(adminperm.ImageaiAiQuotasDelete, auditAudited),
 
-	moderationv1alpha1connect.ModerationAdminServiceListCasesProcedure:   requires(adminperm.ModerationCasesList, auditReadOnly),
-	moderationv1alpha1connect.ModerationAdminServiceGetCaseProcedure:     requires(adminperm.ModerationCasesGet, auditReadOnly),
-	moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure:  requires(adminperm.ModerationCasesDecide, auditAudited),
-	moderationv1alpha1connect.ModerationAdminServiceReverseHideProcedure: requires(adminperm.ModerationCasesReverse, auditAudited),
+	moderationv1alpha1connect.ModerationAdminServiceListCasesProcedure:  requires(adminperm.ModerationCasesList, auditReadOnly),
+	moderationv1alpha1connect.ModerationAdminServiceGetCaseProcedure:    requires(adminperm.ModerationCasesGet, auditReadOnly),
+	moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure: requires(adminperm.ModerationCasesDecide, auditAudited),
+	moderationv1alpha1connect.ModerationAdminServiceRevokeHideProcedure: requires(adminperm.ModerationCasesReverse, auditAudited),
 
 	notificationv1alpha1connect.NotificationAdminServiceCreateAnnouncementProcedure:         requires(adminperm.NotificationAnnouncementsCreate, auditAudited),
 	notificationv1alpha1connect.NotificationAdminServiceListAnnouncementsProcedure:          requires(adminperm.NotificationAnnouncementsList, auditReadOnly),

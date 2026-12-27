@@ -46,9 +46,12 @@ func ToMeasureActor(actor moderation.MeasureActor) *modpb.MeasureActor {
 
 func ToAdminViolation(v moderation.Violation) *modpb.Violation {
 	out := &modpb.Violation{
-		Id: v.ID.String(), StoreId: rpc.FormatID(v.StoreID), AccountId: rpc.FormatID(v.AccountID),
+		Id: v.ID.String(), AccountId: rpc.FormatID(v.AccountID),
 		Category: rpc.EnumToProto[commonpb.PolicyCategory](v.Category), Severity: rpc.EnumToProto[pb.ViolationSeverity](v.Severity),
 		Status: rpc.EnumToProto[pb.ViolationStatus](v.Status), OriginMeasureId: v.OriginMeasureID.String(), CreateTime: timestamppb.New(v.CreatedAt),
+	}
+	if v.StoreID > 0 {
+		out.StoreId = rpc.FormatID(v.StoreID)
 	}
 	for _, id := range v.SourceReportIDs {
 		out.SourceReportIds = append(out.SourceReportIds, id.String())
@@ -82,7 +85,7 @@ func toActionUnavailabilities(m moderation.Measure, action moderation.MeasureAct
 
 func ToAdminMeasure(m moderation.Measure) *modpb.Measure {
 	out := &modpb.Measure{
-		Id: m.ID.String(), StoreId: rpc.FormatID(m.StoreID), AccountId: rpc.FormatID(m.AccountID),
+		Id: m.ID.String(), AccountId: rpc.FormatID(m.AccountID),
 		Kind: rpc.EnumToProto[modpb.MeasureKind](m.Kind), Basis: rpc.EnumToProto[pb.MeasureBasis](m.Basis),
 		Statement: m.Statement, State: rpc.EnumToProto[pb.MeasureState](m.State),
 		Creator:    ToMeasureActor(m.Creator),
@@ -96,6 +99,11 @@ func ToAdminMeasure(m moderation.Measure) *modpb.Measure {
 		EndUnavailabilities:             toActionUnavailabilities(m, moderation.MeasureActionEnd),
 		ShortenUnavailabilities:         toActionUnavailabilities(m, moderation.MeasureActionShorten),
 		RevokeUnavailabilities:          toActionUnavailabilities(m, moderation.MeasureActionRevoke),
+	}
+	if m.BuyerID > 0 {
+		out.BuyerId = rpc.FormatID(m.BuyerID)
+	} else {
+		out.StoreId = rpc.FormatID(m.StoreID)
 	}
 	if m.RiskGround != nil {
 		out.RiskGround = rpc.EnumToProto[pb.RiskGround](*m.RiskGround)

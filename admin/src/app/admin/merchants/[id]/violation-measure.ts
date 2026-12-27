@@ -126,7 +126,7 @@ export function buildCreateViolationMeasure(
 	};
 	const base = {
 		requestId,
-		storeId,
+		subject: { case: "storeId" as const, value: storeId },
 		statement: trimGoSpace(form.statement),
 		note: trimGoSpace(form.note),
 		...sourceCaseField(form.sourceCaseId),

@@ -13,6 +13,10 @@ func ActionUnavailableAppealPending() uitext.Message {
 	return uitext.CatalogMessage("moderation.action_unavailable.appeal_pending", uitext.ZhTW, "申覆待裁定，請先裁定")
 }
 
+func ActionUnavailableBuyerStatementFixed() uitext.Message {
+	return uitext.CatalogMessage("moderation.action_unavailable.buyer_statement_fixed", uitext.ZhTW, "買家處分的理由不能修改")
+}
+
 func ActionUnavailableContentTakedownRevokeOnly() uitext.Message {
 	return uitext.CatalogMessage("moderation.action_unavailable.content_takedown_revoke_only", uitext.ZhTW, "內容下架沒有結束時間，要讓內容恢復請撤銷措施，或接受賣家的申覆")
 }
@@ -245,12 +249,32 @@ func CaseUnavailableUnrevokedMeasureExists() uitext.Message {
 	return uitext.CatalogMessage("moderation.case.unavailable.unrevoked_measure_exists", uitext.ZhTW, "從這個案件建立的措施還沒有撤銷，不能決定不採取措施；請先撤銷措施。")
 }
 
+func CaseMeasureCaseClosed() uitext.Message {
+	return uitext.CatalogMessage("moderation.case_measure.case_closed", uitext.ZhTW, "案件已結案，不能再掛處分")
+}
+
+func CaseMeasureSubjectMismatch() uitext.Message {
+	return uitext.CatalogMessage("moderation.case_measure.subject_mismatch", uitext.ZhTW, "處分的對象必須是這個案件的當事人")
+}
+
+func CaseMeasureViolationRequired() uitext.Message {
+	return uitext.CatalogMessage("moderation.case_measure.violation_required", uitext.ZhTW, "掛到案件的處分必須以違規認定為依據")
+}
+
 func DecideActionInvalid() uitext.Message {
 	return uitext.CatalogMessage("moderation.decide.action_invalid", uitext.ZhTW, "處置種類不合法")
 }
 
 func DecideActionNotForTarget() uitext.Message {
 	return uitext.CatalogMessage("moderation.decide.action_not_for_target", uitext.ZhTW, "這個處置不適用於這種對象")
+}
+
+func DecideActionShape() uitext.Message {
+	return uitext.CatalogMessage("moderation.decide.action_shape", uitext.ZhTW, "沒有選處置時不填類別、嚴重度、理由與期限")
+}
+
+func DecideAlreadyHidden() uitext.Message {
+	return uitext.CatalogMessage("moderation.decide.already_hidden", uitext.ZhTW, "這則內容已經被隱藏")
 }
 
 func DecideBanNotBuyer() uitext.Message {
@@ -265,6 +289,10 @@ func DecideCategoryNotForAction() uitext.Message {
 	return uitext.CatalogMessage("moderation.decide.category_not_for_action", uitext.ZhTW, "認定類別不適用這個處置")
 }
 
+func DecideContentGone() uitext.Message {
+	return uitext.CatalogMessage("moderation.decide.content_gone", uitext.ZhTW, "內容已刪除，不能隱藏；要處分請改用警告")
+}
+
 func DecideDecisionInvalid() uitext.Message {
 	return uitext.CatalogMessage("moderation.decide.decision_invalid", uitext.ZhTW, "決定不合法")
 }
@@ -277,8 +305,24 @@ func DecideHideStoreContent() uitext.Message {
 	return uitext.CatalogMessage("moderation.decide.hide_store_content", uitext.ZhTW, "店家寫的內容不能隱藏，要用內容下架")
 }
 
+func DecideNoViolationHasMeasure() uitext.Message {
+	return uitext.CatalogMessage("moderation.decide.no_violation_has_measure", uitext.ZhTW, "本案建立的處分還在生效，請先撤銷才能結成不違規")
+}
+
 func DecideNoViolationShape() uitext.Message {
-	return uitext.CatalogMessage("moderation.decide.no_violation_shape", uitext.ZhTW, "不違規不帶類別、處置與理由")
+	return uitext.CatalogMessage("moderation.decide.no_violation_shape", uitext.ZhTW, "不違規不帶處置、類別、嚴重度、理由與期限")
+}
+
+type DecideNoteTooLongArgs struct {
+	Max int
+}
+
+func DecideNoteTooLong(a DecideNoteTooLongArgs) uitext.Message {
+	return uitext.CatalogMessage("moderation.decide.note_too_long", uitext.ZhTW, "給檢舉人的說明不能超過 "+strconv.Itoa(a.Max)+" 個字")
+}
+
+func DecidePeriodNotAllowed() uitext.Message {
+	return uitext.CatalogMessage("moderation.decide.period_not_allowed", uitext.ZhTW, "這個處置沒有期限")
 }
 
 func DecideReasonRequired() uitext.Message {
@@ -293,16 +337,16 @@ func DecideReasonTooLong(a DecideReasonTooLongArgs) uitext.Message {
 	return uitext.CatalogMessage("moderation.decide.reason_too_long", uitext.ZhTW, "理由不能超過 "+strconv.Itoa(a.Max)+" 個字")
 }
 
+func DecideRestrictNotBuyer() uitext.Message {
+	return uitext.CatalogMessage("moderation.decide.restrict_not_buyer", uitext.ZhTW, "作者不是買家，不能限制買家功能")
+}
+
 func DecideSeverityInvalid() uitext.Message {
 	return uitext.CatalogMessage("moderation.decide.severity_invalid", uitext.ZhTW, "嚴重度不合法")
 }
 
 func DecideSnapshotMissing() uitext.Message {
 	return uitext.CatalogMessage("moderation.decide.snapshot_missing", uitext.ZhTW, "內容已不存在而且沒有快照，無法確認作者")
-}
-
-func DecideStoreOnlyTakedown() uitext.Message {
-	return uitext.CatalogMessage("moderation.decide.store_only_takedown", uitext.ZhTW, "這個處置不填嚴重度")
 }
 
 func DecideTakedownSnapshotMissing() uitext.Message {
@@ -315,6 +359,10 @@ func DecideTakedownWrongStore() uitext.Message {
 
 func DecideVersionRequired() uitext.Message {
 	return uitext.CatalogMessage("moderation.decide.version_required", uitext.ZhTW, "案件版本必填")
+}
+
+func DecideViolationNeedsRecord() uitext.Message {
+	return uitext.CatalogMessage("moderation.decide.violation_needs_record", uitext.ZhTW, "違規決定至少要有一筆本案的認定或沿用的處分")
 }
 
 func DecideWarnNotBuyer() uitext.Message {
@@ -443,6 +491,10 @@ func MeasureBuyerEnded() uitext.Message {
 
 func MeasureBuyerPeriodRequired() uitext.Message {
 	return uitext.CatalogMessage("moderation.measure.buyer_period_required", uitext.ZhTW, "限制與停權要填到期時間，或選擇直到解除，兩者擇一")
+}
+
+func MeasureBuyerRevokeFindingsFixed() uitext.Message {
+	return uitext.CatalogMessage("moderation.measure.buyer_revoke_findings_fixed", uitext.ZhTW, "撤銷買家處分一律一併撤銷認定，不能另外指定")
 }
 
 type MeasureBuyerStatementLengthArgs struct {
@@ -1046,24 +1098,28 @@ func ResolveOutcomeRequired() uitext.Message {
 	return uitext.CatalogMessage("moderation.resolve.outcome_required", uitext.ZhTW, "請選擇結果。")
 }
 
-func ReverseAlreadyReversed() uitext.Message {
-	return uitext.CatalogMessage("moderation.reverse.already_reversed", uitext.ZhTW, "這個案件的隱藏已經撤銷過")
-}
-
-func ReverseCaseRequired() uitext.Message {
-	return uitext.CatalogMessage("moderation.reverse.case_required", uitext.ZhTW, "案件必填")
-}
-
-func ReverseNotHide() uitext.Message {
-	return uitext.CatalogMessage("moderation.reverse.not_hide", uitext.ZhTW, "只有處置是隱藏的已結案案件能撤銷")
-}
-
 type ReverseReasonRequiredArgs struct {
 	Max int
 }
 
 func ReverseReasonRequired(a ReverseReasonRequiredArgs) uitext.Message {
 	return uitext.CatalogMessage("moderation.reverse.reason_required", uitext.ZhTW, "撤銷原因必填，最多 "+strconv.Itoa(a.Max)+" 個字")
+}
+
+func RevokeHideAlreadyRevoked() uitext.Message {
+	return uitext.CatalogMessage("moderation.revoke_hide.already_revoked", uitext.ZhTW, "這筆隱藏的認定已經撤銷過")
+}
+
+func RevokeHideNotHide() uitext.Message {
+	return uitext.CatalogMessage("moderation.revoke_hide.not_hide", uitext.ZhTW, "只有隱藏的認定能撤銷隱藏")
+}
+
+func RevokeHideViolationNotFound() uitext.Message {
+	return uitext.CatalogMessage("moderation.revoke_hide.violation_not_found", uitext.ZhTW, "找不到這筆認定")
+}
+
+func RevokeHideViolationRequired() uitext.Message {
+	return uitext.CatalogMessage("moderation.revoke_hide.violation_required", uitext.ZhTW, "認定必填")
 }
 
 func SeverityNoteLength() uitext.Message {

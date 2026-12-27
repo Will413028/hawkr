@@ -8,8 +8,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/handle"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
 )
 
 type MeasureBasis = seller.MeasureBasis
@@ -521,7 +523,21 @@ func (m *Module) CaseNotes(ctx context.Context, in CaseNoteListInput) (NotePage,
 }
 
 func (m *Module) CreateMeasure(ctx context.Context, in CreateMeasureInput) (CreateMeasureResult, error) {
-	return m.measure.Create(ctx, in)
+	if in.CaseID == nil {
+		return m.measure.Create(ctx, in)
+	}
+	if err := m.requireCaseSubject(ctx, *in.CaseID, social.ActorStore, in.StoreID); err != nil {
+		return CreateMeasureResult{}, err
+	}
+	return m.measure.CreateForCase(ctx, in, m.handle.LockCaseForMeasure(*in.CaseID))
+}
+
+func (m *Module) requireCaseSubject(ctx context.Context, caseID uuid.UUID, kind social.ActorKind, id int64) error {
+	subject, err := m.handle.CaseSubject(ctx, caseID)
+	if err != nil {
+		return err
+	}
+	return handle.CheckCaseSubject(subject, kind, id)
 }
 
 func (m *Module) CreateMeasureInTx(ctx context.Context, in CreateMeasureInput) (CreateMeasureResult, error) {
@@ -545,10 +561,18 @@ func (m *Module) MeasureNotes(ctx context.Context, in MeasureNoteListInput) (Not
 }
 
 func (m *Module) CurrentMeasure(ctx context.Context, measureID uuid.UUID) (Measure, error) {
+	if out, ok, err := m.buyers.View(ctx, measureID); err != nil || ok {
+		return out, err
+	}
 	return m.measure.Current(ctx, measureID)
 }
 
 func (m *Module) UpdateMeasure(ctx context.Context, in UpdateMeasureInput) (Measure, error) {
+	if current, ok, err := m.buyers.View(ctx, in.MeasureID); err != nil {
+		return Measure{}, err
+	} else if ok {
+		return m.buyers.AdminUpdate(ctx, in, current)
+	}
 	return m.measure.Update(ctx, in)
 }
 
@@ -557,6 +581,11 @@ func (m *Module) EndMeasure(ctx context.Context, in EndMeasureInput) (Measure, e
 }
 
 func (m *Module) RevokeMeasure(ctx context.Context, in RevokeMeasureInput) (Measure, error) {
+	if _, ok, err := m.buyers.View(ctx, in.MeasureID); err != nil {
+		return Measure{}, err
+	} else if ok {
+		return m.buyers.AdminRevoke(ctx, in)
+	}
 	return m.measure.Revoke(ctx, in)
 }
 
@@ -601,6 +630,9 @@ func (m *Module) DecideRemediation(ctx context.Context, in DecideRemediationInpu
 }
 
 func (m *Module) Measure(ctx context.Context, measureID uuid.UUID) (Measure, error) {
+	if out, ok, err := m.buyers.View(ctx, measureID); err != nil || ok {
+		return out, err
+	}
 	return m.measure.Measure(ctx, measureID)
 }
 

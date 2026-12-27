@@ -47,7 +47,7 @@ func TestSourceCaseAndReportFiltersReachTheModule(t *testing.T) {
 	wantInvalidArgument(t, err)
 
 	_, err = h.CreateMeasure(adminCtx(1), connect.NewRequest(&adminpb.CreateMeasureRequest{
-		StoreId: "12", Statement: "s", Note: "n", SourceCaseId: "oops",
+		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "n", SourceCaseId: "oops",
 		Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{Violation: &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{
 			Category: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
 		}}}},
@@ -55,7 +55,7 @@ func TestSourceCaseAndReportFiltersReachTheModule(t *testing.T) {
 	wantInvalidArgument(t, err)
 	calls := m.calls
 	if _, err := h.CreateMeasure(adminCtx(1), connect.NewRequest(&adminpb.CreateMeasureRequest{
-		StoreId: "12", Statement: "s", Note: "n", SourceCaseId: caseID.String(),
+		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "n", SourceCaseId: caseID.String(),
 		Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{Violation: &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{
 			Category: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
 		}}}},
@@ -70,7 +70,8 @@ func TestCreateMeasureSourceCaseErrorsPointAtSourceCaseIDForEveryKind(t *testing
 	}}
 	later := timestamppb.New(governanceNow.Add(7 * 24 * time.Hour))
 	withSource := func(req *adminpb.CreateMeasureRequest) *adminpb.CreateMeasureRequest {
-		req.StoreId, req.Statement, req.Note, req.SourceCaseId = "12", "s", "n", uuid.NewV7().String()
+		req.Subject = &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}
+		req.Statement, req.Note, req.SourceCaseId = "s", "n", uuid.NewV7().String()
 		return req
 	}
 	for name, req := range map[string]*adminpb.CreateMeasureRequest{

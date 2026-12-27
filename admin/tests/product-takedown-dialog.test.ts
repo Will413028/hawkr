@@ -44,7 +44,7 @@ test("商品下架送出 CONTENT_TAKEDOWN，對象、類別與理由使用表單
 	});
 	await click("確認下架");
 	await until(() => request !== undefined, "CreateMeasure 的商品請求");
-	assert.equal(request?.storeId, "store-1");
+	assert.equal(request?.subject?.value, "store-1");
 	assert.equal(request?.statement, "食品安全疑慮");
 	assert.equal(request?.note, "已檢視商品資料");
 	assert.equal(request?.measure.case, "contentTakedown");

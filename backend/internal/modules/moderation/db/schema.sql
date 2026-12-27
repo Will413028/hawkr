@@ -11,14 +11,9 @@ CREATE TABLE moderation.cases (
     version             BIGINT      NOT NULL DEFAULT 1,
     opened_at           TIMESTAMPTZ NOT NULL,
     decision            TEXT,
-    decision_category   TEXT,
-    decision_action     TEXT,
+    decision_note       TEXT,
     decided_by_admin_id BIGINT,
     closed_at           TIMESTAMPTZ,
-    measure_id          UUID,
-    reversed_at          TIMESTAMPTZ,
-    reversed_by_admin_id BIGINT,
-    reverse_reason       TEXT,
     CONSTRAINT cases_target_kind_check CHECK (target_kind IN ('POST', 'COMMENT', 'FORUM_ENTRY', 'BUYER', 'REVIEW', 'CHAT_MESSAGE', 'REVIEW_REPLY')),
     CONSTRAINT cases_target_check CHECK (
         (target_kind = 'BUYER' AND buyer_id > 0 AND content_id IS NULL)
@@ -26,32 +21,12 @@ CREATE TABLE moderation.cases (
     ),
     CONSTRAINT cases_version_check CHECK (version >= 1),
     CONSTRAINT cases_decision_check CHECK (decision IN ('VIOLATION', 'NO_VIOLATION')),
-    CONSTRAINT cases_decision_category_check CHECK (decision_category IN ('FOOD_SAFETY', 'PROHIBITED_GOODS', 'UNLICENSED_SALE', 'MISLEADING_INFO', 'FAKE_CERTIFICATION', 'COUNTERFEIT', 'IP_INFRINGEMENT', 'FRAUD', 'OFF_PLATFORM_TRADE', 'PRIVACY', 'IMPERSONATION', 'PLATFORM_ABUSE', 'SPAM', 'HARASSMENT', 'HATE', 'SEXUAL_CONTENT')),
-    CONSTRAINT cases_decision_action_check CHECK (decision_action IN ('HIDE', 'WARN', 'BAN', 'TAKEDOWN')),
     CONSTRAINT cases_decided_by_check CHECK (decided_by_admin_id > 0),
     CONSTRAINT cases_closed_together_check CHECK (
         (decision IS NULL AND decided_by_admin_id IS NULL AND closed_at IS NULL)
         OR (decision IS NOT NULL AND decided_by_admin_id IS NOT NULL AND closed_at IS NOT NULL AND closed_at >= opened_at)
     ),
-    CONSTRAINT cases_decision_shape_check CHECK (
-        decision IS NULL
-        OR (decision = 'VIOLATION' AND decision_category IS NOT NULL AND decision_action IS NOT NULL)
-        OR (decision = 'NO_VIOLATION' AND decision_category IS NULL AND decision_action IS NULL)
-    ),
-    CONSTRAINT cases_action_target_check CHECK (
-        decision_action IS NULL
-        OR (decision_action = 'HIDE' AND target_kind IN ('COMMENT', 'FORUM_ENTRY', 'REVIEW', 'CHAT_MESSAGE'))
-        OR (decision_action IN ('WARN', 'BAN') AND target_kind IN ('COMMENT', 'FORUM_ENTRY', 'BUYER', 'REVIEW', 'CHAT_MESSAGE'))
-        OR (decision_action = 'TAKEDOWN' AND target_kind IN ('POST', 'COMMENT', 'FORUM_ENTRY', 'CHAT_MESSAGE', 'REVIEW_REPLY'))
-    ),
-    CONSTRAINT cases_measure_check CHECK (COALESCE(decision_action IN ('WARN', 'BAN', 'TAKEDOWN'), FALSE) = (measure_id IS NOT NULL)),
-    CONSTRAINT cases_reversed_by_check CHECK (reversed_by_admin_id > 0),
-    CONSTRAINT cases_reversed_together_check CHECK (
-        (reversed_at IS NULL AND reversed_by_admin_id IS NULL AND reverse_reason IS NULL)
-        OR (reversed_at IS NOT NULL AND reversed_by_admin_id IS NOT NULL AND reverse_reason IS NOT NULL AND closed_at IS NOT NULL AND reversed_at >= closed_at)
-    ),
-    CONSTRAINT cases_reversed_hide_check CHECK (reversed_at IS NULL OR decision_action = 'HIDE'),
-    CONSTRAINT cases_reverse_reason_check CHECK (reverse_reason IS NULL OR (char_length(reverse_reason) >= 1 AND char_length(reverse_reason) <= 500 AND reverse_reason !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'))
+    CONSTRAINT cases_decision_note_check CHECK (decision_note IS NULL OR (decision IS NOT NULL AND char_length(decision_note) >= 1 AND char_length(decision_note) <= 2000 AND decision_note !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'))
 );
 CREATE UNIQUE INDEX cases_one_open_content ON moderation.cases (target_kind, content_id) WHERE closed_at IS NULL AND content_id IS NOT NULL;
 CREATE UNIQUE INDEX cases_one_open_buyer ON moderation.cases (buyer_id) WHERE closed_at IS NULL AND buyer_id IS NOT NULL;
@@ -325,6 +300,11 @@ CREATE TABLE moderation.violations (
     revoked_by_system_cause TEXT,
     revoked_at          TIMESTAMPTZ,
     revoked_cascade_from_measure_id UUID,
+    revoke_note         TEXT,
+    CONSTRAINT violations_revoke_note_check CHECK (
+        revoke_note IS NULL OR (status = 'REVOKED' AND char_length(revoke_note) BETWEEN 1 AND 500 AND
+        revoke_note !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$')
+    ),
     CONSTRAINT violations_subject_check CHECK (num_nonnulls(store_id, buyer_id) = 1),
     CONSTRAINT violations_hide_check CHECK (
         (hide_owner_kind IS NULL) = (hide_id IS NULL) AND hide_owner_kind IN ('SOCIAL', 'REVIEW', 'IM') AND
@@ -355,6 +335,7 @@ CREATE TABLE moderation.violations (
         revoked_by_system_cause IN ('STORE_CLOSED', 'CONTENT_MATCH', 'MEASURE_ENDED')
     )
 );
+CREATE INDEX violations_case ON moderation.violations (case_id) WHERE case_id IS NOT NULL;
 CREATE INDEX violations_created ON moderation.violations (created_at DESC, id DESC);
 CREATE INDEX violations_store ON moderation.violations (store_id, created_at DESC, id DESC);
 CREATE INDEX violations_account ON moderation.violations (account_id, created_at DESC, id DESC);
@@ -625,6 +606,19 @@ CREATE TABLE moderation.measures (
 );
 CREATE UNIQUE INDEX measures_request_admin ON moderation.measures (created_by_admin_id, request_id) WHERE system_cause IS NULL;
 CREATE UNIQUE INDEX measures_request_system ON moderation.measures (system_cause, request_id) WHERE system_cause IS NOT NULL;
+
+CREATE TABLE moderation.case_measures (
+    case_id            UUID        NOT NULL REFERENCES moderation.cases (id),
+    measure_id         UUID        NOT NULL REFERENCES moderation.measures (id),
+    relation           TEXT        NOT NULL,
+    linked_by_admin_id BIGINT      NOT NULL,
+    linked_at          TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (case_id, measure_id),
+    CONSTRAINT case_measures_relation_check CHECK (relation IN ('CREATED', 'REUSED', 'LINKED')),
+    CONSTRAINT case_measures_admin_check CHECK (linked_by_admin_id > 0)
+);
+CREATE UNIQUE INDEX case_measures_one_creator ON moderation.case_measures (measure_id) WHERE relation = 'CREATED';
+CREATE INDEX case_measures_measure ON moderation.case_measures (measure_id);
 CREATE INDEX measures_account ON moderation.measures (account_id, created_at DESC, id DESC);
 CREATE INDEX measures_buyer ON moderation.measures (buyer_id, created_at DESC, id DESC);
 CREATE INDEX measures_created ON moderation.measures (created_at DESC, id DESC);

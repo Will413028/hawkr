@@ -517,8 +517,8 @@ func reviewQueueSeedCase(t *testing.T, d *db.DB, c reviewQueueCase, contentID *u
 			c.id, c.target, contentID, buyerID, c.opened)
 		reviewQueueMust(t, err)
 	case "VIOLATION":
-		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.cases (id, target_kind, content_id, buyer_id, opened_at, decision, decision_category, decision_action, decided_by_admin_id, closed_at)
-			VALUES ($1, $2, $3, $4, $5::timestamptz, 'VIOLATION', 'SPAM', 'HIDE', 1, $5::timestamptz + interval '1 hour')`, c.id, c.target, contentID, buyerID, c.opened)
+		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.cases (id, target_kind, content_id, buyer_id, opened_at, decision, decided_by_admin_id, closed_at)
+			VALUES ($1, $2, $3, $4, $5::timestamptz, 'VIOLATION', 1, $5::timestamptz + interval '1 hour')`, c.id, c.target, contentID, buyerID, c.opened)
 		reviewQueueMust(t, err)
 	case "NO_VIOLATION":
 		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.cases (id, target_kind, content_id, buyer_id, opened_at, decision, decided_by_admin_id, closed_at)

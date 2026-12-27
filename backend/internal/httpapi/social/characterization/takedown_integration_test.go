@@ -63,7 +63,7 @@ func newTakedownFixture(t *testing.T, m *monolith) *takedownFixture {
 func (f *takedownFixture) takedown(t *testing.T) *adminmoderationpb.Measure {
 	t.Helper()
 	res, err := f.governance.CreateMeasure(t.Context(), connect.NewRequest(&adminmoderationpb.CreateMeasureRequest{
-		RequestId: uuid.NewV4().String(), StoreId: f.storeID, Statement: "內容違規", Note: "內部紀錄",
+		RequestId: uuid.NewV4().String(), Subject: &adminmoderationpb.CreateMeasureRequest_StoreId{StoreId: f.storeID}, Statement: "內容違規", Note: "內部紀錄",
 		Measure: &adminmoderationpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminmoderationpb.ContentTakedownInput{
 			Contents: []*sellerpb.ContentRef{{Kind: sellerpb.ContentKind_CONTENT_KIND_POST, Id: f.post.GetId()}},
 			Violation: &adminmoderationpb.ViolationBasis{Finding: &adminmoderationpb.NewFinding{

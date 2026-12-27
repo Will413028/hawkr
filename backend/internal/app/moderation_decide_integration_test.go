@@ -272,9 +272,66 @@ func (f *moderationDecideFixture) buyerCaseOf(t *testing.T, buyerID int64) moder
 func (f *moderationDecideFixture) ban(ctx context.Context, c moderation.Case) error {
 	_, err := f.module.DecideCase(ctx, moderation.DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: moderation.DecisionViolation, Category: policy.Spam, Action: moderation.ActionBan,
-		Text: "違規", Severity: string(moderation.SeverityValues()[0]),
+		Text: "違規", Severity: string(moderation.SeverityValues()[0]), UntilLifted: true,
 	})
 	return err
+}
+
+func TestBuyerDecisionAndANewReportKeepTheLockOrder(t *testing.T) {
+	t.Parallel()
+	f := newModerationDecideFixture(t)
+	ctx := context.Background()
+	for range 10 {
+		buyerID, _ := f.newBuyer(t)
+		c := f.buyerCaseOf(t, buyerID)
+		second, _ := f.newBuyer(t)
+		var decideErr, reportErr error
+		runTogether(
+			func() { decideErr = f.ban(ctx, c) },
+			func() {
+				_, reportErr = f.module.SubmitReport(ctx, moderation.SubmitInput{ReporterBuyerID: second, Target: moderation.Target{Kind: moderation.TargetBuyer, BuyerID: buyerID}, Category: policy.Spam})
+			},
+		)
+		if decideErr != nil && apperr.KindOf(decideErr) != apperr.KindVersionConflict {
+			t.Fatalf("decide = %v", decideErr)
+		}
+		if reportErr != nil {
+			t.Fatalf("report = %v", reportErr)
+		}
+	}
+	f.assertNoLockProblems(t)
+}
+
+func TestBuyerDecisionAndADirectMeasureKeepTheLockOrder(t *testing.T) {
+	t.Parallel()
+	f := newModerationDecideFixture(t)
+	ctx := context.Background()
+	for range 10 {
+		buyerID, _ := f.newBuyer(t)
+		c := f.buyerCaseOf(t, buyerID)
+		var decideErr, createErr error
+		runTogether(
+			func() { decideErr = f.ban(ctx, c) },
+			func() {
+				_, createErr = f.module.CreateBuyerMeasure(ctx, moderation.CreateBuyerMeasureInput{
+					Actor: adminaudit.Actor{AdminID: 7, Action: "/test/CreateMeasure"}, BuyerID: buyerID, Kind: moderation.BuyerWarning,
+					Category: policy.Harassment, Severity: string(moderation.SeverityValues()[0]), Statement: "警告",
+				})
+			},
+		)
+		if decideErr != nil && apperr.KindOf(decideErr) != apperr.KindVersionConflict {
+			t.Fatalf("decide = %v", decideErr)
+		}
+		if createErr != nil {
+			t.Fatalf("create = %v", createErr)
+		}
+		closed := f.count(t, "SELECT count(*) FROM moderation.cases WHERE id = $1 AND closed_at IS NOT NULL", c.ID)
+		linked := f.count(t, "SELECT count(*) FROM moderation.case_measures WHERE case_id = $1 AND relation = 'LINKED'", c.ID)
+		if closed == 0 && linked != 1 {
+			t.Fatalf("決定被版本衝突擋下時，直接處分要連上案件：linked=%d", linked)
+		}
+	}
+	f.assertNoLockProblems(t)
 }
 
 func TestBanAndRevocationOnTheSameBuyerKeepTheLockOrder(t *testing.T) {
@@ -288,7 +345,7 @@ func TestBanAndRevocationOnTheSameBuyerKeepTheLockOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 		var measureID uuid.UUID
-		if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT measure_id FROM moderation.cases WHERE id = $1", first.ID).Scan(&measureID); err != nil {
+		if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT measure_id FROM moderation.case_measures WHERE case_id = $1", first.ID).Scan(&measureID); err != nil {
 			t.Fatal(err)
 		}
 		second := f.buyerCaseOf(t, buyerID)

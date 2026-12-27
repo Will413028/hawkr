@@ -10,16 +10,20 @@ import {
 } from "@connectrpc/connect";
 import { LocalizedMessageSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import {
-	CaseAction,
 	CaseDecision,
+	type CaseFindingSchema,
 	CaseSchema,
 	CaseState,
 	ModerationAdminService,
 	ReportedContentSnapshotSchema,
-	type ReverseHideRequest,
+	type RevokeHideRequest,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import {
+	ViolationSeverity,
+	ViolationStatus,
+} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	bodyText,
 	buttonByText,
@@ -40,9 +44,6 @@ const { ToastProvider } = requireFromTest("../src/components/UI/Toast") as {
 };
 const Page = requireFromTest("../src/app/admin/moderation/cases/[id]/page")
 	.default as unknown;
-const { canReverse } = requireFromTest(
-	"../src/app/admin/moderation/case-decide",
-) as { canReverse: (k: unknown) => boolean };
 const h = React.createElement;
 const T0 = Date.UTC(2026, 10, 1);
 
@@ -52,30 +53,47 @@ function closedHide(patch: MessageInitShape<typeof CaseSchema> = {}) {
 		target: { kind: ReportTargetKind.REVIEW, id: "rv-1" },
 		state: CaseState.CLOSED,
 		decision: CaseDecision.VIOLATION,
-		category: PolicyCategory.SPAM,
-		action: CaseAction.HIDE,
 		createTime: timestampFromMs(T0),
 		etag: "e1",
 		...patch,
 	} as MessageInitShape<typeof CaseSchema>);
 }
 
+const hideFinding: MessageInitShape<typeof CaseFindingSchema> = {
+	id: "finding-1",
+	category: PolicyCategory.SPAM,
+	severity: ViolationSeverity.LOW,
+	status: ViolationStatus.ENFORCED,
+	hiddenContent: true,
+	canRevokeHide: true,
+};
+
+const revokedFinding: MessageInitShape<typeof CaseFindingSchema> = {
+	...hideFinding,
+	status: ViolationStatus.REVOKED,
+	canRevokeHide: false,
+};
+
 function setup(
 	current: () => ReturnType<typeof closedHide>,
 	snapshot?: MessageInitShape<typeof ReportedContentSnapshotSchema>,
-	onReverse: (req: ReverseHideRequest) => unknown = () => ({}),
+	onReverse: (req: RevokeHideRequest) => unknown = () => ({}),
+	findings: () => MessageInitShape<typeof CaseFindingSchema>[] = () => [
+		hideFinding,
+	],
 ) {
-	const reverses: ReverseHideRequest[] = [];
+	const reverses: RevokeHideRequest[] = [];
 	const transport: Transport = createRouterTransport(({ service }) => {
 		service(ModerationAdminService, {
 			getCase: () => ({
 				case: current(),
 				reports: [],
+				findings: findings(),
 				snapshot: snapshot
 					? create(ReportedContentSnapshotSchema, snapshot)
 					: undefined,
 			}),
-			reverseHide: (req: ReverseHideRequest) => {
+			revokeHide: (req: RevokeHideRequest) => {
 				reverses.push(req);
 				return onReverse(req);
 			},
@@ -90,16 +108,6 @@ async function open(transport: Transport) {
 	await m.render();
 	return m;
 }
-
-test("canReverse：只有已結案、隱藏、未撤銷", () => {
-	assert.equal(canReverse(closedHide()), true);
-	assert.equal(canReverse(closedHide({ state: CaseState.OPEN })), false);
-	assert.equal(canReverse(closedHide({ action: CaseAction.WARN })), false);
-	assert.equal(
-		canReverse(closedHide({ reversal: { reversedBy: "a", reason: "x" } })),
-		false,
-	);
-});
 
 test("快照：評價顯示評分、內文與店家回覆", async () => {
 	const { transport } = setup(() => closedHide(), {
@@ -272,15 +280,22 @@ test("撤銷隱藏：可撤銷的案件有按鈕", async () => {
 	assert.ok(buttonByText("撤銷隱藏"));
 });
 
-test("撤銷隱藏：處置不是隱藏的案件沒有按鈕", async () => {
-	await open(setup(() => closedHide({ action: CaseAction.WARN })).transport);
+test("撤銷隱藏：沒有隱藏認定的案件沒有按鈕", async () => {
+	await open(
+		setup(
+			() => closedHide(),
+			undefined,
+			undefined,
+			() => [{ ...hideFinding, hiddenContent: false, canRevokeHide: false }],
+		).transport,
+	);
 	assert.ok(
 		buttonByText("撤銷隱藏") === undefined,
 		"reverse button must not be rendered",
 	);
 });
 
-test("撤銷隱藏：空白原因不送出，送出帶案件 ID 與原因", async () => {
+test("撤銷隱藏：空白原因不送出，送出帶認定 ID 與原因", async () => {
 	const { transport, reverses } = setup(() => closedHide());
 	await open(transport);
 	await click("撤銷隱藏");
@@ -290,8 +305,8 @@ test("撤銷隱藏：空白原因不送出，送出帶案件 ID 與原因", asyn
 	assert.ok(bodyText().includes("請填寫撤銷原因"));
 	setValue(byId("moderation-reverse-reason"), "誤判");
 	await click("確認撤銷");
-	await until(() => reverses.length === 1, "ReverseHide 的請求");
-	assert.equal(reverses[0]?.id, "case-1");
+	await until(() => reverses.length === 1, "RevokeHide 的請求");
+	assert.equal(reverses[0]?.violationId, "finding-1");
 	assert.equal(reverses[0]?.reason, "誤判");
 	await until(
 		() => maybeById("moderation-reverse-reason") === null,
@@ -321,23 +336,19 @@ function preconditionError() {
 test("撤銷隱藏：FAILED_PRECONDITION 顯示伺服器文字、重讀案件，案件已不可撤銷時關閉對話框並以 toast 說明", async () => {
 	let reversed = false;
 	const { transport, reverses } = setup(
-		() =>
-			closedHide(
-				reversed
-					? { reversal: { reversedBy: "other", reason: "別人撤銷了" } }
-					: {},
-			),
+		() => closedHide(),
 		undefined,
 		() => {
 			reversed = true;
 			throw preconditionError();
 		},
+		() => [reversed ? revokedFinding : hideFinding],
 	);
 	await open(transport);
 	await click("撤銷隱藏");
 	setValue(byId("moderation-reverse-reason"), "誤判");
 	await click("確認撤銷");
-	await until(() => reverses.length === 1, "ReverseHide 的請求");
+	await until(() => reverses.length === 1, "RevokeHide 的請求");
 	await until(
 		() => maybeById("moderation-reverse-reason") === null,
 		"重讀後案件已撤銷，對話框關閉",
@@ -387,22 +398,17 @@ test("撤銷隱藏：關閉再開啟時，原因與錯誤都清掉", async () =>
 	);
 });
 
-test("已撤銷：顯示撤銷資訊，沒有撤銷按鈕", async () => {
-	const { transport } = setup(() =>
-		closedHide({
-			reversal: {
-				reverseTime: timestampFromMs(T0 + 9000),
-				reversedBy: "admin-7",
-				reason: "申訴成立",
-			},
-		}),
+test("已撤銷：認定顯示已撤銷，沒有撤銷按鈕", async () => {
+	const { transport } = setup(
+		() => closedHide(),
+		undefined,
+		undefined,
+		() => [revokedFinding],
 	);
 	await open(transport);
 	assert.ok(
 		buttonByText("撤銷隱藏") === undefined,
 		"reverse button must not be rendered",
 	);
-	const text = bodyText();
-	assert.ok(text.includes("admin-7"));
-	assert.ok(text.includes("申訴成立"));
+	assert.ok(bodyText().includes("已撤銷"));
 });

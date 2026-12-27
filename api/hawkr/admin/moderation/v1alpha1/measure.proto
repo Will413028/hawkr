@@ -240,6 +240,7 @@ message Measure {
   MeasureActor revoked_by = 47 [(google.api.field_behavior) = OUTPUT_ONLY];
   string revoked_cascade_from_measure_id = 48 [(google.api.field_behavior) = OUTPUT_ONLY];
   bool cancel_unshipped_orders = 49 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string buyer_id = 50 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // MeasureContentBody 是內容下架措施的一個對象在建立措施時凍結的本文全文（後台看全文，賣家只看摘要）。
@@ -283,6 +284,7 @@ enum MeasureActionUnavailableReason {
   MEASURE_ACTION_UNAVAILABLE_REASON_REMEDIATION_PENDING = 8;
   // 內容下架沒有結束時間，也沒有結束入口（延長、縮短、結束）；要讓內容恢復只能撤銷，或接受申覆。取代警告、不在生效中與依據違規認定這三個原因在內容下架的說法。
   MEASURE_ACTION_UNAVAILABLE_REASON_CONTENT_TAKEDOWN_REVOKE_ONLY = 9;
+  MEASURE_ACTION_UNAVAILABLE_REASON_BUYER_STATEMENT_FIXED = 10;
 }
 
 // LinkedIdentity 是兩個帳號相同的身分類別。
@@ -357,24 +359,48 @@ message CreateMeasureRequest {
   // 選填，UUIDv4：同一位管理員的重送用它辨識。同樣的 request_id 與同樣的內容回傳原本的措施（目前的狀態與 etag）；內容不同回
   // invalid_argument。請求的內容在措施建立之後不論店家、認定、期限怎麼變，重送都先於這些檢查。
   string request_id = 1 [(google.api.field_info).format = UUID4];
-  string store_id = 2 [(google.api.field_behavior) = REQUIRED];
+  oneof subject {
+    string store_id = 2;
+    string buyer_id = 11;
+  }
   // 給賣家的理由，1 到 2000 字。
   string statement = 3 [(google.api.field_behavior) = REQUIRED];
   // 第一則內部註記，1 到 2000 字。
-  string note = 4 [(google.api.field_behavior) = REQUIRED];
+  string note = 4;
   // 措施的種類：設定的是哪一支就是哪一種，必須設定其中一支。各種類專屬的欄位在那一支裡面，所以不會有跨欄位的種類對應。
   oneof measure {
     WarningInput warning = 5;
     SuspensionInput suspension = 6;
     TerminationInput termination = 7;
     ContentTakedownInput content_takedown = 8;
+    BuyerMeasureSpec buyer = 12;
   }
+  string case_id = 13;
   // 選填：從案件建立時帶案件 id。任何種類與依據都可以帶；措施的店家必須是案件的店家（invalid_argument），案件必須進行中（failed_precondition）。
   // 之後這個措施算是案件導出的措施（ListMeasuresRequest.source_case_id）。同一個 request_id 帶不同的案件是不同的請求。
   string source_case_id = 9;
   // 選填：從主管機關來函建立時帶來函 id。任何種類與依據都可以帶；來函必須指名這個措施的帳號（invalid_argument；指名店家時只算那一家）。
   // 來函已完成也可以。之後這個措施算是來函導出的措施（ListMeasuresRequest.source_authority_order_id）。同一個 request_id 帶不同的來函是不同的請求。
   string source_authority_order_id = 10;
+}
+
+message BuyerMeasureSpec {
+  hawkr.common.v1alpha1.PolicyCategory category = 1 [(google.api.field_behavior) = REQUIRED];
+  hawkr.seller.v1alpha1.ViolationSeverity severity = 2 [(google.api.field_behavior) = REQUIRED];
+  oneof kind {
+    BuyerWarningSpec warning = 3;
+    BuyerPeriod restriction = 4;
+    BuyerPeriod suspension = 5;
+  }
+}
+
+message BuyerWarningSpec {}
+
+message BuyerPeriod {
+  oneof period {
+    google.protobuf.Timestamp end_time = 1;
+    bool until_lifted = 2;
+  }
 }
 
 // WarningInput 是警告：依據違規的認定，沒有結束時間。

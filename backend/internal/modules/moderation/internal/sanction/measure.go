@@ -349,6 +349,7 @@ type SeverityChange struct{ From, To Severity }
 type Measure struct {
 	ID                          uuid.UUID
 	AccountID, StoreID          int64
+	BuyerID                     int64
 	Kind                        MeasureKind
 	Basis                       seller.MeasureBasis
 	RiskGround                  *seller.RiskGround
@@ -603,13 +604,15 @@ const (
 	ActionReasonRemediationPending MeasureActionUnavailableReason = "REMEDIATION_PENDING"
 
 	ActionReasonContentTakedownRevokeOnly MeasureActionUnavailableReason = "CONTENT_TAKEDOWN_REVOKE_ONLY"
+
+	ActionReasonBuyerStatementFixed MeasureActionUnavailableReason = "BUYER_STATEMENT_FIXED"
 )
 
 func MeasureActionUnavailableReasonValues() []MeasureActionUnavailableReason {
 	return []MeasureActionUnavailableReason{
 		ActionReasonRevoked, ActionReasonNotActive, ActionReasonKindHasNoEndTime, ActionReasonTerminationRecreate,
 		ActionReasonRequestPendingFrozen, ActionReasonAppealPending, ActionReasonViolationBasis, ActionReasonRemediationPending,
-		ActionReasonContentTakedownRevokeOnly,
+		ActionReasonContentTakedownRevokeOnly, ActionReasonBuyerStatementFixed,
 	}
 }
 
@@ -673,6 +676,8 @@ func ActionUnavailableText(reason MeasureActionUnavailableReason, action Measure
 		return text.ActionUnavailableRemediationPending()
 	case ActionReasonContentTakedownRevokeOnly:
 		return text.ActionUnavailableContentTakedownRevokeOnly()
+	case ActionReasonBuyerStatementFixed:
+		return text.ActionUnavailableBuyerStatementFixed()
 	}
 	return uitext.Message{}
 }
@@ -689,6 +694,9 @@ func (m Measure) UpdateStatementUnavailableReasons() []MeasureActionUnavailableR
 	}
 	if m.frozenByRequest() {
 		out = append(out, ActionReasonRequestPendingFrozen)
+	}
+	if m.BuyerID > 0 {
+		out = append(out, ActionReasonBuyerStatementFixed)
 	}
 	return out
 }
@@ -778,7 +786,7 @@ func (m Measure) RevokeUnavailableReasons() []MeasureActionUnavailableReason {
 func (m Measure) CanRevoke() bool { return len(m.RevokeUnavailableReasons()) == 0 }
 
 func (m Measure) CanRevokeFindings() bool {
-	if m.Basis != BasisViolation {
+	if m.Basis != BasisViolation || m.BuyerID > 0 {
 		return false
 	}
 	for _, f := range m.Findings {
@@ -897,6 +905,8 @@ type CreateMeasureInput struct {
 	Risk      *RiskBasis
 
 	SourceCaseID *uuid.UUID
+
+	CaseID *uuid.UUID
 
 	SourceAuthorityOrderID *uuid.UUID
 

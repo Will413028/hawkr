@@ -36,21 +36,6 @@ nonisolated extension SwiftProtobuf.Google_Protobuf_EnumValueOptions {
     set {setExtensionValue(ext: Hawkr_Common_V1alpha1_Extensions_applicable_content_kinds, value: newValue)}
   }
 
-  public var Hawkr_Common_V1alpha1_storeAssessable: Bool {
-    get {return getExtensionValue(ext: Hawkr_Common_V1alpha1_Extensions_store_assessable) ?? false}
-    set {setExtensionValue(ext: Hawkr_Common_V1alpha1_Extensions_store_assessable, value: newValue)}
-  }
-  /// Returns true if extension `Hawkr_Common_V1alpha1_Extensions_store_assessable`
-  /// has been explicitly set.
-  public var hasHawkr_Common_V1alpha1_storeAssessable: Bool {
-    return hasExtensionValue(ext: Hawkr_Common_V1alpha1_Extensions_store_assessable)
-  }
-  /// Clears the value of extension `Hawkr_Common_V1alpha1_Extensions_store_assessable`.
-  /// Subsequent reads from it will return its default value.
-  public mutating func clearHawkr_Common_V1alpha1_storeAssessable() {
-    clearExtensionValue(ext: Hawkr_Common_V1alpha1_Extensions_store_assessable)
-  }
-
 }
 
 // MARK: - File's ExtensionMap: Hawkr_Common_V1alpha1_PolicyCategoryApplicability_Extensions
@@ -60,8 +45,7 @@ nonisolated extension SwiftProtobuf.Google_Protobuf_EnumValueOptions {
 /// in parsing, or it can be combined with other `SwiftProtobuf.SimpleExtensionMap`s to create
 /// a larger `SwiftProtobuf.SimpleExtensionMap`.
 public nonisolated let Hawkr_Common_V1alpha1_PolicyCategoryApplicability_Extensions: SwiftProtobuf.SimpleExtensionMap = [
-  Hawkr_Common_V1alpha1_Extensions_applicable_content_kinds,
-  Hawkr_Common_V1alpha1_Extensions_store_assessable
+  Hawkr_Common_V1alpha1_Extensions_applicable_content_kinds
 ]
 
 // Extension Objects - The only reason these might be needed is when manually
@@ -71,9 +55,4 @@ public nonisolated let Hawkr_Common_V1alpha1_PolicyCategoryApplicability_Extensi
 public nonisolated let Hawkr_Common_V1alpha1_Extensions_applicable_content_kinds = SwiftProtobuf.MessageExtension<SwiftProtobuf.RepeatedExtensionField<SwiftProtobuf.ProtobufString>, SwiftProtobuf.Google_Protobuf_EnumValueOptions>(
   _protobuf_fieldNumber: 50002,
   fieldName: "hawkr.common.v1alpha1.applicable_content_kinds"
-)
-
-public nonisolated let Hawkr_Common_V1alpha1_Extensions_store_assessable = SwiftProtobuf.MessageExtension<SwiftProtobuf.OptionalExtensionField<SwiftProtobuf.ProtobufBool>, SwiftProtobuf.Google_Protobuf_EnumValueOptions>(
-  _protobuf_fieldNumber: 50003,
-  fieldName: "hawkr.common.v1alpha1.store_assessable"
 )

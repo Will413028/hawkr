@@ -1,11 +1,11 @@
 -- name: InsertViolation :one
 INSERT INTO moderation.violations (
     id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, origin_measure_id,
-    created_by_admin_id, created_at, updated_at
+    hide_owner_kind, hide_id, created_by_admin_id, created_at, updated_at
 )
 VALUES (
     sqlc.arg(id), sqlc.narg(store_id), sqlc.narg(buyer_id), sqlc.arg(account_id), sqlc.narg(case_id), sqlc.arg(category), sqlc.arg(severity),
-    sqlc.narg(escalated_from), sqlc.arg(origin_measure_id), sqlc.arg(admin_id), sqlc.arg(now), sqlc.arg(now)
+    sqlc.narg(escalated_from), sqlc.narg(origin_measure_id), sqlc.narg(hide_owner_kind), sqlc.narg(hide_id), sqlc.arg(admin_id), sqlc.arg(now), sqlc.arg(now)
 )
 RETURNING *;
 
@@ -54,7 +54,8 @@ SET status = 'REVOKED',
     revoked_by_system_cause = sqlc.narg(system_cause)::text,
     revoked_at = sqlc.arg(now)::timestamptz,
     updated_at = sqlc.arg(now)::timestamptz,
-    revoked_cascade_from_measure_id = sqlc.narg(cascade_from_measure_id)::uuid
+    revoked_cascade_from_measure_id = sqlc.narg(cascade_from_measure_id)::uuid,
+    revoke_note = sqlc.narg(note)::text
 WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND status = 'ENFORCED'
 RETURNING *;
 

@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/ledger"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
@@ -114,7 +115,7 @@ func validateCreate(ctx context.Context, in *CreateInput) error {
 	if !in.Kind.valid() {
 		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureKindInvalid()).On("Kind")
 	}
-	if !in.Category.Assessable() {
+	if !model.ActionWarn.BuyerContentCategoryAllowed(in.Category) {
 		return apperr.ForUser(apperr.KindInvalidInput, text.DecideCategoryNotForAction()).On("Category")
 	}
 	if !slices.Contains(sanction.SeverityValues(), sanction.Severity(in.Severity)) {
@@ -131,7 +132,7 @@ func validateCreate(ctx context.Context, in *CreateInput) error {
 }
 
 func requestHash(in CreateInput) []byte {
-	raw, err := json.Marshal([]any{"buyer", in.BuyerID, in.Kind, in.Category, in.Severity, in.Statement, in.Period.EndsAt, in.Period.UntilLifted})
+	raw, err := json.Marshal([]any{"buyer", in.BuyerID, in.Kind, in.Category, in.Severity, in.Statement, in.Period.EndsAt, in.Period.UntilLifted, in.CaseID})
 	if err != nil {
 		panic(fmt.Sprintf("moderation：買家措施的請求無法編碼：%v", err))
 	}
@@ -140,22 +141,48 @@ func requestHash(in CreateInput) []byte {
 }
 
 func (s *Service) Create(ctx context.Context, in CreateInput) (CreateResult, error) {
+	if in.CaseID != nil {
+		return CreateResult{}, errCaseNeedsLock()
+	}
+	return s.createAudited(ctx, in, nil)
+}
+
+func (s *Service) CreateForCase(ctx context.Context, in CreateInput, ownRows func(context.Context) error) (CreateResult, error) {
+	if in.CaseID == nil || ownRows == nil {
+		return CreateResult{}, errCaseNeedsLock()
+	}
+	return s.createAudited(ctx, in, ownRows)
+}
+
+func errCaseNeedsLock() error {
+	return errors.New("moderation：帶案件的措施要經過鎖住案件的路徑")
+}
+
+func (s *Service) createAudited(ctx context.Context, in CreateInput, ownRows func(context.Context) error) (CreateResult, error) {
 	if err := validateCreate(ctx, &in); err != nil {
 		return CreateResult{}, err
 	}
 	var out CreateResult
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		var err error
-		out, err = s.create(ctx, in, nil, nil)
+		var linked *uuid.UUID
+		out, linked, err = s.create(ctx, in, ownRows)
 		if err != nil || out.Replayed {
 			return err
 		}
-		return s.audit(ctx, in.Actor, out.Measure.ID, map[string]any{"buyer_id": in.BuyerID, "kind": string(in.Kind)})
+		detail := map[string]any{"buyer_id": in.BuyerID, "kind": string(in.Kind)}
+		if in.CaseID != nil {
+			detail["case_id"] = in.CaseID.String()
+		}
+		if linked != nil {
+			detail["linked_case_id"] = linked.String()
+		}
+		return s.audit(ctx, in.Actor, out.Measure.ID, detail)
 	})
 	return out, err
 }
 
-func (s *Service) CreateInTx(ctx context.Context, in CreateInput, caseID uuid.UUID, ownRows func(context.Context) error) (CreateResult, error) {
+func (s *Service) CreateInTx(ctx context.Context, in CreateInput, ownRows func(context.Context) error) (CreateResult, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return CreateResult{}, errors.New("moderation：CreateInTx 必須在呼叫方的 transaction 內呼叫")
 	}
@@ -165,18 +192,22 @@ func (s *Service) CreateInTx(ctx context.Context, in CreateInput, caseID uuid.UU
 	if err := validateCreate(ctx, &in); err != nil {
 		return CreateResult{}, err
 	}
-	return s.create(ctx, in, &caseID, ownRows)
+	if in.CaseID == nil || ownRows == nil {
+		return CreateResult{}, errCaseNeedsLock()
+	}
+	out, _, err := s.create(ctx, in, ownRows)
+	return out, err
 }
 
-func (s *Service) create(ctx context.Context, in CreateInput, caseID *uuid.UUID, ownRows func(context.Context) error) (CreateResult, error) {
+func (s *Service) create(ctx context.Context, in CreateInput, ownRows func(context.Context) error) (CreateResult, *uuid.UUID, error) {
 	q := s.q(ctx)
 	accountID, err := s.d.Buyers.AccountIDByBuyerID(ctx, in.BuyerID)
 	if err != nil {
-		return CreateResult{}, err
+		return CreateResult{}, nil, err
 	}
 	deleted, err := s.d.Accounts.LockAccount(ctx, accountID)
 	if err != nil {
-		return CreateResult{}, err
+		return CreateResult{}, nil, err
 	}
 	var hash []byte
 	if in.RequestID != nil {
@@ -185,32 +216,32 @@ func (s *Service) create(ctx context.Context, in CreateInput, caseID *uuid.UUID,
 		switch {
 		case err == nil:
 			if !bytes.Equal(row.RequestHash, hash) {
-				return CreateResult{}, errRequestReused()
+				return CreateResult{}, nil, errRequestReused()
 			}
 			m, err := s.read(ctx, row.ID)
-			return CreateResult{Measure: m, Replayed: true}, err
+			return CreateResult{Measure: m, Replayed: true}, nil, err
 		case !errors.Is(err, pgx.ErrNoRows):
-			return CreateResult{}, err
+			return CreateResult{}, nil, err
 		}
 	}
 	if deleted && in.Kind != Warning {
-		return CreateResult{}, errAccountDeleted(ctx)
+		return CreateResult{}, nil, errAccountDeleted(ctx)
 	}
 	lockBuyer := s.d.Buyers.LockNotClosed
 	if in.Kind == Warning {
 		lockBuyer = s.d.Buyers.LockAnyStint
 	}
 	if err := lockBuyer(ctx, in.BuyerID); err != nil {
-		return CreateResult{}, err
+		return CreateResult{}, nil, err
 	}
 	if in.Kind == Suspension {
 		if err := s.refuseStoreOwner(ctx, accountID); err != nil {
-			return CreateResult{}, err
+			return CreateResult{}, nil, err
 		}
 	}
 	now := s.now()
 	if err := checkFuture(in.Period.EndsAt, now); err != nil {
-		return CreateResult{}, err
+		return CreateResult{}, nil, err
 	}
 	measureID, findingID := uuid.NewV7(), uuid.NewV7()
 	switch in.Kind {
@@ -221,18 +252,31 @@ func (s *Service) create(ctx context.Context, in CreateInput, caseID *uuid.UUID,
 	case Warning:
 	}
 	if err != nil {
-		return CreateResult{}, err
+		return CreateResult{}, nil, err
 	}
 	if ownRows != nil {
 		if err := ownRows(ctx); err != nil {
-			return CreateResult{}, err
+			return CreateResult{}, nil, err
+		}
+	}
+	var linked *uuid.UUID
+	if in.CaseID == nil {
+		id, err := q.LockOpenBuyerCase(ctx, &in.BuyerID)
+		switch {
+		case err == nil:
+			linked = &id
+			if err := q.BumpCaseVersion(ctx, id); err != nil {
+				return CreateResult{}, nil, fmt.Errorf("moderation：前進案件版本：%w", err)
+			}
+		case !errors.Is(err, pgx.ErrNoRows):
+			return CreateResult{}, nil, fmt.Errorf("moderation：鎖買家的進行中案件：%w", err)
 		}
 	}
 	if _, err := ledger.AddFinding(ctx, q, ledger.Finding{Violation: store.InsertViolationParams{
-		ID: findingID, BuyerID: &in.BuyerID, AccountID: accountID, CaseID: caseID, Category: string(in.Category), Severity: in.Severity,
+		ID: findingID, BuyerID: &in.BuyerID, AccountID: accountID, CaseID: in.CaseID, Category: string(in.Category), Severity: in.Severity,
 		OriginMeasureID: &measureID, AdminID: in.Actor.AdminID, Now: now,
 	}}); err != nil {
-		return CreateResult{}, fmt.Errorf("moderation：寫入買家認定：%w", err)
+		return CreateResult{}, nil, fmt.Errorf("moderation：寫入買家認定：%w", err)
 	}
 	row, err := ledger.AddMeasure(ctx, q, store.InsertMeasureParams{
 		ID: measureID, AccountID: accountID, BuyerID: &in.BuyerID, Kind: string(in.Kind), Basis: string(sanction.BasisViolation),
@@ -240,28 +284,47 @@ func (s *Service) create(ctx context.Context, in CreateInput, caseID *uuid.UUID,
 		AdminID: &in.Actor.AdminID, AutomatedDecision: string(sanction.AutomatedDecisionNot), Now: now,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return CreateResult{}, errRequestReused()
+		return CreateResult{}, nil, errRequestReused()
 	}
 	if err != nil {
-		return CreateResult{}, fmt.Errorf("moderation：寫入買家措施：%w", err)
+		return CreateResult{}, nil, fmt.Errorf("moderation：寫入買家措施：%w", err)
 	}
 	if err := ledger.Cite(ctx, q, measureID, findingID); err != nil {
-		return CreateResult{}, fmt.Errorf("moderation：寫入措施的認定：%w", err)
+		return CreateResult{}, nil, fmt.Errorf("moderation：寫入措施的認定：%w", err)
+	}
+	if err := s.linkCase(ctx, q, in, measureID, linked, now); err != nil {
+		return CreateResult{}, nil, err
 	}
 	if deleted {
-		return CreateResult{Measure: measureOf(row, in.Category)}, nil
+		return CreateResult{Measure: measureOf(row, in.Category)}, linked, nil
 	}
 	other, err := s.otherActive(ctx, in.BuyerID, measureID, now)
 	if err != nil {
-		return CreateResult{}, err
+		return CreateResult{}, nil, err
 	}
 	if err := events.Publish(ctx, s.d.Events, BuyerMeasureCreated{
 		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: measureID, BuyerID: in.BuyerID, AccountID: accountID, Kind: in.Kind,
 		Category: in.Category, EndsAt: in.Period.EndsAt, OtherActive: other,
 	}); err != nil {
-		return CreateResult{}, err
+		return CreateResult{}, nil, err
 	}
-	return CreateResult{Measure: measureOf(row, in.Category)}, nil
+	return CreateResult{Measure: measureOf(row, in.Category)}, linked, nil
+}
+
+func (s *Service) linkCase(ctx context.Context, q *store.Queries, in CreateInput, measureID uuid.UUID, linked *uuid.UUID, now time.Time) error {
+	link := ledger.CaseLink{MeasureID: measureID, AdminID: in.Actor.AdminID, At: now}
+	switch {
+	case in.CaseID != nil:
+		link.CaseID, link.Relation = *in.CaseID, model.RelationCreated
+	case linked != nil:
+		link.CaseID, link.Relation = *linked, model.RelationLinked
+	default:
+		return nil
+	}
+	if err := ledger.LinkCase(ctx, q, link); err != nil {
+		return fmt.Errorf("moderation：寫入案件的處分關聯：%w", err)
+	}
+	return nil
 }
 
 func (s *Service) refuseStoreOwner(ctx context.Context, accountID int64) error {

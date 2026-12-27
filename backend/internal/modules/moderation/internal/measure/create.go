@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/ledger"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
@@ -125,6 +126,9 @@ func validateCreate(in *sanction.CreateMeasureInput, requireAdmin bool) error {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "derived source of a content match measure is invalid").On("DerivedFromMeasureID")
 	}
 	validBases := bases == 1 || contentMatch && bases == 0
+	if in.CaseID != nil && in.Violation == nil && (in.Termination == nil || in.Termination.Violation == nil) {
+		return apperr.ForUser(apperr.KindInvalidInput, text.CaseMeasureViolationRequired()).On("CaseID")
+	}
 	switch {
 	case !validBases:
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "basis must be exactly one of violation, risk or termination").On(violationField)
@@ -140,11 +144,7 @@ func validateCreate(in *sanction.CreateMeasureInput, requireAdmin bool) error {
 	}
 	switch {
 	case in.Violation != nil:
-		categories := policy.StoreAssessable()
-		if in.Kind == sanction.MeasureContentTakedown {
-			categories = policy.Assessable()
-		}
-		if err := validateViolationBasis(violationField, in.Violation, categories); err != nil {
+		if err := validateViolationBasis(violationField, in.Violation, policy.Assessable()); err != nil {
 			return err
 		}
 		if in.Kind == sanction.MeasureContentTakedown && in.Violation.Finding != nil && !findingAppliesToContents(in.Violation.Finding.Category, in.Takedown.Contents) {
@@ -202,7 +202,7 @@ func validateTermination(in *sanction.CreateMeasureInput) error {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "source measure is required for, and only allowed on, a linked account termination").On(terminationField + ".SourceMeasureID")
 	}
 	if t.Violation != nil {
-		return validateViolationBasis(terminationField+".Violation", t.Violation, policy.StoreAssessable())
+		return validateViolationBasis(terminationField+".Violation", t.Violation, policy.Assessable())
 	}
 	return nil
 }
@@ -346,10 +346,31 @@ func requestHash(in sanction.CreateMeasureInput) []byte {
 	if in.SourceAuthorityOrderID != nil {
 		put("SOURCE_AUTHORITY_ORDER", in.SourceAuthorityOrderID.String())
 	}
+	if in.CaseID != nil {
+		put("CASE", in.CaseID.String())
+	}
 	return h.Sum()
 }
 
 func (s *Service) Create(ctx context.Context, in sanction.CreateMeasureInput) (sanction.CreateMeasureResult, error) {
+	if in.CaseID != nil {
+		return sanction.CreateMeasureResult{}, errCaseNeedsLock()
+	}
+	return s.createAudited(ctx, in, nil)
+}
+
+func (s *Service) CreateForCase(ctx context.Context, in sanction.CreateMeasureInput, ownRows func(context.Context) error) (sanction.CreateMeasureResult, error) {
+	if in.CaseID == nil || ownRows == nil {
+		return sanction.CreateMeasureResult{}, errCaseNeedsLock()
+	}
+	return s.createAudited(ctx, in, ownRows)
+}
+
+func errCaseNeedsLock() error {
+	return errors.New("moderation：帶案件的措施要經過鎖住案件的路徑")
+}
+
+func (s *Service) createAudited(ctx context.Context, in sanction.CreateMeasureInput, ownRows func(context.Context) error) (sanction.CreateMeasureResult, error) {
 	if err := validateCreate(&in, true); err != nil {
 		return sanction.CreateMeasureResult{}, err
 	}
@@ -361,11 +382,15 @@ func (s *Service) Create(ctx context.Context, in sanction.CreateMeasureInput) (s
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		var err error
 		adminID := in.AdminID
-		result, err = s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, hash, sanction.MeasureActor{AdminID: &adminID}, true, nil, nil)
+		result, err = s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, hash, sanction.MeasureActor{AdminID: &adminID}, true, nil, ownRows)
 		if err != nil || result.Replayed {
 			return err
 		}
-		return s.audit(ctx, in.AdminID, in.Action, result.Measure.ID, map[string]any{"store_id": in.StoreID, "kind": string(in.Kind)})
+		detail := map[string]any{"store_id": in.StoreID, "kind": string(in.Kind)}
+		if in.CaseID != nil {
+			detail["case_id"] = in.CaseID.String()
+		}
+		return s.audit(ctx, in.AdminID, in.Action, result.Measure.ID, detail)
 	})
 	return result, err
 }
@@ -379,6 +404,9 @@ func (s *Service) CreateInTx(ctx context.Context, in sanction.CreateMeasureInput
 	}
 	if err := validateCreate(&in, true); err != nil {
 		return sanction.CreateMeasureResult{}, err
+	}
+	if in.CaseID != nil && ownRows == nil {
+		return sanction.CreateMeasureResult{}, errCaseNeedsLock()
 	}
 	adminID := in.AdminID
 	return s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, nil, sanction.MeasureActor{AdminID: &adminID}, true, nil, ownRows)
@@ -648,6 +676,11 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in sanction.Crea
 	if err := ledger.Cite(ctx, q, measureID, plan.ids...); err != nil {
 		return sanction.CreateMeasureResult{}, err
 	}
+	if in.CaseID != nil {
+		if err := ledger.LinkCase(ctx, q, ledger.CaseLink{CaseID: *in.CaseID, MeasureID: measureID, Relation: model.RelationCreated, AdminID: in.AdminID, At: now}); err != nil {
+			return sanction.CreateMeasureResult{}, err
+		}
+	}
 	if actor.AdminID != nil && createNote {
 		if _, err := q.InsertGovernanceNote(ctx, store.InsertGovernanceNoteParams{
 			NoteID: uuid.NewV7(), MeasureID: &measureID, AdminID: *actor.AdminID, Body: in.Note, Now: now,
@@ -886,7 +919,7 @@ func (s *Service) planFindings(ctx context.Context, q *store.Queries, locked sel
 		}
 		plan.finding = &store.InsertViolationParams{
 			ID: uuid.NewV7(), StoreID: &in.StoreID, AccountID: locked.AccountID, Category: string(f.Category),
-			Severity: string(severity), EscalatedFrom: (*string)(escalatedFrom), OriginMeasureID: &measureID, AdminID: in.AdminID, Now: now,
+			Severity: string(severity), EscalatedFrom: (*string)(escalatedFrom), OriginMeasureID: &measureID, CaseID: in.CaseID, AdminID: in.AdminID, Now: now,
 		}
 		plan.ids = append(plan.ids, plan.finding.ID)
 		plan.lead, hasLead = plan.finding.ID, true

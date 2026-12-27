@@ -69,7 +69,7 @@ func TestStoreRetirementKeepsOpenCaseHold(t *testing.T) {
 		CaseID: measureCase.Case.ID, Version: measureCase.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"},
 		Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown, Text: "不實資訊", Severity: string(SeverityValues()[0]),
 	}))
-	if decision.Case.MeasureID == nil {
+	if decidedMeasure(decision) == nil {
 		t.Fatal("案件應建立內容下架措施")
 	}
 	post := f.post(t, storeID, "退場時仍有案件引用的貼文")
@@ -80,7 +80,7 @@ func TestStoreRetirementKeepsOpenCaseHold(t *testing.T) {
 	}
 	registry := preservation.New(f.db, f.clock)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		return registry.Place(ctx, preservation.OwnerSocial, report.Report.EvidenceSnapshotID, preservation.Holder{Kind: preservation.HolderReportCase, ID: *decision.Case.MeasureID}, func(ctx context.Context, id uuid.UUID) (bool, error) {
+		return registry.Place(ctx, preservation.OwnerSocial, report.Report.EvidenceSnapshotID, preservation.Holder{Kind: preservation.HolderReportCase, ID: *decidedMeasure(decision)}, func(ctx context.Context, id uuid.UUID) (bool, error) {
 			var found bool
 			err := f.db.Conn(ctx).QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM social.evidence_snapshots WHERE id = $1)`, id).Scan(&found)
 			return found, err
@@ -96,7 +96,7 @@ func TestStoreRetirementKeepsOpenCaseHold(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text AND holder_kind = 'REPORT_CASE' AND holder_id = $2 AND until IS NULL`, report.Report.EvidenceSnapshotID, report.Case.ID); n != 1 {
 		t.Fatalf("店家退場不得設定或縮短開啟案件的 hold：%d", n)
 	}
-	if n := f.count(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text AND holder_kind = 'REPORT_CASE' AND holder_id = $2 AND until IS NULL`, report.Report.EvidenceSnapshotID, *decision.Case.MeasureID); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text AND holder_kind = 'REPORT_CASE' AND holder_id = $2 AND until IS NULL`, report.Report.EvidenceSnapshotID, *decidedMeasure(decision)); n != 1 {
 		t.Fatalf("店家退場不得更新任何 REPORT_CASE hold：%d", n)
 	}
 	if n := f.count(t, `SELECT count(*) FROM social.evidence_snapshots WHERE id = $1`, report.Report.EvidenceSnapshotID); n != 1 {
@@ -320,11 +320,11 @@ func TestTakedownAfterAuthorEditReferencesReportedVersion(t *testing.T) {
 		Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
 		Text: "貼文含不實資訊", Severity: string(SeverityValues()[0]),
 	}))
-	if d.Case.MeasureID == nil {
+	if decidedMeasure(d) == nil {
 		t.Fatal("案件應建立內容下架措施")
 	}
 	var evidenceID uuid.UUID
-	if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT evidence_snapshot_id FROM moderation.measure_contents WHERE measure_id = $1 AND content_id = $2`, *d.Case.MeasureID, w.post.ID).Scan(&evidenceID); err != nil {
+	if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT evidence_snapshot_id FROM moderation.measure_contents WHERE measure_id = $1 AND content_id = $2`, *decidedMeasure(d), w.post.ID).Scan(&evidenceID); err != nil {
 		t.Fatal(err)
 	}
 	if evidenceID != r.Report.EvidenceSnapshotID {

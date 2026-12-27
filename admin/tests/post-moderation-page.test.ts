@@ -152,7 +152,7 @@ test("下架：建立內容下架措施，對象是這則貼文，認定可選�
 	await click("確認下架");
 	await until(() => creates.length === 1, "CreateMeasure 的請求");
 	const req = creates[0];
-	assert.equal(req?.storeId, "store-1");
+	assert.equal(req?.subject?.value, "store-1");
 	assert.equal(req?.statement, "廣告洗版");
 	assert.equal(req?.measure.case, "contentTakedown");
 	if (req?.measure.case !== "contentTakedown") return;

@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/adminauth"
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
@@ -41,7 +42,7 @@ type fakeCases struct {
 	gotSize   int32
 	gotID     uuid.UUID
 	decided   []moderation.DecideInput
-	reversed  []moderation.ReverseInput
+	reversed  []moderation.RevokeHideInput
 	calls     map[string]int
 }
 
@@ -70,8 +71,8 @@ func (f *fakeCases) DecideCase(_ context.Context, in moderation.DecideInput) (mo
 	return f.detail, f.err
 }
 
-func (f *fakeCases) ReverseHide(_ context.Context, in moderation.ReverseInput) (moderation.CaseDetail, error) {
-	f.called("ReverseHide")
+func (f *fakeCases) RevokeHide(_ context.Context, in moderation.RevokeHideInput) (moderation.CaseDetail, error) {
+	f.called("RevokeHide")
 	f.reversed = append(f.reversed, in)
 	return f.detail, f.err
 }
@@ -97,12 +98,12 @@ func TestListCasesPassesFiltersAndMapsTheCasesAndTheNextToken(t *testing.T) {
 	open := time.Date(2026, 11, 1, 3, 0, 0, 0, time.UTC)
 	closed := open.Add(time.Hour)
 	id1, id2 := uuid.New(), uuid.New()
-	dec, act, cat := moderation.DecisionViolation, moderation.ActionHide, moderationCategory()
-	admin, store, measure := int64(9), int64(12), uuid.New()
+	dec := moderation.DecisionViolation
+	admin, store := int64(9), int64(12)
 	f := &fakeCases{page: moderation.CasePage{
 		Cases: []moderation.Case{
 			{ID: id1, Target: moderation.Target{Kind: moderation.TargetBuyer, BuyerID: 5}, Version: 3, OpenedAt: open, ReportCount: 7},
-			{ID: id2, Target: moderation.Target{Kind: moderation.TargetComment, ContentID: uuid.New()}, Version: 2, OpenedAt: open, Decision: &dec, Action: &act, Category: &cat, DecidedByAdmin: &admin, ClosedAt: &closed, ReportCount: 2, MeasureID: &measure, StoreID: &store},
+			{ID: id2, Target: moderation.Target{Kind: moderation.TargetComment, ContentID: uuid.New()}, Version: 2, OpenedAt: open, Decision: &dec, DecisionNote: "已處理", DecidedByAdmin: &admin, ClosedAt: &closed, ReportCount: 2, StoreID: &store},
 		},
 		Next: &moderation.CaseCursor{OpenedAt: open, ID: id2},
 	}}
@@ -122,13 +123,13 @@ func TestListCasesPassesFiltersAndMapsTheCasesAndTheNextToken(t *testing.T) {
 	}
 	if got[0].GetState() != adminpb.CaseState_CASE_STATE_OPEN || got[0].GetTarget().GetId() != "5" || got[0].GetEtag() != "3" ||
 		got[0].GetDecision() != adminpb.CaseDecision_CASE_DECISION_UNSPECIFIED || got[0].ResolveTime != nil || got[0].GetDecidedBy() != "" ||
-		got[0].GetReportCount() != 7 || got[0].MeasureId != nil || got[0].StoreId != nil {
+		got[0].GetReportCount() != 7 || got[0].DecisionNote != nil || got[0].StoreId != nil {
 		t.Fatalf("進行中的案件：%+v", got[0])
 	}
 	if got[1].GetState() != adminpb.CaseState_CASE_STATE_CLOSED || got[1].GetDecision() != adminpb.CaseDecision_CASE_DECISION_VIOLATION ||
-		got[1].GetAction() != adminpb.CaseAction_CASE_ACTION_HIDE || got[1].GetCategory() != commonpb.PolicyCategory_POLICY_CATEGORY_SPAM ||
+		got[1].GetDecisionNote() != "已處理" ||
 		got[1].GetDecidedBy() != "9" || !got[1].GetResolveTime().AsTime().Equal(closed) ||
-		got[1].GetReportCount() != 2 || got[1].GetMeasureId() != measure.String() || got[1].GetStoreId() != "12" {
+		got[1].GetReportCount() != 2 || got[1].GetStoreId() != "12" {
 		t.Fatalf("已結案的案件：%+v", got[1])
 	}
 	if res.Msg.GetNextPageToken() == "" {
@@ -173,10 +174,10 @@ func TestListCasesInvalidFilterErrorPointsAtTheRequestField(t *testing.T) {
 }
 
 func TestGetCaseReturnsTheCaseWithItsReports(t *testing.T) {
-	caseID, reportID, measure, store := uuid.New(), uuid.New(), uuid.New(), int64(12)
+	caseID, reportID, store := uuid.New(), uuid.New(), int64(12)
 	at := time.Date(2026, 11, 1, 3, 0, 0, 0, time.UTC)
 	f := &fakeCases{detail: moderation.CaseDetail{
-		Case: moderation.Case{ID: caseID, Target: moderation.Target{Kind: moderation.TargetPost, ContentID: uuid.New()}, Version: 4, OpenedAt: at, ReportCount: 1, MeasureID: &measure, StoreID: &store},
+		Case: moderation.Case{ID: caseID, Target: moderation.Target{Kind: moderation.TargetPost, ContentID: uuid.New()}, Version: 4, OpenedAt: at, ReportCount: 1, StoreID: &store},
 		Reports: []moderation.Report{{
 			ID: reportID, CaseID: caseID, ReporterBuyerID: 11, Category: moderationCategory(), Description: "廣告", CreatedAt: at, Outcome: moderation.OutcomeNone,
 		}},
@@ -189,7 +190,7 @@ func TestGetCaseReturnsTheCaseWithItsReports(t *testing.T) {
 	r := res.Msg.GetReports()
 	if f.gotID != caseID || res.Msg.GetCase().GetId() != caseID.String() || len(r) != 1 || r[0].GetReporterBuyerId() != "11" || r[0].GetDescription() != "廣告" ||
 		r[0].Outcome != nil || r[0].GetId() != reportID.String() ||
-		res.Msg.GetCase().GetReportCount() != 1 || res.Msg.GetCase().GetMeasureId() != measure.String() || res.Msg.GetCase().GetStoreId() != "" {
+		res.Msg.GetCase().GetReportCount() != 1 || res.Msg.GetCase().GetStoreId() != "" {
 		t.Fatalf("response = %+v", res.Msg)
 	}
 	_, err = c.GetCase(t.Context(), connect.NewRequest(&adminpb.GetCaseRequest{Id: "not-a-uuid"}))
@@ -208,22 +209,97 @@ func TestGetCaseNotFoundIsNotFound(t *testing.T) {
 
 func TestDecideCaseSendsTheAdminProcedureAndTheFieldsToTheModule(t *testing.T) {
 	caseID := uuid.New()
-	f := &fakeCases{detail: moderation.CaseDetail{Case: moderation.Case{ID: caseID, Version: 5, OpenedAt: time.Now()}}}
-	c := newAdminEnv(t, f)
-	_, err := c.DecideCase(t.Context(), connect.NewRequest(&adminpb.DecideCaseRequest{
-		Id: caseID.String(), Etag: "4", Decision: adminpb.CaseDecision_CASE_DECISION_VIOLATION,
-		Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Action: adminpb.CaseAction_CASE_ACTION_TAKEDOWN,
-		Reason: "廣告", Severity: sellerpb.ViolationSeverity_VIOLATION_SEVERITY_HIGH,
-	}))
+	ends := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	base := moderation.DecideInput{
+		CaseID: caseID, Version: 4, Actor: adminaudit.Actor{AdminID: 42, Action: moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure},
+		Decision: moderation.DecisionViolation, Note: "說明",
+	}
+	spam, high := commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, sellerpb.ViolationSeverity_VIOLATION_SEVERITY_HIGH
+	buyerAction := func(spec *adminpb.BuyerMeasureSpec) *adminpb.DecideCaseRequest_Measure {
+		spec.Category, spec.Severity = spam, high
+		return &adminpb.DecideCaseRequest_Measure{Measure: &adminpb.CaseMeasureAction{Reason: "廣告", Target: &adminpb.CaseMeasureAction_Buyer{Buyer: spec}}}
+	}
+	for name, c := range map[string]struct {
+		build func(*adminpb.DecideCaseRequest)
+		want  func(*moderation.DecideInput)
+	}{
+		"沒有處置": {func(*adminpb.DecideCaseRequest) {}, func(*moderation.DecideInput) {}},
+		"隱藏": {func(r *adminpb.DecideCaseRequest) {
+			r.Action = &adminpb.DecideCaseRequest_Hide{Hide: &adminpb.CaseHideAction{Category: spam, Severity: high, Reason: "廣告"}}
+		}, func(in *moderation.DecideInput) { in.Action = moderation.ActionHide }},
+		"警告": {func(r *adminpb.DecideCaseRequest) {
+			r.Action = buyerAction(&adminpb.BuyerMeasureSpec{Kind: &adminpb.BuyerMeasureSpec_Warning{Warning: &adminpb.BuyerWarningSpec{}}})
+		}, func(in *moderation.DecideInput) { in.Action = moderation.ActionWarn }},
+		"限制到指定日": {func(r *adminpb.DecideCaseRequest) {
+			r.Action = buyerAction(&adminpb.BuyerMeasureSpec{Kind: &adminpb.BuyerMeasureSpec_Restriction{Restriction: &adminpb.BuyerPeriod{Period: &adminpb.BuyerPeriod_EndTime{EndTime: timestamppb.New(ends)}}}})
+		}, func(in *moderation.DecideInput) { in.Action, in.EndsAt = moderation.ActionRestrict, &ends }},
+		"停權直到解除": {func(r *adminpb.DecideCaseRequest) {
+			r.Action = buyerAction(&adminpb.BuyerMeasureSpec{Kind: &adminpb.BuyerMeasureSpec_Suspension{Suspension: &adminpb.BuyerPeriod{Period: &adminpb.BuyerPeriod_UntilLifted{UntilLifted: true}}}})
+		}, func(in *moderation.DecideInput) { in.Action, in.UntilLifted = moderation.ActionBan, true }},
+		"下架": {func(r *adminpb.DecideCaseRequest) {
+			r.Action = &adminpb.DecideCaseRequest_Measure{Measure: &adminpb.CaseMeasureAction{Reason: "廣告", Target: &adminpb.CaseMeasureAction_ContentTakedown{
+				ContentTakedown: &adminpb.CaseTakedownSpec{Category: spam, Severity: high},
+			}}}
+		}, func(in *moderation.DecideInput) { in.Action = moderation.ActionTakedown }},
+	} {
+		f := &fakeCases{detail: moderation.CaseDetail{Case: moderation.Case{ID: caseID, Version: 5, OpenedAt: time.Now()}}}
+		req := &adminpb.DecideCaseRequest{Id: caseID.String(), Etag: "4", Decision: adminpb.CaseDecision_CASE_DECISION_VIOLATION, Note: "說明"}
+		c.build(req)
+		if _, err := newAdminEnv(t, f).DecideCase(t.Context(), connect.NewRequest(req)); err != nil {
+			t.Fatalf("%s：%v", name, err)
+		}
+		want := base
+		if req.Action != nil {
+			want.Category, want.Severity, want.Text = moderationCategory(), "HIGH", "廣告"
+		}
+		c.want(&want)
+		if len(f.decided) != 1 {
+			t.Fatalf("%s：decided = %+v", name, f.decided)
+		}
+		got := f.decided[0]
+		sameEnd := (got.EndsAt == nil) == (want.EndsAt == nil) && (got.EndsAt == nil || got.EndsAt.Equal(*want.EndsAt))
+		got.EndsAt, want.EndsAt = nil, nil
+		if got != want || !sameEnd {
+			t.Errorf("%s：decided = %+v\nwant %+v", name, got, want)
+		}
+	}
+}
+
+func TestDecideCaseFieldPathsExistInTheRequest(t *testing.T) {
+	for name, paths := range map[string]rpc.FieldPaths{
+		"decide": decidePaths, "hide": decideHidePaths, "warning": decideWarningPaths, "restriction": decideRestrictionPaths,
+		"suspension": decideSuspensionPaths, "takedown": decideTakedownPaths,
+	} {
+		if missing := rpc.CheckFieldPaths((&adminpb.DecideCaseRequest{}).ProtoReflect().Descriptor(), paths); len(missing) > 0 {
+			t.Errorf("%s：不存在的路徑 %v", name, missing)
+		}
+	}
+	if missing := rpc.CheckFieldPaths((&adminpb.RevokeHideRequest{}).ProtoReflect().Descriptor(), revokeHidePaths); len(missing) > 0 {
+		t.Errorf("revoke hide：不存在的路徑 %v", missing)
+	}
+}
+
+func TestGetCaseMapsTheFindingsAndMeasures(t *testing.T) {
+	caseID, findingID, measureID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	at := time.Date(2026, 11, 21, 1, 2, 3, 0, time.UTC)
+	f := &fakeCases{detail: moderation.CaseDetail{
+		Case:     moderation.Case{ID: caseID, Target: moderation.Target{Kind: moderation.TargetBuyer, BuyerID: 5}, Version: 1, OpenedAt: at},
+		Findings: []moderation.CaseFinding{{ID: findingID, Category: moderationCategory(), Severity: "HIGH", Enforced: true, CreatedAt: at, Hidden: true}},
+		Measures: []moderation.CaseMeasure{{MeasureID: measureID, Relation: moderation.RelationLinked, Kind: "WARNING", State: "ISSUED", BuyerID: 5}},
+	}}
+	res, err := newAdminEnv(t, f).GetCase(t.Context(), connect.NewRequest(&adminpb.GetCaseRequest{Id: caseID.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := moderation.DecideInput{
-		CaseID: caseID, Version: 4, Actor: adminaudit.Actor{AdminID: 42, Action: moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure},
-		Decision: moderation.DecisionViolation, Category: moderationCategory(), Action: moderation.ActionTakedown, Text: "廣告", Severity: "HIGH",
+	findings, measures := res.Msg.GetFindings(), res.Msg.GetMeasures()
+	if len(findings) != 1 || findings[0].GetId() != findingID.String() || findings[0].GetStatus() != sellerpb.ViolationStatus_VIOLATION_STATUS_ENFORCED ||
+		!findings[0].GetHiddenContent() || !findings[0].GetCanRevokeHide() || findings[0].MeasureId != nil {
+		t.Errorf("findings = %+v", findings)
 	}
-	if len(f.decided) != 1 || f.decided[0] != want {
-		t.Fatalf("decided = %+v\nwant %+v", f.decided, want)
+	if len(measures) != 1 || measures[0].GetRelation() != adminpb.CaseMeasureRelation_CASE_MEASURE_RELATION_LINKED ||
+		measures[0].GetKind() != adminpb.MeasureKind_MEASURE_KIND_WARNING || measures[0].GetState() != sellerpb.MeasureState_MEASURE_STATE_ISSUED ||
+		measures[0].GetBuyerId() != "5" {
+		t.Errorf("measures = %+v", measures)
 	}
 }
 
@@ -309,8 +385,8 @@ func TestEveryMethodRequiresItsPermission(t *testing.T) {
 			_, err := c.DecideCase(t.Context(), withRole(&adminpb.DecideCaseRequest{Id: id, Etag: "1", Decision: adminpb.CaseDecision_CASE_DECISION_NO_VIOLATION}, role))
 			return err
 		},
-		"ReverseHide": func(role string) error {
-			_, err := c.ReverseHide(t.Context(), withRole(&adminpb.ReverseHideRequest{Id: id, Reason: "誤判"}, role))
+		"RevokeHide": func(role string) error {
+			_, err := c.RevokeHide(t.Context(), withRole(&adminpb.RevokeHideRequest{ViolationId: id, Reason: "誤判"}, role))
 			return err
 		},
 	}
@@ -338,7 +414,7 @@ func TestEveryMethodRequiresItsPermission(t *testing.T) {
 			t.Errorf("%s OWNER：err = %v", name, err)
 		}
 	}
-	if f.calls["Cases"] != 1 || f.calls["Case"] != 1 || f.calls["DecideCase"] != 1 || f.calls["ReverseHide"] != 1 {
+	if f.calls["Cases"] != 1 || f.calls["Case"] != 1 || f.calls["DecideCase"] != 1 || f.calls["RevokeHide"] != 1 {
 		t.Fatalf("OWNER 通過後每個方法恰好到模組一次：%v", f.calls)
 	}
 }
@@ -359,28 +435,27 @@ func withRole[T any](msg *T, role string) *connect.Request[T] {
 	return req
 }
 
-func TestReverseHidePassesTheAdminProcedureAndReasonAndMapsTheReversal(t *testing.T) {
-	caseID := uuid.NewV7()
-	at := time.Date(2026, 11, 21, 1, 2, 3, 0, time.UTC)
-	f := &fakeCases{detail: moderation.CaseDetail{Case: moderation.Case{ID: caseID, Version: 5, OpenedAt: at, Reversal: &moderation.Reversal{At: at, AdminID: 42, Reason: "誤判"}}}}
+func TestRevokeHidePassesTheAdminProcedureAndReason(t *testing.T) {
+	caseID, violationID := uuid.NewV7(), uuid.NewV7()
+	f := &fakeCases{detail: moderation.CaseDetail{Case: moderation.Case{ID: caseID, Version: 5, OpenedAt: time.Now()}}}
 	c := newAdminEnv(t, f)
-	resp, err := c.ReverseHide(t.Context(), connect.NewRequest(&adminpb.ReverseHideRequest{Id: caseID.String(), Reason: "誤判"}))
+	resp, err := c.RevokeHide(t.Context(), connect.NewRequest(&adminpb.RevokeHideRequest{ViolationId: violationID.String(), Reason: "誤判"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := moderation.ReverseInput{CaseID: caseID, Actor: adminaudit.Actor{AdminID: 42, Action: moderationv1alpha1connect.ModerationAdminServiceReverseHideProcedure}, Reason: "誤判"}
+	want := moderation.RevokeHideInput{ViolationID: violationID, Actor: adminaudit.Actor{AdminID: 42, Action: moderationv1alpha1connect.ModerationAdminServiceRevokeHideProcedure}, Reason: "誤判"}
 	if len(f.reversed) != 1 || f.reversed[0] != want {
 		t.Fatalf("reversed = %+v\nwant %+v", f.reversed, want)
 	}
-	if r := resp.Msg.GetCase().GetReversal(); r == nil || r.GetReversedBy() != "42" || r.GetReason() != "誤判" || !r.GetReverseTime().AsTime().Equal(at) {
-		t.Fatalf("reversal = %+v", r)
+	if resp.Msg.GetCase().GetId() != caseID.String() {
+		t.Fatalf("case = %+v", resp.Msg.GetCase())
 	}
 }
 
-func TestReverseHideRejectsABadID(t *testing.T) {
+func TestRevokeHideRejectsABadID(t *testing.T) {
 	f := &fakeCases{}
 	c := newAdminEnv(t, f)
-	_, err := c.ReverseHide(t.Context(), connect.NewRequest(&adminpb.ReverseHideRequest{Id: "x", Reason: "r"}))
+	_, err := c.RevokeHide(t.Context(), connect.NewRequest(&adminpb.RevokeHideRequest{ViolationId: "x", Reason: "r"}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || len(f.reversed) != 0 {
 		t.Fatalf("err = %v, reversed = %d", err, len(f.reversed))
 	}
@@ -568,7 +643,7 @@ func TestBuyerAuthoredChatCaseHasNoStoreID(t *testing.T) {
 
 func TestEveryCaseReturningRPCSetsStoreIDFromLatestOwnerSnapshot(t *testing.T) {
 	at := time.Date(2026, 11, 21, 1, 2, 3, 0, time.UTC)
-	for _, method := range []string{"GetCase", "ListCases", "DecideCase", "ReverseHide"} {
+	for _, method := range []string{"GetCase", "ListCases", "DecideCase", "RevokeHide"} {
 		t.Run(method, func(t *testing.T) {
 			id, caseID := uuid.NewV7(), uuid.NewV7()
 			report := moderation.Report{EvidenceOwnerKind: "IM", EvidenceSnapshotID: id}
@@ -596,8 +671,8 @@ func TestEveryCaseReturningRPCSetsStoreIDFromLatestOwnerSnapshot(t *testing.T) {
 					t.Fatal(err)
 				}
 				got = resp.Msg.GetCase().GetStoreId()
-			case "ReverseHide":
-				resp, err := c.ReverseHide(t.Context(), connect.NewRequest(&adminpb.ReverseHideRequest{Id: caseID.String(), Reason: "誤判"}))
+			case "RevokeHide":
+				resp, err := c.RevokeHide(t.Context(), connect.NewRequest(&adminpb.RevokeHideRequest{ViolationId: caseID.String(), Reason: "誤判"}))
 				if err != nil {
 					t.Fatal(err)
 				}

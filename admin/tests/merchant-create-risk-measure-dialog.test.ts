@@ -37,7 +37,7 @@ type Request = {
 	sourceCaseId?: string;
 	requestId?: string;
 	statement?: string;
-	storeId?: string;
+	subject?: { case?: string; value?: string };
 	measure?: {
 		case?: string;
 		value?: {
@@ -194,7 +194,7 @@ test("驗證沒過不送出，也不消耗 request_id：補完欄位後送出的
 	await fill("疑似詐欺");
 	await confirm();
 	assert.equal(d.requests.length, 1);
-	assert.equal(d.requests[0]?.storeId, "100");
+	assert.equal(d.requests[0]?.subject?.value, "100");
 	assert.equal(
 		d.requests[0]?.measure?.case,
 		"suspension",

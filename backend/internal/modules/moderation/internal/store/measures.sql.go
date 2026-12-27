@@ -572,7 +572,7 @@ func (q *Queries) AdminMeasuresReviewDue(ctx context.Context, arg AdminMeasuresR
 }
 
 const adminViolations = `-- name: AdminViolations :many
-SELECT id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, status, origin_measure_id, hide_owner_kind, hide_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id
+SELECT id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, status, origin_measure_id, hide_owner_kind, hide_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, revoke_note
 FROM moderation.violations v
 WHERE v.store_id IS NOT NULL
   AND ($1::bigint IS NULL OR v.store_id = $1)
@@ -632,6 +632,7 @@ func (q *Queries) AdminViolations(ctx context.Context, arg AdminViolationsParams
 			&i.RevokedBySystemCause,
 			&i.RevokedAt,
 			&i.RevokedCascadeFromMeasureID,
+			&i.RevokeNote,
 		); err != nil {
 			return nil, err
 		}
@@ -830,7 +831,7 @@ func (q *Queries) BuyerMeasureByID(ctx context.Context, id uuid.UUID) (Moderatio
 }
 
 const buyerMeasureViolations = `-- name: BuyerMeasureViolations :many
-SELECT id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, status, origin_measure_id, hide_owner_kind, hide_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id
+SELECT id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, status, origin_measure_id, hide_owner_kind, hide_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, revoke_note
 FROM moderation.violations
 WHERE origin_measure_id = $1::uuid AND buyer_id IS NOT NULL
 ORDER BY id
@@ -866,6 +867,7 @@ func (q *Queries) BuyerMeasureViolations(ctx context.Context, measureID uuid.UUI
 			&i.RevokedBySystemCause,
 			&i.RevokedAt,
 			&i.RevokedCascadeFromMeasureID,
+			&i.RevokeNote,
 		); err != nil {
 			return nil, err
 		}
@@ -1915,13 +1917,13 @@ func (q *Queries) InsertRequestEvidence(ctx context.Context, arg InsertRequestEv
 const insertViolation = `-- name: InsertViolation :one
 INSERT INTO moderation.violations (
     id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, origin_measure_id,
-    created_by_admin_id, created_at, updated_at
+    hide_owner_kind, hide_id, created_by_admin_id, created_at, updated_at
 )
 VALUES (
     $1, $2, $3, $4, $5, $6, $7,
-    $8, $9, $10, $11, $11
+    $8, $9, $10, $11, $12, $13, $13
 )
-RETURNING id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, status, origin_measure_id, hide_owner_kind, hide_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id
+RETURNING id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, status, origin_measure_id, hide_owner_kind, hide_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, revoke_note
 `
 
 type InsertViolationParams struct {
@@ -1934,6 +1936,8 @@ type InsertViolationParams struct {
 	Severity        string
 	EscalatedFrom   *string
 	OriginMeasureID *uuid.UUID
+	HideOwnerKind   *string
+	HideID          *uuid.UUID
 	AdminID         int64
 	Now             time.Time
 }
@@ -1949,6 +1953,8 @@ func (q *Queries) InsertViolation(ctx context.Context, arg InsertViolationParams
 		arg.Severity,
 		arg.EscalatedFrom,
 		arg.OriginMeasureID,
+		arg.HideOwnerKind,
+		arg.HideID,
 		arg.AdminID,
 		arg.Now,
 	)
@@ -1974,6 +1980,7 @@ func (q *Queries) InsertViolation(ctx context.Context, arg InsertViolationParams
 		&i.RevokedBySystemCause,
 		&i.RevokedAt,
 		&i.RevokedCascadeFromMeasureID,
+		&i.RevokeNote,
 	)
 	return i, err
 }
@@ -2328,7 +2335,7 @@ func (q *Queries) MeasureContents(ctx context.Context, measureIds []uuid.UUID) (
 }
 
 const measureFindings = `-- name: MeasureFindings :many
-SELECT mf.measure_id, v.id, v.store_id, v.buyer_id, v.account_id, v.case_id, v.category, v.severity, v.escalated_from, v.status, v.origin_measure_id, v.hide_owner_kind, v.hide_id, v.created_by_admin_id, v.created_at, v.updated_at, v.revoked_reason, v.revoked_by_admin_id, v.revoked_by_system_cause, v.revoked_at, v.revoked_cascade_from_measure_id
+SELECT mf.measure_id, v.id, v.store_id, v.buyer_id, v.account_id, v.case_id, v.category, v.severity, v.escalated_from, v.status, v.origin_measure_id, v.hide_owner_kind, v.hide_id, v.created_by_admin_id, v.created_at, v.updated_at, v.revoked_reason, v.revoked_by_admin_id, v.revoked_by_system_cause, v.revoked_at, v.revoked_cascade_from_measure_id, v.revoke_note
 FROM moderation.measure_findings mf
 JOIN moderation.violations v ON v.id = mf.violation_id
 JOIN moderation.measures m ON m.id = mf.measure_id
@@ -2372,6 +2379,7 @@ func (q *Queries) MeasureFindings(ctx context.Context, measureIds []uuid.UUID) (
 			&i.ModerationViolation.RevokedBySystemCause,
 			&i.ModerationViolation.RevokedAt,
 			&i.ModerationViolation.RevokedCascadeFromMeasureID,
+			&i.ModerationViolation.RevokeNote,
 		); err != nil {
 			return nil, err
 		}
@@ -2737,7 +2745,7 @@ func (q *Queries) OpenNoticeTerminations(ctx context.Context, accountID int64) (
 }
 
 const originFindings = `-- name: OriginFindings :many
-SELECT id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, status, origin_measure_id, hide_owner_kind, hide_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id
+SELECT id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, status, origin_measure_id, hide_owner_kind, hide_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, revoke_note
 FROM moderation.violations
 WHERE origin_measure_id = $1::uuid AND store_id IS NOT NULL AND status = 'ENFORCED'
 ORDER BY created_at, id
@@ -2773,6 +2781,7 @@ func (q *Queries) OriginFindings(ctx context.Context, measureID uuid.UUID) ([]Mo
 			&i.RevokedBySystemCause,
 			&i.RevokedAt,
 			&i.RevokedCascadeFromMeasureID,
+			&i.RevokeNote,
 		); err != nil {
 			return nil, err
 		}
@@ -3114,9 +3123,10 @@ SET status = 'REVOKED',
     revoked_by_system_cause = $3::text,
     revoked_at = $4::timestamptz,
     updated_at = $4::timestamptz,
-    revoked_cascade_from_measure_id = $5::uuid
-WHERE id = ANY($6::uuid[]) AND status = 'ENFORCED'
-RETURNING id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, status, origin_measure_id, hide_owner_kind, hide_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id
+    revoked_cascade_from_measure_id = $5::uuid,
+    revoke_note = $6::text
+WHERE id = ANY($7::uuid[]) AND status = 'ENFORCED'
+RETURNING id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, status, origin_measure_id, hide_owner_kind, hide_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, revoke_note
 `
 
 type RevokeViolationsParams struct {
@@ -3125,6 +3135,7 @@ type RevokeViolationsParams struct {
 	SystemCause          *string
 	Now                  time.Time
 	CascadeFromMeasureID *uuid.UUID
+	Note                 *string
 	Ids                  []uuid.UUID
 }
 
@@ -3135,6 +3146,7 @@ func (q *Queries) RevokeViolations(ctx context.Context, arg RevokeViolationsPara
 		arg.SystemCause,
 		arg.Now,
 		arg.CascadeFromMeasureID,
+		arg.Note,
 		arg.Ids,
 	)
 	if err != nil {
@@ -3165,6 +3177,7 @@ func (q *Queries) RevokeViolations(ctx context.Context, arg RevokeViolationsPara
 			&i.RevokedBySystemCause,
 			&i.RevokedAt,
 			&i.RevokedCascadeFromMeasureID,
+			&i.RevokeNote,
 		); err != nil {
 			return nil, err
 		}
@@ -3298,7 +3311,7 @@ func (q *Queries) TouchMeasure(ctx context.Context, arg TouchMeasureParams) (Mod
 }
 
 const violationByID = `-- name: ViolationByID :one
-SELECT id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, status, origin_measure_id, hide_owner_kind, hide_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id
+SELECT id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, status, origin_measure_id, hide_owner_kind, hide_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, revoke_note
 FROM moderation.violations
 WHERE id = $1 AND store_id IS NOT NULL
 `
@@ -3327,12 +3340,13 @@ func (q *Queries) ViolationByID(ctx context.Context, id uuid.UUID) (ModerationVi
 		&i.RevokedBySystemCause,
 		&i.RevokedAt,
 		&i.RevokedCascadeFromMeasureID,
+		&i.RevokeNote,
 	)
 	return i, err
 }
 
 const violationsByIDs = `-- name: ViolationsByIDs :many
-SELECT id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, status, origin_measure_id, hide_owner_kind, hide_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id
+SELECT id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, status, origin_measure_id, hide_owner_kind, hide_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, revoke_note
 FROM moderation.violations
 WHERE id = ANY($1::uuid[]) AND store_id IS NOT NULL
 ORDER BY id
@@ -3368,6 +3382,7 @@ func (q *Queries) ViolationsByIDs(ctx context.Context, ids []uuid.UUID) ([]Moder
 			&i.RevokedBySystemCause,
 			&i.RevokedAt,
 			&i.RevokedCascadeFromMeasureID,
+			&i.RevokeNote,
 		); err != nil {
 			return nil, err
 		}

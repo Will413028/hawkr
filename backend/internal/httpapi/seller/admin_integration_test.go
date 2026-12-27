@@ -864,7 +864,7 @@ func TestAdminCreatesAContentTakedownOverConnect(t *testing.T) {
 	content := f.seedContent(t, s.StoreID)
 	post, forum := content.post, content.entry
 	req := &modpb.CreateMeasureRequest{
-		RequestId: uuid.New().String(), StoreId: sid(s.StoreID), Statement: "貼文含垃圾訊息", Note: "內部紀錄",
+		RequestId: uuid.New().String(), Subject: &modpb.CreateMeasureRequest_StoreId{StoreId: sid(s.StoreID)}, Statement: "貼文含垃圾訊息", Note: "內部紀錄",
 		Measure: &modpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &modpb.ContentTakedownInput{
 			Contents: []*pb.ContentRef{
 				{Kind: pb.ContentKind_CONTENT_KIND_FORUM_ENTRY, Id: forum.String()},

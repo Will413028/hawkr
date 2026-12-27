@@ -84,7 +84,7 @@ const { MeasureContentSection } = requireFromTest(
 type Request = {
 	sourceCaseId?: string;
 	requestId?: string;
-	storeId?: string;
+	subject?: { case?: string; value?: string };
 	statement?: string;
 	measure?: {
 		case?: string;
@@ -371,7 +371,7 @@ test("驗證沒過不送出：沒選事由、沒填理由；補完後送出的�
 	await fillCommon(TerminationGround.FRAUD);
 	await click("確認建立");
 	assert.equal(d.requests.length, 1);
-	assert.equal(d.requests[0]?.storeId, "100");
+	assert.equal(d.requests[0]?.subject?.value, "100");
 	assert.equal(d.requests[0]?.measure?.case, "termination");
 	assert.equal(d.requests[0]?.measure?.value?.ground, TerminationGround.FRAUD);
 	await d.unmount();
@@ -626,7 +626,7 @@ test("關聯終止：事由固定且不能改、顯示來源措施、請求帶�
 		setValue(byId("create-termination-note"), "關聯");
 	});
 	await click("確認建立");
-	assert.equal(d.requests[0]?.storeId, "200");
+	assert.equal(d.requests[0]?.subject?.value, "200");
 	assert.equal(
 		d.requests[0]?.measure?.value?.ground,
 		TerminationGround.LINKED_ACCOUNT,

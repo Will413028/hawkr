@@ -3,20 +3,20 @@
   {
    "id": "reverse-allowed-on-non-hide",
    "stack": "admin",
-   "file": "admin/src/app/admin/moderation/case-decide.ts",
-   "old": "kase.action === CaseAction.HIDE &&\n\t\t",
-   "new": "\n\t\t",
-   "test": "tests/moderation-case-snapshot-reverse.test.ts 處置不是隱藏的案件沒有按鈕",
-   "why": "The reverse button is offered for closed cases whose action is not HIDE."
+   "file": "admin/src/app/admin/moderation/cases/[id]/page.tsx",
+   "old": "{finding.canRevokeHide && (",
+   "new": "{true && (",
+   "test": "tests/moderation-case-snapshot-reverse.test.ts 沒有隱藏認定的案件沒有按鈕",
+   "why": "沒有可撤銷隱藏的認定也給撤銷按鈕。"
   },
   {
    "id": "reverse-allowed-after-reversal",
    "stack": "admin",
-   "file": "admin/src/app/admin/moderation/case-decide.ts",
-   "old": "\t\t!kase.reversal\n",
-   "new": "\t\ttrue\n",
-   "test": "tests/moderation-case-snapshot-reverse.test.ts 已撤銷",
-   "why": "The reverse button stays visible after the hide was already reversed."
+   "file": "admin/src/app/admin/moderation/cases/[id]/page.tsx",
+   "old": "(f) => f.id === violationId && f.canRevokeHide,",
+   "new": "(f) => f.id === violationId,",
+   "test": "tests/moderation-case-snapshot-reverse.test.ts 案件已不可撤銷時關閉對話框",
+   "why": "重讀後認定已撤銷，仍把它當成可撤銷，對話框不關。"
   },
   {
    "id": "reverse-blank-reason-accepted",
@@ -94,8 +94,8 @@
    "id": "reverse-error-kept-on-reopen",
    "stack": "admin",
    "file": "admin/src/app/admin/moderation/cases/[id]/page.tsx",
-   "old": "\tconst openReverse = () => {\n\t\tsetReverseReason(\"\");\n\t\tsetReverseError(null);\n\t\tsetReverseOpen(true);\n\t};\n\tconst closeReverse = () => {\n\t\tsetReverseOpen(false);\n\t\tsetReverseReason(\"\");\n\t\tsetReverseError(null);\n\t};",
-   "new": "\tconst openReverse = () => {\n\t\tsetReverseOpen(true);\n\t};\n\tconst closeReverse = () => {\n\t\tsetReverseOpen(false);\n\t};",
+   "old": "\tconst openReverse = (findingId: string) => {\n\t\tsetReverseReason(\"\");\n\t\tsetReverseError(null);\n\t\tsetReverseFindingId(findingId);\n\t};\n\tconst closeReverse = () => {\n\t\tsetReverseFindingId(null);\n\t\tsetReverseReason(\"\");\n\t\tsetReverseError(null);\n\t};",
+   "new": "\tconst openReverse = (findingId: string) => {\n\t\tsetReverseFindingId(findingId);\n\t};\n\tconst closeReverse = () => {\n\t\tsetReverseFindingId(null);\n\t};",
    "test": "tests/moderation-case-snapshot-reverse.test.ts 關閉再開啟時",
    "why": "Neither openReverse nor closeReverse clears the reason and error, so they survive closing and reopening the dialog. Clearing in only one of the two is an equivalent mutant because each path is covered by the other."
   },

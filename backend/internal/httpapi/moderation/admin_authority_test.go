@@ -392,7 +392,7 @@ func TestCreateMeasureCarriesTheSourceAuthorityOrders(t *testing.T) {
 	h := newTestAdmin(t, m)
 	order, cited := uuid.NewV7(), uuid.NewV7()
 	_, _ = h.CreateMeasure(adminCtx(42), connect.NewRequest(&adminpb.CreateMeasureRequest{
-		StoreId: "12", Statement: "x", Note: "n", SourceAuthorityOrderId: order.String(),
+		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "x", Note: "n", SourceAuthorityOrderId: order.String(),
 		Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{Violation: &adminpb.ViolationBasis{
 			Finding: &adminpb.NewFinding{SourceAuthorityOrderIds: []string{cited.String()}},
 		}}},
@@ -401,8 +401,8 @@ func TestCreateMeasureCarriesTheSourceAuthorityOrders(t *testing.T) {
 		t.Fatalf("in=%+v", m.in)
 	}
 	for name, r := range map[string]*adminpb.CreateMeasureRequest{
-		"來函不是 UUID": {StoreId: "12", SourceAuthorityOrderId: "x"},
-		"引用的來函不是 UUID": {StoreId: "12", Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{Violation: &adminpb.ViolationBasis{
+		"來函不是 UUID": {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, SourceAuthorityOrderId: "x"},
+		"引用的來函不是 UUID": {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{Violation: &adminpb.ViolationBasis{
 			Finding: &adminpb.NewFinding{SourceAuthorityOrderIds: []string{"x"}}}}}},
 	} {
 		_, err := h.CreateMeasure(adminCtx(42), connect.NewRequest(r))

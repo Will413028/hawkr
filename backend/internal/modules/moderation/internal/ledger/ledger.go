@@ -2,8 +2,10 @@ package ledger
 
 import (
 	"context"
+	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 )
 
@@ -61,6 +63,20 @@ func Cite(ctx context.Context, q *store.Queries, measureID uuid.UUID, violationI
 		}
 	}
 	return nil
+}
+
+type CaseLink struct {
+	CaseID    uuid.UUID
+	MeasureID uuid.UUID
+	Relation  model.CaseRelation
+	AdminID   int64
+	At        time.Time
+}
+
+func LinkCase(ctx context.Context, q *store.Queries, l CaseLink) error {
+	return q.InsertCaseMeasure(ctx, store.InsertCaseMeasureParams{
+		CaseID: l.CaseID, MeasureID: l.MeasureID, Relation: string(l.Relation), AdminID: l.AdminID, LinkedAt: l.At,
+	})
 }
 
 type Request struct {

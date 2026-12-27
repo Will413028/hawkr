@@ -11,7 +11,7 @@ var Tables = map[string][][]string{
 			"authority_order_missing_evidence", "authority_target_notice_history", "authority_order_hold_extensions",
 		},
 		{"violations", "finding_reports", "finding_moderation_reports", "finding_authority_orders"},
-		{"measures", "measure_findings", "measure_contents", "measure_revisions", "measure_linked_reviews", "governance_notes"},
+		{"measures", "measure_findings", "measure_contents", "measure_revisions", "measure_linked_reviews", "case_measures", "governance_notes"},
 		{"match_reviews"},
 		{"measure_requests", "measure_request_evidence"},
 		{"report_requests", "reporter_daily_counts"},

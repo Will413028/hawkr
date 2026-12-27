@@ -169,6 +169,14 @@
       "message": "審核中",
       "description": "案件內的檢舉還沒有結果（outcome 沒有設值）時，結果欄位顯示的文字。"
     },
+    "admin.moderation.MeasureKind.label.MEASURE_KIND_ACCOUNT_SUSPENSION": {
+      "message": "停權",
+      "description": "後台措施種類的名稱。（值 MEASURE_KIND_ACCOUNT_SUSPENSION）"
+    },
+    "admin.moderation.MeasureKind.label.MEASURE_KIND_BUYER_RESTRICTION": {
+      "message": "限制買家功能",
+      "description": "後台措施種類的名稱。（值 MEASURE_KIND_BUYER_RESTRICTION）"
+    },
     "admin.moderation.MeasureKind.label.MEASURE_KIND_CONTENT_TAKEDOWN": {
       "message": "內容下架",
       "description": "後台措施種類：店家指定的內容不再公開（值 MEASURE_KIND_CONTENT_TAKEDOWN）",
@@ -349,7 +357,7 @@
     },
     "common.PolicyCategory.POLICY_CATEGORY_HATE": {
       "message": "仇恨或歧視言論",
-      "description": "仇恨或歧視言論：以身分、族群或特徵攻擊他人。內容下架適用種類與店家治理是否可新增認定，分別見 applicable_content_kinds、store_assessable options；檢舉入口可選與否見請求欄位的 accepted_policy_categories。"
+      "description": "仇恨或歧視言論：以身分、族群或特徵攻擊他人。內容下架適用種類見 applicable_content_kinds option；檢舉入口可選與否見請求欄位的 accepted_policy_categories。"
     },
     "common.PolicyCategory.POLICY_CATEGORY_IMPERSONATION": {
       "message": "冒用或誤導交易主體",
@@ -373,11 +381,11 @@
     },
     "common.PolicyCategory.POLICY_CATEGORY_PLATFORM_ABUSE": {
       "message": "干擾或濫用平台",
-      "description": "干擾、探測或破壞平台與資訊安全，或以爬蟲、自動化不當取得資料（第十六條第 6、7 款）。適用內容種類與店家治理可認定與否見 applicable_content_kinds、store_assessable options；檢舉入口可選與否見請求欄位的 accepted_policy_categories。"
+      "description": "干擾、探測或破壞平台與資訊安全，或以爬蟲、自動化不當取得資料（第十六條第 6、7 款）。適用內容種類見 applicable_content_kinds option；檢舉入口可選與否見請求欄位的 accepted_policy_categories。"
     },
     "common.PolicyCategory.POLICY_CATEGORY_PRIVACY": {
       "message": "不當使用個人資料",
-      "description": "未經授權蒐集、利用、揭露或出售買家個人資料（第十六條第 4 款）。適用內容種類與店家治理可認定與否見 applicable_content_kinds、store_assessable options；檢舉入口可選與否見請求欄位的 accepted_policy_categories。"
+      "description": "未經授權蒐集、利用、揭露或出售買家個人資料（第十六條第 4 款）。適用內容種類見 applicable_content_kinds option；檢舉入口可選與否見請求欄位的 accepted_policy_categories。"
     },
     "common.PolicyCategory.POLICY_CATEGORY_PROHIBITED_GOODS": {
       "message": "違法或禁售商品",
@@ -385,7 +393,7 @@
     },
     "common.PolicyCategory.POLICY_CATEGORY_SEXUAL_CONTENT": {
       "message": "色情或性相關內容",
-      "description": "色情、裸露或性暴力內容。內容下架適用種類與店家治理是否可新增認定，分別見 applicable_content_kinds、store_assessable options；檢舉入口可選與否見請求欄位的 accepted_policy_categories。"
+      "description": "色情、裸露或性暴力內容。內容下架適用種類見 applicable_content_kinds option；檢舉入口可選與否見請求欄位的 accepted_policy_categories。"
     },
     "common.PolicyCategory.POLICY_CATEGORY_SPAM": {
       "message": "垃圾訊息",
@@ -3204,13 +3212,7 @@
       "description": "開通代行授權成功後的提示句，只由開通結果（GrantOutcome）決定。"
     },
     "admin.moderation.MeasureKind.label": {
-      "omit": {
-        "default": [
-          "MEASURE_KIND_BUYER_RESTRICTION",
-          "MEASURE_KIND_ACCOUNT_SUSPENSION"
-        ]
-      },
-      "description": "後台措施種類的名稱；買家的兩種在有建立路徑時才定文案。"
+      "description": "後台措施種類的名稱。"
     },
     "delegation.AuditResult.diff_summary_empty": {
       "description": "代行稽核表格的「變更摘要」欄在沒有欄位差異時的短句，只由結果（AuditResult）決定。"

@@ -81,6 +81,20 @@ const (
 	DecisionNoViolation Decision = "NO_VIOLATION"
 )
 
+const MaxDecisionNoteRunes = 2000
+
+type CaseRelation string
+
+const (
+	RelationCreated CaseRelation = "CREATED"
+	RelationReused  CaseRelation = "REUSED"
+	RelationLinked  CaseRelation = "LINKED"
+)
+
+func CaseRelations() []CaseRelation {
+	return []CaseRelation{RelationCreated, RelationReused, RelationLinked}
+}
+
 type Action string
 
 const (
@@ -88,18 +102,24 @@ const (
 
 	ActionWarn Action = "WARN"
 
+	ActionRestrict Action = "RESTRICT"
+
 	ActionBan Action = "BAN"
 
 	ActionTakedown Action = "TAKEDOWN"
 )
 
-func Actions() []Action { return []Action{ActionHide, ActionWarn, ActionBan, ActionTakedown} }
+func Actions() []Action {
+	return []Action{ActionHide, ActionWarn, ActionRestrict, ActionBan, ActionTakedown}
+}
+
+func (a Action) HasPeriod() bool { return a == ActionRestrict || a == ActionBan }
 
 func (a Action) AllowedOn(k TargetKind) bool {
 	switch a {
 	case ActionHide:
 		return k == TargetComment || k == TargetForumEntry || k == TargetReview || k == TargetChatMessage
-	case ActionWarn, ActionBan:
+	case ActionWarn, ActionRestrict, ActionBan:
 		return k == TargetComment || k == TargetForumEntry || k == TargetBuyer || k == TargetReview || k == TargetChatMessage
 	case ActionTakedown:
 		return k == TargetPost || k == TargetComment || k == TargetForumEntry || k == TargetChatMessage || k == TargetReviewReply
@@ -142,24 +162,38 @@ type Case struct {
 	Version        int64
 	OpenedAt       time.Time
 	Decision       *Decision
-	Category       *policy.Category
-	Action         *Action
+	DecisionNote   string
 	DecidedByAdmin *int64
 	ClosedAt       *time.Time
 
 	ReportCount        int64
-	MeasureID          *uuid.UUID
 	StoreID            *int64
 	EvidenceOwnerKind  string
 	EvidenceSnapshotID uuid.UUID
-
-	Reversal *Reversal
 }
 
-type Reversal struct {
-	At      time.Time
-	AdminID int64
-	Reason  string
+type CaseFinding struct {
+	ID         uuid.UUID
+	Category   policy.Category
+	Severity   string
+	Enforced   bool
+	CreatedAt  time.Time
+	MeasureID  *uuid.UUID
+	Hidden     bool
+	RevokeNote string
+}
+
+func (f CaseFinding) CanRevokeHide() bool { return f.Hidden && f.Enforced }
+
+type CaseMeasure struct {
+	MeasureID uuid.UUID
+	Relation  CaseRelation
+	Kind      string
+	State     string
+	EndsAt    *time.Time
+	StoreID   int64
+	BuyerID   int64
+	Category  policy.Category
 }
 
 type Report struct {
@@ -198,23 +232,28 @@ type DecideInput struct {
 
 	Actor    adminaudit.Actor
 	Decision Decision
+	Note     string
 
-	Category policy.Category
-	Action   Action
-	Text     string
-	Severity string
+	Action      Action
+	Category    policy.Category
+	Severity    string
+	Text        string
+	EndsAt      *time.Time
+	UntilLifted bool
 }
 
-type ReverseInput struct {
-	CaseID uuid.UUID
+type RevokeHideInput struct {
+	ViolationID uuid.UUID
 
 	Actor  adminaudit.Actor
 	Reason string
 }
 
 type CaseDetail struct {
-	Case    Case
-	Reports []Report
+	Case     Case
+	Reports  []Report
+	Findings []CaseFinding
+	Measures []CaseMeasure
 }
 
 const (
@@ -309,7 +348,7 @@ type CaseClosedEvent struct {
 	CaseID     uuid.UUID
 	TargetKind TargetKind
 	Outcome    Outcome
-	Category   *policy.Category
+	Categories []policy.Category
 }
 
 type Reporter struct {

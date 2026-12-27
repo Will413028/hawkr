@@ -343,7 +343,7 @@ export function buildCreateRiskMeasure(
 		throw new Error("end time is not a valid time");
 	return {
 		requestId,
-		storeId,
+		subject: { case: "storeId" as const, value: storeId },
 		statement: trimGoSpace(form.statement),
 		note: trimGoSpace(form.note),
 		...sourceCaseField(form.sourceCaseId),
@@ -485,7 +485,7 @@ export function buildCreateTermination(
 	}
 	return {
 		requestId,
-		storeId,
+		subject: { case: "storeId" as const, value: storeId },
 		statement: trimGoSpace(form.statement),
 		note: trimGoSpace(form.note),
 		...sourceCaseField(form.sourceCaseId),

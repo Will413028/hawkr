@@ -29,14 +29,9 @@ service ModerationAdminService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // DecideCase 對進行中的案件下決定並結案：違規要帶認定的類別、處置與給作者的理由，處置（社群內容的隱藏或警告、買家停權、店家寫的內容的下架措施）
-  // 與結案在同一個 transaction，任何一步失敗都整個回滾；不違規不帶這些欄位。結案是終態，沒有重開。etag 必填。
   rpc DecideCase(DecideCaseRequest) returns (DecideCaseResponse);
 
-  // ReverseHide 撤銷已結案案件的隱藏決定：案件維持結案、決定不改，撤銷（時間、管理員、原因）記在案件上；同 transaction 還原擁有內容的模組（社群、評價、聊天訊息）
-  // 由這個案件造成的未還原隱藏。案件不存在回 NOT_FOUND；案件進行中、處置不是隱藏、已撤銷過、沒有未還原的隱藏或未還原的隱藏是別的案件造成的回 FAILED_PRECONDITION；
-  // 內容已被清除或刪除時仍記下撤銷並回成功（同隱藏）。
-  rpc ReverseHide(ReverseHideRequest) returns (ReverseHideResponse);
+  rpc RevokeHide(RevokeHideRequest) returns (RevokeHideResponse);
 
   // CreateAuthorityOrder 登記主管機關的一份來函（機關、文號、收文時間、種類、內容摘要、指名的對象、期限）。來函是獨立的收件，不是通報。
   // 對象是任何帳號（帳號必須存在），選填店家（必須屬於帳號）與商品；整個帳號加上它的店家是重疊，invalid_argument。登記時保存期限定為收文後 184 天：
@@ -184,19 +179,6 @@ enum CaseDecision {
   CASE_DECISION_NO_VIOLATION = 2;
 }
 
-// CaseAction 是違規的處置種類；能用在哪種對象由伺服器檢查（不適用回 INVALID_ARGUMENT）。
-enum CaseAction {
-  CASE_ACTION_UNSPECIFIED = 0;
-  // 隱藏買家寫的留言、討論區留言、評價或聊天訊息；店家寫的聊天訊息回 FAILED_PRECONDITION。
-  CASE_ACTION_HIDE = 1;
-  // 警告買家（作者是買家的留言、討論區留言、評價、聊天訊息，或被檢舉的買家）。
-  CASE_ACTION_WARN = 2;
-  // 停權買家帳號；帳號擁有店家時回 FAILED_PRECONDITION。
-  CASE_ACTION_BAN = 3;
-  // 店家寫的內容的下架措施（貼文、留言、討論區留言）；要帶 severity；店家取自案件的內容快照。
-  CASE_ACTION_TAKEDOWN = 4;
-}
-
 // Case 是一個案件。
 message Case {
   string id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -206,10 +188,8 @@ message Case {
   google.protobuf.Timestamp create_time = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 決定；進行中不設（UNSPECIFIED）。
   CaseDecision decision = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 違規的認定類別；沒有違規決定時 UNSPECIFIED。
-  hawkr.common.v1alpha1.PolicyCategory category = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 違規的處置；沒有違規決定時 UNSPECIFIED。
-  CaseAction action = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  reserved 6, 7;
+  reserved "category", "action";
   // 結案的管理員（帳號 ID）；進行中不設。
   string decided_by = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 結案時間；進行中不設。
@@ -218,20 +198,44 @@ message Case {
   string etag = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 案件裡全部檢舉的筆數（進行中與已結案都是該案件的全部）。
   int64 report_count = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 這個案件的 TAKEDOWN 決定建立的店家措施（seller 的措施 ID）；進行中、沒有下架處置的案件不設。
-  optional string measure_id = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  reserved 12;
+  reserved "measure_id";
   // 案件內容快照裡凍結的作者店家（過渡期的十進位整數字串）；買家對象、沒有快照（結案滿保留期後被清除）或內容不是店家寫的不設。
   optional string store_id = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // HIDE 決定的撤銷（ReverseHide）；沒有撤銷不設。決定本身不改。
-  optional CaseReversal reversal = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  reserved 14;
+  reserved "reversal";
+  optional string decision_note = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
-// CaseReversal 是案件上 HIDE 決定的撤銷紀錄。
-message CaseReversal {
-  google.protobuf.Timestamp reverse_time = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 撤銷的管理員（帳號 ID）。
-  string reversed_by = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
-  string reason = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+message CaseFinding {
+  string id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.common.v1alpha1.PolicyCategory category = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.seller.v1alpha1.ViolationSeverity severity = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.seller.v1alpha1.ViolationStatus status = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string measure_id = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool hidden_content = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool can_revoke_hide = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string revoke_note = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+enum CaseMeasureRelation {
+  CASE_MEASURE_RELATION_UNSPECIFIED = 0;
+  CASE_MEASURE_RELATION_CREATED = 1;
+  CASE_MEASURE_RELATION_REUSED = 2;
+  CASE_MEASURE_RELATION_LINKED = 3;
+}
+
+message CaseMeasure {
+  string measure_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  CaseMeasureRelation relation = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  MeasureKind kind = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.seller.v1alpha1.MeasureState state = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp end_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  oneof subject {
+    string store_id = 6;
+    string buyer_id = 7;
+  }
 }
 
 message ReportedContentSnapshot {
@@ -357,6 +361,8 @@ message GetCaseResponse {
   repeated CaseReport reports = 2;
   // 案件最近一份凍結的被檢舉內容；沒有快照（結案滿保留期後被清除）不設。
   optional ReportedContentSnapshot snapshot = 3;
+  repeated CaseFinding findings = 4;
+  repeated CaseMeasure measures = 5;
 }
 
 message DecideCaseRequest {
@@ -364,15 +370,32 @@ message DecideCaseRequest {
   // 讀到的案件的 etag。
   string etag = 2 [(google.api.field_behavior) = REQUIRED];
   CaseDecision decision = 3 [(google.api.field_behavior) = REQUIRED];
-  // 違規必填：認定的類別，必須是該處置能用的類別。
-  hawkr.common.v1alpha1.PolicyCategory category = 4;
-  // 違規必填：處置。
-  CaseAction action = 5;
-  // 違規必填：給作者的理由，去除首尾空白後最多 500 個字元（以 Unicode 字元計）。
-  string reason = 6;
-  reserved 7;
-  reserved "store_id";
-  hawkr.seller.v1alpha1.ViolationSeverity severity = 8;
+  reserved 4, 5, 6, 7, 8;
+  reserved "category", "action", "reason", "store_id", "severity";
+  string note = 9;
+  oneof action {
+    CaseHideAction hide = 10;
+    CaseMeasureAction measure = 11;
+  }
+}
+
+message CaseHideAction {
+  hawkr.common.v1alpha1.PolicyCategory category = 1 [(google.api.field_behavior) = REQUIRED];
+  hawkr.seller.v1alpha1.ViolationSeverity severity = 2 [(google.api.field_behavior) = REQUIRED];
+  string reason = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+message CaseMeasureAction {
+  string reason = 1 [(google.api.field_behavior) = REQUIRED];
+  oneof target {
+    BuyerMeasureSpec buyer = 2;
+    CaseTakedownSpec content_takedown = 3;
+  }
+}
+
+message CaseTakedownSpec {
+  hawkr.common.v1alpha1.PolicyCategory category = 1 [(google.api.field_behavior) = REQUIRED];
+  hawkr.seller.v1alpha1.ViolationSeverity severity = 2 [(google.api.field_behavior) = REQUIRED];
 }
 
 message DecideCaseResponse {
@@ -380,13 +403,13 @@ message DecideCaseResponse {
   repeated CaseReport reports = 2;
 }
 
-message ReverseHideRequest {
-  string id = 1 [(google.api.field_behavior) = REQUIRED];
+message RevokeHideRequest {
+  string violation_id = 1 [(google.api.field_behavior) = REQUIRED];
   // 撤銷原因，去除首尾空白後 1 到 500 個字元（以 Unicode 字元計）。
   string reason = 2 [(google.api.field_behavior) = REQUIRED];
 }
 
-message ReverseHideResponse {
+message RevokeHideResponse {
   Case case = 1;
   repeated CaseReport reports = 2;
 }

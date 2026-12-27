@@ -22,6 +22,7 @@ type Sanctions interface {
 	RecordAuthorityTargetNotice(context.Context, moderation.RecordAuthorityTargetNoticeInput) (moderation.AdminAuthorityOrder, error)
 	RevokeAuthorityOrder(context.Context, moderation.RevokeAuthorityOrderInput) (moderation.RevokeAuthorityOrderResult, error)
 	CreateMeasure(context.Context, moderation.CreateMeasureInput) (moderation.CreateMeasureResult, error)
+	CreateBuyerMeasure(context.Context, moderation.CreateBuyerMeasureInput) (moderation.CreateBuyerMeasureResult, error)
 	Measure(ctx context.Context, measureID uuid.UUID) (moderation.Measure, error)
 	GetMatchReview(ctx context.Context, reviewID uuid.UUID) (moderation.MatchReview, error)
 	ResolveMatchReview(context.Context, moderation.ResolveMatchReviewInput) (moderation.ResolveMatchReviewResult, error)
@@ -51,12 +52,15 @@ var (
 	createTerminationPaths = createMeasurePaths(violationPaths("Termination.Violation", "termination.violation"), rpc.FieldPaths{
 		"Termination": "termination", "Termination.Ground": "termination.ground", "Termination.SourceMeasureID": "termination.source_measure_id",
 	})
-	createTakedownPaths = createMeasurePaths(violationPaths("Violation", "content_takedown.violation"), rpc.FieldPaths{
+	createBuyerWarningPaths     = createBuyerMeasurePaths("warning")
+	createBuyerRestrictionPaths = createBuyerMeasurePaths("restriction")
+	createBuyerSuspensionPaths  = createBuyerMeasurePaths("suspension")
+	createTakedownPaths         = createMeasurePaths(violationPaths("Violation", "content_takedown.violation"), rpc.FieldPaths{
 		"Takedown": "content_takedown", "Takedown.Contents": "content_takedown.contents", "Takedown.Contents[]": "content_takedown.contents[]",
 	})
 	updateMeasurePaths      = rpc.FieldPaths{"Statement": "measure.statement", "EndsAt": "measure.end_time", "ExpectedVersion": "measure.etag"}
 	endMeasurePaths         = rpc.FieldPaths{"ExpectedVersion": "etag"}
-	revokeMeasurePaths      = rpc.FieldPaths{"ExpectedVersion": "etag"}
+	revokeMeasurePaths      = rpc.FieldPaths{"ExpectedVersion": "etag", "Reason": "reason", "RevokeFindings": "revoke_findings"}
 	scheduleReviewPaths     = rpc.FieldPaths{"ExpectedVersion": "etag"}
 	decideAppealPaths       = rpc.FieldPaths{"Outcome": "decision", "ExpectedVersion": "etag"}
 	decideRemediationPaths  = rpc.FieldPaths{"Outcome": "decision", "ExpectedVersion": "etag"}
@@ -77,9 +81,20 @@ func civilDate(d *date.Date) *time.Time {
 }
 
 func createMeasurePaths(parts ...rpc.FieldPaths) rpc.FieldPaths {
-	out := rpc.FieldPaths{"RequestID": "request_id", "StoreID": "store_id", "Statement": "statement", "Note": "note", "SourceCaseID": "source_case_id", "SourceAuthorityOrderID": "source_authority_order_id"}
+	out := rpc.FieldPaths{"RequestID": "request_id", "StoreID": "store_id", "Statement": "statement", "Note": "note", "SourceCaseID": "source_case_id", "CaseID": "case_id", "SourceAuthorityOrderID": "source_authority_order_id"}
 	for _, p := range parts {
 		maps.Copy(out, p)
+	}
+	return out
+}
+
+func createBuyerMeasurePaths(kind string) rpc.FieldPaths {
+	out := rpc.FieldPaths{
+		"RequestID": "request_id", "BuyerID": "buyer_id", "Statement": "statement", "CaseID": "case_id", "Kind": "buyer",
+		"Category": "buyer.category", "Severity": "buyer.severity",
+	}
+	if kind != "warning" {
+		out["EndsAt"] = "buyer." + kind + ".end_time"
 	}
 	return out
 }

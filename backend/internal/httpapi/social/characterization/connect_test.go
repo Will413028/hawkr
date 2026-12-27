@@ -103,7 +103,7 @@ func (d *connectDriver) ModeratePost(ctx context.Context, c ch.Caller, postID st
 		return fmt.Errorf("driver 沒有記錄貼文 %s 的店家", postID)
 	}
 	res, err := g.CreateMeasure(ctx, connect.NewRequest(&adminmoderationpb.CreateMeasureRequest{
-		RequestId: uuid.NewV4().String(), StoreId: storeID, Statement: reason, Note: reason,
+		RequestId: uuid.NewV4().String(), Subject: &adminmoderationpb.CreateMeasureRequest_StoreId{StoreId: storeID}, Statement: reason, Note: reason,
 		Measure: &adminmoderationpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminmoderationpb.ContentTakedownInput{
 			Contents: []*sellerpb.ContentRef{{Kind: sellerpb.ContentKind_CONTENT_KIND_POST, Id: postID}},
 			Violation: &adminmoderationpb.ViolationBasis{Finding: &adminmoderationpb.NewFinding{

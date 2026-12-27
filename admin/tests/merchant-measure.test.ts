@@ -262,7 +262,7 @@ test("CreateMeasure 請求：風險依據的停權，理由與註記去掉前後
 	const f = form({ statement: "  理由  ", note: " 註記 " });
 	const req = buildCreateRiskMeasure("rid-1", "100", f);
 	assert.equal(req.requestId, "rid-1");
-	assert.equal(req.storeId, "100");
+	assert.equal(req.subject?.value, "100");
 	assert.equal(req.measure?.case, "suspension", "種類就是設定的那支輸入");
 	assert.equal(req.statement, "理由");
 	assert.equal(req.note, "註記");

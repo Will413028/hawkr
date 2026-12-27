@@ -381,7 +381,7 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 		delegationv1alpha1connect.DelegationAdminServiceUpdateAuthorizationProcedure,
 		delegationv1alpha1connect.DelegationAdminServiceRevokeAuthorizationProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceReverseHideProcedure,
+		moderationv1alpha1connect.ModerationAdminServiceRevokeHideProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceUpdateMeasureProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceEndMeasureProcedure,
@@ -522,7 +522,7 @@ func TestModerationAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 		moderationv1alpha1connect.ModerationAdminServiceMarkLinkedAccountReviewedProcedure: {adminperm.SellerMeasuresReviewLinkedAccount, auditAudited},
 		moderationv1alpha1connect.ModerationAdminServiceDecideAppealProcedure:              {adminperm.SellerMeasuresDecideAppeal, auditAudited},
 		moderationv1alpha1connect.ModerationAdminServiceDecideRemediationProcedure:         {adminperm.SellerMeasuresDecideRemediation, auditAudited},
-		moderationv1alpha1connect.ModerationAdminServiceReverseHideProcedure:               {adminperm.ModerationCasesReverse, auditAudited},
+		moderationv1alpha1connect.ModerationAdminServiceRevokeHideProcedure:                {adminperm.ModerationCasesReverse, auditAudited},
 	} {
 		d, ok := declarations[procedure]
 		if !ok || d.permission != want.perm || d.exemptReason != "" || d.audit != want.audit {

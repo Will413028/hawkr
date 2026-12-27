@@ -33,13 +33,18 @@ func (f *fixture) bumpVersion(t *testing.T, id uuid.UUID) {
 
 func (f *fixture) decide(t *testing.T, c Case, action Action, category policy.Category) (CaseDetail, error) {
 	t.Helper()
-	severity := ""
-	if action != ActionHide {
-		severity = string(SeverityValues()[0])
-	}
 	return f.module.DecideCase(context.Background(), DecideInput{
-		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: category, Action: action, Text: "違反社群規範", Severity: severity,
+		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: category, Action: action, Text: "違反社群規範", Severity: string(SeverityValues()[0]), UntilLifted: action.HasPeriod(),
 	})
+}
+
+func decidedMeasure(d CaseDetail) *uuid.UUID {
+	for _, m := range d.Measures {
+		if m.Relation != RelationLinked {
+			return &m.MeasureID
+		}
+	}
+	return nil
 }
 
 func (f *fixture) suspended(t *testing.T, accountID int64) bool {
@@ -54,10 +59,10 @@ func (f *fixture) warnings(t *testing.T, buyerID int64) int {
 
 func (f *fixture) caseMeasures(t *testing.T, caseID uuid.UUID, kind BuyerMeasureKind) int {
 	t.Helper()
-	return f.count(t, `SELECT count(*) FROM moderation.cases c
-		JOIN moderation.measures m ON m.id = c.measure_id
-		JOIN moderation.violations v ON v.id = m.lead_finding_id AND v.case_id = c.id AND v.origin_measure_id = m.id AND v.status = 'ENFORCED'
-		WHERE c.id = $1 AND m.kind = $2 AND m.status = 'ENFORCED' AND m.ends_at IS NULL AND v.severity <> ''`, caseID, string(kind))
+	return f.count(t, `SELECT count(*) FROM moderation.case_measures c
+		JOIN moderation.measures m ON m.id = c.measure_id AND c.relation = 'CREATED'
+		JOIN moderation.violations v ON v.id = m.lead_finding_id AND v.case_id = c.case_id AND v.origin_measure_id = m.id AND v.status = 'ENFORCED'
+		WHERE c.case_id = $1 AND m.kind = $2 AND m.status = 'ENFORCED' AND m.ends_at IS NULL AND v.severity <> ''`, caseID, string(kind))
 }
 
 func TestBuyerBranchActionsLeaveRecordsInTheOwningModules(t *testing.T) {
@@ -94,7 +99,7 @@ func TestBuyerBranchActionsLeaveRecordsInTheOwningModules(t *testing.T) {
 		t.Fatalf("直到解除的停權措施 %d 筆", n)
 	}
 	closed := mustV[CaseDetail](t)(f.module.Case(ctx, banCase.ID))
-	if closed.Case.Action == nil || *closed.Case.Action != ActionBan || closed.Case.Category == nil || *closed.Case.Category != policy.Fraud || closed.Case.DecidedByAdmin == nil || *closed.Case.DecidedByAdmin != 9 {
+	if len(closed.Findings) != 1 || closed.Findings[0].Category != policy.Fraud || len(closed.Measures) != 1 || closed.Measures[0].Relation != RelationCreated || closed.Case.DecidedByAdmin == nil || *closed.Case.DecidedByAdmin != 9 {
 		t.Fatalf("決定要寫在案件上：%+v", closed.Case)
 	}
 }
@@ -240,8 +245,8 @@ func TestTakedownUsesTheSnapshotStoreAndRecordsTheMeasure(t *testing.T) {
 	if d.Case.StoreID == nil || *d.Case.StoreID != w.storeID {
 		t.Fatalf("案件的店家要是快照的店家 %d：%v", w.storeID, d.Case.StoreID)
 	}
-	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE id = $1 AND store_id = $2", d.Case.MeasureID, w.storeID); d.Case.MeasureID == nil || n != 1 {
-		t.Fatalf("案件的 measure_id 要指向下架措施：%v", d.Case.MeasureID)
+	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE id = $1 AND store_id = $2", decidedMeasure(d), w.storeID); decidedMeasure(d) == nil || n != 1 {
+		t.Fatalf("案件的 measure_id 要指向下架措施：%v", decidedMeasure(d))
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", w.storeID); n != 1 {
 		t.Fatalf("內容下架措施 %d 個", n)
@@ -279,7 +284,7 @@ func TestTakedownBindsToTheExistingActiveMeasure(t *testing.T) {
 		Text: "貼文含不實資訊", Severity: string(SeverityValues()[0]),
 	}
 	d := mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), in))
-	if d.Case.ClosedAt == nil || d.Case.MeasureID == nil || *d.Case.MeasureID != existing.Measure.ID {
+	if d.Case.ClosedAt == nil || decidedMeasure(d) == nil || *decidedMeasure(d) != existing.Measure.ID {
 		t.Fatalf("案件要結案並綁定既有措施 %s：%+v", existing.Measure.ID, d.Case)
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", w.storeID); n != 1 {
@@ -287,6 +292,9 @@ func TestTakedownBindsToTheExistingActiveMeasure(t *testing.T) {
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.finding_moderation_reports"); n != 0 {
 		t.Fatalf("不產生新的認定：%d 筆來源檢舉", n)
+	}
+	if len(d.Measures) != 1 || d.Measures[0].Relation != RelationReused || len(d.Findings) != 0 {
+		t.Fatalf("沿用既有下架要記 REUSED 且本案沒有認定：%+v %+v", d.Measures, d.Findings)
 	}
 }
 

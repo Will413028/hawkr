@@ -745,7 +745,7 @@ func TestRandomCommandSequencesKeepTheInvariantsAndAvailabilityHonest(t *testing
 		accounts, stores = append(accounts, a), append(stores, s)
 	}
 	closed := map[int64]bool{}
-	categories := slices.Clone(policy.StoreAssessable())
+	categories := slices.Clone(policy.Assessable())
 	reporterCategories := policy.ReporterSelectable()
 	pick := func(n int) int { return rng.IntN(n) }
 	reports := func() []AdminReport { return f.allReports(t, ReportListInput{}) }

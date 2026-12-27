@@ -28,15 +28,6 @@
    "why": "檢舉人可以選平台濫用"
   },
   {
-   "id": "store-categories-unchecked",
-   "stack": "go",
-   "file": "backend/cmd/uitext-gen/applicability.go",
-   "old": "if !sameEnumValues(result.store, categories) {",
-   "new": "if !sameEnumValues(result.store, categories) && len(categories) == 0 {",
-   "test": "cmd/uitext-gen ^TestStoreCategoriesMustEqualTheStoreAssessableOnes$",
-   "why": "店家的適用類別可以偏離店家可認定的類別"
-  },
-  {
    "id": "store-snapshot-keeps-the-phone",
    "stack": "go-integration",
    "file": "backend/internal/modules/seller/internal/evidence/evidence.go",

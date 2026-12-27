@@ -496,7 +496,6 @@ func emitSwiftPolicyApplicability(a *policyApplicability) []byte {
 	policy := swiftTypeName(a.policyEnum)
 	var b strings.Builder
 	b.WriteString(swiftHeader + "\nimport HawkrAPI\n")
-	b.WriteString("\n" + swiftList("storeAssessableCategories", a.policyEnum, a.store))
 	b.WriteString("\n" + swiftList("communityAssessableCategories", a.policyEnum, a.community))
 	b.WriteString("\n" + swiftList("allStoreGovernanceCategories", a.policyEnum, a.governance))
 	fmt.Fprintf(&b, "\npublic func assessableFor(_ kind: %s) -> [%s] {\nswitch kind.rawValue {\n", swiftTypeName(a.contentEnum), policy)

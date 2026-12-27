@@ -135,21 +135,6 @@ func TestCommunityAssessableIsExplicit(t *testing.T) {
 	}
 }
 
-func TestStoreAssessableExcludesCommunity(t *testing.T) {
-	want := []Category{
-		FoodSafety, ProhibitedGoods, UnlicensedSale, MisleadingInfo, FakeCertification, Counterfeit, IPInfringement,
-		Fraud, OffPlatformTrade, Privacy, Impersonation, PlatformAbuse,
-	}
-	if got := StoreAssessable(); !slices.Equal(got, want) {
-		t.Fatalf("StoreAssessable() = %v，預期 %v", got, want)
-	}
-	for _, c := range []Category{Other, Spam, Harassment, Hate, SexualContent} {
-		if c.StoreAssessable() || slices.Contains(StoreAssessable(), c) {
-			t.Errorf("%q 不適用於店家層措施", c)
-		}
-	}
-}
-
 func TestApplicabilityTableIsExplicit(t *testing.T) {
 	product := []Category{
 		FoodSafety, ProhibitedGoods, UnlicensedSale, MisleadingInfo, FakeCertification, Counterfeit, IPInfringement,
@@ -158,7 +143,7 @@ func TestApplicabilityTableIsExplicit(t *testing.T) {
 	community := CommunityAssessable()
 	storeLevel := []Category{
 		FoodSafety, ProhibitedGoods, UnlicensedSale, MisleadingInfo, FakeCertification, Counterfeit, IPInfringement,
-		Fraud, OffPlatformTrade, Privacy, Impersonation, PlatformAbuse,
+		Fraud, OffPlatformTrade, Privacy, Impersonation, PlatformAbuse, Spam, Harassment, Hate, SexualContent,
 	}
 	kinds := contentkind.Subjects()
 	if want := []contentkind.Kind{"POST", "COMMENT", "FORUM_ENTRY", "CHAT_MESSAGE", "REVIEW_REPLY", "PRODUCT", "REVIEW", "BUYER", "STORE"}; !slices.Equal(kinds, want) {
@@ -180,6 +165,9 @@ func TestApplicabilityTableIsExplicit(t *testing.T) {
 				t.Errorf("%s.AppliesTo(%s) = %v，預期 %v", category, kind, got, expected)
 			}
 		}
+	}
+	if got := Assessable(); !slices.Equal(got, AppliesTo(contentkind.Store)) {
+		t.Errorf("Assessable() = %v，預期等於 AppliesTo(STORE)", got)
 	}
 	if got := AppliesTo(contentkind.Kind("UNKNOWN")); len(got) != 0 {
 		t.Errorf("未知種類的 AppliesTo = %v，預期空清單", got)

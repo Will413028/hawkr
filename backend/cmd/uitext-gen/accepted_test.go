@@ -14,9 +14,9 @@ import (
 
 func acceptedDefinitionFiles() (policy, ext *descriptorpb.FileDescriptorProto) {
 	policyEnum := enumProto("PolicyCategory", "POLICY_CATEGORY_", "FOOD_SAFETY", "SPAM", "OTHER")
-	policyEnum.Value[1].Options = applicabilityOptions([]string{"CONTENT_KIND_PRODUCT"}, true)
-	policyEnum.Value[2].Options = applicabilityOptions([]string{"CONTENT_KIND_POST"}, false)
-	policyEnum.Value[3].Options = applicabilityOptions(nil, false)
+	policyEnum.Value[1].Options = applicabilityOptions([]string{"CONTENT_KIND_PRODUCT"})
+	policyEnum.Value[2].Options = applicabilityOptions([]string{"CONTENT_KIND_POST"})
+	policyEnum.Value[3].Options = applicabilityOptions(nil)
 	policy = &descriptorpb.FileDescriptorProto{
 		Name:       proto.String("hawkr/common/v1alpha1/policy_category.proto"),
 		Package:    proto.String("hawkr.common.v1alpha1"),
@@ -42,17 +42,11 @@ func acceptedDefinitionFiles() (policy, ext *descriptorpb.FileDescriptorProto) {
 	return policy, ext
 }
 
-func applicabilityOptions(kinds []string, store bool) *descriptorpb.EnumValueOptions {
+func applicabilityOptions(kinds []string) *descriptorpb.EnumValueOptions {
 	var raw []byte
 	for _, kind := range kinds {
 		raw = protowire.AppendTag(raw, 50002, protowire.BytesType)
 		raw = protowire.AppendString(raw, kind)
-	}
-	raw = protowire.AppendTag(raw, 50003, protowire.VarintType)
-	if store {
-		raw = protowire.AppendVarint(raw, 1)
-	} else {
-		raw = protowire.AppendVarint(raw, 0)
 	}
 	opts := &descriptorpb.EnumValueOptions{}
 	opts.ProtoReflect().SetUnknown(protoreflect.RawFields(raw))
@@ -81,14 +75,6 @@ func applicabilityDefinitionFiles() (contentKind, ext *descriptorpb.FileDescript
 				Type:     descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum(),
 				Extendee: proto.String(".google.protobuf.EnumValueOptions"),
 				JsonName: proto.String("applicableContentKinds"),
-			},
-			{
-				Name:     proto.String("store_assessable"),
-				Number:   proto.Int32(50003),
-				Label:    descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(),
-				Type:     descriptorpb.FieldDescriptorProto_TYPE_BOOL.Enum(),
-				Extendee: proto.String(".google.protobuf.EnumValueOptions"),
-				JsonName: proto.String("storeAssessable"),
 			},
 		},
 	}

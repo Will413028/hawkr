@@ -111,7 +111,7 @@ func (f *suspensionFixture) buyerCase(t *testing.T, accountID int64) moderation.
 func (f *suspensionFixture) suspend(ctx context.Context, c moderation.Case) error {
 	_, err := f.moderation.DecideCase(ctx, moderation.DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"},
-		Decision: moderation.DecisionViolation, Category: policy.Fraud, Action: moderation.ActionBan, Text: "違反社群規範", Severity: "HIGH",
+		Decision: moderation.DecisionViolation, Category: policy.Fraud, Action: moderation.ActionBan, Text: "違反社群規範", Severity: "HIGH", UntilLifted: true,
 	})
 	return err
 }
@@ -160,7 +160,7 @@ func (f *suspensionFixture) suspensionMeasure(t *testing.T, c moderation.Case) u
 	t.Helper()
 	ctx := context.Background()
 	var id uuid.UUID
-	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT measure_id FROM moderation.cases WHERE id = $1", c.ID).Scan(&id); err != nil {
+	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT measure_id FROM moderation.case_measures WHERE case_id = $1", c.ID).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	return id

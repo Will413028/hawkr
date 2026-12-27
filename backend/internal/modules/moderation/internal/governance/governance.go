@@ -442,7 +442,7 @@ func triageTargets(ctx context.Context, q *store.Queries, r sanction.Report, tri
 		byCategory[c.Category] = facts[c.ID].Case
 	}
 	var out []sanction.TriageTarget
-	for _, category := range policy.StoreAssessable() {
+	for _, category := range policy.Assessable() {
 		if !triage && r.AssessedCategory != nil && *r.AssessedCategory == category {
 			continue
 		}
@@ -504,8 +504,6 @@ func validAssessed(category policy.Category) error {
 		return invalidOn("AssessedCategory", text.TriageCategoryNotAssessable())
 	case !category.Assessable():
 		return invalidOn("AssessedCategory", text.TriageCategoryRequired())
-	case !category.StoreAssessable():
-		return invalidOn("AssessedCategory", text.TriageCategoryNotAssessable())
 	}
 	return nil
 }

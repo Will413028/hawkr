@@ -198,7 +198,7 @@ func (s *Service) AdminCases(ctx context.Context, in sanction.CaseListInput) (sa
 		}
 	}
 	if in.Category != nil {
-		if err := sanction.OneOf(*in.Category, policy.StoreAssessable(), "Category", apperr.ForUser(apperr.KindInvalidInput, text.ListCategoryInvalid())); err != nil {
+		if err := sanction.OneOf(*in.Category, policy.Assessable(), "Category", apperr.ForUser(apperr.KindInvalidInput, text.ListCategoryInvalid())); err != nil {
 			return sanction.AdminCasePage{}, err
 		}
 	}

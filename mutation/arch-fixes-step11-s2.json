@@ -4,8 +4,8 @@
       "id": "case-lock-after-measures",
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/handle/handle.go",
-      "old": "Takedown: &sanction.ContentTakedown{Contents: []sanction.TakedownContent{{ContentRef: ref, EvidenceRef: evidenceRef}}},\n\t}, res.lockCase)",
-      "new": "Takedown: &sanction.ContentTakedown{Contents: []sanction.TakedownContent{{ContentRef: ref, EvidenceRef: evidenceRef}}},\n\t}, nil)",
+      "old": "\t\tCaseID:   &c.ID,\n\t}, res.lockCase)",
+      "new": "\t\tCaseID:   &c.ID,\n\t}, func(context.Context) error { return nil })",
       "test": "internal/app ^TestDecideAndADirectMeasureOnTheSameStoreKeepTheLockOrder$",
       "why": "案件鎖移到認定與措施寫入之後，表順序檢查器要抓到"
     },

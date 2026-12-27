@@ -66,6 +66,8 @@
       },
       "MeasureKind": {
         "label": {
+          "MEASURE_KIND_ACCOUNT_SUSPENSION": "停權",
+          "MEASURE_KIND_BUYER_RESTRICTION": "限制買家功能",
           "MEASURE_KIND_CONTENT_TAKEDOWN": "內容下架",
           "MEASURE_KIND_SUSPENSION": "停權",
           "MEASURE_KIND_TERMINATION": "終止合作",

@@ -118,7 +118,7 @@ SELECT id FROM moderation.reports WHERE case_id = sqlc.arg(case_id) ORDER BY cre
 SELECT count(*) FROM moderation.reports WHERE case_id = sqlc.arg(case_id);
 
 -- name: ReportWithOutcome :one
-SELECT sqlc.embed(r), c.decision, c.decision_category, c.decision_action, c.closed_at
+SELECT sqlc.embed(r), c.decision, c.closed_at
 FROM moderation.reports r
 JOIN moderation.cases c ON c.id = r.case_id
 WHERE r.id = sqlc.arg(id);
@@ -131,14 +131,49 @@ FOR UPDATE;
 
 -- name: CloseCase :execrows
 UPDATE moderation.cases
-SET decision = sqlc.arg(decision), decision_category = sqlc.narg(decision_category), decision_action = sqlc.narg(decision_action),
-    decided_by_admin_id = sqlc.arg(admin_id), closed_at = sqlc.arg(closed_at), measure_id = sqlc.narg(measure_id), version = version + 1
+SET decision = sqlc.arg(decision), decision_note = sqlc.narg(note),
+    decided_by_admin_id = sqlc.arg(admin_id), closed_at = sqlc.arg(closed_at), version = version + 1
 WHERE id = sqlc.arg(id) AND closed_at IS NULL AND version = sqlc.arg(version);
 
--- name: ReverseCase :execrows
-UPDATE moderation.cases
-SET reversed_at = sqlc.arg(reversed_at), reversed_by_admin_id = sqlc.arg(admin_id), reverse_reason = sqlc.arg(reason)
-WHERE id = sqlc.arg(id) AND closed_at IS NOT NULL AND decision_action = 'HIDE' AND reversed_at IS NULL;
+-- name: LockOpenBuyerCase :one
+SELECT id
+FROM moderation.cases
+WHERE buyer_id = sqlc.arg(buyer_id) AND closed_at IS NULL
+FOR UPDATE;
+
+-- name: LockCaseForMeasure :one
+SELECT closed_at
+FROM moderation.cases
+WHERE id = sqlc.arg(id)
+FOR UPDATE;
+
+-- name: BumpCaseVersion :exec
+UPDATE moderation.cases SET version = version + 1
+WHERE id = sqlc.arg(id);
+
+-- name: InsertCaseMeasure :exec
+INSERT INTO moderation.case_measures (case_id, measure_id, relation, linked_by_admin_id, linked_at)
+VALUES (sqlc.arg(case_id), sqlc.arg(measure_id), sqlc.arg(relation), sqlc.arg(admin_id), sqlc.arg(linked_at))
+ON CONFLICT (case_id, measure_id) DO NOTHING;
+
+-- name: CaseMeasuresOf :many
+SELECT cm.relation, m.id, m.kind, m.status, m.starts_at, m.ends_at, m.store_id, m.buyer_id, v.category AS lead_category
+FROM moderation.case_measures cm
+JOIN moderation.measures m ON m.id = cm.measure_id
+LEFT JOIN moderation.violations v ON v.id = m.lead_finding_id
+WHERE cm.case_id = sqlc.arg(case_id)
+ORDER BY cm.linked_at, m.id;
+
+-- name: CaseFindings :many
+SELECT *
+FROM moderation.violations
+WHERE case_id = sqlc.arg(case_id)::uuid
+ORDER BY created_at, id;
+
+-- name: ViolationForHide :one
+SELECT *
+FROM moderation.violations
+WHERE id = sqlc.arg(id);
 
 -- name: ListExpiredDescriptions :many
 SELECT r.id, r.reporter_buyer_id, r.reporter_store_id FROM moderation.reports r

@@ -2,21 +2,6 @@
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import { ContentKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 
-export const storeAssessableCategories: readonly PolicyCategory[] = [
-	PolicyCategory.FOOD_SAFETY,
-	PolicyCategory.PROHIBITED_GOODS,
-	PolicyCategory.UNLICENSED_SALE,
-	PolicyCategory.MISLEADING_INFO,
-	PolicyCategory.FAKE_CERTIFICATION,
-	PolicyCategory.COUNTERFEIT,
-	PolicyCategory.IP_INFRINGEMENT,
-	PolicyCategory.FRAUD,
-	PolicyCategory.OFF_PLATFORM_TRADE,
-	PolicyCategory.PRIVACY,
-	PolicyCategory.IMPERSONATION,
-	PolicyCategory.PLATFORM_ABUSE,
-];
-
 export const communityAssessableCategories: readonly PolicyCategory[] = [
 	PolicyCategory.MISLEADING_INFO,
 	PolicyCategory.IP_INFRINGEMENT,
@@ -45,6 +30,10 @@ export const allStoreGovernanceCategories: readonly PolicyCategory[] = [
 	PolicyCategory.IMPERSONATION,
 	PolicyCategory.PLATFORM_ABUSE,
 	PolicyCategory.OTHER,
+	PolicyCategory.SPAM,
+	PolicyCategory.HARASSMENT,
+	PolicyCategory.HATE,
+	PolicyCategory.SEXUAL_CONTENT,
 ];
 
 const categoriesByContentKind: ReadonlyMap<ContentKind, readonly PolicyCategory[]> = new Map([
@@ -166,6 +155,10 @@ const categoriesByContentKind: ReadonlyMap<ContentKind, readonly PolicyCategory[
 		PolicyCategory.PRIVACY,
 		PolicyCategory.IMPERSONATION,
 		PolicyCategory.PLATFORM_ABUSE,
+		PolicyCategory.SPAM,
+		PolicyCategory.HARASSMENT,
+		PolicyCategory.HATE,
+		PolicyCategory.SEXUAL_CONTENT,
 	]],
 ]);
 

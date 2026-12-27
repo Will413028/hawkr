@@ -94,17 +94,31 @@ func (h *Admin) CreateMeasure(ctx context.Context, req *connect.Request[adminpb.
 		return nil, err
 	}
 	msg := req.Msg
-	storeID, err := rpc.ParseID("store_id", msg.GetStoreId())
+	reqID, err := rpc.ParseRequestID(msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
-	reqID, err := rpc.ParseRequestID(msg.GetRequestId())
+	var caseID *uuid.UUID
+	if raw := msg.GetCaseId(); raw != "" {
+		parsed, err := rpc.ParseUUID("case_id", raw)
+		if err != nil {
+			return nil, err
+		}
+		caseID = &parsed
+	}
+	spec, hasBuyerSpec := msg.GetMeasure().(*adminpb.CreateMeasureRequest_Buyer)
+	_, buyerSubject := msg.GetSubject().(*adminpb.CreateMeasureRequest_BuyerId)
+	if hasBuyerSpec || buyerSubject {
+		actor := adminaudit.Actor{AdminID: adminID, Action: req.Spec().Procedure}
+		return h.createBuyerMeasure(ctx, msg, spec, moderation.CreateBuyerMeasureInput{Actor: actor, RequestID: reqID, CaseID: caseID, Statement: msg.GetStatement()})
+	}
+	storeID, err := rpc.ParseID("store_id", msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
 	in := moderation.CreateMeasureInput{
 		Action:  req.Spec().Procedure,
-		AdminID: adminID, RequestID: reqID, StoreID: storeID, Statement: msg.GetStatement(), Note: msg.GetNote(),
+		AdminID: adminID, RequestID: reqID, StoreID: storeID, Statement: msg.GetStatement(), Note: msg.GetNote(), CaseID: caseID,
 	}
 	if raw := msg.GetSourceCaseId(); raw != "" {
 		source, err := rpc.ParseUUID("source_case_id", raw)
@@ -201,6 +215,49 @@ func (h *Admin) CreateMeasure(ctx context.Context, req *connect.Request[adminpb.
 		return nil, rpc.WithFieldPaths(err, paths)
 	}
 	measure, err := httpseller.AdminMeasure(ctx, h.links, result.Measure)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.CreateMeasureResponse{Measure: measure}), nil
+}
+
+func (h *Admin) createBuyerMeasure(ctx context.Context, msg *adminpb.CreateMeasureRequest, wrapper *adminpb.CreateMeasureRequest_Buyer, in moderation.CreateBuyerMeasureInput) (*connect.Response[adminpb.CreateMeasureResponse], error) {
+	if wrapper == nil {
+		return nil, rpc.UserFieldError("buyer", text.SellerMeasureKindRequired())
+	}
+	if msg.GetNote() != "" || msg.GetSourceCaseId() != "" || msg.GetSourceAuthorityOrderId() != "" {
+		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "buyer measures take no note or store sources")
+	}
+	buyerID, err := rpc.ParseID("buyer_id", msg.GetBuyerId())
+	if err != nil {
+		return nil, err
+	}
+	spec := wrapper.Buyer
+	in.BuyerID = buyerID
+	in.Category = rpc.EnumFromProto[policy.Category](spec.GetCategory())
+	in.Severity = rpc.EnumFromProto[string](spec.GetSeverity())
+	var paths rpc.FieldPaths
+	switch kind := spec.GetKind().(type) {
+	case *adminpb.BuyerMeasureSpec_Warning:
+		in.Kind, paths = moderation.BuyerWarning, createBuyerWarningPaths
+	case *adminpb.BuyerMeasureSpec_Restriction:
+		in.Kind, paths = moderation.BuyerRestriction, createBuyerRestrictionPaths
+		in.Period.EndsAt, in.Period.UntilLifted = buyerPeriod(kind.Restriction)
+	case *adminpb.BuyerMeasureSpec_Suspension:
+		in.Kind, paths = moderation.AccountSuspension, createBuyerSuspensionPaths
+		in.Period.EndsAt, in.Period.UntilLifted = buyerPeriod(kind.Suspension)
+	default:
+		return nil, rpc.UserFieldError("buyer", text.SellerMeasureKindRequired())
+	}
+	result, err := h.sanctions.CreateBuyerMeasure(ctx, in)
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, paths)
+	}
+	created, err := h.sanctions.Measure(ctx, result.Measure.ID)
+	if err != nil {
+		return nil, err
+	}
+	measure, err := httpseller.AdminMeasure(ctx, h.links, created)
 	if err != nil {
 		return nil, err
 	}

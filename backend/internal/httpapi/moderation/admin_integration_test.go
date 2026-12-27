@@ -184,6 +184,7 @@ func (s *adminStack) newBuyer(t *testing.T) int64 {
 type world struct {
 	storeID                           int64
 	postOpen, postClosed, commentOpen string
+	commentAuthor                     int64
 }
 
 func (s *adminStack) world(t *testing.T) world {
@@ -229,6 +230,8 @@ func (s *adminStack) world(t *testing.T) world {
 		postClosed:  submit(moderation.Target{Kind: moderation.TargetPost, ContentID: second.ID}),
 		postOpen:    submit(moderation.Target{Kind: moderation.TargetPost, ContentID: first.ID}),
 		commentOpen: submit(moderation.Target{Kind: moderation.TargetComment, ContentID: comment.ID}),
+
+		commentAuthor: author,
 	}
 	got, err := s.admin.GetCase(ctx, connect.NewRequest(&adminpb.GetCaseRequest{Id: w.postClosed}))
 	if err != nil {

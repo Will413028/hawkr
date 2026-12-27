@@ -42,7 +42,7 @@ func (f *fixture) submit(t *testing.T, reporter int64, target Target, category p
 func (f *fixture) decideHide(t *testing.T, caseID uuid.UUID, version int64) (CaseDetail, error) {
 	t.Helper()
 	return f.module.DecideCase(context.Background(), DecideInput{
-		CaseID: caseID, Version: version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionHide, Text: "垃圾訊息",
+		CaseID: caseID, Version: version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionHide, Severity: string(SeverityValues()[0]), Text: "垃圾訊息",
 	})
 }
 

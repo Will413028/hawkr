@@ -746,7 +746,7 @@ func TestReportDetailListsTheTriageTargetsOfTheStore(t *testing.T) {
 	f.newCase(t, other.StoreID, policy.Privacy, SeverityLow, 1)
 	awaiting := f.reportBy(t, s.StoreID, policy.Counterfeit)
 
-	categories := policy.StoreAssessable()
+	categories := policy.Assessable()
 	targets := f.reportOf(t, awaiting.ID).Targets
 	if len(targets) != len(categories) {
 		t.Fatalf("待分案的通報：%d 個去處，預期 %d", len(targets), len(categories))
@@ -786,29 +786,37 @@ func TestReportDetailListsTheTriageTargetsOfTheStore(t *testing.T) {
 	}
 }
 
-func TestTriageRejectsCommunityOnlyCategory(t *testing.T) {
+func TestTriageOfAStoreAcceptsHarassmentButNotOther(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	_, s := f.open(t)
 	r := f.reportBy(t, s.StoreID, policy.Fraud)
 	before := f.reportOf(t, r.ID)
-	_, err := f.triage(t, r.ID, policy.Harassment, severityPtr(SeverityLow))
+	_, err := f.triage(t, r.ID, policy.Other, severityPtr(SeverityLow))
 	if got := invalidFields(t, err); !slices.Equal(got, []string{"AssessedCategory"}) {
-		t.Fatalf("店家分案不得使用 HARASSMENT：欄位 %v，預期 AssessedCategory", got)
+		t.Fatalf("店家分案不得使用 OTHER：欄位 %v，預期 AssessedCategory", got)
 	}
 	if f.countRows(t, "SELECT count(*) FROM moderation.store_cases") != 0 || f.reportOf(t, r.ID).Version != before.Version {
-		t.Fatal("拒絕 HARASSMENT 分案後不能建立案件或更新通報")
+		t.Fatal("拒絕的分案不能建立案件或更新通報")
+	}
+	_, err = f.triage(t, r.ID, policy.Harassment, severityPtr(SeverityLow))
+	must(t, err)
+	if n := f.countRows(t, "SELECT count(*) FROM moderation.store_cases WHERE category = 'HARASSMENT'"); n != 1 {
+		t.Fatalf("騷擾分案要開一個案件，卻有 %d", n)
 	}
 }
 
-func TestAdminCasesFilterRejectsCommunityOnlyCategory(t *testing.T) {
+func TestAdminCasesFilterAcceptsHarassmentButNotOther(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
-	category := policy.Harassment
+	category := policy.Other
 	_, err := f.module.AdminCases(context.Background(), CaseListInput{Category: &category})
 	if got := invalidFields(t, err); !slices.Equal(got, []string{"Category"}) {
-		t.Fatalf("店家案件篩選不得使用 HARASSMENT：欄位 %v，預期 Category", got)
+		t.Fatalf("店家案件篩選不得使用 OTHER：欄位 %v，預期 Category", got)
 	}
+	category = policy.Harassment
+	_, err = f.module.AdminCases(context.Background(), CaseListInput{Category: &category})
+	must(t, err)
 }
 
 func TestSupplementsAreSeenOnlyWhenTheAdminActsOnThatReport(t *testing.T) {

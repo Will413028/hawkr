@@ -130,10 +130,10 @@
       "id": "store-measures-use-all-assessable-categories",
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/measure/create.go",
-      "old": "categories := policy.StoreAssessable()",
-      "new": "categories := policy.Assessable()",
+      "old": "in.Violation, policy.Assessable()); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif in.Kind",
+      "new": "in.Violation, append(policy.Assessable(), policy.Other)); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif in.Kind",
       "test": "internal/modules/moderation ^TestCreateMeasureValidates$",
-      "why": "店家措施若使用全部可認定類別，新增 SPAM 認定會通過。"
+      "why": "店家措施的新認定接受平台不能判定的 OTHER。"
     },
     {
       "id": "moderation-takedown-skips-category-applicability",
@@ -148,10 +148,10 @@
       "id": "seller-triage-accepts-community-only-category",
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/governance/governance.go",
-      "old": "case !category.StoreAssessable():",
+      "old": "case !category.Assessable():",
       "new": "case false:",
-      "test": "internal/modules/moderation ^TestTriageRejectsCommunityOnlyCategory$",
-      "why": "分案接受 HARASSMENT，店家案件的認定類別必須限於 StoreAssessable。"
+      "test": "internal/modules/moderation ^TestTriageOfAStoreAcceptsHarassmentButNotOther$",
+      "why": "分案接受平台不能判定的 OTHER。"
     },
     {
       "id": "authority-order-targets-event-skipped",

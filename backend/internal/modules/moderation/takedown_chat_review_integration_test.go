@@ -51,10 +51,10 @@ func TestStoreChatTakedownTombstonesAndRevokeRestores(t *testing.T) {
 
 	res := f.submit(t, b, Target{Kind: TargetChatMessage, ContentID: ids[2]}, policy.Harassment)
 	d := mustV[CaseDetail](t)(f.module.DecideCase(ctx, f.takedownInput(res.Case)))
-	if d.Case.MeasureID == nil || d.Case.StoreID == nil || *d.Case.StoreID != storeID {
+	if decidedMeasure(d) == nil || d.Case.StoreID == nil || *d.Case.StoreID != storeID {
 		t.Fatalf("案件要綁定措施與店家：%+v", d.Case)
 	}
-	if n := f.count(t, `SELECT count(*) FROM moderation.measure_contents WHERE measure_id = $1 AND content_kind = 'CHAT_MESSAGE' AND content_id = $2`, d.Case.MeasureID, ids[2]); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM moderation.measure_contents WHERE measure_id = $1 AND content_kind = 'CHAT_MESSAGE' AND content_id = $2`, decidedMeasure(d), ids[2]); n != 1 {
 		t.Fatalf("措施的對象 = %d", n)
 	}
 	if n := f.count(t, `SELECT count(*) FROM im.hides WHERE message_id = $1`, ids[2]); n != 0 {
@@ -73,7 +73,7 @@ func TestStoreChatTakedownTombstonesAndRevokeRestores(t *testing.T) {
 		t.Fatal("同對話的其他訊息不受影響")
 	}
 
-	f.revokeMeasure(t, *d.Case.MeasureID)
+	f.revokeMeasure(t, *decidedMeasure(d))
 	if hidden, text := f.hidden(t, buyerParty, conv, 2); hidden || text == nil || *text != "m2" {
 		t.Fatalf("撤銷後訊息回來：hidden=%v text=%v", hidden, text)
 	}
@@ -100,7 +100,7 @@ func TestReviewReplyTakedownHidesOnlyTheReply(t *testing.T) {
 		t.Fatalf("回覆 owner 快照：%+v", snapshots)
 	}
 	d := mustV[CaseDetail](t)(f.module.DecideCase(ctx, f.takedownInput(res.Case)))
-	if d.Case.MeasureID == nil {
+	if decidedMeasure(d) == nil {
 		t.Fatal("要建立措施")
 	}
 	got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, 0))
@@ -114,7 +114,7 @@ func TestReviewReplyTakedownHidesOnlyTheReply(t *testing.T) {
 		t.Fatalf("已下架的回覆不能再檢舉：%v", err)
 	}
 
-	f.revokeMeasure(t, *d.Case.MeasureID)
+	f.revokeMeasure(t, *decidedMeasure(d))
 	if got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, 0)); got.Reply == nil || got.Reply.Content != "不實的回覆" {
 		t.Fatalf("撤銷後回覆回來：%+v", got.Reply)
 	}
@@ -138,7 +138,7 @@ func TestReplyIsRejectedWhileItsTakedownIsEnforced(t *testing.T) {
 		t.Fatalf("下架期間不能覆蓋回覆：%v", err)
 	}
 
-	f.revokeMeasure(t, *d.Case.MeasureID)
+	f.revokeMeasure(t, *decidedMeasure(d))
 	if got := mustV[review.Review](t)(f.review.Reply(ctx, review.ReplyInput{Store: st, ReviewID: r.ID, Content: "換個說法"})); got.Reply == nil || got.Reply.Content != "換個說法" {
 		t.Fatalf("撤銷後可再回覆：%+v", got.Reply)
 	}

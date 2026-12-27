@@ -85,8 +85,8 @@
       "id": "case-closed-category-on-no-violation",
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/handle/handle.go",
-      "old": "\tif in.Decision == model.DecisionViolation {\n\t\tcategory := policy.Category(in.Category)",
-      "new": "\tif true {\n\t\tcategory := policy.Category(in.Category)",
+      "old": "\tif in.Decision == model.DecisionViolation {\n\t\te.Categories",
+      "new": "\tif true {\n\t\te.Categories",
       "test": "internal/modules/moderation ^TestDecidePublishesCaseClosedWithOutcomeAndCategoryOnly$",
       "why": "不違規的結案事件帶了空的政策分類：空值被當成有效分類"
     },

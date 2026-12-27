@@ -9,7 +9,6 @@ import {
 	allStoreGovernanceCategories,
 	assessableFor,
 	communityAssessableCategories,
-	storeAssessableCategories,
 } from "../src/policy-applicability.gen";
 
 const COMMUNITY = [
@@ -46,17 +45,16 @@ describe("accepted_policy_categories constants", () => {
 });
 
 describe("policy category applicability constants", () => {
-	it("generate the store, community, and filter sets", () => {
-		expect(storeAssessableCategories).toHaveLength(12);
-		expect(storeAssessableCategories).not.toContain(PolicyCategory.OTHER);
-		expect(storeAssessableCategories).not.toContain(PolicyCategory.SPAM);
-		expect(storeAssessableCategories).not.toContain(PolicyCategory.HARASSMENT);
-		expect(storeAssessableCategories).not.toContain(PolicyCategory.HATE);
-		expect(storeAssessableCategories).not.toContain(
-			PolicyCategory.SEXUAL_CONTENT,
+	it("generate the community and filter sets", () => {
+		expect(assessableFor(ContentKind.STORE)).toHaveLength(16);
+		expect(assessableFor(ContentKind.STORE)).not.toContain(
+			PolicyCategory.OTHER,
 		);
+		for (const c of COMMUNITY) {
+			expect(assessableFor(ContentKind.STORE)).toContain(c);
+		}
 		expect(communityAssessableCategories).toHaveLength(11);
-		expect(allStoreGovernanceCategories).toHaveLength(13);
+		expect(allStoreGovernanceCategories).toHaveLength(17);
 		expect(allStoreGovernanceCategories).toContain(PolicyCategory.OTHER);
 	});
 

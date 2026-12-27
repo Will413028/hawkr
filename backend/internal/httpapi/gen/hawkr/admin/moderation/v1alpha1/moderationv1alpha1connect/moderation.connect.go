@@ -49,9 +49,9 @@ const (
 	// ModerationAdminServiceDecideCaseProcedure is the fully-qualified name of the
 	// ModerationAdminService's DecideCase RPC.
 	ModerationAdminServiceDecideCaseProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/DecideCase"
-	// ModerationAdminServiceReverseHideProcedure is the fully-qualified name of the
-	// ModerationAdminService's ReverseHide RPC.
-	ModerationAdminServiceReverseHideProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ReverseHide"
+	// ModerationAdminServiceRevokeHideProcedure is the fully-qualified name of the
+	// ModerationAdminService's RevokeHide RPC.
+	ModerationAdminServiceRevokeHideProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/RevokeHide"
 	// ModerationAdminServiceCreateAuthorityOrderProcedure is the fully-qualified name of the
 	// ModerationAdminService's CreateAuthorityOrder RPC.
 	ModerationAdminServiceCreateAuthorityOrderProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateAuthorityOrder"
@@ -130,13 +130,8 @@ type ModerationAdminServiceClient interface {
 	ListCases(context.Context, *connect.Request[v1alpha1.ListCasesRequest]) (*connect.Response[v1alpha1.ListCasesResponse], error)
 	// GetCase 讀一個案件與它的全部檢舉。案件不存在回 NOT_FOUND。
 	GetCase(context.Context, *connect.Request[v1alpha1.GetCaseRequest]) (*connect.Response[v1alpha1.GetCaseResponse], error)
-	// DecideCase 對進行中的案件下決定並結案：違規要帶認定的類別、處置與給作者的理由，處置（社群內容的隱藏或警告、買家停權、店家寫的內容的下架措施）
-	// 與結案在同一個 transaction，任何一步失敗都整個回滾；不違規不帶這些欄位。結案是終態，沒有重開。etag 必填。
 	DecideCase(context.Context, *connect.Request[v1alpha1.DecideCaseRequest]) (*connect.Response[v1alpha1.DecideCaseResponse], error)
-	// ReverseHide 撤銷已結案案件的隱藏決定：案件維持結案、決定不改，撤銷（時間、管理員、原因）記在案件上；同 transaction 還原擁有內容的模組（社群、評價、聊天訊息）
-	// 由這個案件造成的未還原隱藏。案件不存在回 NOT_FOUND；案件進行中、處置不是隱藏、已撤銷過、沒有未還原的隱藏或未還原的隱藏是別的案件造成的回 FAILED_PRECONDITION；
-	// 內容已被清除或刪除時仍記下撤銷並回成功（同隱藏）。
-	ReverseHide(context.Context, *connect.Request[v1alpha1.ReverseHideRequest]) (*connect.Response[v1alpha1.ReverseHideResponse], error)
+	RevokeHide(context.Context, *connect.Request[v1alpha1.RevokeHideRequest]) (*connect.Response[v1alpha1.RevokeHideResponse], error)
 	// CreateAuthorityOrder 登記主管機關的一份來函（機關、文號、收文時間、種類、內容摘要、指名的對象、期限）。來函是獨立的收件，不是通報。
 	// 對象是任何帳號（帳號必須存在），選填店家（必須屬於帳號）與商品；整個帳號加上它的店家是重疊，invalid_argument。登記時保存期限定為收文後 184 天：
 	// 指名的帳號或店家在 seller 的個資在這之前不會被關店後的清理刪除（不影響恢復營業）；帳號在 seller 沒有店家時照樣登記，no_seller_data 為 true。
@@ -257,10 +252,10 @@ func NewModerationAdminServiceClient(httpClient connect.HTTPClient, baseURL stri
 			connect.WithSchema(moderationAdminServiceMethods.ByName("DecideCase")),
 			connect.WithClientOptions(opts...),
 		),
-		reverseHide: connect.NewClient[v1alpha1.ReverseHideRequest, v1alpha1.ReverseHideResponse](
+		revokeHide: connect.NewClient[v1alpha1.RevokeHideRequest, v1alpha1.RevokeHideResponse](
 			httpClient,
-			baseURL+ModerationAdminServiceReverseHideProcedure,
-			connect.WithSchema(moderationAdminServiceMethods.ByName("ReverseHide")),
+			baseURL+ModerationAdminServiceRevokeHideProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("RevokeHide")),
 			connect.WithClientOptions(opts...),
 		),
 		createAuthorityOrder: connect.NewClient[v1alpha1.CreateAuthorityOrderRequest, v1alpha1.CreateAuthorityOrderResponse](
@@ -418,7 +413,7 @@ type moderationAdminServiceClient struct {
 	listCases                   *connect.Client[v1alpha1.ListCasesRequest, v1alpha1.ListCasesResponse]
 	getCase                     *connect.Client[v1alpha1.GetCaseRequest, v1alpha1.GetCaseResponse]
 	decideCase                  *connect.Client[v1alpha1.DecideCaseRequest, v1alpha1.DecideCaseResponse]
-	reverseHide                 *connect.Client[v1alpha1.ReverseHideRequest, v1alpha1.ReverseHideResponse]
+	revokeHide                  *connect.Client[v1alpha1.RevokeHideRequest, v1alpha1.RevokeHideResponse]
 	createAuthorityOrder        *connect.Client[v1alpha1.CreateAuthorityOrderRequest, v1alpha1.CreateAuthorityOrderResponse]
 	listAuthorityOrders         *connect.Client[v1alpha1.ListAuthorityOrdersRequest, v1alpha1.ListAuthorityOrdersResponse]
 	getAuthorityOrder           *connect.Client[v1alpha1.GetAuthorityOrderRequest, v1alpha1.GetAuthorityOrderResponse]
@@ -459,9 +454,9 @@ func (c *moderationAdminServiceClient) DecideCase(ctx context.Context, req *conn
 	return c.decideCase.CallUnary(ctx, req)
 }
 
-// ReverseHide calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.ReverseHide.
-func (c *moderationAdminServiceClient) ReverseHide(ctx context.Context, req *connect.Request[v1alpha1.ReverseHideRequest]) (*connect.Response[v1alpha1.ReverseHideResponse], error) {
-	return c.reverseHide.CallUnary(ctx, req)
+// RevokeHide calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.RevokeHide.
+func (c *moderationAdminServiceClient) RevokeHide(ctx context.Context, req *connect.Request[v1alpha1.RevokeHideRequest]) (*connect.Response[v1alpha1.RevokeHideResponse], error) {
+	return c.revokeHide.CallUnary(ctx, req)
 }
 
 // CreateAuthorityOrder calls
@@ -595,13 +590,8 @@ type ModerationAdminServiceHandler interface {
 	ListCases(context.Context, *connect.Request[v1alpha1.ListCasesRequest]) (*connect.Response[v1alpha1.ListCasesResponse], error)
 	// GetCase 讀一個案件與它的全部檢舉。案件不存在回 NOT_FOUND。
 	GetCase(context.Context, *connect.Request[v1alpha1.GetCaseRequest]) (*connect.Response[v1alpha1.GetCaseResponse], error)
-	// DecideCase 對進行中的案件下決定並結案：違規要帶認定的類別、處置與給作者的理由，處置（社群內容的隱藏或警告、買家停權、店家寫的內容的下架措施）
-	// 與結案在同一個 transaction，任何一步失敗都整個回滾；不違規不帶這些欄位。結案是終態，沒有重開。etag 必填。
 	DecideCase(context.Context, *connect.Request[v1alpha1.DecideCaseRequest]) (*connect.Response[v1alpha1.DecideCaseResponse], error)
-	// ReverseHide 撤銷已結案案件的隱藏決定：案件維持結案、決定不改，撤銷（時間、管理員、原因）記在案件上；同 transaction 還原擁有內容的模組（社群、評價、聊天訊息）
-	// 由這個案件造成的未還原隱藏。案件不存在回 NOT_FOUND；案件進行中、處置不是隱藏、已撤銷過、沒有未還原的隱藏或未還原的隱藏是別的案件造成的回 FAILED_PRECONDITION；
-	// 內容已被清除或刪除時仍記下撤銷並回成功（同隱藏）。
-	ReverseHide(context.Context, *connect.Request[v1alpha1.ReverseHideRequest]) (*connect.Response[v1alpha1.ReverseHideResponse], error)
+	RevokeHide(context.Context, *connect.Request[v1alpha1.RevokeHideRequest]) (*connect.Response[v1alpha1.RevokeHideResponse], error)
 	// CreateAuthorityOrder 登記主管機關的一份來函（機關、文號、收文時間、種類、內容摘要、指名的對象、期限）。來函是獨立的收件，不是通報。
 	// 對象是任何帳號（帳號必須存在），選填店家（必須屬於帳號）與商品；整個帳號加上它的店家是重疊，invalid_argument。登記時保存期限定為收文後 184 天：
 	// 指名的帳號或店家在 seller 的個資在這之前不會被關店後的清理刪除（不影響恢復營業）；帳號在 seller 沒有店家時照樣登記，no_seller_data 為 true。
@@ -717,10 +707,10 @@ func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ..
 		connect.WithSchema(moderationAdminServiceMethods.ByName("DecideCase")),
 		connect.WithHandlerOptions(opts...),
 	)
-	moderationAdminServiceReverseHideHandler := connect.NewUnaryHandler(
-		ModerationAdminServiceReverseHideProcedure,
-		svc.ReverseHide,
-		connect.WithSchema(moderationAdminServiceMethods.ByName("ReverseHide")),
+	moderationAdminServiceRevokeHideHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceRevokeHideProcedure,
+		svc.RevokeHide,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("RevokeHide")),
 		connect.WithHandlerOptions(opts...),
 	)
 	moderationAdminServiceCreateAuthorityOrderHandler := connect.NewUnaryHandler(
@@ -878,8 +868,8 @@ func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ..
 			moderationAdminServiceGetCaseHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceDecideCaseProcedure:
 			moderationAdminServiceDecideCaseHandler.ServeHTTP(w, r)
-		case ModerationAdminServiceReverseHideProcedure:
-			moderationAdminServiceReverseHideHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceRevokeHideProcedure:
+			moderationAdminServiceRevokeHideHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceCreateAuthorityOrderProcedure:
 			moderationAdminServiceCreateAuthorityOrderHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceListAuthorityOrdersProcedure:
@@ -947,8 +937,8 @@ func (UnimplementedModerationAdminServiceHandler) DecideCase(context.Context, *c
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.DecideCase is not implemented"))
 }
 
-func (UnimplementedModerationAdminServiceHandler) ReverseHide(context.Context, *connect.Request[v1alpha1.ReverseHideRequest]) (*connect.Response[v1alpha1.ReverseHideResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ReverseHide is not implemented"))
+func (UnimplementedModerationAdminServiceHandler) RevokeHide(context.Context, *connect.Request[v1alpha1.RevokeHideRequest]) (*connect.Response[v1alpha1.RevokeHideResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.RevokeHide is not implemented"))
 }
 
 func (UnimplementedModerationAdminServiceHandler) CreateAuthorityOrder(context.Context, *connect.Request[v1alpha1.CreateAuthorityOrderRequest]) (*connect.Response[v1alpha1.CreateAuthorityOrderResponse], error) {

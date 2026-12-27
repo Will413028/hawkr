@@ -4,7 +4,6 @@ import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import {
-	CaseAction,
 	CaseDecision,
 	CaseState,
 	ModerationAdminService,
@@ -16,7 +15,11 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Field, Section } from "@/app/admin/governance/DetailBits";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
-import { measureStateBadge } from "@/app/admin/merchants/[id]/measure";
+import {
+	measureKindLabel,
+	measureStateBadge,
+	violationSeverityText,
+} from "@/app/admin/merchants/[id]/measure";
 import { Button, Dialog, StatusBadge, useToast } from "@/components/UI";
 import { type ConflictText, runAction } from "@/lib/connect-action";
 import { connectErrorText, ShownError } from "@/lib/error-text";
@@ -24,18 +27,19 @@ import { policyCategoryText } from "@/lib/policy-category";
 import {
 	CASE_CONFLICT_TEXT,
 	canDecide,
-	canReverse,
 	DECIDE_FAILED_TEXT,
+	hasViolationRecord,
 	REASON_MAX_LENGTH,
 	REVERSE_FAILED_TEXT,
 	validateReverseReason,
 } from "../../case-decide";
 import { snapshotView, timeText } from "../../case-snapshot";
 import {
-	caseActionText,
 	caseDecisionText,
+	caseMeasureRelationText,
 	caseStateText,
 	caseStateVariant,
+	findingStatusText,
 	reporterText,
 	reportOutcomeText,
 	targetKindText,
@@ -53,7 +57,7 @@ export default function ModerationCaseDetailPage() {
 	const queryClient = useQueryClient();
 	const { showToast } = useToast();
 	const [dialog, setDialog] = useState(false);
-	const [reverseOpen, setReverseOpen] = useState(false);
+	const [reverseFindingId, setReverseFindingId] = useState<string | null>(null);
 	const [reverseReason, setReverseReason] = useState("");
 	const [reverseError, setReverseError] = useState<string | null>(null);
 	const [reversing, setReversing] = useState(false);
@@ -61,20 +65,15 @@ export default function ModerationCaseDetailPage() {
 	const decide = useMutation(ModerationAdminService.method.decideCase, {
 		onSuccess: () => queryClient.invalidateQueries(),
 	});
-	const reverse = useMutation(ModerationAdminService.method.reverseHide, {
+	const reverse = useMutation(ModerationAdminService.method.revokeHide, {
 		onSuccess: () => queryClient.invalidateQueries(),
 	});
 	const kase = detail.data?.case;
-	const measureId =
-		kase?.action === CaseAction.TAKEDOWN ? kase.measureId : undefined;
-	const measure = useQuery(
-		ModerationAdminService.method.getMeasure,
-		{ id: measureId ?? "" },
-		{ enabled: Boolean(measureId) },
+	const findings = detail.data?.findings ?? [];
+	const measures = detail.data?.measures ?? [];
+	const revocable = findings.find(
+		(f) => f.id === reverseFindingId && f.canRevokeHide,
 	);
-	const measureState = measure.data?.measure
-		? measureStateBadge(measure.data.measure.state, measure.data.measure.kind)
-		: undefined;
 	const reports = [...(detail.data?.reports ?? [])].sort(
 		(a, b) =>
 			(a.createTime ? timestampMs(a.createTime) : 0) -
@@ -139,19 +138,19 @@ export default function ModerationCaseDetailPage() {
 		setDialog(false);
 	};
 
-	const openReverse = () => {
+	const openReverse = (findingId: string) => {
 		setReverseReason("");
 		setReverseError(null);
-		setReverseOpen(true);
+		setReverseFindingId(findingId);
 	};
 	const closeReverse = () => {
-		setReverseOpen(false);
+		setReverseFindingId(null);
 		setReverseReason("");
 		setReverseError(null);
 	};
 
 	const submitReverse = async () => {
-		if (reversing) return;
+		if (reversing || !revocable) return;
 		const invalid = validateReverseReason(reverseReason);
 		if (invalid) {
 			setReverseError(invalid);
@@ -159,8 +158,9 @@ export default function ModerationCaseDetailPage() {
 		}
 		setReverseError(null);
 		setReversing(true);
+		const violationId = revocable.id;
 		const result = await runAction(
-			() => reverse.mutateAsync({ id, reason: reverseReason }),
+			() => reverse.mutateAsync({ violationId, reason: reverseReason }),
 			{
 				reload: async () => {
 					await detail.refetch();
@@ -173,7 +173,11 @@ export default function ModerationCaseDetailPage() {
 		if (!result.ok) {
 			if (result.code === Code.FailedPrecondition) {
 				const reloaded = await detail.refetch();
-				if (!reloaded.data?.case || !canReverse(reloaded.data.case)) {
+				if (
+					!reloaded.data?.findings.some(
+						(f) => f.id === violationId && f.canRevokeHide,
+					)
+				) {
 					closeReverse();
 					showToast(result.text, "warning");
 					return;
@@ -214,14 +218,6 @@ export default function ModerationCaseDetailPage() {
 				</div>
 			)}
 
-			{canReverse(kase) && (
-				<div className="header-actions" style={{ display: "flex", gap: 16 }}>
-					<Button variant="outline" onClick={openReverse}>
-						撤銷隱藏
-					</Button>
-				</div>
-			)}
-
 			<Section id="moderation-case-summary" icon="folder" title="案件">
 				<div className="info-grid">
 					<Field label="對象種類">
@@ -233,26 +229,10 @@ export default function ModerationCaseDetailPage() {
 					{kase.state === CaseState.CLOSED && (
 						<>
 							<Field label="決定">{caseDecisionText(kase.decision)}</Field>
-							{kase.decision === CaseDecision.VIOLATION && (
-								<>
-									<Field label="類別">
-										{policyCategoryText(kase.category)}
-									</Field>
-									<Field label="處置">{caseActionText(kase.action)}</Field>
-								</>
-							)}
 							<Field label="結案的管理員">{kase.decidedBy || "-"}</Field>
 							<Field label="結案時間">{timeText(kase.resolveTime)}</Field>
-							{kase.reversal && (
-								<>
-									<Field label="隱藏已撤銷於">
-										{timeText(kase.reversal.reverseTime)}
-									</Field>
-									<Field label="撤銷的管理員">
-										{kase.reversal.reversedBy || "-"}
-									</Field>
-									<Field label="撤銷原因">{kase.reversal.reason || "-"}</Field>
-								</>
+							{kase.decisionNote && (
+								<Field label="給檢舉人的說明">{kase.decisionNote}</Field>
 							)}
 						</>
 					)}
@@ -301,26 +281,73 @@ export default function ModerationCaseDetailPage() {
 				)}
 			</Section>
 
-			{measureId && (
-				<Section id="moderation-case-measure" icon="policy" title="下架措施">
-					<div className="info-grid">
-						<Field label="措施">
-							<Link href={`/admin/measures/${measureId}`}>{measureId}</Link>
-						</Field>
-						<Field label="目前狀態">
-							{measure.isLoading ? (
-								"載入中..."
-							) : measureState ? (
-								<StatusBadge variant={measureState.variant}>
-									{measureState.label}
-								</StatusBadge>
-							) : (
-								connectErrorText(measure.error, "措施讀取失敗")
-							)}
-						</Field>
-					</div>
-				</Section>
-			)}
+			<Section
+				id="moderation-case-findings"
+				icon="description"
+				title={`認定（${findings.length}）`}
+			>
+				{findings.length === 0 ? (
+					<p>沒有認定。</p>
+				) : (
+					<ul className="adm-operation-list">
+						{findings.map((finding) => (
+							<li key={finding.id}>
+								<div>
+									{timeText(finding.createTime)}・
+									{policyCategoryText(finding.category)}・
+									{violationSeverityText(finding.severity)}・
+									{findingStatusText(finding.status)}
+									{finding.hiddenContent && "・隱藏內容"}
+									{finding.revokeNote && `・撤銷說明：${finding.revokeNote}`}
+								</div>
+								{finding.canRevokeHide && (
+									<Button
+										variant="outline"
+										onClick={() => openReverse(finding.id)}
+									>
+										撤銷隱藏
+									</Button>
+								)}
+							</li>
+						))}
+					</ul>
+				)}
+			</Section>
+
+			<Section
+				id="moderation-case-measures"
+				icon="policy"
+				title={`處分（${measures.length}）`}
+			>
+				{measures.length === 0 ? (
+					<p>沒有處分。</p>
+				) : (
+					<ul className="adm-operation-list">
+						{measures.map((measure) => {
+							const state = measureStateBadge(measure.state, measure.kind);
+							return (
+								<li key={measure.measureId}>
+									<div>
+										{caseMeasureRelationText(measure.relation)}・
+										{measureKindLabel(measure.kind)}・
+										{measure.subject.case === "storeId" ? (
+											<Link href={`/admin/measures/${measure.measureId}`}>
+												{measure.measureId}
+											</Link>
+										) : (
+											measure.measureId
+										)}
+										{measure.endTime && `・到期 ${timeText(measure.endTime)}`}
+									</div>
+									<StatusBadge variant={state.variant}>
+										{state.label}
+									</StatusBadge>
+								</li>
+							);
+						})}
+					</ul>
+				)}
+			</Section>
 
 			<Section
 				id="moderation-case-reports"
@@ -345,7 +372,7 @@ export default function ModerationCaseDetailPage() {
 				)}
 			</Section>
 
-			{reverseOpen && canReverse(kase) && (
+			{revocable && (
 				<Dialog
 					title="撤銷隱藏"
 					closeLabel="關閉"
@@ -371,7 +398,7 @@ export default function ModerationCaseDetailPage() {
 					}
 				>
 					<p className="adm-operation-field-note">
-						內容會恢復顯示；案件的決定不變，撤銷只能做一次。
+						內容會恢復顯示、這筆認定撤銷；案件的決定不變，撤銷只能做一次。
 					</p>
 					<label className="form-label" htmlFor="moderation-reverse-reason">
 						撤銷原因 <span className="required">*</span>
@@ -399,6 +426,7 @@ export default function ModerationCaseDetailPage() {
 			{dialog && canDecide(kase) && (
 				<DecideModerationCaseDialog
 					kase={kase}
+					recorded={hasViolationRecord(findings, measures)}
 					onClose={() => setDialog(false)}
 					onConfirm={handleDecide}
 				/>

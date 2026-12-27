@@ -1,16 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { create } from "@bufbuild/protobuf";
-import {
-	CaseAction,
-	CaseReportSchema,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import { CaseReportSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { ContentKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	actionsFor,
 	categoriesFor,
+	type DecideAction,
 	reporterText,
 	TARGET_KIND_OPTIONS,
 	targetKindText,
@@ -34,15 +32,16 @@ test("對象種類的篩選選項涵蓋契約的每個種類（不含 UNSPECIFIE
 });
 
 test("每種對象可用的處置與伺服器的 AllowedOn 一致", () => {
-	const hwb = [CaseAction.HIDE, CaseAction.WARN, CaseAction.BAN];
-	const want = new Map<ReportTargetKind, readonly CaseAction[]>([
-		[ReportTargetKind.POST, [CaseAction.TAKEDOWN]],
-		[ReportTargetKind.COMMENT, [...hwb, CaseAction.TAKEDOWN]],
-		[ReportTargetKind.FORUM_ENTRY, [...hwb, CaseAction.TAKEDOWN]],
-		[ReportTargetKind.BUYER, [CaseAction.WARN, CaseAction.BAN]],
-		[ReportTargetKind.REVIEW, hwb],
-		[ReportTargetKind.CHAT_MESSAGE, [...hwb, CaseAction.TAKEDOWN]],
-		[ReportTargetKind.REVIEW_REPLY, [CaseAction.TAKEDOWN]],
+	const buyer: readonly DecideAction[] = ["warn", "restrict", "ban"];
+	const hidden: readonly DecideAction[] = ["hide", ...buyer];
+	const want = new Map<ReportTargetKind, readonly DecideAction[]>([
+		[ReportTargetKind.POST, ["takedown"]],
+		[ReportTargetKind.COMMENT, [...hidden, "takedown"]],
+		[ReportTargetKind.FORUM_ENTRY, [...hidden, "takedown"]],
+		[ReportTargetKind.BUYER, buyer],
+		[ReportTargetKind.REVIEW, hidden],
+		[ReportTargetKind.CHAT_MESSAGE, [...hidden, "takedown"]],
+		[ReportTargetKind.REVIEW_REPLY, ["takedown"]],
 	]);
 	for (const kind of TARGET_KIND_OPTIONS) {
 		assert.deepEqual(actionsFor(kind), want.get(kind), String(kind));
@@ -59,23 +58,20 @@ test("下架類別依案件目標種類從生成表推導；買家處置使用�
 		[ReportTargetKind.REVIEW_REPLY, ContentKind.REVIEW_REPLY],
 	] as const) {
 		assert.deepEqual(
-			categoriesFor(CaseAction.TAKEDOWN, target),
+			categoriesFor("takedown", target),
 			categoriesForContentKinds([kind]),
 		);
 	}
 	assert.ok(
-		!categoriesFor(CaseAction.TAKEDOWN, ReportTargetKind.POST).includes(
+		!categoriesFor("takedown", ReportTargetKind.POST).includes(
 			PolicyCategory.FOOD_SAFETY,
 		),
 	);
 	assert.deepEqual(
-		categoriesFor(CaseAction.WARN, ReportTargetKind.BUYER),
+		categoriesFor("warn", ReportTargetKind.BUYER),
 		COMMUNITY_ASSESSABLE_CATEGORIES,
 	);
-	assert.deepEqual(
-		categoriesFor(CaseAction.TAKEDOWN, ReportTargetKind.REVIEW),
-		[],
-	);
+	assert.deepEqual(categoriesFor("takedown", ReportTargetKind.REVIEW), []);
 });
 
 test("檢舉人文字區分買家與店家", () => {

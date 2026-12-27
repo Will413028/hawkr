@@ -3,7 +3,6 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import {
 	type Case,
-	CaseAction,
 	CaseDecision,
 	type DecideCaseRequestSchema,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
@@ -21,7 +20,8 @@ import {
 	DECIDE_FAILED_TEXT,
 	type DecideForm,
 	EMPTY_DECIDE_FORM,
-	needsSeverity,
+	needsPeriod,
+	type PeriodKind,
 	REASON_MAX_LENGTH,
 	validateDecide,
 } from "../../case-decide";
@@ -30,10 +30,12 @@ import {
 	caseActionText,
 	caseDecisionText,
 	categoriesFor,
+	type DecideAction,
 } from "../../moderation-text";
 
 interface Props {
 	kase: Case;
+	recorded: boolean;
 	onClose: () => void;
 
 	onConfirm: (
@@ -43,6 +45,7 @@ interface Props {
 
 export default function DecideModerationCaseDialog({
 	kase,
+	recorded,
 	onClose,
 	onConfirm,
 }: Props) {
@@ -54,12 +57,16 @@ export default function DecideModerationCaseDialog({
 		setError(null);
 	};
 	const violation = form.decision === CaseDecision.VIOLATION;
-	const actions = actionsFor(kase.target?.kind ?? 0);
-	const takedown = violation && form.action === CaseAction.TAKEDOWN;
+	const actions: readonly DecideAction[] = [
+		...actionsFor(kase.target?.kind ?? 0),
+		...(recorded ? (["record"] as const) : []),
+	];
+	const takedown = violation && form.action === "takedown";
+	const acting = form.action !== "record";
 
 	const submit = async () => {
 		if (submitting) return;
-		const invalid = validateDecide(kase, form);
+		const invalid = validateDecide(kase, form, recorded, new Date());
 		if (invalid) {
 			setError(invalid);
 			return;
@@ -130,18 +137,24 @@ export default function DecideModerationCaseDialog({
 						disabled={submitting}
 						onChange={(e) =>
 							edit({
-								action: Number(e.target.value) as CaseAction,
-								category: PolicyCategory.UNSPECIFIED,
+								...EMPTY_DECIDE_FORM,
+								decision: form.decision,
+								action: e.target.value as DecideAction | "",
+								reason: form.reason,
 							})
 						}
 					>
-						<option value={CaseAction.UNSPECIFIED}>請選擇</option>
+						<option value="">請選擇</option>
 						{actions.map((option) => (
 							<option key={option} value={option}>
 								{caseActionText(option)}
 							</option>
 						))}
 					</select>
+				</>
+			)}
+			{violation && acting && (
+				<>
 					<label
 						className="form-label"
 						htmlFor="moderation-category"
@@ -153,7 +166,7 @@ export default function DecideModerationCaseDialog({
 						id="moderation-category"
 						className="form-select"
 						value={form.category}
-						disabled={submitting || form.action === CaseAction.UNSPECIFIED}
+						disabled={submitting || form.action === ""}
 						onChange={(e) =>
 							edit({ category: Number(e.target.value) as PolicyCategory })
 						}
@@ -178,7 +191,7 @@ export default function DecideModerationCaseDialog({
 							</p>
 						</>
 					)}
-					{violation && needsSeverity(form.action) && (
+					{form.action !== "" && (
 						<>
 							<label
 								className="form-label"
@@ -205,6 +218,49 @@ export default function DecideModerationCaseDialog({
 									</option>
 								))}
 							</select>
+						</>
+					)}
+					{needsPeriod(form.action) && (
+						<>
+							<label
+								className="form-label"
+								htmlFor="moderation-period"
+								style={{ marginTop: 16 }}
+							>
+								期限 <span className="required">*</span>
+							</label>
+							<select
+								id="moderation-period"
+								className="form-select"
+								value={form.period}
+								disabled={submitting}
+								onChange={(e) =>
+									edit({ period: e.target.value as PeriodKind, endTime: "" })
+								}
+							>
+								<option value="">請選擇</option>
+								<option value="until">指定到期時間</option>
+								<option value="lifted">直到解除</option>
+							</select>
+						</>
+					)}
+					{needsPeriod(form.action) && form.period === "until" && (
+						<>
+							<label
+								className="form-label"
+								htmlFor="moderation-end-time"
+								style={{ marginTop: 16 }}
+							>
+								到期時間 <span className="required">*</span>
+							</label>
+							<input
+								id="moderation-end-time"
+								type="datetime-local"
+								className="form-control"
+								value={form.endTime}
+								disabled={submitting}
+								onChange={(e) => edit({ endTime: e.target.value })}
+							/>
 						</>
 					)}
 					<label

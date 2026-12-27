@@ -65,6 +65,8 @@ export type UiTextKey =
 	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_DELEGABLE"
 	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_OPERABLE"
 	| "admin.moderation.CaseReport.outcome_unset"
+	| "admin.moderation.MeasureKind.label.MEASURE_KIND_ACCOUNT_SUSPENSION"
+	| "admin.moderation.MeasureKind.label.MEASURE_KIND_BUYER_RESTRICTION"
 	| "admin.moderation.MeasureKind.label.MEASURE_KIND_CONTENT_TAKEDOWN"
 	| "admin.moderation.MeasureKind.label.MEASURE_KIND_SUSPENSION"
 	| "admin.moderation.MeasureKind.label.MEASURE_KIND_TERMINATION"
@@ -819,6 +821,8 @@ const ADMIN_MODERATION_MEASURE_KIND_LABEL: Readonly<Partial<Record<number, UiTex
 	2: "admin.moderation.MeasureKind.label.MEASURE_KIND_SUSPENSION",
 	3: "admin.moderation.MeasureKind.label.MEASURE_KIND_TERMINATION",
 	4: "admin.moderation.MeasureKind.label.MEASURE_KIND_CONTENT_TAKEDOWN",
+	5: "admin.moderation.MeasureKind.label.MEASURE_KIND_BUYER_RESTRICTION",
+	6: "admin.moderation.MeasureKind.label.MEASURE_KIND_ACCOUNT_SUSPENSION",
 };
 
 export function adminModerationMeasureKindLabel(v: MeasureKind): UiMessage | undefined {

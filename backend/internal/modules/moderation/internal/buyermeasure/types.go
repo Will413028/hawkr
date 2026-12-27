@@ -38,6 +38,7 @@ type CreateInput struct {
 	Severity  string
 	Statement string
 	Period    Period
+	CaseID    *uuid.UUID
 }
 
 type UpdateInput struct {

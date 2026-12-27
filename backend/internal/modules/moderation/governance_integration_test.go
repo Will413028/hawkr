@@ -185,7 +185,12 @@ func TestReportCategoryIsLimitedToWhatAReporterCanPick(t *testing.T) {
 	if n := f.countRows(t, "SELECT count(*) FROM moderation.store_reports"); n != int64(accepted) {
 		t.Fatalf("寫入了 %d 筆通報，預期 %d 筆", n, accepted)
 	}
-	for _, c := range append([]policy.Category{"", "UNAUTHORIZED_SALE"}, policy.Community()...) {
+	for _, c := range policy.Community() {
+		if _, err := f.module.AdminReports(ctx, ReportListInput{Category: &c, PageSize: 10}); err != nil {
+			t.Errorf("清單篩選的社群類別 %q：%v", c, err)
+		}
+	}
+	for _, c := range []policy.Category{"", "UNAUTHORIZED_SALE"} {
 		if _, err := f.module.AdminReports(ctx, ReportListInput{Category: &c, PageSize: 10}); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("清單篩選的類別 %q：%v，預期 invalid_argument", c, err)
 		}
@@ -691,7 +696,7 @@ func TestDuplicateSubmissionReturnsTheCallersOwnReport(t *testing.T) {
 	}
 }
 
-func TestStoreMeasureFindingCategoryIsLimitedToStoreAssessable(t *testing.T) {
+func TestStoreMeasureFindingAcceptsEveryAssessableCategory(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	ctx := context.Background()
@@ -712,16 +717,10 @@ func TestStoreMeasureFindingCategoryIsLimitedToStoreAssessable(t *testing.T) {
 	if n := f.countRows(t, "SELECT count(*) FROM moderation.violations") + f.countRows(t, "SELECT count(*) FROM moderation.measures"); n != 0 {
 		t.Fatalf("被拒絕的請求寫入了 %d 列", n)
 	}
-	storeAssessable := policy.StoreAssessable()
-	excluded := []policy.Category{policy.Other, policy.Spam, policy.Harassment, policy.Hate, policy.SexualContent}
 	accepted := 0
 	for _, c := range policy.Values() {
-		wantAccepted := !slices.Contains(excluded, c)
-		if gotAccepted := slices.Contains(storeAssessable, c); gotAccepted != wantAccepted {
-			t.Errorf("policy.StoreAssessable 對類別 %q = %v，預期 %v", c, gotAccepted, wantAccepted)
-		}
 		err := create(c)
-		if wantAccepted {
+		if c != policy.Other {
 			if err != nil {
 				t.Errorf("店家措施可用類別 %q：%v", c, err)
 			}
@@ -731,9 +730,6 @@ func TestStoreMeasureFindingCategoryIsLimitedToStoreAssessable(t *testing.T) {
 		if apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("店家措施不可用類別 %q：%v，預期 invalid_argument", c, err)
 		}
-	}
-	if want := len(policy.Values()) - len(excluded); accepted != want {
-		t.Fatalf("店家措施可用的類別 %d 個，預期 %d 個（policy.StoreAssessable）", accepted, want)
 	}
 	if n := f.countRows(t, "SELECT count(*) FROM moderation.violations"); n != int64(accepted) {
 		t.Fatalf("寫入了 %d 筆認定，預期 %d 筆", n, accepted)

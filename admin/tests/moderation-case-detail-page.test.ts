@@ -3,13 +3,12 @@ import test from "node:test";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport, type Transport } from "@connectrpc/connect";
+import { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import {
-	MeasureKind,
-	MeasureSchema,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-import {
-	CaseAction,
 	CaseDecision,
+	type CaseFindingSchema,
+	CaseMeasureRelation,
+	type CaseMeasureSchema,
 	CaseReportSchema,
 	CaseSchema,
 	CaseState,
@@ -22,6 +21,7 @@ import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moder
 import {
 	MeasureState,
 	ViolationSeverity,
+	ViolationStatus,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	bodyText,
@@ -79,33 +79,26 @@ const reports = [
 function setup(
 	current: () => ReturnType<typeof kase>,
 	onDecide: (req: DecideCaseRequest) => unknown = () => ({}),
+	records: () => {
+		findings?: MessageInitShape<typeof CaseFindingSchema>[];
+		measures?: MessageInitShape<typeof CaseMeasureSchema>[];
+	} = () => ({}),
 ) {
 	const decides: DecideCaseRequest[] = [];
-	const measureReads: string[] = [];
 	let reads = 0;
 	const transport: Transport = createRouterTransport(({ service }) => {
 		service(ModerationAdminService, {
 			getCase: () => {
 				reads++;
-				return { case: current(), reports };
+				return { case: current(), reports, ...records() };
 			},
 			decideCase: (req: DecideCaseRequest) => {
 				decides.push(req);
 				return onDecide(req);
 			},
-			getMeasure: (req: { id: string }) => {
-				measureReads.push(req.id);
-				return {
-					measure: create(MeasureSchema, {
-						id: req.id,
-						state: MeasureState.ACTIVE,
-						kind: MeasureKind.CONTENT_TAKEDOWN,
-					}),
-				};
-			},
 		} as never);
 	});
-	return { decides, measureReads, transport, reads: () => reads };
+	return { decides, transport, reads: () => reads };
 }
 
 async function open(transport: Transport) {
@@ -143,35 +136,66 @@ test("進行中的案件：決定不違規帶讀到的 etag，不帶處置欄位
 	assert.equal(req?.id, "case-1");
 	assert.equal(req?.etag, "etag-7");
 	assert.equal(req?.decision, CaseDecision.NO_VIOLATION);
-	assert.equal(req?.action, CaseAction.UNSPECIFIED);
-	assert.equal(req?.reason, "");
+	assert.equal(req?.action.case, undefined);
 });
 
-test("違規：留言可選處置，隱藏帶類別與理由；沒填理由不送出", async () => {
+test("違規：留言可選處置，隱藏帶類別、嚴重度與理由；沒填理由不送出", async () => {
 	const { transport, decides } = setup(() => kase());
 	await open(transport);
 	await click("決定");
 	await pick("moderation-decision", CaseDecision.VIOLATION);
-	await pick("moderation-action", CaseAction.HIDE);
+	await pick("moderation-action", "hide");
 	await pick("moderation-category", PolicyCategory.SPAM);
 	await click("確認決定");
 	assert.equal(decides.length, 0);
 	assert.ok(bodyText().includes("請填寫給作者的理由"));
 	await pick("moderation-reason", "  廣告洗版  ");
 	await click("確認決定");
+	assert.equal(decides.length, 0);
+	assert.ok(bodyText().includes("請選擇嚴重度"));
+	await pick("moderation-severity", ViolationSeverity.LOW);
+	await click("確認決定");
 	await until(() => decides.length === 1, "DecideCase 的請求");
 	const req = decides[0];
 	assert.equal(req?.etag, "etag-7");
-	assert.equal(req?.action, CaseAction.HIDE);
-	assert.equal(req?.category, PolicyCategory.SPAM);
-	assert.equal(req?.reason, "廣告洗版");
+	assert.equal(req?.action.case, "hide");
+	if (req?.action.case !== "hide") return;
+	assert.equal(req.action.value.category, PolicyCategory.SPAM);
+	assert.equal(req.action.value.severity, ViolationSeverity.LOW);
+	assert.equal(req.action.value.reason, "廣告洗版");
 });
 
-for (const [name, action] of [
-	["警告", CaseAction.WARN],
-	["停權", CaseAction.BAN],
+function buyerKind(req: DecideCaseRequest | undefined) {
+	assert.equal(req?.action.case, "measure");
+	if (req?.action.case !== "measure") return undefined;
+	const target = req.action.value.target;
+	assert.equal(target.case, "buyer");
+	return target.case === "buyer" ? target.value.kind : undefined;
+}
+
+test("警告：要選嚴重度才送出，沒有期限欄位", async () => {
+	const { transport, decides } = setup(() => kase());
+	await open(transport);
+	await click("決定");
+	await pick("moderation-decision", CaseDecision.VIOLATION);
+	await pick("moderation-action", "warn");
+	await pick("moderation-category", PolicyCategory.SPAM);
+	await pick("moderation-reason", "廣告洗版");
+	await click("確認決定");
+	assert.equal(decides.length, 0);
+	assert.ok(bodyText().includes("請選擇嚴重度"));
+	assert.equal(maybeById("moderation-period"), null);
+	await pick("moderation-severity", ViolationSeverity.LOW);
+	await click("確認決定");
+	await until(() => decides.length === 1, "DecideCase 的請求");
+	assert.equal(buyerKind(decides[0])?.case, "warning");
+});
+
+for (const [name, action, kind] of [
+	["限制買家功能", "restrict", "restriction"],
+	["停權", "ban", "suspension"],
 ] as const) {
-	test(`${name}：要選嚴重度才送出`, async () => {
+	test(`${name}：要選期限；直到解除與指定到期時間`, async () => {
 		const { transport, decides } = setup(() => kase());
 		await open(transport);
 		await click("決定");
@@ -179,23 +203,92 @@ for (const [name, action] of [
 		await pick("moderation-action", action);
 		await pick("moderation-category", PolicyCategory.SPAM);
 		await pick("moderation-reason", "廣告洗版");
-		await click("確認決定");
-		assert.equal(decides.length, 0);
-		assert.ok(bodyText().includes("請選擇嚴重度"));
 		await pick("moderation-severity", ViolationSeverity.LOW);
 		await click("確認決定");
+		assert.equal(decides.length, 0);
+		assert.ok(bodyText().includes("請選擇期限"));
+		await pick("moderation-period", "until");
+		await click("確認決定");
+		assert.ok(bodyText().includes("請填寫到期時間"));
+		await pick("moderation-end-time", "2020-01-01T00:00");
+		await click("確認決定");
+		assert.ok(bodyText().includes("到期時間必須晚於現在"));
+		assert.equal(decides.length, 0);
+		await pick("moderation-end-time", "2099-01-02T03:04");
+		await click("確認決定");
 		await until(() => decides.length === 1, "DecideCase 的請求");
-		assert.equal(decides[0]?.action, action);
-		assert.equal(decides[0]?.severity, ViolationSeverity.LOW);
+		const sent = buyerKind(decides[0]);
+		assert.equal(sent?.case, kind);
+		if (sent?.case === "restriction" || sent?.case === "suspension") {
+			assert.equal(sent.value.period.case, "endTime");
+		}
+	});
+
+	test(`${name}：直到解除`, async () => {
+		const { transport, decides } = setup(() => kase());
+		await open(transport);
+		await click("決定");
+		await pick("moderation-decision", CaseDecision.VIOLATION);
+		await pick("moderation-action", action);
+		await pick("moderation-category", PolicyCategory.SPAM);
+		await pick("moderation-reason", "廣告洗版");
+		await pick("moderation-severity", ViolationSeverity.LOW);
+		await pick("moderation-period", "lifted");
+		await click("確認決定");
+		await until(() => decides.length === 1, "DecideCase 的請求");
+		const sent = buyerKind(decides[0]);
+		if (sent?.case === "restriction" || sent?.case === "suspension") {
+			assert.deepEqual(sent.value.period, {
+				case: "untilLifted",
+				value: true,
+			});
+		} else {
+			assert.fail(`kind = ${sent?.case}`);
+		}
 	});
 }
+
+test("案件已有生效的認定：可選不新增處分，請求不帶處置；沒有認定時沒有這個選項", async () => {
+	const none = setup(() => kase());
+	await open(none.transport);
+	await click("決定");
+	await pick("moderation-decision", CaseDecision.VIOLATION);
+	assert.ok(!byId("moderation-action").textContent?.includes("不新增處分"));
+});
+
+test("案件已有生效的認定：選不新增處分就直接送出", async () => {
+	const { transport, decides } = setup(
+		() => kase(),
+		undefined,
+		() => ({
+			findings: [
+				{
+					id: "f-1",
+					category: PolicyCategory.SPAM,
+					severity: ViolationSeverity.LOW,
+					status: ViolationStatus.ENFORCED,
+				},
+			],
+		}),
+	);
+	await open(transport);
+	await click("決定");
+	await pick("moderation-decision", CaseDecision.VIOLATION);
+	await pick("moderation-action", "record");
+	assert.equal(maybeById("moderation-category"), null);
+	assert.equal(maybeById("moderation-severity"), null);
+	await click("確認決定");
+	await until(() => decides.length === 1, "DecideCase 的請求");
+	assert.equal(decides[0]?.action.case, undefined);
+	assert.equal(decides[0]?.decision, CaseDecision.VIOLATION);
+});
 
 test("下架：店家唯讀取自快照，只填嚴重度，請求不帶店家", async () => {
 	const { transport, decides } = setup(() => kase({ storeId: "store-9" }));
 	await open(transport);
 	await click("決定");
 	await pick("moderation-decision", CaseDecision.VIOLATION);
-	await pick("moderation-action", CaseAction.TAKEDOWN);
+	await pick("moderation-action", "takedown");
 	await pick("moderation-category", PolicyCategory.HARASSMENT);
 	await pick("moderation-reason", "騷擾");
 	assert.equal(byId("moderation-store-id").textContent, "store-9");
@@ -206,7 +299,12 @@ test("下架：店家唯讀取自快照，只填嚴重度，請求不帶店家",
 	await pick("moderation-severity", ViolationSeverity.MEDIUM);
 	await click("確認決定");
 	await until(() => decides.length === 1, "DecideCase 的請求");
-	assert.equal(decides[0]?.severity, ViolationSeverity.MEDIUM);
+	const action = decides[0]?.action;
+	assert.ok(
+		action?.case === "measure" &&
+			action.value.target.case === "contentTakedown" &&
+			action.value.target.value.severity === ViolationSeverity.MEDIUM,
+	);
 	assert.ok(!("storeId" in (decides[0] ?? {})));
 });
 
@@ -215,7 +313,7 @@ test("下架：案件沒有快照店家時不送出", async () => {
 	await open(transport);
 	await click("決定");
 	await pick("moderation-decision", CaseDecision.VIOLATION);
-	await pick("moderation-action", CaseAction.TAKEDOWN);
+	await pick("moderation-action", "takedown");
 	await pick("moderation-category", PolicyCategory.HARASSMENT);
 	await pick("moderation-reason", "騷擾");
 	await pick("moderation-severity", ViolationSeverity.MEDIUM);
@@ -224,32 +322,69 @@ test("下架：案件沒有快照店家時不送出", async () => {
 	assert.ok(bodyText().includes("沒有內容快照的店家"));
 });
 
-test("案件有 measure_id：以它讀措施，顯示目前狀態與措施連結；沒有就不讀", async () => {
-	const withMeasure = setup(() =>
-		kase({
-			state: CaseState.CLOSED,
-			decision: CaseDecision.VIOLATION,
-			action: CaseAction.TAKEDOWN,
-			measureId: "measure-5",
-			reportCount: BigInt(3),
+test("案件頁列出認定與處分：建立、沿用、連上；店家處分有連結", async () => {
+	const { transport } = setup(
+		() => kase({ state: CaseState.CLOSED, decision: CaseDecision.VIOLATION }),
+		undefined,
+		() => ({
+			findings: [
+				{
+					id: "f-1",
+					category: PolicyCategory.SPAM,
+					severity: ViolationSeverity.LOW,
+					status: ViolationStatus.ENFORCED,
+				},
+				{
+					id: "f-2",
+					category: PolicyCategory.HATE,
+					severity: ViolationSeverity.HIGH,
+					status: ViolationStatus.REVOKED,
+				},
+			],
+			measures: [
+				{
+					measureId: "m-created",
+					relation: CaseMeasureRelation.CREATED,
+					kind: MeasureKind.BUYER_RESTRICTION,
+					state: MeasureState.ACTIVE,
+					subject: { case: "buyerId", value: "5" },
+				},
+				{
+					measureId: "m-reused",
+					relation: CaseMeasureRelation.REUSED,
+					kind: MeasureKind.CONTENT_TAKEDOWN,
+					state: MeasureState.ISSUED,
+					subject: { case: "storeId", value: "9" },
+				},
+				{
+					measureId: "m-linked",
+					relation: CaseMeasureRelation.LINKED,
+					kind: MeasureKind.WARNING,
+					state: MeasureState.ISSUED,
+					subject: { case: "buyerId", value: "5" },
+				},
+			],
 		}),
 	);
-	await open(withMeasure.transport);
-	await until(() => withMeasure.measureReads.length > 0, "GetMeasure 的請求");
-	assert.deepEqual(withMeasure.measureReads, ["measure-5"]);
-	const link = [...dom.window.document.querySelectorAll("a")].find(
-		(a) => a.getAttribute("href") === "/admin/measures/measure-5",
+	await open(transport);
+	const text = bodyText();
+	for (const part of [
+		"認定（2）",
+		"處分（3）",
+		"成立",
+		"已撤銷",
+		"本案建立",
+		"沿用既有處分",
+		"直接處分連上",
+		"限制買家功能",
+	]) {
+		assert.ok(text.includes(part), part);
+	}
+	const links = [...dom.window.document.querySelectorAll("a")].map((a) =>
+		a.getAttribute("href"),
 	);
-	assert.ok(link);
-	await until(() => bodyText().includes("目前狀態"), "措施區塊");
-	assert.ok(bodyText().includes("檢舉數"));
-});
-
-test("案件沒有 measure_id：不呼叫 GetMeasure", async () => {
-	const none = setup(() => kase());
-	await open(none.transport);
-	assert.deepEqual(none.measureReads, []);
-	assert.ok(!bodyText().includes("下架措施"));
+	assert.ok(links.includes("/admin/measures/m-reused"));
+	assert.ok(!links.includes("/admin/measures/m-created"));
 });
 
 test("已結案是終態：沒有決定的操作，顯示決定結果", async () => {
@@ -257,8 +392,7 @@ test("已結案是終態：沒有決定的操作，顯示決定結果", async ()
 		kase({
 			state: CaseState.CLOSED,
 			decision: CaseDecision.VIOLATION,
-			category: PolicyCategory.SPAM,
-			action: CaseAction.HIDE,
+			decisionNote: "已依社群規範處理",
 			decidedBy: "admin-1",
 			resolveTime: timestampFromMs(T0 + 5000),
 		}),
@@ -266,7 +400,7 @@ test("已結案是終態：沒有決定的操作，顯示決定結果", async ()
 	await open(transport);
 	assert.equal(buttonByText("決定"), undefined);
 	assert.equal(maybeById("moderation-decision"), null);
-	assert.ok(bodyText().includes("隱藏內容"));
+	assert.ok(bodyText().includes("已依社群規範處理"));
 });
 
 test("版本衝突：重讀案件，對話框留著並說明", async () => {

@@ -411,7 +411,7 @@ func TestCreateMeasureValidates(t *testing.T) {
 		"認定沒有任何一筆":       {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{}},
 		"不認得的類別":         {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: "X", Severity: SeverityLow}}},
 		"不認得的嚴重度":        {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: "X"}}},
-		"店家措施新增社群認定":     {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Spam, Severity: SeverityLow}}},
+		"店家措施新增其他認定":     {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Other, Severity: SeverityLow}}},
 		"引用別的帳號的認定":      {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{foreignMeasure.Findings[0].ID}}},
 		"引用不存在的認定":       {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{uuid.NewV7()}}},
 		"重複引用":           {Action: "test", Kind: MeasureWarning, Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{foreignMeasure.Findings[0].ID, foreignMeasure.Findings[0].ID}}},

@@ -1,6 +1,6 @@
 import {
-	CaseAction,
 	CaseDecision,
+	CaseMeasureRelation,
 	type CaseReport,
 	CaseState,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
@@ -9,7 +9,10 @@ import {
 	type ReportOutcome,
 	ReportTargetKind,
 } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
-import { ContentKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import {
+	ContentKind,
+	ViolationStatus,
+} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	adminModerationCaseReportOutcomeUnset,
 	moderationReportOutcome,
@@ -70,18 +73,50 @@ export function caseDecisionText(decision: CaseDecision): string {
 	return textOf(DECISION_TEXT, decision);
 }
 
-const ACTION_TEXT: Record<
-	Exclude<CaseAction, CaseAction.UNSPECIFIED>,
-	string
-> = {
-	[CaseAction.HIDE]: "隱藏內容",
-	[CaseAction.WARN]: "警告買家",
-	[CaseAction.BAN]: "停權買家",
-	[CaseAction.TAKEDOWN]: "下架店家內容",
+export type DecideAction =
+	| "hide"
+	| "warn"
+	| "restrict"
+	| "ban"
+	| "takedown"
+	| "record";
+
+const ACTION_TEXT: Record<DecideAction, string> = {
+	hide: "隱藏內容",
+	warn: "警告買家",
+	restrict: "限制買家功能",
+	ban: "停權買家",
+	takedown: "下架店家內容",
+	record: "不新增處分（依本案已有的認定或沿用的處分）",
 };
 
-export function caseActionText(action: CaseAction): string {
-	return textOf(ACTION_TEXT, action);
+export function caseActionText(action: DecideAction): string {
+	return ACTION_TEXT[action];
+}
+
+const RELATION_TEXT: Record<
+	Exclude<CaseMeasureRelation, CaseMeasureRelation.UNSPECIFIED>,
+	string
+> = {
+	[CaseMeasureRelation.CREATED]: "本案建立",
+	[CaseMeasureRelation.REUSED]: "沿用既有處分",
+	[CaseMeasureRelation.LINKED]: "直接處分連上",
+};
+
+export function caseMeasureRelationText(relation: CaseMeasureRelation): string {
+	return textOf(RELATION_TEXT, relation);
+}
+
+const FINDING_STATUS_TEXT: Record<
+	Exclude<ViolationStatus, ViolationStatus.UNSPECIFIED>,
+	string
+> = {
+	[ViolationStatus.ENFORCED]: "成立",
+	[ViolationStatus.REVOKED]: "已撤銷",
+};
+
+export function findingStatusText(status: ViolationStatus): string {
+	return textOf(FINDING_STATUS_TEXT, status);
 }
 
 export function reportOutcomeText(outcome: ReportOutcome | undefined): string {
@@ -92,31 +127,19 @@ export function reportOutcomeText(outcome: ReportOutcome | undefined): string {
 	);
 }
 
-export function actionsFor(kind: ReportTargetKind): readonly CaseAction[] {
+export function actionsFor(kind: ReportTargetKind): readonly DecideAction[] {
 	switch (kind) {
 		case ReportTargetKind.POST:
-			return [CaseAction.TAKEDOWN];
+		case ReportTargetKind.REVIEW_REPLY:
+			return ["takedown"];
 		case ReportTargetKind.COMMENT:
 		case ReportTargetKind.FORUM_ENTRY:
-			return [
-				CaseAction.HIDE,
-				CaseAction.WARN,
-				CaseAction.BAN,
-				CaseAction.TAKEDOWN,
-			];
-		case ReportTargetKind.BUYER:
-			return [CaseAction.WARN, CaseAction.BAN];
-		case ReportTargetKind.REVIEW:
-			return [CaseAction.HIDE, CaseAction.WARN, CaseAction.BAN];
 		case ReportTargetKind.CHAT_MESSAGE:
-			return [
-				CaseAction.HIDE,
-				CaseAction.WARN,
-				CaseAction.BAN,
-				CaseAction.TAKEDOWN,
-			];
-		case ReportTargetKind.REVIEW_REPLY:
-			return [CaseAction.TAKEDOWN];
+			return ["hide", "warn", "restrict", "ban", "takedown"];
+		case ReportTargetKind.BUYER:
+			return ["warn", "restrict", "ban"];
+		case ReportTargetKind.REVIEW:
+			return ["hide", "warn", "restrict", "ban"];
 		default:
 			return [];
 	}
@@ -133,10 +156,10 @@ const CONTENT_KIND_BY_TARGET_KIND: Partial<
 };
 
 export function categoriesFor(
-	action: CaseAction,
+	action: DecideAction | "",
 	targetKind: ReportTargetKind,
 ): readonly PolicyCategory[] {
-	if (action !== CaseAction.TAKEDOWN) return COMMUNITY_ASSESSABLE_CATEGORIES;
+	if (action !== "takedown") return COMMUNITY_ASSESSABLE_CATEGORIES;
 	const contentKind = CONTENT_KIND_BY_TARGET_KIND[targetKind];
 	return contentKind === undefined
 		? []

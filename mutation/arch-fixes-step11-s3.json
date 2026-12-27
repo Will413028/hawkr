@@ -14,7 +14,7 @@
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/buyermeasure/buyermeasure.go",
       "old": "\tif err := events.Publish(ctx, s.d.Events, BuyerMeasureCreated{\n",
-      "new": "\tif other {\n\t\treturn CreateResult{Measure: measureOf(row, in.Category)}, nil\n\t}\n\tif err := events.Publish(ctx, s.d.Events, BuyerMeasureCreated{\n",
+      "new": "\tif other {\n\t\treturn CreateResult{Measure: measureOf(row, in.Category)}, linked, nil\n\t}\n\tif err := events.Publish(ctx, s.d.Events, BuyerMeasureCreated{\n",
       "test": "internal/modules/moderation ^TestEveryBuyerMeasurePublishesWhetherAnotherIsStillActive$",
       "why": "已有生效中的措施時第二筆不發事件"
     },
@@ -23,7 +23,7 @@
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/buyermeasure/buyermeasure.go",
       "old": "\tdeleted, err := s.d.Accounts.LockAccount(ctx, accountID)\n",
-      "new": "\tif ownRows != nil {\n\t\tif err := ownRows(ctx); err != nil {\n\t\t\treturn CreateResult{}, err\n\t\t}\n\t\townRows = nil\n\t}\n\tdeleted, err := s.d.Accounts.LockAccount(ctx, accountID)\n",
+      "new": "\tif ownRows != nil {\n\t\tif err := ownRows(ctx); err != nil {\n\t\t\treturn CreateResult{}, nil, err\n\t\t}\n\t\townRows = nil\n\t}\n\tdeleted, err := s.d.Accounts.LockAccount(ctx, accountID)\n",
       "test": "internal/app ^TestBanAndRevocationOnTheSameBuyerKeepTheLockOrder$",
       "why": "先鎖 moderation 自己的案件列再鎖帳號"
     },
@@ -31,7 +31,7 @@
       "id": "finding-loses-the-case",
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/buyermeasure/buyermeasure.go",
-      "old": "AccountID: accountID, CaseID: caseID, Category",
+      "old": "AccountID: accountID, CaseID: in.CaseID, Category",
       "new": "AccountID: accountID, CaseID: nil, Category",
       "test": "internal/modules/moderation ^TestBuyerBranchActionsLeaveRecordsInTheOwningModules$",
       "why": "案件建立的警告沒有記下案件的認定"
@@ -67,8 +67,8 @@
       "id": "warning-of-a-deleted-account-is-published",
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/buyermeasure/buyermeasure.go",
-      "old": "\tif deleted {\n\t\treturn CreateResult{Measure: measureOf(row, in.Category)}, nil\n\t}\n",
-      "new": "\tif deleted && false {\n\t\treturn CreateResult{Measure: measureOf(row, in.Category)}, nil\n\t}\n",
+      "old": "\tif deleted {\n\t\treturn CreateResult{Measure: measureOf(row, in.Category)}, linked, nil\n\t}\n",
+      "new": "\tif deleted && false {\n\t\treturn CreateResult{Measure: measureOf(row, in.Category)}, linked, nil\n\t}\n",
       "test": "internal/modules/moderation ^TestADeletedAuthorCanStillBeWarnedButNotBanned$",
       "why": "已刪帳號的警告照發事件"
     }

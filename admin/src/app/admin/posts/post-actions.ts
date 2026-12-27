@@ -98,7 +98,7 @@ export function buildTakedown(
 	if (invalid) throw new ShownError(invalid);
 	return {
 		requestId,
-		storeId: content.storeId,
+		subject: { case: "storeId" as const, value: content.storeId },
 		statement: trimGoSpace(form.statement),
 		note: trimGoSpace(form.note),
 		measure: {

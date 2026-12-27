@@ -205,8 +205,8 @@ test("分案：選的類別沒有進行中的案件，說明會開新案件並�
 	await open(h(Triage, t.props), noReads, { settle: false });
 	assert.equal(
 		optionTexts("triage-report-category").length,
-		13,
-		"請選擇＋伺服器給的 12 個平台判定類別",
+		17,
+		"請選擇＋伺服器給的 16 個平台判定類別",
 	);
 	assert.ok(
 		!optionTexts("triage-report-category").includes("其他"),
@@ -321,7 +321,7 @@ test("移動：新的類別只列伺服器給的去處（不含目前的類別�
 		{ settle: false },
 	);
 	const options = optionTexts("move-report-category");
-	assert.equal(options.length, 12, "請選擇＋伺服器給的 11 個去處");
+	assert.equal(options.length, 16, "請選擇＋伺服器給的 15 個去處");
 	assert.ok(!options.includes("食品安全"));
 	await click("確認移動");
 	assert.match(bodyText(), /請選擇平台判定類別。/u);

@@ -36,22 +36,17 @@ test("檢舉人可選的類別（生成的 accepted 常數）：全部除了 PLA
 	);
 });
 
-test("店家治理新認定可用的類別：全部除了 OTHER 與社群專屬類別（12 個，含 PLATFORM_ABUSE）", () => {
+test("店家治理新認定可用的類別：全部除了 OTHER（16 個，含社群類別與 PLATFORM_ABUSE）", () => {
 	assert.deepEqual(
 		[...STORE_ASSESSABLE_CATEGORIES].sort((a, b) => a - b),
-		ALL_VALUES.filter(
-			(v) => v !== PolicyCategory.OTHER && !COMMUNITY.includes(v),
-		),
-	);
-	assert.ok(
-		STORE_ASSESSABLE_CATEGORIES.includes(PolicyCategory.PLATFORM_ABUSE),
+		ALL_VALUES.filter((v) => v !== PolicyCategory.OTHER),
 	);
 });
 
-test("全部的類別：店家治理的 13 個值，一個不多一個不少（所有通報清單的類別篩選；不含社群類別）", () => {
+test("全部的類別：17 個值，一個不多一個不少（所有通報清單的類別篩選）", () => {
 	assert.deepEqual(
 		[...ALL_CATEGORIES].sort((a, b) => a - b),
-		ALL_VALUES.filter((v) => !COMMUNITY.includes(v)),
+		ALL_VALUES,
 	);
 });
 

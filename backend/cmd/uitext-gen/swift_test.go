@@ -173,7 +173,7 @@ func TestSwiftText(t *testing.T) {
 		"switch color.rawValue {",
 	)
 	wantContains(t, "PolicyApplicability", out[swiftApplicabilityPath],
-		"public let storeAssessableCategories: [Hawkr_Common_V1alpha1_PolicyCategory] = [1].compactMap",
+		"public let allStoreGovernanceCategories: [Hawkr_Common_V1alpha1_PolicyCategory] = ",
 		"public func assessableFor(_ kind: Hawkr_Seller_V1alpha1_ContentKind) -> [Hawkr_Common_V1alpha1_PolicyCategory] {",
 	)
 }

@@ -106,15 +106,15 @@
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.CaseAction",
-      "tsName": "CaseAction",
+      "name": "hawkr.admin.moderation.v1alpha1.CaseDecision",
+      "tsName": "CaseDecision",
       "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.CaseDecision",
-      "tsName": "CaseDecision",
+      "name": "hawkr.admin.moderation.v1alpha1.CaseMeasureRelation",
+      "tsName": "CaseMeasureRelation",
       "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb",
       "inCatalog": false,
       "serverOwned": false

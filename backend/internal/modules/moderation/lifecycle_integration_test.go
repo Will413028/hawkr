@@ -308,7 +308,7 @@ func TestReportRequestsArePurgedWithTheDescriptions(t *testing.T) {
 	}
 }
 
-func TestHideOfDeletedBuyerContentSucceedsWithoutCallingSocial(t *testing.T) {
+func TestHideOfDeletedBuyerContentIsRefusedWithoutCallingSocial(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	w := f.world(t)
@@ -316,15 +316,14 @@ func TestHideOfDeletedBuyerContentSucceedsWithoutCallingSocial(t *testing.T) {
 	gone := f.comment(t, w.post.ID, w.author, "已刪除的留言")
 	c := f.openCase(t, commentTarget(gone))
 	f.deleteComment(t, w.author, gone.ID)
-	d := mustV[CaseDetail](t)(f.decide(t, c, ActionHide, policy.Spam))
-	if d.Case.ClosedAt == nil || d.Case.Decision == nil || *d.Case.Decision != DecisionViolation {
-		t.Fatalf("案件要結為違規：%+v", d.Case)
+	if _, err := f.decide(t, c, ActionHide, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
+		t.Fatalf("內容已刪除不能隱藏：%v", err)
 	}
-	if n := f.count(t, "SELECT count(*) FROM social.hides"); n != 0 {
-		t.Fatalf("內容已刪除不呼叫 Hide，卻有 %d 筆隱藏", n)
+	if n := f.count(t, "SELECT count(*) FROM social.hides") + f.count(t, "SELECT count(*) FROM moderation.violations"); n != 0 {
+		t.Fatalf("被拒絕的隱藏不留紀錄：%d", n)
 	}
-	if mustV[CaseDetail](t)(f.module.Case(ctx, c.ID)).Case.ClosedAt == nil {
-		t.Fatal("案件要已結案")
+	if mustV[CaseDetail](t)(f.module.Case(ctx, c.ID)).Case.ClosedAt != nil {
+		t.Fatal("案件要維持進行中")
 	}
 }
 

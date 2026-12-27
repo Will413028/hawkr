@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/report"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/view"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
@@ -58,7 +59,13 @@ type (
 
 	DecideInput = model.DecideInput
 
-	ReverseInput = model.ReverseInput
+	RevokeHideInput = model.RevokeHideInput
+
+	CaseFinding = model.CaseFinding
+
+	CaseMeasure = model.CaseMeasure
+
+	CaseRelation = model.CaseRelation
 
 	ReportReceived = model.ReportReceived
 
@@ -69,8 +76,6 @@ type (
 	ReporterPage = model.ReporterPage
 
 	ReporterSide = model.ReporterSide
-
-	Reversal = model.Reversal
 
 	ReportItem = model.ReportItem
 
@@ -101,6 +106,7 @@ const (
 	DecisionNoViolation = model.DecisionNoViolation
 	ActionHide          = model.ActionHide
 	ActionWarn          = model.ActionWarn
+	ActionRestrict      = model.ActionRestrict
 	ActionBan           = model.ActionBan
 	ActionTakedown      = model.ActionTakedown
 	OutcomeNone         = model.OutcomeNone
@@ -116,6 +122,10 @@ const (
 	DailyReportLimit = model.DailyReportLimit
 
 	SourceRefPrefix = handle.SourceRefPrefix
+
+	RelationCreated = model.RelationCreated
+	RelationReused  = model.RelationReused
+	RelationLinked  = model.RelationLinked
 )
 
 type Module struct {
@@ -158,9 +168,9 @@ func newModule(d ports, content measure.Content, evidence governance.OrderEviden
 			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Stores: d.Seller, Now: d.Now, Logger: d.Logger, Evidence: evidence,
 		}),
 		report:    report.New(report.Deps{DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, NewID: d.NewID, Now: d.Now}),
-		handle:    handle.New(handle.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Measures: measures, BuyerMeasures: buyers, Audit: d.Audit, Now: d.Now}),
+		handle:    handle.New(handle.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyers: d.Buyer, Measures: measures, BuyerMeasures: buyers, Audit: d.Audit, Now: d.Now}),
 		retention: ret,
-		view:      view.Reader{DB: d.DB},
+		view:      view.Reader{DB: d.DB, Now: d.Now},
 	}
 }
 
@@ -211,7 +221,13 @@ func (m *Module) MyStoreReports(ctx context.Context, storeID int64, after *Repor
 }
 
 func (m *Module) CreateBuyerMeasure(ctx context.Context, in CreateBuyerMeasureInput) (CreateBuyerMeasureResult, error) {
-	return m.buyers.Create(ctx, in)
+	if in.CaseID == nil {
+		return m.buyers.Create(ctx, in)
+	}
+	if err := m.requireCaseSubject(ctx, *in.CaseID, social.ActorBuyer, in.BuyerID); err != nil {
+		return CreateBuyerMeasureResult{}, err
+	}
+	return m.buyers.CreateForCase(ctx, in, m.handle.LockCaseForMeasure(*in.CaseID))
 }
 
 func (m *Module) UpdateBuyerMeasure(ctx context.Context, in UpdateBuyerMeasureInput) (BuyerMeasure, error) {
@@ -230,8 +246,8 @@ func (m *Module) DecideCase(ctx context.Context, in DecideInput) (CaseDetail, er
 	return m.handle.Decide(ctx, in)
 }
 
-func (m *Module) ReverseHide(ctx context.Context, in ReverseInput) (CaseDetail, error) {
-	return m.handle.Reverse(ctx, in)
+func (m *Module) RevokeHide(ctx context.Context, in RevokeHideInput) (CaseDetail, error) {
+	return m.handle.RevokeHide(ctx, in)
 }
 
 func (m *Module) CaseReporters(ctx context.Context, caseID uuid.UUID, side ReporterSide, afterID int64, size int32) (ReporterPage, error) {

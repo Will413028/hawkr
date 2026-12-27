@@ -153,6 +153,10 @@ func (t Text) AdminModerationMeasureKindLabel(v string) (Message, bool) {
 		return CatalogMessage("admin.moderation.MeasureKind.label.MEASURE_KIND_TERMINATION", ZhTW, "終止合作"), true
 	case "CONTENT_TAKEDOWN":
 		return CatalogMessage("admin.moderation.MeasureKind.label.MEASURE_KIND_CONTENT_TAKEDOWN", ZhTW, "內容下架"), true
+	case "BUYER_RESTRICTION":
+		return CatalogMessage("admin.moderation.MeasureKind.label.MEASURE_KIND_BUYER_RESTRICTION", ZhTW, "限制買家功能"), true
+	case "ACCOUNT_SUSPENSION":
+		return CatalogMessage("admin.moderation.MeasureKind.label.MEASURE_KIND_ACCOUNT_SUSPENSION", ZhTW, "停權"), true
 	}
 	return Message{}, false
 }

@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -27,21 +29,13 @@ func Case(r store.ModerationCase) model.Case {
 	if r.BuyerID != nil {
 		t.BuyerID = *r.BuyerID
 	}
-	c := model.Case{ID: r.ID, Target: t, Version: r.Version, OpenedAt: r.OpenedAt, DecidedByAdmin: r.DecidedByAdminID, ClosedAt: r.ClosedAt, MeasureID: r.MeasureID}
+	c := model.Case{ID: r.ID, Target: t, Version: r.Version, OpenedAt: r.OpenedAt, DecidedByAdmin: r.DecidedByAdminID, ClosedAt: r.ClosedAt}
 	if r.Decision != nil {
 		d := model.Decision(*r.Decision)
 		c.Decision = &d
 	}
-	if r.DecisionCategory != nil {
-		p := policy.Category(*r.DecisionCategory)
-		c.Category = &p
-	}
-	if r.DecisionAction != nil {
-		a := model.Action(*r.DecisionAction)
-		c.Action = &a
-	}
-	if r.ReversedAt != nil && r.ReversedByAdminID != nil && r.ReverseReason != nil {
-		c.Reversal = &model.Reversal{At: *r.ReversedAt, AdminID: *r.ReversedByAdminID, Reason: *r.ReverseReason}
+	if r.DecisionNote != nil {
+		c.DecisionNote = *r.DecisionNote
 	}
 	return c
 }
@@ -78,10 +72,68 @@ func Detail(ctx context.Context, q *store.Queries, id uuid.UUID) (model.CaseDeta
 	return out, nil
 }
 
-type Reader struct{ DB *db.DB }
+func Records(ctx context.Context, q *store.Queries, caseID uuid.UUID, now time.Time) ([]model.CaseFinding, []model.CaseMeasure, error) {
+	violations, err := q.CaseFindings(ctx, caseID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("moderation：讀取案件 %s 的認定：%w", caseID, err)
+	}
+	findings := make([]model.CaseFinding, len(violations))
+	for i, v := range violations {
+		findings[i] = model.CaseFinding{
+			ID: v.ID, Category: policy.Category(v.Category), Severity: v.Severity, Enforced: v.Status == string(sanction.ViolationStatusEnforced),
+			CreatedAt: v.CreatedAt, MeasureID: v.OriginMeasureID, Hidden: v.HideID != nil,
+		}
+		if v.RevokeNote != nil {
+			findings[i].RevokeNote = *v.RevokeNote
+		}
+	}
+	rows, err := q.CaseMeasuresOf(ctx, caseID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("moderation：讀取案件 %s 的處分：%w", caseID, err)
+	}
+	measures := make([]model.CaseMeasure, len(rows))
+	for i, m := range rows {
+		measures[i] = model.CaseMeasure{
+			MeasureID: m.ID, Relation: model.CaseRelation(m.Relation), Kind: m.Kind, EndsAt: m.EndsAt,
+			State: string(measureState(m.Status, m.Kind, m.StartsAt, m.EndsAt, now)), StoreID: deref(m.StoreID), BuyerID: deref(m.BuyerID),
+		}
+		if m.LeadCategory != nil {
+			measures[i].Category = policy.Category(*m.LeadCategory)
+		}
+	}
+	return findings, measures, nil
+}
+
+func measureState(status, kind string, startsAt time.Time, endsAt *time.Time, now time.Time) sanction.MeasureState {
+	switch {
+	case status == string(sanction.MeasureStatusRevoked):
+		return sanction.StateRevoked
+	case kind == string(sanction.MeasureWarning) || kind == string(sanction.MeasureContentTakedown):
+		return sanction.StateIssued
+	case endsAt != nil && !endsAt.After(now):
+		return sanction.StateEnded
+	case startsAt.After(now):
+		return sanction.StateScheduled
+	}
+	return sanction.StateActive
+}
+
+type Reader struct {
+	DB  *db.DB
+	Now func() time.Time
+}
 
 func (r Reader) Case(ctx context.Context, id uuid.UUID) (model.CaseDetail, error) {
-	d, err := Detail(ctx, store.New(r.DB.Conn(ctx)), id)
+	var d model.CaseDetail
+	err := r.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
+		q := store.New(r.DB.Conn(ctx))
+		var err error
+		if d, err = Detail(ctx, q, id); err != nil {
+			return err
+		}
+		d.Findings, d.Measures, err = Records(ctx, q, id, r.Now().UTC())
+		return err
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.CaseDetail{}, apperr.ForUser(apperr.KindNotFound, text.CaseNotFound())
 	}

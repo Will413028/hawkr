@@ -54,7 +54,7 @@ const Dialog = requireFromTest(
 
 type Request = {
 	requestId?: string;
-	storeId?: string;
+	subject?: { case?: string; value?: string };
 	sourceCaseId?: string;
 	statement?: string;
 	note?: string;
@@ -376,7 +376,7 @@ test("警告：多選來源通報加引用的認定，請求是 warning.violatio
 	assert.equal(d.requests.length, 1);
 	const req = d.requests[0];
 	assert.ok(req?.requestId);
-	assert.equal(req.storeId, STORE_ID);
+	assert.equal(req.subject?.value, STORE_ID);
 	assert.equal(req.statement, "商品頁宣稱有機");
 	assert.equal(req.note, "客服轉來兩筆檢舉");
 	assert.equal(req.measure?.case, "warning");
@@ -455,7 +455,7 @@ test("沒有給賣家的理由、沒選種類、類別或嚴重度都不送出",
 	await d.unmount();
 });
 
-test("類別下拉只列平台判定與認定可用的 12 個政策分類：沒有「其他」，也沒有舊的名稱", async () => {
+test("類別下拉只列平台判定與認定可用的 16 個政策分類：沒有「其他」，也沒有舊的名稱", async () => {
 	const d = openDialog(["ok"]);
 	await d.mount();
 	const options = [
@@ -475,6 +475,10 @@ test("類別下拉只列平台判定與認定可用的 12 個政策分類：沒�
 		"不當使用個人資料",
 		"冒用或誤導交易主體",
 		"干擾或濫用平台",
+		"垃圾訊息",
+		"騷擾或霸凌",
+		"仇恨或歧視言論",
+		"色情或性相關內容",
 	]);
 	await d.unmount();
 });

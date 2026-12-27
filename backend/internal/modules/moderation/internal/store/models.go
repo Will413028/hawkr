@@ -109,21 +109,16 @@ type ModerationAuthorityTargetNoticeHistory struct {
 }
 
 type ModerationCase struct {
-	ID                uuid.UUID
-	TargetKind        string
-	ContentID         *uuid.UUID
-	BuyerID           *int64
-	Version           int64
-	OpenedAt          time.Time
-	Decision          *string
-	DecisionCategory  *string
-	DecisionAction    *string
-	DecidedByAdminID  *int64
-	ClosedAt          *time.Time
-	MeasureID         *uuid.UUID
-	ReversedAt        *time.Time
-	ReversedByAdminID *int64
-	ReverseReason     *string
+	ID               uuid.UUID
+	TargetKind       string
+	ContentID        *uuid.UUID
+	BuyerID          *int64
+	Version          int64
+	OpenedAt         time.Time
+	Decision         *string
+	DecisionNote     *string
+	DecidedByAdminID *int64
+	ClosedAt         *time.Time
 }
 
 type ModerationCaseInquiry struct {
@@ -153,6 +148,14 @@ type ModerationCaseInquiryReplyEvidence struct {
 	Position  int32
 	AssetID   uuid.UUID
 	ObjectKey string
+}
+
+type ModerationCaseMeasure struct {
+	CaseID          uuid.UUID
+	MeasureID       uuid.UUID
+	Relation        string
+	LinkedByAdminID int64
+	LinkedAt        time.Time
 }
 
 type ModerationEvidenceAccess struct {
@@ -418,6 +421,7 @@ type ModerationViolation struct {
 	RevokedBySystemCause        *string
 	RevokedAt                   *time.Time
 	RevokedCascadeFromMeasureID *uuid.UUID
+	RevokeNote                  *string
 }
 
 type SellerPubBankAccountHit struct {

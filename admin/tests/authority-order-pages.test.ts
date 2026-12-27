@@ -920,7 +920,7 @@ test("從來函建立措施（違規依據）：頂端說明來函文號，請�
 	await until(() => created.length === 1, "送出");
 	const request = plain(created[0]);
 	assert.equal(request.sourceAuthorityOrderId, ORDER_ID);
-	assert.equal(request.storeId, "55");
+	assert.equal(request.subject?.value, "55");
 	assert.ok(!request.sourceCaseId, "不是從案件建立的");
 	assert.deepEqual(
 		request.measure.value.violation.finding.sourceAuthorityOrderIds,
@@ -1062,7 +1062,7 @@ test("多家可建立措施的店：沒有預設，先選（選項「請選擇�
 	await fill("create-measure-note", "y");
 	await click("確認建立");
 	await until(() => created.length === 1, "送出");
-	assert.equal(plain(created[0]).storeId, "60");
+	assert.equal(plain(created[0]).subject?.value, "60");
 });
 
 test("只有一家可建立措施的店（其他已關閉或已清除）就直接用它，不出現選單", async () => {
@@ -1106,7 +1106,7 @@ test("只有一家可建立措施的店（其他已關閉或已清除）就直�
 	await fill("create-measure-note", "y");
 	await click("確認建立");
 	await until(() => created.length === 1, "送出");
-	assert.equal(plain(created[0]).storeId, "55");
+	assert.equal(plain(created[0]).subject?.value, "55");
 });
 
 test("終止合作的選項只列 can_create_termination 的店；選到的店才讀 GetStore", async () => {

@@ -98,7 +98,7 @@ func TestDecidePublishesCaseClosedWithOutcomeAndCategoryOnly(t *testing.T) {
 		t.Fatalf("events=%d", len(got))
 	}
 	e := got[0]
-	if e.CaseID != violation.ID || e.TargetKind != TargetComment || e.Outcome != OutcomeViolation || e.Category == nil || *e.Category != policy.Harassment ||
+	if e.CaseID != violation.ID || e.TargetKind != TargetComment || e.Outcome != OutcomeViolation || !slices.Equal(e.Categories, []policy.Category{policy.Harassment}) ||
 		e.EventID == uuid.Nil() || e.OccurredAt.IsZero() {
 		t.Fatalf("event=%+v", e)
 	}
@@ -110,7 +110,7 @@ func TestDecidePublishesCaseClosedWithOutcomeAndCategoryOnly(t *testing.T) {
 		CaseID: noViolation.ID, Version: noViolation.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation,
 	}))
 	all := closed.all()
-	if len(all) != 2 || all[1].CaseID != noViolation.ID || all[1].Outcome != OutcomeNoViolation || all[1].Category != nil {
+	if len(all) != 2 || all[1].CaseID != noViolation.ID || all[1].Outcome != OutcomeNoViolation || all[1].Categories != nil {
 		t.Fatalf("不違規的結案不帶政策分類：%+v", all)
 	}
 }
