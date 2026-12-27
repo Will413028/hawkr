@@ -159,8 +159,8 @@ func TestListInboxItemsRendersTheRequestLocale(t *testing.T) {
 	if zh[0].GetRead() || zh[0].ReadTime != nil || !zh[1].GetRead() || !zh[1].GetReadTime().AsTime().Equal(readAt) {
 		t.Fatalf("已讀欄位：未讀 %v %v、已讀 %v %v", zh[0].GetRead(), zh[0].ReadTime, zh[1].GetRead(), zh[1].GetReadTime())
 	}
-	if zh[0].GetDeepLink() != "" || zh[0].GetImage() != nil {
-		t.Fatalf("停權通知沒有深連結也沒有圖：%q %v", zh[0].GetDeepLink(), zh[0].GetImage())
+	if zh[0].GetDeepLink() != "/account/enforcements/0190a000-0000-7000-8000-000000000001" || zh[0].GetImage() != nil {
+		t.Fatalf("停權通知連到那一筆處分、沒有圖：%q %v", zh[0].GetDeepLink(), zh[0].GetImage())
 	}
 	if !zh[0].GetCreateTime().AsTime().Equal(epoch.Add(2 * time.Minute)) {
 		t.Fatalf("create_time = %v", zh[0].GetCreateTime().AsTime())

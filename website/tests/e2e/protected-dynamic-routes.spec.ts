@@ -980,7 +980,7 @@ test.describe("authenticated protected dynamic route smoke", {
 				entry.access !== "account",
 		).map(({ access, pattern }) => ({ role: access, pattern }));
 		const covered = ROUTE_CASES.map(({ role, pattern }) => ({ role, pattern }));
-		expect(covered).toHaveLength(17);
+		expect(covered).toHaveLength(18);
 		expect(covered).toEqual(expected);
 	});
 

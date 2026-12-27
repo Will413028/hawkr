@@ -104,7 +104,12 @@ export default function EnforcementDetailClient({
 	}
 
 	const item = enforcement;
-	const effect = optionalText(ut, moderationEnforcementKindEffect(item.kind));
+	const effect = optionalText(
+		ut,
+		item.state === EnforcementState.ACTIVE
+			? moderationEnforcementKindEffect(item.kind)
+			: undefined,
+	);
 	const hidden = item.hiddenContent;
 	const appeal = item.appeal;
 	const appealState = appeal
@@ -128,7 +133,7 @@ export default function EnforcementDetailClient({
 						</p>
 					</Section>
 				) : null}
-				{effect && item.state === EnforcementState.ACTIVE ? (
+				{effect ? (
 					<Section title={t("scope")}>
 						<p className="m-0 text-sm text-hk-body">{effect}</p>
 					</Section>
