@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/measure"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/report"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/view"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -157,9 +158,10 @@ func newModule(d ports, content measure.Content, evidence governance.OrderEviden
 	sanctions := newSanctions(sanctionsPorts{
 		Jobs: d.Jobs, DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Catalog: d.Catalog, Identity: d.Identity,
 		Media: d.Media, Payment: d.Payment, Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Now: d.Now, Logger: d.Logger,
+		Buyer: d.Buyer,
 	}, content)
 	measures := sanctions.measure
-	buyers := buyermeasure.New(buyermeasure.Deps{DB: d.DB, Events: d.Events, Buyers: d.Buyer, Accounts: d.Identity, Stores: d.Seller, Audit: d.Audit, Now: d.Now})
+	buyers := sanctions.buyers
 	ret := newRetention(retentionPorts{DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Parties: d.Parties, Now: d.Now, Logger: d.Logger})
 	return &Module{
 		d:         d,
@@ -170,7 +172,7 @@ func newModule(d ports, content measure.Content, evidence governance.OrderEviden
 			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Stores: d.Seller, Now: d.Now, Logger: d.Logger, Evidence: evidence,
 		}),
 		report:    report.New(report.Deps{DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, NewID: d.NewID, Now: d.Now}),
-		handle:    handle.New(handle.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyers: d.Buyer, Measures: measures, BuyerMeasures: buyers, Audit: d.Audit, Now: d.Now}),
+		handle:    handle.New(handle.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyers: d.Buyer, Measures: measures, BuyerMeasures: buyers, Retain: retain.New(d.DB, d.Now), Audit: d.Audit, Now: d.Now}),
 		retention: ret,
 		view:      view.Reader{DB: d.DB, Now: d.Now},
 	}

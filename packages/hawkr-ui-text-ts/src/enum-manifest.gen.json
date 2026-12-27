@@ -652,6 +652,20 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.moderation.v1alpha1.EnforcementKind",
+      "tsName": "EnforcementKind",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.moderation.v1alpha1.EnforcementState",
+      "tsName": "EnforcementState",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.moderation.v1alpha1.ReportOutcome",
       "tsName": "ReportOutcome",
       "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
@@ -1284,13 +1298,6 @@
     {
       "name": "hawkr.social.v1alpha1.CommentState",
       "tsName": "CommentState",
-      "tsModule": "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.social.v1alpha1.HiddenContentKind",
-      "tsName": "HiddenContentKind",
       "tsModule": "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb",
       "inCatalog": false,
       "serverOwned": false

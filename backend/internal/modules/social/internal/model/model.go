@@ -325,27 +325,12 @@ type Hide struct {
 }
 
 type HiddenContent struct {
-	HideID    uuid.UUID
-	Target    Target
-	PostID    *uuid.UUID
-	StoreID   *int64
-	Body      string
-	CreatedAt time.Time
-	Category  string
-	Text      string
-	HiddenAt  time.Time
-}
-
-type HiddenCursor struct {
-	HiddenAt time.Time
-	HideID   uuid.UUID
-}
-
-func (c HiddenCursor) Valid() bool { return !c.HiddenAt.IsZero() && c.HideID != uuid.UUID{} }
-
-type HiddenPage struct {
-	Items []HiddenContent
-	Next  *HiddenCursor
+	HideID  uuid.UUID
+	Target  Target
+	PostID  *uuid.UUID
+	StoreID *int64
+	Body    string
+	Text    string
 }
 
 type ContentOwner struct {

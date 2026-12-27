@@ -19,3 +19,10 @@ RETURNING *;
 
 -- name: HasActiveHide :one
 SELECT EXISTS (SELECT 1 FROM im.hides WHERE message_id = sqlc.arg(message_id) AND restored_at IS NULL);
+
+-- name: HiddenContentByHideIDs :many
+SELECT h.id AS hide_id, m.id AS message_id, c.store_id, COALESCE(m.content, '')::text AS body, h.reason_text
+FROM im.hides h
+JOIN im.messages m ON m.id = h.message_id
+JOIN im.conversations c ON c.id = m.conversation_id
+WHERE h.id = ANY(sqlc.arg(hide_ids)::uuid[]);

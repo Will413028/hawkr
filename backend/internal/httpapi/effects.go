@@ -117,9 +117,12 @@ var customerEffects = map[string]Effect{
 	"/hawkr.social.v1alpha1.SocialPublicService/GetForumThread":       EffectRead,
 	"/hawkr.social.v1alpha1.SocialPublicService/RecordPostView":       EffectWrite,
 
-	"/hawkr.moderation.v1alpha1.ModerationAppService/SubmitReport":       EffectWrite,
-	"/hawkr.moderation.v1alpha1.ModerationAppService/ListMyReports":      EffectRead,
-	"/hawkr.moderation.v1alpha1.ModerationAppService/ListMyStoreReports": EffectRead,
+	"/hawkr.moderation.v1alpha1.ModerationAppService/SubmitReport":            EffectWrite,
+	"/hawkr.moderation.v1alpha1.ModerationAppService/ListMyReports":           EffectRead,
+	"/hawkr.moderation.v1alpha1.ModerationAppService/ListMyStoreReports":      EffectRead,
+	"/hawkr.moderation.v1alpha1.ModerationAppService/ListMyEnforcements":      EffectRead,
+	"/hawkr.moderation.v1alpha1.ModerationAppService/GetMyEnforcement":        EffectRead,
+	"/hawkr.moderation.v1alpha1.ModerationAppService/SubmitEnforcementAppeal": EffectSelfService,
 
 	"/hawkr.media.v1alpha1.MediaAppService/BeginUpload":       EffectWrite,
 	"/hawkr.media.v1alpha1.MediaAppService/CompleteUpload":    EffectWrite,
@@ -148,7 +151,6 @@ var customerEffects = map[string]Effect{
 	"/hawkr.social.v1alpha1.SocialAppService/CancelPostSchedule":    EffectWrite,
 	"/hawkr.social.v1alpha1.SocialAppService/ListStoreComments":     EffectRead,
 	"/hawkr.social.v1alpha1.SocialAppService/GetStoreSocialSummary": EffectRead,
-	"/hawkr.social.v1alpha1.SocialAppService/ListMyHiddenContent":   EffectRead,
 
 	"/hawkr.review.v1alpha1.ReviewPublicService/ListProductReviews":    EffectRead,
 	"/hawkr.review.v1alpha1.ReviewPublicService/ListStoreReviews":      EffectRead,

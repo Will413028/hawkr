@@ -31,23 +31,18 @@ SELECT EXISTS (SELECT 1 FROM social.hides WHERE comment_id = sqlc.arg(comment_id
 -- name: HasActiveForumEntryHide :one
 SELECT EXISTS (SELECT 1 FROM social.hides WHERE forum_entry_id = sqlc.arg(forum_entry_id) AND restored_at IS NULL);
 
--- name: ListHiddenContentOf :many
+-- name: HiddenContentByHideIDs :many
 SELECT h.id AS hide_id, c.id AS content_id, 'COMMENT'::text AS content_kind, c.post_id, 0::bigint AS store_id,
-       COALESCE(c.body, '')::text AS body, c.created_at, h.reason_category, h.reason_text, h.hidden_at
+       (CASE WHEN c.deleted_at IS NULL THEN COALESCE(c.body, '') ELSE '' END)::text AS body, h.reason_text
 FROM social.hides h
 JOIN social.comments c ON c.id = h.comment_id
-WHERE h.restored_at IS NULL AND c.deleted_at IS NULL AND c.actor_kind = 'BUYER' AND c.actor_id = sqlc.arg(buyer_id)
-  AND (h.hidden_at, h.id) < (sqlc.arg(after_hidden)::timestamptz, sqlc.arg(after_id)::uuid)
+WHERE h.id = ANY(sqlc.arg(hide_ids)::uuid[])
 UNION ALL
 SELECT h.id, e.id, 'FORUM_ENTRY'::text, '00000000-0000-0000-0000-000000000000'::uuid, e.store_id,
-       COALESCE(e.body, '')::text, e.created_at, h.reason_category, h.reason_text, h.hidden_at
+       (CASE WHEN e.deleted_at IS NULL THEN COALESCE(e.body, '') ELSE '' END)::text, h.reason_text
 FROM social.hides h
 JOIN social.forum_entries e ON e.id = h.forum_entry_id
-WHERE h.restored_at IS NULL AND e.deleted_at IS NULL AND e.actor_kind = 'BUYER' AND e.actor_id = sqlc.arg(buyer_id)
-  AND (h.hidden_at, h.id) < (sqlc.arg(after_hidden)::timestamptz, sqlc.arg(after_id)::uuid)
-ORDER BY hidden_at DESC, hide_id DESC
-LIMIT sqlc.arg(max_rows);
-
+WHERE h.id = ANY(sqlc.arg(hide_ids)::uuid[]);
 
 -- name: ReadPostForEvidence :one
 SELECT store_id, body, image_asset_id, COALESCE(published_at, created_at)::timestamptz AS authored_at, (deleted_at IS NULL)::boolean AS exists_now

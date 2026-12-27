@@ -138,9 +138,9 @@
   {
    "id": "case-close-skips-seller-snapshots",
    "stack": "go-integration",
-   "file": "backend/internal/modules/moderation/internal/handle/handle.go",
-   "old": "\t\tif err := s.pres.SetUntil(ctx, owner, holder, until); err != nil {",
-   "new": "\t\tif owner == preservation.OwnerSeller {\n\t\t\tcontinue\n\t\t}\n\t\tif err := s.pres.SetUntil(ctx, owner, holder, until); err != nil {",
+   "file": "backend/internal/modules/moderation/internal/retain/retain.go",
+   "old": "\t\t\t\tif err := r.pres.SetUntil(ctx, owner, holder, until); err != nil {",
+   "new": "\t\t\t\tif owner == preservation.OwnerSeller {\n\t\t\t\t\tcontinue\n\t\t\t\t}\n\t\t\t\tif err := r.pres.SetUntil(ctx, owner, holder, until); err != nil {",
    "test": "internal/modules/moderation ^TestClosingACaseEndsItsHoldsOfEverySnapshotOwner$",
    "why": "店家快照的案件保存登記結案後沒有到期日，永遠清不掉"
   }

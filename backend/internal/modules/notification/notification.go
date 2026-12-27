@@ -173,6 +173,10 @@ func (m *Module) OnSellerOrdersChanged(ctx context.Context, e ordering.SellerOrd
 	return stream.NotifyWorkspace(ctx, m.pool, e.StoreID, SellerOrderChanged)
 }
 
+func (m *Module) OnEnforcementAppealDecided(ctx context.Context, e moderation.EnforcementAppealDecided) error {
+	return m.intake.OnEnforcementAppealDecided(ctx, e)
+}
+
 func (m *Module) OnBuyerMeasureCreated(ctx context.Context, e moderation.BuyerMeasureCreated) error {
 	return m.intake.OnBuyerMeasureCreated(ctx, e)
 }

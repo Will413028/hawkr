@@ -108,8 +108,10 @@ func newEnv(t *testing.T, r *fakeReports) *env {
 }
 
 type identities struct {
-	buyers   fakeBuyers
-	messages fakeMessages
+	buyers       fakeBuyers
+	messages     fakeMessages
+	enforcements Enforcements
+	hidden       HiddenOwners
 }
 
 func newEnvWith(t *testing.T, reports Reports, stores StoreReports) *env {
@@ -123,7 +125,7 @@ func newEnvIdentities(t *testing.T, reports Reports, stores StoreReports, ids id
 	logs := &bytes.Buffer{}
 	log := slog.New(slog.NewTextHandler(logs, nil))
 	limiter := &fakeLimiter{}
-	app, err := NewApp(reports, stores, ids.buyers, ids.messages, limiter, log)
+	app, err := NewApp(reports, stores, ids.buyers, ids.messages, ids.enforcements, ids.hidden, limiter, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,8 +154,8 @@ func signedIn[T any](msg *T) *connect.Request[T] {
 func TestModerationAppRequiresALogin(t *testing.T) {
 	e := newEnv(t, &fakeReports{})
 	methods := pb.File_hawkr_moderation_v1alpha1_moderation_proto.Services().ByName("ModerationAppService").Methods()
-	if methods.Len() != 3 {
-		t.Fatalf("ModerationAppService 有 %d 支方法，預期 3", methods.Len())
+	if methods.Len() != 6 {
+		t.Fatalf("ModerationAppService 有 %d 支方法，預期 6", methods.Len())
 	}
 	for i := range methods.Len() {
 		name := string(methods.Get(i).Name())

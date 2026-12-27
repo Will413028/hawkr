@@ -80,8 +80,8 @@ func (f *fixture) decideRemediation(id uuid.UUID, adminID int64, outcome Request
 func (f *fixture) decideAppeal(t *testing.T, id uuid.UUID, outcome RequestState, reason string) Measure {
 	t.Helper()
 	current := f.measureOf(t, id)
-	m, err := f.module.DecideAppeal(context.Background(), DecideAppealInput{Action: "test",
-		MeasureID: id, AdminID: 9, ExpectedVersion: current.Version, Outcome: outcome, Reason: reason,
+	m, err := decideMeasureAppeal(context.Background(), f.module, id, DecideAppealInput{Action: "test",
+		AdminID: 9, ExpectedVersion: current.Version, Outcome: outcome, Reason: reason,
 	})
 	must(t, err)
 	return m

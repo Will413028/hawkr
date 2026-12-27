@@ -126,8 +126,6 @@ type (
 	RestoreInput      = model.RestoreInput
 	Hide              = model.Hide
 	HiddenContent     = model.HiddenContent
-	HiddenCursor      = model.HiddenCursor
-	HiddenPage        = model.HiddenPage
 	ContentOwner      = model.ContentOwner
 	ContentAuthor     = model.ContentAuthor
 	ForumThread       = model.ForumThread
@@ -494,8 +492,8 @@ func (m *Module) Restore(ctx context.Context, in RestoreInput) (Hide, error) {
 	return m.sanction.Restore(ctx, in)
 }
 
-func (m *Module) MyHiddenContent(ctx context.Context, buyerID int64, after *HiddenCursor, size int32) (HiddenPage, error) {
-	return m.sanction.MyHiddenContent(ctx, buyerID, after, size)
+func (m *Module) HiddenContentsByHideIDs(ctx context.Context, hideIDs []uuid.UUID) ([]HiddenContent, error) {
+	return m.sanction.HiddenContentsByHideIDs(ctx, hideIDs)
 }
 
 func (m *Module) RecountAll(ctx context.Context) (RecountReport, error) {

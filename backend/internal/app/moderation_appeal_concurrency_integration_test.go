@@ -1,0 +1,195 @@
+//go:build integration
+
+package app
+
+import (
+	"context"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/assembly"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/lockorder"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+)
+
+type appealRace struct {
+	d         *db.DB
+	checker   *lockorder.Checker
+	module    *moderation.Module
+	sanctions *moderation.Sanctions
+	m         *assembly.Modules
+	now       time.Time
+}
+
+func newAppealRace(t *testing.T) *appealRace {
+	t.Helper()
+	d, checker := pg.NewDBWithChecker(t, testdb.Jobs(), testdb.Migrations(migrations()...))
+	bus := events.NewBus()
+	f := &appealRace{d: d, checker: checker, now: time.Now().UTC().Truncate(time.Microsecond)}
+	f.m = assembly.New(clockedResources(t, d, bus, func() time.Time { return f.now }))
+	serve := newTestServe(t, f.m, fakeModel())
+	subscribeAppEvents(f.m, serve.Moderation.Retention(), serve.Moderation.Sanctions())
+	f.module, f.sanctions = serve.Moderation, serve.Moderation.Sanctions()
+	return f
+}
+
+func (f *appealRace) buyer(t *testing.T, subject string) (buyerID, accountID int64) {
+	t.Helper()
+	ctx := context.Background()
+	accountID = lifecycleAccount(t, ctx, f.m.Identity, subject)
+	profile, err := f.m.Buyer.Profile(ctx, accountID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return profile.BuyerID, accountID
+}
+
+func (f *appealRace) restriction(t *testing.T, buyerID int64, endsAt *time.Time) moderation.BuyerMeasure {
+	t.Helper()
+	res, err := f.module.CreateBuyerMeasure(context.Background(), moderation.CreateBuyerMeasureInput{
+		Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Create"}, BuyerID: buyerID, Kind: moderation.BuyerRestriction, Category: policy.Harassment,
+		Severity: string(moderation.SeverityValues()[0]), Statement: "違反社群規範", Period: moderation.BuyerMeasurePeriod{EndsAt: endsAt, UntilLifted: endsAt == nil},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Measure
+}
+
+func (f *appealRace) appeal(accountID, buyerID int64, id, requestID uuid.UUID) error {
+	_, err := f.module.SubmitEnforcementAppeal(context.Background(), moderation.SubmitEnforcementAppeal{
+		AccountID: accountID, BuyerID: buyerID, EnforcementID: id, Reason: "我不同意", RequestID: requestID,
+	})
+	return err
+}
+
+func (f *appealRace) count(t *testing.T, sql string, args ...any) int {
+	t.Helper()
+	var n int
+	if err := f.d.Pool().QueryRow(context.Background(), sql, args...).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func (f *appealRace) assertClean(t *testing.T, failures ...error) {
+	t.Helper()
+	for _, err := range failures {
+		if err != nil && apperr.KindOf(err) == apperr.KindInternal {
+			t.Fatalf("不能有死結或內部錯誤：%v", failures)
+		}
+	}
+	if errs := f.checker.Errors(); len(errs) != 0 {
+		t.Fatalf("lockorder checker 無法分析 SQL：%v", errs)
+	}
+	if violations := f.checker.Violations(); len(violations) != 0 {
+		t.Fatalf("鎖順序倒退：%v", violations)
+	}
+}
+
+func TestConcurrentResendsOfOneAppealRecordItOnce(t *testing.T) {
+	t.Parallel()
+	f := newAppealRace(t)
+	buyerID, accountID := f.buyer(t, "appeal-resend")
+	m := f.restriction(t, buyerID, nil)
+	requestID := uuid.New()
+	var first, second error
+	runTogether(
+		func() { first = f.appeal(accountID, buyerID, m.ID, requestID) },
+		func() { second = f.appeal(accountID, buyerID, m.ID, requestID) },
+	)
+	if first != nil || second != nil {
+		t.Fatalf("兩次重送都要成功：%v / %v", first, second)
+	}
+	if n := f.count(t, "SELECT count(*) FROM moderation.measure_requests WHERE measure_id = $1", m.ID); n != 1 {
+		t.Fatalf("申覆 %d 筆", n)
+	}
+	f.assertClean(t)
+}
+
+func TestAnAppealAndARevocationRunTogether(t *testing.T) {
+	t.Parallel()
+	f := newAppealRace(t)
+	buyerID, accountID := f.buyer(t, "appeal-revoke")
+	m := f.restriction(t, buyerID, nil)
+	var appealErr, revokeErr error
+	runTogether(
+		func() { appealErr = f.appeal(accountID, buyerID, m.ID, uuid.New()) },
+		func() {
+			_, revokeErr = f.module.RevokeBuyerMeasure(context.Background(), moderation.RevokeBuyerMeasureInput{
+				Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Revoke"}, MeasureID: m.ID, ExpectedVersion: m.Version, Reason: moderation.RevokeAdminCorrection,
+			})
+		},
+	)
+	if n := f.count(t, "SELECT count(*) FROM moderation.measure_requests WHERE measure_id = $1 AND state = 'PENDING' AND EXISTS (SELECT 1 FROM moderation.measures WHERE id = $1 AND status <> 'ENFORCED')", m.ID); n != 0 {
+		t.Fatalf("撤銷的措施不能留待決申覆（appeal=%v revoke=%v）", appealErr, revokeErr)
+	}
+	f.assertClean(t, appealErr, revokeErr)
+}
+
+func TestAnAppealAndAccountDeletionRunTogether(t *testing.T) {
+	t.Parallel()
+	f := newAppealRace(t)
+	buyerID, accountID := f.buyer(t, "appeal-delete")
+	m := f.restriction(t, buyerID, nil)
+	var appealErr, closeErr error
+	runTogether(
+		func() { appealErr = f.appeal(accountID, buyerID, m.ID, uuid.New()) },
+		func() {
+			if _, closeErr = f.d.Pool().Exec(context.Background(), "UPDATE identity.accounts SET deleted_at = $2 WHERE id = $1", accountID, f.now); closeErr != nil {
+				return
+			}
+			closeErr = f.sanctions.CloseDeletedAccount(context.Background(), accountID)
+		},
+	)
+	if closeErr != nil {
+		t.Fatalf("收尾要完成：%v", closeErr)
+	}
+	if n := f.count(t, "SELECT count(*) FROM moderation.measure_requests WHERE measure_id = $1 AND state = 'PENDING'", m.ID); n != 0 {
+		t.Fatalf("刪帳號後不能留待決申覆（appeal=%v）", appealErr)
+	}
+	f.assertClean(t, appealErr, closeErr)
+}
+
+func TestARulingAndTheEndNoticeRunTogether(t *testing.T) {
+	t.Parallel()
+	for name, outcome := range map[string]moderation.RequestState{"成立": moderation.RequestAccepted, "駁回": moderation.RequestRejected} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			f := newAppealRace(t)
+			buyerID, accountID := f.buyer(t, "appeal-expiry")
+			end := f.now.Add(time.Hour)
+			m := f.restriction(t, buyerID, &end)
+			if err := f.appeal(accountID, buyerID, m.ID, uuid.New()); err != nil {
+				t.Fatal(err)
+			}
+			var requestID uuid.UUID
+			var version int64
+			if err := f.d.Pool().QueryRow(ctx, "SELECT r.id, m.version FROM moderation.measure_requests r JOIN moderation.measures m ON m.id = r.measure_id WHERE m.id = $1", m.ID).Scan(&requestID, &version); err != nil {
+				t.Fatal(err)
+			}
+			f.now = end.Add(time.Minute)
+			var decideErr, notifyErr error
+			runTogether(
+				func() {
+					_, decideErr = f.module.DecideAppeal(ctx, moderation.DecideAppealInput{
+						Action: "/test/DecideAppeal", RequestID: requestID, AdminID: 9, ExpectedVersion: version, Outcome: outcome, Reason: "裁定",
+					})
+				},
+				func() { notifyErr = f.sanctions.NotifyBuyerMeasureEnd(ctx, m.ID, end) },
+			)
+			if decideErr != nil || notifyErr != nil {
+				t.Fatalf("裁定與到期通知都要完成：%v / %v", decideErr, notifyErr)
+			}
+			f.assertClean(t, decideErr, notifyErr)
+		})
+	}
+}

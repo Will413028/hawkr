@@ -209,8 +209,8 @@ func TestBuyerSubjectRowsAreInvisibleToStoreMeasures(t *testing.T) {
 	}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Errorf("店家措施不能引用買家認定：%v", err)
 	}
-	if n := f.countRows(t, `SELECT count(*) FROM moderation.review_measure_appeal($1) WHERE measure_id = $2`, f.now, buyerMeasure); n != 0 {
-		t.Errorf("待辦不列買家措施的申覆：%d", n)
+	if n := f.countRows(t, `SELECT count(*) FROM moderation.review_measure_appeal($1) WHERE measure_id = $2`, f.now, buyerMeasure); n != 1 {
+		t.Errorf("待辦要列買家措施的申覆：%d", n)
 	}
 	if n := f.countRows(t, `SELECT count(*) FROM moderation.pub_measure_parties() WHERE measure_id = $1`, buyerMeasure); n != 0 {
 		t.Errorf("對外的措施當事人不含買家措施：%d", n)

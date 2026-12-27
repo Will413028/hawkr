@@ -177,7 +177,7 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 		}
 	}
 	for _, r := range requests {
-		i := index[r.MeasureID]
+		i := index[*r.MeasureID]
 		request := toRequest(r)
 		if request.CloseCause != nil && *request.CloseCause == sanction.CloseCauseRevoked && request.Decider == nil {
 			request.Decider = &out[i].RevokedBy
@@ -332,7 +332,7 @@ func toViolation(row store.ModerationViolation, sourceReportIDs []uuid.UUID) san
 
 func toRequest(row store.ModerationMeasureRequest) sanction.MeasureRequest {
 	r := sanction.MeasureRequest{
-		ID: row.ID, Kind: sanction.RequestKind(row.Kind), State: sanction.RequestState(row.State), Reason: row.Reason, Revision: row.Revision,
+		ID: row.ID, Kind: sanction.RequestKind(row.Kind), State: sanction.RequestState(row.State), Reason: row.Reason, Revision: *row.Revision,
 		SubmittedAt: row.SubmittedAt, DecisionReason: row.DecisionReason, DecidedAt: row.DecidedAt,
 	}
 	if row.DecidedByAdminID != nil {

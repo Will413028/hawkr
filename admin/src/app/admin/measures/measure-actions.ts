@@ -14,7 +14,10 @@ import {
 	type UpdateMeasureRequestSchema,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 
-import { MeasureRequestState } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import {
+	MeasureRequestKind,
+	MeasureRequestState,
+} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import { AdminError } from "@/lib/error-text";
@@ -302,8 +305,13 @@ export function buildDecideAppeal(
 	measure: Measure,
 	form: DecideForm,
 ): MessageInitShape<typeof DecideAppealRequestSchema> {
+	const appeal = measure.requests.find(
+		(request) =>
+			request.kind === MeasureRequestKind.APPEAL &&
+			request.state === MeasureRequestState.PENDING,
+	);
 	return {
-		measureId: measure.id,
+		requestId: appeal?.id ?? "",
 		decision: decisionOf(form),
 		reason: trimGoSpace(form.reason),
 		revokeFindings:

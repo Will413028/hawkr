@@ -437,3 +437,15 @@ func optional(s string) *string {
 	}
 	return &s
 }
+
+func (s *Service) HiddenContentsByHideIDs(ctx context.Context, hideIDs []uuid.UUID) ([]model.HiddenContent, error) {
+	rows, err := s.q(ctx).HiddenContentByHideIDs(ctx, hideIDs)
+	if err != nil {
+		return nil, fmt.Errorf("review：讀取被隱藏的內容：%w", err)
+	}
+	out := make([]model.HiddenContent, len(rows))
+	for i, r := range rows {
+		out[i] = model.HiddenContent{HideID: r.HideID, ContentID: r.ReviewID, StoreID: r.StoreID, Body: r.Body, Text: r.ReasonText}
+	}
+	return out, nil
+}

@@ -750,8 +750,8 @@ func TestAcceptingAnAppealWithRevokeFindingsRevokesTheMeasuresThatCiteTheFinding
 	m3 := m3Result.Measure
 	f.appeal(t, accountID, m1, "誤判")
 	admin := f.measureOf(t, m1.ID)
-	accepted, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test",
-		MeasureID: m1.ID, AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestAccepted, Reason: "查證不屬實", RevokeFindings: true,
+	accepted, err := decideMeasureAppeal(ctx, f.module, m1.ID, DecideAppealInput{Action: "test",
+		AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestAccepted, Reason: "查證不屬實", RevokeFindings: true,
 	})
 	must(t, err)
 	if accepted.Status != MeasureStatusRevoked || *accepted.RevokedReason != RevokeAppealAccepted || accepted.Appeal().State != RequestAccepted {
@@ -933,7 +933,7 @@ func TestRevokeFindingsIsRejectedWhenTheMeasureOnlyCitesOthersFindings(t *testin
 	}
 	f.appeal(t, accountID, m3, "申訴")
 	pending := f.measureOf(t, m3.ID)
-	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m3.ID, ExpectedVersion: pending.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "查證不屬實", RevokeFindings: true}); apperr.KindOf(err) != apperr.KindInvalidInput || !slices.Equal(errField(err), []string{"RevokeFindings"}) {
+	if _, err := decideMeasureAppeal(ctx, f.module, m3.ID, DecideAppealInput{Action: "test", ExpectedVersion: pending.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "查證不屬實", RevokeFindings: true}); apperr.KindOf(err) != apperr.KindInvalidInput || !slices.Equal(errField(err), []string{"RevokeFindings"}) {
 		t.Fatalf("接受申訴：%v %v", err, errField(err))
 	}
 	if after := f.measureOf(t, m3.ID); after.Status != MeasureStatusEnforced || after.Version != pending.Version {
@@ -942,7 +942,7 @@ func TestRevokeFindingsIsRejectedWhenTheMeasureOnlyCitesOthersFindings(t *testin
 	if status, _ := f.findingStatus(t, m1.Findings[0].ID); status != ViolationStatusEnforced {
 		t.Fatalf("別人建立的認定不動：%s", status)
 	}
-	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m3.ID, ExpectedVersion: pending.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "查證不屬實"}); err != nil {
+	if _, err := decideMeasureAppeal(ctx, f.module, m3.ID, DecideAppealInput{Action: "test", ExpectedVersion: pending.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "查證不屬實"}); err != nil {
 		t.Fatalf("不帶 revoke_findings 的接受照常：%v", err)
 	}
 	f.assertMeasureInvariants(t)
@@ -997,7 +997,7 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 	rejected := func(inner func() (int64, Measure)) func() (int64, Measure) {
 		return func() (int64, Measure) {
 			accountID, m := appealed(inner)()
-			_, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, Outcome: RequestRejected, Reason: "不成立"})
+			_, err := decideMeasureAppeal(ctx, f.module, m.ID, DecideAppealInput{Action: "test", AdminID: 7, ExpectedVersion: m.Version, Outcome: RequestRejected, Reason: "不成立"})
 			must(t, err)
 			return accountID, f.measureOf(t, m.ID)
 		}
@@ -1136,7 +1136,7 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 			return err
 		}, nil},
 		{"裁定申訴", Measure.CanDecideAppeal, func(_ int64, m Measure) error {
-			_, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, Outcome: RequestRejected, Reason: "不成立"})
+			_, err := decideMeasureAppeal(ctx, f.module, m.ID, DecideAppealInput{Action: "test", AdminID: 7, ExpectedVersion: m.Version, Outcome: RequestRejected, Reason: "不成立"})
 			return err
 		}, nil},
 		{"賣家申訴", Measure.CanAppeal, func(accountID int64, m Measure) error {
@@ -1415,7 +1415,7 @@ func TestMeasureIsFrozenFromTheAppealSubmission(t *testing.T) {
 	}
 	f.appeal(t, accountID, free, "誤判")
 	pending := frozen("pending", f.measureOf(t, m.ID))
-	rejected, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, ExpectedVersion: pending.Version, AdminID: 7, Outcome: RequestRejected, Reason: "證據不足"})
+	rejected, err := decideMeasureAppeal(ctx, f.module, m.ID, DecideAppealInput{Action: "test", ExpectedVersion: pending.Version, AdminID: 7, Outcome: RequestRejected, Reason: "證據不足"})
 	must(t, err)
 	after := frozen("rejected", rejected)
 	reviewed, err := f.module.ScheduleMeasureReview(ctx, ScheduleReviewInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: after.Version, ReviewBy: f.now.Add(3 * 24 * time.Hour), Note: "延後"})
@@ -1954,7 +1954,7 @@ func TestAppealAcceptEndsTheEffectInTheSameTransaction(t *testing.T) {
 		}
 		return nil
 	})
-	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, ExpectedVersion: admin.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "接受"}); err == nil {
+	if _, err := decideMeasureAppeal(ctx, f.module, m.ID, DecideAppealInput{Action: "test", ExpectedVersion: admin.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "接受"}); err == nil {
 		t.Fatal("decide must fail with its event")
 	}
 	rolledBack := f.measureOf(t, m.ID)
@@ -1963,7 +1963,7 @@ func TestAppealAcceptEndsTheEffectInTheSameTransaction(t *testing.T) {
 	}
 	unsuspended.got = nil
 	failing = false
-	accepted, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, ExpectedVersion: admin.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "接受"})
+	accepted, err := decideMeasureAppeal(ctx, f.module, m.ID, DecideAppealInput{Action: "test", ExpectedVersion: admin.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "接受"})
 	must(t, err)
 	if accepted.Status != MeasureStatusRevoked || *accepted.RevokedReason != RevokeAppealAccepted || accepted.Appeal().State != RequestAccepted ||
 		*accepted.Appeal().DecisionReason != "接受" || f.isSuspended(t, s.StoreID) || len(unsuspended.all()) != 1 {
@@ -2001,7 +2001,7 @@ func TestAppealRules(t *testing.T) {
 		t.Fatalf("revoke while the appeal is pending: %v", err)
 	}
 	decide := func(outcome RequestState, reason string, revokeFindings bool) error {
-		_, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, ExpectedVersion: f.measureOf(t, m.ID).Version, AdminID: 7, Outcome: outcome, Reason: reason, RevokeFindings: revokeFindings})
+		_, err := decideMeasureAppeal(ctx, f.module, m.ID, DecideAppealInput{Action: "test", ExpectedVersion: f.measureOf(t, m.ID).Version, AdminID: 7, Outcome: outcome, Reason: reason, RevokeFindings: revokeFindings})
 		return err
 	}
 	for name, err := range map[string]error{
@@ -2403,7 +2403,7 @@ func TestAppealWorksForAnAccountWhoseStintsAreAllClosed(t *testing.T) {
 		t.Fatalf("another account: %v", err)
 	}
 	admin := f.measureOf(t, m.ID)
-	accepted, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, ExpectedVersion: admin.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "接受"})
+	accepted, err := decideMeasureAppeal(ctx, f.module, m.ID, DecideAppealInput{Action: "test", ExpectedVersion: admin.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "接受"})
 	must(t, err)
 	if accepted.State != StateRevoked || f.openSuspensions(t) != 0 {
 		t.Fatalf("accepting must end the effect and the period on the closed stint: %+v open=%d", accepted, f.openSuspensions(t))
@@ -2436,7 +2436,9 @@ func TestMeasureCommandsRequireTheCurrentVersion(t *testing.T) {
 	if _, err := f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountID, MeasureID: m.ID, Reason: "誤判"}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("appeal 沒帶版本：%v", err)
 	}
-	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, AdminID: 7, Outcome: RequestAccepted, Reason: "x"}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	appellant, _, contested := f.appealable(t)
+	f.appeal(t, appellant, contested, "誤判")
+	if _, err := decideMeasureAppeal(ctx, f.module, contested.ID, DecideAppealInput{Action: "test", AdminID: 7, Outcome: RequestAccepted, Reason: "x"}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("decide 沒帶版本：%v", err)
 	}
 
@@ -2468,21 +2470,21 @@ func TestMeasureCommandsRequireTheCurrentVersion(t *testing.T) {
 	if changed.Version != appealed.Version+1 {
 		t.Fatalf("縮短必須讓版本加一：%d → %d", appealed.Version, changed.Version)
 	}
-	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: appealed.Version, Outcome: RequestAccepted, Reason: "x"}); apperr.KindOf(err) != apperr.KindVersionConflict {
+	if _, err := decideMeasureAppeal(ctx, f.module, m.ID, DecideAppealInput{Action: "test", AdminID: 7, ExpectedVersion: appealed.Version, Outcome: RequestAccepted, Reason: "x"}); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("decide 過時版本：%v", err)
 	}
-	accepted, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: changed.Version, Outcome: RequestAccepted, Reason: "接受"})
+	accepted, err := decideMeasureAppeal(ctx, f.module, m.ID, DecideAppealInput{Action: "test", AdminID: 7, ExpectedVersion: changed.Version, Outcome: RequestAccepted, Reason: "接受"})
 	must(t, err)
 	if accepted.Version != changed.Version+1 || accepted.Status != MeasureStatusRevoked {
 		t.Fatalf("accepted=%+v", accepted)
 	}
-	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: changed.Version, Outcome: RequestAccepted, Reason: "接受"}); apperr.KindOf(err) != apperr.KindVersionConflict {
+	if _, err := decideMeasureAppeal(ctx, f.module, m.ID, DecideAppealInput{Action: "test", AdminID: 7, ExpectedVersion: changed.Version, Outcome: RequestAccepted, Reason: "接受"}); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("裁定重送：%v", err)
 	}
 	if got := f.measureOf(t, m.ID); got.Version != accepted.Version || len(decided.all()) != 1 || len(revokedEvents.all()) != 1 {
 		t.Fatalf("裁定重送不能寫入：version=%d decided=%d revoked=%d", got.Version, len(decided.all()), len(revokedEvents.all()))
 	}
-	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: accepted.Version, Outcome: RequestAccepted, Reason: "接受"}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := decideMeasureAppeal(ctx, f.module, m.ID, DecideAppealInput{Action: "test", AdminID: 7, ExpectedVersion: accepted.Version, Outcome: RequestAccepted, Reason: "接受"}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("帶目前版本再裁定：%v", err)
 	}
 

@@ -198,6 +198,12 @@ func (s *Service) OnDelegationSessionEnded(ctx context.Context, e delegation.Ses
 	})
 }
 
+func (s *Service) OnEnforcementAppealDecided(ctx context.Context, e moderation.EnforcementAppealDecided) error {
+	return s.Accept(ctx, "enforcement_appeal_decided", registry.EnforcementAppealDecidedParams{
+		AccountID: e.AccountID, RequestID: e.RequestID, EnforcementID: e.EnforcementID, Outcome: string(e.Outcome), OtherActive: e.OtherActive, OccurredAt: e.OccurredAt,
+	})
+}
+
 func (s *Service) OnBuyerMeasureCreated(ctx context.Context, e moderation.BuyerMeasureCreated) error {
 	return s.Accept(ctx, "buyer_measure_issued", registry.BuyerMeasureIssuedParams{
 		AccountID: e.AccountID, MeasureID: e.MeasureID, Kind: string(e.Kind), Category: e.Category, EndsAt: e.EndsAt, OtherActive: e.OtherActive, OccurredAt: e.OccurredAt,

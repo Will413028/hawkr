@@ -361,6 +361,9 @@ func findingsPB(findings []moderation.CaseFinding) []*adminpb.CaseFinding {
 			Severity: rpc.EnumToProto[sellerpb.ViolationSeverity](f.Severity), Status: status,
 			CreateTime: timestamppb.New(f.CreatedAt), HiddenContent: f.Hidden, CanRevokeHide: f.CanRevokeHide(), RevokeNote: f.RevokeNote,
 		}
+		if f.Appeal != nil {
+			out[i].Appeal = httpseller.ToAdminRequest(*f.Appeal)
+		}
 		if f.MeasureID != nil {
 			id := f.MeasureID.String()
 			out[i].MeasureId = &id

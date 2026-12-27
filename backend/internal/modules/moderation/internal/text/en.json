@@ -15,6 +15,21 @@
     "appeal.unavailable.window_ended": {
       "message": "The appeal period for this termination has ended."
     },
+    "buyer_appeal.already_appealed": {
+      "message": "This enforcement action has already been appealed. Each action can be appealed only once."
+    },
+    "buyer_appeal.hide_restored": {
+      "message": "Appeal accepted."
+    },
+    "buyer_appeal.not_found": {
+      "message": "This enforcement action was not found."
+    },
+    "buyer_appeal.revoked": {
+      "message": "This enforcement action has been revoked, so there is nothing to appeal."
+    },
+    "buyer_appeal.window_ended": {
+      "message": "The appeal period for this enforcement action has ended."
+    },
     "governance.evidence_blank": {
       "message": "An attachment cannot be blank."
     },

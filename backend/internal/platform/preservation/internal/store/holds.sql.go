@@ -128,6 +128,23 @@ func (q *Queries) ReleaseSubjectExcept(ctx context.Context, arg ReleaseSubjectEx
 	return err
 }
 
+const setHoldIndefinite = `-- name: SetHoldIndefinite :exec
+UPDATE preservation.holds
+SET until = NULL
+WHERE owner_module = $1 AND holder_kind = $2 AND holder_id = $3
+`
+
+type SetHoldIndefiniteParams struct {
+	OwnerModule string
+	HolderKind  string
+	HolderID    uuid.UUID
+}
+
+func (q *Queries) SetHoldIndefinite(ctx context.Context, arg SetHoldIndefiniteParams) error {
+	_, err := q.db.Exec(ctx, setHoldIndefinite, arg.OwnerModule, arg.HolderKind, arg.HolderID)
+	return err
+}
+
 const setHoldUntil = `-- name: SetHoldUntil :exec
 UPDATE preservation.holds
 SET until = $1

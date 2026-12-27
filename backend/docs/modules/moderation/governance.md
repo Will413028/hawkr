@@ -54,7 +54,7 @@
 | `RevokeMeasure` | 撤銷（`revoke_findings` 連帶撤銷，只在 `can_revoke_findings` 時可設）；申訴待裁定時回 `failed_precondition` |
 | `ScheduleMeasureReview` | 重排 RISK 的複審期限（必填內部註記） |
 | `MarkLinkedAccountReviewed` | 把措施詳情上銀行帳號 fingerprint 命中的關聯帳號標為已檢視（權限 `moderation.measures.review_linked_account`；不帶 etag、不改 `measures`；措施或命中不存在回 NOT_FOUND） |
-| `DecideAppeal` | 裁定申訴（接受 ⇔ 撤銷，`APPEAL_ACCEPTED`） |
+| `DecideAppeal` | 以申覆的 `request_id` 裁定申訴，理由 1 到 2000 字必填（接受 ⇔ 撤銷，`APPEAL_ACCEPTED`）；措施的申覆帶 etag，不符（含裁定後重送舊 etag）回 `VERSION_CONFLICT`；隱藏與買家處分的規則見 `../moderation.md` §3.2 |
 | `DecideRemediation` | 裁定補正（接受 ⇒ 措施結束，不是撤銷；不帶 `request_id`；權限 `moderation.measures.decide_remediation`） |
 | `CreateMeasureNote`、`ListMeasureNotes` | 內部註記，只新增，不帶 etag |
 | `GetViolation`、`ListViolations` | 認定，唯讀 |

@@ -26,3 +26,8 @@ WHERE subject_kind = sqlc.arg(subject_kind)
   AND (sqlc.narg(holder_kinds)::text[] IS NULL OR holder_kind = ANY(sqlc.narg(holder_kinds)::text[]))
   AND (until IS NULL OR until > sqlc.arg(now_at)::timestamptz)
 ORDER BY subject_id;
+
+-- name: SetHoldIndefinite :exec
+UPDATE preservation.holds
+SET until = NULL
+WHERE owner_module = sqlc.arg(owner_module) AND holder_kind = sqlc.arg(holder_kind) AND holder_id = sqlc.arg(holder_id);

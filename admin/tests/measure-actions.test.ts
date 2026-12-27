@@ -5,6 +5,7 @@ import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
 	AdminRevokeReason,
 	EvidenceSchema,
+	MeasureRequestSchema,
 	MeasureRevisionSchema,
 	MeasureSchema,
 	MeasureActionUnavailableReason as Reason,
@@ -13,6 +14,7 @@ import {
 
 import {
 	MeasureBasis,
+	MeasureRequestKind,
 	MeasureRequestState,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
@@ -497,13 +499,30 @@ function violationMeasure() {
 
 test("DecideAppeal 請求：帶 etag；一併撤銷認定只在接受、勾選、而且措施有自己建立的認定時送", () => {
 	const m = violationMeasure();
+	m.requests = [
+		create(MeasureRequestSchema, {
+			id: "old",
+			kind: MeasureRequestKind.APPEAL,
+			state: MeasureRequestState.REJECTED,
+		}),
+		create(MeasureRequestSchema, {
+			id: "lift",
+			kind: MeasureRequestKind.REMEDIATION,
+			state: MeasureRequestState.PENDING,
+		}),
+		create(MeasureRequestSchema, {
+			id: "r1",
+			kind: MeasureRequestKind.APPEAL,
+			state: MeasureRequestState.PENDING,
+		}),
+	];
 	const accept = buildDecideAppeal(m, {
 		accept: true,
 		reason: " 理由 ",
 		revokeFindings: true,
 	});
 	assert.deepEqual(accept, {
-		measureId: "m1",
+		requestId: "r1",
 		decision: MeasureRequestState.ACCEPTED,
 		reason: "理由",
 		revokeFindings: true,

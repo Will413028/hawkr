@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/view"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -40,6 +41,30 @@ func (s *Service) View(ctx context.Context, measureID uuid.UUID) (sanction.Measu
 			return fmt.Errorf("moderation：讀買家措施的版本：%w", err)
 		}
 		out, found = viewOf(row, s.now()), true
+		requests, err := q.RequestsByMeasures(ctx, []uuid.UUID{measureID})
+		if err != nil {
+			return fmt.Errorf("moderation：讀買家措施的申覆：%w", err)
+		}
+		var pending []uuid.UUID
+		for _, r := range requests {
+			out.Requests = append(out.Requests, view.Request(r))
+			if r.State == string(sanction.RequestPending) {
+				pending = append(pending, r.ID)
+			}
+		}
+		if len(pending) > 0 {
+			due, err := q.ReviewMeasureAppealByIDs(ctx, store.ReviewMeasureAppealByIDsParams{At: s.now(), Ids: pending})
+			if err != nil {
+				return fmt.Errorf("moderation：讀申覆的裁定期限：%w", err)
+			}
+			for _, d := range due {
+				for i := range out.Requests {
+					if out.Requests[i].ID == d.RequestID {
+						out.Requests[i].DecideDeadline = &seller.Deadline{Start: d.StartAt, Due: d.DueAt}
+					}
+				}
+			}
+		}
 		for _, f := range findings {
 			out.Findings = append(out.Findings, findingOf(f))
 		}
@@ -115,7 +140,7 @@ func (s *Service) AdminUpdate(ctx context.Context, in sanction.UpdateMeasureInpu
 
 func (s *Service) AdminRevoke(ctx context.Context, in sanction.RevokeMeasureInput) (sanction.Measure, error) {
 	if in.RevokeFindings {
-		return sanction.Measure{}, apperr.ForUser(apperr.KindInvalidInput, text.MeasureBuyerRevokeFindingsFixed()).On("RevokeFindings")
+		return sanction.Measure{}, ErrRevokeFindingsFixed()
 	}
 	if _, err := s.Revoke(ctx, RevokeInput{
 		Actor: adminaudit.Actor{AdminID: in.AdminID, Action: in.Action}, MeasureID: in.MeasureID, ExpectedVersion: in.ExpectedVersion, Reason: in.Reason,

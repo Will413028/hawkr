@@ -126,10 +126,6 @@ service ModerationAdminService {
     option idempotency_level = IDEMPOTENT;
   }
 
-  // DecideAppeal 裁定措施的申覆：ACCEPTED 在同一個 transaction 撤銷措施並解除效果（revoke_findings 為 true 時一併撤銷認定；終止合作的
-  // 恢復店家與關聯終止的連帶撤銷同 RevokeMeasure）；終止合作期滿前提出的申覆，期滿後仍可裁定；
-  // REJECTED 措施不變。兩者都必須附理由，賣家看得到。只有待處理的申覆可以。etag 必填；etag 不符（包含裁定已經生效後再帶舊
-  // etag 送一次）一律回 aborted（VERSION_CONFLICT），不寫入。
   rpc DecideAppeal(DecideAppealRequest) returns (DecideAppealResponse);
 
   // DecideRemediation 裁定措施待處理的解除請求（賣家依條款第 17.4 條檢具事證請求解除，RISK 依據）：ACCEPTED 在同一個 transaction 寫一版
@@ -217,6 +213,7 @@ message CaseFinding {
   bool hidden_content = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   bool can_revoke_hide = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   string revoke_note = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  MeasureRequest appeal = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 enum CaseMeasureRelation {

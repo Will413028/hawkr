@@ -4,8 +4,8 @@
       "id": "revoke-keeps-the-finding",
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/buyermeasure/buyermeasure.go",
-      "old": "Ids: ids, Reason: string(in.Reason)",
-      "new": "Ids: ids[:0], Reason: string(in.Reason)",
+      "old": "Ids: ids, Reason: string(reason)",
+      "new": "Ids: ids[:0], Reason: string(reason)",
       "test": "internal/modules/moderation ^TestRevokingABuyerMeasureRevokesItsFindingAndClosesPendingRequests$",
       "why": "撤銷措施不撤認定"
     },

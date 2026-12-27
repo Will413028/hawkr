@@ -14,6 +14,7 @@
 
 - `moderation.pub_review_items(at timestamptz) RETURNS SETOF moderation.pub_review_item`：`at` 這一刻營運要處理的社群、治理與處分待辦（社群案件見 `backend/docs/modules/moderation.md` §7），是各支 `review_<種類>(at)` 的 `UNION ALL`，成員、開始與期限的規則只在那些函式。`reviewqueue` 模組讀它排序分頁（`due_at, start_at, kind, item_id` 的 keyset），沒有排序保證；`at` 由呼叫方傳入。
 - `moderation` 的 9 種待辦各有營運期限（日曆時間，讀取時推導、不另存，規則只在 `moderation.review_<種類>(at)`（`SHARED_BANK_ACCOUNT` 例外，在 `reviewqueue` 的 `items.sql`，見 `reviewqueue.md`），Go 不寫時長；催辦靠 admin UI 強調與排班輪詢，不推播）：`REPORT_TRIAGE` 待分案（建立起，檢舉人選 `FOOD_SAFETY` 4 小時，其他 72 小時）；`CASE_DECISION` 待決定（從可以決定起算；依案件嚴重度 `CRITICAL` 24 小時、`HIGH` 72 小時、`MEDIUM` 168 小時、`LOW` 336 小時）；`CASE_INQUIRY_OVERDUE` 詢問逾期（賣家期限 `due_at` 起 24 小時）；`AUTHORITY_ORDER` 來函（登記的 `due_at`）；`AUTHORITY_TARGET_NOTICE` 告知被指名者（暫不告知的確認日期起 72 小時）；`MEASURE_APPEAL`、`MEASURE_LIFT_REQUEST`（提出起 168 小時；解除請求僅限措施仍生效中）；`MEASURE_REVIEW` 複審（`review_by` 前 24 小時進入，期限是 `review_by`）；`SHARED_BANK_ACCOUNT` 共用銀行帳號（處分的限制在 `effective_restrictions(at)`，別的帳號在處分建立之後才同步同一個 fingerprint，命中的帳號自己沒有生效中的處分、這一對沒有「已檢視」；開始是這一對最早一筆符合條件的 fingerprint 寫入時間，期限 168 小時；命中的定義與處分頁的關聯帳號共用 `seller.measure_identity_hits`，一對一列，多把金鑰不重複，只列出、不自動處分；處置存在 `measure_linked_reviews`，由 `MarkLinkedAccountReviewed` 寫入，冪等；已知限制：處分建立之後，受處分帳號自己新同步的 fingerprint 不進快照，比不到）。時長是起始值，依營運數據校準。
+- `MEASURE_APPEAL` 含店家措施、買家措施與隱藏的待決申覆；隱藏沒有措施，項目帶 `case_id`，後台連到案件頁。
 
 ## 23. 已知限制
 

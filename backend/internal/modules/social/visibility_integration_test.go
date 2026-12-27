@@ -6,6 +6,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -180,33 +181,35 @@ func TestSD1DraftIsNotPublic(t *testing.T) {
 	}
 }
 
-func TestSD7SD13HiddenContentIsVisibleToItsAuthorOnly(t *testing.T) {
+func TestSD7SD13HiddenContentIsReadByItsHideRecord(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
-	author, other := f.newBuyer(t), f.newBuyer(t)
+	author := f.newBuyer(t)
 	p := f.publishedPost(t, storeID, "貼文")
 	c := mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(author), social.CommentInput{PostID: p.ID, Body: "原本的留言"}))
 	e := mustV[social.ForumEntry](t)(f.module.CreateForumEntry(ctx, f.asBuyer(author), social.ForumInput{StoreID: storeID, Body: "原本的討論"}))
+	var hideIDs []uuid.UUID
 	for _, target := range []social.Target{{Kind: social.TargetComment, ID: c.ID}, {Kind: social.TargetForumEntry, ID: e.ID}} {
 		h, err := f.module.Hide(ctx, social.HideInput{Target: target, Category: "SPAM", Text: "廣告洗版", SourceRef: "case-1", AdminID: 9})
 		must(t, err)
 		if !h.Created {
 			t.Fatal("第一次隱藏要是新增")
 		}
+		hideIDs = append(hideIDs, h.ID)
 	}
-	mine := mustV[social.HiddenPage](t)(f.module.MyHiddenContent(ctx, author.BuyerID, nil, 10))
-	if len(mine.Items) != 2 {
-		t.Fatalf("作者讀得到兩則被隱藏的內容：%+v", mine)
+	hidden := mustV[[]social.HiddenContent](t)(f.module.HiddenContentsByHideIDs(ctx, hideIDs))
+	if len(hidden) != 2 {
+		t.Fatalf("擁有者依隱藏紀錄讀回兩則內容：%+v", hidden)
 	}
-	for _, it := range mine.Items {
-		if it.Category != "SPAM" || it.Text != "廣告洗版" || (it.Body != "原本的留言" && it.Body != "原本的討論") {
+	for _, it := range hidden {
+		if it.Text != "廣告洗版" || (it.Body != "原本的留言" && it.Body != "原本的討論") {
 			t.Fatalf("作者讀得到內容與理由：%+v", it)
 		}
 	}
-	if theirs := mustV[social.HiddenPage](t)(f.module.MyHiddenContent(ctx, other.BuyerID, nil, 10)); len(theirs.Items) != 0 {
-		t.Fatalf("別人讀不到：%+v", theirs)
+	if theirs := mustV[[]social.HiddenContent](t)(f.module.HiddenContentsByHideIDs(ctx, []uuid.UUID{uuid.NewV7()})); len(theirs) != 0 {
+		t.Fatalf("沒有的隱藏紀錄讀不到：%+v", theirs)
 	}
 	if _, err := f.module.UpdateComment(ctx, f.asBuyer(author), c.ID, 1, "想偷改"); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("被隱藏的留言不能編輯：%v", err)

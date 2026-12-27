@@ -186,6 +186,15 @@
     "device_token.invalid": {
       "message": "The push token must be 1 to 4096 characters."
     },
+    "enforcement_appeal_decided.body_accepted": {
+      "message": "On {time} the platform accepted your appeal and revoked the enforcement action."
+    },
+    "enforcement_appeal_decided.body_rejected": {
+      "message": "On {time} the platform rejected your appeal. The enforcement action stays in place."
+    },
+    "enforcement_appeal_decided.title": {
+      "message": "Your appeal has been decided"
+    },
     "inbox_item.batch_invalid": {
       "message": "Delete between 1 and 100 distinct notifications at a time."
     },

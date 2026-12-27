@@ -268,6 +268,10 @@ func toProto(item rq.Item) (*adminpb.ReviewQueueItem, error) {
 			OrderId: item.AuthorityOrderID.String(), Position: int32(*item.TargetPosition), AccountId: strconv.FormatInt(*item.AccountID, 10),
 		}}
 	case rq.MeasureAppeal, rq.MeasureLiftRequest:
+		if item.Kind == rq.MeasureAppeal && item.MeasureID == nil && item.CaseID != nil {
+			out.Subject = &adminpb.ReviewQueueItem_ModerationCaseId{ModerationCaseId: item.CaseID.String()}
+			break
+		}
 		if item.MeasureID == nil || item.RequestID == nil {
 			return nil, missing("measure_id 或 request_id")
 		}

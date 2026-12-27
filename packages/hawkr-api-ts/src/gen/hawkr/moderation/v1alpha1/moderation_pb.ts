@@ -18,13 +18,15 @@ import type { PolicyCategory } from "../../common/v1alpha1/policy_category_pb";
 import { file_hawkr_common_v1alpha1_policy_category } from "../../common/v1alpha1/policy_category_pb";
 import type { StoreReport } from "../../seller/v1alpha1/report_pb";
 import { file_hawkr_seller_v1alpha1_report } from "../../seller/v1alpha1/report_pb";
+import type { MeasureRequestState } from "../../seller/v1alpha1/seller_pb";
+import { file_hawkr_seller_v1alpha1_seller } from "../../seller/v1alpha1/seller_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/moderation/v1alpha1/moderation.proto.
  */
 export const file_hawkr_moderation_v1alpha1_moderation: GenFile = /*@__PURE__*/
-  fileDesc("CipoYXdrci9tb2RlcmF0aW9uL3YxYWxwaGExL21vZGVyYXRpb24ucHJvdG8SGWhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEiXwoMUmVwb3J0VGFyZ2V0Ej4KBGtpbmQYASABKA4yKy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLlJlcG9ydFRhcmdldEtpbmRCA+BBAhIPCgJpZBgCIAEoCUID4EECIscBChNTdWJtaXRSZXBvcnRSZXF1ZXN0EjwKBnRhcmdldBgBIAEoCzInLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuUmVwb3J0VGFyZ2V0QgPgQQISPAoIY2F0ZWdvcnkYAiABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnlCA+BBAhITCgtkZXNjcmlwdGlvbhgDIAEoCRIfCgpyZXF1ZXN0X2lkGAQgASgJQgvgQQLijM/XCAIIASJwChRTdWJtaXRSZXBvcnRSZXNwb25zZRIRCglyZXBvcnRfaWQYASABKAkSLwoLY3JlYXRlX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHN1cHBsZW1lbnRlZBgDIAEoCCI9ChRMaXN0TXlSZXBvcnRzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJqChVMaXN0TXlSZXBvcnRzUmVzcG9uc2USOAoHcmVwb3J0cxgBIAMoCzInLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTXlSZXBvcnRJdGVtEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSJCChlMaXN0TXlTdG9yZVJlcG9ydHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJIm8KGkxpc3RNeVN0b3JlUmVwb3J0c1Jlc3BvbnNlEjgKB3JlcG9ydHMYASADKAsyJy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLk15UmVwb3J0SXRlbRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAki4gIKDE15UmVwb3J0SXRlbRIKCgJpZBgBIAEoCRI3CghjYXRlZ29yeRgCIAEoDjIlLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb2xpY3lDYXRlZ29yeRITCgtkZXNjcmlwdGlvbhgDIAEoCRIvCgtjcmVhdGVfdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNQoMcmVzb2x2ZV90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEgBiAEBEj8KCWNvbW11bml0eRgGIAEoCzIqLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuQ29tbXVuaXR5UmVwb3J0SAASMwoFc3RvcmUYByABKAsyIi5oYXdrci5zZWxsZXIudjFhbHBoYTEuU3RvcmVSZXBvcnRIAEIJCgdzdWJqZWN0Qg8KDV9yZXNvbHZlX3RpbWUilgEKD0NvbW11bml0eVJlcG9ydBI3CgZ0YXJnZXQYASABKAsyJy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLlJlcG9ydFRhcmdldBI+CgdvdXRjb21lGAIgASgOMiguaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5SZXBvcnRPdXRjb21lSACIAQFCCgoIX291dGNvbWUqngIKEFJlcG9ydFRhcmdldEtpbmQSIgoeUkVQT1JUX1RBUkdFVF9LSU5EX1VOU1BFQ0lGSUVEEAASGwoXUkVQT1JUX1RBUkdFVF9LSU5EX1BPU1QQARIeChpSRVBPUlRfVEFSR0VUX0tJTkRfQ09NTUVOVBACEiIKHlJFUE9SVF9UQVJHRVRfS0lORF9GT1JVTV9FTlRSWRADEhwKGFJFUE9SVF9UQVJHRVRfS0lORF9CVVlFUhAEEh0KGVJFUE9SVF9UQVJHRVRfS0lORF9SRVZJRVcQBRIjCh9SRVBPUlRfVEFSR0VUX0tJTkRfQ0hBVF9NRVNTQUdFEAYSIwofUkVQT1JUX1RBUkdFVF9LSU5EX1JFVklFV19SRVBMWRAHKowBCg1SZXBvcnRPdXRjb21lEh4KGlJFUE9SVF9PVVRDT01FX1VOU1BFQ0lGSUVEEAASHAoYUkVQT1JUX09VVENPTUVfVklPTEFUSU9OEAISHwobUkVQT1JUX09VVENPTUVfTk9fVklPTEFUSU9OEAMiBAgBEAEqFlJFUE9SVF9PVVRDT01FX1BFTkRJTkcyiQMKFE1vZGVyYXRpb25BcHBTZXJ2aWNlEm8KDFN1Ym1pdFJlcG9ydBIuLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuU3VibWl0UmVwb3J0UmVxdWVzdBovLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuU3VibWl0UmVwb3J0UmVzcG9uc2USdwoNTGlzdE15UmVwb3J0cxIvLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15UmVwb3J0c1JlcXVlc3QaMC5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkxpc3RNeVJlcG9ydHNSZXNwb25zZSIDkAIBEoYBChJMaXN0TXlTdG9yZVJlcG9ydHMSNC5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkxpc3RNeVN0b3JlUmVwb3J0c1JlcXVlc3QaNS5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkxpc3RNeVN0b3JlUmVwb3J0c1Jlc3BvbnNlIgOQAgFiBnByb3RvMw", [file_google_api_field_behavior, file_google_api_field_info, file_google_protobuf_timestamp, file_hawkr_common_v1alpha1_policy_category, file_hawkr_seller_v1alpha1_report]);
+  fileDesc("CipoYXdrci9tb2RlcmF0aW9uL3YxYWxwaGExL21vZGVyYXRpb24ucHJvdG8SGWhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEiXwoMUmVwb3J0VGFyZ2V0Ej4KBGtpbmQYASABKA4yKy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLlJlcG9ydFRhcmdldEtpbmRCA+BBAhIPCgJpZBgCIAEoCUID4EECIscBChNTdWJtaXRSZXBvcnRSZXF1ZXN0EjwKBnRhcmdldBgBIAEoCzInLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuUmVwb3J0VGFyZ2V0QgPgQQISPAoIY2F0ZWdvcnkYAiABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnlCA+BBAhITCgtkZXNjcmlwdGlvbhgDIAEoCRIfCgpyZXF1ZXN0X2lkGAQgASgJQgvgQQLijM/XCAIIASJwChRTdWJtaXRSZXBvcnRSZXNwb25zZRIRCglyZXBvcnRfaWQYASABKAkSLwoLY3JlYXRlX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHN1cHBsZW1lbnRlZBgDIAEoCCI9ChRMaXN0TXlSZXBvcnRzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJqChVMaXN0TXlSZXBvcnRzUmVzcG9uc2USOAoHcmVwb3J0cxgBIAMoCzInLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTXlSZXBvcnRJdGVtEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSJCChlMaXN0TXlTdG9yZVJlcG9ydHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJIm8KGkxpc3RNeVN0b3JlUmVwb3J0c1Jlc3BvbnNlEjgKB3JlcG9ydHMYASADKAsyJy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLk15UmVwb3J0SXRlbRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAki4gIKDE15UmVwb3J0SXRlbRIKCgJpZBgBIAEoCRI3CghjYXRlZ29yeRgCIAEoDjIlLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb2xpY3lDYXRlZ29yeRITCgtkZXNjcmlwdGlvbhgDIAEoCRIvCgtjcmVhdGVfdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNQoMcmVzb2x2ZV90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEgBiAEBEj8KCWNvbW11bml0eRgGIAEoCzIqLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuQ29tbXVuaXR5UmVwb3J0SAASMwoFc3RvcmUYByABKAsyIi5oYXdrci5zZWxsZXIudjFhbHBoYTEuU3RvcmVSZXBvcnRIAEIJCgdzdWJqZWN0Qg8KDV9yZXNvbHZlX3RpbWUilgEKD0NvbW11bml0eVJlcG9ydBI3CgZ0YXJnZXQYASABKAsyJy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLlJlcG9ydFRhcmdldBI+CgdvdXRjb21lGAIgASgOMiguaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5SZXBvcnRPdXRjb21lSACIAQFCCgoIX291dGNvbWUixQQKC0VuZm9yY2VtZW50Eg8KAmlkGAEgASgJQgPgQQgSPQoEa2luZBgCIAEoDjIqLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuRW5mb3JjZW1lbnRLaW5kQgPgQQMSPwoFc3RhdGUYAyABKA4yKy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkVuZm9yY2VtZW50U3RhdGVCA+BBAxI8CghjYXRlZ29yeRgEIAEoDjIlLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb2xpY3lDYXRlZ29yeUID4EEDEhYKCXN0YXRlbWVudBgFIAEoCUID4EEDEjQKC2NyZWF0ZV90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjEKCGVuZF90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEkEKBmFwcGVhbBgIIAEoCzIsLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuRW5mb3JjZW1lbnRBcHBlYWxCA+BBAxIXCgpjYW5fYXBwZWFsGAkgASgIQgPgQQMSOAoPYXBwZWFsX2RlYWRsaW5lGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDElAKDmhpZGRlbl9jb250ZW50GAsgASgLMjMuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5IaWRkZW5FbmZvcmNlbWVudENvbnRlbnRCA+BBAyLyAQoRRW5mb3JjZW1lbnRBcHBlYWwSPgoFc3RhdGUYASABKA4yKi5oYXdrci5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZVJlcXVlc3RTdGF0ZUID4EEDEhMKBnJlYXNvbhgCIAEoCUID4EEDEjQKC3N1Ym1pdF90aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEhwKD2RlY2lzaW9uX3JlYXNvbhgEIAEoCUID4EEDEjQKC2RlY2lkZV90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDItYBChhIaWRkZW5FbmZvcmNlbWVudENvbnRlbnQSPgoEa2luZBgBIAEoDjIrLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuUmVwb3J0VGFyZ2V0S2luZEID4EEDEhcKCmNvbnRlbnRfaWQYAiABKAlCA+BBAxIRCgRib2R5GAMgASgJQgPgQQMSGQoHcG9zdF9pZBgEIAEoCUID4EEDSACIAQESGgoIc3RvcmVfaWQYBSABKAlCA+BBA0gBiAEBQgoKCF9wb3N0X2lkQgsKCV9zdG9yZV9pZCJCChlMaXN0TXlFbmZvcmNlbWVudHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJInMKGkxpc3RNeUVuZm9yY2VtZW50c1Jlc3BvbnNlEjwKDGVuZm9yY2VtZW50cxgBIAMoCzImLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuRW5mb3JjZW1lbnQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIjYKF0dldE15RW5mb3JjZW1lbnRSZXF1ZXN0EhsKDmVuZm9yY2VtZW50X2lkGAEgASgJQgPgQQIiVwoYR2V0TXlFbmZvcmNlbWVudFJlc3BvbnNlEjsKC2VuZm9yY2VtZW50GAEgASgLMiYuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5FbmZvcmNlbWVudCJzCh5TdWJtaXRFbmZvcmNlbWVudEFwcGVhbFJlcXVlc3QSGwoOZW5mb3JjZW1lbnRfaWQYASABKAlCA+BBAhITCgZyZWFzb24YAiABKAlCA+BBAhIfCgpyZXF1ZXN0X2lkGAMgASgJQgvgQQLijM/XCAIIASJeCh9TdWJtaXRFbmZvcmNlbWVudEFwcGVhbFJlc3BvbnNlEjsKC2VuZm9yY2VtZW50GAEgASgLMiYuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5FbmZvcmNlbWVudCqeAgoQUmVwb3J0VGFyZ2V0S2luZBIiCh5SRVBPUlRfVEFSR0VUX0tJTkRfVU5TUEVDSUZJRUQQABIbChdSRVBPUlRfVEFSR0VUX0tJTkRfUE9TVBABEh4KGlJFUE9SVF9UQVJHRVRfS0lORF9DT01NRU5UEAISIgoeUkVQT1JUX1RBUkdFVF9LSU5EX0ZPUlVNX0VOVFJZEAMSHAoYUkVQT1JUX1RBUkdFVF9LSU5EX0JVWUVSEAQSHQoZUkVQT1JUX1RBUkdFVF9LSU5EX1JFVklFVxAFEiMKH1JFUE9SVF9UQVJHRVRfS0lORF9DSEFUX01FU1NBR0UQBhIjCh9SRVBPUlRfVEFSR0VUX0tJTkRfUkVWSUVXX1JFUExZEAcqjAEKDVJlcG9ydE91dGNvbWUSHgoaUkVQT1JUX09VVENPTUVfVU5TUEVDSUZJRUQQABIcChhSRVBPUlRfT1VUQ09NRV9WSU9MQVRJT04QAhIfChtSRVBPUlRfT1VUQ09NRV9OT19WSU9MQVRJT04QAyIECAEQASoWUkVQT1JUX09VVENPTUVfUEVORElORyrHAQoPRW5mb3JjZW1lbnRLaW5kEiAKHEVORk9SQ0VNRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIcChhFTkZPUkNFTUVOVF9LSU5EX1dBUk5JTkcQARImCiJFTkZPUkNFTUVOVF9LSU5EX0JVWUVSX1JFU1RSSUNUSU9OEAISJwojRU5GT1JDRU1FTlRfS0lORF9BQ0NPVU5UX1NVU1BFTlNJT04QAxIjCh9FTkZPUkNFTUVOVF9LSU5EX0hJRERFTl9DT05URU5UEAQqjwEKEEVuZm9yY2VtZW50U3RhdGUSIQodRU5GT1JDRU1FTlRfU1RBVEVfVU5TUEVDSUZJRUQQABIcChhFTkZPUkNFTUVOVF9TVEFURV9BQ1RJVkUQARIbChdFTkZPUkNFTUVOVF9TVEFURV9FTkRFRBACEh0KGUVORk9SQ0VNRU5UX1NUQVRFX1JFVk9LRUQQAzKoBgoUTW9kZXJhdGlvbkFwcFNlcnZpY2USbwoMU3VibWl0UmVwb3J0Ei4uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5TdWJtaXRSZXBvcnRSZXF1ZXN0Gi8uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5TdWJtaXRSZXBvcnRSZXNwb25zZRJ3Cg1MaXN0TXlSZXBvcnRzEi8uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5MaXN0TXlSZXBvcnRzUmVxdWVzdBowLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15UmVwb3J0c1Jlc3BvbnNlIgOQAgEShgEKEkxpc3RNeVN0b3JlUmVwb3J0cxI0Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15U3RvcmVSZXBvcnRzUmVxdWVzdBo1Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15U3RvcmVSZXBvcnRzUmVzcG9uc2UiA5ACARKGAQoSTGlzdE15RW5mb3JjZW1lbnRzEjQuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5MaXN0TXlFbmZvcmNlbWVudHNSZXF1ZXN0GjUuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5MaXN0TXlFbmZvcmNlbWVudHNSZXNwb25zZSIDkAIBEoABChBHZXRNeUVuZm9yY2VtZW50EjIuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5HZXRNeUVuZm9yY2VtZW50UmVxdWVzdBozLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuR2V0TXlFbmZvcmNlbWVudFJlc3BvbnNlIgOQAgESkAEKF1N1Ym1pdEVuZm9yY2VtZW50QXBwZWFsEjkuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5TdWJtaXRFbmZvcmNlbWVudEFwcGVhbFJlcXVlc3QaOi5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLlN1Ym1pdEVuZm9yY2VtZW50QXBwZWFsUmVzcG9uc2ViBnByb3RvMw", [file_google_api_field_behavior, file_google_api_field_info, file_google_protobuf_timestamp, file_hawkr_common_v1alpha1_policy_category, file_hawkr_seller_v1alpha1_report, file_hawkr_seller_v1alpha1_seller]);
 
 /**
  * ReportTarget 是被檢舉的對象。
@@ -288,6 +290,269 @@ export const CommunityReportSchema: GenMessage<CommunityReport> = /*@__PURE__*/
   messageDesc(file_hawkr_moderation_v1alpha1_moderation, 8);
 
 /**
+ * @generated from message hawkr.moderation.v1alpha1.Enforcement
+ */
+export type Enforcement = Message<"hawkr.moderation.v1alpha1.Enforcement"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: hawkr.moderation.v1alpha1.EnforcementKind kind = 2;
+   */
+  kind: EnforcementKind;
+
+  /**
+   * @generated from field: hawkr.moderation.v1alpha1.EnforcementState state = 3;
+   */
+  state: EnforcementState;
+
+  /**
+   * @generated from field: hawkr.common.v1alpha1.PolicyCategory category = 4;
+   */
+  category: PolicyCategory;
+
+  /**
+   * @generated from field: string statement = 5;
+   */
+  statement: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 6;
+   */
+  createTime?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp end_time = 7;
+   */
+  endTime?: Timestamp | undefined;
+
+  /**
+   * @generated from field: hawkr.moderation.v1alpha1.EnforcementAppeal appeal = 8;
+   */
+  appeal?: EnforcementAppeal | undefined;
+
+  /**
+   * @generated from field: bool can_appeal = 9;
+   */
+  canAppeal: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp appeal_deadline = 10;
+   */
+  appealDeadline?: Timestamp | undefined;
+
+  /**
+   * @generated from field: hawkr.moderation.v1alpha1.HiddenEnforcementContent hidden_content = 11;
+   */
+  hiddenContent?: HiddenEnforcementContent | undefined;
+};
+
+/**
+ * Describes the message hawkr.moderation.v1alpha1.Enforcement.
+ * Use `create(EnforcementSchema)` to create a new message.
+ */
+export const EnforcementSchema: GenMessage<Enforcement> = /*@__PURE__*/
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 9);
+
+/**
+ * @generated from message hawkr.moderation.v1alpha1.EnforcementAppeal
+ */
+export type EnforcementAppeal = Message<"hawkr.moderation.v1alpha1.EnforcementAppeal"> & {
+  /**
+   * @generated from field: hawkr.seller.v1alpha1.MeasureRequestState state = 1;
+   */
+  state: MeasureRequestState;
+
+  /**
+   * @generated from field: string reason = 2;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp submit_time = 3;
+   */
+  submitTime?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string decision_reason = 4;
+   */
+  decisionReason: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp decide_time = 5;
+   */
+  decideTime?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message hawkr.moderation.v1alpha1.EnforcementAppeal.
+ * Use `create(EnforcementAppealSchema)` to create a new message.
+ */
+export const EnforcementAppealSchema: GenMessage<EnforcementAppeal> = /*@__PURE__*/
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 10);
+
+/**
+ * @generated from message hawkr.moderation.v1alpha1.HiddenEnforcementContent
+ */
+export type HiddenEnforcementContent = Message<"hawkr.moderation.v1alpha1.HiddenEnforcementContent"> & {
+  /**
+   * @generated from field: hawkr.moderation.v1alpha1.ReportTargetKind kind = 1;
+   */
+  kind: ReportTargetKind;
+
+  /**
+   * @generated from field: string content_id = 2;
+   */
+  contentId: string;
+
+  /**
+   * @generated from field: string body = 3;
+   */
+  body: string;
+
+  /**
+   * @generated from field: optional string post_id = 4;
+   */
+  postId?: string | undefined;
+
+  /**
+   * @generated from field: optional string store_id = 5;
+   */
+  storeId?: string | undefined;
+};
+
+/**
+ * Describes the message hawkr.moderation.v1alpha1.HiddenEnforcementContent.
+ * Use `create(HiddenEnforcementContentSchema)` to create a new message.
+ */
+export const HiddenEnforcementContentSchema: GenMessage<HiddenEnforcementContent> = /*@__PURE__*/
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 11);
+
+/**
+ * @generated from message hawkr.moderation.v1alpha1.ListMyEnforcementsRequest
+ */
+export type ListMyEnforcementsRequest = Message<"hawkr.moderation.v1alpha1.ListMyEnforcementsRequest"> & {
+  /**
+   * @generated from field: int32 page_size = 1;
+   */
+  pageSize: number;
+
+  /**
+   * @generated from field: string page_token = 2;
+   */
+  pageToken: string;
+};
+
+/**
+ * Describes the message hawkr.moderation.v1alpha1.ListMyEnforcementsRequest.
+ * Use `create(ListMyEnforcementsRequestSchema)` to create a new message.
+ */
+export const ListMyEnforcementsRequestSchema: GenMessage<ListMyEnforcementsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 12);
+
+/**
+ * @generated from message hawkr.moderation.v1alpha1.ListMyEnforcementsResponse
+ */
+export type ListMyEnforcementsResponse = Message<"hawkr.moderation.v1alpha1.ListMyEnforcementsResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.moderation.v1alpha1.Enforcement enforcements = 1;
+   */
+  enforcements: Enforcement[];
+
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
+
+/**
+ * Describes the message hawkr.moderation.v1alpha1.ListMyEnforcementsResponse.
+ * Use `create(ListMyEnforcementsResponseSchema)` to create a new message.
+ */
+export const ListMyEnforcementsResponseSchema: GenMessage<ListMyEnforcementsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 13);
+
+/**
+ * @generated from message hawkr.moderation.v1alpha1.GetMyEnforcementRequest
+ */
+export type GetMyEnforcementRequest = Message<"hawkr.moderation.v1alpha1.GetMyEnforcementRequest"> & {
+  /**
+   * @generated from field: string enforcement_id = 1;
+   */
+  enforcementId: string;
+};
+
+/**
+ * Describes the message hawkr.moderation.v1alpha1.GetMyEnforcementRequest.
+ * Use `create(GetMyEnforcementRequestSchema)` to create a new message.
+ */
+export const GetMyEnforcementRequestSchema: GenMessage<GetMyEnforcementRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 14);
+
+/**
+ * @generated from message hawkr.moderation.v1alpha1.GetMyEnforcementResponse
+ */
+export type GetMyEnforcementResponse = Message<"hawkr.moderation.v1alpha1.GetMyEnforcementResponse"> & {
+  /**
+   * @generated from field: hawkr.moderation.v1alpha1.Enforcement enforcement = 1;
+   */
+  enforcement?: Enforcement | undefined;
+};
+
+/**
+ * Describes the message hawkr.moderation.v1alpha1.GetMyEnforcementResponse.
+ * Use `create(GetMyEnforcementResponseSchema)` to create a new message.
+ */
+export const GetMyEnforcementResponseSchema: GenMessage<GetMyEnforcementResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 15);
+
+/**
+ * @generated from message hawkr.moderation.v1alpha1.SubmitEnforcementAppealRequest
+ */
+export type SubmitEnforcementAppealRequest = Message<"hawkr.moderation.v1alpha1.SubmitEnforcementAppealRequest"> & {
+  /**
+   * @generated from field: string enforcement_id = 1;
+   */
+  enforcementId: string;
+
+  /**
+   * @generated from field: string reason = 2;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: string request_id = 3;
+   */
+  requestId: string;
+};
+
+/**
+ * Describes the message hawkr.moderation.v1alpha1.SubmitEnforcementAppealRequest.
+ * Use `create(SubmitEnforcementAppealRequestSchema)` to create a new message.
+ */
+export const SubmitEnforcementAppealRequestSchema: GenMessage<SubmitEnforcementAppealRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 16);
+
+/**
+ * @generated from message hawkr.moderation.v1alpha1.SubmitEnforcementAppealResponse
+ */
+export type SubmitEnforcementAppealResponse = Message<"hawkr.moderation.v1alpha1.SubmitEnforcementAppealResponse"> & {
+  /**
+   * @generated from field: hawkr.moderation.v1alpha1.Enforcement enforcement = 1;
+   */
+  enforcement?: Enforcement | undefined;
+};
+
+/**
+ * Describes the message hawkr.moderation.v1alpha1.SubmitEnforcementAppealResponse.
+ * Use `create(SubmitEnforcementAppealResponseSchema)` to create a new message.
+ */
+export const SubmitEnforcementAppealResponseSchema: GenMessage<SubmitEnforcementAppealResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 17);
+
+/**
  * ReportTargetKind 是檢舉對象的種類。
  *
  * @generated from enum hawkr.moderation.v1alpha1.ReportTargetKind
@@ -381,6 +646,73 @@ export const ReportOutcomeSchema: GenEnum<ReportOutcome> = /*@__PURE__*/
   enumDesc(file_hawkr_moderation_v1alpha1_moderation, 1);
 
 /**
+ * @generated from enum hawkr.moderation.v1alpha1.EnforcementKind
+ */
+export enum EnforcementKind {
+  /**
+   * @generated from enum value: ENFORCEMENT_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: ENFORCEMENT_KIND_WARNING = 1;
+   */
+  WARNING = 1,
+
+  /**
+   * @generated from enum value: ENFORCEMENT_KIND_BUYER_RESTRICTION = 2;
+   */
+  BUYER_RESTRICTION = 2,
+
+  /**
+   * @generated from enum value: ENFORCEMENT_KIND_ACCOUNT_SUSPENSION = 3;
+   */
+  ACCOUNT_SUSPENSION = 3,
+
+  /**
+   * @generated from enum value: ENFORCEMENT_KIND_HIDDEN_CONTENT = 4;
+   */
+  HIDDEN_CONTENT = 4,
+}
+
+/**
+ * Describes the enum hawkr.moderation.v1alpha1.EnforcementKind.
+ */
+export const EnforcementKindSchema: GenEnum<EnforcementKind> = /*@__PURE__*/
+  enumDesc(file_hawkr_moderation_v1alpha1_moderation, 2);
+
+/**
+ * @generated from enum hawkr.moderation.v1alpha1.EnforcementState
+ */
+export enum EnforcementState {
+  /**
+   * @generated from enum value: ENFORCEMENT_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: ENFORCEMENT_STATE_ACTIVE = 1;
+   */
+  ACTIVE = 1,
+
+  /**
+   * @generated from enum value: ENFORCEMENT_STATE_ENDED = 2;
+   */
+  ENDED = 2,
+
+  /**
+   * @generated from enum value: ENFORCEMENT_STATE_REVOKED = 3;
+   */
+  REVOKED = 3,
+}
+
+/**
+ * Describes the enum hawkr.moderation.v1alpha1.EnforcementState.
+ */
+export const EnforcementStateSchema: GenEnum<EnforcementState> = /*@__PURE__*/
+  enumDesc(file_hawkr_moderation_v1alpha1_moderation, 3);
+
+/**
  * ModerationAppService 是登入的買家檢舉與讀自己的檢舉；對聊天訊息的檢舉，檢舉人是買家或店家：由訊息所屬的對話推導呼叫者是哪一方（店家由呼叫者此刻的店推導，請求不帶身分）。
  * 管理員等非顧客帳號的身分不能呼叫（permission_denied）。
  *
@@ -417,6 +749,30 @@ export const ModerationAppService: GenService<{
     methodKind: "unary";
     input: typeof ListMyStoreReportsRequestSchema;
     output: typeof ListMyStoreReportsResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.moderation.v1alpha1.ModerationAppService.ListMyEnforcements
+   */
+  listMyEnforcements: {
+    methodKind: "unary";
+    input: typeof ListMyEnforcementsRequestSchema;
+    output: typeof ListMyEnforcementsResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.moderation.v1alpha1.ModerationAppService.GetMyEnforcement
+   */
+  getMyEnforcement: {
+    methodKind: "unary";
+    input: typeof GetMyEnforcementRequestSchema;
+    output: typeof GetMyEnforcementResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.moderation.v1alpha1.ModerationAppService.SubmitEnforcementAppeal
+   */
+  submitEnforcementAppeal: {
+    methodKind: "unary";
+    input: typeof SubmitEnforcementAppealRequestSchema;
+    output: typeof SubmitEnforcementAppealResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_hawkr_moderation_v1alpha1_moderation, 0);

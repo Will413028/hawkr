@@ -634,3 +634,11 @@ func TestModerationCaseKindRequiresTheCasesListPermission(t *testing.T) {
 		}
 	}
 }
+
+func TestAHideAppealItemPointsAtItsModerationCase(t *testing.T) {
+	caseID, requestID := uuid.NewV7(), uuid.NewV7()
+	got, err := toProto(rq.Item{Kind: rq.MeasureAppeal, ItemID: requestID.String(), CaseID: &caseID, RequestID: &requestID})
+	if err != nil || got.GetModerationCaseId() != caseID.String() {
+		t.Fatalf("隱藏的申覆要連到案件：%v %v", got, err)
+	}
+}

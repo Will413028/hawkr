@@ -107,7 +107,7 @@ func TestAnAppealFiledInTimeAndDecidedAfterTheDeadlineStillReopensTheStore(t *te
 		t.Fatalf("有待處理的申覆時清理暫停：purged=%d", n)
 	}
 	cur := f.measureOf(t, m.ID)
-	_, err = f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: cur.Version, Outcome: RequestAccepted, Reason: "證明營業中"})
+	_, err = decideMeasureAppeal(ctx, f.module, m.ID, DecideAppealInput{Action: "test", AdminID: 9, ExpectedVersion: cur.Version, Outcome: RequestAccepted, Reason: "證明營業中"})
 	must(t, err)
 	back := f.storeRow(t, s.StoreID)
 	if back.Status != seller.Active || back.Closure != nil || back.StoreCode != s.StoreCode || !f.isSeller(t, accountID) {
@@ -223,7 +223,7 @@ func TestLegalHoldCoversTheWholeAccountAndLinkedAccounts(t *testing.T) {
 		t.Fatalf("申覆待處理：舊 stint 過期也不清（purged=%d）", n)
 	}
 	cur := f.measureOf(t, m.ID)
-	_, err = f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: cur.Version, Outcome: RequestRejected, Reason: "不成立"})
+	_, err = decideMeasureAppeal(ctx, f.module, m.ID, DecideAppealInput{Action: "test", AdminID: 9, ExpectedVersion: cur.Version, Outcome: RequestRejected, Reason: "不成立"})
 	must(t, err)
 	n, err = f.seller.PurgePII(ctx)
 	must(t, err)
@@ -448,7 +448,7 @@ func TestLinkedAccountsListCreateAndCascade(t *testing.T) {
 	f.effect(t, f.measureOf(t, lm.ID))
 	f.appeal(t, accountB, f.measureOf(t, lm.ID), "我不是同一人")
 	cur := f.measureOf(t, lm.ID)
-	_, err = f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: lm.ID, AdminID: 9, ExpectedVersion: cur.Version, Outcome: RequestAccepted, Reason: "查證"})
+	_, err = decideMeasureAppeal(ctx, f.module, lm.ID, DecideAppealInput{Action: "test", AdminID: 9, ExpectedVersion: cur.Version, Outcome: RequestAccepted, Reason: "查證"})
 	must(t, err)
 	if f.measureOf(t, lm.ID).Status != MeasureStatusRevoked || f.measureOf(t, source.ID).Status != MeasureStatusEnforced || f.storeRow(t, sB.StoreID).Status != seller.Active {
 		t.Fatal("關聯措施撤銷不影響來源、店家重開")
@@ -495,7 +495,7 @@ func TestSourceRevocationCascadesInTheSameTransactionOnEveryPath(t *testing.T) {
 			case "appeal":
 				f.appeal(t, accountA, cur, "異議")
 				cur = f.measureOf(t, source.ID)
-				_, err = f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: source.ID, AdminID: 9, ExpectedVersion: cur.Version, Outcome: RequestAccepted, Reason: "成立"})
+				_, err = decideMeasureAppeal(ctx, f.module, source.ID, DecideAppealInput{Action: "test", AdminID: 9, ExpectedVersion: cur.Version, Outcome: RequestAccepted, Reason: "成立"})
 			case "finding":
 				origin := f.measureOf(t, finding.ID)
 				_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: origin.ID, AdminID: 9, ExpectedVersion: origin.Version, Reason: RevokeOther, RevokeFindings: true})
@@ -728,7 +728,7 @@ func TestSourceRevocationRollsBackTogetherWithTheCascade(t *testing.T) {
 			run := func() error {
 				cur := f.measureOf(t, source.ID)
 				if path == "appeal" {
-					_, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: source.ID, AdminID: 9, ExpectedVersion: cur.Version, Outcome: RequestAccepted, Reason: "成立"})
+					_, err := decideMeasureAppeal(ctx, f.module, source.ID, DecideAppealInput{Action: "test", AdminID: 9, ExpectedVersion: cur.Version, Outcome: RequestAccepted, Reason: "成立"})
 					return err
 				}
 				_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: source.ID, AdminID: 9, ExpectedVersion: cur.Version, Reason: RevokeOther})

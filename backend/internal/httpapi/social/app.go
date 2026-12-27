@@ -35,20 +35,19 @@ type Writes interface {
 
 type App struct {
 	*presenter
-	writes   Writes
-	authored Authored
-	owner    Owner
-	runner   DelegationRunner
-	idem     rpc.IdempotencyStore
+	writes Writes
+	owner  Owner
+	runner DelegationRunner
+	idem   rpc.IdempotencyStore
 }
 
 var _ socialv1alpha1connect.SocialAppServiceHandler = (*App)(nil)
 
-func NewApp(writes Writes, authored Authored, owner Owner, runner DelegationRunner, idem rpc.IdempotencyStore, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, log *slog.Logger) (*App, error) {
-	return newApp(declarations, writes, authored, owner, runner, idem, buyers, stores, products, images, webOrigin, log)
+func NewApp(writes Writes, owner Owner, runner DelegationRunner, idem rpc.IdempotencyStore, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, log *slog.Logger) (*App, error) {
+	return newApp(declarations, writes, owner, runner, idem, buyers, stores, products, images, webOrigin, log)
 }
 
-func newApp(table map[string]declaration, writes Writes, authored Authored, owner Owner, runner DelegationRunner, idem rpc.IdempotencyStore, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, log *slog.Logger) (*App, error) {
+func newApp(table map[string]declaration, writes Writes, owner Owner, runner DelegationRunner, idem rpc.IdempotencyStore, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, log *slog.Logger) (*App, error) {
 	if log == nil {
 		return nil, fmt.Errorf("httpapi/social：需要 logger")
 	}
@@ -61,7 +60,7 @@ func newApp(table map[string]declaration, writes Writes, authored Authored, owne
 	if err := checkDeclarations(table, serviceDescriptor()); err != nil {
 		return nil, err
 	}
-	return &App{runner: runner, idem: idem, presenter: &presenter{buyers: buyers, stores: stores, products: products, ownerView: true, images: images, webOrigin: webOrigin, log: log, liked: noViewerLikes}, writes: writes, authored: authored, owner: owner}, nil
+	return &App{runner: runner, idem: idem, presenter: &presenter{buyers: buyers, stores: stores, products: products, ownerView: true, images: images, webOrigin: webOrigin, log: log, liked: noViewerLikes}, writes: writes, owner: owner}, nil
 }
 
 func noViewerLikes(context.Context, int64, []uuid.UUID) (map[uuid.UUID]bool, error) {

@@ -1101,7 +1101,7 @@ type SubmitAppealInput struct {
 
 type DecideAppealInput struct {
 	Action          string
-	MeasureID       uuid.UUID
+	RequestID       uuid.UUID
 	AdminID         int64
 	ExpectedVersion int64
 	Outcome         RequestState

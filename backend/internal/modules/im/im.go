@@ -114,6 +114,7 @@ type (
 	ReportedChatMessage = model.ReportedChatMessage
 	HideInput           = model.HideInput
 	RestoreInput        = model.RestoreInput
+	HiddenContent       = model.HiddenContent
 	Hide                = model.Hide
 
 	TakedownContentError = write.TakedownContentError
@@ -238,6 +239,10 @@ func (m *Module) MarkRead(ctx context.Context, conversationID uuid.UUID, p Party
 }
 
 func (m *Module) MarkAllRead(ctx context.Context, p Party) error { return m.write.MarkAllRead(ctx, p) }
+
+func (m *Module) HiddenContentsByHideIDs(ctx context.Context, hideIDs []uuid.UUID) ([]HiddenContent, error) {
+	return m.write.HiddenContentsByHideIDs(ctx, hideIDs)
+}
 
 func (m *Module) Hide(ctx context.Context, in HideInput) (Hide, error) { return m.write.Hide(ctx, in) }
 

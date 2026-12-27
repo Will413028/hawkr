@@ -18,3 +18,9 @@ SELECT EXISTS (SELECT 1 FROM review.hides WHERE review_id = sqlc.arg(review_id) 
 -- name: TakenDownReplyIDs :many
 SELECT review_id FROM review.content_takedowns
 WHERE review_id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: HiddenContentByHideIDs :many
+SELECT h.id AS hide_id, r.id AS review_id, r.store_id, COALESCE(r.content, '')::text AS body, h.reason_text
+FROM review.hides h
+JOIN review.reviews r ON r.id = h.review_id
+WHERE h.id = ANY(sqlc.arg(hide_ids)::uuid[]);

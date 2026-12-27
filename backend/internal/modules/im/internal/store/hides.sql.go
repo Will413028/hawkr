@@ -23,6 +23,48 @@ func (q *Queries) HasActiveHide(ctx context.Context, messageID uuid.UUID) (bool,
 	return exists, err
 }
 
+const hiddenContentByHideIDs = `-- name: HiddenContentByHideIDs :many
+SELECT h.id AS hide_id, m.id AS message_id, c.store_id, COALESCE(m.content, '')::text AS body, h.reason_text
+FROM im.hides h
+JOIN im.messages m ON m.id = h.message_id
+JOIN im.conversations c ON c.id = m.conversation_id
+WHERE h.id = ANY($1::uuid[])
+`
+
+type HiddenContentByHideIDsRow struct {
+	HideID     uuid.UUID
+	MessageID  uuid.UUID
+	StoreID    int64
+	Body       string
+	ReasonText string
+}
+
+func (q *Queries) HiddenContentByHideIDs(ctx context.Context, hideIds []uuid.UUID) ([]HiddenContentByHideIDsRow, error) {
+	rows, err := q.db.Query(ctx, hiddenContentByHideIDs, hideIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HiddenContentByHideIDsRow{}
+	for rows.Next() {
+		var i HiddenContentByHideIDsRow
+		if err := rows.Scan(
+			&i.HideID,
+			&i.MessageID,
+			&i.StoreID,
+			&i.Body,
+			&i.ReasonText,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertHide = `-- name: InsertHide :one
 INSERT INTO im.hides (id, message_id, reason_category, reason_text, source_ref, admin_id, hidden_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7)

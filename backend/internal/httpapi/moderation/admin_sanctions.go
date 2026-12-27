@@ -33,7 +33,7 @@ type Sanctions interface {
 	RevokeMeasure(context.Context, moderation.RevokeMeasureInput) (moderation.Measure, error)
 	ScheduleMeasureReview(context.Context, moderation.ScheduleReviewInput) (moderation.Measure, error)
 	MarkLinkedAccountReviewed(context.Context, moderation.MarkLinkedAccountReviewedInput) error
-	DecideAppeal(context.Context, moderation.DecideAppealInput) (moderation.Measure, error)
+	DecideAppeal(context.Context, moderation.DecideAppealInput) (moderation.DecideAppealResult, error)
 	DecideRemediation(context.Context, moderation.DecideRemediationInput) (moderation.Measure, error)
 	CreateMeasureNote(context.Context, moderation.CreateMeasureNoteInput) (moderation.GovernanceNote, error)
 	MeasureNotes(context.Context, moderation.MeasureNoteListInput) (moderation.NotePage, error)
@@ -62,7 +62,7 @@ var (
 	endMeasurePaths         = rpc.FieldPaths{"ExpectedVersion": "etag"}
 	revokeMeasurePaths      = rpc.FieldPaths{"ExpectedVersion": "etag", "Reason": "reason", "RevokeFindings": "revoke_findings"}
 	scheduleReviewPaths     = rpc.FieldPaths{"ExpectedVersion": "etag"}
-	decideAppealPaths       = rpc.FieldPaths{"Outcome": "decision", "ExpectedVersion": "etag"}
+	decideAppealPaths       = rpc.FieldPaths{"Outcome": "decision", "ExpectedVersion": "etag", "RequestID": "request_id"}
 	decideRemediationPaths  = rpc.FieldPaths{"Outcome": "decision", "ExpectedVersion": "etag"}
 	resolveMatchReviewPaths = rpc.FieldPaths{"ExpectedVersion": "etag", "Decision": "decision", "Category": "category", "Severity": "severity", "Statement": "statement", "Note": "note"}
 	listMeasuresPaths       = rpc.FieldPaths{}

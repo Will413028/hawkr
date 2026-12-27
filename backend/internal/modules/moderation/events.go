@@ -32,3 +32,5 @@ type BuyerMeasureCreated = buyermeasure.BuyerMeasureCreated
 type BuyerMeasureRevised = buyermeasure.BuyerMeasureRevised
 
 type BuyerMeasureEnded = buyermeasure.BuyerMeasureEnded
+
+type EnforcementAppealDecided = buyermeasure.EnforcementAppealDecided

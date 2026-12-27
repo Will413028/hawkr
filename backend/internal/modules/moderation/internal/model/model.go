@@ -6,6 +6,7 @@ import (
 
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -183,6 +184,7 @@ type CaseFinding struct {
 	MeasureID  *uuid.UUID
 	Hidden     bool
 	RevokeNote string
+	Appeal     *sanction.MeasureRequest
 }
 
 func (f CaseFinding) CanRevokeHide() bool { return f.Hidden && f.Enforced }

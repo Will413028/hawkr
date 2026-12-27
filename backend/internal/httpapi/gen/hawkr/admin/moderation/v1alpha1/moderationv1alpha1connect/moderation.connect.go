@@ -196,10 +196,6 @@ type ModerationAdminServiceClient interface {
 	// 這一對必須是銀行帳號 fingerprint 命中的關聯帳號，措施或命中不存在回 not_found。冪等：已標過回成功、不改原來的時間與管理員。不改 measures，所以不帶 etag，
 	// 措施的 etag 不變。權限是獨立的 seller.measures.review_linked_account（adminauth 一支方法一個權限）。
 	MarkLinkedAccountReviewed(context.Context, *connect.Request[v1alpha1.MarkLinkedAccountReviewedRequest]) (*connect.Response[v1alpha1.MarkLinkedAccountReviewedResponse], error)
-	// DecideAppeal 裁定措施的申覆：ACCEPTED 在同一個 transaction 撤銷措施並解除效果（revoke_findings 為 true 時一併撤銷認定；終止合作的
-	// 恢復店家與關聯終止的連帶撤銷同 RevokeMeasure）；終止合作期滿前提出的申覆，期滿後仍可裁定；
-	// REJECTED 措施不變。兩者都必須附理由，賣家看得到。只有待處理的申覆可以。etag 必填；etag 不符（包含裁定已經生效後再帶舊
-	// etag 送一次）一律回 aborted（VERSION_CONFLICT），不寫入。
 	DecideAppeal(context.Context, *connect.Request[v1alpha1.DecideAppealRequest]) (*connect.Response[v1alpha1.DecideAppealResponse], error)
 	// DecideRemediation 裁定措施待處理的解除請求（賣家依條款第 17.4 條檢具事證請求解除，RISK 依據）：ACCEPTED 在同一個 transaction 寫一版
 	// end_time = 現在（作者是裁定的管理員、statement 不變）並重算停權狀態，措施 state 變 ENDED；這不是撤銷，認定與撤銷原因都不動，
@@ -656,10 +652,6 @@ type ModerationAdminServiceHandler interface {
 	// 這一對必須是銀行帳號 fingerprint 命中的關聯帳號，措施或命中不存在回 not_found。冪等：已標過回成功、不改原來的時間與管理員。不改 measures，所以不帶 etag，
 	// 措施的 etag 不變。權限是獨立的 seller.measures.review_linked_account（adminauth 一支方法一個權限）。
 	MarkLinkedAccountReviewed(context.Context, *connect.Request[v1alpha1.MarkLinkedAccountReviewedRequest]) (*connect.Response[v1alpha1.MarkLinkedAccountReviewedResponse], error)
-	// DecideAppeal 裁定措施的申覆：ACCEPTED 在同一個 transaction 撤銷措施並解除效果（revoke_findings 為 true 時一併撤銷認定；終止合作的
-	// 恢復店家與關聯終止的連帶撤銷同 RevokeMeasure）；終止合作期滿前提出的申覆，期滿後仍可裁定；
-	// REJECTED 措施不變。兩者都必須附理由，賣家看得到。只有待處理的申覆可以。etag 必填；etag 不符（包含裁定已經生效後再帶舊
-	// etag 送一次）一律回 aborted（VERSION_CONFLICT），不寫入。
 	DecideAppeal(context.Context, *connect.Request[v1alpha1.DecideAppealRequest]) (*connect.Response[v1alpha1.DecideAppealResponse], error)
 	// DecideRemediation 裁定措施待處理的解除請求（賣家依條款第 17.4 條檢具事證請求解除，RISK 依據）：ACCEPTED 在同一個 transaction 寫一版
 	// end_time = 現在（作者是裁定的管理員、statement 不變）並重算停權狀態，措施 state 變 ENDED；這不是撤銷，認定與撤銷原因都不動，

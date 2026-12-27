@@ -26,6 +26,15 @@ public protocol Hawkr_Moderation_V1alpha1_ModerationAppServiceClientInterface: S
     /// 每筆的 subject 是 community（對象與結果）。page_token 不透明，換了查詢就不能沿用。停權的帳號也可以呼叫；沒有店回 not_found，店家退場後沒有此刻的店，所以讀不到。
     @available(iOS 13, *)
     func `listMyStoreReports`(request: Hawkr_Moderation_V1alpha1_ListMyStoreReportsRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Moderation_V1alpha1_ListMyStoreReportsResponse>
+
+    @available(iOS 13, *)
+    func `listMyEnforcements`(request: Hawkr_Moderation_V1alpha1_ListMyEnforcementsRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Moderation_V1alpha1_ListMyEnforcementsResponse>
+
+    @available(iOS 13, *)
+    func `getMyEnforcement`(request: Hawkr_Moderation_V1alpha1_GetMyEnforcementRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Moderation_V1alpha1_GetMyEnforcementResponse>
+
+    @available(iOS 13, *)
+    func `submitEnforcementAppeal`(request: Hawkr_Moderation_V1alpha1_SubmitEnforcementAppealRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Moderation_V1alpha1_SubmitEnforcementAppealResponse>
 }
 
 /// Concrete implementation of `Hawkr_Moderation_V1alpha1_ModerationAppServiceClientInterface`.
@@ -51,11 +60,29 @@ public final class Hawkr_Moderation_V1alpha1_ModerationAppServiceClient: Hawkr_M
         return await self.client.unary(path: "/hawkr.moderation.v1alpha1.ModerationAppService/ListMyStoreReports", idempotencyLevel: .noSideEffects, request: request, headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `listMyEnforcements`(request: Hawkr_Moderation_V1alpha1_ListMyEnforcementsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Moderation_V1alpha1_ListMyEnforcementsResponse> {
+        return await self.client.unary(path: "/hawkr.moderation.v1alpha1.ModerationAppService/ListMyEnforcements", idempotencyLevel: .noSideEffects, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `getMyEnforcement`(request: Hawkr_Moderation_V1alpha1_GetMyEnforcementRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Moderation_V1alpha1_GetMyEnforcementResponse> {
+        return await self.client.unary(path: "/hawkr.moderation.v1alpha1.ModerationAppService/GetMyEnforcement", idempotencyLevel: .noSideEffects, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `submitEnforcementAppeal`(request: Hawkr_Moderation_V1alpha1_SubmitEnforcementAppealRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Moderation_V1alpha1_SubmitEnforcementAppealResponse> {
+        return await self.client.unary(path: "/hawkr.moderation.v1alpha1.ModerationAppService/SubmitEnforcementAppeal", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let submitReport = Connect.MethodSpec(name: "SubmitReport", service: "hawkr.moderation.v1alpha1.ModerationAppService", type: .unary)
             public static let listMyReports = Connect.MethodSpec(name: "ListMyReports", service: "hawkr.moderation.v1alpha1.ModerationAppService", type: .unary)
             public static let listMyStoreReports = Connect.MethodSpec(name: "ListMyStoreReports", service: "hawkr.moderation.v1alpha1.ModerationAppService", type: .unary)
+            public static let listMyEnforcements = Connect.MethodSpec(name: "ListMyEnforcements", service: "hawkr.moderation.v1alpha1.ModerationAppService", type: .unary)
+            public static let getMyEnforcement = Connect.MethodSpec(name: "GetMyEnforcement", service: "hawkr.moderation.v1alpha1.ModerationAppService", type: .unary)
+            public static let submitEnforcementAppeal = Connect.MethodSpec(name: "SubmitEnforcementAppeal", service: "hawkr.moderation.v1alpha1.ModerationAppService", type: .unary)
         }
     }
 }

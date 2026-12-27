@@ -154,7 +154,7 @@ func ToAdminMeasure(m moderation.Measure) *modpb.Measure {
 		out.Revisions = append(out.Revisions, toRevision(r))
 	}
 	for _, r := range m.EffectiveRequests() {
-		out.Requests = append(out.Requests, toAdminRequest(r))
+		out.Requests = append(out.Requests, ToAdminRequest(r))
 	}
 	if next := m.NextRemediationTime(); next != nil {
 		out.NextRemediationTime = timestamppb.New(*next)
@@ -194,7 +194,7 @@ func toLinkedAccount(l moderation.LinkedAccount) *modpb.LinkedAccount {
 	return out
 }
 
-func toAdminRequest(r moderation.MeasureRequest) *modpb.MeasureRequest {
+func ToAdminRequest(r moderation.MeasureRequest) *modpb.MeasureRequest {
 	out := &modpb.MeasureRequest{
 		Id: r.ID.String(), Kind: rpc.EnumToProto[pb.MeasureRequestKind](r.Kind), State: rpc.EnumToProto[pb.MeasureRequestState](r.State), Reason: r.Reason,
 		SubmitTime: timestamppb.New(r.SubmittedAt), DecisionReason: deref(r.DecisionReason),

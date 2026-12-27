@@ -558,27 +558,31 @@ func (h *Admin) DecideAppeal(ctx context.Context, req *connect.Request[adminpb.D
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseUUID("measure_id", req.Msg.GetMeasureId())
+	id, err := rpc.ParseUUID("request_id", req.Msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
-	version, err := rpc.RequiredVersionField(req.Msg.GetEtag(), "etag")
-	if err != nil {
-		return nil, err
+	var version int64
+	if req.Msg.GetEtag() != "" {
+		if version, err = rpc.RequiredVersionField(req.Msg.GetEtag(), "etag"); err != nil {
+			return nil, err
+		}
 	}
-	m, err := h.sanctions.DecideAppeal(ctx, moderation.DecideAppealInput{
+	decided, err := h.sanctions.DecideAppeal(ctx, moderation.DecideAppealInput{
 		Action:    req.Spec().Procedure,
-		MeasureID: id, AdminID: adminID, ExpectedVersion: version, Outcome: rpc.EnumFromProto[moderation.RequestState](req.Msg.GetDecision()),
+		RequestID: id, AdminID: adminID, ExpectedVersion: version, Outcome: rpc.EnumFromProto[moderation.RequestState](req.Msg.GetDecision()),
 		Reason: req.Msg.GetReason(), RevokeFindings: req.Msg.GetRevokeFindings(),
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, decideAppealPaths)
 	}
-	measure, err := httpseller.AdminMeasure(ctx, h.links, m)
-	if err != nil {
-		return nil, err
+	out := &adminpb.DecideAppealResponse{}
+	if decided.Measure != nil {
+		if out.Measure, err = httpseller.AdminMeasure(ctx, h.links, *decided.Measure); err != nil {
+			return nil, err
+		}
 	}
-	return connect.NewResponse(&adminpb.DecideAppealResponse{Measure: measure}), nil
+	return connect.NewResponse(out), nil
 }
 
 func (h *Admin) DecideRemediation(ctx context.Context, req *connect.Request[adminpb.DecideRemediationRequest]) (*connect.Response[adminpb.DecideRemediationResponse], error) {

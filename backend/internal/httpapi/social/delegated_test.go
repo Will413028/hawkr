@@ -306,7 +306,7 @@ func newDelegatedEnv(t *testing.T, sessions map[string]moddelegation.DelegationS
 	logs := &bytes.Buffer{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
 	idem := &fakeIdem{}
-	h, err := NewApp(&fakeWrites{}, &fakeWrites{}, p, r, idem, noBuyers{}, delegatedCards{}, &fakeProducts{}, images, web, logger)
+	h, err := NewApp(&fakeWrites{}, p, r, idem, noBuyers{}, delegatedCards{}, &fakeProducts{}, images, web, logger)
 	if err != nil {
 		t.Fatal(err)
 	}

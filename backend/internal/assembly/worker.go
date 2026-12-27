@@ -19,7 +19,7 @@ type Worker struct {
 
 func NewWorker(m *Modules, r WorkerResources) *Worker {
 	sanctions := moderation.NewSanctions(moderation.SanctionsDeps{
-		Jobs: m.Jobs, DB: m.DB, Events: m.Bus, Social: m.Social, Review: m.Review, IM: m.IM, Seller: m.Seller, Catalog: m.Catalog, Identity: m.Identity,
+		Jobs: m.Jobs, DB: m.DB, Events: m.Bus, Social: m.Social, Review: m.Review, IM: m.IM, Seller: m.Seller, Catalog: m.Catalog, Identity: m.Identity, Buyer: m.Buyer,
 		Media: m.Media, Payment: m.Payment, Calendar: m.Calendar, ContentMatch: m.ContentMatch, Audit: m.Audit, Now: m.Now, Logger: m.Logger,
 	})
 	return &Worker{

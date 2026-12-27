@@ -135,12 +135,12 @@ func TestAdminMeasureWritesLeaveOneAuditRecordEach(t *testing.T) {
 		accountID, _, m := f.appealable(t)
 		f.appeal(t, accountID, m, "誤判")
 		current := f.measureOf(t, m.ID)
-		in := DecideAppealInput{Action: "/test/DecideAppeal", MeasureID: m.ID, AdminID: 9, ExpectedVersion: current.Version + 100, Outcome: RequestRejected, Reason: "維持"}
+		in := DecideAppealInput{Action: "/test/DecideAppeal", AdminID: 9, ExpectedVersion: current.Version + 100, Outcome: RequestRejected, Reason: "維持"}
 		before := f.auditRows(t)
-		_, err := f.module.DecideAppeal(ctx, in)
+		_, err := decideMeasureAppeal(ctx, f.module, m.ID, in)
 		f.assertNoAudit(t, in.Action, before, err, apperr.KindVersionConflict)
 		in.ExpectedVersion = current.Version
-		_, err = f.module.DecideAppeal(ctx, in)
+		_, err = decideMeasureAppeal(ctx, f.module, m.ID, in)
 		must(t, err)
 		f.assertOneAudit(t, in.Action, m.ID, 9, before)
 	})

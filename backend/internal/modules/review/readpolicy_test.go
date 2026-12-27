@@ -96,6 +96,7 @@ var nonPublicReads = map[string]bool{
 	"MarkReviewImageWithdrawn": true, "ListDeactivatedBuyersWithPublicImages": true,
 	"ClaimOldEvidenceSnapshots": true, "ClaimEvidenceSnapshotsOfAuthor": true,
 	"RequestRatingReconcileBatch": true,
+	"HiddenContentByHideIDs":      true,
 }
 
 var nonPublicWithPredicate = map[string]bool{"ReplyToReview": true}

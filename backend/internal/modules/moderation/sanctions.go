@@ -14,10 +14,13 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/buyermeasure"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/measure"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -33,6 +36,8 @@ const (
 	StoreOpenedMeasureSubscriber  = seller.StoreOpenedMeasureSubscriber
 	StoreClosedMeasureSubscriber  = seller.StoreClosedMeasureSubscriber
 	StoreRetiredMeasureSubscriber = seller.StoreRetiredMeasureSubscriber
+
+	AccountDeletedSubscriber = "moderation.account_deleted"
 )
 
 type SanctionsDeps struct {
@@ -45,6 +50,7 @@ type SanctionsDeps struct {
 	Seller       *seller.Module
 	Catalog      *catalog.Module
 	Identity     *identity.Module
+	Buyer        *buyer.Module
 	Media        *media.Module
 	Payment      *payment.Module
 	Calendar     *bizcalendar.Store
@@ -81,6 +87,7 @@ type sanctionsPorts struct {
 	Seller       *seller.Module
 	Catalog      *catalog.Module
 	Identity     *identity.Module
+	Buyer        *buyer.Module
 	Media        seller.Media
 	Payment      *payment.Module
 	Calendar     calendar
@@ -93,13 +100,14 @@ type sanctionsPorts struct {
 type Sanctions struct {
 	db      *db.DB
 	measure *measure.Service
+	buyers  *buyermeasure.Service
 	now     func() time.Time
 }
 
 func NewSanctions(d SanctionsDeps) *Sanctions {
-	required.Deps("moderation.NewSanctions", map[string]bool{"Jobs": d.Jobs == nil, "DB": d.DB == nil, "Events": d.Events == nil, "Social": d.Social == nil, "Review": d.Review == nil, "IM": d.IM == nil, "Seller": d.Seller == nil, "Catalog": d.Catalog == nil, "Identity": d.Identity == nil, "Media": d.Media == nil, "Payment": d.Payment == nil, "Calendar": d.Calendar == nil, "ContentMatch": d.ContentMatch == nil, "Now": d.Now == nil})
+	required.Deps("moderation.NewSanctions", map[string]bool{"Jobs": d.Jobs == nil, "DB": d.DB == nil, "Events": d.Events == nil, "Social": d.Social == nil, "Review": d.Review == nil, "IM": d.IM == nil, "Seller": d.Seller == nil, "Catalog": d.Catalog == nil, "Identity": d.Identity == nil, "Buyer": d.Buyer == nil, "Media": d.Media == nil, "Payment": d.Payment == nil, "Calendar": d.Calendar == nil, "ContentMatch": d.ContentMatch == nil, "Now": d.Now == nil})
 	return newSanctions(sanctionsPorts{
-		Jobs: d.Jobs, DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Catalog: d.Catalog, Identity: d.Identity, Media: d.Media, Payment: d.Payment, Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Now: d.Now, Logger: d.Logger,
+		Jobs: d.Jobs, DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Catalog: d.Catalog, Identity: d.Identity, Buyer: d.Buyer, Media: d.Media, Payment: d.Payment, Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Now: d.Now, Logger: d.Logger,
 	}, contentOwners{catalog: d.Catalog, review: d.Review, im: d.IM, social: d.Social})
 }
 
@@ -110,7 +118,11 @@ func newSanctions(d sanctionsPorts, content measure.Content) *Sanctions {
 	if d.Logger == nil {
 		d.Logger = slog.Default()
 	}
-	return &Sanctions{db: d.DB, now: d.Now, measure: measure.New(measure.Deps{
+	buyers := buyermeasure.New(buyermeasure.Deps{
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Buyers: d.Buyer, Accounts: d.Identity, Stores: d.Seller, Retain: retain.New(d.DB, d.Now),
+		Audit: d.Audit, Now: d.Now,
+	})
+	return &Sanctions{db: d.DB, now: d.Now, buyers: buyers, measure: measure.New(measure.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: d.Seller, Stores: d.Seller, Now: d.Now,
 		Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Payment: d.Payment,
 		Content: content,
@@ -147,6 +159,27 @@ func (s *Sanctions) CloseEndedMeasureRequests(ctx context.Context) (int, error) 
 	return s.measure.CloseEndedRequests(ctx)
 }
 
-func (s *Sanctions) AddWorkers(workers *river.Workers) { s.measure.AddWorkers(workers) }
+func (s *Sanctions) OnAccountDeleted(ctx context.Context, e identity.AccountDeleted) error {
+	return s.buyers.EnqueueCloseDeletedAccount(ctx, e.AccountID)
+}
 
-func (s *Sanctions) PeriodicJobs() []*river.PeriodicJob { return s.measure.PeriodicJobs() }
+func (s *Sanctions) CloseDeletedAccount(ctx context.Context, accountID int64) error {
+	return s.buyers.CloseDeletedAccount(ctx, accountID)
+}
+
+func (s *Sanctions) NotifyBuyerMeasureEnd(ctx context.Context, measureID uuid.UUID, endsAt time.Time) error {
+	return s.buyers.NotifyEnd(ctx, buyermeasure.NotifyEndArgs{MeasureID: measureID, EndsAt: endsAt})
+}
+
+func (s *Sanctions) SweepBuyerMeasureEndNotices(ctx context.Context) (int, error) {
+	return s.buyers.SweepEndNotices(ctx)
+}
+
+func (s *Sanctions) AddWorkers(workers *river.Workers) {
+	s.measure.AddWorkers(workers)
+	s.buyers.AddWorkers(workers)
+}
+
+func (s *Sanctions) PeriodicJobs() []*river.PeriodicJob {
+	return append(s.measure.PeriodicJobs(), s.buyers.PeriodicJobs()...)
+}

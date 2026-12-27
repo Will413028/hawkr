@@ -617,8 +617,8 @@ func (m *Module) SubmitAppeal(ctx context.Context, in SubmitAppealInput) (Measur
 	return m.measure.SubmitAppeal(ctx, in)
 }
 
-func (m *Module) DecideAppeal(ctx context.Context, in DecideAppealInput) (Measure, error) {
-	return m.measure.DecideAppeal(ctx, in)
+func (m *Module) DecideAppeal(ctx context.Context, in DecideAppealInput) (DecideAppealResult, error) {
+	return m.decideAppeal(ctx, in)
 }
 
 func (m *Module) RequestRemediation(ctx context.Context, in RequestRemediationInput) (Measure, error) {

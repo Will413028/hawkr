@@ -788,7 +788,7 @@ func TestResourceDeadlinesExistWhileTheObligationDoes(t *testing.T) {
 	wantDeadline(t, "待處理的申覆", admin.Pending().DecideDeadline, submitted, submitted.Add(7*24*hour))
 	wantNoDeadline(t, "申覆的措施沒有複審", admin.ReviewDeadline)
 	f.tick(hour)
-	_, err = f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: appealable.ID, AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestRejected, Reason: "維持"})
+	_, err = decideMeasureAppeal(ctx, f.module, appealable.ID, DecideAppealInput{Action: "test", AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestRejected, Reason: "維持"})
 	must(t, err)
 	after, err := f.module.Measure(ctx, appealable.ID)
 	must(t, err)

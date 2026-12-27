@@ -231,11 +231,6 @@ public protocol Hawkr_Social_V1alpha1_SocialAppServiceClientInterface: Sendable 
     /// 不是 client 以列表長度推算。賣家能力 CAP_CONTENT_CONTRACT。
     @available(iOS 13, *)
     func `getStoreSocialSummary`(request: Hawkr_Social_V1alpha1_GetStoreSocialSummaryRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Social_V1alpha1_GetStoreSocialSummaryResponse>
-
-    /// ListMyHiddenContent 列出呼叫者（買家）被平台隱藏的留言與討論區留言，新隱藏到舊：連同本文與隱藏的政策分類與理由（別人看不到被隱藏的內容）。
-    /// 已還原的隱藏不在名單裡。停權的帳號也可以呼叫。
-    @available(iOS 13, *)
-    func `listMyHiddenContent`(request: Hawkr_Social_V1alpha1_ListMyHiddenContentRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Social_V1alpha1_ListMyHiddenContentResponse>
 }
 
 /// Concrete implementation of `Hawkr_Social_V1alpha1_SocialAppServiceClientInterface`.
@@ -356,11 +351,6 @@ public final class Hawkr_Social_V1alpha1_SocialAppServiceClient: Hawkr_Social_V1
         return await self.client.unary(path: "/hawkr.social.v1alpha1.SocialAppService/GetStoreSocialSummary", idempotencyLevel: .noSideEffects, request: request, headers: headers)
     }
 
-    @available(iOS 13, *)
-    public func `listMyHiddenContent`(request: Hawkr_Social_V1alpha1_ListMyHiddenContentRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Social_V1alpha1_ListMyHiddenContentResponse> {
-        return await self.client.unary(path: "/hawkr.social.v1alpha1.SocialAppService/ListMyHiddenContent", idempotencyLevel: .noSideEffects, request: request, headers: headers)
-    }
-
     public enum Metadata {
         public enum Methods {
             public static let sharePost = Connect.MethodSpec(name: "SharePost", service: "hawkr.social.v1alpha1.SocialAppService", type: .unary)
@@ -385,7 +375,6 @@ public final class Hawkr_Social_V1alpha1_SocialAppServiceClient: Hawkr_Social_V1
             public static let cancelPostSchedule = Connect.MethodSpec(name: "CancelPostSchedule", service: "hawkr.social.v1alpha1.SocialAppService", type: .unary)
             public static let listStoreComments = Connect.MethodSpec(name: "ListStoreComments", service: "hawkr.social.v1alpha1.SocialAppService", type: .unary)
             public static let getStoreSocialSummary = Connect.MethodSpec(name: "GetStoreSocialSummary", service: "hawkr.social.v1alpha1.SocialAppService", type: .unary)
-            public static let listMyHiddenContent = Connect.MethodSpec(name: "ListMyHiddenContent", service: "hawkr.social.v1alpha1.SocialAppService", type: .unary)
         }
     }
 }

@@ -116,3 +116,15 @@ type BuyerMeasureEnded struct {
 	Cause       EndCause
 	OtherActive bool
 }
+
+type EnforcementAppealDecided struct {
+	EventID       uuid.UUID
+	OccurredAt    time.Time
+	RequestID     uuid.UUID
+	EnforcementID uuid.UUID
+	BuyerID       int64
+	AccountID     int64
+	Kind          EnforcementKind
+	Outcome       sanction.RequestState
+	OtherActive   bool
+}

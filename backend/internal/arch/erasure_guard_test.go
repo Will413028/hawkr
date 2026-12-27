@@ -16,7 +16,7 @@ import (
 
 var deactivationEvents = []string{"BuyerDeletionRequested", "BuyerDeleted", "AccountDeleted"}
 
-var deactivationCalls = []string{"EnqueueHide", "MarkAuthorInactive", "VoidBuyerVouchers", "PurgeTokensOnAccountDeleted", "deleteAccountTokens", "MarkBuyerDeleted", "StopBuyer"}
+var deactivationCalls = []string{"EnqueueHide", "MarkAuthorInactive", "VoidBuyerVouchers", "PurgeTokensOnAccountDeleted", "deleteAccountTokens", "MarkBuyerDeleted", "StopBuyer", "EnqueueCloseDeletedAccount"}
 
 var deactivationNotices = map[string]string{"notification": "Accept"}
 

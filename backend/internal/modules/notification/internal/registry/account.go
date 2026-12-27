@@ -49,12 +49,26 @@ type BuyerMeasureEndedParams struct {
 	OccurredAt  time.Time `json:"occurred_at"`
 }
 
+type EnforcementAppealDecidedParams struct {
+	AccountID     int64     `json:"account_id"`
+	RequestID     uuid.UUID `json:"request_id"`
+	EnforcementID uuid.UUID `json:"enforcement_id"`
+	Outcome       string    `json:"outcome"`
+	OtherActive   bool      `json:"other_active"`
+	OccurredAt    time.Time `json:"occurred_at"`
+}
+
+const (
+	EnforcementAppealAccepted = "ACCEPTED"
+	EnforcementAppealRejected = "REJECTED"
+)
+
 var (
 	exampleBuyerMeasureID = uuid.MustParse("0190a000-0000-7000-8000-000000000001")
 	exampleAt             = time.Date(2026, 11, 23, 4, 30, 0, 0, time.UTC)
 )
 
-var accountTypes = []Entry{buyerMeasureIssued, buyerMeasureRevised, buyerMeasureEnded}
+var accountTypes = []Entry{buyerMeasureIssued, buyerMeasureRevised, buyerMeasureEnded, enforcementAppealDecided}
 
 func buyerMeasureDefinition[P any](d Definition[P], accountID func(P) int64) Definition[P] {
 	d.Audiences = []model.Audience{model.AudienceBuyer}
@@ -172,3 +186,24 @@ var buyerMeasureEnded = Define(buyerMeasureDefinition(Definition[BuyerMeasureEnd
 	},
 	Example: BuyerMeasureEndedParams{AccountID: 42, MeasureID: exampleBuyerMeasureID, Kind: BuyerMeasureRestriction, Cause: BuyerMeasureEndRevoked, OccurredAt: exampleAt},
 }, func(p BuyerMeasureEndedParams) int64 { return p.AccountID }))
+
+var enforcementAppealDecided = Define(buyerMeasureDefinition(Definition[EnforcementAppealDecidedParams]{
+	Name:              "enforcement_appeal_decided",
+	IdempotencySource: "moderation.EnforcementAppealDecided.RequestID",
+	IdempotencyKey:    func(p EnforcementAppealDecidedParams) string { return p.RequestID.String() },
+	OccurredAt:        func(p EnforcementAppealDecidedParams) time.Time { return p.OccurredAt },
+	Text: func(l uitext.Locale, p EnforcementAppealDecidedParams) (Content, error) {
+		t := uitext.FormatDateTime(l, p.OccurredAt)
+		out := Content{Title: text.EnforcementAppealDecidedTitle(l)}
+		switch p.Outcome {
+		case EnforcementAppealAccepted:
+			out.Body = text.EnforcementAppealDecidedBodyAccepted(l, text.EnforcementAppealDecidedBodyAcceptedArgs{Time: t})
+		case EnforcementAppealRejected:
+			out.Body = text.EnforcementAppealDecidedBodyRejected(l, text.EnforcementAppealDecidedBodyRejectedArgs{Time: t})
+		default:
+			return Content{}, badParams("申覆結果 %q 不成立", p.Outcome)
+		}
+		return withOtherActive(l, out, p.OtherActive), nil
+	},
+	Example: EnforcementAppealDecidedParams{AccountID: 42, RequestID: exampleBuyerMeasureID, EnforcementID: exampleBuyerMeasureID, Outcome: EnforcementAppealAccepted, OccurredAt: exampleAt},
+}, func(p EnforcementAppealDecidedParams) int64 { return p.AccountID }))

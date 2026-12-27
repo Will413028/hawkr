@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/ledger"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
@@ -25,6 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -58,9 +60,13 @@ type Deps struct {
 	Buyers   Buyers
 	Accounts Accounts
 	Stores   Stores
+	Jobs     jobs.Enqueuer
+	Retain   *retain.Retainer
 	Audit    *adminaudit.Log
 	Now      func() time.Time
 }
+
+const statusEnforced = string(sanction.MeasureStatusEnforced)
 
 type Service struct{ d Deps }
 
@@ -295,6 +301,9 @@ func (s *Service) create(ctx context.Context, in CreateInput, ownRows func(conte
 	if err := s.linkCase(ctx, q, in, measureID, linked, now); err != nil {
 		return CreateResult{}, nil, err
 	}
+	if err := s.scheduleEndNotice(ctx, measureID, in.Period.EndsAt); err != nil {
+		return CreateResult{}, nil, err
+	}
 	if deleted {
 		return CreateResult{Measure: measureOf(row, in.Category)}, linked, nil
 	}
@@ -433,6 +442,9 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (Measure, error) {
 		if err != nil {
 			return fmt.Errorf("moderation：改買家措施期限：%w", err)
 		}
+		if err := s.scheduleEndNotice(ctx, row.ID, in.Period.EndsAt); err != nil {
+			return err
+		}
 		other, err := s.otherActive(ctx, buyerID, row.ID, now)
 		if err != nil {
 			return err
@@ -475,57 +487,11 @@ func (s *Service) Revoke(ctx context.Context, in RevokeInput) (Measure, error) {
 			return err
 		}
 		row := l.row
-		kind, buyerID := Kind(row.Kind), *row.BuyerID
-		if row.Status != string(sanction.MeasureStatusEnforced) {
+		if row.Status != statusEnforced {
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.ActionUnavailableRevoked())
 		}
-		if _, err := s.d.Buyers.LockExisting(ctx, []int64{buyerID}); err != nil {
+		if err := s.revokeLocked(ctx, l, in.Reason, in.Actor.AdminID, nil); err != nil {
 			return err
-		}
-		now := s.now()
-		switch kind {
-		case Restriction:
-			err = s.d.Buyers.LiftRestriction(ctx, buyerID, row.ID, now)
-		case Suspension:
-			err = s.d.Accounts.UnsuspendAccount(ctx, row.AccountID, row.ID, now)
-		case Warning:
-		}
-		if err != nil {
-			return err
-		}
-		q := s.q(ctx)
-		findings, err := q.BuyerMeasureViolations(ctx, row.ID)
-		if err != nil {
-			return err
-		}
-		ids := make([]uuid.UUID, len(findings))
-		for i, f := range findings {
-			ids[i] = f.ID
-		}
-		if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{Ids: ids, Reason: string(in.Reason), AdminID: &in.Actor.AdminID, Now: now}); err != nil {
-			return fmt.Errorf("moderation：撤銷買家認定：%w", err)
-		}
-		if _, err := q.RevokeMeasure(ctx, store.RevokeMeasureParams{
-			ID: row.ID, ExpectedVersion: row.Version, Reason: string(in.Reason), AdminID: &in.Actor.AdminID, Now: now,
-		}); errors.Is(err, pgx.ErrNoRows) {
-			return errVersion()
-		} else if err != nil {
-			return fmt.Errorf("moderation：撤銷買家措施：%w", err)
-		}
-		if _, err := q.CloseRequests(ctx, store.CloseRequestsParams{MeasureIds: []uuid.UUID{row.ID}, AdminID: &in.Actor.AdminID, Now: now}); err != nil {
-			return fmt.Errorf("moderation：關閉待決的申覆：%w", err)
-		}
-		if !l.deleted {
-			other, err := s.otherActive(ctx, buyerID, row.ID, now)
-			if err != nil {
-				return err
-			}
-			if err := events.Publish(ctx, s.d.Events, BuyerMeasureEnded{
-				EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, BuyerID: buyerID, AccountID: row.AccountID, Kind: kind,
-				Cause: EndRevoked, OtherActive: other,
-			}); err != nil {
-				return err
-			}
 		}
 		if out, err = s.read(ctx, row.ID); err != nil {
 			return err
@@ -533,6 +499,77 @@ func (s *Service) Revoke(ctx context.Context, in RevokeInput) (Measure, error) {
 		return s.audit(ctx, in.Actor, row.ID, map[string]any{"reason": string(in.Reason)})
 	})
 	return out, err
+}
+
+func (s *Service) revokeLocked(ctx context.Context, l locked, reason sanction.RevokeReason, adminID int64, decide func(context.Context) error) error {
+	row := l.row
+	kind, buyerID := Kind(row.Kind), *row.BuyerID
+	if row.Status != statusEnforced {
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.ActionUnavailableRevoked())
+	}
+	if _, err := s.d.Buyers.LockExisting(ctx, []int64{buyerID}); err != nil {
+		return err
+	}
+	now := s.now()
+	var err error
+	switch kind {
+	case Restriction:
+		err = s.d.Buyers.LiftRestriction(ctx, buyerID, row.ID, now)
+	case Suspension:
+		err = s.d.Accounts.UnsuspendAccount(ctx, row.AccountID, row.ID, now)
+	case Warning:
+	}
+	if err != nil {
+		return err
+	}
+	cases, err := s.lockAppealCases(ctx, []uuid.UUID{row.ID}, nil)
+	if err != nil {
+		return err
+	}
+	q := s.q(ctx)
+	findings, err := q.BuyerMeasureViolations(ctx, row.ID)
+	if err != nil {
+		return err
+	}
+	ids := make([]uuid.UUID, len(findings))
+	for i, f := range findings {
+		ids[i] = f.ID
+	}
+	if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{Ids: ids, Reason: string(reason), AdminID: &adminID, Now: now}); err != nil {
+		return fmt.Errorf("moderation：撤銷買家認定：%w", err)
+	}
+	if _, err := q.RevokeMeasure(ctx, store.RevokeMeasureParams{
+		ID: row.ID, ExpectedVersion: row.Version, Reason: string(reason), AdminID: &adminID, Now: now,
+	}); errors.Is(err, pgx.ErrNoRows) {
+		return errVersion()
+	} else if err != nil {
+		return fmt.Errorf("moderation：撤銷買家措施：%w", err)
+	}
+	if decide != nil {
+		if err := decide(ctx); err != nil {
+			return err
+		}
+	}
+	closed, err := q.CloseRequests(ctx, store.CloseRequestsParams{MeasureIds: []uuid.UUID{row.ID}, AdminID: &adminID, Now: now})
+	if err != nil {
+		return fmt.Errorf("moderation：關閉待決的申覆：%w", err)
+	}
+	if decide != nil || len(closed) > 0 {
+		if err := s.d.Retain.CasesSettled(ctx, cases, now); err != nil {
+			return err
+		}
+	}
+	if l.deleted {
+		return nil
+	}
+	other, err := s.otherActive(ctx, buyerID, row.ID, now)
+	if err != nil {
+		return err
+	}
+	return events.Publish(ctx, s.d.Events, BuyerMeasureEnded{
+		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, BuyerID: buyerID, AccountID: row.AccountID, Kind: kind,
+		Cause: EndRevoked, OtherActive: other,
+	})
 }
 
 func (s *Service) Measure(ctx context.Context, measureID uuid.UUID) (Measure, error) {

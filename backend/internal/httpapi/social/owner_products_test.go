@@ -22,7 +22,7 @@ import (
 func ownerClient(t *testing.T, idem rpc.IdempotencyStore, products Products) socialv1alpha1connect.SocialAppServiceClient {
 	t.Helper()
 	owner := &fakeOwner{post: ownPost(5, social.StatusDraft)}
-	h, err := NewApp(&fakeWrites{}, &fakeWrites{}, owner, &fakeRunner{}, idem, fakeBuyers{id: 7}, &fakeStores{own: &seller.Store{StoreID: 5}}, products, mustImages(t), mustWeb(t), slog.New(slog.DiscardHandler))
+	h, err := NewApp(&fakeWrites{}, owner, &fakeRunner{}, idem, fakeBuyers{id: 7}, &fakeStores{own: &seller.Store{StoreID: 5}}, products, mustImages(t), mustWeb(t), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

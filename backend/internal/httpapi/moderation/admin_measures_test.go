@@ -123,10 +123,6 @@ func TestMeasureCommandsRequireAnEtag(t *testing.T) {
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Errorf("review err=%v", err)
 	}
-	_, err = h.DecideAppeal(ctx, connect.NewRequest(&adminpb.DecideAppealRequest{MeasureId: id, Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_ACCEPTED, Reason: "x"}))
-	if apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Errorf("decide err=%v", err)
-	}
 	if m.calls != 0 {
 		t.Fatal("沒有 etag 的指令不能呼叫模組")
 	}
@@ -713,14 +709,14 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 	must(err)
 	_, err = h.ScheduleMeasureReview(ctx, connect.NewRequest(&adminpb.ScheduleMeasureReviewRequest{Id: measure.ID.String(), Etag: "8", ReviewBy: timestamppb.New(review), Note: "再觀察"}))
 	must(err)
-	_, err = h.DecideAppeal(ctx, connect.NewRequest(&adminpb.DecideAppealRequest{MeasureId: measure.ID.String(), Etag: "5", Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "證據不足"}))
+	_, err = h.DecideAppeal(ctx, connect.NewRequest(&adminpb.DecideAppealRequest{RequestId: decideRequestID.String(), Etag: "5", Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "證據不足"}))
 	must(err)
 	if m.revoke.AdminID != 42 || m.revoke.ExpectedVersion != 4 || m.revoke.Reason != moderation.RevokeExternalDecision || !m.revoke.RevokeFindings ||
 		m.end.AdminID != 42 || m.end.ExpectedVersion != 7 || m.review.AdminID != 42 || m.review.ExpectedVersion != 8 || m.review.Note != "再觀察" || !m.review.ReviewBy.Equal(review) ||
-		m.decide.AdminID != 42 || m.decide.ExpectedVersion != 5 || m.decide.Outcome != moderation.RequestRejected || m.decide.Reason != "證據不足" || m.decide.RevokeFindings {
+		m.decide.AdminID != 42 || m.decide.ExpectedVersion != 5 || m.decide.Outcome != moderation.RequestRejected || m.decide.Reason != "證據不足" || m.decide.RevokeFindings || m.decide.RequestID != decideRequestID {
 		t.Fatalf("revoke=%+v end=%+v review=%+v decide=%+v", m.revoke, m.end, m.review, m.decide)
 	}
-	_, err = h.DecideAppeal(ctx, connect.NewRequest(&adminpb.DecideAppealRequest{MeasureId: measure.ID.String(), Etag: "6", Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_ACCEPTED, Reason: "接受", RevokeFindings: true}))
+	_, err = h.DecideAppeal(ctx, connect.NewRequest(&adminpb.DecideAppealRequest{RequestId: decideRequestID.String(), Etag: "6", Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_ACCEPTED, Reason: "接受", RevokeFindings: true}))
 	must(err)
 	if m.decide.Outcome != moderation.RequestAccepted || m.decide.ExpectedVersion != 6 || !m.decide.RevokeFindings {
 		t.Fatalf("decide=%+v", m.decide)
@@ -762,5 +758,30 @@ func TestNewAdminRejectsMissingDeps(t *testing.T) {
 	}
 	if _, err := NewAdmin(full); err != nil {
 		t.Fatal(err)
+	}
+}
+
+var decideRequestID = uuid.MustParse("0190a000-0000-7000-8000-0000000000aa")
+
+func TestDecideAppealOfAHideNeedsNoEtagAndReturnsNoMeasure(t *testing.T) {
+	m := &governanceModule{hideDecision: true}
+	h := newTestAdmin(t, m)
+	got, err := h.DecideAppeal(adminCtx(42), connect.NewRequest(&adminpb.DecideAppealRequest{RequestId: decideRequestID.String(), Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_ACCEPTED, Reason: "接受"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Msg.Measure != nil || m.decide.RequestID != decideRequestID || m.decide.ExpectedVersion != 0 || m.decide.AdminID != 42 {
+		t.Fatalf("measure=%v decide=%+v", got.Msg.Measure, m.decide)
+	}
+	_, err = h.DecideAppeal(adminCtx(42), connect.NewRequest(&adminpb.DecideAppealRequest{Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "x"}))
+	if apperr.KindOf(err) != apperr.KindInvalidInput {
+		t.Errorf("沒有申覆 id：%v", err)
+	}
+	_, err = h.DecideAppeal(adminCtx(42), connect.NewRequest(&adminpb.DecideAppealRequest{RequestId: decideRequestID.String(), Etag: "x", Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "x"}))
+	if apperr.KindOf(err) != apperr.KindVersionConflict {
+		t.Errorf("看不懂的 etag：%v", err)
+	}
+	if m.calls != 1 {
+		t.Fatalf("壞請求不能呼叫模組：%d", m.calls)
 	}
 }

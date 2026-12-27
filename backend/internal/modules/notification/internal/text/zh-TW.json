@@ -440,6 +440,28 @@
       "message": "推播 token 必須是 1 到 4096 個字元。",
       "description": "RegisterDeviceToken、DeleteDeviceToken 的 token 為空或超過 4096 個字元。"
     },
+    "enforcement_appeal_decided.body_accepted": {
+      "message": "平台已於 {time} 裁定你的申覆成立，該處分已撤銷。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "內文：買家處分申覆成立。"
+    },
+    "enforcement_appeal_decided.body_rejected": {
+      "message": "平台已於 {time} 裁定你的申覆不成立，該處分維持不變。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "內文：買家處分申覆不成立。"
+    },
+    "enforcement_appeal_decided.title": {
+      "message": "申覆結果已出",
+      "description": "標題：買家處分申覆裁定。"
+    },
     "inbox_item.batch_invalid": {
       "message": "一次要刪除 1 到 100 則不重複的通知。",
       "description": "BatchDeleteInboxItems 的 ids 為空、重複或超過 100 個。"

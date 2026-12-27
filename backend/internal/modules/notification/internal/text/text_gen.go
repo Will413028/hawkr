@@ -657,6 +657,38 @@ func DeviceTokenInvalid(l uitext.Locale) uitext.Message {
 	return uitext.CatalogMessage("notification.device_token.invalid", uitext.ZhTW, "推播 token 必須是 1 到 4096 個字元。")
 }
 
+type EnforcementAppealDecidedBodyAcceptedArgs struct {
+	Time string
+}
+
+func EnforcementAppealDecidedBodyAccepted(l uitext.Locale, a EnforcementAppealDecidedBodyAcceptedArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.enforcement_appeal_decided.body_accepted", uitext.EN, "On "+a.Time+" the platform accepted your appeal and revoked the enforcement action.")
+	}
+	return uitext.CatalogMessage("notification.enforcement_appeal_decided.body_accepted", uitext.ZhTW, "平台已於 "+a.Time+" 裁定你的申覆成立，該處分已撤銷。")
+}
+
+type EnforcementAppealDecidedBodyRejectedArgs struct {
+	Time string
+}
+
+func EnforcementAppealDecidedBodyRejected(l uitext.Locale, a EnforcementAppealDecidedBodyRejectedArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.enforcement_appeal_decided.body_rejected", uitext.EN, "On "+a.Time+" the platform rejected your appeal. The enforcement action stays in place.")
+	}
+	return uitext.CatalogMessage("notification.enforcement_appeal_decided.body_rejected", uitext.ZhTW, "平台已於 "+a.Time+" 裁定你的申覆不成立，該處分維持不變。")
+}
+
+func EnforcementAppealDecidedTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.enforcement_appeal_decided.title", uitext.EN, "Your appeal has been decided")
+	}
+	return uitext.CatalogMessage("notification.enforcement_appeal_decided.title", uitext.ZhTW, "申覆結果已出")
+}
+
 func InboxItemBatchInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

@@ -25,6 +25,26 @@
       "message": "終止合作的申覆期限已過",
       "description": "申覆不可用：終止合作的申覆期間已結束（APPEAL_WINDOW_ENDED）；期限本身另以「申覆期限」顯示。"
     },
+    "buyer_appeal.already_appealed": {
+      "message": "這筆處分已提出過申覆，每筆處分只能申覆一次",
+      "description": "買家申覆不可用：同一處分已申覆過。"
+    },
+    "buyer_appeal.hide_restored": {
+      "message": "申覆成立",
+      "description": "隱藏的申覆成立時寫進內容擁有者的還原理由，只有後台看得到。"
+    },
+    "buyer_appeal.not_found": {
+      "message": "找不到這筆處分",
+      "description": "買家申覆或讀取處分：處分不存在或不是本人的。"
+    },
+    "buyer_appeal.revoked": {
+      "message": "這筆處分已撤銷，不需要申覆",
+      "description": "買家申覆不可用：處分已撤銷。"
+    },
+    "buyer_appeal.window_ended": {
+      "message": "申覆期限已過",
+      "description": "買家申覆不可用：處分成立超過申覆期間。"
+    },
     "governance.evidence_blank": {
       "message": "佐證不可為空白",
       "description": "佐證清單裡有空白項目。"

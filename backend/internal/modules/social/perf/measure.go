@@ -104,7 +104,7 @@ var ascQueries = map[string]bool{"ListTopLevelComments": true, "ListOwnerTopLeve
 func sentinelArg(query, param string) (any, bool) {
 	asc := ascQueries[query]
 	switch param {
-	case "after_published", "after_created", "after_hidden":
+	case "after_published", "after_created":
 		if asc {
 			return time.Date(1, 1, 1, 0, 0, 0, 0, time.UTC), true
 		}
@@ -117,8 +117,6 @@ func sentinelArg(query, param string) (any, bool) {
 	}
 	return nil, false
 }
-
-var setDriven = map[string]bool{"ListHiddenContentOf": true}
 
 var rowCmpIndexCond = regexp.MustCompile(`Index Cond: .*ROW\([\w.]+, [\w.]+\) [<>] ROW\(\$\d+, \$\d+\)`)
 
@@ -211,8 +209,6 @@ func run(ctx context.Context, dsn string, reps int, outDir, queriesDir, only str
 	replyMid := sqlCursor(`SELECT created_at, id::text FROM social.comments WHERE parent_id = $1::uuid ORDER BY created_at, id OFFSET (SELECT count(*) / 2 FROM social.comments WHERE parent_id = $1::uuid) LIMIT 1`, hotParent)
 	forumMid := sqlCursor(`SELECT created_at, id::text FROM social.forum_entries WHERE store_id = $1 AND parent_id IS NULL ORDER BY created_at, id OFFSET (SELECT count(*) / 2 FROM social.forum_entries WHERE store_id = $1 AND parent_id IS NULL) LIMIT 1`, hotForumStore)
 	forumReplyMid := sqlCursor(`SELECT created_at, id::text FROM social.forum_entries WHERE parent_id = $1::uuid ORDER BY created_at, id OFFSET (SELECT count(*) / 2 FROM social.forum_entries WHERE parent_id = $1::uuid) LIMIT 1`, hotForumParent)
-	hotHider := scalar[int64](ctx, conn, `SELECT c.actor_id FROM social.hides h JOIN social.comments c ON c.id = h.comment_id WHERE h.restored_at IS NULL AND c.actor_kind = 'BUYER' GROUP BY c.actor_id ORDER BY count(*) DESC LIMIT 1`)
-	hiddenMid := sqlCursor(`SELECT h.hidden_at, h.id::text FROM social.hides h JOIN social.comments c ON c.id = h.comment_id WHERE h.restored_at IS NULL AND c.actor_kind = 'BUYER' AND c.actor_id = $1 ORDER BY h.hidden_at DESC, h.id DESC OFFSET 1 LIMIT 1`, hotHider)
 
 	const pageSize = 50
 	parseID := func(s string) uuid.UUID {
@@ -313,8 +309,6 @@ func run(ctx context.Context, dsn string, reps int, outDir, queriesDir, only str
 		{label: "店主的貼文 熱門店游標第 200 篇", query: "ListOwnPosts", keyset: true, build: sqlc("ListOwnPosts", sqlcCur(ownMid, "after_created", map[string]any{"store_id": hotStore, "status": ""}))},
 		{label: "討論區 熱門店頂層 游標在中段", query: "ListTopLevelForumEntries", keyset: true, build: jet(reads.ListTopLevelForumEntries(hotForumStore, now, v, cmtPage(&fm)))},
 		{label: "討論區 回覆列表 游標在中段", query: "ListForumReplies", keyset: true, build: jet(reads.ListForumReplies(parseID(hotForumParent), now, v, cmtPage(&frm)))},
-		{label: "被隱藏的內容 第一頁", query: "ListHiddenContentOf", keyset: true, build: sqlc("ListHiddenContentOf", sqlcArgs(map[string]any{"buyer_id": hotHider}))},
-		{label: "被隱藏的內容 游標第 2 則", query: "ListHiddenContentOf", keyset: true, build: sqlc("ListHiddenContentOf", sqlcCur(hiddenMid, "after_hidden", map[string]any{"buyer_id": hotHider}))},
 		{label: "討論區 熱門店頂層 第一頁（含佔位 EXISTS）", query: "ListTopLevelForumEntries", keyset: true, build: jet(reads.ListTopLevelForumEntries(hotForumStore, now, v, cmtPage(nil)))},
 		{label: "討論區 回覆列表", query: "ListForumReplies", keyset: true, build: jet(reads.ListForumReplies(parseID(hotForumParent), now, v, cmtPage(nil)))},
 		{label: "熱門貼文 TopPosts（最新 30 篇取瀏覽最高 5 篇）", query: "TopPosts", build: jet(reads.TopPosts(now, v, model.MaxTopPosts, 5))},
@@ -468,8 +462,6 @@ func run(ctx context.Context, dsn string, reps int, outDir, queriesDir, only str
 		if sc.keyset {
 			if rowCmpIndexCond.MatchString(plan) {
 				keyset = "是"
-			} else if setDriven[sc.query] {
-				keyset = "集合驅動（Filter）"
 			} else {
 				keyset = "**否**"
 				noIndexCond++

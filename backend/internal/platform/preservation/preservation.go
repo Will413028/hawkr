@@ -206,6 +206,18 @@ func (r *Registry) SetUntil(ctx context.Context, owner Owner, holder Holder, unt
 	})
 }
 
+func (r *Registry) SetIndefinite(ctx context.Context, owner Owner, holder Holder) error {
+	if err := r.requireTx(ctx); err != nil {
+		return err
+	}
+	if !validOwner(owner) || !validHolder(holder) {
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "preservation hold is invalid")
+	}
+	return store.New(r.db.Conn(ctx)).SetHoldIndefinite(ctx, store.SetHoldIndefiniteParams{
+		OwnerModule: string(owner), HolderKind: string(holder.Kind), HolderID: holder.ID,
+	})
+}
+
 func (r *Registry) Release(ctx context.Context, owner Owner, holder Holder) error {
 	if err := r.requireTx(ctx); err != nil {
 		return err

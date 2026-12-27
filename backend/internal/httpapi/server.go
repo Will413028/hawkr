@@ -469,7 +469,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(socialv1alpha1connect.NewSocialPublicServiceHandler(socialPublic, opts...))
-	socialApp, err := httpsocial.NewApp(deps.Social, deps.Social, deps.Social, deps.Delegation, deps.Idempotency, deps.Buyer, deps.Seller, deps.SocialProducts, deps.Images, deps.WebOrigin, deps.Logger)
+	socialApp, err := httpsocial.NewApp(deps.Social, deps.Social, deps.Delegation, deps.Idempotency, deps.Buyer, deps.Seller, deps.SocialProducts, deps.Images, deps.WebOrigin, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
@@ -535,7 +535,8 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	add(adminorderingconnect.NewOrderingAdminServiceHandler(orderingAdmin, opts...))
 	add(admincouponconnect.NewCouponAdminServiceHandler(httpcoupon.NewAdmin(deps.Coupon, deps.Seller, deps.Images, deps.Logger), opts...))
 	accounts := newAccountLimiter(deps.Now)
-	moderationApp, err := httpmoderation.NewApp(deps.Moderation, moderationStores{deps.Seller, deps.Moderation}, deps.Buyer, deps.IM, accounts, deps.Logger)
+	moderationApp, err := httpmoderation.NewApp(deps.Moderation, moderationStores{deps.Seller, deps.Moderation}, deps.Buyer, deps.IM,
+		deps.Moderation, httpmoderation.HiddenOwners{Social: deps.Social, Review: deps.Review, IM: deps.IM}, accounts, deps.Logger)
 	if err != nil {
 		return nil, err
 	}

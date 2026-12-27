@@ -49,24 +49,26 @@ type Messages interface {
 }
 
 type App struct {
-	reports  Reports
-	stores   StoreReports
-	buyers   Buyers
-	messages Messages
-	limiter  httpseller.Limiter
-	log      *slog.Logger
+	enforcements Enforcements
+	hidden       HiddenOwners
+	reports      Reports
+	stores       StoreReports
+	buyers       Buyers
+	messages     Messages
+	limiter      httpseller.Limiter
+	log          *slog.Logger
 }
 
 var _ moderationv1alpha1connect.ModerationAppServiceHandler = (*App)(nil)
 
-func NewApp(reports Reports, stores StoreReports, buyers Buyers, messages Messages, limiter httpseller.Limiter, log *slog.Logger) (*App, error) {
+func NewApp(reports Reports, stores StoreReports, buyers Buyers, messages Messages, enforcements Enforcements, hidden HiddenOwners, limiter httpseller.Limiter, log *slog.Logger) (*App, error) {
 	if limiter == nil {
 		return nil, errors.New("httpapi/moderation：補充檢舉的帳號額度需要 limiter")
 	}
 	if err := checkDeclarations(declarations, serviceDescriptor()); err != nil {
 		return nil, err
 	}
-	return &App{reports: reports, stores: stores, buyers: buyers, messages: messages, limiter: limiter, log: log}, nil
+	return &App{reports: reports, stores: stores, buyers: buyers, messages: messages, enforcements: enforcements, hidden: hidden, limiter: limiter, log: log}, nil
 }
 
 var submitPaths = rpc.FieldPaths{

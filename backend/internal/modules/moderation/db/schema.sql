@@ -371,6 +371,7 @@ CREATE TABLE moderation.violations (
         revoked_by_system_cause IN ('STORE_CLOSED', 'CONTENT_MATCH', 'MEASURE_ENDED')
     )
 );
+CREATE INDEX violations_buyer_hides ON moderation.violations (buyer_id, created_at DESC, id DESC) WHERE hide_id IS NOT NULL;
 CREATE INDEX violations_case ON moderation.violations (case_id) WHERE case_id IS NOT NULL;
 CREATE INDEX violations_created ON moderation.violations (created_at DESC, id DESC);
 CREATE INDEX violations_store ON moderation.violations (store_id, created_at DESC, id DESC);
@@ -667,6 +668,7 @@ CREATE INDEX measures_source_authority_order ON moderation.measures (source_auth
 CREATE UNIQUE INDEX measures_id_status ON moderation.measures (id, status);
 CREATE UNIQUE INDEX measures_linked_source ON moderation.measures (derived_from_measure_id, account_id) WHERE derivation = 'LINKED_ACCOUNT' AND status = 'ENFORCED';
 CREATE INDEX measures_review ON moderation.measures (review_by) WHERE status = 'ENFORCED' AND basis = 'RISK';
+CREATE INDEX measures_end_notice ON moderation.measures (ends_at, id) WHERE buyer_id IS NOT NULL AND status = 'ENFORCED' AND end_notified_at IS NULL;
 
 CREATE TABLE moderation.measure_findings (
     measure_id   UUID NOT NULL REFERENCES moderation.measures (id),
@@ -750,24 +752,33 @@ CREATE INDEX governance_notes_case ON moderation.governance_notes (case_id, crea
 
 CREATE TABLE moderation.measure_requests (
     id                  UUID PRIMARY KEY,
-    measure_id          UUID NOT NULL,
+    measure_id          UUID,
+    hide_violation_id   UUID REFERENCES moderation.violations (id),
+    buyer_id            BIGINT,
+    request_id          UUID,
     kind                TEXT NOT NULL,
     state               TEXT NOT NULL,
     reason              TEXT NOT NULL,
-    revision            INTEGER NOT NULL,
+    revision            INTEGER,
     submitted_at        TIMESTAMPTZ NOT NULL,
     decision_reason     TEXT,
     decided_by_admin_id BIGINT,
     decided_at          TIMESTAMPTZ,
-    basis               TEXT NOT NULL,
+    basis               TEXT,
     close_cause         TEXT,
+    CONSTRAINT measure_requests_subject_check CHECK (
+        num_nonnulls(measure_id, hide_violation_id) = 1 AND
+        (measure_id IS NULL) = (basis IS NULL) AND (measure_id IS NULL) = (revision IS NULL) AND
+        (hide_violation_id IS NULL OR buyer_id IS NOT NULL) AND
+        (request_id IS NULL OR buyer_id IS NOT NULL)
+    ),
     CONSTRAINT measure_requests_measure_basis_fkey FOREIGN KEY (measure_id, basis) REFERENCES moderation.measures (id, basis) ON UPDATE CASCADE,
     CONSTRAINT measure_requests_revision_fkey FOREIGN KEY (measure_id, revision)
         REFERENCES moderation.measure_revisions (measure_id, revision),
     CONSTRAINT measure_requests_kind_check CHECK (kind IN ('APPEAL', 'REMEDIATION')),
     CONSTRAINT measure_requests_state_check CHECK (state IN ('PENDING', 'ACCEPTED', 'REJECTED', 'CLOSED')),
     CONSTRAINT measure_requests_close_cause_check CHECK (close_cause IN ('REVOKED', 'ENDED')),
-    CONSTRAINT measure_requests_remediation_basis_check CHECK (kind <> 'REMEDIATION' OR basis = 'RISK'),
+    CONSTRAINT measure_requests_remediation_basis_check CHECK (kind <> 'REMEDIATION' OR basis IS NOT DISTINCT FROM 'RISK'),
     CONSTRAINT measure_requests_reason_check CHECK (char_length(reason) >= 1 AND char_length(reason) <= 2000 AND reason !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT measure_requests_decision_reason_text_check CHECK (decision_reason !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT measure_requests_decision_check CHECK (
@@ -781,6 +792,9 @@ CREATE TABLE moderation.measure_requests (
 );
 CREATE UNIQUE INDEX measure_requests_one_appeal ON moderation.measure_requests (measure_id) WHERE kind = 'APPEAL';
 CREATE UNIQUE INDEX measure_requests_one_pending ON moderation.measure_requests (measure_id) WHERE state = 'PENDING';
+CREATE UNIQUE INDEX measure_requests_one_hide_appeal ON moderation.measure_requests (hide_violation_id) WHERE kind = 'APPEAL' AND hide_violation_id IS NOT NULL;
+CREATE UNIQUE INDEX measure_requests_one_hide_pending ON moderation.measure_requests (hide_violation_id) WHERE state = 'PENDING' AND hide_violation_id IS NOT NULL;
+CREATE UNIQUE INDEX measure_requests_buyer_request ON moderation.measure_requests (buyer_id, request_id) WHERE request_id IS NOT NULL;
 CREATE INDEX measure_requests_pending ON moderation.measure_requests (submitted_at, id) WHERE state = 'PENDING';
 
 CREATE TABLE moderation.match_reviews (

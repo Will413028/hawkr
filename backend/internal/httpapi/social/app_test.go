@@ -36,18 +36,9 @@ type recordedWrite struct {
 
 type fakeWrites struct {
 	readability
-	post     social.Post
-	calls    []recordedWrite
-	err      error
-	hidden   social.HiddenPage
-	gotSize  int32
-	gotBuyer int64
-	gotHAft  *social.HiddenCursor
-}
-
-func (f *fakeWrites) MyHiddenContent(_ context.Context, b int64, after *social.HiddenCursor, size int32) (social.HiddenPage, error) {
-	f.gotBuyer, f.gotSize, f.gotHAft = b, size, after
-	return f.hidden, f.err
+	post  social.Post
+	calls []recordedWrite
+	err   error
 }
 
 func (f *fakeWrites) rec(c recordedWrite) error { f.calls = append(f.calls, c); return f.err }
@@ -144,7 +135,7 @@ func newAppEnvWith(t *testing.T, w *fakeWrites, owner Owner, s *fakeStores) *app
 		t.Fatal(err)
 	}
 	idem := &fakeIdem{}
-	h, err := NewApp(w, w, owner, &fakeRunner{}, idem, fakeBuyers{id: 7}, s, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
+	h, err := NewApp(w, owner, &fakeRunner{}, idem, fakeBuyers{id: 7}, s, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -368,7 +359,7 @@ func TestForumWriteResponsesDoNotLookUpTheViewerIdentity(t *testing.T) {
 	var displayIDs [][]int64
 	stores := &fakeStores{}
 	w := &fakeWrites{}
-	h, err := NewApp(w, w, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, fakeBuyers{id: 7, displayIDs: &displayIDs}, stores, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
+	h, err := NewApp(w, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, fakeBuyers{id: 7, displayIDs: &displayIDs}, stores, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

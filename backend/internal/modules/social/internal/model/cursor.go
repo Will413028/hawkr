@@ -30,13 +30,6 @@ func (c *CreatedPostCursor) Key() (time.Time, uuid.UUID) {
 	return c.CreatedAt, c.ID
 }
 
-func (c *HiddenCursor) Key() (time.Time, uuid.UUID) {
-	if c == nil {
-		return DescStart()
-	}
-	return c.HiddenAt, c.HideID
-}
-
 func (c *CommentCursor) Key() (time.Time, uuid.UUID) {
 	if c == nil {
 		return AscStart()

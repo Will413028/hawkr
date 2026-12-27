@@ -51,7 +51,7 @@ func TestAppealDecisionAndRevokeConcurrently(t *testing.T) {
 			appealed := f.appeal(t, accountID, m, "誤判")
 			f.afterCreation(appealed)
 			decide := func() error {
-				_, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: appealed.Version, Outcome: c.outcome, Reason: "裁決"})
+				_, err := decideMeasureAppeal(ctx, f.module, m.ID, DecideAppealInput{Action: "test", AdminID: 7, ExpectedVersion: appealed.Version, Outcome: c.outcome, Reason: "裁決"})
 				return err
 			}
 			revoke := func() error {

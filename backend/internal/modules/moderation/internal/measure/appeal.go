@@ -201,31 +201,20 @@ func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureI
 	return locked, row, nil
 }
 
-func (s *Service) DecideAppeal(ctx context.Context, in sanction.DecideAppealInput) (sanction.Measure, error) {
-	if err := sanction.Positive(in.AdminID); err != nil {
-		return sanction.Measure{}, err
-	}
-	if in.Outcome != sanction.RequestAccepted && in.Outcome != sanction.RequestRejected {
-		return sanction.Measure{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "outcome must be accept or reject").On("Outcome")
-	}
-	if in.ExpectedVersion <= 0 {
-		return sanction.Measure{}, errExpectedVersion()
-	}
-	reason, err := sanction.Required(in.Reason, 2000, "Reason", func(n int) uitext.Message {
-		return text.MeasureRulingReasonLength(text.MeasureRulingReasonLengthArgs{Max: n})
-	})
+func (s *Service) DecideAppeal(ctx context.Context, measureID uuid.UUID, in sanction.DecideAppealInput) (sanction.Measure, error) {
+	in, err := sanction.ValidateDecideAppeal(in)
 	if err != nil {
 		return sanction.Measure{}, err
 	}
-	if in.RevokeFindings && in.Outcome != sanction.RequestAccepted {
-		return sanction.Measure{}, apperr.ForUser(apperr.KindInvalidInput, text.MeasureRevokeFindingsAcceptOnly()).On("RevokeFindings")
+	if in.ExpectedVersion <= 0 {
+		return sanction.Measure{}, errExpectedVersion()
 	}
 	var result sanction.Measure
 	err = s.retryScope(ctx, func() error {
 		return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			q := store.New(s.d.DB.Conn(ctx))
 			now := s.now()
-			scope, row, err := s.lockForRevoke(ctx, q, in.MeasureID, in.RevokeFindings, lockAlso{})
+			scope, row, err := s.lockForRevoke(ctx, q, measureID, in.RevokeFindings, lockAlso{})
 			if err != nil {
 				return err
 			}
@@ -236,7 +225,7 @@ func (s *Service) DecideAppeal(ctx context.Context, in sanction.DecideAppealInpu
 			if err != nil {
 				return err
 			}
-			if !current.CanDecideAppeal() {
+			if !current.CanDecideAppeal() || current.Appeal().ID != in.RequestID {
 				return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureNoPendingAppeal())
 			}
 			if in.RevokeFindings && !current.CanRevokeFindings() {
@@ -250,7 +239,7 @@ func (s *Service) DecideAppeal(ctx context.Context, in sanction.DecideAppealInpu
 			var decided store.ModerationMeasureRequest
 			decide := func(ctx context.Context) error {
 				var err error
-				decided, err = q.DecideRequest(ctx, store.DecideRequestParams{ID: appeal.ID, State: string(in.Outcome), Reason: reason, AdminID: in.AdminID, Now: now})
+				decided, err = q.DecideRequest(ctx, store.DecideRequestParams{ID: appeal.ID, State: string(in.Outcome), Reason: in.Reason, AdminID: in.AdminID, Now: now})
 				if errors.Is(err, pgx.ErrNoRows) {
 					return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureNoPendingAppeal())
 				}

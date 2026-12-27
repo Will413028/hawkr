@@ -2,7 +2,7 @@
 SELECT r.id
 FROM moderation.measure_requests r
 JOIN moderation.measures m ON m.id = r.measure_id
-WHERE r.measure_id = sqlc.arg(measure_id) AND r.kind = 'APPEAL' AND r.state = 'PENDING' AND m.kind = 'TERMINATION' AND m.status = 'ENFORCED'
+WHERE r.measure_id = sqlc.arg(measure_id)::uuid AND r.kind = 'APPEAL' AND r.state = 'PENDING' AND m.kind = 'TERMINATION' AND m.status = 'ENFORCED'
 ORDER BY r.id;
 
 -- name: PendingAppealsCoveringAccount :many

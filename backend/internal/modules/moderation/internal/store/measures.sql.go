@@ -760,6 +760,33 @@ func (q *Queries) AdvanceMeasureRevision(ctx context.Context, arg AdvanceMeasure
 	return i, err
 }
 
+const appealOfHide = `-- name: AppealOfHide :one
+SELECT id, measure_id, hide_violation_id, buyer_id, request_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis, close_cause FROM moderation.measure_requests WHERE hide_violation_id = $1::uuid AND kind = 'APPEAL'
+`
+
+func (q *Queries) AppealOfHide(ctx context.Context, violationID uuid.UUID) (ModerationMeasureRequest, error) {
+	row := q.db.QueryRow(ctx, appealOfHide, violationID)
+	var i ModerationMeasureRequest
+	err := row.Scan(
+		&i.ID,
+		&i.MeasureID,
+		&i.HideViolationID,
+		&i.BuyerID,
+		&i.RequestID,
+		&i.Kind,
+		&i.State,
+		&i.Reason,
+		&i.Revision,
+		&i.SubmittedAt,
+		&i.DecisionReason,
+		&i.DecidedByAdminID,
+		&i.DecidedAt,
+		&i.Basis,
+		&i.CloseCause,
+	)
+	return i, err
+}
+
 const buyerHasOtherActiveMeasure = `-- name: BuyerHasOtherActiveMeasure :one
 SELECT EXISTS (
     SELECT 1 FROM moderation.measures
@@ -789,6 +816,53 @@ WHERE id = $1 AND buyer_id IS NOT NULL
 
 func (q *Queries) BuyerMeasureByID(ctx context.Context, id uuid.UUID) (ModerationMeasure, error) {
 	row := q.db.QueryRow(ctx, buyerMeasureByID, id)
+	var i ModerationMeasure
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.StoreID,
+		&i.BuyerID,
+		&i.Kind,
+		&i.Basis,
+		&i.RiskGround,
+		&i.LeadFindingID,
+		&i.ReviewBy,
+		&i.Statement,
+		&i.StartsAt,
+		&i.EndsAt,
+		&i.TerminationGround,
+		&i.DerivedFromMeasureID,
+		&i.Derivation,
+		&i.SourceCaseID,
+		&i.Status,
+		&i.Version,
+		&i.CurrentRevision,
+		&i.RequestID,
+		&i.RequestHash,
+		&i.CreatedByAdminID,
+		&i.SystemCause,
+		&i.AutomatedDetection,
+		&i.AutomatedDecision,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RevokedReason,
+		&i.RevokedByAdminID,
+		&i.RevokedBySystemCause,
+		&i.RevokedAt,
+		&i.RevokedCascadeFromMeasureID,
+		&i.SourceAuthorityOrderID,
+		&i.CancelUnshippedOrders,
+		&i.EndNotifiedAt,
+	)
+	return i, err
+}
+
+const buyerMeasureForUpdate = `-- name: BuyerMeasureForUpdate :one
+SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at FROM moderation.measures WHERE id = $1 AND buyer_id IS NOT NULL FOR UPDATE
+`
+
+func (q *Queries) BuyerMeasureForUpdate(ctx context.Context, id uuid.UUID) (ModerationMeasure, error) {
+	row := q.db.QueryRow(ctx, buyerMeasureForUpdate, id)
 	var i ModerationMeasure
 	err := row.Scan(
 		&i.ID,
@@ -868,6 +942,66 @@ func (q *Queries) BuyerMeasureViolations(ctx context.Context, measureID uuid.UUI
 			&i.RevokedAt,
 			&i.RevokedCascadeFromMeasureID,
 			&i.RevokeNote,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const buyerMeasuresOfAccount = `-- name: BuyerMeasuresOfAccount :many
+SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at FROM moderation.measures WHERE account_id = $1 AND buyer_id IS NOT NULL ORDER BY id
+`
+
+func (q *Queries) BuyerMeasuresOfAccount(ctx context.Context, accountID int64) ([]ModerationMeasure, error) {
+	rows, err := q.db.Query(ctx, buyerMeasuresOfAccount, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ModerationMeasure{}
+	for rows.Next() {
+		var i ModerationMeasure
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.StoreID,
+			&i.BuyerID,
+			&i.Kind,
+			&i.Basis,
+			&i.RiskGround,
+			&i.LeadFindingID,
+			&i.ReviewBy,
+			&i.Statement,
+			&i.StartsAt,
+			&i.EndsAt,
+			&i.TerminationGround,
+			&i.DerivedFromMeasureID,
+			&i.Derivation,
+			&i.SourceCaseID,
+			&i.Status,
+			&i.Version,
+			&i.CurrentRevision,
+			&i.RequestID,
+			&i.RequestHash,
+			&i.CreatedByAdminID,
+			&i.SystemCause,
+			&i.AutomatedDetection,
+			&i.AutomatedDecision,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.RevokedReason,
+			&i.RevokedByAdminID,
+			&i.RevokedBySystemCause,
+			&i.RevokedAt,
+			&i.RevokedCascadeFromMeasureID,
+			&i.SourceAuthorityOrderID,
+			&i.CancelUnshippedOrders,
+			&i.EndNotifiedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1018,6 +1152,88 @@ func (q *Queries) CaseNotes(ctx context.Context, arg CaseNotesParams) ([]Moderat
 	return items, nil
 }
 
+const casesOfMeasures = `-- name: CasesOfMeasures :many
+SELECT DISTINCT case_id FROM moderation.case_measures WHERE measure_id = ANY($1::uuid[]) ORDER BY case_id
+`
+
+func (q *Queries) CasesOfMeasures(ctx context.Context, measureIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, casesOfMeasures, measureIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var case_id uuid.UUID
+		if err := rows.Scan(&case_id); err != nil {
+			return nil, err
+		}
+		items = append(items, case_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const casesOfViolations = `-- name: CasesOfViolations :many
+SELECT DISTINCT case_id::uuid FROM moderation.violations WHERE id = ANY($1::uuid[]) AND case_id IS NOT NULL ORDER BY 1
+`
+
+func (q *Queries) CasesOfViolations(ctx context.Context, violationIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, casesOfViolations, violationIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var case_id uuid.UUID
+		if err := rows.Scan(&case_id); err != nil {
+			return nil, err
+		}
+		items = append(items, case_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const casesWithPendingBuyerAppeal = `-- name: CasesWithPendingBuyerAppeal :many
+SELECT c.id::uuid
+FROM unnest($1::uuid[]) AS c (id)
+WHERE EXISTS (
+    SELECT 1 FROM moderation.case_measures cm
+    JOIN moderation.measure_requests r ON r.measure_id = cm.measure_id
+    WHERE cm.case_id = c.id AND r.state = 'PENDING' AND r.buyer_id IS NOT NULL
+) OR EXISTS (
+    SELECT 1 FROM moderation.violations v
+    JOIN moderation.measure_requests r ON r.hide_violation_id = v.id
+    WHERE v.case_id = c.id AND r.state = 'PENDING'
+)
+`
+
+func (q *Queries) CasesWithPendingBuyerAppeal(ctx context.Context, caseIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, casesWithPendingBuyerAppeal, caseIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var c_id uuid.UUID
+		if err := rows.Scan(&c_id); err != nil {
+			return nil, err
+		}
+		items = append(items, c_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const closeEndedRemediations = `-- name: CloseEndedRemediations :many
 UPDATE moderation.measure_requests r
 SET state = 'CLOSED',
@@ -1026,7 +1242,7 @@ SET state = 'CLOSED',
     decided_at = COALESCE(m.ends_at, r.submitted_at)
 FROM moderation.measures m
 WHERE m.id = r.measure_id AND r.measure_id = ANY($1::uuid[]) AND r.kind = 'REMEDIATION' AND r.state = 'PENDING'
-RETURNING r.id, r.measure_id, r.kind, r.state, r.reason, r.revision, r.submitted_at, r.decision_reason, r.decided_by_admin_id, r.decided_at, r.basis, r.close_cause
+RETURNING r.id, r.measure_id, r.hide_violation_id, r.buyer_id, r.request_id, r.kind, r.state, r.reason, r.revision, r.submitted_at, r.decision_reason, r.decided_by_admin_id, r.decided_at, r.basis, r.close_cause
 `
 
 func (q *Queries) CloseEndedRemediations(ctx context.Context, measureIds []uuid.UUID) ([]ModerationMeasureRequest, error) {
@@ -1041,6 +1257,61 @@ func (q *Queries) CloseEndedRemediations(ctx context.Context, measureIds []uuid.
 		if err := rows.Scan(
 			&i.ID,
 			&i.MeasureID,
+			&i.HideViolationID,
+			&i.BuyerID,
+			&i.RequestID,
+			&i.Kind,
+			&i.State,
+			&i.Reason,
+			&i.Revision,
+			&i.SubmittedAt,
+			&i.DecisionReason,
+			&i.DecidedByAdminID,
+			&i.DecidedAt,
+			&i.Basis,
+			&i.CloseCause,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const closeHideRequests = `-- name: CloseHideRequests :many
+UPDATE moderation.measure_requests
+SET state = 'CLOSED',
+    close_cause = 'REVOKED',
+    decided_by_admin_id = $1::bigint,
+    decided_at = $2::timestamptz
+WHERE hide_violation_id = $3::uuid AND state = 'PENDING'
+RETURNING id, measure_id, hide_violation_id, buyer_id, request_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis, close_cause
+`
+
+type CloseHideRequestsParams struct {
+	AdminID     *int64
+	Now         time.Time
+	ViolationID uuid.UUID
+}
+
+func (q *Queries) CloseHideRequests(ctx context.Context, arg CloseHideRequestsParams) ([]ModerationMeasureRequest, error) {
+	rows, err := q.db.Query(ctx, closeHideRequests, arg.AdminID, arg.Now, arg.ViolationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ModerationMeasureRequest{}
+	for rows.Next() {
+		var i ModerationMeasureRequest
+		if err := rows.Scan(
+			&i.ID,
+			&i.MeasureID,
+			&i.HideViolationID,
+			&i.BuyerID,
+			&i.RequestID,
 			&i.Kind,
 			&i.State,
 			&i.Reason,
@@ -1069,7 +1340,7 @@ SET state = 'CLOSED',
     decided_by_admin_id = $1::bigint,
     decided_at = $2::timestamptz
 WHERE measure_id = ANY($3::uuid[]) AND state = 'PENDING'
-RETURNING id, measure_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis, close_cause
+RETURNING id, measure_id, hide_violation_id, buyer_id, request_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis, close_cause
 `
 
 type CloseRequestsParams struct {
@@ -1090,6 +1361,9 @@ func (q *Queries) CloseRequests(ctx context.Context, arg CloseRequestsParams) ([
 		if err := rows.Scan(
 			&i.ID,
 			&i.MeasureID,
+			&i.HideViolationID,
+			&i.BuyerID,
+			&i.RequestID,
 			&i.Kind,
 			&i.State,
 			&i.Reason,
@@ -1104,6 +1378,80 @@ func (q *Queries) CloseRequests(ctx context.Context, arg CloseRequestsParams) ([
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const closeRequestsAsEnded = `-- name: CloseRequestsAsEnded :many
+UPDATE moderation.measure_requests
+SET state = 'CLOSED',
+    close_cause = 'ENDED',
+    decided_at = $1::timestamptz
+WHERE id = ANY($2::uuid[]) AND state = 'PENDING'
+RETURNING id, measure_id, hide_violation_id, buyer_id, request_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis, close_cause
+`
+
+type CloseRequestsAsEndedParams struct {
+	Now time.Time
+	Ids []uuid.UUID
+}
+
+func (q *Queries) CloseRequestsAsEnded(ctx context.Context, arg CloseRequestsAsEndedParams) ([]ModerationMeasureRequest, error) {
+	rows, err := q.db.Query(ctx, closeRequestsAsEnded, arg.Now, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ModerationMeasureRequest{}
+	for rows.Next() {
+		var i ModerationMeasureRequest
+		if err := rows.Scan(
+			&i.ID,
+			&i.MeasureID,
+			&i.HideViolationID,
+			&i.BuyerID,
+			&i.RequestID,
+			&i.Kind,
+			&i.State,
+			&i.Reason,
+			&i.Revision,
+			&i.SubmittedAt,
+			&i.DecisionReason,
+			&i.DecidedByAdminID,
+			&i.DecidedAt,
+			&i.Basis,
+			&i.CloseCause,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const closedCaseIDs = `-- name: ClosedCaseIDs :many
+SELECT id FROM moderation.cases WHERE id = ANY($1::uuid[]) AND closed_at IS NOT NULL ORDER BY id
+`
+
+func (q *Queries) ClosedCaseIDs(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, closedCaseIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1137,7 +1485,7 @@ SET state = $1::text,
     decided_by_admin_id = $3::bigint,
     decided_at = $4::timestamptz
 WHERE id = $5 AND state = 'PENDING'
-RETURNING id, measure_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis, close_cause
+RETURNING id, measure_id, hide_violation_id, buyer_id, request_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis, close_cause
 `
 
 type DecideRequestParams struct {
@@ -1160,6 +1508,9 @@ func (q *Queries) DecideRequest(ctx context.Context, arg DecideRequestParams) (M
 	err := row.Scan(
 		&i.ID,
 		&i.MeasureID,
+		&i.HideViolationID,
+		&i.BuyerID,
+		&i.RequestID,
 		&i.Kind,
 		&i.State,
 		&i.Reason,
@@ -1237,6 +1588,52 @@ func (q *Queries) DerivedMeasuresOf(ctx context.Context, derivedFromMeasureID *u
 	return items, nil
 }
 
+const dueBuyerEndNotices = `-- name: DueBuyerEndNotices :many
+SELECT id, ends_at::timestamptz AS ends_at
+FROM moderation.measures
+WHERE buyer_id IS NOT NULL AND status = 'ENFORCED' AND end_notified_at IS NULL AND ends_at <= $1::timestamptz
+  AND (ends_at, id) > ($2::timestamptz, $3::uuid)
+ORDER BY ends_at, id
+LIMIT $4
+`
+
+type DueBuyerEndNoticesParams struct {
+	Now         time.Time
+	AfterEndsAt time.Time
+	AfterID     uuid.UUID
+	MaxRows     int32
+}
+
+type DueBuyerEndNoticesRow struct {
+	ID     uuid.UUID
+	EndsAt time.Time
+}
+
+func (q *Queries) DueBuyerEndNotices(ctx context.Context, arg DueBuyerEndNoticesParams) ([]DueBuyerEndNoticesRow, error) {
+	rows, err := q.db.Query(ctx, dueBuyerEndNotices,
+		arg.Now,
+		arg.AfterEndsAt,
+		arg.AfterID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DueBuyerEndNoticesRow{}
+	for rows.Next() {
+		var i DueBuyerEndNoticesRow
+		if err := rows.Scan(&i.ID, &i.EndsAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const findingReportIDs = `-- name: FindingReportIDs :many
 SELECT violation_id, report_id
 FROM moderation.finding_reports
@@ -1254,6 +1651,50 @@ func (q *Queries) FindingReportIDs(ctx context.Context, violationIds []uuid.UUID
 	for rows.Next() {
 		var i ModerationFindingReport
 		if err := rows.Scan(&i.ViolationID, &i.ReportID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const hideAppealsOfCase = `-- name: HideAppealsOfCase :many
+SELECT r.id, r.measure_id, r.hide_violation_id, r.buyer_id, r.request_id, r.kind, r.state, r.reason, r.revision, r.submitted_at, r.decision_reason, r.decided_by_admin_id, r.decided_at, r.basis, r.close_cause
+FROM moderation.measure_requests r
+JOIN moderation.violations v ON v.id = r.hide_violation_id
+WHERE v.case_id = $1
+ORDER BY r.submitted_at, r.id
+`
+
+func (q *Queries) HideAppealsOfCase(ctx context.Context, caseID *uuid.UUID) ([]ModerationMeasureRequest, error) {
+	rows, err := q.db.Query(ctx, hideAppealsOfCase, caseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ModerationMeasureRequest{}
+	for rows.Next() {
+		var i ModerationMeasureRequest
+		if err := rows.Scan(
+			&i.ID,
+			&i.MeasureID,
+			&i.HideViolationID,
+			&i.BuyerID,
+			&i.RequestID,
+			&i.Kind,
+			&i.State,
+			&i.Reason,
+			&i.Revision,
+			&i.SubmittedAt,
+			&i.DecisionReason,
+			&i.DecidedByAdminID,
+			&i.DecidedAt,
+			&i.Basis,
+			&i.CloseCause,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1332,6 +1773,51 @@ func (q *Queries) InsertGovernanceNote(ctx context.Context, arg InsertGovernance
 		&i.SeverityFrom,
 		&i.SeverityTo,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const insertHideAppeal = `-- name: InsertHideAppeal :one
+INSERT INTO moderation.measure_requests (id, hide_violation_id, buyer_id, request_id, kind, state, reason, submitted_at)
+VALUES ($1, $2::uuid, $3::bigint, $4::uuid, 'APPEAL', 'PENDING', $5, $6)
+RETURNING id, measure_id, hide_violation_id, buyer_id, request_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis, close_cause
+`
+
+type InsertHideAppealParams struct {
+	ID          uuid.UUID
+	ViolationID uuid.UUID
+	BuyerID     int64
+	RequestID   uuid.UUID
+	Reason      string
+	Now         time.Time
+}
+
+func (q *Queries) InsertHideAppeal(ctx context.Context, arg InsertHideAppealParams) (ModerationMeasureRequest, error) {
+	row := q.db.QueryRow(ctx, insertHideAppeal,
+		arg.ID,
+		arg.ViolationID,
+		arg.BuyerID,
+		arg.RequestID,
+		arg.Reason,
+		arg.Now,
+	)
+	var i ModerationMeasureRequest
+	err := row.Scan(
+		&i.ID,
+		&i.MeasureID,
+		&i.HideViolationID,
+		&i.BuyerID,
+		&i.RequestID,
+		&i.Kind,
+		&i.State,
+		&i.Reason,
+		&i.Revision,
+		&i.SubmittedAt,
+		&i.DecisionReason,
+		&i.DecidedByAdminID,
+		&i.DecidedAt,
+		&i.Basis,
+		&i.CloseCause,
 	)
 	return i, err
 }
@@ -1535,15 +2021,18 @@ func (q *Queries) InsertMeasureFinding(ctx context.Context, arg InsertMeasureFin
 }
 
 const insertMeasureRequest = `-- name: InsertMeasureRequest :one
-INSERT INTO moderation.measure_requests (id, measure_id, kind, state, reason, revision, submitted_at, basis)
-SELECT $1::uuid, m.id, $2::text, 'PENDING', $3::text, $4::integer, $5::timestamptz, m.basis
+INSERT INTO moderation.measure_requests (id, measure_id, buyer_id, request_id, kind, state, reason, revision, submitted_at, basis)
+SELECT $1::uuid, m.id, $2::bigint, $3::uuid, $4::text, 'PENDING', $5::text,
+    $6::integer, $7::timestamptz, m.basis
 FROM moderation.measures m
-WHERE m.id = $6
-RETURNING id, measure_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis, close_cause
+WHERE m.id = $8
+RETURNING id, measure_id, hide_violation_id, buyer_id, request_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis, close_cause
 `
 
 type InsertMeasureRequestParams struct {
 	ID        uuid.UUID
+	BuyerID   *int64
+	RequestID *uuid.UUID
 	Kind      string
 	Reason    string
 	Revision  int32
@@ -1554,6 +2043,8 @@ type InsertMeasureRequestParams struct {
 func (q *Queries) InsertMeasureRequest(ctx context.Context, arg InsertMeasureRequestParams) (ModerationMeasureRequest, error) {
 	row := q.db.QueryRow(ctx, insertMeasureRequest,
 		arg.ID,
+		arg.BuyerID,
+		arg.RequestID,
 		arg.Kind,
 		arg.Reason,
 		arg.Revision,
@@ -1564,6 +2055,9 @@ func (q *Queries) InsertMeasureRequest(ctx context.Context, arg InsertMeasureReq
 	err := row.Scan(
 		&i.ID,
 		&i.MeasureID,
+		&i.HideViolationID,
+		&i.BuyerID,
+		&i.RequestID,
 		&i.Kind,
 		&i.State,
 		&i.Reason,
@@ -2092,6 +2586,44 @@ func (q *Queries) LinkedMeasuresOf(ctx context.Context, sourceID *uuid.UUID) ([]
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockCasesByID = `-- name: LockCasesByID :many
+SELECT id FROM moderation.cases WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE
+`
+
+func (q *Queries) LockCasesByID(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockCasesByID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markBuyerEndNotified = `-- name: MarkBuyerEndNotified :exec
+UPDATE moderation.measures SET end_notified_at = $1::timestamptz WHERE id = $2 AND end_notified_at IS NULL
+`
+
+type MarkBuyerEndNotifiedParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+func (q *Queries) MarkBuyerEndNotified(ctx context.Context, arg MarkBuyerEndNotifiedParams) error {
+	_, err := q.db.Exec(ctx, markBuyerEndNotified, arg.Now, arg.ID)
+	return err
 }
 
 const measureByAdminRequest = `-- name: MeasureByAdminRequest :one
@@ -2681,6 +3213,60 @@ func (q *Queries) MeasuresWithEndedRemediation(ctx context.Context, arg Measures
 	return items, nil
 }
 
+const myEnforcements = `-- name: MyEnforcements :many
+SELECT e.id::uuid AS id, e.created_at::timestamptz AS created_at, e.hide::boolean AS hide
+FROM (
+    SELECT m.id, m.created_at, FALSE AS hide
+    FROM moderation.measures m
+    WHERE m.buyer_id = $1::bigint
+    UNION ALL
+    SELECT v.id, v.created_at, TRUE AS hide
+    FROM moderation.violations v
+    WHERE v.buyer_id = $1::bigint AND v.hide_id IS NOT NULL
+) e
+WHERE $2::uuid IS NULL OR (e.created_at, e.id) < ($3::timestamptz, $2::uuid)
+ORDER BY e.created_at DESC, e.id DESC
+LIMIT $4
+`
+
+type MyEnforcementsParams struct {
+	BuyerID        int64
+	AfterID        *uuid.UUID
+	AfterCreatedAt *time.Time
+	PageSize       int32
+}
+
+type MyEnforcementsRow struct {
+	ID        uuid.UUID
+	CreatedAt time.Time
+	Hide      bool
+}
+
+func (q *Queries) MyEnforcements(ctx context.Context, arg MyEnforcementsParams) ([]MyEnforcementsRow, error) {
+	rows, err := q.db.Query(ctx, myEnforcements,
+		arg.BuyerID,
+		arg.AfterID,
+		arg.AfterCreatedAt,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MyEnforcementsRow{}
+	for rows.Next() {
+		var i MyEnforcementsRow
+		if err := rows.Scan(&i.ID, &i.CreatedAt, &i.Hide); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const openNoticeTerminations = `-- name: OpenNoticeTerminations :many
 SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
 FROM moderation.measures
@@ -2793,6 +3379,47 @@ func (q *Queries) OriginFindings(ctx context.Context, measureID uuid.UUID) ([]Mo
 	return items, nil
 }
 
+const pendingBuyerAppealsOfAccount = `-- name: PendingBuyerAppealsOfAccount :many
+SELECT r.id, r.buyer_id, r.measure_id, r.hide_violation_id
+FROM moderation.measure_requests r
+LEFT JOIN moderation.measures m ON m.id = r.measure_id
+LEFT JOIN moderation.violations v ON v.id = r.hide_violation_id
+WHERE r.state = 'PENDING' AND r.buyer_id IS NOT NULL AND COALESCE(m.account_id, v.account_id) = $1::bigint
+ORDER BY r.id
+`
+
+type PendingBuyerAppealsOfAccountRow struct {
+	ID              uuid.UUID
+	BuyerID         *int64
+	MeasureID       *uuid.UUID
+	HideViolationID *uuid.UUID
+}
+
+func (q *Queries) PendingBuyerAppealsOfAccount(ctx context.Context, accountID int64) ([]PendingBuyerAppealsOfAccountRow, error) {
+	rows, err := q.db.Query(ctx, pendingBuyerAppealsOfAccount, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PendingBuyerAppealsOfAccountRow{}
+	for rows.Next() {
+		var i PendingBuyerAppealsOfAccountRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.BuyerID,
+			&i.MeasureID,
+			&i.HideViolationID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const qualifyingCitedFindings = `-- name: QualifyingCitedFindings :many
 SELECT v.id
 FROM moderation.violations v
@@ -2828,6 +3455,65 @@ func (q *Queries) QualifyingCitedFindings(ctx context.Context, arg QualifyingCit
 	return items, nil
 }
 
+const requestByBuyerRequestID = `-- name: RequestByBuyerRequestID :one
+SELECT id, measure_id, hide_violation_id, buyer_id, request_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis, close_cause FROM moderation.measure_requests WHERE buyer_id = $1::bigint AND request_id = $2::uuid
+`
+
+type RequestByBuyerRequestIDParams struct {
+	BuyerID   int64
+	RequestID uuid.UUID
+}
+
+func (q *Queries) RequestByBuyerRequestID(ctx context.Context, arg RequestByBuyerRequestIDParams) (ModerationMeasureRequest, error) {
+	row := q.db.QueryRow(ctx, requestByBuyerRequestID, arg.BuyerID, arg.RequestID)
+	var i ModerationMeasureRequest
+	err := row.Scan(
+		&i.ID,
+		&i.MeasureID,
+		&i.HideViolationID,
+		&i.BuyerID,
+		&i.RequestID,
+		&i.Kind,
+		&i.State,
+		&i.Reason,
+		&i.Revision,
+		&i.SubmittedAt,
+		&i.DecisionReason,
+		&i.DecidedByAdminID,
+		&i.DecidedAt,
+		&i.Basis,
+		&i.CloseCause,
+	)
+	return i, err
+}
+
+const requestByID = `-- name: RequestByID :one
+SELECT id, measure_id, hide_violation_id, buyer_id, request_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis, close_cause FROM moderation.measure_requests WHERE id = $1
+`
+
+func (q *Queries) RequestByID(ctx context.Context, id uuid.UUID) (ModerationMeasureRequest, error) {
+	row := q.db.QueryRow(ctx, requestByID, id)
+	var i ModerationMeasureRequest
+	err := row.Scan(
+		&i.ID,
+		&i.MeasureID,
+		&i.HideViolationID,
+		&i.BuyerID,
+		&i.RequestID,
+		&i.Kind,
+		&i.State,
+		&i.Reason,
+		&i.Revision,
+		&i.SubmittedAt,
+		&i.DecisionReason,
+		&i.DecidedByAdminID,
+		&i.DecidedAt,
+		&i.Basis,
+		&i.CloseCause,
+	)
+	return i, err
+}
+
 const requestEvidence = `-- name: RequestEvidence :many
 SELECT request_id, position, asset_id, object_key
 FROM moderation.measure_request_evidence
@@ -2861,7 +3547,7 @@ func (q *Queries) RequestEvidence(ctx context.Context, requestID uuid.UUID) ([]M
 }
 
 const requestsByMeasures = `-- name: RequestsByMeasures :many
-SELECT id, measure_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis, close_cause
+SELECT id, measure_id, hide_violation_id, buyer_id, request_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis, close_cause
 FROM moderation.measure_requests
 WHERE measure_id = ANY($1::uuid[])
 ORDER BY measure_id, submitted_at DESC, id DESC
@@ -2879,6 +3565,9 @@ func (q *Queries) RequestsByMeasures(ctx context.Context, measureIds []uuid.UUID
 		if err := rows.Scan(
 			&i.ID,
 			&i.MeasureID,
+			&i.HideViolationID,
+			&i.BuyerID,
+			&i.RequestID,
 			&i.Kind,
 			&i.State,
 			&i.Reason,
@@ -3318,6 +4007,39 @@ WHERE id = $1 AND store_id IS NOT NULL
 
 func (q *Queries) ViolationByID(ctx context.Context, id uuid.UUID) (ModerationViolation, error) {
 	row := q.db.QueryRow(ctx, violationByID, id)
+	var i ModerationViolation
+	err := row.Scan(
+		&i.ID,
+		&i.StoreID,
+		&i.BuyerID,
+		&i.AccountID,
+		&i.CaseID,
+		&i.Category,
+		&i.Severity,
+		&i.EscalatedFrom,
+		&i.Status,
+		&i.OriginMeasureID,
+		&i.HideOwnerKind,
+		&i.HideID,
+		&i.CreatedByAdminID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RevokedReason,
+		&i.RevokedByAdminID,
+		&i.RevokedBySystemCause,
+		&i.RevokedAt,
+		&i.RevokedCascadeFromMeasureID,
+		&i.RevokeNote,
+	)
+	return i, err
+}
+
+const violationForUpdate = `-- name: ViolationForUpdate :one
+SELECT id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, status, origin_measure_id, hide_owner_kind, hide_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, revoke_note FROM moderation.violations WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) ViolationForUpdate(ctx context.Context, id uuid.UUID) (ModerationViolation, error) {
+	row := q.db.QueryRow(ctx, violationForUpdate, id)
 	var i ModerationViolation
 	err := row.Scan(
 		&i.ID,

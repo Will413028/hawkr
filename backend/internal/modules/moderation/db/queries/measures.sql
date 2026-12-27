@@ -332,8 +332,9 @@ ORDER BY created_at, note_id
 LIMIT sqlc.arg(page_size);
 
 -- name: InsertMeasureRequest :one
-INSERT INTO moderation.measure_requests (id, measure_id, kind, state, reason, revision, submitted_at, basis)
-SELECT sqlc.arg(id)::uuid, m.id, sqlc.arg(kind)::text, 'PENDING', sqlc.arg(reason)::text, sqlc.arg(revision)::integer, sqlc.arg(now)::timestamptz, m.basis
+INSERT INTO moderation.measure_requests (id, measure_id, buyer_id, request_id, kind, state, reason, revision, submitted_at, basis)
+SELECT sqlc.arg(id)::uuid, m.id, sqlc.narg(buyer_id)::bigint, sqlc.narg(request_id)::uuid, sqlc.arg(kind)::text, 'PENDING', sqlc.arg(reason)::text,
+    sqlc.arg(revision)::integer, sqlc.arg(now)::timestamptz, m.basis
 FROM moderation.measures m
 WHERE m.id = sqlc.arg(measure_id)
 RETURNING *;
@@ -575,3 +576,109 @@ SELECT EXISTS (
     WHERE buyer_id = sqlc.arg(buyer_id) AND id <> sqlc.arg(measure_id) AND kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION')
       AND status = 'ENFORCED' AND (ends_at IS NULL OR ends_at > sqlc.arg(now)::timestamptz)
 );
+
+-- name: InsertHideAppeal :one
+INSERT INTO moderation.measure_requests (id, hide_violation_id, buyer_id, request_id, kind, state, reason, submitted_at)
+VALUES (sqlc.arg(id), sqlc.arg(violation_id)::uuid, sqlc.arg(buyer_id)::bigint, sqlc.arg(request_id)::uuid, 'APPEAL', 'PENDING', sqlc.arg(reason), sqlc.arg(now))
+RETURNING *;
+
+-- name: RequestByID :one
+SELECT * FROM moderation.measure_requests WHERE id = $1;
+
+-- name: RequestByBuyerRequestID :one
+SELECT * FROM moderation.measure_requests WHERE buyer_id = sqlc.arg(buyer_id)::bigint AND request_id = sqlc.arg(request_id)::uuid;
+
+-- name: AppealOfHide :one
+SELECT * FROM moderation.measure_requests WHERE hide_violation_id = sqlc.arg(violation_id)::uuid AND kind = 'APPEAL';
+
+-- name: CloseHideRequests :many
+UPDATE moderation.measure_requests
+SET state = 'CLOSED',
+    close_cause = 'REVOKED',
+    decided_by_admin_id = sqlc.narg(admin_id)::bigint,
+    decided_at = sqlc.arg(now)::timestamptz
+WHERE hide_violation_id = sqlc.arg(violation_id)::uuid AND state = 'PENDING'
+RETURNING *;
+
+-- name: CloseRequestsAsEnded :many
+UPDATE moderation.measure_requests
+SET state = 'CLOSED',
+    close_cause = 'ENDED',
+    decided_at = sqlc.arg(now)::timestamptz
+WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND state = 'PENDING'
+RETURNING *;
+
+-- name: PendingBuyerAppealsOfAccount :many
+SELECT r.id, r.buyer_id, r.measure_id, r.hide_violation_id
+FROM moderation.measure_requests r
+LEFT JOIN moderation.measures m ON m.id = r.measure_id
+LEFT JOIN moderation.violations v ON v.id = r.hide_violation_id
+WHERE r.state = 'PENDING' AND r.buyer_id IS NOT NULL AND COALESCE(m.account_id, v.account_id) = sqlc.arg(account_id)::bigint
+ORDER BY r.id;
+
+-- name: BuyerMeasuresOfAccount :many
+SELECT * FROM moderation.measures WHERE account_id = sqlc.arg(account_id) AND buyer_id IS NOT NULL ORDER BY id;
+
+-- name: BuyerMeasureForUpdate :one
+SELECT * FROM moderation.measures WHERE id = sqlc.arg(id) AND buyer_id IS NOT NULL FOR UPDATE;
+
+-- name: ViolationForUpdate :one
+SELECT * FROM moderation.violations WHERE id = $1 FOR UPDATE;
+
+-- name: LockCasesByID :many
+SELECT id FROM moderation.cases WHERE id = ANY(sqlc.arg(ids)::uuid[]) ORDER BY id FOR UPDATE;
+
+-- name: CasesOfMeasures :many
+SELECT DISTINCT case_id FROM moderation.case_measures WHERE measure_id = ANY(sqlc.arg(measure_ids)::uuid[]) ORDER BY case_id;
+
+-- name: CasesOfViolations :many
+SELECT DISTINCT case_id::uuid FROM moderation.violations WHERE id = ANY(sqlc.arg(violation_ids)::uuid[]) AND case_id IS NOT NULL ORDER BY 1;
+
+-- name: CasesWithPendingBuyerAppeal :many
+SELECT c.id::uuid
+FROM unnest(sqlc.arg(case_ids)::uuid[]) AS c (id)
+WHERE EXISTS (
+    SELECT 1 FROM moderation.case_measures cm
+    JOIN moderation.measure_requests r ON r.measure_id = cm.measure_id
+    WHERE cm.case_id = c.id AND r.state = 'PENDING' AND r.buyer_id IS NOT NULL
+) OR EXISTS (
+    SELECT 1 FROM moderation.violations v
+    JOIN moderation.measure_requests r ON r.hide_violation_id = v.id
+    WHERE v.case_id = c.id AND r.state = 'PENDING'
+);
+
+-- name: ClosedCaseIDs :many
+SELECT id FROM moderation.cases WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND closed_at IS NOT NULL ORDER BY id;
+
+-- name: DueBuyerEndNotices :many
+SELECT id, ends_at::timestamptz AS ends_at
+FROM moderation.measures
+WHERE buyer_id IS NOT NULL AND status = 'ENFORCED' AND end_notified_at IS NULL AND ends_at <= sqlc.arg(now)::timestamptz
+  AND (ends_at, id) > (sqlc.arg(after_ends_at)::timestamptz, sqlc.arg(after_id)::uuid)
+ORDER BY ends_at, id
+LIMIT sqlc.arg(max_rows);
+
+-- name: MarkBuyerEndNotified :exec
+UPDATE moderation.measures SET end_notified_at = sqlc.arg(now)::timestamptz WHERE id = sqlc.arg(id) AND end_notified_at IS NULL;
+
+-- name: MyEnforcements :many
+SELECT e.id::uuid AS id, e.created_at::timestamptz AS created_at, e.hide::boolean AS hide
+FROM (
+    SELECT m.id, m.created_at, FALSE AS hide
+    FROM moderation.measures m
+    WHERE m.buyer_id = sqlc.arg(buyer_id)::bigint
+    UNION ALL
+    SELECT v.id, v.created_at, TRUE AS hide
+    FROM moderation.violations v
+    WHERE v.buyer_id = sqlc.arg(buyer_id)::bigint AND v.hide_id IS NOT NULL
+) e
+WHERE sqlc.narg(after_id)::uuid IS NULL OR (e.created_at, e.id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid)
+ORDER BY e.created_at DESC, e.id DESC
+LIMIT sqlc.arg(page_size);
+
+-- name: HideAppealsOfCase :many
+SELECT r.*
+FROM moderation.measure_requests r
+JOIN moderation.violations v ON v.id = r.hide_violation_id
+WHERE v.case_id = sqlc.arg(case_id)
+ORDER BY r.submitted_at, r.id;

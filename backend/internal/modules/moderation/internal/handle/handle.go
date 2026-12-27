@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/ledger"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/measure"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/view"
@@ -32,8 +33,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -66,17 +65,17 @@ type Deps struct {
 	Seller        *seller.Module
 	Measures      *measure.Service
 	BuyerMeasures *buyermeasure.Service
+	Retain        *retain.Retainer
 	Audit         *adminaudit.Log
 	Now           func() time.Time
 	NewID         func() uuid.UUID
 }
 
 type Service struct {
-	d    Deps
-	pres *preservation.Registry
+	d Deps
 }
 
-func New(d Deps) *Service { return &Service{d: d, pres: preservation.New(d.DB, d.Now)} }
+func New(d Deps) *Service { return &Service{d: d} }
 
 func Validate(in model.DecideInput) (model.DecideInput, error) {
 	switch {
@@ -201,7 +200,7 @@ func (s *Service) Decide(ctx context.Context, in model.DecideInput) (model.CaseD
 		if err := s.audit(ctx, c, in, res); err != nil {
 			return err
 		}
-		if err := s.retainCaseEvidence(ctx, c.ID, now); err != nil {
+		if err := s.d.Retain.CasesSettled(ctx, []uuid.UUID{c.ID}, now); err != nil {
 			return err
 		}
 		if out, err = view.Detail(ctx, q, in.CaseID); err != nil {
@@ -603,20 +602,6 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 	return nil
 }
 
-func (s *Service) retainCaseEvidence(ctx context.Context, caseID uuid.UUID, at time.Time) error {
-	until, found := retention.Until(retention.Applicable{Reason: retention.Appeal, From: at})
-	if !found {
-		return errors.New("moderation: case evidence retention has no applicable period")
-	}
-	holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID}
-	for _, owner := range preservation.SnapshotOwners() {
-		if err := s.pres.SetUntil(ctx, owner, holder, until); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func ValidateRevokeHide(in model.RevokeHideInput) (model.RevokeHideInput, error) {
 	switch {
 	case in.ViolationID == uuid.UUID{}:
@@ -663,6 +648,9 @@ func (s *Service) RevokeHide(ctx context.Context, in model.RevokeHideInput) (mod
 		if err != nil {
 			return err
 		}
+		if _, err := q.LockCasesByID(ctx, []uuid.UUID{c.ID}); err != nil {
+			return fmt.Errorf("moderation：鎖案件 %s：%w", c.ID, err)
+		}
 		now := s.d.Now().UTC()
 		revoked, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{
 			Ids: []uuid.UUID{in.ViolationID}, Reason: string(sanction.RevokeAdminCorrection), AdminID: &in.Actor.AdminID, Now: now, Note: &in.Reason,
@@ -672,6 +660,15 @@ func (s *Service) RevokeHide(ctx context.Context, in model.RevokeHideInput) (mod
 		}
 		if len(revoked) == 0 {
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.RevokeHideAlreadyRevoked())
+		}
+		closed, err := q.CloseHideRequests(ctx, store.CloseHideRequestsParams{ViolationID: in.ViolationID, AdminID: &in.Actor.AdminID, Now: now})
+		if err != nil {
+			return fmt.Errorf("moderation：關閉待決的申覆：%w", err)
+		}
+		if len(closed) > 0 {
+			if err := s.d.Retain.CasesSettled(ctx, []uuid.UUID{c.ID}, now); err != nil {
+				return err
+			}
 		}
 		if err := s.d.Audit.Record(ctx, adminaudit.Entry{
 			Actor: in.Actor, TargetType: "moderation_case", TargetID: c.ID.String(),
@@ -707,6 +704,15 @@ func (s *Service) restore(ctx context.Context, c model.Case, in model.RevokeHide
 		return false, nil
 	}
 	return err == nil, err
+}
+
+func (s *Service) RestoreHidden(ctx context.Context, caseID uuid.UUID, adminID int64, reason string) error {
+	row, err := store.New(s.d.DB.Conn(ctx)).GetCase(ctx, caseID)
+	if err != nil {
+		return fmt.Errorf("moderation：讀取案件 %s：%w", caseID, err)
+	}
+	_, err = s.restore(ctx, view.Case(row), model.RevokeHideInput{Actor: adminaudit.Actor{AdminID: adminID}, Reason: reason})
+	return err
 }
 
 func (s *Service) CaseSubject(ctx context.Context, caseID uuid.UUID) (social.Actor, error) {

@@ -58,6 +58,58 @@ func (q *Queries) HasActiveForumEntryHide(ctx context.Context, forumEntryID *uui
 	return exists, err
 }
 
+const hiddenContentByHideIDs = `-- name: HiddenContentByHideIDs :many
+SELECT h.id AS hide_id, c.id AS content_id, 'COMMENT'::text AS content_kind, c.post_id, 0::bigint AS store_id,
+       (CASE WHEN c.deleted_at IS NULL THEN COALESCE(c.body, '') ELSE '' END)::text AS body, h.reason_text
+FROM social.hides h
+JOIN social.comments c ON c.id = h.comment_id
+WHERE h.id = ANY($1::uuid[])
+UNION ALL
+SELECT h.id, e.id, 'FORUM_ENTRY'::text, '00000000-0000-0000-0000-000000000000'::uuid, e.store_id,
+       (CASE WHEN e.deleted_at IS NULL THEN COALESCE(e.body, '') ELSE '' END)::text, h.reason_text
+FROM social.hides h
+JOIN social.forum_entries e ON e.id = h.forum_entry_id
+WHERE h.id = ANY($1::uuid[])
+`
+
+type HiddenContentByHideIDsRow struct {
+	HideID      uuid.UUID
+	ContentID   uuid.UUID
+	ContentKind string
+	PostID      uuid.UUID
+	StoreID     int64
+	Body        string
+	ReasonText  string
+}
+
+func (q *Queries) HiddenContentByHideIDs(ctx context.Context, hideIds []uuid.UUID) ([]HiddenContentByHideIDsRow, error) {
+	rows, err := q.db.Query(ctx, hiddenContentByHideIDs, hideIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HiddenContentByHideIDsRow{}
+	for rows.Next() {
+		var i HiddenContentByHideIDsRow
+		if err := rows.Scan(
+			&i.HideID,
+			&i.ContentID,
+			&i.ContentKind,
+			&i.PostID,
+			&i.StoreID,
+			&i.Body,
+			&i.ReasonText,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertCommentHide = `-- name: InsertCommentHide :one
 INSERT INTO social.hides (id, comment_id, reason_category, reason_text, source_ref, admin_id, hidden_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -146,80 +198,6 @@ func (q *Queries) InsertForumEntryHide(ctx context.Context, arg InsertForumEntry
 		&i.RestoreReason,
 	)
 	return i, err
-}
-
-const listHiddenContentOf = `-- name: ListHiddenContentOf :many
-SELECT h.id AS hide_id, c.id AS content_id, 'COMMENT'::text AS content_kind, c.post_id, 0::bigint AS store_id,
-       COALESCE(c.body, '')::text AS body, c.created_at, h.reason_category, h.reason_text, h.hidden_at
-FROM social.hides h
-JOIN social.comments c ON c.id = h.comment_id
-WHERE h.restored_at IS NULL AND c.deleted_at IS NULL AND c.actor_kind = 'BUYER' AND c.actor_id = $2
-  AND (h.hidden_at, h.id) < ($3::timestamptz, $4::uuid)
-UNION ALL
-SELECT h.id, e.id, 'FORUM_ENTRY'::text, '00000000-0000-0000-0000-000000000000'::uuid, e.store_id,
-       COALESCE(e.body, '')::text, e.created_at, h.reason_category, h.reason_text, h.hidden_at
-FROM social.hides h
-JOIN social.forum_entries e ON e.id = h.forum_entry_id
-WHERE h.restored_at IS NULL AND e.deleted_at IS NULL AND e.actor_kind = 'BUYER' AND e.actor_id = $2
-  AND (h.hidden_at, h.id) < ($3::timestamptz, $4::uuid)
-ORDER BY hidden_at DESC, hide_id DESC
-LIMIT $1
-`
-
-type ListHiddenContentOfParams struct {
-	MaxRows     int32
-	BuyerID     int64
-	AfterHidden time.Time
-	AfterID     uuid.UUID
-}
-
-type ListHiddenContentOfRow struct {
-	HideID         uuid.UUID
-	ContentID      uuid.UUID
-	ContentKind    string
-	PostID         uuid.UUID
-	StoreID        int64
-	Body           string
-	CreatedAt      time.Time
-	ReasonCategory string
-	ReasonText     string
-	HiddenAt       time.Time
-}
-
-func (q *Queries) ListHiddenContentOf(ctx context.Context, arg ListHiddenContentOfParams) ([]ListHiddenContentOfRow, error) {
-	rows, err := q.db.Query(ctx, listHiddenContentOf,
-		arg.MaxRows,
-		arg.BuyerID,
-		arg.AfterHidden,
-		arg.AfterID,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListHiddenContentOfRow{}
-	for rows.Next() {
-		var i ListHiddenContentOfRow
-		if err := rows.Scan(
-			&i.HideID,
-			&i.ContentID,
-			&i.ContentKind,
-			&i.PostID,
-			&i.StoreID,
-			&i.Body,
-			&i.CreatedAt,
-			&i.ReasonCategory,
-			&i.ReasonText,
-			&i.HiddenAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const readCommentForEvidence = `-- name: ReadCommentForEvidence :one

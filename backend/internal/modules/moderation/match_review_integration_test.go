@@ -284,7 +284,7 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("pending appeal resolution error=%v", err)
 	}
-	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: high.Measure.ID, AdminID: 7, ExpectedVersion: f.measureOf(t, high.Measure.ID).Version, Outcome: RequestAccepted, Reason: "申覆成立"}); err != nil {
+	if _, err := decideMeasureAppeal(ctx, f.module, high.Measure.ID, DecideAppealInput{Action: "test", AdminID: 7, ExpectedVersion: f.measureOf(t, high.Measure.ID).Version, Outcome: RequestAccepted, Reason: "申覆成立"}); err != nil {
 		t.Fatalf("accept appeal: %v", err)
 	}
 	voided, err := f.module.GetMatchReview(ctx, high.Review.ID)
@@ -300,7 +300,7 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 	current3 := f.measureOf(t, high3.Measure.ID)
 	_, err = f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: store3.AccountID, MeasureID: current3.ID, ExpectedVersion: current3.SellerVersion(), Reason: "內容不是重製"})
 	must(t, err)
-	_, err = f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: current3.ID, AdminID: 7, ExpectedVersion: f.measureOf(t, current3.ID).Version, Outcome: RequestRejected, Reason: "維持下架"})
+	_, err = decideMeasureAppeal(ctx, f.module, current3.ID, DecideAppealInput{Action: "test", AdminID: 7, ExpectedVersion: f.measureOf(t, current3.ID).Version, Outcome: RequestRejected, Reason: "維持下架"})
 	must(t, err)
 	available, err := f.module.GetMatchReview(ctx, high3.Review.ID)
 	must(t, err)
@@ -613,8 +613,8 @@ func TestAcceptedAppealOnIntermediateMeasureReopensConfirmedReview(t *testing.T)
 		AccountID: intermediateStore.AccountID, MeasureID: intermediate.Measure.ID, ExpectedVersion: f.measureOf(t, intermediate.Measure.ID).SellerVersion(), Reason: "比對內容並非相同",
 	})
 	must(t, err)
-	_, err = f.module.DecideAppeal(context.Background(), DecideAppealInput{Action: "test",
-		MeasureID: intermediate.Measure.ID, AdminID: 7, ExpectedVersion: f.measureOf(t, intermediate.Measure.ID).Version,
+	_, err = decideMeasureAppeal(context.Background(), f.module, intermediate.Measure.ID, DecideAppealInput{Action: "test",
+		AdminID: 7, ExpectedVersion: f.measureOf(t, intermediate.Measure.ID).Version,
 		Outcome: RequestAccepted, Reason: "申覆成立",
 	})
 	must(t, err)

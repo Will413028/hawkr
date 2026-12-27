@@ -3981,19 +3981,17 @@ func (*MarkLinkedAccountReviewedResponse) Descriptor() ([]byte, []int) {
 }
 
 type DecideAppealRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 措施的 id。
-	MeasureId string `protobuf:"bytes,1,opt,name=measure_id,json=measureId,proto3" json:"measure_id,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	RequestId string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	// ACCEPTED 或 REJECTED。
 	Decision v1alpha11.MeasureRequestState `protobuf:"varint,2,opt,name=decision,proto3,enum=hawkr.seller.v1alpha1.MeasureRequestState" json:"decision,omitempty"`
 	// 裁定的理由，1 到 2000 字；接受與駁回都必填，賣家看得到。
 	Reason string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
 	// ACCEPTED 時是否一併撤銷這個措施自己建立的認定（並連帶撤銷引用它們的其他措施）；只在措施的 can_revoke_findings 為 true 時可以設，REJECTED 時不可以設，否則回 invalid_argument。
-	RevokeFindings bool `protobuf:"varint,4,opt,name=revoke_findings,json=revokeFindings,proto3" json:"revoke_findings,omitempty"`
-	// 讀到的措施的 etag。
-	Etag          string `protobuf:"bytes,5,opt,name=etag,proto3" json:"etag,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	RevokeFindings bool   `protobuf:"varint,4,opt,name=revoke_findings,json=revokeFindings,proto3" json:"revoke_findings,omitempty"`
+	Etag           string `protobuf:"bytes,5,opt,name=etag,proto3" json:"etag,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *DecideAppealRequest) Reset() {
@@ -4026,9 +4024,9 @@ func (*DecideAppealRequest) Descriptor() ([]byte, []int) {
 	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{41}
 }
 
-func (x *DecideAppealRequest) GetMeasureId() string {
+func (x *DecideAppealRequest) GetRequestId() string {
 	if x != nil {
-		return x.MeasureId
+		return x.RequestId
 	}
 	return ""
 }
@@ -5095,11 +5093,11 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"!MarkLinkedAccountReviewedResponse\"\xe5\x01\n" +
 	"\x13DecideAppealRequest\x12\"\n" +
 	"\n" +
-	"measure_id\x18\x01 \x01(\tB\x03\xe0A\x02R\tmeasureId\x12K\n" +
+	"request_id\x18\x01 \x01(\tB\x03\xe0A\x02R\trequestId\x12K\n" +
 	"\bdecision\x18\x02 \x01(\x0e2*.hawkr.seller.v1alpha1.MeasureRequestStateB\x03\xe0A\x02R\bdecision\x12\x1b\n" +
 	"\x06reason\x18\x03 \x01(\tB\x03\xe0A\x02R\x06reason\x12'\n" +
 	"\x0frevoke_findings\x18\x04 \x01(\bR\x0erevokeFindings\x12\x17\n" +
-	"\x04etag\x18\x05 \x01(\tB\x03\xe0A\x02R\x04etag\"Z\n" +
+	"\x04etag\x18\x05 \x01(\tB\x03\xe0A\x01R\x04etag\"Z\n" +
 	"\x14DecideAppealResponse\x12B\n" +
 	"\ameasure\x18\x01 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"\xc1\x01\n" +
 	"\x18DecideRemediationRequest\x12\"\n" +

@@ -12,6 +12,7 @@ import "google/api/field_info.proto";
 import "google/protobuf/timestamp.proto";
 import "hawkr/common/v1alpha1/policy_category.proto";
 import "hawkr/seller/v1alpha1/report.proto";
+import "hawkr/seller/v1alpha1/seller.proto";
 
 // ModerationAppService 是登入的買家檢舉與讀自己的檢舉；對聊天訊息的檢舉，檢舉人是買家或店家：由訊息所屬的對話推導呼叫者是哪一方（店家由呼叫者此刻的店推導，請求不帶身分）。
 // 管理員等非顧客帳號的身分不能呼叫（permission_denied）。
@@ -30,6 +31,16 @@ service ModerationAppService {
   rpc ListMyStoreReports(ListMyStoreReportsRequest) returns (ListMyStoreReportsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  rpc ListMyEnforcements(ListMyEnforcementsRequest) returns (ListMyEnforcementsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc GetMyEnforcement(GetMyEnforcementRequest) returns (GetMyEnforcementResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc SubmitEnforcementAppeal(SubmitEnforcementAppealRequest) returns (SubmitEnforcementAppealResponse);
 }
 
 // ReportTargetKind 是檢舉對象的種類。
@@ -123,4 +134,80 @@ message CommunityReport {
   ReportTarget target = 1;
   // 案件還在處理中時不設值。
   optional ReportOutcome outcome = 2;
+}
+
+enum EnforcementKind {
+  ENFORCEMENT_KIND_UNSPECIFIED = 0;
+  ENFORCEMENT_KIND_WARNING = 1;
+  ENFORCEMENT_KIND_BUYER_RESTRICTION = 2;
+  ENFORCEMENT_KIND_ACCOUNT_SUSPENSION = 3;
+  ENFORCEMENT_KIND_HIDDEN_CONTENT = 4;
+}
+
+enum EnforcementState {
+  ENFORCEMENT_STATE_UNSPECIFIED = 0;
+  ENFORCEMENT_STATE_ACTIVE = 1;
+  ENFORCEMENT_STATE_ENDED = 2;
+  ENFORCEMENT_STATE_REVOKED = 3;
+}
+
+message Enforcement {
+  string id = 1 [(google.api.field_behavior) = IDENTIFIER];
+  EnforcementKind kind = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  EnforcementState state = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.common.v1alpha1.PolicyCategory category = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string statement = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp end_time = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  EnforcementAppeal appeal = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool can_appeal = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp appeal_deadline = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  HiddenEnforcementContent hidden_content = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message EnforcementAppeal {
+  hawkr.seller.v1alpha1.MeasureRequestState state = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string reason = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp submit_time = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string decision_reason = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp decide_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message HiddenEnforcementContent {
+  ReportTargetKind kind = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string content_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string body = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string post_id = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string store_id = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ListMyEnforcementsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message ListMyEnforcementsResponse {
+  repeated Enforcement enforcements = 1;
+  string next_page_token = 2;
+}
+
+message GetMyEnforcementRequest {
+  string enforcement_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetMyEnforcementResponse {
+  Enforcement enforcement = 1;
+}
+
+message SubmitEnforcementAppealRequest {
+  string enforcement_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string reason = 2 [(google.api.field_behavior) = REQUIRED];
+  string request_id = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.field_info).format = UUID4
+  ];
+}
+
+message SubmitEnforcementAppealResponse {
+  Enforcement enforcement = 1;
 }

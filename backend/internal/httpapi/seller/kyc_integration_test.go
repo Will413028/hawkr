@@ -625,7 +625,7 @@ func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 	gov := adminmoderationconnect.NewModerationAdminServiceClient(f.http, f.base, clientOptions(f.adminTok)...)
 	decide := func(etag string) (*connect.Response[modpb.DecideAppealResponse], error) {
 		return gov.DecideAppeal(ctx, connect.NewRequest(&modpb.DecideAppealRequest{
-			MeasureId: id, Etag: etag, Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "證據不足",
+			RequestId: appealed.Msg.GetMeasure().GetRequests()[0].GetId(), Etag: etag, Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "證據不足",
 		}))
 	}
 	_, err = decide("")

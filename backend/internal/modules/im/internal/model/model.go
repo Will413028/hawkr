@@ -230,6 +230,14 @@ type RestoreInput struct {
 	SourceRef string
 }
 
+type HiddenContent struct {
+	HideID    uuid.UUID
+	ContentID uuid.UUID
+	StoreID   int64
+	Body      string
+	Text      string
+}
+
 type Hide struct {
 	ID         uuid.UUID
 	MessageID  uuid.UUID

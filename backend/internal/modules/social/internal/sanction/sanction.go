@@ -18,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
@@ -369,41 +368,20 @@ func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hid
 	return out, err
 }
 
-func (s *Service) MyHiddenContent(ctx context.Context, buyerID int64, after *model.HiddenCursor, size int32) (model.HiddenPage, error) {
-	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
+func (s *Service) HiddenContentsByHideIDs(ctx context.Context, hideIDs []uuid.UUID) ([]model.HiddenContent, error) {
+	rows, err := s.q(ctx).HiddenContentByHideIDs(ctx, hideIDs)
 	if err != nil {
-		return model.HiddenPage{}, err
+		return nil, fmt.Errorf("social：讀取被隱藏的內容：%w", err)
 	}
-	at, id := after.Key()
-	p := store.ListHiddenContentOfParams{BuyerID: buyerID, AfterHidden: at, AfterID: id, MaxRows: size + 1}
-	rows, err := s.q(ctx).ListHiddenContentOf(ctx, p)
-	if err != nil {
-		return model.HiddenPage{}, fmt.Errorf("social：列出被隱藏的內容：%w", err)
-	}
-	more := len(rows) > int(size)
-	if more {
-		rows = rows[:size]
-	}
-	out := model.HiddenPage{Items: make([]model.HiddenContent, len(rows))}
+	out := make([]model.HiddenContent, len(rows))
 	for i, r := range rows {
-		kind := model.TargetComment
-		if r.ContentKind == string(model.TargetForumEntry) {
-			kind = model.TargetForumEntry
-		}
-		item := model.HiddenContent{
-			HideID: r.HideID, Target: model.Target{Kind: kind, ID: r.ContentID},
-			Body: r.Body, CreatedAt: r.CreatedAt, Category: r.ReasonCategory, Text: r.ReasonText, HiddenAt: r.HiddenAt,
-		}
-		if kind == model.TargetComment {
+		item := model.HiddenContent{HideID: r.HideID, Target: model.Target{Kind: model.TargetKind(r.ContentKind), ID: r.ContentID}, Body: r.Body, Text: r.ReasonText}
+		if item.Target.Kind == model.TargetComment {
 			item.PostID = &r.PostID
 		} else {
 			item.StoreID = &r.StoreID
 		}
-		out.Items[i] = item
-	}
-	if more {
-		last := rows[len(rows)-1]
-		out.Next = &model.HiddenCursor{HiddenAt: last.HiddenAt, HideID: last.HideID}
+		out[i] = item
 	}
 	return out, nil
 }

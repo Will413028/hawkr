@@ -209,6 +209,46 @@ func AuthorityOrderUnavailableRevoked() uitext.Message {
 	return uitext.CatalogMessage("moderation.authority_order.unavailable.revoked", uitext.ZhTW, "這筆來函已撤銷登記。")
 }
 
+func BuyerAppealAlreadyAppealed(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("moderation.buyer_appeal.already_appealed", uitext.EN, "This enforcement action has already been appealed. Each action can be appealed only once.")
+	}
+	return uitext.CatalogMessage("moderation.buyer_appeal.already_appealed", uitext.ZhTW, "這筆處分已提出過申覆，每筆處分只能申覆一次")
+}
+
+func BuyerAppealHideRestored(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("moderation.buyer_appeal.hide_restored", uitext.EN, "Appeal accepted.")
+	}
+	return uitext.CatalogMessage("moderation.buyer_appeal.hide_restored", uitext.ZhTW, "申覆成立")
+}
+
+func BuyerAppealNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("moderation.buyer_appeal.not_found", uitext.EN, "This enforcement action was not found.")
+	}
+	return uitext.CatalogMessage("moderation.buyer_appeal.not_found", uitext.ZhTW, "找不到這筆處分")
+}
+
+func BuyerAppealRevoked(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("moderation.buyer_appeal.revoked", uitext.EN, "This enforcement action has been revoked, so there is nothing to appeal.")
+	}
+	return uitext.CatalogMessage("moderation.buyer_appeal.revoked", uitext.ZhTW, "這筆處分已撤銷，不需要申覆")
+}
+
+func BuyerAppealWindowEnded(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("moderation.buyer_appeal.window_ended", uitext.EN, "The appeal period for this enforcement action has ended.")
+	}
+	return uitext.CatalogMessage("moderation.buyer_appeal.window_ended", uitext.ZhTW, "申覆期限已過")
+}
+
 func CaseAwaitingSellerWithClosed() uitext.Message {
 	return uitext.CatalogMessage("moderation.case.awaiting_seller_with_closed", uitext.ZhTW, "「等賣家」只能和進行中的案件一起篩選。")
 }

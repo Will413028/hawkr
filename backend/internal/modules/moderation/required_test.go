@@ -140,7 +140,7 @@ func TestNewSanctionsNamesEveryMissingDependency(t *testing.T) {
 	complete := func() SanctionsDeps {
 		return SanctionsDeps{
 			DB: &db.DB{}, Jobs: &jobs.Client{}, Events: events.NewBus(), Social: &social.Module{}, Review: &review.Module{}, IM: &im.Module{}, Seller: &seller.Module{},
-			Catalog: &catalog.Module{}, Identity: &identity.Module{}, Media: &media.Module{}, Payment: &payment.Module{}, Calendar: &bizcalendar.Store{}, ContentMatch: &contentmatch.Module{}, Now: time.Now,
+			Catalog: &catalog.Module{}, Identity: &identity.Module{}, Buyer: &buyer.Module{}, Media: &media.Module{}, Payment: &payment.Module{}, Calendar: &bizcalendar.Store{}, ContentMatch: &contentmatch.Module{}, Now: time.Now,
 		}
 	}
 	NewSanctions(complete())
@@ -148,6 +148,7 @@ func TestNewSanctionsNamesEveryMissingDependency(t *testing.T) {
 		"DB":           func(d *SanctionsDeps) { d.DB = nil },
 		"Jobs":         func(d *SanctionsDeps) { d.Jobs = nil },
 		"Events":       func(d *SanctionsDeps) { d.Events = nil },
+		"Buyer":        func(d *SanctionsDeps) { d.Buyer = nil },
 		"Social":       func(d *SanctionsDeps) { d.Social = nil },
 		"Review":       func(d *SanctionsDeps) { d.Review = nil },
 		"IM":           func(d *SanctionsDeps) { d.IM = nil },

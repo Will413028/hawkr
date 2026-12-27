@@ -68,6 +68,22 @@ func TestGoldenRendering(t *testing.T) {
 				Presentation: model.PresentationAccount, Locale: uitext.EN,
 			},
 		},
+		{
+			typ: "enforcement_appeal_decided", locale: uitext.ZhTW,
+			params: `{"outcome":"ACCEPTED","occurred_at":"2026-11-23T04:30:00Z"}`,
+			want: Rendered{
+				Title: "申覆結果已出", Body: "平台已於 2026/11/23 12:30 裁定你的申覆成立，該處分已撤銷。",
+				Presentation: model.PresentationAccount, Locale: uitext.ZhTW,
+			},
+		},
+		{
+			typ: "enforcement_appeal_decided", locale: uitext.EN,
+			params: `{"outcome":"REJECTED","occurred_at":"2026-11-23T04:30:00Z"}`,
+			want: Rendered{
+				Title: "Your appeal has been decided", Body: "On 2026/11/23 12:30 the platform rejected your appeal. The enforcement action stays in place.",
+				Presentation: model.PresentationAccount, Locale: uitext.EN,
+			},
+		},
 	}
 	for _, c := range cases {
 		e, ok := Lookup(c.typ)

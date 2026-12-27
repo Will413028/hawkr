@@ -28,6 +28,7 @@ internal/modules/catalog/internal/model.ProductUnpublished delegation.audit
 internal/modules/catalog/internal/model.ProductUpdated delegation.audit
 internal/modules/catalog/internal/model.ProductsUnpublished delegation.audit
 internal/modules/coupon/internal/model.VoucherExpiring coupon.voucher-expiring
+internal/modules/identity/internal/model.AccountDeleted moderation.account_deleted
 internal/modules/identity/internal/model.AccountErasable buyer.account_erasable
 internal/modules/ordering/internal/model.OrderCancelled delegation.audit
 internal/modules/ordering/internal/model.OrderPersonalDataCleared procurement.order_personal_data_cleared

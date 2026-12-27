@@ -352,7 +352,7 @@ func TestMeasureNotesAreAppendOnlyAndDoNotBumpAnyVersion(t *testing.T) {
 	if adminView.Version != v.Version+1 || appealed.Version != v.Version+1 {
 		t.Fatalf("appealed.Version=%d", appealed.Version)
 	}
-	decided, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "test", MeasureID: v.ID, AdminID: 7, ExpectedVersion: adminView.Version, Outcome: RequestAccepted, Reason: "接受"})
+	decided, err := decideMeasureAppeal(ctx, f.module, v.ID, DecideAppealInput{Action: "test", AdminID: 7, ExpectedVersion: adminView.Version, Outcome: RequestAccepted, Reason: "接受"})
 	must(t, err)
 	if _, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: v.ID, AdminID: 9, Body: "已撤銷之後的說明"}); err != nil {
 		t.Fatal(err)
