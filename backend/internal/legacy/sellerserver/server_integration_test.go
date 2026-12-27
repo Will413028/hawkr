@@ -110,15 +110,7 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 	stack := httpapitest.New(t, d, bus, httpapitest.Options{Now: clock, Logger: log, Payments: paymenttest.Provider(provider)})
 	payments, m := stack.Payment, stack.Seller
 	events.Subscribe(bus, m.OnPayoutAccountChanged)
-	account := func() int64 {
-		var accountID int64
-		for range 3 {
-			if err := d.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (self_entered_email) VALUES ('seller@example.com') RETURNING id").Scan(&accountID); err != nil {
-				t.Fatal(err)
-			}
-		}
-		return accountID
-	}
+	account := func() int64 { return sellerfixture.NewSellerAccount(t, d) }
 	must := func(err error) {
 		t.Helper()
 		if err != nil {

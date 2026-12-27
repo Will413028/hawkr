@@ -12,6 +12,7 @@ export type StoreOpeningRefusal =
 	| "terminated"
 	| "suspended"
 	| "accountDeleting"
+	| "buyerRestricted"
 	| "storeExists";
 
 export interface StoreOpeningNotice {
@@ -35,6 +36,8 @@ function refusalOf(
 			return "suspended";
 		case StoreOpeningUnavailableReason.ACCOUNT_DELETING:
 			return "accountDeleting";
+		case StoreOpeningUnavailableReason.BUYER_RESTRICTED:
+			return "buyerRestricted";
 		case StoreOpeningUnavailableReason.STORE_EXISTS:
 			return "storeExists";
 		default:
@@ -59,13 +62,16 @@ export function storeOpeningGate(answer: {
 
 export function storeOpeningRefusal(error: unknown): StoreOpeningNotice | null {
 	const e = ConnectError.from(error);
-	if (e.code !== Code.FailedPrecondition) return null;
+	if (e.code !== Code.FailedPrecondition && e.code !== Code.PermissionDenied) {
+		return null;
+	}
 	const facts = factsFromError(e);
 	const d = classifyError(facts);
 	if (d.action !== "reason") return null;
 	const refusal = (() => {
 		if (d.reason === ErrorReason.STORE_OPENING_TERMINATED) return "terminated";
 		if (d.reason === ErrorReason.STORE_OPENING_SUSPENDED) return "suspended";
+		if (d.reason === ErrorReason.BUYER_RESTRICTED) return "buyerRestricted";
 		return null;
 	})();
 	if (refusal === null) return null;

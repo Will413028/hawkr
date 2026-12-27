@@ -18,6 +18,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -35,7 +36,18 @@ func NewSellerAccount(t testing.TB, d *db.DB) int64 {
 			t.Fatal(err)
 		}
 	}
+	if err := CreateBuyer(ctx, d, id); err != nil {
+		t.Fatal(err)
+	}
 	return id
+}
+
+func CreateBuyer(ctx context.Context, d *db.DB, accountID int64) error {
+	return enrollment(d, time.Now).OnAccountCreated(ctx, AccountCreated(accountID, "賣家"))
+}
+
+func enrollment(d *db.DB, now func() time.Time) *buyer.Enrollment {
+	return buyer.NewEnrollment(buyer.EnrollmentDeps{DB: d, Now: now, Logger: discardLogger()})
 }
 
 func ValidApply(accountID int64) seller.ApplyInput {

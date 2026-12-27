@@ -172,8 +172,12 @@ function outdated() {
 	]);
 }
 
-function refused(reason: ErrorReason, message?: string) {
-	return new ConnectError("refused", Code.FailedPrecondition, undefined, [
+function refused(
+	reason: ErrorReason,
+	message?: string,
+	code = Code.FailedPrecondition,
+) {
+	return new ConnectError("refused", code, undefined, [
 		{
 			desc: ErrorInfoSchema,
 			value: { reason: ErrorReason[reason], domain: "hawkr" },
@@ -492,6 +496,21 @@ it("開店：STORE_OPENING_SUSPENDED 顯示伺服器的句子並連到措施與�
 	expect(
 		screen.getByRole("link", { name: "措施與申覆" }).getAttribute("href"),
 	).toBe("/seller/measures");
+});
+
+it("開店：BUYER_RESTRICTED 顯示伺服器的句子，沒有措施與申覆連結", async () => {
+	const sentence = "你的買家功能受到限制，無法執行這個操作。";
+	mocks.apply.mockRejectedValueOnce(
+		refused(ErrorReason.BUYER_RESTRICTED, sentence, Code.PermissionDenied),
+	);
+	const { container } = render(React.createElement(SellerOnboardingClient));
+	fillStore();
+	await acceptTerms();
+	submitForm(container);
+	await waitFor(() =>
+		expect(screen.getByRole("alert").textContent).toBe(sentence),
+	);
+	expect(screen.queryByRole("link", { name: "措施與申覆" })).toBeNull();
 });
 
 describe("開店入口讀 GetMyStoreOpening（送出前）", () => {

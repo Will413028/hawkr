@@ -39,6 +39,7 @@ var procedureNamesCheckedByTheOwningModule = []string{
 	"/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmCheckout",
 	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/AcceptSellerQuote",
 	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/ExecuteRfqPublication",
+	"/hawkr.seller.v1alpha1.SellerAppService/ApplyStore",
 	"/hawkr.social.v1alpha1.SocialAppService/CreateComment",
 	"/hawkr.social.v1alpha1.SocialAppService/CreateForumEntry",
 	"/hawkr.social.v1alpha1.SocialAppService/LikeComment",

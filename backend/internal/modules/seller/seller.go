@@ -58,6 +58,7 @@ type Deps struct {
 	Identity *identity.Module
 
 	Media  *media.Module
+	Buyer  *buyer.Module
 	KYCMAC *seal.MAC
 
 	Payment *payment.Module
@@ -76,6 +77,7 @@ type ports struct {
 	Identity *identity.Module
 
 	Media  model.Media
+	Buyer  onboarding.Buyers
 	KYCMAC *seal.MAC
 
 	Parties preservation.PartyAccounts
@@ -104,13 +106,13 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("seller.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Identity": d.Identity == nil, "Media": d.Media == nil, "KYCMAC": d.KYCMAC == nil, "Payment": d.Payment == nil, "Registry": d.Registry == nil, "Now": d.Now == nil})
+	required.Deps("seller.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Identity": d.Identity == nil, "Media": d.Media == nil, "Buyer": d.Buyer == nil, "KYCMAC": d.KYCMAC == nil, "Payment": d.Payment == nil, "Registry": d.Registry == nil, "Now": d.Now == nil})
 	return newModule(portsOf(d))
 }
 
 func portsOf(d Deps) ports {
 	return ports{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Media: d.Media, KYCMAC: d.KYCMAC, Payment: d.Payment,
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Media: d.Media, Buyer: d.Buyer, KYCMAC: d.KYCMAC, Payment: d.Payment,
 		Parties:  preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: AccountLookup(d.DB)},
 		Registry: kyc.RegistryOf(d.Registry), Now: d.Now, Logger: d.Logger, Audit: d.Audit,
 	}
@@ -135,7 +137,7 @@ func newModule(d ports) *Module {
 	return &Module{
 		stores: stores,
 		onboarding: onboarding.New(onboarding.Deps{
-			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Now: d.Now, StoreCode: d.StoreCode,
+			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Buyers: d.Buyer, Now: d.Now, StoreCode: d.StoreCode,
 		}),
 		profile: profile.New(profile.Deps{
 			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Exposure: exposures,
@@ -290,6 +292,8 @@ const (
 	OpeningSuspended = model.OpeningSuspended
 
 	OpeningAccountDeleting = model.OpeningAccountDeleting
+
+	OpeningBuyerRestricted = model.OpeningBuyerRestricted
 
 	OpeningStoreExists = model.OpeningStoreExists
 )

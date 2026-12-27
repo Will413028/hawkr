@@ -66,6 +66,7 @@ type OpeningState struct {
 	HasStore         bool
 	AccountActive    bool
 	AccountSuspended bool
+	BuyerRestricted  bool
 	Sanctions        *Sanctions
 }
 
@@ -78,11 +79,13 @@ const (
 
 	OpeningAccountDeleting OpeningBlocker = "ACCOUNT_DELETING"
 
+	OpeningBuyerRestricted OpeningBlocker = "BUYER_RESTRICTED"
+
 	OpeningStoreExists OpeningBlocker = "STORE_EXISTS"
 )
 
 func OpeningBlockerValues() []OpeningBlocker {
-	return []OpeningBlocker{OpeningTerminated, OpeningSuspended, OpeningAccountDeleting, OpeningStoreExists}
+	return []OpeningBlocker{OpeningTerminated, OpeningSuspended, OpeningAccountDeleting, OpeningBuyerRestricted, OpeningStoreExists}
 }
 
 func OpeningBlockers(st OpeningState) []OpeningBlocker {
@@ -95,6 +98,9 @@ func OpeningBlockers(st OpeningState) []OpeningBlocker {
 	}
 	if !st.AccountActive {
 		out = append(out, OpeningAccountDeleting)
+	}
+	if st.BuyerRestricted && !st.HasStore {
+		out = append(out, OpeningBuyerRestricted)
 	}
 	if st.HasStore {
 		out = append(out, OpeningStoreExists)
@@ -110,6 +116,8 @@ func (b OpeningBlocker) Text(l uitext.Locale) uitext.Message {
 		return text.OpeningUnavailableSuspended(l)
 	case OpeningAccountDeleting:
 		return text.OpeningUnavailableAccountDeleting(l)
+	case OpeningBuyerRestricted:
+		return text.OpeningUnavailableBuyerRestricted(l)
 	case OpeningStoreExists:
 		return text.OpeningUnavailableStoreExists(l)
 	}
@@ -124,6 +132,8 @@ func (b OpeningBlocker) Err(l uitext.Locale) error {
 		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "account is suspended").WithReason(apperr.ReasonStoreOpeningSuspended)
 	case OpeningAccountDeleting:
 		return apperr.ForUser(apperr.KindFailedPrecondition, b.Text(l))
+	case OpeningBuyerRestricted:
+		return apperr.DeveloperOnly(apperr.KindPermissionDenied, "the buyer identity is restricted and cannot open a store").WithReason(apperr.ReasonBuyerRestricted)
 	case OpeningStoreExists:
 		return apperr.ForUser(apperr.KindAlreadyExists, b.Text(l))
 	default:

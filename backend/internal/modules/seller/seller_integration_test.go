@@ -102,6 +102,7 @@ type fixture struct {
 	bus      *events.Bus
 	jobs     *queue
 	media    *sellerfixture.MediaProbe
+	buyers   *buyer.Module
 	payment  *paymenttest.Fake
 	payments *payment.Module
 	registry *fakeRegistry
@@ -131,6 +132,7 @@ func setup(t *testing.T) *fixture {
 		Identity: f.identity, Now: clock, Logger: log,
 	})
 	f.media = f.newMedia(t)
+	f.buyers = buyer.New(buyer.Deps{DB: d, Events: f.bus, Media: f.media.Module, Jobs: river, Now: clock, Logger: log})
 	f.module = f.newModule(t, f.jobs)
 	events.SubscribeNamed(f.bus, StoreOpenedShippingSubscriber, func(context.Context, StoreOpened) error { return nil })
 	events.SubscribeNamed(f.bus, StoreOpenedMeasureSubscriber, func(context.Context, StoreOpened) error { return nil })
@@ -158,7 +160,7 @@ func (f *fixture) newModuleClock(t *testing.T, jc jobs.ReportingEnqueuer, kycMAC
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
 	return NewForTest(Ports{
 		Parties: preservation.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID int64) (int64, error) { return -buyerID, nil }, nil).Buyers, Stores: partyfixture.DB(f.db).Stores},
-		DB:      f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, KYCMAC: kycMAC, Payment: f.payments, Registry: f.registry,
+		DB:      f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, Buyer: f.buyers, KYCMAC: kycMAC, Payment: f.payments, Registry: f.registry,
 		Now: now, Logger: log, Audit: f.audit,
 		StoreCode: func(now time.Time) (int64, error) {
 			if len(f.codes) > 0 {

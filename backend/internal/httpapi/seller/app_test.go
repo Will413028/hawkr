@@ -436,7 +436,7 @@ func sanctionsOf(suspended bool) *model.Sanctions {
 
 func TestGetMyStoreOpeningMapsTheModuleAnswer(t *testing.T) {
 	var unavailable []model.OpeningUnavailability
-	for _, b := range []model.OpeningBlocker{model.OpeningTerminated, model.OpeningSuspended, model.OpeningAccountDeleting, model.OpeningStoreExists} {
+	for _, b := range []model.OpeningBlocker{model.OpeningTerminated, model.OpeningSuspended, model.OpeningAccountDeleting, model.OpeningBuyerRestricted, model.OpeningStoreExists} {
 		unavailable = append(unavailable, model.OpeningUnavailability{Blocker: b, Message: b.Text(uitext.ZhTW)})
 	}
 	m := &fakeModule{opening: model.StoreOpening{Unavailable: unavailable}}
@@ -447,7 +447,8 @@ func TestGetMyStoreOpeningMapsTheModuleAnswer(t *testing.T) {
 	}
 	want := []pb.StoreOpeningUnavailableReason{
 		pb.StoreOpeningUnavailableReason_STORE_OPENING_UNAVAILABLE_REASON_TERMINATED, pb.StoreOpeningUnavailableReason_STORE_OPENING_UNAVAILABLE_REASON_SUSPENDED,
-		pb.StoreOpeningUnavailableReason_STORE_OPENING_UNAVAILABLE_REASON_ACCOUNT_DELETING, pb.StoreOpeningUnavailableReason_STORE_OPENING_UNAVAILABLE_REASON_STORE_EXISTS,
+		pb.StoreOpeningUnavailableReason_STORE_OPENING_UNAVAILABLE_REASON_ACCOUNT_DELETING, pb.StoreOpeningUnavailableReason_STORE_OPENING_UNAVAILABLE_REASON_BUYER_RESTRICTED,
+		pb.StoreOpeningUnavailableReason_STORE_OPENING_UNAVAILABLE_REASON_STORE_EXISTS,
 	}
 	if m.openingFor != 7 || got.Msg.GetCanApplyStore() || len(got.Msg.GetUnavailabilities()) != len(want) {
 		t.Fatalf("for=%d got=%v", m.openingFor, got.Msg)

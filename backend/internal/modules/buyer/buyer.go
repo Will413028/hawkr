@@ -449,6 +449,10 @@ func (module *Module) RequireAccountUnrestricted(ctx context.Context, accountID 
 	return module.restriction.RequireAccount(ctx, accountID)
 }
 
+func (module *Module) AccountRestricted(ctx context.Context, accountID int64) (bool, error) {
+	return module.restriction.AccountRestricted(ctx, accountID)
+}
+
 func StatusValues() []Status { return model.StatusValues() }
 
 func GenderValues() []Gender { return model.GenderValues() }

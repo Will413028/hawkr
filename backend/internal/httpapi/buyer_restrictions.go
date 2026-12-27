@@ -132,7 +132,7 @@ var buyerRestrictionRules = map[string]buyerRestrictionRule{
 	"/hawkr.catalog.v1alpha1.SellerCatalogAppService/BatchArchiveProducts":             restrictedBuyerAllowed,
 	"/hawkr.seller.v1alpha1.SellerReportAppService/CreateReport":                       restrictedBuyerAllowed,
 	"/hawkr.seller.v1alpha1.SellerReportAppService/AddReportSupplement":                restrictedBuyerAllowed,
-	"/hawkr.seller.v1alpha1.SellerAppService/ApplyStore":                               restrictedBuyerAllowed,
+	"/hawkr.seller.v1alpha1.SellerAppService/ApplyStore":                               restrictedBuyerCheckedByModule,
 	"/hawkr.seller.v1alpha1.SellerAppService/CreateMyShippingProfile":                  restrictedBuyerAllowed,
 	"/hawkr.seller.v1alpha1.SellerAppService/UpdateMyShippingProfile":                  restrictedBuyerAllowed,
 	"/hawkr.seller.v1alpha1.SellerAppService/DeleteMyShippingProfile":                  restrictedBuyerAllowed,

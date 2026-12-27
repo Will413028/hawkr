@@ -95,6 +95,9 @@ func TestOpeningBlockersAreOrderedAndExact(t *testing.T) {
 		"終止加停權":           {OpeningState{AccountActive: true, Sanctions: SanctionedBy(suspension, termination)}, []OpeningBlocker{OpeningTerminated, OpeningSuspended}},
 		"沒有推導過":           {OpeningState{AccountActive: true}, []OpeningBlocker{OpeningSuspended}},
 		"帳號正在刪除":          {OpeningState{Sanctions: NoSanctions()}, []OpeningBlocker{OpeningAccountDeleting}},
+		"買家受限":            {OpeningState{AccountActive: true, BuyerRestricted: true, Sanctions: NoSanctions()}, []OpeningBlocker{OpeningBuyerRestricted}},
+		"已有店家又受限":         {OpeningState{AccountActive: true, BuyerRestricted: true, HasStore: true, Sanctions: NoSanctions()}, []OpeningBlocker{OpeningStoreExists}},
+		"刪除中又受限":          {OpeningState{BuyerRestricted: true, Sanctions: NoSanctions()}, []OpeningBlocker{OpeningAccountDeleting, OpeningBuyerRestricted}},
 		"已有店家":            {OpeningState{AccountActive: true, HasStore: true, Sanctions: NoSanctions()}, []OpeningBlocker{OpeningStoreExists}},
 		"全部":              {OpeningState{HasStore: true, Sanctions: SanctionedBy(suspension, termination)}, []OpeningBlocker{OpeningTerminated, OpeningSuspended, OpeningAccountDeleting, OpeningStoreExists}},
 	} {

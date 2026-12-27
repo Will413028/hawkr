@@ -517,6 +517,14 @@ func OpeningUnavailableAccountDeleting(l uitext.Locale) uitext.Message {
 	return uitext.CatalogMessage("seller.opening.unavailable.account_deleting", uitext.ZhTW, "帳號正在刪除，不能申請開店")
 }
 
+func OpeningUnavailableBuyerRestricted(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("seller.opening.unavailable.buyer_restricted", uitext.EN, "Your buying features are restricted, so this action is not available.")
+	}
+	return uitext.CatalogMessage("seller.opening.unavailable.buyer_restricted", uitext.ZhTW, "你的買家功能受到限制，無法執行這個操作。")
+}
+
 func OpeningUnavailableStoreExists(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

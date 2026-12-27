@@ -73,7 +73,8 @@ func TestSweepClearsOnlyErasableBuyersAcrossBatches(t *testing.T) {
 	f := setup(t)
 	_, s := f.open(t)
 	const total = 250
-	for buyerID := int64(1); buyerID <= total; buyerID++ {
+	const first = int64(1001)
+	for buyerID := first; buyerID < first+total; buyerID++ {
 		_, err := f.module.BlockBuyer(ctx, s.StoreID, buyerID)
 		must(t, err)
 		if buyerID%2 == 1 {

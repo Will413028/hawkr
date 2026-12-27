@@ -103,11 +103,7 @@ func apperrOf(t *testing.T, err error) *apperr.Error {
 
 func (f *fixture) account(t *testing.T) int64 {
 	t.Helper()
-	var id int64
-	for range 3 {
-		must(t, f.db.Pool().QueryRow(context.Background(), "INSERT INTO identity.accounts (self_entered_email) VALUES ('seller@example.com') RETURNING id").Scan(&id))
-	}
-	return id
+	return sellerfixture.NewSellerAccount(t, f.db)
 }
 
 func (f *fixture) store(t *testing.T, storeID int64) seller.Store {

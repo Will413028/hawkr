@@ -70,7 +70,7 @@ func New(c Config) (Modules, error) {
 	matches := contentmatch.New(contentmatch.Deps{DB: c.DB, Now: c.Now, NewID: uuid.NewV7})
 	buyers := buyer.New(buyer.Deps{DB: c.DB, Events: c.Events, Media: media, Jobs: c.Jobs, Now: c.Now, Logger: c.Logger})
 	sellers := seller.New(seller.Deps{
-		DB: c.DB, Events: c.Events, Jobs: c.Jobs, Identity: identity, Media: media, KYCMAC: c.KYCMAC,
+		DB: c.DB, Events: c.Events, Jobs: c.Jobs, Identity: identity, Buyer: buyers, Media: media, KYCMAC: c.KYCMAC,
 		Payment:  sellerfixture.NewPayment(c.DB, c.Events, c.Jobs, c.Now, c.Logger),
 		Registry: registry, Now: c.Now, Logger: c.Logger,
 	})

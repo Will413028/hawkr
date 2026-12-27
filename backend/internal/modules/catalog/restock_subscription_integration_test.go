@@ -28,7 +28,7 @@ func (f *productFixture) buyer() restockBuyer {
 		f.t.Fatal(err)
 	}
 	var id int64
-	if err := f.d.Pool().QueryRow(f.ct, `INSERT INTO buyer.buyers (account_id, display_name, created_at, updated_at) VALUES ($1, '買家', $2, $2) RETURNING buyer_id`, account, f.clock()).Scan(&id); err != nil {
+	if err := f.d.Pool().QueryRow(f.ct, `SELECT buyer_id FROM buyer.buyers WHERE account_id = $1`, account).Scan(&id); err != nil {
 		f.t.Fatal(err)
 	}
 	return restockBuyer{account: account, id: id}

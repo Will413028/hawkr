@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -24,6 +25,7 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 			Jobs:     &jobs.Client{},
 			Identity: &identity.Module{},
 			Media:    &media.Module{},
+			Buyer:    &buyer.Module{},
 			KYCMAC:   &seal.MAC{},
 			Payment:  &payment.Module{},
 			Registry: NewRegistry(&gcis.Client{}),
@@ -37,6 +39,7 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 		"Jobs":     func(d *Deps) { d.Jobs = nil },
 		"Identity": func(d *Deps) { d.Identity = nil },
 		"Media":    func(d *Deps) { d.Media = nil },
+		"Buyer":    func(d *Deps) { d.Buyer = nil },
 		"KYCMAC":   func(d *Deps) { d.KYCMAC = nil },
 		"Payment":  func(d *Deps) { d.Payment = nil },
 		"Registry": func(d *Deps) { d.Registry = nil },

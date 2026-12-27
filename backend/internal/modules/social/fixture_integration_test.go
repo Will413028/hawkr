@@ -428,9 +428,6 @@ func (f *fixture) setExposable(t *testing.T, storeID int64, ok bool) {
 func (f *fixture) beginAccountDeletion(t *testing.T, accountID int64) {
 	t.Helper()
 	ctx := context.Background()
-	if err := f.buyers.OnAccountCreated(ctx, sellerfixture.AccountCreated(accountID, "店家")); err != nil {
-		t.Fatal(err)
-	}
 	must(t, sellerfixture.RequestDeletion(ctx, f.db, f.accounts, f.buyers, f.sellerMod, accountID, true))
 }
 

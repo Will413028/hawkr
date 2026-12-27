@@ -362,6 +362,7 @@ public nonisolated enum Hawkr_Seller_V1alpha1_StoreOpeningUnavailableReason: Swi
 
   /// 帳號已經有目前的店家；client 走更新店家的流程，不呼叫 ApplyStore。
   case storeExists // = 4
+  case buyerRestricted // = 5
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -375,6 +376,7 @@ public nonisolated enum Hawkr_Seller_V1alpha1_StoreOpeningUnavailableReason: Swi
     case 2: self = .suspended
     case 3: self = .accountDeleting
     case 4: self = .storeExists
+    case 5: self = .buyerRestricted
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -386,6 +388,7 @@ public nonisolated enum Hawkr_Seller_V1alpha1_StoreOpeningUnavailableReason: Swi
     case .suspended: return 2
     case .accountDeleting: return 3
     case .storeExists: return 4
+    case .buyerRestricted: return 5
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -397,6 +400,7 @@ public nonisolated enum Hawkr_Seller_V1alpha1_StoreOpeningUnavailableReason: Swi
     .suspended,
     .accountDeleting,
     .storeExists,
+    .buyerRestricted,
   ]
 
 }
@@ -5893,7 +5897,7 @@ nonisolated extension Hawkr_Seller_V1alpha1_StoreField: SwiftProtobuf._ProtoName
 }
 
 nonisolated extension Hawkr_Seller_V1alpha1_StoreOpeningUnavailableReason: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0STORE_OPENING_UNAVAILABLE_REASON_UNSPECIFIED\0\u{1}STORE_OPENING_UNAVAILABLE_REASON_TERMINATED\0\u{1}STORE_OPENING_UNAVAILABLE_REASON_SUSPENDED\0\u{1}STORE_OPENING_UNAVAILABLE_REASON_ACCOUNT_DELETING\0\u{1}STORE_OPENING_UNAVAILABLE_REASON_STORE_EXISTS\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0STORE_OPENING_UNAVAILABLE_REASON_UNSPECIFIED\0\u{1}STORE_OPENING_UNAVAILABLE_REASON_TERMINATED\0\u{1}STORE_OPENING_UNAVAILABLE_REASON_SUSPENDED\0\u{1}STORE_OPENING_UNAVAILABLE_REASON_ACCOUNT_DELETING\0\u{1}STORE_OPENING_UNAVAILABLE_REASON_STORE_EXISTS\0\u{1}STORE_OPENING_UNAVAILABLE_REASON_BUYER_RESTRICTED\0")
 }
 
 nonisolated extension Hawkr_Seller_V1alpha1_StoreClosingKind: SwiftProtobuf._ProtoNameProviding {

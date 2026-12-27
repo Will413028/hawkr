@@ -221,8 +221,9 @@ func TestCouponCrmImAndReviewReasonsRenderTheirSentencePerLocale(t *testing.T) {
 
 func TestStoreOpeningReasonSentencesEqualTheAvailabilityText(t *testing.T) {
 	for blocker, reason := range map[seller.OpeningBlocker]apperr.Reason{
-		seller.OpeningSuspended:  apperr.ReasonStoreOpeningSuspended,
-		seller.OpeningTerminated: apperr.ReasonStoreOpeningTerminated,
+		seller.OpeningSuspended:       apperr.ReasonStoreOpeningSuspended,
+		seller.OpeningTerminated:      apperr.ReasonStoreOpeningTerminated,
+		seller.OpeningBuyerRestricted: apperr.ReasonBuyerRestricted,
 	} {
 		for _, locale := range []uitext.Locale{uitext.ZhTW, uitext.EN} {
 			ce := ConnectError(uitext.WithLocale(context.Background(), locale), apperr.DeveloperOnly(apperr.KindFailedPrecondition, "developer message").WithReason(reason))

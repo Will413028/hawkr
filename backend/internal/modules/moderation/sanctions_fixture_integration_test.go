@@ -329,7 +329,7 @@ func (f *fixture) newModulesAt(t *testing.T, mac *seal.MAC, clock func() time.Ti
 	registry, err := sellerfixture.NewRegistry()
 	must(t, err)
 	sellers := seller.New(seller.Deps{
-		DB: d, Events: f.bus, Jobs: river, Identity: f.identity, Media: f.probe.Module, KYCMAC: mac, Payment: f.payments, Registry: registry,
+		DB: d, Events: f.bus, Jobs: river, Identity: f.identity, Media: f.probe.Module, Buyer: buyer.New(buyer.Deps{DB: d, Events: f.bus, Media: f.probe.Module, Jobs: river, Now: clock, Logger: log}), KYCMAC: mac, Payment: f.payments, Registry: registry,
 		Now: clock, Logger: log, Audit: audit,
 	})
 	return sellers, newModule(ports{

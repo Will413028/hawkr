@@ -71,7 +71,7 @@ func TestEveryListedNamedSubscriptionIsWired(t *testing.T) {
 		Core: assembly.Core{
 			Bus: bus, DB: &db.DB{}, Logger: slog.New(slog.DiscardHandler),
 			Buyer: &buyer.Module{}, Seller: seller.New(seller.Deps{
-				DB: &db.DB{}, Events: bus, Jobs: jobs.NewDiscard(), Identity: &identity.Module{}, Media: &media.Module{}, KYCMAC: &seal.MAC{},
+				DB: &db.DB{}, Events: bus, Jobs: jobs.NewDiscard(), Identity: &identity.Module{}, Media: &media.Module{}, Buyer: &buyer.Module{}, KYCMAC: &seal.MAC{},
 				Payment: &payment.Module{}, Registry: seller.NewRegistry(&gcis.Client{}), Now: time.Now,
 			}), Shipping: &shipping.Module{}, Catalog: &catalog.Module{}, ContentMatch: &contentmatch.Module{}, RepostQueue: &moderation.RepostQueue{},
 		},

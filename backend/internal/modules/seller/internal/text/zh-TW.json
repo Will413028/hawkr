@@ -249,6 +249,10 @@
       "message": "帳號正在刪除，不能申請開店",
       "description": "開店不可用：帳號已受理刪除申請、等待未結訂單結束（ACCOUNT_DELETING）。"
     },
+    "opening.unavailable.buyer_restricted": {
+      "message": "你的買家功能受到限制，無法執行這個操作。",
+      "description": "開店不可用：帳號的買家身分受限制（StoreOpeningUnavailableReason.BUYER_RESTRICTED）。ApplyStore 被擋下時錯誤的訊息與 GetMyStoreOpeningResponse.unavailabilities 的 message 是同一句。"
+    },
     "opening.unavailable.store_exists": {
       "message": "你已經是賣家，不需要重複申請",
       "description": "開店不可用：帳號已經有目前的店家（STORE_EXISTS）。"

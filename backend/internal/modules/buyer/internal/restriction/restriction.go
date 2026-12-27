@@ -149,14 +149,22 @@ func (s *Service) Require(ctx context.Context, buyerID int64) error {
 }
 
 func (s *Service) RequireAccount(ctx context.Context, accountID int64) error {
-	restricted, err := s.q(ctx).IsRestrictedByAccount(ctx, accountID)
+	restricted, err := s.AccountRestricted(ctx, accountID)
 	if err != nil {
-		return fmt.Errorf("buyer：讀取帳號 %d 的買家是否受限：%w", accountID, err)
+		return err
 	}
 	if restricted {
 		return model.RestrictedError()
 	}
 	return nil
+}
+
+func (s *Service) AccountRestricted(ctx context.Context, accountID int64) (bool, error) {
+	restricted, err := s.q(ctx).IsRestrictedByAccount(ctx, accountID)
+	if err != nil {
+		return false, fmt.Errorf("buyer：讀取帳號 %d 的買家是否受限：%w", accountID, err)
+	}
+	return restricted, nil
 }
 
 func lockOpenBuyer(ctx context.Context, q *store.Queries, buyerID int64) (store.BuyerBuyer, error) {

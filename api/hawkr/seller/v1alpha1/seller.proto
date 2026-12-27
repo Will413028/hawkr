@@ -508,6 +508,7 @@ enum StoreOpeningUnavailableReason {
   STORE_OPENING_UNAVAILABLE_REASON_ACCOUNT_DELETING = 3;
   // 帳號已經有目前的店家；client 走更新店家的流程，不呼叫 ApplyStore。
   STORE_OPENING_UNAVAILABLE_REASON_STORE_EXISTS = 4;
+  STORE_OPENING_UNAVAILABLE_REASON_BUYER_RESTRICTED = 5;
 }
 
 message GetMyStoreRequest {}

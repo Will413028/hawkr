@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func TestOpeningAStoreCreatesOneDefaultShippingOptionInTheSameTransaction(t *testing.T) {
@@ -33,6 +34,9 @@ func TestOpeningAStoreCreatesOneDefaultShippingOptionInTheSameTransaction(t *tes
 			}
 			var accountID int64
 			if err := d.Pool().QueryRow(ctx, "INSERT INTO identity.accounts DEFAULT VALUES RETURNING id").Scan(&accountID); err != nil {
+				t.Fatal(err)
+			}
+			if err := sellerfixture.CreateBuyer(ctx, d, accountID); err != nil {
 				t.Fatal(err)
 			}
 			if c.sabotage != "" {

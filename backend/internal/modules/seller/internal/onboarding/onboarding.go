@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -30,11 +31,17 @@ type Identity interface {
 	Account(context.Context, int64) (identity.Account, error)
 }
 
+type Buyers interface {
+	ShareLockByAccount(context.Context, int64) (bool, error)
+	AccountRestricted(context.Context, int64) (bool, error)
+}
+
 type Deps struct {
 	DB        *db.DB
 	Events    *events.Bus
 	Jobs      jobs.Enqueuer
 	Identity  Identity
+	Buyers    Buyers
 	Now       func() time.Time
 	StoreCode func(now time.Time) (int64, error)
 }
@@ -82,6 +89,9 @@ func (s *Service) Apply(ctx context.Context, in model.ApplyInput) (model.Store, 
 		if _, err := s.d.Identity.LockAccount(ctx, in.AccountID); err != nil {
 			return err
 		}
+		if err := s.lockBuyer(ctx, in.AccountID); err != nil {
+			return err
+		}
 		q := store.New(s.d.DB.Conn(ctx))
 		if _, err := q.LockAccountStores(ctx, in.AccountID); err != nil {
 			return err
@@ -120,6 +130,14 @@ func (s *Service) Apply(ctx context.Context, in model.ApplyInput) (model.Store, 
 	return stint.Load(ctx, store.New(s.d.DB.Conn(ctx)), created, s.d.Now().UTC())
 }
 
+func (s *Service) lockBuyer(ctx context.Context, accountID int64) error {
+	_, err := s.d.Buyers.ShareLockByAccount(ctx, accountID)
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return fmt.Errorf("seller：帳號 %d 沒有買家列", accountID)
+	}
+	return err
+}
+
 func (s *Service) openingState(ctx context.Context, q *store.Queries, accountID int64, now time.Time) (model.OpeningState, error) {
 	hasStore := true
 	if _, err := q.CurrentStore(ctx, accountID); errors.Is(err, pgx.ErrNoRows) {
@@ -131,11 +149,15 @@ func (s *Service) openingState(ctx context.Context, q *store.Queries, accountID 
 	if err != nil {
 		return model.OpeningState{}, err
 	}
+	restricted, err := s.d.Buyers.AccountRestricted(ctx, accountID)
+	if err != nil {
+		return model.OpeningState{}, err
+	}
 	sanctions, err := stint.Effective(ctx, q, accountID, now)
 	if err != nil {
 		return model.OpeningState{}, err
 	}
-	return model.OpeningState{HasStore: hasStore, AccountActive: account.Lifecycle == identity.LifecycleActive, AccountSuspended: account.Suspended, Sanctions: sanctions}, nil
+	return model.OpeningState{HasStore: hasStore, AccountActive: account.Lifecycle == identity.LifecycleActive, AccountSuspended: account.Suspended, BuyerRestricted: restricted, Sanctions: sanctions}, nil
 }
 
 func (s *Service) Opening(ctx context.Context, accountID int64) (model.StoreOpening, error) {

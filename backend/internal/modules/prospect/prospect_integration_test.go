@@ -101,10 +101,7 @@ func (f *fixture) count(t *testing.T, query string, args ...any) int64 {
 func (f *fixture) open(t *testing.T) (int64, seller.Store) {
 	t.Helper()
 	ctx := context.Background()
-	var accountID int64
-	for range 3 {
-		must(t, f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (self_entered_email) VALUES ('seller@example.com') RETURNING id").Scan(&accountID))
-	}
+	accountID := sellerfixture.NewSellerAccount(t, f.db)
 	s, err := f.sellers.Apply(ctx, validApply(accountID))
 	must(t, err)
 	return accountID, s

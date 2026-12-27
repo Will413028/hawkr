@@ -353,6 +353,9 @@ func openStore(t *testing.T, accountID int64, name string) int64 {
 		t.Fatal(err)
 	}
 	defer c.Close()
+	if err := sellerfixture.CreateBuyer(context.Background(), c.DB, accountID); err != nil {
+		t.Fatal(err)
+	}
 	st, err := c.Seller.Apply(context.Background(), seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: accountID, StoreName: name, ContactPhone: "0912345678", Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}}})
 	if err != nil {
 		t.Fatal(err)
@@ -475,6 +478,9 @@ func TestDevSeedCheckRefusesSeedAccountsThatOwnOtherStores(t *testing.T) {
 	}
 	closeSeedStore(t, d, buyerStore)
 	newAccount(t, d, 60000)
+	if err := sellerfixture.CreateBuyer(ctx, d, 60000); err != nil {
+		t.Fatal(err)
+	}
 	module, err := sellerfixture.NewModule(d, time.Now)
 	if err != nil {
 		t.Fatal(err)

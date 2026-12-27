@@ -168,6 +168,9 @@
     "opening.unavailable.account_deleting": {
       "message": "Your account is being deleted, so you cannot apply to open a store."
     },
+    "opening.unavailable.buyer_restricted": {
+      "message": "Your buying features are restricted, so this action is not available."
+    },
     "opening.unavailable.store_exists": {
       "message": "You are already a seller, so you do not need to apply again."
     },

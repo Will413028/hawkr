@@ -12,7 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/assembly"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -41,9 +40,6 @@ func TestASignedInBuyerWhoAlsoRecordsHistoryCountsOnce(t *testing.T) {
 	}
 	buyerAccount, err := sellerfixture.NewAccount(ctx, d, now)
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := m.Buyer.OnAccountCreated(ctx, identity.AccountCreated{AccountID: buyerAccount, Name: "買家"}); err != nil {
 		t.Fatal(err)
 	}
 	profile, err := m.Buyer.Profile(ctx, buyerAccount)

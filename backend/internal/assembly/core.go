@@ -72,7 +72,7 @@ func NewCore(r CoreResources) Core {
 	c.Inbox = inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: now, Logger: log})
 	c.Payment = payment.New(payment.Deps{DB: d, Events: bus, Jobs: queue, Inbox: c.Inbox, Audit: c.Audit, Provider: r.Payment, Charge: r.Charge, Identity: c.Identity, Now: now, Logger: log})
 	c.Seller = seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: c.Identity, Media: c.Media, KYCMAC: r.KYCMAC,
+		DB: d, Events: bus, Jobs: queue, Identity: c.Identity, Media: c.Media, Buyer: c.Buyer, KYCMAC: r.KYCMAC,
 		Payment: c.Payment, Registry: seller.NewRegistry(r.Registry), Now: now, Logger: log,
 		Audit: c.Audit,
 	})

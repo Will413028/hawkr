@@ -1,0 +1,49 @@
+{
+  "mutants": [
+    {
+      "id": "drops-buyer-restriction-check",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/model/model.go",
+      "old": "if st.BuyerRestricted && !st.HasStore {",
+      "new": "if st.BuyerRestricted && !st.HasStore && false {",
+      "test": "internal/modules/seller ^TestARestrictedBuyerCannotOpenAStoreUntilLifted$",
+      "why": "拿掉買家受限的檢查，受限帳號開得了店"
+    },
+    {
+      "id": "checks-before-locking-the-buyer",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/onboarding/onboarding.go",
+      "old": "\t\tif err := s.lockBuyer(ctx, in.AccountID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tq := store.New(s.d.DB.Conn(ctx))\n\t\tif _, err := q.LockAccountStores(ctx, in.AccountID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tnow := s.d.Now().UTC()\n\t\tstate, err := s.openingState(ctx, q, in.AccountID, now)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := model.OpeningBlock(uitext.LocaleFrom(ctx), state); err != nil {\n\t\t\treturn err\n\t\t}\n",
+      "new": "\t\tq := store.New(s.d.DB.Conn(ctx))\n\t\tif _, err := q.LockAccountStores(ctx, in.AccountID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tnow := s.d.Now().UTC()\n\t\tstate, err := s.openingState(ctx, q, in.AccountID, now)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := model.OpeningBlock(uitext.LocaleFrom(ctx), state); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := s.lockBuyer(ctx, in.AccountID); err != nil {\n\t\t\treturn err\n\t\t}\n",
+      "test": "internal/modules/seller ^TestOpeningWaitsForARestrictionInFlightAndIsRefused$",
+      "why": "先讀限制才鎖買家列，在途的限制讀不到"
+    },
+    {
+      "id": "opening-omits-buyer-restriction",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/onboarding/onboarding.go",
+      "old": "\tstate, err := s.openingState(ctx, store.New(s.d.DB.Conn(ctx)), accountID, s.d.Now().UTC())\n\tif err != nil {\n\t\treturn model.StoreOpening{}, err\n\t}\n",
+      "new": "\tstate, err := s.openingState(ctx, store.New(s.d.DB.Conn(ctx)), accountID, s.d.Now().UTC())\n\tif err != nil {\n\t\treturn model.StoreOpening{}, err\n\t}\n\tstate.BuyerRestricted = false\n",
+      "test": "internal/modules/seller ^TestARestrictedBuyerCannotOpenAStoreUntilLifted$",
+      "why": "開店入口漏報買家受限，與 Apply 不一致"
+    },
+    {
+      "id": "restriction-checked-before-existing-store",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/model/model.go",
+      "old": "if st.BuyerRestricted && !st.HasStore {",
+      "new": "if st.BuyerRestricted {",
+      "test": "internal/modules/seller ^TestARestrictionLeavesAnAccountThatAlreadyHasAStoreUnchanged$",
+      "why": "受限檢查排在既有店家之前，已有店家的結果改變"
+    },
+    {
+      "id": "ignores-missing-buyer",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/onboarding/onboarding.go",
+      "old": "return fmt.Errorf(\"seller：帳號 %d 沒有買家列\", accountID)",
+      "new": "return nil",
+      "test": "internal/modules/seller ^TestOpeningFailsForAnAccountWithoutABuyer$",
+      "why": "略過 NotFound，沒有買家列的帳號照樣開店"
+    }
+  ]
+}

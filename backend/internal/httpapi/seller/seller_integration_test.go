@@ -135,6 +135,7 @@ func setup(t *testing.T) *fixture {
 	registry := httpapitest.NewRegistry(t)
 	stack := httpapitest.New(t, d, bus, httpapitest.Options{Providers: identity.Providers{Admin: dev.Admins()}, Logger: log, RegistryURL: registry.URL})
 	id := stack.Identity
+	events.Subscribe(bus, stack.Buyer.OnAccountCreated)
 	sellerAccount, sellerToken, err := id.DevNewSession(ctx)
 	if err != nil {
 		t.Fatal(err)
