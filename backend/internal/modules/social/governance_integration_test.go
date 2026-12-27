@@ -8,39 +8,9 @@ import (
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 )
-
-func TestSD11WarningIsARecordTheBuyerCanRead(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	f := setup(t)
-	b, other := f.newBuyer(t), f.newBuyer(t)
-	w, err := f.module.Warn(ctx, social.WarnInput{BuyerID: b.BuyerID, Category: "HARASSMENT", Text: "請勿辱罵他人", SourceRef: "case-77", AdminID: 5})
-	must(t, err)
-	if w.Kind != social.SanctionWarning || w.Category != "HARASSMENT" || w.SourceRef != "case-77" {
-		t.Fatalf("%+v", w)
-	}
-	mustV[social.Sanction](t)(f.module.Warn(ctx, social.WarnInput{BuyerID: b.BuyerID, Category: "SPAM", AdminID: 5}))
-	page := mustV[social.SanctionPage](t)(f.module.MySanctions(ctx, b.BuyerID, nil, 1))
-	if len(page.Sanctions) != 1 || page.Next == nil || page.Sanctions[0].Category != "SPAM" {
-		t.Fatalf("新的在前、keyset：%+v", page)
-	}
-	page = mustV[social.SanctionPage](t)(f.module.MySanctions(ctx, b.BuyerID, page.Next, 10))
-	if len(page.Sanctions) != 1 || page.Sanctions[0].ID != w.ID || page.Sanctions[0].Text != "請勿辱罵他人" {
-		t.Fatalf("%+v", page)
-	}
-	if got := mustV[social.SanctionPage](t)(f.module.MySanctions(ctx, other.BuyerID, nil, 10)); len(got.Sanctions) != 0 {
-		t.Fatalf("別人讀不到：%+v", got)
-	}
-	for _, bad := range []social.WarnInput{{Category: "SPAM", AdminID: 1}, {BuyerID: b.BuyerID, Category: "OTHER", AdminID: 1}, {BuyerID: b.BuyerID, Category: "FOOD_SAFETY", AdminID: 1}, {BuyerID: b.BuyerID, Category: "SPAM"}} {
-		if _, err := f.module.Warn(ctx, bad); kindOf(err) != apperr.KindInvalidInput {
-			t.Fatalf("%+v：%v", bad, err)
-		}
-	}
-}
 
 func TestContentOwnerReportsAuthorStoreAndReadability(t *testing.T) {
 	t.Parallel()

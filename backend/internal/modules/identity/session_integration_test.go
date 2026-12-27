@@ -8,10 +8,10 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 type who struct {
@@ -546,8 +546,9 @@ func TestSuspensionEndsSessionsAndTheNextLoginSeesTheSuspension(t *testing.T) {
 	}
 	second := f.loginAs(t, link, ClientApp)
 
+	in := SuspendInput{MeasureID: uuid.New(), AccountID: res.AccountID, At: f.now}
 	for range 2 {
-		if _, _, err := f.m.SuspendAccount(ctx, SuspendInput{AccountID: res.AccountID, Category: policy.Other, Reason: "檢舉成立", SourceRef: "test:1"}); err != nil {
+		if err := f.m.SuspendAccount(ctx, in); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -561,12 +562,12 @@ func TestSuspensionEndsSessionsAndTheNextLoginSeesTheSuspension(t *testing.T) {
 	if a := f.authenticated(t, again.Token); a.SuspendedAt == nil || !a.SuspendedAt.Equal(f.now) || a.Principal.ID != res.AccountID {
 		t.Fatalf("停權後重新登入 = %+v", a)
 	}
-	if _, created, err := f.m.SuspendAccount(ctx, SuspendInput{AccountID: res.AccountID, Category: policy.Other, SourceRef: "test:1"}); err != nil || created {
-		t.Fatalf("重複停權 = %v, %v", created, err)
+	if err := f.m.SuspendAccount(ctx, in); err != nil {
+		t.Fatalf("重複停權 = %v", err)
 	}
 	f.authenticated(t, again.Token)
-	if _, created, err := f.m.SuspendAccount(ctx, SuspendInput{AccountID: res.AccountID, Category: policy.Other, SourceRef: "test:2"}); err != nil || !created {
-		t.Fatalf("第二個來源停權 = %v, %v", created, err)
+	if err := f.m.SuspendAccount(ctx, SuspendInput{MeasureID: uuid.New(), AccountID: res.AccountID, At: f.now}); err != nil {
+		t.Fatalf("第二筆停權 = %v", err)
 	}
 	f.authenticated(t, again.Token)
 }
@@ -577,11 +578,11 @@ func TestSuspensionAndSessionDeletionAreAtomic(t *testing.T) {
 	ctx := context.Background()
 	res := f.loginAs(t, googleAlice, ClientWeb)
 	f.failOn(t, "DELETE", "sessions")
-	if _, _, err := f.m.SuspendAccount(ctx, SuspendInput{AccountID: res.AccountID, Category: policy.Other, Reason: "x", SourceRef: "test:1"}); err == nil {
+	if err := f.m.SuspendAccount(ctx, SuspendInput{MeasureID: uuid.New(), AccountID: res.AccountID, At: f.now}); err == nil {
 		t.Fatal("刪 session 失敗時停權要失敗")
 	}
 	if f.suspendedAt(t, res.AccountID) {
-		t.Fatal("停權的 transaction 沒有 rollback：suspended_at 還在")
+		t.Fatal("停權的 transaction 沒有 rollback：停權紀錄還在")
 	}
 	if all, _ := f.suspensionRows(t, res.AccountID); all != 0 {
 		t.Fatalf("留下了 %d 筆停權紀錄", all)

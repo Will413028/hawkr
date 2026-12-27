@@ -44,7 +44,7 @@ CREATE TABLE moderation.cases (
         OR (decision_action IN ('WARN', 'BAN') AND target_kind IN ('COMMENT', 'FORUM_ENTRY', 'BUYER', 'REVIEW', 'CHAT_MESSAGE'))
         OR (decision_action = 'TAKEDOWN' AND target_kind IN ('POST', 'COMMENT', 'FORUM_ENTRY', 'CHAT_MESSAGE', 'REVIEW_REPLY'))
     ),
-    CONSTRAINT cases_measure_check CHECK ((decision_action IS NOT DISTINCT FROM 'TAKEDOWN') = (measure_id IS NOT NULL)),
+    CONSTRAINT cases_measure_check CHECK (COALESCE(decision_action IN ('WARN', 'BAN', 'TAKEDOWN'), FALSE) = (measure_id IS NOT NULL)),
     CONSTRAINT cases_reversed_by_check CHECK (reversed_by_admin_id > 0),
     CONSTRAINT cases_reversed_together_check CHECK (
         (reversed_at IS NULL AND reversed_by_admin_id IS NULL AND reverse_reason IS NULL)
@@ -538,6 +538,10 @@ CREATE TABLE moderation.measures (
     revoked_cascade_from_measure_id UUID REFERENCES moderation.measures (id),
     source_authority_order_id UUID REFERENCES moderation.authority_orders (id),
     cancel_unshipped_orders BOOLEAN NOT NULL DEFAULT FALSE,
+    end_notified_at     TIMESTAMPTZ,
+    CONSTRAINT measures_end_notified_check CHECK (
+        end_notified_at IS NULL OR (buyer_id IS NOT NULL AND kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION'))
+    ),
     CONSTRAINT measures_source_case_fkey FOREIGN KEY (source_case_id, store_id) REFERENCES moderation.store_cases (id, store_id),
     CONSTRAINT measures_kind_check CHECK (kind IN ('WARNING', 'SUSPENSION', 'TERMINATION', 'CONTENT_TAKEDOWN', 'BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION')),
     CONSTRAINT measures_subject_check CHECK (

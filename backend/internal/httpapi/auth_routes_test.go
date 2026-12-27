@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/gatewayproxy"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -184,7 +185,7 @@ func TestGatewayProxyStripsTheSameCookieTheMonolithSets(t *testing.T) {
 
 func TestGETOnAWriteProcedureNeverReachesTheHandler(t *testing.T) {
 	t.Parallel()
-	app, err := httpidentity.NewApp(nil, nil, nil, time.Now, &buyer.Module{}, rpc.Images{}, nil)
+	app, err := httpidentity.NewApp(nil, nil, nil, time.Now, &buyer.Module{}, &moderation.Module{}, rpc.Images{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

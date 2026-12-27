@@ -10,6 +10,4 @@ type AccountErasable = model.AccountErasable
 
 type AccountSuspended = model.AccountSuspended
 
-type AccountUnsuspended = model.AccountUnsuspended
-
 type AdminRoleRevoked = model.AdminRoleRevoked

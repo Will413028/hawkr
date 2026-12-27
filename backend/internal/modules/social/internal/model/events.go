@@ -126,16 +126,6 @@ type ContentRestored struct {
 	AppealPath policy.AppealPath
 }
 
-type BuyerWarned struct {
-	EventID    uuid.UUID
-	OccurredAt time.Time
-	SanctionID uuid.UUID
-	BuyerID    int64
-	Category   policy.Category
-	SourceRef  string
-	AppealPath policy.AppealPath
-}
-
 type PostContentChanged struct{ PostID uuid.UUID }
 
 const ContentSubscriber = "moderation.post_content"

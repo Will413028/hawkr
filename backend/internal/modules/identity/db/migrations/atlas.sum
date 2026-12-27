@@ -1,4 +1,4 @@
-h1:1/Mm/jR6FBzuPJmuv4JQs8waKETWEelTkP8eTvKEJNw=
+h1:uxU2QZZw6+1Kxo2zjuoZIctMJ8syNMgxRiNo5kbBRHQ=
 20260926174906_identity_schema.sql h1:WxuagFerikQ/2pmZM+Fsar8U4TchDPHuNM6XKeIC34Q=
 20260926183055_identity_baseline.sql h1:ty/A17r+KdbFzh6T3IC2WYekxwdYo99jdM18P4uV1v8=
 20260926202602_delegation.sql h1:z2qWTgDdWcwk+X+wyrK6WRLw6CqoeO1ptIJ5asyOFic=
@@ -24,3 +24,4 @@ h1:1/Mm/jR6FBzuPJmuv4JQs8waKETWEelTkP8eTvKEJNw=
 20261124032927_identity_preferred_locale.sql h1:mx+3OrWwFmQKnIIuTJekVaheAB/h87IBzyuxCm2J1iU=
 20261224174812_identity_erasure.sql h1:zp/dRPIOc5W5jfBIJrkNaUShFQcKNbgkWRaL93wXu7Y=
 20261227065951_identity_suspension_sources.sql h1:4bo0VDJ3zimHVvIpwUosaDxNCP+pAyUOtKJnUH3Cd9s=
+20261227131208_identity_suspensions_as_measures.sql h1:c/sr+HhADb2n5A6n+HcBWJrd5SDqqQ+amGt17V9lZ8M=

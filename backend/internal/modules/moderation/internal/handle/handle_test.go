@@ -20,10 +20,13 @@ func violation(a model.Action) model.DecideInput {
 }
 
 func TestValidateViolationShapes(t *testing.T) {
-	takedown := violation(model.ActionTakedown)
-	takedown.Severity = string(sanction.SeverityValues()[0])
+	rated := func(a model.Action) model.DecideInput {
+		in := violation(a)
+		in.Severity = string(sanction.SeverityValues()[0])
+		return in
+	}
 	for name, in := range map[string]model.DecideInput{
-		"隱藏": violation(model.ActionHide), "警告": violation(model.ActionWarn), "停權": violation(model.ActionBan), "下架": takedown,
+		"隱藏": violation(model.ActionHide), "警告": rated(model.ActionWarn), "停權": rated(model.ActionBan), "下架": rated(model.ActionTakedown),
 	} {
 		if _, err := Validate(in); err != nil {
 			t.Errorf("%s：合法的輸入被拒絕：%v", name, err)
@@ -52,10 +55,12 @@ func TestValidateViolationShapes(t *testing.T) {
 		"沒有嚴重度":  func(in *model.DecideInput) { in.Severity = "" },
 		"嚴重度不認得": func(in *model.DecideInput) { in.Severity = "SEVERE" },
 	} {
-		in := takedown
-		mutate(&in)
-		if _, err := Validate(in); apperr.KindOf(err) != apperr.KindInvalidInput {
-			t.Errorf("下架 %s：%v", name, err)
+		for _, a := range []model.Action{model.ActionWarn, model.ActionBan, model.ActionTakedown} {
+			in := rated(a)
+			mutate(&in)
+			if _, err := Validate(in); apperr.KindOf(err) != apperr.KindInvalidInput {
+				t.Errorf("%s %s：%v", a, name, err)
+			}
 		}
 	}
 }

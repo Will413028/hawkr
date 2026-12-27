@@ -21,6 +21,7 @@ import {
 	DECIDE_FAILED_TEXT,
 	type DecideForm,
 	EMPTY_DECIDE_FORM,
+	needsSeverity,
 	REASON_MAX_LENGTH,
 	validateDecide,
 } from "../../case-decide";
@@ -175,6 +176,10 @@ export default function DecideModerationCaseDialog({
 							<p className="adm-operation-field-note">
 								取自案件的內容快照；伺服器會向社群核對內容確實屬於這家店。
 							</p>
+						</>
+					)}
+					{violation && needsSeverity(form.action) && (
+						<>
 							<label
 								className="form-label"
 								htmlFor="moderation-severity"

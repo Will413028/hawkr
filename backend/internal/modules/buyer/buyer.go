@@ -100,7 +100,7 @@ func newModule(deps ports) *Module {
 	})
 	buyers := AccountLookup(deps.DB)
 	ev := evidence.New(deps.DB, deps.Media, buyers, deps.Now, uuid.NewV7)
-	restrictions := restriction.New(restriction.Deps{DB: deps.DB, Events: deps.Events, Now: deps.Now})
+	restrictions := restriction.New(restriction.Deps{DB: deps.DB, Now: deps.Now})
 	return &Module{
 		profile:    profiles,
 		address:    address.New(address.Deps{DB: deps.DB, Now: deps.Now}),
@@ -222,6 +222,10 @@ func (module *Module) LockExisting(ctx context.Context, buyerIDs []int64) ([]int
 
 func (module *Module) LockNotClosed(ctx context.Context, buyerID int64) error {
 	return module.profile.LockNotClosed(ctx, buyerID)
+}
+
+func (module *Module) LockAnyStint(ctx context.Context, buyerID int64) error {
+	return module.profile.LockAnyStint(ctx, buyerID)
 }
 
 func (module *Module) ShareLockByAccount(ctx context.Context, accountID int64) (deleted bool, err error) {
@@ -429,16 +433,16 @@ func (module *Module) PeriodicJobs() []*river.PeriodicJob {
 
 type RestrictInput = model.RestrictInput
 
-type Restriction = model.Restriction
-
-const RestrictionReleaseReasonAccountDeleted = model.ReleaseReasonAccountDeleted
-
-func (module *Module) RestrictBuyer(ctx context.Context, in RestrictInput) (Restriction, bool, error) {
+func (module *Module) RestrictBuyer(ctx context.Context, in RestrictInput) error {
 	return module.restriction.Restrict(ctx, in)
 }
 
-func (module *Module) LiftRestriction(ctx context.Context, buyerID int64, sourceRef, reason string) (Restriction, bool, error) {
-	return module.restriction.Lift(ctx, buyerID, sourceRef, reason)
+func (module *Module) RescheduleRestriction(ctx context.Context, buyerID int64, measureID uuid.UUID, endsAt *time.Time) error {
+	return module.restriction.Reschedule(ctx, buyerID, measureID, endsAt)
+}
+
+func (module *Module) LiftRestriction(ctx context.Context, buyerID int64, measureID uuid.UUID, at time.Time) error {
+	return module.restriction.Lift(ctx, buyerID, measureID, at)
 }
 
 func (module *Module) RequireUnrestricted(ctx context.Context, buyerID int64) error {

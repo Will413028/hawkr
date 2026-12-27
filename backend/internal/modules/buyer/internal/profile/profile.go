@@ -143,6 +143,19 @@ func (service *Service) LockNotClosed(ctx context.Context, id int64) error {
 	return stint.RequireNotClosedShared(ctx, store.New(service.deps.DB.Conn(ctx)), id)
 }
 
+func (service *Service) LockAnyStint(ctx context.Context, id int64) error {
+	if err := model.Positive(id); err != nil {
+		return err
+	}
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("buyer：LockAnyStint 必須在 transaction 內呼叫")
+	}
+	if _, err := store.New(service.deps.DB.Conn(ctx)).LockBuyerShared(ctx, id); err != nil {
+		return model.Error(ctx, err)
+	}
+	return nil
+}
+
 func (service *Service) ShareLockByAccount(ctx context.Context, accountID int64) (deleted bool, err error) {
 	if err := model.Positive(accountID); err != nil {
 		return false, err

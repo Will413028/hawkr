@@ -19,7 +19,7 @@ var governanceTypes = []Entry{
 	kycApproved, kycRejected, storeCaseInquiry,
 	storeDeletionRequested, storeClosed, storeResumed, buyerDeletionRequested, delegationSessionEnded,
 	payoutAccountActivated, payoutAccountDeadline, rfqInvited,
-	contentHidden, contentRestored, authorWarned,
+	contentHidden, contentRestored,
 	reportReceived, storeReportReceived, reportResolved, storeReportResolved,
 	sellerReportResolved, moderationCaseClosedBuyers, moderationCaseClosedStores,
 }
@@ -152,7 +152,7 @@ var storeSuspended = Define(withStore(Definition[StoreSuspendedParams]{
 		return Content{Title: text.StoreSuspendedTitle(l), Body: text.StoreSuspendedBody(l, text.StoreSuspendedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
 	DeepLink: func(StoreSuspendedParams) string { return sellerSuspendedPath },
-	Example:  StoreSuspendedParams{StoreID: 11, SuspensionID: exampleSuspensionID, OccurredAt: exampleAt},
+	Example:  StoreSuspendedParams{StoreID: 11, SuspensionID: exampleBuyerMeasureID, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
 var storeUnsuspended = Define(withStore(Definition[StoreUnsuspendedParams]{
@@ -165,7 +165,7 @@ var storeUnsuspended = Define(withStore(Definition[StoreUnsuspendedParams]{
 	Text: func(l uitext.Locale, p StoreUnsuspendedParams) (Content, error) {
 		return Content{Title: text.StoreUnsuspendedTitle(l), Body: text.StoreUnsuspendedBody(l, text.StoreUnsuspendedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
-	Example: StoreUnsuspendedParams{StoreID: 11, SuspensionID: exampleSuspensionID, OccurredAt: exampleAt},
+	Example: StoreUnsuspendedParams{StoreID: 11, SuspensionID: exampleBuyerMeasureID, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
 type StoreContentTakenDownParams struct {
@@ -619,14 +619,6 @@ type ContentRestoredParams struct {
 	OccurredAt time.Time `json:"occurred_at"`
 }
 
-type AuthorWarnedParams struct {
-	SanctionID uuid.UUID         `json:"sanction_id"`
-	BuyerID    int64             `json:"buyer_id"`
-	Category   policy.Category   `json:"category"`
-	AppealPath policy.AppealPath `json:"appeal_path"`
-	OccurredAt time.Time         `json:"occurred_at"`
-}
-
 func authorDefinition[P any](d Definition[P], buyerID func(P) int64, sanctionID func(P) uuid.UUID, occurredAt func(P) time.Time) Definition[P] {
 	d.Audiences = []model.Audience{model.AudienceBuyer}
 	d.Category = model.CategoryAccount
@@ -684,29 +676,6 @@ var contentRestored = Define(authorDefinition(Definition[ContentRestoredParams]{
 	func(p ContentRestoredParams) int64 { return p.BuyerID },
 	func(p ContentRestoredParams) uuid.UUID { return p.SanctionID },
 	func(p ContentRestoredParams) time.Time { return p.OccurredAt }))
-
-var authorWarned = Define(authorDefinition(Definition[AuthorWarnedParams]{
-	Name:              "author_warned",
-	IdempotencySource: "social.BuyerWarned.SanctionID",
-	Text: func(l uitext.Locale, p AuthorWarnedParams) (Content, error) {
-		if err := checkAppealPath(p.AppealPath); err != nil {
-			return Content{}, err
-		}
-		reason, err := categoryLabel(l, p.Category)
-		if err != nil {
-			return Content{}, err
-		}
-		return Content{
-			Title:     text.AuthorWarnedTitle(l),
-			Body:      text.AuthorWarnedBody(l, text.AuthorWarnedBodyArgs{Time: messageTime(l, p.OccurredAt), Reason: reason.String()}),
-			Fragments: []uitext.Message{reason},
-		}, nil
-	},
-	Example: AuthorWarnedParams{SanctionID: exampleSanctionID, BuyerID: 42, Category: policy.Harassment, AppealPath: policy.AppealNone, OccurredAt: exampleAt},
-},
-	func(p AuthorWarnedParams) int64 { return p.BuyerID },
-	func(p AuthorWarnedParams) uuid.UUID { return p.SanctionID },
-	func(p AuthorWarnedParams) time.Time { return p.OccurredAt }))
 
 func reporterSource(source string) error {
 	if source != ReportSourceModeration && source != ReportSourceSeller {

@@ -61,28 +61,6 @@
     "buyer.receiver_phone_invalid": {
       "message": "收件人電話不合法",
       "description": "地址簿的收件人電話格式不合。"
-    },
-    "buyer.restriction_category_invalid": {
-      "message": "限制的理由類別 \"{category}\" 不是政策分類",
-      "params": {
-        "category": {
-          "type": "string"
-        }
-      },
-      "description": "買家限制的理由類別不在政策分類裡。category 是送出的值。"
-    },
-    "buyer.restriction_release_reason_reserved": {
-      "message": "解除原因不能是帳號刪除保留的值",
-      "description": "解除買家限制的原因用了帳號刪除保留的值。"
-    },
-    "buyer.restriction_source_ref_too_long": {
-      "message": "來源參照不得超過 {max} 字",
-      "params": {
-        "max": {
-          "type": "integer"
-        }
-      },
-      "description": "買家限制的來源參照過長。max 是上限字數。"
     }
   }
 }

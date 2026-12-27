@@ -34,7 +34,7 @@ func (f *fixture) bumpVersion(t *testing.T, id uuid.UUID) {
 func (f *fixture) decide(t *testing.T, c Case, action Action, category policy.Category) (CaseDetail, error) {
 	t.Helper()
 	severity := ""
-	if action == ActionTakedown {
+	if action != ActionHide {
 		severity = string(SeverityValues()[0])
 	}
 	return f.module.DecideCase(context.Background(), DecideInput{
@@ -44,7 +44,20 @@ func (f *fixture) decide(t *testing.T, c Case, action Action, category policy.Ca
 
 func (f *fixture) suspended(t *testing.T, accountID int64) bool {
 	t.Helper()
-	return f.count(t, "SELECT count(*) FROM identity.accounts WHERE id = $1 AND suspended_at IS NOT NULL", accountID) == 1
+	return f.count(t, "SELECT count(*) FROM identity.account_suspensions WHERE account_id = $1 AND released_at IS NULL AND (ends_at IS NULL OR ends_at > $2)", accountID, f.clock()) > 0
+}
+
+func (f *fixture) warnings(t *testing.T, buyerID int64) int {
+	t.Helper()
+	return f.count(t, "SELECT count(*) FROM moderation.measures WHERE buyer_id = $1 AND kind = 'WARNING'", buyerID)
+}
+
+func (f *fixture) caseMeasures(t *testing.T, caseID uuid.UUID, kind BuyerMeasureKind) int {
+	t.Helper()
+	return f.count(t, `SELECT count(*) FROM moderation.cases c
+		JOIN moderation.measures m ON m.id = c.measure_id
+		JOIN moderation.violations v ON v.id = m.lead_finding_id AND v.case_id = c.id AND v.origin_measure_id = m.id AND v.status = 'ENFORCED'
+		WHERE c.id = $1 AND m.kind = $2 AND m.status = 'ENFORCED' AND m.ends_at IS NULL AND v.severity <> ''`, caseID, string(kind))
 }
 
 func TestBuyerBranchActionsLeaveRecordsInTheOwningModules(t *testing.T) {
@@ -65,9 +78,8 @@ func TestBuyerBranchActionsLeaveRecordsInTheOwningModules(t *testing.T) {
 	warnComment := f.comment(t, w.post.ID, w.author, "第二則")
 	warnCase := f.openCase(t, commentTarget(warnComment))
 	mustV[CaseDetail](t)(f.decide(t, warnCase, ActionWarn, policy.Spam))
-	page := mustV[social.SanctionPage](t)(f.social.MySanctions(ctx, w.author, nil, 10))
-	if len(page.Sanctions) != 1 || page.Sanctions[0].Kind != social.SanctionWarning || page.Sanctions[0].SourceRef != SourceRefPrefix+warnCase.ID.String() {
-		t.Fatalf("作者的處分列表要有這筆警告：%+v", page)
+	if f.warnings(t, w.author) != 1 || f.caseMeasures(t, warnCase.ID, BuyerWarning) != 1 {
+		t.Fatal("警告要是一筆依據這個案件認定的買家措施")
 	}
 	if !f.readable(t, social.TargetComment, warnComment.ID) {
 		t.Fatal("警告不隱藏內容")
@@ -78,8 +90,8 @@ func TestBuyerBranchActionsLeaveRecordsInTheOwningModules(t *testing.T) {
 	if !f.suspended(t, w.authorAccount) {
 		t.Fatal("帳號要被停權")
 	}
-	if n := f.count(t, "SELECT count(*) FROM identity.account_suspensions WHERE account_id = $1 AND source_ref = $2 AND released_at IS NULL", w.authorAccount, SourceRefPrefix+banCase.ID.String()); n != 1 {
-		t.Fatalf("停權紀錄 %d 筆", n)
+	if n := f.caseMeasures(t, banCase.ID, AccountSuspension); n != 1 {
+		t.Fatalf("直到解除的停權措施 %d 筆", n)
 	}
 	closed := mustV[CaseDetail](t)(f.module.Case(ctx, banCase.ID))
 	if closed.Case.Action == nil || *closed.Case.Action != ActionBan || closed.Case.Category == nil || *closed.Case.Category != policy.Fraud || closed.Case.DecidedByAdmin == nil || *closed.Case.DecidedByAdmin != 9 {
@@ -91,7 +103,6 @@ func TestDecideRollsBackTheActionWhenCloseLosesTheRace(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	w := f.world(t)
-	ctx := context.Background()
 	assertConflict := func(t *testing.T, err error) {
 		t.Helper()
 		if kindOf(err) != apperr.KindVersionConflict {
@@ -113,8 +124,8 @@ func TestDecideRollsBackTheActionWhenCloseLosesTheRace(t *testing.T) {
 		f.bumpVersion(t, c.ID)
 		_, err := f.decide(t, c, ActionWarn, policy.Spam)
 		assertConflict(t, err)
-		if page := mustV[social.SanctionPage](t)(f.social.MySanctions(ctx, w.author, nil, 10)); len(page.Sanctions) != 0 {
-			t.Fatalf("警告要整個回滾：%+v", page)
+		if f.warnings(t, w.author) != 0 || f.count(t, "SELECT count(*) FROM moderation.violations") != 0 {
+			t.Fatal("警告要整個回滾")
 		}
 	})
 	t.Run("Suspend", func(t *testing.T) {
@@ -151,11 +162,11 @@ func TestActionsThatDoNotFitTheTargetAreRejected(t *testing.T) {
 		t.Fatalf("買家寫的留言不能走內容下架：%v", err)
 	}
 	for name, in := range map[string]DecideInput{
-		"類別不適用社群":  {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Counterfeit, Action: ActionHide, Text: "x"},
-		"沒有理由":     {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionHide},
-		"不違規帶了處置":  {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation, Action: ActionHide},
-		"決定不合法":    {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: "MAYBE"},
-		"非下架帶了嚴重度": {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionHide, Text: "x", Severity: string(SeverityValues()[0])},
+		"類別不適用社群": {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Counterfeit, Action: ActionHide, Text: "x"},
+		"沒有理由":    {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionHide},
+		"不違規帶了處置": {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation, Action: ActionHide},
+		"決定不合法":   {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: "MAYBE"},
+		"隱藏帶了嚴重度": {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionHide, Text: "x", Severity: string(SeverityValues()[0])},
 	} {
 		if _, err := f.module.DecideCase(context.Background(), in); kindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：%v，預期 InvalidInput", name, err)

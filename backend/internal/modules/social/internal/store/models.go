@@ -254,14 +254,3 @@ type SocialPostView struct {
 	ViewDay   time.Time
 	ViewerKey []byte
 }
-
-type SocialSanction struct {
-	ID             uuid.UUID
-	BuyerID        int64
-	Kind           string
-	ReasonCategory string
-	ReasonText     string
-	SourceRef      *string
-	AdminID        int64
-	CreatedAt      time.Time
-}

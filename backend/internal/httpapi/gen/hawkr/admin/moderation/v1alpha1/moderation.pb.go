@@ -1446,8 +1446,7 @@ type DecideCaseRequest struct {
 	// 違規必填：處置。
 	Action CaseAction `protobuf:"varint,5,opt,name=action,proto3,enum=hawkr.admin.moderation.v1alpha1.CaseAction" json:"action,omitempty"`
 	// 違規必填：給作者的理由，去除首尾空白後最多 500 個字元（以 Unicode 字元計）。
-	Reason string `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
-	// TAKEDOWN 必填：認定的嚴重度。
+	Reason        string                      `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
 	Severity      v1alpha12.ViolationSeverity `protobuf:"varint,8,opt,name=severity,proto3,enum=hawkr.seller.v1alpha1.ViolationSeverity" json:"severity,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -1,34 +1,5 @@
 {
   "default": {
-    "account_suspended.body": {
-      "message": "你的帳號已於 {time} 因「{reason}」被停權，部分功能受到限制。",
-      "params": {
-        "reason": {
-          "type": "string"
-        },
-        "time": {
-          "type": "string"
-        }
-      },
-      "description": "收件匣與推播的內文：帳號被停權（account_suspended 型別）。time 是停權時間（台北時間，到分鐘），reason 是政策分類的顯示文字。"
-    },
-    "account_suspended.title": {
-      "message": "帳號已被停權",
-      "description": "收件匣與推播的標題：帳號被停權（account_suspended 型別）。"
-    },
-    "account_unsuspended.body": {
-      "message": "你的帳號已於 {time} 解除停權，可以正常使用。",
-      "params": {
-        "time": {
-          "type": "string"
-        }
-      },
-      "description": "收件匣與推播的內文：帳號解除停權（account_unsuspended 型別）。time 是解除時間（台北時間，到分鐘）。"
-    },
-    "account_unsuspended.title": {
-      "message": "帳號已解除停權",
-      "description": "收件匣與推播的標題：帳號解除停權（account_unsuspended 型別）。"
-    },
     "after_sale_withdrawn_seller.body_not_received": {
       "message": "訂單 {orderNo} 的買家撤回了未收到回報。",
       "params": {
@@ -64,22 +35,6 @@
       "message": "通知的受眾不正確。",
       "description": "請求的 audience 沒給或不認得：NotificationAppService 需要受眾的方法。"
     },
-    "author_warned.body": {
-      "message": "你於 {time} 因「{reason}」收到平台的警告。請留意社群規範。",
-      "params": {
-        "reason": {
-          "type": "string"
-        },
-        "time": {
-          "type": "string"
-        }
-      },
-      "description": "內文：reason 是政策分類的顯示文字。"
-    },
-    "author_warned.title": {
-      "message": "你收到一則警告",
-      "description": "標題：買家被警告（author_warned 型別）。"
-    },
     "buyer_deletion_requested.body": {
       "message": "我們於 {time} 收到你的帳號刪除申請，待未完成的訂單處理完畢後會刪除帳號，此申請無法撤回。若這不是你的操作，請盡快聯絡客服。",
       "params": {
@@ -93,8 +48,74 @@
       "message": "已收到帳號刪除申請",
       "description": "email 標題：買家刪帳申請確認（buyer_deletion_requested 型別，只寄 email）。"
     },
-    "buyer_restricted.body": {
-      "message": "你的帳號已於 {time} 因「{reason}」被限制買家功能：不能下單、接受報價、寫評價、留言、在討論區發言、聊天、按讚、分享、追蹤店家、領取優惠券、使用購物車或發布詢價。既有訂單的收貨、售後、付款與取消不受影響，以店家身分做的事也不受影響。",
+    "buyer_measure.with_other_active": {
+      "message": "{body}另有其他處分仍在生效中，不受這則通知影響。",
+      "params": {
+        "body": {
+          "type": "string"
+        }
+      },
+      "description": "買家措施通知：內文後面接「另有處分仍生效」。"
+    },
+    "buyer_measure_ended.restriction.body_expired": {
+      "message": "一項買家功能限制已於 {time} 到期結束。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "內文：限制到期。"
+    },
+    "buyer_measure_ended.restriction.body_revoked": {
+      "message": "平台已於 {time} 解除一項買家功能限制。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "內文：限制撤銷。"
+    },
+    "buyer_measure_ended.restriction.title": {
+      "message": "買家功能限制已結束",
+      "description": "標題：買家功能限制結束。"
+    },
+    "buyer_measure_ended.suspension.body_expired": {
+      "message": "一項帳號停權已於 {time} 到期結束。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "內文：停權到期。"
+    },
+    "buyer_measure_ended.suspension.body_revoked": {
+      "message": "平台已於 {time} 解除一項帳號停權。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "內文：停權撤銷。"
+    },
+    "buyer_measure_ended.suspension.title": {
+      "message": "停權已結束",
+      "description": "標題：停權結束。"
+    },
+    "buyer_measure_ended.warning.body_revoked": {
+      "message": "平台已於 {time} 撤銷先前給你的警告。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "內文：警告撤銷。"
+    },
+    "buyer_measure_ended.warning.title": {
+      "message": "警告已撤銷",
+      "description": "標題：警告撤銷。"
+    },
+    "buyer_measure_issued.restriction.body_open": {
+      "message": "你的帳號已於 {time} 因「{reason}」被限制買家功能，直到解除為止：不能下單、接受報價、寫評價、留言、在討論區發言、聊天、按讚、分享、追蹤店家、領取優惠券、使用購物車或發布詢價。既有訂單的收貨、售後、付款與取消不受影響，以店家身分做的事也不受影響。",
       "params": {
         "reason": {
           "type": "string"
@@ -103,24 +124,123 @@
           "type": "string"
         }
       },
-      "description": "收件匣與 email 的內文：買家功能被限制（buyer_restricted 型別）。time 是限制時間（台北時間，到分鐘），reason 是政策分類的顯示文字。"
+      "description": "內文：限制買家功能，直到解除。"
     },
-    "buyer_restricted.title": {
-      "message": "買家功能已受限制",
-      "description": "收件匣與 email 的標題：買家功能被限制（buyer_restricted 型別）。"
+    "buyer_measure_issued.restriction.body_until": {
+      "message": "你的帳號已於 {time} 因「{reason}」被限制買家功能，到 {until} 為止：不能下單、接受報價、寫評價、留言、在討論區發言、聊天、按讚、分享、追蹤店家、領取優惠券、使用購物車或發布詢價。既有訂單的收貨、售後、付款與取消不受影響，以店家身分做的事也不受影響。",
+      "params": {
+        "reason": {
+          "type": "string"
+        },
+        "time": {
+          "type": "string"
+        },
+        "until": {
+          "type": "string"
+        }
+      },
+      "description": "內文：限制買家功能，有期限。"
     },
-    "buyer_restriction_lifted.body": {
-      "message": "你的帳號已於 {time} 解除買家功能限制，可以正常使用。",
+    "buyer_measure_issued.restriction.title": {
+      "message": "你的買家功能已被限制",
+      "description": "標題：買家功能被限制。"
+    },
+    "buyer_measure_issued.suspension.body_open": {
+      "message": "你的帳號已於 {time} 因「{reason}」被停權，直到解除為止，部分功能受到限制。",
+      "params": {
+        "reason": {
+          "type": "string"
+        },
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "內文：停權，直到解除。"
+    },
+    "buyer_measure_issued.suspension.body_until": {
+      "message": "你的帳號已於 {time} 因「{reason}」被停權，到 {until} 為止，部分功能受到限制。",
+      "params": {
+        "reason": {
+          "type": "string"
+        },
+        "time": {
+          "type": "string"
+        },
+        "until": {
+          "type": "string"
+        }
+      },
+      "description": "內文：停權，有期限。"
+    },
+    "buyer_measure_issued.suspension.title": {
+      "message": "帳號已被停權",
+      "description": "標題：帳號被停權。"
+    },
+    "buyer_measure_issued.warning.body": {
+      "message": "你於 {time} 因「{reason}」收到平台的警告。請留意社群規範。",
+      "params": {
+        "reason": {
+          "type": "string"
+        },
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "內文：買家收到警告。"
+    },
+    "buyer_measure_issued.warning.title": {
+      "message": "你收到一則警告",
+      "description": "標題：買家收到警告。"
+    },
+    "buyer_measure_revised.restriction.body_open": {
+      "message": "平台已於 {time} 變更你的買家功能限制：現在沒有到期時間，直到解除為止。",
       "params": {
         "time": {
           "type": "string"
         }
       },
-      "description": "收件匣與 email 的內文：買家限制解除（buyer_restriction_lifted 型別）。time 是解除時間（台北時間，到分鐘）。"
+      "description": "內文：限制改為直到解除。"
     },
-    "buyer_restriction_lifted.title": {
-      "message": "買家功能限制已解除",
-      "description": "收件匣與 email 的標題：買家限制解除（buyer_restriction_lifted 型別）。"
+    "buyer_measure_revised.restriction.body_until": {
+      "message": "平台已於 {time} 變更你的買家功能限制：到 {until} 為止。",
+      "params": {
+        "time": {
+          "type": "string"
+        },
+        "until": {
+          "type": "string"
+        }
+      },
+      "description": "內文：限制改期限。"
+    },
+    "buyer_measure_revised.restriction.title": {
+      "message": "買家功能限制的期限已變更",
+      "description": "標題：買家功能限制改期。"
+    },
+    "buyer_measure_revised.suspension.body_open": {
+      "message": "平台已於 {time} 變更你帳號的停權：現在沒有到期時間，直到解除為止。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "內文：停權改為直到解除。"
+    },
+    "buyer_measure_revised.suspension.body_until": {
+      "message": "平台已於 {time} 變更你帳號的停權：到 {until} 為止。",
+      "params": {
+        "time": {
+          "type": "string"
+        },
+        "until": {
+          "type": "string"
+        }
+      },
+      "description": "內文：停權改期限。"
+    },
+    "buyer_measure_revised.suspension.title": {
+      "message": "停權期限已變更",
+      "description": "標題：停權改期。"
     },
     "chat_message_buyer.body": {
       "message": "店家傳了一則訊息給你。",

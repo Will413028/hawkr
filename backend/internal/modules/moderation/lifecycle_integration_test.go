@@ -30,15 +30,13 @@ func TestWarnAndBanUseTheFrozenAuthorWhenTheContentIsGone(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	w := f.world(t)
-	ctx := context.Background()
 
 	warned := f.comment(t, w.post.ID, w.author, "會被警告的留言")
 	warnCase := f.openCase(t, commentTarget(warned))
 	f.deleteComment(t, w.author, warned.ID)
 	mustV[CaseDetail](t)(f.decide(t, warnCase, ActionWarn, policy.Spam))
-	page := mustV[social.SanctionPage](t)(f.social.MySanctions(ctx, w.author, nil, 10))
-	if len(page.Sanctions) != 1 || page.Sanctions[0].Kind != social.SanctionWarning || page.Sanctions[0].SourceRef != SourceRefPrefix+warnCase.ID.String() {
-		t.Fatalf("內容刪掉之後警告仍要落在作者身上：%+v", page)
+	if f.warnings(t, w.author) != 1 || f.caseMeasures(t, warnCase.ID, BuyerWarning) != 1 {
+		t.Fatal("內容刪掉之後警告仍要落在作者身上")
 	}
 
 	banned := f.comment(t, w.post.ID, w.author, "會被停權的留言")
@@ -327,6 +325,44 @@ func TestHideOfDeletedBuyerContentSucceedsWithoutCallingSocial(t *testing.T) {
 	}
 	if mustV[CaseDetail](t)(f.module.Case(ctx, c.ID)).Case.ClosedAt == nil {
 		t.Fatal("案件要已結案")
+	}
+}
+
+func TestADeletedAuthorCanStillBeWarnedButNotBanned(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	w := f.world(t)
+	ctx := context.Background()
+	author, authorAccount := f.newBuyer(t)
+	first := f.comment(t, w.post.ID, author, "要被警告的留言")
+	second := f.comment(t, w.post.ID, author, "要被停權的留言")
+	warnCase := f.openCase(t, commentTarget(first))
+	banCase := f.openCase(t, commentTarget(second))
+	f.deleteComment(t, author, first.ID)
+	f.deleteComment(t, author, second.ID)
+	must(t, sellerfixture.RequestDeletion(ctx, f.db, f.identity, f.buyer, f.seller, authorAccount, false))
+	notices := 0
+	events.Subscribe(f.bus, func(context.Context, BuyerMeasureCreated) error {
+		notices++
+		return nil
+	})
+
+	d := mustV[CaseDetail](t)(f.decide(t, warnCase, ActionWarn, policy.Spam))
+	if d.Case.ClosedAt == nil || d.Case.Decision == nil || *d.Case.Decision != DecisionViolation {
+		t.Fatalf("案件要結為違規：%+v", d.Case)
+	}
+	if n := f.caseMeasures(t, warnCase.ID, BuyerWarning); n != 1 {
+		t.Fatalf("認定與措施 %d 筆", n)
+	}
+	if notices != 0 {
+		t.Fatalf("已刪帳號不通知，卻發了 %d 個事件", notices)
+	}
+
+	if _, err := f.decide(t, banCase, ActionBan, policy.Spam); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+		t.Fatalf("已刪帳號停權 = %v", err)
+	}
+	if mustV[CaseDetail](t)(f.module.Case(ctx, banCase.ID)).Case.ClosedAt != nil {
+		t.Fatal("被拒絕的案件要仍開著")
 	}
 }
 

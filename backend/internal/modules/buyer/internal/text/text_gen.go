@@ -120,35 +120,3 @@ func BuyerReceiverPhoneInvalid(l uitext.Locale) uitext.Message {
 	}
 	return uitext.CatalogMessage("buyer.buyer.receiver_phone_invalid", uitext.ZhTW, "收件人電話不合法")
 }
-
-type BuyerRestrictionCategoryInvalidArgs struct {
-	Category string
-}
-
-func BuyerRestrictionCategoryInvalid(l uitext.Locale, a BuyerRestrictionCategoryInvalidArgs) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("buyer.buyer.restriction_category_invalid", uitext.EN, "The restriction reason category \""+a.Category+"\" is not a policy category.")
-	}
-	return uitext.CatalogMessage("buyer.buyer.restriction_category_invalid", uitext.ZhTW, "限制的理由類別 \""+a.Category+"\" 不是政策分類")
-}
-
-func BuyerRestrictionReleaseReasonReserved(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("buyer.buyer.restriction_release_reason_reserved", uitext.EN, "This release reason is reserved for account deletion.")
-	}
-	return uitext.CatalogMessage("buyer.buyer.restriction_release_reason_reserved", uitext.ZhTW, "解除原因不能是帳號刪除保留的值")
-}
-
-type BuyerRestrictionSourceRefTooLongArgs struct {
-	Max int
-}
-
-func BuyerRestrictionSourceRefTooLong(l uitext.Locale, a BuyerRestrictionSourceRefTooLongArgs) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("buyer.buyer.restriction_source_ref_too_long", uitext.EN, "The source reference must be at most "+strconv.Itoa(a.Max)+" characters.")
-	}
-	return uitext.CatalogMessage("buyer.buyer.restriction_source_ref_too_long", uitext.ZhTW, "來源參照不得超過 "+strconv.Itoa(a.Max)+" 字")
-}

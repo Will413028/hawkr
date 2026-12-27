@@ -4,8 +4,10 @@ package buyer_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -16,12 +18,15 @@ import (
 	sellerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	sellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
+
+func suspensionOf(account int64) uuid.UUID {
+	return uuid.MustParse(fmt.Sprintf("0190a000-0000-7000-8000-%012d", account))
+}
 
 func (f *fixture) suspend(t *testing.T) {
 	t.Helper()
-	if _, _, err := f.id.SuspendAccount(context.Background(), identity.SuspendInput{AccountID: f.accountID, Category: policy.Other, Reason: "測試", SourceRef: "test:1"}); err != nil {
+	if err := f.id.SuspendAccount(context.Background(), identity.SuspendInput{MeasureID: suspensionOf(f.accountID), AccountID: f.accountID, At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -67,7 +72,7 @@ func TestSuspendedAccountHasRestrictedAccess(t *testing.T) {
 	_, err = f.app.CreateAddress(ctx, connect.NewRequest(&pb.CreateAddressRequest{Address: address("王小明收件人")}))
 	wantCode(t, err, connect.CodePermissionDenied, "ACCOUNT_SUSPENDED")
 
-	if _, _, err := f.id.UnsuspendAccount(ctx, f.accountID, "test:1", "申覆成立"); err != nil {
+	if err := f.id.UnsuspendAccount(ctx, f.accountID, suspensionOf(f.accountID), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	s, err = f.identity.GetSession(ctx, connect.NewRequest(&identitypb.GetSessionRequest{}))

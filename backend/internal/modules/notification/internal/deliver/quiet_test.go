@@ -48,7 +48,7 @@ func TestQuietWait(t *testing.T) {
 		{"靜音結束前到期不延後", "voucher_expiring", at(24, 23, 30), at(25, 6, 0), 0},
 		{"剛好 09:00 到期不延後", "voucher_expiring", at(24, 23, 30), at(25, 9, 0), 0},
 		{"09:01 到期仍延後", "voucher_expiring", at(24, 23, 30), at(25, 9, 1), 9*time.Hour + 30*time.Minute},
-		{"非行銷類不延後", "account_suspended", at(24, 23, 0), time.Time{}, 0},
+		{"非行銷類不延後", "buyer_measure_issued", at(24, 23, 0), time.Time{}, 0},
 	}
 	for _, c := range cases {
 		s := New(Deps{Now: func() time.Time { return c.now }})

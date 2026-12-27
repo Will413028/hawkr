@@ -9,10 +9,9 @@ import (
 )
 
 var adjudicatedEvents = map[string][]string{
-	"identity.AccountSuspended":         {"account_suspended"},
-	"identity.AccountUnsuspended":       {"account_unsuspended"},
-	"buyer.BuyerRestricted":             {"buyer_restricted"},
-	"buyer.BuyerRestrictionLifted":      {"buyer_restriction_lifted"},
+	"moderation.BuyerMeasureCreated":    {"buyer_measure_issued"},
+	"moderation.BuyerMeasureRevised":    {"buyer_measure_revised"},
+	"moderation.BuyerMeasureEnded":      {"buyer_measure_ended"},
 	"social.CommentCreated":             {"comment_created"},
 	"social.CommentReplied":             {"comment_replied_buyer", "comment_replied_store"},
 	"social.CommentLiked":               {"comment_liked_buyer", "comment_liked_store"},
@@ -44,7 +43,6 @@ var adjudicatedEvents = map[string][]string{
 	"moderation.CaseClosedEvent":        {"moderation_case_closed_buyers", "moderation_case_closed_stores"},
 	"social.ContentHidden":              {"content_hidden"},
 	"social.ContentRestored":            {"content_restored"},
-	"social.BuyerWarned":                {"author_warned"},
 	"review.ReviewHidden":               {"content_hidden"},
 	"review.ReviewRestored":             {"content_restored"},
 	"im.MessageHidden":                  {"content_hidden"},

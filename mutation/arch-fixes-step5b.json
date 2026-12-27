@@ -145,15 +145,6 @@
       "why": "重播內容附上第一次的錯誤；紅在 store_integration_test.go:257 的 t.Fatalf(\"Run。"
     },
     {
-      "id": "unsuspend-keeps-released",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/identity/internal/account/account.go",
-      "old": "\t\trec, released = model.AccountSuspension{}, false\n",
-      "new": "",
-      "test": "internal/modules/identity ^TestUnsuspendReportsNotReleasedWhenTheRerunFindsItAlreadyReleased$",
-      "why": "沒解除卻回已解除；紅在 suspension_integration_test.go:246 的 t.Fatalf(\"UnsuspendAccount。"
-    },
-    {
       "id": "reclaim-keeps-won",
       "stack": "go-integration",
       "file": "backend/internal/modules/media/internal/reclaim/reclaim.go",

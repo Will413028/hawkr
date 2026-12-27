@@ -19,13 +19,13 @@ type RestrictedCalls struct {
 }
 
 var SuspensionEntries = RestrictedCalls{
-	Names:       []string{"SuspendAccount", "UnsuspendAccount"},
+	Names:       []string{"SuspendAccount", "RescheduleSuspension", "UnsuspendAccount"},
 	AllowedDirs: []string{"internal/modules/moderation", "internal/modules/identity"},
 	Why:         "停權與解除只能經 moderation（有店不能停權在那裡檢查）",
 }
 
 var BuyerRestrictionEntries = RestrictedCalls{
-	Names:       []string{"RestrictBuyer", "LiftRestriction"},
+	Names:       []string{"RestrictBuyer", "RescheduleRestriction", "LiftRestriction"},
 	AllowedDirs: []string{"internal/modules/moderation", "internal/modules/buyer"},
 	Why:         "限制與解除買家身分只能經 moderation",
 }

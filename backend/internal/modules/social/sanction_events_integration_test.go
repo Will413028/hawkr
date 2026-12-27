@@ -104,27 +104,3 @@ func TestRestoreEventFailureRollsBackTheRestore(t *testing.T) {
 		t.Fatalf("active hides=%d", n)
 	}
 }
-
-func TestWarnPublishesBuyerWarnedAndRollsBackWithTheWarning(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	f := setup(t)
-	warned := recordEvents[social.BuyerWarned](f)
-	b := f.newBuyer(t)
-	w := mustV[social.Sanction](t)(f.module.Warn(ctx, social.WarnInput{BuyerID: b.BuyerID, Category: "HARASSMENT", Text: "自由文字", SourceRef: "moderation:case:9", AdminID: 5}))
-	got := warned.all()
-	if len(got) != 1 {
-		t.Fatalf("events=%d", len(got))
-	}
-	e := got[0]
-	if e.SanctionID != w.ID || e.BuyerID != b.BuyerID || e.Category != policy.Harassment || e.SourceRef != "moderation:case:9" || e.AppealPath != policy.AppealNone || e.EventID == uuid.Nil() || e.OccurredAt.IsZero() {
-		t.Fatalf("event=%+v", e)
-	}
-	events.Subscribe(f.bus, func(context.Context, social.BuyerWarned) error { return errors.New("reject") })
-	if _, err := f.module.Warn(ctx, social.WarnInput{BuyerID: b.BuyerID, Category: "SPAM", AdminID: 5}); err == nil {
-		t.Fatal("event failure lost")
-	}
-	if n := f.scalar(t, "SELECT count(*) FROM social.sanctions WHERE buyer_id = $1", b.BuyerID); n != 1 {
-		t.Fatalf("sanctions=%d", n)
-	}
-}

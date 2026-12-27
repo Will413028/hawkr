@@ -18,9 +18,6 @@
     "identity.login_flow_expired": {
       "message": "This sign-in attempt has expired. Please sign in again."
     },
-    "identity.release_reason_reserved": {
-      "message": "This release reason is reserved for account deletion."
-    },
     "identity.role_grant_while_deleting": {
       "message": "The account is being deleted, so no new role can be granted."
     },

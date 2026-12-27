@@ -27,5 +27,4 @@ func UseSchema(schema string) {
 	PostStats = PostStats.FromSchema(schema)
 	PostViews = PostViews.FromSchema(schema)
 	Posts = Posts.FromSchema(schema)
-	Sanctions = Sanctions.FromSchema(schema)
 }

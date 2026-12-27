@@ -168,7 +168,7 @@ func TestDeliveryAdminRPCs(t *testing.T) {
 	failedAt := time.Date(2026, 11, 24, 2, 0, 0, 0, time.UTC)
 
 	intent := uuid.NewV7()
-	if _, err := d.Pool().Exec(ctx, `INSERT INTO notification.intents (id, type, idempotency_key, params, occurred_at, created_at) VALUES ($1, 'account_suspended', 'k1', '{}', $2, $2)`, intent, failedAt.Add(-time.Hour)); err != nil {
+	if _, err := d.Pool().Exec(ctx, `INSERT INTO notification.intents (id, type, idempotency_key, params, occurred_at, created_at) VALUES ($1, 'buyer_measure_issued', 'k1', '{}', $2, $2)`, intent, failedAt.Add(-time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	seed := func(account int64, channel, status, reason string) {
@@ -191,7 +191,7 @@ func TestDeliveryAdminRPCs(t *testing.T) {
 		t.Fatalf("未觸達 = %v, %v，預期只有收件人 1（刻意不送與已送出的不算）", unreached, err)
 	}
 	n := unreached.Msg.GetNotifications()[0]
-	if n.GetType() != "account_suspended" || n.GetCategory() != pb.NotificationCategory_NOTIFICATION_CATEGORY_ACCOUNT || n.GetAudience() != pb.NotificationAudience_NOTIFICATION_AUDIENCE_BUYER ||
+	if n.GetType() != "buyer_measure_issued" || n.GetCategory() != pb.NotificationCategory_NOTIFICATION_CATEGORY_ACCOUNT || n.GetAudience() != pb.NotificationAudience_NOTIFICATION_AUDIENCE_BUYER ||
 		n.GetAccountId() != 1 || n.GetStoreId() != 0 || n.GetIntentId() != intent.String() || n.GetDeliveryId() == "" || n.GetCreateTime() == nil {
 		t.Errorf("明細 = %v", n)
 	}

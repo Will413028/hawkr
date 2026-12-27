@@ -5,14 +5,16 @@ package seller_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
+	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 func (f *fixture) buyerAccount(t *testing.T) (int64, int64) {
@@ -25,8 +27,11 @@ func (f *fixture) buyerAccount(t *testing.T) (int64, int64) {
 }
 
 func (f *fixture) restrict(ctx context.Context, buyerID int64) error {
-	_, _, err := f.buyers.RestrictBuyer(ctx, buyer.RestrictInput{BuyerID: buyerID, Category: policy.Fraud, SourceRef: "case:1"})
-	return err
+	return f.buyers.RestrictBuyer(ctx, buyer.RestrictInput{MeasureID: restrictionOf(buyerID), BuyerID: buyerID, At: time.Now()})
+}
+
+func restrictionOf(buyerID int64) uuid.UUID {
+	return uuid.MustParse(fmt.Sprintf("0190a000-0000-7000-8000-%012d", buyerID))
 }
 
 func (f *fixture) apply(ctx context.Context, accountID int64) error {
@@ -81,8 +86,7 @@ func TestARestrictedBuyerCannotOpenAStoreUntilLifted(t *testing.T) {
 		t.Fatalf("被拒絕的開店留下了店家 %d 或賣家角色", n)
 	}
 
-	_, _, err := f.buyers.LiftRestriction(ctx, buyerID, "case:1", "解除")
-	must(t, err)
+	must(t, f.buyers.LiftRestriction(ctx, buyerID, restrictionOf(buyerID), time.Now()))
 	if got := f.openingBlockers(t, accountID); len(got) != 0 {
 		t.Fatalf("解除後的開店原因 = %v", got)
 	}

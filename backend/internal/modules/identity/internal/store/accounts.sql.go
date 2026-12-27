@@ -34,7 +34,7 @@ func (q *Queries) CountAccounts(ctx context.Context, arg CountAccountsParams) (i
 
 const deleteAccount = `-- name: DeleteAccount :execrows
 UPDATE identity.accounts
-SET deleted_at = $1::timestamptz, suspended_at = NULL, deletion_pending_at = NULL,
+SET deleted_at = $1::timestamptz, deletion_pending_at = NULL,
     updated_at = $1::timestamptz
 WHERE id = $2 AND deleted_at IS NULL
 `
@@ -53,7 +53,7 @@ func (q *Queries) DeleteAccount(ctx context.Context, arg DeleteAccountParams) (i
 }
 
 const getAccount = `-- name: GetAccount :one
-SELECT id, email, self_entered_email, suspended_at, deleted_at, deletion_pending_at, erasable_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = $1
+SELECT id, email, self_entered_email, deleted_at, deletion_pending_at, erasable_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = $1
 `
 
 func (q *Queries) GetAccount(ctx context.Context, id int64) (IdentityAccount, error) {
@@ -63,7 +63,6 @@ func (q *Queries) GetAccount(ctx context.Context, id int64) (IdentityAccount, er
 		&i.ID,
 		&i.Email,
 		&i.SelfEnteredEmail,
-		&i.SuspendedAt,
 		&i.DeletedAt,
 		&i.DeletionPendingAt,
 		&i.ErasableAt,
@@ -75,7 +74,7 @@ func (q *Queries) GetAccount(ctx context.Context, id int64) (IdentityAccount, er
 }
 
 const getAccounts = `-- name: GetAccounts :many
-SELECT id, email, self_entered_email, suspended_at, deleted_at, deletion_pending_at, erasable_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = ANY($1::bigint[]) ORDER BY id
+SELECT id, email, self_entered_email, deleted_at, deletion_pending_at, erasable_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = ANY($1::bigint[]) ORDER BY id
 `
 
 func (q *Queries) GetAccounts(ctx context.Context, ids []int64) ([]IdentityAccount, error) {
@@ -91,7 +90,6 @@ func (q *Queries) GetAccounts(ctx context.Context, ids []int64) ([]IdentityAccou
 			&i.ID,
 			&i.Email,
 			&i.SelfEnteredEmail,
-			&i.SuspendedAt,
 			&i.DeletedAt,
 			&i.DeletionPendingAt,
 			&i.ErasableAt,
@@ -128,7 +126,7 @@ func (q *Queries) InsertFederatedAccount(ctx context.Context, arg InsertFederate
 }
 
 const listAccounts = `-- name: ListAccounts :many
-SELECT a.id, a.email, a.self_entered_email, a.suspended_at, a.deleted_at, a.deletion_pending_at, a.erasable_at, a.preferred_locale, a.created_at, a.updated_at FROM identity.accounts a
+SELECT a.id, a.email, a.self_entered_email, a.deleted_at, a.deletion_pending_at, a.erasable_at, a.preferred_locale, a.created_at, a.updated_at FROM identity.accounts a
 WHERE a.deleted_at IS NULL
   AND ($1::text = ''
        OR EXISTS (SELECT 1 FROM identity.account_roles r WHERE r.account_id = a.id AND r.role = $1::text))
@@ -171,7 +169,6 @@ func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]I
 			&i.ID,
 			&i.Email,
 			&i.SelfEnteredEmail,
-			&i.SuspendedAt,
 			&i.DeletedAt,
 			&i.DeletionPendingAt,
 			&i.ErasableAt,
@@ -222,7 +219,7 @@ func (q *Queries) ListAccountsAwaitingErasure(ctx context.Context, arg ListAccou
 }
 
 const lockAccountRow = `-- name: LockAccountRow :one
-SELECT id, email, self_entered_email, suspended_at, deleted_at, deletion_pending_at, erasable_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = $1 FOR UPDATE
+SELECT id, email, self_entered_email, deleted_at, deletion_pending_at, erasable_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockAccountRow(ctx context.Context, id int64) (IdentityAccount, error) {
@@ -232,7 +229,6 @@ func (q *Queries) LockAccountRow(ctx context.Context, id int64) (IdentityAccount
 		&i.ID,
 		&i.Email,
 		&i.SelfEnteredEmail,
-		&i.SuspendedAt,
 		&i.DeletedAt,
 		&i.DeletionPendingAt,
 		&i.ErasableAt,
@@ -244,7 +240,7 @@ func (q *Queries) LockAccountRow(ctx context.Context, id int64) (IdentityAccount
 }
 
 const lockLiveAccount = `-- name: LockLiveAccount :one
-SELECT id, email, self_entered_email, suspended_at, deleted_at, deletion_pending_at, erasable_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
+SELECT id, email, self_entered_email, deleted_at, deletion_pending_at, erasable_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
 `
 
 func (q *Queries) LockLiveAccount(ctx context.Context, id int64) (IdentityAccount, error) {
@@ -254,7 +250,6 @@ func (q *Queries) LockLiveAccount(ctx context.Context, id int64) (IdentityAccoun
 		&i.ID,
 		&i.Email,
 		&i.SelfEnteredEmail,
-		&i.SuspendedAt,
 		&i.DeletedAt,
 		&i.DeletionPendingAt,
 		&i.ErasableAt,
@@ -352,48 +347,6 @@ func (q *Queries) ShareLockAccountRow(ctx context.Context, id int64) (*time.Time
 	var deleted_at *time.Time
 	err := row.Scan(&deleted_at)
 	return deleted_at, err
-}
-
-const suspendAccount = `-- name: SuspendAccount :execrows
-UPDATE identity.accounts
-SET suspended_at = $1::timestamptz, updated_at = $1::timestamptz
-WHERE id = $2 AND deleted_at IS NULL AND suspended_at IS NULL
-`
-
-type SuspendAccountParams struct {
-	Now time.Time
-	ID  int64
-}
-
-func (q *Queries) SuspendAccount(ctx context.Context, arg SuspendAccountParams) (int64, error) {
-	result, err := q.db.Exec(ctx, suspendAccount, arg.Now, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const unsuspendAccount = `-- name: UnsuspendAccount :execrows
-UPDATE identity.accounts
-SET suspended_at = NULL, updated_at = $1::timestamptz
-WHERE accounts.id = $2 AND accounts.deleted_at IS NULL AND accounts.suspended_at IS NOT NULL
-  AND NOT EXISTS (
-      SELECT 1 FROM identity.account_suspensions s
-      WHERE s.account_id = $2 AND s.released_at IS NULL
-  )
-`
-
-type UnsuspendAccountParams struct {
-	Now time.Time
-	ID  int64
-}
-
-func (q *Queries) UnsuspendAccount(ctx context.Context, arg UnsuspendAccountParams) (int64, error) {
-	result, err := q.db.Exec(ctx, unsuspendAccount, arg.Now, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const updateAccountEmail = `-- name: UpdateAccountEmail :execrows

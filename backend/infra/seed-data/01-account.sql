@@ -42,7 +42,11 @@ DECLARE
   max_addresses CONSTANT INT := 20;
 BEGIN
   SELECT string_agg(a.id::text, ', ' ORDER BY a.id) INTO bad FROM identity.accounts a JOIN seed_accounts s ON s.id = a.id
-  WHERE a.suspended_at IS NOT NULL OR a.deleted_at IS NOT NULL OR a.deletion_pending_at IS NOT NULL;
+  WHERE a.deleted_at IS NOT NULL OR a.deletion_pending_at IS NOT NULL
+    OR EXISTS (
+      SELECT 1 FROM identity.account_suspensions x
+      WHERE x.account_id = a.id AND x.released_at IS NULL AND (x.ends_at IS NULL OR x.ends_at > now())
+    );
   IF bad IS NOT NULL THEN
     RAISE EXCEPTION '01-account.sql 中止，沒有寫入任何資料：種子帳號 % 已停權、已刪除或等待刪除；它們有下游消費者（事件、刪帳流程），種子不悄悄還原。請重建本機資料庫', bad;
   END IF;

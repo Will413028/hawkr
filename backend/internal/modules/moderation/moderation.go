@@ -11,6 +11,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/buyermeasure"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/governance"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/handle"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/measure"
@@ -121,6 +122,7 @@ type Module struct {
 	d          ports
 	governance *governance.Service
 	measure    *measure.Service
+	buyers     *buyermeasure.Service
 	sanctions  *Sanctions
 	report     *report.Service
 	handle     *handle.Service
@@ -145,16 +147,18 @@ func newModule(d ports, content measure.Content, evidence governance.OrderEviden
 		Media: d.Media, Payment: d.Payment, Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Now: d.Now, Logger: d.Logger,
 	}, content)
 	measures := sanctions.measure
+	buyers := buyermeasure.New(buyermeasure.Deps{DB: d.DB, Events: d.Events, Buyers: d.Buyer, Accounts: d.Identity, Stores: d.Seller, Audit: d.Audit, Now: d.Now})
 	ret := newRetention(retentionPorts{DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Parties: d.Parties, Now: d.Now, Logger: d.Logger})
 	return &Module{
 		d:         d,
 		sanctions: sanctions,
 		measure:   measures,
+		buyers:    buyers,
 		governance: governance.New(governance.Deps{
 			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Stores: d.Seller, Now: d.Now, Logger: d.Logger, Evidence: evidence,
 		}),
 		report:    report.New(report.Deps{DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, NewID: d.NewID, Now: d.Now}),
-		handle:    handle.New(handle.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Measures: measures, Buyer: d.Buyer, Identity: d.Identity, Audit: d.Audit, Now: d.Now}),
+		handle:    handle.New(handle.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Measures: measures, BuyerMeasures: buyers, Audit: d.Audit, Now: d.Now}),
 		retention: ret,
 		view:      view.Reader{DB: d.DB},
 	}
@@ -204,6 +208,22 @@ func (m *Module) MyReports(ctx context.Context, buyerID int64, after *ReportCurs
 
 func (m *Module) MyStoreReports(ctx context.Context, storeID int64, after *ReportCursor, size int32) (ReportPage, error) {
 	return m.report.MyStoreReports(ctx, storeID, after, size)
+}
+
+func (m *Module) CreateBuyerMeasure(ctx context.Context, in CreateBuyerMeasureInput) (CreateBuyerMeasureResult, error) {
+	return m.buyers.Create(ctx, in)
+}
+
+func (m *Module) UpdateBuyerMeasure(ctx context.Context, in UpdateBuyerMeasureInput) (BuyerMeasure, error) {
+	return m.buyers.Update(ctx, in)
+}
+
+func (m *Module) RevokeBuyerMeasure(ctx context.Context, in RevokeBuyerMeasureInput) (BuyerMeasure, error) {
+	return m.buyers.Revoke(ctx, in)
+}
+
+func (m *Module) BuyerMeasure(ctx context.Context, measureID uuid.UUID) (BuyerMeasure, error) {
+	return m.buyers.Measure(ctx, measureID)
 }
 
 func (m *Module) DecideCase(ctx context.Context, in DecideInput) (CaseDetail, error) {

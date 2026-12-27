@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/announce"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/app"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/deliver"
@@ -172,20 +173,16 @@ func (m *Module) OnSellerOrdersChanged(ctx context.Context, e ordering.SellerOrd
 	return stream.NotifyWorkspace(ctx, m.pool, e.StoreID, SellerOrderChanged)
 }
 
-func (m *Module) OnSuspended(ctx context.Context, e identity.AccountSuspended) error {
-	return m.intake.OnSuspended(ctx, e)
+func (m *Module) OnBuyerMeasureCreated(ctx context.Context, e moderation.BuyerMeasureCreated) error {
+	return m.intake.OnBuyerMeasureCreated(ctx, e)
 }
 
-func (m *Module) OnUnsuspended(ctx context.Context, e identity.AccountUnsuspended) error {
-	return m.intake.OnUnsuspended(ctx, e)
+func (m *Module) OnBuyerMeasureRevised(ctx context.Context, e moderation.BuyerMeasureRevised) error {
+	return m.intake.OnBuyerMeasureRevised(ctx, e)
 }
 
-func (m *Module) OnBuyerRestricted(ctx context.Context, e buyer.BuyerRestricted) error {
-	return m.intake.OnBuyerRestricted(ctx, e)
-}
-
-func (m *Module) OnBuyerRestrictionLifted(ctx context.Context, e buyer.BuyerRestrictionLifted) error {
-	return m.intake.OnBuyerRestrictionLifted(ctx, e)
+func (m *Module) OnBuyerMeasureEnded(ctx context.Context, e moderation.BuyerMeasureEnded) error {
+	return m.intake.OnBuyerMeasureEnded(ctx, e)
 }
 
 func (m *Module) OnCommentCreated(ctx context.Context, e social.CommentCreated) error {

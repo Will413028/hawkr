@@ -5,10 +5,10 @@
 ## 1. 範圍與公開介面
 
 - 模組目前只有根套件 API 與 job，沒有對外入口（Connect handler）。
-- 資料在 schema `social`（`db/schema.sql`）：`posts`、`post_schedules`（排程發布，見 §2）、`post_hashtags`、`comments`、`comment_likes`、`post_likes`、`forum_entries`、`hides`、`sanctions`、`inactive_authors`（買家刪帳的複本）、`content_takedowns`（社群內容的下架狀態）、`pending_match_reviews`（待重刊比對結案的貼文）、`post_stats`、`comment_stats`、`forum_entry_stats`、`post_views`、`post_shares`、`evidence_snapshots`（報告與措施當下的 owner 證據）。貼文圖的資產 ID 是 UUID，資產由 media 擁有。函式與 trigger 在 `db/objects.sql`，沒有 view。
+- 資料在 schema `social`（`db/schema.sql`）：`posts`、`post_schedules`（排程發布，見 §2）、`post_hashtags`、`comments`、`comment_likes`、`post_likes`、`forum_entries`、`hides`、`inactive_authors`（買家刪帳的複本）、`content_takedowns`（社群內容的下架狀態）、`pending_match_reviews`（待重刊比對結案的貼文）、`post_stats`、`comment_stats`、`forum_entry_stats`、`post_views`、`post_shares`、`evidence_snapshots`（報告與措施當下的 owner 證據）。貼文圖的資產 ID 是 UUID，資產由 media 擁有。函式與 trigger 在 `db/objects.sql`，沒有 view。
 - migration 是兩支基線：`social_baseline`（Atlas 從 `schema.sql` 生成，含 `CREATE SCHEMA`）與手寫的 `social_objects`（`objects.sql` 的函式與 trigger）；部署後不得改已套用的 migration。
 - 模組事件 `PostPublished`（帶 `origin`：`DIRECT` 或 `SCHEDULED`，排程的另帶排程 ID 與發起者）、`PostScheduleCanceled{schedule_id, post_id, reason}`、貼文寫入事件 `PostCreated`、`PostUpdated`、`PostUnpublished`、`PostScheduled`、`PostUnscheduled`、`PostDeleted`（冪等 no-op 發 `PostPublishRepeated`、`PostUnpublishRepeated`、`PostUnscheduleRepeated`；每個成功的寫入一次，店主與代行都發，選用的 Actor 是代行者，A7-D27）、`CommentCreated`、`CommentReplied`、`PostLiked`、`CommentLiked`（留言被按讚，帶按讚者與留言作者的 (kind, id)；只在真的新增一列時發）只帶領域鍵。A7-3 的 legacy relay 另經 `Module.CommentForRelay`（不帶觀看者、按 ID 讀留言此刻的內容與計數）補通知的留言快照，隨 relay 在 A8 刪除。
-- 買家的社群處分（`sanctions`）與隱藏紀錄（`hides`）對 moderation 提供 `Hide`、`Restore`、`Warn`、`ContentOwner`；證據以 owner freeze、snapshot ID 讀取與 `platform/preservation` holder API 管理。seller 讀取依 owner 公開 API 取摘要或完整快照。對 `httpapi` 提供 `AvailableLinks`（一批貼文 id 與討論串 `(店家, thread_id)` 此刻賣家點得進去的：貼文沒有軟刪就算，下架不擋，因為賣家中心讀自己的貼文看得到下架的；討論串只在對外讀得到時才算，與 `GetThread` 同一個算式、觀看者為未登入者，即頂層可見或是佔位項目而底下有可見回覆；每類一個查詢，唯讀不鎖；給賣家與後台讀措施快照的 `link_available`，Will 2026-11-19），對作者提供 `MySanctions`、`MyHiddenContent`，對 httpapi 的封鎖入口提供 `ContentAuthorFor`（讀取者讀得到的留言或討論區留言的作者與所屬店家：套用列表的觀看者規則，含父列被封鎖排除；店主讀自己店的內容時不套個人封鎖；讀不到回 `Found` 為假，A7-2e）。
+- 隱藏紀錄（`hides`）對 moderation 提供 `Hide`、`Restore`、`ContentOwner`（買家警告是 moderation 的措施）；證據以 owner freeze、snapshot ID 讀取與 `platform/preservation` holder API 管理。seller 讀取依 owner 公開 API 取摘要或完整快照。對 `httpapi` 提供 `AvailableLinks`（一批貼文 id 與討論串 `(店家, thread_id)` 此刻賣家點得進去的：貼文沒有軟刪就算，下架不擋，因為賣家中心讀自己的貼文看得到下架的；討論串只在對外讀得到時才算，與 `GetThread` 同一個算式、觀看者為未登入者，即頂層可見或是佔位項目而底下有可見回覆；每類一個查詢，唯讀不鎖；給賣家與後台讀措施快照的 `link_available`，Will 2026-11-19），對作者提供 `MyHiddenContent`，對 httpapi 的封鎖入口提供 `ContentAuthorFor`（讀取者讀得到的留言或討論區留言的作者與所屬店家：套用列表的觀看者規則，含父列被封鎖排除；店主讀自己店的內容時不套個人封鎖；讀不到回 `Found` 為假，A7-2e）。
 - `MeasureCreated` 的 `CONTENT_TAKEDOWN` 訂閱者登記貼文圖片指紋與貼文本文：措施帶 social 證據快照時（檢舉案件或重刊比對凍結的）依快照登記，即使貼文之後改過或軟刪，與 catalog 相同；快照不存在或不屬於該店該貼文時回 `SnapshotNotOwnedError`，整個措施回滾；沒有快照時讀現況，只登記存在且屬於該店的貼文。只登記品質大於 49 的指紋。seller 的 `MeasureLinkedAccountIDs` 回傳處分 owner 當下的關聯帳號 ID，登記時快照到 contentmatch bank。bank 條目保存措施的根來源（有 `DerivedFromMeasureID` 時取其值，否則取措施自身）與適用的內容種類（主要認定類別適用種類與條目自身種類的聯集，由 `contentmatch.Register` 併入）。撤銷刪除該措施的 bank 條目，正常結束後 180 天只供原 owner 比對，清除 job 會刪除關聯帳號 ID。
 - 後台貼文列表 `ListAdminPosts`（A7-2f-5）：不含草稿與已刪除的貼文，建立時間新到舊（keyset `(created_at, id)`，預設 20、上限 50），`AdminPostFilter.TakenDown` 為真只列有下架列的貼文，每篇帶 `TakedownMeasureID`（同 `ListOwnPosts` 的規則）；授權在 `httpapi` 的後台 interceptor。貼文是店家的內容，沒有平台隱藏（A7-D5′）：解除下架走 seller 的措施撤銷。對外是 `httpapi/social` 的 `SocialAdminService.ListPosts`（權限 `social.posts.list`），handler 組合本方法與 moderation 的 `OpenReportCounts`。
 - 買家刪帳與店家退場各有實體清除 job；social 的 `StoreRetired` 訂閱者保留內容 purge 排程，purge 略過 active-held evidence snapshot，週期 sweep 為 backstop。此訂閱只處理內容 purge，不再更新 evidence holds；貼文的快取失效經 `platform/revalidate` 的 tag。
@@ -101,9 +101,8 @@
 ## 8. 隱藏、還原與處分
 
 - 隱藏與還原先鎖目標內容列（`FOR UPDATE`，與刪除相同的鎖，服務層的 `lockTarget`），讓歸屬與可讀的檢查和寫入看到同一個已提交的狀態；trigger 的 reevaluate 自己也先鎖內容列，所以繞過服務層直接寫 `hides` 也與刪除序列化。
-- 隱藏、還原、警告的理由文字與來源參照先 `trimtext.Trim`；DB 以 `trimtext.Check` 的 CHECK 為後備（`trimmedColumns` 登記）。
-- 處分 `sanctions` 的 `kind` 目前只有 `WARNING`，`ends_at` 可為空。警告是紀錄，作者讀得到，不限制參與。
-- 案件以不透明的 `source_ref` 參照；social 只存隱藏與警告的紀錄。
+- 隱藏、還原的理由文字與來源參照先 `trimtext.Trim`；DB 以 `trimtext.Check` 的 CHECK 為後備（`trimmedColumns` 登記）。
+- 案件以不透明的 `source_ref` 參照；social 只存隱藏的紀錄。
 - 店家與買家的名稱、頭像在讀取時由 seller、buyer 批次補，social 不存快照。
 - `evidence_snapshots` 以案件或 measure ID 作 `capture_id`，依捕捉來源、內容種類、內容 ID 與內容雜湊去重；同案件同版本重報沿用 snapshot ID，案件措施另加 `MEASURE` hold。direct measure 以 measure ID 建新快照。Hold 期限由 `platform/preservation` 管理；建立快照與首個 hold 同 transaction。快照擁有其 SECURE 圖片副本；無 active preservation hold 時，cleanup 在刪快照的同一 transaction 呼叫 `MarkDeleted`。清除無 grace，最後一個 hold 結束後即可刪除；認領、略過有 hold 的快照、`MarkDeleted` 去重、刪列與 River job 的政策在 `internal/platform/evidence`，各模組只提供 claim 與刪列的 SQL。
 

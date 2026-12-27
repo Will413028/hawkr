@@ -2,7 +2,7 @@
 
 ## 職責
 
-社群內容（貼文、留言、討論區留言）、評價、聊天訊息與買家的檢舉：送出、案件與處置。報告證據由內容擁有模組凍結與保全，moderation 保存擁有者種類和證據 ID。管理員對案件下決定，處置經擁有處分的模組建立：買家寫的內容隱藏或警告在 social（評價在 review、聊天訊息在 im），買家停權呼叫 identity（有店的帳號不能停權在本模組判斷）。也擁有店家的措施、停權與終止合作、治理（通報、案件、認定、申覆、來函、詢問）、重刊比對與待審；限制與停權推導屬 seller。行為規格的唯一來源是 `backend/docs/modules/moderation.md`；店家寫的內容（含聊天訊息與評價回覆）下架是本模組的措施。
+社群內容（貼文、留言、討論區留言）、評價、聊天訊息與買家的檢舉：送出、案件與處置。報告證據由內容擁有模組凍結與保全，moderation 保存擁有者種類和證據 ID。管理員對案件下決定，處置經擁有處分的模組建立：買家寫的內容隱藏在 social（評價在 review、聊天訊息在 im）；買家警告、限制、停權是本模組措施（`buyermeasure`），生效列在 buyer、identity。也擁有店家的措施、停權與終止合作、治理（通報、案件、認定、申覆、來函、詢問）、重刊比對與待審；限制與停權推導屬 seller。行為規格的唯一來源是 `backend/docs/modules/moderation.md`；店家寫的內容（含聊天訊息與評價回覆）下架是本模組的措施。
 
 ## 擁有的資料
 
@@ -33,7 +33,7 @@ schema `moderation`（表在 `db/schema.sql`，發布的函式與複合型別在
 
 ## 不負責
 
-- 買家處分的紀錄與效果：social（隱藏、警告）、identity（停權紀錄）。
+- 隱藏紀錄：social、review、im；限制與停權的生效列：buyer、identity。
 - 限制的儲存與停權推導、店家狀態：seller。
 - 後台的待辦與逾期（A7-1e）、Connect handler（`internal/httpapi/moderation`，App 與 Admin 兩個 service）、通知（A8）、聊天與評價對象（A6）。
 

@@ -445,10 +445,6 @@ func TestModerationReasonsAreTrimmed(t *testing.T) {
 	if f.scalar(t, "SELECT count(*) FROM social.hides WHERE id = $1 AND restore_reason = '誤判'", r.ID) != 1 {
 		t.Fatal("還原的原因要去頭尾空白")
 	}
-	s := mustV[social.Sanction](t)(f.module.Warn(ctx, social.WarnInput{BuyerID: b.BuyerID, Category: "SPAM", AdminID: 1, Text: " 警告 ", SourceRef: "  "}))
-	if s.Text != "警告" || s.SourceRef != "" {
-		t.Fatalf("警告：%+v", s)
-	}
 }
 
 func TestBatchRecountDoesNotOverwriteAConcurrentWrite(t *testing.T) {

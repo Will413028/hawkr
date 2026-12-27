@@ -139,12 +139,6 @@ func (s *Service) OnContentRestored(ctx context.Context, e social.ContentRestore
 	return s.Accept(ctx, "content_restored", registry.ContentRestoredParams{SanctionID: e.SanctionID, BuyerID: buyerID, Source: registry.ContentSourceSocial, OccurredAt: e.OccurredAt})
 }
 
-func (s *Service) OnBuyerWarned(ctx context.Context, e social.BuyerWarned) error {
-	return s.Accept(ctx, "author_warned", registry.AuthorWarnedParams{
-		SanctionID: e.SanctionID, BuyerID: e.BuyerID, Category: e.Category, AppealPath: e.AppealPath, OccurredAt: e.OccurredAt,
-	})
-}
-
 func (s *Service) OnReviewHidden(ctx context.Context, e review.ReviewHidden) error {
 	return s.Accept(ctx, "content_hidden", registry.ContentHiddenParams{
 		SanctionID: e.SanctionID, BuyerID: e.BuyerID, Source: registry.ContentSourceReview, Category: e.Category, AppealPath: e.AppealPath, OccurredAt: e.OccurredAt,
@@ -201,5 +195,26 @@ func (s *Service) OnDelegationSessionEnded(ctx context.Context, e delegation.Ses
 	return s.Accept(ctx, "delegation_session_ended", registry.DelegationSessionEndedParams{
 		StoreID: e.StoreID, SessionID: e.SessionID, Reason: string(e.Reason), EndKind: delegationEndKind(e.EndReason),
 		ReadCount: e.ReadCount, ChangeCount: e.ChangeCount, RevealCount: e.RevealCount, OccurredAt: e.OccurredAt,
+	})
+}
+
+func (s *Service) OnBuyerMeasureCreated(ctx context.Context, e moderation.BuyerMeasureCreated) error {
+	return s.Accept(ctx, "buyer_measure_issued", registry.BuyerMeasureIssuedParams{
+		AccountID: e.AccountID, MeasureID: e.MeasureID, Kind: string(e.Kind), Category: e.Category, EndsAt: e.EndsAt, OtherActive: e.OtherActive, OccurredAt: e.OccurredAt,
+	})
+}
+
+func (s *Service) OnBuyerMeasureRevised(ctx context.Context, e moderation.BuyerMeasureRevised) error {
+	return s.Accept(ctx, "buyer_measure_revised", registry.BuyerMeasureRevisedParams{
+		AccountID: e.AccountID, MeasureID: e.MeasureID, Kind: string(e.Kind), Revision: e.Revision, EndsAt: e.EndsAt, OtherActive: e.OtherActive, OccurredAt: e.OccurredAt,
+	})
+}
+
+func (s *Service) OnBuyerMeasureEnded(ctx context.Context, e moderation.BuyerMeasureEnded) error {
+	if e.Cause == moderation.BuyerMeasureAccountClosed {
+		return nil
+	}
+	return s.Accept(ctx, "buyer_measure_ended", registry.BuyerMeasureEndedParams{
+		AccountID: e.AccountID, MeasureID: e.MeasureID, Kind: string(e.Kind), Cause: string(e.Cause), OtherActive: e.OtherActive, OccurredAt: e.OccurredAt,
 	})
 }

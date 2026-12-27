@@ -47,6 +47,14 @@ export function validateReverseReason(reason: string): string | undefined {
 export const TAKEDOWN_NO_STORE_TEXT =
 	"案件沒有內容快照的店家（快照已過保留期或內容不是店家寫的），無法建立下架措施。";
 
+export function needsSeverity(action: CaseAction): boolean {
+	return (
+		action === CaseAction.TAKEDOWN ||
+		action === CaseAction.WARN ||
+		action === CaseAction.BAN
+	);
+}
+
 export interface DecideForm {
 	decision: CaseDecision;
 	action: CaseAction;
@@ -79,10 +87,14 @@ export function validateDecide(
 	if (goTrimmedRuneCount(reason) > REASON_MAX_LENGTH) {
 		return `給作者的理由最多 ${REASON_MAX_LENGTH} 字。`;
 	}
-	if (form.action === CaseAction.TAKEDOWN) {
-		if (!kase.storeId) return TAKEDOWN_NO_STORE_TEXT;
-		if (!VIOLATION_SEVERITY_OPTIONS.includes(form.severity))
-			return "請選擇嚴重度。";
+	if (form.action === CaseAction.TAKEDOWN && !kase.storeId) {
+		return TAKEDOWN_NO_STORE_TEXT;
+	}
+	if (
+		needsSeverity(form.action) &&
+		!VIOLATION_SEVERITY_OPTIONS.includes(form.severity)
+	) {
+		return "請選擇嚴重度。";
 	}
 	return undefined;
 }
@@ -99,7 +111,7 @@ export function buildDecide(
 		action: form.action,
 		reason: trimGoSpace(form.reason),
 	};
-	return form.action === CaseAction.TAKEDOWN
+	return needsSeverity(form.action)
 		? { ...violation, severity: form.severity }
 		: violation;
 }

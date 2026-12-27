@@ -15,9 +15,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/buyermeasure"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/measure"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
@@ -53,18 +52,17 @@ type Chats interface {
 }
 
 type Deps struct {
-	DB       *db.DB
-	Events   *events.Bus
-	Social   *social.Module
-	Review   Reviews
-	IM       Chats
-	Seller   *seller.Module
-	Measures *measure.Service
-	Buyer    *buyer.Module
-	Identity *identity.Module
-	Audit    *adminaudit.Log
-	Now      func() time.Time
-	NewID    func() uuid.UUID
+	DB            *db.DB
+	Events        *events.Bus
+	Social        *social.Module
+	Review        Reviews
+	IM            Chats
+	Seller        *seller.Module
+	Measures      *measure.Service
+	BuyerMeasures *buyermeasure.Service
+	Audit         *adminaudit.Log
+	Now           func() time.Time
+	NewID         func() uuid.UUID
 }
 
 type Service struct {
@@ -107,7 +105,7 @@ func Validate(in model.DecideInput) (model.DecideInput, error) {
 		if utf8.RuneCountInString(in.Text) > model.MaxTextRunes {
 			return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideReasonTooLong(text.DecideReasonTooLongArgs{Max: model.MaxTextRunes})).On("Text")
 		}
-		if in.Action == model.ActionTakedown {
+		if in.Action != model.ActionHide {
 			if !slices.Contains(sanction.SeverityValues(), sanction.Severity(in.Severity)) {
 				return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideSeverityInvalid()).On("Severity")
 			}
@@ -190,6 +188,8 @@ func (s *Service) audit(ctx context.Context, c model.Case, in model.DecideInput,
 		detail["category"] = string(in.Category)
 		if in.Action == model.ActionTakedown {
 			detail["store_id"] = res.storeID
+		}
+		if res.measureID != nil {
 			detail["measure_id"] = res.measureID.String()
 			detail["severity"] = in.Severity
 		}
@@ -288,36 +288,27 @@ func (s *Service) apply(ctx context.Context, q *store.Queries, c model.Case, in 
 		if author.Kind != social.ActorBuyer {
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideWarnNotBuyer())
 		}
-		_, err := s.d.Social.Warn(ctx, social.WarnInput{BuyerID: author.ID, Category: string(in.Category), Text: in.Text, SourceRef: ref, AdminID: in.Actor.AdminID})
-		return err
+		return s.buyerMeasure(ctx, c, in, author.ID, buyermeasure.Warning, buyermeasure.Period{}, res)
 	case model.ActionBan:
 		if author.Kind != social.ActorBuyer {
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideBanNotBuyer())
 		}
-		accountID, err := s.d.Buyer.AccountIDByBuyerID(ctx, author.ID)
-		if err != nil {
-			return err
-		}
-		return s.suspend(ctx, identity.SuspendInput{AccountID: accountID, Category: in.Category, Reason: in.Text, SourceRef: ref})
+		return s.buyerMeasure(ctx, c, in, author.ID, buyermeasure.Suspension, buyermeasure.Period{UntilLifted: true}, res)
 	case model.ActionTakedown:
 		return s.takedown(ctx, q, c, owner, in, res)
 	}
 	return apperr.ForUser(apperr.KindInvalidInput, text.DecideActionInvalid()).On("Action")
 }
 
-func (s *Service) suspend(ctx context.Context, in identity.SuspendInput) error {
-	if _, err := s.d.Identity.LockAccount(ctx, in.AccountID); err != nil {
+func (s *Service) buyerMeasure(ctx context.Context, c model.Case, in model.DecideInput, buyerID int64, kind buyermeasure.Kind, period buyermeasure.Period, res *applied) error {
+	created, err := s.d.BuyerMeasures.CreateInTx(ctx, buyermeasure.CreateInput{
+		Actor: in.Actor, BuyerID: buyerID, Kind: kind, Category: in.Category, Severity: in.Severity, Statement: in.Text, Period: period,
+	}, c.ID, res.lockCase)
+	if err != nil {
 		return err
 	}
-	_, err := s.d.Seller.CurrentStore(ctx, in.AccountID)
-	switch {
-	case err == nil:
-		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "account owns a store and cannot be suspended").WithReason(apperr.ReasonAccountHasStore)
-	case apperr.KindOf(err) != apperr.KindNotFound:
-		return err
-	}
-	_, _, err = s.d.Identity.SuspendAccount(ctx, in)
-	return err
+	res.measureID = &created.Measure.ID
+	return nil
 }
 
 func (s *Service) author(ctx context.Context, q *store.Queries, c model.Case, res *applied) (social.Actor, social.ContentOwner, error) {

@@ -5,11 +5,15 @@ RETURNING id;
 
 -- name: ResolveSession :one
 SELECT s.id, s.account_id, s.client, s.last_used_at, s.absolute_expires_at,
-       a.suspended_at, a.deleted_at,
+       x.suspended_at, a.deleted_at,
        ARRAY(SELECT r.role FROM identity.account_roles r WHERE r.account_id = a.id ORDER BY r.role)::text[] AS roles
 FROM identity.sessions s
 JOIN identity.accounts a ON a.id = s.account_id
-WHERE s.token_hash = $1;
+LEFT JOIN identity.account_suspensions x
+  ON x.account_id = a.id AND x.released_at IS NULL AND (x.ends_at IS NULL OR x.ends_at > sqlc.arg(now)::timestamptz)
+WHERE s.token_hash = sqlc.arg(token_hash)
+ORDER BY x.suspended_at, x.measure_id
+LIMIT 1;
 
 -- name: RenewSession :execrows
 UPDATE identity.sessions

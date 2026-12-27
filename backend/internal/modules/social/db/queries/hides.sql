@@ -31,18 +31,6 @@ SELECT EXISTS (SELECT 1 FROM social.hides WHERE comment_id = sqlc.arg(comment_id
 -- name: HasActiveForumEntryHide :one
 SELECT EXISTS (SELECT 1 FROM social.hides WHERE forum_entry_id = sqlc.arg(forum_entry_id) AND restored_at IS NULL);
 
--- name: InsertSanction :one
-INSERT INTO social.sanctions (id, buyer_id, kind, reason_category, reason_text, source_ref, admin_id, created_at)
-VALUES (sqlc.arg(id), sqlc.arg(buyer_id), sqlc.arg(kind), sqlc.arg(reason_category), sqlc.arg(reason_text), sqlc.narg(source_ref), sqlc.arg(admin_id), sqlc.arg(now))
-RETURNING *;
-
--- name: ListSanctions :many
-SELECT * FROM social.sanctions
-WHERE buyer_id = sqlc.arg(buyer_id)
-  AND (created_at, id) < (sqlc.arg(after_created)::timestamptz, sqlc.arg(after_id)::uuid)
-ORDER BY created_at DESC, id DESC
-LIMIT sqlc.arg(max_rows);
-
 -- name: ListHiddenContentOf :many
 SELECT h.id AS hide_id, c.id AS content_id, 'COMMENT'::text AS content_kind, c.post_id, 0::bigint AS store_id,
        COALESCE(c.body, '')::text AS body, c.created_at, h.reason_category, h.reason_text, h.hidden_at

@@ -526,7 +526,7 @@ func TestChatAndReviewWarnUseTheFrozenAuthor(t *testing.T) {
 	_, ids2 := f.seedChat(t, b, storeID, 3, 0)
 	c := f.openStoreChatCase(t, ids2[3], storeID)
 	mustV[CaseDetail](t)(f.decide(t, c, ActionWarn, policy.Harassment))
-	if n := f.count(t, "SELECT count(*) FROM social.sanctions WHERE buyer_id = $1 AND source_ref = $2", b, SourceRefPrefix+c.ID.String()); n != 1 {
+	if n := f.caseMeasures(t, c.ID, BuyerWarning); n != 1 || f.warnings(t, b) != 1 {
 		t.Fatalf("警告紀錄 = %d", n)
 	}
 }

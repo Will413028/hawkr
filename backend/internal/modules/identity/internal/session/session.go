@@ -115,14 +115,14 @@ func (s *Service) Resolve(ctx context.Context, token string) (model.Authenticate
 	}
 	q := s.q(ctx)
 	hash := Hash(token)
-	row, err := q.ResolveSession(ctx, hash)
+	now := s.d.Now()
+	row, err := q.ResolveSession(ctx, store.ResolveSessionParams{TokenHash: hash, Now: now})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Authenticated{}, Invalid(ctx)
 	}
 	if err != nil {
 		return model.Authenticated{}, fmt.Errorf("identity：讀取 session：%w", err)
 	}
-	now := s.d.Now()
 	if row.DeletedAt != nil || Expired(model.ClientKind(row.Client), row.LastUsedAt, row.AbsoluteExpiresAt, now) {
 		if _, err := q.DeleteSessionByTokenHash(ctx, hash); err != nil {
 			s.d.Logger.WarnContext(ctx, "identity：刪除逾時的 session 失敗", "error", err)

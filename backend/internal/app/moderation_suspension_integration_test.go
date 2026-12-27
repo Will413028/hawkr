@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 
@@ -34,7 +35,8 @@ type suspensionFixture struct {
 
 	mu        sync.Mutex
 	suspended []identity.AccountSuspended
-	lifted    []identity.AccountUnsuspended
+	created   []moderation.BuyerMeasureCreated
+	ended     []moderation.BuyerMeasureEnded
 }
 
 func newSuspensionFixture(t *testing.T) *suspensionFixture {
@@ -58,13 +60,16 @@ func newSuspensionFixture(t *testing.T) *suspensionFixture {
 		f.suspended = append(f.suspended, e)
 		return nil
 	})
-	events.Subscribe(bus, func(ctx context.Context, e identity.AccountUnsuspended) error {
-		if _, ok := db.TxFrom(ctx); !ok {
-			return errors.New("事件不在 transaction 內")
-		}
+	events.Subscribe(bus, func(ctx context.Context, e moderation.BuyerMeasureCreated) error {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		f.lifted = append(f.lifted, e)
+		f.created = append(f.created, e)
+		return nil
+	})
+	events.Subscribe(bus, func(ctx context.Context, e moderation.BuyerMeasureEnded) error {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.ended = append(f.ended, e)
 		return nil
 	})
 	return f
@@ -106,7 +111,7 @@ func (f *suspensionFixture) buyerCase(t *testing.T, accountID int64) moderation.
 func (f *suspensionFixture) suspend(ctx context.Context, c moderation.Case) error {
 	_, err := f.moderation.DecideCase(ctx, moderation.DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"},
-		Decision: moderation.DecisionViolation, Category: policy.Fraud, Action: moderation.ActionBan, Text: "違反社群規範",
+		Decision: moderation.DecisionViolation, Category: policy.Fraud, Action: moderation.ActionBan, Text: "違反社群規範", Severity: "HIGH",
 	})
 	return err
 }
@@ -127,7 +132,7 @@ func (f *suspensionFixture) count(t *testing.T, query string, args ...any) int {
 
 func (f *suspensionFixture) suspendedAccount(t *testing.T, id int64) bool {
 	t.Helper()
-	return f.count(t, `SELECT count(*) FROM identity.accounts WHERE id = $1 AND suspended_at IS NOT NULL`, id) == 1
+	return f.count(t, `SELECT count(*) FROM identity.account_suspensions WHERE account_id = $1 AND released_at IS NULL AND (ends_at IS NULL OR ends_at > $2)`, id, time.Now()) > 0
 }
 
 func (f *suspensionFixture) records(t *testing.T, id int64) (all, unreleased int) {
@@ -139,7 +144,7 @@ func (f *suspensionFixture) records(t *testing.T, id int64) (all, unreleased int
 func (f *suspensionFixture) events() (int, int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return len(f.suspended), len(f.lifted)
+	return len(f.suspended), len(f.ended)
 }
 
 func (f *suspensionFixture) hasStore(t *testing.T, id int64) bool {
@@ -151,18 +156,28 @@ func (f *suspensionFixture) hasStore(t *testing.T, id int64) bool {
 	return err == nil
 }
 
-func TestEachModerationCaseIsItsOwnSuspensionSource(t *testing.T) {
+func (f *suspensionFixture) suspensionMeasure(t *testing.T, c moderation.Case) uuid.UUID {
+	t.Helper()
+	ctx := context.Background()
+	var id uuid.UUID
+	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT measure_id FROM moderation.cases WHERE id = $1", c.ID).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func TestEachModerationCaseIsItsOwnSuspensionMeasure(t *testing.T) {
 	t.Parallel()
 	f := newSuspensionFixture(t)
 	ctx := context.Background()
 	id := f.account(t)
-	var sources []string
+	var measures []uuid.UUID
 	for range 2 {
 		c := f.buyerCase(t, id)
 		if err := f.suspend(ctx, c); err != nil {
 			t.Fatal(err)
 		}
-		sources = append(sources, moderation.SourceRefPrefix+c.ID.String())
+		measures = append(measures, f.suspensionMeasure(t, c))
 	}
 	if all, open := f.records(t, id); all != 2 || open != 2 {
 		t.Fatalf("紀錄 %d 筆、未解除 %d 筆，預期 2 與 2", all, open)
@@ -173,17 +188,28 @@ func TestEachModerationCaseIsItsOwnSuspensionSource(t *testing.T) {
 	if n := queuedJobs(t, f.db, "notification.purge_suspended_tokens"); n != 1 {
 		t.Fatalf("清除裝置 token 的 job %d 個，預期 1", n)
 	}
-	for i, source := range sources {
-		if _, released, err := f.identity.UnsuspendAccount(ctx, id, source, "申覆成立"); err != nil || !released {
-			t.Fatalf("解除 %s = %v, %v", source, released, err)
+	if len(f.created) != 2 || f.created[0].OtherActive || !f.created[1].OtherActive {
+		t.Fatalf("成立事件 = %+v，預期兩筆，第二筆標明另有生效中的措施", f.created)
+	}
+	if n := f.count(t, `SELECT count(*) FROM notification.intents WHERE type = 'buyer_measure_issued'`); n != 2 {
+		t.Fatalf("成立通知 %d 則，預期 2", n)
+	}
+	for i, measureID := range measures {
+		if _, err := f.moderation.RevokeBuyerMeasure(ctx, moderation.RevokeBuyerMeasureInput{
+			Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Revoke"}, MeasureID: measureID, ExpectedVersion: 1, Reason: moderation.RevokeAdminCorrection,
+		}); err != nil {
+			t.Fatalf("撤銷 %s = %v", measureID, err)
 		}
-		last := i == len(sources)-1
+		last := i == len(measures)-1
 		if f.suspendedAccount(t, id) == last {
-			t.Fatalf("解除第 %d 個來源後停權 = %v", i+1, f.suspendedAccount(t, id))
+			t.Fatalf("撤銷第 %d 筆後停權 = %v", i+1, f.suspendedAccount(t, id))
+		}
+		if len(f.ended) != i+1 || f.ended[i].OtherActive == last || f.ended[i].Cause != moderation.BuyerMeasureRevokedEnd {
+			t.Fatalf("撤銷第 %d 筆後的結束事件 = %+v", i+1, f.ended)
 		}
 	}
-	if _, n := f.events(); n != 1 {
-		t.Fatalf("AccountUnsuspended 事件 %d 個，預期 1", n)
+	if n := f.count(t, `SELECT count(*) FROM notification.intents WHERE type = 'buyer_measure_ended'`); n != 2 {
+		t.Fatalf("結束通知 %d 則，預期 2", n)
 	}
 }
 
@@ -356,8 +382,8 @@ func TestSuspendAndAccountDeletionRunConcurrentlyWithoutDeadlock(t *testing.T) {
 		if deleteErr != nil {
 			t.Fatalf("刪帳失敗：%v", deleteErr)
 		}
-		if suspendErr != nil && apperr.KindOf(suspendErr) != apperr.KindNotFound {
-			t.Fatalf("停權失敗（只允許帳號已刪除的 NotFound）：%v", suspendErr)
+		if kind := apperr.KindOf(suspendErr); suspendErr != nil && kind != apperr.KindNotFound && kind != apperr.KindFailedPrecondition {
+			t.Fatalf("停權失敗（只允許帳號已刪除的拒絕）：%v", suspendErr)
 		}
 		a, err := f.identity.Account(ctx, id)
 		if err != nil || !a.Deleted {

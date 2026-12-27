@@ -180,7 +180,7 @@ func TestExpandKeepsAnUnresolvedActorForBlockChecks(t *testing.T) {
 
 func TestExpandOfATypeWithoutExpandMatchesResolve(t *testing.T) {
 	t.Parallel()
-	e, _ := Lookup("account_suspended")
+	e, _ := Lookup("buyer_measure_issued")
 	raw, _, err := e.ExampleParams()
 	if err != nil {
 		t.Fatal(err)

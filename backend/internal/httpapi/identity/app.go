@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
@@ -40,28 +41,38 @@ type buyerProfiles interface {
 	Profile(ctx context.Context, accountID int64) (buyer.Profile, error)
 }
 
+type suspensionMeasures interface {
+	BuyerMeasure(ctx context.Context, measureID uuid.UUID) (moderation.BuyerMeasure, error)
+}
+
 type App struct {
 	m        appIdentity
 	deletion *offboarding.Module
 	login    *AppLogin
 	now      func() time.Time
 	profiles buyerProfiles
+	measures suspensionMeasures
 	images   rpc.Images
 	log      *slog.Logger
 }
 
 var ErrProfilesRequired = errors.New("httpapi/identity：GetSession 需要買家資料來源")
 
+var ErrMeasuresRequired = errors.New("httpapi/identity：GetSession 需要停權措施的資料來源")
+
 var _ identityv1alpha1connect.IdentityAppServiceHandler = (*App)(nil)
 
-func NewApp(m appIdentity, deletion *offboarding.Module, login *AppLogin, now func() time.Time, profiles buyerProfiles, images rpc.Images, log *slog.Logger) (*App, error) {
+func NewApp(m appIdentity, deletion *offboarding.Module, login *AppLogin, now func() time.Time, profiles buyerProfiles, measures suspensionMeasures, images rpc.Images, log *slog.Logger) (*App, error) {
 	if profiles == nil {
 		return nil, ErrProfilesRequired
+	}
+	if measures == nil {
+		return nil, ErrMeasuresRequired
 	}
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &App{m: m, deletion: deletion, login: login, now: now, profiles: profiles, images: images, log: log}, nil
+	return &App{m: m, deletion: deletion, login: login, now: now, profiles: profiles, measures: measures, images: images, log: log}, nil
 }
 
 const (
@@ -118,10 +129,16 @@ func (h *App) suspension(ctx context.Context, accountID int64, at time.Time) *pb
 		h.log.ErrorContext(ctx, "GetSession 讀取停權紀錄失敗，回應只帶停權時間", "account_id", accountID, "error", err)
 		return out
 	}
-	if ok {
-		out.Category = rpc.EnumToProto[commonpb.PolicyCategory](rec.Category)
-		out.Reason = rec.Reason
+	if !ok {
+		return out
 	}
+	m, err := h.measures.BuyerMeasure(ctx, rec.MeasureID)
+	if err != nil {
+		h.log.ErrorContext(ctx, "GetSession 讀取停權措施失敗，回應只帶停權時間", "account_id", accountID, "error", err)
+		return out
+	}
+	out.Category = rpc.EnumToProto[commonpb.PolicyCategory](m.Category)
+	out.Reason = m.Statement
 	return out
 }
 

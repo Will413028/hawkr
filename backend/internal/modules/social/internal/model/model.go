@@ -324,43 +324,6 @@ type Hide struct {
 	Created bool
 }
 
-type SanctionKind string
-
-const SanctionWarning SanctionKind = "WARNING"
-
-func SanctionKindValues() []SanctionKind { return []SanctionKind{SanctionWarning} }
-
-type WarnInput struct {
-	BuyerID   int64
-	Category  string
-	Text      string
-	SourceRef string
-	AdminID   int64
-}
-
-type Sanction struct {
-	ID        uuid.UUID
-	BuyerID   int64
-	Kind      SanctionKind
-	Category  string
-	Text      string
-	SourceRef string
-	AdminID   int64
-	CreatedAt time.Time
-}
-
-type SanctionCursor struct {
-	CreatedAt time.Time
-	ID        uuid.UUID
-}
-
-func (c SanctionCursor) Valid() bool { return !c.CreatedAt.IsZero() && c.ID != uuid.UUID{} }
-
-type SanctionPage struct {
-	Sanctions []Sanction
-	Next      *SanctionCursor
-}
-
 type HiddenContent struct {
 	HideID    uuid.UUID
 	Target    Target

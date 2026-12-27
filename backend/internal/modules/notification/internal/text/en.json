@@ -1,17 +1,5 @@
 {
   "default": {
-    "account_suspended.body": {
-      "message": "Your account was suspended on {time} for the following reason: {reason}. Some features are restricted."
-    },
-    "account_suspended.title": {
-      "message": "Your account has been suspended"
-    },
-    "account_unsuspended.body": {
-      "message": "Your account suspension was lifted on {time}. You can use your account normally again."
-    },
-    "account_unsuspended.title": {
-      "message": "Your account suspension has been lifted"
-    },
     "after_sale_withdrawn_seller.body_not_received": {
       "message": "The buyer withdrew the missing parcel report for order {orderNo}."
     },
@@ -27,29 +15,80 @@
     "audience.invalid": {
       "message": "The notification audience is not valid."
     },
-    "author_warned.body": {
-      "message": "You received a warning from the platform on {time} for the following reason: {reason}. Please review the community guidelines."
-    },
-    "author_warned.title": {
-      "message": "You received a warning"
-    },
     "buyer_deletion_requested.body": {
       "message": "We received your account deletion request on {time}. Your account will be deleted once any open orders are settled, and this request cannot be withdrawn. If this was not you, please contact support as soon as possible."
     },
     "buyer_deletion_requested.title": {
       "message": "We received your account deletion request"
     },
-    "buyer_restricted.body": {
-      "message": "Your buying features were restricted on {time} for the following reason: {reason}. You cannot place orders, accept quotes, write reviews, comment, post in discussion boards, chat, like, share, follow stores, claim coupons, use the cart or publish quote requests. Receiving, after-sales, payment and cancellation for existing orders are not affected, and neither is anything you do as a store."
+    "buyer_measure.with_other_active": {
+      "message": "{body} Another action on your account is still in effect and is not changed by this notice."
     },
-    "buyer_restricted.title": {
+    "buyer_measure_ended.restriction.body_expired": {
+      "message": "A restriction on your buying features expired on {time}."
+    },
+    "buyer_measure_ended.restriction.body_revoked": {
+      "message": "On {time} the platform lifted a restriction on your buying features."
+    },
+    "buyer_measure_ended.restriction.title": {
+      "message": "A restriction on your buying features has ended"
+    },
+    "buyer_measure_ended.suspension.body_expired": {
+      "message": "A suspension on your account expired on {time}."
+    },
+    "buyer_measure_ended.suspension.body_revoked": {
+      "message": "On {time} the platform lifted a suspension on your account."
+    },
+    "buyer_measure_ended.suspension.title": {
+      "message": "A suspension on your account has ended"
+    },
+    "buyer_measure_ended.warning.body_revoked": {
+      "message": "On {time} the platform withdrew a warning it had given you."
+    },
+    "buyer_measure_ended.warning.title": {
+      "message": "Your warning has been withdrawn"
+    },
+    "buyer_measure_issued.restriction.body_open": {
+      "message": "Your buying features were restricted on {time}, until the restriction is lifted, for the following reason: {reason}. You cannot place orders, accept quotes, write reviews, comment, post in discussion boards, chat, like, share, follow stores, claim coupons, use the cart or publish quote requests. Receiving, after-sales, payment and cancellation for existing orders are not affected, and neither is anything you do as a store."
+    },
+    "buyer_measure_issued.restriction.body_until": {
+      "message": "Your buying features were restricted on {time}, until {until}, for the following reason: {reason}. You cannot place orders, accept quotes, write reviews, comment, post in discussion boards, chat, like, share, follow stores, claim coupons, use the cart or publish quote requests. Receiving, after-sales, payment and cancellation for existing orders are not affected, and neither is anything you do as a store."
+    },
+    "buyer_measure_issued.restriction.title": {
       "message": "Your buying features have been restricted"
     },
-    "buyer_restriction_lifted.body": {
-      "message": "The restriction on your buying features was lifted on {time}. You can use them normally again."
+    "buyer_measure_issued.suspension.body_open": {
+      "message": "Your account was suspended on {time}, until the suspension is lifted, for the following reason: {reason}. Some features are restricted."
     },
-    "buyer_restriction_lifted.title": {
-      "message": "Your buying features have been restored"
+    "buyer_measure_issued.suspension.body_until": {
+      "message": "Your account was suspended on {time}, until {until}, for the following reason: {reason}. Some features are restricted."
+    },
+    "buyer_measure_issued.suspension.title": {
+      "message": "Your account has been suspended"
+    },
+    "buyer_measure_issued.warning.body": {
+      "message": "You received a warning from the platform on {time} for the following reason: {reason}. Please review the community guidelines."
+    },
+    "buyer_measure_issued.warning.title": {
+      "message": "You received a warning"
+    },
+    "buyer_measure_revised.restriction.body_open": {
+      "message": "On {time} the platform changed the restriction on your buying features. It now has no end date and stays in place until it is lifted."
+    },
+    "buyer_measure_revised.restriction.body_until": {
+      "message": "On {time} the platform changed the restriction on your buying features. It now ends on {until}."
+    },
+    "buyer_measure_revised.restriction.title": {
+      "message": "The restriction period has changed"
+    },
+    "buyer_measure_revised.suspension.body_open": {
+      "message": "On {time} the platform changed your account suspension. It now has no end date and stays in place until it is lifted."
+    },
+    "buyer_measure_revised.suspension.body_until": {
+      "message": "On {time} the platform changed your account suspension. It now ends on {until}."
+    },
+    "buyer_measure_revised.suspension.title": {
+      "message": "Your suspension period has changed"
     },
     "chat_message_buyer.body": {
       "message": "A store sent you a message."

@@ -4,6 +4,7 @@ import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import {
+	CaseAction,
 	CaseDecision,
 	CaseState,
 	ModerationAdminService,
@@ -64,7 +65,8 @@ export default function ModerationCaseDetailPage() {
 		onSuccess: () => queryClient.invalidateQueries(),
 	});
 	const kase = detail.data?.case;
-	const measureId = kase?.measureId;
+	const measureId =
+		kase?.action === CaseAction.TAKEDOWN ? kase.measureId : undefined;
 	const measure = useQuery(
 		ModerationAdminService.method.getMeasure,
 		{ id: measureId ?? "" },

@@ -69,14 +69,6 @@ func IdentityLoginFlowExpired(l uitext.Locale) uitext.Message {
 	return uitext.CatalogMessage("identity.identity.login_flow_expired", uitext.ZhTW, "登入流程已失效，請重新登入")
 }
 
-func IdentityReleaseReasonReserved(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("identity.identity.release_reason_reserved", uitext.EN, "This release reason is reserved for account deletion.")
-	}
-	return uitext.CatalogMessage("identity.identity.release_reason_reserved", uitext.ZhTW, "解除原因不能是帳號刪除保留的值")
-}
-
 type IdentityRevealAccountNotFoundArgs struct {
 	Id string
 }
@@ -107,20 +99,4 @@ func IdentitySignedInDeviceNotFound(l uitext.Locale) uitext.Message {
 		return uitext.CatalogMessage("identity.identity.signed_in_device_not_found", uitext.EN, "That signed-in device could not be found.")
 	}
 	return uitext.CatalogMessage("identity.identity.signed_in_device_not_found", uitext.ZhTW, "找不到這個登入中的裝置")
-}
-
-type IdentitySuspensionCategoryInvalidArgs struct {
-	Category string
-}
-
-func IdentitySuspensionCategoryInvalid(a IdentitySuspensionCategoryInvalidArgs) uitext.Message {
-	return uitext.CatalogMessage("identity.identity.suspension_category_invalid", uitext.ZhTW, "停權的理由類別 \""+a.Category+"\" 不是政策分類")
-}
-
-type IdentitySuspensionSourceRefTooLongArgs struct {
-	Max int
-}
-
-func IdentitySuspensionSourceRefTooLong(a IdentitySuspensionSourceRefTooLongArgs) uitext.Message {
-	return uitext.CatalogMessage("identity.identity.suspension_source_ref_too_long", uitext.ZhTW, "來源參照不得超過 "+strconv.Itoa(a.Max)+" 字")
 }

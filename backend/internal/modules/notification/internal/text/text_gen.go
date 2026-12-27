@@ -9,47 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-type AccountSuspendedBodyArgs struct {
-	Reason string
-	Time   string
-}
-
-func AccountSuspendedBody(l uitext.Locale, a AccountSuspendedBodyArgs) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("notification.account_suspended.body", uitext.EN, "Your account was suspended on "+a.Time+" for the following reason: "+a.Reason+". Some features are restricted.")
-	}
-	return uitext.CatalogMessage("notification.account_suspended.body", uitext.ZhTW, "你的帳號已於 "+a.Time+" 因「"+a.Reason+"」被停權，部分功能受到限制。")
-}
-
-func AccountSuspendedTitle(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("notification.account_suspended.title", uitext.EN, "Your account has been suspended")
-	}
-	return uitext.CatalogMessage("notification.account_suspended.title", uitext.ZhTW, "帳號已被停權")
-}
-
-type AccountUnsuspendedBodyArgs struct {
-	Time string
-}
-
-func AccountUnsuspendedBody(l uitext.Locale, a AccountUnsuspendedBodyArgs) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("notification.account_unsuspended.body", uitext.EN, "Your account suspension was lifted on "+a.Time+". You can use your account normally again.")
-	}
-	return uitext.CatalogMessage("notification.account_unsuspended.body", uitext.ZhTW, "你的帳號已於 "+a.Time+" 解除停權，可以正常使用。")
-}
-
-func AccountUnsuspendedTitle(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("notification.account_unsuspended.title", uitext.EN, "Your account suspension has been lifted")
-	}
-	return uitext.CatalogMessage("notification.account_unsuspended.title", uitext.ZhTW, "帳號已解除停權")
-}
-
 type AfterSaleWithdrawnSellerBodyNotReceivedArgs struct {
 	OrderNo string
 }
@@ -134,27 +93,6 @@ func AudienceInvalid(l uitext.Locale) uitext.Message {
 	return uitext.CatalogMessage("notification.audience.invalid", uitext.ZhTW, "通知的受眾不正確。")
 }
 
-type AuthorWarnedBodyArgs struct {
-	Reason string
-	Time   string
-}
-
-func AuthorWarnedBody(l uitext.Locale, a AuthorWarnedBodyArgs) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("notification.author_warned.body", uitext.EN, "You received a warning from the platform on "+a.Time+" for the following reason: "+a.Reason+". Please review the community guidelines.")
-	}
-	return uitext.CatalogMessage("notification.author_warned.body", uitext.ZhTW, "你於 "+a.Time+" 因「"+a.Reason+"」收到平台的警告。請留意社群規範。")
-}
-
-func AuthorWarnedTitle(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("notification.author_warned.title", uitext.EN, "You received a warning")
-	}
-	return uitext.CatalogMessage("notification.author_warned.title", uitext.ZhTW, "你收到一則警告")
-}
-
 type BuyerDeletionRequestedBodyArgs struct {
 	Time string
 }
@@ -175,45 +113,257 @@ func BuyerDeletionRequestedTitle(l uitext.Locale) uitext.Message {
 	return uitext.CatalogMessage("notification.buyer_deletion_requested.title", uitext.ZhTW, "已收到帳號刪除申請")
 }
 
-type BuyerRestrictedBodyArgs struct {
+type BuyerMeasureWithOtherActiveArgs struct {
+	Body string
+}
+
+func BuyerMeasureWithOtherActive(l uitext.Locale, a BuyerMeasureWithOtherActiveArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_measure.with_other_active", uitext.EN, a.Body+" Another action on your account is still in effect and is not changed by this notice.")
+	}
+	return uitext.CatalogMessage("notification.buyer_measure.with_other_active", uitext.ZhTW, a.Body+"另有其他處分仍在生效中，不受這則通知影響。")
+}
+
+type BuyerMeasureEndedRestrictionBodyExpiredArgs struct {
+	Time string
+}
+
+func BuyerMeasureEndedRestrictionBodyExpired(l uitext.Locale, a BuyerMeasureEndedRestrictionBodyExpiredArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_measure_ended.restriction.body_expired", uitext.EN, "A restriction on your buying features expired on "+a.Time+".")
+	}
+	return uitext.CatalogMessage("notification.buyer_measure_ended.restriction.body_expired", uitext.ZhTW, "一項買家功能限制已於 "+a.Time+" 到期結束。")
+}
+
+type BuyerMeasureEndedRestrictionBodyRevokedArgs struct {
+	Time string
+}
+
+func BuyerMeasureEndedRestrictionBodyRevoked(l uitext.Locale, a BuyerMeasureEndedRestrictionBodyRevokedArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_measure_ended.restriction.body_revoked", uitext.EN, "On "+a.Time+" the platform lifted a restriction on your buying features.")
+	}
+	return uitext.CatalogMessage("notification.buyer_measure_ended.restriction.body_revoked", uitext.ZhTW, "平台已於 "+a.Time+" 解除一項買家功能限制。")
+}
+
+func BuyerMeasureEndedRestrictionTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_measure_ended.restriction.title", uitext.EN, "A restriction on your buying features has ended")
+	}
+	return uitext.CatalogMessage("notification.buyer_measure_ended.restriction.title", uitext.ZhTW, "買家功能限制已結束")
+}
+
+type BuyerMeasureEndedSuspensionBodyExpiredArgs struct {
+	Time string
+}
+
+func BuyerMeasureEndedSuspensionBodyExpired(l uitext.Locale, a BuyerMeasureEndedSuspensionBodyExpiredArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_measure_ended.suspension.body_expired", uitext.EN, "A suspension on your account expired on "+a.Time+".")
+	}
+	return uitext.CatalogMessage("notification.buyer_measure_ended.suspension.body_expired", uitext.ZhTW, "一項帳號停權已於 "+a.Time+" 到期結束。")
+}
+
+type BuyerMeasureEndedSuspensionBodyRevokedArgs struct {
+	Time string
+}
+
+func BuyerMeasureEndedSuspensionBodyRevoked(l uitext.Locale, a BuyerMeasureEndedSuspensionBodyRevokedArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_measure_ended.suspension.body_revoked", uitext.EN, "On "+a.Time+" the platform lifted a suspension on your account.")
+	}
+	return uitext.CatalogMessage("notification.buyer_measure_ended.suspension.body_revoked", uitext.ZhTW, "平台已於 "+a.Time+" 解除一項帳號停權。")
+}
+
+func BuyerMeasureEndedSuspensionTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_measure_ended.suspension.title", uitext.EN, "A suspension on your account has ended")
+	}
+	return uitext.CatalogMessage("notification.buyer_measure_ended.suspension.title", uitext.ZhTW, "停權已結束")
+}
+
+type BuyerMeasureEndedWarningBodyRevokedArgs struct {
+	Time string
+}
+
+func BuyerMeasureEndedWarningBodyRevoked(l uitext.Locale, a BuyerMeasureEndedWarningBodyRevokedArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_measure_ended.warning.body_revoked", uitext.EN, "On "+a.Time+" the platform withdrew a warning it had given you.")
+	}
+	return uitext.CatalogMessage("notification.buyer_measure_ended.warning.body_revoked", uitext.ZhTW, "平台已於 "+a.Time+" 撤銷先前給你的警告。")
+}
+
+func BuyerMeasureEndedWarningTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_measure_ended.warning.title", uitext.EN, "Your warning has been withdrawn")
+	}
+	return uitext.CatalogMessage("notification.buyer_measure_ended.warning.title", uitext.ZhTW, "警告已撤銷")
+}
+
+type BuyerMeasureIssuedRestrictionBodyOpenArgs struct {
 	Reason string
 	Time   string
 }
 
-func BuyerRestrictedBody(l uitext.Locale, a BuyerRestrictedBodyArgs) uitext.Message {
+func BuyerMeasureIssuedRestrictionBodyOpen(l uitext.Locale, a BuyerMeasureIssuedRestrictionBodyOpenArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage("notification.buyer_restricted.body", uitext.EN, "Your buying features were restricted on "+a.Time+" for the following reason: "+a.Reason+". You cannot place orders, accept quotes, write reviews, comment, post in discussion boards, chat, like, share, follow stores, claim coupons, use the cart or publish quote requests. Receiving, after-sales, payment and cancellation for existing orders are not affected, and neither is anything you do as a store.")
+		return uitext.CatalogMessage("notification.buyer_measure_issued.restriction.body_open", uitext.EN, "Your buying features were restricted on "+a.Time+", until the restriction is lifted, for the following reason: "+a.Reason+". You cannot place orders, accept quotes, write reviews, comment, post in discussion boards, chat, like, share, follow stores, claim coupons, use the cart or publish quote requests. Receiving, after-sales, payment and cancellation for existing orders are not affected, and neither is anything you do as a store.")
 	}
-	return uitext.CatalogMessage("notification.buyer_restricted.body", uitext.ZhTW, "你的帳號已於 "+a.Time+" 因「"+a.Reason+"」被限制買家功能：不能下單、接受報價、寫評價、留言、在討論區發言、聊天、按讚、分享、追蹤店家、領取優惠券、使用購物車或發布詢價。既有訂單的收貨、售後、付款與取消不受影響，以店家身分做的事也不受影響。")
+	return uitext.CatalogMessage("notification.buyer_measure_issued.restriction.body_open", uitext.ZhTW, "你的帳號已於 "+a.Time+" 因「"+a.Reason+"」被限制買家功能，直到解除為止：不能下單、接受報價、寫評價、留言、在討論區發言、聊天、按讚、分享、追蹤店家、領取優惠券、使用購物車或發布詢價。既有訂單的收貨、售後、付款與取消不受影響，以店家身分做的事也不受影響。")
 }
 
-func BuyerRestrictedTitle(l uitext.Locale) uitext.Message {
+type BuyerMeasureIssuedRestrictionBodyUntilArgs struct {
+	Reason string
+	Time   string
+	Until  string
+}
+
+func BuyerMeasureIssuedRestrictionBodyUntil(l uitext.Locale, a BuyerMeasureIssuedRestrictionBodyUntilArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage("notification.buyer_restricted.title", uitext.EN, "Your buying features have been restricted")
+		return uitext.CatalogMessage("notification.buyer_measure_issued.restriction.body_until", uitext.EN, "Your buying features were restricted on "+a.Time+", until "+a.Until+", for the following reason: "+a.Reason+". You cannot place orders, accept quotes, write reviews, comment, post in discussion boards, chat, like, share, follow stores, claim coupons, use the cart or publish quote requests. Receiving, after-sales, payment and cancellation for existing orders are not affected, and neither is anything you do as a store.")
 	}
-	return uitext.CatalogMessage("notification.buyer_restricted.title", uitext.ZhTW, "買家功能已受限制")
+	return uitext.CatalogMessage("notification.buyer_measure_issued.restriction.body_until", uitext.ZhTW, "你的帳號已於 "+a.Time+" 因「"+a.Reason+"」被限制買家功能，到 "+a.Until+" 為止：不能下單、接受報價、寫評價、留言、在討論區發言、聊天、按讚、分享、追蹤店家、領取優惠券、使用購物車或發布詢價。既有訂單的收貨、售後、付款與取消不受影響，以店家身分做的事也不受影響。")
 }
 
-type BuyerRestrictionLiftedBodyArgs struct {
+func BuyerMeasureIssuedRestrictionTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_measure_issued.restriction.title", uitext.EN, "Your buying features have been restricted")
+	}
+	return uitext.CatalogMessage("notification.buyer_measure_issued.restriction.title", uitext.ZhTW, "你的買家功能已被限制")
+}
+
+type BuyerMeasureIssuedSuspensionBodyOpenArgs struct {
+	Reason string
+	Time   string
+}
+
+func BuyerMeasureIssuedSuspensionBodyOpen(l uitext.Locale, a BuyerMeasureIssuedSuspensionBodyOpenArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_measure_issued.suspension.body_open", uitext.EN, "Your account was suspended on "+a.Time+", until the suspension is lifted, for the following reason: "+a.Reason+". Some features are restricted.")
+	}
+	return uitext.CatalogMessage("notification.buyer_measure_issued.suspension.body_open", uitext.ZhTW, "你的帳號已於 "+a.Time+" 因「"+a.Reason+"」被停權，直到解除為止，部分功能受到限制。")
+}
+
+type BuyerMeasureIssuedSuspensionBodyUntilArgs struct {
+	Reason string
+	Time   string
+	Until  string
+}
+
+func BuyerMeasureIssuedSuspensionBodyUntil(l uitext.Locale, a BuyerMeasureIssuedSuspensionBodyUntilArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_measure_issued.suspension.body_until", uitext.EN, "Your account was suspended on "+a.Time+", until "+a.Until+", for the following reason: "+a.Reason+". Some features are restricted.")
+	}
+	return uitext.CatalogMessage("notification.buyer_measure_issued.suspension.body_until", uitext.ZhTW, "你的帳號已於 "+a.Time+" 因「"+a.Reason+"」被停權，到 "+a.Until+" 為止，部分功能受到限制。")
+}
+
+func BuyerMeasureIssuedSuspensionTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_measure_issued.suspension.title", uitext.EN, "Your account has been suspended")
+	}
+	return uitext.CatalogMessage("notification.buyer_measure_issued.suspension.title", uitext.ZhTW, "帳號已被停權")
+}
+
+type BuyerMeasureIssuedWarningBodyArgs struct {
+	Reason string
+	Time   string
+}
+
+func BuyerMeasureIssuedWarningBody(l uitext.Locale, a BuyerMeasureIssuedWarningBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_measure_issued.warning.body", uitext.EN, "You received a warning from the platform on "+a.Time+" for the following reason: "+a.Reason+". Please review the community guidelines.")
+	}
+	return uitext.CatalogMessage("notification.buyer_measure_issued.warning.body", uitext.ZhTW, "你於 "+a.Time+" 因「"+a.Reason+"」收到平台的警告。請留意社群規範。")
+}
+
+func BuyerMeasureIssuedWarningTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_measure_issued.warning.title", uitext.EN, "You received a warning")
+	}
+	return uitext.CatalogMessage("notification.buyer_measure_issued.warning.title", uitext.ZhTW, "你收到一則警告")
+}
+
+type BuyerMeasureRevisedRestrictionBodyOpenArgs struct {
 	Time string
 }
 
-func BuyerRestrictionLiftedBody(l uitext.Locale, a BuyerRestrictionLiftedBodyArgs) uitext.Message {
+func BuyerMeasureRevisedRestrictionBodyOpen(l uitext.Locale, a BuyerMeasureRevisedRestrictionBodyOpenArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage("notification.buyer_restriction_lifted.body", uitext.EN, "The restriction on your buying features was lifted on "+a.Time+". You can use them normally again.")
+		return uitext.CatalogMessage("notification.buyer_measure_revised.restriction.body_open", uitext.EN, "On "+a.Time+" the platform changed the restriction on your buying features. It now has no end date and stays in place until it is lifted.")
 	}
-	return uitext.CatalogMessage("notification.buyer_restriction_lifted.body", uitext.ZhTW, "你的帳號已於 "+a.Time+" 解除買家功能限制，可以正常使用。")
+	return uitext.CatalogMessage("notification.buyer_measure_revised.restriction.body_open", uitext.ZhTW, "平台已於 "+a.Time+" 變更你的買家功能限制：現在沒有到期時間，直到解除為止。")
 }
 
-func BuyerRestrictionLiftedTitle(l uitext.Locale) uitext.Message {
+type BuyerMeasureRevisedRestrictionBodyUntilArgs struct {
+	Time  string
+	Until string
+}
+
+func BuyerMeasureRevisedRestrictionBodyUntil(l uitext.Locale, a BuyerMeasureRevisedRestrictionBodyUntilArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage("notification.buyer_restriction_lifted.title", uitext.EN, "Your buying features have been restored")
+		return uitext.CatalogMessage("notification.buyer_measure_revised.restriction.body_until", uitext.EN, "On "+a.Time+" the platform changed the restriction on your buying features. It now ends on "+a.Until+".")
 	}
-	return uitext.CatalogMessage("notification.buyer_restriction_lifted.title", uitext.ZhTW, "買家功能限制已解除")
+	return uitext.CatalogMessage("notification.buyer_measure_revised.restriction.body_until", uitext.ZhTW, "平台已於 "+a.Time+" 變更你的買家功能限制：到 "+a.Until+" 為止。")
+}
+
+func BuyerMeasureRevisedRestrictionTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_measure_revised.restriction.title", uitext.EN, "The restriction period has changed")
+	}
+	return uitext.CatalogMessage("notification.buyer_measure_revised.restriction.title", uitext.ZhTW, "買家功能限制的期限已變更")
+}
+
+type BuyerMeasureRevisedSuspensionBodyOpenArgs struct {
+	Time string
+}
+
+func BuyerMeasureRevisedSuspensionBodyOpen(l uitext.Locale, a BuyerMeasureRevisedSuspensionBodyOpenArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_measure_revised.suspension.body_open", uitext.EN, "On "+a.Time+" the platform changed your account suspension. It now has no end date and stays in place until it is lifted.")
+	}
+	return uitext.CatalogMessage("notification.buyer_measure_revised.suspension.body_open", uitext.ZhTW, "平台已於 "+a.Time+" 變更你帳號的停權：現在沒有到期時間，直到解除為止。")
+}
+
+type BuyerMeasureRevisedSuspensionBodyUntilArgs struct {
+	Time  string
+	Until string
+}
+
+func BuyerMeasureRevisedSuspensionBodyUntil(l uitext.Locale, a BuyerMeasureRevisedSuspensionBodyUntilArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_measure_revised.suspension.body_until", uitext.EN, "On "+a.Time+" the platform changed your account suspension. It now ends on "+a.Until+".")
+	}
+	return uitext.CatalogMessage("notification.buyer_measure_revised.suspension.body_until", uitext.ZhTW, "平台已於 "+a.Time+" 變更你帳號的停權：到 "+a.Until+" 為止。")
+}
+
+func BuyerMeasureRevisedSuspensionTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("notification.buyer_measure_revised.suspension.title", uitext.EN, "Your suspension period has changed")
+	}
+	return uitext.CatalogMessage("notification.buyer_measure_revised.suspension.title", uitext.ZhTW, "停權期限已變更")
 }
 
 func ChatMessageBuyerBody(l uitext.Locale) uitext.Message {

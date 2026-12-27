@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -18,14 +20,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 func TestRestrictedBuyerSeesTheReasonOnReviewAndStillWritesAnAddress(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	if _, _, err := f.module.RestrictBuyer(ctx, buyer.RestrictInput{BuyerID: f.buyerID, Category: policy.Fraud, SourceRef: "case:1"}); err != nil {
+	if err := f.module.RestrictBuyer(ctx, buyer.RestrictInput{MeasureID: uuid.New(), BuyerID: f.buyerID, At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	_, err := reviewconnect.NewReviewAppServiceClient(f.http, f.base, clientOptions(f.buyerToken)...).CreateReview(ctx, connect.NewRequest(&reviewpb.CreateReviewRequest{}))
@@ -39,7 +40,7 @@ func TestRestrictedBuyerSeesWhyAStoreCannotBeOpened(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	if _, _, err := f.module.RestrictBuyer(ctx, buyer.RestrictInput{BuyerID: f.buyerID, Category: policy.Fraud, SourceRef: "case:1"}); err != nil {
+	if err := f.module.RestrictBuyer(ctx, buyer.RestrictInput{MeasureID: uuid.New(), BuyerID: f.buyerID, At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	client := sellerconnect.NewSellerAppServiceClient(f.http, f.base, clientOptions(f.buyerToken)...)

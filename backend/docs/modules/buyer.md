@@ -66,12 +66,12 @@
 
 ## 6a. 買家限制
 
-ADR `docs/adr/2026-12-26-unified-moderation-cases-and-buyer-restrictions.md`、`docs/adr/2026-12-27-unified-moderation-case-rules.md`。限制帳號的買家身分，店家身分不受影響；停權整個帳號是 identity 的事。
+ADR `docs/adr/2026-12-27-buyer-enforcement-as-measures.md`。限制帳號的買家身分，店家身分不受影響；停權整個帳號是 identity 的事。
 
-- `buyer.restrictions` 每個來源一列：理由類別（`platform/policy.Category`）、理由、來源參照（1 到 200 字，buyer 不解讀）、成立時間、解除時間與解除原因。同一買家同一來源未解除的至多一列（`uidx_restrictions_active`）。沒有期限。
-- `RestrictBuyer`、`LiftRestriction`（帶來源參照）只有 `moderation` 能呼叫（`internal/arch` 的 `TestBuyerRestrictionEntriesAreOnlyCalledByModeration`）。兩者先以 `FOR UPDATE` 鎖買家列（與 `LockActive`、`LockNotClosed` 序列化）；刪除中的買家照常受理，已關閉的回 `NOT_FOUND`。重送同一來源回既有紀錄、不改理由；解除沒有未解除紀錄的來源成功並回 `released=false`。
-- `BuyerRestricted` 只在第一個來源成立時、`BuyerRestrictionLifted` 只在最後一個來源解除時，在同一個 transaction 發布。
-- 買家關閉時全部未解除的紀錄以 `ACCOUNT_DELETED` 解除，不發事件；`LiftRestriction` 拒絕這個原因。清除個資不動限制紀錄（同 `identity.account_suspensions`）。
+- `buyer.restrictions` 每筆措施一列（主鍵是措施 ID）：買家、成立時間、`ends_at`（空值是直到解除）、解除時間。理由與類別在 moderation。受限是「任一列未解除且 `ends_at` 晚於呼叫方時間」，到期不靠任何工作（`TestARestrictionHoldsUntilItIsLiftedOrItsEndPasses`）。
+- `RestrictBuyer`、`RescheduleRestriction`、`LiftRestriction` 只有 `moderation` 能呼叫（`internal/arch` 的 `TestBuyerRestrictionEntriesAreOnlyCalledByModeration`）。三者先以 `FOR UPDATE` 鎖買家列（與 `LockActive`、`LockNotClosed` 序列化）；刪除中的買家照常受理，已關閉的不能新增或改期、仍可解除。
+- buyer 不發限制事件；通知由 moderation 的買家措施事件負責。
+- 買家關閉時全部未解除的列一併解除。清除個資不動限制列（`TestRestrictionInputsAndBuyerStates`）。
 - 受限與否每個請求直接讀資料表：`RequireUnrestricted`（買家 ID）、`RequireAccountUnrestricted`（帳號 ID）、`AccountRestricted`（帳號 ID，只回是否受限），Require 受限回 `PERMISSION_DENIED` 與 `BUYER_RESTRICTED`。
 - 入口：`internal/httpapi/buyer_restrictions.go` 把每個 App 寫入 RPC 標成「受限就擋」「放行」或「由模組檢查」，漏標時啟動與測試失敗；只有「擋」的 RPC 在入口查一次。呼叫者沒有帳號身分時不查，由 handler 的認證回應。
 - 「由模組檢查」的兩種：身分在處理時才知道的（im 送訊息、social 互動），以及重送已成功的呼叫要回原結果的（`ConfirmCheckout`、`ExecuteRfqPublication`、`AcceptSellerQuote`、`ClaimCoupon`、`FollowStore`），以及開店（`ApplyStore`，由 seller 檢查，規格 seller §2：已有店家的帳號照原樣回應）。後者在寫入 transaction 內，鎖住買家、查過重送之後、任何寫入之前檢查：已有的結帳、發布、接受單、券、追蹤照原樣回應，新的回 `BUYER_RESTRICTED`。其餘「擋」的 RPC 沒有重送回原結果的路徑（購物車是直接寫入；`CreateReview` 重送回 `ALREADY_EXISTS`）。
@@ -100,6 +100,7 @@ ADR `docs/adr/2026-12-26-unified-moderation-cases-and-buyer-restrictions.md`、`
 
 - `pub_inactive_buyers()`：此刻不是營運中的買家，申請刪除起就算，買家寫的內容從那一刻起不公開。social 在 `BuyerDeletionRequested`、`BuyerDeleted` 的同 transaction 訂閱者，把這個事實複製進自己的 `inactive_authors` 並讓內容重新求值，讀取與 `reevaluate_*` 只讀複本。函式給 social 每日對帳的 Go 查詢核對複本是否漏了，也給 review 的讀取過濾（EXISTS，申請刪除起就隱藏），不給 trigger 或旗標的求值呼叫。
 - `pub_closed_buyers()`：此刻已關閉（CLOSED）的買家，不含刪除中，列永久保留，沒有時間參數。給 im、crm 的讀取過濾，與 catalog 的補貨通知與訂閱清單。`LockNotClosed(ctx, buyerID)` 是對應的寫入守門：在呼叫方的 transaction 內以 `FOR KEY SHARE`（與 `LockActive` 共用 `LockBuyerShared`）確認買家尚未關閉，ACTIVE 與 PENDING_DELETION 都放行，已關閉與不存在回 NotFound，沒有 transaction 時回錯誤；`BeginDeletion` 與 `CloseForDeletion` 的 `FOR UPDATE` 要等它提交（`TestClosedBuyersAndLockNotClosed`、`TestLockNotClosedBlocksBeginDeletionUntilCommit`）。
+- `LockAnyStint(ctx, buyerID)`：在呼叫方的 transaction 內以 `FOR KEY SHARE` 鎖買家列，不看狀態，已關閉與已清除個資的也鎖得到，不存在回 NotFound。只給 moderation 對買家下警告用（`TestLockAnyStintLocksAClosedBuyer`）。
 - `pub_erasable_buyers()`：已放行清除（`erasable_at` 有值）的買家，列永久保留。給其他模組的清除補跑 job；不拿來決定對外隱藏。
 - `pub_blocked_buyers()`、`pub_blocked_stores()`：封鎖的現況，一列一個封鎖，強一致，沒有時間參數，不建投影；兩種對象各一個函式，不共用 kind 欄位。social 在公開可讀述詞內以 `EXISTS (SELECT 1 FROM buyer.pub_blocked_stores() b WHERE b.blocker_buyer_id = $1 AND b.store_id = $2)` 檢查觀看者封鎖了店，以兩個 `pub_blocked_buyers()` 的 EXISTS（兩個方向）檢查兩位買家之間的封鎖。函式會被內聯，走各表的主鍵或反向索引。
 

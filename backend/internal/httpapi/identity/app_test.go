@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -41,6 +42,9 @@ type appModule struct {
 	suspension    identity.AccountSuspension
 	suspended     bool
 	suspensionErr error
+	measure       moderation.BuyerMeasure
+	measureErr    error
+	measureCalls  []uuid.UUID
 
 	contacts   map[int64]identity.ContactEmail
 	contactErr error
@@ -118,6 +122,11 @@ func (m *appModule) RevokeSession(_ context.Context, accountID int64, id identit
 	return apperr.DeveloperOnly(apperr.KindNotFound, "session not found")
 }
 
+func (m *appModule) BuyerMeasure(_ context.Context, id uuid.UUID) (moderation.BuyerMeasure, error) {
+	m.measureCalls = append(m.measureCalls, id)
+	return m.measure, m.measureErr
+}
+
 func (m *appModule) CurrentSuspension(context.Context, int64) (identity.AccountSuspension, bool, error) {
 	return m.suspension, m.suspended, m.suspensionErr
 }
@@ -183,7 +192,7 @@ func newAppEnv(t *testing.T) *appEnv {
 	}
 	e.profiles = &fakeProfiles{}
 	e.logs = &bytes.Buffer{}
-	if e.app, err = NewApp(e.m, nil, login, func() time.Time { return e.now }, e.profiles, images, slog.New(slog.NewTextHandler(e.logs, nil))); err != nil {
+	if e.app, err = NewApp(e.m, nil, login, func() time.Time { return e.now }, e.profiles, e.m, images, slog.New(slog.NewTextHandler(e.logs, nil))); err != nil {
 		t.Fatal(err)
 	}
 	return e
@@ -349,7 +358,7 @@ func TestIssueAppLoginNonce(t *testing.T) {
 }
 
 func TestNewAppRejectsNilProfiles(t *testing.T) {
-	if _, err := NewApp(nil, nil, nil, time.Now, nil, rpc.Images{}, nil); !errors.Is(err, ErrProfilesRequired) {
+	if _, err := NewApp(nil, nil, nil, time.Now, nil, nil, rpc.Images{}, nil); !errors.Is(err, ErrProfilesRequired) {
 		t.Fatalf("NewApp 收下了 nil 的買家資料來源：%v", err)
 	}
 }
@@ -792,7 +801,9 @@ func TestGetSessionCarriesTheSuspensionCategoryAndReason(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
 	e.m.suspended = true
-	e.m.suspension = identity.AccountSuspension{Category: "HARASSMENT", Reason: "重複騷擾其他買家"}
+	measureID := uuid.New()
+	e.m.suspension = identity.AccountSuspension{MeasureID: measureID}
+	e.m.measure = moderation.BuyerMeasure{Category: "HARASSMENT", Statement: "重複騷擾其他買家"}
 	at := appNow.Add(-time.Hour)
 	ctx := rpc.WithSuspension(callerContext(t, 42, uuid.New(), rpc.CredentialCookie), at)
 	resp, err := e.app.GetSession(ctx, connect.NewRequest(&pb.GetSessionRequest{}))
@@ -802,6 +813,9 @@ func TestGetSessionCarriesTheSuspensionCategoryAndReason(t *testing.T) {
 	s := resp.Msg.GetSuspension()
 	if s == nil || !s.GetSuspendedAt().AsTime().Equal(at) || s.GetCategory() != commonpb.PolicyCategory_POLICY_CATEGORY_HARASSMENT || s.GetReason() != "重複騷擾其他買家" {
 		t.Fatalf("suspension = %v", s)
+	}
+	if !slices.Equal(e.m.measureCalls, []uuid.UUID{measureID}) {
+		t.Fatalf("讀的措施 = %v，預期停權紀錄指向的那一筆", e.m.measureCalls)
 	}
 }
 
@@ -828,7 +842,7 @@ func TestGetSessionWithoutASuspensionDoesNotReadTheRecord(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
 	e.m.suspended = true
-	e.m.suspension = identity.AccountSuspension{Category: "SPAM"}
+	e.m.suspension = identity.AccountSuspension{MeasureID: uuid.New()}
 	resp, err := e.app.GetSession(callerContext(t, 42, uuid.New(), rpc.CredentialCookie), connect.NewRequest(&pb.GetSessionRequest{}))
 	if err != nil || resp.Msg.Suspension != nil {
 		t.Fatalf("沒有停權：%v %v", err, resp.Msg.GetSuspension())

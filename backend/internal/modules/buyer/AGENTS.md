@@ -33,7 +33,7 @@ schema `buyer`（`db/schema.sql`）：`buyers`、`evidence_snapshots`、`shippin
 - 更新以版本條件比對，profile 在買家列鎖內合併。守門：`TestProfileVersionCAS`、`TestAddressVersionCASAndDefaultBumps`、`TestConcurrentProfilePatchesPreserveBothFields`。
 - 頭像（UUID `avatar_asset_id`）在版本條件的 transaction 內 Confirm 新資產、MarkDeleted 被換掉的，清除買家時 MarkDeleted 舊資產；回滾時新資產仍是暫存。守門：`TestReplacingTheAvatarConfirmsTheNewAssetAndMarksTheOldDeleted`、`TestRolledBackAvatarWriteLeavesTheNewAssetStaged`、DB `buyers_avatar_asset_check`。
 - 檢舉 snapshot 與首個 `REPORT_CASE` preservation hold 同 transaction 提交；PII 清理略過仍有 active preservation hold 的 snapshot。Cleanup 刪 snapshot 時同 transaction 對 SECURE copy 呼叫 media `MarkDeleted`。
-- 限制一來源一列，首末來源才發事件（§6a）。守門：`TestEachSourceRestrictsUntilEveryOneIsLifted`。
+- 限制一措施一列，到期靠比對時間（§6a）。守門：`TestARestrictionHoldsUntilItIsLiftedOrItsEndPasses`。
 - 地址最多一個 default，上限 `model.MaxAddresses`。守門：DB partial UNIQUE、`TestAddressDefaultsAndOwnership`、`TestAddressCap`。
 - 買家封鎖與店封鎖分兩張表；封鎖買家依 buyer_id 升冪鎖兩列。守門：`TestBuyerAndStoreBlocksWithTheSameIDAreIndependent`、`TestMutualBlocksDoNotDeadlock`、`TestBlockingAClosedBuyerFails`。
 - 每個買家的權益都是 `free` 方案，額度週期以 stint 建立時間為錨點逐月滾動，額度是常數，沒有方案表、指派入口與指派表。守門：`TestEntitlementIsFreePlanWithRollingPeriod`、`TestDefaultEntitlementQuota`、`TestEnumChecksMatchGo`。

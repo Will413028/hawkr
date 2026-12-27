@@ -369,67 +369,6 @@ func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hid
 	return out, err
 }
 
-func (s *Service) Warn(ctx context.Context, in model.WarnInput) (model.Sanction, error) {
-	in.Text, in.SourceRef = trimtext.Trim(in.Text), trimtext.Trim(in.SourceRef)
-	if in.BuyerID <= 0 {
-		return model.Sanction{}, apperr.ForUser(apperr.KindInvalidInput, text.SanctionBuyerRequired()).On("BuyerID")
-	}
-	if err := checkReason(in.Category, in.Text, in.SourceRef, in.AdminID); err != nil {
-		return model.Sanction{}, err
-	}
-	var out model.Sanction
-	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		now := s.d.Now().UTC()
-		row, err := s.q(ctx).InsertSanction(ctx, store.InsertSanctionParams{
-			ID: s.d.NewID(), BuyerID: in.BuyerID, Kind: string(model.SanctionWarning), ReasonCategory: in.Category, ReasonText: in.Text,
-			SourceRef: optional(in.SourceRef), AdminID: in.AdminID, Now: now,
-		})
-		if err != nil {
-			return fmt.Errorf("social：警告買家 %d：%w", in.BuyerID, err)
-		}
-		out = toSanction(row)
-		return events.Publish(ctx, s.d.Events, model.BuyerWarned{
-			EventID: s.d.NewID(), OccurredAt: now, SanctionID: out.ID, BuyerID: out.BuyerID,
-			Category: policy.Category(out.Category), SourceRef: out.SourceRef, AppealPath: policy.AppealNone,
-		})
-	})
-	return out, err
-}
-
-func toSanction(r store.SocialSanction) model.Sanction {
-	out := model.Sanction{ID: r.ID, BuyerID: r.BuyerID, Kind: model.SanctionKind(r.Kind), Category: r.ReasonCategory, Text: r.ReasonText, AdminID: r.AdminID, CreatedAt: r.CreatedAt}
-	if r.SourceRef != nil {
-		out.SourceRef = *r.SourceRef
-	}
-	return out
-}
-
-func (s *Service) MySanctions(ctx context.Context, buyerID int64, after *model.SanctionCursor, size int32) (model.SanctionPage, error) {
-	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
-	if err != nil {
-		return model.SanctionPage{}, err
-	}
-	at, id := after.Key()
-	p := store.ListSanctionsParams{BuyerID: buyerID, AfterCreated: at, AfterID: id, MaxRows: size + 1}
-	rows, err := s.q(ctx).ListSanctions(ctx, p)
-	if err != nil {
-		return model.SanctionPage{}, fmt.Errorf("social：列出處分：%w", err)
-	}
-	more := len(rows) > int(size)
-	if more {
-		rows = rows[:size]
-	}
-	out := model.SanctionPage{Sanctions: make([]model.Sanction, len(rows))}
-	for i, r := range rows {
-		out.Sanctions[i] = toSanction(r)
-	}
-	if more {
-		last := rows[len(rows)-1]
-		out.Next = &model.SanctionCursor{CreatedAt: last.CreatedAt, ID: last.ID}
-	}
-	return out, nil
-}
-
 func (s *Service) MyHiddenContent(ctx context.Context, buyerID int64, after *model.HiddenCursor, size int32) (model.HiddenPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {

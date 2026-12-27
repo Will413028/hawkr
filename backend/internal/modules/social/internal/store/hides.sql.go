@@ -148,48 +148,6 @@ func (q *Queries) InsertForumEntryHide(ctx context.Context, arg InsertForumEntry
 	return i, err
 }
 
-const insertSanction = `-- name: InsertSanction :one
-INSERT INTO social.sanctions (id, buyer_id, kind, reason_category, reason_text, source_ref, admin_id, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id, buyer_id, kind, reason_category, reason_text, source_ref, admin_id, created_at
-`
-
-type InsertSanctionParams struct {
-	ID             uuid.UUID
-	BuyerID        int64
-	Kind           string
-	ReasonCategory string
-	ReasonText     string
-	SourceRef      *string
-	AdminID        int64
-	Now            time.Time
-}
-
-func (q *Queries) InsertSanction(ctx context.Context, arg InsertSanctionParams) (SocialSanction, error) {
-	row := q.db.QueryRow(ctx, insertSanction,
-		arg.ID,
-		arg.BuyerID,
-		arg.Kind,
-		arg.ReasonCategory,
-		arg.ReasonText,
-		arg.SourceRef,
-		arg.AdminID,
-		arg.Now,
-	)
-	var i SocialSanction
-	err := row.Scan(
-		&i.ID,
-		&i.BuyerID,
-		&i.Kind,
-		&i.ReasonCategory,
-		&i.ReasonText,
-		&i.SourceRef,
-		&i.AdminID,
-		&i.CreatedAt,
-	)
-	return i, err
-}
-
 const listHiddenContentOf = `-- name: ListHiddenContentOf :many
 SELECT h.id AS hide_id, c.id AS content_id, 'COMMENT'::text AS content_kind, c.post_id, 0::bigint AS store_id,
        COALESCE(c.body, '')::text AS body, c.created_at, h.reason_category, h.reason_text, h.hidden_at
@@ -253,55 +211,6 @@ func (q *Queries) ListHiddenContentOf(ctx context.Context, arg ListHiddenContent
 			&i.ReasonCategory,
 			&i.ReasonText,
 			&i.HiddenAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listSanctions = `-- name: ListSanctions :many
-SELECT id, buyer_id, kind, reason_category, reason_text, source_ref, admin_id, created_at FROM social.sanctions
-WHERE buyer_id = $1
-  AND (created_at, id) < ($2::timestamptz, $3::uuid)
-ORDER BY created_at DESC, id DESC
-LIMIT $4
-`
-
-type ListSanctionsParams struct {
-	BuyerID      int64
-	AfterCreated time.Time
-	AfterID      uuid.UUID
-	MaxRows      int32
-}
-
-func (q *Queries) ListSanctions(ctx context.Context, arg ListSanctionsParams) ([]SocialSanction, error) {
-	rows, err := q.db.Query(ctx, listSanctions,
-		arg.BuyerID,
-		arg.AfterCreated,
-		arg.AfterID,
-		arg.MaxRows,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SocialSanction{}
-	for rows.Next() {
-		var i SocialSanction
-		if err := rows.Scan(
-			&i.ID,
-			&i.BuyerID,
-			&i.Kind,
-			&i.ReasonCategory,
-			&i.ReasonText,
-			&i.SourceRef,
-			&i.AdminID,
-			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

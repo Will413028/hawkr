@@ -7,7 +7,6 @@ CREATE TABLE identity.accounts (
     id            BIGINT       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     email         TEXT,
     self_entered_email TEXT,
-    suspended_at  TIMESTAMPTZ,
     deleted_at    TIMESTAMPTZ,
     deletion_pending_at TIMESTAMPTZ,
     erasable_at   TIMESTAMPTZ,
@@ -15,7 +14,6 @@ CREATE TABLE identity.accounts (
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     CONSTRAINT accounts_preferred_locale_check CHECK (preferred_locale IN ('zh-TW', 'en')),
-    CONSTRAINT accounts_deleted_check CHECK (deleted_at IS NULL OR suspended_at IS NULL),
     CONSTRAINT accounts_erasable_check CHECK (erasable_at IS NULL OR (deleted_at IS NOT NULL AND email IS NULL AND self_entered_email IS NULL)),
     CONSTRAINT accounts_self_entered_email_check CHECK (
         self_entered_email = lower(self_entered_email) AND char_length(self_entered_email) <= 254 AND self_entered_email ~ '^[^@[:space:]]+@[^@[:space:]]+$'
@@ -92,29 +90,16 @@ CREATE TABLE identity.app_login_nonces (
 CREATE INDEX idx_app_login_nonces_expires_at ON identity.app_login_nonces (expires_at);
 
 CREATE TABLE identity.account_suspensions (
-    id              UUID        PRIMARY KEY DEFAULT uuidv7(),
-    account_id      BIGINT      NOT NULL REFERENCES identity.accounts (id),
-    kind            TEXT        NOT NULL DEFAULT 'PERMANENT',
-    reason_category TEXT        NOT NULL,
-    reason_text     TEXT        NOT NULL DEFAULT '',
-    source_ref      TEXT        NOT NULL,
-    suspended_at    TIMESTAMPTZ NOT NULL,
-    released_at     TIMESTAMPTZ,
-    release_reason  TEXT,
-    CONSTRAINT account_suspensions_kind_check CHECK (kind::text IN ('PERMANENT')),
-    CONSTRAINT account_suspensions_reason_category_check CHECK (reason_category::text IN ('FOOD_SAFETY', 'PROHIBITED_GOODS', 'UNLICENSED_SALE', 'MISLEADING_INFO', 'FAKE_CERTIFICATION', 'COUNTERFEIT', 'IP_INFRINGEMENT', 'FRAUD', 'OFF_PLATFORM_TRADE', 'PRIVACY', 'IMPERSONATION', 'PLATFORM_ABUSE', 'OTHER', 'SPAM', 'HARASSMENT', 'HATE', 'SEXUAL_CONTENT')),
-    CONSTRAINT account_suspensions_reason_text_check CHECK (char_length(reason_text) <= 1000 AND reason_text !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT account_suspensions_source_ref_check CHECK (char_length(source_ref) >= 1 AND char_length(source_ref) <= 200 AND source_ref !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT account_suspensions_release_check CHECK (
-        (released_at IS NULL AND release_reason IS NULL)
-        OR (released_at IS NOT NULL AND release_reason IS NOT NULL AND released_at >= suspended_at)
-    ),
-    CONSTRAINT account_suspensions_release_reason_check CHECK (release_reason IS NULL OR (char_length(release_reason) >= 1 AND char_length(release_reason) <= 1000 AND release_reason !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'))
+    measure_id   UUID        PRIMARY KEY,
+    account_id   BIGINT      NOT NULL REFERENCES identity.accounts (id),
+    suspended_at TIMESTAMPTZ NOT NULL,
+    ends_at      TIMESTAMPTZ,
+    released_at  TIMESTAMPTZ,
+    CONSTRAINT account_suspensions_ends_check CHECK (ends_at IS NULL OR ends_at > suspended_at),
+    CONSTRAINT account_suspensions_release_check CHECK (released_at IS NULL OR released_at >= suspended_at)
 );
 
-CREATE UNIQUE INDEX uidx_account_suspensions_active ON identity.account_suspensions (account_id, source_ref) WHERE released_at IS NULL;
-
-CREATE INDEX idx_account_suspensions_account_id_suspended_at ON identity.account_suspensions (account_id, suspended_at DESC);
+CREATE INDEX account_suspensions_unreleased ON identity.account_suspensions (account_id) WHERE released_at IS NULL;
 
 CREATE TABLE identity.account_roles (
     account_id BIGINT       NOT NULL REFERENCES identity.accounts (id),

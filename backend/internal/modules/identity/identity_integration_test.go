@@ -19,6 +19,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -31,7 +32,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -82,7 +82,6 @@ type fixture struct {
 	admins     *fakeAdmin
 	deleted    []AccountDeleted
 	suspended  []AccountSuspended
-	lifted     []AccountUnsuspended
 	erasableMu sync.Mutex
 	erasable   []AccountErasable
 	createdMu  sync.Mutex
@@ -115,13 +114,6 @@ func setup(t *testing.T) *fixture {
 			return errors.New("事件不在 transaction 內")
 		}
 		f.suspended = append(f.suspended, e)
-		return nil
-	})
-	events.Subscribe(bus, func(ctx context.Context, e AccountUnsuspended) error {
-		if _, ok := db.TxFrom(ctx); !ok {
-			return errors.New("事件不在 transaction 內")
-		}
-		f.lifted = append(f.lifted, e)
 		return nil
 	})
 	events.Subscribe(bus, func(_ context.Context, e AccountDeleted) error {
@@ -262,8 +254,9 @@ func TestSuspendedAccountStillAuthenticatesAndCarriesTheSuspensionTime(t *testin
 	if a, err := f.authenticate(t, "user_1"); err != nil || a.SuspendedAt != nil {
 		t.Fatalf("未停權的帳號 = %+v, %v", a, err)
 	}
+	in := SuspendInput{MeasureID: uuid.New(), AccountID: id, At: f.now}
 	for range 2 {
-		if _, _, err := f.m.SuspendAccount(ctx, SuspendInput{AccountID: id, Category: policy.Other, Reason: "檢舉成立", SourceRef: "test:1"}); err != nil {
+		if err := f.m.SuspendAccount(ctx, in); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -274,8 +267,8 @@ func TestSuspendedAccountStillAuthenticatesAndCarriesTheSuspensionTime(t *testin
 	if kinds := f.jobKinds(t); len(kinds) != 0 {
 		t.Fatalf("停權排了 job：%v，停權不排任何 job", kinds)
 	}
-	if _, released, err := f.m.UnsuspendAccount(ctx, id, "test:1", "申覆成立"); err != nil || !released {
-		t.Fatalf("UnsuspendAccount = %v, %v", released, err)
+	if err := f.m.UnsuspendAccount(ctx, id, in.MeasureID, f.now); err != nil {
+		t.Fatalf("UnsuspendAccount = %v", err)
 	}
 	if a, err := f.authenticate(t, "user_1"); err != nil || a.SuspendedAt != nil {
 		t.Fatalf("解除後 = %+v, %v，預期停權時間清除", a, err)
@@ -398,8 +391,6 @@ func TestCodeValueChecksMatchTheGoTypes(t *testing.T) {
 		want       []string
 	}{
 		{"account_roles_role_check", []string{string(RoleSeller)}},
-		{"account_suspensions_kind_check", []string{string(SuspensionPermanent)}},
-		{"account_suspensions_reason_category_check", categoryValues()},
 		{"account_identities_provider_check", providerValues()},
 		{"login_flows_provider_check", providerValues()},
 		{"sessions_client_check", clientValues()},
@@ -434,14 +425,6 @@ func localeValues() []string {
 	var out []string
 	for _, l := range PreferredLocales() {
 		out = append(out, string(l))
-	}
-	return out
-}
-
-func categoryValues() []string {
-	var out []string
-	for _, c := range policy.Values() {
-		out = append(out, string(c))
 	}
 	return out
 }

@@ -167,6 +167,29 @@ test("違規：留言可選處置，隱藏帶類別與理由；沒填理由不�
 	assert.equal(req?.reason, "廣告洗版");
 });
 
+for (const [name, action] of [
+	["警告", CaseAction.WARN],
+	["停權", CaseAction.BAN],
+] as const) {
+	test(`${name}：要選嚴重度才送出`, async () => {
+		const { transport, decides } = setup(() => kase());
+		await open(transport);
+		await click("決定");
+		await pick("moderation-decision", CaseDecision.VIOLATION);
+		await pick("moderation-action", action);
+		await pick("moderation-category", PolicyCategory.SPAM);
+		await pick("moderation-reason", "廣告洗版");
+		await click("確認決定");
+		assert.equal(decides.length, 0);
+		assert.ok(bodyText().includes("請選擇嚴重度"));
+		await pick("moderation-severity", ViolationSeverity.LOW);
+		await click("確認決定");
+		await until(() => decides.length === 1, "DecideCase 的請求");
+		assert.equal(decides[0]?.action, action);
+		assert.equal(decides[0]?.severity, ViolationSeverity.LOW);
+	});
+}
+
 test("下架：店家唯讀取自快照，只填嚴重度，請求不帶店家", async () => {
 	const { transport, decides } = setup(() => kase({ storeId: "store-9" }));
 	await open(transport);

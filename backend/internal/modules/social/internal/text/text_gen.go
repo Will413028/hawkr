@@ -546,7 +546,3 @@ func RequestIdReused(l uitext.Locale) uitext.Message {
 	}
 	return uitext.CatalogMessage("social.request.id_reused", uitext.ZhTW, "這次送出的內容和同一個請求先前送出的不同，請重新整理頁面後再試。")
 }
-
-func SanctionBuyerRequired() uitext.Message {
-	return uitext.CatalogMessage("social.sanction.buyer_required", uitext.ZhTW, "缺少買家")
-}

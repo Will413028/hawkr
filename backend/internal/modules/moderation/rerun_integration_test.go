@@ -3,17 +3,14 @@
 package moderation
 
 import (
-	"context"
 	"testing"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
 func TestDecideReadsTheEvidenceAgainWhenTheTransactionIsRerun(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
 	author, other := f.buyerProfile(t), f.buyerProfile(t)
@@ -25,8 +22,7 @@ func TestDecideReadsTheEvidenceAgainWhenTheTransactionIsRerun(t *testing.T) {
 
 	mustV[CaseDetail](t)(f.decide(t, c, ActionWarn, policy.Harassment))
 
-	page := mustV[social.SanctionPage](t)(f.social.MySanctions(ctx, other.BuyerID, nil, 10))
-	if len(page.Sanctions) != 1 {
-		t.Fatalf("重跑要重讀證據，警告給證據記的作者：%+v", page)
+	if n := f.warnings(t, other.BuyerID); n != 1 {
+		t.Fatalf("重跑要重讀證據，警告給證據記的作者：%d", n)
 	}
 }

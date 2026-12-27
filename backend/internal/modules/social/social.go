@@ -125,11 +125,6 @@ type (
 	HideInput         = model.HideInput
 	RestoreInput      = model.RestoreInput
 	Hide              = model.Hide
-	WarnInput         = model.WarnInput
-	Sanction          = model.Sanction
-	SanctionKind      = model.SanctionKind
-	SanctionCursor    = model.SanctionCursor
-	SanctionPage      = model.SanctionPage
 	HiddenContent     = model.HiddenContent
 	HiddenCursor      = model.HiddenCursor
 	HiddenPage        = model.HiddenPage
@@ -166,7 +161,6 @@ const (
 	TargetComment     = model.TargetComment
 	TargetForumEntry  = model.TargetForumEntry
 	TargetPost        = model.TargetPost
-	SanctionWarning   = model.SanctionWarning
 
 	MaxTopPosts = model.MaxTopPosts
 
@@ -204,8 +198,6 @@ func CancelReasonValues() []CancelReason { return model.CancelReasonValues() }
 func PostStatusValues() []PostStatus { return model.PostStatusValues() }
 
 func ActorKindValues() []ActorKind { return model.ActorKindValues() }
-
-func SanctionKindValues() []SanctionKind { return model.SanctionKindValues() }
 
 type Module struct {
 	post     *post.Service
@@ -500,14 +492,6 @@ func (m *Module) Hide(ctx context.Context, in HideInput) (Hide, error) {
 
 func (m *Module) Restore(ctx context.Context, in RestoreInput) (Hide, error) {
 	return m.sanction.Restore(ctx, in)
-}
-
-func (m *Module) Warn(ctx context.Context, in WarnInput) (Sanction, error) {
-	return m.sanction.Warn(ctx, in)
-}
-
-func (m *Module) MySanctions(ctx context.Context, buyerID int64, after *SanctionCursor, size int32) (SanctionPage, error) {
-	return m.sanction.MySanctions(ctx, buyerID, after, size)
 }
 
 func (m *Module) MyHiddenContent(ctx context.Context, buyerID int64, after *HiddenCursor, size int32) (HiddenPage, error) {

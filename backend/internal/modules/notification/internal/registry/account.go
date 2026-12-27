@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"strconv"
 	"time"
 	"uuid"
 
@@ -10,121 +11,164 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-type AccountSuspendedParams struct {
-	AccountID    int64           `json:"account_id"`
-	SuspensionID uuid.UUID       `json:"suspension_id"`
-	Category     policy.Category `json:"category"`
-	SuspendedAt  time.Time       `json:"suspended_at"`
+const (
+	BuyerMeasureWarning     = "WARNING"
+	BuyerMeasureRestriction = "BUYER_RESTRICTION"
+	BuyerMeasureSuspension  = "ACCOUNT_SUSPENSION"
+
+	BuyerMeasureEndRevoked = "REVOKED"
+	BuyerMeasureEndExpired = "EXPIRED"
+)
+
+type BuyerMeasureIssuedParams struct {
+	AccountID   int64           `json:"account_id"`
+	MeasureID   uuid.UUID       `json:"measure_id"`
+	Kind        string          `json:"kind"`
+	Category    policy.Category `json:"category"`
+	EndsAt      *time.Time      `json:"ends_at"`
+	OtherActive bool            `json:"other_active"`
+	OccurredAt  time.Time       `json:"occurred_at"`
 }
 
-type AccountUnsuspendedParams struct {
-	AccountID    int64     `json:"account_id"`
-	SuspensionID uuid.UUID `json:"suspension_id"`
-	ReleasedAt   time.Time `json:"released_at"`
+type BuyerMeasureRevisedParams struct {
+	AccountID   int64      `json:"account_id"`
+	MeasureID   uuid.UUID  `json:"measure_id"`
+	Kind        string     `json:"kind"`
+	Revision    int32      `json:"revision"`
+	EndsAt      *time.Time `json:"ends_at"`
+	OtherActive bool       `json:"other_active"`
+	OccurredAt  time.Time  `json:"occurred_at"`
 }
 
-type BuyerRestrictedParams struct {
-	AccountID     int64           `json:"account_id"`
-	RestrictionID uuid.UUID       `json:"restriction_id"`
-	Category      policy.Category `json:"category"`
-	RestrictedAt  time.Time       `json:"restricted_at"`
-}
-
-type BuyerRestrictionLiftedParams struct {
-	AccountID     int64     `json:"account_id"`
-	RestrictionID uuid.UUID `json:"restriction_id"`
-	LiftedAt      time.Time `json:"lifted_at"`
+type BuyerMeasureEndedParams struct {
+	AccountID   int64     `json:"account_id"`
+	MeasureID   uuid.UUID `json:"measure_id"`
+	Kind        string    `json:"kind"`
+	Cause       string    `json:"cause"`
+	OtherActive bool      `json:"other_active"`
+	OccurredAt  time.Time `json:"occurred_at"`
 }
 
 var (
-	exampleSuspensionID = uuid.MustParse("0190a000-0000-7000-8000-000000000001")
-	exampleAt           = time.Date(2026, 11, 23, 4, 30, 0, 0, time.UTC)
+	exampleBuyerMeasureID = uuid.MustParse("0190a000-0000-7000-8000-000000000001")
+	exampleAt             = time.Date(2026, 11, 23, 4, 30, 0, 0, time.UTC)
 )
 
-var accountTypes = []Entry{accountSuspended, accountUnsuspended, buyerRestricted, buyerRestrictionLifted}
+var accountTypes = []Entry{buyerMeasureIssued, buyerMeasureRevised, buyerMeasureEnded}
 
-var accountSuspended = Define(Definition[AccountSuspendedParams]{
-	Name:              "account_suspended",
-	Audiences:         []model.Audience{model.AudienceBuyer},
-	Category:          model.CategoryAccount,
-	Presentation:      model.PresentationAccount,
-	Channels:          []model.Channel{model.ChannelInbox, model.ChannelEmail},
-	IdempotencySource: "identity.AccountSuspended.SuspensionID",
-	IdempotencyKey:    func(p AccountSuspendedParams) string { return p.SuspensionID.String() },
-	OccurredAt:        func(p AccountSuspendedParams) time.Time { return p.SuspendedAt },
-	Recipient:         func(p AccountSuspendedParams) Recipient { return Recipient{AccountID: p.AccountID} },
-	Text: func(l uitext.Locale, p AccountSuspendedParams) (Content, error) {
+func buyerMeasureDefinition[P any](d Definition[P], accountID func(P) int64) Definition[P] {
+	d.Audiences = []model.Audience{model.AudienceBuyer}
+	d.Category = model.CategoryAccount
+	d.Presentation = model.PresentationAccount
+	d.Channels = []model.Channel{model.ChannelInbox, model.ChannelEmail}
+	d.Recipient = func(p P) Recipient { return Recipient{AccountID: accountID(p)} }
+	return d
+}
+
+func withOtherActive(l uitext.Locale, c Content, other bool) Content {
+	if !other {
+		return c
+	}
+	c.Fragments = append(c.Fragments, c.Body)
+	c.Body = text.BuyerMeasureWithOtherActive(l, text.BuyerMeasureWithOtherActiveArgs{Body: c.Body.String()})
+	return c
+}
+
+var buyerMeasureIssued = Define(buyerMeasureDefinition(Definition[BuyerMeasureIssuedParams]{
+	Name:              "buyer_measure_issued",
+	IdempotencySource: "moderation.BuyerMeasureCreated.MeasureID",
+	IdempotencyKey:    func(p BuyerMeasureIssuedParams) string { return p.MeasureID.String() },
+	OccurredAt:        func(p BuyerMeasureIssuedParams) time.Time { return p.OccurredAt },
+	Text: func(l uitext.Locale, p BuyerMeasureIssuedParams) (Content, error) {
 		reason, err := categoryLabel(l, p.Category)
 		if err != nil {
 			return Content{}, err
 		}
-		return Content{
-			Title:     text.AccountSuspendedTitle(l),
-			Body:      text.AccountSuspendedBody(l, text.AccountSuspendedBodyArgs{Reason: reason.String(), Time: uitext.FormatDateTime(l, p.SuspendedAt)}),
-			Fragments: []uitext.Message{reason},
-		}, nil
-	},
-	Example: AccountSuspendedParams{AccountID: 42, SuspensionID: exampleSuspensionID, Category: policy.Spam, SuspendedAt: exampleAt},
-})
-
-var accountUnsuspended = Define(Definition[AccountUnsuspendedParams]{
-	Name:              "account_unsuspended",
-	Audiences:         []model.Audience{model.AudienceBuyer},
-	Category:          model.CategoryAccount,
-	Presentation:      model.PresentationAccount,
-	Channels:          []model.Channel{model.ChannelInbox, model.ChannelEmail},
-	IdempotencySource: "identity.AccountUnsuspended.SuspensionID",
-	IdempotencyKey:    func(p AccountUnsuspendedParams) string { return p.SuspensionID.String() },
-	OccurredAt:        func(p AccountUnsuspendedParams) time.Time { return p.ReleasedAt },
-	Recipient:         func(p AccountUnsuspendedParams) Recipient { return Recipient{AccountID: p.AccountID} },
-	Text: func(l uitext.Locale, p AccountUnsuspendedParams) (Content, error) {
-		return Content{
-			Title: text.AccountUnsuspendedTitle(l),
-			Body:  text.AccountUnsuspendedBody(l, text.AccountUnsuspendedBodyArgs{Time: uitext.FormatDateTime(l, p.ReleasedAt)}),
-		}, nil
-	},
-	Example: AccountUnsuspendedParams{AccountID: 42, SuspensionID: exampleSuspensionID, ReleasedAt: exampleAt},
-})
-
-var buyerRestricted = Define(Definition[BuyerRestrictedParams]{
-	Name:              "buyer_restricted",
-	Audiences:         []model.Audience{model.AudienceBuyer},
-	Category:          model.CategoryAccount,
-	Presentation:      model.PresentationAccount,
-	Channels:          []model.Channel{model.ChannelInbox, model.ChannelEmail},
-	IdempotencySource: "buyer.BuyerRestricted.RestrictionID",
-	IdempotencyKey:    func(p BuyerRestrictedParams) string { return p.RestrictionID.String() },
-	OccurredAt:        func(p BuyerRestrictedParams) time.Time { return p.RestrictedAt },
-	Recipient:         func(p BuyerRestrictedParams) Recipient { return Recipient{AccountID: p.AccountID} },
-	Text: func(l uitext.Locale, p BuyerRestrictedParams) (Content, error) {
-		reason, err := categoryLabel(l, p.Category)
-		if err != nil {
-			return Content{}, err
+		t, r := uitext.FormatDateTime(l, p.OccurredAt), reason.String()
+		out := Content{Fragments: []uitext.Message{reason}}
+		switch {
+		case p.Kind == BuyerMeasureWarning && p.EndsAt == nil:
+			out.Title = text.BuyerMeasureIssuedWarningTitle(l)
+			out.Body = text.BuyerMeasureIssuedWarningBody(l, text.BuyerMeasureIssuedWarningBodyArgs{Time: t, Reason: r})
+		case p.Kind == BuyerMeasureRestriction && p.EndsAt == nil:
+			out.Title = text.BuyerMeasureIssuedRestrictionTitle(l)
+			out.Body = text.BuyerMeasureIssuedRestrictionBodyOpen(l, text.BuyerMeasureIssuedRestrictionBodyOpenArgs{Time: t, Reason: r})
+		case p.Kind == BuyerMeasureRestriction:
+			out.Title = text.BuyerMeasureIssuedRestrictionTitle(l)
+			out.Body = text.BuyerMeasureIssuedRestrictionBodyUntil(l, text.BuyerMeasureIssuedRestrictionBodyUntilArgs{Time: t, Reason: r, Until: uitext.FormatDateTime(l, *p.EndsAt)})
+		case p.Kind == BuyerMeasureSuspension && p.EndsAt == nil:
+			out.Title = text.BuyerMeasureIssuedSuspensionTitle(l)
+			out.Body = text.BuyerMeasureIssuedSuspensionBodyOpen(l, text.BuyerMeasureIssuedSuspensionBodyOpenArgs{Time: t, Reason: r})
+		case p.Kind == BuyerMeasureSuspension:
+			out.Title = text.BuyerMeasureIssuedSuspensionTitle(l)
+			out.Body = text.BuyerMeasureIssuedSuspensionBodyUntil(l, text.BuyerMeasureIssuedSuspensionBodyUntilArgs{Time: t, Reason: r, Until: uitext.FormatDateTime(l, *p.EndsAt)})
+		default:
+			return Content{}, badParams("買家措施種類 %q 與期限的組合不成立", p.Kind)
 		}
-		return Content{
-			Title:     text.BuyerRestrictedTitle(l),
-			Body:      text.BuyerRestrictedBody(l, text.BuyerRestrictedBodyArgs{Reason: reason.String(), Time: uitext.FormatDateTime(l, p.RestrictedAt)}),
-			Fragments: []uitext.Message{reason},
-		}, nil
+		return withOtherActive(l, out, p.OtherActive), nil
 	},
-	Example: BuyerRestrictedParams{AccountID: 42, RestrictionID: exampleSuspensionID, Category: policy.Spam, RestrictedAt: exampleAt},
-})
+	Example: BuyerMeasureIssuedParams{AccountID: 42, MeasureID: exampleBuyerMeasureID, Kind: BuyerMeasureWarning, Category: policy.Spam, OccurredAt: exampleAt},
+}, func(p BuyerMeasureIssuedParams) int64 { return p.AccountID }))
 
-var buyerRestrictionLifted = Define(Definition[BuyerRestrictionLiftedParams]{
-	Name:              "buyer_restriction_lifted",
-	Audiences:         []model.Audience{model.AudienceBuyer},
-	Category:          model.CategoryAccount,
-	Presentation:      model.PresentationAccount,
-	Channels:          []model.Channel{model.ChannelInbox, model.ChannelEmail},
-	IdempotencySource: "buyer.BuyerRestrictionLifted.RestrictionID",
-	IdempotencyKey:    func(p BuyerRestrictionLiftedParams) string { return p.RestrictionID.String() },
-	OccurredAt:        func(p BuyerRestrictionLiftedParams) time.Time { return p.LiftedAt },
-	Recipient:         func(p BuyerRestrictionLiftedParams) Recipient { return Recipient{AccountID: p.AccountID} },
-	Text: func(l uitext.Locale, p BuyerRestrictionLiftedParams) (Content, error) {
-		return Content{
-			Title: text.BuyerRestrictionLiftedTitle(l),
-			Body:  text.BuyerRestrictionLiftedBody(l, text.BuyerRestrictionLiftedBodyArgs{Time: uitext.FormatDateTime(l, p.LiftedAt)}),
-		}, nil
+var buyerMeasureRevised = Define(buyerMeasureDefinition(Definition[BuyerMeasureRevisedParams]{
+	Name:              "buyer_measure_revised",
+	IdempotencySource: "moderation.BuyerMeasureRevised.MeasureID 與 Revision",
+	IdempotencyKey: func(p BuyerMeasureRevisedParams) string {
+		return p.MeasureID.String() + "/" + strconv.FormatInt(int64(p.Revision), 10)
 	},
-	Example: BuyerRestrictionLiftedParams{AccountID: 42, RestrictionID: exampleSuspensionID, LiftedAt: exampleAt},
-})
+	OccurredAt: func(p BuyerMeasureRevisedParams) time.Time { return p.OccurredAt },
+	Text: func(l uitext.Locale, p BuyerMeasureRevisedParams) (Content, error) {
+		t := uitext.FormatDateTime(l, p.OccurredAt)
+		var out Content
+		switch {
+		case p.Kind == BuyerMeasureRestriction && p.EndsAt == nil:
+			out.Title = text.BuyerMeasureRevisedRestrictionTitle(l)
+			out.Body = text.BuyerMeasureRevisedRestrictionBodyOpen(l, text.BuyerMeasureRevisedRestrictionBodyOpenArgs{Time: t})
+		case p.Kind == BuyerMeasureRestriction:
+			out.Title = text.BuyerMeasureRevisedRestrictionTitle(l)
+			out.Body = text.BuyerMeasureRevisedRestrictionBodyUntil(l, text.BuyerMeasureRevisedRestrictionBodyUntilArgs{Time: t, Until: uitext.FormatDateTime(l, *p.EndsAt)})
+		case p.Kind == BuyerMeasureSuspension && p.EndsAt == nil:
+			out.Title = text.BuyerMeasureRevisedSuspensionTitle(l)
+			out.Body = text.BuyerMeasureRevisedSuspensionBodyOpen(l, text.BuyerMeasureRevisedSuspensionBodyOpenArgs{Time: t})
+		case p.Kind == BuyerMeasureSuspension:
+			out.Title = text.BuyerMeasureRevisedSuspensionTitle(l)
+			out.Body = text.BuyerMeasureRevisedSuspensionBodyUntil(l, text.BuyerMeasureRevisedSuspensionBodyUntilArgs{Time: t, Until: uitext.FormatDateTime(l, *p.EndsAt)})
+		default:
+			return Content{}, badParams("買家措施種類 %q 沒有期限可改", p.Kind)
+		}
+		return withOtherActive(l, out, p.OtherActive), nil
+	},
+	Example: BuyerMeasureRevisedParams{AccountID: 42, MeasureID: exampleBuyerMeasureID, Kind: BuyerMeasureRestriction, Revision: 2, OccurredAt: exampleAt},
+}, func(p BuyerMeasureRevisedParams) int64 { return p.AccountID }))
+
+var buyerMeasureEnded = Define(buyerMeasureDefinition(Definition[BuyerMeasureEndedParams]{
+	Name:              "buyer_measure_ended",
+	IdempotencySource: "moderation.BuyerMeasureEnded.MeasureID",
+	IdempotencyKey:    func(p BuyerMeasureEndedParams) string { return p.MeasureID.String() },
+	OccurredAt:        func(p BuyerMeasureEndedParams) time.Time { return p.OccurredAt },
+	Text: func(l uitext.Locale, p BuyerMeasureEndedParams) (Content, error) {
+		t := uitext.FormatDateTime(l, p.OccurredAt)
+		var out Content
+		switch {
+		case p.Kind == BuyerMeasureWarning && p.Cause == BuyerMeasureEndRevoked:
+			out.Title = text.BuyerMeasureEndedWarningTitle(l)
+			out.Body = text.BuyerMeasureEndedWarningBodyRevoked(l, text.BuyerMeasureEndedWarningBodyRevokedArgs{Time: t})
+		case p.Kind == BuyerMeasureRestriction && p.Cause == BuyerMeasureEndRevoked:
+			out.Title = text.BuyerMeasureEndedRestrictionTitle(l)
+			out.Body = text.BuyerMeasureEndedRestrictionBodyRevoked(l, text.BuyerMeasureEndedRestrictionBodyRevokedArgs{Time: t})
+		case p.Kind == BuyerMeasureRestriction && p.Cause == BuyerMeasureEndExpired:
+			out.Title = text.BuyerMeasureEndedRestrictionTitle(l)
+			out.Body = text.BuyerMeasureEndedRestrictionBodyExpired(l, text.BuyerMeasureEndedRestrictionBodyExpiredArgs{Time: t})
+		case p.Kind == BuyerMeasureSuspension && p.Cause == BuyerMeasureEndRevoked:
+			out.Title = text.BuyerMeasureEndedSuspensionTitle(l)
+			out.Body = text.BuyerMeasureEndedSuspensionBodyRevoked(l, text.BuyerMeasureEndedSuspensionBodyRevokedArgs{Time: t})
+		case p.Kind == BuyerMeasureSuspension && p.Cause == BuyerMeasureEndExpired:
+			out.Title = text.BuyerMeasureEndedSuspensionTitle(l)
+			out.Body = text.BuyerMeasureEndedSuspensionBodyExpired(l, text.BuyerMeasureEndedSuspensionBodyExpiredArgs{Time: t})
+		default:
+			return Content{}, badParams("買家措施種類 %q 與結束原因 %q 的組合不成立", p.Kind, p.Cause)
+		}
+		return withOtherActive(l, out, p.OtherActive), nil
+	},
+	Example: BuyerMeasureEndedParams{AccountID: 42, MeasureID: exampleBuyerMeasureID, Kind: BuyerMeasureRestriction, Cause: BuyerMeasureEndRevoked, OccurredAt: exampleAt},
+}, func(p BuyerMeasureEndedParams) int64 { return p.AccountID }))

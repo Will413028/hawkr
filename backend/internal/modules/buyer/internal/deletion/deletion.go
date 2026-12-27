@@ -107,8 +107,7 @@ func (service *Service) close(ctx context.Context, queries *store.Queries, curre
 	if err := queries.Close(ctx, store.CloseParams{BuyerID: current.BuyerID, DeletedAt: &now}); err != nil {
 		return err
 	}
-	reason := model.ReleaseReasonAccountDeleted
-	if err := queries.ReleaseAllRestrictions(ctx, store.ReleaseAllRestrictionsParams{BuyerID: current.BuyerID, Now: now, ReleaseReason: &reason}); err != nil {
+	if err := queries.ReleaseAllRestrictions(ctx, store.ReleaseAllRestrictionsParams{BuyerID: current.BuyerID, Now: now}); err != nil {
 		return err
 	}
 	if err := service.withdrawAvatar(ctx, queries, current); err != nil {

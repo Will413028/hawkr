@@ -6,6 +6,7 @@ import (
 	"context"
 	"strconv"
 	"testing"
+	"time"
 	"uuid"
 
 	"connectrpc.com/connect"
@@ -20,7 +21,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 func subscribeProductAudit(bus *events.Bus, m *delegation.Module) {
@@ -278,7 +278,7 @@ func TestAStoreOwnerBearerWithADelegationSessionIsRejected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := m.identity.SuspendAccount(ctx, identity.SuspendInput{AccountID: account, Category: policy.Other, Reason: "檢舉成立", SourceRef: "test:1"}); err != nil {
+	if err := m.identity.SuspendAccount(ctx, identity.SuspendInput{MeasureID: uuid.New(), AccountID: account, At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	token, err := m.identity.DevSession(ctx, account)

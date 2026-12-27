@@ -596,7 +596,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		}
 	}
 	add(identityconnect.NewIdentityPublicServiceHandler(httpidentity.NewPublic(appLogin), opts...))
-	identityApp, err := httpidentity.NewApp(deps.Identity, deps.Deletion, appLogin, now, deps.Buyer, deps.Images, deps.Logger)
+	identityApp, err := httpidentity.NewApp(deps.Identity, deps.Deletion, appLogin, now, deps.Buyer, deps.Moderation, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}

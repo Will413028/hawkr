@@ -2,11 +2,11 @@
 
 ## 職責
 
-貼文、留言、讚、店家討論區、hashtag、計數、瀏覽與分享，以及買家的社群處分（`sanctions`）與隱藏紀錄（`hides`）。行為規格的唯一來源是 `backend/docs/modules/social.md`。
+貼文、留言、讚、店家討論區、hashtag、計數、瀏覽與分享，以及隱藏紀錄（`hides`）；買家警告是 moderation 的措施。行為規格的唯一來源是 `backend/docs/modules/social.md`。
 
 ## 擁有的資料
 
-schema `social`（`db/schema.sql`；函式與 trigger 在 `db/objects.sql`，沒有 view），依子領域：貼文與 hashtag、排程發布、留言與讚、討論區、計數、處分與隱藏、刪帳複本、下架與待審狀態、證據快照、瀏覽與分享。Evidence snapshot 依 `capture_id` 去重，由 `internal/platform/preservation` 管理；`StoreRetired` 保留 purge 排程，不更新 evidence holds。貼文圖資產由 media 擁有。表單見規格 §1。讀取模型：無。
+schema `social`（`db/schema.sql`；函式與 trigger 在 `db/objects.sql`，沒有 view），依子領域：貼文與 hashtag、排程發布、留言與讚、討論區、計數、隱藏、刪帳複本、下架與待審狀態、證據快照、瀏覽與分享。Evidence snapshot 依 `capture_id` 去重，由 `internal/platform/preservation` 管理；`StoreRetired` 保留 purge 排程，不更新 evidence holds。貼文圖資產由 media 擁有。表單見規格 §1。讀取模型：無。
 
 ## 發布的讀取介面
 
@@ -33,7 +33,7 @@ schema `social`（`db/schema.sql`；函式與 trigger 在 `db/objects.sql`，沒
 
 ## 不負責
 
-- 檢舉、案件與處置：moderation；social 只存隱藏與警告的紀錄，案件以不透明的 `source_ref` 參照。
+- 檢舉、案件與處置：moderation；social 只存隱藏的紀錄，案件以不透明的 `source_ref` 參照。
 - 通知：本模組只發事件（notification 模組訂閱；`CommentForRelay` 目前無呼叫端）；代行排程的到點工作與授權在 delegation，social 不 import delegation。
 - 店家與買家的名稱、頭像：讀取時由 seller、buyer 批次補，social 不存快照。
 

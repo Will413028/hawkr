@@ -406,7 +406,7 @@ func TestSuspendedAccountsCanStillManageTheirSessions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.db.Pool().Exec(t.Context(), `UPDATE identity.accounts SET suspended_at = $2 WHERE id = $1`, a.Principal.ID, f.clock.Now()); err != nil {
+	if _, err := f.db.Pool().Exec(t.Context(), `INSERT INTO identity.account_suspensions (measure_id, account_id, suspended_at) VALUES (gen_random_uuid(), $1, $2)`, a.Principal.ID, f.clock.Now()); err != nil {
 		t.Fatal(err)
 	}
 	second := f.mustExchange(t, ip, identity.ProviderGoogle, bearer(first))

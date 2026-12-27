@@ -297,10 +297,6 @@
     "hide.target_not_hideable": {
       "message": "只有留言與討論區留言能隱藏；貼文與店家的內容走內容下架措施",
       "description": "對象是貼文或店家內容，不能用隱藏。"
-    },
-    "sanction.buyer_required": {
-      "message": "缺少買家",
-      "description": "警告沒有買家 ID。"
     }
   }
 }

@@ -9,7 +9,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -103,48 +102,25 @@ const (
 	LifecycleDeleted Lifecycle = "DELETED"
 )
 
-type SuspensionKind string
-
-const SuspensionPermanent SuspensionKind = "PERMANENT"
-
 type SuspendInput struct {
+	MeasureID uuid.UUID
 	AccountID int64
-
-	Category policy.Category
-
-	Reason string
-
-	SourceRef string
+	At        time.Time
+	EndsAt    *time.Time
 }
 
 type AccountSuspension struct {
-	ID        uuid.UUID
-	AccountID int64
-	Kind      SuspensionKind
-	Category  policy.Category
-	Reason    string
-
-	SourceRef   string
+	MeasureID   uuid.UUID
+	AccountID   int64
 	SuspendedAt time.Time
-
-	ReleasedAt    *time.Time
-	ReleaseReason string
+	EndsAt      *time.Time
+	ReleasedAt  *time.Time
 }
-
-const ReleaseReasonAccountDeleted = "ACCOUNT_DELETED"
 
 type AccountSuspended struct {
 	AccountID    int64
 	SuspensionID uuid.UUID
-	Category     policy.Category
 	SuspendedAt  time.Time
-}
-
-type AccountUnsuspended struct {
-	AccountID    int64
-	SuspensionID uuid.UUID
-	Category     policy.Category
-	ReleasedAt   time.Time
 }
 
 type RemoveRoleInput struct {

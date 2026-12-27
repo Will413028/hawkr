@@ -6,11 +6,12 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 func wantBuyerRestricted(t *testing.T, name string, err error) {
@@ -37,10 +38,10 @@ func TestRestrictedBuyerCannotInteractButItsStoreCan(t *testing.T) {
 	mustV[bool](t)(f.module.LikePost(ctx, b.BuyerID, post.ID))
 	mustV[bool](t)(f.module.LikeComment(ctx, caller, comment.ID))
 
-	_, _, err := f.buyers.RestrictBuyer(ctx, buyer.RestrictInput{BuyerID: b.BuyerID, Category: policy.Spam, SourceRef: "case:1"})
-	must(t, err)
+	restrictionID := uuid.New()
+	must(t, f.buyers.RestrictBuyer(ctx, buyer.RestrictInput{MeasureID: restrictionID, BuyerID: b.BuyerID, At: time.Now()}))
 
-	_, err = f.module.CreateComment(ctx, caller, social.CommentInput{PostID: post.ID, Body: "新留言"})
+	_, err := f.module.CreateComment(ctx, caller, social.CommentInput{PostID: post.ID, Body: "新留言"})
 	wantBuyerRestricted(t, "留言", err)
 	_, err = f.module.UpdateComment(ctx, caller, comment.ID, comment.Version, "改過")
 	wantBuyerRestricted(t, "編輯留言", err)
@@ -74,8 +75,7 @@ func TestRestrictedBuyerCannotInteractButItsStoreCan(t *testing.T) {
 		t.Fatalf("刪討論區留言要照常：%v", err)
 	}
 
-	_, _, err = f.buyers.LiftRestriction(ctx, b.BuyerID, "case:1", "解除")
-	must(t, err)
+	must(t, f.buyers.LiftRestriction(ctx, b.BuyerID, restrictionID, time.Now()))
 	if _, err := f.module.CreateComment(ctx, caller, social.CommentInput{PostID: post.ID, Body: "解除後"}); err != nil {
 		t.Fatalf("解除後下一個請求就生效：%v", err)
 	}

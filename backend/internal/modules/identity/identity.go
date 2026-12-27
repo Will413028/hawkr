@@ -66,10 +66,6 @@ type SuspendInput = model.SuspendInput
 
 type AccountSuspension = model.AccountSuspension
 
-type SuspensionKind = model.SuspensionKind
-
-const ReleaseReasonAccountDeleted = model.ReleaseReasonAccountDeleted
-
 type RemoveRoleInput = model.RemoveRoleInput
 
 type Lifecycle = model.Lifecycle
@@ -114,7 +110,6 @@ const (
 	AdminRoleActionGrant     = model.AdminRoleActionGrant
 	AdminRoleActionRevoke    = model.AdminRoleActionRevoke
 	AdminRoleSourceCLI       = model.AdminRoleSourceCLI
-	SuspensionPermanent      = model.SuspensionPermanent
 )
 
 var ErrInvalidToken = model.ErrInvalidToken
@@ -249,12 +244,16 @@ func (m *Module) ShareLockAccount(ctx context.Context, id int64) (deleted bool, 
 	return m.account.ShareLockAccount(ctx, id)
 }
 
-func (m *Module) SuspendAccount(ctx context.Context, in SuspendInput) (AccountSuspension, bool, error) {
+func (m *Module) SuspendAccount(ctx context.Context, in SuspendInput) error {
 	return m.account.SuspendAccount(ctx, in)
 }
 
-func (m *Module) UnsuspendAccount(ctx context.Context, accountID int64, sourceRef, reason string) (AccountSuspension, bool, error) {
-	return m.account.UnsuspendAccount(ctx, accountID, sourceRef, reason)
+func (m *Module) RescheduleSuspension(ctx context.Context, accountID int64, measureID uuid.UUID, endsAt *time.Time) error {
+	return m.account.RescheduleSuspension(ctx, accountID, measureID, endsAt)
+}
+
+func (m *Module) UnsuspendAccount(ctx context.Context, accountID int64, measureID uuid.UUID, at time.Time) error {
+	return m.account.UnsuspendAccount(ctx, accountID, measureID, at)
 }
 
 func (m *Module) CurrentSuspension(ctx context.Context, accountID int64) (AccountSuspension, bool, error) {

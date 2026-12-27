@@ -8,79 +8,50 @@ package store
 import (
 	"context"
 	"time"
+
+	"uuid"
 )
 
-const activeRestrictionBySource = `-- name: ActiveRestrictionBySource :one
-SELECT id, buyer_id, reason_category, reason_text, source_ref, restricted_at, released_at, release_reason FROM buyer.restrictions
-WHERE buyer_id = $1 AND source_ref = $2 AND released_at IS NULL
-`
-
-type ActiveRestrictionBySourceParams struct {
-	BuyerID   int64
-	SourceRef string
-}
-
-func (q *Queries) ActiveRestrictionBySource(ctx context.Context, arg ActiveRestrictionBySourceParams) (BuyerRestriction, error) {
-	row := q.db.QueryRow(ctx, activeRestrictionBySource, arg.BuyerID, arg.SourceRef)
-	var i BuyerRestriction
-	err := row.Scan(
-		&i.ID,
-		&i.BuyerID,
-		&i.ReasonCategory,
-		&i.ReasonText,
-		&i.SourceRef,
-		&i.RestrictedAt,
-		&i.ReleasedAt,
-		&i.ReleaseReason,
-	)
-	return i, err
-}
-
-const insertRestriction = `-- name: InsertRestriction :one
-INSERT INTO buyer.restrictions (buyer_id, reason_category, reason_text, source_ref, restricted_at)
-VALUES ($1, $2, $3, $4, $5::timestamptz)
-RETURNING id, buyer_id, reason_category, reason_text, source_ref, restricted_at, released_at, release_reason
+const insertRestriction = `-- name: InsertRestriction :execrows
+INSERT INTO buyer.restrictions (measure_id, buyer_id, restricted_at, ends_at)
+VALUES ($1, $2, $3::timestamptz, $4)
+ON CONFLICT (measure_id) DO NOTHING
 `
 
 type InsertRestrictionParams struct {
-	BuyerID        int64
-	ReasonCategory string
-	ReasonText     string
-	SourceRef      string
-	Now            time.Time
+	MeasureID uuid.UUID
+	BuyerID   int64
+	Now       time.Time
+	EndsAt    *time.Time
 }
 
-func (q *Queries) InsertRestriction(ctx context.Context, arg InsertRestrictionParams) (BuyerRestriction, error) {
-	row := q.db.QueryRow(ctx, insertRestriction,
+func (q *Queries) InsertRestriction(ctx context.Context, arg InsertRestrictionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertRestriction,
+		arg.MeasureID,
 		arg.BuyerID,
-		arg.ReasonCategory,
-		arg.ReasonText,
-		arg.SourceRef,
 		arg.Now,
+		arg.EndsAt,
 	)
-	var i BuyerRestriction
-	err := row.Scan(
-		&i.ID,
-		&i.BuyerID,
-		&i.ReasonCategory,
-		&i.ReasonText,
-		&i.SourceRef,
-		&i.RestrictedAt,
-		&i.ReleasedAt,
-		&i.ReleaseReason,
-	)
-	return i, err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const isRestricted = `-- name: IsRestricted :one
 SELECT EXISTS (
     SELECT 1 FROM buyer.restrictions
-    WHERE buyer_id = $1 AND released_at IS NULL
+    WHERE buyer_id = $1 AND released_at IS NULL AND (ends_at IS NULL OR ends_at > $2::timestamptz)
 )
 `
 
-func (q *Queries) IsRestricted(ctx context.Context, buyerID int64) (bool, error) {
-	row := q.db.QueryRow(ctx, isRestricted, buyerID)
+type IsRestrictedParams struct {
+	BuyerID int64
+	Now     time.Time
+}
+
+func (q *Queries) IsRestricted(ctx context.Context, arg IsRestrictedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isRestricted, arg.BuyerID, arg.Now)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
@@ -90,12 +61,17 @@ const isRestrictedByAccount = `-- name: IsRestrictedByAccount :one
 SELECT EXISTS (
     SELECT 1 FROM buyer.restrictions r
     JOIN buyer.buyers b ON b.buyer_id = r.buyer_id
-    WHERE b.account_id = $1 AND r.released_at IS NULL
+    WHERE b.account_id = $1 AND r.released_at IS NULL AND (r.ends_at IS NULL OR r.ends_at > $2::timestamptz)
 )
 `
 
-func (q *Queries) IsRestrictedByAccount(ctx context.Context, accountID int64) (bool, error) {
-	row := q.db.QueryRow(ctx, isRestrictedByAccount, accountID)
+type IsRestrictedByAccountParams struct {
+	AccountID int64
+	Now       time.Time
+}
+
+func (q *Queries) IsRestrictedByAccount(ctx context.Context, arg IsRestrictedByAccountParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isRestrictedByAccount, arg.AccountID, arg.Now)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
@@ -103,52 +79,56 @@ func (q *Queries) IsRestrictedByAccount(ctx context.Context, accountID int64) (b
 
 const releaseAllRestrictions = `-- name: ReleaseAllRestrictions :exec
 UPDATE buyer.restrictions
-SET released_at = $1::timestamptz, release_reason = $2
-WHERE buyer_id = $3 AND released_at IS NULL
+SET released_at = $1::timestamptz
+WHERE buyer_id = $2 AND released_at IS NULL
 `
 
 type ReleaseAllRestrictionsParams struct {
-	Now           time.Time
-	ReleaseReason *string
-	BuyerID       int64
+	Now     time.Time
+	BuyerID int64
 }
 
 func (q *Queries) ReleaseAllRestrictions(ctx context.Context, arg ReleaseAllRestrictionsParams) error {
-	_, err := q.db.Exec(ctx, releaseAllRestrictions, arg.Now, arg.ReleaseReason, arg.BuyerID)
+	_, err := q.db.Exec(ctx, releaseAllRestrictions, arg.Now, arg.BuyerID)
 	return err
 }
 
-const releaseRestriction = `-- name: ReleaseRestriction :one
+const releaseRestriction = `-- name: ReleaseRestriction :execrows
 UPDATE buyer.restrictions
-SET released_at = $1::timestamptz, release_reason = $2
-WHERE buyer_id = $3 AND source_ref = $4 AND released_at IS NULL
-RETURNING id, buyer_id, reason_category, reason_text, source_ref, restricted_at, released_at, release_reason
+SET released_at = $1::timestamptz
+WHERE measure_id = $2 AND buyer_id = $3 AND released_at IS NULL
 `
 
 type ReleaseRestrictionParams struct {
-	Now           time.Time
-	ReleaseReason *string
-	BuyerID       int64
-	SourceRef     string
+	Now       time.Time
+	MeasureID uuid.UUID
+	BuyerID   int64
 }
 
-func (q *Queries) ReleaseRestriction(ctx context.Context, arg ReleaseRestrictionParams) (BuyerRestriction, error) {
-	row := q.db.QueryRow(ctx, releaseRestriction,
-		arg.Now,
-		arg.ReleaseReason,
-		arg.BuyerID,
-		arg.SourceRef,
-	)
-	var i BuyerRestriction
-	err := row.Scan(
-		&i.ID,
-		&i.BuyerID,
-		&i.ReasonCategory,
-		&i.ReasonText,
-		&i.SourceRef,
-		&i.RestrictedAt,
-		&i.ReleasedAt,
-		&i.ReleaseReason,
-	)
-	return i, err
+func (q *Queries) ReleaseRestriction(ctx context.Context, arg ReleaseRestrictionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, releaseRestriction, arg.Now, arg.MeasureID, arg.BuyerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const rescheduleRestriction = `-- name: RescheduleRestriction :execrows
+UPDATE buyer.restrictions
+SET ends_at = $1
+WHERE measure_id = $2 AND buyer_id = $3 AND released_at IS NULL
+`
+
+type RescheduleRestrictionParams struct {
+	EndsAt    *time.Time
+	MeasureID uuid.UUID
+	BuyerID   int64
+}
+
+func (q *Queries) RescheduleRestriction(ctx context.Context, arg RescheduleRestrictionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, rescheduleRestriction, arg.EndsAt, arg.MeasureID, arg.BuyerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

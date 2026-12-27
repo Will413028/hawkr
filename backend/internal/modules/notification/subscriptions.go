@@ -44,11 +44,10 @@ func erase[E any](h func(context.Context, E) error) subscription {
 func (m *Module) subscriptions() []subscription {
 	in := m.intake
 	return []subscription{
-		notify(m.OnSuspended, "account_suspended"),
+		notify(m.OnBuyerMeasureCreated, "buyer_measure_issued"),
+		notify(m.OnBuyerMeasureRevised, "buyer_measure_revised"),
+		notify(m.OnBuyerMeasureEnded, "buyer_measure_ended"),
 		erase(m.PurgeTokensOnSuspended),
-		notify(m.OnUnsuspended, "account_unsuspended"),
-		notify(m.OnBuyerRestricted, "buyer_restricted"),
-		notify(m.OnBuyerRestrictionLifted, "buyer_restriction_lifted"),
 
 		notify(m.OnCommentCreated, "comment_created"),
 		notify(m.OnCommentRepliedToBuyer, "comment_replied_buyer"),
@@ -90,7 +89,6 @@ func (m *Module) subscriptions() []subscription {
 		notify(in.OnCaseClosed, "moderation_case_closed_buyers", "moderation_case_closed_stores"),
 		notify(in.OnContentHidden, "content_hidden"),
 		notify(in.OnContentRestored, "content_restored"),
-		notify(in.OnBuyerWarned, "author_warned"),
 		notify(in.OnReviewHidden, "content_hidden"),
 		notify(in.OnReviewRestored, "content_restored"),
 		notify(in.OnMessageHidden, "content_hidden"),

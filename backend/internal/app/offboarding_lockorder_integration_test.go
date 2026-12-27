@@ -346,7 +346,7 @@ func TestCompletePendingOnDeletedAccountToleratesConcurrentCompletion(t *testing
 	if state, err := f.deletion.Request(ctx, offboardingAdminRequest(id)); err != nil || state != offboarding.PendingOrders {
 		t.Fatalf("state=%s err=%v", state, err)
 	}
-	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE identity.accounts SET deleted_at = now(), deletion_pending_at = NULL, email = NULL, suspended_at = NULL WHERE id = $1", id); err != nil {
+	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE identity.accounts SET deleted_at = now(), deletion_pending_at = NULL, email = NULL WHERE id = $1", id); err != nil {
 		t.Fatal(err)
 	}
 
@@ -415,7 +415,7 @@ func TestRequestOnDeletedAccountRecordsAttemptOnTheConcurrentlyCompletedRequest(
 	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT id FROM offboarding.deletion_requests WHERE account_id = $1 AND status = 'PENDING_ORDERS'", id).Scan(&pendingID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE identity.accounts SET deleted_at = now(), deletion_pending_at = NULL, email = NULL, suspended_at = NULL WHERE id = $1", id); err != nil {
+	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE identity.accounts SET deleted_at = now(), deletion_pending_at = NULL, email = NULL WHERE id = $1", id); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO offboarding.deletion_requests (id, account_id, status, requested_at, completed_at) VALUES ($1, $2, 'COMPLETED', now() + interval '1 hour', now() + interval '1 hour')", uuid.NewV7(), id); err != nil {

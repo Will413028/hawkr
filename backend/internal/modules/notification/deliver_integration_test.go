@@ -377,8 +377,7 @@ func TestSuspensionPurgesOnlyTheTokensRegisteredByThenInAJob(t *testing.T) {
 		}
 		return args
 	}
-	e := suspended(acct, uuid.NewV7())
-	e.SuspendedAt = at
+	e := identity.AccountSuspended{AccountID: acct, SuspensionID: uuid.NewV7(), SuspendedAt: at}
 	suspend := func(e identity.AccountSuspended, outcome error) {
 		t.Helper()
 		err := f.db.InTx(ctx, func(ctx context.Context) error {
@@ -675,7 +674,7 @@ func TestEmailIsComposedInTheRecipientsPreferredLocale(t *testing.T) {
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT params::text FROM notification.inbox_items WHERE account_id = $1`, acct).Scan(&params); err != nil {
 		t.Fatal(err)
 	}
-	entry, _ := registry.Lookup("account_suspended")
+	entry, _ := registry.Lookup("buyer_measure_issued")
 	en, err := entry.Render(uitext.EN, []byte(params))
 	if err != nil {
 		t.Fatal(err)

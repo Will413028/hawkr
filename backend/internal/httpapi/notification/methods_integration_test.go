@@ -45,14 +45,14 @@ func TestListInboxItemsPaginatesNewestFirstAndTotalFollowsTheFilter(t *testing.T
 	s := setup(t)
 	var want []string
 	for i := range 5 {
-		typ, params := "account_suspended", paramsSusp
+		typ, params := "buyer_measure_issued", paramsSusp
 		if i%2 == 1 {
-			typ, params = "account_unsuspended", paramsLift
+			typ, params = "buyer_measure_ended", paramsLift
 		}
 		want = append([]string{s.item(t, 7, "BUYER", 0, typ, params, i, nil)}, want...)
 	}
-	s.item(t, 8, "BUYER", 0, "account_suspended", paramsSusp, 10, nil)
-	s.item(t, 9, "STORE", 90, "account_suspended", paramsSusp, 11, nil)
+	s.item(t, 8, "BUYER", 0, "buyer_measure_issued", paramsSusp, 10, nil)
+	s.item(t, 9, "STORE", 90, "buyer_measure_issued", paramsSusp, 11, nil)
 	s.item(t, 7, "BUYER", 0, "retired_type", `{}`, 12, nil)
 
 	for _, size := range []int32{1, 2, 5, 0} {
@@ -101,8 +101,8 @@ func TestListInboxItemsRejectsBadRequests(t *testing.T) {
 		}
 	}
 	for i := range 3 {
-		s.item(t, 9, "STORE", 90, "account_suspended", paramsSusp, i, nil)
-		s.item(t, 9, "BUYER", 0, "account_suspended", paramsSusp, i, nil)
+		s.item(t, 9, "STORE", 90, "buyer_measure_issued", paramsSusp, i, nil)
+		s.item(t, 9, "BUYER", 0, "buyer_measure_issued", paramsSusp, i, nil)
 	}
 	first, err := s.client.ListInboxItems(ctx, as(connect.NewRequest(&pb.ListInboxItemsRequest{Audience: buyer, PageSize: 1}), 9))
 	if err != nil || first.Msg.GetNextPageToken() == "" {
@@ -130,8 +130,8 @@ func TestListInboxItemsRendersTheRequestLocale(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
 	readAt := epoch.Add(time.Hour)
-	s.item(t, 7, "BUYER", 0, "account_unsuspended", paramsLift, 1, &readAt)
-	s.item(t, 7, "BUYER", 0, "account_suspended", paramsSusp, 2, nil)
+	s.item(t, 7, "BUYER", 0, "buyer_measure_ended", paramsLift, 1, &readAt)
+	s.item(t, 7, "BUYER", 0, "buyer_measure_issued", paramsSusp, 2, nil)
 
 	get := func(lang string) []*pb.InboxItem {
 		resp, err := s.client.ListInboxItems(t.Context(), as(connect.NewRequest(&pb.ListInboxItemsRequest{Audience: buyer}), 7, lang))
@@ -147,7 +147,7 @@ func TestListInboxItemsRendersTheRequestLocale(t *testing.T) {
 	if zh[0].GetTitle() != "帳號已被停權" || en[0].GetTitle() != "Your account has been suspended" {
 		t.Fatalf("標題 zh=%q en=%q", zh[0].GetTitle(), en[0].GetTitle())
 	}
-	if zh[1].GetTitle() != "帳號已解除停權" || en[1].GetTitle() != "Your account suspension has been lifted" {
+	if zh[1].GetTitle() != "停權已結束" || en[1].GetTitle() != "A suspension on your account has ended" {
 		t.Fatalf("標題 zh=%q en=%q", zh[1].GetTitle(), en[1].GetTitle())
 	}
 	if zh[0].GetBody() == "" || en[0].GetBody() == zh[0].GetBody() {
@@ -171,13 +171,13 @@ func TestGetUnreadCountCountsOnlyTheCallersUnreadForTheAudience(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
 	readAt := epoch
-	s.item(t, 9, "BUYER", 0, "account_suspended", paramsSusp, 1, nil)
-	s.item(t, 9, "BUYER", 0, "account_suspended", paramsSusp, 2, nil)
-	s.item(t, 9, "BUYER", 0, "account_suspended", paramsSusp, 3, &readAt)
+	s.item(t, 9, "BUYER", 0, "buyer_measure_issued", paramsSusp, 1, nil)
+	s.item(t, 9, "BUYER", 0, "buyer_measure_issued", paramsSusp, 2, nil)
+	s.item(t, 9, "BUYER", 0, "buyer_measure_issued", paramsSusp, 3, &readAt)
 	s.item(t, 9, "BUYER", 0, "retired_type", `{}`, 4, nil)
-	s.item(t, 9, "STORE", 90, "account_suspended", paramsSusp, 5, nil)
-	s.item(t, 9, "STORE", 91, "account_suspended", paramsSusp, 6, nil)
-	s.item(t, 8, "BUYER", 0, "account_suspended", paramsSusp, 7, nil)
+	s.item(t, 9, "STORE", 90, "buyer_measure_issued", paramsSusp, 5, nil)
+	s.item(t, 9, "STORE", 91, "buyer_measure_issued", paramsSusp, 6, nil)
+	s.item(t, 8, "BUYER", 0, "buyer_measure_issued", paramsSusp, 7, nil)
 	for aud, want := range map[pb.NotificationAudience]int32{buyer: 2, store: 1} {
 		resp, err := s.client.GetUnreadCount(t.Context(), as(connect.NewRequest(&pb.GetUnreadCountRequest{Audience: aud}), 9))
 		if err != nil || resp.Msg.GetUnreadCount() != want {
@@ -189,8 +189,8 @@ func TestGetUnreadCountCountsOnlyTheCallersUnreadForTheAudience(t *testing.T) {
 func TestMarkInboxItemReadIsOwnerOnlyAndIdempotent(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
-	mine := s.item(t, 7, "BUYER", 0, "account_suspended", paramsSusp, 1, nil)
-	theirs := s.item(t, 8, "BUYER", 0, "account_suspended", paramsSusp, 1, nil)
+	mine := s.item(t, 7, "BUYER", 0, "buyer_measure_issued", paramsSusp, 1, nil)
+	theirs := s.item(t, 8, "BUYER", 0, "buyer_measure_issued", paramsSusp, 1, nil)
 	read := func(account int64, id string) error {
 		_, err := s.client.MarkInboxItemRead(t.Context(), as(connect.NewRequest(&pb.MarkInboxItemReadRequest{Id: id}), account))
 		return err
@@ -224,11 +224,11 @@ func TestMarkAllInboxItemsReadUpdatesOnlyTheAudience(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
 	readAt := epoch
-	s.item(t, 9, "BUYER", 0, "account_suspended", paramsSusp, 1, nil)
-	s.item(t, 9, "BUYER", 0, "account_suspended", paramsSusp, 2, nil)
-	s.item(t, 9, "BUYER", 0, "account_suspended", paramsSusp, 3, &readAt)
-	s.item(t, 9, "STORE", 90, "account_suspended", paramsSusp, 4, nil)
-	s.item(t, 8, "BUYER", 0, "account_suspended", paramsSusp, 5, nil)
+	s.item(t, 9, "BUYER", 0, "buyer_measure_issued", paramsSusp, 1, nil)
+	s.item(t, 9, "BUYER", 0, "buyer_measure_issued", paramsSusp, 2, nil)
+	s.item(t, 9, "BUYER", 0, "buyer_measure_issued", paramsSusp, 3, &readAt)
+	s.item(t, 9, "STORE", 90, "buyer_measure_issued", paramsSusp, 4, nil)
+	s.item(t, 8, "BUYER", 0, "buyer_measure_issued", paramsSusp, 5, nil)
 	mark := func(aud pb.NotificationAudience) int32 {
 		resp, err := s.client.MarkAllInboxItemsRead(t.Context(), as(connect.NewRequest(&pb.MarkAllInboxItemsReadRequest{Audience: aud}), 9))
 		if err != nil {
@@ -253,10 +253,10 @@ func TestMarkAllInboxItemsReadUpdatesOnlyTheAudience(t *testing.T) {
 func TestBatchDeleteInboxItemsIsAllOrNothing(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
-	a := s.item(t, 7, "BUYER", 0, "account_suspended", paramsSusp, 1, nil)
-	b := s.item(t, 7, "BUYER", 0, "account_suspended", paramsSusp, 2, nil)
-	c := s.item(t, 7, "BUYER", 0, "account_suspended", paramsSusp, 3, nil)
-	theirs := s.item(t, 8, "BUYER", 0, "account_suspended", paramsSusp, 4, nil)
+	a := s.item(t, 7, "BUYER", 0, "buyer_measure_issued", paramsSusp, 1, nil)
+	b := s.item(t, 7, "BUYER", 0, "buyer_measure_issued", paramsSusp, 2, nil)
+	c := s.item(t, 7, "BUYER", 0, "buyer_measure_issued", paramsSusp, 3, nil)
+	theirs := s.item(t, 8, "BUYER", 0, "buyer_measure_issued", paramsSusp, 4, nil)
 	del := func(ids ...string) error {
 		_, err := s.client.BatchDeleteInboxItems(t.Context(), as(connect.NewRequest(&pb.BatchDeleteInboxItemsRequest{Ids: ids}), 7))
 		return err
@@ -293,10 +293,10 @@ func TestStoreAudienceNeedsACurrentStoreAndIsIsolated(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
 	ctx := t.Context()
-	s.item(t, 9, "STORE", 90, "account_suspended", paramsSusp, 1, nil)
-	s.item(t, 9, "STORE", 89, "account_suspended", paramsSusp, 2, nil)
-	s.item(t, 9, "BUYER", 0, "account_suspended", paramsSusp, 3, nil)
-	s.item(t, 7, "STORE", 70, "account_suspended", paramsSusp, 4, nil)
+	s.item(t, 9, "STORE", 90, "buyer_measure_issued", paramsSusp, 1, nil)
+	s.item(t, 9, "STORE", 89, "buyer_measure_issued", paramsSusp, 2, nil)
+	s.item(t, 9, "BUYER", 0, "buyer_measure_issued", paramsSusp, 3, nil)
+	s.item(t, 7, "STORE", 70, "buyer_measure_issued", paramsSusp, 4, nil)
 
 	for name, call := range map[string]func() error{
 		"ListInboxItems": func() error {
@@ -534,7 +534,7 @@ func TestOnlyCustomerAccountsReachTheService(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
 	ctx := t.Context()
-	s.item(t, 7, "BUYER", 0, "account_suspended", paramsSusp, 1, nil)
+	s.item(t, 7, "BUYER", 0, "buyer_measure_issued", paramsSusp, 1, nil)
 
 	req := connect.NewRequest(&pb.GetUnreadCountRequest{Audience: buyer})
 	_, err := s.client.GetUnreadCount(ctx, req)

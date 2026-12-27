@@ -38,15 +38,6 @@
     },
     "buyer.receiver_phone_invalid": {
       "message": "The recipient phone number is not valid."
-    },
-    "buyer.restriction_category_invalid": {
-      "message": "The restriction reason category \"{category}\" is not a policy category."
-    },
-    "buyer.restriction_release_reason_reserved": {
-      "message": "This release reason is reserved for account deletion."
-    },
-    "buyer.restriction_source_ref_too_long": {
-      "message": "The source reference must be at most {max} characters."
     }
   }
 }

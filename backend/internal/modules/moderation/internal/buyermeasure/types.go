@@ -1,0 +1,117 @@
+package buyermeasure
+
+import (
+	"slices"
+	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+)
+
+type Kind string
+
+const (
+	Warning     Kind = "WARNING"
+	Restriction Kind = "BUYER_RESTRICTION"
+	Suspension  Kind = "ACCOUNT_SUSPENSION"
+)
+
+func KindValues() []Kind { return []Kind{Warning, Restriction, Suspension} }
+
+func (k Kind) HasPeriod() bool { return k == Restriction || k == Suspension }
+
+func (k Kind) valid() bool { return slices.Contains(KindValues(), k) }
+
+type Period struct {
+	EndsAt      *time.Time
+	UntilLifted bool
+}
+
+type CreateInput struct {
+	Actor     adminaudit.Actor
+	RequestID *uuid.UUID
+	BuyerID   int64
+	Kind      Kind
+	Category  policy.Category
+	Severity  string
+	Statement string
+	Period    Period
+}
+
+type UpdateInput struct {
+	Actor           adminaudit.Actor
+	MeasureID       uuid.UUID
+	ExpectedVersion int64
+	Period          Period
+}
+
+type RevokeInput struct {
+	Actor           adminaudit.Actor
+	MeasureID       uuid.UUID
+	ExpectedVersion int64
+	Reason          sanction.RevokeReason
+}
+
+type Measure struct {
+	ID        uuid.UUID
+	BuyerID   int64
+	AccountID int64
+	Kind      Kind
+	Category  policy.Category
+	Statement string
+	Status    sanction.MeasureStatus
+	Version   int64
+	StartsAt  time.Time
+	EndsAt    *time.Time
+	RevokedAt *time.Time
+}
+
+type CreateResult struct {
+	Measure  Measure
+	Replayed bool
+}
+
+type EndCause string
+
+const (
+	EndRevoked        EndCause = "REVOKED"
+	EndExpired        EndCause = "EXPIRED"
+	EndAccountDeleted EndCause = "ACCOUNT_DELETED"
+)
+
+type BuyerMeasureCreated struct {
+	EventID     uuid.UUID
+	OccurredAt  time.Time
+	MeasureID   uuid.UUID
+	BuyerID     int64
+	AccountID   int64
+	Kind        Kind
+	Category    policy.Category
+	EndsAt      *time.Time
+	OtherActive bool
+}
+
+type BuyerMeasureRevised struct {
+	EventID     uuid.UUID
+	OccurredAt  time.Time
+	MeasureID   uuid.UUID
+	BuyerID     int64
+	AccountID   int64
+	Kind        Kind
+	Revision    int32
+	EndsAt      *time.Time
+	OtherActive bool
+}
+
+type BuyerMeasureEnded struct {
+	EventID     uuid.UUID
+	OccurredAt  time.Time
+	MeasureID   uuid.UUID
+	BuyerID     int64
+	AccountID   int64
+	Kind        Kind
+	Cause       EndCause
+	OtherActive bool
+}

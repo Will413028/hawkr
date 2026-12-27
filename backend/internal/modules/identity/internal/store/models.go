@@ -14,7 +14,6 @@ type IdentityAccount struct {
 	ID                int64
 	Email             *string
 	SelfEnteredEmail  *string
-	SuspendedAt       *time.Time
 	DeletedAt         *time.Time
 	DeletionPendingAt *time.Time
 	ErasableAt        *time.Time
@@ -41,15 +40,11 @@ type IdentityAccountRole struct {
 }
 
 type IdentityAccountSuspension struct {
-	ID             uuid.UUID
-	AccountID      int64
-	Kind           string
-	ReasonCategory string
-	ReasonText     string
-	SourceRef      string
-	SuspendedAt    time.Time
-	ReleasedAt     *time.Time
-	ReleaseReason  *string
+	MeasureID   uuid.UUID
+	AccountID   int64
+	SuspendedAt time.Time
+	EndsAt      *time.Time
+	ReleasedAt  *time.Time
 }
 
 type IdentityAdmin struct {

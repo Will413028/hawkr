@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -257,6 +258,73 @@ func TestDecideAndADirectMeasureOnTheSameStoreKeepTheLockOrder(t *testing.T) {
 		)
 		if decideErr != nil || createErr != nil {
 			t.Fatalf("decide=%v create=%v", decideErr, createErr)
+		}
+	}
+	f.assertNoLockProblems(t)
+}
+
+func (f *moderationDecideFixture) buyerCaseOf(t *testing.T, buyerID int64) moderation.Case {
+	t.Helper()
+	reporter, _ := f.newBuyer(t)
+	return f.submit(t, reporter, moderation.Target{Kind: moderation.TargetBuyer, BuyerID: buyerID}, policy.Spam).Case
+}
+
+func (f *moderationDecideFixture) ban(ctx context.Context, c moderation.Case) error {
+	_, err := f.module.DecideCase(ctx, moderation.DecideInput{
+		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: moderation.DecisionViolation, Category: policy.Spam, Action: moderation.ActionBan,
+		Text: "違規", Severity: string(moderation.SeverityValues()[0]),
+	})
+	return err
+}
+
+func TestBanAndRevocationOnTheSameBuyerKeepTheLockOrder(t *testing.T) {
+	t.Parallel()
+	f := newModerationDecideFixture(t)
+	ctx := context.Background()
+	for range 10 {
+		buyerID, accountID := f.newBuyer(t)
+		first := f.buyerCaseOf(t, buyerID)
+		if err := f.ban(ctx, first); err != nil {
+			t.Fatal(err)
+		}
+		var measureID uuid.UUID
+		if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT measure_id FROM moderation.cases WHERE id = $1", first.ID).Scan(&measureID); err != nil {
+			t.Fatal(err)
+		}
+		second := f.buyerCaseOf(t, buyerID)
+		var banErr, revokeErr error
+		runTogether(
+			func() { banErr = f.ban(ctx, second) },
+			func() {
+				_, revokeErr = f.module.RevokeBuyerMeasure(ctx, moderation.RevokeBuyerMeasureInput{
+					Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Revoke"}, MeasureID: measureID, ExpectedVersion: 1, Reason: moderation.RevokeAdminCorrection,
+				})
+			})
+		if banErr != nil || revokeErr != nil {
+			t.Fatalf("決定與撤銷都要成功：%v / %v", banErr, revokeErr)
+		}
+		if n := f.count(t, "SELECT count(*) FROM identity.account_suspensions WHERE account_id = $1 AND released_at IS NULL", accountID); n != 1 {
+			t.Fatalf("未解除的停權 %d 筆，預期 1", n)
+		}
+	}
+	f.assertNoLockProblems(t)
+}
+
+func TestBanAndStoreOpeningKeepTheLockOrder(t *testing.T) {
+	t.Parallel()
+	f := newModerationDecideFixture(t)
+	ctx := context.Background()
+	for range 10 {
+		buyerID, accountID := f.newBuyer(t)
+		c := f.buyerCaseOf(t, buyerID)
+		var banErr, openErr error
+		runTogether(
+			func() { banErr = f.ban(ctx, c) },
+			func() {
+				_, openErr = f.sellers.Apply(ctx, seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: accountID, StoreName: fmt.Sprintf("測試小店%d", accountID)})
+			})
+		if (banErr == nil) == (openErr == nil) {
+			t.Fatalf("停權與開店只能成功一個：ban=%v open=%v", banErr, openErr)
 		}
 	}
 	f.assertNoLockProblems(t)

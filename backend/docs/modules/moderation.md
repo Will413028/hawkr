@@ -44,7 +44,7 @@
 - 處置種類與對象：`HIDE` 對留言、討論區留言、評價與聊天訊息（作者必須是買家：評價作者永遠是買家，聊天訊息的寄件方取自快照，店家寄的回 FailedPrecondition）；`WARN` 與 `BAN` 對留言、討論區留言、評價、聊天訊息與買家（作者必須是買家）；`TAKEDOWN` 對貼文、留言、討論區留言、聊天訊息與評價回覆（作者必須是店家；聊天訊息的寄件方取自快照，評價回覆的店家是評價所屬店家）。聊天訊息與評價回覆的下架措施建立時，措施交易直接呼叫 im、review 的 `ApplyTakedown`，由它們鎖內容列並核對歸屬（不符回 `TakedownContentError`、措施回滾），同一交易寫入各自的 `content_takedowns`，可見性由讀取述詞讀它；下架的訊息與 HIDE 一樣是墓碑，回覆下架只遮回覆（店家自己的視圖也遮）、評價照常。買家分支的類別限於 `CommunityAssessable()`，店家分支限於 `Assessable()`。
 - 內容已被刪除時：`HIDE` 視為成功（隱藏的目的已達成）、不呼叫擁有者、不寫隱藏紀錄，案件照常結案（評價被刪帳清除、擁有者回 NotFound 也一樣）；`TAKEDOWN` 用快照凍結的店家驗證歸屬並建立措施；`WARN` 與 `BAN` 針對作者，作者取自案件快照裡凍結的作者，不因作者刪掉內容而躲過。評價與聊天訊息的作者一律取快照凍結的作者，不回頭問擁有者。
 - 評價與聊天訊息的隱藏與還原不取擁有者的守門（`LockActive`、`LockNotClosed`、`LockNotRetired`）：守門擋的是停用身分產生新資料，處分不產生；取了反而讓已停用作者的處分失敗。
-- 買家分支：留言與討論區留言的 `HIDE`、全部對象的 `WARN` 呼叫 social（來源參照 `moderation:case:<案件 ID>`）；評價的 `HIDE` 呼叫 `review.Hide`、聊天訊息的 `HIDE` 呼叫 `im.Hide`（同一個來源參照）；`BAN` 先經 buyer 把買家轉成帳號，依序 `identity.LockAccount`、`seller.CurrentStore`（有目前的店家就回 `FailedPrecondition` 與 `ACCOUNT_HAS_STORE`，什麼都不寫）、`identity.SuspendAccount`（來源參照同上，所以每個案件各是一個停權來源）。
+- 買家分支：留言與討論區留言的 `HIDE` 呼叫 social、評價的呼叫 `review.Hide`、聊天訊息的呼叫 `im.Hide`（來源參照 `moderation:case:<案件 ID>`）。`WARN` 建買家警告措施，`BAN` 建「直到解除」的停權措施，兩者都要填認定嚴重度，理由是措施的處分理由，`cases.measure_id` 指向它（§3.2）。
 - 店家分支：管理員指定店家，必須與 social 回報的作者店家與所屬店家一致，才以本模組的 `CreateInTx` 建立內容下架措施（認定引用案件最早的 20 筆檢舉，`finding_moderation_reports`；備註寫真正的檢舉數）。
 - 全部在一個 transaction：處置之後最後才寫案件的決定；結案 UPDATE 以 `(id, version, closed_at IS NULL)` 轉移，0 列回 VersionConflict 並回滾處置；管理員讀到版本之後有新檢舉掛進來，版本已加一，結案就衝突，所以處置（含內容下架的來源檢舉）一定基於管理員看過的檢舉集合。案件已結案、不存在、內容已不存在各有明確的錯誤。
 - 案件結案是終態：不重開、不改判；HIDE 的更正是 §3.1 的撤銷，其他處置的更正在擁有處分的模組做。處置頁在讀取時查措施現況（措施的讀取），不訂閱 `MeasureRevoked`。
@@ -56,6 +56,18 @@
 - 同一個 transaction：先讀案件（不鎖）、呼叫擁有內容的模組 `Restore`（review、im、social；帶來源參照 `moderation:case:<案件 id>`，只還原來源相同的未還原隱藏：沒有未還原的隱藏、或未還原的隱藏是別的案件造成的（`Hide` 冪等，後到的案件沿用先到那一筆）都回該模組的 FailedPrecondition、什麼都不寫；內容已被清除或刪除（擁有者回 NotFound）時視為成功，同 `Hide`，撤銷仍照常記下）、最後寫案件的撤銷欄位與 `adminaudit.Record`。鎖序 review／im／social → moderation，同 `Decide`。
 - 沿用別案隱藏的案件不能撤銷：HIDE 若沿用了別的案件已造成的隱藏（`Hide` 冪等），該案件的 ReverseHide 回 FailedPrecondition；只有造成這筆隱藏的案件能撤銷它，要還原需撤銷那個案件。稽核 detail 的 `restored` 記擁有者是否真的還原（內容已清除為 false）。
 - 對外：`ModerationAdminService.ReverseHide`，權限 `ModerationCasesReverse`（`moderation.cases.reverse`；一支方法一個權限，不與 `DecideCase` 共用），宣告 `audited`。
+
+### 3.2 買家措施
+
+模組方法 `CreateBuyerMeasure`、`UpdateBuyerMeasure`、`RevokeBuyerMeasure`（還沒有後台 RPC；限制買家功能沒有其他入口）。決策見 ADR `docs/adr/2026-12-27-buyer-enforcement-as-measures.md`。
+
+- 一筆措施是一個 `measures` 列（主體 `buyer_id`，種類 `WARNING`、`BUYER_RESTRICTION`、`ACCOUNT_SUSPENSION`，依據是認定）加它自己的認定；限制與停權另在 buyer、identity 各寫一列生效列（措施 ID、`ends_at`、`released_at`）。
+- 建立：限制與停權要在到期時間與「直到解除」之間剛好選一個，到期時間必須晚於現在；警告沒有期限。停權另查帳號目前沒有店，有店回 `ACCOUNT_HAS_STORE`、什麼都不寫；限制與警告不擋。已刪除的帳號不能限制與停權（已無帳號可限制），警告照常寫認定與措施、不發事件（收件人已不存在），買家列以已關閉也能鎖的 `LockAnyStint` 鎖；否則帳號與內容都已刪的案件無法以違規結案（`TestADeletedAuthorCanStillBeWarnedButNotBanned`）。`OtherActive` 只算未到期的限制與停權，不算警告（`TestAWarningDoesNotCountAsAnotherActiveMeasure`）。`request_id` 冪等與店家措施相同（`TestBuyerMeasureRequestIDReplaysTheSameMeasure`）。
+- 取鎖：identity 帳號列 → 買家列 → （停權）讀店家 → 生效列 → 案件列 → 認定 → 措施。守門：`TestBanAndRevocationOnTheSameBuyerKeepTheLockOrder`、`TestBanAndStoreOpeningKeepTheLockOrder`。
+- 改期：只改限制與停權的期限，同一交易改生效列並寫一個版次；可在「直到解除」與有期限之間切換，不能改成過去時間，已到期或已撤銷的不能改；理由不能改。
+- 撤銷：解除生效列、撤銷措施自己建立的認定、關閉待決申覆；到期後仍可撤銷（`TestRevokingABuyerMeasureRevokesItsFindingAndClosesPendingRequests`）。
+- 事件 `BuyerMeasureCreated`、`BuyerMeasureRevised`、`BuyerMeasureEnded`（原因 `REVOKED`、`EXPIRED`、`ACCOUNT_DELETED`），都帶 `OtherActive`：同一買家另有生效中的限制或停權。目前只會發 `REVOKED`。守門：`TestEveryBuyerMeasurePublishesWhetherAnotherIsStillActive`、`TestAFailingSubscriberRollsBackTheBuyerMeasure`。
+- 賣家的措施清單與詳情只看店家主體。
 
 ## 4. 檢舉結果的推導
 

@@ -1,6 +1,9 @@
 package moderation
 
-import "github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
+import (
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/buyermeasure"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
+)
 
 type AuthorityOrderTargetEventError = sanction.AuthorityOrderTargetEventError
 
@@ -23,3 +26,9 @@ type MeasureRequestSubmitted = sanction.MeasureRequestSubmitted
 type MeasureRequestDecided = sanction.MeasureRequestDecided
 
 type MeasureRequestClosed = sanction.MeasureRequestClosed
+
+type BuyerMeasureCreated = buyermeasure.BuyerMeasureCreated
+
+type BuyerMeasureRevised = buyermeasure.BuyerMeasureRevised
+
+type BuyerMeasureEnded = buyermeasure.BuyerMeasureEnded

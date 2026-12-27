@@ -5,20 +5,24 @@ package notification
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func (f *fixture) suspendAccount(ctx context.Context, account int64) error {
-	_, _, err := f.identity.SuspendAccount(ctx, identity.SuspendInput{AccountID: account, Category: policy.Other, Reason: "停權", SourceRef: "test:1"})
-	return err
+	return f.identity.SuspendAccount(ctx, identity.SuspendInput{MeasureID: suspensionOf(account), AccountID: account, At: time.Now()})
+}
+
+func suspensionOf(account int64) uuid.UUID {
+	return uuid.MustParse(fmt.Sprintf("0190a000-0000-7000-8000-%012d", account))
 }
 
 func (f *fixture) suspensionPurge(t *testing.T, account int64) purge.SuspendedTokensArgs {
@@ -72,8 +76,8 @@ func TestPurgeRunAfterTheReleaseKeepsTokensRegisteredSince(t *testing.T) {
 	acct := f.newAccount(t)
 	f.tokenRegisteredAt(t, acct, "before", time.Now().Add(-time.Hour))
 	a := f.suspensionPurge(t, acct)
-	if _, released, err := f.identity.UnsuspendAccount(ctx, acct, "test:1", "申覆成立"); err != nil || !released {
-		t.Fatalf("解除停權 = %v, %v", released, err)
+	if err := f.identity.UnsuspendAccount(ctx, acct, suspensionOf(acct), time.Now()); err != nil {
+		t.Fatalf("解除停權 = %v", err)
 	}
 	if err := f.module.RegisterDeviceToken(ctx, acct, DeviceAppBuyer, "after"); err != nil {
 		t.Fatal(err)

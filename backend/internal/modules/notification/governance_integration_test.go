@@ -447,12 +447,12 @@ func TestAuthorNoticesGoToBuyerAuthorsOnly(t *testing.T) {
 	sanction := func() uuid.UUID { return uuid.NewV7() }
 	emit(t, f, social.ContentHidden{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: sanction(), Target: social.Target{Kind: social.TargetComment, ID: uuid.NewV7()}, Author: social.Actor{Kind: social.ActorBuyer, ID: buyerID}, Category: policy.Spam, AppealPath: policy.AppealNone})
 	emit(t, f, social.ContentRestored{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: sanction(), Target: social.Target{Kind: social.TargetComment, ID: uuid.NewV7()}, Author: social.Actor{Kind: social.ActorBuyer, ID: buyerID}, Category: policy.Spam, AppealPath: policy.AppealNone})
-	emit(t, f, social.BuyerWarned{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: sanction(), BuyerID: buyerID, Category: policy.Harassment, AppealPath: policy.AppealNone})
+	emit(t, f, moderation.BuyerMeasureCreated{EventID: uuid.NewV7(), OccurredAt: governanceAt, MeasureID: uuid.NewV7(), BuyerID: buyerID, AccountID: account, Kind: moderation.BuyerWarning, Category: policy.Harassment})
 	emit(t, f, review.ReviewHidden{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: sanction(), ReviewID: uuid.NewV7(), BuyerID: buyerID, Category: policy.Spam, AppealPath: policy.AppealNone})
 	emit(t, f, review.ReviewRestored{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: sanction(), ReviewID: uuid.NewV7(), BuyerID: buyerID, Category: policy.Spam, AppealPath: policy.AppealNone})
 	emit(t, f, im.MessageHidden{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: sanction(), ConversationID: uuid.NewV7(), MessageID: uuid.NewV7(), AuthorKind: im.PartyBuyer, AuthorID: buyerID, Category: policy.Spam, AppealPath: policy.AppealNone})
 	emit(t, f, im.MessageRestored{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: sanction(), ConversationID: uuid.NewV7(), MessageID: uuid.NewV7(), AuthorKind: im.PartyBuyer, AuthorID: buyerID, Category: policy.Spam, AppealPath: policy.AppealNone})
-	if got, want := f.inboxTypes(t, account), []string{"author_warned", "content_hidden", "content_hidden", "content_hidden", "content_restored", "content_restored", "content_restored"}; !slices.Equal(got, want) {
+	if got, want := f.inboxTypes(t, account), []string{"buyer_measure_issued", "content_hidden", "content_hidden", "content_hidden", "content_restored", "content_restored", "content_restored"}; !slices.Equal(got, want) {
 		t.Fatalf("買家作者的收件匣 %v，預期 %v", got, want)
 	}
 

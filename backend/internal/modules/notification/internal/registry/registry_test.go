@@ -46,7 +46,7 @@ func TestRegistryHoldsTheTypesOfThisStep(t *testing.T) {
 		governance = append(governance, e.Spec().Name)
 	}
 	want := append([]string{
-		"account_suspended", "account_unsuspended", "buyer_restricted", "buyer_restriction_lifted", "announcement",
+		"buyer_measure_issued", "buyer_measure_revised", "buyer_measure_ended", "announcement",
 		"comment_created", "comment_replied_buyer", "comment_replied_store", "comment_liked_buyer", "comment_liked_store", "post_liked", "store_followed",
 		"review_created", "post_published", "post_published_item", "chat_message_buyer", "chat_message_store", "product_restocked",
 	}, governance...)
@@ -404,11 +404,11 @@ func TestIdempotencyKeysAreNamespacedByType(t *testing.T) {
 }
 
 func TestBadSnapshotIsAnError(t *testing.T) {
-	e, _ := Lookup("account_suspended")
-	if _, err := e.Render(uitext.ZhTW, json.RawMessage(`{"suspension_id":"nope"}`)); err == nil {
+	e, _ := Lookup("buyer_measure_issued")
+	if _, err := e.Render(uitext.ZhTW, json.RawMessage(`{"measure_id":"nope"}`)); err == nil {
 		t.Error("壞的快照要回錯誤")
 	}
-	if _, err := e.Render(uitext.ZhTW, json.RawMessage(`{"suspension_id":"0190a000-0000-7000-8000-000000000001","category":"NOT_A_CATEGORY","suspended_at":"2026-11-23T04:30:00Z"}`)); err == nil {
+	if _, err := e.Render(uitext.ZhTW, json.RawMessage(`{"measure_id":"0190a000-0000-7000-8000-000000000001","kind":"WARNING","category":"NOT_A_CATEGORY","occurred_at":"2026-11-23T04:30:00Z"}`)); err == nil {
 		t.Error("沒有顯示文字的政策分類要回錯誤")
 	}
 }

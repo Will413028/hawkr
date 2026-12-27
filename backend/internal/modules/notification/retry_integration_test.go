@@ -15,7 +15,7 @@ import (
 func TestResendDoesNotKeepHasMoreFromTheFailedAttempt(t *testing.T) {
 	f := setupIntake(t)
 	svc := f.reachService()
-	intent := f.seedIntent(t, "account_suspended", reachClock.Add(-6*time.Hour))
+	intent := f.seedIntent(t, "buyer_measure_issued", reachClock.Add(-6*time.Hour))
 	for account := range int64(3) {
 		f.seedDelivery(t, intent, account+1, "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, reachClock.Add(-3*time.Hour))
 	}

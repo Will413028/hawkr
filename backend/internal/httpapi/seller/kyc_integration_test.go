@@ -12,26 +12,22 @@ import (
 	"time"
 	"uuid"
 
-	httpmoderation "github.com/Will413028/hawkr/backend/internal/httpapi/moderation"
-
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
+	adminmoderationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	adminsellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	sellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpsellerpkg "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -625,18 +621,16 @@ func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 		t.Fatal("申訴重送不能寫入")
 	}
 
-	gov, err := httpmoderation.NewAdmin(httpmoderation.AdminDeps{Module: f.moderation, ContentOwners: &social.Module{}, Links: httpsellerpkg.NewContentSource(nil, nil, nil)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	admin := rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
+	gov := adminmoderationconnect.NewModerationAdminServiceClient(f.http, f.base, clientOptions(f.adminTok)...)
 	decide := func(etag string) (*connect.Response[modpb.DecideAppealResponse], error) {
-		return gov.DecideAppeal(admin, connect.NewRequest(&modpb.DecideAppealRequest{
+		return gov.DecideAppeal(ctx, connect.NewRequest(&modpb.DecideAppealRequest{
 			MeasureId: id, Etag: etag, Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "證據不足",
 		}))
 	}
 	_, err = decide("")
-	wantKind(t, err, apperr.KindInvalidInput)
+	if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "etag" {
+		t.Fatalf("field=%q", field)
+	}
 	stored, err := f.moderation.Measure(ctx, measureID)
 	if err != nil {
 		t.Fatal(err)
@@ -647,34 +641,36 @@ func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = decide(staleAdmin)
-	wantKind(t, err, apperr.KindVersionConflict)
+	wantCode(t, err, connect.CodeAborted, "VERSION_CONFLICT")
 	fresh := rpc.Etag(stored.Version + 1)
 	decided, err := decide(fresh)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = decide(fresh)
-	wantKind(t, err, apperr.KindVersionConflict)
+	wantCode(t, err, connect.CodeAborted, "VERSION_CONFLICT")
 	if got := read(); got.GetRequests()[0].GetState() != pb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED {
 		t.Fatalf("read=%v", got)
 	}
 	afterDecide := decided.Msg.GetMeasure().GetEtag()
 
 	revoke := func(etag string) (*connect.Response[modpb.RevokeMeasureResponse], error) {
-		return gov.RevokeMeasure(admin, connect.NewRequest(&modpb.RevokeMeasureRequest{
+		return gov.RevokeMeasure(ctx, connect.NewRequest(&modpb.RevokeMeasureRequest{
 			Id: id, Etag: etag, Reason: modpb.AdminRevokeReason_ADMIN_REVOKE_REASON_ADMIN_CORRECTION,
 		}))
 	}
 	_, err = revoke("")
-	wantKind(t, err, apperr.KindInvalidInput)
+	if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "etag" {
+		t.Fatalf("field=%q", field)
+	}
 	_, err = revoke(fresh)
-	wantKind(t, err, apperr.KindVersionConflict)
+	wantCode(t, err, connect.CodeAborted, "VERSION_CONFLICT")
 	revoked, err := revoke(afterDecide)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = revoke(afterDecide)
-	wantKind(t, err, apperr.KindVersionConflict)
+	wantCode(t, err, connect.CodeAborted, "VERSION_CONFLICT")
 	if read().GetState() != pb.MeasureState_MEASURE_STATE_REVOKED || revoked.Msg.GetMeasure().GetState() != pb.MeasureState_MEASURE_STATE_REVOKED {
 		t.Fatal("撤銷重送不能寫入")
 	}
@@ -927,13 +923,6 @@ func TestSaveKYCDraftSwitchesTheSellerTypeAndValidatesTheTaxID(t *testing.T) {
 	}
 	if switched.GetProductType() != "蔬果" || len(missingPaths(switched)) != 0 {
 		t.Fatalf("switched=%v missing=%v", switched, missingPaths(switched))
-	}
-}
-
-func wantKind(t *testing.T, err error, kind apperr.Kind) {
-	t.Helper()
-	if apperr.KindOf(err) != kind {
-		t.Fatalf("err=%v want kind=%v", err, kind)
 	}
 }
 

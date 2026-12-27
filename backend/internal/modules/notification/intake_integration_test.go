@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"log/slog"
 	"strings"
 	"sync"
@@ -343,11 +344,10 @@ func setupIntake(t *testing.T) *fixture {
 		Contacts: contacts, Locales: id, Push: push, Mail: mail, ImageURL: testImageURL, SuppressionKeys: testSuppressionKeys,
 		StoreAccounts: partyfixture.Each(noBuyerAccount, fakeStoreAccount).Stores,
 	}, testRegistry{})
-	events.Subscribe[identity.AccountSuspended](bus, m.OnSuspended)
 	events.Subscribe[identity.AccountSuspended](bus, m.PurgeTokensOnSuspended)
-	events.Subscribe[identity.AccountUnsuspended](bus, m.OnUnsuspended)
-	events.Subscribe[buyer.BuyerRestricted](bus, m.OnBuyerRestricted)
-	events.Subscribe[buyer.BuyerRestrictionLifted](bus, m.OnBuyerRestrictionLifted)
+	events.Subscribe[moderation.BuyerMeasureCreated](bus, m.OnBuyerMeasureCreated)
+	events.Subscribe[moderation.BuyerMeasureRevised](bus, m.OnBuyerMeasureRevised)
+	events.Subscribe[moderation.BuyerMeasureEnded](bus, m.OnBuyerMeasureEnded)
 	events.Subscribe[identity.AccountErasable](bus, m.OnAccountErasable)
 	events.Subscribe[identity.AccountDeleted](bus, m.PurgeTokensOnAccountDeleted)
 	events.Subscribe[buyer.BuyerErasable](bus, m.OnBuyerErasable)
@@ -370,11 +370,11 @@ func (f *fixture) publish(t *testing.T, e any) {
 		switch e := e.(type) {
 		case identity.AccountSuspended:
 			return events.Publish(ctx, f.bus, e)
-		case identity.AccountUnsuspended:
+		case moderation.BuyerMeasureCreated:
 			return events.Publish(ctx, f.bus, e)
-		case buyer.BuyerRestricted:
+		case moderation.BuyerMeasureRevised:
 			return events.Publish(ctx, f.bus, e)
-		case buyer.BuyerRestrictionLifted:
+		case moderation.BuyerMeasureEnded:
 			return events.Publish(ctx, f.bus, e)
 		}
 		panic("unknown event")
@@ -426,8 +426,12 @@ func (f *fixture) inboxCount(t *testing.T, account int64) int {
 	return f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1`, account)
 }
 
-func suspended(account int64, id uuid.UUID) identity.AccountSuspended {
-	return identity.AccountSuspended{AccountID: account, SuspensionID: id, Category: policy.Spam, SuspendedAt: epoch}
+func buyerMeasureCreated(account int64, id uuid.UUID, kind moderation.BuyerMeasureKind) moderation.BuyerMeasureCreated {
+	return moderation.BuyerMeasureCreated{EventID: uuid.NewV7(), OccurredAt: epoch, MeasureID: id, BuyerID: 1, AccountID: account, Kind: kind, Category: policy.Spam}
+}
+
+func suspended(account int64, id uuid.UUID) moderation.BuyerMeasureCreated {
+	return buyerMeasureCreated(account, id, moderation.AccountSuspension)
 }
 
 func TestSuspendedEventCreatesTheInboxRow(t *testing.T) {
@@ -451,7 +455,7 @@ func TestSuspendedEventCreatesTheInboxRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if typ != "account_suspended" || aud != "BUYER" || storeID != nil || readAt != nil {
+	if typ != "buyer_measure_issued" || aud != "BUYER" || storeID != nil || readAt != nil {
 		t.Fatalf("收件匣列不對：%s %s %v %v", typ, aud, storeID, readAt)
 	}
 	e, _ := registry.Lookup(typ)
@@ -475,29 +479,30 @@ func TestSuspendedEventCreatesTheInboxRow(t *testing.T) {
 	}
 }
 
-func TestUnsuspendedEventCreatesTheInboxRow(t *testing.T) {
+func TestBuyerMeasureEventsReachOnlyTheBuyerAudience(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
-	f.publish(t, identity.AccountUnsuspended{AccountID: acct, SuspensionID: uuid.NewV7(), Category: policy.Spam, ReleasedAt: epoch})
-	f.run(t)
-	if n := f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND type = 'account_unsuspended'`, acct); n != 1 {
-		t.Fatalf("解除停權的收件匣列 %d，預期 1", n)
-	}
-}
-
-func TestBuyerRestrictionEventsReachOnlyTheBuyerAudience(t *testing.T) {
-	f := setupIntake(t)
-	acct := f.newAccount(t)
-	f.publish(t, buyer.BuyerRestricted{EventID: uuid.NewV7(), OccurredAt: epoch, BuyerID: 1, AccountID: acct, RestrictionID: uuid.NewV7(), Category: policy.Spam})
-	f.publish(t, buyer.BuyerRestrictionLifted{EventID: uuid.NewV7(), OccurredAt: epoch, BuyerID: 1, AccountID: acct, RestrictionID: uuid.NewV7(), Category: policy.Spam})
+	id := uuid.NewV7()
+	f.publish(t, buyerMeasureCreated(acct, id, moderation.BuyerRestriction))
+	f.publish(t, moderation.BuyerMeasureRevised{EventID: uuid.NewV7(), OccurredAt: epoch, MeasureID: id, BuyerID: 1, AccountID: acct, Kind: moderation.BuyerRestriction, Revision: 2})
+	f.publish(t, moderation.BuyerMeasureEnded{EventID: uuid.NewV7(), OccurredAt: epoch, MeasureID: id, BuyerID: 1, AccountID: acct, Kind: moderation.BuyerRestriction, Cause: moderation.BuyerMeasureRevokedEnd})
 	if n := f.count(t, `SELECT count(*) FROM notification.inbox_items`); n != 0 {
 		t.Fatalf("訂閱者在事件的 transaction 內只排意圖，卻寫了 %d 列收件匣", n)
 	}
 	f.run(t)
-	for _, typ := range []string{"buyer_restricted", "buyer_restriction_lifted"} {
+	for _, typ := range []string{"buyer_measure_issued", "buyer_measure_revised", "buyer_measure_ended"} {
 		if n := f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND type = $2 AND audience = 'BUYER' AND store_id IS NULL`, acct, typ); n != 1 {
 			t.Fatalf("%s 的收件匣列 %d，預期 1", typ, n)
 		}
+	}
+}
+
+func TestAccountDeletionEndingAMeasureNotifiesNobody(t *testing.T) {
+	f := setupIntake(t)
+	acct := f.newAccount(t)
+	f.publish(t, moderation.BuyerMeasureEnded{EventID: uuid.NewV7(), OccurredAt: epoch, MeasureID: uuid.NewV7(), BuyerID: 1, AccountID: acct, Kind: moderation.AccountSuspension, Cause: moderation.BuyerMeasureAccountClosed})
+	if n := f.count(t, `SELECT count(*) FROM notification.intents`); n != 0 {
+		t.Fatalf("刪帳號造成的結束寫了 %d 個意圖", n)
 	}
 }
 
@@ -539,7 +544,7 @@ func TestPreferencesDisableOnlyDisableableCategories(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND type = 'test_like'`, acct); n != 0 {
 		t.Fatalf("關掉的互動分類仍寫了 %d 列收件匣", n)
 	}
-	if n := f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND type = 'account_suspended'`, acct); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND type = 'buyer_measure_issued'`, acct); n != 1 {
 		t.Fatalf("不可關的分類收件匣 %d 列，預期 1", n)
 	}
 }

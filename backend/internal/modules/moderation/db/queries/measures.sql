@@ -1,10 +1,10 @@
 -- name: InsertViolation :one
 INSERT INTO moderation.violations (
-    id, store_id, buyer_id, account_id, category, severity, escalated_from, origin_measure_id,
+    id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, origin_measure_id,
     created_by_admin_id, created_at, updated_at
 )
 VALUES (
-    sqlc.arg(id), sqlc.narg(store_id), sqlc.narg(buyer_id), sqlc.arg(account_id), sqlc.arg(category), sqlc.arg(severity),
+    sqlc.arg(id), sqlc.narg(store_id), sqlc.narg(buyer_id), sqlc.arg(account_id), sqlc.narg(case_id), sqlc.arg(category), sqlc.arg(severity),
     sqlc.narg(escalated_from), sqlc.arg(origin_measure_id), sqlc.arg(admin_id), sqlc.arg(now), sqlc.arg(now)
 )
 RETURNING *;
@@ -556,3 +556,21 @@ WHERE r.request_id = ANY(sqlc.arg(ids)::uuid[]);
 SELECT r.measure_id::uuid AS measure_id, r.start_at::timestamptz AS start_at, r.due_at::timestamptz AS due_at
 FROM moderation.review_measure_review(sqlc.arg(at)::timestamptz) r
 WHERE r.measure_id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: BuyerMeasureByID :one
+SELECT *
+FROM moderation.measures
+WHERE id = $1 AND buyer_id IS NOT NULL;
+
+-- name: BuyerMeasureViolations :many
+SELECT *
+FROM moderation.violations
+WHERE origin_measure_id = sqlc.arg(measure_id)::uuid AND buyer_id IS NOT NULL
+ORDER BY id;
+
+-- name: BuyerHasOtherActiveMeasure :one
+SELECT EXISTS (
+    SELECT 1 FROM moderation.measures
+    WHERE buyer_id = sqlc.arg(buyer_id) AND id <> sqlc.arg(measure_id) AND kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION')
+      AND status = 'ENFORCED' AND (ends_at IS NULL OR ends_at > sqlc.arg(now)::timestamptz)
+);

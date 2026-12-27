@@ -302,7 +302,7 @@ func DecideSnapshotMissing() uitext.Message {
 }
 
 func DecideStoreOnlyTakedown() uitext.Message {
-	return uitext.CatalogMessage("moderation.decide.store_only_takedown", uitext.ZhTW, "只有內容下架要填嚴重度")
+	return uitext.CatalogMessage("moderation.decide.store_only_takedown", uitext.ZhTW, "這個處置不填嚴重度")
 }
 
 func DecideTakedownSnapshotMissing() uitext.Message {
@@ -431,6 +431,26 @@ func MeasureActionUnavailable() uitext.Message {
 
 func MeasureBasisNeedsFinding() uitext.Message {
 	return uitext.CatalogMessage("moderation.measure.basis_needs_finding", uitext.ZhTW, "依據至少要有一筆認定")
+}
+
+func MeasureBuyerAccountDeleted() uitext.Message {
+	return uitext.CatalogMessage("moderation.measure.buyer_account_deleted", uitext.ZhTW, "這個帳號已刪除，不能再限制、停權或改期限")
+}
+
+func MeasureBuyerEnded() uitext.Message {
+	return uitext.CatalogMessage("moderation.measure.buyer_ended", uitext.ZhTW, "這筆措施已到期，不能再改期限")
+}
+
+func MeasureBuyerPeriodRequired() uitext.Message {
+	return uitext.CatalogMessage("moderation.measure.buyer_period_required", uitext.ZhTW, "限制與停權要填到期時間，或選擇直到解除，兩者擇一")
+}
+
+type MeasureBuyerStatementLengthArgs struct {
+	Max int
+}
+
+func MeasureBuyerStatementLength(a MeasureBuyerStatementLengthArgs) uitext.Message {
+	return uitext.CatalogMessage("moderation.measure.buyer_statement_length", uitext.ZhTW, "處分理由必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
 }
 
 func MeasureCategoryNotForContent() uitext.Message {

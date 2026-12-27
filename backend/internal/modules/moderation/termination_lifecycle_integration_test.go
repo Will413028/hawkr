@@ -270,7 +270,7 @@ func TestRevokingATerminationOfASuspendedAccountDoesNotReopen(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	accountID, s, m := f.terminated(t, seller.GroundCeasedBusiness)
-	_, _, err := f.identity.SuspendAccount(context.Background(), identity.SuspendInput{AccountID: accountID, Category: policy.Other, Reason: "停權", SourceRef: "test:1"})
+	err := f.identity.SuspendAccount(context.Background(), identity.SuspendInput{MeasureID: uuid.New(), AccountID: accountID, At: time.Now()})
 	must(t, err)
 	revoked := f.revoke(t, m)
 	if revoked.Status != MeasureStatusRevoked {

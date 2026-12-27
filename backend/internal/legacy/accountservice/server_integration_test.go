@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -24,7 +25,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -107,7 +107,7 @@ func TestGetAccountInfo(t *testing.T) {
 	if err != nil || resp.Msg.GetData().GetAccountType() != 1 {
 		t.Fatalf("沒有另外申請角色的帳號 = %v, %v", resp, err)
 	}
-	if _, _, err := f.m.SuspendAccount(ctx, identity.SuspendInput{AccountID: id, Category: policy.Other, Reason: "檢舉成立", SourceRef: "test:1"}); err != nil {
+	if err := f.m.SuspendAccount(ctx, identity.SuspendInput{MeasureID: uuid.New(), AccountID: id, At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	resp, _ = f.client.GetAccountInfo(ctx, connect.NewRequest(&pb.GetAccountInfoRequest{AccountId: id}))

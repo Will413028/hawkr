@@ -472,15 +472,15 @@
     },
     "decide.severity_invalid": {
       "message": "嚴重度不合法",
-      "description": "內容下架的認定嚴重度不合法。"
+      "description": "認定嚴重度不合法。"
     },
     "decide.snapshot_missing": {
       "message": "內容已不存在而且沒有快照，無法確認作者",
       "description": "內容已被刪除，案件也沒有快照可以確認作者（警告、停權或隱藏的歸屬驗證）。"
     },
     "decide.store_only_takedown": {
-      "message": "只有內容下架要填嚴重度",
-      "description": "非內容下架的處置帶了嚴重度。"
+      "message": "這個處置不填嚴重度",
+      "description": "隱藏內容帶了認定嚴重度。"
     },
     "decide.takedown_snapshot_missing": {
       "message": "案件沒有內容快照，無法確認要下架的店家",
@@ -549,6 +549,27 @@
     "measure.basis_needs_finding": {
       "message": "依據至少要有一筆認定",
       "description": "建立措施：違規依據沒有任何認定。"
+    },
+    "measure.buyer_account_deleted": {
+      "message": "這個帳號已刪除，不能再限制、停權或改期限",
+      "description": "對已刪除帳號的買家下處分或改期限。"
+    },
+    "measure.buyer_ended": {
+      "message": "這筆措施已到期，不能再改期限",
+      "description": "修改已到期的買家限制或停權的期限。"
+    },
+    "measure.buyer_period_required": {
+      "message": "限制與停權要填到期時間，或選擇直到解除，兩者擇一",
+      "description": "建立或改期買家限制、停權時沒有指定期限，或兩種都指定。"
+    },
+    "measure.buyer_statement_length": {
+      "message": "處分理由必須是 1 到 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "買家措施的處分理由長度不合法。"
     },
     "measure.category_not_for_content": {
       "message": "違規類別不適用這種內容",

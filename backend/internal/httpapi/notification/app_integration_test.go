@@ -48,8 +48,8 @@ func (f fakeStores) ActingStore(_ context.Context, accountID int64, c seller.Cap
 var (
 	epoch      = time.Date(2026, 11, 24, 0, 0, 0, 0, time.UTC)
 	suspendID  = "0190a000-0000-7000-8000-000000000001"
-	paramsSusp = `{"account_id":7,"suspension_id":"` + suspendID + `","category":"SPAM","suspended_at":"2026-11-23T04:30:00Z"}`
-	paramsLift = `{"account_id":7,"suspension_id":"` + suspendID + `","released_at":"2026-11-23T04:30:00Z"}`
+	paramsSusp = `{"account_id":7,"measure_id":"` + suspendID + `","kind":"ACCOUNT_SUSPENSION","category":"SPAM","occurred_at":"2026-11-23T04:30:00Z"}`
+	paramsLift = `{"account_id":7,"measure_id":"` + suspendID + `","kind":"ACCOUNT_SUSPENSION","cause":"REVOKED","occurred_at":"2026-11-23T04:30:00Z"}`
 )
 
 type stack struct {

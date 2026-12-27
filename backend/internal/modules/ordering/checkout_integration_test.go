@@ -36,7 +36,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/lockorder"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -981,7 +980,7 @@ func TestARestrictedBuyerReplaysAPlacedCheckoutAndCannotPlaceAnother(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := f.buyers.RestrictBuyer(ctx, buyer.RestrictInput{BuyerID: owner.BuyerID, Category: policy.Fraud, SourceRef: "case:1"}); err != nil {
+	if err := f.buyers.RestrictBuyer(ctx, buyer.RestrictInput{MeasureID: uuid.New(), BuyerID: owner.BuyerID, At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	replay, err := f.ordering.ConfirmCheckout(ctx, req)

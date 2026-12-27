@@ -372,7 +372,6 @@ message DecideCaseRequest {
   string reason = 6;
   reserved 7;
   reserved "store_id";
-  // TAKEDOWN 必填：認定的嚴重度。
   hawkr.seller.v1alpha1.ViolationSeverity severity = 8;
 }
 

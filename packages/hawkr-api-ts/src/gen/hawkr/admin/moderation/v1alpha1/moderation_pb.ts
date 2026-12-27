@@ -721,8 +721,6 @@ export type DecideCaseRequest = Message<"hawkr.admin.moderation.v1alpha1.DecideC
   reason: string;
 
   /**
-   * TAKEDOWN 必填：認定的嚴重度。
-   *
    * @generated from field: hawkr.seller.v1alpha1.ViolationSeverity severity = 8;
    */
   severity: ViolationSeverity;

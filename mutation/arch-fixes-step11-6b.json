@@ -1,40 +1,13 @@
 {
   "mutants": [
     {
-      "id": "one-row-per-buyer",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/buyer/db/migrations/20261227090425_buyer_restrictions.sql",
-      "old": "(\"buyer_id\", \"source_ref\") WHERE",
-      "new": "(\"buyer_id\") WHERE",
-      "test": "internal/modules/buyer ^TestEachSourceRestrictsUntilEveryOneIsLifted$",
-      "why": "唯一規則變成一個買家一筆，第二個來源寫不進去"
-    },
-    {
       "id": "same-source-inserts-again",
       "stack": "go-integration",
       "file": "backend/internal/modules/buyer/internal/restriction/restriction.go",
-      "old": "if err == nil {\n\t\t\trec = restrictionOf(current)",
-      "new": "if err == nil && false {\n\t\t\trec = restrictionOf(current)",
-      "test": "internal/modules/buyer ^TestEachSourceRestrictsUntilEveryOneIsLifted$",
-      "why": "重送同一來源不回既有紀錄"
-    },
-    {
-      "id": "second-source-publishes-again",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/buyer/internal/restriction/restriction.go",
-      "old": "if restricted {\n\t\t\treturn nil\n\t\t}\n\t\treturn events.Publish(ctx, s.deps.Events, model.BuyerRestricted{",
-      "new": "if restricted && false {\n\t\t\treturn nil\n\t\t}\n\t\treturn events.Publish(ctx, s.deps.Events, model.BuyerRestricted{",
-      "test": "internal/modules/buyer ^TestEachSourceRestrictsUntilEveryOneIsLifted$",
-      "why": "第二個來源再發一次成立事件"
-    },
-    {
-      "id": "lifting-one-source-publishes",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/buyer/internal/restriction/restriction.go",
-      "old": "if restricted {\n\t\t\treturn nil\n\t\t}\n\t\treturn events.Publish(ctx, s.deps.Events, model.BuyerRestrictionLifted{",
-      "new": "if restricted && false {\n\t\t\treturn nil\n\t\t}\n\t\treturn events.Publish(ctx, s.deps.Events, model.BuyerRestrictionLifted{",
-      "test": "internal/modules/buyer ^TestEachSourceRestrictsUntilEveryOneIsLifted$",
-      "why": "還有來源未解除就發解除事件"
+      "old": "MeasureID: in.MeasureID, BuyerID: in.BuyerID, Now: in.At",
+      "new": "MeasureID: uuid.NewV7(), BuyerID: in.BuyerID, Now: in.At",
+      "test": "internal/modules/buyer ^TestARestrictionHoldsUntilItIsLiftedOrItsEndPasses$",
+      "why": "同一筆措施重送多寫一列"
     },
     {
       "id": "released-rows-still-restrict",
@@ -42,8 +15,8 @@
       "file": "backend/internal/modules/buyer/internal/store/restrictions.sql.go",
       "old": "    WHERE buyer_id = $1 AND released_at IS NULL",
       "new": "    WHERE buyer_id = $1",
-      "test": "internal/modules/buyer ^TestEachSourceRestrictsUntilEveryOneIsLifted$",
-      "why": "解除過的列仍算受限"
+      "test": "internal/modules/buyer ^TestARestrictionHoldsUntilItIsLiftedOrItsEndPasses$",
+      "why": "已解除的限制仍生效"
     },
     {
       "id": "closed-buyer-can-be-restricted",
@@ -58,46 +31,19 @@
       "id": "restriction-reads-without-the-lock",
       "stack": "go-integration",
       "file": "backend/internal/modules/buyer/internal/restriction/restriction.go",
-      "old": "q.LockBuyerForTransition(ctx, buyerID)",
-      "new": "q.ByID(ctx, buyerID)",
+      "old": "buyerRow, err := q.LockBuyerForTransition(ctx, buyerID)",
+      "new": "buyerRow, err := q.ByID(ctx, buyerID)",
       "test": "internal/modules/buyer ^TestRestrictionWaitsForClosingAndIsRejected$",
-      "why": "限制不鎖買家列，與關閉並行時寫進已關閉的買家"
-    },
-    {
-      "id": "reserved-release-reason-accepted",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/buyer/internal/restriction/restriction.go",
-      "old": "if reason == model.ReleaseReasonAccountDeleted {",
-      "new": "if reason == model.ReleaseReasonAccountDeleted && false {",
-      "test": "internal/modules/buyer ^TestRestrictionInputsAndBuyerStates$",
-      "why": "手動解除可以用帳號刪除保留的原因"
-    },
-    {
-      "id": "unknown-category-reaches-the-database",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/buyer/internal/restriction/restriction.go",
-      "old": "if !slices.Contains(policy.Values(), in.Category) {",
-      "new": "if !slices.Contains(policy.Values(), in.Category) && false {",
-      "test": "internal/modules/buyer ^TestRestrictionInputsAndBuyerStates$",
-      "why": "類別不在政策分類時不回輸入錯誤"
-    },
-    {
-      "id": "blank-source-reaches-the-database",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/buyer/internal/restriction/restriction.go",
-      "old": "if ref == \"\" {",
-      "new": "if ref == \"\" && false {",
-      "test": "internal/modules/buyer ^TestRestrictionInputsAndBuyerStates$",
-      "why": "空白的來源參照不回輸入錯誤"
+      "why": "限制不鎖買家列"
     },
     {
       "id": "closing-keeps-the-restriction",
       "stack": "go-integration",
       "file": "backend/internal/modules/buyer/internal/deletion/deletion.go",
-      "old": "BuyerID: current.BuyerID, Now: now, ReleaseReason: &reason",
-      "new": "BuyerID: -current.BuyerID, Now: now, ReleaseReason: &reason",
+      "old": "BuyerID: current.BuyerID, Now: now}",
+      "new": "BuyerID: -current.BuyerID, Now: now}",
       "test": "internal/modules/buyer ^TestRestrictionInputsAndBuyerStates$",
-      "why": "買家關閉後限制沒有解除"
+      "why": "關閉買家不解除限制"
     },
     {
       "id": "require-by-buyer-never-denies",
@@ -105,17 +51,17 @@
       "file": "backend/internal/modules/buyer/internal/restriction/restriction.go",
       "old": "if restricted {\n\t\treturn model.RestrictedError()\n\t}\n\treturn nil\n}\n\nfunc (s *Service) RequireAccount",
       "new": "if restricted && false {\n\t\treturn model.RestrictedError()\n\t}\n\treturn nil\n}\n\nfunc (s *Service) RequireAccount",
-      "test": "internal/modules/buyer ^TestEachSourceRestrictsUntilEveryOneIsLifted$",
+      "test": "internal/modules/buyer ^TestARestrictionHoldsUntilItIsLiftedOrItsEndPasses$",
       "why": "模組檢查永遠放行"
     },
     {
       "id": "require-by-account-never-denies",
       "stack": "go-integration",
       "file": "backend/internal/modules/buyer/internal/restriction/restriction.go",
-      "old": "restricted, err := s.q(ctx).IsRestrictedByAccount(ctx, accountID)\n",
-      "new": "restricted, err := s.q(ctx).IsRestrictedByAccount(ctx, accountID)\n\trestricted = false\n",
-      "test": "internal/modules/buyer ^TestEachSourceRestrictsUntilEveryOneIsLifted$",
-      "why": "入口檢查永遠放行"
+      "old": "\tif err != nil {\n\t\treturn false, fmt.Errorf(\"buyer：讀取帳號 %d 的買家是否受限",
+      "new": "\trestricted = false\n\tif err != nil {\n\t\treturn false, fmt.Errorf(\"buyer：讀取帳號 %d 的買家是否受限",
+      "test": "internal/modules/buyer ^TestARestrictionHoldsUntilItIsLiftedOrItsEndPasses$",
+      "why": "依帳號的檢查永遠放行"
     },
     {
       "id": "restricted-is-not-found",
@@ -193,28 +139,28 @@
       "id": "restriction-not-notified",
       "stack": "go",
       "file": "backend/internal/modules/notification/subscriptions.go",
-      "old": "\t\tnotify(m.OnBuyerRestricted, \"buyer_restricted\"),\n",
+      "old": "\t\tnotify(m.OnBuyerMeasureCreated, \"buyer_measure_issued\"),\n",
       "new": "",
       "test": "internal/modules/notification ^TestSubscriptionsMatchTheEventAdjudication$",
-      "why": "限制成立不發通知"
+      "why": "措施成立不通知"
     },
     {
       "id": "restriction-notifies-the-store-audience",
       "stack": "go-integration",
       "file": "backend/internal/modules/notification/internal/registry/account.go",
-      "old": "Name:              \"buyer_restricted\",\n\tAudiences:         []model.Audience{model.AudienceBuyer},",
-      "new": "Name:              \"buyer_restricted\",\n\tAudiences:         []model.Audience{model.AudienceStore},",
-      "test": "internal/modules/notification ^TestBuyerRestrictionEventsReachOnlyTheBuyerAudience$",
-      "why": "通知發給店家受眾"
+      "old": "d.Audiences = []model.Audience{model.AudienceBuyer}",
+      "new": "d.Audiences = []model.Audience{model.AudienceStore}",
+      "test": "internal/modules/notification ^TestBuyerMeasureEventsReachOnlyTheBuyerAudience$",
+      "why": "買家措施通知送到店家受眾"
     },
     {
       "id": "notice-omits-what-stays",
       "stack": "go",
       "file": "backend/internal/modules/notification/internal/text/text_gen.go",
-      "old": "既有訂單的收貨、售後、付款與取消不受影響，",
-      "new": "",
+      "old": "直到解除為止：不能下單、接受報價、寫評價、留言、在討論區發言、聊天、按讚、分享、追蹤店家、領取優惠券、使用購物車或發布詢價。既有訂單的收貨、售後、付款與取消不受影響，",
+      "new": "直到解除為止：不能下單、接受報價、寫評價、留言、在討論區發言、聊天、按讚、分享、追蹤店家、領取優惠券、使用購物車或發布詢價。",
       "test": "internal/modules/notification/internal/registry ^TestBuyerRestrictionTextsSayWhatIsBlockedAndWhatStays$",
-      "why": "通知沒有說明既有訂單不受影響"
+      "why": "限制通知漏掉不受影響的部分"
     },
     {
       "id": "add-to-cart-is-allowed",

@@ -249,6 +249,7 @@ type ModerationMeasure struct {
 	RevokedCascadeFromMeasureID *uuid.UUID
 	SourceAuthorityOrderID      *uuid.UUID
 	CancelUnshippedOrders       bool
+	EndNotifiedAt               *time.Time
 }
 
 type ModerationMeasureContent struct {

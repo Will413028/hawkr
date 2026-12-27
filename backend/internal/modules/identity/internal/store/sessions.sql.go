@@ -211,12 +211,21 @@ func (q *Queries) RenewSession(ctx context.Context, arg RenewSessionParams) (int
 
 const resolveSession = `-- name: ResolveSession :one
 SELECT s.id, s.account_id, s.client, s.last_used_at, s.absolute_expires_at,
-       a.suspended_at, a.deleted_at,
+       x.suspended_at, a.deleted_at,
        ARRAY(SELECT r.role FROM identity.account_roles r WHERE r.account_id = a.id ORDER BY r.role)::text[] AS roles
 FROM identity.sessions s
 JOIN identity.accounts a ON a.id = s.account_id
-WHERE s.token_hash = $1
+LEFT JOIN identity.account_suspensions x
+  ON x.account_id = a.id AND x.released_at IS NULL AND (x.ends_at IS NULL OR x.ends_at > $1::timestamptz)
+WHERE s.token_hash = $2
+ORDER BY x.suspended_at, x.measure_id
+LIMIT 1
 `
+
+type ResolveSessionParams struct {
+	Now       time.Time
+	TokenHash []byte
+}
 
 type ResolveSessionRow struct {
 	ID                uuid.UUID
@@ -229,8 +238,8 @@ type ResolveSessionRow struct {
 	Roles             []string
 }
 
-func (q *Queries) ResolveSession(ctx context.Context, tokenHash []byte) (ResolveSessionRow, error) {
-	row := q.db.QueryRow(ctx, resolveSession, tokenHash)
+func (q *Queries) ResolveSession(ctx context.Context, arg ResolveSessionParams) (ResolveSessionRow, error) {
+	row := q.db.QueryRow(ctx, resolveSession, arg.Now, arg.TokenHash)
 	var i ResolveSessionRow
 	err := row.Scan(
 		&i.ID,
