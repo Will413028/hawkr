@@ -151,6 +151,7 @@
 | `BuyerOrderView(buyerID, orderNo) OrderDetail` | 不是這個買家的訂單回查無 |
 | `OrderShipments([]orderID) map[orderID][]OrderShipment` | 沒有出貨的訂單不在結果裡；不檢查訂單屬於誰，呼叫端傳自己已經授權過的訂單 |
 | `OrderAfterSales([]orderID) map[orderID]AfterSales` | 退貨與「未收到」申請各依申請時間舊到新；沒有申請過的訂單不在結果裡；同樣不檢查訂單屬於誰 |
+| `ReportableOrder(buyerID, storeID, productID, orderNo)` | 檢舉可附的訂單：是這個買家在這個店家的訂單，`productID` 非空時明細含該商品；任一不符與訂單不存在都回同一個查無訂單。在呼叫端的 transaction 內呼叫，不鎖列。尚無呼叫端 |
 
 訂單的退款口徑只定義在 `ordering.order_refunds`（`db/objects.sql`），上表的查詢、期限 job 與下列發布函式都讀它；退款依據已撤銷（`refund_revoked_at` 有值）的列不計入：
 

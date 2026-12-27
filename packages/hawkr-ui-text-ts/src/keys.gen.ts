@@ -523,12 +523,15 @@ export type UiTextKey =
 	| "review.Review.rating_label_4"
 	| "review.Review.rating_label_5"
 	| "review.ReviewAuthor.anonymous_name"
+	| "seller.ContentKind.CONTENT_KIND_BUYER"
 	| "seller.ContentKind.CONTENT_KIND_CHAT_MESSAGE"
 	| "seller.ContentKind.CONTENT_KIND_COMMENT"
 	| "seller.ContentKind.CONTENT_KIND_FORUM_ENTRY"
 	| "seller.ContentKind.CONTENT_KIND_POST"
 	| "seller.ContentKind.CONTENT_KIND_PRODUCT"
+	| "seller.ContentKind.CONTENT_KIND_REVIEW"
 	| "seller.ContentKind.CONTENT_KIND_REVIEW_REPLY"
+	| "seller.ContentKind.CONTENT_KIND_STORE"
 	| "seller.InquiryKind.INQUIRY_KIND_EXPLANATION"
 	| "seller.InquiryKind.INQUIRY_KIND_RECORDS"
 	| "seller.InquiryReplyChannel.INQUIRY_REPLY_CHANNEL_EMAIL"
@@ -2213,6 +2216,9 @@ const SELLER_CONTENT_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
 	4: "seller.ContentKind.CONTENT_KIND_CHAT_MESSAGE",
 	5: "seller.ContentKind.CONTENT_KIND_REVIEW_REPLY",
 	6: "seller.ContentKind.CONTENT_KIND_PRODUCT",
+	7: "seller.ContentKind.CONTENT_KIND_REVIEW",
+	8: "seller.ContentKind.CONTENT_KIND_BUYER",
+	9: "seller.ContentKind.CONTENT_KIND_STORE",
 };
 
 export function sellerContentKind(v: ContentKind): UiMessage | undefined {

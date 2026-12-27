@@ -123,3 +123,7 @@ A7-D7：社群內容（店家貼文、留言、討論區留言）的下架是店
 - 兩張關店原因表的 `measure_id` 生成欄只為外鍵存在，隨外鍵刪除；`source_id` 就是來源識別碼。
 - `store_closure_reasons.released_at` 是新欄位。必要條件：關店原因是歷史列、終止要全部撤銷才能重開，而 `closing` 不再讀措施表，撤銷的事實只能記在原因列上。
 - 終止生效與對帳 job、預告終止結束、作廢待審、延長證據保全與申覆保全由 `measure` 執行，以 `StoreClosed`、`StoreRetired`、`StoreOpened` 的指名訂閱觸發；`retain` 只剩來函的保全。
+
+## 架構審查步驟 11-8b：店家快照（2026-12-27）
+
+- 店家檢舉原本不凍結內容。快照沿用 `buyer`、`catalog` 的「呼叫端 transaction 內先鎖對象、再凍結」與共用的 `platform/evidence` 保存與清除：必要條件是檢舉後店家能改掉被檢舉的內容（ADR `docs/adr/2026-12-26-unified-moderation-cases-and-buyer-restrictions.md`）。快照由 seller 擁有，不讓 moderation 讀 seller 的表。

@@ -31,8 +31,8 @@ const (
 	OwnerReview  Owner = "review"
 	OwnerBuyer   Owner = "buyer"
 	OwnerCatalog Owner = "catalog"
+	OwnerSeller  Owner = "seller"
 
-	OwnerSeller   Owner = "seller"
 	OwnerIdentity Owner = "identity"
 )
 
@@ -277,19 +277,14 @@ func (r *Registry) requireTx(ctx context.Context) error {
 }
 
 func validOwner(owner Owner) bool {
-	return validSnapshotOwner(owner) || owner == OwnerSeller || owner == OwnerIdentity
+	return validSnapshotOwner(owner) || owner == OwnerIdentity
 }
 
-func validSnapshotOwner(owner Owner) bool {
-	switch owner {
-	case OwnerSocial, OwnerIM, OwnerReview, OwnerBuyer, OwnerCatalog:
-		return true
-	case OwnerSeller, OwnerIdentity:
-		return false
-	default:
-		return false
-	}
+func SnapshotOwners() []Owner {
+	return []Owner{OwnerSocial, OwnerIM, OwnerReview, OwnerBuyer, OwnerCatalog, OwnerSeller}
 }
+
+func validSnapshotOwner(owner Owner) bool { return slices.Contains(SnapshotOwners(), owner) }
 
 func validHolder(holder Holder) bool {
 	return holder.ID != uuid.Nil() && (holder.Kind == HolderMeasure || holder.Kind == HolderReportCase || holder.Kind == HolderAuthorityOrder || holder.Kind == HolderMatchReview || holder.Kind == HolderAppeal)

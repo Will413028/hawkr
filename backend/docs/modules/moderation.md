@@ -31,6 +31,13 @@
 - 案件：`INSERT … ON CONFLICT DO NOTHING` 之後讀進行中的案件；一個對象至多一個進行中案件（內容與買家兩個 partial UNIQUE），檢舉掛進它。結案後新檢舉開新案件。
 - 證據：social（POST、COMMENT、FORUM_ENTRY）、im（CHAT_MESSAGE）、review（REVIEW、REVIEW_REPLY）與 buyer（BUYER）在檢舉 transaction 內凍結版本，owner snapshot 以案件 ID 作 `capture_id` 並與首個 `REPORT_CASE` hold 原子提交；重報同案件、同版本重用快照。`reports` 只存 owner 種類與 snapshot ID。REVIEW 保存評分、本文、圖片與店家回覆；BUYER 保存顯示名稱與頭像；圖片由 owner 複製至 SECURE。im 凍結目標訊息與 seq 前後各 5 則，隱藏或抹除的前後文是墓碑，且檢舉人必須是對話一方。owner freeze 的 typed NotFound 由 moderation 映射為 `ReportContentNotFound` 或 `ReportBuyerNotFound`；不可用圖片也映射為 `ReportContentNotFound`。下架措施沿用案件指向的 snapshot，另加 `MEASURE` preservation hold。
 
+### 2.1 合併後的類別、嚴重度與期限（`platform/policy`，尚未接入任何入口）
+
+- 適用表的對象是內容種類六種加評價、買家、店家（`contentkind.Subjects()`，proto `seller.v1alpha1.ContentKind`）。下架內容的種類仍是六種（`contentkind.Values()`）。評價與買家的適用類別同其他社群內容；店家等於店家可認定的類別（`store_assessable`）。
+- `ReporterSelectableFor(kind)` 是適用類別去掉平台濫用、加上其他；未知對象回空清單。食安只在商品與店家。
+- `Category.DefaultSeverity`：食安 CRITICAL；禁售、無照販售、偽造認證、詐騙、個資、色情、騷擾、仇恨 HIGH；侵權、仿冒、冒充、誤導 MEDIUM；場外交易、垃圾訊息、其他 LOW。平台濫用不能被檢舉，沒有預設值。
+- `Severity.ResponseLimit`：CRITICAL 24、HIGH 72、MEDIUM 168、LOW 336 小時；`Category.ResponseLimit` 除食安是 4 小時外取預設嚴重度的時限。規則見 ADR `docs/adr/2026-12-27-unified-moderation-case-rules.md`「期限」。
+
 ## 3. 處理案件（DecideCase）
 
 - 輸入：案件、管理員看到的版本、決定。`NO_VIOLATION` 不帶其他欄位；`VIOLATION` 帶認定類別、處置種類與給作者的理由（必填、最多 500 字）。

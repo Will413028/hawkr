@@ -156,10 +156,21 @@ func TestApplicabilityTableIsExplicit(t *testing.T) {
 		Fraud, OffPlatformTrade, Impersonation, Hate, SexualContent,
 	}
 	community := CommunityAssessable()
-	for _, kind := range contentkind.Values() {
+	storeLevel := []Category{
+		FoodSafety, ProhibitedGoods, UnlicensedSale, MisleadingInfo, FakeCertification, Counterfeit, IPInfringement,
+		Fraud, OffPlatformTrade, Privacy, Impersonation, PlatformAbuse,
+	}
+	kinds := contentkind.Subjects()
+	if want := []contentkind.Kind{"POST", "COMMENT", "FORUM_ENTRY", "CHAT_MESSAGE", "REVIEW_REPLY", "PRODUCT", "REVIEW", "BUYER", "STORE"}; !slices.Equal(kinds, want) {
+		t.Fatalf("Subjects() = %v，預期 %v", kinds, want)
+	}
+	for _, kind := range kinds {
 		want := community
 		if kind == contentkind.Product {
 			want = product
+		}
+		if kind == contentkind.Store {
+			want = storeLevel
 		}
 		if got := AppliesTo(kind); !slices.Equal(got, want) {
 			t.Errorf("AppliesTo(%s) = %v，預期 %v", kind, got, want)

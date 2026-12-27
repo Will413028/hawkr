@@ -1382,6 +1382,33 @@ func (q *Queries) ListStoreOrderStats(ctx context.Context, since time.Time) ([]L
 	return items, nil
 }
 
+const reportableOrder = `-- name: ReportableOrder :one
+SELECT o.id
+FROM ordering.orders o
+WHERE o.buyer_id = $1 AND o.store_id = $2 AND o.order_no = $3
+  AND ($4::uuid IS NULL
+    OR EXISTS (SELECT 1 FROM ordering.order_items i WHERE i.order_id = o.id AND i.product_id = $4::uuid))
+`
+
+type ReportableOrderParams struct {
+	BuyerID   int64
+	StoreID   int64
+	OrderNo   string
+	ProductID *uuid.UUID
+}
+
+func (q *Queries) ReportableOrder(ctx context.Context, arg ReportableOrderParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, reportableOrder,
+		arg.BuyerID,
+		arg.StoreID,
+		arg.OrderNo,
+		arg.ProductID,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const searchOrderPage = `-- name: SearchOrderPage :many
 SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at, o.transfer_accepted_at, o.buyer_deleted_at, o.personal_data_cleared_at, o.recipient_hidden_at
 FROM ordering.orders o

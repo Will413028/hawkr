@@ -244,7 +244,7 @@ func targetKind(kind contentkind.Kind) (model.TargetKind, error) {
 		return model.TargetComment, nil
 	case contentkind.ForumEntry:
 		return model.TargetForumEntry, nil
-	case contentkind.ChatMessage, contentkind.ReviewReply, contentkind.Product:
+	case contentkind.ChatMessage, contentkind.ReviewReply, contentkind.Product, contentkind.Review, contentkind.Buyer, contentkind.Store:
 		return "", fmt.Errorf("social: %s is not social content", kind)
 	default:
 		return "", fmt.Errorf("social: %s is not social content", kind)

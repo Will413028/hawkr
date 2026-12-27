@@ -466,7 +466,7 @@ func (s *Service) retainCaseEvidence(ctx context.Context, caseID uuid.UUID, at t
 		return errors.New("moderation: case evidence retention has no applicable period")
 	}
 	holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID}
-	for _, owner := range []preservation.Owner{preservation.OwnerSocial, preservation.OwnerIM, preservation.OwnerReview, preservation.OwnerBuyer, preservation.OwnerCatalog} {
+	for _, owner := range preservation.SnapshotOwners() {
 		if err := s.pres.SetUntil(ctx, owner, holder, until); err != nil {
 			return err
 		}

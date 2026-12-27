@@ -1132,6 +1132,9 @@ public nonisolated enum Hawkr_Seller_V1alpha1_ContentKind: SwiftProtobuf.Enum, S
   /// 店家對評價的回覆（ID 是評價的 ID）。
   case reviewReply // = 5
   case product // = 6
+  case review // = 7
+  case buyer // = 8
+  case store // = 9
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -1147,6 +1150,9 @@ public nonisolated enum Hawkr_Seller_V1alpha1_ContentKind: SwiftProtobuf.Enum, S
     case 4: self = .chatMessage
     case 5: self = .reviewReply
     case 6: self = .product
+    case 7: self = .review
+    case 8: self = .buyer
+    case 9: self = .store
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -1160,6 +1166,9 @@ public nonisolated enum Hawkr_Seller_V1alpha1_ContentKind: SwiftProtobuf.Enum, S
     case .chatMessage: return 4
     case .reviewReply: return 5
     case .product: return 6
+    case .review: return 7
+    case .buyer: return 8
+    case .store: return 9
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -1173,6 +1182,9 @@ public nonisolated enum Hawkr_Seller_V1alpha1_ContentKind: SwiftProtobuf.Enum, S
     .chatMessage,
     .reviewReply,
     .product,
+    .review,
+    .buyer,
+    .store,
   ]
 
 }
@@ -5953,7 +5965,7 @@ nonisolated extension Hawkr_Seller_V1alpha1_MeasureKind: SwiftProtobuf._ProtoNam
 }
 
 nonisolated extension Hawkr_Seller_V1alpha1_ContentKind: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0CONTENT_KIND_UNSPECIFIED\0\u{1}CONTENT_KIND_POST\0\u{1}CONTENT_KIND_COMMENT\0\u{1}CONTENT_KIND_FORUM_ENTRY\0\u{1}CONTENT_KIND_CHAT_MESSAGE\0\u{1}CONTENT_KIND_REVIEW_REPLY\0\u{1}CONTENT_KIND_PRODUCT\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0CONTENT_KIND_UNSPECIFIED\0\u{1}CONTENT_KIND_POST\0\u{1}CONTENT_KIND_COMMENT\0\u{1}CONTENT_KIND_FORUM_ENTRY\0\u{1}CONTENT_KIND_CHAT_MESSAGE\0\u{1}CONTENT_KIND_REVIEW_REPLY\0\u{1}CONTENT_KIND_PRODUCT\0\u{1}CONTENT_KIND_REVIEW\0\u{1}CONTENT_KIND_BUYER\0\u{1}CONTENT_KIND_STORE\0")
 }
 
 nonisolated extension Hawkr_Seller_V1alpha1_ContentSnapshotState: SwiftProtobuf._ProtoNameProviding {

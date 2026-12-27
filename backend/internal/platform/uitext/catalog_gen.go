@@ -2854,6 +2854,12 @@ func (t Text) SellerContentKind(v string) (Message, bool) {
 		return CatalogMessage("seller.ContentKind.CONTENT_KIND_REVIEW_REPLY", ZhTW, "評價回覆"), true
 	case "PRODUCT":
 		return CatalogMessage("seller.ContentKind.CONTENT_KIND_PRODUCT", ZhTW, "商品"), true
+	case "REVIEW":
+		return CatalogMessage("seller.ContentKind.CONTENT_KIND_REVIEW", ZhTW, "評價"), true
+	case "BUYER":
+		return CatalogMessage("seller.ContentKind.CONTENT_KIND_BUYER", ZhTW, "買家"), true
+	case "STORE":
+		return CatalogMessage("seller.ContentKind.CONTENT_KIND_STORE", ZhTW, "店家"), true
 	}
 	return Message{}, false
 }

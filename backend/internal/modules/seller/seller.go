@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/block"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/closing"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/devseed"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/evidence"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/exposure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/kyc"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
@@ -103,6 +104,7 @@ type Module struct {
 	purge      *purge.Service
 	block      *block.Service
 	devSeed    *devseed.Service
+	evidence   *evidence.Service
 }
 
 func New(d Deps) *Module {
@@ -150,6 +152,7 @@ func newModule(d ports) *Module {
 		purge:      purge.New(purge.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Now: d.Now, Parties: d.Parties}),
 		block:      block.New(block.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Parties: d.Parties}),
 		devSeed:    devseed.New(devseed.Deps{DB: d.DB, KYC: kycService, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Now: d.Now}),
+		evidence:   evidence.New(d.DB, d.Media, exposures, d.Parties.Stores, d.Now, uuid.NewV7),
 	}
 }
 
@@ -603,6 +606,7 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 	m.purge.AddWorkers(workers)
 	m.profile.AddWorkers(workers)
 	m.block.AddWorkers(workers)
+	evidence.AddWorkers(workers, m.evidence)
 }
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
@@ -611,5 +615,29 @@ func (m *Module) PeriodicJobs() []*river.PeriodicJob {
 	jobs = append(jobs, m.profile.PeriodicJobs()...)
 	jobs = append(jobs, m.block.PeriodicJobs()...)
 	jobs = append(jobs, m.kyc.PeriodicJobs()...)
+	jobs = append(jobs, evidence.PeriodicJobs()...)
 	return jobs
+}
+
+type EvidenceSnapshot = evidence.Snapshot
+type EvidenceFreezeInput = evidence.FreezeInput
+type EvidenceTarget = evidence.Target
+type EvidenceImageUnavailableError = evidence.ImageUnavailableError
+type EvidenceContent = evidence.Content
+type EvidenceImage = evidence.Image
+
+func (m *Module) LockReportEvidenceTarget(ctx context.Context, in EvidenceFreezeInput) (EvidenceTarget, error) {
+	return m.evidence.LockTarget(ctx, in)
+}
+
+func (m *Module) FreezeReportEvidence(ctx context.Context, target EvidenceTarget, caseID uuid.UUID) (EvidenceSnapshot, error) {
+	return m.evidence.FreezeReport(ctx, target, caseID)
+}
+
+func (m *Module) EvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]EvidenceSnapshot, error) {
+	return m.evidence.SnapshotsByIDs(ctx, ids)
+}
+
+func (m *Module) CleanupEvidence(ctx context.Context) (int64, error) {
+	return m.evidence.Cleanup(ctx)
 }

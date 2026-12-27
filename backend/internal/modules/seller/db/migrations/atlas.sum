@@ -1,4 +1,4 @@
-h1:eHJgX/0eQw23gowd7ZP6vvQDBEhs0FMCpImaLQHPKGA=
+h1:/OlmtBrDMmR2HWzfYu9M/IpoVzkfy4L9y1gky1JOo44=
 20261001160141_seller_core.sql h1:CwkU3/EUO63Cv9CPEkza/hwcQmiXl5eJ4Wh3XdVU2HU=
 20261002120004_seller_governance.sql h1:GIKp6kEwNICuLToHkdK1b9yofWozN64VZGxEc4M1NWc=
 20261002133159_seller_kyc.sql h1:w5yEs4F6A5t+cOPHmL3azLI6lrdG8YCZXttjI3B+d/0=
@@ -120,3 +120,4 @@ h1:eHJgX/0eQw23gowd7ZP6vvQDBEhs0FMCpImaLQHPKGA=
 20261226223400_seller_governance_moves_out_drop_objects.sql h1:2r6pPLZp5de1V/5owZGfA+BupSdwYII7raH4o8F35Ew=
 20261226223401_seller_governance_moves_out_schema.sql h1:+n/VyHEqGUrKPArWIBZN6GpT/ZoEaKTJgDqnj5J5wmQ=
 20261227100000_seller_bank_account_hits.sql h1:0cQkE6mzxnBs8ZdgGRCjSOIEg+cBErQGLUwkhsKw9JI=
+20261227110553_seller_evidence_snapshots.sql h1:ftulIkzQ4YCLSSLkDFk6VWVclzG9uPC2ggJlYOQvicI=

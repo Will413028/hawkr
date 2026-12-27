@@ -103,6 +103,7 @@ func ValidateContentTargets(field string, targets []TakedownContent) error {
 			want = contentkind.EvidenceOwnerReview
 		case contentkind.Product:
 			want = contentkind.EvidenceOwnerCatalog
+		case contentkind.Review, contentkind.Buyer, contentkind.Store:
 		}
 		if want == "" || t.EvidenceRef.OwnerKind != want {
 			return apperr.DeveloperOnly(apperr.KindInvalidInput, "content evidence owner module does not match").On(apperr.IndexedField(field, i))

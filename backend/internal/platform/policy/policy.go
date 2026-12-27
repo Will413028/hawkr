@@ -55,6 +55,16 @@ func Community() []Category { return []Category{Spam, Harassment, Hate, SexualCo
 
 func ReporterSelectable() []Category { return slices.Clone(acceptedSellerCreateReportRequestCategory) }
 
+func ReporterSelectableFor(kind contentkind.Kind) []Category {
+	applicable := AppliesTo(kind)
+	if len(applicable) == 0 {
+		return nil
+	}
+	return slices.DeleteFunc(Values(), func(c Category) bool {
+		return c == PlatformAbuse || c != Other && !slices.Contains(applicable, c)
+	})
+}
+
 func Assessable() []Category { return without(Values(), Other) }
 
 func StoreAssessable() []Category { return slices.Clone(storeAssessableCategoriesGenerated) }

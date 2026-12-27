@@ -536,3 +536,30 @@ func TestConcurrentMutualBuyerReportsBothSucceed(t *testing.T) {
 		}
 	}
 }
+
+func TestClosingACaseEndsItsHoldsOfEverySnapshotOwner(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	w := f.world(t)
+	ctx := context.Background()
+	reporter, _ := f.newBuyer(t)
+	report := f.submit(t, reporter, commentTarget(w.comment), policy.Spam)
+	registry := preservation.New(f.db, f.clock)
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		for _, owner := range preservation.SnapshotOwners() {
+			holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: report.Case.ID}
+			if err := registry.Place(ctx, owner, uuid.NewV7(), holder, func(context.Context, uuid.UUID) (bool, error) { return true, nil }); err != nil {
+				return err
+			}
+		}
+		return nil
+	}))
+	if _, err := f.decideHide(t, report.Case.ID, report.Case.Version); err != nil {
+		t.Fatal(err)
+	}
+	open := f.count(t, `SELECT count(*) FROM preservation.holds WHERE holder_kind = 'REPORT_CASE' AND holder_id = $1 AND until IS NULL`, report.Case.ID)
+	owners := f.count(t, `SELECT count(DISTINCT owner_module) FROM preservation.holds WHERE holder_kind = 'REPORT_CASE' AND holder_id = $1`, report.Case.ID)
+	if open != 0 || owners != len(preservation.SnapshotOwners()) {
+		t.Fatalf("結案後仍無到期日的保存登記 %d 筆，擁有者 %d 個", open, owners)
+	}
+}

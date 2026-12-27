@@ -244,3 +244,10 @@ LIMIT @page_limit::int;
 SELECT sqlc.embed(o)
 FROM ordering.orders o
 WHERE o.id = ANY (@order_ids::uuid[]);
+
+-- name: ReportableOrder :one
+SELECT o.id
+FROM ordering.orders o
+WHERE o.buyer_id = @buyer_id AND o.store_id = @store_id AND o.order_no = @order_no
+  AND (sqlc.narg(product_id)::uuid IS NULL
+    OR EXISTS (SELECT 1 FROM ordering.order_items i WHERE i.order_id = o.id AND i.product_id = sqlc.narg(product_id)::uuid));

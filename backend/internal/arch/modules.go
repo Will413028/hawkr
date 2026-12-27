@@ -237,6 +237,7 @@ var InternalDependencies = map[string]InternalGraph{
 		"purge":      {"model", "store"},
 		"block":      {"model", "store", "text"},
 		"devseed":    {"agreement", "kyc", "model", "stint", "store"},
+		"evidence":   {"exposure", "model", "store", "text"},
 		"stint":      {"model", "store", "text"},
 		"model":      {"text"}, "store": {}, "text": {},
 	}},

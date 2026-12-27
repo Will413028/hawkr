@@ -167,7 +167,7 @@ func TestGovernanceEnumsMatchTheModule(t *testing.T) {
 		"AppealUnavailableReason":        rpc.EnumMismatches[pb.AppealUnavailableReason](moderation.AppealUnavailableReasonValues()),
 		"TerminationGround":              rpc.EnumMismatches[pb.TerminationGround](moderation.TerminationGroundValues()),
 		"MeasureKind":                    rpc.EnumMismatches[pb.MeasureKind](moderation.MeasureKindValues()),
-		"ContentKind":                    rpc.EnumMismatches[pb.ContentKind](contentkind.Values()),
+		"ContentKind":                    rpc.EnumMismatches[pb.ContentKind](contentkind.Subjects()),
 		"ContentSnapshotState":           rpc.EnumMismatches[pb.ContentSnapshotState](moderation.SnapshotStateValues()),
 		"MeasureBasis":                   rpc.EnumMismatches[pb.MeasureBasis](moderation.BasisValues()),
 		"MeasureState":                   rpc.EnumMismatches[pb.MeasureState](moderation.MeasureStateValues()),

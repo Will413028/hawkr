@@ -1,30 +1,25 @@
 package sanction
 
 import (
-	"slices"
 	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-type Severity string
+type Severity = policy.Severity
 
 const (
-	SeverityLow Severity = "LOW"
+	SeverityLow = policy.SeverityLow
 
-	SeverityMedium Severity = "MEDIUM"
+	SeverityMedium = policy.SeverityMedium
 
-	SeverityHigh Severity = "HIGH"
+	SeverityHigh = policy.SeverityHigh
 
-	SeverityCritical Severity = "CRITICAL"
+	SeverityCritical = policy.SeverityCritical
 )
 
-func SeverityValues() []Severity {
-	return []Severity{SeverityLow, SeverityMedium, SeverityHigh, SeverityCritical}
-}
-
-func (s Severity) Rank() int { return slices.Index(SeverityValues(), s) }
+func SeverityValues() []Severity { return policy.SeverityValues() }
 
 type ViolationStatus string
 

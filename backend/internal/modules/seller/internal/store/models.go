@@ -55,6 +55,18 @@ type SellerAgreementAcceptance struct {
 	PiiPurgedAt        *time.Time
 }
 
+type SellerEvidenceSnapshot struct {
+	ID            uuid.UUID
+	CaptureID     uuid.UUID
+	ContentKind   string
+	ContentID     int64
+	StoreID       int64
+	CapturedAt    time.Time
+	Content       []byte
+	ContentSha256 []byte
+	CreatedAt     time.Time
+}
+
 type SellerKycApplication struct {
 	ApplicationID             uuid.UUID
 	StoreID                   int64

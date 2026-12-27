@@ -23,6 +23,12 @@ public func assessableFor(_ kind: Hawkr_Seller_V1alpha1_ContentKind) -> [Hawkr_C
     return [4, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17].compactMap(Hawkr_Common_V1alpha1_PolicyCategory.init(rawValue:))
   case 6:
     return [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 16, 17].compactMap(Hawkr_Common_V1alpha1_PolicyCategory.init(rawValue:))
+  case 7:
+    return [4, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17].compactMap(Hawkr_Common_V1alpha1_PolicyCategory.init(rawValue:))
+  case 8:
+    return [4, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17].compactMap(Hawkr_Common_V1alpha1_PolicyCategory.init(rawValue:))
+  case 9:
+    return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].compactMap(Hawkr_Common_V1alpha1_PolicyCategory.init(rawValue:))
   default:
     return []
   }

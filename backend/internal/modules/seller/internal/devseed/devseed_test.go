@@ -14,7 +14,7 @@ import (
 )
 
 func TestEverySellerTableHasASeedDecision(t *testing.T) {
-	kept := []string{"stores", "store_closures"}
+	kept := []string{"stores", "store_closures", "evidence_snapshots"}
 	schema, err := os.ReadFile("../../db/schema.sql")
 	if err != nil {
 		t.Fatal(err)

@@ -1937,6 +1937,12 @@ extension Hawkr_Seller_V1alpha1_ContentKind {
       return "評價回覆"
     case (.zhTw, 6), (.en, 6):
       return "商品"
+    case (.zhTw, 7), (.en, 7):
+      return "評價"
+    case (.zhTw, 8), (.en, 8):
+      return "買家"
+    case (.zhTw, 9), (.en, 9):
+      return "店家"
     default:
       return nil
     }

@@ -154,6 +154,12 @@ func (s *Schema) policyApplicability() (*policyApplicability, error) {
 		if len(categories) == 0 {
 			return nil, fmt.Errorf("%s：沒有政策類別適用於 %s", contentKindEnum, kind.Name())
 		}
+		if kind.Name() == protoreflect.Name(contentEnum.Prefix+"STORE") {
+			if !sameEnumValues(result.store, categories) {
+				return nil, fmt.Errorf("%s：STORE 的適用類別必須等於 %s 的類別", contentKindEnum, storeAssessableOption)
+			}
+			continue
+		}
 		if kind.Number() != product.Number() {
 			result.communityKinds = append(result.communityKinds, kind)
 		}
@@ -165,7 +171,7 @@ func (s *Schema) policyApplicability() (*policyApplicability, error) {
 	for _, kind := range result.communityKinds[1:] {
 		categories := categoriesForKind(policyEnum.Desc, rows, kind.Name())
 		if !sameEnumValues(result.community, categories) {
-			return nil, fmt.Errorf("%s：非 PRODUCT 的適用類別必須一致", contentKindEnum)
+			return nil, fmt.Errorf("%s：PRODUCT 與 STORE 以外的適用類別必須一致", contentKindEnum)
 		}
 	}
 	return result, nil

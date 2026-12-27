@@ -10,7 +10,7 @@ CREATE TABLE preservation.holds (
     placed_at TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (subject_kind, owner_module, subject_id, holder_kind, holder_id),
     CONSTRAINT holds_subject_owner_check CHECK (
-        (subject_kind = 'EVIDENCE_SNAPSHOT' AND owner_module IN ('social', 'im', 'review', 'buyer', 'catalog'))
+        (subject_kind = 'EVIDENCE_SNAPSHOT' AND owner_module IN ('social', 'im', 'review', 'buyer', 'catalog', 'seller'))
         OR (subject_kind = 'STORE' AND owner_module = 'seller')
         OR (subject_kind = 'ACCOUNT' AND owner_module = 'identity')
     ),

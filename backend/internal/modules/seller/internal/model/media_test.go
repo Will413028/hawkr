@@ -39,6 +39,10 @@ func (s *stubMedia) Confirm(_ context.Context, _ media.Uploader, token string, w
 
 func (*stubMedia) MarkDeleted(context.Context, []uuid.UUID) error { return nil }
 
+func (*stubMedia) CopyToSecure(context.Context, media.Uploader, uuid.UUID) (uuid.UUID, error) {
+	return uuid.NewV7(), nil
+}
+
 func (s *stubMedia) ReadSecure(_ context.Context, id uuid.UUID) (io.ReadCloser, string, error) {
 	if s.readErr != nil {
 		return nil, "", s.readErr
