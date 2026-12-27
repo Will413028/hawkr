@@ -76,7 +76,8 @@ CHECK：
 
 索引：`(evidence_owner_kind, evidence_snapshot_id)`，與 `(report_id) WHERE cleared_at IS NULL`。
 
-### 1.4 `report_evidence`
+### 1.4 `submission_evidence`（取代 `report_evidence`）
+- 舊的 `report_evidence`、`report_supplements` 外鍵指向 `store_reports`，店家檢舉切換前不能動：S8 新建這張表，S9 刪除兩張舊表並改指 `evidence_accesses`。S5 不支援附件。
 - PK `(report_id, submission_seq, position)`，position 0 到 4；FK 指向 `report_submissions`。
 - asset_id 與 object_key 改成可空，加 cleared_at。CHECK：未清除時兩者必填，已清除時兩者為 NULL。列保留，因為 `evidence_accesses` 指向它。
 - 單筆合計 20 個由 Go 在鎖住檢舉列後計算。
@@ -156,8 +157,8 @@ CHECK：
 | reporter_daily_counts | 100 | 保留 |
 | store_cases | 113 | 併入 `cases`，刪除；類別改記在認定，NO_REPORTS 消失 |
 | store_reports | 151 | 併入 `reports`＋`report_submissions`，刪除；分案、結果、已讀欄位消失 |
-| report_supplements | 205 | 改成 `report_submissions` |
-| report_evidence | 219 | 保留，改外鍵，加清除欄 |
+| report_supplements | 205 | S5 建 `report_submissions`（只給 `reports`）；S9 刪除 |
+| report_evidence | 219 | 換成 S8 建的 `submission_evidence`；S9 刪除 |
 | report_case_moves | 234 | 刪除（沒有移案） |
 | case_inquiries | 251 | 保留，改外鍵 |
 | case_inquiry_reply_evidence | 297 | 保留 |
@@ -180,7 +181,7 @@ CHECK：
 | measure_requests | 692 | 保留改形 |
 | match_reviews | 727 | 保留（店家專屬） |
 | measure_request_evidence | 776 | 保留（買家申覆不寫） |
-| evidence_accesses | 786 | 保留 |
+| evidence_accesses | 786 | 保留；S9 改指 `submission_evidence` |
 | measure_linked_reviews | 806 | 保留 |
 | social.sanctions | `social/db/schema.sql:222` | 併入 `measures` WARNING，刪除 |
 | social.hides | `social/db/schema.sql:180` | 保留 |
@@ -396,7 +397,7 @@ S2 → S3 → S4 ─────┴→ S5 → S6 → S8 → S9 → S10
 - 補充規則：對外仍關閉。測試加：店家身分檢舉商品、店家各被拒絕一次。
 - 接店家快照時，`retainCaseEvidence`（`internal/handle/handle.go`）要加上 `seller`，否則案件掛的保存登記不會到期，快照永遠清不掉；要有測試。
 - 直接處分店家時，連上對象是該店的進行中案件（S4 只有買家對象可連）。
-- 範圍：送出支援 PRODUCT、STORE、附件與訂單參照；商品案件可做店家層級處分；下架指定快照；依賴表加 ordering。
+- 範圍：新建 `submission_evidence`；送出支援 PRODUCT、STORE、附件與訂單參照；商品案件可做店家層級處分；下架指定快照；依賴表加 ordering。
 - 不做：對外仍拒絕這兩種對象。
 - 測試：食安從商品與店家進來都是 4 小時；附件 5 與 20 的上限；不能檢舉自己的店；快照不屬於本案時拒絕；鎖順序檢查。
 - mutation：附件在鎖檢舉人之後確認；略過 `ReportableOrder`；快照歸屬不核對。
@@ -410,7 +411,7 @@ S2 → S3 → S4 ─────┴→ S5 → S6 → S8 → S9 → S10
 - 範圍：外鍵改指 `cases`（先清開發資料）；七支 RPC 搬移並補稽核；新 `MarkReport`；詢問接上 `Clock`；聊天案件發詢問前的提醒；對話框搬到新案件頁。
 - 測試：買家主體發詢問被外鍵擋下；暫停與恢復；INSUFFICIENT 立即通知且補充後清除；全部被標記也不自動結案。
 - mutation：結案不撤回詢問；補充不清標記；標記不核對版本。
-- 範圍：刪 `store_cases`、`store_reports`、`report_case_moves`、兩張 finding 表、`measures.source_case_id`；刪 `SellerGovernanceAdminService`、`violation-reports/`、舊待辦種類；更新 devseed。
+- 範圍：`evidence_accesses` 改指 `submission_evidence`；刪 `report_supplements`、`report_evidence`、`store_cases`、`store_reports`、`report_case_moves`、兩張 finding 表、`measures.source_case_id`；刪 `SellerGovernanceAdminService`、`violation-reports/`、舊待辦種類；更新 devseed。
 - 測試：舊表、舊 RPC、舊待辦種類在程式碼 `rg` 為零（歷史 migration 除外）。
 
 ### S10 清除規則與剩餘稽核
