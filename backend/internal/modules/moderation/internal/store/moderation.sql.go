@@ -54,6 +54,35 @@ func (q *Queries) ApplySubmission(ctx context.Context, arg ApplySubmissionParams
 	return i, err
 }
 
+const attachmentCountsOfReport = `-- name: AttachmentCountsOfReport :many
+SELECT submission_seq, count(*)::int AS files FROM moderation.submission_evidence WHERE report_id = $1 GROUP BY submission_seq
+`
+
+type AttachmentCountsOfReportRow struct {
+	SubmissionSeq int16
+	Files         int32
+}
+
+func (q *Queries) AttachmentCountsOfReport(ctx context.Context, reportID uuid.UUID) ([]AttachmentCountsOfReportRow, error) {
+	rows, err := q.db.Query(ctx, attachmentCountsOfReport, reportID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AttachmentCountsOfReportRow{}
+	for rows.Next() {
+		var i AttachmentCountsOfReportRow
+		if err := rows.Scan(&i.SubmissionSeq, &i.Files); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const bumpCaseVersion = `-- name: BumpCaseVersion :exec
 UPDATE moderation.cases SET version = version + 1
 WHERE id = $1
@@ -1664,6 +1693,47 @@ func (q *Queries) ReportIDsOfCase(ctx context.Context, arg ReportIDsOfCaseParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const reportOfReporter = `-- name: ReportOfReporter :one
+SELECT r.id, r.case_id, r.reporter_buyer_id, r.reporter_store_id, r.created_at, c.target_kind, c.content_id, c.subject_buyer_id, c.subject_store_id, c.decision, c.closed_at
+FROM moderation.reports r
+JOIN moderation.cases c ON c.id = r.case_id
+WHERE r.id = $1 AND r.reporter_buyer_id = $2
+`
+
+type ReportOfReporterParams struct {
+	ID              uuid.UUID
+	ReporterBuyerID *int64
+}
+
+type ReportOfReporterRow struct {
+	ModerationReport ModerationReport
+	TargetKind       string
+	ContentID        *uuid.UUID
+	SubjectBuyerID   *int64
+	SubjectStoreID   *int64
+	Decision         *string
+	ClosedAt         *time.Time
+}
+
+func (q *Queries) ReportOfReporter(ctx context.Context, arg ReportOfReporterParams) (ReportOfReporterRow, error) {
+	row := q.db.QueryRow(ctx, reportOfReporter, arg.ID, arg.ReporterBuyerID)
+	var i ReportOfReporterRow
+	err := row.Scan(
+		&i.ModerationReport.ID,
+		&i.ModerationReport.CaseID,
+		&i.ModerationReport.ReporterBuyerID,
+		&i.ModerationReport.ReporterStoreID,
+		&i.ModerationReport.CreatedAt,
+		&i.TargetKind,
+		&i.ContentID,
+		&i.SubjectBuyerID,
+		&i.SubjectStoreID,
+		&i.Decision,
+		&i.ClosedAt,
+	)
+	return i, err
 }
 
 const reportsOfCase = `-- name: ReportsOfCase :many

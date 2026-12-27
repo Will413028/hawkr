@@ -31,12 +31,3 @@ type sellerAdminModule struct {
 	*seller.Module
 	adminSanctions
 }
-
-type storeReports interface {
-	BuyerReports(ctx context.Context, in moderation.BuyerReportListInput) (moderation.StoreReportPage, error)
-}
-
-type moderationStores struct {
-	*seller.Module
-	storeReports
-}

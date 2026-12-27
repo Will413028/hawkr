@@ -4,11 +4,6 @@
 // 	protoc        (unknown)
 // source: hawkr/seller/v1alpha1/report.proto
 
-// 對店家的檢舉（檢舉與食安通報同一種資源，ADR 2026-10-18-seller-governance-consolidated、step10e-reports-brief R2、R7）：登入的買家送出與查自己的
-// 檢舉（SellerReportAppService）。這個 service 不要求賣家能力：
-// 檢舉人是買家，不是店家。食品安全事件也由登入的買家以 CreateReport（類別 FOOD_SAFETY）檢舉，沒有匿名入口（ADR 2026-10-27-general-ecommerce-scope-cut D3）。後台的分案、設定結果與結案在 hawkr.admin.seller.v1alpha1 的 SellerGovernanceAdminService
-// （後台稱「通報」與「案件」，檢舉人看到的是這裡的「檢舉」與結果）。
-
 package sellerv1alpha1
 
 import (
@@ -820,11 +815,7 @@ const file_hawkr_seller_v1alpha1_report_proto_rawDesc = "" +
 	"\x1bREPORT_OUTCOME_NO_VIOLATION\x10\x02\x12\x1f\n" +
 	"\x1bREPORT_OUTCOME_INSUFFICIENT\x10\x03\x12\x1c\n" +
 	"\x18REPORT_OUTCOME_DUPLICATE\x10\x04\x12\x1a\n" +
-	"\x16REPORT_OUTCOME_ABUSIVE\x10\x052\xea\x02\n" +
-	"\x16SellerReportAppService\x12g\n" +
-	"\fCreateReport\x12*.hawkr.seller.v1alpha1.CreateReportRequest\x1a+.hawkr.seller.v1alpha1.CreateReportResponse\x12i\n" +
-	"\vGetMyReport\x12).hawkr.seller.v1alpha1.GetMyReportRequest\x1a*.hawkr.seller.v1alpha1.GetMyReportResponse\"\x03\x90\x02\x01\x12|\n" +
-	"\x13AddReportSupplement\x121.hawkr.seller.v1alpha1.AddReportSupplementRequest\x1a2.hawkr.seller.v1alpha1.AddReportSupplementResponseB\xfd\x01\n" +
+	"\x16REPORT_OUTCOME_ABUSIVE\x10\x05B\xfd\x01\n" +
 	"\x19com.hawkr.seller.v1alpha1B\vReportProtoP\x01Z]github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1;sellerv1alpha1\xa2\x02\x03HSX\xaa\x02\x15Hawkr.Seller.V1alpha1\xca\x02\x15Hawkr\\Seller\\V1alpha1\xe2\x02!Hawkr\\Seller\\V1alpha1\\GPBMetadata\xea\x02\x17Hawkr::Seller::V1alpha1b\x06proto3"
 
 var (
@@ -871,14 +862,8 @@ var file_hawkr_seller_v1alpha1_report_proto_depIdxs = []int32{
 	1,  // 11: hawkr.seller.v1alpha1.AddReportSupplementResponse.report:type_name -> hawkr.seller.v1alpha1.StoreReport
 	6,  // 12: hawkr.seller.v1alpha1.AddReportSupplementResponse.supplements:type_name -> hawkr.seller.v1alpha1.ReportSupplement
 	7,  // 13: hawkr.seller.v1alpha1.AddReportSupplementResponse.evidence:type_name -> hawkr.seller.v1alpha1.ReportEvidence
-	2,  // 14: hawkr.seller.v1alpha1.SellerReportAppService.CreateReport:input_type -> hawkr.seller.v1alpha1.CreateReportRequest
-	4,  // 15: hawkr.seller.v1alpha1.SellerReportAppService.GetMyReport:input_type -> hawkr.seller.v1alpha1.GetMyReportRequest
-	8,  // 16: hawkr.seller.v1alpha1.SellerReportAppService.AddReportSupplement:input_type -> hawkr.seller.v1alpha1.AddReportSupplementRequest
-	3,  // 17: hawkr.seller.v1alpha1.SellerReportAppService.CreateReport:output_type -> hawkr.seller.v1alpha1.CreateReportResponse
-	5,  // 18: hawkr.seller.v1alpha1.SellerReportAppService.GetMyReport:output_type -> hawkr.seller.v1alpha1.GetMyReportResponse
-	9,  // 19: hawkr.seller.v1alpha1.SellerReportAppService.AddReportSupplement:output_type -> hawkr.seller.v1alpha1.AddReportSupplementResponse
-	17, // [17:20] is the sub-list for method output_type
-	14, // [14:17] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for method output_type
+	14, // [14:14] is the sub-list for method input_type
 	14, // [14:14] is the sub-list for extension type_name
 	14, // [14:14] is the sub-list for extension extendee
 	0,  // [0:14] is the sub-list for field type_name
@@ -898,7 +883,7 @@ func file_hawkr_seller_v1alpha1_report_proto_init() {
 			NumEnums:      1,
 			NumMessages:   9,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   0,
 		},
 		GoTypes:           file_hawkr_seller_v1alpha1_report_proto_goTypes,
 		DependencyIndexes: file_hawkr_seller_v1alpha1_report_proto_depIdxs,

@@ -81,6 +81,7 @@ type (
 
 	ReporterSide = model.ReporterSide
 
+	MyReport   = model.MyReport
 	ReportItem = model.ReportItem
 
 	ReportCursor = model.ReportCursor
@@ -219,8 +220,12 @@ func (m *Module) SubmitReport(ctx context.Context, in SubmitInput) (SubmitResult
 	return m.report.Submit(ctx, in)
 }
 
-func (m *Module) CountsAsSupplement(ctx context.Context, in SubmitInput) (bool, error) {
-	return m.report.CountsAsSupplement(ctx, in)
+func (m *Module) CountsTowardReportLimit(ctx context.Context, in SubmitInput) (bool, error) {
+	return m.report.CountsTowardReportLimit(ctx, in)
+}
+
+func (m *Module) MyReport(ctx context.Context, buyerID int64, id uuid.UUID) (MyReport, error) {
+	return m.report.MyReport(ctx, buyerID, id)
 }
 
 func (m *Module) MyReports(ctx context.Context, buyerID int64, after *ReportCursor, size int32) (ReportPage, error) {

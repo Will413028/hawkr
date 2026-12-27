@@ -2,7 +2,7 @@
 //
 // Source: hawkr/moderation/v1alpha1/moderation.proto
 
-// moderation 模組給前台的 API：登入的買家檢舉社群內容（貼文、留言、討論區留言）或其他買家，聊天訊息所屬對話的任一方（買家或店家）檢舉該則訊息，以及讀自己送出過的檢舉（ModerationAppService）。
+// moderation 模組給前台的 API（ModerationAppService）。
 //
 // 檢舉送出後只回檢舉 ID 與收件時間，案件（管理員處理的單位）不對外；檢舉的結果由所屬案件的決定推導，不另存逐筆結果。
 // ID 是不透明的字串（貼文、留言、討論區留言與檢舉是 UUID，買家是過渡期的十進位整數字串），client 不解析、不轉數字
@@ -47,6 +47,12 @@ const (
 	// ModerationAppServiceListMyStoreReportsProcedure is the fully-qualified name of the
 	// ModerationAppService's ListMyStoreReports RPC.
 	ModerationAppServiceListMyStoreReportsProcedure = "/hawkr.moderation.v1alpha1.ModerationAppService/ListMyStoreReports"
+	// ModerationAppServiceGetMyReportProcedure is the fully-qualified name of the
+	// ModerationAppService's GetMyReport RPC.
+	ModerationAppServiceGetMyReportProcedure = "/hawkr.moderation.v1alpha1.ModerationAppService/GetMyReport"
+	// ModerationAppServiceAddReportSupplementProcedure is the fully-qualified name of the
+	// ModerationAppService's AddReportSupplement RPC.
+	ModerationAppServiceAddReportSupplementProcedure = "/hawkr.moderation.v1alpha1.ModerationAppService/AddReportSupplement"
 	// ModerationAppServiceListMyEnforcementsProcedure is the fully-qualified name of the
 	// ModerationAppService's ListMyEnforcements RPC.
 	ModerationAppServiceListMyEnforcementsProcedure = "/hawkr.moderation.v1alpha1.ModerationAppService/ListMyEnforcements"
@@ -62,13 +68,10 @@ const (
 // service.
 type ModerationAppServiceClient interface {
 	SubmitReport(context.Context, *connect.Request[v1alpha1.SubmitReportRequest]) (*connect.Response[v1alpha1.SubmitReportResponse], error)
-	// ListMyReports 列出呼叫者自己送出的全部檢舉（社群內容與買家的，以及店家的），新到舊（建立時間，相同時社群在前，再依 id 新到舊）。
-	// 每筆帶共用欄位與依種類的 subject：社群檢舉帶對象與結果（處理中、違規、不違規），店家檢舉帶 SellerReportAppService 的 StoreReport
-	// （含結果與結果說明；補充與佐證由 GetMyReport 讀）。page_token 不透明，換了查詢就不能沿用。停權的帳號也可以呼叫。
 	ListMyReports(context.Context, *connect.Request[v1alpha1.ListMyReportsRequest]) (*connect.Response[v1alpha1.ListMyReportsResponse], error)
-	// ListMyStoreReports 列出呼叫者此刻的店以店家身分送出的檢舉（對象只有聊天訊息），新到舊（建立時間，再依 id 新到舊）；請求不帶 store_id。
-	// 每筆的 subject 是 community（對象與結果）。page_token 不透明，換了查詢就不能沿用。停權的帳號也可以呼叫；沒有店回 not_found，店家退場後沒有此刻的店，所以讀不到。
 	ListMyStoreReports(context.Context, *connect.Request[v1alpha1.ListMyStoreReportsRequest]) (*connect.Response[v1alpha1.ListMyStoreReportsResponse], error)
+	GetMyReport(context.Context, *connect.Request[v1alpha1.GetMyReportRequest]) (*connect.Response[v1alpha1.GetMyReportResponse], error)
+	AddReportSupplement(context.Context, *connect.Request[v1alpha1.AddReportSupplementRequest]) (*connect.Response[v1alpha1.AddReportSupplementResponse], error)
 	ListMyEnforcements(context.Context, *connect.Request[v1alpha1.ListMyEnforcementsRequest]) (*connect.Response[v1alpha1.ListMyEnforcementsResponse], error)
 	GetMyEnforcement(context.Context, *connect.Request[v1alpha1.GetMyEnforcementRequest]) (*connect.Response[v1alpha1.GetMyEnforcementResponse], error)
 	SubmitEnforcementAppeal(context.Context, *connect.Request[v1alpha1.SubmitEnforcementAppealRequest]) (*connect.Response[v1alpha1.SubmitEnforcementAppealResponse], error)
@@ -106,6 +109,19 @@ func NewModerationAppServiceClient(httpClient connect.HTTPClient, baseURL string
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		getMyReport: connect.NewClient[v1alpha1.GetMyReportRequest, v1alpha1.GetMyReportResponse](
+			httpClient,
+			baseURL+ModerationAppServiceGetMyReportProcedure,
+			connect.WithSchema(moderationAppServiceMethods.ByName("GetMyReport")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		addReportSupplement: connect.NewClient[v1alpha1.AddReportSupplementRequest, v1alpha1.AddReportSupplementResponse](
+			httpClient,
+			baseURL+ModerationAppServiceAddReportSupplementProcedure,
+			connect.WithSchema(moderationAppServiceMethods.ByName("AddReportSupplement")),
+			connect.WithClientOptions(opts...),
+		),
 		listMyEnforcements: connect.NewClient[v1alpha1.ListMyEnforcementsRequest, v1alpha1.ListMyEnforcementsResponse](
 			httpClient,
 			baseURL+ModerationAppServiceListMyEnforcementsProcedure,
@@ -134,6 +150,8 @@ type moderationAppServiceClient struct {
 	submitReport            *connect.Client[v1alpha1.SubmitReportRequest, v1alpha1.SubmitReportResponse]
 	listMyReports           *connect.Client[v1alpha1.ListMyReportsRequest, v1alpha1.ListMyReportsResponse]
 	listMyStoreReports      *connect.Client[v1alpha1.ListMyStoreReportsRequest, v1alpha1.ListMyStoreReportsResponse]
+	getMyReport             *connect.Client[v1alpha1.GetMyReportRequest, v1alpha1.GetMyReportResponse]
+	addReportSupplement     *connect.Client[v1alpha1.AddReportSupplementRequest, v1alpha1.AddReportSupplementResponse]
 	listMyEnforcements      *connect.Client[v1alpha1.ListMyEnforcementsRequest, v1alpha1.ListMyEnforcementsResponse]
 	getMyEnforcement        *connect.Client[v1alpha1.GetMyEnforcementRequest, v1alpha1.GetMyEnforcementResponse]
 	submitEnforcementAppeal *connect.Client[v1alpha1.SubmitEnforcementAppealRequest, v1alpha1.SubmitEnforcementAppealResponse]
@@ -152,6 +170,16 @@ func (c *moderationAppServiceClient) ListMyReports(ctx context.Context, req *con
 // ListMyStoreReports calls hawkr.moderation.v1alpha1.ModerationAppService.ListMyStoreReports.
 func (c *moderationAppServiceClient) ListMyStoreReports(ctx context.Context, req *connect.Request[v1alpha1.ListMyStoreReportsRequest]) (*connect.Response[v1alpha1.ListMyStoreReportsResponse], error) {
 	return c.listMyStoreReports.CallUnary(ctx, req)
+}
+
+// GetMyReport calls hawkr.moderation.v1alpha1.ModerationAppService.GetMyReport.
+func (c *moderationAppServiceClient) GetMyReport(ctx context.Context, req *connect.Request[v1alpha1.GetMyReportRequest]) (*connect.Response[v1alpha1.GetMyReportResponse], error) {
+	return c.getMyReport.CallUnary(ctx, req)
+}
+
+// AddReportSupplement calls hawkr.moderation.v1alpha1.ModerationAppService.AddReportSupplement.
+func (c *moderationAppServiceClient) AddReportSupplement(ctx context.Context, req *connect.Request[v1alpha1.AddReportSupplementRequest]) (*connect.Response[v1alpha1.AddReportSupplementResponse], error) {
+	return c.addReportSupplement.CallUnary(ctx, req)
 }
 
 // ListMyEnforcements calls hawkr.moderation.v1alpha1.ModerationAppService.ListMyEnforcements.
@@ -174,13 +202,10 @@ func (c *moderationAppServiceClient) SubmitEnforcementAppeal(ctx context.Context
 // hawkr.moderation.v1alpha1.ModerationAppService service.
 type ModerationAppServiceHandler interface {
 	SubmitReport(context.Context, *connect.Request[v1alpha1.SubmitReportRequest]) (*connect.Response[v1alpha1.SubmitReportResponse], error)
-	// ListMyReports 列出呼叫者自己送出的全部檢舉（社群內容與買家的，以及店家的），新到舊（建立時間，相同時社群在前，再依 id 新到舊）。
-	// 每筆帶共用欄位與依種類的 subject：社群檢舉帶對象與結果（處理中、違規、不違規），店家檢舉帶 SellerReportAppService 的 StoreReport
-	// （含結果與結果說明；補充與佐證由 GetMyReport 讀）。page_token 不透明，換了查詢就不能沿用。停權的帳號也可以呼叫。
 	ListMyReports(context.Context, *connect.Request[v1alpha1.ListMyReportsRequest]) (*connect.Response[v1alpha1.ListMyReportsResponse], error)
-	// ListMyStoreReports 列出呼叫者此刻的店以店家身分送出的檢舉（對象只有聊天訊息），新到舊（建立時間，再依 id 新到舊）；請求不帶 store_id。
-	// 每筆的 subject 是 community（對象與結果）。page_token 不透明，換了查詢就不能沿用。停權的帳號也可以呼叫；沒有店回 not_found，店家退場後沒有此刻的店，所以讀不到。
 	ListMyStoreReports(context.Context, *connect.Request[v1alpha1.ListMyStoreReportsRequest]) (*connect.Response[v1alpha1.ListMyStoreReportsResponse], error)
+	GetMyReport(context.Context, *connect.Request[v1alpha1.GetMyReportRequest]) (*connect.Response[v1alpha1.GetMyReportResponse], error)
+	AddReportSupplement(context.Context, *connect.Request[v1alpha1.AddReportSupplementRequest]) (*connect.Response[v1alpha1.AddReportSupplementResponse], error)
 	ListMyEnforcements(context.Context, *connect.Request[v1alpha1.ListMyEnforcementsRequest]) (*connect.Response[v1alpha1.ListMyEnforcementsResponse], error)
 	GetMyEnforcement(context.Context, *connect.Request[v1alpha1.GetMyEnforcementRequest]) (*connect.Response[v1alpha1.GetMyEnforcementResponse], error)
 	SubmitEnforcementAppeal(context.Context, *connect.Request[v1alpha1.SubmitEnforcementAppealRequest]) (*connect.Response[v1alpha1.SubmitEnforcementAppealResponse], error)
@@ -213,6 +238,19 @@ func NewModerationAppServiceHandler(svc ModerationAppServiceHandler, opts ...con
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	moderationAppServiceGetMyReportHandler := connect.NewUnaryHandler(
+		ModerationAppServiceGetMyReportProcedure,
+		svc.GetMyReport,
+		connect.WithSchema(moderationAppServiceMethods.ByName("GetMyReport")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAppServiceAddReportSupplementHandler := connect.NewUnaryHandler(
+		ModerationAppServiceAddReportSupplementProcedure,
+		svc.AddReportSupplement,
+		connect.WithSchema(moderationAppServiceMethods.ByName("AddReportSupplement")),
+		connect.WithHandlerOptions(opts...),
+	)
 	moderationAppServiceListMyEnforcementsHandler := connect.NewUnaryHandler(
 		ModerationAppServiceListMyEnforcementsProcedure,
 		svc.ListMyEnforcements,
@@ -241,6 +279,10 @@ func NewModerationAppServiceHandler(svc ModerationAppServiceHandler, opts ...con
 			moderationAppServiceListMyReportsHandler.ServeHTTP(w, r)
 		case ModerationAppServiceListMyStoreReportsProcedure:
 			moderationAppServiceListMyStoreReportsHandler.ServeHTTP(w, r)
+		case ModerationAppServiceGetMyReportProcedure:
+			moderationAppServiceGetMyReportHandler.ServeHTTP(w, r)
+		case ModerationAppServiceAddReportSupplementProcedure:
+			moderationAppServiceAddReportSupplementHandler.ServeHTTP(w, r)
 		case ModerationAppServiceListMyEnforcementsProcedure:
 			moderationAppServiceListMyEnforcementsHandler.ServeHTTP(w, r)
 		case ModerationAppServiceGetMyEnforcementProcedure:
@@ -266,6 +308,14 @@ func (UnimplementedModerationAppServiceHandler) ListMyReports(context.Context, *
 
 func (UnimplementedModerationAppServiceHandler) ListMyStoreReports(context.Context, *connect.Request[v1alpha1.ListMyStoreReportsRequest]) (*connect.Response[v1alpha1.ListMyStoreReportsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.moderation.v1alpha1.ModerationAppService.ListMyStoreReports is not implemented"))
+}
+
+func (UnimplementedModerationAppServiceHandler) GetMyReport(context.Context, *connect.Request[v1alpha1.GetMyReportRequest]) (*connect.Response[v1alpha1.GetMyReportResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.moderation.v1alpha1.ModerationAppService.GetMyReport is not implemented"))
+}
+
+func (UnimplementedModerationAppServiceHandler) AddReportSupplement(context.Context, *connect.Request[v1alpha1.AddReportSupplementRequest]) (*connect.Response[v1alpha1.AddReportSupplementResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.moderation.v1alpha1.ModerationAppService.AddReportSupplement is not implemented"))
 }
 
 func (UnimplementedModerationAppServiceHandler) ListMyEnforcements(context.Context, *connect.Request[v1alpha1.ListMyEnforcementsRequest]) (*connect.Response[v1alpha1.ListMyEnforcementsResponse], error) {

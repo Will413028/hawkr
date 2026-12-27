@@ -109,7 +109,7 @@ legacy-backlog「A7 social」段裡屬於檢舉面的 3 項（A7-5 對照現行�
 |---|---|
 | 只有曾公開過的店能被檢舉，從沒公開過與不存在回同一個 NotFound | 沿用；S8 由 `TestOwnAndNeverPublicTargetsCannotBeReported` 守 |
 | 不能檢舉自己的店（帳號比對） | 沿用並含自己店的商品；S8 由 `TestOwnAndNeverPublicTargetsCannotBeReported` 守 |
-| 檢舉人是登入的買家，只記買家 ID，不留聯絡資料 | S8 只收買家身分（`TestOwnAndNeverPublicTargetsCannotBeReported`）；登入入口留給 S9（入口層） |
+| 檢舉人是登入的買家，只記買家 ID，不留聯絡資料 | S8 只收買家身分（`TestOwnAndNeverPublicTargetsCannotBeReported`）；登入入口由 S9 接上：`TestModerationAppRequiresALogin`、`TestSubmitReportCountsTheAccountQuotasOfSubmitReport` |
 | 可選類別 12 類（沒有平台濫用與社群四類） | 依 ADR `2026-12-27-unified-moderation-case-rules`「類別、對象與凍結」刪除：改由適用表推導（`TestValidateAcceptsExactlyTheApplicableCategoriesOfTheTarget`） |
 | 食安 4 小時、其他 72 小時 | 依 ADR `2026-12-27`「期限」刪除固定兩級：改由類別的預設嚴重度決定；食安 4 小時由 `TestFoodSafetyFromAProductOrAStoreIsFourHoursAndNotPaused` 守 |
 | 嚴重度不由檢舉人選 | S8：輸入沒有嚴重度欄位，案件嚴重度由類別推導（`TestFoodSafetyFromAProductOrAStoreIsFourHoursAndNotPaused`） |
@@ -126,7 +126,7 @@ legacy-backlog「A7 social」段裡屬於檢舉面的 3 項（A7-5 對照現行�
 | 舊通報附件從不刪除 | 依 ADR `2026-12-27`「保留與清除」刪除該做法：三條清除路徑清掉（`TestReportAttachmentsAreClearedByTheThreeRetentionPaths`、`TestARetiredStoreReportersAttachmentsAreCleared`） |
 | 讀取佐證留 `evidence_accesses`、只有後台能讀 | 留給 S9（入口層） |
 | 已作為處分依據的通報不能判不成立、來源通報至多 20 筆 | 依統一案件設計第 3 節刪除舊 finding 表（S9）；上限 20 沿用 `MaxSourceReports`（S8 下架，`TestProductTakedownUsesTheChosenSubmissionOfItsOwnCase`） |
-| 短時限流 5 次／10 分鐘、10 次／小時（帳號） | 留給 S9（入口層） |
+| 短時限流 5 次／10 分鐘、10 次／小時（帳號） | 搬到 `httpapi/moderation`：`TestSubmitReportCountsTheAccountQuotasOfSubmitReport`、`TestFirstProductAndStoreReportsCountAgainstTheRateLimit`、`TestAddReportSupplementSendsTheReportsTargetAndItsOwnQuota` |
 | 舊店家通報沒有每日上限 | 依 ADR `2026-12-27`「補充、次數上限與冪等」刪除：併入每日 20 筆共用額度（`TestResendingAReportWithAttachmentsReturnsTheFirstResult`） |
 | 已退場的店不能以店家身分操作（`LockNotRetired`） | 店家身分不能檢舉商品與店家；聊天檢舉沿用（`TestRetiredStoreCannotSubmitAsReporter`） |
 | 冪等鍵 `request_id`，先於限制重播，內容不同回錯 | 沿用；S8 由 `TestResendingAReportWithAttachmentsReturnsTheFirstResult` 守 |

@@ -16,7 +16,7 @@ import (
 )
 
 func (f *fixture) countsAsSupplement(reporter int64, target Target, rid uuid.UUID, description string) (bool, error) {
-	return f.module.CountsAsSupplement(context.Background(), SubmitInput{
+	return f.module.CountsTowardReportLimit(context.Background(), SubmitInput{
 		ReporterBuyerID: reporter, Target: target, Category: policy.Spam, Description: description, RequestID: &rid,
 	})
 }
@@ -166,5 +166,62 @@ func TestSupplementOfAClosedBuyerTargetKeepsOnlyTheText(t *testing.T) {
 	must(t, f.buyer.CloseForDeletion(ctx, reporter))
 	if _, err := f.resubmit(t, reporter, buyerTarget, policy.Spam, ""); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("檢舉人自己關閉帳號後不能補充：%v", err)
+	}
+}
+
+func TestFirstProductAndStoreReportsCountAgainstTheRateLimit(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	s := f.shop(t)
+	reporter, _ := f.newBuyer(t)
+	for name, target := range map[string]Target{"商品": productTarget(s.product), "店家": storeTarget(s.storeID)} {
+		in := storeReport(reporter, target, policy.Fraud)
+		if !mustV[bool](t)(f.module.CountsTowardReportLimit(context.Background(), in)) {
+			t.Fatalf("%s：第一次送出要計", name)
+		}
+		f.send(t, in)
+		if mustV[bool](t)(f.module.CountsTowardReportLimit(context.Background(), in)) {
+			t.Fatalf("%s：重送不扣額度", name)
+		}
+	}
+}
+
+func TestSupplementByReportIDAddsToThatReportOnlyWhileItsCaseIsOpen(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	s := f.shop(t)
+	reporter, _ := f.newBuyer(t)
+	stranger, _ := f.newBuyer(t)
+	first := f.send(t, storeReport(reporter, productTarget(s.product), policy.Fraud))
+	supplement := func() SubmitInput {
+		in := storeReport(reporter, productTarget(s.product), policy.Fraud)
+		in.ReportID = &first.Report.ID
+		return in
+	}
+	in := supplement()
+	if r := f.send(t, in); !r.Supplemented || r.Report.ID != first.Report.ID {
+		t.Fatalf("補充：%+v", r)
+	}
+	mine := mustV[MyReport](t)(f.module.MyReport(context.Background(), reporter, first.Report.ID))
+	if len(mine.Item.Report.Submissions) != 2 || !mine.CanSupplement || mine.Item.Target != productTarget(s.product) {
+		t.Fatalf("我的檢舉：%+v", mine)
+	}
+	_, err := f.module.MyReport(context.Background(), stranger, first.Report.ID)
+	wantKind(t, err, apperr.KindNotFound)
+	f.exec(t, "UPDATE moderation.cases SET decision = 'NO_VIOLATION', decided_by_admin_id = 9, closed_at = opened_at + interval '1 second' WHERE id = $1", first.Case.ID)
+	if r := f.send(t, in); r.Report.ID != first.Report.ID {
+		t.Fatalf("結案後的重送回第一次的結果：%+v", r)
+	}
+	late := supplement()
+	if mustV[bool](t)(f.module.CountsTowardReportLimit(context.Background(), late)) {
+		t.Fatal("結案後的補充不扣額度")
+	}
+	_, err = f.module.SubmitReport(context.Background(), late)
+	wantKind(t, err, apperr.KindFailedPrecondition)
+	if mine = mustV[MyReport](t)(f.module.MyReport(context.Background(), reporter, first.Report.ID)); mine.CanSupplement {
+		t.Fatal("結案後不能補充")
+	}
+	if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE reporter_buyer_id = $1", reporter); n != 1 {
+		t.Fatalf("結案後的補充不開新檢舉：%d", n)
 	}
 }

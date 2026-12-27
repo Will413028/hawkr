@@ -9,23 +9,22 @@ import Connect
 import Foundation
 import SwiftProtobuf
 
-/// ModerationAppService 是登入的買家檢舉與讀自己的檢舉；對聊天訊息的檢舉，檢舉人是買家或店家：由訊息所屬的對話推導呼叫者是哪一方（店家由呼叫者此刻的店推導，請求不帶身分）。
-/// 管理員等非顧客帳號的身分不能呼叫（permission_denied）。
 public protocol Hawkr_Moderation_V1alpha1_ModerationAppServiceClientInterface: Sendable {
 
     @available(iOS 13, *)
     func `submitReport`(request: Hawkr_Moderation_V1alpha1_SubmitReportRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Moderation_V1alpha1_SubmitReportResponse>
 
-    /// ListMyReports 列出呼叫者自己送出的全部檢舉（社群內容與買家的，以及店家的），新到舊（建立時間，相同時社群在前，再依 id 新到舊）。
-    /// 每筆帶共用欄位與依種類的 subject：社群檢舉帶對象與結果（處理中、違規、不違規），店家檢舉帶 SellerReportAppService 的 StoreReport
-    /// （含結果與結果說明；補充與佐證由 GetMyReport 讀）。page_token 不透明，換了查詢就不能沿用。停權的帳號也可以呼叫。
     @available(iOS 13, *)
     func `listMyReports`(request: Hawkr_Moderation_V1alpha1_ListMyReportsRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Moderation_V1alpha1_ListMyReportsResponse>
 
-    /// ListMyStoreReports 列出呼叫者此刻的店以店家身分送出的檢舉（對象只有聊天訊息），新到舊（建立時間，再依 id 新到舊）；請求不帶 store_id。
-    /// 每筆的 subject 是 community（對象與結果）。page_token 不透明，換了查詢就不能沿用。停權的帳號也可以呼叫；沒有店回 not_found，店家退場後沒有此刻的店，所以讀不到。
     @available(iOS 13, *)
     func `listMyStoreReports`(request: Hawkr_Moderation_V1alpha1_ListMyStoreReportsRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Moderation_V1alpha1_ListMyStoreReportsResponse>
+
+    @available(iOS 13, *)
+    func `getMyReport`(request: Hawkr_Moderation_V1alpha1_GetMyReportRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Moderation_V1alpha1_GetMyReportResponse>
+
+    @available(iOS 13, *)
+    func `addReportSupplement`(request: Hawkr_Moderation_V1alpha1_AddReportSupplementRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Moderation_V1alpha1_AddReportSupplementResponse>
 
     @available(iOS 13, *)
     func `listMyEnforcements`(request: Hawkr_Moderation_V1alpha1_ListMyEnforcementsRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Moderation_V1alpha1_ListMyEnforcementsResponse>
@@ -61,6 +60,16 @@ public final class Hawkr_Moderation_V1alpha1_ModerationAppServiceClient: Hawkr_M
     }
 
     @available(iOS 13, *)
+    public func `getMyReport`(request: Hawkr_Moderation_V1alpha1_GetMyReportRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Moderation_V1alpha1_GetMyReportResponse> {
+        return await self.client.unary(path: "/hawkr.moderation.v1alpha1.ModerationAppService/GetMyReport", idempotencyLevel: .noSideEffects, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `addReportSupplement`(request: Hawkr_Moderation_V1alpha1_AddReportSupplementRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Moderation_V1alpha1_AddReportSupplementResponse> {
+        return await self.client.unary(path: "/hawkr.moderation.v1alpha1.ModerationAppService/AddReportSupplement", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `listMyEnforcements`(request: Hawkr_Moderation_V1alpha1_ListMyEnforcementsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Moderation_V1alpha1_ListMyEnforcementsResponse> {
         return await self.client.unary(path: "/hawkr.moderation.v1alpha1.ModerationAppService/ListMyEnforcements", idempotencyLevel: .noSideEffects, request: request, headers: headers)
     }
@@ -80,6 +89,8 @@ public final class Hawkr_Moderation_V1alpha1_ModerationAppServiceClient: Hawkr_M
             public static let submitReport = Connect.MethodSpec(name: "SubmitReport", service: "hawkr.moderation.v1alpha1.ModerationAppService", type: .unary)
             public static let listMyReports = Connect.MethodSpec(name: "ListMyReports", service: "hawkr.moderation.v1alpha1.ModerationAppService", type: .unary)
             public static let listMyStoreReports = Connect.MethodSpec(name: "ListMyStoreReports", service: "hawkr.moderation.v1alpha1.ModerationAppService", type: .unary)
+            public static let getMyReport = Connect.MethodSpec(name: "GetMyReport", service: "hawkr.moderation.v1alpha1.ModerationAppService", type: .unary)
+            public static let addReportSupplement = Connect.MethodSpec(name: "AddReportSupplement", service: "hawkr.moderation.v1alpha1.ModerationAppService", type: .unary)
             public static let listMyEnforcements = Connect.MethodSpec(name: "ListMyEnforcements", service: "hawkr.moderation.v1alpha1.ModerationAppService", type: .unary)
             public static let getMyEnforcement = Connect.MethodSpec(name: "GetMyEnforcement", service: "hawkr.moderation.v1alpha1.ModerationAppService", type: .unary)
             public static let submitEnforcementAppeal = Connect.MethodSpec(name: "SubmitEnforcementAppeal", service: "hawkr.moderation.v1alpha1.ModerationAppService", type: .unary)

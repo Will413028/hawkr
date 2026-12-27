@@ -834,6 +834,14 @@ extension Hawkr_Moderation_V1alpha1_ReportTargetKind {
       return "評價回覆"
     case (.en, 7):
       return "Review reply"
+    case (.zhTw, 8):
+      return "商品"
+    case (.en, 8):
+      return "Product"
+    case (.zhTw, 9):
+      return "店家"
+    case (.en, 9):
+      return "Store"
     default:
       return nil
     }
@@ -2715,15 +2723,6 @@ public func commonUnknown(_ locale: UiLocale) -> String {
   }
 }
 
-public func moderationCommunityReportOutcomeUnset(_ locale: UiLocale) -> String {
-  switch locale {
-  case .zhTw:
-    return "審核中"
-  case .en:
-    return "Under review"
-  }
-}
-
 public func moderationEnforcementAppealBlockedAppealed(_ locale: UiLocale) -> String {
   switch locale {
   case .zhTw:
@@ -2757,6 +2756,15 @@ public func moderationEnforcementOpenEnded(_ locale: UiLocale) -> String {
     return "直到解除"
   case .en:
     return "Until lifted"
+  }
+}
+
+public func moderationMyReportItemOutcomeUnset(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "審核中"
+  case .en:
+    return "Under review"
   }
 }
 

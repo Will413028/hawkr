@@ -4,7 +4,7 @@
 // 	protoc        (unknown)
 // source: hawkr/moderation/v1alpha1/moderation.proto
 
-// moderation 模組給前台的 API：登入的買家檢舉社群內容（貼文、留言、討論區留言）或其他買家，聊天訊息所屬對話的任一方（買家或店家）檢舉該則訊息，以及讀自己送出過的檢舉（ModerationAppService）。
+// moderation 模組給前台的 API（ModerationAppService）。
 //
 // 檢舉送出後只回檢舉 ID 與收件時間，案件（管理員處理的單位）不對外；檢舉的結果由所屬案件的決定推導，不另存逐筆結果。
 // ID 是不透明的字串（貼文、留言、討論區留言與檢舉是 UUID，買家是過渡期的十進位整數字串），client 不解析、不轉數字
@@ -47,6 +47,8 @@ const (
 	ReportTargetKind_REPORT_TARGET_KIND_CHAT_MESSAGE ReportTargetKind = 6
 	// 店家對評價的回覆；id 是評價 ID（回覆沒有自己的 ID）。
 	ReportTargetKind_REPORT_TARGET_KIND_REVIEW_REPLY ReportTargetKind = 7
+	ReportTargetKind_REPORT_TARGET_KIND_PRODUCT      ReportTargetKind = 8
+	ReportTargetKind_REPORT_TARGET_KIND_STORE        ReportTargetKind = 9
 )
 
 // Enum value maps for ReportTargetKind.
@@ -60,6 +62,8 @@ var (
 		5: "REPORT_TARGET_KIND_REVIEW",
 		6: "REPORT_TARGET_KIND_CHAT_MESSAGE",
 		7: "REPORT_TARGET_KIND_REVIEW_REPLY",
+		8: "REPORT_TARGET_KIND_PRODUCT",
+		9: "REPORT_TARGET_KIND_STORE",
 	}
 	ReportTargetKind_value = map[string]int32{
 		"REPORT_TARGET_KIND_UNSPECIFIED":  0,
@@ -70,6 +74,8 @@ var (
 		"REPORT_TARGET_KIND_REVIEW":       5,
 		"REPORT_TARGET_KIND_CHAT_MESSAGE": 6,
 		"REPORT_TARGET_KIND_REVIEW_REPLY": 7,
+		"REPORT_TARGET_KIND_PRODUCT":      8,
+		"REPORT_TARGET_KIND_STORE":        9,
 	}
 )
 
@@ -313,13 +319,15 @@ func (x *ReportTarget) GetId() string {
 }
 
 type SubmitReportRequest struct {
-	state         protoimpl.MessageState  `protogen:"open.v1"`
-	Target        *ReportTarget           `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	Category      v1alpha1.PolicyCategory `protobuf:"varint,2,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
-	Description   string                  `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	RequestId     string                  `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                protoimpl.MessageState  `protogen:"open.v1"`
+	Target               *ReportTarget           `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Category             v1alpha1.PolicyCategory `protobuf:"varint,2,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
+	Description          string                  `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	RequestId            string                  `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	OrderNo              string                  `protobuf:"bytes,5,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	EvidenceStagedTokens []string                `protobuf:"bytes,6,rep,name=evidence_staged_tokens,json=evidenceStagedTokens,proto3" json:"evidence_staged_tokens,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *SubmitReportRequest) Reset() {
@@ -378,6 +386,20 @@ func (x *SubmitReportRequest) GetRequestId() string {
 		return x.RequestId
 	}
 	return ""
+}
+
+func (x *SubmitReportRequest) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *SubmitReportRequest) GetEvidenceStagedTokens() []string {
+	if x != nil {
+		return x.EvidenceStagedTokens
+	}
+	return nil
 }
 
 type SubmitReportResponse struct {
@@ -650,21 +672,15 @@ func (x *ListMyStoreReportsResponse) GetNextPageToken() string {
 	return ""
 }
 
-// MyReportItem 是呼叫者送出的一筆檢舉：共用欄位加依種類的 subject。
 type MyReportItem struct {
-	state    protoimpl.MessageState  `protogen:"open.v1"`
-	Id       string                  `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Category v1alpha1.PolicyCategory `protobuf:"varint,2,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
-	// 送出時的說明；沒有或已超過保留期被清除時是空字串。
-	Description string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	CreateTime  *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	// 結果設定或案件結案的時間；處理中不設。
-	ResolveTime *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=resolve_time,json=resolveTime,proto3,oneof" json:"resolve_time,omitempty"`
-	// Types that are valid to be assigned to Subject:
-	//
-	//	*MyReportItem_Community
-	//	*MyReportItem_Store
-	Subject       isMyReportItem_Subject `protobuf_oneof:"subject"`
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Id            string                  `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Category      v1alpha1.PolicyCategory `protobuf:"varint,2,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
+	Description   string                  `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	CreateTime    *timestamppb.Timestamp  `protobuf:"bytes,4,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	ResolveTime   *timestamppb.Timestamp  `protobuf:"bytes,5,opt,name=resolve_time,json=resolveTime,proto3,oneof" json:"resolve_time,omitempty"`
+	Target        *ReportTarget           `protobuf:"bytes,8,opt,name=target,proto3" json:"target,omitempty"`
+	Outcome       *ReportOutcome          `protobuf:"varint,9,opt,name=outcome,proto3,enum=hawkr.moderation.v1alpha1.ReportOutcome,oneof" json:"outcome,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -734,71 +750,45 @@ func (x *MyReportItem) GetResolveTime() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *MyReportItem) GetSubject() isMyReportItem_Subject {
+func (x *MyReportItem) GetTarget() *ReportTarget {
 	if x != nil {
-		return x.Subject
+		return x.Target
 	}
 	return nil
 }
 
-func (x *MyReportItem) GetCommunity() *CommunityReport {
-	if x != nil {
-		if x, ok := x.Subject.(*MyReportItem_Community); ok {
-			return x.Community
-		}
+func (x *MyReportItem) GetOutcome() ReportOutcome {
+	if x != nil && x.Outcome != nil {
+		return *x.Outcome
 	}
-	return nil
+	return ReportOutcome_REPORT_OUTCOME_UNSPECIFIED
 }
 
-func (x *MyReportItem) GetStore() *v1alpha11.StoreReport {
-	if x != nil {
-		if x, ok := x.Subject.(*MyReportItem_Store); ok {
-			return x.Store
-		}
-	}
-	return nil
-}
-
-type isMyReportItem_Subject interface {
-	isMyReportItem_Subject()
-}
-
-type MyReportItem_Community struct {
-	Community *CommunityReport `protobuf:"bytes,6,opt,name=community,proto3,oneof"`
-}
-
-type MyReportItem_Store struct {
-	Store *v1alpha11.StoreReport `protobuf:"bytes,7,opt,name=store,proto3,oneof"`
-}
-
-func (*MyReportItem_Community) isMyReportItem_Subject() {}
-
-func (*MyReportItem_Store) isMyReportItem_Subject() {}
-
-// CommunityReport 是社群內容或買家的檢舉：對象與由案件的決定推導的結果。
-type CommunityReport struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	Target *ReportTarget          `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	// 案件還在處理中時不設值。
-	Outcome       *ReportOutcome `protobuf:"varint,2,opt,name=outcome,proto3,enum=hawkr.moderation.v1alpha1.ReportOutcome,oneof" json:"outcome,omitempty"`
+type MyReportSubmission struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Category      v1alpha1.PolicyCategory `protobuf:"varint,1,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
+	Description   string                  `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	OrderNo       string                  `protobuf:"bytes,3,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	CreateTime    *timestamppb.Timestamp  `protobuf:"bytes,4,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	EvidenceCount int32                   `protobuf:"varint,5,opt,name=evidence_count,json=evidenceCount,proto3" json:"evidence_count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CommunityReport) Reset() {
-	*x = CommunityReport{}
+func (x *MyReportSubmission) Reset() {
+	*x = MyReportSubmission{}
 	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CommunityReport) String() string {
+func (x *MyReportSubmission) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CommunityReport) ProtoMessage() {}
+func (*MyReportSubmission) ProtoMessage() {}
 
-func (x *CommunityReport) ProtoReflect() protoreflect.Message {
+func (x *MyReportSubmission) ProtoReflect() protoreflect.Message {
 	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -810,23 +800,300 @@ func (x *CommunityReport) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CommunityReport.ProtoReflect.Descriptor instead.
-func (*CommunityReport) Descriptor() ([]byte, []int) {
+// Deprecated: Use MyReportSubmission.ProtoReflect.Descriptor instead.
+func (*MyReportSubmission) Descriptor() ([]byte, []int) {
 	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{8}
 }
 
-func (x *CommunityReport) GetTarget() *ReportTarget {
+func (x *MyReportSubmission) GetCategory() v1alpha1.PolicyCategory {
 	if x != nil {
-		return x.Target
+		return x.Category
+	}
+	return v1alpha1.PolicyCategory(0)
+}
+
+func (x *MyReportSubmission) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *MyReportSubmission) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *MyReportSubmission) GetCreateTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreateTime
 	}
 	return nil
 }
 
-func (x *CommunityReport) GetOutcome() ReportOutcome {
-	if x != nil && x.Outcome != nil {
-		return *x.Outcome
+func (x *MyReportSubmission) GetEvidenceCount() int32 {
+	if x != nil {
+		return x.EvidenceCount
 	}
-	return ReportOutcome_REPORT_OUTCOME_UNSPECIFIED
+	return 0
+}
+
+type GetMyReportRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ReportId      string                 `protobuf:"bytes,1,opt,name=report_id,json=reportId,proto3" json:"report_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMyReportRequest) Reset() {
+	*x = GetMyReportRequest{}
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMyReportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMyReportRequest) ProtoMessage() {}
+
+func (x *GetMyReportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMyReportRequest.ProtoReflect.Descriptor instead.
+func (*GetMyReportRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *GetMyReportRequest) GetReportId() string {
+	if x != nil {
+		return x.ReportId
+	}
+	return ""
+}
+
+type GetMyReportResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Report        *MyReportItem          `protobuf:"bytes,1,opt,name=report,proto3" json:"report,omitempty"`
+	Submissions   []*MyReportSubmission  `protobuf:"bytes,2,rep,name=submissions,proto3" json:"submissions,omitempty"`
+	CanSupplement bool                   `protobuf:"varint,3,opt,name=can_supplement,json=canSupplement,proto3" json:"can_supplement,omitempty"`
+	SupplementMax int32                  `protobuf:"varint,4,opt,name=supplement_max,json=supplementMax,proto3" json:"supplement_max,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMyReportResponse) Reset() {
+	*x = GetMyReportResponse{}
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMyReportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMyReportResponse) ProtoMessage() {}
+
+func (x *GetMyReportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMyReportResponse.ProtoReflect.Descriptor instead.
+func (*GetMyReportResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *GetMyReportResponse) GetReport() *MyReportItem {
+	if x != nil {
+		return x.Report
+	}
+	return nil
+}
+
+func (x *GetMyReportResponse) GetSubmissions() []*MyReportSubmission {
+	if x != nil {
+		return x.Submissions
+	}
+	return nil
+}
+
+func (x *GetMyReportResponse) GetCanSupplement() bool {
+	if x != nil {
+		return x.CanSupplement
+	}
+	return false
+}
+
+func (x *GetMyReportResponse) GetSupplementMax() int32 {
+	if x != nil {
+		return x.SupplementMax
+	}
+	return 0
+}
+
+type AddReportSupplementRequest struct {
+	state                protoimpl.MessageState  `protogen:"open.v1"`
+	ReportId             string                  `protobuf:"bytes,1,opt,name=report_id,json=reportId,proto3" json:"report_id,omitempty"`
+	Category             v1alpha1.PolicyCategory `protobuf:"varint,2,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
+	Description          string                  `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	EvidenceStagedTokens []string                `protobuf:"bytes,4,rep,name=evidence_staged_tokens,json=evidenceStagedTokens,proto3" json:"evidence_staged_tokens,omitempty"`
+	RequestId            string                  `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *AddReportSupplementRequest) Reset() {
+	*x = AddReportSupplementRequest{}
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddReportSupplementRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddReportSupplementRequest) ProtoMessage() {}
+
+func (x *AddReportSupplementRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddReportSupplementRequest.ProtoReflect.Descriptor instead.
+func (*AddReportSupplementRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *AddReportSupplementRequest) GetReportId() string {
+	if x != nil {
+		return x.ReportId
+	}
+	return ""
+}
+
+func (x *AddReportSupplementRequest) GetCategory() v1alpha1.PolicyCategory {
+	if x != nil {
+		return x.Category
+	}
+	return v1alpha1.PolicyCategory(0)
+}
+
+func (x *AddReportSupplementRequest) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *AddReportSupplementRequest) GetEvidenceStagedTokens() []string {
+	if x != nil {
+		return x.EvidenceStagedTokens
+	}
+	return nil
+}
+
+func (x *AddReportSupplementRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+type AddReportSupplementResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Report        *MyReportItem          `protobuf:"bytes,1,opt,name=report,proto3" json:"report,omitempty"`
+	Submissions   []*MyReportSubmission  `protobuf:"bytes,2,rep,name=submissions,proto3" json:"submissions,omitempty"`
+	CanSupplement bool                   `protobuf:"varint,3,opt,name=can_supplement,json=canSupplement,proto3" json:"can_supplement,omitempty"`
+	SupplementMax int32                  `protobuf:"varint,4,opt,name=supplement_max,json=supplementMax,proto3" json:"supplement_max,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddReportSupplementResponse) Reset() {
+	*x = AddReportSupplementResponse{}
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddReportSupplementResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddReportSupplementResponse) ProtoMessage() {}
+
+func (x *AddReportSupplementResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddReportSupplementResponse.ProtoReflect.Descriptor instead.
+func (*AddReportSupplementResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *AddReportSupplementResponse) GetReport() *MyReportItem {
+	if x != nil {
+		return x.Report
+	}
+	return nil
+}
+
+func (x *AddReportSupplementResponse) GetSubmissions() []*MyReportSubmission {
+	if x != nil {
+		return x.Submissions
+	}
+	return nil
+}
+
+func (x *AddReportSupplementResponse) GetCanSupplement() bool {
+	if x != nil {
+		return x.CanSupplement
+	}
+	return false
+}
+
+func (x *AddReportSupplementResponse) GetSupplementMax() int32 {
+	if x != nil {
+		return x.SupplementMax
+	}
+	return 0
 }
 
 type Enforcement struct {
@@ -848,7 +1115,7 @@ type Enforcement struct {
 
 func (x *Enforcement) Reset() {
 	*x = Enforcement{}
-	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[9]
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -860,7 +1127,7 @@ func (x *Enforcement) String() string {
 func (*Enforcement) ProtoMessage() {}
 
 func (x *Enforcement) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[9]
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -873,7 +1140,7 @@ func (x *Enforcement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Enforcement.ProtoReflect.Descriptor instead.
 func (*Enforcement) Descriptor() ([]byte, []int) {
-	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{9}
+	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Enforcement) GetId() string {
@@ -966,7 +1233,7 @@ type EnforcementAppeal struct {
 
 func (x *EnforcementAppeal) Reset() {
 	*x = EnforcementAppeal{}
-	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[10]
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -978,7 +1245,7 @@ func (x *EnforcementAppeal) String() string {
 func (*EnforcementAppeal) ProtoMessage() {}
 
 func (x *EnforcementAppeal) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[10]
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -991,7 +1258,7 @@ func (x *EnforcementAppeal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnforcementAppeal.ProtoReflect.Descriptor instead.
 func (*EnforcementAppeal) Descriptor() ([]byte, []int) {
-	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{10}
+	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *EnforcementAppeal) GetState() v1alpha11.MeasureRequestState {
@@ -1042,7 +1309,7 @@ type HiddenEnforcementContent struct {
 
 func (x *HiddenEnforcementContent) Reset() {
 	*x = HiddenEnforcementContent{}
-	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[11]
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1054,7 +1321,7 @@ func (x *HiddenEnforcementContent) String() string {
 func (*HiddenEnforcementContent) ProtoMessage() {}
 
 func (x *HiddenEnforcementContent) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[11]
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1067,7 +1334,7 @@ func (x *HiddenEnforcementContent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HiddenEnforcementContent.ProtoReflect.Descriptor instead.
 func (*HiddenEnforcementContent) Descriptor() ([]byte, []int) {
-	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{11}
+	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *HiddenEnforcementContent) GetKind() ReportTargetKind {
@@ -1115,7 +1382,7 @@ type ListMyEnforcementsRequest struct {
 
 func (x *ListMyEnforcementsRequest) Reset() {
 	*x = ListMyEnforcementsRequest{}
-	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[12]
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1127,7 +1394,7 @@ func (x *ListMyEnforcementsRequest) String() string {
 func (*ListMyEnforcementsRequest) ProtoMessage() {}
 
 func (x *ListMyEnforcementsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[12]
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1140,7 +1407,7 @@ func (x *ListMyEnforcementsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyEnforcementsRequest.ProtoReflect.Descriptor instead.
 func (*ListMyEnforcementsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{12}
+	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListMyEnforcementsRequest) GetPageSize() int32 {
@@ -1167,7 +1434,7 @@ type ListMyEnforcementsResponse struct {
 
 func (x *ListMyEnforcementsResponse) Reset() {
 	*x = ListMyEnforcementsResponse{}
-	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[13]
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1179,7 +1446,7 @@ func (x *ListMyEnforcementsResponse) String() string {
 func (*ListMyEnforcementsResponse) ProtoMessage() {}
 
 func (x *ListMyEnforcementsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[13]
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1192,7 +1459,7 @@ func (x *ListMyEnforcementsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyEnforcementsResponse.ProtoReflect.Descriptor instead.
 func (*ListMyEnforcementsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{13}
+	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListMyEnforcementsResponse) GetEnforcements() []*Enforcement {
@@ -1218,7 +1485,7 @@ type GetMyEnforcementRequest struct {
 
 func (x *GetMyEnforcementRequest) Reset() {
 	*x = GetMyEnforcementRequest{}
-	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[14]
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1230,7 +1497,7 @@ func (x *GetMyEnforcementRequest) String() string {
 func (*GetMyEnforcementRequest) ProtoMessage() {}
 
 func (x *GetMyEnforcementRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[14]
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1243,7 +1510,7 @@ func (x *GetMyEnforcementRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyEnforcementRequest.ProtoReflect.Descriptor instead.
 func (*GetMyEnforcementRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{14}
+	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetMyEnforcementRequest) GetEnforcementId() string {
@@ -1262,7 +1529,7 @@ type GetMyEnforcementResponse struct {
 
 func (x *GetMyEnforcementResponse) Reset() {
 	*x = GetMyEnforcementResponse{}
-	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[15]
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1274,7 +1541,7 @@ func (x *GetMyEnforcementResponse) String() string {
 func (*GetMyEnforcementResponse) ProtoMessage() {}
 
 func (x *GetMyEnforcementResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[15]
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1287,7 +1554,7 @@ func (x *GetMyEnforcementResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyEnforcementResponse.ProtoReflect.Descriptor instead.
 func (*GetMyEnforcementResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{15}
+	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetMyEnforcementResponse) GetEnforcement() *Enforcement {
@@ -1308,7 +1575,7 @@ type SubmitEnforcementAppealRequest struct {
 
 func (x *SubmitEnforcementAppealRequest) Reset() {
 	*x = SubmitEnforcementAppealRequest{}
-	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[16]
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1320,7 +1587,7 @@ func (x *SubmitEnforcementAppealRequest) String() string {
 func (*SubmitEnforcementAppealRequest) ProtoMessage() {}
 
 func (x *SubmitEnforcementAppealRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[16]
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1333,7 +1600,7 @@ func (x *SubmitEnforcementAppealRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitEnforcementAppealRequest.ProtoReflect.Descriptor instead.
 func (*SubmitEnforcementAppealRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{16}
+	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SubmitEnforcementAppealRequest) GetEnforcementId() string {
@@ -1366,7 +1633,7 @@ type SubmitEnforcementAppealResponse struct {
 
 func (x *SubmitEnforcementAppealResponse) Reset() {
 	*x = SubmitEnforcementAppealResponse{}
-	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[17]
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1378,7 +1645,7 @@ func (x *SubmitEnforcementAppealResponse) String() string {
 func (*SubmitEnforcementAppealResponse) ProtoMessage() {}
 
 func (x *SubmitEnforcementAppealResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[17]
+	mi := &file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1391,7 +1658,7 @@ func (x *SubmitEnforcementAppealResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitEnforcementAppealResponse.ProtoReflect.Descriptor instead.
 func (*SubmitEnforcementAppealResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{17}
+	return file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SubmitEnforcementAppealResponse) GetEnforcement() *Enforcement {
@@ -1405,16 +1672,18 @@ var File_hawkr_moderation_v1alpha1_moderation_proto protoreflect.FileDescriptor
 
 const file_hawkr_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"\n" +
-	"*hawkr/moderation/v1alpha1/moderation.proto\x12\x19hawkr.moderation.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a\"hawkr/seller/v1alpha1/report.proto\x1a\"hawkr/seller/v1alpha1/seller.proto\"i\n" +
+	"*hawkr/moderation/v1alpha1/moderation.proto\x12\x19hawkr.moderation.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a\"hawkr/seller/v1alpha1/seller.proto\"i\n" +
 	"\fReportTarget\x12D\n" +
 	"\x04kind\x18\x01 \x01(\x0e2+.hawkr.moderation.v1alpha1.ReportTargetKindB\x03\xe0A\x02R\x04kind\x12\x13\n" +
-	"\x02id\x18\x02 \x01(\tB\x03\xe0A\x02R\x02id\"\xf1\x01\n" +
+	"\x02id\x18\x02 \x01(\tB\x03\xe0A\x02R\x02id\"\xc2\x02\n" +
 	"\x13SubmitReportRequest\x12D\n" +
 	"\x06target\x18\x01 \x01(\v2'.hawkr.moderation.v1alpha1.ReportTargetB\x03\xe0A\x02R\x06target\x12F\n" +
 	"\bcategory\x18\x02 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryB\x03\xe0A\x02R\bcategory\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12*\n" +
 	"\n" +
-	"request_id\x18\x04 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\"\x94\x01\n" +
+	"request_id\x18\x04 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\x12\x19\n" +
+	"\border_no\x18\x05 \x01(\tR\aorderNo\x124\n" +
+	"\x16evidence_staged_tokens\x18\x06 \x03(\tR\x14evidenceStagedTokens\"\x94\x01\n" +
 	"\x14SubmitReportResponse\x12\x1b\n" +
 	"\treport_id\x18\x01 \x01(\tR\breportId\x12;\n" +
 	"\vcreate_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
@@ -1433,23 +1702,45 @@ const file_hawkr_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\"\x87\x01\n" +
 	"\x1aListMyStoreReportsResponse\x12A\n" +
 	"\areports\x18\x01 \x03(\v2'.hawkr.moderation.v1alpha1.MyReportItemR\areports\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xa8\x03\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xc9\x03\n" +
 	"\fMyReportItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12A\n" +
 	"\bcategory\x18\x02 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryR\bcategory\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12;\n" +
 	"\vcreate_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12B\n" +
-	"\fresolve_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampH\x01R\vresolveTime\x88\x01\x01\x12J\n" +
-	"\tcommunity\x18\x06 \x01(\v2*.hawkr.moderation.v1alpha1.CommunityReportH\x00R\tcommunity\x12:\n" +
-	"\x05store\x18\a \x01(\v2\".hawkr.seller.v1alpha1.StoreReportH\x00R\x05storeB\t\n" +
-	"\asubjectB\x0f\n" +
-	"\r_resolve_time\"\xa7\x01\n" +
-	"\x0fCommunityReport\x12?\n" +
-	"\x06target\x18\x01 \x01(\v2'.hawkr.moderation.v1alpha1.ReportTargetR\x06target\x12G\n" +
-	"\aoutcome\x18\x02 \x01(\x0e2(.hawkr.moderation.v1alpha1.ReportOutcomeH\x00R\aoutcome\x88\x01\x01B\n" +
+	"\fresolve_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampH\x00R\vresolveTime\x88\x01\x01\x12?\n" +
+	"\x06target\x18\b \x01(\v2'.hawkr.moderation.v1alpha1.ReportTargetR\x06target\x12G\n" +
+	"\aoutcome\x18\t \x01(\x0e2(.hawkr.moderation.v1alpha1.ReportOutcomeH\x01R\aoutcome\x88\x01\x01B\x0f\n" +
+	"\r_resolve_timeB\n" +
 	"\n" +
-	"\b_outcome\"\xb2\x05\n" +
+	"\b_outcomeJ\x04\b\x06\x10\aJ\x04\b\a\x10\bR\tcommunityR\x05store\"\xf8\x01\n" +
+	"\x12MyReportSubmission\x12A\n" +
+	"\bcategory\x18\x01 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryR\bcategory\x12 \n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x19\n" +
+	"\border_no\x18\x03 \x01(\tR\aorderNo\x12;\n" +
+	"\vcreate_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"createTime\x12%\n" +
+	"\x0eevidence_count\x18\x05 \x01(\x05R\revidenceCount\"6\n" +
+	"\x12GetMyReportRequest\x12 \n" +
+	"\treport_id\x18\x01 \x01(\tB\x03\xe0A\x02R\breportId\"\xff\x01\n" +
+	"\x13GetMyReportResponse\x12?\n" +
+	"\x06report\x18\x01 \x01(\v2'.hawkr.moderation.v1alpha1.MyReportItemR\x06report\x12O\n" +
+	"\vsubmissions\x18\x02 \x03(\v2-.hawkr.moderation.v1alpha1.MyReportSubmissionR\vsubmissions\x12*\n" +
+	"\x0ecan_supplement\x18\x03 \x01(\bB\x03\xe0A\x03R\rcanSupplement\x12*\n" +
+	"\x0esupplement_max\x18\x04 \x01(\x05B\x03\xe0A\x03R\rsupplementMax\"\x8a\x02\n" +
+	"\x1aAddReportSupplementRequest\x12 \n" +
+	"\treport_id\x18\x01 \x01(\tB\x03\xe0A\x02R\breportId\x12F\n" +
+	"\bcategory\x18\x02 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryB\x03\xe0A\x02R\bcategory\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x124\n" +
+	"\x16evidence_staged_tokens\x18\x04 \x03(\tR\x14evidenceStagedTokens\x12*\n" +
+	"\n" +
+	"request_id\x18\x05 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\"\x87\x02\n" +
+	"\x1bAddReportSupplementResponse\x12?\n" +
+	"\x06report\x18\x01 \x01(\v2'.hawkr.moderation.v1alpha1.MyReportItemR\x06report\x12O\n" +
+	"\vsubmissions\x18\x02 \x03(\v2-.hawkr.moderation.v1alpha1.MyReportSubmissionR\vsubmissions\x12*\n" +
+	"\x0ecan_supplement\x18\x03 \x01(\bB\x03\xe0A\x03R\rcanSupplement\x12*\n" +
+	"\x0esupplement_max\x18\x04 \x01(\x05B\x03\xe0A\x03R\rsupplementMax\"\xb2\x05\n" +
 	"\vEnforcement\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12C\n" +
 	"\x04kind\x18\x02 \x01(\x0e2*.hawkr.moderation.v1alpha1.EnforcementKindB\x03\xe0A\x03R\x04kind\x12F\n" +
@@ -1500,7 +1791,7 @@ const file_hawkr_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"\n" +
 	"request_id\x18\x03 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\"k\n" +
 	"\x1fSubmitEnforcementAppealResponse\x12H\n" +
-	"\venforcement\x18\x01 \x01(\v2&.hawkr.moderation.v1alpha1.EnforcementR\venforcement*\x9e\x02\n" +
+	"\venforcement\x18\x01 \x01(\v2&.hawkr.moderation.v1alpha1.EnforcementR\venforcement*\xdc\x02\n" +
 	"\x10ReportTargetKind\x12\"\n" +
 	"\x1eREPORT_TARGET_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17REPORT_TARGET_KIND_POST\x10\x01\x12\x1e\n" +
@@ -1509,7 +1800,9 @@ const file_hawkr_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"\x18REPORT_TARGET_KIND_BUYER\x10\x04\x12\x1d\n" +
 	"\x19REPORT_TARGET_KIND_REVIEW\x10\x05\x12#\n" +
 	"\x1fREPORT_TARGET_KIND_CHAT_MESSAGE\x10\x06\x12#\n" +
-	"\x1fREPORT_TARGET_KIND_REVIEW_REPLY\x10\a*\x8c\x01\n" +
+	"\x1fREPORT_TARGET_KIND_REVIEW_REPLY\x10\a\x12\x1e\n" +
+	"\x1aREPORT_TARGET_KIND_PRODUCT\x10\b\x12\x1c\n" +
+	"\x18REPORT_TARGET_KIND_STORE\x10\t*\x8c\x01\n" +
 	"\rReportOutcome\x12\x1e\n" +
 	"\x1aREPORT_OUTCOME_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18REPORT_OUTCOME_VIOLATION\x10\x02\x12\x1f\n" +
@@ -1524,11 +1817,13 @@ const file_hawkr_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"\x1dENFORCEMENT_STATE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18ENFORCEMENT_STATE_ACTIVE\x10\x01\x12\x1b\n" +
 	"\x17ENFORCEMENT_STATE_ENDED\x10\x02\x12\x1d\n" +
-	"\x19ENFORCEMENT_STATE_REVOKED\x10\x032\xa8\x06\n" +
+	"\x19ENFORCEMENT_STATE_REVOKED\x10\x032\xa2\b\n" +
 	"\x14ModerationAppService\x12o\n" +
 	"\fSubmitReport\x12..hawkr.moderation.v1alpha1.SubmitReportRequest\x1a/.hawkr.moderation.v1alpha1.SubmitReportResponse\x12w\n" +
 	"\rListMyReports\x12/.hawkr.moderation.v1alpha1.ListMyReportsRequest\x1a0.hawkr.moderation.v1alpha1.ListMyReportsResponse\"\x03\x90\x02\x01\x12\x86\x01\n" +
-	"\x12ListMyStoreReports\x124.hawkr.moderation.v1alpha1.ListMyStoreReportsRequest\x1a5.hawkr.moderation.v1alpha1.ListMyStoreReportsResponse\"\x03\x90\x02\x01\x12\x86\x01\n" +
+	"\x12ListMyStoreReports\x124.hawkr.moderation.v1alpha1.ListMyStoreReportsRequest\x1a5.hawkr.moderation.v1alpha1.ListMyStoreReportsResponse\"\x03\x90\x02\x01\x12q\n" +
+	"\vGetMyReport\x12-.hawkr.moderation.v1alpha1.GetMyReportRequest\x1a..hawkr.moderation.v1alpha1.GetMyReportResponse\"\x03\x90\x02\x01\x12\x84\x01\n" +
+	"\x13AddReportSupplement\x125.hawkr.moderation.v1alpha1.AddReportSupplementRequest\x1a6.hawkr.moderation.v1alpha1.AddReportSupplementResponse\x12\x86\x01\n" +
 	"\x12ListMyEnforcements\x124.hawkr.moderation.v1alpha1.ListMyEnforcementsRequest\x1a5.hawkr.moderation.v1alpha1.ListMyEnforcementsResponse\"\x03\x90\x02\x01\x12\x80\x01\n" +
 	"\x10GetMyEnforcement\x122.hawkr.moderation.v1alpha1.GetMyEnforcementRequest\x1a3.hawkr.moderation.v1alpha1.GetMyEnforcementResponse\"\x03\x90\x02\x01\x12\x90\x01\n" +
 	"\x17SubmitEnforcementAppeal\x129.hawkr.moderation.v1alpha1.SubmitEnforcementAppealRequest\x1a:.hawkr.moderation.v1alpha1.SubmitEnforcementAppealResponseB\x9d\x02\n" +
@@ -1547,7 +1842,7 @@ func file_hawkr_moderation_v1alpha1_moderation_proto_rawDescGZIP() []byte {
 }
 
 var file_hawkr_moderation_v1alpha1_moderation_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_hawkr_moderation_v1alpha1_moderation_proto_goTypes = []any{
 	(ReportTargetKind)(0),                   // 0: hawkr.moderation.v1alpha1.ReportTargetKind
 	(ReportOutcome)(0),                      // 1: hawkr.moderation.v1alpha1.ReportOutcome
@@ -1561,67 +1856,79 @@ var file_hawkr_moderation_v1alpha1_moderation_proto_goTypes = []any{
 	(*ListMyStoreReportsRequest)(nil),       // 9: hawkr.moderation.v1alpha1.ListMyStoreReportsRequest
 	(*ListMyStoreReportsResponse)(nil),      // 10: hawkr.moderation.v1alpha1.ListMyStoreReportsResponse
 	(*MyReportItem)(nil),                    // 11: hawkr.moderation.v1alpha1.MyReportItem
-	(*CommunityReport)(nil),                 // 12: hawkr.moderation.v1alpha1.CommunityReport
-	(*Enforcement)(nil),                     // 13: hawkr.moderation.v1alpha1.Enforcement
-	(*EnforcementAppeal)(nil),               // 14: hawkr.moderation.v1alpha1.EnforcementAppeal
-	(*HiddenEnforcementContent)(nil),        // 15: hawkr.moderation.v1alpha1.HiddenEnforcementContent
-	(*ListMyEnforcementsRequest)(nil),       // 16: hawkr.moderation.v1alpha1.ListMyEnforcementsRequest
-	(*ListMyEnforcementsResponse)(nil),      // 17: hawkr.moderation.v1alpha1.ListMyEnforcementsResponse
-	(*GetMyEnforcementRequest)(nil),         // 18: hawkr.moderation.v1alpha1.GetMyEnforcementRequest
-	(*GetMyEnforcementResponse)(nil),        // 19: hawkr.moderation.v1alpha1.GetMyEnforcementResponse
-	(*SubmitEnforcementAppealRequest)(nil),  // 20: hawkr.moderation.v1alpha1.SubmitEnforcementAppealRequest
-	(*SubmitEnforcementAppealResponse)(nil), // 21: hawkr.moderation.v1alpha1.SubmitEnforcementAppealResponse
-	(v1alpha1.PolicyCategory)(0),            // 22: hawkr.common.v1alpha1.PolicyCategory
-	(*timestamppb.Timestamp)(nil),           // 23: google.protobuf.Timestamp
-	(*v1alpha11.StoreReport)(nil),           // 24: hawkr.seller.v1alpha1.StoreReport
-	(v1alpha11.MeasureRequestState)(0),      // 25: hawkr.seller.v1alpha1.MeasureRequestState
+	(*MyReportSubmission)(nil),              // 12: hawkr.moderation.v1alpha1.MyReportSubmission
+	(*GetMyReportRequest)(nil),              // 13: hawkr.moderation.v1alpha1.GetMyReportRequest
+	(*GetMyReportResponse)(nil),             // 14: hawkr.moderation.v1alpha1.GetMyReportResponse
+	(*AddReportSupplementRequest)(nil),      // 15: hawkr.moderation.v1alpha1.AddReportSupplementRequest
+	(*AddReportSupplementResponse)(nil),     // 16: hawkr.moderation.v1alpha1.AddReportSupplementResponse
+	(*Enforcement)(nil),                     // 17: hawkr.moderation.v1alpha1.Enforcement
+	(*EnforcementAppeal)(nil),               // 18: hawkr.moderation.v1alpha1.EnforcementAppeal
+	(*HiddenEnforcementContent)(nil),        // 19: hawkr.moderation.v1alpha1.HiddenEnforcementContent
+	(*ListMyEnforcementsRequest)(nil),       // 20: hawkr.moderation.v1alpha1.ListMyEnforcementsRequest
+	(*ListMyEnforcementsResponse)(nil),      // 21: hawkr.moderation.v1alpha1.ListMyEnforcementsResponse
+	(*GetMyEnforcementRequest)(nil),         // 22: hawkr.moderation.v1alpha1.GetMyEnforcementRequest
+	(*GetMyEnforcementResponse)(nil),        // 23: hawkr.moderation.v1alpha1.GetMyEnforcementResponse
+	(*SubmitEnforcementAppealRequest)(nil),  // 24: hawkr.moderation.v1alpha1.SubmitEnforcementAppealRequest
+	(*SubmitEnforcementAppealResponse)(nil), // 25: hawkr.moderation.v1alpha1.SubmitEnforcementAppealResponse
+	(v1alpha1.PolicyCategory)(0),            // 26: hawkr.common.v1alpha1.PolicyCategory
+	(*timestamppb.Timestamp)(nil),           // 27: google.protobuf.Timestamp
+	(v1alpha11.MeasureRequestState)(0),      // 28: hawkr.seller.v1alpha1.MeasureRequestState
 }
 var file_hawkr_moderation_v1alpha1_moderation_proto_depIdxs = []int32{
 	0,  // 0: hawkr.moderation.v1alpha1.ReportTarget.kind:type_name -> hawkr.moderation.v1alpha1.ReportTargetKind
 	4,  // 1: hawkr.moderation.v1alpha1.SubmitReportRequest.target:type_name -> hawkr.moderation.v1alpha1.ReportTarget
-	22, // 2: hawkr.moderation.v1alpha1.SubmitReportRequest.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	23, // 3: hawkr.moderation.v1alpha1.SubmitReportResponse.create_time:type_name -> google.protobuf.Timestamp
+	26, // 2: hawkr.moderation.v1alpha1.SubmitReportRequest.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	27, // 3: hawkr.moderation.v1alpha1.SubmitReportResponse.create_time:type_name -> google.protobuf.Timestamp
 	11, // 4: hawkr.moderation.v1alpha1.ListMyReportsResponse.reports:type_name -> hawkr.moderation.v1alpha1.MyReportItem
 	11, // 5: hawkr.moderation.v1alpha1.ListMyStoreReportsResponse.reports:type_name -> hawkr.moderation.v1alpha1.MyReportItem
-	22, // 6: hawkr.moderation.v1alpha1.MyReportItem.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	23, // 7: hawkr.moderation.v1alpha1.MyReportItem.create_time:type_name -> google.protobuf.Timestamp
-	23, // 8: hawkr.moderation.v1alpha1.MyReportItem.resolve_time:type_name -> google.protobuf.Timestamp
-	12, // 9: hawkr.moderation.v1alpha1.MyReportItem.community:type_name -> hawkr.moderation.v1alpha1.CommunityReport
-	24, // 10: hawkr.moderation.v1alpha1.MyReportItem.store:type_name -> hawkr.seller.v1alpha1.StoreReport
-	4,  // 11: hawkr.moderation.v1alpha1.CommunityReport.target:type_name -> hawkr.moderation.v1alpha1.ReportTarget
-	1,  // 12: hawkr.moderation.v1alpha1.CommunityReport.outcome:type_name -> hawkr.moderation.v1alpha1.ReportOutcome
-	2,  // 13: hawkr.moderation.v1alpha1.Enforcement.kind:type_name -> hawkr.moderation.v1alpha1.EnforcementKind
-	3,  // 14: hawkr.moderation.v1alpha1.Enforcement.state:type_name -> hawkr.moderation.v1alpha1.EnforcementState
-	22, // 15: hawkr.moderation.v1alpha1.Enforcement.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	23, // 16: hawkr.moderation.v1alpha1.Enforcement.create_time:type_name -> google.protobuf.Timestamp
-	23, // 17: hawkr.moderation.v1alpha1.Enforcement.end_time:type_name -> google.protobuf.Timestamp
-	14, // 18: hawkr.moderation.v1alpha1.Enforcement.appeal:type_name -> hawkr.moderation.v1alpha1.EnforcementAppeal
-	23, // 19: hawkr.moderation.v1alpha1.Enforcement.appeal_deadline:type_name -> google.protobuf.Timestamp
-	15, // 20: hawkr.moderation.v1alpha1.Enforcement.hidden_content:type_name -> hawkr.moderation.v1alpha1.HiddenEnforcementContent
-	25, // 21: hawkr.moderation.v1alpha1.EnforcementAppeal.state:type_name -> hawkr.seller.v1alpha1.MeasureRequestState
-	23, // 22: hawkr.moderation.v1alpha1.EnforcementAppeal.submit_time:type_name -> google.protobuf.Timestamp
-	23, // 23: hawkr.moderation.v1alpha1.EnforcementAppeal.decide_time:type_name -> google.protobuf.Timestamp
-	0,  // 24: hawkr.moderation.v1alpha1.HiddenEnforcementContent.kind:type_name -> hawkr.moderation.v1alpha1.ReportTargetKind
-	13, // 25: hawkr.moderation.v1alpha1.ListMyEnforcementsResponse.enforcements:type_name -> hawkr.moderation.v1alpha1.Enforcement
-	13, // 26: hawkr.moderation.v1alpha1.GetMyEnforcementResponse.enforcement:type_name -> hawkr.moderation.v1alpha1.Enforcement
-	13, // 27: hawkr.moderation.v1alpha1.SubmitEnforcementAppealResponse.enforcement:type_name -> hawkr.moderation.v1alpha1.Enforcement
-	5,  // 28: hawkr.moderation.v1alpha1.ModerationAppService.SubmitReport:input_type -> hawkr.moderation.v1alpha1.SubmitReportRequest
-	7,  // 29: hawkr.moderation.v1alpha1.ModerationAppService.ListMyReports:input_type -> hawkr.moderation.v1alpha1.ListMyReportsRequest
-	9,  // 30: hawkr.moderation.v1alpha1.ModerationAppService.ListMyStoreReports:input_type -> hawkr.moderation.v1alpha1.ListMyStoreReportsRequest
-	16, // 31: hawkr.moderation.v1alpha1.ModerationAppService.ListMyEnforcements:input_type -> hawkr.moderation.v1alpha1.ListMyEnforcementsRequest
-	18, // 32: hawkr.moderation.v1alpha1.ModerationAppService.GetMyEnforcement:input_type -> hawkr.moderation.v1alpha1.GetMyEnforcementRequest
-	20, // 33: hawkr.moderation.v1alpha1.ModerationAppService.SubmitEnforcementAppeal:input_type -> hawkr.moderation.v1alpha1.SubmitEnforcementAppealRequest
-	6,  // 34: hawkr.moderation.v1alpha1.ModerationAppService.SubmitReport:output_type -> hawkr.moderation.v1alpha1.SubmitReportResponse
-	8,  // 35: hawkr.moderation.v1alpha1.ModerationAppService.ListMyReports:output_type -> hawkr.moderation.v1alpha1.ListMyReportsResponse
-	10, // 36: hawkr.moderation.v1alpha1.ModerationAppService.ListMyStoreReports:output_type -> hawkr.moderation.v1alpha1.ListMyStoreReportsResponse
-	17, // 37: hawkr.moderation.v1alpha1.ModerationAppService.ListMyEnforcements:output_type -> hawkr.moderation.v1alpha1.ListMyEnforcementsResponse
-	19, // 38: hawkr.moderation.v1alpha1.ModerationAppService.GetMyEnforcement:output_type -> hawkr.moderation.v1alpha1.GetMyEnforcementResponse
-	21, // 39: hawkr.moderation.v1alpha1.ModerationAppService.SubmitEnforcementAppeal:output_type -> hawkr.moderation.v1alpha1.SubmitEnforcementAppealResponse
-	34, // [34:40] is the sub-list for method output_type
-	28, // [28:34] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	26, // 6: hawkr.moderation.v1alpha1.MyReportItem.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	27, // 7: hawkr.moderation.v1alpha1.MyReportItem.create_time:type_name -> google.protobuf.Timestamp
+	27, // 8: hawkr.moderation.v1alpha1.MyReportItem.resolve_time:type_name -> google.protobuf.Timestamp
+	4,  // 9: hawkr.moderation.v1alpha1.MyReportItem.target:type_name -> hawkr.moderation.v1alpha1.ReportTarget
+	1,  // 10: hawkr.moderation.v1alpha1.MyReportItem.outcome:type_name -> hawkr.moderation.v1alpha1.ReportOutcome
+	26, // 11: hawkr.moderation.v1alpha1.MyReportSubmission.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	27, // 12: hawkr.moderation.v1alpha1.MyReportSubmission.create_time:type_name -> google.protobuf.Timestamp
+	11, // 13: hawkr.moderation.v1alpha1.GetMyReportResponse.report:type_name -> hawkr.moderation.v1alpha1.MyReportItem
+	12, // 14: hawkr.moderation.v1alpha1.GetMyReportResponse.submissions:type_name -> hawkr.moderation.v1alpha1.MyReportSubmission
+	26, // 15: hawkr.moderation.v1alpha1.AddReportSupplementRequest.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	11, // 16: hawkr.moderation.v1alpha1.AddReportSupplementResponse.report:type_name -> hawkr.moderation.v1alpha1.MyReportItem
+	12, // 17: hawkr.moderation.v1alpha1.AddReportSupplementResponse.submissions:type_name -> hawkr.moderation.v1alpha1.MyReportSubmission
+	2,  // 18: hawkr.moderation.v1alpha1.Enforcement.kind:type_name -> hawkr.moderation.v1alpha1.EnforcementKind
+	3,  // 19: hawkr.moderation.v1alpha1.Enforcement.state:type_name -> hawkr.moderation.v1alpha1.EnforcementState
+	26, // 20: hawkr.moderation.v1alpha1.Enforcement.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	27, // 21: hawkr.moderation.v1alpha1.Enforcement.create_time:type_name -> google.protobuf.Timestamp
+	27, // 22: hawkr.moderation.v1alpha1.Enforcement.end_time:type_name -> google.protobuf.Timestamp
+	18, // 23: hawkr.moderation.v1alpha1.Enforcement.appeal:type_name -> hawkr.moderation.v1alpha1.EnforcementAppeal
+	27, // 24: hawkr.moderation.v1alpha1.Enforcement.appeal_deadline:type_name -> google.protobuf.Timestamp
+	19, // 25: hawkr.moderation.v1alpha1.Enforcement.hidden_content:type_name -> hawkr.moderation.v1alpha1.HiddenEnforcementContent
+	28, // 26: hawkr.moderation.v1alpha1.EnforcementAppeal.state:type_name -> hawkr.seller.v1alpha1.MeasureRequestState
+	27, // 27: hawkr.moderation.v1alpha1.EnforcementAppeal.submit_time:type_name -> google.protobuf.Timestamp
+	27, // 28: hawkr.moderation.v1alpha1.EnforcementAppeal.decide_time:type_name -> google.protobuf.Timestamp
+	0,  // 29: hawkr.moderation.v1alpha1.HiddenEnforcementContent.kind:type_name -> hawkr.moderation.v1alpha1.ReportTargetKind
+	17, // 30: hawkr.moderation.v1alpha1.ListMyEnforcementsResponse.enforcements:type_name -> hawkr.moderation.v1alpha1.Enforcement
+	17, // 31: hawkr.moderation.v1alpha1.GetMyEnforcementResponse.enforcement:type_name -> hawkr.moderation.v1alpha1.Enforcement
+	17, // 32: hawkr.moderation.v1alpha1.SubmitEnforcementAppealResponse.enforcement:type_name -> hawkr.moderation.v1alpha1.Enforcement
+	5,  // 33: hawkr.moderation.v1alpha1.ModerationAppService.SubmitReport:input_type -> hawkr.moderation.v1alpha1.SubmitReportRequest
+	7,  // 34: hawkr.moderation.v1alpha1.ModerationAppService.ListMyReports:input_type -> hawkr.moderation.v1alpha1.ListMyReportsRequest
+	9,  // 35: hawkr.moderation.v1alpha1.ModerationAppService.ListMyStoreReports:input_type -> hawkr.moderation.v1alpha1.ListMyStoreReportsRequest
+	13, // 36: hawkr.moderation.v1alpha1.ModerationAppService.GetMyReport:input_type -> hawkr.moderation.v1alpha1.GetMyReportRequest
+	15, // 37: hawkr.moderation.v1alpha1.ModerationAppService.AddReportSupplement:input_type -> hawkr.moderation.v1alpha1.AddReportSupplementRequest
+	20, // 38: hawkr.moderation.v1alpha1.ModerationAppService.ListMyEnforcements:input_type -> hawkr.moderation.v1alpha1.ListMyEnforcementsRequest
+	22, // 39: hawkr.moderation.v1alpha1.ModerationAppService.GetMyEnforcement:input_type -> hawkr.moderation.v1alpha1.GetMyEnforcementRequest
+	24, // 40: hawkr.moderation.v1alpha1.ModerationAppService.SubmitEnforcementAppeal:input_type -> hawkr.moderation.v1alpha1.SubmitEnforcementAppealRequest
+	6,  // 41: hawkr.moderation.v1alpha1.ModerationAppService.SubmitReport:output_type -> hawkr.moderation.v1alpha1.SubmitReportResponse
+	8,  // 42: hawkr.moderation.v1alpha1.ModerationAppService.ListMyReports:output_type -> hawkr.moderation.v1alpha1.ListMyReportsResponse
+	10, // 43: hawkr.moderation.v1alpha1.ModerationAppService.ListMyStoreReports:output_type -> hawkr.moderation.v1alpha1.ListMyStoreReportsResponse
+	14, // 44: hawkr.moderation.v1alpha1.ModerationAppService.GetMyReport:output_type -> hawkr.moderation.v1alpha1.GetMyReportResponse
+	16, // 45: hawkr.moderation.v1alpha1.ModerationAppService.AddReportSupplement:output_type -> hawkr.moderation.v1alpha1.AddReportSupplementResponse
+	21, // 46: hawkr.moderation.v1alpha1.ModerationAppService.ListMyEnforcements:output_type -> hawkr.moderation.v1alpha1.ListMyEnforcementsResponse
+	23, // 47: hawkr.moderation.v1alpha1.ModerationAppService.GetMyEnforcement:output_type -> hawkr.moderation.v1alpha1.GetMyEnforcementResponse
+	25, // 48: hawkr.moderation.v1alpha1.ModerationAppService.SubmitEnforcementAppeal:output_type -> hawkr.moderation.v1alpha1.SubmitEnforcementAppealResponse
+	41, // [41:49] is the sub-list for method output_type
+	33, // [33:41] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_moderation_v1alpha1_moderation_proto_init() }
@@ -1629,19 +1936,15 @@ func file_hawkr_moderation_v1alpha1_moderation_proto_init() {
 	if File_hawkr_moderation_v1alpha1_moderation_proto != nil {
 		return
 	}
-	file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[7].OneofWrappers = []any{
-		(*MyReportItem_Community)(nil),
-		(*MyReportItem_Store)(nil),
-	}
-	file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[8].OneofWrappers = []any{}
-	file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[11].OneofWrappers = []any{}
+	file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[7].OneofWrappers = []any{}
+	file_hawkr_moderation_v1alpha1_moderation_proto_msgTypes[15].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_moderation_v1alpha1_moderation_proto_rawDesc), len(file_hawkr_moderation_v1alpha1_moderation_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   18,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -357,3 +357,12 @@ WHERE eb.buyer_id > sqlc.arg(after_id)::bigint
   )
 ORDER BY eb.buyer_id
 LIMIT sqlc.arg(max_rows)::int;
+
+-- name: ReportOfReporter :one
+SELECT sqlc.embed(r), c.target_kind, c.content_id, c.subject_buyer_id, c.subject_store_id, c.decision, c.closed_at
+FROM moderation.reports r
+JOIN moderation.cases c ON c.id = r.case_id
+WHERE r.id = sqlc.arg(id) AND r.reporter_buyer_id = sqlc.arg(reporter_buyer_id);
+
+-- name: AttachmentCountsOfReport :many
+SELECT submission_seq, count(*)::int AS files FROM moderation.submission_evidence WHERE report_id = sqlc.arg(report_id) GROUP BY submission_seq;

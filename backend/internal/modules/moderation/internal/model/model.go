@@ -278,6 +278,13 @@ type SubmitInput struct {
 	EvidenceTokens  []string
 
 	RequestID *uuid.UUID
+	ReportID  *uuid.UUID
+}
+
+type MyReport struct {
+	Item           ReportItem
+	EvidenceCounts map[int32]int32
+	CanSupplement  bool
 }
 
 type SubmitResult struct {

@@ -6,7 +6,7 @@
    "file": "backend/internal/httpapi/moderation/app.go",
    "old": "\tif o == moderation.OutcomeNone {\n\t\treturn nil\n\t}\n",
    "new": "",
-   "test": "internal/httpapi/moderation ^TestListMyReportsMapsCommunityItemsAndPages$",
+   "test": "internal/httpapi/moderation ^TestListMyReportsMapsItemsAndPages$",
    "why": "An unresolved community report is returned with an explicit UNSPECIFIED outcome instead of an unset field."
   },
   {

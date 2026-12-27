@@ -197,6 +197,8 @@ func (s *Service) attempt(ctx context.Context, in model.SubmitInput) (model.Subm
 	}
 	existing, err := s.existingReport(ctx, q, in)
 	switch {
+	case in.ReportID != nil && (errors.Is(err, pgx.ErrNoRows) || (err == nil && existing.ID != *in.ReportID)):
+		return model.SubmitResult{}, apperr.ForUser(apperr.KindFailedPrecondition, moderationtext.ReportSupplementClosed(uitext.LocaleFrom(ctx)))
 	case err == nil:
 		return s.supplement(ctx, q, in, existing, hash)
 	case !errors.Is(err, pgx.ErrNoRows):
@@ -222,7 +224,7 @@ func (s *Service) recorded(ctx context.Context, q *store.Queries, in model.Submi
 	return true, nil
 }
 
-func (s *Service) CountsAsSupplement(ctx context.Context, in model.SubmitInput) (bool, error) {
+func (s *Service) CountsTowardReportLimit(ctx context.Context, in model.SubmitInput) (bool, error) {
 	in, err := Validate(ctx, in)
 	if err != nil {
 		return false, err
@@ -234,10 +236,13 @@ func (s *Service) CountsAsSupplement(ctx context.Context, in model.SubmitInput) 
 	}
 	report, err := s.existingReport(ctx, q, in)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
+		return in.ReportID == nil && in.Target.Kind.OwnsStoreReportFields(), nil
 	}
 	if err != nil {
 		return false, fmt.Errorf("moderation：查既有的檢舉：%w", err)
+	}
+	if in.ReportID != nil && report.ID != *in.ReportID {
+		return false, nil
 	}
 	last, err := q.LastSubmissionSeq(ctx, report.ID)
 	if err != nil {
@@ -612,6 +617,36 @@ func (s *Service) MyReports(ctx context.Context, buyerID int64, after *model.Rep
 		items[i] = reportItem(r.ModerationReport, r.ModerationReportSubmission, r.TargetKind, r.ContentID, r.SubjectBuyerID, r.SubjectStoreID, r.Decision, r.ClosedAt)
 	}
 	return reportPage(items, rows, more, func(r store.ListReportsOfReporterRow) store.ModerationReport { return r.ModerationReport }), nil
+}
+
+func (s *Service) MyReport(ctx context.Context, buyerID int64, id uuid.UUID) (model.MyReport, error) {
+	var out model.MyReport
+	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
+		q := store.New(s.d.DB.Conn(ctx))
+		row, err := q.ReportOfReporter(ctx, store.ReportOfReporterParams{ID: id, ReporterBuyerID: &buyerID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return apperr.ForUser(apperr.KindNotFound, moderationtext.ReportMyNotFound(uitext.LocaleFrom(ctx)))
+		}
+		if err != nil {
+			return fmt.Errorf("moderation：讀取我的檢舉 %s：%w", id, err)
+		}
+		submissions, err := q.SubmissionsOfReports(ctx, []uuid.UUID{id})
+		if err != nil {
+			return fmt.Errorf("moderation：讀取檢舉 %s 的送出內容：%w", id, err)
+		}
+		counts, err := q.AttachmentCountsOfReport(ctx, id)
+		if err != nil {
+			return fmt.Errorf("moderation：讀取檢舉 %s 的附件：%w", id, err)
+		}
+		item := reportItem(row.ModerationReport, submissions[0], row.TargetKind, row.ContentID, row.SubjectBuyerID, row.SubjectStoreID, row.Decision, row.ClosedAt)
+		item.Report = view.Report(row.ModerationReport, submissions, row.Decision)
+		out = model.MyReport{Item: item, EvidenceCounts: make(map[int32]int32, len(counts)), CanSupplement: row.ClosedAt == nil && submissions[len(submissions)-1].Seq < model.MaxSupplements}
+		for _, c := range counts {
+			out.EvidenceCounts[int32(c.SubmissionSeq)] = c.Files
+		}
+		return nil
+	})
+	return out, err
 }
 
 func (s *Service) MyStoreReports(ctx context.Context, storeID int64, after *model.ReportCursor, size int32) (model.ReportPage, error) {

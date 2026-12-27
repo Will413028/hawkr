@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	"google.golang.org/protobuf/reflect/protoreflect"
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
@@ -23,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	sellermod "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -38,6 +41,22 @@ type fakeReports struct {
 	gotAfter *moderation.ReportCursor
 	gotStore int64
 	open     bool
+	mine     moderation.MyReport
+	mineErr  error
+}
+
+type fakeStores struct{ current *sellermod.Store }
+
+func (f *fakeStores) CurrentStore(context.Context, int64) (sellermod.Store, error) {
+	if f.current == nil {
+		return sellermod.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
+	}
+	return *f.current, nil
+}
+
+func (f *fakeReports) MyReport(_ context.Context, b int64, _ uuid.UUID) (moderation.MyReport, error) {
+	f.gotBuyer = b
+	return f.mine, f.mineErr
 }
 
 type fakeLimiter struct {
@@ -55,7 +74,7 @@ func (f *fakeReports) MyStoreReports(_ context.Context, storeID int64, after *mo
 	return f.page, f.err
 }
 
-func (f *fakeReports) CountsAsSupplement(context.Context, moderation.SubmitInput) (bool, error) {
+func (f *fakeReports) CountsTowardReportLimit(context.Context, moderation.SubmitInput) (bool, error) {
 	return f.open, f.err
 }
 
@@ -114,12 +133,12 @@ type identities struct {
 	hidden       HiddenOwners
 }
 
-func newEnvWith(t *testing.T, reports Reports, stores StoreReports) *env {
+func newEnvWith(t *testing.T, reports Reports, stores Stores) *env {
 	t.Helper()
 	return newEnvIdentities(t, reports, stores, identities{})
 }
 
-func newEnvIdentities(t *testing.T, reports Reports, stores StoreReports, ids identities) *env {
+func newEnvIdentities(t *testing.T, reports Reports, stores Stores, ids identities) *env {
 	t.Helper()
 	r, _ := reports.(*fakeReports)
 	logs := &bytes.Buffer{}
@@ -154,8 +173,8 @@ func signedIn[T any](msg *T) *connect.Request[T] {
 func TestModerationAppRequiresALogin(t *testing.T) {
 	e := newEnv(t, &fakeReports{})
 	methods := pb.File_hawkr_moderation_v1alpha1_moderation_proto.Services().ByName("ModerationAppService").Methods()
-	if methods.Len() != 6 {
-		t.Fatalf("ModerationAppService 有 %d 支方法，預期 6", methods.Len())
+	if methods.Len() != 8 {
+		t.Fatalf("ModerationAppService 有 %d 支方法，預期 8", methods.Len())
 	}
 	for i := range methods.Len() {
 		name := string(methods.Get(i).Name())
@@ -220,7 +239,7 @@ func TestSubmitReportSendsTheCallersBuyerAndRequestIDAndReturnsNoCaseID(t *testi
 	}
 }
 
-func TestSubmitReportLimitsOnlySupplements(t *testing.T) {
+func TestSubmitReportLimitsOnlyWhatTheModuleCounts(t *testing.T) {
 	req := func() *connect.Request[pb.SubmitReportRequest] {
 		return signedIn(&pb.SubmitReportRequest{
 			Target:   &pb.ReportTarget{Kind: pb.ReportTargetKind_REPORT_TARGET_KIND_COMMENT, Id: uuid.New().String()},
@@ -230,12 +249,12 @@ func TestSubmitReportLimitsOnlySupplements(t *testing.T) {
 	first := &fakeReports{}
 	e := newEnv(t, first)
 	if resp, err := e.client.SubmitReport(context.Background(), req()); err != nil || resp.Msg.GetSupplemented() || len(e.limiter.got) != 0 {
-		t.Fatalf("第一次送出不走短時限流：%v %v %d", err, resp, len(e.limiter.got))
+		t.Fatalf("模組說不計的送出不走短時限流：%v %v %d", err, resp, len(e.limiter.got))
 	}
 
 	again := &fakeReports{open: true, result: moderation.SubmitResult{Supplemented: true}}
 	e = newEnv(t, again)
-	if resp, err := e.client.SubmitReport(context.Background(), req()); err != nil || !resp.Msg.GetSupplemented() || len(e.limiter.got) != len(httpseller.ReportSubmitQuotas) {
+	if resp, err := e.client.SubmitReport(context.Background(), req()); err != nil || !resp.Msg.GetSupplemented() || len(e.limiter.got) != len(reportQuotas) {
 		t.Fatalf("補充走短時限流：%v %v %d", err, resp, len(e.limiter.got))
 	}
 	e.limiter.deny = true
@@ -275,7 +294,7 @@ func TestSubmitReportRejectsMalformedTargetsAndRequestIDsBeforeTheModule(t *test
 	}
 }
 
-func TestListMyReportsMapsCommunityItemsAndPages(t *testing.T) {
+func TestListMyReportsMapsItemsAndPages(t *testing.T) {
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	closed := at.Add(time.Hour)
 	id1, id2, target := uuid.UUID{1}, uuid.UUID{2}, uuid.UUID{3}
@@ -296,12 +315,12 @@ func TestListMyReportsMapsCommunityItemsAndPages(t *testing.T) {
 		t.Fatalf("回 %d 筆", len(got))
 	}
 	a, b := got[0], got[1]
-	if a.GetId() != id1.String() || a.GetCommunity().GetTarget().GetKind() != pb.ReportTargetKind_REPORT_TARGET_KIND_POST || a.GetCommunity().GetTarget().GetId() != target.String() ||
-		a.GetCategory() != commonpb.PolicyCategory_POLICY_CATEGORY_SPAM || a.GetDescription() != "廣告" || a.GetCommunity().GetOutcome() != pb.ReportOutcome_REPORT_OUTCOME_VIOLATION ||
-		!a.GetCreateTime().AsTime().Equal(at) || !a.GetResolveTime().AsTime().Equal(closed) || a.GetStore() != nil {
+	if a.GetId() != id1.String() || a.GetTarget().GetKind() != pb.ReportTargetKind_REPORT_TARGET_KIND_POST || a.GetTarget().GetId() != target.String() ||
+		a.GetCategory() != commonpb.PolicyCategory_POLICY_CATEGORY_SPAM || a.GetDescription() != "廣告" || a.GetOutcome() != pb.ReportOutcome_REPORT_OUTCOME_VIOLATION ||
+		!a.GetCreateTime().AsTime().Equal(at) || !a.GetResolveTime().AsTime().Equal(closed) {
 		t.Fatalf("第一筆：%v", a)
 	}
-	if b.GetCommunity().GetTarget().GetKind() != pb.ReportTargetKind_REPORT_TARGET_KIND_BUYER || b.GetCommunity().GetTarget().GetId() != "9" || b.GetCommunity().Outcome != nil || b.ResolveTime != nil {
+	if b.GetTarget().GetKind() != pb.ReportTargetKind_REPORT_TARGET_KIND_BUYER || b.GetTarget().GetId() != "9" || b.Outcome != nil || b.ResolveTime != nil {
 		t.Fatalf("第二筆：%v", b)
 	}
 	if r.gotBuyer != 7 || r.gotSize != 5 || resp.Msg.GetNextPageToken() == "" {
@@ -360,6 +379,157 @@ func TestReviewAndChatMessageTargetsAreContentIDs(t *testing.T) {
 		}
 		if back := targetPB(got); back.GetKind() != kind || back.GetId() != id.String() {
 			t.Errorf("%v：轉回契約 %+v", kind, back)
+		}
+	}
+}
+
+func TestSubmitReportCountsTheAccountQuotasOfSubmitReport(t *testing.T) {
+	r := &fakeReports{open: true}
+	e := newEnv(t, r)
+	_, err := e.client.SubmitReport(context.Background(), signedIn(&pb.SubmitReportRequest{
+		Target:   &pb.ReportTarget{Kind: pb.ReportTargetKind_REPORT_TARGET_KIND_STORE, Id: "12"},
+		Category: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Description: "x", OrderNo: "A1", EvidenceStagedTokens: []string{"t1"}, RequestId: uuid.New().String(),
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := r.in[0]
+	if in.Target != (moderation.Target{Kind: moderation.TargetStore, StoreID: 12}) || in.OrderNo != "A1" || !slices.Equal(in.EvidenceTokens, []string{"t1"}) || in.ReporterBuyerID != 7 {
+		t.Fatalf("送給模組的輸入：%+v", in)
+	}
+	want := []httpseller.Limit{{Quota: 5, Window: 10 * time.Minute}, {Quota: 10, Window: time.Hour}}
+	for i, l := range e.limiter.got {
+		if l.Quota != want[i].Quota || l.Window != want[i].Window || !strings.Contains(l.Key, moderationv1alpha1connect.ModerationAppServiceSubmitReportProcedure) || !strings.HasSuffix(l.Key, "|7") {
+			t.Fatalf("第 %d 個額度：%+v", i, l)
+		}
+	}
+	if len(e.limiter.got) != len(want) {
+		t.Fatalf("額度個數 %d", len(e.limiter.got))
+	}
+}
+
+func TestSubmitReportProductTargetStaysAProduct(t *testing.T) {
+	r := &fakeReports{}
+	e := newEnv(t, r)
+	id := uuid.New()
+	if _, err := e.client.SubmitReport(context.Background(), signedIn(&pb.SubmitReportRequest{
+		Target:   &pb.ReportTarget{Kind: pb.ReportTargetKind_REPORT_TARGET_KIND_PRODUCT, Id: id.String()},
+		Category: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Description: "x", RequestId: uuid.New().String(),
+	})); err != nil || r.in[0].Target != (moderation.Target{Kind: moderation.TargetProduct, ContentID: id}) {
+		t.Fatalf("商品對象：%v %+v", err, r.in)
+	}
+}
+
+func TestSubmitReportPointsAtTheRejectedEvidenceToken(t *testing.T) {
+	r := &fakeReports{err: apperr.DeveloperOnly(apperr.KindInvalidInput, "image unusable").On("EvidenceTokens[1]")}
+	e := newEnv(t, r)
+	_, err := e.client.SubmitReport(context.Background(), signedIn(&pb.SubmitReportRequest{
+		Target:   &pb.ReportTarget{Kind: pb.ReportTargetKind_REPORT_TARGET_KIND_STORE, Id: "12"},
+		Category: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Description: "x", EvidenceStagedTokens: []string{"ok", "expired"}, RequestId: uuid.New().String(),
+	}))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("code = %v", connect.CodeOf(err))
+	}
+	if got := violatedFields(t, err); !slices.Equal(got, []string{"evidence_staged_tokens[1]"}) {
+		t.Fatalf("fields = %v", got)
+	}
+}
+
+func TestReportPathsExistInTheRequests(t *testing.T) {
+	for name, req := range map[string]interface{ ProtoReflect() protoreflect.Message }{
+		"submit": &pb.SubmitReportRequest{}, "supplement": &pb.AddReportSupplementRequest{},
+	} {
+		paths := rpc.FieldPaths{}
+		for k, v := range submitPaths {
+			if name == "submit" || (k != "Target" && k != "OrderNo") {
+				paths[k] = v
+			}
+		}
+		if missing := rpc.CheckFieldPaths(req.ProtoReflect().Descriptor(), paths); len(missing) > 0 {
+			t.Errorf("%s：不存在的路徑 %v", name, missing)
+		}
+	}
+}
+
+func violatedFields(t *testing.T, err error) []string {
+	t.Helper()
+	var ce *connect.Error
+	if !errors.As(err, &ce) {
+		t.Fatalf("不是 connect 錯誤：%v", err)
+	}
+	var out []string
+	for _, d := range ce.Details() {
+		v, e := d.Value()
+		if e != nil {
+			t.Fatal(e)
+		}
+		if br, ok := v.(*errdetails.BadRequest); ok {
+			for _, fv := range br.GetFieldViolations() {
+				out = append(out, fv.GetField())
+			}
+		}
+	}
+	return out
+}
+
+func TestAddReportSupplementSendsTheReportsTargetAndItsOwnQuota(t *testing.T) {
+	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	reportID, product := uuid.UUID{1}, uuid.UUID{2}
+	r := &fakeReports{open: true, mine: moderation.MyReport{
+		CanSupplement: true, EvidenceCounts: map[int32]int32{1: 2},
+		Item: moderation.ReportItem{
+			Target: moderation.Target{Kind: moderation.TargetProduct, ContentID: product},
+			Report: moderation.Report{ID: reportID, CreatedAt: at, Submissions: []moderation.Submission{{Seq: 0, Category: policy.Fraud, CreatedAt: at}, {Seq: 1, Category: policy.Spam, Description: "補充", OrderNo: "A1", CreatedAt: at}}},
+		},
+	}}
+	e := newEnv(t, r)
+	rid := uuid.New()
+	req := &pb.AddReportSupplementRequest{ReportId: reportID.String(), Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Description: "補充", EvidenceStagedTokens: []string{"t"}, RequestId: rid.String()}
+	resp, err := e.client.AddReportSupplement(context.Background(), signedIn(req))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := r.in[0]
+	if in.ReportID == nil || *in.ReportID != reportID || in.Target.ContentID != product || in.Target.Kind != moderation.TargetProduct || in.ReporterBuyerID != 7 || in.Category != policy.Spam || *in.RequestID != rid {
+		t.Fatalf("送給模組的輸入：%+v", in)
+	}
+	got := resp.Msg.GetSubmissions()
+	if len(got) != 2 || got[1].GetEvidenceCount() != 2 || got[1].GetOrderNo() != "A1" || !resp.Msg.GetCanSupplement() || resp.Msg.GetSupplementMax() != moderation.MaxSupplements {
+		t.Fatalf("回應：%v", resp.Msg)
+	}
+	if len(e.limiter.got) != len(reportQuotas) || !strings.Contains(e.limiter.got[0].Key, moderationv1alpha1connect.ModerationAppServiceAddReportSupplementProcedure) {
+		t.Fatalf("額度：%+v", e.limiter.got)
+	}
+	e.limiter.deny = true
+	if _, err := e.client.AddReportSupplement(context.Background(), signedIn(req)); connect.CodeOf(err) != connect.CodeResourceExhausted || len(r.in) != 1 {
+		t.Fatalf("超過短時限流不呼叫模組：%v %d", err, len(r.in))
+	}
+}
+
+func TestOthersReportsAreNotFoundForGetAndSupplement(t *testing.T) {
+	r := &fakeReports{mineErr: apperr.DeveloperOnly(apperr.KindNotFound, "no report")}
+	e := newEnv(t, r)
+	id := uuid.New().String()
+	if _, err := e.client.GetMyReport(context.Background(), signedIn(&pb.GetMyReportRequest{ReportId: id})); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("GetMyReport：%v", err)
+	}
+	if _, err := e.client.AddReportSupplement(context.Background(), signedIn(&pb.AddReportSupplementRequest{ReportId: id, RequestId: uuid.New().String()})); connect.CodeOf(err) != connect.CodeNotFound || len(r.in) != 0 {
+		t.Fatalf("AddReportSupplement：%v %d", err, len(r.in))
+	}
+}
+
+func TestMyReportResponsesCarryWhetherItCanBeSupplemented(t *testing.T) {
+	for _, can := range []bool{true, false} {
+		r := &fakeReports{mine: moderation.MyReport{CanSupplement: can, Item: moderation.ReportItem{Target: moderation.Target{Kind: moderation.TargetPost, ContentID: uuid.UUID{2}}}}}
+		e := newEnv(t, r)
+		id := uuid.UUID{1}.String()
+		got, err := e.client.GetMyReport(context.Background(), signedIn(&pb.GetMyReportRequest{ReportId: id}))
+		if err != nil || got.Msg.GetCanSupplement() != can || got.Msg.GetSupplementMax() != moderation.MaxSupplements {
+			t.Fatalf("GetMyReport %v：%v %v", can, got, err)
+		}
+		added, err := e.client.AddReportSupplement(context.Background(), signedIn(&pb.AddReportSupplementRequest{ReportId: id, Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, RequestId: uuid.New().String()}))
+		if err != nil || added.Msg.GetCanSupplement() != can || added.Msg.GetSupplementMax() != moderation.MaxSupplements {
+			t.Fatalf("AddReportSupplement %v：%v %v", can, added, err)
 		}
 	}
 }

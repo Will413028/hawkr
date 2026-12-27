@@ -119,6 +119,8 @@ var customerEffects = map[string]Effect{
 
 	"/hawkr.moderation.v1alpha1.ModerationAppService/SubmitReport":            EffectWrite,
 	"/hawkr.moderation.v1alpha1.ModerationAppService/ListMyReports":           EffectRead,
+	"/hawkr.moderation.v1alpha1.ModerationAppService/GetMyReport":             EffectRead,
+	"/hawkr.moderation.v1alpha1.ModerationAppService/AddReportSupplement":     EffectWrite,
 	"/hawkr.moderation.v1alpha1.ModerationAppService/ListMyStoreReports":      EffectRead,
 	"/hawkr.moderation.v1alpha1.ModerationAppService/ListMyEnforcements":      EffectRead,
 	"/hawkr.moderation.v1alpha1.ModerationAppService/GetMyEnforcement":        EffectRead,
@@ -263,10 +265,6 @@ var customerEffects = map[string]Effect{
 	"/hawkr.catalog.v1alpha1.SellerCatalogAppService/AdjustStock":          EffectWrite,
 	"/hawkr.catalog.v1alpha1.SellerCatalogAppService/SetStock":             EffectWrite,
 	"/hawkr.catalog.v1alpha1.SellerCatalogAppService/BatchArchiveProducts": EffectWrite,
-
-	"/hawkr.seller.v1alpha1.SellerReportAppService/CreateReport":        EffectWrite,
-	"/hawkr.seller.v1alpha1.SellerReportAppService/GetMyReport":         EffectRead,
-	"/hawkr.seller.v1alpha1.SellerReportAppService/AddReportSupplement": EffectWrite,
 
 	"/hawkr.content.v1alpha1.ContentPublicService/ListLiveBanners": EffectRead,
 	"/hawkr.content.v1alpha1.ContentPublicService/CheckAppVersion": EffectRead,

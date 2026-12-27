@@ -247,7 +247,6 @@ export type UiTextKey =
 	| "media.RejectReason.REJECT_REASON_PROCESSING_FAILED"
 	| "media.RejectReason.REJECT_REASON_SIZE_MISMATCH"
 	| "media.RejectReason.REJECT_REASON_UNRECOGNIZED_FORMAT"
-	| "moderation.CommunityReport.outcome_unset"
 	| "moderation.Enforcement.appeal_blocked_appealed"
 	| "moderation.Enforcement.appeal_blocked_expired"
 	| "moderation.Enforcement.appeal_blocked_revoked"
@@ -263,6 +262,7 @@ export type UiTextKey =
 	| "moderation.EnforcementState.ENFORCEMENT_STATE_ACTIVE"
 	| "moderation.EnforcementState.ENFORCEMENT_STATE_ENDED"
 	| "moderation.EnforcementState.ENFORCEMENT_STATE_REVOKED"
+	| "moderation.MyReportItem.outcome_unset"
 	| "moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION"
 	| "moderation.ReportOutcome.REPORT_OUTCOME_VIOLATION"
 	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_BUYER"
@@ -270,8 +270,10 @@ export type UiTextKey =
 	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_COMMENT"
 	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_FORUM_ENTRY"
 	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_POST"
+	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT"
 	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW"
 	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY"
+	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_STORE"
 	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_ACCOUNT"
 	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_AFTERSALES"
 	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_ANNOUNCEMENT"
@@ -1357,10 +1359,6 @@ export function mediaRejectReason(v: RejectReason): UiMessage | undefined {
 	return { key };
 }
 
-export function moderationCommunityReportOutcomeUnset(): UiMessage {
-	return { key: "moderation.CommunityReport.outcome_unset" };
-}
-
 export function moderationEnforcementAppealBlockedAppealed(): UiMessage {
 	return { key: "moderation.Enforcement.appeal_blocked_appealed" };
 }
@@ -1415,6 +1413,10 @@ export function moderationEnforcementState(v: EnforcementState): UiMessage | und
 	return { key };
 }
 
+export function moderationMyReportItemOutcomeUnset(): UiMessage {
+	return { key: "moderation.MyReportItem.outcome_unset" };
+}
+
 const MODERATION_REPORT_OUTCOME: Readonly<Partial<Record<number, UiTextKey>>> = {
 	2: "moderation.ReportOutcome.REPORT_OUTCOME_VIOLATION",
 	3: "moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION",
@@ -1434,6 +1436,8 @@ const MODERATION_REPORT_TARGET_KIND: Readonly<Partial<Record<number, UiTextKey>>
 	5: "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW",
 	6: "moderation.ReportTargetKind.REPORT_TARGET_KIND_CHAT_MESSAGE",
 	7: "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY",
+	8: "moderation.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT",
+	9: "moderation.ReportTargetKind.REPORT_TARGET_KIND_STORE",
 };
 
 export function moderationReportTargetKind(v: ReportTargetKind): UiMessage | undefined {

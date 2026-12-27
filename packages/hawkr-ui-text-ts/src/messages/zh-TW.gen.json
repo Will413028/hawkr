@@ -355,9 +355,6 @@
     }
   },
   "moderation": {
-    "CommunityReport": {
-      "outcome_unset": "審核中"
-    },
     "Enforcement": {
       "appeal_blocked_appealed": "這筆處分已經申覆過，每筆只能申覆一次。",
       "appeal_blocked_expired": "申覆期限已過，無法再申覆。",
@@ -381,6 +378,9 @@
       "ENFORCEMENT_STATE_ENDED": "已結束",
       "ENFORCEMENT_STATE_REVOKED": "已撤銷"
     },
+    "MyReportItem": {
+      "outcome_unset": "審核中"
+    },
     "ReportOutcome": {
       "REPORT_OUTCOME_NO_VIOLATION": "已處理（不違規）",
       "REPORT_OUTCOME_VIOLATION": "已處理（違規）"
@@ -391,8 +391,10 @@
       "REPORT_TARGET_KIND_COMMENT": "留言",
       "REPORT_TARGET_KIND_FORUM_ENTRY": "討論區留言",
       "REPORT_TARGET_KIND_POST": "貼文",
+      "REPORT_TARGET_KIND_PRODUCT": "商品",
       "REPORT_TARGET_KIND_REVIEW": "評價",
-      "REPORT_TARGET_KIND_REVIEW_REPLY": "評價回覆"
+      "REPORT_TARGET_KIND_REVIEW_REPLY": "評價回覆",
+      "REPORT_TARGET_KIND_STORE": "店家"
     }
   },
   "notification": {

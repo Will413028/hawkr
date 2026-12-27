@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strconv"
 	"time"
 	"uuid"
@@ -30,15 +29,22 @@ import (
 
 type Reports interface {
 	SubmitReport(ctx context.Context, in moderation.SubmitInput) (moderation.SubmitResult, error)
-	CountsAsSupplement(ctx context.Context, in moderation.SubmitInput) (bool, error)
+	CountsTowardReportLimit(ctx context.Context, in moderation.SubmitInput) (bool, error)
+	MyReport(ctx context.Context, buyerID int64, id uuid.UUID) (moderation.MyReport, error)
 	MyReports(ctx context.Context, buyerID int64, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
 	MyStoreReports(ctx context.Context, storeID int64, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
 }
 
-type StoreReports interface {
+type Stores interface {
 	CurrentStore(ctx context.Context, accountID int64) (sellermod.Store, error)
-	BuyerReports(ctx context.Context, in moderation.BuyerReportListInput) (moderation.StoreReportPage, error)
 }
+
+type quota struct {
+	limit  int
+	window time.Duration
+}
+
+var reportQuotas = []quota{{limit: 5, window: 10 * time.Minute}, {limit: 10, window: time.Hour}}
 
 type Buyers interface {
 	CurrentBuyerID(ctx context.Context, accountID int64) (int64, error)
@@ -52,7 +58,7 @@ type App struct {
 	enforcements Enforcements
 	hidden       HiddenOwners
 	reports      Reports
-	stores       StoreReports
+	stores       Stores
 	buyers       Buyers
 	messages     Messages
 	limiter      httpseller.Limiter
@@ -61,9 +67,9 @@ type App struct {
 
 var _ moderationv1alpha1connect.ModerationAppServiceHandler = (*App)(nil)
 
-func NewApp(reports Reports, stores StoreReports, buyers Buyers, messages Messages, enforcements Enforcements, hidden HiddenOwners, limiter httpseller.Limiter, log *slog.Logger) (*App, error) {
+func NewApp(reports Reports, stores Stores, buyers Buyers, messages Messages, enforcements Enforcements, hidden HiddenOwners, limiter httpseller.Limiter, log *slog.Logger) (*App, error) {
 	if limiter == nil {
-		return nil, errors.New("httpapi/moderation：補充檢舉的帳號額度需要 limiter")
+		return nil, errors.New("httpapi/moderation：檢舉的帳號額度需要 limiter")
 	}
 	if err := checkDeclarations(declarations, serviceDescriptor()); err != nil {
 		return nil, err
@@ -72,7 +78,7 @@ func NewApp(reports Reports, stores StoreReports, buyers Buyers, messages Messag
 }
 
 var submitPaths = rpc.FieldPaths{
-	"Target": "target", "Category": "category", "Description": "description", "RequestID": "request_id",
+	"Target": "target", "Category": "category", "Description": "description", "RequestID": "request_id", "OrderNo": "order_no", "EvidenceTokens": "evidence_staged_tokens", "EvidenceTokens[]": "evidence_staged_tokens[]",
 }
 
 func target(t *pb.ReportTarget) (moderation.Target, error) {
@@ -80,9 +86,14 @@ func target(t *pb.ReportTarget) (moderation.Target, error) {
 	if kind == "" {
 		return moderation.Target{}, rpc.DeveloperFieldError("target.kind", "target.kind must be a valid target kind")
 	}
-	if kind == moderation.TargetBuyer {
+	switch kind {
+	case moderation.TargetBuyer:
 		id, err := rpc.ParseID("target.id", t.GetId())
 		return moderation.Target{Kind: kind, BuyerID: id}, err
+	case moderation.TargetStore:
+		id, err := rpc.ParseID("target.id", t.GetId())
+		return moderation.Target{Kind: kind, StoreID: id}, err
+	case moderation.TargetPost, moderation.TargetComment, moderation.TargetForumEntry, moderation.TargetReview, moderation.TargetChatMessage, moderation.TargetReviewReply, moderation.TargetProduct:
 	}
 	id, err := rpc.ParseUUID("target.id", t.GetId())
 	return moderation.Target{Kind: kind, ContentID: id}, err
@@ -90,8 +101,12 @@ func target(t *pb.ReportTarget) (moderation.Target, error) {
 
 func targetPB(t moderation.Target) *pb.ReportTarget {
 	id := t.ContentID.String()
-	if t.Kind == moderation.TargetBuyer {
+	switch t.Kind {
+	case moderation.TargetBuyer:
 		id = rpc.FormatID(t.BuyerID)
+	case moderation.TargetStore:
+		id = rpc.FormatID(t.StoreID)
+	case moderation.TargetPost, moderation.TargetComment, moderation.TargetForumEntry, moderation.TargetReview, moderation.TargetChatMessage, moderation.TargetReviewReply, moderation.TargetProduct:
 	}
 	return &pb.ReportTarget{Kind: rpc.EnumToProto[pb.ReportTargetKind](t.Kind), Id: id}
 }
@@ -117,17 +132,16 @@ func (h *App) SubmitReport(ctx context.Context, req *connect.Request[pb.SubmitRe
 	reporter.Target = t
 	reporter.Category = rpc.EnumFromProto[policy.Category](req.Msg.GetCategory())
 	reporter.Description = req.Msg.GetDescription()
+	reporter.OrderNo = req.Msg.GetOrderNo()
+	reporter.EvidenceTokens = req.Msg.GetEvidenceStagedTokens()
 	reporter.RequestID = requestID
 	acct, err := rpc.RequireAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := h.countSupplement(ctx, acct.ID, reporter); err != nil {
-		return nil, rpc.WithFieldPaths(err, submitPaths)
-	}
-	res, err := h.reports.SubmitReport(ctx, reporter)
+	res, err := h.submit(ctx, acct.ID, moderationv1alpha1connect.ModerationAppServiceSubmitReportProcedure, reporter)
 	if err != nil {
-		return nil, rpc.WithFieldPaths(err, submitPaths)
+		return nil, err
 	}
 	return connect.NewResponse(&pb.SubmitReportResponse{
 		ReportId:     res.Report.ID.String(),
@@ -136,22 +150,98 @@ func (h *App) SubmitReport(ctx context.Context, req *connect.Request[pb.SubmitRe
 	}), nil
 }
 
-func (h *App) countSupplement(ctx context.Context, accountID int64, in moderation.SubmitInput) error {
-	supplement, err := h.reports.CountsAsSupplement(ctx, in)
-	if err != nil || !supplement {
+func (h *App) submit(ctx context.Context, accountID int64, procedure string, in moderation.SubmitInput) (moderation.SubmitResult, error) {
+	if err := h.countReport(ctx, accountID, procedure, in); err != nil {
+		return moderation.SubmitResult{}, rpc.WithFieldPaths(err, submitPaths)
+	}
+	res, err := h.reports.SubmitReport(ctx, in)
+	if err != nil {
+		return moderation.SubmitResult{}, rpc.WithFieldPaths(err, submitPaths)
+	}
+	return res, nil
+}
+
+func (h *App) countReport(ctx context.Context, accountID int64, procedure string, in moderation.SubmitInput) error {
+	counts, err := h.reports.CountsTowardReportLimit(ctx, in)
+	if err != nil || !counts {
 		return err
 	}
-	limits := make([]httpseller.Limit, len(httpseller.ReportSubmitQuotas))
-	for i, q := range httpseller.ReportSubmitQuotas {
+	limits := make([]httpseller.Limit, len(reportQuotas))
+	for i, q := range reportQuotas {
 		limits[i] = httpseller.Limit{
-			Key:   "report|" + moderationv1alpha1connect.ModerationAppServiceSubmitReportProcedure + "|" + q.Window.String() + "|" + strconv.FormatInt(accountID, 10),
-			Quota: q.Limit, Window: q.Window,
+			Key:   "report|" + procedure + "|" + q.window.String() + "|" + strconv.FormatInt(accountID, 10),
+			Quota: q.limit, Window: q.window,
 		}
 	}
 	if ok, wait := h.limiter.Allow(limits...); !ok {
 		return apperr.ForUser(apperr.KindResourceExhausted, text.SellerReportTooFrequent(uitext.LocaleFrom(ctx))).WithRetryAfter(wait)
 	}
 	return nil
+}
+
+func (h *App) GetMyReport(ctx context.Context, req *connect.Request[pb.GetMyReportRequest]) (*connect.Response[pb.GetMyReportResponse], error) {
+	buyerID, err := rpc.AccountBuyerID(ctx, h.buyers)
+	if err != nil {
+		return nil, err
+	}
+	id, err := rpc.ParseUUID("report_id", req.Msg.GetReportId())
+	if err != nil {
+		return nil, err
+	}
+	r, err := h.reports.MyReport(ctx, buyerID, id)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.GetMyReportResponse{
+		Report: reportItemPB(r.Item), Submissions: submissionsPB(r), CanSupplement: r.CanSupplement, SupplementMax: moderation.MaxSupplements,
+	}), nil
+}
+
+func (h *App) AddReportSupplement(ctx context.Context, req *connect.Request[pb.AddReportSupplementRequest]) (*connect.Response[pb.AddReportSupplementResponse], error) {
+	acct, err := rpc.RequireAccount(ctx)
+	if err != nil {
+		return nil, err
+	}
+	buyerID, err := rpc.AccountBuyerID(ctx, h.buyers)
+	if err != nil {
+		return nil, err
+	}
+	id, err := rpc.ParseUUID("report_id", req.Msg.GetReportId())
+	if err != nil {
+		return nil, err
+	}
+	requestID, err := rpc.ParseRequestID(req.Msg.GetRequestId())
+	if err != nil {
+		return nil, err
+	}
+	mine, err := h.reports.MyReport(ctx, buyerID, id)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := h.submit(ctx, acct.ID, moderationv1alpha1connect.ModerationAppServiceAddReportSupplementProcedure, moderation.SubmitInput{
+		ReporterBuyerID: buyerID, Target: mine.Item.Target, ReportID: &id, RequestID: requestID,
+		Category: rpc.EnumFromProto[policy.Category](req.Msg.GetCategory()), Description: req.Msg.GetDescription(), EvidenceTokens: req.Msg.GetEvidenceStagedTokens(),
+	}); err != nil {
+		return nil, err
+	}
+	mine, err = h.reports.MyReport(ctx, buyerID, id)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.AddReportSupplementResponse{
+		Report: reportItemPB(mine.Item), Submissions: submissionsPB(mine), CanSupplement: mine.CanSupplement, SupplementMax: moderation.MaxSupplements,
+	}), nil
+}
+
+func submissionsPB(r moderation.MyReport) []*pb.MyReportSubmission {
+	out := make([]*pb.MyReportSubmission, len(r.Item.Report.Submissions))
+	for i, s := range r.Item.Report.Submissions {
+		out[i] = &pb.MyReportSubmission{
+			Category: rpc.EnumToProto[commonpb.PolicyCategory](s.Category), Description: s.Description, OrderNo: s.OrderNo,
+			CreateTime: timestamppb.New(s.CreatedAt), EvidenceCount: r.EvidenceCounts[s.Seq],
+		}
+	}
+	return out
 }
 
 func (h *App) chatReporter(ctx context.Context, messageID uuid.UUID) (moderation.SubmitInput, error) {
@@ -199,34 +289,8 @@ func chatMessageNotFound(ctx context.Context) error {
 
 const (
 	defaultPageSize int32 = 20
-	maxPageSize           = min(moderation.MyReportsMaxPageSize, moderation.ReportMaxPageSize)
+	maxPageSize           = moderation.MyReportsMaxPageSize
 )
-
-type myReportsCursor struct {
-	Community     *moderation.ReportCursor      `json:"c,omitempty"`
-	CommunityDone bool                          `json:"cd,omitempty"`
-	Store         *moderation.StoreReportCursor `json:"s,omitempty"`
-	StoreDone     bool                          `json:"sd,omitempty"`
-}
-
-func (c myReportsCursor) Valid() bool {
-	return (c.Community == nil || c.Community.Valid()) && (c.Store == nil || c.Store.Valid()) &&
-		(!c.CommunityDone || c.Community == nil) && (!c.StoreDone || c.Store == nil)
-}
-
-type mergedReport struct {
-	createdAt time.Time
-	store     bool
-	community moderation.ReportItem
-	storeItem moderation.StoreReport
-}
-
-func (m mergedReport) before(o mergedReport) bool {
-	if !m.createdAt.Equal(o.createdAt) {
-		return m.createdAt.After(o.createdAt)
-	}
-	return !m.store && o.store
-}
 
 func (h *App) ListMyReports(ctx context.Context, req *connect.Request[pb.ListMyReportsRequest]) (*connect.Response[pb.ListMyReportsResponse], error) {
 	buyerID, err := rpc.AccountBuyerID(ctx, h.buyers)
@@ -238,66 +302,17 @@ func (h *App) ListMyReports(ctx context.Context, req *connect.Request[pb.ListMyR
 		return nil, err
 	}
 	scope := rpc.PageScope(moderationv1alpha1connect.ModerationAppServiceListMyReportsProcedure, buyerID)
-	cur, err := rpc.ValidCursor[myReportsCursor](scope, req.Msg.GetPageToken())
+	after, err := rpc.ValidCursor[moderation.ReportCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
-	if cur == nil {
-		cur = &myReportsCursor{}
+	page, err := h.reports.MyReports(ctx, buyerID, after, size)
+	if err != nil {
+		return nil, err
 	}
-	var community moderation.ReportPage
-	if !cur.CommunityDone {
-		if community, err = h.reports.MyReports(ctx, buyerID, cur.Community, size); err != nil {
-			return nil, err
-		}
-	}
-	var stores moderation.StoreReportPage
-	if !cur.StoreDone {
-		if stores, err = h.stores.BuyerReports(ctx, moderation.BuyerReportListInput{BuyerID: buyerID, PageSize: size, After: cur.Store}); err != nil {
-			return nil, err
-		}
-	}
-	all := make([]mergedReport, 0, len(community.Items)+len(stores.Items))
-	for _, it := range community.Items {
-		all = append(all, mergedReport{createdAt: it.Report.CreatedAt, community: it})
-	}
-	for _, r := range stores.Items {
-		all = append(all, mergedReport{createdAt: r.CreatedAt, store: true, storeItem: r})
-	}
-	slices.SortStableFunc(all, func(a, b mergedReport) int {
-		switch {
-		case a.before(b):
-			return -1
-		case b.before(a):
-			return 1
-		}
-		return 0
-	})
-	if len(all) > int(size) {
-		all = all[:size]
-	}
-	next := *cur
-	out := &pb.ListMyReportsResponse{Reports: make([]*pb.MyReportItem, len(all))}
-	emittedCommunity, emittedStore := 0, 0
-	for i, m := range all {
-		if m.store {
-			emittedStore++
-			next.Store = &moderation.StoreReportCursor{CreatedAt: m.storeItem.CreatedAt, ID: m.storeItem.ID}
-			out.Reports[i] = storeItemPB(m.storeItem)
-			continue
-		}
-		emittedCommunity++
-		next.Community = &moderation.ReportCursor{CreatedAt: m.community.Report.CreatedAt, ID: m.community.Report.ID}
-		out.Reports[i] = communityItemPB(m.community)
-	}
-	if !cur.CommunityDone && community.Next == nil && emittedCommunity == len(community.Items) {
-		next.CommunityDone, next.Community = true, nil
-	}
-	if !cur.StoreDone && stores.Next == nil && emittedStore == len(stores.Items) {
-		next.StoreDone, next.Store = true, nil
-	}
-	if !next.CommunityDone || !next.StoreDone {
-		out.NextPageToken = rpc.TokenFor(scope, next)
+	out := &pb.ListMyReportsResponse{Reports: reportItemsPB(page.Items)}
+	if page.Next != nil {
+		out.NextPageToken = rpc.TokenFor(scope, *page.Next)
 	}
 	return connect.NewResponse(out), nil
 }
@@ -310,30 +325,27 @@ func outcomePB(o moderation.Outcome) *pb.ReportOutcome {
 	return &v
 }
 
-func communityItemPB(it moderation.ReportItem) *pb.MyReportItem {
+func reportItemsPB(items []moderation.ReportItem) []*pb.MyReportItem {
+	out := make([]*pb.MyReportItem, len(items))
+	for i, it := range items {
+		out[i] = reportItemPB(it)
+	}
+	return out
+}
+
+func reportItemPB(it moderation.ReportItem) *pb.MyReportItem {
 	item := &pb.MyReportItem{
 		Id:          it.Report.ID.String(),
 		Category:    rpc.EnumToProto[commonpb.PolicyCategory](it.Report.Category),
 		Description: it.Report.Description,
 		CreateTime:  timestamppb.New(it.Report.CreatedAt),
-		Subject: &pb.MyReportItem_Community{Community: &pb.CommunityReport{
-			Target:  targetPB(it.Target),
-			Outcome: outcomePB(it.Report.Outcome),
-		}},
+		Target:      targetPB(it.Target),
+		Outcome:     outcomePB(it.Report.Outcome),
 	}
 	if it.ClosedAt != nil {
 		item.ResolveTime = timestamppb.New(*it.ClosedAt)
 	}
 	return item
-}
-
-func storeItemPB(r moderation.StoreReport) *pb.MyReportItem {
-	store := httpseller.ToStoreReport(r)
-	return &pb.MyReportItem{
-		Id: store.GetId(), Category: store.GetCategory(), Description: store.GetDescription(),
-		CreateTime: store.GetCreateTime(), ResolveTime: store.GetResolveTime(),
-		Subject: &pb.MyReportItem_Store{Store: store},
-	}
 }
 
 func (h *App) ListMyStoreReports(ctx context.Context, req *connect.Request[pb.ListMyStoreReportsRequest]) (*connect.Response[pb.ListMyStoreReportsResponse], error) {
@@ -358,10 +370,7 @@ func (h *App) ListMyStoreReports(ctx context.Context, req *connect.Request[pb.Li
 	if err != nil {
 		return nil, err
 	}
-	out := &pb.ListMyStoreReportsResponse{Reports: make([]*pb.MyReportItem, len(page.Items))}
-	for i, it := range page.Items {
-		out.Reports[i] = communityItemPB(it)
-	}
+	out := &pb.ListMyStoreReportsResponse{Reports: reportItemsPB(page.Items)}
 	if page.Next != nil {
 		out.NextPageToken = rpc.TokenFor(scope, *page.Next)
 	}

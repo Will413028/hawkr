@@ -39,6 +39,8 @@ public nonisolated enum Hawkr_Moderation_V1alpha1_ReportTargetKind: SwiftProtobu
 
   /// 店家對評價的回覆；id 是評價 ID（回覆沒有自己的 ID）。
   case reviewReply // = 7
+  case product // = 8
+  case store // = 9
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -55,6 +57,8 @@ public nonisolated enum Hawkr_Moderation_V1alpha1_ReportTargetKind: SwiftProtobu
     case 5: self = .review
     case 6: self = .chatMessage
     case 7: self = .reviewReply
+    case 8: self = .product
+    case 9: self = .store
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -69,6 +73,8 @@ public nonisolated enum Hawkr_Moderation_V1alpha1_ReportTargetKind: SwiftProtobu
     case .review: return 5
     case .chatMessage: return 6
     case .reviewReply: return 7
+    case .product: return 8
+    case .store: return 9
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -83,6 +89,8 @@ public nonisolated enum Hawkr_Moderation_V1alpha1_ReportTargetKind: SwiftProtobu
     .review,
     .chatMessage,
     .reviewReply,
+    .product,
+    .store,
   ]
 
 }
@@ -253,6 +261,10 @@ public nonisolated struct Hawkr_Moderation_V1alpha1_SubmitReportRequest: Sendabl
 
   public var requestID: String = String()
 
+  public var orderNo: String = String()
+
+  public var evidenceStagedTokens: [String] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -343,86 +355,34 @@ public nonisolated struct Hawkr_Moderation_V1alpha1_ListMyStoreReportsResponse: 
   public init() {}
 }
 
-/// MyReportItem 是呼叫者送出的一筆檢舉：共用欄位加依種類的 subject。
-public nonisolated struct Hawkr_Moderation_V1alpha1_MyReportItem: @unchecked Sendable {
+public nonisolated struct Hawkr_Moderation_V1alpha1_MyReportItem: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  public var id: String {
-    get {_storage._id}
-    set {_uniqueStorage()._id = newValue}
-  }
+  public var id: String = String()
 
-  public var category: Hawkr_Common_V1alpha1_PolicyCategory {
-    get {_storage._category}
-    set {_uniqueStorage()._category = newValue}
-  }
+  public var category: Hawkr_Common_V1alpha1_PolicyCategory = .unspecified
 
-  /// 送出時的說明；沒有或已超過保留期被清除時是空字串。
-  public var description_p: String {
-    get {_storage._description_p}
-    set {_uniqueStorage()._description_p = newValue}
-  }
+  public var description_p: String = String()
 
   public var createTime: SwiftProtobuf.Google_Protobuf_Timestamp {
-    get {_storage._createTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
-    set {_uniqueStorage()._createTime = newValue}
+    get {_createTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_createTime = newValue}
   }
   /// Returns true if `createTime` has been explicitly set.
-  public var hasCreateTime: Bool {_storage._createTime != nil}
+  public var hasCreateTime: Bool {self._createTime != nil}
   /// Clears the value of `createTime`. Subsequent reads from it will return its default value.
-  public mutating func clearCreateTime() {_uniqueStorage()._createTime = nil}
+  public mutating func clearCreateTime() {self._createTime = nil}
 
-  /// 結果設定或案件結案的時間；處理中不設。
   public var resolveTime: SwiftProtobuf.Google_Protobuf_Timestamp {
-    get {_storage._resolveTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
-    set {_uniqueStorage()._resolveTime = newValue}
+    get {_resolveTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_resolveTime = newValue}
   }
   /// Returns true if `resolveTime` has been explicitly set.
-  public var hasResolveTime: Bool {_storage._resolveTime != nil}
+  public var hasResolveTime: Bool {self._resolveTime != nil}
   /// Clears the value of `resolveTime`. Subsequent reads from it will return its default value.
-  public mutating func clearResolveTime() {_uniqueStorage()._resolveTime = nil}
-
-  public var subject: OneOf_Subject? {
-    get {return _storage._subject}
-    set {_uniqueStorage()._subject = newValue}
-  }
-
-  public var community: Hawkr_Moderation_V1alpha1_CommunityReport {
-    get {
-      if case .community(let v)? = _storage._subject {return v}
-      return Hawkr_Moderation_V1alpha1_CommunityReport()
-    }
-    set {_uniqueStorage()._subject = .community(newValue)}
-  }
-
-  public var store: Hawkr_Seller_V1alpha1_StoreReport {
-    get {
-      if case .store(let v)? = _storage._subject {return v}
-      return Hawkr_Seller_V1alpha1_StoreReport()
-    }
-    set {_uniqueStorage()._subject = .store(newValue)}
-  }
-
-  public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-  public nonisolated enum OneOf_Subject: Equatable, Sendable {
-    case community(Hawkr_Moderation_V1alpha1_CommunityReport)
-    case store(Hawkr_Seller_V1alpha1_StoreReport)
-
-  }
-
-  public init() {}
-
-  fileprivate var _storage = _StorageClass.defaultInstance
-}
-
-/// CommunityReport 是社群內容或買家的檢舉：對象與由案件的決定推導的結果。
-public nonisolated struct Hawkr_Moderation_V1alpha1_CommunityReport: Sendable {
-  // SwiftProtobuf.Message conformance is added in an extension below. See the
-  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
-  // methods supported on all messages.
+  public mutating func clearResolveTime() {self._resolveTime = nil}
 
   public var target: Hawkr_Moderation_V1alpha1_ReportTarget {
     get {_target ?? Hawkr_Moderation_V1alpha1_ReportTarget()}
@@ -433,7 +393,6 @@ public nonisolated struct Hawkr_Moderation_V1alpha1_CommunityReport: Sendable {
   /// Clears the value of `target`. Subsequent reads from it will return its default value.
   public mutating func clearTarget() {self._target = nil}
 
-  /// 案件還在處理中時不設值。
   public var outcome: Hawkr_Moderation_V1alpha1_ReportOutcome {
     get {_outcome ?? .unspecified}
     set {_outcome = newValue}
@@ -447,8 +406,125 @@ public nonisolated struct Hawkr_Moderation_V1alpha1_CommunityReport: Sendable {
 
   public init() {}
 
+  fileprivate var _createTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  fileprivate var _resolveTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
   fileprivate var _target: Hawkr_Moderation_V1alpha1_ReportTarget? = nil
   fileprivate var _outcome: Hawkr_Moderation_V1alpha1_ReportOutcome? = nil
+}
+
+public nonisolated struct Hawkr_Moderation_V1alpha1_MyReportSubmission: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var category: Hawkr_Common_V1alpha1_PolicyCategory = .unspecified
+
+  public var description_p: String = String()
+
+  public var orderNo: String = String()
+
+  public var createTime: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_createTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_createTime = newValue}
+  }
+  /// Returns true if `createTime` has been explicitly set.
+  public var hasCreateTime: Bool {self._createTime != nil}
+  /// Clears the value of `createTime`. Subsequent reads from it will return its default value.
+  public mutating func clearCreateTime() {self._createTime = nil}
+
+  public var evidenceCount: Int32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _createTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+}
+
+public nonisolated struct Hawkr_Moderation_V1alpha1_GetMyReportRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var reportID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hawkr_Moderation_V1alpha1_GetMyReportResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var report: Hawkr_Moderation_V1alpha1_MyReportItem {
+    get {_report ?? Hawkr_Moderation_V1alpha1_MyReportItem()}
+    set {_report = newValue}
+  }
+  /// Returns true if `report` has been explicitly set.
+  public var hasReport: Bool {self._report != nil}
+  /// Clears the value of `report`. Subsequent reads from it will return its default value.
+  public mutating func clearReport() {self._report = nil}
+
+  public var submissions: [Hawkr_Moderation_V1alpha1_MyReportSubmission] = []
+
+  public var canSupplement: Bool = false
+
+  public var supplementMax: Int32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _report: Hawkr_Moderation_V1alpha1_MyReportItem? = nil
+}
+
+public nonisolated struct Hawkr_Moderation_V1alpha1_AddReportSupplementRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var reportID: String = String()
+
+  public var category: Hawkr_Common_V1alpha1_PolicyCategory = .unspecified
+
+  public var description_p: String = String()
+
+  public var evidenceStagedTokens: [String] = []
+
+  public var requestID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hawkr_Moderation_V1alpha1_AddReportSupplementResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var report: Hawkr_Moderation_V1alpha1_MyReportItem {
+    get {_report ?? Hawkr_Moderation_V1alpha1_MyReportItem()}
+    set {_report = newValue}
+  }
+  /// Returns true if `report` has been explicitly set.
+  public var hasReport: Bool {self._report != nil}
+  /// Clears the value of `report`. Subsequent reads from it will return its default value.
+  public mutating func clearReport() {self._report = nil}
+
+  public var submissions: [Hawkr_Moderation_V1alpha1_MyReportSubmission] = []
+
+  public var canSupplement: Bool = false
+
+  public var supplementMax: Int32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _report: Hawkr_Moderation_V1alpha1_MyReportItem? = nil
 }
 
 public nonisolated struct Hawkr_Moderation_V1alpha1_Enforcement: @unchecked Sendable {
@@ -715,7 +791,7 @@ public nonisolated struct Hawkr_Moderation_V1alpha1_SubmitEnforcementAppealRespo
 fileprivate nonisolated let _protobuf_package = "hawkr.moderation.v1alpha1"
 
 nonisolated extension Hawkr_Moderation_V1alpha1_ReportTargetKind: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0REPORT_TARGET_KIND_UNSPECIFIED\0\u{1}REPORT_TARGET_KIND_POST\0\u{1}REPORT_TARGET_KIND_COMMENT\0\u{1}REPORT_TARGET_KIND_FORUM_ENTRY\0\u{1}REPORT_TARGET_KIND_BUYER\0\u{1}REPORT_TARGET_KIND_REVIEW\0\u{1}REPORT_TARGET_KIND_CHAT_MESSAGE\0\u{1}REPORT_TARGET_KIND_REVIEW_REPLY\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0REPORT_TARGET_KIND_UNSPECIFIED\0\u{1}REPORT_TARGET_KIND_POST\0\u{1}REPORT_TARGET_KIND_COMMENT\0\u{1}REPORT_TARGET_KIND_FORUM_ENTRY\0\u{1}REPORT_TARGET_KIND_BUYER\0\u{1}REPORT_TARGET_KIND_REVIEW\0\u{1}REPORT_TARGET_KIND_CHAT_MESSAGE\0\u{1}REPORT_TARGET_KIND_REVIEW_REPLY\0\u{1}REPORT_TARGET_KIND_PRODUCT\0\u{1}REPORT_TARGET_KIND_STORE\0")
 }
 
 nonisolated extension Hawkr_Moderation_V1alpha1_ReportOutcome: SwiftProtobuf._ProtoNameProviding {
@@ -767,7 +843,7 @@ nonisolated extension Hawkr_Moderation_V1alpha1_ReportTarget: SwiftProtobuf.Mess
 
 nonisolated extension Hawkr_Moderation_V1alpha1_SubmitReportRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SubmitReportRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}target\0\u{1}category\0\u{1}description\0\u{3}request_id\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}target\0\u{1}category\0\u{1}description\0\u{3}request_id\0\u{3}order_no\0\u{3}evidence_staged_tokens\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -779,6 +855,8 @@ nonisolated extension Hawkr_Moderation_V1alpha1_SubmitReportRequest: SwiftProtob
       case 2: try { try decoder.decodeSingularEnumField(value: &self.category) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.description_p) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.requestID) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.orderNo) }()
+      case 6: try { try decoder.decodeRepeatedStringField(value: &self.evidenceStagedTokens) }()
       default: break
       }
     }
@@ -801,6 +879,12 @@ nonisolated extension Hawkr_Moderation_V1alpha1_SubmitReportRequest: SwiftProtob
     if !self.requestID.isEmpty {
       try visitor.visitSingularStringField(value: self.requestID, fieldNumber: 4)
     }
+    if !self.orderNo.isEmpty {
+      try visitor.visitSingularStringField(value: self.orderNo, fieldNumber: 5)
+    }
+    if !self.evidenceStagedTokens.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.evidenceStagedTokens, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -809,6 +893,8 @@ nonisolated extension Hawkr_Moderation_V1alpha1_SubmitReportRequest: SwiftProtob
     if lhs.category != rhs.category {return false}
     if lhs.description_p != rhs.description_p {return false}
     if lhs.requestID != rhs.requestID {return false}
+    if lhs.orderNo != rhs.orderNo {return false}
+    if lhs.evidenceStagedTokens != rhs.evidenceStagedTokens {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1000,145 +1086,7 @@ nonisolated extension Hawkr_Moderation_V1alpha1_ListMyStoreReportsResponse: Swif
 
 nonisolated extension Hawkr_Moderation_V1alpha1_MyReportItem: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".MyReportItem"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}category\0\u{1}description\0\u{3}create_time\0\u{3}resolve_time\0\u{1}community\0\u{1}store\0")
-
-  fileprivate class _StorageClass {
-    var _id: String = String()
-    var _category: Hawkr_Common_V1alpha1_PolicyCategory = .unspecified
-    var _description_p: String = String()
-    var _createTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
-    var _resolveTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
-    var _subject: Hawkr_Moderation_V1alpha1_MyReportItem.OneOf_Subject?
-
-      // This property is used as the initial default value for new instances of the type.
-      // The type itself is protecting the reference to its storage via CoW semantics.
-      // This will force a copy to be made of this reference when the first mutation occurs;
-      // hence, it is safe to mark this as `nonisolated(unsafe)`.
-      static nonisolated(unsafe) let defaultInstance = _StorageClass()
-
-    private init() {}
-
-    init(copying source: _StorageClass) {
-      _id = source._id
-      _category = source._category
-      _description_p = source._description_p
-      _createTime = source._createTime
-      _resolveTime = source._resolveTime
-      _subject = source._subject
-    }
-  }
-
-  fileprivate mutating func _uniqueStorage() -> _StorageClass {
-    if !isKnownUniquelyReferenced(&_storage) {
-      _storage = _StorageClass(copying: _storage)
-    }
-    return _storage
-  }
-
-  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    _ = _uniqueStorage()
-    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
-      while let fieldNumber = try decoder.nextFieldNumber() {
-        // The use of inline closures is to circumvent an issue where the compiler
-        // allocates stack space for every case branch when no optimizations are
-        // enabled. https://github.com/apple/swift-protobuf/issues/1034
-        switch fieldNumber {
-        case 1: try { try decoder.decodeSingularStringField(value: &_storage._id) }()
-        case 2: try { try decoder.decodeSingularEnumField(value: &_storage._category) }()
-        case 3: try { try decoder.decodeSingularStringField(value: &_storage._description_p) }()
-        case 4: try { try decoder.decodeSingularMessageField(value: &_storage._createTime) }()
-        case 5: try { try decoder.decodeSingularMessageField(value: &_storage._resolveTime) }()
-        case 6: try {
-          var v: Hawkr_Moderation_V1alpha1_CommunityReport?
-          var hadOneofValue = false
-          if let current = _storage._subject {
-            hadOneofValue = true
-            if case .community(let m) = current {v = m; _storage._subject = nil}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._subject = .community(v)
-          }
-        }()
-        case 7: try {
-          var v: Hawkr_Seller_V1alpha1_StoreReport?
-          var hadOneofValue = false
-          if let current = _storage._subject {
-            hadOneofValue = true
-            if case .store(let m) = current {v = m; _storage._subject = nil}
-          }
-          try decoder.decodeSingularMessageField(value: &v)
-          if let v = v {
-            if hadOneofValue {try decoder.handleConflictingOneOf()}
-            _storage._subject = .store(v)
-          }
-        }()
-        default: break
-        }
-      }
-    }
-  }
-
-  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every if/case branch local when no optimizations
-      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-      // https://github.com/apple/swift-protobuf/issues/1182
-      if !_storage._id.isEmpty {
-        try visitor.visitSingularStringField(value: _storage._id, fieldNumber: 1)
-      }
-      if _storage._category != .unspecified {
-        try visitor.visitSingularEnumField(value: _storage._category, fieldNumber: 2)
-      }
-      if !_storage._description_p.isEmpty {
-        try visitor.visitSingularStringField(value: _storage._description_p, fieldNumber: 3)
-      }
-      try { if let v = _storage._createTime {
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
-      } }()
-      try { if let v = _storage._resolveTime {
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
-      } }()
-      switch _storage._subject {
-      case .community?: try {
-        guard case .community(let v)? = _storage._subject else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
-      }()
-      case .store?: try {
-        guard case .store(let v)? = _storage._subject else { preconditionFailure() }
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
-      }()
-      case nil: break
-      }
-    }
-    try unknownFields.traverse(visitor: &visitor)
-  }
-
-  public static func ==(lhs: Hawkr_Moderation_V1alpha1_MyReportItem, rhs: Hawkr_Moderation_V1alpha1_MyReportItem) -> Bool {
-    if lhs._storage !== rhs._storage {
-      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
-        let _storage = _args.0
-        let rhs_storage = _args.1
-        if _storage._id != rhs_storage._id {return false}
-        if _storage._category != rhs_storage._category {return false}
-        if _storage._description_p != rhs_storage._description_p {return false}
-        if _storage._createTime != rhs_storage._createTime {return false}
-        if _storage._resolveTime != rhs_storage._resolveTime {return false}
-        if _storage._subject != rhs_storage._subject {return false}
-        return true
-      }
-      if !storagesAreEqual {return false}
-    }
-    if lhs.unknownFields != rhs.unknownFields {return false}
-    return true
-  }
-}
-
-nonisolated extension Hawkr_Moderation_V1alpha1_CommunityReport: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = _protobuf_package + ".CommunityReport"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}target\0\u{1}outcome\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}category\0\u{1}description\0\u{3}create_time\0\u{3}resolve_time\0\u{2}\u{3}target\0\u{1}outcome\0\u{b}community\0\u{b}store\0\u{c}\u{6}\u{1}\u{c}\u{7}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1146,8 +1094,13 @@ nonisolated extension Hawkr_Moderation_V1alpha1_CommunityReport: SwiftProtobuf.M
       // allocates stack space for every case branch when no optimizations are
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
-      case 1: try { try decoder.decodeSingularMessageField(value: &self._target) }()
-      case 2: try { try decoder.decodeSingularEnumField(value: &self._outcome) }()
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.category) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.description_p) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._createTime) }()
+      case 5: try { try decoder.decodeSingularMessageField(value: &self._resolveTime) }()
+      case 8: try { try decoder.decodeSingularMessageField(value: &self._target) }()
+      case 9: try { try decoder.decodeSingularEnumField(value: &self._outcome) }()
       default: break
       }
     }
@@ -1158,18 +1111,270 @@ nonisolated extension Hawkr_Moderation_V1alpha1_CommunityReport: SwiftProtobuf.M
     // allocates stack space for every if/case branch local when no optimizations
     // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
     // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    if self.category != .unspecified {
+      try visitor.visitSingularEnumField(value: self.category, fieldNumber: 2)
+    }
+    if !self.description_p.isEmpty {
+      try visitor.visitSingularStringField(value: self.description_p, fieldNumber: 3)
+    }
+    try { if let v = self._createTime {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
+    try { if let v = self._resolveTime {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    } }()
     try { if let v = self._target {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
     } }()
     try { if let v = self._outcome {
-      try visitor.visitSingularEnumField(value: v, fieldNumber: 2)
+      try visitor.visitSingularEnumField(value: v, fieldNumber: 9)
     } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
-  public static func ==(lhs: Hawkr_Moderation_V1alpha1_CommunityReport, rhs: Hawkr_Moderation_V1alpha1_CommunityReport) -> Bool {
+  public static func ==(lhs: Hawkr_Moderation_V1alpha1_MyReportItem, rhs: Hawkr_Moderation_V1alpha1_MyReportItem) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.category != rhs.category {return false}
+    if lhs.description_p != rhs.description_p {return false}
+    if lhs._createTime != rhs._createTime {return false}
+    if lhs._resolveTime != rhs._resolveTime {return false}
     if lhs._target != rhs._target {return false}
     if lhs._outcome != rhs._outcome {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Moderation_V1alpha1_MyReportSubmission: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".MyReportSubmission"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}category\0\u{1}description\0\u{3}order_no\0\u{3}create_time\0\u{3}evidence_count\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularEnumField(value: &self.category) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.description_p) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.orderNo) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._createTime) }()
+      case 5: try { try decoder.decodeSingularInt32Field(value: &self.evidenceCount) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if self.category != .unspecified {
+      try visitor.visitSingularEnumField(value: self.category, fieldNumber: 1)
+    }
+    if !self.description_p.isEmpty {
+      try visitor.visitSingularStringField(value: self.description_p, fieldNumber: 2)
+    }
+    if !self.orderNo.isEmpty {
+      try visitor.visitSingularStringField(value: self.orderNo, fieldNumber: 3)
+    }
+    try { if let v = self._createTime {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
+    if self.evidenceCount != 0 {
+      try visitor.visitSingularInt32Field(value: self.evidenceCount, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Moderation_V1alpha1_MyReportSubmission, rhs: Hawkr_Moderation_V1alpha1_MyReportSubmission) -> Bool {
+    if lhs.category != rhs.category {return false}
+    if lhs.description_p != rhs.description_p {return false}
+    if lhs.orderNo != rhs.orderNo {return false}
+    if lhs._createTime != rhs._createTime {return false}
+    if lhs.evidenceCount != rhs.evidenceCount {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Moderation_V1alpha1_GetMyReportRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetMyReportRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}report_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.reportID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.reportID.isEmpty {
+      try visitor.visitSingularStringField(value: self.reportID, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Moderation_V1alpha1_GetMyReportRequest, rhs: Hawkr_Moderation_V1alpha1_GetMyReportRequest) -> Bool {
+    if lhs.reportID != rhs.reportID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Moderation_V1alpha1_GetMyReportResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetMyReportResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}report\0\u{1}submissions\0\u{3}can_supplement\0\u{3}supplement_max\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._report) }()
+      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.submissions) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.canSupplement) }()
+      case 4: try { try decoder.decodeSingularInt32Field(value: &self.supplementMax) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._report {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    if !self.submissions.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.submissions, fieldNumber: 2)
+    }
+    if self.canSupplement != false {
+      try visitor.visitSingularBoolField(value: self.canSupplement, fieldNumber: 3)
+    }
+    if self.supplementMax != 0 {
+      try visitor.visitSingularInt32Field(value: self.supplementMax, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Moderation_V1alpha1_GetMyReportResponse, rhs: Hawkr_Moderation_V1alpha1_GetMyReportResponse) -> Bool {
+    if lhs._report != rhs._report {return false}
+    if lhs.submissions != rhs.submissions {return false}
+    if lhs.canSupplement != rhs.canSupplement {return false}
+    if lhs.supplementMax != rhs.supplementMax {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Moderation_V1alpha1_AddReportSupplementRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".AddReportSupplementRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}report_id\0\u{1}category\0\u{1}description\0\u{3}evidence_staged_tokens\0\u{3}request_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.reportID) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.category) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.description_p) }()
+      case 4: try { try decoder.decodeRepeatedStringField(value: &self.evidenceStagedTokens) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.requestID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.reportID.isEmpty {
+      try visitor.visitSingularStringField(value: self.reportID, fieldNumber: 1)
+    }
+    if self.category != .unspecified {
+      try visitor.visitSingularEnumField(value: self.category, fieldNumber: 2)
+    }
+    if !self.description_p.isEmpty {
+      try visitor.visitSingularStringField(value: self.description_p, fieldNumber: 3)
+    }
+    if !self.evidenceStagedTokens.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.evidenceStagedTokens, fieldNumber: 4)
+    }
+    if !self.requestID.isEmpty {
+      try visitor.visitSingularStringField(value: self.requestID, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Moderation_V1alpha1_AddReportSupplementRequest, rhs: Hawkr_Moderation_V1alpha1_AddReportSupplementRequest) -> Bool {
+    if lhs.reportID != rhs.reportID {return false}
+    if lhs.category != rhs.category {return false}
+    if lhs.description_p != rhs.description_p {return false}
+    if lhs.evidenceStagedTokens != rhs.evidenceStagedTokens {return false}
+    if lhs.requestID != rhs.requestID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Moderation_V1alpha1_AddReportSupplementResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".AddReportSupplementResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}report\0\u{1}submissions\0\u{3}can_supplement\0\u{3}supplement_max\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._report) }()
+      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.submissions) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.canSupplement) }()
+      case 4: try { try decoder.decodeSingularInt32Field(value: &self.supplementMax) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._report {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    if !self.submissions.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.submissions, fieldNumber: 2)
+    }
+    if self.canSupplement != false {
+      try visitor.visitSingularBoolField(value: self.canSupplement, fieldNumber: 3)
+    }
+    if self.supplementMax != 0 {
+      try visitor.visitSingularInt32Field(value: self.supplementMax, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Moderation_V1alpha1_AddReportSupplementResponse, rhs: Hawkr_Moderation_V1alpha1_AddReportSupplementResponse) -> Bool {
+    if lhs._report != rhs._report {return false}
+    if lhs.submissions != rhs.submissions {return false}
+    if lhs.canSupplement != rhs.canSupplement {return false}
+    if lhs.supplementMax != rhs.supplementMax {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

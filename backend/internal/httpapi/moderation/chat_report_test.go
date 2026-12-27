@@ -35,7 +35,7 @@ func chatReport(messageID uuid.UUID) *pb.SubmitReportRequest {
 func chatEnv(t *testing.T, ids identities, store *sellermod.Store) (*env, *fakeReports) {
 	t.Helper()
 	r := &fakeReports{}
-	return newEnvIdentities(t, r, &fakeStores{pagedStores{current: store}}, ids), r
+	return newEnvIdentities(t, r, &fakeStores{current: store}, ids), r
 }
 
 func messageIn(parties im.ConversationParties) (uuid.UUID, fakeMessages) {
@@ -136,7 +136,7 @@ func TestListMyStoreReportsReadsTheCurrentStoresReportsOnly(t *testing.T) {
 		}},
 		Next: &moderation.ReportCursor{CreatedAt: at, ID: id2},
 	}}
-	e := newEnvIdentities(t, r, &fakeStores{pagedStores{current: &sellermod.Store{StoreID: callerStore}}}, identities{})
+	e := newEnvIdentities(t, r, &fakeStores{current: &sellermod.Store{StoreID: callerStore}}, identities{})
 	resp, err := e.client.ListMyStoreReports(context.Background(), signedIn(&pb.ListMyStoreReportsRequest{PageSize: 5}))
 	if err != nil {
 		t.Fatal(err)
@@ -145,8 +145,8 @@ func TestListMyStoreReportsReadsTheCurrentStoresReportsOnly(t *testing.T) {
 		t.Fatalf("要以呼叫者此刻的店讀：store=%d size=%d buyer=%d", r.gotStore, r.gotSize, r.gotBuyer)
 	}
 	got := resp.Msg.GetReports()
-	if len(got) != 1 || got[0].GetId() != id1.String() || got[0].GetCommunity().GetTarget().GetKind() != pb.ReportTargetKind_REPORT_TARGET_KIND_CHAT_MESSAGE ||
-		got[0].GetCommunity().GetTarget().GetId() != msg.String() || got[0].GetDescription() != "辱罵" {
+	if len(got) != 1 || got[0].GetId() != id1.String() || got[0].GetTarget().GetKind() != pb.ReportTargetKind_REPORT_TARGET_KIND_CHAT_MESSAGE ||
+		got[0].GetTarget().GetId() != msg.String() || got[0].GetDescription() != "辱罵" {
 		t.Fatalf("回應：%v", resp.Msg)
 	}
 	token := resp.Msg.GetNextPageToken()
@@ -156,7 +156,7 @@ func TestListMyStoreReportsReadsTheCurrentStoresReportsOnly(t *testing.T) {
 	if _, err := e.client.ListMyStoreReports(context.Background(), signedIn(&pb.ListMyStoreReportsRequest{PageToken: token})); err != nil || r.gotAfter == nil || r.gotAfter.ID != id2 {
 		t.Fatalf("游標：%v %+v", err, r.gotAfter)
 	}
-	other := newEnvIdentities(t, &fakeReports{}, &fakeStores{pagedStores{current: &sellermod.Store{StoreID: otherStore}}}, identities{})
+	other := newEnvIdentities(t, &fakeReports{}, &fakeStores{current: &sellermod.Store{StoreID: otherStore}}, identities{})
 	if _, err := other.client.ListMyStoreReports(context.Background(), signedIn(&pb.ListMyStoreReportsRequest{PageToken: token})); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("別家店的 token 不能沿用：%v", err)
 	}

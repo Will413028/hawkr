@@ -355,9 +355,6 @@
     }
   },
   "moderation": {
-    "CommunityReport": {
-      "outcome_unset": "Under review"
-    },
     "Enforcement": {
       "appeal_blocked_appealed": "You have already appealed this action. Each action can be appealed once.",
       "appeal_blocked_expired": "The appeal period has ended, so this action can no longer be appealed.",
@@ -381,6 +378,9 @@
       "ENFORCEMENT_STATE_ENDED": "Ended",
       "ENFORCEMENT_STATE_REVOKED": "Revoked"
     },
+    "MyReportItem": {
+      "outcome_unset": "Under review"
+    },
     "ReportOutcome": {
       "REPORT_OUTCOME_NO_VIOLATION": "Resolved (no violation)",
       "REPORT_OUTCOME_VIOLATION": "Resolved (violation)"
@@ -391,8 +391,10 @@
       "REPORT_TARGET_KIND_COMMENT": "Comment",
       "REPORT_TARGET_KIND_FORUM_ENTRY": "Forum post",
       "REPORT_TARGET_KIND_POST": "Post",
+      "REPORT_TARGET_KIND_PRODUCT": "Product",
       "REPORT_TARGET_KIND_REVIEW": "Review",
-      "REPORT_TARGET_KIND_REVIEW_REPLY": "Review reply"
+      "REPORT_TARGET_KIND_REVIEW_REPLY": "Review reply",
+      "REPORT_TARGET_KIND_STORE": "Store"
     }
   },
   "notification": {

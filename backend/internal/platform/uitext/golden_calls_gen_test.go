@@ -191,8 +191,6 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 	case "media.RejectReason":
 		m, ok := t.MediaRejectReason(goldenEnum(c.Value, "REJECT_REASON_"))
 		return m.String(), ok
-	case "moderation.CommunityReport.outcome_unset":
-		return t.ModerationCommunityReportOutcomeUnset().String(), true
 	case "moderation.Enforcement.appeal_blocked_appealed":
 		return t.ModerationEnforcementAppealBlockedAppealed().String(), true
 	case "moderation.Enforcement.appeal_blocked_expired":
@@ -210,6 +208,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 	case "moderation.EnforcementState":
 		m, ok := t.ModerationEnforcementState(goldenEnum(c.Value, "ENFORCEMENT_STATE_"))
 		return m.String(), ok
+	case "moderation.MyReportItem.outcome_unset":
+		return t.ModerationMyReportItemOutcomeUnset().String(), true
 	case "moderation.ReportOutcome":
 		m, ok := t.ModerationReportOutcome(goldenEnum(c.Value, "REPORT_OUTCOME_"))
 		return m.String(), ok

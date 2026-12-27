@@ -184,8 +184,10 @@ private let enumNumbers: [String: Int] = [
   "hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_COMMENT": 2,
   "hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_FORUM_ENTRY": 3,
   "hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_POST": 1,
+  "hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT": 8,
   "hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_REVIEW": 5,
   "hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY": 7,
+  "hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_STORE": 9,
   "hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_UNSPECIFIED": 0,
   "hawkr.notification.v1alpha1.NotificationCategory.NOTIFICATION_CATEGORY_ACCOUNT": 6,
   "hawkr.notification.v1alpha1.NotificationCategory.NOTIFICATION_CATEGORY_AFTERSALES": 4,
@@ -628,8 +630,6 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Discovery_V1alpha1_HomeBlockKind(rawValue: try number("hawkr.discovery.v1alpha1.HomeBlockKind", golden.value ?? ""))!.uiText(locale)
   case "media.RejectReason":
     return Hawkr_Media_V1alpha1_RejectReason(rawValue: try number("hawkr.media.v1alpha1.RejectReason", golden.value ?? ""))!.uiText(locale)
-  case "moderation.CommunityReport.outcome_unset":
-    return moderationCommunityReportOutcomeUnset(locale)
   case "moderation.Enforcement.appeal_blocked_appealed":
     return moderationEnforcementAppealBlockedAppealed(locale)
   case "moderation.Enforcement.appeal_blocked_expired":
@@ -644,6 +644,8 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Moderation_V1alpha1_EnforcementKind(rawValue: try number("hawkr.moderation.v1alpha1.EnforcementKind", golden.value ?? ""))!.effect(locale)
   case "moderation.EnforcementState":
     return Hawkr_Moderation_V1alpha1_EnforcementState(rawValue: try number("hawkr.moderation.v1alpha1.EnforcementState", golden.value ?? ""))!.uiText(locale)
+  case "moderation.MyReportItem.outcome_unset":
+    return moderationMyReportItemOutcomeUnset(locale)
   case "moderation.ReportOutcome":
     return Hawkr_Moderation_V1alpha1_ReportOutcome(rawValue: try number("hawkr.moderation.v1alpha1.ReportOutcome", golden.value ?? ""))!.uiText(locale)
   case "moderation.ReportTargetKind":

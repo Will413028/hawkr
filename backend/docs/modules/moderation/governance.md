@@ -4,6 +4,8 @@
 
 ## 7. 治理：通報與案件
 
+本節的通報寫入入口已移除：買家檢舉店家與商品走 `SubmitReport`（`backend/docs/modules/moderation.md` §2）。下列寫入端規則只剩模組程式與後台讀取，隨舊通報一起刪除。
+
 - 通報的對象只能是曾經公開過的店（`SubmitReport` 先問 `StoreCards`，與店家卡片同一個規則，已關閉的也算）：從沒公開過的與不存在的是同一個 NotFound，不能拿來探測從沒公開過的店家 ID。
 
 - 類別是平台共用的政策分類 `platform/policy`（契約 `api/hawkr/common/v1alpha1/policy_category.proto`）。店家治理各入口只接受自己的子集，伺服器逐入口驗證：檢舉人可選 12 個（沒有 `PLATFORM_ABUSE`），平台判定類別與認定可用 12 個（沒有 `OTHER`：認定的理由要指到條款，不能是「無法歸類」，分案時要改判成有依據的類別或直接設結果）；社群類別 `SPAM`、`HARASSMENT`、`HATE` 兩個子集都不接受。DB 的 CHECK 與 Go 的 `Values()` 一致由 `TestChecksMatchGo` 守。`FOOD_SAFETY` 是檢舉人可選的類別之一，由登入的 `CreateReport` 送出，分案期限 4 小時（其他類別 72 小時）。

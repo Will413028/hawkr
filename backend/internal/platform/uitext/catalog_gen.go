@@ -1003,13 +1003,6 @@ func (t Text) MediaRejectReason(v string) (Message, bool) {
 	return Message{}, false
 }
 
-func (t Text) ModerationCommunityReportOutcomeUnset() Message {
-	if t.Locale() == EN {
-		return CatalogMessage("moderation.CommunityReport.outcome_unset", EN, "Under review")
-	}
-	return CatalogMessage("moderation.CommunityReport.outcome_unset", ZhTW, "審核中")
-}
-
 func (t Text) ModerationEnforcementAppealBlockedAppealed() Message {
 	if t.Locale() == EN {
 		return CatalogMessage("moderation.Enforcement.appeal_blocked_appealed", EN, "You have already appealed this action. Each action can be appealed once.")
@@ -1112,6 +1105,13 @@ func (t Text) ModerationEnforcementState(v string) (Message, bool) {
 	return Message{}, false
 }
 
+func (t Text) ModerationMyReportItemOutcomeUnset() Message {
+	if t.Locale() == EN {
+		return CatalogMessage("moderation.MyReportItem.outcome_unset", EN, "Under review")
+	}
+	return CatalogMessage("moderation.MyReportItem.outcome_unset", ZhTW, "審核中")
+}
+
 func (t Text) ModerationReportOutcome(v string) (Message, bool) {
 	if t.staff {
 		switch v {
@@ -1156,6 +1156,10 @@ func (t Text) ModerationReportTargetKind(v string) (Message, bool) {
 			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_CHAT_MESSAGE", ZhTW, "聊天訊息"), true
 		case "REVIEW_REPLY":
 			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY", ZhTW, "評價回覆"), true
+		case "PRODUCT":
+			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT", ZhTW, "商品"), true
+		case "STORE":
+			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_STORE", ZhTW, "店家"), true
 		}
 		return Message{}, false
 	}
@@ -1175,6 +1179,10 @@ func (t Text) ModerationReportTargetKind(v string) (Message, bool) {
 			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_CHAT_MESSAGE", EN, "Chat message"), true
 		case "REVIEW_REPLY":
 			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY", EN, "Review reply"), true
+		case "PRODUCT":
+			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT", EN, "Product"), true
+		case "STORE":
+			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_STORE", EN, "Store"), true
 		}
 	}
 	switch v {
@@ -1192,6 +1200,10 @@ func (t Text) ModerationReportTargetKind(v string) (Message, bool) {
 		return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_CHAT_MESSAGE", ZhTW, "聊天訊息"), true
 	case "REVIEW_REPLY":
 		return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY", ZhTW, "評價回覆"), true
+	case "PRODUCT":
+		return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT", ZhTW, "商品"), true
+	case "STORE":
+		return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_STORE", ZhTW, "店家"), true
 	}
 	return Message{}, false
 }

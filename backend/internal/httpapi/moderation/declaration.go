@@ -28,6 +28,8 @@ const (
 var declarations = map[string]declaration{
 	moderationv1alpha1connect.ModerationAppServiceSubmitReportProcedure: requires(seller.CapChatRead),
 
+	moderationv1alpha1connect.ModerationAppServiceGetMyReportProcedure:             exempt(buyerOnlyReason),
+	moderationv1alpha1connect.ModerationAppServiceAddReportSupplementProcedure:     exempt(buyerOnlyReason),
 	moderationv1alpha1connect.ModerationAppServiceListMyStoreReportsProcedure:      exempt(ownStoreReason),
 	moderationv1alpha1connect.ModerationAppServiceListMyReportsProcedure:           exempt(buyerOnlyReason),
 	moderationv1alpha1connect.ModerationAppServiceListMyEnforcementsProcedure:      exempt(buyerOnlyReason),

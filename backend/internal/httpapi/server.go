@@ -535,7 +535,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	add(adminorderingconnect.NewOrderingAdminServiceHandler(orderingAdmin, opts...))
 	add(admincouponconnect.NewCouponAdminServiceHandler(httpcoupon.NewAdmin(deps.Coupon, deps.Seller, deps.Images, deps.Logger), opts...))
 	accounts := newAccountLimiter(deps.Now)
-	moderationApp, err := httpmoderation.NewApp(deps.Moderation, moderationStores{deps.Seller, deps.Moderation}, deps.Buyer, deps.IM,
+	moderationApp, err := httpmoderation.NewApp(deps.Moderation, deps.Seller, deps.Buyer, deps.IM,
 		deps.Moderation, httpmoderation.HiddenOwners{Social: deps.Social, Review: deps.Review, IM: deps.IM}, accounts, deps.Logger)
 	if err != nil {
 		return nil, err
@@ -645,11 +645,6 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(adminsellerconnect.NewSellerGovernanceAdminServiceHandler(governance, opts...))
-	reports, err := httpseller.NewReports(deps.Moderation, deps.Buyer, accounts)
-	if err != nil {
-		return nil, err
-	}
-	add(sellerconnect.NewSellerReportAppServiceHandler(reports, opts...))
 	add(adminsellerconnect.NewSellerProspectAdminServiceHandler(httpseller.NewProspects(deps.Prospect, deps.Images), opts...))
 	add(adminpaymentconnect.NewPaymentAdminServiceHandler(httppayment.NewAdmin(deps.Payment), opts...))
 	add(paymentconnect.NewPaymentAppServiceHandler(httppayment.NewApp(deps.Ordering, deps.Payment, deps.Buyer, deps.PaymentPublishableKey), opts...))

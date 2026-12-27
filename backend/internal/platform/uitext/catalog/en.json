@@ -282,9 +282,6 @@
     "media.RejectReason.REJECT_REASON_UNRECOGNIZED_FORMAT": {
       "message": "The file format was not recognized. Use a JPEG, PNG, WebP or GIF image."
     },
-    "moderation.CommunityReport.outcome_unset": {
-      "message": "Under review"
-    },
     "moderation.Enforcement.appeal_blocked_appealed": {
       "message": "You have already appealed this action. Each action can be appealed once."
     },
@@ -330,6 +327,9 @@
     "moderation.EnforcementState.ENFORCEMENT_STATE_REVOKED": {
       "message": "Revoked"
     },
+    "moderation.MyReportItem.outcome_unset": {
+      "message": "Under review"
+    },
     "moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION": {
       "message": "Resolved (no violation)"
     },
@@ -351,11 +351,17 @@
     "moderation.ReportTargetKind.REPORT_TARGET_KIND_POST": {
       "message": "Post"
     },
+    "moderation.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT": {
+      "message": "Product"
+    },
     "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW": {
       "message": "Review"
     },
     "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY": {
       "message": "Review reply"
+    },
+    "moderation.ReportTargetKind.REPORT_TARGET_KIND_STORE": {
+      "message": "Store"
     },
     "notification.NotificationCategory.NOTIFICATION_CATEGORY_ACCOUNT": {
       "message": "Account and policy"

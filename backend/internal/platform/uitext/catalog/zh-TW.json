@@ -982,10 +982,6 @@
       "message": "無法辨識檔案格式，請改用 JPEG、PNG、WebP 或 GIF 圖片。",
       "description": "辨認不出是支援的圖片格式。"
     },
-    "moderation.CommunityReport.outcome_unset": {
-      "message": "審核中",
-      "description": "檢舉還沒有結果（outcome 沒有設值）時，結果欄位顯示的文字。"
-    },
     "moderation.Enforcement.appeal_blocked_appealed": {
       "message": "這筆處分已經申覆過，每筆只能申覆一次。",
       "description": "不能申覆的原因：已申覆過。"
@@ -1053,6 +1049,10 @@
       "description": "處分狀態：平台已撤銷。",
       "descriptionOverride": "處分狀態：平台已撤銷。"
     },
+    "moderation.MyReportItem.outcome_unset": {
+      "message": "審核中",
+      "description": "檢舉還沒有結果（outcome 沒有設值）時，結果欄位顯示的文字。"
+    },
     "moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION": {
       "message": "已處理（不違規）",
       "description": "案件認定不違規。"
@@ -1081,6 +1081,10 @@
       "message": "貼文",
       "description": "ReportTargetKind 是檢舉對象的種類。（值 REPORT_TARGET_KIND_POST）"
     },
+    "moderation.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT": {
+      "message": "商品",
+      "description": "ReportTargetKind 是檢舉對象的種類。（值 REPORT_TARGET_KIND_PRODUCT）"
+    },
     "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW": {
       "message": "評價",
       "description": "買家寫的評價；id 是評價 ID。"
@@ -1088,6 +1092,10 @@
     "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY": {
       "message": "評價回覆",
       "description": "店家對評價的回覆；id 是評價 ID（回覆沒有自己的 ID）。"
+    },
+    "moderation.ReportTargetKind.REPORT_TARGET_KIND_STORE": {
+      "message": "店家",
+      "description": "ReportTargetKind 是檢舉對象的種類。（值 REPORT_TARGET_KIND_STORE）"
     },
     "notification.NotificationCategory.NOTIFICATION_CATEGORY_ACCOUNT": {
       "message": "帳號與治理",
@@ -3130,6 +3138,10 @@
       "message": "貼文",
       "description": "ReportTargetKind 是檢舉對象的種類。（值 REPORT_TARGET_KIND_POST）\n受眾：後台員工"
     },
+    "moderation.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT": {
+      "message": "商品",
+      "description": "ReportTargetKind 是檢舉對象的種類。（值 REPORT_TARGET_KIND_PRODUCT）\n受眾：後台員工"
+    },
     "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW": {
       "message": "評價",
       "description": "買家寫的評價；id 是評價 ID。\n受眾：後台員工"
@@ -3137,6 +3149,10 @@
     "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY": {
       "message": "評價回覆",
       "description": "店家對評價的回覆；id 是評價 ID（回覆沒有自己的 ID）。\n受眾：後台員工"
+    },
+    "moderation.ReportTargetKind.REPORT_TARGET_KIND_STORE": {
+      "message": "店家",
+      "description": "ReportTargetKind 是檢舉對象的種類。（值 REPORT_TARGET_KIND_STORE）\n受眾：後台員工"
     },
     "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_APPROVED": {
       "message": "已核准退款",

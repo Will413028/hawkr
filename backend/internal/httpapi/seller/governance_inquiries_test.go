@@ -343,3 +343,24 @@ func TestInquiryEvidenceEndpointReadsByInquiryID(t *testing.T) {
 		}
 	}
 }
+
+func reportErrFields(t *testing.T, err error) []string {
+	t.Helper()
+	var ce *connect.Error
+	if !errors.As(err, &ce) {
+		t.Fatalf("不是 connect 錯誤：%v", err)
+	}
+	var out []string
+	for _, d := range ce.Details() {
+		v, e := d.Value()
+		if e != nil {
+			t.Fatal(e)
+		}
+		if br, ok := v.(*errdetails.BadRequest); ok {
+			for _, fv := range br.GetFieldViolations() {
+				out = append(out, fv.GetField())
+			}
+		}
+	}
+	return out
+}

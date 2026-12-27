@@ -2,7 +2,7 @@
 // @generated from file hawkr/moderation/v1alpha1/moderation.proto (package hawkr.moderation.v1alpha1, syntax proto3)
 /* eslint-disable */
 
-// moderation 模組給前台的 API：登入的買家檢舉社群內容（貼文、留言、討論區留言）或其他買家，聊天訊息所屬對話的任一方（買家或店家）檢舉該則訊息，以及讀自己送出過的檢舉（ModerationAppService）。
+// moderation 模組給前台的 API（ModerationAppService）。
 //
 // 檢舉送出後只回檢舉 ID 與收件時間，案件（管理員處理的單位）不對外；檢舉的結果由所屬案件的決定推導，不另存逐筆結果。
 // ID 是不透明的字串（貼文、留言、討論區留言與檢舉是 UUID，買家是過渡期的十進位整數字串），client 不解析、不轉數字
@@ -16,8 +16,6 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { PolicyCategory } from "../../common/v1alpha1/policy_category_pb";
 import { file_hawkr_common_v1alpha1_policy_category } from "../../common/v1alpha1/policy_category_pb";
-import type { StoreReport } from "../../seller/v1alpha1/report_pb";
-import { file_hawkr_seller_v1alpha1_report } from "../../seller/v1alpha1/report_pb";
 import type { MeasureRequestState } from "../../seller/v1alpha1/seller_pb";
 import { file_hawkr_seller_v1alpha1_seller } from "../../seller/v1alpha1/seller_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -26,7 +24,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hawkr/moderation/v1alpha1/moderation.proto.
  */
 export const file_hawkr_moderation_v1alpha1_moderation: GenFile = /*@__PURE__*/
-  fileDesc("CipoYXdrci9tb2RlcmF0aW9uL3YxYWxwaGExL21vZGVyYXRpb24ucHJvdG8SGWhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEiXwoMUmVwb3J0VGFyZ2V0Ej4KBGtpbmQYASABKA4yKy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLlJlcG9ydFRhcmdldEtpbmRCA+BBAhIPCgJpZBgCIAEoCUID4EECIscBChNTdWJtaXRSZXBvcnRSZXF1ZXN0EjwKBnRhcmdldBgBIAEoCzInLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuUmVwb3J0VGFyZ2V0QgPgQQISPAoIY2F0ZWdvcnkYAiABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnlCA+BBAhITCgtkZXNjcmlwdGlvbhgDIAEoCRIfCgpyZXF1ZXN0X2lkGAQgASgJQgvgQQLijM/XCAIIASJwChRTdWJtaXRSZXBvcnRSZXNwb25zZRIRCglyZXBvcnRfaWQYASABKAkSLwoLY3JlYXRlX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHN1cHBsZW1lbnRlZBgDIAEoCCI9ChRMaXN0TXlSZXBvcnRzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJqChVMaXN0TXlSZXBvcnRzUmVzcG9uc2USOAoHcmVwb3J0cxgBIAMoCzInLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTXlSZXBvcnRJdGVtEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSJCChlMaXN0TXlTdG9yZVJlcG9ydHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJIm8KGkxpc3RNeVN0b3JlUmVwb3J0c1Jlc3BvbnNlEjgKB3JlcG9ydHMYASADKAsyJy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLk15UmVwb3J0SXRlbRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAki4gIKDE15UmVwb3J0SXRlbRIKCgJpZBgBIAEoCRI3CghjYXRlZ29yeRgCIAEoDjIlLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb2xpY3lDYXRlZ29yeRITCgtkZXNjcmlwdGlvbhgDIAEoCRIvCgtjcmVhdGVfdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNQoMcmVzb2x2ZV90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEgBiAEBEj8KCWNvbW11bml0eRgGIAEoCzIqLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuQ29tbXVuaXR5UmVwb3J0SAASMwoFc3RvcmUYByABKAsyIi5oYXdrci5zZWxsZXIudjFhbHBoYTEuU3RvcmVSZXBvcnRIAEIJCgdzdWJqZWN0Qg8KDV9yZXNvbHZlX3RpbWUilgEKD0NvbW11bml0eVJlcG9ydBI3CgZ0YXJnZXQYASABKAsyJy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLlJlcG9ydFRhcmdldBI+CgdvdXRjb21lGAIgASgOMiguaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5SZXBvcnRPdXRjb21lSACIAQFCCgoIX291dGNvbWUixQQKC0VuZm9yY2VtZW50Eg8KAmlkGAEgASgJQgPgQQgSPQoEa2luZBgCIAEoDjIqLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuRW5mb3JjZW1lbnRLaW5kQgPgQQMSPwoFc3RhdGUYAyABKA4yKy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkVuZm9yY2VtZW50U3RhdGVCA+BBAxI8CghjYXRlZ29yeRgEIAEoDjIlLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb2xpY3lDYXRlZ29yeUID4EEDEhYKCXN0YXRlbWVudBgFIAEoCUID4EEDEjQKC2NyZWF0ZV90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjEKCGVuZF90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEkEKBmFwcGVhbBgIIAEoCzIsLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuRW5mb3JjZW1lbnRBcHBlYWxCA+BBAxIXCgpjYW5fYXBwZWFsGAkgASgIQgPgQQMSOAoPYXBwZWFsX2RlYWRsaW5lGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDElAKDmhpZGRlbl9jb250ZW50GAsgASgLMjMuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5IaWRkZW5FbmZvcmNlbWVudENvbnRlbnRCA+BBAyLyAQoRRW5mb3JjZW1lbnRBcHBlYWwSPgoFc3RhdGUYASABKA4yKi5oYXdrci5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZVJlcXVlc3RTdGF0ZUID4EEDEhMKBnJlYXNvbhgCIAEoCUID4EEDEjQKC3N1Ym1pdF90aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEhwKD2RlY2lzaW9uX3JlYXNvbhgEIAEoCUID4EEDEjQKC2RlY2lkZV90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDItYBChhIaWRkZW5FbmZvcmNlbWVudENvbnRlbnQSPgoEa2luZBgBIAEoDjIrLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuUmVwb3J0VGFyZ2V0S2luZEID4EEDEhcKCmNvbnRlbnRfaWQYAiABKAlCA+BBAxIRCgRib2R5GAMgASgJQgPgQQMSGQoHcG9zdF9pZBgEIAEoCUID4EEDSACIAQESGgoIc3RvcmVfaWQYBSABKAlCA+BBA0gBiAEBQgoKCF9wb3N0X2lkQgsKCV9zdG9yZV9pZCJCChlMaXN0TXlFbmZvcmNlbWVudHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJInMKGkxpc3RNeUVuZm9yY2VtZW50c1Jlc3BvbnNlEjwKDGVuZm9yY2VtZW50cxgBIAMoCzImLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuRW5mb3JjZW1lbnQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIjYKF0dldE15RW5mb3JjZW1lbnRSZXF1ZXN0EhsKDmVuZm9yY2VtZW50X2lkGAEgASgJQgPgQQIiVwoYR2V0TXlFbmZvcmNlbWVudFJlc3BvbnNlEjsKC2VuZm9yY2VtZW50GAEgASgLMiYuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5FbmZvcmNlbWVudCJzCh5TdWJtaXRFbmZvcmNlbWVudEFwcGVhbFJlcXVlc3QSGwoOZW5mb3JjZW1lbnRfaWQYASABKAlCA+BBAhITCgZyZWFzb24YAiABKAlCA+BBAhIfCgpyZXF1ZXN0X2lkGAMgASgJQgvgQQLijM/XCAIIASJeCh9TdWJtaXRFbmZvcmNlbWVudEFwcGVhbFJlc3BvbnNlEjsKC2VuZm9yY2VtZW50GAEgASgLMiYuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5FbmZvcmNlbWVudCqeAgoQUmVwb3J0VGFyZ2V0S2luZBIiCh5SRVBPUlRfVEFSR0VUX0tJTkRfVU5TUEVDSUZJRUQQABIbChdSRVBPUlRfVEFSR0VUX0tJTkRfUE9TVBABEh4KGlJFUE9SVF9UQVJHRVRfS0lORF9DT01NRU5UEAISIgoeUkVQT1JUX1RBUkdFVF9LSU5EX0ZPUlVNX0VOVFJZEAMSHAoYUkVQT1JUX1RBUkdFVF9LSU5EX0JVWUVSEAQSHQoZUkVQT1JUX1RBUkdFVF9LSU5EX1JFVklFVxAFEiMKH1JFUE9SVF9UQVJHRVRfS0lORF9DSEFUX01FU1NBR0UQBhIjCh9SRVBPUlRfVEFSR0VUX0tJTkRfUkVWSUVXX1JFUExZEAcqjAEKDVJlcG9ydE91dGNvbWUSHgoaUkVQT1JUX09VVENPTUVfVU5TUEVDSUZJRUQQABIcChhSRVBPUlRfT1VUQ09NRV9WSU9MQVRJT04QAhIfChtSRVBPUlRfT1VUQ09NRV9OT19WSU9MQVRJT04QAyIECAEQASoWUkVQT1JUX09VVENPTUVfUEVORElORyrHAQoPRW5mb3JjZW1lbnRLaW5kEiAKHEVORk9SQ0VNRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIcChhFTkZPUkNFTUVOVF9LSU5EX1dBUk5JTkcQARImCiJFTkZPUkNFTUVOVF9LSU5EX0JVWUVSX1JFU1RSSUNUSU9OEAISJwojRU5GT1JDRU1FTlRfS0lORF9BQ0NPVU5UX1NVU1BFTlNJT04QAxIjCh9FTkZPUkNFTUVOVF9LSU5EX0hJRERFTl9DT05URU5UEAQqjwEKEEVuZm9yY2VtZW50U3RhdGUSIQodRU5GT1JDRU1FTlRfU1RBVEVfVU5TUEVDSUZJRUQQABIcChhFTkZPUkNFTUVOVF9TVEFURV9BQ1RJVkUQARIbChdFTkZPUkNFTUVOVF9TVEFURV9FTkRFRBACEh0KGUVORk9SQ0VNRU5UX1NUQVRFX1JFVk9LRUQQAzKoBgoUTW9kZXJhdGlvbkFwcFNlcnZpY2USbwoMU3VibWl0UmVwb3J0Ei4uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5TdWJtaXRSZXBvcnRSZXF1ZXN0Gi8uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5TdWJtaXRSZXBvcnRSZXNwb25zZRJ3Cg1MaXN0TXlSZXBvcnRzEi8uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5MaXN0TXlSZXBvcnRzUmVxdWVzdBowLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15UmVwb3J0c1Jlc3BvbnNlIgOQAgEShgEKEkxpc3RNeVN0b3JlUmVwb3J0cxI0Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15U3RvcmVSZXBvcnRzUmVxdWVzdBo1Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15U3RvcmVSZXBvcnRzUmVzcG9uc2UiA5ACARKGAQoSTGlzdE15RW5mb3JjZW1lbnRzEjQuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5MaXN0TXlFbmZvcmNlbWVudHNSZXF1ZXN0GjUuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5MaXN0TXlFbmZvcmNlbWVudHNSZXNwb25zZSIDkAIBEoABChBHZXRNeUVuZm9yY2VtZW50EjIuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5HZXRNeUVuZm9yY2VtZW50UmVxdWVzdBozLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuR2V0TXlFbmZvcmNlbWVudFJlc3BvbnNlIgOQAgESkAEKF1N1Ym1pdEVuZm9yY2VtZW50QXBwZWFsEjkuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5TdWJtaXRFbmZvcmNlbWVudEFwcGVhbFJlcXVlc3QaOi5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLlN1Ym1pdEVuZm9yY2VtZW50QXBwZWFsUmVzcG9uc2ViBnByb3RvMw", [file_google_api_field_behavior, file_google_api_field_info, file_google_protobuf_timestamp, file_hawkr_common_v1alpha1_policy_category, file_hawkr_seller_v1alpha1_report, file_hawkr_seller_v1alpha1_seller]);
+  fileDesc("CipoYXdrci9tb2RlcmF0aW9uL3YxYWxwaGExL21vZGVyYXRpb24ucHJvdG8SGWhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEiXwoMUmVwb3J0VGFyZ2V0Ej4KBGtpbmQYASABKA4yKy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLlJlcG9ydFRhcmdldEtpbmRCA+BBAhIPCgJpZBgCIAEoCUID4EECIvkBChNTdWJtaXRSZXBvcnRSZXF1ZXN0EjwKBnRhcmdldBgBIAEoCzInLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuUmVwb3J0VGFyZ2V0QgPgQQISPAoIY2F0ZWdvcnkYAiABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnlCA+BBAhITCgtkZXNjcmlwdGlvbhgDIAEoCRIfCgpyZXF1ZXN0X2lkGAQgASgJQgvgQQLijM/XCAIIARIQCghvcmRlcl9ubxgFIAEoCRIeChZldmlkZW5jZV9zdGFnZWRfdG9rZW5zGAYgAygJInAKFFN1Ym1pdFJlcG9ydFJlc3BvbnNlEhEKCXJlcG9ydF9pZBgBIAEoCRIvCgtjcmVhdGVfdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMc3VwcGxlbWVudGVkGAMgASgIIj0KFExpc3RNeVJlcG9ydHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJImoKFUxpc3RNeVJlcG9ydHNSZXNwb25zZRI4CgdyZXBvcnRzGAEgAygLMicuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5NeVJlcG9ydEl0ZW0SFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIkIKGUxpc3RNeVN0b3JlUmVwb3J0c1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkibwoaTGlzdE15U3RvcmVSZXBvcnRzUmVzcG9uc2USOAoHcmVwb3J0cxgBIAMoCzInLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTXlSZXBvcnRJdGVtEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSKEAwoMTXlSZXBvcnRJdGVtEgoKAmlkGAEgASgJEjcKCGNhdGVnb3J5GAIgASgOMiUuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvbGljeUNhdGVnb3J5EhMKC2Rlc2NyaXB0aW9uGAMgASgJEi8KC2NyZWF0ZV90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI1CgxyZXNvbHZlX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSACIAQESNwoGdGFyZ2V0GAggASgLMicuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5SZXBvcnRUYXJnZXQSPgoHb3V0Y29tZRgJIAEoDjIoLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuUmVwb3J0T3V0Y29tZUgBiAEBQg8KDV9yZXNvbHZlX3RpbWVCCgoIX291dGNvbWVKBAgGEAdKBAgHEAhSCWNvbW11bml0eVIFc3RvcmUivQEKEk15UmVwb3J0U3VibWlzc2lvbhI3CghjYXRlZ29yeRgBIAEoDjIlLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb2xpY3lDYXRlZ29yeRITCgtkZXNjcmlwdGlvbhgCIAEoCRIQCghvcmRlcl9ubxgDIAEoCRIvCgtjcmVhdGVfdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFgoOZXZpZGVuY2VfY291bnQYBSABKAUiLAoSR2V0TXlSZXBvcnRSZXF1ZXN0EhYKCXJlcG9ydF9pZBgBIAEoCUID4EECIswBChNHZXRNeVJlcG9ydFJlc3BvbnNlEjcKBnJlcG9ydBgBIAEoCzInLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTXlSZXBvcnRJdGVtEkIKC3N1Ym1pc3Npb25zGAIgAygLMi0uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5NeVJlcG9ydFN1Ym1pc3Npb24SGwoOY2FuX3N1cHBsZW1lbnQYAyABKAhCA+BBAxIbCg5zdXBwbGVtZW50X21heBgEIAEoBUID4EEDIsgBChpBZGRSZXBvcnRTdXBwbGVtZW50UmVxdWVzdBIWCglyZXBvcnRfaWQYASABKAlCA+BBAhI8CghjYXRlZ29yeRgCIAEoDjIlLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb2xpY3lDYXRlZ29yeUID4EECEhMKC2Rlc2NyaXB0aW9uGAMgASgJEh4KFmV2aWRlbmNlX3N0YWdlZF90b2tlbnMYBCADKAkSHwoKcmVxdWVzdF9pZBgFIAEoCUIL4EEC4ozP1wgCCAEi1AEKG0FkZFJlcG9ydFN1cHBsZW1lbnRSZXNwb25zZRI3CgZyZXBvcnQYASABKAsyJy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLk15UmVwb3J0SXRlbRJCCgtzdWJtaXNzaW9ucxgCIAMoCzItLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTXlSZXBvcnRTdWJtaXNzaW9uEhsKDmNhbl9zdXBwbGVtZW50GAMgASgIQgPgQQMSGwoOc3VwcGxlbWVudF9tYXgYBCABKAVCA+BBAyLFBAoLRW5mb3JjZW1lbnQSDwoCaWQYASABKAlCA+BBCBI9CgRraW5kGAIgASgOMiouaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5FbmZvcmNlbWVudEtpbmRCA+BBAxI/CgVzdGF0ZRgDIAEoDjIrLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuRW5mb3JjZW1lbnRTdGF0ZUID4EEDEjwKCGNhdGVnb3J5GAQgASgOMiUuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvbGljeUNhdGVnb3J5QgPgQQMSFgoJc3RhdGVtZW50GAUgASgJQgPgQQMSNAoLY3JlYXRlX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSMQoIZW5kX3RpbWUYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSQQoGYXBwZWFsGAggASgLMiwuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5FbmZvcmNlbWVudEFwcGVhbEID4EEDEhcKCmNhbl9hcHBlYWwYCSABKAhCA+BBAxI4Cg9hcHBlYWxfZGVhZGxpbmUYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSUAoOaGlkZGVuX2NvbnRlbnQYCyABKAsyMy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkhpZGRlbkVuZm9yY2VtZW50Q29udGVudEID4EEDIvIBChFFbmZvcmNlbWVudEFwcGVhbBI+CgVzdGF0ZRgBIAEoDjIqLmhhd2tyLnNlbGxlci52MWFscGhhMS5NZWFzdXJlUmVxdWVzdFN0YXRlQgPgQQMSEwoGcmVhc29uGAIgASgJQgPgQQMSNAoLc3VibWl0X3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSHAoPZGVjaXNpb25fcmVhc29uGAQgASgJQgPgQQMSNAoLZGVjaWRlX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMi1gEKGEhpZGRlbkVuZm9yY2VtZW50Q29udGVudBI+CgRraW5kGAEgASgOMisuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5SZXBvcnRUYXJnZXRLaW5kQgPgQQMSFwoKY29udGVudF9pZBgCIAEoCUID4EEDEhEKBGJvZHkYAyABKAlCA+BBAxIZCgdwb3N0X2lkGAQgASgJQgPgQQNIAIgBARIaCghzdG9yZV9pZBgFIAEoCUID4EEDSAGIAQFCCgoIX3Bvc3RfaWRCCwoJX3N0b3JlX2lkIkIKGUxpc3RNeUVuZm9yY2VtZW50c1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkicwoaTGlzdE15RW5mb3JjZW1lbnRzUmVzcG9uc2USPAoMZW5mb3JjZW1lbnRzGAEgAygLMiYuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5FbmZvcmNlbWVudBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiNgoXR2V0TXlFbmZvcmNlbWVudFJlcXVlc3QSGwoOZW5mb3JjZW1lbnRfaWQYASABKAlCA+BBAiJXChhHZXRNeUVuZm9yY2VtZW50UmVzcG9uc2USOwoLZW5mb3JjZW1lbnQYASABKAsyJi5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkVuZm9yY2VtZW50InMKHlN1Ym1pdEVuZm9yY2VtZW50QXBwZWFsUmVxdWVzdBIbCg5lbmZvcmNlbWVudF9pZBgBIAEoCUID4EECEhMKBnJlYXNvbhgCIAEoCUID4EECEh8KCnJlcXVlc3RfaWQYAyABKAlCC+BBAuKMz9cIAggBIl4KH1N1Ym1pdEVuZm9yY2VtZW50QXBwZWFsUmVzcG9uc2USOwoLZW5mb3JjZW1lbnQYASABKAsyJi5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkVuZm9yY2VtZW50KtwCChBSZXBvcnRUYXJnZXRLaW5kEiIKHlJFUE9SVF9UQVJHRVRfS0lORF9VTlNQRUNJRklFRBAAEhsKF1JFUE9SVF9UQVJHRVRfS0lORF9QT1NUEAESHgoaUkVQT1JUX1RBUkdFVF9LSU5EX0NPTU1FTlQQAhIiCh5SRVBPUlRfVEFSR0VUX0tJTkRfRk9SVU1fRU5UUlkQAxIcChhSRVBPUlRfVEFSR0VUX0tJTkRfQlVZRVIQBBIdChlSRVBPUlRfVEFSR0VUX0tJTkRfUkVWSUVXEAUSIwofUkVQT1JUX1RBUkdFVF9LSU5EX0NIQVRfTUVTU0FHRRAGEiMKH1JFUE9SVF9UQVJHRVRfS0lORF9SRVZJRVdfUkVQTFkQBxIeChpSRVBPUlRfVEFSR0VUX0tJTkRfUFJPRFVDVBAIEhwKGFJFUE9SVF9UQVJHRVRfS0lORF9TVE9SRRAJKowBCg1SZXBvcnRPdXRjb21lEh4KGlJFUE9SVF9PVVRDT01FX1VOU1BFQ0lGSUVEEAASHAoYUkVQT1JUX09VVENPTUVfVklPTEFUSU9OEAISHwobUkVQT1JUX09VVENPTUVfTk9fVklPTEFUSU9OEAMiBAgBEAEqFlJFUE9SVF9PVVRDT01FX1BFTkRJTkcqxwEKD0VuZm9yY2VtZW50S2luZBIgChxFTkZPUkNFTUVOVF9LSU5EX1VOU1BFQ0lGSUVEEAASHAoYRU5GT1JDRU1FTlRfS0lORF9XQVJOSU5HEAESJgoiRU5GT1JDRU1FTlRfS0lORF9CVVlFUl9SRVNUUklDVElPThACEicKI0VORk9SQ0VNRU5UX0tJTkRfQUNDT1VOVF9TVVNQRU5TSU9OEAMSIwofRU5GT1JDRU1FTlRfS0lORF9ISURERU5fQ09OVEVOVBAEKo8BChBFbmZvcmNlbWVudFN0YXRlEiEKHUVORk9SQ0VNRU5UX1NUQVRFX1VOU1BFQ0lGSUVEEAASHAoYRU5GT1JDRU1FTlRfU1RBVEVfQUNUSVZFEAESGwoXRU5GT1JDRU1FTlRfU1RBVEVfRU5ERUQQAhIdChlFTkZPUkNFTUVOVF9TVEFURV9SRVZPS0VEEAMyoggKFE1vZGVyYXRpb25BcHBTZXJ2aWNlEm8KDFN1Ym1pdFJlcG9ydBIuLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuU3VibWl0UmVwb3J0UmVxdWVzdBovLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuU3VibWl0UmVwb3J0UmVzcG9uc2USdwoNTGlzdE15UmVwb3J0cxIvLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15UmVwb3J0c1JlcXVlc3QaMC5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkxpc3RNeVJlcG9ydHNSZXNwb25zZSIDkAIBEoYBChJMaXN0TXlTdG9yZVJlcG9ydHMSNC5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkxpc3RNeVN0b3JlUmVwb3J0c1JlcXVlc3QaNS5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkxpc3RNeVN0b3JlUmVwb3J0c1Jlc3BvbnNlIgOQAgEScQoLR2V0TXlSZXBvcnQSLS5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkdldE15UmVwb3J0UmVxdWVzdBouLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuR2V0TXlSZXBvcnRSZXNwb25zZSIDkAIBEoQBChNBZGRSZXBvcnRTdXBwbGVtZW50EjUuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5BZGRSZXBvcnRTdXBwbGVtZW50UmVxdWVzdBo2Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuQWRkUmVwb3J0U3VwcGxlbWVudFJlc3BvbnNlEoYBChJMaXN0TXlFbmZvcmNlbWVudHMSNC5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkxpc3RNeUVuZm9yY2VtZW50c1JlcXVlc3QaNS5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkxpc3RNeUVuZm9yY2VtZW50c1Jlc3BvbnNlIgOQAgESgAEKEEdldE15RW5mb3JjZW1lbnQSMi5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkdldE15RW5mb3JjZW1lbnRSZXF1ZXN0GjMuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5HZXRNeUVuZm9yY2VtZW50UmVzcG9uc2UiA5ACARKQAQoXU3VibWl0RW5mb3JjZW1lbnRBcHBlYWwSOS5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLlN1Ym1pdEVuZm9yY2VtZW50QXBwZWFsUmVxdWVzdBo6Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuU3VibWl0RW5mb3JjZW1lbnRBcHBlYWxSZXNwb25zZWIGcHJvdG8z", [file_google_api_field_behavior, file_google_api_field_info, file_google_protobuf_timestamp, file_hawkr_common_v1alpha1_policy_category, file_hawkr_seller_v1alpha1_seller]);
 
 /**
  * ReportTarget 是被檢舉的對象。
@@ -75,6 +73,16 @@ export type SubmitReportRequest = Message<"hawkr.moderation.v1alpha1.SubmitRepor
    * @generated from field: string request_id = 4;
    */
   requestId: string;
+
+  /**
+   * @generated from field: string order_no = 5;
+   */
+  orderNo: string;
+
+  /**
+   * @generated from field: repeated string evidence_staged_tokens = 6;
+   */
+  evidenceStagedTokens: string[];
 };
 
 /**
@@ -204,8 +212,6 @@ export const ListMyStoreReportsResponseSchema: GenMessage<ListMyStoreReportsResp
   messageDesc(file_hawkr_moderation_v1alpha1_moderation, 6);
 
 /**
- * MyReportItem 是呼叫者送出的一筆檢舉：共用欄位加依種類的 subject。
- *
  * @generated from message hawkr.moderation.v1alpha1.MyReportItem
  */
 export type MyReportItem = Message<"hawkr.moderation.v1alpha1.MyReportItem"> & {
@@ -220,8 +226,6 @@ export type MyReportItem = Message<"hawkr.moderation.v1alpha1.MyReportItem"> & {
   category: PolicyCategory;
 
   /**
-   * 送出時的說明；沒有或已超過保留期被清除時是空字串。
-   *
    * @generated from field: string description = 3;
    */
   description: string;
@@ -232,28 +236,19 @@ export type MyReportItem = Message<"hawkr.moderation.v1alpha1.MyReportItem"> & {
   createTime?: Timestamp | undefined;
 
   /**
-   * 結果設定或案件結案的時間；處理中不設。
-   *
    * @generated from field: optional google.protobuf.Timestamp resolve_time = 5;
    */
   resolveTime?: Timestamp | undefined;
 
   /**
-   * @generated from oneof hawkr.moderation.v1alpha1.MyReportItem.subject
+   * @generated from field: hawkr.moderation.v1alpha1.ReportTarget target = 8;
    */
-  subject: {
-    /**
-     * @generated from field: hawkr.moderation.v1alpha1.CommunityReport community = 6;
-     */
-    value: CommunityReport;
-    case: "community";
-  } | {
-    /**
-     * @generated from field: hawkr.seller.v1alpha1.StoreReport store = 7;
-     */
-    value: StoreReport;
-    case: "store";
-  } | { case: undefined; value?: undefined };
+  target?: ReportTarget | undefined;
+
+  /**
+   * @generated from field: optional hawkr.moderation.v1alpha1.ReportOutcome outcome = 9;
+   */
+  outcome?: ReportOutcome | undefined;
 };
 
 /**
@@ -264,30 +259,159 @@ export const MyReportItemSchema: GenMessage<MyReportItem> = /*@__PURE__*/
   messageDesc(file_hawkr_moderation_v1alpha1_moderation, 7);
 
 /**
- * CommunityReport 是社群內容或買家的檢舉：對象與由案件的決定推導的結果。
- *
- * @generated from message hawkr.moderation.v1alpha1.CommunityReport
+ * @generated from message hawkr.moderation.v1alpha1.MyReportSubmission
  */
-export type CommunityReport = Message<"hawkr.moderation.v1alpha1.CommunityReport"> & {
+export type MyReportSubmission = Message<"hawkr.moderation.v1alpha1.MyReportSubmission"> & {
   /**
-   * @generated from field: hawkr.moderation.v1alpha1.ReportTarget target = 1;
+   * @generated from field: hawkr.common.v1alpha1.PolicyCategory category = 1;
    */
-  target?: ReportTarget | undefined;
+  category: PolicyCategory;
 
   /**
-   * 案件還在處理中時不設值。
-   *
-   * @generated from field: optional hawkr.moderation.v1alpha1.ReportOutcome outcome = 2;
+   * @generated from field: string description = 2;
    */
-  outcome?: ReportOutcome | undefined;
+  description: string;
+
+  /**
+   * @generated from field: string order_no = 3;
+   */
+  orderNo: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 4;
+   */
+  createTime?: Timestamp | undefined;
+
+  /**
+   * @generated from field: int32 evidence_count = 5;
+   */
+  evidenceCount: number;
 };
 
 /**
- * Describes the message hawkr.moderation.v1alpha1.CommunityReport.
- * Use `create(CommunityReportSchema)` to create a new message.
+ * Describes the message hawkr.moderation.v1alpha1.MyReportSubmission.
+ * Use `create(MyReportSubmissionSchema)` to create a new message.
  */
-export const CommunityReportSchema: GenMessage<CommunityReport> = /*@__PURE__*/
+export const MyReportSubmissionSchema: GenMessage<MyReportSubmission> = /*@__PURE__*/
   messageDesc(file_hawkr_moderation_v1alpha1_moderation, 8);
+
+/**
+ * @generated from message hawkr.moderation.v1alpha1.GetMyReportRequest
+ */
+export type GetMyReportRequest = Message<"hawkr.moderation.v1alpha1.GetMyReportRequest"> & {
+  /**
+   * @generated from field: string report_id = 1;
+   */
+  reportId: string;
+};
+
+/**
+ * Describes the message hawkr.moderation.v1alpha1.GetMyReportRequest.
+ * Use `create(GetMyReportRequestSchema)` to create a new message.
+ */
+export const GetMyReportRequestSchema: GenMessage<GetMyReportRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 9);
+
+/**
+ * @generated from message hawkr.moderation.v1alpha1.GetMyReportResponse
+ */
+export type GetMyReportResponse = Message<"hawkr.moderation.v1alpha1.GetMyReportResponse"> & {
+  /**
+   * @generated from field: hawkr.moderation.v1alpha1.MyReportItem report = 1;
+   */
+  report?: MyReportItem | undefined;
+
+  /**
+   * @generated from field: repeated hawkr.moderation.v1alpha1.MyReportSubmission submissions = 2;
+   */
+  submissions: MyReportSubmission[];
+
+  /**
+   * @generated from field: bool can_supplement = 3;
+   */
+  canSupplement: boolean;
+
+  /**
+   * @generated from field: int32 supplement_max = 4;
+   */
+  supplementMax: number;
+};
+
+/**
+ * Describes the message hawkr.moderation.v1alpha1.GetMyReportResponse.
+ * Use `create(GetMyReportResponseSchema)` to create a new message.
+ */
+export const GetMyReportResponseSchema: GenMessage<GetMyReportResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 10);
+
+/**
+ * @generated from message hawkr.moderation.v1alpha1.AddReportSupplementRequest
+ */
+export type AddReportSupplementRequest = Message<"hawkr.moderation.v1alpha1.AddReportSupplementRequest"> & {
+  /**
+   * @generated from field: string report_id = 1;
+   */
+  reportId: string;
+
+  /**
+   * @generated from field: hawkr.common.v1alpha1.PolicyCategory category = 2;
+   */
+  category: PolicyCategory;
+
+  /**
+   * @generated from field: string description = 3;
+   */
+  description: string;
+
+  /**
+   * @generated from field: repeated string evidence_staged_tokens = 4;
+   */
+  evidenceStagedTokens: string[];
+
+  /**
+   * @generated from field: string request_id = 5;
+   */
+  requestId: string;
+};
+
+/**
+ * Describes the message hawkr.moderation.v1alpha1.AddReportSupplementRequest.
+ * Use `create(AddReportSupplementRequestSchema)` to create a new message.
+ */
+export const AddReportSupplementRequestSchema: GenMessage<AddReportSupplementRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 11);
+
+/**
+ * @generated from message hawkr.moderation.v1alpha1.AddReportSupplementResponse
+ */
+export type AddReportSupplementResponse = Message<"hawkr.moderation.v1alpha1.AddReportSupplementResponse"> & {
+  /**
+   * @generated from field: hawkr.moderation.v1alpha1.MyReportItem report = 1;
+   */
+  report?: MyReportItem | undefined;
+
+  /**
+   * @generated from field: repeated hawkr.moderation.v1alpha1.MyReportSubmission submissions = 2;
+   */
+  submissions: MyReportSubmission[];
+
+  /**
+   * @generated from field: bool can_supplement = 3;
+   */
+  canSupplement: boolean;
+
+  /**
+   * @generated from field: int32 supplement_max = 4;
+   */
+  supplementMax: number;
+};
+
+/**
+ * Describes the message hawkr.moderation.v1alpha1.AddReportSupplementResponse.
+ * Use `create(AddReportSupplementResponseSchema)` to create a new message.
+ */
+export const AddReportSupplementResponseSchema: GenMessage<AddReportSupplementResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 12);
 
 /**
  * @generated from message hawkr.moderation.v1alpha1.Enforcement
@@ -354,7 +478,7 @@ export type Enforcement = Message<"hawkr.moderation.v1alpha1.Enforcement"> & {
  * Use `create(EnforcementSchema)` to create a new message.
  */
 export const EnforcementSchema: GenMessage<Enforcement> = /*@__PURE__*/
-  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 9);
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 13);
 
 /**
  * @generated from message hawkr.moderation.v1alpha1.EnforcementAppeal
@@ -391,7 +515,7 @@ export type EnforcementAppeal = Message<"hawkr.moderation.v1alpha1.EnforcementAp
  * Use `create(EnforcementAppealSchema)` to create a new message.
  */
 export const EnforcementAppealSchema: GenMessage<EnforcementAppeal> = /*@__PURE__*/
-  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 10);
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 14);
 
 /**
  * @generated from message hawkr.moderation.v1alpha1.HiddenEnforcementContent
@@ -428,7 +552,7 @@ export type HiddenEnforcementContent = Message<"hawkr.moderation.v1alpha1.Hidden
  * Use `create(HiddenEnforcementContentSchema)` to create a new message.
  */
 export const HiddenEnforcementContentSchema: GenMessage<HiddenEnforcementContent> = /*@__PURE__*/
-  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 11);
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 15);
 
 /**
  * @generated from message hawkr.moderation.v1alpha1.ListMyEnforcementsRequest
@@ -450,7 +574,7 @@ export type ListMyEnforcementsRequest = Message<"hawkr.moderation.v1alpha1.ListM
  * Use `create(ListMyEnforcementsRequestSchema)` to create a new message.
  */
 export const ListMyEnforcementsRequestSchema: GenMessage<ListMyEnforcementsRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 12);
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 16);
 
 /**
  * @generated from message hawkr.moderation.v1alpha1.ListMyEnforcementsResponse
@@ -472,7 +596,7 @@ export type ListMyEnforcementsResponse = Message<"hawkr.moderation.v1alpha1.List
  * Use `create(ListMyEnforcementsResponseSchema)` to create a new message.
  */
 export const ListMyEnforcementsResponseSchema: GenMessage<ListMyEnforcementsResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 13);
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 17);
 
 /**
  * @generated from message hawkr.moderation.v1alpha1.GetMyEnforcementRequest
@@ -489,7 +613,7 @@ export type GetMyEnforcementRequest = Message<"hawkr.moderation.v1alpha1.GetMyEn
  * Use `create(GetMyEnforcementRequestSchema)` to create a new message.
  */
 export const GetMyEnforcementRequestSchema: GenMessage<GetMyEnforcementRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 14);
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 18);
 
 /**
  * @generated from message hawkr.moderation.v1alpha1.GetMyEnforcementResponse
@@ -506,7 +630,7 @@ export type GetMyEnforcementResponse = Message<"hawkr.moderation.v1alpha1.GetMyE
  * Use `create(GetMyEnforcementResponseSchema)` to create a new message.
  */
 export const GetMyEnforcementResponseSchema: GenMessage<GetMyEnforcementResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 15);
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 19);
 
 /**
  * @generated from message hawkr.moderation.v1alpha1.SubmitEnforcementAppealRequest
@@ -533,7 +657,7 @@ export type SubmitEnforcementAppealRequest = Message<"hawkr.moderation.v1alpha1.
  * Use `create(SubmitEnforcementAppealRequestSchema)` to create a new message.
  */
 export const SubmitEnforcementAppealRequestSchema: GenMessage<SubmitEnforcementAppealRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 16);
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 20);
 
 /**
  * @generated from message hawkr.moderation.v1alpha1.SubmitEnforcementAppealResponse
@@ -550,7 +674,7 @@ export type SubmitEnforcementAppealResponse = Message<"hawkr.moderation.v1alpha1
  * Use `create(SubmitEnforcementAppealResponseSchema)` to create a new message.
  */
 export const SubmitEnforcementAppealResponseSchema: GenMessage<SubmitEnforcementAppealResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 17);
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 21);
 
 /**
  * ReportTargetKind 是檢舉對象的種類。
@@ -605,6 +729,16 @@ export enum ReportTargetKind {
    * @generated from enum value: REPORT_TARGET_KIND_REVIEW_REPLY = 7;
    */
   REVIEW_REPLY = 7,
+
+  /**
+   * @generated from enum value: REPORT_TARGET_KIND_PRODUCT = 8;
+   */
+  PRODUCT = 8,
+
+  /**
+   * @generated from enum value: REPORT_TARGET_KIND_STORE = 9;
+   */
+  STORE = 9,
 }
 
 /**
@@ -713,9 +847,6 @@ export const EnforcementStateSchema: GenEnum<EnforcementState> = /*@__PURE__*/
   enumDesc(file_hawkr_moderation_v1alpha1_moderation, 3);
 
 /**
- * ModerationAppService 是登入的買家檢舉與讀自己的檢舉；對聊天訊息的檢舉，檢舉人是買家或店家：由訊息所屬的對話推導呼叫者是哪一方（店家由呼叫者此刻的店推導，請求不帶身分）。
- * 管理員等非顧客帳號的身分不能呼叫（permission_denied）。
- *
  * @generated from service hawkr.moderation.v1alpha1.ModerationAppService
  */
 export const ModerationAppService: GenService<{
@@ -728,10 +859,6 @@ export const ModerationAppService: GenService<{
     output: typeof SubmitReportResponseSchema;
   },
   /**
-   * ListMyReports 列出呼叫者自己送出的全部檢舉（社群內容與買家的，以及店家的），新到舊（建立時間，相同時社群在前，再依 id 新到舊）。
-   * 每筆帶共用欄位與依種類的 subject：社群檢舉帶對象與結果（處理中、違規、不違規），店家檢舉帶 SellerReportAppService 的 StoreReport
-   * （含結果與結果說明；補充與佐證由 GetMyReport 讀）。page_token 不透明，換了查詢就不能沿用。停權的帳號也可以呼叫。
-   *
    * @generated from rpc hawkr.moderation.v1alpha1.ModerationAppService.ListMyReports
    */
   listMyReports: {
@@ -740,15 +867,28 @@ export const ModerationAppService: GenService<{
     output: typeof ListMyReportsResponseSchema;
   },
   /**
-   * ListMyStoreReports 列出呼叫者此刻的店以店家身分送出的檢舉（對象只有聊天訊息），新到舊（建立時間，再依 id 新到舊）；請求不帶 store_id。
-   * 每筆的 subject 是 community（對象與結果）。page_token 不透明，換了查詢就不能沿用。停權的帳號也可以呼叫；沒有店回 not_found，店家退場後沒有此刻的店，所以讀不到。
-   *
    * @generated from rpc hawkr.moderation.v1alpha1.ModerationAppService.ListMyStoreReports
    */
   listMyStoreReports: {
     methodKind: "unary";
     input: typeof ListMyStoreReportsRequestSchema;
     output: typeof ListMyStoreReportsResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.moderation.v1alpha1.ModerationAppService.GetMyReport
+   */
+  getMyReport: {
+    methodKind: "unary";
+    input: typeof GetMyReportRequestSchema;
+    output: typeof GetMyReportResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.moderation.v1alpha1.ModerationAppService.AddReportSupplement
+   */
+  addReportSupplement: {
+    methodKind: "unary";
+    input: typeof AddReportSupplementRequestSchema;
+    output: typeof AddReportSupplementResponseSchema;
   },
   /**
    * @generated from rpc hawkr.moderation.v1alpha1.ModerationAppService.ListMyEnforcements

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -134,4 +136,8 @@ func TestContactRevealReasonsMatchTheContract(t *testing.T) {
 	if got := rpc.EnumMismatches[commonpb.ContactRevealReason](reveal.ContactReasons()); len(got) != 0 {
 		t.Fatal(got)
 	}
+}
+
+func accountCtx(id int64) context.Context {
+	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: id})
 }

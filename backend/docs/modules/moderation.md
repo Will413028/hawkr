@@ -30,7 +30,8 @@
 - 附件（任何對象）：選填的 `evidence_tokens`，secure 上傳，一次最多 5 個、同一筆檢舉累計最多 20 個（超過是 FailedPrecondition，整筆回滾、附件不確認）。附件在鎖檢舉人與目標之前確認；冪等重送先不上鎖讀，命中就回第一次的結果，不確認附件、不扣額度。補充時對象已讀不到只收文字，帶附件回 FailedPrecondition。
 - 訂單編號（`order_no`，只有商品與店家檢舉可帶，最多 64 字）：`ordering.ReportableOrder` 核對是檢舉人本人在該店的訂單（檢舉商品時訂單要含該商品），不符回同一個 NotFound；每次送出（含補充）都核對。
 - 順序：先驗輸入，再查 (檢舉人, `request_id`)，既有請求回第一次結果（內容不同回 InvalidInput）。重送先於每日額度、短時限流、補充上限與案件狀態，並行時也一樣：拿到案件鎖之後、任何一項額度或上限檢查之前重查一次（`TestConcurrentResendsOfTheTenthSupplementBothSucceed`、`TestConcurrentResendsOfTheLastDailyReportBothSucceed`）。進行中案件已有該檢舉人時是補充（下一點）。新檢舉先做不鎖列的每日額度預檢，再讀對象與作者並由 owner 凍結證據（owner 列鎖在 moderation 案件列之前），建立 snapshot 與第一個 `REPORT_CASE` preservation hold，然後才鎖或插入案件列並重新檢查、增加額度。超額時整個 transaction 回滾，包括 snapshot、SECURE 副本與 preservation hold。掛入既有案件時 `version` 加一；已結案就重試，自己開的案件版本從 1 起。並行撞到唯一鍵時整筆回滾後重試。
-- 補充：同一人對同一對象、案件仍進行中時的再次送出，掛在原檢舉下，回應 `supplemented` 為 true、`create_time` 是原檢舉的收件時間。不吃每日額度，走帳號的短時限流：只有 `CountsAsSupplement` 為真（輸入合法、`request_id` 沒記過、有進行中的檢舉、未達上限）才扣，由 `httpapi/moderation` 先判斷再送出；第一次還沒寫入時的並行重送會各扣一次，被擋下的那次再重送就回第一次的結果（`TestOnlyNewSupplementsCountAgainstTheRateLimit`）；最多 10 次，第 11 次是 FailedPrecondition；案件版本加一，管理員手上的舊版本結案會衝突。內容沒變時重用快照；對象已讀不到、或被檢舉的買家已關閉帳號時只收文字（圖片不可用仍回錯誤；檢舉人自己已關閉仍拒絕，`TestSupplementOfAClosedBuyerTargetKeepsOnlyTheText`）。
+- 補充：同一人對同一對象、案件仍進行中時的再次送出，掛在原檢舉下，回應 `supplemented` 為 true、`create_time` 是原檢舉的收件時間。不吃每日額度，走帳號的短時限流（下一點）；最多 10 次，第 11 次是 FailedPrecondition；案件版本加一，管理員手上的舊版本結案會衝突。內容沒變時重用快照；對象已讀不到、或被檢舉的買家已關閉帳號時只收文字（圖片不可用仍回錯誤；檢舉人自己已關閉仍拒絕，`TestSupplementOfAClosedBuyerTargetKeepsOnlyTheText`）。
+- 短時限流（帳號 10 分鐘 5 次、1 小時 10 次，`SubmitReport` 與 `AddReportSupplement` 各自計數）：`httpapi/moderation` 送出前問 `CountsTowardReportLimit`，補充與第一次檢舉商品、店家才扣；`request_id` 記過的重送、超過補充上限、結案後以 `report_id` 補充不扣。第一次還沒寫入時的並行重送會各扣一次（`TestOnlyNewSupplementsCountAgainstTheRateLimit`、`TestFirstProductAndStoreReportsCountAgainstTheRateLimit`）。
 - 期限：每次送出以該類別計算（`model.Clock`），案件取最早者；嚴重度取較重者，管理員改過就以管理員的為準；補充解除暫停並把暫停時間加回期限（`TestClockFollowsTheDeadlineRules`、`TestSupplementRaisesSeverityAndNeverDelaysTheDeadline`）。
 - 每日上限：每位檢舉人（買家與店家各自計數，上限相同）每個台北日（`platform/twtime.Day`）最多新增 20 筆，單一 upsert 原子地換日重算、未達上限才加一；到上限且是新檢舉回 ResourceExhausted，重試時間是到下一個台北午夜。
 - 案件：`INSERT … ON CONFLICT DO NOTHING` 之後讀進行中的案件；一個對象至多一個進行中案件（內容、買家、店家三個 partial UNIQUE），檢舉掛進它。結案後新檢舉開新案件。
@@ -140,14 +141,11 @@ owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 ac
 - 期限：`due_at` 取自 `cases.due_at`（送出時寫入，規則見 §2），開始（轉黃）是期限前 24 小時；`at` 由呼叫方傳入，不用 `now()`，期限與 `at` 無關。暫停的案件不列（`TestPausedCasesAreNotTodoItems`）。
 - 守門：`reviewqueue` 的 `TestModerationCasesAreInTheQueueExactlyWhenOpen`（每種領域狀態進不進待辦）、`TestCrossSourceKeysetPagingWithModeration`；`internal/app` 的 `TestPubContractsMatchMigrations` 比對 `pub.sql`。
 
-## 8. 我的檢舉的合併清單（`ListMyReports`，組裝在 `internal/httpapi/moderation`）
+## 8. 我的檢舉（`internal/httpapi/moderation`）
 
-- 呼叫者的全部檢舉（社群與店家）是一支清單，模組之間不互相依賴，所以合併不在任何模組：`httpapi/moderation` 的 `App.ListMyReports` 呼叫 moderation 的 `MyReports` 與 seller 的 `BuyerReports`（買家一律取自 session 的買家身分，只讀自己的），在 handler 內合併。店家檢舉的單筆讀取與補充在 `hawkr.seller.v1alpha1.SellerReportAppService`（`GetMyReport`、`AddReportSupplement`），不經這裡。
-- 排序：`(create_time 新到舊、社群在前、id 新到舊)`，三個鍵都相同的兩筆順序固定（`mergedReport.before`）。
-- 分頁：每頁兩邊各取 `size` 筆（模組以多取一筆判斷還有沒有下一頁，`Next` 非 nil 就是還有），合併後取前 `size` 筆。`page_size` 預設 20、上限取兩個來源上限的較小者。
-- 游標（`myReportsCursor`）是不透明 token，記兩個來源各自的下一頁位置與各自是否已取完（`CommunityDone`、`StoreDone`）：每個來源的游標只推進到「已輸出的最後一筆」，本頁取到但沒輸出的留給下一頁；來源只有在 `Next == nil` 而且取到的每一筆都已輸出時才算取完，取完的來源之後不再讀。token 綁 procedure 名稱與買家（`rpc.PageScope`），偽造的 token 回 invalid_argument。
-- 項目形狀：`MyReportItem` 是共用欄位（`id`、`category`、`description`、`create_time`、`resolve_time`）加 `oneof subject { community, store }`。社群的結果由案件的決定推導（§4），`resolve_time` 是案件結案時間；店家的 `store` 是完整的 `StoreReport`（結果與 `resolution_note` 是 seller 的），共用欄位由它複製而來，所以對店家檢舉在線上出現兩次（`step10f-3-design.md` H1b 接受的代價，盤點見 seller `CARRYOVER.md` 的 10f-1 段）。
-- 守門：`merge_test.go` 的 `TestListMyReportsInterleavesBothSourcesByTimeAcrossPages`、`TestListMyReportsOrdersTiesCommunityFirstThenIDDescending`、`TestListMyReportsOneSourceExhaustedStopsBeingRead`、`TestListMyReportsTailCrossingThePageBoundaryKeepsTheUnemittedSideCursor`、`TestListMyReportsRejectsForgedCursors`；`my_reports_integration_test.go` 的 `TestListMyReportsMergesTheRealModulesInterleavedOwnerOnly`。
+- `ListMyReports`、`ListMyStoreReports` 只讀 moderation 的檢舉，所有對象同一個形狀（`MyReportItem`：`id`、`category`、`description`、`create_time`、`resolve_time`、`target`、`outcome`）。新到舊，keyset `(created_at, id)`，`page_size` 預設 20、上限 50；token 綁 procedure 與檢舉人。案件進行中時 `outcome` 與 `resolve_time` 不設。守門：`TestListMyReportsPagesOnlyTheCallersReports`、`TestListMyReportsMapsItemsAndPages`。
+- `GetMyReport` 只給買家檢舉人，別人的與不存在的同一個 NotFound；`submissions` 依序號列每次送出（類別、說明、訂單編號、時間、附件數），`can_supplement` 是案件進行中且未達 10 則。停權帳號可讀。
+- `AddReportSupplement` 以 `report_id` 補充：對象取自原檢舉，走與 `SubmitReport` 補充相同的路徑（`request_id` 必填、附件、凍結、期限）。案件已結案是 FailedPrecondition，不開新檢舉、不扣額度；重送仍回第一次結果（`TestSupplementByReportIDAddsToThatReportOnlyWhileItsCaseIsOpen`）。受限中的買家可用，停權中的不可。
 
 ## 9. 重刊比對的排程與處置
 
