@@ -71,6 +71,24 @@
       "new": "if in.CaseID == nil && actor.AdminID != nil && in.Kind != sanction.MeasureContentTakedown && false {",
       "test": "internal/modules/moderation ^TestADirectStoreMeasureLinksOnlyTheStoreCase$",
       "why": "直接處分店家不連店家案件"
+    },
+    {
+      "id": "s8-chosen-report-left-out",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/store/moderation.sql.go",
+      "old": "ORDER BY COALESCE(id = $2::uuid, false) DESC, created_at, id",
+      "new": "ORDER BY COALESCE($2::uuid IS NULL, false) DESC, created_at, id",
+      "test": "internal/modules/moderation ^TestTakedownSourcesAlwaysIncludeTheChosenReport$",
+      "why": "指定依據的檢舉不在最舊 20 筆時從來源漏掉"
+    },
+    {
+      "id": "s8-case-takedown-outside-decision",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/measure/create.go",
+      "old": "if model.TargetKind(seen.TargetKind).TakedownOutsideDecision() {",
+      "new": "if model.TargetKind(seen.TargetKind).TakedownOutsideDecision() || true {",
+      "test": "internal/modules/moderation ^TestProductAndStoreCasesRefuseATakedownMeasureButTakeStoreLevelOnes$",
+      "why": "建立處分繞過案件決定的處置規則下架"
     }
   ]
 }

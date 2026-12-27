@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
@@ -367,9 +368,9 @@ func TestProductTakedownUsesTheChosenSubmissionOfItsOwnCase(t *testing.T) {
 	second, _ := f.newBuyer(t)
 	earlier := f.send(t, storeReport(first, productTarget(s.product), policy.Counterfeit))
 	f.dismiss(t, earlier.Case)
-	f.exec(t, "UPDATE catalog.products SET title = '第二版', version = version + 1 WHERE id = $1", s.product)
+	f.exec(t, "UPDATE catalog.products SET title = '第二版', content_version = content_version + 1 WHERE id = $1", s.product)
 	a := f.send(t, storeReport(first, productTarget(s.product), policy.Counterfeit))
-	f.exec(t, "UPDATE catalog.products SET title = '改過的標題', version = version + 1 WHERE id = $1", s.product)
+	f.exec(t, "UPDATE catalog.products SET title = '改過的標題', content_version = content_version + 1 WHERE id = $1", s.product)
 	b := f.send(t, storeReport(second, productTarget(s.product), policy.Counterfeit))
 	snapshot := func(reportID uuid.UUID) (id uuid.UUID) {
 		must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT evidence_snapshot_id FROM moderation.report_submissions WHERE report_id = $1 AND seq = 0", reportID).Scan(&id))
@@ -491,7 +492,7 @@ func TestReportingAProductConcurrentWithItsDeletion(t *testing.T) {
 	ctx := context.Background()
 	s := f.shop(t)
 	reporter, _ := f.newBuyer(t)
-	version := int64(f.count(t, "SELECT version FROM catalog.products WHERE id = $1", s.product))
+	version := int64(f.count(t, "SELECT content_version FROM catalog.products WHERE id = $1", s.product))
 	submitErr, deleteErr := race(func() error {
 		_, err := f.module.SubmitReport(ctx, storeReport(reporter, productTarget(s.product), policy.Fraud))
 		return err
@@ -500,4 +501,71 @@ func TestReportingAProductConcurrentWithItsDeletion(t *testing.T) {
 	})
 	must(t, submitErr)
 	must(t, deleteErr)
+}
+
+func TestTakedownSourcesAlwaysIncludeTheChosenReport(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	s := f.shop(t)
+	reports := make([]uuid.UUID, 23)
+	var last SubmitResult
+	for i := range reports {
+		reporter, _ := f.newBuyer(t)
+		f.advance(time.Second)
+		last = f.send(t, storeReport(reporter, productTarget(s.product), policy.Counterfeit))
+		reports[i] = last.Report.ID
+	}
+	chosen := reports[22]
+	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{
+		CaseID: last.Case.ID, Version: last.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"},
+		Decision: DecisionViolation, Action: ActionTakedown, Category: policy.Counterfeit, Severity: string(SeverityValues()[0]), Text: "仿冒品", Submission: &SubmissionRef{ReportID: chosen},
+	}))
+	sourced := func(ids []uuid.UUID) int {
+		return f.count(t, `SELECT count(*) FROM moderation.finding_moderation_reports r
+			JOIN moderation.case_measures m ON m.case_id = $1
+			JOIN moderation.violations v ON v.id = r.violation_id AND v.origin_measure_id = m.measure_id
+			WHERE r.report_id = ANY($2)`, last.Case.ID, ids)
+	}
+	if n := sourced(reports); n != 20 {
+		t.Fatalf("來源檢舉 %d 筆，預期 20", n)
+	}
+	if sourced([]uuid.UUID{chosen}) != 1 {
+		t.Fatal("指定依據的那筆檢舉一定要在來源裡")
+	}
+	if n := sourced(reports[:19]); n != 19 {
+		t.Fatalf("其餘名額用最舊的補：%d", n)
+	}
+}
+
+func TestProductAndStoreCasesRefuseATakedownMeasureButTakeStoreLevelOnes(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	s := f.shop(t)
+	reporter, _ := f.newBuyer(t)
+	for _, target := range []Target{productTarget(s.product), storeTarget(s.storeID)} {
+		c := f.send(t, storeReport(reporter, target, policy.Counterfeit)).Case
+		written := func() [4]int {
+			return [4]int{
+				f.count(t, "SELECT count(*) FROM moderation.measures"),
+				f.count(t, "SELECT count(*) FROM moderation.violations"),
+				f.count(t, "SELECT count(*) FROM moderation.case_measures"),
+				f.count(t, "SELECT version FROM moderation.cases WHERE id = $1", c.ID),
+			}
+		}
+		before := written()
+		in := CreateMeasureInput{Action: "test", CaseID: &c.ID, AdminID: 7, StoreID: s.storeID, Kind: MeasureContentTakedown, Statement: "仿冒品", Note: "內部紀錄",
+			Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Counterfeit, Severity: SeverityLow}},
+			Takedown:  &ContentTakedown{Contents: []TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: s.product}}}},
+		}
+		if _, err := f.module.CreateMeasure(ctx, in); kindOf(err) != apperr.KindInvalidInput {
+			t.Fatalf("%s 案件不能用建立處分下架：%v", target.Kind, err)
+		}
+		if after := written(); after != before {
+			t.Fatalf("%s 案件被拒絕時不能寫入：%v → %v", target.Kind, before, after)
+		}
+		in.Kind, in.Takedown = MeasureWarning, nil
+		mustV[CreateMeasureResult](t)(f.module.CreateMeasure(ctx, in))
+	}
 }

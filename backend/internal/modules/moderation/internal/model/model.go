@@ -166,6 +166,12 @@ func (a Action) AllowedOn(k TargetKind) bool {
 	return false
 }
 
+func (k TargetKind) TakedownNeedsSubmission() bool { return k == TargetProduct }
+
+func (k TargetKind) TakedownOutsideDecision() bool {
+	return ActionTakedown.AllowedOn(k) && !k.TakedownNeedsSubmission()
+}
+
 func (a Action) BuyerContentCategoryAllowed(c policy.Category) bool {
 	return a != ActionTakedown && c.CommunityAssessable()
 }

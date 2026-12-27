@@ -297,6 +297,10 @@ func CaseMeasureSubjectMismatch() uitext.Message {
 	return uitext.CatalogMessage("moderation.case_measure.subject_mismatch", uitext.ZhTW, "處分的對象必須是這個案件的當事人")
 }
 
+func CaseMeasureTakedownNeedsDecision() uitext.Message {
+	return uitext.CatalogMessage("moderation.case_measure.takedown_needs_decision", uitext.ZhTW, "商品下架要在案件決定時指定依據的送出內容")
+}
+
 func CaseMeasureViolationRequired() uitext.Message {
 	return uitext.CatalogMessage("moderation.case_measure.violation_required", uitext.ZhTW, "掛到案件的處分必須以違規認定為依據")
 }

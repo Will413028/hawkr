@@ -1411,6 +1411,20 @@ func (q *Queries) LockCaseForMeasure(ctx context.Context, id uuid.UUID) (*time.T
 	return closed_at, err
 }
 
+const lockCaseTargetKind = `-- name: LockCaseTargetKind :one
+SELECT target_kind
+FROM moderation.cases
+WHERE id = $1
+FOR UPDATE
+`
+
+func (q *Queries) LockCaseTargetKind(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, lockCaseTargetKind, id)
+	var target_kind string
+	err := row.Scan(&target_kind)
+	return target_kind, err
+}
+
 const lockContentCase = `-- name: LockContentCase :one
 SELECT version, closed_at
 FROM moderation.cases
@@ -1621,16 +1635,19 @@ func (q *Queries) ReportCountsOfCases(ctx context.Context, caseIds []uuid.UUID) 
 }
 
 const reportIDsOfCase = `-- name: ReportIDsOfCase :many
-SELECT id FROM moderation.reports WHERE case_id = $1 ORDER BY created_at, id LIMIT $2::int
+SELECT id FROM moderation.reports WHERE case_id = $1
+ORDER BY COALESCE(id = $2::uuid, false) DESC, created_at, id
+LIMIT $3::int
 `
 
 type ReportIDsOfCaseParams struct {
-	CaseID  uuid.UUID
-	MaxRows int32
+	CaseID     uuid.UUID
+	RequiredID *uuid.UUID
+	MaxRows    int32
 }
 
 func (q *Queries) ReportIDsOfCase(ctx context.Context, arg ReportIDsOfCaseParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, reportIDsOfCase, arg.CaseID, arg.MaxRows)
+	rows, err := q.db.Query(ctx, reportIDsOfCase, arg.CaseID, arg.RequiredID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}

@@ -152,7 +152,9 @@ ORDER BY reporter_store_id
 LIMIT sqlc.arg(max_rows)::int;
 
 -- name: ReportIDsOfCase :many
-SELECT id FROM moderation.reports WHERE case_id = sqlc.arg(case_id) ORDER BY created_at, id LIMIT sqlc.arg(max_rows)::int;
+SELECT id FROM moderation.reports WHERE case_id = sqlc.arg(case_id)
+ORDER BY COALESCE(id = sqlc.narg(required_id)::uuid, false) DESC, created_at, id
+LIMIT sqlc.arg(max_rows)::int;
 
 -- name: CountReportsOfCase :one
 SELECT count(*) FROM moderation.reports WHERE case_id = sqlc.arg(case_id);
@@ -173,6 +175,12 @@ WHERE id = sqlc.arg(id) AND closed_at IS NULL AND version = sqlc.arg(version);
 SELECT id
 FROM moderation.cases
 WHERE target_kind = 'BUYER' AND subject_buyer_id = sqlc.arg(buyer_id) AND closed_at IS NULL
+FOR UPDATE;
+
+-- name: LockCaseTargetKind :one
+SELECT target_kind
+FROM moderation.cases
+WHERE id = sqlc.arg(id)
 FOR UPDATE;
 
 -- name: LockCaseForMeasure :one

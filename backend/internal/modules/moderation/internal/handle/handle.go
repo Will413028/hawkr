@@ -185,10 +185,10 @@ func (s *Service) Decide(ctx context.Context, in model.DecideInput) (model.CaseD
 			if !categoryAllowed {
 				return apperr.ForUser(apperr.KindInvalidInput, text.DecideCategoryNotForAction()).On("Category")
 			}
-			if c.Target.Kind == model.TargetProduct && in.Submission == nil {
+			if c.Target.Kind.TakedownNeedsSubmission() && in.Submission == nil {
 				return apperr.ForUser(apperr.KindInvalidInput, text.DecideSubmissionRequired()).On("Submission")
 			}
-			if c.Target.Kind != model.TargetProduct && in.Submission != nil {
+			if !c.Target.Kind.TakedownNeedsSubmission() && in.Submission != nil {
 				return apperr.ForUser(apperr.KindInvalidInput, text.DecideSubmissionNotForAction()).On("Submission")
 			}
 			if err := s.apply(ctx, q, c, in, &res); err != nil {
@@ -648,7 +648,11 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 		}
 		return ledger.LinkCase(ctx, q, ledger.CaseLink{CaseID: c.ID, MeasureID: *existing, Relation: model.RelationReused, AdminID: in.Actor.AdminID, At: s.d.Now().UTC()})
 	}
-	ids, err := q.ReportIDsOfCase(ctx, store.ReportIDsOfCaseParams{CaseID: c.ID, MaxRows: model.MaxSourceReports})
+	var chosen *uuid.UUID
+	if in.Submission != nil {
+		chosen = &in.Submission.ReportID
+	}
+	ids, err := q.ReportIDsOfCase(ctx, store.ReportIDsOfCaseParams{CaseID: c.ID, RequiredID: chosen, MaxRows: model.MaxSourceReports})
 	if err != nil {
 		return fmt.Errorf("moderation：讀取案件的檢舉：%w", err)
 	}

@@ -474,6 +474,10 @@
       "message": "處分的對象必須是這個案件的當事人",
       "description": "建立處分帶的案件，當事人與處分對象不同。"
     },
+    "case_measure.takedown_needs_decision": {
+      "message": "商品下架要在案件決定時指定依據的送出內容",
+      "description": "商品案件用建立處分的方式下架內容。"
+    },
     "case_measure.violation_required": {
       "message": "掛到案件的處分必須以違規認定為依據",
       "description": "建立店家處分帶案件，但依據是風險或合約條款。"

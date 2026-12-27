@@ -380,6 +380,9 @@ func (s *Service) createAudited(ctx context.Context, in sanction.CreateMeasureIn
 	}
 	var result sanction.CreateMeasureResult
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		if err := refuseCaseTakedown(ctx, store.New(s.d.DB.Conn(ctx)), in); err != nil {
+			return err
+		}
 		var err error
 		adminID := in.AdminID
 		result, err = s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, hash, sanction.MeasureActor{AdminID: &adminID}, true, nil, ownRows)
@@ -393,6 +396,34 @@ func (s *Service) createAudited(ctx context.Context, in sanction.CreateMeasureIn
 		return s.audit(ctx, in.AdminID, in.Action, result.Measure.ID, detail)
 	})
 	return result, err
+}
+
+func refuseCaseTakedown(ctx context.Context, q *store.Queries, in sanction.CreateMeasureInput) error {
+	if in.CaseID == nil || in.Kind != sanction.MeasureContentTakedown {
+		return nil
+	}
+	seen, err := q.GetCase(ctx, *in.CaseID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("moderation：讀取案件 %s：%w", *in.CaseID, err)
+	}
+	if model.TargetKind(seen.TargetKind).TakedownOutsideDecision() {
+		return nil
+	}
+	locked, err := q.LockCaseTargetKind(ctx, *in.CaseID)
+	if err != nil {
+		return fmt.Errorf("moderation：鎖案件 %s：%w", *in.CaseID, err)
+	}
+	kind := model.TargetKind(locked)
+	if !model.ActionTakedown.AllowedOn(kind) {
+		return apperr.ForUser(apperr.KindInvalidInput, text.DecideActionNotForTarget()).On("Kind")
+	}
+	if kind.TakedownNeedsSubmission() {
+		return apperr.ForUser(apperr.KindInvalidInput, text.CaseMeasureTakedownNeedsDecision()).On("Kind")
+	}
+	return nil
 }
 
 func (s *Service) CreateInTx(ctx context.Context, in sanction.CreateMeasureInput, ownRows func(context.Context) error) (sanction.CreateMeasureResult, error) {
