@@ -1,0 +1,121 @@
+{
+ "mutants": [
+  {
+   "id": "report-snapshot-keeps-the-public-image",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+   "old": "copies[originalID] = secureID\n\t}\n\tcontent := contentOf(p, copies, prints)",
+   "new": "_ = secureID\n\t\tcopies[originalID] = originalID\n\t}\n\tcontent := contentOf(p, copies, prints)",
+   "test": "internal/modules/catalog ^TestReportEvidenceStaysAsCapturedAfterTheSellerEditsTheProduct$",
+   "why": "快照指向公開原圖，賣家換圖後證據圖片跟著被刪"
+  },
+  {
+   "id": "report-snapshot-not-held",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+   "old": "return rowID, s.holds.Place(ctx, rowID, holder)",
+   "new": "return rowID, nil",
+   "test": "internal/modules/catalog ^TestReportEvidenceStaysAsCapturedAfterTheSellerEditsTheProduct$",
+   "why": "沒有保存登記，清除工作會刪掉快照"
+  },
+  {
+   "id": "report-resend-captures-again",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/evidence/report.go",
+   "old": "ID: caseID}\n",
+   "new": "ID: s.newID()}\n\t_ = caseID\n",
+   "test": "internal/modules/catalog ^TestReportEvidenceResendOfOneCaptureKeepsOneSnapshot$",
+   "why": "同一案重送凍出第二份快照"
+  },
+  {
+   "id": "report-refuses-unpublished-product",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/evidence/report.go",
+   "old": "if product.FirstPublishedAt == nil {",
+   "new": "if product.FirstPublishedAt == nil || product.Status != model.StatusActive {",
+   "test": "internal/modules/catalog ^TestReportEvidenceCoversProductsThatWereOncePublic$",
+   "why": "下架後的商品無法凍結"
+  },
+  {
+   "id": "report-accepts-never-public-product",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/evidence/report.go",
+   "old": "if product.FirstPublishedAt == nil {",
+   "new": "if product.FirstPublishedAt == nil && false {",
+   "test": "internal/modules/catalog ^TestReportEvidenceDoesNotFindProductsThatWereNeverPublicOrDoNotExist$",
+   "why": "從未公開的草稿可被凍結，洩漏它存在"
+  },
+  {
+   "id": "report-not-found-loses-its-kind",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/catalog.go",
+   "old": "apperr.KindNotFound, \"catalog: report evidence target not found\"",
+   "new": "apperr.KindInternal, \"catalog: report evidence target not found\"",
+   "test": "internal/modules/catalog ^TestReportEvidenceDoesNotFindProductsThatWereNeverPublicOrDoNotExist$",
+   "why": "呼叫端分不出找不到與內部錯誤"
+  },
+  {
+   "id": "report-target-not-locked",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/evidence/report.go",
+   "old": "s.products.LockForReport(ctx, in.ProductID)",
+   "new": "s.products.GetAdmin(ctx, in.ProductID)",
+   "test": "internal/modules/catalog ^TestReportEvidenceRunsInTheTransactionThatLockedTheProduct$",
+   "why": "不鎖商品列，凍結期間賣家可改內容"
+  },
+  {
+   "id": "report-freeze-accepts-another-transaction",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/evidence/report.go",
+   "old": "!ok || current.tx != tx {",
+   "new": "!ok && current.tx != tx {",
+   "test": "internal/modules/catalog ^TestReportEvidenceRunsInTheTransactionThatLockedTheProduct$",
+   "why": "鎖與凍結分屬不同交易仍放行"
+  },
+  {
+   "id": "report-misses-a-deleted-product",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/product/product.go",
+   "old": "return s.lockEvidence(ctx, productID, true)",
+   "new": "return s.lockEvidence(ctx, productID, false)",
+   "test": "internal/modules/catalog ^TestReportEvidenceCoversAProductTheSellerDeleted$",
+   "why": "賣家刪除商品就擋掉檢舉"
+  },
+  {
+   "id": "authority-order-sees-a-deleted-product",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/product/product.go",
+   "old": "return s.lockEvidence(ctx, productID, false)",
+   "new": "return s.lockEvidence(ctx, productID, true)",
+   "test": "internal/modules/catalog ^TestReportEvidenceCoversAProductTheSellerDeleted$",
+   "why": "措施與來函也看到已刪除的商品"
+  },
+  {
+   "id": "report-drops-the-skus-of-a-deleted-product",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/store/products.sql.go",
+   "old": "k.deleted_at IS NOT DISTINCT FROM p.deleted_at",
+   "new": "k.deleted_at IS NULL",
+   "test": "internal/modules/catalog ^TestReportEvidenceCoversAProductTheSellerDeleted$",
+   "why": "已刪除商品的快照沒有規格與價格"
+  },
+  {
+   "id": "content-hash-follows-the-product-version",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+   "old": "}{p.StoreID, contentOf(p, identity, nil)})",
+   "new": "}{p.StoreID + p.Version, contentOf(p, identity, nil)})",
+   "test": "internal/modules/catalog ^TestReportEvidenceKeepsOneSnapshotUntilTheContentChanges$",
+   "why": "內容沒變，只因版本前進就多存一份快照與圖片"
+  },
+  {
+   "id": "content-hash-ignores-the-content",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+   "old": "}{p.StoreID, contentOf(p, identity, nil)})",
+   "new": "}{p.StoreID, contentOf(model.Product{}, identity, nil)})",
+   "test": "internal/modules/catalog ^TestReportEvidenceKeepsOneSnapshotUntilTheContentChanges$",
+   "why": "改了標題仍沿用舊快照，案件看不到新內容"
+  }
+ ]
+}

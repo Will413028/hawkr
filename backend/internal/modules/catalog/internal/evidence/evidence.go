@@ -66,6 +66,7 @@ var _ Media = (*media.Module)(nil)
 
 type productLocker interface {
 	LockForEvidence(context.Context, uuid.UUID) (model.Product, error)
+	LockForReport(context.Context, uuid.UUID) (model.Product, error)
 	GetAdmin(context.Context, uuid.UUID) (model.Product, error)
 }
 
@@ -201,69 +202,60 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event contentaction.Take
 		if err := s.registerFingerprints(ctx, event, p); err != nil {
 			return err
 		}
-		prints, err := s.printsOf(ctx, p)
+		snapshotID, err := s.freezeCurrent(ctx, p, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID}, event.AccountID, event.OccurredAt.UTC())
 		if err != nil {
 			return err
 		}
-		identityCopies := make(map[uuid.UUID]uuid.UUID)
-		for _, id := range model.ImageAssetIDs(p) {
-			identityCopies[id] = id
-		}
-		contentForHash := contentOf(p, identityCopies, prints)
-		hashBytes, err := json.Marshal(struct {
-			StoreID int64
-			Version int64
-			Content SnapshotContent
-		}{p.StoreID, p.Version, contentForHash})
-		if err != nil {
-			return fmt.Errorf("catalog: encode evidence content hash: %w", err)
-		}
-		contentHash := sha256.Sum256(hashBytes)
-		q := s.q(ctx)
-		existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: event.MeasureID, ProductID: p.ID, ContentSha256: contentHash[:]})
-		if err == nil {
-			if err := s.holds.Place(ctx, existing.ID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID}); err != nil {
-				return err
-			}
-			event.EvidenceSnapshots[contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID}] = contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerCatalog, SnapshotID: existing.ID}
-			continue
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-		rowID := s.newID()
-		copies := make(map[uuid.UUID]uuid.UUID)
-		for _, originalID := range model.ImageAssetIDs(p) {
-			secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: event.AccountID}, originalID)
-			if err != nil {
-				if apperr.KindOf(err) == apperr.KindNotFound {
-					return &EvidenceImageUnavailableError{ContentID: p.ID}
-				}
-				return fmt.Errorf("catalog: copy evidence image %s: %w", originalID, err)
-			}
-			copies[originalID] = secureID
-		}
-		content := contentOf(p, copies, prints)
-		encoded, err := json.Marshal(content)
-		if err != nil {
-			return fmt.Errorf("catalog: encode evidence snapshot: %w", err)
-		}
-		inserted, err := q.InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{
-			ID: rowID, CaptureID: event.MeasureID, ProductID: p.ID, StoreID: p.StoreID,
-			CapturedAt: event.OccurredAt.UTC(), ContentVersion: p.Version, Content: encoded, ContentSha256: contentHash[:], CreatedAt: s.now().UTC(),
-		})
-		if err != nil {
-			return err
-		}
-		if inserted == 0 {
-			return errors.New("catalog: evidence snapshot was concurrently created despite product lock")
-		}
-		if err := s.holds.Place(ctx, rowID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID}); err != nil {
-			return err
-		}
-		event.EvidenceSnapshots[contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID}] = contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerCatalog, SnapshotID: rowID}
+		event.EvidenceSnapshots[contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID}] = contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerCatalog, SnapshotID: snapshotID}
 	}
 	return nil
+}
+
+func (s *Service) freezeCurrent(ctx context.Context, p model.Product, holder preservation.Holder, accountID int64, capturedAt time.Time) (uuid.UUID, error) {
+	prints, err := s.printsOf(ctx, p)
+	if err != nil {
+		return uuid.Nil(), err
+	}
+	hash, err := contentHash(p)
+	if err != nil {
+		return uuid.Nil(), err
+	}
+	q := s.q(ctx)
+	existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: holder.ID, ProductID: p.ID, ContentSha256: hash[:]})
+	if err == nil {
+		return existing.ID, s.holds.Place(ctx, existing.ID, holder)
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil(), err
+	}
+	rowID := s.newID()
+	copies := make(map[uuid.UUID]uuid.UUID)
+	for _, originalID := range model.ImageAssetIDs(p) {
+		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: accountID}, originalID)
+		if err != nil {
+			if apperr.KindOf(err) == apperr.KindNotFound {
+				return uuid.Nil(), &EvidenceImageUnavailableError{ContentID: p.ID}
+			}
+			return uuid.Nil(), fmt.Errorf("catalog: copy evidence image %s: %w", originalID, err)
+		}
+		copies[originalID] = secureID
+	}
+	content := contentOf(p, copies, prints)
+	encoded, err := json.Marshal(content)
+	if err != nil {
+		return uuid.Nil(), fmt.Errorf("catalog: encode evidence snapshot: %w", err)
+	}
+	inserted, err := q.InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{
+		ID: rowID, CaptureID: holder.ID, ProductID: p.ID, StoreID: p.StoreID,
+		CapturedAt: capturedAt, ContentVersion: p.Version, Content: encoded, ContentSha256: hash[:], CreatedAt: s.now().UTC(),
+	})
+	if err != nil {
+		return uuid.Nil(), err
+	}
+	if inserted == 0 {
+		return uuid.Nil(), errors.New("catalog: evidence snapshot was concurrently created despite product lock")
+	}
+	return rowID, s.holds.Place(ctx, rowID, holder)
 }
 
 func rootOf(event contentaction.Takedown) uuid.UUID {
@@ -324,6 +316,21 @@ func (s *Service) printsOf(ctx context.Context, p model.Product) (map[uuid.UUID]
 	}
 	slices.SortFunc(assetIDs, func(a, b uuid.UUID) int { return a.Compare(b) })
 	return s.fingerprints.ImageFingerprints(ctx, s.db.Conn(ctx), assetIDs)
+}
+
+func contentHash(p model.Product) ([sha256.Size]byte, error) {
+	identity := make(map[uuid.UUID]uuid.UUID)
+	for _, id := range model.ImageAssetIDs(p) {
+		identity[id] = id
+	}
+	encoded, err := json.Marshal(struct {
+		StoreID int64
+		Content SnapshotContent
+	}{p.StoreID, contentOf(p, identity, nil)})
+	if err != nil {
+		return [sha256.Size]byte{}, fmt.Errorf("catalog: encode evidence content hash: %w", err)
+	}
+	return sha256.Sum256(encoded), nil
 }
 
 func (s *Service) snapshotOf(ctx context.Context, ref contentkind.EvidenceSnapshotRef, productID uuid.UUID, storeID int64) (store.CatalogEvidenceSnapshot, SnapshotContent, error) {
@@ -423,9 +430,7 @@ func (s *Service) freezeScreened(ctx context.Context, p model.Product, prints ma
 		return contentkind.EvidenceSnapshotRef{}, errors.New("catalog: screened evidence must be frozen in a transaction")
 	}
 	copies := make(map[uuid.UUID]uuid.UUID)
-	identityCopies := make(map[uuid.UUID]uuid.UUID)
 	for _, originalID := range model.ImageAssetIDs(p) {
-		identityCopies[originalID] = originalID
 		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: accountID}, originalID)
 		if err != nil {
 			if apperr.KindOf(err) == apperr.KindNotFound {
@@ -439,20 +444,15 @@ func (s *Service) freezeScreened(ctx context.Context, p model.Product, prints ma
 	if err != nil {
 		return contentkind.EvidenceSnapshotRef{}, fmt.Errorf("catalog: encode screened evidence snapshot: %w", err)
 	}
-	hashBytes, err := json.Marshal(struct {
-		StoreID int64
-		Version int64
-		Content SnapshotContent
-	}{p.StoreID, p.Version, contentOf(p, identityCopies, prints)})
+	hash, err := contentHash(p)
 	if err != nil {
-		return contentkind.EvidenceSnapshotRef{}, fmt.Errorf("catalog: encode screened evidence content hash: %w", err)
+		return contentkind.EvidenceSnapshotRef{}, err
 	}
-	contentHash := sha256.Sum256(hashBytes)
 	now := s.now().UTC()
 	snapshotID := s.newID()
 	inserted, err := s.q(ctx).InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{
 		ID: snapshotID, CaptureID: s.newID(), ProductID: p.ID, StoreID: p.StoreID,
-		CapturedAt: now, ContentVersion: p.Version, Content: encoded, ContentSha256: contentHash[:], CreatedAt: now,
+		CapturedAt: now, ContentVersion: p.Version, Content: encoded, ContentSha256: hash[:], CreatedAt: now,
 	})
 	if err != nil {
 		return contentkind.EvidenceSnapshotRef{}, err
@@ -496,63 +496,7 @@ func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event con
 				return &TakedownContentError{Kind: contentkind.Product, ID: productID}
 			}
 		}
-		prints, err := s.printsOf(ctx, p)
-		if err != nil {
-			return err
-		}
-		identityCopies := make(map[uuid.UUID]uuid.UUID)
-		for _, id := range model.ImageAssetIDs(p) {
-			identityCopies[id] = id
-		}
-		contentForHash := contentOf(p, identityCopies, prints)
-		hashBytes, err := json.Marshal(struct {
-			StoreID int64
-			Version int64
-			Content SnapshotContent
-		}{p.StoreID, p.Version, contentForHash})
-		if err != nil {
-			return fmt.Errorf("catalog: encode authority evidence content hash: %w", err)
-		}
-		contentHash := sha256.Sum256(hashBytes)
-		q := s.q(ctx)
-		existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: event.OrderID, ProductID: p.ID, ContentSha256: contentHash[:]})
-		if err == nil {
-			if err := s.holds.Place(ctx, existing.ID, holder); err != nil {
-				return err
-			}
-			continue
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-		copies := make(map[uuid.UUID]uuid.UUID)
-		uploader := media.Uploader{ID: event.AccountID}
-		for _, originalID := range model.ImageAssetIDs(p) {
-			secureID, err := s.media.CopyToSecure(ctx, uploader, originalID)
-			if err != nil {
-				if apperr.KindOf(err) == apperr.KindNotFound {
-					return &EvidenceImageUnavailableError{ContentID: p.ID}
-				}
-				return fmt.Errorf("catalog: copy authority evidence image %s: %w", originalID, err)
-			}
-			copies[originalID] = secureID
-		}
-		content, err := json.Marshal(contentOf(p, copies, prints))
-		if err != nil {
-			return fmt.Errorf("catalog: encode authority evidence snapshot: %w", err)
-		}
-		snapshotID := s.newID()
-		inserted, err := q.InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{
-			ID: snapshotID, CaptureID: event.OrderID, ProductID: p.ID, StoreID: p.StoreID,
-			CapturedAt: s.now().UTC(), ContentVersion: p.Version, Content: content, ContentSha256: contentHash[:], CreatedAt: s.now().UTC(),
-		})
-		if err != nil {
-			return err
-		}
-		if inserted == 0 {
-			return errors.New("catalog: authority evidence snapshot was concurrently created despite product lock")
-		}
-		if err := s.holds.Place(ctx, snapshotID, holder); err != nil {
+		if _, err := s.freezeCurrent(ctx, p, holder, event.AccountID, s.now().UTC()); err != nil {
 			return err
 		}
 	}

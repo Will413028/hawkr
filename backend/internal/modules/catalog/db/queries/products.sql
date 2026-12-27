@@ -25,7 +25,7 @@ WHERE id = sqlc.arg(id);
 
 -- name: LockProductForEvidence :one
 SELECT id, store_id FROM catalog.products
-WHERE id = sqlc.arg(id) AND deleted_at IS NULL
+WHERE id = sqlc.arg(id) AND (deleted_at IS NULL OR sqlc.arg(include_deleted)::boolean)
 FOR NO KEY UPDATE;
 
 -- name: SoftDeleteProduct :exec
@@ -124,10 +124,10 @@ SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.firs
                                                                                          WHERE v.product_id = x.product_id AND v.axis_position = x.position), '[]'::jsonb)) ORDER BY x.position)
                  FROM catalog.product_option_axes x WHERE x.product_id = p.id), '[]'::jsonb)::jsonb AS axes,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('id', k.id, 'option1', k.option1_value, 'option2', k.option2_value, 'price', k.price, 'currency', k.currency, 'compare_at_price', k.compare_at_price, 'stock_qty', k.stock_qty) ORDER BY k.created_at, k.id)
-                 FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), '[]'::jsonb)::jsonb AS skus,
+                 FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NOT DISTINCT FROM p.deleted_at), '[]'::jsonb)::jsonb AS skus,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('name', t.name, 'display_name', t.display_name) ORDER BY t.position)
                  FROM catalog.product_hashtags t WHERE t.product_id = p.id), '[]'::jsonb)::jsonb AS hashtags
-FROM catalog.products p WHERE p.id = sqlc.arg(id) AND p.deleted_at IS NULL;
+FROM catalog.products p WHERE p.id = sqlc.arg(id) AND (p.deleted_at IS NULL OR sqlc.arg(include_deleted)::boolean);
 
 -- name: ListSellerProducts :many
 SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.currency, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.compare_at_min_price, t.compare_at_max_price, t.single_sku_id, t.sort_key

@@ -203,11 +203,16 @@ SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.firs
                                                                                          WHERE v.product_id = x.product_id AND v.axis_position = x.position), '[]'::jsonb)) ORDER BY x.position)
                  FROM catalog.product_option_axes x WHERE x.product_id = p.id), '[]'::jsonb)::jsonb AS axes,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('id', k.id, 'option1', k.option1_value, 'option2', k.option2_value, 'price', k.price, 'currency', k.currency, 'compare_at_price', k.compare_at_price, 'stock_qty', k.stock_qty) ORDER BY k.created_at, k.id)
-                 FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), '[]'::jsonb)::jsonb AS skus,
+                 FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NOT DISTINCT FROM p.deleted_at), '[]'::jsonb)::jsonb AS skus,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('name', t.name, 'display_name', t.display_name) ORDER BY t.position)
                  FROM catalog.product_hashtags t WHERE t.product_id = p.id), '[]'::jsonb)::jsonb AS hashtags
-FROM catalog.products p WHERE p.id = $1 AND p.deleted_at IS NULL
+FROM catalog.products p WHERE p.id = $1 AND (p.deleted_at IS NULL OR $2::boolean)
 `
+
+type GetAdminProductParams struct {
+	ID             uuid.UUID
+	IncludeDeleted bool
+}
 
 type GetAdminProductRow struct {
 	ID                uuid.UUID
@@ -235,8 +240,8 @@ type GetAdminProductRow struct {
 	Hashtags          []byte
 }
 
-func (q *Queries) GetAdminProduct(ctx context.Context, id uuid.UUID) (GetAdminProductRow, error) {
-	row := q.db.QueryRow(ctx, getAdminProduct, id)
+func (q *Queries) GetAdminProduct(ctx context.Context, arg GetAdminProductParams) (GetAdminProductRow, error) {
+	row := q.db.QueryRow(ctx, getAdminProduct, arg.ID, arg.IncludeDeleted)
 	var i GetAdminProductRow
 	err := row.Scan(
 		&i.ID,
@@ -1887,17 +1892,22 @@ func (q *Queries) LockOwnProduct(ctx context.Context, arg LockOwnProductParams) 
 
 const lockProductForEvidence = `-- name: LockProductForEvidence :one
 SELECT id, store_id FROM catalog.products
-WHERE id = $1 AND deleted_at IS NULL
+WHERE id = $1 AND (deleted_at IS NULL OR $2::boolean)
 FOR NO KEY UPDATE
 `
+
+type LockProductForEvidenceParams struct {
+	ID             uuid.UUID
+	IncludeDeleted bool
+}
 
 type LockProductForEvidenceRow struct {
 	ID      uuid.UUID
 	StoreID int64
 }
 
-func (q *Queries) LockProductForEvidence(ctx context.Context, id uuid.UUID) (LockProductForEvidenceRow, error) {
-	row := q.db.QueryRow(ctx, lockProductForEvidence, id)
+func (q *Queries) LockProductForEvidence(ctx context.Context, arg LockProductForEvidenceParams) (LockProductForEvidenceRow, error) {
+	row := q.db.QueryRow(ctx, lockProductForEvidence, arg.ID, arg.IncludeDeleted)
 	var i LockProductForEvidenceRow
 	err := row.Scan(&i.ID, &i.StoreID)
 	return i, err

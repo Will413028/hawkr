@@ -232,16 +232,24 @@ func (s *Service) SetStatus(ctx context.Context, storeID int64, productID uuid.U
 }
 
 func (s *Service) LockForEvidence(ctx context.Context, productID uuid.UUID) (model.Product, error) {
+	return s.lockEvidence(ctx, productID, false)
+}
+
+func (s *Service) LockForReport(ctx context.Context, productID uuid.UUID) (model.Product, error) {
+	return s.lockEvidence(ctx, productID, true)
+}
+
+func (s *Service) lockEvidence(ctx context.Context, productID uuid.UUID, includeDeleted bool) (model.Product, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return model.Product{}, errors.New("catalog: evidence product lock requires a transaction")
 	}
 	q := s.q(ctx)
-	if _, err := q.LockProductForEvidence(ctx, productID); errors.Is(err, pgx.ErrNoRows) {
+	if _, err := q.LockProductForEvidence(ctx, store.LockProductForEvidenceParams{ID: productID, IncludeDeleted: includeDeleted}); errors.Is(err, pgx.ErrNoRows) {
 		return model.Product{}, model.ErrProductNotFound
 	} else if err != nil {
 		return model.Product{}, err
 	}
-	return s.loadScoped(ctx, q, productID, scope{admin: true})
+	return s.loadScoped(ctx, q, productID, scope{admin: true, includeDeleted: includeDeleted})
 }
 
 func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.UUID, version int64, to model.ProductStatus, actor *delegatedactor.Actor) (model.Product, error) {

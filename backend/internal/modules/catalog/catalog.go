@@ -4,6 +4,7 @@ import (
 	"context"
 	"embed"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"maps"
@@ -68,6 +69,8 @@ type (
 
 	Product                       = model.Product
 	EvidenceSnapshot              = evidence.Snapshot
+	EvidenceTarget                = evidence.Target
+	ReportEvidenceInput           = evidence.ReportInput
 	EvidenceSnapshotContent       = evidence.SnapshotContent
 	EvidenceSnapshotImage         = evidence.SnapshotImage
 	EvidenceSnapshotBlock         = evidence.SnapshotBlock
@@ -582,6 +585,18 @@ func productMeasureContentIDs(refs []contentkind.ContentRef) []uuid.UUID {
 	}
 	slices.SortFunc(ids, uuid.UUID.Compare)
 	return slices.Compact(ids)
+}
+
+func (m *Module) LockReportEvidenceTarget(ctx context.Context, in ReportEvidenceInput) (EvidenceTarget, error) {
+	target, err := m.evidence.LockReportTarget(ctx, in)
+	if errors.Is(err, ErrProductNotFound) {
+		return EvidenceTarget{}, fmt.Errorf("%w: %w", apperr.DeveloperOnly(apperr.KindNotFound, "catalog: report evidence target not found"), err)
+	}
+	return target, err
+}
+
+func (m *Module) FreezeReportEvidence(ctx context.Context, target EvidenceTarget, caseID uuid.UUID) (EvidenceSnapshot, error) {
+	return m.evidence.FreezeReport(ctx, target, caseID)
 }
 
 func (m *Module) GetEvidenceSnapshot(ctx context.Context, snapshotID uuid.UUID) (EvidenceSnapshot, error) {

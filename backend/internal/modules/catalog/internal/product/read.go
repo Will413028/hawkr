@@ -46,9 +46,10 @@ type head struct {
 }
 
 type scope struct {
-	storeID int64
-	public  *time.Time
-	admin   bool
+	storeID        int64
+	public         *time.Time
+	admin          bool
+	includeDeleted bool
 }
 
 type imageJSON struct {
@@ -122,7 +123,7 @@ func (s *Service) loadScoped(ctx context.Context, q *store.Queries, id uuid.UUID
 		h = head(r)
 	case sc.admin:
 		var r store.GetAdminProductRow
-		r, err = q.GetAdminProduct(ctx, id)
+		r, err = q.GetAdminProduct(ctx, store.GetAdminProductParams{ID: id, IncludeDeleted: sc.includeDeleted})
 		h = head(r)
 	default:
 		var r store.GetOwnProductRow
