@@ -2887,10 +2887,6 @@ export type Measure = Message<"hawkr.seller.v1alpha1.Measure"> & {
   etag: string;
 
   /**
-   * 賣家此刻能不能對這筆措施提出申覆：措施未撤銷、還沒申覆過、沒有待處理的請求（措施已結束而仍待處理的解除請求不算，它的 state 已是
-   * CLOSED）、終止合作還在申覆期限內。由伺服器判斷，與 SubmitAppeal 的前置檢查是同一個規則（appeal_unavailabilities 為空），client 不用自己從
-   * state 與 requests 推導。已結束的措施也可以申覆；預定生效（SCHEDULED）的措施可以申覆。
-   *
    * @generated from field: bool can_appeal = 11;
    */
   canAppeal: boolean;
@@ -2950,9 +2946,6 @@ export type Measure = Message<"hawkr.seller.v1alpha1.Measure"> & {
   terminationGround: TerminationGround;
 
   /**
-   * 終止合作的申覆期限：生效（period.start_time）後 184 天（任何連續六個曆月的最大長度，不短於條款的「六個月」）；期限內（含預告期間）可以申覆，
-   * 之後 can_appeal 是 false、appeal_unavailabilities 含 APPEAL_WINDOW_ENDED，已在期限內提出的申覆照常裁定。其他種類不設。
-   *
    * @generated from field: google.protobuf.Timestamp appeal_deadline_time = 19;
    */
   appealDeadlineTime?: Timestamp | undefined;
@@ -5898,8 +5891,6 @@ export enum AppealUnavailableReason {
   ALREADY_APPEALED = 2,
 
   /**
-   * 終止合作的申覆期間已結束（Measure.appeal_deadline_time）。
-   *
    * @generated from enum value: APPEAL_UNAVAILABLE_REASON_APPEAL_WINDOW_ENDED = 3;
    */
   APPEAL_WINDOW_ENDED = 3,

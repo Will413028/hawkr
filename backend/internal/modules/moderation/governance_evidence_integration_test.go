@@ -293,21 +293,21 @@ func TestMeasureNotesAreAppendOnlyAndDoNotBumpAnyVersion(t *testing.T) {
 		t.Fatalf("第一則註記：%+v", first)
 	}
 	f.now = f.now.Add(time.Hour)
-	note, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: v.ID, AdminID: 9, Body: "  補充調查  "})
+	note, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: v.ID, AdminID: 9, Action: "/test/CreateMeasureNote", Body: "  補充調查  "})
 	must(t, err)
 	if note.Body != "補充調查" || note.AdminID != 9 || !note.CreatedAt.Equal(f.now) {
 		t.Fatalf("note=%+v", note)
 	}
 	for _, in := range []CreateMeasureNoteInput{
-		{MeasureID: v.ID, AdminID: 9, Body: " "},
-		{MeasureID: v.ID, AdminID: 0, Body: "x"},
-		{MeasureID: v.ID, AdminID: 9, Body: strings.Repeat("字", 2001)},
+		{MeasureID: v.ID, AdminID: 9, Action: "/test/CreateMeasureNote", Body: " "},
+		{MeasureID: v.ID, AdminID: 0, Action: "/test/CreateMeasureNote", Body: "x"},
+		{MeasureID: v.ID, AdminID: 9, Action: "/test/CreateMeasureNote", Body: strings.Repeat("字", 2001)},
 	} {
 		if _, err := f.module.CreateMeasureNote(ctx, in); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Fatalf("%+v：%v", in, err)
 		}
 	}
-	if _, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: uuid.NewV7(), AdminID: 9, Body: "x"}); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: uuid.NewV7(), AdminID: 9, Action: "/test/CreateMeasureNote", Body: "x"}); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的措施：%v", err)
 	}
 	if _, err := f.module.MeasureNotes(ctx, MeasureNoteListInput{MeasureID: uuid.NewV7()}); apperr.KindOf(err) != apperr.KindNotFound {
@@ -324,7 +324,7 @@ func TestMeasureNotesAreAppendOnlyAndDoNotBumpAnyVersion(t *testing.T) {
 	}
 	decided, err := decideMeasureAppeal(ctx, f.module, v.ID, DecideAppealInput{Action: "test", AdminID: 7, ExpectedVersion: adminView.Version, Outcome: RequestAccepted, Reason: "接受"})
 	must(t, err)
-	if _, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: v.ID, AdminID: 9, Body: "已撤銷之後的說明"}); err != nil {
+	if _, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: v.ID, AdminID: 9, Action: "/test/CreateMeasureNote", Body: "已撤銷之後的說明"}); err != nil {
 		t.Fatal(err)
 	}
 	if final := f.measureOf(t, v.ID); final.Version != decided.Version || len(notes()) != 3 {
@@ -371,7 +371,7 @@ func TestMeasureCreateAndNoteResponsesEqualTheStoredRows(t *testing.T) {
 		t.Fatalf("建立時間：created %v/%v read %v/%v", created.CreatedAt, created.UpdatedAt, read.CreatedAt, read.UpdatedAt)
 	}
 	f.now = f.now.Add(time.Hour + 987654321*time.Nanosecond)
-	note, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: created.ID, AdminID: 9, Body: "補充"})
+	note, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: created.ID, AdminID: 9, Action: "/test/CreateMeasureNote", Body: "補充"})
 	must(t, err)
 	page, err := f.module.MeasureNotes(ctx, MeasureNoteListInput{MeasureID: created.ID, PageSize: 10})
 	must(t, err)

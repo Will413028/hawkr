@@ -141,9 +141,7 @@ func ToAdminMeasure(m moderation.Measure) *modpb.Measure {
 	if m.Derivation != nil && *m.Derivation == moderation.MeasureDerivationLinkedAccount && m.DerivedFromMeasureID != nil {
 		out.SourceMeasureId = m.DerivedFromMeasureID.String()
 	}
-	if deadline := m.AppealDeadline(); deadline != nil {
-		out.AppealDeadlineTime = timestamppb.New(*deadline)
-	}
+	out.AppealDeadlineTime = timestamppb.New(m.AppealDeadline())
 	for _, l := range m.LinkedAccounts {
 		out.LinkedAccounts = append(out.LinkedAccounts, toLinkedAccount(l))
 	}

@@ -315,6 +315,7 @@ func (e *AuthorityOrderTargetEventError) Unwrap() error { return e.Err }
 
 type CreateAuthorityOrderInput struct {
 	AdminID    int64
+	Action     string
 	RequestID  *uuid.UUID
 	Agency     string
 	DocumentNo string
@@ -345,6 +346,7 @@ type TargetNoticeInput struct {
 type CompleteAuthorityOrderInput struct {
 	ID                uuid.UUID
 	AdminID           int64
+	Action            string
 	ExpectedVersion   int64
 	ResolutionSummary string
 	ProvideTime       *time.Time
@@ -354,6 +356,7 @@ type CompleteAuthorityOrderInput struct {
 type ExtendAuthorityOrderHoldInput struct {
 	ID              uuid.UUID
 	AdminID         int64
+	Action          string
 	ExpectedVersion int64
 	HoldUntil       time.Time
 	Reason          string
@@ -362,6 +365,7 @@ type ExtendAuthorityOrderHoldInput struct {
 type RevokeAuthorityOrderInput struct {
 	ID              uuid.UUID
 	AdminID         int64
+	Action          string
 	ExpectedVersion int64
 	Reason          string
 }
@@ -374,6 +378,7 @@ type RevokeAuthorityOrderResult struct {
 type RecordAuthorityTargetNoticeInput struct {
 	ID              uuid.UUID
 	AdminID         int64
+	Action          string
 	ExpectedVersion int64
 	Position        int
 	Notice          AuthorityNoticeInput

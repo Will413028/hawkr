@@ -199,10 +199,10 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 			emit(t, f, seller.StoreUnsuspended{StoreID: storeID, AccountID: owner, SuspensionID: uuid.NewV7(), EventID: uuid.NewV7(), OccurredAt: governanceAt})
 		}, "store_unsuspended", []string{"EMAIL", "PUSH"}},
 		{"內容下架", func() {
-			emit(t, f, moderation.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), Kind: moderation.MeasureContentTakedown, Contents: make([]contentkind.ContentRef, 2), OccurredAt: governanceAt})
+			emit(t, f, moderation.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), Kind: moderation.MeasureContentTakedown, Contents: make([]contentkind.ContentRef, 2), OccurredAt: governanceAt, AppealDeadline: governanceAt.Add(moderation.AppealWindow)})
 		}, "store_content_taken_down", []string{"EMAIL", "PUSH"}},
 		{"警告", func() {
-			emit(t, f, moderation.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: measure, Kind: moderation.MeasureWarning, OccurredAt: governanceAt})
+			emit(t, f, moderation.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: measure, Kind: moderation.MeasureWarning, OccurredAt: governanceAt, AppealDeadline: governanceAt.Add(moderation.AppealWindow)})
 		}, "store_measure_issued", []string{"EMAIL", "PUSH"}},
 		{"措施更新", func() {
 			emit(t, f, moderation.MeasureRevised{StoreID: storeID, AccountID: owner, MeasureID: measure, Revision: 2, OccurredAt: governanceAt})

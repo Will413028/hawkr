@@ -2,15 +2,13 @@ package retain
 
 import (
 	"context"
-	"errors"
+	"maps"
 	"slices"
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 type Retainer struct {
@@ -81,26 +79,18 @@ func (r *Retainer) CasesUnderAppeal(ctx context.Context, caseIDs []uuid.UUID) er
 	})
 }
 
-func (r *Retainer) CasesSettled(ctx context.Context, caseIDs []uuid.UUID, at time.Time) error {
+func (r *Retainer) CasesSettled(ctx context.Context, caseIDs []uuid.UUID) error {
 	if len(caseIDs) == 0 {
 		return nil
 	}
 	return db.BeforeCommit(ctx, func(ctx context.Context) error {
-		q := store.New(r.db.Conn(ctx))
-		closed, err := q.ClosedCaseIDs(ctx, caseIDs)
+		clocks, err := r.CaseClocks(ctx, caseIDs)
 		if err != nil {
 			return err
 		}
-		appealed, err := q.CasesWithPendingBuyerAppeal(ctx, closed)
-		if err != nil {
-			return err
-		}
-		until, found := retention.Until(retention.Applicable{Reason: retention.Appeal, From: at})
-		if !found {
-			return errors.New("moderation: case evidence retention has no applicable period")
-		}
-		for _, id := range closed {
-			if slices.Contains(appealed, id) {
+		for _, id := range slices.SortedFunc(maps.Keys(clocks), uuid.UUID.Compare) {
+			until, ok := ClearableAt(clocks[id])
+			if !ok {
 				continue
 			}
 			holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: id}

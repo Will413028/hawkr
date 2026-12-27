@@ -969,33 +969,35 @@ describe("appealEntry", () => {
 		).toBeUndefined();
 	});
 
-	it("申覆期限只有終止合作顯示，能用與不能用都顯示", () => {
+	it("伺服器給申覆期限就顯示，不分種類與能不能申覆；已撤銷不顯示", () => {
 		const deadline = at("2026-10-01T02:00:00Z");
+		for (const kind of [
+			MeasureKind.WARNING,
+			MeasureKind.SUSPENSION,
+			MeasureKind.CONTENT_TAKEDOWN,
+			MeasureKind.TERMINATION,
+		]) {
+			for (const canAppeal of [true, false]) {
+				expect(
+					appealEntry(
+						ut,
+						measure({ kind, canAppeal, appealDeadlineTime: deadline }),
+					).deadline,
+				).toBe("申覆期限：2026/10/01 10:00");
+			}
+		}
 		expect(
 			appealEntry(
 				ut,
 				measure({
-					kind: MeasureKind.TERMINATION,
-					canAppeal: true,
-					appealDeadlineTime: deadline,
-				}),
-			).deadline,
-		).toBe("申覆期限：2026/10/01 10:00");
-		expect(
-			appealEntry(
-				ut,
-				measure({
-					kind: MeasureKind.SUSPENSION,
-					canAppeal: true,
+					state: MeasureState.REVOKED,
+					canAppeal: false,
 					appealDeadlineTime: deadline,
 				}),
 			).deadline,
 		).toBeUndefined();
 		expect(
-			appealEntry(
-				ut,
-				measure({ kind: MeasureKind.TERMINATION, canAppeal: true }),
-			).deadline,
+			appealEntry(ut, measure({ canAppeal: true })).deadline,
 		).toBeUndefined();
 	});
 });

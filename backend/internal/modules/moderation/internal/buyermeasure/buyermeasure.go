@@ -553,7 +553,7 @@ func (s *Service) revokeLocked(ctx context.Context, l locked, reason sanction.Re
 		return fmt.Errorf("moderation：關閉待決的申覆：%w", err)
 	}
 	if decide != nil || len(closed) > 0 {
-		if err := s.d.Retain.CasesSettled(ctx, cases, now); err != nil {
+		if err := s.d.Retain.CasesSettled(ctx, cases); err != nil {
 			return err
 		}
 	}

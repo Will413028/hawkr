@@ -2,7 +2,6 @@ package measure
 
 import (
 	"context"
-	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
@@ -18,7 +17,7 @@ func (s *Service) holdTerminationClosedStores(ctx context.Context, accountID int
 			return err
 		}
 		for _, row := range rows {
-			until := row.StartsAt.Add(time.Duration(sanction.AppealWindowHours) * time.Hour)
+			until := sanction.AppealDeadline(sanction.MeasureTermination, row.StartsAt, row.StartsAt)
 			if err := s.pres.PlaceSubject(ctx, preservation.Store(row.StoreID), preservation.Holder{Kind: preservation.HolderMeasure, ID: row.RestrictionID}, preservation.Until(until)); err != nil {
 				return err
 			}

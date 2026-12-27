@@ -108,7 +108,7 @@ func TestHoldsBlockEachStageAndReleaseWhenTheyEnd(t *testing.T) {
 		t.Fatalf("裁定之後下一輪清理：n=%d err=%v", n, err)
 	}
 	cur := f.orderOf(t, order.ID)
-	_, err = f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: order.ID, AdminID: authorityRegistrar, ExpectedVersion: cur.Version, Reason: "帳號登記錯了"})
+	_, err = f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: order.ID, AdminID: authorityRegistrar, Action: "/test/RevokeAuthorityOrder", ExpectedVersion: cur.Version, Reason: "帳號登記錯了"})
 	must(t, err)
 	if n, err := f.seller.PurgePII(ctx); err != nil || n != 1 || !f.retired(t, held.StoreID) || !f.purged(t, held.StoreID) {
 		t.Fatalf("撤銷登記之後保存解除：n=%d err=%v", n, err)

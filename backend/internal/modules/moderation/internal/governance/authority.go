@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -408,6 +409,9 @@ func (s *Service) CreateAuthorityOrder(ctx context.Context, in sanction.CreateAu
 		if err := s.retain.OrderRegistered(ctx, row.ID, held, row.HoldUntil); err != nil {
 			return err
 		}
+		if err := s.auditOrder(ctx, in.AdminID, in.Action, row.ID, map[string]any{"kind": string(in.Kind)}); err != nil {
+			return err
+		}
 		view, err := readAuthorityOrder(ctx, q, row.ID, now)
 		result = sanction.CreateAuthorityOrderResult{Order: view}
 		return err
@@ -636,6 +640,9 @@ func (s *Service) CompleteAuthorityOrder(ctx context.Context, in sanction.Comple
 				return err
 			}
 		}
+		if err := s.auditOrder(ctx, in.AdminID, in.Action, in.ID, nil); err != nil {
+			return err
+		}
 		result, err = readAuthorityOrder(ctx, q, in.ID, now)
 		return err
 	})
@@ -708,6 +715,9 @@ func (s *Service) ExtendAuthorityOrderHold(ctx context.Context, in sanction.Exte
 		}); err != nil {
 			return err
 		}
+		if err := s.auditOrder(ctx, in.AdminID, in.Action, in.ID, map[string]any{"hold_until": to.Format(time.RFC3339)}); err != nil {
+			return err
+		}
 		result, err = readAuthorityOrder(ctx, q, in.ID, now)
 		return err
 	})
@@ -756,6 +766,9 @@ func (s *Service) RecordAuthorityTargetNotice(ctx context.Context, in sanction.R
 		if _, err := q.BumpAuthorityOrder(ctx, store.BumpAuthorityOrderParams{ID: in.ID, ExpectedVersion: order.Version}); errors.Is(err, pgx.ErrNoRows) {
 			return errAuthorityOrderVersion()
 		} else if err != nil {
+			return err
+		}
+		if err := s.auditOrder(ctx, in.AdminID, in.Action, in.ID, map[string]any{"target_position": in.Position}); err != nil {
 			return err
 		}
 		result, err = readAuthorityOrder(ctx, q, in.ID, now)
@@ -810,11 +823,20 @@ func (s *Service) RevokeAuthorityOrder(ctx context.Context, in sanction.RevokeAu
 		if err := s.retain.OrderRevoked(ctx, in.ID); err != nil {
 			return err
 		}
+		if err := s.auditOrder(ctx, in.AdminID, in.Action, in.ID, nil); err != nil {
+			return err
+		}
 		view, err := readAuthorityOrder(ctx, q, in.ID, now)
 		result = sanction.RevokeAuthorityOrderResult{Order: view}
 		return err
 	})
 	return result, err
+}
+
+func (s *Service) auditOrder(ctx context.Context, adminID int64, action string, orderID uuid.UUID, detail map[string]any) error {
+	return s.d.Audit.Record(ctx, adminaudit.Entry{
+		Actor: adminaudit.Actor{AdminID: adminID, Action: action}, TargetType: "authority_order", TargetID: orderID.String(), Detail: detail,
+	})
 }
 
 func (s *Service) RecordAuthorityOrderMissingEvidence(ctx context.Context, orderID uuid.UUID, productIDs []uuid.UUID) error {

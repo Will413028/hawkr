@@ -629,8 +629,6 @@ export type Measure = Message<"hawkr.admin.moderation.v1alpha1.Measure"> & {
   sourceMeasureId: string;
 
   /**
-   * 終止合作的申覆期限（生效後 184 天，見 hawkr.seller.v1alpha1.Measure.appeal_deadline_time）；其他種類不設。
-   *
    * @generated from field: google.protobuf.Timestamp appeal_deadline_time = 34;
    */
   appealDeadlineTime?: Timestamp | undefined;

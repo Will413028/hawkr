@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
@@ -76,13 +77,14 @@ type StoreClosures interface {
 }
 
 type Service struct {
-	d     Deps
-	pres  *preservation.Registry
-	hooks requestHooks
+	d      Deps
+	pres   *preservation.Registry
+	retain *retain.Retainer
+	hooks  requestHooks
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, pres: preservation.New(d.DB, d.Now)}
+	return &Service{d: d, pres: preservation.New(d.DB, d.Now), retain: retain.New(d.DB, d.Now)}
 }
 
 func (s *Service) now() time.Time { return s.d.Now().UTC().Truncate(time.Microsecond) }

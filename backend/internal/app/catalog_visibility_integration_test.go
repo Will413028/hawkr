@@ -117,7 +117,7 @@ func (f *visibilityFixture) authorityOrder(storeID, accountID int64, products []
 		ids[i] = id.String()
 	}
 	result, err := f.moderation.CreateAuthorityOrder(context.Background(), moderation.CreateAuthorityOrderInput{
-		AdminID: 7, Agency: "臺北市政府", DocumentNo: uuid.NewV7().String(), ReceivedAt: f.now, Kind: kind, Summary: "商品資料調取",
+		AdminID: 7, Action: "/test/CreateAuthorityOrder", Agency: "臺北市政府", DocumentNo: uuid.NewV7().String(), ReceivedAt: f.now, Kind: kind, Summary: "商品資料調取",
 		Targets: []moderation.AuthorityTargetInput{{AccountID: accountID, StoreID: &storeID, ProductIDs: ids}},
 	})
 	if err != nil {
@@ -221,7 +221,7 @@ func TestDeletingAShippingProfileClearsTheProductsThatUsedItInTheSameTransaction
 func (f *visibilityFixture) extendOrder(order moderation.AdminAuthorityOrder) moderation.AdminAuthorityOrder {
 	f.t.Helper()
 	updated, err := f.moderation.ExtendAuthorityOrderHold(context.Background(), moderation.ExtendAuthorityOrderHoldInput{
-		ID: order.ID, AdminID: 7, ExpectedVersion: order.Version, HoldUntil: order.HoldUntil.Add(1000 * time.Hour), Reason: "訴訟尚未結束",
+		ID: order.ID, AdminID: 7, Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: order.Version, HoldUntil: order.HoldUntil.Add(1000 * time.Hour), Reason: "訴訟尚未結束",
 	})
 	if err != nil {
 		f.t.Fatal(err)
@@ -276,7 +276,7 @@ func TestExtendingAnOrderWaitsForTheSweepHoldingTheSnapshot(t *testing.T) {
 	done := make(chan result, 1)
 	go func() {
 		updated, err := f.moderation.ExtendAuthorityOrderHold(ctx, moderation.ExtendAuthorityOrderHoldInput{
-			ID: order.ID, AdminID: 7, ExpectedVersion: order.Version, HoldUntil: order.HoldUntil.Add(1000 * time.Hour), Reason: "訴訟尚未結束",
+			ID: order.ID, AdminID: 7, Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: order.Version, HoldUntil: order.HoldUntil.Add(1000 * time.Hour), Reason: "訴訟尚未結束",
 		})
 		done <- result{updated, err}
 	}()
@@ -310,7 +310,7 @@ func TestHoldExtendsWithAuthorityHoldUntil(t *testing.T) {
 	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, moderation.AuthorityRestrictProduct)
 	until := f.now.Add(5000 * time.Hour)
 	updated, err := f.moderation.ExtendAuthorityOrderHold(context.Background(), moderation.ExtendAuthorityOrderHoldInput{
-		ID: order.ID, AdminID: 7, ExpectedVersion: order.Version, HoldUntil: until, Reason: "訴訟尚未結束",
+		ID: order.ID, AdminID: 7, Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: order.Version, HoldUntil: until, Reason: "訴訟尚未結束",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -330,7 +330,7 @@ func TestCompletingProviderOrderExtendsHold(t *testing.T) {
 	f.now = f.now.Add(time.Hour)
 	notifiedAt := f.now
 	updated, err := f.moderation.CompleteAuthorityOrder(context.Background(), moderation.CompleteAuthorityOrderInput{
-		ID: order.ID, AdminID: 7, ExpectedVersion: order.Version, ResolutionSummary: "已回覆",
+		ID: order.ID, AdminID: 7, Action: "/test/CompleteAuthorityOrder", ExpectedVersion: order.Version, ResolutionSummary: "已回覆",
 		ProvideTime: &f.now, TargetNotices: []moderation.TargetNoticeInput{{Position: 0, Notice: moderation.AuthorityNoticeInput{Kind: moderation.AuthorityNoticeNotified, NotifiedAt: &notifiedAt}}},
 	})
 	if err != nil {
@@ -349,7 +349,7 @@ func TestRevokedAuthorityOrderReleasesHold(t *testing.T) {
 	p := f.productWithoutImages(storeID, accountID)
 	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, moderation.AuthorityRestrictProduct)
 	if _, err := f.moderation.RevokeAuthorityOrder(context.Background(), moderation.RevokeAuthorityOrderInput{
-		ID: order.ID, AdminID: 7, ExpectedVersion: order.Version, Reason: "登記錯誤",
+		ID: order.ID, AdminID: 7, Action: "/test/RevokeAuthorityOrder", ExpectedVersion: order.Version, Reason: "登記錯誤",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -366,7 +366,7 @@ func TestUnknownProductInTargetsFailsRegistration(t *testing.T) {
 	id := uuid.NewV7()
 	documentNo := uuid.NewV7().String()
 	_, err := f.moderation.CreateAuthorityOrder(context.Background(), moderation.CreateAuthorityOrderInput{
-		AdminID: 7, Agency: "臺北市政府", DocumentNo: documentNo, ReceivedAt: f.now, Kind: moderation.AuthorityRestrictProduct, Summary: "商品調取",
+		AdminID: 7, Action: "/test/CreateAuthorityOrder", Agency: "臺北市政府", DocumentNo: documentNo, ReceivedAt: f.now, Kind: moderation.AuthorityRestrictProduct, Summary: "商品調取",
 		Targets: []moderation.AuthorityTargetInput{{AccountID: accountID, StoreID: &storeID, ProductIDs: []string{id.String()}}},
 	})
 	requireAuthorityTargetProductError(t, err, id)
@@ -384,7 +384,7 @@ func TestAccountAuthorityTargetRejectsProductFromDifferentAccount(t *testing.T) 
 	p := f.productWithoutImages(foreignStoreID, foreignAccountID)
 	documentNo := uuid.NewV7().String()
 	_, err := f.moderation.CreateAuthorityOrder(context.Background(), moderation.CreateAuthorityOrderInput{
-		AdminID: 7, Agency: "臺北市政府", DocumentNo: documentNo, ReceivedAt: f.now, Kind: moderation.AuthorityRestrictProduct, Summary: "商品調取",
+		AdminID: 7, Action: "/test/CreateAuthorityOrder", Agency: "臺北市政府", DocumentNo: documentNo, ReceivedAt: f.now, Kind: moderation.AuthorityRestrictProduct, Summary: "商品調取",
 		Targets: []moderation.AuthorityTargetInput{{AccountID: targetAccountID, ProductIDs: []string{p.ID.String()}}},
 	})
 	requireAuthorityTargetProductError(t, err, p.ID)

@@ -1263,8 +1263,7 @@ type Measure struct {
 	// 終止合作（kind 是 TERMINATION）的事由；其他種類是 UNSPECIFIED。
 	TerminationGround v1alpha11.TerminationGround `protobuf:"varint,32,opt,name=termination_ground,json=terminationGround,proto3,enum=hawkr.seller.v1alpha1.TerminationGround" json:"termination_ground,omitempty"`
 	// 關聯帳號的終止（termination_ground 是 LINKED_ACCOUNT）的來源措施 id：來源撤銷時這筆一併撤銷（revoke_reason 是 CASCADED）；其他是空字串。
-	SourceMeasureId string `protobuf:"bytes,33,opt,name=source_measure_id,json=sourceMeasureId,proto3" json:"source_measure_id,omitempty"`
-	// 終止合作的申覆期限（生效後 184 天，見 hawkr.seller.v1alpha1.Measure.appeal_deadline_time）；其他種類不設。
+	SourceMeasureId    string                 `protobuf:"bytes,33,opt,name=source_measure_id,json=sourceMeasureId,proto3" json:"source_measure_id,omitempty"`
 	AppealDeadlineTime *timestamppb.Timestamp `protobuf:"bytes,34,opt,name=appeal_deadline_time,json=appealDeadlineTime,proto3" json:"appeal_deadline_time,omitempty"`
 	// 與這筆措施的帳號使用同一個身分證明文件或統一編號的其他帳號（由本措施建立時的身分快照反查）；只有單筆讀取（GetMeasure）帶，清單與寫入的回應
 	// 不設。只有留有身分快照的措施有：停權，以及非預告（NOTICE）的終止合作；快照在措施撤銷時刪除，個資清理之後也取不到新的命中。

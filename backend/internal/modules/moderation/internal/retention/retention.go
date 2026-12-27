@@ -12,6 +12,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -34,85 +35,110 @@ type Deps struct {
 }
 
 type Service struct {
-	d    Deps
-	gate preservation.Gate
+	d      Deps
+	gate   preservation.Gate
+	retain *retain.Retainer
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties), retain: retain.New(d.DB, d.Now)}
 }
 
-var expiredReportHolds = preservation.Policy[reporterRow]{
-	Job:    "moderation.purge_expired_reports",
-	Buyers: func(r reporterRow) []int64 { return preservation.Optional(r.buyer) },
-	Stores: func(r reporterRow) []int64 { return preservation.Optional(r.store) },
+var expiredReportHolds = preservation.Policy[purgeRow]{
+	Job: "moderation.purge_expired_reports",
+	Buyers: func(r purgeRow) []int64 {
+		return append(preservation.Optional(r.reporterBuyer), preservation.Optional(r.subjectBuyer)...)
+	},
+	Stores: func(r purgeRow) []int64 {
+		return append(preservation.Optional(r.reporterStore), preservation.Optional(r.subjectStore)...)
+	},
 }
 
 var eraseReporterHolds = preservation.Policy[int64]{Job: "moderation.erase_reporter", Accounts: preservation.Self}
 
+type purgeRow struct {
+	id, caseID                   uuid.UUID
+	reporterBuyer, reporterStore *int64
+	subjectBuyer, subjectStore   *int64
+}
+
 func (s *Service) PurgeExpiredReports(ctx context.Context) error {
-	cutoff := s.d.Now().UTC().Add(-platformretention.Period(platformretention.Appeal))
-	if err := s.drain(ctx, "清除過期的檢舉說明", func(ctx context.Context, q *store.Queries, after uuid.UUID) ([]reporterRow, error) {
-		rows, err := q.ListExpiredDescriptions(ctx, store.ListExpiredDescriptionsParams{Cutoff: &cutoff, AfterID: after, MaxRows: batchSize})
-		out := make([]reporterRow, len(rows))
-		for i, r := range rows {
-			out[i] = reporterRow{id: r.ID, buyer: r.ReporterBuyerID, store: r.ReporterStoreID}
-		}
-		return out, err
-	}, func(ctx context.Context, q *store.Queries, ids []uuid.UUID) error {
-		now := s.d.Now().UTC()
-		if _, err := q.ClearDescriptionsByID(ctx, store.ClearDescriptionsByIDParams{Now: now, Ids: ids}); err != nil {
-			return err
-		}
-		assets, err := q.ClearEvidenceByID(ctx, store.ClearEvidenceByIDParams{Now: now, Ids: ids})
-		if err != nil {
-			return err
-		}
-		return s.d.Media.MarkDeleted(ctx, assets)
-	}); err != nil {
-		return err
-	}
-	return s.drain(ctx, "刪除過期的檢舉冪等紀錄", func(ctx context.Context, q *store.Queries, after uuid.UUID) ([]reporterRow, error) {
-		rows, err := q.ListExpiredReportRequests(ctx, store.ListExpiredReportRequestsParams{Cutoff: &cutoff, AfterID: after, MaxRows: batchSize})
-		out := make([]reporterRow, len(rows))
-		for i, r := range rows {
-			out[i] = reporterRow{id: r.ReportID, buyer: r.ReporterBuyerID, store: r.ReporterStoreID}
-		}
-		return out, err
-	}, func(ctx context.Context, q *store.Queries, ids []uuid.UUID) error {
-		_, err := q.DeleteReportRequestsByReport(ctx, ids)
-		return err
-	})
-}
-
-type reporterRow struct {
-	id           uuid.UUID
-	buyer, store *int64
-}
-
-func (s *Service) drain(ctx context.Context, what string,
-	lock func(context.Context, *store.Queries, uuid.UUID) ([]reporterRow, error),
-	remove func(context.Context, *store.Queries, []uuid.UUID) error,
-) error {
+	closedBy := s.d.Now().UTC().Add(-platformretention.Period(platformretention.Appeal))
 	_, err := preservation.Drain(ctx, s.d.DB, s.gate, expiredReportHolds, batchSize,
-		func(ctx context.Context, after uuid.UUID) ([]reporterRow, error) {
-			return lock(ctx, store.New(s.d.DB.Conn(ctx)), after)
+		func(ctx context.Context, after uuid.UUID) ([]purgeRow, error) {
+			return s.lockPurgeRows(ctx, closedBy, after)
 		},
-		func(r reporterRow) uuid.UUID { return r.id },
-		func(ctx context.Context, free, _ []reporterRow) (int64, error) {
-			if len(free) == 0 {
-				return 0, nil
-			}
-			ids := make([]uuid.UUID, len(free))
-			for i, r := range free {
-				ids[i] = r.id
-			}
-			return int64(len(ids)), remove(ctx, store.New(s.d.DB.Conn(ctx)), ids)
-		})
+		func(r purgeRow) uuid.UUID { return r.id },
+		s.purgeClearable)
 	if err != nil {
-		return fmt.Errorf("moderation：%s：%w", what, err)
+		return fmt.Errorf("moderation：清除過期的檢舉資料：%w", err)
 	}
 	return nil
+}
+
+func (s *Service) lockPurgeRows(ctx context.Context, closedBy time.Time, after uuid.UUID) ([]purgeRow, error) {
+	q := store.New(s.d.DB.Conn(ctx))
+	candidates, err := q.ListPurgeCandidates(ctx, store.ListPurgeCandidatesParams{ClosedBy: closedBy, AfterID: after, MaxRows: batchSize})
+	if err != nil || len(candidates) == 0 {
+		return nil, err
+	}
+	ids, caseIDs := make([]uuid.UUID, len(candidates)), make([]uuid.UUID, len(candidates))
+	for i, c := range candidates {
+		ids[i], caseIDs[i] = c.ID, c.CaseID
+	}
+	if _, err := q.LockCasesByID(ctx, caseIDs); err != nil {
+		return nil, err
+	}
+	locked, err := q.LockPurgeReports(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]purgeRow, len(locked))
+	for i, r := range locked {
+		out[i] = purgeRow{id: r.ID, caseID: r.CaseID, reporterBuyer: r.ReporterBuyerID, reporterStore: r.ReporterStoreID, subjectBuyer: r.SubjectBuyerID, subjectStore: r.SubjectStoreID}
+	}
+	return out, nil
+}
+
+func (s *Service) purgeClearable(ctx context.Context, free, held []purgeRow) (int64, error) {
+	var caseIDs []uuid.UUID
+	for _, r := range slices.Concat(free, held) {
+		caseIDs = append(caseIDs, r.caseID)
+	}
+	if len(caseIDs) == 0 {
+		return 0, nil
+	}
+	clocks, err := s.retain.CaseClocks(ctx, caseIDs)
+	if err != nil {
+		return 0, err
+	}
+	now := s.d.Now().UTC()
+	var ids []uuid.UUID
+	for i, r := range slices.Concat(free, held) {
+		clock := clocks[r.caseID]
+		clock.LegalHold = i >= len(free)
+		if retain.ClearableBy(clock, now) {
+			ids = append(ids, r.id)
+		}
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	q := store.New(s.d.DB.Conn(ctx))
+	if _, err := q.ClearDescriptionsByID(ctx, store.ClearDescriptionsByIDParams{Now: now, Ids: ids}); err != nil {
+		return 0, err
+	}
+	assets, err := q.ClearEvidenceByID(ctx, store.ClearEvidenceByIDParams{Now: now, Ids: ids})
+	if err != nil {
+		return 0, err
+	}
+	if err := s.d.Media.MarkDeleted(ctx, assets); err != nil {
+		return 0, err
+	}
+	if _, err := q.DeleteReportRequestsByReport(ctx, ids); err != nil {
+		return 0, err
+	}
+	return int64(len(ids)), nil
 }
 
 type EraseReporterArgs struct {
@@ -147,21 +173,6 @@ func (w *eraseReporterWorker) Work(ctx context.Context, job *river.Job[EraseRepo
 	return w.svc.EraseReporter(ctx, job.Args.BuyerID, job.Args.AccountID)
 }
 
-func ClearStoreReporterDescriptions(ctx context.Context, d *db.DB, m seller.Media, storeID int64, now time.Time) error {
-	q := store.New(d.Conn(ctx))
-	if _, err := q.ClearStoreReporterDescriptions(ctx, store.ClearStoreReporterDescriptionsParams{Now: now, ReporterStoreID: &storeID}); err != nil {
-		return fmt.Errorf("moderation：清除店家檢舉人 %d 的說明：%w", storeID, err)
-	}
-	assets, err := q.ClearStoreReporterEvidence(ctx, store.ClearStoreReporterEvidenceParams{Now: now, ReporterStoreID: &storeID})
-	if err != nil {
-		return fmt.Errorf("moderation：清除店家檢舉人 %d 的附件：%w", storeID, err)
-	}
-	if err := m.MarkDeleted(ctx, assets); err != nil {
-		return fmt.Errorf("moderation：刪除店家檢舉人 %d 的附件檔案：%w", storeID, err)
-	}
-	return nil
-}
-
 func ClearStoreReporterRecords(ctx context.Context, d *db.DB, storeID int64) error {
 	q := store.New(d.Conn(ctx))
 	if _, err := q.DeleteStoreReporterRequests(ctx, &storeID); err != nil {
@@ -187,16 +198,6 @@ func (s *Service) clearReporter(ctx context.Context, buyerID, accountID int64) e
 	}
 	q := store.New(s.d.DB.Conn(ctx))
 	for _, id := range ids {
-		if _, err := q.ClearReporterDescriptions(ctx, store.ClearReporterDescriptionsParams{Now: s.d.Now().UTC(), ReporterBuyerID: &id}); err != nil {
-			return fmt.Errorf("moderation：清除檢舉人 %d 的說明：%w", id, err)
-		}
-		assets, err := q.ClearReporterEvidence(ctx, store.ClearReporterEvidenceParams{Now: s.d.Now().UTC(), ReporterBuyerID: &id})
-		if err != nil {
-			return fmt.Errorf("moderation：清除檢舉人 %d 的附件：%w", id, err)
-		}
-		if err := s.d.Media.MarkDeleted(ctx, assets); err != nil {
-			return fmt.Errorf("moderation：刪除檢舉人 %d 的附件檔案：%w", id, err)
-		}
 		if _, err := q.DeleteReporterRequests(ctx, &id); err != nil {
 			return fmt.Errorf("moderation：刪除檢舉人 %d 的冪等紀錄：%w", id, err)
 		}

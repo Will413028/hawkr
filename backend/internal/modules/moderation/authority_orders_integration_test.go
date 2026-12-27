@@ -28,7 +28,7 @@ const (
 
 func (f *fixture) orderIn(kind AuthorityOrderKind, targets ...AuthorityTargetInput) CreateAuthorityOrderInput {
 	return CreateAuthorityOrderInput{
-		AdminID: authorityRegistrar, Agency: "臺北市政府衛生局", DocumentNo: "北市衛食字第1150000001號", ReceivedAt: f.now, Kind: kind,
+		AdminID: authorityRegistrar, Action: "/test/CreateAuthorityOrder", Agency: "臺北市政府衛生局", DocumentNo: "北市衛食字第1150000001號", ReceivedAt: f.now, Kind: kind,
 		Summary: "請提供該店家的登記資料", Targets: targets,
 	}
 }
@@ -63,7 +63,7 @@ func (f *fixture) notifyAll(o AdminAuthorityOrder) []TargetNoticeInput {
 
 func (f *fixture) completeOrder(o AdminAuthorityOrder, provide *time.Time, notices []TargetNoticeInput) (AdminAuthorityOrder, error) {
 	return f.module.CompleteAuthorityOrder(context.Background(), CompleteAuthorityOrderInput{
-		ID: o.ID, AdminID: authorityCompleter, ExpectedVersion: o.Version, ResolutionSummary: "已於期限內回覆機關", ProvideTime: provide, TargetNotices: notices,
+		ID: o.ID, AdminID: authorityCompleter, Action: "/test/CompleteAuthorityOrder", ExpectedVersion: o.Version, ResolutionSummary: "已於期限內回覆機關", ProvideTime: provide, TargetNotices: notices,
 	})
 }
 
@@ -272,7 +272,7 @@ func TestExtendingTheHoldAfterThePurgeKeepsTheStoreShownPurged(t *testing.T) {
 		t.Fatalf("清理之後：%s hold_active=%v", c, got.HoldActive)
 	}
 	extended, err := f.module.ExtendAuthorityOrderHold(ctx, ExtendAuthorityOrderHoldInput{
-		ID: o.ID, AdminID: authorityRegistrar, ExpectedVersion: got.Version, HoldUntil: f.now.Add(365 * 24 * time.Hour), Reason: "進入訴訟",
+		ID: o.ID, AdminID: authorityRegistrar, Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: got.Version, HoldUntil: f.now.Add(365 * 24 * time.Hour), Reason: "進入訴訟",
 	})
 	must(t, err)
 	if !extended.HoldActive {
@@ -291,7 +291,7 @@ func TestReopenIgnoresTheAuthorityHold(t *testing.T) {
 	_, control, controlMeasure := f.terminated(t, seller.GroundCeasedBusiness)
 	o := f.holdOrder(t, heldAccount)
 	_, err := f.module.ExtendAuthorityOrderHold(ctx, ExtendAuthorityOrderHoldInput{
-		ID: o.ID, AdminID: authorityRegistrar, ExpectedVersion: o.Version, HoldUntil: f.now.Add(365 * 24 * time.Hour), Reason: "進入訴訟",
+		ID: o.ID, AdminID: authorityRegistrar, Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: o.Version, HoldUntil: f.now.Add(365 * 24 * time.Hour), Reason: "進入訴訟",
 	})
 	must(t, err)
 
@@ -352,7 +352,7 @@ func TestCompletingADataRequestExtendsTheHoldToSixMonthsAfterProvision(t *testin
 	}
 	o3 := f.createOrder(t, f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: accountID}))
 	far := f.now.Add(800 * 24 * time.Hour)
-	o3b, err := f.module.ExtendAuthorityOrderHold(ctx, ExtendAuthorityOrderHoldInput{ID: o3.ID, AdminID: authorityRegistrar, ExpectedVersion: o3.Version, HoldUntil: far, Reason: "訴訟"})
+	o3b, err := f.module.ExtendAuthorityOrderHold(ctx, ExtendAuthorityOrderHoldInput{ID: o3.ID, AdminID: authorityRegistrar, Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: o3.Version, HoldUntil: far, Reason: "訴訟"})
 	must(t, err)
 	d3, err := f.completeOrder(o3b, nil, f.notifyAll(o3b))
 	must(t, err)
@@ -448,7 +448,7 @@ func TestWithheldNoticeCanBeReplacedAndKeepsHistory(t *testing.T) {
 	done, err := f.completeOrder(o, nil, []TargetNoticeInput{{Position: 0, Notice: AuthorityNoticeInput{Kind: AuthorityNoticeWithheld, RecheckOn: &recheck}}})
 	must(t, err)
 	record := func(order AdminAuthorityOrder, position int, n AuthorityNoticeInput) (AdminAuthorityOrder, error) {
-		return f.module.RecordAuthorityTargetNotice(ctx, RecordAuthorityTargetNoticeInput{ID: order.ID, AdminID: 33, ExpectedVersion: order.Version, Position: position, Notice: n})
+		return f.module.RecordAuthorityTargetNotice(ctx, RecordAuthorityTargetNoticeInput{ID: order.ID, AdminID: 33, Action: "/test/RecordAuthorityTargetNotice", ExpectedVersion: order.Version, Position: position, Notice: n})
 	}
 	next := day(2026, 10, 30)
 	moved, err := record(done, 0, AuthorityNoticeInput{Kind: AuthorityNoticeWithheld, RecheckOn: &next, Note: "機關再延"})
@@ -492,7 +492,7 @@ func TestExtendingTheHoldIsOnlyForwardAndKeepsHistory(t *testing.T) {
 	accountID, _ := f.open(t)
 	o := f.holdOrder(t, accountID)
 	extend := func(order AdminAuthorityOrder, until time.Time, reason string) (AdminAuthorityOrder, error) {
-		return f.module.ExtendAuthorityOrderHold(ctx, ExtendAuthorityOrderHoldInput{ID: order.ID, AdminID: 34, ExpectedVersion: order.Version, HoldUntil: until, Reason: reason})
+		return f.module.ExtendAuthorityOrderHold(ctx, ExtendAuthorityOrderHoldInput{ID: order.ID, AdminID: 34, Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: order.Version, HoldUntil: until, Reason: reason})
 	}
 	_, err := extend(o, o.HoldUntil, "沒有延長")
 	wantBlocked(t, err, "新的保存期限必須晚於目前的保存期限")
@@ -893,7 +893,7 @@ func TestRevokeAuthorityOrderReleasesTheHoldAndKeepsTheRecord(t *testing.T) {
 		t.Fatalf("新來函可以撤銷：%+v", o.Availability)
 	}
 	revoke := func(adminID int64, version int64, reason string) (RevokeAuthorityOrderResult, error) {
-		return f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: o.ID, AdminID: adminID, ExpectedVersion: version, Reason: reason})
+		return f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: o.ID, AdminID: adminID, Action: "/test/RevokeAuthorityOrder", ExpectedVersion: version, Reason: reason})
 	}
 	_, err := revoke(authorityRegistrar, o.Version, "  ")
 	wantInvalid(t, err, "Reason", "撤銷的原因必須是 1 到 2000 字。")
@@ -934,7 +934,7 @@ func TestRevokeAuthorityOrderReleasesTheHoldAndKeepsTheRecord(t *testing.T) {
 	}
 	_, err = f.completeOrder(got, nil, f.notifyAll(got))
 	wantBlocked(t, err, "這筆來函已撤銷登記。")
-	_, err = f.module.ExtendAuthorityOrderHold(ctx, ExtendAuthorityOrderHoldInput{ID: o.ID, AdminID: authorityRegistrar, ExpectedVersion: got.Version, HoldUntil: got.HoldUntil.Add(time.Hour), Reason: "訴訟"})
+	_, err = f.module.ExtendAuthorityOrderHold(ctx, ExtendAuthorityOrderHoldInput{ID: o.ID, AdminID: authorityRegistrar, Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: got.Version, HoldUntil: got.HoldUntil.Add(time.Hour), Reason: "訴訟"})
 	wantBlocked(t, err, "這筆來函已撤銷登記。")
 
 	_, err = f.module.CreateMeasure(ctx, f.riskFromOrder(s.StoreID, o.ID))
@@ -958,7 +958,7 @@ func TestRevokeAuthorityOrderReleasesTheHoldAndKeepsTheRecord(t *testing.T) {
 	if len(done.Availability.Revoke) == 0 || done.Availability.Revoke[0] != AuthorityBlockCompleted {
 		t.Fatalf("已完成的來函不能撤銷：%v", done.Availability.Revoke)
 	}
-	_, err = f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: other.ID, AdminID: authorityRegistrar, ExpectedVersion: done.Version, Reason: "x"})
+	_, err = f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: other.ID, AdminID: authorityRegistrar, Action: "/test/RevokeAuthorityOrder", ExpectedVersion: done.Version, Reason: "x"})
 	wantBlocked(t, err, "這筆來函已完成。")
 }
 
@@ -1003,11 +1003,11 @@ func TestTargetNoticeAndMeasureEntryAvailabilityAreServerDerived(t *testing.T) {
 		t.Fatalf("暫不告知的可以記、已告知的不行：%v", done.Availability.RecordNotice)
 	}
 	_, err = f.module.RecordAuthorityTargetNotice(ctx, RecordAuthorityTargetNoticeInput{
-		ID: o.ID, AdminID: authorityCompleter, ExpectedVersion: done.Version, Position: 1, Notice: AuthorityNoticeInput{Kind: AuthorityNoticeNotified, NotifiedAt: &at},
+		ID: o.ID, AdminID: authorityCompleter, Action: "/test/RecordAuthorityTargetNotice", ExpectedVersion: done.Version, Position: 1, Notice: AuthorityNoticeInput{Kind: AuthorityNoticeNotified, NotifiedAt: &at},
 	})
 	wantBlocked(t, err, "這個對象不是暫不告知的狀態，不能再記下告知。")
 	_, err = f.module.RecordAuthorityTargetNotice(ctx, RecordAuthorityTargetNoticeInput{
-		ID: o.ID, AdminID: authorityCompleter, ExpectedVersion: done.Version, Position: 0, Notice: AuthorityNoticeInput{Kind: AuthorityNoticeNotified, NotifiedAt: &at},
+		ID: o.ID, AdminID: authorityCompleter, Action: "/test/RecordAuthorityTargetNotice", ExpectedVersion: done.Version, Position: 0, Notice: AuthorityNoticeInput{Kind: AuthorityNoticeNotified, NotifiedAt: &at},
 	})
 	must(t, err)
 }
@@ -1033,7 +1033,7 @@ func TestTwoAdminsRevokingConcurrentlyGetOneSuccessAndOneFailedPrecondition(t *t
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, errs[i] = f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: o.ID, AdminID: admin, ExpectedVersion: o.Version, Reason: "登記錯了"})
+			_, errs[i] = f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: o.ID, AdminID: admin, Action: "/test/RevokeAuthorityOrder", ExpectedVersion: o.Version, Reason: "登記錯了"})
 		}()
 	}
 	wg.Wait()

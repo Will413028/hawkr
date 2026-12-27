@@ -240,7 +240,7 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	add("AUTHORITY_ORDER", open1.ID.String(), 0, f.now, f.now.Add(72*hour))
 	f.tick(hour)
 	revoked := f.createOrder(t, f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: accountB}))
-	_, err = f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: revoked.ID, AdminID: 9, ExpectedVersion: revoked.Version, Reason: "登記錯誤"})
+	_, err = f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: revoked.ID, AdminID: 9, Action: "/test/RevokeAuthorityOrder", ExpectedVersion: revoked.Version, Reason: "登記錯誤"})
 	must(t, err)
 	f.tick(hour)
 	done := f.createOrder(t, f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: accountA, StoreID: &sA.StoreID}, AuthorityTargetInput{AccountID: accountC}, AuthorityTargetInput{AccountID: accountB}))

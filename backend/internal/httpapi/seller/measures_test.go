@@ -268,7 +268,7 @@ func TestSellerTerminationCarriesGroundDeadlineAndAppealReasons(t *testing.T) {
 	m.ReadAt = deadline
 	out = toMeasure(uitext.ZhTW, m)
 	if us := out.GetAppealUnavailabilities(); out.GetCanAppeal() || len(us) != 1 || us[0].GetReason() != pb.AppealUnavailableReason_APPEAL_UNAVAILABLE_REASON_APPEAL_WINDOW_ENDED ||
-		us[0].GetMessage().GetMessage() != "終止合作的申覆期限已過" || us[0].GetMessage().GetLocale() != "zh-TW" {
+		us[0].GetMessage().GetMessage() != "申覆期限已過" || us[0].GetMessage().GetLocale() != "zh-TW" {
 		t.Fatalf("期限那一刻：%v", out)
 	}
 	m.Status, m.State = moderation.MeasureStatusRevoked, moderation.StateRevoked
@@ -277,8 +277,9 @@ func TestSellerTerminationCarriesGroundDeadlineAndAppealReasons(t *testing.T) {
 		us[1].GetReason() != pb.AppealUnavailableReason_APPEAL_UNAVAILABLE_REASON_APPEAL_WINDOW_ENDED {
 		t.Fatalf("已撤銷且期滿的順序：%v", us)
 	}
-	if plain := toMeasure(uitext.ZhTW, measureFixture()); plain.GetAppealDeadlineTime() != nil || plain.GetTerminationGround() != pb.TerminationGround_TERMINATION_GROUND_UNSPECIFIED {
-		t.Fatalf("停權沒有申覆期限：%v", plain)
+	fixture := measureFixture()
+	if plain := toMeasure(uitext.ZhTW, fixture); !plain.GetAppealDeadlineTime().AsTime().Equal(fixture.CreatedAt.Add(moderation.AppealWindow)) || plain.GetTerminationGround() != pb.TerminationGround_TERMINATION_GROUND_UNSPECIFIED {
+		t.Fatalf("停權的申覆期限從成立起算：%v", plain)
 	}
 }
 

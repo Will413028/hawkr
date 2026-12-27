@@ -92,7 +92,7 @@ func TestSuspensionAppealStillWorksAfterTheSelfClosedStoreWasRetired(t *testing.
 	}
 	got := f.measureOf(t, m.ID)
 	if !got.CanAppeal() {
-		t.Fatalf("停權沒有期限，讀取模型可申覆：%v", got.AppealUnavailableReasons())
+		t.Fatalf("停權申覆期限還沒到，讀取模型可申覆：%v", got.AppealUnavailableReasons())
 	}
 	got = f.appeal(t, accountID, got, "異議")
 	if got.Appeal() == nil {

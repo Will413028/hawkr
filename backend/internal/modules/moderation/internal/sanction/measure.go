@@ -837,13 +837,14 @@ func AppealUnavailableReasonValues() []AppealUnavailableReason {
 	return []AppealUnavailableReason{AppealReasonRevoked, AppealReasonAlreadyAppealed, AppealReasonWindowEnded, AppealReasonRequestPending}
 }
 
-func (m Measure) AppealDeadline() *time.Time {
-	if m.Kind != MeasureTermination {
-		return nil
+func AppealDeadline(kind MeasureKind, createdAt, startsAt time.Time) time.Time {
+	if kind == MeasureTermination {
+		return startsAt.Add(AppealWindow)
 	}
-	d := m.StartsAt.Add(AppealWindow)
-	return &d
+	return createdAt.Add(AppealWindow)
 }
+
+func (m Measure) AppealDeadline() time.Time { return AppealDeadline(m.Kind, m.CreatedAt, m.StartsAt) }
 
 func (m Measure) AppealUnavailableReasons() []AppealUnavailableReason {
 	var out []AppealUnavailableReason
@@ -853,7 +854,7 @@ func (m Measure) AppealUnavailableReasons() []AppealUnavailableReason {
 	if m.Appeal() != nil {
 		out = append(out, AppealReasonAlreadyAppealed)
 	}
-	if d := m.AppealDeadline(); d != nil && !m.ReadAt.Before(*d) {
+	if !m.ReadAt.Before(m.AppealDeadline()) {
 		out = append(out, AppealReasonWindowEnded)
 	}
 	if m.Pending() != nil {
@@ -1136,6 +1137,7 @@ type DecideRemediationInput struct {
 type CreateMeasureNoteInput struct {
 	MeasureID uuid.UUID
 	AdminID   int64
+	Action    string
 	Body      string
 }
 
@@ -1215,6 +1217,7 @@ type MeasureCreated struct {
 	TerminationGround    *seller.TerminationGround
 	StartsAt             time.Time
 	EndsAt               *time.Time
+	AppealDeadline       time.Time
 
 	Contents          []contentkind.ContentRef
 	EvidenceSnapshots map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef

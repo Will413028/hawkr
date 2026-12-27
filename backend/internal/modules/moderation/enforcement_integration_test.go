@@ -437,9 +437,9 @@ func TestALateAppealKeepsTheSnapshotsUntilItIsDecided(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	w, caseID, hidden := f.hiddenComment(t)
-	closed := f.clock()
-	if f.caseHoldsUntil(t, caseID, closed.Add(appealPeriod)) == 0 {
-		t.Fatal("結案後快照留到申覆期滿")
+	until := f.clock().Add(2 * appealPeriod)
+	if f.caseHoldsUntil(t, caseID, until) == 0 {
+		t.Fatal("快照留到隱藏的申覆期限之後再 184 天")
 	}
 	f.advance(appealPeriod - time.Minute)
 	f.enforcementAppeal(t, w.author, w.authorAccount, hidden)
@@ -448,8 +448,8 @@ func TestALateAppealKeepsTheSnapshotsUntilItIsDecided(t *testing.T) {
 	}
 	f.advance(30 * 24 * time.Hour)
 	f.ruleOnAppeal(t, hidden, RequestRejected)
-	if f.indefiniteCaseHolds(t, caseID) != 0 || f.caseHoldsUntil(t, caseID, f.clock().Add(appealPeriod)) == 0 {
-		t.Fatal("裁定後從裁定時間起算期限")
+	if f.indefiniteCaseHolds(t, caseID) != 0 || f.caseHoldsUntil(t, caseID, until) == 0 {
+		t.Fatal("裁定後恢復原本的期限，不從裁定時間起算")
 	}
 }
 

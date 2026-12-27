@@ -637,7 +637,7 @@ func (h *Admin) CreateMeasureNote(ctx context.Context, req *connect.Request[admi
 	if err != nil {
 		return nil, err
 	}
-	note, err := h.sanctions.CreateMeasureNote(ctx, moderation.CreateMeasureNoteInput{MeasureID: id, AdminID: adminID, Body: req.Msg.GetNote().GetBody()})
+	note, err := h.sanctions.CreateMeasureNote(ctx, moderation.CreateMeasureNoteInput{MeasureID: id, AdminID: adminID, Action: req.Spec().Procedure, Body: req.Msg.GetNote().GetBody()})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, createMeasureNotePaths)
 	}

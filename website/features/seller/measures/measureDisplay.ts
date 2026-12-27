@@ -287,11 +287,11 @@ export function appealEntry(
 	ut: UiText,
 	m: Pick<
 		SellerMeasure,
-		"canAppeal" | "appealUnavailabilities" | "kind" | "appealDeadlineTime"
+		"canAppeal" | "appealUnavailabilities" | "state" | "appealDeadlineTime"
 	>,
 ): { enabled: boolean; reason?: string; deadline?: string } {
 	const deadline =
-		m.kind === MeasureKind.TERMINATION && m.appealDeadlineTime
+		m.state !== MeasureState.REVOKED && m.appealDeadlineTime
 			? ut(
 					sellerMeasureAppealDeadline({
 						deadline: formatTimestamp(m.appealDeadlineTime),

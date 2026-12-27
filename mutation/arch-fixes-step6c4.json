@@ -15,7 +15,7 @@
       "file": "backend/internal/modules/moderation/internal/retention/retention.go",
       "old": "releasable, err := eraseReporterHolds.Releasable(ctx, s.gate, accountID)\n\tif err != nil || !releasable {",
       "new": "releasable, err := eraseReporterHolds.Releasable(ctx, s.gate, accountID)\n\tif err != nil || !releasable && false {",
-      "test": "internal/modules/moderation ^TestAHoldPlacedAfterTheReleaseKeepsTheReportersDescriptions$",
+      "test": "internal/modules/moderation ^TestAHoldPlacedAfterTheReleaseKeepsTheReportersRecords$",
       "why": "檢舉人清除不查自己的保留"
     },
     {

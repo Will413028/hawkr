@@ -29,7 +29,7 @@ export function appealUnavailability(
 export const APPEAL_SENTENCE = {
 	REVOKED: "這筆措施已撤銷，不需要申覆",
 	ALREADY_APPEALED: "這筆措施已提出過申覆，每筆措施只能申覆一次",
-	APPEAL_WINDOW_ENDED: "終止合作的申覆期限已過",
+	APPEAL_WINDOW_ENDED: "申覆期限已過",
 	REQUEST_PENDING: "這筆措施有待處理的解除請求，審核完成後才能申覆",
 } as const;
 

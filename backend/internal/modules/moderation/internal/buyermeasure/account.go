@@ -111,7 +111,7 @@ func (s *Service) CloseDeletedAccount(ctx context.Context, accountID int64) erro
 		if _, err := q.CloseRequestsAsEnded(ctx, store.CloseRequestsAsEndedParams{Ids: appealIDs, Now: now}); err != nil {
 			return fmt.Errorf("moderation：刪帳號關閉申覆：%w", err)
 		}
-		return s.d.Retain.CasesSettled(ctx, cases, now)
+		return s.d.Retain.CasesSettled(ctx, cases)
 	})
 }
 

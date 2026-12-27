@@ -215,7 +215,7 @@ func (s *Service) Decide(ctx context.Context, in model.DecideInput) (model.CaseD
 		if err := s.audit(ctx, c, in, res); err != nil {
 			return err
 		}
-		if err := s.d.Retain.CasesSettled(ctx, []uuid.UUID{c.ID}, now); err != nil {
+		if err := s.d.Retain.CasesSettled(ctx, []uuid.UUID{c.ID}); err != nil {
 			return err
 		}
 		if out, err = view.Detail(ctx, q, in.CaseID); err != nil {
@@ -427,7 +427,7 @@ func newHideFinding(now time.Time) pendingFinding {
 	return pendingFinding{id: uuid.NewV7(), now: now}
 }
 
-func (f pendingFinding) appealDeadline() time.Time { return f.now.Add(sanction.AppealWindow) }
+func (f pendingFinding) appealDeadline() time.Time { return sanction.AppealDeadline("", f.now, f.now) }
 
 func (s *Service) hideFinding(ctx context.Context, q *store.Queries, c model.Case, in model.DecideInput, buyerID int64, hidden hidden, finding pendingFinding, res *applied) error {
 	accountID, err := s.d.Buyers.AccountIDByBuyerID(ctx, buyerID)
@@ -739,7 +739,7 @@ func (s *Service) RevokeHide(ctx context.Context, in model.RevokeHideInput) (mod
 			return fmt.Errorf("moderation：關閉待決的申覆：%w", err)
 		}
 		if len(closed) > 0 {
-			if err := s.d.Retain.CasesSettled(ctx, []uuid.UUID{c.ID}, now); err != nil {
+			if err := s.d.Retain.CasesSettled(ctx, []uuid.UUID{c.ID}); err != nil {
 				return err
 			}
 		}

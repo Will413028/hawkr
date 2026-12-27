@@ -18,11 +18,11 @@ func measureCreatedIntent(e moderation.MeasureCreated) (name string, params any,
 		return "", nil, false
 	case moderation.MeasureContentTakedown:
 		return "store_content_taken_down", registry.StoreContentTakenDownParams{
-			StoreID: e.StoreID, MeasureID: e.MeasureID, ItemCount: len(e.Contents), OccurredAt: e.OccurredAt,
+			StoreID: e.StoreID, MeasureID: e.MeasureID, ItemCount: len(e.Contents), OccurredAt: e.OccurredAt, AppealDeadline: &e.AppealDeadline,
 		}, true
 	case moderation.MeasureWarning, moderation.MeasureTermination:
 		return "store_measure_issued", registry.StoreMeasureIssuedParams{
-			StoreID: e.StoreID, MeasureID: e.MeasureID, Kind: string(e.Kind), OccurredAt: e.OccurredAt,
+			StoreID: e.StoreID, MeasureID: e.MeasureID, Kind: string(e.Kind), OccurredAt: e.OccurredAt, AppealDeadline: &e.AppealDeadline,
 		}, true
 	}
 	return "", nil, false

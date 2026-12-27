@@ -13,7 +13,7 @@
       "message": "This action has been revoked, so there is nothing to appeal."
     },
     "appeal.unavailable.window_ended": {
-      "message": "The appeal period for this termination has ended."
+      "message": "The appeal period has ended."
     },
     "buyer_appeal.already_appealed": {
       "message": "This enforcement action has already been appealed. Each action can be appealed only once."

@@ -104,6 +104,12 @@ func (s *Service) submitRequest(ctx context.Context, spec requestSpec, in sancti
 			if err != nil {
 				return err
 			}
+			var cases []uuid.UUID
+			if spec.kind == sanction.RequestKindAppeal {
+				if cases, err = lockCasesOfMeasure(ctx, q, row.ID); err != nil {
+					return err
+				}
+			}
 			touched, err := q.TouchMeasure(ctx, store.TouchMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Now: now})
 			if err != nil {
 				return err
@@ -132,6 +138,9 @@ func (s *Service) submitRequest(ctx context.Context, spec requestSpec, in sancti
 					return err
 				}
 			}
+			if err := s.retain.CasesUnderAppeal(ctx, cases); err != nil {
+				return err
+			}
 			return events.Publish(ctx, s.d.Events, sanction.MeasureRequestSubmitted{
 				EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, RequestID: request.ID, Kind: spec.kind,
 				StoreID: *row.StoreID, AccountID: locked.AccountID,
@@ -142,6 +151,18 @@ func (s *Service) submitRequest(ctx context.Context, spec requestSpec, in sancti
 		return sanction.Measure{}, err
 	}
 	return result, nil
+}
+
+func lockCasesOfMeasure(ctx context.Context, q *store.Queries, measureID uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := q.CasesOfMeasures(ctx, []uuid.UUID{measureID})
+	if err != nil || len(ids) == 0 {
+		return nil, err
+	}
+	locked, err := q.LockCasesByID(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("moderation：鎖措施 %s 的案件：%w", measureID, err)
+	}
+	return locked, nil
 }
 
 func (s *Service) closedByTermination(ctx context.Context, m store.ModerationMeasure) (bool, error) {
@@ -258,6 +279,10 @@ func (s *Service) DecideAppeal(ctx context.Context, measureID uuid.UUID, in sanc
 					return err
 				}
 			} else {
+				cases, err := lockCasesOfMeasure(ctx, q, row.ID)
+				if err != nil {
+					return err
+				}
 				after, err = q.TouchMeasure(ctx, store.TouchMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Now: now})
 				if errors.Is(err, pgx.ErrNoRows) {
 					return errMeasureVersion()
@@ -266,6 +291,9 @@ func (s *Service) DecideAppeal(ctx context.Context, measureID uuid.UUID, in sanc
 					return err
 				}
 				if err := decide(ctx); err != nil {
+					return err
+				}
+				if err := s.retain.CasesSettled(ctx, cases); err != nil {
 					return err
 				}
 			}

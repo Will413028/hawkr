@@ -137,7 +137,7 @@ func (h *Admin) CreateAuthorityOrder(ctx context.Context, req *connect.Request[a
 		received = *t
 	}
 	in := moderation.CreateAuthorityOrderInput{
-		AdminID: adminID, RequestID: reqID, Agency: msg.GetAgency(), DocumentNo: msg.GetDocumentNo(), ReceivedAt: received,
+		AdminID: adminID, Action: req.Spec().Procedure, RequestID: reqID, Agency: msg.GetAgency(), DocumentNo: msg.GetDocumentNo(), ReceivedAt: received,
 		Kind: rpc.EnumFromProto[moderation.AuthorityOrderKind](msg.GetKind()), Summary: msg.GetSummary(), DueAt: httpseller.OptionalTime(msg.GetDueTime()),
 	}
 	for i, t := range msg.GetTargets() {
@@ -257,7 +257,7 @@ func (h *Admin) CompleteAuthorityOrder(ctx context.Context, req *connect.Request
 		return nil, err
 	}
 	in := moderation.CompleteAuthorityOrderInput{
-		ID: id, AdminID: adminID, ExpectedVersion: version, ResolutionSummary: msg.GetResolutionSummary(), ProvideTime: httpseller.OptionalTime(msg.GetProvideTime()),
+		ID: id, AdminID: adminID, Action: req.Spec().Procedure, ExpectedVersion: version, ResolutionSummary: msg.GetResolutionSummary(), ProvideTime: httpseller.OptionalTime(msg.GetProvideTime()),
 	}
 	for _, n := range msg.GetTargetNotices() {
 		in.TargetNotices = append(in.TargetNotices, moderation.TargetNoticeInput{Position: int(n.GetTargetPosition()), Notice: noticeInputFrom(n.GetNotice())})
@@ -288,7 +288,7 @@ func (h *Admin) ExtendAuthorityOrderHold(ctx context.Context, req *connect.Reque
 		return nil, rpc.UserFieldError("hold_until", text.SellerHoldUntilRequired())
 	}
 	order, err := h.sanctions.ExtendAuthorityOrderHold(ctx, moderation.ExtendAuthorityOrderHoldInput{
-		ID: id, AdminID: adminID, ExpectedVersion: version, HoldUntil: *until, Reason: msg.GetReason(),
+		ID: id, AdminID: adminID, Action: req.Spec().Procedure, ExpectedVersion: version, HoldUntil: *until, Reason: msg.GetReason(),
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, extendAuthorityHoldPaths)
@@ -311,7 +311,7 @@ func (h *Admin) RecordAuthorityTargetNotice(ctx context.Context, req *connect.Re
 		return nil, err
 	}
 	order, err := h.sanctions.RecordAuthorityTargetNotice(ctx, moderation.RecordAuthorityTargetNoticeInput{
-		ID: id, AdminID: adminID, ExpectedVersion: version, Position: int(msg.GetTargetPosition()), Notice: noticeInputFrom(msg.GetNotice()),
+		ID: id, AdminID: adminID, Action: req.Spec().Procedure, ExpectedVersion: version, Position: int(msg.GetTargetPosition()), Notice: noticeInputFrom(msg.GetNotice()),
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, recordTargetNoticePaths)
@@ -333,7 +333,7 @@ func (h *Admin) RevokeAuthorityOrder(ctx context.Context, req *connect.Request[a
 	if err != nil {
 		return nil, err
 	}
-	result, err := h.sanctions.RevokeAuthorityOrder(ctx, moderation.RevokeAuthorityOrderInput{ID: id, AdminID: adminID, ExpectedVersion: version, Reason: msg.GetReason()})
+	result, err := h.sanctions.RevokeAuthorityOrder(ctx, moderation.RevokeAuthorityOrderInput{ID: id, AdminID: adminID, Action: req.Spec().Procedure, ExpectedVersion: version, Reason: msg.GetReason()})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, revokeAuthorityOrderPaths)
 	}

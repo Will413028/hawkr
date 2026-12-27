@@ -159,7 +159,7 @@
       "file": "backend/internal/modules/moderation/internal/retention/retention.go",
       "old": "return s.clearReporter(ctx, buyerID, accountID)\n\t})",
       "new": "_, _ = buyerID, accountID\n\t\treturn nil\n\t})",
-      "test": "internal/modules/moderation ^TestReporterDeletionClearsDescriptionsAndDailyCountButKeepsTheReports$",
+      "test": "internal/modules/moderation ^TestReporterDeletionDropsRequestsAndDailyCountButKeepsTheDescriptions$",
       "why": "可清除後沒清檢舉人資料"
     },
     {

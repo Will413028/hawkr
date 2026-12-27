@@ -420,6 +420,9 @@ func TestAppealUnavailableReasons(t *testing.T) {
 	termination := func(read time.Time, status MeasureStatus, requests ...MeasureRequest) Measure {
 		return Measure{Kind: MeasureTermination, Status: status, StartsAt: start, ReadAt: read, Requests: requests, State: StateActive}
 	}
+	suspension := func(read time.Time) Measure {
+		return Measure{Kind: MeasureSuspension, Status: MeasureStatusEnforced, CreatedAt: start, StartsAt: start.Add(48 * time.Hour), ReadAt: read, State: StateActive}
+	}
 	appeal := func(state RequestState) MeasureRequest { return MeasureRequest{Kind: RequestKindAppeal, State: state} }
 	pendingRemediation := MeasureRequest{Kind: RequestKindRemediation, State: RequestPending}
 	for _, tc := range []struct {
@@ -436,7 +439,8 @@ func TestAppealUnavailableReasons(t *testing.T) {
 		{"申訴待處理", termination(start, MeasureStatusEnforced, appeal(RequestPending)), []AppealUnavailableReason{AppealReasonAlreadyAppealed, AppealReasonRequestPending}},
 		{"已申訴且期滿", termination(deadline, MeasureStatusEnforced, appeal(RequestRejected)), []AppealUnavailableReason{AppealReasonAlreadyAppealed, AppealReasonWindowEnded}},
 		{"待處理的補正", termination(start, MeasureStatusEnforced, pendingRemediation), []AppealUnavailableReason{AppealReasonRequestPending}},
-		{"停權沒有期限", Measure{Kind: MeasureSuspension, Status: MeasureStatusEnforced, StartsAt: start, ReadAt: deadline.Add(1000 * time.Hour)}, nil},
+		{"停權成立後期限前一微秒可申訴", suspension(deadline.Add(-time.Microsecond)), nil},
+		{"停權成立滿期限那一刻不可", suspension(deadline), []AppealUnavailableReason{AppealReasonWindowEnded}},
 	} {
 		got := tc.m.AppealUnavailableReasons()
 		if !slices.Equal(got, tc.want) {
@@ -446,11 +450,14 @@ func TestAppealUnavailableReasons(t *testing.T) {
 			t.Errorf("%s：CanAppeal=%v，應該等於原因為空", tc.name, tc.m.CanAppeal())
 		}
 	}
-	if d := (Measure{Kind: MeasureSuspension, StartsAt: start}).AppealDeadline(); d != nil {
-		t.Errorf("停權沒有申覆期限：%v", d)
+	starts := start.Add(48 * time.Hour)
+	for _, kind := range []MeasureKind{MeasureWarning, MeasureSuspension, MeasureContentTakedown} {
+		if d := (Measure{Kind: kind, CreatedAt: start, StartsAt: starts}).AppealDeadline(); !d.Equal(start.Add(4416 * time.Hour)) {
+			t.Errorf("%s 的申覆期限從成立起算：%v", kind, d)
+		}
 	}
-	if d := (Measure{Kind: MeasureTermination, StartsAt: start}).AppealDeadline(); d == nil || !d.Equal(deadline) {
-		t.Errorf("deadline=%v", d)
+	if d := (Measure{Kind: MeasureTermination, CreatedAt: start, StartsAt: starts}).AppealDeadline(); !d.Equal(starts.Add(4416 * time.Hour)) {
+		t.Errorf("終止合作的申覆期限從生效起算：%v", d)
 	}
 }
 
@@ -830,7 +837,7 @@ func TestContentTakedownIsNotRestrictiveAndHasNoEndTime(t *testing.T) {
 
 func TestContentTakedownIsReleasedOnlyThroughAppeal(t *testing.T) {
 	read := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
-	m := Measure{Kind: MeasureContentTakedown, Status: MeasureStatusEnforced, State: StateIssued, Basis: BasisViolation, ReadAt: read}
+	m := Measure{Kind: MeasureContentTakedown, Status: MeasureStatusEnforced, State: StateIssued, Basis: BasisViolation, CreatedAt: read, StartsAt: read, ReadAt: read}
 	if m.CanEnd() {
 		t.Error("內容下架不能被結束")
 	}
@@ -840,8 +847,8 @@ func TestContentTakedownIsReleasedOnlyThroughAppeal(t *testing.T) {
 	if got := m.AppealUnavailableReasons(); len(got) != 0 {
 		t.Errorf("未撤銷的內容下架可以申覆：%v", got)
 	}
-	if m.AppealDeadline() != nil {
-		t.Error("內容下架的申覆沒有期限")
+	if !m.AppealDeadline().Equal(read.Add(4416 * time.Hour)) {
+		t.Errorf("內容下架的申覆期限：%v", m.AppealDeadline())
 	}
 	if !m.CanRevoke() || !m.CanUpdateStatement() {
 		t.Error("內容下架可撤銷、可改給賣家的理由")

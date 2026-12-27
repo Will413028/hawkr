@@ -3,6 +3,7 @@ package measure
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sort"
 	"time"
@@ -606,6 +607,15 @@ func (s *Service) writeRevocation(ctx context.Context, q *store.Queries, plan re
 	affected := append([]store.ModerationMeasure{row}, plan.cascaded...)
 	ids := sortedUniqueUUIDs(measureIDs(affected))
 	adminID, systemCause := revokerArgs(actor)
+	appealed, err := q.CasesWithPendingAppealOn(ctx, ids)
+	if err != nil {
+		return store.ModerationMeasure{}, fmt.Errorf("moderation：讀取待決申覆的案件：%w", err)
+	}
+	if len(appealed) > 0 {
+		if appealed, err = q.LockCasesByID(ctx, appealed); err != nil {
+			return store.ModerationMeasure{}, fmt.Errorf("moderation：鎖待決申覆的案件：%w", err)
+		}
+	}
 	if len(plan.rootFindings) > 0 {
 		if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{
 			Ids: plan.rootFindings, Reason: string(reason), AdminID: adminID, SystemCause: systemCause, Now: now,
@@ -657,7 +667,10 @@ func (s *Service) writeRevocation(ctx context.Context, q *store.Queries, plan re
 	if err := runOwnRows(ctx, rows.request); err != nil {
 		return revoked, err
 	}
-	return revoked, s.closePendingOfRevoked(ctx, q, written, actor.AdminID, now)
+	if err := s.closePendingOfRevoked(ctx, q, written, actor.AdminID, now); err != nil {
+		return revoked, err
+	}
+	return revoked, s.retain.CasesSettled(ctx, appealed)
 }
 
 func (s *Service) reopenReviews(ctx context.Context, q *store.Queries, ids []uuid.UUID, now time.Time) ([]store.ModerationMatchReview, error) {

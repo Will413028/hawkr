@@ -17,6 +17,7 @@
 - 呈現分類是 10 個 enum（D6），不是每型別一個值；推播與串流訊號另帶狀態重讀提示（`ORDER`、`AFTER_SALE`、`SELLER_STATUS`，可為空）。
 - 買家措施型別（分類 `ACCOUNT`，受眾只有 BUYER，收件匣與 email，深連結是該筆處分詳情）：`buyer_measure_issued`（`moderation.BuyerMeasureCreated`，冪等鍵是措施 ID）、`buyer_measure_revised`（`BuyerMeasureRevised`，措施 ID 加版次）、`buyer_measure_ended`（`BuyerMeasureEnded`，原因是撤銷或到期，冪等鍵是措施 ID 加原因；刪帳號造成的結束與申覆成立的撤銷不寫意圖，`TestAccountDeletionEndingAMeasureNotifiesNobody`、`TestAnAcceptedAppealSendsOnlyTheAppealResult`）。每一筆都通知；另有限制或停權仍生效時內文寫明。限制的內文說明不能做的事，以及既有訂單與店家身分不受影響。
 - 買家處分通知（上列三型、`enforcement_appeal_decided`、`content_hidden`、`content_restored`）都連到該筆詳情；成立、修改、到期結束與隱藏在寫入時仍可申覆者寫出申覆期限，撤銷的不寫。隱藏事件帶認定 ID 與期限，不用擁有者的隱藏紀錄 ID。每個通知型別都要分類（`TestEveryNotificationIsClassifiedAndEnforcementOnesLinkToTheirDetail`、`TestMeasureNoticesStateTheAppealDeadlineOnlyWhenOneIsGiven`、`TestHiddenNoticeNeedsItsEnforcementAndDeadline`）。
+- 店家的警告、下架與終止合作通知寫出申覆期限（`moderation.MeasureCreated` 帶 `AppealDeadline`，`TestStoreMeasureNoticesStateTheAppealDeadline`）；停權通知由 `seller.StoreSuspended` 發出，不帶期限，期限看處分詳情。
 - 店家關閉相關型別（分類 `ACCOUNT`）：`store_closed`（`seller.StoreClosed`）、`store_resumed`（`seller.StoreResumed`、`seller.StoreReopened`），收件匣、推播、email，冪等鍵是事件 ID。`store_closed` 的收件帳號由事件帶入，所以已關閉的店也收得到，帳號已刪除時不寫任何列，深連結是 `/seller-center/earnings`；`store_resumed` 處理時店家仍在停權就不寄（解除停權由 `store_unsuspended` 告知）；`store_deletion_requested`（`offboarding.StoreDeletionPending`，店家已在關閉中時也發，一次申請一則）只寄 email。
 - 深連結是 website 相對路徑加語系前綴（D20），沒有路由的目的地不產生連結。格式與路徑表（路由核對日 2026-11-24）：
 

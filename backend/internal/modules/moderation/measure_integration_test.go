@@ -1373,7 +1373,7 @@ func TestSellerAndAdminEtagsFollowWhatEachSideSees(t *testing.T) {
 	ctx := context.Background()
 	accountID, s := f.open(t)
 	risk := f.riskSuspend(t, s.StoreID)
-	_, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: risk.ID, AdminID: 9, Body: "補充"})
+	_, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: risk.ID, AdminID: 9, Action: "/test/CreateMeasureNote", Body: "補充"})
 	must(t, err)
 	afterNote := f.measureOf(t, risk.ID)
 	if afterNote.Version != risk.Version || afterNote.SellerVersion() != risk.SellerVersion() {

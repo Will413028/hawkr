@@ -201,7 +201,7 @@ func (s *Service) enforcement(ctx context.Context, buyerID int64, id uuid.UUID) 
 }
 
 func withAppealWindow(e Enforcement, now time.Time) Enforcement {
-	e.AppealDeadline = e.CreatedAt.Add(sanction.AppealWindow)
+	e.AppealDeadline = sanction.AppealDeadline("", e.CreatedAt, e.CreatedAt)
 	e.CanAppeal = e.State != EnforcementRevoked && e.Appeal == nil && now.Before(e.AppealDeadline)
 	return e
 }

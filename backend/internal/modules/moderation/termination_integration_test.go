@@ -122,7 +122,7 @@ func TestNoticeTerminationIsScheduledThenTakesEffect(t *testing.T) {
 		m.EndsAt != nil || m.ReviewBy != nil || m.DerivedFromMeasureID != nil {
 		t.Fatalf("m=%+v", m)
 	}
-	if d := m.AppealDeadline(); d == nil || !d.Equal(starts.Add(4416*time.Hour)) {
+	if d := m.AppealDeadline(); !d.Equal(starts.Add(4416 * time.Hour)) {
 		t.Fatalf("appeal deadline=%v, want start+4416h", d)
 	}
 	if f.isSuspended(t, s.StoreID) || len(suspended.all()) != 0 {

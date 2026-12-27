@@ -103,8 +103,8 @@
    "id": "termination-hold-ends-late",
    "stack": "go-integration",
    "file": "backend/internal/modules/moderation/internal/measure/retention.go",
-   "old": "until := row.StartsAt.Add(",
-   "new": "until := row.StartsAt.Add(time.Hour).Add(",
+   "old": "sanction.AppealDeadline(sanction.MeasureTermination, row.StartsAt, row.StartsAt)",
+   "new": "sanction.AppealDeadline(sanction.MeasureTermination, row.StartsAt, row.StartsAt.Add(3600e9))",
    "test": "internal/modules/moderation ^TestASecondTerminationOfATerminationClosedStoreAddsItsOwnHold$",
    "why": "終止保留期限不是生效日加申覆期"
   },

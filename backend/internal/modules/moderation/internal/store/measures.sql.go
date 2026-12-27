@@ -1151,40 +1151,6 @@ func (q *Queries) CasesOfViolations(ctx context.Context, violationIds []uuid.UUI
 	return items, nil
 }
 
-const casesWithPendingBuyerAppeal = `-- name: CasesWithPendingBuyerAppeal :many
-SELECT c.id::uuid
-FROM unnest($1::uuid[]) AS c (id)
-WHERE EXISTS (
-    SELECT 1 FROM moderation.case_measures cm
-    JOIN moderation.measure_requests r ON r.measure_id = cm.measure_id
-    WHERE cm.case_id = c.id AND r.state = 'PENDING' AND r.buyer_id IS NOT NULL
-) OR EXISTS (
-    SELECT 1 FROM moderation.violations v
-    JOIN moderation.measure_requests r ON r.hide_violation_id = v.id
-    WHERE v.case_id = c.id AND r.state = 'PENDING'
-)
-`
-
-func (q *Queries) CasesWithPendingBuyerAppeal(ctx context.Context, caseIds []uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, casesWithPendingBuyerAppeal, caseIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var c_id uuid.UUID
-		if err := rows.Scan(&c_id); err != nil {
-			return nil, err
-		}
-		items = append(items, c_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const closeEndedRemediations = `-- name: CloseEndedRemediations :many
 UPDATE moderation.measure_requests r
 SET state = 'CLOSED',
@@ -1379,30 +1345,6 @@ func (q *Queries) CloseRequestsAsEnded(ctx context.Context, arg CloseRequestsAsE
 			return nil, err
 		}
 		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const closedCaseIDs = `-- name: ClosedCaseIDs :many
-SELECT id FROM moderation.cases WHERE id = ANY($1::uuid[]) AND closed_at IS NOT NULL ORDER BY id
-`
-
-func (q *Queries) ClosedCaseIDs(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, closedCaseIDs, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

@@ -99,10 +99,8 @@ type sanctionsPorts struct {
 
 type Sanctions struct {
 	db      *db.DB
-	media   seller.Media
 	measure *measure.Service
 	buyers  *buyermeasure.Service
-	now     func() time.Time
 }
 
 func NewSanctions(d SanctionsDeps) *Sanctions {
@@ -123,7 +121,7 @@ func newSanctions(d sanctionsPorts, content measure.Content) *Sanctions {
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Buyers: d.Buyer, Accounts: d.Identity, Stores: d.Seller, Retain: retain.New(d.DB, d.Now),
 		Audit: d.Audit, Now: d.Now,
 	})
-	return &Sanctions{db: d.DB, now: d.Now, media: d.Media, buyers: buyers, measure: measure.New(measure.Deps{
+	return &Sanctions{db: d.DB, buyers: buyers, measure: measure.New(measure.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: d.Seller, Stores: d.Seller, Now: d.Now,
 		Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Payment: d.Payment,
 		Content: content,
@@ -139,9 +137,6 @@ func (s *Sanctions) OnStoreClosed(ctx context.Context, e seller.StoreClosed) err
 }
 
 func (s *Sanctions) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
-	if err := retention.ClearStoreReporterDescriptions(ctx, s.db, s.media, e.StoreID, s.now().UTC()); err != nil {
-		return err
-	}
 	if err := s.measure.OnStoreRetired(ctx, e); err != nil {
 		return err
 	}

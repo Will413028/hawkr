@@ -7,9 +7,128 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"uuid"
 )
+
+const caseAppealableActions = `-- name: CaseAppealableActions :many
+SELECT a.case_id::uuid AS case_id, a.kind::text AS kind, a.created_at::timestamptz AS created_at, a.starts_at::timestamptz AS starts_at
+FROM (
+    SELECT cm.case_id, m.kind, m.created_at, m.starts_at
+    FROM moderation.case_measures cm
+    JOIN moderation.measures m ON m.id = cm.measure_id
+    WHERE cm.case_id = ANY ($1::uuid[])
+    UNION ALL
+    SELECT v.case_id, 'HIDE', v.created_at, v.created_at
+    FROM moderation.violations v
+    WHERE v.case_id = ANY ($1::uuid[]) AND v.hide_id IS NOT NULL
+) a
+ORDER BY a.case_id, a.created_at
+`
+
+type CaseAppealableActionsRow struct {
+	CaseID    uuid.UUID
+	Kind      string
+	CreatedAt time.Time
+	StartsAt  time.Time
+}
+
+func (q *Queries) CaseAppealableActions(ctx context.Context, caseIds []uuid.UUID) ([]CaseAppealableActionsRow, error) {
+	rows, err := q.db.Query(ctx, caseAppealableActions, caseIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CaseAppealableActionsRow{}
+	for rows.Next() {
+		var i CaseAppealableActionsRow
+		if err := rows.Scan(
+			&i.CaseID,
+			&i.Kind,
+			&i.CreatedAt,
+			&i.StartsAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const caseClocksOf = `-- name: CaseClocksOf :many
+SELECT c.id, c.closed_at,
+    (EXISTS (
+        SELECT 1 FROM moderation.case_measures cm
+        JOIN moderation.measures m ON m.id = cm.measure_id
+        JOIN moderation.measure_requests r ON r.measure_id IN (m.id, m.derived_from_measure_id)
+        WHERE cm.case_id = c.id AND r.kind = 'APPEAL' AND r.state = 'PENDING'
+    ) OR EXISTS (
+        SELECT 1 FROM moderation.violations v
+        JOIN moderation.measure_requests r ON r.hide_violation_id = v.id
+        WHERE v.case_id = c.id AND r.kind = 'APPEAL' AND r.state = 'PENDING'
+    ))::boolean AS appeal_pending
+FROM moderation.cases c
+WHERE c.id = ANY ($1::uuid[])
+ORDER BY c.id
+`
+
+type CaseClocksOfRow struct {
+	ID            uuid.UUID
+	ClosedAt      *time.Time
+	AppealPending bool
+}
+
+func (q *Queries) CaseClocksOf(ctx context.Context, caseIds []uuid.UUID) ([]CaseClocksOfRow, error) {
+	rows, err := q.db.Query(ctx, caseClocksOf, caseIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CaseClocksOfRow{}
+	for rows.Next() {
+		var i CaseClocksOfRow
+		if err := rows.Scan(&i.ID, &i.ClosedAt, &i.AppealPending); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const casesWithPendingAppealOn = `-- name: CasesWithPendingAppealOn :many
+SELECT DISTINCT cm.case_id
+FROM moderation.case_measures cm
+JOIN moderation.measure_requests r ON r.measure_id = cm.measure_id
+WHERE cm.measure_id = ANY ($1::uuid[]) AND r.kind = 'APPEAL' AND r.state = 'PENDING'
+ORDER BY cm.case_id
+`
+
+func (q *Queries) CasesWithPendingAppealOn(ctx context.Context, measureIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, casesWithPendingAppealOn, measureIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var case_id uuid.UUID
+		if err := rows.Scan(&case_id); err != nil {
+			return nil, err
+		}
+		items = append(items, case_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const pendingAppealsCoveringAccount = `-- name: PendingAppealsCoveringAccount :many
 SELECT DISTINCT r.id

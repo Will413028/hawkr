@@ -28,7 +28,7 @@ func (f *fixture) storeHold(t *testing.T, storeID int64, holderKind string, hold
 
 func (f *fixture) revokeOrder(t *testing.T, o AdminAuthorityOrder) {
 	t.Helper()
-	_, err := f.module.RevokeAuthorityOrder(context.Background(), RevokeAuthorityOrderInput{ID: o.ID, AdminID: authorityRegistrar, ExpectedVersion: o.Version, Reason: "登記錯誤"})
+	_, err := f.module.RevokeAuthorityOrder(context.Background(), RevokeAuthorityOrderInput{ID: o.ID, AdminID: authorityRegistrar, Action: "/test/RevokeAuthorityOrder", ExpectedVersion: o.Version, Reason: "登記錯誤"})
 	must(t, err)
 }
 
@@ -70,7 +70,7 @@ func TestExtendingAnOrderMovesTheStoreAndAccountHolds(t *testing.T) {
 	for _, order := range []AdminAuthorityOrder{o, byStore} {
 		to := f.now.Add(400 * 24 * time.Hour)
 		_, err := f.module.ExtendAuthorityOrderHold(context.Background(), ExtendAuthorityOrderHoldInput{
-			ID: order.ID, AdminID: authorityRegistrar, ExpectedVersion: order.Version, HoldUntil: to, Reason: "進入訴訟",
+			ID: order.ID, AdminID: authorityRegistrar, Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: order.Version, HoldUntil: to, Reason: "進入訴訟",
 		})
 		must(t, err)
 		if f.countRows(t, "SELECT count(*) FROM preservation.holds WHERE holder_id = $1 AND until = $2", order.ID, to) != 1 {
@@ -141,7 +141,7 @@ func TestAStoreNamedOrderDoesNotReopenAnExpiredStore(t *testing.T) {
 	accountID, s, m := f.terminated(t, seller.GroundCeasedBusiness)
 	o := f.holdOrderAt(t, accountID, &s.StoreID, 0)
 	_, err := f.module.ExtendAuthorityOrderHold(context.Background(), ExtendAuthorityOrderHoldInput{
-		ID: o.ID, AdminID: authorityRegistrar, ExpectedVersion: o.Version, HoldUntil: f.now.Add(365 * 24 * time.Hour), Reason: "進入訴訟",
+		ID: o.ID, AdminID: authorityRegistrar, Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: o.Version, HoldUntil: f.now.Add(365 * 24 * time.Hour), Reason: "進入訴訟",
 	})
 	must(t, err)
 	f.now = m.StartsAt.Add(appealWindow + time.Hour)

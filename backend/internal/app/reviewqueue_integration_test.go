@@ -71,7 +71,7 @@ func reviewQueueSeedOrder(t *testing.T, d *db.DB, no int, received, due time.Tim
 	reviewQueueMust(t, err)
 	module := moderationAt(t, d, func() time.Time { return received })
 	result, err := module.CreateAuthorityOrder(ctx, moderation.CreateAuthorityOrderInput{
-		AdminID: 1, Agency: "測試機關", DocumentNo: fmt.Sprintf("測字第%d號", no), ReceivedAt: received,
+		AdminID: 1, Action: "/test/CreateAuthorityOrder", Agency: "測試機關", DocumentNo: fmt.Sprintf("測字第%d號", no), ReceivedAt: received,
 		Kind: moderation.AuthorityOther, Summary: "測試", Targets: []moderation.AuthorityTargetInput{{AccountID: accountID}}, DueAt: &due,
 	})
 	reviewQueueMust(t, err)

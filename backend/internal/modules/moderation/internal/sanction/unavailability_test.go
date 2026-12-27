@@ -86,7 +86,7 @@ func TestUnavailabilityMessagesAreTheApprovedSentences(t *testing.T) {
 	for r, want := range map[AppealUnavailableReason]string{
 		AppealReasonRevoked:         "這筆措施已撤銷，不需要申覆",
 		AppealReasonAlreadyAppealed: "這筆措施已提出過申覆，每筆措施只能申覆一次",
-		AppealReasonWindowEnded:     "終止合作的申覆期限已過",
+		AppealReasonWindowEnded:     "申覆期限已過",
 		AppealReasonRequestPending:  "這筆措施有待處理的解除請求，審核完成後才能申覆",
 	} {
 		if got := appealUnavailableText(uitext.ZhTW, r).String(); got != want {

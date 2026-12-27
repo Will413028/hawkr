@@ -225,12 +225,12 @@ func TestAuthorityOrderExtensionAndRevocationConcurrently(t *testing.T) {
 			order := f.holdOrder(t, accountID)
 			extend := func() error {
 				_, err := f.module.ExtendAuthorityOrderHold(ctx, ExtendAuthorityOrderHoldInput{
-					ID: order.ID, AdminID: authorityRegistrar, ExpectedVersion: order.Version, HoldUntil: order.HoldUntil.Add(365 * 24 * time.Hour), Reason: "進入訴訟",
+					ID: order.ID, AdminID: authorityRegistrar, Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: order.Version, HoldUntil: order.HoldUntil.Add(365 * 24 * time.Hour), Reason: "進入訴訟",
 				})
 				return err
 			}
 			revoke := func(version int64) error {
-				_, err := f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: order.ID, AdminID: authorityCompleter, ExpectedVersion: version, Reason: "帳號登記錯了"})
+				_, err := f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: order.ID, AdminID: authorityCompleter, Action: "/test/RevokeAuthorityOrder", ExpectedVersion: version, Reason: "帳號登記錯了"})
 				return err
 			}
 			revokeAsRead := func() error { return revoke(order.Version) }
@@ -278,7 +278,7 @@ func TestMeasureCitingAnOrderAndItsRevocationConcurrently(t *testing.T) {
 				return err
 			}
 			revoke := func() error {
-				_, err := f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: order.ID, AdminID: authorityRegistrar, ExpectedVersion: order.Version, Reason: "帳號登記錯了"})
+				_, err := f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: order.ID, AdminID: authorityRegistrar, Action: "/test/RevokeAuthorityOrder", ExpectedVersion: order.Version, Reason: "帳號登記錯了"})
 				return err
 			}
 			first, second := revoke, create

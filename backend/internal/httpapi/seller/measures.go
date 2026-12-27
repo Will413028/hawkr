@@ -174,9 +174,7 @@ func toMeasure(l uitext.Locale, m moderation.Measure) *pb.Measure {
 	if m.TerminationGround != nil {
 		out.TerminationGround = rpc.EnumToProto[pb.TerminationGround](*m.TerminationGround)
 	}
-	if deadline := m.AppealDeadline(); deadline != nil {
-		out.AppealDeadlineTime = timestamppb.New(*deadline)
-	}
+	out.AppealDeadlineTime = timestamppb.New(m.AppealDeadline())
 	for _, u := range m.AppealUnavailabilities(l) {
 		out.AppealUnavailabilities = append(out.AppealUnavailabilities, &pb.AppealUnavailability{
 			Reason: rpc.EnumToProto[pb.AppealUnavailableReason](u.Reason), Message: rpc.LocalizedMessage(u.Message),

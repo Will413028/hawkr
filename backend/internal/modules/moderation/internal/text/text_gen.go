@@ -92,9 +92,9 @@ func AppealUnavailableRevoked(l uitext.Locale) uitext.Message {
 func AppealUnavailableWindowEnded(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage("moderation.appeal.unavailable.window_ended", uitext.EN, "The appeal period for this termination has ended.")
+		return uitext.CatalogMessage("moderation.appeal.unavailable.window_ended", uitext.EN, "The appeal period has ended.")
 	}
-	return uitext.CatalogMessage("moderation.appeal.unavailable.window_ended", uitext.ZhTW, "終止合作的申覆期限已過")
+	return uitext.CatalogMessage("moderation.appeal.unavailable.window_ended", uitext.ZhTW, "申覆期限已過")
 }
 
 func AuthorityOrderAccountNotFound() uitext.Message {

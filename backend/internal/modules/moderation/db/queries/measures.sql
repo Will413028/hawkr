@@ -593,22 +593,6 @@ SELECT DISTINCT case_id FROM moderation.case_measures WHERE measure_id = ANY(sql
 -- name: CasesOfViolations :many
 SELECT DISTINCT case_id::uuid FROM moderation.violations WHERE id = ANY(sqlc.arg(violation_ids)::uuid[]) AND case_id IS NOT NULL ORDER BY 1;
 
--- name: CasesWithPendingBuyerAppeal :many
-SELECT c.id::uuid
-FROM unnest(sqlc.arg(case_ids)::uuid[]) AS c (id)
-WHERE EXISTS (
-    SELECT 1 FROM moderation.case_measures cm
-    JOIN moderation.measure_requests r ON r.measure_id = cm.measure_id
-    WHERE cm.case_id = c.id AND r.state = 'PENDING' AND r.buyer_id IS NOT NULL
-) OR EXISTS (
-    SELECT 1 FROM moderation.violations v
-    JOIN moderation.measure_requests r ON r.hide_violation_id = v.id
-    WHERE v.case_id = c.id AND r.state = 'PENDING'
-);
-
--- name: ClosedCaseIDs :many
-SELECT id FROM moderation.cases WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND closed_at IS NOT NULL ORDER BY id;
-
 -- name: DueBuyerEndNotices :many
 SELECT id, ends_at::timestamptz AS ends_at
 FROM moderation.measures

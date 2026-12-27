@@ -168,6 +168,8 @@ type StoreContentTakenDownParams struct {
 	MeasureID  uuid.UUID `json:"measure_id"`
 	ItemCount  int       `json:"item_count"`
 	OccurredAt time.Time `json:"occurred_at"`
+
+	AppealDeadline *time.Time `json:"appeal_deadline"`
 }
 
 var storeContentTakenDown = Define(withStore(Definition[StoreContentTakenDownParams]{
@@ -178,10 +180,10 @@ var storeContentTakenDown = Define(withStore(Definition[StoreContentTakenDownPar
 	OccurredAt:        func(p StoreContentTakenDownParams) time.Time { return p.OccurredAt },
 	Expand:            storeExpand(func(p StoreContentTakenDownParams) int64 { return p.StoreID }),
 	Text: func(l uitext.Locale, p StoreContentTakenDownParams) (Content, error) {
-		return Content{
+		return withAppealDeadline(l, Content{
 			Title: text.StoreContentTakenDownTitle(l),
 			Body:  text.StoreContentTakenDownBody(l, text.StoreContentTakenDownBodyArgs{Count: p.ItemCount, Time: messageTime(l, p.OccurredAt)}),
-		}, nil
+		}, p.AppealDeadline), nil
 	},
 	DeepLink: func(p StoreContentTakenDownParams) string { return measurePath(p.MeasureID) },
 	Example:  StoreContentTakenDownParams{StoreID: 11, MeasureID: exampleMeasureID, ItemCount: 2, OccurredAt: exampleAt},
@@ -192,6 +194,8 @@ type StoreMeasureIssuedParams struct {
 	MeasureID  uuid.UUID `json:"measure_id"`
 	Kind       string    `json:"kind"`
 	OccurredAt time.Time `json:"occurred_at"`
+
+	AppealDeadline *time.Time `json:"appeal_deadline"`
 }
 
 var storeMeasureIssued = Define(withStore(Definition[StoreMeasureIssuedParams]{
@@ -208,13 +212,16 @@ var storeMeasureIssued = Define(withStore(Definition[StoreMeasureIssuedParams]{
 	},
 	Text: func(l uitext.Locale, p StoreMeasureIssuedParams) (Content, error) {
 		t := messageTime(l, p.OccurredAt)
+		var out Content
 		switch p.Kind {
 		case MeasureKindWarning:
-			return Content{Title: text.StoreMeasureIssuedWarningTitle(l), Body: text.StoreMeasureIssuedWarningBody(l, text.StoreMeasureIssuedWarningBodyArgs{Time: t})}, nil
+			out = Content{Title: text.StoreMeasureIssuedWarningTitle(l), Body: text.StoreMeasureIssuedWarningBody(l, text.StoreMeasureIssuedWarningBodyArgs{Time: t})}
 		case MeasureKindTermination:
-			return Content{Title: text.StoreMeasureIssuedTerminationTitle(l), Body: text.StoreMeasureIssuedTerminationBody(l, text.StoreMeasureIssuedTerminationBodyArgs{Time: t})}, nil
+			out = Content{Title: text.StoreMeasureIssuedTerminationTitle(l), Body: text.StoreMeasureIssuedTerminationBody(l, text.StoreMeasureIssuedTerminationBodyArgs{Time: t})}
+		default:
+			return Content{}, fmt.Errorf("措施種類 %q 沒有文案", p.Kind)
 		}
-		return Content{}, fmt.Errorf("措施種類 %q 沒有文案", p.Kind)
+		return withAppealDeadline(l, out, p.AppealDeadline), nil
 	},
 	DeepLink: func(p StoreMeasureIssuedParams) string { return measurePath(p.MeasureID) },
 	Example:  StoreMeasureIssuedParams{StoreID: 11, MeasureID: exampleMeasureID, Kind: MeasureKindWarning, OccurredAt: exampleAt},

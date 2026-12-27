@@ -56,7 +56,7 @@ func TestAppealWindowOfATermination(t *testing.T) {
 	accountID, s := f.open(t)
 	notice := f.terminate(t, s.StoreID, seller.GroundNotice)
 	deadline := notice.StartsAt.Add(4416 * time.Hour)
-	if got := notice.AppealDeadline(); got == nil || !got.Equal(deadline) || !deadline.Equal(notice.CreatedAt.Add(720*time.Hour+4416*time.Hour)) {
+	if got := notice.AppealDeadline(); !got.Equal(deadline) || !deadline.Equal(notice.CreatedAt.Add(720*time.Hour+4416*time.Hour)) {
 		t.Fatalf("deadline=%v", got)
 	}
 	f.now = deadline.Add(-time.Microsecond)
@@ -73,14 +73,6 @@ func TestAppealWindowOfATermination(t *testing.T) {
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("期滿後送出要 failed_precondition：%v", err)
 	}
-	other, s2 := f.open(t)
-	ends := f.now.Add(1000 * 24 * time.Hour)
-	susp := f.violate(t, s2.StoreID, SeverityHigh, MeasureSuspension, &ends)
-	f.now = f.now.Add(4417 * time.Hour)
-	if got := f.measureOf(t, susp.ID); !got.CanAppeal() || got.AppealDeadline() != nil {
-		t.Fatalf("停權沒有申覆期限：%v", got.AppealUnavailableReasons())
-	}
-	_ = other
 
 	f.now = deadline.Add(-time.Hour)
 	revoked := f.revoke(t, notice)

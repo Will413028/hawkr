@@ -279,7 +279,7 @@ func (s *Service) DecideAppeal(ctx context.Context, in sanction.DecideAppealInpu
 			if err := s.decideRequest(ctx, in); err != nil {
 				return err
 			}
-			if err := s.d.Retain.CasesSettled(ctx, cases, now); err != nil {
+			if err := s.d.Retain.CasesSettled(ctx, cases); err != nil {
 				return err
 			}
 		}
@@ -350,7 +350,7 @@ func (s *Service) DecideHideAppeal(ctx context.Context, in sanction.DecideAppeal
 		if err := s.decideRequest(ctx, in); err != nil {
 			return err
 		}
-		if err := s.d.Retain.CasesSettled(ctx, cases, now); err != nil {
+		if err := s.d.Retain.CasesSettled(ctx, cases); err != nil {
 			return err
 		}
 		if err := s.publishDecided(ctx, EnforcementAppealDecided{
@@ -371,7 +371,7 @@ func errNoPendingAppeal() error {
 }
 
 func appealDeadline(createdAt, now time.Time, appealed bool) *time.Time {
-	deadline := createdAt.Add(sanction.AppealWindow)
+	deadline := sanction.AppealDeadline("", createdAt, createdAt)
 	if appealed || !now.Before(deadline) {
 		return nil
 	}

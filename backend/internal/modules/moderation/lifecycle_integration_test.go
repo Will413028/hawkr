@@ -185,7 +185,7 @@ func TestDescriptionsAreClearedWithTheSnapshots(t *testing.T) {
 	}
 }
 
-func TestReporterDeletionClearsDescriptionsAndDailyCountButKeepsTheReports(t *testing.T) {
+func TestReporterDeletionDropsRequestsAndDailyCountButKeepsTheDescriptions(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	w := f.world(t)
@@ -207,8 +207,8 @@ func TestReporterDeletionClearsDescriptionsAndDailyCountButKeepsTheReports(t *te
 		t.Fatal("只刪帳、還不可清除時說明要留著")
 	}
 	must(t, f.module.Retention().EraseReporter(ctx, reporter, reporterAccount))
-	if n := f.count(t, "SELECT count(*) FROM moderation.reports JOIN moderation.report_submissions ON report_id = id WHERE id = $1 AND reporter_buyer_id = $2 AND description IS NULL AND cleared_at IS NOT NULL", mine.Report.ID, reporter); n != 2 {
-		t.Fatal("清除之後說明要清掉，檢舉列與 reporter_buyer_id 留著")
+	if n := f.count(t, "SELECT count(*) FROM moderation.reports JOIN moderation.report_submissions ON report_id = id WHERE id = $1 AND reporter_buyer_id = $2 AND description IS NOT NULL AND cleared_at IS NULL", mine.Report.ID, reporter); n != 2 {
+		t.Fatal("帳號可清除不提前清說明，檢舉列與 reporter_buyer_id 留著")
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.reporter_daily_counts WHERE reporter_buyer_id = $1", reporter); n != 0 {
 		t.Fatalf("每日計數列要刪：%d", n)
@@ -224,7 +224,7 @@ func TestReporterDeletionClearsDescriptionsAndDailyCountButKeepsTheReports(t *te
 	}
 }
 
-func TestStoreRetirementClearsStoreReporterDataButKeepsTheReports(t *testing.T) {
+func TestStoreRetirementDropsStoreReporterRequestsButKeepsTheDescriptions(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -257,8 +257,8 @@ func TestStoreRetirementClearsStoreReporterDataButKeepsTheReports(t *testing.T) 
 	}
 	check := func(round string) {
 		t.Helper()
-		if n := f.count(t, "SELECT count(*) FROM moderation.reports JOIN moderation.report_submissions ON report_id = id WHERE id = $1 AND reporter_store_id = $2 AND description IS NULL AND cleared_at IS NOT NULL", mine.Report.ID, storeID); n != 2 {
-			t.Fatalf("%s：店家的說明要清掉，檢舉列與 reporter_store_id 留著", round)
+		if n := f.count(t, "SELECT count(*) FROM moderation.reports JOIN moderation.report_submissions ON report_id = id WHERE id = $1 AND reporter_store_id = $2 AND description IS NOT NULL AND cleared_at IS NULL", mine.Report.ID, storeID); n != 2 {
+			t.Fatalf("%s：店家退場不提前清說明，檢舉列與 reporter_store_id 留著", round)
 		}
 		if n := f.count(t, "SELECT count(*) FROM moderation.report_requests WHERE reporter_store_id = $1", storeID); n != 0 {
 			t.Fatalf("%s：店家的冪等紀錄要刪：%d", round, n)
@@ -569,7 +569,7 @@ func TestExpiredReportDataStaysWhileTheReporterIsHeld(t *testing.T) {
 	}
 }
 
-func TestAHoldPlacedAfterTheReleaseKeepsTheReportersDescriptions(t *testing.T) {
+func TestAHoldPlacedAfterTheReleaseKeepsTheReportersRecords(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	w := f.world(t)
@@ -582,11 +582,11 @@ func TestAHoldPlacedAfterTheReleaseKeepsTheReportersDescriptions(t *testing.T) {
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return registry.PlaceSubject(ctx, preservation.Account(account), holder, preservation.Indefinite())
 	}))
-	const kept = "SELECT count(*) FROM moderation.reports JOIN moderation.report_submissions ON report_id = id WHERE id = $1 AND description IS NOT NULL"
+	const kept = "SELECT count(*) FROM moderation.report_requests WHERE report_id = $1"
 
 	must(t, f.module.Retention().EraseReporter(ctx, reporter, account))
 	if f.count(t, kept, submitted.Report.ID) != 1 {
-		t.Fatal("檢舉人被保留時說明要留著")
+		t.Fatal("檢舉人被保留時冪等紀錄要留著")
 	}
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return registry.Release(ctx, preservation.OwnerIdentity, holder) }))
 	must(t, f.module.Retention().EraseReporter(ctx, reporter, account))

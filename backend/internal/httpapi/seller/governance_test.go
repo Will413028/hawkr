@@ -326,7 +326,8 @@ func TestAdminTerminationCarriesGroundDeadlineSourceAndLinkedAccounts(t *testing
 	if out.GetCanExtend() || out.GetCanShorten() || out.GetCanEnd() || out.GetCanScheduleReview() || !out.GetCanRevoke() || !out.GetCanUpdateStatement() {
 		t.Fatalf("終止合作的操作：%v", out)
 	}
-	if plain := ToAdminMeasure(riskMeasureFixture()); plain.GetTerminationGround() != pb.TerminationGround_TERMINATION_GROUND_UNSPECIFIED || plain.GetAppealDeadlineTime() != nil ||
+	risk := riskMeasureFixture()
+	if plain := ToAdminMeasure(risk); plain.GetTerminationGround() != pb.TerminationGround_TERMINATION_GROUND_UNSPECIFIED || !plain.GetAppealDeadlineTime().AsTime().Equal(risk.CreatedAt.Add(moderation.AppealWindow)) ||
 		plain.GetSourceMeasureId() != "" || len(plain.GetLinkedAccounts()) != 0 {
 		t.Fatalf("停權沒有終止的欄位：%v", plain)
 	}

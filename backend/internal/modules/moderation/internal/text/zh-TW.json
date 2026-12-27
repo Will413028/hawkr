@@ -22,8 +22,8 @@
       "description": "申覆不可用：措施已撤銷（AppealUnavailableReason.REVOKED）。SubmitAppeal 被擋下時錯誤的訊息與 Measure.appeal_unavailabilities 的 message 是同一句。"
     },
     "appeal.unavailable.window_ended": {
-      "message": "終止合作的申覆期限已過",
-      "description": "申覆不可用：終止合作的申覆期間已結束（APPEAL_WINDOW_ENDED）；期限本身另以「申覆期限」顯示。"
+      "message": "申覆期限已過",
+      "description": "申覆不可用：處分的申覆期間已結束（APPEAL_WINDOW_ENDED）；期限本身另以「申覆期限」顯示。"
     },
     "buyer_appeal.already_appealed": {
       "message": "這筆處分已提出過申覆，每筆處分只能申覆一次",

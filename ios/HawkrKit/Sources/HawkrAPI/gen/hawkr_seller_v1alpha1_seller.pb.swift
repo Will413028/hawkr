@@ -1687,8 +1687,6 @@ public nonisolated enum Hawkr_Seller_V1alpha1_AppealUnavailableReason: SwiftProt
 
   /// 同一措施只能申覆一次。
   case alreadyAppealed // = 2
-
-  /// 終止合作的申覆期間已結束（Measure.appeal_deadline_time）。
   case appealWindowEnded // = 3
 
   /// 措施上有待處理的請求（申覆或解除請求）。
@@ -4481,9 +4479,6 @@ public nonisolated struct Hawkr_Seller_V1alpha1_Measure: @unchecked Sendable {
     set {_uniqueStorage()._etag = newValue}
   }
 
-  /// 賣家此刻能不能對這筆措施提出申覆：措施未撤銷、還沒申覆過、沒有待處理的請求（措施已結束而仍待處理的解除請求不算，它的 state 已是
-  /// CLOSED）、終止合作還在申覆期限內。由伺服器判斷，與 SubmitAppeal 的前置檢查是同一個規則（appeal_unavailabilities 為空），client 不用自己從
-  /// state 與 requests 推導。已結束的措施也可以申覆；預定生效（SCHEDULED）的措施可以申覆。
   public var canAppeal: Bool {
     get {_storage._canAppeal}
     set {_uniqueStorage()._canAppeal = newValue}
@@ -4544,8 +4539,6 @@ public nonisolated struct Hawkr_Seller_V1alpha1_Measure: @unchecked Sendable {
     set {_uniqueStorage()._terminationGround = newValue}
   }
 
-  /// 終止合作的申覆期限：生效（period.start_time）後 184 天（任何連續六個曆月的最大長度，不短於條款的「六個月」）；期限內（含預告期間）可以申覆，
-  /// 之後 can_appeal 是 false、appeal_unavailabilities 含 APPEAL_WINDOW_ENDED，已在期限內提出的申覆照常裁定。其他種類不設。
   public var appealDeadlineTime: SwiftProtobuf.Google_Protobuf_Timestamp {
     get {_storage._appealDeadlineTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
     set {_uniqueStorage()._appealDeadlineTime = newValue}

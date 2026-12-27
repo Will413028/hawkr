@@ -123,7 +123,7 @@ legacy-backlog「A7 social」段裡屬於檢舉面的 3 項（A7-5 對照現行�
 | 檢舉與案件的版本與 etag | S8 用案件版本（`TestProductTakedownUsesTheChosenSubmissionOfItsOwnCase`）；統一案件的後台指令帶案件 etag（`TestMarkReportIsAuditedVersionedAndClearable`、`TestChangeCaseSeverityWritesANoteAndOnlyWhileOpen`）；舊契約已刪除 |
 | 每次送出發事件，事件失敗整筆回滾 | 沿用既有 `ReportReceived`：`TestSubmitPublishesReportReceivedForEachSubmissionButNotForResends`、`TestSubmitEventFailureRollsBackTheReport`；舊事件已停發停訂（S9 B 段） |
 | 附件在送出的 transaction 內確認、只收 secure、每次至多 5 個 | 沿用，另加每筆累計 20 個；S8 由 `TestReportAttachmentsAreFivePerSubmissionAndTwentyPerReport` 守 |
-| 舊通報附件從不刪除 | 依 ADR `2026-12-27`「保留與清除」刪除該做法：三條清除路徑清掉（`TestReportAttachmentsAreClearedByTheThreeRetentionPaths`、`TestARetiredStoreReportersAttachmentsAreCleared`） |
+| 舊通報附件從不刪除 | 依 ADR `2026-12-27`「保留與清除」刪除該做法：只在保存期滿時清掉，帳號刪除與店家退場不提前清（`TestReportAttachmentsAreClearedOnlyByTheRetentionPeriod`、`TestARetiredStoreReportersAttachmentsAreKept`） |
 | 讀取佐證留 `evidence_accesses`、只有後台能讀 | S9 A 段：附件讀取改讀 `submission_evidence`，先寫紀錄、只有後台能讀（`TestReadingAReportAttachmentLeavesARecordAndClearedOnesAreNotFound`、`TestEvidenceReadIsRecordedBeforeTheBytesAreRead`） |
 | 已作為處分依據的通報不能判不成立、來源通報至多 20 筆 | 依統一案件設計 1.7 與第 3 節刪除舊 finding 表與 `source_report_ids`：檢舉來源由認定的 `case_id` 推導，不再挑通報，上限與「不成立的通報不能當依據」一併取消（`TestTakedownUsesTheSnapshotStoreAndRecordsTheMeasure`、`TestProductTakedownUsesTheChosenSubmissionOfItsOwnCase`） |
 | 短時限流 5 次／10 分鐘、10 次／小時（帳號） | 搬到 `httpapi/moderation`：`TestSubmitReportCountsTheAccountQuotasOfSubmitReport`、`TestFirstProductAndStoreReportsCountAgainstTheRateLimit`、`TestSubmitReportAndAddReportSupplementShareOneQuota`（送出與補充共用一份額度） |

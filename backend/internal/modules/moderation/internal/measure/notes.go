@@ -20,17 +20,25 @@ func (s *Service) CreateNote(ctx context.Context, in sanction.CreateMeasureNoteI
 	if err != nil {
 		return sanction.GovernanceNote{}, err
 	}
-	row, err := store.New(s.d.DB.Conn(ctx)).InsertGovernanceNote(ctx, store.InsertGovernanceNoteParams{
-		NoteID: uuid.NewV7(), MeasureID: &in.MeasureID, AdminID: in.AdminID, Body: body, Now: s.now(),
+	var note sanction.GovernanceNote
+	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		row, err := store.New(s.d.DB.Conn(ctx)).InsertGovernanceNote(ctx, store.InsertGovernanceNoteParams{
+			NoteID: uuid.NewV7(), MeasureID: &in.MeasureID, AdminID: in.AdminID, Body: body, Now: s.now(),
+		})
+		var pg *pgconn.PgError
+		if errors.As(err, &pg) && pg.Code == "23503" && pg.ConstraintName == "governance_notes_measure_id_fkey" {
+			return errMeasureNotFound(ctx)
+		}
+		if err != nil {
+			return err
+		}
+		note = sanction.GovernanceNote{ID: row.NoteID, AdminID: row.AdminID, Body: row.Body, CreatedAt: row.CreatedAt}
+		return s.audit(ctx, in.AdminID, in.Action, in.MeasureID, map[string]any{"note_id": row.NoteID.String()})
 	})
-	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "23503" && pg.ConstraintName == "governance_notes_measure_id_fkey" {
-		return sanction.GovernanceNote{}, errMeasureNotFound(ctx)
-	}
 	if err != nil {
 		return sanction.GovernanceNote{}, err
 	}
-	return sanction.GovernanceNote{ID: row.NoteID, AdminID: row.AdminID, Body: row.Body, CreatedAt: row.CreatedAt}, nil
+	return note, nil
 }
 
 func (s *Service) Notes(ctx context.Context, in sanction.MeasureNoteListInput) (sanction.NotePage, error) {

@@ -15,7 +15,7 @@ schema `moderation`（表在 `db/schema.sql`，發布的函式與複合型別在
 ## 模組內部結構
 
 - 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名與 River 登記。
-- `internal/model` 型別與值域；`report` 送出；`handle` 處理與結案；`retention` 檢舉說明與冪等紀錄的保存、買家刪除與店家退場訂閱者；`text` 伺服器句子（`make uitext`）；`view` 讀取與轉換；`store` 是 sqlc；`sanction` 型別；`ledger` 只寫列；`measure`、`governance` 見其 `AGENTS.md`。`buyermeasure` 買家處分與申覆。`repost` 重刊比對的排程與處置（`RepostQueue`、`Repost`，不變量見其 `AGENTS.md`）。`Retention`（`NewRetention`）是 worker 與事件組裝用的子集，不需要 social、seller。
+- `internal/model` 型別與值域；`report` 送出；`handle` 處理與結案；`retention` 檢舉說明與冪等紀錄的保存、買家刪除與店家退場時的冪等紀錄清除；`text` 伺服器句子（`make uitext`）；`view` 讀取與轉換；`store` 是 sqlc；`sanction` 型別；`ledger` 只寫列；`measure`、`governance` 見其 `AGENTS.md`。`buyermeasure` 買家處分與申覆。`repost` 重刊比對的排程與處置（`RepostQueue`、`Repost`，不變量見其 `AGENTS.md`）。`Retention`（`NewRetention`）是 worker 與事件組裝用的子集，不需要 social、seller。
 - 依賴圖的唯一來源是 `internal/arch/modules.go`；依賴 catalog、social、review、im、seller、identity、media、payment、buyer、ordering、`internal/platform/preservation`；不依賴 notification。
 
 ## 不變量
@@ -25,7 +25,7 @@ schema `moderation`（表在 `db/schema.sql`，發布的函式與複合型別在
 - 冪等：`request_id` 必填，`report_requests` 以 (檢舉人, `request_id`) 記下檢舉、送出序號與 `request_hash`；重送回第一次結果，先於額度與案件狀態；內容不同是 InvalidInput。對外不露案件 ID。
 - 每日上限（`model.DailyReportLimit`）是單一 upsert（`BumpDailyCount`），只算新檢舉（`TestConcurrentSubmitsAreCappedAtTheDailyLimit`、`TestAtTheLimitAResendSucceedsButANewTargetIsRefused`）。
 - 每次送出同 transaction 由目標 owner 凍結證據並放 `REPORT_CASE` hold；`report_submissions` 只存 owner kind 和 snapshot ID。結案更新 case hold，案件措施另加 `MEASURE` hold，待決申覆時不定期（`TestALateAppealKeepsTheSnapshotsUntilItIsDecided`）；期限由 `internal/platform/preservation` 管，清理由 owner 執行。
-- `moderation.purge_expired_reports` 依保存理由表清過期檢舉說明與冪等紀錄（`TestDescriptionsAreClearedWithTheSnapshots`、`TestReportRequestsArePurgedWithTheDescriptions`），案件與檢舉列留著。
+- `moderation.purge_expired_reports` 清過期檢舉說明、附件與冪等紀錄，可清時間只由 `retain.ClearableAt` 判斷（`TestDescriptionsAreClearedWithTheSnapshots`、`TestReportRequestsArePurgedWithTheDescriptions`），案件與檢舉列留著。
 - 對象必須存在而且公開可讀（補充例外：讀不到時只收文字），不能檢舉自己（含同帳號其他身分）；類別只能是 `policy.ReporterSelectableFor(種類)`。
 - `OpenReportCounts` 只算進行中案件（`closed_at IS NULL`）的檢舉，已結案案件的檢舉不算，沒有進行中檢舉的貼文不在結果裡（`TestOpenReportCountsCountsOnlyReportsInOpenCases`）；`SocialAdminService.ListPosts` 在 `httpapi/social` 組合它與 social 的 `ListAdminPosts`，moderation 不依賴 social 的後台讀取。
 - `Cases` 的 keyset 是開案時間（新到舊）或期限加 id；篩選空值是不篩、不合法回 InvalidInput（`TestCasesFilterByStateAndTargetKind`）。

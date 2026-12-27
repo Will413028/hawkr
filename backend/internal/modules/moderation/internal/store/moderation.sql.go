@@ -431,118 +431,6 @@ func (q *Queries) ClearReportMarkOfKind(ctx context.Context, arg ClearReportMark
 	return err
 }
 
-const clearReporterDescriptions = `-- name: ClearReporterDescriptions :execrows
-UPDATE moderation.report_submissions s SET description = NULL, order_no = NULL, cleared_at = $1::timestamptz
-FROM moderation.reports r
-WHERE r.id = s.report_id AND r.reporter_buyer_id = $2 AND s.cleared_at IS NULL AND (s.description IS NOT NULL OR s.order_no IS NOT NULL)
-`
-
-type ClearReporterDescriptionsParams struct {
-	Now             time.Time
-	ReporterBuyerID *int64
-}
-
-func (q *Queries) ClearReporterDescriptions(ctx context.Context, arg ClearReporterDescriptionsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, clearReporterDescriptions, arg.Now, arg.ReporterBuyerID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const clearReporterEvidence = `-- name: ClearReporterEvidence :many
-UPDATE moderation.submission_evidence e SET asset_id = NULL, object_key = NULL, cleared_at = $1::timestamptz
-FROM (
-    SELECT o.report_id, o.submission_seq, o.position, o.asset_id FROM moderation.submission_evidence o
-    JOIN moderation.reports r ON r.id = o.report_id
-    WHERE r.reporter_buyer_id = $2 AND o.cleared_at IS NULL
-    FOR UPDATE OF o
-) old
-WHERE e.report_id = old.report_id AND e.submission_seq = old.submission_seq AND e.position = old.position
-RETURNING old.asset_id::uuid AS asset_id
-`
-
-type ClearReporterEvidenceParams struct {
-	Now             time.Time
-	ReporterBuyerID *int64
-}
-
-func (q *Queries) ClearReporterEvidence(ctx context.Context, arg ClearReporterEvidenceParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, clearReporterEvidence, arg.Now, arg.ReporterBuyerID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var asset_id uuid.UUID
-		if err := rows.Scan(&asset_id); err != nil {
-			return nil, err
-		}
-		items = append(items, asset_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const clearStoreReporterDescriptions = `-- name: ClearStoreReporterDescriptions :execrows
-UPDATE moderation.report_submissions s SET description = NULL, order_no = NULL, cleared_at = $1::timestamptz
-FROM moderation.reports r
-WHERE r.id = s.report_id AND r.reporter_store_id = $2 AND s.cleared_at IS NULL AND (s.description IS NOT NULL OR s.order_no IS NOT NULL)
-`
-
-type ClearStoreReporterDescriptionsParams struct {
-	Now             time.Time
-	ReporterStoreID *int64
-}
-
-func (q *Queries) ClearStoreReporterDescriptions(ctx context.Context, arg ClearStoreReporterDescriptionsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, clearStoreReporterDescriptions, arg.Now, arg.ReporterStoreID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const clearStoreReporterEvidence = `-- name: ClearStoreReporterEvidence :many
-UPDATE moderation.submission_evidence e SET asset_id = NULL, object_key = NULL, cleared_at = $1::timestamptz
-FROM (
-    SELECT o.report_id, o.submission_seq, o.position, o.asset_id FROM moderation.submission_evidence o
-    JOIN moderation.reports r ON r.id = o.report_id
-    WHERE r.reporter_store_id = $2 AND o.cleared_at IS NULL
-    FOR UPDATE OF o
-) old
-WHERE e.report_id = old.report_id AND e.submission_seq = old.submission_seq AND e.position = old.position
-RETURNING old.asset_id::uuid AS asset_id
-`
-
-type ClearStoreReporterEvidenceParams struct {
-	Now             time.Time
-	ReporterStoreID *int64
-}
-
-func (q *Queries) ClearStoreReporterEvidence(ctx context.Context, arg ClearStoreReporterEvidenceParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, clearStoreReporterEvidence, arg.Now, arg.ReporterStoreID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var asset_id uuid.UUID
-		if err := rows.Scan(&asset_id); err != nil {
-			return nil, err
-		}
-		items = append(items, asset_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const closeCase = `-- name: CloseCase :execrows
 UPDATE moderation.cases
 SET decision = $1, decision_note = $2,
@@ -1261,11 +1149,7 @@ const listErasableBuyersWithReporterData = `-- name: ListErasableBuyersWithRepor
 SELECT eb.buyer_id FROM buyer.pub_erasable_buyers() AS eb
 WHERE eb.buyer_id > $1::bigint
   AND (
-    EXISTS (SELECT 1 FROM moderation.reports r JOIN moderation.report_submissions s ON s.report_id = r.id
-            WHERE r.reporter_buyer_id = eb.buyer_id AND s.cleared_at IS NULL AND (s.description IS NOT NULL OR s.order_no IS NOT NULL))
-    OR EXISTS (SELECT 1 FROM moderation.reports r JOIN moderation.submission_evidence e ON e.report_id = r.id
-               WHERE r.reporter_buyer_id = eb.buyer_id AND e.cleared_at IS NULL)
-    OR EXISTS (SELECT 1 FROM moderation.report_requests q WHERE q.reporter_buyer_id = eb.buyer_id)
+    EXISTS (SELECT 1 FROM moderation.report_requests q WHERE q.reporter_buyer_id = eb.buyer_id)
     OR EXISTS (SELECT 1 FROM moderation.reporter_daily_counts c WHERE c.reporter_buyer_id = eb.buyer_id)
   )
 ORDER BY eb.buyer_id
@@ -1297,83 +1181,40 @@ func (q *Queries) ListErasableBuyersWithReporterData(ctx context.Context, arg Li
 	return items, nil
 }
 
-const listExpiredDescriptions = `-- name: ListExpiredDescriptions :many
-SELECT r.id, r.reporter_buyer_id, r.reporter_store_id FROM moderation.reports r
+const listPurgeCandidates = `-- name: ListPurgeCandidates :many
+SELECT r.id, r.case_id FROM moderation.reports r
 JOIN moderation.cases c ON c.id = r.case_id
-WHERE c.closed_at IS NOT NULL AND c.closed_at < $1
+WHERE c.closed_at <= $1::timestamptz
   AND (EXISTS (SELECT 1 FROM moderation.report_submissions s
                WHERE s.report_id = r.id AND s.cleared_at IS NULL AND (s.description IS NOT NULL OR s.order_no IS NOT NULL))
-    OR EXISTS (SELECT 1 FROM moderation.submission_evidence e WHERE e.report_id = r.id AND e.cleared_at IS NULL))
+    OR EXISTS (SELECT 1 FROM moderation.submission_evidence e WHERE e.report_id = r.id AND e.cleared_at IS NULL)
+    OR EXISTS (SELECT 1 FROM moderation.report_requests q WHERE q.report_id = r.id))
   AND r.id > $2::uuid
 ORDER BY r.id
 LIMIT $3::int
-FOR UPDATE OF r
 `
 
-type ListExpiredDescriptionsParams struct {
-	Cutoff  *time.Time
-	AfterID uuid.UUID
-	MaxRows int32
+type ListPurgeCandidatesParams struct {
+	ClosedBy time.Time
+	AfterID  uuid.UUID
+	MaxRows  int32
 }
 
-type ListExpiredDescriptionsRow struct {
-	ID              uuid.UUID
-	ReporterBuyerID *int64
-	ReporterStoreID *int64
+type ListPurgeCandidatesRow struct {
+	ID     uuid.UUID
+	CaseID uuid.UUID
 }
 
-func (q *Queries) ListExpiredDescriptions(ctx context.Context, arg ListExpiredDescriptionsParams) ([]ListExpiredDescriptionsRow, error) {
-	rows, err := q.db.Query(ctx, listExpiredDescriptions, arg.Cutoff, arg.AfterID, arg.MaxRows)
+func (q *Queries) ListPurgeCandidates(ctx context.Context, arg ListPurgeCandidatesParams) ([]ListPurgeCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, listPurgeCandidates, arg.ClosedBy, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListExpiredDescriptionsRow{}
+	items := []ListPurgeCandidatesRow{}
 	for rows.Next() {
-		var i ListExpiredDescriptionsRow
-		if err := rows.Scan(&i.ID, &i.ReporterBuyerID, &i.ReporterStoreID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listExpiredReportRequests = `-- name: ListExpiredReportRequests :many
-SELECT q.report_id, q.reporter_buyer_id, q.reporter_store_id FROM moderation.report_requests q
-JOIN moderation.reports r ON r.id = q.report_id
-JOIN moderation.cases c ON c.id = r.case_id
-WHERE c.closed_at IS NOT NULL AND c.closed_at < $1 AND q.report_id > $2::uuid
-ORDER BY q.report_id
-LIMIT $3::int
-FOR UPDATE OF q
-`
-
-type ListExpiredReportRequestsParams struct {
-	Cutoff  *time.Time
-	AfterID uuid.UUID
-	MaxRows int32
-}
-
-type ListExpiredReportRequestsRow struct {
-	ReportID        uuid.UUID
-	ReporterBuyerID *int64
-	ReporterStoreID *int64
-}
-
-func (q *Queries) ListExpiredReportRequests(ctx context.Context, arg ListExpiredReportRequestsParams) ([]ListExpiredReportRequestsRow, error) {
-	rows, err := q.db.Query(ctx, listExpiredReportRequests, arg.Cutoff, arg.AfterID, arg.MaxRows)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListExpiredReportRequestsRow{}
-	for rows.Next() {
-		var i ListExpiredReportRequestsRow
-		if err := rows.Scan(&i.ReportID, &i.ReporterBuyerID, &i.ReporterStoreID); err != nil {
+		var i ListPurgeCandidatesRow
+		if err := rows.Scan(&i.ID, &i.CaseID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1659,6 +1500,51 @@ func (q *Queries) LockOpenStoreTargetCase(ctx context.Context, storeID *int64) (
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const lockPurgeReports = `-- name: LockPurgeReports :many
+SELECT r.id, r.case_id, r.reporter_buyer_id, r.reporter_store_id, c.subject_buyer_id, c.subject_store_id
+FROM moderation.reports r
+JOIN moderation.cases c ON c.id = r.case_id
+WHERE r.id = ANY ($1::uuid[])
+ORDER BY r.id
+FOR UPDATE OF r
+`
+
+type LockPurgeReportsRow struct {
+	ID              uuid.UUID
+	CaseID          uuid.UUID
+	ReporterBuyerID *int64
+	ReporterStoreID *int64
+	SubjectBuyerID  *int64
+	SubjectStoreID  *int64
+}
+
+func (q *Queries) LockPurgeReports(ctx context.Context, ids []uuid.UUID) ([]LockPurgeReportsRow, error) {
+	rows, err := q.db.Query(ctx, lockPurgeReports, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockPurgeReportsRow{}
+	for rows.Next() {
+		var i LockPurgeReportsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CaseID,
+			&i.ReporterBuyerID,
+			&i.ReporterStoreID,
+			&i.SubjectBuyerID,
+			&i.SubjectStoreID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockReportMark = `-- name: LockReportMark :one

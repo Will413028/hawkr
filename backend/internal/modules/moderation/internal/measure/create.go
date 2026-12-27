@@ -603,6 +603,7 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in sanction.Crea
 	created := sanction.MeasureCreated{
 		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: measureID, StoreID: in.StoreID, AccountID: locked.AccountID,
 		DerivedFromMeasureID: params.DerivedFromMeasureID, PrimaryCategory: primaryCategory, Kind: in.Kind, Basis: seller.MeasureBasis(params.Basis), StartsAt: params.StartsAt, EndsAt: in.EndsAt, Contents: contents, EvidenceSnapshots: evidenceSnapshots,
+		AppealDeadline: sanction.AppealDeadline(in.Kind, now, params.StartsAt),
 	}
 	if in.Risk != nil {
 		created.RiskGround = &in.Risk.Ground

@@ -218,16 +218,24 @@ SELECT *
 FROM moderation.violations
 WHERE id = sqlc.arg(id);
 
--- name: ListExpiredDescriptions :many
-SELECT r.id, r.reporter_buyer_id, r.reporter_store_id FROM moderation.reports r
+-- name: ListPurgeCandidates :many
+SELECT r.id, r.case_id FROM moderation.reports r
 JOIN moderation.cases c ON c.id = r.case_id
-WHERE c.closed_at IS NOT NULL AND c.closed_at < sqlc.arg(cutoff)
+WHERE c.closed_at <= sqlc.arg(closed_by)::timestamptz
   AND (EXISTS (SELECT 1 FROM moderation.report_submissions s
                WHERE s.report_id = r.id AND s.cleared_at IS NULL AND (s.description IS NOT NULL OR s.order_no IS NOT NULL))
-    OR EXISTS (SELECT 1 FROM moderation.submission_evidence e WHERE e.report_id = r.id AND e.cleared_at IS NULL))
+    OR EXISTS (SELECT 1 FROM moderation.submission_evidence e WHERE e.report_id = r.id AND e.cleared_at IS NULL)
+    OR EXISTS (SELECT 1 FROM moderation.report_requests q WHERE q.report_id = r.id))
   AND r.id > sqlc.arg(after_id)::uuid
 ORDER BY r.id
-LIMIT sqlc.arg(max_rows)::int
+LIMIT sqlc.arg(max_rows)::int;
+
+-- name: LockPurgeReports :many
+SELECT r.id, r.case_id, r.reporter_buyer_id, r.reporter_store_id, c.subject_buyer_id, c.subject_store_id
+FROM moderation.reports r
+JOIN moderation.cases c ON c.id = r.case_id
+WHERE r.id = ANY (sqlc.arg(ids)::uuid[])
+ORDER BY r.id
 FOR UPDATE OF r;
 
 -- name: ClearDescriptionsByID :execrows
@@ -244,55 +252,14 @@ FROM (
 WHERE e.report_id = old.report_id AND e.submission_seq = old.submission_seq AND e.position = old.position
 RETURNING old.asset_id::uuid AS asset_id;
 
--- name: ClearReporterEvidence :many
-UPDATE moderation.submission_evidence e SET asset_id = NULL, object_key = NULL, cleared_at = sqlc.arg(now)::timestamptz
-FROM (
-    SELECT o.report_id, o.submission_seq, o.position, o.asset_id FROM moderation.submission_evidence o
-    JOIN moderation.reports r ON r.id = o.report_id
-    WHERE r.reporter_buyer_id = sqlc.arg(reporter_buyer_id) AND o.cleared_at IS NULL
-    FOR UPDATE OF o
-) old
-WHERE e.report_id = old.report_id AND e.submission_seq = old.submission_seq AND e.position = old.position
-RETURNING old.asset_id::uuid AS asset_id;
-
--- name: ClearReporterDescriptions :execrows
-UPDATE moderation.report_submissions s SET description = NULL, order_no = NULL, cleared_at = sqlc.arg(now)::timestamptz
-FROM moderation.reports r
-WHERE r.id = s.report_id AND r.reporter_buyer_id = sqlc.arg(reporter_buyer_id) AND s.cleared_at IS NULL AND (s.description IS NOT NULL OR s.order_no IS NOT NULL);
-
 -- name: DeleteReporterRequests :execrows
 DELETE FROM moderation.report_requests WHERE reporter_buyer_id = sqlc.arg(reporter_buyer_id);
-
--- name: ListExpiredReportRequests :many
-SELECT q.report_id, q.reporter_buyer_id, q.reporter_store_id FROM moderation.report_requests q
-JOIN moderation.reports r ON r.id = q.report_id
-JOIN moderation.cases c ON c.id = r.case_id
-WHERE c.closed_at IS NOT NULL AND c.closed_at < sqlc.arg(cutoff) AND q.report_id > sqlc.arg(after_id)::uuid
-ORDER BY q.report_id
-LIMIT sqlc.arg(max_rows)::int
-FOR UPDATE OF q;
 
 -- name: DeleteReportRequestsByReport :execrows
 DELETE FROM moderation.report_requests WHERE report_id = ANY (sqlc.arg(report_ids)::uuid[]);
 
 -- name: DeleteReporterDailyCount :execrows
 DELETE FROM moderation.reporter_daily_counts WHERE reporter_buyer_id = sqlc.arg(reporter_buyer_id);
-
--- name: ClearStoreReporterDescriptions :execrows
-UPDATE moderation.report_submissions s SET description = NULL, order_no = NULL, cleared_at = sqlc.arg(now)::timestamptz
-FROM moderation.reports r
-WHERE r.id = s.report_id AND r.reporter_store_id = sqlc.arg(reporter_store_id) AND s.cleared_at IS NULL AND (s.description IS NOT NULL OR s.order_no IS NOT NULL);
-
--- name: ClearStoreReporterEvidence :many
-UPDATE moderation.submission_evidence e SET asset_id = NULL, object_key = NULL, cleared_at = sqlc.arg(now)::timestamptz
-FROM (
-    SELECT o.report_id, o.submission_seq, o.position, o.asset_id FROM moderation.submission_evidence o
-    JOIN moderation.reports r ON r.id = o.report_id
-    WHERE r.reporter_store_id = sqlc.arg(reporter_store_id) AND o.cleared_at IS NULL
-    FOR UPDATE OF o
-) old
-WHERE e.report_id = old.report_id AND e.submission_seq = old.submission_seq AND e.position = old.position
-RETURNING old.asset_id::uuid AS asset_id;
 
 -- name: DeleteStoreReporterRequests :execrows
 DELETE FROM moderation.report_requests WHERE reporter_store_id = sqlc.arg(reporter_store_id);
@@ -404,11 +371,7 @@ GROUP BY case_id;
 SELECT eb.buyer_id FROM buyer.pub_erasable_buyers() AS eb
 WHERE eb.buyer_id > sqlc.arg(after_id)::bigint
   AND (
-    EXISTS (SELECT 1 FROM moderation.reports r JOIN moderation.report_submissions s ON s.report_id = r.id
-            WHERE r.reporter_buyer_id = eb.buyer_id AND s.cleared_at IS NULL AND (s.description IS NOT NULL OR s.order_no IS NOT NULL))
-    OR EXISTS (SELECT 1 FROM moderation.reports r JOIN moderation.submission_evidence e ON e.report_id = r.id
-               WHERE r.reporter_buyer_id = eb.buyer_id AND e.cleared_at IS NULL)
-    OR EXISTS (SELECT 1 FROM moderation.report_requests q WHERE q.reporter_buyer_id = eb.buyer_id)
+    EXISTS (SELECT 1 FROM moderation.report_requests q WHERE q.reporter_buyer_id = eb.buyer_id)
     OR EXISTS (SELECT 1 FROM moderation.reporter_daily_counts c WHERE c.reporter_buyer_id = eb.buyer_id)
   )
 ORDER BY eb.buyer_id

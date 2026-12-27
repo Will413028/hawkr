@@ -359,7 +359,7 @@ test("measureJson maps the termination fields onto the wire shape the generated 
 			terminationGround: "NOTICE",
 			appealDeadlineTime: "2027-05-04T02:00:00Z",
 			appealUnavailabilities: [
-				{ reason: "APPEAL_WINDOW_ENDED", message: "終止合作的申覆期限已過" },
+				{ reason: "APPEAL_WINDOW_ENDED", message: "申覆期限已過" },
 				{
 					reason: "REQUEST_PENDING",
 					message: "這筆措施有待處理的解除請求，審核完成後才能申覆",
@@ -379,7 +379,7 @@ test("measureJson maps the termination fields onto the wire shape the generated 
 	assert.deepEqual(
 		parsed.appealUnavailabilities.map((u) => [u.reason, u.message?.message]),
 		[
-			[AppealUnavailableReason.APPEAL_WINDOW_ENDED, "終止合作的申覆期限已過"],
+			[AppealUnavailableReason.APPEAL_WINDOW_ENDED, "申覆期限已過"],
 			[
 				AppealUnavailableReason.REQUEST_PENDING,
 				"這筆措施有待處理的解除請求，審核完成後才能申覆",

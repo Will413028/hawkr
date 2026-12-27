@@ -117,15 +117,19 @@
 
 檢舉不存結果：`Case` 回傳的每筆檢舉的結果由所屬案件的決定推導：案件進行中不設值（契約的 `outcome` 是 optional，`REPORT_OUTCOME_PENDING` 已刪並保留號碼與名稱），`VIOLATION` 與 `NO_VIOLATION` 照案件。不沿用 seller 的逐筆 outcome。
 
-## 5. 快照保留期
+## 5. 快照保留期與檢舉資料清除
 
-`platform/preservation` 擁有跨模組的 holder holds。開案時的 `REPORT_CASE` hold 在結案 transaction 設為結案時間加保存理由表中適用的最晚 `APPEAL` 期限；買家提出申覆的同一交易把相關案件的 hold 改成不定期，裁定、撤銷或刪帳號關閉後、案件已結案且沒有其他待決申覆時，從那一刻起重設期限（`TestALateAppealKeepsTheSnapshotsUntilItIsDecided`）；措施引用同一快照時另有 `MEASURE` hold，撤銷或店家退場只更新該措施的 hold。處分的 `StoreRetired` 路徑不能縮短仍開啟案件的 hold。moderation 每日清除檢舉說明與冪等紀錄（檢舉人的買家帳號、或檢舉店家與其店主帳號被依法保留時跳過，解除後下次清）；案件與檢舉列保留。
+一件案件的資料可不可以清，只有一個判斷：`internal/retain.ClearableAt`。起算點是「結案時間」與「該案件各處分（含隱藏、含已撤銷者）的申覆期限」中較晚者，加保存理由表的 `APPEAL`（184 天）；案件未結案、有待決申覆、或任何一方（檢舉人、被檢舉方、其帳號）有法律保存時不可清。申覆期限是措施建立時間加 184 天，終止合作從生效時間起算（`sanction.AppealDeadline`）。守門：`TestCaseDataIsClearableOnlyAfterEveryConditionHasPassed`、`TestCaseDataClearsAtTheLaterOfClosingAndTheAppealDeadline`、`TestAnyPartysLegalHoldKeepsTheCaseData`。
+
+`platform/preservation` 擁有跨模組的 holder holds。開案時的 `REPORT_CASE` hold 在結案 transaction 設為上述可清時間；買家或賣家提出申覆的同一交易把相關案件的 hold 改成不定期，裁定、撤銷或刪帳號關閉後、沒有其他待決申覆時重設回可清時間，不從裁定時間起算（`TestALateAppealKeepsTheSnapshotsUntilItIsDecided`）。措施引用同一快照時另有 `MEASURE` hold，撤銷或店家退場只更新該措施的 hold。處分的 `StoreRetired` 路徑不能縮短仍開啟案件的 hold。
+
+`moderation.purge_expired_reports` 每日清除可清案件的說明、訂單編號、附件與冪等紀錄，案件列、檢舉列、送出列與讀取紀錄（`evidence_accesses`）保留。SQL 只挑候選（已結案滿 184 天且還有資料），鎖住案件列與檢舉列後用同一個函式重新判斷（`TestPurgeCandidatesAreASupersetOfWhatTheRuleClears`、`TestPurgeConcurrentWithAppealsDoesNotDeadlock`、`TestPurgeConcurrentWithAttachmentReadsDoesNotDeadlock`）。
 
 owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 active preservation hold 的 snapshot，並對其 SECURE 副本呼叫 `MarkDeleted`。沒有 grace：最後一個 preservation hold 到期或釋放後，快照立即可刪。快照內容所屬的一方（作者、快照的店家、評價與聊天的買家）帳號或店家被依法保留時也不刪。作者刪除、買家 PII 清除與社群／聊天店家退場 purge 也跳過 active-held 快照；social 與 im 的 `StoreRetired` 訂閱仍用來排內容 purge，與 evidence hold lifecycle 分開。
 
-檢舉人資料（買家）：停用事件不動；`BuyerErasable` 排 `moderation.erase_reporter`，清掉他全部檢舉的說明、附件（`submission_evidence` 留列、清掉檔案參照並請 media 刪除）與 `reporter_daily_counts` 的列（含同一帳號的歷史身分）；檢舉列與 `reporter_buyer_id`（假名鍵）留著（A7-D21）。`moderation.erase_reporter_sweep`（每 15 分鐘）重排可清除買家中還有說明、冪等紀錄或每日計數的人。
+檢舉人帳號刪除不提前清說明與附件。`BuyerErasable` 排 `moderation.erase_reporter`，只刪他的 `report_requests`（含請求內容雜湊）與 `reporter_daily_counts`（含同一帳號的歷史身分）；檢舉列與 `reporter_buyer_id`（假名鍵）留著（A7-D21）。店家退場同樣只刪該店的這兩種列。`moderation.erase_reporter_sweep`（每 15 分鐘）重排可清除買家中還有冪等紀錄或每日計數的人。
 
-鎖順序：送出先做不鎖的 quota 預檢，再取得 owner 列鎖與凍結快照，最後才鎖 moderation case 並重查、增加 quota；超額回滾整筆交易。跨模組列依 backend 全域底層到上層的順序取得，並列出 FK 隱含鎖的影響（backend/AGENTS.md 規則 4）。結案在擁有者寫完、認定與措施寫入之前鎖案件列並核對版本，之後關閉案件列、發布結案與稽核事件，`SetUntil` 最後更新 preservation holder。清除 job 在自己的 transaction 鎖 `reports`、`reporter_daily_counts`。
+鎖順序：送出先做不鎖的 quota 預檢，再取得 owner 列鎖與凍結快照，最後才鎖 moderation case 並重查、增加 quota；超額回滾整筆交易。跨模組列依 backend 全域底層到上層的順序取得，並列出 FK 隱含鎖的影響（backend/AGENTS.md 規則 4）。結案在擁有者寫完、認定與措施寫入之前鎖案件列並核對版本，之後關閉案件列、發布結案與稽核事件，`SetUntil` 最後更新 preservation holder。清除 job 在自己的 transaction 依序鎖 `cases`、`reports`；申覆送出與裁定也先鎖案件列。
 
 ## 6. 終態與觸發
 

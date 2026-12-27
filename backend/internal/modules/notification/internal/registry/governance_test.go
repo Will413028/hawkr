@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -260,6 +261,31 @@ func TestAResumedStoreThatIsStillSuspendedIsNotToldItCanTakeOrders(t *testing.T)
 		_, ok, err := e.Expand(context.Background(), r, raw)
 		if err != nil || ok != want {
 			t.Errorf("停權=%v：寄送=%v（%v），預期 %v", suspended, ok, err, want)
+		}
+	}
+}
+
+func TestStoreMeasureNoticesStateTheAppealDeadline(t *testing.T) {
+	deadline := time.Date(2027, 5, 26, 2, 0, 0, 0, time.UTC)
+	const sentence = "如有異議，可在 2027/05/26 10:00 前提出一次申覆。"
+	for name, params := range map[string]any{
+		"store_measure_issued":     StoreMeasureIssuedParams{StoreID: 11, MeasureID: exampleMeasureID, Kind: MeasureKindWarning, OccurredAt: exampleAt, AppealDeadline: &deadline},
+		"store_content_taken_down": StoreContentTakenDownParams{StoreID: 11, MeasureID: exampleMeasureID, ItemCount: 1, OccurredAt: exampleAt, AppealDeadline: &deadline},
+	} {
+		e, ok := Lookup(name)
+		if !ok {
+			t.Fatalf("沒有 %s", name)
+		}
+		raw, err := json.Marshal(params)
+		if err != nil {
+			t.Fatal(err)
+		}
+		content, err := e.Render(uitext.ZhTW, raw)
+		if err != nil {
+			t.Fatalf("%s：%v", name, err)
+		}
+		if body := content.Body; !strings.HasSuffix(body, sentence) {
+			t.Errorf("%s 要寫出申覆期限：%q", name, body)
 		}
 	}
 }

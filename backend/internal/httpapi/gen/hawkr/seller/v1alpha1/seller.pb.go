@@ -1821,8 +1821,7 @@ const (
 	// 措施已撤銷。
 	AppealUnavailableReason_APPEAL_UNAVAILABLE_REASON_REVOKED AppealUnavailableReason = 1
 	// 同一措施只能申覆一次。
-	AppealUnavailableReason_APPEAL_UNAVAILABLE_REASON_ALREADY_APPEALED AppealUnavailableReason = 2
-	// 終止合作的申覆期間已結束（Measure.appeal_deadline_time）。
+	AppealUnavailableReason_APPEAL_UNAVAILABLE_REASON_ALREADY_APPEALED    AppealUnavailableReason = 2
 	AppealUnavailableReason_APPEAL_UNAVAILABLE_REASON_APPEAL_WINDOW_ENDED AppealUnavailableReason = 3
 	// 措施上有待處理的請求（申覆或解除請求）。
 	AppealUnavailableReason_APPEAL_UNAVAILABLE_REASON_REQUEST_PENDING AppealUnavailableReason = 4
@@ -7939,11 +7938,8 @@ type Measure struct {
 	Period     *MeasurePeriod         `protobuf:"bytes,8,opt,name=period,proto3" json:"period,omitempty"`
 	CreateTime *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
 	// 提出申覆時帶的版本；由賣家看得到的版本產生，平台寫內部註記、調整複審期限都不改變它。
-	Etag string `protobuf:"bytes,10,opt,name=etag,proto3" json:"etag,omitempty"`
-	// 賣家此刻能不能對這筆措施提出申覆：措施未撤銷、還沒申覆過、沒有待處理的請求（措施已結束而仍待處理的解除請求不算，它的 state 已是
-	// CLOSED）、終止合作還在申覆期限內。由伺服器判斷，與 SubmitAppeal 的前置檢查是同一個規則（appeal_unavailabilities 為空），client 不用自己從
-	// state 與 requests 推導。已結束的措施也可以申覆；預定生效（SCHEDULED）的措施可以申覆。
-	CanAppeal bool `protobuf:"varint,11,opt,name=can_appeal,json=canAppeal,proto3" json:"can_appeal,omitempty"`
+	Etag      string `protobuf:"bytes,10,opt,name=etag,proto3" json:"etag,omitempty"`
+	CanAppeal bool   `protobuf:"varint,11,opt,name=can_appeal,json=canAppeal,proto3" json:"can_appeal,omitempty"`
 	// 已撤銷時的原因。沒有撤銷時是 UNSPECIFIED。
 	RevokeReason RevokeReason `protobuf:"varint,12,opt,name=revoke_reason,json=revokeReason,proto3,enum=hawkr.seller.v1alpha1.RevokeReason" json:"revoke_reason,omitempty"`
 	// 賣家此刻能不能請求解除：RISK 依據、措施生效中、沒有待處理的請求（申覆或解除請求）、不在冷卻期。由伺服器判斷，與
@@ -7962,9 +7958,7 @@ type Measure struct {
 	// can_request_remediation 是 true 時是空的，反之不為空，兩者來自同一個規則。冷卻期結束的時間另見 next_remediation_time，message 已帶好格式化的時間。
 	RemediationUnavailabilities []*RemediationUnavailability `protobuf:"bytes,17,rep,name=remediation_unavailabilities,json=remediationUnavailabilities,proto3" json:"remediation_unavailabilities,omitempty"`
 	// 終止合作（kind 是 TERMINATION）的事由；其他種類是 UNSPECIFIED。
-	TerminationGround TerminationGround `protobuf:"varint,18,opt,name=termination_ground,json=terminationGround,proto3,enum=hawkr.seller.v1alpha1.TerminationGround" json:"termination_ground,omitempty"`
-	// 終止合作的申覆期限：生效（period.start_time）後 184 天（任何連續六個曆月的最大長度，不短於條款的「六個月」）；期限內（含預告期間）可以申覆，
-	// 之後 can_appeal 是 false、appeal_unavailabilities 含 APPEAL_WINDOW_ENDED，已在期限內提出的申覆照常裁定。其他種類不設。
+	TerminationGround  TerminationGround      `protobuf:"varint,18,opt,name=termination_ground,json=terminationGround,proto3,enum=hawkr.seller.v1alpha1.TerminationGround" json:"termination_ground,omitempty"`
 	AppealDeadlineTime *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=appeal_deadline_time,json=appealDeadlineTime,proto3" json:"appeal_deadline_time,omitempty"`
 	// 不能申覆的原因，依優先序排列（已撤銷、已申覆過、申覆期限已過、有審核中的請求）；can_appeal 是 true 時是空的，反之不為空，兩者來自同一個
 	// 規則（與 SubmitAppeal 的前置檢查相同），client 顯示第一個的 message，不自己推導。

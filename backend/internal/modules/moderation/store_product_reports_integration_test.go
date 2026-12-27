@@ -286,42 +286,48 @@ func TestResendingAReportWithAttachmentsReturnsTheFirstResult(t *testing.T) {
 	}
 }
 
-func TestReportAttachmentsAreClearedByTheThreeRetentionPaths(t *testing.T) {
+func TestReportAttachmentsAreClearedOnlyByTheRetentionPeriod(t *testing.T) {
 	t.Parallel()
-	for name, clear := range map[string]func(t *testing.T, f *fixture, reporter int64){
-		"保存期滿": func(t *testing.T, f *fixture, _ int64) {
-			f.advance(retention.Period(retention.Appeal) + time.Hour)
-			must(t, f.module.Retention().PurgeExpiredReports(context.Background()))
-		},
-		"帳號可清除": func(t *testing.T, f *fixture, reporter int64) {
-			must(t, f.module.Retention().EraseReporter(context.Background(), reporter, f.accountOfBuyer(t, reporter)))
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			f := setup(t)
-			s := f.shop(t)
-			reporter, _ := f.newBuyer(t)
-			in := storeReport(reporter, storeTarget(s.storeID), policy.Fraud)
-			var assets []uuid.UUID
-			in.EvidenceTokens, assets = f.attachments(t, f.accountOfBuyer(t, reporter), 2)
-			r := f.send(t, in)
-			f.dismiss(t, r.Case)
-			clear(t, f, reporter)
-			if n := f.count(t, "SELECT count(*) FROM moderation.submission_evidence WHERE cleared_at IS NOT NULL AND asset_id IS NULL AND object_key IS NULL"); n != 2 {
-				t.Errorf("附件參照要清掉：%d", n)
-			}
-			if n := f.count(t, "SELECT count(*) FROM moderation.report_submissions WHERE description IS NULL AND cleared_at IS NOT NULL"); n != 1 {
-				t.Errorf("說明要清掉：%d", n)
-			}
-			if n := f.deletionsRequested(t, assets); n != 2 {
-				t.Errorf("附件檔案要登記刪除：%d", n)
-			}
-		})
+	f := setup(t)
+	ctx := context.Background()
+	s := f.shop(t)
+	reporter, account := f.newBuyer(t)
+	in := storeReport(reporter, storeTarget(s.storeID), policy.Fraud)
+	var assets []uuid.UUID
+	in.EvidenceTokens, assets = f.attachments(t, account, 2)
+	r := f.send(t, in)
+	must(t, mustV[FileContent](t)(f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceReport, RefID: r.Report.ID, Position: 0})).Body.Close())
+	f.dismiss(t, r.Case)
+	const cleared = "SELECT count(*) FROM moderation.submission_evidence WHERE cleared_at IS NOT NULL AND asset_id IS NULL AND object_key IS NULL"
+	must(t, f.module.Retention().EraseReporter(ctx, reporter, account))
+	if n := f.count(t, cleared); n != 0 {
+		t.Fatalf("檢舉人帳號可清除不提前清附件：%d", n)
+	}
+	f.advance(retention.Period(retention.Appeal) - time.Second)
+	must(t, f.module.Retention().PurgeExpiredReports(ctx))
+	if n := f.count(t, cleared); n != 0 {
+		t.Fatalf("期滿前一秒不清：%d", n)
+	}
+	f.advance(time.Second)
+	must(t, f.module.Retention().PurgeExpiredReports(ctx))
+	if n := f.count(t, cleared); n != 2 {
+		t.Errorf("附件參照要清掉：%d", n)
+	}
+	if n := f.count(t, "SELECT count(*) FROM moderation.report_submissions WHERE description IS NULL AND order_no IS NULL AND cleared_at IS NOT NULL"); n != 1 {
+		t.Errorf("說明與訂單參照要清掉：%d", n)
+	}
+	if n := f.deletionsRequested(t, assets); n != 2 {
+		t.Errorf("附件檔案要登記刪除：%d", n)
+	}
+	if n := f.count(t, "SELECT count(*) FROM moderation.evidence_accesses WHERE report_id = $1", r.Report.ID); n != 1 {
+		t.Errorf("讀取紀錄要留著：%d", n)
+	}
+	if _, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceReport, RefID: r.Report.ID, Position: 0}); apperr.KindOf(err) != apperr.KindNotFound {
+		t.Errorf("清掉的附件讀不到：%v", err)
 	}
 }
 
-func TestARetiredStoreReportersAttachmentsAreCleared(t *testing.T) {
+func TestARetiredStoreReportersAttachmentsAreKept(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -337,8 +343,8 @@ func TestARetiredStoreReportersAttachmentsAreCleared(t *testing.T) {
 	if _, err := f.seller.PurgePII(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if n := f.count(t, "SELECT count(*) FROM moderation.submission_evidence WHERE cleared_at IS NULL"); n != 0 || f.deletionsRequested(t, assets) != 1 {
-		t.Fatalf("店家退場要清掉它送出的附件：未清 %d", n)
+	if n := f.count(t, "SELECT count(*) FROM moderation.submission_evidence WHERE cleared_at IS NULL"); n != 1 || f.deletionsRequested(t, assets) != 0 {
+		t.Fatalf("店家退場不提前清它送出的附件：未清 %d", n)
 	}
 }
 
