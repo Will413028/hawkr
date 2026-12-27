@@ -34,6 +34,17 @@ func (s *Service) lockAccount(ctx context.Context, accountID int64) error {
 	return nil
 }
 
+func (s *Service) refuseSuspended(ctx context.Context, accountID int64) error {
+	account, err := s.d.Accounts.Account(ctx, accountID)
+	if err != nil {
+		return fmt.Errorf("讀取帳號：%w", err)
+	}
+	if account.Suspended {
+		return apperr.DeveloperOnly(apperr.KindPermissionDenied, "the account is suspended and cannot perform this action").WithReason(apperr.ReasonAccountSuspended)
+	}
+	return nil
+}
+
 func (s *Service) RegisterDeviceToken(ctx context.Context, accountID int64, app App, token string) error {
 	l := uitext.LocaleFrom(ctx)
 	switch {
@@ -49,6 +60,9 @@ func (s *Service) RegisterDeviceToken(ctx context.Context, accountID int64, app 
 			}
 		}
 		if err := s.lockAccount(ctx, accountID); err != nil {
+			return err
+		}
+		if err := s.refuseSuspended(ctx, accountID); err != nil {
 			return err
 		}
 		return store.New(s.d.DB.Conn(ctx)).UpsertDeviceToken(ctx, store.UpsertDeviceTokenParams{Token: token, AccountID: accountID, App: string(app), Now: s.d.Now()})

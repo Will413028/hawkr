@@ -6,7 +6,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
@@ -27,20 +26,19 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() Deps {
 		return Deps{
-			DB:         &db.DB{},
-			Jobs:       &jobs.Client{},
-			Events:     events.NewBus(),
-			Social:     &social.Module{},
-			Review:     &review.Module{},
-			IM:         &im.Module{},
-			Seller:     &seller.Module{},
-			Buyer:      &buyer.Module{},
-			Suspension: &accountsuspension.Module{},
-			Catalog:    &catalog.Module{},
-			Identity:   &identity.Module{},
-			Media:      &media.Module{},
-			Payment:    &payment.Module{},
-			Calendar:   &bizcalendar.Store{},
+			DB:       &db.DB{},
+			Jobs:     &jobs.Client{},
+			Events:   events.NewBus(),
+			Social:   &social.Module{},
+			Review:   &review.Module{},
+			IM:       &im.Module{},
+			Seller:   &seller.Module{},
+			Buyer:    &buyer.Module{},
+			Catalog:  &catalog.Module{},
+			Identity: &identity.Module{},
+			Media:    &media.Module{},
+			Payment:  &payment.Module{},
+			Calendar: &bizcalendar.Store{},
 
 			ContentMatch: &contentmatch.Module{},
 			NewID:        uuid.NewV7,
@@ -49,20 +47,19 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 	}
 	New(complete())
 	for name, drop := range map[string]func(*Deps){
-		"DB":         func(d *Deps) { d.DB = nil },
-		"Jobs":       func(d *Deps) { d.Jobs = nil },
-		"Events":     func(d *Deps) { d.Events = nil },
-		"Social":     func(d *Deps) { d.Social = nil },
-		"Review":     func(d *Deps) { d.Review = nil },
-		"IM":         func(d *Deps) { d.IM = nil },
-		"Seller":     func(d *Deps) { d.Seller = nil },
-		"Buyer":      func(d *Deps) { d.Buyer = nil },
-		"Suspension": func(d *Deps) { d.Suspension = nil },
-		"Catalog":    func(d *Deps) { d.Catalog = nil },
-		"Identity":   func(d *Deps) { d.Identity = nil },
-		"Media":      func(d *Deps) { d.Media = nil },
-		"Payment":    func(d *Deps) { d.Payment = nil },
-		"Calendar":   func(d *Deps) { d.Calendar = nil },
+		"DB":       func(d *Deps) { d.DB = nil },
+		"Jobs":     func(d *Deps) { d.Jobs = nil },
+		"Events":   func(d *Deps) { d.Events = nil },
+		"Social":   func(d *Deps) { d.Social = nil },
+		"Review":   func(d *Deps) { d.Review = nil },
+		"IM":       func(d *Deps) { d.IM = nil },
+		"Seller":   func(d *Deps) { d.Seller = nil },
+		"Buyer":    func(d *Deps) { d.Buyer = nil },
+		"Catalog":  func(d *Deps) { d.Catalog = nil },
+		"Identity": func(d *Deps) { d.Identity = nil },
+		"Media":    func(d *Deps) { d.Media = nil },
+		"Payment":  func(d *Deps) { d.Payment = nil },
+		"Calendar": func(d *Deps) { d.Calendar = nil },
 
 		"ContentMatch": func(d *Deps) { d.ContentMatch = nil },
 		"NewID":        func(d *Deps) { d.NewID = nil },

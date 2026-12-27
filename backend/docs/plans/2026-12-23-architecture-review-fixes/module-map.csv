@@ -155,14 +155,11 @@ port,discovery.Collections,實作者：catalog,,正向且已在表,不變,
 port,delegation.Identity,實作者：identity,,正向且已在表,不變,
 port,delegation.Seller,實作者：seller,,正向且已在表,不變,
 port,delegation.Social,實作者：social,,正向且已在表,不變,
-port,accountsuspension.Identity,實作者：identity,,正向且已在表,步驟 11：隨 accountsuspension 刪除，由 moderation 呼叫 identity,
-port,accountsuspension.Seller,實作者：seller,,正向且已在表,步驟 11：隨 accountsuspension 刪除，由 moderation 呼叫 identity,
 port,moderation.Social,實作者：social,,正向且已在表,步驟 11：保留在擴大後的 moderation,
 port,moderation.Review,實作者：review,,正向且已在表,步驟 11：保留在擴大後的 moderation,
 port,moderation.IM,實作者：im,,正向且已在表,步驟 11：保留在擴大後的 moderation,
 port,moderation.Seller,實作者：seller,,正向且已在表,步驟 11：保留在擴大後的 moderation,
 port,moderation.Buyer,實作者：buyer,,正向且已在表,步驟 11：保留在擴大後的 moderation,
-port,moderation.Suspension,實作者：accountsuspension,,正向且已在表,步驟 11：保留在擴大後的 moderation,
 port,seller.Identity,實作者：identity,,正向且已在表,不變,
 port,seller.Media,實作者：media,,正向且已在表,不變,
 port,seller.Payment,實作者：payment,,正向且已在表,不變,
@@ -203,8 +200,7 @@ lock,offboarding/internal/request/request.go:Service.lockParticipants#Buyer.Lock
 lock,offboarding/internal/request/request.go:Service.lockParticipants#Seller.LockForDeletion,seller.LockForDeletion,,違反時：刪除與關店、成交交錯,保留同步鎖,法律義務
 lock,offboarding/internal/request/closing.go:Service.AdvanceClosingStore#Seller.LockForDeletion,seller.LockForDeletion,,違反時：關閉時條件已不成立,保留同步鎖,資料一致
 lock,offboarding/internal/request/closing.go:Service.cancelOne#Seller.LockForDeletion,seller.LockForDeletion,,違反時：撤銷終止與取消訂單交錯,保留同步鎖,資料一致
-lock,accountsuspension/accountsuspension.go:Module.Suspend#Identity.LockAccount,identity.LockAccount,,違反時：停權中又開出店,保留同步鎖（步驟 11 搬到 moderation）,法律義務
-lock,accountsuspension/accountsuspension.go:Module.Unsuspend#Identity.LockAccount,identity.LockAccount,,違反時：對已刪帳號寫解除紀錄,保留同步鎖（步驟 11 搬到 moderation）,法律義務
+lock,moderation/internal/handle/handle.go:Service.suspend#Identity.LockAccount,identity.LockAccount,,違反時：停權中又開出店,保留同步鎖,法律義務
 lock,seller/internal/onboarding/onboarding.go:Service.Apply#Identity.LockAccount,identity.LockAccount,,違反時：已刪或停權中的帳號拿到店家,保留同步鎖,法律義務
 lock,seller/internal/closing/closing.go:Service.changeOwnStore#Identity.LockAccount,identity.LockAccount,,違反時：賣家角色與店家狀態不一致,保留同步鎖（隨入口搬到 offboarding）,法律義務
 lock,seller/internal/closing/closing.go:Service.CloseIfClosing#Identity.LockAccount,identity.LockAccount,,違反時：關閉與帳號角色異動交錯,保留同步鎖（隨入口搬到 offboarding）,法律義務
@@ -247,10 +243,6 @@ test_import,accountdeletion->media,integration 測試,,,整個檔搬到 internal
 test_import,accountdeletion->payment,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,accountdeletion_lockorder 與 accountdeletion_integration_test.go
 test_import,accountdeletion->review,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,accountdeletion_lockorder 與 accountdeletion_integration_test.go
 test_import,accountdeletion->social,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,accountdeletion_lockorder 與 accountdeletion_integration_test.go
-test_import,accountsuspension->accountdeletion,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,accountsuspension_integration_test.go
-test_import,accountsuspension->buyer,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,accountsuspension_integration_test.go
-test_import,accountsuspension->media,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,accountsuspension_integration_test.go
-test_import,accountsuspension->payment,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,accountsuspension_integration_test.go
 test_import,catalog->identity,integration 測試,,,由 internal/testkit/sellerfixture 包住 identity、payment、media，測試不再直接 import,product_integration_test.go
 test_import,crm->identity,integration 測試,,,由 internal/testkit/sellerfixture 包住 identity、payment、media，測試不再直接 import,fixture_integration_test.go
 test_import,crm->media,integration 測試,,,由 internal/testkit/sellerfixture 包住 identity、payment、media，測試不再直接 import,fixture_integration_test.go

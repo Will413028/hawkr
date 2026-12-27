@@ -5,7 +5,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
@@ -28,7 +27,7 @@ func TestNewRefusesAMissingJobsClient(t *testing.T) {
 		want  string
 	}{
 		"模組": {func() {
-			New(Deps{DB: &db.DB{}, Events: &events.Bus{}, Social: &social.Module{}, Review: &review.Module{}, IM: &im.Module{}, Seller: &seller.Module{}, Buyer: &buyer.Module{}, Suspension: &accountsuspension.Module{}, Catalog: &catalog.Module{}, Identity: &identity.Module{}, Media: &media.Module{}, Payment: &payment.Module{}, Calendar: &bizcalendar.Store{}, ContentMatch: &contentmatch.Module{}, NewID: uuid.NewV7, Now: time.Now})
+			New(Deps{DB: &db.DB{}, Events: &events.Bus{}, Social: &social.Module{}, Review: &review.Module{}, IM: &im.Module{}, Seller: &seller.Module{}, Buyer: &buyer.Module{}, Catalog: &catalog.Module{}, Identity: &identity.Module{}, Media: &media.Module{}, Payment: &payment.Module{}, Calendar: &bizcalendar.Store{}, ContentMatch: &contentmatch.Module{}, NewID: uuid.NewV7, Now: time.Now})
 		}, "moderation.New：Deps.Jobs 必填"},
 		"保存期清除": {func() {
 			NewRetention(RetentionDeps{DB: &db.DB{}, Buyer: &buyer.Module{}, Seller: &seller.Module{}, Now: time.Now})

@@ -8,7 +8,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
@@ -44,7 +43,6 @@ type Modules struct {
 	Social       *social.Module
 	Review       *review.Module
 	IM           *im.Module
-	Suspension   *accountsuspension.Module
 }
 
 func CatalogMigration() migrate.Module {
@@ -91,6 +89,5 @@ func New(c Config) (Modules, error) {
 		Social:       social.New(social.Deps{DB: c.DB, Events: c.Events, Media: media, ContentMatch: matches, Jobs: c.Jobs, Buyers: buyers, Sellers: sellers, Catalog: products, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger}),
 		Review:       review.New(review.Deps{DB: c.DB, Events: c.Events, Media: media, Jobs: c.Jobs, Buyers: buyers, Stores: sellers, Orders: orders, Catalog: products, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger}),
 		IM:           im.New(im.Deps{DB: c.DB, Events: c.Events, Jobs: c.Jobs, Media: media, Buyers: buyers, Stores: sellers, Orders: orders, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger}),
-		Suspension:   accountsuspension.New(accountsuspension.Deps{DB: c.DB, Events: c.Events, Identity: identity, Seller: sellers, Logger: c.Logger}),
 	}, nil
 }

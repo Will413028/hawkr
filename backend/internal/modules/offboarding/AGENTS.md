@@ -30,7 +30,7 @@ schema `offboarding`（`db/schema.sql`）：`deletion_requests`（流程狀態�
 - 申請列的讀取不鎖列（單體規則 4：自己的列排在買家、店家之後）；已刪除帳號沒有帳號列可鎖，並行完成同一筆待辦時 `completeRequest` 把 0 列當成已完成。守門：`TestCompletePendingOnDeletedAccountToleratesConcurrentCompletion`。
 - 同帳號只有一筆 PENDING_ORDERS（DB partial UNIQUE，交易內先 `identity.LockAccount` 序列化），每次受理追加 attempt。守門：`TestPendingRequestUniqueAndRepeatedRequest`、`TestConcurrentRequestsReuseOneProcessRow`、`TestAdminAttemptAfterOwnerPendingIsRecorded`、`TestRequestConstraints`（DB CHECK）。規格：§2、§3、§7。
 - 未結訂單在受理的 transaction 內、鎖住帳號、買家與店家之後查；交易前讀到的店家或 SELLER 與交易內不同就不寫入。守門：`TestAnOrderPlacedWhileTheAccountIsBeingDeletedIsNeverOrphaned`、`TestStoreOpenedBetweenSnapshotAndTransactionWritesNothing`、`TestSellerGrantedBeforeTransactionLockIsNotDeleted`。規格：§7。
-- 關閉買家只有本模組一條路徑，鎖順序帳號列、買家列、店家列、上層模組；刪帳同時檢查帳號已刪與買家已關。守門：`TestDeletionLocksBuyerAndSellerBeforeSocialRows`、`TestRequestClosedDeletesAccountAndCompletes`、`TestCompletePendingChecksOrdersAgain`。規格：§7。
+- 關閉買家只有本模組一條路徑，鎖順序帳號列、買家列、店家列、上層模組，`identity.DeleteAccount` 是交易的最後一個寫入（`TestDeletionCompletesAndPurgesTheDeviceTokensInOneTransaction`）；刪帳同時檢查帳號已刪與買家已關。守門：`TestDeletionLocksBuyerAndSellerBeforeSocialRows`、`TestRequestClosedDeletesAccountAndCompletes`、`TestCompletePendingChecksOrdersAgain`。規格：§7。
 - 買家刪帳時兩個方向的封鎖都刪。守門：`TestRequestClosedDeletesBlocksInBothDirections`。規格：§7。
 - 帳號只由本模組刪除；推進是每店一個 job，刪帳完成是每帳號一個 job，每個會改變條件的事件都入列，每小時掃描只入列補漏。守門：`TestEnteringClosingAndEndingOrdersEnqueueTheAdvance`、`TestABuyersLastOrderEndingEnqueuesTheirDeletionOnly`、`TestReconcileBatchesAndContinuesAfterError`。規格：§6。
 - 管理員的理由由本模組驗證與正規化。守門：`TestDeleteAccountValidatesItsInput`（httpapi/seller）、DB CHECK `request_attempts_reason_check`。規格：§8。

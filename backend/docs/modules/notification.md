@@ -118,7 +118,7 @@
 
 除代行取消訂單外，逐筆代行寫入不建立通知；session 結束摘要由 B4-6b2f 定義與實作。
 
-- 來源模組的 transaction 內，同步訂閱者只呼叫 `intake.Accept`：插一列 `intents`（冪等鍵 = 型別名稱加事件來源身分，UNIQUE 加 `ON CONFLICT`）並排 `notification.process_intent` job。唯一例外是登記在 `tokenPurgeSubscribers` 的 token 清除訂閱者（停權與刪帳號時同 transaction 刪 token，屬停用而不是清資料）。
+- 來源模組的 transaction 內，同步訂閱者只呼叫 `intake.Accept`：插一列 `intents`（冪等鍵 = 型別名稱加事件來源身分，UNIQUE 加 `ON CONFLICT`）並排 `notification.process_intent` job。唯一例外是登記在 `tokenPurgeSubscribers` 的刪帳號 token 清除訂閱者（同 transaction 刪 token，屬停用而不是清資料）。`identity.AccountSuspended` 的 token 清除訂閱者只排 `notification.purge_suspended_tokens` job，與停權同 transaction。
 - worker（`Process`）解析收件人 `(account_id, 受眾, store_id)`、鎖收件人（順序：identity 帳號列、買家或店家列、notification 的列，`platform/lockorder`）、略過已刪除、關閉或退場的收件人（收件帳號由事件帶入的型別只略過已刪除的帳號與已退場的店）、略過自己（以帳號比對）與封鎖雙方（買家對買家、買家對店雙向）、套偏好，然後寫收件匣（有聚合鍵時未讀列 upsert 合併）與每渠道投遞紀錄，並為每筆新投遞紀錄在同 transaction 排 `notification.deliver` job。`product_restocked` 訂閱 `catalog.RestockTargeted`（一位訂閱者一個事件）。收件人需要展開的型別（追蹤者、補貨）走 `notification.fanout_intent` 分頁，每位收件人各自的意圖與冪等鍵。
 - 收件匣不是渠道：收件匣列本身就是「已進收件匣」的紀錄。投遞紀錄只記推播與 email，是觸達與否的唯一來源。
 - 收件匣只存型別、參數快照與聚合鍵，讀取時依請求語系組字；參數只存 ID 與事件事實，不存第三方的名稱、頭像或聯絡方式（例外：`product_restocked` 的商品名稱快照，公開目錄資料，D28）。
@@ -129,7 +129,7 @@
 - 推播（FCM）：BUYER 受眾只推 buyer App、STORE 只推 seller App；只在 Unregistered、SenderIDMismatch 停用 token，授權錯誤告警，每批最多 500 個 token；可見通知（APNs alert）。行銷類推播在台北 22:00–09:00 延到 09:00 後送出，券在靜音時段結束前就到期時例外（D26）。
 - email（Resend）：只寄 `identity.ContactEmail` 的已驗證信箱，不寄停寄名單（`email_suppressions` 只存位址 HMAC-SHA256，永久保留；hard bounce 可由後台解除、complaint 永不解除，D22）；退信與投訴 webhook 先寫 `platform/inbox` 再寫名單。確認信的地址不放在任何 job 參數，投遞時依帳號經 identity 讀。
 - adapter 對外只回暫時性或永久性錯誤；暫時性由 River 退避重試，用盡記 `retries_exhausted`。FCM 與 Resend 各有本機替身。
-- 裝置 token：以 token 為主鍵、綁一個帳號與一支 App，記 `last_registered_at`，App 每次啟動註冊；登入改綁、登出刪、帳號停權與刪帳號同 transaction 刪（店家停權不動），每日 job 刪 60 天未更新的 token。
+- 裝置 token：以 token 為主鍵、綁一個帳號與一支 App，記 `last_registered_at`，App 每次啟動註冊；登入改綁、登出刪、刪帳號同 transaction 刪，每日 job 刪 60 天未更新的 token。帳號停權由 `notification.purge_suspended_tokens` job 清除：job 在一個交易內先鎖帳號列再讀停權狀態，仍停權中就刪該帳號全部 token，已解除只刪 `last_registered_at` 不晚於停權時間的（不單靠時間比較，停權與註冊時間可能來自不同機器的時鐘），帳號已刪除或不存在視為完成；job 可重跑，執行前仍可能送出推播。註冊在鎖住帳號列之後檢查停權，停權中回 `PERMISSION_DENIED` 與 `ACCOUNT_SUSPENDED`、不寫任何列；登出刪 token 不受停權限制（ADR `docs/adr/2026-12-27-suspension-push-token-purge-in-background.md`）。店家停權不動 token。
 - 重送與未觸達查詢見 `RUNBOOK.md`。
 
 ## 5. 後台公告
@@ -155,6 +155,6 @@
 
 ## 8. 不負責
 
-- 事件的發布與來源流程：各擁有模組（accountsuspension、seller、moderation、social、review、im、payment、delegation、procurement、coupon、buyer）。
+- 事件的發布與來源流程：各擁有模組（identity、seller、moderation、social、review、im、payment、delegation、procurement、coupon、buyer）。
 - 行銷 email、SMS、LINE、Web Push；後台模板編輯、預覽與試發；時間窗摘要；`product.viewed`；收藏通知。
 - 延後項與觸發見主計畫 A8 段與 `docs/adr/2026-11-23-notification-a8-execution-decisions.md` 的 Followup。

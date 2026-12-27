@@ -81,6 +81,8 @@ type fixture struct {
 	emails     map[string]string
 	admins     *fakeAdmin
 	deleted    []AccountDeleted
+	suspended  []AccountSuspended
+	lifted     []AccountUnsuspended
 	erasableMu sync.Mutex
 	erasable   []AccountErasable
 	createdMu  sync.Mutex
@@ -106,6 +108,20 @@ func setup(t *testing.T) *fixture {
 		f.erasableMu.Lock()
 		defer f.erasableMu.Unlock()
 		f.erasable = append(f.erasable, e)
+		return nil
+	})
+	events.Subscribe(bus, func(ctx context.Context, e AccountSuspended) error {
+		if _, ok := db.TxFrom(ctx); !ok {
+			return errors.New("事件不在 transaction 內")
+		}
+		f.suspended = append(f.suspended, e)
+		return nil
+	})
+	events.Subscribe(bus, func(ctx context.Context, e AccountUnsuspended) error {
+		if _, ok := db.TxFrom(ctx); !ok {
+			return errors.New("事件不在 transaction 內")
+		}
+		f.lifted = append(f.lifted, e)
 		return nil
 	})
 	events.Subscribe(bus, func(_ context.Context, e AccountDeleted) error {
@@ -247,7 +263,7 @@ func TestSuspendedAccountStillAuthenticatesAndCarriesTheSuspensionTime(t *testin
 		t.Fatalf("未停權的帳號 = %+v, %v", a, err)
 	}
 	for range 2 {
-		if _, _, err := f.m.SuspendAccount(ctx, SuspendInput{AccountID: id, Category: policy.Other, Reason: "檢舉成立"}); err != nil {
+		if _, _, err := f.m.SuspendAccount(ctx, SuspendInput{AccountID: id, Category: policy.Other, Reason: "檢舉成立", SourceRef: "test:1"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -258,7 +274,7 @@ func TestSuspendedAccountStillAuthenticatesAndCarriesTheSuspensionTime(t *testin
 	if kinds := f.jobKinds(t); len(kinds) != 0 {
 		t.Fatalf("停權排了 job：%v，停權不排任何 job", kinds)
 	}
-	if _, released, err := f.m.UnsuspendAccount(ctx, id, "申覆成立"); err != nil || !released {
+	if _, released, err := f.m.UnsuspendAccount(ctx, id, "test:1", "申覆成立"); err != nil || !released {
 		t.Fatalf("UnsuspendAccount = %v, %v", released, err)
 	}
 	if a, err := f.authenticate(t, "user_1"); err != nil || a.SuspendedAt != nil {

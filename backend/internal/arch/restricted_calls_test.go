@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestSuspensionEntriesAreOnlyCalledByAccountsuspension(t *testing.T) {
+func TestSuspensionEntriesAreOnlyCalledByModeration(t *testing.T) {
 	root := moduleRoot(t)
 	scanned, allowed := 0, 0
 	for _, top := range []string{"cmd", "internal"} {
@@ -59,16 +59,16 @@ func TestCheckRestrictedCallsFlagsEveryCallerOutsideTheAllowedDirs(t *testing.T)
 		name, file, src string
 		want            int
 	}{
-		{"moderation 直接呼叫 SuspendAccount", "internal/modules/moderation/internal/case/case.go", call, 1},
-		{"moderation 直接呼叫 UnsuspendAccount", "internal/modules/moderation/moderation.go", unsuspend, 1},
+		{"其他模組呼叫 SuspendAccount", "internal/modules/seller/internal/case/case.go", call, 1},
+		{"其他模組呼叫 UnsuspendAccount", "internal/modules/buyer/buyer.go", unsuspend, 1},
 		{"legacy 直接呼叫", "internal/legacy/accountservice/server.go", call, 1},
 		{"httpapi 取方法值", "internal/httpapi/identity/admin.go", value, 1},
 		{"cmd 直接呼叫", "cmd/hawkr/main.go", call, 1},
 		{"composition root 直接呼叫", "internal/app/identity.go", call, 1},
-		{"名稱相近的識別字不算", "internal/modules/moderation/moderation.go", clean, 0},
-		{"accountsuspension 可以呼叫", "internal/modules/accountsuspension/accountsuspension.go", call, 0},
+		{"名稱相近的識別字不算", "internal/modules/seller/seller.go", clean, 0},
+		{"moderation 可以呼叫", "internal/modules/moderation/internal/handle/handle.go", call, 0},
 		{"identity 自己的實作可以", "internal/modules/identity/internal/account/account.go", call, 0},
-		{"目錄名只是前綴相同的不算", "internal/modules/accountsuspensionx/x.go", call, 1},
+		{"目錄名只是前綴相同的不算", "internal/modules/moderationx/x.go", call, 1},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -88,7 +88,7 @@ func TestCheckRestrictedCallsFlagsEveryCallerOutsideTheAllowedDirs(t *testing.T)
 
 func TestSuspensionEntriesAllowListIsExact(t *testing.T) {
 	got := strings.Join(SuspensionEntries.AllowedDirs, ",")
-	if got != "internal/modules/accountsuspension,internal/modules/identity" {
+	if got != "internal/modules/moderation,internal/modules/identity" {
 		t.Fatalf("允許呼叫停權入口的目錄 = %s", got)
 	}
 }

@@ -9,8 +9,8 @@ import (
 )
 
 var adjudicatedEvents = map[string][]string{
-	"accountsuspension.Suspended":       {"account_suspended"},
-	"accountsuspension.Unsuspended":     {"account_unsuspended"},
+	"identity.AccountSuspended":         {"account_suspended"},
+	"identity.AccountUnsuspended":       {"account_unsuspended"},
 	"social.CommentCreated":             {"comment_created"},
 	"social.CommentReplied":             {"comment_replied_buyer", "comment_replied_store"},
 	"social.CommentLiked":               {"comment_liked_buyer", "comment_liked_store"},
@@ -81,7 +81,7 @@ var notNotifiedEvents = []string{
 	"ordering.OrderReceiptConfirmed", "ordering.OrderCompleted",
 }
 
-var erasureEvents = []string{"identity.AccountDeleted", "identity.AccountErasable", "buyer.BuyerErasable", "seller.StoreRetired", "accountsuspension.Suspended"}
+var erasureEvents = []string{"identity.AccountDeleted", "identity.AccountErasable", "buyer.BuyerErasable", "seller.StoreRetired", "identity.AccountSuspended"}
 
 func subscribedTypes(subs []subscription) map[string][]string {
 	out := map[string][]string{}

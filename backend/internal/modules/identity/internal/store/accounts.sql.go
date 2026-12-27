@@ -376,7 +376,11 @@ func (q *Queries) SuspendAccount(ctx context.Context, arg SuspendAccountParams) 
 const unsuspendAccount = `-- name: UnsuspendAccount :execrows
 UPDATE identity.accounts
 SET suspended_at = NULL, updated_at = $1::timestamptz
-WHERE id = $2 AND deleted_at IS NULL AND suspended_at IS NOT NULL
+WHERE accounts.id = $2 AND accounts.deleted_at IS NULL AND accounts.suspended_at IS NOT NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM identity.account_suspensions s
+      WHERE s.account_id = $2 AND s.released_at IS NULL
+  )
 `
 
 type UnsuspendAccountParams struct {

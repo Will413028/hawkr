@@ -11,11 +11,12 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -23,32 +24,32 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
-type accountSuspensionFixture struct {
-	db       *db.DB
-	identity *identity.Module
-	buyer    *buyer.Module
-	seller   *seller.Module
-	deletion *offboarding.Module
-	module   *accountsuspension.Module
+type suspensionFixture struct {
+	db         *db.DB
+	identity   *identity.Module
+	buyer      *buyer.Module
+	seller     *seller.Module
+	deletion   *offboarding.Module
+	moderation *moderation.Module
 
-	mu          sync.Mutex
-	suspended   []accountsuspension.Suspended
-	unsuspended []accountsuspension.Unsuspended
+	mu        sync.Mutex
+	suspended []identity.AccountSuspended
+	lifted    []identity.AccountUnsuspended
 }
 
-func newAccountSuspensionFixture(t *testing.T) *accountSuspensionFixture {
+func newSuspensionFixture(t *testing.T) *suspensionFixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	bus := events.NewBus()
 	sellerfixture.FillStoreSubscribers(bus)
 	r := newRealModules(t, d, bus)
-	b := r.buyers
-	f := &accountSuspensionFixture{
-		db: d, identity: r.accounts, buyer: b, seller: r.sellers,
-		deletion: r.modules.Offboarding,
-		module:   newTestServe(t, r.modules, fakeModel()).Suspension,
+	f := &suspensionFixture{
+		db: d, identity: r.accounts, buyer: r.buyers, seller: r.sellers,
+		deletion:   r.modules.Offboarding,
+		moderation: newTestServe(t, r.modules, fakeModel()).Moderation,
 	}
-	events.Subscribe(bus, func(ctx context.Context, e accountsuspension.Suspended) error {
+	subscribeNotification(bus, r.modules.Notification)
+	events.Subscribe(bus, func(ctx context.Context, e identity.AccountSuspended) error {
 		if _, ok := db.TxFrom(ctx); !ok {
 			return errors.New("事件不在 transaction 內")
 		}
@@ -57,22 +58,19 @@ func newAccountSuspensionFixture(t *testing.T) *accountSuspensionFixture {
 		f.suspended = append(f.suspended, e)
 		return nil
 	})
-	events.Subscribe(bus, func(ctx context.Context, e accountsuspension.Unsuspended) error {
+	events.Subscribe(bus, func(ctx context.Context, e identity.AccountUnsuspended) error {
 		if _, ok := db.TxFrom(ctx); !ok {
 			return errors.New("事件不在 transaction 內")
 		}
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		f.unsuspended = append(f.unsuspended, e)
+		f.lifted = append(f.lifted, e)
 		return nil
-	})
-	events.Subscribe(bus, func(ctx context.Context, e identity.AccountCreated) error {
-		return b.OnAccountCreated(ctx, e)
 	})
 	return f
 }
 
-func (f *accountSuspensionFixture) account(t *testing.T) int64 {
+func (f *suspensionFixture) account(t *testing.T) int64 {
 	t.Helper()
 	ctx := context.Background()
 	var id int64
@@ -85,12 +83,40 @@ func (f *accountSuspensionFixture) account(t *testing.T) int64 {
 	return id
 }
 
-func (f *accountSuspensionFixture) open(t *testing.T, accountID int64) (seller.Store, error) {
+func (f *suspensionFixture) buyerCase(t *testing.T, accountID int64) moderation.Case {
+	t.Helper()
+	ctx := context.Background()
+	target, err := f.buyer.Profile(ctx, accountID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reporter, err := f.buyer.Profile(ctx, f.account(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := f.moderation.SubmitReport(ctx, moderation.SubmitInput{
+		ReporterBuyerID: reporter.BuyerID, Target: moderation.Target{Kind: moderation.TargetBuyer, BuyerID: target.BuyerID}, Category: policy.Spam,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Case
+}
+
+func (f *suspensionFixture) suspend(ctx context.Context, c moderation.Case) error {
+	_, err := f.moderation.DecideCase(ctx, moderation.DecideInput{
+		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"},
+		Decision: moderation.DecisionViolation, Category: policy.Fraud, Action: moderation.ActionBan, Text: "違反社群規範",
+	})
+	return err
+}
+
+func (f *suspensionFixture) open(t *testing.T, accountID int64) (seller.Store, error) {
 	t.Helper()
 	return f.seller.Apply(context.Background(), seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: accountID, StoreName: "測試小店"})
 }
 
-func (f *accountSuspensionFixture) count(t *testing.T, query string, args ...any) int {
+func (f *suspensionFixture) count(t *testing.T, query string, args ...any) int {
 	t.Helper()
 	var n int
 	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), query, args...).Scan(&n); err != nil {
@@ -99,24 +125,24 @@ func (f *accountSuspensionFixture) count(t *testing.T, query string, args ...any
 	return n
 }
 
-func (f *accountSuspensionFixture) suspendedAccount(t *testing.T, id int64) bool {
+func (f *suspensionFixture) suspendedAccount(t *testing.T, id int64) bool {
 	t.Helper()
 	return f.count(t, `SELECT count(*) FROM identity.accounts WHERE id = $1 AND suspended_at IS NOT NULL`, id) == 1
 }
 
-func (f *accountSuspensionFixture) records(t *testing.T, id int64) (all, unreleased int) {
+func (f *suspensionFixture) records(t *testing.T, id int64) (all, unreleased int) {
 	t.Helper()
 	return f.count(t, `SELECT count(*) FROM identity.account_suspensions WHERE account_id = $1`, id),
 		f.count(t, `SELECT count(*) FROM identity.account_suspensions WHERE account_id = $1 AND released_at IS NULL`, id)
 }
 
-func (f *accountSuspensionFixture) events() (int, int) {
+func (f *suspensionFixture) events() (int, int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return len(f.suspended), len(f.unsuspended)
+	return len(f.suspended), len(f.lifted)
 }
 
-func (f *accountSuspensionFixture) hasStore(t *testing.T, id int64) bool {
+func (f *suspensionFixture) hasStore(t *testing.T, id int64) bool {
 	t.Helper()
 	_, err := f.seller.CurrentStore(context.Background(), id)
 	if err != nil && apperr.KindOf(err) != apperr.KindNotFound {
@@ -125,46 +151,51 @@ func (f *accountSuspensionFixture) hasStore(t *testing.T, id int64) bool {
 	return err == nil
 }
 
-func TestSuspendRecordsTheReasonAndPublishesTheEvent(t *testing.T) {
+func TestEachModerationCaseIsItsOwnSuspensionSource(t *testing.T) {
 	t.Parallel()
-	f := newAccountSuspensionFixture(t)
+	f := newSuspensionFixture(t)
 	ctx := context.Background()
 	id := f.account(t)
-	s, err := f.module.Suspend(ctx, id, accountsuspension.Record{Category: policy.Harassment, Reason: "持續騷擾", SourceRef: "case-1"})
-	if err != nil {
-		t.Fatal(err)
+	var sources []string
+	for range 2 {
+		c := f.buyerCase(t, id)
+		if err := f.suspend(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+		sources = append(sources, moderation.SourceRefPrefix+c.ID.String())
 	}
-	if s.Category != policy.Harassment || s.Reason != "持續騷擾" || s.SourceRef != "case-1" || s.AccountID != id {
-		t.Fatalf("紀錄 = %+v", s)
-	}
-	if !f.suspendedAccount(t, id) {
-		t.Fatal("帳號沒有停權")
-	}
-	if len(f.suspended) != 1 || f.suspended[0].AccountID != id || f.suspended[0].Category != policy.Harassment ||
-		f.suspended[0].SuspensionID != s.ID || !f.suspended[0].SuspendedAt.Equal(s.SuspendedAt) {
-		t.Fatalf("Suspended = %+v", f.suspended)
-	}
-	again, err := f.module.Suspend(ctx, id, accountsuspension.Record{Category: policy.Spam})
-	if err != nil || again.ID != s.ID {
-		t.Fatalf("重複停權 = %+v, %v", again, err)
-	}
-	if all, open := f.records(t, id); all != 1 || open != 1 {
-		t.Fatalf("紀錄 %d 筆、未解除 %d 筆", all, open)
+	if all, open := f.records(t, id); all != 2 || open != 2 {
+		t.Fatalf("紀錄 %d 筆、未解除 %d 筆，預期 2 與 2", all, open)
 	}
 	if n, _ := f.events(); n != 1 {
-		t.Fatalf("Suspended 事件 %d 個，預期 1", n)
+		t.Fatalf("AccountSuspended 事件 %d 個，預期 1", n)
+	}
+	if n := queuedJobs(t, f.db, "notification.purge_suspended_tokens"); n != 1 {
+		t.Fatalf("清除裝置 token 的 job %d 個，預期 1", n)
+	}
+	for i, source := range sources {
+		if _, released, err := f.identity.UnsuspendAccount(ctx, id, source, "申覆成立"); err != nil || !released {
+			t.Fatalf("解除 %s = %v, %v", source, released, err)
+		}
+		last := i == len(sources)-1
+		if f.suspendedAccount(t, id) == last {
+			t.Fatalf("解除第 %d 個來源後停權 = %v", i+1, f.suspendedAccount(t, id))
+		}
+	}
+	if _, n := f.events(); n != 1 {
+		t.Fatalf("AccountUnsuspended 事件 %d 個，預期 1", n)
 	}
 }
 
 func TestSuspendRefusesAnAccountThatHasAStore(t *testing.T) {
 	t.Parallel()
-	f := newAccountSuspensionFixture(t)
+	f := newSuspensionFixture(t)
 	ctx := context.Background()
 	id := f.account(t)
 	if _, err := f.open(t, id); err != nil {
 		t.Fatal(err)
 	}
-	_, err := f.module.Suspend(ctx, id, accountsuspension.Record{Category: policy.Fraud})
+	err := f.suspend(ctx, f.buyerCase(t, id))
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != apperr.ReasonAccountHasStore {
 		t.Fatalf("有店的帳號停權 = %v，預期 FailedPrecondition 與 ACCOUNT_HAS_STORE", err)
@@ -180,87 +211,7 @@ func TestSuspendRefusesAnAccountThatHasAStore(t *testing.T) {
 	}
 }
 
-func TestSuspendAndUnsuspendRunInTheCallersTransaction(t *testing.T) {
-	t.Parallel()
-	f := newAccountSuspensionFixture(t)
-	ctx := context.Background()
-	id := f.account(t)
-	boom := errors.New("呼叫方後面的步驟失敗")
-	err := f.db.InTx(ctx, func(ctx context.Context) error {
-		if _, err := f.module.Suspend(ctx, id, accountsuspension.Record{Category: policy.Spam}); err != nil {
-			return err
-		}
-		return boom
-	})
-	if !errors.Is(err, boom) {
-		t.Fatalf("err = %v", err)
-	}
-	if f.suspendedAccount(t, id) {
-		t.Fatal("呼叫方回滾後帳號仍停權")
-	}
-	if all, _ := f.records(t, id); all != 0 {
-		t.Fatalf("呼叫方回滾後留下 %d 筆紀錄", all)
-	}
-
-	if _, err := f.module.Suspend(ctx, id, accountsuspension.Record{Category: policy.Spam}); err != nil {
-		t.Fatal(err)
-	}
-	err = f.db.InTx(ctx, func(ctx context.Context) error {
-		if _, err := f.module.Unsuspend(ctx, id, "誤判"); err != nil {
-			return err
-		}
-		return boom
-	})
-	if !errors.Is(err, boom) {
-		t.Fatalf("err = %v", err)
-	}
-	if !f.suspendedAccount(t, id) {
-		t.Fatal("解除在呼叫方回滾後仍生效")
-	}
-	if _, open := f.records(t, id); open != 1 {
-		t.Fatalf("未解除的紀錄 %d 筆，預期 1", open)
-	}
-}
-
-func TestUnsuspendReleasesAndPublishesTheEventOnlyWhenSuspended(t *testing.T) {
-	t.Parallel()
-	f := newAccountSuspensionFixture(t)
-	ctx := context.Background()
-	id := f.account(t)
-	released, err := f.module.Unsuspend(ctx, id, "沒有停權")
-	if err != nil || released {
-		t.Fatalf("沒有停權時解除 = %v, %v", released, err)
-	}
-	if _, u := f.events(); u != 0 {
-		t.Fatalf("沒有停權卻發了 %d 個 Unsuspended", u)
-	}
-	s, err := f.module.Suspend(ctx, id, accountsuspension.Record{Category: policy.Hate})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.module.Unsuspend(ctx, id, " "); apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Fatalf("沒有原因的解除 = %v，預期 invalid input", err)
-	}
-	if !f.suspendedAccount(t, id) {
-		t.Fatal("無效的解除改了狀態")
-	}
-	released, err = f.module.Unsuspend(ctx, id, "申覆成立")
-	if err != nil || !released {
-		t.Fatalf("解除 = %v, %v", released, err)
-	}
-	if f.suspendedAccount(t, id) {
-		t.Fatal("解除後仍停權")
-	}
-	var reason string
-	if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT release_reason FROM identity.account_suspensions WHERE id = $1`, s.ID).Scan(&reason); err != nil || reason != "申覆成立" {
-		t.Fatalf("解除原因 = %q, %v", reason, err)
-	}
-	if len(f.unsuspended) != 1 || f.unsuspended[0].AccountID != id || f.unsuspended[0].SuspensionID != s.ID || f.unsuspended[0].Category != policy.Hate {
-		t.Fatalf("Unsuspended = %+v", f.unsuspended)
-	}
-}
-
-func accountSuspensionWaitForLockWaiter[T any](t *testing.T, f *accountSuspensionFixture, done <-chan T) {
+func suspensionWaitForLockWaiter[T any](t *testing.T, f *suspensionFixture, done <-chan T) {
 	t.Helper()
 	deadline := time.Now().Add(15 * time.Second)
 	for {
@@ -281,9 +232,10 @@ func accountSuspensionWaitForLockWaiter[T any](t *testing.T, f *accountSuspensio
 
 func TestSuspendWaitsForAnOpeningStoreAndThenSeesIt(t *testing.T) {
 	t.Parallel()
-	f := newAccountSuspensionFixture(t)
+	f := newSuspensionFixture(t)
 	ctx := context.Background()
 	id := f.account(t)
+	c := f.buyerCase(t, id)
 	opened, release, holdDone := make(chan struct{}), make(chan struct{}), make(chan error, 1)
 	go func() {
 		holdDone <- f.db.InTx(ctx, func(ctx context.Context) error {
@@ -297,11 +249,8 @@ func TestSuspendWaitsForAnOpeningStoreAndThenSeesIt(t *testing.T) {
 	}()
 	<-opened
 	suspendDone := make(chan error, 1)
-	go func() {
-		_, err := f.module.Suspend(ctx, id, accountsuspension.Record{Category: policy.Fraud})
-		suspendDone <- err
-	}()
-	accountSuspensionWaitForLockWaiter(t, f, suspendDone)
+	go func() { suspendDone <- f.suspend(ctx, c) }()
+	suspensionWaitForLockWaiter(t, f, suspendDone)
 	close(release)
 	if err := <-holdDone; err != nil {
 		t.Fatal(err)
@@ -318,13 +267,14 @@ func TestSuspendWaitsForAnOpeningStoreAndThenSeesIt(t *testing.T) {
 
 func TestOpeningWaitsForASuspensionAndThenIsRefused(t *testing.T) {
 	t.Parallel()
-	f := newAccountSuspensionFixture(t)
+	f := newSuspensionFixture(t)
 	ctx := context.Background()
 	id := f.account(t)
+	c := f.buyerCase(t, id)
 	suspended, release, holdDone := make(chan struct{}), make(chan struct{}), make(chan error, 1)
 	go func() {
 		holdDone <- f.db.InTx(ctx, func(ctx context.Context) error {
-			if _, err := f.module.Suspend(ctx, id, accountsuspension.Record{Category: policy.Fraud}); err != nil {
+			if err := f.suspend(ctx, c); err != nil {
 				return err
 			}
 			close(suspended)
@@ -332,10 +282,14 @@ func TestOpeningWaitsForASuspensionAndThenIsRefused(t *testing.T) {
 			return nil
 		})
 	}()
-	<-suspended
+	select {
+	case <-suspended:
+	case err := <-holdDone:
+		t.Fatalf("停權沒有成功：%v", err)
+	}
 	openDone := make(chan error, 1)
 	go func() { _, err := f.open(t, id); openDone <- err }()
-	accountSuspensionWaitForLockWaiter(t, f, openDone)
+	suspensionWaitForLockWaiter(t, f, openDone)
 	close(release)
 	if err := <-holdDone; err != nil {
 		t.Fatal(err)
@@ -350,17 +304,18 @@ func TestOpeningWaitsForASuspensionAndThenIsRefused(t *testing.T) {
 
 func TestConcurrentSuspendAndOpenNeverLeaveASuspendedStore(t *testing.T) {
 	t.Parallel()
-	f := newAccountSuspensionFixture(t)
+	f := newSuspensionFixture(t)
 	ctx := context.Background()
 	for range 15 {
 		id := f.account(t)
+		c := f.buyerCase(t, id)
 		start := make(chan struct{})
 		var wg sync.WaitGroup
 		wg.Add(2)
 		go func() {
 			defer wg.Done()
 			<-start
-			_, _ = f.module.Suspend(ctx, id, accountsuspension.Record{Category: policy.Fraud})
+			_ = f.suspend(ctx, c)
 		}()
 		go func() { defer wg.Done(); <-start; _, _ = f.open(t, id) }()
 		close(start)
@@ -373,11 +328,12 @@ func TestConcurrentSuspendAndOpenNeverLeaveASuspendedStore(t *testing.T) {
 
 func TestSuspendAndAccountDeletionRunConcurrentlyWithoutDeadlock(t *testing.T) {
 	t.Parallel()
-	f := newAccountSuspensionFixture(t)
+	f := newSuspensionFixture(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	for range 15 {
 		id := f.account(t)
+		c := f.buyerCase(t, id)
 		start := make(chan struct{})
 		var wg sync.WaitGroup
 		var suspendErr, deleteErr error
@@ -385,7 +341,7 @@ func TestSuspendAndAccountDeletionRunConcurrentlyWithoutDeadlock(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			_, suspendErr = f.module.Suspend(ctx, id, accountsuspension.Record{Category: policy.Spam})
+			suspendErr = f.suspend(ctx, c)
 		}()
 		go func() {
 			defer wg.Done()

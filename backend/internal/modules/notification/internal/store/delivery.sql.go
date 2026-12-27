@@ -36,6 +36,24 @@ func (q *Queries) DeleteDeviceTokensByValue(ctx context.Context, tokens []string
 	return result.RowsAffected(), nil
 }
 
+const deleteDeviceTokensRegisteredBy = `-- name: DeleteDeviceTokensRegisteredBy :execrows
+DELETE FROM notification.device_tokens
+WHERE account_id = $1 AND last_registered_at <= $2
+`
+
+type DeleteDeviceTokensRegisteredByParams struct {
+	AccountID    int64
+	RegisteredBy time.Time
+}
+
+func (q *Queries) DeleteDeviceTokensRegisteredBy(ctx context.Context, arg DeleteDeviceTokensRegisteredByParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDeviceTokensRegisteredBy, arg.AccountID, arg.RegisteredBy)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteHardBounceSuppressions = `-- name: DeleteHardBounceSuppressions :execrows
 DELETE FROM notification.email_suppressions WHERE address_hash = ANY($1::bytea[]) AND reason = 'HARD_BOUNCE'
 `

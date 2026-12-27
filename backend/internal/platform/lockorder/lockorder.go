@@ -22,7 +22,6 @@ var Modules = []string{
 	"procurement",
 	"assistant",
 	"imageai",
-	"accountsuspension",
 	"delegation",
 	"moderation",
 	"reviewqueue",

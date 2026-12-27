@@ -21,7 +21,11 @@ WHERE id = sqlc.arg(id) AND deleted_at IS NULL AND suspended_at IS NULL;
 -- name: UnsuspendAccount :execrows
 UPDATE identity.accounts
 SET suspended_at = NULL, updated_at = sqlc.arg(now)::timestamptz
-WHERE id = sqlc.arg(id) AND deleted_at IS NULL AND suspended_at IS NOT NULL;
+WHERE accounts.id = sqlc.arg(id) AND accounts.deleted_at IS NULL AND accounts.suspended_at IS NOT NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM identity.account_suspensions s
+      WHERE s.account_id = sqlc.arg(id) AND s.released_at IS NULL
+  );
 
 -- name: DeleteAccount :execrows
 UPDATE identity.accounts

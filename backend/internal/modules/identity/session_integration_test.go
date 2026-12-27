@@ -547,7 +547,7 @@ func TestSuspensionEndsSessionsAndTheNextLoginSeesTheSuspension(t *testing.T) {
 	second := f.loginAs(t, link, ClientApp)
 
 	for range 2 {
-		if _, _, err := f.m.SuspendAccount(ctx, SuspendInput{AccountID: res.AccountID, Category: policy.Other, Reason: "檢舉成立"}); err != nil {
+		if _, _, err := f.m.SuspendAccount(ctx, SuspendInput{AccountID: res.AccountID, Category: policy.Other, Reason: "檢舉成立", SourceRef: "test:1"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -561,8 +561,12 @@ func TestSuspensionEndsSessionsAndTheNextLoginSeesTheSuspension(t *testing.T) {
 	if a := f.authenticated(t, again.Token); a.SuspendedAt == nil || !a.SuspendedAt.Equal(f.now) || a.Principal.ID != res.AccountID {
 		t.Fatalf("停權後重新登入 = %+v", a)
 	}
-	if _, created, err := f.m.SuspendAccount(ctx, SuspendInput{AccountID: res.AccountID, Category: policy.Other}); err != nil || created {
+	if _, created, err := f.m.SuspendAccount(ctx, SuspendInput{AccountID: res.AccountID, Category: policy.Other, SourceRef: "test:1"}); err != nil || created {
 		t.Fatalf("重複停權 = %v, %v", created, err)
+	}
+	f.authenticated(t, again.Token)
+	if _, created, err := f.m.SuspendAccount(ctx, SuspendInput{AccountID: res.AccountID, Category: policy.Other, SourceRef: "test:2"}); err != nil || !created {
+		t.Fatalf("第二個來源停權 = %v, %v", created, err)
 	}
 	f.authenticated(t, again.Token)
 }
@@ -573,7 +577,7 @@ func TestSuspensionAndSessionDeletionAreAtomic(t *testing.T) {
 	ctx := context.Background()
 	res := f.loginAs(t, googleAlice, ClientWeb)
 	f.failOn(t, "DELETE", "sessions")
-	if _, _, err := f.m.SuspendAccount(ctx, SuspendInput{AccountID: res.AccountID, Category: policy.Other, Reason: "x"}); err == nil {
+	if _, _, err := f.m.SuspendAccount(ctx, SuspendInput{AccountID: res.AccountID, Category: policy.Other, Reason: "x", SourceRef: "test:1"}); err == nil {
 		t.Fatal("刪 session 失敗時停權要失敗")
 	}
 	if f.suspendedAt(t, res.AccountID) {

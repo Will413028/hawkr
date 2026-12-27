@@ -10,8 +10,38 @@ import (
 	"time"
 )
 
+const accountSuspensionBySource = `-- name: AccountSuspensionBySource :one
+SELECT id, account_id, kind, reason_category, reason_text, source_ref, suspended_at, released_at, release_reason FROM identity.account_suspensions
+WHERE account_id = $1 AND source_ref = $2 AND released_at IS NULL
+`
+
+type AccountSuspensionBySourceParams struct {
+	AccountID int64
+	SourceRef string
+}
+
+func (q *Queries) AccountSuspensionBySource(ctx context.Context, arg AccountSuspensionBySourceParams) (IdentityAccountSuspension, error) {
+	row := q.db.QueryRow(ctx, accountSuspensionBySource, arg.AccountID, arg.SourceRef)
+	var i IdentityAccountSuspension
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.Kind,
+		&i.ReasonCategory,
+		&i.ReasonText,
+		&i.SourceRef,
+		&i.SuspendedAt,
+		&i.ReleasedAt,
+		&i.ReleaseReason,
+	)
+	return i, err
+}
+
 const currentAccountSuspension = `-- name: CurrentAccountSuspension :one
-SELECT id, account_id, kind, reason_category, reason_text, source_ref, suspended_at, released_at, release_reason FROM identity.account_suspensions WHERE account_id = $1 AND released_at IS NULL
+SELECT id, account_id, kind, reason_category, reason_text, source_ref, suspended_at, released_at, release_reason FROM identity.account_suspensions
+WHERE account_id = $1 AND released_at IS NULL
+ORDER BY suspended_at, id
+LIMIT 1
 `
 
 func (q *Queries) CurrentAccountSuspension(ctx context.Context, accountID int64) (IdentityAccountSuspension, error) {
@@ -41,7 +71,7 @@ type InsertAccountSuspensionParams struct {
 	AccountID      int64
 	ReasonCategory string
 	ReasonText     string
-	SourceRef      *string
+	SourceRef      string
 	Now            time.Time
 }
 
@@ -71,7 +101,7 @@ func (q *Queries) InsertAccountSuspension(ctx context.Context, arg InsertAccount
 const releaseAccountSuspension = `-- name: ReleaseAccountSuspension :one
 UPDATE identity.account_suspensions
 SET released_at = $1::timestamptz, release_reason = $2
-WHERE account_id = $3 AND released_at IS NULL
+WHERE account_id = $3 AND source_ref = $4 AND released_at IS NULL
 RETURNING id, account_id, kind, reason_category, reason_text, source_ref, suspended_at, released_at, release_reason
 `
 
@@ -79,10 +109,16 @@ type ReleaseAccountSuspensionParams struct {
 	Now           time.Time
 	ReleaseReason *string
 	AccountID     int64
+	SourceRef     string
 }
 
 func (q *Queries) ReleaseAccountSuspension(ctx context.Context, arg ReleaseAccountSuspensionParams) (IdentityAccountSuspension, error) {
-	row := q.db.QueryRow(ctx, releaseAccountSuspension, arg.Now, arg.ReleaseReason, arg.AccountID)
+	row := q.db.QueryRow(ctx, releaseAccountSuspension,
+		arg.Now,
+		arg.ReleaseReason,
+		arg.AccountID,
+		arg.SourceRef,
+	)
 	var i IdentityAccountSuspension
 	err := row.Scan(
 		&i.ID,
@@ -96,4 +132,24 @@ func (q *Queries) ReleaseAccountSuspension(ctx context.Context, arg ReleaseAccou
 		&i.ReleaseReason,
 	)
 	return i, err
+}
+
+const releaseAllAccountSuspensions = `-- name: ReleaseAllAccountSuspensions :execrows
+UPDATE identity.account_suspensions
+SET released_at = $1::timestamptz, release_reason = $2
+WHERE account_id = $3 AND released_at IS NULL
+`
+
+type ReleaseAllAccountSuspensionsParams struct {
+	Now           time.Time
+	ReleaseReason *string
+	AccountID     int64
+}
+
+func (q *Queries) ReleaseAllAccountSuspensions(ctx context.Context, arg ReleaseAllAccountSuspensionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, releaseAllAccountSuspensions, arg.Now, arg.ReleaseReason, arg.AccountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

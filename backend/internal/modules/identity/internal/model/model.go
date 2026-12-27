@@ -133,6 +133,20 @@ type AccountSuspension struct {
 
 const ReleaseReasonAccountDeleted = "ACCOUNT_DELETED"
 
+type AccountSuspended struct {
+	AccountID    int64
+	SuspensionID uuid.UUID
+	Category     policy.Category
+	SuspendedAt  time.Time
+}
+
+type AccountUnsuspended struct {
+	AccountID    int64
+	SuspensionID uuid.UUID
+	Category     policy.Category
+	ReleasedAt   time.Time
+}
+
 type RemoveRoleInput struct {
 	AccountID int64
 	Role      Role

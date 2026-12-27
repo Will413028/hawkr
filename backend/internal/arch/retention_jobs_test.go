@@ -61,6 +61,7 @@ var jobsWithoutHolds = map[string]string{
 	"notification.departed_sweep":               backfillsErasure,
 	"notification.fanout_intent":                noTimedDeletion,
 	"notification.token_sweep":                  technicalOnly,
+	"notification.purge_suspended_tokens":       technicalOnly,
 	"offboarding.advance_closing_store":         "關店：搬移關店原因、移除賣家角色、放開關店相關的保留列；身分雜湊經 seller.reconcile_suspensions 的保留宣告剪除",
 	"offboarding.complete_account":              "刪帳號本身：停用標記，刪 session 與角色（憑證，不算保留的資料）；身分雜湊經 seller.reconcile_suspensions 的保留宣告剪除",
 	"offboarding.reconcile":                     noTimedDeletion,

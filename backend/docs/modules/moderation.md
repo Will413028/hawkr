@@ -15,7 +15,7 @@
 ## 1. 範圍與公開介面
 
 - 根套件公開 `Module`：`SubmitReport`、`MyReports`、`DecideCase`、`ReverseHide`（撤銷已結案的 HIDE 決定，§3.1）、`Case`、`OpenReportCounts`（貼文在進行中案件裡的檢舉數，只算進行中案件，後台貼文列表 A7-2f-5 用）、`Cases`（後台列案件：狀態與對象種類篩選、`(opened_at, id)` 由大到小的 keyset，預設 20、上限 50）、`PurgeExpiredReports`、`AddWorkers`、`PeriodicJobs`，以及只靠 DB、buyer 與 job 佇列的 `Retention`（只處理檢舉說明、冪等紀錄與買家刪除事件；owner 證據清理由各擁有模組負責）。對外 API 是 `httpapi/moderation`：`ModerationAppService`（買家）與 `ModerationAdminService`（`ListCases`、`GetCase`、`DecideCase`、`ReverseHide`，權限 `moderation.cases.list`、`get`、`decide`、`reverse`）（同一個 service 另有措施、申覆決定、認定、待審比對與主管機關來函的方法，見 `moderation/governance.md` §7.1）；`GetCase` 透過 owner API 讀取被檢舉版本；`DecideCase` 在結案的同一個 transaction 寫後台動作紀錄（`platform/adminaudit`，對象 `moderation_case`，detail 只放決定、處置、類別、對象種類與版本，不放理由文字）。後台待辦在 A7-1e.
-- 依賴 social、review、im、seller、buyer、`accountsuspension`；圖片複製、保全與清理由 owner 模組透過 media 完成。
+- 依賴 social、review、im、seller、buyer、identity；圖片複製、保全與清理由 owner 模組透過 media 完成。
 - 擁有的資料：`moderation.cases`、`reports`、`reporter_daily_counts`。`reports` 只保存證據擁有模組種類與 snapshot ID，不存證據內容；主鍵 UUIDv7，不建跨 schema FK。
 - `ListCases`、`GetCase`、`DecideCase`、`ReverseHide` 的案件回應都只在 `AuthorKind = STORE` 時設定 `store_id = AuthorID`；它指作者店，不是內容位置店。social 的 STORE author 要符合 `AuthorID = StoreID`。`GetCase` 一次讀取案件 snapshot。
 - 對象：貼文、留言、討論區留言、評價、聊天訊息（`content_id`）與買家（`buyer_id`）。另有店家對評價的回覆（`REVIEW_REPLY`，`content_id` 是評價 ID）。檢舉人是買家或店家（`reporter_buyer_id`、`reporter_store_id` 恰好一欄）：店家只能檢舉聊天訊息；評價、評價回覆與其他對象只有買家檢舉。
@@ -37,7 +37,7 @@
 - 處置種類與對象：`HIDE` 對留言、討論區留言、評價與聊天訊息（作者必須是買家：評價作者永遠是買家，聊天訊息的寄件方取自快照，店家寄的回 FailedPrecondition）；`WARN` 與 `BAN` 對留言、討論區留言、評價、聊天訊息與買家（作者必須是買家）；`TAKEDOWN` 對貼文、留言、討論區留言、聊天訊息與評價回覆（作者必須是店家；聊天訊息的寄件方取自快照，評價回覆的店家是評價所屬店家）。聊天訊息與評價回覆的下架措施建立時，措施交易直接呼叫 im、review 的 `ApplyTakedown`，由它們鎖內容列並核對歸屬（不符回 `TakedownContentError`、措施回滾），同一交易寫入各自的 `content_takedowns`，可見性由讀取述詞讀它；下架的訊息與 HIDE 一樣是墓碑，回覆下架只遮回覆（店家自己的視圖也遮）、評價照常。買家分支的類別限於 `CommunityAssessable()`，店家分支限於 `Assessable()`。
 - 內容已被刪除時：`HIDE` 視為成功（隱藏的目的已達成）、不呼叫擁有者、不寫隱藏紀錄，案件照常結案（評價被刪帳清除、擁有者回 NotFound 也一樣）；`TAKEDOWN` 用快照凍結的店家驗證歸屬並建立措施；`WARN` 與 `BAN` 針對作者，作者取自案件快照裡凍結的作者，不因作者刪掉內容而躲過。評價與聊天訊息的作者一律取快照凍結的作者，不回頭問擁有者。
 - 評價與聊天訊息的隱藏與還原不取擁有者的守門（`LockActive`、`LockNotClosed`、`LockNotRetired`）：守門擋的是停用身分產生新資料，處分不產生；取了反而讓已停用作者的處分失敗。
-- 買家分支：留言與討論區留言的 `HIDE`、全部對象的 `WARN` 呼叫 social（來源參照 `moderation:case:<案件 ID>`）；評價的 `HIDE` 呼叫 `review.Hide`、聊天訊息的 `HIDE` 呼叫 `im.Hide`（同一個來源參照）；`BAN` 先經 buyer 把買家轉成帳號再呼叫 `accountsuspension.Suspend`，有店的帳號回 `ACCOUNT_HAS_STORE`。
+- 買家分支：留言與討論區留言的 `HIDE`、全部對象的 `WARN` 呼叫 social（來源參照 `moderation:case:<案件 ID>`）；評價的 `HIDE` 呼叫 `review.Hide`、聊天訊息的 `HIDE` 呼叫 `im.Hide`（同一個來源參照）；`BAN` 先經 buyer 把買家轉成帳號，依序 `identity.LockAccount`、`seller.CurrentStore`（有目前的店家就回 `FailedPrecondition` 與 `ACCOUNT_HAS_STORE`，什麼都不寫）、`identity.SuspendAccount`（來源參照同上，所以每個案件各是一個停權來源）。
 - 店家分支：管理員指定店家，必須與 social 回報的作者店家與所屬店家一致，才以本模組的 `CreateInTx` 建立內容下架措施（認定引用案件最早的 20 筆檢舉，`finding_moderation_reports`；備註寫真正的檢舉數）。
 - 全部在一個 transaction：處置之後最後才寫案件的決定；結案 UPDATE 以 `(id, version, closed_at IS NULL)` 轉移，0 列回 VersionConflict 並回滾處置；管理員讀到版本之後有新檢舉掛進來，版本已加一，結案就衝突，所以處置（含內容下架的來源檢舉）一定基於管理員看過的檢舉集合。案件已結案、不存在、內容已不存在各有明確的錯誤。
 - 案件結案是終態：不重開、不改判；HIDE 的更正是 §3.1 的撤銷，其他處置的更正在擁有處分的模組做。處置頁在讀取時查措施現況（措施的讀取），不訂閱 `MeasureRevoked`。

@@ -75,5 +75,4 @@ var apiOnly = []string{}
 
 var withoutData = []string{
 	"reviewqueue",
-	"accountsuspension",
 }

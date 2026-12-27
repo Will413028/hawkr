@@ -253,8 +253,8 @@ func (m *Module) SuspendAccount(ctx context.Context, in SuspendInput) (AccountSu
 	return m.account.SuspendAccount(ctx, in)
 }
 
-func (m *Module) UnsuspendAccount(ctx context.Context, accountID int64, reason string) (AccountSuspension, bool, error) {
-	return m.account.UnsuspendAccount(ctx, accountID, reason)
+func (m *Module) UnsuspendAccount(ctx context.Context, accountID int64, sourceRef, reason string) (AccountSuspension, bool, error) {
+	return m.account.UnsuspendAccount(ctx, accountID, sourceRef, reason)
 }
 
 func (m *Module) CurrentSuspension(ctx context.Context, accountID int64) (AccountSuspension, bool, error) {

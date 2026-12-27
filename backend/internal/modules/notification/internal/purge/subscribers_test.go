@@ -48,8 +48,8 @@ func TestSynchronousSubscribersOnlyEnqueue(t *testing.T) {
 			t.Errorf("%s 呼叫 enqueue %d 次，預期 1 次", fn.Name.Name, enqueues)
 		}
 	}
-	if found != 3 {
-		t.Fatalf("subscribers.go 有 %d 個訂閱者，預期 3 個（AccountErasable、BuyerErasable、StoreRetired）", found)
+	if found != 4 {
+		t.Fatalf("subscribers.go 有 %d 個訂閱者，預期 4 個（AccountErasable、BuyerErasable、StoreRetired、AccountSuspended）", found)
 	}
 }
 

@@ -14,7 +14,7 @@ social-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 | 一筆檢舉一列、各自帶 `status` 與 `resolved_action`，處置逐筆（`SI/schema.sql:85-97`） | 逐筆處置 | 不成立：同一對象的 30 筆檢舉要處置 30 次，結果不一致；seller 的通報可在分案前逐筆判掉，社群檢舉一律掛案 | 檢舉掛案，一案一個決定（A7-D14） | 改：案件的鍵是對象（內容 `(target_kind, content_id)`、買家 `buyer_id`，兩個 partial UNIQUE `WHERE closed_at IS NULL`，不用生成欄）；決定只存在案件（`decision`、`decision_category`、`decision_action`、`decided_by_admin_id`、`closed_at`，CHECK 同為 NULL 或同不為 NULL）；檢舉不存結果，由案件推導；結案是終態，不重開、不改判 |
 | `moderation_actions` 審核動作 audit log，寫失敗被丟棄、沒人讀（M12、SD12，`SI/schema.sql:118-133`） | 稽核每次處置 | 不成立：處分的紀錄歸擁有效果的模組（10e R12，A7-D9） | 處置與紀錄同一個 transaction、可讀取 | 刪：不建處置紀錄表；案件的 `decision` 是決定紀錄，處分本身的紀錄在 social（隱藏、警告）、identity（停權）、seller（措施）；處置與結案同一個 transaction，寫失敗整個回滾（SD12） |
 | `AUTO_REJECT` 與 `REOPEN` 動作（系統自動駁回、重開） | 系統建立者與重開 | 不成立：A7-D7 第 3 項不新增系統建立者；結案是終態 | 重開用新案件 | 刪：不沿用 `AUTO_REJECT`；沒有重開，結案後的新檢舉開新案件 |
-| 處置 dispatcher 依 `target_type` 分流，作者解析沒有 kind，先當店家（M12、SD10，`SI/usecase/dispatcher.go:42-89`） | 對象種類決定處置 | 不成立（缺陷）：撞號時猜錯人 | 對象帶 (kind, id)，作者由擁有者回報 | 改：檢舉帶 `(target_kind, id)`；作者向 social 讀（`ContentOwner`），買家作者轉帳號只在 `BAN` 呼叫 `accountsuspension` 之前由 buyer 的 `AccountIDByBuyerID` 做一次；店家不能被停權，店家的內容走 seller 的內容下架措施，且內容必須經 social 驗證屬於指定的店家 |
+| 處置 dispatcher 依 `target_type` 分流，作者解析沒有 kind，先當店家（M12、SD10，`SI/usecase/dispatcher.go:42-89`） | 對象種類決定處置 | 不成立（缺陷）：撞號時猜錯人 | 對象帶 (kind, id)，作者由擁有者回報 | 改：檢舉帶 `(target_kind, id)`；作者向 social 讀（`ContentOwner`），買家作者轉帳號只在 `BAN` 呼叫 identity 之前由 buyer 的 `AccountIDByBuyerID` 做一次；店家不能被停權，店家的內容走 seller 的內容下架措施，且內容必須經 social 驗證屬於指定的店家 |
 | `WARN_USER` 只寫稽核，對使用者沒有任何效果（SD11，`SI/usecase/report.go:235-237`） | 警告要有效果 | 不成立（缺陷） | 警告是使用者讀得到的處分紀錄 | 改：`WARN` 呼叫 social `Warn`，作者在「我的處分」讀得到型別與理由 |
 | 檢舉原因 8 種 `SPAM`、`SEXUAL`、`FRAUD`、`HARASSMENT`、`FOOD_SAFETY`、`POLITICAL`、`FAKE_NEWS`、`OTHER`（CodeMeta `ReportReasonCode`，`SI/schema.sql:95`） | CodeMeta 的舊契約 | 凍結，不新增值域；政策分類是平台共用的一份（Q5） | 平台政策分類加各入口的子集 | 改：用 `PolicyCategory` 的社群檢舉子集 `CommunityReporterSelectable()`（恰好八個）。對映：`SPAM`→`SPAM`、`HARASSMENT`→`HARASSMENT`、`FRAUD`→`FRAUD`、`OTHER`→`OTHER`、`SEXUAL`→`SEXUAL_CONTENT`（新增）、`POLITICAL`→`OTHER`、`FAKE_NEWS`→`MISLEADING_INFO`、`FOOD_SAFETY`→`FOOD_SAFETY`；`HATE` 新開放（業界檢舉選單都有仇恨言論）；`POLITICAL` 不是平台政策類別，歸 `OTHER` |
 | 每人每天 20 筆、24 小時去重，先查再寫（M24、SD23，`SI/usecase/report.go:35,100-112`） | 防濫用 | 成立（濫用防護仍需要），但先 count 再比較有並行空窗，24 小時去重讓結案後與跨日行為不一致 | DB 唯一約束加原子計數；速率限制交給入口 | 改：每日上限 20 保留（`reporter_daily_counts` 單列 upsert，台北日換日重算，未達上限才加一，原子）；去重是 `UNIQUE (case_id, reporter_buyer_id)`，進行中案件重送回傳既有檢舉且不吃額度，結案後可再檢舉；速率限制在 `httpapi` 入口，不在本模組 |
@@ -88,3 +88,15 @@ legacy-backlog「A7 social」段裡屬於檢舉面的 3 項（A7-5 對照現行�
 | 開店、關店、退場的處分效果 | 仍是指名訂閱，在 app 層接線，排在內容模組與代行之後 |
 | River job 的 kind | 沿用 `seller.` 前綴的字串，改名與搬移分開 |
 | 社群的 `cases`、`reports` 與店家的 `store_cases`、`store_reports` | 這一步只搬移，兩組並存；合併見 ADR `docs/adr/2026-12-26-unified-moderation-cases-and-buyer-restrictions.md` |
+
+## 架構審查步驟 11-6a：停權編排併入
+
+`accountsuspension` 刪除；逐項重新判斷它的機制（原盤點：`git show e8cebfe88:backend/internal/modules/accountsuspension/CARRYOVER.md`）。
+
+| 機制 | 結論 |
+|---|---|
+| 編排模組擁有「有店不能停權」 | 併入停權處置（`internal/handle`）：唯一的呼叫方是本模組 |
+| 先鎖帳號列、再不鎖定讀店家 | 保留：停權與開店靠帳號列序列化 |
+| 停權、解除事件由編排模組發出 | 改由 identity 發：只有它知道帳號狀態有沒有改變 |
+| 一個帳號一筆未解除的停權 | 改為每個來源一筆（ADR `docs/adr/2026-12-26-unified-moderation-cases-and-buyer-restrictions.md`） |
+| 解除的編排入口 | 不搬：現在沒有呼叫方，後台解除是步驟 11-6c |

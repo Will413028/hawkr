@@ -278,7 +278,7 @@ func TestAStoreOwnerBearerWithADelegationSessionIsRejected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := m.identity.SuspendAccount(ctx, identity.SuspendInput{AccountID: account, Category: policy.Other, Reason: "檢舉成立"}); err != nil {
+	if _, _, err := m.identity.SuspendAccount(ctx, identity.SuspendInput{AccountID: account, Category: policy.Other, Reason: "檢舉成立", SourceRef: "test:1"}); err != nil {
 		t.Fatal(err)
 	}
 	token, err := m.identity.DevSession(ctx, account)

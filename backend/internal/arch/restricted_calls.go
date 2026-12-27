@@ -20,8 +20,8 @@ type RestrictedCalls struct {
 
 var SuspensionEntries = RestrictedCalls{
 	Names:       []string{"SuspendAccount", "UnsuspendAccount"},
-	AllowedDirs: []string{"internal/modules/accountsuspension", "internal/modules/identity"},
-	Why:         "停權與解除只能經 accountsuspension（A7-D15）",
+	AllowedDirs: []string{"internal/modules/moderation", "internal/modules/identity"},
+	Why:         "停權與解除只能經 moderation（有店不能停權在那裡檢查）",
 }
 
 type RestrictedCallsResult struct {

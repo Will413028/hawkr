@@ -17,7 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 )
 
-var tokenPurgeSubscribers = []string{"PurgeTokensOnSuspended", "PurgeTokensOnAccountDeleted"}
+var tokenPurgeSubscribers = []string{"PurgeTokensOnAccountDeleted"}
 
 var majorVersion = regexp.MustCompile(`^v[0-9]+$`)
 

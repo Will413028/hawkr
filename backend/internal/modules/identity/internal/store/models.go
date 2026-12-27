@@ -46,7 +46,7 @@ type IdentityAccountSuspension struct {
 	Kind           string
 	ReasonCategory string
 	ReasonText     string
-	SourceRef      *string
+	SourceRef      string
 	SuspendedAt    time.Time
 	ReleasedAt     *time.Time
 	ReleaseReason  *string

@@ -129,7 +129,7 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("moderation.New", map[string]bool{"DB": d.DB == nil, "Jobs": d.Jobs == nil, "Events": d.Events == nil, "Social": d.Social == nil, "Review": d.Review == nil, "IM": d.IM == nil, "Seller": d.Seller == nil, "Buyer": d.Buyer == nil, "Suspension": d.Suspension == nil, "Catalog": d.Catalog == nil, "Identity": d.Identity == nil, "Media": d.Media == nil, "Payment": d.Payment == nil, "Calendar": d.Calendar == nil, "ContentMatch": d.ContentMatch == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
+	required.Deps("moderation.New", map[string]bool{"DB": d.DB == nil, "Jobs": d.Jobs == nil, "Events": d.Events == nil, "Social": d.Social == nil, "Review": d.Review == nil, "IM": d.IM == nil, "Seller": d.Seller == nil, "Buyer": d.Buyer == nil, "Catalog": d.Catalog == nil, "Identity": d.Identity == nil, "Media": d.Media == nil, "Payment": d.Payment == nil, "Calendar": d.Calendar == nil, "ContentMatch": d.ContentMatch == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
 	return newModule(portsOf(d), contentOwners{catalog: d.Catalog, review: d.Review, im: d.IM, social: d.Social}, orderEvidence{catalog: d.Catalog})
 }
 
@@ -154,7 +154,7 @@ func newModule(d ports, content measure.Content, evidence governance.OrderEviden
 			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Stores: d.Seller, Now: d.Now, Logger: d.Logger, Evidence: evidence,
 		}),
 		report:    report.New(report.Deps{DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, NewID: d.NewID, Now: d.Now}),
-		handle:    handle.New(handle.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Measures: measures, Buyer: d.Buyer, Suspension: d.Suspension, Audit: d.Audit, Now: d.Now}),
+		handle:    handle.New(handle.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Measures: measures, Buyer: d.Buyer, Identity: d.Identity, Audit: d.Audit, Now: d.Now}),
 		retention: ret,
 		view:      view.Reader{DB: d.DB},
 	}

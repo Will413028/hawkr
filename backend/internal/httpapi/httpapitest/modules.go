@@ -11,7 +11,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/assembly"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
@@ -104,7 +103,6 @@ type Modules struct {
 	CRM          *crm.Module
 	Content      *content.Module
 	Delegation   *delegation.Module
-	Suspension   *accountsuspension.Module
 	Moderation   *moderation.Module
 	ImageAI      *imageai.Module
 	Notification *notification.Module
@@ -228,7 +226,7 @@ func New(t testing.TB, d *db.DB, bus *events.Bus, options Options) *Modules {
 		Inbox: shared.Inbox, Idempotency: shared.Idempotency, Identity: shared.Identity, Buyer: shared.Buyer, Payment: shared.Payment,
 		Seller: shared.Seller, Shipping: shared.Shipping, Catalog: shared.Catalog, Coupon: shared.Coupon, Cart: shared.Cart, Ordering: shared.Ordering,
 		Social: shared.Social, Review: shared.Review, IM: shared.IM, CRM: shared.CRM, Content: serve.Content, Delegation: shared.Delegation,
-		Suspension: serve.Suspension, Moderation: serve.Moderation, ImageAI: shared.ImageAI, Notification: shared.Notification,
+		Moderation: serve.Moderation, ImageAI: shared.ImageAI, Notification: shared.Notification,
 		Offboarding: shared.Offboarding, Discovery: shared.Discovery, Assistant: serve.Assistant, Procurement: serve.Procurement,
 		ReviewQueue: serve.ReviewQueue, Prospect: shared.Prospect,
 	}

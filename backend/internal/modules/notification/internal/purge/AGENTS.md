@@ -4,7 +4,8 @@
 
 ## 不變量
 
-- 同步訂閱者（`OnAccountErasable`、`OnBuyerErasable`、`OnStoreRetired`）在來源 transaction 內只排 `notification.purge_recipient` job，不碰 notification 的表。守門：`TestSynchronousSubscribersOnlyEnqueue`、`TestEnqueueOnlyEnqueuesTheJob`。
+- 同步訂閱者（`OnAccountErasable`、`OnBuyerErasable`、`OnStoreRetired`、`PurgeTokensOnSuspended`）在來源 transaction 內只排 job（前三個 `notification.purge_recipient`，停權 `notification.purge_suspended_tokens`），不碰 notification 的表。守門：`TestSynchronousSubscribersOnlyEnqueue`、`TestEnqueueOnlyEnqueuesTheJob`。
+- 停權 token 的 job 先共享鎖帳號列：仍停權中刪全部，已解除只刪 `last_registered_at` 不晚於停權時間的，帳號不在了就結束；註冊端的停權檢查在 `internal/app`。守門：`TestSuspendedAccountsLoseEveryTokenEvenOnesStampedAfterTheSuspension`、`TestPurgeRunAfterTheReleaseKeepsTokensRegisteredSince`、`TestRegistrationWaitsForTheSuspendingTransactionAndIsRefused`、`TestSuspensionPurgesOnlyTheTokensRegisteredByThenInAJob`。
 - 補掃：每日 `notification.departed_sweep`（啟動即跑）用 `jobs.WorkPages` 分頁存游標：先按帳號 ID 走仍有資料的帳號，身分帳號可清除才排帳號範圍；再按 `seller.pub_retired_stores()` 走退場店家，只查這些店家的收件人。單筆失敗不擋其他。守門：`TestDepartedSweepQueuesPurgesForRecipientsThatStillHoldData`、`TestDepartedSweepResumesFromItsSavedCursorOntoTheNextPage`。
 - 保留期 180 天：收件匣以 `updated_at`、投遞紀錄與意圖以 `created_at` 起算。`Sweep`（週期 job `notification.retention_sweep`，每 24 小時、啟動即跑）依序刪過期投遞紀錄、已沒有投遞紀錄的過期意圖、過期收件匣列；投遞紀錄還在保留期內的過期意圖留著。`deliveries.intent_id` 是 `ON DELETE RESTRICT`：投遞紀錄的 `created_at` 晚於意圖，刪過期意圖不能連帶刪掉保留期內的投遞紀錄，漏掉「沒有投遞紀錄」的條件時 job 會因外鍵失敗。守門：`TestRetentionSweepDeletesExpiredRowsOnly`。
 - 收件人範圍：`AccountErasable` 是帳號的全部列；`BuyerErasable` 是該帳號的 BUYER 受眾；`StoreRetired` 是該帳號該店（`store_id`）的 STORE 受眾，同帳號的另一間店與另一個受眾不動。偏好沒有店別，同帳號可能已重開另一間店，所以 `StoreRetired` 不刪偏好（帳號範圍刪全部、買家範圍刪 BUYER 偏好）。守門：`TestPurgeAfterEachDeletionEvent`。

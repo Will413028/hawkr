@@ -10,7 +10,6 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
@@ -86,7 +85,7 @@ func newModule(d ports, reg app.Registry) *Module {
 			StoreAccounts: d.StoreAccounts,
 			DB:            d.DB, Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller, Registry: reg, Resolver: d.Resolver, Signals: dbSignals{d.DB}, Jobs: d.Jobs, Now: d.Now, NewID: d.NewID, Logger: d.Logger,
 		}),
-		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger, Erasable: erasableBy(d.Identity), StoreAccounts: d.StoreAccounts}),
+		purge: purge.New(purge.Deps{DB: d.DB, Accounts: d.Identity, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger, Erasable: erasableBy(d.Identity), StoreAccounts: d.StoreAccounts}),
 		app:   appSvc,
 		announce: announce.New(announce.Deps{
 			DB: d.DB, Locks: intake.Locks{Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller}, Directory: d.Directory,
@@ -173,11 +172,11 @@ func (m *Module) OnSellerOrdersChanged(ctx context.Context, e ordering.SellerOrd
 	return stream.NotifyWorkspace(ctx, m.pool, e.StoreID, SellerOrderChanged)
 }
 
-func (m *Module) OnSuspended(ctx context.Context, e accountsuspension.Suspended) error {
+func (m *Module) OnSuspended(ctx context.Context, e identity.AccountSuspended) error {
 	return m.intake.OnSuspended(ctx, e)
 }
 
-func (m *Module) OnUnsuspended(ctx context.Context, e accountsuspension.Unsuspended) error {
+func (m *Module) OnUnsuspended(ctx context.Context, e identity.AccountUnsuspended) error {
 	return m.intake.OnUnsuspended(ctx, e)
 }
 
@@ -245,8 +244,8 @@ func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) erro
 	return m.purge.OnStoreRetired(ctx, e)
 }
 
-func (m *Module) PurgeTokensOnSuspended(ctx context.Context, e accountsuspension.Suspended) error {
-	return m.intake.PurgeTokensOnSuspended(ctx, e)
+func (m *Module) PurgeTokensOnSuspended(ctx context.Context, e identity.AccountSuspended) error {
+	return m.purge.PurgeTokensOnSuspended(ctx, e)
 }
 
 func (m *Module) PurgeTokensOnAccountDeleted(ctx context.Context, e identity.AccountDeleted) error {

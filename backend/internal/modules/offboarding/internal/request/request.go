@@ -278,14 +278,14 @@ func (s *Service) Request(ctx context.Context, in model.RequestInput) (model.Sta
 		if err := s.closeParticipants(ctx, current); err != nil {
 			return err
 		}
-		if err := s.d.Identity.DeleteAccount(ctx, in.AccountID); err != nil {
-			return err
-		}
 		row, err := s.recordCompleted(ctx, q, in.AccountID, now)
 		if err != nil {
 			return err
 		}
 		if err := s.attempt(ctx, q, row.ID, in, now); err != nil {
+			return err
+		}
+		if err := s.d.Identity.DeleteAccount(ctx, in.AccountID); err != nil {
 			return err
 		}
 		state = model.Completed
@@ -362,12 +362,14 @@ func (s *Service) CompletePending(ctx context.Context, accountID int64) (model.S
 		if err := s.closeParticipants(ctx, current); err != nil {
 			return err
 		}
+		if _, err := s.recordCompleted(ctx, q, accountID, s.d.Now().UTC()); err != nil {
+			return err
+		}
 		if err := s.d.Identity.DeleteAccount(ctx, accountID); err != nil {
 			return err
 		}
-		_, err = s.recordCompleted(ctx, q, accountID, s.d.Now().UTC())
 		state = model.Completed
-		return err
+		return nil
 	})
 	return state, err
 }

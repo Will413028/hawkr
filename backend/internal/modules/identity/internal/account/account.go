@@ -303,13 +303,13 @@ func (m *Service) SuspendAccount(ctx context.Context, in model.SuspendInput) (re
 		if err != nil {
 			return err
 		}
-		if a.SuspendedAt != nil {
-			cur, err := q.CurrentAccountSuspension(ctx, in.AccountID)
-			if err != nil {
-				return fmt.Errorf("identity：讀取停權紀錄：%w", err)
-			}
+		cur, err := q.AccountSuspensionBySource(ctx, store.AccountSuspensionBySourceParams{AccountID: in.AccountID, SourceRef: row.SourceRef})
+		if err == nil {
 			rec, created = suspensionOf(cur), false
 			return nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("identity：讀取停權紀錄：%w", err)
 		}
 		now := m.d.Now()
 		row.Now = now
@@ -317,14 +317,19 @@ func (m *Service) SuspendAccount(ctx context.Context, in model.SuspendInput) (re
 		if err != nil {
 			return fmt.Errorf("identity：寫入停權紀錄：%w", err)
 		}
+		rec, created = suspensionOf(inserted), true
+		if a.SuspendedAt != nil {
+			return nil
+		}
 		if _, err := q.SuspendAccount(ctx, store.SuspendAccountParams{ID: in.AccountID, Now: now}); err != nil {
 			return fmt.Errorf("identity：停權：%w", err)
 		}
 		if _, err := q.DeleteSessionsOfAccount(ctx, in.AccountID); err != nil {
 			return fmt.Errorf("identity：停權時刪除 session：%w", err)
 		}
-		rec, created = suspensionOf(inserted), true
-		return nil
+		return events.Publish(ctx, m.d.Events, model.AccountSuspended{
+			AccountID: in.AccountID, SuspensionID: inserted.ID, Category: policy.Category(inserted.ReasonCategory), SuspendedAt: inserted.SuspendedAt,
+		})
 	})
 	if err != nil {
 		return model.AccountSuspension{}, false, err
@@ -335,7 +340,11 @@ func (m *Service) SuspendAccount(ctx context.Context, in model.SuspendInput) (re
 	return rec, created, nil
 }
 
-func (m *Service) UnsuspendAccount(ctx context.Context, accountID int64, reason string) (rec model.AccountSuspension, released bool, err error) {
+func (m *Service) UnsuspendAccount(ctx context.Context, accountID int64, sourceRef, reason string) (rec model.AccountSuspension, released bool, err error) {
+	sourceRef, err = suspensionSourceRef(ctx, sourceRef)
+	if err != nil {
+		return rec, false, err
+	}
 	reason, err = auditreason.Required(reason, "Reason")
 	if err != nil {
 		return rec, false, err
@@ -350,19 +359,24 @@ func (m *Service) UnsuspendAccount(ctx context.Context, accountID int64, reason 
 			return err
 		}
 		now := m.d.Now()
+		row, err := q.ReleaseAccountSuspension(ctx, store.ReleaseAccountSuspensionParams{AccountID: accountID, SourceRef: sourceRef, Now: now, ReleaseReason: &reason})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("identity：記錄解除停權：%w", err)
+		}
 		n, err := q.UnsuspendAccount(ctx, store.UnsuspendAccountParams{ID: accountID, Now: now})
 		if err != nil {
 			return fmt.Errorf("identity：解除停權：%w", err)
 		}
+		rec, released = suspensionOf(row), true
 		if n == 0 {
 			return nil
 		}
-		row, err := q.ReleaseAccountSuspension(ctx, store.ReleaseAccountSuspensionParams{AccountID: accountID, Now: now, ReleaseReason: &reason})
-		if err != nil {
-			return fmt.Errorf("identity：記錄解除停權：%w", err)
-		}
-		rec, released = suspensionOf(row), true
-		return nil
+		return events.Publish(ctx, m.d.Events, model.AccountUnsuspended{
+			AccountID: accountID, SuspensionID: row.ID, Category: policy.Category(row.ReasonCategory), ReleasedAt: now,
+		})
 	})
 	if err != nil {
 		return model.AccountSuspension{}, false, err
@@ -396,16 +410,24 @@ func suspensionRow(ctx context.Context, in model.SuspendInput) (store.InsertAcco
 	if err != nil {
 		return store.InsertAccountSuspensionParams{}, err
 	}
-	var ref *string
-	if r := trimtext.Trim(in.SourceRef); r != "" {
-		if utf8.RuneCountInString(r) > maxSourceRefRunes {
-			return store.InsertAccountSuspensionParams{}, apperr.ForUser(apperr.KindInvalidInput, text.IdentitySuspensionSourceRefTooLong(text.IdentitySuspensionSourceRefTooLongArgs{Max: maxSourceRefRunes})).On("SourceRef")
-		}
-		ref = &r
+	ref, err := suspensionSourceRef(ctx, in.SourceRef)
+	if err != nil {
+		return store.InsertAccountSuspensionParams{}, err
 	}
 	return store.InsertAccountSuspensionParams{
 		AccountID: in.AccountID, ReasonCategory: string(in.Category), ReasonText: reason, SourceRef: ref,
 	}, nil
+}
+
+func suspensionSourceRef(ctx context.Context, raw string) (string, error) {
+	ref := trimtext.Trim(raw)
+	if ref == "" {
+		return "", apperr.DeveloperOnly(apperr.KindInvalidInput, "a suspension needs a source reference").On("SourceRef")
+	}
+	if utf8.RuneCountInString(ref) > maxSourceRefRunes {
+		return "", apperr.ForUser(apperr.KindInvalidInput, text.IdentitySuspensionSourceRefTooLong(text.IdentitySuspensionSourceRefTooLongArgs{Max: maxSourceRefRunes})).On("SourceRef")
+	}
+	return ref, nil
 }
 
 const maxSourceRefRunes = 200
@@ -413,7 +435,7 @@ const maxSourceRefRunes = 200
 func suspensionOf(r store.IdentityAccountSuspension) model.AccountSuspension {
 	return model.AccountSuspension{
 		ID: r.ID, AccountID: r.AccountID, Kind: model.SuspensionKind(r.Kind), Category: policy.Category(r.ReasonCategory),
-		Reason: r.ReasonText, SourceRef: deref(r.SourceRef), SuspendedAt: r.SuspendedAt,
+		Reason: r.ReasonText, SourceRef: r.SourceRef, SuspendedAt: r.SuspendedAt,
 		ReleasedAt: r.ReleasedAt, ReleaseReason: deref(r.ReleaseReason),
 	}
 }
@@ -442,7 +464,7 @@ func (m *Service) deleteAccount(ctx context.Context, q *store.Queries, a store.I
 	now := m.d.Now()
 	if a.SuspendedAt != nil {
 		reason := model.ReleaseReasonAccountDeleted
-		if _, err := q.ReleaseAccountSuspension(ctx, store.ReleaseAccountSuspensionParams{AccountID: a.ID, Now: now, ReleaseReason: &reason}); err != nil {
+		if _, err := q.ReleaseAllAccountSuspensions(ctx, store.ReleaseAllAccountSuspensionsParams{AccountID: a.ID, Now: now, ReleaseReason: &reason}); err != nil {
 			return fmt.Errorf("identity：解除停權紀錄：%w", err)
 		}
 	}

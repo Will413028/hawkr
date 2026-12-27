@@ -7,6 +7,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/text"
@@ -17,6 +18,8 @@ import (
 
 type Accounts interface {
 	ShareLockAccount(ctx context.Context, id int64) (deleted bool, err error)
+
+	Account(ctx context.Context, id int64) (identity.Account, error)
 
 	SetPreferredLocale(ctx context.Context, id int64, locale uitext.Locale) (bool, error)
 }

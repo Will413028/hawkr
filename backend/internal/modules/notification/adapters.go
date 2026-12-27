@@ -48,7 +48,6 @@ type Deps struct {
 
 type accounts interface {
 	app.Accounts
-	Account(ctx context.Context, id int64) (identity.Account, error)
 }
 
 type ports struct {

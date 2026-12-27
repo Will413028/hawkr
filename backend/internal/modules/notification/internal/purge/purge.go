@@ -10,6 +10,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -22,11 +23,18 @@ const batchSize = 500
 
 const SweepInterval = 24 * time.Hour
 
+type Accounts interface {
+	ShareLockAccount(ctx context.Context, id int64) (deleted bool, err error)
+
+	Account(ctx context.Context, id int64) (identity.Account, error)
+}
+
 type Deps struct {
 	DB            *db.DB
 	Jobs          jobs.Enqueuer
 	Now           func() time.Time
 	Logger        *slog.Logger
+	Accounts      Accounts
 	Erasable      func(ctx context.Context, accountID int64) (bool, error)
 	StoreAccounts func(context.Context, []int64) (map[int64]int64, error)
 }
@@ -194,6 +202,7 @@ func (s *Service) log() *slog.Logger {
 func AddWorkers(workers *river.Workers, s *Service) {
 	river.AddWorker(workers, &sweepWorker{svc: s})
 	river.AddWorker(workers, &recipientWorker{svc: s})
+	river.AddWorker(workers, &suspendedTokensWorker{svc: s})
 	river.AddWorker(workers, &tokenSweepWorker{svc: s})
 	river.AddWorker(workers, &departedSweepWorker{svc: s})
 }

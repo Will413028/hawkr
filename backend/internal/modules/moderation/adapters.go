@@ -6,7 +6,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
@@ -35,7 +34,6 @@ type Deps struct {
 	IM           *im.Module
 	Seller       *seller.Module
 	Buyer        *buyer.Module
-	Suspension   *accountsuspension.Module
 	Catalog      *catalog.Module
 	Identity     *identity.Module
 	Media        *media.Module
@@ -62,19 +60,18 @@ type RetentionDeps struct {
 }
 
 type ports struct {
-	Jobs       jobs.Enqueuer
-	DB         *db.DB
-	Events     *events.Bus
-	Social     *social.Module
-	Review     *review.Module
-	IM         *im.Module
-	Seller     *seller.Module
-	Buyer      *buyer.Module
-	Suspension *accountsuspension.Module
-	Parties    preservation.PartyAccounts
-	NewID      func() uuid.UUID
-	Now        func() time.Time
-	Logger     *slog.Logger
+	Jobs    jobs.Enqueuer
+	DB      *db.DB
+	Events  *events.Bus
+	Social  *social.Module
+	Review  *review.Module
+	IM      *im.Module
+	Seller  *seller.Module
+	Buyer   *buyer.Module
+	Parties preservation.PartyAccounts
+	NewID   func() uuid.UUID
+	Now     func() time.Time
+	Logger  *slog.Logger
 
 	Catalog      *catalog.Module
 	Identity     *identity.Module
@@ -97,7 +94,7 @@ type retentionPorts struct {
 
 func portsOf(d Deps) ports {
 	return ports{
-		DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, Suspension: d.Suspension,
+		DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer,
 		Jobs: d.Jobs, Parties: partyAccounts(d.DB), NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 		Catalog: d.Catalog, Identity: d.Identity, Media: d.Media, Payment: d.Payment, Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit,
 	}

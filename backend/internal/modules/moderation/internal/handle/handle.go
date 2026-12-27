@@ -15,8 +15,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/measure"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
@@ -53,18 +53,18 @@ type Chats interface {
 }
 
 type Deps struct {
-	DB         *db.DB
-	Events     *events.Bus
-	Social     *social.Module
-	Review     Reviews
-	IM         Chats
-	Seller     *seller.Module
-	Measures   *measure.Service
-	Buyer      *buyer.Module
-	Suspension *accountsuspension.Module
-	Audit      *adminaudit.Log
-	Now        func() time.Time
-	NewID      func() uuid.UUID
+	DB       *db.DB
+	Events   *events.Bus
+	Social   *social.Module
+	Review   Reviews
+	IM       Chats
+	Seller   *seller.Module
+	Measures *measure.Service
+	Buyer    *buyer.Module
+	Identity *identity.Module
+	Audit    *adminaudit.Log
+	Now      func() time.Time
+	NewID    func() uuid.UUID
 }
 
 type Service struct {
@@ -272,12 +272,26 @@ func (s *Service) apply(ctx context.Context, q *store.Queries, c model.Case, in 
 		if err != nil {
 			return err
 		}
-		_, err = s.d.Suspension.Suspend(ctx, accountID, accountsuspension.Record{Category: in.Category, Reason: in.Text, SourceRef: ref})
-		return err
+		return s.suspend(ctx, identity.SuspendInput{AccountID: accountID, Category: in.Category, Reason: in.Text, SourceRef: ref})
 	case model.ActionTakedown:
 		return s.takedown(ctx, q, c, owner, in, res)
 	}
 	return apperr.ForUser(apperr.KindInvalidInput, text.DecideActionInvalid()).On("Action")
+}
+
+func (s *Service) suspend(ctx context.Context, in identity.SuspendInput) error {
+	if _, err := s.d.Identity.LockAccount(ctx, in.AccountID); err != nil {
+		return err
+	}
+	_, err := s.d.Seller.CurrentStore(ctx, in.AccountID)
+	switch {
+	case err == nil:
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "account owns a store and cannot be suspended").WithReason(apperr.ReasonAccountHasStore)
+	case apperr.KindOf(err) != apperr.KindNotFound:
+		return err
+	}
+	_, _, err = s.d.Identity.SuspendAccount(ctx, in)
+	return err
 }
 
 func (s *Service) author(ctx context.Context, q *store.Queries, c model.Case, res *applied) (social.Actor, social.ContentOwner, error) {

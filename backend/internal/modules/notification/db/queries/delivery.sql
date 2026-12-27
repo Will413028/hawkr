@@ -27,6 +27,10 @@ DELETE FROM notification.device_tokens WHERE token = ANY(sqlc.arg(tokens)::text[
 -- name: DeleteDeviceTokensByAccount :execrows
 DELETE FROM notification.device_tokens WHERE account_id = sqlc.arg(account_id);
 
+-- name: DeleteDeviceTokensRegisteredBy :execrows
+DELETE FROM notification.device_tokens
+WHERE account_id = sqlc.arg(account_id) AND last_registered_at <= sqlc.arg(registered_by);
+
 -- name: DeleteStaleDeviceTokens :execrows
 DELETE FROM notification.device_tokens
 WHERE token IN (

@@ -21,7 +21,7 @@ import (
 
 func (f *fixture) suspend(t *testing.T) {
 	t.Helper()
-	if _, _, err := f.id.SuspendAccount(context.Background(), identity.SuspendInput{AccountID: f.accountID, Category: policy.Other, Reason: "測試"}); err != nil {
+	if _, _, err := f.id.SuspendAccount(context.Background(), identity.SuspendInput{AccountID: f.accountID, Category: policy.Other, Reason: "測試", SourceRef: "test:1"}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -67,7 +67,7 @@ func TestSuspendedAccountHasRestrictedAccess(t *testing.T) {
 	_, err = f.app.CreateAddress(ctx, connect.NewRequest(&pb.CreateAddressRequest{Address: address("王小明收件人")}))
 	wantCode(t, err, connect.CodePermissionDenied, "ACCOUNT_SUSPENDED")
 
-	if _, _, err := f.id.UnsuspendAccount(ctx, f.accountID, "申覆成立"); err != nil {
+	if _, _, err := f.id.UnsuspendAccount(ctx, f.accountID, "test:1", "申覆成立"); err != nil {
 		t.Fatal(err)
 	}
 	s, err = f.identity.GetSession(ctx, connect.NewRequest(&identitypb.GetSessionRequest{}))

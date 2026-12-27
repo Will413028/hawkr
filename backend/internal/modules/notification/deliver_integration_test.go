@@ -6,8 +6,10 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -19,12 +21,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/announce"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/deliver"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/intake"
+	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/suppress"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 )
 
 type fakeContacts struct {
@@ -304,56 +308,131 @@ func TestBuyerAudienceNeverPushesToTheSellerApp(t *testing.T) {
 	}
 }
 
-func TestSuspensionAndAccountDeletionRemoveTokensInTheSameTransaction(t *testing.T) {
+func TestAccountDeletionRemovesTokensInTheSameTransaction(t *testing.T) {
 	errRollback := errors.New("rollback")
-	cases := []struct {
-		name string
-		do   func(ctx context.Context, f *fixture, account int64) error
-	}{
-		{"Suspended", func(ctx context.Context, f *fixture, account int64) error {
-			return events.Publish(ctx, f.bus, suspended(account, uuid.NewV7()))
-		}},
-		{"AccountDeleted", func(ctx context.Context, f *fixture, account int64) error {
-			return f.identity.DeleteAccount(ctx, account)
-		}},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			f := setupIntake(t)
-			acct, other := f.newAccount(t), f.newAccount(t)
-			f.addToken(t, acct, "BUYER", "a-buyer")
-			f.addToken(t, acct, "SELLER", "a-seller")
-			f.addToken(t, other, "BUYER", "o-buyer")
+	f := setupIntake(t)
+	acct, other := f.newAccount(t), f.newAccount(t)
+	f.addToken(t, acct, "BUYER", "a-buyer")
+	f.addToken(t, acct, "SELLER", "a-seller")
+	f.addToken(t, other, "BUYER", "o-buyer")
 
-			err := f.db.InTx(context.Background(), func(ctx context.Context) error {
-				if err := c.do(ctx, f, acct); err != nil {
-					return err
-				}
-				var n int
-				if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT count(*) FROM notification.device_tokens WHERE account_id = $1`, acct).Scan(&n); err != nil {
-					return err
-				}
-				if n != 0 {
-					return fmt.Errorf("事件的 transaction 內還有 %d 個 token", n)
-				}
-				return errRollback
-			})
-			if !errors.Is(err, errRollback) {
-				t.Fatal(err)
+	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
+		if err := f.identity.DeleteAccount(ctx, acct); err != nil {
+			return err
+		}
+		var n int
+		if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT count(*) FROM notification.device_tokens WHERE account_id = $1`, acct).Scan(&n); err != nil {
+			return err
+		}
+		if n != 0 {
+			return fmt.Errorf("事件的 transaction 內還有 %d 個 token", n)
+		}
+		return errRollback
+	})
+	if !errors.Is(err, errRollback) {
+		t.Fatal(err)
+	}
+	if got := f.tokens(t, acct); len(got) != 2 {
+		t.Fatalf("transaction rollback 後 token = %v，預期兩個都還在", got)
+	}
+	if err := f.db.InTx(context.Background(), func(ctx context.Context) error { return f.identity.DeleteAccount(ctx, acct) }); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.tokens(t, acct); len(got) != 0 {
+		t.Fatalf("commit 後 token = %v，預期都沒有", got)
+	}
+	if got := f.tokens(t, other); !slices.Equal(got, []string{"o-buyer"}) {
+		t.Fatalf("別的帳號的 token = %v", got)
+	}
+}
+
+func TestSuspensionPurgesOnlyTheTokensRegisteredByThenInAJob(t *testing.T) {
+	ctx := context.Background()
+	errRollback := errors.New("rollback")
+	f := setupIntake(t)
+	acct, other := f.newAccount(t), f.newAccount(t)
+	at := time.Now().UTC().Truncate(time.Microsecond)
+	for _, tok := range []struct {
+		account int64
+		token   string
+		at      time.Time
+	}{
+		{acct, "a-before", at.Add(-time.Hour)},
+		{acct, "a-at", at},
+		{acct, "a-later", at.Add(time.Microsecond)},
+		{other, "o-before", at.Add(-time.Hour)},
+	} {
+		f.mustExec(t, `INSERT INTO notification.device_tokens (token, account_id, app, last_registered_at) VALUES ($1, $2, 'BUYER', $3)`, tok.token, tok.account, tok.at)
+	}
+	client, err := jobs.NewInsertOnly(f.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	subscriber := purge.New(purge.Deps{DB: f.db, Jobs: client, Now: time.Now, Logger: slog.Default()})
+	queued := func() [][]byte {
+		t.Helper()
+		args, err := jobsfixture.Args(ctx, f.db, purge.SuspendedTokensArgs{}.Kind())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return args
+	}
+	e := suspended(acct, uuid.NewV7())
+	e.SuspendedAt = at
+	suspend := func(e identity.AccountSuspended, outcome error) {
+		t.Helper()
+		err := f.db.InTx(ctx, func(ctx context.Context) error {
+			if err := subscriber.PurgeTokensOnSuspended(ctx, e); err != nil {
+				return err
 			}
-			if got := f.tokens(t, acct); len(got) != 2 {
-				t.Fatalf("transaction rollback 後 token = %v，預期兩個都還在", got)
-			}
-			if err := f.db.InTx(context.Background(), func(ctx context.Context) error { return c.do(ctx, f, acct) }); err != nil {
-				t.Fatal(err)
-			}
-			if got := f.tokens(t, acct); len(got) != 0 {
-				t.Fatalf("commit 後 token = %v，預期都沒有", got)
-			}
-			if got := f.tokens(t, other); !slices.Equal(got, []string{"o-buyer"}) {
-				t.Fatalf("別的帳號的 token = %v", got)
-			}
+			return outcome
 		})
+		if !errors.Is(err, outcome) {
+			t.Fatal(err)
+		}
+	}
+	all := []string{"a-at", "a-before", "a-later"}
+
+	f.publish(t, e)
+	if got := f.jobs.takeTokenPurges(); len(got) != 1 || got[0].AccountID != acct || !got[0].SuspendedAt.Equal(at) {
+		t.Fatalf("停權事件排的清除工作 = %+v", got)
+	}
+	if got := f.tokens(t, acct); !slices.Equal(got, all) {
+		t.Fatalf("停權事件處理完 token = %v，預期 %v", got, all)
+	}
+
+	suspend(e, errRollback)
+	if got := queued(); len(got) != 0 {
+		t.Fatalf("rollback 的 transaction 排了 %d 個 job", len(got))
+	}
+	suspend(e, nil)
+	if got := f.tokens(t, acct); !slices.Equal(got, all) {
+		t.Fatalf("停權的 transaction 提交後、job 執行前 token = %v，預期 %v", got, all)
+	}
+	args := queued()
+	if len(args) != 1 {
+		t.Fatalf("排了 %d 個 job，預期 1", len(args))
+	}
+	var a purge.SuspendedTokensArgs
+	if err := json.Unmarshal(args[0], &a); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := f.module.purge.SuspendedTokens(ctx, a); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.tokens(t, acct); !slices.Equal(got, []string{"a-later"}) {
+			t.Fatalf("job 執行後 token = %v，預期只留停權之後登記的", got)
+		}
+	}
+	if got := f.tokens(t, other); !slices.Equal(got, []string{"o-before"}) {
+		t.Fatalf("別的帳號的 token = %v", got)
+	}
+	second := e
+	second.SuspensionID = uuid.NewV7()
+	suspend(second, nil)
+	if got := queued(); len(got) != 2 {
+		t.Fatalf("同一帳號的第二次停權後共有 %d 個 job，預期 2", len(got))
 	}
 }
 

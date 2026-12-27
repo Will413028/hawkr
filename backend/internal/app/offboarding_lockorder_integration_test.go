@@ -471,3 +471,83 @@ func TestRequestOnDeletedAccountRecordsAttemptOnTheConcurrentlyCompletedRequest(
 		t.Fatalf("待辦申請上的 attempt = %d，預期 2（第一次與並行完成後的這一次）", n)
 	}
 }
+
+func TestDeletionCompletesAndPurgesTheDeviceTokensInOneTransaction(t *testing.T) {
+	t.Parallel()
+	request := func(f *offboardingFixture, ctx context.Context, id int64) (offboarding.State, error) {
+		return f.deletion.Request(ctx, offboardingAdminRequest(id))
+	}
+	completePending := func(f *offboardingFixture, ctx context.Context, id int64) (offboarding.State, error) {
+		return f.deletion.CompletePending(ctx, id)
+	}
+	for _, c := range []struct {
+		name     string
+		pending  bool
+		complete func(*offboardingFixture, context.Context, int64) (offboarding.State, error)
+	}{
+		{"Request 立即完成", false, request},
+		{"Request 完成等待中的申請", true, request},
+		{"CompletePending 完成等待中的申請", true, completePending},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			f := newOffboardingFixture(t)
+			subscribeNotification(f.bus, f.modules.Notification)
+			boom := errors.New("訂閱者失敗")
+			failing := false
+			events.Subscribe(f.bus, func(context.Context, identity.AccountDeleted) error {
+				if failing {
+					return boom
+				}
+				return nil
+			})
+			id, buyerID := f.account(t)
+			if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO notification.device_tokens (token, account_id, app, last_registered_at) VALUES ('tok', $1, 'BUYER', now())", id); err != nil {
+				t.Fatal(err)
+			}
+			if c.pending {
+				f.openOrder(t, buyerID, 1)
+				if state, err := f.deletion.Request(ctx, offboardingAdminRequest(id)); err != nil || state != offboarding.PendingOrders {
+					t.Fatalf("state=%s err=%v", state, err)
+				}
+				if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE ordering.orders SET status = 'COMPLETED', completed_at = now() WHERE buyer_id = $1", buyerID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			type outcome struct {
+				completed, pending, attempts, tokens int
+				deleted                              bool
+			}
+			read := func() outcome {
+				var o outcome
+				if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT
+					(SELECT count(*) FROM offboarding.deletion_requests WHERE account_id = $1 AND status = 'COMPLETED'),
+					(SELECT count(*) FROM offboarding.deletion_requests WHERE account_id = $1 AND status = 'PENDING_ORDERS'),
+					(SELECT count(*) FROM offboarding.request_attempts a JOIN offboarding.deletion_requests r ON r.id = a.request_id WHERE r.account_id = $1),
+					(SELECT count(*) FROM notification.device_tokens WHERE account_id = $1),
+					(SELECT deleted_at IS NOT NULL FROM identity.accounts WHERE id = $1)`, id).Scan(&o.completed, &o.pending, &o.attempts, &o.tokens, &o.deleted); err != nil {
+					t.Fatal(err)
+				}
+				return o
+			}
+			before := read()
+
+			failing = true
+			if _, err := c.complete(f, ctx, id); !errors.Is(err, boom) {
+				t.Fatalf("err=%v，預期刪帳號失敗", err)
+			}
+			if got := read(); got != before {
+				t.Fatalf("刪帳號失敗要整筆回滾：before=%+v after=%+v", before, got)
+			}
+
+			failing = false
+			if state, err := c.complete(f, ctx, id); err != nil || state != offboarding.Completed {
+				t.Fatalf("state=%s err=%v", state, err)
+			}
+			if got := read(); got.completed != 1 || got.pending != 0 || got.tokens != 0 || !got.deleted {
+				t.Fatalf("after=%+v", got)
+			}
+		})
+	}
+}

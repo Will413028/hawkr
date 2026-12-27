@@ -18,7 +18,6 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/intake"
@@ -47,6 +46,7 @@ type recorder struct {
 	fanoutOpts    []*river.InsertOpts
 	deliveries    []intake.DeliverArgs
 	purges        []purge.RecipientArgs
+	tokenPurges   []purge.SuspendedTokensArgs
 	deliverUnique []bool
 }
 
@@ -61,6 +61,8 @@ func (r *recorder) Enqueue(_ context.Context, a river.JobArgs, opts *river.Inser
 		r.fanoutOpts = append(r.fanoutOpts, opts)
 	case purge.RecipientArgs:
 		r.purges = append(r.purges, a)
+	case purge.SuspendedTokensArgs:
+		r.tokenPurges = append(r.tokenPurges, a)
 	case intake.DeliverArgs:
 		r.deliveries = append(r.deliveries, a)
 		r.deliverUnique = append(r.deliverUnique, opts != nil && opts.UniqueOpts.ByArgs)
@@ -81,6 +83,14 @@ func (r *recorder) takePurges() []purge.RecipientArgs {
 	defer r.mu.Unlock()
 	out := r.purges
 	r.purges = nil
+	return out
+}
+
+func (r *recorder) takeTokenPurges() []purge.SuspendedTokensArgs {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := r.tokenPurges
+	r.tokenPurges = nil
 	return out
 }
 
@@ -333,9 +343,9 @@ func setupIntake(t *testing.T) *fixture {
 		Contacts: contacts, Locales: id, Push: push, Mail: mail, ImageURL: testImageURL, SuppressionKeys: testSuppressionKeys,
 		StoreAccounts: partyfixture.Each(noBuyerAccount, fakeStoreAccount).Stores,
 	}, testRegistry{})
-	events.Subscribe[accountsuspension.Suspended](bus, m.OnSuspended)
-	events.Subscribe[accountsuspension.Suspended](bus, m.PurgeTokensOnSuspended)
-	events.Subscribe[accountsuspension.Unsuspended](bus, m.OnUnsuspended)
+	events.Subscribe[identity.AccountSuspended](bus, m.OnSuspended)
+	events.Subscribe[identity.AccountSuspended](bus, m.PurgeTokensOnSuspended)
+	events.Subscribe[identity.AccountUnsuspended](bus, m.OnUnsuspended)
 	events.Subscribe[identity.AccountErasable](bus, m.OnAccountErasable)
 	events.Subscribe[identity.AccountDeleted](bus, m.PurgeTokensOnAccountDeleted)
 	events.Subscribe[buyer.BuyerErasable](bus, m.OnBuyerErasable)
@@ -356,9 +366,9 @@ func (f *fixture) publish(t *testing.T, e any) {
 	t.Helper()
 	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
 		switch e := e.(type) {
-		case accountsuspension.Suspended:
+		case identity.AccountSuspended:
 			return events.Publish(ctx, f.bus, e)
-		case accountsuspension.Unsuspended:
+		case identity.AccountUnsuspended:
 			return events.Publish(ctx, f.bus, e)
 		}
 		panic("unknown event")
@@ -410,8 +420,8 @@ func (f *fixture) inboxCount(t *testing.T, account int64) int {
 	return f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1`, account)
 }
 
-func suspended(account int64, id uuid.UUID) accountsuspension.Suspended {
-	return accountsuspension.Suspended{AccountID: account, SuspensionID: id, Category: policy.Spam, SuspendedAt: epoch}
+func suspended(account int64, id uuid.UUID) identity.AccountSuspended {
+	return identity.AccountSuspended{AccountID: account, SuspensionID: id, Category: policy.Spam, SuspendedAt: epoch}
 }
 
 func TestSuspendedEventCreatesTheInboxRow(t *testing.T) {
@@ -462,7 +472,7 @@ func TestSuspendedEventCreatesTheInboxRow(t *testing.T) {
 func TestUnsuspendedEventCreatesTheInboxRow(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
-	f.publish(t, accountsuspension.Unsuspended{AccountID: acct, SuspensionID: uuid.NewV7(), Category: policy.Spam, ReleasedAt: epoch})
+	f.publish(t, identity.AccountUnsuspended{AccountID: acct, SuspensionID: uuid.NewV7(), Category: policy.Spam, ReleasedAt: epoch})
 	f.run(t)
 	if n := f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND type = 'account_unsuspended'`, acct); n != 1 {
 		t.Fatalf("解除停權的收件匣列 %d，預期 1", n)
