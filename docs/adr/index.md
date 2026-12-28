@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 183 份 ADR：現行有效 151 份、已取代 32 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 184 份 ADR：現行有效 152 份、已取代 32 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -162,6 +162,7 @@
 | 日期 | ADR | 備註 |
 |---|---|---|
 | 2026-12-29 | [重貼的違規內容：存檔時同步比對，只扣住高信心的，覆核沿用現有待審](2026-12-29-hold-high-confidence-reposts-at-save.md) |  |
+| 2026-12-29 | [違規樣本由管理員選定；判錯就移除整張圖；買家看得到才通知](2026-12-29-curated-violation-samples.md) |  |
 | 2026-12-23 | [店主與代行共用一套發文流程，建立貼文時可直接排程，刪除貼文可另行授權代行](2026-12-23-post-composer-shared-schedule-on-create.md) |  |
 | 2026-12-14 | [重新上架偵測：平台共用指紋庫、兩級命中、非同步比對加統一可見性閘門](2026-12-14-content-match-repost-detection.md) | accepted（Will，2026-12-04 至 2026-12-08；整合 D47–D56、D58）；待審與比對工作歸屬由… |
 | 2026-11-19 | [social、moderation 遷移 A7 的執行決定：不寫往舊服務的橋、封鎖依觀看者、公開讀取依憑證不快取、措施帶內容快照](2026-11-19-social-moderation-a7-execution-decisions.md) |  |
