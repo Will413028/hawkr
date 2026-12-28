@@ -3,6 +3,7 @@ package lockorder
 var Tables = map[string][][]string{
 	"moderation": {
 		{"cases"},
+		{"reporter_daily_counts"},
 		{"reports"},
 		{"report_submissions", "submission_evidence", "evidence_accesses"},
 		{"case_inquiries", "case_inquiry_reply_evidence"},
@@ -14,7 +15,7 @@ var Tables = map[string][][]string{
 		{"measures", "measure_findings", "measure_contents", "measure_revisions", "measure_linked_reviews", "case_measures", "governance_notes"},
 		{"match_reviews"},
 		{"measure_requests", "measure_request_evidence"},
-		{"report_requests", "reporter_daily_counts"},
+		{"report_requests"},
 	},
 }
 

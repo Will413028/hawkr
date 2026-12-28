@@ -175,11 +175,11 @@ func (w *eraseReporterWorker) Work(ctx context.Context, job *river.Job[EraseRepo
 
 func ClearStoreReporterRecords(ctx context.Context, d *db.DB, storeID int64) error {
 	q := store.New(d.Conn(ctx))
-	if _, err := q.DeleteStoreReporterRequests(ctx, &storeID); err != nil {
-		return fmt.Errorf("moderation：刪除店家檢舉人 %d 的冪等紀錄：%w", storeID, err)
-	}
 	if _, err := q.DeleteStoreReporterDailyCount(ctx, &storeID); err != nil {
 		return fmt.Errorf("moderation：刪除店家檢舉人 %d 的每日計數：%w", storeID, err)
+	}
+	if _, err := q.DeleteStoreReporterRequests(ctx, &storeID); err != nil {
+		return fmt.Errorf("moderation：刪除店家檢舉人 %d 的冪等紀錄：%w", storeID, err)
 	}
 	return nil
 }
@@ -198,11 +198,11 @@ func (s *Service) clearReporter(ctx context.Context, buyerID, accountID int64) e
 	}
 	q := store.New(s.d.DB.Conn(ctx))
 	for _, id := range ids {
-		if _, err := q.DeleteReporterRequests(ctx, &id); err != nil {
-			return fmt.Errorf("moderation：刪除檢舉人 %d 的冪等紀錄：%w", id, err)
-		}
 		if _, err := q.DeleteReporterDailyCount(ctx, &id); err != nil {
 			return fmt.Errorf("moderation：刪除檢舉人 %d 的每日計數：%w", id, err)
+		}
+		if _, err := q.DeleteReporterRequests(ctx, &id); err != nil {
+			return fmt.Errorf("moderation：刪除檢舉人 %d 的冪等紀錄：%w", id, err)
 		}
 	}
 	return nil

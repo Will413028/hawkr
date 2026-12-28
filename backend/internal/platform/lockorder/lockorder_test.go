@@ -468,3 +468,20 @@ func TestCheckerIgnoresTableOrderWhereNothingIsDeclared(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckerOrdersSkippedConflictsWithinAModuleOnly(t *testing.T) {
+	t.Parallel()
+	insertCase := "-- name: InsertCase :one\nINSERT INTO moderation.cases (id) VALUES ($1) ON CONFLICT DO NOTHING"
+	vs := runTx(lockMeasureSQL, insertCase).Violations()
+	if len(vs) != 1 || vs[0].Then.Statement != "InsertCase" {
+		t.Fatalf("模組內：violations = %v，預期一筆", vs)
+	}
+	claimUpload := "-- name: ClaimUpload :one\nINSERT INTO media.upload_claims (upload_id) VALUES ($1) ON CONFLICT DO NOTHING"
+	lockAccount := "-- name: LockAccount :one\nSELECT 1 FROM identity.accounts WHERE account_id = $1 FOR UPDATE"
+	if vs := runTx(lockCaseSQL, claimUpload).Violations(); len(vs) != 0 {
+		t.Fatalf("跨模組等自己的鍵：violations = %v", vs)
+	}
+	if vs := runTx(claimUpload, lockAccount).Violations(); len(vs) != 0 {
+		t.Fatalf("跨模組先持有自己的鍵：violations = %v", vs)
+	}
+}

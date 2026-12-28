@@ -4,10 +4,28 @@
       "id": "skip-conflict-insert-not-counted",
       "stack": "go",
       "file": "backend/internal/platform/lockorder/classify.go",
-      "old": "\t\"ONCONFLICT_NOTHING\": \"INSERT ON CONFLICT DO NOTHING\",\n",
+      "old": "\t\"ONCONFLICT_NOTHING\": skipConflictKind,\n",
       "new": "",
       "test": "internal/platform/lockorder ^TestClassifyFindsRowLocksOnExistingRows$",
       "why": "DO NOTHING 會等並發的同鍵插入，不計入就看不到反向等待"
+    },
+    {
+      "id": "skip-conflict-insert-ordered-across-modules",
+      "stack": "go",
+      "file": "backend/internal/platform/lockorder/checker.go",
+      "old": "if l.Kind == skipConflictKind {",
+      "new": "if l.Kind == \"\" {",
+      "test": "internal/platform/lockorder ^TestCheckerOrdersSkippedConflictsWithinAModuleOnly$",
+      "why": "跨模組的鍵屬於呼叫端自己的對象，計入會誤報"
+    },
+    {
+      "id": "reporter-erasure-deletes-requests-first",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/lockorder/tables.go",
+      "old": "\t\t{\"cases\"},\n\t\t{\"reporter_daily_counts\"},\n",
+      "new": "\t\t{\"reporter_daily_counts\"},\n\t\t{\"cases\"},\n",
+      "test": "internal/modules/moderation ^TestThirtyReportsShareOneOpenCaseAndOutcomesFollowTheDecision$",
+      "why": "送出檢舉先鎖案件再記每日計數，順序表寫反要被抓到"
     }
   ]
 }

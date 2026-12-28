@@ -160,6 +160,11 @@ func (c *Checker) observe(key any, sql string) {
 		}
 		acq := Acquisition{Lock: l, Statement: statementName(sql), Site: site}
 		c.mu.Lock()
+		if l.Kind == skipConflictKind {
+			c.observeTable(st, acq, l.Waits)
+			c.mu.Unlock()
+			continue
+		}
 		if st.held && rank < st.topRank && l.Waits && !st.locked[rank] {
 			c.record(Violation{Held: st.top, Then: acq})
 		}
