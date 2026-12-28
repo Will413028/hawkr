@@ -6,6 +6,7 @@ var Tables = map[string][][]string{
 		{"reporter_daily_counts"},
 		{"reports"},
 		{"report_submissions", "submission_evidence", "evidence_accesses"},
+		{"report_requests"},
 		{"case_inquiries", "case_inquiry_reply_evidence"},
 		{
 			"authority_orders", "authority_order_targets", "authority_order_prepurged_stores", "authority_order_prepurged_accounts",
@@ -15,7 +16,6 @@ var Tables = map[string][][]string{
 		{"measures", "measure_findings", "measure_contents", "measure_revisions", "measure_linked_reviews", "case_measures", "governance_notes"},
 		{"match_reviews"},
 		{"measure_requests", "measure_request_evidence"},
-		{"report_requests"},
 	},
 }
 

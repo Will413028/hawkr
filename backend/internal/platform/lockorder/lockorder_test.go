@@ -422,7 +422,7 @@ const (
 func TestCheckerAcceptsTheDeclaredTableOrderAndRepeatedLocks(t *testing.T) {
 	t.Parallel()
 	c := runTx(lockCaseSQL, lockReportSQL, lockMeasureSQL, lockMeasureSQL, lockCaseSQL,
-		"UPDATE moderation.report_requests SET request_hash = $1")
+		"UPDATE moderation.measure_requests SET state = $1")
 	if vs := c.Violations(); len(vs) != 0 {
 		t.Fatalf("violations = %v，預期沒有", vs)
 	}
