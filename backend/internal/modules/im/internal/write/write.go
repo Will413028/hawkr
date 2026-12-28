@@ -3,11 +3,9 @@ package write
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strconv"
 	"time"
-	"unicode/utf8"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -15,15 +13,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/live"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/rows"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -140,116 +135,4 @@ func (s *Service) MarkAllRead(ctx context.Context, p model.Party) error {
 		}
 		return q.Notify(ctx, payload.Encode())
 	})
-}
-
-func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, error) {
-	in.Text = trimtext.Trim(in.Text)
-	if err := checkReason(in); err != nil {
-		return model.Hide{}, err
-	}
-	var out model.Hide
-	err := s.inTx(ctx, func(ctx context.Context) error {
-		q := s.q(ctx)
-		msg, err := q.LockMessage(ctx, in.MessageID)
-		if err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return apperr.ForUser(apperr.KindNotFound, text.HideMessageNotFound())
-			}
-			return err
-		}
-		if model.PartyKind(msg.SenderKind) == model.PartyStore {
-			return apperr.ForUser(apperr.KindFailedPrecondition, text.HideStoreMessage())
-		}
-		id := s.d.NewID()
-		row, err := q.InsertHide(ctx, store.InsertHideParams{
-			ID: id, MessageID: in.MessageID, ReasonCategory: in.Category, ReasonText: in.Text, AdminID: in.AdminID, Now: s.d.Now().UTC(),
-		})
-		if err != nil {
-			return err
-		}
-		out = rows.Hide(row, row.ID == id)
-		if row.ID != id {
-			return nil
-		}
-		if err := q.Notify(ctx, live.Visible(msg.ConversationID, msg.BuyerID, msg.StoreID, msg.Seq).Encode()); err != nil {
-			return err
-		}
-		return events.Publish(ctx, s.d.Events, model.MessageHidden{
-			EventID: s.d.NewID(), OccurredAt: out.HiddenAt, SanctionID: out.ID, ConversationID: msg.ConversationID, MessageID: in.MessageID,
-			AuthorKind: model.PartyBuyer, AuthorID: msg.BuyerID, Category: policy.Category(out.Category), EnforcementID: in.EnforcementID, AppealDeadline: in.AppealDeadline,
-		})
-	})
-	return out, err
-}
-
-func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hide, error) {
-	in.Reason = trimtext.Trim(in.Reason)
-	if in.AdminID <= 0 {
-		return model.Hide{}, apperr.ForUser(apperr.KindInvalidInput, text.HideAdminRequired()).On("AdminID")
-	}
-	if !utf8.ValidString(in.Reason) {
-		return model.Hide{}, apperr.ForUser(apperr.KindInvalidInput, text.HideTextInvalid()).On("Reason")
-	}
-	if n := utf8.RuneCountInString(in.Reason); n < 1 || n > model.MaxHideReasonRunes {
-		return model.Hide{}, apperr.ForUser(apperr.KindInvalidInput, text.HideRestoreReason(text.HideRestoreReasonArgs{Max: model.MaxHideReasonRunes})).On("Reason")
-	}
-	var out model.Hide
-	err := s.inTx(ctx, func(ctx context.Context) error {
-		q := s.q(ctx)
-		msg, err := q.LockMessage(ctx, in.MessageID)
-		if err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return apperr.ForUser(apperr.KindNotFound, text.HideMessageNotFound())
-			}
-			return err
-		}
-		row, err := q.RestoreHide(ctx, store.RestoreHideParams{MessageID: in.MessageID, AdminID: &in.AdminID, Reason: &in.Reason, Now: s.d.Now().UTC(), HideID: in.HideID})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.ForUser(apperr.KindFailedPrecondition, text.HideNotHidden())
-		}
-		if err != nil {
-			return err
-		}
-		out = rows.Hide(row, false)
-		if err := q.Notify(ctx, live.Visible(msg.ConversationID, msg.BuyerID, msg.StoreID, msg.Seq).Encode()); err != nil {
-			return err
-		}
-		return events.Publish(ctx, s.d.Events, model.MessageRestored{
-			EventID: s.d.NewID(), OccurredAt: *out.RestoredAt, SanctionID: out.ID, ConversationID: msg.ConversationID, MessageID: in.MessageID,
-			AuthorKind: model.PartyBuyer, AuthorID: msg.BuyerID, Category: policy.Category(out.Category), EnforcementID: in.EnforcementID, Cause: in.Cause,
-		})
-	})
-	return out, err
-}
-
-func checkReason(in model.HideInput) error {
-	if in.AdminID <= 0 {
-		return apperr.ForUser(apperr.KindInvalidInput, text.HideAdminRequired()).On("AdminID")
-	}
-	valid := false
-	for _, c := range policy.CommunityAssessable() {
-		valid = valid || string(c) == in.Category
-	}
-	if !valid {
-		return apperr.ForUser(apperr.KindInvalidInput, text.HideCategoryInvalid()).On("Category")
-	}
-	if !utf8.ValidString(in.Text) {
-		return apperr.ForUser(apperr.KindInvalidInput, text.HideTextInvalid()).On("Text")
-	}
-	if utf8.RuneCountInString(in.Text) > model.MaxHideReasonRunes {
-		return apperr.ForUser(apperr.KindInvalidInput, text.HideReasonTooLong(text.HideReasonTooLongArgs{Max: model.MaxHideReasonRunes})).On("Text")
-	}
-	return nil
-}
-
-func (s *Service) HiddenContentsByHideIDs(ctx context.Context, hideIDs []uuid.UUID) ([]model.HiddenContent, error) {
-	rows, err := s.q(ctx).HiddenContentByHideIDs(ctx, hideIDs)
-	if err != nil {
-		return nil, fmt.Errorf("im：讀取被隱藏的內容：%w", err)
-	}
-	out := make([]model.HiddenContent, len(rows))
-	for i, r := range rows {
-		out[i] = model.HiddenContent{HideID: r.HideID, ContentID: r.MessageID, StoreID: r.StoreID, Body: r.Body, Text: r.ReasonText}
-	}
-	return out, nil
 }

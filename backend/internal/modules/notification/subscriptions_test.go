@@ -9,9 +9,9 @@ import (
 )
 
 var adjudicatedEvents = map[string][]string{
-	"moderation.BuyerMeasureCreated":      {"buyer_measure_issued"},
+	"moderation.BuyerMeasureCreated":      {"buyer_measure_issued", "content_hidden"},
 	"moderation.BuyerMeasureRevised":      {"buyer_measure_revised"},
-	"moderation.BuyerMeasureEnded":        {"buyer_measure_ended"},
+	"moderation.BuyerMeasureEnded":        {"buyer_measure_ended", "content_restored"},
 	"moderation.EnforcementAppealDecided": {"enforcement_appeal_decided"},
 	"social.CommentCreated":               {"comment_created"},
 	"social.CommentReplied":               {"comment_replied_buyer", "comment_replied_store"},
@@ -40,12 +40,6 @@ var adjudicatedEvents = map[string][]string{
 	"moderation.ReportReceived":           {"report_received", "store_report_received"},
 	"moderation.ReportMarkedInsufficient": {"report_insufficient", "store_report_insufficient"},
 	"moderation.CaseClosedEvent":          {"moderation_case_closed_buyers", "moderation_case_closed_stores"},
-	"social.ContentHidden":                {"content_hidden"},
-	"social.ContentRestored":              {"content_restored"},
-	"review.ReviewHidden":                 {"content_hidden"},
-	"review.ReviewRestored":               {"content_restored"},
-	"im.MessageHidden":                    {"content_hidden"},
-	"im.MessageRestored":                  {"content_restored"},
 	"payment.PayoutAccountChanged":        {"payout_account_activated"},
 	"payment.PayoutDeadlineApproaching":   {"payout_account_deadline"},
 	"procurement.RfqPublished":            {"rfq_invited"},

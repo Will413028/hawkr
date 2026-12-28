@@ -9,40 +9,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func HideAdminRequired() uitext.Message {
-	return uitext.CatalogMessage("review.hide.admin_required", uitext.ZhTW, "缺少管理員")
-}
-
-func HideCategoryInvalid() uitext.Message {
-	return uitext.CatalogMessage("review.hide.category_invalid", uitext.ZhTW, "隱藏理由的類別不能用在評價")
-}
-
-func HideNotHidden() uitext.Message {
-	return uitext.CatalogMessage("review.hide.not_hidden", uitext.ZhTW, "這則評價目前沒有被隱藏")
-}
-
-type HideReasonTooLongArgs struct {
-	Max int
-}
-
-func HideReasonTooLong(a HideReasonTooLongArgs) uitext.Message {
-	return uitext.CatalogMessage("review.hide.reason_too_long", uitext.ZhTW, "理由不可超過 "+strconv.Itoa(a.Max)+" 個字")
-}
-
-type HideRestoreReasonArgs struct {
-	Max int
-}
-
-func HideRestoreReason(a HideRestoreReasonArgs) uitext.Message {
-	return uitext.CatalogMessage("review.hide.restore_reason", uitext.ZhTW, "還原的原因必填，不可超過 "+strconv.Itoa(a.Max)+" 個字")
-}
-
 func HideReviewNotFound() uitext.Message {
 	return uitext.CatalogMessage("review.hide.review_not_found", uitext.ZhTW, "找不到這則評價")
-}
-
-func HideTextInvalid() uitext.Message {
-	return uitext.CatalogMessage("review.hide.text_invalid", uitext.ZhTW, "文字不是有效的內容")
 }
 
 func ReviewAuthorInactive(l uitext.Locale) uitext.Message {

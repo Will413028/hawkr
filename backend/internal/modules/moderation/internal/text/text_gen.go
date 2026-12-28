@@ -217,14 +217,6 @@ func BuyerAppealAlreadyAppealed(l uitext.Locale) uitext.Message {
 	return uitext.CatalogMessage("moderation.buyer_appeal.already_appealed", uitext.ZhTW, "這筆處分已提出過申覆，每筆處分只能申覆一次")
 }
 
-func BuyerAppealHideRestored(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("moderation.buyer_appeal.hide_restored", uitext.EN, "Appeal accepted.")
-	}
-	return uitext.CatalogMessage("moderation.buyer_appeal.hide_restored", uitext.ZhTW, "申覆成立")
-}
-
 func BuyerAppealNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -343,10 +335,6 @@ func DecideContentGone() uitext.Message {
 
 func DecideDecisionInvalid() uitext.Message {
 	return uitext.CatalogMessage("moderation.decide.decision_invalid", uitext.ZhTW, "決定不合法")
-}
-
-func DecideHideStoreContent() uitext.Message {
-	return uitext.CatalogMessage("moderation.decide.hide_store_content", uitext.ZhTW, "店家寫的內容不能隱藏，要用內容下架")
 }
 
 func DecideNoViolationHasMeasure() uitext.Message {
@@ -1072,30 +1060,6 @@ func ReportTargetInvalid(l uitext.Locale) uitext.Message {
 		return uitext.CatalogMessage("moderation.report.target_invalid", uitext.EN, "Invalid report target")
 	}
 	return uitext.CatalogMessage("moderation.report.target_invalid", uitext.ZhTW, "檢舉對象不合法")
-}
-
-type ReverseReasonRequiredArgs struct {
-	Max int
-}
-
-func ReverseReasonRequired(a ReverseReasonRequiredArgs) uitext.Message {
-	return uitext.CatalogMessage("moderation.reverse.reason_required", uitext.ZhTW, "撤銷原因必填，最多 "+strconv.Itoa(a.Max)+" 個字")
-}
-
-func RevokeHideAlreadyRevoked() uitext.Message {
-	return uitext.CatalogMessage("moderation.revoke_hide.already_revoked", uitext.ZhTW, "這筆隱藏的認定已經撤銷過")
-}
-
-func RevokeHideNotHide() uitext.Message {
-	return uitext.CatalogMessage("moderation.revoke_hide.not_hide", uitext.ZhTW, "只有隱藏的認定能撤銷隱藏")
-}
-
-func RevokeHideViolationNotFound() uitext.Message {
-	return uitext.CatalogMessage("moderation.revoke_hide.violation_not_found", uitext.ZhTW, "找不到這筆認定")
-}
-
-func RevokeHideViolationRequired() uitext.Message {
-	return uitext.CatalogMessage("moderation.revoke_hide.violation_required", uitext.ZhTW, "認定必填")
 }
 
 func SeverityNoteLength() uitext.Message {

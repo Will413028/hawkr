@@ -78,19 +78,18 @@ func TestBuyerMeasuresRefuseCategoriesThatDoNotApplyToBuyers(t *testing.T) {
 	}
 }
 
-func TestRevokingAHideAfterItsContentIsGoneStillKeepsTheReason(t *testing.T) {
+func TestRevokingATakedownAfterItsContentIsGoneStillRevokesTheFinding(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	w := f.world(t)
 	c := f.openCase(t, commentTarget(w.comment))
-	mustV[CaseDetail](t)(f.decide(t, c, ActionHide, policy.Spam))
+	mustV[CaseDetail](t)(f.decide(t, c, ActionTakedown, policy.Spam))
 	f.exec(t, `WITH a AS (DELETE FROM social.comment_likes WHERE comment_id = $1),
 b AS (DELETE FROM social.comment_stats WHERE comment_id = $1),
-d AS (DELETE FROM social.hides WHERE comment_id = $1),
 e AS (DELETE FROM social.content_takedowns WHERE comment_id = $1)
 DELETE FROM social.comments WHERE id = $1`, w.comment.ID)
 	d := mustV[CaseDetail](t)(f.reverse(c.ID))
-	if len(d.Findings) != 1 || d.Findings[0].Enforced || d.Findings[0].RevokeNote != "誤判" {
-		t.Fatalf("撤銷原因要保存：%+v", d.Findings)
+	if len(d.Findings) != 1 || d.Findings[0].Enforced {
+		t.Fatalf("認定要撤銷：%+v", d.Findings)
 	}
 }

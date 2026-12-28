@@ -118,12 +118,10 @@ func TestHideAndRestoreSerializeWithDelete(t *testing.T) {
 				remove = func(ctx context.Context) error { return f.module.DeleteComment(ctx, f.asBuyer(b), cm.ID, 0) }
 			}
 			hide := func() error {
-				_, err := f.module.Hide(context.Background(), social.HideInput{Target: target, Category: "SPAM", AdminID: 1})
-				return err
+				return f.hide(context.Background(), target)
 			}
 			restore := func() error {
-				_, err := f.module.Restore(context.Background(), social.RestoreInput{HideID: f.activeHide(t, target.ID), Target: target, AdminID: 1, Reason: "誤判"})
-				return err
+				return f.unhide(context.Background(), target)
 			}
 			op := hide
 			if c.restore {
@@ -422,28 +420,6 @@ func TestReplyToStaysInTheThread(t *testing.T) {
 	}
 	if err := ins("forum_entries", "store_id", storeID, f1.ID, f2r.ID); err == nil || !strings.Contains(err.Error(), "forum_entries_reply_to_fk") {
 		t.Fatalf("DB 要拒絕另一串的 reply_to（討論區）：%v", err)
-	}
-}
-
-func TestModerationReasonsAreTrimmed(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	f := setup(t)
-	storeID, _ := f.exposableStore(t)
-	p := f.publishedPost(t, storeID, "貼文")
-	b := f.newBuyer(t)
-	cm := mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(b), social.CommentInput{PostID: p.ID, Body: "留言"}))
-	target := social.Target{Kind: social.TargetComment, ID: cm.ID}
-	h := mustV[social.Hide](t)(f.module.Hide(ctx, social.HideInput{Target: target, Category: "SPAM", AdminID: 1, Text: "  廣告  "}))
-	if h.Text != "廣告" {
-		t.Fatalf("隱藏的理由要去頭尾空白：%+v", h)
-	}
-	if _, err := f.module.Restore(ctx, social.RestoreInput{HideID: f.activeHide(t, target.ID), Target: target, AdminID: 1, Reason: " \t　"}); kindOf(err) != apperr.KindInvalidInput {
-		t.Fatalf("只有空白的還原原因：%v", err)
-	}
-	r := mustV[social.Hide](t)(f.module.Restore(ctx, social.RestoreInput{HideID: f.activeHide(t, target.ID), Target: target, AdminID: 1, Reason: " 誤判 "}))
-	if f.scalar(t, "SELECT count(*) FROM social.hides WHERE id = $1 AND restore_reason = '誤判'", r.ID) != 1 {
-		t.Fatal("還原的原因要去頭尾空白")
 	}
 }
 

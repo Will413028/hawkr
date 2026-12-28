@@ -5127,7 +5127,7 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\bdecision\x18\x02 \x01(\x0e2..hawkr.moderation.v1alpha1.MeasureRequestStateB\x03\xe0A\x02R\bdecision\x12\x1b\n" +
 	"\x06reason\x18\x03 \x01(\tB\x03\xe0A\x02R\x06reason\x12'\n" +
 	"\x0frevoke_findings\x18\x04 \x01(\bR\x0erevokeFindings\x12\x17\n" +
-	"\x04etag\x18\x05 \x01(\tB\x03\xe0A\x01R\x04etag\"Z\n" +
+	"\x04etag\x18\x05 \x01(\tB\x03\xe0A\x02R\x04etag\"Z\n" +
 	"\x14DecideAppealResponse\x12B\n" +
 	"\ameasure\x18\x01 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"\xc5\x01\n" +
 	"\x18DecideRemediationRequest\x12\"\n" +

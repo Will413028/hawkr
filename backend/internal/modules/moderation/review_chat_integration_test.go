@@ -18,14 +18,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
-
-const reverseAction = "/test/RevokeHide"
 
 func (f *fixture) reviewBy(t *testing.T, b buyer.Profile, storeID int64, rating int, content string, tokens ...string) review.Review {
 	t.Helper()
@@ -88,13 +86,6 @@ func (f *fixture) seedChat(t *testing.T, buyerID, storeID int64, n, imageSeq int
 	return conv, ids
 }
 
-func (f *fixture) hideMessage(t *testing.T, id uuid.UUID) {
-	t.Helper()
-	if _, err := f.im.Hide(context.Background(), im.HideInput{MessageID: id, AdminID: 1, Category: string(policy.Spam), Text: "先隱藏"}); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func (f *fixture) openStoreChatCase(t *testing.T, messageID uuid.UUID, reporterStoreID int64) Case {
 	t.Helper()
 	return mustV[SubmitResult](t)(f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: reporterStoreID, Target: Target{Kind: TargetChatMessage, ContentID: messageID}, Category: policy.Harassment})).Case
@@ -151,25 +142,6 @@ func (f *fixture) cloneCase(t *testing.T, src Case) Case {
 	return mustV[CaseDetail](t)(f.module.Case(ctx, id)).Case
 }
 
-func (f *fixture) hideFinding(id uuid.UUID) uuid.UUID {
-	d, err := f.module.Case(context.Background(), id)
-	if err == nil {
-		for _, finding := range d.Findings {
-			if finding.Hidden {
-				return finding.ID
-			}
-		}
-		if len(d.Findings) > 0 {
-			return d.Findings[0].ID
-		}
-	}
-	return uuid.NewV7()
-}
-
-func (f *fixture) reverse(id uuid.UUID) (CaseDetail, error) {
-	return f.module.RevokeHide(context.Background(), RevokeHideInput{ViolationID: f.hideFinding(id), Actor: adminaudit.Actor{AdminID: 9, Action: reverseAction}, Reason: "誤判"})
-}
-
 func (f *fixture) revokedFindings(t *testing.T, caseID uuid.UUID) int {
 	t.Helper()
 	return f.count(t, "SELECT count(*) FROM moderation.violations WHERE case_id = $1 AND status = 'REVOKED' AND revoked_reason = 'ADMIN_CORRECTION' AND revoked_by_admin_id = 9", caseID)
@@ -187,7 +159,7 @@ func (f *fixture) hidden(t *testing.T, party im.Party, conv uuid.UUID, seq int64
 	return false, nil
 }
 
-func TestReviewReportHideAndReverse(t *testing.T) {
+func TestReviewReportTakedownAndRevoke(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -212,15 +184,16 @@ func TestReviewReportHideAndReverse(t *testing.T) {
 
 	const seqSQL = "SELECT coalesce(max(seq), 0) FROM review.rating_recompute_queue WHERE product_id = $1"
 	before := f.count(t, seqSQL, r.ProductID)
-	mustV[CaseDetail](t)(f.decide(t, res.Case, ActionHide, policy.Spam))
+	mustV[CaseDetail](t)(f.decide(t, res.Case, ActionTakedown, policy.Spam))
 	if _, err := f.review.GetReview(ctx, r.ID, 0); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("隱藏後 GetReview：%v", err)
 	}
 	if st := mustV[review.ProductStats](t)(f.review.ProductStats(ctx, r.ProductID)); st.Count != 0 {
 		t.Fatalf("隱藏後統計要不計：%+v", st)
 	}
-	if n := f.count(t, "SELECT count(*) FROM review.hides WHERE review_id = $1 AND id = (SELECT hide_id FROM moderation.violations WHERE case_id = $2) AND restored_at IS NULL", r.ID, res.Case.ID); n != 1 {
-		t.Fatalf("隱藏紀錄 = %d", n)
+	measureID := f.takedownOf(t, r.ID)
+	if n := f.count(t, reviewTakedownRows, r.ID); n != 1 {
+		t.Fatalf("下架紀錄 = %d", n)
 	}
 	if got := f.count(t, seqSQL, r.ProductID) - before; got != 1 {
 		t.Fatalf("隱藏登記了 %d 次評分待重算", got)
@@ -231,7 +204,7 @@ func TestReviewReportHideAndReverse(t *testing.T) {
 	if d.Case.ClosedAt == nil || d.Case.Decision == nil || *d.Case.Decision != DecisionViolation {
 		t.Fatalf("撤銷不改決定、案件維持結案：%+v", d.Case)
 	}
-	if len(d.Findings) != 1 || !d.Findings[0].Hidden || d.Findings[0].Enforced || d.Findings[0].CanRevokeHide() {
+	if len(d.Findings) != 1 || d.Findings[0].Enforced {
 		t.Fatalf("撤銷後認定要是撤銷狀態：%+v", d.Findings)
 	}
 	if got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, 0)); got.ID != r.ID {
@@ -240,8 +213,8 @@ func TestReviewReportHideAndReverse(t *testing.T) {
 	if st := mustV[review.ProductStats](t)(f.review.ProductStats(ctx, r.ProductID)); st.Count != 1 {
 		t.Fatalf("還原後統計要回復：%+v", st)
 	}
-	if n := f.count(t, "SELECT count(*) FROM review.hides WHERE review_id = $1 AND restored_at IS NOT NULL AND restored_by = 9", r.ID); n != 1 {
-		t.Fatalf("還原留列：%d", n)
+	if n := f.count(t, reviewTakedownRows, r.ID); n != 0 {
+		t.Fatalf("解除後不留下架列：%d", n)
 	}
 	if got := f.count(t, seqSQL, r.ProductID) - before; got != 1 {
 		t.Fatalf("還原登記了 %d 次評分待重算", got)
@@ -249,50 +222,24 @@ func TestReviewReportHideAndReverse(t *testing.T) {
 	if n := f.revokedFindings(t, res.Case.ID); n != 1 {
 		t.Fatalf("隱藏的認定要撤銷：%d", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM adminaudit.records WHERE action = $1 AND target_type = 'moderation_case' AND target_id = $2 AND admin_id = 9", reverseAction, res.Case.ID.String()); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM adminaudit.records WHERE action = $1 AND target_type = 'measure' AND target_id = $2 AND admin_id = 9", liftAction, measureID.String()); n != 1 {
 		t.Fatalf("稽核紀錄 = %d", n)
 	}
 
-	if _, err := f.reverse(res.Case.ID); kindOf(err) != apperr.KindFailedPrecondition {
+	if err := f.liftBuyerTakedown(measureID); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("撤銷兩次：%v", err)
 	}
-	if n := f.count(t, "SELECT count(*) FROM adminaudit.records WHERE action = $1 AND target_id = $2", reverseAction, res.Case.ID.String()); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM adminaudit.records WHERE action = $1 AND target_id = $2", liftAction, measureID.String()); n != 1 {
 		t.Fatalf("失敗的撤銷不留稽核：%d", n)
 	}
 }
 
-func TestRevokeHideRequiresAnEnforcedHideFinding(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	w := f.world(t)
-	warn := f.openCase(t, Target{Kind: TargetComment, ContentID: f.comment(t, w.post.ID, w.author, "另一則").ID})
-	mustV[CaseDetail](t)(f.decide(t, warn, ActionWarn, policy.Harassment))
-	if _, err := f.reverse(warn.ID); kindOf(err) != apperr.KindFailedPrecondition {
-		t.Fatalf("警告的認定：%v", err)
-	}
-	if n := f.revokedFindings(t, warn.ID); n != 0 {
-		t.Fatal("警告的認定不得被撤銷")
-	}
-	missing := RevokeHideInput{ViolationID: uuid.NewV7(), Actor: adminaudit.Actor{AdminID: 9, Action: reverseAction}, Reason: "x"}
-	if _, err := f.module.RevokeHide(context.Background(), missing); kindOf(err) != apperr.KindNotFound {
-		t.Fatalf("不存在的認定：%v", err)
-	}
-	for name, in := range map[string]RevokeHideInput{
-		"沒有認定": {Actor: adminaudit.Actor{AdminID: 9, Action: reverseAction}, Reason: "x"},
-		"原因空白": {ViolationID: uuid.NewV7(), Actor: adminaudit.Actor{AdminID: 9, Action: reverseAction}, Reason: " "},
-	} {
-		if _, err := f.module.RevokeHide(context.Background(), in); kindOf(err) != apperr.KindInvalidInput {
-			t.Errorf("%s：%v", name, err)
-		}
-	}
-}
-
-func TestReverseHideRestoresACommentAndRecordsTheReversal(t *testing.T) {
+func TestRevokingACommentTakedownRestoresTheComment(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	w := f.world(t)
 	c := f.openCase(t, commentTarget(w.comment))
-	mustV[CaseDetail](t)(f.decide(t, c, ActionHide, policy.Spam))
+	mustV[CaseDetail](t)(f.decide(t, c, ActionTakedown, policy.Spam))
 	if f.readable(t, social.TargetComment, w.comment.ID) {
 		t.Fatal("留言要被隱藏")
 	}
@@ -303,11 +250,8 @@ func TestReverseHideRestoresACommentAndRecordsTheReversal(t *testing.T) {
 	if d.Case.ClosedAt == nil || f.revokedFindings(t, c.ID) != 1 {
 		t.Fatalf("%+v %+v", d.Case, d.Findings)
 	}
-	if n := f.count(t, "SELECT count(*) FROM social.hides WHERE comment_id = $1 AND restored_at IS NOT NULL", w.comment.ID); n != 1 {
-		t.Fatalf("social 的還原留列：%d", n)
-	}
-	if n := f.count(t, "SELECT count(*) FROM adminaudit.records WHERE action = $1 AND target_id = $2 AND detail->>'restored' = 'true'", reverseAction, c.ID.String()); n != 1 {
-		t.Fatalf("實際還原時稽核要記 restored=true：%d", n)
+	if n := f.count(t, socialTakedownRows, w.comment.ID); n != 0 {
+		t.Fatalf("social 解除後不留下架列：%d", n)
 	}
 }
 
@@ -318,7 +262,7 @@ func TestChatReportFreezesContextWindow(t *testing.T) {
 	storeID, _ := f.exposableStore(t)
 	reporter, _ := f.newBuyer(t)
 	conv, ids := f.seedChat(t, reporter, storeID, 14, 9)
-	f.hideMessage(t, ids[3])
+	f.takenDown(t, contentkind.ChatMessage, ids[3], reporter)
 
 	res := f.submit(t, reporter, Target{Kind: TargetChatMessage, ContentID: ids[6]}, policy.Harassment)
 	rows := mustV[[]im.EvidenceSnapshot](t)(f.im.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{res.Report.EvidenceSnapshotID}))
@@ -365,15 +309,9 @@ func TestChatReportFreezesContextWindow(t *testing.T) {
 		t.Fatal("被隱藏的訊息內容不得寫進證據快照")
 	}
 
-	if _, err := f.decide(t, res.Case, ActionHide, policy.Harassment); kindOf(err) != apperr.KindFailedPrecondition {
-		t.Fatalf("店家寫的聊天訊息 HIDE：%v", err)
-	}
-	if n := f.count(t, "SELECT count(*) FROM im.hides WHERE message_id = $1", ids[6]); n != 0 {
-		t.Fatalf("失敗的處置不留隱藏：%d", n)
-	}
 }
 
-func TestChatHideAndReverseThroughIM(t *testing.T) {
+func TestChatTakedownAndRevokeThroughIM(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -383,9 +321,9 @@ func TestChatHideAndReverseThroughIM(t *testing.T) {
 	party := im.Party{Kind: im.PartyBuyer, BuyerID: b}
 	c := f.openStoreChatCase(t, ids[7], storeID)
 
-	mustV[CaseDetail](t)(f.decide(t, c, ActionHide, policy.Spam))
-	if n := f.count(t, "SELECT count(*) FROM im.hides WHERE message_id = $1 AND id = (SELECT hide_id FROM moderation.violations WHERE case_id = $2) AND restored_at IS NULL AND admin_id = 9", ids[7], c.ID); n != 1 {
-		t.Fatalf("im 的隱藏紀錄 = %d", n)
+	mustV[CaseDetail](t)(f.decide(t, c, ActionTakedown, policy.Spam))
+	if n := f.count(t, imTakedownRows, ids[7]); n != 1 {
+		t.Fatalf("im 的下架紀錄 = %d", n)
 	}
 	if hidden, text := f.hidden(t, party, conv, 7); !hidden || text != nil {
 		t.Fatalf("ListMessages 要回墓碑：hidden=%v text=%v", hidden, text)
@@ -407,8 +345,8 @@ func TestChatHideAndReverseThroughIM(t *testing.T) {
 	if convs.Items[0].Preview.Hidden || convs.Items[0].Preview.Text == nil || *convs.Items[0].Preview.Text != "m7" {
 		t.Fatalf("還原後預覽回到內容：%+v", convs.Items[0].Preview)
 	}
-	if n := f.count(t, "SELECT count(*) FROM im.hides WHERE message_id = $1 AND restored_at IS NOT NULL AND restored_by = 9", ids[7]); n != 1 {
-		t.Fatalf("還原留列：%d", n)
+	if n := f.count(t, imTakedownRows, ids[7]); n != 0 {
+		t.Fatalf("解除後不留下架列：%d", n)
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.violations WHERE case_id = $1 AND status = 'REVOKED'", c.ID); n != 1 {
 		t.Fatal("案件維持結案並記下撤銷")
@@ -433,7 +371,7 @@ func TestReportAuthorizationForChatAndReview(t *testing.T) {
 	if err := submit(party, TargetChatMessage, ids[1]); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("檢舉自己的訊息：%v", err)
 	}
-	f.hideMessage(t, ids[5])
+	f.takenDown(t, contentkind.ChatMessage, ids[5], party)
 	if err := submit(party, TargetChatMessage, ids[5]); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("已隱藏的訊息：%v", err)
 	}
@@ -452,9 +390,7 @@ func TestReportAuthorizationForChatAndReview(t *testing.T) {
 	if err := submit(stranger, TargetReview, uuid.NewV7()); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的評價：%v", err)
 	}
-	if _, err := f.review.Hide(ctx, review.HideInput{ReviewID: r.ID, Category: string(policy.Spam), Text: "先隱藏", AdminID: 1}); err != nil {
-		t.Fatal(err)
-	}
+	f.takenDown(t, contentkind.Review, r.ID, r.BuyerID)
 	if err := submit(stranger, TargetReview, r.ID); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("已隱藏的評價：%v", err)
 	}
@@ -470,7 +406,7 @@ func TestReportAuthorizationForChatAndReview(t *testing.T) {
 	}
 }
 
-func TestHideOfAPurgedReviewIsRefusedAndAWarningStillWorks(t *testing.T) {
+func TestTakedownOfAPurgedReviewIsRefusedAndAWarningStillWorks(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
@@ -480,10 +416,10 @@ func TestHideOfAPurgedReviewIsRefusedAndAWarningStillWorks(t *testing.T) {
 	c := f.submit(t, reporter, Target{Kind: TargetReview, ContentID: r.ID}, policy.Spam).Case
 	f.exec(t, "DELETE FROM review.reviews WHERE id = $1", r.ID)
 
-	if _, err := f.decide(t, c, ActionHide, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.decide(t, c, ActionTakedown, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("內容已清除不能隱藏：%v", err)
 	}
-	if n := f.count(t, "SELECT count(*) FROM review.hides") + f.count(t, "SELECT count(*) FROM moderation.violations"); n != 0 {
+	if n := f.count(t, "SELECT count(*) FROM review.content_takedowns") + f.count(t, "SELECT count(*) FROM moderation.violations"); n != 0 {
 		t.Fatalf("被拒絕的隱藏不留紀錄：%d", n)
 	}
 	d := mustV[CaseDetail](t)(f.decide(t, c, ActionWarn, policy.Spam))
@@ -492,7 +428,7 @@ func TestHideOfAPurgedReviewIsRefusedAndAWarningStillWorks(t *testing.T) {
 	}
 }
 
-func TestHideWorksWhileTheAuthorIsDeactivated(t *testing.T) {
+func TestTakedownWorksWhileTheAuthorIsDeactivated(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -502,12 +438,12 @@ func TestHideWorksWhileTheAuthorIsDeactivated(t *testing.T) {
 	_, ids := f.seedChat(t, closed, storeID, 3, 0)
 	c := f.openStoreChatCase(t, ids[3], storeID)
 	f.exec(t, "UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = now() WHERE buyer_id = $1", closed)
-	mustV[CaseDetail](t)(f.decide(t, c, ActionHide, policy.Spam))
-	if n := f.count(t, "SELECT count(*) FROM im.hides WHERE message_id = $1 AND restored_at IS NULL", ids[3]); n != 1 {
+	mustV[CaseDetail](t)(f.decide(t, c, ActionTakedown, policy.Spam))
+	if n := f.count(t, imTakedownRows, ids[3]); n != 1 {
 		t.Fatalf("已關閉的買家寄的訊息仍要被隱藏：%d", n)
 	}
 	mustV[CaseDetail](t)(f.reverse(c.ID))
-	if n := f.count(t, "SELECT count(*) FROM im.hides WHERE message_id = $1 AND restored_at IS NOT NULL", ids[3]); n != 1 {
+	if n := f.count(t, imTakedownRows, ids[3]); n != 0 {
 		t.Fatalf("已關閉的買家寄的訊息仍要能還原：%d", n)
 	}
 
@@ -518,8 +454,8 @@ func TestHideWorksWhileTheAuthorIsDeactivated(t *testing.T) {
 	if err := f.buyer.BeginDeletion(ctx, author.BuyerID); err != nil {
 		t.Fatal(err)
 	}
-	mustV[CaseDetail](t)(f.decide(t, rc, ActionHide, policy.Spam))
-	if n := f.count(t, "SELECT count(*) FROM review.hides WHERE review_id = $1 AND restored_at IS NULL", r.ID); n != 1 {
+	mustV[CaseDetail](t)(f.decide(t, rc, ActionTakedown, policy.Spam))
+	if n := f.count(t, reviewTakedownRows, r.ID); n != 1 {
 		t.Fatalf("刪帳中的作者的評價仍要被隱藏：%d", n)
 	}
 }
@@ -543,7 +479,7 @@ func TestChatAndReviewWarnUseTheFrozenAuthor(t *testing.T) {
 	}
 }
 
-func TestHideRacesWithEraseAndSendWithoutDeadlock(t *testing.T) {
+func TestBuyerTakedownRacesWithEraseAndSendWithoutDeadlock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
@@ -555,7 +491,7 @@ func TestHideRacesWithEraseAndSendWithoutDeadlock(t *testing.T) {
 		errs := make([]error, 3)
 		var wg sync.WaitGroup
 		ops := []func() error{
-			func() error { _, err := f.decide(t, c, ActionHide, policy.Spam); return err },
+			func() error { _, err := f.decide(t, c, ActionTakedown, policy.Spam); return err },
 			func() error { return f.im.ErasePartyMessages(context.Background(), im.PartyBuyer, b) },
 			func() error {
 				_, err := f.im.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: im.Party{Kind: im.PartyBuyer, BuyerID: b}, CounterpartID: storeID, Type: im.TypeText, Text: "並行送出"})
@@ -582,13 +518,13 @@ func TestHideRacesWithEraseAndSendWithoutDeadlock(t *testing.T) {
 				t.Errorf("第 %d 輪的 Send 回了內部錯誤：%v", i, err)
 			}
 		}
-		if n := f.count(t, "SELECT count(*) FROM im.hides WHERE message_id = $1 AND restored_at IS NULL", ids[3]); n != 1 {
+		if n := f.count(t, imTakedownRows, ids[3]); n != 1 {
 			t.Errorf("第 %d 輪：HIDE 成功後訊息要有一筆未還原的隱藏：%d", i, n)
 		}
 	}
 }
 
-func TestReverseHideOfAPurgedReviewStillRecordsTheReversal(t *testing.T) {
+func TestRevokingTheTakedownOfAPurgedReviewStillRevokesTheFinding(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
@@ -596,7 +532,7 @@ func TestReverseHideOfAPurgedReviewStillRecordsTheReversal(t *testing.T) {
 	reporter, _ := f.newBuyer(t)
 	r := f.reviewBy(t, author, storeID, 3, "普通")
 	c := f.submit(t, reporter, Target{Kind: TargetReview, ContentID: r.ID}, policy.Spam).Case
-	mustV[CaseDetail](t)(f.decide(t, c, ActionHide, policy.Spam))
+	mustV[CaseDetail](t)(f.decide(t, c, ActionTakedown, policy.Spam))
 	f.exec(t, "DELETE FROM review.reviews WHERE id = $1", r.ID)
 
 	d, err := f.reverse(c.ID)
@@ -606,15 +542,12 @@ func TestReverseHideOfAPurgedReviewStillRecordsTheReversal(t *testing.T) {
 	if d.Case.ClosedAt == nil || len(d.Findings) != 1 || d.Findings[0].Enforced {
 		t.Fatalf("案件維持結案並撤銷認定：%+v %+v", d.Case, d.Findings)
 	}
-	if n := f.count(t, "SELECT count(*) FROM adminaudit.records WHERE action = $1 AND target_id = $2 AND detail->>'restored' = 'false'", reverseAction, c.ID.String()); n != 1 {
-		t.Fatalf("內容已清除時稽核要記 restored=false：%d", n)
-	}
 	if n := f.revokedFindings(t, c.ID); n != 1 {
 		t.Fatalf("隱藏的認定要撤銷：%d", n)
 	}
 }
 
-func TestHideOfAlreadyHiddenContentIsRefused(t *testing.T) {
+func TestTakedownOfAlreadyHiddenContentIsRefused(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
@@ -622,9 +555,9 @@ func TestHideOfAlreadyHiddenContentIsRefused(t *testing.T) {
 	conv, ids := f.seedChat(t, b, storeID, 7, 0)
 	party := im.Party{Kind: im.PartyBuyer, BuyerID: b}
 	a := f.openStoreChatCase(t, ids[7], storeID)
-	mustV[CaseDetail](t)(f.decide(t, a, ActionHide, policy.Spam))
+	mustV[CaseDetail](t)(f.decide(t, a, ActionTakedown, policy.Spam))
 	bc := f.cloneCase(t, a)
-	if _, err := f.decide(t, bc, ActionHide, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.decide(t, bc, ActionTakedown, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("已隱藏的內容再隱藏：%v", err)
 	}
 	if hidden, _ := f.hidden(t, party, conv, 7); !hidden {
@@ -639,7 +572,7 @@ func TestHideOfAlreadyHiddenContentIsRefused(t *testing.T) {
 	}
 }
 
-func TestHideOfAlreadyHiddenReviewAndCommentIsRefused(t *testing.T) {
+func TestTakedownOfAlreadyHiddenReviewAndCommentIsRefused(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
@@ -659,9 +592,9 @@ func TestHideOfAlreadyHiddenReviewAndCommentIsRefused(t *testing.T) {
 	}
 	for _, tc := range cases {
 		a := f.openCase(t, tc.target)
-		mustV[CaseDetail](t)(f.decide(t, a, ActionHide, policy.Spam))
+		mustV[CaseDetail](t)(f.decide(t, a, ActionTakedown, policy.Spam))
 		b := f.cloneCase(t, a)
-		if _, err := f.decide(t, b, ActionHide, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
+		if _, err := f.decide(t, b, ActionTakedown, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
 			t.Fatalf("%s：已隱藏的內容再隱藏：%v", tc.name, err)
 		}
 		if tc.visible() {

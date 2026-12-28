@@ -112,10 +112,7 @@ type (
 	RelayMessage        = model.RelayMessage
 	ReportedMessage     = model.ReportedMessage
 	ReportedChatMessage = model.ReportedChatMessage
-	HideInput           = model.HideInput
-	RestoreInput        = model.RestoreInput
-	HiddenContent       = model.HiddenContent
-	Hide                = model.Hide
+	ContentPreview      = model.ContentPreview
 
 	TakedownContentError = write.TakedownContentError
 	EvidenceSnapshot     = evidence.Snapshot
@@ -127,8 +124,6 @@ type (
 	EvidenceFreezeInput  = evidence.FreezeInput
 	EvidenceTarget       = evidence.Target
 	MessageSent          = model.MessageSent
-	MessageHidden        = model.MessageHidden
-	MessageRestored      = model.MessageRestored
 	Reason               = model.Reason
 	PresenceState        = model.PresenceState
 	ConversationParties  = model.ConversationParties
@@ -240,14 +235,8 @@ func (m *Module) MarkRead(ctx context.Context, conversationID uuid.UUID, p Party
 
 func (m *Module) MarkAllRead(ctx context.Context, p Party) error { return m.write.MarkAllRead(ctx, p) }
 
-func (m *Module) HiddenContentsByHideIDs(ctx context.Context, hideIDs []uuid.UUID) ([]HiddenContent, error) {
-	return m.write.HiddenContentsByHideIDs(ctx, hideIDs)
-}
-
-func (m *Module) Hide(ctx context.Context, in HideInput) (Hide, error) { return m.write.Hide(ctx, in) }
-
-func (m *Module) Restore(ctx context.Context, in RestoreInput) (Hide, error) {
-	return m.write.Restore(ctx, in)
+func (m *Module) ContentPreviews(ctx context.Context, messageIDs []uuid.UUID) ([]ContentPreview, error) {
+	return m.read.ContentPreviews(ctx, messageIDs)
 }
 
 func (m *Module) ListConversations(ctx context.Context, p Party, after *Cursor, size int32) (ConversationPage, error) {
@@ -373,6 +362,9 @@ func (m *Module) applyTakedown(ctx context.Context, takedown contentaction.Taked
 	}
 	if err := m.write.TakedownCreated(ctx, takedown); err != nil {
 		return err
+	}
+	if takedown.BuyerID > 0 {
+		return nil
 	}
 	for ref, evidenceRef := range takedown.EvidenceSnapshots {
 		if evidenceRef.OwnerKind == contentkind.EvidenceOwnerIM && ref.Kind == contentkind.ChatMessage {

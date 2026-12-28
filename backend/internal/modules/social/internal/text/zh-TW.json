@@ -239,51 +239,13 @@
     }
   },
   "staff": {
-    "hide.admin_required": {
-      "message": "缺少管理員",
-      "description": "隱藏或還原沒有管理員 ID。"
-    },
     "hide.content_not_found": {
       "message": "找不到這則內容",
       "description": "隱藏的對象不存在。"
     },
-    "hide.not_hidden": {
-      "message": "這則內容目前沒有被隱藏",
-      "description": "還原一則沒有被隱藏的內容。"
-    },
-    "hide.reason_category_invalid": {
-      "message": "理由的類別不合法",
-      "description": "隱藏、處分的理由類別不是社群可判定的類別（policy.CommunityAssessable）。"
-    },
-    "hide.reason_too_long": {
-      "message": "理由不可超過 {max} 個字",
-      "params": {
-        "max": {
-          "type": "integer"
-        }
-      },
-      "description": "隱藏理由超過上限。max 是 model.MaxHideReasonRunes。"
-    },
-    "hide.restore_reason": {
-      "message": "還原的原因必填，不可超過 {max} 個字",
-      "params": {
-        "max": {
-          "type": "integer"
-        }
-      },
-      "description": "還原沒有給原因或超過上限。max 是 model.MaxHideReasonRunes。"
-    },
-    "hide.store_content": {
-      "message": "店家身分寫的內容走內容下架措施，不能隱藏",
-      "description": "對象是店家身分寫的內容。"
-    },
     "hide.target_kind_invalid": {
       "message": "對象的種類不合法",
       "description": "隱藏的對象種類不認得。"
-    },
-    "hide.target_not_hideable": {
-      "message": "只有留言與討論區留言能隱藏；貼文與店家的內容走內容下架措施",
-      "description": "對象是貼文或店家內容，不能用隱藏。"
     }
   }
 }

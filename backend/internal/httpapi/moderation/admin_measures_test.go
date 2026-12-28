@@ -758,25 +758,22 @@ func TestNewAdminRejectsMissingDeps(t *testing.T) {
 
 var decideRequestID = uuid.MustParse("0190a000-0000-7000-8000-0000000000aa")
 
-func TestDecideAppealOfAHideNeedsNoEtagAndReturnsNoMeasure(t *testing.T) {
-	m := &governanceModule{hideDecision: true}
+func TestDecideAppealRequiresTheRequestIDAndAnEtag(t *testing.T) {
+	m := &governanceModule{}
 	h := newTestAdmin(t, m)
-	got, err := h.DecideAppeal(adminCtx(42), connect.NewRequest(&adminpb.DecideAppealRequest{RequestId: decideRequestID.String(), Decision: modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_ACCEPTED, Reason: "接受"}))
-	if err != nil {
-		t.Fatal(err)
+	for name, req := range map[string]*adminpb.DecideAppealRequest{
+		"沒有申覆 id": {Etag: "1", Decision: modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "x"},
+		"沒有 etag": {RequestId: decideRequestID.String(), Decision: modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "x"},
+	} {
+		if _, err := h.DecideAppeal(adminCtx(42), connect.NewRequest(req)); apperr.KindOf(err) != apperr.KindInvalidInput {
+			t.Errorf("%s：%v", name, err)
+		}
 	}
-	if got.Msg.Measure != nil || m.decide.RequestID != decideRequestID || m.decide.ExpectedVersion != 0 || m.decide.AdminID != 42 {
-		t.Fatalf("measure=%v decide=%+v", got.Msg.Measure, m.decide)
-	}
-	_, err = h.DecideAppeal(adminCtx(42), connect.NewRequest(&adminpb.DecideAppealRequest{Decision: modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "x"}))
-	if apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Errorf("沒有申覆 id：%v", err)
-	}
-	_, err = h.DecideAppeal(adminCtx(42), connect.NewRequest(&adminpb.DecideAppealRequest{RequestId: decideRequestID.String(), Etag: "x", Decision: modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "x"}))
+	_, err := h.DecideAppeal(adminCtx(42), connect.NewRequest(&adminpb.DecideAppealRequest{RequestId: decideRequestID.String(), Etag: "x", Decision: modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "x"}))
 	if apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Errorf("看不懂的 etag：%v", err)
 	}
-	if m.calls != 1 {
+	if m.calls != 0 {
 		t.Fatalf("壞請求不能呼叫模組：%d", m.calls)
 	}
 }

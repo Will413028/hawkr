@@ -5,7 +5,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 type PostPublished struct {
@@ -103,30 +102,6 @@ type PostDeleted struct{ PostWritten }
 type PostPublishRepeated struct{ PostWritten }
 
 type PostUnpublishRepeated struct{ PostWritten }
-
-type ContentHidden struct {
-	EventID        uuid.UUID
-	OccurredAt     time.Time
-	SanctionID     uuid.UUID
-	Target         Target
-	Author         Actor
-	Category       policy.Category
-	SourceRef      string
-	EnforcementID  uuid.UUID
-	AppealDeadline time.Time
-}
-
-type ContentRestored struct {
-	EventID       uuid.UUID
-	OccurredAt    time.Time
-	SanctionID    uuid.UUID
-	Target        Target
-	Author        Actor
-	Category      policy.Category
-	SourceRef     string
-	EnforcementID uuid.UUID
-	Cause         policy.RestoreCause
-}
 
 type PostContentChanged struct{ PostID uuid.UUID }
 

@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
@@ -56,9 +57,6 @@ func TestStoreChatTakedownTombstonesAndRevokeRestores(t *testing.T) {
 	}
 	if n := f.count(t, `SELECT count(*) FROM moderation.measure_contents WHERE measure_id = $1 AND content_kind = 'CHAT_MESSAGE' AND content_id = $2`, decidedMeasure(d), ids[2]); n != 1 {
 		t.Fatalf("措施的對象 = %d", n)
-	}
-	if n := f.count(t, `SELECT count(*) FROM im.hides WHERE message_id = $1`, ids[2]); n != 0 {
-		t.Fatalf("下架不寫 im 的隱藏紀錄：%d", n)
 	}
 	for name, p := range map[string]im.Party{"買家": buyerParty, "店家": storeParty} {
 		if hidden, text := f.hidden(t, p, conv, 2); !hidden || text != nil {
@@ -157,7 +155,7 @@ func TestReviewReplyReportRequiresAReplyAndRejectsBuyerActions(t *testing.T) {
 	st := mustV[seller.Store](t)(f.sellerRd.Store(ctx, storeID))
 	mustV[review.Review](t)(f.review.Reply(ctx, review.ReplyInput{Store: st, ReviewID: r.ID, Content: "回覆"}))
 	res := f.submit(t, reporter, Target{Kind: TargetReviewReply, ContentID: r.ID}, policy.Harassment)
-	for _, a := range []Action{ActionHide, ActionWarn, ActionBan} {
+	for _, a := range []Action{ActionWarn, ActionBan} {
 		if _, err := f.decide(t, res.Case, a, policy.Spam); kindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s 對回覆：%v", a, kindOf(err))
 		}
@@ -364,8 +362,10 @@ func TestReplyTakedownRacesWithReviewHideWithoutDeadlock(t *testing.T) {
 		ops := []func() error{
 			func() error { _, err := f.module.DecideCase(ctx, f.takedownInput(res.Case)); return err },
 			func() error {
-				_, err := f.review.Hide(ctx, review.HideInput{ReviewID: r.ID, Category: string(policy.Spam), Text: "先隱藏", AdminID: 1})
-				return err
+				return f.db.InTx(ctx, func(ctx context.Context) error {
+					_, err := f.review.ApplyTakedown(ctx, contentaction.Takedown{MeasureID: uuid.NewV7(), BuyerID: r.BuyerID, OccurredAt: f.clock(), Contents: []contentkind.ContentRef{{Kind: contentkind.Review, ID: r.ID}}})
+					return err
+				})
 			},
 		}
 		for j, op := range ops {

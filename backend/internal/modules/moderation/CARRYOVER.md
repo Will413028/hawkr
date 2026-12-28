@@ -29,11 +29,11 @@ social-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 | 檢舉人的說明文字與每日計數無保留期（A7-D21） | 個資最小化（GDPR 5(1)(e)） | 說明是自由文字，可能含個資 | 依保存理由定期清除 | 說明、訂單編號與附件只在案件可清時清（`retain.ClearableAt`），刪帳號不提前清；刪帳號清除放行（`BuyerErasable`）時只刪冪等紀錄與每日計數，檢舉列與 `reporter_buyer_id`（假名鍵）留著（ADR `docs/adr/2026-12-27-unified-moderation-case-rules.md`） |
 | 髒字詞典（M17） | 預先過濾 | 屬於 social 的寫入路徑（A7-1a 已放在 `platform/textfilter`） | 詞庫有擁有者與後台維護 | 不在本模組：詞庫的擁有者與後台維護是另一個決定，觸發是營運要求新增詞 |
 | moderation 擁有所有種類的快照 union | 每個內容的 owner 保有內容與保全生命週期 | 不成立：owner snapshot 是寫入者、清除者與圖片保全者 | owner 回傳自己的 immutable snapshot，API composition 依 target 選擇 | 改：`GetCase` 依 owner 種類與 snapshot ID 呼叫 owner 公開 API，回傳相應快照 oneof；讀取以 ID 為鍵，moderation 不定義或保存內容 schema |
-| 隱藏表在內容模組、moderation 只存案件 | 同（處分紀錄與效果同模組，10e R12） | 成立 | 同 | 沿用：評價隱藏在 review、聊天訊息隱藏在 im |
-| HIDE 遇到已清除內容視為成功 | 讓案件不卡住 | 不成立：買家措施可處理這種案件，寫一筆沒有效果的隱藏沒有意義 | 對不存在的對象拒絕處置 | 刪：內容已刪除、清除或已隱藏時回 FailedPrecondition、什麼都不寫（`TestHideOfDeletedBuyerContentIsRefusedWithoutCallingSocial`、`TestHideOfAPurgedReviewIsRefusedAndAWarningStillWorks`、`TestHideOfAlreadyHiddenContentIsRefused`） |
+| 隱藏表在內容模組、moderation 只存案件 | 同（處分紀錄與效果同模組，10e R12） | 不成立：隱藏與內容下架是同一件事的兩套機制 | 一個處分模型加一份內容可見性狀態 | 改（11-11，ADR `docs/adr/2026-12-28-buyer-content-hides-are-content-takedowns.md`）：買家內容下架是 moderation 的措施，內容模組只存 `content_takedowns` |
+| HIDE 遇到已清除內容視為成功 | 讓案件不卡住 | 不成立：買家措施可處理這種案件，寫一筆沒有效果的下架沒有意義 | 對不存在的對象拒絕處置 | 刪：內容已刪除、清除或已下架時回 FailedPrecondition、什麼都不寫（`TestTakedownOfDeletedBuyerContentIsRefused`、`TestTakedownOfAPurgedReviewIsRefusedAndAWarningStillWorks`、`TestTakedownOfAlreadyHiddenContentIsRefused`） |
 | 聊天前後文凍結檢舉人自己的訊息與圖片 | 證據要重現被檢舉訊息的對話情境（A6-D3） | 成立；前後文仍是對話證據 | 報告時凍結相鄰訊息，並在保留期內保全相關媒體 | 記錄：被檢舉訊息前後各 5 則與圖片在 `im.evidence_snapshots` 同 transaction 凍結；隱藏或抹除的上下文只存墓碑，不帶內容。它含檢舉人自己的訊息，隨 owner snapshot 保留期一併保留；觸發：上線前法務與隱私審查時重評是否遮蔽 |
-| 處分終態、不重開不改判（`Decide`），更正在擁有處分的模組做 | 處分可撤銷，撤銷記在原決定旁並留稽核（DSA 第 20 條申訴後撤銷；各平台在原 enforcement 上記 reversal） | 不成立：後台沒有任何還原入口，計畫驗收要「檢舉→隱藏→還原」 | 撤銷紀錄與原決定同處 | 改（A6-D21 W1 (a)，11-8 S4 改在認定上）：`RevokeHide`，參數是認定 ID，案件維持結案、決定不改；同 transaction 呼叫 review／im／social 的 `Restore`（以認定的 `hide_id` 只還原這筆隱藏紀錄），再撤認定並寫 `adminaudit`；已隱藏的內容不能再隱藏，所以一筆隱藏只屬於一筆認定 |
-| 評價與聊天訊息的隱藏與還原要不要取擁有者的守門 | 守門擋停用身分產生新資料；處分不產生新資料 | 不成立：取了會讓已停用作者的處分失敗 | 處分不被作者狀態擋 | 不取（`LockActive`、`LockNotClosed`、`LockNotRetired` 都不呼叫，`TestHideWorksWhileTheAuthorIsDeactivated`） |
+| 處分終態、不重開不改判（`Decide`），更正在擁有處分的模組做 | 處分可撤銷，撤銷記在原決定旁並留稽核（DSA 第 20 條申訴後撤銷） | 成立 | 撤銷紀錄與原決定同處 | 改（11-11）：撤銷措施，案件維持結案、決定不改 |
+| 內容下架與解除要不要取擁有者的守門 | 守門擋停用身分產生新資料；處分不產生新資料 | 不成立：取了會讓已停用作者的處分失敗 | 處分不被作者狀態擋 | 不取（`LockActive`、`LockNotClosed`、`LockNotRetired` 都不呼叫，`TestTakedownWorksWhileTheAuthorIsDeactivated`） |
 | 檢舉人只有買家 | 平台雙邊都能檢舉（聊天是雙方私訊） | 買家單方檢舉下，聊天案件的作者全是店家，HIDE 回 `DecideHideStoreContent` | 雙邊 | 改（A6-4c，A6-D21 W2、W3 (a)，Will 2026-11-21）：`reports`、`report_requests`、`reporter_daily_counts` 加 `reporter_store_id` 與恰好一欄 CHECK，額度 20 依檢舉人種類各算；店家只收 CHAT_MESSAGE；店家寄的訊息與評價回覆走 seller 內容下架措施。沒有員工角色模型：能回聊天的店家帳號就能檢舉。拒絕的替代：`reporter_kind` 加 `reporter_id` 兩欄；選互斥的兩欄（exclusive arc）是因為買家與店家的 ID 各自是擁有模組的業務鍵、跨 schema 不建外鍵，一欄 ID 配種類欄沒有地方表達「這個 ID 屬於哪個表」的約束，兩個可空欄位加恰好一個的 CHECK 由資料庫保證形狀，去重鍵與每日計數也能各用自己的唯一索引 |
 | 檢舉人刪帳或退場時清冪等紀錄與每日計數（買家與店家兩條路徑） | 冪等紀錄含請求雜湊，帳號清除後不需重播 | 成立 | 帳號清除時刪 | 沿用：買家走 `OnBuyerErasable`、店家走 `Sanctions.OnStoreRetired`，都在 `internal/retention`；說明與附件不提前清，由保存期工作清 |
 | 買家警告寫在 social | 警告要有擁有者 | 不成立：處分都在本模組 | 單一處分紀錄 | 刪：警告是本模組的 `WARNING` 措施（ADR `docs/adr/2026-12-27-buyer-enforcement-as-measures.md`） |
@@ -146,7 +146,6 @@ legacy-backlog「A7 social」段裡屬於檢舉面的 3 項（A7-5 對照現行�
 | 每 5 分鐘掃描已結束措施的待處理解除請求 | 刪除：到期工作自己有 `end_notified_at` 與補排，結案併在它的 transaction；其他結束路徑各自在交易內結案（`TestTheEndNoticeClosesAPendingRemediationOfTheExpiredMeasure`） |
 | 到期工作是否一併結案待處理申覆 | 不結案：已結束的措施仍可申覆（`TestTheEndNoticeLeavesAPendingAppealOpen`） |
 | 三個工作沿用 `seller.` 前綴 | 改為 `moderation.termination_effect`、`moderation.reconcile_terminations`（掃描工作已刪）；系統未上線，不留舊名 |
-| 隱藏以 `source_ref` 字串辨認自己的隱藏 | 刪除欄位：認定的 `hide_id` 已唯一指向它，還原以 ID |
 | 讀本模組的措施與認定失敗走 `seller` 的錯誤轉換 | 改用本模組的錯誤；`seller` 在自己的公開方法內轉換 |
 | 檔案型別與錯誤沿用 `seller.Media` | 直接用 `media` 介面與本模組的 `FileContent`、`ErrFileMissing` |
 | 買家措施自寫冪等雜湊 | 改用 `platform/idempotency`（`TestRequestHashCoversEveryRequestField`） |

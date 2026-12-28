@@ -9,7 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 const (
@@ -28,7 +27,6 @@ const (
 	MaxPageSize     = 100
 
 	MaxStoreRatingStatsBatch = 100
-	MaxHideReasonRunes       = 500
 )
 
 type Reason string
@@ -176,41 +174,10 @@ type ReplyInput struct {
 	Content  string
 }
 
-type HideInput struct {
-	EnforcementID  uuid.UUID
-	AppealDeadline time.Time
-	ReviewID       uuid.UUID
-	Category       string
-	Text           string
-	AdminID        int64
-}
-
-type RestoreInput struct {
-	HideID        uuid.UUID
-	EnforcementID uuid.UUID
-	ReviewID      uuid.UUID
-	AdminID       int64
-	Reason        string
-	Cause         policy.RestoreCause
-}
-
-type HiddenContent struct {
-	HideID    uuid.UUID
+type ContentPreview struct {
 	ContentID uuid.UUID
 	StoreID   int64
 	Body      string
-	Text      string
-}
-
-type Hide struct {
-	ID         uuid.UUID
-	ReviewID   uuid.UUID
-	Category   string
-	Text       string
-	AdminID    int64
-	HiddenAt   time.Time
-	RestoredAt *time.Time
-	Created    bool
 }
 
 type ProductStats struct {
@@ -244,26 +211,4 @@ type ReviewCreated struct {
 type Catalog interface {
 	LockProduct(ctx context.Context, productID uuid.UUID) (catalog.Rating, error)
 	SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) error
-}
-
-type ReviewHidden struct {
-	EventID        uuid.UUID
-	OccurredAt     time.Time
-	SanctionID     uuid.UUID
-	ReviewID       uuid.UUID
-	BuyerID        int64
-	Category       policy.Category
-	EnforcementID  uuid.UUID
-	AppealDeadline time.Time
-}
-
-type ReviewRestored struct {
-	EventID       uuid.UUID
-	OccurredAt    time.Time
-	SanctionID    uuid.UUID
-	ReviewID      uuid.UUID
-	BuyerID       int64
-	Category      policy.Category
-	EnforcementID uuid.UUID
-	Cause         policy.RestoreCause
 }

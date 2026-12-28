@@ -188,7 +188,7 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 		}
 	}
 	for _, r := range requests {
-		i := index[*r.MeasureID]
+		i := index[r.MeasureID]
 		request := toRequest(r)
 		if out[i].BuyerID > 0 && request.Decider != nil && request.Decider.SystemCause != nil {
 			cause := sanction.MeasureSystemCauseAccountDeleted
@@ -322,7 +322,7 @@ func toViolation(row store.ModerationViolation) sanction.Violation {
 	v := sanction.Violation{
 		ID: row.ID, StoreID: deref(row.StoreID), AccountID: row.AccountID, CaseID: row.CaseID,
 		Category: policy.Category(row.Category), Severity: sanction.Severity(row.Severity), Status: sanction.ViolationStatus(row.Status),
-		OriginMeasureID: *row.OriginMeasureID, CreatedByAdminID: row.CreatedByAdminID, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+		OriginMeasureID: row.OriginMeasureID, CreatedByAdminID: row.CreatedByAdminID, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		RevokedBy: sanction.ActorOf(row.RevokedByAdminID, row.RevokedBySystemCause), RevokedAt: row.RevokedAt,
 		RevokedCascadeFromMeasureID: row.RevokedCascadeFromMeasureID,
 	}
@@ -339,7 +339,7 @@ func toViolation(row store.ModerationViolation) sanction.Violation {
 
 func toRequest(row store.ModerationMeasureRequest) sanction.MeasureRequest {
 	r := sanction.MeasureRequest{
-		ID: row.ID, Kind: sanction.RequestKind(row.Kind), State: sanction.RequestState(row.State), Reason: row.Reason, Revision: *row.Revision,
+		ID: row.ID, Kind: sanction.RequestKind(row.Kind), State: sanction.RequestState(row.State), Reason: row.Reason, Revision: row.Revision,
 		SubmittedAt: row.SubmittedAt, DecisionReason: row.DecisionReason, DecidedAt: row.DecidedAt,
 	}
 	if row.DecidedByAdminID != nil {

@@ -8,7 +8,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -17,9 +16,8 @@ const (
 
 	MaxPreviewRunes = 100
 
-	DefaultPageSize    = 20
-	MaxPageSize        = 100
-	MaxHideReasonRunes = 500
+	DefaultPageSize = 20
+	MaxPageSize     = 100
 )
 
 const (
@@ -213,41 +211,10 @@ type ReportedChatMessage struct {
 	Erased     bool
 }
 
-type HideInput struct {
-	EnforcementID  uuid.UUID
-	AppealDeadline time.Time
-	MessageID      uuid.UUID
-	AdminID        int64
-	Category       string
-	Text           string
-}
-
-type RestoreInput struct {
-	HideID        uuid.UUID
-	EnforcementID uuid.UUID
-	MessageID     uuid.UUID
-	AdminID       int64
-	Reason        string
-	Cause         policy.RestoreCause
-}
-
-type HiddenContent struct {
-	HideID    uuid.UUID
+type ContentPreview struct {
 	ContentID uuid.UUID
 	StoreID   int64
 	Body      string
-	Text      string
-}
-
-type Hide struct {
-	ID         uuid.UUID
-	MessageID  uuid.UUID
-	Category   string
-	Text       string
-	AdminID    int64
-	HiddenAt   time.Time
-	RestoredAt *time.Time
-	Created    bool
 }
 
 type MessageSent struct {
@@ -259,30 +226,4 @@ type MessageSent struct {
 	SenderKind     PartyKind
 	BuyerID        int64
 	StoreID        int64
-}
-
-type MessageHidden struct {
-	EventID        uuid.UUID
-	OccurredAt     time.Time
-	SanctionID     uuid.UUID
-	ConversationID uuid.UUID
-	MessageID      uuid.UUID
-	AuthorKind     PartyKind
-	AuthorID       int64
-	Category       policy.Category
-	EnforcementID  uuid.UUID
-	AppealDeadline time.Time
-}
-
-type MessageRestored struct {
-	EventID        uuid.UUID
-	OccurredAt     time.Time
-	SanctionID     uuid.UUID
-	ConversationID uuid.UUID
-	MessageID      uuid.UUID
-	AuthorKind     PartyKind
-	AuthorID       int64
-	Category       policy.Category
-	EnforcementID  uuid.UUID
-	Cause          policy.RestoreCause
 }

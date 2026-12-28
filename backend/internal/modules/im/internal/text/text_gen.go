@@ -17,44 +17,8 @@ func EvidenceImageUnavailable(l uitext.Locale) uitext.Message {
 	return uitext.CatalogMessage("im.evidence.image_unavailable", uitext.ZhTW, "內容圖片目前無法作為下架證據，請確認圖片仍可使用")
 }
 
-func HideAdminRequired() uitext.Message {
-	return uitext.CatalogMessage("im.hide.admin_required", uitext.ZhTW, "缺少管理員")
-}
-
-func HideCategoryInvalid() uitext.Message {
-	return uitext.CatalogMessage("im.hide.category_invalid", uitext.ZhTW, "隱藏理由的類別不能用在聊天訊息")
-}
-
 func HideMessageNotFound() uitext.Message {
 	return uitext.CatalogMessage("im.hide.message_not_found", uitext.ZhTW, "找不到這則訊息")
-}
-
-func HideNotHidden() uitext.Message {
-	return uitext.CatalogMessage("im.hide.not_hidden", uitext.ZhTW, "這則訊息目前沒有被隱藏")
-}
-
-type HideReasonTooLongArgs struct {
-	Max int
-}
-
-func HideReasonTooLong(a HideReasonTooLongArgs) uitext.Message {
-	return uitext.CatalogMessage("im.hide.reason_too_long", uitext.ZhTW, "理由不可超過 "+strconv.Itoa(a.Max)+" 個字")
-}
-
-type HideRestoreReasonArgs struct {
-	Max int
-}
-
-func HideRestoreReason(a HideRestoreReasonArgs) uitext.Message {
-	return uitext.CatalogMessage("im.hide.restore_reason", uitext.ZhTW, "還原的原因必填，不可超過 "+strconv.Itoa(a.Max)+" 個字")
-}
-
-func HideStoreMessage() uitext.Message {
-	return uitext.CatalogMessage("im.hide.store_message", uitext.ZhTW, "店家寄出的訊息不能由聊天隱藏，店家內容要走店家的處分措施")
-}
-
-func HideTextInvalid() uitext.Message {
-	return uitext.CatalogMessage("im.hide.text_invalid", uitext.ZhTW, "理由不是有效的文字")
 }
 
 func ImConversationNotFound(l uitext.Locale) uitext.Message {

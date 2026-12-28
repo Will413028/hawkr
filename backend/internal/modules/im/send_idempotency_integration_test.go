@@ -15,7 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/live"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 func (f *fixture) unread(t *testing.T, p im.Party) int64 {
@@ -205,7 +204,7 @@ func TestPartiesReadsOwnershipOnly(t *testing.T) {
 	if _, err := f.m.MessageParties(ctx, uuid.New()); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的訊息：%v", err)
 	}
-	if _, err := f.m.Hide(ctx, im.HideInput{MessageID: m.ID, AdminID: 1, Category: string(policy.CommunityAssessable()[0])}); err != nil {
+	if _, err := f.hide(ctx, m.ID); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := f.m.MessageParties(ctx, m.ID); err != nil || got != want {
@@ -229,7 +228,7 @@ func TestResendOfAHiddenOrErasedMessageReturnsATombstone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.m.Hide(ctx, im.HideInput{MessageID: first.ID, AdminID: 1, Category: string(policy.CommunityAssessable()[0])}); err != nil {
+	if _, err := f.hide(ctx, first.ID); err != nil {
 		t.Fatal(err)
 	}
 	got, err := f.sendWith(t, in)

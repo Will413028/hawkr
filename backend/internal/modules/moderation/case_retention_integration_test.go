@@ -43,17 +43,13 @@ func (f *fixture) upholdCase(t *testing.T, c Case) {
 	}))
 }
 
-func (f *fixture) hiddenReportedComment(t *testing.T) (w world, submitted SubmitResult, violationID uuid.UUID) {
+func (f *fixture) hiddenReportedComment(t *testing.T) (w world, submitted SubmitResult, measureID uuid.UUID) {
 	t.Helper()
-	ctx := context.Background()
 	w = f.world(t)
 	reporter, _ := f.newBuyer(t)
-	submitted = f.send(t, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam, Description: "隱藏前的說明"})
+	submitted = f.send(t, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam, Description: "下架前的說明"})
 	mustV[CaseDetail](t)(f.decideHide(t, submitted.Case.ID, submitted.Case.Version))
-	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT id FROM moderation.violations WHERE case_id = $1 AND hide_id IS NOT NULL", submitted.Case.ID).Scan(&violationID); err != nil {
-		t.Fatal(err)
-	}
-	return w, submitted, violationID
+	return w, submitted, f.takedownOf(t, w.comment.ID)
 }
 
 func TestCaseDataClearsAtTheLaterOfClosingAndTheAppealDeadline(t *testing.T) {
@@ -234,8 +230,9 @@ func TestPurgeConcurrentWithAppealsDoesNotDeadlock(t *testing.T) {
 	errs := make(chan error, 16)
 	wg.Go(func() { errs <- f.module.Retention().PurgeExpiredReports(ctx) })
 	for _, id := range requests {
+		version := int64(f.count(t, "SELECT m.version FROM moderation.measures m JOIN moderation.measure_requests r ON r.measure_id = m.id WHERE r.id = $1", id))
 		wg.Go(func() {
-			_, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "/test/DecideAppeal", RequestID: id, AdminID: 9, Outcome: RequestRejected, Reason: "裁定理由"})
+			_, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "/test/DecideAppeal", RequestID: id, AdminID: 9, ExpectedVersion: version, Outcome: RequestRejected, Reason: "裁定理由"})
 			errs <- err
 		})
 	}

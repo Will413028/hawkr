@@ -69,15 +69,6 @@ BEGIN ATOMIC
     WHERE q.state = 'PENDING' AND q.kind = 'APPEAL';
 END;
 
-CREATE FUNCTION moderation.review_hide_appeal(at TIMESTAMPTZ) RETURNS SETOF moderation.pub_review_item
-LANGUAGE sql STABLE
-BEGIN ATOMIC
-    SELECT 'HIDE_APPEAL'::text, q.id::text, NULL::uuid, v.case_id, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint, NULL::uuid, q.id, NULL::uuid, NULL::bigint, q.submitted_at, q.submitted_at + INTERVAL '168 hours'
-    FROM moderation.measure_requests q
-    JOIN moderation.violations v ON v.id = q.hide_violation_id
-    WHERE q.state = 'PENDING' AND q.kind = 'APPEAL';
-END;
-
 CREATE FUNCTION moderation.review_measure_lift_request(at TIMESTAMPTZ) RETURNS SETOF moderation.pub_review_item
 LANGUAGE sql STABLE
 BEGIN ATOMIC
@@ -129,8 +120,6 @@ BEGIN ATOMIC
     SELECT * FROM moderation.review_authority_target_notice(at)
     UNION ALL
     SELECT * FROM moderation.review_measure_appeal(at)
-    UNION ALL
-    SELECT * FROM moderation.review_hide_appeal(at)
     UNION ALL
     SELECT * FROM moderation.review_measure_lift_request(at)
     UNION ALL

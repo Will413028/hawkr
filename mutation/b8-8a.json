@@ -59,7 +59,7 @@
       "stack": "go-integration",
       "file": "backend/internal/modules/review/internal/store/own.sql.go",
       "old": "WHERE order_item_id = ANY($1::uuid[])\n",
-      "new": "WHERE order_item_id = ANY($1::uuid[]) AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = reviews.id AND h.restored_at IS NULL)\n",
+      "new": "WHERE order_item_id = ANY($1::uuid[]) AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = reviews.id AND h.content_kind = 'REVIEW')\n",
       "test": "internal/modules/review ^TestItemStates",
       "why": "被下架的評價不算已評價；「被下架」要紅。"
     },

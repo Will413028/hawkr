@@ -99,7 +99,8 @@ func TestMeasureSubjectChecks(t *testing.T) {
 		"店家用買家限制":      {buyer.with(columns{"buyer_id": nil, "store_id": s.StoreID, "kind": "BUYER_RESTRICTION"}), subject},
 		"店家用帳號停權":      {buyer.with(columns{"buyer_id": nil, "store_id": s.StoreID, "kind": "ACCOUNT_SUSPENSION"}), subject},
 		"買家用店家停權":      {buyer.with(columns{"kind": "SUSPENSION", "ends_at": later}), subject},
-		"買家用內容下架":      {buyer.with(columns{"kind": "CONTENT_TAKEDOWN"}), subject},
+		"買家用內容下架":      {buyer.with(columns{"kind": "CONTENT_TAKEDOWN"}), ""},
+		"買家內容下架有期限":    {buyer.with(columns{"kind": "CONTENT_TAKEDOWN", "ends_at": later}), "measures_takedown_check"},
 		"買家終止合作":       {buyer.with(columns{"kind": "TERMINATION", "termination_ground": "FRAUD"}), subject},
 		"買家有系統建立欄位":    {buyer.with(columns{"created_by_admin_id": nil, "system_cause": "CONTENT_MATCH", "request_id": uuid.NewV7(), "request_hash": make([]byte, 32), "automated_detection": true, "automated_decision": "FULLY"}), subject},
 		"買家有連帶撤銷":      {buyer.with(columns{"status": "REVOKED", "revoked_reason": "CASCADED", "revoked_by_admin_id": int64(1), "revoked_at": later, "revoked_cascade_from_measure_id": existing.ID}), subject},
@@ -114,36 +115,19 @@ func TestViolationSubjectChecks(t *testing.T) {
 	f := setupSanctions(t)
 	at := f.now
 	buyer := buyerViolationRow(at)
-	hidden := buyer.with(columns{"origin_measure_id": nil, "hide_owner_kind": "SOCIAL", "hide_id": uuid.NewV7()})
 	_, s := f.open(t)
 	existing := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
 	assertRows(t, f, "violations", map[string]struct {
 		row        columns
 		constraint string
 	}{
-		"買家由措施建立":   {buyer, ""},
-		"買家由隱藏建立":   {hidden, ""},
-		"兩種主體":      {buyer.with(columns{"store_id": s.StoreID}), "violations_subject_check"},
-		"沒有主體":      {buyer.with(columns{"buyer_id": nil}), "violations_subject_check"},
-		"沒有措施也沒有隱藏": {buyer.with(columns{"origin_measure_id": nil}), "violations_origin_check"},
-		"措施與隱藏都有":   {hidden.with(columns{"origin_measure_id": uuid.NewV7()}), "violations_origin_check"},
-		"隱藏只有種類":    {buyer.with(columns{"hide_owner_kind": "SOCIAL"}), "violations_hide_check"},
-		"隱藏只有編號":    {hidden.with(columns{"hide_owner_kind": nil}), "violations_hide_check"},
-		"不認得的隱藏擁有者": {hidden.with(columns{"hide_owner_kind": "CATALOG"}), "violations_hide_check"},
-		"店家有隱藏":     {hidden.with(columns{"buyer_id": nil, "store_id": s.StoreID}), "violations_hide_check"},
-		"買家認定加重":    {buyer.with(columns{"severity": "HIGH", "escalated_from": "MEDIUM"}), "violations_buyer_check"},
-		"買家認定連帶撤銷":  {buyer.with(columns{"status": "REVOKED", "revoked_reason": "CASCADED", "revoked_by_admin_id": int64(1), "revoked_at": at, "revoked_cascade_from_measure_id": existing.ID}), "violations_buyer_check"},
+		"買家由措施建立":  {buyer, ""},
+		"兩種主體":     {buyer.with(columns{"store_id": s.StoreID}), "violations_subject_check"},
+		"沒有主體":     {buyer.with(columns{"buyer_id": nil}), "violations_subject_check"},
+		"買家認定加重":   {buyer.with(columns{"severity": "HIGH", "escalated_from": "MEDIUM"}), "violations_buyer_check"},
+		"買家認定連帶撤銷": {buyer.with(columns{"status": "REVOKED", "revoked_reason": "CASCADED", "revoked_by_admin_id": int64(1), "revoked_at": at, "revoked_cascade_from_measure_id": existing.ID}), "violations_buyer_check"},
 	})
 
-	ctx := context.Background()
-	tx, err := f.db.Pool().Begin(ctx)
-	must(t, err)
-	defer func() { _ = tx.Rollback(ctx) }()
-	must(t, insertRow(ctx, tx, "violations", hidden))
-	var pgErr *pgconn.PgError
-	if err := insertRow(ctx, tx, "violations", hidden.with(columns{"id": uuid.NewV7()})); !errors.As(err, &pgErr) || pgErr.ConstraintName != "violations_hide_key" {
-		t.Errorf("同一筆隱藏只能有一筆認定：%v", err)
-	}
 }
 
 func (f *fixture) insertBuyerWarning(t *testing.T, accountID int64, findings int) (uuid.UUID, []uuid.UUID) {

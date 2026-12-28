@@ -76,7 +76,6 @@ const (
 	ModerationCasesGet                     Permission = "moderation.cases.get"
 	ModerationCaseReportsList              Permission = "moderation.case_reports.list"
 	ModerationCasesDecide                  Permission = "moderation.cases.decide"
-	ModerationCasesReverse                 Permission = "moderation.cases.reverse"
 	ModerationCasesChangeSeverity          Permission = "moderation.cases.change_severity"
 	ModerationReportsMark                  Permission = "moderation.reports.mark"
 	ModerationReportsList                  Permission = "moderation.reports.list"
@@ -187,7 +186,7 @@ func Catalog() []Permission {
 		ImageaiAiStylesList, ImageaiAiStylesCreate, ImageaiAiStylesUpdate, ImageaiAiStylesDelete, ImageaiAiStylesSetDefault,
 		ImageaiAiQuotasGet, ImageaiAiQuotasUpdate, ImageaiAiQuotasDelete,
 		LegacyGatewayForward,
-		ModerationCasesList, ModerationCasesGet, ModerationCasesDecide, ModerationCasesReverse,
+		ModerationCasesList, ModerationCasesGet, ModerationCasesDecide,
 		ModerationCasesChangeSeverity, ModerationCaseReportsList, ModerationReportsMark, ModerationReportsList, ModerationEnforcedBuyersList, ModerationReportEvidenceGet, ModerationCaseNotesCreate, ModerationCaseNotesList,
 		ModerationCaseInquiriesCreate, ModerationCaseInquiriesList, ModerationCaseInquiriesRecordReply, ModerationCaseInquiriesWithdraw, ModerationCaseInquiryEvidenceGet,
 		NotificationAnnouncementsList, NotificationAnnouncementsCreate, NotificationDeliveriesResend, NotificationUnreachedNotificationsList,

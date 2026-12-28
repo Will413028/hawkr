@@ -37,42 +37,6 @@
    "why": "期限排序查詢的條件不蘊含部分索引條件"
   },
   {
-   "id": "social-comment-restore-ignores-the-hide-id",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/social/internal/store/hides.sql.go",
-   "old": "WHERE comment_id = $4 AND restored_at IS NULL AND id = $5",
-   "new": "WHERE comment_id = $4 AND restored_at IS NULL AND $5::uuid IS NOT NULL",
-   "test": "internal/modules/social ^TestRestoringAnotherHideIDIsDistinctFromNotHidden$",
-   "why": "還原留言時不比對隱藏紀錄"
-  },
-  {
-   "id": "social-forum-restore-ignores-the-hide-id",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/social/internal/store/hides.sql.go",
-   "old": "WHERE forum_entry_id = $4 AND restored_at IS NULL AND id = $5",
-   "new": "WHERE forum_entry_id = $4 AND restored_at IS NULL AND $5::uuid IS NOT NULL",
-   "test": "internal/modules/social ^TestRestoringAnotherHideIDIsDistinctFromNotHidden$",
-   "why": "還原討論區留言時不比對隱藏紀錄"
-  },
-  {
-   "id": "review-restore-ignores-the-hide-id",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/review/internal/store/hides.sql.go",
-   "old": "WHERE review_id = $4 AND restored_at IS NULL AND id = $5",
-   "new": "WHERE review_id = $4 AND restored_at IS NULL AND $5::uuid IS NOT NULL",
-   "test": "internal/modules/review ^TestRestoringAnotherHideIDLeavesTheReviewHidden$",
-   "why": "還原評價時不比對隱藏紀錄"
-  },
-  {
-   "id": "im-restore-ignores-the-hide-id",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/im/internal/store/hides.sql.go",
-   "old": "WHERE message_id = $4 AND restored_at IS NULL AND id = $5",
-   "new": "WHERE message_id = $4 AND restored_at IS NULL AND $5::uuid IS NOT NULL",
-   "test": "internal/modules/im ^TestRestoringAnotherHideIDIsDistinctFromNotHidden$",
-   "why": "還原訊息時不比對隱藏紀錄"
-  },
-  {
    "id": "termination-effect-job-keeps-the-seller-prefix",
    "stack": "go",
    "file": "backend/internal/modules/moderation/internal/measure/termination.go",
@@ -93,11 +57,11 @@
   {
    "id": "seller-lock-store-account-leaks-the-raw-error",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/standing.go",
-   "old": "standing, err := m.stores.LockStoreAccount(ctx, storeID)\n\treturn standing, model.Error(ctx, err)",
-   "new": "standing, err := m.stores.LockStoreAccount(ctx, storeID)\n\treturn standing, err",
+   "file": "backend/internal/modules/seller/internal/stint/stint.go",
+   "old": "owner, err := q.StoreByID(ctx, storeID)\n\tif err != nil {\n\t\treturn store.SellerStore{}, model.Error(ctx, err)",
+   "new": "owner, err := q.StoreByID(ctx, storeID)\n\tif err != nil {\n\t\treturn store.SellerStore{}, err",
    "test": "internal/modules/seller ^TestLockingAnUnknownStoreIsNotFound$",
-   "why": "seller 的公開方法沒有轉換自己的儲存錯誤"
+   "why": "鎖店家帳號的路徑沒有轉換自己的儲存錯誤"
   },
   {
    "id": "missing-moderation-evidence-is-not-reported",

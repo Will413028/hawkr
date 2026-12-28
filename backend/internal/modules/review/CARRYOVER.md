@@ -23,7 +23,7 @@ review-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 | M14 principal 解析（解析賣家 principal 才發 notification，查不到是 0） | notification 要收件人 account | 成立（A6-1c relay） | 在 relay job 內由 seller API 取，查不到不推 | 沿用（`reviewrelay` 在 job 內取）：`notify_seller_account_id` 由 `seller.Store.AccountID` 取，0 表示查不到 |
 | M18 分頁：page／pageSize＋`COUNT`（上限 500） | 畫面需要總數與跳頁 | 不成立：client 是無限捲動 | AIP-158 keyset，不回總數，上限 100 | 改：`(created_at DESC, id DESC)` keyset，頁大小預設 20、上限 100，多取一筆判斷下一頁 |
 | M19 一次性回填與 ops backfill（只剩註解） | 有指令可跑 | 不成立：倉庫沒有對應命令 | 不留沒有實作的承諾 | 不搬：統計在讀時重算（relay job 執行時讀現況），沒有存下來的聚合要回填 |
-| 評價狀態欄位 `hidden_at`、`hidden_reason`、`deleted_at`（RD3） | 隱藏要能還原與稽核；有人寫 `deleted_at` | 不成立：`deleted_at` 沒有寫入者；`hidden_at` 無法還原 | 隱藏紀錄表，歷史留列、部分唯一索引保證最多一筆未還原 | 改：`review.hides`（照 `social.hides`）；沒有 `deleted_at`（刪帳是實刪，A6-D6）。類別用 `policy.CommunityAssessable` |
+| 評價狀態欄位 `hidden_at`、`hidden_reason`、`deleted_at`（RD3） | 下架要能解除與稽核；有人寫 `deleted_at` | 不成立：`deleted_at` 沒有寫入者 | 可見性一份狀態，歷史在處分紀錄 | 改（11-11，ADR `docs/adr/2026-12-28-buyer-content-hides-are-content-takedowns.md`）：`review.content_takedowns`；沒有 `deleted_at`（刪帳是實刪，A6-D6） |
 | `image_keys TEXT[]` 與 usecase 的截斷死碼（RD7） | 附圖張數有上限、同步要 asset ID | 不成立：舊碼只存 object key；截斷是死碼 | 子表＋位置範圍 CHECK | 改：`review_images`（PK `(review_id, position)`，`position BETWEEN 0 AND 3`）；超過 4 個 token 回 InvalidInput，不截斷 |
 | 長度以位元組計 `len()`（RD2） | 上限的單位要和訊息一致 | 不成立 | 字元（rune）計 | 改：寫入端 `utf8.RuneCountInString`，DB `char_length`；上限 1000，proto 註明在 A6-5 |
 | 快照採請求值（RD6：price、sku_name 取 client） | 賣家頁快照要可信 | 不成立 | 一切取權威來源 | 改：`SubmitInput` 沒有這些欄位，全取 `OrderForReview` 的項目；建立後不變 |
@@ -50,7 +50,7 @@ review-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 
 資料沒有搬移（系統從未上線），schema 是新的 baseline（`review.inactive_authors` 已由 A6-3c 的 migration 刪除）。
 
-- 表：`order_item_reviews` → `review.reviews`（UUIDv7 主鍵、`order_item_id` UNIQUE、無 `hidden_at`／`hidden_reason`／`deleted_at`／`image_keys`）、`review.review_images`、`review.hides`。
+- 表：`order_item_reviews` → `review.reviews`（UUIDv7 主鍵、`order_item_id` UNIQUE、無 `hidden_at`／`hidden_reason`／`deleted_at`／`image_keys`）、`review.review_images`、`review.content_takedowns`。
 - 隱藏可以還原；重複隱藏不重發事件。
 - 內容、回覆長度以字元計；`price`、`sku_name`、`product_id`、商品圖全取訂單項目；附圖最多 4 張且超過回錯誤。
 - 公開讀取（列表、單筆、統計）共用同一個「公開可讀」述詞；觀看者封鎖在 SQL 內、keyset 之前；單筆讀取不再洩漏隱藏的評價。
@@ -82,7 +82,7 @@ A6 對照現行程式碼的結果（舊公司 repo 的 issue 只有一行標題�
 | 項目 | 結論 | 依據 |
 |---|---|---|
 | review `SubmitItemReview` 沒有 transaction | 已修：提交的寫入集中在同一個 transaction。舊碼是 `FinalizeAndLink` 逐張轉正後單句 `repo.Insert`，事件以 best-effort 發布（`94796248:backend/services/review-service/internal/usecase/review_usecase.go:133,200-232`）；現在 `buyer.LockActive`、`InsertReview`、`InsertReviewImage`、媒體同步 job、快取失效 job 與 `ReviewCreated` 事件都在同一個 `DB.InTx` 內，任何一步失敗整體回滾（讀程式碼的推論，沒有找到專門驗回滾的測試）；transaction 外只剩 media 轉正（單體規則 5） | `internal/write/write.go:122`（`InTx`）、`:124`（`LockActive`）、`:132`（`InsertReview`）、`:144`（`InsertReviewImage`）、`:150`（`mediaref.Changed`）、`:154`（`bust`）、`:157`（`events.Publish`）；沿用盤點 M6、M10、M11 |
-| #3494：`GetReview` 不過濾 hidden／deleted，已隱藏的評論任何登入者都讀得到 | 已修（RD3）：單筆讀取與列表共用公開可讀述詞，有未還原的隱藏或作者不在營運中都回 NotFound，不洩漏存在性；沒有 `deleted_at`，刪帳是實刪。未讀到專門的「隱藏後單筆讀取回 NotFound」測試名稱，結論依 SQL 與程式碼 | `db/queries/public.sql:65-69`（`GetPublicReviewAnonymous`，`NOT EXISTS review.hides ... restored_at IS NULL` 與 `pub_inactive_buyers()`）、`:71` 起（`GetPublicReviewForViewer` 另加觀看者封鎖）；`internal/read/read.go:156-170`（`GetReview` 只走這兩支，`ErrNoRows` 回 `ReviewNotFound`）；`api/hawkr/review/v1alpha1/review.proto:46` |
+| #3494：`GetReview` 不過濾 hidden／deleted，已隱藏的評論任何登入者都讀得到 | 已修（RD3）：單筆讀取與列表共用公開可讀述詞，本文下架中或作者不在營運中都回 NotFound，不洩漏存在性；沒有 `deleted_at`，刪帳是實刪。未讀到專門的「隱藏後單筆讀取回 NotFound」測試名稱，結論依 SQL 與程式碼 | `db/queries/public.sql:65-69`（`GetPublicReviewAnonymous`，`NOT EXISTS review.hides ... restored_at IS NULL` 與 `pub_inactive_buyers()`）、`:71` 起（`GetPublicReviewForViewer` 另加觀看者封鎖）；`internal/read/read.go:156-170`（`GetReview` 只走這兩支，`ErrNoRows` 回 `ReviewNotFound`）；`api/hawkr/review/v1alpha1/review.proto:46` |
 | #3495：`ReviewStats` 對外用 double／int64，違反數字一律 string 的規範 | 不成立：現行規範是〈API 設計規範（Connect）〉§四，`int64` 在 proto3 JSON 是字串、有界的計數用 `int32`（JSON 數字）、金額禁浮點；「數量、計數用字串」只管舊 REST，不管 Connect。現行統計 `count` 是 `int32`（有界筆數，符合）；`average` 是 `double`，是評分平均而非金額，§四沒有禁止；`distribution` 的各星等數量見 `RatingCount`。商品統計與店家統計同形。對外沒有 `int64` | `docs/conventions/api-design-guidelines-connect.md:100`；`backend/AGENTS.md:65`；`api/hawkr/review/v1alpha1/review.proto:157,162,164,175,177,181`；規範沒寫「平均值」的型別，這裡採 `double` 是現況，不是規範明文 |
 | #3497：review-service 技術債七項 | 標題以外無內容，七項無法逐項對照；舊服務已整體重寫並刪除。舊碼自己盤出的缺陷與機制處置見上方「沿用盤點」，那不等於這七項 | `domain-inventory.md` §6；本檔「沿用盤點」 |
 | #3499：`ReplyReview` 要不要 revalidate product tag | 不需要：`Reply` 只改回覆欄位，不排快取失效，也不改評分與評價數；`bust`（商品與店面 tag）只在提交與隱藏、還原的 `aggregateChanged` 呼叫；評分寫入後的商品 tag 失效由 `internal/rating` worker 排。回覆文字不在被快取的公開頁：website 只有賣家中心顯示回覆（量：`rg -l -i reply website --glob '!**/node_modules/**' --glob '!**/tests/**' | rg -i review` 只得 `features/seller-center/products/ProductReviewsPanel.tsx`、`lib/reviews/repo.ts`），App 不用伺服器快取 tag。觸發：公開商品頁或店面開始顯示店家回覆時，`Reply` 改排 `bust` | `internal/write/write.go:232`（`Reply`，區間內沒有 `bust`）、`:154`、`:362` |

@@ -34,10 +34,6 @@ type PostUnpublishRepeated = model.PostUnpublishRepeated
 
 type PostWritten = model.PostWritten
 
-type ContentHidden = model.ContentHidden
-
-type ContentRestored = model.ContentRestored
-
 type PostContentChanged = model.PostContentChanged
 
 const ContentSubscriber = model.ContentSubscriber

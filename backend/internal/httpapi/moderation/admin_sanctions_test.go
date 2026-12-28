@@ -72,7 +72,6 @@ type governanceModule struct {
 	revoke             moderation.RevokeMeasureInput
 	review             moderation.ScheduleReviewInput
 	decide             moderation.DecideAppealInput
-	hideDecision       bool
 	remediate          moderation.DecideRemediationInput
 	matchReview        moderation.MatchReview
 	resolveMatch       moderation.ResolveMatchReviewInput
@@ -194,10 +193,7 @@ func (m *governanceModule) MarkLinkedAccountReviewed(_ context.Context, in moder
 
 func (m *governanceModule) DecideAppeal(_ context.Context, in moderation.DecideAppealInput) (moderation.DecideAppealResult, error) {
 	m.decide, m.calls = in, m.calls+1
-	if m.hideDecision {
-		return moderation.DecideAppealResult{}, nil
-	}
-	return moderation.DecideAppealResult{Measure: &m.measure}, nil
+	return moderation.DecideAppealResult{Measure: m.measure}, nil
 }
 
 func (m *governanceModule) DecideRemediation(_ context.Context, in moderation.DecideRemediationInput) (moderation.Measure, error) {

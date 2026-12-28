@@ -17,7 +17,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
@@ -371,15 +372,26 @@ func (f *fixture) conversation(t *testing.T, buyerID, storeID int64) uuid.UUID {
 	return id
 }
 
-func (f *fixture) activeHide(t *testing.T, contentID uuid.UUID) uuid.UUID {
-	t.Helper()
-	var id uuid.UUID
-	err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT id FROM im.hides WHERE message_id = $1 AND restored_at IS NULL", contentID).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.NewV7()
+func (f *fixture) takedown(ctx context.Context, measure, id uuid.UUID) error {
+	var buyerID int64
+	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT c.buyer_id FROM im.messages AS m JOIN im.conversations AS c ON c.id = m.conversation_id WHERE m.id = $1", id).Scan(&buyerID); err != nil {
+		return err
 	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	return id
+	return f.db.InTx(ctx, func(ctx context.Context) error {
+		_, err := f.m.ApplyTakedown(ctx, contentaction.Takedown{
+			MeasureID: measure, BuyerID: buyerID, OccurredAt: time.Now(), Contents: []contentkind.ContentRef{{Kind: contentkind.ChatMessage, ID: id}},
+		})
+		return err
+	})
+}
+
+func (f *fixture) hide(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	measure := uuid.NewV7()
+	return measure, f.takedown(ctx, measure, id)
+}
+
+func (f *fixture) release(ctx context.Context, measure, id uuid.UUID) error {
+	return f.db.InTx(ctx, func(ctx context.Context) error {
+		return f.m.ReleaseTakedown(ctx, contentaction.Release{MeasureID: measure, Contents: []contentkind.ContentRef{{Kind: contentkind.ChatMessage, ID: id}}})
+	})
 }

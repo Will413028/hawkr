@@ -1,14 +1,14 @@
 # social 模組行為規格
 
-本文是單體 `social` 模組行為的唯一來源。範圍：貼文、留言、讚、店家討論區、hashtag、計數、瀏覽與分享，以及買家的社群處分與隱藏紀錄。
+本文是單體 `social` 模組行為的唯一來源。範圍：貼文、留言、讚、店家討論區、hashtag、計數、瀏覽與分享，以及社群內容的下架狀態。
 
 ## 1. 範圍與公開介面
 
 - 模組目前只有根套件 API 與 job，沒有對外入口（Connect handler）。
-- 資料在 schema `social`（`db/schema.sql`）：`posts`、`post_schedules`（排程發布，見 §2）、`post_hashtags`、`comments`、`comment_likes`、`post_likes`、`forum_entries`、`hides`、`inactive_authors`（買家刪帳的複本）、`content_takedowns`（社群內容的下架狀態）、`pending_match_reviews`（待重刊比對結案的貼文）、`post_stats`、`comment_stats`、`forum_entry_stats`、`post_views`、`post_shares`、`evidence_snapshots`（報告與措施當下的 owner 證據）。貼文圖的資產 ID 是 UUID，資產由 media 擁有。函式與 trigger 在 `db/objects.sql`，沒有 view。
+- 資料在 schema `social`（`db/schema.sql`）：`posts`、`post_schedules`（排程發布，見 §2）、`post_hashtags`、`comments`、`comment_likes`、`post_likes`、`forum_entries`、`inactive_authors`（買家刪帳的複本）、`content_takedowns`（社群內容的下架狀態）、`pending_match_reviews`（待重刊比對結案的貼文）、`post_stats`、`comment_stats`、`forum_entry_stats`、`post_views`、`post_shares`、`evidence_snapshots`（報告與措施當下的 owner 證據）。貼文圖的資產 ID 是 UUID，資產由 media 擁有。函式與 trigger 在 `db/objects.sql`，沒有 view。
 - migration 是兩支基線：`social_baseline`（Atlas 從 `schema.sql` 生成，含 `CREATE SCHEMA`）與手寫的 `social_objects`（`objects.sql` 的函式與 trigger）；部署後不得改已套用的 migration。
 - 模組事件 `PostPublished`（帶 `origin`：`DIRECT` 或 `SCHEDULED`，排程的另帶排程 ID 與發起者）、`PostScheduleCanceled{schedule_id, post_id, reason}`、貼文寫入事件 `PostCreated`、`PostUpdated`、`PostUnpublished`、`PostScheduled`、`PostUnscheduled`、`PostDeleted`（冪等 no-op 發 `PostPublishRepeated`、`PostUnpublishRepeated`、`PostUnscheduleRepeated`；每個成功的寫入一次，店主與代行都發，選用的 Actor 是代行者，A7-D27）、`CommentCreated`、`CommentReplied`、`PostLiked`、`CommentLiked`（留言被按讚，帶按讚者與留言作者的 (kind, id)；只在真的新增一列時發）只帶領域鍵。A7-3 的 legacy relay 另經 `Module.CommentForRelay`（不帶觀看者、按 ID 讀留言此刻的內容與計數）補通知的留言快照，隨 relay 在 A8 刪除。
-- 隱藏紀錄（`hides`）對 moderation 提供 `Hide`、`Restore`、`ContentOwner`（買家警告是 moderation 的措施）；證據以 owner freeze、snapshot ID 讀取與 `platform/preservation` holder API 管理。seller 讀取依 owner 公開 API 取摘要或完整快照。對 `httpapi` 提供 `AvailableLinks`（一批貼文 id 與討論串 `(店家, thread_id)` 此刻賣家點得進去的：貼文沒有軟刪就算，下架不擋，因為賣家中心讀自己的貼文看得到下架的；討論串只在對外讀得到時才算，與 `GetThread` 同一個算式、觀看者為未登入者，即頂層可見或是佔位項目而底下有可見回覆；每類一個查詢，唯讀不鎖；給賣家與後台讀措施快照的 `link_available`，Will 2026-11-19），對 `httpapi` 提供 `HiddenContentsByHideIDs`（依隱藏紀錄讀本文與理由，組成買家的處分頁，見 `moderation.md` §3.2），對 httpapi 的封鎖入口提供 `ContentAuthorFor`（讀取者讀得到的留言或討論區留言的作者與所屬店家：套用列表的觀看者規則，含父列被封鎖排除；店主讀自己店的內容時不套個人封鎖；讀不到回 `Found` 為假，A7-2e）。
+- 對 moderation 提供 `ApplyTakedown`、`ReleaseTakedown`、`ContentOwner`（買家警告是 moderation 的措施）；證據以 owner freeze、snapshot ID 讀取與 `platform/preservation` holder API 管理。seller 讀取依 owner 公開 API 取摘要或完整快照。對 `httpapi` 提供 `AvailableLinks`（一批貼文 id 與討論串 `(店家, thread_id)` 此刻賣家點得進去的：貼文沒有軟刪就算，下架不擋，因為賣家中心讀自己的貼文看得到下架的；討論串只在對外讀得到時才算，與 `GetThread` 同一個算式、觀看者為未登入者，即頂層可見或是佔位項目而底下有可見回覆；每類一個查詢，唯讀不鎖；給賣家與後台讀措施快照的 `link_available`，Will 2026-11-19），對 `httpapi` 提供 `ContentPreviews`（依內容 ID 讀本文與貼文或店家 ID，組成買家的處分頁，見 `moderation.md` §3.2），對 httpapi 的封鎖入口提供 `ContentAuthorFor`（讀取者讀得到的留言或討論區留言的作者與所屬店家：套用列表的觀看者規則，含父列被封鎖排除；店主讀自己店的內容時不套個人封鎖；讀不到回 `Found` 為假，A7-2e）。
 - `ApplyTakedown`（內容下架措施）登記貼文圖片指紋與貼文本文：措施帶 social 證據快照時（檢舉案件或重刊比對凍結的）依快照登記，即使貼文之後改過或軟刪，與 catalog 相同；快照不存在或不屬於該店該貼文時回 `SnapshotNotOwnedError`，整個措施回滾；沒有快照時讀現況，只登記存在且屬於該店的貼文。只登記品質大於 49 的指紋。`moderation` 向 seller 的 `MeasureLinkedAccountIDs` 查處分 owner 當下的關聯帳號 ID 帶入，登記時快照到 contentmatch bank。bank 條目保存措施的根來源（有 `DerivedFromMeasureID` 時取其值，否則取措施自身）與適用的內容種類（主要認定類別適用種類與條目自身種類的聯集，由 `contentmatch.Register` 併入）。撤銷刪除該措施的 bank 條目，正常結束後 180 天只供原 owner 比對，清除 job 會刪除關聯帳號 ID。
 - 後台貼文列表 `ListAdminPosts`（A7-2f-5）：不含草稿與已刪除的貼文，建立時間新到舊（keyset `(created_at, id)`，預設 20、上限 50），`AdminPostFilter.TakenDown` 為真只列有下架列的貼文，每篇帶 `TakedownMeasureID`（同 `ListOwnPosts` 的規則）；授權在 `httpapi` 的後台 interceptor。貼文是店家的內容，沒有平台隱藏（A7-D5′）：解除下架走 `moderation` 的措施撤銷。對外是 `httpapi/social` 的 `SocialAdminService.ListPosts`（權限 `social.posts.list`），handler 組合本方法與 moderation 的 `OpenReportCounts`。
 - 買家刪帳與店家退場各有實體清除 job；social 的 `StoreRetired` 訂閱者保留內容 purge 排程，purge 略過 active-held evidence snapshot，週期 sweep 為 backstop。此訂閱只處理內容 purge，不再更新 evidence holds；貼文的快取失效經 `platform/revalidate` 的 tag。
@@ -37,9 +37,9 @@
 ## 3. 留言、討論區與互動
 
 - 留言與店家討論區都是兩層。互動者 (kind, id) 由伺服器依資源歸屬推導；店家身分只用在自己的貼文與自己的討論區。
-- 作者可編輯自己的內容（已被隱藏的內容不可編輯）；作者或該店可刪除，刪除冪等。
+- 作者可編輯自己的內容（已被下架的內容不可編輯，不分作者是買家或店家）；作者或該店可刪除，刪除冪等。
 - 頂層項目不可見而底下有可見回覆時，列表回佔位項目（只有 ID、時間、狀態；state 為 DELETED 或 HIDDEN），回覆照常顯示並計入；沒有可見回覆時整則不出現。
-- 單一討論串（`GetForumThread`，A7-D29）：讀店 `store_id` 的一則頂層留言與回覆的第一頁，頂層的可見、佔位與封鎖規則同上（`reads.GetForumThreadTop` 與 `ListTopLevelForumEntries` 共用同一個查詢本體），回覆走 `ListForumReplies`；回覆的後續頁用 `ListForumEntries` 帶 `parent_id`，`next_page_token` 以該 RPC 的範圍簽發。頂層沒有列（不存在、別家店、回覆不是討論串、店家讀不到、被封鎖排除、已刪除或隱藏而沒有可見回覆）一律 NotFound，不區分原因。守門：`TestGetForumThreadReturnsOnlyThatThread`、`TestGetForumThreadShowsAPlaceholderForADeletedTopWithVisibleReplies`、`TestGetForumThreadIsNotFoundForOtherStoresMissingAndGoneThreads`。佔位只有刪除與隱藏，對所有觀看者一致。被內容下架的頂層留言或討論區留言與被隱藏相同：底下有可見回覆時回 state 為 HIDDEN 的佔位項目（不是 DELETED），回覆照常顯示並計入。
+- 單一討論串（`GetForumThread`，A7-D29）：讀店 `store_id` 的一則頂層留言與回覆的第一頁，頂層的可見、佔位與封鎖規則同上（`reads.GetForumThreadTop` 與 `ListTopLevelForumEntries` 共用同一個查詢本體），回覆走 `ListForumReplies`；回覆的後續頁用 `ListForumEntries` 帶 `parent_id`，`next_page_token` 以該 RPC 的範圍簽發。頂層沒有列（不存在、別家店、回覆不是討論串、店家讀不到、被封鎖排除、已刪除或隱藏而沒有可見回覆）一律 NotFound，不區分原因。守門：`TestGetForumThreadReturnsOnlyThatThread`、`TestGetForumThreadShowsAPlaceholderForADeletedTopWithVisibleReplies`、`TestGetForumThreadIsNotFoundForOtherStoresMissingAndGoneThreads`。佔位只有刪除與下架，對所有觀看者一致。被內容下架的頂層留言或討論區留言：底下有可見回覆時回 state 為 HIDDEN 的佔位項目（不是 DELETED），回覆照常顯示並計入。
 - 讚：貼文只有買家（`post_likes (post_id, buyer_id)`），留言與討論區帶 `actor_kind`。瀏覽每個台北日去重，觀看者鍵由 `internal/platform/viewerkey` 產生（登入者用帳號，訪客用 IP 與 User-Agent，雜湊含貼文 ID，每日換 salt）；分享同一位買家同一篇只算一次。
 - 使用者看得到的錯誤句子都在 `internal/text`（`zh-TW.json`、`en.json`，`make uitext` 生成 `text_gen.go`，不得手改），語系取自 `uitext.LocaleFrom(ctx)`。`apperr.*` 的參數不得有字串字面值，只許 `"%s", text.X(locale)`；商品驗證的 port 回 `ErrProductNotAvailable`／`ErrProductNotOwned`，句子由 social 給。
 
@@ -48,7 +48,7 @@
 - **公開可讀**：一則內容公開可讀，若且唯若店家可曝光（`seller.pub_exposable_stores`）、貼文已發布、沒有被內容下架、沒有 `OPEN` 重刊比對待審（`social.pending_match_reviews`，由 `moderation` 直接呼叫 `OpenMatchReview`／`CloseMatchReview` 維護，店家退場時由 `social` 自己的 `StoreRetired` 訂閱者在同一交易刪除該店的列並清貼文快取，不重新比對，撤銷措施重新打開待審時同樣經 `OpenMatchReview`，此時同樣以待審原有的證據參照掛回 `MATCH_REVIEW` 保全；待審結案或作廢時釋放，不分信心高低；已清除店家的待審不重開）、內容自己的旗標 `counted` 為真；留言與討論區留言的旗標含「沒有被內容下架」，貼文底下的留言跟著父貼文。
 - **內容下架**：社群內容被 `moderation` 的內容下架措施（`CONTENT_TAKEDOWN`，規格 `moderation/measures.md` §5）下架後，所有公開讀取都看不到它，措施被撤銷後立即回來。
   - 下架狀態：social 擁有 `content_takedowns(measure_id, post_id | comment_id | forum_entry_id)`，一列一個（措施，內容），恰好一個內容欄位非空（CHECK），內容欄位是外鍵，內容不存在時措施的建立回滾。同一則內容同時至多一個生效中的下架措施（三個部分唯一索引 `content_takedowns_post`、`_comment`、`_forum_entry`），撞到回 `CONTENT_TAKEDOWN_ACTIVE`；撤銷的 transaction 先刪舊措施的列，新措施才可能存在；(措施, 內容) 的唯一索引服務撤銷依措施找列。`TestSecondReplicaRowForTheSameContentViolatesTheUniqueIndex`、`TestSecondTakedownOfTheSameContentIsRejected` 鎖住它。
-  - 寫入：`ApplyTakedown`、`ReleaseTakedown` 由 `moderation` 在建立與撤銷措施的同一個 transaction 直接呼叫，只處理帶 `Contents` 的內容下架。建立時插入並讓被下架的留言與討論區留言重新求值，排貼文與店面頁的快取失效；撤銷時只刪該措施的列並重新求值，另一個措施仍下架同一則內容時維持隱藏。呼叫方回滾時這些列跟著回滾。**建立時核對歸屬**：鎖住留言與討論區留言的列之後，核對每則存在的內容作者是 措施的店家（貼文的作者是所屬店家；留言與討論區留言的 `actor_kind = STORE` 且 `actor_id` 相同），不成立回 `TakedownContentError`（內容種類與 ID），整個措施回滾；每一條建立入口共用這一條，買家寫的內容走 `Hide`。已軟刪的自家內容（被檢舉之後刪除）成立，但不寫下架列：沒有公開可見的東西要隱藏，措施照常記下；列已清除的內容同樣成立且不寫下架列（歸屬由 moderation 以案件快照核對）；存在但是別家店的內容仍回錯誤。貼文不加鎖：作者不可變，核對之後被店家軟刪只多一列下架列。不認得的內容種類（值域在 `platform/contentkind`）同樣是錯誤。守門：`TestTakedownRejectsContentThatIsNotTheMeasureStoresOwn`、`TestTakedownOfDeletedOwnContentSucceedsWithoutReplica`、`TestTakedownOfUnknownContentKindFailsTheCallersTransaction`。
+  - 寫入：`ApplyTakedown`、`ReleaseTakedown` 由 `moderation` 在建立與撤銷措施的同一個 transaction 直接呼叫，只處理帶 `Contents` 的內容下架。建立時插入並讓被下架的留言與討論區留言重新求值，排貼文與店面頁的快取失效；撤銷時只刪該措施的列並重新求值，另一個措施仍下架同一則內容時維持隱藏。呼叫方回滾時這些列跟著回滾。**建立時核對歸屬**：鎖住留言與討論區留言的列之後，核對每則存在的內容作者是 措施的店家（貼文的作者是所屬店家；留言與討論區留言的 `actor_kind = STORE` 且 `actor_id` 相同），不成立回 `TakedownContentError`（內容種類與 ID），整個措施回滾；每一條建立入口共用這一條。買家內容下架（`BuyerID`）只收留言與討論區留言，作者必須是該買家；內容已刪除或清除回 not_found；不登記內容比對，也不動證據 hold（`moderation.md` §3.1）。已軟刪的自家內容（被檢舉之後刪除）成立，但不寫下架列：沒有公開可見的東西要隱藏，措施照常記下；列已清除的內容同樣成立且不寫下架列（歸屬由 moderation 以案件快照核對）；存在但是別家店的內容仍回錯誤。貼文不加鎖：作者不可變，核對之後被店家軟刪只多一列下架列。不認得的內容種類（值域在 `platform/contentkind`）同樣是錯誤。守門：`TestTakedownRejectsContentThatIsNotTheMeasureStoresOwn`、`TestTakedownOfDeletedOwnContentSucceedsWithoutReplica`、`TestTakedownOfUnknownContentKindFailsTheCallersTransaction`。
   - 讀取：貼文沒有計入旗標，`visibility.ReadablePosts` 對 `post_id` 加 NOT EXISTS（走 `content_takedowns_post`；待審另加 `pending_match_reviews` 的 NOT EXISTS；`TestTakedownPredicateKeepsTheReadPlansIndexed` 守住 feed、店面頁、hashtag 與單篇讀取的計畫）。留言與討論區留言走旗標，計數同旗標。
   - 店主讀自己的店（`OwnerPosts`、`ListOwnPosts` 等不套公開條件的讀取）仍看得到被下架的貼文，沒有標記；賣家端的下架標記在 A7-4。
 - 容器的規則（店家可曝光、貼文已發布）與觀看者的規則在 `internal/visibility` 寫一次（`ReadablePosts`、`ReadableForum`、`CommentsOf`／`ForumEntriesOf` 的 `Where`）；帶這些規則的讀取（`internal/reads`）用 go-jet 在上面組成；沒有 view。
@@ -77,9 +77,9 @@
 
 - 計數存在獨立的 stats 表（`post_stats`、`comment_stats`、`forum_entry_stats`），`CHECK (>= 0)`：維護出錯時寫入失敗，不漂移成負數。留言數含回覆，每則頂層留言另有回覆數；所有觀看者看到同一個數字。
 - **維護路徑只有 trigger 與 reevaluate**（`db/objects.sql`）。寫入端不直接改 stats；重算例外：依 ID 由小到大 `SELECT … FOR UPDATE` 鎖一批 stats 列，再用另一個語句分組計數、只覆寫不同的列。
-- 「是否計入」唯一的定義是 `social.reevaluate_comments`／`reevaluate_forum_entries`（`LANGUAGE sql BEGIN ATOMIC`）。輸入只有 social 自己的表：`deleted_at`、`hides`、`content_takedowns`、`inactive_authors`。Go 沒有第二份述詞，`visibility.Counted` 只讀旗標。
+- 「是否計入」唯一的定義是 `social.reevaluate_comments`／`reevaluate_forum_entries`（`LANGUAGE sql BEGIN ATOMIC`）。輸入只有 social 自己的表：`deleted_at`、`content_takedowns`、`inactive_authors`。Go 沒有第二份述詞，`visibility.Counted` 只讀旗標。
 - 每則留言與討論區留言存旗標 `counted`。reevaluate 對一批內容鎖定後求值，旗標不同才改旗標並加減貼文的留言數與父項的回覆數；冪等。
-- trigger（留言與討論區留言的建立與 `deleted_at` 改變、隱藏的新增與還原）、買家刪帳的訂閱者（`stats.MarkAuthorInactive`）與每日對帳都只呼叫 reevaluate。stats 是旗標之和，旗標只由 reevaluate 改，所以讀取與重算不重新推導。
+- trigger（留言與討論區留言的建立與 `deleted_at` 改變）、買家刪帳的訂閱者（`stats.MarkAuthorInactive`）與每日對帳都只呼叫 reevaluate。stats 是旗標之和，旗標只由 reevaluate 改，所以讀取與重算不重新推導。
 - 鎖的順序固定：內容列 → 貼文的 stats → 父項的 stats，各自依 ID 由小到大（reevaluate 自己取，不依呼叫方）。
 - 排程的鎖順序：貼文列 → 排程列。所有取消都先鎖貼文列（多篇依 ID 由小到大；內容下架與店家清除先鎖貼文、再鎖留言與討論區留言）；別的模組的呼叫在自己的 transaction 內、鎖或改自己的列之前呼叫取消（social 在 delegation 之前）。授權實作用不鎖的讀取。
 - 每日對帳依序：核對複本與 `buyer.pub_inactive_buyers`（缺的補上，`AuthorsAdded`）；讓全部內容重新求值（修旗標，`FlagsFixed`）；用 `reads` 的批次重算語句（500 列一批，一批一個 transaction）覆寫計數。手動全量重算是 `hawkr social-recount`。
@@ -98,11 +98,9 @@
 - **買家的寫入與刪帳序列化**：讚、分享、留言、編輯在寫入的 transaction 內先 `buyer.LockActive`（買家列的 `FOR KEY SHARE`，持有到提交）；編輯用不加鎖的讀取確認作者，再鎖買家列，最後才鎖內容列。刪帳申請（`BeginDeletion` 的排他鎖）要等它們提交，之後才開始的寫入被擋。鎖的順序：identity → buyer → seller → social。
 - **清除 job**：鎖 stats 列的順序固定為貼文的 stats、留言的 stats、討論區留言的 stats，各自依 ID 由小到大（`stats.Service.Lock`，在這一批的第一個寫入之前），與 trigger 的順序相同。停用買家的內容、讚與分享在停用的 transaction 已經不計入（trigger 與重算都排除停用作者），job 的差額是 0。軟刪做完之後，把他全部已刪除的留言與討論區留言的內文設為 NULL（`scrubBodies`，墓碑列保留；`comments_scrubbed_check`：NULL 只出現在已刪除的列）。
 
-## 8. 隱藏、還原與處分
+## 8. 下架與證據
 
-- 隱藏與還原先鎖目標內容列（`FOR UPDATE`，與刪除相同的鎖，服務層的 `lockTarget`），讓歸屬與可讀的檢查和寫入看到同一個已提交的狀態；trigger 的 reevaluate 自己也先鎖內容列，所以繞過服務層直接寫 `hides` 也與刪除序列化。
-- 隱藏、還原的理由文字與來源參照先 `trimtext.Trim`；DB 以 `trimtext.Check` 的 CHECK 為後備（`trimmedColumns` 登記）。
-- 認定以隱藏紀錄 ID 指向隱藏、也以它還原；social 只存隱藏的紀錄。
+- 下架與解除先鎖目標內容列（與刪除相同的鎖），讓歸屬檢查和寫入看到同一個已提交的狀態。
 - 店家與買家的名稱、頭像在讀取時由 seller、buyer 批次補，social 不存快照。
 - `evidence_snapshots` 以案件或 measure ID 作 `capture_id`，依捕捉來源、內容種類、內容 ID 與內容雜湊去重；同案件同版本重報沿用 snapshot ID，案件措施另加 `MEASURE` hold。direct measure 以 measure ID 建新快照。Hold 期限由 `platform/preservation` 管理；建立快照與首個 hold 同 transaction。快照擁有其 SECURE 圖片副本；無 active preservation hold 時，cleanup 在刪快照的同一 transaction 呼叫 `MarkDeleted`。清除無 grace，最後一個 hold 結束後即可刪除；認領、略過有 hold 的快照、`MarkDeleted` 去重、刪列與 River job 的政策在 `internal/platform/evidence`，各模組只提供 claim 與刪列的 SQL。
 

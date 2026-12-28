@@ -21,32 +21,35 @@ func (q *Queries) DeleteContentTakedowns(ctx context.Context, measureID uuid.UUI
 }
 
 const insertContentTakedowns = `-- name: InsertContentTakedowns :exec
-INSERT INTO review.content_takedowns (measure_id, review_id)
-SELECT $1::uuid, r.id FROM review.reviews AS r
-WHERE r.id = ANY($2::uuid[])
+INSERT INTO review.content_takedowns (measure_id, review_id, content_kind)
+SELECT $1::uuid, r.id, $2::text FROM review.reviews AS r
+WHERE r.id = ANY($3::uuid[])
 ORDER BY r.id
 `
 
 type InsertContentTakedownsParams struct {
-	MeasureID uuid.UUID
-	Ids       []uuid.UUID
+	MeasureID   uuid.UUID
+	ContentKind string
+	Ids         []uuid.UUID
 }
 
 func (q *Queries) InsertContentTakedowns(ctx context.Context, arg InsertContentTakedownsParams) error {
-	_, err := q.db.Exec(ctx, insertContentTakedowns, arg.MeasureID, arg.Ids)
+	_, err := q.db.Exec(ctx, insertContentTakedowns, arg.MeasureID, arg.ContentKind, arg.Ids)
 	return err
 }
 
 const lockReviewsForTakedown = `-- name: LockReviewsForTakedown :many
-SELECT id, store_id FROM review.reviews
+SELECT id, store_id, buyer_id, product_id FROM review.reviews
 WHERE id = ANY($1::uuid[])
 ORDER BY id
 FOR NO KEY UPDATE
 `
 
 type LockReviewsForTakedownRow struct {
-	ID      uuid.UUID
-	StoreID int64
+	ID        uuid.UUID
+	StoreID   int64
+	BuyerID   int64
+	ProductID uuid.UUID
 }
 
 func (q *Queries) LockReviewsForTakedown(ctx context.Context, ids []uuid.UUID) ([]LockReviewsForTakedownRow, error) {
@@ -58,10 +61,71 @@ func (q *Queries) LockReviewsForTakedown(ctx context.Context, ids []uuid.UUID) (
 	items := []LockReviewsForTakedownRow{}
 	for rows.Next() {
 		var i LockReviewsForTakedownRow
-		if err := rows.Scan(&i.ID, &i.StoreID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.StoreID,
+			&i.BuyerID,
+			&i.ProductID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reviewContentsByIDs = `-- name: ReviewContentsByIDs :many
+SELECT id, store_id, COALESCE(content, '')::text AS body FROM review.reviews
+WHERE id = ANY($1::uuid[])
+`
+
+type ReviewContentsByIDsRow struct {
+	ID      uuid.UUID
+	StoreID int64
+	Body    string
+}
+
+func (q *Queries) ReviewContentsByIDs(ctx context.Context, ids []uuid.UUID) ([]ReviewContentsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, reviewContentsByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReviewContentsByIDsRow{}
+	for rows.Next() {
+		var i ReviewContentsByIDsRow
+		if err := rows.Scan(&i.ID, &i.StoreID, &i.Body); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const takenDownReplyIDs = `-- name: TakenDownReplyIDs :many
+SELECT review_id FROM review.content_takedowns
+WHERE review_id = ANY($1::uuid[]) AND content_kind = 'REVIEW_REPLY'
+`
+
+func (q *Queries) TakenDownReplyIDs(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, takenDownReplyIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var review_id uuid.UUID
+		if err := rows.Scan(&review_id); err != nil {
+			return nil, err
+		}
+		items = append(items, review_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

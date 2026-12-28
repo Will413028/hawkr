@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
@@ -26,15 +27,15 @@ type Enforcements interface {
 }
 
 type SocialHidden interface {
-	HiddenContentsByHideIDs(ctx context.Context, hideIDs []uuid.UUID) ([]social.HiddenContent, error)
+	ContentPreviews(ctx context.Context, ids []uuid.UUID) ([]social.ContentPreview, error)
 }
 
 type ReviewHidden interface {
-	HiddenContentsByHideIDs(ctx context.Context, hideIDs []uuid.UUID) ([]review.HiddenContent, error)
+	ContentPreviews(ctx context.Context, ids []uuid.UUID) ([]review.ContentPreview, error)
 }
 
 type MessageHidden interface {
-	HiddenContentsByHideIDs(ctx context.Context, hideIDs []uuid.UUID) ([]im.HiddenContent, error)
+	ContentPreviews(ctx context.Context, ids []uuid.UUID) ([]im.ContentPreview, error)
 }
 
 type HiddenOwners struct {
@@ -49,11 +50,6 @@ const (
 )
 
 var appealPaths = rpc.FieldPaths{"Reason": "reason", "RequestID": "request_id"}
-
-type hiddenDetail struct {
-	content *pb.HiddenEnforcementContent
-	text    string
-}
 
 func (h *App) ListMyEnforcements(ctx context.Context, req *connect.Request[pb.ListMyEnforcementsRequest]) (*connect.Response[pb.ListMyEnforcementsResponse], error) {
 	buyerID, err := rpc.AccountBuyerID(ctx, h.buyers)
@@ -137,7 +133,7 @@ func (h *App) SubmitEnforcementAppeal(ctx context.Context, req *connect.Request[
 }
 
 func (h *App) enforcementsPB(ctx context.Context, items []moderation.Enforcement) ([]*pb.Enforcement, error) {
-	details, err := h.hiddenDetails(ctx, items)
+	contents, err := h.hiddenContents(ctx, items)
 	if err != nil {
 		return nil, err
 	}
@@ -160,25 +156,34 @@ func (h *App) enforcementsPB(ctx context.Context, items []moderation.Enforcement
 				row.Appeal.DecideTime = timestamppb.New(*a.DecidedAt)
 			}
 		}
-		if it.Hidden != nil {
-			detail := details[it.Hidden.HideID]
-			row.HiddenContent, row.Statement = detail.content, detail.text
+		if it.Content != nil {
+			row.HiddenContent = contents[*it.Content]
 		}
 		out[i] = row
 	}
 	return out, nil
 }
 
-func (h *App) hiddenDetails(ctx context.Context, items []moderation.Enforcement) (map[uuid.UUID]hiddenDetail, error) {
-	ids := map[string][]uuid.UUID{}
+func (h *App) hiddenContents(ctx context.Context, items []moderation.Enforcement) (map[contentkind.ContentRef]*pb.HiddenEnforcementContent, error) {
+	var social, reviews, messages []uuid.UUID
 	for _, it := range items {
-		if it.Hidden != nil {
-			ids[it.Hidden.OwnerKind] = append(ids[it.Hidden.OwnerKind], it.Hidden.HideID)
+		if it.Content == nil {
+			continue
+		}
+		switch it.Content.Kind {
+		case contentkind.Comment, contentkind.ForumEntry:
+			social = append(social, it.Content.ID)
+		case contentkind.Review:
+			reviews = append(reviews, it.Content.ID)
+		case contentkind.ChatMessage:
+			messages = append(messages, it.Content.ID)
+		case contentkind.Post, contentkind.ReviewReply, contentkind.Product, contentkind.Buyer, contentkind.Store:
+			return nil, fmt.Errorf("httpapi/moderation：買家沒有這種內容：%q", it.Content.Kind)
 		}
 	}
-	out := map[uuid.UUID]hiddenDetail{}
-	add := func(hideID uuid.UUID, kind moderation.TargetKind, contentID uuid.UUID, body, reason string, postID *uuid.UUID, storeID *int64) {
-		content := &pb.HiddenEnforcementContent{Kind: rpc.EnumToProto[commonpb.SubjectKind](kind), ContentId: contentID.String(), Body: body}
+	out := map[contentkind.ContentRef]*pb.HiddenEnforcementContent{}
+	add := func(kind contentkind.Kind, contentID uuid.UUID, body string, postID *uuid.UUID, storeID *int64) {
+		content := &pb.HiddenEnforcementContent{Kind: rpc.EnumToProto[commonpb.SubjectKind](moderation.TargetKind(kind)), ContentId: contentID.String(), Body: body}
 		if postID != nil {
 			id := postID.String()
 			content.PostId = &id
@@ -187,36 +192,33 @@ func (h *App) hiddenDetails(ctx context.Context, items []moderation.Enforcement)
 			id := rpc.FormatID(*storeID)
 			content.StoreId = &id
 		}
-		out[hideID] = hiddenDetail{content: content, text: reason}
+		out[contentkind.ContentRef{Kind: kind, ID: contentID}] = content
 	}
-	for owner, hideIDs := range ids {
-		switch owner {
-		case moderation.HideOwnerSocial:
-			rows, err := h.hidden.Social.HiddenContentsByHideIDs(ctx, hideIDs)
-			if err != nil {
-				return nil, err
-			}
-			for _, r := range rows {
-				add(r.HideID, moderation.TargetKind(r.Target.Kind), r.Target.ID, r.Body, r.Text, r.PostID, r.StoreID)
-			}
-		case moderation.HideOwnerReview:
-			rows, err := h.hidden.Review.HiddenContentsByHideIDs(ctx, hideIDs)
-			if err != nil {
-				return nil, err
-			}
-			for _, r := range rows {
-				add(r.HideID, moderation.TargetReview, r.ContentID, r.Body, r.Text, nil, &r.StoreID)
-			}
-		case moderation.HideOwnerIM:
-			rows, err := h.hidden.IM.HiddenContentsByHideIDs(ctx, hideIDs)
-			if err != nil {
-				return nil, err
-			}
-			for _, r := range rows {
-				add(r.HideID, moderation.TargetChatMessage, r.ContentID, r.Body, r.Text, nil, &r.StoreID)
-			}
-		default:
-			return nil, fmt.Errorf("httpapi/moderation：未知的隱藏擁有者 %q", owner)
+	if len(social) > 0 {
+		rows, err := h.hidden.Social.ContentPreviews(ctx, social)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			add(contentkind.Kind(r.Target.Kind), r.Target.ID, r.Body, r.PostID, r.StoreID)
+		}
+	}
+	if len(reviews) > 0 {
+		rows, err := h.hidden.Review.ContentPreviews(ctx, reviews)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			add(contentkind.Review, r.ContentID, r.Body, nil, &r.StoreID)
+		}
+	}
+	if len(messages) > 0 {
+		rows, err := h.hidden.IM.ContentPreviews(ctx, messages)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			add(contentkind.ChatMessage, r.ContentID, r.Body, nil, &r.StoreID)
 		}
 	}
 	return out, nil

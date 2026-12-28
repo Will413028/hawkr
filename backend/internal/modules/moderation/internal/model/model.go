@@ -135,8 +135,6 @@ func CaseRelations() []CaseRelation {
 type Action string
 
 const (
-	ActionHide Action = "HIDE"
-
 	ActionWarn Action = "WARN"
 
 	ActionRestrict Action = "RESTRICT"
@@ -147,19 +145,17 @@ const (
 )
 
 func Actions() []Action {
-	return []Action{ActionHide, ActionWarn, ActionRestrict, ActionBan, ActionTakedown}
+	return []Action{ActionWarn, ActionRestrict, ActionBan, ActionTakedown}
 }
 
 func (a Action) HasPeriod() bool { return a == ActionRestrict || a == ActionBan }
 
 func (a Action) AllowedOn(k TargetKind) bool {
 	switch a {
-	case ActionHide:
-		return k == TargetComment || k == TargetForumEntry || k == TargetReview || k == TargetChatMessage
 	case ActionWarn, ActionRestrict, ActionBan:
 		return k == TargetComment || k == TargetForumEntry || k == TargetBuyer || k == TargetReview || k == TargetChatMessage
 	case ActionTakedown:
-		return k == TargetPost || k == TargetComment || k == TargetForumEntry || k == TargetChatMessage || k == TargetReviewReply || k == TargetProduct
+		return k == TargetPost || k == TargetComment || k == TargetForumEntry || k == TargetChatMessage || k == TargetReviewReply || k == TargetProduct || k == TargetReview
 	}
 	return false
 }
@@ -167,7 +163,7 @@ func (a Action) AllowedOn(k TargetKind) bool {
 func (k TargetKind) TakedownNeedsSubmission() bool { return k == TargetProduct }
 
 func (k TargetKind) TakedownOutsideDecision() bool {
-	return ActionTakedown.AllowedOn(k) && !k.TakedownNeedsSubmission()
+	return ActionTakedown.AllowedOn(k) && !k.TakedownNeedsSubmission() && k != TargetReview
 }
 
 func (a Action) BuyerContentCategoryAllowed(c policy.Category) bool {
@@ -271,18 +267,13 @@ func (c Case) WarnsBeforeInquiry() bool {
 }
 
 type CaseFinding struct {
-	ID         uuid.UUID
-	Category   policy.Category
-	Severity   string
-	Enforced   bool
-	CreatedAt  time.Time
-	MeasureID  *uuid.UUID
-	Hidden     bool
-	RevokeNote string
-	Appeal     *sanction.MeasureRequest
+	ID        uuid.UUID
+	Category  policy.Category
+	Severity  string
+	Enforced  bool
+	CreatedAt time.Time
+	MeasureID *uuid.UUID
 }
-
-func (f CaseFinding) CanRevokeHide() bool { return f.Hidden && f.Enforced }
 
 type CaseMeasure struct {
 	MeasureID uuid.UUID
@@ -376,13 +367,6 @@ type DecideInput struct {
 type SubmissionRef struct {
 	ReportID uuid.UUID
 	Seq      int32
-}
-
-type RevokeHideInput struct {
-	ViolationID uuid.UUID
-
-	Actor  adminaudit.Actor
-	Reason string
 }
 
 type MarkReportInput struct {

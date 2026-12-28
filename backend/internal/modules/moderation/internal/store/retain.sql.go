@@ -53,18 +53,11 @@ func (q *Queries) AppealCaseLinks(ctx context.Context, arg AppealCaseLinksParams
 }
 
 const caseAppealableActions = `-- name: CaseAppealableActions :many
-SELECT a.case_id::uuid AS case_id, a.kind::text AS kind, a.created_at::timestamptz AS created_at, a.starts_at::timestamptz AS starts_at
-FROM (
-    SELECT cm.case_id, m.kind, m.created_at, m.starts_at
-    FROM moderation.case_measures cm
-    JOIN moderation.measures m ON m.id = cm.measure_id
-    WHERE cm.case_id = ANY ($1::uuid[])
-    UNION ALL
-    SELECT v.case_id, 'HIDE', v.created_at, v.created_at
-    FROM moderation.violations v
-    WHERE v.case_id = ANY ($1::uuid[]) AND v.hide_id IS NOT NULL
-) a
-ORDER BY a.case_id, a.created_at
+SELECT cm.case_id, m.kind, m.created_at, m.starts_at
+FROM moderation.case_measures cm
+JOIN moderation.measures m ON m.id = cm.measure_id
+WHERE cm.case_id = ANY ($1::uuid[])
+ORDER BY cm.case_id, m.created_at
 `
 
 type CaseAppealableActionsRow struct {
@@ -100,21 +93,15 @@ func (q *Queries) CaseAppealableActions(ctx context.Context, caseIds []uuid.UUID
 }
 
 const caseClocksOf = `-- name: CaseClocksOf :many
-SELECT c.id, c.closed_at,
-    (EXISTS (
-        SELECT 1 FROM moderation.violations v
-        JOIN moderation.measure_requests r ON r.hide_violation_id = v.id
-        WHERE v.case_id = c.id AND r.kind = 'APPEAL' AND r.state = 'PENDING'
-    ))::boolean AS hide_appeal_pending
-FROM moderation.cases c
-WHERE c.id = ANY ($1::uuid[])
-ORDER BY c.id
+SELECT id, closed_at
+FROM moderation.cases
+WHERE id = ANY ($1::uuid[])
+ORDER BY id
 `
 
 type CaseClocksOfRow struct {
-	ID                uuid.UUID
-	ClosedAt          *time.Time
-	HideAppealPending bool
+	ID       uuid.UUID
+	ClosedAt *time.Time
 }
 
 func (q *Queries) CaseClocksOf(ctx context.Context, caseIds []uuid.UUID) ([]CaseClocksOfRow, error) {
@@ -126,7 +113,7 @@ func (q *Queries) CaseClocksOf(ctx context.Context, caseIds []uuid.UUID) ([]Case
 	items := []CaseClocksOfRow{}
 	for rows.Next() {
 		var i CaseClocksOfRow
-		if err := rows.Scan(&i.ID, &i.ClosedAt, &i.HideAppealPending); err != nil {
+		if err := rows.Scan(&i.ID, &i.ClosedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

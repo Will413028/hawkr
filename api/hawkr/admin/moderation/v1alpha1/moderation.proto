@@ -48,8 +48,6 @@ service ModerationAdminService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  rpc RevokeHide(RevokeHideRequest) returns (RevokeHideResponse);
-
   rpc MarkReport(MarkReportRequest) returns (MarkReportResponse);
 
   rpc ChangeCaseSeverity(ChangeCaseSeverityRequest) returns (ChangeCaseSeverityResponse);
@@ -262,11 +260,6 @@ message CaseFinding {
   ViolationStatus status = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp create_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   optional string measure_id = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
-  bool hidden_content = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
-  bool can_revoke_hide = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
-  string revoke_note = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
-  MeasureRequest appeal = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
-  bool can_decide_appeal = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 enum CaseMeasureRelation {
@@ -567,16 +560,7 @@ message DecideCaseRequest {
   string etag = 2 [(google.api.field_behavior) = REQUIRED];
   CaseDecision decision = 3 [(google.api.field_behavior) = REQUIRED];
   string note = 4;
-  oneof action {
-    CaseHideAction hide = 5;
-    CaseMeasureAction measure = 6;
-  }
-}
-
-message CaseHideAction {
-  hawkr.common.v1alpha1.PolicyCategory category = 1 [(google.api.field_behavior) = REQUIRED];
-  hawkr.moderation.v1alpha1.ViolationSeverity severity = 2 [(google.api.field_behavior) = REQUIRED];
-  string reason = 3 [(google.api.field_behavior) = REQUIRED];
+  CaseMeasureAction measure = 5;
 }
 
 message CaseMeasureAction {
@@ -600,16 +584,6 @@ message CaseSubmissionRef {
 }
 
 message DecideCaseResponse {
-  Case case = 1;
-}
-
-message RevokeHideRequest {
-  string violation_id = 1 [(google.api.field_behavior) = REQUIRED];
-  // 撤銷原因，去除首尾空白後 1 到 500 個字元（以 Unicode 字元計）。
-  string reason = 2 [(google.api.field_behavior) = REQUIRED];
-}
-
-message RevokeHideResponse {
   Case case = 1;
 }
 

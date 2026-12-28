@@ -94,17 +94,6 @@ func TestReportListEntriesCarryNoReporter(t *testing.T) {
 	}
 }
 
-func TestAHideAppealWaitingForDecisionCanBeDecided(t *testing.T) {
-	findings := findingsPB([]moderation.CaseFinding{
-		{Appeal: &moderation.MeasureRequest{State: moderation.RequestPending}},
-		{Appeal: &moderation.MeasureRequest{State: moderation.RequestRejected}},
-		{},
-	})
-	if !findings[0].GetCanDecideAppeal() || findings[1].GetCanDecideAppeal() || findings[2].GetCanDecideAppeal() {
-		t.Fatalf("can_decide_appeal = %v", findings)
-	}
-}
-
 func TestListCasesPageTokensDoNotCrossCategoryOrSeverityFilters(t *testing.T) {
 	f := &fakeCases{page: moderation.CasePage{Next: &moderation.CaseCursor{At: time.Date(2026, 11, 1, 3, 0, 0, 0, time.UTC), ID: uuid.New()}}}
 	c := newAdminEnv(t, f)

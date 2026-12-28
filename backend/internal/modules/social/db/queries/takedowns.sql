@@ -19,6 +19,25 @@ SELECT 'FORUM_ENTRY'::text, f::uuid FROM unnest(sqlc.arg(forum_entry_ids)::uuid[
 WHERE EXISTS (SELECT 1 FROM social.forum_entries AS x WHERE x.id = f AND NOT (x.actor_kind = 'STORE' AND x.actor_id = sqlc.arg(store_id)::bigint))
 ORDER BY 1, 2;
 
+-- name: InvalidBuyerTakedownContents :many
+SELECT 'COMMENT'::text AS content_kind, c::uuid AS content_id FROM unnest(sqlc.arg(comment_ids)::uuid[]) AS c
+WHERE EXISTS (SELECT 1 FROM social.comments AS x WHERE x.id = c AND NOT (x.actor_kind = 'BUYER' AND x.actor_id = sqlc.arg(buyer_id)::bigint))
+UNION ALL
+SELECT 'FORUM_ENTRY'::text, f::uuid FROM unnest(sqlc.arg(forum_entry_ids)::uuid[]) AS f
+WHERE EXISTS (SELECT 1 FROM social.forum_entries AS x WHERE x.id = f AND NOT (x.actor_kind = 'BUYER' AND x.actor_id = sqlc.arg(buyer_id)::bigint))
+ORDER BY 1, 2;
+
+-- name: ContentPreviewsByIDs :many
+SELECT c.id AS content_id, 'COMMENT'::text AS content_kind, c.post_id, 0::bigint AS store_id,
+       (CASE WHEN c.deleted_at IS NULL THEN COALESCE(c.body, '') ELSE '' END)::text AS body
+FROM social.comments c
+WHERE c.id = ANY(sqlc.arg(ids)::uuid[])
+UNION ALL
+SELECT e.id, 'FORUM_ENTRY'::text, '00000000-0000-0000-0000-000000000000'::uuid, e.store_id,
+       (CASE WHEN e.deleted_at IS NULL THEN COALESCE(e.body, '') ELSE '' END)::text
+FROM social.forum_entries e
+WHERE e.id = ANY(sqlc.arg(ids)::uuid[]);
+
 -- name: GoneTakedownContents :many
 SELECT 'POST'::text AS content_kind, p::uuid AS content_id FROM unnest(sqlc.arg(post_ids)::uuid[]) AS p
 WHERE NOT EXISTS (SELECT 1 FROM social.posts AS x WHERE x.id = p AND x.deleted_at IS NULL)

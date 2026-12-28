@@ -110,7 +110,7 @@ func TestCommentLikesAreByActorAndOnlyOnReadableComments(t *testing.T) {
 	if page := mustV[social.CommentPage](t)(f.module.ListComments(ctx, f.asBuyer(author), p.ID, nil, 10)); page.Comments[0].LikedByMe {
 		t.Fatal("作者沒按過")
 	}
-	_, err := f.module.Hide(ctx, social.HideInput{Target: social.Target{Kind: social.TargetComment, ID: c.ID}, Category: "SPAM", AdminID: 1})
+	err := f.hide(ctx, social.Target{Kind: social.TargetComment, ID: c.ID})
 	must(t, err)
 	third := f.newBuyer(t)
 	if _, err := f.module.LikeComment(ctx, f.asBuyer(third), c.ID); kindOf(err) != apperr.KindNotFound {

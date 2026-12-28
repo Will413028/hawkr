@@ -11,7 +11,8 @@ import (
 type Takedown struct {
 	MeasureID            uuid.UUID
 	DerivedFromMeasureID *uuid.UUID
-	StoreID, AccountID   int64
+	StoreID, BuyerID     int64
+	AccountID            int64
 	PrimaryCategory      policy.Category
 	OccurredAt           time.Time
 	EndsAt               *time.Time

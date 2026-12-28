@@ -19,7 +19,7 @@ SELECT r.* FROM review.reviews AS r
 WHERE r.buyer_id = sqlc.arg(buyer_id)
   AND (sqlc.narg(order_item_id)::uuid IS NULL OR r.order_item_id = sqlc.narg(order_item_id)::uuid)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND (sqlc.narg(after_created_at)::timestamptz IS NULL OR (r.created_at, r.id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY r.created_at DESC, r.id DESC
 LIMIT sqlc.arg(page_size);
@@ -33,22 +33,22 @@ UPDATE review.reviews AS r
 SET reply_content = sqlc.arg(content), replied_at = sqlc.arg(now)
 WHERE r.id = sqlc.arg(id)
   AND r.store_id = sqlc.arg(store_id)
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
-  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS td WHERE td.review_id = r.id)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS td WHERE td.review_id = r.id AND td.content_kind = 'REVIEW_REPLY')
 RETURNING r.*;
 
 -- name: GetReviewForDiagnosis :one
 SELECT r.*,
-  EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL) AS hidden,
+  EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW') AS hidden,
   EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id) AS author_inactive,
-  EXISTS (SELECT 1 FROM review.content_takedowns AS td WHERE td.review_id = r.id) AS reply_taken_down
+  EXISTS (SELECT 1 FROM review.content_takedowns AS td WHERE td.review_id = r.id AND td.content_kind = 'REVIEW_REPLY') AS reply_taken_down
 FROM review.reviews AS r
 WHERE r.id = sqlc.arg(id);
 
 -- name: GetReviewStore :one
 SELECT r.store_id,
-  (NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  (NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
    AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id))::boolean AS public
 FROM review.reviews AS r
 WHERE r.id = sqlc.arg(id);

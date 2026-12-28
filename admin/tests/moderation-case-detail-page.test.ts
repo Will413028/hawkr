@@ -173,7 +173,7 @@ test("進行中的案件：決定不違規帶讀到的 etag，不帶處置欄位
 	assert.equal(req?.id, "case-1");
 	assert.equal(req?.etag, "etag-7");
 	assert.equal(req?.decision, CaseDecision.NO_VIOLATION);
-	assert.equal(req?.action.case, undefined);
+	assert.equal(req?.measure, undefined);
 });
 
 test("違規：留言可選處置，隱藏帶類別、嚴重度與理由；沒填理由不送出", async () => {
@@ -195,19 +195,19 @@ test("違規：留言可選處置，隱藏帶類別、嚴重度與理由；沒�
 	await until(() => decides.length === 1, "DecideCase 的請求");
 	const req = decides[0];
 	assert.equal(req?.etag, "etag-7");
-	assert.equal(req?.action.case, "hide");
-	if (req?.action.case !== "hide") return;
-	assert.equal(req.action.value.category, PolicyCategory.SPAM);
-	assert.equal(req.action.value.severity, ViolationSeverity.LOW);
-	assert.equal(req.action.value.reason, "廣告洗版");
+	const target = req?.measure?.target;
+	assert.equal(req?.measure?.reason, "廣告洗版");
+	assert.equal(target?.case, "contentTakedown");
+	if (target?.case !== "contentTakedown") return;
+	assert.equal(target.value.category, PolicyCategory.SPAM);
+	assert.equal(target.value.severity, ViolationSeverity.LOW);
+	assert.equal(target.value.submission, undefined);
 });
 
 function buyerKind(req: DecideCaseRequest | undefined) {
-	assert.equal(req?.action.case, "measure");
-	if (req?.action.case !== "measure") return undefined;
-	const target = req.action.value.target;
-	assert.equal(target.case, "buyer");
-	return target.case === "buyer" ? target.value.kind : undefined;
+	const target = req?.measure?.target;
+	assert.equal(target?.case, "buyer");
+	return target?.case === "buyer" ? target.value.kind : undefined;
 }
 
 test("警告：要選嚴重度才送出，沒有期限欄位", async () => {
@@ -316,7 +316,7 @@ test("案件已有生效的認定：選不新增處分就直接送出", async ()
 	assert.equal(maybeById("moderation-severity"), null);
 	await click("確認決定");
 	await until(() => decides.length === 1, "DecideCase 的請求");
-	assert.equal(decides[0]?.action.case, undefined);
+	assert.equal(decides[0]?.measure, undefined);
 	assert.equal(decides[0]?.decision, CaseDecision.VIOLATION);
 });
 
@@ -336,11 +336,10 @@ test("下架：店家唯讀取自快照，只填嚴重度，請求不帶店家",
 	await pick("moderation-severity", ViolationSeverity.MEDIUM);
 	await click("確認決定");
 	await until(() => decides.length === 1, "DecideCase 的請求");
-	const action = decides[0]?.action;
+	const target = decides[0]?.measure?.target;
 	assert.ok(
-		action?.case === "measure" &&
-			action.value.target.case === "contentTakedown" &&
-			action.value.target.value.severity === ViolationSeverity.MEDIUM,
+		target?.case === "contentTakedown" &&
+			target.value.severity === ViolationSeverity.MEDIUM,
 	);
 	assert.ok(!("storeId" in (decides[0] ?? {})));
 });

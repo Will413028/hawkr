@@ -5,11 +5,9 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
-	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
-	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 )
 
 func measureCreatedIntent(e moderation.MeasureCreated) (name string, params any, ok bool) {
@@ -48,8 +46,49 @@ func buyerMeasureEndedNotified(e moderation.BuyerMeasureEnded) bool {
 	return e.Cause != moderation.BuyerMeasureAccountClosed && e.Reason != moderation.RevokeAppealAccepted
 }
 
-func contentRestoredNotified(cause policy.RestoreCause) bool {
-	return cause != policy.RestoreAppealAccepted
+func buyerMeasureCreatedIntent(e moderation.BuyerMeasureCreated) (name string, params any, err error) {
+	if e.Kind != moderation.BuyerContentTakedown {
+		return "buyer_measure_issued", registry.BuyerMeasureIssuedParams{
+			AppealDeadline: e.AppealDeadline,
+			AccountID:      e.AccountID, MeasureID: e.MeasureID, Kind: string(e.Kind), Category: e.Category, EndsAt: e.EndsAt, OtherActive: e.OtherActive, OccurredAt: e.OccurredAt,
+		}, nil
+	}
+	source, err := contentSource(e.ContentKind)
+	if err != nil {
+		return "", nil, err
+	}
+	return "content_hidden", registry.ContentHiddenParams{
+		SanctionID: e.MeasureID, EnforcementID: e.MeasureID, BuyerID: e.BuyerID, Source: source, Category: e.Category, AppealDeadline: *e.AppealDeadline, OccurredAt: e.OccurredAt,
+	}, nil
+}
+
+func buyerMeasureEndedIntent(e moderation.BuyerMeasureEnded) (name string, params any, err error) {
+	if e.Kind != moderation.BuyerContentTakedown {
+		return "buyer_measure_ended", registry.BuyerMeasureEndedParams{
+			AppealDeadline: e.AppealDeadline,
+			AccountID:      e.AccountID, MeasureID: e.MeasureID, Kind: string(e.Kind), Cause: string(e.Cause), OtherActive: e.OtherActive, OccurredAt: e.OccurredAt,
+		}, nil
+	}
+	source, err := contentSource(e.ContentKind)
+	if err != nil {
+		return "", nil, err
+	}
+	return "content_restored", registry.ContentRestoredParams{
+		SanctionID: e.MeasureID, EnforcementID: e.MeasureID, BuyerID: e.BuyerID, Source: source, OccurredAt: e.OccurredAt,
+	}, nil
+}
+
+func contentSource(kind contentkind.Kind) (string, error) {
+	switch kind {
+	case contentkind.Comment, contentkind.ForumEntry:
+		return registry.ContentSourceSocial, nil
+	case contentkind.Review:
+		return registry.ContentSourceReview, nil
+	case contentkind.ChatMessage:
+		return registry.ContentSourceMessage, nil
+	case contentkind.Post, contentkind.ReviewReply, contentkind.Product, contentkind.Buyer, contentkind.Store:
+	}
+	return "", fmt.Errorf("notification：買家沒有這種內容：%q", kind)
 }
 
 func measureEndedNotified(e moderation.MeasureEnded) bool {
@@ -74,14 +113,6 @@ func reporterNotice(reportID uuid.UUID, buyerID, storeID int64, buyerName, store
 		return storeName, nil
 	}
 	return "", fmt.Errorf("moderation 檢舉 %s 的檢舉人要恰好有買家或店家一個（%d、%d）", reportID, buyerID, storeID)
-}
-
-func socialAuthorBuyer(a social.Actor) (int64, bool) {
-	return a.ID, a.Kind == social.ActorBuyer
-}
-
-func messageAuthorBuyer(kind im.PartyKind, id int64) (int64, bool) {
-	return id, kind == im.PartyBuyer
 }
 
 func delegationEndKind(r delegation.EndReason) string {

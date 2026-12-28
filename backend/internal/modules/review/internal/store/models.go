@@ -33,8 +33,9 @@ type BuyerPubInactiveBuyer struct {
 }
 
 type ReviewContentTakedown struct {
-	MeasureID uuid.UUID
-	ReviewID  uuid.UUID
+	MeasureID   uuid.UUID
+	ReviewID    uuid.UUID
+	ContentKind string
 }
 
 type ReviewEvidenceSnapshot struct {
@@ -49,18 +50,6 @@ type ReviewEvidenceSnapshot struct {
 	Content       []byte
 	ContentSha256 []byte
 	CreatedAt     time.Time
-}
-
-type ReviewHide struct {
-	ID             uuid.UUID
-	ReviewID       uuid.UUID
-	ReasonCategory string
-	ReasonText     string
-	AdminID        int64
-	HiddenAt       time.Time
-	RestoredAt     *time.Time
-	RestoredBy     *int64
-	RestoreReason  *string
 }
 
 type ReviewRatingRecomputeQueue struct {

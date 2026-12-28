@@ -4,11 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
-
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 type query struct{ name, file, body string }
@@ -96,7 +93,7 @@ var nonPublicReads = map[string]bool{
 	"MarkReviewImageWithdrawn": true, "ListDeactivatedBuyersWithPublicImages": true,
 	"ClaimOldEvidenceSnapshots": true, "ClaimEvidenceSnapshotsOfAuthor": true,
 	"RequestRatingReconcileBatch": true,
-	"HiddenContentByHideIDs":      true,
+	"ReviewContentsByIDs":         true,
 }
 
 var nonPublicWithPredicate = map[string]bool{"ReplyToReview": true}
@@ -121,29 +118,5 @@ func TestNonPublicReviewReadsAreListed(t *testing.T) {
 		if !seen[name] {
 			t.Errorf("nonPublicReads 的 %s 已經不存在或不再讀這兩張表，從名單移除", name)
 		}
-	}
-}
-
-func TestHideCategoriesMatchPolicy(t *testing.T) {
-	raw, err := os.ReadFile("db/schema.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := regexp.MustCompile(`hides_reason_category_check CHECK \(reason_category IN \(([^)]*)\)\)`).FindStringSubmatch(string(raw))
-	if m == nil {
-		t.Fatal("schema.sql 沒有 hides_reason_category_check")
-	}
-	var got []string
-	for _, v := range strings.Split(m[1], ",") {
-		got = append(got, strings.Trim(strings.TrimSpace(v), "'"))
-	}
-	var want []string
-	for _, c := range policy.CommunityAssessable() {
-		want = append(want, string(c))
-	}
-	slices.Sort(got)
-	slices.Sort(want)
-	if !slices.Equal(got, want) {
-		t.Fatalf("CHECK %v 與 policy.CommunityAssessable %v 不同", got, want)
 	}
 }

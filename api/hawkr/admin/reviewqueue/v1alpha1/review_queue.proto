@@ -34,26 +34,24 @@ enum ReviewQueueItemKind {
   REVIEW_QUEUE_ITEM_KIND_MEASURE_APPEAL = 4;
   // 待裁定的解除請求（subject 是 measure_request）。
   REVIEW_QUEUE_ITEM_KIND_MEASURE_LIFT_REQUEST = 5;
-  // 待裁定的隱藏申覆（subject 是 hide_appeal）。
-  REVIEW_QUEUE_ITEM_KIND_HIDE_APPEAL = 6;
   // 複審期限將到的風險停權（subject 是 measure_id）。
-  REVIEW_QUEUE_ITEM_KIND_MEASURE_REVIEW = 7;
+  REVIEW_QUEUE_ITEM_KIND_MEASURE_REVIEW = 6;
   // 待審核的商家認證（subject 是 kyc_application）。
-  REVIEW_QUEUE_ITEM_KIND_KYC_APPLICATION = 8;
+  REVIEW_QUEUE_ITEM_KIND_KYC_APPLICATION = 7;
   // 建立重試用完的收款帳戶，等管理員重試建立（subject 是 payment_account）。
-  REVIEW_QUEUE_ITEM_KIND_PAYMENT_ACCOUNT_CREATE_FAILED = 9;
+  REVIEW_QUEUE_ITEM_KIND_PAYMENT_ACCOUNT_CREATE_FAILED = 8;
   // 處分建立之後，又有別的帳號同步了與被處分帳號相同的銀行帳號 fingerprint，等管理員在處分頁檢視這個關聯帳號（subject 是 shared_bank_account）。
-  REVIEW_QUEUE_ITEM_KIND_SHARED_BANK_ACCOUNT = 10;
+  REVIEW_QUEUE_ITEM_KIND_SHARED_BANK_ACCOUNT = 9;
   // 收款帳戶的清理無法完成（金流商拒絕關閉，或等待清理超過 7 天仍關不掉），等管理員重試關閉或確認已在金流商處理後刪除對應（subject 是 payment_account）。
-  REVIEW_QUEUE_ITEM_KIND_PAYMENT_ACCOUNT_PURGE_STUCK = 11;
+  REVIEW_QUEUE_ITEM_KIND_PAYMENT_ACCOUNT_PURGE_STUCK = 10;
   // 等待決定的社群檢舉案件（subject 是 moderation_case_id）。
-  REVIEW_QUEUE_ITEM_KIND_MODERATION_CASE = 12;
-  REVIEW_QUEUE_ITEM_KIND_CONTENT_MATCH = 13;
-  REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_NEEDS_ACTION = 14;
-  REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_DUPLICATE = 15;
-  REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_NEEDS_ASSIGNMENT = 16;
-  REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_DEBIT_UNREADABLE = 17;
-  REVIEW_QUEUE_ITEM_KIND_PAYMENT_EARNINGS_MISMATCH = 18;
+  REVIEW_QUEUE_ITEM_KIND_MODERATION_CASE = 11;
+  REVIEW_QUEUE_ITEM_KIND_CONTENT_MATCH = 12;
+  REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_NEEDS_ACTION = 13;
+  REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_DUPLICATE = 14;
+  REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_NEEDS_ASSIGNMENT = 15;
+  REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_DEBIT_UNREADABLE = 16;
+  REVIEW_QUEUE_ITEM_KIND_PAYMENT_EARNINGS_MISMATCH = 17;
 }
 
 message ListReviewQueueRequest {
@@ -81,26 +79,24 @@ message ReviewQueueItem {
     string authority_order_id = 3;
     AuthorityTargetRef authority_target = 4;
     MeasureRequestRef measure_request = 5;
-    HideAppealRef hide_appeal = 6;
-    string measure_id = 7;
-    KYCApplicationRef kyc_application = 8;
-    PaymentAccountRef payment_account = 9;
-    SharedBankAccountRef shared_bank_account = 10;
-    string moderation_case_id = 11;
-    string match_review_id = 12;
-    PaymentRefundRef payment_refund = 13;
-    PaymentRefundDuplicateRef payment_refund_duplicate = 14;
-    PaymentDisputeRef payment_dispute = 15;
-    PaymentEarningsMismatchRef payment_earnings_mismatch = 16;
+    string measure_id = 6;
+    KYCApplicationRef kyc_application = 7;
+    PaymentAccountRef payment_account = 8;
+    SharedBankAccountRef shared_bank_account = 9;
+    string moderation_case_id = 10;
+    string match_review_id = 11;
+    PaymentRefundRef payment_refund = 12;
+    PaymentRefundDuplicateRef payment_refund_duplicate = 13;
+    PaymentDisputeRef payment_dispute = 14;
+    PaymentEarningsMismatchRef payment_earnings_mismatch = 15;
   }
 
-
   // 對象所屬的店家；空字串表示這個項目沒有單一店家（例如來函）。
-  string store_id = 17;
+  string store_id = 16;
   // 店名；沒有店家或店家的個資已清理時是空字串（client 顯示「店家 {id}」）。
-  string store_name = 18;
+  string store_name = 17;
   // 這件待辦的開始時間與期限。
-  hawkr.common.v1alpha1.Deadline deadline = 19 [(google.api.field_behavior) = REQUIRED];
+  hawkr.common.v1alpha1.Deadline deadline = 18 [(google.api.field_behavior) = REQUIRED];
 }
 
 // CaseInquiryRef 指到案件裡的一筆詢問。
@@ -121,12 +117,6 @@ message AuthorityTargetRef {
 // MeasureRequestRef 指到措施的一筆請求（申覆或解除請求）。
 message MeasureRequestRef {
   string measure_id = 1;
-  string request_id = 2;
-}
-
-// HideAppealRef 指到案件裡一筆隱藏認定的申覆。
-message HideAppealRef {
-  string case_id = 1;
   string request_id = 2;
 }
 

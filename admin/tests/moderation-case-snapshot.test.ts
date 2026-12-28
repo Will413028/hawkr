@@ -2,39 +2,27 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
-import {
-	Code,
-	ConnectError,
-	createRouterTransport,
-	type Transport,
-} from "@connectrpc/connect";
-import { LocalizedMessageSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
-import { ViolationStatus } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { createRouterTransport, type Transport } from "@connectrpc/connect";
+import { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import {
 	CaseDecision,
-	type CaseFindingSchema,
+	CaseMeasureRelation,
+	type CaseMeasureSchema,
 	CaseSchema,
 	CaseState,
 	ModerationAdminService,
 	ReportedContentSnapshotSchema,
-	type RevokeHideRequest,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
-import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { MeasureState } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
 	bodyText,
 	buttonByText,
-	byId,
-	click,
 	dom,
-	maybeById,
 	mount,
 	navigation,
 	React,
 	requireFromTest,
-	setValue,
-	until,
 } from "./fixtures/dom-harness";
 
 const { ToastProvider } = requireFromTest("../src/components/UI/Toast") as {
@@ -57,30 +45,11 @@ function closedHide(patch: MessageInitShape<typeof CaseSchema> = {}) {
 	} as MessageInitShape<typeof CaseSchema>);
 }
 
-const hideFinding: MessageInitShape<typeof CaseFindingSchema> = {
-	id: "finding-1",
-	category: PolicyCategory.SPAM,
-	severity: ViolationSeverity.LOW,
-	status: ViolationStatus.ENFORCED,
-	hiddenContent: true,
-	canRevokeHide: true,
-};
-
-const revokedFinding: MessageInitShape<typeof CaseFindingSchema> = {
-	...hideFinding,
-	status: ViolationStatus.REVOKED,
-	canRevokeHide: false,
-};
-
 function setup(
 	current: () => ReturnType<typeof closedHide>,
 	snapshot?: MessageInitShape<typeof ReportedContentSnapshotSchema>,
-	onReverse: (req: RevokeHideRequest) => unknown = () => ({}),
-	findings: () => MessageInitShape<typeof CaseFindingSchema>[] = () => [
-		hideFinding,
-	],
+	measures: MessageInitShape<typeof CaseMeasureSchema>[] = [],
 ) {
-	const reverses: RevokeHideRequest[] = [];
 	const transport: Transport = createRouterTransport(({ service }) => {
 		service(ModerationAdminService, {
 			listCaseNotes: () => ({ notes: [] }),
@@ -88,18 +57,14 @@ function setup(
 			listCaseInquiries: () => ({ inquiries: [] }),
 			getCase: () => ({
 				case: current(),
-				findings: findings(),
+				measures,
 				snapshots: snapshot
 					? [create(ReportedContentSnapshotSchema, snapshot)]
 					: [],
 			}),
-			revokeHide: (req: RevokeHideRequest) => {
-				reverses.push(req);
-				return onReverse(req);
-			},
 		} as never);
 	});
-	return { reverses, transport };
+	return { transport };
 }
 
 async function open(transport: Transport) {
@@ -275,140 +240,24 @@ test("沒有快照：顯示已清除的說明", async () => {
 	assert.ok(bodyText().includes("沒有內容快照"));
 });
 
-test("撤銷隱藏：可撤銷的案件有按鈕", async () => {
-	await open(setup(() => closedHide()).transport);
-	assert.ok(buttonByText("撤銷隱藏"));
-});
-
-test("撤銷隱藏：沒有隱藏認定的案件沒有按鈕", async () => {
+test("買家內容下架：處分清單寫隱藏內容並連到措施，案件頁沒有撤銷與裁定", async () => {
 	await open(
-		setup(
-			() => closedHide(),
-			undefined,
-			undefined,
-			() => [{ ...hideFinding, hiddenContent: false, canRevokeHide: false }],
-		).transport,
+		setup(() => closedHide(), undefined, [
+			{
+				measureId: "m-9",
+				relation: CaseMeasureRelation.CREATED,
+				kind: MeasureKind.CONTENT_TAKEDOWN,
+				state: MeasureState.ISSUED,
+				subject: { case: "buyerId", value: "b-9" },
+			},
+		]).transport,
 	);
+	const text = bodyText();
+	assert.ok(text.includes("隱藏內容"));
+	assert.ok(!text.includes("下架內容"));
 	assert.ok(
-		buttonByText("撤銷隱藏") === undefined,
-		"reverse button must not be rendered",
+		dom.window.document.querySelector('a[href="/admin/measures/m-9"]') !== null,
 	);
-});
-
-test("撤銷隱藏：空白原因不送出，送出帶認定 ID 與原因", async () => {
-	const { transport, reverses } = setup(() => closedHide());
-	await open(transport);
-	await click("撤銷隱藏");
-	setValue(byId("moderation-reverse-reason"), "   ");
-	await click("確認撤銷");
-	assert.equal(reverses.length, 0);
-	assert.ok(bodyText().includes("請填寫撤銷原因"));
-	setValue(byId("moderation-reverse-reason"), "誤判");
-	await click("確認撤銷");
-	await until(() => reverses.length === 1, "RevokeHide 的請求");
-	assert.equal(reverses[0]?.violationId, "finding-1");
-	assert.equal(reverses[0]?.reason, "誤判");
-	await until(
-		() => maybeById("moderation-reverse-reason") === null,
-		"對話框關閉",
-	);
-});
-
-test("撤銷隱藏：超過 500 字不送出", async () => {
-	const { transport, reverses } = setup(() => closedHide());
-	await open(transport);
-	await click("撤銷隱藏");
-	setValue(byId("moderation-reverse-reason"), "字".repeat(501));
-	await click("確認撤銷");
-	assert.equal(reverses.length, 0);
-	assert.ok(bodyText().includes("最多 500 字"));
-});
-
-function preconditionError() {
-	return new ConnectError("precondition", Code.FailedPrecondition, undefined, [
-		{
-			desc: LocalizedMessageSchema,
-			value: { locale: "zh-TW", message: "伺服器說：這個案件不能撤銷" },
-		},
-	]);
-}
-
-test("撤銷隱藏：FAILED_PRECONDITION 顯示伺服器文字、重讀案件，案件已不可撤銷時關閉對話框並以 toast 說明", async () => {
-	let reversed = false;
-	const { transport, reverses } = setup(
-		() => closedHide(),
-		undefined,
-		() => {
-			reversed = true;
-			throw preconditionError();
-		},
-		() => [reversed ? revokedFinding : hideFinding],
-	);
-	await open(transport);
-	await click("撤銷隱藏");
-	setValue(byId("moderation-reverse-reason"), "誤判");
-	await click("確認撤銷");
-	await until(() => reverses.length === 1, "RevokeHide 的請求");
-	await until(
-		() => maybeById("moderation-reverse-reason") === null,
-		"重讀後案件已撤銷，對話框關閉",
-	);
-	assert.ok(bodyText().includes("伺服器說：這個案件不能撤銷"));
-	assert.ok(
-		buttonByText("撤銷隱藏") === undefined,
-		"reverse button must not be rendered",
-	);
-});
-
-test("撤銷隱藏：FAILED_PRECONDITION 但案件仍可撤銷時，在對話框內顯示伺服器文字", async () => {
-	const { transport } = setup(
-		() => closedHide(),
-		undefined,
-		() => {
-			throw preconditionError();
-		},
-	);
-	await open(transport);
-	await click("撤銷隱藏");
-	setValue(byId("moderation-reverse-reason"), "誤判");
-	await click("確認撤銷");
-	await until(
-		() => bodyText().includes("伺服器說：這個案件不能撤銷"),
-		"伺服器文字",
-	);
-	assert.ok(maybeById("moderation-reverse-reason"));
-});
-
-test("撤銷隱藏：關閉再開啟時，原因與錯誤都清掉", async () => {
-	const { transport } = setup(() => closedHide());
-	await open(transport);
-	await click("撤銷隱藏");
-	setValue(byId("moderation-reverse-reason"), "   ");
-	await click("確認撤銷");
-	assert.ok(bodyText().includes("請填寫撤銷原因"));
-	await click("取消");
-	await click("撤銷隱藏");
-	assert.ok(!bodyText().includes("請填寫撤銷原因"));
-	setValue(byId("moderation-reverse-reason"), "留下的原因");
-	await click("取消");
-	await click("撤銷隱藏");
-	assert.equal(
-		(byId("moderation-reverse-reason") as HTMLTextAreaElement).value,
-		"",
-	);
-});
-
-test("已撤銷：認定顯示已撤銷，沒有撤銷按鈕", async () => {
-	const { transport } = setup(
-		() => closedHide(),
-		undefined,
-		undefined,
-		() => [revokedFinding],
-	);
-	await open(transport);
-	assert.ok(
-		buttonByText("撤銷隱藏") === undefined,
-		"reverse button must not be rendered",
-	);
-	assert.ok(bodyText().includes("已撤銷"));
+	assert.ok(buttonByText("撤銷隱藏") === undefined);
+	assert.ok(buttonByText("裁定申覆") === undefined);
 });

@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -42,11 +43,6 @@ func EnforcementStateValues() []EnforcementState {
 	return []EnforcementState{EnforcementActive, EnforcementEnded, EnforcementRevoked}
 }
 
-type HiddenRef struct {
-	OwnerKind string
-	HideID    uuid.UUID
-}
-
 type EnforcementAppeal struct {
 	State          sanction.RequestState
 	Reason         string
@@ -66,7 +62,7 @@ type Enforcement struct {
 	Appeal         *EnforcementAppeal
 	CanAppeal      bool
 	AppealDeadline time.Time
-	Hidden         *HiddenRef
+	Content        *contentkind.ContentRef
 }
 
 type EnforcementCursor struct {
@@ -138,66 +134,59 @@ func (s *Service) enforcement(ctx context.Context, buyerID int64, id uuid.UUID) 
 	q := s.q(ctx)
 	now := s.now()
 	row, err := q.BuyerMeasureByID(ctx, id)
-	switch {
-	case err == nil:
-		if *row.BuyerID != buyerID {
-			return Enforcement{}, errEnforcementNotFound(ctx)
-		}
-		findings, err := q.BuyerMeasureViolations(ctx, id)
-		if err != nil {
-			return Enforcement{}, err
-		}
-		if len(findings) == 0 {
-			return Enforcement{}, fmt.Errorf("moderation：買家措施 %s 沒有認定", id)
-		}
-		out := Enforcement{
-			ID: row.ID, Kind: EnforcementKind(row.Kind), Category: policy.Category(findings[0].Category), Statement: row.Statement,
-			CreatedAt: row.CreatedAt, EndsAt: row.EndsAt, State: EnforcementActive,
-		}
-		switch {
-		case row.Status != statusEnforced:
-			out.State = EnforcementRevoked
-		case row.EndsAt != nil && !row.EndsAt.After(now):
-			out.State = EnforcementEnded
-		}
-		requests, err := q.RequestsByMeasures(ctx, []uuid.UUID{id})
-		if err != nil {
-			return Enforcement{}, err
-		}
-		for _, r := range requests {
-			if r.Kind == string(sanction.RequestKindAppeal) {
-				out.Appeal = appealOf(r)
-			}
-		}
-		return withAppealWindow(out, now), nil
-	case !errors.Is(err, pgx.ErrNoRows):
-		return Enforcement{}, err
-	}
-	finding, err := q.ViolationForHide(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Enforcement{}, errEnforcementNotFound(ctx)
 	}
 	if err != nil {
 		return Enforcement{}, err
 	}
-	if finding.HideID == nil || finding.BuyerID == nil || *finding.BuyerID != buyerID {
+	if *row.BuyerID != buyerID {
 		return Enforcement{}, errEnforcementNotFound(ctx)
 	}
-	out := Enforcement{
-		ID: finding.ID, Kind: EnforcementHiddenContent, Category: policy.Category(finding.Category), CreatedAt: finding.CreatedAt,
-		State: EnforcementActive, Hidden: &HiddenRef{OwnerKind: *finding.HideOwnerKind, HideID: *finding.HideID},
-	}
-	if finding.Status != string(sanction.ViolationStatusEnforced) {
-		out.State = EnforcementRevoked
-	}
-	request, err := q.AppealOfHide(ctx, id)
-	switch {
-	case err == nil:
-		out.Appeal = appealOf(request)
-	case !errors.Is(err, pgx.ErrNoRows):
+	findings, err := q.BuyerMeasureViolations(ctx, id)
+	if err != nil {
 		return Enforcement{}, err
 	}
+	if len(findings) == 0 {
+		return Enforcement{}, fmt.Errorf("moderation：買家措施 %s 沒有認定", id)
+	}
+	out := Enforcement{
+		ID: row.ID, Kind: enforcementKind(Kind(row.Kind)), Category: policy.Category(findings[0].Category), Statement: row.Statement,
+		CreatedAt: row.CreatedAt, EndsAt: row.EndsAt, State: EnforcementActive,
+	}
+	switch {
+	case row.Status != statusEnforced:
+		out.State = EnforcementRevoked
+	case row.EndsAt != nil && !row.EndsAt.After(now):
+		out.State = EnforcementEnded
+	}
+	if Kind(row.Kind) == Takedown {
+		contents, err := q.MeasureContentRefs(ctx, id)
+		if err != nil {
+			return Enforcement{}, err
+		}
+		if len(contents) == 0 {
+			return Enforcement{}, fmt.Errorf("moderation：內容下架 %s 沒有內容", id)
+		}
+		out.Content = &contentkind.ContentRef{Kind: contentkind.Kind(contents[0].ContentKind), ID: contents[0].ContentID}
+	}
+	requests, err := q.RequestsByMeasures(ctx, []uuid.UUID{id})
+	if err != nil {
+		return Enforcement{}, err
+	}
+	for _, r := range requests {
+		if r.Kind == string(sanction.RequestKindAppeal) {
+			out.Appeal = appealOf(r)
+		}
+	}
 	return withAppealWindow(out, now), nil
+}
+
+func enforcementKind(k Kind) EnforcementKind {
+	if k == Takedown {
+		return EnforcementHiddenContent
+	}
+	return EnforcementKind(k)
 }
 
 func withAppealWindow(e Enforcement, now time.Time) Enforcement {

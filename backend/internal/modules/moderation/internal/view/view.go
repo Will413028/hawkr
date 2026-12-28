@@ -15,7 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
@@ -246,14 +245,8 @@ func Records(ctx context.Context, q *store.Queries, caseID uuid.UUID, now time.T
 	for i, v := range violations {
 		findings[i] = model.CaseFinding{
 			ID: v.ID, Category: policy.Category(v.Category), Severity: v.Severity, Enforced: v.Status == string(sanction.ViolationStatusEnforced),
-			CreatedAt: v.CreatedAt, MeasureID: v.OriginMeasureID, Hidden: v.HideID != nil,
+			CreatedAt: v.CreatedAt, MeasureID: &v.OriginMeasureID,
 		}
-		if v.RevokeNote != nil {
-			findings[i].RevokeNote = *v.RevokeNote
-		}
-	}
-	if err := hideAppeals(ctx, q, caseID, now, findings); err != nil {
-		return nil, nil, err
 	}
 	rows, err := q.CaseMeasuresOf(ctx, caseID)
 	if err != nil {
@@ -275,11 +268,9 @@ func Records(ctx context.Context, q *store.Queries, caseID uuid.UUID, now time.T
 func Request(r store.ModerationMeasureRequest) sanction.MeasureRequest {
 	out := sanction.MeasureRequest{
 		ID: r.ID, Kind: sanction.RequestKind(r.Kind), State: sanction.RequestState(r.State), Reason: r.Reason, SubmittedAt: r.SubmittedAt,
-		DecidedAt: r.DecidedAt, DecisionReason: r.DecisionReason,
+		DecidedAt: r.DecidedAt, DecisionReason: r.DecisionReason, Revision: r.Revision,
 	}
-	if r.Revision != nil {
-		out.Revision = *r.Revision
-	}
+
 	if r.CloseCause != nil {
 		cause := sanction.RequestCloseCause(*r.CloseCause)
 		out.CloseCause = &cause
@@ -292,39 +283,6 @@ func Request(r store.ModerationMeasureRequest) sanction.MeasureRequest {
 		out.Decider = &sanction.MeasureActor{AdminID: r.DecidedByAdminID}
 	}
 	return out
-}
-
-func hideAppeals(ctx context.Context, q *store.Queries, caseID uuid.UUID, now time.Time, findings []model.CaseFinding) error {
-	rows, err := q.HideAppealsOfCase(ctx, &caseID)
-	if err != nil {
-		return fmt.Errorf("moderation：讀取案件 %s 的隱藏申覆：%w", caseID, err)
-	}
-	var pending []uuid.UUID
-	for _, r := range rows {
-		if r.State == string(sanction.RequestPending) {
-			pending = append(pending, r.ID)
-		}
-	}
-	due := map[uuid.UUID]*seller.Deadline{}
-	if len(pending) > 0 {
-		deadlines, err := q.ReviewMeasureAppealByIDs(ctx, store.ReviewMeasureAppealByIDsParams{At: now, Ids: pending})
-		if err != nil {
-			return fmt.Errorf("moderation：讀申覆的裁定期限：%w", err)
-		}
-		for _, d := range deadlines {
-			due[d.RequestID] = &seller.Deadline{Start: d.StartAt, Due: d.DueAt}
-		}
-	}
-	for _, r := range rows {
-		for i := range findings {
-			if r.HideViolationID != nil && findings[i].ID == *r.HideViolationID {
-				appeal := Request(r)
-				appeal.DecideDeadline = due[r.ID]
-				findings[i].Appeal = &appeal
-			}
-		}
-	}
-	return nil
 }
 
 func measureState(status, kind string, startsAt time.Time, endsAt *time.Time, now time.Time) sanction.MeasureState {

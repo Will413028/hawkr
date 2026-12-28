@@ -161,19 +161,6 @@ type SocialForumEntryStat struct {
 	ReplyCount   int64
 }
 
-type SocialHide struct {
-	ID             uuid.UUID
-	CommentID      *uuid.UUID
-	ForumEntryID   *uuid.UUID
-	ReasonCategory string
-	ReasonText     string
-	AdminID        int64
-	HiddenAt       time.Time
-	RestoredAt     *time.Time
-	RestoredBy     *int64
-	RestoreReason  *string
-}
-
 type SocialInactiveAuthor struct {
 	BuyerID int64
 	Since   time.Time

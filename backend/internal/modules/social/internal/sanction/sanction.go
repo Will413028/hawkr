@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	"unicode/utf8"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -18,8 +17,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
 type Deps struct {
@@ -35,19 +32,6 @@ type Service struct{ d Deps }
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
-
-func checkReason(category, reason string, adminID int64) error {
-	if !policy.Category(category).CommunityAssessable() {
-		return apperr.ForUser(apperr.KindInvalidInput, text.HideReasonCategoryInvalid()).On("Category")
-	}
-	if utf8.RuneCountInString(reason) > model.MaxHideReasonRunes {
-		return apperr.ForUser(apperr.KindInvalidInput, text.HideReasonTooLong(text.HideReasonTooLongArgs{Max: model.MaxHideReasonRunes})).On("Text")
-	}
-	if adminID <= 0 {
-		return apperr.ForUser(apperr.KindInvalidInput, text.HideAdminRequired()).On("AdminID")
-	}
-	return nil
-}
 
 func (s *Service) Owner(ctx context.Context, t model.Target) (model.ContentOwner, error) {
 	now := s.d.Now().UTC()
@@ -200,158 +184,14 @@ func (s *Service) AvailableLinks(ctx context.Context, postIDs []uuid.UUID, threa
 	return out, nil
 }
 
-func (s *Service) lockTarget(ctx context.Context, t model.Target) error {
-	q := s.q(ctx)
-	var err error
-	if t.Kind == model.TargetComment {
-		_, err = q.LockComment(ctx, t.ID)
-	} else {
-		_, err = q.LockForumEntry(ctx, t.ID)
-	}
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("social：鎖定隱藏的目標 %s：%w", t.ID, err)
-	}
-	return nil
-}
-
-func (s *Service) requireBuyerContent(ctx context.Context, t model.Target) (model.ContentOwner, error) {
-	if t.Kind != model.TargetComment && t.Kind != model.TargetForumEntry {
-		return model.ContentOwner{}, apperr.ForUser(apperr.KindInvalidInput, text.HideTargetNotHideable()).On("Target")
-	}
-	if err := s.lockTarget(ctx, t); err != nil {
-		return model.ContentOwner{}, err
-	}
-	o, err := s.Owner(ctx, t)
+func (s *Service) ContentPreviews(ctx context.Context, ids []uuid.UUID) ([]model.ContentPreview, error) {
+	rows, err := s.q(ctx).ContentPreviewsByIDs(ctx, ids)
 	if err != nil {
-		return model.ContentOwner{}, err
+		return nil, fmt.Errorf("social：讀取下架的買家內容：%w", err)
 	}
-	if !o.Exists {
-		return model.ContentOwner{}, apperr.ForUser(apperr.KindNotFound, text.HideContentNotFound())
-	}
-	if o.Author.Kind != model.ActorBuyer {
-		return model.ContentOwner{}, apperr.ForUser(apperr.KindFailedPrecondition, text.HideStoreContent())
-	}
-	return o, nil
-}
-
-func toHide(r store.SocialHide, created bool) model.Hide {
-	h := model.Hide{ID: r.ID, Category: r.ReasonCategory, Text: r.ReasonText, AdminID: r.AdminID, HiddenAt: r.HiddenAt, RestoredAt: r.RestoredAt, Created: created}
-	switch {
-	case r.CommentID != nil:
-		h.Target = model.Target{Kind: model.TargetComment, ID: *r.CommentID}
-	case r.ForumEntryID != nil:
-		h.Target = model.Target{Kind: model.TargetForumEntry, ID: *r.ForumEntryID}
-	}
-	return h
-}
-
-func (s *Service) bust(ctx context.Context, t model.Target, o model.ContentOwner, postID func() (uuid.UUID, error)) error {
-	if t.Kind == model.TargetForumEntry {
-		return s.d.Cache.BustStore(ctx, o.StoreID)
-	}
-	id, err := postID()
-	if err != nil {
-		return err
-	}
-	return s.d.Cache.BustPost(ctx, id, o.StoreID)
-}
-
-func (s *Service) postOf(ctx context.Context, t model.Target) func() (uuid.UUID, error) {
-	return func() (uuid.UUID, error) {
-		c, err := s.q(ctx).GetComment(ctx, t.ID)
-		if err != nil {
-			return uuid.UUID{}, fmt.Errorf("social：讀取留言 %s：%w", t.ID, err)
-		}
-		return c.SocialComment.PostID, nil
-	}
-}
-
-func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, error) {
-	in.Text = trimtext.Trim(in.Text)
-	if err := checkReason(in.Category, in.Text, in.AdminID); err != nil {
-		return model.Hide{}, err
-	}
-	var out model.Hide
-	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		o, err := s.requireBuyerContent(ctx, in.Target)
-		if err != nil {
-			return err
-		}
-		q := s.q(ctx)
-		id := s.d.NewID()
-		now := s.d.Now().UTC()
-		var row store.SocialHide
-		if in.Target.Kind == model.TargetComment {
-			row, err = q.InsertCommentHide(ctx, store.InsertCommentHideParams{ID: id, CommentID: &in.Target.ID, ReasonCategory: in.Category, ReasonText: in.Text, AdminID: in.AdminID, Now: now})
-		} else {
-			row, err = q.InsertForumEntryHide(ctx, store.InsertForumEntryHideParams{ID: id, ForumEntryID: &in.Target.ID, ReasonCategory: in.Category, ReasonText: in.Text, AdminID: in.AdminID, Now: now})
-		}
-		if err != nil {
-			return fmt.Errorf("social：隱藏 %s：%w", in.Target.ID, err)
-		}
-		out = toHide(row, row.ID == id)
-		if !out.Created {
-			return nil
-		}
-		if err := s.bust(ctx, in.Target, o, s.postOf(ctx, in.Target)); err != nil {
-			return err
-		}
-		return events.Publish(ctx, s.d.Events, model.ContentHidden{
-			EventID: s.d.NewID(), OccurredAt: now, SanctionID: out.ID, Target: in.Target, Author: o.Author,
-			Category: policy.Category(out.Category), EnforcementID: in.EnforcementID, AppealDeadline: in.AppealDeadline,
-		})
-	})
-	return out, err
-}
-
-func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hide, error) {
-	in.Reason = trimtext.Trim(in.Reason)
-	if in.AdminID <= 0 {
-		return model.Hide{}, apperr.ForUser(apperr.KindInvalidInput, text.HideAdminRequired()).On("AdminID")
-	}
-	if n := utf8.RuneCountInString(in.Reason); n < 1 || n > model.MaxHideReasonRunes {
-		return model.Hide{}, apperr.ForUser(apperr.KindInvalidInput, text.HideRestoreReason(text.HideRestoreReasonArgs{Max: model.MaxHideReasonRunes})).On("Reason")
-	}
-	var out model.Hide
-	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		o, err := s.requireBuyerContent(ctx, in.Target)
-		if err != nil {
-			return err
-		}
-		q := s.q(ctx)
-		now := s.d.Now().UTC()
-		var row store.SocialHide
-		if in.Target.Kind == model.TargetComment {
-			row, err = q.RestoreCommentHide(ctx, store.RestoreCommentHideParams{CommentID: &in.Target.ID, AdminID: &in.AdminID, Reason: &in.Reason, Now: &now, HideID: in.HideID})
-		} else {
-			row, err = q.RestoreForumEntryHide(ctx, store.RestoreForumEntryHideParams{ForumEntryID: &in.Target.ID, AdminID: &in.AdminID, Reason: &in.Reason, Now: &now, HideID: in.HideID})
-		}
-		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.ForUser(apperr.KindFailedPrecondition, text.HideNotHidden())
-		}
-		if err != nil {
-			return fmt.Errorf("social：還原 %s：%w", in.Target.ID, err)
-		}
-		out = toHide(row, false)
-		if err := s.bust(ctx, in.Target, o, s.postOf(ctx, in.Target)); err != nil {
-			return err
-		}
-		return events.Publish(ctx, s.d.Events, model.ContentRestored{
-			EventID: s.d.NewID(), OccurredAt: now, SanctionID: out.ID, Target: in.Target, Author: o.Author,
-			Category: policy.Category(out.Category), EnforcementID: in.EnforcementID, Cause: in.Cause,
-		})
-	})
-	return out, err
-}
-
-func (s *Service) HiddenContentsByHideIDs(ctx context.Context, hideIDs []uuid.UUID) ([]model.HiddenContent, error) {
-	rows, err := s.q(ctx).HiddenContentByHideIDs(ctx, hideIDs)
-	if err != nil {
-		return nil, fmt.Errorf("social：讀取被隱藏的內容：%w", err)
-	}
-	out := make([]model.HiddenContent, len(rows))
+	out := make([]model.ContentPreview, len(rows))
 	for i, r := range rows {
-		item := model.HiddenContent{HideID: r.HideID, Target: model.Target{Kind: model.TargetKind(r.ContentKind), ID: r.ContentID}, Body: r.Body, Text: r.ReasonText}
+		item := model.ContentPreview{Target: model.Target{Kind: model.TargetKind(r.ContentKind), ID: r.ContentID}, Body: r.Body}
 		if item.Target.Kind == model.TargetComment {
 			item.PostID = &r.PostID
 		} else {

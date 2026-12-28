@@ -1,4 +1,4 @@
-h1:a9en7Q/EMzPVNp07JusmP6o/qSjTxby56N//cZG3aN8=
+h1:H+RUn1b5OvqVLFoaCm2nBr/ZWG/jtvck+jtOUbj5PPk=
 20261023070203_social_baseline.sql h1:CIra6aCWuSpRgd51DksPZbNCuIdnkSR2TLQgi3bC+rw=
 20261023070227_social_objects.sql h1:5s5cVul35laWeofoLUcHbKmpxjifyUuVUeW4pXe6sNk=
 20261029121848_social_content_takedowns.sql h1:8W3YoJX6SlXl/NmloiRp9W+YKz1Th3lFOKYR6IiuE10=
@@ -23,3 +23,5 @@ h1:a9en7Q/EMzPVNp07JusmP6o/qSjTxby56N//cZG3aN8=
 20261226141304_social_moderation_state.sql h1:iEoOtPt3p+l6SDnRc+wXgD44U+VgoFF6lxq5LF9JXXA=
 20261227131232_social_drop_sanctions.sql h1:83meDgxK+4KoN8xo01ye1f6+9bTf+iFeM2kJRCiKlww=
 20261228042915_social_hides_drop_source_ref.sql h1:JPJALv+Y5igiQ4jpkRZWXJpyLkO7xMh9h/yLhCSJfbo=
+20261228070000_social_takedown_only_counting.sql h1:AmKFvuWK+NHAP/wqiHu+DGFgAPA+8baMvd6Pm/PMNIU=
+20261228075337_social_drop_hides.sql h1:tyYvbSkMKMekY0U6j9PB9va+pIQpg+XIwFMOE0zqN4A=

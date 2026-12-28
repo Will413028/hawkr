@@ -34,7 +34,6 @@ var kindPermissions = map[rq.Kind]adminperm.Permission{
 	rq.AuthorityTargetNotice:      adminperm.ModerationAuthorityOrdersList,
 	rq.MeasureAppeal:              adminperm.ModerationMeasuresList,
 	rq.MeasureLiftRequest:         adminperm.ModerationMeasuresList,
-	rq.HideAppeal:                 adminperm.ModerationCasesList,
 	rq.MeasureReview:              adminperm.ModerationMeasuresList,
 	rq.KYCApplication:             adminperm.SellerKYCApplicationsList,
 	rq.PaymentAccountCreateFailed: adminperm.PaymentAccountsGet,
@@ -261,11 +260,6 @@ func toProto(item rq.Item) (*adminpb.ReviewQueueItem, error) {
 			return nil, missing("measure_id 或 request_id")
 		}
 		out.Subject = &adminpb.ReviewQueueItem_MeasureRequest{MeasureRequest: &adminpb.MeasureRequestRef{MeasureId: item.MeasureID.String(), RequestId: item.RequestID.String()}}
-	case rq.HideAppeal:
-		if item.CaseID == nil || item.RequestID == nil {
-			return nil, missing("case_id 或 request_id")
-		}
-		out.Subject = &adminpb.ReviewQueueItem_HideAppeal{HideAppeal: &adminpb.HideAppealRef{CaseId: item.CaseID.String(), RequestId: item.RequestID.String()}}
 	case rq.MeasureReview:
 		if item.MeasureID == nil {
 			return nil, missing("measure_id")

@@ -44,9 +44,9 @@ func erase[E any](h func(context.Context, E) error) subscription {
 func (m *Module) subscriptions() []subscription {
 	in := m.intake
 	return []subscription{
-		notify(m.OnBuyerMeasureCreated, "buyer_measure_issued"),
+		notify(m.OnBuyerMeasureCreated, "buyer_measure_issued", "content_hidden"),
 		notify(m.OnBuyerMeasureRevised, "buyer_measure_revised"),
-		notify(m.OnBuyerMeasureEnded, "buyer_measure_ended"),
+		notify(m.OnBuyerMeasureEnded, "buyer_measure_ended", "content_restored"),
 		notify(m.OnEnforcementAppealDecided, "enforcement_appeal_decided"),
 		erase(m.PurgeTokensOnSuspended),
 
@@ -86,12 +86,6 @@ func (m *Module) subscriptions() []subscription {
 		notify(in.OnModerationReportReceived, "report_received", "store_report_received"),
 		notify(in.OnReportMarkedInsufficient, "report_insufficient", "store_report_insufficient"),
 		notify(in.OnCaseClosed, "moderation_case_closed_buyers", "moderation_case_closed_stores"),
-		notify(in.OnContentHidden, "content_hidden"),
-		notify(in.OnContentRestored, "content_restored"),
-		notify(in.OnReviewHidden, "content_hidden"),
-		notify(in.OnReviewRestored, "content_restored"),
-		notify(in.OnMessageHidden, "content_hidden"),
-		notify(in.OnMessageRestored, "content_restored"),
 		notify(in.OnPayoutAccountChanged, "payout_account_activated"),
 		notify(in.OnPayoutDeadlineApproaching, "payout_account_deadline"),
 		notify(in.OnRfqPublished, "rfq_invited"),

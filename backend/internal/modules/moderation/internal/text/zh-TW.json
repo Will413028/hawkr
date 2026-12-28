@@ -29,10 +29,6 @@
       "message": "這筆處分已提出過申覆，每筆處分只能申覆一次",
       "description": "買家申覆不可用：同一處分已申覆過。"
     },
-    "buyer_appeal.hide_restored": {
-      "message": "申覆成立",
-      "description": "隱藏的申覆成立時寫進內容擁有者的還原理由，只有後台看得到。"
-    },
     "buyer_appeal.not_found": {
       "message": "找不到這筆處分",
       "description": "買家申覆或讀取處分：處分不存在或不是本人的。"
@@ -458,7 +454,7 @@
     },
     "decide.action_invalid": {
       "message": "處置種類不合法",
-      "description": "處置種類不是 HIDE、WARN、RESTRICT、BAN、TAKEDOWN。"
+      "description": "處置種類不是 WARN、RESTRICT、BAN、TAKEDOWN。"
     },
     "decide.action_not_for_target": {
       "message": "這個處置不適用於這種對象",
@@ -491,10 +487,6 @@
     "decide.decision_invalid": {
       "message": "決定不合法",
       "description": "決定不是違規或不違規。"
-    },
-    "decide.hide_store_content": {
-      "message": "店家寫的內容不能隱藏，要用內容下架",
-      "description": "隱藏的對象是店家寫的內容。"
     },
     "decide.no_violation_has_measure": {
       "message": "本案建立的處分還在生效，請先撤銷才能結成不違規",
@@ -897,31 +889,6 @@
     "note.body_length": {
       "message": "內部註記必須是 1 到 2000 字。",
       "description": "新增內部註記（措施或案件）：內容是空的或超過 2000 字。"
-    },
-    "reverse.reason_required": {
-      "message": "撤銷原因必填，最多 {max} 個字",
-      "params": {
-        "max": {
-          "type": "integer"
-        }
-      },
-      "description": "撤銷原因空白、只有空白或超過上限。max 是 model.MaxTextRunes。"
-    },
-    "revoke_hide.already_revoked": {
-      "message": "這筆隱藏的認定已經撤銷過",
-      "description": "撤銷隱藏的認定已經是撤銷狀態。"
-    },
-    "revoke_hide.not_hide": {
-      "message": "只有隱藏的認定能撤銷隱藏",
-      "description": "撤銷隱藏的認定不是隱藏。"
-    },
-    "revoke_hide.violation_not_found": {
-      "message": "找不到這筆認定",
-      "description": "撤銷隱藏的認定不存在。"
-    },
-    "revoke_hide.violation_required": {
-      "message": "認定必填",
-      "description": "撤銷隱藏沒有認定 ID。"
     },
     "severity.note_length": {
       "message": "請填寫改嚴重度的原因，最多 2000 字。",

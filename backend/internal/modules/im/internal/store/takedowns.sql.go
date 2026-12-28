@@ -80,3 +80,35 @@ func (q *Queries) LockMessagesForTakedown(ctx context.Context, ids []uuid.UUID) 
 	}
 	return items, nil
 }
+
+const messageContentsByIDs = `-- name: MessageContentsByIDs :many
+SELECT m.id, c.store_id, COALESCE(m.content, '')::text AS body FROM im.messages AS m
+JOIN im.conversations AS c ON c.id = m.conversation_id
+WHERE m.id = ANY($1::uuid[])
+`
+
+type MessageContentsByIDsRow struct {
+	ID      uuid.UUID
+	StoreID int64
+	Body    string
+}
+
+func (q *Queries) MessageContentsByIDs(ctx context.Context, ids []uuid.UUID) ([]MessageContentsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, messageContentsByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MessageContentsByIDsRow{}
+	for rows.Next() {
+		var i MessageContentsByIDsRow
+		if err := rows.Scan(&i.ID, &i.StoreID, &i.Body); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

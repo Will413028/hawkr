@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -19,9 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -295,12 +292,13 @@ func TestPreviewIsDerivedFromTheLastMessage(t *testing.T) {
 	if pv := preview(); pv.Text == nil || *pv.Text != "秘密內容" || pv.SenderKind != im.PartyBuyer {
 		t.Fatalf("可見的預覽：%+v", pv)
 	}
-	h, err := f.m.Hide(ctx, im.HideInput{MessageID: last.ID, AdminID: 1, Category: string(policy.CommunityAssessable()[0])})
-	if err != nil || !h.Created {
-		t.Fatalf("%+v %v", h, err)
+	measure, err := f.hide(ctx, last.ID)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if again, err := f.m.Hide(ctx, im.HideInput{MessageID: last.ID, AdminID: 2, Category: string(policy.CommunityAssessable()[0])}); err != nil || again.Created || again.ID != h.ID {
-		t.Fatalf("重複隱藏要回既有那一筆：%+v %v", again, err)
+	var active *apperr.Error
+	if _, err := f.hide(ctx, last.ID); !errors.As(err, &active) || active.Reason != apperr.ReasonContentTakedownActive {
+		t.Fatalf("已下架的訊息不能再下架：%v", err)
 	}
 	if pv := preview(); !pv.Hidden || pv.Text != nil {
 		t.Fatalf("隱藏後的預覽洩漏內容：%+v", pv)
@@ -309,14 +307,11 @@ func TestPreviewIsDerivedFromTheLastMessage(t *testing.T) {
 	if err != nil || !msgs.Items[0].Hidden || msgs.Items[0].Text != nil {
 		t.Fatalf("隱藏的訊息要回墓碑：%+v %v", msgs, err)
 	}
-	if _, err := f.m.Restore(ctx, im.RestoreInput{HideID: f.activeHide(t, last.ID), MessageID: last.ID, AdminID: 1, Reason: "誤判"}); err != nil {
+	if err := f.release(ctx, measure, last.ID); err != nil {
 		t.Fatal(err)
 	}
 	if pv := preview(); pv.Hidden || pv.Text == nil {
 		t.Fatalf("還原後的預覽：%+v", pv)
-	}
-	if _, err := f.m.Restore(ctx, im.RestoreInput{HideID: f.activeHide(t, last.ID), MessageID: last.ID, AdminID: 1, Reason: "again"}); kindOf(err) != apperr.KindFailedPrecondition {
-		t.Fatalf("沒有未還原的隱藏：%v", err)
 	}
 	f.buyerDeleted(t, b1)
 	if err := f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1); err != nil {
@@ -783,35 +778,49 @@ func TestRetireSkipsAStoreHeldByASend(t *testing.T) {
 	}
 }
 
-func TestRestoringAnotherHideIDIsDistinctFromNotHidden(t *testing.T) {
+func TestReleasingAnotherMeasureLeavesTheMessageHidden(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	f.say(t, f.buyerParty(b1), f.s1, "first")
 	last := f.say(t, f.buyerParty(b1), f.s1, "內容")
-	if _, err := f.m.Restore(ctx, im.RestoreInput{HideID: uuid.NewV7(), MessageID: last.ID, AdminID: 1, Reason: "誤判"}); kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "沒有被隱藏") {
-		t.Fatalf("沒有隱藏：%v", err)
-	}
-	h, err := f.m.Hide(ctx, im.HideInput{MessageID: last.ID, AdminID: 1, Category: string(policy.CommunityAssessable()[0])})
+	measure, err := f.hide(ctx, last.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = f.m.Restore(ctx, im.RestoreInput{HideID: uuid.NewV7(), MessageID: last.ID, AdminID: 1, Reason: "誤判"})
-	if kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "沒有被隱藏") {
-		t.Fatalf("別的隱藏紀錄：%v", err)
-	}
-	msgs, err := f.m.ListMessages(ctx, f.conversation(t, b1, f.s1), f.buyerParty(b1), 0, 10)
-	stillHidden := false
-	for _, m := range msgs.Items {
-		if m.Seq == last.Seq {
-			stillHidden = m.Hidden
+	hidden := func() bool {
+		msgs, err := f.m.ListMessages(ctx, f.conversation(t, b1, f.s1), f.buyerParty(b1), 0, 10)
+		if err != nil {
+			t.Fatal(err)
 		}
+		for _, m := range msgs.Items {
+			if m.Seq == last.Seq {
+				return m.Hidden
+			}
+		}
+		t.Fatal("找不到訊息")
+		return false
 	}
-	if err != nil || !stillHidden {
-		t.Fatalf("用別的隱藏紀錄還原時隱藏仍在：%+v %v", msgs, err)
+	if err := f.release(ctx, uuid.NewV7(), last.ID); err != nil || !hidden() {
+		t.Fatalf("解除別的措施時隱藏仍在：%v", err)
 	}
-	if _, err := f.m.Restore(ctx, im.RestoreInput{HideID: h.ID, MessageID: last.ID, AdminID: 1, Reason: "誤判"}); err != nil {
-		t.Fatalf("用自己的隱藏紀錄可還原：%v", err)
+	if err := f.release(ctx, measure, last.ID); err != nil || hidden() {
+		t.Fatalf("解除自己的措施後可見：%v", err)
+	}
+}
+
+func TestABuyerTakedownRefusesAStoreMessage(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	f.say(t, f.buyerParty(b1), f.s1, "first")
+	reply := f.say(t, f.storeParty(t, f.s1), b1, "店家回覆")
+	var refused *im.TakedownContentError
+	if _, err := f.hide(ctx, reply.ID); !errors.As(err, &refused) {
+		t.Fatalf("買家處分不得下架店家的訊息：%v", err)
+	}
+	if n := f.scalar(t, "SELECT count(*) FROM im.content_takedowns"); n != 0 {
+		t.Fatalf("content_takedowns = %d", n)
 	}
 }
 
@@ -834,7 +843,7 @@ func TestMessageForReportReturnsTombstonesForHiddenContext(t *testing.T) {
 	}
 	target := f.say(t, buyerSide, f.s1, "被檢舉的訊息")
 	for _, id := range []uuid.UUID{hiddenText.ID, hiddenImage.ID} {
-		if _, err := f.m.Hide(ctx, f.hideInput(id)); err != nil {
+		if _, err := f.hide(ctx, id); err != nil {
 			t.Fatal(err)
 		}
 	}

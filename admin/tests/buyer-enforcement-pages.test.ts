@@ -333,49 +333,6 @@ test("案件頁：can_create_measure 為 false 時不看種類清單", async () 
 	assert.ok(buttonByText("建立處分") === undefined);
 });
 
-test("案件頁：裁定隱藏的申覆送 request_id，不帶 etag", async () => {
-	const decided: Req[] = [];
-	const finding = (canDecideAppeal: boolean) => ({
-		id: "f-1",
-		status: ViolationStatus.ENFORCED,
-		hiddenContent: true,
-		canDecideAppeal,
-		appeal: {
-			id: "req-1",
-			kind: MeasureRequestKind.APPEAL,
-			state: MeasureRequestState.PENDING,
-			reason: "這不是廣告",
-		},
-	});
-	const at = (canDecide: boolean) =>
-		transportOf({
-			getCase: () => ({
-				case: caseOf({ state: CaseState.CLOSED }),
-				findings: [finding(canDecide)],
-			}),
-			decideAppeal: (req) => {
-				decided.push(req);
-				return {};
-			},
-		});
-	await open(CasePage, at(false), { id: "c-1" });
-	assert.ok(bodyText().includes("這不是廣告"));
-	assert.ok(buttonByText("裁定申覆") === undefined);
-
-	await open(CasePage, at(true), { id: "c-1" });
-	await click("裁定申覆");
-	assert.ok(bodyText().includes("裁定理由（買家看得到）"));
-	const radio = dom.window.document.querySelectorAll('input[type="radio"]')[0];
-	await clickElement(radio as Element);
-	await pick("decide-measure-request-reason", "同意");
-	await click("確認裁定");
-	await until(() => decided.length === 1, "裁定");
-	assert.equal(decided[0]?.requestId, "req-1");
-	assert.equal(decided[0]?.decision, MeasureRequestState.ACCEPTED);
-	assert.equal(decided[0]?.etag, "");
-	assert.equal(decided[0]?.revokeFindings, false);
-});
-
 function buyerMeasure(patch: MessageInitShape<typeof MeasureSchema> = {}) {
 	return create(MeasureSchema, {
 		id: "m-1",
@@ -533,7 +490,7 @@ test("措施列表：買家措施的對象是買家", async () => {
 	await until(() => bodyText().includes("買家 b-1"), "列");
 });
 
-test("申覆待辦：措施的申覆連措施頁，隱藏的申覆連案件頁", () => {
+test("申覆待辦：措施的申覆連措施頁", () => {
 	const item = (subject: unknown) =>
 		create(ReviewQueueItemSchema, {
 			kind: ReviewQueueItemKind.MEASURE_APPEAL,
@@ -547,10 +504,6 @@ test("申覆待辦：措施的申覆連措施頁，隱藏的申覆連案件頁",
 			}),
 		),
 		"/admin/measures/m-1",
-	);
-	assert.equal(
-		itemHref(item({ case: "moderationCaseId", value: "c-1" })),
-		"/admin/moderation/cases/c-1",
 	);
 });
 
@@ -688,4 +641,45 @@ test("案件與檢舉列表：清除的快照才說內容已清除，沒有文�
 		assert.equal(bodyText().split("沒有文字內容").length, 2);
 	}
 	navigation.search = "";
+});
+
+test("措施頁：買家內容下架寫隱藏內容，接受申覆是恢復內容並帶 etag", async () => {
+	const decided: Req[] = [];
+	await open(
+		MeasurePage,
+		transportOf({
+			getMeasure: () => ({
+				measure: buyerMeasure({
+					kind: MeasureKind.CONTENT_TAKEDOWN,
+					state: MeasureState.ISSUED,
+					endTime: undefined,
+					canDecideAppeal: true,
+					requests: [
+						{
+							id: "req-3",
+							kind: MeasureRequestKind.APPEAL,
+							state: MeasureRequestState.PENDING,
+						},
+					],
+				}),
+			}),
+			decideAppeal: (req) => {
+				decided.push(req);
+				return {};
+			},
+		}),
+		{ id: "m-1" },
+	);
+	assert.ok(bodyText().includes("隱藏內容"));
+	assert.ok(!bodyText().includes("下架內容"));
+	await click("裁定申覆");
+	assert.ok(bodyText().includes("接受（撤銷隱藏，恢復內容）"));
+	await clickElement(
+		dom.window.document.querySelectorAll('input[type="radio"]')[0] as Element,
+	);
+	await pick("decide-measure-request-reason", "同意");
+	await click("確認裁定");
+	await until(() => decided.length === 1, "裁定");
+	assert.equal(decided[0]?.requestId, "req-3");
+	assert.equal(decided[0]?.etag, "m-etag");
 });

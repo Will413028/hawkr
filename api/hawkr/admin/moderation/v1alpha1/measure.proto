@@ -591,7 +591,7 @@ message DecideAppealRequest {
   string reason = 3 [(google.api.field_behavior) = REQUIRED];
   // ACCEPTED 時是否一併撤銷這個措施自己建立的認定（並連帶撤銷引用它們的其他措施）；只在措施的 can_revoke_findings 為 true 時可以設，REJECTED 時不可以設，否則回 invalid_argument。
   bool revoke_findings = 4;
-  string etag = 5 [(google.api.field_behavior) = OPTIONAL];
+  string etag = 5 [(google.api.field_behavior) = REQUIRED];
 }
 
 message DecideAppealResponse {

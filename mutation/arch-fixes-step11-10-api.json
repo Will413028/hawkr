@@ -64,24 +64,6 @@
       "why": "快照的最新送出要區分店家與買家檢舉人"
     },
     {
-      "id": "hide-appeal-item-without-its-request",
-      "stack": "go",
-      "file": "backend/internal/httpapi/reviewqueue/review_queue.go",
-      "old": "if item.CaseID == nil || item.RequestID == nil {\n\t\t\treturn nil, missing(\"case_id 或 request_id\")\n\t\t}\n\t\tout.Subject = &adminpb.ReviewQueueItem_HideAppeal",
-      "new": "if item.CaseID == nil {\n\t\t\treturn nil, missing(\"case_id 或 request_id\")\n\t\t}\n\t\tout.Subject = &adminpb.ReviewQueueItem_HideAppeal",
-      "test": "internal/httpapi/reviewqueue ^TestAHideAppealItemCarriesItsCaseAndRequest$",
-      "why": "隱藏申覆的待辦要帶案件與申覆兩個 ID"
-    },
-    {
-      "id": "hide-appeal-queued-as-measure-appeal",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/moderation/db/migrations/20261228043612_moderation_review_hide_appeal_and_linked_accounts.sql",
-      "old": "SELECT 'HIDE_APPEAL'::text",
-      "new": "SELECT 'MEASURE_APPEAL'::text",
-      "test": "internal/app ^TestKindsMatchTheSource$",
-      "why": "隱藏的申覆是自己的待辦種類"
-    },
-    {
       "id": "admin-takedown-choice-ignores-the-seq",
       "stack": "admin",
       "file": "admin/src/app/admin/moderation/case-decide.ts",
@@ -107,15 +89,6 @@
       "new": "reportPage.length > 0,",
       "test": "tests/moderation-case-operations.test.ts 標記遇到版本衝突而重讀後不能再標記",
       "why": "標記衝突後依重讀的檢舉判斷能否再標"
-    },
-    {
-      "id": "admin-hide-appeal-links-to-the-request",
-      "stack": "admin",
-      "file": "admin/src/app/admin/queue/queue-item.ts",
-      "old": "return `/admin/moderation/cases/${subject.value.caseId}`;",
-      "new": "return `/admin/moderation/cases/${subject.value.requestId}`;",
-      "test": "tests/review-queue-page.test.ts itemHref",
-      "why": "隱藏申覆連到案件頁"
     }
   ]
 }

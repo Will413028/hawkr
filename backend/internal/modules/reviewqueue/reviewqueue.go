@@ -35,7 +35,6 @@ const (
 	AuthorityTargetNotice      = model.AuthorityTargetNotice
 	MeasureAppeal              = model.MeasureAppeal
 	MeasureLiftRequest         = model.MeasureLiftRequest
-	HideAppeal                 = model.HideAppeal
 	MeasureReview              = model.MeasureReview
 	KYCApplication             = model.KYCApplication
 	PaymentAccountCreateFailed = model.PaymentAccountCreateFailed

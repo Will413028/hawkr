@@ -5,7 +5,9 @@ import { useState } from "react";
 import { Button, Dialog } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import { GovernanceNoticeBanner } from "../../merchants/[id]/GovernanceNotice";
+import { isBuyerTakedown } from "../../merchants/[id]/measure";
 import {
+	BUYER_TAKEDOWN_ACCEPT_LABEL,
 	canSubmitDecision,
 	DECIDE_REJECT_LABEL,
 	DECIDE_REVOKE_FINDINGS_LABEL,
@@ -15,14 +17,13 @@ import {
 	decideAcceptLabel,
 	decideReasonLabel,
 	decideTitle,
-	HIDE_APPEAL_ACCEPT_LABEL,
 	REMEDIATION_REJECT_HINT,
 	validateDecision,
 } from "../measure-actions";
 
 interface DecideMeasureRequestDialogProps {
 	kind: DecideKind;
-	measure?: Measure;
+	measure: Measure;
 	onClose: () => void;
 
 	onConfirm: (form: DecideForm) => Promise<void>;
@@ -65,12 +66,13 @@ export default function DecideMeasureRequestDialog({
 		}
 	};
 
-	const party = !measure || measure.buyerId ? "買家" : "賣家";
-	const acceptLabel = measure
-		? decideAcceptLabel(kind)
-		: HIDE_APPEAL_ACCEPT_LABEL;
+	const party = measure.buyerId ? "買家" : "賣家";
+	const acceptLabel = isBuyerTakedown(measure)
+		? BUYER_TAKEDOWN_ACCEPT_LABEL
+		: decideAcceptLabel(kind);
+
 	const showRevokeFindings =
-		kind === "appeal" && accept === true && measure?.canRevokeFindings === true;
+		kind === "appeal" && accept === true && measure.canRevokeFindings === true;
 	const reasonError = reason.trim() === "" ? undefined : validateDecision(form);
 	const shownError = error ?? reasonError ?? null;
 

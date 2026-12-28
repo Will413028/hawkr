@@ -122,10 +122,7 @@ type (
 	ForumInput        = model.ForumInput
 	Target            = model.Target
 	TargetKind        = model.TargetKind
-	HideInput         = model.HideInput
-	RestoreInput      = model.RestoreInput
-	Hide              = model.Hide
-	HiddenContent     = model.HiddenContent
+	ContentPreview    = model.ContentPreview
 	ContentOwner      = model.ContentOwner
 	ContentAuthor     = model.ContentAuthor
 	ForumThread       = model.ForumThread
@@ -484,16 +481,8 @@ func (m *Module) AvailableLinks(ctx context.Context, postIDs []uuid.UUID, thread
 	return m.sanction.AvailableLinks(ctx, postIDs, threads)
 }
 
-func (m *Module) Hide(ctx context.Context, in HideInput) (Hide, error) {
-	return m.sanction.Hide(ctx, in)
-}
-
-func (m *Module) Restore(ctx context.Context, in RestoreInput) (Hide, error) {
-	return m.sanction.Restore(ctx, in)
-}
-
-func (m *Module) HiddenContentsByHideIDs(ctx context.Context, hideIDs []uuid.UUID) ([]HiddenContent, error) {
-	return m.sanction.HiddenContentsByHideIDs(ctx, hideIDs)
+func (m *Module) ContentPreviews(ctx context.Context, ids []uuid.UUID) ([]ContentPreview, error) {
+	return m.sanction.ContentPreviews(ctx, ids)
 }
 
 func (m *Module) RecountAll(ctx context.Context) (RecountReport, error) {
@@ -549,8 +538,16 @@ func (m *Module) applyTakedown(ctx context.Context, takedown contentaction.Taked
 			refs = append(refs, evidence.Ref{Kind: c.Kind, ID: c.ID})
 		}
 	}
-	if err := m.stats.ApplyTakedowns(ctx, takedown.MeasureID, takedown.StoreID, takedown.OccurredAt, contents); err != nil {
+	party := stats.Party{StoreID: takedown.StoreID, BuyerID: takedown.BuyerID}
+	err := m.stats.ApplyTakedowns(ctx, takedown.MeasureID, party, takedown.OccurredAt, contents)
+	if errors.Is(err, stats.ErrBuyerContentGone) {
+		return apperr.ForUser(apperr.KindNotFound, text.HideContentNotFound())
+	}
+	if err != nil {
 		return err
+	}
+	if takedown.BuyerID > 0 {
+		return nil
 	}
 	if err := m.evidence.RegisterFingerprints(ctx, takedown); err != nil {
 		return err

@@ -17,8 +17,5 @@ func decideMeasureAppeal(ctx context.Context, module *Module, measureID uuid.UUI
 		in.RequestID = appeal.ID
 	}
 	result, err := module.DecideAppeal(ctx, in)
-	if err != nil || result.Measure == nil {
-		return Measure{}, err
-	}
-	return *result.Measure, nil
+	return result.Measure, err
 }

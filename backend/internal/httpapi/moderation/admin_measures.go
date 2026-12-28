@@ -543,11 +543,9 @@ func (h *Admin) DecideAppeal(ctx context.Context, req *connect.Request[adminpb.D
 	if err != nil {
 		return nil, err
 	}
-	var version int64
-	if req.Msg.GetEtag() != "" {
-		if version, err = rpc.RequiredVersionField(req.Msg.GetEtag(), "etag"); err != nil {
-			return nil, err
-		}
+	version, err := rpc.RequiredVersionField(req.Msg.GetEtag(), "etag")
+	if err != nil {
+		return nil, err
 	}
 	decided, err := h.sanctions.DecideAppeal(ctx, moderation.DecideAppealInput{
 		Action:    req.Spec().Procedure,
@@ -558,10 +556,8 @@ func (h *Admin) DecideAppeal(ctx context.Context, req *connect.Request[adminpb.D
 		return nil, rpc.WithFieldPaths(err, decideAppealPaths)
 	}
 	out := &adminpb.DecideAppealResponse{}
-	if decided.Measure != nil {
-		if out.Measure, err = measurepb.AdminMeasure(ctx, h.links, *decided.Measure); err != nil {
-			return nil, err
-		}
+	if out.Measure, err = measurepb.AdminMeasure(ctx, h.links, decided.Measure); err != nil {
+		return nil, err
 	}
 	return connect.NewResponse(out), nil
 }

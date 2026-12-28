@@ -62,18 +62,6 @@ type ImEvidenceSnapshot struct {
 	CreatedAt     time.Time
 }
 
-type ImHide struct {
-	ID             uuid.UUID
-	MessageID      uuid.UUID
-	ReasonCategory string
-	ReasonText     string
-	AdminID        int64
-	HiddenAt       time.Time
-	RestoredAt     *time.Time
-	RestoredBy     *int64
-	RestoreReason  *string
-}
-
 type ImMessage struct {
 	ID             uuid.UUID
 	ConversationID uuid.UUID

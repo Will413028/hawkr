@@ -139,7 +139,7 @@
       "id": "restriction-not-notified",
       "stack": "go",
       "file": "backend/internal/modules/notification/subscriptions.go",
-      "old": "\t\tnotify(m.OnBuyerMeasureCreated, \"buyer_measure_issued\"),\n",
+      "old": "\t\tnotify(m.OnBuyerMeasureCreated, \"buyer_measure_issued\", \"content_hidden\"),\n",
       "new": "",
       "test": "internal/modules/notification ^TestSubscriptionsMatchTheEventAdjudication$",
       "why": "措施成立不通知"

@@ -40,7 +40,6 @@ type Cases interface {
 	Case(ctx context.Context, id uuid.UUID) (moderation.CaseDetail, error)
 	CaseReports(ctx context.Context, in moderation.CaseReportListInput) (moderation.CaseReportPage, error)
 	DecideCase(ctx context.Context, in moderation.DecideInput) (moderation.CaseDetail, error)
-	RevokeHide(ctx context.Context, in moderation.RevokeHideInput) (moderation.CaseDetail, error)
 	ReportEntries(ctx context.Context, f moderation.ReportEntryFilter, after *moderation.ReportCursor, size int32) (moderation.ReportEntryPage, error)
 	CreatableMeasureKinds(ctx context.Context, c moderation.Case) ([]moderation.MeasureKind, error)
 	LiveBuyerAccountID(ctx context.Context, buyerID int64) (int64, error)
@@ -131,10 +130,8 @@ func NewAdmin(d AdminDeps) (*Admin, error) {
 }
 
 var (
-	listPaths       = rpc.FieldPaths{"State": "state", "TargetKinds": "target_kinds", "Order": "order", "Severities": "severities", "Categories": "categories"}
-	revokeHidePaths = rpc.FieldPaths{"ViolationID": "violation_id", "Reason": "reason"}
-	decidePaths     = rpc.FieldPaths{"CaseID": "id", "Version": "etag", "Decision": "decision", "Note": "note", "Action": "measure"}
-	decideHidePaths = decideActionPaths("hide", "hide", "hide.reason", nil)
+	listPaths   = rpc.FieldPaths{"State": "state", "TargetKinds": "target_kinds", "Order": "order", "Severities": "severities", "Categories": "categories"}
+	decidePaths = rpc.FieldPaths{"CaseID": "id", "Version": "etag", "Decision": "decision", "Note": "note", "Action": "measure"}
 
 	decideWarningPaths     = decideBuyerPaths("warning")
 	decideRestrictionPaths = decideBuyerPaths("restriction")
@@ -280,24 +277,6 @@ func (h *Admin) ListCaseReports(ctx context.Context, req *connect.Request[adminp
 	return connect.NewResponse(out), nil
 }
 
-func (h *Admin) RevokeHide(ctx context.Context, req *connect.Request[adminpb.RevokeHideRequest]) (*connect.Response[adminpb.RevokeHideResponse], error) {
-	admin, err := rpc.RequireAdmin(ctx)
-	if err != nil {
-		return nil, err
-	}
-	id, err := rpc.ParseUUID("violation_id", req.Msg.GetViolationId())
-	if err != nil {
-		return nil, err
-	}
-	d, err := h.cases.RevokeHide(ctx, moderation.RevokeHideInput{
-		ViolationID: id, Actor: adminaudit.Actor{AdminID: admin, Action: req.Spec().Procedure}, Reason: req.Msg.GetReason(),
-	})
-	if err != nil {
-		return nil, rpc.WithFieldPaths(err, revokeHidePaths)
-	}
-	return connect.NewResponse(&adminpb.RevokeHideResponse{Case: casePB(d.Case)}), nil
-}
-
 func (h *Admin) DecideCase(ctx context.Context, req *connect.Request[adminpb.DecideCaseRequest]) (*connect.Response[adminpb.DecideCaseResponse], error) {
 	admin, err := rpc.RequireAdmin(ctx)
 	if err != nil {
@@ -334,38 +313,34 @@ func (h *Admin) DecideCase(ctx context.Context, req *connect.Request[adminpb.Dec
 const unsetAction = moderation.Action("UNSPECIFIED")
 
 func decideAction(msg *adminpb.DecideCaseRequest, in *moderation.DecideInput) rpc.FieldPaths {
-	switch action := msg.GetAction().(type) {
-	case *adminpb.DecideCaseRequest_Hide:
-		in.Action, in.Text = moderation.ActionHide, action.Hide.GetReason()
-		in.Category = rpc.EnumFromProto[policy.Category](action.Hide.GetCategory())
-		in.Severity = rpc.EnumFromProto[string](action.Hide.GetSeverity())
-		return decideHidePaths
-	case *adminpb.DecideCaseRequest_Measure:
-		in.Action, in.Text = unsetAction, action.Measure.GetReason()
-		switch target := action.Measure.GetTarget().(type) {
-		case *adminpb.CaseMeasureAction_Buyer:
-			spec := target.Buyer
-			in.Category = rpc.EnumFromProto[policy.Category](spec.GetCategory())
-			in.Severity = rpc.EnumFromProto[string](spec.GetSeverity())
-			switch kind := spec.GetKind().(type) {
-			case *adminpb.BuyerMeasureSpec_Warning:
-				in.Action = moderation.ActionWarn
-				return decideWarningPaths
-			case *adminpb.BuyerMeasureSpec_Restriction:
-				in.Action = moderation.ActionRestrict
-				in.EndsAt, in.UntilLifted = buyerPeriod(kind.Restriction)
-				return decideRestrictionPaths
-			case *adminpb.BuyerMeasureSpec_Suspension:
-				in.Action = moderation.ActionBan
-				in.EndsAt, in.UntilLifted = buyerPeriod(kind.Suspension)
-				return decideSuspensionPaths
-			}
-		case *adminpb.CaseMeasureAction_ContentTakedown:
-			in.Action = moderation.ActionTakedown
-			in.Category = rpc.EnumFromProto[policy.Category](target.ContentTakedown.GetCategory())
-			in.Severity = rpc.EnumFromProto[string](target.ContentTakedown.GetSeverity())
-			return decideTakedownPaths
+	action := msg.GetMeasure()
+	if action == nil {
+		return decidePaths
+	}
+	in.Action, in.Text = unsetAction, action.GetReason()
+	switch target := action.GetTarget().(type) {
+	case *adminpb.CaseMeasureAction_Buyer:
+		spec := target.Buyer
+		in.Category = rpc.EnumFromProto[policy.Category](spec.GetCategory())
+		in.Severity = rpc.EnumFromProto[string](spec.GetSeverity())
+		switch kind := spec.GetKind().(type) {
+		case *adminpb.BuyerMeasureSpec_Warning:
+			in.Action = moderation.ActionWarn
+			return decideWarningPaths
+		case *adminpb.BuyerMeasureSpec_Restriction:
+			in.Action = moderation.ActionRestrict
+			in.EndsAt, in.UntilLifted = buyerPeriod(kind.Restriction)
+			return decideRestrictionPaths
+		case *adminpb.BuyerMeasureSpec_Suspension:
+			in.Action = moderation.ActionBan
+			in.EndsAt, in.UntilLifted = buyerPeriod(kind.Suspension)
+			return decideSuspensionPaths
 		}
+	case *adminpb.CaseMeasureAction_ContentTakedown:
+		in.Action = moderation.ActionTakedown
+		in.Category = rpc.EnumFromProto[policy.Category](target.ContentTakedown.GetCategory())
+		in.Severity = rpc.EnumFromProto[string](target.ContentTakedown.GetSeverity())
+		return decideTakedownPaths
 	}
 	return decidePaths
 }
@@ -431,11 +406,7 @@ func findingsPB(findings []moderation.CaseFinding) []*adminpb.CaseFinding {
 		out[i] = &adminpb.CaseFinding{
 			Id: f.ID.String(), Category: rpc.EnumToProto[commonpb.PolicyCategory](f.Category),
 			Severity: rpc.EnumToProto[modsharedpb.ViolationSeverity](f.Severity), Status: status,
-			CreateTime: timestamppb.New(f.CreatedAt), HiddenContent: f.Hidden, CanRevokeHide: f.CanRevokeHide(), RevokeNote: f.RevokeNote,
-		}
-		if f.Appeal != nil {
-			out[i].Appeal = measurepb.ToAdminRequest(*f.Appeal)
-			out[i].CanDecideAppeal = f.Appeal.State == moderation.RequestPending
+			CreateTime: timestamppb.New(f.CreatedAt),
 		}
 		if f.MeasureID != nil {
 			id := f.MeasureID.String()

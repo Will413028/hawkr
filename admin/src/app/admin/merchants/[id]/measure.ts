@@ -19,7 +19,6 @@ import {
 	type ViolationSeverity,
 } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { MeasureKind as SellerMeasureKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import {
 	adminModerationMeasureKindLabel,
@@ -32,6 +31,7 @@ import {
 	sellerMeasureAppealDeadline,
 } from "@hawkr/ui-text/keys";
 import { formatStaff } from "@hawkr/ui-text/zh-TW";
+import { caseActionText } from "@/app/admin/moderation/moderation-text";
 import { formatDateTimeShort } from "@/lib/format";
 import { staffTextOrUnknown, unknownText } from "@/lib/ui-text";
 
@@ -87,14 +87,20 @@ export function measureBasisLabel(basis: MeasureBasis): string {
 }
 
 export function measureBasisText(
-	measure: Pick<Measure, "kind" | "basis" | "riskGround" | "terminationGround">,
+	measure: Pick<
+		Measure,
+		"kind" | "basis" | "riskGround" | "terminationGround"
+	> &
+		Partial<Pick<Measure, "buyerId">>,
 ): string {
 	const kindMessage = adminModerationMeasureKindLabel(measure.kind);
 	const basisMessage = moderationMeasureBasis(measure.basis);
 	if (kindMessage === undefined || basisMessage === undefined) {
 		return unknownText();
 	}
-	const kind = formatStaff(kindMessage);
+	const kind = isBuyerTakedown(measure)
+		? caseActionText("hide")
+		: formatStaff(kindMessage);
 	const basis = formatStaff(basisMessage);
 	if (measure.kind === MeasureKind.TERMINATION) {
 		return `${kind}・${basis}：${terminationGroundLabel(measure.terminationGround)}`;
@@ -117,7 +123,14 @@ export function violationSeverityText(severity: ViolationSeverity): string {
 	return staffTextOrUnknown(moderationViolationSeverity(severity));
 }
 
-export function measureKindLabel(kind: MeasureKind): string {
+export function isBuyerTakedown(
+	measure: Pick<Measure, "kind"> & Partial<Pick<Measure, "buyerId">>,
+): boolean {
+	return measure.kind === MeasureKind.CONTENT_TAKEDOWN && !!measure.buyerId;
+}
+
+export function measureKindLabel(kind: MeasureKind, buyerId = ""): string {
+	if (isBuyerTakedown({ kind, buyerId })) return caseActionText("hide");
 	return staffTextOrUnknown(adminModerationMeasureKindLabel(kind));
 }
 

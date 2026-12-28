@@ -67,7 +67,7 @@
       "id": "review-reply-diagnosis-ignores-takedown-fact",
       "stack": "go-integration",
       "file": "backend/internal/modules/review/internal/store/own.sql.go",
-      "old": "WHERE td.review_id = r.id) AS reply_taken_down",
+      "old": "WHERE td.review_id = r.id AND td.content_kind = 'REVIEW_REPLY') AS reply_taken_down",
       "new": "WHERE FALSE) AS reply_taken_down",
       "test": "internal/modules/review ^TestReplyRefusalIsDiagnosedAuthorInactiveThenHiddenThenReplyTakenDown$",
       "why": "診斷查不到回覆被下架的事實"

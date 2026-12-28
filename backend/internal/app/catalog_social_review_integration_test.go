@@ -20,6 +20,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -284,8 +286,15 @@ func TestReviewProjectsRatingToCatalogAsynchronouslyAndToleratesMissingProduct(t
 		t.Fatalf("Submit 後評分應為 (4.5, 2)：avg=%v count=%d", got.RatingAverage, got.ReviewCount)
 	}
 
-	hidden, err := f.review.Hide(ctx, review.HideInput{ReviewID: r1.ID, AdminID: 9, Category: "SPAM", Text: "垃圾訊息"})
-	if err != nil {
+	var author int64
+	if err := f.d.Pool().QueryRow(ctx, "SELECT buyer_id FROM review.reviews WHERE id = $1", r1.ID).Scan(&author); err != nil {
+		t.Fatal(err)
+	}
+	measure, body := uuid.NewV7(), []contentkind.ContentRef{{Kind: contentkind.Review, ID: r1.ID}}
+	if err := f.d.InTx(ctx, func(ctx context.Context) error {
+		_, err := f.review.ApplyTakedown(ctx, contentaction.Takedown{MeasureID: measure, BuyerID: author, OccurredAt: time.Now(), Contents: body})
+		return err
+	}); err != nil {
 		t.Fatal(err)
 	}
 	f.runRatings(ctx)
@@ -294,10 +303,12 @@ func TestReviewProjectsRatingToCatalogAsynchronouslyAndToleratesMissingProduct(t
 		t.Fatal(err)
 	}
 	if got.RatingAverage != 4.0 || got.ReviewCount != 1 {
-		t.Fatalf("Hide 後評分應為 (4.0, 1)：avg=%v count=%d", got.RatingAverage, got.ReviewCount)
+		t.Fatalf("下架後評分應為 (4.0, 1)：avg=%v count=%d", got.RatingAverage, got.ReviewCount)
 	}
 
-	if _, err := f.review.Restore(ctx, review.RestoreInput{HideID: hidden.ID, ReviewID: r1.ID, AdminID: 9, Reason: "誤判"}); err != nil {
+	if err := f.d.InTx(ctx, func(ctx context.Context) error {
+		return f.review.ReleaseTakedown(ctx, contentaction.Release{MeasureID: measure, Contents: body})
+	}); err != nil {
 		t.Fatal(err)
 	}
 	f.runRatings(ctx)
@@ -306,7 +317,7 @@ func TestReviewProjectsRatingToCatalogAsynchronouslyAndToleratesMissingProduct(t
 		t.Fatal(err)
 	}
 	if got.RatingAverage != 4.5 || got.ReviewCount != 2 {
-		t.Fatalf("Restore 後評分應為 (4.5, 2)：avg=%v count=%d", got.RatingAverage, got.ReviewCount)
+		t.Fatalf("解除下架後評分應為 (4.5, 2)：avg=%v count=%d", got.RatingAverage, got.ReviewCount)
 	}
 
 	if _, err := f.review.Submit(ctx, review.SubmitInput{BuyerID: b2, OrderNo: "ORD-MISSING", OrderItemID: reviewItemID(3), Rating: 5, Content: "不存在商品"}); err != nil {

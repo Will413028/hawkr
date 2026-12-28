@@ -196,14 +196,14 @@ func TestARulingAndTheEndNoticeRunTogether(t *testing.T) {
 	}
 }
 
-type hideRuling struct {
-	f           *moderationDecideFixture
-	accountID   int64
-	violationID uuid.UUID
-	requestID   uuid.UUID
+type takedownRuling struct {
+	f         *moderationDecideFixture
+	accountID int64
+	measureID uuid.UUID
+	requestID uuid.UUID
 }
 
-func newHideRuling(t *testing.T) hideRuling {
+func newTakedownRuling(t *testing.T) takedownRuling {
 	t.Helper()
 	ctx := context.Background()
 	f := newModerationDecideFixture(t)
@@ -217,31 +217,31 @@ func newHideRuling(t *testing.T) hideRuling {
 	c := f.submit(t, reporter, moderation.Target{Kind: moderation.TargetComment, ContentID: comment.ID}, policy.Harassment).Case
 	moderationDecideMustV[moderation.CaseDetail](t)(f.module.DecideCase(ctx, moderation.DecideInput{
 		CaseID: c.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: moderation.DecisionViolation, Category: policy.Harassment,
-		Action: moderation.ActionHide, Severity: string(moderation.SeverityValues()[0]), Text: "騷擾",
+		Action: moderation.ActionTakedown, Severity: string(moderation.SeverityValues()[0]), Text: "騷擾",
 	}))
-	out := hideRuling{f: f, accountID: accountID}
-	if err := f.db.Pool().QueryRow(ctx, "SELECT id FROM moderation.violations WHERE case_id = $1 AND hide_id IS NOT NULL", c.ID).Scan(&out.violationID); err != nil {
+	out := takedownRuling{f: f, accountID: accountID}
+	if err := f.db.Pool().QueryRow(ctx, "SELECT measure_id FROM moderation.case_measures WHERE case_id = $1", c.ID).Scan(&out.measureID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.module.SubmitEnforcementAppeal(ctx, moderation.SubmitEnforcementAppeal{
-		AccountID: accountID, BuyerID: author, EnforcementID: out.violationID, Reason: "我不同意", RequestID: uuid.New(),
+		AccountID: accountID, BuyerID: author, EnforcementID: out.measureID, Reason: "我不同意", RequestID: uuid.New(),
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.db.Pool().QueryRow(ctx, "SELECT id FROM moderation.measure_requests WHERE hide_violation_id = $1", out.violationID).Scan(&out.requestID); err != nil {
+	if err := f.db.Pool().QueryRow(ctx, "SELECT id FROM moderation.measure_requests WHERE measure_id = $1", out.measureID).Scan(&out.requestID); err != nil {
 		t.Fatal(err)
 	}
 	return out
 }
 
-func (h hideRuling) accept() error {
+func (h takedownRuling) accept() error {
 	_, err := h.f.module.DecideAppeal(context.Background(), moderation.DecideAppealInput{
-		Action: "/test/DecideAppeal", RequestID: h.requestID, AdminID: 9, Outcome: moderation.RequestAccepted, Reason: "裁定",
+		Action: "/test/DecideAppeal", RequestID: h.requestID, AdminID: 9, ExpectedVersion: 1, Outcome: moderation.RequestAccepted, Reason: "裁定",
 	})
 	return err
 }
 
-func (h hideRuling) assertSettled(t *testing.T, failures ...error) {
+func (h takedownRuling) assertSettled(t *testing.T, failures ...error) {
 	t.Helper()
 	for _, err := range failures {
 		if err != nil && apperr.KindOf(err) == apperr.KindInternal {
@@ -254,9 +254,9 @@ func (h hideRuling) assertSettled(t *testing.T, failures ...error) {
 	h.f.assertNoLockProblems(t)
 }
 
-func TestAHideRulingAndAccountDeletionRunTogether(t *testing.T) {
+func TestATakedownRulingAndAccountDeletionRunTogether(t *testing.T) {
 	t.Parallel()
-	h := newHideRuling(t)
+	h := newTakedownRuling(t)
 	var decideErr, closeErr error
 	runTogether(
 		func() { decideErr = h.accept() },
@@ -274,22 +274,22 @@ func TestAHideRulingAndAccountDeletionRunTogether(t *testing.T) {
 	h.assertSettled(t, decideErr, closeErr)
 }
 
-func TestAHideRulingAndARevocationOfTheHideRunTogether(t *testing.T) {
+func TestATakedownRulingAndARevocationOfTheTakedownRunTogether(t *testing.T) {
 	t.Parallel()
-	h := newHideRuling(t)
+	h := newTakedownRuling(t)
 	var decideErr, revokeErr error
 	runTogether(
 		func() { decideErr = h.accept() },
 		func() {
-			_, revokeErr = h.f.module.RevokeHide(context.Background(), moderation.RevokeHideInput{
-				ViolationID: h.violationID, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/RevokeHide"}, Reason: "誤判",
+			_, revokeErr = h.f.module.RevokeBuyerMeasure(context.Background(), moderation.RevokeBuyerMeasureInput{
+				Actor: adminaudit.Actor{AdminID: 9, Action: "/test/RevokeBuyerMeasure"}, MeasureID: h.measureID, ExpectedVersion: 1, Reason: moderation.RevokeAdminCorrection,
 			})
 		},
 	)
 	if decideErr != nil && revokeErr != nil {
 		t.Fatalf("至少一個要完成：%v / %v", decideErr, revokeErr)
 	}
-	if n := h.f.count(t, "SELECT count(*) FROM moderation.violations WHERE id = $1 AND status = 'REVOKED'", h.violationID); n != 1 {
+	if n := h.f.count(t, "SELECT count(*) FROM moderation.violations WHERE origin_measure_id = $1 AND status = 'REVOKED'", h.measureID); n != 1 {
 		t.Fatalf("認定要撤銷：%v / %v", decideErr, revokeErr)
 	}
 	h.assertSettled(t, decideErr, revokeErr)

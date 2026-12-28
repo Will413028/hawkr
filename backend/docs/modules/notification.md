@@ -16,7 +16,7 @@
 - 偏好分類（D4、D18、D29）：交易必要（`ORDER`、`SHIPMENT`、`AFTERSALES`、`PAYOUT`、`ACCOUNT`，店家另有 `SHIPMENT_ANOMALY`）收件匣與 email 不可關；互動（`CHAT`、`REVIEW`、`COMMENT`、`LIKE`、`FOLLOW`、`FOLLOWED_STORE_POST`、`PROCUREMENT`）可關；行銷（`COUPON`、`RESTOCK`）預設開、可關；`ANNOUNCEMENT` 收件匣不可關、推播可關、不寄 email。規則在 `model.Delivers`、`model.Disableable`，與 proto 同步。
 - 呈現分類是 10 個 enum（D6），不是每型別一個值；推播與串流訊號另帶狀態重讀提示（`ORDER`、`AFTER_SALE`、`SELLER_STATUS`，可為空）。
 - 買家措施型別（分類 `ACCOUNT`，受眾只有 BUYER，收件匣與 email，深連結是該筆處分詳情）：`buyer_measure_issued`（`moderation.BuyerMeasureCreated`，冪等鍵是措施 ID）、`buyer_measure_revised`（`BuyerMeasureRevised`，措施 ID 加版次）、`buyer_measure_ended`（`BuyerMeasureEnded`，原因是撤銷或到期，冪等鍵是措施 ID 加原因；刪帳號造成的結束與申覆成立的撤銷不寫意圖，`TestAccountDeletionEndingAMeasureNotifiesNobody`、`TestAnAcceptedAppealSendsOnlyTheAppealResult`）。每一筆都通知；另有限制或停權仍生效時內文寫明。限制的內文說明不能做的事，以及既有訂單與店家身分不受影響。
-- 買家處分通知（上列三型、`enforcement_appeal_decided`、`content_hidden`、`content_restored`）都連到該筆詳情；成立、修改、到期結束與隱藏在寫入時仍可申覆者寫出申覆期限，撤銷的不寫。隱藏事件帶認定 ID 與期限，不用擁有者的隱藏紀錄 ID。每個通知型別都要分類（`TestEveryNotificationIsClassifiedAndEnforcementOnesLinkToTheirDetail`、`TestMeasureNoticesStateTheAppealDeadlineOnlyWhenOneIsGiven`、`TestHiddenNoticeNeedsItsEnforcementAndDeadline`）。
+- 買家處分通知（上列三型、`enforcement_appeal_decided`、`content_hidden`、`content_restored`）都連到該筆詳情；成立、修改、到期結束與內容下架在寫入時仍可申覆者寫出申覆期限，撤銷的不寫。內容下架以措施 ID 連到詳情。每個通知型別都要分類（`TestEveryNotificationIsClassifiedAndEnforcementOnesLinkToTheirDetail`、`TestMeasureNoticesStateTheAppealDeadlineOnlyWhenOneIsGiven`、`TestHiddenNoticeNeedsItsEnforcementAndDeadline`）。
 - 店家的警告、下架與終止合作通知寫出申覆期限（`moderation.MeasureCreated` 帶 `AppealDeadline`，`TestStoreMeasureNoticesStateTheAppealDeadline`）；停權措施的通知見下列「停權通知」。
 - 停權通知每筆措施各一次，`seller.StoreSuspended`、`seller.StoreUnsuspended` 不產生通知；「仍有其他停權」或「已解除」由 moderation 在發事件的交易內判定並放在事件的 `Suspension`，通知端不查現值：
 
@@ -61,7 +61,7 @@
 | 店家案件詢問 | `/seller/inquiries/{inquiryId}` | STORE | |
 | 檢舉結果 | `/account/reports/{id}` | BUYER | |
 | 採購詢價（RFQ 邀請） | 無賣家端路由 | - | 只有買家採購助理 `/account/messages/assistant/procurement` 與 demo 頁，邀請對象是賣家，不用 |
-| 買家處分詳情（警告、限制、停權、隱藏內容） | `/account/enforcements/{id}` | BUYER | `id` 是措施或隱藏認定的 ID；停權帳號進得去 |
+| 買家處分詳情（警告、限制、停權、隱藏內容） | `/account/enforcements/{id}` | BUYER | `id` 是措施的 ID；停權帳號進得去 |
 | 收件匣（含後台公告） | 買家：`/account/notifications`；賣家：`/seller-center/notifications` | BUYER、STORE | 未知路徑與公告的目的地 |
 
 ### 2.1 訂單生命週期通知型別目錄

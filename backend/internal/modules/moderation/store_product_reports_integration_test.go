@@ -411,7 +411,7 @@ func TestStoreCasesTakeOnlyStoreLevelMeasures(t *testing.T) {
 	s := f.shop(t)
 	reporter, _ := f.newBuyer(t)
 	c := f.send(t, storeReport(reporter, storeTarget(s.storeID), policy.Fraud)).Case
-	for _, action := range []Action{ActionTakedown, ActionHide, ActionWarn} {
+	for _, action := range []Action{ActionTakedown, ActionWarn} {
 		_, err := f.module.DecideCase(ctx, DecideInput{
 			CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"},
 			Decision: DecisionViolation, Action: action, Category: policy.Fraud, Severity: string(SeverityValues()[0]), Text: "理由",

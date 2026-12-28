@@ -98,6 +98,9 @@ func ValidateContentTargets(field string, targets []TakedownContent) error {
 		return err
 	}
 	for i, t := range targets {
+		if t.Kind == contentkind.Review {
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "a review body can only be taken down from a case").On(apperr.IndexedField(field, i))
+		}
 		if t.EvidenceRef == nil {
 			continue
 		}

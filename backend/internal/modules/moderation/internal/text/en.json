@@ -18,9 +18,6 @@
     "buyer_appeal.already_appealed": {
       "message": "This enforcement action has already been appealed. Each action can be appealed only once."
     },
-    "buyer_appeal.hide_restored": {
-      "message": "Appeal accepted."
-    },
     "buyer_appeal.not_found": {
       "message": "This enforcement action was not found."
     },

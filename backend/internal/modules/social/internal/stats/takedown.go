@@ -2,6 +2,7 @@ package stats
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -21,7 +22,7 @@ type TakedownContentError struct {
 }
 
 func (e *TakedownContentError) Error() string {
-	return fmt.Sprintf("social：內容下架的對象是別家店寫的：%s %s", e.Kind, e.ID)
+	return fmt.Sprintf("social：內容下架的對象不屬於措施的當事人：%s %s", e.Kind, e.ID)
 }
 
 type Content struct {
@@ -79,7 +80,12 @@ func (s *Service) ClearStoreMatchReviews(ctx context.Context, storeID int64) ([]
 	return postIDs, nil
 }
 
-func (s *Service) ApplyTakedowns(ctx context.Context, measureID uuid.UUID, storeID int64, at time.Time, contents []Content) error {
+type Party struct {
+	StoreID int64
+	BuyerID int64
+}
+
+func (s *Service) ApplyTakedowns(ctx context.Context, measureID uuid.UUID, party Party, at time.Time, contents []Content) error {
 	set, err := splitContents(contents)
 	if err != nil {
 		return err
@@ -97,7 +103,7 @@ func (s *Service) ApplyTakedowns(ctx context.Context, measureID uuid.UUID, store
 		if err := s.lockContent(ctx, set); err != nil {
 			return err
 		}
-		set, err := s.checkTakedownOwnership(ctx, storeID, set)
+		set, err := s.checkTakedownOwnership(ctx, party, set)
 		if err != nil {
 			return err
 		}
@@ -126,16 +132,12 @@ func (s *Service) ApplyTakedowns(ctx context.Context, measureID uuid.UUID, store
 	})
 }
 
-func (s *Service) checkTakedownOwnership(ctx context.Context, storeID int64, set contentSet) (contentSet, error) {
+var ErrBuyerContentGone = errors.New("social：買家的下架內容已刪除或已清除")
+
+func (s *Service) checkTakedownOwnership(ctx context.Context, party Party, set contentSet) (contentSet, error) {
 	q := store.New(s.d.DB.Conn(ctx))
-	bad, err := q.InvalidTakedownContents(ctx, store.InvalidTakedownContentsParams{
-		StoreID: storeID, PostIds: set.posts, CommentIds: set.comments, ForumEntryIds: set.entries,
-	})
-	if err != nil {
-		return contentSet{}, fmt.Errorf("social：核對內容下架的歸屬：%w", err)
-	}
-	if len(bad) > 0 {
-		return contentSet{}, &TakedownContentError{Kind: contentkind.Kind(bad[0].ContentKind), ID: bad[0].ContentID}
+	if err := s.checkAuthor(ctx, party, set); err != nil {
+		return contentSet{}, err
 	}
 	deleted, err := q.GoneTakedownContents(ctx, store.GoneTakedownContentsParams{
 		PostIds: set.posts, CommentIds: set.comments, ForumEntryIds: set.entries,
@@ -143,11 +145,43 @@ func (s *Service) checkTakedownOwnership(ctx context.Context, storeID int64, set
 	if err != nil {
 		return contentSet{}, fmt.Errorf("social：讀取已刪除或已清除的下架內容：%w", err)
 	}
+	if party.BuyerID > 0 && len(deleted) > 0 {
+		return contentSet{}, ErrBuyerContentGone
+	}
 	gone := map[uuid.UUID]bool{}
 	for _, d := range deleted {
 		gone[d.ContentID] = true
 	}
 	return contentSet{posts: liveIDs(set.posts, gone), comments: liveIDs(set.comments, gone), entries: liveIDs(set.entries, gone)}, nil
+}
+
+func (s *Service) checkAuthor(ctx context.Context, party Party, set contentSet) error {
+	q := store.New(s.d.DB.Conn(ctx))
+	if party.BuyerID > 0 {
+		if len(set.posts) > 0 {
+			return &TakedownContentError{Kind: contentkind.Post, ID: set.posts[0]}
+		}
+		bad, err := q.InvalidBuyerTakedownContents(ctx, store.InvalidBuyerTakedownContentsParams{
+			BuyerID: party.BuyerID, CommentIds: set.comments, ForumEntryIds: set.entries,
+		})
+		if err != nil {
+			return fmt.Errorf("social：核對買家內容下架的歸屬：%w", err)
+		}
+		if len(bad) > 0 {
+			return &TakedownContentError{Kind: contentkind.Kind(bad[0].ContentKind), ID: bad[0].ContentID}
+		}
+		return nil
+	}
+	bad, err := q.InvalidTakedownContents(ctx, store.InvalidTakedownContentsParams{
+		StoreID: party.StoreID, PostIds: set.posts, CommentIds: set.comments, ForumEntryIds: set.entries,
+	})
+	if err != nil {
+		return fmt.Errorf("social：核對內容下架的歸屬：%w", err)
+	}
+	if len(bad) > 0 {
+		return &TakedownContentError{Kind: contentkind.Kind(bad[0].ContentKind), ID: bad[0].ContentID}
+	}
+	return nil
 }
 
 func liveIDs(ids []uuid.UUID, gone map[uuid.UUID]bool) []uuid.UUID {

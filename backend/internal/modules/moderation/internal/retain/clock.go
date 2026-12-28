@@ -45,7 +45,7 @@ func (r *Retainer) CaseClocks(ctx context.Context, caseIDs []uuid.UUID) (map[uui
 	}
 	actions, err := q.CaseAppealableActions(ctx, caseIDs)
 	if err != nil {
-		return nil, fmt.Errorf("moderation：讀取案件的處分與隱藏：%w", err)
+		return nil, fmt.Errorf("moderation：讀取案件的處分：%w", err)
 	}
 	underAppeal, err := casesWithMeasureAppeal(ctx, q, caseIDs)
 	if err != nil {
@@ -53,7 +53,7 @@ func (r *Retainer) CaseClocks(ctx context.Context, caseIDs []uuid.UUID) (map[uui
 	}
 	out := make(map[uuid.UUID]CaseClock, len(cases))
 	for _, c := range cases {
-		out[c.ID] = CaseClock{ClosedAt: c.ClosedAt, AppealPending: c.HideAppealPending || underAppeal[c.ID]}
+		out[c.ID] = CaseClock{ClosedAt: c.ClosedAt, AppealPending: underAppeal[c.ID]}
 	}
 	for _, a := range actions {
 		clock := out[a.CaseID]

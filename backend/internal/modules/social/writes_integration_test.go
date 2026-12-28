@@ -46,7 +46,7 @@ func TestSD4ReplyTargetMustBeReadableAndOnTheSamePost(t *testing.T) {
 	if _, err := f.module.CreateComment(ctx, store, social.CommentInput{PostID: p1.ID, Body: "x", ParentID: &top.ID, ReplyToID: &r2.ID}); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("reply_to 已刪除：%v", err)
 	}
-	_, err := f.module.Hide(ctx, social.HideInput{Target: social.Target{Kind: social.TargetComment, ID: top.ID}, Category: "SPAM", AdminID: 1})
+	err := f.hide(ctx, social.Target{Kind: social.TargetComment, ID: top.ID})
 	must(t, err)
 	if _, err := f.module.CreateComment(ctx, store, social.CommentInput{PostID: p1.ID, Body: "x", ParentID: &top.ID}); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("父留言被隱藏（reply_to 預設是父）：%v", err)

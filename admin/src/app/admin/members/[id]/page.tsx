@@ -145,7 +145,7 @@ function MeasureTable({ measures }: { measures: readonly Measure[] }) {
 							<td>
 								<Link href={`/admin/measures/${measure.id}`}>{measure.id}</Link>
 							</td>
-							<td>{measureKindLabel(measure.kind)}</td>
+							<td>{measureKindLabel(measure.kind, measure.buyerId)}</td>
 							<td>{endText(measure)}</td>
 							<td>
 								<StatusBadge variant={state.variant}>{state.label}</StatusBadge>

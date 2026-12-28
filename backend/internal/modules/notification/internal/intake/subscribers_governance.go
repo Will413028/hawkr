@@ -5,15 +5,12 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
-	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
-	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/social"
 )
 
 func (s *Service) OnTerminationTookEffect(ctx context.Context, e moderation.TerminationTookEffect) error {
@@ -115,55 +112,6 @@ func (s *Service) OnCaseClosed(ctx context.Context, e moderation.CaseClosedEvent
 	return nil
 }
 
-func (s *Service) OnContentHidden(ctx context.Context, e social.ContentHidden) error {
-	buyerID, ok := socialAuthorBuyer(e.Author)
-	if !ok {
-		return nil
-	}
-	return s.Accept(ctx, "content_hidden", registry.ContentHiddenParams{
-		SanctionID: e.SanctionID, BuyerID: buyerID, Source: registry.ContentSourceSocial, Category: e.Category, EnforcementID: e.EnforcementID, AppealDeadline: e.AppealDeadline, OccurredAt: e.OccurredAt,
-	})
-}
-
-func (s *Service) OnContentRestored(ctx context.Context, e social.ContentRestored) error {
-	buyerID, ok := socialAuthorBuyer(e.Author)
-	if !ok || !contentRestoredNotified(e.Cause) {
-		return nil
-	}
-	return s.Accept(ctx, "content_restored", registry.ContentRestoredParams{SanctionID: e.SanctionID, EnforcementID: e.EnforcementID, BuyerID: buyerID, Source: registry.ContentSourceSocial, OccurredAt: e.OccurredAt})
-}
-
-func (s *Service) OnReviewHidden(ctx context.Context, e review.ReviewHidden) error {
-	return s.Accept(ctx, "content_hidden", registry.ContentHiddenParams{
-		SanctionID: e.SanctionID, BuyerID: e.BuyerID, Source: registry.ContentSourceReview, Category: e.Category, EnforcementID: e.EnforcementID, AppealDeadline: e.AppealDeadline, OccurredAt: e.OccurredAt,
-	})
-}
-
-func (s *Service) OnReviewRestored(ctx context.Context, e review.ReviewRestored) error {
-	if !contentRestoredNotified(e.Cause) {
-		return nil
-	}
-	return s.Accept(ctx, "content_restored", registry.ContentRestoredParams{SanctionID: e.SanctionID, EnforcementID: e.EnforcementID, BuyerID: e.BuyerID, Source: registry.ContentSourceReview, OccurredAt: e.OccurredAt})
-}
-
-func (s *Service) OnMessageHidden(ctx context.Context, e im.MessageHidden) error {
-	buyerID, ok := messageAuthorBuyer(e.AuthorKind, e.AuthorID)
-	if !ok {
-		return nil
-	}
-	return s.Accept(ctx, "content_hidden", registry.ContentHiddenParams{
-		SanctionID: e.SanctionID, BuyerID: buyerID, Source: registry.ContentSourceMessage, Category: e.Category, EnforcementID: e.EnforcementID, AppealDeadline: e.AppealDeadline, OccurredAt: e.OccurredAt,
-	})
-}
-
-func (s *Service) OnMessageRestored(ctx context.Context, e im.MessageRestored) error {
-	buyerID, ok := messageAuthorBuyer(e.AuthorKind, e.AuthorID)
-	if !ok || !contentRestoredNotified(e.Cause) {
-		return nil
-	}
-	return s.Accept(ctx, "content_restored", registry.ContentRestoredParams{SanctionID: e.SanctionID, EnforcementID: e.EnforcementID, BuyerID: buyerID, Source: registry.ContentSourceMessage, OccurredAt: e.OccurredAt})
-}
-
 func (s *Service) OnPayoutAccountChanged(ctx context.Context, e payment.PayoutAccountChanged) error {
 	if !e.FirstActivation {
 		return nil
@@ -202,10 +150,11 @@ func (s *Service) OnEnforcementAppealDecided(ctx context.Context, e moderation.E
 }
 
 func (s *Service) OnBuyerMeasureCreated(ctx context.Context, e moderation.BuyerMeasureCreated) error {
-	return s.Accept(ctx, "buyer_measure_issued", registry.BuyerMeasureIssuedParams{
-		AppealDeadline: e.AppealDeadline,
-		AccountID:      e.AccountID, MeasureID: e.MeasureID, Kind: string(e.Kind), Category: e.Category, EndsAt: e.EndsAt, OtherActive: e.OtherActive, OccurredAt: e.OccurredAt,
-	})
+	name, params, err := buyerMeasureCreatedIntent(e)
+	if err != nil {
+		return err
+	}
+	return s.Accept(ctx, name, params)
 }
 
 func (s *Service) OnBuyerMeasureRevised(ctx context.Context, e moderation.BuyerMeasureRevised) error {
@@ -219,8 +168,9 @@ func (s *Service) OnBuyerMeasureEnded(ctx context.Context, e moderation.BuyerMea
 	if !buyerMeasureEndedNotified(e) {
 		return nil
 	}
-	return s.Accept(ctx, "buyer_measure_ended", registry.BuyerMeasureEndedParams{
-		AppealDeadline: e.AppealDeadline,
-		AccountID:      e.AccountID, MeasureID: e.MeasureID, Kind: string(e.Kind), Cause: string(e.Cause), OtherActive: e.OtherActive, OccurredAt: e.OccurredAt,
-	})
+	name, params, err := buyerMeasureEndedIntent(e)
+	if err != nil {
+		return err
+	}
+	return s.Accept(ctx, name, params)
 }

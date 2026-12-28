@@ -3,6 +3,7 @@ package read
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 	"uuid"
 
@@ -193,6 +194,18 @@ func (s *Service) ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyer
 	}
 	for i, im := range r.Images {
 		out.AssetIDs[i] = im.AssetID.String()
+	}
+	return out, nil
+}
+
+func (s *Service) ContentPreviews(ctx context.Context, reviewIDs []uuid.UUID) ([]model.ContentPreview, error) {
+	found, err := s.q(ctx).ReviewContentsByIDs(ctx, reviewIDs)
+	if err != nil {
+		return nil, fmt.Errorf("review：讀取評價內容：%w", err)
+	}
+	out := make([]model.ContentPreview, len(found))
+	for i, r := range found {
+		out[i] = model.ContentPreview{ContentID: r.ID, StoreID: r.StoreID, Body: r.Body}
 	}
 	return out, nil
 }

@@ -19,7 +19,6 @@ func (f *fixture) expectedCommentCount(t *testing.T, postID uuidT) int64 {
 	t.Helper()
 	return f.scalar(t, `SELECT count(*) FROM social.comments c
 		WHERE c.post_id = $1 AND c.deleted_at IS NULL
-		  AND NOT EXISTS (SELECT 1 FROM social.hides h WHERE h.comment_id = c.id AND h.restored_at IS NULL)
 			  AND NOT EXISTS (SELECT 1 FROM social.content_takedowns t WHERE t.comment_id = c.id)
 		  AND NOT (c.actor_kind = 'BUYER' AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = c.actor_id AND b.status <> 'ACTIVE'))`, postID)
 }
@@ -30,15 +29,12 @@ func (f *fixture) assertStatsMatchTheDataset(t *testing.T, label string) {
 	for _, q := range []struct{ name, sql string }{
 		{"貼文的留言數", `SELECT count(*) FROM social.post_stats s WHERE s.comment_count <> (
 			SELECT count(*) FROM social.comments c WHERE c.post_id = s.post_id AND c.deleted_at IS NULL
-			  AND NOT EXISTS (SELECT 1 FROM social.hides h WHERE h.comment_id = c.id AND h.restored_at IS NULL)
 			  AND NOT EXISTS (SELECT 1 FROM social.content_takedowns t WHERE t.comment_id = c.id)
 			  AND NOT (c.actor_kind = 'BUYER' AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = c.actor_id AND b.status <> 'ACTIVE')))`},
 		{"留言的計入旗標", `SELECT count(*) FROM social.comments c WHERE c.counted <> (c.deleted_at IS NULL
-			  AND NOT EXISTS (SELECT 1 FROM social.hides h WHERE h.comment_id = c.id AND h.restored_at IS NULL)
 			  AND NOT EXISTS (SELECT 1 FROM social.content_takedowns t WHERE t.comment_id = c.id)
 			  AND NOT (c.actor_kind = 'BUYER' AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = c.actor_id AND b.status <> 'ACTIVE')))`},
 		{"討論區留言的計入旗標", `SELECT count(*) FROM social.forum_entries c WHERE c.counted <> (c.deleted_at IS NULL
-			  AND NOT EXISTS (SELECT 1 FROM social.hides h WHERE h.forum_entry_id = c.id AND h.restored_at IS NULL)
 			  AND NOT EXISTS (SELECT 1 FROM social.content_takedowns t WHERE t.forum_entry_id = c.id)
 			  AND NOT (c.actor_kind = 'BUYER' AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = c.actor_id AND b.status <> 'ACTIVE')))`},
 		{"貼文的讚數", `SELECT count(*) FROM social.post_stats s WHERE s.like_count <> (SELECT count(*) FROM social.post_likes l WHERE l.post_id = s.post_id
@@ -49,12 +45,10 @@ func (f *fixture) assertStatsMatchTheDataset(t *testing.T, label string) {
 			  AND NOT (l.actor_kind = 'BUYER' AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = l.actor_id AND b.status <> 'ACTIVE')))`},
 		{"留言的回覆數", `SELECT count(*) FROM social.comment_stats s WHERE s.reply_count <> (
 			SELECT count(*) FROM social.comments c WHERE c.parent_id = s.comment_id AND c.deleted_at IS NULL
-			  AND NOT EXISTS (SELECT 1 FROM social.hides h WHERE h.comment_id = c.id AND h.restored_at IS NULL)
 			  AND NOT EXISTS (SELECT 1 FROM social.content_takedowns t WHERE t.comment_id = c.id)
 			  AND NOT (c.actor_kind = 'BUYER' AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = c.actor_id AND b.status <> 'ACTIVE')))`},
 		{"討論區留言的回覆數", `SELECT count(*) FROM social.forum_entry_stats s WHERE s.reply_count <> (
 			SELECT count(*) FROM social.forum_entries c WHERE c.parent_id = s.forum_entry_id AND c.deleted_at IS NULL
-			  AND NOT EXISTS (SELECT 1 FROM social.hides h WHERE h.forum_entry_id = c.id AND h.restored_at IS NULL)
 			  AND NOT EXISTS (SELECT 1 FROM social.content_takedowns t WHERE t.forum_entry_id = c.id)
 			  AND NOT (c.actor_kind = 'BUYER' AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = c.actor_id AND b.status <> 'ACTIVE')))`},
 	} {
@@ -133,7 +127,7 @@ func TestStatsMatchTheDatasetAfterRandomWrites(t *testing.T) {
 			if c.Actor.Kind != social.ActorBuyer {
 				continue
 			}
-			_, err := f.module.Hide(ctx, social.HideInput{Target: social.Target{Kind: social.TargetComment, ID: c.ID}, Category: "SPAM", AdminID: 1})
+			err := f.hide(ctx, social.Target{Kind: social.TargetComment, ID: c.ID})
 			if err == nil {
 				hidden[c.ID] = true
 			}
@@ -144,7 +138,7 @@ func TestStatsMatchTheDatasetAfterRandomWrites(t *testing.T) {
 				break
 			}
 			delete(hidden, id)
-			_, err := f.module.Restore(ctx, social.RestoreInput{HideID: f.activeHide(t, id), Target: social.Target{Kind: social.TargetComment, ID: id}, AdminID: 1, Reason: "誤判"})
+			err := f.unhide(ctx, social.Target{Kind: social.TargetComment, ID: id})
 			step("還原", ignoreNotFound(err))
 		case op == 7:
 			bi := pick()

@@ -25,9 +25,9 @@ func (q *Queries) AuthorInactive(ctx context.Context, buyerID int64) (bool, erro
 
 const getReviewForDiagnosis = `-- name: GetReviewForDiagnosis :one
 SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency,
-  EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL) AS hidden,
+  EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW') AS hidden,
   EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id) AS author_inactive,
-  EXISTS (SELECT 1 FROM review.content_takedowns AS td WHERE td.review_id = r.id) AS reply_taken_down
+  EXISTS (SELECT 1 FROM review.content_takedowns AS td WHERE td.review_id = r.id AND td.content_kind = 'REVIEW_REPLY') AS reply_taken_down
 FROM review.reviews AS r
 WHERE r.id = $1
 `
@@ -79,7 +79,7 @@ func (q *Queries) GetReviewForDiagnosis(ctx context.Context, id uuid.UUID) (GetR
 
 const getReviewStore = `-- name: GetReviewStore :one
 SELECT r.store_id,
-  (NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  (NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
    AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id))::boolean AS public
 FROM review.reviews AS r
 WHERE r.id = $1
@@ -181,7 +181,7 @@ SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, 
 WHERE r.buyer_id = $1
   AND ($2::uuid IS NULL OR r.order_item_id = $2::uuid)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND ($3::timestamptz IS NULL OR (r.created_at, r.id) < ($3::timestamptz, $4::uuid))
 ORDER BY r.created_at DESC, r.id DESC
 LIMIT $5
@@ -324,9 +324,9 @@ UPDATE review.reviews AS r
 SET reply_content = $1, replied_at = $2
 WHERE r.id = $3
   AND r.store_id = $4
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
-  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS td WHERE td.review_id = r.id)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS td WHERE td.review_id = r.id AND td.content_kind = 'REVIEW_REPLY')
 RETURNING r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency
 `
 

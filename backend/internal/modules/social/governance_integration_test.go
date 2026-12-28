@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 )
@@ -34,7 +35,7 @@ func TestContentOwnerReportsAuthorStoreAndReadability(t *testing.T) {
 	if got := owner(social.TargetPost, p.ID); !got.Exists || !got.Readable || got.Author != (social.Actor{Kind: social.ActorStore, ID: storeID}) || got.StoreID != storeID {
 		t.Fatalf("貼文 %+v", got)
 	}
-	_, err := f.module.Hide(ctx, social.HideInput{Target: social.Target{Kind: social.TargetComment, ID: c.ID}, Category: "SPAM", AdminID: 1})
+	err := f.hide(ctx, social.Target{Kind: social.TargetComment, ID: c.ID})
 	must(t, err)
 	if got := owner(social.TargetComment, c.ID); !got.Exists || got.Readable {
 		t.Fatalf("被隱藏：存在但不可讀 %+v", got)
@@ -69,18 +70,19 @@ func TestRevalidateIsEnqueuedInTheSameTransaction(t *testing.T) {
 	}
 	c := mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(b), social.CommentInput{PostID: p.ID, Body: "留言"}))
 	f.jobs.reset()
-	_, err := f.module.Hide(ctx, social.HideInput{Target: social.Target{Kind: social.TargetComment, ID: c.ID}, Category: "SPAM", AdminID: 1})
+	err := f.hide(ctx, social.Target{Kind: social.TargetComment, ID: c.ID})
 	must(t, err)
 	if got := f.jobs.revalidations(); len(got) != 1 || !slices.Equal(got[0], tags(p.ID)) {
 		t.Fatalf("隱藏：%v", got)
 	}
 	f.jobs.reset()
-	_, err = f.module.Hide(ctx, social.HideInput{Target: social.Target{Kind: social.TargetComment, ID: c.ID}, Category: "SPAM", AdminID: 1})
-	must(t, err)
-	if len(f.jobs.revalidations()) != 0 {
-		t.Fatal("重複隱藏不做副作用")
+	if err := f.hide(ctx, social.Target{Kind: social.TargetComment, ID: c.ID}); kindOf(err) != apperr.KindFailedPrecondition {
+		t.Fatalf("重複下架：%v", err)
 	}
-	_, err = f.module.Restore(ctx, social.RestoreInput{HideID: f.activeHide(t, c.ID), Target: social.Target{Kind: social.TargetComment, ID: c.ID}, AdminID: 1, Reason: "誤判"})
+	if len(f.jobs.revalidations()) != 0 {
+		t.Fatal("被拒的下架不做副作用")
+	}
+	err = f.unhide(ctx, social.Target{Kind: social.TargetComment, ID: c.ID})
 	must(t, err)
 	if got := f.jobs.revalidations(); len(got) != 1 {
 		t.Fatalf("還原：%v", got)
@@ -94,7 +96,7 @@ func TestRevalidateIsEnqueuedInTheSameTransaction(t *testing.T) {
 	}
 	e := mustV[social.ForumEntry](t)(f.module.CreateForumEntry(ctx, f.asBuyer(b), social.ForumInput{StoreID: storeID, Body: "討論"}))
 	f.jobs.reset()
-	_, err = f.module.Hide(ctx, social.HideInput{Target: social.Target{Kind: social.TargetForumEntry, ID: e.ID}, Category: "HATE", AdminID: 1})
+	err = f.hide(ctx, social.Target{Kind: social.TargetForumEntry, ID: e.ID})
 	must(t, err)
 	if got := f.jobs.revalidations(); len(got) != 1 || !slices.Equal(got[0], revalidate.StoreTags(st.StoreID, st.StoreCode)) {
 		t.Fatalf("討論區隱藏：%v", got)

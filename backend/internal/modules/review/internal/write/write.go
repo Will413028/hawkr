@@ -22,7 +22,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/platform/textfilter"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
@@ -310,126 +309,11 @@ func (s *Service) diagnoseReply(ctx context.Context, q *store.Queries, in model.
 	return errReplyRefusalUnexplained
 }
 
-func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, error) {
-	in.Text = trimtext.Trim(in.Text)
-	if err := checkReason(in); err != nil {
-		return model.Hide{}, err
-	}
-	var out model.Hide
-	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		q := s.q(ctx)
-		r, err := q.LockReview(ctx, in.ReviewID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.ForUser(apperr.KindNotFound, text.HideReviewNotFound())
-		}
-		if err != nil {
-			return err
-		}
-		id, now := s.d.NewID(), s.d.Now().UTC()
-		row, err := q.InsertHide(ctx, store.InsertHideParams{
-			ID: id, ReviewID: in.ReviewID, ReasonCategory: in.Category, ReasonText: in.Text, AdminID: in.AdminID, Now: now,
-		})
-		if err != nil {
-			return err
-		}
-		out = toHide(row, row.ID == id)
-		if !out.Created {
-			return nil
-		}
-		if err := s.aggregateChanged(ctx, q, r.StoreID, r.ProductID); err != nil {
-			return err
-		}
-		return events.Publish(ctx, s.d.Events, model.ReviewHidden{
-			EventID: s.d.NewID(), OccurredAt: now, SanctionID: out.ID, ReviewID: in.ReviewID, BuyerID: r.BuyerID,
-			Category: policy.Category(out.Category), EnforcementID: in.EnforcementID, AppealDeadline: in.AppealDeadline,
-		})
-	})
-	return out, err
-}
-
-func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hide, error) {
-	in.Reason = trimtext.Trim(in.Reason)
-	if in.AdminID <= 0 {
-		return model.Hide{}, apperr.ForUser(apperr.KindInvalidInput, text.HideAdminRequired()).On("AdminID")
-	}
-	if !utf8.ValidString(in.Reason) {
-		return model.Hide{}, apperr.ForUser(apperr.KindInvalidInput, text.HideTextInvalid()).On("Reason")
-	}
-	if n := utf8.RuneCountInString(in.Reason); n < 1 || n > model.MaxHideReasonRunes {
-		return model.Hide{}, apperr.ForUser(apperr.KindInvalidInput, text.HideRestoreReason(text.HideRestoreReasonArgs{Max: model.MaxHideReasonRunes})).On("Reason")
-	}
-	var out model.Hide
-	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		q := s.q(ctx)
-		r, err := q.LockReview(ctx, in.ReviewID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.ForUser(apperr.KindNotFound, text.HideReviewNotFound())
-		}
-		if err != nil {
-			return err
-		}
-		now := s.d.Now().UTC()
-		row, err := q.RestoreHide(ctx, store.RestoreHideParams{ReviewID: in.ReviewID, AdminID: &in.AdminID, Reason: &in.Reason, Now: now, HideID: in.HideID})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.ForUser(apperr.KindFailedPrecondition, text.HideNotHidden())
-		}
-		if err != nil {
-			return err
-		}
-		out = toHide(row, false)
-		if err := s.aggregateChanged(ctx, q, r.StoreID, r.ProductID); err != nil {
-			return err
-		}
-		return events.Publish(ctx, s.d.Events, model.ReviewRestored{
-			EventID: s.d.NewID(), OccurredAt: now, SanctionID: out.ID, ReviewID: in.ReviewID, BuyerID: r.BuyerID,
-			Category: policy.Category(out.Category), EnforcementID: in.EnforcementID, Cause: in.Cause,
-		})
-	})
-	return out, err
-}
-
 func (s *Service) aggregateChanged(ctx context.Context, q *store.Queries, storeID int64, productID uuid.UUID) error {
 	if err := s.bust(ctx, storeID, productID); err != nil {
 		return err
 	}
 	return rows.RequestRatingRecompute(ctx, q, s.d.Now().UTC(), productID)
-}
-
-func checkReason(in model.HideInput) error {
-	if in.AdminID <= 0 {
-		return apperr.ForUser(apperr.KindInvalidInput, text.HideAdminRequired()).On("AdminID")
-	}
-	valid := false
-	for _, c := range policy.CommunityAssessable() {
-		valid = valid || string(c) == in.Category
-	}
-	if !valid {
-		return apperr.ForUser(apperr.KindInvalidInput, text.HideCategoryInvalid()).On("Category")
-	}
-	if !utf8.ValidString(in.Text) {
-		return apperr.ForUser(apperr.KindInvalidInput, text.HideTextInvalid()).On("Text")
-	}
-	if utf8.RuneCountInString(in.Text) > model.MaxHideReasonRunes {
-		return apperr.ForUser(apperr.KindInvalidInput, text.HideReasonTooLong(text.HideReasonTooLongArgs{Max: model.MaxHideReasonRunes})).On("Text")
-	}
-	return nil
-}
-
-func toHide(r store.ReviewHide, created bool) model.Hide {
-	h := model.Hide{ID: r.ID, ReviewID: r.ReviewID, Category: r.ReasonCategory, Text: r.ReasonText, AdminID: r.AdminID, HiddenAt: r.HiddenAt, RestoredAt: r.RestoredAt, Created: created}
-	return h
-}
-
-func (s *Service) HiddenContentsByHideIDs(ctx context.Context, hideIDs []uuid.UUID) ([]model.HiddenContent, error) {
-	rows, err := s.q(ctx).HiddenContentByHideIDs(ctx, hideIDs)
-	if err != nil {
-		return nil, fmt.Errorf("review：讀取被隱藏的內容：%w", err)
-	}
-	out := make([]model.HiddenContent, len(rows))
-	for i, r := range rows {
-		out[i] = model.HiddenContent{HideID: r.HideID, ContentID: r.ReviewID, StoreID: r.StoreID, Body: r.Body, Text: r.ReasonText}
-	}
-	return out, nil
 }
 
 func optional(s string) *string {

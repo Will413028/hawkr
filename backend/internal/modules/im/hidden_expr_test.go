@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-const hiddenExpr = "(h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden"
+const hiddenExpr = "EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id)::boolean AS hidden"
 
 func queryCode(t *testing.T, path string) string {
 	t.Helper()

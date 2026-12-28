@@ -23,7 +23,6 @@ var reviewKinds = []struct{ kind, fn string }{
 	{"AUTHORITY_ORDER", "review_authority_order"},
 	{"AUTHORITY_TARGET_NOTICE", "review_authority_target_notice"},
 	{"MEASURE_APPEAL", "review_measure_appeal"},
-	{"HIDE_APPEAL", "review_hide_appeal"},
 	{"MEASURE_LIFT_REQUEST", "review_measure_lift_request"},
 	{"MEASURE_REVIEW", "review_measure_review"},
 	{"KYC_APPLICATION", "review_kyc_application"},
@@ -344,22 +343,21 @@ func TestReviewFunctionsReturnTheDesignedMembersStartsAndDeadlines(t *testing.T)
 		})
 	}
 	for _, k := range reviewKinds {
-		if len(w.want[k.kind]) == 0 && k.kind != "CASE_INQUIRY_OVERDUE" && k.kind != "AUTHORITY_TARGET_NOTICE" && k.kind != "HIDE_APPEAL" {
+		if len(w.want[k.kind]) == 0 && k.kind != "CASE_INQUIRY_OVERDUE" && k.kind != "AUTHORITY_TARGET_NOTICE" {
 			t.Errorf("%s：世界裡沒有成員，反例沒有對照", k.kind)
 		}
 	}
 }
 
-func TestHideAppealIsReviewedUnderItsCase(t *testing.T) {
+func TestABuyerTakedownAppealIsReviewedAsAMeasureAppeal(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	w, caseID, hidden := f.hiddenComment(t)
-	f.wantReview(t, "HIDE_APPEAL", "review_hide_appeal", f.now, nil)
+	w, _, hidden := f.hiddenComment(t)
 	f.enforcementAppeal(t, w.author, w.authorAccount, hidden)
 	id := f.pendingAppealID(t, hidden).String()
-	f.wantReview(t, "HIDE_APPEAL", "review_hide_appeal", f.now, map[string]span{id: {start: f.now, due: f.now.Add(7 * 24 * time.Hour)}})
-	if r := f.reviewSet(t, "pub_review_items", f.now)[id]; r.Kind != "HIDE_APPEAL" || r.CaseID == nil || *r.CaseID != caseID {
-		t.Errorf("pub_review_items 的隱藏申覆 = %+v，預期案件 %v", r, caseID)
+	f.wantReview(t, "MEASURE_APPEAL", "review_measure_appeal", f.now, map[string]span{id: {start: f.now, due: f.now.Add(7 * 24 * time.Hour)}})
+	if r := f.reviewSet(t, "pub_review_items", f.now)[id]; r.Kind != "MEASURE_APPEAL" || r.MeasureID == nil || *r.MeasureID != hidden {
+		t.Errorf("pub_review_items 的下架申覆 = %+v，預期措施 %s", r, hidden)
 	}
 }
 
@@ -467,11 +465,6 @@ func (f *fixture) goReviewSets(t *testing.T) (sets map[string]map[string]bool) {
 	for _, c := range f.allUnifiedCases(t, CaseFilter{}, 100) {
 		if c.Open() && c.PausedAt == nil {
 			sets["MODERATION_CASE"][c.ID.String()] = true
-		}
-		for _, finding := range mustV[CaseDetail](t)(f.module.Case(ctx, c.ID)).Findings {
-			if finding.Hidden && finding.Appeal != nil && finding.Appeal.State == RequestPending {
-				sets["HIDE_APPEAL"][finding.Appeal.ID.String()] = true
-			}
 		}
 		for _, i := range f.inquiriesOf(t, c.ID) {
 			if i.Open() && !now.Before(i.DueAt) {

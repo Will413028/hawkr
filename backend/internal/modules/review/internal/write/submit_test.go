@@ -170,18 +170,6 @@ func TestSubmitValidatesInputBeforeAnyCall(t *testing.T) {
 	}
 }
 
-func TestHideRejectsCategoriesThatDoNotApplyToBuyerContent(t *testing.T) {
-	for _, c := range []string{"FOOD_SAFETY", "COUNTERFEIT", "OTHER", "", "spam"} {
-		_, err := service(&orders{}).Hide(context.Background(), model.HideInput{Category: c, AdminID: 1})
-		if apperr.KindOf(err) != apperr.KindInvalidInput {
-			t.Errorf("category %q 要被擋：%v", c, err)
-		}
-	}
-	if _, err := service(&orders{}).Hide(context.Background(), model.HideInput{Category: "SPAM"}); apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Errorf("沒有管理員要被擋：%v", err)
-	}
-}
-
 func TestSubmitRejectsBlankAndDuplicateStagedTokensBeforeAnyCall(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -204,24 +192,5 @@ func TestSubmitRejectsBlankAndDuplicateStagedTokensBeforeAnyCall(t *testing.T) {
 				t.Fatalf("calls=%d err=%v", o.calls, err)
 			}
 		})
-	}
-}
-
-func TestHideAndRestoreRejectInvalidUTF8(t *testing.T) {
-	bad := "a\xffb"
-	cases := map[string]func() error{
-		"hide text": func() error {
-			_, err := service(&orders{}).Hide(context.Background(), model.HideInput{Category: "SPAM", AdminID: 1, Text: bad})
-			return err
-		},
-		"restore reason": func() error {
-			_, err := service(&orders{}).Restore(context.Background(), model.RestoreInput{AdminID: 1, Reason: bad})
-			return err
-		},
-	}
-	for name, f := range cases {
-		if err := f(); apperr.KindOf(err) != apperr.KindInvalidInput {
-			t.Errorf("%s 要回 InvalidInput：%v", name, err)
-		}
 	}
 }

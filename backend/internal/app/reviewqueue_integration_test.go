@@ -293,7 +293,7 @@ func TestKindsMatchTheSource(t *testing.T) {
 	ctx := context.Background()
 	fns := []string{
 		"moderation.review_case_inquiry_overdue", "moderation.review_authority_order",
-		"moderation.review_authority_target_notice", "moderation.review_measure_appeal", "moderation.review_hide_appeal", "moderation.review_measure_lift_request", "moderation.review_measure_review",
+		"moderation.review_authority_target_notice", "moderation.review_measure_appeal", "moderation.review_measure_lift_request", "moderation.review_measure_review",
 		"seller.review_kyc_application", "moderation.review_content_match", "payment.pub_review_items", "moderation.review_moderation_case",
 	}
 	var sourceKinds []string

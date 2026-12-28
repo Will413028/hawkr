@@ -653,7 +653,7 @@ func authorDefinition[P any](d Definition[P], buyerID func(P) int64, sanctionID 
 
 var contentHidden = Define(authorDefinition(Definition[ContentHiddenParams]{
 	Name:              "content_hidden",
-	IdempotencySource: "social.ContentHidden、review.ReviewHidden、im.MessageHidden 的 SanctionID",
+	IdempotencySource: "moderation.BuyerMeasureCreated（內容下架）的 MeasureID",
 	Text: func(l uitext.Locale, p ContentHiddenParams) (Content, error) {
 		if p.EnforcementID == (uuid.UUID{}) || p.AppealDeadline.IsZero() {
 			return Content{}, badParams("隱藏的通知缺認定 ID 或申覆期限")
@@ -684,7 +684,7 @@ var contentHidden = Define(authorDefinition(Definition[ContentHiddenParams]{
 
 var contentRestored = Define(authorDefinition(Definition[ContentRestoredParams]{
 	Name:              "content_restored",
-	IdempotencySource: "social.ContentRestored、review.ReviewRestored、im.MessageRestored 的 SanctionID",
+	IdempotencySource: "moderation.BuyerMeasureEnded（內容下架）的 MeasureID",
 	Text: func(l uitext.Locale, p ContentRestoredParams) (Content, error) {
 		if p.EnforcementID == (uuid.UUID{}) {
 			return Content{}, badParams("內容恢復的通知缺認定 ID")

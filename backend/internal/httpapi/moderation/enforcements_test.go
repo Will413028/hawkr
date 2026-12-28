@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 )
 
 type fakeEnforcements struct {
@@ -36,23 +37,23 @@ func (f *fakeEnforcements) SubmitEnforcementAppeal(_ context.Context, in moderat
 	return f.page.Items[0], nil
 }
 
-type fakeSocialHidden struct{ rows []social.HiddenContent }
+type fakeSocialHidden struct{ rows []social.ContentPreview }
 
-func (f fakeSocialHidden) HiddenContentsByHideIDs(context.Context, []uuid.UUID) ([]social.HiddenContent, error) {
+func (f fakeSocialHidden) ContentPreviews(context.Context, []uuid.UUID) ([]social.ContentPreview, error) {
 	return f.rows, nil
 }
 
 func TestMyEnforcementsCarryTheHiddenContentAndItsReason(t *testing.T) {
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-	hide, comment, post, violation := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	comment, post, violation := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	f := &fakeEnforcements{page: moderation.EnforcementPage{
 		Items: []moderation.Enforcement{{
 			ID: violation, Kind: moderation.EnforcementHiddenContent, Category: "SPAM", CreatedAt: at, State: moderation.EnforcementActive,
-			CanAppeal: true, AppealDeadline: at.Add(time.Hour), Hidden: &moderation.HiddenRef{OwnerKind: moderation.HideOwnerSocial, HideID: hide},
+			CanAppeal: true, AppealDeadline: at.Add(time.Hour), Statement: "廣告", Content: &contentkind.ContentRef{Kind: contentkind.Comment, ID: comment},
 		}},
 		Next: &moderation.EnforcementCursor{CreatedAt: at, ID: violation},
 	}}
-	hidden := fakeSocialHidden{rows: []social.HiddenContent{{HideID: hide, Target: social.Target{Kind: social.TargetComment, ID: comment}, PostID: &post, Body: "原文", Text: "廣告"}}}
+	hidden := fakeSocialHidden{rows: []social.ContentPreview{{Target: social.Target{Kind: social.TargetComment, ID: comment}, PostID: &post, Body: "原文"}}}
 	e := newEnvIdentities(t, &fakeReports{}, &fakeStores{}, identities{enforcements: f, hidden: HiddenOwners{Social: hidden}})
 
 	got, err := e.client.ListMyEnforcements(t.Context(), signedIn(&pb.ListMyEnforcementsRequest{}))

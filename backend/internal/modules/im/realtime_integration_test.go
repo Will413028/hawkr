@@ -16,7 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/live"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -170,10 +169,6 @@ func TestRegisterPrecedesBackfill(t *testing.T) {
 	}
 }
 
-func (f *fixture) hideInput(id uuid.UUID) im.HideInput {
-	return im.HideInput{MessageID: id, AdminID: 1, Category: string(policy.CommunityAssessable()[0])}
-}
-
 func TestHideAndRestoreNotifyOnlyAfterCommit(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -189,7 +184,7 @@ func TestHideAndRestoreNotifyOnlyAfterCommit(t *testing.T) {
 		collectUntil(t, s, messageSeq(conv, 1))
 	}
 	if err := f.db.InTx(ctx, func(ctx context.Context) error {
-		if _, err := f.m.Hide(ctx, f.hideInput(sent.ID)); err != nil {
+		if _, err := f.hide(ctx, sent.ID); err != nil {
 			return err
 		}
 		return errRollback
@@ -202,7 +197,8 @@ func TestHideAndRestoreNotifyOnlyAfterCommit(t *testing.T) {
 			t.Fatalf("%s：回滾的隱藏不該有更新，得到 %d", name, n)
 		}
 	}
-	if _, err := f.m.Hide(ctx, f.hideInput(sent.ID)); err != nil {
+	measure, err := f.hide(ctx, sent.ID)
+	if err != nil {
 		t.Fatal(err)
 	}
 	for name, s := range map[string]*im.Subscription{"買家": buyerSub, "店家": storeSub} {
@@ -212,7 +208,7 @@ func TestHideAndRestoreNotifyOnlyAfterCommit(t *testing.T) {
 			t.Fatalf("%s：隱藏後要收到同 seq 的墓碑：%+v", name, up)
 		}
 	}
-	if _, err := f.m.Restore(ctx, im.RestoreInput{HideID: f.activeHide(t, sent.ID), MessageID: sent.ID, AdminID: 1, Reason: "restored"}); err != nil {
+	if err := f.release(ctx, measure, sent.ID); err != nil {
 		t.Fatal(err)
 	}
 	for name, s := range map[string]*im.Subscription{"買家": buyerSub, "店家": storeSub} {
@@ -762,7 +758,7 @@ func TestListenerReconnectResyncsDeliveredConversationsWithHiddenAndReadChanges(
 	untilReady(t, sub)
 	f.exec(t, `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND query LIKE 'SELECT now()%'`)
 	<-slept
-	if _, err := f.m.Hide(ctx, f.hideInput(sent.ID)); err != nil {
+	if _, err := f.hide(ctx, sent.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.m.MarkRead(ctx, conv, f.storeParty(t, f.s1), 1); err != nil {

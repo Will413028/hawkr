@@ -8,24 +8,21 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
-	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
-	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 var pureHelpers = []string{
-	"measureCreatedIntent", "requestDecidedIntent", "measureRevokedNotified", "measureEndedNotified", "buyerMeasureEndedNotified", "contentRestoredNotified", "moderationReportReceivedIntent", "reporterNotice", "socialAuthorBuyer", "messageAuthorBuyer", "delegationEndKind", "string",
+	"measureCreatedIntent", "requestDecidedIntent", "measureRevokedNotified", "measureEndedNotified", "buyerMeasureEndedNotified", "buyerMeasureCreatedIntent", "buyerMeasureEndedIntent", "moderationReportReceivedIntent", "reporterNotice", "socialAuthorBuyer", "messageAuthorBuyer", "delegationEndKind", "string",
 }
 
 func TestGovernanceSubscribersOnlyAccept(t *testing.T) {
 	fns, imports := funcs(t, "subscribers_governance.go")
-	if len(fns) < 26 {
-		t.Fatalf("subscribers_governance.go 只有 %d 個訂閱者，預期 27 個", len(fns))
+	if len(fns) < 23 {
+		t.Fatalf("subscribers_governance.go 只有 %d 個訂閱者，預期至少 23 個", len(fns))
 	}
 	for _, fn := range fns {
 		accepts := 0
@@ -44,7 +41,7 @@ func TestGovernanceSubscribersOnlyAccept(t *testing.T) {
 }
 
 func TestGovernanceIntentHelpersArePure(t *testing.T) {
-	allowed := []string{"len", "string", "fmt.Errorf", ".Revokes", "reporterNotice"}
+	allowed := []string{"len", "string", "fmt.Errorf", ".Revokes", "reporterNotice", "contentSource"}
 	fns, imports := funcs(t, "governance_intents.go")
 	for _, fn := range fns {
 		for _, c := range calls(fn, imports) {
@@ -213,21 +210,6 @@ func TestModerationReportReceivedIntentSplitsBuyerAndStoreReporters(t *testing.T
 	}
 }
 
-func TestAuthorNoticesAreOnlyForBuyerAuthors(t *testing.T) {
-	if id, ok := socialAuthorBuyer(social.Actor{Kind: social.ActorBuyer, ID: 7}); !ok || id != 7 {
-		t.Errorf("買家作者：%d %v", id, ok)
-	}
-	if _, ok := socialAuthorBuyer(social.Actor{Kind: social.ActorStore, ID: 7}); ok {
-		t.Error("店家作者不通知")
-	}
-	if id, ok := messageAuthorBuyer(im.PartyBuyer, 7); !ok || id != 7 {
-		t.Errorf("買家寄的訊息：%d %v", id, ok)
-	}
-	if _, ok := messageAuthorBuyer(im.PartyStore, 7); ok {
-		t.Error("店家寄的訊息不通知店家作者")
-	}
-}
-
 func TestDelegationEndKindSplitsExpiredAndRevoked(t *testing.T) {
 	for _, c := range []struct {
 		reason delegation.EndReason
@@ -262,8 +244,16 @@ func TestAcceptedAppealsAreNotAlsoReportedAsEndedOrRestored(t *testing.T) {
 			t.Errorf("%s：%v", name, got)
 		}
 	}
-	if !contentRestoredNotified("") || contentRestoredNotified(policy.RestoreAppealAccepted) {
-		t.Error("直接撤銷隱藏要通知內容恢復，申覆成立不重複通知")
+	for kind, want := range map[contentkind.Kind]string{
+		contentkind.Comment: registry.ContentSourceSocial, contentkind.ForumEntry: registry.ContentSourceSocial,
+		contentkind.Review: registry.ContentSourceReview, contentkind.ChatMessage: registry.ContentSourceMessage,
+	} {
+		if got, err := contentSource(kind); err != nil || got != want {
+			t.Errorf("%s 的通知來源 %q %v", kind, got, err)
+		}
+	}
+	if _, err := contentSource(contentkind.Post); err == nil {
+		t.Error("買家沒有貼文，不得靜默給一個來源")
 	}
 }
 

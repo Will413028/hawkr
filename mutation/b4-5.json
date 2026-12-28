@@ -139,8 +139,8 @@
       "id": "moderation-takedown-skips-category-applicability",
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/handle/handle.go",
-      "old": "categoryAllowed = in.Action.TakedownCategoryAllowed(in.Category, contentkind.Kind(c.Target.Kind))",
-      "new": "categoryAllowed = in.Category.Assessable() || contentkind.Kind(c.Target.Kind) == \"\"",
+      "old": "if !in.Action.TakedownCategoryAllowed(in.Category, contentkind.Kind(c.Target.Kind)) {",
+      "new": "if !in.Category.Assessable() && contentkind.Kind(c.Target.Kind) == \"\" {",
       "test": "internal/modules/moderation ^TestTakedownCategoryMustApplyToTheTargetContentKind$",
       "why": "下架決定略過目標內容種類檢查，POST 上的 FOOD_SAFETY 會被接受。"
     },

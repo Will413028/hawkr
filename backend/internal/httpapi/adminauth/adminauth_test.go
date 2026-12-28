@@ -71,8 +71,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 155 {
-		t.Fatalf("declarations=%d methods=%d，預期 155", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 154 {
+		t.Fatalf("declarations=%d methods=%d，預期 154", got, want)
 	}
 
 	for procedure := range declarations {
@@ -381,7 +381,6 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 		delegationv1alpha1connect.DelegationAdminServiceUpdateAuthorizationProcedure,
 		delegationv1alpha1connect.DelegationAdminServiceRevokeAuthorizationProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceRevokeHideProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceMarkReportProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceChangeCaseSeverityProcedure,
@@ -521,7 +520,6 @@ func TestModerationAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 		moderationv1alpha1connect.ModerationAdminServiceMarkLinkedAccountReviewedProcedure: {adminperm.ModerationMeasuresReviewLinkedAccount, auditAudited},
 		moderationv1alpha1connect.ModerationAdminServiceDecideAppealProcedure:              {adminperm.ModerationMeasuresDecideAppeal, auditAudited},
 		moderationv1alpha1connect.ModerationAdminServiceDecideRemediationProcedure:         {adminperm.ModerationMeasuresDecideRemediation, auditAudited},
-		moderationv1alpha1connect.ModerationAdminServiceRevokeHideProcedure:                {adminperm.ModerationCasesReverse, auditAudited},
 	} {
 		d, ok := declarations[procedure]
 		if !ok || d.permission != want.perm || d.exemptReason != "" || d.audit != want.audit {

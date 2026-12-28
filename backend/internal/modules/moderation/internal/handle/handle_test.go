@@ -57,7 +57,7 @@ func TestValidateViolationShapes(t *testing.T) {
 			}
 		}
 	}
-	for _, a := range []model.Action{model.ActionHide, model.ActionWarn, model.ActionTakedown} {
+	for _, a := range []model.Action{model.ActionWarn, model.ActionTakedown} {
 		in := violation(a)
 		in.EndsAt = &ends
 		if _, err := Validate(in); apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -76,7 +76,7 @@ func TestValidateViolationShapes(t *testing.T) {
 		"理由太長":  func(in *model.DecideInput) { in.Text = strings.Repeat("字", model.MaxTextRunes+1) },
 	}
 	for name, mutate := range bad {
-		in := violation(model.ActionHide)
+		in := violation(model.ActionWarn)
 		mutate(&in)
 		if _, err := Validate(in); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：%v", name, err)
@@ -118,7 +118,7 @@ func TestValidateNoViolationCarriesNothingElse(t *testing.T) {
 	}
 	for name, mutate := range map[string]func(*model.DecideInput){
 		"類別": func(in *model.DecideInput) { in.Category = policy.Spam },
-		"處置": func(in *model.DecideInput) { in.Action = model.ActionHide },
+		"處置": func(in *model.DecideInput) { in.Action = model.ActionWarn },
 		"理由": func(in *model.DecideInput) { in.Text = "x" },
 	} {
 		in := ok
@@ -135,7 +135,7 @@ func TestValidateNoViolationCarriesNothingElse(t *testing.T) {
 }
 
 func TestValidateMissingActionIsAWiringErrorNotUserInput(t *testing.T) {
-	in := violation(model.ActionHide)
+	in := violation(model.ActionWarn)
 	in.Actor.Action = ""
 	if _, err := Validate(in); err == nil || apperr.KindOf(err) != apperr.KindInternal {
 		t.Fatalf("沒有 procedure 名稱預期未分類的內部錯誤：%v", err)
@@ -161,35 +161,6 @@ func TestCheckTakedownStoreUsesTheSnapshotStore(t *testing.T) {
 	} {
 		if err := CheckTakedownStore(c.o, c.s); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 			t.Errorf("%s：%v", name, err)
-		}
-	}
-}
-
-func TestValidateRevokeHide(t *testing.T) {
-	ok := model.RevokeHideInput{ViolationID: uuid.NewV7(), Actor: adminaudit.Actor{AdminID: 3, Action: "/test/RevokeHide"}, Reason: " 誤判 "}
-	got, err := ValidateRevokeHide(ok)
-	if err != nil || got.Reason != "誤判" {
-		t.Fatalf("合法的輸入：%+v %v", got, err)
-	}
-	for name, mutate := range map[string]func(*model.RevokeHideInput){
-		"沒有認定": func(in *model.RevokeHideInput) { in.ViolationID = uuid.UUID{} },
-		"原因空白": func(in *model.RevokeHideInput) { in.Reason = " 　 " },
-		"原因太長": func(in *model.RevokeHideInput) { in.Reason = strings.Repeat("字", model.MaxTextRunes+1) },
-	} {
-		in := ok
-		mutate(&in)
-		if _, err := ValidateRevokeHide(in); apperr.KindOf(err) != apperr.KindInvalidInput {
-			t.Errorf("%s：%v", name, err)
-		}
-	}
-	for name, mutate := range map[string]func(*model.RevokeHideInput){
-		"沒有管理員":        func(in *model.RevokeHideInput) { in.Actor.AdminID = 0 },
-		"沒有 procedure": func(in *model.RevokeHideInput) { in.Actor.Action = "" },
-	} {
-		in := ok
-		mutate(&in)
-		if _, err := ValidateRevokeHide(in); err == nil || apperr.KindOf(err) == apperr.KindInvalidInput {
-			t.Errorf("%s 是接線錯誤：%v", name, err)
 		}
 	}
 }
@@ -253,7 +224,7 @@ func TestValidateTakesASubmissionOnlyForATakedown(t *testing.T) {
 	if _, err := Validate(in); err != nil {
 		t.Fatal(err)
 	}
-	in.Action, in.Category = model.ActionHide, policy.Spam
+	in.Action, in.Category = model.ActionWarn, policy.Spam
 	if _, err := Validate(in); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("下架以外不能指定送出：%v", err)
 	}

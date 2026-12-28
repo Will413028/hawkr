@@ -12,13 +12,12 @@ import (
 )
 
 func (f *fixture) hideRow(ctx context.Context, comment uuid.UUID) error {
-	_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO social.hides (id, comment_id, reason_category, reason_text, admin_id, hidden_at)
-		VALUES ($1, $2, 'SPAM', 'x', 1, $3)`, uuid.NewV7(), comment, f.clock())
+	_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO social.content_takedowns (measure_id, comment_id) VALUES ($1, $2)", uuid.NewV7(), comment)
 	return err
 }
 
 func (f *fixture) restoreRows(ctx context.Context, comment uuid.UUID) error {
-	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE social.hides SET restored_at = $2, restored_by = 1, restore_reason = 'ok' WHERE comment_id = $1 AND restored_at IS NULL", comment, f.clock())
+	_, err := f.db.Conn(ctx).Exec(ctx, "DELETE FROM social.content_takedowns WHERE comment_id = $1", comment)
 	return err
 }
 

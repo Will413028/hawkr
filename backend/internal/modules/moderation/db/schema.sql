@@ -215,9 +215,7 @@ CREATE TABLE moderation.violations (
     severity            TEXT NOT NULL,
     escalated_from      TEXT,
     status              TEXT NOT NULL DEFAULT 'ENFORCED',
-    origin_measure_id   UUID,
-    hide_owner_kind     TEXT,
-    hide_id             UUID,
+    origin_measure_id   UUID NOT NULL,
     created_by_admin_id BIGINT NOT NULL,
     created_at          TIMESTAMPTZ NOT NULL,
     updated_at          TIMESTAMPTZ NOT NULL,
@@ -226,21 +224,10 @@ CREATE TABLE moderation.violations (
     revoked_by_system_cause TEXT,
     revoked_at          TIMESTAMPTZ,
     revoked_cascade_from_measure_id UUID,
-    revoke_note         TEXT,
-    CONSTRAINT violations_revoke_note_check CHECK (
-        revoke_note IS NULL OR (status = 'REVOKED' AND char_length(revoke_note) BETWEEN 1 AND 500 AND
-        revoke_note !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$')
-    ),
     CONSTRAINT violations_subject_check CHECK (num_nonnulls(store_id, buyer_id) = 1),
-    CONSTRAINT violations_hide_check CHECK (
-        (hide_owner_kind IS NULL) = (hide_id IS NULL) AND hide_owner_kind IN ('SOCIAL', 'REVIEW', 'IM') AND
-        (hide_id IS NULL OR buyer_id IS NOT NULL)
-    ),
-    CONSTRAINT violations_origin_check CHECK (num_nonnulls(origin_measure_id, hide_id) = 1),
     CONSTRAINT violations_buyer_check CHECK (
         buyer_id IS NULL OR num_nonnulls(escalated_from, revoked_cascade_from_measure_id) = 0
     ),
-    CONSTRAINT violations_hide_key UNIQUE (hide_owner_kind, hide_id),
     CONSTRAINT violations_category_check CHECK (category IN (
         'FOOD_SAFETY', 'PROHIBITED_GOODS', 'UNLICENSED_SALE', 'MISLEADING_INFO', 'FAKE_CERTIFICATION', 'COUNTERFEIT',
         'IP_INFRINGEMENT', 'FRAUD', 'OFF_PLATFORM_TRADE', 'PRIVACY', 'IMPERSONATION', 'PLATFORM_ABUSE', 'SPAM', 'HARASSMENT', 'HATE', 'SEXUAL_CONTENT'
@@ -261,7 +248,6 @@ CREATE TABLE moderation.violations (
         revoked_by_system_cause IN ('STORE_CLOSED', 'CONTENT_MATCH', 'MEASURE_ENDED')
     )
 );
-CREATE INDEX violations_buyer_hides ON moderation.violations (buyer_id, created_at DESC, id DESC) WHERE hide_id IS NOT NULL;
 CREATE INDEX violations_case ON moderation.violations (case_id) WHERE case_id IS NOT NULL;
 CREATE INDEX violations_created ON moderation.violations (created_at DESC, id DESC);
 CREATE INDEX violations_store ON moderation.violations (store_id, created_at DESC, id DESC);
@@ -439,7 +425,7 @@ CREATE TABLE moderation.measures (
     CONSTRAINT measures_subject_check CHECK (
         num_nonnulls(store_id, buyer_id) = 1 AND (
             (store_id IS NOT NULL AND kind IN ('WARNING', 'SUSPENSION', 'TERMINATION', 'CONTENT_TAKEDOWN')) OR
-            (buyer_id IS NOT NULL AND kind IN ('WARNING', 'BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND basis = 'VIOLATION' AND
+            (buyer_id IS NOT NULL AND kind IN ('WARNING', 'CONTENT_TAKEDOWN', 'BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND basis = 'VIOLATION' AND
              NOT cancel_unshipped_orders AND
              num_nonnulls(termination_ground, risk_ground, review_by, derived_from_measure_id, derivation, system_cause,
                           revoked_cascade_from_measure_id) = 0)
@@ -560,14 +546,14 @@ CREATE TABLE moderation.measure_contents (
     evidence_snapshot_id UUID,
     PRIMARY KEY (measure_id, content_kind, content_id),
     CONSTRAINT measure_contents_measure_status_fkey FOREIGN KEY (measure_id, measure_status) REFERENCES moderation.measures (id, status) ON UPDATE CASCADE,
-    CONSTRAINT measure_contents_content_kind_check CHECK (content_kind IN ('POST', 'COMMENT', 'FORUM_ENTRY', 'CHAT_MESSAGE', 'REVIEW_REPLY', 'PRODUCT')),
+    CONSTRAINT measure_contents_content_kind_check CHECK (content_kind IN ('POST', 'COMMENT', 'FORUM_ENTRY', 'CHAT_MESSAGE', 'REVIEW', 'REVIEW_REPLY', 'PRODUCT')),
     CONSTRAINT measure_contents_evidence_ref_check CHECK (
         (evidence_owner_kind IS NULL) = (evidence_snapshot_id IS NULL)
         AND (
             evidence_owner_kind IS NULL
             OR (content_kind IN ('POST', 'COMMENT', 'FORUM_ENTRY') AND evidence_owner_kind = 'SOCIAL')
             OR (content_kind = 'CHAT_MESSAGE' AND evidence_owner_kind = 'IM')
-            OR (content_kind = 'REVIEW_REPLY' AND evidence_owner_kind = 'REVIEW')
+            OR (content_kind IN ('REVIEW', 'REVIEW_REPLY') AND evidence_owner_kind = 'REVIEW')
             OR (content_kind = 'PRODUCT' AND evidence_owner_kind = 'CATALOG')
         )
     )
@@ -626,26 +612,20 @@ CREATE INDEX governance_notes_case ON moderation.governance_notes (case_id, crea
 
 CREATE TABLE moderation.measure_requests (
     id                  UUID PRIMARY KEY,
-    measure_id          UUID,
-    hide_violation_id   UUID REFERENCES moderation.violations (id),
+    measure_id          UUID NOT NULL,
     buyer_id            BIGINT,
     request_id          UUID,
     kind                TEXT NOT NULL,
     state               TEXT NOT NULL,
     reason              TEXT NOT NULL,
-    revision            INTEGER,
+    revision            INTEGER NOT NULL,
     submitted_at        TIMESTAMPTZ NOT NULL,
     decision_reason     TEXT,
     decided_by_admin_id BIGINT,
     decided_at          TIMESTAMPTZ,
-    basis               TEXT,
+    basis               TEXT NOT NULL,
     close_cause         TEXT,
-    CONSTRAINT measure_requests_subject_check CHECK (
-        num_nonnulls(measure_id, hide_violation_id) = 1 AND
-        (measure_id IS NULL) = (basis IS NULL) AND (measure_id IS NULL) = (revision IS NULL) AND
-        (hide_violation_id IS NULL OR buyer_id IS NOT NULL) AND
-        (request_id IS NULL OR buyer_id IS NOT NULL)
-    ),
+    CONSTRAINT measure_requests_subject_check CHECK (request_id IS NULL OR buyer_id IS NOT NULL),
     CONSTRAINT measure_requests_measure_basis_fkey FOREIGN KEY (measure_id, basis) REFERENCES moderation.measures (id, basis) ON UPDATE CASCADE,
     CONSTRAINT measure_requests_revision_fkey FOREIGN KEY (measure_id, revision)
         REFERENCES moderation.measure_revisions (measure_id, revision),
@@ -666,8 +646,6 @@ CREATE TABLE moderation.measure_requests (
 );
 CREATE UNIQUE INDEX measure_requests_one_appeal ON moderation.measure_requests (measure_id) WHERE kind = 'APPEAL';
 CREATE UNIQUE INDEX measure_requests_one_pending ON moderation.measure_requests (measure_id) WHERE state = 'PENDING';
-CREATE UNIQUE INDEX measure_requests_one_hide_appeal ON moderation.measure_requests (hide_violation_id) WHERE kind = 'APPEAL' AND hide_violation_id IS NOT NULL;
-CREATE UNIQUE INDEX measure_requests_one_hide_pending ON moderation.measure_requests (hide_violation_id) WHERE state = 'PENDING' AND hide_violation_id IS NOT NULL;
 CREATE UNIQUE INDEX measure_requests_buyer_request ON moderation.measure_requests (buyer_id, request_id) WHERE request_id IS NOT NULL;
 CREATE INDEX measure_requests_pending ON moderation.measure_requests (submitted_at, id) WHERE state = 'PENDING';
 

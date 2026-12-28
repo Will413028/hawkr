@@ -225,11 +225,6 @@ FROM moderation.violations
 WHERE case_id = sqlc.arg(case_id)::uuid
 ORDER BY created_at, id;
 
--- name: ViolationForHide :one
-SELECT *
-FROM moderation.violations
-WHERE id = sqlc.arg(id);
-
 -- name: ListPurgeCandidates :many
 SELECT r.id, r.case_id FROM moderation.reports r
 JOIN moderation.cases c ON c.id = r.case_id

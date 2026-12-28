@@ -27,12 +27,9 @@ type SubmitAppealInput struct {
 	RequestID     uuid.UUID
 }
 
-type RestoreHidden func(ctx context.Context, caseID, violationID uuid.UUID, adminID int64, reason string) error
-
 const appealReasonMaxRunes = 2000
 
 type AppealSubject struct {
-	Hide      bool
 	Buyer     bool
 	MeasureID uuid.UUID
 }
@@ -50,11 +47,7 @@ func (s *Service) AppealSubject(ctx context.Context, requestID uuid.UUID) (Appea
 		if request.Kind != string(sanction.RequestKindAppeal) {
 			return errNoPendingAppeal()
 		}
-		if request.MeasureID == nil {
-			out = AppealSubject{Hide: true}
-			return nil
-		}
-		out = AppealSubject{Buyer: request.BuyerID != nil, MeasureID: *request.MeasureID}
+		out = AppealSubject{Buyer: request.BuyerID != nil, MeasureID: request.MeasureID}
 		return nil
 	})
 	return out, err
@@ -64,27 +57,18 @@ func ErrRevokeFindingsFixed() error {
 	return apperr.ForUser(apperr.KindInvalidInput, text.MeasureBuyerRevokeFindingsFixed()).On("RevokeFindings")
 }
 
-func (s *Service) lockAppealCases(ctx context.Context, measureIDs, violationIDs []uuid.UUID) ([]uuid.UUID, error) {
-	q := s.q(ctx)
-	var ids []uuid.UUID
-	if len(measureIDs) > 0 {
-		cases, err := s.d.Retain.CasesAffectedByAppealOf(ctx, measureIDs)
-		if err != nil {
-			return nil, err
-		}
-		ids = append(ids, cases...)
+func (s *Service) lockAppealCases(ctx context.Context, measureIDs []uuid.UUID) ([]uuid.UUID, error) {
+	if len(measureIDs) == 0 {
+		return nil, nil
 	}
-	if len(violationIDs) > 0 {
-		cases, err := q.CasesOfViolations(ctx, violationIDs)
-		if err != nil {
-			return nil, err
-		}
-		ids = append(ids, cases...)
+	ids, err := s.d.Retain.CasesAffectedByAppealOf(ctx, measureIDs)
+	if err != nil {
+		return nil, err
 	}
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	locked, err := q.LockCasesByID(ctx, ids)
+	locked, err := s.q(ctx).LockCasesByID(ctx, ids)
 	if err != nil {
 		return nil, fmt.Errorf("moderation：鎖申覆相關的案件：%w", err)
 	}
@@ -133,21 +117,12 @@ func (s *Service) SubmitAppeal(ctx context.Context, in SubmitAppealInput) (Enfor
 		if err != nil {
 			return err
 		}
-		var cases []uuid.UUID
-		if target.Hidden == nil {
-			if cases, err = s.lockAppealCases(ctx, []uuid.UUID{target.ID}, nil); err != nil {
-				return err
-			}
-			if _, err := q.BuyerMeasureForUpdate(ctx, target.ID); err != nil {
-				return err
-			}
-		} else {
-			if cases, err = s.lockAppealCases(ctx, nil, []uuid.UUID{target.ID}); err != nil {
-				return err
-			}
-			if _, err := q.ViolationForUpdate(ctx, target.ID); err != nil {
-				return err
-			}
+		cases, err := s.lockAppealCases(ctx, []uuid.UUID{target.ID})
+		if err != nil {
+			return err
+		}
+		if _, err := q.BuyerMeasureForUpdate(ctx, target.ID); err != nil {
+			return err
 		}
 		if target, err = s.enforcement(ctx, in.BuyerID, in.EnforcementID); err != nil {
 			return err
@@ -156,24 +131,18 @@ func (s *Service) SubmitAppeal(ctx context.Context, in SubmitAppealInput) (Enfor
 			return err
 		}
 		now := s.now()
-		if target.Hidden == nil {
-			row, err := q.BuyerMeasureByID(ctx, target.ID)
-			if err != nil {
-				return err
-			}
-			if _, err := q.TouchMeasure(ctx, store.TouchMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Now: now}); err != nil {
-				return fmt.Errorf("moderation：前進措施版本：%w", err)
-			}
-			if _, err := q.InsertMeasureRequest(ctx, store.InsertMeasureRequestParams{
-				ID: uuid.NewV7(), BuyerID: &in.BuyerID, RequestID: &in.RequestID, Kind: string(sanction.RequestKindAppeal), Reason: reason,
-				Revision: row.CurrentRevision, Now: now, MeasureID: row.ID,
-			}); err != nil {
-				return fmt.Errorf("moderation：寫入申覆：%w", err)
-			}
-		} else if _, err := q.InsertHideAppeal(ctx, store.InsertHideAppealParams{
-			ID: uuid.NewV7(), ViolationID: target.ID, BuyerID: in.BuyerID, RequestID: in.RequestID, Reason: reason, Now: now,
+		row, err := q.BuyerMeasureByID(ctx, target.ID)
+		if err != nil {
+			return err
+		}
+		if _, err := q.TouchMeasure(ctx, store.TouchMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Now: now}); err != nil {
+			return fmt.Errorf("moderation：前進措施版本：%w", err)
+		}
+		if _, err := q.InsertMeasureRequest(ctx, store.InsertMeasureRequestParams{
+			ID: uuid.NewV7(), BuyerID: &in.BuyerID, RequestID: &in.RequestID, Kind: string(sanction.RequestKindAppeal), Reason: reason,
+			Revision: row.CurrentRevision, Now: now, MeasureID: row.ID,
 		}); err != nil {
-			return fmt.Errorf("moderation：寫入隱藏的申覆：%w", err)
+			return fmt.Errorf("moderation：寫入申覆：%w", err)
 		}
 		if err := s.d.Retain.CasesUnderAppeal(ctx, cases); err != nil {
 			return err
@@ -185,7 +154,7 @@ func (s *Service) SubmitAppeal(ctx context.Context, in SubmitAppealInput) (Enfor
 }
 
 func requestTargets(r store.ModerationMeasureRequest, enforcementID uuid.UUID) bool {
-	return (r.MeasureID != nil && *r.MeasureID == enforcementID) || (r.HideViolationID != nil && *r.HideViolationID == enforcementID)
+	return r.MeasureID == enforcementID
 }
 
 func appealRefusal(l uitext.Locale, e Enforcement) error {
@@ -242,10 +211,7 @@ func (s *Service) DecideAppeal(ctx context.Context, in sanction.DecideAppealInpu
 		if err != nil {
 			return err
 		}
-		if request.MeasureID == nil {
-			return errNoPendingAppeal()
-		}
-		l, err := s.lockForChange(ctx, *request.MeasureID, in.ExpectedVersion)
+		l, err := s.lockForChange(ctx, request.MeasureID, in.ExpectedVersion)
 		if err != nil {
 			return err
 		}
@@ -266,7 +232,7 @@ func (s *Service) DecideAppeal(ctx context.Context, in sanction.DecideAppealInpu
 			if _, err := s.d.Buyers.LockExisting(ctx, []int64{*row.BuyerID}); err != nil {
 				return err
 			}
-			cases, err := s.lockAppealCases(ctx, []uuid.UUID{row.ID}, nil)
+			cases, err := s.lockAppealCases(ctx, []uuid.UUID{row.ID})
 			if err != nil {
 				return err
 			}
@@ -285,84 +251,11 @@ func (s *Service) DecideAppeal(ctx context.Context, in sanction.DecideAppealInpu
 		}
 		if err := s.publishDecided(ctx, EnforcementAppealDecided{
 			EventID: uuid.NewV7(), OccurredAt: s.now(), RequestID: in.RequestID, EnforcementID: row.ID, BuyerID: *row.BuyerID,
-			AccountID: row.AccountID, Kind: EnforcementKind(row.Kind), Outcome: in.Outcome,
+			AccountID: row.AccountID, Kind: enforcementKind(Kind(row.Kind)), Outcome: in.Outcome,
 		}); err != nil {
 			return err
 		}
 		return s.audit(ctx, adminaudit.Actor{AdminID: in.AdminID, Action: in.Action}, row.ID, map[string]any{"outcome": string(in.Outcome)})
-	})
-}
-
-func (s *Service) DecideHideAppeal(ctx context.Context, in sanction.DecideAppealInput, restore RestoreHidden) error {
-	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		request, err := s.pendingAppeal(ctx, in.RequestID)
-		if err != nil {
-			return err
-		}
-		if request.HideViolationID == nil {
-			return errNoPendingAppeal()
-		}
-		q := s.q(ctx)
-		finding, err := q.ViolationForHide(ctx, *request.HideViolationID)
-		if err != nil {
-			return fmt.Errorf("moderation：讀取認定 %s：%w", *request.HideViolationID, err)
-		}
-		deleted, err := s.d.Accounts.LockAccount(ctx, finding.AccountID)
-		if err != nil {
-			return err
-		}
-		if deleted {
-			return errAccountDeleted(ctx)
-		}
-		if _, err := s.d.Buyers.LockExisting(ctx, []int64{*finding.BuyerID}); err != nil {
-			return err
-		}
-		if _, err := s.pendingAppeal(ctx, in.RequestID); err != nil {
-			return err
-		}
-		if finding.CaseID == nil {
-			return fmt.Errorf("moderation：隱藏的認定 %s 沒有案件", finding.ID)
-		}
-		if in.Outcome == sanction.RequestAccepted {
-			if err := restore(ctx, *finding.CaseID, finding.ID, in.AdminID, text.BuyerAppealHideRestored(uitext.ZhTW).String()); err != nil {
-				return err
-			}
-		}
-		cases, err := s.lockAppealCases(ctx, nil, []uuid.UUID{finding.ID})
-		if err != nil {
-			return err
-		}
-		locked, err := q.ViolationForUpdate(ctx, finding.ID)
-		if err != nil {
-			return err
-		}
-		now := s.now()
-		if in.Outcome == sanction.RequestAccepted {
-			if locked.Status != string(sanction.ViolationStatusEnforced) {
-				return errNoPendingAppeal()
-			}
-			if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{
-				Ids: []uuid.UUID{locked.ID}, Reason: string(sanction.RevokeAppealAccepted), AdminID: &in.AdminID, Now: now,
-			}); err != nil {
-				return fmt.Errorf("moderation：撤銷認定 %s：%w", locked.ID, err)
-			}
-		}
-		if err := s.decideRequest(ctx, in); err != nil {
-			return err
-		}
-		if err := s.d.Retain.CasesSettled(ctx, cases); err != nil {
-			return err
-		}
-		if err := s.publishDecided(ctx, EnforcementAppealDecided{
-			EventID: uuid.NewV7(), OccurredAt: now, RequestID: in.RequestID, EnforcementID: finding.ID, BuyerID: *finding.BuyerID,
-			AccountID: finding.AccountID, Kind: EnforcementHiddenContent, Outcome: in.Outcome,
-		}); err != nil {
-			return err
-		}
-		return s.d.Audit.Record(ctx, adminaudit.Entry{
-			Actor: adminaudit.Actor{AdminID: in.AdminID, Action: in.Action}, TargetType: "moderation_case", TargetID: finding.CaseID.String(),
-			Detail: map[string]any{"hide_appeal": finding.ID.String(), "outcome": string(in.Outcome)},
-		})
 	})
 }
 

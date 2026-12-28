@@ -20,7 +20,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hawkr/admin/reviewqueue/v1alpha1/review_queue.proto.
  */
 export const file_hawkr_admin_reviewqueue_v1alpha1_review_queue: GenFile = /*@__PURE__*/
-  fileDesc("CjNoYXdrci9hZG1pbi9yZXZpZXdxdWV1ZS92MWFscGhhMS9yZXZpZXdfcXVldWUucHJvdG8SIGhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExIoUBChZMaXN0UmV2aWV3UXVldWVSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEkQKBWtpbmRzGAMgAygOMjUuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuUmV2aWV3UXVldWVJdGVtS2luZCJ0ChdMaXN0UmV2aWV3UXVldWVSZXNwb25zZRJACgVpdGVtcxgBIAMoCzIxLmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLlJldmlld1F1ZXVlSXRlbRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkivgkKD1Jldmlld1F1ZXVlSXRlbRJICgRraW5kGAEgASgOMjUuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuUmV2aWV3UXVldWVJdGVtS2luZEID4EECEkgKDGNhc2VfaW5xdWlyeRgCIAEoCzIwLmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLkNhc2VJbnF1aXJ5UmVmSAASHAoSYXV0aG9yaXR5X29yZGVyX2lkGAMgASgJSAASUAoQYXV0aG9yaXR5X3RhcmdldBgEIAEoCzI0Lmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLkF1dGhvcml0eVRhcmdldFJlZkgAEk4KD21lYXN1cmVfcmVxdWVzdBgFIAEoCzIzLmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLk1lYXN1cmVSZXF1ZXN0UmVmSAASRgoLaGlkZV9hcHBlYWwYBiABKAsyLy5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5IaWRlQXBwZWFsUmVmSAASFAoKbWVhc3VyZV9pZBgHIAEoCUgAEk4KD2t5Y19hcHBsaWNhdGlvbhgIIAEoCzIzLmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLktZQ0FwcGxpY2F0aW9uUmVmSAASTgoPcGF5bWVudF9hY2NvdW50GAkgASgLMjMuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuUGF5bWVudEFjY291bnRSZWZIABJVChNzaGFyZWRfYmFua19hY2NvdW50GAogASgLMjYuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuU2hhcmVkQmFua0FjY291bnRSZWZIABIcChJtb2RlcmF0aW9uX2Nhc2VfaWQYCyABKAlIABIZCg9tYXRjaF9yZXZpZXdfaWQYDCABKAlIABJMCg5wYXltZW50X3JlZnVuZBgNIAEoCzIyLmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLlBheW1lbnRSZWZ1bmRSZWZIABJfChhwYXltZW50X3JlZnVuZF9kdXBsaWNhdGUYDiABKAsyOy5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5QYXltZW50UmVmdW5kRHVwbGljYXRlUmVmSAASTgoPcGF5bWVudF9kaXNwdXRlGA8gASgLMjMuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuUGF5bWVudERpc3B1dGVSZWZIABJhChlwYXltZW50X2Vhcm5pbmdzX21pc21hdGNoGBAgASgLMjwuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuUGF5bWVudEVhcm5pbmdzTWlzbWF0Y2hSZWZIABIQCghzdG9yZV9pZBgRIAEoCRISCgpzdG9yZV9uYW1lGBIgASgJEjYKCGRlYWRsaW5lGBMgASgLMh8uaGF3a3IuY29tbW9uLnYxYWxwaGExLkRlYWRsaW5lQgPgQQJCCQoHc3ViamVjdCI1Cg5DYXNlSW5xdWlyeVJlZhIPCgdjYXNlX2lkGAEgASgJEhIKCmlucXVpcnlfaWQYAiABKAkiTAoSQXV0aG9yaXR5VGFyZ2V0UmVmEhAKCG9yZGVyX2lkGAEgASgJEhAKCHBvc2l0aW9uGAIgASgFEhIKCmFjY291bnRfaWQYAyABKAkiOwoRTWVhc3VyZVJlcXVlc3RSZWYSEgoKbWVhc3VyZV9pZBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJIjQKDUhpZGVBcHBlYWxSZWYSDwoHY2FzZV9pZBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJIiUKEVBheW1lbnRBY2NvdW50UmVmEhAKCHN0b3JlX2lkGAEgASgJIj4KFFNoYXJlZEJhbmtBY2NvdW50UmVmEhIKCm1lYXN1cmVfaWQYASABKAkSEgoKYWNjb3VudF9pZBgCIAEoCSI9ChFLWUNBcHBsaWNhdGlvblJlZhIQCghzdG9yZV9pZBgBIAEoCRIWCg5hcHBsaWNhdGlvbl9pZBgCIAEoCSI3ChBQYXltZW50UmVmdW5kUmVmEhEKCXJlZnVuZF9pZBgBIAEoCRIQCghvcmRlcl9ubxgCIAEoCSJDChlQYXltZW50UmVmdW5kRHVwbGljYXRlUmVmEhQKDGR1cGxpY2F0ZV9pZBgBIAEoCRIQCghvcmRlcl9ubxgCIAEoCSI5ChFQYXltZW50RGlzcHV0ZVJlZhISCgpkaXNwdXRlX2lkGAEgASgJEhAKCG9yZGVyX25vGAIgASgJIogBChpQYXltZW50RWFybmluZ3NNaXNtYXRjaFJlZhIQCghvcmRlcl9ubxgBIAEoCRIrCg9yZWNvcmRlZF9hbW91bnQYAiABKAsyEi5nb29nbGUudHlwZS5Nb25leRIrCg9leHBlY3RlZF9hbW91bnQYAyABKAsyEi5nb29nbGUudHlwZS5Nb25leSq+BwoTUmV2aWV3UXVldWVJdGVtS2luZBImCiJSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX1VOU1BFQ0lGSUVEEAASLworUkVWSUVXX1FVRVVFX0lURU1fS0lORF9DQVNFX0lOUVVJUllfT1ZFUkRVRRABEioKJlJFVklFV19RVUVVRV9JVEVNX0tJTkRfQVVUSE9SSVRZX09SREVSEAISMgouUkVWSUVXX1FVRVVFX0lURU1fS0lORF9BVVRIT1JJVFlfVEFSR0VUX05PVElDRRADEikKJVJFVklFV19RVUVVRV9JVEVNX0tJTkRfTUVBU1VSRV9BUFBFQUwQBBIvCitSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX01FQVNVUkVfTElGVF9SRVFVRVNUEAUSJgoiUkVWSUVXX1FVRVVFX0lURU1fS0lORF9ISURFX0FQUEVBTBAGEikKJVJFVklFV19RVUVVRV9JVEVNX0tJTkRfTUVBU1VSRV9SRVZJRVcQBxIqCiZSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX0tZQ19BUFBMSUNBVElPThAIEjgKNFJFVklFV19RVUVVRV9JVEVNX0tJTkRfUEFZTUVOVF9BQ0NPVU5UX0NSRUFURV9GQUlMRUQQCRIuCipSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX1NIQVJFRF9CQU5LX0FDQ09VTlQQChI2CjJSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX1BBWU1FTlRfQUNDT1VOVF9QVVJHRV9TVFVDSxALEioKJlJFVklFV19RVUVVRV9JVEVNX0tJTkRfTU9ERVJBVElPTl9DQVNFEAwSKAokUkVWSUVXX1FVRVVFX0lURU1fS0lORF9DT05URU5UX01BVENIEA0SNgoyUkVWSUVXX1FVRVVFX0lURU1fS0lORF9QQVlNRU5UX1JFRlVORF9ORUVEU19BQ1RJT04QDhIzCi9SRVZJRVdfUVVFVUVfSVRFTV9LSU5EX1BBWU1FTlRfUkVGVU5EX0RVUExJQ0FURRAPEjsKN1JFVklFV19RVUVVRV9JVEVNX0tJTkRfUEFZTUVOVF9ESVNQVVRFX05FRURTX0FTU0lHTk1FTlQQEBI7CjdSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX1BBWU1FTlRfRElTUFVURV9ERUJJVF9VTlJFQURBQkxFEBESNAowUkVWSUVXX1FVRVVFX0lURU1fS0lORF9QQVlNRU5UX0VBUk5JTkdTX01JU01BVENIEBIypwEKF1Jldmlld1F1ZXVlQWRtaW5TZXJ2aWNlEosBCg9MaXN0UmV2aWV3UXVldWUSOC5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5MaXN0UmV2aWV3UXVldWVSZXF1ZXN0GjkuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuTGlzdFJldmlld1F1ZXVlUmVzcG9uc2UiA5ACAWIGcHJvdG8z", [file_hawkr_common_v1alpha1_deadline, file_google_api_field_behavior, file_google_type_money]);
+  fileDesc("CjNoYXdrci9hZG1pbi9yZXZpZXdxdWV1ZS92MWFscGhhMS9yZXZpZXdfcXVldWUucHJvdG8SIGhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExIoUBChZMaXN0UmV2aWV3UXVldWVSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEkQKBWtpbmRzGAMgAygOMjUuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuUmV2aWV3UXVldWVJdGVtS2luZCJ0ChdMaXN0UmV2aWV3UXVldWVSZXNwb25zZRJACgVpdGVtcxgBIAMoCzIxLmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLlJldmlld1F1ZXVlSXRlbRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAki9ggKD1Jldmlld1F1ZXVlSXRlbRJICgRraW5kGAEgASgOMjUuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuUmV2aWV3UXVldWVJdGVtS2luZEID4EECEkgKDGNhc2VfaW5xdWlyeRgCIAEoCzIwLmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLkNhc2VJbnF1aXJ5UmVmSAASHAoSYXV0aG9yaXR5X29yZGVyX2lkGAMgASgJSAASUAoQYXV0aG9yaXR5X3RhcmdldBgEIAEoCzI0Lmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLkF1dGhvcml0eVRhcmdldFJlZkgAEk4KD21lYXN1cmVfcmVxdWVzdBgFIAEoCzIzLmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLk1lYXN1cmVSZXF1ZXN0UmVmSAASFAoKbWVhc3VyZV9pZBgGIAEoCUgAEk4KD2t5Y19hcHBsaWNhdGlvbhgHIAEoCzIzLmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLktZQ0FwcGxpY2F0aW9uUmVmSAASTgoPcGF5bWVudF9hY2NvdW50GAggASgLMjMuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuUGF5bWVudEFjY291bnRSZWZIABJVChNzaGFyZWRfYmFua19hY2NvdW50GAkgASgLMjYuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuU2hhcmVkQmFua0FjY291bnRSZWZIABIcChJtb2RlcmF0aW9uX2Nhc2VfaWQYCiABKAlIABIZCg9tYXRjaF9yZXZpZXdfaWQYCyABKAlIABJMCg5wYXltZW50X3JlZnVuZBgMIAEoCzIyLmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLlBheW1lbnRSZWZ1bmRSZWZIABJfChhwYXltZW50X3JlZnVuZF9kdXBsaWNhdGUYDSABKAsyOy5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5QYXltZW50UmVmdW5kRHVwbGljYXRlUmVmSAASTgoPcGF5bWVudF9kaXNwdXRlGA4gASgLMjMuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuUGF5bWVudERpc3B1dGVSZWZIABJhChlwYXltZW50X2Vhcm5pbmdzX21pc21hdGNoGA8gASgLMjwuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuUGF5bWVudEVhcm5pbmdzTWlzbWF0Y2hSZWZIABIQCghzdG9yZV9pZBgQIAEoCRISCgpzdG9yZV9uYW1lGBEgASgJEjYKCGRlYWRsaW5lGBIgASgLMh8uaGF3a3IuY29tbW9uLnYxYWxwaGExLkRlYWRsaW5lQgPgQQJCCQoHc3ViamVjdCI1Cg5DYXNlSW5xdWlyeVJlZhIPCgdjYXNlX2lkGAEgASgJEhIKCmlucXVpcnlfaWQYAiABKAkiTAoSQXV0aG9yaXR5VGFyZ2V0UmVmEhAKCG9yZGVyX2lkGAEgASgJEhAKCHBvc2l0aW9uGAIgASgFEhIKCmFjY291bnRfaWQYAyABKAkiOwoRTWVhc3VyZVJlcXVlc3RSZWYSEgoKbWVhc3VyZV9pZBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJIiUKEVBheW1lbnRBY2NvdW50UmVmEhAKCHN0b3JlX2lkGAEgASgJIj4KFFNoYXJlZEJhbmtBY2NvdW50UmVmEhIKCm1lYXN1cmVfaWQYASABKAkSEgoKYWNjb3VudF9pZBgCIAEoCSI9ChFLWUNBcHBsaWNhdGlvblJlZhIQCghzdG9yZV9pZBgBIAEoCRIWCg5hcHBsaWNhdGlvbl9pZBgCIAEoCSI3ChBQYXltZW50UmVmdW5kUmVmEhEKCXJlZnVuZF9pZBgBIAEoCRIQCghvcmRlcl9ubxgCIAEoCSJDChlQYXltZW50UmVmdW5kRHVwbGljYXRlUmVmEhQKDGR1cGxpY2F0ZV9pZBgBIAEoCRIQCghvcmRlcl9ubxgCIAEoCSI5ChFQYXltZW50RGlzcHV0ZVJlZhISCgpkaXNwdXRlX2lkGAEgASgJEhAKCG9yZGVyX25vGAIgASgJIogBChpQYXltZW50RWFybmluZ3NNaXNtYXRjaFJlZhIQCghvcmRlcl9ubxgBIAEoCRIrCg9yZWNvcmRlZF9hbW91bnQYAiABKAsyEi5nb29nbGUudHlwZS5Nb25leRIrCg9leHBlY3RlZF9hbW91bnQYAyABKAsyEi5nb29nbGUudHlwZS5Nb25leSqWBwoTUmV2aWV3UXVldWVJdGVtS2luZBImCiJSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX1VOU1BFQ0lGSUVEEAASLworUkVWSUVXX1FVRVVFX0lURU1fS0lORF9DQVNFX0lOUVVJUllfT1ZFUkRVRRABEioKJlJFVklFV19RVUVVRV9JVEVNX0tJTkRfQVVUSE9SSVRZX09SREVSEAISMgouUkVWSUVXX1FVRVVFX0lURU1fS0lORF9BVVRIT1JJVFlfVEFSR0VUX05PVElDRRADEikKJVJFVklFV19RVUVVRV9JVEVNX0tJTkRfTUVBU1VSRV9BUFBFQUwQBBIvCitSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX01FQVNVUkVfTElGVF9SRVFVRVNUEAUSKQolUkVWSUVXX1FVRVVFX0lURU1fS0lORF9NRUFTVVJFX1JFVklFVxAGEioKJlJFVklFV19RVUVVRV9JVEVNX0tJTkRfS1lDX0FQUExJQ0FUSU9OEAcSOAo0UkVWSUVXX1FVRVVFX0lURU1fS0lORF9QQVlNRU5UX0FDQ09VTlRfQ1JFQVRFX0ZBSUxFRBAIEi4KKlJFVklFV19RVUVVRV9JVEVNX0tJTkRfU0hBUkVEX0JBTktfQUNDT1VOVBAJEjYKMlJFVklFV19RVUVVRV9JVEVNX0tJTkRfUEFZTUVOVF9BQ0NPVU5UX1BVUkdFX1NUVUNLEAoSKgomUkVWSUVXX1FVRVVFX0lURU1fS0lORF9NT0RFUkFUSU9OX0NBU0UQCxIoCiRSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX0NPTlRFTlRfTUFUQ0gQDBI2CjJSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX1BBWU1FTlRfUkVGVU5EX05FRURTX0FDVElPThANEjMKL1JFVklFV19RVUVVRV9JVEVNX0tJTkRfUEFZTUVOVF9SRUZVTkRfRFVQTElDQVRFEA4SOwo3UkVWSUVXX1FVRVVFX0lURU1fS0lORF9QQVlNRU5UX0RJU1BVVEVfTkVFRFNfQVNTSUdOTUVOVBAPEjsKN1JFVklFV19RVUVVRV9JVEVNX0tJTkRfUEFZTUVOVF9ESVNQVVRFX0RFQklUX1VOUkVBREFCTEUQEBI0CjBSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX1BBWU1FTlRfRUFSTklOR1NfTUlTTUFUQ0gQETKnAQoXUmV2aWV3UXVldWVBZG1pblNlcnZpY2USiwEKD0xpc3RSZXZpZXdRdWV1ZRI4Lmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLkxpc3RSZXZpZXdRdWV1ZVJlcXVlc3QaOS5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5MaXN0UmV2aWV3UXVldWVSZXNwb25zZSIDkAIBYgZwcm90bzM", [file_hawkr_common_v1alpha1_deadline, file_google_api_field_behavior, file_google_type_money]);
 
 /**
  * @generated from message hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueRequest
@@ -121,67 +121,61 @@ export type ReviewQueueItem = Message<"hawkr.admin.reviewqueue.v1alpha1.ReviewQu
     case: "measureRequest";
   } | {
     /**
-     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.HideAppealRef hide_appeal = 6;
-     */
-    value: HideAppealRef;
-    case: "hideAppeal";
-  } | {
-    /**
-     * @generated from field: string measure_id = 7;
+     * @generated from field: string measure_id = 6;
      */
     value: string;
     case: "measureId";
   } | {
     /**
-     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.KYCApplicationRef kyc_application = 8;
+     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.KYCApplicationRef kyc_application = 7;
      */
     value: KYCApplicationRef;
     case: "kycApplication";
   } | {
     /**
-     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.PaymentAccountRef payment_account = 9;
+     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.PaymentAccountRef payment_account = 8;
      */
     value: PaymentAccountRef;
     case: "paymentAccount";
   } | {
     /**
-     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.SharedBankAccountRef shared_bank_account = 10;
+     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.SharedBankAccountRef shared_bank_account = 9;
      */
     value: SharedBankAccountRef;
     case: "sharedBankAccount";
   } | {
     /**
-     * @generated from field: string moderation_case_id = 11;
+     * @generated from field: string moderation_case_id = 10;
      */
     value: string;
     case: "moderationCaseId";
   } | {
     /**
-     * @generated from field: string match_review_id = 12;
+     * @generated from field: string match_review_id = 11;
      */
     value: string;
     case: "matchReviewId";
   } | {
     /**
-     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.PaymentRefundRef payment_refund = 13;
+     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.PaymentRefundRef payment_refund = 12;
      */
     value: PaymentRefundRef;
     case: "paymentRefund";
   } | {
     /**
-     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.PaymentRefundDuplicateRef payment_refund_duplicate = 14;
+     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.PaymentRefundDuplicateRef payment_refund_duplicate = 13;
      */
     value: PaymentRefundDuplicateRef;
     case: "paymentRefundDuplicate";
   } | {
     /**
-     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.PaymentDisputeRef payment_dispute = 15;
+     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.PaymentDisputeRef payment_dispute = 14;
      */
     value: PaymentDisputeRef;
     case: "paymentDispute";
   } | {
     /**
-     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.PaymentEarningsMismatchRef payment_earnings_mismatch = 16;
+     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.PaymentEarningsMismatchRef payment_earnings_mismatch = 15;
      */
     value: PaymentEarningsMismatchRef;
     case: "paymentEarningsMismatch";
@@ -190,21 +184,21 @@ export type ReviewQueueItem = Message<"hawkr.admin.reviewqueue.v1alpha1.ReviewQu
   /**
    * 對象所屬的店家；空字串表示這個項目沒有單一店家（例如來函）。
    *
-   * @generated from field: string store_id = 17;
+   * @generated from field: string store_id = 16;
    */
   storeId: string;
 
   /**
    * 店名；沒有店家或店家的個資已清理時是空字串（client 顯示「店家 {id}」）。
    *
-   * @generated from field: string store_name = 18;
+   * @generated from field: string store_name = 17;
    */
   storeName: string;
 
   /**
    * 這件待辦的開始時間與期限。
    *
-   * @generated from field: hawkr.common.v1alpha1.Deadline deadline = 19;
+   * @generated from field: hawkr.common.v1alpha1.Deadline deadline = 18;
    */
   deadline?: Deadline | undefined;
 };
@@ -298,30 +292,6 @@ export const MeasureRequestRefSchema: GenMessage<MeasureRequestRef> = /*@__PURE_
   messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 5);
 
 /**
- * HideAppealRef 指到案件裡一筆隱藏認定的申覆。
- *
- * @generated from message hawkr.admin.reviewqueue.v1alpha1.HideAppealRef
- */
-export type HideAppealRef = Message<"hawkr.admin.reviewqueue.v1alpha1.HideAppealRef"> & {
-  /**
-   * @generated from field: string case_id = 1;
-   */
-  caseId: string;
-
-  /**
-   * @generated from field: string request_id = 2;
-   */
-  requestId: string;
-};
-
-/**
- * Describes the message hawkr.admin.reviewqueue.v1alpha1.HideAppealRef.
- * Use `create(HideAppealRefSchema)` to create a new message.
- */
-export const HideAppealRefSchema: GenMessage<HideAppealRef> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 6);
-
-/**
  * PaymentAccountRef 指到店家的收款帳戶（一店一個）。
  *
  * @generated from message hawkr.admin.reviewqueue.v1alpha1.PaymentAccountRef
@@ -338,7 +308,7 @@ export type PaymentAccountRef = Message<"hawkr.admin.reviewqueue.v1alpha1.Paymen
  * Use `create(PaymentAccountRefSchema)` to create a new message.
  */
 export const PaymentAccountRefSchema: GenMessage<PaymentAccountRef> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 7);
+  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 6);
 
 /**
  * SharedBankAccountRef 指到處分頁上的一個關聯帳號（處分、命中的帳號）。
@@ -362,7 +332,7 @@ export type SharedBankAccountRef = Message<"hawkr.admin.reviewqueue.v1alpha1.Sha
  * Use `create(SharedBankAccountRefSchema)` to create a new message.
  */
 export const SharedBankAccountRefSchema: GenMessage<SharedBankAccountRef> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 8);
+  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 7);
 
 /**
  * KYCApplicationRef 指到店家的一筆商家認證申請。
@@ -386,7 +356,7 @@ export type KYCApplicationRef = Message<"hawkr.admin.reviewqueue.v1alpha1.KYCApp
  * Use `create(KYCApplicationRefSchema)` to create a new message.
  */
 export const KYCApplicationRefSchema: GenMessage<KYCApplicationRef> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 9);
+  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 8);
 
 /**
  * @generated from message hawkr.admin.reviewqueue.v1alpha1.PaymentRefundRef
@@ -408,7 +378,7 @@ export type PaymentRefundRef = Message<"hawkr.admin.reviewqueue.v1alpha1.Payment
  * Use `create(PaymentRefundRefSchema)` to create a new message.
  */
 export const PaymentRefundRefSchema: GenMessage<PaymentRefundRef> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 10);
+  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 9);
 
 /**
  * @generated from message hawkr.admin.reviewqueue.v1alpha1.PaymentRefundDuplicateRef
@@ -430,7 +400,7 @@ export type PaymentRefundDuplicateRef = Message<"hawkr.admin.reviewqueue.v1alpha
  * Use `create(PaymentRefundDuplicateRefSchema)` to create a new message.
  */
 export const PaymentRefundDuplicateRefSchema: GenMessage<PaymentRefundDuplicateRef> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 11);
+  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 10);
 
 /**
  * @generated from message hawkr.admin.reviewqueue.v1alpha1.PaymentDisputeRef
@@ -452,7 +422,7 @@ export type PaymentDisputeRef = Message<"hawkr.admin.reviewqueue.v1alpha1.Paymen
  * Use `create(PaymentDisputeRefSchema)` to create a new message.
  */
 export const PaymentDisputeRefSchema: GenMessage<PaymentDisputeRef> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 12);
+  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 11);
 
 /**
  * @generated from message hawkr.admin.reviewqueue.v1alpha1.PaymentEarningsMismatchRef
@@ -479,7 +449,7 @@ export type PaymentEarningsMismatchRef = Message<"hawkr.admin.reviewqueue.v1alph
  * Use `create(PaymentEarningsMismatchRefSchema)` to create a new message.
  */
 export const PaymentEarningsMismatchRefSchema: GenMessage<PaymentEarningsMismatchRef> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 13);
+  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 12);
 
 /**
  * ReviewQueueItemKind 是待辦的種類。值的順序不是排序依據：排序是期限。
@@ -528,83 +498,76 @@ export enum ReviewQueueItemKind {
   MEASURE_LIFT_REQUEST = 5,
 
   /**
-   * 待裁定的隱藏申覆（subject 是 hide_appeal）。
-   *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_HIDE_APPEAL = 6;
-   */
-  HIDE_APPEAL = 6,
-
-  /**
    * 複審期限將到的風險停權（subject 是 measure_id）。
    *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_MEASURE_REVIEW = 7;
+   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_MEASURE_REVIEW = 6;
    */
-  MEASURE_REVIEW = 7,
+  MEASURE_REVIEW = 6,
 
   /**
    * 待審核的商家認證（subject 是 kyc_application）。
    *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_KYC_APPLICATION = 8;
+   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_KYC_APPLICATION = 7;
    */
-  KYC_APPLICATION = 8,
+  KYC_APPLICATION = 7,
 
   /**
    * 建立重試用完的收款帳戶，等管理員重試建立（subject 是 payment_account）。
    *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_ACCOUNT_CREATE_FAILED = 9;
+   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_ACCOUNT_CREATE_FAILED = 8;
    */
-  PAYMENT_ACCOUNT_CREATE_FAILED = 9,
+  PAYMENT_ACCOUNT_CREATE_FAILED = 8,
 
   /**
    * 處分建立之後，又有別的帳號同步了與被處分帳號相同的銀行帳號 fingerprint，等管理員在處分頁檢視這個關聯帳號（subject 是 shared_bank_account）。
    *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_SHARED_BANK_ACCOUNT = 10;
+   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_SHARED_BANK_ACCOUNT = 9;
    */
-  SHARED_BANK_ACCOUNT = 10,
+  SHARED_BANK_ACCOUNT = 9,
 
   /**
    * 收款帳戶的清理無法完成（金流商拒絕關閉，或等待清理超過 7 天仍關不掉），等管理員重試關閉或確認已在金流商處理後刪除對應（subject 是 payment_account）。
    *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_ACCOUNT_PURGE_STUCK = 11;
+   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_ACCOUNT_PURGE_STUCK = 10;
    */
-  PAYMENT_ACCOUNT_PURGE_STUCK = 11,
+  PAYMENT_ACCOUNT_PURGE_STUCK = 10,
 
   /**
    * 等待決定的社群檢舉案件（subject 是 moderation_case_id）。
    *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_MODERATION_CASE = 12;
+   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_MODERATION_CASE = 11;
    */
-  MODERATION_CASE = 12,
+  MODERATION_CASE = 11,
 
   /**
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_CONTENT_MATCH = 13;
+   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_CONTENT_MATCH = 12;
    */
-  CONTENT_MATCH = 13,
+  CONTENT_MATCH = 12,
 
   /**
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_NEEDS_ACTION = 14;
+   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_NEEDS_ACTION = 13;
    */
-  PAYMENT_REFUND_NEEDS_ACTION = 14,
+  PAYMENT_REFUND_NEEDS_ACTION = 13,
 
   /**
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_DUPLICATE = 15;
+   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_DUPLICATE = 14;
    */
-  PAYMENT_REFUND_DUPLICATE = 15,
+  PAYMENT_REFUND_DUPLICATE = 14,
 
   /**
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_NEEDS_ASSIGNMENT = 16;
+   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_NEEDS_ASSIGNMENT = 15;
    */
-  PAYMENT_DISPUTE_NEEDS_ASSIGNMENT = 16,
+  PAYMENT_DISPUTE_NEEDS_ASSIGNMENT = 15,
 
   /**
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_DEBIT_UNREADABLE = 17;
+   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_DEBIT_UNREADABLE = 16;
    */
-  PAYMENT_DISPUTE_DEBIT_UNREADABLE = 17,
+  PAYMENT_DISPUTE_DEBIT_UNREADABLE = 16,
 
   /**
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_EARNINGS_MISMATCH = 18;
+   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_EARNINGS_MISMATCH = 17;
    */
-  PAYMENT_EARNINGS_MISMATCH = 18,
+  PAYMENT_EARNINGS_MISMATCH = 17,
 }
 
 /**

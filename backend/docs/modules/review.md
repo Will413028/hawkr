@@ -9,9 +9,9 @@
 - 呼叫者不是那間店的店主（包含沒有店）：評價公開可讀回 permission_denied，評價不公開（被隱藏、作者已離開）回 not_found，不洩漏存在性。
 - 店主回覆此刻不能回覆的評價，依下列順序判斷，第一個成立的就是回應：
   1. 作者已停用（離開）：not_found，不帶 reason。
-  2. 評價被平台隱藏：failed_precondition 與 `REVIEW_HIDDEN`。
+  2. 評價本文被下架（隱藏內容）：failed_precondition 與 `REVIEW_HIDDEN`。
   3. 店家自己的回覆被措施下架（`REVIEW_REPLY` 內容下架）：failed_precondition 與 `REVIEW_REPLY_TAKEN_DOWN`。
-- 隱藏與下架同時成立時回 `REVIEW_HIDDEN`。
+- 評價本文與商家回覆同時下架時回 `REVIEW_HIDDEN`。
 - 診斷在鎖住評價列的同一個 transaction 內讀取，三個事實來自 `GetReviewForDiagnosis`；`ReplyToReview` 沒有更新到列但三個事實都不成立時是內部錯誤。
 
 ## 2. CreateReview 的拒絕原因

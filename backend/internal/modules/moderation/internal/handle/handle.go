@@ -39,14 +39,10 @@ import (
 )
 
 type Reviews interface {
-	Hide(ctx context.Context, in review.HideInput) (review.Hide, error)
-	Restore(ctx context.Context, in review.RestoreInput) (review.Hide, error)
 	EvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]review.EvidenceSnapshot, error)
 }
 
 type Chats interface {
-	Hide(ctx context.Context, in im.HideInput) (im.Hide, error)
-	Restore(ctx context.Context, in im.RestoreInput) (im.Hide, error)
 	EvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]im.EvidenceSnapshot, error)
 }
 
@@ -174,15 +170,6 @@ func (s *Service) Decide(ctx context.Context, in model.DecideInput) (model.CaseD
 			if !in.Action.AllowedOn(c.Target.Kind) {
 				return apperr.ForUser(apperr.KindInvalidInput, text.DecideActionNotForTarget()).On("Action")
 			}
-			var categoryAllowed bool
-			if in.Action == model.ActionTakedown {
-				categoryAllowed = in.Action.TakedownCategoryAllowed(in.Category, contentkind.Kind(c.Target.Kind))
-			} else {
-				categoryAllowed = in.Action.BuyerContentCategoryAllowed(in.Category)
-			}
-			if !categoryAllowed {
-				return apperr.ForUser(apperr.KindInvalidInput, text.DecideCategoryNotForAction()).On("Category")
-			}
 			if c.Target.Kind.TakedownNeedsSubmission() && in.Submission == nil {
 				return apperr.ForUser(apperr.KindInvalidInput, text.DecideSubmissionRequired()).On("Submission")
 			}
@@ -265,7 +252,7 @@ func (s *Service) audit(ctx context.Context, c model.Case, in model.DecideInput,
 		detail["action"] = string(in.Action)
 		detail["category"] = string(in.Category)
 		detail["severity"] = in.Severity
-		if in.Action == model.ActionTakedown {
+		if res.storeID > 0 {
 			detail["store_id"] = res.storeID
 		}
 		if in.Submission != nil {
@@ -274,9 +261,6 @@ func (s *Service) audit(ctx context.Context, c model.Case, in model.DecideInput,
 		}
 		if res.measureID != nil {
 			detail["measure_id"] = res.measureID.String()
-		}
-		if res.violationID != nil {
-			detail["violation_id"] = res.violationID.String()
 		}
 	}
 	return s.d.Audit.Record(ctx, adminaudit.Entry{
@@ -345,7 +329,6 @@ type applied struct {
 	lockCase    func(context.Context) error
 	storeID     int64
 	measureID   *uuid.UUID
-	violationID *uuid.UUID
 	evidenceRef *contentkind.EvidenceSnapshotRef
 	evidence    *caseEvidence
 }
@@ -365,19 +348,6 @@ func (s *Service) apply(ctx context.Context, q *store.Queries, c model.Case, in 
 		return err
 	}
 	switch in.Action {
-	case model.ActionHide:
-		if author.Kind != social.ActorBuyer {
-			return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideHideStoreContent())
-		}
-		if !owner.Exists {
-			return errContentGone()
-		}
-		finding := newHideFinding(s.d.Now().UTC())
-		hidden, err := s.hide(ctx, c, in, finding)
-		if err != nil {
-			return err
-		}
-		return s.hideFinding(ctx, q, c, in, author.ID, hidden, finding, res)
 	case model.ActionWarn:
 		if author.Kind != social.ActorBuyer {
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideWarnNotBuyer())
@@ -394,6 +364,12 @@ func (s *Service) apply(ctx context.Context, q *store.Queries, c model.Case, in 
 		}
 		return s.buyerMeasure(ctx, c, in, author.ID, buyermeasure.Suspension, res)
 	case model.ActionTakedown:
+		if author.Kind == social.ActorBuyer {
+			return s.buyerTakedown(ctx, q, c, owner, in, author.ID, res)
+		}
+		if !in.Action.TakedownCategoryAllowed(in.Category, contentkind.Kind(c.Target.Kind)) {
+			return apperr.ForUser(apperr.KindInvalidInput, text.DecideCategoryNotForAction()).On("Category")
+		}
 		return s.takedown(ctx, q, c, owner, in, res)
 	}
 	return apperr.ForUser(apperr.KindInvalidInput, text.DecideActionInvalid()).On("Action")
@@ -415,33 +391,42 @@ func (s *Service) buyerMeasure(ctx context.Context, c model.Case, in model.Decid
 	return nil
 }
 
-type pendingFinding struct {
-	id  uuid.UUID
-	now time.Time
-}
-
-func newHideFinding(now time.Time) pendingFinding {
-	return pendingFinding{id: uuid.NewV7(), now: now}
-}
-
-func (f pendingFinding) appealDeadline() time.Time { return sanction.AppealDeadline("", f.now, f.now) }
-
-func (s *Service) hideFinding(ctx context.Context, q *store.Queries, c model.Case, in model.DecideInput, buyerID int64, hidden hidden, finding pendingFinding, res *applied) error {
-	accountID, err := s.d.Buyers.AccountIDByBuyerID(ctx, buyerID)
+func (s *Service) buyerTakedown(ctx context.Context, q *store.Queries, c model.Case, owner social.ContentOwner, in model.DecideInput, buyerID int64, res *applied) error {
+	if !in.Category.CommunityAssessable() {
+		return apperr.ForUser(apperr.KindInvalidInput, text.DecideCategoryNotForAction()).On("Category")
+	}
+	if !owner.Exists {
+		return errContentGone()
+	}
+	ref := contentkind.ContentRef{Kind: contentkind.Kind(c.Target.Kind), ID: c.Target.ContentID}
+	existing, err := s.d.Measures.ActiveTakedownOfContent(ctx, ref)
 	if err != nil {
 		return err
 	}
-	if err := res.lockCase(ctx); err != nil {
+	if existing != nil {
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideAlreadyHidden()).On("Action")
+	}
+	content := sanction.TakedownContent{ContentRef: ref}
+	evidence, err := s.caseEvidence(ctx, q, c, res, text.DecideSnapshotMissing(), nil)
+	switch {
+	case err == nil:
+		if evidence.kind == c.Target.Kind && evidence.contentID == c.Target.ContentID {
+			content.EvidenceRef = &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerKind(evidence.ownerKind), SnapshotID: evidence.snapshotID}
+		}
+	case apperr.KindOf(err) != apperr.KindFailedPrecondition:
 		return err
 	}
-	row, err := ledger.AddFinding(ctx, q, ledger.Finding{Violation: store.InsertViolationParams{
-		ID: finding.id, BuyerID: &buyerID, AccountID: accountID, CaseID: &c.ID, Category: string(in.Category), Severity: in.Severity,
-		HideOwnerKind: &hidden.owner, HideID: &hidden.id, AdminID: in.Actor.AdminID, Now: finding.now,
-	}})
-	if err != nil {
-		return fmt.Errorf("moderation：寫入隱藏的認定：%w", err)
+	created, err := s.d.BuyerMeasures.CreateInTx(ctx, buyermeasure.CreateInput{
+		Actor: in.Actor, BuyerID: buyerID, Kind: buyermeasure.Takedown, Category: in.Category, Severity: in.Severity, Statement: in.Text,
+		CaseID: &c.ID, Content: &content,
+	}, res.lockCase)
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return errContentGone()
 	}
-	res.violationID = &row.ID
+	if err != nil {
+		return err
+	}
+	res.measureID, res.evidenceRef = &created.Measure.ID, content.EvidenceRef
 	return nil
 }
 
@@ -573,51 +558,6 @@ func (s *Service) evidenceRef(ctx context.Context, q *store.Queries, caseID uuid
 	return ownerKind, snapshotID, nil
 }
 
-type hidden struct {
-	owner string
-	id    uuid.UUID
-}
-
-func (s *Service) hide(ctx context.Context, c model.Case, in model.DecideInput, finding pendingFinding) (hidden, error) {
-	var out hidden
-	var created bool
-	var err error
-	switch c.Target.Kind {
-	case model.TargetReview:
-		var h review.Hide
-		h, err = s.d.Review.Hide(ctx, review.HideInput{ReviewID: c.Target.ContentID, Category: string(in.Category), Text: in.Text, AdminID: in.Actor.AdminID,
-			EnforcementID: finding.id, AppealDeadline: finding.appealDeadline(),
-		})
-		out, created = hidden{owner: "REVIEW", id: h.ID}, h.Created
-	case model.TargetChatMessage:
-		var h im.Hide
-		h, err = s.d.IM.Hide(ctx, im.HideInput{MessageID: c.Target.ContentID, Category: string(in.Category), Text: in.Text, AdminID: in.Actor.AdminID,
-			EnforcementID: finding.id, AppealDeadline: finding.appealDeadline(),
-		})
-		out, created = hidden{owner: "IM", id: h.ID}, h.Created
-	case model.TargetComment, model.TargetForumEntry:
-		var h social.Hide
-		h, err = s.d.Social.Hide(ctx, social.HideInput{
-			Target:   social.Target{Kind: social.TargetKind(c.Target.Kind), ID: c.Target.ContentID},
-			Category: string(in.Category), Text: in.Text, AdminID: in.Actor.AdminID,
-			EnforcementID: finding.id, AppealDeadline: finding.appealDeadline(),
-		})
-		out, created = hidden{owner: "SOCIAL", id: h.ID}, h.Created
-	case model.TargetPost, model.TargetBuyer, model.TargetReviewReply, model.TargetProduct, model.TargetStore:
-		return out, apperr.ForUser(apperr.KindInvalidInput, text.DecideActionNotForTarget()).On("Action")
-	}
-	if apperr.KindOf(err) == apperr.KindNotFound {
-		return out, errContentGone()
-	}
-	if err != nil {
-		return out, err
-	}
-	if !created {
-		return out, apperr.ForUser(apperr.KindFailedPrecondition, text.DecideAlreadyHidden()).On("Action")
-	}
-	return out, nil
-}
-
 func CheckTakedownStore(owner social.ContentOwner, frozenStoreID int64) error {
 	if frozenStoreID <= 0 || owner.Author.Kind != social.ActorStore || owner.Author.ID != frozenStoreID || owner.StoreID != frozenStoreID {
 		return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideTakedownWrongStore())
@@ -670,125 +610,6 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 	}
 	res.storeID, res.measureID, res.evidenceRef = storeID, &created.Measure.ID, evidenceRef
 	return nil
-}
-
-func ValidateRevokeHide(in model.RevokeHideInput) (model.RevokeHideInput, error) {
-	switch {
-	case in.ViolationID == uuid.UUID{}:
-		return in, apperr.ForUser(apperr.KindInvalidInput, text.RevokeHideViolationRequired()).On("ViolationID")
-	case in.Actor.AdminID <= 0:
-		return in, errors.New("moderation：撤銷隱藏的 Actor.AdminID 不是正數，handler 沒有帶管理員")
-	case in.Actor.Action == "":
-		return in, errors.New("moderation：撤銷隱藏的 Actor.Action 空白，handler 沒有帶 procedure 名稱")
-	}
-	in.Reason = trimtext.Trim(in.Reason)
-	if n := utf8.RuneCountInString(in.Reason); n < 1 || n > model.MaxTextRunes {
-		return in, apperr.ForUser(apperr.KindInvalidInput, text.ReverseReasonRequired(text.ReverseReasonRequiredArgs{Max: model.MaxTextRunes})).On("Reason")
-	}
-	return in, nil
-}
-
-func (s *Service) RevokeHide(ctx context.Context, in model.RevokeHideInput) (model.CaseDetail, error) {
-	in, err := ValidateRevokeHide(in)
-	if err != nil {
-		return model.CaseDetail{}, err
-	}
-	var out model.CaseDetail
-	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		q := store.New(s.d.DB.Conn(ctx))
-		finding, err := q.ViolationForHide(ctx, in.ViolationID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.ForUser(apperr.KindNotFound, text.RevokeHideViolationNotFound())
-		}
-		if err != nil {
-			return fmt.Errorf("moderation：讀取認定 %s：%w", in.ViolationID, err)
-		}
-		if finding.HideID == nil || finding.CaseID == nil {
-			return apperr.ForUser(apperr.KindFailedPrecondition, text.RevokeHideNotHide())
-		}
-		if finding.Status != string(sanction.ViolationStatusEnforced) {
-			return apperr.ForUser(apperr.KindFailedPrecondition, text.RevokeHideAlreadyRevoked())
-		}
-		row, err := q.GetCase(ctx, *finding.CaseID)
-		if err != nil {
-			return fmt.Errorf("moderation：讀取案件 %s：%w", *finding.CaseID, err)
-		}
-		c := view.Case(row)
-		restored, err := s.restore(ctx, c, *finding.HideID, in, "")
-		if err != nil {
-			return err
-		}
-		if _, err := q.LockCasesByID(ctx, []uuid.UUID{c.ID}); err != nil {
-			return fmt.Errorf("moderation：鎖案件 %s：%w", c.ID, err)
-		}
-		now := s.d.Now().UTC()
-		revoked, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{
-			Ids: []uuid.UUID{in.ViolationID}, Reason: string(sanction.RevokeAdminCorrection), AdminID: &in.Actor.AdminID, Now: now, Note: &in.Reason,
-		})
-		if err != nil {
-			return fmt.Errorf("moderation：撤銷認定 %s：%w", in.ViolationID, err)
-		}
-		if len(revoked) == 0 {
-			return apperr.ForUser(apperr.KindFailedPrecondition, text.RevokeHideAlreadyRevoked())
-		}
-		closed, err := q.CloseHideRequests(ctx, store.CloseHideRequestsParams{ViolationID: in.ViolationID, AdminID: &in.Actor.AdminID, Now: now})
-		if err != nil {
-			return fmt.Errorf("moderation：關閉待決的申覆：%w", err)
-		}
-		if len(closed) > 0 {
-			if err := s.d.Retain.CasesSettled(ctx, []uuid.UUID{c.ID}); err != nil {
-				return err
-			}
-		}
-		if err := s.d.Audit.Record(ctx, adminaudit.Entry{
-			Actor: in.Actor, TargetType: "moderation_case", TargetID: c.ID.String(),
-			Detail: map[string]any{"revoke_hide": in.ViolationID.String(), "target_kind": string(c.Target.Kind), "restored": restored},
-		}); err != nil {
-			return err
-		}
-		if out, err = view.Detail(ctx, q, c.ID); err != nil {
-			return err
-		}
-		out.Findings, out.Measures, err = view.Records(ctx, q, c.ID, now)
-		return err
-	})
-	return out, err
-}
-
-func (s *Service) restore(ctx context.Context, c model.Case, hideID uuid.UUID, in model.RevokeHideInput, cause policy.RestoreCause) (bool, error) {
-	var err error
-	switch c.Target.Kind {
-	case model.TargetReview:
-		_, err = s.d.Review.Restore(ctx, review.RestoreInput{ReviewID: c.Target.ContentID, AdminID: in.Actor.AdminID, Reason: in.Reason, HideID: hideID, Cause: cause, EnforcementID: in.ViolationID})
-	case model.TargetChatMessage:
-		_, err = s.d.IM.Restore(ctx, im.RestoreInput{MessageID: c.Target.ContentID, AdminID: in.Actor.AdminID, Reason: in.Reason, HideID: hideID, Cause: cause, EnforcementID: in.ViolationID})
-	case model.TargetComment, model.TargetForumEntry:
-		_, err = s.d.Social.Restore(ctx, social.RestoreInput{
-			Target: social.Target{Kind: social.TargetKind(c.Target.Kind), ID: c.Target.ContentID}, AdminID: in.Actor.AdminID, Reason: in.Reason, HideID: hideID, Cause: cause, EnforcementID: in.ViolationID,
-		})
-	case model.TargetPost, model.TargetBuyer, model.TargetReviewReply, model.TargetProduct, model.TargetStore:
-		return false, apperr.ForUser(apperr.KindFailedPrecondition, text.RevokeHideNotHide())
-	}
-	if apperr.KindOf(err) == apperr.KindNotFound {
-		return false, nil
-	}
-	return err == nil, err
-}
-
-func (s *Service) RestoreHidden(ctx context.Context, caseID, violationID uuid.UUID, adminID int64, reason string) error {
-	row, err := store.New(s.d.DB.Conn(ctx)).GetCase(ctx, caseID)
-	if err != nil {
-		return fmt.Errorf("moderation：讀取案件 %s：%w", caseID, err)
-	}
-	finding, err := store.New(s.d.DB.Conn(ctx)).ViolationForHide(ctx, violationID)
-	if err != nil {
-		return fmt.Errorf("moderation：讀取認定 %s：%w", violationID, err)
-	}
-	if finding.HideID == nil {
-		return apperr.ForUser(apperr.KindFailedPrecondition, text.RevokeHideNotHide())
-	}
-	_, err = s.restore(ctx, view.Case(row), *finding.HideID, model.RevokeHideInput{ViolationID: violationID, Actor: adminaudit.Actor{AdminID: adminID}, Reason: reason}, policy.RestoreAppealAccepted)
-	return err
 }
 
 func (s *Service) CaseSubject(ctx context.Context, caseID uuid.UUID) (social.Actor, error) {

@@ -52,3 +52,21 @@ LIMIT sqlc.arg(max_rows);
 
 -- name: DeleteEvidenceSnapshot :exec
 DELETE FROM social.evidence_snapshots WHERE id = sqlc.arg(id);
+
+-- name: ReadPostForEvidence :one
+SELECT store_id, body, image_asset_id, COALESCE(published_at, created_at)::timestamptz AS authored_at, (deleted_at IS NULL)::boolean AS exists_now
+FROM social.posts
+WHERE id = sqlc.arg(id);
+
+-- name: ReadCommentForEvidence :one
+SELECT actor_kind, actor_id, body, post_id, created_at AS authored_at, (deleted_at IS NULL)::boolean AS exists_now
+FROM social.comments
+WHERE id = sqlc.arg(id);
+
+-- name: ReadForumEntryForEvidence :one
+SELECT actor_kind, actor_id, body, thread_id, created_at AS authored_at, (deleted_at IS NULL)::boolean AS exists_now
+FROM social.forum_entries
+WHERE id = sqlc.arg(id);
+
+-- name: AvailableLinkPosts :many
+SELECT id FROM social.posts WHERE id = ANY(sqlc.arg(post_ids)::uuid[]) AND deleted_at IS NULL;

@@ -9,10 +9,9 @@ SELECT pg_advisory_xact_lock(hashtextextended('im.send:' || sqlc.arg(buyer_id)::
 
 -- name: MessageByRequest :one
 SELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden
+       EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id)::boolean AS hidden
 FROM im.messages AS m
 JOIN im.conversations AS c ON c.id = m.conversation_id
-LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
 WHERE c.buyer_id = sqlc.arg(buyer_id) AND c.store_id = sqlc.arg(store_id)
   AND m.sender_kind = sqlc.arg(sender_kind) AND m.request_id = sqlc.arg(request_id);
 
@@ -23,14 +22,13 @@ WHERE m.id = sqlc.arg(message_id);
 
 -- name: ListMessagesBefore :many
 SELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
+       EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id)::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
             ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
        END::boolean AS author_gone
 FROM im.messages AS m
 JOIN im.conversations AS c ON c.id = m.conversation_id
-LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
 WHERE m.conversation_id = sqlc.arg(conversation_id)
   AND (sqlc.arg(before_seq)::bigint = 0 OR m.seq < sqlc.arg(before_seq)::bigint)
 ORDER BY m.seq DESC
@@ -38,14 +36,13 @@ LIMIT sqlc.arg(max_rows);
 
 -- name: ListMessagesAfter :many
 SELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
+       EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id)::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
             ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
        END::boolean AS author_gone
 FROM im.messages AS m
 JOIN im.conversations AS c ON c.id = m.conversation_id
-LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
 WHERE m.conversation_id = sqlc.arg(conversation_id) AND m.seq > sqlc.arg(after_seq)::bigint
 ORDER BY m.seq
 LIMIT sqlc.arg(max_rows);
@@ -53,7 +50,7 @@ LIMIT sqlc.arg(max_rows);
 -- name: GetMessageForRelay :one
 SELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,
        c.buyer_id, c.store_id,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
+       EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id)::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
             ELSE EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
@@ -64,7 +61,6 @@ SELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content,
        END::boolean AS author_gone
 FROM im.messages AS m
 JOIN im.conversations AS c ON c.id = m.conversation_id
-LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
 WHERE m.id = sqlc.arg(id);
 
 -- name: LockBuyerMessageBatch :many
@@ -126,7 +122,7 @@ SELECT CASE WHEN sqlc.arg(kind)::text = 'BUYER'
 SELECT (m.id = sqlc.arg(message_id)::uuid)::boolean AS is_target,
        m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.created_at, m.erased_at,
        c.buyer_id, c.store_id,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
+       EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id)::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
             ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
@@ -134,7 +130,6 @@ SELECT (m.id = sqlc.arg(message_id)::uuid)::boolean AS is_target,
 FROM im.messages AS t
 JOIN im.messages AS m ON m.conversation_id = t.conversation_id AND m.seq BETWEEN t.seq - sqlc.arg(radius)::bigint AND t.seq + sqlc.arg(radius)::bigint
 JOIN im.conversations AS c ON c.id = m.conversation_id
-LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
 WHERE t.id = sqlc.arg(message_id)::uuid
 ORDER BY m.seq;
 

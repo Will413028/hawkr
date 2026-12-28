@@ -25,10 +25,7 @@ import {
 	buyerKindOptions,
 } from "@/app/admin/measures/buyer-measure";
 import CreateBuyerMeasureDialog from "@/app/admin/measures/CreateBuyerMeasureDialog";
-import {
-	buildDecideHideAppeal,
-	type DecideForm,
-} from "@/app/admin/measures/measure-actions";
+import type { DecideForm } from "@/app/admin/measures/measure-actions";
 import { requestStateText } from "@/app/admin/measures/measure-inbox";
 import { buyerHref } from "@/app/admin/members/account-list";
 import CreateMeasureDialog from "@/app/admin/merchants/[id]/CreateMeasureDialog";
@@ -80,9 +77,7 @@ import {
 	DECIDE_FAILED_TEXT,
 	hasViolationRecord,
 	REASON_MAX_LENGTH,
-	REVERSE_FAILED_TEXT,
 	takedownSubmissions,
-	validateReverseReason,
 } from "../../case-decide";
 import { caseDueDisplay, caseListHref, reportAnchorId } from "../../case-list";
 import { timeText } from "../../case-snapshot";
@@ -127,7 +122,6 @@ type DialogState =
 	| { name: "risk" }
 	| { name: "termination" }
 	| { name: "buyerMeasure" }
-	| { name: "hideAppeal"; requestId: string }
 	| null;
 
 export default function ModerationCaseDetailPage() {
@@ -139,22 +133,16 @@ export default function ModerationCaseDetailPage() {
 	const [dialog, setDialog] = useState<DialogState>(null);
 	const [notice, setNotice] = useState<GovernanceNotice | null>(null);
 	const now = useNow(LIST_REFRESH_MS);
-	const [reverseFindingId, setReverseFindingId] = useState<string | null>(null);
-	const [reverseReason, setReverseReason] = useState("");
-	const [reverseError, setReverseError] = useState<string | null>(null);
-	const [reversing, setReversing] = useState(false);
 	const detail = useQuery(ModerationAdminService.method.getCase, { id });
 	const M = ModerationAdminService.method;
 	const invalidate = { onSuccess: () => queryClient.invalidateQueries() };
 	const decide = useMutation(M.decideCase, invalidate);
-	const reverse = useMutation(M.revokeHide, invalidate);
 	const changeSeverity = useMutation(M.changeCaseSeverity, invalidate);
 	const mark = useMutation(M.markReport, invalidate);
 	const createInquiry = useMutation(M.createCaseInquiry, invalidate);
 	const inquiryReply = useMutation(M.recordCaseInquiryReply, invalidate);
 	const withdrawInquiry = useMutation(M.withdrawCaseInquiry, invalidate);
 	const createMeasure = useMutation(M.createMeasure, invalidate);
-	const decideAppeal = useMutation(M.decideAppeal, invalidate);
 	const [reportPages, setReportPages] = useState(firstPage);
 	const reportList = useQuery(ModerationAdminService.method.listCaseReports, {
 		caseId: id,
@@ -199,9 +187,6 @@ export default function ModerationCaseDetailPage() {
 	);
 	const findings = detail.data?.findings ?? [];
 	const measures = detail.data?.measures ?? [];
-	const revocable = findings.find(
-		(f) => f.id === reverseFindingId && f.canRevokeHide,
-	);
 	const snapshots = detail.data?.snapshots ?? [];
 	const reports = reportList.data?.reports ?? [];
 
@@ -345,66 +330,6 @@ export default function ModerationCaseDetailPage() {
 		setNotice({ tone: "success", text: text(res.measure) });
 	};
 
-	const handleHideAppeal = (requestId: string, form: DecideForm) =>
-		runCase(
-			() => decideAppeal.mutateAsync(buildDecideHideAppeal(requestId, form)),
-			"裁定失敗，案件沒有變動；請確認網路狀態後再試一次。",
-			(data) =>
-				data.findings.some(
-					(f) => f.appeal?.id === requestId && f.canDecideAppeal,
-				),
-		);
-
-	const openReverse = (findingId: string) => {
-		setReverseReason("");
-		setReverseError(null);
-		setReverseFindingId(findingId);
-	};
-	const closeReverse = () => {
-		setReverseFindingId(null);
-		setReverseReason("");
-		setReverseError(null);
-	};
-
-	const submitReverse = async () => {
-		if (reversing || !revocable) return;
-		const invalid = validateReverseReason(reverseReason);
-		if (invalid) {
-			setReverseError(invalid);
-			return;
-		}
-		setReverseError(null);
-		setReversing(true);
-		const violationId = revocable.id;
-		const result = await runAction(
-			() => reverse.mutateAsync({ violationId, reason: reverseReason }),
-			{
-				reload: async () => {
-					await detail.refetch();
-				},
-				fallback: REVERSE_FAILED_TEXT,
-				conflictText,
-			},
-		);
-		setReversing(false);
-		if (!result.ok) {
-			if (result.code === Code.FailedPrecondition) {
-				const reloaded = await detail.refetch();
-				if (
-					!reloaded.data?.findings.some(
-						(f) => f.id === violationId && f.canRevokeHide,
-					)
-				) {
-					closeReverse();
-					showToast(result.text, "warning");
-					return;
-				}
-			}
-			setReverseError(result.text);
-			return;
-		}
-		closeReverse();
-	};
 	const storeSubject = !!kase.storeId;
 	const canWarnOrSuspend =
 		storeSubject &&
@@ -572,37 +497,7 @@ export default function ModerationCaseDetailPage() {
 									{policyCategoryText(finding.category)}・
 									{violationSeverityText(finding.severity)}・
 									{findingStatusText(finding.status)}
-									{finding.hiddenContent && "・隱藏內容"}
-									{finding.revokeNote && `・撤銷說明：${finding.revokeNote}`}
-									{finding.appeal && (
-										<div style={{ whiteSpace: "pre-wrap" }}>
-											{`${requestStateText(finding.appeal)}・${timeText(finding.appeal.submitTime)}・${finding.appeal.reason}`}
-											{finding.appeal.decisionReason &&
-												`・裁定理由：${finding.appeal.decisionReason}`}
-										</div>
-									)}
 								</div>
-								{finding.canDecideAppeal && finding.appeal && (
-									<Button
-										variant="primary"
-										onClick={() =>
-											setDialog({
-												name: "hideAppeal",
-												requestId: finding.appeal?.id ?? "",
-											})
-										}
-									>
-										裁定申覆
-									</Button>
-								)}
-								{finding.canRevokeHide && (
-									<Button
-										variant="outline"
-										onClick={() => openReverse(finding.id)}
-									>
-										撤銷隱藏
-									</Button>
-								)}
 							</li>
 						))}
 					</ul>
@@ -624,7 +519,13 @@ export default function ModerationCaseDetailPage() {
 								<li key={measure.measureId}>
 									<div>
 										{caseMeasureRelationText(measure.relation)}・
-										{measureKindLabel(measure.kind)}・
+										{measureKindLabel(
+											measure.kind,
+											measure.subject.case === "buyerId"
+												? measure.subject.value
+												: "",
+										)}
+										・
 										<Link href={`/admin/measures/${measure.measureId}`}>
 											{measure.measureId}
 										</Link>
@@ -665,57 +566,6 @@ export default function ModerationCaseDetailPage() {
 				}
 			/>
 			<CaseNotesSection caseId={kase.id} />
-
-			{revocable && (
-				<Dialog
-					title="撤銷隱藏"
-					closeLabel="關閉"
-					onClose={closeReverse}
-					busy={reversing}
-					footer={
-						<>
-							<Button
-								variant="outline"
-								onClick={closeReverse}
-								disabled={reversing}
-							>
-								取消
-							</Button>
-							<Button
-								variant="primary"
-								onClick={submitReverse}
-								disabled={reversing}
-							>
-								{reversing ? "送出中…" : "確認撤銷"}
-							</Button>
-						</>
-					}
-				>
-					<p className="adm-operation-field-note">
-						內容會恢復顯示、這筆認定撤銷；案件的決定不變，撤銷只能做一次。
-					</p>
-					<label className="form-label" htmlFor="moderation-reverse-reason">
-						撤銷原因 <span className="required">*</span>
-					</label>
-					<textarea
-						id="moderation-reverse-reason"
-						className="form-textarea"
-						rows={3}
-						value={reverseReason}
-						disabled={reversing}
-						onChange={(e) => {
-							setReverseReason(e.target.value);
-							setReverseError(null);
-						}}
-					/>
-					<p className="adm-operation-field-note">
-						最多 {REASON_MAX_LENGTH} 字。
-					</p>
-					<GovernanceNoticeBanner
-						notice={reverseError ? { tone: "error", text: reverseError } : null}
-					/>
-				</Dialog>
-			)}
 
 			{dialog?.name === "decide" && canDecide(kase) && (
 				<DecideModerationCaseDialog
@@ -762,13 +612,6 @@ export default function ModerationCaseDetailPage() {
 					inquiry={dialog.inquiry}
 					onClose={() => setDialog(null)}
 					onConfirm={handleWithdrawInquiry}
-				/>
-			)}
-			{dialog?.name === "hideAppeal" && (
-				<DecideMeasureRequestDialog
-					kind="appeal"
-					onClose={() => setDialog(null)}
-					onConfirm={(form) => handleHideAppeal(dialog.requestId, form)}
 				/>
 			)}
 			{dialog?.name === "buyerMeasure" && kase.buyerId && (

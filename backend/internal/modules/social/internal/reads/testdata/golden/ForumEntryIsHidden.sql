@@ -1,7 +1,7 @@
 SELECT (EXISTS (
-          SELECT h.id AS "h.id"
-          FROM social.hides AS h
-          WHERE (h.forum_entry_id = $1::uuid) AND (h.restored_at IS NULL)
+          SELECT td.measure_id AS "td.measure_id"
+          FROM social.content_takedowns AS td
+          WHERE td.forum_entry_id = $1::uuid
      )) AS "value";
 
 -- args:

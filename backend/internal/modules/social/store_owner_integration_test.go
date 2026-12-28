@@ -67,7 +67,7 @@ func TestStoreCommentsScopeAndUnreplied(t *testing.T) {
 	hiddenReply := reply(post1, repliedThenHidden)
 	f.takedowns(t).create(t, storeID, ref(contentkind.Comment, hiddenReply.ID))
 	hidden := comment(post1, b(), "被隱藏")
-	_, err := f.module.Hide(ctx, social.HideInput{Target: social.Target{Kind: social.TargetComment, ID: hidden.ID}, Category: "SPAM", AdminID: 1})
+	err := f.hide(ctx, social.Target{Kind: social.TargetComment, ID: hidden.ID})
 	must(t, err)
 	author := b()
 	deleted := comment(post1, author, "作者刪掉")

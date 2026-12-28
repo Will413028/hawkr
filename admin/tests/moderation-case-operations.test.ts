@@ -517,19 +517,15 @@ test("商品下架：沒選依據的送出不能送；選了帶 report_id 與 se
 	await pick("moderation-submission", `${REPORT_ID}:1`);
 	await click("確認決定");
 	await until(() => sent.length === 1, "DecideCase");
-	const action = sent[0]?.action as {
-		case: string;
-		value: {
-			target: {
-				case: string;
-				value: { submission?: { reportId: string; seq: number } };
-			};
+	const measure = sent[0]?.measure as {
+		target: {
+			case: string;
+			value: { submission?: { reportId: string; seq: number } };
 		};
 	};
-	assert.equal(action.case, "measure");
-	assert.equal(action.value.target.case, "contentTakedown");
-	assert.equal(action.value.target.value.submission?.reportId, REPORT_ID);
-	assert.equal(action.value.target.value.submission?.seq, 1);
+	assert.equal(measure.target.case, "contentTakedown");
+	assert.equal(measure.target.value.submission?.reportId, REPORT_ID);
+	assert.equal(measure.target.value.submission?.seq, 1);
 	assert.equal(sent[0]?.note, "已下架");
 	assert.equal(sent[0]?.etag, "c-1");
 });

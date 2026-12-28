@@ -15,7 +15,6 @@
 - `Kind` 是 UPPER_SNAKE，與來源 `kind` 欄、契約的 `ReviewQueueItemKind` 一一對應。本模組組合 1 種（`SHARED_BANK_ACCOUNT`），其餘由來源模組發布。
 - seller 發布 1 種：`KYC_APPLICATION`。
 - moderation 發布 9 種：`CASE_INQUIRY_OVERDUE`、`AUTHORITY_ORDER`、`AUTHORITY_TARGET_NOTICE`、`MEASURE_APPEAL`、`MEASURE_LIFT_REQUEST`、`MEASURE_REVIEW`，以及：
-  - `HIDE_APPEAL`：隱藏內容的申覆，沒有措施；subject 是 `hide_appeal`（`case_id`、`request_id`），讀取權 `moderation.cases.list`。
   - `CONTENT_MATCH`：subject 是 `match_review_id`，讀取與判定權限是 `moderation.match_reviews.get`、`moderation.match_reviews.resolve`。
   - `MODERATION_CASE`：等待決定的檢舉案件，subject 是 `moderation_case_id`，讀取權 `moderation.cases.list`，期限規則見 `moderation.md` §7。
 - payment 發布 7 種，期限除另註明都是開始起 24 小時：

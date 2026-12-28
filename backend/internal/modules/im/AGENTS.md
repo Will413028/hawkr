@@ -2,11 +2,11 @@
 
 ## 職責
 
-買家與店家之間的一對一聊天：對話、訊息（文字與圖片）、送出與守門、已讀與未讀、訊息隱藏的資料、刪帳與退場的抹除。以及即時通道（LISTEN/NOTIFY、訂閱、在線狀態）。給 httpapi、moderation（呼叫 `Hide`／`Restore`）使用。行為規格：`backend/docs/modules/im.md`；對外入口是 `httpapi/chat`（unary 與串流）；`internal/app` 接刪帳與退場的訂閱者與 worker，serve 以 `serveWithRun` 跑 `Run`（worker 不跑）。
+買家與店家之間的一對一聊天：對話、訊息（文字與圖片）、送出與守門、已讀與未讀、訊息下架的資料、刪帳與退場的抹除。以及即時通道（LISTEN/NOTIFY、訂閱、在線狀態）。給 httpapi、moderation（呼叫 `ApplyTakedown`／`ReleaseTakedown`）使用。行為規格：`backend/docs/modules/im.md`；對外入口是 `httpapi/chat`（unary 與串流）；`internal/app` 接刪帳與退場的訂閱者與 worker，serve 以 `serveWithRun` 跑 `Run`（worker 不跑）。
 
 ## 擁有的資料
 
-schema `im`（`db/schema.sql`）：`conversations`（`UNIQUE (buyer_id, store_id)`、`last_seq`、兩個已讀游標）、`messages`（`seq`）、`hides`、`evidence_snapshots`（依 `capture_id` 去重，保全由 `internal/platform/preservation` 管理）、`presence_streams`（UNLOGGED：每條串流一列，作在線來源與 Party 並行數全域計數）。圖片訊息的資產 ID（`image_asset_id`）是 UUID，資產由 media 擁有。訊息的下架狀態（`content_takedowns`）由本模組擁有。
+schema `im`（`db/schema.sql`）：`conversations`（`UNIQUE (buyer_id, store_id)`、`last_seq`、兩個已讀游標）、`messages`（`seq`）、`content_takedowns`、`evidence_snapshots`（依 `capture_id` 去重，保全由 `internal/platform/preservation` 管理）、`presence_streams`（UNLOGGED：每條串流一列，作在線來源與 Party 並行數全域計數）。圖片訊息的資產 ID（`image_asset_id`）是 UUID，資產由 media 擁有。訊息的下架狀態（`content_takedowns`）由本模組擁有。
 
 ## 發布的讀取介面
 
@@ -28,7 +28,6 @@ schema `im`（`db/schema.sql`）：`conversations`（`UNIQUE (buyer_id, store_id
 - `Send` 的 `inTx` 第一組語句：`Buyers.LockNotClosed`、`Stores.LockNotRetired`（買家先於店家，`FOR KEY SHARE`；刪除中的買家放行），在 `guard`（含 `Orders` RPC，tx 外）之後、`AllocateSeq` 之前；NotFound 翻成既有訊息。`guard` 與 legacy 呼叫不得進 tx（`TestSendCallsOrdersOutsideTheWriteTransaction`）。讀取讀 `pub_closed_buyers()`、`pub_retired_stores()`。見 `CARRYOVER.md`。
 - 預覽不存，讀取時由最後一則推導（隱藏與抹除不給任何內容）；隱藏、抹除的訊息在所有讀取路徑都回墓碑；模組不寫中文句子。
 - 刪帳與退場：`OnBuyerDeleted` 只排 `im.hide_buyer`（讀取回墓碑、公開圖換加密副本）；`OnBuyerErasable`、`OnStoreRetired` 排 `im.erase_party`（ByState 含 Running）；只抹該身分寄出的訊息，任一方有保留的那筆不抹；不訂 `BuyerDeletionRequested`、identity 事件。job 每批 200、可重跑；有 active hold 的 evidence snapshot 略過；`im.erase_sweep` 每 15 分鐘補排可清除與退場者；`im.hide_sweep` 只重排隱藏。
-- 隱藏與還原在同 transaction 發 `MessageHidden`、`MessageRestored`（D24，只帶參照與列舉，作者是寄件方 `(AuthorKind, AuthorID)`）；重複隱藏不發。`Hide` 拒絕店家寄的訊息（FailedPrecondition：店家內容走 `moderation` 措施，作者通知走 `moderation.MeasureCreated`），所以事件的作者實際上都是買家。守門：`TestMessageHideEventFailureRollsBackTheHide`、`TestHidePublishesMessageHiddenForTheSenderAndRestorePublishesMessageRestored`。
 - 儲存的代碼是 UPPER_SNAKE（`BUYER`、`STORE`、`TEXT`、`IMAGE`）；`message_type` 只有 `TEXT`、`IMAGE`，卡片隨對外契約加。
 - 圖片訊息在送出的 transaction 內（守門鎖與配發 seq 之後）`Confirm`，抹除訊息時同 transaction 把圖 `MarkDeleted`；送出回滾時圖片仍是暫存。守門：`TestImageMessageConfirmsTheAssetAndEraseMarksItDeleted`、`TestRolledBackImageSendLeavesTheAssetStaged`、`TestImageSendRefusesATokenStagedByAnotherAccount`。
 - 即時通知（頻道 `im_events`）由 `write` 在寫入的同一個 transaction 內 `pg_notify`，不經 `events.Publish`；payload 只有業務鍵與 seq。訂閱者的內容一律經 `MessagesAfter` 讀取（授權在讀取），通知只是提示，漏掉的靠游標補洞。

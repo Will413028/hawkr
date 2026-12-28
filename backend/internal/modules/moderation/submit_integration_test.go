@@ -42,7 +42,7 @@ func (f *fixture) submit(t *testing.T, reporter int64, target Target, category p
 func (f *fixture) decideHide(t *testing.T, caseID uuid.UUID, version int64) (CaseDetail, error) {
 	t.Helper()
 	return f.module.DecideCase(context.Background(), DecideInput{
-		CaseID: caseID, Version: version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionHide, Severity: string(SeverityValues()[0]), Text: "垃圾訊息",
+		CaseID: caseID, Version: version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionTakedown, Severity: string(SeverityValues()[0]), Text: "垃圾訊息",
 	})
 }
 
@@ -104,8 +104,8 @@ func TestNoViolationLeavesTheContentAndDerivesTheOutcome(t *testing.T) {
 	if d.Reports[0].Outcome != OutcomeNoViolation || !f.readable(t, social.TargetComment, w.comment.ID) {
 		t.Fatalf("%+v", d)
 	}
-	if n := f.count(t, "SELECT count(*) FROM social.hides"); n != 0 {
-		t.Fatalf("不違規不處置，得到 %d 筆隱藏", n)
+	if n := f.count(t, "SELECT count(*) FROM social.content_takedowns"); n != 0 {
+		t.Fatalf("不違規不處置，得到 %d 筆下架", n)
 	}
 }
 

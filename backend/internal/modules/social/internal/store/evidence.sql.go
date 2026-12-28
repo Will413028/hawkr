@@ -12,6 +12,30 @@ import (
 	"uuid"
 )
 
+const availableLinkPosts = `-- name: AvailableLinkPosts :many
+SELECT id FROM social.posts WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL
+`
+
+func (q *Queries) AvailableLinkPosts(ctx context.Context, postIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, availableLinkPosts, postIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const claimEvidenceSnapshotsOfAuthor = `-- name: ClaimEvidenceSnapshotsOfAuthor :many
 SELECT s.id, s.content, s.store_id, (CASE WHEN s.author_kind = 'BUYER' THEN s.author_id ELSE 0 END)::bigint AS author_buyer_id
 FROM social.evidence_snapshots s
@@ -341,5 +365,90 @@ func (q *Queries) LockEvidenceSnapshotByID(ctx context.Context, id uuid.UUID) (L
 	row := q.db.QueryRow(ctx, lockEvidenceSnapshotByID, id)
 	var i LockEvidenceSnapshotByIDRow
 	err := row.Scan(&i.ID, &i.Content)
+	return i, err
+}
+
+const readCommentForEvidence = `-- name: ReadCommentForEvidence :one
+SELECT actor_kind, actor_id, body, post_id, created_at AS authored_at, (deleted_at IS NULL)::boolean AS exists_now
+FROM social.comments
+WHERE id = $1
+`
+
+type ReadCommentForEvidenceRow struct {
+	ActorKind  string
+	ActorID    int64
+	Body       *string
+	PostID     uuid.UUID
+	AuthoredAt time.Time
+	ExistsNow  bool
+}
+
+func (q *Queries) ReadCommentForEvidence(ctx context.Context, id uuid.UUID) (ReadCommentForEvidenceRow, error) {
+	row := q.db.QueryRow(ctx, readCommentForEvidence, id)
+	var i ReadCommentForEvidenceRow
+	err := row.Scan(
+		&i.ActorKind,
+		&i.ActorID,
+		&i.Body,
+		&i.PostID,
+		&i.AuthoredAt,
+		&i.ExistsNow,
+	)
+	return i, err
+}
+
+const readForumEntryForEvidence = `-- name: ReadForumEntryForEvidence :one
+SELECT actor_kind, actor_id, body, thread_id, created_at AS authored_at, (deleted_at IS NULL)::boolean AS exists_now
+FROM social.forum_entries
+WHERE id = $1
+`
+
+type ReadForumEntryForEvidenceRow struct {
+	ActorKind  string
+	ActorID    int64
+	Body       *string
+	ThreadID   uuid.UUID
+	AuthoredAt time.Time
+	ExistsNow  bool
+}
+
+func (q *Queries) ReadForumEntryForEvidence(ctx context.Context, id uuid.UUID) (ReadForumEntryForEvidenceRow, error) {
+	row := q.db.QueryRow(ctx, readForumEntryForEvidence, id)
+	var i ReadForumEntryForEvidenceRow
+	err := row.Scan(
+		&i.ActorKind,
+		&i.ActorID,
+		&i.Body,
+		&i.ThreadID,
+		&i.AuthoredAt,
+		&i.ExistsNow,
+	)
+	return i, err
+}
+
+const readPostForEvidence = `-- name: ReadPostForEvidence :one
+SELECT store_id, body, image_asset_id, COALESCE(published_at, created_at)::timestamptz AS authored_at, (deleted_at IS NULL)::boolean AS exists_now
+FROM social.posts
+WHERE id = $1
+`
+
+type ReadPostForEvidenceRow struct {
+	StoreID      int64
+	Body         string
+	ImageAssetID *uuid.UUID
+	AuthoredAt   time.Time
+	ExistsNow    bool
+}
+
+func (q *Queries) ReadPostForEvidence(ctx context.Context, id uuid.UUID) (ReadPostForEvidenceRow, error) {
+	row := q.db.QueryRow(ctx, readPostForEvidence, id)
+	var i ReadPostForEvidenceRow
+	err := row.Scan(
+		&i.StoreID,
+		&i.Body,
+		&i.ImageAssetID,
+		&i.AuthoredAt,
+		&i.ExistsNow,
+	)
 	return i, err
 }

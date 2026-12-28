@@ -19,8 +19,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
@@ -470,16 +468,3 @@ func revalidations(q *queue) [][]string {
 }
 
 func pid(n int) uuid.UUID { return uuid.UUID{14: byte(n >> 8), 15: byte(n)} }
-
-func (f *fixture) activeHide(t *testing.T, contentID uuid.UUID) uuid.UUID {
-	t.Helper()
-	var id uuid.UUID
-	err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT id FROM review.hides WHERE review_id = $1 AND restored_at IS NULL", contentID).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.NewV7()
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	return id
-}

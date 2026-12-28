@@ -70,8 +70,6 @@ type (
 	DecideInput   = model.DecideInput
 	SubmissionRef = model.SubmissionRef
 
-	RevokeHideInput = model.RevokeHideInput
-
 	ReportMark = model.ReportMark
 
 	MarkReportInput = model.MarkReportInput
@@ -149,7 +147,6 @@ const (
 	TargetStore         = model.TargetStore
 	DecisionViolation   = model.DecisionViolation
 	DecisionNoViolation = model.DecisionNoViolation
-	ActionHide          = model.ActionHide
 	ActionWarn          = model.ActionWarn
 	ActionRestrict      = model.ActionRestrict
 	ActionBan           = model.ActionBan
@@ -305,10 +302,6 @@ func (m *Module) BuyerMeasure(ctx context.Context, measureID uuid.UUID) (BuyerMe
 
 func (m *Module) DecideCase(ctx context.Context, in DecideInput) (CaseDetail, error) {
 	return m.handle.Decide(ctx, in)
-}
-
-func (m *Module) RevokeHide(ctx context.Context, in RevokeHideInput) (CaseDetail, error) {
-	return m.handle.RevokeHide(ctx, in)
 }
 
 func (m *Module) CaseReporters(ctx context.Context, caseID uuid.UUID, side ReporterSide, afterID int64, size int32) (ReporterPage, error) {

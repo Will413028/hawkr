@@ -64,15 +64,6 @@
       "why": "買家措施改不成直到解除"
     },
     {
-      "id": "hide-appeal-button-ignores-can",
-      "stack": "admin",
-      "file": "admin/src/app/admin/moderation/cases/[id]/page.tsx",
-      "old": "{finding.canDecideAppeal && finding.appeal && (",
-      "new": "{finding.appeal && (",
-      "test": "tests/buyer-enforcement-pages.test.ts 裁定隱藏的申覆",
-      "why": "can_decide_appeal 為 false 仍顯示裁定"
-    },
-    {
       "id": "measure-write-keeps-stale-buyer",
       "stack": "admin",
       "file": "admin/src/app/admin/measures/[id]/page.tsx",

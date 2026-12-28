@@ -2,7 +2,7 @@
 -- name: ListProductReviewsAnonymous :many
 SELECT r.* FROM review.reviews AS r
 WHERE r.product_id = sqlc.arg(product_id)
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
   AND (sqlc.arg(rating)::smallint = 0 OR r.rating = sqlc.arg(rating)::smallint)
   AND (NOT sqlc.arg(with_images)::boolean OR EXISTS (SELECT 1 FROM review.review_images AS ri WHERE ri.review_id = r.id))
@@ -13,7 +13,7 @@ LIMIT sqlc.arg(page_size);
 -- name: ListProductReviewsForViewer :many
 SELECT r.* FROM review.reviews AS r
 WHERE r.product_id = sqlc.arg(product_id)
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
   AND NOT EXISTS (
     SELECT 1 FROM buyer.pub_blocked_buyers() bb
@@ -31,7 +31,7 @@ LIMIT sqlc.arg(page_size);
 -- name: ListStoreReviewsAnonymous :many
 SELECT r.* FROM review.reviews AS r
 WHERE r.store_id = sqlc.arg(store_id)
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
   AND (sqlc.arg(rating)::smallint = 0 OR r.rating = sqlc.arg(rating)::smallint)
   AND (NOT sqlc.arg(with_images)::boolean OR EXISTS (SELECT 1 FROM review.review_images AS ri WHERE ri.review_id = r.id))
@@ -42,7 +42,7 @@ LIMIT sqlc.arg(page_size);
 -- name: ListStoreReviewsForViewer :many
 SELECT r.* FROM review.reviews AS r
 WHERE r.store_id = sqlc.arg(store_id)
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
   AND NOT EXISTS (
     SELECT 1 FROM buyer.pub_blocked_buyers() bb
@@ -60,13 +60,13 @@ LIMIT sqlc.arg(page_size);
 -- name: GetPublicReviewAnonymous :one
 SELECT r.* FROM review.reviews AS r
 WHERE r.id = sqlc.arg(id)
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id);
 
 -- name: GetPublicReviewForViewer :one
 SELECT r.* FROM review.reviews AS r
 WHERE r.id = sqlc.arg(id)
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
   AND NOT EXISTS (
     SELECT 1 FROM buyer.pub_blocked_buyers() bb
@@ -88,7 +88,7 @@ SELECT
     COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM review.review_images AS ri WHERE ri.review_id = r.id))::bigint AS with_images_count
 FROM review.reviews AS r
 WHERE r.product_id = sqlc.arg(product_id)
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id);
 
 -- name: StoreStats :one
@@ -102,7 +102,7 @@ SELECT
     COUNT(*) FILTER (WHERE r.rating = 1)::bigint       AS rating_1_count
 FROM review.reviews AS r
 WHERE r.store_id = sqlc.arg(store_id)
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id);
 
 -- name: StoreRatingStats :many
@@ -112,7 +112,7 @@ SELECT
     ROUND(AVG(r.rating)::numeric, 2)::float8  AS avg_rating
 FROM review.reviews AS r
 WHERE r.store_id = ANY(sqlc.arg(store_ids)::bigint[])
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
 GROUP BY r.store_id
 ORDER BY r.store_id;

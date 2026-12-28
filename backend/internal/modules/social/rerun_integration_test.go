@@ -51,7 +51,7 @@ func TestApplyTakedownsFiltersTheCallersContentsAgainOnEveryRun(t *testing.T) {
 		f.exec(t, "UPDATE social.posts SET deleted_at = NULL WHERE id = $1", w.other.ID)
 	})
 
-	must(t, svc.ApplyTakedowns(ctx, uuid.NewV7(), w.storeID, f.clock(), []stats.Content{
+	must(t, svc.ApplyTakedowns(ctx, uuid.NewV7(), stats.Party{StoreID: w.storeID}, f.clock(), []stats.Content{
 		{Kind: contentkind.Post, ID: w.post.ID}, {Kind: contentkind.Post, ID: w.other.ID},
 	}))
 

@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
@@ -54,9 +55,7 @@ func TestResendAfterTheContentIsHiddenReturnsTheExistingReport(t *testing.T) {
 	w := f.world(t)
 	reporter, _ := f.newBuyer(t)
 	first := f.submit(t, reporter, commentTarget(w.comment), policy.Spam)
-	mustV[social.Hide](t)(f.social.Hide(context.Background(), social.HideInput{
-		Target: social.Target{Kind: social.TargetComment, ID: w.comment.ID}, Category: string(policy.Spam), Text: "隱藏", AdminID: 9,
-	}))
+	f.takenDown(t, contentkind.Comment, w.comment.ID, w.author)
 	again, err := f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam})
 	if err != nil || again.Created || again.Report.ID != first.Report.ID {
 		t.Fatalf("內容被隱藏之後重送要回傳既有的檢舉：%+v %v", again, err)
@@ -311,7 +310,7 @@ func TestReportRequestsArePurgedWithTheDescriptions(t *testing.T) {
 	}
 }
 
-func TestHideOfDeletedBuyerContentIsRefusedWithoutCallingSocial(t *testing.T) {
+func TestTakedownOfDeletedBuyerContentIsRefused(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	w := f.world(t)
@@ -319,10 +318,10 @@ func TestHideOfDeletedBuyerContentIsRefusedWithoutCallingSocial(t *testing.T) {
 	gone := f.comment(t, w.post.ID, w.author, "已刪除的留言")
 	c := f.openCase(t, commentTarget(gone))
 	f.deleteComment(t, w.author, gone.ID)
-	if _, err := f.decide(t, c, ActionHide, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.decide(t, c, ActionTakedown, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("內容已刪除不能隱藏：%v", err)
 	}
-	if n := f.count(t, "SELECT count(*) FROM social.hides") + f.count(t, "SELECT count(*) FROM moderation.violations"); n != 0 {
+	if n := f.count(t, "SELECT count(*) FROM social.content_takedowns") + f.count(t, "SELECT count(*) FROM moderation.violations"); n != 0 {
 		t.Fatalf("被拒絕的隱藏不留紀錄：%d", n)
 	}
 	if mustV[CaseDetail](t)(f.module.Case(ctx, c.ID)).Case.ClosedAt != nil {

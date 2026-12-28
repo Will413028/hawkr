@@ -63,14 +63,13 @@ SELECT COALESCE(SUM(last_seq - store_last_read_seq), 0)::bigint FROM im.conversa
 -- name: ListConversationsBuyer :many
 SELECT c.id, c.buyer_id, c.store_id, c.last_seq, c.buyer_last_read_seq AS read_seq, c.store_last_read_seq AS peer_read_seq, c.last_message_at,
        m.id AS message_id, m.sender_kind, m.message_type, m.content, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
+       EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id)::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
             ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
        END::boolean AS author_gone
 FROM im.conversations AS c
 JOIN im.messages AS m ON m.conversation_id = c.id AND m.seq = c.last_seq
-LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
 WHERE c.buyer_id = sqlc.arg(buyer_id)
   AND (sqlc.narg(after_at)::timestamptz IS NULL OR (c.last_message_at, c.id) < (sqlc.narg(after_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY c.last_message_at DESC, c.id DESC
@@ -79,14 +78,13 @@ LIMIT sqlc.arg(max_rows);
 -- name: ListConversationsStore :many
 SELECT c.id, c.buyer_id, c.store_id, c.last_seq, c.store_last_read_seq AS read_seq, c.buyer_last_read_seq AS peer_read_seq, c.last_message_at,
        m.id AS message_id, m.sender_kind, m.message_type, m.content, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
+       EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id)::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
             ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
        END::boolean AS author_gone
 FROM im.conversations AS c
 JOIN im.messages AS m ON m.conversation_id = c.id AND m.seq = c.last_seq
-LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
 WHERE c.store_id = sqlc.arg(store_id)
   AND (sqlc.narg(after_at)::timestamptz IS NULL OR (c.last_message_at, c.id) < (sqlc.narg(after_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY c.last_message_at DESC, c.id DESC
@@ -95,14 +93,13 @@ LIMIT sqlc.arg(max_rows);
 -- name: GetConversationStoreBuyer :one
 SELECT c.id, c.buyer_id, c.store_id, c.last_seq, c.store_last_read_seq AS read_seq, c.buyer_last_read_seq AS peer_read_seq, c.last_message_at,
        m.id AS message_id, m.sender_kind, m.message_type, m.content, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
+       EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id)::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
             ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
        END::boolean AS author_gone
 FROM im.conversations AS c
 JOIN im.messages AS m ON m.conversation_id = c.id AND m.seq = c.last_seq
-LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
 WHERE c.store_id = sqlc.arg(store_id) AND c.buyer_id = sqlc.arg(buyer_id);
 
 -- name: ActiveConversationIDsBuyer :many

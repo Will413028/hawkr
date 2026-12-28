@@ -14,7 +14,7 @@
 
 ## 1. 範圍與公開介面
 
-- 根套件公開 `Module`：`SubmitReport`、`MyReports`、`DecideCase`、`RevokeHide`（撤銷隱藏認定，§3.1）、`Enforcements`／`Enforcement`／`SubmitEnforcementAppeal`／`DecideAppeal`（買家的處分與申覆，§3.2）、`CreateMeasure`／`CreateBuyerMeasure`（可帶案件，§3.3）、`Case`、`OpenReportCounts`（貼文在進行中案件裡的檢舉數，只算進行中案件，後台貼文列表 A7-2f-5 用）、`Cases`（後台列案件，§10）、`MarkReport`、`ChangeCaseSeverity`、案件的內部註記與詢問（§10）、`PurgeExpiredReports`、`AddWorkers`、`PeriodicJobs`，以及只靠 DB、buyer 與 job 佇列的 `Retention`（只處理檢舉說明、冪等紀錄與買家刪除事件；owner 證據清理由各擁有模組負責）。對外 API 是 `httpapi/moderation`：`ModerationAppService`（買家）與 `ModerationAdminService`（案件的方法與權限見 §10）（同一個 service 另有措施、申覆決定、認定、待審比對與主管機關來函的方法，見 `moderation/governance.md` §7.1）；`GetCase` 透過 owner API 讀取被檢舉版本；`DecideCase` 在結案的同一個 transaction 寫後台動作紀錄（`platform/adminaudit`，對象 `moderation_case`，detail 只放決定、處置、類別、對象種類與版本，不放理由與說明文字）。後台待辦見 §7。
+- 根套件公開 `Module`：`SubmitReport`、`MyReports`、`DecideCase`、`Enforcements`／`Enforcement`／`SubmitEnforcementAppeal`／`DecideAppeal`（買家的處分與申覆，§3.2）、`CreateMeasure`／`CreateBuyerMeasure`（可帶案件，§3.3）、`Case`、`OpenReportCounts`（貼文在進行中案件裡的檢舉數，只算進行中案件，後台貼文列表 A7-2f-5 用）、`Cases`（後台列案件，§10）、`MarkReport`、`ChangeCaseSeverity`、案件的內部註記與詢問（§10）、`PurgeExpiredReports`、`AddWorkers`、`PeriodicJobs`，以及只靠 DB、buyer 與 job 佇列的 `Retention`（只處理檢舉說明、冪等紀錄與買家刪除事件；owner 證據清理由各擁有模組負責）。對外 API 是 `httpapi/moderation`：`ModerationAppService`（買家）與 `ModerationAdminService`（案件的方法與權限見 §10）（同一個 service 另有措施、申覆決定、認定、待審比對與主管機關來函的方法，見 `moderation/governance.md` §7.1）；`GetCase` 透過 owner API 讀取被檢舉版本；`DecideCase` 在結案的同一個 transaction 寫後台動作紀錄（`platform/adminaudit`，對象 `moderation_case`，detail 只放決定、處置、類別、對象種類與版本，不放理由與說明文字）。後台待辦見 §7。
 - 依賴方向的唯一來源是 `internal/arch/modules.go`（`ordering` 只用 `ReportableOrder`）；圖片複製、保全與清理由 owner 模組透過 media 完成。
 - 擁有的資料：`moderation.cases`、`reports`、`report_submissions`、`submission_evidence`（每次送出的附件）、`report_requests`、`reporter_daily_counts`。`reports` 一位檢舉人一案一列，記誰、何時、標記（值、時間、管理員），以及商品與店家檢舉在第一次送出時的 `product_name`、`store_name`；每次送出（含補充）是一列 `report_submissions`（序號 0 起），類別、說明、訂單編號與證據擁有者種類、snapshot ID 都在這裡，不存證據內容；主鍵 UUIDv7，不建跨 schema FK。案件記主體（買家或店家恰好一個）、嚴重度、`due_at` 與 `paused_at`。
 - 回傳案件的 RPC 以案件主體設定 `store_id` 或 `buyer_id`（恰好一個）。案件的 snapshot 是案件裡最近一次有附證據的送出（`TestCaseReferencesTheEvidenceOfTheLatestSubmission`）；`GetCase` 每筆檢舉列出每一次送出（`submissions`）與它指到的 snapshot ID。
@@ -47,25 +47,25 @@
 ## 3. 處理案件（DecideCase）
 
 - 輸入：案件、管理員看到的版本、決定、選填的結案說明 `note`（最多 2000 字，存 `cases.decision_note`）、至多一個處置。`NO_VIOLATION` 不帶處置；`VIOLATION` 可帶一個處置，也可不帶（案件已有認定或沿用的處分時）。
-- 處置是兩種之一：隱藏內容（類別、嚴重度、給作者的理由），或一筆處分（理由，加買家措施或內容下架）。買家措施是警告、限制買家功能、停權三種之一，限制與停權要在到期時間與「直到解除」之間剛好選一個；警告沒有期限。買家與隱藏的決定都要填嚴重度。理由必填、最多 500 字。
-- 處置種類與對象：隱藏對留言、討論區留言、評價與聊天訊息（作者必須是買家：評價作者永遠是買家，聊天訊息的寄件方取自快照，店家寄的回 FailedPrecondition）；買家措施對留言、討論區留言、評價、聊天訊息與買家（作者必須是買家）；內容下架對商品、貼文、留言、討論區留言、聊天訊息與評價回覆（作者必須是店家；聊天訊息的寄件方取自快照，評價回覆的店家是評價所屬店家）。聊天訊息與評價回覆的下架措施建立時，措施交易直接呼叫 im、review 的 `ApplyTakedown`，由它們鎖內容列並核對歸屬（不符回 `TakedownContentError`、措施回滾），同一交易寫入各自的 `content_takedowns`，可見性由讀取述詞讀它；下架的訊息與隱藏一樣是墓碑，回覆下架只遮回覆（店家自己的視圖也遮）、評價照常。買家分支的類別限於 `CommunityAssessable()`，下架分支限於 `Assessable()`。
+- 處置是一筆處分（理由，加買家措施或內容下架）或不新增。買家措施是警告、限制買家功能、停權三種之一，限制與停權要在到期時間與「直到解除」之間剛好選一個；警告沒有期限。買家措施與內容下架都要填嚴重度。理由必填、最多 500 字。
+- 處置種類與對象：買家措施對留言、討論區留言、評價、聊天訊息與買家（作者必須是買家）；內容下架對商品、貼文、評價回覆（作者是店家），以及留言、討論區留言、聊天訊息與評價本文（評價作者永遠是買家；聊天訊息的寄件方取自快照）。作者是買家的下架是「隱藏內容」（§3.1），作者是店家的下架歸店家；聊天訊息與評價回覆的店家作者分別取自快照與評價所屬店家。聊天訊息與評價回覆的下架措施建立時，措施交易直接呼叫 im、review 的 `ApplyTakedown`，由它們鎖內容列並核對歸屬（不符回 `TakedownContentError`、措施回滾），同一交易寫入各自的 `content_takedowns`，可見性由讀取述詞讀它；下架的訊息是墓碑，回覆下架只遮回覆（店家自己的視圖也遮）、評價照常。買家分支的類別限於 `CommunityAssessable()`，店家下架分支限於 `Assessable()`，買家內容下架限於 `CommunityAssessable()`。
 - 商品案件的下架要指定依據哪一次送出（`Submission`：檢舉 ID 與送出序號），該送出要屬於本案且有商品快照，否則回 FailedPrecondition；其他對象與其他處置不收指定，仍依最近一次的快照。商品案件也可做店家層級處分，店家案件只能做店家層級處分：經帶 `case_id` 的 `CreateMeasure`（§3.3）。
-- 隱藏寫一筆認定（`violations`，主體是作者的買家，`hide_owner_kind`、`hide_id` 指向擁有者的隱藏紀錄），不寫措施。內容已被刪除或清除、或已經隱藏時回 FailedPrecondition、什麼都不寫；要處理這種案件改用買家措施。
 - 內容已被刪除時：下架用快照凍結的店家驗證歸屬並建立措施；買家措施針對作者，作者取自案件快照裡凍結的作者，不因作者刪掉內容而躲過。評價與聊天訊息的作者一律取快照凍結的作者，不回頭問擁有者。
-- 隱藏與還原不取擁有者的守門（`LockActive`、`LockNotClosed`、`LockNotRetired`）：守門擋的是停用身分產生新資料，處分不產生；取了反而讓已停用作者的處分失敗。
+- 內容下架與解除不取擁有者的守門（`LockActive`、`LockNotClosed`、`LockNotRetired`）：守門擋的是停用身分產生新資料，處分不產生；取了反而讓已停用作者的處分失敗。
 - 同一內容已有生效中的下架措施時不建新措施、不另產生認定，案件以 `REUSED` 記下既有措施。
-- 下架分支：店家取自案件快照，必須與 social 回報的作者店家與所屬店家一致，才以本模組的 `CreateInTx` 建立內容下架措施（認定記下 `case_id`，檢舉來源由案件推導；備註寫真正的檢舉數）。
+- 店家下架分支：店家取自案件快照，必須與 social 回報的作者店家與所屬店家一致，才以本模組的 `CreateInTx` 建立內容下架措施（認定記下 `case_id`，檢舉來源由案件推導；備註寫真正的檢舉數）。
 - 結案條件在處置套用之後、同一交易內核對：`VIOLATION` 要至少有一筆本案的生效認定，或一筆仍生效的沿用或本案建立的處分（引用既有認定時本案沒有新認定，類別取處分的主要認定；`TestACaseBoundStoreMeasureCitingAnExistingFindingConcludesAsViolation`）；`NO_VIOLATION` 只被本案建立（`CREATED`）且仍生效的處分擋下，沿用（`REUSED`）與直接處分連上（`LINKED`）的不擋。撤銷、到期結束的不算生效。
 - 全部在一個 transaction：處置之後最後才寫案件的決定；結案 UPDATE 以 `(id, version, closed_at IS NULL)` 轉移，0 列回 VersionConflict 並回滾處置；管理員讀到版本之後有新檢舉、補充或直接處分連上，版本已加一，結案就衝突，所以處置（含內容下架的來源檢舉）一定基於管理員看過的內容。案件已結案、不存在、內容已不存在各有明確的錯誤。
-- 案件結案是終態：不重開、不改判；隱藏的更正是 §3.1 的撤銷，措施的更正在措施上做。
+- 案件結案是終態：不重開、不改判；更正在措施上做。
 
-### 3.1 撤銷隱藏（RevokeHide）
+### 3.1 買家內容下架
 
-- 輸入：認定 ID、管理員（`adminaudit.Actor`）、原因（1 到 500 字）。只對帶隱藏紀錄且仍生效的認定：非隱藏的認定、已撤銷的是 FailedPrecondition；不存在是 NotFound。
-- 原因存在認定的 `revoke_note`（只有已撤銷的認定可有值），案件詳情的認定帶出；內容已清除、沒有隱藏紀錄可寫時也保存（`TestRevokingAHideAfterItsContentIsGoneStillKeepsTheReason`）。
-- 案件維持結案、決定不改。同一個 transaction：呼叫擁有內容的模組 `Restore`（review、im、social），只以認定的 `hide_id` 還原這筆隱藏紀錄（內容已被清除或刪除時視為成功），之後撤銷認定（原因 `ADMIN_CORRECTION`）並寫 `adminaudit.Record`。鎖序 review／im／social → moderation，同 `Decide`。
-- 回應是認定所屬的案件與檢舉。`GetCase` 的認定帶 `can_revoke_hide`（帶隱藏紀錄且仍生效）。
-- 對外：`ModerationAdminService.RevokeHide`，權限 `ModerationCasesReverse`（`moderation.cases.reverse`），宣告 `audited`。
+- 買家寫的留言、討論區留言、聊天訊息與評價本文「隱藏」就是一筆 `CONTENT_TAKEDOWN` 措施：主體 `buyer_id`、依據認定、沒有期限，走買家措施的建立、撤銷與申覆同一條流程（ADR `docs/adr/2026-12-28-buyer-content-hides-are-content-takedowns.md`）。只能由案件決定建立，直接建立措施與店家下架的路徑都不收。
+- 建立在同一個 transaction 呼叫擁有者的 `ApplyTakedown`（核對作者是該買家），寫認定、措施、`measure_contents`（附案件證據參照）與 `case_measures`。內容已被刪除或清除回 FailedPrecondition；同一內容已有生效中的下架回 `DECIDE_ALREADY_HIDDEN`。兩者都什麼都不寫。
+- 不登記內容比對、不衍生轉貼下架、不另加 `MEASURE` 保存 hold。
+- 撤銷與申覆成立：擁有者 `ReleaseTakedown`（內容已清除時視為成功）、撤銷認定與措施、關閉待決申覆，同一個 transaction。
+- 事件是 `BuyerMeasureCreated`／`BuyerMeasureEnded`（`Kind` 為 `CONTENT_TAKEDOWN`，帶 `ContentKind`），通知端送 `content_hidden`／`content_restored`。
+- 守門：`TestABuyerContentTakedownRegistersNoContentMatch`、`TestADeletedTakenDownCommentCanStillBeAppealedAndRestored`、`TestBuyerTakedownEventsNameTheMeasureAndTheContentKind`。
 
 ### 3.2 買家措施
 
@@ -90,18 +90,18 @@
 #### 刪帳號
 
 - 具名訂閱 `moderation.account_deleted` 只排冪等工作 `moderation.close_deleted_account`，不在刪除交易裡寫本模組。
-- 工作依帳號、買家、案件、認定、措施的順序：生效中的限制與停權以系統版本（`ACCOUNT_DELETED`）結束，待決申覆（含隱藏）關閉為 `CLOSED`（`ENDED`）；警告沒有期間，只關閉申覆。這種結束不寄通知（`TestAccountDeletionEndsBuyerMeasuresAndClosesTheirAppeals`）。
+- 工作依帳號、買家、案件、認定、措施的順序：生效中的限制與停權以系統版本（`ACCOUNT_DELETED`）結束，待決申覆關閉為 `CLOSED`（`ENDED`）；警告沒有期間，只關閉申覆。這種結束不寄通知（`TestAccountDeletionEndsBuyerMeasuresAndClosesTheirAppeals`）。
 
 #### 買家的處分與申覆
 
-- App：`ListMyEnforcements`（`page_size` 預設 20、上限 50，新到舊）、`GetMyEnforcement`、`SubmitEnforcementAppeal`。一筆處分是一筆買家措施或一筆隱藏認定，`id` 就是措施或認定的 ID；不是自己的回 not_found。停權與受限中的帳號都能用。
-- `state`：`REVOKED`（撤銷）、`ENDED`（期限已過）、其餘 `ACTIVE`。`category` 取認定；`statement` 是措施理由，隱藏則是擁有者存的隱藏理由；`hidden_content` 帶種類、內容 ID、本文（已刪除時空字串）與貼文或店家 ID。
-- 申覆只收文字（1 到 2000 字）；警告、隱藏、限制、停權各一筆一次，期限是處分成立起未滿 184 天（`appeal_deadline`、`can_appeal`）；已撤銷的不能申覆（`TestAnAppealIsAllowedOncePerEnforcementWithin184Days`）。
+- App：`ListMyEnforcements`（`page_size` 預設 20、上限 50，新到舊）、`GetMyEnforcement`、`SubmitEnforcementAppeal`。一筆處分是一筆買家措施，`id` 就是措施的 ID；不是自己的回 not_found。停權與受限中的帳號都能用。
+- `state`：`REVOKED`（撤銷）、`ENDED`（期限已過）、其餘 `ACTIVE`。`category` 取認定；`statement` 是措施理由；內容下架的 `kind` 是隱藏內容，`hidden_content` 帶種類、內容 ID、本文（已刪除時空字串）與貼文或店家 ID。
+- 申覆只收文字（1 到 2000 字）；每筆措施一次，期限是處分成立起未滿 184 天（`appeal_deadline`、`can_appeal`）；已撤銷的不能申覆（`TestAnAppealIsAllowedOncePerEnforcementWithin184Days`）。
 - `request_id` 必填：同一買家同一 `request_id` 重送回第一次的結果，先於次數與期限；換了對象或理由是 invalid_argument。
-- 裁定走 `DecideAppeal`（以申覆的 ID 定位）：成立等於撤銷（原因 `APPEAL_ACCEPTED`；隱藏由擁有者還原內容後撤認定），駁回處分不變；發 `EnforcementAppealDecided`，通知 `enforcement_appeal_decided`。成立時只寄這一則：`BuyerMeasureEnded` 帶撤銷原因、三個內容擁有者的還原事件帶 `RestoreCause`，通知端遇 `APPEAL_ACCEPTED` 不另寄（`TestAnAcceptedAppealSendsOnlyTheAppealResult`）；直接撤銷隱藏仍寄內容恢復。措施的申覆要帶措施 etag；隱藏沒有措施，etag 留空、回應不帶 `measure`，也不能設 `revoke_findings`。買家措施同樣不能設 `revoke_findings`（撤銷一律連認定）。帳號已刪除的不能裁定。
-- 撤銷處分（含案件頁撤銷隱藏）同時關閉它的待決申覆；後台案件的 `CaseFinding.appeal` 帶隱藏的申覆。
-- 申覆的取鎖順序：identity 帳號列 → 買家列 → 案件列 → 認定或措施 → `measure_requests` → preservation（提交前）。
-- 守門：`TestAnAcceptedAppealRevokesEachKindAndARejectedOneChangesNothing`、`TestAHideAppealRestoresTheContentOnlyWhenAccepted`、`TestRevokingAHideClosesItsPendingAppeal`、`TestConcurrentResendsOfOneAppealRecordItOnce`、`TestAnAppealAndAccountDeletionRunTogether`、`TestAHideRulingAndAccountDeletionRunTogether`、`TestAHideRulingAndARevocationOfTheHideRunTogether`。
+- 裁定走 `DecideAppeal`（以申覆的 ID 定位）：成立等於撤銷（原因 `APPEAL_ACCEPTED`；內容下架由擁有者解除下架），駁回處分不變；發 `EnforcementAppealDecided`，通知 `enforcement_appeal_decided`。成立時只寄這一則：`BuyerMeasureEnded` 帶撤銷原因，通知端遇 `APPEAL_ACCEPTED` 不另寄（`TestAnAcceptedAppealSendsOnlyTheAppealResult`）。裁定要帶措施 etag。買家措施不能設 `revoke_findings`（撤銷一律連認定）。帳號已刪除的不能裁定。
+- 撤銷處分同時關閉它的待決申覆；後台在措施詳情看申覆與裁定。
+- 申覆的取鎖順序：identity 帳號列 → 買家列 → 案件列 → 措施 → `measure_requests` → preservation（提交前）。
+- 守門：`TestAnAcceptedAppealRevokesEachKindAndARejectedOneChangesNothing`、`TestATakedownAppealRestoresTheContentOnlyWhenAccepted`、`TestRevokingABuyerTakedownClosesItsPendingAppeal`、`TestConcurrentResendsOfOneAppealRecordItOnce`、`TestAnAppealAndAccountDeletionRunTogether`、`TestATakedownRulingAndAccountDeletionRunTogether`、`TestATakedownRulingAndARevocationOfTheTakedownRunTogether`。
 - `UpdateMeasure` 對買家措施只收 `end_time`（不設是直到解除），改 `statement` 是 invalid_argument（`BUYER_STATEMENT_FIXED`）；`RevokeMeasure` 的原因與店家手動撤銷相同，認定一律一併撤銷，帶 `revoke_findings` 是 invalid_argument。`EndMeasure`、`ScheduleMeasureReview` 與 `DecideRemediation` 對買家措施回 NotFound，內部註記可寫可讀（`TestAWrongCaseBoundBuyerRestrictionCanBeRevokedAndTheCaseConcluded`、`TestABuyerRestrictionCanBeRescheduledThroughUpdateMeasure`）。
 - 買家措施不因申覆凍結：申覆待決或已裁定時仍可改到期日與撤銷（撤銷關閉待決申覆），`can_*` 與伺服器用同一組判斷（`TestBuyerMeasureActionsMatchWhatTheServerAccepts`）。帳號刪除到收尾工作完成之間，改到期日與裁定仍會被拒。刪帳號結束的版本作者是系統原因 `ACCOUNT_DELETED`。
 - 賣家的措施清單與詳情只看店家主體。
@@ -121,7 +121,7 @@
 
 ## 5. 快照保留期與檢舉資料清除
 
-一件案件的資料可不可以清，只有一個判斷：`internal/retain.ClearableAt`。起算點是「結案時間」與「該案件各處分（含隱藏、含已撤銷者）的申覆期限」中較晚者，加保存理由表的 `APPEAL`（184 天）；案件未結案、有待決申覆、或任何一方（檢舉人、被檢舉方、其帳號）有法律保存時不可清。申覆期限是措施建立時間加 184 天，終止合作從生效時間起算（`sanction.AppealDeadline`）。守門：`TestCaseDataIsClearableOnlyAfterEveryConditionHasPassed`、`TestCaseDataClearsAtTheLaterOfClosingAndTheAppealDeadline`、`TestAnyPartysLegalHoldKeepsTheCaseData`。
+一件案件的資料可不可以清，只有一個判斷：`internal/retain.ClearableAt`。起算點是「結案時間」與「該案件各處分（含已撤銷者）的申覆期限」中較晚者，加保存理由表的 `APPEAL`（184 天）；案件未結案、有待決申覆、或任何一方（檢舉人、被檢舉方、其帳號）有法律保存時不可清。申覆期限是措施建立時間加 184 天，終止合作從生效時間起算（`sanction.AppealDeadline`）。守門：`TestCaseDataIsClearableOnlyAfterEveryConditionHasPassed`、`TestCaseDataClearsAtTheLaterOfClosingAndTheAppealDeadline`、`TestAnyPartysLegalHoldKeepsTheCaseData`。
 
 `platform/preservation` 擁有跨模組的 holder holds。開案時的 `REPORT_CASE` hold 在結案 transaction 設為上述可清時間；買家或賣家提出申覆的同一交易把相關案件（申覆的處分與由它衍生的處分所屬的案件，查詢 `AppealCaseLinks`，送出、裁定、撤銷與可清判斷共用；`TestAnAppealOnTheSourceMeasureCoversTheCasesOfDerivedMeasures`）的 hold 改成不定期，裁定、撤銷或刪帳號關閉後、沒有其他待決申覆時重設回可清時間，不從裁定時間起算（`TestALateAppealKeepsTheSnapshotsUntilItIsDecided`）。措施引用同一快照時另有 `MEASURE` hold，撤銷或店家退場只更新該措施的 hold。處分的 `StoreRetired` 路徑不能縮短仍開啟案件的 hold。
 
@@ -137,7 +137,7 @@ owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 ac
 
 | 現在的做法 | 終態 | 觸發 |
 |---|---|---|
-| 一次處理只有一種處置 | 同一案件組合多種處置 | 產品要求同時隱藏與警告 |
+| 一次處理只有一種處置 | 同一案件組合多種處置 | 產品要求同時下架與警告 |
 | 濫用檢舉人不逐筆標記 | 依 `NO_VIOLATION` 比例或「明顯無根據」的決定值限制檢舉人 | 營運回報濫用檢舉 |
 
 ## 7. 後台待辦（pub_review_items）
@@ -170,7 +170,7 @@ owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 ac
 | `ListEnforcedBuyers` | `moderation.enforced_buyers.list` | 受限中與停權中的買家，見下 |
 | `GetCase` | `moderation.cases.get` | 案件、各次送出指到的快照（不重複，依指到它的最新一次送出新到舊）、認定與措施；檢舉、詢問與註記另外分頁讀 |
 | `ListCaseReports` | `moderation.case_reports.list` | 一個案件的檢舉，含每次送出與附件檢視網址，見下 |
-| `DecideCase`、`RevokeHide` | `moderation.cases.decide`、`reverse` | §3；下架以 `submission`（檢舉 ID 與送出序號）指定證據 |
+| `DecideCase` | `moderation.cases.decide` | §3；下架以 `submission`（檢舉 ID 與送出序號）指定證據 |
 | `MarkReport` | `moderation.reports.mark` | 對一筆檢舉設定或清除一個標記 `INSUFFICIENT`、`DUPLICATE`、`ABUSIVE` |
 | `ChangeCaseSeverity` | `moderation.cases.change_severity` | 改嚴重度，必須附原因，寫成案件的內部註記並以現在時間重算期限 |
 | `CreateCaseNote`、`ListCaseNotes` | `moderation.case_notes.create`、`list` | 內部註記，只新增，不改案件版本，已結案也可寫 |
@@ -186,13 +186,12 @@ owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 ac
 
 - `ListCases` 的 `categories`、`severities` 可多選，同一欄是或、不同欄是且；類別比對案件任一筆檢舉的任一次送出（`TestCasesFilterByEveryReportsCategoryAndBySeverity`）。換篩選要丟掉 `page_token`。
 - 期限排序的 keyset 排的是可變欄位：換頁途中案件的期限因新送出或改嚴重度而移到游標之前，之後的頁不再列它。
-- `ListCases` 與 `GetCase` 的每個案件帶 `categories`（所有送出的類別，不重複）、`report_count`、`supplement_count`（第一次之後的送出次數）與 `target_summary`；寫入方法（`DecideCase`、`RevokeHide`、`MarkReport`、`ChangeCaseSeverity`）只回案件，且不帶 `target_summary`。
+- `ListCases` 與 `GetCase` 的每個案件帶 `categories`（所有送出的類別，不重複）、`report_count`、`supplement_count`（第一次之後的送出次數）與 `target_summary`；寫入方法（`DecideCase`、`MarkReport`、`ChangeCaseSeverity`）只回案件，且不帶 `target_summary`。
 - `target_summary` 取自案件最新一次送出的凍結快照：貼文、留言、討論串、回覆、評價與聊天訊息是內文，買家是顯示名稱，商品是標題，店家是店名；去頭尾空白後最多 100 字，超過加「…」。對象改動或刪除後不變（`TestTargetSummariesStayFrozenAfterTheContentChangesOrIsDeleted`）；快照已清除時是空字串且 `target_snapshot_cleared` 為真；原本就沒有文字（只有圖片的訊息、只有星數的評價、沒有內文的貼文）是空字串且為假。`ListReports` 的每列同樣帶這兩個欄位（`TestAClearedSnapshotIsToldApartFromContentWithoutText`）。每個內容擁有者一次查齊。
 - `GetCase` 回應的 `can_create_measure`、`creatable_measure_kinds`（只有這個回應帶）：已結案是否。買家案件是警告、限制（帳號未刪除）、停權（帳號目前沒有店）；店家案件是警告、停權，內容可下架時加下架，有任一可用的終止依據時加終止合作（`TestCreatableMeasureKindsFollowTheCaseSubject`）。最終檢查仍在 `CreateMeasure`。`IdentityAdminService.GetAccount` 的 `creatable_measure_kinds` 用同一個買家判斷；已在停權或受限中不影響可用種類（可以再建一筆）（`TestGetAccountOffersTheMeasureKindsThatCreateMeasureAccepts`）。
 - `GetCase` 的 `account_id`：買家對象的帳號 ID，用來連到買家詳情頁；案件沒有買家對象、對不到帳號或帳號已刪除（`GetAccount` 會是 `not_found`）時是空字串；`ListCases` 與寫入方法不帶（`TestGetCaseCarriesTheAccountOfABuyerSubjectOnly`、`TestTheCaseSubjectAccountIsGivenOnlyWhileTheAccountLives`）。
-- `CaseFinding.can_decide_appeal`：該筆隱藏的申覆待決時為是。
 - `ListCaseReports` 依檢舉建立時間舊到新（keyset 加檢舉 ID），預設 20、上限 100；token 綁 procedure 與案件；案件不存在是 NotFound。每筆檢舉帶全部送出（首次加最多 10 則補充）。
 - `GetCase` 的每個快照帶 `latest_submission`：指到它的最新一次送出（檢舉 ID、送出序號、檢舉人、時間）；下架用它指定證據，一個快照一個選項。
 - `ListReports` 依檢舉建立時間新到舊（keyset 加檢舉 ID），預設 20、上限 50；篩選 `target_kinds`、`categories`、`marks`、`case_state`。類別是該檢舉所有送出的類別；`mark`、`outcome` 沒有就不設；不回檢舉人任何資料（`TestReportListEntriesCarryNoReporter`、`TestReportEntriesFilterAndPageByReport`）。
 - `ListEnforcedBuyers` 列有生效中限制或停權的買家，依 `buyer_id` 大到小，預設 20、上限 100，`total_size` 是符合篩選的人數。`kinds` 只收限制與停權，決定哪些買家出現；每列帶他全部生效中的限制與停權。到期時刻起不再列（`TestEnforcedBuyersListOnlyActiveRestrictionsAndSuspensions`）。帳號顯示欄位（`account_id`、遮罩的 `email`、`roles`、`suspended`、`create_time`）取自 identity，查不到時不設。
-- 買家的處分歷史是 `ListMeasures(buyer_id)`，相關案件是 `ListCases(buyer_id)`；隱藏不是措施，看案件的認定（`TestAdminReadsBuyerMeasuresAndTheirNotes`）。
+- 買家的處分歷史是 `ListMeasures(buyer_id)`，相關案件是 `ListCases(buyer_id)`，內容下架也在其中（`TestAdminReadsBuyerMeasuresAndTheirNotes`）。

@@ -13,7 +13,6 @@ export const QUEUE_KIND_TEXT: Record<
 	[ReviewQueueItemKind.AUTHORITY_ORDER]: "處理主管機關來函",
 	[ReviewQueueItemKind.AUTHORITY_TARGET_NOTICE]: "確認是否告知被指名者",
 	[ReviewQueueItemKind.MEASURE_APPEAL]: "裁定申覆",
-	[ReviewQueueItemKind.HIDE_APPEAL]: "裁定申覆",
 	[ReviewQueueItemKind.MEASURE_LIFT_REQUEST]: "裁定解除請求",
 	[ReviewQueueItemKind.MEASURE_REVIEW]: "複審停權",
 	[ReviewQueueItemKind.KYC_APPLICATION]: "審核商家認證",
@@ -81,8 +80,6 @@ export function itemHref(item: ReviewQueueItem): string | undefined {
 			return `/admin/measures/${subject.value.measureId}#linked-account-${subject.value.accountId}`;
 		case "moderationCaseId":
 			return `/admin/moderation/cases/${subject.value}`;
-		case "hideAppeal":
-			return `/admin/moderation/cases/${subject.value.caseId}`;
 		case "matchReviewId":
 			return `/admin/match-reviews/${subject.value}`;
 		case "paymentRefund":

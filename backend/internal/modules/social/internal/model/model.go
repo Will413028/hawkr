@@ -8,14 +8,11 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 const (
 	MaxPostBodyRunes    = 2200
 	MaxCommentBodyRunes = 2200
-
-	MaxHideReasonRunes = 500
 
 	PreviewMaxRunes = 100
 )
@@ -294,43 +291,11 @@ type Target struct {
 	ID   uuid.UUID
 }
 
-type HideInput struct {
-	EnforcementID  uuid.UUID
-	AppealDeadline time.Time
-	Target         Target
-	Category       string
-	Text           string
-	AdminID        int64
-}
-
-type RestoreInput struct {
-	HideID        uuid.UUID
-	EnforcementID uuid.UUID
-	Target        Target
-	AdminID       int64
-	Reason        string
-	Cause         policy.RestoreCause
-}
-
-type Hide struct {
-	ID         uuid.UUID
-	Target     Target
-	Category   string
-	Text       string
-	AdminID    int64
-	HiddenAt   time.Time
-	RestoredAt *time.Time
-
-	Created bool
-}
-
-type HiddenContent struct {
-	HideID  uuid.UUID
+type ContentPreview struct {
 	Target  Target
 	PostID  *uuid.UUID
 	StoreID *int64
 	Body    string
-	Text    string
 }
 
 type ContentOwner struct {

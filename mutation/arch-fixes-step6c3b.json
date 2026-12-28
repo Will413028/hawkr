@@ -49,8 +49,8 @@
       "id": "review-mine-shows-deactivated",
       "stack": "go-integration",
       "file": "backend/internal/modules/review/internal/store/own.sql.go",
-      "old": "  AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)\n  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)\n  AND ($3::timestamptz IS NULL",
-      "new": "  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)\n  AND ($3::timestamptz IS NULL",
+      "old": "  AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)\n  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')\n  AND ($3::timestamptz IS NULL OR (r.created_at, r.id) < ($3::timestamptz, $4::uuid))\n",
+      "new": "  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')\n  AND ($3::timestamptz IS NULL OR (r.created_at, r.id) < ($3::timestamptz, $4::uuid))\n",
       "test": "internal/modules/review ^TestHidingAClosedAuthorWithdrawsImagesAndKeepsTheReview$",
       "why": "停用後作者列表仍回評價"
     },

@@ -24,6 +24,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
@@ -56,8 +58,14 @@ type Stores interface {
 	CurrentStore(ctx context.Context, accountID int64) (seller.Store, error)
 }
 
+type Content interface {
+	ApplyTakedown(context.Context, contentaction.Takedown) (map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef, error)
+	Release(context.Context, []contentaction.Release, []contentaction.ReviewClosing, []contentaction.ReviewOpening) error
+}
+
 type Deps struct {
 	DB       *db.DB
+	Content  Content
 	Events   *events.Bus
 	Buyers   Buyers
 	Accounts Accounts
@@ -120,7 +128,7 @@ func validateCreate(ctx context.Context, in *CreateInput) error {
 	if err := sanction.Positive(in.BuyerID); err != nil {
 		return err
 	}
-	if !in.Kind.valid() {
+	if !in.Kind.creatable(in.Content, in.CaseID) {
 		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureKindInvalid()).On("Kind")
 	}
 	if !model.ActionWarn.BuyerContentCategoryAllowed(in.Category) {
@@ -235,11 +243,11 @@ func (s *Service) create(ctx context.Context, in CreateInput, ownRows func(conte
 			return CreateResult{}, nil, err
 		}
 	}
-	if deleted && in.Kind != Warning {
+	if deleted && !in.Kind.recordOnly() {
 		return CreateResult{}, nil, errAccountDeleted(ctx)
 	}
 	lockBuyer := s.d.Buyers.LockNotClosed
-	if in.Kind == Warning {
+	if in.Kind.recordOnly() {
 		lockBuyer = s.d.Buyers.LockAnyStint
 	}
 	if err := lockBuyer(ctx, in.BuyerID); err != nil {
@@ -260,6 +268,8 @@ func (s *Service) create(ctx context.Context, in CreateInput, ownRows func(conte
 		err = s.d.Buyers.RestrictBuyer(ctx, buyer.RestrictInput{MeasureID: measureID, BuyerID: in.BuyerID, At: now, EndsAt: in.Period.EndsAt})
 	case Suspension:
 		err = s.d.Accounts.SuspendAccount(ctx, identity.SuspendInput{MeasureID: measureID, AccountID: accountID, At: now, EndsAt: in.Period.EndsAt})
+	case Takedown:
+		err = s.applyTakedown(ctx, in, measureID, accountID, now)
 	case Warning:
 	}
 	if err != nil {
@@ -285,7 +295,7 @@ func (s *Service) create(ctx context.Context, in CreateInput, ownRows func(conte
 	}
 	if _, err := ledger.AddFinding(ctx, q, ledger.Finding{Violation: store.InsertViolationParams{
 		ID: findingID, BuyerID: &in.BuyerID, AccountID: accountID, CaseID: in.CaseID, Category: string(in.Category), Severity: in.Severity,
-		OriginMeasureID: &measureID, AdminID: in.Actor.AdminID, Now: now,
+		OriginMeasureID: measureID, AdminID: in.Actor.AdminID, Now: now,
 	}}); err != nil {
 		return CreateResult{}, nil, fmt.Errorf("moderation：寫入買家認定：%w", err)
 	}
@@ -303,6 +313,13 @@ func (s *Service) create(ctx context.Context, in CreateInput, ownRows func(conte
 	if err := ledger.Cite(ctx, q, measureID, findingID); err != nil {
 		return CreateResult{}, nil, fmt.Errorf("moderation：寫入措施的認定：%w", err)
 	}
+	var contentKind contentkind.Kind
+	if in.Content != nil {
+		contentKind = in.Content.Kind
+		if err := q.InsertMeasureContents(ctx, contentParams(measureID, *in.Content)); err != nil {
+			return CreateResult{}, nil, fmt.Errorf("moderation：寫入下架的內容：%w", err)
+		}
+	}
 	if err := s.linkCase(ctx, q, in, measureID, linked, now); err != nil {
 		return CreateResult{}, nil, err
 	}
@@ -318,11 +335,53 @@ func (s *Service) create(ctx context.Context, in CreateInput, ownRows func(conte
 	}
 	if err := events.Publish(ctx, s.d.Events, BuyerMeasureCreated{
 		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: measureID, BuyerID: in.BuyerID, AccountID: accountID, Kind: in.Kind,
-		Category: in.Category, EndsAt: in.Period.EndsAt, OtherActive: other, AppealDeadline: appealDeadline(now, now, false),
+		Category: in.Category, EndsAt: in.Period.EndsAt, OtherActive: other, AppealDeadline: appealDeadline(now, now, false), ContentKind: contentKind,
 	}); err != nil {
 		return CreateResult{}, nil, err
 	}
 	return CreateResult{Measure: measureOf(row, in.Category)}, linked, nil
+}
+
+func (s *Service) applyTakedown(ctx context.Context, in CreateInput, measureID uuid.UUID, accountID int64, now time.Time) error {
+	ref := in.Content.ContentRef
+	snapshots := map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef{}
+	if in.Content.EvidenceRef != nil {
+		snapshots[ref] = *in.Content.EvidenceRef
+	}
+	_, err := s.d.Content.ApplyTakedown(ctx, contentaction.Takedown{
+		MeasureID: measureID, BuyerID: in.BuyerID, AccountID: accountID, PrimaryCategory: in.Category, OccurredAt: now,
+		Contents: []contentkind.ContentRef{ref}, EvidenceSnapshots: snapshots,
+	})
+	return err
+}
+
+func contentParams(measureID uuid.UUID, c sanction.TakedownContent) store.InsertMeasureContentsParams {
+	var ref contentkind.EvidenceSnapshotRef
+	if c.EvidenceRef != nil {
+		ref = *c.EvidenceRef
+	}
+	return store.InsertMeasureContentsParams{
+		MeasureID: measureID, Kinds: []string{string(c.Kind)}, Ids: []uuid.UUID{c.ID},
+		EvidenceOwnerKinds: []string{string(ref.OwnerKind)}, EvidenceSnapshotIds: []uuid.UUID{ref.SnapshotID},
+	}
+}
+
+func (s *Service) releaseContent(ctx context.Context, measureID uuid.UUID) (contentkind.Kind, error) {
+	rows, err := s.q(ctx).MeasureContentRefs(ctx, measureID)
+	if err != nil {
+		return "", fmt.Errorf("moderation：讀取下架的內容：%w", err)
+	}
+	if len(rows) == 0 {
+		return "", fmt.Errorf("moderation：內容下架 %s 沒有內容", measureID)
+	}
+	release := contentaction.Release{MeasureID: measureID}
+	for _, r := range rows {
+		release.Contents = append(release.Contents, contentkind.ContentRef{Kind: contentkind.Kind(r.ContentKind), ID: r.ContentID})
+	}
+	if err := s.d.Content.Release(ctx, []contentaction.Release{release}, nil, nil); err != nil {
+		return "", err
+	}
+	return release.Contents[0].Kind, nil
 }
 
 func (s *Service) linkCase(ctx context.Context, q *store.Queries, in CreateInput, measureID uuid.UUID, linked *uuid.UUID, now time.Time) error {
@@ -515,7 +574,10 @@ func (s *Service) revokeLocked(ctx context.Context, l locked, reason sanction.Re
 	}
 	now := s.now()
 	var err error
+	var contentKind contentkind.Kind
 	switch kind {
+	case Takedown:
+		contentKind, err = s.releaseContent(ctx, row.ID)
 	case Restriction:
 		err = s.d.Buyers.LiftRestriction(ctx, buyerID, row.ID, now)
 	case Suspension:
@@ -525,7 +587,7 @@ func (s *Service) revokeLocked(ctx context.Context, l locked, reason sanction.Re
 	if err != nil {
 		return err
 	}
-	cases, err := s.lockAppealCases(ctx, []uuid.UUID{row.ID}, nil)
+	cases, err := s.lockAppealCases(ctx, []uuid.UUID{row.ID})
 	if err != nil {
 		return err
 	}
@@ -571,7 +633,7 @@ func (s *Service) revokeLocked(ctx context.Context, l locked, reason sanction.Re
 	}
 	return events.Publish(ctx, s.d.Events, BuyerMeasureEnded{
 		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, BuyerID: buyerID, AccountID: row.AccountID, Kind: kind,
-		Cause: EndRevoked, Reason: reason, OtherActive: other,
+		Cause: EndRevoked, Reason: reason, OtherActive: other, ContentKind: contentKind,
 	})
 }
 

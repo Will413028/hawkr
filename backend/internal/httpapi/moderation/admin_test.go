@@ -43,7 +43,6 @@ type fakeCases struct {
 	gotSize   int32
 	gotID     uuid.UUID
 	decided   []moderation.DecideInput
-	reversed  []moderation.RevokeHideInput
 	calls     map[string]int
 	entries   moderation.ReportEntryPage
 	kinds     []moderation.MeasureKind
@@ -93,12 +92,6 @@ func (f *fakeCases) Case(_ context.Context, id uuid.UUID) (moderation.CaseDetail
 func (f *fakeCases) DecideCase(_ context.Context, in moderation.DecideInput) (moderation.CaseDetail, error) {
 	f.called("DecideCase")
 	f.decided = append(f.decided, in)
-	return f.detail, f.err
-}
-
-func (f *fakeCases) RevokeHide(_ context.Context, in moderation.RevokeHideInput) (moderation.CaseDetail, error) {
-	f.called("RevokeHide")
-	f.reversed = append(f.reversed, in)
 	return f.detail, f.err
 }
 
@@ -262,31 +255,28 @@ func TestDecideCaseSendsTheAdminProcedureAndTheFieldsToTheModule(t *testing.T) {
 		Decision: moderation.DecisionViolation, Note: "說明",
 	}
 	spam, high := commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, pb.ViolationSeverity_VIOLATION_SEVERITY_HIGH
-	buyerAction := func(spec *adminpb.BuyerMeasureSpec) *adminpb.DecideCaseRequest_Measure {
+	buyerAction := func(spec *adminpb.BuyerMeasureSpec) *adminpb.CaseMeasureAction {
 		spec.Category, spec.Severity = spam, high
-		return &adminpb.DecideCaseRequest_Measure{Measure: &adminpb.CaseMeasureAction{Reason: "廣告", Target: &adminpb.CaseMeasureAction_Buyer{Buyer: spec}}}
+		return &adminpb.CaseMeasureAction{Reason: "廣告", Target: &adminpb.CaseMeasureAction_Buyer{Buyer: spec}}
 	}
 	for name, c := range map[string]struct {
 		build func(*adminpb.DecideCaseRequest)
 		want  func(*moderation.DecideInput)
 	}{
 		"沒有處置": {func(*adminpb.DecideCaseRequest) {}, func(*moderation.DecideInput) {}},
-		"隱藏": {func(r *adminpb.DecideCaseRequest) {
-			r.Action = &adminpb.DecideCaseRequest_Hide{Hide: &adminpb.CaseHideAction{Category: spam, Severity: high, Reason: "廣告"}}
-		}, func(in *moderation.DecideInput) { in.Action = moderation.ActionHide }},
 		"警告": {func(r *adminpb.DecideCaseRequest) {
-			r.Action = buyerAction(&adminpb.BuyerMeasureSpec{Kind: &adminpb.BuyerMeasureSpec_Warning{Warning: &adminpb.BuyerWarningSpec{}}})
+			r.Measure = buyerAction(&adminpb.BuyerMeasureSpec{Kind: &adminpb.BuyerMeasureSpec_Warning{Warning: &adminpb.BuyerWarningSpec{}}})
 		}, func(in *moderation.DecideInput) { in.Action = moderation.ActionWarn }},
 		"限制到指定日": {func(r *adminpb.DecideCaseRequest) {
-			r.Action = buyerAction(&adminpb.BuyerMeasureSpec{Kind: &adminpb.BuyerMeasureSpec_Restriction{Restriction: &adminpb.BuyerPeriod{Period: &adminpb.BuyerPeriod_EndTime{EndTime: timestamppb.New(ends)}}}})
+			r.Measure = buyerAction(&adminpb.BuyerMeasureSpec{Kind: &adminpb.BuyerMeasureSpec_Restriction{Restriction: &adminpb.BuyerPeriod{Period: &adminpb.BuyerPeriod_EndTime{EndTime: timestamppb.New(ends)}}}})
 		}, func(in *moderation.DecideInput) { in.Action, in.EndsAt = moderation.ActionRestrict, &ends }},
 		"停權直到解除": {func(r *adminpb.DecideCaseRequest) {
-			r.Action = buyerAction(&adminpb.BuyerMeasureSpec{Kind: &adminpb.BuyerMeasureSpec_Suspension{Suspension: &adminpb.BuyerPeriod{Period: &adminpb.BuyerPeriod_UntilLifted{UntilLifted: true}}}})
+			r.Measure = buyerAction(&adminpb.BuyerMeasureSpec{Kind: &adminpb.BuyerMeasureSpec_Suspension{Suspension: &adminpb.BuyerPeriod{Period: &adminpb.BuyerPeriod_UntilLifted{UntilLifted: true}}}})
 		}, func(in *moderation.DecideInput) { in.Action, in.UntilLifted = moderation.ActionBan, true }},
 		"下架": {func(r *adminpb.DecideCaseRequest) {
-			r.Action = &adminpb.DecideCaseRequest_Measure{Measure: &adminpb.CaseMeasureAction{Reason: "廣告", Target: &adminpb.CaseMeasureAction_ContentTakedown{
+			r.Measure = &adminpb.CaseMeasureAction{Reason: "廣告", Target: &adminpb.CaseMeasureAction_ContentTakedown{
 				ContentTakedown: &adminpb.CaseTakedownSpec{Category: spam, Severity: high},
-			}}}
+			}}
 		}, func(in *moderation.DecideInput) { in.Action = moderation.ActionTakedown }},
 	} {
 		f := &fakeCases{detail: moderation.CaseDetail{Case: moderation.Case{ID: caseID, Version: 5, OpenedAt: time.Now()}}}
@@ -296,7 +286,7 @@ func TestDecideCaseSendsTheAdminProcedureAndTheFieldsToTheModule(t *testing.T) {
 			t.Fatalf("%s：%v", name, err)
 		}
 		want := base
-		if req.Action != nil {
+		if req.Measure != nil {
 			want.Category, want.Severity, want.Text = moderationCategory(), "HIGH", "廣告"
 		}
 		c.want(&want)
@@ -314,15 +304,12 @@ func TestDecideCaseSendsTheAdminProcedureAndTheFieldsToTheModule(t *testing.T) {
 
 func TestDecideCaseFieldPathsExistInTheRequest(t *testing.T) {
 	for name, paths := range map[string]rpc.FieldPaths{
-		"decide": decidePaths, "hide": decideHidePaths, "warning": decideWarningPaths, "restriction": decideRestrictionPaths,
+		"decide": decidePaths, "warning": decideWarningPaths, "restriction": decideRestrictionPaths,
 		"suspension": decideSuspensionPaths, "takedown": decideTakedownPaths,
 	} {
 		if missing := rpc.CheckFieldPaths((&adminpb.DecideCaseRequest{}).ProtoReflect().Descriptor(), paths); len(missing) > 0 {
 			t.Errorf("%s：不存在的路徑 %v", name, missing)
 		}
-	}
-	if missing := rpc.CheckFieldPaths((&adminpb.RevokeHideRequest{}).ProtoReflect().Descriptor(), revokeHidePaths); len(missing) > 0 {
-		t.Errorf("revoke hide：不存在的路徑 %v", missing)
 	}
 }
 
@@ -331,7 +318,7 @@ func TestGetCaseMapsTheFindingsAndMeasures(t *testing.T) {
 	at := time.Date(2026, 11, 21, 1, 2, 3, 0, time.UTC)
 	f := &fakeCases{detail: moderation.CaseDetail{
 		Case:     moderation.Case{ID: caseID, Target: moderation.Target{Kind: moderation.TargetBuyer, BuyerID: 5}, Version: 1, OpenedAt: at},
-		Findings: []moderation.CaseFinding{{ID: findingID, Category: moderationCategory(), Severity: "HIGH", Enforced: true, CreatedAt: at, Hidden: true}},
+		Findings: []moderation.CaseFinding{{ID: findingID, Category: moderationCategory(), Severity: "HIGH", Enforced: true, CreatedAt: at}},
 		Measures: []moderation.CaseMeasure{{MeasureID: measureID, Relation: moderation.RelationLinked, Kind: "WARNING", State: "ISSUED", BuyerID: 5}},
 	}}
 	res, err := newAdminEnv(t, f).GetCase(t.Context(), connect.NewRequest(&adminpb.GetCaseRequest{Id: caseID.String()}))
@@ -339,8 +326,7 @@ func TestGetCaseMapsTheFindingsAndMeasures(t *testing.T) {
 		t.Fatal(err)
 	}
 	findings, measures := res.Msg.GetFindings(), res.Msg.GetMeasures()
-	if len(findings) != 1 || findings[0].GetId() != findingID.String() || findings[0].GetStatus() != adminpb.ViolationStatus_VIOLATION_STATUS_ENFORCED ||
-		!findings[0].GetHiddenContent() || !findings[0].GetCanRevokeHide() || findings[0].MeasureId != nil {
+	if len(findings) != 1 || findings[0].GetId() != findingID.String() || findings[0].GetStatus() != adminpb.ViolationStatus_VIOLATION_STATUS_ENFORCED || findings[0].MeasureId != nil {
 		t.Errorf("findings = %+v", findings)
 	}
 	if len(measures) != 1 || measures[0].GetRelation() != adminpb.CaseMeasureRelation_CASE_MEASURE_RELATION_LINKED ||
@@ -436,10 +422,6 @@ func TestEveryMethodRequiresItsPermission(t *testing.T) {
 			_, err := c.DecideCase(t.Context(), withRole(&adminpb.DecideCaseRequest{Id: id, Etag: "1", Decision: adminpb.CaseDecision_CASE_DECISION_NO_VIOLATION}, role))
 			return err
 		},
-		"RevokeHide": func(role string) error {
-			_, err := c.RevokeHide(t.Context(), withRole(&adminpb.RevokeHideRequest{ViolationId: id, Reason: "誤判"}, role))
-			return err
-		},
 	}
 	methods := adminpb.File_hawkr_admin_moderation_v1alpha1_moderation_proto.Services().ByName("ModerationAdminService").Methods()
 	denied := maps.Clone(calls)
@@ -449,7 +431,7 @@ func TestEveryMethodRequiresItsPermission(t *testing.T) {
 			denied[name] = func(role string) error { return callWithEmptyRequest(t.Context(), c, name, role) }
 		}
 	}
-	if len(calls) != 5 || len(denied) != 38 || methods.Len() != len(denied) {
+	if len(calls) != 4 || len(denied) != 37 || methods.Len() != len(denied) {
 		t.Fatalf("ModerationAdminService 有 %d 支方法，案件 %d 支、合計涵蓋 %d 支", methods.Len(), len(calls), len(denied))
 	}
 	for name, call := range denied {
@@ -465,7 +447,7 @@ func TestEveryMethodRequiresItsPermission(t *testing.T) {
 			t.Errorf("%s OWNER：err = %v", name, err)
 		}
 	}
-	if f.calls["Cases"] != 1 || f.calls["Case"] != 1 || f.calls["DecideCase"] != 1 || f.calls["RevokeHide"] != 1 {
+	if f.calls["Cases"] != 1 || f.calls["Case"] != 1 || f.calls["DecideCase"] != 1 {
 		t.Fatalf("OWNER 通過後每個方法恰好到模組一次：%v", f.calls)
 	}
 }
@@ -484,32 +466,6 @@ func withRole[T any](msg *T, role string) *connect.Request[T] {
 	req := connect.NewRequest(msg)
 	req.Header().Set("X-Test-Role", role)
 	return req
-}
-
-func TestRevokeHidePassesTheAdminProcedureAndReason(t *testing.T) {
-	caseID, violationID := uuid.NewV7(), uuid.NewV7()
-	f := &fakeCases{detail: moderation.CaseDetail{Case: moderation.Case{ID: caseID, Version: 5, OpenedAt: time.Now()}}}
-	c := newAdminEnv(t, f)
-	resp, err := c.RevokeHide(t.Context(), connect.NewRequest(&adminpb.RevokeHideRequest{ViolationId: violationID.String(), Reason: "誤判"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := moderation.RevokeHideInput{ViolationID: violationID, Actor: adminaudit.Actor{AdminID: 42, Action: moderationv1alpha1connect.ModerationAdminServiceRevokeHideProcedure}, Reason: "誤判"}
-	if len(f.reversed) != 1 || f.reversed[0] != want {
-		t.Fatalf("reversed = %+v\nwant %+v", f.reversed, want)
-	}
-	if resp.Msg.GetCase().GetId() != caseID.String() {
-		t.Fatalf("case = %+v", resp.Msg.GetCase())
-	}
-}
-
-func TestRevokeHideRejectsABadID(t *testing.T) {
-	f := &fakeCases{}
-	c := newAdminEnv(t, f)
-	_, err := c.RevokeHide(t.Context(), connect.NewRequest(&adminpb.RevokeHideRequest{ViolationId: "x", Reason: "r"}))
-	if connect.CodeOf(err) != connect.CodeInvalidArgument || len(f.reversed) != 0 {
-		t.Fatalf("err = %v, reversed = %d", err, len(f.reversed))
-	}
 }
 
 type socialEvidenceFake map[uuid.UUID]social.EvidenceSnapshot
@@ -690,11 +646,7 @@ func TestEveryCaseReturningRPCCarriesTheCaseSubject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	revoked, err := c.RevokeHide(t.Context(), connect.NewRequest(&adminpb.RevokeHideRequest{ViolationId: caseID.String(), Reason: "誤判"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for method, got := range map[string]*adminpb.Case{"GetCase": get.Msg.GetCase(), "ListCases": list.Msg.GetCases()[0], "DecideCase": decided.Msg.GetCase(), "RevokeHide": revoked.Msg.GetCase()} {
+	for method, got := range map[string]*adminpb.Case{"GetCase": get.Msg.GetCase(), "ListCases": list.Msg.GetCases()[0], "DecideCase": decided.Msg.GetCase()} {
 		if got.GetStoreId() != "7" || got.BuyerId != nil {
 			t.Errorf("%s：%+v", method, got)
 		}

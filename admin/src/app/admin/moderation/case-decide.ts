@@ -75,18 +75,6 @@ export function hasViolationRecord(
 	);
 }
 
-export const REVERSE_FAILED_TEXT =
-	"撤銷失敗，案件沒有變動；請確認網路狀態後再試一次。";
-
-export function validateReverseReason(reason: string): string | undefined {
-	const trimmed = trimGoSpace(reason);
-	if (trimmed.length === 0) return "請填寫撤銷原因。";
-	if (goTrimmedRuneCount(trimmed) > REASON_MAX_LENGTH) {
-		return `撤銷原因最多 ${REASON_MAX_LENGTH} 字。`;
-	}
-	return undefined;
-}
-
 export const TAKEDOWN_NO_STORE_TEXT =
 	"案件沒有內容快照的店家（快照已過保留期或內容不是店家寫的），無法建立下架措施。";
 
@@ -227,30 +215,30 @@ export function buildDecide(
 	if (action === "hide") {
 		return {
 			...base,
-			action: { case: "hide", value: { category, severity, reason } },
+			measure: {
+				reason,
+				target: { case: "contentTakedown", value: { category, severity } },
+			},
 		};
 	}
 	if (action === "takedown") {
 		return {
 			...base,
-			action: {
-				case: "measure",
-				value: {
-					reason,
-					target: {
-						case: "contentTakedown",
-						value: {
-							category,
-							severity,
-							...(needsSubmission(kase, action) && form.submission
-								? {
-										submission: {
-											reportId: form.submission.reportId,
-											seq: form.submission.seq,
-										},
-									}
-								: {}),
-						},
+			measure: {
+				reason,
+				target: {
+					case: "contentTakedown",
+					value: {
+						category,
+						severity,
+						...(needsSubmission(kase, action) && form.submission
+							? {
+									submission: {
+										reportId: form.submission.reportId,
+										seq: form.submission.seq,
+									},
+								}
+							: {}),
 					},
 				},
 			},
@@ -264,12 +252,9 @@ export function buildDecide(
 				: { case: "suspension" as const, value: buyerPeriod(form) };
 	return {
 		...base,
-		action: {
-			case: "measure",
-			value: {
-				reason,
-				target: { case: "buyer", value: { category, severity, kind } },
-			},
+		measure: {
+			reason,
+			target: { case: "buyer", value: { category, severity, kind } },
 		},
 	};
 }

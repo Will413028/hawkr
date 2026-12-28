@@ -202,48 +202,12 @@ func HashtagTooMany(l uitext.Locale, a HashtagTooManyArgs) uitext.Message {
 	return uitext.CatalogMessage("social.hashtag.too_many", uitext.ZhTW, "每篇貼文最多 "+strconv.Itoa(a.Max)+" 個標籤")
 }
 
-func HideAdminRequired() uitext.Message {
-	return uitext.CatalogMessage("social.hide.admin_required", uitext.ZhTW, "缺少管理員")
-}
-
 func HideContentNotFound() uitext.Message {
 	return uitext.CatalogMessage("social.hide.content_not_found", uitext.ZhTW, "找不到這則內容")
 }
 
-func HideNotHidden() uitext.Message {
-	return uitext.CatalogMessage("social.hide.not_hidden", uitext.ZhTW, "這則內容目前沒有被隱藏")
-}
-
-func HideReasonCategoryInvalid() uitext.Message {
-	return uitext.CatalogMessage("social.hide.reason_category_invalid", uitext.ZhTW, "理由的類別不合法")
-}
-
-type HideReasonTooLongArgs struct {
-	Max int
-}
-
-func HideReasonTooLong(a HideReasonTooLongArgs) uitext.Message {
-	return uitext.CatalogMessage("social.hide.reason_too_long", uitext.ZhTW, "理由不可超過 "+strconv.Itoa(a.Max)+" 個字")
-}
-
-type HideRestoreReasonArgs struct {
-	Max int
-}
-
-func HideRestoreReason(a HideRestoreReasonArgs) uitext.Message {
-	return uitext.CatalogMessage("social.hide.restore_reason", uitext.ZhTW, "還原的原因必填，不可超過 "+strconv.Itoa(a.Max)+" 個字")
-}
-
-func HideStoreContent() uitext.Message {
-	return uitext.CatalogMessage("social.hide.store_content", uitext.ZhTW, "店家身分寫的內容走內容下架措施，不能隱藏")
-}
-
 func HideTargetKindInvalid() uitext.Message {
 	return uitext.CatalogMessage("social.hide.target_kind_invalid", uitext.ZhTW, "對象的種類不合法")
-}
-
-func HideTargetNotHideable() uitext.Message {
-	return uitext.CatalogMessage("social.hide.target_not_hideable", uitext.ZhTW, "只有留言與討論區留言能隱藏；貼文與店家的內容走內容下架措施")
 }
 
 func PostImageReplaceAndClear(l uitext.Locale) uitext.Message {

@@ -272,19 +272,18 @@ type ModerationMeasureLinkedReview struct {
 
 type ModerationMeasureRequest struct {
 	ID               uuid.UUID
-	MeasureID        *uuid.UUID
-	HideViolationID  *uuid.UUID
+	MeasureID        uuid.UUID
 	BuyerID          *int64
 	RequestID        *uuid.UUID
 	Kind             string
 	State            string
 	Reason           string
-	Revision         *int32
+	Revision         int32
 	SubmittedAt      time.Time
 	DecisionReason   *string
 	DecidedByAdminID *int64
 	DecidedAt        *time.Time
-	Basis            *string
+	Basis            string
 	CloseCause       *string
 }
 
@@ -365,9 +364,7 @@ type ModerationViolation struct {
 	Severity                    string
 	EscalatedFrom               *string
 	Status                      string
-	OriginMeasureID             *uuid.UUID
-	HideOwnerKind               *string
-	HideID                      *uuid.UUID
+	OriginMeasureID             uuid.UUID
 	CreatedByAdminID            int64
 	CreatedAt                   time.Time
 	UpdatedAt                   time.Time
@@ -376,7 +373,6 @@ type ModerationViolation struct {
 	RevokedBySystemCause        *string
 	RevokedAt                   *time.Time
 	RevokedCascadeFromMeasureID *uuid.UUID
-	RevokeNote                  *string
 }
 
 type SellerPubBankAccountHit struct {

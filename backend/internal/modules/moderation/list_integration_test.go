@@ -165,14 +165,14 @@ func TestDecideWritesTheAdminAuditRecordInTheSameTransaction(t *testing.T) {
 	const audit = "SELECT count(*) FROM adminaudit.records WHERE action = '/test/Decide' AND target_type = 'moderation_case' AND target_id = $1 AND admin_id = 9"
 
 	f.bumpVersion(t, c.ID)
-	if _, err := f.decide(t, c, ActionHide, policy.Spam); kindOf(err) != apperr.KindVersionConflict {
+	if _, err := f.decide(t, c, ActionTakedown, policy.Spam); kindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("過期版本：err = %v", err)
 	}
 	if n := f.count(t, audit, c.ID.String()); n != 0 {
 		t.Fatalf("衝突回滾後不該有紀錄：%d", n)
 	}
 	cur := mustV[CaseDetail](t)(f.module.Case(context.Background(), c.ID))
-	mustV[CaseDetail](t)(f.decide(t, cur.Case, ActionHide, policy.Spam))
+	mustV[CaseDetail](t)(f.decide(t, cur.Case, ActionTakedown, policy.Spam))
 	if n := f.count(t, audit, c.ID.String()); n != 1 {
 		t.Fatalf("結案要留一筆紀錄：%d", n)
 	}

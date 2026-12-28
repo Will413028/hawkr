@@ -19,6 +19,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
@@ -510,15 +511,43 @@ func (s storeBlocksFromTable) StoreBlocksBuyer(ctx context.Context, storeID, buy
 
 func ptr[T any](v T) *T { return &v }
 
-func (f *fixture) activeHide(t *testing.T, contentID uuid.UUID) uuid.UUID {
-	t.Helper()
-	var id uuid.UUID
-	err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT id FROM social.hides WHERE (comment_id = $1 OR forum_entry_id = $1) AND restored_at IS NULL", contentID).Scan(&id)
+func (f *fixture) takedown(ctx context.Context, measure uuid.UUID, target social.Target) error {
+	table := "comments"
+	if target.Kind == social.TargetForumEntry {
+		table = "forum_entries"
+	}
+	var kind string
+	var actor int64
+	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT actor_kind, actor_id FROM social."+table+" WHERE id = $1", target.ID).Scan(&kind, &actor); err != nil {
+		return err
+	}
+	in := contentaction.Takedown{MeasureID: measure, BuyerID: actor, OccurredAt: f.clock(), Contents: []contentkind.ContentRef{{Kind: contentkind.Kind(target.Kind), ID: target.ID}}}
+	if social.ActorKind(kind) == social.ActorStore {
+		in.BuyerID, in.StoreID = 0, actor
+	}
+	return f.db.InTx(ctx, func(ctx context.Context) error {
+		_, err := f.module.ApplyTakedown(ctx, in)
+		return err
+	})
+}
+
+func (f *fixture) hide(ctx context.Context, target social.Target) error {
+	return f.takedown(ctx, uuid.NewV7(), target)
+}
+
+func (f *fixture) release(ctx context.Context, measure uuid.UUID, target social.Target) error {
+	return f.db.InTx(ctx, func(ctx context.Context) error {
+		return f.module.ReleaseTakedown(ctx, contentaction.Release{MeasureID: measure, Contents: []contentkind.ContentRef{{Kind: contentkind.Kind(target.Kind), ID: target.ID}}})
+	})
+}
+
+func (f *fixture) unhide(ctx context.Context, target social.Target) error {
+	var measure uuid.UUID
+	err := f.db.Conn(ctx).QueryRow(ctx, "SELECT measure_id FROM social.content_takedowns WHERE comment_id = $1 OR forum_entry_id = $1", target.ID).Scan(&measure)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.NewV7()
+		measure = uuid.NewV7()
+	} else if err != nil {
+		return err
 	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	return id
+	return f.release(ctx, measure, target)
 }

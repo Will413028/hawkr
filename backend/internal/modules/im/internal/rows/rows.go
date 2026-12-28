@@ -75,8 +75,3 @@ func truncate(s string, n int) string {
 	}
 	return s
 }
-
-func Hide(r store.ImHide, created bool) model.Hide {
-	h := model.Hide{ID: r.ID, MessageID: r.MessageID, Category: r.ReasonCategory, Text: r.ReasonText, AdminID: r.AdminID, HiddenAt: r.HiddenAt, RestoredAt: r.RestoredAt, Created: created}
-	return h
-}

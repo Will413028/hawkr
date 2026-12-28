@@ -51,7 +51,6 @@ BEGIN ATOMIC
     WITH ev AS (
         SELECT c.id, c.counted AS was,
                (c.deleted_at IS NULL
-                AND NOT EXISTS (SELECT 1 FROM social.hides AS h WHERE h.comment_id = c.id AND h.restored_at IS NULL)
                 AND NOT EXISTS (SELECT 1 FROM social.content_takedowns AS t WHERE t.comment_id = c.id)
                 AND NOT (c.actor_kind = 'BUYER' AND EXISTS (SELECT 1 FROM social.inactive_authors AS ia WHERE ia.buyer_id = c.actor_id))
                ) AS now_counted
@@ -88,7 +87,6 @@ BEGIN ATOMIC
     WITH ev AS (
         SELECT c.id, c.counted AS was,
                (c.deleted_at IS NULL
-                AND NOT EXISTS (SELECT 1 FROM social.hides AS h WHERE h.forum_entry_id = c.id AND h.restored_at IS NULL)
                 AND NOT EXISTS (SELECT 1 FROM social.content_takedowns AS t WHERE t.forum_entry_id = c.id)
                 AND NOT (c.actor_kind = 'BUYER' AND EXISTS (SELECT 1 FROM social.inactive_authors AS ia WHERE ia.buyer_id = c.actor_id))
                ) AS now_counted
@@ -161,40 +159,6 @@ $$;
 CREATE TRIGGER forum_entries_after_delete_change AFTER UPDATE ON social.forum_entries
     FOR EACH ROW WHEN (OLD.deleted_at IS DISTINCT FROM NEW.deleted_at)
     EXECUTE FUNCTION social.forum_entries_after_delete_change();
-
-CREATE FUNCTION social.hides_after_change() RETURNS TRIGGER
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    target_comment UUID;
-    target_entry UUID;
-BEGIN
-    IF TG_OP = 'UPDATE' THEN
-        IF OLD.comment_id IS DISTINCT FROM NEW.comment_id OR OLD.forum_entry_id IS DISTINCT FROM NEW.forum_entry_id THEN
-            RAISE EXCEPTION 'social.hides：隱藏的目標不能改' USING ERRCODE = 'integrity_constraint_violation';
-        END IF;
-        IF OLD.restored_at IS NOT DISTINCT FROM NEW.restored_at THEN
-            RETURN NULL;
-        END IF;
-    END IF;
-    IF TG_OP = 'DELETE' THEN
-        target_comment := OLD.comment_id;
-        target_entry := OLD.forum_entry_id;
-    ELSE
-        target_comment := NEW.comment_id;
-        target_entry := NEW.forum_entry_id;
-    END IF;
-    IF target_comment IS NOT NULL THEN
-        PERFORM social.reevaluate_comments(ARRAY[target_comment]);
-    ELSE
-        PERFORM social.reevaluate_forum_entries(ARRAY[target_entry]);
-    END IF;
-    RETURN NULL;
-END;
-$$;
-
-CREATE TRIGGER hides_after_change AFTER INSERT OR UPDATE OR DELETE ON social.hides
-    FOR EACH ROW EXECUTE FUNCTION social.hides_after_change();
 
 CREATE FUNCTION social.comment_likes_maintain_stats() RETURNS TRIGGER
 LANGUAGE plpgsql

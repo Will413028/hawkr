@@ -199,8 +199,8 @@ func TestKindsAreOneToOneWithTheContract(t *testing.T) {
 	if !slices.Equal(fromProto, all) {
 		t.Errorf("proto %v，模組 %v", fromProto, all)
 	}
-	if len(all) != 18 {
-		t.Errorf("種類 %d 個，預期 18 個", len(all))
+	if len(all) != 17 {
+		t.Errorf("種類 %d 個，預期 17 個", len(all))
 	}
 	wantPerm := map[rq.Kind]adminperm.Permission{
 		rq.CaseInquiryOverdue:         adminperm.ModerationCaseInquiriesList,
@@ -208,7 +208,6 @@ func TestKindsAreOneToOneWithTheContract(t *testing.T) {
 		rq.AuthorityTargetNotice:      adminperm.ModerationAuthorityOrdersList,
 		rq.MeasureAppeal:              adminperm.ModerationMeasuresList,
 		rq.MeasureLiftRequest:         adminperm.ModerationMeasuresList,
-		rq.HideAppeal:                 adminperm.ModerationCasesList,
 		rq.MeasureReview:              adminperm.ModerationMeasuresList,
 		rq.KYCApplication:             adminperm.SellerKYCApplicationsList,
 		rq.PaymentAccountCreateFailed: adminperm.PaymentAccountsGet,
@@ -432,7 +431,7 @@ func TestKindsAreIntersectedWithThePermissionsOfTheCaller(t *testing.T) {
 		t.Errorf("沒有角色：err=%v items=%d 呼叫=%v", err, len(resp.GetItems()), f.calls)
 	}
 	f.calls = nil
-	if _, err := list(t, newAdmin(f), asOwner, kinds()); err != nil || len(f.calls[0].kinds) != 18 {
+	if _, err := list(t, newAdmin(f), asOwner, kinds()); err != nil || len(f.calls[0].kinds) != 17 {
 		t.Errorf("OWNER：%v %v", err, f.calls)
 	}
 	f.calls = nil
@@ -479,9 +478,6 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 		{rq.Item{Kind: rq.MeasureLiftRequest, MeasureID: id(), RequestID: id()}, func(p *adminpb.ReviewQueueItem) string {
 			return p.GetMeasureRequest().GetMeasureId() + "/" + p.GetMeasureRequest().GetRequestId()
 		}, "measure_request"},
-		{rq.Item{Kind: rq.HideAppeal, CaseID: id(), RequestID: id()}, func(p *adminpb.ReviewQueueItem) string {
-			return p.GetHideAppeal().GetCaseId() + "/" + p.GetHideAppeal().GetRequestId()
-		}, "hide_appeal"},
 		{rq.Item{Kind: rq.MeasureReview, MeasureID: id()}, func(p *adminpb.ReviewQueueItem) string { return p.GetMeasureId() }, "measure"},
 		{rq.Item{Kind: rq.KYCApplication, KYCApplicationID: id(), StoreID: &store}, func(p *adminpb.ReviewQueueItem) string {
 			return p.GetKycApplication().GetStoreId() + "/" + p.GetKycApplication().GetApplicationId()
@@ -550,7 +546,7 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 				set++
 			}
 		}
-		for _, present := range []bool{p.GetCaseInquiry() != nil, p.GetAuthorityTarget() != nil, p.GetMeasureRequest() != nil, p.GetKycApplication() != nil, p.GetHideAppeal() != nil, p.GetPaymentAccount() != nil, p.GetSharedBankAccount() != nil, p.GetMatchReviewId() != "", p.GetPaymentRefund() != nil, p.GetPaymentRefundDuplicate() != nil, p.GetPaymentDispute() != nil, p.GetPaymentEarningsMismatch() != nil} {
+		for _, present := range []bool{p.GetCaseInquiry() != nil, p.GetAuthorityTarget() != nil, p.GetMeasureRequest() != nil, p.GetKycApplication() != nil, p.GetPaymentAccount() != nil, p.GetSharedBankAccount() != nil, p.GetMatchReviewId() != "", p.GetPaymentRefund() != nil, p.GetPaymentRefundDuplicate() != nil, p.GetPaymentDispute() != nil, p.GetPaymentEarningsMismatch() != nil} {
 			if present {
 				set++
 			}
@@ -631,19 +627,6 @@ func TestModerationCaseKindRequiresTheCasesListPermission(t *testing.T) {
 		}
 		if asked := len(f.calls) == 1; asked != tt.want {
 			t.Errorf("%s：明確請求後是否呼叫模組 = %v，預期 %v", tt.name, asked, tt.want)
-		}
-	}
-}
-
-func TestAHideAppealItemCarriesItsCaseAndRequest(t *testing.T) {
-	caseID, requestID := uuid.NewV7(), uuid.NewV7()
-	got, err := toProto(rq.Item{Kind: rq.HideAppeal, ItemID: requestID.String(), CaseID: &caseID, RequestID: &requestID})
-	if err != nil || got.GetHideAppeal().GetCaseId() != caseID.String() || got.GetHideAppeal().GetRequestId() != requestID.String() {
-		t.Fatalf("隱藏的申覆要帶案件與申覆兩個 ID：%v %v", got, err)
-	}
-	for name, item := range map[string]rq.Item{"缺案件": {Kind: rq.HideAppeal, RequestID: &requestID}, "缺申覆": {Kind: rq.HideAppeal, CaseID: &caseID}} {
-		if _, err := toProto(item); err == nil {
-			t.Errorf("%s：沒有回錯", name)
 		}
 	}
 }

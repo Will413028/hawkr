@@ -72,12 +72,12 @@ func TestBuyerBranchActionsLeaveRecordsInTheOwningModules(t *testing.T) {
 	ctx := context.Background()
 
 	hideCase := f.openCase(t, commentTarget(w.comment))
-	mustV[CaseDetail](t)(f.decide(t, hideCase, ActionHide, policy.Harassment))
+	mustV[CaseDetail](t)(f.decide(t, hideCase, ActionTakedown, policy.Harassment))
 	if f.readable(t, social.TargetComment, w.comment.ID) {
 		t.Fatal("留言要被隱藏")
 	}
-	if n := f.count(t, "SELECT count(*) FROM social.hides WHERE comment_id = $1 AND id = (SELECT hide_id FROM moderation.violations WHERE case_id = $2) AND admin_id = 9 AND reason_category = 'HARASSMENT'", w.comment.ID, hideCase.ID); n != 1 {
-		t.Fatalf("隱藏紀錄 %d 筆", n)
+	if n := f.count(t, socialTakedownRows, w.comment.ID); n != 1 || f.caseMeasures(t, hideCase.ID, BuyerContentTakedown) != 1 {
+		t.Fatalf("下架要是一筆依據這個案件認定的買家措施：%d", n)
 	}
 
 	warnComment := f.comment(t, w.post.ID, w.author, "第二則")
@@ -115,13 +115,13 @@ func TestDecideRollsBackTheActionWhenCloseLosesTheRace(t *testing.T) {
 		}
 	}
 
-	t.Run("Hide", func(t *testing.T) {
+	t.Run("Takedown", func(t *testing.T) {
 		c := f.openCase(t, commentTarget(w.comment))
 		f.bumpVersion(t, c.ID)
-		_, err := f.decide(t, c, ActionHide, policy.Spam)
+		_, err := f.decide(t, c, ActionTakedown, policy.Spam)
 		assertConflict(t, err)
-		if !f.readable(t, social.TargetComment, w.comment.ID) || f.count(t, "SELECT count(*) FROM social.hides") != 0 {
-			t.Fatal("隱藏要整個回滾")
+		if !f.readable(t, social.TargetComment, w.comment.ID) || f.count(t, "SELECT count(*) FROM social.content_takedowns")+f.count(t, "SELECT count(*) FROM moderation.measures") != 0 {
+			t.Fatal("下架要整個回滾")
 		}
 	})
 	t.Run("Warn", func(t *testing.T) {
@@ -152,26 +152,19 @@ func TestActionsThatDoNotFitTheTargetAreRejected(t *testing.T) {
 	f := setup(t)
 	w := f.world(t)
 	postCase := f.openCase(t, Target{Kind: TargetPost, ContentID: w.post.ID})
-	for _, a := range []Action{ActionHide, ActionWarn, ActionBan} {
+	for _, a := range []Action{ActionWarn, ActionBan} {
 		_, err := f.decide(t, postCase, a, policy.Spam)
 		if kindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("貼文的處置 %s：%v，預期 InvalidInput", a, err)
 		}
 	}
 	commentCase := f.openCase(t, commentTarget(w.comment))
-	_, err := f.module.DecideCase(context.Background(), DecideInput{
-		CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionTakedown,
-		Text: "下架", Severity: string(SeverityValues()[0]),
-	})
-	if kindOf(err) != apperr.KindFailedPrecondition {
-		t.Fatalf("買家寫的留言不能走內容下架：%v", err)
-	}
 	for name, in := range map[string]DecideInput{
-		"類別不適用社群": {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Counterfeit, Action: ActionHide, Text: "x", Severity: string(SeverityLow)},
-		"沒有理由":    {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionHide, Severity: string(SeverityLow)},
-		"不違規帶了處置": {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation, Action: ActionHide},
+		"類別不適用社群": {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Counterfeit, Action: ActionTakedown, Text: "x", Severity: string(SeverityLow)},
+		"沒有理由":    {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionTakedown, Severity: string(SeverityLow)},
+		"不違規帶了處置": {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation, Action: ActionTakedown},
 		"決定不合法":   {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: "MAYBE"},
-		"隱藏沒有嚴重度": {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionHide, Text: "x"},
+		"下架沒有嚴重度": {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionTakedown, Text: "x"},
 	} {
 		if _, err := f.module.DecideCase(context.Background(), in); kindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：%v，預期 InvalidInput", name, err)
@@ -310,7 +303,6 @@ func TestTakedownAfterThePostIsPurgedStillCreatesTheMeasure(t *testing.T) {
 	f.exec(t, `WITH c AS (SELECT id FROM social.comments WHERE post_id = $1),
 a AS (DELETE FROM social.comment_likes WHERE comment_id IN (SELECT id FROM c)),
 b AS (DELETE FROM social.comment_stats WHERE comment_id IN (SELECT id FROM c)),
-d AS (DELETE FROM social.hides WHERE comment_id IN (SELECT id FROM c)),
 e AS (DELETE FROM social.content_takedowns WHERE post_id = $1 OR comment_id IN (SELECT id FROM c)),
 g AS (DELETE FROM social.post_hashtags WHERE post_id = $1),
 h AS (DELETE FROM social.post_likes WHERE post_id = $1),

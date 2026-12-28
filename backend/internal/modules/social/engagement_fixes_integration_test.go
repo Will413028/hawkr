@@ -237,7 +237,7 @@ func TestUpdateOfAHiddenCommentIsFailedPreconditionNotVersionConflict(t *testing
 	b := f.newBuyer(t)
 	p := f.publishedPost(t, storeID, "貼文")
 	c := mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(b), social.CommentInput{PostID: p.ID, Body: "留言"}))
-	mustV[social.Hide](t)(f.module.Hide(ctx, social.HideInput{Target: social.Target{Kind: social.TargetComment, ID: c.ID}, Category: "SPAM", AdminID: 1}))
+	must(t, f.hide(ctx, social.Target{Kind: social.TargetComment, ID: c.ID}))
 	if _, err := f.module.UpdateComment(ctx, f.asBuyer(b), c.ID, 99, "改"); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("被隱藏的留言以舊版本修改：%v", err)
 	}

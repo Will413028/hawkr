@@ -121,7 +121,7 @@ func newSanctions(d sanctionsPorts, content measure.Content) *Sanctions {
 		d.Logger = slog.Default()
 	}
 	buyers := buyermeasure.New(buyermeasure.Deps{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Buyers: d.Buyer, Accounts: d.Identity, Stores: d.Seller, Retain: retain.New(d.DB, d.Now),
+		DB: d.DB, Content: content, Events: d.Events, Jobs: d.Jobs, Buyers: d.Buyer, Accounts: d.Identity, Stores: d.Seller, Retain: retain.New(d.DB, d.Now),
 		Audit: d.Audit, Now: d.Now,
 	})
 	s := &Sanctions{db: d.DB, buyers: buyers, measure: measure.New(measure.Deps{

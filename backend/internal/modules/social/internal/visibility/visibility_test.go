@@ -57,7 +57,7 @@ func TestCountedIsTheStoredFlagAndNothingElse(t *testing.T) {
 		if !strings.Contains(q, "c.counted") {
 			t.Errorf("%s：Counted 要看旗標：%s", name, q)
 		}
-		for _, banned := range []string{"social.hides", "inactive_authors", "pub_inactive_buyers", "c.deleted_at", "pub_blocked_"} {
+		for _, banned := range []string{"social.content_takedowns", "inactive_authors", "pub_inactive_buyers", "c.deleted_at", "pub_blocked_"} {
 			if strings.Contains(q, banned) {
 				t.Errorf("%s：Counted 不得重新推導或帶封鎖（%s）：%s", name, banned, q)
 			}
@@ -65,7 +65,7 @@ func TestCountedIsTheStoredFlagAndNothingElse(t *testing.T) {
 	}
 	e := ForumEntriesOf("e", Viewer{BuyerID: 42})
 	q, _ := render(t, e.Counted(), e.T)
-	if !strings.Contains(q, "e.counted") || strings.Contains(q, "social.hides") || strings.Contains(q, "pub_blocked_") {
+	if !strings.Contains(q, "e.counted") || strings.Contains(q, "social.content_takedowns") || strings.Contains(q, "pub_blocked_") {
 		t.Errorf("討論區留言的 Counted 也只看旗標：%s", q)
 	}
 }

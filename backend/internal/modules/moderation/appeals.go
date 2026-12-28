@@ -18,7 +18,6 @@ type (
 	EnforcementAppeal       = buyermeasure.EnforcementAppeal
 	EnforcementCursor       = buyermeasure.EnforcementCursor
 	EnforcementPage         = buyermeasure.EnforcementPage
-	HiddenRef               = buyermeasure.HiddenRef
 	SubmitEnforcementAppeal = buyermeasure.SubmitAppealInput
 )
 
@@ -30,10 +29,6 @@ const (
 	EnforcementActive        = buyermeasure.EnforcementActive
 	EnforcementEnded         = buyermeasure.EnforcementEnded
 	EnforcementRevoked       = buyermeasure.EnforcementRevoked
-
-	HideOwnerSocial = "SOCIAL"
-	HideOwnerReview = "REVIEW"
-	HideOwnerIM     = "IM"
 )
 
 func EnforcementKindValues() []EnforcementKind { return buyermeasure.EnforcementKindValues() }
@@ -41,7 +36,7 @@ func EnforcementKindValues() []EnforcementKind { return buyermeasure.Enforcement
 func EnforcementStateValues() []EnforcementState { return buyermeasure.EnforcementStateValues() }
 
 type DecideAppealResult struct {
-	Measure *Measure
+	Measure Measure
 }
 
 func (m *Module) Enforcements(ctx context.Context, buyerID int64, after *EnforcementCursor, size int32) (EnforcementPage, error) {
@@ -66,11 +61,6 @@ func (m *Module) decideAppeal(ctx context.Context, in DecideAppealInput) (Decide
 		return DecideAppealResult{}, err
 	}
 	switch {
-	case subject.Hide:
-		if in.RevokeFindings {
-			return DecideAppealResult{}, buyermeasure.ErrRevokeFindingsFixed()
-		}
-		return DecideAppealResult{}, m.buyers.DecideHideAppeal(ctx, in, m.handle.RestoreHidden)
 	case in.ExpectedVersion <= 0:
 		return DecideAppealResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "expected version is required").On("ExpectedVersion")
 	case subject.Buyer:
@@ -87,11 +77,11 @@ func (m *Module) decideAppeal(ctx context.Context, in DecideAppealInput) (Decide
 		if err != nil {
 			return DecideAppealResult{}, fmt.Errorf("moderation：讀取裁定後的措施：%w", err)
 		}
-		return DecideAppealResult{Measure: &out}, nil
+		return DecideAppealResult{Measure: out}, nil
 	}
 	out, err := m.measure.DecideAppeal(ctx, subject.MeasureID, in)
 	if err != nil {
 		return DecideAppealResult{}, err
 	}
-	return DecideAppealResult{Measure: &out}, nil
+	return DecideAppealResult{Measure: out}, nil
 }

@@ -9,8 +9,8 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -57,7 +57,7 @@ func (f *fixture) pendingAppealID(t *testing.T, enforcementID uuid.UUID) uuid.UU
 	ctx := context.Background()
 	var id uuid.UUID
 	if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT id FROM moderation.measure_requests
-		WHERE (measure_id = $1 OR hide_violation_id = $1) AND kind = 'APPEAL' AND state = 'PENDING'`, enforcementID).Scan(&id); err != nil {
+		WHERE measure_id = $1 AND kind = 'APPEAL' AND state = 'PENDING'`, enforcementID).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	return id
@@ -71,16 +71,12 @@ func (f *fixture) ruleOnAppeal(t *testing.T, enforcementID uuid.UUID, outcome Re
 	}))
 }
 
-func (f *fixture) hiddenComment(t *testing.T) (w world, caseID, violationID uuid.UUID) {
+func (f *fixture) hiddenComment(t *testing.T) (w world, caseID, measureID uuid.UUID) {
 	t.Helper()
 	w = f.world(t)
 	c := f.openCase(t, commentTarget(w.comment))
-	mustV[CaseDetail](t)(f.decide(t, c, ActionHide, policy.Harassment))
-	ctx := context.Background()
-	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT id FROM moderation.violations WHERE case_id = $1 AND hide_id IS NOT NULL", c.ID).Scan(&violationID); err != nil {
-		t.Fatal(err)
-	}
-	return w, c.ID, violationID
+	mustV[CaseDetail](t)(f.decide(t, c, ActionTakedown, policy.Harassment))
+	return w, c.ID, f.takedownOf(t, w.comment.ID)
 }
 
 func (f *fixture) indefiniteCaseHolds(t *testing.T, caseID uuid.UUID) int {
@@ -274,7 +270,7 @@ func TestMyEnforcementsListsMeasuresAndHidesNewestFirst(t *testing.T) {
 		t.Fatalf("第一頁 %+v", first)
 	}
 	second := mustV[EnforcementPage](t)(f.module.Enforcements(ctx, w.author, first.Next, 1))
-	if len(second.Items) != 1 || second.Items[0].ID != hidden || second.Items[0].Kind != EnforcementHiddenContent || second.Items[0].Hidden == nil || second.Items[0].Hidden.OwnerKind != HideOwnerSocial || second.Next != nil {
+	if len(second.Items) != 1 || second.Items[0].ID != hidden || second.Items[0].Kind != EnforcementHiddenContent || second.Items[0].Content == nil || *second.Items[0].Content != (contentkind.ContentRef{Kind: contentkind.Comment, ID: w.comment.ID}) || second.Next != nil {
 		t.Fatalf("第二頁 %+v", second)
 	}
 	other, _ := f.newBuyer(t)
@@ -306,7 +302,7 @@ func TestAnAcceptedAppealRevokesEachKindAndARejectedOneChangesNothing(t *testing
 			t.Fatalf("%s 成立後認定要撤銷：%d", kind, n)
 		}
 		switch kind {
-		case BuyerWarning:
+		case BuyerWarning, BuyerContentTakedown:
 		case BuyerRestriction:
 			if !f.restricted(t, buyerID) {
 				t.Fatal("駁回的那筆限制仍生效")
@@ -346,28 +342,28 @@ func TestAnAcceptedAppealAloneLiftsTheRestriction(t *testing.T) {
 	}
 }
 
-func TestAHideAppealRestoresTheContentOnlyWhenAccepted(t *testing.T) {
+func TestATakedownAppealRestoresTheContentOnlyWhenAccepted(t *testing.T) {
 	t.Parallel()
 	for name, outcome := range map[string]RequestState{"成立": RequestAccepted, "駁回": RequestRejected} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := setup(t)
 			seen := f.watchEnforcements()
-			var causes []policy.RestoreCause
-			events.Subscribe(f.bus, func(_ context.Context, e social.ContentRestored) error {
-				causes = append(causes, e.Cause)
-				return nil
-			})
 			w, caseID, hidden := f.hiddenComment(t)
 			f.enforcementAppeal(t, w.author, w.authorAccount, hidden)
 			f.ruleOnAppeal(t, hidden, outcome)
-			restored := f.count(t, "SELECT count(*) FROM social.hides WHERE comment_id = $1 AND restored_at IS NOT NULL", w.comment.ID) == 1
-			revoked := f.count(t, "SELECT count(*) FROM moderation.violations WHERE id = $1 AND status = 'REVOKED'", hidden) == 1
-			if restored != (outcome == RequestAccepted) || revoked != (outcome == RequestAccepted) {
-				t.Fatalf("restored=%v revoked=%v", restored, revoked)
+			accepted := outcome == RequestAccepted
+			restored := f.count(t, socialTakedownRows, w.comment.ID) == 0
+			measureRevoked := f.count(t, "SELECT count(*) FROM moderation.measures WHERE id = $1 AND status = 'REVOKED'", hidden) == 1
+			findingRevoked := f.count(t, "SELECT count(*) FROM moderation.violations WHERE origin_measure_id = $1 AND status = 'REVOKED'", hidden) == 1
+			if restored != accepted || measureRevoked != accepted || findingRevoked != accepted || f.readable(t, social.TargetComment, w.comment.ID) != accepted {
+				t.Fatalf("restored=%v measure=%v finding=%v", restored, measureRevoked, findingRevoked)
 			}
-			if outcome == RequestAccepted && (len(causes) != 1 || causes[0] != policy.RestoreAppealAccepted) {
-				t.Fatalf("還原事件要帶申覆成立，通知才只寄申覆結果：%v", causes)
+			if accepted && (len(seen.ended) != 1 || seen.ended[0].Reason != RevokeAppealAccepted || seen.ended[0].Kind != BuyerContentTakedown) {
+				t.Fatalf("結束事件要帶申覆成立，通知才只寄申覆結果：%+v", seen.ended)
+			}
+			if !accepted && len(seen.ended) != 0 {
+				t.Fatalf("駁回不結束下架：%+v", seen.ended)
 			}
 			if len(seen.decided) != 1 || seen.decided[0].Kind != EnforcementHiddenContent || seen.decided[0].Outcome != outcome {
 				t.Fatalf("裁定事件 %+v", seen.decided)
@@ -379,57 +375,50 @@ func TestAHideAppealRestoresTheContentOnlyWhenAccepted(t *testing.T) {
 	}
 }
 
-func TestHideEventsNameTheFindingAsTheEnforcement(t *testing.T) {
+func TestBuyerTakedownEventsNameTheMeasureAndTheContentKind(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	var hides []social.ContentHidden
-	var restores []social.ContentRestored
-	events.Subscribe(f.bus, func(_ context.Context, e social.ContentHidden) error {
-		hides = append(hides, e)
+	var created []BuyerMeasureCreated
+	events.Subscribe(f.bus, func(_ context.Context, e BuyerMeasureCreated) error {
+		created = append(created, e)
 		return nil
 	})
-	events.Subscribe(f.bus, func(_ context.Context, e social.ContentRestored) error {
-		restores = append(restores, e)
-		return nil
-	})
+	seen := f.watchEnforcements()
 	decidedAt := f.clock()
-	_, _, finding := f.hiddenComment(t)
-	if len(hides) != 1 || hides[0].EnforcementID != finding || !hides[0].AppealDeadline.Equal(decidedAt.Add(appealPeriod)) {
-		t.Fatalf("隱藏事件 %+v，認定 %s", hides, finding)
+	_, _, measureID := f.hiddenComment(t)
+	if len(created) != 1 || created[0].MeasureID != measureID || created[0].Kind != BuyerContentTakedown || created[0].ContentKind != contentkind.Comment ||
+		created[0].AppealDeadline == nil || !created[0].AppealDeadline.Equal(decidedAt.Add(appealPeriod)) {
+		t.Fatalf("下架事件 %+v，措施 %s", created, measureID)
 	}
-	mustV[CaseDetail](t)(f.module.RevokeHide(context.Background(), RevokeHideInput{
-		ViolationID: finding, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/RevokeHide"}, Reason: "誤判",
-	}))
-	if len(restores) != 1 || restores[0].EnforcementID != finding {
-		t.Fatalf("還原事件 %+v，認定 %s", restores, finding)
+	must(t, f.liftBuyerTakedown(measureID))
+	if len(seen.ended) != 1 || seen.ended[0].MeasureID != measureID || seen.ended[0].ContentKind != contentkind.Comment || seen.ended[0].Reason != RevokeAdminCorrection {
+		t.Fatalf("解除事件 %+v，措施 %s", seen.ended, measureID)
 	}
 }
 
-func TestRevokingAHideClosesItsPendingAppeal(t *testing.T) {
+func TestRevokingABuyerTakedownClosesItsPendingAppeal(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	var causes []policy.RestoreCause
-	events.Subscribe(f.bus, func(_ context.Context, e social.ContentRestored) error {
-		causes = append(causes, e.Cause)
-		return nil
-	})
+	ctx := context.Background()
 	w, caseID, hidden := f.hiddenComment(t)
 	f.enforcementAppeal(t, w.author, w.authorAccount, hidden)
-	detail := mustV[CaseDetail](t)(f.module.Case(context.Background(), caseID))
-	if len(detail.Findings) != 1 || detail.Findings[0].Appeal == nil || detail.Findings[0].Appeal.State != RequestPending || detail.Findings[0].Appeal.DecideDeadline == nil {
-		t.Fatalf("案件頁要帶待裁定的隱藏申覆：%+v", detail.Findings)
+	detail := mustV[CaseDetail](t)(f.module.Case(ctx, caseID))
+	if len(detail.Measures) != 1 || detail.Measures[0].MeasureID != hidden || detail.Measures[0].Relation != RelationCreated || detail.Measures[0].Kind != string(BuyerContentTakedown) {
+		t.Fatalf("案件頁要連到下架措施：%+v", detail.Measures)
 	}
-	mustV[CaseDetail](t)(f.module.RevokeHide(context.Background(), RevokeHideInput{
-		ViolationID: hidden, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/RevokeHide"}, Reason: "誤判",
-	}))
-	if n := f.count(t, "SELECT count(*) FROM moderation.measure_requests WHERE hide_violation_id = $1 AND state = 'CLOSED' AND close_cause = 'REVOKED'", hidden); n != 1 {
+	view := mustV[Measure](t)(f.module.Measure(ctx, hidden))
+	if p := view.Pending(); p == nil || p.DecideDeadline == nil || !p.DecideDeadline.Due.Equal(f.clock().Add(7*24*time.Hour)) || !view.CanDecideAppeal() || !view.CanRevoke() {
+		t.Fatalf("措施頁要帶待裁定的申覆與裁定期限：%+v", view)
+	}
+	must(t, f.liftBuyerTakedown(hidden))
+	if n := f.count(t, "SELECT count(*) FROM moderation.measure_requests WHERE measure_id = $1 AND state = 'CLOSED' AND close_cause = 'REVOKED'", hidden); n != 1 {
 		t.Fatalf("撤銷要關閉待決申覆：%d", n)
 	}
 	if n := f.indefiniteCaseHolds(t, caseID); n != 0 {
 		t.Fatalf("快照要回到有期限：%d", n)
 	}
-	if len(causes) != 1 || causes[0] != "" {
-		t.Fatalf("直接撤銷隱藏的還原事件不能標成申覆成立，通知才會寄：%v", causes)
+	if !f.readable(t, social.TargetComment, w.comment.ID) {
+		t.Fatal("撤銷後留言要看得到")
 	}
 }
 
@@ -439,7 +428,7 @@ func TestALateAppealKeepsTheSnapshotsUntilItIsDecided(t *testing.T) {
 	w, caseID, hidden := f.hiddenComment(t)
 	until := f.clock().Add(2 * appealPeriod)
 	if f.caseHoldsUntil(t, caseID, until) == 0 {
-		t.Fatal("快照留到隱藏的申覆期限之後再 184 天")
+		t.Fatal("快照留到下架的申覆期限之後再 184 天")
 	}
 	f.advance(appealPeriod - time.Minute)
 	f.enforcementAppeal(t, w.author, w.authorAccount, hidden)

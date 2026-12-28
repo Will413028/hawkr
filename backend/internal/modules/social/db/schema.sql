@@ -177,32 +177,6 @@ CREATE INDEX post_hashtags_name ON social.post_hashtags (name, post_id);
 CREATE INDEX post_hashtags_feed ON social.post_hashtags (name, published_at DESC, post_id DESC) WHERE published_at IS NOT NULL;
 COMMENT ON COLUMN social.post_hashtags.published_at IS '貼文 posts.published_at 的複本（trigger 維護，貼文發布後不變）；草稿的標籤列是 NULL';
 
-CREATE TABLE social.hides (
-    id              UUID        PRIMARY KEY,
-    comment_id      UUID        REFERENCES social.comments (id),
-    forum_entry_id  UUID        REFERENCES social.forum_entries (id),
-    reason_category TEXT        NOT NULL,
-    reason_text     TEXT        NOT NULL DEFAULT '',
-    admin_id        BIGINT      NOT NULL,
-    hidden_at       TIMESTAMPTZ NOT NULL,
-    restored_at     TIMESTAMPTZ,
-    restored_by     BIGINT,
-    restore_reason  TEXT,
-    CONSTRAINT hides_target_check CHECK (num_nonnulls(comment_id, forum_entry_id) = 1),
-    CONSTRAINT hides_reason_category_check CHECK (reason_category IN ('MISLEADING_INFO', 'IP_INFRINGEMENT', 'FRAUD', 'OFF_PLATFORM_TRADE', 'PRIVACY', 'IMPERSONATION', 'PLATFORM_ABUSE', 'SPAM', 'HARASSMENT', 'HATE', 'SEXUAL_CONTENT')),
-    CONSTRAINT hides_reason_text_check CHECK (char_length(reason_text) <= 500 AND reason_text !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT hides_admin_check CHECK (admin_id > 0),
-    CONSTRAINT hides_restore_check CHECK (
-        (restored_at IS NULL AND restored_by IS NULL AND restore_reason IS NULL)
-        OR (restored_at IS NOT NULL AND restored_by > 0 AND restore_reason IS NOT NULL AND restored_at >= hidden_at)
-    ),
-    CONSTRAINT hides_restore_reason_check CHECK (restore_reason IS NULL OR (char_length(restore_reason) >= 1 AND char_length(restore_reason) <= 500 AND restore_reason !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'))
-);
-CREATE UNIQUE INDEX hides_active_comment ON social.hides (comment_id) WHERE restored_at IS NULL AND comment_id IS NOT NULL;
-CREATE UNIQUE INDEX hides_active_forum_entry ON social.hides (forum_entry_id) WHERE restored_at IS NULL AND forum_entry_id IS NOT NULL;
-CREATE INDEX hides_comment ON social.hides (comment_id, hidden_at) WHERE comment_id IS NOT NULL;
-CREATE INDEX hides_forum_entry ON social.hides (forum_entry_id, hidden_at) WHERE forum_entry_id IS NOT NULL;
-
 CREATE TABLE social.content_takedowns (
     measure_id     UUID        NOT NULL,
     post_id        UUID        REFERENCES social.posts (id),

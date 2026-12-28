@@ -7,6 +7,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -16,13 +17,21 @@ const (
 	Warning     Kind = "WARNING"
 	Restriction Kind = "BUYER_RESTRICTION"
 	Suspension  Kind = "ACCOUNT_SUSPENSION"
+	Takedown    Kind = "CONTENT_TAKEDOWN"
 )
 
 func KindValues() []Kind { return []Kind{Warning, Restriction, Suspension} }
 
 func (k Kind) HasPeriod() bool { return k == Restriction || k == Suspension }
 
-func (k Kind) valid() bool { return slices.Contains(KindValues(), k) }
+func (k Kind) recordOnly() bool { return k == Warning || k == Takedown }
+
+func (k Kind) creatable(content *sanction.TakedownContent, caseID *uuid.UUID) bool {
+	if k == Takedown {
+		return content != nil && caseID != nil
+	}
+	return content == nil && slices.Contains(KindValues(), k)
+}
 
 type Period struct {
 	EndsAt      *time.Time
@@ -39,6 +48,7 @@ type CreateInput struct {
 	Statement string
 	Period    Period
 	CaseID    *uuid.UUID
+	Content   *sanction.TakedownContent
 }
 
 type UpdateInput struct {
@@ -93,6 +103,7 @@ type BuyerMeasureCreated struct {
 	EndsAt         *time.Time
 	OtherActive    bool
 	AppealDeadline *time.Time
+	ContentKind    contentkind.Kind
 }
 
 type BuyerMeasureRevised struct {
@@ -119,6 +130,7 @@ type BuyerMeasureEnded struct {
 	Reason         sanction.RevokeReason
 	OtherActive    bool
 	AppealDeadline *time.Time
+	ContentKind    contentkind.Kind
 }
 
 type EnforcementAppealDecided struct {

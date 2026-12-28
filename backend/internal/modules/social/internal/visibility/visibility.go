@@ -105,9 +105,9 @@ func ReadableForum(at time.Time, v Viewer, storeID IntegerExpression) BoolExpres
 	return and(StoreExposable(at, storeID), storeNotBlocked(v, storeID))
 }
 
-func hidden(target func(*table.HidesTable) ColumnString, id StringExpression) BoolExpression {
-	h := table.Hides.AS("h")
-	return EXISTS(SELECT(h.ID).FROM(h).WHERE(target(h).EQ(id).AND(h.RestoredAt.IS_NULL())))
+func takenDown(target func(*table.ContentTakedownsTable) ColumnString, id StringExpression) BoolExpression {
+	t := table.ContentTakedowns.AS("td")
+	return EXISTS(SELECT(t.MeasureID).FROM(t).WHERE(target(t).EQ(id)))
 }
 
 func authorInactive(kind ColumnString, id ColumnInteger) BoolExpression {
@@ -147,11 +147,11 @@ func (c Comments) ParentAdmitted() BoolExpression {
 }
 
 func CommentHiddenBy(id StringExpression) BoolExpression {
-	return hidden(func(h *table.HidesTable) ColumnString { return h.CommentID }, id)
+	return takenDown(func(t *table.ContentTakedownsTable) ColumnString { return t.CommentID }, id)
 }
 
 func ForumEntryHiddenBy(id StringExpression) BoolExpression {
-	return hidden(func(h *table.HidesTable) ColumnString { return h.ForumEntryID }, id)
+	return takenDown(func(t *table.ContentTakedownsTable) ColumnString { return t.ForumEntryID }, id)
 }
 
 func (c Comments) Counted() BoolExpression { return c.T.Counted }

@@ -19,9 +19,11 @@ const (
 	Store  Kind = "STORE"
 )
 
-func Values() []Kind { return []Kind{Post, Comment, ForumEntry, ChatMessage, ReviewReply, Product} }
+func Values() []Kind {
+	return []Kind{Post, Comment, ForumEntry, ChatMessage, ReviewReply, Product, Review}
+}
 
-func Subjects() []Kind { return append(Values(), Review, Buyer, Store) }
+func Subjects() []Kind { return append(Values(), Buyer, Store) }
 
 func (k Kind) Valid() bool { return slices.Contains(Values(), k) }
 

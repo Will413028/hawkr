@@ -255,16 +255,6 @@ test("itemHref：逐種（含錨點）", () => {
 			"/admin/transactions/O%205",
 		],
 	];
-	cases.push([
-		{
-			kind: ReviewQueueItemKind.HIDE_APPEAL,
-			subject: {
-				case: "hideAppeal",
-				value: { caseId: "c-9", requestId: "r-9" },
-			},
-		},
-		"/admin/moderation/cases/c-9",
-	]);
 	assert.equal(cases.length, ALL_KIND_VALUES.length, "每種都有一筆");
 	for (const [patch, want] of cases) assert.equal(itemHref(item(patch)), want);
 	assert.equal(
@@ -284,7 +274,6 @@ test("種類標籤：涵蓋 enum 的每個非 UNSPECIFIED 值；UNSPECIFIED 不�
 		[ReviewQueueItemKind.AUTHORITY_ORDER, "處理主管機關來函"],
 		[ReviewQueueItemKind.AUTHORITY_TARGET_NOTICE, "確認是否告知被指名者"],
 		[ReviewQueueItemKind.MEASURE_APPEAL, "裁定申覆"],
-		[ReviewQueueItemKind.HIDE_APPEAL, "裁定申覆"],
 		[ReviewQueueItemKind.MEASURE_LIFT_REQUEST, "裁定解除請求"],
 		[ReviewQueueItemKind.MEASURE_REVIEW, "複審停權"],
 		[ReviewQueueItemKind.KYC_APPLICATION, "審核商家認證"],

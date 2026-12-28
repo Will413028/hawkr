@@ -11,6 +11,52 @@ import (
 	"uuid"
 )
 
+const contentPreviewsByIDs = `-- name: ContentPreviewsByIDs :many
+SELECT c.id AS content_id, 'COMMENT'::text AS content_kind, c.post_id, 0::bigint AS store_id,
+       (CASE WHEN c.deleted_at IS NULL THEN COALESCE(c.body, '') ELSE '' END)::text AS body
+FROM social.comments c
+WHERE c.id = ANY($1::uuid[])
+UNION ALL
+SELECT e.id, 'FORUM_ENTRY'::text, '00000000-0000-0000-0000-000000000000'::uuid, e.store_id,
+       (CASE WHEN e.deleted_at IS NULL THEN COALESCE(e.body, '') ELSE '' END)::text
+FROM social.forum_entries e
+WHERE e.id = ANY($1::uuid[])
+`
+
+type ContentPreviewsByIDsRow struct {
+	ContentID   uuid.UUID
+	ContentKind string
+	PostID      uuid.UUID
+	StoreID     int64
+	Body        string
+}
+
+func (q *Queries) ContentPreviewsByIDs(ctx context.Context, ids []uuid.UUID) ([]ContentPreviewsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, contentPreviewsByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ContentPreviewsByIDsRow{}
+	for rows.Next() {
+		var i ContentPreviewsByIDsRow
+		if err := rows.Scan(
+			&i.ContentID,
+			&i.ContentKind,
+			&i.PostID,
+			&i.StoreID,
+			&i.Body,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteTakedownsOfMeasure = `-- name: DeleteTakedownsOfMeasure :execrows
 DELETE FROM social.content_takedowns WHERE measure_id = $1
 `
@@ -104,6 +150,46 @@ func (q *Queries) InsertTakedowns(ctx context.Context, arg InsertTakedownsParams
 	for rows.Next() {
 		var i InsertTakedownsRow
 		if err := rows.Scan(&i.PostID, &i.CommentID, &i.ForumEntryID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const invalidBuyerTakedownContents = `-- name: InvalidBuyerTakedownContents :many
+SELECT 'COMMENT'::text AS content_kind, c::uuid AS content_id FROM unnest($1::uuid[]) AS c
+WHERE EXISTS (SELECT 1 FROM social.comments AS x WHERE x.id = c AND NOT (x.actor_kind = 'BUYER' AND x.actor_id = $2::bigint))
+UNION ALL
+SELECT 'FORUM_ENTRY'::text, f::uuid FROM unnest($3::uuid[]) AS f
+WHERE EXISTS (SELECT 1 FROM social.forum_entries AS x WHERE x.id = f AND NOT (x.actor_kind = 'BUYER' AND x.actor_id = $2::bigint))
+ORDER BY 1, 2
+`
+
+type InvalidBuyerTakedownContentsParams struct {
+	CommentIds    []uuid.UUID
+	BuyerID       int64
+	ForumEntryIds []uuid.UUID
+}
+
+type InvalidBuyerTakedownContentsRow struct {
+	ContentKind string
+	ContentID   uuid.UUID
+}
+
+func (q *Queries) InvalidBuyerTakedownContents(ctx context.Context, arg InvalidBuyerTakedownContentsParams) ([]InvalidBuyerTakedownContentsRow, error) {
+	rows, err := q.db.Query(ctx, invalidBuyerTakedownContents, arg.CommentIds, arg.BuyerID, arg.ForumEntryIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []InvalidBuyerTakedownContentsRow{}
+	for rows.Next() {
+		var i InvalidBuyerTakedownContentsRow
+		if err := rows.Scan(&i.ContentKind, &i.ContentID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

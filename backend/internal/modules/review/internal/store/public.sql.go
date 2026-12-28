@@ -15,7 +15,7 @@ import (
 const getPublicReviewAnonymous = `-- name: GetPublicReviewAnonymous :one
 SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
 WHERE r.id = $1
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
 `
 
@@ -44,7 +44,7 @@ func (q *Queries) GetPublicReviewAnonymous(ctx context.Context, id uuid.UUID) (R
 const getPublicReviewForViewer = `-- name: GetPublicReviewForViewer :one
 SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
 WHERE r.id = $1
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
   AND NOT EXISTS (
     SELECT 1 FROM buyer.pub_blocked_buyers() bb
@@ -85,7 +85,7 @@ func (q *Queries) GetPublicReviewForViewer(ctx context.Context, arg GetPublicRev
 const listProductReviewsAnonymous = `-- name: ListProductReviewsAnonymous :many
 SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
 WHERE r.product_id = $1
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
   AND ($2::smallint = 0 OR r.rating = $2::smallint)
   AND (NOT $3::boolean OR EXISTS (SELECT 1 FROM review.review_images AS ri WHERE ri.review_id = r.id))
@@ -148,7 +148,7 @@ func (q *Queries) ListProductReviewsAnonymous(ctx context.Context, arg ListProdu
 const listProductReviewsForViewer = `-- name: ListProductReviewsForViewer :many
 SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
 WHERE r.product_id = $1
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
   AND NOT EXISTS (
     SELECT 1 FROM buyer.pub_blocked_buyers() bb
@@ -220,7 +220,7 @@ func (q *Queries) ListProductReviewsForViewer(ctx context.Context, arg ListProdu
 const listStoreReviewsAnonymous = `-- name: ListStoreReviewsAnonymous :many
 SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
 WHERE r.store_id = $1
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
   AND ($2::smallint = 0 OR r.rating = $2::smallint)
   AND (NOT $3::boolean OR EXISTS (SELECT 1 FROM review.review_images AS ri WHERE ri.review_id = r.id))
@@ -283,7 +283,7 @@ func (q *Queries) ListStoreReviewsAnonymous(ctx context.Context, arg ListStoreRe
 const listStoreReviewsForViewer = `-- name: ListStoreReviewsForViewer :many
 SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
 WHERE r.store_id = $1
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
   AND NOT EXISTS (
     SELECT 1 FROM buyer.pub_blocked_buyers() bb
@@ -364,7 +364,7 @@ SELECT
     COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM review.review_images AS ri WHERE ri.review_id = r.id))::bigint AS with_images_count
 FROM review.reviews AS r
 WHERE r.product_id = $1
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
 `
 
@@ -402,7 +402,7 @@ SELECT
     ROUND(AVG(r.rating)::numeric, 2)::float8  AS avg_rating
 FROM review.reviews AS r
 WHERE r.store_id = ANY($1::bigint[])
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
 GROUP BY r.store_id
 ORDER BY r.store_id
@@ -445,7 +445,7 @@ SELECT
     COUNT(*) FILTER (WHERE r.rating = 1)::bigint       AS rating_1_count
 FROM review.reviews AS r
 WHERE r.store_id = $1
-  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
 `
 

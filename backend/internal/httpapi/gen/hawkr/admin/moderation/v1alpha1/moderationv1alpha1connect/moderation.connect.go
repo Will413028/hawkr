@@ -58,9 +58,6 @@ const (
 	// ModerationAdminServiceListEnforcedBuyersProcedure is the fully-qualified name of the
 	// ModerationAdminService's ListEnforcedBuyers RPC.
 	ModerationAdminServiceListEnforcedBuyersProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ListEnforcedBuyers"
-	// ModerationAdminServiceRevokeHideProcedure is the fully-qualified name of the
-	// ModerationAdminService's RevokeHide RPC.
-	ModerationAdminServiceRevokeHideProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/RevokeHide"
 	// ModerationAdminServiceMarkReportProcedure is the fully-qualified name of the
 	// ModerationAdminService's MarkReport RPC.
 	ModerationAdminServiceMarkReportProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/MarkReport"
@@ -168,7 +165,6 @@ type ModerationAdminServiceClient interface {
 	DecideCase(context.Context, *connect.Request[v1alpha1.DecideCaseRequest]) (*connect.Response[v1alpha1.DecideCaseResponse], error)
 	ListReports(context.Context, *connect.Request[v1alpha1.ListReportsRequest]) (*connect.Response[v1alpha1.ListReportsResponse], error)
 	ListEnforcedBuyers(context.Context, *connect.Request[v1alpha1.ListEnforcedBuyersRequest]) (*connect.Response[v1alpha1.ListEnforcedBuyersResponse], error)
-	RevokeHide(context.Context, *connect.Request[v1alpha1.RevokeHideRequest]) (*connect.Response[v1alpha1.RevokeHideResponse], error)
 	MarkReport(context.Context, *connect.Request[v1alpha1.MarkReportRequest]) (*connect.Response[v1alpha1.MarkReportResponse], error)
 	ChangeCaseSeverity(context.Context, *connect.Request[v1alpha1.ChangeCaseSeverityRequest]) (*connect.Response[v1alpha1.ChangeCaseSeverityResponse], error)
 	CreateCaseNote(context.Context, *connect.Request[v1alpha1.CreateCaseNoteRequest]) (*connect.Response[v1alpha1.CreateCaseNoteResponse], error)
@@ -312,12 +308,6 @@ func NewModerationAdminServiceClient(httpClient connect.HTTPClient, baseURL stri
 			baseURL+ModerationAdminServiceListEnforcedBuyersProcedure,
 			connect.WithSchema(moderationAdminServiceMethods.ByName("ListEnforcedBuyers")),
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-			connect.WithClientOptions(opts...),
-		),
-		revokeHide: connect.NewClient[v1alpha1.RevokeHideRequest, v1alpha1.RevokeHideResponse](
-			httpClient,
-			baseURL+ModerationAdminServiceRevokeHideProcedure,
-			connect.WithSchema(moderationAdminServiceMethods.ByName("RevokeHide")),
 			connect.WithClientOptions(opts...),
 		),
 		markReport: connect.NewClient[v1alpha1.MarkReportRequest, v1alpha1.MarkReportResponse](
@@ -528,7 +518,6 @@ type moderationAdminServiceClient struct {
 	decideCase                  *connect.Client[v1alpha1.DecideCaseRequest, v1alpha1.DecideCaseResponse]
 	listReports                 *connect.Client[v1alpha1.ListReportsRequest, v1alpha1.ListReportsResponse]
 	listEnforcedBuyers          *connect.Client[v1alpha1.ListEnforcedBuyersRequest, v1alpha1.ListEnforcedBuyersResponse]
-	revokeHide                  *connect.Client[v1alpha1.RevokeHideRequest, v1alpha1.RevokeHideResponse]
 	markReport                  *connect.Client[v1alpha1.MarkReportRequest, v1alpha1.MarkReportResponse]
 	changeCaseSeverity          *connect.Client[v1alpha1.ChangeCaseSeverityRequest, v1alpha1.ChangeCaseSeverityResponse]
 	createCaseNote              *connect.Client[v1alpha1.CreateCaseNoteRequest, v1alpha1.CreateCaseNoteResponse]
@@ -591,11 +580,6 @@ func (c *moderationAdminServiceClient) ListReports(ctx context.Context, req *con
 // hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListEnforcedBuyers.
 func (c *moderationAdminServiceClient) ListEnforcedBuyers(ctx context.Context, req *connect.Request[v1alpha1.ListEnforcedBuyersRequest]) (*connect.Response[v1alpha1.ListEnforcedBuyersResponse], error) {
 	return c.listEnforcedBuyers.CallUnary(ctx, req)
-}
-
-// RevokeHide calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.RevokeHide.
-func (c *moderationAdminServiceClient) RevokeHide(ctx context.Context, req *connect.Request[v1alpha1.RevokeHideRequest]) (*connect.Response[v1alpha1.RevokeHideResponse], error) {
-	return c.revokeHide.CallUnary(ctx, req)
 }
 
 // MarkReport calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.MarkReport.
@@ -777,7 +761,6 @@ type ModerationAdminServiceHandler interface {
 	DecideCase(context.Context, *connect.Request[v1alpha1.DecideCaseRequest]) (*connect.Response[v1alpha1.DecideCaseResponse], error)
 	ListReports(context.Context, *connect.Request[v1alpha1.ListReportsRequest]) (*connect.Response[v1alpha1.ListReportsResponse], error)
 	ListEnforcedBuyers(context.Context, *connect.Request[v1alpha1.ListEnforcedBuyersRequest]) (*connect.Response[v1alpha1.ListEnforcedBuyersResponse], error)
-	RevokeHide(context.Context, *connect.Request[v1alpha1.RevokeHideRequest]) (*connect.Response[v1alpha1.RevokeHideResponse], error)
 	MarkReport(context.Context, *connect.Request[v1alpha1.MarkReportRequest]) (*connect.Response[v1alpha1.MarkReportResponse], error)
 	ChangeCaseSeverity(context.Context, *connect.Request[v1alpha1.ChangeCaseSeverityRequest]) (*connect.Response[v1alpha1.ChangeCaseSeverityResponse], error)
 	CreateCaseNote(context.Context, *connect.Request[v1alpha1.CreateCaseNoteRequest]) (*connect.Response[v1alpha1.CreateCaseNoteResponse], error)
@@ -916,12 +899,6 @@ func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ..
 		svc.ListEnforcedBuyers,
 		connect.WithSchema(moderationAdminServiceMethods.ByName("ListEnforcedBuyers")),
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-		connect.WithHandlerOptions(opts...),
-	)
-	moderationAdminServiceRevokeHideHandler := connect.NewUnaryHandler(
-		ModerationAdminServiceRevokeHideProcedure,
-		svc.RevokeHide,
-		connect.WithSchema(moderationAdminServiceMethods.ByName("RevokeHide")),
 		connect.WithHandlerOptions(opts...),
 	)
 	moderationAdminServiceMarkReportHandler := connect.NewUnaryHandler(
@@ -1135,8 +1112,6 @@ func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ..
 			moderationAdminServiceListReportsHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceListEnforcedBuyersProcedure:
 			moderationAdminServiceListEnforcedBuyersHandler.ServeHTTP(w, r)
-		case ModerationAdminServiceRevokeHideProcedure:
-			moderationAdminServiceRevokeHideHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceMarkReportProcedure:
 			moderationAdminServiceMarkReportHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceChangeCaseSeverityProcedure:
@@ -1230,10 +1205,6 @@ func (UnimplementedModerationAdminServiceHandler) ListReports(context.Context, *
 
 func (UnimplementedModerationAdminServiceHandler) ListEnforcedBuyers(context.Context, *connect.Request[v1alpha1.ListEnforcedBuyersRequest]) (*connect.Response[v1alpha1.ListEnforcedBuyersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListEnforcedBuyers is not implemented"))
-}
-
-func (UnimplementedModerationAdminServiceHandler) RevokeHide(context.Context, *connect.Request[v1alpha1.RevokeHideRequest]) (*connect.Response[v1alpha1.RevokeHideResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.RevokeHide is not implemented"))
 }
 
 func (UnimplementedModerationAdminServiceHandler) MarkReport(context.Context, *connect.Request[v1alpha1.MarkReportRequest]) (*connect.Response[v1alpha1.MarkReportResponse], error) {

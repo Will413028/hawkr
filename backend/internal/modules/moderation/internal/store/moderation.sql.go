@@ -195,7 +195,7 @@ func (q *Queries) BuyerReportersOfCase(ctx context.Context, arg BuyerReportersOf
 }
 
 const caseFindings = `-- name: CaseFindings :many
-SELECT id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, status, origin_measure_id, hide_owner_kind, hide_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, revoke_note
+SELECT id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, status, origin_measure_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id
 FROM moderation.violations
 WHERE case_id = $1::uuid
 ORDER BY created_at, id
@@ -221,8 +221,6 @@ func (q *Queries) CaseFindings(ctx context.Context, caseID uuid.UUID) ([]Moderat
 			&i.EscalatedFrom,
 			&i.Status,
 			&i.OriginMeasureID,
-			&i.HideOwnerKind,
-			&i.HideID,
 			&i.CreatedByAdminID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -231,7 +229,6 @@ func (q *Queries) CaseFindings(ctx context.Context, caseID uuid.UUID) ([]Moderat
 			&i.RevokedBySystemCause,
 			&i.RevokedAt,
 			&i.RevokedCascadeFromMeasureID,
-			&i.RevokeNote,
 		); err != nil {
 			return nil, err
 		}
@@ -2203,39 +2200,4 @@ func (q *Queries) SubmissionsOfReports(ctx context.Context, reportIds []uuid.UUI
 		return nil, err
 	}
 	return items, nil
-}
-
-const violationForHide = `-- name: ViolationForHide :one
-SELECT id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, status, origin_measure_id, hide_owner_kind, hide_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, revoke_note
-FROM moderation.violations
-WHERE id = $1
-`
-
-func (q *Queries) ViolationForHide(ctx context.Context, id uuid.UUID) (ModerationViolation, error) {
-	row := q.db.QueryRow(ctx, violationForHide, id)
-	var i ModerationViolation
-	err := row.Scan(
-		&i.ID,
-		&i.StoreID,
-		&i.BuyerID,
-		&i.AccountID,
-		&i.CaseID,
-		&i.Category,
-		&i.Severity,
-		&i.EscalatedFrom,
-		&i.Status,
-		&i.OriginMeasureID,
-		&i.HideOwnerKind,
-		&i.HideID,
-		&i.CreatedByAdminID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.RevokedReason,
-		&i.RevokedByAdminID,
-		&i.RevokedBySystemCause,
-		&i.RevokedAt,
-		&i.RevokedCascadeFromMeasureID,
-		&i.RevokeNote,
-	)
-	return i, err
 }

@@ -34,7 +34,7 @@ func (q *Queries) EraseMessages(ctx context.Context, arg EraseMessagesParams) (i
 const getMessageForRelay = `-- name: GetMessageForRelay :one
 SELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,
        c.buyer_id, c.store_id,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
+       EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id)::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
             ELSE EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
@@ -45,7 +45,6 @@ SELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content,
        END::boolean AS author_gone
 FROM im.messages AS m
 JOIN im.conversations AS c ON c.id = m.conversation_id
-LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
 WHERE m.id = $1
 `
 
@@ -226,14 +225,13 @@ func (q *Queries) ListErasablePartiesWithMessages(ctx context.Context, arg ListE
 
 const listMessagesAfter = `-- name: ListMessagesAfter :many
 SELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
+       EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id)::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
             ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
        END::boolean AS author_gone
 FROM im.messages AS m
 JOIN im.conversations AS c ON c.id = m.conversation_id
-LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
 WHERE m.conversation_id = $1 AND m.seq > $2::bigint
 ORDER BY m.seq
 LIMIT $3
@@ -295,14 +293,13 @@ func (q *Queries) ListMessagesAfter(ctx context.Context, arg ListMessagesAfterPa
 
 const listMessagesBefore = `-- name: ListMessagesBefore :many
 SELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
+       EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id)::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
             ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
        END::boolean AS author_gone
 FROM im.messages AS m
 JOIN im.conversations AS c ON c.id = m.conversation_id
-LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
 WHERE m.conversation_id = $1
   AND ($2::bigint = 0 OR m.seq < $2::bigint)
 ORDER BY m.seq DESC
@@ -535,10 +532,9 @@ func (q *Queries) MarkMessageImageWithdrawn(ctx context.Context, arg MarkMessage
 
 const messageByRequest = `-- name: MessageByRequest :one
 SELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden
+       EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id)::boolean AS hidden
 FROM im.messages AS m
 JOIN im.conversations AS c ON c.id = m.conversation_id
-LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
 WHERE c.buyer_id = $1 AND c.store_id = $2
   AND m.sender_kind = $3 AND m.request_id = $4
 `
@@ -611,7 +607,7 @@ const messagesForReport = `-- name: MessagesForReport :many
 SELECT (m.id = $1::uuid)::boolean AS is_target,
        m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.created_at, m.erased_at,
        c.buyer_id, c.store_id,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
+       EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id)::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
             ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
@@ -619,7 +615,6 @@ SELECT (m.id = $1::uuid)::boolean AS is_target,
 FROM im.messages AS t
 JOIN im.messages AS m ON m.conversation_id = t.conversation_id AND m.seq BETWEEN t.seq - $2::bigint AND t.seq + $2::bigint
 JOIN im.conversations AS c ON c.id = m.conversation_id
-LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
 WHERE t.id = $1::uuid
 ORDER BY m.seq
 `

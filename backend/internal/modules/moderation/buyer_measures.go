@@ -14,9 +14,10 @@ type (
 )
 
 const (
-	BuyerWarning      = buyermeasure.Warning
-	BuyerRestriction  = buyermeasure.Restriction
-	AccountSuspension = buyermeasure.Suspension
+	BuyerWarning         = buyermeasure.Warning
+	BuyerRestriction     = buyermeasure.Restriction
+	AccountSuspension    = buyermeasure.Suspension
+	BuyerContentTakedown = buyermeasure.Takedown
 
 	BuyerMeasureRevokedEnd    = buyermeasure.EndRevoked
 	BuyerMeasureExpired       = buyermeasure.EndExpired

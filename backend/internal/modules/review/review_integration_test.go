@@ -17,14 +17,42 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func hide(t *testing.T, f *fixture, id uuid.UUID) review.Hide {
+func takedownOf(ctx context.Context, f *fixture, measure, id uuid.UUID, kind contentkind.Kind) error {
+	var buyerID, store int64
+	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT buyer_id, store_id FROM review.reviews WHERE id = $1", id).Scan(&buyerID, &store); err != nil {
+		return err
+	}
+	party := contentaction.Takedown{MeasureID: measure, BuyerID: buyerID, OccurredAt: time.Now(), Contents: []contentkind.ContentRef{{Kind: kind, ID: id}}}
+	if kind == contentkind.ReviewReply {
+		party.BuyerID, party.StoreID = 0, store
+	}
+	return f.db.InTx(ctx, func(ctx context.Context) error {
+		_, err := f.module.ApplyTakedown(ctx, party)
+		return err
+	})
+}
+
+func hide(t *testing.T, f *fixture, id uuid.UUID) uuid.UUID {
 	t.Helper()
-	return must[review.Hide](t)(f.module.Hide(context.Background(), review.HideInput{ReviewID: id, Category: "SPAM", Text: "廣告", AdminID: 1}))
+	measure := uuid.NewV7()
+	if err := takedownOf(context.Background(), f, measure, id, contentkind.Review); err != nil {
+		t.Fatal(err)
+	}
+	return measure
+}
+
+func restore(t *testing.T, f *fixture, measure, id uuid.UUID, kind contentkind.Kind) {
+	t.Helper()
+	release := contentaction.Release{MeasureID: measure, Contents: []contentkind.ContentRef{{Kind: kind, ID: id}}}
+	if err := f.db.InTx(context.Background(), func(ctx context.Context) error { return f.module.ReleaseTakedown(ctx, release) }); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestRD1ViewerBlocksFilterBeforeThePageIsCut(t *testing.T) {
@@ -177,32 +205,35 @@ func TestRD3HideCanBeRestoredAndHiddenAgain(t *testing.T) {
 	f.jobs.reset()
 	f.ratings.reset()
 
-	h := hide(t, f, r.ID)
+	measure := hide(t, f, r.ID)
 	if _, ok := f.queueRow(t, pid(700)); !ok || f.ratings.callCount() != 0 || f.jobs.count("revalidate") != 1 {
-		t.Fatalf("新隱藏只登記待重算、不碰 catalog：%+v ratings=%d jobs=%v", h, f.ratings.callCount(), f.jobs.kinds())
+		t.Fatalf("新隱藏只登記待重算、不碰 catalog：ratings=%d jobs=%v", f.ratings.callCount(), f.jobs.kinds())
 	}
 	f.runRatings(t)
 	afterHide := f.ratings.snapshot()
-	if !h.Created || len(afterHide) != 1 || afterHide[0].productID != pid(700) || afterHide[0].average != 0 || afterHide[0].count != 0 || f.jobs.count("revalidate") != 2 {
-		t.Fatalf("新隱藏：%+v ratings=%+v jobs=%v", h, afterHide, f.jobs.kinds())
+	if len(afterHide) != 1 || afterHide[0].productID != pid(700) || afterHide[0].average != 0 || afterHide[0].count != 0 || f.jobs.count("revalidate") != 2 {
+		t.Fatalf("新隱藏：ratings=%+v jobs=%v", afterHide, f.jobs.kinds())
 	}
 	if _, err := f.module.GetReview(ctx, r.ID, 0); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("隱藏後單筆讀取是 NotFound：%v", err)
 	}
-	again := hide(t, f, r.ID)
-	if _, ok := f.queueRow(t, pid(700)); ok || again.Created || again.ID != h.ID {
-		t.Fatalf("重複隱藏冪等、不再登記：%+v", again)
+	var active *apperr.Error
+	if err := takedownOf(ctx, f, uuid.NewV7(), r.ID, contentkind.Review); !errors.As(err, &active) || active.Reason != apperr.ReasonContentTakedownActive {
+		t.Fatalf("已下架的評價本文不能再下架：%v", err)
+	}
+	if _, ok := f.queueRow(t, pid(700)); ok {
+		t.Fatal("被拒的下架不得登記待重算")
 	}
 	if st := must[review.ProductStats](t)(f.module.ProductStats(ctx, pid(700))); st.Count != 0 {
 		t.Fatalf("隱藏的不計分：%+v", st)
 	}
 
 	f.advance(time.Hour)
-	restored := must[review.Hide](t)(f.module.Restore(ctx, review.RestoreInput{HideID: f.activeHide(t, r.ID), ReviewID: r.ID, AdminID: 2, Reason: "誤判"}))
+	restore(t, f, measure, r.ID, contentkind.Review)
 	f.runRatings(t)
 	afterRestore := f.ratings.snapshot()
-	if restored.RestoredAt == nil || len(afterRestore) != 2 || afterRestore[1].average != 3 || afterRestore[1].count != 1 {
-		t.Fatalf("還原：%+v ratings=%+v", restored, afterRestore)
+	if len(afterRestore) != 2 || afterRestore[1].average != 3 || afterRestore[1].count != 1 {
+		t.Fatalf("還原：ratings=%+v", afterRestore)
 	}
 	if got := must[review.Review](t)(f.module.GetReview(ctx, r.ID, 0)); got.ID != r.ID {
 		t.Fatal("還原後可讀")
@@ -210,15 +241,7 @@ func TestRD3HideCanBeRestoredAndHiddenAgain(t *testing.T) {
 	if st := must[review.ProductStats](t)(f.module.ProductStats(ctx, pid(700))); st.Count != 1 {
 		t.Fatalf("還原後計分：%+v", st)
 	}
-	if _, err := f.module.Restore(ctx, review.RestoreInput{HideID: f.activeHide(t, r.ID), ReviewID: r.ID, AdminID: 2, Reason: "再還原"}); kindOf(err) != apperr.KindFailedPrecondition {
-		t.Fatalf("沒有未還原的隱藏：%v", err)
-	}
-	if again := hide(t, f, r.ID); !again.Created || again.ID == h.ID {
-		t.Fatalf("還原後可以再隱藏，留下兩列歷史：%+v", again)
-	}
-	if n := f.scalar(t, "SELECT count(*) FROM review.hides WHERE review_id = $1", r.ID); n != 2 {
-		t.Fatalf("hides 列數 = %d", n)
-	}
+	hide(t, f, r.ID)
 }
 
 func TestRD6SnapshotComesFromTheOrderItem(t *testing.T) {
@@ -526,7 +549,9 @@ func TestReplyWaitsForAConcurrentHide(t *testing.T) {
 
 	replyErr := make(chan error, 1)
 	err := f.db.InTx(ctx, func(txCtx context.Context) error {
-		must[review.Hide](t)(f.module.Hide(txCtx, review.HideInput{ReviewID: r.ID, Category: "SPAM", Text: "廣告", AdminID: 1}))
+		if err := takedownOf(txCtx, f, uuid.NewV7(), r.ID, contentkind.Review); err != nil {
+			return err
+		}
 		go func() {
 			_, err := f.module.Reply(ctx, review.ReplyInput{Store: st, ReviewID: r.ID, Content: "謝謝"})
 			replyErr <- err
@@ -551,42 +576,51 @@ func TestReplyWaitsForAConcurrentHide(t *testing.T) {
 	}
 }
 
-func TestRestoreNeverPrecedesHiddenAt(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx := context.Background()
-	storeID := f.exposableStore(t)
-	r := f.submit(t, f.newBuyer(t), storeID, 700, 5, "好")
-	h := hide(t, f, r.ID)
-	f.advance(-time.Hour)
-	restored, err := f.module.Restore(ctx, review.RestoreInput{HideID: f.activeHide(t, r.ID), ReviewID: r.ID, AdminID: 2, Reason: "誤判"})
-	if err != nil {
-		t.Fatalf("時鐘倒退不得讓還原失敗：%v", err)
-	}
-	if restored.RestoredAt == nil || restored.RestoredAt.Before(h.HiddenAt) {
-		t.Fatalf("restored_at %v 早於 hidden_at %v", restored.RestoredAt, h.HiddenAt)
-	}
-}
-
-func TestRestoringAnotherHideIDLeavesTheReviewHidden(t *testing.T) {
+func TestReleasingAnotherMeasureLeavesTheReviewHidden(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	storeID := f.exposableStore(t)
 	r := f.submit(t, f.newBuyer(t), storeID, 700, 3, "普通")
-	if _, err := f.module.Restore(ctx, review.RestoreInput{HideID: uuid.NewV7(), ReviewID: r.ID, AdminID: 2, Reason: "誤判"}); kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "沒有被隱藏") {
-		t.Fatalf("沒有隱藏：%v", err)
-	}
-	h := hide(t, f, r.ID)
-	_, err := f.module.Restore(ctx, review.RestoreInput{HideID: uuid.NewV7(), ReviewID: r.ID, AdminID: 2, Reason: "誤判"})
-	if kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "沒有被隱藏") {
-		t.Fatalf("別的隱藏紀錄：%v", err)
-	}
+	measure := hide(t, f, r.ID)
+	restore(t, f, uuid.NewV7(), r.ID, contentkind.Review)
 	if _, err := f.module.GetReview(ctx, r.ID, 0); kindOf(err) != apperr.KindNotFound {
-		t.Fatalf("用別的隱藏紀錄還原時隱藏仍在：%v", err)
+		t.Fatalf("解除別的措施時隱藏仍在：%v", err)
 	}
-	if _, err := f.module.Restore(ctx, review.RestoreInput{HideID: h.ID, ReviewID: r.ID, AdminID: 2, Reason: "誤判"}); err != nil {
-		t.Fatalf("用自己的隱藏紀錄可還原：%v", err)
+	restore(t, f, measure, r.ID, contentkind.Review)
+	if _, err := f.module.GetReview(ctx, r.ID, 0); err != nil {
+		t.Fatalf("解除自己的措施後可讀：%v", err)
+	}
+}
+
+func TestReviewBodyAndSellerReplyAreTakenDownAndRestoredIndependently(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	storeID := f.exposableStore(t)
+	r := f.submit(t, f.newBuyer(t), storeID, 700, 5, "好")
+	must[review.Review](t)(f.module.Reply(ctx, review.ReplyInput{Store: f.store(t, storeID), ReviewID: r.ID, Content: "謝謝"}))
+
+	body := hide(t, f, r.ID)
+	reply := uuid.NewV7()
+	if err := takedownOf(ctx, f, reply, r.ID, contentkind.ReviewReply); err != nil {
+		t.Fatalf("同一則評價的回覆可以另外下架：%v", err)
+	}
+	restore(t, f, reply, r.ID, contentkind.ReviewReply)
+	if _, err := f.module.GetReview(ctx, r.ID, 0); kindOf(err) != apperr.KindNotFound {
+		t.Fatalf("恢復回覆不得讓本文回來：%v", err)
+	}
+	if err := takedownOf(ctx, f, reply, r.ID, contentkind.ReviewReply); err != nil {
+		t.Fatal(err)
+	}
+	restore(t, f, body, r.ID, contentkind.Review)
+	got := must[review.Review](t)(f.module.GetReview(ctx, r.ID, 0))
+	if got.Reply != nil {
+		t.Fatalf("恢復本文不得讓下架的回覆回來：%+v", got.Reply)
+	}
+	restore(t, f, reply, r.ID, contentkind.ReviewReply)
+	if got := must[review.Review](t)(f.module.GetReview(ctx, r.ID, 0)); got.Reply == nil {
+		t.Fatal("回覆恢復後可見")
 	}
 }
 

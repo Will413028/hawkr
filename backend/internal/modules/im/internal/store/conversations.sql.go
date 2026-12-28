@@ -174,14 +174,13 @@ func (q *Queries) GetConversation(ctx context.Context, id uuid.UUID) (ImConversa
 const getConversationStoreBuyer = `-- name: GetConversationStoreBuyer :one
 SELECT c.id, c.buyer_id, c.store_id, c.last_seq, c.store_last_read_seq AS read_seq, c.buyer_last_read_seq AS peer_read_seq, c.last_message_at,
        m.id AS message_id, m.sender_kind, m.message_type, m.content, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
+       EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id)::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
             ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
        END::boolean AS author_gone
 FROM im.conversations AS c
 JOIN im.messages AS m ON m.conversation_id = c.id AND m.seq = c.last_seq
-LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
 WHERE c.store_id = $1 AND c.buyer_id = $2
 `
 
@@ -232,14 +231,13 @@ func (q *Queries) GetConversationStoreBuyer(ctx context.Context, arg GetConversa
 const listConversationsBuyer = `-- name: ListConversationsBuyer :many
 SELECT c.id, c.buyer_id, c.store_id, c.last_seq, c.buyer_last_read_seq AS read_seq, c.store_last_read_seq AS peer_read_seq, c.last_message_at,
        m.id AS message_id, m.sender_kind, m.message_type, m.content, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
+       EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id)::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
             ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
        END::boolean AS author_gone
 FROM im.conversations AS c
 JOIN im.messages AS m ON m.conversation_id = c.id AND m.seq = c.last_seq
-LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
 WHERE c.buyer_id = $1
   AND ($2::timestamptz IS NULL OR (c.last_message_at, c.id) < ($2::timestamptz, $3::uuid))
 ORDER BY c.last_message_at DESC, c.id DESC
@@ -313,14 +311,13 @@ func (q *Queries) ListConversationsBuyer(ctx context.Context, arg ListConversati
 const listConversationsStore = `-- name: ListConversationsStore :many
 SELECT c.id, c.buyer_id, c.store_id, c.last_seq, c.store_last_read_seq AS read_seq, c.buyer_last_read_seq AS peer_read_seq, c.last_message_at,
        m.id AS message_id, m.sender_kind, m.message_type, m.content, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,
+       EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id)::boolean AS hidden,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
             ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
        END::boolean AS author_gone
 FROM im.conversations AS c
 JOIN im.messages AS m ON m.conversation_id = c.id AND m.seq = c.last_seq
-LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
 WHERE c.store_id = $1
   AND ($2::timestamptz IS NULL OR (c.last_message_at, c.id) < ($2::timestamptz, $3::uuid))
 ORDER BY c.last_message_at DESC, c.id DESC

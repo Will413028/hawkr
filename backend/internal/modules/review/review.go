@@ -94,10 +94,7 @@ type (
 	Filter         = model.Filter
 	SubmitInput    = model.SubmitInput
 	ReplyInput     = model.ReplyInput
-	HideInput      = model.HideInput
-	RestoreInput   = model.RestoreInput
-	HiddenContent  = model.HiddenContent
-	Hide           = model.Hide
+	ContentPreview = model.ContentPreview
 
 	TakedownContentError = write.TakedownContentError
 	EvidenceSnapshot     = evidence.Snapshot
@@ -117,8 +114,6 @@ type (
 	StateCandidate       = model.StateCandidate
 	Reason               = model.Reason
 	ReviewCreated        = model.ReviewCreated
-	ReviewHidden         = model.ReviewHidden
-	ReviewRestored       = model.ReviewRestored
 )
 
 const (
@@ -202,14 +197,8 @@ func (m *Module) Reply(ctx context.Context, in ReplyInput) (Review, error) {
 	return m.write.Reply(ctx, in)
 }
 
-func (m *Module) HiddenContentsByHideIDs(ctx context.Context, hideIDs []uuid.UUID) ([]HiddenContent, error) {
-	return m.write.HiddenContentsByHideIDs(ctx, hideIDs)
-}
-
-func (m *Module) Hide(ctx context.Context, in HideInput) (Hide, error) { return m.write.Hide(ctx, in) }
-
-func (m *Module) Restore(ctx context.Context, in RestoreInput) (Hide, error) {
-	return m.write.Restore(ctx, in)
+func (m *Module) ContentPreviews(ctx context.Context, reviewIDs []uuid.UUID) ([]ContentPreview, error) {
+	return m.read.ContentPreviews(ctx, reviewIDs)
 }
 
 func (m *Module) ListProductReviews(ctx context.Context, productID uuid.UUID, viewerBuyerID int64, f Filter, after *Cursor, size int32) (Page, error) {

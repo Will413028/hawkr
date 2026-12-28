@@ -38,8 +38,7 @@ func (m *Module) StoreView(ctx context.Context, storeID int64, now time.Time) (S
 }
 
 func (m *Module) LockStoreAccount(ctx context.Context, storeID int64) (StoreStanding, error) {
-	standing, err := m.stores.LockStoreAccount(ctx, storeID)
-	return standing, model.Error(ctx, err)
+	return m.stores.LockStoreAccount(ctx, storeID)
 }
 
 func (m *Module) LockAccountStores(ctx context.Context, accountIDs []int64) error {

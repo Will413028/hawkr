@@ -19,16 +19,13 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/intake"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
-	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
@@ -438,26 +435,19 @@ func TestReportReceivedConfirmationEmailsReadTheAddressAtDelivery(t *testing.T) 
 	}
 }
 
-func TestAuthorNoticesGoToBuyerAuthorsOnly(t *testing.T) {
+func TestBuyerContentTakedownsNotifyTheAuthorAsHiddenAndRestored(t *testing.T) {
 	f := setupGovernance(t, nil)
 	account, buyerID := f.newBuyer(t)
-	strangerAccount, strangerBuyer := f.newBuyer(t)
-	sanction := func() uuid.UUID { return uuid.NewV7() }
-	emit(t, f, social.ContentHidden{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: sanction(), Target: social.Target{Kind: social.TargetComment, ID: uuid.NewV7()}, Author: social.Actor{Kind: social.ActorBuyer, ID: buyerID}, Category: policy.Spam, EnforcementID: uuid.NewV7(), AppealDeadline: governanceAt.AddDate(0, 0, 184)})
-	emit(t, f, social.ContentRestored{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: sanction(), Target: social.Target{Kind: social.TargetComment, ID: uuid.NewV7()}, Author: social.Actor{Kind: social.ActorBuyer, ID: buyerID}, Category: policy.Spam, EnforcementID: uuid.NewV7()})
-	emit(t, f, moderation.BuyerMeasureCreated{EventID: uuid.NewV7(), OccurredAt: governanceAt, MeasureID: uuid.NewV7(), BuyerID: buyerID, AccountID: account, Kind: moderation.BuyerWarning, Category: policy.Harassment})
-	emit(t, f, review.ReviewHidden{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: sanction(), ReviewID: uuid.NewV7(), BuyerID: buyerID, Category: policy.Spam, EnforcementID: uuid.NewV7(), AppealDeadline: governanceAt.AddDate(0, 0, 184)})
-	emit(t, f, review.ReviewRestored{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: sanction(), ReviewID: uuid.NewV7(), BuyerID: buyerID, Category: policy.Spam, EnforcementID: uuid.NewV7()})
-	emit(t, f, im.MessageHidden{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: sanction(), ConversationID: uuid.NewV7(), MessageID: uuid.NewV7(), AuthorKind: im.PartyBuyer, AuthorID: buyerID, Category: policy.Spam, EnforcementID: uuid.NewV7(), AppealDeadline: governanceAt.AddDate(0, 0, 184)})
-	emit(t, f, im.MessageRestored{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: sanction(), ConversationID: uuid.NewV7(), MessageID: uuid.NewV7(), AuthorKind: im.PartyBuyer, AuthorID: buyerID, Category: policy.Spam, EnforcementID: uuid.NewV7()})
-	if got, want := f.inboxTypes(t, account), []string{"buyer_measure_issued", "content_hidden", "content_hidden", "content_hidden", "content_restored", "content_restored", "content_restored"}; !slices.Equal(got, want) {
-		t.Fatalf("買家作者的收件匣 %v，預期 %v", got, want)
+	deadline := governanceAt.AddDate(0, 0, 184)
+	for _, kind := range []contentkind.Kind{contentkind.Comment, contentkind.Review, contentkind.ChatMessage} {
+		measure := uuid.NewV7()
+		emit(t, f, moderation.BuyerMeasureCreated{EventID: uuid.NewV7(), OccurredAt: governanceAt, MeasureID: measure, BuyerID: buyerID, AccountID: account, Kind: moderation.BuyerContentTakedown, ContentKind: kind, Category: policy.Spam, AppealDeadline: &deadline})
+		emit(t, f, moderation.BuyerMeasureEnded{EventID: uuid.NewV7(), OccurredAt: governanceAt, MeasureID: measure, BuyerID: buyerID, AccountID: account, Kind: moderation.BuyerContentTakedown, ContentKind: kind, Cause: moderation.BuyerMeasureRevokedEnd, Reason: moderation.RevokeAdminCorrection})
 	}
-
-	emit(t, f, social.ContentHidden{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: sanction(), Target: social.Target{Kind: social.TargetComment, ID: uuid.NewV7()}, Author: social.Actor{Kind: social.ActorStore, ID: strangerBuyer}, Category: policy.Spam, EnforcementID: uuid.NewV7(), AppealDeadline: governanceAt.AddDate(0, 0, 184)})
-	emit(t, f, im.MessageHidden{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: sanction(), ConversationID: uuid.NewV7(), MessageID: uuid.NewV7(), AuthorKind: im.PartyStore, AuthorID: strangerBuyer, Category: policy.Spam, EnforcementID: uuid.NewV7(), AppealDeadline: governanceAt.AddDate(0, 0, 184)})
-	if got := f.inboxTypes(t, strangerAccount); len(got) != 0 {
-		t.Errorf("店家作者不通知：%v", got)
+	accepted := uuid.NewV7()
+	emit(t, f, moderation.BuyerMeasureEnded{EventID: uuid.NewV7(), OccurredAt: governanceAt, MeasureID: accepted, BuyerID: buyerID, AccountID: account, Kind: moderation.BuyerContentTakedown, ContentKind: contentkind.Comment, Cause: moderation.BuyerMeasureRevokedEnd, Reason: moderation.RevokeAppealAccepted})
+	if got, want := f.inboxTypes(t, account), []string{"content_hidden", "content_hidden", "content_hidden", "content_restored", "content_restored", "content_restored"}; !slices.Equal(got, want) {
+		t.Fatalf("買家作者的收件匣 %v，預期 %v", got, want)
 	}
 }
 
@@ -676,9 +666,10 @@ func TestAnAcceptedAppealSendsOnlyTheAppealResult(t *testing.T) {
 		})
 		emit(t, f, decided(moderation.EnforcementKind(kind)))
 	}
-	emit(t, f, social.ContentRestored{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: uuid.NewV7(), Target: social.Target{Kind: social.TargetComment, ID: uuid.NewV7()}, Author: social.Actor{Kind: social.ActorBuyer, ID: buyerID}, Category: policy.Spam, EnforcementID: uuid.NewV7(), Cause: policy.RestoreAppealAccepted})
-	emit(t, f, review.ReviewRestored{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: uuid.NewV7(), ReviewID: uuid.NewV7(), BuyerID: buyerID, Category: policy.Spam, EnforcementID: uuid.NewV7(), Cause: policy.RestoreAppealAccepted})
-	emit(t, f, im.MessageRestored{EventID: uuid.NewV7(), OccurredAt: governanceAt, SanctionID: uuid.NewV7(), ConversationID: uuid.NewV7(), MessageID: uuid.NewV7(), AuthorKind: im.PartyBuyer, AuthorID: buyerID, Category: policy.Spam, EnforcementID: uuid.NewV7(), Cause: policy.RestoreAppealAccepted})
+	emit(t, f, moderation.BuyerMeasureEnded{
+		EventID: uuid.NewV7(), OccurredAt: governanceAt, MeasureID: uuid.NewV7(), BuyerID: buyerID, AccountID: account, Kind: moderation.BuyerContentTakedown,
+		ContentKind: contentkind.Comment, Cause: moderation.BuyerMeasureRevokedEnd, Reason: moderation.RevokeAppealAccepted,
+	})
 	emit(t, f, decided(moderation.EnforcementHiddenContent))
 	want := []string{"enforcement_appeal_decided", "enforcement_appeal_decided", "enforcement_appeal_decided", "enforcement_appeal_decided"}
 	if got := f.inboxTypes(t, account); !slices.Equal(got, want) {

@@ -365,7 +365,7 @@ func refuseCaseTakedown(ctx context.Context, q *store.Queries, in sanction.Creat
 		return fmt.Errorf("moderation：鎖案件 %s：%w", *in.CaseID, err)
 	}
 	kind := model.TargetKind(locked)
-	if !model.ActionTakedown.AllowedOn(kind) {
+	if !model.ActionTakedown.AllowedOn(kind) || kind == model.TargetReview {
 		return apperr.ForUser(apperr.KindInvalidInput, text.DecideActionNotForTarget()).On("Kind")
 	}
 	if kind.TakedownNeedsSubmission() {
@@ -922,7 +922,7 @@ func (s *Service) planFindings(ctx context.Context, q *store.Queries, locked sel
 		}
 		plan.finding = &store.InsertViolationParams{
 			ID: uuid.NewV7(), StoreID: &in.StoreID, AccountID: locked.AccountID, Category: string(f.Category),
-			Severity: string(severity), EscalatedFrom: (*string)(escalatedFrom), OriginMeasureID: &measureID, CaseID: in.CaseID, AdminID: in.AdminID, Now: now,
+			Severity: string(severity), EscalatedFrom: (*string)(escalatedFrom), OriginMeasureID: measureID, CaseID: in.CaseID, AdminID: in.AdminID, Now: now,
 		}
 		plan.ids = append(plan.ids, plan.finding.ID)
 		plan.lead, hasLead = plan.finding.ID, true

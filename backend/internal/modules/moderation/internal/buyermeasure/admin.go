@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
@@ -41,6 +42,19 @@ func (s *Service) View(ctx context.Context, measureID uuid.UUID) (sanction.Measu
 			return fmt.Errorf("moderation：讀買家措施的版本：%w", err)
 		}
 		out, found = viewOf(row, s.now()), true
+		if Kind(row.Kind) == Takedown {
+			contents, err := q.MeasureContents(ctx, []uuid.UUID{measureID})
+			if err != nil {
+				return fmt.Errorf("moderation：讀下架的內容：%w", err)
+			}
+			for _, c := range contents {
+				content := sanction.MeasureContent{ContentRef: contentkind.ContentRef{Kind: contentkind.Kind(c.ContentKind), ID: c.ContentID}}
+				if c.EvidenceOwnerKind != nil && c.EvidenceSnapshotID != nil {
+					content.EvidenceRef = &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerKind(*c.EvidenceOwnerKind), SnapshotID: *c.EvidenceSnapshotID}
+				}
+				out.Contents = append(out.Contents, content)
+			}
+		}
 		requests, err := q.RequestsByMeasures(ctx, []uuid.UUID{measureID})
 		if err != nil {
 			return fmt.Errorf("moderation：讀買家措施的申覆：%w", err)
@@ -94,7 +108,7 @@ func viewOf(row store.ModerationMeasure, now time.Time) sanction.Measure {
 	switch {
 	case out.Status == sanction.MeasureStatusRevoked:
 		out.State = sanction.StateRevoked
-	case Kind(row.Kind) == Warning:
+	case Kind(row.Kind).recordOnly():
 		out.State = sanction.StateIssued
 	case row.EndsAt != nil && !row.EndsAt.After(now):
 		out.State = sanction.StateEnded
@@ -107,7 +121,7 @@ func viewOf(row store.ModerationMeasure, now time.Time) sanction.Measure {
 func findingOf(row store.ModerationViolation) sanction.Violation {
 	out := sanction.Violation{
 		ID: row.ID, AccountID: row.AccountID, Category: policy.Category(row.Category), Severity: sanction.Severity(row.Severity),
-		Status: sanction.ViolationStatus(row.Status), OriginMeasureID: *row.OriginMeasureID, CreatedByAdminID: row.CreatedByAdminID,
+		Status: sanction.ViolationStatus(row.Status), OriginMeasureID: row.OriginMeasureID, CreatedByAdminID: row.CreatedByAdminID,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, RevokedAt: row.RevokedAt,
 		RevokedBy: sanction.ActorOf(row.RevokedByAdminID, row.RevokedBySystemCause),
 	}

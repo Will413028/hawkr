@@ -160,7 +160,7 @@ export default function MeasureInbox() {
 												</div>
 											)}
 										</td>
-										<td>{measureKindLabel(m.kind)}</td>
+										<td>{measureKindLabel(m.kind, m.buyerId)}</td>
 										<td>{measureBasisLabel(m.basis)}</td>
 										<td>{pending ? requestKindLabel(pending.kind) : "-"}</td>
 										<td>{rowWaitingText(m, now) ?? "-"}</td>

@@ -21,9 +21,9 @@
   {
    "id": "review-reply-ignores-takedown",
    "stack": "go-integration",
-   "file": "backend/internal/modules/review/internal/store/hides.sql.go",
-   "old": "SELECT review_id FROM review.content_takedowns\nWHERE review_id = ANY($1::uuid[])",
-   "new": "SELECT review_id FROM review.content_takedowns\nWHERE review_id = ANY($1::uuid[]) AND FALSE",
+   "file": "backend/internal/modules/review/internal/store/takedowns.sql.go",
+   "old": "WHERE review_id = ANY($1::uuid[]) AND content_kind = 'REVIEW_REPLY'",
+   "new": "WHERE review_id = ANY($1::uuid[]) AND content_kind = 'REVIEW_REPLY' AND FALSE",
    "test": "internal/modules/review ^TestReplyTakedownHidesTheReplyUntilItIsRevokedAndRejectsASecondOne$",
    "why": "評價讀取不隱藏下架的回覆"
   },
@@ -31,8 +31,8 @@
    "id": "im-list-ignores-takedown",
    "stack": "go-integration",
    "file": "backend/internal/modules/im/internal/store/messages.sql.go",
-   "old": "const listMessagesBefore = `-- name: ListMessagesBefore :many\nSELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,\n       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id))::boolean AS hidden,\n",
-   "new": "const listMessagesBefore = `-- name: ListMessagesBefore :many\nSELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,\n       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id AND FALSE))::boolean AS hidden,\n",
+   "old": "const listMessagesBefore = `-- name: ListMessagesBefore :many\nSELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,\n       EXISTS (SELECT 1 FROM im.content_takedowns AS td WHERE td.message_id = m.id)::boolean AS hidden,",
+   "new": "const listMessagesBefore = `-- name: ListMessagesBefore :many\nSELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,\n       FALSE AS hidden,",
    "test": "internal/modules/im ^TestContentTakedownHidesTheMessageUntilItIsRevokedAndRejectsASecondOne$",
    "why": "訊息清單不看下架"
   },

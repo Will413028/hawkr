@@ -52,28 +52,19 @@ func (s *Service) CloseDeletedAccount(ctx context.Context, accountID int64) erro
 		for _, m := range measures {
 			buyerIDs = append(buyerIDs, *m.BuyerID)
 		}
-		var appealIDs, appealedMeasures, appealedHides []uuid.UUID
+		var appealIDs, appealedMeasures []uuid.UUID
 		for _, p := range pending {
 			appealIDs = append(appealIDs, p.ID)
 			buyerIDs = append(buyerIDs, *p.BuyerID)
-			if p.MeasureID != nil {
-				appealedMeasures = append(appealedMeasures, *p.MeasureID)
-			} else {
-				appealedHides = append(appealedHides, *p.HideViolationID)
-			}
+			appealedMeasures = append(appealedMeasures, p.MeasureID)
 		}
 		slices.Sort(buyerIDs)
 		if _, err := s.d.Buyers.LockExisting(ctx, slices.Compact(buyerIDs)); err != nil {
 			return err
 		}
-		cases, err := s.lockAppealCases(ctx, appealedMeasures, appealedHides)
+		cases, err := s.lockAppealCases(ctx, appealedMeasures)
 		if err != nil {
 			return err
-		}
-		for _, id := range appealedHides {
-			if _, err := q.ViolationForUpdate(ctx, id); err != nil {
-				return err
-			}
 		}
 		now := s.now()
 		for _, m := range measures {

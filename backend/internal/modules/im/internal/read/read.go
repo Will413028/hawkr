@@ -3,6 +3,7 @@ package read
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 	"uuid"
 
@@ -331,4 +332,16 @@ func (s *Service) MessageParties(ctx context.Context, messageID uuid.UUID) (mode
 		return model.ConversationParties{}, err
 	}
 	return model.ConversationParties{ConversationID: r.ConversationID, BuyerID: r.BuyerID, StoreID: r.StoreID}, nil
+}
+
+func (s *Service) ContentPreviews(ctx context.Context, messageIDs []uuid.UUID) ([]model.ContentPreview, error) {
+	found, err := s.q(ctx).MessageContentsByIDs(ctx, messageIDs)
+	if err != nil {
+		return nil, fmt.Errorf("im：讀取訊息內容：%w", err)
+	}
+	out := make([]model.ContentPreview, len(found))
+	for i, r := range found {
+		out[i] = model.ContentPreview{ContentID: r.ID, StoreID: r.StoreID, Body: r.Body}
+	}
+	return out, nil
 }

@@ -33,11 +33,8 @@ func TestWriteTxBeyondTheBoundFails(t *testing.T) {
 			_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: buyer, CounterpartID: f.s1, Type: im.TypeText, Text: "blocked"})
 			return err
 		}},
-		{"Hide", lockMessage, msg, func() error { _, err := f.m.Hide(ctx, f.hideInput(msg)); return err }},
-		{"Restore", lockMessage, msg, func() error {
-			_, err := f.m.Restore(ctx, im.RestoreInput{HideID: f.activeHide(t, msg), MessageID: msg, AdminID: 1, Reason: "restored"})
-			return err
-		}},
+		{"ApplyTakedown", lockMessage, msg, func() error { _, err := f.hide(ctx, msg); return err }},
+		{"ReleaseTakedown", lockMessage, msg, func() error { return f.release(ctx, uuid.NewV7(), msg) }},
 		{"MarkRead", lockConversation, conv, func() error { return f.m.MarkRead(ctx, conv, store, 1) }},
 		{"MarkAllRead", lockConversation, conv, func() error { return f.m.MarkAllRead(ctx, store) }},
 	}

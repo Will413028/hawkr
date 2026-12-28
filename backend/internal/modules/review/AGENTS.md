@@ -2,11 +2,11 @@
 
 ## 職責
 
-訂單項目的買家評價：提交（訂單資格與快照取自訂單）、店家回覆、平台隱藏與還原、公開與作者與店家的讀取、評價統計。給 httpapi/{review,ordering}、httpapi/blocks（`GetReview` 解析 review_id 封鎖參照）、moderation（A6-4，呼叫 `Hide`／`Restore`）、discovery 與 seller 的店家評分（`StoreRatingStats`）使用。行為規格：`git show 79c5bfa41:./backend/docs/plans/2026-11-19-a6-review-im-crm/step-1-design.md`；對外入口在 `httpapi/review`（Connect：ReviewPublicService、ReviewAppService）；`internal/app` 只接刪帳訂閱者與 worker。
+訂單項目的買家評價：提交（訂單資格與快照取自訂單）、店家回覆、平台內容下架、公開與作者與店家的讀取、評價統計。給 httpapi/{review,ordering}、httpapi/blocks（`GetReview` 解析 review_id 封鎖參照）、moderation（呼叫 `ApplyTakedown`／`ReleaseTakedown`）、discovery 與 seller 的店家評分（`StoreRatingStats`）使用。行為規格：`git show 79c5bfa41:./backend/docs/plans/2026-11-19-a6-review-im-crm/step-1-design.md`；對外入口在 `httpapi/review`（Connect：ReviewPublicService、ReviewAppService）；`internal/app` 只接刪帳訂閱者與 worker。
 
 ## 擁有的資料
 
-schema `review`（`db/schema.sql`）：`reviews`（`order_item_id` UNIQUE）、`review_images`（最多 4 張）、`hides`、`evidence_snapshots`（評價及店家回覆證據，依 `capture_id` 去重，由 `internal/platform/preservation` 管理）、`rating_recompute_queue`。附圖資產 ID 是 UUID，由 media 擁有。讀取模型：無。回覆的下架狀態（`content_takedowns`）由本模組擁有。
+schema `review`（`db/schema.sql`）：`reviews`（`order_item_id` UNIQUE）、`review_images`（最多 4 張）、`content_takedowns`、`evidence_snapshots`（評價及店家回覆證據，依 `capture_id` 去重，由 `internal/platform/preservation` 管理）、`rating_recompute_queue`。附圖資產 ID 是 UUID，由 media 擁有。讀取模型：無。回覆的下架狀態（`content_takedowns`）由本模組擁有。
 
 ## 發布的讀取介面
 
@@ -26,7 +26,7 @@ schema `review`（`db/schema.sql`）：`reviews`（`order_item_id` UNIQUE）、`
 - 一個訂單項目至多一則評價（`reviews_order_item_key`）；鍵是 `ordering.order_items.id`；`product_id`、`sku_name`、`price` 只取自訂單項目，`SubmitInput` 沒有這些欄位；不存商品圖，顯示規則見 `backend/docs/modules/review.md` §3；`currency` 寫入時取評價店家的 `stores.currency`（CHECK 限幣別表）；評價建立後不變。
 - 長度以字元計（上限 1000）；附圖最多 4 張（`review_images_position_check`、`MaxImages`）；超過回 InvalidInput，不截斷。
 - 訂單不是提交者的，回與不存在相同的 NotFound（A6-D10，先於狀態檢查）；只有訂單狀態 `COMPLETED` 能評價，期限 30 天；`Orders` 回 `ErrOrderNotFound` 才是 NotFound，其他錯誤一律 Unavailable。
-- `hides` 同一則評價至多一筆未還原（部分唯一索引）；`Hide`、`Restore` 只鎖評價自己的列，新隱藏與還原在同 transaction 登記商品評分待重算（`rating_recompute_queue`）、發 `ReviewHidden`、`ReviewRestored`（D24，只帶參照與列舉）並排快取失效；重複隱藏不發事件。
+- `content_takedowns` 以 `content_kind` 分開記評價本文（`REVIEW`）與店家回覆（`REVIEW_REPLY`），各至多一列；只鎖評價自己的列。本文下架在同 transaction 登記商品評分待重算並排快取失效。守門：`TestReviewBodyAndSellerReplyAreTakenDownAndRestoredIndependently`。
 - 店家回覆可被 `moderation` 的內容下架措施（`REVIEW_REPLY`，`content_id` 是評價 ID，A6-D21）下架：生效中的下架存在 `review.content_takedowns`（每則回覆至多一列，重複回 `CONTENT_TAKEDOWN_ACTIVE`），回覆、診斷與 `TakenDownReplyIDs` 只讀它，列表與單筆讀取把 `Reply` 設為 nil（店家自己的視圖也一樣），評價照常、統計不變；`OnMeasureCreated`／`OnContentReleased` 同 transaction 依 id 升序鎖評價列並核對評價屬於措施的店家（不符回 `TakedownContentError`），同一交易寫入或刪除 `content_takedowns`，不發事件（回覆不進評分彙總）（`TestReviewReplyTakedownHidesOnlyTheReply`）。
 - 附圖在提交的 transaction 內（買家守門鎖之後）`Confirm`，刪帳清除評價時同 transaction 把附圖 `MarkDeleted`；提交回滾時附圖仍是暫存。守門：`TestRD7AtMostFourImages`、`TestRolledBackSubmitLeavesTheImagesStaged`、`TestSubmitRefusesATokenStagedByAnotherAccount`、`TestRD4PurgeDeletesRowsAndImagesAndMarksTheAssetsDeletedAndIsRerunnable`。
 - 買家刪帳：停用事件只排 `review.hide_author`（附圖換加密副本），不刪列；`OnBuyerErasable` 才排 `review.purge_author`，分批刪列與附圖、登記評分重算，任一方有保留的不刪；`review.purge_sweep` 只讀可清除買家（A6-D13）；`review.hide_sweep` 只重排隱藏。守門：`TestDeactivationHidesReviewsImmediatelyViaThePubJoin`、`TestPurgeKeepsReviewsOfHeldPartiesUntilReleased`、`TestDeletionLocksBuyerAndSellerBeforeReviewRows`（offboarding）。

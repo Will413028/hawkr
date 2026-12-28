@@ -13,11 +13,10 @@ import (
 
 func TestActionAllowedOnMatchesTheDocumentedMatrix(t *testing.T) {
 	want := map[Action]map[TargetKind]bool{
-		ActionHide:     {TargetComment: true, TargetForumEntry: true, TargetReview: true, TargetChatMessage: true},
 		ActionWarn:     {TargetComment: true, TargetForumEntry: true, TargetBuyer: true, TargetReview: true, TargetChatMessage: true},
 		ActionRestrict: {TargetComment: true, TargetForumEntry: true, TargetBuyer: true, TargetReview: true, TargetChatMessage: true},
 		ActionBan:      {TargetComment: true, TargetForumEntry: true, TargetBuyer: true, TargetReview: true, TargetChatMessage: true},
-		ActionTakedown: {TargetPost: true, TargetComment: true, TargetForumEntry: true, TargetChatMessage: true, TargetReviewReply: true, TargetProduct: true},
+		ActionTakedown: {TargetPost: true, TargetComment: true, TargetForumEntry: true, TargetChatMessage: true, TargetReviewReply: true, TargetProduct: true, TargetReview: true},
 	}
 	for _, a := range Actions() {
 		for _, k := range TargetKinds() {
@@ -32,7 +31,7 @@ func TestActionAllowedOnMatchesTheDocumentedMatrix(t *testing.T) {
 }
 
 func TestPostsAreNeverBuyerSanctionTargets(t *testing.T) {
-	for _, a := range []Action{ActionHide, ActionWarn, ActionRestrict, ActionBan} {
+	for _, a := range []Action{ActionWarn, ActionRestrict, ActionBan} {
 		if a.AllowedOn(TargetPost) {
 			t.Errorf("貼文的作者是店家，%s 不能用在貼文上", a)
 		}
@@ -46,18 +45,24 @@ func TestCategoryAllowedFollowsTheBranch(t *testing.T) {
 				t.Errorf("下架 %s 對 %s：%v，預期 %v", c, kind, got, want)
 			}
 		}
-		for _, a := range []Action{ActionHide, ActionWarn, ActionRestrict, ActionBan} {
+		for _, a := range []Action{ActionWarn, ActionRestrict, ActionBan} {
 			if got, want := a.BuyerContentCategoryAllowed(c), c.CommunityAssessable(); got != want {
 				t.Errorf("%s %s：%v，預期 %v", a, c, got, want)
 			}
 		}
 	}
-	if ActionTakedown.TakedownCategoryAllowed(policy.Other, contentkind.Post) || ActionHide.BuyerContentCategoryAllowed(policy.Other) || ActionHide.BuyerContentCategoryAllowed("") {
+	if ActionTakedown.TakedownCategoryAllowed(policy.Other, contentkind.Post) || ActionWarn.BuyerContentCategoryAllowed(policy.Other) || ActionWarn.BuyerContentCategoryAllowed("") {
 		t.Error("OTHER 與空值不能當認定類別")
 	}
-	if ActionTakedown.BuyerContentCategoryAllowed(policy.Spam) || ActionHide.TakedownCategoryAllowed(policy.Spam, contentkind.Post) ||
-		!ActionHide.BuyerContentCategoryAllowed(policy.SexualContent) || !ActionTakedown.TakedownCategoryAllowed(policy.SexualContent, contentkind.Product) || ActionTakedown.TakedownCategoryAllowed(policy.Counterfeit, contentkind.Post) {
+	if ActionTakedown.BuyerContentCategoryAllowed(policy.Spam) || ActionWarn.TakedownCategoryAllowed(policy.Spam, contentkind.Post) ||
+		!ActionWarn.BuyerContentCategoryAllowed(policy.SexualContent) || !ActionTakedown.TakedownCategoryAllowed(policy.SexualContent, contentkind.Product) || ActionTakedown.TakedownCategoryAllowed(policy.Counterfeit, contentkind.Post) {
 		t.Error("類別適用範圍必須跟處置分支及目標內容種類一致")
+	}
+}
+
+func TestOnlyACaseDecisionTakesDownAReviewBody(t *testing.T) {
+	if !ActionTakedown.AllowedOn(TargetReview) || TargetReview.TakedownOutsideDecision() {
+		t.Error("評價本文只能由案件決定下架，店家處分的直接下架不得指到它")
 	}
 }
 

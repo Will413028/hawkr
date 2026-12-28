@@ -261,7 +261,6 @@ func TestTakedownOfPurgedContentSucceedsWithoutReplica(t *testing.T) {
 	f.exec(t, `WITH c AS (SELECT id FROM social.comments WHERE post_id = $1),
 a AS (DELETE FROM social.comment_likes WHERE comment_id IN (SELECT id FROM c)),
 b AS (DELETE FROM social.comment_stats WHERE comment_id IN (SELECT id FROM c)),
-d AS (DELETE FROM social.hides WHERE comment_id IN (SELECT id FROM c)),
 e AS (DELETE FROM social.content_takedowns WHERE post_id = $1 OR comment_id IN (SELECT id FROM c)),
 g AS (DELETE FROM social.post_hashtags WHERE post_id = $1),
 h AS (DELETE FROM social.post_likes WHERE post_id = $1),

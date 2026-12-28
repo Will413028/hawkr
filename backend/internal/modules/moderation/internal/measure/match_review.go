@@ -633,7 +633,7 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 		}
 		finding, err := ledger.AddFinding(ctx, q, ledger.Finding{Violation: store.InsertViolationParams{
 			ID: uuid.NewV7(), StoreID: target.StoreID, AccountID: target.AccountID, Category: string(category), Severity: string(severity),
-			EscalatedFrom: (*string)(escalatedFrom), OriginMeasureID: &target.ID, AdminID: adminID, Now: now,
+			EscalatedFrom: (*string)(escalatedFrom), OriginMeasureID: target.ID, AdminID: adminID, Now: now,
 		}})
 		if err != nil {
 			return nil, err
