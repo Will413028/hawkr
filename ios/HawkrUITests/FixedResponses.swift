@@ -147,6 +147,18 @@ extension XCUIApplication {
   }
 
   @MainActor
+  func openTab(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+    let tab = tabBars.buttons[name]
+    for _ in 0..<3 {
+      tab.tap()
+      if tab.wait(for: \.isSelected, toEqual: true, timeout: 5) {
+        return
+      }
+    }
+    XCTFail("tab \(name) was tapped but never became selected", file: file, line: line)
+  }
+
+  @MainActor
   func element(containing text: String) -> XCUIElement {
     descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
   }

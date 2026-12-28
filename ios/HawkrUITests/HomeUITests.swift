@@ -15,7 +15,7 @@ final class HomeUITests: XCTestCase {
     XCTAssertTrue(
       app.element(containing: FixedResponses.listedProduct).waitForExistence(timeout: 10))
 
-    app.tabBars.buttons["搜尋"].tap()
+    app.openTab("搜尋")
     let field = app.searchFields.firstMatch
     XCTAssertTrue(field.waitForExistence(timeout: 10))
     field.tap()
