@@ -693,7 +693,7 @@ test("措施頁：買家內容下架寫隱藏內容，接受申覆是恢復內�
 	assert.ok(bodyText().includes("隱藏內容"));
 	assert.ok(!bodyText().includes("下架內容"));
 	await click("裁定申覆");
-	assert.ok(bodyText().includes("接受（撤銷隱藏，恢復內容）"));
+	assert.ok(bodyText().includes("接受（撤銷隱藏）"));
 	await clickElement(
 		dom.window.document.querySelectorAll('input[type="radio"]')[0] as Element,
 	);

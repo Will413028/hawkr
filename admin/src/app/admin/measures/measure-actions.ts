@@ -307,7 +307,7 @@ export type MeasureParty = "賣家" | "買家";
 export function decideReasonLabel(party: MeasureParty): string {
 	return `裁定理由（${party}看得到）`;
 }
-export const BUYER_TAKEDOWN_ACCEPT_LABEL = "接受（撤銷隱藏，恢復內容）";
+export const BUYER_TAKEDOWN_ACCEPT_LABEL = "接受（撤銷隱藏）";
 export const DECIDE_REVOKE_FINDINGS_LABEL =
 	"一併撤銷這個措施建立的認定（引用它們的其他措施也會撤銷）";
 export const REMEDIATION_REJECT_HINT =
