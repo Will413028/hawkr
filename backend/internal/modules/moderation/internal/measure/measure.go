@@ -54,6 +54,8 @@ type ContentMatch interface {
 	RevokeMeasure(context.Context, uuid.UUID) (int64, error)
 	MatchEventsByEntryMeasure(context.Context, uuid.UUID) ([]contentmatch.MatchEvent, error)
 	MatchEventByID(context.Context, uuid.UUID) (contentmatch.MatchEvent, error)
+	RecordRelease(context.Context, uuid.UUID) error
+	SampleScope(context.Context, uuid.UUID) (contentmatch.SampleScope, error)
 }
 
 type Deps struct {

@@ -160,7 +160,6 @@ func TestCatalogImageChatAndAssistantReasonsRenderTheirSentencePerLocale(t *test
 		{apperr.ReasonProductNotPurchasable, "這個商品目前無法購買。", "This product is not available to buy right now."},
 		{apperr.ReasonProductNotPublished, "草稿沒有上架過，不能下架。", "A draft that was never published cannot be unpublished."},
 		{apperr.ReasonProductHasActiveMeasure, "商品有進行中的下架措施，暫時不能重新上架。", "This product has an active enforcement action, so it cannot be listed again for now."},
-		{apperr.ReasonContentMatchReviewPending, "這則內容正在審核中，審核完成前暫時無法發布。", "This content is under review and cannot be published until the review is complete."},
 		{apperr.ReasonAssistantTurnInProgress, "這個對話還有一則回覆進行中，請等它結束再送出。", "This conversation still has a reply in progress. Please wait for it to finish before sending."},
 	} {
 		err := apperr.DeveloperOnly(apperr.KindFailedPrecondition, "developer message").WithReason(tc.reason)

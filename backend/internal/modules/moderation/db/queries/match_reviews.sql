@@ -31,11 +31,9 @@ RETURNING *;
 -- name: MatchReviewByID :one
 SELECT * FROM moderation.match_reviews WHERE id = sqlc.arg(id)::uuid;
 
--- name: HasOpenMatchReview :one
-SELECT EXISTS (
-    SELECT 1 FROM moderation.match_reviews
-    WHERE content_kind = sqlc.arg(content_kind)::text AND content_id = sqlc.arg(content_id)::uuid AND status = 'OPEN'
-);
+-- name: OpenMatchReviewOfContent :one
+SELECT * FROM moderation.match_reviews
+WHERE content_kind = sqlc.arg(content_kind)::text AND content_id = sqlc.arg(content_id)::uuid AND status = 'OPEN';
 
 -- name: OpenMatchReviewsOfMeasures :many
 SELECT *

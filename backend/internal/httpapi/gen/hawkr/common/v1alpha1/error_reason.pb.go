@@ -175,16 +175,14 @@ const (
 	// 規格（SKU）目前有貨，不接受補貨訂閱（搭配 failed_precondition）：BuyerAppService.SubscribeRestock。client 改提示直接購買。
 	ErrorReason_RESTOCK_SKU_IN_STOCK  ErrorReason = 49
 	ErrorReason_PRODUCT_NOT_PUBLISHED ErrorReason = 50
-	// 商品買家看不到或不能買（搭配 failed_precondition）：沒上架、被平台下架、有待審的重刊比對、店家不可曝光（含停權）。購物車的加入與改數量、
+	// 商品買家看不到或不能買（搭配 failed_precondition）：沒上架、被平台下架、店家不可曝光（含停權）。購物車的加入與改數量、
 	// 扣庫存。client 提示商品已無法購買，請買家從購物車移除。
 	ErrorReason_PRODUCT_NOT_PURCHASABLE    ErrorReason = 51
 	ErrorReason_PRODUCT_HAS_ACTIVE_MEASURE ErrorReason = 52
 	ErrorReason_COUPON_STORE_NOT_FOUND     ErrorReason = 53
 	ErrorReason_COUPON_STORE_NOT_PUBLIC    ErrorReason = 54
 	// 店家尚未設定運費，讀取呼叫者店家的運費設定時搭配 not_found。
-	ErrorReason_SHIPPING_FEE_NOT_CONFIGURED ErrorReason = 55
-	// 內容有待處理的重刊比對待審，暫時不能上架或發佈（搭配 failed_precondition）：SellerCatalogAppService.SetProductStatus、CatalogDelegatedService.PublishStoreProduct。
-	ErrorReason_CONTENT_MATCH_REVIEW_PENDING      ErrorReason = 56
+	ErrorReason_SHIPPING_FEE_NOT_CONFIGURED       ErrorReason = 55
 	ErrorReason_INSUFFICIENT_STOCK                ErrorReason = 57
 	ErrorReason_CART_LINE_LIMIT_REACHED           ErrorReason = 58
 	ErrorReason_RESTOCK_PRODUCT_DISCONTINUED      ErrorReason = 59
@@ -282,7 +280,6 @@ var (
 		53: "COUPON_STORE_NOT_FOUND",
 		54: "COUPON_STORE_NOT_PUBLIC",
 		55: "SHIPPING_FEE_NOT_CONFIGURED",
-		56: "CONTENT_MATCH_REVIEW_PENDING",
 		57: "INSUFFICIENT_STOCK",
 		58: "CART_LINE_LIMIT_REACHED",
 		59: "RESTOCK_PRODUCT_DISCONTINUED",
@@ -377,7 +374,6 @@ var (
 		"COUPON_STORE_NOT_FOUND":            53,
 		"COUPON_STORE_NOT_PUBLIC":           54,
 		"SHIPPING_FEE_NOT_CONFIGURED":       55,
-		"CONTENT_MATCH_REVIEW_PENDING":      56,
 		"INSUFFICIENT_STOCK":                57,
 		"CART_LINE_LIMIT_REACHED":           58,
 		"RESTOCK_PRODUCT_DISCONTINUED":      59,
@@ -449,7 +445,7 @@ var File_hawkr_common_v1alpha1_error_reason_proto protoreflect.FileDescriptor
 
 const file_hawkr_common_v1alpha1_error_reason_proto_rawDesc = "" +
 	"\n" +
-	"(hawkr/common/v1alpha1/error_reason.proto\x12\x15hawkr.common.v1alpha1*\xbb\x15\n" +
+	"(hawkr/common/v1alpha1/error_reason.proto\x12\x15hawkr.common.v1alpha1*\xbd\x15\n" +
 	"\vErrorReason\x12\x1c\n" +
 	"\x18ERROR_REASON_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10VERSION_CONFLICT\x10\x01\x12\x14\n" +
@@ -506,8 +502,7 @@ const file_hawkr_common_v1alpha1_error_reason_proto_rawDesc = "" +
 	"\x1aPRODUCT_HAS_ACTIVE_MEASURE\x104\x12\x1a\n" +
 	"\x16COUPON_STORE_NOT_FOUND\x105\x12\x1b\n" +
 	"\x17COUPON_STORE_NOT_PUBLIC\x106\x12\x1f\n" +
-	"\x1bSHIPPING_FEE_NOT_CONFIGURED\x107\x12 \n" +
-	"\x1cCONTENT_MATCH_REVIEW_PENDING\x108\x12\x16\n" +
+	"\x1bSHIPPING_FEE_NOT_CONFIGURED\x107\x12\x16\n" +
 	"\x12INSUFFICIENT_STOCK\x109\x12\x1b\n" +
 	"\x17CART_LINE_LIMIT_REACHED\x10:\x12 \n" +
 	"\x1cRESTOCK_PRODUCT_DISCONTINUED\x10;\x12\x1a\n" +
@@ -544,7 +539,7 @@ const file_hawkr_common_v1alpha1_error_reason_proto_rawDesc = "" +
 	"\x1cREFUND_SHORT_REASON_REQUIRED\x10^\x12\x1a\n" +
 	"\x16NOT_RECEIVED_TOO_EARLY\x10_\x12\x1f\n" +
 	"\x1bORDER_PERSONAL_DATA_CLEARED\x10`\x12\x14\n" +
-	"\x10BUYER_RESTRICTED\x10a\"\x04\b\x12\x10\x12\"\x04\b\x18\x10\x18\"\x04\b \x10 \"\x04\b\"\x10\"\"\x04\bG\x10G*\x14REVIEW_NOT_REPLYABLE*\rCRM_TAG_LIMIT*\x14RFQ_RECIPIENT_CLOSED*\x13RFQ_ALREADY_AWARDED*\x1eDELEGATION_HANDOFF_UNAVAILABLEB\x82\x02\n" +
+	"\x10BUYER_RESTRICTED\x10a\"\x04\b\x12\x10\x12\"\x04\b\x18\x10\x18\"\x04\b \x10 \"\x04\b\"\x10\"\"\x04\b8\x108\"\x04\bG\x10G*\x14REVIEW_NOT_REPLYABLE*\rCRM_TAG_LIMIT*\x14RFQ_RECIPIENT_CLOSED*\x13RFQ_ALREADY_AWARDED*\x1cCONTENT_MATCH_REVIEW_PENDING*\x1eDELEGATION_HANDOFF_UNAVAILABLEB\x82\x02\n" +
 	"\x19com.hawkr.common.v1alpha1B\x10ErrorReasonProtoP\x01Z]github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1;commonv1alpha1\xa2\x02\x03HCX\xaa\x02\x15Hawkr.Common.V1alpha1\xca\x02\x15Hawkr\\Common\\V1alpha1\xe2\x02!Hawkr\\Common\\V1alpha1\\GPBMetadata\xea\x02\x17Hawkr::Common::V1alpha1b\x06proto3"
 
 var (

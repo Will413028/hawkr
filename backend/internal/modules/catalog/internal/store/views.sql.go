@@ -34,7 +34,7 @@ const insertProductView = `-- name: InsertProductView :execrows
 INSERT INTO catalog.product_views (store_id, view_day, product_id, viewer_key)
 SELECT p.store_id, $1::date, p.id, $2::bytea
 FROM catalog.products p
-WHERE p.id = $3 AND p.store_id <> $4::bigint AND p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($5::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM catalog.content_takedowns t WHERE t.product_id = p.id) AND NOT EXISTS (SELECT 1 FROM catalog.pending_match_reviews r WHERE r.product_id = p.id)
+WHERE p.id = $3 AND p.store_id <> $4::bigint AND p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($5::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM catalog.content_takedowns t WHERE t.product_id = p.id) AND NOT EXISTS (SELECT 1 FROM catalog.match_holds r WHERE r.product_id = p.id)
 ON CONFLICT DO NOTHING
 `
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 	"uuid"
 
@@ -55,30 +54,6 @@ func splitContents(cs []Content) (contentSet, error) {
 }
 
 func (c contentSet) empty() bool { return len(c.posts)+len(c.comments)+len(c.entries) == 0 }
-
-func (s *Service) OpenMatchReview(ctx context.Context, postID, reviewID uuid.UUID) error {
-	q := store.New(s.d.DB.Conn(ctx))
-	if err := q.InsertPendingMatchReview(ctx, store.InsertPendingMatchReviewParams{PostID: postID, ReviewID: reviewID}); err != nil {
-		return fmt.Errorf("social：記下重刊比對待審 %s：%w", postID, err)
-	}
-	return nil
-}
-
-func (s *Service) CloseMatchReview(ctx context.Context, reviewID uuid.UUID) error {
-	if err := store.New(s.d.DB.Conn(ctx)).DeletePendingMatchReview(ctx, reviewID); err != nil {
-		return fmt.Errorf("social：解除重刊比對待審 %s：%w", reviewID, err)
-	}
-	return nil
-}
-
-func (s *Service) ClearStoreMatchReviews(ctx context.Context, storeID int64) ([]uuid.UUID, error) {
-	postIDs, err := store.New(s.d.DB.Conn(ctx)).DeleteStorePendingReviews(ctx, storeID)
-	if err != nil {
-		return nil, fmt.Errorf("social：清除店家 %d 的重刊比對待審：%w", storeID, err)
-	}
-	slices.SortFunc(postIDs, uuid.UUID.Compare)
-	return postIDs, nil
-}
 
 type Party struct {
 	StoreID int64

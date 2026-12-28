@@ -873,10 +873,6 @@
       "message": "請先填寫聯絡信箱，再送出申請。",
       "description": "帳號沒有聯絡信箱時送出身分認證申請。"
     },
-    "CONTENT_MATCH_REVIEW_PENDING": {
-      "message": "這則內容正在審核中，審核完成前暫時無法發布。",
-      "description": "商品上架或貼文發布、排程時，內容的相符比對正在審核中。"
-    },
     "CONTENT_TAKEDOWN_ACTIVE": {
       "message": "這則內容已經有生效中的下架措施；請在該措施上操作，或先撤銷它。",
       "description": "建立內容下架措施時，目標內容已有生效中的內容下架措施；後台貼文頁與 moderation 決定共用。"

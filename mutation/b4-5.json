@@ -193,8 +193,8 @@
       "id": "contentmatch-ended-linked-account-filter",
       "stack": "go-integration",
       "file": "backend/internal/modules/contentmatch/internal/store/bank.sql.go",
-      "old": "WHERE linked_account_ids @> ARRAY[$1::bigint]\n      AND $2::text = ANY(applicable_kinds)\n      AND (ends_at IS NULL OR ends_at > $3::timestamptz)",
-      "new": "WHERE linked_account_ids @> ARRAY[$1::bigint]\n      AND $2::text = ANY(applicable_kinds)",
+      "old": "WHERE linked_account_ids @> ARRAY[$1::bigint]\n      AND $2::text = ANY(applicable_kinds)\n      AND ($3::uuid IS NULL OR measure_id = $3::uuid)\n      AND (ends_at IS NULL OR ends_at > $4::timestamptz)",
+      "new": "WHERE linked_account_ids @> ARRAY[$1::bigint]\n      AND $2::text = ANY(applicable_kinds)\n      AND ($3::uuid IS NULL OR measure_id = $3::uuid)\n      AND (ends_at IS NULL OR ends_at > $4::timestamptz OR TRUE)",
       "test": "internal/modules/contentmatch ^TestCandidatesApplyMeasureAndRetentionTimeWithoutCleanup$",
       "why": "措施結束後的保留期不可再把關聯帳號當候選；時間條件必須在清理 job 執行前也生效。"
     },
@@ -616,8 +616,8 @@
       "id": "b4-5g1c4a-assess-skips-open-review-dedup",
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/measure/match_review.go",
-      "old": "if activeMeasureID != uuid.Nil() || hasOpen {",
-      "new": "if activeMeasureID != uuid.Nil() || (hasOpen && false) {",
+      "old": "if activeMeasureID != uuid.Nil() || hasOpen && (!takeDown || open.MeasureID != nil) {",
+      "new": "if activeMeasureID != uuid.Nil() || false && hasOpen && (!takeDown || open.MeasureID != nil) {",
       "test": "internal/modules/moderation ^TestAssessRepostSkipsDuplicateReviewAndActiveTakedownBeforeRecordingEvent$",
       "why": "鎖後重檢 OPEN 待審避免重入寫入 match event 與重複待審列。"
     },
@@ -625,8 +625,8 @@
       "id": "b4-5g1c4a-assess-skips-match-review-opened-event",
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/measure/match_review.go",
-      "old": "if confidence == contentmatch.MatchConfidenceLow {\n\t\tif err := s.d.Content.OpenMatchReview(ctx, contentaction.ReviewOpening{ReviewID: reviewID, StoreID: owner.StoreID, Content: in.Content, EvidenceSnapshots: openedSnapshots}); err != nil {\n\t\t\treturn sanction.AssessRepostResult{}, err\n\t\t}\n",
-      "new": "if confidence == contentmatch.MatchConfidenceLow {\n",
+      "old": "if err := s.d.Content.OpenMatchReview(ctx, contentaction.ReviewOpening{ReviewID: reviewID, StoreID: owner.StoreID, Content: in.Content, EvidenceSnapshots: openedSnapshots}); err != nil {",
+      "new": "if err := error(nil); err != nil {",
       "test": "internal/modules/moderation ^TestLowConfidenceMatchReviewFreezesEvidenceAndConfirmReusesIt$",
       "why": "低信心待審不通知內容擁有者凍結並回傳證據快照。"
     },
@@ -667,31 +667,22 @@
       "why": "StoreRetired 需作廢 OPEN 待審並釋放其 MATCH_REVIEW preservation hold。"
     },
     {
-      "id": "b4-5g1c4b-predicate-drops-open-review",
+      "id": "b4-5g1c4b-predicate-drops-match-hold",
       "stack": "go",
       "file": "backend/internal/arch/catalogvis.go",
-      "old": " +\n\t\t\" AND NOT EXISTS (SELECT 1 FROM catalog.pending_match_reviews r WHERE r.product_id = \" + alias + \".id)\"",
+      "old": " +\n\t\t\" AND NOT EXISTS (SELECT 1 FROM catalog.match_holds r WHERE r.product_id = \" + alias + \".id)\"",
       "new": "",
       "test": "internal/arch ^TestCatalogBuyerQueriesMustCarryTheCanonicalPredicate$",
-      "why": "標準可見性條件必須含 OPEN 比對待審的排除。"
+      "why": "標準可見性條件不含扣住"
     },
     {
-      "id": "b4-5g1c4b-deduct-ignores-open-review",
+      "id": "b4-5g1c4b-deduct-ignores-match-hold",
       "stack": "go-integration",
       "file": "backend/internal/modules/catalog/internal/store/stock.sql.go",
-      "old": " AND NOT EXISTS (SELECT 1 FROM catalog.pending_match_reviews r WHERE r.product_id = p.id)",
+      "old": " AND NOT EXISTS (SELECT 1 FROM catalog.match_holds r WHERE r.product_id = p.id)",
       "new": "",
-      "test": "internal/app ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesProduct$",
-      "why": "OPEN 待審中的商品不能被扣庫存（買家面可見性閘門）。"
-    },
-    {
-      "id": "b4-5g1c4b-activate-ignores-open-review",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/catalog/internal/product/product.go",
-      "old": "\t\tif pending {\n",
-      "new": "\t\tif pending && false {\n",
-      "test": "internal/modules/catalog ^TestOpenMatchReviewBlocksActivationWithoutWrites$",
-      "why": "已有 OPEN 待審時上架要擋回 CONTENT_MATCH_REVIEW_PENDING 且零寫入。"
+      "test": "internal/app ^TestScreenHighConfidenceRepostIsTakenDownAutomatically$",
+      "why": "扣庫存不排除扣住的商品"
     },
     {
       "id": "b4-5g1c4b-activate-skips-screen",
@@ -735,7 +726,7 @@
       "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
       "old": "out.PDQHash, out.PDQQuality = slices.Clone(fp.Hash[:]), &quality",
       "new": "_, _ = fp, quality",
-      "test": "internal/app ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesProduct$",
+      "test": "internal/app ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndKeepsProductPublic$",
       "why": "待審快照要凍結各圖 PDQ。"
     },
     {
@@ -753,7 +744,7 @@
       "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
       "old": "\treturn s.holds.Place(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})",
       "new": "\t_ = row\n\treturn nil",
-      "test": "internal/app ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesProduct$",
+      "test": "internal/app ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndKeepsProductPublic$",
       "why": "待審快照要掛 MATCH_REVIEW 保全。"
     },
     {
@@ -762,7 +753,7 @@
       "file": "backend/internal/modules/moderation/content.go",
       "old": "return []reviewOwner{o.catalog, o.social}",
       "new": "return []reviewOwner{o.social}",
-      "test": "internal/app ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesProduct$",
+      "test": "internal/app ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndKeepsProductPublic$",
       "why": "開待審要通知 catalog 凍結快照。"
     },
     {
@@ -771,7 +762,7 @@
       "file": "backend/internal/modules/moderation/internal/repost/screen.go",
       "old": "EvidenceRef: &evidence,",
       "new": "EvidenceRef: func() *contentkind.EvidenceSnapshotRef { _ = evidence; return nil }(),",
-      "test": "internal/app ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesProduct$",
+      "test": "internal/app ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndKeepsProductPublic$",
       "why": "篩選要在評分當下凍結被計分的內容，並以 EvidenceRef 明確交給 seller；待審不得沒有快照。"
     },
     {
@@ -811,31 +802,13 @@
       "why": "下架期間改過內容，撤銷時要重排篩選。"
     },
     {
-      "id": "b4-5g1c4c-readable-ignores-open-review",
+      "id": "b4-5g1c4c-readable-ignores-match-hold",
       "stack": "go-integration",
       "file": "backend/internal/modules/social/internal/visibility/visibility.go",
-      "old": "postNotTakenDown(p), postNotUnderMatchReview(p), ",
+      "old": "postNotTakenDown(p), postNotHeld(p), ",
       "new": "postNotTakenDown(p), ",
-      "test": "internal/modules/moderation ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesPost$",
-      "why": "OPEN 比對待審中的貼文不得出現在公開讀取。"
-    },
-    {
-      "id": "b4-5g1c4c-publish-ignores-open-review",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/social/internal/post/post.go",
-      "old": "\t\tif err := s.rejectIfUnderReview(ctx, row.ID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif row.Status == string(model.StatusPublished) {",
-      "new": "\t\tif row.Status == string(model.StatusPublished) {",
-      "test": "internal/modules/social ^TestOpenMatchReviewBlocksPublishAndScheduleWithoutWrites$",
-      "why": "有 OPEN 待審時發布（含重送）要擋回 CONTENT_MATCH_REVIEW_PENDING。"
-    },
-    {
-      "id": "b4-5g1c4c-schedule-ignores-open-review",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/social/internal/post/schedule.go",
-      "old": "\t\tif err := s.rejectIfUnderReview(ctx, row.ID); err != nil {\n\t\t\treturn err\n\t\t}\n",
-      "new": "",
-      "test": "internal/modules/social ^TestOpenMatchReviewBlocksPublishAndScheduleWithoutWrites$",
-      "why": "有 OPEN 待審時排程發布要擋回 CONTENT_MATCH_REVIEW_PENDING，不寫排程。"
+      "test": "internal/modules/social ^TestHighConfidencePostIsHeldUntilTheSameContentIsReleased$",
+      "why": "買家面不排除扣住的貼文"
     },
     {
       "id": "b4-5g1c4c-publish-skips-screen",
@@ -870,7 +843,7 @@
       "file": "backend/internal/modules/social/internal/evidence/evidence.go",
       "old": "\t\t\timage.PDQHash, image.PDQQuality = slices.Clone(fp.Hash[:]), &quality",
       "new": "\t\t\t_ = quality",
-      "test": "internal/modules/moderation ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesPost$",
+      "test": "internal/modules/moderation ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndKeepsPostPublic$",
       "why": "篩選凍結的快照要帶當下圖片的 PDQ。"
     },
     {
@@ -888,15 +861,15 @@
       "file": "backend/internal/modules/social/internal/evidence/evidence.go",
       "old": "\treturn s.holds.Place(ctx, id, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})",
       "new": "\t_ = id\n\treturn nil",
-      "test": "internal/modules/moderation ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesPost$",
+      "test": "internal/modules/moderation ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndKeepsPostPublic$",
       "why": "開待審要替凍結快照掛 MATCH_REVIEW 保全。"
     },
     {
       "id": "b4-5g1c4c-since-ignored",
       "stack": "go-integration",
       "file": "backend/internal/modules/social/internal/evidence/matched.go",
-      "old": "return !found || frozen != postIdentity(row.SocialPost), nil",
-      "new": "return !found || frozen != postIdentity(row.SocialPost) || true, nil",
+      "old": "return !found || frozen != postIdentity(p), nil",
+      "new": "return !found || frozen != postIdentity(p) || true, nil",
       "test": "internal/modules/social ^TestClosingAReviewPublishesContentChangedOnlyWhenThePostDiffers$",
       "why": "帶快照的篩選 job 在內容沒變時不重篩。"
     },
@@ -904,19 +877,10 @@
       "id": "b4-5g1c4c-closed-skips-rescreen",
       "stack": "go-integration",
       "file": "backend/internal/modules/social/social.go",
-      "old": "if err := m.publishIfChanged(ctx, closing.Content.ID, closing.EvidenceRef); err != nil {",
-      "new": "if err := error(nil); err != nil {",
+      "old": "return m.publishIfChanged(ctx, closing.Content.ID, closing.EvidenceRef)",
+      "new": "return nil",
       "test": "internal/app ^TestReleasedPostReviewIsRescreenedOnlyWhenTheContentChanged$",
       "why": "放行後要排帶快照的篩選 job，待審期間改過的內容才會再被篩。"
-    },
-    {
-      "id": "b4-5g1c4c-screen-ignores-status",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/social/internal/evidence/matched.go",
-      "old": "model.PostStatus(p.Status) != model.StatusPublished || p.ImageAssetID == nil || postIdentity(p) != identity",
-      "new": "model.PostStatus(p.Status) == \"\" || p.ImageAssetID == nil || postIdentity(p) != identity",
-      "test": "internal/app ^TestPostUnpublishedBetweenMatchAndFreezeIsScreenedAgainWhenRepublished$",
-      "why": "未發布的貼文不篩選。"
     },
     {
       "id": "b4-5g2-confirm-drops-finding",

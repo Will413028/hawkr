@@ -48,7 +48,8 @@ func TestNewRequiresEveryMatchDependency(t *testing.T) {
 	}
 	cases := map[string]func(*ports){
 		"Fingerprints":        func(d *ports) { d.Fingerprints = nil },
-		"MatchCandidates":     func(d *ports) { d.MatchCandidates = nil },
+		"ContentMatch":        func(d *ports) { d.ContentMatch = nil },
+		"StoreIDsByAccount":   func(d *ports) { d.StoreIDsByAccount = nil },
 		"StoreAccount":        func(d *ports) { d.StoreAccount = nil },
 		"LockStoreNotRetired": func(d *ports) { d.LockStoreNotRetired = nil },
 	}

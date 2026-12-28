@@ -10,59 +10,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
-
-func (s *Service) MatchContent(ctx context.Context, productID uuid.UUID) (contentmatch.ContentHit, bool, error) {
-	var none contentmatch.ContentHit
-	if _, ok := db.TxFrom(ctx); ok {
-		return none, false, errors.New("catalog: content matching must run outside a transaction")
-	}
-	p, err := s.products.GetAdmin(ctx, productID)
-	if errors.Is(err, model.ErrProductNotFound) {
-		return none, false, nil
-	}
-	if err != nil {
-		return none, false, err
-	}
-	if p.Status == model.StatusDraft {
-		return none, false, nil
-	}
-	assetIDs := model.ImageAssetIDs(p)
-	if len(assetIDs) == 0 {
-		return none, false, nil
-	}
-	identity := model.ProductIdentity(p)
-	conn := s.db.Conn(ctx)
-	byAsset, err := s.fingerprints.ImageFingerprints(ctx, conn, assetIDs)
-	if err != nil {
-		return none, false, err
-	}
-	fingerprints := make([]contentmatch.ImageFingerprint, 0, len(byAsset))
-	for _, id := range assetIDs {
-		if fp, ok := byAsset[id]; ok {
-			fingerprints = append(fingerprints, contentmatch.ImageFingerprint{Hash: fp.Hash, Quality: fp.Quality})
-		}
-	}
-	if len(fingerprints) == 0 {
-		return none, false, nil
-	}
-	accountID, err := s.storeAccount(ctx, p.StoreID)
-	if err != nil {
-		return none, false, err
-	}
-	candidates, err := s.candidates.Candidates(ctx, s.now(), accountID, contentkind.Product)
-	if err != nil {
-		return none, false, err
-	}
-	hit, ok := contentmatch.BestMatch(candidates, fingerprints, p.Title)
-	if !ok {
-		return none, false, nil
-	}
-	return contentmatch.ContentHit{StoreID: p.StoreID, Identity: identity, MatchHit: hit}, true, nil
-}
 
 func (s *Service) FreezeMatched(ctx context.Context, productID uuid.UUID, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
 	var none contentkind.EvidenceSnapshotRef

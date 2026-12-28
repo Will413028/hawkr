@@ -1015,11 +1015,21 @@ const (
 type AssessRepostInput struct {
 	StoreID      int64
 	Content      contentkind.ContentRef
+	Identity     string
 	EvidenceRef  *contentkind.EvidenceSnapshotRef
 	Candidate    contentmatch.Candidate
 	PDQDistance  int16
 	TitleJaccard float64
+	ReviewOnly   bool
 }
+
+type RepostBackfillArgs struct {
+	MeasureID   uuid.UUID        `json:"measure_id"`
+	ContentKind contentkind.Kind `json:"content_kind"`
+	After       uuid.UUID        `json:"after"`
+}
+
+func (RepostBackfillArgs) Kind() string { return "moderation.backfill_repost" }
 
 type AssessRepostResult struct {
 	Action  AssessRepostAction

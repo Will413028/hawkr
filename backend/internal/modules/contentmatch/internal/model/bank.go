@@ -43,6 +43,7 @@ type Candidate struct {
 type MatchEventInput struct {
 	ContentKind    contentkind.Kind
 	ContentID      uuid.UUID
+	Identity       string
 	OwnerAccountID int64
 	Entry          Candidate
 	PDQDistance    int16
@@ -55,6 +56,7 @@ type MatchEvent struct {
 	CreatedAt        time.Time
 	ContentKind      contentkind.Kind
 	ContentID        uuid.UUID
+	Identity         string
 	OwnerAccountID   int64
 	BankEntryID      uuid.UUID
 	EntryMeasureID   uuid.UUID
@@ -67,4 +69,9 @@ type MatchEvent struct {
 
 func ValidContentKind(kind contentkind.Kind) bool {
 	return kind == contentkind.Product || kind == contentkind.Post
+}
+
+type SampleScope struct {
+	AccountIDs []int64
+	Kinds      []contentkind.Kind
 }

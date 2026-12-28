@@ -119,16 +119,11 @@ type Excerpt struct {
 	ThreadID   uuid.UUID
 }
 
-type CandidateSource interface {
-	Candidates(context.Context, time.Time, int64, contentkind.Kind) ([]contentmatch.Candidate, error)
-}
-
 type Service struct {
 	db           *db.DB
 	media        Media
 	fingerprints FingerprintReader
 	contentmatch ContentMatcher
-	candidates   CandidateSource
 	storeAccount func(context.Context, int64) (int64, error)
 	linkedIDs    func(context.Context, db.DBTX, int64) ([]int64, error)
 	reader       Reader
@@ -139,8 +134,8 @@ type Service struct {
 	newID        func() uuid.UUID
 }
 
-func New(database *db.DB, pres *preservation.Module, media Media, fingerprints FingerprintReader, matcher ContentMatcher, candidates CandidateSource, storeAccount func(context.Context, int64) (int64, error), linkedIDs func(context.Context, db.DBTX, int64) ([]int64, error), reader Reader, parties retention.PartyAccounts, now func() time.Time, newID func() uuid.UUID) *Service {
-	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, candidates: candidates, storeAccount: storeAccount, linkedIDs: linkedIDs, reader: reader, pres: pres, now: now, newID: newID}
+func New(database *db.DB, pres *preservation.Module, media Media, fingerprints FingerprintReader, matcher ContentMatcher, storeAccount func(context.Context, int64) (int64, error), linkedIDs func(context.Context, db.DBTX, int64) ([]int64, error), reader Reader, parties retention.PartyAccounts, now func() time.Time, newID func() uuid.UUID) *Service {
+	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, storeAccount: storeAccount, linkedIDs: linkedIDs, reader: reader, pres: pres, now: now, newID: newID}
 	s.holds = pevidence.Holds[preservation.Owner, preservation.Holder]{Registry: pres, Owner: preservation.OwnerSocial, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
 		return err

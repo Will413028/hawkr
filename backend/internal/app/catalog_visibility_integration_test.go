@@ -62,7 +62,7 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 	f.moderation = moderationOf(m)
 	subscribeSanctions(bus, f.moderation.Sanctions())
 	subscribeRepostQueue(bus, m.RepostQueue)
-	f.repostJob = moderation.NewRepost(moderation.RepostDeps{DB: d, Catalog: m.Catalog, Social: m.Social, Sanctions: f.moderation.Sanctions()})
+	f.repostJob = moderation.NewRepost(moderation.RepostDeps{DB: d, Jobs: m.Jobs, Catalog: m.Catalog, Social: m.Social, ContentMatch: m.ContentMatch, Sanctions: f.moderation.Sanctions()})
 	subscribeCatalogShippingProfiles(bus, f.catalog)
 	return f
 }

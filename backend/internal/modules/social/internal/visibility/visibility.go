@@ -80,14 +80,14 @@ func postNotTakenDown(p *table.PostsTable) BoolExpression {
 	return NOT(EXISTS(SELECT(t.PostID).FROM(t).WHERE(t.PostID.EQ(p.ID))))
 }
 
-func postNotUnderMatchReview(p *table.PostsTable) BoolExpression {
-	m := table.PendingMatchReviews.AS("mr")
-	return NOT(EXISTS(SELECT(m.PostID).FROM(m).WHERE(m.PostID.EQ(p.ID))))
+func postNotHeld(p *table.PostsTable) BoolExpression {
+	h := table.MatchHolds.AS("mh")
+	return NOT(EXISTS(SELECT(h.PostID).FROM(h).WHERE(h.PostID.EQ(p.ID))))
 }
 
 func ReadablePosts(alias string, at time.Time, v Viewer) Posts {
 	p := table.Posts.AS(alias)
-	return Posts{T: p, cond: and(PostPublished(p), postNotTakenDown(p), postNotUnderMatchReview(p), StoreExposable(at, p.StoreID), storeNotBlocked(v, p.StoreID))}
+	return Posts{T: p, cond: and(PostPublished(p), postNotTakenDown(p), postNotHeld(p), StoreExposable(at, p.StoreID), storeNotBlocked(v, p.StoreID))}
 }
 
 func OwnerPosts(alias string, storeID int64) Posts {

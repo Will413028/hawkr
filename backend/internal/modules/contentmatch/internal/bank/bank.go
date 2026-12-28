@@ -118,11 +118,15 @@ func (s *Service) RevokeMeasure(ctx context.Context, measureID uuid.UUID) (int64
 	return s.queries(ctx).RevokeMeasureEntries(ctx, measureID)
 }
 
-func (s *Service) Candidates(ctx context.Context, at time.Time, accountID int64, kind contentkind.Kind) ([]model.Candidate, error) {
+func (s *Service) Candidates(ctx context.Context, at time.Time, accountID int64, kind contentkind.Kind, onlyMeasureID uuid.UUID) ([]model.Candidate, error) {
 	if at.IsZero() || accountID <= 0 || !model.ValidContentKind(kind) {
 		return nil, errors.New("contentmatch: invalid candidate query")
 	}
-	rows, err := s.queries(ctx).CandidateBankEntries(ctx, store.CandidateBankEntriesParams{AccountID: accountID, Kind: string(kind), At: at.UTC()})
+	var only *uuid.UUID
+	if onlyMeasureID != uuid.Nil() {
+		only = &onlyMeasureID
+	}
+	rows, err := s.queries(ctx).CandidateBankEntries(ctx, store.CandidateBankEntriesParams{AccountID: accountID, Kind: string(kind), At: at.UTC(), OnlyMeasureID: only})
 	if err != nil {
 		return nil, err
 	}
@@ -145,11 +149,11 @@ func (s *Service) RecordMatchEvent(ctx context.Context, in model.MatchEventInput
 	if err := requireWrite(ctx); err != nil {
 		return model.MatchEvent{}, err
 	}
-	if !model.ValidContentKind(in.ContentKind) || in.ContentID == uuid.Nil() || in.OwnerAccountID <= 0 || in.Entry.ID == uuid.Nil() || in.Entry.MeasureID == uuid.Nil() || in.Entry.RootMeasureID == uuid.Nil() || in.Entry.ContentID == uuid.Nil() || !model.ValidContentKind(in.Entry.ContentKind) || in.PDQDistance < 0 || in.PDQDistance > 256 || math.IsNaN(in.TitleJaccard) || in.TitleJaccard < 0 || in.TitleJaccard > 1 || in.CreatedAt.IsZero() {
+	if !model.ValidContentKind(in.ContentKind) || in.ContentID == uuid.Nil() || in.Identity == "" || in.OwnerAccountID <= 0 || in.Entry.ID == uuid.Nil() || in.Entry.MeasureID == uuid.Nil() || in.Entry.RootMeasureID == uuid.Nil() || in.Entry.ContentID == uuid.Nil() || !model.ValidContentKind(in.Entry.ContentKind) || in.PDQDistance < 0 || in.PDQDistance > 256 || math.IsNaN(in.TitleJaccard) || in.TitleJaccard < 0 || in.TitleJaccard > 1 || in.CreatedAt.IsZero() {
 		return model.MatchEvent{}, errors.New("contentmatch: invalid match event")
 	}
 	event := model.MatchEvent{
-		ID: s.newID(), CreatedAt: in.CreatedAt.UTC(), ContentKind: in.ContentKind, ContentID: in.ContentID,
+		ID: s.newID(), CreatedAt: in.CreatedAt.UTC(), ContentKind: in.ContentKind, ContentID: in.ContentID, Identity: in.Identity,
 		OwnerAccountID: in.OwnerAccountID, BankEntryID: in.Entry.ID, EntryMeasureID: in.Entry.MeasureID,
 		RootMeasureID: in.Entry.RootMeasureID, EntryContentKind: in.Entry.ContentKind, EntryContentID: in.Entry.ContentID,
 		PDQDistance: in.PDQDistance, TitleJaccard: in.TitleJaccard,
@@ -158,7 +162,7 @@ func (s *Service) RecordMatchEvent(ctx context.Context, in model.MatchEventInput
 		return model.MatchEvent{}, errors.New("contentmatch: match event ID is required")
 	}
 	if err := s.queries(ctx).InsertMatchEvent(ctx, store.InsertMatchEventParams{
-		ID: event.ID, CreatedAt: event.CreatedAt, ContentKind: string(event.ContentKind), ContentID: event.ContentID,
+		ID: event.ID, CreatedAt: event.CreatedAt, ContentKind: string(event.ContentKind), ContentID: event.ContentID, ContentIdentity: event.Identity,
 		OwnerAccountID: event.OwnerAccountID, BankEntryID: event.BankEntryID, EntryMeasureID: event.EntryMeasureID,
 		RootMeasureID: event.RootMeasureID, EntryContentKind: string(event.EntryContentKind), EntryContentID: event.EntryContentID,
 		PdqDistance: event.PDQDistance, TitleJaccard: event.TitleJaccard,
@@ -179,7 +183,7 @@ func (s *Service) MatchEventsByEntryMeasure(ctx context.Context, measureID uuid.
 	result := make([]model.MatchEvent, len(rows))
 	for i, row := range rows {
 		result[i] = model.MatchEvent{
-			ID: row.ID, CreatedAt: row.CreatedAt, ContentKind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID,
+			ID: row.ID, CreatedAt: row.CreatedAt, ContentKind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID, Identity: row.ContentIdentity,
 			OwnerAccountID: row.OwnerAccountID, BankEntryID: row.BankEntryID, EntryMeasureID: row.EntryMeasureID,
 			RootMeasureID: row.RootMeasureID, EntryContentKind: contentkind.Kind(row.EntryContentKind), EntryContentID: row.EntryContentID,
 			PDQDistance: row.PdqDistance, TitleJaccard: row.TitleJaccard,
@@ -200,7 +204,7 @@ func (s *Service) MatchEventByID(ctx context.Context, id uuid.UUID) (model.Match
 		return model.MatchEvent{}, err
 	}
 	return model.MatchEvent{
-		ID: row.ID, CreatedAt: row.CreatedAt, ContentKind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID,
+		ID: row.ID, CreatedAt: row.CreatedAt, ContentKind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID, Identity: row.ContentIdentity,
 		OwnerAccountID: row.OwnerAccountID, BankEntryID: row.BankEntryID, EntryMeasureID: row.EntryMeasureID,
 		RootMeasureID: row.RootMeasureID, EntryContentKind: contentkind.Kind(row.EntryContentKind), EntryContentID: row.EntryContentID,
 		PDQDistance: row.PdqDistance, TitleJaccard: row.TitleJaccard,
@@ -220,10 +224,50 @@ func (s *Service) CleanupExpired(ctx context.Context) (int64, error) {
 		if err != nil {
 			return err
 		}
-		changed = cleared + deleted
+		orphaned, err := q.DeleteOrphanedMatchReleases(ctx, linkedIDCleanupBatchSize)
+		if err != nil {
+			return err
+		}
+		changed = cleared + deleted + orphaned
 		return nil
 	})
 	return changed, err
+}
+
+func (s *Service) RecordRelease(ctx context.Context, matchEventID uuid.UUID) error {
+	if err := requireWrite(ctx); err != nil {
+		return err
+	}
+	if matchEventID == uuid.Nil() {
+		return errors.New("contentmatch: invalid match release")
+	}
+	return s.queries(ctx).InsertMatchRelease(ctx, matchEventID)
+}
+
+func (s *Service) ReleasedRootMeasures(ctx context.Context, kind contentkind.Kind, contentID uuid.UUID, identity string) ([]uuid.UUID, error) {
+	return s.queries(ctx).ReleasedRootMeasures(ctx, store.ReleasedRootMeasuresParams{ContentKind: string(kind), ContentID: contentID, ContentIdentity: identity})
+}
+
+func (s *Service) SampleScope(ctx context.Context, measureID uuid.UUID) (model.SampleScope, error) {
+	var scope model.SampleScope
+	if measureID == uuid.Nil() {
+		return scope, errors.New("contentmatch: invalid sample query")
+	}
+	rows, err := s.queries(ctx).MeasureSamples(ctx, measureID)
+	if err != nil {
+		return scope, err
+	}
+	for _, row := range rows {
+		scope.AccountIDs = append(append(scope.AccountIDs, row.OwnerAccountID), row.LinkedAccountIds...)
+		for _, kind := range row.ApplicableKinds {
+			scope.Kinds = append(scope.Kinds, contentkind.Kind(kind))
+		}
+	}
+	slices.Sort(scope.AccountIDs)
+	scope.AccountIDs = slices.Compact(scope.AccountIDs)
+	slices.Sort(scope.Kinds)
+	scope.Kinds = slices.Compact(scope.Kinds)
+	return scope, nil
 }
 
 func requireWrite(ctx context.Context) error {

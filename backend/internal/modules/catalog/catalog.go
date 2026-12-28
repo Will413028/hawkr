@@ -233,7 +233,6 @@ var (
 
 	ErrActiveRequiresGalleryImage = model.ErrActiveRequiresGalleryImage
 	ErrActiveMeasure              = model.ErrActiveMeasure
-	ErrMatchReviewPending         = model.ErrMatchReviewPending
 	ErrEvidenceSnapshotNotFound   = evidence.ErrNotFound
 	ErrInvalidInput               = model.ErrInvalidInput
 
@@ -291,6 +290,11 @@ type Deps struct {
 	Preservation *preservation.Module
 }
 
+type contentMatcher interface {
+	evidence.ContentMatcher
+	product.Matcher
+}
+
 type ports struct {
 	DB *db.DB
 
@@ -299,7 +303,7 @@ type ports struct {
 	Now                     func() time.Time
 	Media                   model.Media
 	Fingerprints            evidence.FingerprintReader
-	ContentMatch            evidence.ContentMatcher
+	ContentMatch            contentMatcher
 	MeasureLinkedAccountIDs func(context.Context, db.DBTX, int64) ([]int64, error)
 	Events                  *events.Bus
 	ShippingFeeConfigured   func(context.Context, int64) (bool, error)
@@ -309,7 +313,7 @@ type ports struct {
 	LockStoreNotRetired     func(context.Context, int64) error
 	StoreCurrency           func(context.Context, int64) (string, error)
 	Jobs                    jobs.Enqueuer
-	MatchCandidates         evidence.CandidateSource
+	StoreIDsByAccount       func(context.Context, int64) ([]int64, error)
 
 	BuyerAccounts  func(context.Context, []int64) (map[int64]int64, error)
 	BuyerNotClosed func(context.Context, int64) error
@@ -340,7 +344,7 @@ func portsOf(d Deps) ports {
 		Preservation: d.Preservation,
 		DB:           d.DB, Events: d.Events, Jobs: d.Jobs, NewID: d.NewID, Now: d.Now, Logger: d.Logger, StoreAccounts: seller.AccountLookup(d.DB),
 		Media: d.Media, Fingerprints: d.Media,
-		ContentMatch: d.ContentMatch, MatchCandidates: d.ContentMatch,
+		ContentMatch: d.ContentMatch, StoreIDsByAccount: d.Seller.StoreIDsByAccount,
 		BuyerAccounts: buyer.AccountLookup(d.DB),
 		BuyerNotClosed: func(ctx context.Context, buyerID int64) error {
 			_, err := d.Buyer.ProfileByBuyerID(ctx, buyerID)
@@ -384,16 +388,19 @@ func newModule(d ports) *Module {
 	if d.Fingerprints == nil {
 		panic("catalog：Fingerprints 是必要的")
 	}
-	if d.MatchCandidates == nil {
-		panic("catalog：MatchCandidates 是必要的")
+	if d.ContentMatch == nil {
+		panic("catalog：ContentMatch 是必要的")
+	}
+	if d.StoreIDsByAccount == nil {
+		panic("catalog：StoreIDsByAccount 是必要的")
 	}
 	if d.StoreAccount == nil {
 		panic("catalog：StoreAccount 是必要的")
 	}
 	gate := retention.NewStoreGate(d.Preservation, d.StoreAccounts)
 	rs := restock.New(restock.Deps{Preservation: d.Preservation, DB: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, Jobs: d.Jobs, Events: d.Events, BuyerAccounts: d.BuyerAccounts, BuyerNotClosed: d.BuyerNotClosed})
-	products := product.New(product.Deps{Gate: gate, DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, ShippingFeeSet: d.ShippingFeeConfigured, ProfileInStore: d.ShippingProfileInStore, LockStore: d.LockStoreNotRetired, StoreCurrency: d.StoreCurrency, Jobs: d.Jobs})
-	ev := evidence.New(d.DB, d.Preservation, d.Media, d.Fingerprints, d.ContentMatch, d.MatchCandidates, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount, d.StoreAccounts)
+	products := product.New(product.Deps{Gate: gate, DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, ShippingFeeSet: d.ShippingFeeConfigured, ProfileInStore: d.ShippingProfileInStore, LockStore: d.LockStoreNotRetired, StoreCurrency: d.StoreCurrency, Jobs: d.Jobs, Matcher: d.ContentMatch, Fingerprints: d.Fingerprints, StoreAccount: d.StoreAccount, StoreIDsByAccount: d.StoreIDsByAccount})
+	ev := evidence.New(d.DB, d.Preservation, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount, d.StoreAccounts)
 	tax := taxonomy.New(taxonomy.Deps{DB: d.DB})
 	return &Module{
 		collection: collection.New(collection.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Audit: adminaudit.New(d.DB, d.Now), Categories: tax, Products: products}),
@@ -457,7 +464,7 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 }
 
 func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
-	if err := m.product.ClearStoreMatchReviews(ctx, e.StoreID); err != nil {
+	if err := m.product.ClearStoreHolds(ctx, e.StoreID); err != nil {
 		return err
 	}
 	return product.EnqueueRetiredStore(ctx, m.jobs, e.StoreID)
@@ -483,8 +490,16 @@ func (m *Module) AddEvidenceWorkers(workers *river.Workers) { evidence.AddWorker
 
 func (m *Module) EvidencePeriodicJobs() []*river.PeriodicJob { return evidence.PeriodicJobs() }
 
-func (m *Module) MatchContent(ctx context.Context, productID uuid.UUID) (contentmatch.ContentHit, bool, error) {
-	return m.evidence.MatchContent(ctx, productID)
+func (m *Module) MatchContent(ctx context.Context, productID, onlyMeasureID uuid.UUID) (contentmatch.ContentHit, error) {
+	return m.product.MatchContent(ctx, productID, onlyMeasureID)
+}
+
+func (m *Module) ReleaseHold(ctx context.Context, productID uuid.UUID, identity string) error {
+	return m.product.ReleaseHold(ctx, productID, identity)
+}
+
+func (m *Module) ListScreenable(ctx context.Context, accountIDs []int64, after uuid.UUID, limit int32) ([]uuid.UUID, error) {
+	return m.product.ListScreenable(ctx, accountIDs, after, limit)
 }
 
 func (m *Module) FreezeMatched(ctx context.Context, productID uuid.UUID, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
@@ -492,13 +507,7 @@ func (m *Module) FreezeMatched(ctx context.Context, productID uuid.UUID, identit
 }
 
 func (m *Module) CloseMatchReview(ctx context.Context, closing contentaction.ReviewClosing) error {
-	if closing.Content.Kind != contentkind.Product {
-		return nil
-	}
-	if err := m.product.CloseMatchReview(ctx, closing.ReviewID); err != nil {
-		return err
-	}
-	if !closing.ContentAllowed {
+	if closing.Content.Kind != contentkind.Product || !closing.ContentAllowed {
 		return nil
 	}
 	return m.publishIfChanged(ctx, closing.Content.ID, closing.EvidenceRef)
@@ -537,9 +546,6 @@ func (m *Module) publishIfChanged(ctx context.Context, productID uuid.UUID, sinc
 func (m *Module) OpenMatchReview(ctx context.Context, opening contentaction.ReviewOpening) error {
 	if opening.Content.Kind != contentkind.Product {
 		return nil
-	}
-	if err := m.product.OpenMatchReview(ctx, opening.Content.ID, opening.ReviewID); err != nil {
-		return err
 	}
 	return m.evidence.OnMatchReviewOpened(ctx, opening)
 }

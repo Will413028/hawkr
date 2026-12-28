@@ -52,7 +52,6 @@ var (
 
 	ErrActiveRequiresGalleryImage = errors.New("catalog: an active product needs at least one gallery image")
 	ErrActiveMeasure              = errors.New("catalog: product is covered by an active measure")
-	ErrMatchReviewPending         = errors.New("catalog: product has an open content match review")
 
 	ErrInvalidInput = errors.New("catalog: invalid input")
 

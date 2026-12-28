@@ -2,12 +2,20 @@ package contentmatch
 
 import (
 	"math"
+	"slices"
+	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/textsim"
 )
 
 type MatchConfidence string
+
+const (
+	maxHighDistance       = 17
+	maxReviewableDistance = 31
+)
 
 const (
 	MatchConfidenceNone MatchConfidence = "NONE"
@@ -31,47 +39,69 @@ func Classify(pdqDistance int16, titleJaccard float64) MatchConfidence {
 	if pdqDistance < 0 || pdqDistance > 256 || math.IsNaN(titleJaccard) || titleJaccard < 0 || titleJaccard > 1 {
 		return MatchConfidenceNone
 	}
-	if pdqDistance <= 17 {
+	if pdqDistance <= maxHighDistance {
 		return MatchConfidenceHigh
 	}
-	if pdqDistance <= 31 && titleJaccard >= 0.50 {
+	if pdqDistance <= maxReviewableDistance && titleJaccard >= 0.50 {
 		return MatchConfidenceLow
 	}
 	return MatchConfidenceNone
 }
 
+type Content struct {
+	Kind         contentkind.Kind
+	ID           uuid.UUID
+	Identity     string
+	AccountID    int64
+	Title        string
+	Fingerprints []ImageFingerprint
+}
+
 type ContentHit struct {
 	StoreID  int64
 	Identity string
+	Found    bool
 	MatchHit
 }
 
-func BestMatch(candidates []Candidate, fingerprints []ImageFingerprint, title string) (MatchHit, bool) {
+const minUsableQuality = 50
+
+func usableFingerprints(fingerprints []ImageFingerprint) []ImageFingerprint {
+	return slices.DeleteFunc(slices.Clone(fingerprints), func(f ImageFingerprint) bool { return f.Quality < minUsableQuality })
+}
+
+func withoutReleased(candidates []Candidate, releasedRoots []uuid.UUID) []Candidate {
+	if len(releasedRoots) == 0 {
+		return candidates
+	}
+	return slices.DeleteFunc(slices.Clone(candidates), func(c Candidate) bool { return slices.Contains(releasedRoots, c.RootMeasureID) })
+}
+
+func bestMatch(candidates []Candidate, fingerprints []ImageFingerprint, title string) (MatchHit, bool) {
 	var best MatchHit
 	found := false
-	for _, fingerprint := range fingerprints {
-		if fingerprint.Quality <= 49 {
+	usable := usableFingerprints(fingerprints)
+	for _, candidate := range candidates {
+		if candidate.Quality < minUsableQuality {
 			continue
 		}
-		for _, candidate := range candidates {
-			if candidate.Quality <= 49 {
-				continue
-			}
-			distance := pdq.Hamming(fingerprint.Hash, candidate.Fingerprint)
-			if distance < 0 || distance > 256 {
-				continue
-			}
-			pdqDistance := int16(distance)
-			similarity := textsim.Similarity(title, candidate.Title)
-			confidence := Classify(pdqDistance, similarity)
-			if confidence == MatchConfidenceNone {
-				continue
-			}
-			hit := MatchHit{Candidate: candidate, PDQDistance: pdqDistance, TitleJaccard: similarity, Confidence: confidence}
-			if !found || betterHit(hit, best) {
-				best = hit
-				found = true
-			}
+		distance := 257
+		for _, fingerprint := range usable {
+			distance = min(distance, pdq.Hamming(fingerprint.Hash, candidate.Fingerprint))
+		}
+		if distance < 0 || distance > maxReviewableDistance {
+			continue
+		}
+		pdqDistance := int16(distance)
+		similarity := textsim.Similarity(title, candidate.Title)
+		confidence := Classify(pdqDistance, similarity)
+		if confidence == MatchConfidenceNone {
+			continue
+		}
+		hit := MatchHit{Candidate: candidate, PDQDistance: pdqDistance, TitleJaccard: similarity, Confidence: confidence}
+		if !found || betterHit(hit, best) {
+			best = hit
+			found = true
 		}
 	}
 	return best, found

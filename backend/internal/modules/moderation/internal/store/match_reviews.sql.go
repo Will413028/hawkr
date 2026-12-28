@@ -238,25 +238,6 @@ func (q *Queries) ConfirmedMatchReviewsToReopenByEvents(ctx context.Context, arg
 	return items, nil
 }
 
-const hasOpenMatchReview = `-- name: HasOpenMatchReview :one
-SELECT EXISTS (
-    SELECT 1 FROM moderation.match_reviews
-    WHERE content_kind = $1::text AND content_id = $2::uuid AND status = 'OPEN'
-)
-`
-
-type HasOpenMatchReviewParams struct {
-	ContentKind string
-	ContentID   uuid.UUID
-}
-
-func (q *Queries) HasOpenMatchReview(ctx context.Context, arg HasOpenMatchReviewParams) (bool, error) {
-	row := q.db.QueryRow(ctx, hasOpenMatchReview, arg.ContentKind, arg.ContentID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const insertMatchReview = `-- name: InsertMatchReview :one
 INSERT INTO moderation.match_reviews (
     id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id, measure_id, status,
@@ -434,6 +415,43 @@ func (q *Queries) MatchReviewsByIDs(ctx context.Context, ids []uuid.UUID) ([]Mod
 		return nil, err
 	}
 	return items, nil
+}
+
+const openMatchReviewOfContent = `-- name: OpenMatchReviewOfContent :one
+SELECT id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id, measure_id, status, version, opened_at, due_at, created_at, updated_at, closed_at, closed_by_admin_id, closed_by_system_cause FROM moderation.match_reviews
+WHERE content_kind = $1::text AND content_id = $2::uuid AND status = 'OPEN'
+`
+
+type OpenMatchReviewOfContentParams struct {
+	ContentKind string
+	ContentID   uuid.UUID
+}
+
+func (q *Queries) OpenMatchReviewOfContent(ctx context.Context, arg OpenMatchReviewOfContentParams) (ModerationMatchReview, error) {
+	row := q.db.QueryRow(ctx, openMatchReviewOfContent, arg.ContentKind, arg.ContentID)
+	var i ModerationMatchReview
+	err := row.Scan(
+		&i.ID,
+		&i.MatchEventID,
+		&i.StoreID,
+		&i.AccountID,
+		&i.SourceMeasureID,
+		&i.ContentKind,
+		&i.ContentID,
+		&i.EvidenceOwnerKind,
+		&i.EvidenceSnapshotID,
+		&i.MeasureID,
+		&i.Status,
+		&i.Version,
+		&i.OpenedAt,
+		&i.DueAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ClosedAt,
+		&i.ClosedByAdminID,
+		&i.ClosedBySystemCause,
+	)
+	return i, err
 }
 
 const openMatchReviewsOfMeasures = `-- name: OpenMatchReviewsOfMeasures :many

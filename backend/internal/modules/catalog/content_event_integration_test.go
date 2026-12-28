@@ -10,6 +10,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
@@ -27,42 +28,67 @@ func keepImages(p Product, title string, f *productFixture) ProductInput {
 	return in
 }
 
-func (f *productFixture) openReview(productID uuid.UUID) {
-	f.t.Helper()
-	if _, err := f.d.Pool().Exec(f.ct, `INSERT INTO catalog.pending_match_reviews (product_id, review_id) VALUES ($1, $2)`, productID, uuid.NewV7()); err != nil {
-		f.t.Fatal(err)
-	}
+type switchableMatches struct {
+	noMatches
+	high *bool
 }
 
-func TestOpenMatchReviewBlocksActivationWithoutWrites(t *testing.T) {
+func (m switchableMatches) Match(context.Context, contentmatch.Content, uuid.UUID) (contentmatch.MatchHit, bool, error) {
+	return contentmatch.MatchHit{Confidence: contentmatch.MatchConfidenceHigh}, *m.high, nil
+}
+
+func TestHighConfidenceMatchHoldsTheProductFromPublicReads(t *testing.T) {
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	draft := f.create(storeID, acct, f.input("待審草稿"))
-	f.openReview(draft.ID)
-	_, err := f.m.SetProductStatus(f.ct, storeID, draft.ID, draft.Version, StatusActive, nil)
-	if !errors.Is(err, ErrMatchReviewPending) {
-		t.Fatalf("有 OPEN 待審時上架 err = %v，預期 ErrMatchReviewPending", err)
+	high := true
+	deps := f.deps(f.d, f.media)
+	deps.ContentMatch = switchableMatches{high: &high}
+	m := newModule(deps)
+	draft := f.create(storeID, acct, f.input("重刊商品"))
+	if err := setStatusP(m, f.ct, storeID, draft.ID, StatusActive); err != nil {
+		t.Fatalf("高信心命中時上架應照常成功：%v", err)
 	}
-	after := f.mustProduct(storeID, draft.ID)
-	if after.Status != StatusDraft || after.Version != draft.Version || after.FirstPublishedAt != nil {
-		t.Fatalf("被擋的上架改了商品：status=%s version=%d→%d first=%v", after.Status, draft.Version, after.Version, after.FirstPublishedAt)
+	readable := func() bool {
+		t.Helper()
+		_, err := m.PublicProduct(f.ct, draft.ID, f.clock())
+		if err != nil && !errors.Is(err, ErrProductNotFound) {
+			t.Fatal(err)
+		}
+		return err == nil
 	}
-	if got := f.content.changed(); len(got) != 0 {
-		t.Fatalf("被擋的上架排了內容事件：%v", got)
+	if readable() {
+		t.Fatal("高信心命中的商品讀得到")
 	}
-
-	live := f.active(storeID, acct, f.input("已上架"))
-	before := f.mustProduct(storeID, live.ID)
-	f.openReview(live.ID)
-	_, err = f.m.SetProductStatus(f.ct, storeID, live.ID, before.Version, StatusActive, nil)
-	if !errors.Is(err, ErrMatchReviewPending) {
-		t.Fatalf("已上架且有 OPEN 待審時再上架 err = %v，預期 ErrMatchReviewPending", err)
+	hit, err := m.MatchContent(f.ct, draft.ID, uuid.Nil())
+	if err != nil {
+		t.Fatal(err)
 	}
-	if again := f.mustProduct(storeID, live.ID); again.Version != before.Version {
-		t.Fatalf("被擋的重複上架改了版本 %d→%d", before.Version, again.Version)
+	if err := m.ReleaseHold(f.ct, draft.ID, "another identity"); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := f.m.SetProductStatus(f.ct, storeID, live.ID, before.Version, StatusArchived, nil); err != nil {
-		t.Fatalf("有 OPEN 待審時下架應照常：%v", err)
+	if readable() {
+		t.Fatal("識別值不同的解除放行了扣住的商品")
+	}
+	if err := m.ReleaseHold(f.ct, draft.ID, hit.Identity); err != nil {
+		t.Fatal(err)
+	}
+	if !readable() {
+		t.Fatal("識別值相同的解除沒有放行商品")
+	}
+	cur := f.mustProduct(storeID, draft.ID)
+	if _, err := updateP(m, f.ct, storeID, media.Uploader{ID: acct}, draft.ID, keepImages(cur, "仍命中的新標題", f)); err != nil {
+		t.Fatal(err)
+	}
+	if readable() {
+		t.Fatal("改內容後仍高信心，商品卻讀得到")
+	}
+	high = false
+	cur = f.mustProduct(storeID, draft.ID)
+	if _, err := updateP(m, f.ct, storeID, media.Uploader{ID: acct}, draft.ID, keepImages(cur, "乾淨的標題", f)); err != nil {
+		t.Fatal(err)
+	}
+	if !readable() {
+		t.Fatal("改成沒命中的內容後商品仍讀不到")
 	}
 }
 

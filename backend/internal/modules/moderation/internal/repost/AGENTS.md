@@ -1,6 +1,6 @@
 # moderation/internal/repost
 
-重刊比對的排程與處置：唯一的 job `moderation.screen_content`，商品與貼文共用，行為規格見模組規格 §9。
+重刊比對的排程與處置：`moderation.screen_content`（儲存與回掃命中）與 `moderation.backfill_repost`（分頁回掃），商品與貼文共用，行為規格見模組規格 §9。
 
 ## 不變量
 

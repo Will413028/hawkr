@@ -11,7 +11,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch/internal/bank"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
@@ -32,6 +31,8 @@ type MatchEventInput = model.MatchEventInput
 
 type MatchEvent = model.MatchEvent
 
+type SampleScope = model.SampleScope
+
 type Deps struct {
 	DB    *db.DB
 	Now   func() time.Time
@@ -40,6 +41,7 @@ type Deps struct {
 
 type Module struct {
 	bank *bank.Service
+	now  func() time.Time
 }
 
 func Migrations() fs.FS {
@@ -52,7 +54,7 @@ func Migrations() fs.FS {
 
 func New(d Deps) *Module {
 	required.Deps("contentmatch.New", map[string]bool{"DB": d.DB == nil, "Now": d.Now == nil, "NewID": d.NewID == nil})
-	return &Module{bank: bank.New(bank.Deps{DB: d.DB, Now: d.Now, NewID: d.NewID})}
+	return &Module{bank: bank.New(bank.Deps{DB: d.DB, Now: d.Now, NewID: d.NewID}), now: d.Now}
 }
 
 func (m *Module) Register(ctx context.Context, in Registration) error {
@@ -71,8 +73,30 @@ func (m *Module) RevokeMeasure(ctx context.Context, measureID uuid.UUID) (int64,
 	return m.bank.RevokeMeasure(ctx, measureID)
 }
 
-func (m *Module) Candidates(ctx context.Context, at time.Time, accountID int64, kind contentkind.Kind) ([]Candidate, error) {
-	return m.bank.Candidates(ctx, at, accountID, kind)
+func (m *Module) Match(ctx context.Context, content Content, onlyMeasureID uuid.UUID) (MatchHit, bool, error) {
+	var none MatchHit
+	usable := usableFingerprints(content.Fingerprints)
+	if len(usable) == 0 {
+		return none, false, nil
+	}
+	candidates, err := m.bank.Candidates(ctx, m.now(), content.AccountID, content.Kind, onlyMeasureID)
+	if err != nil || len(candidates) == 0 {
+		return none, false, err
+	}
+	released, err := m.bank.ReleasedRootMeasures(ctx, content.Kind, content.ID, content.Identity)
+	if err != nil {
+		return none, false, err
+	}
+	hit, ok := bestMatch(withoutReleased(candidates, released), usable, content.Title)
+	return hit, ok, nil
+}
+
+func (m *Module) RecordRelease(ctx context.Context, matchEventID uuid.UUID) error {
+	return m.bank.RecordRelease(ctx, matchEventID)
+}
+
+func (m *Module) SampleScope(ctx context.Context, measureID uuid.UUID) (SampleScope, error) {
+	return m.bank.SampleScope(ctx, measureID)
 }
 
 func (m *Module) RecordMatchEvent(ctx context.Context, in MatchEventInput) (MatchEvent, error) {

@@ -2,15 +2,15 @@
 
 ## 職責
 
-下架內容的指紋庫（bank）、候選查詢、比對命中事件與分級門檻。行為規格的唯一來源是 `backend/docs/modules/contentmatch.md`。
+下架內容的指紋庫（bank）、單一比對入口與分級、比對命中事件與人工放行紀錄。行為規格的唯一來源是 `backend/docs/modules/contentmatch.md`。
 
 ## 擁有的資料
 
-schema `contentmatch`（`db/schema.sql`）：`bank_entries` 保存受處分內容圖片的 PDQ、標題、根措施、適用內容種類、處分當下的帳號範圍與措施期限；`match_events` 保存不可變命中快照。這不是證據保全，證據由內容 owner 保存。
+schema `contentmatch`（`db/schema.sql`）：`bank_entries` 保存受處分內容圖片的 PDQ、標題、根措施、適用內容種類、處分當下的帳號範圍與措施期限；`match_events` 保存不可變命中快照（含內容識別）；`match_releases` 保存人工放行過的（內容、內容識別、根來源措施）。這不是證據保全，證據由內容 owner 保存。
 
 ## 發布的讀取介面
 
-無 `pub_*`。跨模組讀取走 `Module` 的 `Candidates`、`MatchEventByID`、`MatchEventsByEntryMeasure`。
+無 `pub_*`。跨模組讀取走 `Module` 的 `Match`、`SampleScope`、`MatchEventByID`、`MatchEventsByEntryMeasure`。
 
 ## 模組內部結構
 
@@ -31,6 +31,7 @@ schema `contentmatch`（`db/schema.sql`）：`bank_entries` 保存受處分內�
 - 圖片解碼與指紋儲存：`media`。
 - 觸發比對、凍結證據與公開阻擋：`catalog`、`social`。
 - 待審、措施與人工判定：`moderation`。
+- 扣住內容（`match_holds`）：`catalog`、`social`。
 - 關聯帳號的計算：`seller`。
 
 ## 決策紀錄

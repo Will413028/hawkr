@@ -1,0 +1,148 @@
+package post
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+)
+
+type Matcher interface {
+	Match(context.Context, contentmatch.Content, uuid.UUID) (contentmatch.MatchHit, bool, error)
+}
+
+type FingerprintReader interface {
+	ImageFingerprints(context.Context, db.DBTX, []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error)
+}
+
+func (s *Service) MatchContent(ctx context.Context, postID, onlyMeasureID uuid.UUID) (contentmatch.ContentHit, error) {
+	row, err := s.q(ctx).GetPost(ctx, postID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return contentmatch.ContentHit{}, nil
+	}
+	if err != nil {
+		return contentmatch.ContentHit{}, err
+	}
+	return s.matchPost(ctx, row.SocialPost, onlyMeasureID)
+}
+
+func (s *Service) matchPost(ctx context.Context, p store.SocialPost, onlyMeasureID uuid.UUID) (contentmatch.ContentHit, error) {
+	var out contentmatch.ContentHit
+	if model.PostStatus(p.Status) == model.StatusDraft || p.ImageAssetID == nil {
+		return out, nil
+	}
+	out.StoreID, out.Identity = p.StoreID, model.ContentIdentity(p.Body, model.ImageIDs(p.ImageAssetID)...)
+	byAsset, err := s.d.Fingerprints.ImageFingerprints(ctx, s.d.DB.Conn(ctx), []uuid.UUID{*p.ImageAssetID})
+	if err != nil {
+		return out, err
+	}
+	var fingerprints []contentmatch.ImageFingerprint
+	if fp, ok := byAsset[*p.ImageAssetID]; ok {
+		fingerprints = append(fingerprints, contentmatch.ImageFingerprint{Hash: fp.Hash, Quality: fp.Quality})
+	}
+	accountID, err := s.d.StoreAccount(ctx, p.StoreID)
+	if err != nil {
+		return out, err
+	}
+	out.MatchHit, out.Found, err = s.d.Matcher.Match(ctx, contentmatch.Content{
+		Kind: contentkind.Post, ID: p.ID, Identity: out.Identity, AccountID: accountID, Title: p.Body, Fingerprints: fingerprints,
+	}, onlyMeasureID)
+	return out, err
+}
+
+func (s *Service) holdIfMatched(ctx context.Context, postID uuid.UUID) error {
+	p, err := s.q(ctx).LockPost(ctx, postID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("social：鎖定要比對的貼文 %s：%w", postID, err)
+	}
+	hit, err := s.matchPost(ctx, p, uuid.Nil())
+	if err != nil {
+		return fmt.Errorf("social：比對貼文 %s：%w", postID, err)
+	}
+	if hit.Found && hit.Confidence == contentmatch.MatchConfidenceHigh {
+		held, err := s.q(ctx).InsertMatchHold(ctx, store.InsertMatchHoldParams{PostID: postID, CreatedAt: s.d.Now().UTC()})
+		if err != nil {
+			return fmt.Errorf("social：扣住貼文 %s：%w", postID, err)
+		}
+		if held == 0 {
+			return nil
+		}
+		return s.d.Cache.BustPost(ctx, postID, p.StoreID)
+	}
+	return s.deleteHold(ctx, postID, p.StoreID)
+}
+
+func (s *Service) deleteHold(ctx context.Context, postID uuid.UUID, storeID int64) error {
+	released, err := s.q(ctx).DeleteMatchHold(ctx, postID)
+	if err != nil {
+		return fmt.Errorf("social：解除貼文 %s 的扣住：%w", postID, err)
+	}
+	if released == 0 {
+		return nil
+	}
+	return s.d.Cache.BustPost(ctx, postID, storeID)
+}
+
+func (s *Service) ReleaseHold(ctx context.Context, postID uuid.UUID, identity string) error {
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		p, err := s.q(ctx).LockPost(ctx, postID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("social：鎖定貼文 %s：%w", postID, err)
+		}
+		if model.ContentIdentity(p.Body, model.ImageIDs(p.ImageAssetID)...) != identity {
+			return nil
+		}
+		return s.deleteHold(ctx, postID, p.StoreID)
+	})
+}
+
+func (s *Service) ClearStoreHolds(ctx context.Context, storeID int64) error {
+	postIDs, err := s.q(ctx).DeleteStoreMatchHolds(ctx, storeID)
+	if err != nil {
+		return fmt.Errorf("social：清除店家 %d 的扣住：%w", storeID, err)
+	}
+	slices.SortFunc(postIDs, uuid.UUID.Compare)
+	for _, postID := range postIDs {
+		if err := s.d.Cache.BustPost(ctx, postID, storeID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) ListScreenable(ctx context.Context, accountIDs []int64, after uuid.UUID, limit int32) ([]uuid.UUID, error) {
+	var storeIDs []int64
+	for _, accountID := range accountIDs {
+		ids, err := s.d.StoreIDsByAccount(ctx, accountID)
+		if err != nil {
+			return nil, err
+		}
+		storeIDs = append(storeIDs, ids...)
+	}
+	slices.Sort(storeIDs)
+	storeIDs = slices.Compact(storeIDs)
+	if len(storeIDs) == 0 {
+		return nil, nil
+	}
+	ids, err := s.q(ctx).ListScreenablePosts(ctx, store.ListScreenablePostsParams{StoreIds: storeIDs, AfterID: after, PageSize: limit})
+	if err != nil {
+		return nil, fmt.Errorf("social：列出可比對的貼文：%w", err)
+	}
+	return ids, nil
+}

@@ -28,9 +28,9 @@ WHERE ((((((c.actor_kind != 'BUYER') OR ((NOT (EXISTS (SELECT 1 FROM buyer.pub_b
                       FROM social.content_takedowns AS td
                       WHERE td.post_id = cp.id
                  )))) AND (NOT (EXISTS (
-                      SELECT mr.post_id AS "mr.post_id"
-                      FROM social.pending_match_reviews AS mr
-                      WHERE mr.post_id = cp.id
+                      SELECT mh.post_id AS "mh.post_id"
+                      FROM social.match_holds AS mh
+                      WHERE mh.post_id = cp.id
                  )))) AND (EXISTS (SELECT 1 FROM seller.pub_exposable_stores($7::timestamp with time zone) AS pub WHERE pub.store_id = cp.store_id))) AND (NOT (EXISTS (SELECT 1 FROM buyer.pub_blocked_stores() AS pub WHERE pub.blocker_buyer_id = $8::bigint AND ((store_id = cp.store_id)))))) AND (cp.id = $9::uuid)
       ))) AND (v.visible OR (EXISTS (
            SELECT r.id AS "r.id"

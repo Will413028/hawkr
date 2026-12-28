@@ -89,11 +89,11 @@ func TestRetiringTwoStoresWithPendingPostsAndProductsKeepsLockOrder(t *testing.T
 			exec(`INSERT INTO moderation.match_reviews (id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, opened_at, due_at, created_at, updated_at)
 				VALUES ($1, uuidv7(), $2, $3, $4, $5, $6, $7::timestamptz, $7::timestamptz + interval '2 days', $7::timestamptz, $7::timestamptz)`,
 				reviewID, storeID, account, source.Measure.ID, string(kind), contentID, now)
-			pending := `INSERT INTO catalog.pending_match_reviews (product_id, review_id) VALUES ($1, $2)`
+			pending := `INSERT INTO catalog.match_holds (product_id, created_at) VALUES ($1, now())`
 			if kind == contentkind.Post {
-				pending = `INSERT INTO social.pending_match_reviews (post_id, review_id) VALUES ($1, $2)`
+				pending = `INSERT INTO social.match_holds (post_id, created_at) VALUES ($1, now())`
 			}
-			exec(pending, contentID, reviewID)
+			exec(pending, contentID)
 		}
 		exec(`WITH closure AS (INSERT INTO seller.store_closures (store_id, closed_at) VALUES ($1, $2)),
 			reason AS (INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, requested_at, cancel_unshipped_orders) VALUES ($1, $2, 'ACCOUNT_OWNER', '00000000-0000-0000-0000-000000000000', $2, false))
@@ -107,8 +107,8 @@ func TestRetiringTwoStoresWithPendingPostsAndProductsKeepsLockOrder(t *testing.T
 		}
 		return n
 	}
-	if count("catalog.pending_match_reviews") != 2 || count("social.pending_match_reviews") != 2 {
-		t.Fatal("兩家各要有一件待審商品與一篇待審貼文")
+	if count("catalog.match_holds") != 2 || count("social.match_holds") != 2 {
+		t.Fatal("兩家各要有一件扣住的商品與一篇扣住的貼文")
 	}
 
 	if _, err := m.Seller.PurgePII(ctx); err != nil {
@@ -120,8 +120,8 @@ func TestRetiringTwoStoresWithPendingPostsAndProductsKeepsLockOrder(t *testing.T
 	if n := count("moderation.match_reviews WHERE status = 'VOIDED'"); n != 4 {
 		t.Fatalf("作廢的待審 = %d，預期 4", n)
 	}
-	if n := count("catalog.pending_match_reviews") + count("social.pending_match_reviews"); n != 0 {
-		t.Fatalf("作廢後擁有者仍有 %d 列待審", n)
+	if n := count("catalog.match_holds") + count("social.match_holds"); n != 0 {
+		t.Fatalf("退場後擁有者仍有 %d 列扣住", n)
 	}
 	if errs := checker.Errors(); len(errs) != 0 {
 		t.Fatalf("lockorder checker 無法分析 SQL：%v", errs)

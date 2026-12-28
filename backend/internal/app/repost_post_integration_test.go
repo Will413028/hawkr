@@ -30,7 +30,7 @@ type repostPosts struct {
 func newRepostPosts(t *testing.T) *repostPosts {
 	t.Helper()
 	f := newDispositionFixture(t)
-	r := &repostPosts{dispositionFixture: f, job: moderation.NewRepost(moderation.RepostDeps{DB: f.d, Catalog: f.m.Catalog, Social: f.m.Social, Sanctions: moderationOf(f.m).Sanctions()})}
+	r := &repostPosts{dispositionFixture: f, job: moderation.NewRepost(moderation.RepostDeps{DB: f.d, Jobs: f.m.Jobs, Catalog: f.m.Catalog, Social: f.m.Social, ContentMatch: f.m.ContentMatch, Sanctions: moderationOf(f.m).Sanctions()})}
 	r.accountID, r.storeID = f.store()
 	for i := range r.hash {
 		r.hash[i] = byte(i * 37)
@@ -197,7 +197,9 @@ func TestRepostFromARevokedSourceLeavesNoSnapshotAndNoReview(t *testing.T) {
 	}
 	secure := r.count(`SELECT count(*) FROM media.assets WHERE visibility = 'SECURE'`)
 	requests := r.count(`SELECT count(*) FROM media.asset_copy_requests`)
-	r.screen(r.args(p))
+	if err := r.job.Screen(context.Background(), r.args(p)); err == nil {
+		t.Fatal("樣本還在、來源卻一直無效時要回錯讓工作重試")
+	}
 	if r.reviews(p) != 0 || r.snapshots(p) != 0 {
 		t.Fatalf("來源已撤銷仍留下待審 %d、快照 %d", r.reviews(p), r.snapshots(p))
 	}
@@ -249,23 +251,13 @@ func TestPostEditedBetweenMatchAndFreezeIsLeftToItsOwnJob(t *testing.T) {
 	}
 }
 
-func TestPostUnpublishedBetweenMatchAndFreezeIsScreenedAgainWhenRepublished(t *testing.T) {
+func TestPostUnpublishedBetweenMatchAndFreezeIsStillScreened(t *testing.T) {
 	t.Parallel()
 	r := newRepostPosts(t)
 	p := r.repost(4)
-	_, marker := repostJobs(t, r.d, p, 0)
 	screenWhileStoreIsHeld(t, r.d, r.job, r.args(p), r.storeID, func() { r.publication(p, false) })
-	if r.takedowns(p) != 0 || r.snapshots(p) != 0 {
-		t.Fatalf("已取消發布仍處置：下架 %d、快照 %d", r.takedowns(p), r.snapshots(p))
-	}
-	r.publication(p, true)
-	queued, _ := repostJobs(t, r.d, p, marker)
-	if len(queued) != 1 {
-		t.Fatalf("重新發布排了 %d 個比對工作，預期 1", len(queued))
-	}
-	r.screen(queued[0])
 	if r.takedowns(p) != 1 {
-		t.Fatalf("重新發布後沒有下架：%d", r.takedowns(p))
+		t.Fatalf("取消發布的貼文仍是可比對內容，沒有下架：%d", r.takedowns(p))
 	}
 }
 

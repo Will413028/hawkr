@@ -22,9 +22,9 @@ WHERE (((((p.status = 'PUBLISHED') AND (p.deleted_at IS NULL)) AND (NOT (EXISTS 
            FROM social.content_takedowns AS td
            WHERE td.post_id = p.id
       )))) AND (NOT (EXISTS (
-           SELECT mr.post_id AS "mr.post_id"
-           FROM social.pending_match_reviews AS mr
-           WHERE mr.post_id = p.id
+           SELECT mh.post_id AS "mh.post_id"
+           FROM social.match_holds AS mh
+           WHERE mh.post_id = p.id
       )))) AND (EXISTS (SELECT 1 FROM seller.pub_exposable_stores($1::timestamp with time zone) AS pub WHERE pub.store_id = p.store_id))) AND (ROW(p.published_at, p.id) < ROW($2::timestamp with time zone, $3::uuid))
 ORDER BY p.published_at DESC, p.id DESC
 LIMIT $4;

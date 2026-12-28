@@ -28,15 +28,6 @@
    "why": "查表認不得店家停業的 reason：聊天雙方看不到句子"
   },
   {
-   "id": "content-match-review-lookup-key-broken",
-   "stack": "go",
-   "file": "backend/internal/httpapi/internal/text/text_gen.go",
-   "old": "case \"CONTENT_MATCH_REVIEW_PENDING\":",
-   "new": "case \"CONTENT_MATCH_REVIEW_PENDING_X\":",
-   "test": "internal/httpapi/rpc ^TestCatalogImageChatAndAssistantReasonsRenderTheirSentencePerLocale$",
-   "why": "查表認不得比對待審的 reason：發布被擋時沒有句子"
-  },
-  {
    "id": "account-suspended-lookup-key-broken",
    "stack": "go",
    "file": "backend/internal/httpapi/internal/text/text_gen.go",
@@ -98,15 +89,6 @@
    "new": "apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the store is closed and cannot receive messages\")",
    "test": "internal/modules/im/internal/write ^TestClosedGuard$",
    "why": "傳訊被停業店家擋下時少了 reason"
-  },
-  {
-   "id": "social-match-review-reason-dropped",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/social/internal/post/post.go",
-   "old": "apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the post has a pending content match review\").WithReason(apperr.ReasonContentMatchReviewPending)",
-   "new": "apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the post has a pending content match review\")",
-   "test": "internal/modules/social ^TestOpenMatchReviewBlocksPublishAndScheduleWithoutWrites$",
-   "why": "貼文待審被擋時少了 reason"
   },
   {
    "id": "chat-end-store-closed-reason-dropped",

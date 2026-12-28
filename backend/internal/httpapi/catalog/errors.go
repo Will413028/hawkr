@@ -166,8 +166,6 @@ func failure(ctx context.Context, err error, paths rpc.FieldPaths) error {
 		return apperr.ForUser(apperr.KindFailedPrecondition, catalog.ActiveRequiresGalleryImageText(ctx))
 	case errors.Is(err, catalog.ErrActiveMeasure):
 		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the product has an active takedown measure and cannot be republished").WithReason(apperr.ReasonProductHasActiveMeasure)
-	case errors.Is(err, catalog.ErrMatchReviewPending):
-		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the product has a pending content match review").WithReason(apperr.ReasonContentMatchReviewPending)
 	case errors.As(err, &shortage):
 		return apperr.ForUser(apperr.KindFailedPrecondition, catalog.StockBelowZeroText(ctx))
 	case errors.As(err, &mismatch):

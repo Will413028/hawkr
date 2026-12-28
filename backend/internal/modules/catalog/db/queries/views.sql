@@ -2,7 +2,7 @@
 INSERT INTO catalog.product_views (store_id, view_day, product_id, viewer_key)
 SELECT p.store_id, sqlc.arg(view_day)::date, p.id, sqlc.arg(viewer_key)::bytea
 FROM catalog.products p
-WHERE p.id = sqlc.arg(product_id) AND p.store_id <> sqlc.arg(own_store_id)::bigint AND p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM catalog.content_takedowns t WHERE t.product_id = p.id) AND NOT EXISTS (SELECT 1 FROM catalog.pending_match_reviews r WHERE r.product_id = p.id)
+WHERE p.id = sqlc.arg(product_id) AND p.store_id <> sqlc.arg(own_store_id)::bigint AND p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM catalog.content_takedowns t WHERE t.product_id = p.id) AND NOT EXISTS (SELECT 1 FROM catalog.match_holds r WHERE r.product_id = p.id)
 ON CONFLICT DO NOTHING;
 
 -- name: CountProductViews :one

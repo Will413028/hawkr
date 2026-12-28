@@ -13,8 +13,8 @@
    "id": "social-readable-ignores-takedown",
    "stack": "go-integration",
    "file": "backend/internal/modules/social/internal/visibility/visibility.go",
-   "old": "and(PostPublished(p), postNotTakenDown(p), postNotUnderMatchReview(p),",
-   "new": "and(PostPublished(p), postNotUnderMatchReview(p),",
+   "old": "postNotTakenDown(p), postNotHeld(p), ",
+   "new": "postNotHeld(p), ",
    "test": "internal/modules/social ^TestContentTakedownHidesTheContentAndRevokeRestoresItImmediately$",
    "why": "公開貼文讀取不看下架"
   },
@@ -37,22 +37,22 @@
    "why": "訊息清單不看下架"
   },
   {
-   "id": "catalog-deduct-ignores-pending-review",
+   "id": "catalog-deduct-ignores-match-hold",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/stock.sql.go",
-   "old": " AND NOT EXISTS (SELECT 1 FROM catalog.pending_match_reviews r WHERE r.product_id = p.id)",
-   "new": " AND NOT EXISTS (SELECT 1 FROM catalog.pending_match_reviews r WHERE r.product_id = p.id AND FALSE)",
-   "test": "internal/app ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesProduct$",
-   "why": "扣庫存不看待審"
+   "old": " AND NOT EXISTS (SELECT 1 FROM catalog.match_holds r WHERE r.product_id = p.id)",
+   "new": " AND NOT EXISTS (SELECT 1 FROM catalog.match_holds r WHERE r.product_id = p.id AND FALSE)",
+   "test": "internal/app ^TestScreenHighConfidenceRepostIsTakenDownAutomatically$",
+   "why": "扣庫存不排除扣住的商品"
   },
   {
-   "id": "social-readable-ignores-pending-review",
+   "id": "social-readable-ignores-match-hold",
    "stack": "go-integration",
    "file": "backend/internal/modules/social/internal/visibility/visibility.go",
-   "old": "postNotTakenDown(p), postNotUnderMatchReview(p), StoreExposable",
-   "new": "postNotTakenDown(p), StoreExposable",
-   "test": "internal/modules/moderation ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesPost$",
-   "why": "公開貼文讀取不看待審"
+   "old": "postNotTakenDown(p), postNotHeld(p), ",
+   "new": "postNotTakenDown(p), ",
+   "test": "internal/modules/social ^TestHighConfidencePostIsHeldUntilTheSameContentIsReleased$",
+   "why": "買家面不排除扣住的貼文"
   },
   {
    "id": "seller-reopen-does-not-notify",
@@ -60,7 +60,7 @@
    "file": "backend/internal/modules/moderation/internal/measure/revoke.go",
    "old": "release.openings = append(release.openings, opened)",
    "new": "_ = opened",
-   "test": "internal/modules/moderation ^TestReviewReopenedByARevocationIsPendingUntilItsOwnTakedownIsRevoked$",
+   "test": "internal/modules/moderation ^TestReviewReopenedByARevocationStaysOpenUntilItsOwnTakedownIsRevoked$",
    "why": "重新打開待審不通知擁有者"
   }
  ]

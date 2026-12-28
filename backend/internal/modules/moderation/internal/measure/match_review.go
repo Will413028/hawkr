@@ -101,13 +101,16 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in sanction.AssessRepost
 	} else if err != nil {
 		return sanction.AssessRepostResult{}, err
 	}
-	hasOpen, err := q.HasOpenMatchReview(ctx, store.HasOpenMatchReviewParams{
+	open, err := q.OpenMatchReviewOfContent(ctx, store.OpenMatchReviewOfContentParams{
 		ContentKind: string(in.Content.Kind), ContentID: in.Content.ID,
 	})
-	if err != nil {
+	hasOpen := !errors.Is(err, pgx.ErrNoRows)
+	if err != nil && hasOpen {
 		return sanction.AssessRepostResult{}, err
 	}
-	if activeMeasureID != uuid.Nil() || hasOpen {
+	confidence := contentmatch.Classify(in.PDQDistance, in.TitleJaccard)
+	takeDown := confidence == contentmatch.MatchConfidenceHigh && !in.ReviewOnly
+	if activeMeasureID != uuid.Nil() || hasOpen && (!takeDown || open.MeasureID != nil) {
 		return sanction.AssessRepostResult{Action: sanction.AssessActionNone}, nil
 	}
 	cal, err := s.d.Calendar.Load(ctx)
@@ -120,17 +123,16 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in sanction.AssessRepost
 		return sanction.AssessRepostResult{}, sanction.ErrCalendarCoverage
 	}
 	event, err := s.d.ContentMatch.RecordMatchEvent(ctx, contentmatch.MatchEventInput{
-		ContentKind: in.Content.Kind, ContentID: in.Content.ID, OwnerAccountID: owner.AccountID,
+		ContentKind: in.Content.Kind, ContentID: in.Content.ID, Identity: in.Identity, OwnerAccountID: owner.AccountID,
 		Entry: in.Candidate, PDQDistance: in.PDQDistance, TitleJaccard: in.TitleJaccard, CreatedAt: now,
 	})
 	if err != nil {
 		return sanction.AssessRepostResult{}, err
 	}
-	confidence := contentmatch.Classify(in.PDQDistance, in.TitleJaccard)
 	var measureID *uuid.UUID
 	reviewID := uuid.NewV7()
 	evidenceRef := in.EvidenceRef
-	if confidence == contentmatch.MatchConfidenceHigh {
+	if takeDown {
 		created, err := s.createContentMatchInTx(ctx, sanction.CreateContentMatchMeasureInput{
 			MatchEventID: event.ID, StoreID: owner.StoreID, Statement: text.MeasureContentMatchAutoStatement().String(),
 			DerivedFromMeasureID: root.ID, Takedown: sanction.ContentTakedown{Contents: []sanction.TakedownContent{{ContentRef: in.Content, EvidenceRef: in.EvidenceRef}}},
@@ -145,22 +147,22 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in sanction.AssessRepost
 			evidenceRef = &v
 		}
 	}
+	if hasOpen {
+		cause := string(sanction.MeasureSystemCauseContentMatch)
+		if _, err := q.CloseMatchReview(ctx, store.CloseMatchReviewParams{ID: open.ID, Status: string(sanction.MatchReviewVoided), SystemCause: &cause, Now: &now}); err != nil {
+			return sanction.AssessRepostResult{}, err
+		}
+	}
 	openedSnapshots := make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef)
 	if evidenceRef != nil {
 		openedSnapshots[in.Content] = *evidenceRef
 	}
-	if confidence == contentmatch.MatchConfidenceLow {
-		if err := s.d.Content.OpenMatchReview(ctx, contentaction.ReviewOpening{ReviewID: reviewID, StoreID: owner.StoreID, Content: in.Content, EvidenceSnapshots: openedSnapshots}); err != nil {
-			return sanction.AssessRepostResult{}, err
-		}
-		if ref, ok := openedSnapshots[in.Content]; ok {
-			v := ref
-			evidenceRef = &v
-		}
-	} else {
-		if err := s.d.Content.OpenMatchReview(ctx, contentaction.ReviewOpening{ReviewID: reviewID, StoreID: owner.StoreID, Content: in.Content, EvidenceSnapshots: openedSnapshots}); err != nil {
-			return sanction.AssessRepostResult{}, err
-		}
+	if err := s.d.Content.OpenMatchReview(ctx, contentaction.ReviewOpening{ReviewID: reviewID, StoreID: owner.StoreID, Content: in.Content, EvidenceSnapshots: openedSnapshots}); err != nil {
+		return sanction.AssessRepostResult{}, err
+	}
+	if ref, ok := openedSnapshots[in.Content]; ok && !takeDown {
+		v := ref
+		evidenceRef = &v
 	}
 	var evidenceOwnerKind *string
 	var evidenceSnapshotID *uuid.UUID
@@ -199,7 +201,20 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in sanction.AssessRepost
 	}
 	out.Action = sanction.AssessActionAutoTakedown
 	out.Measure = &created
+	if hasOpen {
+		if err := s.releaseReviewHold(ctx, open); err != nil {
+			return sanction.AssessRepostResult{}, err
+		}
+	}
 	return out, nil
+}
+
+func (s *Service) releaseReviewHold(ctx context.Context, review store.ModerationMatchReview) error {
+	hold, ok, err := reviewHold(review)
+	if err != nil || !ok {
+		return err
+	}
+	return s.pres.Release(ctx, hold.owner, hold.holder)
 }
 
 func repostAccounts(owner seller.StoreStanding, root, entry store.ModerationMeasure) []int64 {
@@ -256,6 +271,9 @@ func repostSource(ctx context.Context, q *store.Queries, candidate contentmatch.
 func validateAssessRepost(in sanction.AssessRepostInput) error {
 	if err := sanction.Positive(in.StoreID); err != nil {
 		return err
+	}
+	if in.Identity == "" {
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "content identity is required").On("Identity")
 	}
 	if (in.Content.Kind != contentkind.Product && in.Content.Kind != contentkind.Post) || in.Content.ID == uuid.Nil() {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "content kind or id is invalid").On("Content")
@@ -455,6 +473,9 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 			now := s.now()
 			var resolvedMeasure *sanction.Measure
 			if in.Decision == sanction.MatchReviewRelease {
+				if err := s.d.ContentMatch.RecordRelease(ctx, lockedReview.MatchEventID); err != nil {
+					return err
+				}
 				open := lockedReview
 				closeReview := func(ctx context.Context) error {
 					if open.MeasureID != nil && note != nil {
@@ -503,6 +524,11 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 					return err
 				}
 				resolvedMeasure = measure
+				if lockedReview.MeasureID != nil {
+					if err := s.enqueueBackfill(ctx, *lockedReview.MeasureID); err != nil {
+						return err
+					}
+				}
 				var measureID *uuid.UUID
 				if measure != nil {
 					measureID = &measure.ID

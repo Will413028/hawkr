@@ -9,7 +9,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
@@ -71,9 +70,9 @@ func (w *repostWorld) openReview(postID uuid.UUID) (reviewID, snapshotID uuid.UU
 	t := w.t()
 	t.Helper()
 	ctx := context.Background()
-	hit, ok, err := w.module.MatchContent(ctx, postID)
+	hit, err := w.module.MatchContent(ctx, postID, uuid.Nil())
 	must(t, err)
-	if !ok {
+	if !hit.Found {
 		t.Fatalf("重刊貼文 %s 沒有比中來源", postID)
 	}
 	reviewID = uuid.NewV7()
@@ -165,42 +164,59 @@ func TestPublishingWritesPublishContentChanged(t *testing.T) {
 	}
 }
 
-func TestOpenMatchReviewBlocksPublishAndScheduleWithoutWrites(t *testing.T) {
+func TestAnOpenReviewLeavesThePostPublicAndPublishable(t *testing.T) {
+	t.Parallel()
+	w := newRepostWorld(t)
+	p := w.repost(w.near(24))
+	w.openReview(p.ID)
+	if !w.publiclyReadable(p.ID) {
+		t.Fatal("待審中的貼文讀不到，預期照常公開")
+	}
+	down := w.unpublished(p.ID)
+	st := w.store(t, w.storeID)
+	mustV[social.Post](t)(w.module.PublishPost(context.Background(), st, p.ID, down.Version, nil))
+	if !w.publiclyReadable(p.ID) {
+		t.Fatal("有待審時重新發布後讀不到")
+	}
+}
+
+func (w *repostWorld) publiclyReadable(id uuid.UUID) bool {
+	w.t().Helper()
+	readable := mustV[map[uuid.UUID]bool](w.t())(w.module.PubliclyReadablePosts(context.Background(), []uuid.UUID{id}))
+	return readable[id]
+}
+
+func (w *repostWorld) publishWith(hash pdq.Hash) social.Post {
+	t := w.t()
+	t.Helper()
+	ctx := context.Background()
+	st := w.store(t, w.storeID)
+	draft := mustV[social.Post](t)(w.module.CreatePost(ctx, st, social.CreatePostInput{Body: repostBody, ImageToken: uuid.NewV7().String()}, nil))
+	w.setPDQ(draft.ID, hash, 80)
+	return mustV[social.Post](t)(w.module.PublishPost(ctx, st, draft.ID, draft.Version, nil))
+}
+
+func TestHighConfidencePostIsHeldUntilTheSameContentIsReleased(t *testing.T) {
 	t.Parallel()
 	w := newRepostWorld(t)
 	ctx := context.Background()
-	st := w.store(t, w.storeID)
-	p := w.repost(w.near(24))
-	w.openReview(p.ID)
-
-	before := w.mine(p.ID)
-	_, err := w.module.PublishPost(ctx, st, p.ID, before.Version, nil)
-	if apperr.KindOf(err) != apperr.KindFailedPrecondition || reasonOf(err) != apperr.ReasonContentMatchReviewPending {
-		t.Fatalf("已發布且有待審時重送發布 err = %v，預期 CONTENT_MATCH_REVIEW_PENDING", err)
+	held := w.publishWith(w.near(2))
+	if w.publiclyReadable(held.ID) {
+		t.Fatal("高信心重刊的貼文在背景工作前就讀得到")
 	}
-	if again := w.mine(p.ID); again.Version != before.Version {
-		t.Fatalf("被擋的重送發布改了版本 %d→%d", before.Version, again.Version)
+	hit, err := w.module.MatchContent(ctx, held.ID, uuid.Nil())
+	must(t, err)
+	must(t, w.module.ReleaseHold(ctx, held.ID, "another identity"))
+	if w.publiclyReadable(held.ID) {
+		t.Fatal("識別值不同的解除放行了扣住的貼文")
 	}
-
-	down := w.unpublished(p.ID)
-	changes := w.changes(p.ID)
-	_, err = w.module.PublishPost(ctx, st, p.ID, down.Version, nil)
-	if reasonOf(err) != apperr.ReasonContentMatchReviewPending {
-		t.Fatalf("有待審時發布 err = %v，預期 CONTENT_MATCH_REVIEW_PENDING", err)
+	must(t, w.module.ReleaseHold(ctx, held.ID, hit.Identity))
+	if !w.publiclyReadable(held.ID) {
+		t.Fatal("識別值相同的解除沒有放行貼文")
 	}
-	_, err = w.module.SchedulePost(ctx, st, social.SchedulePostInput{PostID: p.ID, Version: down.Version, PublishAt: w.clock().Add(social.MinScheduleLead * 2), By: social.ScheduledBy{Kind: social.ScheduleByOwner}}, nil)
-	if reasonOf(err) != apperr.ReasonContentMatchReviewPending {
-		t.Fatalf("有待審時排程 err = %v，預期 CONTENT_MATCH_REVIEW_PENDING", err)
-	}
-	after := w.mine(p.ID)
-	if after.Status != social.StatusUnpublished || after.Version != down.Version {
-		t.Fatalf("被擋的發布或排程改了貼文：status=%s version=%d→%d", after.Status, down.Version, after.Version)
-	}
-	if got := w.changes(p.ID); got != changes {
-		t.Fatalf("被擋的發布排了內容事件：%d→%d", changes, got)
-	}
-	if got := w.scalar(t, `SELECT count(*) FROM social.post_schedules WHERE post_id = $1`, p.ID); got != 0 {
-		t.Fatalf("被擋的排程寫了 %d 筆排程", got)
+	low := w.publishWith(w.near(24))
+	if !w.publiclyReadable(low.ID) {
+		t.Fatal("低信心的貼文被扣住")
 	}
 }
 
@@ -228,14 +244,6 @@ func TestOpenedReviewHoldsItsSnapshotAgainstCleanup(t *testing.T) {
 	if got := w.scalar(t, `SELECT count(*) FROM media.asset_deletion_requests`); got <= requestsBefore {
 		t.Fatalf("清掉快照時沒有對 SECURE 副本請求刪除：%d → %d", requestsBefore, got)
 	}
-}
-
-func reasonOf(err error) apperr.Reason {
-	var e *apperr.Error
-	if errors.As(err, &e) {
-		return e.Reason
-	}
-	return apperr.Reason{}
 }
 
 func TestClosingAReviewPublishesContentChangedOnlyWhenThePostDiffers(t *testing.T) {

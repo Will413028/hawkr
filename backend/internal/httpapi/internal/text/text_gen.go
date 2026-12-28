@@ -1218,14 +1218,6 @@ func ReasonContactEmailRequired(l uitext.Locale) uitext.Message {
 	return uitext.CatalogMessage("httpapi.reasons.CONTACT_EMAIL_REQUIRED", uitext.ZhTW, "請先填寫聯絡信箱，再送出申請。")
 }
 
-func ReasonContentMatchReviewPending(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("httpapi.reasons.CONTENT_MATCH_REVIEW_PENDING", uitext.EN, "This content is under review and cannot be published until the review is complete.")
-	}
-	return uitext.CatalogMessage("httpapi.reasons.CONTENT_MATCH_REVIEW_PENDING", uitext.ZhTW, "這則內容正在審核中，審核完成前暫時無法發布。")
-}
-
 func ReasonContentTakedownActive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1920,8 +1912,6 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonCheckoutVoucherUnavailable(l), true
 	case "CONTACT_EMAIL_REQUIRED":
 		return ReasonContactEmailRequired(l), true
-	case "CONTENT_MATCH_REVIEW_PENDING":
-		return ReasonContentMatchReviewPending(l), true
 	case "CONTENT_TAKEDOWN_ACTIVE":
 		return ReasonContentTakedownActive(l), true
 	case "COUPON_CAMPAIGN_NOT_ACTIVE":

@@ -9,53 +9,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
-
-func (s *Service) MatchContent(ctx context.Context, postID uuid.UUID) (contentmatch.ContentHit, bool, error) {
-	var none contentmatch.ContentHit
-	if _, ok := db.TxFrom(ctx); ok {
-		return none, false, errors.New("social: content matching must run outside a transaction")
-	}
-	row, err := s.q(ctx).GetPost(ctx, postID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return none, false, nil
-	}
-	if err != nil {
-		return none, false, err
-	}
-	p := row.SocialPost
-	if model.PostStatus(p.Status) != model.StatusPublished || p.ImageAssetID == nil {
-		return none, false, nil
-	}
-	identity := postIdentity(p)
-	conn := s.db.Conn(ctx)
-	byAsset, err := s.fingerprints.ImageFingerprints(ctx, conn, []uuid.UUID{*p.ImageAssetID})
-	if err != nil {
-		return none, false, err
-	}
-	fp, ok := byAsset[*p.ImageAssetID]
-	if !ok {
-		return none, false, nil
-	}
-	accountID, err := s.storeAccount(ctx, p.StoreID)
-	if err != nil {
-		return none, false, err
-	}
-	candidates, err := s.candidates.Candidates(ctx, s.now(), accountID, contentkind.Post)
-	if err != nil {
-		return none, false, err
-	}
-	hit, ok := contentmatch.BestMatch(candidates, []contentmatch.ImageFingerprint{{Hash: fp.Hash, Quality: fp.Quality}}, p.Body)
-	if !ok {
-		return none, false, nil
-	}
-	return contentmatch.ContentHit{StoreID: p.StoreID, Identity: identity, MatchHit: hit}, true, nil
-}
 
 func (s *Service) FreezeMatched(ctx context.Context, postID uuid.UUID, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
 	var none contentkind.EvidenceSnapshotRef
@@ -69,7 +27,7 @@ func (s *Service) FreezeMatched(ctx context.Context, postID uuid.UUID, identity 
 	if err != nil {
 		return none, false, err
 	}
-	if model.PostStatus(p.Status) != model.StatusPublished || p.ImageAssetID == nil || postIdentity(p) != identity {
+	if model.PostStatus(p.Status) == model.StatusDraft || p.ImageAssetID == nil || postIdentity(p) != identity {
 		return none, false, nil
 	}
 	prints, err := s.fingerprints.ImageFingerprints(ctx, s.db.Conn(ctx), []uuid.UUID{*p.ImageAssetID})
@@ -95,14 +53,14 @@ func (s *Service) ChangedSince(ctx context.Context, postID uuid.UUID, ref *conte
 	if _, ok := db.TxFrom(ctx); !ok {
 		return false, errors.New("social: content comparison requires the caller's transaction")
 	}
-	row, err := s.q(ctx).GetPost(ctx, postID)
+	p, err := s.q(ctx).LockPost(ctx, postID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
-	if model.PostStatus(row.SocialPost.Status) != model.StatusPublished {
+	if model.PostStatus(p.Status) != model.StatusPublished {
 		return false, nil
 	}
 	if ref == nil {
@@ -112,7 +70,7 @@ func (s *Service) ChangedSince(ctx context.Context, postID uuid.UUID, ref *conte
 	if err != nil {
 		return false, err
 	}
-	return !found || frozen != postIdentity(row.SocialPost), nil
+	return !found || frozen != postIdentity(p), nil
 }
 
 func (s *Service) frozenIdentity(ctx context.Context, postID uuid.UUID, ref contentkind.EvidenceSnapshotRef) (string, bool, error) {

@@ -166,9 +166,9 @@ type SocialInactiveAuthor struct {
 	Since   time.Time
 }
 
-type SocialPendingMatchReview struct {
-	PostID   uuid.UUID
-	ReviewID uuid.UUID
+type SocialMatchHold struct {
+	PostID    uuid.UUID
+	CreatedAt time.Time
 }
 
 type SocialPost struct {

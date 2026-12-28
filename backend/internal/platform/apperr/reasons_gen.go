@@ -55,7 +55,6 @@ var (
 	ReasonCouponStoreNotFound          = Reason{name: "COUPON_STORE_NOT_FOUND"}
 	ReasonCouponStoreNotPublic         = Reason{name: "COUPON_STORE_NOT_PUBLIC"}
 	ReasonShippingFeeNotConfigured     = Reason{name: "SHIPPING_FEE_NOT_CONFIGURED"}
-	ReasonContentMatchReviewPending    = Reason{name: "CONTENT_MATCH_REVIEW_PENDING"}
 	ReasonInsufficientStock            = Reason{name: "INSUFFICIENT_STOCK"}
 	ReasonCartLineLimitReached         = Reason{name: "CART_LINE_LIMIT_REACHED"}
 	ReasonRestockProductDiscontinued   = Reason{name: "RESTOCK_PRODUCT_DISCONTINUED"}
@@ -150,7 +149,6 @@ var allReasons = []Reason{
 	ReasonCouponStoreNotFound,
 	ReasonCouponStoreNotPublic,
 	ReasonShippingFeeNotConfigured,
-	ReasonContentMatchReviewPending,
 	ReasonInsufficientStock,
 	ReasonCartLineLimitReached,
 	ReasonRestockProductDiscontinued,

@@ -230,11 +230,12 @@ func newModule(d ports) *Module {
 	cancel := schedule.Canceler{DB: d.DB, Events: d.Events}
 	st := stats.New(stats.Deps{DB: d.DB, Logger: d.Logger, Now: d.Now, Cache: cache, Cancel: cancel})
 	sanctions := sanction.New(sanction.Deps{DB: d.DB, Events: d.Events, Cache: cache, NewID: d.NewID, Now: d.Now})
-	ev := evidence.New(d.DB, d.Preservation, d.Media, d.Fingerprints, d.ContentMatch, d.MatchCandidates, d.StoreAccount, d.MeasureLinkedAccountIDs, sanctions, d.Parties, d.Now, d.NewID)
+	ev := evidence.New(d.DB, d.Preservation, d.Media, d.Fingerprints, d.ContentMatch, d.StoreAccount, d.MeasureLinkedAccountIDs, sanctions, d.Parties, d.Now, d.NewID)
 	return &Module{
 		post: post.New(post.Deps{
 			DB: d.DB, Media: d.Media, Jobs: d.Jobs, Events: d.Events, Products: d.Products, Cache: cache, Cancel: cancel, Stores: d.Stores,
 			NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+			Matcher: d.ContentMatch, Fingerprints: d.Fingerprints, StoreAccount: d.StoreAccount, StoreIDsByAccount: d.StoreIDsByAccount,
 		}),
 		cache:    cache,
 		comment:  comment.New(comment.Deps{DB: d.DB, Events: d.Events, Actors: actors, NewID: d.NewID, Now: d.Now}),
@@ -660,32 +661,26 @@ func (m *Module) OpenMatchReview(ctx context.Context, opening contentaction.Revi
 	if opening.Content.Kind != contentkind.Post {
 		return nil
 	}
-	if err := m.stats.OpenMatchReview(ctx, opening.Content.ID, opening.ReviewID); err != nil {
-		return err
-	}
-	if err := m.evidence.OnMatchReviewOpened(ctx, opening); err != nil {
-		return err
-	}
-	return m.cache.BustPost(ctx, opening.Content.ID, opening.StoreID)
+	return m.evidence.OnMatchReviewOpened(ctx, opening)
 }
 
 func (m *Module) CloseMatchReview(ctx context.Context, closing contentaction.ReviewClosing) error {
-	if closing.Content.Kind != contentkind.Post {
+	if closing.Content.Kind != contentkind.Post || !closing.ContentAllowed {
 		return nil
 	}
-	if err := m.stats.CloseMatchReview(ctx, closing.ReviewID); err != nil {
-		return err
-	}
-	if closing.ContentAllowed {
-		if err := m.publishIfChanged(ctx, closing.Content.ID, closing.EvidenceRef); err != nil {
-			return err
-		}
-	}
-	return m.cache.BustPost(ctx, closing.Content.ID, closing.StoreID)
+	return m.publishIfChanged(ctx, closing.Content.ID, closing.EvidenceRef)
 }
 
-func (m *Module) MatchContent(ctx context.Context, postID uuid.UUID) (contentmatch.ContentHit, bool, error) {
-	return m.evidence.MatchContent(ctx, postID)
+func (m *Module) MatchContent(ctx context.Context, postID, onlyMeasureID uuid.UUID) (contentmatch.ContentHit, error) {
+	return m.post.MatchContent(ctx, postID, onlyMeasureID)
+}
+
+func (m *Module) ReleaseHold(ctx context.Context, postID uuid.UUID, identity string) error {
+	return m.post.ReleaseHold(ctx, postID, identity)
+}
+
+func (m *Module) ListScreenable(ctx context.Context, accountIDs []int64, after uuid.UUID, limit int32) ([]uuid.UUID, error) {
+	return m.post.ListScreenable(ctx, accountIDs, after, limit)
 }
 
 func (m *Module) FreezeMatched(ctx context.Context, postID uuid.UUID, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
@@ -703,14 +698,8 @@ func takedownContents(refs []contentkind.ContentRef) []stats.Content {
 }
 
 func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
-	postIDs, err := m.stats.ClearStoreMatchReviews(ctx, e.StoreID)
-	if err != nil {
+	if err := m.post.ClearStoreHolds(ctx, e.StoreID); err != nil {
 		return err
-	}
-	for _, postID := range postIDs {
-		if err := m.cache.BustPost(ctx, postID, e.StoreID); err != nil {
-			return err
-		}
 	}
 	return purge.EnqueueStore(ctx, m.jobs, e.StoreID)
 }

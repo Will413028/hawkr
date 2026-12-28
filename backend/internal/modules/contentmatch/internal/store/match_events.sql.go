@@ -14,12 +14,12 @@ import (
 
 const insertMatchEvent = `-- name: InsertMatchEvent :exec
 INSERT INTO contentmatch.match_events (
-    id, created_at, content_kind, content_id, owner_account_id, bank_entry_id,
+    id, created_at, content_kind, content_id, content_identity, owner_account_id, bank_entry_id,
     entry_measure_id, root_measure_id, entry_content_kind, entry_content_id, pdq_distance, title_jaccard
 )
 VALUES (
-    $1, $2, $3, $4, $5, $6,
-    $7, $8, $9, $10, $11, $12
+    $1, $2, $3, $4, $5, $6, $7,
+    $8, $9, $10, $11, $12, $13
 )
 `
 
@@ -28,6 +28,7 @@ type InsertMatchEventParams struct {
 	CreatedAt        time.Time
 	ContentKind      string
 	ContentID        uuid.UUID
+	ContentIdentity  string
 	OwnerAccountID   int64
 	BankEntryID      uuid.UUID
 	EntryMeasureID   uuid.UUID
@@ -44,6 +45,7 @@ func (q *Queries) InsertMatchEvent(ctx context.Context, arg InsertMatchEventPara
 		arg.CreatedAt,
 		arg.ContentKind,
 		arg.ContentID,
+		arg.ContentIdentity,
 		arg.OwnerAccountID,
 		arg.BankEntryID,
 		arg.EntryMeasureID,
@@ -57,7 +59,7 @@ func (q *Queries) InsertMatchEvent(ctx context.Context, arg InsertMatchEventPara
 }
 
 const matchEventByID = `-- name: MatchEventByID :one
-SELECT id, created_at, content_kind, content_id, owner_account_id, bank_entry_id,
+SELECT id, created_at, content_kind, content_id, content_identity, owner_account_id, bank_entry_id,
        entry_measure_id, root_measure_id, entry_content_kind, entry_content_id, pdq_distance, title_jaccard
 FROM contentmatch.match_events
 WHERE id = $1
@@ -71,6 +73,7 @@ func (q *Queries) MatchEventByID(ctx context.Context, id uuid.UUID) (Contentmatc
 		&i.CreatedAt,
 		&i.ContentKind,
 		&i.ContentID,
+		&i.ContentIdentity,
 		&i.OwnerAccountID,
 		&i.BankEntryID,
 		&i.EntryMeasureID,
@@ -84,7 +87,7 @@ func (q *Queries) MatchEventByID(ctx context.Context, id uuid.UUID) (Contentmatc
 }
 
 const matchEventsByEntryMeasure = `-- name: MatchEventsByEntryMeasure :many
-SELECT id, created_at, content_kind, content_id, owner_account_id, bank_entry_id,
+SELECT id, created_at, content_kind, content_id, content_identity, owner_account_id, bank_entry_id,
        entry_measure_id, root_measure_id, entry_content_kind, entry_content_id, pdq_distance, title_jaccard
 FROM contentmatch.match_events
 WHERE entry_measure_id = $1
@@ -105,6 +108,7 @@ func (q *Queries) MatchEventsByEntryMeasure(ctx context.Context, entryMeasureID 
 			&i.CreatedAt,
 			&i.ContentKind,
 			&i.ContentID,
+			&i.ContentIdentity,
 			&i.OwnerAccountID,
 			&i.BankEntryID,
 			&i.EntryMeasureID,

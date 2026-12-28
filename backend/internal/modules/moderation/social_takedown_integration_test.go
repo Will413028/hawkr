@@ -98,9 +98,9 @@ func (w *repostWorld) repost(hash pdq.Hash) social.Post {
 func (w *repostWorld) screen(id uuid.UUID) {
 	w.tt.Helper()
 	ctx := context.Background()
-	hit, ok, err := w.social.MatchContent(ctx, id)
+	hit, err := w.social.MatchContent(ctx, id, uuid.Nil())
 	must(w.tt, err)
-	if !ok {
+	if !hit.Found {
 		return
 	}
 	must(w.tt, w.db.InTx(ctx, func(ctx context.Context) error {
@@ -112,7 +112,7 @@ func (w *repostWorld) screen(id uuid.UUID) {
 		if err != nil || !current {
 			return err
 		}
-		_, err = w.module.AssessRepostInTx(ctx, AssessRepostInput{
+		_, err = w.module.AssessRepostInTx(ctx, AssessRepostInput{Identity: hit.Identity,
 			StoreID: hit.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: id}, EvidenceRef: &evidence,
 			Candidate: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard,
 		})
@@ -181,7 +181,7 @@ func TestScreenHighConfidenceRepostIsTakenDownAutomatically(t *testing.T) {
 	}
 }
 
-func TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesPost(t *testing.T) {
+func TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndKeepsPostPublic(t *testing.T) {
 	t.Parallel()
 	w := newRepostWorld(t)
 	p := w.repost(w.near(24))
@@ -200,8 +200,8 @@ func TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesPost(t *testin
 		raw, _ := json.Marshal(snaps)
 		t.Fatalf("快照沒有凍結當下的內文與圖片 PDQ：%s", raw)
 	}
-	if w.publiclyVisible(p.ID) {
-		t.Fatal("低信心待審中貼文仍公開")
+	if !w.publiclyVisible(p.ID) {
+		t.Fatal("低信心待審中貼文應照常公開")
 	}
 	if got := w.mine(p.ID).Status; got != social.StatusPublished {
 		t.Fatalf("待審不改賣家意圖：status = %s", got)
@@ -216,7 +216,7 @@ func TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesPost(t *testin
 	}
 }
 
-func TestReviewReopenedByARevocationIsPendingUntilItsOwnTakedownIsRevoked(t *testing.T) {
+func TestReviewReopenedByARevocationStaysOpenUntilItsOwnTakedownIsRevoked(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	w := newRepostWorld(t)
@@ -252,11 +252,8 @@ func TestReviewReopenedByARevocationIsPendingUntilItsOwnTakedownIsRevoked(t *tes
 	if got := held(); got != 1 {
 		t.Fatalf("重新打開的待審要保全原證據：%d", got)
 	}
-	if got := w.count(t, `SELECT count(*) FROM social.pending_match_reviews WHERE post_id = $1 AND review_id = $2`, child.ID, reviewID); got != 1 {
-		t.Fatalf("重新打開的待審要記在貼文上：%d", got)
-	}
 	if w.publiclyVisible(child.ID) {
-		t.Fatal("子貼文仍下架且待審中，卻公開")
+		t.Fatal("子貼文仍下架，卻公開")
 	}
 
 	revoke(childMeasure)
@@ -266,11 +263,8 @@ func TestReviewReopenedByARevocationIsPendingUntilItsOwnTakedownIsRevoked(t *tes
 	if got := held(); got != 0 {
 		t.Fatalf("作廢後仍保全 %d 筆", got)
 	}
-	if got := w.count(t, `SELECT count(*) FROM social.pending_match_reviews WHERE post_id = $1`, child.ID); got != 0 {
-		t.Fatalf("作廢後貼文仍記著待審：%d", got)
-	}
 	if !w.publiclyVisible(child.ID) {
-		t.Fatal("下架與待審都解除後，貼文沒有恢復公開")
+		t.Fatal("下架解除後，貼文沒有恢復公開")
 	}
 }
 
@@ -317,7 +311,7 @@ func TestConfirmingReviewRegistersFrozenPDQEvenAfterImageChangeOrDeletion(t *tes
 	}
 }
 
-func TestScreenSkipsUnpublishedAndDeletedPosts(t *testing.T) {
+func TestScreenCoversUnpublishedPostsAndSkipsDeletedOnes(t *testing.T) {
 	t.Parallel()
 	w := newRepostWorld(t)
 	down := w.repost(w.near(4))
@@ -326,11 +320,14 @@ func TestScreenSkipsUnpublishedAndDeletedPosts(t *testing.T) {
 	gone := w.repost(w.near(4))
 	must(t, w.social.DeleteOwnPost(context.Background(), w.store(), gone.ID, w.mine(gone.ID).Version, nil))
 	w.screen(gone.ID)
-	if got := w.count(t, `SELECT count(*) FROM moderation.match_reviews WHERE content_id = ANY($1)`, []uuid.UUID{down.ID, gone.ID}); got != 0 {
-		t.Fatalf("未發布或已刪貼文被篩選出 %d 筆待審", got)
+	if got := w.count(t, `SELECT count(*) FROM moderation.measure_contents WHERE content_id = $1`, down.ID); got != 1 {
+		t.Fatalf("取消發布的貼文仍是可比對內容，自動下架 = %d，預期 1", got)
 	}
-	if got := w.count(t, `SELECT count(*) FROM moderation.measure_contents WHERE content_id = ANY($1)`, []uuid.UUID{down.ID, gone.ID}); got != 0 {
-		t.Fatalf("未發布或已刪貼文被自動下架 %d 筆", got)
+	if got := w.count(t, `SELECT count(*) FROM moderation.match_reviews WHERE content_id = $1`, gone.ID); got != 0 {
+		t.Fatalf("已刪貼文被篩選出 %d 筆待審", got)
+	}
+	if got := w.count(t, `SELECT count(*) FROM moderation.measure_contents WHERE content_id = $1`, gone.ID); got != 0 {
+		t.Fatalf("已刪貼文被自動下架 %d 筆", got)
 	}
 }
 

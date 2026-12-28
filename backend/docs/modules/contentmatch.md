@@ -1,13 +1,15 @@
 # contentmatch 模組規格
 
-本文是 `contentmatch` 模組行為的唯一來源。它保存內容下架圖片的 PDQ bank、按帳號範圍與內容種類查詢候選，以及不可變命中事件；`moderation` 擁有待審與判定。寫入方法必須在呼叫端 transaction 內呼叫，所有方法由 context 取得連線。
+本文是 `contentmatch` 模組行為的唯一來源。它保存內容下架圖片的 PDQ bank、按帳號範圍與內容種類查詢候選，不可變命中事件與人工放行紀錄；`moderation` 擁有待審與判定。寫入方法必須在呼叫端 transaction 內呼叫，所有方法由 context 取得連線。
 
 ## 1. 公開介面與資料
 
 - `Register(ctx, Registration)` 在呼叫端 transaction 內保存一張被下架圖片的指紋、標題、owner 帳號、措施參照、根來源措施、適用的內容種類、當下的關聯帳號 ID 快照及 `ends_at`。輸入的 `ApplicableKinds` 可為空，`Register` 會自動併入條目自身的 `ContentKind`（取聯集）；存入的 `applicable_kinds` 必為非空且只含 `PRODUCT`、`POST`，相同種類去重並排序。唯一鍵 `(measure_id, content_kind, content_id, pdq_hash)` 讓同一措施重送或同一圖片重複引用時只留一筆。
-- `Candidates(ctx, at, accountID, kind)` 是唯讀查詢，只回傳 `kind = ANY(applicable_kinds)` 的條目。owner 帳號與措施建立時快照的關聯帳號，在措施未結束時都可命中；正常結束後至 `ends_at + 180 days` 僅 owner 可命中；超過期限不回傳。條件完全依 `at` 運算，不依賴清理 job 已執行。
+- `Match(ctx, Content, onlyMeasureID)` 是唯一的比對入口，唯讀、不取列鎖。輸入是內容種類、ID、內容識別、帳號、標題與各圖指紋；回傳最佳命中與信心，沒有命中回 `false`。`onlyMeasureID` 非零時只比該措施登記的樣本（回掃用）。候選只含 `kind = ANY(applicable_kinds)` 的條目：owner 帳號與措施建立時快照的關聯帳號，在措施未結束時都可命中；正常結束後至 `ends_at + 180 days` 僅 owner 可命中；超過期限不回傳。條件完全依查詢時間運算，不依賴清理 job 已執行。根來源對這份內容（種類、ID、內容識別）已被人工放行的候選排除，其他候選照比。
+- `RecordRelease(ctx, matchEventID)` 在呼叫端 transaction 內依命中事件寫一筆放行紀錄 `match_releases`（內容種類、ID、內容識別、根來源措施）；重複不是錯誤。
+- `SampleScope(ctx, measureID)` 回傳該措施樣本涵蓋的帳號（owner 與關聯帳號快照）與適用內容種類。
 - `RecordMatchEvent(ctx, MatchEventInput)` 在呼叫端 transaction 內寫入一次候選命中，保留新內容與候選條目的快照、命中時的 entry measure、根來源 measure、PDQ 距離、標題 Jaccard 與時間。事件的 `bank_entry_id` 不設外鍵，因此 bank 條目撤銷或期限清除後仍保留。Go 沒有更新或刪除事件的介面；`MatchEventsByEntryMeasure` 依 entry measure 讀取事件，`MatchEventByID` 依事件 ID 讀取不可變快照。
-- `Classify` 與 `BestMatch` 依 D49 的門檻執行純計算：品質須大於 49；PDQ 距離不超過 17 為高信心；18–31 且標題 Jaccard 至少 0.50 為低信心；其餘不命中。最佳命中依信心、PDQ 距離、標題相似度與候選 ID 決勝。
+- 分級是純計算：指紋品質須大於 49；PDQ 距離不超過 17 為高信心；18–31 且標題 Jaccard 至少 0.50 為低信心；其餘不命中。最佳命中依信心、PDQ 距離、標題相似度與候選 ID 決勝。標題相似度每個候選只在圖片距離不超過 31 時算一次。`Classify` 是公開函式，`moderation` 以命中的距離與相似度分級。
 - `UpdateMeasureEndsAt` 依措施 revision 更新 bank 的 `ends_at`；舊 revision 不覆蓋新值。`EndMeasure` 將期限設成 `MeasureEnded.OccurredAt`。自然到期不依賴事件，直接由 `ends_at` 推導。`RevokeMeasure` 刪除該措施自己的 bank 條目，不修改 `moderation` 的待審；不可變命中事件保留。
 
 ## 2. 指紋登記與措施生命週期
@@ -20,11 +22,11 @@
 ## 3. 清理與期限
 
 - `contentmatch.cleanup_expired_bank_entries` 每 15 分鐘排程，啟動時也執行；每輪分批清空 `ends_at <= at` 且仍在保留期內條目的 `linked_account_ids`，並刪除 `ends_at + 180 days <= at` 的條目。
-- 清理每次最多處理 1000 筆清空與 1000 筆刪除。重跑不改變結果，持續排程會收斂；候選查詢在清理前後都使用相同時間條件。
+- 同一輪也分批刪除根來源措施已經沒有任何 bank 條目的放行紀錄。清理每次最多處理 1000 筆清空與 1000 筆刪除。重跑不改變結果，持續排程會收斂；候選查詢在清理前後都使用相同時間條件。
 - `bank_entries` 只存圖片指紋、owner 與關聯帳號快照、標題及措施期限，不是證據副本或 preservation holder。原始 owner 證據照 catalog、social 與 preservation 的規則保存。
 
 ## 4. 不負責
 
 - 圖片解碼、PDQ 產生、品質計算與資產保存：media。
-- media 指紋、catalog/social 觸發比對與公開阻擋：B4-5g1c-4。
+- media 指紋、觸發比對與公開阻擋：`catalog`、`social`。
 - 待審與判定：`moderation`；待辦來源：`reviewqueue`。

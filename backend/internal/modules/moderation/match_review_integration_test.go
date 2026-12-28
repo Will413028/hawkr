@@ -112,7 +112,7 @@ func TestAssessRepostHighAndLowConfidenceAndResolve(t *testing.T) {
 	rootHigh := f.contentMatchRoot(t, storeA.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 	candidateHigh := f.registerMatchCandidate(t, rootHigh, rootHigh, contentkind.Post)
 	highContent := contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}
-	high, err := f.assessMatch(t, AssessRepostInput{StoreID: storeA.StoreID, Content: highContent, Candidate: candidateHigh, PDQDistance: 17})
+	high, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: storeA.StoreID, Content: highContent, Candidate: candidateHigh, PDQDistance: 17})
 	must(t, err)
 	if high.Action != AssessActionAutoTakedown || high.Measure == nil || high.Review == nil || high.Review.MeasureID == nil || *high.Review.MeasureID != high.Measure.ID ||
 		high.Measure.Basis != BasisContract || len(high.Measure.Findings) != 0 || high.Measure.DerivedFromMeasureID == nil || *high.Measure.DerivedFromMeasureID != rootHigh.ID {
@@ -155,7 +155,7 @@ func TestAssessRepostHighAndLowConfidenceAndResolve(t *testing.T) {
 		t.Fatalf("source should carry the pre-escalation severity: %+v", v)
 	}
 	candidateLow := f.registerMatchCandidate(t, rootLow, rootLow, contentkind.Post)
-	low, err := f.assessMatch(t, AssessRepostInput{
+	low, err := f.assessMatch(t, AssessRepostInput{Identity: "identity",
 		StoreID: storeB.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidateLow,
 		PDQDistance: 18, TitleJaccard: 0.50,
 	})
@@ -212,7 +212,7 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 		return registry.Place(eventCtx, preservation.OwnerSocial, snapshotID,
 			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
 	})
-	result, err := f.assessMatch(t, AssessRepostInput{StoreID: store.StoreID, Content: content, Candidate: candidate, PDQDistance: 31, TitleJaccard: 0.5})
+	result, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: store.StoreID, Content: content, Candidate: candidate, PDQDistance: 31, TitleJaccard: 0.5})
 	must(t, err)
 	if result.Action != AssessActionPendingReview {
 		t.Fatalf("low confidence action=%s", result.Action)
@@ -263,7 +263,7 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 	_, store2 := f.open(t)
 	root2 := f.contentMatchRoot(t, store2.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 	candidate2 := f.registerMatchCandidate(t, root2, root2, contentkind.Post)
-	high, err := f.assessMatch(t, AssessRepostInput{StoreID: store2.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate2, PDQDistance: 17})
+	high, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: store2.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate2, PDQDistance: 17})
 	must(t, err)
 	if high.Measure == nil {
 		t.Fatal("expected automatic content takedown")
@@ -294,7 +294,7 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 	_, store3 := f.open(t)
 	root3 := f.contentMatchRoot(t, store3.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 	candidate3 := f.registerMatchCandidate(t, root3, root3, contentkind.Post)
-	high3, err := f.assessMatch(t, AssessRepostInput{StoreID: store3.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate3, PDQDistance: 17})
+	high3, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: store3.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate3, PDQDistance: 17})
 	must(t, err)
 	current3 := f.measureOf(t, high3.Measure.ID)
 	_, err = f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: store3.AccountID, MeasureID: current3.ID, ExpectedVersion: current3.SellerVersion(), Reason: "內容不是重製"})
@@ -330,13 +330,13 @@ func TestRevokeAndReleaseIntermediateMeasuresReopenConfirmedReviewsWithoutDuplic
 	root := f.contentMatchRoot(t, store.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 	for _, release := range []bool{false, true} {
 		rootCandidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
-		auto, err := f.assessMatch(t, AssessRepostInput{StoreID: store.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: rootCandidate, PDQDistance: 17})
+		auto, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: store.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: rootCandidate, PDQDistance: 17})
 		must(t, err)
 		if auto.Measure == nil {
 			t.Fatal("expected automatic intermediate measure")
 		}
 		childCandidate := f.registerMatchCandidate(t, root, *auto.Measure, contentkind.Post)
-		child, err := f.assessMatch(t, AssessRepostInput{StoreID: store.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: childCandidate, PDQDistance: 18, TitleJaccard: 0.5})
+		child, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: store.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: childCandidate, PDQDistance: 18, TitleJaccard: 0.5})
 		must(t, err)
 		confirmed, err := f.resolveMatch(t, ResolveMatchReviewInput{
 			Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: child.Review.ID, ExpectedVersion: child.Review.Version,
@@ -416,7 +416,7 @@ func TestMatchReviewLocaleCalendarAndReleaseAuditNote(t *testing.T) {
 	var high AssessRepostResult
 	must(t, f.db.InTx(ctx, func(tx context.Context) error {
 		var err error
-		high, err = f.module.AssessRepostInTx(tx, AssessRepostInput{StoreID: store.StoreID, Content: highContent, Candidate: candidate, PDQDistance: 17})
+		high, err = f.module.AssessRepostInTx(tx, AssessRepostInput{Identity: "identity", StoreID: store.StoreID, Content: highContent, Candidate: candidate, PDQDistance: 17})
 		return err
 	}))
 	if high.Measure == nil || high.Measure.Statement != "系統偵測到此內容與先前遭下架的內容高度相似，已自動下架。如有異議可提出申覆。" {
@@ -424,7 +424,7 @@ func TestMatchReviewLocaleCalendarAndReleaseAuditNote(t *testing.T) {
 	}
 
 	lowContent := contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}
-	low, err := f.assessMatch(t, AssessRepostInput{StoreID: store.StoreID, Content: lowContent, Candidate: candidate, PDQDistance: 18, TitleJaccard: 0.5})
+	low, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: store.StoreID, Content: lowContent, Candidate: candidate, PDQDistance: 18, TitleJaccard: 0.5})
 	must(t, err)
 	lowCtx := uitext.WithLocale(context.Background(), uitext.EN)
 	_, err = f.module.ResolveMatchReview(lowCtx, ResolveMatchReviewInput{
@@ -439,7 +439,7 @@ func TestMatchReviewLocaleCalendarAndReleaseAuditNote(t *testing.T) {
 	_, store2 := f.open(t)
 	root2 := f.contentMatchRoot(t, store2.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 	candidate2 := f.registerMatchCandidate(t, root2, root2, contentkind.Post)
-	result, err := f.assessMatch(t, AssessRepostInput{StoreID: store2.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate2, PDQDistance: 18, TitleJaccard: 0.5})
+	result, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: store2.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate2, PDQDistance: 18, TitleJaccard: 0.5})
 	must(t, err)
 	_, err = f.module.ResolveMatchReview(context.Background(), ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: result.Review.ID, ExpectedVersion: result.Review.Version,
@@ -465,7 +465,7 @@ func TestMatchReviewLocaleCalendarAndReleaseAuditNote(t *testing.T) {
 	_, store3 := f.open(t)
 	root3 := f.contentMatchRoot(t, store3.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 	candidate3 := f.registerMatchCandidate(t, root3, root3, contentkind.Post)
-	calendarReview, err := f.assessMatch(t, AssessRepostInput{StoreID: store3.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate3, PDQDistance: 18, TitleJaccard: 0.5})
+	calendarReview, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: store3.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate3, PDQDistance: 18, TitleJaccard: 0.5})
 	must(t, err)
 	if got, want := calendarReview.Review.DueAt.Format("2006-01-02"), "2026-10-06"; got != want {
 		t.Fatalf("two business days across weekend and holiday: due=%s want=%s", got, want)
@@ -474,7 +474,7 @@ func TestMatchReviewLocaleCalendarAndReleaseAuditNote(t *testing.T) {
 	_, store4 := f.open(t)
 	root4 := f.contentMatchRoot(t, store4.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 	candidate4 := f.registerMatchCandidate(t, root4, root4, contentkind.Post)
-	_, err = f.assessMatch(t, AssessRepostInput{StoreID: store4.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate4, PDQDistance: 18, TitleJaccard: 0.5})
+	_, err = f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: store4.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate4, PDQDistance: 18, TitleJaccard: 0.5})
 	if !errors.Is(err, ErrCalendarCoverage) {
 		t.Fatalf("calendar coverage error=%v", err)
 	}
@@ -490,7 +490,7 @@ func TestLowConfidenceConfirmationChecksStoreAndExistingTakedown(t *testing.T) {
 			root := f.contentMatchRoot(t, store.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 			candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
 			content := contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}
-			result, err := f.assessMatch(t, AssessRepostInput{StoreID: store.StoreID, Content: content, Candidate: candidate, PDQDistance: 18, TitleJaccard: 0.5})
+			result, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: store.StoreID, Content: content, Candidate: candidate, PDQDistance: 18, TitleJaccard: 0.5})
 			must(t, err)
 			if closed {
 				_, err = sellerfixture.Close(context.Background(), f.db, f.seller, store.AccountID)
@@ -522,13 +522,13 @@ func TestConcurrentIntermediateRevokeNeverLeavesOpenReviewOnRevokedMeasures(t *t
 			_, storeC := f.open(t)
 			root := f.contentMatchRoot(t, storeA.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 			rootCandidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
-			auto, err := f.assessMatch(t, AssessRepostInput{StoreID: storeB.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: rootCandidate, PDQDistance: 17})
+			auto, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: storeB.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: rootCandidate, PDQDistance: 17})
 			must(t, err)
 			if auto.Measure == nil {
 				t.Fatal("expected intermediate automatic takedown")
 			}
 			childCandidate := f.registerMatchCandidate(t, root, *auto.Measure, contentkind.Post)
-			child, err := f.assessMatch(t, AssessRepostInput{StoreID: storeC.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: childCandidate, PDQDistance: 18, TitleJaccard: 0.5})
+			child, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: storeC.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: childCandidate, PDQDistance: 18, TitleJaccard: 0.5})
 			must(t, err)
 			confirmed, err := f.resolveMatch(t, ResolveMatchReviewInput{
 				Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: child.Review.ID, ExpectedVersion: child.Review.Version,
@@ -598,10 +598,10 @@ func TestAcceptedAppealOnIntermediateMeasureReopensConfirmedReview(t *testing.T)
 	_, targetStore := f.open(t)
 	root := f.contentMatchRoot(t, sourceStore.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 	rootCandidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
-	intermediate, err := f.assessMatch(t, AssessRepostInput{StoreID: intermediateStore.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: rootCandidate, PDQDistance: 17})
+	intermediate, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: intermediateStore.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: rootCandidate, PDQDistance: 17})
 	must(t, err)
 	childCandidate := f.registerMatchCandidate(t, root, *intermediate.Measure, contentkind.Post)
-	child, err := f.assessMatch(t, AssessRepostInput{StoreID: targetStore.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: childCandidate, PDQDistance: 18, TitleJaccard: 0.5})
+	child, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: targetStore.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: childCandidate, PDQDistance: 18, TitleJaccard: 0.5})
 	must(t, err)
 	confirmed, err := f.resolveMatch(t, ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: child.Review.ID, ExpectedVersion: child.Review.Version,
@@ -647,7 +647,7 @@ func TestAssessRepostStopsAfterConcurrentSourceRevoke(t *testing.T) {
 		err    error
 	}, 1)
 	go func() {
-		result, err := f.assessMatch(t, AssessRepostInput{StoreID: store.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate, PDQDistance: 17})
+		result, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: store.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate, PDQDistance: 17})
 		assessed <- struct {
 			result AssessRepostResult
 			err    error
@@ -671,7 +671,7 @@ func TestResolveMatchReviewReleaseRejectsAssessmentFields(t *testing.T) {
 	_, store := f.open(t)
 	root := f.contentMatchRoot(t, store.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 	candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
-	result, err := f.assessMatch(t, AssessRepostInput{StoreID: store.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate, PDQDistance: 18, TitleJaccard: 0.5})
+	result, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: store.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate, PDQDistance: 18, TitleJaccard: 0.5})
 	must(t, err)
 	_, err = f.resolveMatch(t, ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: result.Review.ID, ExpectedVersion: result.Review.Version,
@@ -699,7 +699,7 @@ func TestLowConfidenceMatchReviewFreezesEvidenceAndConfirmReusesIt(t *testing.T)
 			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
 		return placeErr
 	})
-	assessed, err := f.assessMatch(t, AssessRepostInput{StoreID: target.StoreID, Content: content, Candidate: candidate, PDQDistance: 30, TitleJaccard: 0.5})
+	assessed, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: target.StoreID, Content: content, Candidate: candidate, PDQDistance: 30, TitleJaccard: 0.5})
 	must(t, err)
 	if placeErr != nil || assessed.Review == nil || assessed.Review.EvidenceRef == nil || assessed.Review.EvidenceRef.SnapshotID != snapshotID {
 		t.Fatalf("opened review evidence was not captured: review=%+v placeErr=%v", assessed.Review, placeErr)
@@ -746,7 +746,7 @@ func TestAssessRepostSkipsDuplicateReviewAndActiveTakedownBeforeRecordingEvent(t
 	root := f.contentMatchRoot(t, target.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 	candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
 	content := contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}
-	in := AssessRepostInput{StoreID: target.StoreID, Content: content, Candidate: candidate, PDQDistance: 30, TitleJaccard: 0.5}
+	in := AssessRepostInput{Identity: "identity", StoreID: target.StoreID, Content: content, Candidate: candidate, PDQDistance: 30, TitleJaccard: 0.5}
 	first, err := f.assessMatch(t, in)
 	must(t, err)
 	if first.Review == nil {
@@ -776,7 +776,7 @@ FROM moderation.match_reviews WHERE id = $3`, uuid.NewV7(), uuid.NewV7(), first.
 	activeContent := contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}
 	activeRoot := f.contentMatchRoot(t, target.StoreID, activeContent, policy.Spam, SeverityLow)
 	activeCandidate := f.registerMatchCandidate(t, activeRoot, activeRoot, contentkind.Post)
-	activeInput := AssessRepostInput{StoreID: target.StoreID, Content: activeContent, Candidate: activeCandidate, PDQDistance: 30, TitleJaccard: 0.5}
+	activeInput := AssessRepostInput{Identity: "identity", StoreID: target.StoreID, Content: activeContent, Candidate: activeCandidate, PDQDistance: 30, TitleJaccard: 0.5}
 	activeBeforeEvents := f.countRows(t, "SELECT count(*) FROM contentmatch.match_events WHERE content_id = $1", activeContent.ID)
 	activeBeforeReviews := f.countRows(t, "SELECT count(*) FROM moderation.match_reviews WHERE content_kind = $1 AND content_id = $2", string(activeContent.Kind), activeContent.ID)
 	active, err := f.assessMatch(t, activeInput)
@@ -795,7 +795,7 @@ func TestClosedMatchReviewsLeaveTheOpenStatusAndReleaseEmitsEvent(t *testing.T) 
 	assess := func() (Measure, AssessRepostResult) {
 		root := f.contentMatchRoot(t, target.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 		candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
-		result, err := f.assessMatch(t, AssessRepostInput{
+		result, err := f.assessMatch(t, AssessRepostInput{Identity: "identity",
 			StoreID: target.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate,
 			PDQDistance: 30, TitleJaccard: 0.5,
 		})
@@ -857,7 +857,7 @@ func TestLowConfidenceMatchReviewReleaseReleasesHold(t *testing.T) {
 		return registry.Place(ctx, preservation.OwnerSocial, snapshotID,
 			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
 	})
-	assessed, err := f.assessMatch(t, AssessRepostInput{
+	assessed, err := f.assessMatch(t, AssessRepostInput{Identity: "identity",
 		StoreID: target.StoreID, Content: content, Candidate: candidate, PDQDistance: 30, TitleJaccard: 0.5,
 	})
 	must(t, err)
@@ -904,7 +904,7 @@ func TestHighConfidenceMatchReviewReleasePublishesClosedEvent(t *testing.T) {
 	_, target := f.open(t)
 	root := f.contentMatchRoot(t, target.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 	candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
-	assessed, err := f.assessMatch(t, AssessRepostInput{
+	assessed, err := f.assessMatch(t, AssessRepostInput{Identity: "identity",
 		StoreID: target.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate, PDQDistance: 17,
 	})
 	must(t, err)

@@ -44,6 +44,11 @@ type Deps struct {
 	Restock *restock.Service
 	Jobs    jobs.Enqueuer
 	Gate    retention.Gate
+
+	Matcher           Matcher
+	Fingerprints      FingerprintReader
+	StoreAccount      func(context.Context, int64) (int64, error)
+	StoreIDsByAccount func(context.Context, int64) ([]int64, error)
 }
 
 type Service struct{ d Deps }
@@ -259,15 +264,6 @@ func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.U
 		return model.Product{}, err
 	}
 	from := model.ProductStatus(cur.Status)
-	if to == model.StatusActive {
-		pending, err := q.HasPendingMatchReview(ctx, productID)
-		if err != nil {
-			return model.Product{}, err
-		}
-		if pending {
-			return model.Product{}, model.ErrMatchReviewPending
-		}
-	}
 	if from == to {
 		out, err := s.load(ctx, q, productID, storeID, nil)
 		if err != nil {
@@ -642,6 +638,9 @@ func assetsOf(images []store.CatalogProductImage) []uuid.UUID {
 }
 
 func (s *Service) ContentChanged(ctx context.Context, productID uuid.UUID) error {
+	if err := s.holdIfMatched(ctx, productID); err != nil {
+		return err
+	}
 	return events.PublishRequired(ctx, s.d.Events, model.ProductContentChanged{ProductID: productID}, model.ContentSubscriber)
 }
 

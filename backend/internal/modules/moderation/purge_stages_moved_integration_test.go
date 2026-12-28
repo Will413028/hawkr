@@ -32,7 +32,7 @@ func TestStoreRetirementVoidsMatchReviewPublishesEventAndReleasesHold(t *testing
 		return registry.Place(eventCtx, preservation.OwnerSocial, snapshotID,
 			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
 	})
-	assessed, err := f.assessMatch(t, AssessRepostInput{
+	assessed, err := f.assessMatch(t, AssessRepostInput{Identity: "identity",
 		StoreID: target.StoreID, Content: content, Candidate: candidate, PDQDistance: 30, TitleJaccard: 0.5,
 	})
 	must(t, err)

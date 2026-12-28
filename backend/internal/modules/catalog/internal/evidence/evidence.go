@@ -59,10 +59,6 @@ type ContentMatcher interface {
 	Register(context.Context, contentmatch.Registration) error
 }
 
-type CandidateSource interface {
-	Candidates(context.Context, time.Time, int64, contentkind.Kind) ([]contentmatch.Candidate, error)
-}
-
 var _ Media = (*media.Module)(nil)
 
 type productLocker interface {
@@ -135,7 +131,6 @@ type Service struct {
 	media        Media
 	fingerprints FingerprintReader
 	contentmatch ContentMatcher
-	candidates   CandidateSource
 	linkedIDs    func(context.Context, db.DBTX, int64) ([]int64, error)
 	pres         *preservation.Module
 	holds        pevidence.Holds[preservation.Owner, preservation.Holder]
@@ -146,8 +141,8 @@ type Service struct {
 	storeAccount func(context.Context, int64) (int64, error)
 }
 
-func New(database *db.DB, pres *preservation.Module, media Media, fingerprints FingerprintReader, matcher ContentMatcher, candidates CandidateSource, linkedIDs func(context.Context, db.DBTX, int64) ([]int64, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, int64) (int64, error), storeAccounts func(context.Context, []int64) (map[int64]int64, error)) *Service {
-	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, candidates: candidates, linkedIDs: linkedIDs, pres: pres, now: now, newID: newID, products: products, storeAccount: storeAccount}
+func New(database *db.DB, pres *preservation.Module, media Media, fingerprints FingerprintReader, matcher ContentMatcher, linkedIDs func(context.Context, db.DBTX, int64) ([]int64, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, int64) (int64, error), storeAccounts func(context.Context, []int64) (map[int64]int64, error)) *Service {
+	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, linkedIDs: linkedIDs, pres: pres, now: now, newID: newID, products: products, storeAccount: storeAccount}
 	s.holds = pevidence.Holds[preservation.Owner, preservation.Holder]{Registry: pres, Owner: preservation.OwnerCatalog, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
 		return err

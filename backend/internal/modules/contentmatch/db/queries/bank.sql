@@ -29,12 +29,14 @@ FROM (
     FROM contentmatch.bank_entries
     WHERE owner_account_id = sqlc.arg(account_id)::bigint
       AND sqlc.arg(kind)::text = ANY(applicable_kinds)
+      AND (sqlc.narg(only_measure_id)::uuid IS NULL OR measure_id = sqlc.narg(only_measure_id)::uuid)
       AND (ends_at IS NULL OR ends_at > sqlc.arg(at)::timestamptz - INTERVAL '180 days')
     UNION ALL
     SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at
     FROM contentmatch.bank_entries
     WHERE linked_account_ids @> ARRAY[sqlc.arg(account_id)::bigint]
       AND sqlc.arg(kind)::text = ANY(applicable_kinds)
+      AND (sqlc.narg(only_measure_id)::uuid IS NULL OR measure_id = sqlc.narg(only_measure_id)::uuid)
       AND (ends_at IS NULL OR ends_at > sqlc.arg(at)::timestamptz)
 ) candidates
 ORDER BY id;
@@ -65,3 +67,8 @@ WITH picked AS (
 DELETE FROM contentmatch.bank_entries b
 USING picked
 WHERE b.id = picked.id;
+
+-- name: MeasureSamples :many
+SELECT owner_account_id, linked_account_ids, applicable_kinds
+FROM contentmatch.bank_entries
+WHERE measure_id = sqlc.arg(measure_id);

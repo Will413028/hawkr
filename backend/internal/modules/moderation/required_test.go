@@ -123,14 +123,16 @@ func TestNewRetentionNamesEveryMissingDependency(t *testing.T) {
 func TestNewRepostNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() RepostDeps {
-		return RepostDeps{DB: &db.DB{}, Catalog: &catalog.Module{}, Social: &social.Module{}, Sanctions: &Sanctions{}}
+		return RepostDeps{DB: &db.DB{}, Jobs: &jobs.Client{}, Catalog: &catalog.Module{}, Social: &social.Module{}, ContentMatch: &contentmatch.Module{}, Sanctions: &Sanctions{}}
 	}
 	NewRepost(complete())
 	for name, drop := range map[string]func(*RepostDeps){
-		"DB":        func(d *RepostDeps) { d.DB = nil },
-		"Catalog":   func(d *RepostDeps) { d.Catalog = nil },
-		"Social":    func(d *RepostDeps) { d.Social = nil },
-		"Sanctions": func(d *RepostDeps) { d.Sanctions = nil },
+		"DB":           func(d *RepostDeps) { d.DB = nil },
+		"Catalog":      func(d *RepostDeps) { d.Catalog = nil },
+		"Social":       func(d *RepostDeps) { d.Social = nil },
+		"Jobs":         func(d *RepostDeps) { d.Jobs = nil },
+		"ContentMatch": func(d *RepostDeps) { d.ContentMatch = nil },
+		"Sanctions":    func(d *RepostDeps) { d.Sanctions = nil },
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := complete()

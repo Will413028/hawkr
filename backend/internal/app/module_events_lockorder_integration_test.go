@@ -61,7 +61,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	}
 	subscribeAppEvents(m, serve.Moderation.Retention(), serve.Moderation.Sanctions())
 	sanctioning := serve.Moderation
-	repost := moderation.NewRepost(moderation.RepostDeps{DB: d, Catalog: m.Catalog, Social: m.Social, Sanctions: serve.Moderation.Sanctions()})
+	repost := moderation.NewRepost(moderation.RepostDeps{DB: d, Jobs: m.Jobs, Catalog: m.Catalog, Social: m.Social, ContentMatch: m.ContentMatch, Sanctions: serve.Moderation.Sanctions()})
 
 	buyerAccount := lifecycleAccount(t, ctx, accounts, "buyer-lock-order")
 	buyerProfile, err := buyers.Profile(ctx, buyerAccount)
@@ -299,7 +299,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	}
 	pendingProduct := screenRepost(lowHash)
 	var open bool
-	if err := d.Pool().QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM catalog.pending_match_reviews WHERE product_id = $1)", pendingProduct).Scan(&open); err != nil || !open {
+	if err := d.Pool().QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM moderation.match_reviews WHERE content_id = $1 AND status = 'OPEN')", pendingProduct).Scan(&open); err != nil || !open {
 		t.Fatalf("catalog screen low confidence review = %v, %v", open, err)
 	}
 	campaign, err := couponModule.CreateCampaign(ctx, coupon.CreateCampaignInput{

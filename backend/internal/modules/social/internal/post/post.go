@@ -52,6 +52,11 @@ type Deps struct {
 	NewID  func() uuid.UUID
 	Now    func() time.Time
 	Logger *slog.Logger
+
+	Matcher           Matcher
+	Fingerprints      FingerprintReader
+	StoreAccount      func(context.Context, int64) (int64, error)
+	StoreIDsByAccount func(context.Context, int64) ([]int64, error)
 }
 
 type Service struct{ d Deps }
@@ -185,18 +190,10 @@ func (s *Service) publishLocked(ctx context.Context, q *store.Queries, row store
 }
 
 func (s *Service) ContentChanged(ctx context.Context, postID uuid.UUID) error {
+	if err := s.holdIfMatched(ctx, postID); err != nil {
+		return err
+	}
 	return events.PublishRequired(ctx, s.d.Events, model.PostContentChanged{PostID: postID}, model.ContentSubscriber)
-}
-
-func (s *Service) rejectIfUnderReview(ctx context.Context, postID uuid.UUID) error {
-	pending, err := store.New(s.d.DB.Conn(ctx)).HasPendingMatchReview(ctx, postID)
-	if err != nil {
-		return fmt.Errorf("social：讀取貼文的重刊比對待審 %s：%w", postID, err)
-	}
-	if pending {
-		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the post has a pending content match review").WithReason(apperr.ReasonContentMatchReviewPending)
-	}
-	return nil
 }
 
 func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePostInput, actor *delegatedactor.Actor) (model.Post, error) {
@@ -452,9 +449,6 @@ func (s *Service) Publish(ctx context.Context, st seller.Store, postID uuid.UUID
 			return err
 		}
 		if err := rejectIfTakenDown(ctx, q, row.ID, text.PostPublishTakenDown(uitext.LocaleFrom(ctx))); err != nil {
-			return err
-		}
-		if err := s.rejectIfUnderReview(ctx, row.ID); err != nil {
 			return err
 		}
 		if row.Status == string(model.StatusPublished) {

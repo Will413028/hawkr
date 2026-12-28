@@ -45,7 +45,7 @@ func TestCatalogVisibilityLintRejectsUnlistedProductQuery(t *testing.T) {
 		"大寫與引號識別字":   "-- name: Quoted :many\nSELECT 1 FROM \"catalog\".\"PRODUCTS\" p;",
 		"沒登記卻帶標準條件":  "-- name: NewBuyerList :many\nSELECT p.id FROM catalog.products p WHERE " + visible("p") + ";",
 		"沒登記又直接讀措施":  "-- name: Takedown :many\nSELECT 1 FROM catalog.content_takedowns t;",
-		"沒登記又直接讀待審":  "-- name: OpenReviews :many\nSELECT 1 FROM catalog.pending_match_reviews r;",
+		"沒登記又直接讀扣住":  "-- name: OpenReviews :many\nSELECT 1 FROM catalog.match_holds r;",
 	} {
 		if got := CheckCatalogVisibility("q.sql", q, allowed, buyer); len(got) == 0 {
 			t.Errorf("%s：預期被擋下", name)

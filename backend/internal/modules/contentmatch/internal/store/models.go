@@ -32,6 +32,7 @@ type ContentmatchMatchEvent struct {
 	CreatedAt        time.Time
 	ContentKind      string
 	ContentID        uuid.UUID
+	ContentIdentity  string
 	OwnerAccountID   int64
 	BankEntryID      uuid.UUID
 	EntryMeasureID   uuid.UUID
@@ -40,4 +41,11 @@ type ContentmatchMatchEvent struct {
 	EntryContentID   uuid.UUID
 	PdqDistance      int16
 	TitleJaccard     float64
+}
+
+type ContentmatchMatchRelease struct {
+	ContentKind     string
+	ContentID       uuid.UUID
+	ContentIdentity string
+	RootMeasureID   uuid.UUID
 }

@@ -12,7 +12,7 @@ func TestABuyerContentTakedownRegistersNoContentMatch(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	w, _, _ := f.hiddenComment(t)
-	if n := f.count(t, "SELECT count(*) FROM contentmatch.bank_entries") + f.count(t, "SELECT count(*) FROM social.pending_match_reviews"); n != 0 {
+	if n := f.count(t, "SELECT count(*) FROM contentmatch.bank_entries") + f.count(t, "SELECT count(*) FROM social.match_holds"); n != 0 {
 		t.Fatalf("買家內容下架不登記內容比對：%d", n)
 	}
 	repost := f.comment(t, w.post.ID, w.author, w.comment.Body)

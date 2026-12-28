@@ -141,7 +141,8 @@ func (f *dispositionFixture) repost(root moderation.Measure, rootKind contentkin
 	if err := f.d.InTx(ctx, func(ctx context.Context) error {
 		var err error
 		result, err = moderationOf(f.m).AssessRepostInTx(ctx, moderation.AssessRepostInput{
-			StoreID: storeID, Content: ref, EvidenceRef: &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: frozen[0].ID}, PDQDistance: distance, TitleJaccard: jaccard,
+			Identity: "identity",
+			StoreID:  storeID, Content: ref, EvidenceRef: &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: frozen[0].ID}, PDQDistance: distance, TitleJaccard: jaccard,
 			Candidate: contentmatch.Candidate{
 				ID: id, MeasureID: root.ID, RootMeasureID: root.ID, ContentKind: rootKind, ContentID: contentID,
 				OwnerAccountID: root.AccountID, Fingerprint: hash, Quality: 91, Title: "相同商品標題",
@@ -205,7 +206,7 @@ func TestRevokingAProductTakedownReleasesTheDerivedPostTakedownInLockOrder(t *te
 	if n := f.count("SELECT count(*) FROM moderation.measures WHERE id = ANY($1) AND status = 'REVOKED'", []uuid.UUID{root.ID, derived.Measure.ID}); n != 2 {
 		t.Fatalf("兩個措施都要撤銷：%d", n)
 	}
-	for _, table := range []string{"catalog.content_takedowns", "social.content_takedowns", "catalog.pending_match_reviews", "social.pending_match_reviews"} {
+	for _, table := range []string{"catalog.content_takedowns", "social.content_takedowns", "catalog.match_holds", "social.match_holds"} {
 		if n := f.count("SELECT count(*) FROM " + table); n != 0 {
 			t.Errorf("%s 有殘留：%d", table, n)
 		}
@@ -267,9 +268,6 @@ func TestRevokingASourceWhileTheReposterStoreRetiresVoidsTheReviewOnce(t *testin
 	if pending.Review == nil || pending.Measure != nil {
 		t.Fatalf("要是待審：%+v", pending)
 	}
-	if n := f.count("SELECT count(*) FROM social.pending_match_reviews WHERE review_id = $1", pending.Review.ID); n != 1 {
-		t.Fatalf("貼文要在待審：%d", n)
-	}
 	if _, err := sellerfixture.Close(ctx, f.d, f.m.Seller, accountB); err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +285,7 @@ func TestRevokingASourceWhileTheReposterStoreRetiresVoidsTheReviewOnce(t *testin
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = blocker.Rollback(context.Background()) })
-	if _, err := blocker.Exec(ctx, "SELECT 1 FROM social.pending_match_reviews WHERE review_id = $1 FOR UPDATE", pending.Review.ID); err != nil {
+	if _, err := blocker.Exec(ctx, "SELECT 1 FROM moderation.match_reviews WHERE id = $1 FOR UPDATE", pending.Review.ID); err != nil {
 		t.Fatal(err)
 	}
 	retired := make(chan error, 1)
@@ -313,7 +311,7 @@ func TestRevokingASourceWhileTheReposterStoreRetiresVoidsTheReviewOnce(t *testin
 	if n := f.count("SELECT count(*) FROM seller.stores WHERE store_id = $1 AND retired_at IS NOT NULL", storeB); n != 1 {
 		t.Errorf("重刊者的店要退場：%d", n)
 	}
-	for _, table := range []string{"catalog.pending_match_reviews", "social.pending_match_reviews"} {
+	for _, table := range []string{"catalog.match_holds", "social.match_holds"} {
 		if n := f.count("SELECT count(*) FROM " + table); n != 0 {
 			t.Errorf("%s 有殘留：%d", table, n)
 		}

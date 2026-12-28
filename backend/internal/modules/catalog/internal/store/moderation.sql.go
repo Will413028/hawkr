@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"uuid"
 )
@@ -20,23 +21,23 @@ func (q *Queries) DeleteContentTakedowns(ctx context.Context, measureID uuid.UUI
 	return err
 }
 
-const deletePendingMatchReview = `-- name: DeletePendingMatchReview :exec
-DELETE FROM catalog.pending_match_reviews WHERE review_id = $1
+const deleteMatchHold = `-- name: DeleteMatchHold :exec
+DELETE FROM catalog.match_holds WHERE product_id = $1
 `
 
-func (q *Queries) DeletePendingMatchReview(ctx context.Context, reviewID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deletePendingMatchReview, reviewID)
+func (q *Queries) DeleteMatchHold(ctx context.Context, productID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteMatchHold, productID)
 	return err
 }
 
-const deleteStorePendingReviews = `-- name: DeleteStorePendingReviews :exec
-DELETE FROM catalog.pending_match_reviews WHERE product_id IN (
-    SELECT r.product_id FROM catalog.pending_match_reviews r JOIN catalog.products p ON p.id = r.product_id
-    WHERE p.store_id = $1 ORDER BY r.product_id FOR UPDATE OF r)
+const deleteStoreMatchHolds = `-- name: DeleteStoreMatchHolds :exec
+DELETE FROM catalog.match_holds WHERE product_id IN (
+    SELECT h.product_id FROM catalog.match_holds h JOIN catalog.products p ON p.id = h.product_id
+    WHERE p.store_id = $1 ORDER BY h.product_id FOR UPDATE OF h)
 `
 
-func (q *Queries) DeleteStorePendingReviews(ctx context.Context, storeID int64) error {
-	_, err := q.db.Exec(ctx, deleteStorePendingReviews, storeID)
+func (q *Queries) DeleteStoreMatchHolds(ctx context.Context, storeID int64) error {
+	_, err := q.db.Exec(ctx, deleteStoreMatchHolds, storeID)
 	return err
 }
 
@@ -46,17 +47,6 @@ SELECT EXISTS (SELECT 1 FROM catalog.content_takedowns WHERE product_id = $1)
 
 func (q *Queries) HasContentTakedown(ctx context.Context, productID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, hasContentTakedown, productID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
-const hasPendingMatchReview = `-- name: HasPendingMatchReview :one
-SELECT EXISTS (SELECT 1 FROM catalog.pending_match_reviews WHERE product_id = $1)
-`
-
-func (q *Queries) HasPendingMatchReview(ctx context.Context, productID uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, hasPendingMatchReview, productID)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
@@ -79,19 +69,58 @@ func (q *Queries) InsertContentTakedowns(ctx context.Context, arg InsertContentT
 	return err
 }
 
-const insertPendingMatchReview = `-- name: InsertPendingMatchReview :exec
-INSERT INTO catalog.pending_match_reviews (product_id, review_id)
+const insertMatchHold = `-- name: InsertMatchHold :exec
+INSERT INTO catalog.match_holds (product_id, created_at)
 VALUES ($1, $2)
+ON CONFLICT (product_id) DO NOTHING
 `
 
-type InsertPendingMatchReviewParams struct {
+type InsertMatchHoldParams struct {
 	ProductID uuid.UUID
-	ReviewID  uuid.UUID
+	CreatedAt time.Time
 }
 
-func (q *Queries) InsertPendingMatchReview(ctx context.Context, arg InsertPendingMatchReviewParams) error {
-	_, err := q.db.Exec(ctx, insertPendingMatchReview, arg.ProductID, arg.ReviewID)
+func (q *Queries) InsertMatchHold(ctx context.Context, arg InsertMatchHoldParams) error {
+	_, err := q.db.Exec(ctx, insertMatchHold, arg.ProductID, arg.CreatedAt)
 	return err
+}
+
+const listScreenableProducts = `-- name: ListScreenableProducts :many
+SELECT p.id
+FROM catalog.products p
+WHERE p.store_id = ANY($1::bigint[])
+  AND p.id > $2::uuid
+  AND p.status <> 'DRAFT'
+  AND p.deleted_at IS NULL
+  AND EXISTS (SELECT 1 FROM catalog.product_images i WHERE i.product_id = p.id)
+ORDER BY p.id
+LIMIT $3::int
+`
+
+type ListScreenableProductsParams struct {
+	StoreIds []int64
+	AfterID  uuid.UUID
+	PageSize int32
+}
+
+func (q *Queries) ListScreenableProducts(ctx context.Context, arg ListScreenableProductsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listScreenableProducts, arg.StoreIds, arg.AfterID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockProductsForTakedown = `-- name: LockProductsForTakedown :many

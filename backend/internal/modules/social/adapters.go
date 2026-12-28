@@ -9,7 +9,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -29,7 +28,8 @@ type fingerprintReader interface {
 }
 
 type contentMatcher interface {
-	Register(context.Context, contentmatch.Registration) error
+	evidence.ContentMatcher
+	post.Matcher
 }
 
 type measureLinkedAccountIDs func(context.Context, db.DBTX, int64) ([]int64, error)
@@ -43,8 +43,8 @@ type ports struct {
 	ContentMatch            contentMatcher
 	MeasureLinkedAccountIDs measureLinkedAccountIDs
 	Jobs                    jobs.Enqueuer
-	MatchCandidates         evidence.CandidateSource
 	StoreAccount            func(context.Context, int64) (int64, error)
+	StoreIDsByAccount       func(context.Context, int64) ([]int64, error)
 	Buyers                  actor.Buyers
 	Stores                  readcache.Stores
 	Parties                 retention.PartyAccounts
@@ -64,7 +64,7 @@ func portsOf(d Deps) ports {
 		Preservation: d.Preservation,
 		DB:           d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 		Parties: retention.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
-		Media:   d.Media, Fingerprints: d.Media, ContentMatch: d.ContentMatch, MatchCandidates: d.ContentMatch,
+		Media:   d.Media, Fingerprints: d.Media, ContentMatch: d.ContentMatch, StoreIDsByAccount: d.Sellers.StoreIDsByAccount,
 		Jobs: d.Jobs, Buyers: d.Buyers, Products: catalogProducts{d.Catalog}, Stores: d.Sellers, StoreBlocks: d.Sellers,
 		MeasureLinkedAccountIDs: d.Sellers.MeasureLinkedAccountIDs,
 		StoreAccount: func(ctx context.Context, storeID int64) (int64, error) {

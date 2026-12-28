@@ -374,9 +374,6 @@
     "CONTACT_EMAIL_REQUIRED": {
       "message": "Add a contact email before submitting your application."
     },
-    "CONTENT_MATCH_REVIEW_PENDING": {
-      "message": "This content is under review and cannot be published until the review is complete."
-    },
     "CONTENT_TAKEDOWN_ACTIVE": {
       "message": "This content already has an active takedown. Work on that action, or revoke it first."
     },

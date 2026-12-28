@@ -28,7 +28,7 @@ product-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 | `idempotency_request` 表＋`IdempotencyCleanupJob`；`FavoriteEventDedupCleanupJob` | 寫入重送冪等 | 不成立：D4 規定寫入帶 `request_id`；去重表隨 D3 消失 | 請求冪等鍵（Stripe） | 不帶表與清理 job：模組層不存冪等鍵或請求雜湊（B4-3a 建立商品與賣家庫存調整的模組層鍵與請求雜湊由 B4-6b2a3b2 刪除）；防重送只在 API 層單一的 `platform/idempotency`（D79），到期由它的週期 job 清除 |
 | 商品與 SKU 的幣別（`products.currency`、`product_skus.currency`）取寫入當下店家的目前幣別（`internal/product/product.go` 的建立與更新），並驗證 SKU 與商品同幣別 | 價格要有幣別，且與店家結算幣別一致 | 成立：`stores.currency` 只在建店時寫入，沒有改幣別的操作，店家目前幣別與已存商品的幣別相同 | 金額帶自己的幣別；店家改結算幣別時重新定價 | 沿用（過渡）；新增改店家幣別的操作，或幣別表 accepted 加入第二個幣別時重新評估：新增改幣別操作時一併處理該店既有商品與 SKU；幣別表有第二個幣別後，商品幣別以賣家輸入為準並驗證在店家可用幣別內 |
 | 依法保留的帳號查詢同時注入買家與店家（`accountParties`） | 保留規則要把宣告的對象換成帳號 | 不成立：catalog 只宣告店家 | 只注入用得到的依賴 | `Deps.StoreAccounts` 接 `seller.AccountLookup`；規則宣告了沒接的對象時 `Split` 回錯誤 |
-| 讀取時 join seller 發布的下架與待審函式（`pub_*`） | 內容是否公開取決於 seller 的處分與待審 | 不成立：讓擁有內容的模組往下讀上層模組的表 | 內容服務自己保存可見性狀態，由處分事件更新（Meta、YouTube 的內容狀態） | 步驟 11-1：本模組自己存 `content_takedowns` 與 `pending_match_reviews`，由 `moderation` 在措施的同一交易直接呼叫本模組寫入與刪除；ADR `docs/adr/2026-12-23-module-boundaries-by-writer-and-transaction.md` |
+| 讀取時 join seller 發布的下架與待審函式（`pub_*`） | 內容是否公開取決於 seller 的處分與待審 | 不成立：讓擁有內容的模組往下讀上層模組的表 | 內容服務自己保存可見性狀態，由處分事件更新（Meta、YouTube 的內容狀態） | 本模組自己存 `content_takedowns`（由 `moderation` 在措施的同一交易直接呼叫寫入與刪除）與 `match_holds`（儲存時同步比對寫入）；ADR `docs/adr/2026-12-23-module-boundaries-by-writer-and-transaction.md` |
 
 ## 傳輸層的沿用盤點
 
@@ -109,4 +109,4 @@ Java product-service 對外發的事件只有 `ProductEventPublisher` 的五個�
 | `product.restock` | `:86`、`:108` | 保留為 catalog 的補貨轉換：同 transaction 寫 `restock_queue`，worker 分批發 `catalog.RestockTargeted`，notification 訂閱後發 `product_restocked`（D26、D28）。Java 只有賣家以外的路徑會通知，賣家補庫存不通知，新實作不分來源 |
 
 賣家店家狀態事件（`seller.deleted`、`seller.suspended`、`seller.unsuspended`）是 Java 消費的，不是它發的；catalog 改成讀取時查可見性（D7），不裁決為通知。
-
+| 重刊比對在儲存交易內同步詢問 `contentmatch.Match`，只扣住高信心（`match_holds`）；待審不再讓商品隱藏 | 事後比對讓高信心重刊先公開一段時間，低信心待審隱藏又會誤傷 | 成立 | 上傳時比對已知違規指紋、高信心擋下、其餘放行複審（ADR `2026-12-29-hold-high-confidence-reposts-at-save.md`） | 改為扣住＋背景處置 |

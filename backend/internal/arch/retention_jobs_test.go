@@ -39,6 +39,7 @@ var jobsWithoutHolds = map[string]string{
 	"moderation.notify_measure_end":             "到期通知只記已通知並發事件，不刪資料",
 	"moderation.notify_measure_end_sweep":       "只替漏掉的到期措施補排通知工作，不刪資料",
 	"moderation.screen_content":                 prunesIdentities,
+	"moderation.backfill_repost":                "只讀內容並排比對工作，不刪資料",
 	"contentmatch.cleanup_expired_bank_entries": "只清違規內容的比對指紋，不是任何一方的資料",
 	"coupon.expiry_reminder":                    noTimedDeletion,
 	"coupon.purge_sweep":                        backfillsErasure,

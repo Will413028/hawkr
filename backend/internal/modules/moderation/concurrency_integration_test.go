@@ -151,7 +151,7 @@ func TestRepostAssessmentAndSourceRevokeConcurrently(t *testing.T) {
 			var assessed AssessRepostResult
 			assess := func() error {
 				var err error
-				assessed, err = f.assessMatch(t, AssessRepostInput{StoreID: s.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate, PDQDistance: c.distance, TitleJaccard: c.similarity})
+				assessed, err = f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: s.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate, PDQDistance: c.distance, TitleJaccard: c.similarity})
 				return err
 			}
 			revoke := func() error {

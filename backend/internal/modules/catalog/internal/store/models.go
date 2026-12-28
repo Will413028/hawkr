@@ -59,9 +59,9 @@ type CatalogEvidenceSnapshot struct {
 	CreatedAt      time.Time
 }
 
-type CatalogPendingMatchReview struct {
+type CatalogMatchHold struct {
 	ProductID uuid.UUID
-	ReviewID  uuid.UUID
+	CreatedAt time.Time
 }
 
 type CatalogProduct struct {

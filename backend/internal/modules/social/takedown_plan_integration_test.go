@@ -62,14 +62,14 @@ func TestTakedownPredicateKeepsTheReadPlansIndexed(t *testing.T) {
 	for i := 0; i < len(refs); i += 10 {
 		td.create(t, storeID, refs[i:i+10]...)
 	}
-	f.exec(t, `INSERT INTO social.pending_match_reviews (post_id, review_id)
-		SELECT p.id, uuidv7() FROM social.posts p
+	f.exec(t, `INSERT INTO social.match_holds (post_id, created_at)
+		SELECT p.id, now() FROM social.posts p
 		WHERE NOT EXISTS (SELECT 1 FROM social.content_takedowns t WHERE t.post_id = p.id) ORDER BY p.published_at DESC LIMIT 500`)
 	f.exec(t, "ANALYZE social.posts")
 	f.exec(t, "ANALYZE social.post_hashtags")
 	f.exec(t, "ANALYZE social.post_stats")
 	f.exec(t, "ANALYZE social.content_takedowns")
-	f.exec(t, "ANALYZE social.pending_match_reviews")
+	f.exec(t, "ANALYZE social.match_holds")
 
 	now := f.clock()
 	page := reads.PostPage{AfterPublished: now, AfterID: uuid.UUID{0xff}, Limit: 51}
@@ -123,8 +123,8 @@ func TestTakedownPredicateKeepsTheReadPlansIndexed(t *testing.T) {
 		if strings.Contains(p, "Function Scan") {
 			t.Errorf("%s：計畫有 Function Scan\n%s", sc.name, p)
 		}
-		if strings.Contains(p, "Seq Scan on pending_match_reviews") {
-			t.Errorf("%s：計畫對 social.pending_match_reviews 做 Seq Scan\n%s", sc.name, p)
+		if strings.Contains(p, "Seq Scan on match_holds") {
+			t.Errorf("%s：計畫對 social.match_holds 做 Seq Scan\n%s", sc.name, p)
 		}
 		if strings.Contains(p, "Seq Scan on posts") {
 			t.Errorf("%s：計畫對 posts 做 Seq Scan\n%s", sc.name, p)

@@ -25,7 +25,7 @@ func NewWorker(m *Modules, r WorkerResources) *Worker {
 	})
 	return &Worker{
 		Sanctions:  sanctions,
-		Repost:     moderation.NewRepost(moderation.RepostDeps{DB: m.DB, Catalog: m.Catalog, Social: m.Social, Sanctions: sanctions}),
+		Repost:     moderation.NewRepost(moderation.RepostDeps{DB: m.DB, Jobs: m.Jobs, Catalog: m.Catalog, Social: m.Social, ContentMatch: m.ContentMatch, Sanctions: sanctions}),
 		Moderation: moderation.NewRetention(moderation.RetentionDeps{Preservation: m.Preservation, DB: m.DB, Jobs: m.Jobs, Buyer: m.Buyer, Seller: m.Seller, Media: m.Media, Now: m.Now, Logger: m.Logger}),
 		Procurement: procurement.NewWorker(procurement.WorkerDeps{
 			Preservation: m.Preservation,

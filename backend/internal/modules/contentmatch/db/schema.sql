@@ -31,12 +31,14 @@ CREATE TABLE contentmatch.bank_entries (
 CREATE INDEX bank_entries_owner ON contentmatch.bank_entries (owner_account_id, id);
 CREATE INDEX bank_entries_linked ON contentmatch.bank_entries USING GIN (linked_account_ids);
 CREATE INDEX bank_entries_ended ON contentmatch.bank_entries (ends_at, id) WHERE ends_at IS NOT NULL;
+CREATE INDEX bank_entries_root ON contentmatch.bank_entries (root_measure_id);
 
 CREATE TABLE contentmatch.match_events (
     id                  UUID PRIMARY KEY,
     created_at          TIMESTAMPTZ NOT NULL,
     content_kind        TEXT NOT NULL,
     content_id          UUID NOT NULL,
+    content_identity    TEXT NOT NULL,
     owner_account_id    BIGINT NOT NULL,
     bank_entry_id       UUID NOT NULL,
     entry_measure_id    UUID NOT NULL,
@@ -52,3 +54,13 @@ CREATE TABLE contentmatch.match_events (
     CONSTRAINT match_events_title_jaccard_check CHECK (title_jaccard BETWEEN 0 AND 1)
 );
 CREATE INDEX match_events_entry_measure ON contentmatch.match_events (entry_measure_id, created_at, id);
+
+CREATE TABLE contentmatch.match_releases (
+    content_kind      TEXT NOT NULL,
+    content_id        UUID NOT NULL,
+    content_identity  TEXT NOT NULL,
+    root_measure_id   UUID NOT NULL,
+    PRIMARY KEY (content_kind, content_id, content_identity, root_measure_id),
+    CONSTRAINT match_releases_kind_check CHECK (content_kind IN ('PRODUCT', 'POST'))
+);
+CREATE INDEX match_releases_root ON contentmatch.match_releases (root_measure_id);

@@ -19,21 +19,24 @@ FROM (
     FROM contentmatch.bank_entries
     WHERE owner_account_id = $1::bigint
       AND $2::text = ANY(applicable_kinds)
-      AND (ends_at IS NULL OR ends_at > $3::timestamptz - INTERVAL '180 days')
+      AND ($3::uuid IS NULL OR measure_id = $3::uuid)
+      AND (ends_at IS NULL OR ends_at > $4::timestamptz - INTERVAL '180 days')
     UNION ALL
     SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at
     FROM contentmatch.bank_entries
     WHERE linked_account_ids @> ARRAY[$1::bigint]
       AND $2::text = ANY(applicable_kinds)
-      AND (ends_at IS NULL OR ends_at > $3::timestamptz)
+      AND ($3::uuid IS NULL OR measure_id = $3::uuid)
+      AND (ends_at IS NULL OR ends_at > $4::timestamptz)
 ) candidates
 ORDER BY id
 `
 
 type CandidateBankEntriesParams struct {
-	AccountID int64
-	Kind      string
-	At        time.Time
+	AccountID     int64
+	Kind          string
+	OnlyMeasureID *uuid.UUID
+	At            time.Time
 }
 
 type CandidateBankEntriesRow struct {
@@ -50,7 +53,12 @@ type CandidateBankEntriesRow struct {
 }
 
 func (q *Queries) CandidateBankEntries(ctx context.Context, arg CandidateBankEntriesParams) ([]CandidateBankEntriesRow, error) {
-	rows, err := q.db.Query(ctx, candidateBankEntries, arg.AccountID, arg.Kind, arg.At)
+	rows, err := q.db.Query(ctx, candidateBankEntries,
+		arg.AccountID,
+		arg.Kind,
+		arg.OnlyMeasureID,
+		arg.At,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -152,6 +160,38 @@ func (q *Queries) EndMeasureEntries(ctx context.Context, arg EndMeasureEntriesPa
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const measureSamples = `-- name: MeasureSamples :many
+SELECT owner_account_id, linked_account_ids, applicable_kinds
+FROM contentmatch.bank_entries
+WHERE measure_id = $1
+`
+
+type MeasureSamplesRow struct {
+	OwnerAccountID   int64
+	LinkedAccountIds []int64
+	ApplicableKinds  []string
+}
+
+func (q *Queries) MeasureSamples(ctx context.Context, measureID uuid.UUID) ([]MeasureSamplesRow, error) {
+	rows, err := q.db.Query(ctx, measureSamples, measureID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MeasureSamplesRow{}
+	for rows.Next() {
+		var i MeasureSamplesRow
+		if err := rows.Scan(&i.OwnerAccountID, &i.LinkedAccountIds, &i.ApplicableKinds); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const registerBankEntry = `-- name: RegisterBankEntry :exec

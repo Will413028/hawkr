@@ -14,7 +14,8 @@ var CatalogNonBuyerProductQueries = map[string]string{
 	"IncrementProductFavorites":     "收藏數加一",
 	"DecrementProductFavorites":     "收藏數減一",
 	"GetProductStoreIDs":            "商品所屬店家（內部歸屬查詢，不看可見性）",
-	"DeleteStorePendingReviews":     "店家退場時清該店的重刊比對待審（寫入端，不看可見性）",
+	"DeleteStoreMatchHolds":         "店家退場時清該店的重刊比對扣住（寫入端，不看可見性）",
+	"ListScreenableProducts":        "新增違規樣本後回掃的內部分頁：非草稿、未刪除、有圖片，不看可見性",
 	"ListRetiredStoresWithProducts": "每日補掃：已退場且仍有商品的店家",
 	"CountAdminProducts":            "後台計數",
 	"AdminProductStatusCounts":      "後台各狀態商品數（GetProductStats）",
@@ -82,13 +83,12 @@ var CatalogBuyerFacingQueries = map[string]CatalogBuyerQuery{
 }
 
 var CatalogModerationQueries = map[string]bool{
-	"InsertContentTakedowns":    true,
-	"DeleteContentTakedowns":    true,
-	"HasContentTakedown":        true,
-	"InsertPendingMatchReview":  true,
-	"DeletePendingMatchReview":  true,
-	"DeleteStorePendingReviews": true,
-	"HasPendingMatchReview":     true,
+	"InsertContentTakedowns": true,
+	"DeleteContentTakedowns": true,
+	"HasContentTakedown":     true,
+	"InsertMatchHold":        true,
+	"DeleteMatchHold":        true,
+	"DeleteStoreMatchHolds":  true,
 }
 
 func CatalogVisibilityPredicate(variant CatalogVariant, alias string) string {
@@ -99,13 +99,13 @@ func CatalogVisibilityPredicate(variant CatalogVariant, alias string) string {
 	return status + " AND " + alias + ".deleted_at IS NULL" +
 		" AND " + alias + ".store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e)" +
 		" AND NOT EXISTS (SELECT 1 FROM catalog.content_takedowns t WHERE t.product_id = " + alias + ".id)" +
-		" AND NOT EXISTS (SELECT 1 FROM catalog.pending_match_reviews r WHERE r.product_id = " + alias + ".id)"
+		" AND NOT EXISTS (SELECT 1 FROM catalog.match_holds r WHERE r.product_id = " + alias + ".id)"
 }
 
 var (
 	catalogQueryName     = regexp.MustCompile(`(?m)^[ \t]*--[ \t]*name:[ \t]*(\w+)`)
 	catalogProductsTable = regexp.MustCompile(`(?i)\bcatalog\.products\b`)
-	catalogSellerGate    = regexp.MustCompile(`(?i)\b(seller\.pub_exposable_stores|catalog\.(content_takedowns|pending_match_reviews))\b`)
+	catalogSellerGate    = regexp.MustCompile(`(?i)\b(seller\.pub_exposable_stores|catalog\.(content_takedowns|match_holds))\b`)
 	catalogSetOperation  = regexp.MustCompile(`(?i)\b(union|intersect|except)\b`)
 	catalogOuterJoin     = regexp.MustCompile(`(?i)\b(left|right|full|outer)\s+(outer\s+)?join\b`)
 	catalogChildFlagJoin = regexp.MustCompile(`\bLEFT JOIN \(SELECT (\w+)\.product_id FROM catalog\.(product_skus|product_images|product_hashtags) (\w+) WHERE [^()]* GROUP BY (\w+)\.product_id\) AS (\w+) ON (\w+)\.product_id = (\w+)\.id WHERE\b`)
@@ -342,7 +342,7 @@ func CheckCatalogVisibility(file, content string, allowed map[string]string, buy
 			continue
 		}
 		if q.UsesSellerGate && !CatalogModerationQueries[q.Name] {
-			out = append(out, fmt.Sprintf("catalog 的 %s 的 %s 不在 arch.CatalogBuyerFacingQueries 卻參照 seller.pub_exposable_stores、catalog.content_takedowns 或 catalog.pending_match_reviews：買家看得到的條件只內嵌在買家面 query", file, q.Name))
+			out = append(out, fmt.Sprintf("catalog 的 %s 的 %s 不在 arch.CatalogBuyerFacingQueries 卻參照 seller.pub_exposable_stores、catalog.content_takedowns 或 catalog.match_holds：買家看得到的條件只內嵌在買家面 query", file, q.Name))
 		}
 		if q.ReadsProducts {
 			if _, ok := allowed[q.Name]; !ok {

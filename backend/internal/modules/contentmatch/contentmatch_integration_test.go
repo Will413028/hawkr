@@ -452,7 +452,7 @@ func TestMatchEventRetainedAfterEntryMeasureRevocation(t *testing.T) {
 		t.Fatalf("entry candidate = %+v, err=%v", candidates, err)
 	}
 	input := contentmatch.MatchEventInput{
-		ContentKind: contentkind.Post, ContentID: uuid.NewV7(), OwnerAccountID: 504,
+		ContentKind: contentkind.Post, ContentID: uuid.NewV7(), Identity: "identity", OwnerAccountID: 504,
 		Entry: candidates[0], PDQDistance: 16, TitleJaccard: 0.75, CreatedAt: f.now,
 	}
 	var event contentmatch.MatchEvent
@@ -487,6 +487,82 @@ func TestMatchEventRetainedAfterEntryMeasureRevocation(t *testing.T) {
 	}
 }
 
+func TestReleaseExcludesOnlyThatContentIdentityAndSourceUntilTheSourceHasNoSamples(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := t.Context()
+	released, other := uuid.NewV7(), uuid.NewV7()
+	f.register(t, released, 701, nil, nil, 51)
+	contentID := uuid.NewV7()
+	var hash pdq.Hash
+	for i := range hash {
+		hash[i] = 51 + byte(i)
+	}
+	content := contentmatch.Content{
+		Kind: contentkind.Product, ID: contentID, Identity: "before", AccountID: 701, Title: "商品標題",
+		Fingerprints: []contentmatch.ImageFingerprint{{Hash: hash, Quality: 88}},
+	}
+	hit, ok, err := f.module.Match(ctx, content, uuid.Nil())
+	if err != nil || !ok || hit.Candidate.MeasureID != released {
+		t.Fatalf("Match before release = %+v, %t, %v", hit, ok, err)
+	}
+	if err := f.database.InTx(ctx, func(ctx context.Context) error {
+		event, err := f.module.RecordMatchEvent(ctx, contentmatch.MatchEventInput{
+			ContentKind: contentkind.Product, ContentID: contentID, Identity: content.Identity, OwnerAccountID: 701,
+			Entry: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard, CreatedAt: f.now,
+		})
+		if err != nil {
+			return err
+		}
+		if err := f.module.RecordRelease(ctx, event.ID); err != nil {
+			return err
+		}
+		return f.module.RecordRelease(ctx, event.ID)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if hit, ok, err := f.module.Match(ctx, content, uuid.Nil()); err != nil || ok {
+		t.Fatalf("Match after release = %+v, %t, %v; want no hit", hit, ok, err)
+	}
+	changed := content
+	changed.Identity = "after"
+	if _, ok, err := f.module.Match(ctx, changed, uuid.Nil()); err != nil || !ok {
+		t.Fatalf("Match of a changed identity = %t, %v; want a hit", ok, err)
+	}
+	f.register(t, other, 701, nil, nil, 51)
+	if hit, ok, err := f.module.Match(ctx, content, uuid.Nil()); err != nil || !ok || hit.Candidate.MeasureID != other {
+		t.Fatalf("Match with a second source = %+v, %t, %v; want the second source", hit, ok, err)
+	}
+	if hit, ok, err := f.module.Match(ctx, content, released); err != nil || ok {
+		t.Fatalf("Match limited to the released source = %+v, %t, %v; want no hit", hit, ok, err)
+	}
+	releases := func() int {
+		var n int
+		if err := f.database.Pool().QueryRow(ctx, "SELECT count(*) FROM contentmatch.match_releases").Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if _, err := f.module.CleanupExpired(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := releases(); n != 1 {
+		t.Fatalf("releases while the source still has samples = %d, want 1", n)
+	}
+	if err := f.database.InTx(ctx, func(ctx context.Context) error {
+		_, err := f.module.RevokeMeasure(ctx, released)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.module.CleanupExpired(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := releases(); n != 0 {
+		t.Fatalf("releases after the source lost its samples = %d, want 0", n)
+	}
+}
+
 func TestWritesRequireTheCallersTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -517,9 +593,12 @@ func TestWritesRequireTheCallersTransaction(t *testing.T) {
 			_, err := f.module.RevokeMeasure(ctx, measureID)
 			return err
 		},
+		"RecordRelease": func() error {
+			return f.module.RecordRelease(ctx, uuid.NewV7())
+		},
 		"RecordMatchEvent": func() error {
 			_, err := f.module.RecordMatchEvent(ctx, contentmatch.MatchEventInput{
-				ContentKind: contentkind.Product, ContentID: uuid.NewV7(), OwnerAccountID: 602,
+				ContentKind: contentkind.Product, ContentID: uuid.NewV7(), Identity: "identity", OwnerAccountID: 602,
 				Entry: candidates[0], PDQDistance: 1, CreatedAt: f.now,
 			})
 			return err

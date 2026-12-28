@@ -6,7 +6,9 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/repost"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -15,6 +17,8 @@ import (
 )
 
 type RepostArgs = repost.Args
+
+type RepostBackfillArgs = sanction.RepostBackfillArgs
 
 type RepostQueue struct{ queue *repost.Queue }
 
@@ -32,24 +36,30 @@ func (q *RepostQueue) OnPostContentChanged(ctx context.Context, e social.PostCon
 }
 
 type RepostDeps struct {
-	DB        *db.DB
-	Catalog   *catalog.Module
-	Social    *social.Module
-	Sanctions *Sanctions
+	DB           *db.DB
+	Jobs         *jobs.Client
+	Catalog      *catalog.Module
+	Social       *social.Module
+	ContentMatch *contentmatch.Module
+	Sanctions    *Sanctions
 }
 
 type Repost struct{ service *repost.Service }
 
 func NewRepost(d RepostDeps) *Repost {
-	required.Deps("moderation.NewRepost", map[string]bool{"DB": d.DB == nil, "Catalog": d.Catalog == nil, "Social": d.Social == nil, "Sanctions": d.Sanctions == nil})
+	required.Deps("moderation.NewRepost", map[string]bool{"DB": d.DB == nil, "Jobs": d.Jobs == nil, "Catalog": d.Catalog == nil, "Social": d.Social == nil, "ContentMatch": d.ContentMatch == nil, "Sanctions": d.Sanctions == nil})
 	return &Repost{service: repost.New(repost.Deps{
-		DB: d.DB, Measures: d.Sanctions.measure,
+		DB: d.DB, Jobs: d.Jobs, Samples: d.ContentMatch, Measures: d.Sanctions.measure,
 		Owners: map[contentkind.Kind]repost.Owner{contentkind.Product: d.Catalog, contentkind.Post: d.Social},
 	})}
 }
 
 func (r *Repost) Screen(ctx context.Context, args RepostArgs) error {
 	return r.service.Screen(ctx, args)
+}
+
+func (r *Repost) Backfill(ctx context.Context, args RepostBackfillArgs) error {
+	return r.service.Backfill(ctx, args)
 }
 
 func (r *Repost) AddWorkers(workers *river.Workers) { repost.AddWorkers(workers, r.service) }

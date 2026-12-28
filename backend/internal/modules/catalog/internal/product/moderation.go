@@ -31,24 +31,3 @@ func (s *Service) ReleaseTakedown(ctx context.Context, measureID uuid.UUID) erro
 	}
 	return nil
 }
-
-func (s *Service) OpenMatchReview(ctx context.Context, productID, reviewID uuid.UUID) error {
-	if err := s.q(ctx).InsertPendingMatchReview(ctx, store.InsertPendingMatchReviewParams{ProductID: productID, ReviewID: reviewID}); err != nil {
-		return fmt.Errorf("catalog: record pending match review: %w", err)
-	}
-	return nil
-}
-
-func (s *Service) ClearStoreMatchReviews(ctx context.Context, storeID int64) error {
-	if err := s.q(ctx).DeleteStorePendingReviews(ctx, storeID); err != nil {
-		return fmt.Errorf("catalog: clear pending match reviews of store %d: %w", storeID, err)
-	}
-	return nil
-}
-
-func (s *Service) CloseMatchReview(ctx context.Context, reviewID uuid.UUID) error {
-	if err := s.q(ctx).DeletePendingMatchReview(ctx, reviewID); err != nil {
-		return fmt.Errorf("catalog: clear pending match review: %w", err)
-	}
-	return nil
-}

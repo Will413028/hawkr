@@ -15,7 +15,10 @@ import (
 type Args struct {
 	ContentKind contentkind.Kind `json:"content_kind"`
 	ContentID   uuid.UUID        `json:"content_id"`
+	MeasureID   uuid.UUID        `json:"measure_id,omitzero"`
 }
+
+func (a Args) backfilled() bool { return a.MeasureID != uuid.Nil() }
 
 func (Args) Kind() string { return "moderation.screen_content" }
 

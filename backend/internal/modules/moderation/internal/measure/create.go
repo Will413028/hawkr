@@ -686,6 +686,11 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in sanction.Crea
 			return sanction.CreateMeasureResult{}, err
 		}
 	}
+	if in.Kind == sanction.MeasureContentTakedown && actor.AdminID != nil {
+		if err := s.enqueueBackfill(ctx, measureID); err != nil {
+			return sanction.CreateMeasureResult{}, err
+		}
+	}
 	measure, err := s.readRow(ctx, q, row, detailAdmin, now)
 	return sanction.CreateMeasureResult{Measure: measure}, err
 }
@@ -1020,4 +1025,12 @@ func groundTextOf(g seller.TerminationGround) string {
 
 func citedMinDays(g seller.TerminationGround) int {
 	return int(g.CitedFindingMinAge() / (24 * time.Hour))
+}
+
+func (s *Service) enqueueBackfill(ctx context.Context, measureID uuid.UUID) error {
+	scope, err := s.d.ContentMatch.SampleScope(ctx, measureID)
+	if err != nil || len(scope.Kinds) == 0 {
+		return err
+	}
+	return s.d.Jobs.Enqueue(ctx, sanction.RepostBackfillArgs{MeasureID: measureID}, nil)
 }

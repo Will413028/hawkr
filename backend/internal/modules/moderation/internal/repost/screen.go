@@ -8,19 +8,21 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
-
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 type Owner interface {
-	MatchContent(context.Context, uuid.UUID) (contentmatch.ContentHit, bool, error)
+	MatchContent(context.Context, uuid.UUID, uuid.UUID) (contentmatch.ContentHit, error)
 	FreezeMatched(context.Context, uuid.UUID, string) (contentkind.EvidenceSnapshotRef, bool, error)
+	ReleaseHold(context.Context, uuid.UUID, string) error
+	ListScreenable(context.Context, []int64, uuid.UUID, int32) ([]uuid.UUID, error)
 }
 
 type Decisions interface {
@@ -28,48 +30,104 @@ type Decisions interface {
 	AssessRepostInTx(context.Context, sanction.AssessRepostInput) (sanction.AssessRepostResult, error)
 }
 
+type Samples interface {
+	SampleScope(context.Context, uuid.UUID) (contentmatch.SampleScope, error)
+}
+
 type Deps struct {
 	DB       *db.DB
 	Owners   map[contentkind.Kind]Owner
 	Measures Decisions
+	Samples  Samples
+	Jobs     jobs.Enqueuer
 }
 
 type Service struct{ d Deps }
 
 func New(d Deps) *Service { return &Service{d: d} }
 
-var errNoDecision = errors.New("repost: nothing to decide")
+const sourceAttempts = 3
+
+var (
+	errNoDecision = errors.New("repost: nothing to decide")
+	errSourceGone = errors.New("repost: the matched source is no longer enforced")
+	errStale      = errors.New("repost: the content changed since it was matched")
+)
+
+func (s *Service) owner(kind contentkind.Kind) (Owner, error) {
+	owner, ok := s.d.Owners[kind]
+	if !ok {
+		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("content kind %q is not screened", kind))
+	}
+	return owner, nil
+}
 
 func (s *Service) Screen(ctx context.Context, args Args) error {
 	if _, ok := db.TxFrom(ctx); ok {
 		return errors.New("moderation: screen must run outside a transaction")
 	}
-	owner, ok := s.d.Owners[args.ContentKind]
-	if !ok {
-		return apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("content kind %q is not screened", args.ContentKind))
-	}
-	hit, ok, err := owner.MatchContent(ctx, args.ContentID)
-	if err != nil || !ok {
+	owner, err := s.owner(args.ContentKind)
+	if err != nil {
 		return err
 	}
-	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
+	identity, err := s.screen(ctx, owner, args)
+	if err == nil || identity == "" || args.backfilled() || !isTerminal(err) {
+		return err
+	}
+	if releaseErr := owner.ReleaseHold(ctx, args.ContentID, identity); releaseErr != nil {
+		return fmt.Errorf("repost: release the hold of content %s before cancelling (%s): %s", args.ContentID, err.Error(), releaseErr.Error())
+	}
+	return err
+}
+
+func (s *Service) screen(ctx context.Context, owner Owner, args Args) (string, error) {
+	for range sourceAttempts {
+		hit, err := owner.MatchContent(ctx, args.ContentID, args.MeasureID)
+		if err != nil {
+			return hit.Identity, err
+		}
+		if !hit.Found {
+			if args.backfilled() || hit.Identity == "" {
+				return "", nil
+			}
+			return hit.Identity, owner.ReleaseHold(ctx, args.ContentID, hit.Identity)
+		}
+		err = s.decide(ctx, owner, args, hit)
+		switch {
+		case errors.Is(err, errSourceGone):
+			continue
+		case errors.Is(err, errStale):
+			return "", nil
+		case errors.Is(err, errNoDecision):
+			if args.backfilled() {
+				return "", nil
+			}
+			return hit.Identity, owner.ReleaseHold(ctx, args.ContentID, hit.Identity)
+		}
+		return hit.Identity, err
+	}
+	return "", fmt.Errorf("repost: the source of content %s kept disappearing after %d matches", args.ContentID, sourceAttempts)
+}
+
+func (s *Service) decide(ctx context.Context, owner Owner, args Args, hit contentmatch.ContentHit) error {
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		enforced, err := s.d.Measures.LockRepostParties(ctx, hit.StoreID, hit.Candidate)
 		if err != nil {
 			return err
 		}
 		if !enforced {
-			return errNoDecision
+			return errSourceGone
 		}
 		evidence, current, err := owner.FreezeMatched(ctx, args.ContentID, hit.Identity)
 		if err != nil {
 			return err
 		}
 		if !current {
-			return errNoDecision
+			return errStale
 		}
 		result, err := s.d.Measures.AssessRepostInTx(ctx, sanction.AssessRepostInput{
-			StoreID: hit.StoreID, Content: contentkind.ContentRef{Kind: args.ContentKind, ID: args.ContentID}, EvidenceRef: &evidence,
-			Candidate: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard,
+			StoreID: hit.StoreID, Content: contentkind.ContentRef{Kind: args.ContentKind, ID: args.ContentID}, Identity: hit.Identity, EvidenceRef: &evidence,
+			Candidate: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard, ReviewOnly: args.backfilled(),
 		})
 		if err != nil {
 			return err
@@ -77,19 +135,21 @@ func (s *Service) Screen(ctx context.Context, args Args) error {
 		if result.Action == sanction.AssessActionNone {
 			return errNoDecision
 		}
-		return nil
+		if args.backfilled() {
+			return nil
+		}
+		return owner.ReleaseHold(ctx, args.ContentID, hit.Identity)
 	})
-	if errors.Is(err, errNoDecision) {
-		return nil
-	}
-	return err
 }
 
 func AddWorkers(workers *river.Workers, service *Service) {
 	river.AddWorker(workers, &worker{service: service})
+	river.AddWorker(workers, &backfillWorker{service: service})
 }
 
 var terminal = []apperr.Kind{apperr.KindInvalidInput, apperr.KindNotFound, apperr.KindFailedPrecondition, apperr.KindPermissionDenied}
+
+func isTerminal(err error) bool { return slices.Contains(terminal, apperr.KindOf(err)) }
 
 type worker struct {
 	river.WorkerDefaults[Args]
@@ -98,7 +158,7 @@ type worker struct {
 
 func (w *worker) Work(ctx context.Context, job *river.Job[Args]) error {
 	err := w.service.Screen(ctx, job.Args)
-	if err != nil && slices.Contains(terminal, apperr.KindOf(err)) {
+	if err != nil && isTerminal(err) {
 		return river.JobCancel(err)
 	}
 	return err

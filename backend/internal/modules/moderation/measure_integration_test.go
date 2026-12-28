@@ -2566,7 +2566,7 @@ func TestStoreOwnershipIsTakenFromTheStore(t *testing.T) {
 	reporter, _ := f.newBuyer(t)
 	root := f.contentMatchRoot(t, s.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 	candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
-	assess := AssessRepostInput{StoreID: missing, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate, PDQDistance: 18, TitleJaccard: 0.50}
+	assess := AssessRepostInput{Identity: "identity", StoreID: missing, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate, PDQDistance: 18, TitleJaccard: 0.50}
 	_, err := f.module.SubmitReport(ctx, storeReportWith(reporter, missing))
 	if apperr.KindOf(err) != apperr.KindNotFound {
 		t.Errorf("對不存在的店檢舉：%v", err)

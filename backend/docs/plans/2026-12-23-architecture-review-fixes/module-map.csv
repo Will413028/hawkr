@@ -63,8 +63,8 @@ table,catalog.content_takedowns,catalog,product,moderation 的措施（同一筆
 table,social.content_takedowns,social,stats,moderation 的措施（同一筆）,留在 social,步驟 11-1：內容擁有者自己存下架狀態
 table,review.content_takedowns,review,write,moderation 的措施（同一筆）,留在 review,步驟 11-1：內容擁有者自己存下架狀態
 table,im.content_takedowns,im,write,moderation 的措施（同一筆）,留在 im,步驟 11-1：內容擁有者自己存下架狀態
-table,catalog.pending_match_reviews,catalog,product,moderation.match_reviews（開關待審的同一筆）,留在 catalog,步驟 11-1：內容擁有者自己存待審狀態
-table,social.pending_match_reviews,social,stats,moderation.match_reviews（開關待審的同一筆）,留在 social,步驟 11-1：內容擁有者自己存待審狀態
+table,catalog.match_holds,catalog,product,儲存高信心命中商品的同一筆,留在 catalog,步驟 11b：內容擁有者扣住高信心重刊
+table,social.match_holds,social,post,儲存高信心命中貼文的同一筆,留在 social,步驟 11b：內容擁有者扣住高信心重刊
 table,catalog.product_views,catalog,views,無,留在 catalog,步驟 9b：取代 seller 的兩張瀏覽彙總表
 package,seller/internal/agreement,seller,,,留在 seller,條款同意
 package,seller/internal/block,seller,,,留在 seller,封鎖名單

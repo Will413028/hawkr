@@ -358,7 +358,7 @@ func setup(t *testing.T) *fixture {
 	socialPorts.Stores = f.sellers
 	socialPorts.StoreBlocks = storeBlocksFromTable{database}
 	socialPorts.Products = f.products
-	socialPorts.MatchCandidates = f.contentmatch
+	socialPorts.StoreIDsByAccount = f.sellerMod.StoreIDsByAccount
 	socialPorts.StoreAccount = func(ctx context.Context, storeID int64) (int64, error) {
 		st, err := f.sellerMod.Store(ctx, storeID)
 		return st.AccountID, err

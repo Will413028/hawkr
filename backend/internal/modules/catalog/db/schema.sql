@@ -273,8 +273,7 @@ CREATE TABLE catalog.content_takedowns (
 CREATE UNIQUE INDEX content_takedowns_measure_product ON catalog.content_takedowns (measure_id, product_id);
 CREATE UNIQUE INDEX content_takedowns_product ON catalog.content_takedowns (product_id);
 
-CREATE TABLE catalog.pending_match_reviews (
+CREATE TABLE catalog.match_holds (
     product_id UUID NOT NULL PRIMARY KEY REFERENCES catalog.products (id),
-    review_id UUID NOT NULL
+    created_at TIMESTAMPTZ NOT NULL
 );
-CREATE UNIQUE INDEX pending_match_reviews_review ON catalog.pending_match_reviews (review_id);

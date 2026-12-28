@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -132,7 +133,7 @@ func TestScreenHighConfidenceRepostIsTakenDownAutomatically(t *testing.T) {
 	t.Parallel()
 	r := newRepostScreen(t)
 	p := r.repost(r.near(4))
-	r.expectBuyerVisibility(r.ownProduct(p.ID), true, "篩選前")
+	r.expectBuyerVisibility(r.ownProduct(p.ID), false, "篩選前已扣住")
 	r.screen(p.ID)
 	if got := r.count(`SELECT count(*) FROM moderation.measure_contents c JOIN moderation.measures m ON m.id = c.measure_id WHERE c.content_kind = 'PRODUCT' AND c.content_id = $1 AND m.status = 'ENFORCED' AND m.derivation = 'CONTENT_MATCH'`, p.ID); got != 1 {
 		t.Fatalf("高信心重刊的自動下架措施數 = %d，預期 1", got)
@@ -144,7 +145,7 @@ func TestScreenHighConfidenceRepostIsTakenDownAutomatically(t *testing.T) {
 	}
 }
 
-func TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesProduct(t *testing.T) {
+func TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndKeepsProductPublic(t *testing.T) {
 	t.Parallel()
 	r := newRepostScreen(t)
 	p := r.repost(r.near(24))
@@ -165,12 +166,14 @@ func TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesProduct(t *tes
 		raw, _ := json.Marshal(snap.Content.Gallery)
 		t.Fatalf("快照沒有凍結當下圖片的 PDQ：%s", raw)
 	}
-	r.expectBuyerVisibility(r.ownProduct(p.ID), false, "低信心待審中")
+	r.expectBuyerVisibility(r.ownProduct(p.ID), true, "低信心待審中")
 
-	_, err = r.catalog.SetProductStatus(context.Background(), r.storeID, p.ID, r.ownProduct(p.ID).Version, catalog.StatusActive, nil)
-	if !errors.Is(err, catalog.ErrMatchReviewPending) {
-		t.Fatalf("待審中再上架 err = %v，預期 ErrMatchReviewPending", err)
+	for _, status := range []catalog.ProductStatus{catalog.StatusArchived, catalog.StatusActive} {
+		if _, err := r.catalog.SetProductStatus(context.Background(), r.storeID, p.ID, r.ownProduct(p.ID).Version, status, nil); err != nil {
+			t.Fatalf("待審中改成 %s：%v", status, err)
+		}
 	}
+	r.expectBuyerVisibility(r.ownProduct(p.ID), true, "待審中下架再上架")
 
 	r.resolve(reviewID, version, moderation.MatchReviewRelease)
 	if got := r.count(`SELECT count(*) FROM preservation.holds WHERE holder_kind = 'MATCH_REVIEW' AND holder_id = $1`, reviewID); got != 0 {
@@ -371,7 +374,7 @@ func TestProductEditedBetweenMatchAndFreezeIsLeftToItsOwnJob(t *testing.T) {
 	if r.reviews(p.ID) != 0 || r.snapshots(p.ID) != 0 {
 		t.Fatalf("改版後仍用舊版命中處置：待審 %d、快照 %d", r.reviews(p.ID), r.snapshots(p.ID))
 	}
-	r.expectBuyerVisibility(r.ownProduct(p.ID), true, "舊版命中放棄後")
+	r.expectBuyerVisibility(r.ownProduct(p.ID), false, "舊版命中放棄、新內容仍扣住")
 	queued, _ := repostJobs(t, r.d, p.ID, marker)
 	if len(queued) != 1 {
 		t.Fatalf("新內容排了 %d 個比對工作，預期 1", len(queued))
@@ -426,7 +429,9 @@ func TestRepostFromARevokedSourceLeavesNoProductSnapshotOrReview(t *testing.T) {
 	r := newRepostScreen(t)
 	p := r.repost(r.near(24))
 	r.exec(`UPDATE moderation.measures SET status = 'REVOKED', revoked_at = created_at, revoked_reason = 'ADMIN_CORRECTION', revoked_by_admin_id = 7 WHERE store_id = $1`, r.storeID)
-	r.screen(p.ID)
+	if err := r.repostJob.Screen(context.Background(), r.args(p.ID)); err == nil {
+		t.Fatal("樣本還在、來源卻一直無效時要回錯讓工作重試")
+	}
 	if r.reviews(p.ID) != 0 || r.snapshots(p.ID) != 0 {
 		t.Fatalf("來源已撤銷仍留下待審 %d、快照 %d", r.reviews(p.ID), r.snapshots(p.ID))
 	}
@@ -439,7 +444,9 @@ func TestRepostFromARevokedSourceNeverFreezesEvidence(t *testing.T) {
 	r.exec(`UPDATE moderation.measures SET status = 'REVOKED', revoked_at = created_at, revoked_reason = 'ADMIN_CORRECTION', revoked_by_admin_id = 7 WHERE store_id = $1`, r.storeID)
 	r.exec(`CREATE FUNCTION public.refuse_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'evidence was frozen for a revoked source'; END $$`)
 	r.exec(`CREATE TRIGGER refuse_snapshot BEFORE INSERT ON catalog.evidence_snapshots FOR EACH ROW EXECUTE FUNCTION public.refuse_snapshot()`)
-	r.screen(p.ID)
+	if err := r.repostJob.Screen(context.Background(), r.args(p.ID)); err == nil || strings.Contains(err.Error(), "evidence was frozen") {
+		t.Fatalf("來源已撤銷的比對 err = %v", err)
+	}
 }
 
 func (r *repostScreen) matchReviewHolds(reviewID uuid.UUID) int {

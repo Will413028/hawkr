@@ -2,19 +2,20 @@ package catalog
 
 import (
 	"context"
-	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/evidence"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 )
 
-type noCandidates struct{}
+type noMatches struct{}
 
-func (noCandidates) Candidates(context.Context, time.Time, int64, contentkind.Kind) ([]contentmatch.Candidate, error) {
-	return nil, nil
+func (noMatches) Register(context.Context, contentmatch.Registration) error { return nil }
+
+func (noMatches) Match(context.Context, contentmatch.Content, uuid.UUID) (contentmatch.MatchHit, bool, error) {
+	return contentmatch.MatchHit{}, false, nil
 }
 
 func withMatchStubs(d ports) ports {
@@ -24,8 +25,11 @@ func withMatchStubs(d ports) ports {
 	if fr, ok := d.Media.(evidence.FingerprintReader); ok && d.Fingerprints == nil {
 		d.Fingerprints = fr
 	}
-	if d.MatchCandidates == nil {
-		d.MatchCandidates = noCandidates{}
+	if d.ContentMatch == nil {
+		d.ContentMatch = noMatches{}
+	}
+	if d.StoreIDsByAccount == nil {
+		d.StoreIDsByAccount = func(context.Context, int64) ([]int64, error) { return nil, nil }
 	}
 	if d.ShippingProfileInStore == nil {
 		d.ShippingProfileInStore = func(context.Context, int64, int64) (bool, error) { return true, nil }

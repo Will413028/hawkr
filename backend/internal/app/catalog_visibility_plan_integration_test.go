@@ -137,8 +137,8 @@ func TestBuyerVisibilityPredicateIsInlinedAndUsesNamedIndexes(t *testing.T) {
 	for _, x := range targets {
 		f.takedown(x.store, x.id)
 	}
-	f.exec(`INSERT INTO catalog.pending_match_reviews (product_id, review_id)
-		SELECT p.id, uuidv7() FROM catalog.products p
+	f.exec(`INSERT INTO catalog.match_holds (product_id, created_at)
+		SELECT p.id, now() FROM catalog.products p
 		WHERE p.status = 'ACTIVE' AND p.store_id = ANY($1) ORDER BY p.id DESC LIMIT 5000`, storeIDs[20:])
 	f.exec(`ANALYZE`)
 	var sku uuid.UUID
@@ -193,7 +193,7 @@ func TestBuyerVisibilityPredicateIsInlinedAndUsesNamedIndexes(t *testing.T) {
 			if n.Type == "Function Scan" {
 				t.Errorf("%s：計畫有 Function Scan，內嵌可見性條件裡的 seller.pub_exposable_stores 或 catalog 的下架、待審條件沒有被內聯：\n%s", name, raw)
 			}
-			if n.Type == "Seq Scan" && (slices.Contains(c.relations, n.Relation) || n.Relation == "pending_match_reviews") {
+			if n.Type == "Seq Scan" && (slices.Contains(c.relations, n.Relation) || n.Relation == "match_holds") {
 				t.Errorf("%s：對 %s 做了 Seq Scan：\n%s", name, n.Relation, raw)
 			}
 			if n.Index != "" {

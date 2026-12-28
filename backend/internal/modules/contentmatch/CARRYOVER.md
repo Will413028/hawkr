@@ -11,9 +11,10 @@
 | 登記時快照關聯帳號 ID（由 `seller` 以 KYC 雜湊計算） | 被處分者換帳號重刊要抓得到，且清除期限要能套在快照上 | 成立 | 以帳號關聯做規避偵測的平台多在比對當下查關聯（依記憶，未逐頁查證） | 沿用；之後的 KYC 變化不回溯是 ADR 已接受的限制 |
 | 措施結束後保留 180 天，只供原 owner 比對 | 違規紀錄要有有限的有效窗口 | 成立 | Amazon 的違規窗口 180 天（ADR 脈絡） | 沿用（ADR D52） |
 | 每 15 分鐘的清理排程，啟動時也執行，每輪各 1000 筆 | 到期的關聯帳號 ID 與條目要刪掉，候選查詢不能依賴清理已跑 | 清理成立；15 分鐘的頻率沒有對應的需求，查詢本身已依時間過濾 | 保留期清理多以每小時或每天的批次執行（推測，依記憶，未逐頁查證） | 沿用現行頻率與批次上限 |
-| 門檻分類（`Classify`、`BestMatch`）在模組根套件；呼叫端各自取候選再呼叫，`moderation` 收到距離與相似度後再分類一次 | 同一組門檻只能有一個定義 | 定義只有一份成立；「取候選、比對」在 catalog 與 social 各寫一次 | hasher-matcher-actioner 由比對服務回傳命中結果，內容來源只送指紋 | 本步沿用；改成單一比對入口由步驟 11b 執行（ADR `2026-12-24-moderation-winddown-restrictions-and-screening.md`） |
+| 分級與取候選、挑最佳命中只在本模組的 `Match`；`moderation` 以回傳的距離與相似度呼叫 `Classify` | 同一組比對只能有一份 | 成立：`catalog`、`social`、回掃三個呼叫方 | hasher-matcher-actioner 由比對服務回傳命中結果，內容來源只送指紋 | 單一比對入口（ADR `2026-12-29-hold-high-confidence-reposts-at-save.md`） |
 | 適用內容種類取政策類別與條目自身種類的聯集，存 `TEXT[]` | 同一種內容重刊一定要比得到 | 成立 | bank 條目帶適用範圍的標籤 | 沿用 |
 | 唯一鍵 `(measure_id, content_kind, content_id, pdq_hash)` 加 `ON CONFLICT DO NOTHING` | 事件重送與同圖重複引用不能產生第二筆 | 成立 | 以業務鍵做冪等寫入 | 沿用 |
 | `measure_revision` 擋舊的期限覆蓋新值 | 同一措施的多次改期不能倒退 | 成立 | 版本號條件更新 | 沿用 |
 | 寫入方法要求呼叫端的 transaction | 指紋、命中事件要和措施、待審一起提交或回滾 | 成立 | 同一資料庫的模組化單體以同一 transaction 保持一致 | 沿用，方法不再收 `db.DBTX`，改由 context 取 |
 | `pdq`、`textsim` 是純演算法套件 | `media` 也要算 PDQ，且不該依賴有資料的模組 | 成立 | 演算法放共用函式庫，指紋庫放服務 | 移到 `internal/platform` |
+| 人工放行寫 `match_releases`（內容種類、ID、內容識別、根來源措施），比對時排除 | 放行過的內容原樣重存不該再被扣住或開待審 | 成立：高信心在儲存時就扣住 | 平台把人工複審放行的內容記下，之後同一份內容不再以同一來源處置（依記憶，未逐頁查證） | ADR `2026-12-29-hold-high-confidence-reposts-at-save.md`；清理併入既有 15 分鐘的 job |

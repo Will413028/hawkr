@@ -16,17 +16,26 @@ DELETE FROM catalog.content_takedowns WHERE measure_id = sqlc.arg(measure_id);
 -- name: HasContentTakedown :one
 SELECT EXISTS (SELECT 1 FROM catalog.content_takedowns WHERE product_id = sqlc.arg(product_id));
 
--- name: InsertPendingMatchReview :exec
-INSERT INTO catalog.pending_match_reviews (product_id, review_id)
-VALUES (sqlc.arg(product_id), sqlc.arg(review_id));
+-- name: InsertMatchHold :exec
+INSERT INTO catalog.match_holds (product_id, created_at)
+VALUES (sqlc.arg(product_id), sqlc.arg(created_at))
+ON CONFLICT (product_id) DO NOTHING;
 
--- name: DeletePendingMatchReview :exec
-DELETE FROM catalog.pending_match_reviews WHERE review_id = sqlc.arg(review_id);
+-- name: DeleteMatchHold :exec
+DELETE FROM catalog.match_holds WHERE product_id = sqlc.arg(product_id);
 
--- name: DeleteStorePendingReviews :exec
-DELETE FROM catalog.pending_match_reviews WHERE product_id IN (
-    SELECT r.product_id FROM catalog.pending_match_reviews r JOIN catalog.products p ON p.id = r.product_id
-    WHERE p.store_id = sqlc.arg(store_id) ORDER BY r.product_id FOR UPDATE OF r);
+-- name: DeleteStoreMatchHolds :exec
+DELETE FROM catalog.match_holds WHERE product_id IN (
+    SELECT h.product_id FROM catalog.match_holds h JOIN catalog.products p ON p.id = h.product_id
+    WHERE p.store_id = sqlc.arg(store_id) ORDER BY h.product_id FOR UPDATE OF h);
 
--- name: HasPendingMatchReview :one
-SELECT EXISTS (SELECT 1 FROM catalog.pending_match_reviews WHERE product_id = sqlc.arg(product_id));
+-- name: ListScreenableProducts :many
+SELECT p.id
+FROM catalog.products p
+WHERE p.store_id = ANY(sqlc.arg(store_ids)::bigint[])
+  AND p.id > sqlc.arg(after_id)::uuid
+  AND p.status <> 'DRAFT'
+  AND p.deleted_at IS NULL
+  AND EXISTS (SELECT 1 FROM catalog.product_images i WHERE i.product_id = p.id)
+ORDER BY p.id
+LIMIT sqlc.arg(page_size)::int;
