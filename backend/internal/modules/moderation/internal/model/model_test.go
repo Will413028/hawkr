@@ -18,6 +18,7 @@ func TestActionAllowedOnMatchesTheDocumentedMatrix(t *testing.T) {
 		ActionBan:      {TargetComment: true, TargetForumEntry: true, TargetBuyer: true, TargetReview: true, TargetChatMessage: true},
 		ActionTakedown: {TargetPost: true, TargetComment: true, TargetForumEntry: true, TargetChatMessage: true, TargetReviewReply: true, TargetProduct: true, TargetReview: true},
 	}
+	want[ActionBuyerTakedown] = map[TargetKind]bool{TargetComment: true, TargetForumEntry: true, TargetChatMessage: true, TargetReview: true}
 	for _, a := range Actions() {
 		for _, k := range TargetKinds() {
 			if got := a.AllowedOn(k); got != want[a][k] {
@@ -31,7 +32,7 @@ func TestActionAllowedOnMatchesTheDocumentedMatrix(t *testing.T) {
 }
 
 func TestPostsAreNeverBuyerSanctionTargets(t *testing.T) {
-	for _, a := range []Action{ActionWarn, ActionRestrict, ActionBan} {
+	for _, a := range []Action{ActionBuyerTakedown, ActionWarn, ActionRestrict, ActionBan} {
 		if a.AllowedOn(TargetPost) {
 			t.Errorf("貼文的作者是店家，%s 不能用在貼文上", a)
 		}
@@ -45,7 +46,7 @@ func TestCategoryAllowedFollowsTheBranch(t *testing.T) {
 				t.Errorf("下架 %s 對 %s：%v，預期 %v", c, kind, got, want)
 			}
 		}
-		for _, a := range []Action{ActionWarn, ActionRestrict, ActionBan} {
+		for _, a := range []Action{ActionBuyerTakedown, ActionWarn, ActionRestrict, ActionBan} {
 			if got, want := a.BuyerContentCategoryAllowed(c), c.CommunityAssessable(); got != want {
 				t.Errorf("%s %s：%v，預期 %v", a, c, got, want)
 			}

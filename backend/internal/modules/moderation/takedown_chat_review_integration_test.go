@@ -155,7 +155,7 @@ func TestReviewReplyReportRequiresAReplyAndRejectsBuyerActions(t *testing.T) {
 	st := mustV[seller.Store](t)(f.sellerRd.Store(ctx, storeID))
 	mustV[review.Review](t)(f.review.Reply(ctx, review.ReplyInput{Store: st, ReviewID: r.ID, Content: "回覆"}))
 	res := f.submit(t, reporter, Target{Kind: TargetReviewReply, ContentID: r.ID}, policy.Harassment)
-	for _, a := range []Action{ActionWarn, ActionBan} {
+	for _, a := range []Action{ActionBuyerTakedown, ActionWarn, ActionBan} {
 		if _, err := f.decide(t, res.Case, a, policy.Spam); kindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s 對回覆：%v", a, kindOf(err))
 		}

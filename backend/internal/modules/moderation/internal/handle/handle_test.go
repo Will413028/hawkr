@@ -57,7 +57,7 @@ func TestValidateViolationShapes(t *testing.T) {
 			}
 		}
 	}
-	for _, a := range []model.Action{model.ActionWarn, model.ActionTakedown} {
+	for _, a := range []model.Action{model.ActionBuyerTakedown, model.ActionWarn, model.ActionTakedown} {
 		in := violation(a)
 		in.EndsAt = &ends
 		if _, err := Validate(in); apperr.KindOf(err) != apperr.KindInvalidInput {

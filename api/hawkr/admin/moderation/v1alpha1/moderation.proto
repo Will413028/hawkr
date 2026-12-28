@@ -568,7 +568,13 @@ message CaseMeasureAction {
   oneof target {
     BuyerMeasureSpec buyer = 2;
     CaseTakedownSpec content_takedown = 3;
+    CaseBuyerTakedownSpec buyer_content_takedown = 4;
   }
+}
+
+message CaseBuyerTakedownSpec {
+  hawkr.common.v1alpha1.PolicyCategory category = 1 [(google.api.field_behavior) = REQUIRED];
+  hawkr.moderation.v1alpha1.ViolationSeverity severity = 2 [(google.api.field_behavior) = REQUIRED];
 }
 
 message CaseTakedownSpec {

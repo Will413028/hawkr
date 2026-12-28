@@ -56,6 +56,7 @@ function kase(patch: MessageInitShape<typeof CaseSchema> = {}) {
 		createTime: timestampFromMs(T0),
 		etag: "etag-7",
 		canDecide: patch.state !== CaseState.CLOSED,
+		...(patch.storeId ? {} : { buyerId: "b-1" }),
 		...patch,
 	};
 	return create(CaseSchema, init as MessageInitShape<typeof CaseSchema>);
@@ -197,11 +198,10 @@ test("違規：留言可選處置，隱藏帶類別、嚴重度與理由；沒�
 	assert.equal(req?.etag, "etag-7");
 	const target = req?.measure?.target;
 	assert.equal(req?.measure?.reason, "廣告洗版");
-	assert.equal(target?.case, "contentTakedown");
-	if (target?.case !== "contentTakedown") return;
+	assert.equal(target?.case, "buyerContentTakedown");
+	if (target?.case !== "buyerContentTakedown") return;
 	assert.equal(target.value.category, PolicyCategory.SPAM);
 	assert.equal(target.value.severity, ViolationSeverity.LOW);
-	assert.equal(target.value.submission, undefined);
 });
 
 function buyerKind(req: DecideCaseRequest | undefined) {
@@ -344,19 +344,21 @@ test("下架：店家唯讀取自快照，只填嚴重度，請求不帶店家",
 	assert.ok(!("storeId" in (decides[0] ?? {})));
 });
 
-test("下架：案件沒有快照店家時不送出", async () => {
-	const { transport, decides } = setup(() => kase());
-	await open(transport);
-	await click("決定");
-	await pick("moderation-decision", CaseDecision.VIOLATION);
-	await pick("moderation-action", "takedown");
-	await pick("moderation-category", PolicyCategory.HARASSMENT);
-	await pick("moderation-reason", "騷擾");
-	await pick("moderation-severity", ViolationSeverity.MEDIUM);
-	await click("確認決定");
-	assert.equal(decides.length, 0);
-	assert.ok(bodyText().includes("沒有內容快照的店家"));
-});
+for (const [name, patch, offered] of [
+	["買家內容只能選隱藏內容", { buyerId: "b-9" }, "hide"],
+	["店家內容只能選下架店家內容", { storeId: "store-9" }, "takedown"],
+] as const) {
+	test(`決定：${name}`, async () => {
+		const { transport } = setup(() => kase(patch));
+		await open(transport);
+		await click("決定");
+		await pick("moderation-decision", CaseDecision.VIOLATION);
+		const options = [...byId("moderation-action").querySelectorAll("option")]
+			.map((o) => o.getAttribute("value"))
+			.filter((v) => v === "hide" || v === "takedown");
+		assert.deepEqual(options, [offered]);
+	});
+}
 
 test("案件頁列出認定與處分：建立、沿用、連上；處分都連到措施頁", async () => {
 	const { transport } = setup(

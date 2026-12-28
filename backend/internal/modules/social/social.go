@@ -485,6 +485,10 @@ func (m *Module) ContentPreviews(ctx context.Context, ids []uuid.UUID) ([]Conten
 	return m.sanction.ContentPreviews(ctx, ids)
 }
 
+func (m *Module) ContentVisible(ctx context.Context, id uuid.UUID) (bool, error) {
+	return m.sanction.ContentVisible(ctx, id)
+}
+
 func (m *Module) RecountAll(ctx context.Context) (RecountReport, error) {
 	return m.stats.RecountAll(ctx)
 }

@@ -337,6 +337,10 @@ func DecideDecisionInvalid() uitext.Message {
 	return uitext.CatalogMessage("moderation.decide.decision_invalid", uitext.ZhTW, "決定不合法")
 }
 
+func DecideHideStoreContent() uitext.Message {
+	return uitext.CatalogMessage("moderation.decide.hide_store_content", uitext.ZhTW, "店家寫的內容不能隱藏，要用內容下架")
+}
+
 func DecideNoViolationHasMeasure() uitext.Message {
 	return uitext.CatalogMessage("moderation.decide.no_violation_has_measure", uitext.ZhTW, "本案建立的處分還在生效，請先撤銷才能結成不違規")
 }

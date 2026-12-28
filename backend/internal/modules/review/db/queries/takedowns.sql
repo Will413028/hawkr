@@ -20,3 +20,8 @@ ORDER BY r.id;
 
 -- name: DeleteContentTakedowns :exec
 DELETE FROM review.content_takedowns WHERE measure_id = sqlc.arg(measure_id);
+
+-- name: ReviewVisible :one
+SELECT EXISTS (SELECT 1 FROM review.reviews AS r
+               WHERE r.id = sqlc.arg(id)::uuid
+                 AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id));

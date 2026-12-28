@@ -43,6 +43,9 @@ func measureRevokedNotified(e moderation.MeasureRevoked) bool {
 }
 
 func buyerMeasureEndedNotified(e moderation.BuyerMeasureEnded) bool {
+	if e.Kind == moderation.BuyerContentTakedown && !e.ContentVisible {
+		return false
+	}
 	return e.Cause != moderation.BuyerMeasureAccountClosed && e.Reason != moderation.RevokeAppealAccepted
 }
 

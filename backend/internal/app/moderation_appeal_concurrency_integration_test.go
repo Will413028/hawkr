@@ -217,7 +217,7 @@ func newTakedownRuling(t *testing.T) takedownRuling {
 	c := f.submit(t, reporter, moderation.Target{Kind: moderation.TargetComment, ContentID: comment.ID}, policy.Harassment).Case
 	moderationDecideMustV[moderation.CaseDetail](t)(f.module.DecideCase(ctx, moderation.DecideInput{
 		CaseID: c.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: moderation.DecisionViolation, Category: policy.Harassment,
-		Action: moderation.ActionTakedown, Severity: string(moderation.SeverityValues()[0]), Text: "騷擾",
+		Action: moderation.ActionBuyerTakedown, Severity: string(moderation.SeverityValues()[0]), Text: "騷擾",
 	}))
 	out := takedownRuling{f: f, accountID: accountID}
 	if err := f.db.Pool().QueryRow(ctx, "SELECT measure_id FROM moderation.case_measures WHERE case_id = $1", c.ID).Scan(&out.measureID); err != nil {

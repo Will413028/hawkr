@@ -19,3 +19,9 @@ ORDER BY m.id;
 
 -- name: DeleteContentTakedowns :exec
 DELETE FROM im.content_takedowns WHERE measure_id = sqlc.arg(measure_id);
+
+-- name: MessageVisible :one
+SELECT EXISTS (SELECT 1 FROM im.messages AS m
+               JOIN im.conversations AS c ON c.id = m.conversation_id
+               WHERE m.id = sqlc.arg(id)::uuid AND m.erased_at IS NULL
+                 AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id));

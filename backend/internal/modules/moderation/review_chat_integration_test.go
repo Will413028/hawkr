@@ -184,7 +184,7 @@ func TestReviewReportTakedownAndRevoke(t *testing.T) {
 
 	const seqSQL = "SELECT coalesce(max(seq), 0) FROM review.rating_recompute_queue WHERE product_id = $1"
 	before := f.count(t, seqSQL, r.ProductID)
-	mustV[CaseDetail](t)(f.decide(t, res.Case, ActionTakedown, policy.Spam))
+	mustV[CaseDetail](t)(f.decide(t, res.Case, ActionBuyerTakedown, policy.Spam))
 	if _, err := f.review.GetReview(ctx, r.ID, 0); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("隱藏後 GetReview：%v", err)
 	}
@@ -239,7 +239,7 @@ func TestRevokingACommentTakedownRestoresTheComment(t *testing.T) {
 	f := setup(t)
 	w := f.world(t)
 	c := f.openCase(t, commentTarget(w.comment))
-	mustV[CaseDetail](t)(f.decide(t, c, ActionTakedown, policy.Spam))
+	mustV[CaseDetail](t)(f.decide(t, c, ActionBuyerTakedown, policy.Spam))
 	if f.readable(t, social.TargetComment, w.comment.ID) {
 		t.Fatal("留言要被隱藏")
 	}
@@ -321,7 +321,7 @@ func TestChatTakedownAndRevokeThroughIM(t *testing.T) {
 	party := im.Party{Kind: im.PartyBuyer, BuyerID: b}
 	c := f.openStoreChatCase(t, ids[7], storeID)
 
-	mustV[CaseDetail](t)(f.decide(t, c, ActionTakedown, policy.Spam))
+	mustV[CaseDetail](t)(f.decide(t, c, ActionBuyerTakedown, policy.Spam))
 	if n := f.count(t, imTakedownRows, ids[7]); n != 1 {
 		t.Fatalf("im 的下架紀錄 = %d", n)
 	}
@@ -416,7 +416,7 @@ func TestTakedownOfAPurgedReviewIsRefusedAndAWarningStillWorks(t *testing.T) {
 	c := f.submit(t, reporter, Target{Kind: TargetReview, ContentID: r.ID}, policy.Spam).Case
 	f.exec(t, "DELETE FROM review.reviews WHERE id = $1", r.ID)
 
-	if _, err := f.decide(t, c, ActionTakedown, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.decide(t, c, ActionBuyerTakedown, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("內容已清除不能隱藏：%v", err)
 	}
 	if n := f.count(t, "SELECT count(*) FROM review.content_takedowns") + f.count(t, "SELECT count(*) FROM moderation.violations"); n != 0 {
@@ -438,13 +438,17 @@ func TestTakedownWorksWhileTheAuthorIsDeactivated(t *testing.T) {
 	_, ids := f.seedChat(t, closed, storeID, 3, 0)
 	c := f.openStoreChatCase(t, ids[3], storeID)
 	f.exec(t, "UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = now() WHERE buyer_id = $1", closed)
-	mustV[CaseDetail](t)(f.decide(t, c, ActionTakedown, policy.Spam))
+	seen := f.watchEnforcements()
+	mustV[CaseDetail](t)(f.decide(t, c, ActionBuyerTakedown, policy.Spam))
 	if n := f.count(t, imTakedownRows, ids[3]); n != 1 {
 		t.Fatalf("已關閉的買家寄的訊息仍要被隱藏：%d", n)
 	}
 	mustV[CaseDetail](t)(f.reverse(c.ID))
 	if n := f.count(t, imTakedownRows, ids[3]); n != 0 {
 		t.Fatalf("已關閉的買家寄的訊息仍要能還原：%d", n)
+	}
+	if len(seen.ended) != 1 || seen.ended[0].ContentVisible {
+		t.Fatalf("作者已刪帳號，訊息不會恢復可見：%+v", seen.ended)
 	}
 
 	author := f.buyerProfile(t)
@@ -454,9 +458,13 @@ func TestTakedownWorksWhileTheAuthorIsDeactivated(t *testing.T) {
 	if err := f.buyer.BeginDeletion(ctx, author.BuyerID); err != nil {
 		t.Fatal(err)
 	}
-	mustV[CaseDetail](t)(f.decide(t, rc, ActionTakedown, policy.Spam))
+	mustV[CaseDetail](t)(f.decide(t, rc, ActionBuyerTakedown, policy.Spam))
 	if n := f.count(t, reviewTakedownRows, r.ID); n != 1 {
 		t.Fatalf("刪帳中的作者的評價仍要被隱藏：%d", n)
+	}
+	mustV[CaseDetail](t)(f.reverse(rc.ID))
+	if len(seen.ended) != 2 || seen.ended[1].ContentVisible {
+		t.Fatalf("刪帳中的作者的評價不會恢復可見：%+v", seen.ended)
 	}
 }
 
@@ -491,7 +499,7 @@ func TestBuyerTakedownRacesWithEraseAndSendWithoutDeadlock(t *testing.T) {
 		errs := make([]error, 3)
 		var wg sync.WaitGroup
 		ops := []func() error{
-			func() error { _, err := f.decide(t, c, ActionTakedown, policy.Spam); return err },
+			func() error { _, err := f.decide(t, c, ActionBuyerTakedown, policy.Spam); return err },
 			func() error { return f.im.ErasePartyMessages(context.Background(), im.PartyBuyer, b) },
 			func() error {
 				_, err := f.im.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: im.Party{Kind: im.PartyBuyer, BuyerID: b}, CounterpartID: storeID, Type: im.TypeText, Text: "並行送出"})
@@ -532,7 +540,7 @@ func TestRevokingTheTakedownOfAPurgedReviewStillRevokesTheFinding(t *testing.T) 
 	reporter, _ := f.newBuyer(t)
 	r := f.reviewBy(t, author, storeID, 3, "普通")
 	c := f.submit(t, reporter, Target{Kind: TargetReview, ContentID: r.ID}, policy.Spam).Case
-	mustV[CaseDetail](t)(f.decide(t, c, ActionTakedown, policy.Spam))
+	mustV[CaseDetail](t)(f.decide(t, c, ActionBuyerTakedown, policy.Spam))
 	f.exec(t, "DELETE FROM review.reviews WHERE id = $1", r.ID)
 
 	d, err := f.reverse(c.ID)
@@ -555,9 +563,9 @@ func TestTakedownOfAlreadyHiddenContentIsRefused(t *testing.T) {
 	conv, ids := f.seedChat(t, b, storeID, 7, 0)
 	party := im.Party{Kind: im.PartyBuyer, BuyerID: b}
 	a := f.openStoreChatCase(t, ids[7], storeID)
-	mustV[CaseDetail](t)(f.decide(t, a, ActionTakedown, policy.Spam))
+	mustV[CaseDetail](t)(f.decide(t, a, ActionBuyerTakedown, policy.Spam))
 	bc := f.cloneCase(t, a)
-	if _, err := f.decide(t, bc, ActionTakedown, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.decide(t, bc, ActionBuyerTakedown, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("已隱藏的內容再隱藏：%v", err)
 	}
 	if hidden, _ := f.hidden(t, party, conv, 7); !hidden {
@@ -592,9 +600,9 @@ func TestTakedownOfAlreadyHiddenReviewAndCommentIsRefused(t *testing.T) {
 	}
 	for _, tc := range cases {
 		a := f.openCase(t, tc.target)
-		mustV[CaseDetail](t)(f.decide(t, a, ActionTakedown, policy.Spam))
+		mustV[CaseDetail](t)(f.decide(t, a, ActionBuyerTakedown, policy.Spam))
 		b := f.cloneCase(t, a)
-		if _, err := f.decide(t, b, ActionTakedown, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
+		if _, err := f.decide(t, b, ActionBuyerTakedown, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
 			t.Fatalf("%s：已隱藏的內容再隱藏：%v", tc.name, err)
 		}
 		if tc.visible() {

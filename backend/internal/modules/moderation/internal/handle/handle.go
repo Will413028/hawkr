@@ -363,10 +363,12 @@ func (s *Service) apply(ctx context.Context, q *store.Queries, c model.Case, in 
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideBanNotBuyer())
 		}
 		return s.buyerMeasure(ctx, c, in, author.ID, buyermeasure.Suspension, res)
-	case model.ActionTakedown:
-		if author.Kind == social.ActorBuyer {
-			return s.buyerTakedown(ctx, q, c, owner, in, author.ID, res)
+	case model.ActionBuyerTakedown:
+		if author.Kind != social.ActorBuyer {
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideHideStoreContent())
 		}
+		return s.buyerTakedown(ctx, q, c, owner, in, author.ID, res)
+	case model.ActionTakedown:
 		if !in.Action.TakedownCategoryAllowed(in.Category, contentkind.Kind(c.Target.Kind)) {
 			return apperr.ForUser(apperr.KindInvalidInput, text.DecideCategoryNotForAction()).On("Category")
 		}
@@ -392,9 +394,6 @@ func (s *Service) buyerMeasure(ctx context.Context, c model.Case, in model.Decid
 }
 
 func (s *Service) buyerTakedown(ctx context.Context, q *store.Queries, c model.Case, owner social.ContentOwner, in model.DecideInput, buyerID int64, res *applied) error {
-	if !in.Category.CommunityAssessable() {
-		return apperr.ForUser(apperr.KindInvalidInput, text.DecideCategoryNotForAction()).On("Category")
-	}
 	if !owner.Exists {
 		return errContentGone()
 	}

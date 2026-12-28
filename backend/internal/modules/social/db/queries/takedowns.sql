@@ -75,3 +75,8 @@ ORDER BY 1;
 
 -- name: TakedownForumStores :many
 SELECT DISTINCT store_id FROM social.forum_entries WHERE id = ANY(sqlc.arg(ids)::uuid[]) ORDER BY store_id;
+
+-- name: TakedownContentVisible :one
+SELECT (EXISTS (SELECT 1 FROM social.comments AS c JOIN social.posts AS p ON p.id = c.post_id
+                WHERE c.id = sqlc.arg(id)::uuid AND c.counted AND p.deleted_at IS NULL)
+        OR EXISTS (SELECT 1 FROM social.forum_entries AS e WHERE e.id = sqlc.arg(id)::uuid AND e.counted))::boolean;

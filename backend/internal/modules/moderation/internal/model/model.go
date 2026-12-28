@@ -142,16 +142,20 @@ const (
 	ActionBan Action = "BAN"
 
 	ActionTakedown Action = "TAKEDOWN"
+
+	ActionBuyerTakedown Action = "BUYER_CONTENT_TAKEDOWN"
 )
 
 func Actions() []Action {
-	return []Action{ActionWarn, ActionRestrict, ActionBan, ActionTakedown}
+	return []Action{ActionWarn, ActionRestrict, ActionBan, ActionTakedown, ActionBuyerTakedown}
 }
 
 func (a Action) HasPeriod() bool { return a == ActionRestrict || a == ActionBan }
 
 func (a Action) AllowedOn(k TargetKind) bool {
 	switch a {
+	case ActionBuyerTakedown:
+		return k == TargetComment || k == TargetForumEntry || k == TargetChatMessage || k == TargetReview
 	case ActionWarn, ActionRestrict, ActionBan:
 		return k == TargetComment || k == TargetForumEntry || k == TargetBuyer || k == TargetReview || k == TargetChatMessage
 	case ActionTakedown:

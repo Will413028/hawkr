@@ -106,7 +106,7 @@ func TestDecidePublishesCaseClosedWithOutcomeAndCategoryOnly(t *testing.T) {
 	closed := record[CaseClosedEvent](f)
 
 	violation := f.openCase(t, commentTarget(w.comment))
-	mustV[CaseDetail](t)(f.decide(t, violation, ActionTakedown, policy.Harassment))
+	mustV[CaseDetail](t)(f.decide(t, violation, ActionBuyerTakedown, policy.Harassment))
 	got := closed.all()
 	if len(got) != 1 {
 		t.Fatalf("events=%d", len(got))
@@ -136,7 +136,7 @@ func TestStaleDecidePublishesNoCaseClosed(t *testing.T) {
 	closed := record[CaseClosedEvent](f)
 	c := f.openCase(t, commentTarget(w.comment))
 	f.bumpVersion(t, c.ID)
-	if _, err := f.decide(t, c, ActionTakedown, policy.Spam); err == nil {
+	if _, err := f.decide(t, c, ActionBuyerTakedown, policy.Spam); err == nil {
 		t.Fatal("版本過期要失敗")
 	}
 	if n := len(closed.all()); n != 0 {
@@ -150,7 +150,7 @@ func TestCaseClosedEventFailureRollsBackTheDecisionAndTheTakedown(t *testing.T) 
 	w := f.world(t)
 	events.Subscribe(f.bus, func(context.Context, CaseClosedEvent) error { return errors.New("reject") })
 	c := f.openCase(t, commentTarget(w.comment))
-	if _, err := f.decide(t, c, ActionTakedown, policy.Spam); err == nil {
+	if _, err := f.decide(t, c, ActionBuyerTakedown, policy.Spam); err == nil {
 		t.Fatal("event failure lost")
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.cases WHERE id = $1 AND closed_at IS NULL", c.ID); n != 1 {

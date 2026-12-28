@@ -318,7 +318,7 @@ func TestTakedownOfDeletedBuyerContentIsRefused(t *testing.T) {
 	gone := f.comment(t, w.post.ID, w.author, "已刪除的留言")
 	c := f.openCase(t, commentTarget(gone))
 	f.deleteComment(t, w.author, gone.ID)
-	if _, err := f.decide(t, c, ActionTakedown, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.decide(t, c, ActionBuyerTakedown, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("內容已刪除不能隱藏：%v", err)
 	}
 	if n := f.count(t, "SELECT count(*) FROM social.content_takedowns") + f.count(t, "SELECT count(*) FROM moderation.violations"); n != 0 {

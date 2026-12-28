@@ -235,10 +235,12 @@ func TestAcceptedAppealsAreNotAlsoReportedAsEndedOrRestored(t *testing.T) {
 		event moderation.BuyerMeasureEnded
 		want  bool
 	}{
-		"到期":   {moderation.BuyerMeasureEnded{Cause: moderation.BuyerMeasureExpired}, true},
-		"撤銷":   {moderation.BuyerMeasureEnded{Cause: moderation.BuyerMeasureRevokedEnd, Reason: moderation.RevokeAdminCorrection}, true},
-		"申覆成立": {moderation.BuyerMeasureEnded{Cause: moderation.BuyerMeasureRevokedEnd, Reason: moderation.RevokeAppealAccepted}, false},
-		"刪帳號":  {moderation.BuyerMeasureEnded{Cause: moderation.BuyerMeasureAccountClosed}, false},
+		"到期":     {moderation.BuyerMeasureEnded{Cause: moderation.BuyerMeasureExpired}, true},
+		"撤銷":     {moderation.BuyerMeasureEnded{Cause: moderation.BuyerMeasureRevokedEnd, Reason: moderation.RevokeAdminCorrection}, true},
+		"申覆成立":   {moderation.BuyerMeasureEnded{Cause: moderation.BuyerMeasureRevokedEnd, Reason: moderation.RevokeAppealAccepted}, false},
+		"刪帳號":    {moderation.BuyerMeasureEnded{Cause: moderation.BuyerMeasureAccountClosed}, false},
+		"內容恢復":   {moderation.BuyerMeasureEnded{Kind: moderation.BuyerContentTakedown, Cause: moderation.BuyerMeasureRevokedEnd, ContentVisible: true}, true},
+		"內容沒有恢復": {moderation.BuyerMeasureEnded{Kind: moderation.BuyerContentTakedown, Cause: moderation.BuyerMeasureRevokedEnd}, false},
 	} {
 		if got := buyerMeasureEndedNotified(tt.event); got != tt.want {
 			t.Errorf("%s：%v", name, got)

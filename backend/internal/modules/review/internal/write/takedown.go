@@ -94,3 +94,11 @@ func (s *Service) TakedownRevoked(ctx context.Context, e contentaction.Release) 
 	}
 	return nil
 }
+
+func (s *Service) ContentVisible(ctx context.Context, id uuid.UUID) (bool, error) {
+	visible, err := s.q(ctx).ReviewVisible(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("review：讀取評價是否可見 %s：%w", id, err)
+	}
+	return visible, nil
+}

@@ -201,3 +201,11 @@ func (s *Service) ContentPreviews(ctx context.Context, ids []uuid.UUID) ([]model
 	}
 	return out, nil
 }
+
+func (s *Service) ContentVisible(ctx context.Context, id uuid.UUID) (bool, error) {
+	visible, err := s.q(ctx).TakedownContentVisible(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("social：讀取內容是否可見 %s：%w", id, err)
+	}
+	return visible, nil
+}

@@ -133,10 +133,11 @@ var (
 	listPaths   = rpc.FieldPaths{"State": "state", "TargetKinds": "target_kinds", "Order": "order", "Severities": "severities", "Categories": "categories"}
 	decidePaths = rpc.FieldPaths{"CaseID": "id", "Version": "etag", "Decision": "decision", "Note": "note", "Action": "measure"}
 
-	decideWarningPaths     = decideBuyerPaths("warning")
-	decideRestrictionPaths = decideBuyerPaths("restriction")
-	decideSuspensionPaths  = decideBuyerPaths("suspension")
-	decideTakedownPaths    = decideActionPaths("measure", "measure.content_takedown", "measure.reason", rpc.FieldPaths{"Submission": "measure.content_takedown.submission"})
+	decideWarningPaths       = decideBuyerPaths("warning")
+	decideRestrictionPaths   = decideBuyerPaths("restriction")
+	decideSuspensionPaths    = decideBuyerPaths("suspension")
+	decideTakedownPaths      = decideActionPaths("measure", "measure.content_takedown", "measure.reason", rpc.FieldPaths{"Submission": "measure.content_takedown.submission"})
+	decideBuyerTakedownPaths = decideActionPaths("measure", "measure.buyer_content_takedown", "measure.reason", nil)
 )
 
 func decideActionPaths(action, fields, reason string, extra rpc.FieldPaths) rpc.FieldPaths {
@@ -336,6 +337,11 @@ func decideAction(msg *adminpb.DecideCaseRequest, in *moderation.DecideInput) rp
 			in.EndsAt, in.UntilLifted = buyerPeriod(kind.Suspension)
 			return decideSuspensionPaths
 		}
+	case *adminpb.CaseMeasureAction_BuyerContentTakedown:
+		in.Action = moderation.ActionBuyerTakedown
+		in.Category = rpc.EnumFromProto[policy.Category](target.BuyerContentTakedown.GetCategory())
+		in.Severity = rpc.EnumFromProto[string](target.BuyerContentTakedown.GetSeverity())
+		return decideBuyerTakedownPaths
 	case *adminpb.CaseMeasureAction_ContentTakedown:
 		in.Action = moderation.ActionTakedown
 		in.Category = rpc.EnumFromProto[policy.Category](target.ContentTakedown.GetCategory())

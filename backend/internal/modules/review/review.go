@@ -374,3 +374,7 @@ func evidenceFreezeError(err error) error {
 	}
 	return err
 }
+
+func (m *Module) ContentVisible(ctx context.Context, id uuid.UUID) (bool, error) {
+	return m.write.ContentVisible(ctx, id)
+}

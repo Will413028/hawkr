@@ -83,7 +83,7 @@ func TestRevokingATakedownAfterItsContentIsGoneStillRevokesTheFinding(t *testing
 	f := setup(t)
 	w := f.world(t)
 	c := f.openCase(t, commentTarget(w.comment))
-	mustV[CaseDetail](t)(f.decide(t, c, ActionTakedown, policy.Spam))
+	mustV[CaseDetail](t)(f.decide(t, c, ActionBuyerTakedown, policy.Spam))
 	f.exec(t, `WITH a AS (DELETE FROM social.comment_likes WHERE comment_id = $1),
 b AS (DELETE FROM social.comment_stats WHERE comment_id = $1),
 e AS (DELETE FROM social.content_takedowns WHERE comment_id = $1)

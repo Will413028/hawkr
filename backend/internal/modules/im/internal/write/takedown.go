@@ -97,3 +97,11 @@ func (s *Service) lockAndNotify(ctx context.Context, ids []uuid.UUID, required i
 	}
 	return nil
 }
+
+func (s *Service) ContentVisible(ctx context.Context, id uuid.UUID) (bool, error) {
+	visible, err := s.q(ctx).MessageVisible(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("im：讀取訊息是否可見 %s：%w", id, err)
+	}
+	return visible, nil
+}

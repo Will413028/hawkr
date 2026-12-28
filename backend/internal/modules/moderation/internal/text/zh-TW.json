@@ -454,7 +454,7 @@
     },
     "decide.action_invalid": {
       "message": "處置種類不合法",
-      "description": "處置種類不是 WARN、RESTRICT、BAN、TAKEDOWN。"
+      "description": "處置種類不是 WARN、RESTRICT、BAN、TAKEDOWN、BUYER_CONTENT_TAKEDOWN。"
     },
     "decide.action_not_for_target": {
       "message": "這個處置不適用於這種對象",
@@ -487,6 +487,10 @@
     "decide.decision_invalid": {
       "message": "決定不合法",
       "description": "決定不是違規或不違規。"
+    },
+    "decide.hide_store_content": {
+      "message": "店家寫的內容不能隱藏，要用內容下架",
+      "description": "隱藏的對象是店家寫的內容。"
     },
     "decide.no_violation_has_measure": {
       "message": "本案建立的處分還在生效，請先撤銷才能結成不違規",

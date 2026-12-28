@@ -75,7 +75,7 @@ func (f *fixture) hiddenComment(t *testing.T) (w world, caseID, measureID uuid.U
 	t.Helper()
 	w = f.world(t)
 	c := f.openCase(t, commentTarget(w.comment))
-	mustV[CaseDetail](t)(f.decide(t, c, ActionTakedown, policy.Harassment))
+	mustV[CaseDetail](t)(f.decide(t, c, ActionBuyerTakedown, policy.Harassment))
 	return w, c.ID, f.takedownOf(t, w.comment.ID)
 }
 

@@ -38,3 +38,35 @@ func TestADeletedTakenDownCommentCanStillBeAppealedAndRestored(t *testing.T) {
 		t.Fatalf("撤銷後不留下架列：%d", n)
 	}
 }
+
+func TestLiftingABuyerTakedownSaysWhetherTheContentIsBack(t *testing.T) {
+	t.Parallel()
+	for name, tt := range map[string]struct{ appeal, deleted bool }{
+		"撤銷":        {},
+		"撤銷已刪除的內容":  {deleted: true},
+		"申覆成立":      {appeal: true},
+		"申覆成立時內容已刪": {appeal: true, deleted: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := setup(t)
+			seen := f.watchEnforcements()
+			w, _, measureID := f.hiddenComment(t)
+			if tt.deleted {
+				f.deleteComment(t, w.author, w.comment.ID)
+			}
+			if tt.appeal {
+				f.enforcementAppeal(t, w.author, w.authorAccount, measureID)
+				f.ruleOnAppeal(t, measureID, RequestAccepted)
+				if len(seen.decided) != 1 || seen.decided[0].Outcome != RequestAccepted {
+					t.Fatalf("內容在不在都要發申覆裁定事件：%+v", seen.decided)
+				}
+			} else {
+				must(t, f.liftBuyerTakedown(measureID))
+			}
+			if len(seen.ended) != 1 || seen.ended[0].ContentVisible == tt.deleted {
+				t.Fatalf("解除事件要說內容是否恢復可見（已刪除=%v）：%+v", tt.deleted, seen.ended)
+			}
+		})
+	}
+}

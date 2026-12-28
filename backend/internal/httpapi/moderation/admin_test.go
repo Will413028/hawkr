@@ -278,6 +278,11 @@ func TestDecideCaseSendsTheAdminProcedureAndTheFieldsToTheModule(t *testing.T) {
 				ContentTakedown: &adminpb.CaseTakedownSpec{Category: spam, Severity: high},
 			}}
 		}, func(in *moderation.DecideInput) { in.Action = moderation.ActionTakedown }},
+		"下架買家內容": {func(r *adminpb.DecideCaseRequest) {
+			r.Measure = &adminpb.CaseMeasureAction{Reason: "廣告", Target: &adminpb.CaseMeasureAction_BuyerContentTakedown{
+				BuyerContentTakedown: &adminpb.CaseBuyerTakedownSpec{Category: spam, Severity: high},
+			}}
+		}, func(in *moderation.DecideInput) { in.Action = moderation.ActionBuyerTakedown }},
 	} {
 		f := &fakeCases{detail: moderation.CaseDetail{Case: moderation.Case{ID: caseID, Version: 5, OpenedAt: time.Now()}}}
 		req := &adminpb.DecideCaseRequest{Id: caseID.String(), Etag: "4", Decision: adminpb.CaseDecision_CASE_DECISION_VIOLATION, Note: "說明"}

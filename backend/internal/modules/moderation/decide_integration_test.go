@@ -72,7 +72,7 @@ func TestBuyerBranchActionsLeaveRecordsInTheOwningModules(t *testing.T) {
 	ctx := context.Background()
 
 	hideCase := f.openCase(t, commentTarget(w.comment))
-	mustV[CaseDetail](t)(f.decide(t, hideCase, ActionTakedown, policy.Harassment))
+	mustV[CaseDetail](t)(f.decide(t, hideCase, ActionBuyerTakedown, policy.Harassment))
 	if f.readable(t, social.TargetComment, w.comment.ID) {
 		t.Fatal("留言要被隱藏")
 	}
@@ -118,7 +118,7 @@ func TestDecideRollsBackTheActionWhenCloseLosesTheRace(t *testing.T) {
 	t.Run("Takedown", func(t *testing.T) {
 		c := f.openCase(t, commentTarget(w.comment))
 		f.bumpVersion(t, c.ID)
-		_, err := f.decide(t, c, ActionTakedown, policy.Spam)
+		_, err := f.decide(t, c, ActionBuyerTakedown, policy.Spam)
 		assertConflict(t, err)
 		if !f.readable(t, social.TargetComment, w.comment.ID) || f.count(t, "SELECT count(*) FROM social.content_takedowns")+f.count(t, "SELECT count(*) FROM moderation.measures") != 0 {
 			t.Fatal("下架要整個回滾")
@@ -152,7 +152,7 @@ func TestActionsThatDoNotFitTheTargetAreRejected(t *testing.T) {
 	f := setup(t)
 	w := f.world(t)
 	postCase := f.openCase(t, Target{Kind: TargetPost, ContentID: w.post.ID})
-	for _, a := range []Action{ActionWarn, ActionBan} {
+	for _, a := range []Action{ActionBuyerTakedown, ActionWarn, ActionBan} {
 		_, err := f.decide(t, postCase, a, policy.Spam)
 		if kindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("貼文的處置 %s：%v，預期 InvalidInput", a, err)
@@ -160,9 +160,9 @@ func TestActionsThatDoNotFitTheTargetAreRejected(t *testing.T) {
 	}
 	commentCase := f.openCase(t, commentTarget(w.comment))
 	for name, in := range map[string]DecideInput{
-		"類別不適用社群": {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Counterfeit, Action: ActionTakedown, Text: "x", Severity: string(SeverityLow)},
-		"沒有理由":    {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionTakedown, Severity: string(SeverityLow)},
-		"不違規帶了處置": {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation, Action: ActionTakedown},
+		"類別不適用社群": {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Counterfeit, Action: ActionBuyerTakedown, Text: "x", Severity: string(SeverityLow)},
+		"沒有理由":    {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionBuyerTakedown, Severity: string(SeverityLow)},
+		"不違規帶了處置": {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation, Action: ActionBuyerTakedown},
 		"決定不合法":   {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: "MAYBE"},
 		"下架沒有嚴重度": {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionTakedown, Text: "x"},
 	} {

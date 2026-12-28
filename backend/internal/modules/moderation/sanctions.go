@@ -113,7 +113,7 @@ func NewSanctions(d SanctionsDeps) *Sanctions {
 	}, contentOwners{catalog: d.Catalog, review: d.Review, im: d.IM, social: d.Social})
 }
 
-func newSanctions(d sanctionsPorts, content measure.Content) *Sanctions {
+func newSanctions(d sanctionsPorts, content sanctionContent) *Sanctions {
 	if d.Audit == nil {
 		d.Audit = adminaudit.New(d.DB, d.Now)
 	}

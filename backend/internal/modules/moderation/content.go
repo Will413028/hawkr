@@ -2,16 +2,24 @@ package moderation
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/buyermeasure"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/measure"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 )
+
+type sanctionContent interface {
+	measure.Content
+	buyermeasure.Content
+}
 
 type contentOwners struct {
 	catalog *catalog.Module
@@ -75,6 +83,32 @@ func (o contentOwners) Release(ctx context.Context, releases []contentaction.Rel
 		}
 	}
 	return nil
+}
+
+func (o contentOwners) ReleaseBuyerTakedown(ctx context.Context, release contentaction.Release) (bool, error) {
+	if err := o.Release(ctx, []contentaction.Release{release}, nil, nil); err != nil {
+		return false, err
+	}
+	for _, ref := range release.Contents {
+		visible, err := o.buyerContentVisible(ctx, ref)
+		if err != nil || !visible {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+func (o contentOwners) buyerContentVisible(ctx context.Context, ref contentkind.ContentRef) (bool, error) {
+	switch ref.Kind {
+	case contentkind.Comment, contentkind.ForumEntry:
+		return o.social.ContentVisible(ctx, ref.ID)
+	case contentkind.ChatMessage:
+		return o.im.ContentVisible(ctx, ref.ID)
+	case contentkind.Review:
+		return o.review.ContentVisible(ctx, ref.ID)
+	case contentkind.Post, contentkind.ReviewReply, contentkind.Product, contentkind.Buyer, contentkind.Store:
+	}
+	return false, fmt.Errorf("moderation：買家內容下架不含 %s", ref.Kind)
 }
 
 func (o contentOwners) OpenMatchReview(ctx context.Context, opening contentaction.ReviewOpening) error {

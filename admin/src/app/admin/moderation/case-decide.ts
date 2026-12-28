@@ -54,6 +54,8 @@ export function decideActions(
 	creatableMeasureKinds: readonly MeasureKind[],
 ): DecideAction[] {
 	return actionsFor(kase.target?.kind ?? 0).filter((action) => {
+		if (action === "hide") return !!kase.buyerId;
+		if (action === "takedown") return !!kase.storeId;
 		const kind = BUYER_ACTION_KIND[action];
 		return kind === undefined || creatableMeasureKinds.includes(kind);
 	});
@@ -74,9 +76,6 @@ export function hasViolationRecord(
 		)
 	);
 }
-
-export const TAKEDOWN_NO_STORE_TEXT =
-	"案件沒有內容快照的店家（快照已過保留期或內容不是店家寫的），無法建立下架措施。";
 
 export const SUBMISSION_REQUIRED_TEXT = "請選擇下架依據的送出。";
 
@@ -167,9 +166,6 @@ export function validateDecide(
 	if (goTrimmedRuneCount(reason) > REASON_MAX_LENGTH) {
 		return `給作者的理由最多 ${REASON_MAX_LENGTH} 字。`;
 	}
-	if (form.action === "takedown" && !kase.storeId) {
-		return TAKEDOWN_NO_STORE_TEXT;
-	}
 	if (needsSubmission(kase, form.action) && !form.submission) {
 		return SUBMISSION_REQUIRED_TEXT;
 	}
@@ -217,7 +213,10 @@ export function buildDecide(
 			...base,
 			measure: {
 				reason,
-				target: { case: "contentTakedown", value: { category, severity } },
+				target: {
+					case: "buyerContentTakedown",
+					value: { category, severity },
+				},
 			},
 		};
 	}
