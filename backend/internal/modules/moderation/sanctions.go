@@ -141,10 +141,10 @@ func (s *Sanctions) OnStoreClosed(ctx context.Context, e seller.StoreClosed) err
 }
 
 func (s *Sanctions) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
-	if err := s.measure.OnStoreRetired(ctx, e); err != nil {
+	if err := retention.ClearStoreReporterRecords(ctx, s.db, e.StoreID); err != nil {
 		return err
 	}
-	return retention.ClearStoreReporterRecords(ctx, s.db, e.StoreID)
+	return s.measure.OnStoreRetired(ctx, e)
 }
 
 func (s *Sanctions) EffectTermination(ctx context.Context, measureID uuid.UUID) error {

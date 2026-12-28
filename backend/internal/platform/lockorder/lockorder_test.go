@@ -34,8 +34,6 @@ func TestClassifyFindsRowLocksOnExistingRows(t *testing.T) {
 			[]Lock{{"social", "posts", "DELETE", true}}},
 		{"upsert", "INSERT INTO seller.payout_capabilities (store_id) VALUES ($1) ON CONFLICT (store_id) DO UPDATE SET updated_at = $2",
 			[]Lock{{"seller", "payout_capabilities", "INSERT ON CONFLICT DO UPDATE", true}}},
-		{"insert that skips a conflicting key waits for the other transaction", "INSERT INTO moderation.cases (id) VALUES ($1) ON CONFLICT DO NOTHING",
-			[]Lock{{"moderation", "cases", "INSERT ON CONFLICT DO NOTHING", true}}},
 		{"locking subselect", "UPDATE social.posts SET hidden = true WHERE id IN (SELECT id FROM social.posts WHERE author = $1 FOR UPDATE)",
 			[]Lock{{"social", "posts", "UPDATE", true}, {"social", "posts", "FOR UPDATE", true}}},
 	}
@@ -58,6 +56,7 @@ func TestClassifyIgnoresStatementsThatDoNotLockExistingRows(t *testing.T) {
 	for _, sql := range []string{
 		"SELECT * FROM seller.stores WHERE store_id = $1",
 		"INSERT INTO seller.reports (id) VALUES ($1)",
+		"INSERT INTO seller.reports (id) VALUES ($1) ON CONFLICT DO NOTHING",
 		"SELECT pg_advisory_xact_lock(hashtextextended('catalog.example', 0))",
 		"WITH s AS (SELECT * FROM seller.stores) SELECT * FROM s FOR UPDATE OF s",
 	} {

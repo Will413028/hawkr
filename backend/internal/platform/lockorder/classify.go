@@ -34,13 +34,6 @@ func Classify(sql string) ([]Lock, error) {
 
 var dmlKinds = []struct{ node, kind string }{{"DeleteStmt", "DELETE"}, {"MergeStmt", "MERGE"}, {"UpdateStmt", "UPDATE"}}
 
-const skipConflictKind = "INSERT ON CONFLICT DO NOTHING"
-
-var conflictKinds = map[string]string{
-	"ONCONFLICT_UPDATE":  "INSERT ON CONFLICT DO UPDATE",
-	"ONCONFLICT_NOTHING": skipConflictKind,
-}
-
 func nodeLocks(v map[string]any, out *[]Lock) {
 	if s, ok := v["SelectStmt"].(map[string]any); ok {
 		setOpLocks(s, out)
@@ -51,10 +44,8 @@ func nodeLocks(v map[string]any, out *[]Lock) {
 		}
 	}
 	if s, ok := v["InsertStmt"].(map[string]any); ok {
-		if oc, ok := s["onConflictClause"].(map[string]any); ok {
-			if kind, ok := conflictKinds[fmt.Sprint(oc["action"])]; ok {
-				addRelation(s["relation"], kind, true, out)
-			}
+		if oc, ok := s["onConflictClause"].(map[string]any); ok && oc["action"] == "ONCONFLICT_UPDATE" {
+			addRelation(s["relation"], "INSERT ON CONFLICT DO UPDATE", true, out)
 		}
 	}
 }

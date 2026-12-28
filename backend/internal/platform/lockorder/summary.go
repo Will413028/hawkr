@@ -96,7 +96,8 @@ func plainInserts(sql string) ([]Lock, error) {
 		}
 		pgtree.Walk(tree, func(v map[string]any) {
 			if s, ok := v["InsertStmt"].(map[string]any); ok {
-				addRelation(s["relation"], "INSERT", false, &out)
+				oc, _ := s["onConflictClause"].(map[string]any)
+				addRelation(s["relation"], "INSERT", oc["action"] == "ONCONFLICT_NOTHING", &out)
 			}
 		})
 	}
