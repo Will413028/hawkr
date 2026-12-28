@@ -25,7 +25,7 @@ test("路由：清單與案件詳情都在；舊的商家通報頁整個刪除",
 	assert.equal(await exists("src/app/admin/violation-reports"), false);
 });
 
-test("側欄：案件入口是內容審核佇列，沒有「商家通報」", async () => {
+test("側欄：案件入口是檢舉案件，沒有「商家通報」", async () => {
 	const sidebar = await readFile("src/components/Layout/Sidebar.tsx", "utf8");
 	assert.match(sidebar, /href: "\/admin\/reports"/u);
 	assert.doesNotMatch(sidebar, /violation-reports|商家通報|商家違規 \/ 調查/u);

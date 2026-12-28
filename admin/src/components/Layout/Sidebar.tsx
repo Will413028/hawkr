@@ -43,7 +43,7 @@ const navGroups: Array<{ section: string; items: NavItem[] }> = [
 		items: [
 			{
 				href: "/admin/reports",
-				label: "內容審核佇列",
+				label: "檢舉案件",
 				icon: "crisis_alert",
 			},
 			{ href: "/admin/posts", label: "貼文管理", icon: "article" },

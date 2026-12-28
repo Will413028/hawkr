@@ -21,7 +21,7 @@ test("側欄：「措施與申覆」在「賣家 / 商品」分組；沒有「�
 	assert.match(sidebar, /label: "措施與申覆"/u);
 	assert.doesNotMatch(sidebar, /label: "商家通報"/u);
 	assert.doesNotMatch(sidebar, /商家違規 \/ 調查/u);
-	assert.match(sidebar, /label: "內容審核佇列"/u);
+	assert.match(sidebar, /label: "檢舉案件"/u);
 });
 
 test("收件匣：用 ListMeasures 的伺服器篩選與排序，不在 client 重排；列連到詳情頁", async () => {

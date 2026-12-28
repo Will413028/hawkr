@@ -1,7 +1,7 @@
 # Food Safety Incident Runbook（食安事件處理 runbook）
 
 > **適用對象**：hawkr 營運人員（目前單人營運，沒有輪值、主管與 oncall；等有第二位營運人員才適用的段落標「有第二位營運人員時」，K16）。
-> **適用範圍**：買家針對商品或店家送出、類別是「食品安全」的檢舉（疑似食物中毒、商品污染、過敏反應、群聚發病、食品標示異常等）。檢舉要登入才能送出，送出即進入這個對象的統一案件，後台在「內容審核佇列」（`/admin/reports`）處理。
+> **適用範圍**：買家針對商品或店家送出、類別是「食品安全」的檢舉（疑似食物中毒、商品污染、過敏反應、群聚發病、食品標示異常等）。檢舉要登入才能送出，送出即進入這個對象的統一案件，後台在「檢舉案件」（`/admin/reports`）處理。
 > **與一般檢舉的差異**：案件處理期限 4 小時，而且詢問賣家不會暫停期限。其他類別走 [seller-violation-management-runbook.md](./seller-violation-management-runbook.md)。
 > **轉報紀錄**：平台改為一般電商後，系統沒有食安轉報功能（ADR `docs/adr/2026-10-27-general-ecommerce-scope-cut.md` D3）；需要向主管機關通報時在系統外完成，結果記在案件的內部註記。
 
@@ -10,7 +10,7 @@
 ## Emergency Cheat Sheet（一頁式速查）
 
 ```
-側欄「待辦」（每 30 秒自動更新）或「內容審核佇列」，排序選「處理期限近到遠」。
+側欄「待辦」（每 30 秒自動更新）或「檢舉案件」，進行中的案件依處理期限由近到遠排列。
 食安案件的處理期限是送出後 4 小時：剩不到 1 小時轉黃，逾期轉紅（只顯示，不強制，沒有 push）
 
   1. 開案件頁：看「被檢舉內容」快照、每筆檢舉的各次送出與附件
@@ -52,7 +52,7 @@
 
 ## Ch1: admin UI 處理流程
 
-> admin UI 位置：案件清單「內容審核佇列」（`/admin/reports`，側欄「內容治理」群組）與案件頁 `/admin/moderation/cases/{case_id}`。後端是單體的 moderation 模組（Connect `ModerationAdminService`）。
+> admin UI 位置：案件清單「檢舉案件」（`/admin/reports`，側欄「內容治理」群組）與案件頁 `/admin/moderation/cases/{case_id}`。後端是單體的 moderation 模組（Connect `ModerationAdminService`）。
 
 ### 1.1 巡視規範
 
