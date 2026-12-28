@@ -299,7 +299,7 @@ WHERE deleted_at IS NULL
 - 預設指名衝突目標。`CREATE UNIQUE INDEX` 建的用欄位推論 `ON CONFLICT (col_a, col_b)`；`ON CONFLICT ON CONSTRAINT` 只認表定義裡的 `UNIQUE(...)`，對 index 會報 constraint does not exist。partial index 的推論要帶上相同述詞。
 - 不指名的 `DO NOTHING` 只用於 expand-contract 窗口內新舊約束並存時，須註明退場條件，窗口結束收回成指名。
 - `UPDATE` 沒有 `ON CONFLICT`，撞唯一鍵只能拋錯，處置見下節。
-- `DO NOTHING` 遇到並發未提交的衝突列不等待、直接跳過，後續回查也看不到；需要回傳既有列時用 `DO UPDATE`。
+- `DO NOTHING` 遇到並發未提交的衝突列會等對方的 transaction 結束：對方 commit 就跳過，rollback 就插入。所以它和 `DO UPDATE` 一樣算進鎖順序。跳過之後，同一句 SQL 裡（例如 CTE）看不到那一列，`READ COMMITTED` 下另起一句才讀得到；需要在同一句回傳既有列時用 `DO UPDATE`。
 
 ### **2. 已經拋錯之後的合法處置**
 

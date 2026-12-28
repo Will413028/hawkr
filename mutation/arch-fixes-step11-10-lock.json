@@ -1,0 +1,13 @@
+{
+  "mutants": [
+    {
+      "id": "skip-conflict-insert-not-counted",
+      "stack": "go",
+      "file": "backend/internal/platform/lockorder/classify.go",
+      "old": "\t\"ONCONFLICT_NOTHING\": \"INSERT ON CONFLICT DO NOTHING\",\n",
+      "new": "",
+      "test": "internal/platform/lockorder ^TestClassifyFindsRowLocksOnExistingRows$",
+      "why": "DO NOTHING 會等並發的同鍵插入，不計入就看不到反向等待"
+    }
+  ]
+}
