@@ -107,13 +107,12 @@ func TestReplyRetriesOnceWhenTheTakedownIsRevokedBetweenTheRefusalAndTheDiagnosi
 	ctx := context.Background()
 	storeID := f.exposableStore(t)
 	r := f.submit(t, f.newBuyer(t), storeID, 700, 5, "好")
-	f.exec(t, "CREATE TABLE public.takedown_calls (n integer NOT NULL)")
-	f.exec(t, "INSERT INTO public.takedown_calls VALUES (0)")
-	f.exec(t, `CREATE FUNCTION public.takedown_facts() RETURNS TABLE (measure_id uuid, review_id uuid) LANGUAGE plpgsql VOLATILE AS $$
+	f.exec(t, "CREATE TABLE public.takedown_reads (at timestamptz PRIMARY KEY)")
+	f.exec(t, `CREATE FUNCTION public.takedown_facts() RETURNS TABLE (measure_id uuid, review_id uuid, content_kind text) LANGUAGE plpgsql VOLATILE AS $$
 		BEGIN
-			UPDATE public.takedown_calls SET n = n + 1;
-			IF (SELECT n FROM public.takedown_calls) = 1 THEN
-				RETURN QUERY SELECT uuidv7(), '`+r.ID.String()+`'::uuid;
+			INSERT INTO public.takedown_reads VALUES (statement_timestamp()) ON CONFLICT DO NOTHING;
+			IF statement_timestamp() = (SELECT min(at) FROM public.takedown_reads) THEN
+				RETURN QUERY SELECT uuidv7(), '`+r.ID.String()+`'::uuid, 'REVIEW_REPLY'::text;
 			END IF;
 		END $$`)
 	f.exec(t, "DROP TABLE review.content_takedowns")
@@ -123,7 +122,7 @@ func TestReplyRetriesOnceWhenTheTakedownIsRevokedBetweenTheRefusalAndTheDiagnosi
 	if err != nil || got.Reply == nil || got.Reply.Content != "謝謝" {
 		t.Fatalf("第一次更新被下架擋下、診斷時已撤銷：要重試一次並成功：reply=%+v err=%v", got.Reply, err)
 	}
-	if n := f.scalar(t, "SELECT n FROM public.takedown_calls"); n != 3 {
+	if n := f.scalar(t, "SELECT count(*) FROM public.takedown_reads"); n != 3 {
 		t.Fatalf("下架事實應被讀 3 次（更新、診斷、重試），實際 %d", n)
 	}
 }

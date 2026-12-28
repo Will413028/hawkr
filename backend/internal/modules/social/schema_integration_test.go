@@ -10,7 +10,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 func stringsOf[T ~string](vs []T) []string {
@@ -34,7 +33,6 @@ func TestChecksMatchGo(t *testing.T) {
 		{"comments", "comments_actor_kind_check", stringsOf(social.ActorKindValues())},
 		{"comment_likes", "comment_likes_actor_kind_check", stringsOf(social.ActorKindValues())},
 		{"forum_entries", "forum_entries_actor_kind_check", stringsOf(social.ActorKindValues())},
-		{"hides", "hides_reason_category_check", stringsOf(policy.CommunityAssessable())},
 		{"post_schedules", "post_schedules_by_kind_check", stringsOf(social.ScheduleKindValues())},
 		{"post_schedules", "post_schedules_state_check", stringsOf(social.ScheduleStateValues())},
 		{"post_schedules", "post_schedules_reason_check", stringsOf(social.CancelReasonValues())},

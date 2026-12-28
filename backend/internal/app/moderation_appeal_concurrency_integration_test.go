@@ -201,6 +201,7 @@ type takedownRuling struct {
 	accountID int64
 	measureID uuid.UUID
 	requestID uuid.UUID
+	version   int64
 }
 
 func newTakedownRuling(t *testing.T) takedownRuling {
@@ -228,7 +229,7 @@ func newTakedownRuling(t *testing.T) takedownRuling {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.db.Pool().QueryRow(ctx, "SELECT id FROM moderation.measure_requests WHERE measure_id = $1", out.measureID).Scan(&out.requestID); err != nil {
+	if err := f.db.Pool().QueryRow(ctx, "SELECT r.id, m.version FROM moderation.measure_requests r JOIN moderation.measures m ON m.id = r.measure_id WHERE m.id = $1", out.measureID).Scan(&out.requestID, &out.version); err != nil {
 		t.Fatal(err)
 	}
 	return out
@@ -236,7 +237,7 @@ func newTakedownRuling(t *testing.T) takedownRuling {
 
 func (h takedownRuling) accept() error {
 	_, err := h.f.module.DecideAppeal(context.Background(), moderation.DecideAppealInput{
-		Action: "/test/DecideAppeal", RequestID: h.requestID, AdminID: 9, ExpectedVersion: 1, Outcome: moderation.RequestAccepted, Reason: "裁定",
+		Action: "/test/DecideAppeal", RequestID: h.requestID, AdminID: 9, ExpectedVersion: h.version, Outcome: moderation.RequestAccepted, Reason: "裁定",
 	})
 	return err
 }
@@ -271,6 +272,10 @@ func TestATakedownRulingAndAccountDeletionRunTogether(t *testing.T) {
 	if closeErr != nil {
 		t.Fatalf("收尾要完成：%v", closeErr)
 	}
+	accepted := h.f.count(t, "SELECT count(*) FROM moderation.measure_requests WHERE id = $1 AND state = 'ACCEPTED'", h.requestID)
+	if (decideErr == nil) != (accepted == 1) {
+		t.Fatalf("裁定回成功就要記成成立，失敗就不能記：%v，成立 %d 筆", decideErr, accepted)
+	}
 	h.assertSettled(t, decideErr, closeErr)
 }
 
@@ -282,12 +287,12 @@ func TestATakedownRulingAndARevocationOfTheTakedownRunTogether(t *testing.T) {
 		func() { decideErr = h.accept() },
 		func() {
 			_, revokeErr = h.f.module.RevokeBuyerMeasure(context.Background(), moderation.RevokeBuyerMeasureInput{
-				Actor: adminaudit.Actor{AdminID: 9, Action: "/test/RevokeBuyerMeasure"}, MeasureID: h.measureID, ExpectedVersion: 1, Reason: moderation.RevokeAdminCorrection,
+				Actor: adminaudit.Actor{AdminID: 9, Action: "/test/RevokeBuyerMeasure"}, MeasureID: h.measureID, ExpectedVersion: h.version, Reason: moderation.RevokeAdminCorrection,
 			})
 		},
 	)
-	if decideErr != nil && revokeErr != nil {
-		t.Fatalf("至少一個要完成：%v / %v", decideErr, revokeErr)
+	if (decideErr == nil) == (revokeErr == nil) {
+		t.Fatalf("要剛好一個完成：%v / %v", decideErr, revokeErr)
 	}
 	if n := h.f.count(t, "SELECT count(*) FROM moderation.violations WHERE origin_measure_id = $1 AND status = 'REVOKED'", h.measureID); n != 1 {
 		t.Fatalf("認定要撤銷：%v / %v", decideErr, revokeErr)

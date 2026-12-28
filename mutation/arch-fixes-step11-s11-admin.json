@@ -28,13 +28,13 @@
       "why": "決定對話框的停權沒看伺服器種類"
     },
     {
-      "id": "hide-appeal-todo-wrong-page",
+      "id": "takedown-appeal-todo-wrong-page",
       "stack": "admin",
       "file": "admin/src/app/admin/queue/queue-item.ts",
-      "old": "case \"moderationCaseId\":\n\t\t\treturn `/admin/moderation/cases/${subject.value}`;",
-      "new": "case \"moderationCaseId\":\n\t\t\treturn `/admin/measures/${subject.value}`;",
+      "old": "case \"measureRequest\":\n\t\t\treturn `/admin/measures/${subject.value.measureId}`;",
+      "new": "case \"measureRequest\":\n\t\t\treturn `/admin/moderation/cases/${subject.value.measureId}`;",
       "test": "tests/buyer-enforcement-pages.test.ts 申覆待辦",
-      "why": "隱藏的申覆待辦連到措施頁"
+      "why": "隱藏內容的申覆待辦連到案件頁"
     },
     {
       "id": "severity-filter-not-sent",

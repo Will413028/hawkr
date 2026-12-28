@@ -22,6 +22,9 @@ func TestABuyerContentTakedownRegistersNoContentMatch(t *testing.T) {
 	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE kind = 'CONTENT_TAKEDOWN'"); n != 1 {
 		t.Fatalf("只有案件決定的那一筆下架：%d", n)
 	}
+	if n := f.count(t, "SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND holder_kind = 'MEASURE'"); n != 0 {
+		t.Fatalf("買家內容下架沿用案件的 hold，不另加措施 hold：%d", n)
+	}
 }
 
 func TestADeletedTakenDownCommentCanStillBeAppealedAndRestored(t *testing.T) {

@@ -16,6 +16,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -557,7 +558,7 @@ func TestTakedownOfAlreadyHiddenContentIsRefused(t *testing.T) {
 	a := f.openStoreChatCase(t, ids[7], storeID)
 	mustV[CaseDetail](t)(f.decide(t, a, ActionBuyerTakedown, policy.Spam))
 	bc := f.cloneCase(t, a)
-	if _, err := f.decide(t, bc, ActionBuyerTakedown, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.decide(t, bc, ActionBuyerTakedown, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition || sentenceOf(err) != text.DecideAlreadyHidden() {
 		t.Fatalf("已隱藏的內容再隱藏：%v", err)
 	}
 	if hidden, _ := f.hidden(t, party, conv, 7); !hidden {
@@ -594,7 +595,7 @@ func TestTakedownOfAlreadyHiddenReviewAndCommentIsRefused(t *testing.T) {
 		a := f.openCase(t, tc.target)
 		mustV[CaseDetail](t)(f.decide(t, a, ActionBuyerTakedown, policy.Spam))
 		b := f.cloneCase(t, a)
-		if _, err := f.decide(t, b, ActionBuyerTakedown, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
+		if _, err := f.decide(t, b, ActionBuyerTakedown, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition || sentenceOf(err) != text.DecideAlreadyHidden() {
 			t.Fatalf("%s：已隱藏的內容再隱藏：%v", tc.name, err)
 		}
 		if tc.visible() {

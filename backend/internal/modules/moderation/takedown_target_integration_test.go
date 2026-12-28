@@ -3,16 +3,29 @@
 package moderation
 
 import (
+	"errors"
 	"testing"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (f *fixture) refusesWithoutWriting(t *testing.T, c Case, action Action) {
+func sentenceOf(err error) uitext.Message {
+	var typed *apperr.Error
+	if !errors.As(err, &typed) {
+		return uitext.Message{}
+	}
+	sentence, _ := typed.UserSentence()
+	return sentence
+}
+
+func (f *fixture) refusesWithoutWriting(t *testing.T, c Case, action Action, want uitext.Message) {
 	t.Helper()
-	if _, err := f.decide(t, c, action, policy.Spam); kindOf(err) != apperr.KindFailedPrecondition {
-		t.Fatalf("%s 對另一方寫的內容：%v，預期 FailedPrecondition", action, err)
+	_, err := f.decide(t, c, action, policy.Spam)
+	if kindOf(err) != apperr.KindFailedPrecondition || sentenceOf(err) != want {
+		t.Fatalf("%s 對另一方寫的內容：%v，預期 FailedPrecondition「%s」", action, err, want)
 	}
 	for _, query := range []string{
 		"SELECT count(*) FROM moderation.measures",
@@ -35,7 +48,7 @@ func TestABuyerContentTakedownIsRefusedOnStoreContent(t *testing.T) {
 	storeID, _ := f.exposableStore(t)
 	_, ids := f.seedChat(t, reporter, storeID, 3, 0)
 	c := f.submit(t, reporter, Target{Kind: TargetChatMessage, ContentID: ids[2]}, policy.Harassment).Case
-	f.refusesWithoutWriting(t, c, ActionBuyerTakedown)
+	f.refusesWithoutWriting(t, c, ActionBuyerTakedown, text.DecideHideStoreContent())
 }
 
 func TestAStoreTakedownIsRefusedOnBuyerContent(t *testing.T) {
@@ -43,5 +56,5 @@ func TestAStoreTakedownIsRefusedOnBuyerContent(t *testing.T) {
 	f := setup(t)
 	w := f.world(t)
 	c := f.openCase(t, commentTarget(w.comment))
-	f.refusesWithoutWriting(t, c, ActionTakedown)
+	f.refusesWithoutWriting(t, c, ActionTakedown, text.DecideTakedownWrongStore())
 }

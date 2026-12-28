@@ -17,11 +17,10 @@ func TestWriteTxBeyondTheBoundFails(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	sent := f.say(t, f.buyerParty(b1), f.s1, "hello")
-	conv, msg := sent.ConversationID, sent.ID
+	conv := sent.ConversationID
 	store := f.storeParty(t, f.s1)
 	buyer := f.buyerParty(b1)
 	lockConversation := `SELECT 1 FROM im.conversations WHERE id = $1 FOR UPDATE`
-	lockMessage := `SELECT 1 FROM im.messages WHERE id = $1 FOR UPDATE`
 	lockBuyer := `SELECT 1 FROM buyer.buyers WHERE buyer_id = $1 FOR UPDATE`
 	cases := []struct {
 		name string
@@ -33,8 +32,6 @@ func TestWriteTxBeyondTheBoundFails(t *testing.T) {
 			_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: buyer, CounterpartID: f.s1, Type: im.TypeText, Text: "blocked"})
 			return err
 		}},
-		{"ApplyTakedown", lockMessage, msg, func() error { _, err := f.hide(ctx, msg); return err }},
-		{"ReleaseTakedown", lockMessage, msg, func() error { return f.release(ctx, uuid.NewV7(), msg) }},
 		{"MarkRead", lockConversation, conv, func() error { return f.m.MarkRead(ctx, conv, store, 1) }},
 		{"MarkAllRead", lockConversation, conv, func() error { return f.m.MarkAllRead(ctx, store) }},
 	}

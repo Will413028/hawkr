@@ -490,6 +490,26 @@ test("措施列表：買家措施的對象是買家", async () => {
 	await until(() => bodyText().includes("買家 b-1"), "列");
 });
 
+test("措施列表：買家內容下架寫隱藏內容", async () => {
+	await open(
+		MeasureList,
+		transportOf({
+			listMeasures: () => ({
+				measures: [
+					buyerMeasure({
+						kind: MeasureKind.CONTENT_TAKEDOWN,
+						endTime: undefined,
+					}),
+				],
+			}),
+		}),
+	);
+	await until(() => bodyText().includes("買家 b-1"), "列");
+	const rows = dom.window.document.querySelector("tbody")?.textContent ?? "";
+	assert.ok(rows.includes("隱藏內容"), rows);
+	assert.ok(!rows.includes("下架內容"), rows);
+});
+
 test("申覆待辦：措施的申覆連措施頁", () => {
 	const item = (subject: unknown) =>
 		create(ReviewQueueItemSchema, {

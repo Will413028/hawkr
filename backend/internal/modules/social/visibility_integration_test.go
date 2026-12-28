@@ -225,6 +225,24 @@ func TestSD7SD13TakenDownBuyerContentIsPreviewedAndCannotBeEdited(t *testing.T) 
 	must(t, f.hide(ctx, comment))
 }
 
+func TestABuyerTakedownRefusesDeletedContent(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	storeID, _ := f.exposableStore(t)
+	buyerP := f.newBuyer(t)
+	p := f.publishedPost(t, storeID, "貼文")
+	c := mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(buyerP), social.CommentInput{PostID: p.ID, Body: "買家留言"}))
+	must(t, f.module.DeleteComment(ctx, f.asBuyer(buyerP), c.ID, 0))
+	err := f.db.InTx(ctx, func(ctx context.Context) error {
+		_, err := f.module.ApplyTakedown(ctx, contentaction.Takedown{MeasureID: uuid.NewV7(), BuyerID: buyerP.BuyerID, OccurredAt: f.clock(), Contents: []contentkind.ContentRef{{Kind: contentkind.Comment, ID: c.ID}}})
+		return err
+	})
+	if kindOf(err) != apperr.KindNotFound {
+		t.Fatalf("已刪除的買家內容不得下架：%v", err)
+	}
+}
+
 func TestABuyerTakedownRefusesContentTheBuyerDidNotWrite(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

@@ -158,7 +158,7 @@
       "stack": "go-integration",
       "file": "backend/internal/modules/im/im.go",
       "old": "return apperr.ForUser(apperr.KindNotFound, text.HideMessageNotFound())",
-      "new": "return apperr.ForUser(apperr.KindNotFound, text.HideNotHidden())",
+      "new": "return apperr.ForUser(apperr.KindNotFound, text.ImConversationNotFound(\"zh-TW\"))",
       "test": "internal/modules/im ^TestReportEvidenceFreezeMissingMessageReturnsCatalogNotFound$",
       "why": "聊天證據目標不存在換成別的目錄句子"
     },
@@ -203,7 +203,7 @@
       "stack": "go-integration",
       "file": "backend/internal/modules/review/review.go",
       "old": "return apperr.ForUser(apperr.KindNotFound, text.HideReviewNotFound())",
-      "new": "return apperr.ForUser(apperr.KindNotFound, text.HideNotHidden())",
+      "new": "return apperr.ForUser(apperr.KindNotFound, text.ReviewAuthorInactive(\"zh-TW\"))",
       "test": "internal/modules/review ^TestReportEvidenceFreezeMissingTargetReturnsTypedNotFound$",
       "why": "評價證據目標不存在換成別的目錄句子"
     },

@@ -50,7 +50,7 @@
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/handle/handle.go",
       "old": "Contents: []sanction.TakedownContent{{ContentRef: ref, EvidenceRef: evidenceRef}}",
-      "new": "Contents: []sanction.TakedownContent{{ContentRef: ref}}",
+      "new": "Contents: []sanction.TakedownContent{{ContentRef: ref, EvidenceRef: map[bool]*contentkind.EvidenceSnapshotRef{true: evidenceRef}[false]}}",
       "test": "internal/modules/moderation ^TestTakedownAfterAuthorEditReferencesReportedVersion$",
       "why": "措施改用下架當下內容，而不是檢舉當下的 owner 快照"
     },
