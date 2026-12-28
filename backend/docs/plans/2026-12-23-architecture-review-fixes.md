@@ -330,9 +330,9 @@
     - 驗收：上列刪除項在 `rg` 為零；隱藏、撤銷、申覆成立與不成立、刪帳號、保存期限各有測試走處分的同一條流程；同一則評價的本文與回覆可各自下架與恢復；mutation 清單 `mutation/arch-fixes-step11-11.json`。
   - 消費端：`rg -n "accountsuspension|contentkind|pub_content_takedowns|pub_lock_content_takedowns|pub_open_match_reviews" backend`；`rg -n "SellerReportAppService|ModerationAppService|ModerationAdminService|SellerGovernanceAdminService" api website/app website/lib website/features admin/src packages ios mutation`；`rg -ln 'platform/(contentmatch|preservation|evidence)' backend/internal mutation`
   - 驗收（整步）：開工與完成各跑一次獨立設計審查；各子步驟照「模組完成的定義」；步驟 7 的「`pub_*` 不得上鎖」檢查啟用且綠；內容類型代碼在 `seller` 為零（`rg`）；`ClosureSubscriptionExceptions` 已清空，`internal/platform` 不再有 `contentmatch`、`preservation`。
-- [ ] **11b. 重複違規內容分級處理**（被擋於：步驟 11 與 D11）
-  - 範圍：（改）`contentmatch` 收下兩份 `screen.go` 的比對與分級，只回報命中；`catalog`、`social` 發布時同步詢問：高信心擋下並回錯誤原因，可申請人工覆核；低信心照常發布並送 `moderation` 待審；指紋未就緒由背景補比對；新增違規樣本時回掃既有內容。擋下的文案先給 Will 看過。
-  - 驗收：四條路徑各一個 integration 測試；覆核通過後可發布；在 CI 的 integration 以候選上限量發布多出的時間，門檻在 D11 一起定。mutation：把高信心改成低信心的處理要失敗。
+- [ ] **11b. 重複違規內容分級處理**（被擋於：無；步驟 11 與 D11 皆已完成；ADR `docs/adr/2026-12-29-hold-high-confidence-reposts-at-save.md`）
+  - 範圍：（改）`contentmatch` 收下 `catalog`、`social` 各自的比對（`internal/evidence/matched.go`）與分級，成為單一比對入口，只回報命中；`catalog`、`social` 在內容寫入的交易內同步詢問，高信心時存檔成功但扣住不公開，再由現有的背景工作自動下架並開待審；背景工作沒有處分時要解除扣住；低信心照常公開並開待審，待審不再隱藏內容；（新）新增違規樣本時回掃同一賣家與關聯帳號的既有內容。沿用現有賣家文案；發現需要新文案時先給 Will 看。
+  - 驗收：高信心、低信心、沒命中、回掃各一個 integration 測試；高信心的內容從存檔起就讀不到，放行後恢復；來源撤銷時扣住會解除；CI 的 integration 量 500 筆樣本、圖片放到上限時，95% 的存檔增加不超過 50 毫秒，超過就停下交 Will。mutation：把高信心改成低信心的處理、拿掉扣住、拿掉解除扣住，各要失敗。
   - 需要人做的事：上線前以真實圖片量高信心的誤判率，偏高就關掉當下阻擋。
 - [ ] **12. 鎖分級與鎖順序重排**（被擋於：步驟 9、11）
   - 範圍：依步驟 6 的呼叫點分類：非金錢、非法律義務的呼叫點拿掉同步鎖，改成寫入時檢查加 `StoreRetired`／`BuyerDeleted` 訂閱者清理，讀取以擁有者發布的介面過濾；`internal/platform/lockorder` 依新的模組地圖重排一次；（新）arch 測試：公開的鎖方法只能被清單內的流程呼叫。
@@ -383,10 +383,10 @@
 - **D19 合併後案件以什麼為單位**（已決 2026-12-26，Will）：同一個對象同時一案，對象是內容、商品、店家或買家，自動開案，類別記在認定上。ADR：`docs/adr/2026-12-26-unified-moderation-cases-and-buyer-restrictions.md`。
 - **D20 買家限制擋什麼、存在哪裡**（已決 2026-12-26，Will）：擋所有以買家身分的寫入（下單、評價、留言、聊天）；既有訂單的收貨與售後、檢舉照常；每個來源一列，存在 `buyer`，後台可解除。同一份 ADR。
 - **D21 合併後檢舉的規則**（已決 2026-12-26，Will）：結果由案件推導、可對單筆另標；再送算補充；一律凍結對象內容、另可附 5 個檔案；每天共用 20 筆；處分與結案同一個交易；期限取最早的一個。後台合併列表的版面另外取得同意。同一份 ADR。
-- **D11 被擋下的內容怎麼覆核**（未決；只擋 11b，開工前交簡報）：被擋的內容存在哪、通過後怎麼放行、可接受的延遲。
+- **D11 被擋下的內容怎麼覆核**（已決 2026-12-29，Will）：不回錯誤、不另存；存檔時同步比對，高信心扣住不公開並走現有的自動下架與人工覆核，低信心照常公開並送人工，新增樣本時回掃；延遲門檻 50 毫秒。ADR：`docs/adr/2026-12-29-hold-high-confidence-reposts-at-save.md`。
 - **D5 守門要砍哪些**（未決；不擋其他步驟；需要的事實：步驟 16 的 `gates.csv`）。
 
-拍板順序：D11 在步驟 11b 開工前；D5 在步驟 16 之後。執行順序：6b → 6a → 6c → 6e → 7 → 9 → 11 → 11b → 12；6a 與 6b 等 B8 步驟 11a 進 `dev`；8、13、16 可以先做；步驟 3 等 Will 同意依賴與開帳號。
+拍板順序：D5 在步驟 16 之後。執行順序：6b → 6a → 6c → 6e → 7 → 9 → 11 → 11b → 12；6a 與 6b 等 B8 步驟 11a 進 `dev`；8、13、16 可以先做；步驟 3 等 Will 同意依賴與開帳號。
 
 ## 進度
 
