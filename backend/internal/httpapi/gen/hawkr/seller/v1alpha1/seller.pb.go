@@ -8586,7 +8586,7 @@ func (x *RequestRemediationResponse) GetMeasure() *Measure {
 	return nil
 }
 
-// Inquiry 是賣家看到的詢問：平台對案件的賣家的一次要求，有期限、一則回覆、可撤回。只帶管理員轉述的說明，不含案件、通報原文、佐證與管理員身分。
+// Inquiry 是賣家看到的詢問：平台對案件的賣家的一次要求，有期限、一則回覆、可撤回。只帶管理員轉述的說明，不含案件、檢舉原文、佐證與管理員身分。
 type Inquiry struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`

@@ -172,7 +172,7 @@ type ModerationAdminServiceClient interface {
 	ListCaseInquiries(context.Context, *connect.Request[v1alpha1.ListCaseInquiriesRequest]) (*connect.Response[v1alpha1.ListCaseInquiriesResponse], error)
 	RecordCaseInquiryReply(context.Context, *connect.Request[v1alpha1.RecordCaseInquiryReplyRequest]) (*connect.Response[v1alpha1.RecordCaseInquiryReplyResponse], error)
 	WithdrawCaseInquiry(context.Context, *connect.Request[v1alpha1.WithdrawCaseInquiryRequest]) (*connect.Response[v1alpha1.WithdrawCaseInquiryResponse], error)
-	// CreateAuthorityOrder 登記主管機關的一份來函（機關、文號、收文時間、種類、內容摘要、指名的對象、期限）。來函是獨立的收件，不是通報。
+	// CreateAuthorityOrder 登記主管機關的一份來函（機關、文號、收文時間、種類、內容摘要、指名的對象、期限）。來函是獨立的收件，不是檢舉。
 	// 對象是任何帳號（帳號必須存在），選填店家（必須屬於帳號）與商品；整個帳號加上它的店家是重疊，invalid_argument。登記時保存期限定為收文後 184 天：
 	// 指名的帳號或店家在 seller 的個資在這之前不會被關店後的清理刪除（不影響恢復營業）；帳號在 seller 沒有店家時照樣登記，no_seller_data 為 true。
 	// 不帶 etag；request_id 選填（AIP-155），範圍是（登記的管理員, request_id）。
@@ -766,7 +766,7 @@ type ModerationAdminServiceHandler interface {
 	ListCaseInquiries(context.Context, *connect.Request[v1alpha1.ListCaseInquiriesRequest]) (*connect.Response[v1alpha1.ListCaseInquiriesResponse], error)
 	RecordCaseInquiryReply(context.Context, *connect.Request[v1alpha1.RecordCaseInquiryReplyRequest]) (*connect.Response[v1alpha1.RecordCaseInquiryReplyResponse], error)
 	WithdrawCaseInquiry(context.Context, *connect.Request[v1alpha1.WithdrawCaseInquiryRequest]) (*connect.Response[v1alpha1.WithdrawCaseInquiryResponse], error)
-	// CreateAuthorityOrder 登記主管機關的一份來函（機關、文號、收文時間、種類、內容摘要、指名的對象、期限）。來函是獨立的收件，不是通報。
+	// CreateAuthorityOrder 登記主管機關的一份來函（機關、文號、收文時間、種類、內容摘要、指名的對象、期限）。來函是獨立的收件，不是檢舉。
 	// 對象是任何帳號（帳號必須存在），選填店家（必須屬於帳號）與商品；整個帳號加上它的店家是重疊，invalid_argument。登記時保存期限定為收文後 184 天：
 	// 指名的帳號或店家在 seller 的個資在這之前不會被關店後的清理刪除（不影響恢復營業）；帳號在 seller 沒有店家時照樣登記，no_seller_data 為 true。
 	// 不帶 etag；request_id 選填（AIP-155），範圍是（登記的管理員, request_id）。

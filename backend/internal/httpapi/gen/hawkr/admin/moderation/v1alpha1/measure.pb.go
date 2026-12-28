@@ -502,9 +502,9 @@ func (AdminRevokeReason) EnumDescriptor() ([]byte, []int) {
 // Evidence 是一張佐證（圖片或 PDF；詢問回覆的附件也是）。佐證是機敏檔：沒有圖片的 ID 與公開網址，只經 view_uri 讀，每次讀取都記錄。
 type Evidence struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 佐證在這筆通報或申覆裡的順序（從 0 起）。
+	// 佐證在這筆檢舉或申覆裡的順序（從 0 起）。
 	Position int32 `protobuf:"varint,1,opt,name=position,proto3" json:"position,omitempty"`
-	// 相對於 API 的網址：通報的佐證是 GET /api/files/admin/moderation/reports/{report_id}/submissions/{seq}/evidence/{position}，申覆的佐證是
+	// 相對於 API 的網址：檢舉的佐證是 GET /api/files/admin/moderation/reports/{report_id}/submissions/{seq}/evidence/{position}，申覆的佐證是
 	// GET /api/files/admin/moderation/measure_requests/{request_id}/evidence/{position}，詢問回覆的附件是
 	// GET /api/files/admin/moderation/case_inquiries/{inquiry_id}/evidence/{position}；管理員的驗證與 Connect 方法相同
 	// （Authorization: Bearer；admin 的 BFF 以 /api/bff 為前綴轉送）。回應是檔案本身，Cache-Control: no-store。

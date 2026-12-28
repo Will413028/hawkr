@@ -43,7 +43,7 @@ enum CaseInquiryReplyChannel {
   CASE_INQUIRY_REPLY_CHANNEL_SELLER_CENTER = 5;
 }
 
-// CaseInquiryWithdrawCause 是撤回的原因：管理員撤回，或案件結案（決定，或通報都移走）時系統撤回。
+// CaseInquiryWithdrawCause 是撤回的原因：管理員撤回，或案件結案時系統撤回。
 enum CaseInquiryWithdrawCause {
   CASE_INQUIRY_WITHDRAW_CAUSE_UNSPECIFIED = 0;
   CASE_INQUIRY_WITHDRAW_CAUSE_ADMIN = 1;
@@ -57,7 +57,7 @@ message CaseInquiry {
   string case_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   string store_id = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   CaseInquiryKind kind = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 給賣家的說明。只寫管理員的轉述：不放通報原文、佐證或通報人。
+  // 給賣家的說明。只寫管理員的轉述：不放檢舉原文、佐證或檢舉人。
   string message = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp create_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   string created_by_admin_id = 7 [(google.api.field_behavior) = OUTPUT_ONLY];

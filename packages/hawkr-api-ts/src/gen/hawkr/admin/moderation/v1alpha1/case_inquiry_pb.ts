@@ -51,7 +51,7 @@ export type CaseInquiry = Message<"hawkr.admin.moderation.v1alpha1.CaseInquiry">
   kind: CaseInquiryKind;
 
   /**
-   * 給賣家的說明。只寫管理員的轉述：不放通報原文、佐證或通報人。
+   * 給賣家的說明。只寫管理員的轉述：不放檢舉原文、佐證或檢舉人。
    *
    * @generated from field: string message = 5;
    */
@@ -310,7 +310,7 @@ export const CaseInquiryReplyChannelSchema: GenEnum<CaseInquiryReplyChannel> = /
   enumDesc(file_hawkr_admin_moderation_v1alpha1_case_inquiry, 2);
 
 /**
- * CaseInquiryWithdrawCause 是撤回的原因：管理員撤回，或案件結案（決定，或通報都移走）時系統撤回。
+ * CaseInquiryWithdrawCause 是撤回的原因：管理員撤回，或案件結案時系統撤回。
  *
  * @generated from enum hawkr.admin.moderation.v1alpha1.CaseInquiryWithdrawCause
  */

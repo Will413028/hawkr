@@ -4722,7 +4722,7 @@ public nonisolated struct Hawkr_Seller_V1alpha1_RequestRemediationResponse: Send
   fileprivate var _measure: Hawkr_Seller_V1alpha1_Measure? = nil
 }
 
-/// Inquiry 是賣家看到的詢問：平台對案件的賣家的一次要求，有期限、一則回覆、可撤回。只帶管理員轉述的說明，不含案件、通報原文、佐證與管理員身分。
+/// Inquiry 是賣家看到的詢問：平台對案件的賣家的一次要求，有期限、一則回覆、可撤回。只帶管理員轉述的說明，不含案件、檢舉原文、佐證與管理員身分。
 public nonisolated struct Hawkr_Seller_V1alpha1_Inquiry: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for

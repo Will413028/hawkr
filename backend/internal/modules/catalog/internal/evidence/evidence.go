@@ -162,7 +162,7 @@ func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.db.
 
 func (s *Service) OnMeasureCreated(ctx context.Context, event contentaction.Takedown) error {
 	if _, ok := db.TxFrom(ctx); !ok {
-		return errors.New("catalog: MeasureCreated requires the seller transaction")
+		return errors.New("catalog: MeasureCreated requires the caller's transaction")
 	}
 	ids := make([]uuid.UUID, 0, len(event.Contents))
 	seen := make(map[uuid.UUID]struct{}, len(event.Contents))
@@ -409,7 +409,7 @@ func (s *Service) registerSnapshot(ctx context.Context, event contentaction.Take
 
 func (s *Service) OnMatchReviewOpened(ctx context.Context, event contentaction.ReviewOpening) error {
 	if _, ok := db.TxFrom(ctx); !ok {
-		return errors.New("catalog: MatchReviewOpened requires the seller transaction")
+		return errors.New("catalog: MatchReviewOpened requires the caller's transaction")
 	}
 	if event.Content.Kind != contentkind.Product {
 		return nil
@@ -465,7 +465,7 @@ func (s *Service) freezeScreened(ctx context.Context, p model.Product, prints ma
 
 func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event contentaction.OrderCapture) error {
 	if _, ok := db.TxFrom(ctx); !ok {
-		return errors.New("catalog: AuthorityOrderTargetsRecorded requires the seller transaction")
+		return errors.New("catalog: AuthorityOrderTargetsRecorded requires the caller's transaction")
 	}
 	ids := slices.Clone(event.ProductIDs)
 	slices.SortFunc(ids, func(a, b uuid.UUID) int { return a.Compare(b) })
@@ -505,7 +505,7 @@ func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event con
 
 func (s *Service) OnAuthorityOrderHoldExtended(ctx context.Context, event contentaction.OrderHold) ([]uuid.UUID, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
-		return nil, errors.New("catalog: AuthorityOrderHoldExtended requires the seller transaction")
+		return nil, errors.New("catalog: AuthorityOrderHoldExtended requires the caller's transaction")
 	}
 	missing, err := s.lockOrderEvidence(ctx, event.OrderID, event.ProductIDs)
 	if err != nil {
@@ -542,7 +542,7 @@ func (s *Service) lockOrderEvidence(ctx context.Context, orderID uuid.UUID, prod
 
 func (s *Service) OnAuthorityOrderRevoked(ctx context.Context, orderID uuid.UUID) error {
 	if _, ok := db.TxFrom(ctx); !ok {
-		return errors.New("catalog: AuthorityOrderRevoked requires the seller transaction")
+		return errors.New("catalog: AuthorityOrderRevoked requires the caller's transaction")
 	}
 	return db.BeforeCommit(ctx, func(ctx context.Context) error {
 		return s.pres.Release(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: orderID})

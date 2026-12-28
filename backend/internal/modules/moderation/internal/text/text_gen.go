@@ -940,7 +940,7 @@ func ReportDescriptionLength(l uitext.Locale, a ReportDescriptionLengthArgs) uit
 	case uitext.EN:
 		return uitext.CatalogMessage("moderation.report.description_length", uitext.EN, "The report details must be 1 to "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.CatalogMessage("moderation.report.description_length", uitext.ZhTW, "通報內容必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("moderation.report.description_length", uitext.ZhTW, "檢舉內容必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
 }
 
 type ReportDescriptionTooLongArgs struct {

@@ -204,7 +204,7 @@ public protocol Hawkr_Seller_V1alpha1_SellerAppServiceClientInterface: Sendable 
 
     /// ListMyInquiries 列出平台對呼叫者帳號所有店家發的詢問（案件上的提供紀錄或請說明），新到舊，含等回覆、已回覆（含管理員記下的系統外回覆）與已撤回（唯讀）。
     /// 以帳號為範圍，不要求賣家角色或店家營運中：店家關閉後詢問開放中仍可回覆。state 篩選此刻的狀態；UNSPECIFIED 不篩。pending_reply_count 是帳號待回覆
-    /// （OPEN，逾期仍算）的總數，不受篩選與分頁影響，給導覽列徽章用（要只取數字時 page_size 取 1）。詢問只帶管理員轉述的說明，不含通報原文、佐證與檢舉人。
+    /// （OPEN，逾期仍算）的總數，不受篩選與分頁影響，給導覽列徽章用（要只取數字時 page_size 取 1）。詢問只帶管理員轉述的說明，不含檢舉原文、佐證與檢舉人。
     @available(iOS 13, *)
     func `listMyInquiries`(request: Hawkr_Seller_V1alpha1_ListMyInquiriesRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_ListMyInquiriesResponse>
 

@@ -37,14 +37,14 @@ export const file_hawkr_admin_moderation_v1alpha1_measure: GenFile = /*@__PURE__
  */
 export type Evidence = Message<"hawkr.admin.moderation.v1alpha1.Evidence"> & {
   /**
-   * 佐證在這筆通報或申覆裡的順序（從 0 起）。
+   * 佐證在這筆檢舉或申覆裡的順序（從 0 起）。
    *
    * @generated from field: int32 position = 1;
    */
   position: number;
 
   /**
-   * 相對於 API 的網址：通報的佐證是 GET /api/files/admin/moderation/reports/{report_id}/submissions/{seq}/evidence/{position}，申覆的佐證是
+   * 相對於 API 的網址：檢舉的佐證是 GET /api/files/admin/moderation/reports/{report_id}/submissions/{seq}/evidence/{position}，申覆的佐證是
    * GET /api/files/admin/moderation/measure_requests/{request_id}/evidence/{position}，詢問回覆的附件是
    * GET /api/files/admin/moderation/case_inquiries/{inquiry_id}/evidence/{position}；管理員的驗證與 Connect 方法相同
    * （Authorization: Bearer；admin 的 BFF 以 /api/bff 為前綴轉送）。回應是檔案本身，Cache-Control: no-store。

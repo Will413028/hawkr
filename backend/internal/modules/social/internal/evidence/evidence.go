@@ -717,7 +717,7 @@ func (s *Service) freezeScreened(ctx context.Context, p store.SocialPost, prints
 
 func (s *Service) OnMatchReviewOpened(ctx context.Context, event contentaction.ReviewOpening) error {
 	if _, ok := db.TxFrom(ctx); !ok {
-		return errors.New("social: MatchReviewOpened requires the seller transaction")
+		return errors.New("social: MatchReviewOpened requires the caller's transaction")
 	}
 	if event.Content.Kind != contentkind.Post {
 		return nil

@@ -198,7 +198,7 @@ func (CaseInquiryReplyChannel) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_admin_moderation_v1alpha1_case_inquiry_proto_rawDescGZIP(), []int{2}
 }
 
-// CaseInquiryWithdrawCause 是撤回的原因：管理員撤回，或案件結案（決定，或通報都移走）時系統撤回。
+// CaseInquiryWithdrawCause 是撤回的原因：管理員撤回，或案件結案時系統撤回。
 type CaseInquiryWithdrawCause int32
 
 const (
@@ -255,7 +255,7 @@ type CaseInquiry struct {
 	CaseId  string                 `protobuf:"bytes,2,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
 	StoreId string                 `protobuf:"bytes,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
 	Kind    CaseInquiryKind        `protobuf:"varint,4,opt,name=kind,proto3,enum=hawkr.admin.moderation.v1alpha1.CaseInquiryKind" json:"kind,omitempty"`
-	// 給賣家的說明。只寫管理員的轉述：不放通報原文、佐證或通報人。
+	// 給賣家的說明。只寫管理員的轉述：不放檢舉原文、佐證或檢舉人。
 	Message          string                 `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
 	CreateTime       *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
 	CreatedByAdminId string                 `protobuf:"bytes,7,opt,name=created_by_admin_id,json=createdByAdminId,proto3" json:"created_by_admin_id,omitempty"`
