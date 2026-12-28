@@ -29,8 +29,8 @@
 | 20 | [結帳模組（Checkout Module）](20-checkout-module-detailed-design.md) | 跨服務模組 | - | - | 主要跨 Cart / Order / Payment / Coupon / Shipping |
 | 26 | [輸入驗證模組（Java InputValidator）](26-java-inputvalidator-detailed-design.md) | `services/java/shared/common-core/` | - | - | 共用 Java 元件 |
 | 29 | [Admin 異常訂單管理 API](29-admin-anomalous-order-management-api-detailed-design.md) | 跨 Payment / Shipping / AfterSales / Order | - | - | 跨服務 Admin 查詢層，PayUni 相關失敗紀錄的列表+詳情 |
-| 31 | [內容檢舉與封鎖（Content Reporting & Block）](31-content-reporting-and-block-detailed-design.md) | `gateway/`、`services/{social,im,review}-service/`、`pkg/{blocklist,moderation}` | - | - | Apple App Store Guideline 1.2 合規，跨多 service 整合 |
-| 32 | [商家治理與食安通報（Seller Governance & Food Safety）](32-seller-governance-and-food-safety-detailed-design.md) | `admin/` | - | - | hawkr-admin 的商家治理畫面（行為見 `docs/modules/seller.md`） |
+| 31 | [內容檢舉與封鎖](31-content-reporting-and-block-detailed-design.md) | `backend/internal/modules/{moderation,buyer,seller,social}` | - | - | 入口頁（行為見模組規格） |
+| 32 | [審核與處分的後台畫面](32-seller-governance-and-food-safety-detailed-design.md) | `admin/` | - | - | 檢舉案件、措施、來函與買家管理畫面（行為見 `docs/modules/moderation.md`） |
 | 33 | [商品 Hashtag 模組（Product Hashtag）](33-product-hashtag-detailed-design.md) | `services/java/product-service/` | - | - | product-service 內部子模組；DB schema、normalize、counter、auto-complete、熱門查詢 |
 | 35 | [商品列表排序與銷量反正規化（Product Sort & Sales Count）](35-product-sort-and-sales-count-detailed-design.md) | `services/java/product-service/`、`services/java/order-service/`、`gateway/` | - | - | 5 個 sort 值完整支援；product.sales_count 反正規化由 order.sales.accumulated 事件累計 |
 | 36 | [MQ 與事件總覽（MQ & Event Catalog）](36-mq-and-event-catalog.md) | 跨全部 Java / Go 微服務 | - | - | MQ / Event 的唯一真實來源（SSOT）：Producer / Consumer / Exchange / Queue / Routing Key / Payload / DLQ / 冪等；新增或修改 MQ 前必先更新本文件 |

@@ -2,12 +2,13 @@
 
 # ADR 索引
 
-共 180 份 ADR：現行有效 148 份、已取代 32 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 181 份 ADR：現行有效 149 份、已取代 32 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-28 | [審查與處分的歸屬（整合版）：`moderation` 決定，狀態留在被影響的模組](2026-12-28-moderation-owns-review-and-enforcement-consolidated.md) | accepted（整併 2026-12-23 到 2026-12-27 已定案的決定，取代下表列出的舊段落，不新增決定） |
 | 2026-12-27 | [合併後的檢舉與案件規則，以及買家限制的確切範圍](2026-12-27-unified-moderation-case-rules.md) |  |
 | 2026-12-27 | [帳號停權時，裝置 token 改由背景工作刪除](2026-12-27-suspension-push-token-purge-in-background.md) |  |
 | 2026-12-27 | [買家處分與店家處分是同一種紀錄；期限、通知、申覆與受限時開店](2026-12-27-buyer-enforcement-as-measures.md) | accepted（Will，2026-12-27：處分機制、期限與申覆、受限時開店、後台版面）；取代… |
@@ -67,7 +68,7 @@
 | 2026-12-08 | [代行整個成為 delegation 模組：授權、session、稽核、排程與代行 Connect（整合版）](2026-12-08-delegation-module-consolidated.md) | accepted（整合並取代 `2026-09-27-delegation-module.md` 的原決策與 4 則修訂；原檔保留歷史）；「代行 Connect… |
 | 2026-12-06 | [身分驗證自建：Google、LINE 聯合登入、opaque session 與後端 OAuth（整合版）](2026-12-06-identity-self-hosted-federated-login-consolidated.md) | accepted（整合並取代 `2026-10-30-identity-self-hosted-federated-login.md` 的原決策與 4 則修訂；… |
 | 2026-11-22 | [停用身分的事實與守門只在擁有者](2026-11-22-deactivated-identity-guard-at-owner.md) |  |
-| 2026-10-29 | [帳號停權的單一入口、受限登入與檢舉案件粒度](2026-10-29-account-suspension-and-moderation.md) |  |
+| 2026-10-29 | [帳號停權的單一入口、受限登入與檢舉案件粒度](2026-10-29-account-suspension-and-moderation.md) | accepted；A7-D14、A7-D15、A7-D20 的部分與「未解除紀錄最多一筆」由… |
 | 2026-10-04 | [後台角色：單體保存角色，逐方法宣告權限，Access 只管進門](2026-10-04-admin-roles.md) |  |
 | 2026-09-30 | [建立帳號時同步建立買家身分](2026-09-30-account-created-provisions-buyer.md) | accepted（2026-09-30、2026-10-01 修訂，見文末；部分取代見下列） |
 | 2026-09-27 | [登入憑證一律是存在 Postgres 的 opaque session；OTP 也存 Postgres，簡訊由 River job 發送](2026-09-27-identity-opaque-sessions.md) | accepted（D1、D2、D3 恢復有效（2026-10-30，Will，… |
@@ -160,7 +161,7 @@
 | 日期 | ADR | 備註 |
 |---|---|---|
 | 2026-12-23 | [店主與代行共用一套發文流程，建立貼文時可直接排程，刪除貼文可另行授權代行](2026-12-23-post-composer-shared-schedule-on-create.md) |  |
-| 2026-12-14 | [重新上架偵測：平台共用指紋庫、兩級命中、非同步比對加統一可見性閘門](2026-12-14-content-match-repost-detection.md) |  |
+| 2026-12-14 | [重新上架偵測：平台共用指紋庫、兩級命中、非同步比對加統一可見性閘門](2026-12-14-content-match-repost-detection.md) | accepted（Will，2026-12-04 至 2026-12-08；整合 D47–D56、D58）；待審與比對工作歸屬由… |
 | 2026-11-19 | [social、moderation 遷移 A7 的執行決定：不寫往舊服務的橋、封鎖依觀看者、公開讀取依憑證不快取、措施帶內容快照](2026-11-19-social-moderation-a7-execution-decisions.md) |  |
 | 2026-10-23 | [社群計數存在獨立的 stats 表，由 trigger 在同一個 transaction 維護，外部事實改變時重算，每日對帳](2026-10-23-social-counts-in-stats-tables.md) |  |
 | 2026-10-17 | [社群互動者的身分：記成 (kind, id)，店家身分只用在回應自己的內容，由伺服器依資源推導](2026-10-17-social-actor-identity.md) |  |

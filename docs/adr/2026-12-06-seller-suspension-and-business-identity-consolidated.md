@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（整合並取代 `2026-09-29-seller-suspension-and-business-identity-in-monolith.md` 的原決策與 6 則修訂；原檔保留歷史） |
+| 狀態 | accepted（整合並取代 `2026-09-29-seller-suspension-and-business-identity-in-monolith.md` 的原決策與 6 則修訂；原檔保留歷史）；§3 的帳號停權歸屬由 `2026-12-28-moderation-owns-review-and-enforcement-consolidated.md` 取代 |
 | 領域 | seller |
 | 日期 | 2026-12-06 |
 | 影響範圍 | `backend/internal/httpapi`、`backend/internal/modules/{seller,buyer,social,crm,accountsuspension}`、`backend/internal/legacy/gatewayproxy`、gateway 的 `authz`／`storeid`／`buyerid` |

@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will，2026-12-04 至 2026-12-08；整合 D47–D56、D58） |
+| 狀態 | accepted（Will，2026-12-04 至 2026-12-08；整合 D47–D56、D58）；待審與比對工作歸屬由 `2026-12-28-moderation-owns-review-and-enforcement-consolidated.md` 取代 |
 | 領域 | social-content |
 | 日期 | 2026-12-14 |
 | 影響範圍 | `backend/internal/platform/contentmatch`（含 `pdq`、`textsim`）、`backend/internal/modules/media`（指紋）、`backend/internal/modules/seller`（措施、待審、`pub_open_match_reviews`）、`backend/internal/modules/catalog`、`backend/internal/modules/social`、`api/hawkr/admin/seller/v1alpha1`、admin 措施與待審畫面、`backend/docs/modules/contentmatch.md`、`backend/docs/modules/catalog.md` §6、§10 |

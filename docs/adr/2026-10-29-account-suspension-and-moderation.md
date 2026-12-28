@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted |
+| 狀態 | accepted；A7-D14、A7-D15、A7-D20 的部分與「未解除紀錄最多一筆」由 `2026-12-28-moderation-owns-review-and-enforcement-consolidated.md` 取代 |
 | 領域 | identity |
 | 日期 | 2026-10-29（Will 決定） |
 | 影響範圍 | `identity`（停權紀錄與解除入口）、新模組 `accountsuspension`、之後的 `moderation`、`internal/httpapi/rpc` 的認證與允許清單、`internal/legacy/accountservice` |

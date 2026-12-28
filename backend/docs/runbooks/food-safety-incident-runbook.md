@@ -145,7 +145,7 @@ Content-Type: application/json
 
 ### 1.5 申覆決議流程
 
-賣家收到措施通知後可在 seller app 的「措施與申覆」提交申覆（每個措施一次）。申覆與補正的收件匣、`DecideAppeal` 的兩種結果（`ACCEPTED` 撤銷措施、`REJECTED` 維持）與決議標準，見 [`seller-violation-management-runbook.md`](./seller-violation-management-runbook.md) §5 與 [`seller-governance-shared.md`](./seller-governance-shared.md) §3。
+賣家收到措施通知後可在 seller app 的「措施與申覆」提交申覆（每個措施一次）。申覆與解除請求的收件匣、`DecideAppeal` 的兩種結果（`ACCEPTED` 撤銷措施、`REJECTED` 維持）與決議標準，見 [`seller-violation-management-runbook.md`](./seller-violation-management-runbook.md) §5 與 [`seller-governance-shared.md`](./seller-governance-shared.md) §3。
 
 **申覆 SLA**：申覆提交後 7 個日曆天內決議（與一般申覆相同，見 violation runbook §5；K18 在 3d 校準，原本的 14 天是公司時期的過時值）。
 
@@ -247,14 +247,14 @@ url: https://consumer.fda.gov.tw/
 
 ### 3.5 主管機關來函（限制或移除商品、調取資料、暫停帳號）
 
-入口：側欄「主管機關來函」（處理中｜已完成兩個分頁，每 30 秒自動更新）。
+入口：側欄「主管機關來函」（分頁「處理中」「已完成」「已撤銷登記」，每 30 秒自動更新）。
 
 - **收到公文** → [登記來函]：機關、文號、收文時間、種類、內容摘要、指名的帳號（與選填的店家、商品）；期限依種類預設（限制或移除商品、暫停帳號 48 小時，調取資料與其他 72 小時；來函寫了期限時照填）。
-- **登記就是保存**：指名的帳號或店家，資料保存到收文後 184 天，不會被關店後的兩段清理（30 天的公開內容與下游刪除、184 天的店家聯絡、身分認證與登錄字號）刪除；每家店的涵蓋狀態逐家顯示。「登記之前已依保留期限清除」表示登記太晚，回覆機關資料已依保留期限刪除。帳號在平台沒有店家資料（例如只是買家）時照樣登記，但買家與帳號資料的保存尚未支援，要人工另外處理。
+- **登記就是保存**：指名的帳號或店家，資料保存到收文後 184 天，不會被關店後的兩段清理（30 天的公開內容與下游刪除、184 天的店家聯絡、身分認證與登錄字號）刪除；每家店的涵蓋狀態逐家顯示。「登記之前已依保留期限清除」表示登記太晚，回覆機關資料已依保留期限刪除。帳號在平台沒有店家資料（例如只是買家）時照樣登記：帳號層級的保存讓身分與買家個資在期限內不放行清除。
 - **看涵蓋狀態**：來函詳情的「指名的對象」逐家列出：保存中、登記之前已依保留期限清除、保存期限已過、保存期限已過而個資已依保留期限清除。後兩個之後，即使延長保存，已清掉的資料也回不來。
 - **進入訴訟** → [延長保存]，原因寫明（例如延長到裁判確定後 3 個月）；只能延長，每次延長都留紀錄。
 - **完成** → [完成]：處理摘要，加上**每個被指名者的告知**——已告知（時間與方式）；機關要求暫不告知（例如偵查不公開，必填向機關確認的日期，到期會進待辦「告知被指名者」，確認後在來函詳情用 [記下告知] 改成已告知或寫新的日期；暫不告知的對象旁會一直顯示確認日期與這個提醒）；由措施告知（只限暫停帳號、限制商品，而且已建立這份來函導出的措施）。調取資料的來函填實際提供資料的時間，保存期限自動延到提供之後 184 天。
-- **需要處置**：在來函詳情從來函建立措施（建立措施、建立風險措施、終止合作；來源來函記在措施上，列在來函的「導出的措施」；來函指名多家店時先在「先選帳號」選要處置的那一家；暫停帳號的來函最常見的是 RISK 停權）。限制或移除商品在商品限制措施（B4）上線前，人工於商家頁強制下架，並把做法寫在完成的處理摘要。
+- **需要處置**：在來函詳情從來函建立措施（建立措施、建立風險措施、終止合作；來源來函記在措施上，列在來函的「導出的措施」；來函指名多家店時先在「先選帳號」選要處置的那一家；暫停帳號的來函最常見的是 RISK 停權）。限制或移除商品用商家頁的「下架商品」（建立內容下架措施），並把做法寫在完成的處理摘要。
 - 登記錯了（例如對象或文號登記錯）：在完成之前用 [撤銷登記] 寫明原因，保存隨之解除、紀錄保留，再登記正確的一筆（來函建立後不能改）。已完成的來函不能撤銷，錯誤寫在處理摘要。
 
 ## Ch4: 營運安排與責任邊界
@@ -300,7 +300,7 @@ url: https://consumer.fda.gov.tw/
 ```
 位置：backend/docs/postmortems/food-safety/YYYY-MM-DD-{case-id}.md
 模板：backend/docs/postmortems/food-safety/_template.md
-流程：單人營運時直接 commit 到 main（repo 只有 main 一條分支），不需要 PR review；有第二位營運人員時走 PR，由另一位 review 後 merge
+流程：單人營運時直接 commit 到 dev，不需要 PR review；有第二位營運人員時走 PR，由另一位 review 後 merge
 時限：結案後 7 天內提交
 ```
 
@@ -324,7 +324,7 @@ postmortem 必含以下 8 章節（內容空時填「無」/「N/A」也要保�
    是否通報、走哪個管道（1919 / 線上 / 傳真 / 親自送件 / 其他）、案號、主管機關後續回應（裁罰 / 不立案 / 進度待回）。若未通報，填判斷依據。
 
 6. **賣家通知紀錄**
-   通知時間、通知管道（push / email / 簡訊）、賣家回應（承認 / 否認 / 沉默）、賣家是否提交申覆。若 RabbitMQ publish 失敗 → 補貼 ops 介入紀錄（D7）。
+   通知時間、通知管道（push / email / 簡訊）、賣家回應（承認 / 否認 / 沉默）、賣家是否提交申覆。
 
 7. **後續預防措施**（bullet, action items with owners + due dates）
    - 平台層：是否需要新增 product 上架檢核、是否新增此類別的自動偵測、admin UI 是否要加新欄位
@@ -334,7 +334,7 @@ postmortem 必含以下 8 章節（內容空時填「無」/「N/A」也要保�
 8. **Lesson learned**（1-2 段）
    學到什麼？下次會做不一樣？是否有 wiki/tech 等級的踩坑值得抽出？回答「organizational memory」。
 
-完整空白模板見：[`backend/docs/postmortems/food-safety/_template.md`](../postmortems/food-safety/_template.md)（待建立首版）。
+完整空白模板見：[`backend/docs/postmortems/food-safety/_template.md`](../postmortems/food-safety/_template.md)。
 
 ---
 
@@ -382,6 +382,6 @@ postmortem 必含以下 8 章節（內容空時填「無」/「N/A」也要保�
   - [seller-violation-management-runbook.md](./seller-violation-management-runbook.md) — 一般檢舉處理 runbook（非食安）
   - [seller-governance-shared.md](./seller-governance-shared.md) — penalty matrix、欄位字典、共用名詞
   - `backend/docs/modules/moderation.md`：檢舉、案件與決定
-  - Postmortem 模板（待建）：[`backend/docs/postmortems/food-safety/_template.md`](../postmortems/food-safety/_template.md)
+  - Postmortem 模板：[`backend/docs/postmortems/food-safety/_template.md`](../postmortems/food-safety/_template.md)
 
 > 本 runbook 為主要操作手冊，遇實務狀況與 runbook 衝突 → 以「保守原則」處理，事後修訂 runbook，不要當下硬套不適用流程。

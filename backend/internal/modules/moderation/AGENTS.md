@@ -36,8 +36,8 @@ schema `moderation`（表在 `db/schema.sql`，發布的函式與複合型別在
 
 - 隱藏紀錄：social、review、im；限制與停權的生效列：buyer、identity。
 - 限制的儲存與停權推導、店家狀態：seller。
-- 後台的待辦與逾期（A7-1e）、Connect handler（`internal/httpapi/moderation`，App 與 Admin 兩個 service）、通知（A8）、聊天與評價對象（A6）。
+- 待辦的排序與分頁：reviewqueue；Connect handler：`internal/httpapi/moderation`；通知的意圖與投遞：notification。
 
 ## 決策紀錄
 
-沿用的機制與差異在 `CARRYOVER.md`；案件粒度、決定與結果推導、快照與保留期在 ADR `docs/adr/2026-10-29-account-suspension-and-moderation.md`。
+沿用的機制與差異在 `CARRYOVER.md`；模組歸屬、案件粒度、處分與申覆在 ADR `docs/adr/2026-12-28-moderation-owns-review-and-enforcement-consolidated.md`。

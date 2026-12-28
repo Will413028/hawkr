@@ -1,13 +1,13 @@
 # moderation 模組行為規格
 
-本文是單體 `moderation` 模組行為的唯一來源。社群內容、評價、聊天訊息與買家的檢舉：送出、案件與處置；證據由目標擁有模組保存。決策見計畫 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md` 的 A7-D7、A7-D9、A7-D13、A7-D14、A7-D20 與 ADR `docs/adr/2026-10-29-account-suspension-and-moderation.md`。
+本文是單體 `moderation` 模組行為的唯一來源。社群內容、評價、聊天訊息、買家、商品與店家的檢舉：送出、案件與處置；證據由目標擁有模組保存。決策見 ADR `docs/adr/2026-12-28-moderation-owns-review-and-enforcement-consolidated.md`（它列出各題目的原始 ADR）。
 
-本模組也擁有店家的處分（措施、停權、終止合作）、治理（通報、案件、認定、申覆、來函、詢問）、重刊比對的待審與它們的待辦，規格在子檔（沿用移入時的 `§N` 編號，和本檔的編號各自獨立）：
+本模組也擁有店家的處分（措施、停權、終止合作）、治理（檢舉、案件、認定、申覆、來函、詢問）、重刊比對的待審與它們的待辦，規格在子檔（沿用移入時的 `§N` 編號，和本檔的編號各自獨立）：
 
 | 子檔案 | 涵蓋主題 |
 |---|---|
 | `backend/docs/modules/moderation/measures.md` | §5 措施與停權、§6 終止合作、§17 後台店家清單 |
-| `backend/docs/modules/moderation/governance.md` | §7 通報與案件、§8 來函與詢問、§9 佐證與 media 引用 |
+| `backend/docs/modules/moderation/governance.md` | §7 檢舉與案件、§8 來函與詢問、§9 佐證與 media 引用 |
 | `backend/docs/modules/moderation/internals.md` | §18 鎖順序與事件、§21 待辦、§23 已知限制 |
 
 限制（`seller.restrictions`）與停權推導屬 `seller`（`backend/docs/modules/seller/restrictions.md`）。內容的下架、解除、待審開啟與結束、來函的證據，由本模組直接呼叫 catalog、review、im、social 的公開方法，順序固定 catalog → review → im → social。
@@ -19,7 +19,7 @@
 - 擁有的資料：`moderation.cases`、`reports`、`report_submissions`、`submission_evidence`（每次送出的附件）、`report_requests`、`reporter_daily_counts`。`reports` 一位檢舉人一案一列，記誰、何時、標記（值、時間、管理員），以及商品與店家檢舉在第一次送出時的 `product_name`、`store_name`；每次送出（含補充）是一列 `report_submissions`（序號 0 起），類別、說明、訂單編號與證據擁有者種類、snapshot ID 都在這裡，不存證據內容；主鍵 UUIDv7，不建跨 schema FK。案件記主體（買家或店家恰好一個）、嚴重度、`due_at` 與 `paused_at`。
 - 回傳案件的 RPC 以案件主體設定 `store_id` 或 `buyer_id`（恰好一個）。案件的 snapshot 是案件裡最近一次有附證據的送出（`TestCaseReferencesTheEvidenceOfTheLatestSubmission`）；`GetCase` 每筆檢舉列出每一次送出（`submissions`）與它指到的 snapshot ID。
 - 對象：貼文、留言、討論區留言、評價、聊天訊息（`content_id`）與買家（`buyer_id`）。另有店家對評價的回覆（`REVIEW_REPLY`，`content_id` 是評價 ID）。檢舉人是買家或店家（`reporter_buyer_id`、`reporter_store_id` 恰好一欄）：店家只能檢舉聊天訊息；評價、評價回覆與其他對象只有買家檢舉。
-- 商品（`PRODUCT`，`content_id` 是商品 ID）與店家（`STORE`，`subject_store_id`）：模組已支援，對外仍關閉（`httpapi` 的契約沒有這兩種對象，舊的店家檢舉入口不變）。檢舉人只能是買家；曾公開過的店與曾上架過的商品才能檢舉（其他回與不存在相同的 NotFound）；不能檢舉自己的店與自己店的商品（帳號比對）；說明每次送出必填。
+- 商品（`PRODUCT`，`content_id` 是商品 ID）與店家（`STORE`，`subject_store_id`）：檢舉人只能是買家；曾公開過的店與曾上架過的商品才能檢舉（其他回與不存在相同的 NotFound）；不能檢舉自己的店與自己店的商品（帳號比對）；說明每次送出必填。
 - 發布：`moderation.pub_review_items(at)`（後台待辦，見 §7）；`db/objects.sql` 放函式與複合型別，`db/pub.sql` 是消費端 sqlc 讀的形狀。
 
 ## 2. 送出檢舉（SubmitReport）

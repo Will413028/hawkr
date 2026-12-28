@@ -407,6 +407,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
       - 完成後才發生的退款在賣家餘額不足、收回失敗時的墊付與催收（或第一筆收回失敗時先做）。
       - 助理正式環境用付費的 Gemini 專案。
       - 正式條款由法律專業人員撰寫或審閱。
+      - 請法務確認：檢舉人刪除帳號後，未結案檢舉的說明與附件保留到不再需要，是否符合個資法的刪除要求（ADR `docs/adr/2026-12-27-unified-moderation-case-rules.md`）。
       - 畫面在瀏覽器人工走查一遍（訂單、結帳、售後、詢價與後台訂單畫面）。
       - sandbox 演練：`charge.succeeded` 時 balance transaction 可能未到、真實爭議的改判與部分金額；佇列終局鎖順序沒有 mutant。
     - 上線部署時：Stripe 正式 webhook 訂閱 `charge.updated` 與 `charge.dispute.*`。
@@ -457,6 +458,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
 - [ ] 賣家入駐文件上線前的條文工作（ADR `2026-10-19-seller-kyc-payuni-consolidated.md`「入駐同意紀錄」）：
   - 律師確認三份條文（賣家契約、KYC 個資蒐集告知、PayUni 條款的取得方式）。
   - 填入營運主體、聯絡信箱、平台網址等佔位符（`〔營運者名稱〕`、`〔聯絡信箱〕`、`〔平台網址〕` 等）：這是條文改變，正本的版本行要遞增，再跑 `pnpm gen:legal`。
+  - 賣家合作條款補上色情、仇恨、騷擾、垃圾訊息四類的條文，因為給賣家的處分理由必須指得到條款（ADR `docs/adr/2026-12-27-unified-moderation-case-rules.md`）。
   - 依代理商契約更正 PAYUNI_TERMS：取得條款正本存進 `website/docs/legal/`，manifest 改用 `doc`，版本改用正本的日期。
 - [ ] website 首頁與關於頁整體的生鮮行銷調性文案改寫（原執行計畫 `2026-10-27-ecommerce-scope-cut`「延後」，計畫已刪除，見 ADR `2026-10-27-general-ecommerce-scope-cut` 文末修訂，2026-10-29；步驟 7 只刪了溫層、冷鏈、有機、認證等字句，沒有重寫整體語氣）。觸發：品牌文案改寫（作品集的品牌改名素材 `brand/` 定案後）。
 - [ ] 文件：

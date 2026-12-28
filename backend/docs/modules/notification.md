@@ -57,7 +57,7 @@
 | 賣家收入 | `/seller-center/earnings` | STORE | 已關閉的店也進得去（`store_closed`、收款帳戶啟用與補件期限、轉入） |
 | 賣家店家狀態（停權、關閉、恢復營業） | `/seller-center/suspended` | STORE | |
 | 賣家 KYC | `/seller/onboarding` | STORE | |
-| 店家措施 | `/seller/measures/{measureId}` | STORE | 申訴 `/appeal`、補正 `/remediation` 為其子路徑 |
+| 店家措施 | `/seller/measures/{measureId}` | STORE | 申覆 `/appeal`、解除請求 `/remediation` 為其子路徑 |
 | 店家案件詢問 | `/seller/inquiries/{inquiryId}` | STORE | |
 | 檢舉結果 | `/account/reports/{id}` | BUYER | |
 | 採購詢價（RFQ 邀請） | 無賣家端路由 | - | 只有買家採購助理 `/account/messages/assistant/procurement` 與 demo 頁，邀請對象是賣家，不用 |
@@ -88,7 +88,7 @@
 
 - `order_store_closed_buyer` 只用於已付款訂單的終止取消（文案寫會全額退款）。終止不另外取消待付款訂單，那些由停權取消或付款逾時的通知涵蓋。
 - 一次結帳包含多家店時，買家只收一則成立通知（`CheckoutPaid` 定義見 ordering 規格 §7）；賣家每張訂單各一筆意圖，未讀的新訂單列以聚合鍵合併，合併後的文案不含數量，只顯示最新一張訂單。
-- 不通知：賣家逾時取消（賣家從沒接到這張單）、賣家停權造成的取消（停權本身由 seller 發處分通知）、賣家自己操作的出貨與取消（不通知賣家；平台人員代行取消另發 `order_cancelled_by_delegate_seller` 給店主、代行退款另發 `order_refunded_by_delegate_seller`）、買家自己操作的取消（不通知買家）、買家取消待付款的訂單（不通知賣家）、確認收貨（不通知賣家）、訂單完成。
+- 不通知：賣家逾時取消（賣家從沒接到這張單）、賣家停權造成的取消（停權本身由 moderation 的措施事件通知）、賣家自己操作的出貨與取消（不通知賣家；平台人員代行取消另發 `order_cancelled_by_delegate_seller` 給店主、代行退款另發 `order_refunded_by_delegate_seller`）、買家自己操作的取消（不通知買家）、買家取消待付款的訂單（不通知賣家）、確認收貨（不通知賣家）、訂單完成。
 - 賣家取消通知依 `OrderCancelled.RefundAmount` 選文案：大於 0 才寫會全額退款，0（應付 0 元、沒有退款）不提退款。代行取消給店主的通知依同一規則選文案，大於 0 時帶金額。
 - 停權取消通知不含受影響訂單數：取消以結帳群組為單位在各自的 transaction 完成，事件發布時買家的總數未知，冪等鍵又是每次停權每位買家第一則勝出，寫數量會少算。
 - 型別尚未實作、列在這裡只是為了不重複裁決：

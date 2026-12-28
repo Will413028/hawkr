@@ -7,7 +7,7 @@
 - 公開介面是 `Module.List(ctx, now, kinds, after, limit)`，與對外型別別名 `Kind`、`Item`、`Cursor`。
 - 模組讀各來源發布的 `pub_review_items(at)`：`seller`、`payment`（收款開通 ADR D28）與 `moderation`（進行中的檢舉案件），一支查詢 `UNION ALL`。待辦的成員、開始與期限的規則在擁有者 SQL；這個模組只排序與分頁。唯一例外是 `SHARED_BANK_ACCOUNT`：它要 seller 的命中與 moderation 的措施兩邊的資料，函式不得讀別的模組，所以組合與 168 小時期限寫在本模組的 `items.sql`，讀 `seller.pub_bank_account_hits`、`moderation.pub_measure_parties` 與 `moderation.pub_linked_reviews`。`moderation` 的措施詳情（`linked_reviews.sql`）以同一組成員條件各寫一次，兩者一致由 `moderation` 的銀行帳號待辦測試比對。payment 的列只有店家 ID（退款與爭議各兩種另帶訂單號 `order_no`，取自訂單應收列；多店付款的爭議沒有單一店家，店家 ID 是空值，`order_no` 取其中最小的一個）：店名由 `internal/httpapi/reviewqueue` 一頁一次經 seller 的店家卡片補上（店名已清理或店家不存在時是空字串）。
 - 待辦是各模組的領域狀態推導出來的，不另存：模組沒有 schema、`db/schema.sql` 與 migration，登記在 `internal/app/modules.go` 的 `withoutData`，不在 `modules()`。`db/sqlc.yaml` 只讀 seller、payment 與 moderation 的 `pub.sql`。
-- 依賴圖的唯一來源是 `internal/arch/modules.go`：模組依賴 `seller`、`payment` 與 `moderation`（讀它們的 `pub.sql`），不 import 它們的 Go 套件。contentmatch 的待審列由 seller 發布。
+- 依賴圖的唯一來源是 `internal/arch/modules.go`：模組依賴 `seller`、`payment` 與 `moderation`（讀它們的 `pub.sql`），不 import 它們的 Go 套件。contentmatch 的待審列由 moderation 發布。
 - 加來源的做法：模組來源依賴表加一行、`sqlc.yaml` 加來源 `pub.sql`、`ListItems` 的 `FROM` 加一支 `UNION ALL`、`model.Kinds` 加種類。
 
 ## 2. 種類

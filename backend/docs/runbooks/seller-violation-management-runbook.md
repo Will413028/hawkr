@@ -79,9 +79,9 @@
 - 建立時必填：給賣家的理由（`statement`）與第一則內部註記（`note`）。內部註記附明確證據（案件 ID、OSS object、後台查詢結果截圖）。
 - 違規依據的措施從案件頁建立時請求帶 `case_id`，認定記在這個案件上。風險措施不能帶 `case_id`（直接對店家建立的風險措施只會連到該店進行中的店家案件）；終止合作只有引用認定時才帶。在店家詳情建立的措施沒有案件。
 - 重送同一個建立請求用同一個 `request_id`（admin UI 的對話框已處理）；內容不同的重送會被拒絕。
-- RISK 措施的 `statement`（給賣家的理由）**必須寫出補正方式**（條款第 4.3 條：什麼風險、要做到什麼、附什麼事證才能請求解除）；賣家依它請求補正後解除（§5.2）。VIOLATION 措施沒有補正入口，不需要寫。
+- RISK 措施的 `statement`（給賣家的理由）**必須寫出解除條件**（條款第 4.3 條：什麼風險、要做到什麼、附什麼事證才能請求解除）；賣家依它提出解除請求（§5.2）。VIOLATION 措施沒有解除請求入口，不需要寫。
 - RISK 措施的複審：複審期限預設 7 天、上限 30 天。風險排除時用 `EndMeasure`；需要延後時用 `ScheduleMeasureReview`（必填內部註記說明理由）。複審到期的措施出現在 `ListMeasures` 的複審到期篩選，不處理會一直留在收件匣。
-- 改理由或結束時間用 `UpdateMeasure`（帶 etag）：賣家提出申覆或補正請求待處理後只能縮短結束時間，不能延長或改理由（要加重請先以新事實附理由駁回補正，或另立措施）；補正待處理時 `EndMeasure` 也不可用，要先裁定（接受補正就是結束）。措施有錯用 `RevokeMeasure`，不要以縮短代替。
+- 改理由或結束時間用 `UpdateMeasure`（帶 etag）：賣家提出申覆或解除請求待處理後只能縮短結束時間，不能延長或改理由（要加重請先以新事實附理由駁回解除請求，或另立措施）；解除請求待處理時 `EndMeasure` 也不可用，要先裁定（接受解除請求就是結束）。措施有錯用 `RevokeMeasure`，不要以縮短代替。
 
 ### 4.1 終止合作（條款第 21 條）
 
@@ -108,8 +108,8 @@
 賣家對措施不服時可提出申覆（每個措施一次，已結束的措施也能申覆）。
 
 - **入口**：seller app 與賣家中心的「措施與申覆」→ `SubmitAppeal`，申覆狀態 `PENDING`
-- **admin**：`ListMeasures(request_state=PENDING, request_kind=APPEAL)` 列出待裁定的申覆（舊到新）；不帶 `request_kind` 時申覆與補正在同一個收件匣
-- **SLA**：提出後 **7 個日曆天內** 必須 decide（accept / reject；內部 SLO，與補正、食品業者登錄同一個理由：日曆天免去假日曆）。期限顯示在措施詳情的「裁定期限」與待辦頁
+- **admin**：`ListMeasures(request_state=PENDING, request_kind=APPEAL)` 列出待裁定的申覆（舊到新）；不帶 `request_kind` 時申覆與解除請求在同一個收件匣
+- **SLA**：提出後 **7 個日曆天內** 必須 decide（accept / reject；內部 SLO，與解除請求同一個理由：日曆天免去假日曆）。期限顯示在措施詳情的「裁定期限」與待辦頁
 
 ### 5.1 Decide 動作
 
@@ -124,13 +124,13 @@
 
 **申覆決議標準（accept / reject 判斷依據、模糊案例升級規則）見** [`seller-governance-shared.md` §3](./seller-governance-shared.md)。
 
-### 5.2 補正處理（RISK 措施）
+### 5.2 解除請求處理（RISK 措施）
 
 風險消除或外部要求（條款第 17.5 條）解除後，賣家可檢具事證請求解除 RISK 措施（條款第 17.4 條，`RequestRemediation`）；VIOLATION 措施沒有這個入口，要走申覆。
 
-- **admin**：`ListMeasures(request_state=PENDING, request_kind=REMEDIATION)` 列出待處理的補正（舊到新；`request_state=PENDING` 不帶種類就是申覆與補正合一的收件匣，優先序在複審到期之後）；`request_state` 是集合篩選且看請求對外的狀態，`REJECTED` 等於「曾被駁回過」，已結束措施上失去標的的補正算 `CLOSED`、不在收件匣
-- **SLO**：待處理的補正 **7 個日曆天內** decide（內部 SLO，不寫進契約與條款，條款第 17.4 條只寫「合理期間」；基準是 Google Merchant Center 的審查時限約 7 個工作天，取日曆天免去假日曆）。回覆要以可保存方式附結果與主要理由。後台治理 UI（第 3 刀）的收件匣顯示「已等候 N 天」（由 `MeasureRequest.submit_time` 算，不需要新欄位）並標出超過 SLO 的列；上線後有營運人員時才加超時通知。撤回待處理補正（賣家端）不做，觸發條件：第一個要求撤回的實際案例，或上線後補正裁定中位數超過 SLO
-- 同一措施同時只有一筆待處理的請求（申覆與補正合計）；補正可以重複提出
+- **admin**：`ListMeasures(request_state=PENDING, request_kind=REMEDIATION)` 列出待處理的解除請求（舊到新；`request_state=PENDING` 不帶種類就是申覆與解除請求合一的收件匣，優先序在複審到期之後）；`request_state` 是集合篩選且看請求對外的狀態，`REJECTED` 等於「曾被駁回過」，已結束措施上失去標的的解除請求算 `CLOSED`、不在收件匣
+- **SLO**：待處理的解除請求 **7 個日曆天內** decide（內部 SLO，不寫進契約與條款，條款第 17.4 條只寫「合理期間」；基準是 Google Merchant Center 的審查時限約 7 個工作天，取日曆天免去假日曆）。回覆要以可保存方式附結果與主要理由。後台的收件匣顯示「已等候 N 天」（由 `MeasureRequest.submit_time` 算，不需要新欄位）並標出超過 SLO 的列；上線後有營運人員時才加超時通知。撤回待處理的解除請求（賣家端）不做，觸發條件：第一個要求撤回的實際案例，或上線後解除請求裁定中位數超過 SLO
+- 同一措施同時只有一筆待處理的請求（申覆與解除請求合計）；解除請求可以重複提出
 
 `DecideRemediation`（權限 `seller.measures.decide_remediation`，OWNER 角色），**兩種結果都必填 `reason`**，不帶 `request_id`（同一措施至多一筆待處理，以 `etag` 對應）：
 
@@ -139,9 +139,9 @@
 | `ACCEPTED` | 措施結束（寫一版結束時間是現在的新版本、停權效果解除、發 `MeasureEnded`）；**不是撤銷**，認定與撤銷原因不動，賣家仍可申覆 |
 | `REJECTED` | 措施維持，理由會發給賣家；計入冷卻 |
 
-- **冷卻**：同一措施上被駁回的請求（申覆與補正合計，系統結案不計）累計超過兩次後，每再被駁回一次，賣家 7、14、28 天內不能再提出補正（上限 28 天，條款第 17.4 條）；賣家在送出前會看到「若本次經駁回將進入冷卻」的提示。客服不能縮短冷卻；措施有錯用 `RevokeMeasure`
-- **措施已結束時**：待處理的補正沒有標的，對外的狀態一律是「已結案（措施已結束）」，`DecideRemediation` 回 failed_precondition；儲存值由 measure 的結案掃描（每 5 分鐘）或賣家申覆時寫成結案，不需要人處理
-- 撤銷措施時待處理的補正以「措施已撤銷」結案（不需要先裁定）
+- **冷卻**：同一措施上被駁回的請求（申覆與解除請求合計，系統結案不計）累計超過兩次後，每再被駁回一次，賣家 7、14、28 天內不能再提出解除請求（上限 28 天，條款第 17.4 條）；賣家在送出前會看到「若本次經駁回將進入冷卻」的提示。客服不能縮短冷卻；措施有錯用 `RevokeMeasure`
+- **措施已結束時**：待處理的解除請求沒有標的，對外的狀態一律是「已結案（措施已結束）」，`DecideRemediation` 回 failed_precondition；儲存值由 measure 的結案掃描（每 5 分鐘）或賣家申覆時寫成結案，不需要人處理
+- 撤銷措施時待處理的解除請求以「措施已撤銷」結案（不需要先裁定）
 
 ### 5.3 申覆超過 SLA
 
@@ -174,7 +174,7 @@
 - 查賣家近 90 天的認定（升級判斷依據，見 [`seller-governance-shared.md` §4](./seller-governance-shared.md)）：`ListViolations(account_id, status=ENFORCED)`
 - 查帳號的所有措施與狀態：`ListMeasures(account_id)`
 - 查案件的措施與認定：`GetCase`（案件頁的「處分」與「認定」）；措施詳情的「依據的認定」可連回案件
-- 查待處理的請求（申覆與補正）：`ListMeasures(request_state=PENDING)`，只看申覆或補正再加 `request_kind`
+- 查待處理的請求（申覆與解除請求）：`ListMeasures(request_state=PENDING)`，只看申覆或解除請求再加 `request_kind`
 - 查複審到期的 RISK 措施：`ListMeasures(review_due=true)`
 
 ---

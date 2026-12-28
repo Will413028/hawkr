@@ -26,7 +26,7 @@ social-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 | `cases_open_by_time` 索引（`opened_at, id` WHERE 進行中） | A7-1e 後台待辦依開案時間 keyset 讀進行中的案件 | 消費者還不存在（預建，沒有量測） | 索引隨第一個讀它的查詢一起建 | 暫留，觸發：A7-1e 的待辦查詢落地時用 `EXPLAIN` 確認有用到；若 A7-1e 改用別的排序鍵就刪 |
 | moderation 快照 job（`moderation.purge_snapshots`） | 檢舉說明與冪等資料到期後清理 | 成立 | moderation 清自有資料，owner 清證據 | 改：moderation 只清檢舉說明與冪等資料；各 owner 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 active preservation hold 的快照，立即符合資格、不設 grace；snapshot 的 SECURE media 副本只在刪除快照的同一 transaction 呼叫 `MarkDeleted` |
 | moderation 複製並保全報告圖片 | 檢舉版本須含可重現的圖片 | 不再成立：快照與媒體副本由 social、im、review、buyer 各自擁有 | owner 在檢舉 transaction 複製安全副本並保全，rollback 隨呼叫方 transaction 回滾 | 改：moderation 不讀媒體、不建立或清除圖片副本；owner evidence API 保存 secure asset ID；snapshot 擁有自己的 SECURE media 副本；`platform/preservation` 是唯一 hold registry，只有 owner cleanup 刪除 snapshot 時才對副本呼叫 `MarkDeleted`；社群與 moderation 的測試覆蓋交易邊界與 holder 引用 |
-| 檢舉人的說明文字與每日計數無保留期（A7-D21） | 個資最小化（GDPR 5(1)(e)） | 說明是自由文字，可能含個資 | 說明與快照同期清、刪帳時清 | 新增：說明在結案滿 184 天與快照一起清；檢舉人刪帳時（買家刪除事件，同 transaction 訂閱者；沿用 social 的訂閱模式而不是讓 accountdeletion 依賴 moderation）清他全部檢舉（含同帳號歷史身分）的說明、冪等紀錄（request_hash 是說明的雜湊）與每日計數列，檢舉列與 `reporter_buyer_id`（假名鍵）留著。每日計數列對未刪帳的檢舉人每人一列、有界，不清 帳號清除與刪帳分開後：買家改在 `BuyerErasable` 排 job 清，停用事件不動（ADR `docs/adr/2026-12-25-account-erasure-separate-from-deletion.md`） |
+| 檢舉人的說明文字與每日計數無保留期（A7-D21） | 個資最小化（GDPR 5(1)(e)） | 說明是自由文字，可能含個資 | 說明與快照同期清、刪帳時清 | 新增：說明在結案滿 184 天與快照一起清；檢舉人刪帳時（買家刪除事件，同 transaction 訂閱者；沿用 social 的訂閱模式而不是讓 offboarding 依賴 moderation）清他全部檢舉（含同帳號歷史身分）的說明、冪等紀錄（request_hash 是說明的雜湊）與每日計數列，檢舉列與 `reporter_buyer_id`（假名鍵）留著。每日計數列對未刪帳的檢舉人每人一列、有界，不清 帳號清除與刪帳分開後：買家改在 `BuyerErasable` 排 job 清，停用事件不動（ADR `docs/adr/2026-12-25-account-erasure-separate-from-deletion.md`） |
 | 髒字詞典（M17） | 預先過濾 | 屬於 social 的寫入路徑（A7-1a 已放在 `platform/textfilter`） | 詞庫有擁有者與後台維護 | 不在本模組：詞庫的擁有者與後台維護是另一個決定，觸發是營運要求新增詞 |
 | moderation 擁有所有種類的快照 union | 每個內容的 owner 保有內容與保全生命週期 | 不成立：owner snapshot 是寫入者、清除者與圖片保全者 | owner 回傳自己的 immutable snapshot，API composition 依 target 選擇 | 改：`GetCase` 依 owner 種類與 snapshot ID 呼叫 owner 公開 API，回傳相應快照 oneof；讀取以 ID 為鍵，moderation 不定義或保存內容 schema |
 | 隱藏表在內容模組、moderation 只存案件 | 同（處分紀錄與效果同模組，10e R12） | 成立 | 同 | 沿用：評價隱藏在 review、聊天訊息隱藏在 im |
@@ -79,7 +79,7 @@ legacy-backlog「A7 social」段裡屬於檢舉面的 3 項（A7-5 對照現行�
 
 ## 架構審查步驟 11-4：處分、治理與比對移入
 
-從 seller 搬來的機制（措施與版本、認定、治理的通報與案件、來函、重刊比對待審、待辦）沿用時的判斷原文留在 `../seller/carryover/`；表名改為本模組 schema（通報與案件是 `store_reports`、`store_cases`）。
+從 seller 搬來的機制（措施與版本、認定、治理的通報與案件、來函、重刊比對待審、待辦）沿用時的判斷原文留在 `../seller/carryover/`；表名改為本模組 schema（店家檢舉與案件併入 `reports`、`cases`）。
 
 | 機制 | 結論 |
 |---|---|
@@ -87,7 +87,7 @@ legacy-backlog「A7 social」段裡屬於檢舉面的 3 項（A7-5 對照現行�
 | 限制、停權推導、身分快照、店家狀態 | 留在 seller，本模組經公開方法寫 |
 | 開店、關店、退場的處分效果 | 仍是指名訂閱，在 app 層接線，排在內容模組與代行之後 |
 | River job 的 kind | 沿用 `seller.` 前綴的字串，改名與搬移分開 |
-| 社群的 `cases`、`reports` 與店家的 `store_cases`、`store_reports` | 這一步只搬移，兩組並存；合併見 ADR `docs/adr/2026-12-26-unified-moderation-cases-and-buyer-restrictions.md` |
+| 社群的 `cases`、`reports` 與店家的案件、檢舉 | 合併成一組 `cases`、`reports`；見 ADR `docs/adr/2026-12-26-unified-moderation-cases-and-buyer-restrictions.md` |
 
 ## 架構審查步驟 11-6a：停權編排併入
 

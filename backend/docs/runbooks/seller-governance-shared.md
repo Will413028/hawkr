@@ -1,6 +1,6 @@
 # Seller Governance — 共用判斷標準
 
-> 本文是 [`seller-violation-management-runbook.md`](./seller-violation-management-runbook.md)（一般檢舉）與 [`food-safety-incident-runbook.md`](./food-safety-incident-runbook.md)（食安通報）共用的判斷依據。
+> 本文是 [`seller-violation-management-runbook.md`](./seller-violation-management-runbook.md)（一般檢舉）與 [`food-safety-incident-runbook.md`](./food-safety-incident-runbook.md)（食安檢舉）共用的判斷依據。
 >
 > **避免重複內容** — 兩份 runbook 都 link 過來，本文是 single source of truth。
 
@@ -12,8 +12,8 @@
 
 | 種類 | 何時選 | 影響 |
 |---|---|---|
-| `WARNING` | 輕微 / 首次 / 標示誤差 | 沒有限制，不停權；賣家看得到理由，可申訴 |
-| `SUSPENSION` | 重大食安 / 連續違規 / 假認證，或需要先限制賣家的風險 | 帳號停權：能力降為白名單，連動下架商品；賣家看得到理由，可申訴 |
+| `WARNING` | 輕微 / 首次 / 標示誤差 | 沒有限制，不停權；賣家看得到理由，可申覆 |
+| `SUSPENSION` | 重大食安 / 連續違規 / 假認證，或需要先限制賣家的風險 | 帳號停權：能力降為白名單，連動下架商品；賣家看得到理由，可申覆 |
 | `TERMINATION` | 終止合作（條款第 21 條：預告終止、重大違約、停業、解散、破產等） | 到期或立即生效；生效後停權，店家關閉；不是升級用的停權，事由與流程見 [`seller-violation-management-runbook.md`](./seller-violation-management-runbook.md) §4.1 |
 
 | 依據 | 內容 | 結束時間 | 複審 |
@@ -50,7 +50,7 @@
 
 ## 2. 給賣家的理由（`statement`）撰寫指引
 
-`statement` 是賣家在措施頁與停權公告看到的理由（DSA Art.17），**不公開**給買家或其他人（公開違規紀錄已刪除）。仍要避免污衊用語，因為賣家可能對外引用，也是申訴與爭議時的證據。
+`statement` 是賣家在措施頁與停權公告看到的理由（DSA Art.17），**不公開**給買家或其他人（公開違規紀錄已刪除）。仍要避免污衊用語，因為賣家可能對外引用，也是申覆與爭議時的證據。
 
 ### 2.1 用詞對照
 
@@ -58,7 +58,7 @@
 |---|---|
 | 「黑心賣家」「故意欺騙」「詐欺」 | 「商品標示與實際不符」「未達食品安全標準」 |
 | 賣家私人資訊（姓名、住址、電話） | 不提及賣家個人，僅提 store_name |
-| 通報者個資（即使去識別） | 完全不提及通報者（連「有買家通報」都避免） |
+| 檢舉人個資（即使去識別） | 完全不提及檢舉人（連「有買家檢舉」都避免） |
 | 主觀字眼（「惡劣」「卑劣」「離譜」） | 客觀描述事實 |
 | 推測動機（「為了省成本」「故意」） | 只描述事實，不推測動機 |
 
@@ -79,18 +79,18 @@
 
 ---
 
-## 3. 申訴決議標準
+## 3. 申覆決議標準
 
-收到申訴（`measure_requests` 的 `PENDING`）時的判斷依據。
+收到申覆（`measure_requests` 的 `PENDING`）時的判斷依據。
 
-### 3.1 建議 `accept` 申訴
+### 3.1 建議 `accept` 申覆
 
 - 賣家提供**新證據**（批次紀錄、進貨單、製程紀錄）證明檢舉不成立
 - 原措施或其依據的認定**有誤**（admin 後續發現證據不足、誤判 batch、誤判商品）
 - 該批次商品**已下架且無新流出**，且賣家提供下架證明
-- 通報者撤回 / 通報內容不實（極少見，但可能）
+- 檢舉人撤回 / 檢舉內容不實（極少見，但可能）
 
-### 3.2 建議 `reject` 申訴
+### 3.2 建議 `reject` 申覆
 
 - 賣家提供的證據與既有證據**矛盾**（如賣家說「沒進這批貨」但有出貨單）
 - 證據**不足**（單純口頭說明無書面、無第三方佐證）
@@ -100,12 +100,12 @@
 ### 3.3 `ACCEPTED`、`REJECTED` 都必填 `reason`
 
 `DecideAppeal` 的 `reason`（存為 `decision_reason`）**會發給賣家**，所以必須：
-1. 寫清楚為什麼不接受申訴（針對賣家提的證據逐點回應）
+1. 寫清楚為什麼不接受申覆（針對賣家提的證據逐點回應）
 2. 給賣家循其他管道的線索（客服信箱、法務聯絡方式、訴願管道）
 3. **避免人身攻擊**，僅描述事實與決策依據
 
 範例：
-> 「您提供的進貨單日期為 2026-04-15，但檢舉商品出貨記錄為 2026-04-10（早於進貨單），無法佐證檢舉不成立。如有其他批次紀錄請補充至客服信箱（service@example.com），可重新申訴。」
+> 「您提供的進貨單日期為 2026-04-15，但檢舉商品出貨記錄為 2026-04-10（早於進貨單），無法佐證檢舉不成立。如有其他批次紀錄請補充至客服信箱（service@example.com），可重新申覆。」
 
 ### 3.4 模糊案例
 
@@ -134,8 +134,8 @@
 - **給賣家的理由與內部註記應寫明事由**（避免賣家覺得突然升級無依據）。範例：
   > 「本次原評估為 medium，因該帳號近 90 天累計 2 筆 medium 認定（IDs: ...），依平台政策自動升 high。」
 - 計數與新增在帳號 stint 的鎖內串行，並發建立不會繞過計數。
-- 被撤銷的認定（含申訴成立後 `revoke_findings` 撤銷的）**不計入**累計。
-- 升級後的措施可被申訴；申訴決議邏輯與一般措施相同（見 §3）。
+- 被撤銷的認定（含申覆成立後 `revoke_findings` 撤銷的）**不計入**累計。
+- 升級後的措施可被申覆；申覆決議邏輯與一般措施相同（見 §3）。
 - **停權天數的裁量**：認定升為 HIGH 的違規，建議停權 14 天；依嚴重度與頻率調整（頻率高、情節重者拉長，單一輕微者縮短）。處分的理由寫明事由與天數的依據。發票申訴的違規也依此辦理：以去重後的已確認申訴為依據，由管理員經 `CreateMeasure` 建立認定與處分，不會自動停權。
 
 ### 4.4 自查
@@ -153,14 +153,14 @@
 - **法務**：[填入]
 - **ops**（Discord channel）：`#governance-admin`（admin UI 異常 / SQL 查不到 / DB 鎖定等）
 - **B-169 owner**：[填入]
-- **後端 on-call**：[填入]（食安通報走 24/7，一般檢舉僅工作時間）
+- **後端 on-call**：[填入]（食安檢舉走 24/7，一般檢舉僅工作時間）
 
 ---
 
 ## 6. Footer
 
-- **Last updated**：2026-10-13
+- **Last updated**：2026-12-28
 - **相關文件**：
   - [`seller-violation-management-runbook.md`](./seller-violation-management-runbook.md) — 一般檢舉處理
-  - [`food-safety-incident-runbook.md`](./food-safety-incident-runbook.md) — 食安通報處理
+  - [`food-safety-incident-runbook.md`](./food-safety-incident-runbook.md) — 食安檢舉處理
   - [`postmortems/food-safety/_template.md`](../postmortems/food-safety/_template.md) — 食安 postmortem 模板

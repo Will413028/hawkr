@@ -1,8 +1,8 @@
 # 食安事件 Postmortem — {YYYY-MM-DD} / {ticket-id}
 
 > **用法**：複製本檔到 `backend/docs/postmortems/food-safety/YYYY-MM-DD-{ticket-id}.md`，逐節填寫。
-> **時限**：事件 `status='resolved'` 後 **7 天內** PR 開出（不必 merged）。
-> **流程**：`git branch postmortem/{ticket-id}` → PR → governance lead review → merge。
+> **時限**：案件結案後 **7 天內**提交。
+> **流程**：單人營運時直接 commit 到 `dev`；有第二位營運人員時走 PR，由另一位 review 後 merge。
 > 🔴 **八個章節一節都不能刪**——內容空時填「無」／「N/A」也要保留標題。
 > 章節定義的權威是 [`food-safety-incident-runbook.md` §5.3](../../runbooks/food-safety-incident-runbook.md)，
 > 本檔只是它的空白表單；兩者不一致時以 runbook 為準。
@@ -10,9 +10,9 @@
 | 欄位 | 值 |
 |---|---|
 | ticket-id | |
-| 事件狀態轉 `resolved` 時間（UTC+8） | |
+| 案件結案時間（UTC+8） | |
 | 本 postmortem 撰寫人 | |
-| governance lead reviewer | |
+| reviewer（有第二位營運人員時） | |
 
 ---
 
@@ -24,8 +24,8 @@
 ## 2. 時間線
 
 > bullet list，**每一條都要有 admin handle ＋ UTC+8 timestamp**。
-> 標準節點：通報者首次反映 → 客服收件 → admin ack → 聯繫通報者 → verify →
-> 建 violation → 通知賣家 → FDA 通報 → resolved。
+> 標準節點：檢舉人首次反映 → 客服收件 → 聯繫檢舉人 → 查證屬實 →
+> 建立措施 → 通知賣家 → 通報主管機關 → 結案。
 
 - `YYYY-MM-DD HH:mm (UTC+8)` — @{admin} — {發生什麼}
 
@@ -38,7 +38,7 @@
 | `seller_id` / 商家名稱 | |
 | `product_id` / 商品名稱 | |
 | 批號（若有） | |
-| 通報者人數與症狀 | |
+| 檢舉人人數與症狀 | |
 | 購買時間 | |
 | 食用時間 | |
 
@@ -46,12 +46,12 @@
 
 > 回答「**平台做了什麼？**」
 
-- ack 時間：
-- status 推進路徑：
-- 是否建 violation（`penalty_type` / `suspension_days`）：
+- 開始查證時間：
+- 案件決定：
+- 是否建立措施（種類 / 結束時間）：
 - 是否下架商品：
 - 是否通知賣家：
-- 賣家是否申訴、申訴決議：
+- 賣家是否申覆、申覆決議：
 
 ## 5. FDA 通報情況
 
@@ -67,9 +67,7 @@
 - 通知時間：
 - 通知管道（push / email / 簡訊）：
 - 賣家回應（承認／否認／沉默）：
-- 賣家是否提交申訴：
-
-> ⚠️ **RabbitMQ publish 失敗時**要補貼 ops 介入紀錄（runbook D7）。
+- 賣家是否提交申覆：
 
 ## 7. 後續預防措施
 

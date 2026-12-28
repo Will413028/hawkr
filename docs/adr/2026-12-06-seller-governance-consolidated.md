@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（整合並取代 `2026-10-18-seller-governance-consolidated.md` 的原決策與 9 則修訂；原檔保留歷史） |
+| 狀態 | accepted（整合並取代 `2026-10-18-seller-governance-consolidated.md` 的原決策與 9 則修訂；原檔保留歷史）；歸屬、分案與通報去重段落由 `2026-12-28-moderation-owns-review-and-enforcement-consolidated.md` 取代 |
 | 領域 | seller |
 | 日期 | 2026-12-06 |
 | 影響範圍 | `backend/internal/modules/seller`（治理子套件、停權推導）、`backend/internal/modules/social`、`backend/internal/httpapi`、`backend/internal/platform/{policy,adminaudit}`、`admin/`、`website/` |

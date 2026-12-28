@@ -8,7 +8,7 @@
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
 |---|---|---|---|---|
-| TSID／serial／固定方案 ID | 多服務發號 | 不成立，Java BIGINT 仍成立 | row-identity ADR：實體 UUIDv7、關聯自然鍵 | buyer/address IDENTITY；membership UUIDv7；刪帳申請 UUIDv7 由 accountdeletion 擁有；關聯複合鍵（`plan_code` 已隨方案表刪除） |
+| TSID／serial／固定方案 ID | 多服務發號 | 不成立，Java BIGINT 仍成立 | row-identity ADR：實體 UUIDv7、關聯自然鍵 | buyer/address IDENTITY；membership UUIDv7；刪帳申請 UUIDv7 由 offboarding 擁有；關聯複合鍵（`plan_code` 已隨方案表刪除） |
 | stint 與建立衝突重讀 | 同一帳號關閉後可重新成為買家，需隔離歷史 | 不成立：建帳就是買家（W1），後台只刪賣家或整個帳號（W3），帳號活著 ⇔ 買家活著；刪除的帳號留墓碑，同一個登入身分不會再建帳號 | 一個聚合一列、以唯一約束保證 | 不再有重新建立：`UNIQUE (account_id)`，建帳事件內單純 INSERT（不授予角色，W5），衝突即錯誤回滾；刪掉登入時的衝突重讀與 CLOSED 重試。status 仍區分 ACTIVE／PENDING_DELETION／CLOSED（等待訂單與 PII 清理需要） |
 | account_id 寫入／PII | 一帳號只有一列 | 成立（W3：一個帳號一生一個買家），但 Java 與事件仍以 buyer_id 為業務鍵 | aggregate ID 定位 | 所有業務寫入與清理改用 buyer_id |
 | buyer_id 與 account_id 各自發號 | 買家是 buyer 這個 bounded context 的聚合 | 成立 | 每個 bounded context 擁有自己的 ID；對外看得到的業務 ID 不暴露登入用的 principal ID | 維持各自發號（Will 2026-10-01 W6）：buyer_id 會出現在賣家看得到的地方（粉絲、CRM、訂單），登入用的 account_id 不外流；本機 seed 刻意讓兩者不同（`buyer_id = account_id + 50000`），互換的缺陷才藏不住 |
@@ -24,7 +24,7 @@
 | 地址平鋪中文行政區字串（city、district、detail_address） | 儲存使用者自由輸入之縣市與行政區字串 | 不成立：中文行政區字串存在異體字（台／臺）、同名與改制問題，且無法精確關聯統計與地理資訊 | 結構化行政區代碼（如內政部代碼）加明細字串 | 改存國際地址欄組（region_code、postal_code、administrative_area、locality、address_line1、address_line2），台灣的縣市與鄉鎮市區存內政部 5 碼與 8 碼代碼並由 platform/postaladdr 驗證與推導郵遞區號；對外 API 共用 PostalAddress 訊息；legacy 邊界轉為中文回傳（ADR 2026-12-16-international-postal-address-model） |
 | 地址驗證（twaddr 的鄉鎮市區代碼檢查與明細長度，寫在 address 套件） | 收貨地址要擋掉不存在的地區與過長明細 | 成立；但國家不再只有台灣，規則依國家分派 | 單一驗證入口依國家資料驅動（libaddressinput、Stripe 地址欄） | 改由 platform/postaladdr 的 `Normalize(…, ForShipping(), …)` 驗證並正規化（台灣由縣市與鄉鎮市區推導郵遞區號），address 套件不再直接呼叫 twaddr |
 | 結帳的郵遞區號由 client 送出（Java order 依它算運費區域） | 舊地址存中文名稱、郵遞區號由 client 手抄表查 | 成立到 B 階段：order 在 Java，結帳的請求由 client 組，單體不在路徑上 | 伺服器依地址 ID 推導，不信任 client 宣稱的值 | 8j 起 client 由 `locality`（台灣為鄉鎮市區代碼）經生成的對照表推導（website、buyer-app 同一份資料）；B 階段改寫 order 時改由伺服器依 `address_id` 推導，client 不再送郵遞區號 |
-| RoleState、source_id 與 BUYER 角色 | 跨服務遲到撤銷；買家是可單獨退出的角色 | 不成立：帳號活著 ⇔ 買家活著，買家不是角色（W5） | 由不變量推導的屬性不另外儲存 | 刪除：建立與關閉買家都不碰 identity 的角色，也不自己鎖帳號；關閉只由 accountdeletion 在已鎖帳號列的 transaction 內呼叫（鎖順序帳號先於買家），不訂閱 `AccountDeleted` |
+| RoleState、source_id 與 BUYER 角色 | 跨服務遲到撤銷；買家是可單獨退出的角色 | 不成立：帳號活著 ⇔ 買家活著，買家不是角色（W5） | 由不變量推導的屬性不另外儲存 | 刪除：建立與關閉買家都不碰 identity 的角色，也不自己鎖帳號；關閉只由 offboarding 在已鎖帳號列的 transaction 內呼叫（鎖順序帳號先於買家），不訂閱 `AccountDeleted` |
 | EnsureProfile fail-open grant | 分散式補角色 | 不成立 | 原子 transaction | 買家在建帳的 transaction 內建立，失敗時建帳整筆回滾；沒有登入時的補建 |
 | GetAccountInfo email/phone 副本 | 買家需要聯絡資料 | phone 是自行維護，email 不成立 | 歸屬清楚、避免副本 | 移除 email；phone 由買家編輯 |
 | 預設暱稱 math/rand | 無 token 名稱 | 成立 | 注入隨機來源供測試 | 保留格式；NicknameNumber 注入，僅新建時使用；預設用 crypto/rand，符合現有 gosec gate |
@@ -40,7 +40,7 @@
 | BuyerEventType | 跨語言事件 | legacy 才成立 | 具名事件帶 UUIDv7 | FavoriteAdded/Removed；步驟 4 轉 legacy |
 | MembershipEventType／BillingErrorCode | 會員計費 | 未接上 | 不搬無消費端功能 | 刪除，沒有 payment 依賴 |
 | AssetReferenceType BUYER_AVATAR | media 契約 | 成立 | media 公開常數 | 保留 media.RefTypeBuyerAvatar |
-| OrderStatus 字串未結集合 | 跨服務訂單讀取 | buyer 不擁有 | caller 查詢後輸入 | accountdeletion 的 Orders port 以 buyer_id 查詢，buyer 不依賴 ordering |
+| OrderStatus 字串未結集合 | 跨服務訂單讀取 | buyer 不擁有 | caller 查詢後輸入 | offboarding 的 Orders port 以 buyer_id 查詢，buyer 不依賴 ordering |
 | BuyerStatus／MemberLevel／source/status／gender | 封閉值域 | 除 MemberLevel/outbox 以外成立 | 寫入規則與 CHECK | 移除 MemberLevel/outbox；其餘 CHECK 與測試 |
 | 9203／9204 | 刪除中狀態分支 | 成立 | FailedPrecondition | 模組分類，步驟 3 ErrorReason |
 | 9400 | 無效方案 | 不成立：沒有指派入口，也沒有方案代碼輸入 | 沒有輸入就沒有驗證錯誤 | 步驟 11g 起沒有對應的錯誤 |
@@ -56,7 +56,7 @@
 | 固定方案與方案表（`membership_plans`、`UpdatePlan`、版本、價格、`is_purchasable`、後台方案頁與 `BuyerAdminService` 的方案 RPC） | 營運調整方案目錄、買家有多個方案、計費 | 不成立：沒有指派入口、價格都是 0、`is_purchasable` 沒有購買通道、`monthly_order_cap` 類欄位沒有執行者，唯一消費端是 ai 的助理額度（只讀 free 的額度） | 沒有消費者的設定表不建；計費要做時依當時的需求建方案模型（YAGNI） | Will 2026-11-23 決定刪除（步驟 11g）：刪表（migration `drop_buyer_membership_plans`）、`UpdatePlan` 與版本、admin 方案頁與 RPC；額度改成 `internal/membership` 的常數 `DefaultPlanCode`、`DefaultMonthlyAnswerLimit`（100，值取自歷史 seed `20260928230628_buyer_membership_plan_seeds.sql` 的 free 列）；`Entitlement.plan_code` 的回應形狀保留給 `GetBuyerEntitlement` |
 | display_name 空值與 FillName | 舊資料有空暱稱待補 | 不成立，新建一律提供合法名字 | DB 約束未清 PII 時 1–100 字元，清理後 NULL | 移除 DEFAULT 與 FillName；墓碑字串由步驟 3 httpapi／步驟 4 legacy adapter 呈現 |
 | 粉絲週統計 | 台灣賣家按日曆週比較新增數 | 原始計數成立；週日起的週與「本週到目前比上週整週」不成立（比較期不等長，週初必然大跌） | 等長、緊鄰的比較期，以店家時區切日（ShopifyQL `COMPARE TO`、vocus 的創作者統計），回原始值 | `SubscriberStats(storeID, windows)`：總數與各時間窗的新增數，界線由呼叫者給；賣家儀表板（8d）用最近 7 個完整台北日對前 7 日（Will 2026-10-03）。只為 gateway 舊儀表板存在的週日週由 legacy buyerserver 自己算（`TestSubscriberWeeksFollowTheTaipeiSunday`），gateway 的 `/app/sellers/me/dashboard` 路由已在 A3b 第 4B 刀刪除，但成長計算屬 `GetSubscriberDashboardStats` 的回應，該 server 因 seller-service 還讀 Total 而保留（K23），週日週與測試隨它在步驟 11 一起刪；`TestSubscriberStatsCountsEachWindowHalfOpenForTheStore` |
-| 刪除稽核來源與原因 | 需辨識來源並保留操作者文字 | 成立；account_id 可由 buyer_id 推得 | trigger 封閉列舉、reason 自由文字、同模組 FK | 申請與稽核改由 accountdeletion.deletion_requests 擁有；buyer 只維護 stint |
+| 刪除稽核來源與原因 | 需辨識來源並保留操作者文字 | 成立；account_id 可由 buyer_id 推得 | trigger 封閉列舉、reason 自由文字、同模組 FK | 申請與稽核改由 offboarding.deletion_requests 擁有；buyer 只維護 stint |
 | visit_history 不設筆數或期限 | 每個 buyer×product 僅需最後瀏覽時間 | 成立；upsert 使每 stint 筆數受 catalog 大小限制 | 複合鍵保留最後時間；以量測決定 cap／TTL | 維持無 cap／retention。觸發條件：單一買家超過 1,000 列，或 `ListVisits` 的 p95 超過 200 ms；量測要等部署後的監控（見第 19 列），第一次部署時一併加上這兩個指標 |
 | 地址標籤（label：HOME／COMPANY／OTHER，REQUIRED＋CHECK） | 有人設定（使用者選）或有人讀（畫面或下游） | 不成立：沒有畫面設定也沒有讀者，buyer-app 的選擇器 2026-07-16 品牌改版刪除（`d09f9fa61`），值全由 client 編造；legacy gRPC 轉送但沒有讀者 | ［外部，未查證］零售平台的地址標籤是使用者選的選填欄位；沒有功能就不存欄位 | 刪除（5c F1 α）；產品要讓買家替地址分類時以選填加回，同時做選擇器與顯示 |
 | buyer-app 地址 ID 以 `int` 保存（`address_repository.dart` 的 `int.parse`） | 契約的地址 `id` 是整數 | 不成立：契約 `id` 是不透明字串（AIP-122），`int` 是舊 REST 時期的形狀 | ［外部，AIP-122，本次未重新查證］業界把資源 ID 當不透明字串，client 不解析 | 不適用：buyer-app 已移除 |
@@ -65,7 +65,7 @@
 | 封鎖名單 OFFSET 分頁（`ListBlocks(limit, offset)`） | 名單可能很長，翻頁不重不漏 | 不成立：OFFSET 隨頁數變慢，翻頁中新增或解除會重複或漏列 | AIP-158 的 page token（keyset） | `ListBlockedBuyers`、`ListBlockedStores` 以 (created_at, 對象 ID) 降冪 keyset 分頁，cursor 驗證合法性 |
 | 混合號碼空間：單表的 `blocked_id` 同時放現任 buyer_id、store_id 或舊 account_id，寫入時用 `resolvePrincipal`（舊 `usecase/block.go`）逐軸反解 | 舊 social 不知道號碼屬於買家還是店 | 不成立：新系統的買家 ID 與店家 ID 各自發號、呼叫端知道對象的種類 | 對象種類不同就分表，各表的對象欄位帶自己的外鍵或約束（多型關聯建不了 FK） | 兩張表：買家封鎖買家（`blocked_buyer_id REFERENCES buyers`、CHECK 不能封鎖自己）、買家封鎖店（`store_id` 跨模組不建 FK、CHECK > 0）；反解不搬。「同一人以買家與賣家兩個身分」的跨身分封鎖由 A7-2 的 handler 經 identity 判斷後拒絕（買家封鎖自己的店、店家封鎖店主本人），buyer 只擋同表的自我封鎖 |
 | 封鎖名單的 Redis 集合（熱路徑讀） | 跨服務熱點快取 | 不成立：單體同 DB，讀取是主鍵或反向索引的 EXISTS | 索引直接查（social 的 M4、M11 同結論） | 移除；social 的查詢以 `pub_blocked_stores()`、`pub_blocked_buyers()` 在 SQL 述詞內檢查（`TestPubBlocksIsInlinedAndUsesTheIndexes`），in-process 呼叫走 `IsBlockingStore`、`IsBlockedBetween`（social 的 M4 同一結論） |
-| 買家刪帳後封鎖列的去向 | 對象退場後名單與過濾是否保留他 | 不成立：墓碑對象的列沒有讀者（名單顯示不出內容，過濾對一個已不公開的對象沒有效果） | 帳號刪除時一併清除與該帳號有關的關聯（雙向） | 買家刪帳時 buyer 在自己的刪帳 transaction 刪他發起的兩種封鎖與以他為對象的 `blocked_buyers` 列；各店對他的封鎖由 accountdeletion 在同一個 transaction 刪（seller 擁有）。店退場後以店為對象的列保留 |
+| 買家刪帳後封鎖列的去向 | 對象退場後名單與過濾是否保留他 | 不成立：墓碑對象的列沒有讀者（名單顯示不出內容，過濾對一個已不公開的對象沒有效果） | 帳號刪除時一併清除與該帳號有關的關聯（雙向） | 買家刪帳時 buyer 在自己的刪帳 transaction 刪他發起的兩種封鎖與以他為對象的 `blocked_buyers` 列；各店對他的封鎖由 offboarding 在同一個 transaction 刪（seller 擁有）。店退場後以店為對象的列保留 |
 | 封鎖與並發寫入的鎖 | 封鎖生效後不應再有新內容寫入 | 不成立為強保證：封鎖與他人的寫入各自提交，READ COMMITTED 下封鎖提交前開始的寫入可以成功 | Mastodon 的封鎖與寫入不互鎖，寫入前檢查 | 封鎖與他人的寫入不互鎖：寫入端在 transaction 內檢查封鎖（social），封鎖提交之後開始的寫入被擋。封鎖買家則在同一個 transaction 依 buyer_id 升冪鎖發起者（排他）與對象（FOR KEY SHARE），鎖到後才檢查對象狀態，所以不會留下指向已關閉買家的列，兩人同時互相封鎖也不互等（`TestMutualBlocksDoNotDeadlock`、`TestBlockingAClosedBuyerFails`）。重新評估條件：營運出現「封鎖之後仍寫入成功」的檢舉 |
 
 瀏覽事件依據：[notification 模組文件](../../../docs/modules/notification.md)（原設計書 13 已退場）的賣家通知模板。
@@ -79,7 +79,7 @@
 | auth 與 business ID resolver | 入口驗證 | 成立，Redis 不成立 | 入口解一次身分 | 共用入口解析身分；步驟 4 將業務 ID 來源切至模組 |
 | envelope bizcode | 舊 client | 僅過渡成立 | Connect code/ErrorReason | 步驟 3 新契約、5 client |
 | offset page | REST 頁碼 | 新契約不成立 | AIP-158 | 模組關聯與地址 keyset，Connect 封裝 token；訂單過渡期讀完舊 RPC 的 offset 頁、排序後以雙欄 keyset 對外分頁 |
-| 未結訂單的狀態集合 | ordering 擁有訂單狀態與刪帳阻擋規則 | 成立 | 由 ordering 公開 API 判斷 | 沿用擁有者判斷：`accountdeletion` 經 `ordering.Reader` 的 `HasOpenOrders` 判斷，不讀 CodeMeta |
+| 未結訂單的狀態集合 | ordering 擁有訂單狀態與刪帳阻擋規則 | 成立 | 由 ordering 公開 API 判斷 | 沿用擁有者判斷：`offboarding` 經 `ordering.Reader` 的 `HasOpenOrders` 判斷，不讀 CodeMeta |
 | 會員卡消費排序分頁 | 排序鍵是跨模組彙總的淨消費額 | 成立 | 由擁有者提供穩定快照或 cursor | 每次請求讀取快照，依淨消費額降序、store_id 降序分頁；跨頁消費額變動可能造成重複或漏項。店家集合有界且 client 下拉刷新，接受此限制；重新評估條件：使用者回報重複或漏項，或量到讀取太慢 |
 | 資源版本與 etag | 前台並行編輯 profile、地址 | 成立 | 各 aggregate root 獨立版本，SQL CAS | buyer／address 分別比對；預設地址切換遞增兩側版本；頭像轉正前預檢且寫入時 CAS |
 | Redis caching | 跨服務延遲 | 未量測，單體不成立 | 索引查詢 | buyer 模組不加快取 |
