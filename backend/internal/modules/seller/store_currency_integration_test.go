@@ -41,6 +41,18 @@ func TestStoreCurrencyOfAnUnknownStoreIsNotFound(t *testing.T) {
 	}
 }
 
+func TestLockingAnUnknownStoreIsNotFound(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
+		_, err := f.module.LockStoreAccount(ctx, 987654321)
+		return err
+	})
+	if apperr.KindOf(err) != apperr.KindNotFound {
+		t.Fatalf("error = %v", err)
+	}
+}
+
 func TestStoreCurrencyIsRequiredAndLimitedToThePlatformTable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

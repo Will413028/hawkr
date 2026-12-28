@@ -321,12 +321,6 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	must(t, err)
 	add("CONTENT_MATCH", matchReviewID.String(), sBankO.StoreID, f.now, matchReviewDue)
 
-	f.tick(hour)
-	hiddenWorld, _, hidden := f.hiddenComment(t)
-	f.enforcementAppeal(t, hiddenWorld.author, hiddenWorld.authorAccount, hidden)
-	var hideRequest uuid.UUID
-	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT id FROM moderation.measure_requests WHERE hide_violation_id = $1 AND state = 'PENDING'", hidden).Scan(&hideRequest))
-	add("HIDE_APPEAL", hideRequest.String(), 0, f.now, f.now.Add(7*day))
 	w.at = f.now
 	return w
 }
@@ -350,9 +344,22 @@ func TestReviewFunctionsReturnTheDesignedMembersStartsAndDeadlines(t *testing.T)
 		})
 	}
 	for _, k := range reviewKinds {
-		if len(w.want[k.kind]) == 0 && k.kind != "CASE_INQUIRY_OVERDUE" && k.kind != "AUTHORITY_TARGET_NOTICE" {
+		if len(w.want[k.kind]) == 0 && k.kind != "CASE_INQUIRY_OVERDUE" && k.kind != "AUTHORITY_TARGET_NOTICE" && k.kind != "HIDE_APPEAL" {
 			t.Errorf("%s：世界裡沒有成員，反例沒有對照", k.kind)
 		}
+	}
+}
+
+func TestHideAppealIsReviewedUnderItsCase(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	w, caseID, hidden := f.hiddenComment(t)
+	f.wantReview(t, "HIDE_APPEAL", "review_hide_appeal", f.now, nil)
+	f.enforcementAppeal(t, w.author, w.authorAccount, hidden)
+	id := f.pendingAppealID(t, hidden).String()
+	f.wantReview(t, "HIDE_APPEAL", "review_hide_appeal", f.now, map[string]span{id: {start: f.now, due: f.now.Add(7 * 24 * time.Hour)}})
+	if r := f.reviewSet(t, "pub_review_items", f.now)[id]; r.Kind != "HIDE_APPEAL" || r.CaseID == nil || *r.CaseID != caseID {
+		t.Errorf("pub_review_items 的隱藏申覆 = %+v，預期案件 %v", r, caseID)
 	}
 }
 

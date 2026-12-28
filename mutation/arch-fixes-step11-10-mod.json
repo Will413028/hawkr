@@ -96,7 +96,7 @@
    "file": "backend/internal/modules/seller/standing.go",
    "old": "standing, err := m.stores.LockStoreAccount(ctx, storeID)\n\treturn standing, model.Error(ctx, err)",
    "new": "standing, err := m.stores.LockStoreAccount(ctx, storeID)\n\treturn standing, err",
-   "test": "internal/modules/moderation ^TestStoreOwnershipIsTakenFromTheStore$",
+   "test": "internal/modules/seller ^TestLockingAnUnknownStoreIsNotFound$",
    "why": "seller 的公開方法沒有轉換自己的儲存錯誤"
   },
   {
