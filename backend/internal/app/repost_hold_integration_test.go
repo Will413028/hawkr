@@ -258,7 +258,7 @@ func (w *holdWorld) resolve(id uuid.UUID, decision moderation.MatchReviewDecisio
 		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: decision,
 	}
 	if decision == moderation.MatchReviewConfirm {
-		in.Category = policy.Counterfeit
+		in.Category = policy.Fraud
 	}
 	_, err := moderationOf(w.m).ResolveMatchReview(context.Background(), in)
 	w.must(err)

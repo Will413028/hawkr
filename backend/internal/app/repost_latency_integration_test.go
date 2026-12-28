@@ -78,6 +78,7 @@ func TestSaveTimeMatchingStaysWithinItsLatencyBudget(t *testing.T) {
 					setFingerprint(t, w.d, asset, near(i), 80)
 				}
 				id = p.ID
+				w.publish(id)
 			} else {
 				id = w.draft()
 				w.image(id, 0)

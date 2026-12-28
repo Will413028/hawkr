@@ -487,6 +487,9 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 			var resolvedMeasure *sanction.Measure
 			if in.Decision == sanction.MatchReviewRelease {
 				open := lockedReview
+				if err := s.d.ContentMatch.RecordRelease(ctx, open.MatchEventID); err != nil {
+					return err
+				}
 				closeReview := func(ctx context.Context) error {
 					if open.MeasureID != nil && note != nil {
 						if _, err := q.InsertGovernanceNote(ctx, store.InsertGovernanceNoteParams{NoteID: uuid.NewV7(), MeasureID: open.MeasureID, AdminID: adminID, Body: *note, Now: now}); err != nil {
@@ -521,9 +524,6 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 					if err := closeReview(ctx); err != nil {
 						return err
 					}
-				}
-				if err := s.d.ContentMatch.RecordRelease(ctx, open.MatchEventID); err != nil {
-					return err
 				}
 				if err := s.screenLaterSamples(ctx, open); err != nil {
 					return err

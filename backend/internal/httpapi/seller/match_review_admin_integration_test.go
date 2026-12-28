@@ -59,7 +59,7 @@ VALUES ($1, $1, 'POST', $2, $3, 'STORE', $3, now(), '{}', sha256('{}'), now())`,
 	if err := f.db.InTx(ctx, func(tx context.Context) error {
 		var err error
 		assessed, err = f.moderation.AssessRepostInTx(tx, moderation.AssessRepostInput{
-			StoreID: target.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: targetContent.post},
+			StoreID: target.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: targetContent.post}, Identity: "identity",
 			Candidate: contentmatch.Candidate{
 				ID: candidateID, MeasureID: rootID, RootMeasureID: rootID, ContentKind: registration.ContentKind,
 				ContentID: registration.ContentID, OwnerAccountID: registration.OwnerAccountID,
