@@ -22,7 +22,6 @@ type hidesTable struct {
 	ForumEntryID   postgres.ColumnString
 	ReasonCategory postgres.ColumnString
 	ReasonText     postgres.ColumnString
-	SourceRef      postgres.ColumnString
 	AdminID        postgres.ColumnInteger
 	HiddenAt       postgres.ColumnTimestampz
 	RestoredAt     postgres.ColumnTimestampz
@@ -74,14 +73,13 @@ func newHidesTableImpl(schemaName, tableName, alias string) hidesTable {
 		ForumEntryIDColumn   = postgres.StringColumn("forum_entry_id")
 		ReasonCategoryColumn = postgres.StringColumn("reason_category")
 		ReasonTextColumn     = postgres.StringColumn("reason_text")
-		SourceRefColumn      = postgres.StringColumn("source_ref")
 		AdminIDColumn        = postgres.IntegerColumn("admin_id")
 		HiddenAtColumn       = postgres.TimestampzColumn("hidden_at")
 		RestoredAtColumn     = postgres.TimestampzColumn("restored_at")
 		RestoredByColumn     = postgres.IntegerColumn("restored_by")
 		RestoreReasonColumn  = postgres.StringColumn("restore_reason")
-		allColumns           = postgres.ColumnList{IDColumn, CommentIDColumn, ForumEntryIDColumn, ReasonCategoryColumn, ReasonTextColumn, SourceRefColumn, AdminIDColumn, HiddenAtColumn, RestoredAtColumn, RestoredByColumn, RestoreReasonColumn}
-		mutableColumns       = postgres.ColumnList{CommentIDColumn, ForumEntryIDColumn, ReasonCategoryColumn, ReasonTextColumn, SourceRefColumn, AdminIDColumn, HiddenAtColumn, RestoredAtColumn, RestoredByColumn, RestoreReasonColumn}
+		allColumns           = postgres.ColumnList{IDColumn, CommentIDColumn, ForumEntryIDColumn, ReasonCategoryColumn, ReasonTextColumn, AdminIDColumn, HiddenAtColumn, RestoredAtColumn, RestoredByColumn, RestoreReasonColumn}
+		mutableColumns       = postgres.ColumnList{CommentIDColumn, ForumEntryIDColumn, ReasonCategoryColumn, ReasonTextColumn, AdminIDColumn, HiddenAtColumn, RestoredAtColumn, RestoredByColumn, RestoreReasonColumn}
 		defaultColumns       = postgres.ColumnList{ReasonTextColumn}
 	)
 
@@ -94,7 +92,6 @@ func newHidesTableImpl(schemaName, tableName, alias string) hidesTable {
 		ForumEntryID:   ForumEntryIDColumn,
 		ReasonCategory: ReasonCategoryColumn,
 		ReasonText:     ReasonTextColumn,
-		SourceRef:      SourceRefColumn,
 		AdminID:        AdminIDColumn,
 		HiddenAt:       HiddenAtColumn,
 		RestoredAt:     RestoredAtColumn,
