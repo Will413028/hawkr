@@ -147,15 +147,20 @@ extension XCUIApplication {
   }
 
   @MainActor
-  func openTab(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+  func openTab(
+    _ name: String, showing content: XCUIElement, file: StaticString = #filePath,
+    line: UInt = #line
+  ) {
     let tab = tabBars.buttons[name]
     for _ in 0..<3 {
-      tab.tap()
-      if tab.wait(for: \.isSelected, toEqual: true, timeout: 5) {
+      if tab.exists {
+        tab.tap()
+      }
+      if content.waitForExistence(timeout: 10) {
         return
       }
     }
-    XCTFail("tab \(name) was tapped but never became selected", file: file, line: line)
+    XCTFail("tab \(name) never showed its content", file: file, line: line)
   }
 
   @MainActor

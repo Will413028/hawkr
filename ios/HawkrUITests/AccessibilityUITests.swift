@@ -25,9 +25,8 @@ class AccessibilityUITests: XCTestCase {
 
   @MainActor
   private func openSearch(_ app: XCUIApplication) -> XCUIElement {
-    app.openTab("搜尋")
     let field = app.searchFields.firstMatch
-    XCTAssertTrue(field.waitForExistence(timeout: 10))
+    app.openTab("搜尋", showing: field)
     XCTAssertTrue(app.element(containing: "fixed-tag").waitForExistence(timeout: 10))
     return field
   }
@@ -43,8 +42,7 @@ class AccessibilityUITests: XCTestCase {
 
   @MainActor
   private func openAccount(_ app: XCUIApplication, showing text: String) {
-    app.openTab("我的")
-    XCTAssertTrue(app.element(containing: text).waitForExistence(timeout: 10))
+    app.openTab("我的", showing: app.element(containing: text))
   }
 
   @MainActor
@@ -78,17 +76,15 @@ class AccessibilityUITests: XCTestCase {
   @MainActor
   func testCategories() throws {
     try audit { app in
-      app.openTab("分類")
-      XCTAssertTrue(app.element(containing: "fixed-category").waitForExistence(timeout: 10))
+      app.openTab("分類", showing: app.element(containing: "fixed-category"))
     }
   }
 
   @MainActor
   func testProductList() throws {
     try audit(exceptions: [.unnamedProductListText]) { app in
-      app.openTab("分類")
       let category = app.element(containing: "fixed-category")
-      XCTAssertTrue(category.waitForExistence(timeout: 10))
+      app.openTab("分類", showing: category)
       category.tap()
       XCTAssertTrue(
         app.element(containing: FixedResponses.searchProduct).waitForExistence(timeout: 10))
