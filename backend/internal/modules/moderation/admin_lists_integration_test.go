@@ -259,7 +259,7 @@ func TestAdminReadsBuyerMeasuresAndTheirNotes(t *testing.T) {
 	if got := ids(new(StateEnded)); !sameIDSet(got, []uuid.UUID{restriction.ID}) {
 		t.Fatalf("已結束 = %v", got)
 	}
-	_, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: warning.ID, AdminID: 3, Body: "買家措施的註記"})
+	_, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: warning.ID, AdminID: 3, Action: "/test/CreateMeasureNote", Body: "買家措施的註記"})
 	must(t, err)
 	notes, err := f.module.MeasureNotes(ctx, MeasureNoteListInput{MeasureID: warning.ID})
 	must(t, err)
