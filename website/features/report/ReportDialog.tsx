@@ -1,7 +1,7 @@
 "use client";
 
 import { fieldMessage } from "@hawkr/api/connect/submit";
-import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import { trimGoSpace } from "@hawkr/api/text/server-text";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
@@ -60,9 +60,7 @@ export default function ReportDialog({
 	const queryClient = useQueryClient();
 	const identity = useQueryIdentity();
 	const defaults = useDefaultErrorText();
-	const targetKind = product
-		? ReportTargetKind.PRODUCT
-		: ReportTargetKind.STORE;
+	const targetKind = product ? SubjectKind.PRODUCT : SubjectKind.STORE;
 	const targetId = product ? product.id : storeId;
 	const categories = React.useMemo(
 		() => reportCategoryOptions(ut, targetKind),

@@ -14,7 +14,7 @@ import Testing
     #expect(commonError(.internalError, .zhTw) != nil)
   }
 
-  @Test func assessableCategoriesFollowTheContentKind() {
+  @Test func assessableCategoriesFollowTheSubjectKind() {
     #expect(assessableFor(.unspecified).isEmpty)
     #expect(assessableFor(.UNRECOGNIZED(9999)).isEmpty)
     #expect(assessableFor(.post).map(\.rawValue) == [4, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17])

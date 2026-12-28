@@ -4,22 +4,24 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import {
+	MeasureBasis,
+	MeasureState,
+	RiskGround,
+	TerminationGround,
+	ViolationSeverity,
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import {
 	AppealUnavailableReason,
 	GetMyStoreResponseSchema,
 	type Measure,
-	MeasureBasis,
 	MeasureFindingSchema,
 	MeasureKind,
 	MeasureSchema,
-	MeasureState,
 	RemediationUnavailableReason,
-	RiskGround,
 	SellerCapability,
 	StoreClosingKind,
 	type StoreClosingSchema,
 	StoreStatus,
-	TerminationGround,
-	ViolationSeverity,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	cleanup,

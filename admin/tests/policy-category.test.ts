@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { ContentKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import {
 	ALL_CATEGORIES,
 	COMMUNITY_ASSESSABLE_CATEGORIES,
-	categoriesForContentKinds,
+	categoriesForSubjectKinds,
 	policyCategoryText,
 	STORE_ASSESSABLE_CATEGORIES,
 } from "../src/lib/policy-category";
@@ -78,7 +78,7 @@ test("每個值都有目錄的名稱（術語表的詞），UNSPECIFIED 與不�
 
 test("內容下架的認定類別取所有對象種類的共同適用項目", () => {
 	assert.deepEqual(
-		categoriesForContentKinds([ContentKind.PRODUCT, ContentKind.POST]),
+		categoriesForSubjectKinds([SubjectKind.PRODUCT, SubjectKind.POST]),
 		[
 			PolicyCategory.MISLEADING_INFO,
 			PolicyCategory.IP_INFRINGEMENT,
@@ -92,7 +92,7 @@ test("內容下架的認定類別取所有對象種類的共同適用項目", ()
 });
 
 test("商品下架的認定類別只列生成適用表中的商品類別", () => {
-	assert.deepEqual(categoriesForContentKinds([ContentKind.PRODUCT]), [
+	assert.deepEqual(categoriesForSubjectKinds([SubjectKind.PRODUCT]), [
 		PolicyCategory.FOOD_SAFETY,
 		PolicyCategory.PROHIBITED_GOODS,
 		PolicyCategory.UNLICENSED_SALE,

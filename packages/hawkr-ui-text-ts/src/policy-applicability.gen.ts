@@ -1,6 +1,6 @@
 // 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { ContentKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 
 export const communityAssessableCategories: readonly PolicyCategory[] = [
 	PolicyCategory.MISLEADING_INFO,
@@ -36,8 +36,8 @@ export const allStoreGovernanceCategories: readonly PolicyCategory[] = [
 	PolicyCategory.SEXUAL_CONTENT,
 ];
 
-const categoriesByContentKind: ReadonlyMap<ContentKind, readonly PolicyCategory[]> = new Map([
-	[ContentKind.POST, [
+const categoriesBySubjectKind: ReadonlyMap<SubjectKind, readonly PolicyCategory[]> = new Map([
+	[SubjectKind.POST, [
 		PolicyCategory.MISLEADING_INFO,
 		PolicyCategory.IP_INFRINGEMENT,
 		PolicyCategory.FRAUD,
@@ -50,7 +50,7 @@ const categoriesByContentKind: ReadonlyMap<ContentKind, readonly PolicyCategory[
 		PolicyCategory.HATE,
 		PolicyCategory.SEXUAL_CONTENT,
 	]],
-	[ContentKind.COMMENT, [
+	[SubjectKind.COMMENT, [
 		PolicyCategory.MISLEADING_INFO,
 		PolicyCategory.IP_INFRINGEMENT,
 		PolicyCategory.FRAUD,
@@ -63,7 +63,7 @@ const categoriesByContentKind: ReadonlyMap<ContentKind, readonly PolicyCategory[
 		PolicyCategory.HATE,
 		PolicyCategory.SEXUAL_CONTENT,
 	]],
-	[ContentKind.FORUM_ENTRY, [
+	[SubjectKind.FORUM_ENTRY, [
 		PolicyCategory.MISLEADING_INFO,
 		PolicyCategory.IP_INFRINGEMENT,
 		PolicyCategory.FRAUD,
@@ -76,7 +76,7 @@ const categoriesByContentKind: ReadonlyMap<ContentKind, readonly PolicyCategory[
 		PolicyCategory.HATE,
 		PolicyCategory.SEXUAL_CONTENT,
 	]],
-	[ContentKind.CHAT_MESSAGE, [
+	[SubjectKind.CHAT_MESSAGE, [
 		PolicyCategory.MISLEADING_INFO,
 		PolicyCategory.IP_INFRINGEMENT,
 		PolicyCategory.FRAUD,
@@ -89,7 +89,7 @@ const categoriesByContentKind: ReadonlyMap<ContentKind, readonly PolicyCategory[
 		PolicyCategory.HATE,
 		PolicyCategory.SEXUAL_CONTENT,
 	]],
-	[ContentKind.REVIEW_REPLY, [
+	[SubjectKind.REVIEW_REPLY, [
 		PolicyCategory.MISLEADING_INFO,
 		PolicyCategory.IP_INFRINGEMENT,
 		PolicyCategory.FRAUD,
@@ -102,7 +102,7 @@ const categoriesByContentKind: ReadonlyMap<ContentKind, readonly PolicyCategory[
 		PolicyCategory.HATE,
 		PolicyCategory.SEXUAL_CONTENT,
 	]],
-	[ContentKind.PRODUCT, [
+	[SubjectKind.PRODUCT, [
 		PolicyCategory.FOOD_SAFETY,
 		PolicyCategory.PROHIBITED_GOODS,
 		PolicyCategory.UNLICENSED_SALE,
@@ -116,7 +116,7 @@ const categoriesByContentKind: ReadonlyMap<ContentKind, readonly PolicyCategory[
 		PolicyCategory.HATE,
 		PolicyCategory.SEXUAL_CONTENT,
 	]],
-	[ContentKind.REVIEW, [
+	[SubjectKind.REVIEW, [
 		PolicyCategory.MISLEADING_INFO,
 		PolicyCategory.IP_INFRINGEMENT,
 		PolicyCategory.FRAUD,
@@ -129,7 +129,7 @@ const categoriesByContentKind: ReadonlyMap<ContentKind, readonly PolicyCategory[
 		PolicyCategory.HATE,
 		PolicyCategory.SEXUAL_CONTENT,
 	]],
-	[ContentKind.BUYER, [
+	[SubjectKind.BUYER, [
 		PolicyCategory.MISLEADING_INFO,
 		PolicyCategory.IP_INFRINGEMENT,
 		PolicyCategory.FRAUD,
@@ -142,7 +142,7 @@ const categoriesByContentKind: ReadonlyMap<ContentKind, readonly PolicyCategory[
 		PolicyCategory.HATE,
 		PolicyCategory.SEXUAL_CONTENT,
 	]],
-	[ContentKind.STORE, [
+	[SubjectKind.STORE, [
 		PolicyCategory.FOOD_SAFETY,
 		PolicyCategory.PROHIBITED_GOODS,
 		PolicyCategory.UNLICENSED_SALE,
@@ -162,12 +162,12 @@ const categoriesByContentKind: ReadonlyMap<ContentKind, readonly PolicyCategory[
 	]],
 ]);
 
-export function assessableFor(kind: ContentKind): readonly PolicyCategory[] {
-	return categoriesByContentKind.get(kind) ?? [];
+export function assessableFor(kind: SubjectKind): readonly PolicyCategory[] {
+	return categoriesBySubjectKind.get(kind) ?? [];
 }
 
 export function reporterSelectableFor(
-	kind: ContentKind,
+	kind: SubjectKind,
 ): readonly PolicyCategory[] {
 	const applicable = assessableFor(kind);
 	if (applicable.length === 0) return [];

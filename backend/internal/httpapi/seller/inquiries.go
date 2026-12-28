@@ -54,7 +54,7 @@ func (h *App) ListMyInquiries(ctx context.Context, req *connect.Request[pb.ListM
 	if state := rpc.EnumFromProto[moderation.InquiryState](msg.GetState()); state != "" {
 		in.State = &state
 	}
-	page, err := h.m.AccountInquiries(ctx, in)
+	page, err := h.sanctions.AccountInquiries(ctx, in)
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, inquiryListPaths)
 	}
@@ -77,7 +77,7 @@ func (h *App) GetMyInquiry(ctx context.Context, req *connect.Request[pb.GetMyInq
 	if err != nil {
 		return nil, err
 	}
-	i, err := h.m.AccountInquiry(ctx, p.ID, id)
+	i, err := h.sanctions.AccountInquiry(ctx, p.ID, id)
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +93,7 @@ func (h *App) ReplyToInquiry(ctx context.Context, req *connect.Request[pb.ReplyT
 	if err != nil {
 		return nil, err
 	}
-	i, err := h.m.ReplyToInquiry(ctx, moderation.ReplyToInquiryInput{
+	i, err := h.sanctions.ReplyToInquiry(ctx, moderation.ReplyToInquiryInput{
 		AccountID: p.ID, InquiryID: id, Body: req.Msg.GetBody(), EvidenceTokens: req.Msg.GetEvidenceStagedTokens(),
 	})
 	if err != nil {

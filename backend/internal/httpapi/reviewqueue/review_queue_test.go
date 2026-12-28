@@ -199,22 +199,23 @@ func TestKindsAreOneToOneWithTheContract(t *testing.T) {
 	if !slices.Equal(fromProto, all) {
 		t.Errorf("proto %v，模組 %v", fromProto, all)
 	}
-	if len(all) != 17 {
-		t.Errorf("種類 %d 個，預期 17 個", len(all))
+	if len(all) != 18 {
+		t.Errorf("種類 %d 個，預期 18 個", len(all))
 	}
 	wantPerm := map[rq.Kind]adminperm.Permission{
 		rq.CaseInquiryOverdue:         adminperm.ModerationCaseInquiriesList,
-		rq.AuthorityOrder:             adminperm.SellerAuthorityOrdersList,
-		rq.AuthorityTargetNotice:      adminperm.SellerAuthorityOrdersList,
-		rq.MeasureAppeal:              adminperm.SellerMeasuresList,
-		rq.MeasureLiftRequest:         adminperm.SellerMeasuresList,
-		rq.MeasureReview:              adminperm.SellerMeasuresList,
+		rq.AuthorityOrder:             adminperm.ModerationAuthorityOrdersList,
+		rq.AuthorityTargetNotice:      adminperm.ModerationAuthorityOrdersList,
+		rq.MeasureAppeal:              adminperm.ModerationMeasuresList,
+		rq.MeasureLiftRequest:         adminperm.ModerationMeasuresList,
+		rq.HideAppeal:                 adminperm.ModerationCasesList,
+		rq.MeasureReview:              adminperm.ModerationMeasuresList,
 		rq.KYCApplication:             adminperm.SellerKYCApplicationsList,
 		rq.PaymentAccountCreateFailed: adminperm.PaymentAccountsGet,
 		rq.PaymentAccountPurgeStuck:   adminperm.PaymentAccountsGet,
-		rq.SharedBankAccount:          adminperm.SellerMeasuresList,
+		rq.SharedBankAccount:          adminperm.ModerationMeasuresList,
 		rq.ModerationCase:             adminperm.ModerationCasesList,
-		rq.ContentMatch:               adminperm.SellerMeasuresList,
+		rq.ContentMatch:               adminperm.ModerationMeasuresList,
 		rq.PaymentRefundNeedsAction:   adminperm.PaymentRefundsList,
 		rq.PaymentRefundDuplicate:     adminperm.PaymentRefundDuplicatesList,
 
@@ -394,7 +395,7 @@ func TestPageTokenIsBoundToTheRequestedKinds(t *testing.T) {
 }
 
 func TestKindsAreIntersectedWithThePermissionsOfTheCaller(t *testing.T) {
-	allowed := map[adminperm.Permission]bool{adminperm.SellerMeasuresList: true, adminperm.SellerKYCApplicationsList: true}
+	allowed := map[adminperm.Permission]bool{adminperm.ModerationMeasuresList: true, adminperm.SellerKYCApplicationsList: true}
 	f := &fakeLister{}
 	h := newAdmin(f)
 	h.allows = func(_ identity.Principal, p adminperm.Permission) bool { return allowed[p] }
@@ -431,7 +432,7 @@ func TestKindsAreIntersectedWithThePermissionsOfTheCaller(t *testing.T) {
 		t.Errorf("沒有角色：err=%v items=%d 呼叫=%v", err, len(resp.GetItems()), f.calls)
 	}
 	f.calls = nil
-	if _, err := list(t, newAdmin(f), asOwner, kinds()); err != nil || len(f.calls[0].kinds) != 17 {
+	if _, err := list(t, newAdmin(f), asOwner, kinds()); err != nil || len(f.calls[0].kinds) != 18 {
 		t.Errorf("OWNER：%v %v", err, f.calls)
 	}
 	f.calls = nil
@@ -478,6 +479,9 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 		{rq.Item{Kind: rq.MeasureLiftRequest, MeasureID: id(), RequestID: id()}, func(p *adminpb.ReviewQueueItem) string {
 			return p.GetMeasureRequest().GetMeasureId() + "/" + p.GetMeasureRequest().GetRequestId()
 		}, "measure_request"},
+		{rq.Item{Kind: rq.HideAppeal, CaseID: id(), RequestID: id()}, func(p *adminpb.ReviewQueueItem) string {
+			return p.GetHideAppeal().GetCaseId() + "/" + p.GetHideAppeal().GetRequestId()
+		}, "hide_appeal"},
 		{rq.Item{Kind: rq.MeasureReview, MeasureID: id()}, func(p *adminpb.ReviewQueueItem) string { return p.GetMeasureId() }, "measure"},
 		{rq.Item{Kind: rq.KYCApplication, KYCApplicationID: id(), StoreID: &store}, func(p *adminpb.ReviewQueueItem) string {
 			return p.GetKycApplication().GetStoreId() + "/" + p.GetKycApplication().GetApplicationId()
@@ -546,7 +550,7 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 				set++
 			}
 		}
-		for _, present := range []bool{p.GetCaseInquiry() != nil, p.GetAuthorityTarget() != nil, p.GetMeasureRequest() != nil, p.GetKycApplication() != nil, p.GetPaymentAccount() != nil, p.GetSharedBankAccount() != nil, p.GetMatchReviewId() != "", p.GetPaymentRefund() != nil, p.GetPaymentRefundDuplicate() != nil, p.GetPaymentDispute() != nil, p.GetPaymentEarningsMismatch() != nil} {
+		for _, present := range []bool{p.GetCaseInquiry() != nil, p.GetAuthorityTarget() != nil, p.GetMeasureRequest() != nil, p.GetKycApplication() != nil, p.GetHideAppeal() != nil, p.GetPaymentAccount() != nil, p.GetSharedBankAccount() != nil, p.GetMatchReviewId() != "", p.GetPaymentRefund() != nil, p.GetPaymentRefundDuplicate() != nil, p.GetPaymentDispute() != nil, p.GetPaymentEarningsMismatch() != nil} {
 			if present {
 				set++
 			}
@@ -609,7 +613,7 @@ func TestModerationCaseKindRequiresTheCasesListPermission(t *testing.T) {
 	}{
 		{"有 moderation.cases.list", adminperm.ModerationCasesList, true},
 		{"只有 moderation.cases.get", adminperm.ModerationCasesGet, false},
-		{"只有 seller 的認定讀取權", adminperm.SellerViolationsList, false},
+		{"只有 seller 的認定讀取權", adminperm.ModerationViolationsList, false},
 	} {
 		f := &fakeLister{}
 		h := newAdmin(f)
@@ -631,10 +635,15 @@ func TestModerationCaseKindRequiresTheCasesListPermission(t *testing.T) {
 	}
 }
 
-func TestAHideAppealItemPointsAtItsModerationCase(t *testing.T) {
+func TestAHideAppealItemCarriesItsCaseAndRequest(t *testing.T) {
 	caseID, requestID := uuid.NewV7(), uuid.NewV7()
-	got, err := toProto(rq.Item{Kind: rq.MeasureAppeal, ItemID: requestID.String(), CaseID: &caseID, RequestID: &requestID})
-	if err != nil || got.GetModerationCaseId() != caseID.String() {
-		t.Fatalf("隱藏的申覆要連到案件：%v %v", got, err)
+	got, err := toProto(rq.Item{Kind: rq.HideAppeal, ItemID: requestID.String(), CaseID: &caseID, RequestID: &requestID})
+	if err != nil || got.GetHideAppeal().GetCaseId() != caseID.String() || got.GetHideAppeal().GetRequestId() != requestID.String() {
+		t.Fatalf("隱藏的申覆要帶案件與申覆兩個 ID：%v %v", got, err)
+	}
+	for name, item := range map[string]rq.Item{"缺案件": {Kind: rq.HideAppeal, RequestID: &requestID}, "缺申覆": {Kind: rq.HideAppeal, CaseID: &caseID}} {
+		if _, err := toProto(item); err == nil {
+			t.Errorf("%s：沒有回錯", name)
+		}
 	}
 }

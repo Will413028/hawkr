@@ -14,24 +14,26 @@ import {
 	GetContactEmailResponseSchema,
 } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
 import {
+	MeasureBasis,
+	MeasureRequestCloseCause,
+	MeasureRequestKind,
+	MeasureRequestState,
+	MeasureState,
+	RevokeReason,
+	RiskGround,
+	TerminationGround,
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import {
 	AppealUnavailableReason,
 	GetMyKYCResponseSchema,
 	GetMyStoreResponseSchema,
 	KYCStatus,
-	MeasureBasis,
 	MeasureKind,
-	MeasureRequestCloseCause,
-	MeasureRequestKind,
-	MeasureRequestState,
 	MeasureSchema,
-	MeasureState,
 	RemediationUnavailableReason,
-	RevokeReason,
-	RiskGround,
 	SellerCapability,
 	SellerRequirement,
 	StoreStatus,
-	TerminationGround,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	ALL_SELLER_CAPABILITIES,

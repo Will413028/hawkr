@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/adminfile"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
@@ -33,7 +34,7 @@ func NewAdminDocuments(m DocumentModule, log *slog.Logger) *AdminDocuments {
 }
 
 func (h *AdminDocuments) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	adminID, ok := adminFile(w, r)
+	adminID, ok := adminfile.Require(w, r)
 	if !ok {
 		return
 	}
@@ -45,10 +46,10 @@ func (h *AdminDocuments) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	in.AdminID = adminID
 	content, err := h.m.ReadKYCDocument(r.Context(), in)
 	if err != nil {
-		fileFailure(w, r, h.log, err, "KYC 證件")
+		adminfile.Failure(w, r, h.log, err, "KYC 證件")
 		return
 	}
-	writeFile(w, r, h.log, content)
+	adminfile.Write(w, r, h.log, content)
 }
 
 func documentRequest(r *http.Request) (model.ReadKYCDocumentInput, bool) {

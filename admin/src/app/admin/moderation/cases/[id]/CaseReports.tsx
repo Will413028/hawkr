@@ -5,9 +5,12 @@ import type {
 	CaseReportSubmission,
 	ReportedContentSnapshot,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { Section } from "@/app/admin/governance/DetailBits";
 import { documentSrc } from "@/app/admin/merchants/[id]/kyc-application";
 import { Button, StatusBadge } from "@/components/UI";
+import { connectErrorText } from "@/lib/error-text";
+import { EMPTY_PAGE_TEXT } from "@/lib/keyset-pages";
 import { policyCategoryText } from "@/lib/policy-category";
 import { reportMarkText } from "../../case-actions";
 import { reportAnchorId } from "../../case-list";
@@ -68,10 +71,26 @@ function Submission({
 
 export function CaseReportsSection({
 	reports,
+	count,
+	loading,
+	error,
+	onRetry,
+	page,
+	nextPageToken,
+	onPrevious,
+	onNext,
 	snapshots,
 	onMark,
 }: {
 	reports: readonly CaseReport[];
+	count: number;
+	loading: boolean;
+	error: unknown;
+	onRetry: () => void;
+	page: number;
+	nextPageToken: string;
+	onPrevious: () => void;
+	onNext: () => void;
 	snapshots: readonly ReportedContentSnapshot[];
 	onMark: (reportId: string) => void;
 }) {
@@ -79,10 +98,20 @@ export function CaseReportsSection({
 		<Section
 			id="moderation-case-reports"
 			icon="flag"
-			title={`檢舉（${reports.length}）`}
+			title={`檢舉（${count}）`}
 		>
-			{reports.length === 0 ? (
-				<p>沒有檢舉。</p>
+			{loading ? (
+				<p role="status">載入檢舉中...</p>
+			) : error ? (
+				<div className="adm-operation-error" role="alert">
+					<MaterialSymbol name="error" />
+					<div>{connectErrorText(error, "檢舉讀取失敗")}</div>
+					<Button variant="outline" onClick={onRetry}>
+						重試
+					</Button>
+				</div>
+			) : reports.length === 0 ? (
+				<p>{page > 1 ? EMPTY_PAGE_TEXT : "沒有檢舉。"}</p>
 			) : (
 				<ul className="adm-operation-list">
 					{reports.map((report) => (
@@ -120,6 +149,16 @@ export function CaseReportsSection({
 						</li>
 					))}
 				</ul>
+			)}
+			{(page > 1 || nextPageToken) && (
+				<div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+					<Button variant="outline" disabled={page <= 1} onClick={onPrevious}>
+						上一頁
+					</Button>
+					<Button variant="outline" disabled={!nextPageToken} onClick={onNext}>
+						下一頁
+					</Button>
+				</div>
 			)}
 		</Section>
 	);

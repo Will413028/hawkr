@@ -108,7 +108,7 @@ func targetPB(t moderation.Target) *pb.ReportTarget {
 		id = rpc.FormatID(t.StoreID)
 	case moderation.TargetPost, moderation.TargetComment, moderation.TargetForumEntry, moderation.TargetReview, moderation.TargetChatMessage, moderation.TargetReviewReply, moderation.TargetProduct:
 	}
-	return &pb.ReportTarget{Kind: rpc.EnumToProto[pb.ReportTargetKind](t.Kind), Id: id}
+	return &pb.ReportTarget{Kind: rpc.EnumToProto[commonpb.SubjectKind](t.Kind), Id: id}
 }
 
 func (h *App) SubmitReport(ctx context.Context, req *connect.Request[pb.SubmitReportRequest]) (*connect.Response[pb.SubmitReportResponse], error) {

@@ -13,14 +13,14 @@ import (
 )
 
 const (
-	applicableContentKindsOption protoreflect.FullName = "hawkr.common.v1alpha1.applicable_content_kinds"
+	applicableSubjectKindsOption protoreflect.FullName = "hawkr.common.v1alpha1.applicable_subject_kinds"
 	policyCategoryEnum           protoreflect.FullName = "hawkr.common.v1alpha1.PolicyCategory"
-	contentKindEnum              protoreflect.FullName = "hawkr.seller.v1alpha1.ContentKind"
+	subjectKindEnum              protoreflect.FullName = "hawkr.common.v1alpha1.SubjectKind"
 )
 
 type policyApplicability struct {
 	policyEnum     *EnumInfo
-	contentEnum    *EnumInfo
+	subjectEnum    *EnumInfo
 	byKind         map[protoreflect.Name][]protoreflect.EnumValueDescriptor
 	governance     []protoreflect.EnumValueDescriptor
 	community      []protoreflect.EnumValueDescriptor
@@ -32,17 +32,17 @@ func (s *Schema) policyApplicability() (*policyApplicability, error) {
 	if !ok {
 		return nil, fmt.Errorf("image 沒有 %s", policyCategoryEnum)
 	}
-	contentEnum, ok := s.enumByName(string(contentKindEnum))
+	subjectEnum, ok := s.enumByName(string(subjectKindEnum))
 	if !ok {
-		return nil, fmt.Errorf("image 沒有 %s", contentKindEnum)
+		return nil, fmt.Errorf("image 沒有 %s", subjectKindEnum)
 	}
-	kindDescriptor, err := s.files.FindDescriptorByName(applicableContentKindsOption)
+	kindDescriptor, err := s.files.FindDescriptorByName(applicableSubjectKindsOption)
 	if err != nil {
-		return nil, fmt.Errorf("image 沒有 %s 的定義", applicableContentKindsOption)
+		return nil, fmt.Errorf("image 沒有 %s 的定義", applicableSubjectKindsOption)
 	}
 	kindExtension, ok := kindDescriptor.(protoreflect.ExtensionDescriptor)
 	if !ok || !kindExtension.IsList() || kindExtension.Kind() != protoreflect.StringKind || kindExtension.ContainingMessage().FullName() != "google.protobuf.EnumValueOptions" {
-		return nil, fmt.Errorf("%s 必須是 repeated string 的 EnumValueOptions 擴充欄位", applicableContentKindsOption)
+		return nil, fmt.Errorf("%s 必須是 repeated string 的 EnumValueOptions 擴充欄位", applicableSubjectKindsOption)
 	}
 	resolver := &protoregistry.Types{}
 	kindType := dynamicpb.NewExtensionType(kindExtension)
@@ -51,7 +51,7 @@ func (s *Schema) policyApplicability() (*policyApplicability, error) {
 	}
 	result := &policyApplicability{
 		policyEnum:  policyEnum,
-		contentEnum: contentEnum,
+		subjectEnum: subjectEnum,
 		byKind:      map[protoreflect.Name][]protoreflect.EnumValueDescriptor{},
 	}
 	rows := map[protoreflect.Name]map[protoreflect.Name]bool{}
@@ -92,21 +92,21 @@ func (s *Schema) policyApplicability() (*policyApplicability, error) {
 		}
 		for j := range kindCount {
 			name := protoreflect.Name(list.Get(j).String())
-			kind := contentEnum.Desc.Values().ByName(name)
+			kind := subjectEnum.Desc.Values().ByName(name)
 			switch {
 			case kind == nil:
-				errs.addf("%s：%s 不存在於 %s", category.FullName(), name, contentKindEnum)
+				errs.addf("%s：%s 不存在於 %s", category.FullName(), name, subjectKindEnum)
 			case kind.Number() == 0:
 				errs.addf("%s：%s 不得是 UNSPECIFIED", category.FullName(), name)
 			case rows[category.Name()][name]:
-				errs.addf("%s：%s 重複列出 %s", category.FullName(), applicableContentKindsOption, name)
+				errs.addf("%s：%s 重複列出 %s", category.FullName(), applicableSubjectKindsOption, name)
 			default:
 				rows[category.Name()][name] = true
 				result.byKind[name] = append(result.byKind[name], category)
 			}
 		}
 		if len(rows[category.Name()]) == 0 && category.Name() != protoreflect.Name(policyEnum.Prefix+"OTHER") {
-			errs.addf("%s：只有 OTHER 可以不適用於內容種類", category.FullName())
+			errs.addf("%s：只有 OTHER 可以不適用於對象種類", category.FullName())
 		}
 	}
 	if err := errs.err(); err != nil {
@@ -114,22 +114,22 @@ func (s *Schema) policyApplicability() (*policyApplicability, error) {
 	}
 	other := policyEnum.Desc.Values().ByName(protoreflect.Name(policyEnum.Prefix + "OTHER"))
 	if other == nil || len(rows[other.Name()]) != 0 {
-		return nil, fmt.Errorf("OTHER 必須不適用於任何內容種類")
+		return nil, fmt.Errorf("OTHER 必須不適用於任何對象種類")
 	}
-	product := contentEnum.Desc.Values().ByName(protoreflect.Name(contentEnum.Prefix + "PRODUCT"))
+	product := subjectEnum.Desc.Values().ByName(protoreflect.Name(subjectEnum.Prefix + "PRODUCT"))
 	if product == nil || product.Number() == 0 {
-		return nil, fmt.Errorf("%s 沒有 PRODUCT", contentKindEnum)
+		return nil, fmt.Errorf("%s 沒有 PRODUCT", subjectKindEnum)
 	}
-	for i := range contentEnum.Desc.Values().Len() {
-		kind := contentEnum.Desc.Values().Get(i)
+	for i := range subjectEnum.Desc.Values().Len() {
+		kind := subjectEnum.Desc.Values().Get(i)
 		if kind.Number() == 0 {
 			continue
 		}
 		categories := categoriesForKind(policyEnum.Desc, rows, kind.Name())
 		if len(categories) == 0 {
-			return nil, fmt.Errorf("%s：沒有政策類別適用於 %s", contentKindEnum, kind.Name())
+			return nil, fmt.Errorf("%s：沒有政策類別適用於 %s", subjectKindEnum, kind.Name())
 		}
-		if kind.Name() == protoreflect.Name(contentEnum.Prefix+"STORE") {
+		if kind.Name() == protoreflect.Name(subjectEnum.Prefix+"STORE") {
 			continue
 		}
 		if kind.Number() != product.Number() {
@@ -137,13 +137,13 @@ func (s *Schema) policyApplicability() (*policyApplicability, error) {
 		}
 	}
 	if len(result.communityKinds) == 0 {
-		return nil, fmt.Errorf("%s：沒有社群內容種類", contentKindEnum)
+		return nil, fmt.Errorf("%s：沒有社群對象種類", subjectKindEnum)
 	}
 	result.community = categoriesForKind(policyEnum.Desc, rows, result.communityKinds[0].Name())
 	for _, kind := range result.communityKinds[1:] {
 		categories := categoriesForKind(policyEnum.Desc, rows, kind.Name())
 		if !sameEnumValues(result.community, categories) {
-			return nil, fmt.Errorf("%s：PRODUCT 與 STORE 以外的適用類別必須一致", contentKindEnum)
+			return nil, fmt.Errorf("%s：PRODUCT 與 STORE 以外的適用類別必須一致", subjectKindEnum)
 		}
 	}
 	return result, nil
@@ -176,12 +176,12 @@ func emitGoPolicyApplicability(a *policyApplicability) ([]byte, error) {
 	var b strings.Builder
 	b.WriteString("// Code generated by backend/cmd/uitext-gen; DO NOT EDIT.\n// " + generatedHeader + "\n\npackage policy\n\nimport \"github.com/Will413028/hawkr/backend/internal/platform/contentkind\"\n")
 	b.WriteString("\nvar applicableCategoriesByKind = map[contentkind.Kind][]Category{\n")
-	for i := range a.contentEnum.Desc.Values().Len() {
-		kind := a.contentEnum.Desc.Values().Get(i)
+	for i := range a.subjectEnum.Desc.Values().Len() {
+		kind := a.subjectEnum.Desc.Values().Get(i)
 		if kind.Number() == 0 {
 			continue
 		}
-		fmt.Fprintf(&b, "\tcontentkind.Kind(%q): {", strings.TrimPrefix(string(kind.Name()), a.contentEnum.Prefix))
+		fmt.Fprintf(&b, "\tcontentkind.Kind(%q): {", strings.TrimPrefix(string(kind.Name()), a.subjectEnum.Prefix))
 		for _, category := range a.byKind[kind.Name()] {
 			fmt.Fprintf(&b, "Category(%q),", strings.TrimPrefix(string(category.Name()), a.policyEnum.Prefix))
 		}
@@ -199,7 +199,7 @@ func emitTSPolicyApplicability(a *policyApplicability) []byte {
 	var b strings.Builder
 	b.WriteString(tsHeader)
 	fmt.Fprintf(&b, "import { PolicyCategory } from %s;\n", jsString(tsModule(a.policyEnum)))
-	fmt.Fprintf(&b, "import { ContentKind } from %s;\n", jsString(tsModule(a.contentEnum)))
+	fmt.Fprintf(&b, "import { SubjectKind } from %s;\n", jsString(tsModule(a.subjectEnum)))
 	b.WriteString("\nexport const communityAssessableCategories: readonly PolicyCategory[] = [\n")
 	for _, category := range a.community {
 		fmt.Fprintf(&b, "\tPolicyCategory.%s,\n", strings.TrimPrefix(string(category.Name()), a.policyEnum.Prefix))
@@ -208,19 +208,19 @@ func emitTSPolicyApplicability(a *policyApplicability) []byte {
 	for _, category := range a.governance {
 		fmt.Fprintf(&b, "\tPolicyCategory.%s,\n", strings.TrimPrefix(string(category.Name()), a.policyEnum.Prefix))
 	}
-	b.WriteString("];\n\nconst categoriesByContentKind: ReadonlyMap<ContentKind, readonly PolicyCategory[]> = new Map([\n")
-	for i := range a.contentEnum.Desc.Values().Len() {
-		kind := a.contentEnum.Desc.Values().Get(i)
+	b.WriteString("];\n\nconst categoriesBySubjectKind: ReadonlyMap<SubjectKind, readonly PolicyCategory[]> = new Map([\n")
+	for i := range a.subjectEnum.Desc.Values().Len() {
+		kind := a.subjectEnum.Desc.Values().Get(i)
 		if kind.Number() == 0 {
 			continue
 		}
-		fmt.Fprintf(&b, "\t[ContentKind.%s, [\n", strings.TrimPrefix(string(kind.Name()), a.contentEnum.Prefix))
+		fmt.Fprintf(&b, "\t[SubjectKind.%s, [\n", strings.TrimPrefix(string(kind.Name()), a.subjectEnum.Prefix))
 		for _, category := range a.byKind[kind.Name()] {
 			fmt.Fprintf(&b, "\t\tPolicyCategory.%s,\n", strings.TrimPrefix(string(category.Name()), a.policyEnum.Prefix))
 		}
 		b.WriteString("\t]],\n")
 	}
-	b.WriteString("]);\n\nexport function assessableFor(kind: ContentKind): readonly PolicyCategory[] {\n\treturn categoriesByContentKind.get(kind) ?? [];\n}\n")
-	fmt.Fprintf(&b, "\nexport function reporterSelectableFor(\n\tkind: ContentKind,\n): readonly PolicyCategory[] {\n\tconst applicable = assessableFor(kind);\n\tif (applicable.length === 0) return [];\n\treturn [\n\t\t...applicable.filter((c) => c !== PolicyCategory.%s),\n\t\tPolicyCategory.%s,\n\t];\n}\n", "PLATFORM_ABUSE", "OTHER")
+	b.WriteString("]);\n\nexport function assessableFor(kind: SubjectKind): readonly PolicyCategory[] {\n\treturn categoriesBySubjectKind.get(kind) ?? [];\n}\n")
+	fmt.Fprintf(&b, "\nexport function reporterSelectableFor(\n\tkind: SubjectKind,\n): readonly PolicyCategory[] {\n\tconst applicable = assessableFor(kind);\n\tif (applicable.length === 0) return [];\n\treturn [\n\t\t...applicable.filter((c) => c !== PolicyCategory.%s),\n\t\tPolicyCategory.%s,\n\t];\n}\n", "PLATFORM_ABUSE", "OTHER")
 	return []byte(b.String())
 }

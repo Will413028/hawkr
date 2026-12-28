@@ -19,12 +19,12 @@ import {
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import {
 	RiskGround,
 	TerminationGround,
 	ViolationSeverity,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
 	bodyText,
 	buttonByText,
@@ -83,6 +83,7 @@ function transportWith(
 		service(ModerationAdminService, {
 			listCaseNotes: () => ({ notes: [] }),
 			listCaseInquiries: () => ({ inquiries: [] }),
+			listCaseReports: () => ({ reports: [] }),
 			listViolations: () => ({ violations: [] }),
 			listMeasures: () => ({ measures: [] }),
 			...gov,
@@ -121,6 +122,9 @@ const actionButtons = () =>
 
 const STORE_CAN = {
 	canDecide: true,
+};
+
+const STORE_CREATABLE = {
 	canCreateMeasure: true,
 	creatableMeasureKinds: [
 		MeasureKind.WARNING,
@@ -171,7 +175,11 @@ test("案件區塊：嚴重度、處理期限、店家連結；暫停時說明�
 });
 
 test("按鈕只看 can_* 與店家讀取的可用性：全部可以時六個入口都在", async () => {
-	await openPage(transportWith({ getCase: () => ({ case: kase(ALL_CAN) }) }));
+	await openPage(
+		transportWith({
+			getCase: () => ({ case: kase(ALL_CAN), ...STORE_CREATABLE }),
+		}),
+	);
 	await until(() => actionButtons().includes("終止合作"), "店家讀完");
 	assert.deepEqual(actionButtons(), ACTIONS);
 });
@@ -179,10 +187,8 @@ test("按鈕只看 can_* 與店家讀取的可用性：全部可以時六個入�
 test("can_* 全為 false：沒有任何操作入口", async () => {
 	await openPage(
 		transportWith({
-			getCase: () => ({
-				case: kase({ state: CaseState.OPEN }),
-				reports: [caseReport({ canMark: false })],
-			}),
+			getCase: () => ({ case: kase({ state: CaseState.OPEN }) }),
+			listCaseReports: () => ({ reports: [caseReport({ canMark: false })] }),
 		}),
 	);
 	assert.deepEqual(actionButtons(), []);
@@ -195,7 +201,7 @@ test("伺服器沒回可建立的種類就沒有處分入口", async () => {
 			getCase: () => ({
 				case: kase({
 					canDecide: true,
-					target: { kind: ReportTargetKind.POST, id: "p-1" },
+					target: { kind: SubjectKind.POST, id: "p-1" },
 				}),
 			}),
 		}),
@@ -207,10 +213,9 @@ test("伺服器只回終止合作時只有終止合作；店家讀取失敗可�
 	await openPage(
 		transportWith({
 			getCase: () => ({
-				case: kase({
-					...STORE_CAN,
-					creatableMeasureKinds: [MeasureKind.TERMINATION],
-				}),
+				case: kase(STORE_CAN),
+				canCreateMeasure: true,
+				creatableMeasureKinds: [MeasureKind.TERMINATION],
 			}),
 		}),
 	);
@@ -219,11 +224,14 @@ test("伺服器只回終止合作時只有終止合作；店家讀取失敗可�
 
 	let calls = 0;
 	await openPage(
-		transportWith({ getCase: () => ({ case: kase(STORE_CAN) }) }, () => {
-			calls++;
-			if (calls === 1) throw withMessage(Code.Unavailable, "服務暫時不可用");
-			return STORE_READ;
-		}),
+		transportWith(
+			{ getCase: () => ({ case: kase(STORE_CAN), ...STORE_CREATABLE }) },
+			() => {
+				calls++;
+				if (calls === 1) throw withMessage(Code.Unavailable, "服務暫時不可用");
+				return STORE_READ;
+			},
+		),
 	);
 	await until(() => bodyText().includes("服務暫時不可用"), "店家讀取失敗");
 	await click("重試");
@@ -234,10 +242,9 @@ test("伺服器沒回停權時沒有風險措施入口，建立措施的種類�
 	await openPage(
 		transportWith({
 			getCase: () => ({
-				case: kase({
-					...STORE_CAN,
-					creatableMeasureKinds: [MeasureKind.WARNING],
-				}),
+				case: kase(STORE_CAN),
+				canCreateMeasure: true,
+				creatableMeasureKinds: [MeasureKind.WARNING],
 			}),
 		}),
 	);
@@ -327,14 +334,14 @@ test("標記檢舉：帶案件 etag 設定；已標記的可清除", async () =>
 	let mark: ReportMark | undefined;
 	await openPage(
 		transportWith({
-			getCase: () => ({
-				case: kase({ etag: "c-3" }),
+			getCase: () => ({ case: kase({ etag: "c-3" }) }),
+			listCaseReports: () => ({
 				reports: [caseReport({ canMark: true, mark, markedByAdminId: "9001" })],
 			}),
 			markReport: (req) => {
 				sent.push(req);
 				mark = sent.length === 1 ? ReportMark.DUPLICATE : undefined;
-				return { case: kase(), reports: [] };
+				return { case: kase() };
 			},
 		}),
 	);
@@ -368,7 +375,8 @@ test("標記遇到版本衝突而重讀後不能再標記：關閉對話框，�
 	let canMark = true;
 	await openPage(
 		transportWith({
-			getCase: () => ({ case: kase(), reports: [caseReport({ canMark })] }),
+			getCase: () => ({ case: kase() }),
+			listCaseReports: () => ({ reports: [caseReport({ canMark })] }),
 			markReport: () => {
 				canMark = false;
 				throw versionConflict();
@@ -385,8 +393,7 @@ test("標記遇到版本衝突而重讀後不能再標記：關閉對話框，�
 test("檢舉的各次送出：類別、訂單、快照編號、附件連結與已清除的附件數", async () => {
 	await openPage(
 		transportWith({
-			getCase: () => ({
-				case: kase(),
+			listCaseReports: () => ({
 				reports: [
 					caseReport({
 						submissions: [
@@ -413,6 +420,9 @@ test("檢舉的各次送出：類別、訂單、快照編號、附件連結與�
 						],
 					}),
 				],
+			}),
+			getCase: () => ({
+				case: kase(),
 				snapshots: [
 					{
 						id: "snap-1",
@@ -446,11 +456,16 @@ test("檢舉的各次送出：類別、訂單、快照編號、附件連結與�
 
 const PRODUCT_CASE = {
 	canDecide: true,
-	target: { kind: ReportTargetKind.PRODUCT, id: "prod-1" },
+	target: { kind: SubjectKind.PRODUCT, id: "prod-1" },
 };
 
 const PRODUCT_SNAPSHOT = {
 	id: "snap-p",
+	latestSubmission: {
+		ref: { reportId: REPORT_ID, seq: 1 },
+		reporter: { case: "reporterBuyerId" as const, value: "b-1" },
+		createTime: ts(T0),
+	},
 	content: {
 		case: "product" as const,
 		value: {
@@ -475,19 +490,11 @@ test("商品下架：沒選依據的送出不能送；選了帶 report_id 與 se
 		transportWith({
 			getCase: () => ({
 				case: kase(PRODUCT_CASE),
-				reports: [
-					caseReport({
-						submissions: [
-							{ seq: 0, createTime: ts(T0) },
-							{ seq: 1, createTime: ts(T0), snapshotId: "snap-p" },
-						],
-					}),
-				],
 				snapshots: [PRODUCT_SNAPSHOT],
 			}),
 			decideCase: (req) => {
 				sent.push(req);
-				return { case: kase(), reports: [] };
+				return { case: kase() };
 			},
 		}),
 	);
@@ -552,7 +559,7 @@ test("建立措施帶 case_id；風險措施不帶案件（案件措施要以違
 	const created: Req[] = [];
 	await openPage(
 		transportWith({
-			getCase: () => ({ case: kase(STORE_CAN) }),
+			getCase: () => ({ case: kase(STORE_CAN), ...STORE_CREATABLE }),
 			createMeasure: (req) => {
 				created.push(req);
 				return { measure: { id: "m-new" } };
@@ -587,7 +594,7 @@ test("沒有引用認定的終止合作不帶 case_id", async () => {
 	const created: Req[] = [];
 	await openPage(
 		transportWith({
-			getCase: () => ({ case: kase(STORE_CAN) }),
+			getCase: () => ({ case: kase(STORE_CAN), ...STORE_CREATABLE }),
 			createMeasure: (req) => {
 				created.push(req);
 				return { measure: { id: "m-new" } };
@@ -618,4 +625,49 @@ test("返回鈕回到案件清單", async () => {
 	);
 	assert.deepEqual(navigation.pushed, ["/admin/reports?tab=closed&p=t2"]);
 	setSearch("");
+});
+
+test("檢舉分頁：標題用案件的檢舉數，下一頁帶 page_token；深連結翻到含該檢舉的那一頁", async () => {
+	const tokens: unknown[] = [];
+	const pages = {
+		"": { reports: [caseReport({ id: "r-first" })], nextPageToken: "p2" },
+		p2: { reports: [caseReport({ id: "r-second" })], nextPageToken: "" },
+	};
+	const transport = () =>
+		transportWith({
+			getCase: () => ({ case: kase({ reportCount: BigInt(2) }) }),
+			listCaseReports: (req) => {
+				tokens.push(req.pageToken);
+				return pages[req.pageToken as keyof typeof pages];
+			},
+		});
+	await openPage(transport());
+	assert.match(bodyText(), /檢舉（2）/u);
+	assert.ok(dom.window.document.getElementById("report-r-second") === null);
+	await click("下一頁");
+	await until(
+		() => dom.window.document.getElementById("report-r-second") !== null,
+		"第二頁",
+	);
+	assert.deepEqual(tokens, ["", "p2"]);
+
+	tokens.length = 0;
+	const scrolled: string[] = [];
+	(
+		dom.window.Element.prototype as unknown as { scrollIntoView: () => void }
+	).scrollIntoView = function (this: Element) {
+		scrolled.push(this.id);
+	};
+	dom.window.location.hash = "#report-r-second";
+	try {
+		await openPage(transport());
+		await until(
+			() => dom.window.document.getElementById("report-r-second") !== null,
+			"深連結",
+		);
+		await until(() => scrolled.includes("report-r-second"), "捲到該檢舉");
+		assert.deepEqual(tokens, ["", "p2"]);
+	} finally {
+		dom.window.location.hash = "";
+	}
 });

@@ -7,13 +7,14 @@ import (
 	"testing"
 	"uuid"
 
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+
 	adminmoderationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 
 	"connectrpc.com/connect"
 
 	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
@@ -28,8 +29,8 @@ func TestAdminMatchReviewGetResolvePermissionsAndAudit(t *testing.T) {
 	_, target := f.newSeller(t, "目標店")
 	sourceContent := f.seedContent(t, source.StoreID)
 	targetContent := f.seedContent(t, target.StoreID)
-	rootResult, err := f.governance.CreateMeasure(ctx, connect.NewRequest(f.takedownRequest(source.StoreID, &pb.ContentRef{
-		Kind: pb.ContentKind_CONTENT_KIND_POST, Id: sourceContent.post.String(),
+	rootResult, err := f.governance.CreateMeasure(ctx, connect.NewRequest(f.takedownRequest(source.StoreID, &modsharedpb.ContentRef{
+		Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: sourceContent.post.String(),
 	})))
 	if err != nil {
 		t.Fatal(err)
@@ -101,7 +102,7 @@ VALUES ($1, $1, 'POST', $2, $3, 'STORE', $3, now(), '{}', sha256('{}'), now())`,
 	resolve := func(etag string) (*connect.Response[modpb.ResolveMatchReviewResponse], error) {
 		return f.governance.ResolveMatchReview(ctx, connect.NewRequest(&modpb.ResolveMatchReviewRequest{
 			Id: reviewID, Etag: etag, Decision: modpb.MatchReviewDecision_MATCH_REVIEW_DECISION_CONFIRM,
-			Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_UNSPECIFIED,
+			Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_UNSPECIFIED,
 		}))
 	}
 	if n := f.count(t, "SELECT count(*) FROM adminaudit.records WHERE target_type = 'match_review' AND target_id = $1", reviewID); n != 0 {

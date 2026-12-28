@@ -28,12 +28,10 @@ FROM (
            m.measure_id, m.request_id, NULL::uuid, m.match_review_id, NULL::text, m.store_id, NULL::text, m.start_at, m.due_at
     FROM moderation.pub_review_items($1::timestamptz) m
     UNION ALL
-    SELECT 'SHARED_BANK_ACCOUNT'::text, p.measure_id::text || '/' || h.account_id::text, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint,
-           h.account_id, p.measure_id, NULL::uuid, NULL::uuid, NULL::uuid, NULL::text, h.store_id, NULL::text, h.first_hit_at, h.first_hit_at + INTERVAL '168 hours'
+    SELECT 'SHARED_BANK_ACCOUNT'::text, p.measure_id::text || '/' || p.account_id::text, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint,
+           p.account_id, p.measure_id, NULL::uuid, NULL::uuid, NULL::uuid, NULL::text, h.store_id, NULL::text, p.start_at, p.due_at
     FROM seller.pub_bank_account_hits($1::timestamptz) h
-    JOIN moderation.pub_measure_parties() p ON p.measure_id = h.source_id
-    WHERE h.account_id <> p.account_id AND NOT h.restricted AND h.first_hit_at > p.created_at
-      AND NOT EXISTS (SELECT 1 FROM moderation.pub_linked_reviews() r WHERE r.measure_id = p.measure_id AND r.account_id = h.account_id)
+    CROSS JOIN LATERAL moderation.pub_pending_linked_accounts(h.source_id, h.account_id, h.restricted, h.first_hit_at) p
 ) q
 WHERE q.kind = ANY($2::text[])
   AND ($3::text IS NULL

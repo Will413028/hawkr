@@ -16,15 +16,15 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { PolicyCategory } from "../../common/v1alpha1/policy_category_pb";
 import { file_hawkr_common_v1alpha1_policy_category } from "../../common/v1alpha1/policy_category_pb";
-import type { MeasureRequestState } from "../../seller/v1alpha1/seller_pb";
-import { file_hawkr_seller_v1alpha1_seller } from "../../seller/v1alpha1/seller_pb";
+import type { SubjectKind } from "../../common/v1alpha1/subject_kind_pb";
+import { file_hawkr_common_v1alpha1_subject_kind } from "../../common/v1alpha1/subject_kind_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/moderation/v1alpha1/moderation.proto.
  */
 export const file_hawkr_moderation_v1alpha1_moderation: GenFile = /*@__PURE__*/
-  fileDesc("CipoYXdrci9tb2RlcmF0aW9uL3YxYWxwaGExL21vZGVyYXRpb24ucHJvdG8SGWhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEiXwoMUmVwb3J0VGFyZ2V0Ej4KBGtpbmQYASABKA4yKy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLlJlcG9ydFRhcmdldEtpbmRCA+BBAhIPCgJpZBgCIAEoCUID4EECIvkBChNTdWJtaXRSZXBvcnRSZXF1ZXN0EjwKBnRhcmdldBgBIAEoCzInLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuUmVwb3J0VGFyZ2V0QgPgQQISPAoIY2F0ZWdvcnkYAiABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnlCA+BBAhITCgtkZXNjcmlwdGlvbhgDIAEoCRIfCgpyZXF1ZXN0X2lkGAQgASgJQgvgQQLijM/XCAIIARIQCghvcmRlcl9ubxgFIAEoCRIeChZldmlkZW5jZV9zdGFnZWRfdG9rZW5zGAYgAygJInAKFFN1Ym1pdFJlcG9ydFJlc3BvbnNlEhEKCXJlcG9ydF9pZBgBIAEoCRIvCgtjcmVhdGVfdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMc3VwcGxlbWVudGVkGAMgASgIIj0KFExpc3RNeVJlcG9ydHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJImoKFUxpc3RNeVJlcG9ydHNSZXNwb25zZRI4CgdyZXBvcnRzGAEgAygLMicuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5NeVJlcG9ydEl0ZW0SFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIkIKGUxpc3RNeVN0b3JlUmVwb3J0c1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkibwoaTGlzdE15U3RvcmVSZXBvcnRzUmVzcG9uc2USOAoHcmVwb3J0cxgBIAMoCzInLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTXlSZXBvcnRJdGVtEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSKGBAoMTXlSZXBvcnRJdGVtEgoKAmlkGAEgASgJEjcKCGNhdGVnb3J5GAIgASgOMiUuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvbGljeUNhdGVnb3J5EhMKC2Rlc2NyaXB0aW9uGAMgASgJEi8KC2NyZWF0ZV90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI1CgxyZXNvbHZlX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSACIAQESNwoGdGFyZ2V0GAggASgLMicuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5SZXBvcnRUYXJnZXQSPgoHb3V0Y29tZRgJIAEoDjIoLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuUmVwb3J0T3V0Y29tZUgBiAEBEhkKDHByb2R1Y3RfbmFtZRgKIAEoCUgCiAEBEhcKCnN0b3JlX25hbWUYCyABKAlIA4gBARIaCg1kZWNpc2lvbl9ub3RlGAwgASgJSASIAQFCDwoNX3Jlc29sdmVfdGltZUIKCghfb3V0Y29tZUIPCg1fcHJvZHVjdF9uYW1lQg0KC19zdG9yZV9uYW1lQhAKDl9kZWNpc2lvbl9ub3RlSgQIBhAHSgQIBxAIUgljb21tdW5pdHlSBXN0b3JlIr0BChJNeVJlcG9ydFN1Ym1pc3Npb24SNwoIY2F0ZWdvcnkYASABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnkSEwoLZGVzY3JpcHRpb24YAiABKAkSEAoIb3JkZXJfbm8YAyABKAkSLwoLY3JlYXRlX3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDmV2aWRlbmNlX2NvdW50GAUgASgFIiwKEkdldE15UmVwb3J0UmVxdWVzdBIWCglyZXBvcnRfaWQYASABKAlCA+BBAiLMAQoTR2V0TXlSZXBvcnRSZXNwb25zZRI3CgZyZXBvcnQYASABKAsyJy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLk15UmVwb3J0SXRlbRJCCgtzdWJtaXNzaW9ucxgCIAMoCzItLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTXlSZXBvcnRTdWJtaXNzaW9uEhsKDmNhbl9zdXBwbGVtZW50GAMgASgIQgPgQQMSGwoOc3VwcGxlbWVudF9tYXgYBCABKAVCA+BBAyLIAQoaQWRkUmVwb3J0U3VwcGxlbWVudFJlcXVlc3QSFgoJcmVwb3J0X2lkGAEgASgJQgPgQQISPAoIY2F0ZWdvcnkYAiABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnlCA+BBAhITCgtkZXNjcmlwdGlvbhgDIAEoCRIeChZldmlkZW5jZV9zdGFnZWRfdG9rZW5zGAQgAygJEh8KCnJlcXVlc3RfaWQYBSABKAlCC+BBAuKMz9cIAggBItQBChtBZGRSZXBvcnRTdXBwbGVtZW50UmVzcG9uc2USNwoGcmVwb3J0GAEgASgLMicuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5NeVJlcG9ydEl0ZW0SQgoLc3VibWlzc2lvbnMYAiADKAsyLS5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLk15UmVwb3J0U3VibWlzc2lvbhIbCg5jYW5fc3VwcGxlbWVudBgDIAEoCEID4EEDEhsKDnN1cHBsZW1lbnRfbWF4GAQgASgFQgPgQQMixQQKC0VuZm9yY2VtZW50Eg8KAmlkGAEgASgJQgPgQQgSPQoEa2luZBgCIAEoDjIqLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuRW5mb3JjZW1lbnRLaW5kQgPgQQMSPwoFc3RhdGUYAyABKA4yKy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkVuZm9yY2VtZW50U3RhdGVCA+BBAxI8CghjYXRlZ29yeRgEIAEoDjIlLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb2xpY3lDYXRlZ29yeUID4EEDEhYKCXN0YXRlbWVudBgFIAEoCUID4EEDEjQKC2NyZWF0ZV90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjEKCGVuZF90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEkEKBmFwcGVhbBgIIAEoCzIsLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuRW5mb3JjZW1lbnRBcHBlYWxCA+BBAxIXCgpjYW5fYXBwZWFsGAkgASgIQgPgQQMSOAoPYXBwZWFsX2RlYWRsaW5lGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDElAKDmhpZGRlbl9jb250ZW50GAsgASgLMjMuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5IaWRkZW5FbmZvcmNlbWVudENvbnRlbnRCA+BBAyLyAQoRRW5mb3JjZW1lbnRBcHBlYWwSPgoFc3RhdGUYASABKA4yKi5oYXdrci5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZVJlcXVlc3RTdGF0ZUID4EEDEhMKBnJlYXNvbhgCIAEoCUID4EEDEjQKC3N1Ym1pdF90aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEhwKD2RlY2lzaW9uX3JlYXNvbhgEIAEoCUID4EEDEjQKC2RlY2lkZV90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDItYBChhIaWRkZW5FbmZvcmNlbWVudENvbnRlbnQSPgoEa2luZBgBIAEoDjIrLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuUmVwb3J0VGFyZ2V0S2luZEID4EEDEhcKCmNvbnRlbnRfaWQYAiABKAlCA+BBAxIRCgRib2R5GAMgASgJQgPgQQMSGQoHcG9zdF9pZBgEIAEoCUID4EEDSACIAQESGgoIc3RvcmVfaWQYBSABKAlCA+BBA0gBiAEBQgoKCF9wb3N0X2lkQgsKCV9zdG9yZV9pZCJCChlMaXN0TXlFbmZvcmNlbWVudHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJInMKGkxpc3RNeUVuZm9yY2VtZW50c1Jlc3BvbnNlEjwKDGVuZm9yY2VtZW50cxgBIAMoCzImLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuRW5mb3JjZW1lbnQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIjYKF0dldE15RW5mb3JjZW1lbnRSZXF1ZXN0EhsKDmVuZm9yY2VtZW50X2lkGAEgASgJQgPgQQIiVwoYR2V0TXlFbmZvcmNlbWVudFJlc3BvbnNlEjsKC2VuZm9yY2VtZW50GAEgASgLMiYuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5FbmZvcmNlbWVudCJzCh5TdWJtaXRFbmZvcmNlbWVudEFwcGVhbFJlcXVlc3QSGwoOZW5mb3JjZW1lbnRfaWQYASABKAlCA+BBAhITCgZyZWFzb24YAiABKAlCA+BBAhIfCgpyZXF1ZXN0X2lkGAMgASgJQgvgQQLijM/XCAIIASJeCh9TdWJtaXRFbmZvcmNlbWVudEFwcGVhbFJlc3BvbnNlEjsKC2VuZm9yY2VtZW50GAEgASgLMiYuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5FbmZvcmNlbWVudCrcAgoQUmVwb3J0VGFyZ2V0S2luZBIiCh5SRVBPUlRfVEFSR0VUX0tJTkRfVU5TUEVDSUZJRUQQABIbChdSRVBPUlRfVEFSR0VUX0tJTkRfUE9TVBABEh4KGlJFUE9SVF9UQVJHRVRfS0lORF9DT01NRU5UEAISIgoeUkVQT1JUX1RBUkdFVF9LSU5EX0ZPUlVNX0VOVFJZEAMSHAoYUkVQT1JUX1RBUkdFVF9LSU5EX0JVWUVSEAQSHQoZUkVQT1JUX1RBUkdFVF9LSU5EX1JFVklFVxAFEiMKH1JFUE9SVF9UQVJHRVRfS0lORF9DSEFUX01FU1NBR0UQBhIjCh9SRVBPUlRfVEFSR0VUX0tJTkRfUkVWSUVXX1JFUExZEAcSHgoaUkVQT1JUX1RBUkdFVF9LSU5EX1BST0RVQ1QQCBIcChhSRVBPUlRfVEFSR0VUX0tJTkRfU1RPUkUQCSrnAQoNUmVwb3J0T3V0Y29tZRIeChpSRVBPUlRfT1VUQ09NRV9VTlNQRUNJRklFRBAAEhwKGFJFUE9SVF9PVVRDT01FX1ZJT0xBVElPThACEh8KG1JFUE9SVF9PVVRDT01FX05PX1ZJT0xBVElPThADEh8KG1JFUE9SVF9PVVRDT01FX0lOU1VGRklDSUVOVBAEEhwKGFJFUE9SVF9PVVRDT01FX0RVUExJQ0FURRAFEhoKFlJFUE9SVF9PVVRDT01FX0FCVVNJVkUQBiIECAEQASoWUkVQT1JUX09VVENPTUVfUEVORElORyrHAQoPRW5mb3JjZW1lbnRLaW5kEiAKHEVORk9SQ0VNRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIcChhFTkZPUkNFTUVOVF9LSU5EX1dBUk5JTkcQARImCiJFTkZPUkNFTUVOVF9LSU5EX0JVWUVSX1JFU1RSSUNUSU9OEAISJwojRU5GT1JDRU1FTlRfS0lORF9BQ0NPVU5UX1NVU1BFTlNJT04QAxIjCh9FTkZPUkNFTUVOVF9LSU5EX0hJRERFTl9DT05URU5UEAQqjwEKEEVuZm9yY2VtZW50U3RhdGUSIQodRU5GT1JDRU1FTlRfU1RBVEVfVU5TUEVDSUZJRUQQABIcChhFTkZPUkNFTUVOVF9TVEFURV9BQ1RJVkUQARIbChdFTkZPUkNFTUVOVF9TVEFURV9FTkRFRBACEh0KGUVORk9SQ0VNRU5UX1NUQVRFX1JFVk9LRUQQAzKiCAoUTW9kZXJhdGlvbkFwcFNlcnZpY2USbwoMU3VibWl0UmVwb3J0Ei4uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5TdWJtaXRSZXBvcnRSZXF1ZXN0Gi8uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5TdWJtaXRSZXBvcnRSZXNwb25zZRJ3Cg1MaXN0TXlSZXBvcnRzEi8uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5MaXN0TXlSZXBvcnRzUmVxdWVzdBowLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15UmVwb3J0c1Jlc3BvbnNlIgOQAgEShgEKEkxpc3RNeVN0b3JlUmVwb3J0cxI0Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15U3RvcmVSZXBvcnRzUmVxdWVzdBo1Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15U3RvcmVSZXBvcnRzUmVzcG9uc2UiA5ACARJxCgtHZXRNeVJlcG9ydBItLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuR2V0TXlSZXBvcnRSZXF1ZXN0Gi4uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5HZXRNeVJlcG9ydFJlc3BvbnNlIgOQAgEShAEKE0FkZFJlcG9ydFN1cHBsZW1lbnQSNS5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkFkZFJlcG9ydFN1cHBsZW1lbnRSZXF1ZXN0GjYuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5BZGRSZXBvcnRTdXBwbGVtZW50UmVzcG9uc2UShgEKEkxpc3RNeUVuZm9yY2VtZW50cxI0Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15RW5mb3JjZW1lbnRzUmVxdWVzdBo1Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15RW5mb3JjZW1lbnRzUmVzcG9uc2UiA5ACARKAAQoQR2V0TXlFbmZvcmNlbWVudBIyLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuR2V0TXlFbmZvcmNlbWVudFJlcXVlc3QaMy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkdldE15RW5mb3JjZW1lbnRSZXNwb25zZSIDkAIBEpABChdTdWJtaXRFbmZvcmNlbWVudEFwcGVhbBI5Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuU3VibWl0RW5mb3JjZW1lbnRBcHBlYWxSZXF1ZXN0GjouaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5TdWJtaXRFbmZvcmNlbWVudEFwcGVhbFJlc3BvbnNlYgZwcm90bzM", [file_google_api_field_behavior, file_google_api_field_info, file_google_protobuf_timestamp, file_hawkr_common_v1alpha1_policy_category, file_hawkr_seller_v1alpha1_seller]);
+  fileDesc("CipoYXdrci9tb2RlcmF0aW9uL3YxYWxwaGExL21vZGVyYXRpb24ucHJvdG8SGWhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEiVgoMUmVwb3J0VGFyZ2V0EjUKBGtpbmQYASABKA4yIi5oYXdrci5jb21tb24udjFhbHBoYTEuU3ViamVjdEtpbmRCA+BBAhIPCgJpZBgCIAEoCUID4EECIvkBChNTdWJtaXRSZXBvcnRSZXF1ZXN0EjwKBnRhcmdldBgBIAEoCzInLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuUmVwb3J0VGFyZ2V0QgPgQQISPAoIY2F0ZWdvcnkYAiABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnlCA+BBAhITCgtkZXNjcmlwdGlvbhgDIAEoCRIfCgpyZXF1ZXN0X2lkGAQgASgJQgvgQQLijM/XCAIIARIQCghvcmRlcl9ubxgFIAEoCRIeChZldmlkZW5jZV9zdGFnZWRfdG9rZW5zGAYgAygJInAKFFN1Ym1pdFJlcG9ydFJlc3BvbnNlEhEKCXJlcG9ydF9pZBgBIAEoCRIvCgtjcmVhdGVfdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMc3VwcGxlbWVudGVkGAMgASgIIj0KFExpc3RNeVJlcG9ydHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJImoKFUxpc3RNeVJlcG9ydHNSZXNwb25zZRI4CgdyZXBvcnRzGAEgAygLMicuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5NeVJlcG9ydEl0ZW0SFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIkIKGUxpc3RNeVN0b3JlUmVwb3J0c1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkibwoaTGlzdE15U3RvcmVSZXBvcnRzUmVzcG9uc2USOAoHcmVwb3J0cxgBIAMoCzInLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTXlSZXBvcnRJdGVtEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSLoAwoMTXlSZXBvcnRJdGVtEgoKAmlkGAEgASgJEjcKCGNhdGVnb3J5GAIgASgOMiUuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvbGljeUNhdGVnb3J5EhMKC2Rlc2NyaXB0aW9uGAMgASgJEi8KC2NyZWF0ZV90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI1CgxyZXNvbHZlX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSACIAQESNwoGdGFyZ2V0GAYgASgLMicuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5SZXBvcnRUYXJnZXQSPgoHb3V0Y29tZRgHIAEoDjIoLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuUmVwb3J0T3V0Y29tZUgBiAEBEhkKDHByb2R1Y3RfbmFtZRgIIAEoCUgCiAEBEhcKCnN0b3JlX25hbWUYCSABKAlIA4gBARIaCg1kZWNpc2lvbl9ub3RlGAogASgJSASIAQFCDwoNX3Jlc29sdmVfdGltZUIKCghfb3V0Y29tZUIPCg1fcHJvZHVjdF9uYW1lQg0KC19zdG9yZV9uYW1lQhAKDl9kZWNpc2lvbl9ub3RlIr0BChJNeVJlcG9ydFN1Ym1pc3Npb24SNwoIY2F0ZWdvcnkYASABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnkSEwoLZGVzY3JpcHRpb24YAiABKAkSEAoIb3JkZXJfbm8YAyABKAkSLwoLY3JlYXRlX3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDmV2aWRlbmNlX2NvdW50GAUgASgFIiwKEkdldE15UmVwb3J0UmVxdWVzdBIWCglyZXBvcnRfaWQYASABKAlCA+BBAiLMAQoTR2V0TXlSZXBvcnRSZXNwb25zZRI3CgZyZXBvcnQYASABKAsyJy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLk15UmVwb3J0SXRlbRJCCgtzdWJtaXNzaW9ucxgCIAMoCzItLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTXlSZXBvcnRTdWJtaXNzaW9uEhsKDmNhbl9zdXBwbGVtZW50GAMgASgIQgPgQQMSGwoOc3VwcGxlbWVudF9tYXgYBCABKAVCA+BBAyLIAQoaQWRkUmVwb3J0U3VwcGxlbWVudFJlcXVlc3QSFgoJcmVwb3J0X2lkGAEgASgJQgPgQQISPAoIY2F0ZWdvcnkYAiABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnlCA+BBAhITCgtkZXNjcmlwdGlvbhgDIAEoCRIeChZldmlkZW5jZV9zdGFnZWRfdG9rZW5zGAQgAygJEh8KCnJlcXVlc3RfaWQYBSABKAlCC+BBAuKMz9cIAggBItQBChtBZGRSZXBvcnRTdXBwbGVtZW50UmVzcG9uc2USNwoGcmVwb3J0GAEgASgLMicuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5NeVJlcG9ydEl0ZW0SQgoLc3VibWlzc2lvbnMYAiADKAsyLS5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLk15UmVwb3J0U3VibWlzc2lvbhIbCg5jYW5fc3VwcGxlbWVudBgDIAEoCEID4EEDEhsKDnN1cHBsZW1lbnRfbWF4GAQgASgFQgPgQQMixQQKC0VuZm9yY2VtZW50Eg8KAmlkGAEgASgJQgPgQQgSPQoEa2luZBgCIAEoDjIqLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuRW5mb3JjZW1lbnRLaW5kQgPgQQMSPwoFc3RhdGUYAyABKA4yKy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkVuZm9yY2VtZW50U3RhdGVCA+BBAxI8CghjYXRlZ29yeRgEIAEoDjIlLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb2xpY3lDYXRlZ29yeUID4EEDEhYKCXN0YXRlbWVudBgFIAEoCUID4EEDEjQKC2NyZWF0ZV90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjEKCGVuZF90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEkEKBmFwcGVhbBgIIAEoCzIsLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuRW5mb3JjZW1lbnRBcHBlYWxCA+BBAxIXCgpjYW5fYXBwZWFsGAkgASgIQgPgQQMSOAoPYXBwZWFsX2RlYWRsaW5lGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDElAKDmhpZGRlbl9jb250ZW50GAsgASgLMjMuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5IaWRkZW5FbmZvcmNlbWVudENvbnRlbnRCA+BBAyL2AQoRRW5mb3JjZW1lbnRBcHBlYWwSQgoFc3RhdGUYASABKA4yLi5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLk1lYXN1cmVSZXF1ZXN0U3RhdGVCA+BBAxITCgZyZWFzb24YAiABKAlCA+BBAxI0CgtzdWJtaXRfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIcCg9kZWNpc2lvbl9yZWFzb24YBCABKAlCA+BBAxI0CgtkZWNpZGVfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAyLNAQoYSGlkZGVuRW5mb3JjZW1lbnRDb250ZW50EjUKBGtpbmQYASABKA4yIi5oYXdrci5jb21tb24udjFhbHBoYTEuU3ViamVjdEtpbmRCA+BBAxIXCgpjb250ZW50X2lkGAIgASgJQgPgQQMSEQoEYm9keRgDIAEoCUID4EEDEhkKB3Bvc3RfaWQYBCABKAlCA+BBA0gAiAEBEhoKCHN0b3JlX2lkGAUgASgJQgPgQQNIAYgBAUIKCghfcG9zdF9pZEILCglfc3RvcmVfaWQiQgoZTGlzdE15RW5mb3JjZW1lbnRzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJzChpMaXN0TXlFbmZvcmNlbWVudHNSZXNwb25zZRI8CgxlbmZvcmNlbWVudHMYASADKAsyJi5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkVuZm9yY2VtZW50EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSI2ChdHZXRNeUVuZm9yY2VtZW50UmVxdWVzdBIbCg5lbmZvcmNlbWVudF9pZBgBIAEoCUID4EECIlcKGEdldE15RW5mb3JjZW1lbnRSZXNwb25zZRI7CgtlbmZvcmNlbWVudBgBIAEoCzImLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuRW5mb3JjZW1lbnQicwoeU3VibWl0RW5mb3JjZW1lbnRBcHBlYWxSZXF1ZXN0EhsKDmVuZm9yY2VtZW50X2lkGAEgASgJQgPgQQISEwoGcmVhc29uGAIgASgJQgPgQQISHwoKcmVxdWVzdF9pZBgDIAEoCUIL4EEC4ozP1wgCCAEiXgofU3VibWl0RW5mb3JjZW1lbnRBcHBlYWxSZXNwb25zZRI7CgtlbmZvcmNlbWVudBgBIAEoCzImLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuRW5mb3JjZW1lbnQiQAoPRm9ydW1UaHJlYWRMaW5rEhUKCHN0b3JlX2lkGAEgASgJQgPgQQMSFgoJdGhyZWFkX2lkGAIgASgJQgPgQQMi9gIKCkNvbnRlbnRSZWYSNQoEa2luZBgBIAEoDjIiLmhhd2tyLmNvbW1vbi52MWFscGhhMS5TdWJqZWN0S2luZEID4EECEg8KAmlkGAIgASgJQgPgQQISTAoOc25hcHNob3Rfc3RhdGUYAyABKA4yLy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkNvbnRlbnRTbmFwc2hvdFN0YXRlQgPgQQMSFAoHZXhjZXJwdBgEIAEoCUID4EEDEjYKDWF1dGhvcmVkX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSFgoHcG9zdF9pZBgGIAEoCUID4EEDSAASRwoMZm9ydW1fdGhyZWFkGAcgASgLMiouaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5Gb3J1bVRocmVhZExpbmtCA+BBA0gAEhsKDmxpbmtfYXZhaWxhYmxlGAggASgIQgPgQQNCBgoEbGluayJ3Cg1NZWFzdXJlUGVyaW9kEjMKCnN0YXJ0X3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSMQoIZW5kX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMqyQEKDVJlcG9ydE91dGNvbWUSHgoaUkVQT1JUX09VVENPTUVfVU5TUEVDSUZJRUQQABIcChhSRVBPUlRfT1VUQ09NRV9WSU9MQVRJT04QARIfChtSRVBPUlRfT1VUQ09NRV9OT19WSU9MQVRJT04QAhIfChtSRVBPUlRfT1VUQ09NRV9JTlNVRkZJQ0lFTlQQAxIcChhSRVBPUlRfT1VUQ09NRV9EVVBMSUNBVEUQBBIaChZSRVBPUlRfT1VUQ09NRV9BQlVTSVZFEAUqxwEKD0VuZm9yY2VtZW50S2luZBIgChxFTkZPUkNFTUVOVF9LSU5EX1VOU1BFQ0lGSUVEEAASHAoYRU5GT1JDRU1FTlRfS0lORF9XQVJOSU5HEAESJgoiRU5GT1JDRU1FTlRfS0lORF9CVVlFUl9SRVNUUklDVElPThACEicKI0VORk9SQ0VNRU5UX0tJTkRfQUNDT1VOVF9TVVNQRU5TSU9OEAMSIwofRU5GT1JDRU1FTlRfS0lORF9ISURERU5fQ09OVEVOVBAEKo8BChBFbmZvcmNlbWVudFN0YXRlEiEKHUVORk9SQ0VNRU5UX1NUQVRFX1VOU1BFQ0lGSUVEEAASHAoYRU5GT1JDRU1FTlRfU1RBVEVfQUNUSVZFEAESGwoXRU5GT1JDRU1FTlRfU1RBVEVfRU5ERUQQAhIdChlFTkZPUkNFTUVOVF9TVEFURV9SRVZPS0VEEAMqsAEKEVZpb2xhdGlvblNldmVyaXR5EiIKHlZJT0xBVElPTl9TRVZFUklUWV9VTlNQRUNJRklFRBAAEhoKFlZJT0xBVElPTl9TRVZFUklUWV9MT1cQARIdChlWSU9MQVRJT05fU0VWRVJJVFlfTUVESVVNEAISGwoXVklPTEFUSU9OX1NFVkVSSVRZX0hJR0gQAxIfChtWSU9MQVRJT05fU0VWRVJJVFlfQ1JJVElDQUwQBCrOAQoMUmV2b2tlUmVhc29uEh0KGVJFVk9LRV9SRUFTT05fVU5TUEVDSUZJRUQQABIhCh1SRVZPS0VfUkVBU09OX0FQUEVBTF9BQ0NFUFRFRBABEiIKHlJFVk9LRV9SRUFTT05fQURNSU5fQ09SUkVDVElPThACEiMKH1JFVk9LRV9SRUFTT05fRVhURVJOQUxfREVDSVNJT04QAxIXChNSRVZPS0VfUkVBU09OX09USEVSEAQSGgoWUkVWT0tFX1JFQVNPTl9DQVNDQURFRBAFKq4BChRDb250ZW50U25hcHNob3RTdGF0ZRImCiJDT05URU5UX1NOQVBTSE9UX1NUQVRFX1VOU1BFQ0lGSUVEEAASIwofQ09OVEVOVF9TTkFQU0hPVF9TVEFURV9DQVBUVVJFRBABEiIKHkNPTlRFTlRfU05BUFNIT1RfU1RBVEVfQ0xFQVJFRBACEiUKIUNPTlRFTlRfU05BUFNIT1RfU1RBVEVfT1dORVJfSEVMRBADKn4KDE1lYXN1cmVCYXNpcxIdChlNRUFTVVJFX0JBU0lTX1VOU1BFQ0lGSUVEEAASGwoXTUVBU1VSRV9CQVNJU19WSU9MQVRJT04QARIWChJNRUFTVVJFX0JBU0lTX1JJU0sQAhIaChZNRUFTVVJFX0JBU0lTX0NPTlRSQUNUEAMqjgIKClJpc2tHcm91bmQSGwoXUklTS19HUk9VTkRfVU5TUEVDSUZJRUQQABIbChdSSVNLX0dST1VORF9UUkFOU0FDVElPThABEhsKF1JJU0tfR1JPVU5EX0ZPT0RfU0FGRVRZEAISFQoRUklTS19HUk9VTkRfRlJBVUQQAxIdChlSSVNLX0dST1VORF9QRVJTT05BTF9EQVRBEAQSHAoYUklTS19HUk9VTkRfSU5GUklOR0VNRU5UEAUSGAoUUklTS19HUk9VTkRfU0VDVVJJVFkQBhIbChdSSVNLX0dST1VORF9GVUxGSUxMTUVOVBAHEh4KGlJJU0tfR1JPVU5EX0VYVEVSTkFMX09SREVSEAgqsgEKDE1lYXN1cmVTdGF0ZRIdChlNRUFTVVJFX1NUQVRFX1VOU1BFQ0lGSUVEEAASGAoUTUVBU1VSRV9TVEFURV9JU1NVRUQQARIYChRNRUFTVVJFX1NUQVRFX0FDVElWRRACEhcKE01FQVNVUkVfU1RBVEVfRU5ERUQQAxIZChVNRUFTVVJFX1NUQVRFX1JFVk9LRUQQBBIbChdNRUFTVVJFX1NUQVRFX1NDSEVEVUxFRBAFKoEBChJNZWFzdXJlUmVxdWVzdEtpbmQSJAogTUVBU1VSRV9SRVFVRVNUX0tJTkRfVU5TUEVDSUZJRUQQABIfChtNRUFTVVJFX1JFUVVFU1RfS0lORF9BUFBFQUwQARIkCiBNRUFTVVJFX1JFUVVFU1RfS0lORF9SRU1FRElBVElPThACKskBChNNZWFzdXJlUmVxdWVzdFN0YXRlEiUKIU1FQVNVUkVfUkVRVUVTVF9TVEFURV9VTlNQRUNJRklFRBAAEiEKHU1FQVNVUkVfUkVRVUVTVF9TVEFURV9QRU5ESU5HEAESIgoeTUVBU1VSRV9SRVFVRVNUX1NUQVRFX0FDQ0VQVEVEEAISIgoeTUVBU1VSRV9SRVFVRVNUX1NUQVRFX1JFSkVDVEVEEAMSIAocTUVBU1VSRV9SRVFVRVNUX1NUQVRFX0NMT1NFRBAEKtcDChFUZXJtaW5hdGlvbkdyb3VuZBIiCh5URVJNSU5BVElPTl9HUk9VTkRfVU5TUEVDSUZJRUQQABIdChlURVJNSU5BVElPTl9HUk9VTkRfTk9USUNFEAESJgoiVEVSTUlOQVRJT05fR1JPVU5EX01BVEVSSUFMX0JSRUFDSBACEiYKIlRFUk1JTkFUSU9OX0dST1VORF9DRUFTRURfQlVTSU5FU1MQAxIiCh5URVJNSU5BVElPTl9HUk9VTkRfRElTU09MVVRJT04QBBIhCh1URVJNSU5BVElPTl9HUk9VTkRfQkFOS1JVUFRDWRAFEiYKIlRFUk1JTkFUSU9OX0dST1VORF9MSUNFTlNFX1JFVk9LRUQQBhIrCidURVJNSU5BVElPTl9HUk9VTkRfRk9PRF9TQUZFVFlfSU5DSURFTlQQBxIcChhURVJNSU5BVElPTl9HUk9VTkRfRlJBVUQQCBIoCiRURVJNSU5BVElPTl9HUk9VTkRfUExBVEZPUk1fU0VDVVJJVFkQCRIkCiBURVJNSU5BVElPTl9HUk9VTkRfT1RIRVJfU0VSSU9VUxAKEiUKIVRFUk1JTkFUSU9OX0dST1VORF9MSU5LRURfQUNDT1VOVBALKpcBChhNZWFzdXJlUmVxdWVzdENsb3NlQ2F1c2USKwonTUVBU1VSRV9SRVFVRVNUX0NMT1NFX0NBVVNFX1VOU1BFQ0lGSUVEEAASJwojTUVBU1VSRV9SRVFVRVNUX0NMT1NFX0NBVVNFX1JFVk9LRUQQARIlCiFNRUFTVVJFX1JFUVVFU1RfQ0xPU0VfQ0FVU0VfRU5ERUQQAjKiCAoUTW9kZXJhdGlvbkFwcFNlcnZpY2USbwoMU3VibWl0UmVwb3J0Ei4uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5TdWJtaXRSZXBvcnRSZXF1ZXN0Gi8uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5TdWJtaXRSZXBvcnRSZXNwb25zZRJ3Cg1MaXN0TXlSZXBvcnRzEi8uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5MaXN0TXlSZXBvcnRzUmVxdWVzdBowLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15UmVwb3J0c1Jlc3BvbnNlIgOQAgEShgEKEkxpc3RNeVN0b3JlUmVwb3J0cxI0Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15U3RvcmVSZXBvcnRzUmVxdWVzdBo1Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15U3RvcmVSZXBvcnRzUmVzcG9uc2UiA5ACARJxCgtHZXRNeVJlcG9ydBItLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuR2V0TXlSZXBvcnRSZXF1ZXN0Gi4uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5HZXRNeVJlcG9ydFJlc3BvbnNlIgOQAgEShAEKE0FkZFJlcG9ydFN1cHBsZW1lbnQSNS5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkFkZFJlcG9ydFN1cHBsZW1lbnRSZXF1ZXN0GjYuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5BZGRSZXBvcnRTdXBwbGVtZW50UmVzcG9uc2UShgEKEkxpc3RNeUVuZm9yY2VtZW50cxI0Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15RW5mb3JjZW1lbnRzUmVxdWVzdBo1Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15RW5mb3JjZW1lbnRzUmVzcG9uc2UiA5ACARKAAQoQR2V0TXlFbmZvcmNlbWVudBIyLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuR2V0TXlFbmZvcmNlbWVudFJlcXVlc3QaMy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLkdldE15RW5mb3JjZW1lbnRSZXNwb25zZSIDkAIBEpABChdTdWJtaXRFbmZvcmNlbWVudEFwcGVhbBI5Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuU3VibWl0RW5mb3JjZW1lbnRBcHBlYWxSZXF1ZXN0GjouaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5TdWJtaXRFbmZvcmNlbWVudEFwcGVhbFJlc3BvbnNlYgZwcm90bzM", [file_google_api_field_behavior, file_google_api_field_info, file_google_protobuf_timestamp, file_hawkr_common_v1alpha1_policy_category, file_hawkr_common_v1alpha1_subject_kind]);
 
 /**
  * ReportTarget 是被檢舉的對象。
@@ -33,9 +33,9 @@ export const file_hawkr_moderation_v1alpha1_moderation: GenFile = /*@__PURE__*/
  */
 export type ReportTarget = Message<"hawkr.moderation.v1alpha1.ReportTarget"> & {
   /**
-   * @generated from field: hawkr.moderation.v1alpha1.ReportTargetKind kind = 1;
+   * @generated from field: hawkr.common.v1alpha1.SubjectKind kind = 1;
    */
-  kind: ReportTargetKind;
+  kind: SubjectKind;
 
   /**
    * @generated from field: string id = 2;
@@ -241,27 +241,27 @@ export type MyReportItem = Message<"hawkr.moderation.v1alpha1.MyReportItem"> & {
   resolveTime?: Timestamp | undefined;
 
   /**
-   * @generated from field: hawkr.moderation.v1alpha1.ReportTarget target = 8;
+   * @generated from field: hawkr.moderation.v1alpha1.ReportTarget target = 6;
    */
   target?: ReportTarget | undefined;
 
   /**
-   * @generated from field: optional hawkr.moderation.v1alpha1.ReportOutcome outcome = 9;
+   * @generated from field: optional hawkr.moderation.v1alpha1.ReportOutcome outcome = 7;
    */
   outcome?: ReportOutcome | undefined;
 
   /**
-   * @generated from field: optional string product_name = 10;
+   * @generated from field: optional string product_name = 8;
    */
   productName?: string | undefined;
 
   /**
-   * @generated from field: optional string store_name = 11;
+   * @generated from field: optional string store_name = 9;
    */
   storeName?: string | undefined;
 
   /**
-   * @generated from field: optional string decision_note = 12;
+   * @generated from field: optional string decision_note = 10;
    */
   decisionNote?: string | undefined;
 };
@@ -500,7 +500,7 @@ export const EnforcementSchema: GenMessage<Enforcement> = /*@__PURE__*/
  */
 export type EnforcementAppeal = Message<"hawkr.moderation.v1alpha1.EnforcementAppeal"> & {
   /**
-   * @generated from field: hawkr.seller.v1alpha1.MeasureRequestState state = 1;
+   * @generated from field: hawkr.moderation.v1alpha1.MeasureRequestState state = 1;
    */
   state: MeasureRequestState;
 
@@ -537,9 +537,9 @@ export const EnforcementAppealSchema: GenMessage<EnforcementAppeal> = /*@__PURE_
  */
 export type HiddenEnforcementContent = Message<"hawkr.moderation.v1alpha1.HiddenEnforcementContent"> & {
   /**
-   * @generated from field: hawkr.moderation.v1alpha1.ReportTargetKind kind = 1;
+   * @generated from field: hawkr.common.v1alpha1.SubjectKind kind = 1;
    */
-  kind: ReportTargetKind;
+  kind: SubjectKind;
 
   /**
    * @generated from field: string content_id = 2;
@@ -692,75 +692,129 @@ export const SubmitEnforcementAppealResponseSchema: GenMessage<SubmitEnforcement
   messageDesc(file_hawkr_moderation_v1alpha1_moderation, 21);
 
 /**
- * ReportTargetKind 是檢舉對象的種類。
+ * ForumThreadLink 指向一則討論區留言所屬的討論串：店家加討論串 id（不透明的字串）。
  *
- * @generated from enum hawkr.moderation.v1alpha1.ReportTargetKind
+ * @generated from message hawkr.moderation.v1alpha1.ForumThreadLink
  */
-export enum ReportTargetKind {
+export type ForumThreadLink = Message<"hawkr.moderation.v1alpha1.ForumThreadLink"> & {
   /**
-   * @generated from enum value: REPORT_TARGET_KIND_UNSPECIFIED = 0;
+   * @generated from field: string store_id = 1;
    */
-  UNSPECIFIED = 0,
+  storeId: string;
 
   /**
-   * @generated from enum value: REPORT_TARGET_KIND_POST = 1;
+   * @generated from field: string thread_id = 2;
    */
-  POST = 1,
-
-  /**
-   * @generated from enum value: REPORT_TARGET_KIND_COMMENT = 2;
-   */
-  COMMENT = 2,
-
-  /**
-   * @generated from enum value: REPORT_TARGET_KIND_FORUM_ENTRY = 3;
-   */
-  FORUM_ENTRY = 3,
-
-  /**
-   * 買家；id 是買家的 ID。
-   *
-   * @generated from enum value: REPORT_TARGET_KIND_BUYER = 4;
-   */
-  BUYER = 4,
-
-  /**
-   * 買家寫的評價；id 是評價 ID。
-   *
-   * @generated from enum value: REPORT_TARGET_KIND_REVIEW = 5;
-   */
-  REVIEW = 5,
-
-  /**
-   * 買家與店家之間的一則聊天訊息；id 是訊息 ID。
-   *
-   * @generated from enum value: REPORT_TARGET_KIND_CHAT_MESSAGE = 6;
-   */
-  CHAT_MESSAGE = 6,
-
-  /**
-   * 店家對評價的回覆；id 是評價 ID（回覆沒有自己的 ID）。
-   *
-   * @generated from enum value: REPORT_TARGET_KIND_REVIEW_REPLY = 7;
-   */
-  REVIEW_REPLY = 7,
-
-  /**
-   * @generated from enum value: REPORT_TARGET_KIND_PRODUCT = 8;
-   */
-  PRODUCT = 8,
-
-  /**
-   * @generated from enum value: REPORT_TARGET_KIND_STORE = 9;
-   */
-  STORE = 9,
-}
+  threadId: string;
+};
 
 /**
- * Describes the enum hawkr.moderation.v1alpha1.ReportTargetKind.
+ * Describes the message hawkr.moderation.v1alpha1.ForumThreadLink.
+ * Use `create(ForumThreadLinkSchema)` to create a new message.
  */
-export const ReportTargetKindSchema: GenEnum<ReportTargetKind> = /*@__PURE__*/
-  enumDesc(file_hawkr_moderation_v1alpha1_moderation, 0);
+export const ForumThreadLinkSchema: GenMessage<ForumThreadLink> = /*@__PURE__*/
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 22);
+
+/**
+ * ContentRef 是內容下架措施的一個對象：種類加上該內容的 ID（不透明的字串）。建立內容下架時只讀 kind 與 id；後四組欄位是處分依據的內容快照
+ * （措施建立時凍結，之後內容再改或刪除都不影響），只在回應輸出。
+ *
+ * @generated from message hawkr.moderation.v1alpha1.ContentRef
+ */
+export type ContentRef = Message<"hawkr.moderation.v1alpha1.ContentRef"> & {
+  /**
+   * @generated from field: hawkr.common.v1alpha1.SubjectKind kind = 1;
+   */
+  kind: SubjectKind;
+
+  /**
+   * @generated from field: string id = 2;
+   */
+  id: string;
+
+  /**
+   * 快照的狀態；不是 CAPTURED 時下面的欄位都不設。
+   *
+   * @generated from field: hawkr.moderation.v1alpha1.ContentSnapshotState snapshot_state = 3;
+   */
+  snapshotState: ContentSnapshotState;
+
+  /**
+   * 本文摘要：前 120 個 Unicode 字元，超過時加「…」，未超過是原文。後台另見 Measure.content_bodies 的全文。
+   *
+   * @generated from field: string excerpt = 4;
+   */
+  excerpt: string;
+
+  /**
+   * 作者發文的時間。
+   *
+   * @generated from field: google.protobuf.Timestamp authored_time = 5;
+   */
+  authoredTime?: Timestamp | undefined;
+
+  /**
+   * 連結目標，二擇一：貼文與貼文留言是貼文 id，討論區留言是店家加討論串。
+   *
+   * @generated from oneof hawkr.moderation.v1alpha1.ContentRef.link
+   */
+  link: {
+    /**
+     * @generated from field: string post_id = 6;
+     */
+    value: string;
+    case: "postId";
+  } | {
+    /**
+     * @generated from field: hawkr.moderation.v1alpha1.ForumThreadLink forum_thread = 7;
+     */
+    value: ForumThreadLink;
+    case: "forumThread";
+  } | { case: undefined; value?: undefined };
+
+  /**
+   * 連結目標此刻還在（貼文沒有刪除、討論串的起始留言沒有刪除）；為 false 時 client 不顯示連結。讀取時才算，快照本身不隨目標刪除而變；沒有連結目標時為 false。
+   *
+   * @generated from field: bool link_available = 8;
+   */
+  linkAvailable: boolean;
+};
+
+/**
+ * Describes the message hawkr.moderation.v1alpha1.ContentRef.
+ * Use `create(ContentRefSchema)` to create a new message.
+ */
+export const ContentRefSchema: GenMessage<ContentRef> = /*@__PURE__*/
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 23);
+
+/**
+ * MeasurePeriod 是措施的期間。時間到了不改變這些時間欄位（也不改變措施的 etag），此刻是否仍生效看 Measure.state。
+ *
+ * @generated from message hawkr.moderation.v1alpha1.MeasurePeriod
+ */
+export type MeasurePeriod = Message<"hawkr.moderation.v1alpha1.MeasurePeriod"> & {
+  /**
+   * 措施開始的時間：停權與立即生效的終止是建立的時間，預告終止（NOTICE）是建立後 30 日，不可變；警告不設。
+   *
+   * @generated from field: google.protobuf.Timestamp start_time = 1;
+   */
+  startTime?: Timestamp | undefined;
+
+  /**
+   * 預定結束的時間；沒有固定期間（由平台定期複審）時不設。管理員可以調整它。終止合作沒有預定結束時間：只在預告終止（NOTICE）的店家關閉時，
+   * 由系統寫入關店的時間（此時 end_time 可能早於 start_time，state 是 ENDED）。
+   *
+   * @generated from field: google.protobuf.Timestamp end_time = 2;
+   */
+  endTime?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message hawkr.moderation.v1alpha1.MeasurePeriod.
+ * Use `create(MeasurePeriodSchema)` to create a new message.
+ */
+export const MeasurePeriodSchema: GenMessage<MeasurePeriod> = /*@__PURE__*/
+  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 24);
 
 /**
  * ReportOutcome 是一筆檢舉的結果，由所屬案件的決定推導。案件還在處理中時，使用它的 optional 欄位不設值；UNSPECIFIED 不帶意義，伺服器不回。
@@ -776,44 +830,44 @@ export enum ReportOutcome {
   /**
    * 案件認定違規。
    *
-   * @generated from enum value: REPORT_OUTCOME_VIOLATION = 2;
+   * @generated from enum value: REPORT_OUTCOME_VIOLATION = 1;
    */
-  VIOLATION = 2,
+  VIOLATION = 1,
 
   /**
    * 案件認定不違規。
    *
-   * @generated from enum value: REPORT_OUTCOME_NO_VIOLATION = 3;
+   * @generated from enum value: REPORT_OUTCOME_NO_VIOLATION = 2;
    */
-  NO_VIOLATION = 3,
+  NO_VIOLATION = 2,
 
   /**
    * 內容不足：仍可補充，補充後回到沒有結果。
    *
-   * @generated from enum value: REPORT_OUTCOME_INSUFFICIENT = 4;
+   * @generated from enum value: REPORT_OUTCOME_INSUFFICIENT = 3;
    */
-  INSUFFICIENT = 4,
+  INSUFFICIENT = 3,
 
   /**
    * 重複：結案後才出現。
    *
-   * @generated from enum value: REPORT_OUTCOME_DUPLICATE = 5;
+   * @generated from enum value: REPORT_OUTCOME_DUPLICATE = 4;
    */
-  DUPLICATE = 5,
+  DUPLICATE = 4,
 
   /**
    * 濫報：結案後才出現。
    *
-   * @generated from enum value: REPORT_OUTCOME_ABUSIVE = 6;
+   * @generated from enum value: REPORT_OUTCOME_ABUSIVE = 5;
    */
-  ABUSIVE = 6,
+  ABUSIVE = 5,
 }
 
 /**
  * Describes the enum hawkr.moderation.v1alpha1.ReportOutcome.
  */
 export const ReportOutcomeSchema: GenEnum<ReportOutcome> = /*@__PURE__*/
-  enumDesc(file_hawkr_moderation_v1alpha1_moderation, 1);
+  enumDesc(file_hawkr_moderation_v1alpha1_moderation, 0);
 
 /**
  * @generated from enum hawkr.moderation.v1alpha1.EnforcementKind
@@ -849,7 +903,7 @@ export enum EnforcementKind {
  * Describes the enum hawkr.moderation.v1alpha1.EnforcementKind.
  */
 export const EnforcementKindSchema: GenEnum<EnforcementKind> = /*@__PURE__*/
-  enumDesc(file_hawkr_moderation_v1alpha1_moderation, 2);
+  enumDesc(file_hawkr_moderation_v1alpha1_moderation, 1);
 
 /**
  * @generated from enum hawkr.moderation.v1alpha1.EnforcementState
@@ -880,7 +934,499 @@ export enum EnforcementState {
  * Describes the enum hawkr.moderation.v1alpha1.EnforcementState.
  */
 export const EnforcementStateSchema: GenEnum<EnforcementState> = /*@__PURE__*/
+  enumDesc(file_hawkr_moderation_v1alpha1_moderation, 2);
+
+/**
+ * ViolationSeverity 是認定套用的嚴重度，也是案件的嚴重度（開案時決定，之後只經 ChangeCaseSeverity 修改）。
+ *
+ * @generated from enum hawkr.moderation.v1alpha1.ViolationSeverity
+ */
+export enum ViolationSeverity {
+  /**
+   * @generated from enum value: VIOLATION_SEVERITY_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: VIOLATION_SEVERITY_LOW = 1;
+   */
+  LOW = 1,
+
+  /**
+   * @generated from enum value: VIOLATION_SEVERITY_MEDIUM = 2;
+   */
+  MEDIUM = 2,
+
+  /**
+   * @generated from enum value: VIOLATION_SEVERITY_HIGH = 3;
+   */
+  HIGH = 3,
+
+  /**
+   * @generated from enum value: VIOLATION_SEVERITY_CRITICAL = 4;
+   */
+  CRITICAL = 4,
+}
+
+/**
+ * Describes the enum hawkr.moderation.v1alpha1.ViolationSeverity.
+ */
+export const ViolationSeveritySchema: GenEnum<ViolationSeverity> = /*@__PURE__*/
   enumDesc(file_hawkr_moderation_v1alpha1_moderation, 3);
+
+/**
+ * RevokeReason 是撤銷措施或認定的原因。
+ *
+ * @generated from enum hawkr.moderation.v1alpha1.RevokeReason
+ */
+export enum RevokeReason {
+  /**
+   * @generated from enum value: REVOKE_REASON_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * 接受申覆；只由裁定申覆寫入。
+   *
+   * @generated from enum value: REVOKE_REASON_APPEAL_ACCEPTED = 1;
+   */
+  APPEAL_ACCEPTED = 1,
+
+  /**
+   * 平台更正誤判。
+   *
+   * @generated from enum value: REVOKE_REASON_ADMIN_CORRECTION = 2;
+   */
+  ADMIN_CORRECTION = 2,
+
+  /**
+   * 主管機關或法院的決定。
+   *
+   * @generated from enum value: REVOKE_REASON_EXTERNAL_DECISION = 3;
+   */
+  EXTERNAL_DECISION = 3,
+
+  /**
+   * 其他原因。
+   *
+   * @generated from enum value: REVOKE_REASON_OTHER = 4;
+   */
+  OTHER = 4,
+
+  /**
+   * @generated from enum value: REVOKE_REASON_CASCADED = 5;
+   */
+  CASCADED = 5,
+}
+
+/**
+ * Describes the enum hawkr.moderation.v1alpha1.RevokeReason.
+ */
+export const RevokeReasonSchema: GenEnum<RevokeReason> = /*@__PURE__*/
+  enumDesc(file_hawkr_moderation_v1alpha1_moderation, 4);
+
+/**
+ * ContentSnapshotState 是內容下架對象上處分依據快照的狀態。
+ *
+ * @generated from enum hawkr.moderation.v1alpha1.ContentSnapshotState
+ */
+export enum ContentSnapshotState {
+  /**
+   * @generated from enum value: CONTENT_SNAPSHOT_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * 快照在：excerpt、authored_time 與連結目標都有值。
+   *
+   * @generated from enum value: CONTENT_SNAPSHOT_STATE_CAPTURED = 1;
+   */
+  CAPTURED = 1,
+
+  /**
+   * 快照已依保留期（措施撤銷後 184 天）或店家退場清空；沒有 excerpt、authored_time 與連結目標。
+   *
+   * @generated from enum value: CONTENT_SNAPSHOT_STATE_CLEARED = 2;
+   */
+  CLEARED = 2,
+
+  /**
+   * @generated from enum value: CONTENT_SNAPSHOT_STATE_OWNER_HELD = 3;
+   */
+  OWNER_HELD = 3,
+}
+
+/**
+ * Describes the enum hawkr.moderation.v1alpha1.ContentSnapshotState.
+ */
+export const ContentSnapshotStateSchema: GenEnum<ContentSnapshotState> = /*@__PURE__*/
+  enumDesc(file_hawkr_moderation_v1alpha1_moderation, 5);
+
+/**
+ * MeasureBasis 是措施的依據：VIOLATION 依據違規的認定（有固定期間的處分），RISK 依據條款第 17.1 條的風險類型或第 17.5 條
+ * 的外部要求（沒有固定期間時由平台定期複審），CONTRACT 依據契約條款（只配終止合作，無過錯或與認定無關）。
+ *
+ * @generated from enum hawkr.moderation.v1alpha1.MeasureBasis
+ */
+export enum MeasureBasis {
+  /**
+   * @generated from enum value: MEASURE_BASIS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: MEASURE_BASIS_VIOLATION = 1;
+   */
+  VIOLATION = 1,
+
+  /**
+   * @generated from enum value: MEASURE_BASIS_RISK = 2;
+   */
+  RISK = 2,
+
+  /**
+   * 終止合作依據賣家合作條款第 21 條；也用於尚未確認的內容比對自動下架。
+   *
+   * @generated from enum value: MEASURE_BASIS_CONTRACT = 3;
+   */
+  CONTRACT = 3,
+}
+
+/**
+ * Describes the enum hawkr.moderation.v1alpha1.MeasureBasis.
+ */
+export const MeasureBasisSchema: GenEnum<MeasureBasis> = /*@__PURE__*/
+  enumDesc(file_hawkr_moderation_v1alpha1_moderation, 6);
+
+/**
+ * RiskGround 是 RISK 措施的風險類型（條款第 17.1 條）與外部要求（第 17.5 條）。
+ *
+ * @generated from enum hawkr.moderation.v1alpha1.RiskGround
+ */
+export enum RiskGround {
+  /**
+   * @generated from enum value: RISK_GROUND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * 交易風險。
+   *
+   * @generated from enum value: RISK_GROUND_TRANSACTION = 1;
+   */
+  TRANSACTION = 1,
+
+  /**
+   * 食品安全風險。
+   *
+   * @generated from enum value: RISK_GROUND_FOOD_SAFETY = 2;
+   */
+  FOOD_SAFETY = 2,
+
+  /**
+   * 詐欺風險。
+   *
+   * @generated from enum value: RISK_GROUND_FRAUD = 3;
+   */
+  FRAUD = 3,
+
+  /**
+   * 個人資料風險。
+   *
+   * @generated from enum value: RISK_GROUND_PERSONAL_DATA = 4;
+   */
+  PERSONAL_DATA = 4,
+
+  /**
+   * 侵權風險。
+   *
+   * @generated from enum value: RISK_GROUND_INFRINGEMENT = 5;
+   */
+  INFRINGEMENT = 5,
+
+  /**
+   * 資安風險。
+   *
+   * @generated from enum value: RISK_GROUND_SECURITY = 6;
+   */
+  SECURITY = 6,
+
+  /**
+   * 履約風險。
+   *
+   * @generated from enum value: RISK_GROUND_FULFILLMENT = 7;
+   */
+  FULFILLMENT = 7,
+
+  /**
+   * 主管機關或司法機關的要求（第 17.5 條）。
+   *
+   * @generated from enum value: RISK_GROUND_EXTERNAL_ORDER = 8;
+   */
+  EXTERNAL_ORDER = 8,
+}
+
+/**
+ * Describes the enum hawkr.moderation.v1alpha1.RiskGround.
+ */
+export const RiskGroundSchema: GenEnum<RiskGround> = /*@__PURE__*/
+  enumDesc(file_hawkr_moderation_v1alpha1_moderation, 7);
+
+/**
+ * MeasureState 是措施此刻的狀態，由伺服器在讀取時推導，不儲存：時間到了不改變 etag，只改變 state。
+ *
+ * @generated from enum hawkr.moderation.v1alpha1.MeasureState
+ */
+export enum MeasureState {
+  /**
+   * @generated from enum value: MEASURE_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * 警告或內容下架，未撤銷（不是「生效中」，沒有限制）。
+   *
+   * @generated from enum value: MEASURE_STATE_ISSUED = 1;
+   */
+  ISSUED = 1,
+
+  /**
+   * 停權生效中。終止合作生效後（含店家已關閉）也是 ACTIVE。
+   *
+   * @generated from enum value: MEASURE_STATE_ACTIVE = 2;
+   */
+  ACTIVE = 2,
+
+  /**
+   * 停權已結束（到期或平台結束）。
+   *
+   * @generated from enum value: MEASURE_STATE_ENDED = 3;
+   */
+  ENDED = 3,
+
+  /**
+   * 措施已撤銷。
+   *
+   * @generated from enum value: MEASURE_STATE_REVOKED = 4;
+   */
+  REVOKED = 4,
+
+  /**
+   * 已建立、還沒到開始時間（period.start_time 在未來）；目前只有預告終止（TerminationGround.NOTICE）。此時帳號不受限制。
+   * 預告期內店家關閉，措施直接變 ENDED，不會變 ACTIVE。
+   *
+   * @generated from enum value: MEASURE_STATE_SCHEDULED = 5;
+   */
+  SCHEDULED = 5,
+}
+
+/**
+ * Describes the enum hawkr.moderation.v1alpha1.MeasureState.
+ */
+export const MeasureStateSchema: GenEnum<MeasureState> = /*@__PURE__*/
+  enumDesc(file_hawkr_moderation_v1alpha1_moderation, 8);
+
+/**
+ * MeasureRequestKind 是措施上請求的種類。
+ *
+ * @generated from enum hawkr.moderation.v1alpha1.MeasureRequestKind
+ */
+export enum MeasureRequestKind {
+  /**
+   * @generated from enum value: MEASURE_REQUEST_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * 對措施本身的決定提出異議；接受時措施撤銷、效果解除。
+   *
+   * @generated from enum value: MEASURE_REQUEST_KIND_APPEAL = 1;
+   */
+  APPEAL = 1,
+
+  /**
+   * 完成補救後請求解除（只有 RISK 依據的措施）；接受時措施結束（state 變 ENDED、期間結束在接受的當下），不是撤銷，
+   * 措施的依據與認定都不變，仍可申覆。
+   *
+   * @generated from enum value: MEASURE_REQUEST_KIND_REMEDIATION = 2;
+   */
+  REMEDIATION = 2,
+}
+
+/**
+ * Describes the enum hawkr.moderation.v1alpha1.MeasureRequestKind.
+ */
+export const MeasureRequestKindSchema: GenEnum<MeasureRequestKind> = /*@__PURE__*/
+  enumDesc(file_hawkr_moderation_v1alpha1_moderation, 9);
+
+/**
+ * MeasureRequestState 是措施上請求（申覆與解除請求）的狀態；由伺服器推導（措施已不在生效中而仍待處理的解除請求是 CLOSED，見
+ * MeasureRequestCloseCause）。ACCEPTED 的效果看 MeasureRequest.kind。
+ *
+ * @generated from enum hawkr.moderation.v1alpha1.MeasureRequestState
+ */
+export enum MeasureRequestState {
+  /**
+   * @generated from enum value: MEASURE_REQUEST_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: MEASURE_REQUEST_STATE_PENDING = 1;
+   */
+  PENDING = 1,
+
+  /**
+   * @generated from enum value: MEASURE_REQUEST_STATE_ACCEPTED = 2;
+   */
+  ACCEPTED = 2,
+
+  /**
+   * @generated from enum value: MEASURE_REQUEST_STATE_REJECTED = 3;
+   */
+  REJECTED = 3,
+
+  /**
+   * 請求沒有經裁定就結案，原因看 MeasureRequest.close_cause。
+   *
+   * @generated from enum value: MEASURE_REQUEST_STATE_CLOSED = 4;
+   */
+  CLOSED = 4,
+}
+
+/**
+ * Describes the enum hawkr.moderation.v1alpha1.MeasureRequestState.
+ */
+export const MeasureRequestStateSchema: GenEnum<MeasureRequestState> = /*@__PURE__*/
+  enumDesc(file_hawkr_moderation_v1alpha1_moderation, 10);
+
+/**
+ * TerminationGround 是終止合作（MeasureKind.TERMINATION）的事由，對應賣家合作條款第 21.2、21.3 條。
+ *
+ * @generated from enum hawkr.moderation.v1alpha1.TerminationGround
+ */
+export enum TerminationGround {
+  /**
+   * @generated from enum value: TERMINATION_GROUND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * 甲方預告終止，建立後 30 日生效（period.start_time）；預告期間店家照常營業，賣家可申覆。無過錯，
+   * 依據是 CONTRACT；不禁止賣家日後重新申請開店，不取身分快照。
+   *
+   * @generated from enum value: TERMINATION_GROUND_NOTICE = 1;
+   */
+  NOTICE = 1,
+
+  /**
+   * 第 21.3 條第 1 款，立即生效。依據是 VIOLATION，至少引用一筆已存在 7 日以上、未撤銷的認定。
+   *
+   * @generated from enum value: TERMINATION_GROUND_MATERIAL_BREACH = 2;
+   */
+  MATERIAL_BREACH = 2,
+
+  /**
+   * 第 21.3 條，立即生效。
+   *
+   * @generated from enum value: TERMINATION_GROUND_CEASED_BUSINESS = 3;
+   */
+  CEASED_BUSINESS = 3,
+
+  /**
+   * 第 21.3 條，立即生效。
+   *
+   * @generated from enum value: TERMINATION_GROUND_DISSOLUTION = 4;
+   */
+  DISSOLUTION = 4,
+
+  /**
+   * 第 21.3 條，立即生效。
+   *
+   * @generated from enum value: TERMINATION_GROUND_BANKRUPTCY = 5;
+   */
+  BANKRUPTCY = 5,
+
+  /**
+   * 第 21.3 條，立即生效。
+   *
+   * @generated from enum value: TERMINATION_GROUND_LICENSE_REVOKED = 6;
+   */
+  LICENSE_REVOKED = 6,
+
+  /**
+   * 第 21.3 條，立即生效。
+   *
+   * @generated from enum value: TERMINATION_GROUND_FOOD_SAFETY_INCIDENT = 7;
+   */
+  FOOD_SAFETY_INCIDENT = 7,
+
+  /**
+   * 第 21.3 條，立即生效。
+   *
+   * @generated from enum value: TERMINATION_GROUND_FRAUD = 8;
+   */
+  FRAUD = 8,
+
+  /**
+   * 第 21.3 條，立即生效。
+   *
+   * @generated from enum value: TERMINATION_GROUND_PLATFORM_SECURITY = 9;
+   */
+  PLATFORM_SECURITY = 9,
+
+  /**
+   * 第 21.3 條，立即生效。
+   *
+   * @generated from enum value: TERMINATION_GROUND_OTHER_SERIOUS = 10;
+   */
+  OTHER_SERIOUS = 10,
+
+  /**
+   * 與另一個帳號的終止（來源措施）使用同一個統一編號，立即生效；來源措施撤銷時一併撤銷。
+   *
+   * @generated from enum value: TERMINATION_GROUND_LINKED_ACCOUNT = 11;
+   */
+  LINKED_ACCOUNT = 11,
+}
+
+/**
+ * Describes the enum hawkr.moderation.v1alpha1.TerminationGround.
+ */
+export const TerminationGroundSchema: GenEnum<TerminationGround> = /*@__PURE__*/
+  enumDesc(file_hawkr_moderation_v1alpha1_moderation, 11);
+
+/**
+ * MeasureRequestCloseCause 是請求以 CLOSED 結案的原因。
+ *
+ * @generated from enum hawkr.moderation.v1alpha1.MeasureRequestCloseCause
+ */
+export enum MeasureRequestCloseCause {
+  /**
+   * @generated from enum value: MEASURE_REQUEST_CLOSE_CAUSE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * 措施被撤銷，待處理的請求由平台結案。
+   *
+   * @generated from enum value: MEASURE_REQUEST_CLOSE_CAUSE_REVOKED = 1;
+   */
+  REVOKED = 1,
+
+  /**
+   * 措施已結束（到期或縮短到期），待處理的解除請求失去標的，由系統結案。
+   *
+   * @generated from enum value: MEASURE_REQUEST_CLOSE_CAUSE_ENDED = 2;
+   */
+  ENDED = 2,
+}
+
+/**
+ * Describes the enum hawkr.moderation.v1alpha1.MeasureRequestCloseCause.
+ */
+export const MeasureRequestCloseCauseSchema: GenEnum<MeasureRequestCloseCause> = /*@__PURE__*/
+  enumDesc(file_hawkr_moderation_v1alpha1_moderation, 12);
 
 /**
  * @generated from service hawkr.moderation.v1alpha1.ModerationAppService

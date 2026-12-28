@@ -1,19 +1,24 @@
 "use client";
 
+import {
+	type RequestIdSlot,
+	requestIdFor,
+} from "@hawkr/api/connect/request-id";
 import * as React from "react";
 import { newRequestId } from "@/lib/chat/request-id";
 
 export function useAttemptRequestId() {
-	const attempt = React.useRef<{ key: string; requestId: string } | null>(null);
-	const requestIdFor = React.useCallback((content: unknown): string => {
-		const key = JSON.stringify(content);
-		if (attempt.current?.key !== key) {
-			attempt.current = { key, requestId: newRequestId() };
-		}
-		return attempt.current.requestId;
+	const attempt = React.useRef<RequestIdSlot | null>(null);
+	const attemptIdFor = React.useCallback((content: unknown): string => {
+		attempt.current = requestIdFor(
+			attempt.current,
+			JSON.stringify(content),
+			newRequestId,
+		);
+		return attempt.current.id;
 	}, []);
 	const reset = React.useCallback(() => {
 		attempt.current = null;
 	}, []);
-	return { requestIdFor, reset };
+	return { requestIdFor: attemptIdFor, reset };
 }

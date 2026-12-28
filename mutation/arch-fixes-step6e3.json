@@ -184,7 +184,7 @@
       "id": "the-sent-date-is-not-returned",
       "stack": "go",
       "file": "backend/internal/httpapi/seller/earnings.go",
-      "old": "transfer.SentDate = ProtoDate(*t.SentOn)",
+      "old": "transfer.SentDate = rpc.ProtoDate(*t.SentOn)",
       "new": "_ = t.SentOn",
       "test": "internal/httpapi/seller ^TestOnlyAnOffPlatformTransferCarriesTheDateItWasSent$",
       "why": "賣家看不到匯款日。"

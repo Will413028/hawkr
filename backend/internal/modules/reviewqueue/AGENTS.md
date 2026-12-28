@@ -2,7 +2,7 @@
 
 ## 職責
 
-後台待辦：所有模組中等待營運處理的事項，依期限由急到緩，keyset 分頁，給後台的待辦頁用。只排序與分頁；待辦的成員、開始與期限的規則在三個來源模組的 SQL（seller、payment、moderation）；例外是銀行帳號命中（`SHARED_BANK_ACCOUNT`），組合與期限在本模組的 `items.sql`。行為規格的唯一來源是 `backend/docs/modules/reviewqueue.md`。
+後台待辦：所有模組中等待營運處理的事項，依期限由急到緩，keyset 分頁，給後台的待辦頁用。只排序與分頁；待辦的成員、開始與期限的規則在三個來源模組的 SQL（seller、payment、moderation）；例外是銀行帳號命中（`SHARED_BANK_ACCOUNT`），組合在本模組的 `items.sql`，成員條件與期限在 `moderation.pub_pending_linked_accounts`。行為規格的唯一來源是 `backend/docs/modules/reviewqueue.md`。
 
 ## 擁有的資料
 

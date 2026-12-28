@@ -7,8 +7,8 @@ import {
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { ReviewQueueAdminService } from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 
-import { ContentKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	bodyText,
 	byId,
@@ -40,7 +40,7 @@ const OPEN = {
 	status: MatchReviewStatus.OPEN,
 	storeId: "s1",
 	storeName: "小農",
-	contentKind: ContentKind.PRODUCT,
+	contentKind: SubjectKind.PRODUCT,
 	contentId: "p1",
 	canResolve: true,
 };

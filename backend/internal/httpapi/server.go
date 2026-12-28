@@ -71,6 +71,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
 	httpidentity "github.com/Will413028/hawkr/backend/internal/httpapi/identity"
 	httpimageai "github.com/Will413028/hawkr/backend/internal/httpapi/imageai"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
 	httpmedia "github.com/Will413028/hawkr/backend/internal/httpapi/media"
 	httpmoderation "github.com/Will413028/hawkr/backend/internal/httpapi/moderation"
 	httpnotification "github.com/Will413028/hawkr/backend/internal/httpapi/notification"
@@ -354,16 +355,16 @@ func sellerFileRoutes(deps Deps) []fileRoute {
 		handler:    httpseller.NewAdminDocuments(deps.Seller, deps.Logger),
 		permission: adminperm.SellerKYCDocumentsGet,
 	}, {
-		pattern:    httpseller.EvidenceReportRoute,
-		handler:    httpseller.NewAdminEvidence(deps.Moderation, moderation.EvidenceReport, deps.Logger),
+		pattern:    httpmoderation.EvidenceReportRoute,
+		handler:    httpmoderation.NewAdminEvidence(deps.Moderation, moderation.EvidenceReport, deps.Logger),
 		permission: adminperm.ModerationReportEvidenceGet,
 	}, {
-		pattern:    httpseller.EvidenceRequestRoute,
-		handler:    httpseller.NewAdminEvidence(deps.Moderation, moderation.EvidenceRequest, deps.Logger),
-		permission: adminperm.SellerMeasureRequestEvidenceGet,
+		pattern:    httpmoderation.EvidenceRequestRoute,
+		handler:    httpmoderation.NewAdminEvidence(deps.Moderation, moderation.EvidenceRequest, deps.Logger),
+		permission: adminperm.ModerationMeasureRequestEvidenceGet,
 	}, {
-		pattern:    httpseller.EvidenceInquiryRoute,
-		handler:    httpseller.NewAdminEvidence(deps.Moderation, moderation.EvidenceInquiry, deps.Logger),
+		pattern:    httpmoderation.EvidenceInquiryRoute,
+		handler:    httpmoderation.NewAdminEvidence(deps.Moderation, moderation.EvidenceInquiry, deps.Logger),
 		permission: adminperm.ModerationCaseInquiryEvidenceGet,
 	}}
 }
@@ -618,8 +619,8 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if err != nil {
 		return nil, err
 	}
-	contentSource := httpseller.NewContentSource(deps.Social, deps.IM, deps.Review)
-	sellerApp, err := httpseller.NewApp(sellerAppModule{deps.Seller, deps.Moderation}, deps.Shipping, deps.Catalog, deps.Payment, deps.ClosingOrders, deps.Buyer, deps.Images, dashboard, stats, contentSource, deps.WebOrigin, blocking, deps.Delegation, deps.Idempotency, deps.Logger)
+	contentSource := measurepb.NewContentSource(deps.Social, deps.IM, deps.Review)
+	sellerApp, err := httpseller.NewApp(deps.Seller, deps.Moderation, deps.Shipping, deps.Catalog, deps.Payment, deps.ClosingOrders, deps.Buyer, deps.Images, dashboard, stats, contentSource, deps.WebOrigin, blocking, deps.Delegation, deps.Idempotency, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
@@ -627,7 +628,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if err != nil {
 		return nil, err
 	}
-	add(adminsellerconnect.NewSellerAdminServiceHandler(httpseller.NewAdmin(sellerAdminModule{deps.Seller, deps.Moderation}, deps.Shipping, deps.Images, deps.Payment, contentSource, deps.Logger), opts...))
+	add(adminsellerconnect.NewSellerAdminServiceHandler(httpseller.NewAdmin(deps.Seller, deps.Moderation, deps.Shipping, deps.Images, deps.Payment, contentSource, deps.Logger), opts...))
 	add(sellerconnect.NewSellerPublicServiceHandler(sellerPublic, opts...))
 	add(sellerconnect.NewSellerAppServiceHandler(sellerApp, append(slices.Clone(opts), connect.WithInterceptors(sellerDelegated, acting))...))
 	moderationAdmin, err := httpmoderation.NewAdmin(httpmoderation.AdminDeps{

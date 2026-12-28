@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/genproto/googleapis/type/date"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
@@ -81,12 +81,7 @@ type dashboardPeriod struct {
 func (p dashboardPeriod) window() SalesWindow { return SalesWindow{Start: p.start, End: p.end} }
 
 func (p dashboardPeriod) proto() *pb.DashboardPeriod {
-	return &pb.DashboardPeriod{FirstDate: ProtoDate(p.start), LastDate: ProtoDate(p.end.AddDate(0, 0, -1))}
-}
-
-func ProtoDate(t time.Time) *date.Date {
-	y, m, d := t.Date()
-	return &date.Date{Year: int32(y), Month: int32(m), Day: int32(d)} //nolint:gosec // 年月日在 int32 範圍內
+	return &pb.DashboardPeriod{FirstDate: rpc.ProtoDate(p.start), LastDate: rpc.ProtoDate(p.end.AddDate(0, 0, -1))}
 }
 
 func dashboardPeriods(now time.Time) (current, previous dashboardPeriod) {

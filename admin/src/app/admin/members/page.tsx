@@ -103,7 +103,7 @@ const MemberList: React.FC = () => {
 	const page = currentPage(pageTokens);
 	const totalPages = pageCount(
 		enforced
-			? Number(enforcedQuery.data?.totalCount ?? 0)
+			? (enforcedQuery.data?.totalSize ?? 0)
 			: (listQuery.data?.totalSize ?? 0),
 		pageSize,
 	);

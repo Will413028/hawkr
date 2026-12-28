@@ -2,7 +2,7 @@
 
 import type { MatchReview } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import type { ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import type { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { useState } from "react";
 import { violationSeverityText } from "@/app/admin/merchants/[id]/measure";
 import { VIOLATION_SEVERITY_OPTIONS } from "@/app/admin/merchants/[id]/violation-measure";

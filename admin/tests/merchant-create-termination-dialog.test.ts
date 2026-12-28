@@ -13,17 +13,17 @@ import {
 	TerminationOptionSchema,
 	TerminationViolationRequirement,
 	ViolationSchema,
+	ViolationStatus,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-
 import {
 	MeasurePeriodSchema,
 	MeasureRequestKind,
 	MeasureRequestState,
 	MeasureState,
 	TerminationGround,
-	ViolationStatus,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+
 import { QueryClient } from "@tanstack/react-query";
 import { JSDOM } from "jsdom";
 

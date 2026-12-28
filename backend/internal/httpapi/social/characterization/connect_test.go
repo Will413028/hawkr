@@ -11,6 +11,8 @@ import (
 	"sync"
 	"uuid"
 
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+
 	adminmoderationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 
 	"connectrpc.com/connect"
@@ -105,9 +107,9 @@ func (d *connectDriver) ModeratePost(ctx context.Context, c ch.Caller, postID st
 	res, err := g.CreateMeasure(ctx, connect.NewRequest(&adminmoderationpb.CreateMeasureRequest{
 		RequestId: uuid.NewV4().String(), Subject: &adminmoderationpb.CreateMeasureRequest_StoreId{StoreId: storeID}, Statement: reason, Note: reason,
 		Measure: &adminmoderationpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminmoderationpb.ContentTakedownInput{
-			Contents: []*sellerpb.ContentRef{{Kind: sellerpb.ContentKind_CONTENT_KIND_POST, Id: postID}},
+			Contents: []*modsharedpb.ContentRef{{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: postID}},
 			Violation: &adminmoderationpb.ViolationBasis{Finding: &adminmoderationpb.NewFinding{
-				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: sellerpb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
+				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
 			}},
 		}},
 	}))

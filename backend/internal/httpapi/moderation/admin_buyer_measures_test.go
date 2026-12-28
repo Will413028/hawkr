@@ -7,13 +7,14 @@ import (
 	"testing"
 	"time"
 
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	sellerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 )
 
@@ -22,7 +23,7 @@ func (s *adminStack) restrictForCase(ctx context.Context, t *testing.T, w world)
 	res, err := s.admin.CreateMeasure(ctx, connect.NewRequest(&adminpb.CreateMeasureRequest{
 		Subject: &adminpb.CreateMeasureRequest_BuyerId{BuyerId: rpc.FormatID(w.commentAuthor)}, CaseId: w.commentOpen, Statement: "限制發言",
 		Measure: &adminpb.CreateMeasureRequest_Buyer{Buyer: &adminpb.BuyerMeasureSpec{
-			Category: commonpb.PolicyCategory_POLICY_CATEGORY_HARASSMENT, Severity: sellerpb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
+			Category: commonpb.PolicyCategory_POLICY_CATEGORY_HARASSMENT, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
 			Kind: &adminpb.BuyerMeasureSpec_Restriction{Restriction: &adminpb.BuyerPeriod{Period: &adminpb.BuyerPeriod_UntilLifted{UntilLifted: true}}},
 		}},
 	}))
@@ -67,7 +68,7 @@ func TestAWrongCaseBoundBuyerRestrictionCanBeRevokedAndTheCaseConcluded(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Msg.GetMeasure().GetState() != sellerpb.MeasureState_MEASURE_STATE_REVOKED || res.Msg.GetMeasure().GetCanRevoke() {
+	if res.Msg.GetMeasure().GetState() != modsharedpb.MeasureState_MEASURE_STATE_REVOKED || res.Msg.GetMeasure().GetCanRevoke() {
 		t.Fatalf("撤銷後 = %v", res.Msg.GetMeasure())
 	}
 	if n := s.count(t, "SELECT count(*) FROM adminaudit.records WHERE target_id = $1 AND action LIKE '%RevokeMeasure'", m.GetId()); n != 1 {

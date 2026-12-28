@@ -30,19 +30,19 @@
     {
       "id": "seller-owner-contents-ignores-full",
       "stack": "go",
-      "file": "backend/internal/httpapi/seller/content_source.go",
+      "file": "backend/internal/httpapi/internal/measurepb/source.go",
       "old": "\t\t\tbody := r.Content.Body\n\t\t\tif !full {\n\t\t\t\tbody = moderation.Excerpt(body)\n\t\t\t}\n\t\t\te := Evidence{State: moderation.SnapshotCaptured, Body: body, AuthoredAt: r.Content.AuthoredAt, ImageCount: imageCount(len(r.Content.Images))}\n\t\t\tif r.Kind == contentkind.ForumEntry {",
       "new": "\t\t\tbody := r.Content.Body\n\t\t\tif true {\n\t\t\t\tbody = moderation.Excerpt(body)\n\t\t\t}\n\t\t\te := Evidence{State: moderation.SnapshotCaptured, Body: body, AuthoredAt: r.Content.AuthoredAt, ImageCount: imageCount(len(r.Content.Images))}\n\t\t\tif r.Kind == contentkind.ForumEntry {",
-      "test": "internal/httpapi/seller ^TestOwnerContentsUsesExcerptsForListsAndSnapshotsForDetail$",
+      "test": "internal/httpapi/internal/measurepb ^TestOwnerContentsUsesExcerptsForListsAndSnapshotsForDetail$",
       "why": "OwnerContents 不依 full 選擇 excerpt 或完整快照路徑"
     },
     {
       "id": "seller-owner-contents-calls-empty-review",
       "stack": "go",
-      "file": "backend/internal/httpapi/seller/content_source.go",
+      "file": "backend/internal/httpapi/internal/measurepb/source.go",
       "old": "\tif len(reviewRefs) > 0 {\n\t\trows, err := o.review.EvidenceSnapshotsByIDs(ctx, reviewRefs)",
       "new": "\tif true {\n\t\trows, err := o.review.EvidenceSnapshotsByIDs(ctx, reviewRefs)",
-      "test": "internal/httpapi/seller ^TestOwnerContentsQueriesOnlyInvolvedOwners$",
+      "test": "internal/httpapi/internal/measurepb ^TestOwnerContentsQueriesOnlyInvolvedOwners$",
       "why": "review measure evidence 查詢即使沒有 REVIEW_REPLY 內容也會呼叫 owner。"
     },
     {
@@ -184,8 +184,8 @@
       "id": "product-takedown-kind",
       "stack": "admin",
       "file": "admin/src/app/admin/posts/post-actions.ts",
-      "old": "return ContentKind.PRODUCT;",
-      "new": "return ContentKind.POST;",
+      "old": "return SubjectKind.PRODUCT;",
+      "new": "return SubjectKind.POST;",
       "test": "tests/product-takedown-dialog.test.ts 商品下架送出 CONTENT_TAKEDOWN",
       "why": "商品下架 request 的內容種類被換成 POST；request-shape 測試必須失敗。"
     },
@@ -363,10 +363,10 @@
     {
       "id": "seller-contentmatch-system-actor-is-output-as-system",
       "stack": "go",
-      "file": "backend/internal/httpapi/seller/governance_measures.go",
+      "file": "backend/internal/httpapi/internal/measurepb/measure.go",
       "old": "return &modpb.MeasureActor{Actor: &modpb.MeasureActor_SystemCause{SystemCause: rpc.EnumToProto[modpb.MeasureSystemCause](*actor.SystemCause)}}",
       "new": "return &modpb.MeasureActor{Actor: &modpb.MeasureActor_AdminId{AdminId: \"\"}}",
-      "test": "internal/httpapi/seller ^TestAdminMeasureOutputsContentMatchSystemActors$",
+      "test": "internal/httpapi/internal/measurepb ^TestAdminMeasureOutputsContentMatchSystemActors$",
       "why": "讀取系統建立的措施必須輸出 systemCause oneof，不能輸出管理員作者或空作者。"
     },
     {

@@ -3,7 +3,10 @@ import test from "node:test";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport, type Transport } from "@connectrpc/connect";
-import { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import {
+	MeasureKind,
+	ViolationStatus,
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import {
 	CaseDecision,
 	type CaseFindingSchema,
@@ -15,14 +18,12 @@ import {
 	type DecideCaseRequest,
 	ModerationAdminService,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import {
 	MeasureState,
 	ViolationSeverity,
-	ViolationStatus,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
 	bodyText,
 	buttonByText,
@@ -50,16 +51,11 @@ const T0 = Date.UTC(2026, 10, 1);
 function kase(patch: MessageInitShape<typeof CaseSchema> = {}) {
 	const init = {
 		id: "case-1",
-		target: { kind: ReportTargetKind.COMMENT, id: "comment-1" },
+		target: { kind: SubjectKind.COMMENT, id: "comment-1" },
 		state: CaseState.OPEN,
 		createTime: timestampFromMs(T0),
 		etag: "etag-7",
 		canDecide: patch.state !== CaseState.CLOSED,
-		creatableMeasureKinds: [
-			MeasureKind.WARNING,
-			MeasureKind.BUYER_RESTRICTION,
-			MeasureKind.ACCOUNT_SUSPENSION,
-		],
 		...patch,
 	};
 	return create(CaseSchema, init as MessageInitShape<typeof CaseSchema>);
@@ -114,9 +110,19 @@ function setup(
 		service(ModerationAdminService, {
 			listCaseNotes: () => ({ notes: [] }),
 			listCaseInquiries: () => ({ inquiries: [] }),
+			listCaseReports: () => ({ reports: [...reports].reverse() }),
 			getCase: () => {
 				reads++;
-				return { case: current(), reports, ...records() };
+				return {
+					case: current(),
+					canCreateMeasure: true,
+					creatableMeasureKinds: [
+						MeasureKind.WARNING,
+						MeasureKind.BUYER_RESTRICTION,
+						MeasureKind.ACCOUNT_SUSPENSION,
+					],
+					...records(),
+				};
 			},
 			decideCase: (req: DecideCaseRequest) => {
 				decides.push(req);

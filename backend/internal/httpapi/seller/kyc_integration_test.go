@@ -12,6 +12,8 @@ import (
 	"time"
 	"uuid"
 
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -487,11 +489,11 @@ func TestAnAccountWithNoOpenStoreCanListGetAndAppealItsOwnMeasures(t *testing.T)
 
 	list, err := f.app.ListMyMeasures(ctx, connect.NewRequest(&pb.ListMyMeasuresRequest{}))
 	if err != nil || len(list.Msg.GetMeasures()) != 1 || list.Msg.GetMeasures()[0].GetId() != id || list.Msg.GetMeasures()[0].GetStatement() != "商品說明不實" ||
-		list.Msg.GetMeasures()[0].GetState() != pb.MeasureState_MEASURE_STATE_ISSUED || !list.Msg.GetMeasures()[0].GetCanAppeal() {
+		list.Msg.GetMeasures()[0].GetState() != modsharedpb.MeasureState_MEASURE_STATE_ISSUED || !list.Msg.GetMeasures()[0].GetCanAppeal() {
 		t.Fatalf("list=%v err=%v", list, err)
 	}
 	got, err := f.app.GetMyMeasure(ctx, connect.NewRequest(&pb.GetMyMeasureRequest{MeasureId: id}))
-	if err != nil || len(got.Msg.GetMeasure().GetRequests()) != 0 || got.Msg.GetMeasure().GetState() != pb.MeasureState_MEASURE_STATE_ISSUED {
+	if err != nil || len(got.Msg.GetMeasure().GetRequests()) != 0 || got.Msg.GetMeasure().GetState() != modsharedpb.MeasureState_MEASURE_STATE_ISSUED {
 		t.Fatalf("got=%v err=%v", got, err)
 	}
 
@@ -524,7 +526,7 @@ func TestAnAccountWithNoOpenStoreCanListGetAndAppealItsOwnMeasures(t *testing.T)
 		t.Fatal(err)
 	}
 	a := appealed.Msg.GetMeasure().GetRequests()[0]
-	if a.GetKind() != pb.MeasureRequestKind_MEASURE_REQUEST_KIND_APPEAL || a.GetState() != pb.MeasureRequestState_MEASURE_REQUEST_STATE_PENDING || a.GetReason() != "我已經下架該商品" || a.GetSubmitTime() == nil || appealed.Msg.GetMeasure().GetCanAppeal() {
+	if a.GetKind() != modsharedpb.MeasureRequestKind_MEASURE_REQUEST_KIND_APPEAL || a.GetState() != modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_PENDING || a.GetReason() != "我已經下架該商品" || a.GetSubmitTime() == nil || appealed.Msg.GetMeasure().GetCanAppeal() {
 		t.Fatalf("appeal=%v", a)
 	}
 	_, err = f.app.SubmitAppeal(ctx, connect.NewRequest(&pb.SubmitAppealRequest{MeasureId: id, Etag: appealed.Msg.GetMeasure().GetEtag(), Reason: "再申訴一次"}))
@@ -549,7 +551,7 @@ func TestASuspendedSellerCanStillAppeal(t *testing.T) {
 	if err != nil || !store.Msg.GetSuspended() {
 		t.Fatalf("suspended=%v err=%v", store.Msg.GetSuspended(), err)
 	}
-	active, err := f.app.ListMyMeasures(ctx, connect.NewRequest(&pb.ListMyMeasuresRequest{State: pb.MeasureState_MEASURE_STATE_ACTIVE}))
+	active, err := f.app.ListMyMeasures(ctx, connect.NewRequest(&pb.ListMyMeasuresRequest{State: modsharedpb.MeasureState_MEASURE_STATE_ACTIVE}))
 	if err != nil || len(active.Msg.GetMeasures()) != 1 || active.Msg.GetMeasures()[0].GetId() != id || active.Msg.GetMeasures()[0].GetPeriod().GetEndTime() == nil {
 		t.Fatalf("active=%v err=%v", active, err)
 	}
@@ -625,7 +627,7 @@ func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 	gov := adminmoderationconnect.NewModerationAdminServiceClient(f.http, f.base, clientOptions(f.adminTok)...)
 	decide := func(etag string) (*connect.Response[modpb.DecideAppealResponse], error) {
 		return gov.DecideAppeal(ctx, connect.NewRequest(&modpb.DecideAppealRequest{
-			RequestId: appealed.Msg.GetMeasure().GetRequests()[0].GetId(), Etag: etag, Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "證據不足",
+			RequestId: appealed.Msg.GetMeasure().GetRequests()[0].GetId(), Etag: etag, Decision: modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "證據不足",
 		}))
 	}
 	_, err = decide("")
@@ -650,7 +652,7 @@ func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 	}
 	_, err = decide(fresh)
 	wantCode(t, err, connect.CodeAborted, "VERSION_CONFLICT")
-	if got := read(); got.GetRequests()[0].GetState() != pb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED {
+	if got := read(); got.GetRequests()[0].GetState() != modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED {
 		t.Fatalf("read=%v", got)
 	}
 	afterDecide := decided.Msg.GetMeasure().GetEtag()
@@ -672,7 +674,7 @@ func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 	}
 	_, err = revoke(afterDecide)
 	wantCode(t, err, connect.CodeAborted, "VERSION_CONFLICT")
-	if read().GetState() != pb.MeasureState_MEASURE_STATE_REVOKED || revoked.Msg.GetMeasure().GetState() != pb.MeasureState_MEASURE_STATE_REVOKED {
+	if read().GetState() != modsharedpb.MeasureState_MEASURE_STATE_REVOKED || revoked.Msg.GetMeasure().GetState() != modsharedpb.MeasureState_MEASURE_STATE_REVOKED {
 		t.Fatal("撤銷重送不能寫入")
 	}
 }

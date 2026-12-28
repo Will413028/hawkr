@@ -100,11 +100,11 @@ func TestUnknownValuesHaveNoText(t *testing.T) {
 		t.Errorf("SellerMeasureTitleRisk(FRAUD) = %q, %v", got, ok)
 	}
 	for kind, want := range map[string]string{"SUSPENSION": "停權中", "TERMINATION": "合作已終止", "NOPE": "生效中", "": "生效中", "CONTENT_TAKEDOWN": "生效中"} {
-		if got, _ := For(ZhTW).SellerMeasureState("ACTIVE", kind); got.String() != want {
+		if got, _ := For(ZhTW).ModerationMeasureState("ACTIVE", kind); got.String() != want {
 			t.Errorf("ACTIVE + %q = %q，要 %q", kind, got, want)
 		}
 	}
-	if got, _ := For(ZhTW).SellerMeasureState("ISSUED", "CONTENT_TAKEDOWN"); got.String() != "已發出" {
+	if got, _ := For(ZhTW).ModerationMeasureState("ISSUED", "CONTENT_TAKEDOWN"); got.String() != "已發出" {
 		t.Errorf("ISSUED + CONTENT_TAKEDOWN = %q", got)
 	}
 	if got, ok := For(ZhTW).SellerMeasureKind("CONTENT_TAKEDOWN"); !ok || got.String() != "內容下架" {
@@ -141,10 +141,10 @@ func TestEveryPolicyCategoryHasACatalogName(t *testing.T) {
 }
 
 func TestOmitByAudience(t *testing.T) {
-	if got, ok := For(ZhTW).SellerMeasureRequestStateWithKind("CLOSED", "APPEAL"); ok {
+	if got, ok := For(ZhTW).ModerationMeasureRequestStateWithKind("CLOSED", "APPEAL"); ok {
 		t.Errorf("賣家端不顯示 CLOSED，得到 %q", got)
 	}
-	if got, ok := Staff().SellerMeasureRequestStateWithKind("CLOSED", "APPEAL"); !ok || got.String() != "申覆已結案" {
+	if got, ok := Staff().ModerationMeasureRequestStateWithKind("CLOSED", "APPEAL"); !ok || got.String() != "申覆已結案" {
 		t.Errorf("staff CLOSED = %q, %v", got, ok)
 	}
 }

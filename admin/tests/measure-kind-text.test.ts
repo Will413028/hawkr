@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import { ReviewQueueItemKind } from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb";
-import { MeasureState } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { MeasureState } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { adminModerationMeasureKindLabel } from "@hawkr/ui-text/keys";
 import { formatStaff } from "@hawkr/ui-text/zh-TW";
 import {

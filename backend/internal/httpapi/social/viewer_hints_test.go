@@ -4,8 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
 	"uuid"
+
+	"connectrpc.com/connect"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"

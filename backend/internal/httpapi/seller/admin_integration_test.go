@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+
 	adminmoderationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
@@ -293,11 +295,11 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if grounds := terminationGrounds(got.Msg); !got.Msg.GetCanCreateTermination() || !slices.Contains(grounds, pb.TerminationGround_TERMINATION_GROUND_NOTICE) ||
-		slices.Contains(grounds, pb.TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT) {
+	if grounds := terminationGrounds(got.Msg); !got.Msg.GetCanCreateTermination() || !slices.Contains(grounds, modsharedpb.TerminationGround_TERMINATION_GROUND_NOTICE) ||
+		slices.Contains(grounds, modsharedpb.TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT) {
 		t.Fatalf("開著的店可以建立終止（含預告、不含關聯帳號）：%v", grounds)
 	}
-	seen := map[pb.TerminationGround]bool{}
+	seen := map[modsharedpb.TerminationGround]bool{}
 	for _, o := range got.Msg.GetAvailableTerminations() {
 		if seen[o.GetGround()] {
 			t.Fatalf("事由 %v 重複：%v", o.GetGround(), got.Msg.GetAvailableTerminations())
@@ -307,17 +309,17 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 			t.Fatalf("事由 %v 的說明句語系 = %q，期望 zh-TW", o.GetGround(), o.GetExplanation().GetLocale())
 		}
 		wantReq := modpb.TerminationViolationRequirement_TERMINATION_VIOLATION_REQUIREMENT_OPTIONAL
-		if o.GetGround() == pb.TerminationGround_TERMINATION_GROUND_NOTICE {
+		if o.GetGround() == modsharedpb.TerminationGround_TERMINATION_GROUND_NOTICE {
 			wantReq = modpb.TerminationViolationRequirement_TERMINATION_VIOLATION_REQUIREMENT_FORBIDDEN
-		} else if o.GetGround() == pb.TerminationGround_TERMINATION_GROUND_MATERIAL_BREACH {
+		} else if o.GetGround() == modsharedpb.TerminationGround_TERMINATION_GROUND_MATERIAL_BREACH {
 			wantReq = modpb.TerminationViolationRequirement_TERMINATION_VIOLATION_REQUIREMENT_REQUIRED
 		}
 		if o.GetViolationRequirement() != wantReq {
 			t.Fatalf("事由 %v 的 violation_requirement = %v，期望 %v", o.GetGround(), o.GetViolationRequirement(), wantReq)
 		}
-		if o.GetGround() != pb.TerminationGround_TERMINATION_GROUND_NOTICE {
+		if o.GetGround() != modsharedpb.TerminationGround_TERMINATION_GROUND_NOTICE {
 			wantMsg := "立即生效：店家暫停營業。"
-			if o.GetGround() == pb.TerminationGround_TERMINATION_GROUND_MATERIAL_BREACH {
+			if o.GetGround() == modsharedpb.TerminationGround_TERMINATION_GROUND_MATERIAL_BREACH {
 				wantMsg = "立即生效：店家暫停營業。必須引用至少一筆未撤銷、已存在 7 日以上的認定。"
 			}
 			if o.GetEffectiveTime() != nil || o.GetExplanation().GetMessage() != wantMsg {
@@ -334,7 +336,7 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 			t.Fatalf("預告終止的說明句 = %q，期望 %q", o.GetExplanation().GetMessage(), want)
 		}
 	}
-	if !seen[pb.TerminationGround_TERMINATION_GROUND_NOTICE] {
+	if !seen[modsharedpb.TerminationGround_TERMINATION_GROUND_NOTICE] {
 		t.Fatalf("沒有預告終止：%v", got.Msg.GetAvailableTerminations())
 	}
 	if err := f.moderation.Sanctions().EffectTermination(ctx, created.Measure.ID); err != nil {
@@ -366,7 +368,7 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 		t.Fatalf("active measures=%+v", got.Msg.GetActiveMeasures())
 	}
 	if grounds := terminationGrounds(got.Msg); !got.Msg.GetCanCreateTermination() || len(grounds) != 9 ||
-		slices.Contains(grounds, pb.TerminationGround_TERMINATION_GROUND_NOTICE) {
+		slices.Contains(grounds, modsharedpb.TerminationGround_TERMINATION_GROUND_NOTICE) {
 		t.Fatalf("已關閉的店仍可建立 21.3 事由（T5b），預告終止不行：%v", grounds)
 	}
 	account, err := f.id.Account(ctx, accountID)
@@ -729,7 +731,7 @@ func TestGetStoreAndListStoresShowNoSuspensionAfterAnEarlierStintMeasureEnds(t *
 		t.Fatalf("not suspended=%v", free)
 	}
 	historical, err := f.governance.GetMeasure(ctx, connect.NewRequest(&modpb.GetMeasureRequest{Id: id.String()}))
-	if err != nil || historical.Msg.GetMeasure().GetState() != pb.MeasureState_MEASURE_STATE_ENDED {
+	if err != nil || historical.Msg.GetMeasure().GetState() != modsharedpb.MeasureState_MEASURE_STATE_ENDED {
 		t.Fatalf("historical=%v err=%v", historical, err)
 	}
 	after, err := f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: sid(newID)}))
@@ -775,8 +777,8 @@ func TestGetStoreListsEveryEffectiveSuspensionOfTheAccountAndNothingElse(t *test
 	}
 }
 
-func terminationGrounds(r *adminsellerpb.GetStoreResponse) []pb.TerminationGround {
-	out := make([]pb.TerminationGround, 0, len(r.GetAvailableTerminations()))
+func terminationGrounds(r *adminsellerpb.GetStoreResponse) []modsharedpb.TerminationGround {
+	out := make([]modsharedpb.TerminationGround, 0, len(r.GetAvailableTerminations()))
 	for _, o := range r.GetAvailableTerminations() {
 		out = append(out, o.GetGround())
 	}
@@ -818,7 +820,7 @@ func TestGetMeasureLinkedAccountCarriesTheLinkedTerminationOption(t *testing.T) 
 	for _, s := range []seller.Store{sB, sC} {
 		l := linked[sid(s.StoreID)]
 		o := l.GetTerminationOption()
-		if !l.GetCanCreateLinkedTermination() || o.GetGround() != pb.TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT || o.GetEffectiveTime() != nil ||
+		if !l.GetCanCreateLinkedTermination() || o.GetGround() != modsharedpb.TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT || o.GetEffectiveTime() != nil ||
 			o.GetExplanation().GetLocale() != "zh-TW" ||
 			o.GetExplanation().GetMessage() != "立即生效：店家暫停營業。來源措施撤銷時，這筆會一併撤銷。賣家可對這筆單獨申覆。" ||
 			o.GetViolationRequirement() != modpb.TerminationViolationRequirement_TERMINATION_VIOLATION_REQUIREMENT_FORBIDDEN {
@@ -866,12 +868,12 @@ func TestAdminCreatesAContentTakedownOverConnect(t *testing.T) {
 	req := &modpb.CreateMeasureRequest{
 		RequestId: uuid.New().String(), Subject: &modpb.CreateMeasureRequest_StoreId{StoreId: sid(s.StoreID)}, Statement: "貼文含垃圾訊息", Note: "內部紀錄",
 		Measure: &modpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &modpb.ContentTakedownInput{
-			Contents: []*pb.ContentRef{
-				{Kind: pb.ContentKind_CONTENT_KIND_FORUM_ENTRY, Id: forum.String()},
-				{Kind: pb.ContentKind_CONTENT_KIND_POST, Id: post.String()},
+			Contents: []*modsharedpb.ContentRef{
+				{Kind: commonpb.SubjectKind_SUBJECT_KIND_FORUM_ENTRY, Id: forum.String()},
+				{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: post.String()},
 			},
 			Violation: &modpb.ViolationBasis{Finding: &modpb.NewFinding{
-				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
+				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
 		}},
 	}
 	created, err := f.governance.CreateMeasure(ctx, connect.NewRequest(req))
@@ -879,9 +881,9 @@ func TestAdminCreatesAContentTakedownOverConnect(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := created.Msg.GetMeasure()
-	if m.GetKind() != modpb.MeasureKind_MEASURE_KIND_CONTENT_TAKEDOWN || m.GetState() != pb.MeasureState_MEASURE_STATE_ISSUED || m.GetEndTime() != nil ||
+	if m.GetKind() != modpb.MeasureKind_MEASURE_KIND_CONTENT_TAKEDOWN || m.GetState() != modsharedpb.MeasureState_MEASURE_STATE_ISSUED || m.GetEndTime() != nil ||
 		len(m.GetFindings()) != 1 || m.GetFindings()[0].GetCategory() != commonpb.PolicyCategory_POLICY_CATEGORY_SPAM ||
-		len(m.GetContents()) != 2 || m.GetContents()[0].GetKind() != pb.ContentKind_CONTENT_KIND_FORUM_ENTRY || m.GetContents()[0].GetId() != forum.String() ||
+		len(m.GetContents()) != 2 || m.GetContents()[0].GetKind() != commonpb.SubjectKind_SUBJECT_KIND_FORUM_ENTRY || m.GetContents()[0].GetId() != forum.String() ||
 		m.GetContents()[1].GetId() != post.String() || m.GetCanEnd() || m.GetCanExtend() || !m.GetCanRevoke() ||
 		len(m.GetEndUnavailabilities()) != 1 || m.GetEndUnavailabilities()[0].GetReason() != modpb.MeasureActionUnavailableReason_MEASURE_ACTION_UNAVAILABLE_REASON_CONTENT_TAKEDOWN_REVOKE_ONLY {
 		t.Fatalf("measure=%v", m)

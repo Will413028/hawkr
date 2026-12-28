@@ -1,23 +1,24 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import {
+	MeasureKind,
+	ViolationStatus,
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import {
 	type Case,
 	CaseDecision,
 	type CaseFinding,
 	type CaseMeasure,
 	CaseMeasureRelation,
-	type CaseReport,
 	type DecideCaseRequestSchema,
 	type ReportedContentSnapshot,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import {
 	MeasureState,
 	ViolationSeverity,
-	ViolationStatus,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import { fromLocalInput } from "@/app/admin/merchants/[id]/measure";
 import { VIOLATION_SEVERITY_OPTIONS } from "@/app/admin/merchants/[id]/violation-measure";
@@ -48,10 +49,13 @@ const BUYER_ACTION_KIND: Partial<Record<DecideAction, MeasureKind>> = {
 	ban: MeasureKind.ACCOUNT_SUSPENSION,
 };
 
-export function decideActions(kase: Case): DecideAction[] {
+export function decideActions(
+	kase: Case,
+	creatableMeasureKinds: readonly MeasureKind[],
+): DecideAction[] {
 	return actionsFor(kase.target?.kind ?? 0).filter((action) => {
 		const kind = BUYER_ACTION_KIND[action];
-		return kind === undefined || kase.creatableMeasureKinds.includes(kind);
+		return kind === undefined || creatableMeasureKinds.includes(kind);
 	});
 }
 
@@ -96,31 +100,25 @@ export interface SubmissionChoice {
 }
 
 export function takedownSubmissions(
-	reports: readonly CaseReport[],
 	snapshots: readonly ReportedContentSnapshot[],
 ): SubmissionChoice[] {
-	return reports.flatMap((report) =>
-		report.submissions.flatMap((submission) => {
-			const index = snapshots.findIndex(
-				(s) => s.id === submission.snapshotId && s.content.case === "product",
-			);
-			if (index < 0) return [];
-			return [
-				{
-					key: `${report.id}:${submission.seq}`,
-					reportId: report.id,
-					seq: submission.seq,
-					label: `${reporterText(report)}・${submissionName(submission.seq)}・${timeText(submission.createTime)}・快照 ${index + 1}`,
-				},
-			];
-		}),
-	);
+	return snapshots.flatMap((snapshot, index) => {
+		const latest = snapshot.latestSubmission;
+		if (snapshot.content.case !== "product" || !latest?.ref) return [];
+		const { reportId, seq } = latest.ref;
+		return [
+			{
+				key: `${reportId}:${seq}`,
+				reportId,
+				seq,
+				label: `${reporterText(latest)}・${submissionName(seq)}・${timeText(latest.createTime)}・快照 ${index + 1}`,
+			},
+		];
+	});
 }
 
 export function needsSubmission(kase: Case, action: DecideForm["action"]) {
-	return (
-		action === "takedown" && kase.target?.kind === ReportTargetKind.PRODUCT
-	);
+	return action === "takedown" && kase.target?.kind === SubjectKind.PRODUCT;
 }
 
 export function needsPeriod(action: DecideAction | ""): boolean {
@@ -155,6 +153,7 @@ export const EMPTY_DECIDE_FORM: DecideForm = {
 
 export function validateDecide(
 	kase: Case,
+	creatableMeasureKinds: readonly MeasureKind[],
 	form: DecideForm,
 	recorded: boolean,
 	now: Date,
@@ -166,7 +165,10 @@ export function validateDecide(
 	if (form.decision !== CaseDecision.VIOLATION) return "請選擇決定。";
 	const kind = kase.target?.kind ?? 0;
 	if (form.action === "record" && recorded) return undefined;
-	if (form.action === "" || !decideActions(kase).includes(form.action)) {
+	if (
+		form.action === "" ||
+		!decideActions(kase, creatableMeasureKinds).includes(form.action)
+	) {
 		return "請選擇處置。";
 	}
 	if (!categoriesFor(form.action, kind).includes(form.category)) {

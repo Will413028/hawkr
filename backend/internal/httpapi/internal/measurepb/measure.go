@@ -1,31 +1,17 @@
-package seller
+package measurepb
 
 import (
 	"strconv"
-	"time"
 	"uuid"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
-	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
-
-func ToNote(n moderation.GovernanceNote) *modpb.GovernanceNote {
-	out := &modpb.GovernanceNote{
-		Id: n.ID.String(), Body: n.Body, CreatedByAdminId: rpc.FormatID(n.AdminID), CreateTime: timestamppb.New(n.CreatedAt),
-	}
-	if c := n.SeverityChange; c != nil {
-		out.SeverityChange = &modpb.SeverityChange{
-			FromSeverity: rpc.EnumToProto[pb.ViolationSeverity](c.From), ToSeverity: rpc.EnumToProto[pb.ViolationSeverity](c.To),
-		}
-	}
-	return out
-}
 
 func toRevision(r moderation.MeasureRevision) *modpb.MeasureRevision {
 	out := &modpb.MeasureRevision{
@@ -47,34 +33,6 @@ func ToMeasureActor(actor moderation.MeasureActor) *modpb.MeasureActor {
 	return nil
 }
 
-func ToAdminViolation(v moderation.Violation) *modpb.Violation {
-	out := &modpb.Violation{
-		Id: v.ID.String(), AccountId: rpc.FormatID(v.AccountID),
-		Category: rpc.EnumToProto[commonpb.PolicyCategory](v.Category), Severity: rpc.EnumToProto[pb.ViolationSeverity](v.Severity),
-		Status: rpc.EnumToProto[pb.ViolationStatus](v.Status), OriginMeasureId: v.OriginMeasureID.String(), CreateTime: timestamppb.New(v.CreatedAt),
-	}
-	if v.CaseID != nil {
-		out.CaseId = v.CaseID.String()
-	}
-	if v.StoreID > 0 {
-		out.StoreId = rpc.FormatID(v.StoreID)
-	}
-	if v.EscalatedFrom != nil {
-		out.EscalatedFrom = rpc.EnumToProto[pb.ViolationSeverity](*v.EscalatedFrom)
-	}
-	if v.RevokedReason != nil {
-		out.RevokeReason = rpc.EnumToProto[pb.RevokeReason](*v.RevokedReason)
-	}
-	if v.RevokedAt != nil {
-		out.RevokeTime = timestamppb.New(*v.RevokedAt)
-		out.RevokedBy = ToMeasureActor(v.RevokedBy)
-	}
-	if v.RevokedCascadeFromMeasureID != nil {
-		out.RevokedCascadeFromMeasureId = v.RevokedCascadeFromMeasureID.String()
-	}
-	return out
-}
-
 func toActionUnavailabilities(m moderation.Measure, action moderation.MeasureAction) []*modpb.MeasureActionUnavailability {
 	var out []*modpb.MeasureActionUnavailability
 	for _, r := range m.ActionUnavailableReasons(action) {
@@ -89,8 +47,8 @@ func toActionUnavailabilities(m moderation.Measure, action moderation.MeasureAct
 func ToAdminMeasure(m moderation.Measure) *modpb.Measure {
 	out := &modpb.Measure{
 		Id: m.ID.String(), AccountId: rpc.FormatID(m.AccountID),
-		Kind: rpc.EnumToProto[modpb.MeasureKind](m.Kind), Basis: rpc.EnumToProto[pb.MeasureBasis](m.Basis),
-		Statement: m.Statement, State: rpc.EnumToProto[pb.MeasureState](m.State),
+		Kind: rpc.EnumToProto[modpb.MeasureKind](m.Kind), Basis: rpc.EnumToProto[modsharedpb.MeasureBasis](m.Basis),
+		Statement: m.Statement, State: rpc.EnumToProto[modsharedpb.MeasureState](m.State),
 		Creator:    ToMeasureActor(m.Creator),
 		CreateTime: timestamppb.New(m.CreatedAt), UpdateTime: timestamppb.New(m.UpdatedAt),
 		Etag: rpc.Etag(m.Version), CurrentRevision: m.CurrentRevision,
@@ -109,7 +67,7 @@ func ToAdminMeasure(m moderation.Measure) *modpb.Measure {
 		out.StoreId = rpc.FormatID(m.StoreID)
 	}
 	if m.RiskGround != nil {
-		out.RiskGround = rpc.EnumToProto[pb.RiskGround](*m.RiskGround)
+		out.RiskGround = rpc.EnumToProto[modsharedpb.RiskGround](*m.RiskGround)
 	}
 	if m.EndsAt != nil {
 		out.EndTime = timestamppb.New(*m.EndsAt)
@@ -117,9 +75,9 @@ func ToAdminMeasure(m moderation.Measure) *modpb.Measure {
 	if m.ReviewBy != nil {
 		out.ReviewBy = timestamppb.New(*m.ReviewBy)
 	}
-	out.ReviewDeadline = ToDeadline(m.ReviewDeadline)
+	out.ReviewDeadline = rpc.ToDeadline(m.ReviewDeadline)
 	if m.RevokedReason != nil {
-		out.RevokeReason = rpc.EnumToProto[pb.RevokeReason](*m.RevokedReason)
+		out.RevokeReason = rpc.EnumToProto[modsharedpb.RevokeReason](*m.RevokedReason)
 	}
 	if m.RevokedAt != nil {
 		out.RevokeTime = timestamppb.New(*m.RevokedAt)
@@ -129,14 +87,14 @@ func ToAdminMeasure(m moderation.Measure) *modpb.Measure {
 		out.RevokedCascadeFromMeasureId = m.RevokedCascadeFromMeasureID.String()
 	}
 	if m.Kind.Restrictive() || m.Kind == moderation.MeasureBuyerRestriction || m.Kind == moderation.MeasureAccountSuspension {
-		out.Period = &pb.MeasurePeriod{StartTime: timestamppb.New(m.StartsAt)}
+		out.Period = &modsharedpb.MeasurePeriod{StartTime: timestamppb.New(m.StartsAt)}
 		if m.EndsAt != nil {
 			out.Period.EndTime = timestamppb.New(*m.EndsAt)
 		}
 	}
 	out.CancelUnshippedOrders = m.CancelUnshippedOrders
 	if m.TerminationGround != nil {
-		out.TerminationGround = rpc.EnumToProto[pb.TerminationGround](*m.TerminationGround)
+		out.TerminationGround = rpc.EnumToProto[modsharedpb.TerminationGround](*m.TerminationGround)
 	}
 	if m.Derivation != nil && *m.Derivation == moderation.MeasureDerivationLinkedAccount && m.DerivedFromMeasureID != nil {
 		out.SourceMeasureId = m.DerivedFromMeasureID.String()
@@ -149,7 +107,7 @@ func ToAdminMeasure(m moderation.Measure) *modpb.Measure {
 		out.Findings = append(out.Findings, ToAdminViolation(f))
 	}
 	for _, c := range m.Contents {
-		out.Contents = append(out.Contents, toContentRef(c))
+		out.Contents = append(out.Contents, ContentRef(c))
 	}
 	for _, r := range m.Revisions {
 		out.Revisions = append(out.Revisions, toRevision(r))
@@ -163,9 +121,9 @@ func ToAdminMeasure(m moderation.Measure) *modpb.Measure {
 	return out
 }
 
-func toTerminationOption(e moderation.TerminationEffect) *modpb.TerminationOption {
+func ToTerminationOption(e moderation.TerminationEffect) *modpb.TerminationOption {
 	out := &modpb.TerminationOption{
-		Ground:               rpc.EnumToProto[pb.TerminationGround](e.Ground),
+		Ground:               rpc.EnumToProto[modsharedpb.TerminationGround](e.Ground),
 		Explanation:          rpc.LocalizedMessage(e.Message()),
 		ViolationRequirement: rpc.EnumToProto[modpb.TerminationViolationRequirement](e.Ground.ViolationRequirement()),
 
@@ -186,7 +144,7 @@ func toLinkedAccount(l moderation.LinkedAccount) *modpb.LinkedAccount {
 		out.LinkedMeasureId = l.LinkedMeasureID.String()
 	}
 	if l.TerminationEffect != nil {
-		out.TerminationOption = toTerminationOption(*l.TerminationEffect)
+		out.TerminationOption = ToTerminationOption(*l.TerminationEffect)
 	}
 	out.SharedBankAccountPending = l.SharedBankAccountPending
 	if l.ReviewedAt != nil {
@@ -197,17 +155,17 @@ func toLinkedAccount(l moderation.LinkedAccount) *modpb.LinkedAccount {
 
 func ToAdminRequest(r moderation.MeasureRequest) *modpb.MeasureRequest {
 	out := &modpb.MeasureRequest{
-		Id: r.ID.String(), Kind: rpc.EnumToProto[pb.MeasureRequestKind](r.Kind), State: rpc.EnumToProto[pb.MeasureRequestState](r.State), Reason: r.Reason,
+		Id: r.ID.String(), Kind: rpc.EnumToProto[modsharedpb.MeasureRequestKind](r.Kind), State: rpc.EnumToProto[modsharedpb.MeasureRequestState](r.State), Reason: r.Reason,
 		SubmitTime: timestamppb.New(r.SubmittedAt), DecisionReason: deref(r.DecisionReason),
 		Decider: ToMeasureActor(valueMeasureActor(r.Decider)), Revision: r.Revision,
-		Evidence:       toEvidence(len(r.Evidence), func(i int) string { return requestEvidenceURI(r.ID, i) }),
-		DecideDeadline: ToDeadline(r.DecideDeadline),
+		Evidence:       ToEvidence(len(r.Evidence), func(i int) string { return requestEvidenceURI(r.ID, i) }),
+		DecideDeadline: rpc.ToDeadline(r.DecideDeadline),
 	}
 	if r.DecidedAt != nil {
 		out.DecideTime = timestamppb.New(*r.DecidedAt)
 	}
 	if r.CloseCause != nil {
-		out.CloseCause = rpc.EnumToProto[pb.MeasureRequestCloseCause](*r.CloseCause)
+		out.CloseCause = rpc.EnumToProto[modsharedpb.MeasureRequestCloseCause](*r.CloseCause)
 	}
 	return out
 }
@@ -227,19 +185,11 @@ func toAdminMeasures(items []moderation.Measure) []*modpb.Measure {
 	return out
 }
 
-func OptionalTime(t *timestamppb.Timestamp) *time.Time {
-	if t == nil {
-		return nil
-	}
-	v := t.AsTime()
-	return &v
-}
-
 func requestEvidenceURI(requestID uuid.UUID, position int) string {
 	return "/api/files/admin/moderation/measure_requests/" + requestID.String() + "/evidence/" + strconv.Itoa(position)
 }
 
-func toEvidence(n int, uri func(int) string) []*modpb.Evidence {
+func ToEvidence(n int, uri func(int) string) []*modpb.Evidence {
 	out := make([]*modpb.Evidence, n)
 	for i := range out {
 		out[i] = &modpb.Evidence{Position: int32(i), ViewUri: uri(i)} //nolint:gosec // 佐證最多 MaxEvidence 張
@@ -247,23 +197,41 @@ func toEvidence(n int, uri func(int) string) []*modpb.Evidence {
 	return out
 }
 
-func formatAdminID(id *int64) string {
-	if id == nil {
+func ToAdminViolation(v moderation.Violation) *modpb.Violation {
+	out := &modpb.Violation{
+		Id: v.ID.String(), AccountId: rpc.FormatID(v.AccountID),
+		Category: rpc.EnumToProto[commonpb.PolicyCategory](v.Category), Severity: rpc.EnumToProto[modsharedpb.ViolationSeverity](v.Severity),
+		Status: rpc.EnumToProto[modpb.ViolationStatus](v.Status), OriginMeasureId: v.OriginMeasureID.String(), CreateTime: timestamppb.New(v.CreatedAt),
+	}
+	if v.CaseID != nil {
+		out.CaseId = v.CaseID.String()
+	}
+	if v.StoreID > 0 {
+		out.StoreId = rpc.FormatID(v.StoreID)
+	}
+	if v.EscalatedFrom != nil {
+		out.EscalatedFrom = rpc.EnumToProto[modsharedpb.ViolationSeverity](*v.EscalatedFrom)
+	}
+	if v.RevokedReason != nil {
+		out.RevokeReason = rpc.EnumToProto[modsharedpb.RevokeReason](*v.RevokedReason)
+	}
+	if v.RevokedAt != nil {
+		out.RevokeTime = timestamppb.New(*v.RevokedAt)
+		out.RevokedBy = ToMeasureActor(v.RevokedBy)
+	}
+	if v.RevokedCascadeFromMeasureID != nil {
+		out.RevokedCascadeFromMeasureId = v.RevokedCascadeFromMeasureID.String()
+	}
+	return out
+}
+
+func ContentRef(c moderation.MeasureContent) *modsharedpb.ContentRef {
+	return &modsharedpb.ContentRef{Kind: rpc.EnumToProto[commonpb.SubjectKind](c.Kind), Id: c.ID.String(), SnapshotState: modsharedpb.ContentSnapshotState_CONTENT_SNAPSHOT_STATE_CLEARED}
+}
+
+func deref(s *string) string {
+	if s == nil {
 		return ""
 	}
-	return rpc.FormatID(*id)
-}
-
-func ToDeadline(d *model.Deadline) *commonpb.Deadline {
-	if d == nil {
-		return nil
-	}
-	return &commonpb.Deadline{StartTime: timestamppb.New(d.Start), DueTime: timestamppb.New(d.Due)}
-}
-
-func OptionalTimestamp(t *time.Time) *timestamppb.Timestamp {
-	if t == nil {
-		return nil
-	}
-	return timestamppb.New(*t)
+	return *s
 }

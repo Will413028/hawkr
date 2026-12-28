@@ -1,33 +1,35 @@
 import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
 import {
 	MeasureBasis,
-	MeasureKind,
-	type MeasureRequest,
 	MeasureRequestKind,
 	MeasureRequestState,
 	MeasureState,
-	RemediationUnavailableReason,
 	RevokeReason,
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import {
+	MeasureKind,
+	type MeasureRequest,
+	RemediationUnavailableReason,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	commonPolicyCategory,
+	moderationMeasureBasis,
+	moderationMeasureRequestKindSubmittedNote,
+	moderationMeasureRequestStateWithKind,
+	moderationMeasureState,
+	moderationRevokeReason,
 	sellerMeasureAppealDeadline,
-	sellerMeasureBasis,
 	sellerMeasureMetaKind,
 	sellerMeasureMetaSeverity,
 	sellerMeasureMetaTerminationGround,
 	sellerMeasureRejectionCooldownWarning,
-	sellerMeasureRequestKindSubmittedNote,
 	sellerMeasureRequestReplyNote,
-	sellerMeasureRequestStateWithKind,
-	sellerMeasureState,
 	sellerMeasureTerminationEffective,
 	sellerMeasureTerminationEffectiveEnded,
 	sellerMeasureTerminationNotice,
 	sellerMeasureTitleFallback,
 	sellerMeasureTitleRisk,
 	sellerMeasureTitleRiskFallback,
-	sellerRevokeReason,
 } from "@hawkr/ui-text/keys";
 import type { ChipColor } from "@/components/ui/Chip";
 import { formatTaipeiDateTime } from "@/lib/date/taipei";
@@ -72,7 +74,7 @@ export function measureTitle(
 			);
 		case MeasureBasis.CONTRACT:
 			return (
-				optionalText(ut, sellerMeasureBasis(MeasureBasis.CONTRACT)) ??
+				optionalText(ut, moderationMeasureBasis(MeasureBasis.CONTRACT)) ??
 				ut(sellerMeasureTitleFallback())
 			);
 		default:
@@ -190,7 +192,9 @@ function requestStatusDisplay(
 ): StatusDisplay | undefined {
 	const label = optionalText(
 		ut,
-		sellerMeasureRequestStateWithKind(request.state, { kind: request.kind }),
+		moderationMeasureRequestStateWithKind(request.state, {
+			kind: request.kind,
+		}),
 	);
 	if (label === undefined) return undefined;
 	switch (request.state) {
@@ -224,7 +228,10 @@ function measureStateDisplay(
 	m: Pick<SellerMeasure, "state" | "kind">,
 ): StatusDisplay | undefined {
 	const color = measureStateColor(m.state);
-	const label = optionalText(ut, sellerMeasureState(m.state, { kind: m.kind }));
+	const label = optionalText(
+		ut,
+		moderationMeasureState(m.state, { kind: m.kind }),
+	);
 	return color && label ? { label, color } : undefined;
 }
 
@@ -250,7 +257,7 @@ export function requestNote(
 	if (pending) {
 		return optionalText(
 			ut,
-			sellerMeasureRequestKindSubmittedNote(pending.kind),
+			moderationMeasureRequestKindSubmittedNote(pending.kind),
 		);
 	}
 	const decided = latestDecidedRequest(m);
@@ -268,7 +275,7 @@ export function revokeNote(
 	m: Pick<SellerMeasure, "revokeReason" | "state">,
 ): string | undefined {
 	return m.state === MeasureState.REVOKED && isRevokeNoteReason(m.revokeReason)
-		? optionalText(ut, sellerRevokeReason(m.revokeReason))
+		? optionalText(ut, moderationRevokeReason(m.revokeReason))
 		: undefined;
 }
 

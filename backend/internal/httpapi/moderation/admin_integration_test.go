@@ -13,6 +13,8 @@ import (
 	"time"
 	"uuid"
 
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 
 	"connectrpc.com/connect"
@@ -318,10 +320,10 @@ func TestListCasesFiltersAndPagesThroughTheConnectEntry(t *testing.T) {
 	if closed[0].GetState() != adminpb.CaseState_CASE_STATE_CLOSED || closed[0].GetDecision() != adminpb.CaseDecision_CASE_DECISION_NO_VIOLATION || closed[0].GetResolveTime() == nil {
 		t.Fatalf("已結案的案件欄位：%+v", closed[0])
 	}
-	wantSet(t, "貼文", caseIDs(list(&adminpb.ListCasesRequest{TargetKinds: []pb.ReportTargetKind{pb.ReportTargetKind_REPORT_TARGET_KIND_POST}}).GetCases()), w.postOpen, w.postClosed)
-	wantSet(t, "留言", caseIDs(list(&adminpb.ListCasesRequest{TargetKinds: []pb.ReportTargetKind{pb.ReportTargetKind_REPORT_TARGET_KIND_COMMENT}}).GetCases()), w.commentOpen)
+	wantSet(t, "貼文", caseIDs(list(&adminpb.ListCasesRequest{TargetKinds: []commonpb.SubjectKind{commonpb.SubjectKind_SUBJECT_KIND_POST}}).GetCases()), w.postOpen, w.postClosed)
+	wantSet(t, "留言", caseIDs(list(&adminpb.ListCasesRequest{TargetKinds: []commonpb.SubjectKind{commonpb.SubjectKind_SUBJECT_KIND_COMMENT}}).GetCases()), w.commentOpen)
 	wantSet(t, "進行中的貼文", caseIDs(list(&adminpb.ListCasesRequest{
-		State: adminpb.CaseState_CASE_STATE_OPEN, TargetKinds: []pb.ReportTargetKind{pb.ReportTargetKind_REPORT_TARGET_KIND_POST},
+		State: adminpb.CaseState_CASE_STATE_OPEN, TargetKinds: []commonpb.SubjectKind{commonpb.SubjectKind_SUBJECT_KIND_POST},
 	}).GetCases()), w.postOpen)
 
 	var got []string
@@ -355,9 +357,18 @@ func TestGetCaseAndNotFound(t *testing.T) {
 		t.Fatal(err)
 	}
 	if res.Msg.GetCase().GetId() != w.postOpen || res.Msg.GetCase().GetState() != adminpb.CaseState_CASE_STATE_OPEN || res.Msg.GetCase().GetEtag() == "" ||
-		len(res.Msg.GetReports()) != 1 || res.Msg.GetReports()[0].Outcome != nil {
+		res.Msg.GetCase().GetReportCount() != 1 {
 		t.Fatalf("response = %+v", res.Msg)
 	}
+	reports, err := s.admin.ListCaseReports(t.Context(), connect.NewRequest(&adminpb.ListCaseReportsRequest{CaseId: w.postOpen}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reports.Msg.GetReports()) != 1 || reports.Msg.GetReports()[0].Outcome != nil || reports.Msg.GetNextPageToken() != "" {
+		t.Fatalf("reports = %+v", reports.Msg)
+	}
+	_, err = s.admin.ListCaseReports(t.Context(), connect.NewRequest(&adminpb.ListCaseReportsRequest{CaseId: uuid.New().String()}))
+	wantCode(t, "不存在案件的檢舉", err, connect.CodeNotFound)
 	_, err = s.admin.GetCase(t.Context(), connect.NewRequest(&adminpb.GetCaseRequest{Id: uuid.New().String()}))
 	wantCode(t, "不存在的案件", err, connect.CodeNotFound)
 }
@@ -384,8 +395,15 @@ func TestDecideCaseClosesAndRejectsStaleEtags(t *testing.T) {
 	}
 	c := res.Msg.GetCase()
 	if c.GetState() != adminpb.CaseState_CASE_STATE_CLOSED || c.GetDecision() != adminpb.CaseDecision_CASE_DECISION_NO_VIOLATION || c.GetDecidedBy() == "" ||
-		len(res.Msg.GetReports()) != 1 || res.Msg.GetReports()[0].GetOutcome() != pb.ReportOutcome_REPORT_OUTCOME_NO_VIOLATION {
+		c.GetReportCount() != 1 {
 		t.Fatalf("結案的回應：%+v", res.Msg)
+	}
+	decidedReports, err := s.admin.ListCaseReports(ctx, connect.NewRequest(&adminpb.ListCaseReportsRequest{CaseId: w.postOpen}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(decidedReports.Msg.GetReports()) != 1 || decidedReports.Msg.GetReports()[0].GetOutcome() != pb.ReportOutcome_REPORT_OUTCOME_NO_VIOLATION {
+		t.Fatalf("結案後的檢舉：%+v", decidedReports.Msg)
 	}
 	if n := s.count(t, "SELECT count(*) FROM adminaudit.records WHERE action = $1 AND target_type = 'moderation_case' AND target_id = $2",
 		moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure, w.postOpen); n != 1 {

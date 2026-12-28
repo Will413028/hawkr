@@ -213,7 +213,7 @@ func TestSubmitReportSendsTheCallersBuyerAndRequestIDAndReturnsNoCaseID(t *testi
 	e := newEnv(t, r)
 	commentID, rid := uuid.New(), uuid.New()
 	resp, err := e.client.SubmitReport(context.Background(), signedIn(&pb.SubmitReportRequest{
-		Target:      &pb.ReportTarget{Kind: pb.ReportTargetKind_REPORT_TARGET_KIND_COMMENT, Id: commentID.String()},
+		Target:      &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_COMMENT, Id: commentID.String()},
 		Category:    commonpb.PolicyCategory_POLICY_CATEGORY_SPAM,
 		Description: "廣告",
 		RequestId:   rid.String(),
@@ -242,7 +242,7 @@ func TestSubmitReportSendsTheCallersBuyerAndRequestIDAndReturnsNoCaseID(t *testi
 func TestSubmitReportLimitsOnlyWhatTheModuleCounts(t *testing.T) {
 	req := func() *connect.Request[pb.SubmitReportRequest] {
 		return signedIn(&pb.SubmitReportRequest{
-			Target:   &pb.ReportTarget{Kind: pb.ReportTargetKind_REPORT_TARGET_KIND_COMMENT, Id: uuid.New().String()},
+			Target:   &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_COMMENT, Id: uuid.New().String()},
 			Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, RequestId: uuid.New().String(),
 		})
 	}
@@ -267,7 +267,7 @@ func TestSubmitReportBuyerTargetUsesTheIntegerID(t *testing.T) {
 	r := &fakeReports{}
 	e := newEnv(t, r)
 	_, err := e.client.SubmitReport(context.Background(), signedIn(&pb.SubmitReportRequest{
-		Target:   &pb.ReportTarget{Kind: pb.ReportTargetKind_REPORT_TARGET_KIND_BUYER, Id: "42"},
+		Target:   &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_BUYER, Id: "42"},
 		Category: commonpb.PolicyCategory_POLICY_CATEGORY_HARASSMENT,
 	}))
 	if err != nil || len(r.in) != 1 || r.in[0].Target != (moderation.Target{Kind: moderation.TargetBuyer, BuyerID: 42}) || r.in[0].RequestID != nil {
@@ -278,11 +278,11 @@ func TestSubmitReportBuyerTargetUsesTheIntegerID(t *testing.T) {
 func TestSubmitReportRejectsMalformedTargetsAndRequestIDsBeforeTheModule(t *testing.T) {
 	r := &fakeReports{}
 	e := newEnv(t, r)
-	good := &pb.ReportTarget{Kind: pb.ReportTargetKind_REPORT_TARGET_KIND_POST, Id: uuid.New().String()}
+	good := &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: uuid.New().String()}
 	for name, req := range map[string]*pb.SubmitReportRequest{
 		"沒有種類":                 {Target: &pb.ReportTarget{Id: uuid.New().String()}, Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM},
-		"內容 ID 不是 UUID":        {Target: &pb.ReportTarget{Kind: pb.ReportTargetKind_REPORT_TARGET_KIND_POST, Id: "123"}, Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM},
-		"買家 ID 不是整數":           {Target: &pb.ReportTarget{Kind: pb.ReportTargetKind_REPORT_TARGET_KIND_BUYER, Id: "x"}, Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM},
+		"內容 ID 不是 UUID":        {Target: &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: "123"}, Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM},
+		"買家 ID 不是整數":           {Target: &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_BUYER, Id: "x"}, Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM},
 		"request_id 不是 UUIDv4": {Target: good, Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, RequestId: "not-a-uuid"},
 	} {
 		if _, err := e.client.SubmitReport(context.Background(), signedIn(req)); connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -315,12 +315,12 @@ func TestListMyReportsMapsItemsAndPages(t *testing.T) {
 		t.Fatalf("回 %d 筆", len(got))
 	}
 	a, b := got[0], got[1]
-	if a.GetId() != id1.String() || a.GetTarget().GetKind() != pb.ReportTargetKind_REPORT_TARGET_KIND_POST || a.GetTarget().GetId() != target.String() ||
+	if a.GetId() != id1.String() || a.GetTarget().GetKind() != commonpb.SubjectKind_SUBJECT_KIND_POST || a.GetTarget().GetId() != target.String() ||
 		a.GetCategory() != commonpb.PolicyCategory_POLICY_CATEGORY_SPAM || a.GetDescription() != "廣告" || a.GetOutcome() != pb.ReportOutcome_REPORT_OUTCOME_VIOLATION ||
 		!a.GetCreateTime().AsTime().Equal(at) || !a.GetResolveTime().AsTime().Equal(closed) {
 		t.Fatalf("第一筆：%v", a)
 	}
-	if b.GetTarget().GetKind() != pb.ReportTargetKind_REPORT_TARGET_KIND_BUYER || b.GetTarget().GetId() != "9" || b.Outcome != nil || b.ResolveTime != nil {
+	if b.GetTarget().GetKind() != commonpb.SubjectKind_SUBJECT_KIND_BUYER || b.GetTarget().GetId() != "9" || b.Outcome != nil || b.ResolveTime != nil {
 		t.Fatalf("第二筆：%v", b)
 	}
 	if r.gotBuyer != 7 || r.gotSize != 5 || resp.Msg.GetNextPageToken() == "" {
@@ -368,10 +368,10 @@ func TestListMyReportsPointsAtPageSizeWhenTheModuleRejectsIt(t *testing.T) {
 
 func TestReviewAndChatMessageTargetsAreContentIDs(t *testing.T) {
 	id := uuid.New()
-	for kind, want := range map[pb.ReportTargetKind]moderation.TargetKind{
-		pb.ReportTargetKind_REPORT_TARGET_KIND_REVIEW:       moderation.TargetReview,
-		pb.ReportTargetKind_REPORT_TARGET_KIND_CHAT_MESSAGE: moderation.TargetChatMessage,
-		pb.ReportTargetKind_REPORT_TARGET_KIND_REVIEW_REPLY: moderation.TargetReviewReply,
+	for kind, want := range map[commonpb.SubjectKind]moderation.TargetKind{
+		commonpb.SubjectKind_SUBJECT_KIND_REVIEW:       moderation.TargetReview,
+		commonpb.SubjectKind_SUBJECT_KIND_CHAT_MESSAGE: moderation.TargetChatMessage,
+		commonpb.SubjectKind_SUBJECT_KIND_REVIEW_REPLY: moderation.TargetReviewReply,
 	} {
 		got, err := target(&pb.ReportTarget{Kind: kind, Id: id.String()})
 		if err != nil || got.Kind != want || got.ContentID != id || got.BuyerID != 0 {
@@ -387,7 +387,7 @@ func TestSubmitReportCountsTheAccountQuotasOfSubmitReport(t *testing.T) {
 	r := &fakeReports{open: true}
 	e := newEnv(t, r)
 	_, err := e.client.SubmitReport(context.Background(), signedIn(&pb.SubmitReportRequest{
-		Target:   &pb.ReportTarget{Kind: pb.ReportTargetKind_REPORT_TARGET_KIND_STORE, Id: "12"},
+		Target:   &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_STORE, Id: "12"},
 		Category: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Description: "x", OrderNo: "A1", EvidenceStagedTokens: []string{"t1"}, RequestId: uuid.New().String(),
 	}))
 	if err != nil {
@@ -413,7 +413,7 @@ func TestSubmitReportProductTargetStaysAProduct(t *testing.T) {
 	e := newEnv(t, r)
 	id := uuid.New()
 	if _, err := e.client.SubmitReport(context.Background(), signedIn(&pb.SubmitReportRequest{
-		Target:   &pb.ReportTarget{Kind: pb.ReportTargetKind_REPORT_TARGET_KIND_PRODUCT, Id: id.String()},
+		Target:   &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_PRODUCT, Id: id.String()},
 		Category: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Description: "x", RequestId: uuid.New().String(),
 	})); err != nil || r.in[0].Target != (moderation.Target{Kind: moderation.TargetProduct, ContentID: id}) {
 		t.Fatalf("商品對象：%v %+v", err, r.in)
@@ -424,7 +424,7 @@ func TestSubmitReportPointsAtTheRejectedEvidenceToken(t *testing.T) {
 	r := &fakeReports{err: apperr.DeveloperOnly(apperr.KindInvalidInput, "image unusable").On("EvidenceTokens[1]")}
 	e := newEnv(t, r)
 	_, err := e.client.SubmitReport(context.Background(), signedIn(&pb.SubmitReportRequest{
-		Target:   &pb.ReportTarget{Kind: pb.ReportTargetKind_REPORT_TARGET_KIND_STORE, Id: "12"},
+		Target:   &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_STORE, Id: "12"},
 		Category: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Description: "x", EvidenceStagedTokens: []string{"ok", "expired"}, RequestId: uuid.New().String(),
 	}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -519,7 +519,7 @@ func TestSubmitReportAndAddReportSupplementShareOneQuota(t *testing.T) {
 		return out
 	}
 	if _, err := e.client.SubmitReport(context.Background(), signedIn(&pb.SubmitReportRequest{
-		Target:   &pb.ReportTarget{Kind: pb.ReportTargetKind_REPORT_TARGET_KIND_PRODUCT, Id: product.String()},
+		Target:   &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_PRODUCT, Id: product.String()},
 		Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Description: "補充", RequestId: uuid.New().String(),
 	})); err != nil {
 		t.Fatal(err)

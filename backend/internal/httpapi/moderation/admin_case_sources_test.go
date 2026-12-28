@@ -9,13 +9,14 @@ import (
 	"time"
 	"uuid"
 
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
@@ -28,7 +29,7 @@ func TestCreateMeasurePassesTheCaseID(t *testing.T) {
 		return connect.NewRequest(&adminpb.CreateMeasureRequest{
 			Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "n", CaseId: raw,
 			Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{Violation: &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{
-				Category: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
+				Category: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
 			}}}},
 		})
 	}
@@ -42,7 +43,7 @@ func TestCreateMeasurePassesTheCaseID(t *testing.T) {
 
 func TestCreateMeasureCaseErrorsPointAtCaseIDForEveryKind(t *testing.T) {
 	finding := &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{
-		Category: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
+		Category: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
 	}}
 	later := timestamppb.New(governanceNow.Add(7 * 24 * time.Hour))
 	withCase := func(req *adminpb.CreateMeasureRequest) *adminpb.CreateMeasureRequest {
@@ -56,10 +57,10 @@ func TestCreateMeasureCaseErrorsPointAtCaseIDForEveryKind(t *testing.T) {
 			Basis: &adminpb.SuspensionInput_Violation{Violation: finding}, EndTime: later,
 		}}}),
 		"風險停權": withCase(&adminpb.CreateMeasureRequest{Measure: &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{
-			Basis: &adminpb.SuspensionInput_Risk{Risk: &adminpb.RiskBasis{Ground: pb.RiskGround_RISK_GROUND_FOOD_SAFETY}}, ReviewBy: later,
+			Basis: &adminpb.SuspensionInput_Risk{Risk: &adminpb.RiskBasis{Ground: modsharedpb.RiskGround_RISK_GROUND_FOOD_SAFETY}}, ReviewBy: later,
 		}}}),
 		"終止合作": withCase(&adminpb.CreateMeasureRequest{Measure: &adminpb.CreateMeasureRequest_Termination{Termination: &adminpb.TerminationInput{
-			Ground: pb.TerminationGround_TERMINATION_GROUND_FOOD_SAFETY_INCIDENT,
+			Ground: modsharedpb.TerminationGround_TERMINATION_GROUND_FOOD_SAFETY_INCIDENT,
 		}}}),
 	} {
 		m := &governanceModule{measure: riskMeasureFixture(), createErr: apperr.DeveloperOnly(apperr.KindInvalidInput, "case not found").On("CaseID")}

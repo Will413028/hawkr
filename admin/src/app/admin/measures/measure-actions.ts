@@ -13,11 +13,11 @@ import {
 	type ScheduleMeasureReviewRequestSchema,
 	type UpdateMeasureRequestSchema,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-
 import {
 	MeasureRequestKind,
 	MeasureRequestState,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import { AdminError } from "@/lib/error-text";

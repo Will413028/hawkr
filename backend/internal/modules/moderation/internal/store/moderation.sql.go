@@ -361,6 +361,57 @@ func (q *Queries) CaseOfReport(ctx context.Context, id uuid.UUID) (uuid.UUID, er
 	return case_id, err
 }
 
+const caseReportsPage = `-- name: CaseReportsPage :many
+SELECT id, case_id, reporter_buyer_id, reporter_store_id, created_at, mark, marked_at, marked_by_admin_id, product_name, store_name FROM moderation.reports
+WHERE case_id = $1
+  AND ($2::uuid IS NULL OR (created_at, id) > ($3::timestamptz, $2::uuid))
+ORDER BY created_at, id
+LIMIT $4::int
+`
+
+type CaseReportsPageParams struct {
+	CaseID         uuid.UUID
+	AfterID        *uuid.UUID
+	AfterCreatedAt *time.Time
+	MaxRows        int32
+}
+
+func (q *Queries) CaseReportsPage(ctx context.Context, arg CaseReportsPageParams) ([]ModerationReport, error) {
+	rows, err := q.db.Query(ctx, caseReportsPage,
+		arg.CaseID,
+		arg.AfterID,
+		arg.AfterCreatedAt,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ModerationReport{}
+	for rows.Next() {
+		var i ModerationReport
+		if err := rows.Scan(
+			&i.ID,
+			&i.CaseID,
+			&i.ReporterBuyerID,
+			&i.ReporterStoreID,
+			&i.CreatedAt,
+			&i.Mark,
+			&i.MarkedAt,
+			&i.MarkedByAdminID,
+			&i.ProductName,
+			&i.StoreName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const clearDescriptionsByID = `-- name: ClearDescriptionsByID :execrows
 UPDATE moderation.report_submissions SET description = NULL, order_no = NULL, cleared_at = $1::timestamptz
 WHERE report_id = ANY ($2::uuid[]) AND cleared_at IS NULL
@@ -991,6 +1042,53 @@ func (q *Queries) LatestEvidenceReportsOfCases(ctx context.Context, caseIds []uu
 	for rows.Next() {
 		var i LatestEvidenceReportsOfCasesRow
 		if err := rows.Scan(&i.CaseID, &i.EvidenceOwnerKind, &i.EvidenceSnapshotID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const latestSubmissionsOfCaseSnapshots = `-- name: LatestSubmissionsOfCaseSnapshots :many
+SELECT DISTINCT ON (s.evidence_snapshot_id) s.evidence_owner_kind, s.evidence_snapshot_id, s.report_id, s.seq, s.created_at,
+       r.reporter_buyer_id, r.reporter_store_id
+FROM moderation.report_submissions s
+JOIN moderation.reports r ON r.id = s.report_id
+WHERE r.case_id = $1 AND s.evidence_snapshot_id IS NOT NULL
+ORDER BY s.evidence_snapshot_id, s.created_at DESC, s.report_id DESC, s.seq DESC
+`
+
+type LatestSubmissionsOfCaseSnapshotsRow struct {
+	EvidenceOwnerKind  *string
+	EvidenceSnapshotID *uuid.UUID
+	ReportID           uuid.UUID
+	Seq                int16
+	CreatedAt          time.Time
+	ReporterBuyerID    *int64
+	ReporterStoreID    *int64
+}
+
+func (q *Queries) LatestSubmissionsOfCaseSnapshots(ctx context.Context, caseID uuid.UUID) ([]LatestSubmissionsOfCaseSnapshotsRow, error) {
+	rows, err := q.db.Query(ctx, latestSubmissionsOfCaseSnapshots, caseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LatestSubmissionsOfCaseSnapshotsRow{}
+	for rows.Next() {
+		var i LatestSubmissionsOfCaseSnapshotsRow
+		if err := rows.Scan(
+			&i.EvidenceOwnerKind,
+			&i.EvidenceSnapshotID,
+			&i.ReportID,
+			&i.Seq,
+			&i.CreatedAt,
+			&i.ReporterBuyerID,
+			&i.ReporterStoreID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1868,41 +1966,6 @@ func (q *Queries) ReportOfReporter(ctx context.Context, arg ReportOfReporterPara
 		&i.ClosedAt,
 	)
 	return i, err
-}
-
-const reportsOfCase = `-- name: ReportsOfCase :many
-SELECT id, case_id, reporter_buyer_id, reporter_store_id, created_at, mark, marked_at, marked_by_admin_id, product_name, store_name FROM moderation.reports WHERE case_id = $1 ORDER BY created_at, id
-`
-
-func (q *Queries) ReportsOfCase(ctx context.Context, caseID uuid.UUID) ([]ModerationReport, error) {
-	rows, err := q.db.Query(ctx, reportsOfCase, caseID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ModerationReport{}
-	for rows.Next() {
-		var i ModerationReport
-		if err := rows.Scan(
-			&i.ID,
-			&i.CaseID,
-			&i.ReporterBuyerID,
-			&i.ReporterStoreID,
-			&i.CreatedAt,
-			&i.Mark,
-			&i.MarkedAt,
-			&i.MarkedByAdminID,
-			&i.ProductName,
-			&i.StoreName,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const setCaseClock = `-- name: SetCaseClock :one

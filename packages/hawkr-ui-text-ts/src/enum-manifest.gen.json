@@ -218,6 +218,13 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.admin.moderation.v1alpha1.ViolationStatus",
+      "tsName": "ViolationStatus",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.admin.notification.v1alpha1.DeliveryFailureReason",
       "tsName": "DeliveryFailureReason",
       "tsModule": "@hawkr/api/gen/hawkr/admin/notification/v1alpha1/notification_pb",
@@ -456,6 +463,13 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.common.v1alpha1.SubjectKind",
+      "tsName": "SubjectKind",
+      "tsModule": "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.common.v1alpha1.Unit",
       "tsName": "Unit",
       "tsModule": "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb",
@@ -638,6 +652,13 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.moderation.v1alpha1.ContentSnapshotState",
+      "tsName": "ContentSnapshotState",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.moderation.v1alpha1.EnforcementKind",
       "tsName": "EnforcementKind",
       "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
@@ -652,6 +673,41 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.moderation.v1alpha1.MeasureBasis",
+      "tsName": "MeasureBasis",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.moderation.v1alpha1.MeasureRequestCloseCause",
+      "tsName": "MeasureRequestCloseCause",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.moderation.v1alpha1.MeasureRequestKind",
+      "tsName": "MeasureRequestKind",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.moderation.v1alpha1.MeasureRequestState",
+      "tsName": "MeasureRequestState",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.moderation.v1alpha1.MeasureState",
+      "tsName": "MeasureState",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.moderation.v1alpha1.ReportOutcome",
       "tsName": "ReportOutcome",
       "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
@@ -659,8 +715,29 @@
       "serverOwned": false
     },
     {
-      "name": "hawkr.moderation.v1alpha1.ReportTargetKind",
-      "tsName": "ReportTargetKind",
+      "name": "hawkr.moderation.v1alpha1.RevokeReason",
+      "tsName": "RevokeReason",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.moderation.v1alpha1.RiskGround",
+      "tsName": "RiskGround",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.moderation.v1alpha1.TerminationGround",
+      "tsName": "TerminationGround",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.moderation.v1alpha1.ViolationSeverity",
+      "tsName": "ViolationSeverity",
       "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
       "inCatalog": true,
       "serverOwned": false
@@ -1051,20 +1128,6 @@
       "serverOwned": true
     },
     {
-      "name": "hawkr.seller.v1alpha1.ContentKind",
-      "tsName": "ContentKind",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
-      "inCatalog": true,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.seller.v1alpha1.ContentSnapshotState",
-      "tsName": "ContentSnapshotState",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
       "name": "hawkr.seller.v1alpha1.InquiryKind",
       "tsName": "InquiryKind",
       "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
@@ -1107,43 +1170,8 @@
       "serverOwned": false
     },
     {
-      "name": "hawkr.seller.v1alpha1.MeasureBasis",
-      "tsName": "MeasureBasis",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
-      "inCatalog": true,
-      "serverOwned": false
-    },
-    {
       "name": "hawkr.seller.v1alpha1.MeasureKind",
       "tsName": "MeasureKind",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
-      "inCatalog": true,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.seller.v1alpha1.MeasureRequestCloseCause",
-      "tsName": "MeasureRequestCloseCause",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.seller.v1alpha1.MeasureRequestKind",
-      "tsName": "MeasureRequestKind",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
-      "inCatalog": true,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.seller.v1alpha1.MeasureRequestState",
-      "tsName": "MeasureRequestState",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
-      "inCatalog": true,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.seller.v1alpha1.MeasureState",
-      "tsName": "MeasureState",
       "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
       "inCatalog": true,
       "serverOwned": false
@@ -1182,20 +1210,6 @@
       "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
       "inCatalog": false,
       "serverOwned": true
-    },
-    {
-      "name": "hawkr.seller.v1alpha1.RevokeReason",
-      "tsName": "RevokeReason",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
-      "inCatalog": true,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.seller.v1alpha1.RiskGround",
-      "tsName": "RiskGround",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
-      "inCatalog": true,
-      "serverOwned": false
     },
     {
       "name": "hawkr.seller.v1alpha1.SellerCapability",
@@ -1242,27 +1256,6 @@
     {
       "name": "hawkr.seller.v1alpha1.StoreStatus",
       "tsName": "StoreStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.seller.v1alpha1.TerminationGround",
-      "tsName": "TerminationGround",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
-      "inCatalog": true,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.seller.v1alpha1.ViolationSeverity",
-      "tsName": "ViolationSeverity",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
-      "inCatalog": true,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.seller.v1alpha1.ViolationStatus",
-      "tsName": "ViolationStatus",
       "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
       "inCatalog": false,
       "serverOwned": false

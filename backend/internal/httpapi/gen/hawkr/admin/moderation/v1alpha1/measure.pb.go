@@ -12,7 +12,7 @@ package moderationv1alpha1
 
 import (
 	v1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	v1alpha11 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	v1alpha11 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
 	v1alpha12 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	errdetails "google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -93,6 +93,57 @@ func (MeasureKind) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{0}
 }
 
+// ViolationStatus 是認定（違規）的狀態。
+type ViolationStatus int32
+
+const (
+	ViolationStatus_VIOLATION_STATUS_UNSPECIFIED ViolationStatus = 0
+	ViolationStatus_VIOLATION_STATUS_ENFORCED    ViolationStatus = 1
+	// 已撤銷（平台更正、接受申覆或主管機關的決定）。
+	ViolationStatus_VIOLATION_STATUS_REVOKED ViolationStatus = 2
+)
+
+// Enum value maps for ViolationStatus.
+var (
+	ViolationStatus_name = map[int32]string{
+		0: "VIOLATION_STATUS_UNSPECIFIED",
+		1: "VIOLATION_STATUS_ENFORCED",
+		2: "VIOLATION_STATUS_REVOKED",
+	}
+	ViolationStatus_value = map[string]int32{
+		"VIOLATION_STATUS_UNSPECIFIED": 0,
+		"VIOLATION_STATUS_ENFORCED":    1,
+		"VIOLATION_STATUS_REVOKED":     2,
+	}
+)
+
+func (x ViolationStatus) Enum() *ViolationStatus {
+	p := new(ViolationStatus)
+	*p = x
+	return p
+}
+
+func (x ViolationStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ViolationStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[1].Descriptor()
+}
+
+func (ViolationStatus) Type() protoreflect.EnumType {
+	return &file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[1]
+}
+
+func (x ViolationStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ViolationStatus.Descriptor instead.
+func (ViolationStatus) EnumDescriptor() ([]byte, []int) {
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{1}
+}
+
 type MeasureSystemCause int32
 
 const (
@@ -132,11 +183,11 @@ func (x MeasureSystemCause) String() string {
 }
 
 func (MeasureSystemCause) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[1].Descriptor()
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[2].Descriptor()
 }
 
 func (MeasureSystemCause) Type() protoreflect.EnumType {
-	return &file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[1]
+	return &file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[2]
 }
 
 func (x MeasureSystemCause) Number() protoreflect.EnumNumber {
@@ -145,7 +196,7 @@ func (x MeasureSystemCause) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use MeasureSystemCause.Descriptor instead.
 func (MeasureSystemCause) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{1}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{2}
 }
 
 type MatchReviewStatus int32
@@ -187,11 +238,11 @@ func (x MatchReviewStatus) String() string {
 }
 
 func (MatchReviewStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[2].Descriptor()
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[3].Descriptor()
 }
 
 func (MatchReviewStatus) Type() protoreflect.EnumType {
-	return &file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[2]
+	return &file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[3]
 }
 
 func (x MatchReviewStatus) Number() protoreflect.EnumNumber {
@@ -200,7 +251,7 @@ func (x MatchReviewStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use MatchReviewStatus.Descriptor instead.
 func (MatchReviewStatus) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{2}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{3}
 }
 
 type MatchReviewDecision int32
@@ -236,11 +287,11 @@ func (x MatchReviewDecision) String() string {
 }
 
 func (MatchReviewDecision) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[3].Descriptor()
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[4].Descriptor()
 }
 
 func (MatchReviewDecision) Type() protoreflect.EnumType {
-	return &file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[3]
+	return &file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[4]
 }
 
 func (x MatchReviewDecision) Number() protoreflect.EnumNumber {
@@ -249,7 +300,7 @@ func (x MatchReviewDecision) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use MatchReviewDecision.Descriptor instead.
 func (MatchReviewDecision) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{3}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{4}
 }
 
 // MeasureActionUnavailableReason 是 admin 此刻不能修改措施（改理由、延長、縮短）、結束或撤銷的原因（MeasureActionUnavailability.reason），依優先序排列；
@@ -320,11 +371,11 @@ func (x MeasureActionUnavailableReason) String() string {
 }
 
 func (MeasureActionUnavailableReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[4].Descriptor()
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[5].Descriptor()
 }
 
 func (MeasureActionUnavailableReason) Type() protoreflect.EnumType {
-	return &file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[4]
+	return &file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[5]
 }
 
 func (x MeasureActionUnavailableReason) Number() protoreflect.EnumNumber {
@@ -333,7 +384,7 @@ func (x MeasureActionUnavailableReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use MeasureActionUnavailableReason.Descriptor instead.
 func (MeasureActionUnavailableReason) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{4}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{5}
 }
 
 // LinkedIdentity 是兩個帳號相同的身分類別。
@@ -372,11 +423,11 @@ func (x LinkedIdentity) String() string {
 }
 
 func (LinkedIdentity) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[5].Descriptor()
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[6].Descriptor()
 }
 
 func (LinkedIdentity) Type() protoreflect.EnumType {
-	return &file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[5]
+	return &file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[6]
 }
 
 func (x LinkedIdentity) Number() protoreflect.EnumNumber {
@@ -385,7 +436,7 @@ func (x LinkedIdentity) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use LinkedIdentity.Descriptor instead.
 func (LinkedIdentity) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{5}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{6}
 }
 
 // TerminationViolationRequirement 是建立某個事由的終止合作時，依據（TerminationInput.violation）的需求。
@@ -428,11 +479,11 @@ func (x TerminationViolationRequirement) String() string {
 }
 
 func (TerminationViolationRequirement) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[6].Descriptor()
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[7].Descriptor()
 }
 
 func (TerminationViolationRequirement) Type() protoreflect.EnumType {
-	return &file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[6]
+	return &file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[7]
 }
 
 func (x TerminationViolationRequirement) Number() protoreflect.EnumNumber {
@@ -441,10 +492,10 @@ func (x TerminationViolationRequirement) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TerminationViolationRequirement.Descriptor instead.
 func (TerminationViolationRequirement) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{6}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{7}
 }
 
-// AdminRevokeReason 是管理員撤銷措施時可以選的原因，是 hawkr.seller.v1alpha1.RevokeReason 的子集：
+// AdminRevokeReason 是管理員撤銷措施時可以選的原因，是 hawkr.moderation.v1alpha1.RevokeReason 的子集：
 // 接受申覆與連帶撤銷只由系統流程寫入，不在這裡，所以請求表示不出這兩個值。
 // 值名去掉前綴就是模組的 RevokeReason 的值。
 type AdminRevokeReason int32
@@ -483,11 +534,11 @@ func (x AdminRevokeReason) String() string {
 }
 
 func (AdminRevokeReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[7].Descriptor()
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[8].Descriptor()
 }
 
 func (AdminRevokeReason) Type() protoreflect.EnumType {
-	return &file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[7]
+	return &file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[8]
 }
 
 func (x AdminRevokeReason) Number() protoreflect.EnumNumber {
@@ -496,7 +547,7 @@ func (x AdminRevokeReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AdminRevokeReason.Descriptor instead.
 func (AdminRevokeReason) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{7}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{8}
 }
 
 // Evidence 是一張佐證（圖片或 PDF；詢問回覆的附件也是）。佐證是機敏檔：沒有圖片的 ID 與公開網址，只經 view_uri 讀，每次讀取都記錄。
@@ -564,22 +615,22 @@ type Violation struct {
 	StoreId   string                 `protobuf:"bytes,2,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
 	AccountId string                 `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	// 認定的類別：政策分類中平台判定與認定可用的值（不含 OTHER）。
-	Category v1alpha1.PolicyCategory `protobuf:"varint,5,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
+	Category v1alpha1.PolicyCategory `protobuf:"varint,4,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
 	// 套用的嚴重度。
-	Severity v1alpha11.ViolationSeverity `protobuf:"varint,6,opt,name=severity,proto3,enum=hawkr.seller.v1alpha1.ViolationSeverity" json:"severity,omitempty"`
+	Severity v1alpha11.ViolationSeverity `protobuf:"varint,5,opt,name=severity,proto3,enum=hawkr.moderation.v1alpha1.ViolationSeverity" json:"severity,omitempty"`
 	// 升級規則提高嚴重度時是原本的嚴重度；沒有升級時是 UNSPECIFIED。
-	EscalatedFrom v1alpha11.ViolationSeverity `protobuf:"varint,7,opt,name=escalated_from,json=escalatedFrom,proto3,enum=hawkr.seller.v1alpha1.ViolationSeverity" json:"escalated_from,omitempty"`
-	Status        v1alpha11.ViolationStatus   `protobuf:"varint,8,opt,name=status,proto3,enum=hawkr.seller.v1alpha1.ViolationStatus" json:"status,omitempty"`
+	EscalatedFrom v1alpha11.ViolationSeverity `protobuf:"varint,6,opt,name=escalated_from,json=escalatedFrom,proto3,enum=hawkr.moderation.v1alpha1.ViolationSeverity" json:"escalated_from,omitempty"`
+	Status        ViolationStatus             `protobuf:"varint,7,opt,name=status,proto3,enum=hawkr.admin.moderation.v1alpha1.ViolationStatus" json:"status,omitempty"`
 	// 撤銷的原因；生效中時是 UNSPECIFIED。
-	RevokeReason v1alpha11.RevokeReason `protobuf:"varint,9,opt,name=revoke_reason,json=revokeReason,proto3,enum=hawkr.seller.v1alpha1.RevokeReason" json:"revoke_reason,omitempty"`
+	RevokeReason v1alpha11.RevokeReason `protobuf:"varint,8,opt,name=revoke_reason,json=revokeReason,proto3,enum=hawkr.moderation.v1alpha1.RevokeReason" json:"revoke_reason,omitempty"`
 	// 生效中時不設。
-	RevokeTime *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=revoke_time,json=revokeTime,proto3" json:"revoke_time,omitempty"`
+	RevokeTime *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=revoke_time,json=revokeTime,proto3" json:"revoke_time,omitempty"`
 	// 建立這個認定的措施。
-	OriginMeasureId             string                 `protobuf:"bytes,11,opt,name=origin_measure_id,json=originMeasureId,proto3" json:"origin_measure_id,omitempty"`
-	CreateTime                  *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	RevokedBy                   *MeasureActor          `protobuf:"bytes,13,opt,name=revoked_by,json=revokedBy,proto3" json:"revoked_by,omitempty"`
-	RevokedCascadeFromMeasureId string                 `protobuf:"bytes,14,opt,name=revoked_cascade_from_measure_id,json=revokedCascadeFromMeasureId,proto3" json:"revoked_cascade_from_measure_id,omitempty"`
-	CaseId                      string                 `protobuf:"bytes,15,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	OriginMeasureId             string                 `protobuf:"bytes,10,opt,name=origin_measure_id,json=originMeasureId,proto3" json:"origin_measure_id,omitempty"`
+	CreateTime                  *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	RevokedBy                   *MeasureActor          `protobuf:"bytes,12,opt,name=revoked_by,json=revokedBy,proto3" json:"revoked_by,omitempty"`
+	RevokedCascadeFromMeasureId string                 `protobuf:"bytes,13,opt,name=revoked_cascade_from_measure_id,json=revokedCascadeFromMeasureId,proto3" json:"revoked_cascade_from_measure_id,omitempty"`
+	CaseId                      string                 `protobuf:"bytes,14,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
 	unknownFields               protoimpl.UnknownFields
 	sizeCache                   protoimpl.SizeCache
 }
@@ -656,11 +707,11 @@ func (x *Violation) GetEscalatedFrom() v1alpha11.ViolationSeverity {
 	return v1alpha11.ViolationSeverity(0)
 }
 
-func (x *Violation) GetStatus() v1alpha11.ViolationStatus {
+func (x *Violation) GetStatus() ViolationStatus {
 	if x != nil {
 		return x.Status
 	}
-	return v1alpha11.ViolationStatus(0)
+	return ViolationStatus_VIOLATION_STATUS_UNSPECIFIED
 }
 
 func (x *Violation) GetRevokeReason() v1alpha11.RevokeReason {
@@ -721,8 +772,8 @@ type MeasureRevision struct {
 	Statement string `protobuf:"bytes,2,opt,name=statement,proto3" json:"statement,omitempty"`
 	// 這一版的結束時間；沒有固定期間（與警告）時不設。預告終止在預告期間內因店家關閉而結束的那一版，結束時間（關店的時間）早於措施的開始時間。
 	EndTime       *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
-	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	Author        *MeasureActor          `protobuf:"bytes,7,opt,name=author,proto3" json:"author,omitempty"`
+	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	Author        *MeasureActor          `protobuf:"bytes,5,opt,name=author,proto3" json:"author,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -802,7 +853,7 @@ type MatchReview struct {
 	AccountId       string                 `protobuf:"bytes,6,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	SourceMeasureId string                 `protobuf:"bytes,7,opt,name=source_measure_id,json=sourceMeasureId,proto3" json:"source_measure_id,omitempty"`
 	EntryMeasureId  string                 `protobuf:"bytes,8,opt,name=entry_measure_id,json=entryMeasureId,proto3" json:"entry_measure_id,omitempty"`
-	ContentKind     v1alpha11.ContentKind  `protobuf:"varint,9,opt,name=content_kind,json=contentKind,proto3,enum=hawkr.seller.v1alpha1.ContentKind" json:"content_kind,omitempty"`
+	ContentKind     v1alpha1.SubjectKind   `protobuf:"varint,9,opt,name=content_kind,json=contentKind,proto3,enum=hawkr.common.v1alpha1.SubjectKind" json:"content_kind,omitempty"`
 	ContentId       string                 `protobuf:"bytes,10,opt,name=content_id,json=contentId,proto3" json:"content_id,omitempty"`
 	MeasureId       string                 `protobuf:"bytes,11,opt,name=measure_id,json=measureId,proto3" json:"measure_id,omitempty"`
 	PdqDistance     int32                  `protobuf:"varint,12,opt,name=pdq_distance,json=pdqDistance,proto3" json:"pdq_distance,omitempty"`
@@ -904,11 +955,11 @@ func (x *MatchReview) GetEntryMeasureId() string {
 	return ""
 }
 
-func (x *MatchReview) GetContentKind() v1alpha11.ContentKind {
+func (x *MatchReview) GetContentKind() v1alpha1.SubjectKind {
 	if x != nil {
 		return x.ContentKind
 	}
-	return v1alpha11.ContentKind(0)
+	return v1alpha1.SubjectKind(0)
 }
 
 func (x *MatchReview) GetContentId() string {
@@ -1074,25 +1125,25 @@ func (*MeasureActor_SystemCause) isMeasureActor_Actor() {}
 type MeasureRequest struct {
 	state      protoimpl.MessageState        `protogen:"open.v1"`
 	Id         string                        `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	State      v1alpha11.MeasureRequestState `protobuf:"varint,2,opt,name=state,proto3,enum=hawkr.seller.v1alpha1.MeasureRequestState" json:"state,omitempty"`
+	State      v1alpha11.MeasureRequestState `protobuf:"varint,2,opt,name=state,proto3,enum=hawkr.moderation.v1alpha1.MeasureRequestState" json:"state,omitempty"`
 	Reason     string                        `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
 	SubmitTime *timestamppb.Timestamp        `protobuf:"bytes,4,opt,name=submit_time,json=submitTime,proto3" json:"submit_time,omitempty"`
 	// 裁定的理由（接受與駁回都有）；待處理或結案時是空字串。
 	DecisionReason string `protobuf:"bytes,5,opt,name=decision_reason,json=decisionReason,proto3" json:"decision_reason,omitempty"`
 	// 裁定或結案的時間；待處理時不設。
-	DecideTime *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=decide_time,json=decideTime,proto3" json:"decide_time,omitempty"`
+	DecideTime *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=decide_time,json=decideTime,proto3" json:"decide_time,omitempty"`
 	// 佐證。
-	Evidence []*Evidence `protobuf:"bytes,8,rep,name=evidence,proto3" json:"evidence,omitempty"`
+	Evidence []*Evidence `protobuf:"bytes,7,rep,name=evidence,proto3" json:"evidence,omitempty"`
 	// 賣家提出請求時措施的那一版（Measure.revisions 的 revision）；之後措施再被修改也不變，裁定時與目前的版本對照。
-	Revision int32 `protobuf:"varint,9,opt,name=revision,proto3" json:"revision,omitempty"`
+	Revision int32 `protobuf:"varint,8,opt,name=revision,proto3" json:"revision,omitempty"`
 	// 結案的原因；只有 state 是 CLOSED 時設，其他是 UNSPECIFIED。
-	CloseCause v1alpha11.MeasureRequestCloseCause `protobuf:"varint,10,opt,name=close_cause,json=closeCause,proto3,enum=hawkr.seller.v1alpha1.MeasureRequestCloseCause" json:"close_cause,omitempty"`
+	CloseCause v1alpha11.MeasureRequestCloseCause `protobuf:"varint,9,opt,name=close_cause,json=closeCause,proto3,enum=hawkr.moderation.v1alpha1.MeasureRequestCloseCause" json:"close_cause,omitempty"`
 	// 請求的種類；ACCEPTED 的效果依種類而不同：申覆接受是措施撤銷，解除請求接受是措施結束。
-	Kind v1alpha11.MeasureRequestKind `protobuf:"varint,11,opt,name=kind,proto3,enum=hawkr.seller.v1alpha1.MeasureRequestKind" json:"kind,omitempty"`
+	Kind v1alpha11.MeasureRequestKind `protobuf:"varint,10,opt,name=kind,proto3,enum=hawkr.moderation.v1alpha1.MeasureRequestKind" json:"kind,omitempty"`
 	// 裁定的期限，只在待處理時設（解除請求還要措施在生效中；已不在生效中的解除請求推導為 CLOSED，沒有期限）：開始時間是 submit_time，期限 7 天（申覆與解除請求相同）。
-	DecideDeadline *v1alpha1.Deadline `protobuf:"bytes,12,opt,name=decide_deadline,json=decideDeadline,proto3" json:"decide_deadline,omitempty"`
+	DecideDeadline *v1alpha1.Deadline `protobuf:"bytes,11,opt,name=decide_deadline,json=decideDeadline,proto3" json:"decide_deadline,omitempty"`
 	// 待處理時不設；系統結案時由 close_cause 推導為 MEASURE_SYSTEM_CAUSE_MEASURE_ENDED。
-	Decider       *MeasureActor `protobuf:"bytes,13,opt,name=decider,proto3" json:"decider,omitempty"`
+	Decider       *MeasureActor `protobuf:"bytes,12,opt,name=decider,proto3" json:"decider,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1219,83 +1270,84 @@ type Measure struct {
 	StoreId   string                 `protobuf:"bytes,2,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
 	AccountId string                 `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	Kind      MeasureKind            `protobuf:"varint,4,opt,name=kind,proto3,enum=hawkr.admin.moderation.v1alpha1.MeasureKind" json:"kind,omitempty"`
-	Basis     v1alpha11.MeasureBasis `protobuf:"varint,5,opt,name=basis,proto3,enum=hawkr.seller.v1alpha1.MeasureBasis" json:"basis,omitempty"`
+	Basis     v1alpha11.MeasureBasis `protobuf:"varint,5,opt,name=basis,proto3,enum=hawkr.moderation.v1alpha1.MeasureBasis" json:"basis,omitempty"`
 	// VIOLATION 依據的認定；第一筆是主要依據（建立時由規則決定：有新的認定是新的認定，否則是最嚴重、同嚴重度最新建立的引用認定），其餘依建立時間。
 	// RISK 依據沒有。清單（ListMeasures）也帶。
 	Findings []*Violation `protobuf:"bytes,6,rep,name=findings,proto3" json:"findings,omitempty"`
 	// RISK 依據的風險類型；VIOLATION 依據是 UNSPECIFIED。
-	RiskGround v1alpha11.RiskGround `protobuf:"varint,7,opt,name=risk_ground,json=riskGround,proto3,enum=hawkr.seller.v1alpha1.RiskGround" json:"risk_ground,omitempty"`
+	RiskGround v1alpha11.RiskGround `protobuf:"varint,7,opt,name=risk_ground,json=riskGround,proto3,enum=hawkr.moderation.v1alpha1.RiskGround" json:"risk_ground,omitempty"`
 	// 給賣家的理由（目前那一版）；最多 2000 字。
 	Statement string `protobuf:"bytes,8,opt,name=statement,proto3" json:"statement,omitempty"`
 	// 結束時間；沒有固定期間（RISK 的開放式措施）與警告時不設。
 	EndTime *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
 	// RISK 的複審期限；其他不設。只給後台看，賣家看不到。
 	ReviewBy     *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=review_by,json=reviewBy,proto3" json:"review_by,omitempty"`
-	State        v1alpha11.MeasureState `protobuf:"varint,11,opt,name=state,proto3,enum=hawkr.seller.v1alpha1.MeasureState" json:"state,omitempty"`
-	RevokeReason v1alpha11.RevokeReason `protobuf:"varint,12,opt,name=revoke_reason,json=revokeReason,proto3,enum=hawkr.seller.v1alpha1.RevokeReason" json:"revoke_reason,omitempty"`
+	State        v1alpha11.MeasureState `protobuf:"varint,11,opt,name=state,proto3,enum=hawkr.moderation.v1alpha1.MeasureState" json:"state,omitempty"`
+	RevokeReason v1alpha11.RevokeReason `protobuf:"varint,12,opt,name=revoke_reason,json=revokeReason,proto3,enum=hawkr.moderation.v1alpha1.RevokeReason" json:"revoke_reason,omitempty"`
+	// 生效中時是空字串。
 	// 生效中時不設。
-	RevokeTime *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=revoke_time,json=revokeTime,proto3" json:"revoke_time,omitempty"`
+	RevokeTime *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=revoke_time,json=revokeTime,proto3" json:"revoke_time,omitempty"`
 	// 期間；警告不設。
-	Period     *v1alpha11.MeasurePeriod `protobuf:"bytes,15,opt,name=period,proto3" json:"period,omitempty"`
-	CreateTime *timestamppb.Timestamp   `protobuf:"bytes,17,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	UpdateTime *timestamppb.Timestamp   `protobuf:"bytes,18,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
+	Period     *v1alpha11.MeasurePeriod `protobuf:"bytes,14,opt,name=period,proto3" json:"period,omitempty"`
+	CreateTime *timestamppb.Timestamp   `protobuf:"bytes,15,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	UpdateTime *timestamppb.Timestamp   `protobuf:"bytes,16,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
 	// 由 version 產生：版本、狀態、複審期限、請求狀態改變時變；寫內部註記不變。
-	Etag string `protobuf:"bytes,19,opt,name=etag,proto3" json:"etag,omitempty"`
+	Etag string `protobuf:"bytes,17,opt,name=etag,proto3" json:"etag,omitempty"`
 	// 目前的版本，是 revisions 裡最後一版的 revision。
-	CurrentRevision int32 `protobuf:"varint,20,opt,name=current_revision,json=currentRevision,proto3" json:"current_revision,omitempty"`
+	CurrentRevision int32 `protobuf:"varint,18,opt,name=current_revision,json=currentRevision,proto3" json:"current_revision,omitempty"`
 	// 全部版本，舊到新；只有單筆讀取與寫入的回應帶，清單不設。
-	Revisions []*MeasureRevision `protobuf:"bytes,21,rep,name=revisions,proto3" json:"revisions,omitempty"`
+	Revisions []*MeasureRevision `protobuf:"bytes,19,rep,name=revisions,proto3" json:"revisions,omitempty"`
 	// 以下 can_* 由伺服器判斷，與對應方法的前置檢查是同一個規則（model/measure.go）。
-	CanUpdateStatement bool `protobuf:"varint,22,opt,name=can_update_statement,json=canUpdateStatement,proto3" json:"can_update_statement,omitempty"`
-	CanExtend          bool `protobuf:"varint,23,opt,name=can_extend,json=canExtend,proto3" json:"can_extend,omitempty"`
-	CanShorten         bool `protobuf:"varint,24,opt,name=can_shorten,json=canShorten,proto3" json:"can_shorten,omitempty"`
+	CanUpdateStatement bool `protobuf:"varint,20,opt,name=can_update_statement,json=canUpdateStatement,proto3" json:"can_update_statement,omitempty"`
+	CanExtend          bool `protobuf:"varint,21,opt,name=can_extend,json=canExtend,proto3" json:"can_extend,omitempty"`
+	CanShorten         bool `protobuf:"varint,22,opt,name=can_shorten,json=canShorten,proto3" json:"can_shorten,omitempty"`
 	// 不看店家是否關閉（措施以帳號為範圍）。
-	CanEnd            bool `protobuf:"varint,25,opt,name=can_end,json=canEnd,proto3" json:"can_end,omitempty"`
-	CanRevoke         bool `protobuf:"varint,26,opt,name=can_revoke,json=canRevoke,proto3" json:"can_revoke,omitempty"`
-	CanScheduleReview bool `protobuf:"varint,27,opt,name=can_schedule_review,json=canScheduleReview,proto3" json:"can_schedule_review,omitempty"`
-	CanDecideAppeal   bool `protobuf:"varint,28,opt,name=can_decide_appeal,json=canDecideAppeal,proto3" json:"can_decide_appeal,omitempty"`
+	CanEnd            bool `protobuf:"varint,23,opt,name=can_end,json=canEnd,proto3" json:"can_end,omitempty"`
+	CanRevoke         bool `protobuf:"varint,24,opt,name=can_revoke,json=canRevoke,proto3" json:"can_revoke,omitempty"`
+	CanScheduleReview bool `protobuf:"varint,25,opt,name=can_schedule_review,json=canScheduleReview,proto3" json:"can_schedule_review,omitempty"`
+	CanDecideAppeal   bool `protobuf:"varint,26,opt,name=can_decide_appeal,json=canDecideAppeal,proto3" json:"can_decide_appeal,omitempty"`
 	// 有待處理的解除請求而且措施生效中（DecideRemediation 的前置條件）。措施已結束而仍待處理的解除請求不能裁定（它的 state 已是 CLOSED）。
-	CanDecideRemediation bool `protobuf:"varint,29,opt,name=can_decide_remediation,json=canDecideRemediation,proto3" json:"can_decide_remediation,omitempty"`
+	CanDecideRemediation bool `protobuf:"varint,27,opt,name=can_decide_remediation,json=canDecideRemediation,proto3" json:"can_decide_remediation,omitempty"`
 	// 賣家的解除請求冷卻期的結束時間；只在 RISK 依據、措施生效中而且在冷卻期內設。
-	NextRemediationTime *timestamppb.Timestamp `protobuf:"bytes,30,opt,name=next_remediation_time,json=nextRemediationTime,proto3" json:"next_remediation_time,omitempty"`
+	NextRemediationTime *timestamppb.Timestamp `protobuf:"bytes,28,opt,name=next_remediation_time,json=nextRemediationTime,proto3" json:"next_remediation_time,omitempty"`
 	// 措施上賣家的請求（申覆與解除請求，看 MeasureRequest.kind），新到舊，含佐證（單筆讀取與寫入的回應）；清單也帶（佐證除外）。每一筆的 state 由
 	// 伺服器推導（見 MeasureRequest），ListMeasures 的 request_state 篩選用同一個推導。
-	Requests []*MeasureRequest `protobuf:"bytes,31,rep,name=requests,proto3" json:"requests,omitempty"`
+	Requests []*MeasureRequest `protobuf:"bytes,29,rep,name=requests,proto3" json:"requests,omitempty"`
 	// 終止合作（kind 是 TERMINATION）的事由；其他種類是 UNSPECIFIED。
-	TerminationGround v1alpha11.TerminationGround `protobuf:"varint,32,opt,name=termination_ground,json=terminationGround,proto3,enum=hawkr.seller.v1alpha1.TerminationGround" json:"termination_ground,omitempty"`
+	TerminationGround v1alpha11.TerminationGround `protobuf:"varint,30,opt,name=termination_ground,json=terminationGround,proto3,enum=hawkr.moderation.v1alpha1.TerminationGround" json:"termination_ground,omitempty"`
 	// 關聯帳號的終止（termination_ground 是 LINKED_ACCOUNT）的來源措施 id：來源撤銷時這筆一併撤銷（revoke_reason 是 CASCADED）；其他是空字串。
-	SourceMeasureId    string                 `protobuf:"bytes,33,opt,name=source_measure_id,json=sourceMeasureId,proto3" json:"source_measure_id,omitempty"`
-	AppealDeadlineTime *timestamppb.Timestamp `protobuf:"bytes,34,opt,name=appeal_deadline_time,json=appealDeadlineTime,proto3" json:"appeal_deadline_time,omitempty"`
+	SourceMeasureId    string                 `protobuf:"bytes,31,opt,name=source_measure_id,json=sourceMeasureId,proto3" json:"source_measure_id,omitempty"`
+	AppealDeadlineTime *timestamppb.Timestamp `protobuf:"bytes,32,opt,name=appeal_deadline_time,json=appealDeadlineTime,proto3" json:"appeal_deadline_time,omitempty"`
 	// 與這筆措施的帳號使用同一個身分證明文件或統一編號的其他帳號（由本措施建立時的身分快照反查）；只有單筆讀取（GetMeasure）帶，清單與寫入的回應
 	// 不設。只有留有身分快照的措施有：停權，以及非預告（NOTICE）的終止合作；快照在措施撤銷時刪除，個資清理之後也取不到新的命中。
-	LinkedAccounts []*LinkedAccount `protobuf:"bytes,35,rep,name=linked_accounts,json=linkedAccounts,proto3" json:"linked_accounts,omitempty"`
+	LinkedAccounts []*LinkedAccount `protobuf:"bytes,33,rep,name=linked_accounts,json=linkedAccounts,proto3" json:"linked_accounts,omitempty"`
 	// 店名；空字串表示沒有（個資清理之後也是：一般關店滿保留期（6 個月），終止合作關店要等申覆期滿）。清單與單筆都帶。
-	StoreName string `protobuf:"bytes,36,opt,name=store_name,json=storeName,proto3" json:"store_name,omitempty"`
+	StoreName string `protobuf:"bytes,34,opt,name=store_name,json=storeName,proto3" json:"store_name,omitempty"`
 	// 不能改給賣家的理由的原因，依優先序排列（結構性的在前）；空表示可以改（can_update_statement 是 true）。
-	UpdateStatementUnavailabilities []*MeasureActionUnavailability `protobuf:"bytes,37,rep,name=update_statement_unavailabilities,json=updateStatementUnavailabilities,proto3" json:"update_statement_unavailabilities,omitempty"`
+	UpdateStatementUnavailabilities []*MeasureActionUnavailability `protobuf:"bytes,35,rep,name=update_statement_unavailabilities,json=updateStatementUnavailabilities,proto3" json:"update_statement_unavailabilities,omitempty"`
 	// 不能延長結束時間的原因；空表示可以延長（can_extend 是 true）。
-	ExtendUnavailabilities []*MeasureActionUnavailability `protobuf:"bytes,38,rep,name=extend_unavailabilities,json=extendUnavailabilities,proto3" json:"extend_unavailabilities,omitempty"`
+	ExtendUnavailabilities []*MeasureActionUnavailability `protobuf:"bytes,36,rep,name=extend_unavailabilities,json=extendUnavailabilities,proto3" json:"extend_unavailabilities,omitempty"`
 	// 不能縮短結束時間的原因；空表示可以縮短（can_shorten 是 true）。
-	ShortenUnavailabilities []*MeasureActionUnavailability `protobuf:"bytes,39,rep,name=shorten_unavailabilities,json=shortenUnavailabilities,proto3" json:"shorten_unavailabilities,omitempty"`
+	ShortenUnavailabilities []*MeasureActionUnavailability `protobuf:"bytes,37,rep,name=shorten_unavailabilities,json=shortenUnavailabilities,proto3" json:"shorten_unavailabilities,omitempty"`
 	// 不能撤銷的原因；空表示可以撤銷（can_revoke 是 true）。
-	RevokeUnavailabilities []*MeasureActionUnavailability `protobuf:"bytes,40,rep,name=revoke_unavailabilities,json=revokeUnavailabilities,proto3" json:"revoke_unavailabilities,omitempty"`
+	RevokeUnavailabilities []*MeasureActionUnavailability `protobuf:"bytes,38,rep,name=revoke_unavailabilities,json=revokeUnavailabilities,proto3" json:"revoke_unavailabilities,omitempty"`
 	// 不能結束的原因；空表示可以結束（can_end 是 true）。依據違規認定的停權沒有結束入口，原因是 VIOLATION_BASIS，client 直接顯示它的句子。
-	EndUnavailabilities []*MeasureActionUnavailability `protobuf:"bytes,41,rep,name=end_unavailabilities,json=endUnavailabilities,proto3" json:"end_unavailabilities,omitempty"`
+	EndUnavailabilities []*MeasureActionUnavailability `protobuf:"bytes,39,rep,name=end_unavailabilities,json=endUnavailabilities,proto3" json:"end_unavailabilities,omitempty"`
 	// 撤銷或接受申覆時能不能一併撤銷認定（RevokeMeasureRequest、DecideAppealRequest 的 revoke_findings）：依據是 VIOLATION，而且這個措施自己建立了至少一筆
 	// 尚未撤銷的認定；只引用別的措施建立的認定時是 false。與兩個方法對 revoke_findings 的檢查是同一個規則（model/measure.go）。
-	CanRevokeFindings bool `protobuf:"varint,42,opt,name=can_revoke_findings,json=canRevokeFindings,proto3" json:"can_revoke_findings,omitempty"`
+	CanRevokeFindings bool `protobuf:"varint,40,opt,name=can_revoke_findings,json=canRevokeFindings,proto3" json:"can_revoke_findings,omitempty"`
 	// 複審的期限，只在風險類型（RISK）的措施、生效中、而且已進入 review_by 前 24 小時時設：開始時間是 review_by 前 24 小時，期限是 review_by；
 	// review_by 過了之後仍在，直到措施結束或撤銷。review_by 本身是事實欄位，撤銷後仍輸出。
-	ReviewDeadline *v1alpha1.Deadline `protobuf:"bytes,43,opt,name=review_deadline,json=reviewDeadline,proto3" json:"review_deadline,omitempty"`
+	ReviewDeadline *v1alpha1.Deadline `protobuf:"bytes,41,opt,name=review_deadline,json=reviewDeadline,proto3" json:"review_deadline,omitempty"`
 	// 內容下架（kind 是 CONTENT_TAKEDOWN）的對象，依種類、id 排序；其他種類沒有。建立後不能改（UpdateMeasure 不收），要改就撤銷再建立。
-	Contents []*v1alpha11.ContentRef `protobuf:"bytes,44,rep,name=contents,proto3" json:"contents,omitempty"`
+	Contents []*v1alpha11.ContentRef `protobuf:"bytes,42,rep,name=contents,proto3" json:"contents,omitempty"`
 	// contents 裡 snapshot_state 是 CAPTURED 的對象的快照全文與圖片張數（contents 的 excerpt 是截斷的摘要）；依種類、id 排序，只含有快照的對象。
-	ContentBodies               []*MeasureContentBody `protobuf:"bytes,45,rep,name=content_bodies,json=contentBodies,proto3" json:"content_bodies,omitempty"`
-	Creator                     *MeasureActor         `protobuf:"bytes,46,opt,name=creator,proto3" json:"creator,omitempty"`
-	RevokedBy                   *MeasureActor         `protobuf:"bytes,47,opt,name=revoked_by,json=revokedBy,proto3" json:"revoked_by,omitempty"`
-	RevokedCascadeFromMeasureId string                `protobuf:"bytes,48,opt,name=revoked_cascade_from_measure_id,json=revokedCascadeFromMeasureId,proto3" json:"revoked_cascade_from_measure_id,omitempty"`
-	CancelUnshippedOrders       bool                  `protobuf:"varint,49,opt,name=cancel_unshipped_orders,json=cancelUnshippedOrders,proto3" json:"cancel_unshipped_orders,omitempty"`
-	BuyerId                     string                `protobuf:"bytes,50,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`
+	ContentBodies               []*MeasureContentBody `protobuf:"bytes,43,rep,name=content_bodies,json=contentBodies,proto3" json:"content_bodies,omitempty"`
+	Creator                     *MeasureActor         `protobuf:"bytes,44,opt,name=creator,proto3" json:"creator,omitempty"`
+	RevokedBy                   *MeasureActor         `protobuf:"bytes,45,opt,name=revoked_by,json=revokedBy,proto3" json:"revoked_by,omitempty"`
+	RevokedCascadeFromMeasureId string                `protobuf:"bytes,46,opt,name=revoked_cascade_from_measure_id,json=revokedCascadeFromMeasureId,proto3" json:"revoked_cascade_from_measure_id,omitempty"`
+	CancelUnshippedOrders       bool                  `protobuf:"varint,47,opt,name=cancel_unshipped_orders,json=cancelUnshippedOrders,proto3" json:"cancel_unshipped_orders,omitempty"`
+	BuyerId                     string                `protobuf:"bytes,48,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`
 	unknownFields               protoimpl.UnknownFields
 	sizeCache                   protoimpl.SizeCache
 }
@@ -1669,7 +1721,7 @@ func (x *Measure) GetBuyerId() string {
 // MeasureContentBody 是內容下架措施的一個對象在建立措施時凍結的本文全文（後台看全文，賣家只看摘要）。
 type MeasureContentBody struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Kind  v1alpha11.ContentKind  `protobuf:"varint,1,opt,name=kind,proto3,enum=hawkr.seller.v1alpha1.ContentKind" json:"kind,omitempty"`
+	Kind  v1alpha1.SubjectKind   `protobuf:"varint,1,opt,name=kind,proto3,enum=hawkr.common.v1alpha1.SubjectKind" json:"kind,omitempty"`
 	Id    string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	// 本文全文。
 	Body string `protobuf:"bytes,3,opt,name=body,proto3" json:"body,omitempty"`
@@ -1709,11 +1761,11 @@ func (*MeasureContentBody) Descriptor() ([]byte, []int) {
 	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *MeasureContentBody) GetKind() v1alpha11.ContentKind {
+func (x *MeasureContentBody) GetKind() v1alpha1.SubjectKind {
 	if x != nil {
 		return x.Kind
 	}
-	return v1alpha11.ContentKind(0)
+	return v1alpha1.SubjectKind(0)
 }
 
 func (x *MeasureContentBody) GetId() string {
@@ -1916,7 +1968,7 @@ func (x *LinkedAccount) GetReviewedTime() *timestamppb.Timestamp {
 // period.start_time 是同一個規則（model.TerminationStart）；client 只呈現，不自己推算天數或日期。
 type TerminationOption struct {
 	state  protoimpl.MessageState      `protogen:"open.v1"`
-	Ground v1alpha11.TerminationGround `protobuf:"varint,1,opt,name=ground,proto3,enum=hawkr.seller.v1alpha1.TerminationGround" json:"ground,omitempty"`
+	Ground v1alpha11.TerminationGround `protobuf:"varint,1,opt,name=ground,proto3,enum=hawkr.moderation.v1alpha1.TerminationGround" json:"ground,omitempty"`
 	// 排程生效（預告終止）時，以讀取當下為建立時間推算的生效時間；立即生效時不設。實際生效時間以建立後措施的 period.start_time 為準。
 	EffectiveTime *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=effective_time,json=effectiveTime,proto3" json:"effective_time,omitempty"`
 	// 生效時機與這個事由的建立條件（admin RPC 固定 zh-TW，受眾是員工），一則完整的訊息；排程生效句含預告天數與 effective_time 的台北時間（YYYY/MM/DD HH:mm）。client 直接顯示。
@@ -2005,9 +2057,9 @@ type CreateMeasureRequest struct {
 	//	*CreateMeasureRequest_BuyerId
 	Subject isCreateMeasureRequest_Subject `protobuf_oneof:"subject"`
 	// 給賣家的理由，1 到 2000 字。
-	Statement string `protobuf:"bytes,3,opt,name=statement,proto3" json:"statement,omitempty"`
+	Statement string `protobuf:"bytes,4,opt,name=statement,proto3" json:"statement,omitempty"`
 	// 第一則內部註記，1 到 2000 字。
-	Note string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	Note string `protobuf:"bytes,5,opt,name=note,proto3" json:"note,omitempty"`
 	// 措施的種類：設定的是哪一支就是哪一種，必須設定其中一支。各種類專屬的欄位在那一支裡面，所以不會有跨欄位的種類對應。
 	//
 	// Types that are valid to be assigned to Measure:
@@ -2018,10 +2070,10 @@ type CreateMeasureRequest struct {
 	//	*CreateMeasureRequest_ContentTakedown
 	//	*CreateMeasureRequest_Buyer
 	Measure isCreateMeasureRequest_Measure `protobuf_oneof:"measure"`
-	CaseId  string                         `protobuf:"bytes,13,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	CaseId  string                         `protobuf:"bytes,11,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
 	// 選填：從主管機關來函建立時帶來函 id。任何種類與依據都可以帶；來函必須指名這個措施的帳號（invalid_argument；指名店家時只算那一家）。
 	// 來函已完成也可以。之後這個措施算是來函導出的措施（ListMeasuresRequest.source_authority_order_id）。同一個 request_id 帶不同的來函是不同的請求。
-	SourceAuthorityOrderId string `protobuf:"bytes,10,opt,name=source_authority_order_id,json=sourceAuthorityOrderId,proto3" json:"source_authority_order_id,omitempty"`
+	SourceAuthorityOrderId string `protobuf:"bytes,12,opt,name=source_authority_order_id,json=sourceAuthorityOrderId,proto3" json:"source_authority_order_id,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -2177,7 +2229,7 @@ type CreateMeasureRequest_StoreId struct {
 }
 
 type CreateMeasureRequest_BuyerId struct {
-	BuyerId string `protobuf:"bytes,11,opt,name=buyer_id,json=buyerId,proto3,oneof"`
+	BuyerId string `protobuf:"bytes,3,opt,name=buyer_id,json=buyerId,proto3,oneof"`
 }
 
 func (*CreateMeasureRequest_StoreId) isCreateMeasureRequest_Subject() {}
@@ -2189,23 +2241,23 @@ type isCreateMeasureRequest_Measure interface {
 }
 
 type CreateMeasureRequest_Warning struct {
-	Warning *WarningInput `protobuf:"bytes,5,opt,name=warning,proto3,oneof"`
+	Warning *WarningInput `protobuf:"bytes,6,opt,name=warning,proto3,oneof"`
 }
 
 type CreateMeasureRequest_Suspension struct {
-	Suspension *SuspensionInput `protobuf:"bytes,6,opt,name=suspension,proto3,oneof"`
+	Suspension *SuspensionInput `protobuf:"bytes,7,opt,name=suspension,proto3,oneof"`
 }
 
 type CreateMeasureRequest_Termination struct {
-	Termination *TerminationInput `protobuf:"bytes,7,opt,name=termination,proto3,oneof"`
+	Termination *TerminationInput `protobuf:"bytes,8,opt,name=termination,proto3,oneof"`
 }
 
 type CreateMeasureRequest_ContentTakedown struct {
-	ContentTakedown *ContentTakedownInput `protobuf:"bytes,8,opt,name=content_takedown,json=contentTakedown,proto3,oneof"`
+	ContentTakedown *ContentTakedownInput `protobuf:"bytes,9,opt,name=content_takedown,json=contentTakedown,proto3,oneof"`
 }
 
 type CreateMeasureRequest_Buyer struct {
-	Buyer *BuyerMeasureSpec `protobuf:"bytes,12,opt,name=buyer,proto3,oneof"`
+	Buyer *BuyerMeasureSpec `protobuf:"bytes,10,opt,name=buyer,proto3,oneof"`
 }
 
 func (*CreateMeasureRequest_Warning) isCreateMeasureRequest_Measure() {}
@@ -2221,7 +2273,7 @@ func (*CreateMeasureRequest_Buyer) isCreateMeasureRequest_Measure() {}
 type BuyerMeasureSpec struct {
 	state    protoimpl.MessageState      `protogen:"open.v1"`
 	Category v1alpha1.PolicyCategory     `protobuf:"varint,1,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
-	Severity v1alpha11.ViolationSeverity `protobuf:"varint,2,opt,name=severity,proto3,enum=hawkr.seller.v1alpha1.ViolationSeverity" json:"severity,omitempty"`
+	Severity v1alpha11.ViolationSeverity `protobuf:"varint,2,opt,name=severity,proto3,enum=hawkr.moderation.v1alpha1.ViolationSeverity" json:"severity,omitempty"`
 	// Types that are valid to be assigned to Kind:
 	//
 	//	*BuyerMeasureSpec_Warning
@@ -2654,7 +2706,7 @@ func (x *ContentTakedownInput) GetViolation() *ViolationBasis {
 // 否則是 CONTRACT（NOTICE 與 LINKED_ACCOUNT 一定是 CONTRACT，不可以帶 violation）。終止沒有 end_time 與 review_by。
 type TerminationInput struct {
 	state  protoimpl.MessageState      `protogen:"open.v1"`
-	Ground v1alpha11.TerminationGround `protobuf:"varint,1,opt,name=ground,proto3,enum=hawkr.seller.v1alpha1.TerminationGround" json:"ground,omitempty"`
+	Ground v1alpha11.TerminationGround `protobuf:"varint,1,opt,name=ground,proto3,enum=hawkr.moderation.v1alpha1.TerminationGround" json:"ground,omitempty"`
 	// 依據的認定。需求依事由而定（TerminationOption.violation_requirement：必填、選填或不可以設），條件寫在該選項的 explanation；
 	// 不符回 invalid_argument 指 termination.violation.cited_finding_ids（必填而沒有引用，或引用的認定不符條件）。
 	Violation *ViolationBasis `protobuf:"bytes,2,opt,name=violation,proto3" json:"violation,omitempty"`
@@ -2784,9 +2836,9 @@ type NewFinding struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 認定的類別：政策分類中平台判定與認定可用的值，OTHER 不行（OTHER 只給檢舉人選）；UNSPECIFIED 與 OTHER 回 invalid_argument。
 	Category v1alpha1.PolicyCategory     `protobuf:"varint,1,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
-	Severity v1alpha11.ViolationSeverity `protobuf:"varint,2,opt,name=severity,proto3,enum=hawkr.seller.v1alpha1.ViolationSeverity" json:"severity,omitempty"`
+	Severity v1alpha11.ViolationSeverity `protobuf:"varint,2,opt,name=severity,proto3,enum=hawkr.moderation.v1alpha1.ViolationSeverity" json:"severity,omitempty"`
 	// 成立這個認定的主管機關來函，最多 5 筆、不可重複，是集合（順序沒有意義）；每一筆都必須指名這個措施的帳號（指名店家時只算那一家）。可以不填。
-	SourceAuthorityOrderIds []string `protobuf:"bytes,4,rep,name=source_authority_order_ids,json=sourceAuthorityOrderIds,proto3" json:"source_authority_order_ids,omitempty"`
+	SourceAuthorityOrderIds []string `protobuf:"bytes,3,rep,name=source_authority_order_ids,json=sourceAuthorityOrderIds,proto3" json:"source_authority_order_ids,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -2844,7 +2896,7 @@ func (x *NewFinding) GetSourceAuthorityOrderIds() []string {
 
 type RiskBasis struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Ground        v1alpha11.RiskGround   `protobuf:"varint,1,opt,name=ground,proto3,enum=hawkr.seller.v1alpha1.RiskGround" json:"ground,omitempty"`
+	Ground        v1alpha11.RiskGround   `protobuf:"varint,1,opt,name=ground,proto3,enum=hawkr.moderation.v1alpha1.RiskGround" json:"ground,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3112,7 +3164,7 @@ type ResolveMatchReviewRequest struct {
 	Etag          string                      `protobuf:"bytes,2,opt,name=etag,proto3" json:"etag,omitempty"`
 	Decision      MatchReviewDecision         `protobuf:"varint,3,opt,name=decision,proto3,enum=hawkr.admin.moderation.v1alpha1.MatchReviewDecision" json:"decision,omitempty"`
 	Category      v1alpha1.PolicyCategory     `protobuf:"varint,4,opt,name=category,proto3,enum=hawkr.common.v1alpha1.PolicyCategory" json:"category,omitempty"`
-	Severity      v1alpha11.ViolationSeverity `protobuf:"varint,5,opt,name=severity,proto3,enum=hawkr.seller.v1alpha1.ViolationSeverity" json:"severity,omitempty"`
+	Severity      v1alpha11.ViolationSeverity `protobuf:"varint,5,opt,name=severity,proto3,enum=hawkr.moderation.v1alpha1.ViolationSeverity" json:"severity,omitempty"`
 	Statement     string                      `protobuf:"bytes,6,opt,name=statement,proto3" json:"statement,omitempty"`
 	Note          string                      `protobuf:"bytes,7,opt,name=note,proto3" json:"note,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -3260,21 +3312,21 @@ type ListMeasuresRequest struct {
 	// 只列這個帳號的措施（含舊店的）；空字串不篩選。
 	AccountId string `protobuf:"bytes,4,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	// 只列此刻是這個狀態的措施；UNSPECIFIED 不篩選。
-	State v1alpha11.MeasureState `protobuf:"varint,5,opt,name=state,proto3,enum=hawkr.seller.v1alpha1.MeasureState" json:"state,omitempty"`
+	State v1alpha11.MeasureState `protobuf:"varint,5,opt,name=state,proto3,enum=hawkr.moderation.v1alpha1.MeasureState" json:"state,omitempty"`
 	// 只列這個依據的措施；UNSPECIFIED 不篩選。
-	Basis v1alpha11.MeasureBasis `protobuf:"varint,6,opt,name=basis,proto3,enum=hawkr.seller.v1alpha1.MeasureBasis" json:"basis,omitempty"`
+	Basis v1alpha11.MeasureBasis `protobuf:"varint,6,opt,name=basis,proto3,enum=hawkr.moderation.v1alpha1.MeasureBasis" json:"basis,omitempty"`
 	// true 只列複審中的措施：RISK、生效中、現在不早於 review_by 前 24 小時（與 Measure.review_deadline 同一個定義，review_by 過了之後仍在），依 review_by 舊到新；false 與不設不篩選。
 	ReviewDue bool `protobuf:"varint,7,opt,name=review_due,json=reviewDue,proto3" json:"review_due,omitempty"`
 	// 只列有任一筆請求（申覆或解除請求，一個措施可以有多筆不同狀態的）是這個狀態的措施，狀態是伺服器推導的 MeasureRequest.state：措施已不在
 	// 生效中而仍待處理的解除請求算 CLOSED，不算 PENDING。PENDING 是待處理請求的收件匣，依請求提出時間舊到新（優先序在 review_due 之後）；
 	// UNSPECIFIED 不篩選。
-	RequestState v1alpha11.MeasureRequestState `protobuf:"varint,8,opt,name=request_state,json=requestState,proto3,enum=hawkr.seller.v1alpha1.MeasureRequestState" json:"request_state,omitempty"`
+	RequestState v1alpha11.MeasureRequestState `protobuf:"varint,8,opt,name=request_state,json=requestState,proto3,enum=hawkr.moderation.v1alpha1.MeasureRequestState" json:"request_state,omitempty"`
 	// 只列有任一筆這個種類且（有 request_state 時）符合該狀態的請求的措施；UNSPECIFIED 不篩選種類。
-	RequestKind v1alpha11.MeasureRequestKind `protobuf:"varint,9,opt,name=request_kind,json=requestKind,proto3,enum=hawkr.seller.v1alpha1.MeasureRequestKind" json:"request_kind,omitempty"`
+	RequestKind v1alpha11.MeasureRequestKind `protobuf:"varint,9,opt,name=request_kind,json=requestKind,proto3,enum=hawkr.moderation.v1alpha1.MeasureRequestKind" json:"request_kind,omitempty"`
 	// 只列這份來函導出的措施：source_authority_order_id 是它，或依據的認定（含引用的既有認定）引用了它；空字串不篩選。
-	SourceAuthorityOrderId string              `protobuf:"bytes,12,opt,name=source_authority_order_id,json=sourceAuthorityOrderId,proto3" json:"source_authority_order_id,omitempty"`
-	BuyerId                string              `protobuf:"bytes,13,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`
-	SubjectKind            v1alpha12.ActorKind `protobuf:"varint,14,opt,name=subject_kind,json=subjectKind,proto3,enum=hawkr.social.v1alpha1.ActorKind" json:"subject_kind,omitempty"`
+	SourceAuthorityOrderId string              `protobuf:"bytes,10,opt,name=source_authority_order_id,json=sourceAuthorityOrderId,proto3" json:"source_authority_order_id,omitempty"`
+	BuyerId                string              `protobuf:"bytes,11,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`
+	SubjectKind            v1alpha12.ActorKind `protobuf:"varint,12,opt,name=subject_kind,json=subjectKind,proto3,enum=hawkr.social.v1alpha1.ActorKind" json:"subject_kind,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -3964,7 +4016,7 @@ type DecideAppealRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	RequestId string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	// ACCEPTED 或 REJECTED。
-	Decision v1alpha11.MeasureRequestState `protobuf:"varint,2,opt,name=decision,proto3,enum=hawkr.seller.v1alpha1.MeasureRequestState" json:"decision,omitempty"`
+	Decision v1alpha11.MeasureRequestState `protobuf:"varint,2,opt,name=decision,proto3,enum=hawkr.moderation.v1alpha1.MeasureRequestState" json:"decision,omitempty"`
 	// 裁定的理由，1 到 2000 字；接受與駁回都必填，賣家看得到。
 	Reason string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
 	// ACCEPTED 時是否一併撤銷這個措施自己建立的認定（並連帶撤銷引用它們的其他措施）；只在措施的 can_revoke_findings 為 true 時可以設，REJECTED 時不可以設，否則回 invalid_argument。
@@ -4088,7 +4140,7 @@ type DecideRemediationRequest struct {
 	// 措施的 id。
 	MeasureId string `protobuf:"bytes,1,opt,name=measure_id,json=measureId,proto3" json:"measure_id,omitempty"`
 	// ACCEPTED 或 REJECTED。
-	Decision v1alpha11.MeasureRequestState `protobuf:"varint,2,opt,name=decision,proto3,enum=hawkr.seller.v1alpha1.MeasureRequestState" json:"decision,omitempty"`
+	Decision v1alpha11.MeasureRequestState `protobuf:"varint,2,opt,name=decision,proto3,enum=hawkr.moderation.v1alpha1.MeasureRequestState" json:"decision,omitempty"`
 	// 裁定的理由，1 到 2000 字；接受與駁回都必填，賣家看得到。
 	Reason string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
 	// 讀到的措施的 etag。
@@ -4281,8 +4333,8 @@ func (x *GovernanceNote) GetSeverityChange() *SeverityChange {
 // SeverityChange 是案件嚴重度的一次修改（改前與改後），記在修改時寫的那則註記上。
 type SeverityChange struct {
 	state         protoimpl.MessageState      `protogen:"open.v1"`
-	FromSeverity  v1alpha11.ViolationSeverity `protobuf:"varint,1,opt,name=from_severity,json=fromSeverity,proto3,enum=hawkr.seller.v1alpha1.ViolationSeverity" json:"from_severity,omitempty"`
-	ToSeverity    v1alpha11.ViolationSeverity `protobuf:"varint,2,opt,name=to_severity,json=toSeverity,proto3,enum=hawkr.seller.v1alpha1.ViolationSeverity" json:"to_severity,omitempty"`
+	FromSeverity  v1alpha11.ViolationSeverity `protobuf:"varint,1,opt,name=from_severity,json=fromSeverity,proto3,enum=hawkr.moderation.v1alpha1.ViolationSeverity" json:"from_severity,omitempty"`
+	ToSeverity    v1alpha11.ViolationSeverity `protobuf:"varint,2,opt,name=to_severity,json=toSeverity,proto3,enum=hawkr.moderation.v1alpha1.ViolationSeverity" json:"to_severity,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4642,7 +4694,7 @@ type ListViolationsRequest struct {
 	// 只列這個帳號的認定；空字串不篩選。
 	AccountId string `protobuf:"bytes,4,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	// 只列這個狀態的認定；UNSPECIFIED 不篩選。
-	Status        v1alpha11.ViolationStatus `protobuf:"varint,5,opt,name=status,proto3,enum=hawkr.seller.v1alpha1.ViolationStatus" json:"status,omitempty"`
+	Status        ViolationStatus `protobuf:"varint,5,opt,name=status,proto3,enum=hawkr.admin.moderation.v1alpha1.ViolationStatus" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4705,11 +4757,11 @@ func (x *ListViolationsRequest) GetAccountId() string {
 	return ""
 }
 
-func (x *ListViolationsRequest) GetStatus() v1alpha11.ViolationStatus {
+func (x *ListViolationsRequest) GetStatus() ViolationStatus {
 	if x != nil {
 		return x.Status
 	}
-	return v1alpha11.ViolationStatus(0)
+	return ViolationStatus_VIOLATION_STATUS_UNSPECIFIED
 }
 
 type ListViolationsResponse struct {
@@ -4768,37 +4820,37 @@ var File_hawkr_admin_moderation_v1alpha1_measure_proto protoreflect.FileDescript
 
 const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\n" +
-	"-hawkr/admin/moderation/v1alpha1/measure.proto\x12\x1fhawkr.admin.moderation.v1alpha1\x1a$hawkr/common/v1alpha1/deadline.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a\"hawkr/seller/v1alpha1/seller.proto\x1a\"hawkr/social/v1alpha1/social.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/rpc/error_details.proto\x1a\x1bgoogle/api/field_info.proto\x1a google/protobuf/field_mask.proto\"A\n" +
+	"-hawkr/admin/moderation/v1alpha1/measure.proto\x12\x1fhawkr.admin.moderation.v1alpha1\x1a$hawkr/common/v1alpha1/deadline.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a*hawkr/moderation/v1alpha1/moderation.proto\x1a(hawkr/common/v1alpha1/subject_kind.proto\x1a\"hawkr/social/v1alpha1/social.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/rpc/error_details.proto\x1a\x1bgoogle/api/field_info.proto\x1a google/protobuf/field_mask.proto\"A\n" +
 	"\bEvidence\x12\x1a\n" +
 	"\bposition\x18\x01 \x01(\x05R\bposition\x12\x19\n" +
-	"\bview_uri\x18\x02 \x01(\tR\aviewUri\"\xeb\x06\n" +
+	"\bview_uri\x18\x02 \x01(\tR\aviewUri\"\xe8\x06\n" +
 	"\tViolation\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x1e\n" +
 	"\bstore_id\x18\x02 \x01(\tB\x03\xe0A\x03R\astoreId\x12\"\n" +
 	"\n" +
 	"account_id\x18\x03 \x01(\tB\x03\xe0A\x03R\taccountId\x12F\n" +
-	"\bcategory\x18\x05 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryB\x03\xe0A\x03R\bcategory\x12I\n" +
-	"\bseverity\x18\x06 \x01(\x0e2(.hawkr.seller.v1alpha1.ViolationSeverityB\x03\xe0A\x03R\bseverity\x12T\n" +
-	"\x0eescalated_from\x18\a \x01(\x0e2(.hawkr.seller.v1alpha1.ViolationSeverityB\x03\xe0A\x03R\rescalatedFrom\x12C\n" +
-	"\x06status\x18\b \x01(\x0e2&.hawkr.seller.v1alpha1.ViolationStatusB\x03\xe0A\x03R\x06status\x12M\n" +
-	"\rrevoke_reason\x18\t \x01(\x0e2#.hawkr.seller.v1alpha1.RevokeReasonB\x03\xe0A\x03R\frevokeReason\x12@\n" +
-	"\vrevoke_time\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
+	"\bcategory\x18\x04 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryB\x03\xe0A\x03R\bcategory\x12M\n" +
+	"\bseverity\x18\x05 \x01(\x0e2,.hawkr.moderation.v1alpha1.ViolationSeverityB\x03\xe0A\x03R\bseverity\x12X\n" +
+	"\x0eescalated_from\x18\x06 \x01(\x0e2,.hawkr.moderation.v1alpha1.ViolationSeverityB\x03\xe0A\x03R\rescalatedFrom\x12M\n" +
+	"\x06status\x18\a \x01(\x0e20.hawkr.admin.moderation.v1alpha1.ViolationStatusB\x03\xe0A\x03R\x06status\x12Q\n" +
+	"\rrevoke_reason\x18\b \x01(\x0e2'.hawkr.moderation.v1alpha1.RevokeReasonB\x03\xe0A\x03R\frevokeReason\x12@\n" +
+	"\vrevoke_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"revokeTime\x12/\n" +
-	"\x11origin_measure_id\x18\v \x01(\tB\x03\xe0A\x03R\x0foriginMeasureId\x12@\n" +
-	"\vcreate_time\x18\f \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
+	"\x11origin_measure_id\x18\n" +
+	" \x01(\tB\x03\xe0A\x03R\x0foriginMeasureId\x12@\n" +
+	"\vcreate_time\x18\v \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"createTime\x12Q\n" +
 	"\n" +
-	"revoked_by\x18\r \x01(\v2-.hawkr.admin.moderation.v1alpha1.MeasureActorB\x03\xe0A\x03R\trevokedBy\x12I\n" +
-	"\x1frevoked_cascade_from_measure_id\x18\x0e \x01(\tB\x03\xe0A\x03R\x1brevokedCascadeFromMeasureId\x12\x1c\n" +
-	"\acase_id\x18\x0f \x01(\tB\x03\xe0A\x03R\x06caseIdJ\x04\b\x04\x10\x05R\x11source_report_ids\"\xba\x02\n" +
+	"revoked_by\x18\f \x01(\v2-.hawkr.admin.moderation.v1alpha1.MeasureActorB\x03\xe0A\x03R\trevokedBy\x12I\n" +
+	"\x1frevoked_cascade_from_measure_id\x18\r \x01(\tB\x03\xe0A\x03R\x1brevokedCascadeFromMeasureId\x12\x1c\n" +
+	"\acase_id\x18\x0e \x01(\tB\x03\xe0A\x03R\x06caseId\"\x8b\x02\n" +
 	"\x0fMeasureRevision\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x05R\brevision\x12\x1c\n" +
 	"\tstatement\x18\x02 \x01(\tR\tstatement\x125\n" +
 	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\x12;\n" +
-	"\vcreate_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"\vcreate_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12J\n" +
-	"\x06author\x18\a \x01(\v2-.hawkr.admin.moderation.v1alpha1.MeasureActorB\x03\xe0A\x03R\x06authorJ\x04\b\x04\x10\x05J\x04\b\x06\x10\aR\x13created_by_admin_idR\fsystem_cause\"\xef\a\n" +
+	"\x06author\x18\x05 \x01(\v2-.hawkr.admin.moderation.v1alpha1.MeasureActorB\x03\xe0A\x03R\x06author\"\xef\a\n" +
 	"\vMatchReview\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x17\n" +
 	"\x04etag\x18\x02 \x01(\tB\x03\xe0A\x03R\x04etag\x12O\n" +
@@ -4810,7 +4862,7 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"account_id\x18\x06 \x01(\tB\x03\xe0A\x03R\taccountId\x12/\n" +
 	"\x11source_measure_id\x18\a \x01(\tB\x03\xe0A\x03R\x0fsourceMeasureId\x12-\n" +
 	"\x10entry_measure_id\x18\b \x01(\tB\x03\xe0A\x03R\x0eentryMeasureId\x12J\n" +
-	"\fcontent_kind\x18\t \x01(\x0e2\".hawkr.seller.v1alpha1.ContentKindB\x03\xe0A\x03R\vcontentKind\x12\"\n" +
+	"\fcontent_kind\x18\t \x01(\x0e2\".hawkr.common.v1alpha1.SubjectKindB\x03\xe0A\x03R\vcontentKind\x12\"\n" +
 	"\n" +
 	"content_id\x18\n" +
 	" \x01(\tB\x03\xe0A\x03R\tcontentId\x12\"\n" +
@@ -4832,86 +4884,86 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\fMeasureActor\x12\x1b\n" +
 	"\badmin_id\x18\x01 \x01(\tH\x00R\aadminId\x12X\n" +
 	"\fsystem_cause\x18\x02 \x01(\x0e23.hawkr.admin.moderation.v1alpha1.MeasureSystemCauseH\x00R\vsystemCauseB\a\n" +
-	"\x05actor\"\xd8\x05\n" +
+	"\x05actor\"\xc9\x05\n" +
 	"\x0eMeasureRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12@\n" +
-	"\x05state\x18\x02 \x01(\x0e2*.hawkr.seller.v1alpha1.MeasureRequestStateR\x05state\x12\x16\n" +
+	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12D\n" +
+	"\x05state\x18\x02 \x01(\x0e2..hawkr.moderation.v1alpha1.MeasureRequestStateR\x05state\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x12;\n" +
 	"\vsubmit_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"submitTime\x12'\n" +
 	"\x0fdecision_reason\x18\x05 \x01(\tR\x0edecisionReason\x12;\n" +
-	"\vdecide_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"\vdecide_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"decideTime\x12E\n" +
-	"\bevidence\x18\b \x03(\v2).hawkr.admin.moderation.v1alpha1.EvidenceR\bevidence\x12\x1a\n" +
-	"\brevision\x18\t \x01(\x05R\brevision\x12U\n" +
-	"\vclose_cause\x18\n" +
-	" \x01(\x0e2/.hawkr.seller.v1alpha1.MeasureRequestCloseCauseB\x03\xe0A\x03R\n" +
-	"closeCause\x12B\n" +
-	"\x04kind\x18\v \x01(\x0e2).hawkr.seller.v1alpha1.MeasureRequestKindB\x03\xe0A\x03R\x04kind\x12M\n" +
-	"\x0fdecide_deadline\x18\f \x01(\v2\x1f.hawkr.common.v1alpha1.DeadlineB\x03\xe0A\x03R\x0edecideDeadline\x12L\n" +
-	"\adecider\x18\r \x01(\v2-.hawkr.admin.moderation.v1alpha1.MeasureActorB\x03\xe0A\x03R\adeciderJ\x04\b\x06\x10\aR\x13decided_by_admin_id\"\xd6\x19\n" +
+	"\bevidence\x18\a \x03(\v2).hawkr.admin.moderation.v1alpha1.EvidenceR\bevidence\x12\x1a\n" +
+	"\brevision\x18\b \x01(\x05R\brevision\x12Y\n" +
+	"\vclose_cause\x18\t \x01(\x0e23.hawkr.moderation.v1alpha1.MeasureRequestCloseCauseB\x03\xe0A\x03R\n" +
+	"closeCause\x12F\n" +
+	"\x04kind\x18\n" +
+	" \x01(\x0e2-.hawkr.moderation.v1alpha1.MeasureRequestKindB\x03\xe0A\x03R\x04kind\x12M\n" +
+	"\x0fdecide_deadline\x18\v \x01(\v2\x1f.hawkr.common.v1alpha1.DeadlineB\x03\xe0A\x03R\x0edecideDeadline\x12L\n" +
+	"\adecider\x18\f \x01(\v2-.hawkr.admin.moderation.v1alpha1.MeasureActorB\x03\xe0A\x03R\adecider\"\xbc\x19\n" +
 	"\aMeasure\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x1e\n" +
 	"\bstore_id\x18\x02 \x01(\tB\x03\xe0A\x03R\astoreId\x12\"\n" +
 	"\n" +
 	"account_id\x18\x03 \x01(\tB\x03\xe0A\x03R\taccountId\x12E\n" +
-	"\x04kind\x18\x04 \x01(\x0e2,.hawkr.admin.moderation.v1alpha1.MeasureKindB\x03\xe0A\x03R\x04kind\x12>\n" +
-	"\x05basis\x18\x05 \x01(\x0e2#.hawkr.seller.v1alpha1.MeasureBasisB\x03\xe0A\x03R\x05basis\x12K\n" +
-	"\bfindings\x18\x06 \x03(\v2*.hawkr.admin.moderation.v1alpha1.ViolationB\x03\xe0A\x03R\bfindings\x12G\n" +
-	"\vrisk_ground\x18\a \x01(\x0e2!.hawkr.seller.v1alpha1.RiskGroundB\x03\xe0A\x03R\n" +
+	"\x04kind\x18\x04 \x01(\x0e2,.hawkr.admin.moderation.v1alpha1.MeasureKindB\x03\xe0A\x03R\x04kind\x12B\n" +
+	"\x05basis\x18\x05 \x01(\x0e2'.hawkr.moderation.v1alpha1.MeasureBasisB\x03\xe0A\x03R\x05basis\x12K\n" +
+	"\bfindings\x18\x06 \x03(\v2*.hawkr.admin.moderation.v1alpha1.ViolationB\x03\xe0A\x03R\bfindings\x12K\n" +
+	"\vrisk_ground\x18\a \x01(\x0e2%.hawkr.moderation.v1alpha1.RiskGroundB\x03\xe0A\x03R\n" +
 	"riskGround\x12\x1c\n" +
 	"\tstatement\x18\b \x01(\tR\tstatement\x125\n" +
 	"\bend_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\x12<\n" +
 	"\treview_by\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\breviewBy\x12>\n" +
-	"\x05state\x18\v \x01(\x0e2#.hawkr.seller.v1alpha1.MeasureStateB\x03\xe0A\x03R\x05state\x12M\n" +
-	"\rrevoke_reason\x18\f \x01(\x0e2#.hawkr.seller.v1alpha1.RevokeReasonB\x03\xe0A\x03R\frevokeReason\x12@\n" +
-	"\vrevoke_time\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
-	"revokeTime\x12A\n" +
-	"\x06period\x18\x0f \x01(\v2$.hawkr.seller.v1alpha1.MeasurePeriodB\x03\xe0A\x03R\x06period\x12@\n" +
-	"\vcreate_time\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\breviewBy\x12B\n" +
+	"\x05state\x18\v \x01(\x0e2'.hawkr.moderation.v1alpha1.MeasureStateB\x03\xe0A\x03R\x05state\x12Q\n" +
+	"\rrevoke_reason\x18\f \x01(\x0e2'.hawkr.moderation.v1alpha1.RevokeReasonB\x03\xe0A\x03R\frevokeReason\x12@\n" +
+	"\vrevoke_time\x18\r \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
+	"revokeTime\x12E\n" +
+	"\x06period\x18\x0e \x01(\v2(.hawkr.moderation.v1alpha1.MeasurePeriodB\x03\xe0A\x03R\x06period\x12@\n" +
+	"\vcreate_time\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"createTime\x12@\n" +
-	"\vupdate_time\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
+	"\vupdate_time\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"updateTime\x12\x12\n" +
-	"\x04etag\x18\x13 \x01(\tR\x04etag\x12.\n" +
-	"\x10current_revision\x18\x14 \x01(\x05B\x03\xe0A\x03R\x0fcurrentRevision\x12S\n" +
-	"\trevisions\x18\x15 \x03(\v20.hawkr.admin.moderation.v1alpha1.MeasureRevisionB\x03\xe0A\x03R\trevisions\x125\n" +
-	"\x14can_update_statement\x18\x16 \x01(\bB\x03\xe0A\x03R\x12canUpdateStatement\x12\"\n" +
+	"\x04etag\x18\x11 \x01(\tR\x04etag\x12.\n" +
+	"\x10current_revision\x18\x12 \x01(\x05B\x03\xe0A\x03R\x0fcurrentRevision\x12S\n" +
+	"\trevisions\x18\x13 \x03(\v20.hawkr.admin.moderation.v1alpha1.MeasureRevisionB\x03\xe0A\x03R\trevisions\x125\n" +
+	"\x14can_update_statement\x18\x14 \x01(\bB\x03\xe0A\x03R\x12canUpdateStatement\x12\"\n" +
 	"\n" +
-	"can_extend\x18\x17 \x01(\bB\x03\xe0A\x03R\tcanExtend\x12$\n" +
-	"\vcan_shorten\x18\x18 \x01(\bB\x03\xe0A\x03R\n" +
+	"can_extend\x18\x15 \x01(\bB\x03\xe0A\x03R\tcanExtend\x12$\n" +
+	"\vcan_shorten\x18\x16 \x01(\bB\x03\xe0A\x03R\n" +
 	"canShorten\x12\x1c\n" +
-	"\acan_end\x18\x19 \x01(\bB\x03\xe0A\x03R\x06canEnd\x12\"\n" +
+	"\acan_end\x18\x17 \x01(\bB\x03\xe0A\x03R\x06canEnd\x12\"\n" +
 	"\n" +
-	"can_revoke\x18\x1a \x01(\bB\x03\xe0A\x03R\tcanRevoke\x123\n" +
-	"\x13can_schedule_review\x18\x1b \x01(\bB\x03\xe0A\x03R\x11canScheduleReview\x12/\n" +
-	"\x11can_decide_appeal\x18\x1c \x01(\bB\x03\xe0A\x03R\x0fcanDecideAppeal\x129\n" +
-	"\x16can_decide_remediation\x18\x1d \x01(\bB\x03\xe0A\x03R\x14canDecideRemediation\x12S\n" +
-	"\x15next_remediation_time\x18\x1e \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x13nextRemediationTime\x12P\n" +
-	"\brequests\x18\x1f \x03(\v2/.hawkr.admin.moderation.v1alpha1.MeasureRequestB\x03\xe0A\x03R\brequests\x12\\\n" +
-	"\x12termination_ground\x18  \x01(\x0e2(.hawkr.seller.v1alpha1.TerminationGroundB\x03\xe0A\x03R\x11terminationGround\x12/\n" +
-	"\x11source_measure_id\x18! \x01(\tB\x03\xe0A\x03R\x0fsourceMeasureId\x12Q\n" +
-	"\x14appeal_deadline_time\x18\" \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x12appealDeadlineTime\x12\\\n" +
-	"\x0flinked_accounts\x18# \x03(\v2..hawkr.admin.moderation.v1alpha1.LinkedAccountB\x03\xe0A\x03R\x0elinkedAccounts\x12\"\n" +
+	"can_revoke\x18\x18 \x01(\bB\x03\xe0A\x03R\tcanRevoke\x123\n" +
+	"\x13can_schedule_review\x18\x19 \x01(\bB\x03\xe0A\x03R\x11canScheduleReview\x12/\n" +
+	"\x11can_decide_appeal\x18\x1a \x01(\bB\x03\xe0A\x03R\x0fcanDecideAppeal\x129\n" +
+	"\x16can_decide_remediation\x18\x1b \x01(\bB\x03\xe0A\x03R\x14canDecideRemediation\x12S\n" +
+	"\x15next_remediation_time\x18\x1c \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x13nextRemediationTime\x12P\n" +
+	"\brequests\x18\x1d \x03(\v2/.hawkr.admin.moderation.v1alpha1.MeasureRequestB\x03\xe0A\x03R\brequests\x12`\n" +
+	"\x12termination_ground\x18\x1e \x01(\x0e2,.hawkr.moderation.v1alpha1.TerminationGroundB\x03\xe0A\x03R\x11terminationGround\x12/\n" +
+	"\x11source_measure_id\x18\x1f \x01(\tB\x03\xe0A\x03R\x0fsourceMeasureId\x12Q\n" +
+	"\x14appeal_deadline_time\x18  \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x12appealDeadlineTime\x12\\\n" +
+	"\x0flinked_accounts\x18! \x03(\v2..hawkr.admin.moderation.v1alpha1.LinkedAccountB\x03\xe0A\x03R\x0elinkedAccounts\x12\"\n" +
 	"\n" +
-	"store_name\x18$ \x01(\tB\x03\xe0A\x03R\tstoreName\x12\x8d\x01\n" +
-	"!update_statement_unavailabilities\x18% \x03(\v2<.hawkr.admin.moderation.v1alpha1.MeasureActionUnavailabilityB\x03\xe0A\x03R\x1fupdateStatementUnavailabilities\x12z\n" +
-	"\x17extend_unavailabilities\x18& \x03(\v2<.hawkr.admin.moderation.v1alpha1.MeasureActionUnavailabilityB\x03\xe0A\x03R\x16extendUnavailabilities\x12|\n" +
-	"\x18shorten_unavailabilities\x18' \x03(\v2<.hawkr.admin.moderation.v1alpha1.MeasureActionUnavailabilityB\x03\xe0A\x03R\x17shortenUnavailabilities\x12z\n" +
-	"\x17revoke_unavailabilities\x18( \x03(\v2<.hawkr.admin.moderation.v1alpha1.MeasureActionUnavailabilityB\x03\xe0A\x03R\x16revokeUnavailabilities\x12t\n" +
-	"\x14end_unavailabilities\x18) \x03(\v2<.hawkr.admin.moderation.v1alpha1.MeasureActionUnavailabilityB\x03\xe0A\x03R\x13endUnavailabilities\x123\n" +
-	"\x13can_revoke_findings\x18* \x01(\bB\x03\xe0A\x03R\x11canRevokeFindings\x12M\n" +
-	"\x0freview_deadline\x18+ \x01(\v2\x1f.hawkr.common.v1alpha1.DeadlineB\x03\xe0A\x03R\x0ereviewDeadline\x12B\n" +
-	"\bcontents\x18, \x03(\v2!.hawkr.seller.v1alpha1.ContentRefB\x03\xe0A\x03R\bcontents\x12_\n" +
-	"\x0econtent_bodies\x18- \x03(\v23.hawkr.admin.moderation.v1alpha1.MeasureContentBodyB\x03\xe0A\x03R\rcontentBodies\x12L\n" +
-	"\acreator\x18. \x01(\v2-.hawkr.admin.moderation.v1alpha1.MeasureActorB\x03\xe0A\x03R\acreator\x12Q\n" +
+	"store_name\x18\" \x01(\tB\x03\xe0A\x03R\tstoreName\x12\x8d\x01\n" +
+	"!update_statement_unavailabilities\x18# \x03(\v2<.hawkr.admin.moderation.v1alpha1.MeasureActionUnavailabilityB\x03\xe0A\x03R\x1fupdateStatementUnavailabilities\x12z\n" +
+	"\x17extend_unavailabilities\x18$ \x03(\v2<.hawkr.admin.moderation.v1alpha1.MeasureActionUnavailabilityB\x03\xe0A\x03R\x16extendUnavailabilities\x12|\n" +
+	"\x18shorten_unavailabilities\x18% \x03(\v2<.hawkr.admin.moderation.v1alpha1.MeasureActionUnavailabilityB\x03\xe0A\x03R\x17shortenUnavailabilities\x12z\n" +
+	"\x17revoke_unavailabilities\x18& \x03(\v2<.hawkr.admin.moderation.v1alpha1.MeasureActionUnavailabilityB\x03\xe0A\x03R\x16revokeUnavailabilities\x12t\n" +
+	"\x14end_unavailabilities\x18' \x03(\v2<.hawkr.admin.moderation.v1alpha1.MeasureActionUnavailabilityB\x03\xe0A\x03R\x13endUnavailabilities\x123\n" +
+	"\x13can_revoke_findings\x18( \x01(\bB\x03\xe0A\x03R\x11canRevokeFindings\x12M\n" +
+	"\x0freview_deadline\x18) \x01(\v2\x1f.hawkr.common.v1alpha1.DeadlineB\x03\xe0A\x03R\x0ereviewDeadline\x12F\n" +
+	"\bcontents\x18* \x03(\v2%.hawkr.moderation.v1alpha1.ContentRefB\x03\xe0A\x03R\bcontents\x12_\n" +
+	"\x0econtent_bodies\x18+ \x03(\v23.hawkr.admin.moderation.v1alpha1.MeasureContentBodyB\x03\xe0A\x03R\rcontentBodies\x12L\n" +
+	"\acreator\x18, \x01(\v2-.hawkr.admin.moderation.v1alpha1.MeasureActorB\x03\xe0A\x03R\acreator\x12Q\n" +
 	"\n" +
-	"revoked_by\x18/ \x01(\v2-.hawkr.admin.moderation.v1alpha1.MeasureActorB\x03\xe0A\x03R\trevokedBy\x12I\n" +
-	"\x1frevoked_cascade_from_measure_id\x180 \x01(\tB\x03\xe0A\x03R\x1brevokedCascadeFromMeasureId\x12;\n" +
-	"\x17cancel_unshipped_orders\x181 \x01(\bB\x03\xe0A\x03R\x15cancelUnshippedOrders\x12\x1e\n" +
-	"\bbuyer_id\x182 \x01(\tB\x03\xe0A\x03R\abuyerIdJ\x04\b\r\x10\x0eJ\x04\b\x10\x10\x11R\x13revoked_by_admin_idR\x13created_by_admin_id\"\xa5\x01\n" +
+	"revoked_by\x18- \x01(\v2-.hawkr.admin.moderation.v1alpha1.MeasureActorB\x03\xe0A\x03R\trevokedBy\x12I\n" +
+	"\x1frevoked_cascade_from_measure_id\x18. \x01(\tB\x03\xe0A\x03R\x1brevokedCascadeFromMeasureId\x12;\n" +
+	"\x17cancel_unshipped_orders\x18/ \x01(\bB\x03\xe0A\x03R\x15cancelUnshippedOrders\x12\x1e\n" +
+	"\bbuyer_id\x180 \x01(\tB\x03\xe0A\x03R\abuyerId\"\xa5\x01\n" +
 	"\x12MeasureContentBody\x12;\n" +
-	"\x04kind\x18\x01 \x01(\x0e2\".hawkr.seller.v1alpha1.ContentKindB\x03\xe0A\x03R\x04kind\x12\x13\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\".hawkr.common.v1alpha1.SubjectKindB\x03\xe0A\x03R\x04kind\x12\x13\n" +
 	"\x02id\x18\x02 \x01(\tB\x03\xe0A\x03R\x02id\x12\x17\n" +
 	"\x04body\x18\x03 \x01(\tB\x03\xe0A\x03R\x04body\x12$\n" +
 	"\vimage_count\x18\x04 \x01(\x05B\x03\xe0A\x03R\n" +
@@ -4930,36 +4982,35 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x1dcan_create_linked_termination\x18\x06 \x01(\bR\x1acanCreateLinkedTermination\x12f\n" +
 	"\x12termination_option\x18\a \x01(\v22.hawkr.admin.moderation.v1alpha1.TerminationOptionB\x03\xe0A\x03R\x11terminationOption\x12B\n" +
 	"\x1bshared_bank_account_pending\x18\b \x01(\bB\x03\xe0A\x03R\x18sharedBankAccountPending\x12D\n" +
-	"\rreviewed_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\freviewedTime\"\xaf\x03\n" +
-	"\x11TerminationOption\x12E\n" +
-	"\x06ground\x18\x01 \x01(\x0e2(.hawkr.seller.v1alpha1.TerminationGroundB\x03\xe0A\x03R\x06ground\x12F\n" +
+	"\rreviewed_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\freviewedTime\"\xb3\x03\n" +
+	"\x11TerminationOption\x12I\n" +
+	"\x06ground\x18\x01 \x01(\x0e2,.hawkr.moderation.v1alpha1.TerminationGroundB\x03\xe0A\x03R\x06ground\x12F\n" +
 	"\x0eeffective_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\reffectiveTime\x12C\n" +
 	"\vexplanation\x18\x03 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\vexplanation\x12z\n" +
 	"\x15violation_requirement\x18\x04 \x01(\x0e2@.hawkr.admin.moderation.v1alpha1.TerminationViolationRequirementB\x03\xe0A\x03R\x14violationRequirement\x12J\n" +
-	"\x1fcancel_unshipped_orders_default\x18\x05 \x01(\bB\x03\xe0A\x03R\x1ccancelUnshippedOrdersDefault\"\xd5\x05\n" +
+	"\x1fcancel_unshipped_orders_default\x18\x05 \x01(\bB\x03\xe0A\x03R\x1ccancelUnshippedOrdersDefault\"\xbf\x05\n" +
 	"\x14CreateMeasureRequest\x12'\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tB\b\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\x12\x1b\n" +
 	"\bstore_id\x18\x02 \x01(\tH\x00R\astoreId\x12\x1b\n" +
-	"\bbuyer_id\x18\v \x01(\tH\x00R\abuyerId\x12!\n" +
-	"\tstatement\x18\x03 \x01(\tB\x03\xe0A\x02R\tstatement\x12\x12\n" +
-	"\x04note\x18\x04 \x01(\tR\x04note\x12I\n" +
-	"\awarning\x18\x05 \x01(\v2-.hawkr.admin.moderation.v1alpha1.WarningInputH\x01R\awarning\x12R\n" +
+	"\bbuyer_id\x18\x03 \x01(\tH\x00R\abuyerId\x12!\n" +
+	"\tstatement\x18\x04 \x01(\tB\x03\xe0A\x02R\tstatement\x12\x12\n" +
+	"\x04note\x18\x05 \x01(\tR\x04note\x12I\n" +
+	"\awarning\x18\x06 \x01(\v2-.hawkr.admin.moderation.v1alpha1.WarningInputH\x01R\awarning\x12R\n" +
 	"\n" +
-	"suspension\x18\x06 \x01(\v20.hawkr.admin.moderation.v1alpha1.SuspensionInputH\x01R\n" +
+	"suspension\x18\a \x01(\v20.hawkr.admin.moderation.v1alpha1.SuspensionInputH\x01R\n" +
 	"suspension\x12U\n" +
-	"\vtermination\x18\a \x01(\v21.hawkr.admin.moderation.v1alpha1.TerminationInputH\x01R\vtermination\x12b\n" +
-	"\x10content_takedown\x18\b \x01(\v25.hawkr.admin.moderation.v1alpha1.ContentTakedownInputH\x01R\x0fcontentTakedown\x12I\n" +
-	"\x05buyer\x18\f \x01(\v21.hawkr.admin.moderation.v1alpha1.BuyerMeasureSpecH\x01R\x05buyer\x12\x17\n" +
-	"\acase_id\x18\r \x01(\tR\x06caseId\x129\n" +
-	"\x19source_authority_order_id\x18\n" +
-	" \x01(\tR\x16sourceAuthorityOrderIdB\t\n" +
+	"\vtermination\x18\b \x01(\v21.hawkr.admin.moderation.v1alpha1.TerminationInputH\x01R\vtermination\x12b\n" +
+	"\x10content_takedown\x18\t \x01(\v25.hawkr.admin.moderation.v1alpha1.ContentTakedownInputH\x01R\x0fcontentTakedown\x12I\n" +
+	"\x05buyer\x18\n" +
+	" \x01(\v21.hawkr.admin.moderation.v1alpha1.BuyerMeasureSpecH\x01R\x05buyer\x12\x17\n" +
+	"\acase_id\x18\v \x01(\tR\x06caseId\x129\n" +
+	"\x19source_authority_order_id\x18\f \x01(\tR\x16sourceAuthorityOrderIdB\t\n" +
 	"\asubjectB\t\n" +
-	"\ameasureJ\x04\b\t\x10\n" +
-	"R\x0esource_case_id\"\x9e\x03\n" +
+	"\ameasure\"\xa2\x03\n" +
 	"\x10BuyerMeasureSpec\x12F\n" +
-	"\bcategory\x18\x01 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryB\x03\xe0A\x02R\bcategory\x12I\n" +
-	"\bseverity\x18\x02 \x01(\x0e2(.hawkr.seller.v1alpha1.ViolationSeverityB\x03\xe0A\x02R\bseverity\x12M\n" +
+	"\bcategory\x18\x01 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryB\x03\xe0A\x02R\bcategory\x12M\n" +
+	"\bseverity\x18\x02 \x01(\x0e2,.hawkr.moderation.v1alpha1.ViolationSeverityB\x03\xe0A\x02R\bseverity\x12M\n" +
 	"\awarning\x18\x03 \x01(\v21.hawkr.admin.moderation.v1alpha1.BuyerWarningSpecH\x00R\awarning\x12P\n" +
 	"\vrestriction\x18\x04 \x01(\v2,.hawkr.admin.moderation.v1alpha1.BuyerPeriodH\x00R\vrestriction\x12N\n" +
 	"\n" +
@@ -4978,26 +5029,26 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x04risk\x18\x02 \x01(\v2*.hawkr.admin.moderation.v1alpha1.RiskBasisH\x00R\x04risk\x125\n" +
 	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\x127\n" +
 	"\treview_by\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\breviewByB\a\n" +
-	"\x05basis\"\xae\x01\n" +
-	"\x14ContentTakedownInput\x12B\n" +
-	"\bcontents\x18\x01 \x03(\v2!.hawkr.seller.v1alpha1.ContentRefB\x03\xe0A\x02R\bcontents\x12R\n" +
-	"\tviolation\x18\x02 \x01(\v2/.hawkr.admin.moderation.v1alpha1.ViolationBasisB\x03\xe0A\x02R\tviolation\"\xb2\x02\n" +
-	"\x10TerminationInput\x12E\n" +
-	"\x06ground\x18\x01 \x01(\x0e2(.hawkr.seller.v1alpha1.TerminationGroundB\x03\xe0A\x02R\x06ground\x12M\n" +
+	"\x05basis\"\xb2\x01\n" +
+	"\x14ContentTakedownInput\x12F\n" +
+	"\bcontents\x18\x01 \x03(\v2%.hawkr.moderation.v1alpha1.ContentRefB\x03\xe0A\x02R\bcontents\x12R\n" +
+	"\tviolation\x18\x02 \x01(\v2/.hawkr.admin.moderation.v1alpha1.ViolationBasisB\x03\xe0A\x02R\tviolation\"\xb6\x02\n" +
+	"\x10TerminationInput\x12I\n" +
+	"\x06ground\x18\x01 \x01(\x0e2,.hawkr.moderation.v1alpha1.TerminationGroundB\x03\xe0A\x02R\x06ground\x12M\n" +
 	"\tviolation\x18\x02 \x01(\v2/.hawkr.admin.moderation.v1alpha1.ViolationBasisR\tviolation\x12*\n" +
 	"\x11source_measure_id\x18\x03 \x01(\tR\x0fsourceMeasureId\x12@\n" +
 	"\x17cancel_unshipped_orders\x18\x04 \x01(\bB\x03\xe0A\x01H\x00R\x15cancelUnshippedOrders\x88\x01\x01B\x1a\n" +
 	"\x18_cancel_unshipped_orders\"\x83\x01\n" +
 	"\x0eViolationBasis\x12E\n" +
 	"\afinding\x18\x01 \x01(\v2+.hawkr.admin.moderation.v1alpha1.NewFindingR\afinding\x12*\n" +
-	"\x11cited_finding_ids\x18\x02 \x03(\tR\x0fcitedFindingIds\"\xf5\x01\n" +
+	"\x11cited_finding_ids\x18\x02 \x03(\tR\x0fcitedFindingIds\"\xe0\x01\n" +
 	"\n" +
 	"NewFinding\x12F\n" +
-	"\bcategory\x18\x01 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryB\x03\xe0A\x02R\bcategory\x12I\n" +
-	"\bseverity\x18\x02 \x01(\x0e2(.hawkr.seller.v1alpha1.ViolationSeverityB\x03\xe0A\x02R\bseverity\x12;\n" +
-	"\x1asource_authority_order_ids\x18\x04 \x03(\tR\x17sourceAuthorityOrderIdsJ\x04\b\x03\x10\x04R\x11source_report_ids\"K\n" +
-	"\tRiskBasis\x12>\n" +
-	"\x06ground\x18\x01 \x01(\x0e2!.hawkr.seller.v1alpha1.RiskGroundB\x03\xe0A\x02R\x06ground\"[\n" +
+	"\bcategory\x18\x01 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryB\x03\xe0A\x02R\bcategory\x12M\n" +
+	"\bseverity\x18\x02 \x01(\x0e2,.hawkr.moderation.v1alpha1.ViolationSeverityB\x03\xe0A\x02R\bseverity\x12;\n" +
+	"\x1asource_authority_order_ids\x18\x03 \x03(\tR\x17sourceAuthorityOrderIds\"O\n" +
+	"\tRiskBasis\x12B\n" +
+	"\x06ground\x18\x01 \x01(\x0e2%.hawkr.moderation.v1alpha1.RiskGroundB\x03\xe0A\x02R\x06ground\"[\n" +
 	"\x15CreateMeasureResponse\x12B\n" +
 	"\ameasure\x18\x01 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"(\n" +
 	"\x11GetMeasureRequest\x12\x13\n" +
@@ -5007,35 +5058,35 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x15GetMatchReviewRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"^\n" +
 	"\x16GetMatchReviewResponse\x12D\n" +
-	"\x06review\x18\x01 \x01(\v2,.hawkr.admin.moderation.v1alpha1.MatchReviewR\x06review\"\xdb\x02\n" +
+	"\x06review\x18\x01 \x01(\v2,.hawkr.admin.moderation.v1alpha1.MatchReviewR\x06review\"\xdf\x02\n" +
 	"\x19ResolveMatchReviewRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\x12\x17\n" +
 	"\x04etag\x18\x02 \x01(\tB\x03\xe0A\x02R\x04etag\x12U\n" +
 	"\bdecision\x18\x03 \x01(\x0e24.hawkr.admin.moderation.v1alpha1.MatchReviewDecisionB\x03\xe0A\x02R\bdecision\x12A\n" +
-	"\bcategory\x18\x04 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryR\bcategory\x12D\n" +
-	"\bseverity\x18\x05 \x01(\x0e2(.hawkr.seller.v1alpha1.ViolationSeverityR\bseverity\x12\x1c\n" +
+	"\bcategory\x18\x04 \x01(\x0e2%.hawkr.common.v1alpha1.PolicyCategoryR\bcategory\x12H\n" +
+	"\bseverity\x18\x05 \x01(\x0e2,.hawkr.moderation.v1alpha1.ViolationSeverityR\bseverity\x12\x1c\n" +
 	"\tstatement\x18\x06 \x01(\tR\tstatement\x12\x12\n" +
 	"\x04note\x18\a \x01(\tR\x04note\"\xa6\x01\n" +
 	"\x1aResolveMatchReviewResponse\x12D\n" +
 	"\x06review\x18\x01 \x01(\v2,.hawkr.admin.moderation.v1alpha1.MatchReviewR\x06review\x12B\n" +
-	"\ameasure\x18\x02 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"\x88\x05\n" +
+	"\ameasure\x18\x02 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"\xea\x04\n" +
 	"\x13ListMeasuresRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\x12\x19\n" +
 	"\bstore_id\x18\x03 \x01(\tR\astoreId\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x04 \x01(\tR\taccountId\x129\n" +
-	"\x05state\x18\x05 \x01(\x0e2#.hawkr.seller.v1alpha1.MeasureStateR\x05state\x129\n" +
-	"\x05basis\x18\x06 \x01(\x0e2#.hawkr.seller.v1alpha1.MeasureBasisR\x05basis\x12\x1d\n" +
+	"account_id\x18\x04 \x01(\tR\taccountId\x12=\n" +
+	"\x05state\x18\x05 \x01(\x0e2'.hawkr.moderation.v1alpha1.MeasureStateR\x05state\x12=\n" +
+	"\x05basis\x18\x06 \x01(\x0e2'.hawkr.moderation.v1alpha1.MeasureBasisR\x05basis\x12\x1d\n" +
 	"\n" +
-	"review_due\x18\a \x01(\bR\treviewDue\x12O\n" +
-	"\rrequest_state\x18\b \x01(\x0e2*.hawkr.seller.v1alpha1.MeasureRequestStateR\frequestState\x12L\n" +
-	"\frequest_kind\x18\t \x01(\x0e2).hawkr.seller.v1alpha1.MeasureRequestKindR\vrequestKind\x129\n" +
-	"\x19source_authority_order_id\x18\f \x01(\tR\x16sourceAuthorityOrderId\x12\x19\n" +
-	"\bbuyer_id\x18\r \x01(\tR\abuyerId\x12C\n" +
-	"\fsubject_kind\x18\x0e \x01(\x0e2 .hawkr.social.v1alpha1.ActorKindR\vsubjectKindJ\x04\b\n" +
-	"\x10\vJ\x04\b\v\x10\fR\x0esource_case_idR\x10source_report_id\"\x84\x01\n" +
+	"review_due\x18\a \x01(\bR\treviewDue\x12S\n" +
+	"\rrequest_state\x18\b \x01(\x0e2..hawkr.moderation.v1alpha1.MeasureRequestStateR\frequestState\x12P\n" +
+	"\frequest_kind\x18\t \x01(\x0e2-.hawkr.moderation.v1alpha1.MeasureRequestKindR\vrequestKind\x129\n" +
+	"\x19source_authority_order_id\x18\n" +
+	" \x01(\tR\x16sourceAuthorityOrderId\x12\x19\n" +
+	"\bbuyer_id\x18\v \x01(\tR\abuyerId\x12C\n" +
+	"\fsubject_kind\x18\f \x01(\x0e2 .hawkr.social.v1alpha1.ActorKindR\vsubjectKind\"\x84\x01\n" +
 	"\x14ListMeasuresResponse\x12D\n" +
 	"\bmeasures\x18\x01 \x03(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\bmeasures\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xa1\x01\n" +
@@ -5069,20 +5120,20 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"measure_id\x18\x01 \x01(\tB\x03\xe0A\x02R\tmeasureId\x12\"\n" +
 	"\n" +
 	"account_id\x18\x02 \x01(\tB\x03\xe0A\x02R\taccountId\"#\n" +
-	"!MarkLinkedAccountReviewedResponse\"\xe5\x01\n" +
+	"!MarkLinkedAccountReviewedResponse\"\xe9\x01\n" +
 	"\x13DecideAppealRequest\x12\"\n" +
 	"\n" +
-	"request_id\x18\x01 \x01(\tB\x03\xe0A\x02R\trequestId\x12K\n" +
-	"\bdecision\x18\x02 \x01(\x0e2*.hawkr.seller.v1alpha1.MeasureRequestStateB\x03\xe0A\x02R\bdecision\x12\x1b\n" +
+	"request_id\x18\x01 \x01(\tB\x03\xe0A\x02R\trequestId\x12O\n" +
+	"\bdecision\x18\x02 \x01(\x0e2..hawkr.moderation.v1alpha1.MeasureRequestStateB\x03\xe0A\x02R\bdecision\x12\x1b\n" +
 	"\x06reason\x18\x03 \x01(\tB\x03\xe0A\x02R\x06reason\x12'\n" +
 	"\x0frevoke_findings\x18\x04 \x01(\bR\x0erevokeFindings\x12\x17\n" +
 	"\x04etag\x18\x05 \x01(\tB\x03\xe0A\x01R\x04etag\"Z\n" +
 	"\x14DecideAppealResponse\x12B\n" +
-	"\ameasure\x18\x01 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"\xc1\x01\n" +
+	"\ameasure\x18\x01 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"\xc5\x01\n" +
 	"\x18DecideRemediationRequest\x12\"\n" +
 	"\n" +
-	"measure_id\x18\x01 \x01(\tB\x03\xe0A\x02R\tmeasureId\x12K\n" +
-	"\bdecision\x18\x02 \x01(\x0e2*.hawkr.seller.v1alpha1.MeasureRequestStateB\x03\xe0A\x02R\bdecision\x12\x1b\n" +
+	"measure_id\x18\x01 \x01(\tB\x03\xe0A\x02R\tmeasureId\x12O\n" +
+	"\bdecision\x18\x02 \x01(\x0e2..hawkr.moderation.v1alpha1.MeasureRequestStateB\x03\xe0A\x02R\bdecision\x12\x1b\n" +
 	"\x06reason\x18\x03 \x01(\tB\x03\xe0A\x02R\x06reason\x12\x17\n" +
 	"\x04etag\x18\x04 \x01(\tB\x03\xe0A\x02R\x04etag\"_\n" +
 	"\x19DecideRemediationResponse\x12B\n" +
@@ -5093,10 +5144,10 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x13created_by_admin_id\x18\x03 \x01(\tB\x03\xe0A\x03R\x10createdByAdminId\x12@\n" +
 	"\vcreate_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"createTime\x12]\n" +
-	"\x0fseverity_change\x18\x05 \x01(\v2/.hawkr.admin.moderation.v1alpha1.SeverityChangeB\x03\xe0A\x03R\x0eseverityChange\"\xaa\x01\n" +
-	"\x0eSeverityChange\x12M\n" +
-	"\rfrom_severity\x18\x01 \x01(\x0e2(.hawkr.seller.v1alpha1.ViolationSeverityR\ffromSeverity\x12I\n" +
-	"\vto_severity\x18\x02 \x01(\x0e2(.hawkr.seller.v1alpha1.ViolationSeverityR\n" +
+	"\x0fseverity_change\x18\x05 \x01(\v2/.hawkr.admin.moderation.v1alpha1.SeverityChangeB\x03\xe0A\x03R\x0eseverityChange\"\xb2\x01\n" +
+	"\x0eSeverityChange\x12Q\n" +
+	"\rfrom_severity\x18\x01 \x01(\x0e2,.hawkr.moderation.v1alpha1.ViolationSeverityR\ffromSeverity\x12M\n" +
+	"\vto_severity\x18\x02 \x01(\x0e2,.hawkr.moderation.v1alpha1.ViolationSeverityR\n" +
 	"toSeverity\"\x88\x01\n" +
 	"\x18CreateMeasureNoteRequest\x12\"\n" +
 	"\n" +
@@ -5116,15 +5167,15 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x13GetViolationRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"`\n" +
 	"\x14GetViolationResponse\x12H\n" +
-	"\tviolation\x18\x01 \x01(\v2*.hawkr.admin.moderation.v1alpha1.ViolationR\tviolation\"\xcd\x01\n" +
+	"\tviolation\x18\x01 \x01(\v2*.hawkr.admin.moderation.v1alpha1.ViolationR\tviolation\"\xd7\x01\n" +
 	"\x15ListViolationsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\x12\x19\n" +
 	"\bstore_id\x18\x03 \x01(\tR\astoreId\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x04 \x01(\tR\taccountId\x12>\n" +
-	"\x06status\x18\x05 \x01(\x0e2&.hawkr.seller.v1alpha1.ViolationStatusR\x06status\"\x8c\x01\n" +
+	"account_id\x18\x04 \x01(\tR\taccountId\x12H\n" +
+	"\x06status\x18\x05 \x01(\x0e20.hawkr.admin.moderation.v1alpha1.ViolationStatusR\x06status\"\x8c\x01\n" +
 	"\x16ListViolationsResponse\x12J\n" +
 	"\n" +
 	"violations\x18\x01 \x03(\v2*.hawkr.admin.moderation.v1alpha1.ViolationR\n" +
@@ -5137,7 +5188,11 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x18MEASURE_KIND_TERMINATION\x10\x03\x12!\n" +
 	"\x1dMEASURE_KIND_CONTENT_TAKEDOWN\x10\x04\x12\"\n" +
 	"\x1eMEASURE_KIND_BUYER_RESTRICTION\x10\x05\x12#\n" +
-	"\x1fMEASURE_KIND_ACCOUNT_SUSPENSION\x10\x06*\xdb\x01\n" +
+	"\x1fMEASURE_KIND_ACCOUNT_SUSPENSION\x10\x06*p\n" +
+	"\x0fViolationStatus\x12 \n" +
+	"\x1cVIOLATION_STATUS_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19VIOLATION_STATUS_ENFORCED\x10\x01\x12\x1c\n" +
+	"\x18VIOLATION_STATUS_REVOKED\x10\x02*\xdb\x01\n" +
 	"\x12MeasureSystemCause\x12$\n" +
 	" MEASURE_SYSTEM_CAUSE_UNSPECIFIED\x10\x00\x12%\n" +
 	"!MEASURE_SYSTEM_CAUSE_STORE_CLOSED\x10\x01\x12&\n" +
@@ -5195,219 +5250,219 @@ func file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP() []byte {
 	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescData
 }
 
-var file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
+var file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
 var file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
 var file_hawkr_admin_moderation_v1alpha1_measure_proto_goTypes = []any{
 	(MeasureKind)(0),                          // 0: hawkr.admin.moderation.v1alpha1.MeasureKind
-	(MeasureSystemCause)(0),                   // 1: hawkr.admin.moderation.v1alpha1.MeasureSystemCause
-	(MatchReviewStatus)(0),                    // 2: hawkr.admin.moderation.v1alpha1.MatchReviewStatus
-	(MatchReviewDecision)(0),                  // 3: hawkr.admin.moderation.v1alpha1.MatchReviewDecision
-	(MeasureActionUnavailableReason)(0),       // 4: hawkr.admin.moderation.v1alpha1.MeasureActionUnavailableReason
-	(LinkedIdentity)(0),                       // 5: hawkr.admin.moderation.v1alpha1.LinkedIdentity
-	(TerminationViolationRequirement)(0),      // 6: hawkr.admin.moderation.v1alpha1.TerminationViolationRequirement
-	(AdminRevokeReason)(0),                    // 7: hawkr.admin.moderation.v1alpha1.AdminRevokeReason
-	(*Evidence)(nil),                          // 8: hawkr.admin.moderation.v1alpha1.Evidence
-	(*Violation)(nil),                         // 9: hawkr.admin.moderation.v1alpha1.Violation
-	(*MeasureRevision)(nil),                   // 10: hawkr.admin.moderation.v1alpha1.MeasureRevision
-	(*MatchReview)(nil),                       // 11: hawkr.admin.moderation.v1alpha1.MatchReview
-	(*MeasureActor)(nil),                      // 12: hawkr.admin.moderation.v1alpha1.MeasureActor
-	(*MeasureRequest)(nil),                    // 13: hawkr.admin.moderation.v1alpha1.MeasureRequest
-	(*Measure)(nil),                           // 14: hawkr.admin.moderation.v1alpha1.Measure
-	(*MeasureContentBody)(nil),                // 15: hawkr.admin.moderation.v1alpha1.MeasureContentBody
-	(*MeasureActionUnavailability)(nil),       // 16: hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
-	(*LinkedAccount)(nil),                     // 17: hawkr.admin.moderation.v1alpha1.LinkedAccount
-	(*TerminationOption)(nil),                 // 18: hawkr.admin.moderation.v1alpha1.TerminationOption
-	(*CreateMeasureRequest)(nil),              // 19: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest
-	(*BuyerMeasureSpec)(nil),                  // 20: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec
-	(*BuyerWarningSpec)(nil),                  // 21: hawkr.admin.moderation.v1alpha1.BuyerWarningSpec
-	(*BuyerPeriod)(nil),                       // 22: hawkr.admin.moderation.v1alpha1.BuyerPeriod
-	(*WarningInput)(nil),                      // 23: hawkr.admin.moderation.v1alpha1.WarningInput
-	(*SuspensionInput)(nil),                   // 24: hawkr.admin.moderation.v1alpha1.SuspensionInput
-	(*ContentTakedownInput)(nil),              // 25: hawkr.admin.moderation.v1alpha1.ContentTakedownInput
-	(*TerminationInput)(nil),                  // 26: hawkr.admin.moderation.v1alpha1.TerminationInput
-	(*ViolationBasis)(nil),                    // 27: hawkr.admin.moderation.v1alpha1.ViolationBasis
-	(*NewFinding)(nil),                        // 28: hawkr.admin.moderation.v1alpha1.NewFinding
-	(*RiskBasis)(nil),                         // 29: hawkr.admin.moderation.v1alpha1.RiskBasis
-	(*CreateMeasureResponse)(nil),             // 30: hawkr.admin.moderation.v1alpha1.CreateMeasureResponse
-	(*GetMeasureRequest)(nil),                 // 31: hawkr.admin.moderation.v1alpha1.GetMeasureRequest
-	(*GetMeasureResponse)(nil),                // 32: hawkr.admin.moderation.v1alpha1.GetMeasureResponse
-	(*GetMatchReviewRequest)(nil),             // 33: hawkr.admin.moderation.v1alpha1.GetMatchReviewRequest
-	(*GetMatchReviewResponse)(nil),            // 34: hawkr.admin.moderation.v1alpha1.GetMatchReviewResponse
-	(*ResolveMatchReviewRequest)(nil),         // 35: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest
-	(*ResolveMatchReviewResponse)(nil),        // 36: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse
-	(*ListMeasuresRequest)(nil),               // 37: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest
-	(*ListMeasuresResponse)(nil),              // 38: hawkr.admin.moderation.v1alpha1.ListMeasuresResponse
-	(*UpdateMeasureRequest)(nil),              // 39: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest
-	(*UpdateMeasureResponse)(nil),             // 40: hawkr.admin.moderation.v1alpha1.UpdateMeasureResponse
-	(*EndMeasureRequest)(nil),                 // 41: hawkr.admin.moderation.v1alpha1.EndMeasureRequest
-	(*EndMeasureResponse)(nil),                // 42: hawkr.admin.moderation.v1alpha1.EndMeasureResponse
-	(*RevokeMeasureRequest)(nil),              // 43: hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest
-	(*RevokeMeasureResponse)(nil),             // 44: hawkr.admin.moderation.v1alpha1.RevokeMeasureResponse
-	(*ScheduleMeasureReviewRequest)(nil),      // 45: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewRequest
-	(*ScheduleMeasureReviewResponse)(nil),     // 46: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewResponse
-	(*MarkLinkedAccountReviewedRequest)(nil),  // 47: hawkr.admin.moderation.v1alpha1.MarkLinkedAccountReviewedRequest
-	(*MarkLinkedAccountReviewedResponse)(nil), // 48: hawkr.admin.moderation.v1alpha1.MarkLinkedAccountReviewedResponse
-	(*DecideAppealRequest)(nil),               // 49: hawkr.admin.moderation.v1alpha1.DecideAppealRequest
-	(*DecideAppealResponse)(nil),              // 50: hawkr.admin.moderation.v1alpha1.DecideAppealResponse
-	(*DecideRemediationRequest)(nil),          // 51: hawkr.admin.moderation.v1alpha1.DecideRemediationRequest
-	(*DecideRemediationResponse)(nil),         // 52: hawkr.admin.moderation.v1alpha1.DecideRemediationResponse
-	(*GovernanceNote)(nil),                    // 53: hawkr.admin.moderation.v1alpha1.GovernanceNote
-	(*SeverityChange)(nil),                    // 54: hawkr.admin.moderation.v1alpha1.SeverityChange
-	(*CreateMeasureNoteRequest)(nil),          // 55: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteRequest
-	(*CreateMeasureNoteResponse)(nil),         // 56: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteResponse
-	(*ListMeasureNotesRequest)(nil),           // 57: hawkr.admin.moderation.v1alpha1.ListMeasureNotesRequest
-	(*ListMeasureNotesResponse)(nil),          // 58: hawkr.admin.moderation.v1alpha1.ListMeasureNotesResponse
-	(*GetViolationRequest)(nil),               // 59: hawkr.admin.moderation.v1alpha1.GetViolationRequest
-	(*GetViolationResponse)(nil),              // 60: hawkr.admin.moderation.v1alpha1.GetViolationResponse
-	(*ListViolationsRequest)(nil),             // 61: hawkr.admin.moderation.v1alpha1.ListViolationsRequest
-	(*ListViolationsResponse)(nil),            // 62: hawkr.admin.moderation.v1alpha1.ListViolationsResponse
-	(v1alpha1.PolicyCategory)(0),              // 63: hawkr.common.v1alpha1.PolicyCategory
-	(v1alpha11.ViolationSeverity)(0),          // 64: hawkr.seller.v1alpha1.ViolationSeverity
-	(v1alpha11.ViolationStatus)(0),            // 65: hawkr.seller.v1alpha1.ViolationStatus
-	(v1alpha11.RevokeReason)(0),               // 66: hawkr.seller.v1alpha1.RevokeReason
+	(ViolationStatus)(0),                      // 1: hawkr.admin.moderation.v1alpha1.ViolationStatus
+	(MeasureSystemCause)(0),                   // 2: hawkr.admin.moderation.v1alpha1.MeasureSystemCause
+	(MatchReviewStatus)(0),                    // 3: hawkr.admin.moderation.v1alpha1.MatchReviewStatus
+	(MatchReviewDecision)(0),                  // 4: hawkr.admin.moderation.v1alpha1.MatchReviewDecision
+	(MeasureActionUnavailableReason)(0),       // 5: hawkr.admin.moderation.v1alpha1.MeasureActionUnavailableReason
+	(LinkedIdentity)(0),                       // 6: hawkr.admin.moderation.v1alpha1.LinkedIdentity
+	(TerminationViolationRequirement)(0),      // 7: hawkr.admin.moderation.v1alpha1.TerminationViolationRequirement
+	(AdminRevokeReason)(0),                    // 8: hawkr.admin.moderation.v1alpha1.AdminRevokeReason
+	(*Evidence)(nil),                          // 9: hawkr.admin.moderation.v1alpha1.Evidence
+	(*Violation)(nil),                         // 10: hawkr.admin.moderation.v1alpha1.Violation
+	(*MeasureRevision)(nil),                   // 11: hawkr.admin.moderation.v1alpha1.MeasureRevision
+	(*MatchReview)(nil),                       // 12: hawkr.admin.moderation.v1alpha1.MatchReview
+	(*MeasureActor)(nil),                      // 13: hawkr.admin.moderation.v1alpha1.MeasureActor
+	(*MeasureRequest)(nil),                    // 14: hawkr.admin.moderation.v1alpha1.MeasureRequest
+	(*Measure)(nil),                           // 15: hawkr.admin.moderation.v1alpha1.Measure
+	(*MeasureContentBody)(nil),                // 16: hawkr.admin.moderation.v1alpha1.MeasureContentBody
+	(*MeasureActionUnavailability)(nil),       // 17: hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
+	(*LinkedAccount)(nil),                     // 18: hawkr.admin.moderation.v1alpha1.LinkedAccount
+	(*TerminationOption)(nil),                 // 19: hawkr.admin.moderation.v1alpha1.TerminationOption
+	(*CreateMeasureRequest)(nil),              // 20: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest
+	(*BuyerMeasureSpec)(nil),                  // 21: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec
+	(*BuyerWarningSpec)(nil),                  // 22: hawkr.admin.moderation.v1alpha1.BuyerWarningSpec
+	(*BuyerPeriod)(nil),                       // 23: hawkr.admin.moderation.v1alpha1.BuyerPeriod
+	(*WarningInput)(nil),                      // 24: hawkr.admin.moderation.v1alpha1.WarningInput
+	(*SuspensionInput)(nil),                   // 25: hawkr.admin.moderation.v1alpha1.SuspensionInput
+	(*ContentTakedownInput)(nil),              // 26: hawkr.admin.moderation.v1alpha1.ContentTakedownInput
+	(*TerminationInput)(nil),                  // 27: hawkr.admin.moderation.v1alpha1.TerminationInput
+	(*ViolationBasis)(nil),                    // 28: hawkr.admin.moderation.v1alpha1.ViolationBasis
+	(*NewFinding)(nil),                        // 29: hawkr.admin.moderation.v1alpha1.NewFinding
+	(*RiskBasis)(nil),                         // 30: hawkr.admin.moderation.v1alpha1.RiskBasis
+	(*CreateMeasureResponse)(nil),             // 31: hawkr.admin.moderation.v1alpha1.CreateMeasureResponse
+	(*GetMeasureRequest)(nil),                 // 32: hawkr.admin.moderation.v1alpha1.GetMeasureRequest
+	(*GetMeasureResponse)(nil),                // 33: hawkr.admin.moderation.v1alpha1.GetMeasureResponse
+	(*GetMatchReviewRequest)(nil),             // 34: hawkr.admin.moderation.v1alpha1.GetMatchReviewRequest
+	(*GetMatchReviewResponse)(nil),            // 35: hawkr.admin.moderation.v1alpha1.GetMatchReviewResponse
+	(*ResolveMatchReviewRequest)(nil),         // 36: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest
+	(*ResolveMatchReviewResponse)(nil),        // 37: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse
+	(*ListMeasuresRequest)(nil),               // 38: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest
+	(*ListMeasuresResponse)(nil),              // 39: hawkr.admin.moderation.v1alpha1.ListMeasuresResponse
+	(*UpdateMeasureRequest)(nil),              // 40: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest
+	(*UpdateMeasureResponse)(nil),             // 41: hawkr.admin.moderation.v1alpha1.UpdateMeasureResponse
+	(*EndMeasureRequest)(nil),                 // 42: hawkr.admin.moderation.v1alpha1.EndMeasureRequest
+	(*EndMeasureResponse)(nil),                // 43: hawkr.admin.moderation.v1alpha1.EndMeasureResponse
+	(*RevokeMeasureRequest)(nil),              // 44: hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest
+	(*RevokeMeasureResponse)(nil),             // 45: hawkr.admin.moderation.v1alpha1.RevokeMeasureResponse
+	(*ScheduleMeasureReviewRequest)(nil),      // 46: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewRequest
+	(*ScheduleMeasureReviewResponse)(nil),     // 47: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewResponse
+	(*MarkLinkedAccountReviewedRequest)(nil),  // 48: hawkr.admin.moderation.v1alpha1.MarkLinkedAccountReviewedRequest
+	(*MarkLinkedAccountReviewedResponse)(nil), // 49: hawkr.admin.moderation.v1alpha1.MarkLinkedAccountReviewedResponse
+	(*DecideAppealRequest)(nil),               // 50: hawkr.admin.moderation.v1alpha1.DecideAppealRequest
+	(*DecideAppealResponse)(nil),              // 51: hawkr.admin.moderation.v1alpha1.DecideAppealResponse
+	(*DecideRemediationRequest)(nil),          // 52: hawkr.admin.moderation.v1alpha1.DecideRemediationRequest
+	(*DecideRemediationResponse)(nil),         // 53: hawkr.admin.moderation.v1alpha1.DecideRemediationResponse
+	(*GovernanceNote)(nil),                    // 54: hawkr.admin.moderation.v1alpha1.GovernanceNote
+	(*SeverityChange)(nil),                    // 55: hawkr.admin.moderation.v1alpha1.SeverityChange
+	(*CreateMeasureNoteRequest)(nil),          // 56: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteRequest
+	(*CreateMeasureNoteResponse)(nil),         // 57: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteResponse
+	(*ListMeasureNotesRequest)(nil),           // 58: hawkr.admin.moderation.v1alpha1.ListMeasureNotesRequest
+	(*ListMeasureNotesResponse)(nil),          // 59: hawkr.admin.moderation.v1alpha1.ListMeasureNotesResponse
+	(*GetViolationRequest)(nil),               // 60: hawkr.admin.moderation.v1alpha1.GetViolationRequest
+	(*GetViolationResponse)(nil),              // 61: hawkr.admin.moderation.v1alpha1.GetViolationResponse
+	(*ListViolationsRequest)(nil),             // 62: hawkr.admin.moderation.v1alpha1.ListViolationsRequest
+	(*ListViolationsResponse)(nil),            // 63: hawkr.admin.moderation.v1alpha1.ListViolationsResponse
+	(v1alpha1.PolicyCategory)(0),              // 64: hawkr.common.v1alpha1.PolicyCategory
+	(v1alpha11.ViolationSeverity)(0),          // 65: hawkr.moderation.v1alpha1.ViolationSeverity
+	(v1alpha11.RevokeReason)(0),               // 66: hawkr.moderation.v1alpha1.RevokeReason
 	(*timestamppb.Timestamp)(nil),             // 67: google.protobuf.Timestamp
-	(v1alpha11.ContentKind)(0),                // 68: hawkr.seller.v1alpha1.ContentKind
-	(v1alpha11.MeasureRequestState)(0),        // 69: hawkr.seller.v1alpha1.MeasureRequestState
-	(v1alpha11.MeasureRequestCloseCause)(0),   // 70: hawkr.seller.v1alpha1.MeasureRequestCloseCause
-	(v1alpha11.MeasureRequestKind)(0),         // 71: hawkr.seller.v1alpha1.MeasureRequestKind
+	(v1alpha1.SubjectKind)(0),                 // 68: hawkr.common.v1alpha1.SubjectKind
+	(v1alpha11.MeasureRequestState)(0),        // 69: hawkr.moderation.v1alpha1.MeasureRequestState
+	(v1alpha11.MeasureRequestCloseCause)(0),   // 70: hawkr.moderation.v1alpha1.MeasureRequestCloseCause
+	(v1alpha11.MeasureRequestKind)(0),         // 71: hawkr.moderation.v1alpha1.MeasureRequestKind
 	(*v1alpha1.Deadline)(nil),                 // 72: hawkr.common.v1alpha1.Deadline
-	(v1alpha11.MeasureBasis)(0),               // 73: hawkr.seller.v1alpha1.MeasureBasis
-	(v1alpha11.RiskGround)(0),                 // 74: hawkr.seller.v1alpha1.RiskGround
-	(v1alpha11.MeasureState)(0),               // 75: hawkr.seller.v1alpha1.MeasureState
-	(*v1alpha11.MeasurePeriod)(nil),           // 76: hawkr.seller.v1alpha1.MeasurePeriod
-	(v1alpha11.TerminationGround)(0),          // 77: hawkr.seller.v1alpha1.TerminationGround
-	(*v1alpha11.ContentRef)(nil),              // 78: hawkr.seller.v1alpha1.ContentRef
+	(v1alpha11.MeasureBasis)(0),               // 73: hawkr.moderation.v1alpha1.MeasureBasis
+	(v1alpha11.RiskGround)(0),                 // 74: hawkr.moderation.v1alpha1.RiskGround
+	(v1alpha11.MeasureState)(0),               // 75: hawkr.moderation.v1alpha1.MeasureState
+	(*v1alpha11.MeasurePeriod)(nil),           // 76: hawkr.moderation.v1alpha1.MeasurePeriod
+	(v1alpha11.TerminationGround)(0),          // 77: hawkr.moderation.v1alpha1.TerminationGround
+	(*v1alpha11.ContentRef)(nil),              // 78: hawkr.moderation.v1alpha1.ContentRef
 	(*errdetails.LocalizedMessage)(nil),       // 79: google.rpc.LocalizedMessage
 	(v1alpha12.ActorKind)(0),                  // 80: hawkr.social.v1alpha1.ActorKind
 	(*fieldmaskpb.FieldMask)(nil),             // 81: google.protobuf.FieldMask
 }
 var file_hawkr_admin_moderation_v1alpha1_measure_proto_depIdxs = []int32{
-	63,  // 0: hawkr.admin.moderation.v1alpha1.Violation.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	64,  // 1: hawkr.admin.moderation.v1alpha1.Violation.severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	64,  // 2: hawkr.admin.moderation.v1alpha1.Violation.escalated_from:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	65,  // 3: hawkr.admin.moderation.v1alpha1.Violation.status:type_name -> hawkr.seller.v1alpha1.ViolationStatus
-	66,  // 4: hawkr.admin.moderation.v1alpha1.Violation.revoke_reason:type_name -> hawkr.seller.v1alpha1.RevokeReason
+	64,  // 0: hawkr.admin.moderation.v1alpha1.Violation.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	65,  // 1: hawkr.admin.moderation.v1alpha1.Violation.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	65,  // 2: hawkr.admin.moderation.v1alpha1.Violation.escalated_from:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	1,   // 3: hawkr.admin.moderation.v1alpha1.Violation.status:type_name -> hawkr.admin.moderation.v1alpha1.ViolationStatus
+	66,  // 4: hawkr.admin.moderation.v1alpha1.Violation.revoke_reason:type_name -> hawkr.moderation.v1alpha1.RevokeReason
 	67,  // 5: hawkr.admin.moderation.v1alpha1.Violation.revoke_time:type_name -> google.protobuf.Timestamp
 	67,  // 6: hawkr.admin.moderation.v1alpha1.Violation.create_time:type_name -> google.protobuf.Timestamp
-	12,  // 7: hawkr.admin.moderation.v1alpha1.Violation.revoked_by:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
+	13,  // 7: hawkr.admin.moderation.v1alpha1.Violation.revoked_by:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
 	67,  // 8: hawkr.admin.moderation.v1alpha1.MeasureRevision.end_time:type_name -> google.protobuf.Timestamp
 	67,  // 9: hawkr.admin.moderation.v1alpha1.MeasureRevision.create_time:type_name -> google.protobuf.Timestamp
-	12,  // 10: hawkr.admin.moderation.v1alpha1.MeasureRevision.author:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
-	2,   // 11: hawkr.admin.moderation.v1alpha1.MatchReview.status:type_name -> hawkr.admin.moderation.v1alpha1.MatchReviewStatus
-	68,  // 12: hawkr.admin.moderation.v1alpha1.MatchReview.content_kind:type_name -> hawkr.seller.v1alpha1.ContentKind
+	13,  // 10: hawkr.admin.moderation.v1alpha1.MeasureRevision.author:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
+	3,   // 11: hawkr.admin.moderation.v1alpha1.MatchReview.status:type_name -> hawkr.admin.moderation.v1alpha1.MatchReviewStatus
+	68,  // 12: hawkr.admin.moderation.v1alpha1.MatchReview.content_kind:type_name -> hawkr.common.v1alpha1.SubjectKind
 	67,  // 13: hawkr.admin.moderation.v1alpha1.MatchReview.open_time:type_name -> google.protobuf.Timestamp
 	67,  // 14: hawkr.admin.moderation.v1alpha1.MatchReview.due_time:type_name -> google.protobuf.Timestamp
 	67,  // 15: hawkr.admin.moderation.v1alpha1.MatchReview.create_time:type_name -> google.protobuf.Timestamp
 	67,  // 16: hawkr.admin.moderation.v1alpha1.MatchReview.update_time:type_name -> google.protobuf.Timestamp
 	67,  // 17: hawkr.admin.moderation.v1alpha1.MatchReview.close_time:type_name -> google.protobuf.Timestamp
-	12,  // 18: hawkr.admin.moderation.v1alpha1.MatchReview.closed_by:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
-	1,   // 19: hawkr.admin.moderation.v1alpha1.MeasureActor.system_cause:type_name -> hawkr.admin.moderation.v1alpha1.MeasureSystemCause
-	69,  // 20: hawkr.admin.moderation.v1alpha1.MeasureRequest.state:type_name -> hawkr.seller.v1alpha1.MeasureRequestState
+	13,  // 18: hawkr.admin.moderation.v1alpha1.MatchReview.closed_by:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
+	2,   // 19: hawkr.admin.moderation.v1alpha1.MeasureActor.system_cause:type_name -> hawkr.admin.moderation.v1alpha1.MeasureSystemCause
+	69,  // 20: hawkr.admin.moderation.v1alpha1.MeasureRequest.state:type_name -> hawkr.moderation.v1alpha1.MeasureRequestState
 	67,  // 21: hawkr.admin.moderation.v1alpha1.MeasureRequest.submit_time:type_name -> google.protobuf.Timestamp
 	67,  // 22: hawkr.admin.moderation.v1alpha1.MeasureRequest.decide_time:type_name -> google.protobuf.Timestamp
-	8,   // 23: hawkr.admin.moderation.v1alpha1.MeasureRequest.evidence:type_name -> hawkr.admin.moderation.v1alpha1.Evidence
-	70,  // 24: hawkr.admin.moderation.v1alpha1.MeasureRequest.close_cause:type_name -> hawkr.seller.v1alpha1.MeasureRequestCloseCause
-	71,  // 25: hawkr.admin.moderation.v1alpha1.MeasureRequest.kind:type_name -> hawkr.seller.v1alpha1.MeasureRequestKind
+	9,   // 23: hawkr.admin.moderation.v1alpha1.MeasureRequest.evidence:type_name -> hawkr.admin.moderation.v1alpha1.Evidence
+	70,  // 24: hawkr.admin.moderation.v1alpha1.MeasureRequest.close_cause:type_name -> hawkr.moderation.v1alpha1.MeasureRequestCloseCause
+	71,  // 25: hawkr.admin.moderation.v1alpha1.MeasureRequest.kind:type_name -> hawkr.moderation.v1alpha1.MeasureRequestKind
 	72,  // 26: hawkr.admin.moderation.v1alpha1.MeasureRequest.decide_deadline:type_name -> hawkr.common.v1alpha1.Deadline
-	12,  // 27: hawkr.admin.moderation.v1alpha1.MeasureRequest.decider:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
+	13,  // 27: hawkr.admin.moderation.v1alpha1.MeasureRequest.decider:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
 	0,   // 28: hawkr.admin.moderation.v1alpha1.Measure.kind:type_name -> hawkr.admin.moderation.v1alpha1.MeasureKind
-	73,  // 29: hawkr.admin.moderation.v1alpha1.Measure.basis:type_name -> hawkr.seller.v1alpha1.MeasureBasis
-	9,   // 30: hawkr.admin.moderation.v1alpha1.Measure.findings:type_name -> hawkr.admin.moderation.v1alpha1.Violation
-	74,  // 31: hawkr.admin.moderation.v1alpha1.Measure.risk_ground:type_name -> hawkr.seller.v1alpha1.RiskGround
+	73,  // 29: hawkr.admin.moderation.v1alpha1.Measure.basis:type_name -> hawkr.moderation.v1alpha1.MeasureBasis
+	10,  // 30: hawkr.admin.moderation.v1alpha1.Measure.findings:type_name -> hawkr.admin.moderation.v1alpha1.Violation
+	74,  // 31: hawkr.admin.moderation.v1alpha1.Measure.risk_ground:type_name -> hawkr.moderation.v1alpha1.RiskGround
 	67,  // 32: hawkr.admin.moderation.v1alpha1.Measure.end_time:type_name -> google.protobuf.Timestamp
 	67,  // 33: hawkr.admin.moderation.v1alpha1.Measure.review_by:type_name -> google.protobuf.Timestamp
-	75,  // 34: hawkr.admin.moderation.v1alpha1.Measure.state:type_name -> hawkr.seller.v1alpha1.MeasureState
-	66,  // 35: hawkr.admin.moderation.v1alpha1.Measure.revoke_reason:type_name -> hawkr.seller.v1alpha1.RevokeReason
+	75,  // 34: hawkr.admin.moderation.v1alpha1.Measure.state:type_name -> hawkr.moderation.v1alpha1.MeasureState
+	66,  // 35: hawkr.admin.moderation.v1alpha1.Measure.revoke_reason:type_name -> hawkr.moderation.v1alpha1.RevokeReason
 	67,  // 36: hawkr.admin.moderation.v1alpha1.Measure.revoke_time:type_name -> google.protobuf.Timestamp
-	76,  // 37: hawkr.admin.moderation.v1alpha1.Measure.period:type_name -> hawkr.seller.v1alpha1.MeasurePeriod
+	76,  // 37: hawkr.admin.moderation.v1alpha1.Measure.period:type_name -> hawkr.moderation.v1alpha1.MeasurePeriod
 	67,  // 38: hawkr.admin.moderation.v1alpha1.Measure.create_time:type_name -> google.protobuf.Timestamp
 	67,  // 39: hawkr.admin.moderation.v1alpha1.Measure.update_time:type_name -> google.protobuf.Timestamp
-	10,  // 40: hawkr.admin.moderation.v1alpha1.Measure.revisions:type_name -> hawkr.admin.moderation.v1alpha1.MeasureRevision
+	11,  // 40: hawkr.admin.moderation.v1alpha1.Measure.revisions:type_name -> hawkr.admin.moderation.v1alpha1.MeasureRevision
 	67,  // 41: hawkr.admin.moderation.v1alpha1.Measure.next_remediation_time:type_name -> google.protobuf.Timestamp
-	13,  // 42: hawkr.admin.moderation.v1alpha1.Measure.requests:type_name -> hawkr.admin.moderation.v1alpha1.MeasureRequest
-	77,  // 43: hawkr.admin.moderation.v1alpha1.Measure.termination_ground:type_name -> hawkr.seller.v1alpha1.TerminationGround
+	14,  // 42: hawkr.admin.moderation.v1alpha1.Measure.requests:type_name -> hawkr.admin.moderation.v1alpha1.MeasureRequest
+	77,  // 43: hawkr.admin.moderation.v1alpha1.Measure.termination_ground:type_name -> hawkr.moderation.v1alpha1.TerminationGround
 	67,  // 44: hawkr.admin.moderation.v1alpha1.Measure.appeal_deadline_time:type_name -> google.protobuf.Timestamp
-	17,  // 45: hawkr.admin.moderation.v1alpha1.Measure.linked_accounts:type_name -> hawkr.admin.moderation.v1alpha1.LinkedAccount
-	16,  // 46: hawkr.admin.moderation.v1alpha1.Measure.update_statement_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
-	16,  // 47: hawkr.admin.moderation.v1alpha1.Measure.extend_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
-	16,  // 48: hawkr.admin.moderation.v1alpha1.Measure.shorten_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
-	16,  // 49: hawkr.admin.moderation.v1alpha1.Measure.revoke_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
-	16,  // 50: hawkr.admin.moderation.v1alpha1.Measure.end_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
+	18,  // 45: hawkr.admin.moderation.v1alpha1.Measure.linked_accounts:type_name -> hawkr.admin.moderation.v1alpha1.LinkedAccount
+	17,  // 46: hawkr.admin.moderation.v1alpha1.Measure.update_statement_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
+	17,  // 47: hawkr.admin.moderation.v1alpha1.Measure.extend_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
+	17,  // 48: hawkr.admin.moderation.v1alpha1.Measure.shorten_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
+	17,  // 49: hawkr.admin.moderation.v1alpha1.Measure.revoke_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
+	17,  // 50: hawkr.admin.moderation.v1alpha1.Measure.end_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
 	72,  // 51: hawkr.admin.moderation.v1alpha1.Measure.review_deadline:type_name -> hawkr.common.v1alpha1.Deadline
-	78,  // 52: hawkr.admin.moderation.v1alpha1.Measure.contents:type_name -> hawkr.seller.v1alpha1.ContentRef
-	15,  // 53: hawkr.admin.moderation.v1alpha1.Measure.content_bodies:type_name -> hawkr.admin.moderation.v1alpha1.MeasureContentBody
-	12,  // 54: hawkr.admin.moderation.v1alpha1.Measure.creator:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
-	12,  // 55: hawkr.admin.moderation.v1alpha1.Measure.revoked_by:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
-	68,  // 56: hawkr.admin.moderation.v1alpha1.MeasureContentBody.kind:type_name -> hawkr.seller.v1alpha1.ContentKind
-	4,   // 57: hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability.reason:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailableReason
+	78,  // 52: hawkr.admin.moderation.v1alpha1.Measure.contents:type_name -> hawkr.moderation.v1alpha1.ContentRef
+	16,  // 53: hawkr.admin.moderation.v1alpha1.Measure.content_bodies:type_name -> hawkr.admin.moderation.v1alpha1.MeasureContentBody
+	13,  // 54: hawkr.admin.moderation.v1alpha1.Measure.creator:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
+	13,  // 55: hawkr.admin.moderation.v1alpha1.Measure.revoked_by:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
+	68,  // 56: hawkr.admin.moderation.v1alpha1.MeasureContentBody.kind:type_name -> hawkr.common.v1alpha1.SubjectKind
+	5,   // 57: hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability.reason:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailableReason
 	79,  // 58: hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability.message:type_name -> google.rpc.LocalizedMessage
-	5,   // 59: hawkr.admin.moderation.v1alpha1.LinkedAccount.matched_identity:type_name -> hawkr.admin.moderation.v1alpha1.LinkedIdentity
-	18,  // 60: hawkr.admin.moderation.v1alpha1.LinkedAccount.termination_option:type_name -> hawkr.admin.moderation.v1alpha1.TerminationOption
+	6,   // 59: hawkr.admin.moderation.v1alpha1.LinkedAccount.matched_identity:type_name -> hawkr.admin.moderation.v1alpha1.LinkedIdentity
+	19,  // 60: hawkr.admin.moderation.v1alpha1.LinkedAccount.termination_option:type_name -> hawkr.admin.moderation.v1alpha1.TerminationOption
 	67,  // 61: hawkr.admin.moderation.v1alpha1.LinkedAccount.reviewed_time:type_name -> google.protobuf.Timestamp
-	77,  // 62: hawkr.admin.moderation.v1alpha1.TerminationOption.ground:type_name -> hawkr.seller.v1alpha1.TerminationGround
+	77,  // 62: hawkr.admin.moderation.v1alpha1.TerminationOption.ground:type_name -> hawkr.moderation.v1alpha1.TerminationGround
 	67,  // 63: hawkr.admin.moderation.v1alpha1.TerminationOption.effective_time:type_name -> google.protobuf.Timestamp
 	79,  // 64: hawkr.admin.moderation.v1alpha1.TerminationOption.explanation:type_name -> google.rpc.LocalizedMessage
-	6,   // 65: hawkr.admin.moderation.v1alpha1.TerminationOption.violation_requirement:type_name -> hawkr.admin.moderation.v1alpha1.TerminationViolationRequirement
-	23,  // 66: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.warning:type_name -> hawkr.admin.moderation.v1alpha1.WarningInput
-	24,  // 67: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.suspension:type_name -> hawkr.admin.moderation.v1alpha1.SuspensionInput
-	26,  // 68: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.termination:type_name -> hawkr.admin.moderation.v1alpha1.TerminationInput
-	25,  // 69: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.content_takedown:type_name -> hawkr.admin.moderation.v1alpha1.ContentTakedownInput
-	20,  // 70: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.buyer:type_name -> hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec
-	63,  // 71: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	64,  // 72: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	21,  // 73: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.warning:type_name -> hawkr.admin.moderation.v1alpha1.BuyerWarningSpec
-	22,  // 74: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.restriction:type_name -> hawkr.admin.moderation.v1alpha1.BuyerPeriod
-	22,  // 75: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.suspension:type_name -> hawkr.admin.moderation.v1alpha1.BuyerPeriod
+	7,   // 65: hawkr.admin.moderation.v1alpha1.TerminationOption.violation_requirement:type_name -> hawkr.admin.moderation.v1alpha1.TerminationViolationRequirement
+	24,  // 66: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.warning:type_name -> hawkr.admin.moderation.v1alpha1.WarningInput
+	25,  // 67: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.suspension:type_name -> hawkr.admin.moderation.v1alpha1.SuspensionInput
+	27,  // 68: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.termination:type_name -> hawkr.admin.moderation.v1alpha1.TerminationInput
+	26,  // 69: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.content_takedown:type_name -> hawkr.admin.moderation.v1alpha1.ContentTakedownInput
+	21,  // 70: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.buyer:type_name -> hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec
+	64,  // 71: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	65,  // 72: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	22,  // 73: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.warning:type_name -> hawkr.admin.moderation.v1alpha1.BuyerWarningSpec
+	23,  // 74: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.restriction:type_name -> hawkr.admin.moderation.v1alpha1.BuyerPeriod
+	23,  // 75: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.suspension:type_name -> hawkr.admin.moderation.v1alpha1.BuyerPeriod
 	67,  // 76: hawkr.admin.moderation.v1alpha1.BuyerPeriod.end_time:type_name -> google.protobuf.Timestamp
-	27,  // 77: hawkr.admin.moderation.v1alpha1.WarningInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
-	27,  // 78: hawkr.admin.moderation.v1alpha1.SuspensionInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
-	29,  // 79: hawkr.admin.moderation.v1alpha1.SuspensionInput.risk:type_name -> hawkr.admin.moderation.v1alpha1.RiskBasis
+	28,  // 77: hawkr.admin.moderation.v1alpha1.WarningInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
+	28,  // 78: hawkr.admin.moderation.v1alpha1.SuspensionInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
+	30,  // 79: hawkr.admin.moderation.v1alpha1.SuspensionInput.risk:type_name -> hawkr.admin.moderation.v1alpha1.RiskBasis
 	67,  // 80: hawkr.admin.moderation.v1alpha1.SuspensionInput.end_time:type_name -> google.protobuf.Timestamp
 	67,  // 81: hawkr.admin.moderation.v1alpha1.SuspensionInput.review_by:type_name -> google.protobuf.Timestamp
-	78,  // 82: hawkr.admin.moderation.v1alpha1.ContentTakedownInput.contents:type_name -> hawkr.seller.v1alpha1.ContentRef
-	27,  // 83: hawkr.admin.moderation.v1alpha1.ContentTakedownInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
-	77,  // 84: hawkr.admin.moderation.v1alpha1.TerminationInput.ground:type_name -> hawkr.seller.v1alpha1.TerminationGround
-	27,  // 85: hawkr.admin.moderation.v1alpha1.TerminationInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
-	28,  // 86: hawkr.admin.moderation.v1alpha1.ViolationBasis.finding:type_name -> hawkr.admin.moderation.v1alpha1.NewFinding
-	63,  // 87: hawkr.admin.moderation.v1alpha1.NewFinding.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	64,  // 88: hawkr.admin.moderation.v1alpha1.NewFinding.severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	74,  // 89: hawkr.admin.moderation.v1alpha1.RiskBasis.ground:type_name -> hawkr.seller.v1alpha1.RiskGround
-	14,  // 90: hawkr.admin.moderation.v1alpha1.CreateMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	14,  // 91: hawkr.admin.moderation.v1alpha1.GetMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	11,  // 92: hawkr.admin.moderation.v1alpha1.GetMatchReviewResponse.review:type_name -> hawkr.admin.moderation.v1alpha1.MatchReview
-	3,   // 93: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.decision:type_name -> hawkr.admin.moderation.v1alpha1.MatchReviewDecision
-	63,  // 94: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	64,  // 95: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	11,  // 96: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse.review:type_name -> hawkr.admin.moderation.v1alpha1.MatchReview
-	14,  // 97: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	75,  // 98: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.state:type_name -> hawkr.seller.v1alpha1.MeasureState
-	73,  // 99: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.basis:type_name -> hawkr.seller.v1alpha1.MeasureBasis
-	69,  // 100: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.request_state:type_name -> hawkr.seller.v1alpha1.MeasureRequestState
-	71,  // 101: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.request_kind:type_name -> hawkr.seller.v1alpha1.MeasureRequestKind
+	78,  // 82: hawkr.admin.moderation.v1alpha1.ContentTakedownInput.contents:type_name -> hawkr.moderation.v1alpha1.ContentRef
+	28,  // 83: hawkr.admin.moderation.v1alpha1.ContentTakedownInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
+	77,  // 84: hawkr.admin.moderation.v1alpha1.TerminationInput.ground:type_name -> hawkr.moderation.v1alpha1.TerminationGround
+	28,  // 85: hawkr.admin.moderation.v1alpha1.TerminationInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
+	29,  // 86: hawkr.admin.moderation.v1alpha1.ViolationBasis.finding:type_name -> hawkr.admin.moderation.v1alpha1.NewFinding
+	64,  // 87: hawkr.admin.moderation.v1alpha1.NewFinding.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	65,  // 88: hawkr.admin.moderation.v1alpha1.NewFinding.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	74,  // 89: hawkr.admin.moderation.v1alpha1.RiskBasis.ground:type_name -> hawkr.moderation.v1alpha1.RiskGround
+	15,  // 90: hawkr.admin.moderation.v1alpha1.CreateMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	15,  // 91: hawkr.admin.moderation.v1alpha1.GetMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	12,  // 92: hawkr.admin.moderation.v1alpha1.GetMatchReviewResponse.review:type_name -> hawkr.admin.moderation.v1alpha1.MatchReview
+	4,   // 93: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.decision:type_name -> hawkr.admin.moderation.v1alpha1.MatchReviewDecision
+	64,  // 94: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	65,  // 95: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	12,  // 96: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse.review:type_name -> hawkr.admin.moderation.v1alpha1.MatchReview
+	15,  // 97: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	75,  // 98: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.state:type_name -> hawkr.moderation.v1alpha1.MeasureState
+	73,  // 99: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.basis:type_name -> hawkr.moderation.v1alpha1.MeasureBasis
+	69,  // 100: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.request_state:type_name -> hawkr.moderation.v1alpha1.MeasureRequestState
+	71,  // 101: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.request_kind:type_name -> hawkr.moderation.v1alpha1.MeasureRequestKind
 	80,  // 102: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.subject_kind:type_name -> hawkr.social.v1alpha1.ActorKind
-	14,  // 103: hawkr.admin.moderation.v1alpha1.ListMeasuresResponse.measures:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	14,  // 104: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	15,  // 103: hawkr.admin.moderation.v1alpha1.ListMeasuresResponse.measures:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	15,  // 104: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
 	81,  // 105: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest.update_mask:type_name -> google.protobuf.FieldMask
-	14,  // 106: hawkr.admin.moderation.v1alpha1.UpdateMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	14,  // 107: hawkr.admin.moderation.v1alpha1.EndMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	7,   // 108: hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest.reason:type_name -> hawkr.admin.moderation.v1alpha1.AdminRevokeReason
-	14,  // 109: hawkr.admin.moderation.v1alpha1.RevokeMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	15,  // 106: hawkr.admin.moderation.v1alpha1.UpdateMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	15,  // 107: hawkr.admin.moderation.v1alpha1.EndMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	8,   // 108: hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest.reason:type_name -> hawkr.admin.moderation.v1alpha1.AdminRevokeReason
+	15,  // 109: hawkr.admin.moderation.v1alpha1.RevokeMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
 	67,  // 110: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewRequest.review_by:type_name -> google.protobuf.Timestamp
-	14,  // 111: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	69,  // 112: hawkr.admin.moderation.v1alpha1.DecideAppealRequest.decision:type_name -> hawkr.seller.v1alpha1.MeasureRequestState
-	14,  // 113: hawkr.admin.moderation.v1alpha1.DecideAppealResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	69,  // 114: hawkr.admin.moderation.v1alpha1.DecideRemediationRequest.decision:type_name -> hawkr.seller.v1alpha1.MeasureRequestState
-	14,  // 115: hawkr.admin.moderation.v1alpha1.DecideRemediationResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	15,  // 111: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	69,  // 112: hawkr.admin.moderation.v1alpha1.DecideAppealRequest.decision:type_name -> hawkr.moderation.v1alpha1.MeasureRequestState
+	15,  // 113: hawkr.admin.moderation.v1alpha1.DecideAppealResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	69,  // 114: hawkr.admin.moderation.v1alpha1.DecideRemediationRequest.decision:type_name -> hawkr.moderation.v1alpha1.MeasureRequestState
+	15,  // 115: hawkr.admin.moderation.v1alpha1.DecideRemediationResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
 	67,  // 116: hawkr.admin.moderation.v1alpha1.GovernanceNote.create_time:type_name -> google.protobuf.Timestamp
-	54,  // 117: hawkr.admin.moderation.v1alpha1.GovernanceNote.severity_change:type_name -> hawkr.admin.moderation.v1alpha1.SeverityChange
-	64,  // 118: hawkr.admin.moderation.v1alpha1.SeverityChange.from_severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	64,  // 119: hawkr.admin.moderation.v1alpha1.SeverityChange.to_severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	53,  // 120: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteRequest.note:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
-	53,  // 121: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteResponse.note:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
-	53,  // 122: hawkr.admin.moderation.v1alpha1.ListMeasureNotesResponse.notes:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
-	9,   // 123: hawkr.admin.moderation.v1alpha1.GetViolationResponse.violation:type_name -> hawkr.admin.moderation.v1alpha1.Violation
-	65,  // 124: hawkr.admin.moderation.v1alpha1.ListViolationsRequest.status:type_name -> hawkr.seller.v1alpha1.ViolationStatus
-	9,   // 125: hawkr.admin.moderation.v1alpha1.ListViolationsResponse.violations:type_name -> hawkr.admin.moderation.v1alpha1.Violation
+	55,  // 117: hawkr.admin.moderation.v1alpha1.GovernanceNote.severity_change:type_name -> hawkr.admin.moderation.v1alpha1.SeverityChange
+	65,  // 118: hawkr.admin.moderation.v1alpha1.SeverityChange.from_severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	65,  // 119: hawkr.admin.moderation.v1alpha1.SeverityChange.to_severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	54,  // 120: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteRequest.note:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
+	54,  // 121: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteResponse.note:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
+	54,  // 122: hawkr.admin.moderation.v1alpha1.ListMeasureNotesResponse.notes:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
+	10,  // 123: hawkr.admin.moderation.v1alpha1.GetViolationResponse.violation:type_name -> hawkr.admin.moderation.v1alpha1.Violation
+	1,   // 124: hawkr.admin.moderation.v1alpha1.ListViolationsRequest.status:type_name -> hawkr.admin.moderation.v1alpha1.ViolationStatus
+	10,  // 125: hawkr.admin.moderation.v1alpha1.ListViolationsResponse.violations:type_name -> hawkr.admin.moderation.v1alpha1.Violation
 	126, // [126:126] is the sub-list for method output_type
 	126, // [126:126] is the sub-list for method input_type
 	126, // [126:126] is the sub-list for extension type_name
@@ -5452,7 +5507,7 @@ func file_hawkr_admin_moderation_v1alpha1_measure_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc), len(file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc)),
-			NumEnums:      8,
+			NumEnums:      9,
 			NumMessages:   55,
 			NumExtensions: 0,
 			NumServices:   0,

@@ -5,16 +5,13 @@ import {
 	MatchReviewStatus,
 	type ResolveMatchReviewRequestSchema,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import {
-	ContentKind,
-	ViolationSeverity,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
+import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { VIOLATION_SEVERITY_OPTIONS } from "@/app/admin/merchants/[id]/violation-measure";
 import type { BadgeVariant } from "@/components/UI/StatusBadge";
 import { ShownError } from "@/lib/error-text";
-import { categoriesForContentKinds } from "@/lib/policy-category";
+import { categoriesForSubjectKinds } from "@/lib/policy-category";
 
 export const MATCH_REVIEW_CONFLICT_TEXT =
 	"這筆待審剛被其他人更新，已重新載入最新內容；請確認後再送出。";
@@ -49,7 +46,7 @@ export function canResolve(review: MatchReview): boolean {
 
 export function contentHref(review: MatchReview): string | undefined {
 	switch (review.contentKind) {
-		case ContentKind.PRODUCT:
+		case SubjectKind.PRODUCT:
 			return `/admin/products/${review.contentId}`;
 		default:
 			return undefined;
@@ -59,7 +56,7 @@ export function contentHref(review: MatchReview): string | undefined {
 export function confirmCategoryOptions(
 	review: MatchReview,
 ): readonly PolicyCategory[] {
-	return categoriesForContentKinds([review.contentKind]);
+	return categoriesForSubjectKinds([review.contentKind]);
 }
 
 export interface ConfirmForm {

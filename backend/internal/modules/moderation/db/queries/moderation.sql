@@ -129,8 +129,20 @@ SELECT COALESCE((SELECT submitted FROM moderation.reporter_daily_counts WHERE re
 -- name: StoreDailyCount :one
 SELECT COALESCE((SELECT submitted FROM moderation.reporter_daily_counts WHERE reporter_store_id = sqlc.arg(reporter_store_id) AND day = sqlc.arg(day)), 0)::int;
 
--- name: ReportsOfCase :many
-SELECT * FROM moderation.reports WHERE case_id = sqlc.arg(case_id) ORDER BY created_at, id;
+-- name: CaseReportsPage :many
+SELECT * FROM moderation.reports
+WHERE case_id = sqlc.arg(case_id)
+  AND (sqlc.narg(after_id)::uuid IS NULL OR (created_at, id) > (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
+ORDER BY created_at, id
+LIMIT sqlc.arg(max_rows)::int;
+
+-- name: LatestSubmissionsOfCaseSnapshots :many
+SELECT DISTINCT ON (s.evidence_snapshot_id) s.evidence_owner_kind, s.evidence_snapshot_id, s.report_id, s.seq, s.created_at,
+       r.reporter_buyer_id, r.reporter_store_id
+FROM moderation.report_submissions s
+JOIN moderation.reports r ON r.id = s.report_id
+WHERE r.case_id = sqlc.arg(case_id) AND s.evidence_snapshot_id IS NOT NULL
+ORDER BY s.evidence_snapshot_id, s.created_at DESC, s.report_id DESC, s.seq DESC;
 
 -- name: LatestEvidenceReportsOfCases :many
 SELECT DISTINCT ON (r.case_id) r.case_id, s.evidence_owner_kind, s.evidence_snapshot_id

@@ -4,8 +4,8 @@
       "id": "web-product-reported-as-store",
       "stack": "website",
       "file": "website/features/report/ReportDialog.tsx",
-      "old": "? ReportTargetKind.PRODUCT\n\t\t: ReportTargetKind.STORE;",
-      "new": "? ReportTargetKind.STORE\n\t\t: ReportTargetKind.STORE;",
+      "old": "const targetKind = product ? SubjectKind.PRODUCT : SubjectKind.STORE;",
+      "new": "const targetKind = product ? SubjectKind.STORE : SubjectKind.STORE;",
       "test": "features/report/report-ui.unit.test.ts reports a product as a PRODUCT target and says the supplement was received",
       "why": "商品檢舉送成 STORE"
     },
@@ -22,8 +22,8 @@
       "id": "web-changed-content-keeps-request-id",
       "stack": "website",
       "file": "website/lib/hooks/useAttemptRequestId.ts",
-      "old": "const key = JSON.stringify(content);",
-      "new": "const key = \"\";",
+      "old": "JSON.stringify(content),",
+      "new": "\"\",",
       "test": "features/report/report-ui.unit.test.ts reuses the request_id on resend, renews it on a change, and shows the rate limit sentence",
       "why": "改了內容仍沿用 request_id，伺服器會拒絕"
     },

@@ -12,8 +12,8 @@ import {
 	ReportMark,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
-import { ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
+import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
 	bodyText,
 	byId,
@@ -37,7 +37,7 @@ function kase(id: string, patch: MessageInitShape<typeof CaseSchema> = {}) {
 	const init = {
 		id,
 		targetSummary: `摘要-${id}`,
-		target: { kind: ReportTargetKind.COMMENT, id: `content-${id}` },
+		target: { kind: SubjectKind.COMMENT, id: `content-${id}` },
 		state: CaseState.OPEN,
 		createTime: timestampFromMs(T0),
 		etag: "e1",
@@ -155,7 +155,7 @@ test("換篩選回第一頁，篩選帶進請求也寫進網址", async () => {
 	await until(() => requests.at(-1)?.pageToken === "t2", "第二頁的請求");
 	assert.equal(navigation.search, "p=t2");
 
-	await select("對象種類", ReportTargetKind.POST);
+	await select("對象種類", SubjectKind.POST);
 	await select("類別", PolicyCategory.FRAUD);
 	await select("嚴重度", ViolationSeverity.CRITICAL);
 	await clickElement(
@@ -165,7 +165,7 @@ test("換篩選回第一頁，篩選帶進請求也寫進網址", async () => {
 	);
 	await until(() => requests.at(-1)?.awaitingSeller === true, "等賣家的請求");
 	const last = requests.at(-1);
-	assert.deepEqual(last?.targetKinds, [ReportTargetKind.POST]);
+	assert.deepEqual(last?.targetKinds, [SubjectKind.POST]);
 	assert.deepEqual(last?.categories, [PolicyCategory.FRAUD]);
 	assert.deepEqual(last?.severities, [ViolationSeverity.CRITICAL]);
 	assert.equal(last?.pageToken, "");
@@ -212,7 +212,7 @@ test("全部檢舉：列出單筆檢舉並點進所屬案件的那一筆；清�
 						{
 							id: "r-1",
 							caseId: "c9",
-							target: { kind: ReportTargetKind.PRODUCT, id: "p-1" },
+							target: { kind: SubjectKind.PRODUCT, id: "p-1" },
 							targetSnapshotCleared: true,
 							categories: [PolicyCategory.FOOD_SAFETY],
 							mark: ReportMark.DUPLICATE,
@@ -251,7 +251,7 @@ test("四種來源的對象都能列出與篩選，含商品與店家", async ()
 		'select[aria-label="對象種類"]',
 	);
 	assert.ok(select);
-	for (const kind of [ReportTargetKind.PRODUCT, ReportTargetKind.STORE]) {
+	for (const kind of [SubjectKind.PRODUCT, SubjectKind.STORE]) {
 		await React.act(async () => {
 			setValue(select, String(kind));
 		});

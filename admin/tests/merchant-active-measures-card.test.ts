@@ -12,13 +12,12 @@ import {
 	MeasureSchema,
 	ViolationSchema,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-
 import {
 	MeasureBasis,
 	MeasurePeriodSchema,
 	MeasureState,
 	RiskGround,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 
 const requireFromTest = createRequire(__filename);
 requireFromTest.extensions[".css"] = () => {};

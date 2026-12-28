@@ -2,13 +2,13 @@
 
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import {
-	ContentKind,
 	type ContentRef,
 	ContentRefSchema,
 	ContentSnapshotState,
 	ForumThreadLinkSchema,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
 	cleanup,
 	render as renderWithoutIntl,
@@ -34,7 +34,7 @@ const AUTHORED = new Date("2026-11-02T06:30:00Z");
 
 function ref(over: Record<string, unknown> = {}): ContentRef {
 	return create(ContentRefSchema, {
-		kind: ContentKind.POST,
+		kind: SubjectKind.POST,
 		id: "c1",
 		snapshotState: ContentSnapshotState.CAPTURED,
 		excerpt: "摘要文字",
@@ -48,7 +48,7 @@ function ref(over: Record<string, unknown> = {}): ContentRef {
 describe("contentHref", () => {
 	const forum = (storeId: string) =>
 		ref({
-			kind: ContentKind.FORUM_ENTRY,
+			kind: SubjectKind.FORUM_ENTRY,
 			link: {
 				case: "forumThread",
 				value: create(ForumThreadLinkSchema, { storeId, threadId: "t-9" }),
@@ -91,7 +91,7 @@ describe("MeasureContents", () => {
 					ref(),
 					ref({
 						id: "c2",
-						kind: ContentKind.COMMENT,
+						kind: SubjectKind.COMMENT,
 						excerpt: "另一則留言",
 						link: { case: "postId", value: "p2" },
 					}),

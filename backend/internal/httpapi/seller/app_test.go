@@ -29,6 +29,7 @@ import (
 type fakeModule struct {
 	Module
 	Shipping
+	Sanctions
 	update     model.UpdateProfileInput
 	updates    int
 	actor      *delegatedactor.Actor

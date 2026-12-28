@@ -40,11 +40,31 @@ func (f *fixture) markReport(t *testing.T, c Case, reportID uuid.UUID, mark Repo
 	return f.module.MarkReport(context.Background(), in)
 }
 
-func (f *fixture) mustMark(t *testing.T, c Case, reportID uuid.UUID, mark ReportMark) CaseDetail {
+func (f *fixture) mustMark(t *testing.T, c Case, reportID uuid.UUID, mark ReportMark) reportedCase {
 	t.Helper()
 	d, err := f.markReport(t, c, reportID, mark)
 	must(t, err)
-	return d
+	return f.withReports(t, d)
+}
+
+type reportedCase struct {
+	CaseDetail
+	Reports []Report
+}
+
+func (f *fixture) withReports(t *testing.T, d CaseDetail) reportedCase {
+	t.Helper()
+	out := reportedCase{CaseDetail: d}
+	in := CaseReportListInput{CaseID: d.Case.ID, PageSize: 7}
+	for {
+		page, err := f.module.CaseReports(context.Background(), in)
+		must(t, err)
+		out.Reports = append(out.Reports, page.Items...)
+		if page.Next == nil {
+			return out
+		}
+		in.After = page.Next
+	}
 }
 
 func (f *fixture) changeSeverity(t *testing.T, c Case, severity policy.Severity, note string) (Case, error) {
@@ -54,7 +74,7 @@ func (f *fixture) changeSeverity(t *testing.T, c Case, severity policy.Severity,
 	})
 }
 
-func reportOfCase(t *testing.T, d CaseDetail, reportID uuid.UUID) int {
+func reportOfCase(t *testing.T, d reportedCase, reportID uuid.UUID) int {
 	t.Helper()
 	i := slices.IndexFunc(d.Reports, func(r Report) bool { return r.ID == reportID })
 	if i < 0 {
@@ -63,11 +83,11 @@ func reportOfCase(t *testing.T, d CaseDetail, reportID uuid.UUID) int {
 	return i
 }
 
-func (f *fixture) caseDetail(t *testing.T, id uuid.UUID) CaseDetail {
+func (f *fixture) caseDetail(t *testing.T, id uuid.UUID) reportedCase {
 	t.Helper()
 	d, err := f.module.Case(context.Background(), id)
 	must(t, err)
-	return d
+	return f.withReports(t, d)
 }
 
 func (f *fixture) reporterOutcome(t *testing.T, reporter int64, reportID uuid.UUID) Outcome {

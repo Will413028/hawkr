@@ -14,6 +14,7 @@ import "hawkr/common/v1alpha1/image.proto";
 import "hawkr/common/v1alpha1/policy_category.proto";
 import "hawkr/common/v1alpha1/postal_address.proto";
 import "hawkr/common/v1alpha1/store_card.proto";
+import "hawkr/moderation/v1alpha1/moderation.proto";
 import "hawkr/payment/v1alpha1/payment.proto";
 import "google/api/field_behavior.proto";
 import "google/api/field_info.proto";
@@ -1170,39 +1171,6 @@ message LookupBusinessRegistrationResponse {
   BusinessRegistration registration = 1;
 }
 
-// ViolationSeverity 是認定套用的嚴重度，也是案件的嚴重度（開案時決定，之後只經 ChangeCaseSeverity 修改）。
-enum ViolationSeverity {
-  VIOLATION_SEVERITY_UNSPECIFIED = 0;
-  VIOLATION_SEVERITY_LOW = 1;
-  VIOLATION_SEVERITY_MEDIUM = 2;
-  VIOLATION_SEVERITY_HIGH = 3;
-  VIOLATION_SEVERITY_CRITICAL = 4;
-}
-
-// RevokeReason 是撤銷措施或認定的原因。
-enum RevokeReason {
-  REVOKE_REASON_UNSPECIFIED = 0;
-  // 接受申覆；只由裁定申覆寫入。
-  REVOKE_REASON_APPEAL_ACCEPTED = 1;
-  // 平台更正誤判。
-  REVOKE_REASON_ADMIN_CORRECTION = 2;
-  // 主管機關或法院的決定。
-  REVOKE_REASON_EXTERNAL_DECISION = 3;
-  // 其他原因。
-  REVOKE_REASON_OTHER = 4;
-  reserved 5, 6;
-  reserved "REVOKE_REASON_FINDING_REVOKED", "REVOKE_REASON_SOURCE_REVOKED";
-  REVOKE_REASON_CASCADED = 7;
-}
-
-// ViolationStatus 是認定（違規）的狀態。
-enum ViolationStatus {
-  VIOLATION_STATUS_UNSPECIFIED = 0;
-  VIOLATION_STATUS_ENFORCED = 1;
-  // 已撤銷（平台更正、接受申覆或主管機關的決定）。
-  VIOLATION_STATUS_REVOKED = 2;
-}
-
 // MeasureKind 是措施的種類（條款第十七條）。
 enum MeasureKind {
   MEASURE_KIND_UNSPECIFIED = 0;
@@ -1216,129 +1184,6 @@ enum MeasureKind {
   // 內容下架：店家指定的內容（貼文、留言、討論區留言）不再公開；建立即生效，沒有期間、不限制帳號，也不影響店家的曝光。對象看 Measure.contents，建立後不能改，
   // 要改就撤銷再建立；內容只能由撤銷或申覆成立恢復。
   MEASURE_KIND_CONTENT_TAKEDOWN = 4;
-}
-
-// ContentKind 是內容下架措施對象的種類，對應社群內容的三種寫入。
-enum ContentKind {
-  CONTENT_KIND_UNSPECIFIED = 0;
-  // 店家貼文。
-  CONTENT_KIND_POST = 1;
-  // 貼文底下的留言。
-  CONTENT_KIND_COMMENT = 2;
-  // 討論區留言。
-  CONTENT_KIND_FORUM_ENTRY = 3;
-  // 店家寄出的聊天訊息。
-  CONTENT_KIND_CHAT_MESSAGE = 4;
-  // 店家對評價的回覆（ID 是評價的 ID）。
-  CONTENT_KIND_REVIEW_REPLY = 5;
-  CONTENT_KIND_PRODUCT = 6;
-  CONTENT_KIND_REVIEW = 7;
-  CONTENT_KIND_BUYER = 8;
-  CONTENT_KIND_STORE = 9;
-}
-
-// ContentSnapshotState 是內容下架對象上處分依據快照的狀態。
-enum ContentSnapshotState {
-  CONTENT_SNAPSHOT_STATE_UNSPECIFIED = 0;
-  // 快照在：excerpt、authored_time 與連結目標都有值。
-  CONTENT_SNAPSHOT_STATE_CAPTURED = 1;
-  // 快照已依保留期（措施撤銷後 184 天）或店家退場清空；沒有 excerpt、authored_time 與連結目標。
-  CONTENT_SNAPSHOT_STATE_CLEARED = 2;
-  CONTENT_SNAPSHOT_STATE_OWNER_HELD = 3;
-}
-
-// ForumThreadLink 指向一則討論區留言所屬的討論串：店家加討論串 id（不透明的字串）。
-message ForumThreadLink {
-  string store_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
-  string thread_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
-}
-
-// ContentRef 是內容下架措施的一個對象：種類加上該內容的 ID（不透明的字串）。建立內容下架時只讀 kind 與 id；後四組欄位是處分依據的內容快照
-// （措施建立時凍結，之後內容再改或刪除都不影響），只在回應輸出。
-message ContentRef {
-  ContentKind kind = 1 [(google.api.field_behavior) = REQUIRED];
-  string id = 2 [(google.api.field_behavior) = REQUIRED];
-  // 快照的狀態；不是 CAPTURED 時下面的欄位都不設。
-  ContentSnapshotState snapshot_state = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 本文摘要：前 120 個 Unicode 字元，超過時加「…」，未超過是原文。後台另見 Measure.content_bodies 的全文。
-  string excerpt = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 作者發文的時間。
-  google.protobuf.Timestamp authored_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 連結目標，二擇一：貼文與貼文留言是貼文 id，討論區留言是店家加討論串。
-  oneof link {
-    string post_id = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
-    ForumThreadLink forum_thread = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
-  }
-  // 連結目標此刻還在（貼文沒有刪除、討論串的起始留言沒有刪除）；為 false 時 client 不顯示連結。讀取時才算，快照本身不隨目標刪除而變；沒有連結目標時為 false。
-  bool link_available = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
-}
-
-// MeasureBasis 是措施的依據：VIOLATION 依據違規的認定（有固定期間的處分），RISK 依據條款第 17.1 條的風險類型或第 17.5 條
-// 的外部要求（沒有固定期間時由平台定期複審），CONTRACT 依據契約條款（只配終止合作，無過錯或與認定無關）。
-enum MeasureBasis {
-  MEASURE_BASIS_UNSPECIFIED = 0;
-  MEASURE_BASIS_VIOLATION = 1;
-  MEASURE_BASIS_RISK = 2;
-  // 終止合作依據賣家合作條款第 21 條；也用於尚未確認的內容比對自動下架。
-  MEASURE_BASIS_CONTRACT = 3;
-}
-
-// RiskGround 是 RISK 措施的風險類型（條款第 17.1 條）與外部要求（第 17.5 條）。
-enum RiskGround {
-  RISK_GROUND_UNSPECIFIED = 0;
-  // 交易風險。
-  RISK_GROUND_TRANSACTION = 1;
-  // 食品安全風險。
-  RISK_GROUND_FOOD_SAFETY = 2;
-  // 詐欺風險。
-  RISK_GROUND_FRAUD = 3;
-  // 個人資料風險。
-  RISK_GROUND_PERSONAL_DATA = 4;
-  // 侵權風險。
-  RISK_GROUND_INFRINGEMENT = 5;
-  // 資安風險。
-  RISK_GROUND_SECURITY = 6;
-  // 履約風險。
-  RISK_GROUND_FULFILLMENT = 7;
-  // 主管機關或司法機關的要求（第 17.5 條）。
-  RISK_GROUND_EXTERNAL_ORDER = 8;
-}
-
-// MeasureState 是措施此刻的狀態，由伺服器在讀取時推導，不儲存：時間到了不改變 etag，只改變 state。
-enum MeasureState {
-  MEASURE_STATE_UNSPECIFIED = 0;
-  // 警告或內容下架，未撤銷（不是「生效中」，沒有限制）。
-  MEASURE_STATE_ISSUED = 1;
-  // 停權生效中。終止合作生效後（含店家已關閉）也是 ACTIVE。
-  MEASURE_STATE_ACTIVE = 2;
-  // 停權已結束（到期或平台結束）。
-  MEASURE_STATE_ENDED = 3;
-  // 措施已撤銷。
-  MEASURE_STATE_REVOKED = 4;
-  // 已建立、還沒到開始時間（period.start_time 在未來）；目前只有預告終止（TerminationGround.NOTICE）。此時帳號不受限制。
-  // 預告期內店家關閉，措施直接變 ENDED，不會變 ACTIVE。
-  MEASURE_STATE_SCHEDULED = 5;
-}
-
-// MeasureRequestKind 是措施上請求的種類。
-enum MeasureRequestKind {
-  MEASURE_REQUEST_KIND_UNSPECIFIED = 0;
-  // 對措施本身的決定提出異議；接受時措施撤銷、效果解除。
-  MEASURE_REQUEST_KIND_APPEAL = 1;
-  // 完成補救後請求解除（只有 RISK 依據的措施）；接受時措施結束（state 變 ENDED、期間結束在接受的當下），不是撤銷，
-  // 措施的依據與認定都不變，仍可申覆。
-  MEASURE_REQUEST_KIND_REMEDIATION = 2;
-}
-
-// MeasureRequestState 是措施上請求（申覆與解除請求）的狀態；由伺服器推導（措施已不在生效中而仍待處理的解除請求是 CLOSED，見
-// MeasureRequestCloseCause）。ACCEPTED 的效果看 MeasureRequest.kind。
-enum MeasureRequestState {
-  MEASURE_REQUEST_STATE_UNSPECIFIED = 0;
-  MEASURE_REQUEST_STATE_PENDING = 1;
-  MEASURE_REQUEST_STATE_ACCEPTED = 2;
-  MEASURE_REQUEST_STATE_REJECTED = 3;
-  // 請求沒有經裁定就結案，原因看 MeasureRequest.close_cause。
-  MEASURE_REQUEST_STATE_CLOSED = 4;
 }
 
 // RemediationUnavailability 是賣家此刻不能對措施請求解除的一個原因。與 RequestRemediation 的前置檢查是同一個規則，message 與該方法被拒絕時錯誤的
@@ -1365,34 +1210,6 @@ enum RemediationUnavailableReason {
   REMEDIATION_UNAVAILABLE_REASON_NOT_ACTIVE = 5;
 }
 
-// TerminationGround 是終止合作（MeasureKind.TERMINATION）的事由，對應賣家合作條款第 21.2、21.3 條。
-enum TerminationGround {
-  TERMINATION_GROUND_UNSPECIFIED = 0;
-  // 甲方預告終止，建立後 30 日生效（period.start_time）；預告期間店家照常營業，賣家可申覆。無過錯，
-  // 依據是 CONTRACT；不禁止賣家日後重新申請開店，不取身分快照。
-  TERMINATION_GROUND_NOTICE = 1;
-  // 第 21.3 條第 1 款，立即生效。依據是 VIOLATION，至少引用一筆已存在 7 日以上、未撤銷的認定。
-  TERMINATION_GROUND_MATERIAL_BREACH = 2;
-  // 第 21.3 條，立即生效。
-  TERMINATION_GROUND_CEASED_BUSINESS = 3;
-  // 第 21.3 條，立即生效。
-  TERMINATION_GROUND_DISSOLUTION = 4;
-  // 第 21.3 條，立即生效。
-  TERMINATION_GROUND_BANKRUPTCY = 5;
-  // 第 21.3 條，立即生效。
-  TERMINATION_GROUND_LICENSE_REVOKED = 6;
-  // 第 21.3 條，立即生效。
-  TERMINATION_GROUND_FOOD_SAFETY_INCIDENT = 7;
-  // 第 21.3 條，立即生效。
-  TERMINATION_GROUND_FRAUD = 8;
-  // 第 21.3 條，立即生效。
-  TERMINATION_GROUND_PLATFORM_SECURITY = 9;
-  // 第 21.3 條，立即生效。
-  TERMINATION_GROUND_OTHER_SERIOUS = 10;
-  // 與另一個帳號的終止（來源措施）使用同一個統一編號，立即生效；來源措施撤銷時一併撤銷。
-  TERMINATION_GROUND_LINKED_ACCOUNT = 11;
-}
-
 // AppealUnavailability 是賣家此刻不能對措施提出申覆的一個原因。與 SubmitAppeal 的前置檢查是同一個規則，message 與該方法被拒絕時錯誤的
 // LocalizedMessage 是同一份文字（同一個 Go 函式）。
 message AppealUnavailability {
@@ -1415,39 +1232,21 @@ enum AppealUnavailableReason {
   APPEAL_UNAVAILABLE_REASON_REQUEST_PENDING = 4;
 }
 
-// MeasureRequestCloseCause 是請求以 CLOSED 結案的原因。
-enum MeasureRequestCloseCause {
-  MEASURE_REQUEST_CLOSE_CAUSE_UNSPECIFIED = 0;
-  // 措施被撤銷，待處理的請求由平台結案。
-  MEASURE_REQUEST_CLOSE_CAUSE_REVOKED = 1;
-  // 措施已結束（到期或縮短到期），待處理的解除請求失去標的，由系統結案。
-  MEASURE_REQUEST_CLOSE_CAUSE_ENDED = 2;
-}
-
 // MeasureFinding 是措施依據的認定（違規）。
 message MeasureFinding {
   string id = 1 [(google.api.field_behavior) = IDENTIFIER];
   // 認定的類別：政策分類中平台判定與認定可用的值（不含 OTHER）。
   hawkr.common.v1alpha1.PolicyCategory category = 2;
-  ViolationSeverity severity = 3;
+  hawkr.moderation.v1alpha1.ViolationSeverity severity = 3;
   google.protobuf.Timestamp create_time = 4;
   string revoked_cascade_from_measure_id = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
-}
-
-// MeasurePeriod 是措施的期間。時間到了不改變這些時間欄位（也不改變措施的 etag），此刻是否仍生效看 Measure.state。
-message MeasurePeriod {
-  // 措施開始的時間：停權與立即生效的終止是建立的時間，預告終止（NOTICE）是建立後 30 日，不可變；警告不設。
-  google.protobuf.Timestamp start_time = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 預定結束的時間；沒有固定期間（由平台定期複審）時不設。管理員可以調整它。終止合作沒有預定結束時間：只在預告終止（NOTICE）的店家關閉時，
-  // 由系統寫入關店的時間（此時 end_time 可能早於 start_time，state 是 ENDED）。
-  google.protobuf.Timestamp end_time = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // MeasureRequest 是措施上賣家的請求（申覆或解除請求，看 kind）。全部欄位由伺服器推導：措施已不在生效中而仍待處理的解除請求，
 // state 是 CLOSED、close_cause 是 ENDED、decide_time 是措施的結束時間，與系統結案之後的值相同。
 message MeasureRequest {
   string id = 1 [(google.api.field_behavior) = IDENTIFIER];
-  MeasureRequestState state = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.moderation.v1alpha1.MeasureRequestState state = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   string reason = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp submit_time = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 裁定的理由（接受與駁回都有）；待處理或結案時是空字串。
@@ -1455,31 +1254,31 @@ message MeasureRequest {
   // 裁定或結案的時間；待處理時不設。
   google.protobuf.Timestamp decide_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 結案的原因；只有 state 是 CLOSED 時設，其他是 UNSPECIFIED。
-  MeasureRequestCloseCause close_cause = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
-  MeasureRequestKind kind = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.moderation.v1alpha1.MeasureRequestCloseCause close_cause = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.moderation.v1alpha1.MeasureRequestKind kind = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // Measure 是賣家看到的措施。平台內部的註記不在這裡，賣家只看 statement。
 message Measure {
   string id = 1 [(google.api.field_behavior) = IDENTIFIER];
   MeasureKind kind = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
-  MeasureBasis basis = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.moderation.v1alpha1.MeasureBasis basis = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   // VIOLATION 依據的認定；第一筆是主要依據（建立時由規則決定：有新的認定是新的認定，否則是最嚴重、同嚴重度最新建立的引用認定），其餘依建立時間。
   // RISK 依據沒有。
   repeated MeasureFinding findings = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   // RISK 依據的風險類型；VIOLATION 依據是 UNSPECIFIED。
-  RiskGround risk_ground = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.moderation.v1alpha1.RiskGround risk_ground = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 平台給賣家的理由（目前那一版）。
   string statement = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
-  MeasureState state = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.moderation.v1alpha1.MeasureState state = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 警告沒有期間，不設。
-  MeasurePeriod period = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.moderation.v1alpha1.MeasurePeriod period = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp create_time = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 提出申覆時帶的版本；由賣家看得到的版本產生，平台寫內部註記、調整複審期限都不改變它。
   string etag = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
   bool can_appeal = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 已撤銷時的原因。沒有撤銷時是 UNSPECIFIED。
-  RevokeReason revoke_reason = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.moderation.v1alpha1.RevokeReason revoke_reason = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 賣家此刻能不能請求解除：RISK 依據、措施生效中、沒有待處理的請求（申覆或解除請求）、不在冷卻期。由伺服器判斷，與
   // RequestRemediation 的前置檢查是同一個規則，client 不用自己推導；不能用時的原因看 remediation_unavailabilities（可以用時
   // 是空的）。
@@ -1496,13 +1295,13 @@ message Measure {
   // can_request_remediation 是 true 時是空的，反之不為空，兩者來自同一個規則。冷卻期結束的時間另見 next_remediation_time，message 已帶好格式化的時間。
   repeated RemediationUnavailability remediation_unavailabilities = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 終止合作（kind 是 TERMINATION）的事由；其他種類是 UNSPECIFIED。
-  TerminationGround termination_ground = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.moderation.v1alpha1.TerminationGround termination_ground = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp appeal_deadline_time = 19 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 不能申覆的原因，依優先序排列（已撤銷、已申覆過、申覆期限已過、有審核中的請求）；can_appeal 是 true 時是空的，反之不為空，兩者來自同一個
   // 規則（與 SubmitAppeal 的前置檢查相同），client 顯示第一個的 message，不自己推導。
   repeated AppealUnavailability appeal_unavailabilities = 20 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 內容下架（kind 是 CONTENT_TAKEDOWN）的對象，依種類、id 排序，賣家據此知道被下架的是哪些內容、申覆什麼；其他種類沒有。建立後不能改。
-  repeated ContentRef contents = 21 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated hawkr.moderation.v1alpha1.ContentRef contents = 21 [(google.api.field_behavior) = OUTPUT_ONLY];
   string revoked_cascade_from_measure_id = 22 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
@@ -1511,7 +1310,7 @@ message ListMyMeasuresRequest {
   int32 page_size = 1;
   string page_token = 2;
   // 只列此刻是這個狀態的措施；UNSPECIFIED 不篩。
-  MeasureState state = 3;
+  hawkr.moderation.v1alpha1.MeasureState state = 3;
 }
 
 message ListMyMeasuresResponse {

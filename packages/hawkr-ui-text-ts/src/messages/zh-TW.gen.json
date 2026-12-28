@@ -175,6 +175,17 @@
       "STORE_CARD_STATUS_OPEN": "營業中",
       "STORE_CARD_STATUS_PAUSED": "暫停營業"
     },
+    "SubjectKind": {
+      "SUBJECT_KIND_BUYER": "使用者",
+      "SUBJECT_KIND_CHAT_MESSAGE": "聊天訊息",
+      "SUBJECT_KIND_COMMENT": "留言",
+      "SUBJECT_KIND_FORUM_ENTRY": "討論區留言",
+      "SUBJECT_KIND_POST": "貼文",
+      "SUBJECT_KIND_PRODUCT": "商品",
+      "SUBJECT_KIND_REVIEW": "評價",
+      "SUBJECT_KIND_REVIEW_REPLY": "評價回覆",
+      "SUBJECT_KIND_STORE": "店家"
+    },
     "Unit": {
       "UNIT_BOX": "箱",
       "UNIT_KILOGRAM": "公斤",
@@ -383,6 +394,37 @@
       "ENFORCEMENT_STATE_ENDED": "已結束",
       "ENFORCEMENT_STATE_REVOKED": "已撤銷"
     },
+    "MeasureBasis": {
+      "MEASURE_BASIS_CONTRACT": "契約條款",
+      "MEASURE_BASIS_RISK": "風險",
+      "MEASURE_BASIS_VIOLATION": "違規認定"
+    },
+    "MeasureRequestKind": {
+      "MEASURE_REQUEST_KIND_APPEAL": "申覆",
+      "MEASURE_REQUEST_KIND_REMEDIATION": "解除請求",
+      "submitted_note": {
+        "MEASURE_REQUEST_KIND_APPEAL": "已提交申覆，請等候平台複核。",
+        "MEASURE_REQUEST_KIND_REMEDIATION": "已提交解除請求，請等候平台複核。"
+      }
+    },
+    "MeasureRequestState": {
+      "MEASURE_REQUEST_STATE_ACCEPTED": "已通過",
+      "MEASURE_REQUEST_STATE_CLOSED": "已結案",
+      "MEASURE_REQUEST_STATE_PENDING": "審核中",
+      "MEASURE_REQUEST_STATE_REJECTED": "已駁回",
+      "with_kind": {
+        "MEASURE_REQUEST_STATE_ACCEPTED": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆已通過} MEASURE_REQUEST_KIND_REMEDIATION {解除請求已通過} other {請求已通過}}",
+        "MEASURE_REQUEST_STATE_PENDING": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆審核中} MEASURE_REQUEST_KIND_REMEDIATION {解除請求審核中} other {請求審核中}}",
+        "MEASURE_REQUEST_STATE_REJECTED": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆已駁回} MEASURE_REQUEST_KIND_REMEDIATION {解除請求已駁回} other {請求已駁回}}"
+      }
+    },
+    "MeasureState": {
+      "MEASURE_STATE_ACTIVE": "{kind, select, MEASURE_KIND_SUSPENSION {停權中} MEASURE_KIND_TERMINATION {合作已終止} other {生效中}}",
+      "MEASURE_STATE_ENDED": "已結束",
+      "MEASURE_STATE_ISSUED": "已發出",
+      "MEASURE_STATE_REVOKED": "已撤銷",
+      "MEASURE_STATE_SCHEDULED": "預定生效"
+    },
     "MyReportItem": {
       "outcome_unset": "審核中"
     },
@@ -393,16 +435,41 @@
       "REPORT_OUTCOME_NO_VIOLATION": "已處理（不違規）",
       "REPORT_OUTCOME_VIOLATION": "已處理（違規）"
     },
-    "ReportTargetKind": {
-      "REPORT_TARGET_KIND_BUYER": "使用者",
-      "REPORT_TARGET_KIND_CHAT_MESSAGE": "聊天訊息",
-      "REPORT_TARGET_KIND_COMMENT": "留言",
-      "REPORT_TARGET_KIND_FORUM_ENTRY": "討論區留言",
-      "REPORT_TARGET_KIND_POST": "貼文",
-      "REPORT_TARGET_KIND_PRODUCT": "商品",
-      "REPORT_TARGET_KIND_REVIEW": "評價",
-      "REPORT_TARGET_KIND_REVIEW_REPLY": "評價回覆",
-      "REPORT_TARGET_KIND_STORE": "店家"
+    "RevokeReason": {
+      "REVOKE_REASON_ADMIN_CORRECTION": "平台更正",
+      "REVOKE_REASON_APPEAL_ACCEPTED": "申覆成立",
+      "REVOKE_REASON_CASCADED": "依據的處分已撤銷",
+      "REVOKE_REASON_EXTERNAL_DECISION": "主管機關或法院的決定",
+      "REVOKE_REASON_OTHER": "其他"
+    },
+    "RiskGround": {
+      "RISK_GROUND_EXTERNAL_ORDER": "主管機關或司法機關的要求",
+      "RISK_GROUND_FOOD_SAFETY": "食品安全",
+      "RISK_GROUND_FRAUD": "詐欺",
+      "RISK_GROUND_FULFILLMENT": "履約",
+      "RISK_GROUND_INFRINGEMENT": "侵權",
+      "RISK_GROUND_PERSONAL_DATA": "個人資料",
+      "RISK_GROUND_SECURITY": "資安",
+      "RISK_GROUND_TRANSACTION": "交易風險"
+    },
+    "TerminationGround": {
+      "TERMINATION_GROUND_BANKRUPTCY": "破產",
+      "TERMINATION_GROUND_CEASED_BUSINESS": "停業",
+      "TERMINATION_GROUND_DISSOLUTION": "解散",
+      "TERMINATION_GROUND_FOOD_SAFETY_INCIDENT": "重大食安事件",
+      "TERMINATION_GROUND_FRAUD": "詐欺事件",
+      "TERMINATION_GROUND_LICENSE_REVOKED": "必要許可遭撤銷",
+      "TERMINATION_GROUND_LINKED_ACCOUNT": "關聯帳號",
+      "TERMINATION_GROUND_MATERIAL_BREACH": "重大違約未改善",
+      "TERMINATION_GROUND_NOTICE": "預告終止",
+      "TERMINATION_GROUND_OTHER_SERIOUS": "其他嚴重影響履約的情形",
+      "TERMINATION_GROUND_PLATFORM_SECURITY": "危害平台安全"
+    },
+    "ViolationSeverity": {
+      "VIOLATION_SEVERITY_CRITICAL": "嚴重",
+      "VIOLATION_SEVERITY_HIGH": "高",
+      "VIOLATION_SEVERITY_LOW": "低",
+      "VIOLATION_SEVERITY_MEDIUM": "中"
     }
   },
   "notification": {
@@ -795,17 +862,6 @@
     }
   },
   "seller": {
-    "ContentKind": {
-      "CONTENT_KIND_BUYER": "買家",
-      "CONTENT_KIND_CHAT_MESSAGE": "聊天訊息",
-      "CONTENT_KIND_COMMENT": "留言",
-      "CONTENT_KIND_FORUM_ENTRY": "討論區留言",
-      "CONTENT_KIND_POST": "貼文",
-      "CONTENT_KIND_PRODUCT": "商品",
-      "CONTENT_KIND_REVIEW": "評價",
-      "CONTENT_KIND_REVIEW_REPLY": "評價回覆",
-      "CONTENT_KIND_STORE": "店家"
-    },
     "InquiryKind": {
       "INQUIRY_KIND_EXPLANATION": "請說明",
       "INQUIRY_KIND_RECORDS": "提供紀錄"
@@ -862,11 +918,6 @@
       "title_risk_fallback": "風險措施",
       "view_content_link": "查看貼文"
     },
-    "MeasureBasis": {
-      "MEASURE_BASIS_CONTRACT": "契約條款",
-      "MEASURE_BASIS_RISK": "風險",
-      "MEASURE_BASIS_VIOLATION": "違規認定"
-    },
     "MeasureKind": {
       "MEASURE_KIND_CONTENT_TAKEDOWN": "內容下架",
       "MEASURE_KIND_SUSPENSION": "停權",
@@ -875,32 +926,6 @@
     },
     "MeasureRequest": {
       "reply_note": "平台回覆：{reason}"
-    },
-    "MeasureRequestKind": {
-      "MEASURE_REQUEST_KIND_APPEAL": "申覆",
-      "MEASURE_REQUEST_KIND_REMEDIATION": "解除請求",
-      "submitted_note": {
-        "MEASURE_REQUEST_KIND_APPEAL": "已提交申覆，請等候平台複核。",
-        "MEASURE_REQUEST_KIND_REMEDIATION": "已提交解除請求，請等候平台複核。"
-      }
-    },
-    "MeasureRequestState": {
-      "MEASURE_REQUEST_STATE_ACCEPTED": "已通過",
-      "MEASURE_REQUEST_STATE_CLOSED": "已結案",
-      "MEASURE_REQUEST_STATE_PENDING": "審核中",
-      "MEASURE_REQUEST_STATE_REJECTED": "已駁回",
-      "with_kind": {
-        "MEASURE_REQUEST_STATE_ACCEPTED": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆已通過} MEASURE_REQUEST_KIND_REMEDIATION {解除請求已通過} other {請求已通過}}",
-        "MEASURE_REQUEST_STATE_PENDING": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆審核中} MEASURE_REQUEST_KIND_REMEDIATION {解除請求審核中} other {請求審核中}}",
-        "MEASURE_REQUEST_STATE_REJECTED": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆已駁回} MEASURE_REQUEST_KIND_REMEDIATION {解除請求已駁回} other {請求已駁回}}"
-      }
-    },
-    "MeasureState": {
-      "MEASURE_STATE_ACTIVE": "{kind, select, MEASURE_KIND_SUSPENSION {停權中} MEASURE_KIND_TERMINATION {合作已終止} other {生效中}}",
-      "MEASURE_STATE_ENDED": "已結束",
-      "MEASURE_STATE_ISSUED": "已發出",
-      "MEASURE_STATE_REVOKED": "已撤銷",
-      "MEASURE_STATE_SCHEDULED": "預定生效"
     },
     "OnboardingAction": {
       "button": {
@@ -934,23 +959,6 @@
     "PaymentAccount": {
       "payouts_inactive_note": "撥款到銀行帳戶尚未啟用，金流商可能會通知你補件。"
     },
-    "RevokeReason": {
-      "REVOKE_REASON_ADMIN_CORRECTION": "平台更正",
-      "REVOKE_REASON_APPEAL_ACCEPTED": "申覆成立",
-      "REVOKE_REASON_CASCADED": "依據的處分已撤銷",
-      "REVOKE_REASON_EXTERNAL_DECISION": "主管機關或法院的決定",
-      "REVOKE_REASON_OTHER": "其他"
-    },
-    "RiskGround": {
-      "RISK_GROUND_EXTERNAL_ORDER": "主管機關或司法機關的要求",
-      "RISK_GROUND_FOOD_SAFETY": "食品安全",
-      "RISK_GROUND_FRAUD": "詐欺",
-      "RISK_GROUND_FULFILLMENT": "履約",
-      "RISK_GROUND_INFRINGEMENT": "侵權",
-      "RISK_GROUND_PERSONAL_DATA": "個人資料",
-      "RISK_GROUND_SECURITY": "資安",
-      "RISK_GROUND_TRANSACTION": "交易風險"
-    },
     "SellerRequirement": {
       "SELLER_REQUIREMENT_ADDRESS": "所在地",
       "SELLER_REQUIREMENT_LOGO": "logo",
@@ -970,25 +978,6 @@
       "STORE_FIELD_CONTACT_NAME": "聯絡人姓名",
       "STORE_FIELD_CONTACT_PHONE": "商店電話",
       "STORE_FIELD_SUPPORT_EMAIL": "客服電子信箱"
-    },
-    "TerminationGround": {
-      "TERMINATION_GROUND_BANKRUPTCY": "破產",
-      "TERMINATION_GROUND_CEASED_BUSINESS": "停業",
-      "TERMINATION_GROUND_DISSOLUTION": "解散",
-      "TERMINATION_GROUND_FOOD_SAFETY_INCIDENT": "重大食安事件",
-      "TERMINATION_GROUND_FRAUD": "詐欺事件",
-      "TERMINATION_GROUND_LICENSE_REVOKED": "必要許可遭撤銷",
-      "TERMINATION_GROUND_LINKED_ACCOUNT": "關聯帳號",
-      "TERMINATION_GROUND_MATERIAL_BREACH": "重大違約未改善",
-      "TERMINATION_GROUND_NOTICE": "預告終止",
-      "TERMINATION_GROUND_OTHER_SERIOUS": "其他嚴重影響履約的情形",
-      "TERMINATION_GROUND_PLATFORM_SECURITY": "危害平台安全"
-    },
-    "ViolationSeverity": {
-      "VIOLATION_SEVERITY_CRITICAL": "嚴重",
-      "VIOLATION_SEVERITY_HIGH": "高",
-      "VIOLATION_SEVERITY_LOW": "低",
-      "VIOLATION_SEVERITY_MEDIUM": "中"
     }
   },
   "social": {

@@ -2,6 +2,7 @@ package moderation
 
 import (
 	"context"
+	"math"
 	"slices"
 	"strings"
 	"uuid"
@@ -231,7 +232,7 @@ func (h *Admin) ListEnforcedBuyers(ctx context.Context, req *connect.Request[adm
 		return nil, err
 	}
 	byID := make(map[int64]*adminpb.EnforcedBuyer, len(page.Items))
-	out := &adminpb.ListEnforcedBuyersResponse{Buyers: make([]*adminpb.EnforcedBuyer, len(page.Items)), TotalCount: page.Total}
+	out := &adminpb.ListEnforcedBuyersResponse{Buyers: make([]*adminpb.EnforcedBuyer, len(page.Items)), TotalSize: int32(min(page.Total, math.MaxInt32))} //nolint:gosec
 	for i, b := range page.Items {
 		entry := &adminpb.EnforcedBuyer{BuyerId: rpc.FormatID(b.BuyerID), Measures: make([]*adminpb.EnforcedMeasure, len(b.Measures))}
 		for j, m := range b.Measures {

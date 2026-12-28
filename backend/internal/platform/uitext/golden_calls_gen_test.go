@@ -117,6 +117,9 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 	case "common.StoreCardStatus":
 		m, ok := t.CommonStoreCardStatus(goldenEnum(c.Value, "STORE_CARD_STATUS_"))
 		return m.String(), ok
+	case "common.SubjectKind":
+		m, ok := t.CommonSubjectKind(goldenEnum(c.Value, "SUBJECT_KIND_"))
+		return m.String(), ok
 	case "common.Unit":
 		m, ok := t.CommonUnit(goldenEnum(c.Value, "UNIT_"))
 		return m.String(), ok
@@ -211,13 +214,40 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 	case "moderation.EnforcementState":
 		m, ok := t.ModerationEnforcementState(goldenEnum(c.Value, "ENFORCEMENT_STATE_"))
 		return m.String(), ok
+	case "moderation.MeasureBasis":
+		m, ok := t.ModerationMeasureBasis(goldenEnum(c.Value, "MEASURE_BASIS_"))
+		return m.String(), ok
+	case "moderation.MeasureRequestKind":
+		m, ok := t.ModerationMeasureRequestKind(goldenEnum(c.Value, "MEASURE_REQUEST_KIND_"))
+		return m.String(), ok
+	case "moderation.MeasureRequestKind.submitted_note":
+		m, ok := t.ModerationMeasureRequestKindSubmittedNote(goldenEnum(c.Value, "MEASURE_REQUEST_KIND_"))
+		return m.String(), ok
+	case "moderation.MeasureRequestState":
+		m, ok := t.ModerationMeasureRequestState(goldenEnum(c.Value, "MEASURE_REQUEST_STATE_"))
+		return m.String(), ok
+	case "moderation.MeasureRequestState.with_kind":
+		m, ok := t.ModerationMeasureRequestStateWithKind(goldenEnum(c.Value, "MEASURE_REQUEST_STATE_"), goldenEnum(goldenString(c, "kind"), "MEASURE_REQUEST_KIND_"))
+		return m.String(), ok
+	case "moderation.MeasureState":
+		m, ok := t.ModerationMeasureState(goldenEnum(c.Value, "MEASURE_STATE_"), goldenEnum(goldenString(c, "kind"), "MEASURE_KIND_"))
+		return m.String(), ok
 	case "moderation.MyReportItem.outcome_unset":
 		return t.ModerationMyReportItemOutcomeUnset().String(), true
 	case "moderation.ReportOutcome":
 		m, ok := t.ModerationReportOutcome(goldenEnum(c.Value, "REPORT_OUTCOME_"))
 		return m.String(), ok
-	case "moderation.ReportTargetKind":
-		m, ok := t.ModerationReportTargetKind(goldenEnum(c.Value, "REPORT_TARGET_KIND_"))
+	case "moderation.RevokeReason":
+		m, ok := t.ModerationRevokeReason(goldenEnum(c.Value, "REVOKE_REASON_"))
+		return m.String(), ok
+	case "moderation.RiskGround":
+		m, ok := t.ModerationRiskGround(goldenEnum(c.Value, "RISK_GROUND_"))
+		return m.String(), ok
+	case "moderation.TerminationGround":
+		m, ok := t.ModerationTerminationGround(goldenEnum(c.Value, "TERMINATION_GROUND_"))
+		return m.String(), ok
+	case "moderation.ViolationSeverity":
+		m, ok := t.ModerationViolationSeverity(goldenEnum(c.Value, "VIOLATION_SEVERITY_"))
 		return m.String(), ok
 	case "notification.NotificationCategory":
 		m, ok := t.NotificationNotificationCategory(goldenEnum(c.Value, "NOTIFICATION_CATEGORY_"))
@@ -486,9 +516,6 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.ReviewReviewRatingLabel5().String(), true
 	case "review.ReviewAuthor.anonymous_name":
 		return t.ReviewReviewAuthorAnonymousName().String(), true
-	case "seller.ContentKind":
-		m, ok := t.SellerContentKind(goldenEnum(c.Value, "CONTENT_KIND_"))
-		return m.String(), ok
 	case "seller.InquiryKind":
 		m, ok := t.SellerInquiryKind(goldenEnum(c.Value, "INQUIRY_KIND_"))
 		return m.String(), ok
@@ -546,29 +573,11 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.SellerMeasureTitleRiskFallback().String(), true
 	case "seller.Measure.view_content_link":
 		return t.SellerMeasureViewContentLink().String(), true
-	case "seller.MeasureBasis":
-		m, ok := t.SellerMeasureBasis(goldenEnum(c.Value, "MEASURE_BASIS_"))
-		return m.String(), ok
 	case "seller.MeasureKind":
 		m, ok := t.SellerMeasureKind(goldenEnum(c.Value, "MEASURE_KIND_"))
 		return m.String(), ok
 	case "seller.MeasureRequest.reply_note":
 		return t.SellerMeasureRequestReplyNote(goldenString(c, "reason")).String(), true
-	case "seller.MeasureRequestKind":
-		m, ok := t.SellerMeasureRequestKind(goldenEnum(c.Value, "MEASURE_REQUEST_KIND_"))
-		return m.String(), ok
-	case "seller.MeasureRequestKind.submitted_note":
-		m, ok := t.SellerMeasureRequestKindSubmittedNote(goldenEnum(c.Value, "MEASURE_REQUEST_KIND_"))
-		return m.String(), ok
-	case "seller.MeasureRequestState":
-		m, ok := t.SellerMeasureRequestState(goldenEnum(c.Value, "MEASURE_REQUEST_STATE_"))
-		return m.String(), ok
-	case "seller.MeasureRequestState.with_kind":
-		m, ok := t.SellerMeasureRequestStateWithKind(goldenEnum(c.Value, "MEASURE_REQUEST_STATE_"), goldenEnum(goldenString(c, "kind"), "MEASURE_REQUEST_KIND_"))
-		return m.String(), ok
-	case "seller.MeasureState":
-		m, ok := t.SellerMeasureState(goldenEnum(c.Value, "MEASURE_STATE_"), goldenEnum(goldenString(c, "kind"), "MEASURE_KIND_"))
-		return m.String(), ok
 	case "seller.OnboardingAction.button":
 		m, ok := t.SellerOnboardingActionButton(goldenEnum(c.Value, "ONBOARDING_ACTION_"))
 		return m.String(), ok
@@ -583,12 +592,6 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return m.String(), ok
 	case "seller.PaymentAccount.payouts_inactive_note":
 		return t.SellerPaymentAccountPayoutsInactiveNote().String(), true
-	case "seller.RevokeReason":
-		m, ok := t.SellerRevokeReason(goldenEnum(c.Value, "REVOKE_REASON_"))
-		return m.String(), ok
-	case "seller.RiskGround":
-		m, ok := t.SellerRiskGround(goldenEnum(c.Value, "RISK_GROUND_"))
-		return m.String(), ok
 	case "seller.SellerRequirement":
 		m, ok := t.SellerSellerRequirement(goldenEnum(c.Value, "SELLER_REQUIREMENT_"))
 		return m.String(), ok
@@ -597,12 +600,6 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return m.String(), ok
 	case "seller.StoreField":
 		m, ok := t.SellerStoreField(goldenEnum(c.Value, "STORE_FIELD_"))
-		return m.String(), ok
-	case "seller.TerminationGround":
-		m, ok := t.SellerTerminationGround(goldenEnum(c.Value, "TERMINATION_GROUND_"))
-		return m.String(), ok
-	case "seller.ViolationSeverity":
-		m, ok := t.SellerViolationSeverity(goldenEnum(c.Value, "VIOLATION_SEVERITY_"))
 		return m.String(), ok
 	case "social.CommentState.placeholder":
 		m, ok := t.SocialCommentStatePlaceholder(goldenEnum(c.Value, "COMMENT_STATE_"))

@@ -473,6 +473,75 @@ func (t Text) CommonStoreCardStatus(v string) (Message, bool) {
 	return Message{}, false
 }
 
+func (t Text) CommonSubjectKind(v string) (Message, bool) {
+	if t.staff {
+		switch v {
+		case "POST":
+			return CatalogMessage("common.SubjectKind.SUBJECT_KIND_POST", ZhTW, "貼文"), true
+		case "COMMENT":
+			return CatalogMessage("common.SubjectKind.SUBJECT_KIND_COMMENT", ZhTW, "留言"), true
+		case "FORUM_ENTRY":
+			return CatalogMessage("common.SubjectKind.SUBJECT_KIND_FORUM_ENTRY", ZhTW, "討論區留言"), true
+		case "CHAT_MESSAGE":
+			return CatalogMessage("common.SubjectKind.SUBJECT_KIND_CHAT_MESSAGE", ZhTW, "聊天訊息"), true
+		case "REVIEW_REPLY":
+			return CatalogMessage("common.SubjectKind.SUBJECT_KIND_REVIEW_REPLY", ZhTW, "評價回覆"), true
+		case "PRODUCT":
+			return CatalogMessage("common.SubjectKind.SUBJECT_KIND_PRODUCT", ZhTW, "商品"), true
+		case "REVIEW":
+			return CatalogMessage("common.SubjectKind.SUBJECT_KIND_REVIEW", ZhTW, "評價"), true
+		case "BUYER":
+			return CatalogMessage("common.SubjectKind.SUBJECT_KIND_BUYER", ZhTW, "買家"), true
+		case "STORE":
+			return CatalogMessage("common.SubjectKind.SUBJECT_KIND_STORE", ZhTW, "店家"), true
+		}
+		return Message{}, false
+	}
+	if t.Locale() == EN {
+		switch v {
+		case "POST":
+			return CatalogMessage("common.SubjectKind.SUBJECT_KIND_POST", EN, "Post"), true
+		case "COMMENT":
+			return CatalogMessage("common.SubjectKind.SUBJECT_KIND_COMMENT", EN, "Comment"), true
+		case "FORUM_ENTRY":
+			return CatalogMessage("common.SubjectKind.SUBJECT_KIND_FORUM_ENTRY", EN, "Forum post"), true
+		case "CHAT_MESSAGE":
+			return CatalogMessage("common.SubjectKind.SUBJECT_KIND_CHAT_MESSAGE", EN, "Chat message"), true
+		case "REVIEW_REPLY":
+			return CatalogMessage("common.SubjectKind.SUBJECT_KIND_REVIEW_REPLY", EN, "Review reply"), true
+		case "PRODUCT":
+			return CatalogMessage("common.SubjectKind.SUBJECT_KIND_PRODUCT", EN, "Product"), true
+		case "REVIEW":
+			return CatalogMessage("common.SubjectKind.SUBJECT_KIND_REVIEW", EN, "Review"), true
+		case "BUYER":
+			return CatalogMessage("common.SubjectKind.SUBJECT_KIND_BUYER", EN, "User"), true
+		case "STORE":
+			return CatalogMessage("common.SubjectKind.SUBJECT_KIND_STORE", EN, "Store"), true
+		}
+	}
+	switch v {
+	case "POST":
+		return CatalogMessage("common.SubjectKind.SUBJECT_KIND_POST", ZhTW, "貼文"), true
+	case "COMMENT":
+		return CatalogMessage("common.SubjectKind.SUBJECT_KIND_COMMENT", ZhTW, "留言"), true
+	case "FORUM_ENTRY":
+		return CatalogMessage("common.SubjectKind.SUBJECT_KIND_FORUM_ENTRY", ZhTW, "討論區留言"), true
+	case "CHAT_MESSAGE":
+		return CatalogMessage("common.SubjectKind.SUBJECT_KIND_CHAT_MESSAGE", ZhTW, "聊天訊息"), true
+	case "REVIEW_REPLY":
+		return CatalogMessage("common.SubjectKind.SUBJECT_KIND_REVIEW_REPLY", ZhTW, "評價回覆"), true
+	case "PRODUCT":
+		return CatalogMessage("common.SubjectKind.SUBJECT_KIND_PRODUCT", ZhTW, "商品"), true
+	case "REVIEW":
+		return CatalogMessage("common.SubjectKind.SUBJECT_KIND_REVIEW", ZhTW, "評價"), true
+	case "BUYER":
+		return CatalogMessage("common.SubjectKind.SUBJECT_KIND_BUYER", ZhTW, "使用者"), true
+	case "STORE":
+		return CatalogMessage("common.SubjectKind.SUBJECT_KIND_STORE", ZhTW, "店家"), true
+	}
+	return Message{}, false
+}
+
 func (t Text) CommonUnit(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1127,6 +1196,178 @@ func (t Text) ModerationEnforcementState(v string) (Message, bool) {
 	return Message{}, false
 }
 
+func (t Text) ModerationMeasureBasis(v string) (Message, bool) {
+	switch v {
+	case "VIOLATION":
+		return CatalogMessage("moderation.MeasureBasis.MEASURE_BASIS_VIOLATION", ZhTW, "違規認定"), true
+	case "RISK":
+		return CatalogMessage("moderation.MeasureBasis.MEASURE_BASIS_RISK", ZhTW, "風險"), true
+	case "CONTRACT":
+		return CatalogMessage("moderation.MeasureBasis.MEASURE_BASIS_CONTRACT", ZhTW, "契約條款"), true
+	}
+	return Message{}, false
+}
+
+func (t Text) ModerationMeasureRequestKind(v string) (Message, bool) {
+	switch v {
+	case "APPEAL":
+		return CatalogMessage("moderation.MeasureRequestKind.MEASURE_REQUEST_KIND_APPEAL", ZhTW, "申覆"), true
+	case "REMEDIATION":
+		return CatalogMessage("moderation.MeasureRequestKind.MEASURE_REQUEST_KIND_REMEDIATION", ZhTW, "解除請求"), true
+	}
+	return Message{}, false
+}
+
+func (t Text) ModerationMeasureRequestKindSubmittedNote(v string) (Message, bool) {
+	switch v {
+	case "APPEAL":
+		return CatalogMessage("moderation.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_APPEAL", ZhTW, "已提交申覆，請等候平台複核。"), true
+	case "REMEDIATION":
+		return CatalogMessage("moderation.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_REMEDIATION", ZhTW, "已提交解除請求，請等候平台複核。"), true
+	}
+	return Message{}, false
+}
+
+func (t Text) ModerationMeasureRequestState(v string) (Message, bool) {
+	if t.staff {
+		switch v {
+		case "PENDING":
+			return CatalogMessage("moderation.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING", ZhTW, "待裁定"), true
+		case "ACCEPTED":
+			return CatalogMessage("moderation.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED", ZhTW, "成立"), true
+		case "REJECTED":
+			return CatalogMessage("moderation.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED", ZhTW, "駁回"), true
+		case "CLOSED":
+			return CatalogMessage("moderation.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED", ZhTW, "已結案"), true
+		}
+		return Message{}, false
+	}
+	switch v {
+	case "PENDING":
+		return CatalogMessage("moderation.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING", ZhTW, "審核中"), true
+	case "ACCEPTED":
+		return CatalogMessage("moderation.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED", ZhTW, "已通過"), true
+	case "REJECTED":
+		return CatalogMessage("moderation.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED", ZhTW, "已駁回"), true
+	case "CLOSED":
+		return CatalogMessage("moderation.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED", ZhTW, "已結案"), true
+	}
+	return Message{}, false
+}
+
+func (t Text) ModerationMeasureRequestStateWithKind(v string, kind string) (Message, bool) {
+	if t.staff {
+		switch v {
+		case "PENDING":
+			return CatalogMessage("moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_PENDING", ZhTW, func() string {
+				switch kind {
+				case "APPEAL":
+					return "申覆待裁定"
+				case "REMEDIATION":
+					return "解除請求待裁定"
+				default:
+					return "請求待裁定"
+				}
+			}()), true
+		case "ACCEPTED":
+			return CatalogMessage("moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_ACCEPTED", ZhTW, func() string {
+				switch kind {
+				case "APPEAL":
+					return "申覆成立"
+				case "REMEDIATION":
+					return "解除請求成立"
+				default:
+					return "請求成立"
+				}
+			}()), true
+		case "REJECTED":
+			return CatalogMessage("moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED", ZhTW, func() string {
+				switch kind {
+				case "APPEAL":
+					return "申覆駁回"
+				case "REMEDIATION":
+					return "解除請求駁回"
+				default:
+					return "請求駁回"
+				}
+			}()), true
+		case "CLOSED":
+			return CatalogMessage("moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_CLOSED", ZhTW, func() string {
+				switch kind {
+				case "APPEAL":
+					return "申覆已結案"
+				case "REMEDIATION":
+					return "解除請求已結案"
+				default:
+					return "請求已結案"
+				}
+			}()), true
+		}
+		return Message{}, false
+	}
+	switch v {
+	case "PENDING":
+		return CatalogMessage("moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_PENDING", ZhTW, func() string {
+			switch kind {
+			case "APPEAL":
+				return "申覆審核中"
+			case "REMEDIATION":
+				return "解除請求審核中"
+			default:
+				return "請求審核中"
+			}
+		}()), true
+	case "ACCEPTED":
+		return CatalogMessage("moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_ACCEPTED", ZhTW, func() string {
+			switch kind {
+			case "APPEAL":
+				return "申覆已通過"
+			case "REMEDIATION":
+				return "解除請求已通過"
+			default:
+				return "請求已通過"
+			}
+		}()), true
+	case "REJECTED":
+		return CatalogMessage("moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED", ZhTW, func() string {
+			switch kind {
+			case "APPEAL":
+				return "申覆已駁回"
+			case "REMEDIATION":
+				return "解除請求已駁回"
+			default:
+				return "請求已駁回"
+			}
+		}()), true
+	}
+	return Message{}, false
+}
+
+func (t Text) ModerationMeasureState(v string, kind string) (Message, bool) {
+	switch v {
+	case "ISSUED":
+		return CatalogMessage("moderation.MeasureState.MEASURE_STATE_ISSUED", ZhTW, "已發出"), true
+	case "ACTIVE":
+		return CatalogMessage("moderation.MeasureState.MEASURE_STATE_ACTIVE", ZhTW, func() string {
+			switch kind {
+			case "SUSPENSION":
+				return "停權中"
+			case "TERMINATION":
+				return "合作已終止"
+			default:
+				return "生效中"
+			}
+		}()), true
+	case "ENDED":
+		return CatalogMessage("moderation.MeasureState.MEASURE_STATE_ENDED", ZhTW, "已結束"), true
+	case "REVOKED":
+		return CatalogMessage("moderation.MeasureState.MEASURE_STATE_REVOKED", ZhTW, "已撤銷"), true
+	case "SCHEDULED":
+		return CatalogMessage("moderation.MeasureState.MEASURE_STATE_SCHEDULED", ZhTW, "預定生效"), true
+	}
+	return Message{}, false
+}
+
 func (t Text) ModerationMyReportItemOutcomeUnset() Message {
 	if t.Locale() == EN {
 		return CatalogMessage("moderation.MyReportItem.outcome_unset", EN, "Under review")
@@ -1179,71 +1420,82 @@ func (t Text) ModerationReportOutcome(v string) (Message, bool) {
 	return Message{}, false
 }
 
-func (t Text) ModerationReportTargetKind(v string) (Message, bool) {
-	if t.staff {
-		switch v {
-		case "POST":
-			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_POST", ZhTW, "貼文"), true
-		case "COMMENT":
-			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_COMMENT", ZhTW, "留言"), true
-		case "FORUM_ENTRY":
-			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_FORUM_ENTRY", ZhTW, "討論區留言"), true
-		case "BUYER":
-			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_BUYER", ZhTW, "買家"), true
-		case "REVIEW":
-			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW", ZhTW, "評價"), true
-		case "CHAT_MESSAGE":
-			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_CHAT_MESSAGE", ZhTW, "聊天訊息"), true
-		case "REVIEW_REPLY":
-			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY", ZhTW, "評價回覆"), true
-		case "PRODUCT":
-			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT", ZhTW, "商品"), true
-		case "STORE":
-			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_STORE", ZhTW, "店家"), true
-		}
-		return Message{}, false
-	}
-	if t.Locale() == EN {
-		switch v {
-		case "POST":
-			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_POST", EN, "Post"), true
-		case "COMMENT":
-			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_COMMENT", EN, "Comment"), true
-		case "FORUM_ENTRY":
-			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_FORUM_ENTRY", EN, "Forum post"), true
-		case "BUYER":
-			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_BUYER", EN, "User"), true
-		case "REVIEW":
-			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW", EN, "Review"), true
-		case "CHAT_MESSAGE":
-			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_CHAT_MESSAGE", EN, "Chat message"), true
-		case "REVIEW_REPLY":
-			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY", EN, "Review reply"), true
-		case "PRODUCT":
-			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT", EN, "Product"), true
-		case "STORE":
-			return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_STORE", EN, "Store"), true
-		}
-	}
+func (t Text) ModerationRevokeReason(v string) (Message, bool) {
 	switch v {
-	case "POST":
-		return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_POST", ZhTW, "貼文"), true
-	case "COMMENT":
-		return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_COMMENT", ZhTW, "留言"), true
-	case "FORUM_ENTRY":
-		return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_FORUM_ENTRY", ZhTW, "討論區留言"), true
-	case "BUYER":
-		return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_BUYER", ZhTW, "使用者"), true
-	case "REVIEW":
-		return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW", ZhTW, "評價"), true
-	case "CHAT_MESSAGE":
-		return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_CHAT_MESSAGE", ZhTW, "聊天訊息"), true
-	case "REVIEW_REPLY":
-		return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY", ZhTW, "評價回覆"), true
-	case "PRODUCT":
-		return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT", ZhTW, "商品"), true
-	case "STORE":
-		return CatalogMessage("moderation.ReportTargetKind.REPORT_TARGET_KIND_STORE", ZhTW, "店家"), true
+	case "APPEAL_ACCEPTED":
+		return CatalogMessage("moderation.RevokeReason.REVOKE_REASON_APPEAL_ACCEPTED", ZhTW, "申覆成立"), true
+	case "ADMIN_CORRECTION":
+		return CatalogMessage("moderation.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION", ZhTW, "平台更正"), true
+	case "EXTERNAL_DECISION":
+		return CatalogMessage("moderation.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION", ZhTW, "主管機關或法院的決定"), true
+	case "OTHER":
+		return CatalogMessage("moderation.RevokeReason.REVOKE_REASON_OTHER", ZhTW, "其他"), true
+	case "CASCADED":
+		return CatalogMessage("moderation.RevokeReason.REVOKE_REASON_CASCADED", ZhTW, "依據的處分已撤銷"), true
+	}
+	return Message{}, false
+}
+
+func (t Text) ModerationRiskGround(v string) (Message, bool) {
+	switch v {
+	case "TRANSACTION":
+		return CatalogMessage("moderation.RiskGround.RISK_GROUND_TRANSACTION", ZhTW, "交易風險"), true
+	case "FOOD_SAFETY":
+		return CatalogMessage("moderation.RiskGround.RISK_GROUND_FOOD_SAFETY", ZhTW, "食品安全"), true
+	case "FRAUD":
+		return CatalogMessage("moderation.RiskGround.RISK_GROUND_FRAUD", ZhTW, "詐欺"), true
+	case "PERSONAL_DATA":
+		return CatalogMessage("moderation.RiskGround.RISK_GROUND_PERSONAL_DATA", ZhTW, "個人資料"), true
+	case "INFRINGEMENT":
+		return CatalogMessage("moderation.RiskGround.RISK_GROUND_INFRINGEMENT", ZhTW, "侵權"), true
+	case "SECURITY":
+		return CatalogMessage("moderation.RiskGround.RISK_GROUND_SECURITY", ZhTW, "資安"), true
+	case "FULFILLMENT":
+		return CatalogMessage("moderation.RiskGround.RISK_GROUND_FULFILLMENT", ZhTW, "履約"), true
+	case "EXTERNAL_ORDER":
+		return CatalogMessage("moderation.RiskGround.RISK_GROUND_EXTERNAL_ORDER", ZhTW, "主管機關或司法機關的要求"), true
+	}
+	return Message{}, false
+}
+
+func (t Text) ModerationTerminationGround(v string) (Message, bool) {
+	switch v {
+	case "NOTICE":
+		return CatalogMessage("moderation.TerminationGround.TERMINATION_GROUND_NOTICE", ZhTW, "預告終止"), true
+	case "MATERIAL_BREACH":
+		return CatalogMessage("moderation.TerminationGround.TERMINATION_GROUND_MATERIAL_BREACH", ZhTW, "重大違約未改善"), true
+	case "CEASED_BUSINESS":
+		return CatalogMessage("moderation.TerminationGround.TERMINATION_GROUND_CEASED_BUSINESS", ZhTW, "停業"), true
+	case "DISSOLUTION":
+		return CatalogMessage("moderation.TerminationGround.TERMINATION_GROUND_DISSOLUTION", ZhTW, "解散"), true
+	case "BANKRUPTCY":
+		return CatalogMessage("moderation.TerminationGround.TERMINATION_GROUND_BANKRUPTCY", ZhTW, "破產"), true
+	case "LICENSE_REVOKED":
+		return CatalogMessage("moderation.TerminationGround.TERMINATION_GROUND_LICENSE_REVOKED", ZhTW, "必要許可遭撤銷"), true
+	case "FOOD_SAFETY_INCIDENT":
+		return CatalogMessage("moderation.TerminationGround.TERMINATION_GROUND_FOOD_SAFETY_INCIDENT", ZhTW, "重大食安事件"), true
+	case "FRAUD":
+		return CatalogMessage("moderation.TerminationGround.TERMINATION_GROUND_FRAUD", ZhTW, "詐欺事件"), true
+	case "PLATFORM_SECURITY":
+		return CatalogMessage("moderation.TerminationGround.TERMINATION_GROUND_PLATFORM_SECURITY", ZhTW, "危害平台安全"), true
+	case "OTHER_SERIOUS":
+		return CatalogMessage("moderation.TerminationGround.TERMINATION_GROUND_OTHER_SERIOUS", ZhTW, "其他嚴重影響履約的情形"), true
+	case "LINKED_ACCOUNT":
+		return CatalogMessage("moderation.TerminationGround.TERMINATION_GROUND_LINKED_ACCOUNT", ZhTW, "關聯帳號"), true
+	}
+	return Message{}, false
+}
+
+func (t Text) ModerationViolationSeverity(v string) (Message, bool) {
+	switch v {
+	case "LOW":
+		return CatalogMessage("moderation.ViolationSeverity.VIOLATION_SEVERITY_LOW", ZhTW, "低"), true
+	case "MEDIUM":
+		return CatalogMessage("moderation.ViolationSeverity.VIOLATION_SEVERITY_MEDIUM", ZhTW, "中"), true
+	case "HIGH":
+		return CatalogMessage("moderation.ViolationSeverity.VIOLATION_SEVERITY_HIGH", ZhTW, "高"), true
+	case "CRITICAL":
+		return CatalogMessage("moderation.ViolationSeverity.VIOLATION_SEVERITY_CRITICAL", ZhTW, "嚴重"), true
 	}
 	return Message{}, false
 }
@@ -3012,30 +3264,6 @@ func (t Text) ReviewReviewAuthorAnonymousName() Message {
 	return CatalogMessage("review.ReviewAuthor.anonymous_name", ZhTW, "匿名會員")
 }
 
-func (t Text) SellerContentKind(v string) (Message, bool) {
-	switch v {
-	case "POST":
-		return CatalogMessage("seller.ContentKind.CONTENT_KIND_POST", ZhTW, "貼文"), true
-	case "COMMENT":
-		return CatalogMessage("seller.ContentKind.CONTENT_KIND_COMMENT", ZhTW, "留言"), true
-	case "FORUM_ENTRY":
-		return CatalogMessage("seller.ContentKind.CONTENT_KIND_FORUM_ENTRY", ZhTW, "討論區留言"), true
-	case "CHAT_MESSAGE":
-		return CatalogMessage("seller.ContentKind.CONTENT_KIND_CHAT_MESSAGE", ZhTW, "聊天訊息"), true
-	case "REVIEW_REPLY":
-		return CatalogMessage("seller.ContentKind.CONTENT_KIND_REVIEW_REPLY", ZhTW, "評價回覆"), true
-	case "PRODUCT":
-		return CatalogMessage("seller.ContentKind.CONTENT_KIND_PRODUCT", ZhTW, "商品"), true
-	case "REVIEW":
-		return CatalogMessage("seller.ContentKind.CONTENT_KIND_REVIEW", ZhTW, "評價"), true
-	case "BUYER":
-		return CatalogMessage("seller.ContentKind.CONTENT_KIND_BUYER", ZhTW, "買家"), true
-	case "STORE":
-		return CatalogMessage("seller.ContentKind.CONTENT_KIND_STORE", ZhTW, "店家"), true
-	}
-	return Message{}, false
-}
-
 func (t Text) SellerInquiryKind(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -3203,7 +3431,7 @@ func (t Text) SellerMeasureMetaKind(kind string) (Message, bool) {
 }
 
 func (t Text) SellerMeasureMetaSeverity(severity string) (Message, bool) {
-	severityText, ok := t.SellerViolationSeverity(severity)
+	severityText, ok := t.ModerationViolationSeverity(severity)
 	if !ok {
 		return Message{}, false
 	}
@@ -3211,7 +3439,7 @@ func (t Text) SellerMeasureMetaSeverity(severity string) (Message, bool) {
 }
 
 func (t Text) SellerMeasureMetaTerminationGround(ground string) (Message, bool) {
-	groundText, ok := t.SellerTerminationGround(ground)
+	groundText, ok := t.ModerationTerminationGround(ground)
 	if !ok {
 		return Message{}, false
 	}
@@ -3274,7 +3502,7 @@ func (t Text) SellerMeasureTitleFallback() Message {
 }
 
 func (t Text) SellerMeasureTitleRisk(ground string) (Message, bool) {
-	groundText, ok := t.SellerRiskGround(ground)
+	groundText, ok := t.ModerationRiskGround(ground)
 	if !ok {
 		return Message{}, false
 	}
@@ -3290,18 +3518,6 @@ func (t Text) SellerMeasureViewContentLink() Message {
 		return CatalogMessage("seller.Measure.view_content_link", EN, "View post")
 	}
 	return CatalogMessage("seller.Measure.view_content_link", ZhTW, "查看貼文")
-}
-
-func (t Text) SellerMeasureBasis(v string) (Message, bool) {
-	switch v {
-	case "VIOLATION":
-		return CatalogMessage("seller.MeasureBasis.MEASURE_BASIS_VIOLATION", ZhTW, "違規認定"), true
-	case "RISK":
-		return CatalogMessage("seller.MeasureBasis.MEASURE_BASIS_RISK", ZhTW, "風險"), true
-	case "CONTRACT":
-		return CatalogMessage("seller.MeasureBasis.MEASURE_BASIS_CONTRACT", ZhTW, "契約條款"), true
-	}
-	return Message{}, false
 }
 
 func (t Text) SellerMeasureKind(v string) (Message, bool) {
@@ -3326,166 +3542,6 @@ func (t Text) SellerMeasureKind(v string) (Message, bool) {
 
 func (t Text) SellerMeasureRequestReplyNote(reason string) Message {
 	return CatalogMessage("seller.MeasureRequest.reply_note", ZhTW, "平台回覆："+reason)
-}
-
-func (t Text) SellerMeasureRequestKind(v string) (Message, bool) {
-	switch v {
-	case "APPEAL":
-		return CatalogMessage("seller.MeasureRequestKind.MEASURE_REQUEST_KIND_APPEAL", ZhTW, "申覆"), true
-	case "REMEDIATION":
-		return CatalogMessage("seller.MeasureRequestKind.MEASURE_REQUEST_KIND_REMEDIATION", ZhTW, "解除請求"), true
-	}
-	return Message{}, false
-}
-
-func (t Text) SellerMeasureRequestKindSubmittedNote(v string) (Message, bool) {
-	switch v {
-	case "APPEAL":
-		return CatalogMessage("seller.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_APPEAL", ZhTW, "已提交申覆，請等候平台複核。"), true
-	case "REMEDIATION":
-		return CatalogMessage("seller.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_REMEDIATION", ZhTW, "已提交解除請求，請等候平台複核。"), true
-	}
-	return Message{}, false
-}
-
-func (t Text) SellerMeasureRequestState(v string) (Message, bool) {
-	if t.staff {
-		switch v {
-		case "PENDING":
-			return CatalogMessage("seller.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING", ZhTW, "待裁定"), true
-		case "ACCEPTED":
-			return CatalogMessage("seller.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED", ZhTW, "成立"), true
-		case "REJECTED":
-			return CatalogMessage("seller.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED", ZhTW, "駁回"), true
-		case "CLOSED":
-			return CatalogMessage("seller.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED", ZhTW, "已結案"), true
-		}
-		return Message{}, false
-	}
-	switch v {
-	case "PENDING":
-		return CatalogMessage("seller.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING", ZhTW, "審核中"), true
-	case "ACCEPTED":
-		return CatalogMessage("seller.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED", ZhTW, "已通過"), true
-	case "REJECTED":
-		return CatalogMessage("seller.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED", ZhTW, "已駁回"), true
-	case "CLOSED":
-		return CatalogMessage("seller.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED", ZhTW, "已結案"), true
-	}
-	return Message{}, false
-}
-
-func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (Message, bool) {
-	if t.staff {
-		switch v {
-		case "PENDING":
-			return CatalogMessage("seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_PENDING", ZhTW, func() string {
-				switch kind {
-				case "APPEAL":
-					return "申覆待裁定"
-				case "REMEDIATION":
-					return "解除請求待裁定"
-				default:
-					return "請求待裁定"
-				}
-			}()), true
-		case "ACCEPTED":
-			return CatalogMessage("seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_ACCEPTED", ZhTW, func() string {
-				switch kind {
-				case "APPEAL":
-					return "申覆成立"
-				case "REMEDIATION":
-					return "解除請求成立"
-				default:
-					return "請求成立"
-				}
-			}()), true
-		case "REJECTED":
-			return CatalogMessage("seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED", ZhTW, func() string {
-				switch kind {
-				case "APPEAL":
-					return "申覆駁回"
-				case "REMEDIATION":
-					return "解除請求駁回"
-				default:
-					return "請求駁回"
-				}
-			}()), true
-		case "CLOSED":
-			return CatalogMessage("seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_CLOSED", ZhTW, func() string {
-				switch kind {
-				case "APPEAL":
-					return "申覆已結案"
-				case "REMEDIATION":
-					return "解除請求已結案"
-				default:
-					return "請求已結案"
-				}
-			}()), true
-		}
-		return Message{}, false
-	}
-	switch v {
-	case "PENDING":
-		return CatalogMessage("seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_PENDING", ZhTW, func() string {
-			switch kind {
-			case "APPEAL":
-				return "申覆審核中"
-			case "REMEDIATION":
-				return "解除請求審核中"
-			default:
-				return "請求審核中"
-			}
-		}()), true
-	case "ACCEPTED":
-		return CatalogMessage("seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_ACCEPTED", ZhTW, func() string {
-			switch kind {
-			case "APPEAL":
-				return "申覆已通過"
-			case "REMEDIATION":
-				return "解除請求已通過"
-			default:
-				return "請求已通過"
-			}
-		}()), true
-	case "REJECTED":
-		return CatalogMessage("seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED", ZhTW, func() string {
-			switch kind {
-			case "APPEAL":
-				return "申覆已駁回"
-			case "REMEDIATION":
-				return "解除請求已駁回"
-			default:
-				return "請求已駁回"
-			}
-		}()), true
-	}
-	return Message{}, false
-}
-
-func (t Text) SellerMeasureState(v string, kind string) (Message, bool) {
-	switch v {
-	case "ISSUED":
-		return CatalogMessage("seller.MeasureState.MEASURE_STATE_ISSUED", ZhTW, "已發出"), true
-	case "ACTIVE":
-		return CatalogMessage("seller.MeasureState.MEASURE_STATE_ACTIVE", ZhTW, func() string {
-			switch kind {
-			case "SUSPENSION":
-				return "停權中"
-			case "TERMINATION":
-				return "合作已終止"
-			default:
-				return "生效中"
-			}
-		}()), true
-	case "ENDED":
-		return CatalogMessage("seller.MeasureState.MEASURE_STATE_ENDED", ZhTW, "已結束"), true
-	case "REVOKED":
-		return CatalogMessage("seller.MeasureState.MEASURE_STATE_REVOKED", ZhTW, "已撤銷"), true
-	case "SCHEDULED":
-		return CatalogMessage("seller.MeasureState.MEASURE_STATE_SCHEDULED", ZhTW, "預定生效"), true
-	}
-	return Message{}, false
 }
 
 func (t Text) SellerOnboardingActionButton(v string) (Message, bool) {
@@ -3603,44 +3659,6 @@ func (t Text) SellerPaymentAccountPayoutsInactiveNote() Message {
 	return CatalogMessage("seller.PaymentAccount.payouts_inactive_note", ZhTW, "撥款到銀行帳戶尚未啟用，金流商可能會通知你補件。")
 }
 
-func (t Text) SellerRevokeReason(v string) (Message, bool) {
-	switch v {
-	case "APPEAL_ACCEPTED":
-		return CatalogMessage("seller.RevokeReason.REVOKE_REASON_APPEAL_ACCEPTED", ZhTW, "申覆成立"), true
-	case "ADMIN_CORRECTION":
-		return CatalogMessage("seller.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION", ZhTW, "平台更正"), true
-	case "EXTERNAL_DECISION":
-		return CatalogMessage("seller.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION", ZhTW, "主管機關或法院的決定"), true
-	case "OTHER":
-		return CatalogMessage("seller.RevokeReason.REVOKE_REASON_OTHER", ZhTW, "其他"), true
-	case "CASCADED":
-		return CatalogMessage("seller.RevokeReason.REVOKE_REASON_CASCADED", ZhTW, "依據的處分已撤銷"), true
-	}
-	return Message{}, false
-}
-
-func (t Text) SellerRiskGround(v string) (Message, bool) {
-	switch v {
-	case "TRANSACTION":
-		return CatalogMessage("seller.RiskGround.RISK_GROUND_TRANSACTION", ZhTW, "交易風險"), true
-	case "FOOD_SAFETY":
-		return CatalogMessage("seller.RiskGround.RISK_GROUND_FOOD_SAFETY", ZhTW, "食品安全"), true
-	case "FRAUD":
-		return CatalogMessage("seller.RiskGround.RISK_GROUND_FRAUD", ZhTW, "詐欺"), true
-	case "PERSONAL_DATA":
-		return CatalogMessage("seller.RiskGround.RISK_GROUND_PERSONAL_DATA", ZhTW, "個人資料"), true
-	case "INFRINGEMENT":
-		return CatalogMessage("seller.RiskGround.RISK_GROUND_INFRINGEMENT", ZhTW, "侵權"), true
-	case "SECURITY":
-		return CatalogMessage("seller.RiskGround.RISK_GROUND_SECURITY", ZhTW, "資安"), true
-	case "FULFILLMENT":
-		return CatalogMessage("seller.RiskGround.RISK_GROUND_FULFILLMENT", ZhTW, "履約"), true
-	case "EXTERNAL_ORDER":
-		return CatalogMessage("seller.RiskGround.RISK_GROUND_EXTERNAL_ORDER", ZhTW, "主管機關或司法機關的要求"), true
-	}
-	return Message{}, false
-}
-
 func (t Text) SellerSellerRequirement(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -3697,48 +3715,6 @@ func (t Text) SellerStoreField(v string) (Message, bool) {
 		return CatalogMessage("seller.StoreField.STORE_FIELD_SUPPORT_EMAIL", ZhTW, "客服電子信箱"), true
 	case "CONTACT_PHONE":
 		return CatalogMessage("seller.StoreField.STORE_FIELD_CONTACT_PHONE", ZhTW, "商店電話"), true
-	}
-	return Message{}, false
-}
-
-func (t Text) SellerTerminationGround(v string) (Message, bool) {
-	switch v {
-	case "NOTICE":
-		return CatalogMessage("seller.TerminationGround.TERMINATION_GROUND_NOTICE", ZhTW, "預告終止"), true
-	case "MATERIAL_BREACH":
-		return CatalogMessage("seller.TerminationGround.TERMINATION_GROUND_MATERIAL_BREACH", ZhTW, "重大違約未改善"), true
-	case "CEASED_BUSINESS":
-		return CatalogMessage("seller.TerminationGround.TERMINATION_GROUND_CEASED_BUSINESS", ZhTW, "停業"), true
-	case "DISSOLUTION":
-		return CatalogMessage("seller.TerminationGround.TERMINATION_GROUND_DISSOLUTION", ZhTW, "解散"), true
-	case "BANKRUPTCY":
-		return CatalogMessage("seller.TerminationGround.TERMINATION_GROUND_BANKRUPTCY", ZhTW, "破產"), true
-	case "LICENSE_REVOKED":
-		return CatalogMessage("seller.TerminationGround.TERMINATION_GROUND_LICENSE_REVOKED", ZhTW, "必要許可遭撤銷"), true
-	case "FOOD_SAFETY_INCIDENT":
-		return CatalogMessage("seller.TerminationGround.TERMINATION_GROUND_FOOD_SAFETY_INCIDENT", ZhTW, "重大食安事件"), true
-	case "FRAUD":
-		return CatalogMessage("seller.TerminationGround.TERMINATION_GROUND_FRAUD", ZhTW, "詐欺事件"), true
-	case "PLATFORM_SECURITY":
-		return CatalogMessage("seller.TerminationGround.TERMINATION_GROUND_PLATFORM_SECURITY", ZhTW, "危害平台安全"), true
-	case "OTHER_SERIOUS":
-		return CatalogMessage("seller.TerminationGround.TERMINATION_GROUND_OTHER_SERIOUS", ZhTW, "其他嚴重影響履約的情形"), true
-	case "LINKED_ACCOUNT":
-		return CatalogMessage("seller.TerminationGround.TERMINATION_GROUND_LINKED_ACCOUNT", ZhTW, "關聯帳號"), true
-	}
-	return Message{}, false
-}
-
-func (t Text) SellerViolationSeverity(v string) (Message, bool) {
-	switch v {
-	case "LOW":
-		return CatalogMessage("seller.ViolationSeverity.VIOLATION_SEVERITY_LOW", ZhTW, "低"), true
-	case "MEDIUM":
-		return CatalogMessage("seller.ViolationSeverity.VIOLATION_SEVERITY_MEDIUM", ZhTW, "中"), true
-	case "HIGH":
-		return CatalogMessage("seller.ViolationSeverity.VIOLATION_SEVERITY_HIGH", ZhTW, "高"), true
-	case "CRITICAL":
-		return CatalogMessage("seller.ViolationSeverity.VIOLATION_SEVERITY_CRITICAL", ZhTW, "嚴重"), true
 	}
 	return Message{}, false
 }

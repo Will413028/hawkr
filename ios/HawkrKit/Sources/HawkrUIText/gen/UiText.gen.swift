@@ -225,6 +225,51 @@ extension Hawkr_Common_V1alpha1_StoreCardStatus {
   }
 }
 
+extension Hawkr_Common_V1alpha1_SubjectKind {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "貼文"
+    case (.en, 1):
+      return "Post"
+    case (.zhTw, 2):
+      return "留言"
+    case (.en, 2):
+      return "Comment"
+    case (.zhTw, 3):
+      return "討論區留言"
+    case (.en, 3):
+      return "Forum post"
+    case (.zhTw, 4):
+      return "聊天訊息"
+    case (.en, 4):
+      return "Chat message"
+    case (.zhTw, 5):
+      return "評價回覆"
+    case (.en, 5):
+      return "Review reply"
+    case (.zhTw, 6):
+      return "商品"
+    case (.en, 6):
+      return "Product"
+    case (.zhTw, 7):
+      return "評價"
+    case (.en, 7):
+      return "Review"
+    case (.zhTw, 8):
+      return "使用者"
+    case (.en, 8):
+      return "User"
+    case (.zhTw, 9):
+      return "店家"
+    case (.en, 9):
+      return "Store"
+    default:
+      return nil
+    }
+  }
+}
+
 extension Hawkr_Common_V1alpha1_Unit {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
@@ -786,6 +831,118 @@ extension Hawkr_Moderation_V1alpha1_EnforcementState {
   }
 }
 
+extension Hawkr_Moderation_V1alpha1_MeasureBasis {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1), (.en, 1):
+      return "違規認定"
+    case (.zhTw, 2), (.en, 2):
+      return "風險"
+    case (.zhTw, 3), (.en, 3):
+      return "契約條款"
+    default:
+      return nil
+    }
+  }
+}
+
+extension Hawkr_Moderation_V1alpha1_MeasureRequestKind {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1), (.en, 1):
+      return "申覆"
+    case (.zhTw, 2), (.en, 2):
+      return "解除請求"
+    default:
+      return nil
+    }
+  }
+
+  public func submittedNote(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1), (.en, 1):
+      return "已提交申覆，請等候平台複核。"
+    case (.zhTw, 2), (.en, 2):
+      return "已提交解除請求，請等候平台複核。"
+    default:
+      return nil
+    }
+  }
+}
+
+extension Hawkr_Moderation_V1alpha1_MeasureRequestState {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1), (.en, 1):
+      return "審核中"
+    case (.zhTw, 2), (.en, 2):
+      return "已通過"
+    case (.zhTw, 3), (.en, 3):
+      return "已駁回"
+    case (.zhTw, 4), (.en, 4):
+      return "已結案"
+    default:
+      return nil
+    }
+  }
+
+  public func withKind(_ locale: UiLocale, kind: Hawkr_Moderation_V1alpha1_MeasureRequestKind) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1), (.en, 1):
+      let _part0: String =
+        switch kind.rawValue {
+        case 1: "申覆審核中"
+        case 2: "解除請求審核中"
+        default: "請求審核中"
+        }
+      return _part0
+    case (.zhTw, 2), (.en, 2):
+      let _part0: String =
+        switch kind.rawValue {
+        case 1: "申覆已通過"
+        case 2: "解除請求已通過"
+        default: "請求已通過"
+        }
+      return _part0
+    case (.zhTw, 3), (.en, 3):
+      let _part0: String =
+        switch kind.rawValue {
+        case 1: "申覆已駁回"
+        case 2: "解除請求已駁回"
+        default: "請求已駁回"
+        }
+      return _part0
+    default:
+      return nil
+    }
+  }
+}
+
+extension Hawkr_Moderation_V1alpha1_MeasureState {
+  public func uiText(_ locale: UiLocale, kind: Hawkr_Seller_V1alpha1_MeasureKind) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1), (.en, 1):
+      return "已發出"
+    case (.zhTw, 2), (.en, 2):
+      let _part0: String =
+        switch kind.rawValue {
+        case 2: "停權中"
+        case 3: "合作已終止"
+        default: "生效中"
+        }
+      return _part0
+    case (.zhTw, 3), (.en, 3):
+      return "已結束"
+    case (.zhTw, 4), (.en, 4):
+      return "已撤銷"
+    case (.zhTw, 5), (.en, 5):
+      return "預定生效"
+    default:
+      return nil
+    }
+  }
+}
+
 extension Hawkr_Moderation_V1alpha1_ReportOutcome {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
@@ -815,45 +972,92 @@ extension Hawkr_Moderation_V1alpha1_ReportOutcome {
   }
 }
 
-extension Hawkr_Moderation_V1alpha1_ReportTargetKind {
+extension Hawkr_Moderation_V1alpha1_RevokeReason {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
-    case (.zhTw, 1):
-      return "貼文"
-    case (.en, 1):
-      return "Post"
-    case (.zhTw, 2):
-      return "留言"
-    case (.en, 2):
-      return "Comment"
-    case (.zhTw, 3):
-      return "討論區留言"
-    case (.en, 3):
-      return "Forum post"
-    case (.zhTw, 4):
-      return "使用者"
-    case (.en, 4):
-      return "User"
-    case (.zhTw, 5):
-      return "評價"
-    case (.en, 5):
-      return "Review"
-    case (.zhTw, 6):
-      return "聊天訊息"
-    case (.en, 6):
-      return "Chat message"
-    case (.zhTw, 7):
-      return "評價回覆"
-    case (.en, 7):
-      return "Review reply"
-    case (.zhTw, 8):
-      return "商品"
-    case (.en, 8):
-      return "Product"
-    case (.zhTw, 9):
-      return "店家"
-    case (.en, 9):
-      return "Store"
+    case (.zhTw, 1), (.en, 1):
+      return "申覆成立"
+    case (.zhTw, 2), (.en, 2):
+      return "平台更正"
+    case (.zhTw, 3), (.en, 3):
+      return "主管機關或法院的決定"
+    case (.zhTw, 4), (.en, 4):
+      return "其他"
+    case (.zhTw, 7), (.en, 7):
+      return "依據的處分已撤銷"
+    default:
+      return nil
+    }
+  }
+}
+
+extension Hawkr_Moderation_V1alpha1_RiskGround {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1), (.en, 1):
+      return "交易風險"
+    case (.zhTw, 2), (.en, 2):
+      return "食品安全"
+    case (.zhTw, 3), (.en, 3):
+      return "詐欺"
+    case (.zhTw, 4), (.en, 4):
+      return "個人資料"
+    case (.zhTw, 5), (.en, 5):
+      return "侵權"
+    case (.zhTw, 6), (.en, 6):
+      return "資安"
+    case (.zhTw, 7), (.en, 7):
+      return "履約"
+    case (.zhTw, 8), (.en, 8):
+      return "主管機關或司法機關的要求"
+    default:
+      return nil
+    }
+  }
+}
+
+extension Hawkr_Moderation_V1alpha1_TerminationGround {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1), (.en, 1):
+      return "預告終止"
+    case (.zhTw, 2), (.en, 2):
+      return "重大違約未改善"
+    case (.zhTw, 3), (.en, 3):
+      return "停業"
+    case (.zhTw, 4), (.en, 4):
+      return "解散"
+    case (.zhTw, 5), (.en, 5):
+      return "破產"
+    case (.zhTw, 6), (.en, 6):
+      return "必要許可遭撤銷"
+    case (.zhTw, 7), (.en, 7):
+      return "重大食安事件"
+    case (.zhTw, 8), (.en, 8):
+      return "詐欺事件"
+    case (.zhTw, 9), (.en, 9):
+      return "危害平台安全"
+    case (.zhTw, 10), (.en, 10):
+      return "其他嚴重影響履約的情形"
+    case (.zhTw, 11), (.en, 11):
+      return "關聯帳號"
+    default:
+      return nil
+    }
+  }
+}
+
+extension Hawkr_Moderation_V1alpha1_ViolationSeverity {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1), (.en, 1):
+      return "低"
+    case (.zhTw, 2), (.en, 2):
+      return "中"
+    case (.zhTw, 3), (.en, 3):
+      return "高"
+    case (.zhTw, 4), (.en, 4):
+      return "嚴重"
     default:
       return nil
     }
@@ -2011,33 +2215,6 @@ extension Hawkr_Procurement_V1alpha1_WriteClosedReason {
   }
 }
 
-extension Hawkr_Seller_V1alpha1_ContentKind {
-  public func uiText(_ locale: UiLocale) -> String? {
-    switch (locale, self.rawValue) {
-    case (.zhTw, 1), (.en, 1):
-      return "貼文"
-    case (.zhTw, 2), (.en, 2):
-      return "留言"
-    case (.zhTw, 3), (.en, 3):
-      return "討論區留言"
-    case (.zhTw, 4), (.en, 4):
-      return "聊天訊息"
-    case (.zhTw, 5), (.en, 5):
-      return "評價回覆"
-    case (.zhTw, 6), (.en, 6):
-      return "商品"
-    case (.zhTw, 7), (.en, 7):
-      return "評價"
-    case (.zhTw, 8), (.en, 8):
-      return "買家"
-    case (.zhTw, 9), (.en, 9):
-      return "店家"
-    default:
-      return nil
-    }
-  }
-}
-
 extension Hawkr_Seller_V1alpha1_InquiryKind {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
@@ -2159,21 +2336,6 @@ extension Hawkr_Seller_V1alpha1_KYCStatus {
   }
 }
 
-extension Hawkr_Seller_V1alpha1_MeasureBasis {
-  public func uiText(_ locale: UiLocale) -> String? {
-    switch (locale, self.rawValue) {
-    case (.zhTw, 1), (.en, 1):
-      return "違規認定"
-    case (.zhTw, 2), (.en, 2):
-      return "風險"
-    case (.zhTw, 3), (.en, 3):
-      return "契約條款"
-    default:
-      return nil
-    }
-  }
-}
-
 extension Hawkr_Seller_V1alpha1_MeasureKind {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
@@ -2187,103 +2349,6 @@ extension Hawkr_Seller_V1alpha1_MeasureKind {
       return "內容下架"
     case (.en, 4):
       return "Content removal"
-    default:
-      return nil
-    }
-  }
-}
-
-extension Hawkr_Seller_V1alpha1_MeasureRequestKind {
-  public func uiText(_ locale: UiLocale) -> String? {
-    switch (locale, self.rawValue) {
-    case (.zhTw, 1), (.en, 1):
-      return "申覆"
-    case (.zhTw, 2), (.en, 2):
-      return "解除請求"
-    default:
-      return nil
-    }
-  }
-
-  public func submittedNote(_ locale: UiLocale) -> String? {
-    switch (locale, self.rawValue) {
-    case (.zhTw, 1), (.en, 1):
-      return "已提交申覆，請等候平台複核。"
-    case (.zhTw, 2), (.en, 2):
-      return "已提交解除請求，請等候平台複核。"
-    default:
-      return nil
-    }
-  }
-}
-
-extension Hawkr_Seller_V1alpha1_MeasureRequestState {
-  public func uiText(_ locale: UiLocale) -> String? {
-    switch (locale, self.rawValue) {
-    case (.zhTw, 1), (.en, 1):
-      return "審核中"
-    case (.zhTw, 2), (.en, 2):
-      return "已通過"
-    case (.zhTw, 3), (.en, 3):
-      return "已駁回"
-    case (.zhTw, 4), (.en, 4):
-      return "已結案"
-    default:
-      return nil
-    }
-  }
-
-  public func withKind(_ locale: UiLocale, kind: Hawkr_Seller_V1alpha1_MeasureRequestKind) -> String? {
-    switch (locale, self.rawValue) {
-    case (.zhTw, 1), (.en, 1):
-      let _part0: String =
-        switch kind.rawValue {
-        case 1: "申覆審核中"
-        case 2: "解除請求審核中"
-        default: "請求審核中"
-        }
-      return _part0
-    case (.zhTw, 2), (.en, 2):
-      let _part0: String =
-        switch kind.rawValue {
-        case 1: "申覆已通過"
-        case 2: "解除請求已通過"
-        default: "請求已通過"
-        }
-      return _part0
-    case (.zhTw, 3), (.en, 3):
-      let _part0: String =
-        switch kind.rawValue {
-        case 1: "申覆已駁回"
-        case 2: "解除請求已駁回"
-        default: "請求已駁回"
-        }
-      return _part0
-    default:
-      return nil
-    }
-  }
-}
-
-extension Hawkr_Seller_V1alpha1_MeasureState {
-  public func uiText(_ locale: UiLocale, kind: Hawkr_Seller_V1alpha1_MeasureKind) -> String? {
-    switch (locale, self.rawValue) {
-    case (.zhTw, 1), (.en, 1):
-      return "已發出"
-    case (.zhTw, 2), (.en, 2):
-      let _part0: String =
-        switch kind.rawValue {
-        case 2: "停權中"
-        case 3: "合作已終止"
-        default: "生效中"
-        }
-      return _part0
-    case (.zhTw, 3), (.en, 3):
-      return "已結束"
-    case (.zhTw, 4), (.en, 4):
-      return "已撤銷"
-    case (.zhTw, 5), (.en, 5):
-      return "預定生效"
     default:
       return nil
     }
@@ -2390,50 +2455,6 @@ extension Hawkr_Seller_V1alpha1_OnboardingTaskId {
   }
 }
 
-extension Hawkr_Seller_V1alpha1_RevokeReason {
-  public func uiText(_ locale: UiLocale) -> String? {
-    switch (locale, self.rawValue) {
-    case (.zhTw, 1), (.en, 1):
-      return "申覆成立"
-    case (.zhTw, 2), (.en, 2):
-      return "平台更正"
-    case (.zhTw, 3), (.en, 3):
-      return "主管機關或法院的決定"
-    case (.zhTw, 4), (.en, 4):
-      return "其他"
-    case (.zhTw, 7), (.en, 7):
-      return "依據的處分已撤銷"
-    default:
-      return nil
-    }
-  }
-}
-
-extension Hawkr_Seller_V1alpha1_RiskGround {
-  public func uiText(_ locale: UiLocale) -> String? {
-    switch (locale, self.rawValue) {
-    case (.zhTw, 1), (.en, 1):
-      return "交易風險"
-    case (.zhTw, 2), (.en, 2):
-      return "食品安全"
-    case (.zhTw, 3), (.en, 3):
-      return "詐欺"
-    case (.zhTw, 4), (.en, 4):
-      return "個人資料"
-    case (.zhTw, 5), (.en, 5):
-      return "侵權"
-    case (.zhTw, 6), (.en, 6):
-      return "資安"
-    case (.zhTw, 7), (.en, 7):
-      return "履約"
-    case (.zhTw, 8), (.en, 8):
-      return "主管機關或司法機關的要求"
-    default:
-      return nil
-    }
-  }
-}
-
 extension Hawkr_Seller_V1alpha1_SellerRequirement {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
@@ -2489,54 +2510,6 @@ extension Hawkr_Seller_V1alpha1_StoreField {
       return "客服電子信箱"
     case (.zhTw, 5), (.en, 5):
       return "商店電話"
-    default:
-      return nil
-    }
-  }
-}
-
-extension Hawkr_Seller_V1alpha1_TerminationGround {
-  public func uiText(_ locale: UiLocale) -> String? {
-    switch (locale, self.rawValue) {
-    case (.zhTw, 1), (.en, 1):
-      return "預告終止"
-    case (.zhTw, 2), (.en, 2):
-      return "重大違約未改善"
-    case (.zhTw, 3), (.en, 3):
-      return "停業"
-    case (.zhTw, 4), (.en, 4):
-      return "解散"
-    case (.zhTw, 5), (.en, 5):
-      return "破產"
-    case (.zhTw, 6), (.en, 6):
-      return "必要許可遭撤銷"
-    case (.zhTw, 7), (.en, 7):
-      return "重大食安事件"
-    case (.zhTw, 8), (.en, 8):
-      return "詐欺事件"
-    case (.zhTw, 9), (.en, 9):
-      return "危害平台安全"
-    case (.zhTw, 10), (.en, 10):
-      return "其他嚴重影響履約的情形"
-    case (.zhTw, 11), (.en, 11):
-      return "關聯帳號"
-    default:
-      return nil
-    }
-  }
-}
-
-extension Hawkr_Seller_V1alpha1_ViolationSeverity {
-  public func uiText(_ locale: UiLocale) -> String? {
-    switch (locale, self.rawValue) {
-    case (.zhTw, 1), (.en, 1):
-      return "低"
-    case (.zhTw, 2), (.en, 2):
-      return "中"
-    case (.zhTw, 3), (.en, 3):
-      return "高"
-    case (.zhTw, 4), (.en, 4):
-      return "嚴重"
     default:
       return nil
     }
@@ -3436,7 +3409,7 @@ public func sellerMeasureMetaKind(_ locale: UiLocale, kind: Hawkr_Seller_V1alpha
   }
 }
 
-public func sellerMeasureMetaSeverity(_ locale: UiLocale, severity: Hawkr_Seller_V1alpha1_ViolationSeverity) -> String? {
+public func sellerMeasureMetaSeverity(_ locale: UiLocale, severity: Hawkr_Moderation_V1alpha1_ViolationSeverity) -> String? {
   guard let severityText = severity.uiText(locale) else { return nil }
   switch locale {
   case .zhTw, .en:
@@ -3444,7 +3417,7 @@ public func sellerMeasureMetaSeverity(_ locale: UiLocale, severity: Hawkr_Seller
   }
 }
 
-public func sellerMeasureMetaTerminationGround(_ locale: UiLocale, ground: Hawkr_Seller_V1alpha1_TerminationGround) -> String? {
+public func sellerMeasureMetaTerminationGround(_ locale: UiLocale, ground: Hawkr_Moderation_V1alpha1_TerminationGround) -> String? {
   guard let groundText = ground.uiText(locale) else { return nil }
   switch locale {
   case .zhTw, .en:
@@ -3532,7 +3505,7 @@ public func sellerMeasureTitleFallback(_ locale: UiLocale) -> String {
   }
 }
 
-public func sellerMeasureTitleRisk(_ locale: UiLocale, ground: Hawkr_Seller_V1alpha1_RiskGround) -> String? {
+public func sellerMeasureTitleRisk(_ locale: UiLocale, ground: Hawkr_Moderation_V1alpha1_RiskGround) -> String? {
   guard let groundText = ground.uiText(locale) else { return nil }
   switch locale {
   case .zhTw, .en:

@@ -22,7 +22,7 @@
       "id": "decide-actions-ignore-server",
       "stack": "admin",
       "file": "admin/src/app/admin/moderation/case-decide.ts",
-      "old": "return kind === undefined || kase.creatableMeasureKinds.includes(kind);",
+      "old": "return kind === undefined || creatableMeasureKinds.includes(kind);",
       "new": "return kind === undefined || kase.id !== \"\";",
       "test": "tests/buyer-enforcement-pages.test.ts 伺服器沒回停權時處置沒有停權",
       "why": "決定對話框的停權沒看伺服器種類"

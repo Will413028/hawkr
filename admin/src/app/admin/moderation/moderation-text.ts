@@ -1,3 +1,4 @@
+import { ViolationStatus } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import {
 	CaseDecision,
 	CaseMeasureRelation,
@@ -5,22 +6,16 @@ import {
 	CaseState,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import {
-	type ReportOutcome,
-	ReportTargetKind,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
-import {
-	ContentKind,
-	ViolationStatus,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
+import type { ReportOutcome } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
 	adminModerationCaseReportOutcomeUnset,
+	commonSubjectKind,
 	moderationReportOutcome,
-	moderationReportTargetKind,
 } from "@hawkr/ui-text/keys";
 import {
 	COMMUNITY_ASSESSABLE_CATEGORIES,
-	categoriesForContentKinds,
+	categoriesForSubjectKinds,
 } from "@/lib/policy-category";
 import { staffTextOrUnknown, unknownText } from "@/lib/ui-text";
 
@@ -31,20 +26,20 @@ function textOf<E extends number>(
 	return table[value] ?? unknownText();
 }
 
-export const TARGET_KIND_OPTIONS: readonly ReportTargetKind[] = [
-	ReportTargetKind.POST,
-	ReportTargetKind.COMMENT,
-	ReportTargetKind.FORUM_ENTRY,
-	ReportTargetKind.BUYER,
-	ReportTargetKind.REVIEW,
-	ReportTargetKind.CHAT_MESSAGE,
-	ReportTargetKind.REVIEW_REPLY,
-	ReportTargetKind.PRODUCT,
-	ReportTargetKind.STORE,
+export const TARGET_KIND_OPTIONS: readonly SubjectKind[] = [
+	SubjectKind.POST,
+	SubjectKind.COMMENT,
+	SubjectKind.FORUM_ENTRY,
+	SubjectKind.BUYER,
+	SubjectKind.REVIEW,
+	SubjectKind.CHAT_MESSAGE,
+	SubjectKind.REVIEW_REPLY,
+	SubjectKind.PRODUCT,
+	SubjectKind.STORE,
 ];
 
-export function targetKindText(kind: ReportTargetKind): string {
-	return staffTextOrUnknown(moderationReportTargetKind(kind));
+export function targetKindText(kind: SubjectKind): string {
+	return staffTextOrUnknown(commonSubjectKind(kind));
 }
 
 const CASE_STATE_TEXT: Record<
@@ -129,56 +124,43 @@ export function reportOutcomeText(outcome: ReportOutcome | undefined): string {
 	);
 }
 
-export function isStoreLevelTarget(kind: ReportTargetKind): boolean {
-	return kind === ReportTargetKind.PRODUCT || kind === ReportTargetKind.STORE;
+export function isStoreLevelTarget(kind: SubjectKind): boolean {
+	return kind === SubjectKind.PRODUCT || kind === SubjectKind.STORE;
 }
 
 export function submissionName(seq: number): string {
 	return seq === 0 ? "原檢舉" : `補充 ${seq}`;
 }
 
-export function actionsFor(kind: ReportTargetKind): readonly DecideAction[] {
+export function actionsFor(kind: SubjectKind): readonly DecideAction[] {
 	switch (kind) {
-		case ReportTargetKind.POST:
-		case ReportTargetKind.REVIEW_REPLY:
-		case ReportTargetKind.PRODUCT:
+		case SubjectKind.POST:
+		case SubjectKind.REVIEW_REPLY:
+		case SubjectKind.PRODUCT:
 			return ["takedown"];
-		case ReportTargetKind.COMMENT:
-		case ReportTargetKind.FORUM_ENTRY:
-		case ReportTargetKind.CHAT_MESSAGE:
+		case SubjectKind.COMMENT:
+		case SubjectKind.FORUM_ENTRY:
+		case SubjectKind.CHAT_MESSAGE:
 			return ["hide", "warn", "restrict", "ban", "takedown"];
-		case ReportTargetKind.BUYER:
+		case SubjectKind.BUYER:
 			return ["warn", "restrict", "ban"];
-		case ReportTargetKind.REVIEW:
+		case SubjectKind.REVIEW:
 			return ["hide", "warn", "restrict", "ban"];
 		default:
 			return [];
 	}
 }
 
-const CONTENT_KIND_BY_TARGET_KIND: Partial<
-	Record<ReportTargetKind, ContentKind>
-> = {
-	[ReportTargetKind.POST]: ContentKind.POST,
-	[ReportTargetKind.COMMENT]: ContentKind.COMMENT,
-	[ReportTargetKind.FORUM_ENTRY]: ContentKind.FORUM_ENTRY,
-	[ReportTargetKind.CHAT_MESSAGE]: ContentKind.CHAT_MESSAGE,
-	[ReportTargetKind.REVIEW_REPLY]: ContentKind.REVIEW_REPLY,
-	[ReportTargetKind.PRODUCT]: ContentKind.PRODUCT,
-};
-
 export function categoriesFor(
 	action: DecideAction | "",
-	targetKind: ReportTargetKind,
+	targetKind: SubjectKind,
 ): readonly PolicyCategory[] {
-	if (action !== "takedown") return COMMUNITY_ASSESSABLE_CATEGORIES;
-	const contentKind = CONTENT_KIND_BY_TARGET_KIND[targetKind];
-	return contentKind === undefined
-		? []
-		: categoriesForContentKinds([contentKind]);
+	return action === "takedown"
+		? categoriesForSubjectKinds([targetKind])
+		: COMMUNITY_ASSESSABLE_CATEGORIES;
 }
 
-export function reporterText(report: CaseReport): string {
+export function reporterText(report: Pick<CaseReport, "reporter">): string {
 	switch (report.reporter.case) {
 		case "reporterBuyerId":
 			return `檢舉人（買家）${report.reporter.value}`;

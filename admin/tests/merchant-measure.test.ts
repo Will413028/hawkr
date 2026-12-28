@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { isResend, requestIdFor } from "@hawkr/api/connect/request-id";
 import {
 	BadRequestSchema,
 	ErrorInfoSchema,
@@ -14,20 +15,18 @@ import {
 	RevokeReason,
 	RiskGround,
 	TerminationGround,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
 	buildCreateRiskMeasure,
 	caseField,
 	defaultReviewBy,
 	fromLocalInput,
-	isResend,
 	MEASURE_CONFLICT_TEXT,
 	measureBasisText,
 	measureStateBadge,
 	NOTE_MAX_LENGTH,
 	RISK_GROUND_OPTIONS,
 	type RiskMeasureForm,
-	requestIdFor,
 	requestKey,
 	revokeDetailText,
 	riskGroundLabel,

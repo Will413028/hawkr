@@ -1,13 +1,17 @@
 "use client";
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
+import {
+	isResend,
+	type RequestIdSlot,
+	requestIdFor,
+} from "@hawkr/api/connect/request-id";
 import type {
 	CreateMeasureRequestSchema,
 	MeasureKind,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useRef, useState } from "react";
 import { Button, Dialog } from "@/components/UI";
@@ -21,12 +25,9 @@ import CitedFindingsField, {
 } from "./CitedFindingsField";
 import { GovernanceNoticeBanner } from "./GovernanceNotice";
 import {
-	isResend,
 	MEASURE_CONFLICT_TEXT,
 	measureKindLabel,
 	NOTE_MAX_LENGTH,
-	type RequestIdSlot,
-	requestIdFor,
 	STATEMENT_MAX_LENGTH,
 	sourceAuthorityOrderNote,
 	violationSeverityText,

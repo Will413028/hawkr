@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -28,7 +29,6 @@ type AdminModule interface {
 	AdminStores(context.Context, model.StoreListInput) (model.StorePage, error)
 	AdminStoreStats(context.Context) (model.StoreStats, error)
 	StoreKYC(ctx context.Context, storeID int64) (model.KYCApplication, bool, error)
-	StoreWithActiveMeasures(ctx context.Context, storeID int64) (moderation.StoreMeasures, error)
 	AdminKYCApplications(context.Context, model.KYCListInput) (model.KYCPage, error)
 	AdminKYCApplication(ctx context.Context, applicationID uuid.UUID) (model.KYCAdminApplication, error)
 	ListKYCDocumentAccesses(context.Context, model.KYCAuditListInput) (model.KYCDocumentAccessPage, error)
@@ -42,22 +42,27 @@ type ShippingFees interface {
 	ShippingFeeConfigured(ctx context.Context, storeID int64) (bool, error)
 }
 
+type AdminSanctions interface {
+	StoreWithActiveMeasures(ctx context.Context, storeID int64) (moderation.StoreMeasures, error)
+}
+
 type Admin struct {
-	m        AdminModule
-	shipping ShippingFees
-	images   rpc.Images
-	payments PaymentReader
-	links    ContentSource
-	log      *slog.Logger
+	sanctions AdminSanctions
+	m         AdminModule
+	shipping  ShippingFees
+	images    rpc.Images
+	payments  PaymentReader
+	links     measurepb.ContentSource
+	log       *slog.Logger
 }
 
 var _ sellerv1alpha1connect.SellerAdminServiceHandler = (*Admin)(nil)
 
-func NewAdmin(m AdminModule, shipping ShippingFees, images rpc.Images, payments PaymentReader, links ContentSource, log *slog.Logger) *Admin {
+func NewAdmin(m AdminModule, sanctions AdminSanctions, shipping ShippingFees, images rpc.Images, payments PaymentReader, links measurepb.ContentSource, log *slog.Logger) *Admin {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Admin{m: m, shipping: shipping, images: images, payments: payments, links: links, log: log}
+	return &Admin{m: m, sanctions: sanctions, shipping: shipping, images: images, payments: payments, links: links, log: log}
 }
 
 var (
@@ -211,7 +216,7 @@ func (h *Admin) GetStore(ctx context.Context, req *connect.Request[adminpb.GetSt
 	if err != nil {
 		return nil, err
 	}
-	state, err := h.m.StoreWithActiveMeasures(ctx, id)
+	state, err := h.sanctions.StoreWithActiveMeasures(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -219,7 +224,7 @@ func (h *Admin) GetStore(ctx context.Context, req *connect.Request[adminpb.GetSt
 	if err != nil {
 		return nil, err
 	}
-	active, err := AdminMeasures(ctx, h.links, state.Active)
+	active, err := measurepb.AdminMeasures(ctx, h.links, state.Active)
 	if err != nil {
 		return nil, err
 	}
@@ -230,7 +235,7 @@ func (h *Admin) GetStore(ctx context.Context, req *connect.Request[adminpb.GetSt
 		CreateMeasureUnavailabilities: toStoreActionUnavailabilities(state.CreateMeasure, model.StoreActionCreateMeasure),
 	}
 	for _, option := range state.Terminations {
-		out.AvailableTerminations = append(out.AvailableTerminations, toTerminationOption(option))
+		out.AvailableTerminations = append(out.AvailableTerminations, measurepb.ToTerminationOption(option))
 	}
 	application, ok, err := h.m.StoreKYC(ctx, id)
 	if err != nil {
@@ -246,7 +251,7 @@ func (h *Admin) GetStore(ctx context.Context, req *connect.Request[adminpb.GetSt
 		if application.DecidedAt != nil {
 			out.Kyc.DecideTime = timestamppb.New(*application.DecidedAt)
 		}
-		out.Kyc.DecideDeadline = ToDeadline(application.DecideDeadline)
+		out.Kyc.DecideDeadline = rpc.ToDeadline(application.DecideDeadline)
 	}
 	return connect.NewResponse(out), nil
 }

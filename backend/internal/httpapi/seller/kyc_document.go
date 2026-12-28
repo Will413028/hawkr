@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/adminfile"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -45,10 +46,10 @@ func (h *OwnDocuments) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	content, err := h.m.ReadOwnKYCDocument(r.Context(), model.ReadOwnKYCDocumentInput{AccountID: accountID, Position: position})
 	if err != nil {
-		fileFailure(w, r, h.log, err, "賣家自己的 KYC 證件")
+		adminfile.Failure(w, r, h.log, err, "賣家自己的 KYC 證件")
 		return
 	}
-	writeFile(w, r, h.log, content)
+	adminfile.Write(w, r, h.log, content)
 }
 
 func accountFile(w http.ResponseWriter, r *http.Request) (int64, bool) {

@@ -80,11 +80,11 @@ func TestThirtyReportsShareOneOpenCaseAndOutcomesFollowTheDecision(t *testing.T)
 	if n := f.count(t, "SELECT count(*) FROM social.evidence_snapshots WHERE content_kind = 'COMMENT' AND content_id = $1", w.comment.ID); n != 1 {
 		t.Fatalf("相同版本的檢舉要共用一份 owner 快照：%d", n)
 	}
-	closed := mustV[CaseDetail](t)(f.decideHide(t, caseID, version))
+	closed := f.withReports(t, mustV[CaseDetail](t)(f.decideHide(t, caseID, version)))
 	if closed.Case.Decision == nil || *closed.Case.Decision != DecisionViolation || len(closed.Reports) != 30 {
 		t.Fatalf("%+v", closed.Case)
 	}
-	for _, r := range mustV[CaseDetail](t)(f.module.Case(context.Background(), caseID)).Reports {
+	for _, r := range f.withReports(t, mustV[CaseDetail](t)(f.module.Case(context.Background(), caseID))).Reports {
 		if r.Outcome != OutcomeViolation {
 			t.Fatalf("檢舉 %s 的結果 %s，預期 VIOLATION", r.ID, r.Outcome)
 		}
@@ -100,7 +100,7 @@ func TestNoViolationLeavesTheContentAndDerivesTheOutcome(t *testing.T) {
 	w := f.world(t)
 	reporter, _ := f.newBuyer(t)
 	r := f.submit(t, reporter, commentTarget(w.comment), policy.Harassment)
-	d := mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), DecideInput{CaseID: r.Case.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
+	d := f.withReports(t, mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), DecideInput{CaseID: r.Case.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation})))
 	if d.Reports[0].Outcome != OutcomeNoViolation || !f.readable(t, social.TargetComment, w.comment.ID) {
 		t.Fatalf("%+v", d)
 	}
@@ -321,7 +321,7 @@ func TestConcurrentReportsOfOneTargetShareExactlyOneOpenCase(t *testing.T) {
 	if c := f.count(t, "SELECT count(*) FROM moderation.cases WHERE closed_at IS NULL"); c != 1 {
 		t.Fatalf("進行中案件 %d 個", c)
 	}
-	detail := mustV[CaseDetail](t)(f.module.Case(context.Background(), caseIDs[0]))
+	detail := f.caseDetail(t, caseIDs[0])
 	if len(detail.Reports) != n || detail.Case.Version != n {
 		t.Fatalf("檢舉 %d 筆、版本 %d，預期都是 %d", len(detail.Reports), detail.Case.Version, n)
 	}

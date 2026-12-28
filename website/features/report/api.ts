@@ -1,13 +1,11 @@
 import { createClient } from "@connectrpc/connect";
 import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import {
-	ModerationAppService,
-	ReportTargetKind,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
+import { ModerationAppService } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { authedTransport } from "@/lib/connect/transport";
 
 export interface SubmitReportInput {
-	target: { kind: ReportTargetKind; id: string };
+	target: { kind: SubjectKind; id: string };
 	category: PolicyCategory;
 	description: string;
 	requestId: string;
@@ -52,8 +50,8 @@ export type CommunityReportTarget = {
 };
 
 const TARGET_KIND = {
-	review: ReportTargetKind.REVIEW,
-	chatMessage: ReportTargetKind.CHAT_MESSAGE,
+	review: SubjectKind.REVIEW,
+	chatMessage: SubjectKind.CHAT_MESSAGE,
 } as const;
 
 export function submitCommunityReport(input: {

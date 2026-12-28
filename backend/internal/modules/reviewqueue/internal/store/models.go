@@ -10,15 +10,11 @@ import (
 	"uuid"
 )
 
-type ModerationPubLinkedReview struct {
+type ModerationPubPendingLinkedAccount struct {
 	MeasureID uuid.UUID
 	AccountID int64
-}
-
-type ModerationPubMeasureParty struct {
-	MeasureID uuid.UUID
-	AccountID int64
-	CreatedAt time.Time
+	StartAt   time.Time
+	DueAt     time.Time
 }
 
 type ModerationPubReviewItem struct {

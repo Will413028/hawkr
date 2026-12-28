@@ -4,9 +4,10 @@ import (
 	"context"
 	"time"
 
+	"google.golang.org/genproto/googleapis/type/date"
+
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
-	"google.golang.org/genproto/googleapis/type/date"
 )
 
 func ParseDate(ctx context.Context, path string, d *date.Date) (*time.Time, error) {

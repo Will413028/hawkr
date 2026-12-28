@@ -27,7 +27,7 @@ const (
 
 func chatReport(messageID uuid.UUID) *pb.SubmitReportRequest {
 	return &pb.SubmitReportRequest{
-		Target:   &pb.ReportTarget{Kind: pb.ReportTargetKind_REPORT_TARGET_KIND_CHAT_MESSAGE, Id: messageID.String()},
+		Target:   &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_CHAT_MESSAGE, Id: messageID.String()},
 		Category: commonpb.PolicyCategory_POLICY_CATEGORY_HARASSMENT,
 	}
 }
@@ -118,7 +118,7 @@ func TestChatReportWhenTheCallerIsBothSidesIsAnInvariantFailure(t *testing.T) {
 func TestNonChatReportsStillRequireTheBuyerIdentity(t *testing.T) {
 	e, r := chatEnv(t, identities{buyers: fakeBuyers{missing: true}}, &sellermod.Store{StoreID: callerStore})
 	_, err := e.client.SubmitReport(context.Background(), signedIn(&pb.SubmitReportRequest{
-		Target:   &pb.ReportTarget{Kind: pb.ReportTargetKind_REPORT_TARGET_KIND_COMMENT, Id: uuid.New().String()},
+		Target:   &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_COMMENT, Id: uuid.New().String()},
 		Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM,
 	}))
 	if connect.CodeOf(err) != connect.CodeInternal || len(r.in) != 0 {
@@ -145,7 +145,7 @@ func TestListMyStoreReportsReadsTheCurrentStoresReportsOnly(t *testing.T) {
 		t.Fatalf("要以呼叫者此刻的店讀：store=%d size=%d buyer=%d", r.gotStore, r.gotSize, r.gotBuyer)
 	}
 	got := resp.Msg.GetReports()
-	if len(got) != 1 || got[0].GetId() != id1.String() || got[0].GetTarget().GetKind() != pb.ReportTargetKind_REPORT_TARGET_KIND_CHAT_MESSAGE ||
+	if len(got) != 1 || got[0].GetId() != id1.String() || got[0].GetTarget().GetKind() != commonpb.SubjectKind_SUBJECT_KIND_CHAT_MESSAGE ||
 		got[0].GetTarget().GetId() != msg.String() || got[0].GetDescription() != "辱罵" {
 		t.Fatalf("回應：%v", resp.Msg)
 	}

@@ -158,7 +158,7 @@ func validateTermination(in *sanction.CreateMeasureInput) error {
 	case in.ReviewBy != nil:
 		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureTerminationNoReview()).On("ReviewBy")
 	case t.Ground.ViolationRequirement() == seller.ViolationForbidden && t.Violation != nil:
-		groundText, ok := uitext.Staff().SellerTerminationGround(string(t.Ground))
+		groundText, ok := uitext.Staff().ModerationTerminationGround(string(t.Ground))
 		if !ok {
 			return fmt.Errorf("seller：文案目錄沒有終止事由 %q 的名稱", t.Ground)
 		}
@@ -1012,7 +1012,7 @@ func escalate(ctx context.Context, q *store.Queries, accountID int64, severity s
 }
 
 func groundTextOf(g seller.TerminationGround) string {
-	if text, ok := uitext.Staff().SellerTerminationGround(string(g)); ok {
+	if text, ok := uitext.Staff().ModerationTerminationGround(string(g)); ok {
 		return text.String()
 	}
 	return string(g)

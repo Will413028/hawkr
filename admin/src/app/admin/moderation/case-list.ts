@@ -5,8 +5,8 @@ import {
 	CaseState,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
-import { ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
+import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { violationSeverityText } from "@/app/admin/merchants/[id]/measure";
 import { VIOLATION_SEVERITY_OPTIONS } from "@/app/admin/merchants/[id]/violation-measure";
 import { type DeadlineDisplay, deadlineDisplay } from "@/lib/deadline";
@@ -41,7 +41,7 @@ export const REPORT_CATEGORY_OPTIONS: readonly PolicyCategory[] = Object.values(
 
 export interface CaseFilters {
 	tab: CaseListTab;
-	targetKind: ReportTargetKind;
+	targetKind: SubjectKind;
 	category: PolicyCategory;
 	severity: ViolationSeverity;
 	awaitingSeller: boolean;
@@ -49,7 +49,7 @@ export interface CaseFilters {
 
 export const DEFAULT_CASE_FILTERS: CaseFilters = {
 	tab: "open",
-	targetKind: ReportTargetKind.UNSPECIFIED,
+	targetKind: SubjectKind.UNSPECIFIED,
 	category: PolicyCategory.UNSPECIFIED,
 	severity: ViolationSeverity.UNSPECIFIED,
 	awaitingSeller: false,
@@ -76,8 +76,8 @@ export function parseCaseList(params: URLSearchParams): {
 			targetKind: named(
 				"target",
 				TARGET_KIND_OPTIONS,
-				ReportTargetKind,
-				ReportTargetKind.UNSPECIFIED,
+				SubjectKind,
+				SubjectKind.UNSPECIFIED,
 			),
 			category: named(
 				"category",
@@ -104,7 +104,7 @@ export function caseListQuery(
 	const params = new URLSearchParams();
 	if (filters.tab !== DEFAULT_CASE_FILTERS.tab) params.set("tab", filters.tab);
 	if (filters.targetKind) {
-		params.set("target", ReportTargetKind[filters.targetKind]);
+		params.set("target", SubjectKind[filters.targetKind]);
 	}
 	if (filters.category) {
 		params.set("category", PolicyCategory[filters.category]);
@@ -167,7 +167,7 @@ export const CLEARED_TARGET_TEXT = "內容已清除";
 export const NO_TEXT_TARGET_TEXT = "沒有文字內容";
 
 export function targetText(
-	kind: ReportTargetKind,
+	kind: SubjectKind,
 	{
 		targetSummary,
 		targetSnapshotCleared,
@@ -213,7 +213,7 @@ export interface CaseRow {
 export function caseRow(kase: Case, now: Date): CaseRow {
 	return {
 		id: kase.id,
-		target: targetText(kase.target?.kind ?? ReportTargetKind.UNSPECIFIED, kase),
+		target: targetText(kase.target?.kind ?? SubjectKind.UNSPECIFIED, kase),
 		categories: categoriesText(kase.categories),
 		reportCount:
 			kase.supplementCount > 0

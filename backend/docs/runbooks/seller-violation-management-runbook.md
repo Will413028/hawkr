@@ -65,7 +65,7 @@
 
 ## 4. 建立措施決策
 
-案件查證屬實後，判斷是否以 `CreateMeasure` 建立措施（權限 `seller.measures.create`）。VIOLATION 依據的措施會同時建立一筆**認定**（類別、嚴重度），也可以引用同一帳號既有的、未撤銷的認定；兩者至少要有一筆。**成立不等於一定建立措施**；輕微案件可以以「不違規」結案。
+案件查證屬實後，判斷是否以 `CreateMeasure` 建立措施（權限 `moderation.measures.create`）。VIOLATION 依據的措施會同時建立一筆**認定**（類別、嚴重度），也可以引用同一帳號既有的、未撤銷的認定；兩者至少要有一筆。**成立不等於一定建立措施**；輕微案件可以以「不違規」結案。
 
 | 情境 | 是否建立措施 | kind |
 |---|---|---|
@@ -85,7 +85,7 @@
 
 ### 4.1 終止合作（條款第 21 條）
 
-終止合作用 `CreateMeasure`（帶 `termination`）（權限 `seller.measures.create`）；後台沒有直接關店的方法。事由與時程：
+終止合作用 `CreateMeasure`（帶 `termination`）（權限 `moderation.measures.create`）；後台沒有直接關店的方法。事由與時程：
 
 | 事由 | 何時用 | 生效 | 依據 |
 |---|---|---|---|
@@ -113,7 +113,7 @@
 
 ### 5.1 Decide 動作
 
-`DecideAppeal`（權限 `seller.measures.decide_appeal`），**兩種結果都必填 `reason`**（會發給賣家）：
+`DecideAppeal`（權限 `moderation.measures.decide_appeal`），**兩種結果都必填 `reason`**（會發給賣家）：
 
 | 結果 | 動作 |
 |---|---|
@@ -132,7 +132,7 @@
 - **SLO**：待處理的解除請求 **7 個日曆天內** decide（內部 SLO，不寫進契約與條款，條款第 17.4 條只寫「合理期間」；基準是 Google Merchant Center 的審查時限約 7 個工作天，取日曆天免去假日曆）。回覆要以可保存方式附結果與主要理由。後台的收件匣顯示「已等候 N 天」（由 `MeasureRequest.submit_time` 算，不需要新欄位）並標出超過 SLO 的列；上線後有營運人員時才加超時通知。撤回待處理的解除請求（賣家端）不做，觸發條件：第一個要求撤回的實際案例，或上線後解除請求裁定中位數超過 SLO
 - 同一措施同時只有一筆待處理的請求（申覆與解除請求合計）；解除請求可以重複提出
 
-`DecideRemediation`（權限 `seller.measures.decide_remediation`，OWNER 角色），**兩種結果都必填 `reason`**，不帶 `request_id`（同一措施至多一筆待處理，以 `etag` 對應）：
+`DecideRemediation`（權限 `moderation.measures.decide_remediation`，OWNER 角色），**兩種結果都必填 `reason`**，不帶 `request_id`（同一措施至多一筆待處理，以 `etag` 對應）：
 
 | 結果 | 動作 |
 |---|---|

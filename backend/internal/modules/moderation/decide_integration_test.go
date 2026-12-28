@@ -238,15 +238,15 @@ func TestTakedownUsesTheSnapshotStoreAndRecordsTheMeasure(t *testing.T) {
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
 		Text: "貼文含不實資訊", Severity: string(SeverityValues()[0]),
 	}
-	d := mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), in))
+	d := f.withReports(t, mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), in)))
 	if d.Case.ClosedAt == nil || len(d.Reports) != 3 || d.Case.ReportCount != 3 {
 		t.Fatalf("%+v", d)
 	}
 	if d.Case.SubjectStoreID != w.storeID {
 		t.Fatalf("案件的店家要是快照的店家 %d：%v", w.storeID, d.Case.SubjectStoreID)
 	}
-	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE id = $1 AND store_id = $2", decidedMeasure(d), w.storeID); decidedMeasure(d) == nil || n != 1 {
-		t.Fatalf("案件的 measure_id 要指向下架措施：%v", decidedMeasure(d))
+	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE id = $1 AND store_id = $2", decidedMeasure(d.CaseDetail), w.storeID); decidedMeasure(d.CaseDetail) == nil || n != 1 {
+		t.Fatalf("案件的 measure_id 要指向下架措施：%v", decidedMeasure(d.CaseDetail))
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", w.storeID); n != 1 {
 		t.Fatalf("內容下架措施 %d 個", n)

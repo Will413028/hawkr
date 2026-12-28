@@ -11,11 +11,11 @@ import { file_google_protobuf_descriptor } from "@bufbuild/protobuf/wkt";
  * Describes the file hawkr/common/v1alpha1/policy_category_applicability.proto.
  */
 export const file_hawkr_common_v1alpha1_policy_category_applicability: GenFile = /*@__PURE__*/
-  fileDesc("CjloYXdrci9jb21tb24vdjFhbHBoYTEvcG9saWN5X2NhdGVnb3J5X2FwcGxpY2FiaWxpdHkucHJvdG8SFWhhd2tyLmNvbW1vbi52MWFscGhhMTpdChhhcHBsaWNhYmxlX2NvbnRlbnRfa2luZHMSIS5nb29nbGUucHJvdG9idWYuRW51bVZhbHVlT3B0aW9ucxjShgMgAygJUhZhcHBsaWNhYmxlQ29udGVudEtpbmRzYgZwcm90bzM", [file_google_protobuf_descriptor]);
+  fileDesc("CjloYXdrci9jb21tb24vdjFhbHBoYTEvcG9saWN5X2NhdGVnb3J5X2FwcGxpY2FiaWxpdHkucHJvdG8SFWhhd2tyLmNvbW1vbi52MWFscGhhMTpdChhhcHBsaWNhYmxlX3N1YmplY3Rfa2luZHMSIS5nb29nbGUucHJvdG9idWYuRW51bVZhbHVlT3B0aW9ucxjShgMgAygJUhZhcHBsaWNhYmxlU3ViamVjdEtpbmRzYgZwcm90bzM", [file_google_protobuf_descriptor]);
 
 /**
- * @generated from extension: repeated string applicable_content_kinds = 50002;
+ * @generated from extension: repeated string applicable_subject_kinds = 50002;
  */
-export const applicable_content_kinds: GenExtension<EnumValueOptions, string[]> = /*@__PURE__*/
+export const applicable_subject_kinds: GenExtension<EnumValueOptions, string[]> = /*@__PURE__*/
   extDesc(file_hawkr_common_v1alpha1_policy_category_applicability, 0);
 

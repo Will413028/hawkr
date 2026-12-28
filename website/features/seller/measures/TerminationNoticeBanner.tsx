@@ -1,6 +1,6 @@
 "use client";
 
-import { MeasureState } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { MeasureState } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import Link from "@/components/shared/Link";
 import WarningNotice from "@/components/shared/WarningNotice";
 import { useSellerMeasures } from "@/lib/hooks/useSellerMeasures";

@@ -9,6 +9,8 @@ import (
 	"time"
 	"uuid"
 
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/proto"
@@ -17,7 +19,6 @@ import (
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
-	sellerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -137,7 +138,7 @@ func TestChangeCaseSeverityAndNotesUseTheCallingAdmin(t *testing.T) {
 	h := &Admin{work: f}
 	id := uuid.NewV7()
 	if _, err := h.ChangeCaseSeverity(adminCtx(42), connect.NewRequest(&adminpb.ChangeCaseSeverityRequest{
-		Id: id.String(), Severity: sellerpb.ViolationSeverity_VIOLATION_SEVERITY_LOW, Note: "事實更清楚", Etag: "8",
+		Id: id.String(), Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW, Note: "事實更清楚", Etag: "8",
 	})); err != nil {
 		t.Fatal(err)
 	}

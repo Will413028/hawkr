@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 

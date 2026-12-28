@@ -229,7 +229,7 @@ func TestGetMyOnboardingStartActionNeedsConfiguredPaymentOnboarding(t *testing.T
 
 func TestGetStoreOnboardingUsesTheSameDerivation(t *testing.T) {
 	m := &onboardingAdminModule{store: storeWithGate(true, true)}
-	h := NewAdmin(m, m, rpc.Images{}, &paymentModule{account: payment.Account{Status: payment.StatusEnabled}}, fakeLinks{}, nil)
+	h := NewAdmin(m, nil, m, rpc.Images{}, &paymentModule{account: payment.Account{Status: payment.StatusEnabled}}, fakeLinks{}, nil)
 	got, err := h.GetStoreOnboarding(adminCtx(1), connect.NewRequest(&adminpb.GetStoreOnboardingRequest{StoreId: "11"}))
 	if err != nil {
 		t.Fatal(err)
@@ -239,7 +239,7 @@ func TestGetStoreOnboardingUsesTheSameDerivation(t *testing.T) {
 	}
 
 	m = &onboardingAdminModule{store: storeWithGate(false, false), kycErr: errors.New("壞了"), shippingFeeErr: errors.New("壞了")}
-	h = NewAdmin(m, m, rpc.Images{}, nil, fakeLinks{}, nil)
+	h = NewAdmin(m, nil, m, rpc.Images{}, nil, fakeLinks{}, nil)
 	got, err = h.GetStoreOnboarding(adminCtx(1), connect.NewRequest(&adminpb.GetStoreOnboardingRequest{StoreId: "11"}))
 	if err != nil {
 		t.Fatalf("讀取失敗讓方法失敗：%v", err)

@@ -6,12 +6,12 @@ import {
 	MeasureRequestSchema,
 	MeasureSchema,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-
 import {
 	MeasureRequestKind,
 	MeasureRequestState,
 	MeasureState,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+
 import {
 	MEASURE_LIST_TABS,
 	measureListRequest,

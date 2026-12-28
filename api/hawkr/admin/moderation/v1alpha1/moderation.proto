@@ -15,7 +15,7 @@ import "google/api/field_info.proto";
 import "google/protobuf/timestamp.proto";
 import "hawkr/common/v1alpha1/policy_category.proto";
 import "hawkr/moderation/v1alpha1/moderation.proto";
-import "hawkr/seller/v1alpha1/seller.proto";
+import "hawkr/common/v1alpha1/subject_kind.proto";
 import "hawkr/admin/catalog/v1alpha1/catalog.proto";
 import "hawkr/admin/moderation/v1alpha1/authority_order.proto";
 import "hawkr/admin/moderation/v1alpha1/case_inquiry.proto";
@@ -28,8 +28,13 @@ service ModerationAdminService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // GetCase 讀一個案件與它的全部檢舉、快照、認定與措施；詢問與註記走 ListCaseInquiries、ListCaseNotes。案件不存在回 NOT_FOUND。
+  // GetCase 讀一個案件與它的快照、認定與措施；檢舉走 ListCaseReports，詢問與註記走 ListCaseInquiries、ListCaseNotes。案件不存在回 NOT_FOUND。
   rpc GetCase(GetCaseRequest) returns (GetCaseResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // ListCaseReports 依收件時間舊到新列出一個案件的檢舉與每次送出。案件不存在回 NOT_FOUND。
+  rpc ListCaseReports(ListCaseReportsRequest) returns (ListCaseReportsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -216,53 +221,45 @@ message Case {
   google.protobuf.Timestamp create_time = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 決定；進行中不設（UNSPECIFIED）。
   CaseDecision decision = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
-  reserved 6, 7;
-  reserved "category", "action";
   // 結案的管理員（帳號 ID）；進行中不設。
-  string decided_by = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string decided_by = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 結案時間；進行中不設。
-  optional google.protobuf.Timestamp resolve_time = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional google.protobuf.Timestamp resolve_time = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 樂觀鎖版本；DecideCase 必須帶讀到的值。
-  string etag = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string etag = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 案件裡全部檢舉的筆數（進行中與已結案都是該案件的全部）。
-  int64 report_count = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
-  reserved 12;
-  reserved "measure_id";
+  int64 report_count = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 被檢舉方是店家時的店家 ID（過渡期的十進位整數字串）。
-  optional string store_id = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
-  reserved 14;
-  reserved "reversal";
-  optional string decision_note = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string store_id = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string decision_note = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 案件的嚴重度：開案時取案內各類別預設的最高者，管理員改過之後不再自動變動。
-  hawkr.seller.v1alpha1.ViolationSeverity severity = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.moderation.v1alpha1.ViolationSeverity severity = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 管理員最後一次改嚴重度的時間；沒改過不設。
-  optional google.protobuf.Timestamp severity_set_time = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional google.protobuf.Timestamp severity_set_time = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 處理期限。paused_time 有值時期限停在那一刻，回覆或撤回後加上暫停的時間。
-  google.protobuf.Timestamp due_time = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
-  optional google.protobuf.Timestamp paused_time = 19 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp due_time = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional google.protobuf.Timestamp paused_time = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 有一筆還沒回覆也沒撤回的詢問。
-  bool awaiting_seller = 20 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool awaiting_seller = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 對象是買家本人或買家寫的內容時，那位買家。store_id 與 buyer_id 恰好一個有值。
-  optional string buyer_id = 21 [(google.api.field_behavior) = OUTPUT_ONLY];
-  bool can_decide = 22 [(google.api.field_behavior) = OUTPUT_ONLY];
-  bool can_change_severity = 23 [(google.api.field_behavior) = OUTPUT_ONLY];
-  bool can_create_inquiry = 24 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string buyer_id = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool can_decide = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool can_change_severity = 19 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool can_create_inquiry = 20 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 發詢問前要給管理員看的提醒（伺服器文字）；沒有要提醒的不設。
-  optional string inquiry_warning = 25 [(google.api.field_behavior) = OUTPUT_ONLY];
-  string target_summary = 26 [(google.api.field_behavior) = OUTPUT_ONLY];
-  repeated hawkr.common.v1alpha1.PolicyCategory categories = 27 [(google.api.field_behavior) = OUTPUT_ONLY];
-  int64 supplement_count = 28 [(google.api.field_behavior) = OUTPUT_ONLY];
-  bool can_create_measure = 29 [(google.api.field_behavior) = OUTPUT_ONLY];
-  repeated MeasureKind creatable_measure_kinds = 30 [(google.api.field_behavior) = OUTPUT_ONLY];
-  string account_id = 31 [(google.api.field_behavior) = OUTPUT_ONLY];
-  bool target_snapshot_cleared = 32 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string inquiry_warning = 21 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string target_summary = 22 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated hawkr.common.v1alpha1.PolicyCategory categories = 23 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 supplement_count = 24 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string account_id = 25 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool target_snapshot_cleared = 26 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message CaseFinding {
   string id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
   hawkr.common.v1alpha1.PolicyCategory category = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
-  hawkr.seller.v1alpha1.ViolationSeverity severity = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
-  hawkr.seller.v1alpha1.ViolationStatus status = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.moderation.v1alpha1.ViolationSeverity severity = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  ViolationStatus status = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp create_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   optional string measure_id = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   bool hidden_content = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -283,7 +280,7 @@ message CaseMeasure {
   string measure_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
   CaseMeasureRelation relation = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   MeasureKind kind = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
-  hawkr.seller.v1alpha1.MeasureState state = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.moderation.v1alpha1.MeasureState state = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp end_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   oneof subject {
     string store_id = 6;
@@ -293,16 +290,27 @@ message CaseMeasure {
 
 message ReportedContentSnapshot {
   // 快照 ID；CaseReportSubmission.snapshot_id 以它對應。
-  string id = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // 凍結成這個版本的送出裡最近的一筆；內容下架以它指定依據。
+  SnapshotSubmission latest_submission = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   oneof content {
-    SocialSnapshot social = 1;
-    BuyerSnapshot buyer = 2;
-    ReviewSnapshot review = 3;
-    ChatSnapshot chat = 4;
-    ReviewReplySnapshot review_reply = 5;
-    hawkr.admin.catalog.v1alpha1.EvidenceSnapshot product = 6;
-    StoreSnapshot store = 7;
+    SocialSnapshot social = 3;
+    BuyerSnapshot buyer = 4;
+    ReviewSnapshot review = 5;
+    ChatSnapshot chat = 6;
+    ReviewReplySnapshot review_reply = 7;
+    hawkr.admin.catalog.v1alpha1.EvidenceSnapshot product = 8;
+    StoreSnapshot store = 9;
   }
+}
+
+message SnapshotSubmission {
+  CaseSubmissionRef ref = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  oneof reporter {
+    string reporter_buyer_id = 2;
+    string reporter_store_id = 3;
+  }
+  google.protobuf.Timestamp create_time = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // StoreSnapshot 是被檢舉店家的公開欄位快照。
@@ -403,25 +411,23 @@ enum ReportMark {
 
 // CaseReport 是案件裡的一筆檢舉。
 message CaseReport {
-  reserved 3, 4, 8;
-  reserved "category", "description", "supplements";
   string id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 檢舉人：買家或店家，恰好設一個（店家只會檢舉店家聊天訊息）。
   oneof reporter {
     // 買家 ID（過渡期的十進位整數字串）。
     string reporter_buyer_id = 2;
     // 店家 ID（過渡期的十進位整數字串）。
-    string reporter_store_id = 7;
+    string reporter_store_id = 3;
   }
   // 有標記時優先於案件決定：內容不足隨時適用，重複與濫報結案後才適用。
-  optional hawkr.moderation.v1alpha1.ReportOutcome outcome = 5;
-  google.protobuf.Timestamp create_time = 6;
+  optional hawkr.moderation.v1alpha1.ReportOutcome outcome = 4;
+  google.protobuf.Timestamp create_time = 5;
   // 每次送出，seq 0 是原檢舉，由舊到新。
-  repeated CaseReportSubmission submissions = 9;
-  optional ReportMark mark = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
-  optional google.protobuf.Timestamp mark_time = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
-  string marked_by_admin_id = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
-  bool can_mark = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated CaseReportSubmission submissions = 6;
+  optional ReportMark mark = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional google.protobuf.Timestamp mark_time = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string marked_by_admin_id = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool can_mark = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message CaseReportSubmission {
@@ -455,19 +461,17 @@ message ListCasesRequest {
   string page_token = 2;
   // 只列這個狀態的案件；UNSPECIFIED 不篩選。
   CaseState state = 3;
-  reserved 4;
-  reserved "target_kind";
   // 只列這些種類對象的案件；空的不篩選。
-  repeated hawkr.moderation.v1alpha1.ReportTargetKind target_kinds = 5;
+  repeated hawkr.common.v1alpha1.SubjectKind target_kinds = 4;
   // 只列被檢舉方是這家店的案件。
-  string store_id = 6;
+  string store_id = 5;
   // 只列被檢舉方是這位買家的案件。
-  string buyer_id = 7;
+  string buyer_id = 6;
   // 只列有詢問還在等賣家回覆的案件。
-  bool awaiting_seller = 8;
-  CaseOrder order = 9;
-  repeated hawkr.common.v1alpha1.PolicyCategory categories = 10;
-  repeated hawkr.seller.v1alpha1.ViolationSeverity severities = 11;
+  bool awaiting_seller = 7;
+  CaseOrder order = 8;
+  repeated hawkr.common.v1alpha1.PolicyCategory categories = 9;
+  repeated hawkr.moderation.v1alpha1.ViolationSeverity severities = 10;
 }
 
 message ListCasesResponse {
@@ -478,7 +482,7 @@ message ListCasesResponse {
 message ListReportsRequest {
   int32 page_size = 1;
   string page_token = 2;
-  repeated hawkr.moderation.v1alpha1.ReportTargetKind target_kinds = 3;
+  repeated hawkr.common.v1alpha1.SubjectKind target_kinds = 3;
   repeated hawkr.common.v1alpha1.PolicyCategory categories = 4;
   repeated ReportMark marks = 5;
   CaseState case_state = 6;
@@ -510,7 +514,7 @@ message ListEnforcedBuyersRequest {
 message ListEnforcedBuyersResponse {
   repeated EnforcedBuyer buyers = 1;
   string next_page_token = 2;
-  int64 total_count = 3;
+  int32 total_size = 3;
 }
 
 message EnforcedBuyer {
@@ -536,14 +540,25 @@ message GetCaseRequest {
 
 message GetCaseResponse {
   Case case = 1;
-  // 全部檢舉，送出時間由舊到新。
-  repeated CaseReport reports = 2;
-  reserved 3;
-  reserved "snapshot";
-  // 案件各次送出凍結的被檢舉內容，不重複，最近一次在前；快照已清除的不列。
-  repeated ReportedContentSnapshot snapshots = 6;
-  repeated CaseFinding findings = 4;
-  repeated CaseMeasure measures = 5;
+  repeated CaseFinding findings = 2;
+  repeated CaseMeasure measures = 3;
+  // 案件檢舉凍結的內容快照，同一版本一筆，依最近一次送出時間新到舊。
+  repeated ReportedContentSnapshot snapshots = 4;
+  // 此刻能不能從這個案件建立措施，以及可以建立的種類。
+  bool can_create_measure = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated MeasureKind creatable_measure_kinds = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ListCaseReportsRequest {
+  string case_id = 1 [(google.api.field_behavior) = REQUIRED];
+  // 預設 20，上限 100。
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListCaseReportsResponse {
+  repeated CaseReport reports = 1;
+  string next_page_token = 2;
 }
 
 message DecideCaseRequest {
@@ -551,18 +566,16 @@ message DecideCaseRequest {
   // 讀到的案件的 etag。
   string etag = 2 [(google.api.field_behavior) = REQUIRED];
   CaseDecision decision = 3 [(google.api.field_behavior) = REQUIRED];
-  reserved 4, 5, 6, 7, 8;
-  reserved "category", "action", "reason", "store_id", "severity";
-  string note = 9;
+  string note = 4;
   oneof action {
-    CaseHideAction hide = 10;
-    CaseMeasureAction measure = 11;
+    CaseHideAction hide = 5;
+    CaseMeasureAction measure = 6;
   }
 }
 
 message CaseHideAction {
   hawkr.common.v1alpha1.PolicyCategory category = 1 [(google.api.field_behavior) = REQUIRED];
-  hawkr.seller.v1alpha1.ViolationSeverity severity = 2 [(google.api.field_behavior) = REQUIRED];
+  hawkr.moderation.v1alpha1.ViolationSeverity severity = 2 [(google.api.field_behavior) = REQUIRED];
   string reason = 3 [(google.api.field_behavior) = REQUIRED];
 }
 
@@ -576,7 +589,7 @@ message CaseMeasureAction {
 
 message CaseTakedownSpec {
   hawkr.common.v1alpha1.PolicyCategory category = 1 [(google.api.field_behavior) = REQUIRED];
-  hawkr.seller.v1alpha1.ViolationSeverity severity = 2 [(google.api.field_behavior) = REQUIRED];
+  hawkr.moderation.v1alpha1.ViolationSeverity severity = 2 [(google.api.field_behavior) = REQUIRED];
   // 下架依據哪一次送出凍結的內容；商品案件必填。
   CaseSubmissionRef submission = 3;
 }
@@ -588,7 +601,6 @@ message CaseSubmissionRef {
 
 message DecideCaseResponse {
   Case case = 1;
-  repeated CaseReport reports = 2;
 }
 
 message RevokeHideRequest {
@@ -599,7 +611,6 @@ message RevokeHideRequest {
 
 message RevokeHideResponse {
   Case case = 1;
-  repeated CaseReport reports = 2;
 }
 
 message MarkReportRequest {
@@ -615,13 +626,12 @@ message MarkReportRequest {
 
 message MarkReportResponse {
   Case case = 1;
-  repeated CaseReport reports = 2;
 }
 
 message ChangeCaseSeverityRequest {
   string id = 1 [(google.api.field_behavior) = REQUIRED];
   // 必須和目前的不同。
-  hawkr.seller.v1alpha1.ViolationSeverity severity = 2 [(google.api.field_behavior) = REQUIRED];
+  hawkr.moderation.v1alpha1.ViolationSeverity severity = 2 [(google.api.field_behavior) = REQUIRED];
   // 原因，1 到 2000 字；寫成案件的一則內部註記。
   string note = 3 [(google.api.field_behavior) = REQUIRED];
   // 讀到的案件的 etag。

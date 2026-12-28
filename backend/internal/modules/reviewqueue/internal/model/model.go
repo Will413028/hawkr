@@ -14,6 +14,7 @@ const (
 	AuthorityTargetNotice Kind = "AUTHORITY_TARGET_NOTICE"
 	MeasureAppeal         Kind = "MEASURE_APPEAL"
 	MeasureLiftRequest    Kind = "MEASURE_LIFT_REQUEST"
+	HideAppeal            Kind = "HIDE_APPEAL"
 	MeasureReview         Kind = "MEASURE_REVIEW"
 	KYCApplication        Kind = "KYC_APPLICATION"
 
@@ -36,7 +37,7 @@ const (
 
 var Kinds = []Kind{
 	CaseInquiryOverdue, AuthorityOrder, AuthorityTargetNotice,
-	MeasureAppeal, MeasureLiftRequest, MeasureReview, KYCApplication, PaymentAccountCreateFailed, PaymentAccountPurgeStuck, SharedBankAccount, ModerationCase, ContentMatch,
+	MeasureAppeal, MeasureLiftRequest, HideAppeal, MeasureReview, KYCApplication, PaymentAccountCreateFailed, PaymentAccountPurgeStuck, SharedBankAccount, ModerationCase, ContentMatch,
 	PaymentRefundNeedsAction, PaymentRefundDuplicate, PaymentDisputeNeedsAssignment, PaymentDisputeDebitUnreadable, PaymentEarningsMismatch,
 }
 

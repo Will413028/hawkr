@@ -15,6 +15,8 @@ import (
 	"time"
 	"uuid"
 
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 
@@ -862,12 +864,12 @@ func TestGetMyStoreShowsAnEarlierStintMeasureAsEndedAfterReapply(t *testing.T) {
 	if got.GetSuspended() {
 		t.Fatalf("suspended=%v", got.GetSuspended())
 	}
-	active, err := f.app.ListMyMeasures(ctx, connect.NewRequest(&pb.ListMyMeasuresRequest{State: pb.MeasureState_MEASURE_STATE_ACTIVE}))
+	active, err := f.app.ListMyMeasures(ctx, connect.NewRequest(&pb.ListMyMeasuresRequest{State: modsharedpb.MeasureState_MEASURE_STATE_ACTIVE}))
 	if err != nil || len(active.Msg.GetMeasures()) != 0 {
 		t.Fatalf("active=%v err=%v", active, err)
 	}
-	ended, err := f.app.ListMyMeasures(ctx, connect.NewRequest(&pb.ListMyMeasuresRequest{State: pb.MeasureState_MEASURE_STATE_ENDED}))
-	if err != nil || len(ended.Msg.GetMeasures()) != 1 || ended.Msg.GetMeasures()[0].GetId() != record.ID.String() || ended.Msg.GetMeasures()[0].GetState() != pb.MeasureState_MEASURE_STATE_ENDED {
+	ended, err := f.app.ListMyMeasures(ctx, connect.NewRequest(&pb.ListMyMeasuresRequest{State: modsharedpb.MeasureState_MEASURE_STATE_ENDED}))
+	if err != nil || len(ended.Msg.GetMeasures()) != 1 || ended.Msg.GetMeasures()[0].GetId() != record.ID.String() || ended.Msg.GetMeasures()[0].GetState() != modsharedpb.MeasureState_MEASURE_STATE_ENDED {
 		t.Fatalf("ended=%v err=%v", ended, err)
 	}
 }

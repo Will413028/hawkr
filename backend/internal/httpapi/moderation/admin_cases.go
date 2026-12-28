@@ -9,7 +9,6 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -46,7 +45,7 @@ func (h *Admin) MarkReport(ctx context.Context, req *connect.Request[adminpb.Mar
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, markReportPaths)
 	}
-	return connect.NewResponse(&adminpb.MarkReportResponse{Case: casePB(d.Case), Reports: reportsPB(d.Case, d.Reports)}), nil
+	return connect.NewResponse(&adminpb.MarkReportResponse{Case: casePB(d.Case)}), nil
 }
 
 func (h *Admin) ChangeCaseSeverity(ctx context.Context, req *connect.Request[adminpb.ChangeCaseSeverityRequest]) (*connect.Response[adminpb.ChangeCaseSeverityResponse], error) {
@@ -86,7 +85,7 @@ func (h *Admin) CreateCaseNote(ctx context.Context, req *connect.Request[adminpb
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, createNotePaths)
 	}
-	return connect.NewResponse(&adminpb.CreateCaseNoteResponse{Note: httpseller.ToNote(note)}), nil
+	return connect.NewResponse(&adminpb.CreateCaseNoteResponse{Note: toNote(note)}), nil
 }
 
 func (h *Admin) ListCaseNotes(ctx context.Context, req *connect.Request[adminpb.ListCaseNotesRequest]) (*connect.Response[adminpb.ListCaseNotesResponse], error) {
@@ -106,7 +105,7 @@ func (h *Admin) ListCaseNotes(ctx context.Context, req *connect.Request[adminpb.
 	}
 	out := &adminpb.ListCaseNotesResponse{Notes: make([]*adminpb.GovernanceNote, len(page.Items))}
 	for i, n := range page.Items {
-		out.Notes[i] = httpseller.ToNote(n)
+		out.Notes[i] = toNote(n)
 	}
 	if page.Next != nil {
 		out.NextPageToken = rpc.TokenFor(scope, page.Next)
@@ -130,12 +129,12 @@ func (h *Admin) CreateCaseInquiry(ctx context.Context, req *connect.Request[admi
 	}
 	result, err := h.work.CreateCaseInquiry(ctx, moderation.CreateCaseInquiryInput{
 		CaseID: caseID, AdminID: admin, Action: req.Spec().Procedure, Kind: rpc.EnumFromProto[moderation.InquiryKind](msg.GetKind()), Message: msg.GetMessage(),
-		DueAt: httpseller.OptionalTime(msg.GetDueTime()), RequestID: reqID,
+		DueAt: rpc.OptionalTime(msg.GetDueTime()), RequestID: reqID,
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, createInquiryPaths)
 	}
-	return connect.NewResponse(&adminpb.CreateCaseInquiryResponse{Inquiry: httpseller.ToCaseInquiry(result.Inquiry), Case: casePB(result.Case)}), nil
+	return connect.NewResponse(&adminpb.CreateCaseInquiryResponse{Inquiry: toCaseInquiry(result.Inquiry), Case: casePB(result.Case)}), nil
 }
 
 func (h *Admin) ListCaseInquiries(ctx context.Context, req *connect.Request[adminpb.ListCaseInquiriesRequest]) (*connect.Response[adminpb.ListCaseInquiriesResponse], error) {
@@ -155,7 +154,7 @@ func (h *Admin) ListCaseInquiries(ctx context.Context, req *connect.Request[admi
 	}
 	out := &adminpb.ListCaseInquiriesResponse{Inquiries: make([]*adminpb.CaseInquiry, len(page.Items))}
 	for i, item := range page.Items {
-		out.Inquiries[i] = httpseller.ToCaseInquiry(item)
+		out.Inquiries[i] = toCaseInquiry(item)
 	}
 	if page.Next != nil {
 		out.NextPageToken = rpc.TokenFor(scope, page.Next)
@@ -174,7 +173,7 @@ func (h *Admin) RecordCaseInquiryReply(ctx context.Context, req *connect.Request
 		return nil, err
 	}
 	var received time.Time
-	if t := httpseller.OptionalTime(msg.GetReceiveTime()); t != nil {
+	if t := rpc.OptionalTime(msg.GetReceiveTime()); t != nil {
 		received = *t
 	}
 	result, err := h.work.RecordCaseInquiryReply(ctx, moderation.RecordCaseInquiryReplyInput{
@@ -185,7 +184,7 @@ func (h *Admin) RecordCaseInquiryReply(ctx context.Context, req *connect.Request
 		return nil, rpc.WithFieldPaths(err, recordInquiryReplyPaths)
 	}
 	return connect.NewResponse(&adminpb.RecordCaseInquiryReplyResponse{
-		Inquiry: httpseller.ToCaseInquiry(result.Inquiry), Case: casePB(result.Case), AlreadyRecorded: result.AlreadyRecorded,
+		Inquiry: toCaseInquiry(result.Inquiry), Case: casePB(result.Case), AlreadyRecorded: result.AlreadyRecorded,
 	}), nil
 }
 
@@ -203,6 +202,6 @@ func (h *Admin) WithdrawCaseInquiry(ctx context.Context, req *connect.Request[ad
 		return nil, err
 	}
 	return connect.NewResponse(&adminpb.WithdrawCaseInquiryResponse{
-		Inquiry: httpseller.ToCaseInquiry(result.Inquiry), Case: casePB(result.Case), AlreadyWithdrawn: result.AlreadyWithdrawn,
+		Inquiry: toCaseInquiry(result.Inquiry), Case: casePB(result.Case), AlreadyWithdrawn: result.AlreadyWithdrawn,
 	}), nil
 }

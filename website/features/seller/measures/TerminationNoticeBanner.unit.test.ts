@@ -4,9 +4,11 @@ import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
 	MeasureBasis,
+	MeasureState,
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import {
 	MeasureKind,
 	MeasureSchema,
-	MeasureState,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	cleanup,

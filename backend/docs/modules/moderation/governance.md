@@ -10,7 +10,7 @@
 
 ### 7.1 介面
 
-後台方法在 `hawkr.admin.moderation` 的 `ModerationAdminService`（`internal/httpapi/moderation`），權限逐一檢查；案件方法見 `../moderation.md` §10，案件詢問與主管機關來函見 §8。措施與認定（權限 `seller.measures.*`、`seller.measure_notes.*`、`seller.violations.*`；註記存在 `governance_notes`，掛在措施或案件剛好一個）：
+後台方法在 `hawkr.admin.moderation` 的 `ModerationAdminService`（`internal/httpapi/moderation`），權限逐一檢查；案件方法見 `../moderation.md` §10，案件詢問與主管機關來函見 §8。措施與認定（權限 `moderation.measures.*`、`moderation.measure_notes.*`、`moderation.violations.*`；註記存在 `governance_notes`，掛在措施或案件剛好一個）：
 
 | 方法 | 行為 |
 |---|---|
@@ -20,15 +20,15 @@
 | `EndMeasure` | 結束生效中的 RISK 措施 |
 | `RevokeMeasure` | 撤銷（`revoke_findings` 連帶撤銷，只在 `can_revoke_findings` 時可設）；店家措施的申覆待裁定時回 `failed_precondition`（買家措施見 `../moderation.md` §3.2） |
 | `ScheduleMeasureReview` | 重排 RISK 的複審期限（必填內部註記） |
-| `MarkLinkedAccountReviewed` | 把措施詳情上銀行帳號 fingerprint 命中的關聯帳號標為已檢視（權限 `seller.measures.review_linked_account`；不帶 etag、不改 `measures`；措施或命中不存在回 NOT_FOUND） |
+| `MarkLinkedAccountReviewed` | 把措施詳情上銀行帳號 fingerprint 命中的關聯帳號標為已檢視（權限 `moderation.measures.review_linked_account`；不帶 etag、不改 `measures`；措施或命中不存在回 NOT_FOUND） |
 | `DecideAppeal` | 以申覆的 `request_id` 裁定申覆，理由 1 到 2000 字必填（接受 ⇔ 撤銷，`APPEAL_ACCEPTED`）；措施的申覆帶 etag，不符（含裁定後重送舊 etag）回 `VERSION_CONFLICT`；隱藏與買家處分的規則見 `../moderation.md` §3.2 |
-| `DecideRemediation` | 裁定解除請求（接受 ⇒ 措施結束，不是撤銷；不帶 `request_id`；權限 `seller.measures.decide_remediation`） |
+| `DecideRemediation` | 裁定解除請求（接受 ⇒ 措施結束，不是撤銷；不帶 `request_id`；權限 `moderation.measures.decide_remediation`） |
 | `CreateMeasureNote`、`ListMeasureNotes` | 內部註記，只新增，不帶 etag |
 | `GetViolation`、`ListViolations` | 認定，唯讀 |
 
 賣家端（`SellerAppService`）：`ListMyMeasures`（`state` 篩選）、`GetMyMeasure`、`SubmitAppeal`、`RequestRemediation`（etag 是賣家的 `current_revision`，必填；提出請求不改變 etag，重送回 `failed_precondition`）；`GetMyStore.suspended` 是帳號此刻是否停權。檢舉人端（`ModerationAppService`，登入）：`SubmitReport`、`ListMyReports`、`ListMyStoreReports`、`GetMyReport`、`AddReportSupplement`；沒有匿名入口。公開的違規列表不存在；停權的店家依停權事件下架。
 
-佐證讀取：`GET /api/files/admin/moderation/measure_requests/{request_id}/evidence/{position}`、`GET /api/files/admin/moderation/case_inquiries/{inquiry_id}/evidence/{position}` 與檢舉附件（`moderation.md` §10）（權限 `seller.measure_request_evidence.get`、`moderation.case_inquiry_evidence.get`、`moderation.report_evidence.get`），每次讀取先寫 `evidence_accesses`。管理員停權就是建立 RISK 停權措施，沒有獨立的停權方法，也沒有 SQL 後備流程：直接改表會繞過推導點、事件與稽核，也會讓限制與措施不一致。
+佐證讀取：`GET /api/files/admin/moderation/measure_requests/{request_id}/evidence/{position}`、`GET /api/files/admin/moderation/case_inquiries/{inquiry_id}/evidence/{position}` 與檢舉附件（`moderation.md` §10）（權限 `moderation.measure_request_evidence.get`、`moderation.case_inquiry_evidence.get`、`moderation.report_evidence.get`），每次讀取先寫 `evidence_accesses`。管理員停權就是建立 RISK 停權措施，沒有獨立的停權方法，也沒有 SQL 後備流程：直接改表會繞過推導點、事件與稽核，也會讓限制與措施不一致。
 
 ## 8. 主管機關來函與案件詢問
 
@@ -37,7 +37,7 @@
   - catalog 同步凍結商品快照並以 `AUTHORITY_ORDER` holder 保存至期限；未知或不屬於目標帳號／店家的商品使整筆登記回滾。保存只擋刪除（兩段清理）、不影響恢復營業（`TestReopenIgnoresTheAuthorityHold`）；
   - 登記時指名帳號的 `erasable_at` 已有值（個資已放行清除），同一個 transaction 寫 `authority_order_prepurged_accounts`（比照 `authority_order_prepurged_stores`）；`AuthorityOrderTarget.clearing_started_before_registration` 回傳，後台來函詳情在該帳號下顯示保存內容可能不完整。守門：`TestAuthorityOrderRecordsAccountsAlreadyErasableAtRegistration`。
   - 寫入保存的一方先鎖 identity 帳號列、再鎖店家列，清理鎖住候選之後才讀保留列（列的內容與寫入時機見 `lifecycle.md`；固定交錯測試 `TestPurgeRechecksTheAuthorityHoldAfterLockingTheCandidates`、`TestPurgeStageTwoRechecksTheAuthorityHoldAfterLockingTheCandidates`、`TestAuthorityOrderRegisteredAfterThePurgeShowsAlreadyPurged`）。**撤銷登記**（`RevokeAuthorityOrder`，登記錯誤的更正）：只在完成之前（`Availability().Revoke`），必附原因、帶 etag；撤銷時刪掉它寫的店家與帳號保留列；catalog 同 transaction 釋放該來函的商品 snapshot holds。
-  - 撤銷不在處理中（`Open()`、清單 `OPEN`、後台待辦的「主管機關來函」都排除）、不能完成、延長或記下告知（原因 `REVOKED`），也不能再當作措施的來源（建立措施先不上鎖檢查一次，在內容擁有者處理完 `ApplyTakedown` 之後再由 `OrdersNamingMeasureTarget` 以 `FOR SHARE` 讀來函列重查；撤銷和建立在同一組帳號店家列上排隊，`TestMeasureCitingAnOrderAndItsRevocationConcurrently`）；紀錄（`revoked_at`、`revoked_by_admin_id`、`revoke_reason`）保留；冪等以管理員為範圍：已由同一位管理員撤銷時回原本的紀錄（`already_revoked`），別人撤銷的回 failed_precondition；權限 `seller.authority_orders.revoke`（`TestRevokeAuthorityOrderReleasesTheHoldAndKeepsTheRecord`）。記下告知的可用性（`Availability().RecordNotice`，API 的 `can_record_notice`）與每家店的建立措施入口（`AuthorityTargetStore.can_create_measure`／`can_create_termination`，與 `CreateMeasure` 的 `TerminationTarget.AllowsMeasure`／`BlockFor` 同一份規則）由伺服器推導（`TestTargetNoticeAndMeasureEntryAvailabilityAreServerDerived`）。措施的來源來函 `measures.source_authority_order_id` 與認定引用 `finding_authority_orders`：來函必須指名措施的帳號（指名店家時只算那一家），`ListMeasures.source_authority_order_id` = 明確連結 ∪ 認定引用。新資料的保存期沿用「治理資料沒有保存政策」。來函登記時沒有指定期限，收文後預設：限制或移除商品、暫停帳號 48 小時，調取資料與其他 72 小時；期限與保存期限都從收文時間起算。
+  - 撤銷不在處理中（`Open()`、清單 `OPEN`、後台待辦的「主管機關來函」都排除）、不能完成、延長或記下告知（原因 `REVOKED`），也不能再當作措施的來源（建立措施先不上鎖檢查一次，在內容擁有者處理完 `ApplyTakedown` 之後再由 `OrdersNamingMeasureTarget` 以 `FOR SHARE` 讀來函列重查；撤銷和建立在同一組帳號店家列上排隊，`TestMeasureCitingAnOrderAndItsRevocationConcurrently`）；紀錄（`revoked_at`、`revoked_by_admin_id`、`revoke_reason`）保留；冪等以管理員為範圍：已由同一位管理員撤銷時回原本的紀錄（`already_revoked`），別人撤銷的回 failed_precondition；權限 `moderation.authority_orders.revoke`（`TestRevokeAuthorityOrderReleasesTheHoldAndKeepsTheRecord`）。記下告知的可用性（`Availability().RecordNotice`，API 的 `can_record_notice`）與每家店的建立措施入口（`AuthorityTargetStore.can_create_measure`／`can_create_termination`，與 `CreateMeasure` 的 `TerminationTarget.AllowsMeasure`／`BlockFor` 同一份規則）由伺服器推導（`TestTargetNoticeAndMeasureEntryAvailabilityAreServerDerived`）。措施的來源來函 `measures.source_authority_order_id` 與認定引用 `finding_authority_orders`：來函必須指名措施的帳號（指名店家時只算那一家），`ListMeasures.source_authority_order_id` = 明確連結 ∪ 認定引用。新資料的保存期沿用「治理資料沒有保存政策」。來函登記時沒有指定期限，收文後預設：限制或移除商品、暫停帳號 48 小時，調取資料與其他 72 小時；期限與保存期限都從收文時間起算。
 
 - 案件的詢問（ADR 2026-10-18-seller-governance-consolidated 文末「修訂：案件的詢問」）：`CreateCaseInquiry`／`RecordCaseInquiryReply`／`WithdrawCaseInquiry`／`CaseInquiries`（`governance/inquiry.go`），對象是主體為店家的統一案件（`moderation.cases`，暫停與期限見 `moderation.md` §10）。每個案件同時最多一筆還沒結束的詢問；發詢問可做才寫（案件進行中、店家個資還沒清除、沒有還沒結束的詢問；**只是關店不擋**），期限預設 72 小時、可指定 24 小時到 14 天、建立後不能改；回覆一則即結束（管理員記下系統外收到的內容，**收到的時間**不早於詢問建立、不晚於現在，附件最多 5 份、機敏、以 `media.Uploader{ID: 管理員, Admin: true}` 確認，`sanction.ConfirmEvidence` 收 `media.Uploader`）。建立、記下回覆、撤回都讓案件的 `version` 前進（`TestInquiryCommandsAdvanceTheCaseVersion`）；指令不帶 etag：建立帶 `request_id`（範圍是（管理員, request_id），重送先於有狀態的驗證，鎖住案件之後再查一次），回覆與撤回重送回原本的結果。案件的「等賣家」（`awaiting_seller`）是進行中而且有還沒結束的詢問（`TestCaseListAwaitingSellerFollowsTheOpenInquiry`）。結案在同一個 transaction 由系統撤回還沒結束的詢問（`CASE_CLOSED`，`TestClosingTheCaseWithdrawsItsOpenInquiry`、`TestDecideAndAConcurrentReplyNeverLeaveAnOpenInquiryOnAClosedCase`）。建立詢問在同一個 transaction 發 `CaseInquiryCreated`（`TestCreateInquiryEventFailureRollsBackTheInquiry`）。回覆附件讀取：`ReadEvidence` 的 `kind` 加 `INQUIRY`（以詢問 ID 定址，`/api/files/admin/moderation/case_inquiries/{inquiry_id}/evidence/{position}`，權限 `moderation.case_inquiry_evidence.get`），讀取紀錄的擁有者加 `inquiry_id`（`TestInquiryEvidenceReadIsRecordedBeforeTheRead`）。詢問不存在的 NotFound 沒有自己的句子：以 `apperr.ForUser` 帶共用目錄的 `common.error.NOT_FOUND` 通用句。詢問的說明、回覆與附件沿用「治理資料目前沒有保存政策」。
 

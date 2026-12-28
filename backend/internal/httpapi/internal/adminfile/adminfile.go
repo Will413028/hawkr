@@ -1,4 +1,4 @@
-package seller
+package adminfile
 
 import (
 	"bufio"
@@ -15,7 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-func adminFile(w http.ResponseWriter, r *http.Request) (int64, bool) {
+func Require(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	p, ok := rpc.PrincipalFrom(r.Context())
@@ -30,11 +30,11 @@ func adminFile(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	return p.ID, true
 }
 
-func writeFile(w http.ResponseWriter, r *http.Request, log *slog.Logger, content model.FileContent) {
+func Write(w http.ResponseWriter, r *http.Request, log *slog.Logger, content model.FileContent) {
 	defer func() { _ = content.Body.Close() }()
 	br := bufio.NewReader(content.Body)
 	if _, err := br.Peek(1); err != nil && !errors.Is(err, io.EOF) {
-		fileFailure(w, r, log, err, "檔案")
+		Failure(w, r, log, err, "檔案")
 		return
 	}
 	w.Header().Set("Content-Type", safeContentType(content.ContentType))
@@ -43,9 +43,9 @@ func writeFile(w http.ResponseWriter, r *http.Request, log *slog.Logger, content
 	cw := &clientWriter{w: w}
 	if _, err := io.Copy(cw, br); err != nil {
 		if cw.err != nil {
-			log.WarnContext(r.Context(), "seller：送出機敏檔中斷（client 端）", "error", err)
+			log.WarnContext(r.Context(), "adminfile：送出機敏檔中斷（client 端）", "error", err)
 		} else {
-			log.ErrorContext(r.Context(), "seller：送出機敏檔中斷（讀取端失敗）", "error", err)
+			log.ErrorContext(r.Context(), "adminfile：送出機敏檔中斷（讀取端失敗）", "error", err)
 		}
 		panic(http.ErrAbortHandler)
 	}
@@ -64,10 +64,10 @@ func (c *clientWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
-func fileFailure(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error, what string) {
+func Failure(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error, what string) {
 	switch {
 	case errors.Is(err, media.ErrNotSecure), errors.Is(err, model.ErrFileMissing):
-		log.ErrorContext(r.Context(), "seller："+what+"在 media 讀不到，資料不一致", "error", err)
+		log.ErrorContext(r.Context(), "adminfile："+what+"在 media 讀不到，資料不一致", "error", err)
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
@@ -77,10 +77,10 @@ func fileFailure(w http.ResponseWriter, r *http.Request, log *slog.Logger, err e
 	case apperr.KindNotFound, apperr.KindInvalidInput:
 		http.Error(w, "not found", http.StatusNotFound)
 	case apperr.KindUnavailable, apperr.KindResourceExhausted:
-		log.WarnContext(r.Context(), "seller：讀取"+what+"暫時失敗", "error", err)
+		log.WarnContext(r.Context(), "adminfile：讀取"+what+"暫時失敗", "error", err)
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 	case apperr.KindInternal, apperr.KindVersionConflict, apperr.KindAlreadyExists, apperr.KindFailedPrecondition:
-		log.ErrorContext(r.Context(), "seller：讀取"+what+"失敗", "error", err)
+		log.ErrorContext(r.Context(), "adminfile：讀取"+what+"失敗", "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 	}
 }

@@ -10,7 +10,7 @@ import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1
 import { ReviewQueueAdminService } from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb";
 import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
-import { sellerContentKind } from "@hawkr/ui-text/keys";
+import { commonSubjectKind } from "@hawkr/ui-text/keys";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -143,7 +143,7 @@ export default function MatchReviewDetailPage() {
 	const measureLink = (id: string) =>
 		id ? <Link href={`/admin/measures/${id}`}>{id}</Link> : "-";
 	const rows: [string, ReactNode][] = [
-		["內容種類", staffTextOrUnknown(sellerContentKind(review.contentKind))],
+		["內容種類", staffTextOrUnknown(commonSubjectKind(review.contentKind))],
 		[
 			"內容",
 			href ? <Link href={href}>{review.contentId}</Link> : review.contentId,

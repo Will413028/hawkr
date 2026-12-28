@@ -26,16 +26,16 @@ var file_hawkr_common_v1alpha1_policy_category_applicability_proto_extTypes = []
 		ExtendedType:  (*descriptorpb.EnumValueOptions)(nil),
 		ExtensionType: ([]string)(nil),
 		Field:         50002,
-		Name:          "hawkr.common.v1alpha1.applicable_content_kinds",
-		Tag:           "bytes,50002,rep,name=applicable_content_kinds",
+		Name:          "hawkr.common.v1alpha1.applicable_subject_kinds",
+		Tag:           "bytes,50002,rep,name=applicable_subject_kinds",
 		Filename:      "hawkr/common/v1alpha1/policy_category_applicability.proto",
 	},
 }
 
 // Extension fields to descriptorpb.EnumValueOptions.
 var (
-	// repeated string applicable_content_kinds = 50002;
-	E_ApplicableContentKinds = &file_hawkr_common_v1alpha1_policy_category_applicability_proto_extTypes[0]
+	// repeated string applicable_subject_kinds = 50002;
+	E_ApplicableSubjectKinds = &file_hawkr_common_v1alpha1_policy_category_applicability_proto_extTypes[0]
 )
 
 var File_hawkr_common_v1alpha1_policy_category_applicability_proto protoreflect.FileDescriptor
@@ -43,14 +43,14 @@ var File_hawkr_common_v1alpha1_policy_category_applicability_proto protoreflect.
 const file_hawkr_common_v1alpha1_policy_category_applicability_proto_rawDesc = "" +
 	"\n" +
 	"9hawkr/common/v1alpha1/policy_category_applicability.proto\x12\x15hawkr.common.v1alpha1\x1a google/protobuf/descriptor.proto:]\n" +
-	"\x18applicable_content_kinds\x12!.google.protobuf.EnumValueOptions\x18҆\x03 \x03(\tR\x16applicableContentKindsB\x92\x02\n" +
+	"\x18applicable_subject_kinds\x12!.google.protobuf.EnumValueOptions\x18҆\x03 \x03(\tR\x16applicableSubjectKindsB\x92\x02\n" +
 	"\x19com.hawkr.common.v1alpha1B PolicyCategoryApplicabilityProtoP\x01Z]github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1;commonv1alpha1\xa2\x02\x03HCX\xaa\x02\x15Hawkr.Common.V1alpha1\xca\x02\x15Hawkr\\Common\\V1alpha1\xe2\x02!Hawkr\\Common\\V1alpha1\\GPBMetadata\xea\x02\x17Hawkr::Common::V1alpha1b\x06proto3"
 
 var file_hawkr_common_v1alpha1_policy_category_applicability_proto_goTypes = []any{
 	(*descriptorpb.EnumValueOptions)(nil), // 0: google.protobuf.EnumValueOptions
 }
 var file_hawkr_common_v1alpha1_policy_category_applicability_proto_depIdxs = []int32{
-	0, // 0: hawkr.common.v1alpha1.applicable_content_kinds:extendee -> google.protobuf.EnumValueOptions
+	0, // 0: hawkr.common.v1alpha1.applicable_subject_kinds:extendee -> google.protobuf.EnumValueOptions
 	1, // [1:1] is the sub-list for method output_type
 	1, // [1:1] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name

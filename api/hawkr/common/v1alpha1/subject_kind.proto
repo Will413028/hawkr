@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package hawkr.common.v1alpha1;
+
+// SubjectKind 是被檢舉與被處分對象的種類。內容下架只收社群內容、聊天訊息、評價回覆與商品，其餘由伺服器拒絕。
+enum SubjectKind {
+  SUBJECT_KIND_UNSPECIFIED = 0;
+  // 貼文。
+  SUBJECT_KIND_POST = 1;
+  // 貼文底下的留言。
+  SUBJECT_KIND_COMMENT = 2;
+  // 討論區留言。
+  SUBJECT_KIND_FORUM_ENTRY = 3;
+  // 買家與店家之間的一則聊天訊息；id 是訊息 ID。
+  SUBJECT_KIND_CHAT_MESSAGE = 4;
+  // 店家對評價的回覆；id 是評價 ID（回覆沒有自己的 ID）。
+  SUBJECT_KIND_REVIEW_REPLY = 5;
+  SUBJECT_KIND_PRODUCT = 6;
+  // 買家寫的評價；id 是評價 ID。
+  SUBJECT_KIND_REVIEW = 7;
+  // 買家；id 是買家的 ID。
+  SUBJECT_KIND_BUYER = 8;
+  SUBJECT_KIND_STORE = 9;
+}

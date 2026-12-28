@@ -9,10 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"uuid"
+
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/type/date"
 	moneypb "google.golang.org/genproto/googleapis/type/money"
-	"uuid"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"

@@ -71,8 +71,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 154 {
-		t.Fatalf("declarations=%d methods=%d，預期 154", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 155 {
+		t.Fatalf("declarations=%d methods=%d，預期 155", got, want)
 	}
 
 	for procedure := range declarations {
@@ -283,7 +283,7 @@ func TestEveryProspectMethodDeclaresItsOwnPermission(t *testing.T) {
 func TestMarkLinkedAccountReviewedRequiresItsOwnPermission(t *testing.T) {
 	const procedure = moderationv1alpha1connect.ModerationAdminServiceMarkLinkedAccountReviewedProcedure
 	got, ok := declarations[procedure]
-	if !ok || got.permission != "seller.measures.review_linked_account" || got.exemptReason != "" {
+	if !ok || got.permission != "moderation.measures.review_linked_account" || got.exemptReason != "" {
 		t.Fatalf("宣告 = %+v", got)
 	}
 	i := &interceptor{table: declarations, log: slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil))}
@@ -329,17 +329,17 @@ func TestPaymentPurgeActionsRequireTheirOwnPermissions(t *testing.T) {
 
 func TestMatchReviewActionsRequireTheirOwnPermissions(t *testing.T) {
 	for procedure, want := range map[string]adminperm.Permission{
-		moderationv1alpha1connect.ModerationAdminServiceGetMatchReviewProcedure:     adminperm.SellerMatchReviewsGet,
-		moderationv1alpha1connect.ModerationAdminServiceResolveMatchReviewProcedure: adminperm.SellerMatchReviewsResolve,
+		moderationv1alpha1connect.ModerationAdminServiceGetMatchReviewProcedure:     adminperm.ModerationMatchReviewsGet,
+		moderationv1alpha1connect.ModerationAdminServiceResolveMatchReviewProcedure: adminperm.ModerationMatchReviewsResolve,
 	} {
 		got, ok := declarations[procedure]
 		if !ok || got.permission != want || got.exemptReason != "" || !adminperm.InCatalog(want) {
 			t.Fatalf("%s 的宣告 = %+v，預期 %s", procedure, got, want)
 		}
-		if want == adminperm.SellerMatchReviewsGet && got.audit != auditReadOnly {
+		if want == adminperm.ModerationMatchReviewsGet && got.audit != auditReadOnly {
 			t.Errorf("%s 的紀錄模式 = %s，預期 readOnly", procedure, got.audit)
 		}
-		if want == adminperm.SellerMatchReviewsResolve && got.audit != auditAudited {
+		if want == adminperm.ModerationMatchReviewsResolve && got.audit != auditAudited {
 			t.Errorf("%s 的紀錄模式 = %s，預期 audited", procedure, got.audit)
 		}
 	}
@@ -509,17 +509,18 @@ func TestModerationAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 	}{
 		moderationv1alpha1connect.ModerationAdminServiceListCasesProcedure:                 {adminperm.ModerationCasesList, auditReadOnly},
 		moderationv1alpha1connect.ModerationAdminServiceGetCaseProcedure:                   {adminperm.ModerationCasesGet, auditReadOnly},
+		moderationv1alpha1connect.ModerationAdminServiceListCaseReportsProcedure:           {adminperm.ModerationCaseReportsList, auditReadOnly},
 		moderationv1alpha1connect.ModerationAdminServiceListReportsProcedure:               {adminperm.ModerationReportsList, auditReadOnly},
 		moderationv1alpha1connect.ModerationAdminServiceListEnforcedBuyersProcedure:        {adminperm.ModerationEnforcedBuyersList, auditReadOnly},
 		moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure:                {adminperm.ModerationCasesDecide, auditAudited},
-		moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure:             {adminperm.SellerMeasuresCreate, auditAudited},
-		moderationv1alpha1connect.ModerationAdminServiceUpdateMeasureProcedure:             {adminperm.SellerMeasuresUpdate, auditAudited},
-		moderationv1alpha1connect.ModerationAdminServiceEndMeasureProcedure:                {adminperm.SellerMeasuresEnd, auditAudited},
-		moderationv1alpha1connect.ModerationAdminServiceRevokeMeasureProcedure:             {adminperm.SellerMeasuresRevoke, auditAudited},
-		moderationv1alpha1connect.ModerationAdminServiceScheduleMeasureReviewProcedure:     {adminperm.SellerMeasuresScheduleReview, auditAudited},
-		moderationv1alpha1connect.ModerationAdminServiceMarkLinkedAccountReviewedProcedure: {adminperm.SellerMeasuresReviewLinkedAccount, auditAudited},
-		moderationv1alpha1connect.ModerationAdminServiceDecideAppealProcedure:              {adminperm.SellerMeasuresDecideAppeal, auditAudited},
-		moderationv1alpha1connect.ModerationAdminServiceDecideRemediationProcedure:         {adminperm.SellerMeasuresDecideRemediation, auditAudited},
+		moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure:             {adminperm.ModerationMeasuresCreate, auditAudited},
+		moderationv1alpha1connect.ModerationAdminServiceUpdateMeasureProcedure:             {adminperm.ModerationMeasuresUpdate, auditAudited},
+		moderationv1alpha1connect.ModerationAdminServiceEndMeasureProcedure:                {adminperm.ModerationMeasuresEnd, auditAudited},
+		moderationv1alpha1connect.ModerationAdminServiceRevokeMeasureProcedure:             {adminperm.ModerationMeasuresRevoke, auditAudited},
+		moderationv1alpha1connect.ModerationAdminServiceScheduleMeasureReviewProcedure:     {adminperm.ModerationMeasuresScheduleReview, auditAudited},
+		moderationv1alpha1connect.ModerationAdminServiceMarkLinkedAccountReviewedProcedure: {adminperm.ModerationMeasuresReviewLinkedAccount, auditAudited},
+		moderationv1alpha1connect.ModerationAdminServiceDecideAppealProcedure:              {adminperm.ModerationMeasuresDecideAppeal, auditAudited},
+		moderationv1alpha1connect.ModerationAdminServiceDecideRemediationProcedure:         {adminperm.ModerationMeasuresDecideRemediation, auditAudited},
 		moderationv1alpha1connect.ModerationAdminServiceRevokeHideProcedure:                {adminperm.ModerationCasesReverse, auditAudited},
 	} {
 		d, ok := declarations[procedure]

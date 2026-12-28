@@ -8,12 +8,13 @@ import (
 	"time"
 	"uuid"
 
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+
 	"connectrpc.com/connect"
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	sellerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	socialpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -113,7 +114,7 @@ func TestListCasesPageTokensDoNotCrossCategoryOrSeverityFilters(t *testing.T) {
 	}
 	for name, req := range map[string]*adminpb.ListCasesRequest{
 		"類別":  {Categories: []commonpb.PolicyCategory{commonpb.PolicyCategory_POLICY_CATEGORY_SPAM}},
-		"嚴重度": {Severities: []sellerpb.ViolationSeverity{sellerpb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
+		"嚴重度": {Severities: []modsharedpb.ViolationSeverity{modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
 	} {
 		req.PageToken = first.Msg.GetNextPageToken()
 		if _, err := c.ListCases(context.Background(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeInvalidArgument {

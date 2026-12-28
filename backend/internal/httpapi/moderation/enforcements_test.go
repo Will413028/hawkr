@@ -6,6 +6,8 @@ import (
 	"time"
 	"uuid"
 
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -60,7 +62,7 @@ func TestMyEnforcementsCarryTheHiddenContentAndItsReason(t *testing.T) {
 	row := got.Msg.GetEnforcements()[0]
 	c := row.GetHiddenContent()
 	if row.GetId() != violation.String() || row.GetStatement() != "廣告" || !row.GetCanAppeal() || row.GetKind() != pb.EnforcementKind_ENFORCEMENT_KIND_HIDDEN_CONTENT ||
-		c.GetKind() != pb.ReportTargetKind_REPORT_TARGET_KIND_COMMENT || c.GetContentId() != comment.String() || c.GetBody() != "原文" || c.GetPostId() != post.String() || c.StoreId != nil {
+		c.GetKind() != commonpb.SubjectKind_SUBJECT_KIND_COMMENT || c.GetContentId() != comment.String() || c.GetBody() != "原文" || c.GetPostId() != post.String() || c.StoreId != nil {
 		t.Fatalf("被隱藏的留言：%v", row)
 	}
 	if _, err := e.client.ListMyEnforcements(t.Context(), signedIn(&pb.ListMyEnforcementsRequest{PageToken: got.Msg.GetNextPageToken()})); err != nil || f.gotAfter == nil || f.gotAfter.ID != violation {

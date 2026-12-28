@@ -7,7 +7,6 @@ import {
 	CaseState,
 	ModerationAdminService,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-
 import {
 	KYCSummarySchema,
 	SellerAdminService,
@@ -17,7 +16,7 @@ import { DeadlineSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/deadline_pb
 import {
 	MeasureRequestKind,
 	MeasureRequestState,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
 	bodyText,
 	click,

@@ -7,15 +7,16 @@ import (
 	"time"
 	"uuid"
 
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -32,7 +33,7 @@ func toMatchReview(review moderation.MatchReview) *adminpb.MatchReview {
 	out := &adminpb.MatchReview{
 		Id: review.ID.String(), Etag: rpc.Etag(review.Version), Status: rpc.EnumToProto[adminpb.MatchReviewStatus](review.Status),
 		StoreId: rpc.FormatID(review.StoreID), StoreName: review.StoreName, AccountId: rpc.FormatID(review.AccountID),
-		SourceMeasureId: review.SourceMeasureID.String(), ContentKind: rpc.EnumToProto[pb.ContentKind](review.ContentKind),
+		SourceMeasureId: review.SourceMeasureID.String(), ContentKind: rpc.EnumToProto[commonpb.SubjectKind](review.ContentKind),
 		ContentId: review.ContentID.String(), PdqDistance: int32(review.PDQDistance), TitleJaccard: review.TitleJaccard,
 		OpenTime: timestamppb.New(review.OpenedAt), DueTime: timestamppb.New(review.DueAt),
 		CreateTime: timestamppb.New(review.CreatedAt), UpdateTime: timestamppb.New(review.UpdatedAt), CanResolve: review.CanResolve,
@@ -46,7 +47,7 @@ func toMatchReview(review moderation.MatchReview) *adminpb.MatchReview {
 	if review.ClosedAt != nil {
 		out.CloseTime = timestamppb.New(*review.ClosedAt)
 	}
-	out.ClosedBy = httpseller.ToMeasureActor(review.ClosedBy)
+	out.ClosedBy = measurepb.ToMeasureActor(review.ClosedBy)
 	return out
 }
 
@@ -129,7 +130,7 @@ func (h *Admin) CreateMeasure(ctx context.Context, req *connect.Request[adminpb.
 		}
 	case *adminpb.CreateMeasureRequest_Suspension:
 		in.Kind, paths = moderation.MeasureSuspension, createSuspensionPaths
-		in.EndsAt, in.ReviewBy = httpseller.OptionalTime(input.Suspension.GetEndTime()), httpseller.OptionalTime(input.Suspension.GetReviewBy())
+		in.EndsAt, in.ReviewBy = rpc.OptionalTime(input.Suspension.GetEndTime()), rpc.OptionalTime(input.Suspension.GetReviewBy())
 		switch basis := input.Suspension.GetBasis().(type) {
 		case *adminpb.SuspensionInput_Violation:
 			if in.Violation, err = violationBasisFrom(basis.Violation, "suspension.violation"); err != nil {
@@ -200,7 +201,7 @@ func (h *Admin) CreateMeasure(ctx context.Context, req *connect.Request[adminpb.
 		}
 		return nil, rpc.WithFieldPaths(err, paths)
 	}
-	measure, err := httpseller.AdminMeasure(ctx, h.links, result.Measure)
+	measure, err := measurepb.AdminMeasure(ctx, h.links, result.Measure)
 	if err != nil {
 		return nil, err
 	}
@@ -243,7 +244,7 @@ func (h *Admin) createBuyerMeasure(ctx context.Context, msg *adminpb.CreateMeasu
 	if err != nil {
 		return nil, err
 	}
-	measure, err := httpseller.AdminMeasure(ctx, h.links, created)
+	measure, err := measurepb.AdminMeasure(ctx, h.links, created)
 	if err != nil {
 		return nil, err
 	}
@@ -332,7 +333,7 @@ func (h *Admin) GetMeasure(ctx context.Context, req *connect.Request[adminpb.Get
 	if err != nil {
 		return nil, err
 	}
-	measure, err := httpseller.AdminMeasure(ctx, h.links, m)
+	measure, err := measurepb.AdminMeasure(ctx, h.links, m)
 	if err != nil {
 		return nil, err
 	}
@@ -392,7 +393,7 @@ func (h *Admin) ListMeasures(ctx context.Context, req *connect.Request[adminpb.L
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, listMeasuresPaths)
 	}
-	measures, err := httpseller.AdminMeasures(ctx, h.links, page.Items)
+	measures, err := measurepb.AdminMeasures(ctx, h.links, page.Items)
 	if err != nil {
 		return nil, err
 	}
@@ -424,20 +425,20 @@ func (h *Admin) UpdateMeasure(ctx context.Context, req *connect.Request[adminpb.
 	if err != nil {
 		return nil, err
 	}
-	merged := httpseller.ToAdminMeasure(current)
+	merged := measurepb.ToAdminMeasure(current)
 	before := current.EndsAt
 	if err := rpc.ApplyUpdateMask(merged, msg, req.Msg.GetUpdateMask()); err != nil {
 		return nil, err
 	}
 	in := moderation.UpdateMeasureInput{Action: req.Spec().Procedure, MeasureID: id, AdminID: adminID, ExpectedVersion: version, Statement: &merged.Statement}
 	if after := merged.GetEndTime(); !sameInstant(before, after) {
-		in.ChangeEndsAt, in.EndsAt = true, httpseller.OptionalTime(after)
+		in.ChangeEndsAt, in.EndsAt = true, rpc.OptionalTime(after)
 	}
 	updated, err := h.sanctions.UpdateMeasure(ctx, in)
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, updateMeasurePaths)
 	}
-	measure, err := httpseller.AdminMeasure(ctx, h.links, updated)
+	measure, err := measurepb.AdminMeasure(ctx, h.links, updated)
 	if err != nil {
 		return nil, err
 	}
@@ -468,7 +469,7 @@ func (h *Admin) EndMeasure(ctx context.Context, req *connect.Request[adminpb.End
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, endMeasurePaths)
 	}
-	measure, err := httpseller.AdminMeasure(ctx, h.links, m)
+	measure, err := measurepb.AdminMeasure(ctx, h.links, m)
 	if err != nil {
 		return nil, err
 	}
@@ -496,7 +497,7 @@ func (h *Admin) RevokeMeasure(ctx context.Context, req *connect.Request[adminpb.
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, revokeMeasurePaths)
 	}
-	measure, err := httpseller.AdminMeasure(ctx, h.links, m)
+	measure, err := measurepb.AdminMeasure(ctx, h.links, m)
 	if err != nil {
 		return nil, err
 	}
@@ -526,7 +527,7 @@ func (h *Admin) ScheduleMeasureReview(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, scheduleReviewPaths)
 	}
-	measure, err := httpseller.AdminMeasure(ctx, h.links, m)
+	measure, err := measurepb.AdminMeasure(ctx, h.links, m)
 	if err != nil {
 		return nil, err
 	}
@@ -558,7 +559,7 @@ func (h *Admin) DecideAppeal(ctx context.Context, req *connect.Request[adminpb.D
 	}
 	out := &adminpb.DecideAppealResponse{}
 	if decided.Measure != nil {
-		if out.Measure, err = httpseller.AdminMeasure(ctx, h.links, *decided.Measure); err != nil {
+		if out.Measure, err = measurepb.AdminMeasure(ctx, h.links, *decided.Measure); err != nil {
 			return nil, err
 		}
 	}
@@ -586,7 +587,7 @@ func (h *Admin) DecideRemediation(ctx context.Context, req *connect.Request[admi
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, decideRemediationPaths)
 	}
-	measure, err := httpseller.AdminMeasure(ctx, h.links, m)
+	measure, err := measurepb.AdminMeasure(ctx, h.links, m)
 	if err != nil {
 		return nil, err
 	}
@@ -628,7 +629,7 @@ func (h *Admin) ResolveMatchReview(ctx context.Context, req *connect.Request[adm
 	}
 	out := &adminpb.ResolveMatchReviewResponse{Review: toMatchReview(result.Review)}
 	if result.Measure != nil {
-		out.Measure, err = httpseller.AdminMeasure(ctx, h.links, *result.Measure)
+		out.Measure, err = measurepb.AdminMeasure(ctx, h.links, *result.Measure)
 		if err != nil {
 			return nil, err
 		}
@@ -649,7 +650,7 @@ func (h *Admin) CreateMeasureNote(ctx context.Context, req *connect.Request[admi
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, createMeasureNotePaths)
 	}
-	return connect.NewResponse(&adminpb.CreateMeasureNoteResponse{Note: httpseller.ToNote(note)}), nil
+	return connect.NewResponse(&adminpb.CreateMeasureNoteResponse{Note: toNote(note)}), nil
 }
 
 func (h *Admin) ListMeasureNotes(ctx context.Context, req *connect.Request[adminpb.ListMeasureNotesRequest]) (*connect.Response[adminpb.ListMeasureNotesResponse], error) {
@@ -669,7 +670,7 @@ func (h *Admin) ListMeasureNotes(ctx context.Context, req *connect.Request[admin
 	}
 	out := &adminpb.ListMeasureNotesResponse{Notes: make([]*adminpb.GovernanceNote, len(page.Items))}
 	for i, n := range page.Items {
-		out.Notes[i] = httpseller.ToNote(n)
+		out.Notes[i] = toNote(n)
 	}
 	if page.Next != nil {
 		out.NextPageToken = rpc.TokenFor(scope, page.Next)
@@ -686,7 +687,7 @@ func (h *Admin) GetViolation(ctx context.Context, req *connect.Request[adminpb.G
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&adminpb.GetViolationResponse{Violation: httpseller.ToAdminViolation(v)}), nil
+	return connect.NewResponse(&adminpb.GetViolationResponse{Violation: measurepb.ToAdminViolation(v)}), nil
 }
 
 func (h *Admin) ListViolations(ctx context.Context, req *connect.Request[adminpb.ListViolationsRequest]) (*connect.Response[adminpb.ListViolationsResponse], error) {
@@ -718,7 +719,7 @@ func (h *Admin) ListViolations(ctx context.Context, req *connect.Request[adminpb
 	}
 	out := &adminpb.ListViolationsResponse{Violations: make([]*adminpb.Violation, len(page.Items))}
 	for i, v := range page.Items {
-		out.Violations[i] = httpseller.ToAdminViolation(v)
+		out.Violations[i] = measurepb.ToAdminViolation(v)
 	}
 	if page.Next != nil {
 		out.NextPageToken = rpc.TokenFor(scope, page.Next)

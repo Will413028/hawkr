@@ -160,7 +160,7 @@ func TestSwiftText(t *testing.T) {
 	)
 	wantContains(t, "PolicyApplicability", out[swiftApplicabilityPath],
 		"public let allStoreGovernanceCategories: [Hawkr_Common_V1alpha1_PolicyCategory] = ",
-		"public func assessableFor(_ kind: Hawkr_Seller_V1alpha1_ContentKind) -> [Hawkr_Common_V1alpha1_PolicyCategory] {",
+		"public func assessableFor(_ kind: Hawkr_Common_V1alpha1_SubjectKind) -> [Hawkr_Common_V1alpha1_PolicyCategory] {",
 	)
 }
 

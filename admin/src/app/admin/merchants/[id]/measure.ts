@@ -10,26 +10,26 @@ import {
 	type TerminationOption,
 	TerminationViolationRequirement,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-
 import {
 	MeasureBasis,
 	MeasureState,
 	RevokeReason,
 	RiskGround,
-	MeasureKind as SellerMeasureKind,
 	type TerminationGround,
 	type ViolationSeverity,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { MeasureKind as SellerMeasureKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import {
 	adminModerationMeasureKindLabel,
+	moderationMeasureBasis,
+	moderationMeasureState,
+	moderationRevokeReason,
+	moderationRiskGround,
+	moderationTerminationGround,
+	moderationViolationSeverity,
 	sellerMeasureAppealDeadline,
-	sellerMeasureBasis,
-	sellerMeasureState,
-	sellerRevokeReason,
-	sellerRiskGround,
-	sellerTerminationGround,
-	sellerViolationSeverity,
 } from "@hawkr/ui-text/keys";
 import { formatStaff } from "@hawkr/ui-text/zh-TW";
 import { formatDateTimeShort } from "@/lib/format";
@@ -47,7 +47,7 @@ export const RISK_GROUND_OPTIONS: readonly RiskGround[] = [
 ];
 
 export function riskGroundLabel(ground: RiskGround): string {
-	return staffTextOrUnknown(sellerRiskGround(ground));
+	return staffTextOrUnknown(moderationRiskGround(ground));
 }
 
 const STATE_VARIANT: Readonly<
@@ -74,7 +74,7 @@ export function measureStateBadge(
 ): { label: string; variant: "danger" | "warning" | "gray" } {
 	return {
 		label: staffTextOrUnknown(
-			sellerMeasureState(state, {
+			moderationMeasureState(state, {
 				kind: SELLER_KIND[kind] ?? SellerMeasureKind.UNSPECIFIED,
 			}),
 		),
@@ -83,14 +83,14 @@ export function measureStateBadge(
 }
 
 export function measureBasisLabel(basis: MeasureBasis): string {
-	return staffTextOrUnknown(sellerMeasureBasis(basis));
+	return staffTextOrUnknown(moderationMeasureBasis(basis));
 }
 
 export function measureBasisText(
 	measure: Pick<Measure, "kind" | "basis" | "riskGround" | "terminationGround">,
 ): string {
 	const kindMessage = adminModerationMeasureKindLabel(measure.kind);
-	const basisMessage = sellerMeasureBasis(measure.basis);
+	const basisMessage = moderationMeasureBasis(measure.basis);
 	if (kindMessage === undefined || basisMessage === undefined) {
 		return unknownText();
 	}
@@ -114,7 +114,7 @@ export function measureBasisText(
 }
 
 export function violationSeverityText(severity: ViolationSeverity): string {
-	return staffTextOrUnknown(sellerViolationSeverity(severity));
+	return staffTextOrUnknown(moderationViolationSeverity(severity));
 }
 
 export function measureKindLabel(kind: MeasureKind): string {
@@ -125,7 +125,7 @@ export function availableTerminationOptions(
 	available: readonly TerminationOption[],
 ): TerminationOption[] {
 	return available.filter(
-		(option) => sellerTerminationGround(option.ground) !== undefined,
+		(option) => moderationTerminationGround(option.ground) !== undefined,
 	);
 }
 
@@ -153,7 +153,7 @@ export function terminationAvailability(
 }
 
 export function terminationGroundLabel(ground: TerminationGround): string {
-	return staffTextOrUnknown(sellerTerminationGround(ground));
+	return staffTextOrUnknown(moderationTerminationGround(ground));
 }
 
 export const LINKED_IDENTITY_LABEL: Record<
@@ -192,7 +192,7 @@ export function endTimeText(
 }
 
 export function revokeReasonLabel(reason: RevokeReason): string {
-	return staffTextOrUnknown(sellerRevokeReason(reason));
+	return staffTextOrUnknown(moderationRevokeReason(reason));
 }
 
 const ADMIN_REVOKE_REASON_TO_REVOKE_REASON: Record<
@@ -539,11 +539,6 @@ export function scheduledTerminationText(
 	return earliest ? `預定終止：${formatDateTimeShort(earliest)}` : undefined;
 }
 
-export interface RequestIdSlot {
-	key: string;
-	id: string;
-}
-
 export function requestKey(storeId: string, form: RiskMeasureForm): string {
 	return JSON.stringify([
 		storeId,
@@ -554,19 +549,6 @@ export function requestKey(storeId: string, form: RiskMeasureForm): string {
 		trimGoSpace(form.note),
 		form.sourceAuthorityOrderId ?? "",
 	]);
-}
-
-export function isResend(slot: RequestIdSlot | null, key: string): boolean {
-	return slot !== null && slot.key === key;
-}
-
-export function requestIdFor(
-	slot: RequestIdSlot | null,
-	key: string,
-	generate: () => string,
-): RequestIdSlot {
-	if (slot && isResend(slot, key)) return slot;
-	return { key, id: generate() };
 }
 
 export const MEASURE_CONFLICT_TEXT =

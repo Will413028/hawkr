@@ -8,6 +8,7 @@ import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alph
 import {
 	MeasureKind,
 	MeasureSchema,
+	ViolationStatus,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import {
 	CaseDecision,
@@ -21,15 +22,14 @@ import {
 	ReviewQueueItemSchema,
 } from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import {
 	MeasureBasis,
 	MeasureRequestKind,
 	MeasureRequestState,
 	MeasureState,
 	ViolationSeverity,
-	ViolationStatus,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { ActorKind } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import {
 	bodyText,
@@ -72,6 +72,7 @@ function transportOf(moderation: Handlers, identity: Handlers = {}): Transport {
 		service(ModerationAdminService, {
 			listCaseNotes: () => ({ notes: [] }),
 			listCaseInquiries: () => ({ inquiries: [] }),
+			listCaseReports: () => ({ reports: [] }),
 			listMeasureNotes: () => ({ notes: [] }),
 			listMeasures: () => ({ measures: [] }),
 			listCases: () => ({ cases: [] }),
@@ -119,7 +120,7 @@ test("買家管理：受限中與停權中分頁籤讀 ListEnforcedBuyers，換�
 				listEnforcedBuyers: (req: Req) => {
 					enforced.push(req);
 					return {
-						totalCount: BigInt(25),
+						totalSize: 25,
 						nextPageToken: req.pageToken === "" ? "n2" : "",
 						buyers: [
 							{
@@ -275,7 +276,7 @@ test("買家處分：期間沒選不能送出；直到解除帶 until_lifted，�
 function caseOf(patch: MessageInitShape<typeof CaseSchema>) {
 	return create(CaseSchema, {
 		id: "c-1",
-		target: { kind: ReportTargetKind.BUYER, id: "b-1" },
+		target: { kind: SubjectKind.BUYER, id: "b-1" },
 		state: CaseState.OPEN,
 		buyerId: "b-1",
 		etag: "e-1",
@@ -285,9 +286,16 @@ function caseOf(patch: MessageInitShape<typeof CaseSchema>) {
 
 test("案件頁：買家欄依 account_id 連到買家詳情，沒有就是純文字；直接下處分帶案件", async () => {
 	const created: Req[] = [];
-	const getCase = (patch: MessageInitShape<typeof CaseSchema>) =>
+	const getCase = (
+		patch: MessageInitShape<typeof CaseSchema>,
+		creatable: MeasureKind[] = [],
+	) =>
 		transportOf({
-			getCase: () => ({ case: caseOf(patch) }),
+			getCase: () => ({
+				case: caseOf(patch),
+				canCreateMeasure: creatable.length > 0,
+				creatableMeasureKinds: creatable,
+			}),
 			createMeasure: (req) => {
 				created.push(req);
 				return { measure: { id: "m-new" } };
@@ -297,15 +305,9 @@ test("案件頁：買家欄依 account_id 連到買家詳情，沒有就是純�
 	assert.ok(!links().some((href) => href?.startsWith("/admin/members/")));
 	assert.ok(buttonByText("建立處分") === undefined);
 
-	await open(
-		CasePage,
-		getCase({
-			accountId: "a-1",
-			canCreateMeasure: true,
-			creatableMeasureKinds: [MeasureKind.WARNING],
-		}),
-		{ id: "c-1" },
-	);
+	await open(CasePage, getCase({ accountId: "a-1" }, [MeasureKind.WARNING]), {
+		id: "c-1",
+	});
 	assert.ok(links().includes("/admin/members/a-1"));
 	await click("建立處分");
 	await pick("create-buyer-measure-kind", MeasureKind.WARNING);
@@ -322,10 +324,8 @@ test("案件頁：can_create_measure 為 false 時不看種類清單", async () 
 		CasePage,
 		transportOf({
 			getCase: () => ({
-				case: caseOf({
-					canDecide: true,
-					creatableMeasureKinds: [MeasureKind.WARNING],
-				}),
+				case: caseOf({ canDecide: true }),
+				creatableMeasureKinds: [MeasureKind.WARNING],
 			}),
 		}),
 		{ id: "c-1" },
@@ -559,13 +559,12 @@ test("決定對話框：伺服器沒回停權時處置沒有停權", async () =>
 		CasePage,
 		transportOf({
 			getCase: () => ({
-				case: caseOf({
-					canDecide: true,
-					creatableMeasureKinds: [
-						MeasureKind.WARNING,
-						MeasureKind.BUYER_RESTRICTION,
-					],
-				}),
+				case: caseOf({ canDecide: true }),
+				canCreateMeasure: true,
+				creatableMeasureKinds: [
+					MeasureKind.WARNING,
+					MeasureKind.BUYER_RESTRICTION,
+				],
 			}),
 		}),
 		{ id: "c-1" },
@@ -589,7 +588,7 @@ test("換頁後空掉的頁面仍有上一頁，也不說整份清單是空的",
 	await open(
 		Members,
 		transportOf({
-			listEnforcedBuyers: () => ({ buyers: [], totalCount: BigInt(10) }),
+			listEnforcedBuyers: () => ({ buyers: [], totalSize: 10 }),
 		}),
 	);
 	await until(() => bodyText().includes("這一頁沒有資料"), "買家空頁");
@@ -673,7 +672,7 @@ test("案件與檢舉列表：清除的快照才說內容已清除，沒有文�
 	const row = (id: string, targetSnapshotCleared: boolean) => ({
 		id,
 		caseId: id,
-		target: { kind: ReportTargetKind.PRODUCT, id },
+		target: { kind: SubjectKind.PRODUCT, id },
 		targetSummary: "",
 		targetSnapshotCleared,
 	});

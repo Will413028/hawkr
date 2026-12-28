@@ -11,8 +11,8 @@ import {
 	CaseState,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
-import { ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
+import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 
 export const STORE_ID = "100";
 export const REPORT_ID = "0190b000-0000-7000-8000-000000000001";
@@ -28,7 +28,7 @@ export function kase(patch: MessageInitShape<typeof CaseSchema> = {}) {
 	const init = {
 		id: CASE_ID,
 		storeId: STORE_ID,
-		target: { kind: ReportTargetKind.STORE, id: STORE_ID },
+		target: { kind: SubjectKind.STORE, id: STORE_ID },
 		severity: ViolationSeverity.HIGH,
 		state: CaseState.OPEN,
 		createTime: ts(T0),

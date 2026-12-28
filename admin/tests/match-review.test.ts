@@ -7,12 +7,9 @@ import {
 	MatchReviewSchema,
 	MatchReviewStatus,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import {
-	ContentKind,
-	ViolationSeverity,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
+import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
 	buildConfirm,
 	buildRelease,
@@ -31,7 +28,7 @@ const review = (
 		id: "mr1",
 		etag: "3",
 		status: MatchReviewStatus.OPEN,
-		contentKind: ContentKind.PRODUCT,
+		contentKind: SubjectKind.PRODUCT,
 		contentId: "p1",
 		canResolve: true,
 		...patch,
@@ -80,7 +77,7 @@ test("類別只能選適用這種內容的", () => {
 	const bad = { ...EMPTY_CONFIRM_FORM, category: PolicyCategory.HARASSMENT };
 	assert.ok(validateConfirm(review(), bad));
 	assert.throws(() => buildConfirm(review(), bad));
-	const post = review({ contentKind: ContentKind.POST });
+	const post = review({ contentKind: SubjectKind.POST });
 	assert.ok(confirmCategoryOptions(post).includes(PolicyCategory.HARASSMENT));
 });
 
@@ -105,7 +102,7 @@ test("狀態標籤與內容連結", () => {
 	);
 	assert.equal(contentHref(review()), "/admin/products/p1");
 	assert.equal(
-		contentHref(review({ contentKind: ContentKind.POST })),
+		contentHref(review({ contentKind: SubjectKind.POST })),
 		undefined,
 	);
 });

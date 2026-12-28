@@ -2,19 +2,21 @@
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import {
+	isResend,
+	type RequestIdSlot,
+	requestIdFor,
+} from "@hawkr/api/connect/request-id";
+import {
 	type CreateMeasureRequestSchema,
 	MeasureKind,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { useRef, useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import {
-	isResend,
 	MEASURE_CONFLICT_TEXT,
 	measureKindLabel,
-	type RequestIdSlot,
-	requestIdFor,
 	STATEMENT_MAX_LENGTH,
 	violationSeverityText,
 } from "@/app/admin/merchants/[id]/measure";

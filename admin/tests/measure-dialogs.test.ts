@@ -11,8 +11,8 @@ import {
 	ViolationSchema,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import { MeasureBasis } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 
-import { MeasureBasis } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { QueryClient } from "@tanstack/react-query";
 import { JSDOM } from "jsdom";
 import { buildUpdateMeasure } from "../src/app/admin/measures/measure-actions";

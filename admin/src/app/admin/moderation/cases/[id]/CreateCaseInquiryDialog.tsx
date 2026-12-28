@@ -1,14 +1,14 @@
 "use client";
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
+import {
+	type RequestIdSlot,
+	requestIdFor,
+} from "@hawkr/api/connect/request-id";
 import type { CreateCaseInquiryRequestSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useRef, useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
-import {
-	type RequestIdSlot,
-	requestIdFor,
-} from "@/app/admin/merchants/[id]/measure";
 import { Button, Dialog } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import {

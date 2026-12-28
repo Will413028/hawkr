@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { requestIdFor } from "@hawkr/api/connect/request-id";
 import {
 	LinkedIdentity,
 	MeasureKind,
@@ -10,7 +11,6 @@ import {
 	TerminationOptionSchema,
 	TerminationViolationRequirement,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-
 import {
 	MeasureBasis,
 	MeasurePeriodSchema,
@@ -18,7 +18,7 @@ import {
 	RevokeReason,
 	RiskGround,
 	TerminationGround,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
 	appealDeadlineText,
 	availableTerminationOptions,
@@ -30,7 +30,6 @@ import {
 	measureBasisText,
 	measureKindLabel,
 	measureStateBadge,
-	requestIdFor,
 	revokeDetailText,
 	revokeReasonLabel,
 	scheduledTerminationText,

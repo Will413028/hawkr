@@ -18,17 +18,14 @@ import {
 	type RevokeMeasureRequest,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-
 import {
 	AdminPostSchema,
 	type ListPostsRequest,
 	SocialAdminService,
 } from "@hawkr/api/gen/hawkr/admin/social/v1alpha1/social_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import {
-	ContentKind,
-	ViolationSeverity,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
+import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import {
 	bodyText,
@@ -98,8 +95,8 @@ function setup(rejectCreate?: ConnectError) {
 						etag: `etag-of-${req.id}`,
 						canRevoke: true,
 						contents: [
-							{ kind: ContentKind.POST, id: "post-2" },
-							{ kind: ContentKind.COMMENT, id: "comment-77" },
+							{ kind: SubjectKind.POST, id: "post-2" },
+							{ kind: SubjectKind.COMMENT, id: "comment-77" },
 						],
 					}),
 				};
@@ -158,7 +155,7 @@ test("下架：建立內容下架措施，對象是這則貼文，認定可選�
 	if (req?.measure.case !== "contentTakedown") return;
 	const { contents, violation } = req.measure.value;
 	assert.equal(contents.length, 1);
-	assert.equal(contents[0]?.kind, ContentKind.POST);
+	assert.equal(contents[0]?.kind, SubjectKind.POST);
 	assert.equal(contents[0]?.id, "post-1");
 	assert.equal(violation?.finding?.category, PolicyCategory.SPAM);
 	assert.equal(violation?.finding?.severity, ViolationSeverity.LOW);

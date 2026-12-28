@@ -45,7 +45,7 @@ func TestSupplementSkipsTheQuotaAndMakesAStaleDecisionConflict(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM social.evidence_snapshots WHERE capture_id = $1`, first.Case.ID); n != 1 {
 		t.Fatalf("內容沒變不多存快照：%d", n)
 	}
-	detail := mustV[CaseDetail](t)(f.module.Case(context.Background(), first.Case.ID))
+	detail := f.caseDetail(t, first.Case.ID)
 	if len(detail.Reports) != 1 || len(detail.Reports[0].Submissions) != 2 || detail.Reports[0].Category != policy.Spam || detail.Case.ReportCount != 1 {
 		t.Fatalf("案件仍是一份檢舉、兩次送出：%+v", detail.Reports)
 	}
@@ -65,13 +65,55 @@ func TestCaseReferencesTheEvidenceOfTheLatestSubmission(t *testing.T) {
 	f.advance(time.Second)
 	mustV[SubmitResult](t)(f.resubmit(t, reporter, commentTarget(w.comment), policy.Spam, ""))
 	page := mustV[CasePage](t)(f.module.Cases(ctx, CaseFilter{}, nil, 10))
-	detail := mustV[CaseDetail](t)(f.module.Case(ctx, first.Case.ID))
+	detail := f.caseDetail(t, first.Case.ID)
 	latest := detail.Case.EvidenceSnapshotID
 	if latest == first.Report.EvidenceSnapshotID || latest == uuid.Nil() || len(page.Cases) != 1 || page.Cases[0].EvidenceSnapshotID != latest {
 		t.Fatalf("案件要指向最近一次送出的快照：first=%s detail=%s page=%+v", first.Report.EvidenceSnapshotID, latest, page.Cases)
 	}
 	if detail.Reports[0].EvidenceSnapshotID != first.Report.EvidenceSnapshotID {
 		t.Fatalf("檢舉本身仍是第一次送出的快照：%+v", detail.Reports[0])
+	}
+}
+
+func TestCaseReportsArePagedAndEachSnapshotNamesItsLatestSubmission(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	w := f.world(t)
+	ctx := context.Background()
+	first, _ := f.newBuyer(t)
+	second, _ := f.newBuyer(t)
+	a := f.submit(t, first, commentTarget(w.comment), policy.Spam)
+	f.advance(time.Second)
+	b := f.submit(t, second, commentTarget(w.comment), policy.Spam)
+	mustV[social.Comment](t)(f.social.UpdateComment(ctx, social.Caller{BuyerID: w.author}, w.comment.ID, w.comment.Version, "改過的留言"))
+	f.advance(time.Second)
+	mustV[SubmitResult](t)(f.resubmit(t, first, commentTarget(w.comment), policy.Spam, ""))
+
+	page := mustV[CaseReportPage](t)(f.module.CaseReports(ctx, CaseReportListInput{CaseID: a.Case.ID, PageSize: 1}))
+	if len(page.Items) != 1 || page.Items[0].ID != a.Report.ID || len(page.Items[0].Submissions) != 2 || page.Next == nil {
+		t.Fatalf("第一頁：%+v", page)
+	}
+	rest := mustV[CaseReportPage](t)(f.module.CaseReports(ctx, CaseReportListInput{CaseID: a.Case.ID, PageSize: 1, After: page.Next}))
+	if len(rest.Items) != 1 || rest.Items[0].ID != b.Report.ID || rest.Next != nil {
+		t.Fatalf("第二頁：%+v", rest)
+	}
+	if _, err := f.module.CaseReports(ctx, CaseReportListInput{CaseID: uuid.NewV7()}); kindOf(err) != apperr.KindNotFound {
+		t.Errorf("不存在的案件：%v", err)
+	}
+	if _, err := f.module.CaseReports(ctx, CaseReportListInput{CaseID: a.Case.ID, PageSize: -1}); kindOf(err) != apperr.KindInvalidInput {
+		t.Errorf("負的 page_size：%v", err)
+	}
+
+	d := mustV[CaseDetail](t)(f.module.Case(ctx, a.Case.ID))
+	if len(d.Snapshots) != 2 || d.Snapshots[0].SnapshotID == d.Snapshots[1].SnapshotID {
+		t.Fatalf("每個快照一筆：%+v", d.Snapshots)
+	}
+	newest, older := d.Snapshots[0], d.Snapshots[1]
+	if newest.ReportID != a.Report.ID || newest.Seq != 1 || newest.ReporterBuyerID != first {
+		t.Errorf("新快照的最新送出是第一位的補充：%+v", newest)
+	}
+	if older.ReportID != b.Report.ID || older.Seq != 0 || older.ReporterBuyerID != second {
+		t.Errorf("舊快照的最新送出是第二位的檢舉：%+v", older)
 	}
 }
 

@@ -11,6 +11,7 @@ import type { Gender } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
 import type { HashtagMatch, ProductAvailability, ProductSort, ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import type { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+import type { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import type { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import type { CampaignStatus, DiscountType, TargetType, VoucherOrigin, VoucherStatus } from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
 import type { CustomerSort, CustomerType } from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
@@ -18,12 +19,12 @@ import type { SellerDelegationState } from "@hawkr/api/gen/hawkr/delegation/v1al
 import type { AuditAction, AuditResourceType, AuditResult, Capability, DelegationReason, DelegationStatus, RiskLevel } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import type { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1alpha1/discovery_pb";
 import type { RejectReason } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
-import type { EnforcementKind, EnforcementState, ReportOutcome, ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import type { EnforcementKind, EnforcementState, MeasureBasis, MeasureRequestKind, MeasureRequestState, MeasureState, ReportOutcome, RevokeReason, RiskGround, TerminationGround, ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import type { NotificationCategory, NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
 import type { AfterSaleType, Carrier, NotReceivedReportStatus, OrderCancellationReason, OrderCancellationRole, OrderRefundState, OrderSource, OrderStatus, ReturnReason, ReturnRequestStatus, ReturnShippingPayer } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import type { EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentDisputeStatus, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import type { CancelDisposition, QuoteAcceptability, RejectionReason, RunFailureReason, SellerResponseStatus, WriteClosedReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
-import type { ContentKind, InquiryKind, InquiryReplyChannel, InquiryState, KYCField, KYCStatus, MeasureBasis, MeasureKind as SellerMeasureKind, MeasureRequestKind, MeasureRequestState, MeasureState, OnboardingAction, OnboardingTaskId, RevokeReason, RiskGround, SellerRequirement, ShippingRateKind, StoreField, TerminationGround, ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import type { InquiryKind, InquiryReplyChannel, InquiryState, KYCField, KYCStatus, MeasureKind as SellerMeasureKind, OnboardingAction, OnboardingTaskId, SellerRequirement, ShippingRateKind, StoreField } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import type { CommentState } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import type { UiMessage } from "./message";
 
@@ -127,6 +128,15 @@ export type UiTextKey =
 	| "common.StoreCardStatus.STORE_CARD_STATUS_CLOSED"
 	| "common.StoreCardStatus.STORE_CARD_STATUS_OPEN"
 	| "common.StoreCardStatus.STORE_CARD_STATUS_PAUSED"
+	| "common.SubjectKind.SUBJECT_KIND_BUYER"
+	| "common.SubjectKind.SUBJECT_KIND_CHAT_MESSAGE"
+	| "common.SubjectKind.SUBJECT_KIND_COMMENT"
+	| "common.SubjectKind.SUBJECT_KIND_FORUM_ENTRY"
+	| "common.SubjectKind.SUBJECT_KIND_POST"
+	| "common.SubjectKind.SUBJECT_KIND_PRODUCT"
+	| "common.SubjectKind.SUBJECT_KIND_REVIEW"
+	| "common.SubjectKind.SUBJECT_KIND_REVIEW_REPLY"
+	| "common.SubjectKind.SUBJECT_KIND_STORE"
 	| "common.Unit.UNIT_BOX"
 	| "common.Unit.UNIT_KILOGRAM"
 	| "common.Unit.UNIT_METER"
@@ -265,21 +275,60 @@ export type UiTextKey =
 	| "moderation.EnforcementState.ENFORCEMENT_STATE_ACTIVE"
 	| "moderation.EnforcementState.ENFORCEMENT_STATE_ENDED"
 	| "moderation.EnforcementState.ENFORCEMENT_STATE_REVOKED"
+	| "moderation.MeasureBasis.MEASURE_BASIS_CONTRACT"
+	| "moderation.MeasureBasis.MEASURE_BASIS_RISK"
+	| "moderation.MeasureBasis.MEASURE_BASIS_VIOLATION"
+	| "moderation.MeasureRequestKind.MEASURE_REQUEST_KIND_APPEAL"
+	| "moderation.MeasureRequestKind.MEASURE_REQUEST_KIND_REMEDIATION"
+	| "moderation.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_APPEAL"
+	| "moderation.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_REMEDIATION"
+	| "moderation.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED"
+	| "moderation.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED"
+	| "moderation.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING"
+	| "moderation.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED"
+	| "moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_ACCEPTED"
+	| "moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_CLOSED"
+	| "moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_PENDING"
+	| "moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED"
+	| "moderation.MeasureState.MEASURE_STATE_ACTIVE"
+	| "moderation.MeasureState.MEASURE_STATE_ENDED"
+	| "moderation.MeasureState.MEASURE_STATE_ISSUED"
+	| "moderation.MeasureState.MEASURE_STATE_REVOKED"
+	| "moderation.MeasureState.MEASURE_STATE_SCHEDULED"
 	| "moderation.MyReportItem.outcome_unset"
 	| "moderation.ReportOutcome.REPORT_OUTCOME_ABUSIVE"
 	| "moderation.ReportOutcome.REPORT_OUTCOME_DUPLICATE"
 	| "moderation.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT"
 	| "moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION"
 	| "moderation.ReportOutcome.REPORT_OUTCOME_VIOLATION"
-	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_BUYER"
-	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_CHAT_MESSAGE"
-	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_COMMENT"
-	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_FORUM_ENTRY"
-	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_POST"
-	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT"
-	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW"
-	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY"
-	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_STORE"
+	| "moderation.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION"
+	| "moderation.RevokeReason.REVOKE_REASON_APPEAL_ACCEPTED"
+	| "moderation.RevokeReason.REVOKE_REASON_CASCADED"
+	| "moderation.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION"
+	| "moderation.RevokeReason.REVOKE_REASON_OTHER"
+	| "moderation.RiskGround.RISK_GROUND_EXTERNAL_ORDER"
+	| "moderation.RiskGround.RISK_GROUND_FOOD_SAFETY"
+	| "moderation.RiskGround.RISK_GROUND_FRAUD"
+	| "moderation.RiskGround.RISK_GROUND_FULFILLMENT"
+	| "moderation.RiskGround.RISK_GROUND_INFRINGEMENT"
+	| "moderation.RiskGround.RISK_GROUND_PERSONAL_DATA"
+	| "moderation.RiskGround.RISK_GROUND_SECURITY"
+	| "moderation.RiskGround.RISK_GROUND_TRANSACTION"
+	| "moderation.TerminationGround.TERMINATION_GROUND_BANKRUPTCY"
+	| "moderation.TerminationGround.TERMINATION_GROUND_CEASED_BUSINESS"
+	| "moderation.TerminationGround.TERMINATION_GROUND_DISSOLUTION"
+	| "moderation.TerminationGround.TERMINATION_GROUND_FOOD_SAFETY_INCIDENT"
+	| "moderation.TerminationGround.TERMINATION_GROUND_FRAUD"
+	| "moderation.TerminationGround.TERMINATION_GROUND_LICENSE_REVOKED"
+	| "moderation.TerminationGround.TERMINATION_GROUND_LINKED_ACCOUNT"
+	| "moderation.TerminationGround.TERMINATION_GROUND_MATERIAL_BREACH"
+	| "moderation.TerminationGround.TERMINATION_GROUND_NOTICE"
+	| "moderation.TerminationGround.TERMINATION_GROUND_OTHER_SERIOUS"
+	| "moderation.TerminationGround.TERMINATION_GROUND_PLATFORM_SECURITY"
+	| "moderation.ViolationSeverity.VIOLATION_SEVERITY_CRITICAL"
+	| "moderation.ViolationSeverity.VIOLATION_SEVERITY_HIGH"
+	| "moderation.ViolationSeverity.VIOLATION_SEVERITY_LOW"
+	| "moderation.ViolationSeverity.VIOLATION_SEVERITY_MEDIUM"
 	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_ACCOUNT"
 	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_AFTERSALES"
 	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_ANNOUNCEMENT"
@@ -553,15 +602,6 @@ export type UiTextKey =
 	| "review.Review.rating_label_4"
 	| "review.Review.rating_label_5"
 	| "review.ReviewAuthor.anonymous_name"
-	| "seller.ContentKind.CONTENT_KIND_BUYER"
-	| "seller.ContentKind.CONTENT_KIND_CHAT_MESSAGE"
-	| "seller.ContentKind.CONTENT_KIND_COMMENT"
-	| "seller.ContentKind.CONTENT_KIND_FORUM_ENTRY"
-	| "seller.ContentKind.CONTENT_KIND_POST"
-	| "seller.ContentKind.CONTENT_KIND_PRODUCT"
-	| "seller.ContentKind.CONTENT_KIND_REVIEW"
-	| "seller.ContentKind.CONTENT_KIND_REVIEW_REPLY"
-	| "seller.ContentKind.CONTENT_KIND_STORE"
 	| "seller.InquiryKind.INQUIRY_KIND_EXPLANATION"
 	| "seller.InquiryKind.INQUIRY_KIND_RECORDS"
 	| "seller.InquiryReplyChannel.INQUIRY_REPLY_CHANNEL_EMAIL"
@@ -604,31 +644,11 @@ export type UiTextKey =
 	| "seller.Measure.title_risk"
 	| "seller.Measure.title_risk_fallback"
 	| "seller.Measure.view_content_link"
-	| "seller.MeasureBasis.MEASURE_BASIS_CONTRACT"
-	| "seller.MeasureBasis.MEASURE_BASIS_RISK"
-	| "seller.MeasureBasis.MEASURE_BASIS_VIOLATION"
 	| "seller.MeasureKind.MEASURE_KIND_CONTENT_TAKEDOWN"
 	| "seller.MeasureKind.MEASURE_KIND_SUSPENSION"
 	| "seller.MeasureKind.MEASURE_KIND_TERMINATION"
 	| "seller.MeasureKind.MEASURE_KIND_WARNING"
 	| "seller.MeasureRequest.reply_note"
-	| "seller.MeasureRequestKind.MEASURE_REQUEST_KIND_APPEAL"
-	| "seller.MeasureRequestKind.MEASURE_REQUEST_KIND_REMEDIATION"
-	| "seller.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_APPEAL"
-	| "seller.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_REMEDIATION"
-	| "seller.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED"
-	| "seller.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED"
-	| "seller.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING"
-	| "seller.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED"
-	| "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_ACCEPTED"
-	| "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_CLOSED"
-	| "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_PENDING"
-	| "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED"
-	| "seller.MeasureState.MEASURE_STATE_ACTIVE"
-	| "seller.MeasureState.MEASURE_STATE_ENDED"
-	| "seller.MeasureState.MEASURE_STATE_ISSUED"
-	| "seller.MeasureState.MEASURE_STATE_REVOKED"
-	| "seller.MeasureState.MEASURE_STATE_SCHEDULED"
 	| "seller.OnboardingAction.button.ONBOARDING_ACTION_CONTACT_SUPPORT"
 	| "seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_PROFILE"
 	| "seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_SHIPPING_FEE"
@@ -647,19 +667,6 @@ export type UiTextKey =
 	| "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PROFILE"
 	| "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_SHIPPING_FEE"
 	| "seller.PaymentAccount.payouts_inactive_note"
-	| "seller.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION"
-	| "seller.RevokeReason.REVOKE_REASON_APPEAL_ACCEPTED"
-	| "seller.RevokeReason.REVOKE_REASON_CASCADED"
-	| "seller.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION"
-	| "seller.RevokeReason.REVOKE_REASON_OTHER"
-	| "seller.RiskGround.RISK_GROUND_EXTERNAL_ORDER"
-	| "seller.RiskGround.RISK_GROUND_FOOD_SAFETY"
-	| "seller.RiskGround.RISK_GROUND_FRAUD"
-	| "seller.RiskGround.RISK_GROUND_FULFILLMENT"
-	| "seller.RiskGround.RISK_GROUND_INFRINGEMENT"
-	| "seller.RiskGround.RISK_GROUND_PERSONAL_DATA"
-	| "seller.RiskGround.RISK_GROUND_SECURITY"
-	| "seller.RiskGround.RISK_GROUND_TRANSACTION"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_ADDRESS"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_LOGO"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_CLOSING"
@@ -674,35 +681,20 @@ export type UiTextKey =
 	| "seller.StoreField.STORE_FIELD_CONTACT_NAME"
 	| "seller.StoreField.STORE_FIELD_CONTACT_PHONE"
 	| "seller.StoreField.STORE_FIELD_SUPPORT_EMAIL"
-	| "seller.TerminationGround.TERMINATION_GROUND_BANKRUPTCY"
-	| "seller.TerminationGround.TERMINATION_GROUND_CEASED_BUSINESS"
-	| "seller.TerminationGround.TERMINATION_GROUND_DISSOLUTION"
-	| "seller.TerminationGround.TERMINATION_GROUND_FOOD_SAFETY_INCIDENT"
-	| "seller.TerminationGround.TERMINATION_GROUND_FRAUD"
-	| "seller.TerminationGround.TERMINATION_GROUND_LICENSE_REVOKED"
-	| "seller.TerminationGround.TERMINATION_GROUND_LINKED_ACCOUNT"
-	| "seller.TerminationGround.TERMINATION_GROUND_MATERIAL_BREACH"
-	| "seller.TerminationGround.TERMINATION_GROUND_NOTICE"
-	| "seller.TerminationGround.TERMINATION_GROUND_OTHER_SERIOUS"
-	| "seller.TerminationGround.TERMINATION_GROUND_PLATFORM_SECURITY"
-	| "seller.ViolationSeverity.VIOLATION_SEVERITY_CRITICAL"
-	| "seller.ViolationSeverity.VIOLATION_SEVERITY_HIGH"
-	| "seller.ViolationSeverity.VIOLATION_SEVERITY_LOW"
-	| "seller.ViolationSeverity.VIOLATION_SEVERITY_MEDIUM"
 	| "social.CommentState.placeholder.COMMENT_STATE_DELETED"
 	| "social.CommentState.placeholder.COMMENT_STATE_HIDDEN"
 	;
+
+export const MODERATION_MEASURE_REQUEST_KIND_NAME: Readonly<Record<number, string>> = {
+	1: "MEASURE_REQUEST_KIND_APPEAL",
+	2: "MEASURE_REQUEST_KIND_REMEDIATION",
+};
 
 export const SELLER_MEASURE_KIND_NAME: Readonly<Record<number, string>> = {
 	1: "MEASURE_KIND_WARNING",
 	2: "MEASURE_KIND_SUSPENSION",
 	3: "MEASURE_KIND_TERMINATION",
 	4: "MEASURE_KIND_CONTENT_TAKEDOWN",
-};
-
-export const SELLER_MEASURE_REQUEST_KIND_NAME: Readonly<Record<number, string>> = {
-	1: "MEASURE_REQUEST_KIND_APPEAL",
-	2: "MEASURE_REQUEST_KIND_REMEDIATION",
 };
 
 const ADMIN_CATALOG_COLLECTION_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
@@ -1017,6 +1009,24 @@ const COMMON_STORE_CARD_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
 
 export function commonStoreCardStatus(v: StoreCardStatus): UiMessage | undefined {
 	const key = COMMON_STORE_CARD_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const COMMON_SUBJECT_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "common.SubjectKind.SUBJECT_KIND_POST",
+	2: "common.SubjectKind.SUBJECT_KIND_COMMENT",
+	3: "common.SubjectKind.SUBJECT_KIND_FORUM_ENTRY",
+	4: "common.SubjectKind.SUBJECT_KIND_CHAT_MESSAGE",
+	5: "common.SubjectKind.SUBJECT_KIND_REVIEW_REPLY",
+	6: "common.SubjectKind.SUBJECT_KIND_PRODUCT",
+	7: "common.SubjectKind.SUBJECT_KIND_REVIEW",
+	8: "common.SubjectKind.SUBJECT_KIND_BUYER",
+	9: "common.SubjectKind.SUBJECT_KIND_STORE",
+};
+
+export function commonSubjectKind(v: SubjectKind): UiMessage | undefined {
+	const key = COMMON_SUBJECT_KIND[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
@@ -1425,6 +1435,79 @@ export function moderationEnforcementState(v: EnforcementState): UiMessage | und
 	return { key };
 }
 
+const MODERATION_MEASURE_BASIS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "moderation.MeasureBasis.MEASURE_BASIS_VIOLATION",
+	2: "moderation.MeasureBasis.MEASURE_BASIS_RISK",
+	3: "moderation.MeasureBasis.MEASURE_BASIS_CONTRACT",
+};
+
+export function moderationMeasureBasis(v: MeasureBasis): UiMessage | undefined {
+	const key = MODERATION_MEASURE_BASIS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const MODERATION_MEASURE_REQUEST_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "moderation.MeasureRequestKind.MEASURE_REQUEST_KIND_APPEAL",
+	2: "moderation.MeasureRequestKind.MEASURE_REQUEST_KIND_REMEDIATION",
+};
+
+export function moderationMeasureRequestKind(v: MeasureRequestKind): UiMessage | undefined {
+	const key = MODERATION_MEASURE_REQUEST_KIND[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const MODERATION_MEASURE_REQUEST_KIND_SUBMITTED_NOTE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "moderation.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_APPEAL",
+	2: "moderation.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_REMEDIATION",
+};
+
+export function moderationMeasureRequestKindSubmittedNote(v: MeasureRequestKind): UiMessage | undefined {
+	const key = MODERATION_MEASURE_REQUEST_KIND_SUBMITTED_NOTE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const MODERATION_MEASURE_REQUEST_STATE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "moderation.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING",
+	2: "moderation.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED",
+	3: "moderation.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED",
+	4: "moderation.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED",
+};
+
+export function moderationMeasureRequestState(v: MeasureRequestState): UiMessage | undefined {
+	const key = MODERATION_MEASURE_REQUEST_STATE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const MODERATION_MEASURE_REQUEST_STATE_WITH_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_PENDING",
+	2: "moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_ACCEPTED",
+	3: "moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED",
+};
+
+export function moderationMeasureRequestStateWithKind(v: MeasureRequestState, a: { kind: MeasureRequestKind }): UiMessage | undefined {
+	const key = MODERATION_MEASURE_REQUEST_STATE_WITH_KIND[v];
+	if (key === undefined) return undefined;
+	return { key, values: { kind: MODERATION_MEASURE_REQUEST_KIND_NAME[a.kind] ?? "" } };
+}
+
+const MODERATION_MEASURE_STATE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "moderation.MeasureState.MEASURE_STATE_ISSUED",
+	2: "moderation.MeasureState.MEASURE_STATE_ACTIVE",
+	3: "moderation.MeasureState.MEASURE_STATE_ENDED",
+	4: "moderation.MeasureState.MEASURE_STATE_REVOKED",
+	5: "moderation.MeasureState.MEASURE_STATE_SCHEDULED",
+};
+
+export function moderationMeasureState(v: MeasureState, a: { kind: SellerMeasureKind }): UiMessage | undefined {
+	const key = MODERATION_MEASURE_STATE[v];
+	if (key === undefined) return undefined;
+	return { key, values: { kind: SELLER_MEASURE_KIND_NAME[a.kind] ?? "" } };
+}
+
 export function moderationMyReportItemOutcomeUnset(): UiMessage {
 	return { key: "moderation.MyReportItem.outcome_unset" };
 }
@@ -1443,20 +1526,66 @@ export function moderationReportOutcome(v: ReportOutcome): UiMessage | undefined
 	return { key };
 }
 
-const MODERATION_REPORT_TARGET_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "moderation.ReportTargetKind.REPORT_TARGET_KIND_POST",
-	2: "moderation.ReportTargetKind.REPORT_TARGET_KIND_COMMENT",
-	3: "moderation.ReportTargetKind.REPORT_TARGET_KIND_FORUM_ENTRY",
-	4: "moderation.ReportTargetKind.REPORT_TARGET_KIND_BUYER",
-	5: "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW",
-	6: "moderation.ReportTargetKind.REPORT_TARGET_KIND_CHAT_MESSAGE",
-	7: "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY",
-	8: "moderation.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT",
-	9: "moderation.ReportTargetKind.REPORT_TARGET_KIND_STORE",
+const MODERATION_REVOKE_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "moderation.RevokeReason.REVOKE_REASON_APPEAL_ACCEPTED",
+	2: "moderation.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION",
+	3: "moderation.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION",
+	4: "moderation.RevokeReason.REVOKE_REASON_OTHER",
+	7: "moderation.RevokeReason.REVOKE_REASON_CASCADED",
 };
 
-export function moderationReportTargetKind(v: ReportTargetKind): UiMessage | undefined {
-	const key = MODERATION_REPORT_TARGET_KIND[v];
+export function moderationRevokeReason(v: RevokeReason): UiMessage | undefined {
+	const key = MODERATION_REVOKE_REASON[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const MODERATION_RISK_GROUND: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "moderation.RiskGround.RISK_GROUND_TRANSACTION",
+	2: "moderation.RiskGround.RISK_GROUND_FOOD_SAFETY",
+	3: "moderation.RiskGround.RISK_GROUND_FRAUD",
+	4: "moderation.RiskGround.RISK_GROUND_PERSONAL_DATA",
+	5: "moderation.RiskGround.RISK_GROUND_INFRINGEMENT",
+	6: "moderation.RiskGround.RISK_GROUND_SECURITY",
+	7: "moderation.RiskGround.RISK_GROUND_FULFILLMENT",
+	8: "moderation.RiskGround.RISK_GROUND_EXTERNAL_ORDER",
+};
+
+export function moderationRiskGround(v: RiskGround): UiMessage | undefined {
+	const key = MODERATION_RISK_GROUND[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const MODERATION_TERMINATION_GROUND: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "moderation.TerminationGround.TERMINATION_GROUND_NOTICE",
+	2: "moderation.TerminationGround.TERMINATION_GROUND_MATERIAL_BREACH",
+	3: "moderation.TerminationGround.TERMINATION_GROUND_CEASED_BUSINESS",
+	4: "moderation.TerminationGround.TERMINATION_GROUND_DISSOLUTION",
+	5: "moderation.TerminationGround.TERMINATION_GROUND_BANKRUPTCY",
+	6: "moderation.TerminationGround.TERMINATION_GROUND_LICENSE_REVOKED",
+	7: "moderation.TerminationGround.TERMINATION_GROUND_FOOD_SAFETY_INCIDENT",
+	8: "moderation.TerminationGround.TERMINATION_GROUND_FRAUD",
+	9: "moderation.TerminationGround.TERMINATION_GROUND_PLATFORM_SECURITY",
+	10: "moderation.TerminationGround.TERMINATION_GROUND_OTHER_SERIOUS",
+	11: "moderation.TerminationGround.TERMINATION_GROUND_LINKED_ACCOUNT",
+};
+
+export function moderationTerminationGround(v: TerminationGround): UiMessage | undefined {
+	const key = MODERATION_TERMINATION_GROUND[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const MODERATION_VIOLATION_SEVERITY: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "moderation.ViolationSeverity.VIOLATION_SEVERITY_LOW",
+	2: "moderation.ViolationSeverity.VIOLATION_SEVERITY_MEDIUM",
+	3: "moderation.ViolationSeverity.VIOLATION_SEVERITY_HIGH",
+	4: "moderation.ViolationSeverity.VIOLATION_SEVERITY_CRITICAL",
+};
+
+export function moderationViolationSeverity(v: ViolationSeverity): UiMessage | undefined {
+	const key = MODERATION_VIOLATION_SEVERITY[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
@@ -2319,24 +2448,6 @@ export function reviewReviewAuthorAnonymousName(): UiMessage {
 	return { key: "review.ReviewAuthor.anonymous_name" };
 }
 
-const SELLER_CONTENT_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.ContentKind.CONTENT_KIND_POST",
-	2: "seller.ContentKind.CONTENT_KIND_COMMENT",
-	3: "seller.ContentKind.CONTENT_KIND_FORUM_ENTRY",
-	4: "seller.ContentKind.CONTENT_KIND_CHAT_MESSAGE",
-	5: "seller.ContentKind.CONTENT_KIND_REVIEW_REPLY",
-	6: "seller.ContentKind.CONTENT_KIND_PRODUCT",
-	7: "seller.ContentKind.CONTENT_KIND_REVIEW",
-	8: "seller.ContentKind.CONTENT_KIND_BUYER",
-	9: "seller.ContentKind.CONTENT_KIND_STORE",
-};
-
-export function sellerContentKind(v: ContentKind): UiMessage | undefined {
-	const key = SELLER_CONTENT_KIND[v];
-	if (key === undefined) return undefined;
-	return { key };
-}
-
 const SELLER_INQUIRY_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "seller.InquiryKind.INQUIRY_KIND_RECORDS",
 	2: "seller.InquiryKind.INQUIRY_KIND_EXPLANATION",
@@ -2424,13 +2535,13 @@ export function sellerMeasureMetaKind(a: { kind: SellerMeasureKind }): UiMessage
 }
 
 export function sellerMeasureMetaSeverity(a: { severity: ViolationSeverity }): UiMessage | undefined {
-	const severityKey = SELLER_VIOLATION_SEVERITY[a.severity];
+	const severityKey = MODERATION_VIOLATION_SEVERITY[a.severity];
 	if (severityKey === undefined) return undefined;
 	return { key: "seller.Measure.meta_severity", values: { severity: { key: severityKey } } };
 }
 
 export function sellerMeasureMetaTerminationGround(a: { ground: TerminationGround }): UiMessage | undefined {
-	const groundKey = SELLER_TERMINATION_GROUND[a.ground];
+	const groundKey = MODERATION_TERMINATION_GROUND[a.ground];
 	if (groundKey === undefined) return undefined;
 	return { key: "seller.Measure.meta_termination_ground", values: { ground: { key: groundKey } } };
 }
@@ -2476,7 +2587,7 @@ export function sellerMeasureTitleFallback(): UiMessage {
 }
 
 export function sellerMeasureTitleRisk(a: { ground: RiskGround }): UiMessage | undefined {
-	const groundKey = SELLER_RISK_GROUND[a.ground];
+	const groundKey = MODERATION_RISK_GROUND[a.ground];
 	if (groundKey === undefined) return undefined;
 	return { key: "seller.Measure.title_risk", values: { ground: { key: groundKey } } };
 }
@@ -2487,18 +2598,6 @@ export function sellerMeasureTitleRiskFallback(): UiMessage {
 
 export function sellerMeasureViewContentLink(): UiMessage {
 	return { key: "seller.Measure.view_content_link" };
-}
-
-const SELLER_MEASURE_BASIS: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.MeasureBasis.MEASURE_BASIS_VIOLATION",
-	2: "seller.MeasureBasis.MEASURE_BASIS_RISK",
-	3: "seller.MeasureBasis.MEASURE_BASIS_CONTRACT",
-};
-
-export function sellerMeasureBasis(v: MeasureBasis): UiMessage | undefined {
-	const key = SELLER_MEASURE_BASIS[v];
-	if (key === undefined) return undefined;
-	return { key };
 }
 
 const SELLER_MEASURE_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
@@ -2516,67 +2615,6 @@ export function sellerMeasureKind(v: SellerMeasureKind): UiMessage | undefined {
 
 export function sellerMeasureRequestReplyNote(a: { reason: string }): UiMessage {
 	return { key: "seller.MeasureRequest.reply_note", values: { reason: a.reason } };
-}
-
-const SELLER_MEASURE_REQUEST_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.MeasureRequestKind.MEASURE_REQUEST_KIND_APPEAL",
-	2: "seller.MeasureRequestKind.MEASURE_REQUEST_KIND_REMEDIATION",
-};
-
-export function sellerMeasureRequestKind(v: MeasureRequestKind): UiMessage | undefined {
-	const key = SELLER_MEASURE_REQUEST_KIND[v];
-	if (key === undefined) return undefined;
-	return { key };
-}
-
-const SELLER_MEASURE_REQUEST_KIND_SUBMITTED_NOTE: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_APPEAL",
-	2: "seller.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_REMEDIATION",
-};
-
-export function sellerMeasureRequestKindSubmittedNote(v: MeasureRequestKind): UiMessage | undefined {
-	const key = SELLER_MEASURE_REQUEST_KIND_SUBMITTED_NOTE[v];
-	if (key === undefined) return undefined;
-	return { key };
-}
-
-const SELLER_MEASURE_REQUEST_STATE: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING",
-	2: "seller.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED",
-	3: "seller.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED",
-	4: "seller.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED",
-};
-
-export function sellerMeasureRequestState(v: MeasureRequestState): UiMessage | undefined {
-	const key = SELLER_MEASURE_REQUEST_STATE[v];
-	if (key === undefined) return undefined;
-	return { key };
-}
-
-const SELLER_MEASURE_REQUEST_STATE_WITH_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_PENDING",
-	2: "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_ACCEPTED",
-	3: "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED",
-};
-
-export function sellerMeasureRequestStateWithKind(v: MeasureRequestState, a: { kind: MeasureRequestKind }): UiMessage | undefined {
-	const key = SELLER_MEASURE_REQUEST_STATE_WITH_KIND[v];
-	if (key === undefined) return undefined;
-	return { key, values: { kind: SELLER_MEASURE_REQUEST_KIND_NAME[a.kind] ?? "" } };
-}
-
-const SELLER_MEASURE_STATE: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.MeasureState.MEASURE_STATE_ISSUED",
-	2: "seller.MeasureState.MEASURE_STATE_ACTIVE",
-	3: "seller.MeasureState.MEASURE_STATE_ENDED",
-	4: "seller.MeasureState.MEASURE_STATE_REVOKED",
-	5: "seller.MeasureState.MEASURE_STATE_SCHEDULED",
-};
-
-export function sellerMeasureState(v: MeasureState, a: { kind: SellerMeasureKind }): UiMessage | undefined {
-	const key = SELLER_MEASURE_STATE[v];
-	if (key === undefined) return undefined;
-	return { key, values: { kind: SELLER_MEASURE_KIND_NAME[a.kind] ?? "" } };
 }
 
 const SELLER_ONBOARDING_ACTION_BUTTON: Readonly<Partial<Record<number, UiTextKey>>> = {
@@ -2636,37 +2674,6 @@ export function sellerPaymentAccountPayoutsInactiveNote(): UiMessage {
 	return { key: "seller.PaymentAccount.payouts_inactive_note" };
 }
 
-const SELLER_REVOKE_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.RevokeReason.REVOKE_REASON_APPEAL_ACCEPTED",
-	2: "seller.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION",
-	3: "seller.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION",
-	4: "seller.RevokeReason.REVOKE_REASON_OTHER",
-	7: "seller.RevokeReason.REVOKE_REASON_CASCADED",
-};
-
-export function sellerRevokeReason(v: RevokeReason): UiMessage | undefined {
-	const key = SELLER_REVOKE_REASON[v];
-	if (key === undefined) return undefined;
-	return { key };
-}
-
-const SELLER_RISK_GROUND: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.RiskGround.RISK_GROUND_TRANSACTION",
-	2: "seller.RiskGround.RISK_GROUND_FOOD_SAFETY",
-	3: "seller.RiskGround.RISK_GROUND_FRAUD",
-	4: "seller.RiskGround.RISK_GROUND_PERSONAL_DATA",
-	5: "seller.RiskGround.RISK_GROUND_INFRINGEMENT",
-	6: "seller.RiskGround.RISK_GROUND_SECURITY",
-	7: "seller.RiskGround.RISK_GROUND_FULFILLMENT",
-	8: "seller.RiskGround.RISK_GROUND_EXTERNAL_ORDER",
-};
-
-export function sellerRiskGround(v: RiskGround): UiMessage | undefined {
-	const key = SELLER_RISK_GROUND[v];
-	if (key === undefined) return undefined;
-	return { key };
-}
-
 const SELLER_SELLER_REQUIREMENT: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "seller.SellerRequirement.SELLER_REQUIREMENT_STORE_ACTIVE",
 	2: "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_SUSPENDED",
@@ -2704,39 +2711,6 @@ const SELLER_STORE_FIELD: Readonly<Partial<Record<number, UiTextKey>>> = {
 
 export function sellerStoreField(v: StoreField): UiMessage | undefined {
 	const key = SELLER_STORE_FIELD[v];
-	if (key === undefined) return undefined;
-	return { key };
-}
-
-const SELLER_TERMINATION_GROUND: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.TerminationGround.TERMINATION_GROUND_NOTICE",
-	2: "seller.TerminationGround.TERMINATION_GROUND_MATERIAL_BREACH",
-	3: "seller.TerminationGround.TERMINATION_GROUND_CEASED_BUSINESS",
-	4: "seller.TerminationGround.TERMINATION_GROUND_DISSOLUTION",
-	5: "seller.TerminationGround.TERMINATION_GROUND_BANKRUPTCY",
-	6: "seller.TerminationGround.TERMINATION_GROUND_LICENSE_REVOKED",
-	7: "seller.TerminationGround.TERMINATION_GROUND_FOOD_SAFETY_INCIDENT",
-	8: "seller.TerminationGround.TERMINATION_GROUND_FRAUD",
-	9: "seller.TerminationGround.TERMINATION_GROUND_PLATFORM_SECURITY",
-	10: "seller.TerminationGround.TERMINATION_GROUND_OTHER_SERIOUS",
-	11: "seller.TerminationGround.TERMINATION_GROUND_LINKED_ACCOUNT",
-};
-
-export function sellerTerminationGround(v: TerminationGround): UiMessage | undefined {
-	const key = SELLER_TERMINATION_GROUND[v];
-	if (key === undefined) return undefined;
-	return { key };
-}
-
-const SELLER_VIOLATION_SEVERITY: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.ViolationSeverity.VIOLATION_SEVERITY_LOW",
-	2: "seller.ViolationSeverity.VIOLATION_SEVERITY_MEDIUM",
-	3: "seller.ViolationSeverity.VIOLATION_SEVERITY_HIGH",
-	4: "seller.ViolationSeverity.VIOLATION_SEVERITY_CRITICAL",
-};
-
-export function sellerViolationSeverity(v: ViolationSeverity): UiMessage | undefined {
-	const key = SELLER_VIOLATION_SEVERITY[v];
 	if (key === undefined) return undefined;
 	return { key };
 }

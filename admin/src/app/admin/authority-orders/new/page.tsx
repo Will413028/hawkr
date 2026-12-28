@@ -1,17 +1,16 @@
 "use client";
 
 import { useMutation } from "@connectrpc/connect-query";
-import { AuthorityOrderKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
-import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-
-import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
-import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import {
 	type RequestIdSlot,
 	requestIdFor,
-	toLocalInput,
-} from "@/app/admin/merchants/[id]/measure";
+} from "@hawkr/api/connect/request-id";
+import { AuthorityOrderKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
+import { toLocalInput } from "@/app/admin/merchants/[id]/measure";
 import { Button } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import {

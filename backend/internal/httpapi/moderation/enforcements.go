@@ -11,7 +11,6 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1/moderationv1alpha1connect"
-	sellerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -154,7 +153,7 @@ func (h *App) enforcementsPB(ctx context.Context, items []moderation.Enforcement
 		}
 		if a := it.Appeal; a != nil {
 			row.Appeal = &pb.EnforcementAppeal{
-				State: rpc.EnumToProto[sellerpb.MeasureRequestState](a.State), Reason: a.Reason,
+				State: rpc.EnumToProto[pb.MeasureRequestState](a.State), Reason: a.Reason,
 				SubmitTime: timestamppb.New(a.SubmittedAt), DecisionReason: a.DecisionReason,
 			}
 			if a.DecidedAt != nil {
@@ -179,7 +178,7 @@ func (h *App) hiddenDetails(ctx context.Context, items []moderation.Enforcement)
 	}
 	out := map[uuid.UUID]hiddenDetail{}
 	add := func(hideID uuid.UUID, kind moderation.TargetKind, contentID uuid.UUID, body, reason string, postID *uuid.UUID, storeID *int64) {
-		content := &pb.HiddenEnforcementContent{Kind: rpc.EnumToProto[pb.ReportTargetKind](kind), ContentId: contentID.String(), Body: body}
+		content := &pb.HiddenEnforcementContent{Kind: rpc.EnumToProto[commonpb.SubjectKind](kind), ContentId: contentID.String(), Body: body}
 		if postID != nil {
 			id := postID.String()
 			content.PostId = &id

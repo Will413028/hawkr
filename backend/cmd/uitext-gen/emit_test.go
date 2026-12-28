@@ -103,7 +103,7 @@ func TestPolicyApplicabilityOutputsUseContractEnums(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(tsSrc, "export function assessableFor(kind: ContentKind)") ||
+	if !strings.Contains(tsSrc, "export function assessableFor(kind: SubjectKind)") ||
 		!strings.Contains(tsSrc, "allStoreGovernanceCategories") ||
 		!strings.Contains(tsSrc, "communityAssessableCategories") {
 		t.Errorf("TS 適用輸出缺公開清單或查詢函式：\n%s", tsSrc)

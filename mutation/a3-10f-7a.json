@@ -13,7 +13,7 @@
    "id": "website-validate-accepts-any-category",
    "stack": "website",
    "file": "website/features/report/report-logic.ts",
-   "old": "!categoriesFor(draft.targetKind).includes(draft.category)",
+   "old": "!reporterSelectableFor(draft.targetKind).includes(draft.category)",
    "new": "false",
    "test": "features/report/report-logic.unit.test.ts rejects categories that do not apply to the reported target",
    "why": "The draft check stops rejecting categories outside the accepted list."

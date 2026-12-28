@@ -369,7 +369,7 @@
     },
     "common.PolicyCategory.POLICY_CATEGORY_HATE": {
       "message": "仇恨或歧視言論",
-      "description": "仇恨或歧視言論：以身分、族群或特徵攻擊他人。內容下架適用種類見 applicable_content_kinds option。"
+      "description": "仇恨或歧視言論：以身分、族群或特徵攻擊他人。內容下架適用種類見 applicable_subject_kinds option。"
     },
     "common.PolicyCategory.POLICY_CATEGORY_IMPERSONATION": {
       "message": "冒用或誤導交易主體",
@@ -393,11 +393,11 @@
     },
     "common.PolicyCategory.POLICY_CATEGORY_PLATFORM_ABUSE": {
       "message": "干擾或濫用平台",
-      "description": "干擾、探測或破壞平台與資訊安全，或以爬蟲、自動化不當取得資料（第十六條第 6、7 款）。適用內容種類見 applicable_content_kinds option。"
+      "description": "干擾、探測或破壞平台與資訊安全，或以爬蟲、自動化不當取得資料（第十六條第 6、7 款）。適用內容種類見 applicable_subject_kinds option。"
     },
     "common.PolicyCategory.POLICY_CATEGORY_PRIVACY": {
       "message": "不當使用個人資料",
-      "description": "未經授權蒐集、利用、揭露或出售買家個人資料（第十六條第 4 款）。適用內容種類見 applicable_content_kinds option。"
+      "description": "未經授權蒐集、利用、揭露或出售買家個人資料（第十六條第 4 款）。適用內容種類見 applicable_subject_kinds option。"
     },
     "common.PolicyCategory.POLICY_CATEGORY_PROHIBITED_GOODS": {
       "message": "違法或禁售商品",
@@ -405,7 +405,7 @@
     },
     "common.PolicyCategory.POLICY_CATEGORY_SEXUAL_CONTENT": {
       "message": "色情或性相關內容",
-      "description": "色情、裸露或性暴力內容。內容下架適用種類見 applicable_content_kinds option。"
+      "description": "色情、裸露或性暴力內容。內容下架適用種類見 applicable_subject_kinds option。"
     },
     "common.PolicyCategory.POLICY_CATEGORY_SPAM": {
       "message": "垃圾訊息",
@@ -430,6 +430,42 @@
     "common.StoreCardStatus.STORE_CARD_STATUS_PAUSED": {
       "message": "暫停營業",
       "description": "暫停：沒有關閉，但此刻不可公開曝光（停權、等待刪除、身分認證未核准或收款帳戶還不能收款、缺店名或 logo 或所在地）。"
+    },
+    "common.SubjectKind.SUBJECT_KIND_BUYER": {
+      "message": "使用者",
+      "description": "買家；id 是買家的 ID。"
+    },
+    "common.SubjectKind.SUBJECT_KIND_CHAT_MESSAGE": {
+      "message": "聊天訊息",
+      "description": "買家與店家之間的一則聊天訊息；id 是訊息 ID。"
+    },
+    "common.SubjectKind.SUBJECT_KIND_COMMENT": {
+      "message": "留言",
+      "description": "貼文底下的留言。"
+    },
+    "common.SubjectKind.SUBJECT_KIND_FORUM_ENTRY": {
+      "message": "討論區留言",
+      "description": "討論區留言。"
+    },
+    "common.SubjectKind.SUBJECT_KIND_POST": {
+      "message": "貼文",
+      "description": "貼文。"
+    },
+    "common.SubjectKind.SUBJECT_KIND_PRODUCT": {
+      "message": "商品",
+      "description": "SubjectKind 是被檢舉與被處分對象的種類。內容下架只收社群內容、聊天訊息、評價回覆與商品，其餘由伺服器拒絕。（值 SUBJECT_KIND_PRODUCT）"
+    },
+    "common.SubjectKind.SUBJECT_KIND_REVIEW": {
+      "message": "評價",
+      "description": "買家寫的評價；id 是評價 ID。"
+    },
+    "common.SubjectKind.SUBJECT_KIND_REVIEW_REPLY": {
+      "message": "評價回覆",
+      "description": "店家對評價的回覆；id 是評價 ID（回覆沒有自己的 ID）。"
+    },
+    "common.SubjectKind.SUBJECT_KIND_STORE": {
+      "message": "店家",
+      "description": "SubjectKind 是被檢舉與被處分對象的種類。內容下架只收社群內容、聊天訊息、評價回覆與商品，其餘由伺服器拒絕。（值 SUBJECT_KIND_STORE）"
     },
     "common.Unit.UNIT_BOX": {
       "message": "箱",
@@ -1061,6 +1097,103 @@
       "description": "處分狀態：平台已撤銷。",
       "descriptionOverride": "處分狀態：平台已撤銷。"
     },
+    "moderation.MeasureBasis.MEASURE_BASIS_CONTRACT": {
+      "message": "契約條款",
+      "description": "終止合作依據賣家合作條款第 21 條；也用於尚未確認的內容比對自動下架。"
+    },
+    "moderation.MeasureBasis.MEASURE_BASIS_RISK": {
+      "message": "風險",
+      "description": "MeasureBasis 是措施的依據：VIOLATION 依據違規的認定（有固定期間的處分），RISK 依據條款第 17.1 條的風險類型或第 17.5 條\n的外部要求（沒有固定期間時由平台定期複審），CONTRACT 依據契約條款（只配終止合作，無過錯或與認定無關）。（值 MEASURE_BASIS_RISK）"
+    },
+    "moderation.MeasureBasis.MEASURE_BASIS_VIOLATION": {
+      "message": "違規認定",
+      "description": "MeasureBasis 是措施的依據：VIOLATION 依據違規的認定（有固定期間的處分），RISK 依據條款第 17.1 條的風險類型或第 17.5 條\n的外部要求（沒有固定期間時由平台定期複審），CONTRACT 依據契約條款（只配終止合作，無過錯或與認定無關）。（值 MEASURE_BASIS_VIOLATION）"
+    },
+    "moderation.MeasureRequestKind.MEASURE_REQUEST_KIND_APPEAL": {
+      "message": "申覆",
+      "description": "對措施本身的決定提出異議；接受時措施撤銷、效果解除。"
+    },
+    "moderation.MeasureRequestKind.MEASURE_REQUEST_KIND_REMEDIATION": {
+      "message": "解除請求",
+      "description": "完成補救後請求解除（只有 RISK 依據的措施）；接受時措施結束（state 變 ENDED、期間結束在接受的當下），不是撤銷，\n措施的依據與認定都不變，仍可申覆。"
+    },
+    "moderation.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_APPEAL": {
+      "message": "已提交申覆，請等候平台複核。",
+      "description": "請求已提交、等候平台複核的說明行。（值 MEASURE_REQUEST_KIND_APPEAL）"
+    },
+    "moderation.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_REMEDIATION": {
+      "message": "已提交解除請求，請等候平台複核。",
+      "description": "請求已提交、等候平台複核的說明行。（值 MEASURE_REQUEST_KIND_REMEDIATION）"
+    },
+    "moderation.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED": {
+      "message": "已通過",
+      "description": "MeasureRequestState 是措施上請求（申覆與解除請求）的狀態；由伺服器推導（措施已不在生效中而仍待處理的解除請求是 CLOSED，見\nMeasureRequestCloseCause）。ACCEPTED 的效果看 MeasureRequest.kind。（值 MEASURE_REQUEST_STATE_ACCEPTED）"
+    },
+    "moderation.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED": {
+      "message": "已結案",
+      "description": "請求沒有經裁定就結案，原因看 MeasureRequest.close_cause。"
+    },
+    "moderation.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING": {
+      "message": "審核中",
+      "description": "MeasureRequestState 是措施上請求（申覆與解除請求）的狀態；由伺服器推導（措施已不在生效中而仍待處理的解除請求是 CLOSED，見\nMeasureRequestCloseCause）。ACCEPTED 的效果看 MeasureRequest.kind。（值 MEASURE_REQUEST_STATE_PENDING）"
+    },
+    "moderation.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED": {
+      "message": "已駁回",
+      "description": "MeasureRequestState 是措施上請求（申覆與解除請求）的狀態；由伺服器推導（措施已不在生效中而仍待處理的解除請求是 CLOSED，見\nMeasureRequestCloseCause）。ACCEPTED 的效果看 MeasureRequest.kind。（值 MEASURE_REQUEST_STATE_REJECTED）"
+    },
+    "moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_ACCEPTED": {
+      "message": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆已通過} MEASURE_REQUEST_KIND_REMEDIATION {解除請求已通過} other {請求已通過}}",
+      "params": {
+        "kind": {
+          "enum": "moderation.MeasureRequestKind"
+        }
+      },
+      "description": "請求的種類與狀態合成的狀態標籤。（值 MEASURE_REQUEST_STATE_ACCEPTED）"
+    },
+    "moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_PENDING": {
+      "message": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆審核中} MEASURE_REQUEST_KIND_REMEDIATION {解除請求審核中} other {請求審核中}}",
+      "params": {
+        "kind": {
+          "enum": "moderation.MeasureRequestKind"
+        }
+      },
+      "description": "請求的種類與狀態合成的狀態標籤。（值 MEASURE_REQUEST_STATE_PENDING）"
+    },
+    "moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED": {
+      "message": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆已駁回} MEASURE_REQUEST_KIND_REMEDIATION {解除請求已駁回} other {請求已駁回}}",
+      "params": {
+        "kind": {
+          "enum": "moderation.MeasureRequestKind"
+        }
+      },
+      "description": "請求的種類與狀態合成的狀態標籤。（值 MEASURE_REQUEST_STATE_REJECTED）"
+    },
+    "moderation.MeasureState.MEASURE_STATE_ACTIVE": {
+      "message": "{kind, select, MEASURE_KIND_SUSPENSION {停權中} MEASURE_KIND_TERMINATION {合作已終止} other {生效中}}",
+      "params": {
+        "kind": {
+          "enum": "seller.MeasureKind"
+        }
+      },
+      "description": "停權生效中。終止合作生效後（含店家已關閉）也是 ACTIVE。\nkind 是同一筆措施的 MeasureKind。",
+      "note": "kind 是同一筆措施的 MeasureKind。"
+    },
+    "moderation.MeasureState.MEASURE_STATE_ENDED": {
+      "message": "已結束",
+      "description": "停權已結束（到期或平台結束）。"
+    },
+    "moderation.MeasureState.MEASURE_STATE_ISSUED": {
+      "message": "已發出",
+      "description": "警告或內容下架，未撤銷（不是「生效中」，沒有限制）。"
+    },
+    "moderation.MeasureState.MEASURE_STATE_REVOKED": {
+      "message": "已撤銷",
+      "description": "措施已撤銷。"
+    },
+    "moderation.MeasureState.MEASURE_STATE_SCHEDULED": {
+      "message": "預定生效",
+      "description": "已建立、還沒到開始時間（period.start_time 在未來）；目前只有預告終止（TerminationGround.NOTICE）。此時帳號不受限制。\n預告期內店家關閉，措施直接變 ENDED，不會變 ACTIVE。"
+    },
     "moderation.MyReportItem.outcome_unset": {
       "message": "審核中",
       "description": "檢舉還沒有結果（outcome 沒有設值）時，結果欄位顯示的文字。"
@@ -1085,41 +1218,119 @@
       "message": "已處理（違規）",
       "description": "案件認定違規。"
     },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_BUYER": {
-      "message": "使用者",
-      "description": "買家；id 是買家的 ID。"
+    "moderation.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION": {
+      "message": "平台更正",
+      "description": "平台更正誤判。"
     },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_CHAT_MESSAGE": {
-      "message": "聊天訊息",
-      "description": "買家與店家之間的一則聊天訊息；id 是訊息 ID。"
+    "moderation.RevokeReason.REVOKE_REASON_APPEAL_ACCEPTED": {
+      "message": "申覆成立",
+      "description": "接受申覆；只由裁定申覆寫入。"
     },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_COMMENT": {
-      "message": "留言",
-      "description": "ReportTargetKind 是檢舉對象的種類。（值 REPORT_TARGET_KIND_COMMENT）"
+    "moderation.RevokeReason.REVOKE_REASON_CASCADED": {
+      "message": "依據的處分已撤銷",
+      "description": "本措施衍生自另一筆措施或其認定（關聯帳號、內容比對、引用認定），根措施撤銷時一併撤銷；只由連帶撤銷寫入。",
+      "descriptionOverride": "本措施衍生自另一筆措施或其認定（關聯帳號、內容比對、引用認定），根措施撤銷時一併撤銷；只由連帶撤銷寫入。"
     },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_FORUM_ENTRY": {
-      "message": "討論區留言",
-      "description": "ReportTargetKind 是檢舉對象的種類。（值 REPORT_TARGET_KIND_FORUM_ENTRY）"
+    "moderation.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION": {
+      "message": "主管機關或法院的決定",
+      "description": "主管機關或法院的決定。"
     },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_POST": {
-      "message": "貼文",
-      "description": "ReportTargetKind 是檢舉對象的種類。（值 REPORT_TARGET_KIND_POST）"
+    "moderation.RevokeReason.REVOKE_REASON_OTHER": {
+      "message": "其他",
+      "description": "其他原因。"
     },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT": {
-      "message": "商品",
-      "description": "ReportTargetKind 是檢舉對象的種類。（值 REPORT_TARGET_KIND_PRODUCT）"
+    "moderation.RiskGround.RISK_GROUND_EXTERNAL_ORDER": {
+      "message": "主管機關或司法機關的要求",
+      "description": "主管機關或司法機關的要求（第 17.5 條）。"
     },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW": {
-      "message": "評價",
-      "description": "買家寫的評價；id 是評價 ID。"
+    "moderation.RiskGround.RISK_GROUND_FOOD_SAFETY": {
+      "message": "食品安全",
+      "description": "食品安全風險。"
     },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY": {
-      "message": "評價回覆",
-      "description": "店家對評價的回覆；id 是評價 ID（回覆沒有自己的 ID）。"
+    "moderation.RiskGround.RISK_GROUND_FRAUD": {
+      "message": "詐欺",
+      "description": "詐欺風險。"
     },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_STORE": {
-      "message": "店家",
-      "description": "ReportTargetKind 是檢舉對象的種類。（值 REPORT_TARGET_KIND_STORE）"
+    "moderation.RiskGround.RISK_GROUND_FULFILLMENT": {
+      "message": "履約",
+      "description": "履約風險。"
+    },
+    "moderation.RiskGround.RISK_GROUND_INFRINGEMENT": {
+      "message": "侵權",
+      "description": "侵權風險。"
+    },
+    "moderation.RiskGround.RISK_GROUND_PERSONAL_DATA": {
+      "message": "個人資料",
+      "description": "個人資料風險。"
+    },
+    "moderation.RiskGround.RISK_GROUND_SECURITY": {
+      "message": "資安",
+      "description": "資安風險。"
+    },
+    "moderation.RiskGround.RISK_GROUND_TRANSACTION": {
+      "message": "交易風險",
+      "description": "交易風險。"
+    },
+    "moderation.TerminationGround.TERMINATION_GROUND_BANKRUPTCY": {
+      "message": "破產",
+      "description": "第 21.3 條，立即生效。"
+    },
+    "moderation.TerminationGround.TERMINATION_GROUND_CEASED_BUSINESS": {
+      "message": "停業",
+      "description": "第 21.3 條，立即生效。"
+    },
+    "moderation.TerminationGround.TERMINATION_GROUND_DISSOLUTION": {
+      "message": "解散",
+      "description": "第 21.3 條，立即生效。"
+    },
+    "moderation.TerminationGround.TERMINATION_GROUND_FOOD_SAFETY_INCIDENT": {
+      "message": "重大食安事件",
+      "description": "第 21.3 條，立即生效。"
+    },
+    "moderation.TerminationGround.TERMINATION_GROUND_FRAUD": {
+      "message": "詐欺事件",
+      "description": "第 21.3 條，立即生效。"
+    },
+    "moderation.TerminationGround.TERMINATION_GROUND_LICENSE_REVOKED": {
+      "message": "必要許可遭撤銷",
+      "description": "第 21.3 條，立即生效。"
+    },
+    "moderation.TerminationGround.TERMINATION_GROUND_LINKED_ACCOUNT": {
+      "message": "關聯帳號",
+      "description": "與另一個帳號的終止（來源措施）使用同一個統一編號，立即生效；來源措施撤銷時一併撤銷（RevokeReason.CASCADED）。賣家可對這筆單獨申覆。",
+      "descriptionOverride": "與另一個帳號的終止（來源措施）使用同一個統一編號，立即生效；來源措施撤銷時一併撤銷（RevokeReason.CASCADED）。賣家可對這筆單獨申覆。"
+    },
+    "moderation.TerminationGround.TERMINATION_GROUND_MATERIAL_BREACH": {
+      "message": "重大違約未改善",
+      "description": "第 21.3 條第 1 款，立即生效。依據是 VIOLATION，至少引用一筆已存在 7 日以上、未撤銷的認定。"
+    },
+    "moderation.TerminationGround.TERMINATION_GROUND_NOTICE": {
+      "message": "預告終止",
+      "description": "甲方預告終止，建立後 30 日生效（period.start_time）；預告期間店家照常營業，賣家可申覆。無過錯，\n依據是 CONTRACT；不禁止賣家日後重新申請開店，不取身分快照。"
+    },
+    "moderation.TerminationGround.TERMINATION_GROUND_OTHER_SERIOUS": {
+      "message": "其他嚴重影響履約的情形",
+      "description": "第 21.3 條，立即生效。"
+    },
+    "moderation.TerminationGround.TERMINATION_GROUND_PLATFORM_SECURITY": {
+      "message": "危害平台安全",
+      "description": "第 21.3 條，立即生效。"
+    },
+    "moderation.ViolationSeverity.VIOLATION_SEVERITY_CRITICAL": {
+      "message": "嚴重",
+      "description": "ViolationSeverity 是認定套用的嚴重度，也是案件的嚴重度（開案時決定，之後只經 ChangeCaseSeverity 修改）。（值 VIOLATION_SEVERITY_CRITICAL）"
+    },
+    "moderation.ViolationSeverity.VIOLATION_SEVERITY_HIGH": {
+      "message": "高",
+      "description": "ViolationSeverity 是認定套用的嚴重度，也是案件的嚴重度（開案時決定，之後只經 ChangeCaseSeverity 修改）。（值 VIOLATION_SEVERITY_HIGH）"
+    },
+    "moderation.ViolationSeverity.VIOLATION_SEVERITY_LOW": {
+      "message": "低",
+      "description": "ViolationSeverity 是認定套用的嚴重度，也是案件的嚴重度（開案時決定，之後只經 ChangeCaseSeverity 修改）。（值 VIOLATION_SEVERITY_LOW）"
+    },
+    "moderation.ViolationSeverity.VIOLATION_SEVERITY_MEDIUM": {
+      "message": "中",
+      "description": "ViolationSeverity 是認定套用的嚴重度，也是案件的嚴重度（開案時決定，之後只經 ChangeCaseSeverity 修改）。（值 VIOLATION_SEVERITY_MEDIUM）"
     },
     "notification.NotificationCategory.NOTIFICATION_CATEGORY_ACCOUNT": {
       "message": "帳號與治理",
@@ -2458,42 +2669,6 @@
       "message": "匿名會員",
       "description": "評價作者沒有設定暱稱（name 未設）時顯示的名稱。"
     },
-    "seller.ContentKind.CONTENT_KIND_BUYER": {
-      "message": "買家",
-      "description": "ContentKind 是內容下架措施對象的種類，對應社群內容的三種寫入。（值 CONTENT_KIND_BUYER）"
-    },
-    "seller.ContentKind.CONTENT_KIND_CHAT_MESSAGE": {
-      "message": "聊天訊息",
-      "description": "店家寄出的聊天訊息。"
-    },
-    "seller.ContentKind.CONTENT_KIND_COMMENT": {
-      "message": "留言",
-      "description": "貼文底下的留言。"
-    },
-    "seller.ContentKind.CONTENT_KIND_FORUM_ENTRY": {
-      "message": "討論區留言",
-      "description": "討論區留言。"
-    },
-    "seller.ContentKind.CONTENT_KIND_POST": {
-      "message": "貼文",
-      "description": "店家貼文。"
-    },
-    "seller.ContentKind.CONTENT_KIND_PRODUCT": {
-      "message": "商品",
-      "description": "ContentKind 是內容下架措施對象的種類，對應社群內容的三種寫入。（值 CONTENT_KIND_PRODUCT）"
-    },
-    "seller.ContentKind.CONTENT_KIND_REVIEW": {
-      "message": "評價",
-      "description": "ContentKind 是內容下架措施對象的種類，對應社群內容的三種寫入。（值 CONTENT_KIND_REVIEW）"
-    },
-    "seller.ContentKind.CONTENT_KIND_REVIEW_REPLY": {
-      "message": "評價回覆",
-      "description": "店家對評價的回覆（ID 是評價的 ID）。"
-    },
-    "seller.ContentKind.CONTENT_KIND_STORE": {
-      "message": "店家",
-      "description": "ContentKind 是內容下架措施對象的種類，對應社群內容的三種寫入。（值 CONTENT_KIND_STORE）"
-    },
     "seller.InquiryKind.INQUIRY_KIND_EXPLANATION": {
       "message": "請說明",
       "description": "請說明。"
@@ -2626,7 +2801,7 @@
       "message": "嚴重程度：{severity}",
       "params": {
         "severity": {
-          "noun": "seller.ViolationSeverity"
+          "noun": "moderation.ViolationSeverity"
         }
       },
       "description": "措施資訊列的一段：認定的嚴重程度。severity 是嚴重程度的名詞。"
@@ -2635,7 +2810,7 @@
       "message": "事由：{ground}",
       "params": {
         "ground": {
-          "noun": "seller.TerminationGround"
+          "noun": "moderation.TerminationGround"
         }
       },
       "description": "措施資訊列的一段：終止合作的事由。ground 是終止事由的名詞。"
@@ -2717,7 +2892,7 @@
       "message": "風險：{ground}",
       "params": {
         "ground": {
-          "noun": "seller.RiskGround"
+          "noun": "moderation.RiskGround"
         }
       },
       "description": "依據是風險類型的措施的標題。ground 是風險類型的名詞（同語系、同受眾）。"
@@ -2729,18 +2904,6 @@
     "seller.Measure.view_content_link": {
       "message": "查看貼文",
       "description": "被下架內容的連結文字（貼文、留言與討論區留言共用）。"
-    },
-    "seller.MeasureBasis.MEASURE_BASIS_CONTRACT": {
-      "message": "契約條款",
-      "description": "終止合作依據賣家合作條款第 21 條；也用於尚未確認的內容比對自動下架。"
-    },
-    "seller.MeasureBasis.MEASURE_BASIS_RISK": {
-      "message": "風險",
-      "description": "MeasureBasis 是措施的依據：VIOLATION 依據違規的認定（有固定期間的處分），RISK 依據條款第 17.1 條的風險類型或第 17.5 條\n的外部要求（沒有固定期間時由平台定期複審），CONTRACT 依據契約條款（只配終止合作，無過錯或與認定無關）。（值 MEASURE_BASIS_RISK）"
-    },
-    "seller.MeasureBasis.MEASURE_BASIS_VIOLATION": {
-      "message": "違規認定",
-      "description": "MeasureBasis 是措施的依據：VIOLATION 依據違規的認定（有固定期間的處分），RISK 依據條款第 17.1 條的風險類型或第 17.5 條\n的外部要求（沒有固定期間時由平台定期複審），CONTRACT 依據契約條款（只配終止合作，無過錯或與認定無關）。（值 MEASURE_BASIS_VIOLATION）"
     },
     "seller.MeasureKind.MEASURE_KIND_CONTENT_TAKEDOWN": {
       "message": "內容下架",
@@ -2766,91 +2929,6 @@
         }
       },
       "description": "已裁定請求的說明行。reason 是裁定理由（平台人員輸入的文字）。"
-    },
-    "seller.MeasureRequestKind.MEASURE_REQUEST_KIND_APPEAL": {
-      "message": "申覆",
-      "description": "對措施本身的決定提出異議；接受時措施撤銷、效果解除。"
-    },
-    "seller.MeasureRequestKind.MEASURE_REQUEST_KIND_REMEDIATION": {
-      "message": "解除請求",
-      "description": "完成補救後請求解除（只有 RISK 依據的措施）；接受時措施結束（state 變 ENDED、期間結束在接受的當下），不是撤銷，\n措施的依據與認定都不變，仍可申覆。"
-    },
-    "seller.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_APPEAL": {
-      "message": "已提交申覆，請等候平台複核。",
-      "description": "請求已提交、等候平台複核的說明行。（值 MEASURE_REQUEST_KIND_APPEAL）"
-    },
-    "seller.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_REMEDIATION": {
-      "message": "已提交解除請求，請等候平台複核。",
-      "description": "請求已提交、等候平台複核的說明行。（值 MEASURE_REQUEST_KIND_REMEDIATION）"
-    },
-    "seller.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED": {
-      "message": "已通過",
-      "description": "MeasureRequestState 是措施上請求（申覆與解除請求）的狀態；由伺服器推導（措施已不在生效中而仍待處理的解除請求是 CLOSED，見\nMeasureRequestCloseCause）。ACCEPTED 的效果看 MeasureRequest.kind。（值 MEASURE_REQUEST_STATE_ACCEPTED）"
-    },
-    "seller.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED": {
-      "message": "已結案",
-      "description": "請求沒有經裁定就結案，原因看 MeasureRequest.close_cause。"
-    },
-    "seller.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING": {
-      "message": "審核中",
-      "description": "MeasureRequestState 是措施上請求（申覆與解除請求）的狀態；由伺服器推導（措施已不在生效中而仍待處理的解除請求是 CLOSED，見\nMeasureRequestCloseCause）。ACCEPTED 的效果看 MeasureRequest.kind。（值 MEASURE_REQUEST_STATE_PENDING）"
-    },
-    "seller.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED": {
-      "message": "已駁回",
-      "description": "MeasureRequestState 是措施上請求（申覆與解除請求）的狀態；由伺服器推導（措施已不在生效中而仍待處理的解除請求是 CLOSED，見\nMeasureRequestCloseCause）。ACCEPTED 的效果看 MeasureRequest.kind。（值 MEASURE_REQUEST_STATE_REJECTED）"
-    },
-    "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_ACCEPTED": {
-      "message": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆已通過} MEASURE_REQUEST_KIND_REMEDIATION {解除請求已通過} other {請求已通過}}",
-      "params": {
-        "kind": {
-          "enum": "seller.MeasureRequestKind"
-        }
-      },
-      "description": "請求的種類與狀態合成的狀態標籤。（值 MEASURE_REQUEST_STATE_ACCEPTED）"
-    },
-    "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_PENDING": {
-      "message": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆審核中} MEASURE_REQUEST_KIND_REMEDIATION {解除請求審核中} other {請求審核中}}",
-      "params": {
-        "kind": {
-          "enum": "seller.MeasureRequestKind"
-        }
-      },
-      "description": "請求的種類與狀態合成的狀態標籤。（值 MEASURE_REQUEST_STATE_PENDING）"
-    },
-    "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED": {
-      "message": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆已駁回} MEASURE_REQUEST_KIND_REMEDIATION {解除請求已駁回} other {請求已駁回}}",
-      "params": {
-        "kind": {
-          "enum": "seller.MeasureRequestKind"
-        }
-      },
-      "description": "請求的種類與狀態合成的狀態標籤。（值 MEASURE_REQUEST_STATE_REJECTED）"
-    },
-    "seller.MeasureState.MEASURE_STATE_ACTIVE": {
-      "message": "{kind, select, MEASURE_KIND_SUSPENSION {停權中} MEASURE_KIND_TERMINATION {合作已終止} other {生效中}}",
-      "params": {
-        "kind": {
-          "enum": "seller.MeasureKind"
-        }
-      },
-      "description": "停權生效中。終止合作生效後（含店家已關閉）也是 ACTIVE。\nkind 是同一筆措施的 MeasureKind。",
-      "note": "kind 是同一筆措施的 MeasureKind。"
-    },
-    "seller.MeasureState.MEASURE_STATE_ENDED": {
-      "message": "已結束",
-      "description": "停權已結束（到期或平台結束）。"
-    },
-    "seller.MeasureState.MEASURE_STATE_ISSUED": {
-      "message": "已發出",
-      "description": "警告或內容下架，未撤銷（不是「生效中」，沒有限制）。"
-    },
-    "seller.MeasureState.MEASURE_STATE_REVOKED": {
-      "message": "已撤銷",
-      "description": "措施已撤銷。"
-    },
-    "seller.MeasureState.MEASURE_STATE_SCHEDULED": {
-      "message": "預定生效",
-      "description": "已建立、還沒到開始時間（period.start_time 在未來）；目前只有預告終止（TerminationGround.NOTICE）。此時帳號不受限制。\n預告期內店家關閉，措施直接變 ENDED，不會變 ACTIVE。"
     },
     "seller.OnboardingAction.button.ONBOARDING_ACTION_CONTACT_SUPPORT": {
       "message": "聯絡客服",
@@ -2924,59 +3002,6 @@
       "message": "撥款到銀行帳戶尚未啟用，金流商可能會通知你補件。",
       "description": "收款已啟用但撥款（payouts_active 為 false）尚未啟用時，接在收款帳戶說明後的一行。"
     },
-    "seller.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION": {
-      "message": "平台更正",
-      "description": "平台更正誤判。"
-    },
-    "seller.RevokeReason.REVOKE_REASON_APPEAL_ACCEPTED": {
-      "message": "申覆成立",
-      "description": "接受申覆；只由裁定申覆寫入。"
-    },
-    "seller.RevokeReason.REVOKE_REASON_CASCADED": {
-      "message": "依據的處分已撤銷",
-      "description": "本措施衍生自另一筆措施或其認定（關聯帳號、內容比對、引用認定），根措施撤銷時一併撤銷；只由連帶撤銷寫入。",
-      "descriptionOverride": "本措施衍生自另一筆措施或其認定（關聯帳號、內容比對、引用認定），根措施撤銷時一併撤銷；只由連帶撤銷寫入。"
-    },
-    "seller.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION": {
-      "message": "主管機關或法院的決定",
-      "description": "主管機關或法院的決定。"
-    },
-    "seller.RevokeReason.REVOKE_REASON_OTHER": {
-      "message": "其他",
-      "description": "其他原因。"
-    },
-    "seller.RiskGround.RISK_GROUND_EXTERNAL_ORDER": {
-      "message": "主管機關或司法機關的要求",
-      "description": "主管機關或司法機關的要求（第 17.5 條）。"
-    },
-    "seller.RiskGround.RISK_GROUND_FOOD_SAFETY": {
-      "message": "食品安全",
-      "description": "食品安全風險。"
-    },
-    "seller.RiskGround.RISK_GROUND_FRAUD": {
-      "message": "詐欺",
-      "description": "詐欺風險。"
-    },
-    "seller.RiskGround.RISK_GROUND_FULFILLMENT": {
-      "message": "履約",
-      "description": "履約風險。"
-    },
-    "seller.RiskGround.RISK_GROUND_INFRINGEMENT": {
-      "message": "侵權",
-      "description": "侵權風險。"
-    },
-    "seller.RiskGround.RISK_GROUND_PERSONAL_DATA": {
-      "message": "個人資料",
-      "description": "個人資料風險。"
-    },
-    "seller.RiskGround.RISK_GROUND_SECURITY": {
-      "message": "資安",
-      "description": "資安風險。"
-    },
-    "seller.RiskGround.RISK_GROUND_TRANSACTION": {
-      "message": "交易風險",
-      "description": "交易風險。"
-    },
     "seller.SellerRequirement.SELLER_REQUIREMENT_ADDRESS": {
       "message": "所在地",
       "description": "有地址。"
@@ -3035,67 +3060,6 @@
       "message": "客服電子信箱",
       "description": "StoreField 是店家上的一個欄位，值與 Store 的欄位一對一。送出 KYC 之前還缺的店家欄位\n（KYCApplication.missing_store_fields）都用這一套。（值 STORE_FIELD_SUPPORT_EMAIL）"
     },
-    "seller.TerminationGround.TERMINATION_GROUND_BANKRUPTCY": {
-      "message": "破產",
-      "description": "第 21.3 條，立即生效。"
-    },
-    "seller.TerminationGround.TERMINATION_GROUND_CEASED_BUSINESS": {
-      "message": "停業",
-      "description": "第 21.3 條，立即生效。"
-    },
-    "seller.TerminationGround.TERMINATION_GROUND_DISSOLUTION": {
-      "message": "解散",
-      "description": "第 21.3 條，立即生效。"
-    },
-    "seller.TerminationGround.TERMINATION_GROUND_FOOD_SAFETY_INCIDENT": {
-      "message": "重大食安事件",
-      "description": "第 21.3 條，立即生效。"
-    },
-    "seller.TerminationGround.TERMINATION_GROUND_FRAUD": {
-      "message": "詐欺事件",
-      "description": "第 21.3 條，立即生效。"
-    },
-    "seller.TerminationGround.TERMINATION_GROUND_LICENSE_REVOKED": {
-      "message": "必要許可遭撤銷",
-      "description": "第 21.3 條，立即生效。"
-    },
-    "seller.TerminationGround.TERMINATION_GROUND_LINKED_ACCOUNT": {
-      "message": "關聯帳號",
-      "description": "與另一個帳號的終止（來源措施）使用同一個統一編號，立即生效；來源措施撤銷時一併撤銷（RevokeReason.CASCADED）。賣家可對這筆單獨申覆。",
-      "descriptionOverride": "與另一個帳號的終止（來源措施）使用同一個統一編號，立即生效；來源措施撤銷時一併撤銷（RevokeReason.CASCADED）。賣家可對這筆單獨申覆。"
-    },
-    "seller.TerminationGround.TERMINATION_GROUND_MATERIAL_BREACH": {
-      "message": "重大違約未改善",
-      "description": "第 21.3 條第 1 款，立即生效。依據是 VIOLATION，至少引用一筆已存在 7 日以上、未撤銷的認定。"
-    },
-    "seller.TerminationGround.TERMINATION_GROUND_NOTICE": {
-      "message": "預告終止",
-      "description": "甲方預告終止，建立後 30 日生效（period.start_time）；預告期間店家照常營業，賣家可申覆。無過錯，\n依據是 CONTRACT；不禁止賣家日後重新申請開店，不取身分快照。"
-    },
-    "seller.TerminationGround.TERMINATION_GROUND_OTHER_SERIOUS": {
-      "message": "其他嚴重影響履約的情形",
-      "description": "第 21.3 條，立即生效。"
-    },
-    "seller.TerminationGround.TERMINATION_GROUND_PLATFORM_SECURITY": {
-      "message": "危害平台安全",
-      "description": "第 21.3 條，立即生效。"
-    },
-    "seller.ViolationSeverity.VIOLATION_SEVERITY_CRITICAL": {
-      "message": "嚴重",
-      "description": "ViolationSeverity 是認定套用的嚴重度，也是案件的嚴重度（開案時決定，之後只經 ChangeCaseSeverity 修改）。（值 VIOLATION_SEVERITY_CRITICAL）"
-    },
-    "seller.ViolationSeverity.VIOLATION_SEVERITY_HIGH": {
-      "message": "高",
-      "description": "ViolationSeverity 是認定套用的嚴重度，也是案件的嚴重度（開案時決定，之後只經 ChangeCaseSeverity 修改）。（值 VIOLATION_SEVERITY_HIGH）"
-    },
-    "seller.ViolationSeverity.VIOLATION_SEVERITY_LOW": {
-      "message": "低",
-      "description": "ViolationSeverity 是認定套用的嚴重度，也是案件的嚴重度（開案時決定，之後只經 ChangeCaseSeverity 修改）。（值 VIOLATION_SEVERITY_LOW）"
-    },
-    "seller.ViolationSeverity.VIOLATION_SEVERITY_MEDIUM": {
-      "message": "中",
-      "description": "ViolationSeverity 是認定套用的嚴重度，也是案件的嚴重度（開案時決定，之後只經 ChangeCaseSeverity 修改）。（值 VIOLATION_SEVERITY_MEDIUM）"
-    },
     "social.CommentState.placeholder.COMMENT_STATE_DELETED": {
       "message": "此留言已刪除",
       "description": "留言列表裡已刪除或被隱藏、只為了接住底下回覆而留下的佔位項目的文字；有內文的留言沒有佔位文字。（值 COMMENT_STATE_DELETED）"
@@ -3109,6 +3073,79 @@
     "admin.moderation.CaseReport.outcome_unset": {
       "message": "處理中",
       "description": "案件內的檢舉還沒有結果（outcome 沒有設值）時，結果欄位顯示的文字。\n受眾：後台員工"
+    },
+    "common.SubjectKind.SUBJECT_KIND_BUYER": {
+      "message": "買家",
+      "description": "買家；id 是買家的 ID。\n受眾：後台員工"
+    },
+    "common.SubjectKind.SUBJECT_KIND_CHAT_MESSAGE": {
+      "message": "聊天訊息",
+      "description": "買家與店家之間的一則聊天訊息；id 是訊息 ID。\n受眾：後台員工"
+    },
+    "common.SubjectKind.SUBJECT_KIND_COMMENT": {
+      "message": "留言",
+      "description": "貼文底下的留言。\n受眾：後台員工"
+    },
+    "common.SubjectKind.SUBJECT_KIND_FORUM_ENTRY": {
+      "message": "討論區留言",
+      "description": "討論區留言。\n受眾：後台員工"
+    },
+    "common.SubjectKind.SUBJECT_KIND_POST": {
+      "message": "貼文",
+      "description": "貼文。\n受眾：後台員工"
+    },
+    "common.SubjectKind.SUBJECT_KIND_PRODUCT": {
+      "message": "商品",
+      "description": "SubjectKind 是被檢舉與被處分對象的種類。內容下架只收社群內容、聊天訊息、評價回覆與商品，其餘由伺服器拒絕。（值 SUBJECT_KIND_PRODUCT）\n受眾：後台員工"
+    },
+    "common.SubjectKind.SUBJECT_KIND_REVIEW": {
+      "message": "評價",
+      "description": "買家寫的評價；id 是評價 ID。\n受眾：後台員工"
+    },
+    "common.SubjectKind.SUBJECT_KIND_REVIEW_REPLY": {
+      "message": "評價回覆",
+      "description": "店家對評價的回覆；id 是評價 ID（回覆沒有自己的 ID）。\n受眾：後台員工"
+    },
+    "common.SubjectKind.SUBJECT_KIND_STORE": {
+      "message": "店家",
+      "description": "SubjectKind 是被檢舉與被處分對象的種類。內容下架只收社群內容、聊天訊息、評價回覆與商品，其餘由伺服器拒絕。（值 SUBJECT_KIND_STORE）\n受眾：後台員工"
+    },
+    "moderation.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED": {
+      "message": "成立",
+      "description": "MeasureRequestState 是措施上請求（申覆與解除請求）的狀態；由伺服器推導（措施已不在生效中而仍待處理的解除請求是 CLOSED，見\nMeasureRequestCloseCause）。ACCEPTED 的效果看 MeasureRequest.kind。（值 MEASURE_REQUEST_STATE_ACCEPTED）\n受眾：後台員工"
+    },
+    "moderation.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED": {
+      "message": "已結案",
+      "description": "請求沒有經裁定就結案，原因看 MeasureRequest.close_cause。\n受眾：後台員工"
+    },
+    "moderation.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING": {
+      "message": "待裁定",
+      "description": "MeasureRequestState 是措施上請求（申覆與解除請求）的狀態；由伺服器推導（措施已不在生效中而仍待處理的解除請求是 CLOSED，見\nMeasureRequestCloseCause）。ACCEPTED 的效果看 MeasureRequest.kind。（值 MEASURE_REQUEST_STATE_PENDING）\n受眾：後台員工"
+    },
+    "moderation.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED": {
+      "message": "駁回",
+      "description": "MeasureRequestState 是措施上請求（申覆與解除請求）的狀態；由伺服器推導（措施已不在生效中而仍待處理的解除請求是 CLOSED，見\nMeasureRequestCloseCause）。ACCEPTED 的效果看 MeasureRequest.kind。（值 MEASURE_REQUEST_STATE_REJECTED）\n受眾：後台員工"
+    },
+    "moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_ACCEPTED": {
+      "message": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆成立} MEASURE_REQUEST_KIND_REMEDIATION {解除請求成立} other {請求成立}}",
+      "description": "請求的種類與狀態合成的狀態標籤。（值 MEASURE_REQUEST_STATE_ACCEPTED）\n受眾：後台員工"
+    },
+    "moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_CLOSED": {
+      "message": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆已結案} MEASURE_REQUEST_KIND_REMEDIATION {解除請求已結案} other {請求已結案}}",
+      "params": {
+        "kind": {
+          "enum": "moderation.MeasureRequestKind"
+        }
+      },
+      "description": "請求的種類與狀態合成的狀態標籤。（值 MEASURE_REQUEST_STATE_CLOSED）\n受眾：後台員工"
+    },
+    "moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_PENDING": {
+      "message": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆待裁定} MEASURE_REQUEST_KIND_REMEDIATION {解除請求待裁定} other {請求待裁定}}",
+      "description": "請求的種類與狀態合成的狀態標籤。（值 MEASURE_REQUEST_STATE_PENDING）\n受眾：後台員工"
+    },
+    "moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED": {
+      "message": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆駁回} MEASURE_REQUEST_KIND_REMEDIATION {解除請求駁回} other {請求駁回}}",
+      "description": "請求的種類與狀態合成的狀態標籤。（值 MEASURE_REQUEST_STATE_REJECTED）\n受眾：後台員工"
     },
     "moderation.ReportOutcome.REPORT_OUTCOME_ABUSIVE": {
       "message": "濫用檢舉",
@@ -3129,42 +3166,6 @@
     "moderation.ReportOutcome.REPORT_OUTCOME_VIOLATION": {
       "message": "認定違規",
       "description": "案件認定違規。\n受眾：後台員工"
-    },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_BUYER": {
-      "message": "買家",
-      "description": "買家；id 是買家的 ID。\n受眾：後台員工"
-    },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_CHAT_MESSAGE": {
-      "message": "聊天訊息",
-      "description": "買家與店家之間的一則聊天訊息；id 是訊息 ID。\n受眾：後台員工"
-    },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_COMMENT": {
-      "message": "留言",
-      "description": "ReportTargetKind 是檢舉對象的種類。（值 REPORT_TARGET_KIND_COMMENT）\n受眾：後台員工"
-    },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_FORUM_ENTRY": {
-      "message": "討論區留言",
-      "description": "ReportTargetKind 是檢舉對象的種類。（值 REPORT_TARGET_KIND_FORUM_ENTRY）\n受眾：後台員工"
-    },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_POST": {
-      "message": "貼文",
-      "description": "ReportTargetKind 是檢舉對象的種類。（值 REPORT_TARGET_KIND_POST）\n受眾：後台員工"
-    },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT": {
-      "message": "商品",
-      "description": "ReportTargetKind 是檢舉對象的種類。（值 REPORT_TARGET_KIND_PRODUCT）\n受眾：後台員工"
-    },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW": {
-      "message": "評價",
-      "description": "買家寫的評價；id 是評價 ID。\n受眾：後台員工"
-    },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY": {
-      "message": "評價回覆",
-      "description": "店家對評價的回覆；id 是評價 ID（回覆沒有自己的 ID）。\n受眾：後台員工"
-    },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_STORE": {
-      "message": "店家",
-      "description": "ReportTargetKind 是檢舉對象的種類。（值 REPORT_TARGET_KIND_STORE）\n受眾：後台員工"
     },
     "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_APPROVED": {
       "message": "已核准退款",
@@ -3240,43 +3241,6 @@
     "seller.KYCStatus.KYC_STATUS_SUBMITTED": {
       "message": "待審核",
       "description": "已送出，等待管理員審核。\n受眾：後台員工"
-    },
-    "seller.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED": {
-      "message": "成立",
-      "description": "MeasureRequestState 是措施上請求（申覆與解除請求）的狀態；由伺服器推導（措施已不在生效中而仍待處理的解除請求是 CLOSED，見\nMeasureRequestCloseCause）。ACCEPTED 的效果看 MeasureRequest.kind。（值 MEASURE_REQUEST_STATE_ACCEPTED）\n受眾：後台員工"
-    },
-    "seller.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED": {
-      "message": "已結案",
-      "description": "請求沒有經裁定就結案，原因看 MeasureRequest.close_cause。\n受眾：後台員工"
-    },
-    "seller.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING": {
-      "message": "待裁定",
-      "description": "MeasureRequestState 是措施上請求（申覆與解除請求）的狀態；由伺服器推導（措施已不在生效中而仍待處理的解除請求是 CLOSED，見\nMeasureRequestCloseCause）。ACCEPTED 的效果看 MeasureRequest.kind。（值 MEASURE_REQUEST_STATE_PENDING）\n受眾：後台員工"
-    },
-    "seller.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED": {
-      "message": "駁回",
-      "description": "MeasureRequestState 是措施上請求（申覆與解除請求）的狀態；由伺服器推導（措施已不在生效中而仍待處理的解除請求是 CLOSED，見\nMeasureRequestCloseCause）。ACCEPTED 的效果看 MeasureRequest.kind。（值 MEASURE_REQUEST_STATE_REJECTED）\n受眾：後台員工"
-    },
-    "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_ACCEPTED": {
-      "message": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆成立} MEASURE_REQUEST_KIND_REMEDIATION {解除請求成立} other {請求成立}}",
-      "description": "請求的種類與狀態合成的狀態標籤。（值 MEASURE_REQUEST_STATE_ACCEPTED）\n受眾：後台員工"
-    },
-    "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_CLOSED": {
-      "message": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆已結案} MEASURE_REQUEST_KIND_REMEDIATION {解除請求已結案} other {請求已結案}}",
-      "params": {
-        "kind": {
-          "enum": "seller.MeasureRequestKind"
-        }
-      },
-      "description": "請求的種類與狀態合成的狀態標籤。（值 MEASURE_REQUEST_STATE_CLOSED）\n受眾：後台員工"
-    },
-    "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_PENDING": {
-      "message": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆待裁定} MEASURE_REQUEST_KIND_REMEDIATION {解除請求待裁定} other {請求待裁定}}",
-      "description": "請求的種類與狀態合成的狀態標籤。（值 MEASURE_REQUEST_STATE_PENDING）\n受眾：後台員工"
-    },
-    "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED": {
-      "message": "{kind, select, MEASURE_REQUEST_KIND_APPEAL {申覆駁回} MEASURE_REQUEST_KIND_REMEDIATION {解除請求駁回} other {請求駁回}}",
-      "description": "請求的種類與狀態合成的狀態標籤。（值 MEASURE_REQUEST_STATE_REJECTED）\n受眾：後台員工"
     }
   },
   "variants": {
@@ -3328,6 +3292,18 @@
     "moderation.EnforcementKind.effect": {
       "description": "處分詳情的「影響範圍」，依種類；限制的內容要和伺服器受限守門清單一致。"
     },
+    "moderation.MeasureRequestKind.submitted_note": {
+      "description": "請求已提交、等候平台複核的說明行。"
+    },
+    "moderation.MeasureRequestState.with_kind": {
+      "omit": {
+        "default": [
+          "MEASURE_REQUEST_STATE_CLOSED"
+        ],
+        "staff": []
+      },
+      "description": "請求的種類與狀態合成的狀態標籤。"
+    },
     "ordering.NotReceivedReportStatus.seller_label": {
       "description": "賣家端的售後狀態字。"
     },
@@ -3374,18 +3350,6 @@
     },
     "procurement.WriteClosedReason.seller_label": {
       "description": "賣家詢價清單與詳情的停止寫入狀態標籤。"
-    },
-    "seller.MeasureRequestKind.submitted_note": {
-      "description": "請求已提交、等候平台複核的說明行。"
-    },
-    "seller.MeasureRequestState.with_kind": {
-      "omit": {
-        "default": [
-          "MEASURE_REQUEST_STATE_CLOSED"
-        ],
-        "staff": []
-      },
-      "description": "請求的種類與狀態合成的狀態標籤。"
     },
     "seller.OnboardingAction.button": {
       "omit": {

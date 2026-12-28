@@ -6,7 +6,7 @@ import {
 	LocalizedMessageSchema,
 } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import {
 	act,
 	cleanup,
@@ -148,7 +148,7 @@ describe("ReportDialog", () => {
 		fillValid();
 		await send(1);
 		expect(sent(0)).toEqual({
-			target: { kind: ReportTargetKind.PRODUCT, id: "p1" },
+			target: { kind: SubjectKind.PRODUCT, id: "p1" },
 			category: PolicyCategory.FRAUD,
 			description: "x",
 			orderNo: "",
@@ -172,7 +172,7 @@ describe("ReportDialog", () => {
 		renderDialog(vi.fn());
 		fillValid();
 		await send(1);
-		expect(sent(0).target).toEqual({ kind: ReportTargetKind.STORE, id: "s1" });
+		expect(sent(0).target).toEqual({ kind: SubjectKind.STORE, id: "s1" });
 	});
 
 	it("offers the categories that apply to the target", () => {

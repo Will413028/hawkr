@@ -69,6 +69,7 @@ test("案件詳情：詢問卡片有 inquiry-{id}，資料就緒後捲到它", a
 			service(ModerationAdminService, {
 				getCase: () => ({ case: kase() }),
 				listCaseNotes: () => ({ notes: [] }),
+				listCaseReports: () => ({ reports: [] }),
 				listCaseInquiries: () => ({
 					inquiries: [
 						create(CaseInquirySchema, {

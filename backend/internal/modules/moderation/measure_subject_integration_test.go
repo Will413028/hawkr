@@ -239,7 +239,7 @@ func TestBuyerSubjectRowsAreInvisibleToStoreMeasures(t *testing.T) {
 	if n := f.countRows(t, `SELECT count(*) FROM moderation.review_measure_appeal($1) WHERE measure_id = $2`, f.now, buyerMeasure); n != 1 {
 		t.Errorf("待辦要列買家措施的申覆：%d", n)
 	}
-	if n := f.countRows(t, `SELECT count(*) FROM moderation.pub_measure_parties() WHERE measure_id = $1`, buyerMeasure); n != 0 {
-		t.Errorf("對外的措施當事人不含買家措施：%d", n)
+	if n := f.countRows(t, `SELECT count(*) FROM moderation.pub_pending_linked_accounts($1, 999999, false, $2)`, buyerMeasure, f.now.Add(time.Hour)); n != 0 {
+		t.Errorf("銀行帳號命中不含買家措施：%d", n)
 	}
 }

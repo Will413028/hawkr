@@ -1,4 +1,4 @@
-package seller
+package measurepb
 
 import (
 	"context"
@@ -6,15 +6,16 @@ import (
 	"time"
 	"uuid"
 
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
-	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type ContentSource interface {
@@ -42,7 +43,7 @@ type Evidence struct {
 	Link       EvidenceLink
 }
 
-var errLinksRequired = errors.New("httpapi/seller：措施有內容下架對象，但沒有 ContentSource 可讀證據與連結目標")
+var errLinksRequired = errors.New("httpapi/measurepb：措施有內容下架對象，但沒有 ContentSource 可讀證據與連結目標")
 
 func hasTakedownContents(ms []moderation.Measure) bool {
 	for _, m := range ms {
@@ -53,7 +54,7 @@ func hasTakedownContents(ms []moderation.Measure) bool {
 	return false
 }
 
-func applyEvidence(ctx context.Context, src ContentSource, ms []moderation.Measure, refsOf func(i int) []*pb.ContentRef, bodies func(i int, key EvidenceKey, e Evidence)) error {
+func ApplyEvidence(ctx context.Context, src ContentSource, ms []moderation.Measure, refsOf func(i int) []*modsharedpb.ContentRef, bodies func(i int, key EvidenceKey, e Evidence)) error {
 	if !hasTakedownContents(ms) {
 		return nil
 	}
@@ -99,17 +100,17 @@ func applyEvidence(ctx context.Context, src ContentSource, ms []moderation.Measu
 			if state == "" {
 				state = moderation.SnapshotCleared
 			}
-			refs[j].SnapshotState = rpc.EnumToProto[pb.ContentSnapshotState](state)
+			refs[j].SnapshotState = rpc.EnumToProto[modsharedpb.ContentSnapshotState](state)
 			if state != moderation.SnapshotCaptured {
 				continue
 			}
 			refs[j].Excerpt, refs[j].AuthoredTime = moderation.Excerpt(e.Body), timestamppb.New(e.AuthoredAt)
 			switch {
 			case e.Link.PostID != uuid.Nil():
-				refs[j].Link = &pb.ContentRef_PostId{PostId: e.Link.PostID.String()}
+				refs[j].Link = &modsharedpb.ContentRef_PostId{PostId: e.Link.PostID.String()}
 				refs[j].LinkAvailable = av.Posts[e.Link.PostID]
 			case e.Link.ThreadID != uuid.Nil():
-				refs[j].Link = &pb.ContentRef_ForumThread{ForumThread: &pb.ForumThreadLink{StoreId: rpc.FormatID(e.Link.StoreID), ThreadId: e.Link.ThreadID.String()}}
+				refs[j].Link = &modsharedpb.ContentRef_ForumThread{ForumThread: &modsharedpb.ForumThreadLink{StoreId: rpc.FormatID(e.Link.StoreID), ThreadId: e.Link.ThreadID.String()}}
 				refs[j].LinkAvailable = av.Threads[social.ForumThread{StoreID: e.Link.StoreID, ThreadID: e.Link.ThreadID}]
 			}
 			if bodies != nil {
@@ -120,29 +121,17 @@ func applyEvidence(ctx context.Context, src ContentSource, ms []moderation.Measu
 	return nil
 }
 
-func sellerMeasures(ctx context.Context, src ContentSource, ms []moderation.Measure) ([]*pb.Measure, error) {
-	l := uitext.LocaleFrom(ctx)
-	out := make([]*pb.Measure, len(ms))
-	for i, m := range ms {
-		out[i] = toMeasure(l, m)
-	}
-	if err := applyEvidence(ctx, src, ms, func(i int) []*pb.ContentRef { return out[i].Contents }, nil); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func adminMeasuresWith(ctx context.Context, src ContentSource, ms []moderation.Measure, withBodies bool) ([]*modpb.Measure, error) {
 	out := toAdminMeasures(ms)
 	var bodies func(int, EvidenceKey, Evidence)
 	if withBodies {
 		bodies = func(i int, key EvidenceKey, e Evidence) {
 			out[i].ContentBodies = append(out[i].ContentBodies, &modpb.MeasureContentBody{
-				Kind: rpc.EnumToProto[pb.ContentKind](key.Kind), Id: key.ID.String(), Body: e.Body, ImageCount: e.ImageCount,
+				Kind: rpc.EnumToProto[commonpb.SubjectKind](key.Kind), Id: key.ID.String(), Body: e.Body, ImageCount: e.ImageCount,
 			})
 		}
 	}
-	if err := applyEvidence(ctx, src, ms, func(i int) []*pb.ContentRef { return out[i].Contents }, bodies); err != nil {
+	if err := ApplyEvidence(ctx, src, ms, func(i int) []*modsharedpb.ContentRef { return out[i].Contents }, bodies); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -154,14 +143,6 @@ func AdminMeasures(ctx context.Context, src ContentSource, ms []moderation.Measu
 
 func AdminMeasure(ctx context.Context, src ContentSource, m moderation.Measure) (*modpb.Measure, error) {
 	out, err := adminMeasuresWith(ctx, src, []moderation.Measure{m}, true)
-	if err != nil {
-		return nil, err
-	}
-	return out[0], nil
-}
-
-func sellerMeasure(ctx context.Context, src ContentSource, m moderation.Measure) (*pb.Measure, error) {
-	out, err := sellerMeasures(ctx, src, []moderation.Measure{m})
 	if err != nil {
 		return nil, err
 	}

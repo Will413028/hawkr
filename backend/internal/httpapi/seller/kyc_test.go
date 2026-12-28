@@ -10,6 +10,9 @@ import (
 	"time"
 	"uuid"
 
+	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/api/annotations"
 	"google.golang.org/protobuf/encoding/prototext"
@@ -476,15 +479,15 @@ func TestKYCAndGovernanceEnumsMatchTheModule(t *testing.T) {
 		"KYCStatus":                rpc.EnumMismatches[pb.KYCStatus](model.KYCStatusValues()),
 		"KYCField":                 rpc.EnumMismatches[pb.KYCField](fields),
 		"PolicyCategory":           rpc.EnumMismatches[commonpb.PolicyCategory](policy.Values()),
-		"ViolationSeverity":        rpc.EnumMismatches[pb.ViolationSeverity](moderation.SeverityValues()),
-		"ViolationStatus":          rpc.EnumMismatches[pb.ViolationStatus](moderation.ViolationStatusValues()),
-		"RevokeReason":             rpc.EnumMismatches[pb.RevokeReason](moderation.RevokeReasonValues()),
+		"ViolationSeverity":        rpc.EnumMismatches[modsharedpb.ViolationSeverity](moderation.SeverityValues()),
+		"ViolationStatus":          rpc.EnumMismatches[modpb.ViolationStatus](moderation.ViolationStatusValues()),
+		"RevokeReason":             rpc.EnumMismatches[modsharedpb.RevokeReason](moderation.RevokeReasonValues()),
 		"MeasureKind":              rpc.EnumMismatches[pb.MeasureKind](moderation.MeasureKindValues()),
-		"MeasureBasis":             rpc.EnumMismatches[pb.MeasureBasis](moderation.BasisValues()),
-		"RiskGround":               rpc.EnumMismatches[pb.RiskGround](model.RiskGroundValues()),
-		"MeasureState":             rpc.EnumMismatches[pb.MeasureState](moderation.MeasureStateValues()),
-		"MeasureRequestState":      rpc.EnumMismatches[pb.MeasureRequestState](moderation.RequestStateValues()),
-		"MeasureRequestCloseCause": rpc.EnumMismatches[pb.MeasureRequestCloseCause](moderation.RequestCloseCauseValues()),
+		"MeasureBasis":             rpc.EnumMismatches[modsharedpb.MeasureBasis](moderation.BasisValues()),
+		"RiskGround":               rpc.EnumMismatches[modsharedpb.RiskGround](model.RiskGroundValues()),
+		"MeasureState":             rpc.EnumMismatches[modsharedpb.MeasureState](moderation.MeasureStateValues()),
+		"MeasureRequestState":      rpc.EnumMismatches[modsharedpb.MeasureRequestState](moderation.RequestStateValues()),
+		"MeasureRequestCloseCause": rpc.EnumMismatches[modsharedpb.MeasureRequestCloseCause](moderation.RequestCloseCauseValues()),
 	} {
 		if len(mismatches) > 0 {
 			t.Errorf("%s：%v", name, mismatches)

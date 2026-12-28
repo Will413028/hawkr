@@ -5,16 +5,16 @@ import type {
 	Measure,
 	MeasureRequest,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-
 import {
 	MeasureRequestKind,
 	MeasureRequestState,
 	MeasureState,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { sellerMeasureRequestKind } from "@hawkr/ui-text/keys";
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+
+import { moderationMeasureRequestKind } from "@hawkr/ui-text/keys";
 import {
 	formatStaff,
-	sellerMeasureRequestStateWithKindStaff,
+	moderationMeasureRequestStateWithKindStaff,
 } from "@hawkr/ui-text/zh-TW";
 import { staffTextOrUnknown, unknownText } from "@/lib/ui-text";
 
@@ -67,7 +67,7 @@ export function measureListRequest(
 }
 
 export function requestKindLabel(kind: MeasureRequestKind): string {
-	return staffTextOrUnknown(sellerMeasureRequestKind(kind));
+	return staffTextOrUnknown(moderationMeasureRequestKind(kind));
 }
 
 export function requestStateText(
@@ -79,7 +79,7 @@ export function requestStateText(
 	) {
 		return unknownText();
 	}
-	const message = sellerMeasureRequestStateWithKindStaff(request.state, {
+	const message = moderationMeasureRequestStateWithKindStaff(request.state, {
 		kind: request.kind,
 	});
 	return message ? formatStaff(message) : unknownText();

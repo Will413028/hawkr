@@ -9,6 +9,9 @@ import (
 	"time"
 	"uuid"
 
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+
 	"connectrpc.com/connect"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
@@ -44,10 +47,10 @@ func measureFixture() moderation.Measure {
 func TestMeasureResponseOmitsInternalFields(t *testing.T) {
 	m := measureFixture()
 	out := toMeasure(uitext.ZhTW, m)
-	if out.GetStatement() != "商品說明不實" || out.GetKind() != pb.MeasureKind_MEASURE_KIND_SUSPENSION || out.GetBasis() != pb.MeasureBasis_MEASURE_BASIS_RISK ||
-		out.GetRiskGround() != pb.RiskGround_RISK_GROUND_FRAUD || out.GetState() != pb.MeasureState_MEASURE_STATE_ACTIVE ||
-		out.GetRequests()[0].GetKind() != pb.MeasureRequestKind_MEASURE_REQUEST_KIND_APPEAL ||
-		out.GetRequests()[0].GetState() != pb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED || out.GetRequests()[0].GetDecisionReason() != "理由不足" ||
+	if out.GetStatement() != "商品說明不實" || out.GetKind() != pb.MeasureKind_MEASURE_KIND_SUSPENSION || out.GetBasis() != modsharedpb.MeasureBasis_MEASURE_BASIS_RISK ||
+		out.GetRiskGround() != modsharedpb.RiskGround_RISK_GROUND_FRAUD || out.GetState() != modsharedpb.MeasureState_MEASURE_STATE_ACTIVE ||
+		out.GetRequests()[0].GetKind() != modsharedpb.MeasureRequestKind_MEASURE_REQUEST_KIND_APPEAL ||
+		out.GetRequests()[0].GetState() != modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED || out.GetRequests()[0].GetDecisionReason() != "理由不足" ||
 		out.GetRequests()[0].GetDecideTime() == nil || len(out.GetFindings()) != 1 || out.GetEtag() != "2" {
 		t.Fatalf("out=%v", out)
 	}
@@ -110,12 +113,12 @@ func TestMeasureMethodsScopeByTheCallingAccount(t *testing.T) {
 	m := &kycModule{measure: v, listOut: moderation.MeasurePage{Items: []moderation.Measure{v}, Next: &moderation.MeasureCursor{SortAt: v.CreatedAt, ID: v.ID}}}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	ctx := accountContext(7)
-	list, err := h.ListMyMeasures(ctx, connect.NewRequest(&pb.ListMyMeasuresRequest{PageSize: 5, State: pb.MeasureState_MEASURE_STATE_ACTIVE}))
+	list, err := h.ListMyMeasures(ctx, connect.NewRequest(&pb.ListMyMeasuresRequest{PageSize: 5, State: modsharedpb.MeasureState_MEASURE_STATE_ACTIVE}))
 	if err != nil || len(list.Msg.GetMeasures()) != 1 || m.listIn.AccountID != 7 || m.listIn.PageSize != 5 || list.Msg.GetNextPageToken() == "" ||
 		m.listIn.State == nil || *m.listIn.State != moderation.StateActive {
 		t.Fatalf("resp=%v err=%v input=%+v", list, err, m.listIn)
 	}
-	next := &pb.ListMyMeasuresRequest{PageToken: list.Msg.GetNextPageToken(), State: pb.MeasureState_MEASURE_STATE_ACTIVE}
+	next := &pb.ListMyMeasuresRequest{PageToken: list.Msg.GetNextPageToken(), State: modsharedpb.MeasureState_MEASURE_STATE_ACTIVE}
 	if _, err := h.ListMyMeasures(ctx, connect.NewRequest(next)); err != nil || m.listIn.After == nil || m.listIn.After.ID != v.ID {
 		t.Fatalf("err=%v input=%+v", err, m.listIn)
 	}
@@ -125,7 +128,7 @@ func TestMeasureMethodsScopeByTheCallingAccount(t *testing.T) {
 	if _, err := h.ListMyMeasures(ctx, connect.NewRequest(&pb.ListMyMeasuresRequest{PageToken: list.Msg.GetNextPageToken()})); err == nil {
 		t.Fatal("換了篩選仍接受上一組的 page token")
 	}
-	scope := rpc.PageScope(rpc.FilterScope(sellerv1alpha1connect.SellerAppServiceListMyMeasuresProcedure, pb.MeasureState_MEASURE_STATE_UNSPECIFIED.String()), 7)
+	scope := rpc.PageScope(rpc.FilterScope(sellerv1alpha1connect.SellerAppServiceListMyMeasuresProcedure, modsharedpb.MeasureState_MEASURE_STATE_UNSPECIFIED.String()), 7)
 	if _, err := h.ListMyMeasures(ctx, connect.NewRequest(&pb.ListMyMeasuresRequest{PageToken: rpc.TokenFor(scope, moderation.MeasureCursor{})})); err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") {
 		t.Fatalf("內容不合法的 page token：err=%v", err)
 	}
@@ -156,9 +159,9 @@ func TestRequestRemediationAndTheRemediationFieldsOfTheMeasure(t *testing.T) {
 		rejected(13, read.Add(-3*time.Minute), moderation.RequestKindRemediation),
 	}
 	out := toMeasure(uitext.ZhTW, v)
-	if got := out.GetRequests(); len(got) != 4 || got[0].GetCloseCause() != pb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_ENDED ||
-		got[0].GetKind() != pb.MeasureRequestKind_MEASURE_REQUEST_KIND_REMEDIATION || got[1].GetDecisionReason() != "不足" ||
-		got[2].GetKind() != pb.MeasureRequestKind_MEASURE_REQUEST_KIND_APPEAL || got[2].GetReason() != "r" {
+	if got := out.GetRequests(); len(got) != 4 || got[0].GetCloseCause() != modsharedpb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_ENDED ||
+		got[0].GetKind() != modsharedpb.MeasureRequestKind_MEASURE_REQUEST_KIND_REMEDIATION || got[1].GetDecisionReason() != "不足" ||
+		got[2].GetKind() != modsharedpb.MeasureRequestKind_MEASURE_REQUEST_KIND_APPEAL || got[2].GetReason() != "r" {
 		t.Fatalf("requests=%v", out.GetRequests())
 	}
 	if want := read.Add(-time.Minute).Add(7 * 24 * time.Hour); !out.GetNextRemediationTime().AsTime().Equal(want) || out.GetCanRequestRemediation() ||
@@ -254,8 +257,8 @@ func TestSellerTerminationCarriesGroundDeadlineAndAppealReasons(t *testing.T) {
 	source := uuid.NewV7()
 	m.DerivedFromMeasureID = &source
 	out := toMeasure(uitext.ZhTW, m)
-	if out.GetKind() != pb.MeasureKind_MEASURE_KIND_TERMINATION || out.GetBasis() != pb.MeasureBasis_MEASURE_BASIS_CONTRACT || out.GetState() != pb.MeasureState_MEASURE_STATE_SCHEDULED ||
-		out.GetTerminationGround() != pb.TerminationGround_TERMINATION_GROUND_NOTICE || !out.GetCanAppeal() || len(out.GetAppealUnavailabilities()) != 0 {
+	if out.GetKind() != pb.MeasureKind_MEASURE_KIND_TERMINATION || out.GetBasis() != modsharedpb.MeasureBasis_MEASURE_BASIS_CONTRACT || out.GetState() != modsharedpb.MeasureState_MEASURE_STATE_SCHEDULED ||
+		out.GetTerminationGround() != modsharedpb.TerminationGround_TERMINATION_GROUND_NOTICE || !out.GetCanAppeal() || len(out.GetAppealUnavailabilities()) != 0 {
 		t.Fatalf("out=%v", out)
 	}
 	deadline := m.StartsAt.Add(moderation.AppealWindow)
@@ -278,7 +281,7 @@ func TestSellerTerminationCarriesGroundDeadlineAndAppealReasons(t *testing.T) {
 		t.Fatalf("已撤銷且期滿的順序：%v", us)
 	}
 	fixture := measureFixture()
-	if plain := toMeasure(uitext.ZhTW, fixture); !plain.GetAppealDeadlineTime().AsTime().Equal(fixture.CreatedAt.Add(moderation.AppealWindow)) || plain.GetTerminationGround() != pb.TerminationGround_TERMINATION_GROUND_UNSPECIFIED {
+	if plain := toMeasure(uitext.ZhTW, fixture); !plain.GetAppealDeadlineTime().AsTime().Equal(fixture.CreatedAt.Add(moderation.AppealWindow)) || plain.GetTerminationGround() != modsharedpb.TerminationGround_TERMINATION_GROUND_UNSPECIFIED {
 		t.Fatalf("停權的申覆期限從成立起算：%v", plain)
 	}
 }
@@ -305,8 +308,8 @@ func TestMeasureResponseCarriesTheTakedownContents(t *testing.T) {
 		{ContentRef: contentkind.ContentRef{Kind: contentkind.Comment, ID: comment}},
 	}
 	got := toMeasure(uitext.ZhTW, m).GetContents()
-	if len(got) != 2 || got[0].GetKind() != pb.ContentKind_CONTENT_KIND_POST || got[0].GetId() != post.String() ||
-		got[1].GetKind() != pb.ContentKind_CONTENT_KIND_COMMENT || got[1].GetId() != comment.String() {
+	if len(got) != 2 || got[0].GetKind() != commonpb.SubjectKind_SUBJECT_KIND_POST || got[0].GetId() != post.String() ||
+		got[1].GetKind() != commonpb.SubjectKind_SUBJECT_KIND_COMMENT || got[1].GetId() != comment.String() {
 		t.Fatalf("contents=%v", got)
 	}
 	if n := len(toMeasure(uitext.ZhTW, measureFixture()).GetContents()); n != 0 {

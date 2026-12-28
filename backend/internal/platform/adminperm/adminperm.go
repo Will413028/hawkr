@@ -74,6 +74,7 @@ const (
 	LegacyGatewayForward                   Permission = "legacy.gateway.forward"
 	ModerationCasesList                    Permission = "moderation.cases.list"
 	ModerationCasesGet                     Permission = "moderation.cases.get"
+	ModerationCaseReportsList              Permission = "moderation.case_reports.list"
 	ModerationCasesDecide                  Permission = "moderation.cases.decide"
 	ModerationCasesReverse                 Permission = "moderation.cases.reverse"
 	ModerationCasesChangeSeverity          Permission = "moderation.cases.change_severity"
@@ -131,30 +132,30 @@ const (
 	SellerKYCApplicationsRequery           Permission = "seller.kyc_applications.requery_registration"
 	SellerKYCDocumentAccessesList          Permission = "seller.kyc_document_accesses.list"
 	SellerKYCDocumentsGet                  Permission = "seller.kyc_documents.get"
-	SellerAuthorityOrdersCreate            Permission = "seller.authority_orders.create"
-	SellerAuthorityOrdersList              Permission = "seller.authority_orders.list"
-	SellerAuthorityOrdersGet               Permission = "seller.authority_orders.get"
-	SellerAuthorityOrdersComplete          Permission = "seller.authority_orders.complete"
-	SellerAuthorityOrdersExtendHold        Permission = "seller.authority_orders.extend_hold"
-	SellerAuthorityOrdersRecordNotice      Permission = "seller.authority_orders.record_target_notice"
-	SellerAuthorityOrdersRevoke            Permission = "seller.authority_orders.revoke"
-	SellerViolationsList                   Permission = "seller.violations.list"
-	SellerViolationsGet                    Permission = "seller.violations.get"
-	SellerMeasuresList                     Permission = "seller.measures.list"
-	SellerMeasuresGet                      Permission = "seller.measures.get"
-	SellerMeasuresCreate                   Permission = "seller.measures.create"
-	SellerMeasuresUpdate                   Permission = "seller.measures.update"
-	SellerMeasuresEnd                      Permission = "seller.measures.end"
-	SellerMeasuresRevoke                   Permission = "seller.measures.revoke"
-	SellerMeasuresScheduleReview           Permission = "seller.measures.schedule_review"
-	SellerMeasuresReviewLinkedAccount      Permission = "seller.measures.review_linked_account"
-	SellerMeasuresDecideAppeal             Permission = "seller.measures.decide_appeal"
-	SellerMeasuresDecideRemediation        Permission = "seller.measures.decide_remediation"
-	SellerMatchReviewsGet                  Permission = "seller.match_reviews.get"
-	SellerMatchReviewsResolve              Permission = "seller.match_reviews.resolve"
-	SellerMeasureNotesCreate               Permission = "seller.measure_notes.create"
-	SellerMeasureNotesList                 Permission = "seller.measure_notes.list"
-	SellerMeasureRequestEvidenceGet        Permission = "seller.measure_request_evidence.get"
+	ModerationAuthorityOrdersCreate        Permission = "moderation.authority_orders.create"
+	ModerationAuthorityOrdersList          Permission = "moderation.authority_orders.list"
+	ModerationAuthorityOrdersGet           Permission = "moderation.authority_orders.get"
+	ModerationAuthorityOrdersComplete      Permission = "moderation.authority_orders.complete"
+	ModerationAuthorityOrdersExtendHold    Permission = "moderation.authority_orders.extend_hold"
+	ModerationAuthorityOrdersRecordNotice  Permission = "moderation.authority_orders.record_target_notice"
+	ModerationAuthorityOrdersRevoke        Permission = "moderation.authority_orders.revoke"
+	ModerationViolationsList               Permission = "moderation.violations.list"
+	ModerationViolationsGet                Permission = "moderation.violations.get"
+	ModerationMeasuresList                 Permission = "moderation.measures.list"
+	ModerationMeasuresGet                  Permission = "moderation.measures.get"
+	ModerationMeasuresCreate               Permission = "moderation.measures.create"
+	ModerationMeasuresUpdate               Permission = "moderation.measures.update"
+	ModerationMeasuresEnd                  Permission = "moderation.measures.end"
+	ModerationMeasuresRevoke               Permission = "moderation.measures.revoke"
+	ModerationMeasuresScheduleReview       Permission = "moderation.measures.schedule_review"
+	ModerationMeasuresReviewLinkedAccount  Permission = "moderation.measures.review_linked_account"
+	ModerationMeasuresDecideAppeal         Permission = "moderation.measures.decide_appeal"
+	ModerationMeasuresDecideRemediation    Permission = "moderation.measures.decide_remediation"
+	ModerationMatchReviewsGet              Permission = "moderation.match_reviews.get"
+	ModerationMatchReviewsResolve          Permission = "moderation.match_reviews.resolve"
+	ModerationMeasureNotesCreate           Permission = "moderation.measure_notes.create"
+	ModerationMeasureNotesList             Permission = "moderation.measure_notes.list"
+	ModerationMeasureRequestEvidenceGet    Permission = "moderation.measure_request_evidence.get"
 	SellerProspectsList                    Permission = "seller.prospects.list"
 	SellerProspectsGet                     Permission = "seller.prospects.get"
 	SellerProspectsCreate                  Permission = "seller.prospects.create"
@@ -187,7 +188,7 @@ func Catalog() []Permission {
 		ImageaiAiQuotasGet, ImageaiAiQuotasUpdate, ImageaiAiQuotasDelete,
 		LegacyGatewayForward,
 		ModerationCasesList, ModerationCasesGet, ModerationCasesDecide, ModerationCasesReverse,
-		ModerationCasesChangeSeverity, ModerationReportsMark, ModerationReportsList, ModerationEnforcedBuyersList, ModerationReportEvidenceGet, ModerationCaseNotesCreate, ModerationCaseNotesList,
+		ModerationCasesChangeSeverity, ModerationCaseReportsList, ModerationReportsMark, ModerationReportsList, ModerationEnforcedBuyersList, ModerationReportEvidenceGet, ModerationCaseNotesCreate, ModerationCaseNotesList,
 		ModerationCaseInquiriesCreate, ModerationCaseInquiriesList, ModerationCaseInquiriesRecordReply, ModerationCaseInquiriesWithdraw, ModerationCaseInquiryEvidenceGet,
 		NotificationAnnouncementsList, NotificationAnnouncementsCreate, NotificationDeliveriesResend, NotificationUnreachedNotificationsList,
 		OrderingOrdersList, OrderingOrdersGet, OrderingRecipientContactsReveal, OrderingReturnDetailsReveal, OrderingRefundsWaive,
@@ -200,13 +201,13 @@ func Catalog() []Permission {
 		SellerKYCApplicationsRequery,
 		SellerKYCDocumentAccessesList, SellerKYCDocumentsGet,
 
-		SellerAuthorityOrdersCreate, SellerAuthorityOrdersList, SellerAuthorityOrdersGet, SellerAuthorityOrdersComplete, SellerAuthorityOrdersExtendHold,
-		SellerAuthorityOrdersRecordNotice, SellerAuthorityOrdersRevoke,
-		SellerViolationsList, SellerViolationsGet,
-		SellerMeasuresList, SellerMeasuresGet, SellerMeasuresCreate, SellerMeasuresUpdate, SellerMeasuresEnd, SellerMeasuresRevoke,
-		SellerMeasuresScheduleReview, SellerMeasuresReviewLinkedAccount, SellerMeasuresDecideAppeal, SellerMeasuresDecideRemediation, SellerMeasureNotesCreate, SellerMeasureNotesList,
-		SellerMatchReviewsGet, SellerMatchReviewsResolve,
-		SellerMeasureRequestEvidenceGet,
+		ModerationAuthorityOrdersCreate, ModerationAuthorityOrdersList, ModerationAuthorityOrdersGet, ModerationAuthorityOrdersComplete, ModerationAuthorityOrdersExtendHold,
+		ModerationAuthorityOrdersRecordNotice, ModerationAuthorityOrdersRevoke,
+		ModerationViolationsList, ModerationViolationsGet,
+		ModerationMeasuresList, ModerationMeasuresGet, ModerationMeasuresCreate, ModerationMeasuresUpdate, ModerationMeasuresEnd, ModerationMeasuresRevoke,
+		ModerationMeasuresScheduleReview, ModerationMeasuresReviewLinkedAccount, ModerationMeasuresDecideAppeal, ModerationMeasuresDecideRemediation, ModerationMeasureNotesCreate, ModerationMeasureNotesList,
+		ModerationMatchReviewsGet, ModerationMatchReviewsResolve,
+		ModerationMeasureRequestEvidenceGet,
 		SellerProspectsList, SellerProspectsGet, SellerProspectsCreate, SellerProspectsPreview, SellerProspectsUpdate,
 		SellerProspectsArchive, SellerProspectsRestore, SellerProspectsMerge, SellerProspectsConvert,
 		SellerProspectDuplicatesList, SellerProspectTaxIDMatchesList, SellerProspectDistinctPairsCreate,

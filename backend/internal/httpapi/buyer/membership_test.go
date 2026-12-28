@@ -4,20 +4,22 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"sort"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"google.golang.org/protobuf/proto"
 )
 
 type fakeOrders struct {

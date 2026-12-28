@@ -30,17 +30,18 @@ const (
 
 var kindPermissions = map[rq.Kind]adminperm.Permission{
 	rq.CaseInquiryOverdue:         adminperm.ModerationCaseInquiriesList,
-	rq.AuthorityOrder:             adminperm.SellerAuthorityOrdersList,
-	rq.AuthorityTargetNotice:      adminperm.SellerAuthorityOrdersList,
-	rq.MeasureAppeal:              adminperm.SellerMeasuresList,
-	rq.MeasureLiftRequest:         adminperm.SellerMeasuresList,
-	rq.MeasureReview:              adminperm.SellerMeasuresList,
+	rq.AuthorityOrder:             adminperm.ModerationAuthorityOrdersList,
+	rq.AuthorityTargetNotice:      adminperm.ModerationAuthorityOrdersList,
+	rq.MeasureAppeal:              adminperm.ModerationMeasuresList,
+	rq.MeasureLiftRequest:         adminperm.ModerationMeasuresList,
+	rq.HideAppeal:                 adminperm.ModerationCasesList,
+	rq.MeasureReview:              adminperm.ModerationMeasuresList,
 	rq.KYCApplication:             adminperm.SellerKYCApplicationsList,
 	rq.PaymentAccountCreateFailed: adminperm.PaymentAccountsGet,
 	rq.PaymentAccountPurgeStuck:   adminperm.PaymentAccountsGet,
-	rq.SharedBankAccount:          adminperm.SellerMeasuresList,
+	rq.SharedBankAccount:          adminperm.ModerationMeasuresList,
 	rq.ModerationCase:             adminperm.ModerationCasesList,
-	rq.ContentMatch:               adminperm.SellerMeasuresList,
+	rq.ContentMatch:               adminperm.ModerationMeasuresList,
 	rq.PaymentRefundNeedsAction:   adminperm.PaymentRefundsList,
 	rq.PaymentRefundDuplicate:     adminperm.PaymentRefundDuplicatesList,
 
@@ -256,14 +257,15 @@ func toProto(item rq.Item) (*adminpb.ReviewQueueItem, error) {
 			OrderId: item.AuthorityOrderID.String(), Position: int32(*item.TargetPosition), AccountId: strconv.FormatInt(*item.AccountID, 10),
 		}}
 	case rq.MeasureAppeal, rq.MeasureLiftRequest:
-		if item.Kind == rq.MeasureAppeal && item.MeasureID == nil && item.CaseID != nil {
-			out.Subject = &adminpb.ReviewQueueItem_ModerationCaseId{ModerationCaseId: item.CaseID.String()}
-			break
-		}
 		if item.MeasureID == nil || item.RequestID == nil {
 			return nil, missing("measure_id 或 request_id")
 		}
 		out.Subject = &adminpb.ReviewQueueItem_MeasureRequest{MeasureRequest: &adminpb.MeasureRequestRef{MeasureId: item.MeasureID.String(), RequestId: item.RequestID.String()}}
+	case rq.HideAppeal:
+		if item.CaseID == nil || item.RequestID == nil {
+			return nil, missing("case_id 或 request_id")
+		}
+		out.Subject = &adminpb.ReviewQueueItem_HideAppeal{HideAppeal: &adminpb.HideAppealRef{CaseId: item.CaseID.String(), RequestId: item.RequestID.String()}}
 	case rq.MeasureReview:
 		if item.MeasureID == nil {
 			return nil, missing("measure_id")

@@ -3,7 +3,6 @@ package social
 import (
 	"bytes"
 	"context"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -13,6 +12,8 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/status"

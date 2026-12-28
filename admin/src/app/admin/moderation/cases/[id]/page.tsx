@@ -1,7 +1,6 @@
 "use client";
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import type { CaseInquiry } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb";
@@ -18,7 +17,7 @@ import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Field, Section } from "@/app/admin/governance/DetailBits";
 import DecideMeasureRequestDialog from "@/app/admin/measures/[id]/DecideMeasureRequestDialog";
 import {
@@ -60,6 +59,13 @@ import {
 } from "@/components/UI";
 import { type ConflictText, runAction } from "@/lib/connect-action";
 import { connectErrorText, ShownError } from "@/lib/error-text";
+import {
+	currentPage,
+	currentToken,
+	firstPage,
+	nextPage,
+	previousPage,
+} from "@/lib/keyset-pages";
 import { policyCategoryText } from "@/lib/policy-category";
 import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
 import { useScrollToHash } from "@/lib/use-scroll-to-hash";
@@ -78,7 +84,7 @@ import {
 	takedownSubmissions,
 	validateReverseReason,
 } from "../../case-decide";
-import { caseDueDisplay, caseListHref } from "../../case-list";
+import { caseDueDisplay, caseListHref, reportAnchorId } from "../../case-list";
 import { timeText } from "../../case-snapshot";
 import {
 	INQUIRY_ALREADY_REPLIED_TEXT,
@@ -108,6 +114,7 @@ import "@/styles/pages/MerchantCertificationDetail.css";
 import "@/styles/pages/DelegatedOperations.css";
 
 const conflictText: ConflictText = CASE_CONFLICT_TEXT;
+const REPORT_PAGE_SIZE = 100;
 
 type DialogState =
 	| { name: "decide" }
@@ -148,25 +155,55 @@ export default function ModerationCaseDetailPage() {
 	const withdrawInquiry = useMutation(M.withdrawCaseInquiry, invalidate);
 	const createMeasure = useMutation(M.createMeasure, invalidate);
 	const decideAppeal = useMutation(M.decideAppeal, invalidate);
+	const [reportPages, setReportPages] = useState(firstPage);
+	const reportList = useQuery(ModerationAdminService.method.listCaseReports, {
+		caseId: id,
+		pageSize: REPORT_PAGE_SIZE,
+		pageToken: currentToken(reportPages),
+	});
+	const soughtReport = useRef(false);
+	const [reportLocated, setReportLocated] = useState(false);
+	useEffect(() => {
+		const data = reportList.data;
+		if (soughtReport.current || !data) return;
+		const anchor = window.location.hash.slice(1);
+		if (
+			!anchor.startsWith(reportAnchorId("")) ||
+			data.reports.some((r) => reportAnchorId(r.id) === anchor) ||
+			!data.nextPageToken
+		) {
+			soughtReport.current = true;
+			setReportLocated(true);
+			return;
+		}
+		setReportPages((pages) =>
+			currentToken(pages) === data.nextPageToken
+				? pages
+				: nextPage(pages, data.nextPageToken),
+		);
+	}, [reportList.data]);
 	const listQuery = useSearchParams().get("list");
 	const inquiries = useCaseInquiries(id);
 	const kase = detail.data?.case;
-	const creatable = kase?.canCreateMeasure ? kase.creatableMeasureKinds : [];
+	const creatable = detail.data?.canCreateMeasure
+		? detail.data.creatableMeasureKinds
+		: [];
 	const storeTermination = creatable.includes(MeasureKind.TERMINATION);
 	const store = useStoreDetail(storeTermination ? (kase?.storeId ?? "") : "");
 	const termination = terminationAvailability(store.data);
-	useScrollToHash(!detail.isLoading && !!kase && !inquiries.loading);
+	useScrollToHash(
+		!detail.isLoading &&
+			!!kase &&
+			!inquiries.loading &&
+			(reportLocated || reportList.isError),
+	);
 	const findings = detail.data?.findings ?? [];
 	const measures = detail.data?.measures ?? [];
 	const revocable = findings.find(
 		(f) => f.id === reverseFindingId && f.canRevokeHide,
 	);
 	const snapshots = detail.data?.snapshots ?? [];
-	const reports = [...(detail.data?.reports ?? [])].sort(
-		(a, b) =>
-			(a.createTime ? timestampMs(a.createTime) : 0) -
-			(b.createTime ? timestampMs(b.createTime) : 0),
-	);
+	const reports = reportList.data?.reports ?? [];
 
 	const back = (
 		<button
@@ -208,14 +245,21 @@ export default function ModerationCaseDetailPage() {
 		fallback: string,
 		stillAllowed: (
 			data: NonNullable<typeof detail.data>,
+			reportPage: NonNullable<typeof reportList.data>["reports"],
 		) => boolean | undefined,
 		text: ConflictText = CASE_CHANGED_TEXT,
 	) => {
 		let allowed = true;
 		const result = await runAction(call, {
 			reload: async () => {
-				const reloaded = await detail.refetch();
-				allowed = !reloaded.data || stillAllowed(reloaded.data) !== false;
+				const [reloaded, listed] = await Promise.all([
+					detail.refetch(),
+					reportList.refetch(),
+				]);
+				allowed =
+					!reloaded.data ||
+					!listed.data ||
+					stillAllowed(reloaded.data, listed.data.reports) !== false;
 			},
 			fallback,
 			conflictText: text,
@@ -251,8 +295,8 @@ export default function ModerationCaseDetailPage() {
 		runCase(
 			() => mark.mutateAsync(request),
 			MARK_FAILED_TEXT,
-			(data) =>
-				data.reports.some((r) => r.id === request.reportId && r.canMark),
+			(_, reportPage) =>
+				reportPage.some((r) => r.id === request.reportId && r.canMark),
 		);
 	const handleCreateInquiry = (
 		request: Parameters<typeof createInquiry.mutateAsync>[0],
@@ -597,6 +641,18 @@ export default function ModerationCaseDetailPage() {
 			</Section>
 
 			<CaseReportsSection
+				count={Number(kase.reportCount)}
+				loading={reportList.isLoading}
+				error={reportList.error}
+				onRetry={() => void reportList.refetch()}
+				page={currentPage(reportPages)}
+				nextPageToken={reportList.data?.nextPageToken ?? ""}
+				onPrevious={() => setReportPages(previousPage(reportPages))}
+				onNext={() =>
+					setReportPages(
+						nextPage(reportPages, reportList.data?.nextPageToken ?? ""),
+					)
+				}
 				reports={reports}
 				snapshots={snapshots}
 				onMark={(reportId) => setDialog({ name: "mark", reportId })}
@@ -665,7 +721,8 @@ export default function ModerationCaseDetailPage() {
 				<DecideModerationCaseDialog
 					kase={kase}
 					recorded={hasViolationRecord(findings, measures)}
-					submissions={takedownSubmissions(reports, snapshots)}
+					submissions={takedownSubmissions(snapshots)}
+					creatableMeasureKinds={creatable}
 					onClose={() => setDialog(null)}
 					onConfirm={handleDecide}
 				/>

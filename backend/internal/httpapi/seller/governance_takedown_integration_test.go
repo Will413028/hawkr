@@ -10,12 +10,13 @@ import (
 	"time"
 	"uuid"
 
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
 	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -52,13 +53,13 @@ func (f *adminFixture) seedContent(t *testing.T, storeID int64) seededContent {
 	return c
 }
 
-func (f *adminFixture) takedownRequest(storeID int64, refs ...*pb.ContentRef) *modpb.CreateMeasureRequest {
+func (f *adminFixture) takedownRequest(storeID int64, refs ...*modsharedpb.ContentRef) *modpb.CreateMeasureRequest {
 	return &modpb.CreateMeasureRequest{
 		RequestId: uuid.New().String(), Subject: &modpb.CreateMeasureRequest_StoreId{StoreId: sid(storeID)}, Statement: "內容違規", Note: "內部紀錄",
 		Measure: &modpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &modpb.ContentTakedownInput{
 			Contents: refs,
 			Violation: &modpb.ViolationBasis{Finding: &modpb.NewFinding{
-				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
+				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
 		}},
 	}
 }
@@ -94,19 +95,19 @@ func TestCreateContentTakedownRejectsContentOfAnotherStoreOrMissing(t *testing.T
 	_, other := f.newSeller(t, "別家的店")
 	mine, theirs := f.seedContent(t, target.StoreID), f.seedContent(t, other.StoreID)
 	for name, tc := range map[string]struct {
-		refs []*pb.ContentRef
+		refs []*modsharedpb.ContentRef
 		want string
 	}{
-		"別家店的貼文":       {[]*pb.ContentRef{{Kind: pb.ContentKind_CONTENT_KIND_POST, Id: mine.post.String()}, {Kind: pb.ContentKind_CONTENT_KIND_POST, Id: theirs.post.String()}}, "content_takedown.contents[1]"},
-		"別家店的留言":       {[]*pb.ContentRef{{Kind: pb.ContentKind_CONTENT_KIND_COMMENT, Id: theirs.comment.String()}}, "content_takedown.contents[0]"},
-		"別家店的討論":       {[]*pb.ContentRef{{Kind: pb.ContentKind_CONTENT_KIND_FORUM_ENTRY, Id: theirs.entry.String()}}, "content_takedown.contents[0]"},
-		"不存在的貼文":       {[]*pb.ContentRef{{Kind: pb.ContentKind_CONTENT_KIND_POST, Id: uuid.NewV7().String()}}, "content_takedown.contents[0]"},
-		"種類對不上":        {[]*pb.ContentRef{{Kind: pb.ContentKind_CONTENT_KIND_COMMENT, Id: mine.post.String()}}, "content_takedown.contents[0]"},
-		"買家在這家店貼文下的留言": {[]*pb.ContentRef{{Kind: pb.ContentKind_CONTENT_KIND_COMMENT, Id: mine.buyerComment.String()}}, "content_takedown.contents[0]"},
-		"買家的討論區留言":     {[]*pb.ContentRef{{Kind: pb.ContentKind_CONTENT_KIND_POST, Id: mine.post.String()}, {Kind: pb.ContentKind_CONTENT_KIND_FORUM_ENTRY, Id: mine.buyerEntry.String()}}, "content_takedown.contents[1]"},
-		"已刪除的貼文":       {[]*pb.ContentRef{{Kind: pb.ContentKind_CONTENT_KIND_POST, Id: mine.deletedPost.String()}}, "content_takedown.contents[0]"},
-		"已刪除的留言":       {[]*pb.ContentRef{{Kind: pb.ContentKind_CONTENT_KIND_COMMENT, Id: mine.deletedCmt.String()}}, "content_takedown.contents[0]"},
-		"已刪除的討論區留言":    {[]*pb.ContentRef{{Kind: pb.ContentKind_CONTENT_KIND_FORUM_ENTRY, Id: mine.deletedEntry.String()}}, "content_takedown.contents[0]"},
+		"別家店的貼文":       {[]*modsharedpb.ContentRef{{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: mine.post.String()}, {Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: theirs.post.String()}}, "content_takedown.contents[1]"},
+		"別家店的留言":       {[]*modsharedpb.ContentRef{{Kind: commonpb.SubjectKind_SUBJECT_KIND_COMMENT, Id: theirs.comment.String()}}, "content_takedown.contents[0]"},
+		"別家店的討論":       {[]*modsharedpb.ContentRef{{Kind: commonpb.SubjectKind_SUBJECT_KIND_FORUM_ENTRY, Id: theirs.entry.String()}}, "content_takedown.contents[0]"},
+		"不存在的貼文":       {[]*modsharedpb.ContentRef{{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: uuid.NewV7().String()}}, "content_takedown.contents[0]"},
+		"種類對不上":        {[]*modsharedpb.ContentRef{{Kind: commonpb.SubjectKind_SUBJECT_KIND_COMMENT, Id: mine.post.String()}}, "content_takedown.contents[0]"},
+		"買家在這家店貼文下的留言": {[]*modsharedpb.ContentRef{{Kind: commonpb.SubjectKind_SUBJECT_KIND_COMMENT, Id: mine.buyerComment.String()}}, "content_takedown.contents[0]"},
+		"買家的討論區留言":     {[]*modsharedpb.ContentRef{{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: mine.post.String()}, {Kind: commonpb.SubjectKind_SUBJECT_KIND_FORUM_ENTRY, Id: mine.buyerEntry.String()}}, "content_takedown.contents[1]"},
+		"已刪除的貼文":       {[]*modsharedpb.ContentRef{{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: mine.deletedPost.String()}}, "content_takedown.contents[0]"},
+		"已刪除的留言":       {[]*modsharedpb.ContentRef{{Kind: commonpb.SubjectKind_SUBJECT_KIND_COMMENT, Id: mine.deletedCmt.String()}}, "content_takedown.contents[0]"},
+		"已刪除的討論區留言":    {[]*modsharedpb.ContentRef{{Kind: commonpb.SubjectKind_SUBJECT_KIND_FORUM_ENTRY, Id: mine.deletedEntry.String()}}, "content_takedown.contents[0]"},
 	} {
 		_, err := f.governance.CreateMeasure(ctx, connect.NewRequest(f.takedownRequest(target.StoreID, tc.refs...)))
 		if connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fieldsOf(err), []string{tc.want}) {
@@ -128,9 +129,9 @@ func TestContentTakedownThroughConnectWritesAndRemovesTheSocialCopy(t *testing.T
 	_, s := f.newSeller(t, "有貼文的店")
 	c := f.seedContent(t, s.StoreID)
 	created, err := f.governance.CreateMeasure(ctx, connect.NewRequest(f.takedownRequest(s.StoreID,
-		&pb.ContentRef{Kind: pb.ContentKind_CONTENT_KIND_POST, Id: c.post.String()},
-		&pb.ContentRef{Kind: pb.ContentKind_CONTENT_KIND_COMMENT, Id: c.comment.String()},
-		&pb.ContentRef{Kind: pb.ContentKind_CONTENT_KIND_FORUM_ENTRY, Id: c.entry.String()})))
+		&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: c.post.String()},
+		&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_COMMENT, Id: c.comment.String()},
+		&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_FORUM_ENTRY, Id: c.entry.String()})))
 	if err != nil {
 		t.Fatal(err)
 	}

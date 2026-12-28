@@ -4,7 +4,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { errorText } from "@hawkr/api/connect/errors";
 import { fieldMessage } from "@hawkr/api/connect/submit";
 import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import type { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import type { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import { trimGoSpace } from "@hawkr/api/text/server-text";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -32,7 +32,7 @@ export interface SupplementDialogProps {
 	open: boolean;
 	onClose: () => void;
 	reportId: string;
-	targetKind: ReportTargetKind;
+	targetKind: SubjectKind;
 	defaultCategory: PolicyCategory;
 
 	onAdded: (latest: MyReportDetail) => void;

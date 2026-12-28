@@ -1,7 +1,7 @@
 // 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。
 import { Code } from "@connectrpc/connect";
-import { adminCatalogCollectionKind, adminCommonContactRevealReason, adminDelegationAuditOrigin, adminDelegationAuthorizationAction, adminDelegationAuthorizationSource, adminDelegationAuthorizationSourceReferenceHint, adminDelegationAuthorizationStatusFilter, adminDelegationGrantOutcome, adminDelegationGrantOutcomeSavedNotice, adminDelegationPreflightDenial, adminModerationCaseReportOutcomeUnset, adminModerationMeasureKindLabel, adminModerationReportMark, adminOrderingRecipientRevealReason, adminOrderingReturnRequestRefundNeedsHandling, assistantAssistantTool, buyerGender, buyerProfileDeletedName, buyerProfileGenderUnset, catalogHashtagMatch, catalogProductAvailability, catalogProductDiscontinuedNotice, catalogProductSort, catalogProductStatus, chatMessageUnsupportedKind, chatPreviewErased, chatPreviewHidden, chatPreviewImage, commonError, commonPolicyCategory, commonStoreCardClosedStore, commonStoreCardStatus, commonUnit, commonUnknown, couponCampaignStatus, couponDiscountType, couponTargetType, couponVoucherOrigin, couponVoucherStatus, crmCustomerSort, crmCustomerType, delegationAuditAction, delegationAuditResourceType, delegationAuditResult, delegationAuditResultDiffSummaryEmpty, delegationAuditResultNoDiffNotice, delegationCapability, delegationDelegationReason, delegationDelegationReasonSellerView, delegationDelegationStatus, delegationDelegationStatusDurationUnknown, delegationDelegationStatusOpenEndText, delegationRiskLevel, delegationRiskLevelOperationBadge, delegationSellerDelegationState, discoveryHomeBlockKind, mediaRejectReason, moderationEnforcementAppealBlockedAppealed, moderationEnforcementAppealBlockedExpired, moderationEnforcementAppealBlockedRevoked, moderationEnforcementKind, moderationEnforcementKindEffect, moderationEnforcementOpenEnded, moderationEnforcementState, moderationMyReportItemOutcomeUnset, moderationReportOutcome, moderationReportTargetKind, notificationNotificationCategory, notificationNotificationChannel, orderingAfterSaleAlreadyOpen, orderingAfterSaleHelpAction, orderingAfterSaleNotAllowed, orderingAfterSaleOpenBadge, orderingAfterSaleOpenBanner, orderingAfterSalePersonalDataRemovedNotice, orderingAfterSaleRejectedNotice, orderingAfterSaleReplyDeadlineNotice, orderingAfterSaleSellerDeadlinePassed, orderingAfterSaleSellerEmpty, orderingAfterSaleSellerHandleAction, orderingAfterSaleSellerReplyBadge, orderingAfterSaleSellerSuspended, orderingAfterSaleSellerTab, orderingAfterSaleType, orderingAfterSaleWindowClosed, orderingAfterSaleWithdrawAction, orderingAfterSaleWithdrawConfirm, orderingAfterSaleWithdrawnNotice, orderingBuyerOrderCancelAction, orderingBuyerOrderCancelAfterShipment, orderingBuyerOrderCancelAlreadyCancelled, orderingBuyerOrderCancelPaidBody, orderingBuyerOrderCancelPendingNote, orderingBuyerOrderCancelQuoteNotice, orderingBuyerOrderConfirmReceiptAction, orderingBuyerOrderPaidBanner, orderingBuyerOrderPayAction, orderingBuyerOrderPendingPaymentBanner, orderingBuyerOrderReceiptConfirmedBanner, orderingBuyerOrderShippedBanner, orderingCarrier, orderingNotReceivedReportApproveAction, orderingNotReceivedReportRejectHint, orderingNotReceivedReportSellerTitle, orderingNotReceivedReportStatus, orderingNotReceivedReportStatusSellerLabel, orderingNotReceivedReportTooEarly, orderingOrderCancellationReason, orderingOrderCancellationRole, orderingOrderCancellationStatusChangedNotice, orderingOrderRecipientRemovedNotice, orderingOrderRefundNotCompletedNotice, orderingOrderRefundPartiallyRefunded, orderingOrderRefundRefundedAmount, orderingOrderRefundSellerNote, orderingOrderRefundState, orderingOrderSource, orderingOrderStatus, orderingReturnReason, orderingReturnReasonBuyerReplyNotice, orderingReturnReasonBuyerRequestNotice, orderingReturnReasonSellerDeadlinePassed, orderingReturnReasonSellerReplyNotice, orderingReturnRequestApproveAction, orderingReturnRequestConfirmDeadlineNotice, orderingReturnRequestConfirmDeadlinePassed, orderingReturnRequestConfirmReceiptAction, orderingReturnRequestConfirmSubmitAction, orderingReturnRequestConfirmWarning, orderingReturnRequestExtendAction, orderingReturnRequestLapsedNotice, orderingReturnRequestRefundWithoutReturnAction, orderingReturnRequestRejectAction, orderingReturnRequestRequestNote, orderingReturnRequestSellerConfirmDeadline, orderingReturnRequestSellerTitle, orderingReturnRequestShipBackAction, orderingReturnRequestShipByBanner, orderingReturnRequestShippedBackTitle, orderingReturnRequestStatus, orderingReturnRequestStatusSellerLabel, orderingReturnShippingPayer, orderingReturnShippingPayerSellerLabel, orderingSellerOrderCancelAction, orderingSellerOrderCancelRefundNote, orderingSellerOrderCarrierNameLabel, orderingSellerOrderOpenShipFormAction, orderingSellerOrderShipAction, orderingSellerOrderShipByBanner, orderingSellerOrderShippingTitle, orderingSellerRefundAction, orderingSellerRefundConfirmAction, orderingSellerRefundNote, paymentEarningsHoldReason, paymentPaymentAccountStatus, paymentPaymentAnomalyKind, paymentPaymentAnomalyOutcome, paymentPaymentAnomalyResolutionReason, paymentPaymentDisputeStatus, paymentPaymentMovementKind, paymentPaymentMovementStatus, paymentPaymentRefundStatus, paymentPaymentStatus, paymentRequirementCollection, paymentSettlementBlockedReason, procurementCancelDisposition, procurementQuoteAcceptability, procurementRejectionReason, procurementRunFailureReason, procurementSellerResponseStatus, procurementSellerResponseStatusSellerBanner, procurementWriteClosedReasonSellerBanner, procurementWriteClosedReasonSellerBannerOpenQuote, procurementWriteClosedReasonSellerLabel, reviewReviewAuthorAnonymousName, reviewReviewRatingLabel1, reviewReviewRatingLabel2, reviewReviewRatingLabel3, reviewReviewRatingLabel4, reviewReviewRatingLabel5, sellerContentKind, sellerInquiryKind, sellerInquiryReplyChannel, sellerInquiryState, sellerKYCApplicationDecideTime, sellerKYCApplicationSubmitTime, sellerKYCField, sellerKYCStatus, sellerMeasureAppealDeadline, sellerMeasureBasis, sellerMeasureKind, sellerMeasureMetaKind, sellerMeasureMetaSeverity, sellerMeasureMetaTerminationGround, sellerMeasureRejectionCooldownWarning, sellerMeasureRemovedContentsCleared, sellerMeasureRemovedContentsHeading, sellerMeasureRequestKind, sellerMeasureRequestKindSubmittedNote, sellerMeasureRequestReplyNote, sellerMeasureRequestState, sellerMeasureRequestStateWithKind, sellerMeasureState, sellerMeasureSuspensionActiveOpen, sellerMeasureSuspensionActiveUntil, sellerMeasureSuspensionEnded, sellerMeasureTerminationEffective, sellerMeasureTerminationEffectiveEnded, sellerMeasureTerminationNotice, sellerMeasureTitleFallback, sellerMeasureTitleRisk, sellerMeasureTitleRiskFallback, sellerMeasureViewContentLink, sellerOnboardingActionButton, sellerOnboardingTaskIdDescription, sellerOnboardingTaskIdPanelDescription, sellerOnboardingTaskIdPanelTitle, sellerPaymentAccountPayoutsInactiveNote, sellerRevokeReason, sellerRiskGround, sellerSellerRequirement, sellerShippingRateKind, sellerStoreField, sellerTerminationGround, sellerViolationSeverity, socialCommentStatePlaceholder } from "../src/keys.gen";
-import { sellerMeasureRequestStateWithKindStaff } from "../src/zh-tw.gen";
+import { adminCatalogCollectionKind, adminCommonContactRevealReason, adminDelegationAuditOrigin, adminDelegationAuthorizationAction, adminDelegationAuthorizationSource, adminDelegationAuthorizationSourceReferenceHint, adminDelegationAuthorizationStatusFilter, adminDelegationGrantOutcome, adminDelegationGrantOutcomeSavedNotice, adminDelegationPreflightDenial, adminModerationCaseReportOutcomeUnset, adminModerationMeasureKindLabel, adminModerationReportMark, adminOrderingRecipientRevealReason, adminOrderingReturnRequestRefundNeedsHandling, assistantAssistantTool, buyerGender, buyerProfileDeletedName, buyerProfileGenderUnset, catalogHashtagMatch, catalogProductAvailability, catalogProductDiscontinuedNotice, catalogProductSort, catalogProductStatus, chatMessageUnsupportedKind, chatPreviewErased, chatPreviewHidden, chatPreviewImage, commonError, commonPolicyCategory, commonStoreCardClosedStore, commonStoreCardStatus, commonSubjectKind, commonUnit, commonUnknown, couponCampaignStatus, couponDiscountType, couponTargetType, couponVoucherOrigin, couponVoucherStatus, crmCustomerSort, crmCustomerType, delegationAuditAction, delegationAuditResourceType, delegationAuditResult, delegationAuditResultDiffSummaryEmpty, delegationAuditResultNoDiffNotice, delegationCapability, delegationDelegationReason, delegationDelegationReasonSellerView, delegationDelegationStatus, delegationDelegationStatusDurationUnknown, delegationDelegationStatusOpenEndText, delegationRiskLevel, delegationRiskLevelOperationBadge, delegationSellerDelegationState, discoveryHomeBlockKind, mediaRejectReason, moderationEnforcementAppealBlockedAppealed, moderationEnforcementAppealBlockedExpired, moderationEnforcementAppealBlockedRevoked, moderationEnforcementKind, moderationEnforcementKindEffect, moderationEnforcementOpenEnded, moderationEnforcementState, moderationMeasureBasis, moderationMeasureRequestKind, moderationMeasureRequestKindSubmittedNote, moderationMeasureRequestState, moderationMeasureRequestStateWithKind, moderationMeasureState, moderationMyReportItemOutcomeUnset, moderationReportOutcome, moderationRevokeReason, moderationRiskGround, moderationTerminationGround, moderationViolationSeverity, notificationNotificationCategory, notificationNotificationChannel, orderingAfterSaleAlreadyOpen, orderingAfterSaleHelpAction, orderingAfterSaleNotAllowed, orderingAfterSaleOpenBadge, orderingAfterSaleOpenBanner, orderingAfterSalePersonalDataRemovedNotice, orderingAfterSaleRejectedNotice, orderingAfterSaleReplyDeadlineNotice, orderingAfterSaleSellerDeadlinePassed, orderingAfterSaleSellerEmpty, orderingAfterSaleSellerHandleAction, orderingAfterSaleSellerReplyBadge, orderingAfterSaleSellerSuspended, orderingAfterSaleSellerTab, orderingAfterSaleType, orderingAfterSaleWindowClosed, orderingAfterSaleWithdrawAction, orderingAfterSaleWithdrawConfirm, orderingAfterSaleWithdrawnNotice, orderingBuyerOrderCancelAction, orderingBuyerOrderCancelAfterShipment, orderingBuyerOrderCancelAlreadyCancelled, orderingBuyerOrderCancelPaidBody, orderingBuyerOrderCancelPendingNote, orderingBuyerOrderCancelQuoteNotice, orderingBuyerOrderConfirmReceiptAction, orderingBuyerOrderPaidBanner, orderingBuyerOrderPayAction, orderingBuyerOrderPendingPaymentBanner, orderingBuyerOrderReceiptConfirmedBanner, orderingBuyerOrderShippedBanner, orderingCarrier, orderingNotReceivedReportApproveAction, orderingNotReceivedReportRejectHint, orderingNotReceivedReportSellerTitle, orderingNotReceivedReportStatus, orderingNotReceivedReportStatusSellerLabel, orderingNotReceivedReportTooEarly, orderingOrderCancellationReason, orderingOrderCancellationRole, orderingOrderCancellationStatusChangedNotice, orderingOrderRecipientRemovedNotice, orderingOrderRefundNotCompletedNotice, orderingOrderRefundPartiallyRefunded, orderingOrderRefundRefundedAmount, orderingOrderRefundSellerNote, orderingOrderRefundState, orderingOrderSource, orderingOrderStatus, orderingReturnReason, orderingReturnReasonBuyerReplyNotice, orderingReturnReasonBuyerRequestNotice, orderingReturnReasonSellerDeadlinePassed, orderingReturnReasonSellerReplyNotice, orderingReturnRequestApproveAction, orderingReturnRequestConfirmDeadlineNotice, orderingReturnRequestConfirmDeadlinePassed, orderingReturnRequestConfirmReceiptAction, orderingReturnRequestConfirmSubmitAction, orderingReturnRequestConfirmWarning, orderingReturnRequestExtendAction, orderingReturnRequestLapsedNotice, orderingReturnRequestRefundWithoutReturnAction, orderingReturnRequestRejectAction, orderingReturnRequestRequestNote, orderingReturnRequestSellerConfirmDeadline, orderingReturnRequestSellerTitle, orderingReturnRequestShipBackAction, orderingReturnRequestShipByBanner, orderingReturnRequestShippedBackTitle, orderingReturnRequestStatus, orderingReturnRequestStatusSellerLabel, orderingReturnShippingPayer, orderingReturnShippingPayerSellerLabel, orderingSellerOrderCancelAction, orderingSellerOrderCancelRefundNote, orderingSellerOrderCarrierNameLabel, orderingSellerOrderOpenShipFormAction, orderingSellerOrderShipAction, orderingSellerOrderShipByBanner, orderingSellerOrderShippingTitle, orderingSellerRefundAction, orderingSellerRefundConfirmAction, orderingSellerRefundNote, paymentEarningsHoldReason, paymentPaymentAccountStatus, paymentPaymentAnomalyKind, paymentPaymentAnomalyOutcome, paymentPaymentAnomalyResolutionReason, paymentPaymentDisputeStatus, paymentPaymentMovementKind, paymentPaymentMovementStatus, paymentPaymentRefundStatus, paymentPaymentStatus, paymentRequirementCollection, paymentSettlementBlockedReason, procurementCancelDisposition, procurementQuoteAcceptability, procurementRejectionReason, procurementRunFailureReason, procurementSellerResponseStatus, procurementSellerResponseStatusSellerBanner, procurementWriteClosedReasonSellerBanner, procurementWriteClosedReasonSellerBannerOpenQuote, procurementWriteClosedReasonSellerLabel, reviewReviewAuthorAnonymousName, reviewReviewRatingLabel1, reviewReviewRatingLabel2, reviewReviewRatingLabel3, reviewReviewRatingLabel4, reviewReviewRatingLabel5, sellerInquiryKind, sellerInquiryReplyChannel, sellerInquiryState, sellerKYCApplicationDecideTime, sellerKYCApplicationSubmitTime, sellerKYCField, sellerKYCStatus, sellerMeasureAppealDeadline, sellerMeasureKind, sellerMeasureMetaKind, sellerMeasureMetaSeverity, sellerMeasureMetaTerminationGround, sellerMeasureRejectionCooldownWarning, sellerMeasureRemovedContentsCleared, sellerMeasureRemovedContentsHeading, sellerMeasureRequestReplyNote, sellerMeasureSuspensionActiveOpen, sellerMeasureSuspensionActiveUntil, sellerMeasureSuspensionEnded, sellerMeasureTerminationEffective, sellerMeasureTerminationEffectiveEnded, sellerMeasureTerminationNotice, sellerMeasureTitleFallback, sellerMeasureTitleRisk, sellerMeasureTitleRiskFallback, sellerMeasureViewContentLink, sellerOnboardingActionButton, sellerOnboardingTaskIdDescription, sellerOnboardingTaskIdPanelDescription, sellerOnboardingTaskIdPanelTitle, sellerPaymentAccountPayoutsInactiveNote, sellerSellerRequirement, sellerShippingRateKind, sellerStoreField, socialCommentStatePlaceholder } from "../src/keys.gen";
+import { moderationMeasureRequestStateWithKindStaff } from "../src/zh-tw.gen";
 import type { UiMessage } from "../src/message";
 
 export interface GoldenCase {
@@ -116,6 +116,16 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.common.v1alpha1.StoreCardStatus.STORE_CARD_STATUS_OPEN": 1,
 	"hawkr.common.v1alpha1.StoreCardStatus.STORE_CARD_STATUS_PAUSED": 2,
 	"hawkr.common.v1alpha1.StoreCardStatus.STORE_CARD_STATUS_UNSPECIFIED": 0,
+	"hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_BUYER": 8,
+	"hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_CHAT_MESSAGE": 4,
+	"hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_COMMENT": 2,
+	"hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_FORUM_ENTRY": 3,
+	"hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_POST": 1,
+	"hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_PRODUCT": 6,
+	"hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_REVIEW": 7,
+	"hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_REVIEW_REPLY": 5,
+	"hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_STORE": 9,
+	"hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_UNSPECIFIED": 0,
 	"hawkr.common.v1alpha1.Unit.UNIT_BOX": 3,
 	"hawkr.common.v1alpha1.Unit.UNIT_KILOGRAM": 6,
 	"hawkr.common.v1alpha1.Unit.UNIT_METER": 7,
@@ -238,22 +248,62 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.moderation.v1alpha1.EnforcementState.ENFORCEMENT_STATE_ENDED": 2,
 	"hawkr.moderation.v1alpha1.EnforcementState.ENFORCEMENT_STATE_REVOKED": 3,
 	"hawkr.moderation.v1alpha1.EnforcementState.ENFORCEMENT_STATE_UNSPECIFIED": 0,
+	"hawkr.moderation.v1alpha1.MeasureBasis.MEASURE_BASIS_CONTRACT": 3,
+	"hawkr.moderation.v1alpha1.MeasureBasis.MEASURE_BASIS_RISK": 2,
+	"hawkr.moderation.v1alpha1.MeasureBasis.MEASURE_BASIS_UNSPECIFIED": 0,
+	"hawkr.moderation.v1alpha1.MeasureBasis.MEASURE_BASIS_VIOLATION": 1,
+	"hawkr.moderation.v1alpha1.MeasureRequestKind.MEASURE_REQUEST_KIND_APPEAL": 1,
+	"hawkr.moderation.v1alpha1.MeasureRequestKind.MEASURE_REQUEST_KIND_REMEDIATION": 2,
+	"hawkr.moderation.v1alpha1.MeasureRequestKind.MEASURE_REQUEST_KIND_UNSPECIFIED": 0,
+	"hawkr.moderation.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED": 2,
+	"hawkr.moderation.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED": 4,
+	"hawkr.moderation.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING": 1,
+	"hawkr.moderation.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED": 3,
+	"hawkr.moderation.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_UNSPECIFIED": 0,
+	"hawkr.moderation.v1alpha1.MeasureState.MEASURE_STATE_ACTIVE": 2,
+	"hawkr.moderation.v1alpha1.MeasureState.MEASURE_STATE_ENDED": 3,
+	"hawkr.moderation.v1alpha1.MeasureState.MEASURE_STATE_ISSUED": 1,
+	"hawkr.moderation.v1alpha1.MeasureState.MEASURE_STATE_REVOKED": 4,
+	"hawkr.moderation.v1alpha1.MeasureState.MEASURE_STATE_SCHEDULED": 5,
+	"hawkr.moderation.v1alpha1.MeasureState.MEASURE_STATE_UNSPECIFIED": 0,
 	"hawkr.moderation.v1alpha1.ReportOutcome.REPORT_OUTCOME_ABUSIVE": 6,
 	"hawkr.moderation.v1alpha1.ReportOutcome.REPORT_OUTCOME_DUPLICATE": 5,
 	"hawkr.moderation.v1alpha1.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT": 4,
 	"hawkr.moderation.v1alpha1.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION": 3,
 	"hawkr.moderation.v1alpha1.ReportOutcome.REPORT_OUTCOME_UNSPECIFIED": 0,
 	"hawkr.moderation.v1alpha1.ReportOutcome.REPORT_OUTCOME_VIOLATION": 2,
-	"hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_BUYER": 4,
-	"hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_CHAT_MESSAGE": 6,
-	"hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_COMMENT": 2,
-	"hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_FORUM_ENTRY": 3,
-	"hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_POST": 1,
-	"hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT": 8,
-	"hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_REVIEW": 5,
-	"hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY": 7,
-	"hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_STORE": 9,
-	"hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_UNSPECIFIED": 0,
+	"hawkr.moderation.v1alpha1.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION": 2,
+	"hawkr.moderation.v1alpha1.RevokeReason.REVOKE_REASON_APPEAL_ACCEPTED": 1,
+	"hawkr.moderation.v1alpha1.RevokeReason.REVOKE_REASON_CASCADED": 7,
+	"hawkr.moderation.v1alpha1.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION": 3,
+	"hawkr.moderation.v1alpha1.RevokeReason.REVOKE_REASON_OTHER": 4,
+	"hawkr.moderation.v1alpha1.RevokeReason.REVOKE_REASON_UNSPECIFIED": 0,
+	"hawkr.moderation.v1alpha1.RiskGround.RISK_GROUND_EXTERNAL_ORDER": 8,
+	"hawkr.moderation.v1alpha1.RiskGround.RISK_GROUND_FOOD_SAFETY": 2,
+	"hawkr.moderation.v1alpha1.RiskGround.RISK_GROUND_FRAUD": 3,
+	"hawkr.moderation.v1alpha1.RiskGround.RISK_GROUND_FULFILLMENT": 7,
+	"hawkr.moderation.v1alpha1.RiskGround.RISK_GROUND_INFRINGEMENT": 5,
+	"hawkr.moderation.v1alpha1.RiskGround.RISK_GROUND_PERSONAL_DATA": 4,
+	"hawkr.moderation.v1alpha1.RiskGround.RISK_GROUND_SECURITY": 6,
+	"hawkr.moderation.v1alpha1.RiskGround.RISK_GROUND_TRANSACTION": 1,
+	"hawkr.moderation.v1alpha1.RiskGround.RISK_GROUND_UNSPECIFIED": 0,
+	"hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_BANKRUPTCY": 5,
+	"hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_CEASED_BUSINESS": 3,
+	"hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_DISSOLUTION": 4,
+	"hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_FOOD_SAFETY_INCIDENT": 7,
+	"hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_FRAUD": 8,
+	"hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_LICENSE_REVOKED": 6,
+	"hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_LINKED_ACCOUNT": 11,
+	"hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_MATERIAL_BREACH": 2,
+	"hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_NOTICE": 1,
+	"hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_OTHER_SERIOUS": 10,
+	"hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_PLATFORM_SECURITY": 9,
+	"hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_UNSPECIFIED": 0,
+	"hawkr.moderation.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_CRITICAL": 4,
+	"hawkr.moderation.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_HIGH": 3,
+	"hawkr.moderation.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_LOW": 1,
+	"hawkr.moderation.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_MEDIUM": 2,
+	"hawkr.moderation.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_UNSPECIFIED": 0,
 	"hawkr.notification.v1alpha1.NotificationCategory.NOTIFICATION_CATEGORY_ACCOUNT": 6,
 	"hawkr.notification.v1alpha1.NotificationCategory.NOTIFICATION_CATEGORY_AFTERSALES": 4,
 	"hawkr.notification.v1alpha1.NotificationCategory.NOTIFICATION_CATEGORY_ANNOUNCEMENT": 15,
@@ -443,16 +493,6 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.procurement.v1alpha1.WriteClosedReason.WRITE_CLOSED_REASON_REQUEST_CHANGED": 5,
 	"hawkr.procurement.v1alpha1.WriteClosedReason.WRITE_CLOSED_REASON_REQUEST_CLOSED": 6,
 	"hawkr.procurement.v1alpha1.WriteClosedReason.WRITE_CLOSED_REASON_UNSPECIFIED": 0,
-	"hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_BUYER": 8,
-	"hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_CHAT_MESSAGE": 4,
-	"hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_COMMENT": 2,
-	"hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_FORUM_ENTRY": 3,
-	"hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_POST": 1,
-	"hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_PRODUCT": 6,
-	"hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_REVIEW": 7,
-	"hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_REVIEW_REPLY": 5,
-	"hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_STORE": 9,
-	"hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_UNSPECIFIED": 0,
 	"hawkr.seller.v1alpha1.InquiryKind.INQUIRY_KIND_EXPLANATION": 2,
 	"hawkr.seller.v1alpha1.InquiryKind.INQUIRY_KIND_RECORDS": 1,
 	"hawkr.seller.v1alpha1.InquiryKind.INQUIRY_KIND_UNSPECIFIED": 0,
@@ -481,29 +521,11 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.seller.v1alpha1.KYCStatus.KYC_STATUS_REJECTED": 4,
 	"hawkr.seller.v1alpha1.KYCStatus.KYC_STATUS_SUBMITTED": 2,
 	"hawkr.seller.v1alpha1.KYCStatus.KYC_STATUS_UNSPECIFIED": 0,
-	"hawkr.seller.v1alpha1.MeasureBasis.MEASURE_BASIS_CONTRACT": 3,
-	"hawkr.seller.v1alpha1.MeasureBasis.MEASURE_BASIS_RISK": 2,
-	"hawkr.seller.v1alpha1.MeasureBasis.MEASURE_BASIS_UNSPECIFIED": 0,
-	"hawkr.seller.v1alpha1.MeasureBasis.MEASURE_BASIS_VIOLATION": 1,
 	"hawkr.seller.v1alpha1.MeasureKind.MEASURE_KIND_CONTENT_TAKEDOWN": 4,
 	"hawkr.seller.v1alpha1.MeasureKind.MEASURE_KIND_SUSPENSION": 2,
 	"hawkr.seller.v1alpha1.MeasureKind.MEASURE_KIND_TERMINATION": 3,
 	"hawkr.seller.v1alpha1.MeasureKind.MEASURE_KIND_UNSPECIFIED": 0,
 	"hawkr.seller.v1alpha1.MeasureKind.MEASURE_KIND_WARNING": 1,
-	"hawkr.seller.v1alpha1.MeasureRequestKind.MEASURE_REQUEST_KIND_APPEAL": 1,
-	"hawkr.seller.v1alpha1.MeasureRequestKind.MEASURE_REQUEST_KIND_REMEDIATION": 2,
-	"hawkr.seller.v1alpha1.MeasureRequestKind.MEASURE_REQUEST_KIND_UNSPECIFIED": 0,
-	"hawkr.seller.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED": 2,
-	"hawkr.seller.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED": 4,
-	"hawkr.seller.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING": 1,
-	"hawkr.seller.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED": 3,
-	"hawkr.seller.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_UNSPECIFIED": 0,
-	"hawkr.seller.v1alpha1.MeasureState.MEASURE_STATE_ACTIVE": 2,
-	"hawkr.seller.v1alpha1.MeasureState.MEASURE_STATE_ENDED": 3,
-	"hawkr.seller.v1alpha1.MeasureState.MEASURE_STATE_ISSUED": 1,
-	"hawkr.seller.v1alpha1.MeasureState.MEASURE_STATE_REVOKED": 4,
-	"hawkr.seller.v1alpha1.MeasureState.MEASURE_STATE_SCHEDULED": 5,
-	"hawkr.seller.v1alpha1.MeasureState.MEASURE_STATE_UNSPECIFIED": 0,
 	"hawkr.seller.v1alpha1.OnboardingAction.ONBOARDING_ACTION_CONTACT_SUPPORT": 5,
 	"hawkr.seller.v1alpha1.OnboardingAction.ONBOARDING_ACTION_EDIT_PROFILE": 2,
 	"hawkr.seller.v1alpha1.OnboardingAction.ONBOARDING_ACTION_EDIT_SHIPPING_FEE": 6,
@@ -516,21 +538,6 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.seller.v1alpha1.OnboardingTaskId.ONBOARDING_TASK_ID_PROFILE": 1,
 	"hawkr.seller.v1alpha1.OnboardingTaskId.ONBOARDING_TASK_ID_SHIPPING_FEE": 4,
 	"hawkr.seller.v1alpha1.OnboardingTaskId.ONBOARDING_TASK_ID_UNSPECIFIED": 0,
-	"hawkr.seller.v1alpha1.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION": 2,
-	"hawkr.seller.v1alpha1.RevokeReason.REVOKE_REASON_APPEAL_ACCEPTED": 1,
-	"hawkr.seller.v1alpha1.RevokeReason.REVOKE_REASON_CASCADED": 7,
-	"hawkr.seller.v1alpha1.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION": 3,
-	"hawkr.seller.v1alpha1.RevokeReason.REVOKE_REASON_OTHER": 4,
-	"hawkr.seller.v1alpha1.RevokeReason.REVOKE_REASON_UNSPECIFIED": 0,
-	"hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_EXTERNAL_ORDER": 8,
-	"hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_FOOD_SAFETY": 2,
-	"hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_FRAUD": 3,
-	"hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_FULFILLMENT": 7,
-	"hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_INFRINGEMENT": 5,
-	"hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_PERSONAL_DATA": 4,
-	"hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_SECURITY": 6,
-	"hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_TRANSACTION": 1,
-	"hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_UNSPECIFIED": 0,
 	"hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_ADDRESS": 6,
 	"hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_LOGO": 5,
 	"hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_NOT_CLOSING": 7,
@@ -548,23 +555,6 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.seller.v1alpha1.StoreField.STORE_FIELD_CONTACT_PHONE": 5,
 	"hawkr.seller.v1alpha1.StoreField.STORE_FIELD_SUPPORT_EMAIL": 4,
 	"hawkr.seller.v1alpha1.StoreField.STORE_FIELD_UNSPECIFIED": 0,
-	"hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_BANKRUPTCY": 5,
-	"hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_CEASED_BUSINESS": 3,
-	"hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_DISSOLUTION": 4,
-	"hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_FOOD_SAFETY_INCIDENT": 7,
-	"hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_FRAUD": 8,
-	"hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_LICENSE_REVOKED": 6,
-	"hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_LINKED_ACCOUNT": 11,
-	"hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_MATERIAL_BREACH": 2,
-	"hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_NOTICE": 1,
-	"hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_OTHER_SERIOUS": 10,
-	"hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_PLATFORM_SECURITY": 9,
-	"hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_UNSPECIFIED": 0,
-	"hawkr.seller.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_CRITICAL": 4,
-	"hawkr.seller.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_HIGH": 3,
-	"hawkr.seller.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_LOW": 1,
-	"hawkr.seller.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_MEDIUM": 2,
-	"hawkr.seller.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_UNSPECIFIED": 0,
 	"hawkr.social.v1alpha1.CommentState.COMMENT_STATE_DELETED": 2,
 	"hawkr.social.v1alpha1.CommentState.COMMENT_STATE_HIDDEN": 3,
 	"hawkr.social.v1alpha1.CommentState.COMMENT_STATE_UNSPECIFIED": 0,
@@ -692,6 +682,9 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	case "common.StoreCardStatus": {
 		return commonStoreCardStatus(num("hawkr.common.v1alpha1.StoreCardStatus", c.value));
 	}
+	case "common.SubjectKind": {
+		return commonSubjectKind(num("hawkr.common.v1alpha1.SubjectKind", c.value));
+	}
 	case "common.Unit": {
 		return commonUnit(num("hawkr.common.v1alpha1.Unit", c.value));
 	}
@@ -791,14 +784,42 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	case "moderation.EnforcementState": {
 		return moderationEnforcementState(num("hawkr.moderation.v1alpha1.EnforcementState", c.value));
 	}
+	case "moderation.MeasureBasis": {
+		return moderationMeasureBasis(num("hawkr.moderation.v1alpha1.MeasureBasis", c.value));
+	}
+	case "moderation.MeasureRequestKind": {
+		return moderationMeasureRequestKind(num("hawkr.moderation.v1alpha1.MeasureRequestKind", c.value));
+	}
+	case "moderation.MeasureRequestKind.submitted_note": {
+		return moderationMeasureRequestKindSubmittedNote(num("hawkr.moderation.v1alpha1.MeasureRequestKind", c.value));
+	}
+	case "moderation.MeasureRequestState": {
+		return moderationMeasureRequestState(num("hawkr.moderation.v1alpha1.MeasureRequestState", c.value));
+	}
+	case "moderation.MeasureRequestState.with_kind": {
+		if (c.audience === "staff") return moderationMeasureRequestStateWithKindStaff(num("hawkr.moderation.v1alpha1.MeasureRequestState", c.value), { kind: num("hawkr.moderation.v1alpha1.MeasureRequestKind", p.kind) });
+		return moderationMeasureRequestStateWithKind(num("hawkr.moderation.v1alpha1.MeasureRequestState", c.value), { kind: num("hawkr.moderation.v1alpha1.MeasureRequestKind", p.kind) });
+	}
+	case "moderation.MeasureState": {
+		return moderationMeasureState(num("hawkr.moderation.v1alpha1.MeasureState", c.value), { kind: num("hawkr.seller.v1alpha1.MeasureKind", p.kind) });
+	}
 	case "moderation.MyReportItem.outcome_unset": {
 		return moderationMyReportItemOutcomeUnset();
 	}
 	case "moderation.ReportOutcome": {
 		return moderationReportOutcome(num("hawkr.moderation.v1alpha1.ReportOutcome", c.value));
 	}
-	case "moderation.ReportTargetKind": {
-		return moderationReportTargetKind(num("hawkr.moderation.v1alpha1.ReportTargetKind", c.value));
+	case "moderation.RevokeReason": {
+		return moderationRevokeReason(num("hawkr.moderation.v1alpha1.RevokeReason", c.value));
+	}
+	case "moderation.RiskGround": {
+		return moderationRiskGround(num("hawkr.moderation.v1alpha1.RiskGround", c.value));
+	}
+	case "moderation.TerminationGround": {
+		return moderationTerminationGround(num("hawkr.moderation.v1alpha1.TerminationGround", c.value));
+	}
+	case "moderation.ViolationSeverity": {
+		return moderationViolationSeverity(num("hawkr.moderation.v1alpha1.ViolationSeverity", c.value));
 	}
 	case "notification.NotificationCategory": {
 		return notificationNotificationCategory(num("hawkr.notification.v1alpha1.NotificationCategory", c.value));
@@ -1139,9 +1160,6 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	case "review.ReviewAuthor.anonymous_name": {
 		return reviewReviewAuthorAnonymousName();
 	}
-	case "seller.ContentKind": {
-		return sellerContentKind(num("hawkr.seller.v1alpha1.ContentKind", c.value));
-	}
 	case "seller.InquiryKind": {
 		return sellerInquiryKind(num("hawkr.seller.v1alpha1.InquiryKind", c.value));
 	}
@@ -1170,10 +1188,10 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 		return sellerMeasureMetaKind({ kind: num("hawkr.seller.v1alpha1.MeasureKind", p.kind) });
 	}
 	case "seller.Measure.meta_severity": {
-		return sellerMeasureMetaSeverity({ severity: num("hawkr.seller.v1alpha1.ViolationSeverity", p.severity) });
+		return sellerMeasureMetaSeverity({ severity: num("hawkr.moderation.v1alpha1.ViolationSeverity", p.severity) });
 	}
 	case "seller.Measure.meta_termination_ground": {
-		return sellerMeasureMetaTerminationGround({ ground: num("hawkr.seller.v1alpha1.TerminationGround", p.ground) });
+		return sellerMeasureMetaTerminationGround({ ground: num("hawkr.moderation.v1alpha1.TerminationGround", p.ground) });
 	}
 	case "seller.Measure.rejection_cooldown_warning": {
 		return sellerMeasureRejectionCooldownWarning({ days: p.days as number });
@@ -1206,7 +1224,7 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 		return sellerMeasureTitleFallback();
 	}
 	case "seller.Measure.title_risk": {
-		return sellerMeasureTitleRisk({ ground: num("hawkr.seller.v1alpha1.RiskGround", p.ground) });
+		return sellerMeasureTitleRisk({ ground: num("hawkr.moderation.v1alpha1.RiskGround", p.ground) });
 	}
 	case "seller.Measure.title_risk_fallback": {
 		return sellerMeasureTitleRiskFallback();
@@ -1214,30 +1232,11 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	case "seller.Measure.view_content_link": {
 		return sellerMeasureViewContentLink();
 	}
-	case "seller.MeasureBasis": {
-		return sellerMeasureBasis(num("hawkr.seller.v1alpha1.MeasureBasis", c.value));
-	}
 	case "seller.MeasureKind": {
 		return sellerMeasureKind(num("hawkr.seller.v1alpha1.MeasureKind", c.value));
 	}
 	case "seller.MeasureRequest.reply_note": {
 		return sellerMeasureRequestReplyNote({ reason: p.reason as string });
-	}
-	case "seller.MeasureRequestKind": {
-		return sellerMeasureRequestKind(num("hawkr.seller.v1alpha1.MeasureRequestKind", c.value));
-	}
-	case "seller.MeasureRequestKind.submitted_note": {
-		return sellerMeasureRequestKindSubmittedNote(num("hawkr.seller.v1alpha1.MeasureRequestKind", c.value));
-	}
-	case "seller.MeasureRequestState": {
-		return sellerMeasureRequestState(num("hawkr.seller.v1alpha1.MeasureRequestState", c.value));
-	}
-	case "seller.MeasureRequestState.with_kind": {
-		if (c.audience === "staff") return sellerMeasureRequestStateWithKindStaff(num("hawkr.seller.v1alpha1.MeasureRequestState", c.value), { kind: num("hawkr.seller.v1alpha1.MeasureRequestKind", p.kind) });
-		return sellerMeasureRequestStateWithKind(num("hawkr.seller.v1alpha1.MeasureRequestState", c.value), { kind: num("hawkr.seller.v1alpha1.MeasureRequestKind", p.kind) });
-	}
-	case "seller.MeasureState": {
-		return sellerMeasureState(num("hawkr.seller.v1alpha1.MeasureState", c.value), { kind: num("hawkr.seller.v1alpha1.MeasureKind", p.kind) });
 	}
 	case "seller.OnboardingAction.button": {
 		return sellerOnboardingActionButton(num("hawkr.seller.v1alpha1.OnboardingAction", c.value));
@@ -1254,12 +1253,6 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	case "seller.PaymentAccount.payouts_inactive_note": {
 		return sellerPaymentAccountPayoutsInactiveNote();
 	}
-	case "seller.RevokeReason": {
-		return sellerRevokeReason(num("hawkr.seller.v1alpha1.RevokeReason", c.value));
-	}
-	case "seller.RiskGround": {
-		return sellerRiskGround(num("hawkr.seller.v1alpha1.RiskGround", c.value));
-	}
 	case "seller.SellerRequirement": {
 		return sellerSellerRequirement(num("hawkr.seller.v1alpha1.SellerRequirement", c.value));
 	}
@@ -1268,12 +1261,6 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	}
 	case "seller.StoreField": {
 		return sellerStoreField(num("hawkr.seller.v1alpha1.StoreField", c.value));
-	}
-	case "seller.TerminationGround": {
-		return sellerTerminationGround(num("hawkr.seller.v1alpha1.TerminationGround", c.value));
-	}
-	case "seller.ViolationSeverity": {
-		return sellerViolationSeverity(num("hawkr.seller.v1alpha1.ViolationSeverity", c.value));
 	}
 	case "social.CommentState.placeholder": {
 		return socialCommentStatePlaceholder(num("hawkr.social.v1alpha1.CommentState", c.value));

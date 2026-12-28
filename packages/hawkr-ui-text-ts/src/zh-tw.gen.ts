@@ -1,7 +1,7 @@
 // 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。
 import type { DefaultErrorText, UiMessage, UiTextKey } from "./keys.gen";
-import { SELLER_MEASURE_REQUEST_KIND_NAME, commonError, commonUnknown } from "./keys.gen";
-import type { MeasureRequestKind, MeasureRequestState } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { MODERATION_MEASURE_REQUEST_KIND_NAME, commonError, commonUnknown } from "./keys.gen";
+import type { MeasureRequestKind, MeasureRequestState } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 
 type Values = Readonly<Record<string, string | number>>;
 type Formatter = (v: Values) => string;
@@ -104,6 +104,15 @@ const DEFAULT: Readonly<Partial<Record<UiTextKey, Formatter>>> = {
 	"common.StoreCardStatus.STORE_CARD_STATUS_OPEN": () => "營業中",
 	"common.StoreCardStatus.STORE_CARD_STATUS_PAUSED": () => "暫停營業",
 	"common.StoreCardStatus.STORE_CARD_STATUS_CLOSED": () => "已關閉",
+	"common.SubjectKind.SUBJECT_KIND_POST": () => "貼文",
+	"common.SubjectKind.SUBJECT_KIND_COMMENT": () => "留言",
+	"common.SubjectKind.SUBJECT_KIND_FORUM_ENTRY": () => "討論區留言",
+	"common.SubjectKind.SUBJECT_KIND_CHAT_MESSAGE": () => "聊天訊息",
+	"common.SubjectKind.SUBJECT_KIND_REVIEW_REPLY": () => "評價回覆",
+	"common.SubjectKind.SUBJECT_KIND_PRODUCT": () => "商品",
+	"common.SubjectKind.SUBJECT_KIND_REVIEW": () => "評價",
+	"common.SubjectKind.SUBJECT_KIND_BUYER": () => "使用者",
+	"common.SubjectKind.SUBJECT_KIND_STORE": () => "店家",
 	"common.Unit.UNIT_PIECE": () => "件",
 	"common.Unit.UNIT_SET": () => "組",
 	"common.Unit.UNIT_BOX": () => "箱",
@@ -242,21 +251,95 @@ const DEFAULT: Readonly<Partial<Record<UiTextKey, Formatter>>> = {
 	"moderation.EnforcementState.ENFORCEMENT_STATE_ACTIVE": () => "生效中",
 	"moderation.EnforcementState.ENFORCEMENT_STATE_ENDED": () => "已結束",
 	"moderation.EnforcementState.ENFORCEMENT_STATE_REVOKED": () => "已撤銷",
+	"moderation.MeasureBasis.MEASURE_BASIS_VIOLATION": () => "違規認定",
+	"moderation.MeasureBasis.MEASURE_BASIS_RISK": () => "風險",
+	"moderation.MeasureBasis.MEASURE_BASIS_CONTRACT": () => "契約條款",
+	"moderation.MeasureRequestKind.MEASURE_REQUEST_KIND_APPEAL": () => "申覆",
+	"moderation.MeasureRequestKind.MEASURE_REQUEST_KIND_REMEDIATION": () => "解除請求",
+	"moderation.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_APPEAL": () => "已提交申覆，請等候平台複核。",
+	"moderation.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_REMEDIATION": () => "已提交解除請求，請等候平台複核。",
+	"moderation.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING": () => "審核中",
+	"moderation.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED": () => "已通過",
+	"moderation.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED": () => "已駁回",
+	"moderation.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED": () => "已結案",
+	"moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_PENDING": (v) => (() => {
+switch (v.kind) {
+case "MEASURE_REQUEST_KIND_APPEAL":
+return "申覆審核中";
+case "MEASURE_REQUEST_KIND_REMEDIATION":
+return "解除請求審核中";
+default:
+return "請求審核中";
+}
+})(),
+	"moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_ACCEPTED": (v) => (() => {
+switch (v.kind) {
+case "MEASURE_REQUEST_KIND_APPEAL":
+return "申覆已通過";
+case "MEASURE_REQUEST_KIND_REMEDIATION":
+return "解除請求已通過";
+default:
+return "請求已通過";
+}
+})(),
+	"moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED": (v) => (() => {
+switch (v.kind) {
+case "MEASURE_REQUEST_KIND_APPEAL":
+return "申覆已駁回";
+case "MEASURE_REQUEST_KIND_REMEDIATION":
+return "解除請求已駁回";
+default:
+return "請求已駁回";
+}
+})(),
+	"moderation.MeasureState.MEASURE_STATE_ISSUED": () => "已發出",
+	"moderation.MeasureState.MEASURE_STATE_ACTIVE": (v) => (() => {
+switch (v.kind) {
+case "MEASURE_KIND_SUSPENSION":
+return "停權中";
+case "MEASURE_KIND_TERMINATION":
+return "合作已終止";
+default:
+return "生效中";
+}
+})(),
+	"moderation.MeasureState.MEASURE_STATE_ENDED": () => "已結束",
+	"moderation.MeasureState.MEASURE_STATE_REVOKED": () => "已撤銷",
+	"moderation.MeasureState.MEASURE_STATE_SCHEDULED": () => "預定生效",
 	"moderation.MyReportItem.outcome_unset": () => "審核中",
 	"moderation.ReportOutcome.REPORT_OUTCOME_VIOLATION": () => "已處理（違規）",
 	"moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION": () => "已處理（不違規）",
 	"moderation.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT": () => "需要補充內容",
 	"moderation.ReportOutcome.REPORT_OUTCOME_DUPLICATE": () => "已結案（重複檢舉）",
 	"moderation.ReportOutcome.REPORT_OUTCOME_ABUSIVE": () => "已結案（濫用檢舉）",
-	"moderation.ReportTargetKind.REPORT_TARGET_KIND_POST": () => "貼文",
-	"moderation.ReportTargetKind.REPORT_TARGET_KIND_COMMENT": () => "留言",
-	"moderation.ReportTargetKind.REPORT_TARGET_KIND_FORUM_ENTRY": () => "討論區留言",
-	"moderation.ReportTargetKind.REPORT_TARGET_KIND_BUYER": () => "使用者",
-	"moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW": () => "評價",
-	"moderation.ReportTargetKind.REPORT_TARGET_KIND_CHAT_MESSAGE": () => "聊天訊息",
-	"moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY": () => "評價回覆",
-	"moderation.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT": () => "商品",
-	"moderation.ReportTargetKind.REPORT_TARGET_KIND_STORE": () => "店家",
+	"moderation.RevokeReason.REVOKE_REASON_APPEAL_ACCEPTED": () => "申覆成立",
+	"moderation.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION": () => "平台更正",
+	"moderation.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION": () => "主管機關或法院的決定",
+	"moderation.RevokeReason.REVOKE_REASON_OTHER": () => "其他",
+	"moderation.RevokeReason.REVOKE_REASON_CASCADED": () => "依據的處分已撤銷",
+	"moderation.RiskGround.RISK_GROUND_TRANSACTION": () => "交易風險",
+	"moderation.RiskGround.RISK_GROUND_FOOD_SAFETY": () => "食品安全",
+	"moderation.RiskGround.RISK_GROUND_FRAUD": () => "詐欺",
+	"moderation.RiskGround.RISK_GROUND_PERSONAL_DATA": () => "個人資料",
+	"moderation.RiskGround.RISK_GROUND_INFRINGEMENT": () => "侵權",
+	"moderation.RiskGround.RISK_GROUND_SECURITY": () => "資安",
+	"moderation.RiskGround.RISK_GROUND_FULFILLMENT": () => "履約",
+	"moderation.RiskGround.RISK_GROUND_EXTERNAL_ORDER": () => "主管機關或司法機關的要求",
+	"moderation.TerminationGround.TERMINATION_GROUND_NOTICE": () => "預告終止",
+	"moderation.TerminationGround.TERMINATION_GROUND_MATERIAL_BREACH": () => "重大違約未改善",
+	"moderation.TerminationGround.TERMINATION_GROUND_CEASED_BUSINESS": () => "停業",
+	"moderation.TerminationGround.TERMINATION_GROUND_DISSOLUTION": () => "解散",
+	"moderation.TerminationGround.TERMINATION_GROUND_BANKRUPTCY": () => "破產",
+	"moderation.TerminationGround.TERMINATION_GROUND_LICENSE_REVOKED": () => "必要許可遭撤銷",
+	"moderation.TerminationGround.TERMINATION_GROUND_FOOD_SAFETY_INCIDENT": () => "重大食安事件",
+	"moderation.TerminationGround.TERMINATION_GROUND_FRAUD": () => "詐欺事件",
+	"moderation.TerminationGround.TERMINATION_GROUND_PLATFORM_SECURITY": () => "危害平台安全",
+	"moderation.TerminationGround.TERMINATION_GROUND_OTHER_SERIOUS": () => "其他嚴重影響履約的情形",
+	"moderation.TerminationGround.TERMINATION_GROUND_LINKED_ACCOUNT": () => "關聯帳號",
+	"moderation.ViolationSeverity.VIOLATION_SEVERITY_LOW": () => "低",
+	"moderation.ViolationSeverity.VIOLATION_SEVERITY_MEDIUM": () => "中",
+	"moderation.ViolationSeverity.VIOLATION_SEVERITY_HIGH": () => "高",
+	"moderation.ViolationSeverity.VIOLATION_SEVERITY_CRITICAL": () => "嚴重",
 	"notification.NotificationCategory.NOTIFICATION_CATEGORY_ORDER": () => "訂單",
 	"notification.NotificationCategory.NOTIFICATION_CATEGORY_AFTERSALES": () => "退款與售後",
 	"notification.NotificationCategory.NOTIFICATION_CATEGORY_PAYOUT": () => "撥款",
@@ -530,15 +613,6 @@ const DEFAULT: Readonly<Partial<Record<UiTextKey, Formatter>>> = {
 	"review.Review.rating_label_4": () => "滿意",
 	"review.Review.rating_label_5": () => "非常滿意",
 	"review.ReviewAuthor.anonymous_name": () => "匿名會員",
-	"seller.ContentKind.CONTENT_KIND_POST": () => "貼文",
-	"seller.ContentKind.CONTENT_KIND_COMMENT": () => "留言",
-	"seller.ContentKind.CONTENT_KIND_FORUM_ENTRY": () => "討論區留言",
-	"seller.ContentKind.CONTENT_KIND_CHAT_MESSAGE": () => "聊天訊息",
-	"seller.ContentKind.CONTENT_KIND_REVIEW_REPLY": () => "評價回覆",
-	"seller.ContentKind.CONTENT_KIND_PRODUCT": () => "商品",
-	"seller.ContentKind.CONTENT_KIND_REVIEW": () => "評價",
-	"seller.ContentKind.CONTENT_KIND_BUYER": () => "買家",
-	"seller.ContentKind.CONTENT_KIND_STORE": () => "店家",
 	"seller.InquiryKind.INQUIRY_KIND_RECORDS": () => "提供紀錄",
 	"seller.InquiryKind.INQUIRY_KIND_EXPLANATION": () => "請說明",
 	"seller.InquiryReplyChannel.INQUIRY_REPLY_CHANNEL_PHONE": () => "電話",
@@ -581,66 +655,11 @@ const DEFAULT: Readonly<Partial<Record<UiTextKey, Formatter>>> = {
 	"seller.Measure.title_risk": (v) => "風險：" + String(v.ground),
 	"seller.Measure.title_risk_fallback": () => "風險措施",
 	"seller.Measure.view_content_link": () => "查看貼文",
-	"seller.MeasureBasis.MEASURE_BASIS_VIOLATION": () => "違規認定",
-	"seller.MeasureBasis.MEASURE_BASIS_RISK": () => "風險",
-	"seller.MeasureBasis.MEASURE_BASIS_CONTRACT": () => "契約條款",
 	"seller.MeasureKind.MEASURE_KIND_WARNING": () => "警告",
 	"seller.MeasureKind.MEASURE_KIND_SUSPENSION": () => "停權",
 	"seller.MeasureKind.MEASURE_KIND_TERMINATION": () => "終止合作",
 	"seller.MeasureKind.MEASURE_KIND_CONTENT_TAKEDOWN": () => "內容下架",
 	"seller.MeasureRequest.reply_note": (v) => "平台回覆：" + String(v.reason),
-	"seller.MeasureRequestKind.MEASURE_REQUEST_KIND_APPEAL": () => "申覆",
-	"seller.MeasureRequestKind.MEASURE_REQUEST_KIND_REMEDIATION": () => "解除請求",
-	"seller.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_APPEAL": () => "已提交申覆，請等候平台複核。",
-	"seller.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_REMEDIATION": () => "已提交解除請求，請等候平台複核。",
-	"seller.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING": () => "審核中",
-	"seller.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED": () => "已通過",
-	"seller.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED": () => "已駁回",
-	"seller.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED": () => "已結案",
-	"seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_PENDING": (v) => (() => {
-switch (v.kind) {
-case "MEASURE_REQUEST_KIND_APPEAL":
-return "申覆審核中";
-case "MEASURE_REQUEST_KIND_REMEDIATION":
-return "解除請求審核中";
-default:
-return "請求審核中";
-}
-})(),
-	"seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_ACCEPTED": (v) => (() => {
-switch (v.kind) {
-case "MEASURE_REQUEST_KIND_APPEAL":
-return "申覆已通過";
-case "MEASURE_REQUEST_KIND_REMEDIATION":
-return "解除請求已通過";
-default:
-return "請求已通過";
-}
-})(),
-	"seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED": (v) => (() => {
-switch (v.kind) {
-case "MEASURE_REQUEST_KIND_APPEAL":
-return "申覆已駁回";
-case "MEASURE_REQUEST_KIND_REMEDIATION":
-return "解除請求已駁回";
-default:
-return "請求已駁回";
-}
-})(),
-	"seller.MeasureState.MEASURE_STATE_ISSUED": () => "已發出",
-	"seller.MeasureState.MEASURE_STATE_ACTIVE": (v) => (() => {
-switch (v.kind) {
-case "MEASURE_KIND_SUSPENSION":
-return "停權中";
-case "MEASURE_KIND_TERMINATION":
-return "合作已終止";
-default:
-return "生效中";
-}
-})(),
-	"seller.MeasureState.MEASURE_STATE_ENDED": () => "已結束",
-	"seller.MeasureState.MEASURE_STATE_REVOKED": () => "已撤銷",
-	"seller.MeasureState.MEASURE_STATE_SCHEDULED": () => "預定生效",
 	"seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_PROFILE": () => "去設定",
 	"seller.OnboardingAction.button.ONBOARDING_ACTION_SUBMIT_CERTIFICATION": () => "前往商家認證",
 	"seller.OnboardingAction.button.ONBOARDING_ACTION_START_PAYMENT_ONBOARDING": () => "前往設定收款帳戶",
@@ -659,19 +678,6 @@ return "生效中";
 	"seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT": () => "設定收款帳戶",
 	"seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_SHIPPING_FEE": () => "設定運費",
 	"seller.PaymentAccount.payouts_inactive_note": () => "撥款到銀行帳戶尚未啟用，金流商可能會通知你補件。",
-	"seller.RevokeReason.REVOKE_REASON_APPEAL_ACCEPTED": () => "申覆成立",
-	"seller.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION": () => "平台更正",
-	"seller.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION": () => "主管機關或法院的決定",
-	"seller.RevokeReason.REVOKE_REASON_OTHER": () => "其他",
-	"seller.RevokeReason.REVOKE_REASON_CASCADED": () => "依據的處分已撤銷",
-	"seller.RiskGround.RISK_GROUND_TRANSACTION": () => "交易風險",
-	"seller.RiskGround.RISK_GROUND_FOOD_SAFETY": () => "食品安全",
-	"seller.RiskGround.RISK_GROUND_FRAUD": () => "詐欺",
-	"seller.RiskGround.RISK_GROUND_PERSONAL_DATA": () => "個人資料",
-	"seller.RiskGround.RISK_GROUND_INFRINGEMENT": () => "侵權",
-	"seller.RiskGround.RISK_GROUND_SECURITY": () => "資安",
-	"seller.RiskGround.RISK_GROUND_FULFILLMENT": () => "履約",
-	"seller.RiskGround.RISK_GROUND_EXTERNAL_ORDER": () => "主管機關或司法機關的要求",
 	"seller.SellerRequirement.SELLER_REQUIREMENT_STORE_ACTIVE": () => "店家未關閉",
 	"seller.SellerRequirement.SELLER_REQUIREMENT_NOT_SUSPENDED": () => "帳號未停權",
 	"seller.SellerRequirement.SELLER_REQUIREMENT_ONBOARDING_COMPLETE": () => "平台審核與收款帳戶都完成",
@@ -686,41 +692,70 @@ return "生效中";
 	"seller.StoreField.STORE_FIELD_CONTACT_MOBILE": () => "聯絡人手機",
 	"seller.StoreField.STORE_FIELD_SUPPORT_EMAIL": () => "客服電子信箱",
 	"seller.StoreField.STORE_FIELD_CONTACT_PHONE": () => "商店電話",
-	"seller.TerminationGround.TERMINATION_GROUND_NOTICE": () => "預告終止",
-	"seller.TerminationGround.TERMINATION_GROUND_MATERIAL_BREACH": () => "重大違約未改善",
-	"seller.TerminationGround.TERMINATION_GROUND_CEASED_BUSINESS": () => "停業",
-	"seller.TerminationGround.TERMINATION_GROUND_DISSOLUTION": () => "解散",
-	"seller.TerminationGround.TERMINATION_GROUND_BANKRUPTCY": () => "破產",
-	"seller.TerminationGround.TERMINATION_GROUND_LICENSE_REVOKED": () => "必要許可遭撤銷",
-	"seller.TerminationGround.TERMINATION_GROUND_FOOD_SAFETY_INCIDENT": () => "重大食安事件",
-	"seller.TerminationGround.TERMINATION_GROUND_FRAUD": () => "詐欺事件",
-	"seller.TerminationGround.TERMINATION_GROUND_PLATFORM_SECURITY": () => "危害平台安全",
-	"seller.TerminationGround.TERMINATION_GROUND_OTHER_SERIOUS": () => "其他嚴重影響履約的情形",
-	"seller.TerminationGround.TERMINATION_GROUND_LINKED_ACCOUNT": () => "關聯帳號",
-	"seller.ViolationSeverity.VIOLATION_SEVERITY_LOW": () => "低",
-	"seller.ViolationSeverity.VIOLATION_SEVERITY_MEDIUM": () => "中",
-	"seller.ViolationSeverity.VIOLATION_SEVERITY_HIGH": () => "高",
-	"seller.ViolationSeverity.VIOLATION_SEVERITY_CRITICAL": () => "嚴重",
 	"social.CommentState.placeholder.COMMENT_STATE_DELETED": () => "此留言已刪除",
 	"social.CommentState.placeholder.COMMENT_STATE_HIDDEN": () => "此留言已被隱藏",
 };
 
 const STAFF: Readonly<Partial<Record<UiTextKey, Formatter>>> = {
 	"admin.moderation.CaseReport.outcome_unset": () => "處理中",
+	"common.SubjectKind.SUBJECT_KIND_POST": () => "貼文",
+	"common.SubjectKind.SUBJECT_KIND_COMMENT": () => "留言",
+	"common.SubjectKind.SUBJECT_KIND_FORUM_ENTRY": () => "討論區留言",
+	"common.SubjectKind.SUBJECT_KIND_CHAT_MESSAGE": () => "聊天訊息",
+	"common.SubjectKind.SUBJECT_KIND_REVIEW_REPLY": () => "評價回覆",
+	"common.SubjectKind.SUBJECT_KIND_PRODUCT": () => "商品",
+	"common.SubjectKind.SUBJECT_KIND_REVIEW": () => "評價",
+	"common.SubjectKind.SUBJECT_KIND_BUYER": () => "買家",
+	"common.SubjectKind.SUBJECT_KIND_STORE": () => "店家",
+	"moderation.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING": () => "待裁定",
+	"moderation.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED": () => "成立",
+	"moderation.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED": () => "駁回",
+	"moderation.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED": () => "已結案",
+	"moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_PENDING": (v) => (() => {
+switch (v.kind) {
+case "MEASURE_REQUEST_KIND_APPEAL":
+return "申覆待裁定";
+case "MEASURE_REQUEST_KIND_REMEDIATION":
+return "解除請求待裁定";
+default:
+return "請求待裁定";
+}
+})(),
+	"moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_ACCEPTED": (v) => (() => {
+switch (v.kind) {
+case "MEASURE_REQUEST_KIND_APPEAL":
+return "申覆成立";
+case "MEASURE_REQUEST_KIND_REMEDIATION":
+return "解除請求成立";
+default:
+return "請求成立";
+}
+})(),
+	"moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED": (v) => (() => {
+switch (v.kind) {
+case "MEASURE_REQUEST_KIND_APPEAL":
+return "申覆駁回";
+case "MEASURE_REQUEST_KIND_REMEDIATION":
+return "解除請求駁回";
+default:
+return "請求駁回";
+}
+})(),
+	"moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_CLOSED": (v) => (() => {
+switch (v.kind) {
+case "MEASURE_REQUEST_KIND_APPEAL":
+return "申覆已結案";
+case "MEASURE_REQUEST_KIND_REMEDIATION":
+return "解除請求已結案";
+default:
+return "請求已結案";
+}
+})(),
 	"moderation.ReportOutcome.REPORT_OUTCOME_VIOLATION": () => "認定違規",
 	"moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION": () => "認定不違規",
 	"moderation.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT": () => "內容不足",
 	"moderation.ReportOutcome.REPORT_OUTCOME_DUPLICATE": () => "重複檢舉",
 	"moderation.ReportOutcome.REPORT_OUTCOME_ABUSIVE": () => "濫用檢舉",
-	"moderation.ReportTargetKind.REPORT_TARGET_KIND_POST": () => "貼文",
-	"moderation.ReportTargetKind.REPORT_TARGET_KIND_COMMENT": () => "留言",
-	"moderation.ReportTargetKind.REPORT_TARGET_KIND_FORUM_ENTRY": () => "討論區留言",
-	"moderation.ReportTargetKind.REPORT_TARGET_KIND_BUYER": () => "買家",
-	"moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW": () => "評價",
-	"moderation.ReportTargetKind.REPORT_TARGET_KIND_CHAT_MESSAGE": () => "聊天訊息",
-	"moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY": () => "評價回覆",
-	"moderation.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT": () => "商品",
-	"moderation.ReportTargetKind.REPORT_TARGET_KIND_STORE": () => "店家",
 	"ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_REPORTED": () => "等待賣家回覆",
 	"ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_APPROVED": () => "已核准退款",
 	"ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_REJECTED": () => "賣家已拒絕",
@@ -737,50 +772,6 @@ const STAFF: Readonly<Partial<Record<UiTextKey, Formatter>>> = {
 	"seller.KYCStatus.KYC_STATUS_APPROVED": () => "已核准",
 	"seller.KYCStatus.KYC_STATUS_REJECTED": () => "已退回",
 	"seller.KYCStatus.KYC_STATUS_CANCELLED": () => "已取消",
-	"seller.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING": () => "待裁定",
-	"seller.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED": () => "成立",
-	"seller.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED": () => "駁回",
-	"seller.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED": () => "已結案",
-	"seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_PENDING": (v) => (() => {
-switch (v.kind) {
-case "MEASURE_REQUEST_KIND_APPEAL":
-return "申覆待裁定";
-case "MEASURE_REQUEST_KIND_REMEDIATION":
-return "解除請求待裁定";
-default:
-return "請求待裁定";
-}
-})(),
-	"seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_ACCEPTED": (v) => (() => {
-switch (v.kind) {
-case "MEASURE_REQUEST_KIND_APPEAL":
-return "申覆成立";
-case "MEASURE_REQUEST_KIND_REMEDIATION":
-return "解除請求成立";
-default:
-return "請求成立";
-}
-})(),
-	"seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED": (v) => (() => {
-switch (v.kind) {
-case "MEASURE_REQUEST_KIND_APPEAL":
-return "申覆駁回";
-case "MEASURE_REQUEST_KIND_REMEDIATION":
-return "解除請求駁回";
-default:
-return "請求駁回";
-}
-})(),
-	"seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_CLOSED": (v) => (() => {
-switch (v.kind) {
-case "MEASURE_REQUEST_KIND_APPEAL":
-return "申覆已結案";
-case "MEASURE_REQUEST_KIND_REMEDIATION":
-return "解除請求已結案";
-default:
-return "請求已結案";
-}
-})(),
 };
 
 /**
@@ -803,16 +794,16 @@ export function formatStaff(m: UiMessage): string {
 export const defaultErrorTextZhTW: DefaultErrorText = (code) =>
 	formatStaff(commonError(code) ?? commonUnknown());
 
-const SELLER_MEASURE_REQUEST_STATE_WITH_KIND_STAFF: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_PENDING",
-	2: "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_ACCEPTED",
-	3: "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED",
-	4: "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_CLOSED",
+const MODERATION_MEASURE_REQUEST_STATE_WITH_KIND_STAFF: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_PENDING",
+	2: "moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_ACCEPTED",
+	3: "moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED",
+	4: "moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_CLOSED",
 };
 
-export function sellerMeasureRequestStateWithKindStaff(v: MeasureRequestState, a: { kind: MeasureRequestKind }): UiMessage | undefined {
-	const key = SELLER_MEASURE_REQUEST_STATE_WITH_KIND_STAFF[v];
+export function moderationMeasureRequestStateWithKindStaff(v: MeasureRequestState, a: { kind: MeasureRequestKind }): UiMessage | undefined {
+	const key = MODERATION_MEASURE_REQUEST_STATE_WITH_KIND_STAFF[v];
 	if (key === undefined) return undefined;
-	return { key, values: { kind: SELLER_MEASURE_REQUEST_KIND_NAME[a.kind] ?? "" } };
+	return { key, values: { kind: MODERATION_MEASURE_REQUEST_KIND_NAME[a.kind] ?? "" } };
 }
 

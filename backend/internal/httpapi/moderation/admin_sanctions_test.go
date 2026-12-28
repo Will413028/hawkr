@@ -10,10 +10,10 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect"
-	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -32,15 +32,15 @@ func newTestAdmin(t *testing.T, m Sanctions, override ...func(*Admin)) *Admin {
 }
 
 type fakeLinks struct {
-	httpseller.ContentSource
-	evidence map[httpseller.EvidenceKey]httpseller.Evidence
+	measurepb.ContentSource
+	evidence map[measurepb.EvidenceKey]measurepb.Evidence
 }
 
 func (f fakeLinks) AvailableLinks(context.Context, []uuid.UUID, []social.ForumThread) (social.LinkAvailability, error) {
 	return social.LinkAvailability{Posts: map[uuid.UUID]bool{}, Threads: map[social.ForumThread]bool{}}, nil
 }
 
-func (f fakeLinks) MeasureEvidence(context.Context, []moderation.Measure, bool) (map[httpseller.EvidenceKey]httpseller.Evidence, error) {
+func (f fakeLinks) MeasureEvidence(context.Context, []moderation.Measure, bool) (map[measurepb.EvidenceKey]measurepb.Evidence, error) {
 	return f.evidence, nil
 }
 

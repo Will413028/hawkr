@@ -1,4 +1,4 @@
-package seller
+package moderation
 
 import (
 	"context"
@@ -11,9 +11,12 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 
 	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 func inquiryFixture(state moderation.InquiryState) moderation.AdminInquiry {
@@ -48,14 +51,14 @@ func TestInquiryEnumsMatchTheModule(t *testing.T) {
 }
 
 func TestCaseInquiryCarriesStateDueAndAvailabilityWithoutReasons(t *testing.T) {
-	open := ToCaseInquiry(inquiryFixture(moderation.InquiryStateOpen))
+	open := toCaseInquiry(inquiryFixture(moderation.InquiryStateOpen))
 	if open.GetState() != modpb.CaseInquiryState_CASE_INQUIRY_STATE_OPEN ||
 		!open.GetReplyDeadline().GetStartTime().AsTime().Equal(governanceNow) || !open.GetReplyDeadline().GetDueTime().AsTime().Equal(governanceNow.Add(moderation.InquiryDefaultDue)) || !open.GetCanRecordReply() || !open.GetCanWithdraw() || open.GetReply() != nil ||
 		open.GetKind() != modpb.CaseInquiryKind_CASE_INQUIRY_KIND_RECORDS || open.GetStoreId() != "12" || open.GetCreatedByAdminId() != "7" || open.GetMessage() != "請提供批次" {
 		t.Fatalf("open=%v", open)
 	}
 	repliedFixture := inquiryFixture(moderation.InquiryStateReplied)
-	replied := ToCaseInquiry(repliedFixture)
+	replied := toCaseInquiry(repliedFixture)
 	if replied.GetState() != modpb.CaseInquiryState_CASE_INQUIRY_STATE_REPLIED || replied.GetReplyDeadline() != nil || replied.GetCanRecordReply() || replied.GetCanWithdraw() ||
 		replied.GetReply().GetChannel() != modpb.CaseInquiryReplyChannel_CASE_INQUIRY_REPLY_CHANNEL_MESSAGING || replied.GetReply().GetBody() != "已附上" ||
 		replied.GetReply().GetRecordedByAdminId() != "8" || len(replied.GetReply().GetEvidence()) != 2 {
@@ -69,7 +72,7 @@ func TestCaseInquiryCarriesStateDueAndAvailabilityWithoutReasons(t *testing.T) {
 	if raw := protojson.Format(replied); leaksSecretAsset(raw) || strings.Contains(raw, "key-secret") {
 		t.Fatalf("附件的 asset ID 與 object key 不得出現在回應：%s", raw)
 	}
-	withdrawn := ToCaseInquiry(inquiryFixture(moderation.InquiryStateWithdrawn))
+	withdrawn := toCaseInquiry(inquiryFixture(moderation.InquiryStateWithdrawn))
 	if withdrawn.GetState() != modpb.CaseInquiryState_CASE_INQUIRY_STATE_WITHDRAWN || withdrawn.GetReplyDeadline() != nil || withdrawn.GetCanRecordReply() || withdrawn.GetCanWithdraw() ||
 		withdrawn.GetWithdrawCause() != modpb.CaseInquiryWithdrawCause_CASE_INQUIRY_WITHDRAW_CAUSE_CASE_CLOSED || withdrawn.GetWithdrawnByAdminId() != "9" || withdrawn.GetWithdrawTime() == nil {
 		t.Fatalf("withdrawn=%v", withdrawn)
@@ -98,5 +101,38 @@ func TestInquiryEvidenceEndpointReadsByInquiryID(t *testing.T) {
 		if rec := serveEvidence(n, nil, adminCtx(42), bad); rec.Code != 404 || n.calls != 0 {
 			t.Fatalf("%s：code=%d", bad, rec.Code)
 		}
+	}
+}
+
+func TestAdminInquiryShowsWhoReplied(t *testing.T) {
+	at := inquiryFixture(moderation.InquiryStateOpen).CreatedAt
+	seller := moderation.AdminInquiry{CaseInquiry: inquiryFixture(moderation.InquiryStateOpen).CaseInquiry}
+	seller.Reply = &moderation.InquiryReply{Body: "好", Channel: moderation.InquiryChannelSellerCenter, ReceivedAt: at, RecordedAt: at, RepliedByAccountID: 9}
+	got := toCaseInquiry(seller).GetReply()
+	if got.GetChannel() != modpb.CaseInquiryReplyChannel_CASE_INQUIRY_REPLY_CHANNEL_SELLER_CENTER || got.GetRepliedByAccountId() != "9" || got.GetRecordedByAdminId() != "" {
+		t.Fatalf("reply=%v", got)
+	}
+	admin := moderation.AdminInquiry{CaseInquiry: inquiryFixture(moderation.InquiryStateOpen).CaseInquiry}
+	admin.Reply = &moderation.InquiryReply{Body: "好", Channel: moderation.InquiryChannelPhone, ReceivedAt: at, RecordedAt: at, RecordedByAdminID: 8}
+	got = toCaseInquiry(admin).GetReply()
+	if got.GetRecordedByAdminId() != "8" || got.GetRepliedByAccountId() != "" {
+		t.Fatalf("reply=%v", got)
+	}
+}
+
+func TestAdminViolationOutputsRevokerActor(t *testing.T) {
+	cause := moderation.MeasureSystemCauseContentMatch
+	revokedAt := governanceNow
+	reason := moderation.RevokeCascaded
+	violation := moderation.Violation{
+		ID: uuid.NewV7(), StoreID: 12, AccountID: 3, Category: policy.Fraud, Severity: moderation.SeverityHigh,
+		Status: moderation.ViolationStatusRevoked, OriginMeasureID: uuid.NewV7(), CreatedByAdminID: 7, CreatedAt: governanceNow,
+		RevokedReason: &reason, RevokedBy: moderation.MeasureActor{SystemCause: &cause}, RevokedAt: &revokedAt,
+	}
+	root := uuid.NewV7()
+	violation.RevokedCascadeFromMeasureID = &root
+	out := measurepb.ToAdminViolation(violation)
+	if out.GetRevokeReason() != modsharedpb.RevokeReason_REVOKE_REASON_CASCADED || out.GetRevokedBy().GetSystemCause() != modpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH || out.GetRevokedCascadeFromMeasureId() != root.String() {
+		t.Fatalf("revoked violation=%v", out)
 	}
 }

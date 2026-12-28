@@ -1,13 +1,14 @@
 "use client";
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
+import type { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import {
 	type Case,
 	CaseDecision,
 	type DecideCaseRequestSchema,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import { violationSeverityText } from "@/app/admin/merchants/[id]/measure";
@@ -39,6 +40,7 @@ import {
 
 interface Props {
 	kase: Case;
+	creatableMeasureKinds: readonly MeasureKind[];
 	recorded: boolean;
 	submissions: readonly SubmissionChoice[];
 	onClose: () => void;
@@ -50,6 +52,7 @@ interface Props {
 
 export default function DecideModerationCaseDialog({
 	kase,
+	creatableMeasureKinds,
 	recorded,
 	submissions,
 	onClose,
@@ -64,7 +67,7 @@ export default function DecideModerationCaseDialog({
 	};
 	const violation = form.decision === CaseDecision.VIOLATION;
 	const actions: readonly DecideAction[] = [
-		...decideActions(kase),
+		...decideActions(kase, creatableMeasureKinds),
 		...(recorded ? (["record"] as const) : []),
 	];
 	const takedown = violation && form.action === "takedown";
@@ -72,7 +75,13 @@ export default function DecideModerationCaseDialog({
 
 	const submit = async () => {
 		if (submitting) return;
-		const invalid = validateDecide(kase, form, recorded, new Date());
+		const invalid = validateDecide(
+			kase,
+			creatableMeasureKinds,
+			form,
+			recorded,
+			new Date(),
+		);
 		if (invalid) {
 			setError(invalid);
 			return;

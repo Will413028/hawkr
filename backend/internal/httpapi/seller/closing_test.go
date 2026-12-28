@@ -11,6 +11,7 @@ import (
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -28,7 +29,7 @@ func (m *closingModule) CancelClosing(_ context.Context, accountID int64) (model
 
 func closingApp(t *testing.T, payments *paymentModule, orders *closingOrders) *App {
 	t.Helper()
-	h, err := NewApp(&closingModule{}, &fakeModule{}, noProfileProducts{}, payments, orders, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil)
+	h, err := NewApp(&closingModule{}, &closingModule{}, &fakeModule{}, noProfileProducts{}, payments, orders, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +114,7 @@ func TestTheTerminationOptionSaysWhetherUnshippedOrdersAreCancelledByDefault(t *
 		model.GroundFraud: true, model.GroundFoodSafetyIncident: true, model.GroundPlatformSecurity: true, model.GroundLicenseRevoked: true,
 		model.GroundBankruptcy: false, model.GroundNotice: false, model.GroundLinkedAccount: false,
 	} {
-		if got := toTerminationOption(moderation.TerminationEffect{Ground: ground}).GetCancelUnshippedOrdersDefault(); got != want {
+		if got := measurepb.ToTerminationOption(moderation.TerminationEffect{Ground: ground}).GetCancelUnshippedOrdersDefault(); got != want {
 			t.Errorf("%s：%v", ground, got)
 		}
 	}

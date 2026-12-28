@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -19,7 +20,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
-	sellerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -47,6 +47,14 @@ type fakeCases struct {
 	calls     map[string]int
 	entries   moderation.ReportEntryPage
 	kinds     []moderation.MeasureKind
+	reports   moderation.CaseReportPage
+	reportsIn []moderation.CaseReportListInput
+}
+
+func (f *fakeCases) CaseReports(_ context.Context, in moderation.CaseReportListInput) (moderation.CaseReportPage, error) {
+	f.called("CaseReports")
+	f.reportsIn = append(f.reportsIn, in)
+	return f.reports, f.err
 }
 
 func (f *fakeCases) ReportEntries(context.Context, moderation.ReportEntryFilter, *moderation.ReportCursor, int32) (moderation.ReportEntryPage, error) {
@@ -126,7 +134,7 @@ func TestListCasesPassesFiltersAndMapsTheCasesAndTheNextToken(t *testing.T) {
 	}}
 	c := newAdminEnv(t, f)
 	res, err := c.ListCases(t.Context(), connect.NewRequest(&adminpb.ListCasesRequest{
-		PageSize: 2, State: adminpb.CaseState_CASE_STATE_OPEN, TargetKinds: []pb.ReportTargetKind{pb.ReportTargetKind_REPORT_TARGET_KIND_COMMENT}, StoreId: "12", AwaitingSeller: true, Order: adminpb.CaseOrder_CASE_ORDER_DUE_TIME,
+		PageSize: 2, State: adminpb.CaseState_CASE_STATE_OPEN, TargetKinds: []commonpb.SubjectKind{commonpb.SubjectKind_SUBJECT_KIND_COMMENT}, StoreId: "12", AwaitingSeller: true, Order: adminpb.CaseOrder_CASE_ORDER_DUE_TIME,
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -155,7 +163,7 @@ func TestListCasesPassesFiltersAndMapsTheCasesAndTheNextToken(t *testing.T) {
 	}
 
 	if _, err := c.ListCases(t.Context(), connect.NewRequest(&adminpb.ListCasesRequest{
-		State: adminpb.CaseState_CASE_STATE_OPEN, TargetKinds: []pb.ReportTargetKind{pb.ReportTargetKind_REPORT_TARGET_KIND_COMMENT}, StoreId: "12", AwaitingSeller: true,
+		State: adminpb.CaseState_CASE_STATE_OPEN, TargetKinds: []commonpb.SubjectKind{commonpb.SubjectKind_SUBJECT_KIND_COMMENT}, StoreId: "12", AwaitingSeller: true,
 		Order: adminpb.CaseOrder_CASE_ORDER_DUE_TIME, PageToken: res.Msg.GetNextPageToken(),
 	})); err != nil {
 		t.Fatal(err)
@@ -197,17 +205,36 @@ func TestGetCaseReturnsTheCaseWithItsReports(t *testing.T) {
 	at := time.Date(2026, 11, 1, 3, 0, 0, 0, time.UTC)
 	f := &fakeCases{detail: moderation.CaseDetail{
 		Case: moderation.Case{ID: caseID, Target: moderation.Target{Kind: moderation.TargetPost, ContentID: uuid.New()}, Version: 4, OpenedAt: at, ReportCount: 1, SubjectBuyerID: 12},
-		Reports: []moderation.Report{{
+	}, kinds: []moderation.MeasureKind{moderation.MeasureWarning}, reports: moderation.CaseReportPage{
+		Items: []moderation.Report{{
 			ID: reportID, CaseID: caseID, ReporterBuyerID: 11, CreatedAt: at, Outcome: moderation.OutcomeNone,
 			Submissions: []moderation.Submission{{Category: moderationCategory(), Description: "廣告", CreatedAt: at}},
 		}},
+		Next: &moderation.ReportCursor{CreatedAt: at, ID: reportID},
 	}}
 	c := newAdminEnv(t, f)
 	res, err := c.GetCase(t.Context(), connect.NewRequest(&adminpb.GetCaseRequest{Id: caseID.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := res.Msg.GetReports()
+	if !res.Msg.GetCanCreateMeasure() || len(res.Msg.GetCreatableMeasureKinds()) != 1 {
+		t.Fatalf("可建立的措施種類：%+v", res.Msg)
+	}
+	listed, err := c.ListCaseReports(t.Context(), connect.NewRequest(&adminpb.ListCaseReportsRequest{CaseId: caseID.String(), PageSize: 1}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := listed.Msg.GetReports()
+	if f.reportsIn[0].CaseID != caseID || f.reportsIn[0].PageSize != 1 || f.reportsIn[0].After != nil || listed.Msg.GetNextPageToken() == "" {
+		t.Fatalf("分頁參數：%+v token=%q", f.reportsIn[0], listed.Msg.GetNextPageToken())
+	}
+	if _, err := c.ListCaseReports(t.Context(), connect.NewRequest(&adminpb.ListCaseReportsRequest{CaseId: caseID.String(), PageToken: listed.Msg.GetNextPageToken()})); err != nil || f.reportsIn[1].After == nil || f.reportsIn[1].After.ID != reportID {
+		t.Fatalf("游標：%v %+v", err, f.reportsIn)
+	}
+	_, err = c.ListCaseReports(t.Context(), connect.NewRequest(&adminpb.ListCaseReportsRequest{CaseId: uuid.New().String(), PageToken: listed.Msg.GetNextPageToken()}))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("換案件沿用 token：%v", err)
+	}
 	if f.gotID != caseID || res.Msg.GetCase().GetId() != caseID.String() || len(r) != 1 || r[0].GetReporterBuyerId() != "11" || r[0].GetSubmissions()[0].GetDescription() != "廣告" ||
 		r[0].Outcome != nil || r[0].GetId() != reportID.String() ||
 		res.Msg.GetCase().GetReportCount() != 1 || res.Msg.GetCase().GetStoreId() != "" || res.Msg.GetCase().GetBuyerId() != "12" {
@@ -234,7 +261,7 @@ func TestDecideCaseSendsTheAdminProcedureAndTheFieldsToTheModule(t *testing.T) {
 		CaseID: caseID, Version: 4, Actor: adminaudit.Actor{AdminID: 42, Action: moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure},
 		Decision: moderation.DecisionViolation, Note: "說明",
 	}
-	spam, high := commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, sellerpb.ViolationSeverity_VIOLATION_SEVERITY_HIGH
+	spam, high := commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, pb.ViolationSeverity_VIOLATION_SEVERITY_HIGH
 	buyerAction := func(spec *adminpb.BuyerMeasureSpec) *adminpb.DecideCaseRequest_Measure {
 		spec.Category, spec.Severity = spam, high
 		return &adminpb.DecideCaseRequest_Measure{Measure: &adminpb.CaseMeasureAction{Reason: "廣告", Target: &adminpb.CaseMeasureAction_Buyer{Buyer: spec}}}
@@ -312,12 +339,12 @@ func TestGetCaseMapsTheFindingsAndMeasures(t *testing.T) {
 		t.Fatal(err)
 	}
 	findings, measures := res.Msg.GetFindings(), res.Msg.GetMeasures()
-	if len(findings) != 1 || findings[0].GetId() != findingID.String() || findings[0].GetStatus() != sellerpb.ViolationStatus_VIOLATION_STATUS_ENFORCED ||
+	if len(findings) != 1 || findings[0].GetId() != findingID.String() || findings[0].GetStatus() != adminpb.ViolationStatus_VIOLATION_STATUS_ENFORCED ||
 		!findings[0].GetHiddenContent() || !findings[0].GetCanRevokeHide() || findings[0].MeasureId != nil {
 		t.Errorf("findings = %+v", findings)
 	}
 	if len(measures) != 1 || measures[0].GetRelation() != adminpb.CaseMeasureRelation_CASE_MEASURE_RELATION_LINKED ||
-		measures[0].GetKind() != adminpb.MeasureKind_MEASURE_KIND_WARNING || measures[0].GetState() != sellerpb.MeasureState_MEASURE_STATE_ISSUED ||
+		measures[0].GetKind() != adminpb.MeasureKind_MEASURE_KIND_WARNING || measures[0].GetState() != pb.MeasureState_MEASURE_STATE_ISSUED ||
 		measures[0].GetBuyerId() != "5" {
 		t.Errorf("measures = %+v", measures)
 	}
@@ -401,6 +428,10 @@ func TestEveryMethodRequiresItsPermission(t *testing.T) {
 			_, err := c.GetCase(t.Context(), withRole(&adminpb.GetCaseRequest{Id: id}, role))
 			return err
 		},
+		"ListCaseReports": func(role string) error {
+			_, err := c.ListCaseReports(t.Context(), withRole(&adminpb.ListCaseReportsRequest{CaseId: id}, role))
+			return err
+		},
 		"DecideCase": func(role string) error {
 			_, err := c.DecideCase(t.Context(), withRole(&adminpb.DecideCaseRequest{Id: id, Etag: "1", Decision: adminpb.CaseDecision_CASE_DECISION_NO_VIOLATION}, role))
 			return err
@@ -418,7 +449,7 @@ func TestEveryMethodRequiresItsPermission(t *testing.T) {
 			denied[name] = func(role string) error { return callWithEmptyRequest(t.Context(), c, name, role) }
 		}
 	}
-	if len(calls) != 4 || len(denied) != 37 || methods.Len() != len(denied) {
+	if len(calls) != 5 || len(denied) != 38 || methods.Len() != len(denied) {
 		t.Fatalf("ModerationAdminService 有 %d 支方法，案件 %d 支、合計涵蓋 %d 支", methods.Len(), len(calls), len(denied))
 	}
 	for name, call := range denied {
@@ -526,7 +557,7 @@ type countedSocialEvidence struct {
 func (f *countedSocialEvidence) EvidenceSnapshotsByIDs(_ context.Context, ids []uuid.UUID) ([]social.EvidenceSnapshot, error) {
 	f.calls++
 	f.ids = append(f.ids, append([]uuid.UUID(nil), ids...))
-	if len(ids) == 1 && ids[0] == f.row.ID {
+	if slices.Contains(ids, f.row.ID) {
 		return []social.EvidenceSnapshot{f.row}, nil
 	}
 	return nil, nil
@@ -536,40 +567,40 @@ func TestGetCaseReadsTheReferencedOwnerSnapshot(t *testing.T) {
 	at := time.Date(2026, 11, 21, 1, 2, 3, 0, time.UTC)
 	id := uuid.NewV7()
 	for name, tc := range map[string]struct {
-		owner   moderation.Report
+		owner   moderation.CaseSnapshot
 		readers EvidenceOwners
 		check   func(*adminpb.ReportedContentSnapshot) bool
 	}{
 		"社群": {
-			owner:   moderation.Report{Submissions: []moderation.Submission{{EvidenceOwnerKind: "SOCIAL", EvidenceSnapshotID: id}}},
+			owner:   moderation.CaseSnapshot{OwnerKind: "SOCIAL", SnapshotID: id},
 			readers: EvidenceOwners{Social: socialEvidenceFake{id: {ID: id, Kind: "COMMENT", AuthorKind: "STORE", AuthorID: 7, StoreID: 7, Content: social.EvidenceContent{Body: "本文", AuthoredAt: at, Images: []social.EvidenceImage{{SecureAssetID: uuid.NewV7()}}}}}},
 			check: func(s *adminpb.ReportedContentSnapshot) bool {
 				return s.GetSocial().GetAuthorId() == "7" && s.GetSocial().GetBody() == "本文" && len(s.GetSocial().GetAssetIds()) == 1
 			},
 		},
 		"買家": {
-			owner:   moderation.Report{Submissions: []moderation.Submission{{EvidenceOwnerKind: "BUYER", EvidenceSnapshotID: id}}},
+			owner:   moderation.CaseSnapshot{OwnerKind: "BUYER", SnapshotID: id},
 			readers: EvidenceOwners{Buyer: buyerEvidenceFake{id: {ID: id, Content: buyer.EvidenceContent{DisplayName: "小明", Avatar: &buyer.EvidenceAvatar{SecureAssetID: uuid.NewV7()}}}}},
 			check: func(s *adminpb.ReportedContentSnapshot) bool {
 				return s.GetBuyer().GetDisplayName() == "小明" && s.GetBuyer().GetAvatarAssetId() != ""
 			},
 		},
 		"評價": {
-			owner:   moderation.Report{Submissions: []moderation.Submission{{EvidenceOwnerKind: "REVIEW", EvidenceSnapshotID: id}}},
+			owner:   moderation.CaseSnapshot{OwnerKind: "REVIEW", SnapshotID: id},
 			readers: EvidenceOwners{Review: reviewEvidenceFake{id: {ID: id, Kind: "REVIEW", AuthorID: 9, StoreID: 4, Content: review.EvidenceContent{Rating: 2, Body: "差", ReplyBody: "抱歉", AuthoredAt: at}}}},
 			check: func(s *adminpb.ReportedContentSnapshot) bool {
 				return s.GetReview().GetAuthorId() == "9" && s.GetReview().GetStoreId() == "4" && s.GetReview().GetRating() == 2 && s.GetReview().GetReplyBody() == "抱歉"
 			},
 		},
 		"評價回覆": {
-			owner:   moderation.Report{Submissions: []moderation.Submission{{EvidenceOwnerKind: "REVIEW", EvidenceSnapshotID: id}}},
+			owner:   moderation.CaseSnapshot{OwnerKind: "REVIEW", SnapshotID: id},
 			readers: EvidenceOwners{Review: reviewEvidenceFake{id: {ID: id, Kind: "REVIEW_REPLY", ContentID: uuid.NewV7(), StoreID: 4, Content: review.EvidenceContent{Body: "回覆", AuthoredAt: at}}}},
 			check: func(s *adminpb.ReportedContentSnapshot) bool {
 				return s.GetReviewReply().GetStoreId() == "4" && s.GetReviewReply().GetBody() == "回覆"
 			},
 		},
 		"聊天": {
-			owner:   moderation.Report{Submissions: []moderation.Submission{{EvidenceOwnerKind: "IM", EvidenceSnapshotID: id}}},
+			owner:   moderation.CaseSnapshot{OwnerKind: "IM", SnapshotID: id},
 			readers: EvidenceOwners{IM: imEvidenceFake{id: {ID: id, StoreID: 4, AuthorKind: "STORE", AuthorID: 4, Content: im.EvidenceContent{Body: "訊息", ConversationID: uuid.NewV7(), Seq: 6, Context: []im.EvidenceContext{{Seq: 5, SenderKind: "BUYER", SenderID: 9, Type: "TEXT", Hidden: true, SentAt: at}}}}}},
 			check: func(s *adminpb.ReportedContentSnapshot) bool {
 				x := s.GetChat()
@@ -577,7 +608,7 @@ func TestGetCaseReadsTheReferencedOwnerSnapshot(t *testing.T) {
 			},
 		},
 	} {
-		f := &fakeCases{detail: moderation.CaseDetail{Case: moderation.Case{ID: uuid.NewV7(), Version: 1, OpenedAt: at}, Reports: []moderation.Report{tc.owner}}}
+		f := &fakeCases{detail: moderation.CaseDetail{Case: moderation.Case{ID: uuid.NewV7(), Version: 1, OpenedAt: at}, Snapshots: []moderation.CaseSnapshot{tc.owner}}}
 		c := newAdminEnv(t, f, tc.readers)
 		resp, err := c.GetCase(t.Context(), connect.NewRequest(&adminpb.GetCaseRequest{Id: uuid.NewV7().String()}))
 		if err != nil {
@@ -594,24 +625,22 @@ func TestGetCaseReadsTheReferencedOwnerSnapshot(t *testing.T) {
 	}
 }
 
-func TestGetCaseReadsOnlyReferencedSnapshotOnce(t *testing.T) {
-	id, caseID := uuid.NewV7(), uuid.NewV7()
+func TestGetCaseReadsEachOwnerOnceForItsSnapshots(t *testing.T) {
+	id, other, caseID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	reader := &countedSocialEvidence{row: social.EvidenceSnapshot{ID: id, Kind: "COMMENT", AuthorKind: "BUYER", AuthorID: 8}}
 	f := &fakeCases{detail: moderation.CaseDetail{
-		Case: moderation.Case{ID: caseID, Version: 1, OpenedAt: time.Now()},
-		Reports: []moderation.Report{
-			{Submissions: []moderation.Submission{{EvidenceOwnerKind: "SOCIAL", EvidenceSnapshotID: id}}},
-			{Submissions: []moderation.Submission{{EvidenceOwnerKind: "SOCIAL", EvidenceSnapshotID: id}}},
-		},
+		Case:      moderation.Case{ID: caseID, Version: 1, OpenedAt: time.Now()},
+		Snapshots: []moderation.CaseSnapshot{{OwnerKind: "SOCIAL", SnapshotID: id, ReporterStoreID: 7, Seq: 1}, {OwnerKind: "SOCIAL", SnapshotID: other, ReporterBuyerID: 5}},
 	}}
 	resp, err := newAdminEnv(t, f, EvidenceOwners{Social: reader}).GetCase(t.Context(), connect.NewRequest(&adminpb.GetCaseRequest{Id: caseID.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reader.calls != 1 || len(reader.ids) != 1 || len(reader.ids[0]) != 1 || reader.ids[0][0] != id {
-		t.Fatalf("GetCase must query only its referenced owner snapshot once: calls=%d ids=%v", reader.calls, reader.ids)
+	if reader.calls != 1 || len(reader.ids) != 1 || !slices.Equal(reader.ids[0], []uuid.UUID{id, other}) {
+		t.Fatalf("GetCase must query each owner once: calls=%d ids=%v", reader.calls, reader.ids)
 	}
-	if len(resp.Msg.GetSnapshots()) != 1 || resp.Msg.GetSnapshots()[0].GetSocial().GetAuthorId() != "8" {
+	if len(resp.Msg.GetSnapshots()) != 1 || resp.Msg.GetSnapshots()[0].GetSocial().GetAuthorId() != "8" ||
+		resp.Msg.GetSnapshots()[0].GetLatestSubmission().GetReporterStoreId() != "7" || resp.Msg.GetSnapshots()[0].GetLatestSubmission().GetRef().GetSeq() != 1 {
 		t.Fatalf("GetCase must still return the requested snapshot: %+v", resp.Msg.GetSnapshots())
 	}
 }
@@ -619,8 +648,8 @@ func TestGetCaseReadsOnlyReferencedSnapshotOnce(t *testing.T) {
 func TestGetCaseOmitsMismatchedOwnerSnapshot(t *testing.T) {
 	expectedID, returnedID := uuid.NewV7(), uuid.NewV7()
 	f := &fakeCases{detail: moderation.CaseDetail{
-		Case:    moderation.Case{ID: uuid.NewV7(), Version: 1, OpenedAt: time.Now()},
-		Reports: []moderation.Report{{Submissions: []moderation.Submission{{EvidenceOwnerKind: "SOCIAL", EvidenceSnapshotID: expectedID}}}},
+		Case:      moderation.Case{ID: uuid.NewV7(), Version: 1, OpenedAt: time.Now()},
+		Snapshots: []moderation.CaseSnapshot{{OwnerKind: "SOCIAL", SnapshotID: expectedID}},
 	}}
 	owners := EvidenceOwners{Social: socialEvidenceFake{expectedID: {ID: returnedID, Kind: "COMMENT", AuthorKind: "STORE", AuthorID: 8, StoreID: 8}}}
 	resp, err := newAdminEnv(t, f, owners).GetCase(t.Context(), connect.NewRequest(&adminpb.GetCaseRequest{Id: f.detail.Case.ID.String()}))

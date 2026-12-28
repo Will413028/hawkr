@@ -42,7 +42,8 @@ func adminCtx(id int64) context.Context {
 }
 
 func newTestAdmin(m AdminModule) *Admin {
-	return NewAdmin(m, &fakeModule{}, rpc.Images{}, nil, fakeLinks{}, nil)
+	sanctions, _ := m.(AdminSanctions)
+	return NewAdmin(m, sanctions, &fakeModule{}, rpc.Images{}, nil, fakeLinks{}, nil)
 }
 
 func wantInvalidArgument(t *testing.T, err error) {

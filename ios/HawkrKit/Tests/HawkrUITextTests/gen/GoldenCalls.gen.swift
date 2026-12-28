@@ -54,6 +54,16 @@ private let enumNumbers: [String: Int] = [
   "hawkr.common.v1alpha1.StoreCardStatus.STORE_CARD_STATUS_OPEN": 1,
   "hawkr.common.v1alpha1.StoreCardStatus.STORE_CARD_STATUS_PAUSED": 2,
   "hawkr.common.v1alpha1.StoreCardStatus.STORE_CARD_STATUS_UNSPECIFIED": 0,
+  "hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_BUYER": 8,
+  "hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_CHAT_MESSAGE": 4,
+  "hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_COMMENT": 2,
+  "hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_FORUM_ENTRY": 3,
+  "hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_POST": 1,
+  "hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_PRODUCT": 6,
+  "hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_REVIEW": 7,
+  "hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_REVIEW_REPLY": 5,
+  "hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_STORE": 9,
+  "hawkr.common.v1alpha1.SubjectKind.SUBJECT_KIND_UNSPECIFIED": 0,
   "hawkr.common.v1alpha1.Unit.UNIT_BOX": 3,
   "hawkr.common.v1alpha1.Unit.UNIT_KILOGRAM": 6,
   "hawkr.common.v1alpha1.Unit.UNIT_METER": 7,
@@ -176,22 +186,62 @@ private let enumNumbers: [String: Int] = [
   "hawkr.moderation.v1alpha1.EnforcementState.ENFORCEMENT_STATE_ENDED": 2,
   "hawkr.moderation.v1alpha1.EnforcementState.ENFORCEMENT_STATE_REVOKED": 3,
   "hawkr.moderation.v1alpha1.EnforcementState.ENFORCEMENT_STATE_UNSPECIFIED": 0,
+  "hawkr.moderation.v1alpha1.MeasureBasis.MEASURE_BASIS_CONTRACT": 3,
+  "hawkr.moderation.v1alpha1.MeasureBasis.MEASURE_BASIS_RISK": 2,
+  "hawkr.moderation.v1alpha1.MeasureBasis.MEASURE_BASIS_UNSPECIFIED": 0,
+  "hawkr.moderation.v1alpha1.MeasureBasis.MEASURE_BASIS_VIOLATION": 1,
+  "hawkr.moderation.v1alpha1.MeasureRequestKind.MEASURE_REQUEST_KIND_APPEAL": 1,
+  "hawkr.moderation.v1alpha1.MeasureRequestKind.MEASURE_REQUEST_KIND_REMEDIATION": 2,
+  "hawkr.moderation.v1alpha1.MeasureRequestKind.MEASURE_REQUEST_KIND_UNSPECIFIED": 0,
+  "hawkr.moderation.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED": 2,
+  "hawkr.moderation.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED": 4,
+  "hawkr.moderation.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING": 1,
+  "hawkr.moderation.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED": 3,
+  "hawkr.moderation.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_UNSPECIFIED": 0,
+  "hawkr.moderation.v1alpha1.MeasureState.MEASURE_STATE_ACTIVE": 2,
+  "hawkr.moderation.v1alpha1.MeasureState.MEASURE_STATE_ENDED": 3,
+  "hawkr.moderation.v1alpha1.MeasureState.MEASURE_STATE_ISSUED": 1,
+  "hawkr.moderation.v1alpha1.MeasureState.MEASURE_STATE_REVOKED": 4,
+  "hawkr.moderation.v1alpha1.MeasureState.MEASURE_STATE_SCHEDULED": 5,
+  "hawkr.moderation.v1alpha1.MeasureState.MEASURE_STATE_UNSPECIFIED": 0,
   "hawkr.moderation.v1alpha1.ReportOutcome.REPORT_OUTCOME_ABUSIVE": 6,
   "hawkr.moderation.v1alpha1.ReportOutcome.REPORT_OUTCOME_DUPLICATE": 5,
   "hawkr.moderation.v1alpha1.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT": 4,
   "hawkr.moderation.v1alpha1.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION": 3,
   "hawkr.moderation.v1alpha1.ReportOutcome.REPORT_OUTCOME_UNSPECIFIED": 0,
   "hawkr.moderation.v1alpha1.ReportOutcome.REPORT_OUTCOME_VIOLATION": 2,
-  "hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_BUYER": 4,
-  "hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_CHAT_MESSAGE": 6,
-  "hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_COMMENT": 2,
-  "hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_FORUM_ENTRY": 3,
-  "hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_POST": 1,
-  "hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT": 8,
-  "hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_REVIEW": 5,
-  "hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY": 7,
-  "hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_STORE": 9,
-  "hawkr.moderation.v1alpha1.ReportTargetKind.REPORT_TARGET_KIND_UNSPECIFIED": 0,
+  "hawkr.moderation.v1alpha1.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION": 2,
+  "hawkr.moderation.v1alpha1.RevokeReason.REVOKE_REASON_APPEAL_ACCEPTED": 1,
+  "hawkr.moderation.v1alpha1.RevokeReason.REVOKE_REASON_CASCADED": 7,
+  "hawkr.moderation.v1alpha1.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION": 3,
+  "hawkr.moderation.v1alpha1.RevokeReason.REVOKE_REASON_OTHER": 4,
+  "hawkr.moderation.v1alpha1.RevokeReason.REVOKE_REASON_UNSPECIFIED": 0,
+  "hawkr.moderation.v1alpha1.RiskGround.RISK_GROUND_EXTERNAL_ORDER": 8,
+  "hawkr.moderation.v1alpha1.RiskGround.RISK_GROUND_FOOD_SAFETY": 2,
+  "hawkr.moderation.v1alpha1.RiskGround.RISK_GROUND_FRAUD": 3,
+  "hawkr.moderation.v1alpha1.RiskGround.RISK_GROUND_FULFILLMENT": 7,
+  "hawkr.moderation.v1alpha1.RiskGround.RISK_GROUND_INFRINGEMENT": 5,
+  "hawkr.moderation.v1alpha1.RiskGround.RISK_GROUND_PERSONAL_DATA": 4,
+  "hawkr.moderation.v1alpha1.RiskGround.RISK_GROUND_SECURITY": 6,
+  "hawkr.moderation.v1alpha1.RiskGround.RISK_GROUND_TRANSACTION": 1,
+  "hawkr.moderation.v1alpha1.RiskGround.RISK_GROUND_UNSPECIFIED": 0,
+  "hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_BANKRUPTCY": 5,
+  "hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_CEASED_BUSINESS": 3,
+  "hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_DISSOLUTION": 4,
+  "hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_FOOD_SAFETY_INCIDENT": 7,
+  "hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_FRAUD": 8,
+  "hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_LICENSE_REVOKED": 6,
+  "hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_LINKED_ACCOUNT": 11,
+  "hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_MATERIAL_BREACH": 2,
+  "hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_NOTICE": 1,
+  "hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_OTHER_SERIOUS": 10,
+  "hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_PLATFORM_SECURITY": 9,
+  "hawkr.moderation.v1alpha1.TerminationGround.TERMINATION_GROUND_UNSPECIFIED": 0,
+  "hawkr.moderation.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_CRITICAL": 4,
+  "hawkr.moderation.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_HIGH": 3,
+  "hawkr.moderation.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_LOW": 1,
+  "hawkr.moderation.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_MEDIUM": 2,
+  "hawkr.moderation.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_UNSPECIFIED": 0,
   "hawkr.notification.v1alpha1.NotificationCategory.NOTIFICATION_CATEGORY_ACCOUNT": 6,
   "hawkr.notification.v1alpha1.NotificationCategory.NOTIFICATION_CATEGORY_AFTERSALES": 4,
   "hawkr.notification.v1alpha1.NotificationCategory.NOTIFICATION_CATEGORY_ANNOUNCEMENT": 15,
@@ -381,16 +431,6 @@ private let enumNumbers: [String: Int] = [
   "hawkr.procurement.v1alpha1.WriteClosedReason.WRITE_CLOSED_REASON_REQUEST_CHANGED": 5,
   "hawkr.procurement.v1alpha1.WriteClosedReason.WRITE_CLOSED_REASON_REQUEST_CLOSED": 6,
   "hawkr.procurement.v1alpha1.WriteClosedReason.WRITE_CLOSED_REASON_UNSPECIFIED": 0,
-  "hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_BUYER": 8,
-  "hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_CHAT_MESSAGE": 4,
-  "hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_COMMENT": 2,
-  "hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_FORUM_ENTRY": 3,
-  "hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_POST": 1,
-  "hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_PRODUCT": 6,
-  "hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_REVIEW": 7,
-  "hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_REVIEW_REPLY": 5,
-  "hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_STORE": 9,
-  "hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_UNSPECIFIED": 0,
   "hawkr.seller.v1alpha1.InquiryKind.INQUIRY_KIND_EXPLANATION": 2,
   "hawkr.seller.v1alpha1.InquiryKind.INQUIRY_KIND_RECORDS": 1,
   "hawkr.seller.v1alpha1.InquiryKind.INQUIRY_KIND_UNSPECIFIED": 0,
@@ -419,29 +459,11 @@ private let enumNumbers: [String: Int] = [
   "hawkr.seller.v1alpha1.KYCStatus.KYC_STATUS_REJECTED": 4,
   "hawkr.seller.v1alpha1.KYCStatus.KYC_STATUS_SUBMITTED": 2,
   "hawkr.seller.v1alpha1.KYCStatus.KYC_STATUS_UNSPECIFIED": 0,
-  "hawkr.seller.v1alpha1.MeasureBasis.MEASURE_BASIS_CONTRACT": 3,
-  "hawkr.seller.v1alpha1.MeasureBasis.MEASURE_BASIS_RISK": 2,
-  "hawkr.seller.v1alpha1.MeasureBasis.MEASURE_BASIS_UNSPECIFIED": 0,
-  "hawkr.seller.v1alpha1.MeasureBasis.MEASURE_BASIS_VIOLATION": 1,
   "hawkr.seller.v1alpha1.MeasureKind.MEASURE_KIND_CONTENT_TAKEDOWN": 4,
   "hawkr.seller.v1alpha1.MeasureKind.MEASURE_KIND_SUSPENSION": 2,
   "hawkr.seller.v1alpha1.MeasureKind.MEASURE_KIND_TERMINATION": 3,
   "hawkr.seller.v1alpha1.MeasureKind.MEASURE_KIND_UNSPECIFIED": 0,
   "hawkr.seller.v1alpha1.MeasureKind.MEASURE_KIND_WARNING": 1,
-  "hawkr.seller.v1alpha1.MeasureRequestKind.MEASURE_REQUEST_KIND_APPEAL": 1,
-  "hawkr.seller.v1alpha1.MeasureRequestKind.MEASURE_REQUEST_KIND_REMEDIATION": 2,
-  "hawkr.seller.v1alpha1.MeasureRequestKind.MEASURE_REQUEST_KIND_UNSPECIFIED": 0,
-  "hawkr.seller.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED": 2,
-  "hawkr.seller.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED": 4,
-  "hawkr.seller.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_PENDING": 1,
-  "hawkr.seller.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_REJECTED": 3,
-  "hawkr.seller.v1alpha1.MeasureRequestState.MEASURE_REQUEST_STATE_UNSPECIFIED": 0,
-  "hawkr.seller.v1alpha1.MeasureState.MEASURE_STATE_ACTIVE": 2,
-  "hawkr.seller.v1alpha1.MeasureState.MEASURE_STATE_ENDED": 3,
-  "hawkr.seller.v1alpha1.MeasureState.MEASURE_STATE_ISSUED": 1,
-  "hawkr.seller.v1alpha1.MeasureState.MEASURE_STATE_REVOKED": 4,
-  "hawkr.seller.v1alpha1.MeasureState.MEASURE_STATE_SCHEDULED": 5,
-  "hawkr.seller.v1alpha1.MeasureState.MEASURE_STATE_UNSPECIFIED": 0,
   "hawkr.seller.v1alpha1.OnboardingAction.ONBOARDING_ACTION_CONTACT_SUPPORT": 5,
   "hawkr.seller.v1alpha1.OnboardingAction.ONBOARDING_ACTION_EDIT_PROFILE": 2,
   "hawkr.seller.v1alpha1.OnboardingAction.ONBOARDING_ACTION_EDIT_SHIPPING_FEE": 6,
@@ -454,21 +476,6 @@ private let enumNumbers: [String: Int] = [
   "hawkr.seller.v1alpha1.OnboardingTaskId.ONBOARDING_TASK_ID_PROFILE": 1,
   "hawkr.seller.v1alpha1.OnboardingTaskId.ONBOARDING_TASK_ID_SHIPPING_FEE": 4,
   "hawkr.seller.v1alpha1.OnboardingTaskId.ONBOARDING_TASK_ID_UNSPECIFIED": 0,
-  "hawkr.seller.v1alpha1.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION": 2,
-  "hawkr.seller.v1alpha1.RevokeReason.REVOKE_REASON_APPEAL_ACCEPTED": 1,
-  "hawkr.seller.v1alpha1.RevokeReason.REVOKE_REASON_CASCADED": 7,
-  "hawkr.seller.v1alpha1.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION": 3,
-  "hawkr.seller.v1alpha1.RevokeReason.REVOKE_REASON_OTHER": 4,
-  "hawkr.seller.v1alpha1.RevokeReason.REVOKE_REASON_UNSPECIFIED": 0,
-  "hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_EXTERNAL_ORDER": 8,
-  "hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_FOOD_SAFETY": 2,
-  "hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_FRAUD": 3,
-  "hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_FULFILLMENT": 7,
-  "hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_INFRINGEMENT": 5,
-  "hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_PERSONAL_DATA": 4,
-  "hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_SECURITY": 6,
-  "hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_TRANSACTION": 1,
-  "hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_UNSPECIFIED": 0,
   "hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_ADDRESS": 6,
   "hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_LOGO": 5,
   "hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_NOT_CLOSING": 7,
@@ -486,23 +493,6 @@ private let enumNumbers: [String: Int] = [
   "hawkr.seller.v1alpha1.StoreField.STORE_FIELD_CONTACT_PHONE": 5,
   "hawkr.seller.v1alpha1.StoreField.STORE_FIELD_SUPPORT_EMAIL": 4,
   "hawkr.seller.v1alpha1.StoreField.STORE_FIELD_UNSPECIFIED": 0,
-  "hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_BANKRUPTCY": 5,
-  "hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_CEASED_BUSINESS": 3,
-  "hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_DISSOLUTION": 4,
-  "hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_FOOD_SAFETY_INCIDENT": 7,
-  "hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_FRAUD": 8,
-  "hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_LICENSE_REVOKED": 6,
-  "hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_LINKED_ACCOUNT": 11,
-  "hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_MATERIAL_BREACH": 2,
-  "hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_NOTICE": 1,
-  "hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_OTHER_SERIOUS": 10,
-  "hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_PLATFORM_SECURITY": 9,
-  "hawkr.seller.v1alpha1.TerminationGround.TERMINATION_GROUND_UNSPECIFIED": 0,
-  "hawkr.seller.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_CRITICAL": 4,
-  "hawkr.seller.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_HIGH": 3,
-  "hawkr.seller.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_LOW": 1,
-  "hawkr.seller.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_MEDIUM": 2,
-  "hawkr.seller.v1alpha1.ViolationSeverity.VIOLATION_SEVERITY_UNSPECIFIED": 0,
   "hawkr.social.v1alpha1.CommentState.COMMENT_STATE_DELETED": 2,
   "hawkr.social.v1alpha1.CommentState.COMMENT_STATE_HIDDEN": 3,
   "hawkr.social.v1alpha1.CommentState.COMMENT_STATE_UNSPECIFIED": 0,
@@ -575,6 +565,8 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return commonStoreCardClosedStore(locale)
   case "common.StoreCardStatus":
     return Hawkr_Common_V1alpha1_StoreCardStatus(rawValue: try number("hawkr.common.v1alpha1.StoreCardStatus", golden.value ?? ""))!.uiText(locale)
+  case "common.SubjectKind":
+    return Hawkr_Common_V1alpha1_SubjectKind(rawValue: try number("hawkr.common.v1alpha1.SubjectKind", golden.value ?? ""))!.uiText(locale)
   case "common.Unit":
     return Hawkr_Common_V1alpha1_Unit(rawValue: try number("hawkr.common.v1alpha1.Unit", golden.value ?? ""))!.uiText(locale)
   case "common.error":
@@ -641,12 +633,30 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Moderation_V1alpha1_EnforcementKind(rawValue: try number("hawkr.moderation.v1alpha1.EnforcementKind", golden.value ?? ""))!.effect(locale)
   case "moderation.EnforcementState":
     return Hawkr_Moderation_V1alpha1_EnforcementState(rawValue: try number("hawkr.moderation.v1alpha1.EnforcementState", golden.value ?? ""))!.uiText(locale)
+  case "moderation.MeasureBasis":
+    return Hawkr_Moderation_V1alpha1_MeasureBasis(rawValue: try number("hawkr.moderation.v1alpha1.MeasureBasis", golden.value ?? ""))!.uiText(locale)
+  case "moderation.MeasureRequestKind":
+    return Hawkr_Moderation_V1alpha1_MeasureRequestKind(rawValue: try number("hawkr.moderation.v1alpha1.MeasureRequestKind", golden.value ?? ""))!.uiText(locale)
+  case "moderation.MeasureRequestKind.submitted_note":
+    return Hawkr_Moderation_V1alpha1_MeasureRequestKind(rawValue: try number("hawkr.moderation.v1alpha1.MeasureRequestKind", golden.value ?? ""))!.submittedNote(locale)
+  case "moderation.MeasureRequestState":
+    return Hawkr_Moderation_V1alpha1_MeasureRequestState(rawValue: try number("hawkr.moderation.v1alpha1.MeasureRequestState", golden.value ?? ""))!.uiText(locale)
+  case "moderation.MeasureRequestState.with_kind":
+    return Hawkr_Moderation_V1alpha1_MeasureRequestState(rawValue: try number("hawkr.moderation.v1alpha1.MeasureRequestState", golden.value ?? ""))!.withKind(locale, kind: Hawkr_Moderation_V1alpha1_MeasureRequestKind(rawValue: try number("hawkr.moderation.v1alpha1.MeasureRequestKind", try golden.string("kind")))!)
+  case "moderation.MeasureState":
+    return Hawkr_Moderation_V1alpha1_MeasureState(rawValue: try number("hawkr.moderation.v1alpha1.MeasureState", golden.value ?? ""))!.uiText(locale, kind: Hawkr_Seller_V1alpha1_MeasureKind(rawValue: try number("hawkr.seller.v1alpha1.MeasureKind", try golden.string("kind")))!)
   case "moderation.MyReportItem.outcome_unset":
     return moderationMyReportItemOutcomeUnset(locale)
   case "moderation.ReportOutcome":
     return Hawkr_Moderation_V1alpha1_ReportOutcome(rawValue: try number("hawkr.moderation.v1alpha1.ReportOutcome", golden.value ?? ""))!.uiText(locale)
-  case "moderation.ReportTargetKind":
-    return Hawkr_Moderation_V1alpha1_ReportTargetKind(rawValue: try number("hawkr.moderation.v1alpha1.ReportTargetKind", golden.value ?? ""))!.uiText(locale)
+  case "moderation.RevokeReason":
+    return Hawkr_Moderation_V1alpha1_RevokeReason(rawValue: try number("hawkr.moderation.v1alpha1.RevokeReason", golden.value ?? ""))!.uiText(locale)
+  case "moderation.RiskGround":
+    return Hawkr_Moderation_V1alpha1_RiskGround(rawValue: try number("hawkr.moderation.v1alpha1.RiskGround", golden.value ?? ""))!.uiText(locale)
+  case "moderation.TerminationGround":
+    return Hawkr_Moderation_V1alpha1_TerminationGround(rawValue: try number("hawkr.moderation.v1alpha1.TerminationGround", golden.value ?? ""))!.uiText(locale)
+  case "moderation.ViolationSeverity":
+    return Hawkr_Moderation_V1alpha1_ViolationSeverity(rawValue: try number("hawkr.moderation.v1alpha1.ViolationSeverity", golden.value ?? ""))!.uiText(locale)
   case "notification.NotificationCategory":
     return Hawkr_Notification_V1alpha1_NotificationCategory(rawValue: try number("hawkr.notification.v1alpha1.NotificationCategory", golden.value ?? ""))!.uiText(locale)
   case "notification.NotificationChannel":
@@ -873,8 +883,6 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return reviewReviewRatingLabel5(locale)
   case "review.ReviewAuthor.anonymous_name":
     return reviewReviewAuthorAnonymousName(locale)
-  case "seller.ContentKind":
-    return Hawkr_Seller_V1alpha1_ContentKind(rawValue: try number("hawkr.seller.v1alpha1.ContentKind", golden.value ?? ""))!.uiText(locale)
   case "seller.InquiryKind":
     return Hawkr_Seller_V1alpha1_InquiryKind(rawValue: try number("hawkr.seller.v1alpha1.InquiryKind", golden.value ?? ""))!.uiText(locale)
   case "seller.InquiryReplyChannel":
@@ -894,9 +902,9 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
   case "seller.Measure.meta_kind":
     return sellerMeasureMetaKind(locale, kind: Hawkr_Seller_V1alpha1_MeasureKind(rawValue: try number("hawkr.seller.v1alpha1.MeasureKind", try golden.string("kind")))!)
   case "seller.Measure.meta_severity":
-    return sellerMeasureMetaSeverity(locale, severity: Hawkr_Seller_V1alpha1_ViolationSeverity(rawValue: try number("hawkr.seller.v1alpha1.ViolationSeverity", try golden.string("severity")))!)
+    return sellerMeasureMetaSeverity(locale, severity: Hawkr_Moderation_V1alpha1_ViolationSeverity(rawValue: try number("hawkr.moderation.v1alpha1.ViolationSeverity", try golden.string("severity")))!)
   case "seller.Measure.meta_termination_ground":
-    return sellerMeasureMetaTerminationGround(locale, ground: Hawkr_Seller_V1alpha1_TerminationGround(rawValue: try number("hawkr.seller.v1alpha1.TerminationGround", try golden.string("ground")))!)
+    return sellerMeasureMetaTerminationGround(locale, ground: Hawkr_Moderation_V1alpha1_TerminationGround(rawValue: try number("hawkr.moderation.v1alpha1.TerminationGround", try golden.string("ground")))!)
   case "seller.Measure.rejection_cooldown_warning":
     return sellerMeasureRejectionCooldownWarning(locale, days: try golden.integer("days"))
   case "seller.Measure.removed_contents_cleared":
@@ -918,27 +926,15 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
   case "seller.Measure.title_fallback":
     return sellerMeasureTitleFallback(locale)
   case "seller.Measure.title_risk":
-    return sellerMeasureTitleRisk(locale, ground: Hawkr_Seller_V1alpha1_RiskGround(rawValue: try number("hawkr.seller.v1alpha1.RiskGround", try golden.string("ground")))!)
+    return sellerMeasureTitleRisk(locale, ground: Hawkr_Moderation_V1alpha1_RiskGround(rawValue: try number("hawkr.moderation.v1alpha1.RiskGround", try golden.string("ground")))!)
   case "seller.Measure.title_risk_fallback":
     return sellerMeasureTitleRiskFallback(locale)
   case "seller.Measure.view_content_link":
     return sellerMeasureViewContentLink(locale)
-  case "seller.MeasureBasis":
-    return Hawkr_Seller_V1alpha1_MeasureBasis(rawValue: try number("hawkr.seller.v1alpha1.MeasureBasis", golden.value ?? ""))!.uiText(locale)
   case "seller.MeasureKind":
     return Hawkr_Seller_V1alpha1_MeasureKind(rawValue: try number("hawkr.seller.v1alpha1.MeasureKind", golden.value ?? ""))!.uiText(locale)
   case "seller.MeasureRequest.reply_note":
     return sellerMeasureRequestReplyNote(locale, reason: try golden.string("reason"))
-  case "seller.MeasureRequestKind":
-    return Hawkr_Seller_V1alpha1_MeasureRequestKind(rawValue: try number("hawkr.seller.v1alpha1.MeasureRequestKind", golden.value ?? ""))!.uiText(locale)
-  case "seller.MeasureRequestKind.submitted_note":
-    return Hawkr_Seller_V1alpha1_MeasureRequestKind(rawValue: try number("hawkr.seller.v1alpha1.MeasureRequestKind", golden.value ?? ""))!.submittedNote(locale)
-  case "seller.MeasureRequestState":
-    return Hawkr_Seller_V1alpha1_MeasureRequestState(rawValue: try number("hawkr.seller.v1alpha1.MeasureRequestState", golden.value ?? ""))!.uiText(locale)
-  case "seller.MeasureRequestState.with_kind":
-    return Hawkr_Seller_V1alpha1_MeasureRequestState(rawValue: try number("hawkr.seller.v1alpha1.MeasureRequestState", golden.value ?? ""))!.withKind(locale, kind: Hawkr_Seller_V1alpha1_MeasureRequestKind(rawValue: try number("hawkr.seller.v1alpha1.MeasureRequestKind", try golden.string("kind")))!)
-  case "seller.MeasureState":
-    return Hawkr_Seller_V1alpha1_MeasureState(rawValue: try number("hawkr.seller.v1alpha1.MeasureState", golden.value ?? ""))!.uiText(locale, kind: Hawkr_Seller_V1alpha1_MeasureKind(rawValue: try number("hawkr.seller.v1alpha1.MeasureKind", try golden.string("kind")))!)
   case "seller.OnboardingAction.button":
     return Hawkr_Seller_V1alpha1_OnboardingAction(rawValue: try number("hawkr.seller.v1alpha1.OnboardingAction", golden.value ?? ""))!.button(locale)
   case "seller.OnboardingTaskId.description":
@@ -949,20 +945,12 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Seller_V1alpha1_OnboardingTaskId(rawValue: try number("hawkr.seller.v1alpha1.OnboardingTaskId", golden.value ?? ""))!.panelTitle(locale)
   case "seller.PaymentAccount.payouts_inactive_note":
     return sellerPaymentAccountPayoutsInactiveNote(locale)
-  case "seller.RevokeReason":
-    return Hawkr_Seller_V1alpha1_RevokeReason(rawValue: try number("hawkr.seller.v1alpha1.RevokeReason", golden.value ?? ""))!.uiText(locale)
-  case "seller.RiskGround":
-    return Hawkr_Seller_V1alpha1_RiskGround(rawValue: try number("hawkr.seller.v1alpha1.RiskGround", golden.value ?? ""))!.uiText(locale)
   case "seller.SellerRequirement":
     return Hawkr_Seller_V1alpha1_SellerRequirement(rawValue: try number("hawkr.seller.v1alpha1.SellerRequirement", golden.value ?? ""))!.uiText(locale)
   case "seller.ShippingRateKind":
     return Hawkr_Seller_V1alpha1_ShippingRateKind(rawValue: try number("hawkr.seller.v1alpha1.ShippingRateKind", golden.value ?? ""))!.uiText(locale)
   case "seller.StoreField":
     return Hawkr_Seller_V1alpha1_StoreField(rawValue: try number("hawkr.seller.v1alpha1.StoreField", golden.value ?? ""))!.uiText(locale)
-  case "seller.TerminationGround":
-    return Hawkr_Seller_V1alpha1_TerminationGround(rawValue: try number("hawkr.seller.v1alpha1.TerminationGround", golden.value ?? ""))!.uiText(locale)
-  case "seller.ViolationSeverity":
-    return Hawkr_Seller_V1alpha1_ViolationSeverity(rawValue: try number("hawkr.seller.v1alpha1.ViolationSeverity", golden.value ?? ""))!.uiText(locale)
   case "social.CommentState.placeholder":
     return Hawkr_Social_V1alpha1_CommentState(rawValue: try number("hawkr.social.v1alpha1.CommentState", golden.value ?? ""))!.placeholder(locale)
   default:

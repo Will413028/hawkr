@@ -1,4 +1,4 @@
-package seller
+package measurepb
 
 import (
 	"context"
@@ -80,10 +80,6 @@ func TestLinkAvailabilityFollowsTheTargetAndAsksOnce(t *testing.T) {
 	if len(calls) != 1 || len(calls[0]) != 2 {
 		t.Fatalf("應只問一次、貼文目標去重成 2 個：%v", calls)
 	}
-	mine, err := sellerMeasure(context.Background(), src, m1)
-	if err != nil || !mine.GetContents()[0].GetLinkAvailable() || mine.GetContents()[1].GetLinkAvailable() {
-		t.Errorf("賣家端：%v err=%v", mine.GetContents(), err)
-	}
 }
 
 func TestContentsWithoutEvidenceAreClearedAndNeedASource(t *testing.T) {
@@ -129,27 +125,6 @@ func TestAdminDetailCarriesTheFullBodyAndListsOnlyTheExcerpt(t *testing.T) {
 	list, err := AdminMeasures(context.Background(), src, []moderation.Measure{m})
 	if err != nil || len(list[0].GetContentBodies()) != 0 {
 		t.Fatalf("清單不帶全文：%v err=%v", list[0].GetContentBodies(), err)
-	}
-}
-
-func TestSellerMeasureCarriesExcerptAuthoredTimeAndLink(t *testing.T) {
-	ev := map[EvidenceKey]Evidence{}
-	thread := uuid.NewV7()
-	m := riskMeasureFixture()
-	m.Kind = moderation.MeasureContentTakedown
-	post := linkedContent(m, ev, contentkind.Post, EvidenceLink{PostID: uuid.NewV7()})
-	forum := linkedContent(m, ev, contentkind.ForumEntry, EvidenceLink{StoreID: 12, ThreadID: thread})
-	m.Contents = []moderation.MeasureContent{post, forum}
-	got, err := sellerMeasure(context.Background(), fakeLinks{evidence: ev}, m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	c := got.GetContents()
-	if c[0].GetExcerpt() != "x" || !c[0].GetAuthoredTime().AsTime().Equal(evidenceAuthoredAt) || c[0].GetPostId() == "" || c[0].GetForumThread() != nil {
-		t.Errorf("貼文 %v", c[0])
-	}
-	if c[1].GetPostId() != "" || c[1].GetForumThread().GetStoreId() != "12" || c[1].GetForumThread().GetThreadId() != thread.String() {
-		t.Errorf("討論區留言 %v", c[1])
 	}
 }
 

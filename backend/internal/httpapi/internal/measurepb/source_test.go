@@ -1,4 +1,4 @@
-package seller
+package measurepb
 
 import (
 	"context"
@@ -14,6 +14,7 @@ import (
 )
 
 type evidenceCalls struct{ snapshots int }
+
 type socialSourceFake struct {
 	c    *evidenceCalls
 	rows []social.EvidenceSnapshot
@@ -22,6 +23,7 @@ type socialSourceFake struct {
 func (f socialSourceFake) AvailableLinks(context.Context, []uuid.UUID, []social.ForumThread) (social.LinkAvailability, error) {
 	return social.LinkAvailability{}, nil
 }
+
 func (f socialSourceFake) EvidenceSnapshotsByIDs(_ context.Context, ids []uuid.UUID) ([]social.EvidenceSnapshot, error) {
 	f.c.snapshots++
 	for _, row := range f.rows {

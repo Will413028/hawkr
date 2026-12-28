@@ -4,15 +4,15 @@ import { errorText } from "@hawkr/api/connect/errors";
 import {
 	type Enforcement,
 	EnforcementState,
+	MeasureRequestKind,
 } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
-import { MeasureRequestKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
+	commonSubjectKind,
 	moderationEnforcementAppealBlockedAppealed,
 	moderationEnforcementAppealBlockedExpired,
 	moderationEnforcementAppealBlockedRevoked,
 	moderationEnforcementKindEffect,
-	moderationReportTargetKind,
-	sellerMeasureRequestStateWithKind,
+	moderationMeasureRequestStateWithKind,
 } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -115,7 +115,7 @@ export default function EnforcementDetailClient({
 	const appealState = appeal
 		? optionalText(
 				ut,
-				sellerMeasureRequestStateWithKind(appeal.state, {
+				moderationMeasureRequestStateWithKind(appeal.state, {
 					kind: MeasureRequestKind.APPEAL,
 				}),
 			)
@@ -141,7 +141,7 @@ export default function EnforcementDetailClient({
 				{hidden ? (
 					<Section title={t("hiddenContent")}>
 						<p className="m-0 text-xs text-hk-muted">
-							{optionalText(ut, moderationReportTargetKind(hidden.kind))}
+							{optionalText(ut, commonSubjectKind(hidden.kind))}
 						</p>
 						<p className="m-0 whitespace-pre-wrap text-sm text-hk-body">
 							{hidden.body}

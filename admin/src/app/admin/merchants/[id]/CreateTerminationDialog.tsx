@@ -1,12 +1,15 @@
 "use client";
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
+import {
+	type RequestIdSlot,
+	requestIdFor,
+} from "@hawkr/api/connect/request-id";
 import type {
 	CreateMeasureRequestSchema,
 	TerminationOption,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-
-import { TerminationGround } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { TerminationGround } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useRef, useState } from "react";
 import { Button, Dialog } from "@/components/UI";
@@ -21,8 +24,6 @@ import {
 	citedFindingsFieldFor,
 	MEASURE_CONFLICT_TEXT,
 	NOTE_MAX_LENGTH,
-	type RequestIdSlot,
-	requestIdFor,
 	STATEMENT_MAX_LENGTH,
 	sourceAuthorityOrderNote,
 	type TerminationChoice,

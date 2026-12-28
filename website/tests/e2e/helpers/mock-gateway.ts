@@ -1539,7 +1539,7 @@ export async function setupGatewayMocks(
 		void fulfillConnect(route, {
 			report: {
 				id: "route-report-1",
-				target: { kind: "REPORT_TARGET_KIND_STORE", id: "route-store-1" },
+				target: { kind: "SUBJECT_KIND_STORE", id: "route-store-1" },
 				storeName: "路由測試商店",
 				category: "POLICY_CATEGORY_FRAUD",
 				description: "路由測試檢舉內容",

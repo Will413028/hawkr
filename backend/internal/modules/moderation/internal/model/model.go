@@ -418,16 +418,41 @@ type WithdrawInquiryResult struct {
 	AlreadyWithdrawn bool
 }
 
+type CaseSnapshot struct {
+	OwnerKind       string
+	SnapshotID      uuid.UUID
+	ReportID        uuid.UUID
+	Seq             int32
+	ReporterBuyerID int64
+	ReporterStoreID int64
+	CreatedAt       time.Time
+}
+
+type CaseReportListInput struct {
+	CaseID   uuid.UUID
+	PageSize int32
+	After    *ReportCursor
+}
+
+type CaseReportPage struct {
+	Case  Case
+	Items []Report
+	Next  *ReportCursor
+}
+
 type CaseDetail struct {
-	Case     Case
-	Reports  []Report
-	Findings []CaseFinding
-	Measures []CaseMeasure
+	Case      Case
+	Snapshots []CaseSnapshot
+	Findings  []CaseFinding
+	Measures  []CaseMeasure
 }
 
 const (
 	DefaultPageSize int32 = 20
 	MaxPageSize     int32 = 50
+
+	CaseReportDefaultPageSize int32 = 20
+	CaseReportMaxPageSize     int32 = 100
 )
 
 type ReportItem struct {

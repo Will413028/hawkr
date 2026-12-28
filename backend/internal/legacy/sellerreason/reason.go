@@ -62,7 +62,7 @@ func Of(sanctions *seller.Sanctions) (code, label string, err error) {
 		if m.TerminationGround == nil {
 			return "", "", fmt.Errorf("sellerreason：終止合作 %s 沒有事由", m.SourceID)
 		}
-		label, ok := legacyText.SellerTerminationGround(string(*m.TerminationGround))
+		label, ok := legacyText.ModerationTerminationGround(string(*m.TerminationGround))
 		if !ok {
 			return "", "", fmt.Errorf("sellerreason：不認得的終止事由 %q", *m.TerminationGround)
 		}
@@ -75,7 +75,7 @@ func Of(sanctions *seller.Sanctions) (code, label string, err error) {
 		if m.RiskGround == nil {
 			return "", "", fmt.Errorf("sellerreason：風險措施 %s 沒有風險類型", m.SourceID)
 		}
-		label, ok := legacyText.SellerRiskGround(string(*m.RiskGround))
+		label, ok := legacyText.ModerationRiskGround(string(*m.RiskGround))
 		if !ok {
 			return "", "", fmt.Errorf("sellerreason：不認得的風險類型 %q", *m.RiskGround)
 		}

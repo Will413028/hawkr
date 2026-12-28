@@ -1,4 +1,4 @@
-package seller
+package moderation
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/adminfile"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
@@ -44,7 +45,7 @@ func NewAdminEvidence(m EvidenceModule, kind moderation.EvidenceKind, log *slog.
 }
 
 func (h *AdminEvidence) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	adminID, ok := adminFile(w, r)
+	adminID, ok := adminfile.Require(w, r)
 	if !ok {
 		return
 	}
@@ -63,8 +64,8 @@ func (h *AdminEvidence) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	content, err := h.m.ReadEvidence(r.Context(), moderation.ReadEvidenceInput{AdminID: adminID, Kind: h.kind, RefID: id, SubmissionSeq: seq, Position: position})
 	if err != nil {
-		fileFailure(w, r, h.log, err, "治理佐證")
+		adminfile.Failure(w, r, h.log, err, "治理佐證")
 		return
 	}
-	writeFile(w, r, h.log, content)
+	adminfile.Write(w, r, h.log, content)
 }

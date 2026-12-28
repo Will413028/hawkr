@@ -908,153 +908,6 @@ public nonisolated enum Hawkr_Seller_V1alpha1_OnboardingReturnDestination: Swift
 
 }
 
-/// ViolationSeverity 是認定套用的嚴重度，也是案件的嚴重度（開案時決定，之後只經 ChangeCaseSeverity 修改）。
-public nonisolated enum Hawkr_Seller_V1alpha1_ViolationSeverity: SwiftProtobuf.Enum, Swift.CaseIterable {
-  public typealias RawValue = Int
-  case unspecified // = 0
-  case low // = 1
-  case medium // = 2
-  case high // = 3
-  case critical // = 4
-  case UNRECOGNIZED(Int)
-
-  public init() {
-    self = .unspecified
-  }
-
-  public init?(rawValue: Int) {
-    switch rawValue {
-    case 0: self = .unspecified
-    case 1: self = .low
-    case 2: self = .medium
-    case 3: self = .high
-    case 4: self = .critical
-    default: self = .UNRECOGNIZED(rawValue)
-    }
-  }
-
-  public var rawValue: Int {
-    switch self {
-    case .unspecified: return 0
-    case .low: return 1
-    case .medium: return 2
-    case .high: return 3
-    case .critical: return 4
-    case .UNRECOGNIZED(let i): return i
-    }
-  }
-
-  // The compiler won't synthesize support with the UNRECOGNIZED case.
-  public static let allCases: [Hawkr_Seller_V1alpha1_ViolationSeverity] = [
-    .unspecified,
-    .low,
-    .medium,
-    .high,
-    .critical,
-  ]
-
-}
-
-/// RevokeReason 是撤銷措施或認定的原因。
-public nonisolated enum Hawkr_Seller_V1alpha1_RevokeReason: SwiftProtobuf.Enum, Swift.CaseIterable {
-  public typealias RawValue = Int
-  case unspecified // = 0
-
-  /// 接受申覆；只由裁定申覆寫入。
-  case appealAccepted // = 1
-
-  /// 平台更正誤判。
-  case adminCorrection // = 2
-
-  /// 主管機關或法院的決定。
-  case externalDecision // = 3
-
-  /// 其他原因。
-  case other // = 4
-  case cascaded // = 7
-  case UNRECOGNIZED(Int)
-
-  public init() {
-    self = .unspecified
-  }
-
-  public init?(rawValue: Int) {
-    switch rawValue {
-    case 0: self = .unspecified
-    case 1: self = .appealAccepted
-    case 2: self = .adminCorrection
-    case 3: self = .externalDecision
-    case 4: self = .other
-    case 7: self = .cascaded
-    default: self = .UNRECOGNIZED(rawValue)
-    }
-  }
-
-  public var rawValue: Int {
-    switch self {
-    case .unspecified: return 0
-    case .appealAccepted: return 1
-    case .adminCorrection: return 2
-    case .externalDecision: return 3
-    case .other: return 4
-    case .cascaded: return 7
-    case .UNRECOGNIZED(let i): return i
-    }
-  }
-
-  // The compiler won't synthesize support with the UNRECOGNIZED case.
-  public static let allCases: [Hawkr_Seller_V1alpha1_RevokeReason] = [
-    .unspecified,
-    .appealAccepted,
-    .adminCorrection,
-    .externalDecision,
-    .other,
-    .cascaded,
-  ]
-
-}
-
-/// ViolationStatus 是認定（違規）的狀態。
-public nonisolated enum Hawkr_Seller_V1alpha1_ViolationStatus: SwiftProtobuf.Enum, Swift.CaseIterable {
-  public typealias RawValue = Int
-  case unspecified // = 0
-  case enforced // = 1
-
-  /// 已撤銷（平台更正、接受申覆或主管機關的決定）。
-  case revoked // = 2
-  case UNRECOGNIZED(Int)
-
-  public init() {
-    self = .unspecified
-  }
-
-  public init?(rawValue: Int) {
-    switch rawValue {
-    case 0: self = .unspecified
-    case 1: self = .enforced
-    case 2: self = .revoked
-    default: self = .UNRECOGNIZED(rawValue)
-    }
-  }
-
-  public var rawValue: Int {
-    switch self {
-    case .unspecified: return 0
-    case .enforced: return 1
-    case .revoked: return 2
-    case .UNRECOGNIZED(let i): return i
-    }
-  }
-
-  // The compiler won't synthesize support with the UNRECOGNIZED case.
-  public static let allCases: [Hawkr_Seller_V1alpha1_ViolationStatus] = [
-    .unspecified,
-    .enforced,
-    .revoked,
-  ]
-
-}
-
 /// MeasureKind 是措施的種類（條款第十七條）。
 public nonisolated enum Hawkr_Seller_V1alpha1_MeasureKind: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
@@ -1108,411 +961,6 @@ public nonisolated enum Hawkr_Seller_V1alpha1_MeasureKind: SwiftProtobuf.Enum, S
     .suspension,
     .termination,
     .contentTakedown,
-  ]
-
-}
-
-/// ContentKind 是內容下架措施對象的種類，對應社群內容的三種寫入。
-public nonisolated enum Hawkr_Seller_V1alpha1_ContentKind: SwiftProtobuf.Enum, Swift.CaseIterable {
-  public typealias RawValue = Int
-  case unspecified // = 0
-
-  /// 店家貼文。
-  case post // = 1
-
-  /// 貼文底下的留言。
-  case comment // = 2
-
-  /// 討論區留言。
-  case forumEntry // = 3
-
-  /// 店家寄出的聊天訊息。
-  case chatMessage // = 4
-
-  /// 店家對評價的回覆（ID 是評價的 ID）。
-  case reviewReply // = 5
-  case product // = 6
-  case review // = 7
-  case buyer // = 8
-  case store // = 9
-  case UNRECOGNIZED(Int)
-
-  public init() {
-    self = .unspecified
-  }
-
-  public init?(rawValue: Int) {
-    switch rawValue {
-    case 0: self = .unspecified
-    case 1: self = .post
-    case 2: self = .comment
-    case 3: self = .forumEntry
-    case 4: self = .chatMessage
-    case 5: self = .reviewReply
-    case 6: self = .product
-    case 7: self = .review
-    case 8: self = .buyer
-    case 9: self = .store
-    default: self = .UNRECOGNIZED(rawValue)
-    }
-  }
-
-  public var rawValue: Int {
-    switch self {
-    case .unspecified: return 0
-    case .post: return 1
-    case .comment: return 2
-    case .forumEntry: return 3
-    case .chatMessage: return 4
-    case .reviewReply: return 5
-    case .product: return 6
-    case .review: return 7
-    case .buyer: return 8
-    case .store: return 9
-    case .UNRECOGNIZED(let i): return i
-    }
-  }
-
-  // The compiler won't synthesize support with the UNRECOGNIZED case.
-  public static let allCases: [Hawkr_Seller_V1alpha1_ContentKind] = [
-    .unspecified,
-    .post,
-    .comment,
-    .forumEntry,
-    .chatMessage,
-    .reviewReply,
-    .product,
-    .review,
-    .buyer,
-    .store,
-  ]
-
-}
-
-/// ContentSnapshotState 是內容下架對象上處分依據快照的狀態。
-public nonisolated enum Hawkr_Seller_V1alpha1_ContentSnapshotState: SwiftProtobuf.Enum, Swift.CaseIterable {
-  public typealias RawValue = Int
-  case unspecified // = 0
-
-  /// 快照在：excerpt、authored_time 與連結目標都有值。
-  case captured // = 1
-
-  /// 快照已依保留期（措施撤銷後 184 天）或店家退場清空；沒有 excerpt、authored_time 與連結目標。
-  case cleared // = 2
-  case ownerHeld // = 3
-  case UNRECOGNIZED(Int)
-
-  public init() {
-    self = .unspecified
-  }
-
-  public init?(rawValue: Int) {
-    switch rawValue {
-    case 0: self = .unspecified
-    case 1: self = .captured
-    case 2: self = .cleared
-    case 3: self = .ownerHeld
-    default: self = .UNRECOGNIZED(rawValue)
-    }
-  }
-
-  public var rawValue: Int {
-    switch self {
-    case .unspecified: return 0
-    case .captured: return 1
-    case .cleared: return 2
-    case .ownerHeld: return 3
-    case .UNRECOGNIZED(let i): return i
-    }
-  }
-
-  // The compiler won't synthesize support with the UNRECOGNIZED case.
-  public static let allCases: [Hawkr_Seller_V1alpha1_ContentSnapshotState] = [
-    .unspecified,
-    .captured,
-    .cleared,
-    .ownerHeld,
-  ]
-
-}
-
-/// MeasureBasis 是措施的依據：VIOLATION 依據違規的認定（有固定期間的處分），RISK 依據條款第 17.1 條的風險類型或第 17.5 條
-/// 的外部要求（沒有固定期間時由平台定期複審），CONTRACT 依據契約條款（只配終止合作，無過錯或與認定無關）。
-public nonisolated enum Hawkr_Seller_V1alpha1_MeasureBasis: SwiftProtobuf.Enum, Swift.CaseIterable {
-  public typealias RawValue = Int
-  case unspecified // = 0
-  case violation // = 1
-  case risk // = 2
-
-  /// 終止合作依據賣家合作條款第 21 條；也用於尚未確認的內容比對自動下架。
-  case contract // = 3
-  case UNRECOGNIZED(Int)
-
-  public init() {
-    self = .unspecified
-  }
-
-  public init?(rawValue: Int) {
-    switch rawValue {
-    case 0: self = .unspecified
-    case 1: self = .violation
-    case 2: self = .risk
-    case 3: self = .contract
-    default: self = .UNRECOGNIZED(rawValue)
-    }
-  }
-
-  public var rawValue: Int {
-    switch self {
-    case .unspecified: return 0
-    case .violation: return 1
-    case .risk: return 2
-    case .contract: return 3
-    case .UNRECOGNIZED(let i): return i
-    }
-  }
-
-  // The compiler won't synthesize support with the UNRECOGNIZED case.
-  public static let allCases: [Hawkr_Seller_V1alpha1_MeasureBasis] = [
-    .unspecified,
-    .violation,
-    .risk,
-    .contract,
-  ]
-
-}
-
-/// RiskGround 是 RISK 措施的風險類型（條款第 17.1 條）與外部要求（第 17.5 條）。
-public nonisolated enum Hawkr_Seller_V1alpha1_RiskGround: SwiftProtobuf.Enum, Swift.CaseIterable {
-  public typealias RawValue = Int
-  case unspecified // = 0
-
-  /// 交易風險。
-  case transaction // = 1
-
-  /// 食品安全風險。
-  case foodSafety // = 2
-
-  /// 詐欺風險。
-  case fraud // = 3
-
-  /// 個人資料風險。
-  case personalData // = 4
-
-  /// 侵權風險。
-  case infringement // = 5
-
-  /// 資安風險。
-  case security // = 6
-
-  /// 履約風險。
-  case fulfillment // = 7
-
-  /// 主管機關或司法機關的要求（第 17.5 條）。
-  case externalOrder // = 8
-  case UNRECOGNIZED(Int)
-
-  public init() {
-    self = .unspecified
-  }
-
-  public init?(rawValue: Int) {
-    switch rawValue {
-    case 0: self = .unspecified
-    case 1: self = .transaction
-    case 2: self = .foodSafety
-    case 3: self = .fraud
-    case 4: self = .personalData
-    case 5: self = .infringement
-    case 6: self = .security
-    case 7: self = .fulfillment
-    case 8: self = .externalOrder
-    default: self = .UNRECOGNIZED(rawValue)
-    }
-  }
-
-  public var rawValue: Int {
-    switch self {
-    case .unspecified: return 0
-    case .transaction: return 1
-    case .foodSafety: return 2
-    case .fraud: return 3
-    case .personalData: return 4
-    case .infringement: return 5
-    case .security: return 6
-    case .fulfillment: return 7
-    case .externalOrder: return 8
-    case .UNRECOGNIZED(let i): return i
-    }
-  }
-
-  // The compiler won't synthesize support with the UNRECOGNIZED case.
-  public static let allCases: [Hawkr_Seller_V1alpha1_RiskGround] = [
-    .unspecified,
-    .transaction,
-    .foodSafety,
-    .fraud,
-    .personalData,
-    .infringement,
-    .security,
-    .fulfillment,
-    .externalOrder,
-  ]
-
-}
-
-/// MeasureState 是措施此刻的狀態，由伺服器在讀取時推導，不儲存：時間到了不改變 etag，只改變 state。
-public nonisolated enum Hawkr_Seller_V1alpha1_MeasureState: SwiftProtobuf.Enum, Swift.CaseIterable {
-  public typealias RawValue = Int
-  case unspecified // = 0
-
-  /// 警告或內容下架，未撤銷（不是「生效中」，沒有限制）。
-  case issued // = 1
-
-  /// 停權生效中。終止合作生效後（含店家已關閉）也是 ACTIVE。
-  case active // = 2
-
-  /// 停權已結束（到期或平台結束）。
-  case ended // = 3
-
-  /// 措施已撤銷。
-  case revoked // = 4
-
-  /// 已建立、還沒到開始時間（period.start_time 在未來）；目前只有預告終止（TerminationGround.NOTICE）。此時帳號不受限制。
-  /// 預告期內店家關閉，措施直接變 ENDED，不會變 ACTIVE。
-  case scheduled // = 5
-  case UNRECOGNIZED(Int)
-
-  public init() {
-    self = .unspecified
-  }
-
-  public init?(rawValue: Int) {
-    switch rawValue {
-    case 0: self = .unspecified
-    case 1: self = .issued
-    case 2: self = .active
-    case 3: self = .ended
-    case 4: self = .revoked
-    case 5: self = .scheduled
-    default: self = .UNRECOGNIZED(rawValue)
-    }
-  }
-
-  public var rawValue: Int {
-    switch self {
-    case .unspecified: return 0
-    case .issued: return 1
-    case .active: return 2
-    case .ended: return 3
-    case .revoked: return 4
-    case .scheduled: return 5
-    case .UNRECOGNIZED(let i): return i
-    }
-  }
-
-  // The compiler won't synthesize support with the UNRECOGNIZED case.
-  public static let allCases: [Hawkr_Seller_V1alpha1_MeasureState] = [
-    .unspecified,
-    .issued,
-    .active,
-    .ended,
-    .revoked,
-    .scheduled,
-  ]
-
-}
-
-/// MeasureRequestKind 是措施上請求的種類。
-public nonisolated enum Hawkr_Seller_V1alpha1_MeasureRequestKind: SwiftProtobuf.Enum, Swift.CaseIterable {
-  public typealias RawValue = Int
-  case unspecified // = 0
-
-  /// 對措施本身的決定提出異議；接受時措施撤銷、效果解除。
-  case appeal // = 1
-
-  /// 完成補救後請求解除（只有 RISK 依據的措施）；接受時措施結束（state 變 ENDED、期間結束在接受的當下），不是撤銷，
-  /// 措施的依據與認定都不變，仍可申覆。
-  case remediation // = 2
-  case UNRECOGNIZED(Int)
-
-  public init() {
-    self = .unspecified
-  }
-
-  public init?(rawValue: Int) {
-    switch rawValue {
-    case 0: self = .unspecified
-    case 1: self = .appeal
-    case 2: self = .remediation
-    default: self = .UNRECOGNIZED(rawValue)
-    }
-  }
-
-  public var rawValue: Int {
-    switch self {
-    case .unspecified: return 0
-    case .appeal: return 1
-    case .remediation: return 2
-    case .UNRECOGNIZED(let i): return i
-    }
-  }
-
-  // The compiler won't synthesize support with the UNRECOGNIZED case.
-  public static let allCases: [Hawkr_Seller_V1alpha1_MeasureRequestKind] = [
-    .unspecified,
-    .appeal,
-    .remediation,
-  ]
-
-}
-
-/// MeasureRequestState 是措施上請求（申覆與解除請求）的狀態；由伺服器推導（措施已不在生效中而仍待處理的解除請求是 CLOSED，見
-/// MeasureRequestCloseCause）。ACCEPTED 的效果看 MeasureRequest.kind。
-public nonisolated enum Hawkr_Seller_V1alpha1_MeasureRequestState: SwiftProtobuf.Enum, Swift.CaseIterable {
-  public typealias RawValue = Int
-  case unspecified // = 0
-  case pending // = 1
-  case accepted // = 2
-  case rejected // = 3
-
-  /// 請求沒有經裁定就結案，原因看 MeasureRequest.close_cause。
-  case closed // = 4
-  case UNRECOGNIZED(Int)
-
-  public init() {
-    self = .unspecified
-  }
-
-  public init?(rawValue: Int) {
-    switch rawValue {
-    case 0: self = .unspecified
-    case 1: self = .pending
-    case 2: self = .accepted
-    case 3: self = .rejected
-    case 4: self = .closed
-    default: self = .UNRECOGNIZED(rawValue)
-    }
-  }
-
-  public var rawValue: Int {
-    switch self {
-    case .unspecified: return 0
-    case .pending: return 1
-    case .accepted: return 2
-    case .rejected: return 3
-    case .closed: return 4
-    case .UNRECOGNIZED(let i): return i
-    }
-  }
-
-  // The compiler won't synthesize support with the UNRECOGNIZED case.
-  public static let allCases: [Hawkr_Seller_V1alpha1_MeasureRequestState] = [
-    .unspecified,
-    .pending,
-    .accepted,
-    .rejected,
-    .closed,
   ]
 
 }
@@ -1578,104 +1026,6 @@ public nonisolated enum Hawkr_Seller_V1alpha1_RemediationUnavailableReason: Swif
 
 }
 
-/// TerminationGround 是終止合作（MeasureKind.TERMINATION）的事由，對應賣家合作條款第 21.2、21.3 條。
-public nonisolated enum Hawkr_Seller_V1alpha1_TerminationGround: SwiftProtobuf.Enum, Swift.CaseIterable {
-  public typealias RawValue = Int
-  case unspecified // = 0
-
-  /// 甲方預告終止，建立後 30 日生效（period.start_time）；預告期間店家照常營業，賣家可申覆。無過錯，
-  /// 依據是 CONTRACT；不禁止賣家日後重新申請開店，不取身分快照。
-  case notice // = 1
-
-  /// 第 21.3 條第 1 款，立即生效。依據是 VIOLATION，至少引用一筆已存在 7 日以上、未撤銷的認定。
-  case materialBreach // = 2
-
-  /// 第 21.3 條，立即生效。
-  case ceasedBusiness // = 3
-
-  /// 第 21.3 條，立即生效。
-  case dissolution // = 4
-
-  /// 第 21.3 條，立即生效。
-  case bankruptcy // = 5
-
-  /// 第 21.3 條，立即生效。
-  case licenseRevoked // = 6
-
-  /// 第 21.3 條，立即生效。
-  case foodSafetyIncident // = 7
-
-  /// 第 21.3 條，立即生效。
-  case fraud // = 8
-
-  /// 第 21.3 條，立即生效。
-  case platformSecurity // = 9
-
-  /// 第 21.3 條，立即生效。
-  case otherSerious // = 10
-
-  /// 與另一個帳號的終止（來源措施）使用同一個統一編號，立即生效；來源措施撤銷時一併撤銷。
-  case linkedAccount // = 11
-  case UNRECOGNIZED(Int)
-
-  public init() {
-    self = .unspecified
-  }
-
-  public init?(rawValue: Int) {
-    switch rawValue {
-    case 0: self = .unspecified
-    case 1: self = .notice
-    case 2: self = .materialBreach
-    case 3: self = .ceasedBusiness
-    case 4: self = .dissolution
-    case 5: self = .bankruptcy
-    case 6: self = .licenseRevoked
-    case 7: self = .foodSafetyIncident
-    case 8: self = .fraud
-    case 9: self = .platformSecurity
-    case 10: self = .otherSerious
-    case 11: self = .linkedAccount
-    default: self = .UNRECOGNIZED(rawValue)
-    }
-  }
-
-  public var rawValue: Int {
-    switch self {
-    case .unspecified: return 0
-    case .notice: return 1
-    case .materialBreach: return 2
-    case .ceasedBusiness: return 3
-    case .dissolution: return 4
-    case .bankruptcy: return 5
-    case .licenseRevoked: return 6
-    case .foodSafetyIncident: return 7
-    case .fraud: return 8
-    case .platformSecurity: return 9
-    case .otherSerious: return 10
-    case .linkedAccount: return 11
-    case .UNRECOGNIZED(let i): return i
-    }
-  }
-
-  // The compiler won't synthesize support with the UNRECOGNIZED case.
-  public static let allCases: [Hawkr_Seller_V1alpha1_TerminationGround] = [
-    .unspecified,
-    .notice,
-    .materialBreach,
-    .ceasedBusiness,
-    .dissolution,
-    .bankruptcy,
-    .licenseRevoked,
-    .foodSafetyIncident,
-    .fraud,
-    .platformSecurity,
-    .otherSerious,
-    .linkedAccount,
-  ]
-
-}
-
 /// AppealUnavailableReason 是賣家此刻不能對措施提出申覆的原因（AppealUnavailability.reason），依優先序排列；空表示可以申覆。
 /// client 用它分支，不用它組顯示文字。
 public nonisolated enum Hawkr_Seller_V1alpha1_AppealUnavailableReason: SwiftProtobuf.Enum, Swift.CaseIterable {
@@ -1726,49 +1076,6 @@ public nonisolated enum Hawkr_Seller_V1alpha1_AppealUnavailableReason: SwiftProt
     .alreadyAppealed,
     .appealWindowEnded,
     .requestPending,
-  ]
-
-}
-
-/// MeasureRequestCloseCause 是請求以 CLOSED 結案的原因。
-public nonisolated enum Hawkr_Seller_V1alpha1_MeasureRequestCloseCause: SwiftProtobuf.Enum, Swift.CaseIterable {
-  public typealias RawValue = Int
-  case unspecified // = 0
-
-  /// 措施被撤銷，待處理的請求由平台結案。
-  case revoked // = 1
-
-  /// 措施已結束（到期或縮短到期），待處理的解除請求失去標的，由系統結案。
-  case ended // = 2
-  case UNRECOGNIZED(Int)
-
-  public init() {
-    self = .unspecified
-  }
-
-  public init?(rawValue: Int) {
-    switch rawValue {
-    case 0: self = .unspecified
-    case 1: self = .revoked
-    case 2: self = .ended
-    default: self = .UNRECOGNIZED(rawValue)
-    }
-  }
-
-  public var rawValue: Int {
-    switch self {
-    case .unspecified: return 0
-    case .revoked: return 1
-    case .ended: return 2
-    case .UNRECOGNIZED(let i): return i
-    }
-  }
-
-  // The compiler won't synthesize support with the UNRECOGNIZED case.
-  public static let allCases: [Hawkr_Seller_V1alpha1_MeasureRequestCloseCause] = [
-    .unspecified,
-    .revoked,
-    .ended,
   ]
 
 }
@@ -4163,84 +3470,6 @@ public nonisolated struct Hawkr_Seller_V1alpha1_LookupBusinessRegistrationRespon
   fileprivate var _registration: Hawkr_Seller_V1alpha1_BusinessRegistration? = nil
 }
 
-/// ForumThreadLink 指向一則討論區留言所屬的討論串：店家加討論串 id（不透明的字串）。
-public nonisolated struct Hawkr_Seller_V1alpha1_ForumThreadLink: Sendable {
-  // SwiftProtobuf.Message conformance is added in an extension below. See the
-  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
-  // methods supported on all messages.
-
-  public var storeID: String = String()
-
-  public var threadID: String = String()
-
-  public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-  public init() {}
-}
-
-/// ContentRef 是內容下架措施的一個對象：種類加上該內容的 ID（不透明的字串）。建立內容下架時只讀 kind 與 id；後四組欄位是處分依據的內容快照
-/// （措施建立時凍結，之後內容再改或刪除都不影響），只在回應輸出。
-public nonisolated struct Hawkr_Seller_V1alpha1_ContentRef: Sendable {
-  // SwiftProtobuf.Message conformance is added in an extension below. See the
-  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
-  // methods supported on all messages.
-
-  public var kind: Hawkr_Seller_V1alpha1_ContentKind = .unspecified
-
-  public var id: String = String()
-
-  /// 快照的狀態；不是 CAPTURED 時下面的欄位都不設。
-  public var snapshotState: Hawkr_Seller_V1alpha1_ContentSnapshotState = .unspecified
-
-  /// 本文摘要：前 120 個 Unicode 字元，超過時加「…」，未超過是原文。後台另見 Measure.content_bodies 的全文。
-  public var excerpt: String = String()
-
-  /// 作者發文的時間。
-  public var authoredTime: SwiftProtobuf.Google_Protobuf_Timestamp {
-    get {_authoredTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
-    set {_authoredTime = newValue}
-  }
-  /// Returns true if `authoredTime` has been explicitly set.
-  public var hasAuthoredTime: Bool {self._authoredTime != nil}
-  /// Clears the value of `authoredTime`. Subsequent reads from it will return its default value.
-  public mutating func clearAuthoredTime() {self._authoredTime = nil}
-
-  /// 連結目標，二擇一：貼文與貼文留言是貼文 id，討論區留言是店家加討論串。
-  public var link: Hawkr_Seller_V1alpha1_ContentRef.OneOf_Link? = nil
-
-  public var postID: String {
-    get {
-      if case .postID(let v)? = link {return v}
-      return String()
-    }
-    set {link = .postID(newValue)}
-  }
-
-  public var forumThread: Hawkr_Seller_V1alpha1_ForumThreadLink {
-    get {
-      if case .forumThread(let v)? = link {return v}
-      return Hawkr_Seller_V1alpha1_ForumThreadLink()
-    }
-    set {link = .forumThread(newValue)}
-  }
-
-  /// 連結目標此刻還在（貼文沒有刪除、討論串的起始留言沒有刪除）；為 false 時 client 不顯示連結。讀取時才算，快照本身不隨目標刪除而變；沒有連結目標時為 false。
-  public var linkAvailable: Bool = false
-
-  public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-  /// 連結目標，二擇一：貼文與貼文留言是貼文 id，討論區留言是店家加討論串。
-  public nonisolated enum OneOf_Link: Equatable, Sendable {
-    case postID(String)
-    case forumThread(Hawkr_Seller_V1alpha1_ForumThreadLink)
-
-  }
-
-  public init() {}
-
-  fileprivate var _authoredTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
-}
-
 /// RemediationUnavailability 是賣家此刻不能對措施請求解除的一個原因。與 RequestRemediation 的前置檢查是同一個規則，message 與該方法被拒絕時錯誤的
 /// LocalizedMessage 是同一份文字（同一個 Go 函式）。
 public nonisolated struct Hawkr_Seller_V1alpha1_RemediationUnavailability: Sendable {
@@ -4306,7 +3535,7 @@ public nonisolated struct Hawkr_Seller_V1alpha1_MeasureFinding: Sendable {
   /// 認定的類別：政策分類中平台判定與認定可用的值（不含 OTHER）。
   public var category: Hawkr_Common_V1alpha1_PolicyCategory = .unspecified
 
-  public var severity: Hawkr_Seller_V1alpha1_ViolationSeverity = .unspecified
+  public var severity: Hawkr_Moderation_V1alpha1_ViolationSeverity = .unspecified
 
   public var createTime: SwiftProtobuf.Google_Protobuf_Timestamp {
     get {_createTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
@@ -4326,41 +3555,6 @@ public nonisolated struct Hawkr_Seller_V1alpha1_MeasureFinding: Sendable {
   fileprivate var _createTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
-/// MeasurePeriod 是措施的期間。時間到了不改變這些時間欄位（也不改變措施的 etag），此刻是否仍生效看 Measure.state。
-public nonisolated struct Hawkr_Seller_V1alpha1_MeasurePeriod: Sendable {
-  // SwiftProtobuf.Message conformance is added in an extension below. See the
-  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
-  // methods supported on all messages.
-
-  /// 措施開始的時間：停權與立即生效的終止是建立的時間，預告終止（NOTICE）是建立後 30 日，不可變；警告不設。
-  public var startTime: SwiftProtobuf.Google_Protobuf_Timestamp {
-    get {_startTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
-    set {_startTime = newValue}
-  }
-  /// Returns true if `startTime` has been explicitly set.
-  public var hasStartTime: Bool {self._startTime != nil}
-  /// Clears the value of `startTime`. Subsequent reads from it will return its default value.
-  public mutating func clearStartTime() {self._startTime = nil}
-
-  /// 預定結束的時間；沒有固定期間（由平台定期複審）時不設。管理員可以調整它。終止合作沒有預定結束時間：只在預告終止（NOTICE）的店家關閉時，
-  /// 由系統寫入關店的時間（此時 end_time 可能早於 start_time，state 是 ENDED）。
-  public var endTime: SwiftProtobuf.Google_Protobuf_Timestamp {
-    get {_endTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
-    set {_endTime = newValue}
-  }
-  /// Returns true if `endTime` has been explicitly set.
-  public var hasEndTime: Bool {self._endTime != nil}
-  /// Clears the value of `endTime`. Subsequent reads from it will return its default value.
-  public mutating func clearEndTime() {self._endTime = nil}
-
-  public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-  public init() {}
-
-  fileprivate var _startTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
-  fileprivate var _endTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
-}
-
 /// MeasureRequest 是措施上賣家的請求（申覆或解除請求，看 kind）。全部欄位由伺服器推導：措施已不在生效中而仍待處理的解除請求，
 /// state 是 CLOSED、close_cause 是 ENDED、decide_time 是措施的結束時間，與系統結案之後的值相同。
 public nonisolated struct Hawkr_Seller_V1alpha1_MeasureRequest: Sendable {
@@ -4370,7 +3564,7 @@ public nonisolated struct Hawkr_Seller_V1alpha1_MeasureRequest: Sendable {
 
   public var id: String = String()
 
-  public var state: Hawkr_Seller_V1alpha1_MeasureRequestState = .unspecified
+  public var state: Hawkr_Moderation_V1alpha1_MeasureRequestState = .unspecified
 
   public var reason: String = String()
 
@@ -4397,9 +3591,9 @@ public nonisolated struct Hawkr_Seller_V1alpha1_MeasureRequest: Sendable {
   public mutating func clearDecideTime() {self._decideTime = nil}
 
   /// 結案的原因；只有 state 是 CLOSED 時設，其他是 UNSPECIFIED。
-  public var closeCause: Hawkr_Seller_V1alpha1_MeasureRequestCloseCause = .unspecified
+  public var closeCause: Hawkr_Moderation_V1alpha1_MeasureRequestCloseCause = .unspecified
 
-  public var kind: Hawkr_Seller_V1alpha1_MeasureRequestKind = .unspecified
+  public var kind: Hawkr_Moderation_V1alpha1_MeasureRequestKind = .unspecified
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -4425,7 +3619,7 @@ public nonisolated struct Hawkr_Seller_V1alpha1_Measure: @unchecked Sendable {
     set {_uniqueStorage()._kind = newValue}
   }
 
-  public var basis: Hawkr_Seller_V1alpha1_MeasureBasis {
+  public var basis: Hawkr_Moderation_V1alpha1_MeasureBasis {
     get {_storage._basis}
     set {_uniqueStorage()._basis = newValue}
   }
@@ -4438,7 +3632,7 @@ public nonisolated struct Hawkr_Seller_V1alpha1_Measure: @unchecked Sendable {
   }
 
   /// RISK 依據的風險類型；VIOLATION 依據是 UNSPECIFIED。
-  public var riskGround: Hawkr_Seller_V1alpha1_RiskGround {
+  public var riskGround: Hawkr_Moderation_V1alpha1_RiskGround {
     get {_storage._riskGround}
     set {_uniqueStorage()._riskGround = newValue}
   }
@@ -4449,14 +3643,14 @@ public nonisolated struct Hawkr_Seller_V1alpha1_Measure: @unchecked Sendable {
     set {_uniqueStorage()._statement = newValue}
   }
 
-  public var state: Hawkr_Seller_V1alpha1_MeasureState {
+  public var state: Hawkr_Moderation_V1alpha1_MeasureState {
     get {_storage._state}
     set {_uniqueStorage()._state = newValue}
   }
 
   /// 警告沒有期間，不設。
-  public var period: Hawkr_Seller_V1alpha1_MeasurePeriod {
-    get {_storage._period ?? Hawkr_Seller_V1alpha1_MeasurePeriod()}
+  public var period: Hawkr_Moderation_V1alpha1_MeasurePeriod {
+    get {_storage._period ?? Hawkr_Moderation_V1alpha1_MeasurePeriod()}
     set {_uniqueStorage()._period = newValue}
   }
   /// Returns true if `period` has been explicitly set.
@@ -4485,7 +3679,7 @@ public nonisolated struct Hawkr_Seller_V1alpha1_Measure: @unchecked Sendable {
   }
 
   /// 已撤銷時的原因。沒有撤銷時是 UNSPECIFIED。
-  public var revokeReason: Hawkr_Seller_V1alpha1_RevokeReason {
+  public var revokeReason: Hawkr_Moderation_V1alpha1_RevokeReason {
     get {_storage._revokeReason}
     set {_uniqueStorage()._revokeReason = newValue}
   }
@@ -4534,7 +3728,7 @@ public nonisolated struct Hawkr_Seller_V1alpha1_Measure: @unchecked Sendable {
   }
 
   /// 終止合作（kind 是 TERMINATION）的事由；其他種類是 UNSPECIFIED。
-  public var terminationGround: Hawkr_Seller_V1alpha1_TerminationGround {
+  public var terminationGround: Hawkr_Moderation_V1alpha1_TerminationGround {
     get {_storage._terminationGround}
     set {_uniqueStorage()._terminationGround = newValue}
   }
@@ -4556,7 +3750,7 @@ public nonisolated struct Hawkr_Seller_V1alpha1_Measure: @unchecked Sendable {
   }
 
   /// 內容下架（kind 是 CONTENT_TAKEDOWN）的對象，依種類、id 排序，賣家據此知道被下架的是哪些內容、申覆什麼；其他種類沒有。建立後不能改。
-  public var contents: [Hawkr_Seller_V1alpha1_ContentRef] {
+  public var contents: [Hawkr_Moderation_V1alpha1_ContentRef] {
     get {_storage._contents}
     set {_uniqueStorage()._contents = newValue}
   }
@@ -4584,7 +3778,7 @@ public nonisolated struct Hawkr_Seller_V1alpha1_ListMyMeasuresRequest: Sendable 
   public var pageToken: String = String()
 
   /// 只列此刻是這個狀態的措施；UNSPECIFIED 不篩。
-  public var state: Hawkr_Seller_V1alpha1_MeasureState = .unspecified
+  public var state: Hawkr_Moderation_V1alpha1_MeasureState = .unspecified
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -5941,64 +5135,16 @@ nonisolated extension Hawkr_Seller_V1alpha1_OnboardingReturnDestination: SwiftPr
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ONBOARDING_RETURN_DESTINATION_UNSPECIFIED\0\u{1}ONBOARDING_RETURN_DESTINATION_WEBSITE_CERTIFICATION\0\u{1}ONBOARDING_RETURN_DESTINATION_SELLER_APP\0\u{2}\u{2}ONBOARDING_RETURN_DESTINATION_WEBSITE_EARNINGS\0")
 }
 
-nonisolated extension Hawkr_Seller_V1alpha1_ViolationSeverity: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0VIOLATION_SEVERITY_UNSPECIFIED\0\u{1}VIOLATION_SEVERITY_LOW\0\u{1}VIOLATION_SEVERITY_MEDIUM\0\u{1}VIOLATION_SEVERITY_HIGH\0\u{1}VIOLATION_SEVERITY_CRITICAL\0")
-}
-
-nonisolated extension Hawkr_Seller_V1alpha1_RevokeReason: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0REVOKE_REASON_UNSPECIFIED\0\u{1}REVOKE_REASON_APPEAL_ACCEPTED\0\u{1}REVOKE_REASON_ADMIN_CORRECTION\0\u{1}REVOKE_REASON_EXTERNAL_DECISION\0\u{1}REVOKE_REASON_OTHER\0\u{2}\u{3}REVOKE_REASON_CASCADED\0")
-}
-
-nonisolated extension Hawkr_Seller_V1alpha1_ViolationStatus: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0VIOLATION_STATUS_UNSPECIFIED\0\u{1}VIOLATION_STATUS_ENFORCED\0\u{1}VIOLATION_STATUS_REVOKED\0")
-}
-
 nonisolated extension Hawkr_Seller_V1alpha1_MeasureKind: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MEASURE_KIND_UNSPECIFIED\0\u{1}MEASURE_KIND_WARNING\0\u{1}MEASURE_KIND_SUSPENSION\0\u{1}MEASURE_KIND_TERMINATION\0\u{1}MEASURE_KIND_CONTENT_TAKEDOWN\0")
-}
-
-nonisolated extension Hawkr_Seller_V1alpha1_ContentKind: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0CONTENT_KIND_UNSPECIFIED\0\u{1}CONTENT_KIND_POST\0\u{1}CONTENT_KIND_COMMENT\0\u{1}CONTENT_KIND_FORUM_ENTRY\0\u{1}CONTENT_KIND_CHAT_MESSAGE\0\u{1}CONTENT_KIND_REVIEW_REPLY\0\u{1}CONTENT_KIND_PRODUCT\0\u{1}CONTENT_KIND_REVIEW\0\u{1}CONTENT_KIND_BUYER\0\u{1}CONTENT_KIND_STORE\0")
-}
-
-nonisolated extension Hawkr_Seller_V1alpha1_ContentSnapshotState: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0CONTENT_SNAPSHOT_STATE_UNSPECIFIED\0\u{1}CONTENT_SNAPSHOT_STATE_CAPTURED\0\u{1}CONTENT_SNAPSHOT_STATE_CLEARED\0\u{1}CONTENT_SNAPSHOT_STATE_OWNER_HELD\0")
-}
-
-nonisolated extension Hawkr_Seller_V1alpha1_MeasureBasis: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MEASURE_BASIS_UNSPECIFIED\0\u{1}MEASURE_BASIS_VIOLATION\0\u{1}MEASURE_BASIS_RISK\0\u{1}MEASURE_BASIS_CONTRACT\0")
-}
-
-nonisolated extension Hawkr_Seller_V1alpha1_RiskGround: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0RISK_GROUND_UNSPECIFIED\0\u{1}RISK_GROUND_TRANSACTION\0\u{1}RISK_GROUND_FOOD_SAFETY\0\u{1}RISK_GROUND_FRAUD\0\u{1}RISK_GROUND_PERSONAL_DATA\0\u{1}RISK_GROUND_INFRINGEMENT\0\u{1}RISK_GROUND_SECURITY\0\u{1}RISK_GROUND_FULFILLMENT\0\u{1}RISK_GROUND_EXTERNAL_ORDER\0")
-}
-
-nonisolated extension Hawkr_Seller_V1alpha1_MeasureState: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MEASURE_STATE_UNSPECIFIED\0\u{1}MEASURE_STATE_ISSUED\0\u{1}MEASURE_STATE_ACTIVE\0\u{1}MEASURE_STATE_ENDED\0\u{1}MEASURE_STATE_REVOKED\0\u{1}MEASURE_STATE_SCHEDULED\0")
-}
-
-nonisolated extension Hawkr_Seller_V1alpha1_MeasureRequestKind: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MEASURE_REQUEST_KIND_UNSPECIFIED\0\u{1}MEASURE_REQUEST_KIND_APPEAL\0\u{1}MEASURE_REQUEST_KIND_REMEDIATION\0")
-}
-
-nonisolated extension Hawkr_Seller_V1alpha1_MeasureRequestState: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MEASURE_REQUEST_STATE_UNSPECIFIED\0\u{1}MEASURE_REQUEST_STATE_PENDING\0\u{1}MEASURE_REQUEST_STATE_ACCEPTED\0\u{1}MEASURE_REQUEST_STATE_REJECTED\0\u{1}MEASURE_REQUEST_STATE_CLOSED\0")
 }
 
 nonisolated extension Hawkr_Seller_V1alpha1_RemediationUnavailableReason: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0REMEDIATION_UNAVAILABLE_REASON_UNSPECIFIED\0\u{1}REMEDIATION_UNAVAILABLE_REASON_REMEDIATION_PENDING\0\u{1}REMEDIATION_UNAVAILABLE_REASON_APPEAL_PENDING\0\u{1}REMEDIATION_UNAVAILABLE_REASON_COOLDOWN\0\u{1}REMEDIATION_UNAVAILABLE_REASON_NOT_RISK\0\u{1}REMEDIATION_UNAVAILABLE_REASON_NOT_ACTIVE\0")
 }
 
-nonisolated extension Hawkr_Seller_V1alpha1_TerminationGround: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0TERMINATION_GROUND_UNSPECIFIED\0\u{1}TERMINATION_GROUND_NOTICE\0\u{1}TERMINATION_GROUND_MATERIAL_BREACH\0\u{1}TERMINATION_GROUND_CEASED_BUSINESS\0\u{1}TERMINATION_GROUND_DISSOLUTION\0\u{1}TERMINATION_GROUND_BANKRUPTCY\0\u{1}TERMINATION_GROUND_LICENSE_REVOKED\0\u{1}TERMINATION_GROUND_FOOD_SAFETY_INCIDENT\0\u{1}TERMINATION_GROUND_FRAUD\0\u{1}TERMINATION_GROUND_PLATFORM_SECURITY\0\u{1}TERMINATION_GROUND_OTHER_SERIOUS\0\u{1}TERMINATION_GROUND_LINKED_ACCOUNT\0")
-}
-
 nonisolated extension Hawkr_Seller_V1alpha1_AppealUnavailableReason: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0APPEAL_UNAVAILABLE_REASON_UNSPECIFIED\0\u{1}APPEAL_UNAVAILABLE_REASON_REVOKED\0\u{1}APPEAL_UNAVAILABLE_REASON_ALREADY_APPEALED\0\u{1}APPEAL_UNAVAILABLE_REASON_APPEAL_WINDOW_ENDED\0\u{1}APPEAL_UNAVAILABLE_REASON_REQUEST_PENDING\0")
-}
-
-nonisolated extension Hawkr_Seller_V1alpha1_MeasureRequestCloseCause: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MEASURE_REQUEST_CLOSE_CAUSE_UNSPECIFIED\0\u{1}MEASURE_REQUEST_CLOSE_CAUSE_REVOKED\0\u{1}MEASURE_REQUEST_CLOSE_CAUSE_ENDED\0")
 }
 
 nonisolated extension Hawkr_Seller_V1alpha1_InquiryKind: SwiftProtobuf._ProtoNameProviding {
@@ -9746,133 +8892,6 @@ nonisolated extension Hawkr_Seller_V1alpha1_LookupBusinessRegistrationResponse: 
   }
 }
 
-nonisolated extension Hawkr_Seller_V1alpha1_ForumThreadLink: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = _protobuf_package + ".ForumThreadLink"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}store_id\0\u{3}thread_id\0")
-
-  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.storeID) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
-      default: break
-      }
-    }
-  }
-
-  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    if !self.storeID.isEmpty {
-      try visitor.visitSingularStringField(value: self.storeID, fieldNumber: 1)
-    }
-    if !self.threadID.isEmpty {
-      try visitor.visitSingularStringField(value: self.threadID, fieldNumber: 2)
-    }
-    try unknownFields.traverse(visitor: &visitor)
-  }
-
-  public static func ==(lhs: Hawkr_Seller_V1alpha1_ForumThreadLink, rhs: Hawkr_Seller_V1alpha1_ForumThreadLink) -> Bool {
-    if lhs.storeID != rhs.storeID {return false}
-    if lhs.threadID != rhs.threadID {return false}
-    if lhs.unknownFields != rhs.unknownFields {return false}
-    return true
-  }
-}
-
-nonisolated extension Hawkr_Seller_V1alpha1_ContentRef: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = _protobuf_package + ".ContentRef"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}kind\0\u{1}id\0\u{3}snapshot_state\0\u{1}excerpt\0\u{3}authored_time\0\u{3}post_id\0\u{3}forum_thread\0\u{3}link_available\0")
-
-  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularEnumField(value: &self.kind) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.id) }()
-      case 3: try { try decoder.decodeSingularEnumField(value: &self.snapshotState) }()
-      case 4: try { try decoder.decodeSingularStringField(value: &self.excerpt) }()
-      case 5: try { try decoder.decodeSingularMessageField(value: &self._authoredTime) }()
-      case 6: try {
-        var v: String?
-        try decoder.decodeSingularStringField(value: &v)
-        if let v = v {
-          if self.link != nil {try decoder.handleConflictingOneOf()}
-          self.link = .postID(v)
-        }
-      }()
-      case 7: try {
-        var v: Hawkr_Seller_V1alpha1_ForumThreadLink?
-        var hadOneofValue = false
-        if let current = self.link {
-          hadOneofValue = true
-          if case .forumThread(let m) = current {v = m; self.link = nil}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.link = .forumThread(v)
-        }
-      }()
-      case 8: try { try decoder.decodeSingularBoolField(value: &self.linkAvailable) }()
-      default: break
-      }
-    }
-  }
-
-  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    if self.kind != .unspecified {
-      try visitor.visitSingularEnumField(value: self.kind, fieldNumber: 1)
-    }
-    if !self.id.isEmpty {
-      try visitor.visitSingularStringField(value: self.id, fieldNumber: 2)
-    }
-    if self.snapshotState != .unspecified {
-      try visitor.visitSingularEnumField(value: self.snapshotState, fieldNumber: 3)
-    }
-    if !self.excerpt.isEmpty {
-      try visitor.visitSingularStringField(value: self.excerpt, fieldNumber: 4)
-    }
-    try { if let v = self._authoredTime {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
-    } }()
-    switch self.link {
-    case .postID?: try {
-      guard case .postID(let v)? = self.link else { preconditionFailure() }
-      try visitor.visitSingularStringField(value: v, fieldNumber: 6)
-    }()
-    case .forumThread?: try {
-      guard case .forumThread(let v)? = self.link else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
-    }()
-    case nil: break
-    }
-    if self.linkAvailable != false {
-      try visitor.visitSingularBoolField(value: self.linkAvailable, fieldNumber: 8)
-    }
-    try unknownFields.traverse(visitor: &visitor)
-  }
-
-  public static func ==(lhs: Hawkr_Seller_V1alpha1_ContentRef, rhs: Hawkr_Seller_V1alpha1_ContentRef) -> Bool {
-    if lhs.kind != rhs.kind {return false}
-    if lhs.id != rhs.id {return false}
-    if lhs.snapshotState != rhs.snapshotState {return false}
-    if lhs.excerpt != rhs.excerpt {return false}
-    if lhs._authoredTime != rhs._authoredTime {return false}
-    if lhs.link != rhs.link {return false}
-    if lhs.linkAvailable != rhs.linkAvailable {return false}
-    if lhs.unknownFields != rhs.unknownFields {return false}
-    return true
-  }
-}
-
 nonisolated extension Hawkr_Seller_V1alpha1_RemediationUnavailability: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".RemediationUnavailability"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}reason\0\u{1}message\0")
@@ -10005,45 +9024,6 @@ nonisolated extension Hawkr_Seller_V1alpha1_MeasureFinding: SwiftProtobuf.Messag
   }
 }
 
-nonisolated extension Hawkr_Seller_V1alpha1_MeasurePeriod: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = _protobuf_package + ".MeasurePeriod"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}start_time\0\u{3}end_time\0")
-
-  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularMessageField(value: &self._startTime) }()
-      case 2: try { try decoder.decodeSingularMessageField(value: &self._endTime) }()
-      default: break
-      }
-    }
-  }
-
-  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    try { if let v = self._startTime {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
-    } }()
-    try { if let v = self._endTime {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
-    } }()
-    try unknownFields.traverse(visitor: &visitor)
-  }
-
-  public static func ==(lhs: Hawkr_Seller_V1alpha1_MeasurePeriod, rhs: Hawkr_Seller_V1alpha1_MeasurePeriod) -> Bool {
-    if lhs._startTime != rhs._startTime {return false}
-    if lhs._endTime != rhs._endTime {return false}
-    if lhs.unknownFields != rhs.unknownFields {return false}
-    return true
-  }
-}
-
 nonisolated extension Hawkr_Seller_V1alpha1_MeasureRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".MeasureRequest"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}state\0\u{1}reason\0\u{3}submit_time\0\u{3}decision_reason\0\u{3}decide_time\0\u{3}close_cause\0\u{1}kind\0")
@@ -10120,25 +9100,25 @@ nonisolated extension Hawkr_Seller_V1alpha1_Measure: SwiftProtobuf.Message, Swif
   fileprivate class _StorageClass {
     var _id: String = String()
     var _kind: Hawkr_Seller_V1alpha1_MeasureKind = .unspecified
-    var _basis: Hawkr_Seller_V1alpha1_MeasureBasis = .unspecified
+    var _basis: Hawkr_Moderation_V1alpha1_MeasureBasis = .unspecified
     var _findings: [Hawkr_Seller_V1alpha1_MeasureFinding] = []
-    var _riskGround: Hawkr_Seller_V1alpha1_RiskGround = .unspecified
+    var _riskGround: Hawkr_Moderation_V1alpha1_RiskGround = .unspecified
     var _statement: String = String()
-    var _state: Hawkr_Seller_V1alpha1_MeasureState = .unspecified
-    var _period: Hawkr_Seller_V1alpha1_MeasurePeriod? = nil
+    var _state: Hawkr_Moderation_V1alpha1_MeasureState = .unspecified
+    var _period: Hawkr_Moderation_V1alpha1_MeasurePeriod? = nil
     var _createTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
     var _etag: String = String()
     var _canAppeal: Bool = false
-    var _revokeReason: Hawkr_Seller_V1alpha1_RevokeReason = .unspecified
+    var _revokeReason: Hawkr_Moderation_V1alpha1_RevokeReason = .unspecified
     var _canRequestRemediation: Bool = false
     var _nextRemediationTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
     var _rejectionCooldown: SwiftProtobuf.Google_Protobuf_Duration? = nil
     var _requests: [Hawkr_Seller_V1alpha1_MeasureRequest] = []
     var _remediationUnavailabilities: [Hawkr_Seller_V1alpha1_RemediationUnavailability] = []
-    var _terminationGround: Hawkr_Seller_V1alpha1_TerminationGround = .unspecified
+    var _terminationGround: Hawkr_Moderation_V1alpha1_TerminationGround = .unspecified
     var _appealDeadlineTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
     var _appealUnavailabilities: [Hawkr_Seller_V1alpha1_AppealUnavailability] = []
-    var _contents: [Hawkr_Seller_V1alpha1_ContentRef] = []
+    var _contents: [Hawkr_Moderation_V1alpha1_ContentRef] = []
     var _revokedCascadeFromMeasureID: String = String()
 
       // This property is used as the initial default value for new instances of the type.

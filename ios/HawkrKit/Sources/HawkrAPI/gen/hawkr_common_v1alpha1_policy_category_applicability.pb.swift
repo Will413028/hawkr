@@ -31,9 +31,9 @@ fileprivate nonisolated struct _GeneratedWithProtocGenSwiftVersion: SwiftProtobu
 
 nonisolated extension SwiftProtobuf.Google_Protobuf_EnumValueOptions {
 
-  public var Hawkr_Common_V1alpha1_applicableContentKinds: [String] {
-    get {return getExtensionValue(ext: Hawkr_Common_V1alpha1_Extensions_applicable_content_kinds) ?? []}
-    set {setExtensionValue(ext: Hawkr_Common_V1alpha1_Extensions_applicable_content_kinds, value: newValue)}
+  public var Hawkr_Common_V1alpha1_applicableSubjectKinds: [String] {
+    get {return getExtensionValue(ext: Hawkr_Common_V1alpha1_Extensions_applicable_subject_kinds) ?? []}
+    set {setExtensionValue(ext: Hawkr_Common_V1alpha1_Extensions_applicable_subject_kinds, value: newValue)}
   }
 
 }
@@ -45,14 +45,14 @@ nonisolated extension SwiftProtobuf.Google_Protobuf_EnumValueOptions {
 /// in parsing, or it can be combined with other `SwiftProtobuf.SimpleExtensionMap`s to create
 /// a larger `SwiftProtobuf.SimpleExtensionMap`.
 public nonisolated let Hawkr_Common_V1alpha1_PolicyCategoryApplicability_Extensions: SwiftProtobuf.SimpleExtensionMap = [
-  Hawkr_Common_V1alpha1_Extensions_applicable_content_kinds
+  Hawkr_Common_V1alpha1_Extensions_applicable_subject_kinds
 ]
 
 // Extension Objects - The only reason these might be needed is when manually
 // constructing a `SimpleExtensionMap`, otherwise, use the above _Extension Properties_
 // accessors for the extension fields on the messages directly.
 
-public nonisolated let Hawkr_Common_V1alpha1_Extensions_applicable_content_kinds = SwiftProtobuf.MessageExtension<SwiftProtobuf.RepeatedExtensionField<SwiftProtobuf.ProtobufString>, SwiftProtobuf.Google_Protobuf_EnumValueOptions>(
+public nonisolated let Hawkr_Common_V1alpha1_Extensions_applicable_subject_kinds = SwiftProtobuf.MessageExtension<SwiftProtobuf.RepeatedExtensionField<SwiftProtobuf.ProtobufString>, SwiftProtobuf.Google_Protobuf_EnumValueOptions>(
   _protobuf_fieldNumber: 50002,
-  fieldName: "hawkr.common.v1alpha1.applicable_content_kinds"
+  fieldName: "hawkr.common.v1alpha1.applicable_subject_kinds"
 )

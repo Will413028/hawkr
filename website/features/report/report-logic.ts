@@ -1,9 +1,6 @@
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import {
-	type MyReportItem,
-	ReportTargetKind,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
-import { ContentKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
+import type { MyReportItem } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { goTrimmedRuneCount } from "@hawkr/api/text/server-text";
 import type { UiMessage } from "@hawkr/ui-text/format";
 import {
@@ -17,23 +14,6 @@ import { optionalText, type UiText } from "@/lib/i18n/ui-text";
 export const DESCRIPTION_MAX = 2000;
 export const ORDER_NO_MAX = 64;
 export const EVIDENCE_MAX = 5;
-
-const TARGET_CONTENT_KIND: Partial<Record<ReportTargetKind, ContentKind>> = {
-	[ReportTargetKind.POST]: ContentKind.POST,
-	[ReportTargetKind.COMMENT]: ContentKind.COMMENT,
-	[ReportTargetKind.FORUM_ENTRY]: ContentKind.FORUM_ENTRY,
-	[ReportTargetKind.BUYER]: ContentKind.BUYER,
-	[ReportTargetKind.REVIEW]: ContentKind.REVIEW,
-	[ReportTargetKind.CHAT_MESSAGE]: ContentKind.CHAT_MESSAGE,
-	[ReportTargetKind.REVIEW_REPLY]: ContentKind.REVIEW_REPLY,
-	[ReportTargetKind.PRODUCT]: ContentKind.PRODUCT,
-	[ReportTargetKind.STORE]: ContentKind.STORE,
-};
-
-function categoriesFor(kind: ReportTargetKind): readonly PolicyCategory[] {
-	const contentKind = TARGET_CONTENT_KIND[kind];
-	return contentKind === undefined ? [] : reporterSelectableFor(contentKind);
-}
 
 export interface CategoryOption {
 	value: PolicyCategory;
@@ -54,9 +34,9 @@ function categoryOptions(
 
 export function reportCategoryOptions(
 	ut: UiText,
-	kind: ReportTargetKind,
+	kind: SubjectKind,
 ): CategoryOption[] {
-	return categoryOptions(ut, categoriesFor(kind));
+	return categoryOptions(ut, reporterSelectableFor(kind));
 }
 
 export type ReportFormError =
@@ -66,7 +46,7 @@ export type ReportFormError =
 	| "orderNoTooLong";
 
 export interface ReportDraft {
-	targetKind: ReportTargetKind;
+	targetKind: SubjectKind;
 	category: PolicyCategory | undefined;
 	description: string;
 	orderNo: string;
@@ -78,7 +58,7 @@ export function validateReportDraft(
 	const errors: ReturnType<typeof validateReportDraft> = {};
 	if (
 		draft.category === undefined ||
-		!categoriesFor(draft.targetKind).includes(draft.category)
+		!reporterSelectableFor(draft.targetKind).includes(draft.category)
 	) {
 		errors.category = "categoryRequired";
 	}
@@ -111,8 +91,8 @@ export function validateSupplementDescription(
 }
 
 const COMMUNITY_CONTENT_KIND = {
-	review: ContentKind.REVIEW,
-	chatMessage: ContentKind.CHAT_MESSAGE,
+	review: SubjectKind.REVIEW,
+	chatMessage: SubjectKind.CHAT_MESSAGE,
 } as const;
 
 export type CommunityReportKind = keyof typeof COMMUNITY_CONTENT_KIND;

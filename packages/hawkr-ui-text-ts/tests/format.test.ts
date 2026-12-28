@@ -1,17 +1,17 @@
 import {
-	MeasureKind,
 	type MeasureState,
 	RiskGround,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { MeasureKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { createTranslator } from "use-intl/core";
 import { describe, expect, it } from "vitest";
 import manifest from "../src/enum-manifest.gen.json";
 import { createUiText, formatUiMessage, type Translate } from "../src/format";
 import {
 	commonUnknown,
+	moderationMeasureState,
 	sellerMeasureKind,
 	sellerMeasureRejectionCooldownWarning,
-	sellerMeasureState,
 	sellerMeasureTitleRisk,
 	sellerOnboardingActionButton,
 } from "../src/keys.gen";
@@ -46,29 +46,29 @@ describe("建構函式", () => {
 		expect(sellerMeasureKind(MeasureKind.UNSPECIFIED)).toBeUndefined();
 		expect(sellerMeasureKind(999 as MeasureKind)).toBeUndefined();
 		expect(
-			sellerMeasureState(999 as MeasureState, { kind: 1 }),
+			moderationMeasureState(999 as MeasureState, { kind: 1 }),
 		).toBeUndefined();
 		expect(zh(commonUnknown())).toBe("未知");
 	});
 
 	it("select 參數不認得的值走 other", () => {
-		expect(zhOf(sellerMeasureState(2, { kind: MeasureKind.TERMINATION }))).toBe(
-			"合作已終止",
-		);
-		expect(zhOf(sellerMeasureState(2, { kind: MeasureKind.SUSPENSION }))).toBe(
-			"停權中",
-		);
-		expect(zhOf(sellerMeasureState(2, { kind: 999 as MeasureKind }))).toBe(
-			"生效中",
-		);
-		expect(zhOf(sellerMeasureState(2, { kind: MeasureKind.UNSPECIFIED }))).toBe(
+		expect(
+			zhOf(moderationMeasureState(2, { kind: MeasureKind.TERMINATION })),
+		).toBe("合作已終止");
+		expect(
+			zhOf(moderationMeasureState(2, { kind: MeasureKind.SUSPENSION })),
+		).toBe("停權中");
+		expect(zhOf(moderationMeasureState(2, { kind: 999 as MeasureKind }))).toBe(
 			"生效中",
 		);
 		expect(
-			zhOf(sellerMeasureState(2, { kind: MeasureKind.CONTENT_TAKEDOWN })),
+			zhOf(moderationMeasureState(2, { kind: MeasureKind.UNSPECIFIED })),
 		).toBe("生效中");
 		expect(
-			zhOf(sellerMeasureState(1, { kind: MeasureKind.CONTENT_TAKEDOWN })),
+			zhOf(moderationMeasureState(2, { kind: MeasureKind.CONTENT_TAKEDOWN })),
+		).toBe("生效中");
+		expect(
+			zhOf(moderationMeasureState(1, { kind: MeasureKind.CONTENT_TAKEDOWN })),
 		).toBe("已發出");
 	});
 
@@ -76,7 +76,7 @@ describe("建構函式", () => {
 		const msg = sellerMeasureTitleRisk({ ground: RiskGround.FRAUD });
 		expect(msg).toEqual({
 			key: "seller.Measure.title_risk",
-			values: { ground: { key: "seller.RiskGround.RISK_GROUND_FRAUD" } },
+			values: { ground: { key: "moderation.RiskGround.RISK_GROUND_FRAUD" } },
 		});
 		expect(msg && zh(msg)).toBe("風險：詐欺");
 		expect(
@@ -113,13 +113,13 @@ describe("格式化", () => {
 		};
 		const out = formatUiMessage(translate, {
 			key: "seller.Measure.title_risk",
-			values: { ground: { key: "seller.RiskGround.RISK_GROUND_FRAUD" } },
+			values: { ground: { key: "moderation.RiskGround.RISK_GROUND_FRAUD" } },
 		});
 		expect(seen).toEqual([
-			"seller.RiskGround.RISK_GROUND_FRAUD",
+			"moderation.RiskGround.RISK_GROUND_FRAUD",
 			"seller.Measure.title_risk",
 		]);
-		expect(out).toContain("seller.RiskGround.RISK_GROUND_FRAUD|{}");
+		expect(out).toContain("moderation.RiskGround.RISK_GROUND_FRAUD|{}");
 	});
 
 	it("en 缺字時有後備：en.gen.json 的 key 集合與 zh-TW 相同，每個值都是非空字串", () => {
@@ -163,7 +163,7 @@ describe("格式化", () => {
 	it("formatStaff：staff 的名詞參數優先、staff 獨有的 key 可用", () => {
 		expect(
 			formatStaff({
-				key: "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_CLOSED",
+				key: "moderation.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_CLOSED",
 				values: { kind: "MEASURE_REQUEST_KIND_REMEDIATION" },
 			}),
 		).toBe("解除請求已結案");
@@ -213,6 +213,6 @@ describe("manifest", () => {
 			inCatalog: true,
 			serverOwned: false,
 		});
-		expect(manifest.enums.filter((e) => e.inCatalog).length).toBe(88);
+		expect(manifest.enums.filter((e) => e.inCatalog).length).toBe(87);
 	});
 });

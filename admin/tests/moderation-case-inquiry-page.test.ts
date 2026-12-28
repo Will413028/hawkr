@@ -57,6 +57,7 @@ function transportWith(gov: Record<string, Handler>): Transport {
 	return createRouterTransport(({ service }) => {
 		service(ModerationAdminService, {
 			listCaseNotes: () => ({ notes: [] }),
+			listCaseReports: () => ({ reports: [] }),
 			listCaseInquiries: () => ({ inquiries: [] }),
 			...gov,
 		} as never);
@@ -143,6 +144,7 @@ test("詢問區塊：固定說明、空狀態、每筆一張卡（{種類}・{�
 	await openPage(
 		transportWith({
 			getCase: () => ({ case: kase({}) }),
+			listCaseReports: () => ({ reports: [] }),
 			listCaseInquiries: () => ({
 				inquiries: [
 					inquiry({ canRecordReply: true, canWithdraw: true }),
@@ -194,6 +196,7 @@ test("已回覆的卡：管道、收到的時間、記下、內容與附件連�
 	await openPage(
 		transportWith({
 			getCase: () => ({ case: kase({}) }),
+			listCaseReports: () => ({ reports: [] }),
 			listCaseInquiries: () => ({
 				inquiries: [
 					inquiry({
@@ -242,6 +245,7 @@ test("賣家在賣家中心的回覆：管道是賣家中心，顯示回覆的�
 	await openPage(
 		transportWith({
 			getCase: () => ({ case: kase({}) }),
+			listCaseReports: () => ({ reports: [] }),
 			listCaseInquiries: () => ({
 				inquiries: [
 					inquiry({
@@ -271,6 +275,7 @@ test("詢問讀取失敗：只影響詢問區塊，顯示失敗句與重試；�
 	await openPage(
 		transportWith({
 			getCase: () => ({ case: kase({}) }),
+			listCaseReports: () => ({ reports: [] }),
 			listCaseInquiries: () => {
 				calls++;
 				if (calls === 1) throw new ConnectError("x", Code.Unavailable);
@@ -519,6 +524,7 @@ test("記下回覆與撤回：已記過／已撤回時顯示橫幅（這次沒�
 	await openPage(
 		transportWith({
 			getCase: () => ({ case: kase({}) }),
+			listCaseReports: () => ({ reports: [] }),
 			listCaseInquiries: () => ({
 				inquiries: [inquiry({ canRecordReply: true, canWithdraw: true })],
 			}),
@@ -558,6 +564,7 @@ test("撤回詢問：請求只帶詢問 id；伺服器的失敗句顯示在對�
 	await openPage(
 		transportWith({
 			getCase: () => ({ case: kase({}) }),
+			listCaseReports: () => ({ reports: [] }),
 			listCaseInquiries: () => ({
 				inquiries: [inquiry({ canWithdraw: true })],
 			}),

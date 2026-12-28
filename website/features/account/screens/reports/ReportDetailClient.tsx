@@ -1,7 +1,7 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
-import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import { commonPolicyCategory } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -178,7 +178,7 @@ export default function ReportDetailClient({ reportId }: { reportId: string }) {
 				open={supplementOpen}
 				onClose={() => setSupplementOpen(false)}
 				reportId={reportId}
-				targetKind={r.target?.kind ?? ReportTargetKind.UNSPECIFIED}
+				targetKind={r.target?.kind ?? SubjectKind.UNSPECIFIED}
 				defaultCategory={r.category}
 				onAdded={(latest) => {
 					setStaleMessage(undefined);

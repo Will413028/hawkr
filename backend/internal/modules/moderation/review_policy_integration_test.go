@@ -23,6 +23,7 @@ var reviewKinds = []struct{ kind, fn string }{
 	{"AUTHORITY_ORDER", "review_authority_order"},
 	{"AUTHORITY_TARGET_NOTICE", "review_authority_target_notice"},
 	{"MEASURE_APPEAL", "review_measure_appeal"},
+	{"HIDE_APPEAL", "review_hide_appeal"},
 	{"MEASURE_LIFT_REQUEST", "review_measure_lift_request"},
 	{"MEASURE_REVIEW", "review_measure_review"},
 	{"KYC_APPLICATION", "review_kyc_application"},
@@ -319,6 +320,13 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 		matchReviewID, uuid.NewV7(), sBankO.StoreID, accountBankO, bankMeasure.ID, uuid.NewV7(), f.now, matchReviewDue)
 	must(t, err)
 	add("CONTENT_MATCH", matchReviewID.String(), sBankO.StoreID, f.now, matchReviewDue)
+
+	f.tick(hour)
+	hiddenWorld, _, hidden := f.hiddenComment(t)
+	f.enforcementAppeal(t, hiddenWorld.author, hiddenWorld.authorAccount, hidden)
+	var hideRequest uuid.UUID
+	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT id FROM moderation.measure_requests WHERE hide_violation_id = $1 AND state = 'PENDING'", hidden).Scan(&hideRequest))
+	add("HIDE_APPEAL", hideRequest.String(), 0, f.now, f.now.Add(7*day))
 	w.at = f.now
 	return w
 }
@@ -452,6 +460,11 @@ func (f *fixture) goReviewSets(t *testing.T) (sets map[string]map[string]bool) {
 	for _, c := range f.allUnifiedCases(t, CaseFilter{}, 100) {
 		if c.Open() && c.PausedAt == nil {
 			sets["MODERATION_CASE"][c.ID.String()] = true
+		}
+		for _, finding := range mustV[CaseDetail](t)(f.module.Case(ctx, c.ID)).Findings {
+			if finding.Hidden && finding.Appeal != nil && finding.Appeal.State == RequestPending {
+				sets["HIDE_APPEAL"][finding.Appeal.ID.String()] = true
+			}
 		}
 		for _, i := range f.inquiriesOf(t, c.ID) {
 			if i.Open() && !now.Before(i.DueAt) {

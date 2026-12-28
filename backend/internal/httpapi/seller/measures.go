@@ -3,6 +3,9 @@ package seller
 import (
 	"context"
 
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
+
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -36,7 +39,7 @@ func (h *App) ListMyMeasures(ctx context.Context, req *connect.Request[pb.ListMy
 	if state := rpc.EnumFromProto[moderation.MeasureState](msg.GetState()); state != "" {
 		in.State = &state
 	}
-	page, err := h.m.AccountMeasures(ctx, in)
+	page, err := h.sanctions.AccountMeasures(ctx, in)
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, measurePaths)
 	}
@@ -60,7 +63,7 @@ func (h *App) GetMyMeasure(ctx context.Context, req *connect.Request[pb.GetMyMea
 	if err != nil {
 		return nil, err
 	}
-	m, err := h.m.AccountMeasure(ctx, p.ID, id)
+	m, err := h.sanctions.AccountMeasure(ctx, p.ID, id)
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +87,7 @@ func (h *App) SubmitAppeal(ctx context.Context, req *connect.Request[pb.SubmitAp
 	if err != nil {
 		return nil, err
 	}
-	m, err := h.m.SubmitAppeal(ctx, moderation.SubmitAppealInput{
+	m, err := h.sanctions.SubmitAppeal(ctx, moderation.SubmitAppealInput{
 		AccountID: p.ID, MeasureID: id, ExpectedVersion: version, Reason: req.Msg.GetReason(), EvidenceTokens: req.Msg.GetEvidenceStagedTokens(),
 	})
 	if err != nil {
@@ -110,7 +113,7 @@ func (h *App) RequestRemediation(ctx context.Context, req *connect.Request[pb.Re
 	if err != nil {
 		return nil, err
 	}
-	m, err := h.m.RequestRemediation(ctx, moderation.RequestRemediationInput{
+	m, err := h.sanctions.RequestRemediation(ctx, moderation.RequestRemediationInput{
 		AccountID: p.ID, MeasureID: id, ExpectedVersion: version, Reason: req.Msg.GetReason(), EvidenceTokens: req.Msg.GetEvidenceStagedTokens(),
 	})
 	if err != nil {
@@ -125,29 +128,29 @@ func (h *App) RequestRemediation(ctx context.Context, req *connect.Request[pb.Re
 
 func toRequest(r moderation.MeasureRequest) *pb.MeasureRequest {
 	out := &pb.MeasureRequest{
-		Id: r.ID.String(), Kind: rpc.EnumToProto[pb.MeasureRequestKind](r.Kind), State: rpc.EnumToProto[pb.MeasureRequestState](r.State), Reason: r.Reason,
+		Id: r.ID.String(), Kind: rpc.EnumToProto[modsharedpb.MeasureRequestKind](r.Kind), State: rpc.EnumToProto[modsharedpb.MeasureRequestState](r.State), Reason: r.Reason,
 		SubmitTime: timestamppb.New(r.SubmittedAt), DecisionReason: deref(r.DecisionReason),
 	}
 	if r.DecidedAt != nil {
 		out.DecideTime = timestamppb.New(*r.DecidedAt)
 	}
 	if r.CloseCause != nil {
-		out.CloseCause = rpc.EnumToProto[pb.MeasureRequestCloseCause](*r.CloseCause)
+		out.CloseCause = rpc.EnumToProto[modsharedpb.MeasureRequestCloseCause](*r.CloseCause)
 	}
 	return out
 }
 
 func toMeasure(l uitext.Locale, m moderation.Measure) *pb.Measure {
 	out := &pb.Measure{
-		Id: m.ID.String(), Kind: rpc.EnumToProto[pb.MeasureKind](m.Kind), Basis: rpc.EnumToProto[pb.MeasureBasis](m.Basis),
-		Statement: m.Statement, State: rpc.EnumToProto[pb.MeasureState](m.State), CreateTime: timestamppb.New(m.CreatedAt),
+		Id: m.ID.String(), Kind: rpc.EnumToProto[pb.MeasureKind](m.Kind), Basis: rpc.EnumToProto[modsharedpb.MeasureBasis](m.Basis),
+		Statement: m.Statement, State: rpc.EnumToProto[modsharedpb.MeasureState](m.State), CreateTime: timestamppb.New(m.CreatedAt),
 		Etag: rpc.Etag(m.SellerVersion()), CanAppeal: m.CanAppeal(), CanRequestRemediation: m.CanRequestRemediation(),
 	}
 	if m.RiskGround != nil {
-		out.RiskGround = rpc.EnumToProto[pb.RiskGround](*m.RiskGround)
+		out.RiskGround = rpc.EnumToProto[modsharedpb.RiskGround](*m.RiskGround)
 	}
 	if m.RevokedReason != nil {
-		out.RevokeReason = rpc.EnumToProto[pb.RevokeReason](*m.RevokedReason)
+		out.RevokeReason = rpc.EnumToProto[modsharedpb.RevokeReason](*m.RevokedReason)
 	}
 	if m.RevokedCascadeFromMeasureID != nil {
 		out.RevokedCascadeFromMeasureId = m.RevokedCascadeFromMeasureID.String()
@@ -155,7 +158,7 @@ func toMeasure(l uitext.Locale, m moderation.Measure) *pb.Measure {
 	for _, f := range m.Findings {
 		finding := &pb.MeasureFinding{
 			Id: f.ID.String(), Category: rpc.EnumToProto[commonpb.PolicyCategory](f.Category),
-			Severity: rpc.EnumToProto[pb.ViolationSeverity](f.Severity), CreateTime: timestamppb.New(f.CreatedAt),
+			Severity: rpc.EnumToProto[modsharedpb.ViolationSeverity](f.Severity), CreateTime: timestamppb.New(f.CreatedAt),
 		}
 		if f.RevokedCascadeFromMeasureID != nil {
 			finding.RevokedCascadeFromMeasureId = f.RevokedCascadeFromMeasureID.String()
@@ -163,16 +166,16 @@ func toMeasure(l uitext.Locale, m moderation.Measure) *pb.Measure {
 		out.Findings = append(out.Findings, finding)
 	}
 	for _, c := range m.Contents {
-		out.Contents = append(out.Contents, toContentRef(c))
+		out.Contents = append(out.Contents, measurepb.ContentRef(c))
 	}
 	if m.Kind.Restrictive() {
-		out.Period = &pb.MeasurePeriod{StartTime: timestamppb.New(m.StartsAt)}
+		out.Period = &modsharedpb.MeasurePeriod{StartTime: timestamppb.New(m.StartsAt)}
 		if m.EndsAt != nil {
 			out.Period.EndTime = timestamppb.New(*m.EndsAt)
 		}
 	}
 	if m.TerminationGround != nil {
-		out.TerminationGround = rpc.EnumToProto[pb.TerminationGround](*m.TerminationGround)
+		out.TerminationGround = rpc.EnumToProto[modsharedpb.TerminationGround](*m.TerminationGround)
 	}
 	out.AppealDeadlineTime = timestamppb.New(m.AppealDeadline())
 	for _, u := range m.AppealUnavailabilities(l) {
@@ -195,8 +198,4 @@ func toMeasure(l uitext.Locale, m moderation.Measure) *pb.Measure {
 		out.RejectionCooldown = durationpb.New(d)
 	}
 	return out
-}
-
-func toContentRef(c moderation.MeasureContent) *pb.ContentRef {
-	return &pb.ContentRef{Kind: rpc.EnumToProto[pb.ContentKind](c.Kind), Id: c.ID.String(), SnapshotState: pb.ContentSnapshotState_CONTENT_SNAPSHOT_STATE_CLEARED}
 }

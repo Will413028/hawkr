@@ -11,12 +11,12 @@ import {
 	MeasureActionUnavailableReason as Reason,
 	ViolationSchema,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-
 import {
 	MeasureBasis,
 	MeasureRequestKind,
 	MeasureRequestState,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+
 import {
 	actionBar,
 	buildCreateNote,

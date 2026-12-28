@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { MeasureState } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { MeasureState } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import * as React from "react";

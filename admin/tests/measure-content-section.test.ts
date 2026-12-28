@@ -8,8 +8,8 @@ import {
 	MeasureKind,
 	MeasureSchema,
 	ViolationSchema,
+	ViolationStatus,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import {
 	MeasureBasis,
@@ -18,8 +18,7 @@ import {
 	RevokeReason,
 	RiskGround,
 	ViolationSeverity,
-	ViolationStatus,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 
 const requireFromTest = createRequire(__filename);
 requireFromTest.extensions[".css"] = () => {};

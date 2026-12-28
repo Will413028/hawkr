@@ -4,14 +4,14 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import {
 	type Enforcement,
 	EnforcementKind,
 	EnforcementSchema,
 	EnforcementState,
-	ReportTargetKind,
+	MeasureRequestState,
 } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
-import { MeasureRequestState } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	cleanup,
 	fireEvent,
@@ -198,7 +198,7 @@ describe("EnforcementDetailClient", () => {
 				kind: EnforcementKind.HIDDEN_CONTENT,
 				hiddenContent: {
 					$typeName: "hawkr.moderation.v1alpha1.HiddenEnforcementContent",
-					kind: ReportTargetKind.COMMENT,
+					kind: SubjectKind.COMMENT,
 					contentId: "c1",
 					body: "已刪除留言的原文",
 				},

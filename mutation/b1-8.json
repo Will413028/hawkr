@@ -12,7 +12,7 @@
   {
    "id": "seller-file-endpoint-streams-body",
    "stack": "go",
-   "file": "backend/internal/httpapi/seller/files.go",
+   "file": "backend/internal/httpapi/internal/adminfile/adminfile.go",
    "old": "io.Copy(cw, br)",
    "new": "io.Copy(io.Discard, br)",
    "test": "internal/httpapi/seller ^TestDocumentEndpointAuthorizesAdminsAndMapsErrorsWithoutLeaking$",
@@ -129,8 +129,8 @@
   {
    "id": "seller-file-peeks-before-header",
    "stack": "go",
-   "file": "backend/internal/httpapi/seller/files.go",
-   "old": "if _, err := br.Peek(1); err != nil && !errors.Is(err, io.EOF) {\n\t\tfileFailure(w, r, log, err, \"檔案\")\n\t\treturn\n\t}",
+   "file": "backend/internal/httpapi/internal/adminfile/adminfile.go",
+   "old": "if _, err := br.Peek(1); err != nil && !errors.Is(err, io.EOF) {\n\t\tFailure(w, r, log, err, \"檔案\")\n\t\treturn\n\t}",
    "new": "_ = br",
    "test": "internal/httpapi/seller ^TestOwnDocumentFirstSegmentFailureReturns500BeforeAnyHeader$",
    "why": "拿掉送 header 前的第一段讀取，第一段失敗退回先送 200 再中斷"
@@ -138,7 +138,7 @@
   {
    "id": "seller-file-midstream-failure-logs-error",
    "stack": "go",
-   "file": "backend/internal/httpapi/seller/files.go",
+   "file": "backend/internal/httpapi/internal/adminfile/adminfile.go",
    "old": "if cw.err != nil {",
    "new": "if true {",
    "test": "internal/httpapi/seller ^TestOwnDocumentMidStreamReadFailureAbortsAndLogsError$",

@@ -2,14 +2,11 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { ConnectError } from "@connectrpc/connect";
 import { classifyError, factsFromError } from "@hawkr/api/connect/errors";
 import type { CreateMeasureRequestSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-
 import type { AdminPost } from "@hawkr/api/gen/hawkr/admin/social/v1alpha1/social_pb";
 import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
 import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import {
-	ContentKind,
-	type ViolationSeverity,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
+import type { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import {
 	NOTE_MAX_LENGTH,
@@ -17,7 +14,7 @@ import {
 } from "@/app/admin/merchants/[id]/measure";
 import { VIOLATION_SEVERITY_OPTIONS } from "@/app/admin/merchants/[id]/violation-measure";
 import { ShownError } from "@/lib/error-text";
-import { categoriesForContentKinds } from "@/lib/policy-category";
+import { categoriesForSubjectKinds } from "@/lib/policy-category";
 
 export const POSTS_PAGE_SIZE = 20;
 
@@ -43,19 +40,19 @@ export interface TakedownTarget {
 	storeId: string;
 }
 
-export function postTakedownKind(): ContentKind {
-	return ContentKind.POST;
+export function postTakedownKind(): SubjectKind {
+	return SubjectKind.POST;
 }
 
-export function productTakedownKind(): ContentKind {
-	return ContentKind.PRODUCT;
+export function productTakedownKind(): SubjectKind {
+	return SubjectKind.PRODUCT;
 }
 
 export function validateTakedown(
 	form: TakedownForm,
-	kind: ContentKind = ContentKind.POST,
+	kind: SubjectKind = SubjectKind.POST,
 ): string | undefined {
-	if (!categoriesForContentKinds([kind]).includes(form.category)) {
+	if (!categoriesForSubjectKinds([kind]).includes(form.category)) {
 		return "請選擇類別。";
 	}
 	if (!VIOLATION_SEVERITY_OPTIONS.includes(form.severity)) {
@@ -92,7 +89,7 @@ export function buildTakedown(
 	requestId: string,
 	content: TakedownTarget,
 	form: TakedownForm,
-	kind: ContentKind = ContentKind.POST,
+	kind: SubjectKind = SubjectKind.POST,
 ): MessageInitShape<typeof CreateMeasureRequestSchema> {
 	const invalid = validateTakedown(form, kind);
 	if (invalid) throw new ShownError(invalid);

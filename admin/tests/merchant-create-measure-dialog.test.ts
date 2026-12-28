@@ -6,7 +6,7 @@ import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { defaultErrorTextZhTW } from "@hawkr/ui-text/zh-TW";
 import { QueryClient } from "@tanstack/react-query";
 import { JSDOM } from "jsdom";

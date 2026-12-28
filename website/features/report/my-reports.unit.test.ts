@@ -8,19 +8,19 @@ import {
 	LocalizedMessageSchema,
 } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import {
 	GetMyReportResponseSchema,
 	ListMyReportsResponseSchema,
 	MyReportItemSchema,
 	MyReportSubmissionSchema,
 	ReportOutcome,
-	ReportTargetKind,
 } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
 	commonPolicyCategory,
+	commonSubjectKind,
 	moderationMyReportItemOutcomeUnset,
 	moderationReportOutcome,
-	moderationReportTargetKind,
 } from "@hawkr/ui-text/keys";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -121,7 +121,7 @@ function report(
 	over: {
 		id?: string;
 		description?: string;
-		target?: { kind: ReportTargetKind; id: string };
+		target?: { kind: SubjectKind; id: string };
 		outcome?: ReportOutcome;
 		productName?: string;
 		storeName?: string;
@@ -130,7 +130,7 @@ function report(
 ) {
 	return create(MyReportItemSchema, {
 		id: "r1",
-		target: { kind: ReportTargetKind.STORE, id: "s1" },
+		target: { kind: SubjectKind.STORE, id: "s1" },
 		category: PolicyCategory.FRAUD,
 		description: "我的檢舉內容",
 		createTime: when,
@@ -188,7 +188,7 @@ afterEach(() => {
 
 const item = (
 	id: string,
-	kind: ReportTargetKind,
+	kind: SubjectKind,
 	targetId: string,
 	names: { productName?: string; storeName?: string } = {},
 ) =>
@@ -200,7 +200,7 @@ const item = (
 		...names,
 	});
 const storeItem = (id: string, storeId: string) =>
-	item(id, ReportTargetKind.STORE, storeId, { storeName: `店-${storeId}` });
+	item(id, SubjectKind.STORE, storeId, { storeName: `店-${storeId}` });
 
 const list = (reports: ReturnType<typeof report>[], nextPageToken = "") =>
 	create(ListMyReportsResponseSchema, { reports, nextPageToken });
@@ -209,8 +209,8 @@ describe("MyReportsClient", () => {
 	it("renders every target kind and links each item to its detail", async () => {
 		mocks.listMyReports.mockResolvedValue(
 			list([
-				item("c1", ReportTargetKind.POST, "post1"),
-				item("p1", ReportTargetKind.PRODUCT, "prod1", {
+				item("c1", SubjectKind.POST, "post1"),
+				item("p1", SubjectKind.PRODUCT, "prod1", {
 					productName: "改名前的蘋果",
 					storeName: "改名前的果園",
 				}),
@@ -218,9 +218,7 @@ describe("MyReportsClient", () => {
 			]),
 		);
 		render(wrap(React.createElement(MyReportsClient)));
-		await screen.findByText(
-			text(moderationReportTargetKind(ReportTargetKind.POST)),
-		);
+		await screen.findByText(text(commonSubjectKind(SubjectKind.POST)));
 		expect(screen.getByText("改名前的蘋果")).toBeTruthy();
 		expect(screen.getByText("改名前的果園")).toBeTruthy();
 		expect(screen.getByText("店-s1")).toBeTruthy();
@@ -278,21 +276,17 @@ describe("MyReportsClient fixes", () => {
 	it("shows the target kind where the response has no name", async () => {
 		mocks.listMyReports.mockResolvedValue(
 			list([
-				item("p1", ReportTargetKind.PRODUCT, "prod1", { storeName: "果園" }),
-				item("s1", ReportTargetKind.STORE, "s1"),
+				item("p1", SubjectKind.PRODUCT, "prod1", { storeName: "果園" }),
+				item("s1", SubjectKind.STORE, "s1"),
 			]),
 		);
 		render(wrap(React.createElement(MyReportsClient)));
 		await screen.findByText("果園");
 		expect(
-			screen.getByText(
-				text(moderationReportTargetKind(ReportTargetKind.PRODUCT)),
-			),
+			screen.getByText(text(commonSubjectKind(SubjectKind.PRODUCT))),
 		).toBeTruthy();
 		expect(
-			screen.getByText(
-				text(moderationReportTargetKind(ReportTargetKind.STORE)),
-			),
+			screen.getByText(text(commonSubjectKind(SubjectKind.STORE))),
 		).toBeTruthy();
 	});
 
@@ -396,7 +390,7 @@ describe("ReportDetailClient", () => {
 	it("lists every submission with its own category, order number and time", async () => {
 		const response = detail(
 			report({
-				target: { kind: ReportTargetKind.PRODUCT, id: "p1" },
+				target: { kind: SubjectKind.PRODUCT, id: "p1" },
 				productName: "改名前的蘋果",
 				storeName: "改名前的果園",
 			}),
@@ -591,9 +585,9 @@ describe("SupplementDialog fixes", () => {
 	});
 });
 
-const ALL_KINDS = Object.values(ReportTargetKind).filter(
-	(k): k is ReportTargetKind =>
-		typeof k === "number" && k !== ReportTargetKind.UNSPECIFIED,
+const ALL_KINDS = Object.values(SubjectKind).filter(
+	(k): k is SubjectKind =>
+		typeof k === "number" && k !== SubjectKind.UNSPECIFIED,
 );
 
 describe("report of every target kind", () => {
@@ -610,14 +604,12 @@ describe("report of every target kind", () => {
 			detail(report({ target: { kind, id: "x1" }, storeName: undefined }), 0),
 		);
 		renderDetail();
-		expect(
-			await screen.findByText(text(moderationReportTargetKind(kind))),
-		).toBeTruthy();
+		expect(await screen.findByText(text(commonSubjectKind(kind)))).toBeTruthy();
 		expect(screen.getByRole("button", { name: "補充說明" })).toBeTruthy();
 	});
 
 	it("supplements a chat message report marked insufficient", async () => {
-		const target = { kind: ReportTargetKind.CHAT_MESSAGE, id: "m1" };
+		const target = { kind: SubjectKind.CHAT_MESSAGE, id: "m1" };
 		const chat = { target, storeName: undefined, description: "" };
 		mocks.getMyReport.mockResolvedValue(
 			detail(report({ ...chat, outcome: ReportOutcome.INSUFFICIENT }), 0),
@@ -695,7 +687,7 @@ describe("SupplementDialog rejected attachments", () => {
 });
 
 describe("SupplementDialog category and request_id", () => {
-	const PRODUCT = { kind: ReportTargetKind.PRODUCT, id: "p1" };
+	const PRODUCT = { kind: SubjectKind.PRODUCT, id: "p1" };
 
 	async function open() {
 		mocks.getMyReport.mockResolvedValue(detail(report({ target: PRODUCT }), 0));

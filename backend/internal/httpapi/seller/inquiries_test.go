@@ -9,7 +9,6 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -148,21 +147,5 @@ func TestSellerInquiryFieldPathsExistInTheRequests(t *testing.T) {
 		if missing := rpc.CheckFieldPaths(c.req.ProtoReflect().Descriptor(), c.paths); len(missing) > 0 {
 			t.Errorf("%s：不存在的路徑 %v", name, missing)
 		}
-	}
-}
-
-func TestAdminInquiryShowsWhoReplied(t *testing.T) {
-	at := sellerInquiryFixture().CreatedAt
-	seller := moderation.AdminInquiry{CaseInquiry: sellerInquiryFixture().CaseInquiry}
-	seller.Reply = &moderation.InquiryReply{Body: "好", Channel: moderation.InquiryChannelSellerCenter, ReceivedAt: at, RecordedAt: at, RepliedByAccountID: 9}
-	got := ToCaseInquiry(seller).GetReply()
-	if got.GetChannel() != modpb.CaseInquiryReplyChannel_CASE_INQUIRY_REPLY_CHANNEL_SELLER_CENTER || got.GetRepliedByAccountId() != "9" || got.GetRecordedByAdminId() != "" {
-		t.Fatalf("reply=%v", got)
-	}
-	admin := moderation.AdminInquiry{CaseInquiry: sellerInquiryFixture().CaseInquiry}
-	admin.Reply = &moderation.InquiryReply{Body: "好", Channel: moderation.InquiryChannelPhone, ReceivedAt: at, RecordedAt: at, RecordedByAdminID: 8}
-	got = ToCaseInquiry(admin).GetReply()
-	if got.GetRecordedByAdminId() != "8" || got.GetRepliedByAccountId() != "" {
-		t.Fatalf("reply=%v", got)
 	}
 }

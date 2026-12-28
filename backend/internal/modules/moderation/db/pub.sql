@@ -22,21 +22,14 @@ CREATE FUNCTION moderation.pub_review_items(at TIMESTAMPTZ) RETURNS SETOF modera
 LANGUAGE sql STABLE
 AS $$ SELECT * FROM moderation.pub_review_item $$;
 
-CREATE TABLE moderation.pub_measure_party (
+CREATE TABLE moderation.pub_pending_linked_account (
     measure_id UUID NOT NULL,
     account_id BIGINT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL
+    start_at   TIMESTAMPTZ NOT NULL,
+    due_at     TIMESTAMPTZ NOT NULL
 );
 
-CREATE FUNCTION moderation.pub_measure_parties() RETURNS SETOF moderation.pub_measure_party
+CREATE FUNCTION moderation.pub_pending_linked_accounts(source_measure_id UUID, hit_account_id BIGINT, hit_restricted BOOLEAN, hit_first_at TIMESTAMPTZ)
+RETURNS SETOF moderation.pub_pending_linked_account
 LANGUAGE sql STABLE
-AS $$ SELECT * FROM moderation.pub_measure_party $$;
-
-CREATE TABLE moderation.pub_linked_review (
-    measure_id UUID NOT NULL,
-    account_id BIGINT NOT NULL
-);
-
-CREATE FUNCTION moderation.pub_linked_reviews() RETURNS SETOF moderation.pub_linked_review
-LANGUAGE sql STABLE
-AS $$ SELECT * FROM moderation.pub_linked_review $$;
+AS $$ SELECT * FROM moderation.pub_pending_linked_account $$;

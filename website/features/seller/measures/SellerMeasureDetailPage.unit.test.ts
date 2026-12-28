@@ -3,14 +3,16 @@
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
-	AppealUnavailableReason,
-	type Measure,
 	MeasureBasis,
-	MeasureKind,
-	MeasureSchema,
 	MeasureState,
 	RiskGround,
 	TerminationGround,
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import {
+	AppealUnavailableReason,
+	type Measure,
+	MeasureKind,
+	MeasureSchema,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	cleanup,

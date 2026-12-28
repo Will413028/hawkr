@@ -8,12 +8,13 @@ import (
 	"time"
 	"uuid"
 
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+
 	"connectrpc.com/connect"
 
 	identitypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1"
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	sellerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -86,7 +87,7 @@ func TestTheNewAdminReadsThroughTheConnectEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.Msg.GetCase().GetCanCreateMeasure() || len(got.Msg.GetCase().GetCreatableMeasureKinds()) != 3 {
+	if !got.Msg.GetCanCreateMeasure() || len(got.Msg.GetCreatableMeasureKinds()) != 3 {
 		t.Fatalf("案件 = %v", got.Msg.GetCase())
 	}
 
@@ -105,7 +106,7 @@ func TestTheNewAdminReadsThroughTheConnectEntry(t *testing.T) {
 	created, err := s.admin.CreateMeasure(ctx, connect.NewRequest(&adminpb.CreateMeasureRequest{
 		Subject: &adminpb.CreateMeasureRequest_BuyerId{BuyerId: buyerID}, Statement: "限制發言",
 		Measure: &adminpb.CreateMeasureRequest_Buyer{Buyer: &adminpb.BuyerMeasureSpec{
-			Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: sellerpb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
+			Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
 			Kind: &adminpb.BuyerMeasureSpec_Restriction{Restriction: &adminpb.BuyerPeriod{Period: &adminpb.BuyerPeriod_UntilLifted{UntilLifted: true}}},
 		}},
 	}))
@@ -116,7 +117,7 @@ func TestTheNewAdminReadsThroughTheConnectEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if enforced.Msg.GetTotalCount() != 1 || len(enforced.Msg.GetBuyers()) != 1 {
+	if enforced.Msg.GetTotalSize() != 1 || len(enforced.Msg.GetBuyers()) != 1 {
 		t.Fatalf("受限中 = %v", enforced.Msg)
 	}
 	row := enforced.Msg.GetBuyers()[0]
@@ -157,7 +158,7 @@ func TestGetAccountOffersTheMeasureKindsThatCreateMeasureAccepts(t *testing.T) {
 		_, err := s.admin.CreateMeasure(ctx, connect.NewRequest(&adminpb.CreateMeasureRequest{
 			Subject: &adminpb.CreateMeasureRequest_BuyerId{BuyerId: rpc.FormatID(buyerID)}, Statement: "停權",
 			Measure: &adminpb.CreateMeasureRequest_Buyer{Buyer: &adminpb.BuyerMeasureSpec{
-				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: sellerpb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
+				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
 				Kind: &adminpb.BuyerMeasureSpec_Suspension{Suspension: &adminpb.BuyerPeriod{Period: &adminpb.BuyerPeriod_UntilLifted{UntilLifted: true}}},
 			}},
 		}))

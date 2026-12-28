@@ -1,0 +1,121 @@
+{
+  "mutants": [
+    {
+      "id": "case-reports-next-page-repeats-the-last-row",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/store/moderation.sql.go",
+      "old": "(created_at, id) > (",
+      "new": "(created_at, id) >= (",
+      "test": "internal/modules/moderation ^TestCaseReportsArePagedAndEachSnapshotNamesItsLatestSubmission$",
+      "why": "檢舉分頁的下一頁不得重列游標那一筆"
+    },
+    {
+      "id": "case-snapshot-names-the-oldest-submission",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/store/moderation.sql.go",
+      "old": "ORDER BY s.evidence_snapshot_id, s.created_at DESC",
+      "new": "ORDER BY s.evidence_snapshot_id, s.created_at",
+      "test": "internal/modules/moderation ^TestCaseReportsArePagedAndEachSnapshotNamesItsLatestSubmission$",
+      "why": "快照要帶指到它的最新一次送出"
+    },
+    {
+      "id": "case-snapshots-listed-oldest-first",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/view/view.go",
+      "old": "return b.CreatedAt.Compare(a.CreatedAt)",
+      "new": "return a.CreatedAt.Compare(b.CreatedAt)",
+      "test": "internal/modules/moderation ^TestCaseReportsArePagedAndEachSnapshotNamesItsLatestSubmission$",
+      "why": "快照依最新送出新到舊"
+    },
+    {
+      "id": "case-reports-token-not-bound-to-the-case",
+      "stack": "go",
+      "file": "backend/internal/httpapi/moderation/admin.go",
+      "old": "rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListCaseReportsProcedure, msg.GetCaseId())",
+      "new": "rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListCaseReportsProcedure)",
+      "test": "internal/httpapi/moderation ^TestGetCaseReturnsTheCaseWithItsReports$",
+      "why": "page_token 要綁案件"
+    },
+    {
+      "id": "case-reports-shares-the-case-permission",
+      "stack": "go",
+      "file": "backend/internal/httpapi/adminauth/adminauth.go",
+      "old": "requires(adminperm.ModerationCaseReportsList, auditReadOnly)",
+      "new": "requires(adminperm.ModerationCasesGet, auditReadOnly)",
+      "test": "internal/httpapi/adminauth ^TestEachPermissionBelongsToOneMethod$",
+      "why": "一個方法一個權限"
+    },
+    {
+      "id": "get-case-drops-the-creatable-kinds",
+      "stack": "go",
+      "file": "backend/internal/httpapi/moderation/admin.go",
+      "old": "CreatableMeasureKinds: creatable,",
+      "new": "CreatableMeasureKinds: creatable[:0],",
+      "test": "internal/httpapi/moderation ^TestGetCaseReturnsTheCaseWithItsReports$",
+      "why": "GetCase 回應帶可建立的措施種類"
+    },
+    {
+      "id": "snapshot-store-reporter-output-as-buyer",
+      "stack": "go",
+      "file": "backend/internal/httpapi/moderation/admin.go",
+      "old": "if r.ReporterStoreID > 0 {\n\t\t\tlatest.Reporter",
+      "new": "if r.ReporterStoreID < 0 {\n\t\t\tlatest.Reporter",
+      "test": "internal/httpapi/moderation ^TestGetCaseReadsEachOwnerOnceForItsSnapshots$",
+      "why": "快照的最新送出要區分店家與買家檢舉人"
+    },
+    {
+      "id": "hide-appeal-item-without-its-request",
+      "stack": "go",
+      "file": "backend/internal/httpapi/reviewqueue/review_queue.go",
+      "old": "if item.CaseID == nil || item.RequestID == nil {\n\t\t\treturn nil, missing(\"case_id 或 request_id\")\n\t\t}\n\t\tout.Subject = &adminpb.ReviewQueueItem_HideAppeal",
+      "new": "if item.CaseID == nil {\n\t\t\treturn nil, missing(\"case_id 或 request_id\")\n\t\t}\n\t\tout.Subject = &adminpb.ReviewQueueItem_HideAppeal",
+      "test": "internal/httpapi/reviewqueue ^TestAHideAppealItemCarriesItsCaseAndRequest$",
+      "why": "隱藏申覆的待辦要帶案件與申覆兩個 ID"
+    },
+    {
+      "id": "hide-appeal-queued-as-measure-appeal",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/db/migrations/20261228043612_moderation_review_hide_appeal_and_linked_accounts.sql",
+      "old": "SELECT 'HIDE_APPEAL'::text",
+      "new": "SELECT 'MEASURE_APPEAL'::text",
+      "test": "internal/app ^TestKindsMatchTheSource$",
+      "why": "隱藏的申覆是自己的待辦種類"
+    },
+    {
+      "id": "admin-takedown-choice-ignores-the-seq",
+      "stack": "admin",
+      "file": "admin/src/app/admin/moderation/case-decide.ts",
+      "old": "const { reportId, seq } = latest.ref;",
+      "new": "const { reportId } = latest.ref;\n\t\tconst seq = 0;",
+      "test": "tests/moderation-case-operations.test.ts 商品下架：沒選依據的送出不能送",
+      "why": "下架依據是快照的最新送出"
+    },
+    {
+      "id": "admin-report-deep-link-stays-on-first-page",
+      "stack": "admin",
+      "file": "admin/src/app/admin/moderation/cases/[id]/page.tsx",
+      "old": ": nextPage(pages, data.nextPageToken),",
+      "new": ": pages,",
+      "test": "tests/moderation-case-operations.test.ts 檢舉分頁",
+      "why": "深連結要翻到含該檢舉的頁"
+    },
+    {
+      "id": "admin-mark-conflict-ignores-the-reloaded-report",
+      "stack": "admin",
+      "file": "admin/src/app/admin/moderation/cases/[id]/page.tsx",
+      "old": "reportPage.some((r) => r.id === request.reportId && r.canMark),",
+      "new": "reportPage.length > 0,",
+      "test": "tests/moderation-case-operations.test.ts 標記遇到版本衝突而重讀後不能再標記",
+      "why": "標記衝突後依重讀的檢舉判斷能否再標"
+    },
+    {
+      "id": "admin-hide-appeal-links-to-the-request",
+      "stack": "admin",
+      "file": "admin/src/app/admin/queue/queue-item.ts",
+      "old": "return `/admin/moderation/cases/${subject.value.caseId}`;",
+      "new": "return `/admin/moderation/cases/${subject.value.requestId}`;",
+      "test": "tests/review-queue-page.test.ts itemHref",
+      "why": "隱藏申覆連到案件頁"
+    }
+  ]
+}

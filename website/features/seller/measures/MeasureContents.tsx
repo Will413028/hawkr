@@ -4,9 +4,9 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import {
 	type ContentRef,
 	ContentSnapshotState,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
-	sellerContentKind,
+	commonSubjectKind,
 	sellerMeasureRemovedContentsCleared,
 	sellerMeasureRemovedContentsHeading,
 	sellerMeasureViewContentLink,
@@ -76,7 +76,7 @@ function MeasureContentItem({
 	store?: OwnStore;
 }) {
 	const captured = content.snapshotState === ContentSnapshotState.CAPTURED;
-	const kind = optionalText(ut, sellerContentKind(content.kind));
+	const kind = optionalText(ut, commonSubjectKind(content.kind));
 	const href = captured ? contentHref(content, store) : undefined;
 	return (
 		<li

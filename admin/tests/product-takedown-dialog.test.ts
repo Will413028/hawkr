@@ -2,12 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createRouterTransport } from "@connectrpc/connect";
 import type { CreateMeasureRequest } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import {
-	ContentKind,
-	ViolationSeverity,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
+import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
 	byId,
 	click,
@@ -50,7 +47,7 @@ test("商品下架送出 CONTENT_TAKEDOWN，對象、類別與理由使用表單
 	assert.equal(request?.measure.case, "contentTakedown");
 	if (request?.measure.case !== "contentTakedown") return;
 	assert.deepEqual(request.measure.value.contents, [
-		{ kind: ContentKind.PRODUCT, id: "product-1" },
+		{ kind: SubjectKind.PRODUCT, id: "product-1" },
 	]);
 	assert.equal(
 		request.measure.value.violation?.finding?.category,

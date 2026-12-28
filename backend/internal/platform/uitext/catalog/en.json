@@ -132,6 +132,33 @@
     "common.StoreCardStatus.STORE_CARD_STATUS_PAUSED": {
       "message": "Temporarily closed"
     },
+    "common.SubjectKind.SUBJECT_KIND_BUYER": {
+      "message": "User"
+    },
+    "common.SubjectKind.SUBJECT_KIND_CHAT_MESSAGE": {
+      "message": "Chat message"
+    },
+    "common.SubjectKind.SUBJECT_KIND_COMMENT": {
+      "message": "Comment"
+    },
+    "common.SubjectKind.SUBJECT_KIND_FORUM_ENTRY": {
+      "message": "Forum post"
+    },
+    "common.SubjectKind.SUBJECT_KIND_POST": {
+      "message": "Post"
+    },
+    "common.SubjectKind.SUBJECT_KIND_PRODUCT": {
+      "message": "Product"
+    },
+    "common.SubjectKind.SUBJECT_KIND_REVIEW": {
+      "message": "Review"
+    },
+    "common.SubjectKind.SUBJECT_KIND_REVIEW_REPLY": {
+      "message": "Review reply"
+    },
+    "common.SubjectKind.SUBJECT_KIND_STORE": {
+      "message": "Store"
+    },
     "common.Unit.UNIT_BOX": {
       "message": "box"
     },
@@ -353,33 +380,6 @@
     },
     "moderation.ReportOutcome.REPORT_OUTCOME_VIOLATION": {
       "message": "Resolved (violation)"
-    },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_BUYER": {
-      "message": "User"
-    },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_CHAT_MESSAGE": {
-      "message": "Chat message"
-    },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_COMMENT": {
-      "message": "Comment"
-    },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_FORUM_ENTRY": {
-      "message": "Forum post"
-    },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_POST": {
-      "message": "Post"
-    },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_PRODUCT": {
-      "message": "Product"
-    },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW": {
-      "message": "Review"
-    },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY": {
-      "message": "Review reply"
-    },
-    "moderation.ReportTargetKind.REPORT_TARGET_KIND_STORE": {
-      "message": "Store"
     },
     "notification.NotificationCategory.NOTIFICATION_CATEGORY_ACCOUNT": {
       "message": "Account and policy"

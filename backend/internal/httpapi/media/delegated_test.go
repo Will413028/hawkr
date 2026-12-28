@@ -2,7 +2,6 @@ package media
 
 import (
 	"context"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +9,8 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 
 	"connectrpc.com/connect"
 

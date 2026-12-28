@@ -3,8 +3,9 @@ package catalog
 import (
 	"testing"
 
-	"connectrpc.com/connect"
 	"uuid"
+
+	"connectrpc.com/connect"
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"

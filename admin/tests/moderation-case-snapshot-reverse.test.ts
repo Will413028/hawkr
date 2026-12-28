@@ -9,6 +9,7 @@ import {
 	type Transport,
 } from "@connectrpc/connect";
 import { LocalizedMessageSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
+import { ViolationStatus } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import {
 	CaseDecision,
 	type CaseFindingSchema,
@@ -19,11 +20,8 @@ import {
 	type RevokeHideRequest,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
-import {
-	ViolationSeverity,
-	ViolationStatus,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
+import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
 	bodyText,
 	buttonByText,
@@ -50,7 +48,7 @@ const T0 = Date.UTC(2026, 10, 1);
 function closedHide(patch: MessageInitShape<typeof CaseSchema> = {}) {
 	return create(CaseSchema, {
 		id: "case-1",
-		target: { kind: ReportTargetKind.REVIEW, id: "rv-1" },
+		target: { kind: SubjectKind.REVIEW, id: "rv-1" },
 		state: CaseState.CLOSED,
 		decision: CaseDecision.VIOLATION,
 		createTime: timestampFromMs(T0),
@@ -86,10 +84,10 @@ function setup(
 	const transport: Transport = createRouterTransport(({ service }) => {
 		service(ModerationAdminService, {
 			listCaseNotes: () => ({ notes: [] }),
+			listCaseReports: () => ({ reports: [] }),
 			listCaseInquiries: () => ({ inquiries: [] }),
 			getCase: () => ({
 				case: current(),
-				reports: [],
 				findings: findings(),
 				snapshots: snapshot
 					? [create(ReportedContentSnapshotSchema, snapshot)]
@@ -174,7 +172,7 @@ test("快照：聊天前後文依序顯示，已隱藏與已抹除是墓碑、�
 	const { transport } = setup(
 		() =>
 			closedHide({
-				target: { kind: ReportTargetKind.CHAT_MESSAGE, id: "m-1" },
+				target: { kind: SubjectKind.CHAT_MESSAGE, id: "m-1" },
 			}),
 		{
 			content: {
@@ -226,7 +224,7 @@ test("快照：聊天被檢舉的那一則依 seq 排進前後文並標記，每
 	const { transport } = setup(
 		() =>
 			closedHide({
-				target: { kind: ReportTargetKind.CHAT_MESSAGE, id: "m-1" },
+				target: { kind: SubjectKind.CHAT_MESSAGE, id: "m-1" },
 			}),
 		{
 			content: {

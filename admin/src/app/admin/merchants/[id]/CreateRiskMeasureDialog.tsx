@@ -1,9 +1,13 @@
 "use client";
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
+import {
+	isResend,
+	type RequestIdSlot,
+	requestIdFor,
+} from "@hawkr/api/connect/request-id";
 import type { CreateMeasureRequestSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-
-import { RiskGround } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { RiskGround } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useRef, useState } from "react";
 import { Button, Dialog } from "@/components/UI";
@@ -12,13 +16,10 @@ import { GovernanceNoticeBanner } from "./GovernanceNotice";
 import {
 	buildCreateRiskMeasure,
 	defaultReviewBy,
-	isResend,
 	MEASURE_CONFLICT_TEXT,
 	NOTE_MAX_LENGTH,
 	REVIEW_MAX_DAYS,
-	type RequestIdSlot,
 	RISK_GROUND_OPTIONS,
-	requestIdFor,
 	requestKey,
 	riskGroundLabel,
 	STATEMENT_MAX_LENGTH,

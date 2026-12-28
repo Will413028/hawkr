@@ -490,18 +490,18 @@
    "id": "report-chat-kind-wrong",
    "stack": "website",
    "file": "website/features/report/api.ts",
-   "old": "chatMessage: ReportTargetKind.CHAT_MESSAGE,",
-   "new": "chatMessage: ReportTargetKind.REVIEW,",
+   "old": "chatMessage: SubjectKind.CHAT_MESSAGE,",
+   "new": "chatMessage: SubjectKind.REVIEW,",
    "test": "features/report/submit-community-report.unit.test.ts maps to the proto target kind",
    "why": "聊天訊息檢舉送成評價種類"
   },
   {
    "id": "report-request-id-always-new",
-   "stack": "website",
-   "file": "website/lib/hooks/useAttemptRequestId.ts",
-   "old": "if (attempt.current?.key !== key) {",
-   "new": "if (true) {",
-   "test": "features/report/community-report.unit.test.ts retries with the same request_id",
+   "stack": "ts-package:hawkr-api-ts",
+   "file": "packages/hawkr-api-ts/src/connect/request-id.ts",
+   "old": "if (slot && isResend(slot, key)) return slot;",
+   "new": "",
+   "test": "tests/request-id.test.ts keeps the id while the content key is unchanged",
    "why": "內容沒變的重試也換新的 request_id"
   },
   {

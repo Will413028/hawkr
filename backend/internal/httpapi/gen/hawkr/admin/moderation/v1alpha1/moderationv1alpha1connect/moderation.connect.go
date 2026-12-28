@@ -46,6 +46,9 @@ const (
 	// ModerationAdminServiceGetCaseProcedure is the fully-qualified name of the
 	// ModerationAdminService's GetCase RPC.
 	ModerationAdminServiceGetCaseProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/GetCase"
+	// ModerationAdminServiceListCaseReportsProcedure is the fully-qualified name of the
+	// ModerationAdminService's ListCaseReports RPC.
+	ModerationAdminServiceListCaseReportsProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ListCaseReports"
 	// ModerationAdminServiceDecideCaseProcedure is the fully-qualified name of the
 	// ModerationAdminService's DecideCase RPC.
 	ModerationAdminServiceDecideCaseProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/DecideCase"
@@ -158,8 +161,10 @@ const (
 type ModerationAdminServiceClient interface {
 	// ListCases 列出案件，預設開案時間新到舊；排序見 CaseOrder，篩選條件之間是 AND。
 	ListCases(context.Context, *connect.Request[v1alpha1.ListCasesRequest]) (*connect.Response[v1alpha1.ListCasesResponse], error)
-	// GetCase 讀一個案件與它的全部檢舉、快照、認定與措施；詢問與註記走 ListCaseInquiries、ListCaseNotes。案件不存在回 NOT_FOUND。
+	// GetCase 讀一個案件與它的快照、認定與措施；檢舉走 ListCaseReports，詢問與註記走 ListCaseInquiries、ListCaseNotes。案件不存在回 NOT_FOUND。
 	GetCase(context.Context, *connect.Request[v1alpha1.GetCaseRequest]) (*connect.Response[v1alpha1.GetCaseResponse], error)
+	// ListCaseReports 依收件時間舊到新列出一個案件的檢舉與每次送出。案件不存在回 NOT_FOUND。
+	ListCaseReports(context.Context, *connect.Request[v1alpha1.ListCaseReportsRequest]) (*connect.Response[v1alpha1.ListCaseReportsResponse], error)
 	DecideCase(context.Context, *connect.Request[v1alpha1.DecideCaseRequest]) (*connect.Response[v1alpha1.DecideCaseResponse], error)
 	ListReports(context.Context, *connect.Request[v1alpha1.ListReportsRequest]) (*connect.Response[v1alpha1.ListReportsResponse], error)
 	ListEnforcedBuyers(context.Context, *connect.Request[v1alpha1.ListEnforcedBuyersRequest]) (*connect.Response[v1alpha1.ListEnforcedBuyersResponse], error)
@@ -279,6 +284,13 @@ func NewModerationAdminServiceClient(httpClient connect.HTTPClient, baseURL stri
 			httpClient,
 			baseURL+ModerationAdminServiceGetCaseProcedure,
 			connect.WithSchema(moderationAdminServiceMethods.ByName("GetCase")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listCaseReports: connect.NewClient[v1alpha1.ListCaseReportsRequest, v1alpha1.ListCaseReportsResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceListCaseReportsProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ListCaseReports")),
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
@@ -512,6 +524,7 @@ func NewModerationAdminServiceClient(httpClient connect.HTTPClient, baseURL stri
 type moderationAdminServiceClient struct {
 	listCases                   *connect.Client[v1alpha1.ListCasesRequest, v1alpha1.ListCasesResponse]
 	getCase                     *connect.Client[v1alpha1.GetCaseRequest, v1alpha1.GetCaseResponse]
+	listCaseReports             *connect.Client[v1alpha1.ListCaseReportsRequest, v1alpha1.ListCaseReportsResponse]
 	decideCase                  *connect.Client[v1alpha1.DecideCaseRequest, v1alpha1.DecideCaseResponse]
 	listReports                 *connect.Client[v1alpha1.ListReportsRequest, v1alpha1.ListReportsResponse]
 	listEnforcedBuyers          *connect.Client[v1alpha1.ListEnforcedBuyersRequest, v1alpha1.ListEnforcedBuyersResponse]
@@ -557,6 +570,11 @@ func (c *moderationAdminServiceClient) ListCases(ctx context.Context, req *conne
 // GetCase calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetCase.
 func (c *moderationAdminServiceClient) GetCase(ctx context.Context, req *connect.Request[v1alpha1.GetCaseRequest]) (*connect.Response[v1alpha1.GetCaseResponse], error) {
 	return c.getCase.CallUnary(ctx, req)
+}
+
+// ListCaseReports calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListCaseReports.
+func (c *moderationAdminServiceClient) ListCaseReports(ctx context.Context, req *connect.Request[v1alpha1.ListCaseReportsRequest]) (*connect.Response[v1alpha1.ListCaseReportsResponse], error) {
+	return c.listCaseReports.CallUnary(ctx, req)
 }
 
 // DecideCase calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.DecideCase.
@@ -752,8 +770,10 @@ func (c *moderationAdminServiceClient) ListViolations(ctx context.Context, req *
 type ModerationAdminServiceHandler interface {
 	// ListCases 列出案件，預設開案時間新到舊；排序見 CaseOrder，篩選條件之間是 AND。
 	ListCases(context.Context, *connect.Request[v1alpha1.ListCasesRequest]) (*connect.Response[v1alpha1.ListCasesResponse], error)
-	// GetCase 讀一個案件與它的全部檢舉、快照、認定與措施；詢問與註記走 ListCaseInquiries、ListCaseNotes。案件不存在回 NOT_FOUND。
+	// GetCase 讀一個案件與它的快照、認定與措施；檢舉走 ListCaseReports，詢問與註記走 ListCaseInquiries、ListCaseNotes。案件不存在回 NOT_FOUND。
 	GetCase(context.Context, *connect.Request[v1alpha1.GetCaseRequest]) (*connect.Response[v1alpha1.GetCaseResponse], error)
+	// ListCaseReports 依收件時間舊到新列出一個案件的檢舉與每次送出。案件不存在回 NOT_FOUND。
+	ListCaseReports(context.Context, *connect.Request[v1alpha1.ListCaseReportsRequest]) (*connect.Response[v1alpha1.ListCaseReportsResponse], error)
 	DecideCase(context.Context, *connect.Request[v1alpha1.DecideCaseRequest]) (*connect.Response[v1alpha1.DecideCaseResponse], error)
 	ListReports(context.Context, *connect.Request[v1alpha1.ListReportsRequest]) (*connect.Response[v1alpha1.ListReportsResponse], error)
 	ListEnforcedBuyers(context.Context, *connect.Request[v1alpha1.ListEnforcedBuyersRequest]) (*connect.Response[v1alpha1.ListEnforcedBuyersResponse], error)
@@ -868,6 +888,13 @@ func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ..
 		ModerationAdminServiceGetCaseProcedure,
 		svc.GetCase,
 		connect.WithSchema(moderationAdminServiceMethods.ByName("GetCase")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceListCaseReportsHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceListCaseReportsProcedure,
+		svc.ListCaseReports,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ListCaseReports")),
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
@@ -1100,6 +1127,8 @@ func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ..
 			moderationAdminServiceListCasesHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceGetCaseProcedure:
 			moderationAdminServiceGetCaseHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceListCaseReportsProcedure:
+			moderationAdminServiceListCaseReportsHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceDecideCaseProcedure:
 			moderationAdminServiceDecideCaseHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceListReportsProcedure:
@@ -1185,6 +1214,10 @@ func (UnimplementedModerationAdminServiceHandler) ListCases(context.Context, *co
 
 func (UnimplementedModerationAdminServiceHandler) GetCase(context.Context, *connect.Request[v1alpha1.GetCaseRequest]) (*connect.Response[v1alpha1.GetCaseResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetCase is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ListCaseReports(context.Context, *connect.Request[v1alpha1.ListCaseReportsRequest]) (*connect.Response[v1alpha1.ListCaseReportsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListCaseReports is not implemented"))
 }
 
 func (UnimplementedModerationAdminServiceHandler) DecideCase(context.Context, *connect.Request[v1alpha1.DecideCaseRequest]) (*connect.Response[v1alpha1.DecideCaseResponse], error) {

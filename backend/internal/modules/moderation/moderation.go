@@ -57,6 +57,12 @@ type (
 
 	CaseDetail = model.CaseDetail
 
+	CaseSnapshot = model.CaseSnapshot
+
+	CaseReportListInput = model.CaseReportListInput
+
+	CaseReportPage = model.CaseReportPage
+
 	SubmitInput = model.SubmitInput
 
 	SubmitResult = model.SubmitResult
@@ -321,6 +327,10 @@ func (r *CaseReader) CaseReporters(ctx context.Context, caseID uuid.UUID, side R
 
 func (m *Module) Case(ctx context.Context, id uuid.UUID) (CaseDetail, error) {
 	return m.view.Case(ctx, id)
+}
+
+func (m *Module) CaseReports(ctx context.Context, in CaseReportListInput) (CaseReportPage, error) {
+	return m.view.CaseReports(ctx, in)
 }
 
 func (m *Module) Cases(ctx context.Context, f CaseFilter, after *CaseCursor, size int32) (CasePage, error) {

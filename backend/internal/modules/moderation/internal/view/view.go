@@ -177,33 +177,28 @@ func Detail(ctx context.Context, q *store.Queries, id uuid.UUID) (model.CaseDeta
 	if err != nil {
 		return model.CaseDetail{}, err
 	}
-	var decision *string
-	if summary.Decision != nil {
-		value := string(*summary.Decision)
-		decision = &value
-	}
-	reports, err := q.ReportsOfCase(ctx, id)
-	if err != nil {
-		return model.CaseDetail{}, err
-	}
-	ids := make([]uuid.UUID, len(reports))
-	for i, r := range reports {
+	return model.CaseDetail{Case: summary}, nil
+}
+
+func reportsWithSubmissions(ctx context.Context, q *store.Queries, rows []store.ModerationReport, decision *string) ([]model.Report, error) {
+	ids := make([]uuid.UUID, len(rows))
+	for i, r := range rows {
 		ids[i] = r.ID
 	}
 	submissions, err := q.SubmissionsOfReports(ctx, ids)
 	if err != nil {
-		return model.CaseDetail{}, err
+		return nil, err
 	}
 	files, err := q.EvidenceOfReports(ctx, ids)
 	if err != nil {
-		return model.CaseDetail{}, err
+		return nil, err
 	}
-	byReport := make(map[uuid.UUID][]store.ModerationReportSubmission, len(reports))
+	byReport := make(map[uuid.UUID][]store.ModerationReportSubmission, len(rows))
 	for _, sub := range submissions {
 		byReport[sub.ReportID] = append(byReport[sub.ReportID], sub)
 	}
-	out := model.CaseDetail{Case: summary, Reports: make([]model.Report, 0, len(reports))}
-	for _, r := range reports {
+	out := make([]model.Report, 0, len(rows))
+	for _, r := range rows {
 		report := Report(r, byReport[r.ID], decision)
 		for i := range report.Submissions {
 			sub := &report.Submissions[i]
@@ -213,8 +208,25 @@ func Detail(ctx context.Context, q *store.Queries, id uuid.UUID) (model.CaseDeta
 				}
 			}
 		}
-		out.Reports = append(out.Reports, report)
+		out = append(out, report)
 	}
+	return out, nil
+}
+
+func snapshotsOfCase(ctx context.Context, q *store.Queries, caseID uuid.UUID) ([]model.CaseSnapshot, error) {
+	rows, err := q.LatestSubmissionsOfCaseSnapshots(ctx, caseID)
+	if err != nil {
+		return nil, fmt.Errorf("moderation：讀取案件的快照清單：%w", err)
+	}
+	out := make([]model.CaseSnapshot, 0, len(rows))
+	for _, row := range rows {
+		owner, id := Evidence(store.LatestEvidenceReportsOfCasesRow{EvidenceOwnerKind: row.EvidenceOwnerKind, EvidenceSnapshotID: row.EvidenceSnapshotID})
+		out = append(out, model.CaseSnapshot{
+			OwnerKind: owner, SnapshotID: id, ReportID: row.ReportID, Seq: int32(row.Seq), CreatedAt: row.CreatedAt,
+			ReporterBuyerID: deref(row.ReporterBuyerID), ReporterStoreID: deref(row.ReporterStoreID),
+		})
+	}
+	slices.SortStableFunc(out, func(a, b model.CaseSnapshot) int { return b.CreatedAt.Compare(a.CreatedAt) })
 	return out, nil
 }
 
@@ -342,6 +354,9 @@ func (r Reader) Case(ctx context.Context, id uuid.UUID) (model.CaseDetail, error
 		if d, err = Detail(ctx, q, id); err != nil {
 			return err
 		}
+		if d.Snapshots, err = snapshotsOfCase(ctx, q, id); err != nil {
+			return err
+		}
 		d.Findings, d.Measures, err = Records(ctx, q, id, r.Now().UTC())
 		return err
 	})
@@ -349,6 +364,49 @@ func (r Reader) Case(ctx context.Context, id uuid.UUID) (model.CaseDetail, error
 		return model.CaseDetail{}, apperr.ForUser(apperr.KindNotFound, text.CaseNotFound())
 	}
 	return d, err
+}
+
+func (r Reader) CaseReports(ctx context.Context, in model.CaseReportListInput) (model.CaseReportPage, error) {
+	size, err := pagination.PageSize(in.PageSize, model.CaseReportDefaultPageSize, model.CaseReportMaxPageSize)
+	if err != nil {
+		return model.CaseReportPage{}, err
+	}
+	params := store.CaseReportsPageParams{CaseID: in.CaseID, MaxRows: size + 1}
+	if in.After != nil {
+		params.AfterCreatedAt, params.AfterID = &in.After.CreatedAt, &in.After.ID
+	}
+	var page model.CaseReportPage
+	err = r.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
+		q := store.New(r.DB.Conn(ctx))
+		summary, err := Summary(ctx, q, in.CaseID)
+		if err != nil {
+			return err
+		}
+		rows, err := q.CaseReportsPage(ctx, params)
+		if err != nil {
+			return err
+		}
+		rows, more := model.TrimPage(rows, size)
+		var decision *string
+		if summary.Decision != nil {
+			value := string(*summary.Decision)
+			decision = &value
+		}
+		items, err := reportsWithSubmissions(ctx, q, rows, decision)
+		if err != nil {
+			return err
+		}
+		page = model.CaseReportPage{Case: summary, Items: items}
+		if more {
+			last := items[len(items)-1]
+			page.Next = &model.ReportCursor{CreatedAt: last.CreatedAt, ID: last.ID}
+		}
+		return nil
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.CaseReportPage{}, apperr.ForUser(apperr.KindNotFound, text.CaseNotFound())
+	}
+	return page, err
 }
 
 func (r Reader) Cases(ctx context.Context, f model.CaseFilter, after *model.CaseCursor, size int32) (model.CasePage, error) {

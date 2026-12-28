@@ -16,6 +16,7 @@ import (
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -49,6 +50,10 @@ type Module interface {
 	MyKYC(ctx context.Context, accountID int64) (model.KYCApplication, error)
 	SubmitKYC(context.Context, model.SubmitKYCInput) (model.KYCApplication, error)
 	CancelKYC(context.Context, model.CancelKYCInput) (model.KYCApplication, error)
+	blockModule
+}
+
+type Sanctions interface {
 	AccountMeasures(context.Context, moderation.AccountMeasureListInput) (moderation.MeasurePage, error)
 	AccountMeasure(ctx context.Context, accountID int64, measureID uuid.UUID) (moderation.Measure, error)
 	SubmitAppeal(context.Context, moderation.SubmitAppealInput) (moderation.Measure, error)
@@ -56,7 +61,6 @@ type Module interface {
 	AccountInquiries(context.Context, moderation.AccountInquiryListInput) (moderation.SellerInquiryPage, error)
 	AccountInquiry(ctx context.Context, accountID int64, inquiryID uuid.UUID) (moderation.SellerInquiry, error)
 	ReplyToInquiry(context.Context, moderation.ReplyToInquiryInput) (moderation.SellerInquiry, error)
-	blockModule
 }
 
 type Shipping interface {
@@ -83,6 +87,7 @@ type ClosingOrders interface {
 
 type App struct {
 	m         Module
+	sanctions Sanctions
 	shipping  Shipping
 	counts    ProfileProductCounts
 	payments  Payments
@@ -92,7 +97,7 @@ type App struct {
 	images    rpc.Images
 	dash      Dashboard
 	stats     *StatsSource
-	links     ContentSource
+	links     measurepb.ContentSource
 	web       rpc.WebOrigin
 	runner    httpdelegation.Runner
 	idem      rpc.IdempotencyStore
@@ -117,7 +122,7 @@ var ErrBlockingRequired = errors.New("httpapi/seller：封鎖需要內容作者�
 
 var ErrLinksRequired = errors.New("httpapi/seller：需要內容快照連結目標是否還在的查詢來源（social 模組）")
 
-func NewApp(m Module, shipping Shipping, counts ProfileProductCounts, payments Payments, orders ClosingOrders, followers Followers, images rpc.Images, dash Dashboard, stats *StatsSource, links ContentSource, web rpc.WebOrigin, blocking blocks.Sources, runner httpdelegation.Runner, idem rpc.IdempotencyStore, log *slog.Logger) (*App, error) {
+func NewApp(m Module, sanctions Sanctions, shipping Shipping, counts ProfileProductCounts, payments Payments, orders ClosingOrders, followers Followers, images rpc.Images, dash Dashboard, stats *StatsSource, links measurepb.ContentSource, web rpc.WebOrigin, blocking blocks.Sources, runner httpdelegation.Runner, idem rpc.IdempotencyStore, log *slog.Logger) (*App, error) {
 	if shipping == nil {
 		return nil, ErrShippingRequired
 	}
@@ -151,7 +156,7 @@ func NewApp(m Module, shipping Shipping, counts ProfileProductCounts, payments P
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &App{m: m, shipping: shipping, counts: counts, payments: payments, orders: orders, followers: followers, blocking: blocking, images: images, dash: dash, stats: stats, links: links, web: web, runner: runner, idem: idem, log: log}, nil
+	return &App{m: m, sanctions: sanctions, shipping: shipping, counts: counts, payments: payments, orders: orders, followers: followers, blocking: blocking, images: images, dash: dash, stats: stats, links: links, web: web, runner: runner, idem: idem, log: log}, nil
 }
 
 func deref(s *string) string {

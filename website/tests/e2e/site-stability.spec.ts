@@ -76,14 +76,14 @@ interface LayoutShiftEntry {
 	}>;
 }
 
-type SellerContentKind = "posts" | "reviews" | "forum";
+type CommonSubjectKind = "posts" | "reviews" | "forum";
 
 interface PageFixtures {
 	productId?: string;
 
 	defaultSellerId?: string;
 
-	content: Partial<Record<SellerContentKind, string>>;
+	content: Partial<Record<CommonSubjectKind, string>>;
 }
 
 interface ForbiddenMediaDomReference {
@@ -389,7 +389,7 @@ let pageFixturesPromise: Promise<PageFixtures> | undefined;
 async function collectionCount(
 	request: APIRequestContext,
 	sellerId: string,
-	kind: SellerContentKind,
+	kind: CommonSubjectKind,
 ): Promise<number> {
 	const response = await request.get(
 		`/api/v1/public/sellers/${sellerId}/${kind}?page=1&page_size=10`,
@@ -435,8 +435,8 @@ async function discoverPageFixtures(
 			).filter((storeCode): storeCode is string => Boolean(storeCode)),
 		),
 	);
-	const content: Partial<Record<SellerContentKind, string>> = {};
-	const contentCounts: Partial<Record<SellerContentKind, number>> = {};
+	const content: Partial<Record<CommonSubjectKind, string>> = {};
+	const contentCounts: Partial<Record<CommonSubjectKind, number>> = {};
 	for (const sellerId of sellerIds) {
 		const kinds = ["posts", "reviews", "forum"] as const;
 		const counts = await Promise.all(

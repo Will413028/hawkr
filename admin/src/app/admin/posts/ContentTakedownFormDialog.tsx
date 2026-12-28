@@ -1,20 +1,19 @@
 "use client";
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import type { CreateMeasureRequestSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-
-import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import {
-	type ContentKind,
-	ViolationSeverity,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+	type RequestIdSlot,
+	requestIdFor,
+} from "@hawkr/api/connect/request-id";
+import type { CreateMeasureRequestSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
+import type { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
+import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { useRef, useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import {
 	MEASURE_CONFLICT_TEXT,
 	NOTE_MAX_LENGTH,
-	type RequestIdSlot,
-	requestIdFor,
 	STATEMENT_MAX_LENGTH,
 	violationSeverityText,
 } from "@/app/admin/merchants/[id]/measure";
@@ -22,7 +21,7 @@ import { VIOLATION_SEVERITY_OPTIONS } from "@/app/admin/merchants/[id]/violation
 import { Button, Dialog } from "@/components/UI";
 import { actionErrorText } from "@/lib/connect-action";
 import {
-	categoriesForContentKinds,
+	categoriesForSubjectKinds,
 	policyCategoryText,
 } from "@/lib/policy-category";
 import {
@@ -35,7 +34,7 @@ import {
 
 interface Props {
 	target: TakedownTarget;
-	kind: ContentKind;
+	kind: SubjectKind;
 	title: string;
 	description: string;
 	failureMessage: string;
@@ -66,7 +65,7 @@ export default function ContentTakedownFormDialog({
 	const [error, setError] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
 	const edited = () => setError(null);
-	const categories = categoriesForContentKinds([kind]);
+	const categories = categoriesForSubjectKinds([kind]);
 
 	const submit = async () => {
 		if (submitting) return;
