@@ -946,25 +946,25 @@ extension Hawkr_Moderation_V1alpha1_MeasureState {
 extension Hawkr_Moderation_V1alpha1_ReportOutcome {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
-    case (.zhTw, 2):
+    case (.zhTw, 1):
       return "已處理（違規）"
-    case (.en, 2):
+    case (.en, 1):
       return "Resolved (violation)"
-    case (.zhTw, 3):
+    case (.zhTw, 2):
       return "已處理（不違規）"
-    case (.en, 3):
+    case (.en, 2):
       return "Resolved (no violation)"
-    case (.zhTw, 4):
+    case (.zhTw, 3):
       return "需要補充內容"
-    case (.en, 4):
+    case (.en, 3):
       return "More information needed"
-    case (.zhTw, 5):
+    case (.zhTw, 4):
       return "已結案（重複檢舉）"
-    case (.en, 5):
+    case (.en, 4):
       return "Closed as a duplicate report"
-    case (.zhTw, 6):
+    case (.zhTw, 5):
       return "已結案（濫用檢舉）"
-    case (.en, 6):
+    case (.en, 5):
       return "Closed as an abusive report"
     default:
       return nil
@@ -983,7 +983,7 @@ extension Hawkr_Moderation_V1alpha1_RevokeReason {
       return "主管機關或法院的決定"
     case (.zhTw, 4), (.en, 4):
       return "其他"
-    case (.zhTw, 7), (.en, 7):
+    case (.zhTw, 5), (.en, 5):
       return "依據的處分已撤銷"
     default:
       return nil

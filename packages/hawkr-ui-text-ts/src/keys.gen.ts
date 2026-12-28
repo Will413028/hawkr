@@ -1513,11 +1513,11 @@ export function moderationMyReportItemOutcomeUnset(): UiMessage {
 }
 
 const MODERATION_REPORT_OUTCOME: Readonly<Partial<Record<number, UiTextKey>>> = {
-	2: "moderation.ReportOutcome.REPORT_OUTCOME_VIOLATION",
-	3: "moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION",
-	4: "moderation.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT",
-	5: "moderation.ReportOutcome.REPORT_OUTCOME_DUPLICATE",
-	6: "moderation.ReportOutcome.REPORT_OUTCOME_ABUSIVE",
+	1: "moderation.ReportOutcome.REPORT_OUTCOME_VIOLATION",
+	2: "moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION",
+	3: "moderation.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT",
+	4: "moderation.ReportOutcome.REPORT_OUTCOME_DUPLICATE",
+	5: "moderation.ReportOutcome.REPORT_OUTCOME_ABUSIVE",
 };
 
 export function moderationReportOutcome(v: ReportOutcome): UiMessage | undefined {
@@ -1531,7 +1531,7 @@ const MODERATION_REVOKE_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
 	2: "moderation.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION",
 	3: "moderation.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION",
 	4: "moderation.RevokeReason.REVOKE_REASON_OTHER",
-	7: "moderation.RevokeReason.REVOKE_REASON_CASCADED",
+	5: "moderation.RevokeReason.REVOKE_REASON_CASCADED",
 };
 
 export function moderationRevokeReason(v: RevokeReason): UiMessage | undefined {
