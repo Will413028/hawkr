@@ -90,19 +90,18 @@ func TestBestMatchHighConfidenceOutranksLowConfidence(t *testing.T) {
 	}
 }
 
-func TestReleasedRootIsExcludedAndTheNextBestCandidateStillMatches(t *testing.T) {
+func TestSamplesCoveredByAReleaseAreExcludedAndLaterOnesStillMatch(t *testing.T) {
 	var zero, near pdq.Hash
 	near[0] = 0x01
-	released, other := uuid.UUID{10}, uuid.UUID{11}
-	best := Candidate{ID: uuid.UUID{1}, RootMeasureID: released, Fingerprint: zero, Quality: 80, Title: "ab"}
-	second := Candidate{ID: uuid.UUID{2}, RootMeasureID: other, Fingerprint: near, Quality: 80, Title: "ab"}
+	best := Candidate{ID: uuid.UUID{1}, SourceSeq: 5, Fingerprint: zero, Quality: 80, Title: "ab"}
+	second := Candidate{ID: uuid.UUID{2}, SourceSeq: 6, Fingerprint: near, Quality: 80, Title: "ab"}
 	fingerprints := []ImageFingerprint{{Hash: zero, Quality: 80}}
 
-	hit, ok := bestMatch(withoutReleased([]Candidate{best, second}, []uuid.UUID{released}), fingerprints, "ab")
+	hit, ok := bestMatch(withoutReleased([]Candidate{best, second}, 5), fingerprints, "ab")
 	if !ok || hit.Candidate.ID != second.ID || hit.Confidence != MatchConfidenceHigh {
-		t.Fatalf("bestMatch = %+v, %t; want the candidate of the source that was not released", hit, ok)
+		t.Fatalf("bestMatch = %+v, %t; want the sample added after the release", hit, ok)
 	}
-	if hit, ok := bestMatch(withoutReleased([]Candidate{best}, []uuid.UUID{released}), fingerprints, "ab"); ok {
-		t.Fatalf("bestMatch = %+v; a released source must not match", hit)
+	if hit, ok := bestMatch(withoutReleased([]Candidate{best}, 5), fingerprints, "ab"); ok {
+		t.Fatalf("bestMatch = %+v; a released sample must not match", hit)
 	}
 }

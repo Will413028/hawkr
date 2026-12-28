@@ -29,10 +29,11 @@ type ImageFingerprint struct {
 }
 
 type MatchHit struct {
-	Candidate    Candidate
-	PDQDistance  int16
-	TitleJaccard float64
-	Confidence   MatchConfidence
+	SamplesThrough int64
+	Candidate      Candidate
+	PDQDistance    int16
+	TitleJaccard   float64
+	Confidence     MatchConfidence
 }
 
 func Classify(pdqDistance int16, titleJaccard float64) MatchConfidence {
@@ -70,11 +71,16 @@ func usableFingerprints(fingerprints []ImageFingerprint) []ImageFingerprint {
 	return slices.DeleteFunc(slices.Clone(fingerprints), func(f ImageFingerprint) bool { return f.Quality < minUsableQuality })
 }
 
-func withoutReleased(candidates []Candidate, releasedRoots []uuid.UUID) []Candidate {
-	if len(releasedRoots) == 0 {
-		return candidates
+func withoutReleased(candidates []Candidate, releasedThrough int64) []Candidate {
+	return slices.DeleteFunc(slices.Clone(candidates), func(c Candidate) bool { return c.SourceSeq <= releasedThrough })
+}
+
+func latestSource(candidates []Candidate) int64 {
+	var latest int64
+	for _, c := range candidates {
+		latest = max(latest, c.SourceSeq)
 	}
-	return slices.DeleteFunc(slices.Clone(candidates), func(c Candidate) bool { return slices.Contains(releasedRoots, c.RootMeasureID) })
+	return latest
 }
 
 func bestMatch(candidates []Candidate, fingerprints []ImageFingerprint, title string) (MatchHit, bool) {

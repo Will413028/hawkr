@@ -13,16 +13,16 @@ import (
 )
 
 const candidateBankEntries = `-- name: CandidateBankEntries :many
-SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at
+SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at, source_seq
 FROM (
-    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at
+    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at, source_seq
     FROM contentmatch.bank_entries
     WHERE owner_account_id = $1::bigint
       AND $2::text = ANY(applicable_kinds)
       AND ($3::uuid IS NULL OR measure_id = $3::uuid)
       AND (ends_at IS NULL OR ends_at > $4::timestamptz - INTERVAL '180 days')
     UNION ALL
-    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at
+    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at, source_seq
     FROM contentmatch.bank_entries
     WHERE linked_account_ids @> ARRAY[$1::bigint]
       AND $2::text = ANY(applicable_kinds)
@@ -50,6 +50,7 @@ type CandidateBankEntriesRow struct {
 	PdqQuality     int16
 	Title          string
 	EndsAt         *time.Time
+	SourceSeq      int64
 }
 
 func (q *Queries) CandidateBankEntries(ctx context.Context, arg CandidateBankEntriesParams) ([]CandidateBankEntriesRow, error) {
@@ -77,6 +78,7 @@ func (q *Queries) CandidateBankEntries(ctx context.Context, arg CandidateBankEnt
 			&i.PdqQuality,
 			&i.Title,
 			&i.EndsAt,
+			&i.SourceSeq,
 		); err != nil {
 			return nil, err
 		}
@@ -197,11 +199,15 @@ func (q *Queries) MeasureSamples(ctx context.Context, measureID uuid.UUID) ([]Me
 const registerBankEntry = `-- name: RegisterBankEntry :exec
 INSERT INTO contentmatch.bank_entries (
     id, measure_id, root_measure_id, applicable_kinds, content_kind, content_id, owner_account_id, linked_account_ids,
-    pdq_hash, pdq_quality, title, ends_at, created_at
+    pdq_hash, pdq_quality, title, ends_at, created_at, source_seq
 )
 VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8,
-    $9, $10, $11, $12, $13
+    $9, $10, $11, $12, $13,
+    coalesce(
+        (SELECT min(b.source_seq) FROM contentmatch.bank_entries b WHERE b.root_measure_id = $3),
+        nextval(pg_get_serial_sequence('contentmatch.bank_entries', 'source_seq'))
+    )
 )
 ON CONFLICT (measure_id, content_kind, content_id, pdq_hash) DO NOTHING
 `

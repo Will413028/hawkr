@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"time"
 	"uuid"
@@ -40,13 +41,17 @@ type Deps struct {
 	Measures Decisions
 	Samples  Samples
 	Jobs     jobs.Enqueuer
+	Logger   *slog.Logger
 }
 
 type Service struct{ d Deps }
 
 func New(d Deps) *Service { return &Service{d: d} }
 
-const sourceAttempts = 3
+const (
+	sourceAttempts         = 3
+	exhaustedRetryInterval = time.Hour
+)
 
 var (
 	errNoDecision = errors.New("repost: nothing to decide")
@@ -71,7 +76,7 @@ func (s *Service) Screen(ctx context.Context, args Args) error {
 		return err
 	}
 	identity, err := s.screen(ctx, owner, args)
-	if err == nil || identity == "" || args.backfilled() || !isTerminal(err) {
+	if err == nil || identity == "" || args.Backfilled() || !isTerminal(err) {
 		return err
 	}
 	if releaseErr := owner.ReleaseHold(ctx, args.ContentID, identity); releaseErr != nil {
@@ -87,7 +92,7 @@ func (s *Service) screen(ctx context.Context, owner Owner, args Args) (string, e
 			return hit.Identity, err
 		}
 		if !hit.Found {
-			if args.backfilled() || hit.Identity == "" {
+			if args.Backfilled() || hit.Identity == "" {
 				return "", nil
 			}
 			return hit.Identity, owner.ReleaseHold(ctx, args.ContentID, hit.Identity)
@@ -99,7 +104,7 @@ func (s *Service) screen(ctx context.Context, owner Owner, args Args) (string, e
 		case errors.Is(err, errStale):
 			return "", nil
 		case errors.Is(err, errNoDecision):
-			if args.backfilled() {
+			if args.Backfilled() {
 				return "", nil
 			}
 			return hit.Identity, owner.ReleaseHold(ctx, args.ContentID, hit.Identity)
@@ -127,7 +132,7 @@ func (s *Service) decide(ctx context.Context, owner Owner, args Args, hit conten
 		}
 		result, err := s.d.Measures.AssessRepostInTx(ctx, sanction.AssessRepostInput{
 			StoreID: hit.StoreID, Content: contentkind.ContentRef{Kind: args.ContentKind, ID: args.ContentID}, Identity: hit.Identity, EvidenceRef: &evidence,
-			Candidate: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard, ReviewOnly: args.backfilled(),
+			Candidate: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard, SamplesThrough: hit.SamplesThrough, ReviewOnly: args.Backfilled(),
 		})
 		if err != nil {
 			return err
@@ -135,7 +140,7 @@ func (s *Service) decide(ctx context.Context, owner Owner, args Args, hit conten
 		if result.Action == sanction.AssessActionNone {
 			return errNoDecision
 		}
-		if args.backfilled() {
+		if args.Backfilled() {
 			return nil
 		}
 		return owner.ReleaseHold(ctx, args.ContentID, hit.Identity)
@@ -160,6 +165,10 @@ func (w *worker) Work(ctx context.Context, job *river.Job[Args]) error {
 	err := w.service.Screen(ctx, job.Args)
 	if err != nil && isTerminal(err) {
 		return river.JobCancel(err)
+	}
+	if err != nil && job.Attempt >= job.MaxAttempts {
+		w.service.d.Logger.ErrorContext(ctx, "repost: screening keeps failing, retrying hourly", "content_kind", job.Args.ContentKind, "content_id", job.Args.ContentID, "err", err)
+		return river.JobSnooze(exhaustedRetryInterval)
 	}
 	return err
 }

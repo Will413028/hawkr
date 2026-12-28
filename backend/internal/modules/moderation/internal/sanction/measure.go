@@ -1013,15 +1013,26 @@ const (
 )
 
 type AssessRepostInput struct {
-	StoreID      int64
-	Content      contentkind.ContentRef
-	Identity     string
-	EvidenceRef  *contentkind.EvidenceSnapshotRef
-	Candidate    contentmatch.Candidate
-	PDQDistance  int16
-	TitleJaccard float64
-	ReviewOnly   bool
+	StoreID        int64
+	Content        contentkind.ContentRef
+	Identity       string
+	EvidenceRef    *contentkind.EvidenceSnapshotRef
+	Candidate      contentmatch.Candidate
+	PDQDistance    int16
+	TitleJaccard   float64
+	SamplesThrough int64
+	ReviewOnly     bool
 }
+
+type RepostScreenArgs struct {
+	ContentKind contentkind.Kind `json:"content_kind"`
+	ContentID   uuid.UUID        `json:"content_id"`
+	MeasureID   uuid.UUID        `json:"measure_id,omitzero"`
+}
+
+func (RepostScreenArgs) Kind() string { return "moderation.screen_content" }
+
+func (a RepostScreenArgs) Backfilled() bool { return a.MeasureID != uuid.Nil() }
 
 type RepostBackfillArgs struct {
 	MeasureID   uuid.UUID        `json:"measure_id"`

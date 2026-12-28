@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 	"uuid"
@@ -43,7 +44,7 @@ func newHoldWorld(t *testing.T, kind contentkind.Kind) *holdWorld {
 	t.Helper()
 	f := newDispositionFixture(t)
 	w := &holdWorld{dispositionFixture: f, kind: kind, job: moderation.NewRepost(moderation.RepostDeps{
-		DB: f.d, Jobs: f.m.Jobs, Catalog: f.m.Catalog, Social: f.m.Social, ContentMatch: f.m.ContentMatch, Sanctions: moderationOf(f.m).Sanctions(),
+		DB: f.d, Jobs: f.m.Jobs, Catalog: f.m.Catalog, Social: f.m.Social, ContentMatch: f.m.ContentMatch, Sanctions: moderationOf(f.m).Sanctions(), Logger: slog.New(slog.DiscardHandler),
 	})}
 	w.accountID, w.storeID = f.store()
 	for i := range w.hash {
@@ -575,6 +576,46 @@ func TestReleasedContentIsNotMatchedAgainUntilItChangesOrAnotherSourceMatches(t 
 		swapped.withdraw(replaced)
 		swapped.publish(replaced)
 		swapped.expectVisible(replaced, false, "放行後換了圖片")
+	})
+}
+
+func TestReleaseCoversEverySourceKnownAtTheMatch(t *testing.T) {
+	t.Parallel()
+	forEachHoldKind(t, func(t *testing.T, kind contentkind.Kind) {
+		w := newHoldWorld(t, kind)
+		first, second := w.published(0), w.published(0)
+		w.takedown(w.storeID, w.ref(first))
+		w.takedown(w.storeID, w.ref(second))
+		copied := w.published(highBits)
+		w.screen(copied)
+		w.resolve(copied, moderation.MatchReviewRelease)
+		w.withdraw(copied)
+		w.publish(copied)
+		w.expectVisible(copied, true, "兩個來源都相符，放行後原樣再上架")
+	})
+}
+
+func TestSourceAddedDuringAnOpenReviewIsReviewedAfterTheRelease(t *testing.T) {
+	t.Parallel()
+	forEachHoldKind(t, func(t *testing.T, kind contentkind.Kind) {
+		w := newHoldWorld(t, kind)
+		w.source(0)
+		copied := w.published(lowBits)
+		later := w.published(lowBits)
+		w.screen(copied)
+		marker := w.lastJob()
+		w.takedown(w.storeID, w.ref(later))
+		w.backfill(marker)
+		if got := w.reviews(copied, "OPEN"); got != 1 {
+			t.Fatalf("放行前的待審 = %d，預期只有原本那筆", got)
+		}
+		marker = w.lastJob()
+		w.resolve(copied, moderation.MatchReviewRelease)
+		w.backfill(marker)
+		if got := w.reviews(copied, "OPEN"); got != 1 {
+			t.Fatalf("待審期間新增的來源在放行後沒有開待審：%d", got)
+		}
+		w.expectVisible(copied, true, "新來源的待審期間")
 	})
 }
 

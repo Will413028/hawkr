@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 	"uuid"
 
@@ -30,7 +31,7 @@ type repostPosts struct {
 func newRepostPosts(t *testing.T) *repostPosts {
 	t.Helper()
 	f := newDispositionFixture(t)
-	r := &repostPosts{dispositionFixture: f, job: moderation.NewRepost(moderation.RepostDeps{DB: f.d, Jobs: f.m.Jobs, Catalog: f.m.Catalog, Social: f.m.Social, ContentMatch: f.m.ContentMatch, Sanctions: moderationOf(f.m).Sanctions()})}
+	r := &repostPosts{dispositionFixture: f, job: moderation.NewRepost(moderation.RepostDeps{DB: f.d, Jobs: f.m.Jobs, Catalog: f.m.Catalog, Social: f.m.Social, ContentMatch: f.m.ContentMatch, Sanctions: moderationOf(f.m).Sanctions(), Logger: slog.New(slog.DiscardHandler)})}
 	r.accountID, r.storeID = f.store()
 	for i := range r.hash {
 		r.hash[i] = byte(i * 37)

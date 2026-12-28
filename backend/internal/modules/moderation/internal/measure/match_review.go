@@ -124,7 +124,7 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in sanction.AssessRepost
 	}
 	event, err := s.d.ContentMatch.RecordMatchEvent(ctx, contentmatch.MatchEventInput{
 		ContentKind: in.Content.Kind, ContentID: in.Content.ID, Identity: in.Identity, OwnerAccountID: owner.AccountID,
-		Entry: in.Candidate, PDQDistance: in.PDQDistance, TitleJaccard: in.TitleJaccard, CreatedAt: now,
+		Entry: in.Candidate, PDQDistance: in.PDQDistance, TitleJaccard: in.TitleJaccard, SamplesThrough: in.SamplesThrough, CreatedAt: now,
 	})
 	if err != nil {
 		return sanction.AssessRepostResult{}, err
@@ -215,6 +215,19 @@ func (s *Service) releaseReviewHold(ctx context.Context, review store.Moderation
 		return err
 	}
 	return s.pres.Release(ctx, hold.owner, hold.holder)
+}
+
+func (s *Service) screenLaterSamples(ctx context.Context, released store.ModerationMatchReview) error {
+	measureIDs, err := s.d.ContentMatch.MeasuresSampledAfterEvent(ctx, released.MatchEventID)
+	if err != nil {
+		return err
+	}
+	for _, measureID := range measureIDs {
+		if err := s.d.Jobs.Enqueue(ctx, sanction.RepostScreenArgs{ContentKind: contentkind.Kind(released.ContentKind), ContentID: released.ContentID, MeasureID: measureID}, nil); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func repostAccounts(owner seller.StoreStanding, root, entry store.ModerationMeasure) []int64 {
@@ -473,9 +486,6 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 			now := s.now()
 			var resolvedMeasure *sanction.Measure
 			if in.Decision == sanction.MatchReviewRelease {
-				if err := s.d.ContentMatch.RecordRelease(ctx, lockedReview.MatchEventID); err != nil {
-					return err
-				}
 				open := lockedReview
 				closeReview := func(ctx context.Context) error {
 					if open.MeasureID != nil && note != nil {
@@ -511,6 +521,12 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 					if err := closeReview(ctx); err != nil {
 						return err
 					}
+				}
+				if err := s.d.ContentMatch.RecordRelease(ctx, open.MatchEventID); err != nil {
+					return err
+				}
+				if err := s.screenLaterSamples(ctx, open); err != nil {
+					return err
 				}
 			} else {
 				closeContent := func(ctx context.Context) error {

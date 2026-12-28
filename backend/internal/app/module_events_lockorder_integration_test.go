@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"log/slog"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -61,7 +62,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	}
 	subscribeAppEvents(m, serve.Moderation.Retention(), serve.Moderation.Sanctions())
 	sanctioning := serve.Moderation
-	repost := moderation.NewRepost(moderation.RepostDeps{DB: d, Jobs: m.Jobs, Catalog: m.Catalog, Social: m.Social, ContentMatch: m.ContentMatch, Sanctions: serve.Moderation.Sanctions()})
+	repost := moderation.NewRepost(moderation.RepostDeps{DB: d, Jobs: m.Jobs, Catalog: m.Catalog, Social: m.Social, ContentMatch: m.ContentMatch, Sanctions: serve.Moderation.Sanctions(), Logger: slog.New(slog.DiscardHandler)})
 
 	buyerAccount := lifecycleAccount(t, ctx, accounts, "buyer-lock-order")
 	buyerProfile, err := buyers.Profile(ctx, buyerAccount)

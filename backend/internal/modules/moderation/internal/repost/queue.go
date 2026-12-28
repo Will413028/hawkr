@@ -3,24 +3,16 @@ package repost
 import (
 	"context"
 	"errors"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
-type Args struct {
-	ContentKind contentkind.Kind `json:"content_kind"`
-	ContentID   uuid.UUID        `json:"content_id"`
-	MeasureID   uuid.UUID        `json:"measure_id,omitzero"`
-}
-
-func (a Args) backfilled() bool { return a.MeasureID != uuid.Nil() }
-
-func (Args) Kind() string { return "moderation.screen_content" }
+type Args = sanction.RepostScreenArgs
 
 type Queue struct{ jobs jobs.Enqueuer }
 

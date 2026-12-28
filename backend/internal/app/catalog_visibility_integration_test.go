@@ -10,6 +10,7 @@ import (
 	"image"
 	"image/png"
 	"io"
+	"log/slog"
 	"slices"
 	"testing"
 	"time"
@@ -62,7 +63,7 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 	f.moderation = moderationOf(m)
 	subscribeSanctions(bus, f.moderation.Sanctions())
 	subscribeRepostQueue(bus, m.RepostQueue)
-	f.repostJob = moderation.NewRepost(moderation.RepostDeps{DB: d, Jobs: m.Jobs, Catalog: m.Catalog, Social: m.Social, ContentMatch: m.ContentMatch, Sanctions: f.moderation.Sanctions()})
+	f.repostJob = moderation.NewRepost(moderation.RepostDeps{DB: d, Jobs: m.Jobs, Catalog: m.Catalog, Social: m.Social, ContentMatch: m.ContentMatch, Sanctions: f.moderation.Sanctions(), Logger: slog.New(slog.DiscardHandler)})
 	subscribeCatalogShippingProfiles(bus, f.catalog)
 	return f
 }

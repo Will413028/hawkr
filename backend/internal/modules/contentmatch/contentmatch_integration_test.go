@@ -529,6 +529,11 @@ func TestReleaseExcludesOnlyThatContentIdentityAndSourceUntilTheSourceHasNoSampl
 	if _, ok, err := f.module.Match(ctx, changed, uuid.Nil()); err != nil || !ok {
 		t.Fatalf("Match of a changed identity = %t, %v; want a hit", ok, err)
 	}
+	derived := uuid.NewV7()
+	f.registerWith(t, derived, released, []contentkind.Kind{contentkind.Product}, contentkind.Product, 701, nil, nil, 51)
+	if hit, ok, err := f.module.Match(ctx, content, uuid.Nil()); err != nil || ok {
+		t.Fatalf("Match with a derived sample of the released source = %+v, %t, %v; want no hit", hit, ok, err)
+	}
 	f.register(t, other, 701, nil, nil, 51)
 	if hit, ok, err := f.module.Match(ctx, content, uuid.Nil()); err != nil || !ok || hit.Candidate.MeasureID != other {
 		t.Fatalf("Match with a second source = %+v, %t, %v; want the second source", hit, ok, err)
@@ -550,6 +555,9 @@ func TestReleaseExcludesOnlyThatContentIdentityAndSourceUntilTheSourceHasNoSampl
 		t.Fatalf("releases while the source still has samples = %d, want 1", n)
 	}
 	if err := f.database.InTx(ctx, func(ctx context.Context) error {
+		if _, err := f.module.RevokeMeasure(ctx, derived); err != nil {
+			return err
+		}
 		_, err := f.module.RevokeMeasure(ctx, released)
 		return err
 	}); err != nil {

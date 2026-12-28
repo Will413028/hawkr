@@ -1,11 +1,15 @@
 -- name: RegisterBankEntry :exec
 INSERT INTO contentmatch.bank_entries (
     id, measure_id, root_measure_id, applicable_kinds, content_kind, content_id, owner_account_id, linked_account_ids,
-    pdq_hash, pdq_quality, title, ends_at, created_at
+    pdq_hash, pdq_quality, title, ends_at, created_at, source_seq
 )
 VALUES (
     sqlc.arg(id), sqlc.arg(measure_id), sqlc.arg(root_measure_id), sqlc.arg(applicable_kinds), sqlc.arg(content_kind), sqlc.arg(content_id), sqlc.arg(owner_account_id), sqlc.arg(linked_account_ids),
-    sqlc.arg(pdq_hash), sqlc.arg(pdq_quality), sqlc.arg(title), sqlc.narg(ends_at), sqlc.arg(created_at)
+    sqlc.arg(pdq_hash), sqlc.arg(pdq_quality), sqlc.arg(title), sqlc.narg(ends_at), sqlc.arg(created_at),
+    coalesce(
+        (SELECT min(b.source_seq) FROM contentmatch.bank_entries b WHERE b.root_measure_id = sqlc.arg(root_measure_id)),
+        nextval(pg_get_serial_sequence('contentmatch.bank_entries', 'source_seq'))
+    )
 )
 ON CONFLICT (measure_id, content_kind, content_id, pdq_hash) DO NOTHING;
 
@@ -23,16 +27,16 @@ WHERE measure_id = sqlc.arg(measure_id) AND ends_at IS DISTINCT FROM sqlc.arg(oc
 DELETE FROM contentmatch.bank_entries WHERE measure_id = sqlc.arg(measure_id);
 
 -- name: CandidateBankEntries :many
-SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at
+SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at, source_seq
 FROM (
-    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at
+    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at, source_seq
     FROM contentmatch.bank_entries
     WHERE owner_account_id = sqlc.arg(account_id)::bigint
       AND sqlc.arg(kind)::text = ANY(applicable_kinds)
       AND (sqlc.narg(only_measure_id)::uuid IS NULL OR measure_id = sqlc.narg(only_measure_id)::uuid)
       AND (ends_at IS NULL OR ends_at > sqlc.arg(at)::timestamptz - INTERVAL '180 days')
     UNION ALL
-    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at
+    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at, source_seq
     FROM contentmatch.bank_entries
     WHERE linked_account_ids @> ARRAY[sqlc.arg(account_id)::bigint]
       AND sqlc.arg(kind)::text = ANY(applicable_kinds)

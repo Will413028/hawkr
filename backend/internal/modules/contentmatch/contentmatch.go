@@ -83,16 +83,21 @@ func (m *Module) Match(ctx context.Context, content Content, onlyMeasureID uuid.
 	if err != nil || len(candidates) == 0 {
 		return none, false, err
 	}
-	released, err := m.bank.ReleasedRootMeasures(ctx, content.Kind, content.ID, content.Identity)
+	released, err := m.bank.ReleasedThrough(ctx, content.Kind, content.ID, content.Identity)
 	if err != nil {
 		return none, false, err
 	}
 	hit, ok := bestMatch(withoutReleased(candidates, released), usable, content.Title)
+	hit.SamplesThrough = latestSource(candidates)
 	return hit, ok, nil
 }
 
 func (m *Module) RecordRelease(ctx context.Context, matchEventID uuid.UUID) error {
 	return m.bank.RecordRelease(ctx, matchEventID)
+}
+
+func (m *Module) MeasuresSampledAfterEvent(ctx context.Context, matchEventID uuid.UUID) ([]uuid.UUID, error) {
+	return m.bank.MeasuresSampledAfterEvent(ctx, matchEventID)
 }
 
 func (m *Module) SampleScope(ctx context.Context, measureID uuid.UUID) (SampleScope, error) {

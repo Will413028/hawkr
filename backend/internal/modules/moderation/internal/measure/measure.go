@@ -55,6 +55,7 @@ type ContentMatch interface {
 	MatchEventsByEntryMeasure(context.Context, uuid.UUID) ([]contentmatch.MatchEvent, error)
 	MatchEventByID(context.Context, uuid.UUID) (contentmatch.MatchEvent, error)
 	RecordRelease(context.Context, uuid.UUID) error
+	MeasuresSampledAfterEvent(context.Context, uuid.UUID) ([]uuid.UUID, error)
 	SampleScope(context.Context, uuid.UUID) (contentmatch.SampleScope, error)
 }
 

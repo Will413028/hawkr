@@ -38,6 +38,7 @@ type Candidate struct {
 	Quality        int16
 	Title          string
 	EndsAt         *time.Time
+	SourceSeq      int64
 }
 
 type MatchEventInput struct {
@@ -48,6 +49,7 @@ type MatchEventInput struct {
 	Entry          Candidate
 	PDQDistance    int16
 	TitleJaccard   float64
+	SamplesThrough int64
 	CreatedAt      time.Time
 }
 

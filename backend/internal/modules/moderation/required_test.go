@@ -1,6 +1,7 @@
 package moderation
 
 import (
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -123,7 +124,7 @@ func TestNewRetentionNamesEveryMissingDependency(t *testing.T) {
 func TestNewRepostNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() RepostDeps {
-		return RepostDeps{DB: &db.DB{}, Jobs: &jobs.Client{}, Catalog: &catalog.Module{}, Social: &social.Module{}, ContentMatch: &contentmatch.Module{}, Sanctions: &Sanctions{}}
+		return RepostDeps{DB: &db.DB{}, Jobs: &jobs.Client{}, Catalog: &catalog.Module{}, Social: &social.Module{}, ContentMatch: &contentmatch.Module{}, Sanctions: &Sanctions{}, Logger: slog.New(slog.DiscardHandler)}
 	}
 	NewRepost(complete())
 	for name, drop := range map[string]func(*RepostDeps){
@@ -133,6 +134,7 @@ func TestNewRepostNamesEveryMissingDependency(t *testing.T) {
 		"Jobs":         func(d *RepostDeps) { d.Jobs = nil },
 		"ContentMatch": func(d *RepostDeps) { d.ContentMatch = nil },
 		"Sanctions":    func(d *RepostDeps) { d.Sanctions = nil },
+		"Logger":       func(d *RepostDeps) { d.Logger = nil },
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := complete()

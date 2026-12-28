@@ -13,16 +13,16 @@ import (
 
 const deleteOrphanedMatchReleases = `-- name: DeleteOrphanedMatchReleases :execrows
 WITH picked AS (
-    SELECT r.content_kind, r.content_id, r.content_identity, r.root_measure_id
+    SELECT r.content_kind, r.content_id, r.content_identity
     FROM contentmatch.match_releases r
-    WHERE NOT EXISTS (SELECT 1 FROM contentmatch.bank_entries b WHERE b.root_measure_id = r.root_measure_id)
+    WHERE NOT EXISTS (SELECT 1 FROM contentmatch.bank_entries b WHERE b.owner_account_id = r.owner_account_id AND b.source_seq <= r.samples_through)
+      AND NOT EXISTS (SELECT 1 FROM contentmatch.bank_entries b WHERE b.linked_account_ids @> ARRAY[r.owner_account_id] AND b.source_seq <= r.samples_through)
     LIMIT $1::int
     FOR UPDATE OF r SKIP LOCKED
 )
 DELETE FROM contentmatch.match_releases d
 USING picked
-WHERE d.content_kind = picked.content_kind AND d.content_id = picked.content_id
-  AND d.content_identity = picked.content_identity AND d.root_measure_id = picked.root_measure_id
+WHERE d.content_kind = picked.content_kind AND d.content_id = picked.content_id AND d.content_identity = picked.content_identity
 `
 
 func (q *Queries) DeleteOrphanedMatchReleases(ctx context.Context, batchSize int32) (int64, error) {
@@ -34,11 +34,11 @@ func (q *Queries) DeleteOrphanedMatchReleases(ctx context.Context, batchSize int
 }
 
 const insertMatchRelease = `-- name: InsertMatchRelease :exec
-INSERT INTO contentmatch.match_releases (content_kind, content_id, content_identity, root_measure_id)
-SELECT e.content_kind, e.content_id, e.content_identity, e.root_measure_id
+INSERT INTO contentmatch.match_releases AS r (content_kind, content_id, content_identity, owner_account_id, samples_through)
+SELECT e.content_kind, e.content_id, e.content_identity, e.owner_account_id, e.samples_through
 FROM contentmatch.match_events e
 WHERE e.id = $1
-ON CONFLICT (content_kind, content_id, content_identity, root_measure_id) DO NOTHING
+ON CONFLICT (content_kind, content_id, content_identity) DO UPDATE SET samples_through = greatest(r.samples_through, EXCLUDED.samples_through)
 `
 
 func (q *Queries) InsertMatchRelease(ctx context.Context, matchEventID uuid.UUID) error {
@@ -46,34 +46,51 @@ func (q *Queries) InsertMatchRelease(ctx context.Context, matchEventID uuid.UUID
 	return err
 }
 
-const releasedRootMeasures = `-- name: ReleasedRootMeasures :many
-SELECT root_measure_id
-FROM contentmatch.match_releases
-WHERE content_kind = $1 AND content_id = $2 AND content_identity = $3
+const measuresSampledAfterEvent = `-- name: MeasuresSampledAfterEvent :many
+SELECT DISTINCT b.measure_id
+FROM contentmatch.match_events e
+JOIN contentmatch.bank_entries b ON b.source_seq > e.samples_through
+    AND e.content_kind = ANY(b.applicable_kinds)
+    AND (b.owner_account_id = e.owner_account_id OR b.linked_account_ids @> ARRAY[e.owner_account_id])
+WHERE e.id = $1
+ORDER BY b.measure_id
 `
 
-type ReleasedRootMeasuresParams struct {
-	ContentKind     string
-	ContentID       uuid.UUID
-	ContentIdentity string
-}
-
-func (q *Queries) ReleasedRootMeasures(ctx context.Context, arg ReleasedRootMeasuresParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, releasedRootMeasures, arg.ContentKind, arg.ContentID, arg.ContentIdentity)
+func (q *Queries) MeasuresSampledAfterEvent(ctx context.Context, matchEventID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, measuresSampledAfterEvent, matchEventID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	items := []uuid.UUID{}
 	for rows.Next() {
-		var root_measure_id uuid.UUID
-		if err := rows.Scan(&root_measure_id); err != nil {
+		var measure_id uuid.UUID
+		if err := rows.Scan(&measure_id); err != nil {
 			return nil, err
 		}
-		items = append(items, root_measure_id)
+		items = append(items, measure_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	return items, nil
+}
+
+const releasedThrough = `-- name: ReleasedThrough :one
+SELECT coalesce(max(samples_through), 0)::bigint
+FROM contentmatch.match_releases
+WHERE content_kind = $1 AND content_id = $2 AND content_identity = $3
+`
+
+type ReleasedThroughParams struct {
+	ContentKind     string
+	ContentID       uuid.UUID
+	ContentIdentity string
+}
+
+func (q *Queries) ReleasedThrough(ctx context.Context, arg ReleasedThroughParams) (int64, error) {
+	row := q.db.QueryRow(ctx, releasedThrough, arg.ContentKind, arg.ContentID, arg.ContentIdentity)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }

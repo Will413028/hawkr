@@ -139,7 +139,7 @@ func (s *Service) Candidates(ctx context.Context, at time.Time, accountID int64,
 		copy(hash[:], row.PdqHash)
 		result[i] = model.Candidate{
 			ID: row.ID, MeasureID: row.MeasureID, RootMeasureID: row.RootMeasureID, ContentKind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID,
-			OwnerAccountID: row.OwnerAccountID, Fingerprint: hash, Quality: row.PdqQuality, Title: row.Title, EndsAt: row.EndsAt,
+			OwnerAccountID: row.OwnerAccountID, Fingerprint: hash, Quality: row.PdqQuality, Title: row.Title, EndsAt: row.EndsAt, SourceSeq: row.SourceSeq,
 		}
 	}
 	return result, nil
@@ -162,7 +162,8 @@ func (s *Service) RecordMatchEvent(ctx context.Context, in model.MatchEventInput
 		return model.MatchEvent{}, errors.New("contentmatch: match event ID is required")
 	}
 	if err := s.queries(ctx).InsertMatchEvent(ctx, store.InsertMatchEventParams{
-		ID: event.ID, CreatedAt: event.CreatedAt, ContentKind: string(event.ContentKind), ContentID: event.ContentID, ContentIdentity: event.Identity,
+		SamplesThrough: max(in.SamplesThrough, in.Entry.SourceSeq),
+		ID:             event.ID, CreatedAt: event.CreatedAt, ContentKind: string(event.ContentKind), ContentID: event.ContentID, ContentIdentity: event.Identity,
 		OwnerAccountID: event.OwnerAccountID, BankEntryID: event.BankEntryID, EntryMeasureID: event.EntryMeasureID,
 		RootMeasureID: event.RootMeasureID, EntryContentKind: string(event.EntryContentKind), EntryContentID: event.EntryContentID,
 		PdqDistance: event.PDQDistance, TitleJaccard: event.TitleJaccard,
@@ -244,8 +245,12 @@ func (s *Service) RecordRelease(ctx context.Context, matchEventID uuid.UUID) err
 	return s.queries(ctx).InsertMatchRelease(ctx, matchEventID)
 }
 
-func (s *Service) ReleasedRootMeasures(ctx context.Context, kind contentkind.Kind, contentID uuid.UUID, identity string) ([]uuid.UUID, error) {
-	return s.queries(ctx).ReleasedRootMeasures(ctx, store.ReleasedRootMeasuresParams{ContentKind: string(kind), ContentID: contentID, ContentIdentity: identity})
+func (s *Service) ReleasedThrough(ctx context.Context, kind contentkind.Kind, contentID uuid.UUID, identity string) (int64, error) {
+	return s.queries(ctx).ReleasedThrough(ctx, store.ReleasedThroughParams{ContentKind: string(kind), ContentID: contentID, ContentIdentity: identity})
+}
+
+func (s *Service) MeasuresSampledAfterEvent(ctx context.Context, matchEventID uuid.UUID) ([]uuid.UUID, error) {
+	return s.queries(ctx).MeasuresSampledAfterEvent(ctx, matchEventID)
 }
 
 func (s *Service) SampleScope(ctx context.Context, measureID uuid.UUID) (model.SampleScope, error) {

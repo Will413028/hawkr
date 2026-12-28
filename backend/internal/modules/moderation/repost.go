@@ -2,6 +2,7 @@ package moderation
 
 import (
 	"context"
+	"log/slog"
 
 	"github.com/riverqueue/river"
 
@@ -42,14 +43,15 @@ type RepostDeps struct {
 	Social       *social.Module
 	ContentMatch *contentmatch.Module
 	Sanctions    *Sanctions
+	Logger       *slog.Logger
 }
 
 type Repost struct{ service *repost.Service }
 
 func NewRepost(d RepostDeps) *Repost {
-	required.Deps("moderation.NewRepost", map[string]bool{"DB": d.DB == nil, "Jobs": d.Jobs == nil, "Catalog": d.Catalog == nil, "Social": d.Social == nil, "ContentMatch": d.ContentMatch == nil, "Sanctions": d.Sanctions == nil})
+	required.Deps("moderation.NewRepost", map[string]bool{"DB": d.DB == nil, "Jobs": d.Jobs == nil, "Catalog": d.Catalog == nil, "Social": d.Social == nil, "ContentMatch": d.ContentMatch == nil, "Sanctions": d.Sanctions == nil, "Logger": d.Logger == nil})
 	return &Repost{service: repost.New(repost.Deps{
-		DB: d.DB, Jobs: d.Jobs, Samples: d.ContentMatch, Measures: d.Sanctions.measure,
+		DB: d.DB, Jobs: d.Jobs, Logger: d.Logger, Samples: d.ContentMatch, Measures: d.Sanctions.measure,
 		Owners: map[contentkind.Kind]repost.Owner{contentkind.Product: d.Catalog, contentkind.Post: d.Social},
 	})}
 }
