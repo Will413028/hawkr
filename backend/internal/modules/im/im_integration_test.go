@@ -309,13 +309,13 @@ func TestPreviewIsDerivedFromTheLastMessage(t *testing.T) {
 	if err != nil || !msgs.Items[0].Hidden || msgs.Items[0].Text != nil {
 		t.Fatalf("隱藏的訊息要回墓碑：%+v %v", msgs, err)
 	}
-	if _, err := f.m.Restore(ctx, im.RestoreInput{MessageID: last.ID, AdminID: 1, Reason: "誤判"}); err != nil {
+	if _, err := f.m.Restore(ctx, im.RestoreInput{HideID: f.activeHide(t, last.ID), MessageID: last.ID, AdminID: 1, Reason: "誤判"}); err != nil {
 		t.Fatal(err)
 	}
 	if pv := preview(); pv.Hidden || pv.Text == nil {
 		t.Fatalf("還原後的預覽：%+v", pv)
 	}
-	if _, err := f.m.Restore(ctx, im.RestoreInput{MessageID: last.ID, AdminID: 1, Reason: "again"}); kindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.m.Restore(ctx, im.RestoreInput{HideID: f.activeHide(t, last.ID), MessageID: last.ID, AdminID: 1, Reason: "again"}); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("沒有未還原的隱藏：%v", err)
 	}
 	f.buyerDeleted(t, b1)
@@ -783,21 +783,22 @@ func TestRetireSkipsAStoreHeldByASend(t *testing.T) {
 	}
 }
 
-func TestRestoreSourceMismatchIsDistinctFromNotHidden(t *testing.T) {
+func TestRestoringAnotherHideIDIsDistinctFromNotHidden(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	f.say(t, f.buyerParty(b1), f.s1, "first")
 	last := f.say(t, f.buyerParty(b1), f.s1, "內容")
-	if _, err := f.m.Restore(ctx, im.RestoreInput{MessageID: last.ID, AdminID: 1, Reason: "誤判", SourceRef: "case-1"}); kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "沒有被隱藏") {
+	if _, err := f.m.Restore(ctx, im.RestoreInput{HideID: uuid.NewV7(), MessageID: last.ID, AdminID: 1, Reason: "誤判"}); kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "沒有被隱藏") {
 		t.Fatalf("沒有隱藏：%v", err)
 	}
-	if _, err := f.m.Hide(ctx, im.HideInput{MessageID: last.ID, AdminID: 1, Category: string(policy.CommunityAssessable()[0]), SourceRef: "case-1"}); err != nil {
+	h, err := f.m.Hide(ctx, im.HideInput{MessageID: last.ID, AdminID: 1, Category: string(policy.CommunityAssessable()[0])})
+	if err != nil {
 		t.Fatal(err)
 	}
-	_, err := f.m.Restore(ctx, im.RestoreInput{MessageID: last.ID, AdminID: 1, Reason: "誤判", SourceRef: "case-2"})
-	if kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "不是由這個案件造成") {
-		t.Fatalf("來源不符：%v", err)
+	_, err = f.m.Restore(ctx, im.RestoreInput{HideID: uuid.NewV7(), MessageID: last.ID, AdminID: 1, Reason: "誤判"})
+	if kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "沒有被隱藏") {
+		t.Fatalf("別的隱藏紀錄：%v", err)
 	}
 	msgs, err := f.m.ListMessages(ctx, f.conversation(t, b1, f.s1), f.buyerParty(b1), 0, 10)
 	stillHidden := false
@@ -807,10 +808,10 @@ func TestRestoreSourceMismatchIsDistinctFromNotHidden(t *testing.T) {
 		}
 	}
 	if err != nil || !stillHidden {
-		t.Fatalf("來源不符時隱藏仍在：%+v %v", msgs, err)
+		t.Fatalf("用別的隱藏紀錄還原時隱藏仍在：%+v %v", msgs, err)
 	}
-	if _, err := f.m.Restore(ctx, im.RestoreInput{MessageID: last.ID, AdminID: 1, Reason: "誤判", SourceRef: "case-1"}); err != nil {
-		t.Fatalf("來源相符可還原：%v", err)
+	if _, err := f.m.Restore(ctx, im.RestoreInput{HideID: h.ID, MessageID: last.ID, AdminID: 1, Reason: "誤判"}); err != nil {
+		t.Fatalf("用自己的隱藏紀錄可還原：%v", err)
 	}
 }
 

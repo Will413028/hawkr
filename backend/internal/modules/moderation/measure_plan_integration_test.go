@@ -82,6 +82,27 @@ func TestMeasureRequestReadsUseAuthorPartialIndexes(t *testing.T) {
 	}))
 }
 
+func TestOpenCasesByDueTimeUsesTheDueIndex(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		for _, stmt := range []string{"SET LOCAL enable_seqscan = off", "SET LOCAL enable_sort = off"} {
+			if _, err := f.db.Conn(ctx).Exec(ctx, stmt); err != nil {
+				return err
+			}
+		}
+		rec := &recorder{inner: f.db.Conn(ctx)}
+		_, _ = store.New(rec).ListOpenCasesByDue(ctx, store.ListOpenCasesByDueParams{
+			TargetKinds: []string{}, Severities: []string{}, Categories: []string{}, MaxRows: 20,
+		})
+		if plan := f.explain(t, rec); !strings.Contains(plan, "cases_due") {
+			return fmt.Errorf("進行中案件依期限排未使用 cases_due：%s", plan)
+		}
+		return nil
+	}))
+}
+
 func (f *fixture) seedHistory(t *testing.T, accounts, historical, timed, open, expiredRisk, revokedRisk int) {
 	t.Helper()
 	ctx := context.Background()

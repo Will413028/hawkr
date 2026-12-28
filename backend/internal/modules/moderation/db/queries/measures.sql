@@ -378,15 +378,6 @@ FROM moderation.measures m
 WHERE m.id = r.measure_id AND r.measure_id = ANY(sqlc.arg(measure_ids)::uuid[]) AND r.kind = 'REMEDIATION' AND r.state = 'PENDING'
 RETURNING r.*;
 
--- name: MeasuresWithEndedRemediation :many
-SELECT m.*
-FROM moderation.measures m
-WHERE m.status = 'ENFORCED' AND m.kind = 'SUSPENSION' AND m.id <> ALL(sqlc.arg(active_ids)::uuid[])
-  AND (sqlc.narg(account_id)::bigint IS NULL OR m.account_id = sqlc.narg(account_id))
-  AND EXISTS (SELECT 1 FROM moderation.measure_requests r WHERE r.measure_id = m.id AND r.kind = 'REMEDIATION' AND r.state = 'PENDING')
-ORDER BY m.id;
-
-
 -- name: AccountMeasures :many
 SELECT m.*
 FROM moderation.measures m

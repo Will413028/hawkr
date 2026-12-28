@@ -46,12 +46,10 @@ CREATE TABLE moderation.cases (
 CREATE UNIQUE INDEX cases_one_open_content ON moderation.cases (target_kind, content_id) WHERE closed_at IS NULL AND content_id IS NOT NULL;
 CREATE UNIQUE INDEX cases_one_open_buyer ON moderation.cases (subject_buyer_id) WHERE closed_at IS NULL AND target_kind = 'BUYER';
 CREATE UNIQUE INDEX cases_one_open_store ON moderation.cases (subject_store_id) WHERE closed_at IS NULL AND target_kind = 'STORE';
-CREATE INDEX cases_due ON moderation.cases (due_at, id) WHERE closed_at IS NULL AND paused_at IS NULL;
+CREATE INDEX cases_due ON moderation.cases (due_at, id) WHERE closed_at IS NULL;
 CREATE INDEX cases_subject_buyer ON moderation.cases (subject_buyer_id, opened_at DESC, id DESC) WHERE subject_buyer_id IS NOT NULL;
 CREATE INDEX cases_subject_store ON moderation.cases (subject_store_id, opened_at DESC, id DESC) WHERE subject_store_id IS NOT NULL;
-CREATE INDEX cases_open_by_time ON moderation.cases (opened_at, id) WHERE closed_at IS NULL;
 CREATE INDEX cases_by_time ON moderation.cases (opened_at DESC, id DESC);
-CREATE INDEX cases_by_due ON moderation.cases (due_at, id);
 CREATE INDEX cases_closed_by_time ON moderation.cases (closed_at) WHERE closed_at IS NOT NULL;
 
 CREATE TABLE moderation.reports (

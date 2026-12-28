@@ -144,7 +144,7 @@ func TestStatsMatchTheDatasetAfterRandomWrites(t *testing.T) {
 				break
 			}
 			delete(hidden, id)
-			_, err := f.module.Restore(ctx, social.RestoreInput{Target: social.Target{Kind: social.TargetComment, ID: id}, AdminID: 1, Reason: "誤判"})
+			_, err := f.module.Restore(ctx, social.RestoreInput{HideID: f.activeHide(t, id), Target: social.Target{Kind: social.TargetComment, ID: id}, AdminID: 1, Reason: "誤判"})
 			step("還原", ignoreNotFound(err))
 		case op == 7:
 			bi := pick()

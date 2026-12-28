@@ -132,9 +132,9 @@ func rotatedMAC(t *testing.T) *seal.MAC {
 	return mac
 }
 
-func fileData(t *testing.T, c seller.FileContent) []byte {
+func fileData(t *testing.T, c FileContent) []byte {
 	t.Helper()
-	return sellerfixture.FileData(t, c)
+	return sellerfixture.FileData(t, seller.FileContent(c))
 }
 
 func wantViolation(t *testing.T, name string, err error, constraint string) {

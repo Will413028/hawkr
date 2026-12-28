@@ -53,7 +53,7 @@ func TestHidePublishesContentHiddenOnceAndRestorePublishesContentRestored(t *tes
 	hidden, restored := recordEvents[social.ContentHidden](f), recordEvents[social.ContentRestored](f)
 	_, buyerID, target := f.hideableComment(t)
 	enforcement, deadline := uuid.NewV7(), time.Date(2027, 6, 1, 0, 0, 0, 0, time.UTC)
-	in := social.HideInput{EnforcementID: enforcement, AppealDeadline: deadline, Target: target, Category: "SPAM", Text: "管理員自由文字", SourceRef: "moderation:case:7", AdminID: 5}
+	in := social.HideInput{EnforcementID: enforcement, AppealDeadline: deadline, Target: target, Category: "SPAM", Text: "管理員自由文字", AdminID: 5}
 	h := mustV[social.Hide](t)(f.module.Hide(ctx, in))
 	got := hidden.all()
 	if len(got) != 1 {
@@ -61,19 +61,19 @@ func TestHidePublishesContentHiddenOnceAndRestorePublishesContentRestored(t *tes
 	}
 	e := got[0]
 	if e.SanctionID != h.ID || e.Target != target || e.Author != (social.Actor{Kind: social.ActorBuyer, ID: buyerID}) || e.Category != policy.Spam ||
-		e.SourceRef != "moderation:case:7" || e.EnforcementID != enforcement || !e.AppealDeadline.Equal(deadline) || e.EventID == uuid.Nil() || e.OccurredAt.IsZero() {
+		e.EnforcementID != enforcement || !e.AppealDeadline.Equal(deadline) || e.EventID == uuid.Nil() || e.OccurredAt.IsZero() {
 		t.Fatalf("event=%+v hide=%+v", e, h)
 	}
 	if again := mustV[social.Hide](t)(f.module.Hide(ctx, in)); again.Created || len(hidden.all()) != 1 {
 		t.Fatalf("冪等的重複隱藏不得再發事件：%+v events=%d", again, len(hidden.all()))
 	}
-	r := mustV[social.Hide](t)(f.module.Restore(ctx, social.RestoreInput{EnforcementID: enforcement, Target: target, AdminID: 5, Reason: "誤判", SourceRef: "moderation:case:7", Cause: policy.RestoreAppealAccepted}))
+	r := mustV[social.Hide](t)(f.module.Restore(ctx, social.RestoreInput{HideID: f.activeHide(t, target.ID), EnforcementID: enforcement, Target: target, AdminID: 5, Reason: "誤判", Cause: policy.RestoreAppealAccepted}))
 	gotR := restored.all()
 	if len(gotR) != 1 {
 		t.Fatalf("restored events=%d", len(gotR))
 	}
 	er := gotR[0]
-	if er.SanctionID != r.ID || er.SanctionID != h.ID || er.Target != target || er.Author.ID != buyerID || er.Category != policy.Spam || er.SourceRef != "moderation:case:7" || er.EnforcementID != enforcement || er.Cause != policy.RestoreAppealAccepted {
+	if er.SanctionID != r.ID || er.SanctionID != h.ID || er.Target != target || er.Author.ID != buyerID || er.Category != policy.Spam || er.EnforcementID != enforcement || er.Cause != policy.RestoreAppealAccepted {
 		t.Fatalf("event=%+v", er)
 	}
 }
@@ -99,7 +99,7 @@ func TestRestoreEventFailureRollsBackTheRestore(t *testing.T) {
 	events.Subscribe(f.bus, func(context.Context, social.ContentRestored) error { return errors.New("reject") })
 	c, _, target := f.hideableComment(t)
 	mustV[social.Hide](t)(f.module.Hide(ctx, social.HideInput{Target: target, Category: "SPAM", AdminID: 5}))
-	if _, err := f.module.Restore(ctx, social.RestoreInput{Target: target, AdminID: 5, Reason: "誤判"}); err == nil {
+	if _, err := f.module.Restore(ctx, social.RestoreInput{HideID: f.activeHide(t, target.ID), Target: target, AdminID: 5, Reason: "誤判"}); err == nil {
 		t.Fatal("event failure lost")
 	}
 	if n := f.scalar(t, "SELECT count(*) FROM social.hides WHERE comment_id = $1 AND restored_at IS NULL", c.ID); n != 1 {

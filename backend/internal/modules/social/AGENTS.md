@@ -33,7 +33,7 @@ schema `social`（`db/schema.sql`；函式與 trigger 在 `db/objects.sql`，沒
 
 ## 不負責
 
-- 檢舉、案件與處置：moderation；social 只存隱藏的紀錄，案件以不透明的 `source_ref` 參照。
+- 檢舉、案件與處置：moderation；social 只存隱藏的紀錄，認定以隱藏紀錄 ID（`hide_id`）指向它、也以它還原。
 - 通知：本模組只發事件（notification 模組訂閱；`CommentForRelay` 目前無呼叫端）；代行排程的到點工作與授權在 delegation，social 不 import delegation。
 - 店家與買家的名稱、頭像：讀取時由 seller、buyer 批次補，social 不存快照。
 

@@ -343,7 +343,7 @@ func (s *Service) CreateAuthorityOrder(ctx context.Context, in sanction.CreateAu
 				continue
 			}
 			row, err := s.d.Stores.StoreStanding(ctx, *t.StoreID)
-			if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.AccountID != t.AccountID) {
+			if apperr.KindOf(err) == apperr.KindNotFound || (err == nil && row.AccountID != t.AccountID) {
 				return invalidOn(targetField(i, "StoreID"), text.AuthorityOrderTargetStoreMismatch())
 			}
 			if err != nil {

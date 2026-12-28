@@ -16,7 +16,7 @@ schema `moderation`（表在 `db/schema.sql`，發布的函式與複合型別在
 
 - 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名與 River 登記。
 - `internal/model` 型別與值域；`report` 送出；`handle` 處理與結案；`retention` 檢舉說明與冪等紀錄的保存、買家刪除與店家退場時的冪等紀錄清除；`text` 伺服器句子（`make uitext`）；`view` 讀取與轉換；`store` 是 sqlc；`sanction` 型別；`ledger` 只寫列；`measure`、`governance` 見其 `AGENTS.md`。`buyermeasure` 買家處分與申覆。`repost` 重刊比對的排程與處置（`RepostQueue`、`Repost`，不變量見其 `AGENTS.md`）。`Retention`（`NewRetention`）是 worker 與事件組裝用的子集，不需要 social、seller。
-- 依賴圖的唯一來源是 `internal/arch/modules.go`；依賴 catalog、social、review、im、seller、identity、media、payment、buyer、ordering、`internal/platform/preservation`；不依賴 notification。
+- 依賴圖（模組之間與本模組子套件之間）的唯一來源是 `internal/arch/modules.go`；不依賴 notification。
 
 ## 不變量
 

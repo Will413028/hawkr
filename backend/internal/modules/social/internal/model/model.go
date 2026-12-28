@@ -17,8 +17,6 @@ const (
 
 	MaxHideReasonRunes = 500
 
-	MaxSourceRefRunes = 200
-
 	PreviewMaxRunes = 100
 )
 
@@ -302,18 +300,16 @@ type HideInput struct {
 	Target         Target
 	Category       string
 	Text           string
-	SourceRef      string
 	AdminID        int64
 }
 
 type RestoreInput struct {
+	HideID        uuid.UUID
 	EnforcementID uuid.UUID
 	Target        Target
 	AdminID       int64
 	Reason        string
 	Cause         policy.RestoreCause
-
-	SourceRef string
 }
 
 type Hide struct {
@@ -321,7 +317,6 @@ type Hide struct {
 	Target     Target
 	Category   string
 	Text       string
-	SourceRef  string
 	AdminID    int64
 	HiddenAt   time.Time
 	RestoredAt *time.Time

@@ -4,8 +4,6 @@ import (
 	"context"
 	"strings"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -24,7 +22,7 @@ func CheckEvidenceTokens(l uitext.Locale, tokens []string) error {
 	return nil
 }
 
-func ConfirmEvidence(ctx context.Context, m seller.Media, uploader media.Uploader, tokens []string) ([]Evidence, error) {
+func ConfirmEvidence(ctx context.Context, m Media, uploader media.Uploader, tokens []string) ([]Evidence, error) {
 	items := make([]media.ConfirmItem, len(tokens))
 	for i, token := range tokens {
 		items[i] = media.ConfirmItem{Field: apperr.IndexedField("EvidenceTokens", i), Token: strings.TrimSpace(token)}

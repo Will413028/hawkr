@@ -17,7 +17,8 @@ type TerminationClosedStore = model.TerminationClosedStore
 type Media = model.Media
 
 func (m *Module) StoreStanding(ctx context.Context, storeID int64) (StoreStanding, error) {
-	return m.stores.Store(ctx, storeID)
+	standing, err := m.stores.Store(ctx, storeID)
+	return standing, model.Error(ctx, err)
 }
 
 func (m *Module) StoreStandings(ctx context.Context, storeIDs []int64) (map[int64]StoreStanding, error) {
@@ -37,7 +38,8 @@ func (m *Module) StoreView(ctx context.Context, storeID int64, now time.Time) (S
 }
 
 func (m *Module) LockStoreAccount(ctx context.Context, storeID int64) (StoreStanding, error) {
-	return m.stores.LockStoreAccount(ctx, storeID)
+	standing, err := m.stores.LockStoreAccount(ctx, storeID)
+	return standing, model.Error(ctx, err)
 }
 
 func (m *Module) LockAccountStores(ctx context.Context, accountIDs []int64) error {

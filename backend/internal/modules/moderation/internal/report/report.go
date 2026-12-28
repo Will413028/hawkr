@@ -70,7 +70,7 @@ type Deps struct {
 	DB      *db.DB
 	Catalog Catalog
 	Orders  Orders
-	Media   seller.Media
+	Media   sanction.Media
 	Events  *events.Bus
 	Social  *social.Module
 	Review  Reviews

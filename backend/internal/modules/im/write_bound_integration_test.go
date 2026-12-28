@@ -35,7 +35,7 @@ func TestWriteTxBeyondTheBoundFails(t *testing.T) {
 		}},
 		{"Hide", lockMessage, msg, func() error { _, err := f.m.Hide(ctx, f.hideInput(msg)); return err }},
 		{"Restore", lockMessage, msg, func() error {
-			_, err := f.m.Restore(ctx, im.RestoreInput{MessageID: msg, AdminID: 1, Reason: "restored"})
+			_, err := f.m.Restore(ctx, im.RestoreInput{HideID: f.activeHide(t, msg), MessageID: msg, AdminID: 1, Reason: "restored"})
 			return err
 		}},
 		{"MarkRead", lockConversation, conv, func() error { return f.m.MarkRead(ctx, conv, store, 1) }},

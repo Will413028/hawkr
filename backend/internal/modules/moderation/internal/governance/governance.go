@@ -21,7 +21,7 @@ type Deps struct {
 	DB     *db.DB
 	Audit  *adminaudit.Log
 	Events *events.Bus
-	Media  seller.Media
+	Media  sanction.Media
 
 	Identity Accounts
 	Stores   *seller.Module

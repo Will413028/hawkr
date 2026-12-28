@@ -17,6 +17,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
@@ -507,3 +509,16 @@ func (s storeBlocksFromTable) StoreBlocksBuyer(ctx context.Context, storeID, buy
 }
 
 func ptr[T any](v T) *T { return &v }
+
+func (f *fixture) activeHide(t *testing.T, contentID uuid.UUID) uuid.UUID {
+	t.Helper()
+	var id uuid.UUID
+	err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT id FROM social.hides WHERE (comment_id = $1 OR forum_entry_id = $1) AND restored_at IS NULL", contentID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.NewV7()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}

@@ -136,19 +136,6 @@
       "message": "找不到這則評價",
       "description": "隱藏或還原的評價不存在。"
     },
-    "hide.source_mismatch": {
-      "message": "這則評價目前的隱藏不是由這個案件造成的，不能由它還原",
-      "description": "依案件還原時，未還原的隱藏來源參照與案件不同。"
-    },
-    "hide.source_ref_too_long": {
-      "message": "來源參照不可超過 {max} 個字",
-      "params": {
-        "max": {
-          "type": "integer"
-        }
-      },
-      "description": "來源參照超過上限。max 是 model.MaxSourceRefRunes。"
-    },
     "hide.text_invalid": {
       "message": "文字不是有效的內容",
       "description": "隱藏理由、來源參照或還原原因不是有效的 UTF-8。"

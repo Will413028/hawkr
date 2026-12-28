@@ -29,7 +29,6 @@ const (
 
 	MaxStoreRatingStatsBatch = 100
 	MaxHideReasonRunes       = 500
-	MaxSourceRefRunes        = 200
 )
 
 type Reason string
@@ -183,18 +182,16 @@ type HideInput struct {
 	ReviewID       uuid.UUID
 	Category       string
 	Text           string
-	SourceRef      string
 	AdminID        int64
 }
 
 type RestoreInput struct {
+	HideID        uuid.UUID
 	EnforcementID uuid.UUID
 	ReviewID      uuid.UUID
 	AdminID       int64
 	Reason        string
 	Cause         policy.RestoreCause
-
-	SourceRef string
 }
 
 type HiddenContent struct {
@@ -210,7 +207,6 @@ type Hide struct {
 	ReviewID   uuid.UUID
 	Category   string
 	Text       string
-	SourceRef  string
 	AdminID    int64
 	HiddenAt   time.Time
 	RestoredAt *time.Time
@@ -257,7 +253,6 @@ type ReviewHidden struct {
 	ReviewID       uuid.UUID
 	BuyerID        int64
 	Category       policy.Category
-	SourceRef      string
 	EnforcementID  uuid.UUID
 	AppealDeadline time.Time
 }
@@ -269,7 +264,6 @@ type ReviewRestored struct {
 	ReviewID      uuid.UUID
 	BuyerID       int64
 	Category      policy.Category
-	SourceRef     string
 	EnforcementID uuid.UUID
 	Cause         policy.RestoreCause
 }

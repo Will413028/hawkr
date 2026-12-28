@@ -142,6 +142,8 @@ func TestCasesRejectsInvalidFilterAndPageSize(t *testing.T) {
 		"狀態不合法":   {State: "REOPENED"},
 		"對象種類不合法": {TargetKinds: []TargetKind{"CHAT"}},
 		"排序不合法":   {Order: "NEWEST"},
+		"全部依期限排":  {Order: CaseOrderDueTime},
+		"已結案依期限排": {State: CaseClosed, Order: CaseOrderDueTime},
 	} {
 		if _, err := f.module.Cases(ctx, fl, nil, 0); kindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：err = %v", name, err)
@@ -176,15 +178,5 @@ func TestDecideWritesTheAdminAuditRecordInTheSameTransaction(t *testing.T) {
 	}
 	if _, err := f.module.DecideCase(context.Background(), DecideInput{CaseID: c.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9}, Decision: DecisionNoViolation}); kindOf(err) != apperr.KindInternal {
 		t.Fatalf("沒有 Actor.Action 是接線錯誤（internal）：err = %v", err)
-	}
-}
-
-func TestCaseListingHasAnIndexPerStateQuery(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	for _, name := range []string{"cases_open_by_time", "cases_by_time"} {
-		if n := f.count(t, "SELECT count(*) FROM pg_indexes WHERE schemaname = 'moderation' AND tablename = 'cases' AND indexname = $1", name); n != 1 {
-			t.Errorf("缺索引 %s", name)
-		}
 	}
 }

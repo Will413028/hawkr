@@ -1,0 +1,121 @@
+{
+ "mutants": [
+  {
+   "id": "end-notice-leaves-the-remediation-pending",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/moderation/internal/measure/suspension.go",
+   "old": "s.closeEndedRemediations(ctx, q, []store.ModerationMeasure{row}, now)",
+   "new": "s.closeEndedRemediations(ctx, q, nil, now)",
+   "test": "internal/modules/moderation ^TestTheEndNoticeClosesAPendingRemediationOfTheExpiredMeasure$",
+   "why": "到期通知不結案待處理的解除請求"
+  },
+  {
+   "id": "end-notice-does-not-advance-the-measure-version",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/moderation/internal/measure/suspension.go",
+   "old": "if len(closed) > 0 {",
+   "new": "if len(closed) < 0 {",
+   "test": "internal/modules/moderation ^TestTheEndNoticeClosesAPendingRemediationOfTheExpiredMeasure$",
+   "why": "結案解除請求後後台 etag 沒有前進"
+  },
+  {
+   "id": "due-order-accepts-closed-cases",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/moderation/internal/view/view.go",
+   "old": "if order == model.CaseOrderDueTime && f.State != model.CaseOpen {",
+   "new": "if order == model.CaseOrderDueTime && f.State != model.CaseOpen && order == \"\" {",
+   "test": "internal/modules/moderation ^TestCasesRejectsInvalidFilterAndPageSize$",
+   "why": "依期限排接受非進行中的篩選"
+  },
+  {
+   "id": "due-order-query-cannot-use-the-partial-index",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/moderation/internal/store/moderation.sql.go",
+   "old": "WHERE c.closed_at IS NULL\n  AND (cardinality($1::text[]) = 0 OR c.target_kind = ANY($1::text[]))\n  AND ($2::bigint = 0 OR c.subject_store_id = $2::bigint)\n  AND ($3::bigint = 0 OR c.subject_buyer_id = $3::bigint)\n  AND (NOT $4::bool OR EXISTS (\n        SELECT 1 FROM moderation.case_inquiries i WHERE i.case_id = c.id AND i.reply_received_at IS NULL AND i.withdrawn_at IS NULL))\n  AND (cardinality($5::text[]) = 0 OR c.severity = ANY($5::text[]))\n  AND (cardinality($6::text[]) = 0 OR EXISTS (\n        SELECT 1 FROM moderation.reports r JOIN moderation.report_submissions s ON s.report_id = r.id\n        WHERE r.case_id = c.id AND s.category = ANY($6::text[])))\n  AND (c.due_at, c.id)",
+   "new": "WHERE (c.closed_at IS NULL OR c.closed_at IS NOT NULL)\n  AND (cardinality($1::text[]) = 0 OR c.target_kind = ANY($1::text[]))\n  AND ($2::bigint = 0 OR c.subject_store_id = $2::bigint)\n  AND ($3::bigint = 0 OR c.subject_buyer_id = $3::bigint)\n  AND (NOT $4::bool OR EXISTS (\n        SELECT 1 FROM moderation.case_inquiries i WHERE i.case_id = c.id AND i.reply_received_at IS NULL AND i.withdrawn_at IS NULL))\n  AND (cardinality($5::text[]) = 0 OR c.severity = ANY($5::text[]))\n  AND (cardinality($6::text[]) = 0 OR EXISTS (\n        SELECT 1 FROM moderation.reports r JOIN moderation.report_submissions s ON s.report_id = r.id\n        WHERE r.case_id = c.id AND s.category = ANY($6::text[])))\n  AND (c.due_at, c.id)",
+   "test": "internal/modules/moderation ^TestOpenCasesByDueTimeUsesTheDueIndex$",
+   "why": "期限排序查詢的條件不蘊含部分索引條件"
+  },
+  {
+   "id": "social-comment-restore-ignores-the-hide-id",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/social/internal/store/hides.sql.go",
+   "old": "WHERE comment_id = $4 AND restored_at IS NULL AND id = $5",
+   "new": "WHERE comment_id = $4 AND restored_at IS NULL AND $5::uuid IS NOT NULL",
+   "test": "internal/modules/social ^TestRestoringAnotherHideIDIsDistinctFromNotHidden$",
+   "why": "還原留言時不比對隱藏紀錄"
+  },
+  {
+   "id": "social-forum-restore-ignores-the-hide-id",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/social/internal/store/hides.sql.go",
+   "old": "WHERE forum_entry_id = $4 AND restored_at IS NULL AND id = $5",
+   "new": "WHERE forum_entry_id = $4 AND restored_at IS NULL AND $5::uuid IS NOT NULL",
+   "test": "internal/modules/social ^TestRestoringAnotherHideIDIsDistinctFromNotHidden$",
+   "why": "還原討論區留言時不比對隱藏紀錄"
+  },
+  {
+   "id": "review-restore-ignores-the-hide-id",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/store/hides.sql.go",
+   "old": "WHERE review_id = $4 AND restored_at IS NULL AND id = $5",
+   "new": "WHERE review_id = $4 AND restored_at IS NULL AND $5::uuid IS NOT NULL",
+   "test": "internal/modules/review ^TestRestoringAnotherHideIDLeavesTheReviewHidden$",
+   "why": "還原評價時不比對隱藏紀錄"
+  },
+  {
+   "id": "im-restore-ignores-the-hide-id",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/im/internal/store/hides.sql.go",
+   "old": "WHERE message_id = $4 AND restored_at IS NULL AND id = $5",
+   "new": "WHERE message_id = $4 AND restored_at IS NULL AND $5::uuid IS NOT NULL",
+   "test": "internal/modules/im ^TestRestoringAnotherHideIDIsDistinctFromNotHidden$",
+   "why": "還原訊息時不比對隱藏紀錄"
+  },
+  {
+   "id": "termination-effect-job-keeps-the-seller-prefix",
+   "stack": "go",
+   "file": "backend/internal/modules/moderation/internal/measure/termination.go",
+   "old": "return \"moderation.termination_effect\"",
+   "new": "return \"seller.termination_effect\"",
+   "test": "internal/arch ^TestEveryJobDeclaresHowItTreatsHolds$",
+   "why": "工作種類不以擁有模組為前綴"
+  },
+  {
+   "id": "missing-measure-reads-as-a-raw-store-error",
+   "stack": "go",
+   "file": "backend/internal/modules/moderation/internal/measure/measure.go",
+   "old": "return errMeasureNotFound(ctx)\n\t}\n\treturn err",
+   "new": "return err\n\t}\n\treturn err",
+   "test": "internal/modules/moderation/internal/measure ^TestAMissingMeasureRowReadsAsMeasureNotFound$",
+   "why": "讀本模組措施查無資料時沒有轉成本模組的錯誤"
+  },
+  {
+   "id": "seller-lock-store-account-leaks-the-raw-error",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/standing.go",
+   "old": "standing, err := m.stores.LockStoreAccount(ctx, storeID)\n\treturn standing, model.Error(ctx, err)",
+   "new": "standing, err := m.stores.LockStoreAccount(ctx, storeID)\n\treturn standing, err",
+   "test": "internal/modules/moderation ^TestStoreOwnershipIsTakenFromTheStore$",
+   "why": "seller 的公開方法沒有轉換自己的儲存錯誤"
+  },
+  {
+   "id": "missing-moderation-evidence-is-not-reported",
+   "stack": "go",
+   "file": "backend/internal/httpapi/internal/adminfile/adminfile.go",
+   "old": "errors.Is(err, moderation.ErrFileMissing):",
+   "new": "errors.Is(err, moderation.ErrFileMissing) && err == nil:",
+   "test": "internal/httpapi/moderation ^TestEvidenceEndpointsAuthorizeAdminsAndMapErrorsWithoutLeaking$",
+   "why": "moderation 的佐證遺失沒有回 404 與記錄"
+  },
+  {
+   "id": "buyer-measure-hash-ignores-the-case",
+   "stack": "go",
+   "file": "backend/internal/modules/moderation/internal/buyermeasure/buyermeasure.go",
+   "old": "endsAt, strconv.FormatBool(in.Period.UntilLifted), caseID)",
+   "new": "endsAt, strconv.FormatBool(in.Period.UntilLifted), caseID[:0])",
+   "test": "internal/modules/moderation/internal/buyermeasure ^TestRequestHashCoversEveryRequestField$",
+   "why": "冪等雜湊沒有納入案件"
+  }
+ ]
+}

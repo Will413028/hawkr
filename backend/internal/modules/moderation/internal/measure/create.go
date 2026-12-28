@@ -422,11 +422,11 @@ func (s *Service) createContentMatchInTx(ctx context.Context, input sanction.Cre
 	q := store.New(s.d.DB.Conn(ctx))
 	target, err := s.d.Stores.StoreStanding(ctx, input.StoreID)
 	if err != nil {
-		return sanction.CreateMeasureResult{}, seller.StoreError(ctx, err)
+		return sanction.CreateMeasureResult{}, err
 	}
 	root, err := q.MeasureByID(ctx, input.DerivedFromMeasureID)
 	if err != nil {
-		return sanction.CreateMeasureResult{}, seller.StoreError(ctx, err)
+		return sanction.CreateMeasureResult{}, measureReadError(ctx, err)
 	}
 	if !sellerLocksHeld {
 		accounts := []int64{target.AccountID, root.AccountID}
@@ -437,11 +437,11 @@ func (s *Service) createContentMatchInTx(ctx context.Context, input sanction.Cre
 		}
 		target, err = s.d.Stores.StoreStanding(ctx, input.StoreID)
 		if err != nil {
-			return sanction.CreateMeasureResult{}, seller.StoreError(ctx, err)
+			return sanction.CreateMeasureResult{}, err
 		}
 		root, err = q.MeasureByID(ctx, input.DerivedFromMeasureID)
 		if err != nil {
-			return sanction.CreateMeasureResult{}, seller.StoreError(ctx, err)
+			return sanction.CreateMeasureResult{}, measureReadError(ctx, err)
 		}
 	}
 	if root.Status != string(sanction.MeasureStatusEnforced) || root.Kind != string(sanction.MeasureContentTakedown) || root.LeadFindingID == nil {
@@ -803,7 +803,7 @@ func (s *Service) lockStints(ctx context.Context, q *store.Queries, in sanction.
 	}
 	owner, err := s.d.Stores.StoreStanding(ctx, in.StoreID)
 	if err != nil {
-		return seller.StoreStanding{}, seller.StoreError(ctx, err)
+		return seller.StoreStanding{}, err
 	}
 	accounts := []int64{owner.AccountID}
 	if t := in.Termination; t != nil && t.SourceMeasureID != nil {
@@ -826,7 +826,7 @@ func (s *Service) lockStints(ctx context.Context, q *store.Queries, in sanction.
 	}
 	locked, err := s.d.Stores.StoreStanding(ctx, in.StoreID)
 	if err != nil {
-		return seller.StoreStanding{}, seller.StoreError(ctx, err)
+		return seller.StoreStanding{}, err
 	}
 	return locked, nil
 }

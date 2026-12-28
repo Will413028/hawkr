@@ -55,7 +55,7 @@ func TestResendAfterTheContentIsHiddenReturnsTheExistingReport(t *testing.T) {
 	reporter, _ := f.newBuyer(t)
 	first := f.submit(t, reporter, commentTarget(w.comment), policy.Spam)
 	mustV[social.Hide](t)(f.social.Hide(context.Background(), social.HideInput{
-		Target: social.Target{Kind: social.TargetComment, ID: w.comment.ID}, Category: string(policy.Spam), Text: "隱藏", SourceRef: "test", AdminID: 9,
+		Target: social.Target{Kind: social.TargetComment, ID: w.comment.ID}, Category: string(policy.Spam), Text: "隱藏", AdminID: 9,
 	}))
 	again, err := f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam})
 	if err != nil || again.Created || again.Report.ID != first.Report.ID {

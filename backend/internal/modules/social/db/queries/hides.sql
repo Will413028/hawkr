@@ -1,14 +1,14 @@
 
 -- name: InsertCommentHide :one
-INSERT INTO social.hides (id, comment_id, reason_category, reason_text, source_ref, admin_id, hidden_at)
-VALUES (sqlc.arg(id), sqlc.arg(comment_id), sqlc.arg(reason_category), sqlc.arg(reason_text), sqlc.narg(source_ref), sqlc.arg(admin_id), sqlc.arg(now))
+INSERT INTO social.hides (id, comment_id, reason_category, reason_text, admin_id, hidden_at)
+VALUES (sqlc.arg(id), sqlc.arg(comment_id), sqlc.arg(reason_category), sqlc.arg(reason_text), sqlc.arg(admin_id), sqlc.arg(now))
 ON CONFLICT (comment_id) WHERE restored_at IS NULL AND comment_id IS NOT NULL
 DO UPDATE SET comment_id = EXCLUDED.comment_id
 RETURNING *;
 
 -- name: InsertForumEntryHide :one
-INSERT INTO social.hides (id, forum_entry_id, reason_category, reason_text, source_ref, admin_id, hidden_at)
-VALUES (sqlc.arg(id), sqlc.arg(forum_entry_id), sqlc.arg(reason_category), sqlc.arg(reason_text), sqlc.narg(source_ref), sqlc.arg(admin_id), sqlc.arg(now))
+INSERT INTO social.hides (id, forum_entry_id, reason_category, reason_text, admin_id, hidden_at)
+VALUES (sqlc.arg(id), sqlc.arg(forum_entry_id), sqlc.arg(reason_category), sqlc.arg(reason_text), sqlc.arg(admin_id), sqlc.arg(now))
 ON CONFLICT (forum_entry_id) WHERE restored_at IS NULL AND forum_entry_id IS NOT NULL
 DO UPDATE SET forum_entry_id = EXCLUDED.forum_entry_id
 RETURNING *;
@@ -16,20 +16,14 @@ RETURNING *;
 -- name: RestoreCommentHide :one
 UPDATE social.hides
 SET restored_at = sqlc.arg(now), restored_by = sqlc.arg(admin_id), restore_reason = sqlc.arg(reason)
-WHERE comment_id = sqlc.arg(comment_id) AND restored_at IS NULL AND (sqlc.narg(source_ref)::text IS NULL OR source_ref = sqlc.narg(source_ref)::text)
+WHERE comment_id = sqlc.arg(comment_id) AND restored_at IS NULL AND id = sqlc.arg(hide_id)
 RETURNING *;
 
 -- name: RestoreForumEntryHide :one
 UPDATE social.hides
 SET restored_at = sqlc.arg(now), restored_by = sqlc.arg(admin_id), restore_reason = sqlc.arg(reason)
-WHERE forum_entry_id = sqlc.arg(forum_entry_id) AND restored_at IS NULL AND (sqlc.narg(source_ref)::text IS NULL OR source_ref = sqlc.narg(source_ref)::text)
+WHERE forum_entry_id = sqlc.arg(forum_entry_id) AND restored_at IS NULL AND id = sqlc.arg(hide_id)
 RETURNING *;
-
--- name: HasActiveCommentHide :one
-SELECT EXISTS (SELECT 1 FROM social.hides WHERE comment_id = sqlc.arg(comment_id) AND restored_at IS NULL);
-
--- name: HasActiveForumEntryHide :one
-SELECT EXISTS (SELECT 1 FROM social.hides WHERE forum_entry_id = sqlc.arg(forum_entry_id) AND restored_at IS NULL);
 
 -- name: HiddenContentByHideIDs :many
 SELECT h.id AS hide_id, c.id AS content_id, 'COMMENT'::text AS content_kind, c.post_id, 0::bigint AS store_id,

@@ -216,7 +216,7 @@ func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureI
 	}
 	locked, err := s.d.Stores.StoreStanding(ctx, *row.StoreID)
 	if err != nil {
-		return seller.StoreStanding{}, row, seller.StoreError(ctx, err)
+		return seller.StoreStanding{}, row, err
 	}
 	s.hooks.locked()
 	return locked, row, nil

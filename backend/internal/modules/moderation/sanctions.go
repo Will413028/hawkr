@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retention"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -89,7 +90,7 @@ type sanctionsPorts struct {
 	Catalog      *catalog.Module
 	Identity     *identity.Module
 	Buyer        *buyer.Module
-	Media        seller.Media
+	Media        sanction.Media
 	Payment      *payment.Module
 	Calendar     calendar
 	ContentMatch measure.ContentMatch
@@ -153,10 +154,6 @@ func (s *Sanctions) EffectTermination(ctx context.Context, measureID uuid.UUID) 
 
 func (s *Sanctions) ReconcileTerminations(ctx context.Context) (int, error) {
 	return s.measure.ReconcileTerminations(ctx)
-}
-
-func (s *Sanctions) CloseEndedMeasureRequests(ctx context.Context) (int, error) {
-	return s.measure.CloseEndedRequests(ctx)
 }
 
 func (s *Sanctions) OnAccountDeleted(ctx context.Context, e identity.AccountDeleted) error {

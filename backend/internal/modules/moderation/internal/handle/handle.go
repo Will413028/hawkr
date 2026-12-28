@@ -38,8 +38,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-const SourceRefPrefix = "moderation:case:"
-
 type Reviews interface {
 	Hide(ctx context.Context, in review.HideInput) (review.Hide, error)
 	Restore(ctx context.Context, in review.RestoreInput) (review.Hide, error)
@@ -362,7 +360,6 @@ type caseEvidence struct {
 }
 
 func (s *Service) apply(ctx context.Context, q *store.Queries, c model.Case, in model.DecideInput, res *applied) error {
-	ref := SourceRefPrefix + c.ID.String()
 	author, owner, err := s.author(ctx, q, c, res)
 	if err != nil {
 		return err
@@ -376,7 +373,7 @@ func (s *Service) apply(ctx context.Context, q *store.Queries, c model.Case, in 
 			return errContentGone()
 		}
 		finding := newHideFinding(s.d.Now().UTC())
-		hidden, err := s.hide(ctx, c, in, ref, finding)
+		hidden, err := s.hide(ctx, c, in, finding)
 		if err != nil {
 			return err
 		}
@@ -581,20 +578,20 @@ type hidden struct {
 	id    uuid.UUID
 }
 
-func (s *Service) hide(ctx context.Context, c model.Case, in model.DecideInput, ref string, finding pendingFinding) (hidden, error) {
+func (s *Service) hide(ctx context.Context, c model.Case, in model.DecideInput, finding pendingFinding) (hidden, error) {
 	var out hidden
 	var created bool
 	var err error
 	switch c.Target.Kind {
 	case model.TargetReview:
 		var h review.Hide
-		h, err = s.d.Review.Hide(ctx, review.HideInput{ReviewID: c.Target.ContentID, Category: string(in.Category), Text: in.Text, SourceRef: ref, AdminID: in.Actor.AdminID,
+		h, err = s.d.Review.Hide(ctx, review.HideInput{ReviewID: c.Target.ContentID, Category: string(in.Category), Text: in.Text, AdminID: in.Actor.AdminID,
 			EnforcementID: finding.id, AppealDeadline: finding.appealDeadline(),
 		})
 		out, created = hidden{owner: "REVIEW", id: h.ID}, h.Created
 	case model.TargetChatMessage:
 		var h im.Hide
-		h, err = s.d.IM.Hide(ctx, im.HideInput{MessageID: c.Target.ContentID, Category: string(in.Category), Text: in.Text, SourceRef: ref, AdminID: in.Actor.AdminID,
+		h, err = s.d.IM.Hide(ctx, im.HideInput{MessageID: c.Target.ContentID, Category: string(in.Category), Text: in.Text, AdminID: in.Actor.AdminID,
 			EnforcementID: finding.id, AppealDeadline: finding.appealDeadline(),
 		})
 		out, created = hidden{owner: "IM", id: h.ID}, h.Created
@@ -602,7 +599,7 @@ func (s *Service) hide(ctx context.Context, c model.Case, in model.DecideInput, 
 		var h social.Hide
 		h, err = s.d.Social.Hide(ctx, social.HideInput{
 			Target:   social.Target{Kind: social.TargetKind(c.Target.Kind), ID: c.Target.ContentID},
-			Category: string(in.Category), Text: in.Text, SourceRef: ref, AdminID: in.Actor.AdminID,
+			Category: string(in.Category), Text: in.Text, AdminID: in.Actor.AdminID,
 			EnforcementID: finding.id, AppealDeadline: finding.appealDeadline(),
 		})
 		out, created = hidden{owner: "SOCIAL", id: h.ID}, h.Created
@@ -717,7 +714,7 @@ func (s *Service) RevokeHide(ctx context.Context, in model.RevokeHideInput) (mod
 			return fmt.Errorf("moderation：讀取案件 %s：%w", *finding.CaseID, err)
 		}
 		c := view.Case(row)
-		restored, err := s.restore(ctx, c, in, "")
+		restored, err := s.restore(ctx, c, *finding.HideID, in, "")
 		if err != nil {
 			return err
 		}
@@ -758,17 +755,16 @@ func (s *Service) RevokeHide(ctx context.Context, in model.RevokeHideInput) (mod
 	return out, err
 }
 
-func (s *Service) restore(ctx context.Context, c model.Case, in model.RevokeHideInput, cause policy.RestoreCause) (bool, error) {
-	ref := SourceRefPrefix + c.ID.String()
+func (s *Service) restore(ctx context.Context, c model.Case, hideID uuid.UUID, in model.RevokeHideInput, cause policy.RestoreCause) (bool, error) {
 	var err error
 	switch c.Target.Kind {
 	case model.TargetReview:
-		_, err = s.d.Review.Restore(ctx, review.RestoreInput{ReviewID: c.Target.ContentID, AdminID: in.Actor.AdminID, Reason: in.Reason, SourceRef: ref, Cause: cause, EnforcementID: in.ViolationID})
+		_, err = s.d.Review.Restore(ctx, review.RestoreInput{ReviewID: c.Target.ContentID, AdminID: in.Actor.AdminID, Reason: in.Reason, HideID: hideID, Cause: cause, EnforcementID: in.ViolationID})
 	case model.TargetChatMessage:
-		_, err = s.d.IM.Restore(ctx, im.RestoreInput{MessageID: c.Target.ContentID, AdminID: in.Actor.AdminID, Reason: in.Reason, SourceRef: ref, Cause: cause, EnforcementID: in.ViolationID})
+		_, err = s.d.IM.Restore(ctx, im.RestoreInput{MessageID: c.Target.ContentID, AdminID: in.Actor.AdminID, Reason: in.Reason, HideID: hideID, Cause: cause, EnforcementID: in.ViolationID})
 	case model.TargetComment, model.TargetForumEntry:
 		_, err = s.d.Social.Restore(ctx, social.RestoreInput{
-			Target: social.Target{Kind: social.TargetKind(c.Target.Kind), ID: c.Target.ContentID}, AdminID: in.Actor.AdminID, Reason: in.Reason, SourceRef: ref, Cause: cause, EnforcementID: in.ViolationID,
+			Target: social.Target{Kind: social.TargetKind(c.Target.Kind), ID: c.Target.ContentID}, AdminID: in.Actor.AdminID, Reason: in.Reason, HideID: hideID, Cause: cause, EnforcementID: in.ViolationID,
 		})
 	case model.TargetPost, model.TargetBuyer, model.TargetReviewReply, model.TargetProduct, model.TargetStore:
 		return false, apperr.ForUser(apperr.KindFailedPrecondition, text.RevokeHideNotHide())
@@ -784,7 +780,14 @@ func (s *Service) RestoreHidden(ctx context.Context, caseID, violationID uuid.UU
 	if err != nil {
 		return fmt.Errorf("moderation：讀取案件 %s：%w", caseID, err)
 	}
-	_, err = s.restore(ctx, view.Case(row), model.RevokeHideInput{ViolationID: violationID, Actor: adminaudit.Actor{AdminID: adminID}, Reason: reason}, policy.RestoreAppealAccepted)
+	finding, err := store.New(s.d.DB.Conn(ctx)).ViolationForHide(ctx, violationID)
+	if err != nil {
+		return fmt.Errorf("moderation：讀取認定 %s：%w", violationID, err)
+	}
+	if finding.HideID == nil {
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.RevokeHideNotHide())
+	}
+	_, err = s.restore(ctx, view.Case(row), *finding.HideID, model.RevokeHideInput{ViolationID: violationID, Actor: adminaudit.Actor{AdminID: adminID}, Reason: reason}, policy.RestoreAppealAccepted)
 	return err
 }
 

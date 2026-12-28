@@ -122,7 +122,7 @@ func TestHideAndRestoreSerializeWithDelete(t *testing.T) {
 				return err
 			}
 			restore := func() error {
-				_, err := f.module.Restore(context.Background(), social.RestoreInput{Target: target, AdminID: 1, Reason: "誤判"})
+				_, err := f.module.Restore(context.Background(), social.RestoreInput{HideID: f.activeHide(t, target.ID), Target: target, AdminID: 1, Reason: "誤判"})
 				return err
 			}
 			op := hide
@@ -434,14 +434,14 @@ func TestModerationReasonsAreTrimmed(t *testing.T) {
 	b := f.newBuyer(t)
 	cm := mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(b), social.CommentInput{PostID: p.ID, Body: "留言"}))
 	target := social.Target{Kind: social.TargetComment, ID: cm.ID}
-	h := mustV[social.Hide](t)(f.module.Hide(ctx, social.HideInput{Target: target, Category: "SPAM", AdminID: 1, Text: "  廣告  ", SourceRef: " case-1\t"}))
-	if h.Text != "廣告" || h.SourceRef != "case-1" {
-		t.Fatalf("隱藏的理由與來源要去頭尾空白：%+v", h)
+	h := mustV[social.Hide](t)(f.module.Hide(ctx, social.HideInput{Target: target, Category: "SPAM", AdminID: 1, Text: "  廣告  "}))
+	if h.Text != "廣告" {
+		t.Fatalf("隱藏的理由要去頭尾空白：%+v", h)
 	}
-	if _, err := f.module.Restore(ctx, social.RestoreInput{Target: target, AdminID: 1, Reason: " \t　"}); kindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.Restore(ctx, social.RestoreInput{HideID: f.activeHide(t, target.ID), Target: target, AdminID: 1, Reason: " \t　"}); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("只有空白的還原原因：%v", err)
 	}
-	r := mustV[social.Hide](t)(f.module.Restore(ctx, social.RestoreInput{Target: target, AdminID: 1, Reason: " 誤判 "}))
+	r := mustV[social.Hide](t)(f.module.Restore(ctx, social.RestoreInput{HideID: f.activeHide(t, target.ID), Target: target, AdminID: 1, Reason: " 誤判 "}))
 	if f.scalar(t, "SELECT count(*) FROM social.hides WHERE id = $1 AND restore_reason = '誤判'", r.ID) != 1 {
 		t.Fatal("還原的原因要去頭尾空白")
 	}

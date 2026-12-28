@@ -44,9 +44,6 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in sanction.AssessRepost
 	}
 	q := store.New(s.d.DB.Conn(ctx))
 	owner, err := s.d.Stores.StoreStanding(ctx, in.StoreID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return sanction.AssessRepostResult{}, seller.StoreError(ctx, err)
-	}
 	if err != nil {
 		return sanction.AssessRepostResult{}, err
 	}
@@ -222,7 +219,7 @@ func (s *Service) LockRepostParties(ctx context.Context, storeID int64, candidat
 	q := store.New(s.d.DB.Conn(ctx))
 	owner, err := s.d.Stores.StoreStanding(ctx, storeID)
 	if err != nil {
-		return false, seller.StoreError(ctx, err)
+		return false, err
 	}
 	root, entry, found, err := repostSource(ctx, q, candidate)
 	if err != nil || !found {
@@ -394,13 +391,13 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 			}
 			source, err := q.MeasureByID(ctx, row.SourceMeasureID)
 			if err != nil {
-				return seller.StoreError(ctx, err)
+				return measureReadError(ctx, err)
 			}
 			var target store.ModerationMeasure
 			if row.MeasureID != nil {
 				target, err = q.MeasureByID(ctx, *row.MeasureID)
 				if err != nil {
-					return seller.StoreError(ctx, err)
+					return measureReadError(ctx, err)
 				}
 			}
 			var scope revokeScope
@@ -573,7 +570,7 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 		automatedDecision := sanction.AutomatedDecisionNot
 		lockedStore, err := s.d.Stores.StoreStanding(ctx, review.StoreID)
 		if err != nil {
-			return nil, seller.StoreError(ctx, err)
+			return nil, err
 		}
 		var evidenceRef *contentkind.EvidenceSnapshotRef
 		if review.EvidenceOwnerKind != nil && review.EvidenceSnapshotID != nil {

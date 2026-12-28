@@ -284,7 +284,8 @@ func TestReviewProjectsRatingToCatalogAsynchronouslyAndToleratesMissingProduct(t
 		t.Fatalf("Submit 後評分應為 (4.5, 2)：avg=%v count=%d", got.RatingAverage, got.ReviewCount)
 	}
 
-	if _, err := f.review.Hide(ctx, review.HideInput{ReviewID: r1.ID, AdminID: 9, Category: "SPAM", Text: "垃圾訊息"}); err != nil {
+	hidden, err := f.review.Hide(ctx, review.HideInput{ReviewID: r1.ID, AdminID: 9, Category: "SPAM", Text: "垃圾訊息"})
+	if err != nil {
 		t.Fatal(err)
 	}
 	f.runRatings(ctx)
@@ -296,7 +297,7 @@ func TestReviewProjectsRatingToCatalogAsynchronouslyAndToleratesMissingProduct(t
 		t.Fatalf("Hide 後評分應為 (4.0, 1)：avg=%v count=%d", got.RatingAverage, got.ReviewCount)
 	}
 
-	if _, err := f.review.Restore(ctx, review.RestoreInput{ReviewID: r1.ID, AdminID: 9, Reason: "誤判"}); err != nil {
+	if _, err := f.review.Restore(ctx, review.RestoreInput{HideID: hidden.ID, ReviewID: r1.ID, AdminID: 9, Reason: "誤判"}); err != nil {
 		t.Fatal(err)
 	}
 	f.runRatings(ctx)

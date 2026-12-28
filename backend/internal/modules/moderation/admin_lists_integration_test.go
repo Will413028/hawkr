@@ -68,6 +68,7 @@ func TestCasesFilterByEveryReportsCategoryAndBySeverity(t *testing.T) {
 	} {
 		for _, order := range []CaseOrder{CaseOrderCreateTime, CaseOrderDueTime} {
 			tc.filter.Order = order
+			tc.filter.State = CaseOpen
 			if got := f.caseIDs(t, tc.filter, 1); !sameIDSet(got, tc.want) {
 				t.Errorf("%s（%s）= %v，期望 %v", tc.name, order, got, tc.want)
 			}
@@ -86,12 +87,12 @@ func TestCasePagingKeepsSameTimeRowsWhileNewCasesArrive(t *testing.T) {
 	}
 	want := []uuid.UUID{report("一"), report("二"), report("三"), report("四")}
 	for _, order := range []CaseOrder{CaseOrderCreateTime, CaseOrderDueTime} {
-		page, err := f.module.Cases(context.Background(), CaseFilter{Order: order}, nil, int32(len(want)))
+		page, err := f.module.Cases(context.Background(), CaseFilter{State: CaseOpen, Order: order}, nil, int32(len(want)))
 		must(t, err)
 		if len(page.Cases) != len(want) || page.Next != nil {
 			t.Fatalf("%s 恰好一頁 = %+v", order, page)
 		}
-		if got := f.caseIDs(t, CaseFilter{Order: order}, 1); !sameIDSet(got, want) {
+		if got := f.caseIDs(t, CaseFilter{State: CaseOpen, Order: order}, 1); !sameIDSet(got, want) {
 			t.Fatalf("%s 同時間換頁 = %v，期望 %v", order, got, want)
 		}
 	}

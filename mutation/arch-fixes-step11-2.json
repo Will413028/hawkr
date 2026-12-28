@@ -58,9 +58,9 @@
    "id": "termination-reconcile-is-not-scheduled",
    "stack": "go",
    "file": "backend/internal/modules/moderation/internal/measure/jobs.go",
-   "old": "\t\triver.NewPeriodicJob(\n\t\t\triver.PeriodicInterval(time.Hour),\n\t\t\tfunc() (river.JobArgs, *river.InsertOpts) { return ReconcileTerminationsArgs{}, nil },\n\t\t\t&river.PeriodicJobOpts{ID: \"seller.reconcile_terminations\", RunOnStart: true},\n\t\t),\n",
-   "new": "",
-   "test": "internal/modules/moderation/internal/measure ^TestCloseEndedPeriodicConfiguration$",
+   "old": "\treturn []*river.PeriodicJob{\n\t\triver.NewPeriodicJob(\n\t\t\triver.PeriodicInterval(time.Hour),\n\t\t\tfunc() (river.JobArgs, *river.InsertOpts) { return ReconcileTerminationsArgs{}, nil },\n\t\t\t&river.PeriodicJobOpts{ID: \"moderation.reconcile_terminations\", RunOnStart: true},\n\t\t),\n\t}\n",
+   "new": "\t_ = time.Hour\n\treturn nil\n",
+   "test": "internal/modules/moderation/internal/measure ^TestTerminationReconcilePeriodicConfiguration$",
    "why": "終止生效的一次性工作遺失時，只有每小時的補救掃描能讓店家進入關閉。"
   },
   {

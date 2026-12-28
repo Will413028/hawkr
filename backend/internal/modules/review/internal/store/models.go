@@ -56,7 +56,6 @@ type ReviewHide struct {
 	ReviewID       uuid.UUID
 	ReasonCategory string
 	ReasonText     string
-	SourceRef      *string
 	AdminID        int64
 	HiddenAt       time.Time
 	RestoredAt     *time.Time

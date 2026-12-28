@@ -212,7 +212,7 @@ func TestHideAndRestoreNotifyOnlyAfterCommit(t *testing.T) {
 			t.Fatalf("%s：隱藏後要收到同 seq 的墓碑：%+v", name, up)
 		}
 	}
-	if _, err := f.m.Restore(ctx, im.RestoreInput{MessageID: sent.ID, AdminID: 1, Reason: "restored"}); err != nil {
+	if _, err := f.m.Restore(ctx, im.RestoreInput{HideID: f.activeHide(t, sent.ID), MessageID: sent.ID, AdminID: 1, Reason: "restored"}); err != nil {
 		t.Fatal(err)
 	}
 	for name, s := range map[string]*im.Subscription{"買家": buyerSub, "店家": storeSub} {

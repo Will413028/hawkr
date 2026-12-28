@@ -425,7 +425,10 @@ func (r Reader) Cases(ctx context.Context, f model.CaseFilter, after *model.Case
 		var rows []store.ModerationCase
 		var err error
 		if order == model.CaseOrderDueTime {
-			rows, err = q.ListCasesByDue(ctx, store.ListCasesByDueParams(params))
+			rows, err = q.ListOpenCasesByDue(ctx, store.ListOpenCasesByDueParams{
+				TargetKinds: params.TargetKinds, StoreID: params.StoreID, BuyerID: params.BuyerID, AwaitingSeller: params.AwaitingSeller,
+				Severities: params.Severities, Categories: params.Categories, AfterAt: params.AfterAt, AfterID: params.AfterID, MaxRows: params.MaxRows,
+			})
 		} else {
 			rows, err = q.ListCasesByOpened(ctx, params)
 		}
@@ -470,6 +473,9 @@ func caseListParams(f model.CaseFilter, after *model.CaseCursor) (store.ListCase
 	}
 	if !slices.Contains(model.CaseOrders(), order) {
 		return p, "", apperr.ForUser(apperr.KindInvalidInput, text.CaseListOrderInvalid()).On("Order")
+	}
+	if order == model.CaseOrderDueTime && f.State != model.CaseOpen {
+		return p, "", apperr.DeveloperOnly(apperr.KindInvalidInput, "due time order lists open cases only").On("Order")
 	}
 	p.Severities = make([]string, len(f.Severities))
 	for i, s := range f.Severities {

@@ -12,17 +12,6 @@ import (
 	"uuid"
 )
 
-const hasActiveHide = `-- name: HasActiveHide :one
-SELECT EXISTS (SELECT 1 FROM review.hides WHERE review_id = $1 AND restored_at IS NULL)
-`
-
-func (q *Queries) HasActiveHide(ctx context.Context, reviewID uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, hasActiveHide, reviewID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const hiddenContentByHideIDs = `-- name: HiddenContentByHideIDs :many
 SELECT h.id AS hide_id, r.id AS review_id, r.store_id, COALESCE(r.content, '')::text AS body, h.reason_text
 FROM review.hides h
@@ -65,11 +54,11 @@ func (q *Queries) HiddenContentByHideIDs(ctx context.Context, hideIds []uuid.UUI
 }
 
 const insertHide = `-- name: InsertHide :one
-INSERT INTO review.hides (id, review_id, reason_category, reason_text, source_ref, admin_id, hidden_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO review.hides (id, review_id, reason_category, reason_text, admin_id, hidden_at)
+VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (review_id) WHERE restored_at IS NULL
 DO UPDATE SET review_id = EXCLUDED.review_id
-RETURNING id, review_id, reason_category, reason_text, source_ref, admin_id, hidden_at, restored_at, restored_by, restore_reason
+RETURNING id, review_id, reason_category, reason_text, admin_id, hidden_at, restored_at, restored_by, restore_reason
 `
 
 type InsertHideParams struct {
@@ -77,7 +66,6 @@ type InsertHideParams struct {
 	ReviewID       uuid.UUID
 	ReasonCategory string
 	ReasonText     string
-	SourceRef      *string
 	AdminID        int64
 	Now            time.Time
 }
@@ -88,7 +76,6 @@ func (q *Queries) InsertHide(ctx context.Context, arg InsertHideParams) (ReviewH
 		arg.ReviewID,
 		arg.ReasonCategory,
 		arg.ReasonText,
-		arg.SourceRef,
 		arg.AdminID,
 		arg.Now,
 	)
@@ -98,7 +85,6 @@ func (q *Queries) InsertHide(ctx context.Context, arg InsertHideParams) (ReviewH
 		&i.ReviewID,
 		&i.ReasonCategory,
 		&i.ReasonText,
-		&i.SourceRef,
 		&i.AdminID,
 		&i.HiddenAt,
 		&i.RestoredAt,
@@ -111,16 +97,16 @@ func (q *Queries) InsertHide(ctx context.Context, arg InsertHideParams) (ReviewH
 const restoreHide = `-- name: RestoreHide :one
 UPDATE review.hides
 SET restored_at = GREATEST($1::timestamptz, hidden_at), restored_by = $2, restore_reason = $3
-WHERE review_id = $4 AND restored_at IS NULL AND ($5::text IS NULL OR source_ref = $5::text)
-RETURNING id, review_id, reason_category, reason_text, source_ref, admin_id, hidden_at, restored_at, restored_by, restore_reason
+WHERE review_id = $4 AND restored_at IS NULL AND id = $5
+RETURNING id, review_id, reason_category, reason_text, admin_id, hidden_at, restored_at, restored_by, restore_reason
 `
 
 type RestoreHideParams struct {
-	Now       time.Time
-	AdminID   *int64
-	Reason    *string
-	ReviewID  uuid.UUID
-	SourceRef *string
+	Now      time.Time
+	AdminID  *int64
+	Reason   *string
+	ReviewID uuid.UUID
+	HideID   uuid.UUID
 }
 
 func (q *Queries) RestoreHide(ctx context.Context, arg RestoreHideParams) (ReviewHide, error) {
@@ -129,7 +115,7 @@ func (q *Queries) RestoreHide(ctx context.Context, arg RestoreHideParams) (Revie
 		arg.AdminID,
 		arg.Reason,
 		arg.ReviewID,
-		arg.SourceRef,
+		arg.HideID,
 	)
 	var i ReviewHide
 	err := row.Scan(
@@ -137,7 +123,6 @@ func (q *Queries) RestoreHide(ctx context.Context, arg RestoreHideParams) (Revie
 		&i.ReviewID,
 		&i.ReasonCategory,
 		&i.ReasonText,
-		&i.SourceRef,
 		&i.AdminID,
 		&i.HiddenAt,
 		&i.RestoredAt,

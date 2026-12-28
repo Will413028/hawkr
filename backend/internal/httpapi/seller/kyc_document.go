@@ -49,7 +49,7 @@ func (h *OwnDocuments) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		adminfile.Failure(w, r, h.log, err, "賣家自己的 KYC 證件")
 		return
 	}
-	adminfile.Write(w, r, h.log, content)
+	adminfile.Write(w, r, h.log, adminfile.Content(content))
 }
 
 func accountFile(w http.ResponseWriter, r *http.Request) (int64, bool) {

@@ -3,11 +3,10 @@ package buyermeasure
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"time"
 	"uuid"
 
@@ -27,6 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -140,12 +140,15 @@ func validateCreate(ctx context.Context, in *CreateInput) error {
 }
 
 func requestHash(in CreateInput) []byte {
-	raw, err := json.Marshal([]any{"buyer", in.BuyerID, in.Kind, in.Category, in.Severity, in.Statement, in.Period.EndsAt, in.Period.UntilLifted, in.CaseID})
-	if err != nil {
-		panic(fmt.Sprintf("moderation：買家措施的請求無法編碼：%v", err))
+	var endsAt, caseID string
+	if in.Period.EndsAt != nil {
+		endsAt = in.Period.EndsAt.UTC().Format(time.RFC3339Nano)
 	}
-	sum := sha256.Sum256(raw)
-	return sum[:]
+	if in.CaseID != nil {
+		caseID = in.CaseID.String()
+	}
+	return idempotency.Hash("buyer", strconv.FormatInt(in.BuyerID, 10), string(in.Kind), string(in.Category), in.Severity, in.Statement,
+		endsAt, strconv.FormatBool(in.Period.UntilLifted), caseID)
 }
 
 func (s *Service) Create(ctx context.Context, in CreateInput) (CreateResult, error) {

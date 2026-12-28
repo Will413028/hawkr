@@ -9,7 +9,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/adminfile"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
-	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
 const (
@@ -19,7 +18,7 @@ const (
 )
 
 type EvidenceModule interface {
-	ReadEvidence(context.Context, moderation.ReadEvidenceInput) (model.FileContent, error)
+	ReadEvidence(context.Context, moderation.ReadEvidenceInput) (moderation.FileContent, error)
 }
 
 type AdminEvidence struct {
@@ -67,5 +66,5 @@ func (h *AdminEvidence) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		adminfile.Failure(w, r, h.log, err, "治理佐證")
 		return
 	}
-	adminfile.Write(w, r, h.log, content)
+	adminfile.Write(w, r, h.log, adminfile.Content(content))
 }

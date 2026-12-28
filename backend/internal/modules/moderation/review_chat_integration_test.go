@@ -90,7 +90,7 @@ func (f *fixture) seedChat(t *testing.T, buyerID, storeID int64, n, imageSeq int
 
 func (f *fixture) hideMessage(t *testing.T, id uuid.UUID) {
 	t.Helper()
-	if _, err := f.im.Hide(context.Background(), im.HideInput{MessageID: id, AdminID: 1, Category: string(policy.Spam), Text: "先隱藏", SourceRef: "test"}); err != nil {
+	if _, err := f.im.Hide(context.Background(), im.HideInput{MessageID: id, AdminID: 1, Category: string(policy.Spam), Text: "先隱藏"}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -219,7 +219,7 @@ func TestReviewReportHideAndReverse(t *testing.T) {
 	if st := mustV[review.ProductStats](t)(f.review.ProductStats(ctx, r.ProductID)); st.Count != 0 {
 		t.Fatalf("隱藏後統計要不計：%+v", st)
 	}
-	if n := f.count(t, "SELECT count(*) FROM review.hides WHERE review_id = $1 AND source_ref = $2 AND restored_at IS NULL", r.ID, SourceRefPrefix+res.Case.ID.String()); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM review.hides WHERE review_id = $1 AND id = (SELECT hide_id FROM moderation.violations WHERE case_id = $2) AND restored_at IS NULL", r.ID, res.Case.ID); n != 1 {
 		t.Fatalf("隱藏紀錄 = %d", n)
 	}
 	if got := f.count(t, seqSQL, r.ProductID) - before; got != 1 {
@@ -384,7 +384,7 @@ func TestChatHideAndReverseThroughIM(t *testing.T) {
 	c := f.openStoreChatCase(t, ids[7], storeID)
 
 	mustV[CaseDetail](t)(f.decide(t, c, ActionHide, policy.Spam))
-	if n := f.count(t, "SELECT count(*) FROM im.hides WHERE message_id = $1 AND source_ref = $2 AND restored_at IS NULL AND admin_id = 9", ids[7], SourceRefPrefix+c.ID.String()); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM im.hides WHERE message_id = $1 AND id = (SELECT hide_id FROM moderation.violations WHERE case_id = $2) AND restored_at IS NULL AND admin_id = 9", ids[7], c.ID); n != 1 {
 		t.Fatalf("im 的隱藏紀錄 = %d", n)
 	}
 	if hidden, text := f.hidden(t, party, conv, 7); !hidden || text != nil {
@@ -452,7 +452,7 @@ func TestReportAuthorizationForChatAndReview(t *testing.T) {
 	if err := submit(stranger, TargetReview, uuid.NewV7()); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的評價：%v", err)
 	}
-	if _, err := f.review.Hide(ctx, review.HideInput{ReviewID: r.ID, Category: string(policy.Spam), Text: "先隱藏", SourceRef: "test", AdminID: 1}); err != nil {
+	if _, err := f.review.Hide(ctx, review.HideInput{ReviewID: r.ID, Category: string(policy.Spam), Text: "先隱藏", AdminID: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if err := submit(stranger, TargetReview, r.ID); kindOf(err) != apperr.KindNotFound {

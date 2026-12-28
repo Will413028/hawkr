@@ -393,7 +393,7 @@ func TestCaseListPagesByDeadlineAndByOpeningWithoutGapsOrRepeats(t *testing.T) {
 		want[c.ID] = c.Case
 	}
 	for _, order := range []CaseOrder{CaseOrderCreateTime, CaseOrderDueTime} {
-		got := f.allUnifiedCases(t, CaseFilter{Order: order}, 2)
+		got := f.allUnifiedCases(t, CaseFilter{State: CaseOpen, Order: order}, 2)
 		seen := map[uuid.UUID]bool{}
 		for i, c := range got {
 			if seen[c.ID] {

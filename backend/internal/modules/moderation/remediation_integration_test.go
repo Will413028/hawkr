@@ -460,13 +460,12 @@ func TestPendingRemediationFreezesAggravationButNotShortening(t *testing.T) {
 		!r.DecidedAt.Equal(short) || got.Version != shortened.Version || len(closed.all()) != 0 {
 		t.Fatalf("got=%+v", got)
 	}
-	n, err := f.module.Sanctions().CloseEndedMeasureRequests(ctx)
-	must(t, err)
+	must(t, f.module.Sanctions().NotifyMeasureEnd(ctx, m.ID, short))
 	after := f.measureOf(t, m.ID)
-	if n != 1 || after.Version != shortened.Version+1 || !slices.EqualFunc(remediationsOf(after), remediationsOf(got), func(a, b MeasureRequest) bool {
+	if after.Version != shortened.Version+1 || !slices.EqualFunc(remediationsOf(after), remediationsOf(got), func(a, b MeasureRequest) bool {
 		return a.State == b.State && a.DecidedAt.Equal(*b.DecidedAt) && *a.CloseCause == *b.CloseCause
 	}) {
-		t.Fatalf("n=%d after=%+v", n, after)
+		t.Fatalf("after=%+v", after)
 	}
 	if c := f.countRows(t, "SELECT count(*) FROM moderation.measure_requests WHERE measure_id = $1 AND state = 'CLOSED' AND close_cause = 'ENDED' AND decided_at = $2", m.ID, short); c != 1 {
 		t.Fatalf("儲存值要寫成 CLOSED、結案時間是措施的結束時間：%d", c)
@@ -475,15 +474,14 @@ func TestPendingRemediationFreezesAggravationButNotShortening(t *testing.T) {
 		t.Fatalf("closed=%+v", evs)
 	}
 	must(t, f.seller.ExpireMeasure(ctx, m.ID, short))
-	n, err = f.module.Sanctions().CloseEndedMeasureRequests(ctx)
-	must(t, err)
-	if n != 0 || len(closed.all()) != 1 {
+	must(t, f.module.Sanctions().NotifyMeasureEnd(ctx, m.ID, short))
+	if len(closed.all()) != 1 {
 		t.Fatal("重跑不得再發 MeasureRequestClosed")
 	}
 	f.assertMeasureInvariants(t)
 }
 
-func TestCloseEndedSweepClosesAPendingRemediationOfAnEndedMeasure(t *testing.T) {
+func TestTheEndNoticeClosesAPendingRemediationOfTheExpiredMeasure(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	ctx := context.Background()
@@ -498,11 +496,10 @@ func TestCloseEndedSweepClosesAPendingRemediationOfAnEndedMeasure(t *testing.T) 
 	if before.Requests[0].State != RequestPending || closedBefore.State != RequestClosed || len(closed.all()) != 0 {
 		t.Fatalf("前提：儲存值是 PENDING、輸出已是 CLOSED：%+v", before.Requests)
 	}
-	n, err := f.module.Sanctions().CloseEndedMeasureRequests(ctx)
-	must(t, err)
+	must(t, f.module.Sanctions().NotifyMeasureEnd(ctx, m.ID, short))
 	after, sellerAfter := f.measureOf(t, m.ID), f.sellerView(t, accountID, m.ID)
-	if n != 1 || after.Requests[0].State != RequestClosed || len(closed.all()) != 1 || after.Version != before.Version+1 || sellerAfter.SellerVersion() != sellerBefore.SellerVersion() {
-		t.Fatalf("n=%d after=%+v closed=%+v", n, after.Requests, closed.all())
+	if after.Requests[0].State != RequestClosed || len(closed.all()) != 1 || after.Version != before.Version+1 || sellerAfter.SellerVersion() != sellerBefore.SellerVersion() {
+		t.Fatalf("after=%+v closed=%+v", after.Requests, closed.all())
 	}
 	if got := remediationsOf(after)[0]; got.State != closedBefore.State || !got.DecidedAt.Equal(*closedBefore.DecidedAt) || *got.CloseCause != *closedBefore.CloseCause ||
 		got.Decider == nil || got.Decider.SystemCause == nil || *got.Decider.SystemCause != MeasureSystemCauseMeasureEnded || got.DecisionReason != nil {
@@ -824,16 +821,12 @@ func TestListMeasuresByRequestStateAgreesWithEffectiveRequest(t *testing.T) {
 			t.Errorf("%s：失去標的的補正不在收件匣、在 CLOSED；生效中的補正與申訴在收件匣", phase)
 		}
 	}
-	check("結案掃描之前（儲存值仍是 PENDING）")
+	check("到期通知之前（儲存值仍是 PENDING）")
 	if n := f.countRows(t, "SELECT count(*) FROM moderation.measure_requests WHERE state = 'PENDING' AND kind = 'REMEDIATION' AND measure_id = $1", moot.ID); n != 1 {
 		t.Fatalf("前提：儲存值仍是 PENDING：%d", n)
 	}
-	n, err := f.module.Sanctions().CloseEndedMeasureRequests(ctx)
-	must(t, err)
-	if n != 1 {
-		t.Fatalf("掃描結案 %d 筆", n)
-	}
-	check("結案掃描之後")
+	must(t, f.module.Sanctions().NotifyMeasureEnd(ctx, moot.ID, short))
+	check("到期通知之後")
 	f.assertMeasureInvariants(t)
 }
 
@@ -882,7 +875,30 @@ func TestPendingRemediationInboxPaginatesOldestFirst(t *testing.T) {
 	}
 }
 
-func TestCloseEndedSweepClosesAStaleRemediationAfterAnInterveningRecompute(t *testing.T) {
+func TestTheEndNoticeClosesARemediationOfAShortenedMeasure(t *testing.T) {
+	t.Parallel()
+	f := setupSanctions(t)
+	ctx := context.Background()
+	closed := record[MeasureRequestClosed](f)
+	accountID, s := f.open(t)
+	m := f.riskMeasure(t, s.StoreID, nil)
+	f.remediate(t, accountID, m.ID, "已改善")
+	short := f.now.Add(2 * time.Hour)
+	_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, ExpectedVersion: f.measureOf(t, m.ID).Version, AdminID: 12, ChangeEndsAt: true, EndsAt: &short})
+	must(t, err)
+	f.now = short
+	must(t, f.module.Sanctions().NotifyMeasureEnd(ctx, m.ID, short))
+	must(t, f.module.Sanctions().NotifyMeasureEnd(ctx, m.ID, short))
+	if r := f.measureOf(t, m.ID).Requests[0]; r.State != RequestClosed || r.CloseCause == nil || *r.CloseCause != CloseCauseEnded {
+		t.Fatalf("request=%+v", r)
+	}
+	if evs := closed.all(); len(evs) != 1 || evs[0].MeasureID != m.ID || evs[0].Cause != CloseCauseEnded {
+		t.Fatalf("closed=%+v", evs)
+	}
+	f.assertMeasureInvariants(t)
+}
+
+func TestTheEndNoticeLeavesAPendingAppealOpen(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	ctx := context.Background()
@@ -890,72 +906,41 @@ func TestCloseEndedSweepClosesAStaleRemediationAfterAnInterveningRecompute(t *te
 	accountID, s := f.open(t)
 	short := f.now.Add(2 * time.Hour)
 	m := f.riskMeasure(t, s.StoreID, &short)
-	f.remediate(t, accountID, m.ID, "已改善")
-	f.now = f.now.Add(3 * time.Hour)
-
-	other := f.riskMeasure(t, s.StoreID, nil)
-	otherView := f.measureOf(t, other.ID)
-	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: other.ID, ExpectedVersion: otherView.Version, AdminID: 12, Reason: RevokeAdminCorrection})
+	_, err := f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: f.sellerView(t, accountID, m.ID).SellerVersion(), Reason: "申訴"})
 	must(t, err)
-	if f.measureOf(t, m.ID).MootRemediation() == nil || len(closed.all()) != 0 {
-		t.Fatal("前提：其他寫入的重算與對帳都不結案，儲存值仍是 PENDING")
-	}
-	if _, err := f.seller.ReconcileSuspensions(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if f.measureOf(t, m.ID).MootRemediation() == nil || len(closed.all()) != 0 {
-		t.Fatal("停權的對帳不負責請求的結案")
-	}
-
-	n, err := f.module.Sanctions().CloseEndedMeasureRequests(ctx)
-	must(t, err)
-	r := f.measureOf(t, m.ID).Requests[0]
-	if n != 1 || r.State != RequestClosed || r.CloseCause == nil || *r.CloseCause != CloseCauseEnded || r.Decider == nil || r.Decider.SystemCause == nil || *r.Decider.SystemCause != MeasureSystemCauseMeasureEnded {
-		t.Fatalf("n=%d request=%+v", n, r)
-	}
-	if evs := closed.all(); len(evs) != 1 || evs[0].MeasureID != m.ID || evs[0].Cause != CloseCauseEnded {
-		t.Fatalf("closed=%+v", evs)
-	}
-	n, err = f.module.Sanctions().CloseEndedMeasureRequests(ctx)
-	must(t, err)
-	if n != 0 || len(closed.all()) != 1 {
-		t.Fatal("掃描重跑不得再發事件")
+	f.now = short
+	must(t, f.module.Sanctions().NotifyMeasureEnd(ctx, m.ID, short))
+	if r := f.measureOf(t, m.ID).Requests[0]; r.State != RequestPending || len(closed.all()) != 0 {
+		t.Fatalf("已結束措施的申覆仍要裁定：%+v closed=%+v", r, closed.all())
 	}
 	f.assertMeasureInvariants(t)
 }
 
-func TestCloseEndedSweepContinuesPastAFailingAccount(t *testing.T) {
+func TestAFailedRequestCloseRollsBackTheEndNotice(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	ctx := context.Background()
+	ended := record[MeasureEnded](f)
+	accountID, s := f.open(t)
 	short := f.now.Add(2 * time.Hour)
-	firstAccount, firstStore := f.open(t)
-	first := f.riskMeasure(t, firstStore.StoreID, &short)
-	f.remediate(t, firstAccount, first.ID, "已改善")
-	secondAccount, secondStore := f.open(t)
-	second := f.riskMeasure(t, secondStore.StoreID, &short)
-	f.remediate(t, secondAccount, second.ID, "已改善")
-	f.now = f.now.Add(3 * time.Hour)
-
+	m := f.riskMeasure(t, s.StoreID, &short)
+	f.remediate(t, accountID, m.ID, "已改善")
+	f.now = short
 	failing := true
-	events.Subscribe(f.bus, func(_ context.Context, e MeasureRequestClosed) error {
-		if failing && e.MeasureID == first.ID {
+	events.Subscribe(f.bus, func(context.Context, MeasureRequestClosed) error {
+		if failing {
 			return errors.New("boom")
 		}
 		return nil
 	})
-	n, err := f.module.Sanctions().CloseEndedMeasureRequests(ctx)
-	if err == nil || !strings.Contains(err.Error(), "boom") || n != 1 {
-		t.Fatalf("n=%d err=%v", n, err)
-	}
-	if f.measureOf(t, first.ID).MootRemediation() == nil || f.measureOf(t, second.ID).MootRemediation() != nil {
-		t.Fatal("失敗的帳號維持待結案，其餘帳號已結案")
+	err := f.module.Sanctions().NotifyMeasureEnd(ctx, m.ID, short)
+	if err == nil || !strings.Contains(err.Error(), "boom") || f.measureOf(t, m.ID).MootRemediation() == nil || len(ended.all()) != 0 {
+		t.Fatalf("結案失敗要整筆回滾：err=%v ended=%+v", err, ended.all())
 	}
 	failing = false
-	n, err = f.module.Sanctions().CloseEndedMeasureRequests(ctx)
-	must(t, err)
-	if n != 1 || f.measureOf(t, first.ID).MootRemediation() != nil {
-		t.Fatalf("重跑後補完：n=%d", n)
+	must(t, f.module.Sanctions().NotifyMeasureEnd(ctx, m.ID, short))
+	if f.measureOf(t, m.ID).MootRemediation() != nil || len(ended.all()) != 1 {
+		t.Fatalf("重跑後補完：ended=%+v", ended.all())
 	}
 	f.assertMeasureInvariants(t)
 }

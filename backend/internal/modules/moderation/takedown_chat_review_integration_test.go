@@ -364,7 +364,7 @@ func TestReplyTakedownRacesWithReviewHideWithoutDeadlock(t *testing.T) {
 		ops := []func() error{
 			func() error { _, err := f.module.DecideCase(ctx, f.takedownInput(res.Case)); return err },
 			func() error {
-				_, err := f.review.Hide(ctx, review.HideInput{ReviewID: r.ID, Category: string(policy.Spam), Text: "先隱藏", SourceRef: "test", AdminID: 1})
+				_, err := f.review.Hide(ctx, review.HideInput{ReviewID: r.ID, Category: string(policy.Spam), Text: "先隱藏", AdminID: 1})
 				return err
 			},
 		}

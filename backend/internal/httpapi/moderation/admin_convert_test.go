@@ -15,7 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
-	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -87,7 +86,7 @@ func TestCaseInquiryCarriesStateDueAndAvailabilityWithoutReasons(t *testing.T) {
 
 func TestInquiryEvidenceEndpointReadsByInquiryID(t *testing.T) {
 	inquiry := uuid.NewV7()
-	m := &evidenceModule{content: model.FileContent{Body: io.NopCloser(strings.NewReader("PDF")), ContentType: "application/pdf"}}
+	m := &evidenceModule{content: moderation.FileContent{Body: io.NopCloser(strings.NewReader("PDF")), ContentType: "application/pdf"}}
 	path := "/api/files/admin/moderation/case_inquiries/" + inquiry.String() + "/evidence/1"
 	rec := serveEvidence(m, nil, adminCtx(42), path)
 	if rec.Code != 200 || rec.Body.String() != "PDF" || m.in != (moderation.ReadEvidenceInput{AdminID: 42, Kind: moderation.EvidenceInquiry, RefID: inquiry, Position: 1}) {

@@ -49,7 +49,7 @@ func (h *AdminDocuments) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		adminfile.Failure(w, r, h.log, err, "KYC 證件")
 		return
 	}
-	adminfile.Write(w, r, h.log, content)
+	adminfile.Write(w, r, h.log, adminfile.Content(content))
 }
 
 func documentRequest(r *http.Request) (model.ReadKYCDocumentInput, bool) {

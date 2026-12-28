@@ -16,18 +16,17 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
-	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
 type evidenceModule struct {
 	in      moderation.ReadEvidenceInput
-	content model.FileContent
+	content moderation.FileContent
 	err     error
 	calls   int
 }
 
-func (e *evidenceModule) ReadEvidence(_ context.Context, in moderation.ReadEvidenceInput) (model.FileContent, error) {
+func (e *evidenceModule) ReadEvidence(_ context.Context, in moderation.ReadEvidenceInput) (moderation.FileContent, error) {
 	e.in, e.calls = in, e.calls+1
 	return e.content, e.err
 }
@@ -56,7 +55,7 @@ func TestEvidenceEndpointsAuthorizeAdminsAndMapErrorsWithoutLeaking(t *testing.T
 			t.Fatalf("%s：code=%d calls=%d", name, rec.Code, m.calls)
 		}
 	}
-	m := &evidenceModule{content: model.FileContent{Body: io.NopCloser(strings.NewReader("PDF")), ContentType: "application/pdf"}}
+	m := &evidenceModule{content: moderation.FileContent{Body: io.NopCloser(strings.NewReader("PDF")), ContentType: "application/pdf"}}
 	rec := serveEvidence(m, nil, adminCtx(42), reportPath)
 	if rec.Code != 200 || rec.Body.String() != "PDF" || rec.Header().Get("Content-Type") != "application/pdf" || rec.Header().Get("X-Content-Type-Options") != "nosniff" ||
 		m.in != (moderation.ReadEvidenceInput{AdminID: 42, Kind: moderation.EvidenceReport, RefID: report, SubmissionSeq: 2, Position: 1}) {
@@ -81,7 +80,7 @@ func TestEvidenceEndpointsAuthorizeAdminsAndMapErrorsWithoutLeaking(t *testing.T
 		retryAfter bool
 		level      string
 	}{
-		"missing in media": {fmt.Errorf("x：%w", model.ErrFileMissing), 404, false, "ERROR"},
+		"missing in media": {fmt.Errorf("x：%w", moderation.ErrFileMissing), 404, false, "ERROR"},
 		"not secure":       {fmt.Errorf("x：%w", media.ErrNotSecure), 404, false, "ERROR"},
 		"not found":        {apperr.DeveloperOnly(apperr.KindNotFound, "evidence not found"), 404, false, ""},
 		"media down":       {errors.New("secret internal detail"), 500, false, "ERROR"},

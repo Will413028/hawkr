@@ -36,28 +36,6 @@ func (q *Queries) AvailableLinkPosts(ctx context.Context, postIds []uuid.UUID) (
 	return items, nil
 }
 
-const hasActiveCommentHide = `-- name: HasActiveCommentHide :one
-SELECT EXISTS (SELECT 1 FROM social.hides WHERE comment_id = $1 AND restored_at IS NULL)
-`
-
-func (q *Queries) HasActiveCommentHide(ctx context.Context, commentID *uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, hasActiveCommentHide, commentID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
-const hasActiveForumEntryHide = `-- name: HasActiveForumEntryHide :one
-SELECT EXISTS (SELECT 1 FROM social.hides WHERE forum_entry_id = $1 AND restored_at IS NULL)
-`
-
-func (q *Queries) HasActiveForumEntryHide(ctx context.Context, forumEntryID *uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, hasActiveForumEntryHide, forumEntryID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const hiddenContentByHideIDs = `-- name: HiddenContentByHideIDs :many
 SELECT h.id AS hide_id, c.id AS content_id, 'COMMENT'::text AS content_kind, c.post_id, 0::bigint AS store_id,
        (CASE WHEN c.deleted_at IS NULL THEN COALESCE(c.body, '') ELSE '' END)::text AS body, h.reason_text
@@ -111,11 +89,11 @@ func (q *Queries) HiddenContentByHideIDs(ctx context.Context, hideIds []uuid.UUI
 }
 
 const insertCommentHide = `-- name: InsertCommentHide :one
-INSERT INTO social.hides (id, comment_id, reason_category, reason_text, source_ref, admin_id, hidden_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO social.hides (id, comment_id, reason_category, reason_text, admin_id, hidden_at)
+VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (comment_id) WHERE restored_at IS NULL AND comment_id IS NOT NULL
 DO UPDATE SET comment_id = EXCLUDED.comment_id
-RETURNING id, comment_id, forum_entry_id, reason_category, reason_text, source_ref, admin_id, hidden_at, restored_at, restored_by, restore_reason
+RETURNING id, comment_id, forum_entry_id, reason_category, reason_text, admin_id, hidden_at, restored_at, restored_by, restore_reason
 `
 
 type InsertCommentHideParams struct {
@@ -123,7 +101,6 @@ type InsertCommentHideParams struct {
 	CommentID      *uuid.UUID
 	ReasonCategory string
 	ReasonText     string
-	SourceRef      *string
 	AdminID        int64
 	Now            time.Time
 }
@@ -134,7 +111,6 @@ func (q *Queries) InsertCommentHide(ctx context.Context, arg InsertCommentHidePa
 		arg.CommentID,
 		arg.ReasonCategory,
 		arg.ReasonText,
-		arg.SourceRef,
 		arg.AdminID,
 		arg.Now,
 	)
@@ -145,7 +121,6 @@ func (q *Queries) InsertCommentHide(ctx context.Context, arg InsertCommentHidePa
 		&i.ForumEntryID,
 		&i.ReasonCategory,
 		&i.ReasonText,
-		&i.SourceRef,
 		&i.AdminID,
 		&i.HiddenAt,
 		&i.RestoredAt,
@@ -156,11 +131,11 @@ func (q *Queries) InsertCommentHide(ctx context.Context, arg InsertCommentHidePa
 }
 
 const insertForumEntryHide = `-- name: InsertForumEntryHide :one
-INSERT INTO social.hides (id, forum_entry_id, reason_category, reason_text, source_ref, admin_id, hidden_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO social.hides (id, forum_entry_id, reason_category, reason_text, admin_id, hidden_at)
+VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (forum_entry_id) WHERE restored_at IS NULL AND forum_entry_id IS NOT NULL
 DO UPDATE SET forum_entry_id = EXCLUDED.forum_entry_id
-RETURNING id, comment_id, forum_entry_id, reason_category, reason_text, source_ref, admin_id, hidden_at, restored_at, restored_by, restore_reason
+RETURNING id, comment_id, forum_entry_id, reason_category, reason_text, admin_id, hidden_at, restored_at, restored_by, restore_reason
 `
 
 type InsertForumEntryHideParams struct {
@@ -168,7 +143,6 @@ type InsertForumEntryHideParams struct {
 	ForumEntryID   *uuid.UUID
 	ReasonCategory string
 	ReasonText     string
-	SourceRef      *string
 	AdminID        int64
 	Now            time.Time
 }
@@ -179,7 +153,6 @@ func (q *Queries) InsertForumEntryHide(ctx context.Context, arg InsertForumEntry
 		arg.ForumEntryID,
 		arg.ReasonCategory,
 		arg.ReasonText,
-		arg.SourceRef,
 		arg.AdminID,
 		arg.Now,
 	)
@@ -190,7 +163,6 @@ func (q *Queries) InsertForumEntryHide(ctx context.Context, arg InsertForumEntry
 		&i.ForumEntryID,
 		&i.ReasonCategory,
 		&i.ReasonText,
-		&i.SourceRef,
 		&i.AdminID,
 		&i.HiddenAt,
 		&i.RestoredAt,
@@ -288,8 +260,8 @@ func (q *Queries) ReadPostForEvidence(ctx context.Context, id uuid.UUID) (ReadPo
 const restoreCommentHide = `-- name: RestoreCommentHide :one
 UPDATE social.hides
 SET restored_at = $1, restored_by = $2, restore_reason = $3
-WHERE comment_id = $4 AND restored_at IS NULL AND ($5::text IS NULL OR source_ref = $5::text)
-RETURNING id, comment_id, forum_entry_id, reason_category, reason_text, source_ref, admin_id, hidden_at, restored_at, restored_by, restore_reason
+WHERE comment_id = $4 AND restored_at IS NULL AND id = $5
+RETURNING id, comment_id, forum_entry_id, reason_category, reason_text, admin_id, hidden_at, restored_at, restored_by, restore_reason
 `
 
 type RestoreCommentHideParams struct {
@@ -297,7 +269,7 @@ type RestoreCommentHideParams struct {
 	AdminID   *int64
 	Reason    *string
 	CommentID *uuid.UUID
-	SourceRef *string
+	HideID    uuid.UUID
 }
 
 func (q *Queries) RestoreCommentHide(ctx context.Context, arg RestoreCommentHideParams) (SocialHide, error) {
@@ -306,7 +278,7 @@ func (q *Queries) RestoreCommentHide(ctx context.Context, arg RestoreCommentHide
 		arg.AdminID,
 		arg.Reason,
 		arg.CommentID,
-		arg.SourceRef,
+		arg.HideID,
 	)
 	var i SocialHide
 	err := row.Scan(
@@ -315,7 +287,6 @@ func (q *Queries) RestoreCommentHide(ctx context.Context, arg RestoreCommentHide
 		&i.ForumEntryID,
 		&i.ReasonCategory,
 		&i.ReasonText,
-		&i.SourceRef,
 		&i.AdminID,
 		&i.HiddenAt,
 		&i.RestoredAt,
@@ -328,8 +299,8 @@ func (q *Queries) RestoreCommentHide(ctx context.Context, arg RestoreCommentHide
 const restoreForumEntryHide = `-- name: RestoreForumEntryHide :one
 UPDATE social.hides
 SET restored_at = $1, restored_by = $2, restore_reason = $3
-WHERE forum_entry_id = $4 AND restored_at IS NULL AND ($5::text IS NULL OR source_ref = $5::text)
-RETURNING id, comment_id, forum_entry_id, reason_category, reason_text, source_ref, admin_id, hidden_at, restored_at, restored_by, restore_reason
+WHERE forum_entry_id = $4 AND restored_at IS NULL AND id = $5
+RETURNING id, comment_id, forum_entry_id, reason_category, reason_text, admin_id, hidden_at, restored_at, restored_by, restore_reason
 `
 
 type RestoreForumEntryHideParams struct {
@@ -337,7 +308,7 @@ type RestoreForumEntryHideParams struct {
 	AdminID      *int64
 	Reason       *string
 	ForumEntryID *uuid.UUID
-	SourceRef    *string
+	HideID       uuid.UUID
 }
 
 func (q *Queries) RestoreForumEntryHide(ctx context.Context, arg RestoreForumEntryHideParams) (SocialHide, error) {
@@ -346,7 +317,7 @@ func (q *Queries) RestoreForumEntryHide(ctx context.Context, arg RestoreForumEnt
 		arg.AdminID,
 		arg.Reason,
 		arg.ForumEntryID,
-		arg.SourceRef,
+		arg.HideID,
 	)
 	var i SocialHide
 	err := row.Scan(
@@ -355,7 +326,6 @@ func (q *Queries) RestoreForumEntryHide(ctx context.Context, arg RestoreForumEnt
 		&i.ForumEntryID,
 		&i.ReasonCategory,
 		&i.ReasonText,
-		&i.SourceRef,
 		&i.AdminID,
 		&i.HiddenAt,
 		&i.RestoredAt,

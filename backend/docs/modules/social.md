@@ -102,7 +102,7 @@
 
 - 隱藏與還原先鎖目標內容列（`FOR UPDATE`，與刪除相同的鎖，服務層的 `lockTarget`），讓歸屬與可讀的檢查和寫入看到同一個已提交的狀態；trigger 的 reevaluate 自己也先鎖內容列，所以繞過服務層直接寫 `hides` 也與刪除序列化。
 - 隱藏、還原的理由文字與來源參照先 `trimtext.Trim`；DB 以 `trimtext.Check` 的 CHECK 為後備（`trimmedColumns` 登記）。
-- 案件以不透明的 `source_ref` 參照；social 只存隱藏的紀錄。
+- 認定以隱藏紀錄 ID 指向隱藏、也以它還原；social 只存隱藏的紀錄。
 - 店家與買家的名稱、頭像在讀取時由 seller、buyer 批次補，social 不存快照。
 - `evidence_snapshots` 以案件或 measure ID 作 `capture_id`，依捕捉來源、內容種類、內容 ID 與內容雜湊去重；同案件同版本重報沿用 snapshot ID，案件措施另加 `MEASURE` hold。direct measure 以 measure ID 建新快照。Hold 期限由 `platform/preservation` 管理；建立快照與首個 hold 同 transaction。快照擁有其 SECURE 圖片副本；無 active preservation hold 時，cleanup 在刪快照的同一 transaction 呼叫 `MarkDeleted`。清除無 grace，最後一個 hold 結束後即可刪除；認領、略過有 hold 的快照、`MarkDeleted` 去重、刪列與 River job 的政策在 `internal/platform/evidence`，各模組只提供 claim 與刪列的 SQL。
 

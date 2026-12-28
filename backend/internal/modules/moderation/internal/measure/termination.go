@@ -22,7 +22,7 @@ type TerminationEffectArgs struct {
 	MeasureID uuid.UUID `json:"measure_id" river:"unique"`
 }
 
-func (TerminationEffectArgs) Kind() string { return "seller.termination_effect" }
+func (TerminationEffectArgs) Kind() string { return "moderation.termination_effect" }
 
 func scheduleTermination(ctx context.Context, enqueuer jobs.Enqueuer, measureID uuid.UUID, startsAt time.Time) error {
 	opts := jobs.UniqueByArgs(0)
@@ -151,7 +151,7 @@ func (s *Service) ReconcileTerminations(ctx context.Context) (int, error) {
 
 type ReconcileTerminationsArgs struct{}
 
-func (ReconcileTerminationsArgs) Kind() string { return "seller.reconcile_terminations" }
+func (ReconcileTerminationsArgs) Kind() string { return "moderation.reconcile_terminations" }
 
 func (ReconcileTerminationsArgs) InsertOpts() river.InsertOpts {
 	return jobs.SweepOpts(time.Hour)

@@ -20,7 +20,9 @@ type TerminationGround = seller.TerminationGround
 
 type LinkedIdentity = seller.LinkedIdentity
 
-type FileContent = seller.FileContent
+type FileContent = sanction.FileContent
+
+var ErrFileMissing = sanction.ErrFileMissing
 
 type Severity = sanction.Severity
 

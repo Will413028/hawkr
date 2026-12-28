@@ -234,18 +234,6 @@ func HideRestoreReason(a HideRestoreReasonArgs) uitext.Message {
 	return uitext.CatalogMessage("social.hide.restore_reason", uitext.ZhTW, "還原的原因必填，不可超過 "+strconv.Itoa(a.Max)+" 個字")
 }
 
-func HideSourceMismatch() uitext.Message {
-	return uitext.CatalogMessage("social.hide.source_mismatch", uitext.ZhTW, "這則內容目前的隱藏不是由這個案件造成的，不能由它還原")
-}
-
-type HideSourceRefTooLongArgs struct {
-	Max int
-}
-
-func HideSourceRefTooLong(a HideSourceRefTooLongArgs) uitext.Message {
-	return uitext.CatalogMessage("social.hide.source_ref_too_long", uitext.ZhTW, "來源參照不可超過 "+strconv.Itoa(a.Max)+" 個字")
-}
-
 func HideStoreContent() uitext.Message {
 	return uitext.CatalogMessage("social.hide.store_content", uitext.ZhTW, "店家身分寫的內容走內容下架措施，不能隱藏")
 }

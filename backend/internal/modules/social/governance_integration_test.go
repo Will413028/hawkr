@@ -80,7 +80,7 @@ func TestRevalidateIsEnqueuedInTheSameTransaction(t *testing.T) {
 	if len(f.jobs.revalidations()) != 0 {
 		t.Fatal("重複隱藏不做副作用")
 	}
-	_, err = f.module.Restore(ctx, social.RestoreInput{Target: social.Target{Kind: social.TargetComment, ID: c.ID}, AdminID: 1, Reason: "誤判"})
+	_, err = f.module.Restore(ctx, social.RestoreInput{HideID: f.activeHide(t, c.ID), Target: social.Target{Kind: social.TargetComment, ID: c.ID}, AdminID: 1, Reason: "誤判"})
 	must(t, err)
 	if got := f.jobs.revalidations(); len(got) != 1 {
 		t.Fatalf("還原：%v", got)

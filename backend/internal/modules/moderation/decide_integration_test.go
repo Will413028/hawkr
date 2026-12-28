@@ -76,7 +76,7 @@ func TestBuyerBranchActionsLeaveRecordsInTheOwningModules(t *testing.T) {
 	if f.readable(t, social.TargetComment, w.comment.ID) {
 		t.Fatal("留言要被隱藏")
 	}
-	if n := f.count(t, "SELECT count(*) FROM social.hides WHERE comment_id = $1 AND source_ref = $2 AND admin_id = 9 AND reason_category = 'HARASSMENT'", w.comment.ID, SourceRefPrefix+hideCase.ID.String()); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM social.hides WHERE comment_id = $1 AND id = (SELECT hide_id FROM moderation.violations WHERE case_id = $2) AND admin_id = 9 AND reason_category = 'HARASSMENT'", w.comment.ID, hideCase.ID); n != 1 {
 		t.Fatalf("隱藏紀錄 %d 筆", n)
 	}
 

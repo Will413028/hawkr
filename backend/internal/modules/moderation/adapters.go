@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/measure"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
@@ -78,7 +79,7 @@ type ports struct {
 
 	Catalog      *catalog.Module
 	Identity     *identity.Module
-	Media        seller.Media
+	Media        sanction.Media
 	Orders       *ordering.Reader
 	Payment      *payment.Module
 	Calendar     calendar
@@ -91,7 +92,7 @@ type retentionPorts struct {
 	Jobs    jobs.Enqueuer
 	Buyer   *buyer.Module
 	Seller  *seller.Module
-	Media   seller.Media
+	Media   media.Vault
 	Parties preservation.PartyAccounts
 	Now     func() time.Time
 	Logger  *slog.Logger

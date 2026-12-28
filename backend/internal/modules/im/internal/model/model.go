@@ -20,7 +20,6 @@ const (
 	DefaultPageSize    = 20
 	MaxPageSize        = 100
 	MaxHideReasonRunes = 500
-	MaxSourceRefRunes  = 200
 )
 
 const (
@@ -221,17 +220,15 @@ type HideInput struct {
 	AdminID        int64
 	Category       string
 	Text           string
-	SourceRef      string
 }
 
 type RestoreInput struct {
+	HideID        uuid.UUID
 	EnforcementID uuid.UUID
 	MessageID     uuid.UUID
 	AdminID       int64
 	Reason        string
 	Cause         policy.RestoreCause
-
-	SourceRef string
 }
 
 type HiddenContent struct {
@@ -247,7 +244,6 @@ type Hide struct {
 	MessageID  uuid.UUID
 	Category   string
 	Text       string
-	SourceRef  string
 	AdminID    int64
 	HiddenAt   time.Time
 	RestoredAt *time.Time
@@ -274,7 +270,6 @@ type MessageHidden struct {
 	AuthorKind     PartyKind
 	AuthorID       int64
 	Category       policy.Category
-	SourceRef      string
 	EnforcementID  uuid.UUID
 	AppealDeadline time.Time
 }
@@ -288,7 +283,6 @@ type MessageRestored struct {
 	AuthorKind     PartyKind
 	AuthorID       int64
 	Category       policy.Category
-	SourceRef      string
 	EnforcementID  uuid.UUID
 	Cause          policy.RestoreCause
 }

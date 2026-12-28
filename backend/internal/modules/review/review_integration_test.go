@@ -24,7 +24,7 @@ import (
 
 func hide(t *testing.T, f *fixture, id uuid.UUID) review.Hide {
 	t.Helper()
-	return must[review.Hide](t)(f.module.Hide(context.Background(), review.HideInput{ReviewID: id, Category: "SPAM", Text: "廣告", SourceRef: "case-1", AdminID: 1}))
+	return must[review.Hide](t)(f.module.Hide(context.Background(), review.HideInput{ReviewID: id, Category: "SPAM", Text: "廣告", AdminID: 1}))
 }
 
 func TestRD1ViewerBlocksFilterBeforeThePageIsCut(t *testing.T) {
@@ -198,7 +198,7 @@ func TestRD3HideCanBeRestoredAndHiddenAgain(t *testing.T) {
 	}
 
 	f.advance(time.Hour)
-	restored := must[review.Hide](t)(f.module.Restore(ctx, review.RestoreInput{ReviewID: r.ID, AdminID: 2, Reason: "誤判"}))
+	restored := must[review.Hide](t)(f.module.Restore(ctx, review.RestoreInput{HideID: f.activeHide(t, r.ID), ReviewID: r.ID, AdminID: 2, Reason: "誤判"}))
 	f.runRatings(t)
 	afterRestore := f.ratings.snapshot()
 	if restored.RestoredAt == nil || len(afterRestore) != 2 || afterRestore[1].average != 3 || afterRestore[1].count != 1 {
@@ -210,7 +210,7 @@ func TestRD3HideCanBeRestoredAndHiddenAgain(t *testing.T) {
 	if st := must[review.ProductStats](t)(f.module.ProductStats(ctx, pid(700))); st.Count != 1 {
 		t.Fatalf("還原後計分：%+v", st)
 	}
-	if _, err := f.module.Restore(ctx, review.RestoreInput{ReviewID: r.ID, AdminID: 2, Reason: "再還原"}); kindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.Restore(ctx, review.RestoreInput{HideID: f.activeHide(t, r.ID), ReviewID: r.ID, AdminID: 2, Reason: "再還原"}); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("沒有未還原的隱藏：%v", err)
 	}
 	if again := hide(t, f, r.ID); !again.Created || again.ID == h.ID {
@@ -559,7 +559,7 @@ func TestRestoreNeverPrecedesHiddenAt(t *testing.T) {
 	r := f.submit(t, f.newBuyer(t), storeID, 700, 5, "好")
 	h := hide(t, f, r.ID)
 	f.advance(-time.Hour)
-	restored, err := f.module.Restore(ctx, review.RestoreInput{ReviewID: r.ID, AdminID: 2, Reason: "誤判"})
+	restored, err := f.module.Restore(ctx, review.RestoreInput{HideID: f.activeHide(t, r.ID), ReviewID: r.ID, AdminID: 2, Reason: "誤判"})
 	if err != nil {
 		t.Fatalf("時鐘倒退不得讓還原失敗：%v", err)
 	}
@@ -568,25 +568,25 @@ func TestRestoreNeverPrecedesHiddenAt(t *testing.T) {
 	}
 }
 
-func TestRestoreSourceMismatchIsDistinctFromNotHidden(t *testing.T) {
+func TestRestoringAnotherHideIDLeavesTheReviewHidden(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	storeID := f.exposableStore(t)
 	r := f.submit(t, f.newBuyer(t), storeID, 700, 3, "普通")
-	if _, err := f.module.Restore(ctx, review.RestoreInput{ReviewID: r.ID, AdminID: 2, Reason: "誤判", SourceRef: "case-1"}); kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "沒有被隱藏") {
+	if _, err := f.module.Restore(ctx, review.RestoreInput{HideID: uuid.NewV7(), ReviewID: r.ID, AdminID: 2, Reason: "誤判"}); kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "沒有被隱藏") {
 		t.Fatalf("沒有隱藏：%v", err)
 	}
-	hide(t, f, r.ID)
-	_, err := f.module.Restore(ctx, review.RestoreInput{ReviewID: r.ID, AdminID: 2, Reason: "誤判", SourceRef: "case-2"})
-	if kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "不是由這個案件造成") {
-		t.Fatalf("來源不符：%v", err)
+	h := hide(t, f, r.ID)
+	_, err := f.module.Restore(ctx, review.RestoreInput{HideID: uuid.NewV7(), ReviewID: r.ID, AdminID: 2, Reason: "誤判"})
+	if kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "沒有被隱藏") {
+		t.Fatalf("別的隱藏紀錄：%v", err)
 	}
 	if _, err := f.module.GetReview(ctx, r.ID, 0); kindOf(err) != apperr.KindNotFound {
-		t.Fatalf("來源不符時隱藏仍在：%v", err)
+		t.Fatalf("用別的隱藏紀錄還原時隱藏仍在：%v", err)
 	}
-	if _, err := f.module.Restore(ctx, review.RestoreInput{ReviewID: r.ID, AdminID: 2, Reason: "誤判", SourceRef: "case-1"}); err != nil {
-		t.Fatalf("來源相符可還原：%v", err)
+	if _, err := f.module.Restore(ctx, review.RestoreInput{HideID: h.ID, ReviewID: r.ID, AdminID: 2, Reason: "誤判"}); err != nil {
+		t.Fatalf("用自己的隱藏紀錄可還原：%v", err)
 	}
 }
 

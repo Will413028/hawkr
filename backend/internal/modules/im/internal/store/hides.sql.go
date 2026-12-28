@@ -12,17 +12,6 @@ import (
 	"uuid"
 )
 
-const hasActiveHide = `-- name: HasActiveHide :one
-SELECT EXISTS (SELECT 1 FROM im.hides WHERE message_id = $1 AND restored_at IS NULL)
-`
-
-func (q *Queries) HasActiveHide(ctx context.Context, messageID uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, hasActiveHide, messageID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const hiddenContentByHideIDs = `-- name: HiddenContentByHideIDs :many
 SELECT h.id AS hide_id, m.id AS message_id, c.store_id, COALESCE(m.content, '')::text AS body, h.reason_text
 FROM im.hides h
@@ -66,11 +55,11 @@ func (q *Queries) HiddenContentByHideIDs(ctx context.Context, hideIds []uuid.UUI
 }
 
 const insertHide = `-- name: InsertHide :one
-INSERT INTO im.hides (id, message_id, reason_category, reason_text, source_ref, admin_id, hidden_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO im.hides (id, message_id, reason_category, reason_text, admin_id, hidden_at)
+VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (message_id) WHERE restored_at IS NULL
 DO UPDATE SET message_id = EXCLUDED.message_id
-RETURNING id, message_id, reason_category, reason_text, source_ref, admin_id, hidden_at, restored_at, restored_by, restore_reason
+RETURNING id, message_id, reason_category, reason_text, admin_id, hidden_at, restored_at, restored_by, restore_reason
 `
 
 type InsertHideParams struct {
@@ -78,7 +67,6 @@ type InsertHideParams struct {
 	MessageID      uuid.UUID
 	ReasonCategory string
 	ReasonText     string
-	SourceRef      *string
 	AdminID        int64
 	Now            time.Time
 }
@@ -89,7 +77,6 @@ func (q *Queries) InsertHide(ctx context.Context, arg InsertHideParams) (ImHide,
 		arg.MessageID,
 		arg.ReasonCategory,
 		arg.ReasonText,
-		arg.SourceRef,
 		arg.AdminID,
 		arg.Now,
 	)
@@ -99,7 +86,6 @@ func (q *Queries) InsertHide(ctx context.Context, arg InsertHideParams) (ImHide,
 		&i.MessageID,
 		&i.ReasonCategory,
 		&i.ReasonText,
-		&i.SourceRef,
 		&i.AdminID,
 		&i.HiddenAt,
 		&i.RestoredAt,
@@ -141,8 +127,8 @@ func (q *Queries) LockMessage(ctx context.Context, id uuid.UUID) (LockMessageRow
 const restoreHide = `-- name: RestoreHide :one
 UPDATE im.hides
 SET restored_at = GREATEST($1::timestamptz, hidden_at), restored_by = $2, restore_reason = $3
-WHERE message_id = $4 AND restored_at IS NULL AND ($5::text IS NULL OR source_ref = $5::text)
-RETURNING id, message_id, reason_category, reason_text, source_ref, admin_id, hidden_at, restored_at, restored_by, restore_reason
+WHERE message_id = $4 AND restored_at IS NULL AND id = $5
+RETURNING id, message_id, reason_category, reason_text, admin_id, hidden_at, restored_at, restored_by, restore_reason
 `
 
 type RestoreHideParams struct {
@@ -150,7 +136,7 @@ type RestoreHideParams struct {
 	AdminID   *int64
 	Reason    *string
 	MessageID uuid.UUID
-	SourceRef *string
+	HideID    uuid.UUID
 }
 
 func (q *Queries) RestoreHide(ctx context.Context, arg RestoreHideParams) (ImHide, error) {
@@ -159,7 +145,7 @@ func (q *Queries) RestoreHide(ctx context.Context, arg RestoreHideParams) (ImHid
 		arg.AdminID,
 		arg.Reason,
 		arg.MessageID,
-		arg.SourceRef,
+		arg.HideID,
 	)
 	var i ImHide
 	err := row.Scan(
@@ -167,7 +153,6 @@ func (q *Queries) RestoreHide(ctx context.Context, arg RestoreHideParams) (ImHid
 		&i.MessageID,
 		&i.ReasonCategory,
 		&i.ReasonText,
-		&i.SourceRef,
 		&i.AdminID,
 		&i.HiddenAt,
 		&i.RestoredAt,

@@ -11,7 +11,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -30,7 +31,12 @@ func Require(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	return p.ID, true
 }
 
-func Write(w http.ResponseWriter, r *http.Request, log *slog.Logger, content model.FileContent) {
+type Content struct {
+	Body        io.ReadCloser
+	ContentType string
+}
+
+func Write(w http.ResponseWriter, r *http.Request, log *slog.Logger, content Content) {
 	defer func() { _ = content.Body.Close() }()
 	br := bufio.NewReader(content.Body)
 	if _, err := br.Peek(1); err != nil && !errors.Is(err, io.EOF) {
@@ -66,7 +72,7 @@ func (c *clientWriter) Write(p []byte) (int, error) {
 
 func Failure(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error, what string) {
 	switch {
-	case errors.Is(err, media.ErrNotSecure), errors.Is(err, model.ErrFileMissing):
+	case errors.Is(err, media.ErrNotSecure), errors.Is(err, seller.ErrFileMissing), errors.Is(err, moderation.ErrFileMissing):
 		log.ErrorContext(r.Context(), "adminfile："+what+"在 media 讀不到，資料不一致", "error", err)
 		http.Error(w, "not found", http.StatusNotFound)
 		return

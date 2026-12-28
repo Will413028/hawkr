@@ -298,12 +298,10 @@ WHERE (sqlc.arg(state)::text = ''
 ORDER BY c.opened_at DESC, c.id DESC
 LIMIT sqlc.arg(max_rows)::int;
 
--- name: ListCasesByDue :many
+-- name: ListOpenCasesByDue :many
 SELECT c.*
 FROM moderation.cases c
-WHERE (sqlc.arg(state)::text = ''
-    OR (sqlc.arg(state)::text = 'OPEN' AND c.closed_at IS NULL)
-    OR (sqlc.arg(state)::text = 'CLOSED' AND c.closed_at IS NOT NULL))
+WHERE c.closed_at IS NULL
   AND (cardinality(sqlc.arg(target_kinds)::text[]) = 0 OR c.target_kind = ANY(sqlc.arg(target_kinds)::text[]))
   AND (sqlc.arg(store_id)::bigint = 0 OR c.subject_store_id = sqlc.arg(store_id)::bigint)
   AND (sqlc.arg(buyer_id)::bigint = 0 OR c.subject_buyer_id = sqlc.arg(buyer_id)::bigint)

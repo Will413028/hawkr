@@ -214,10 +214,6 @@ func TestHideAndRestoreRejectInvalidUTF8(t *testing.T) {
 			_, err := service(&orders{}).Hide(context.Background(), model.HideInput{Category: "SPAM", AdminID: 1, Text: bad})
 			return err
 		},
-		"hide source ref": func() error {
-			_, err := service(&orders{}).Hide(context.Background(), model.HideInput{Category: "SPAM", AdminID: 1, SourceRef: bad})
-			return err
-		},
 		"restore reason": func() error {
 			_, err := service(&orders{}).Restore(context.Background(), model.RestoreInput{AdminID: 1, Reason: bad})
 			return err

@@ -78,8 +78,5 @@ func truncate(s string, n int) string {
 
 func Hide(r store.ImHide, created bool) model.Hide {
 	h := model.Hide{ID: r.ID, MessageID: r.MessageID, Category: r.ReasonCategory, Text: r.ReasonText, AdminID: r.AdminID, HiddenAt: r.HiddenAt, RestoredAt: r.RestoredAt, Created: created}
-	if r.SourceRef != nil {
-		h.SourceRef = *r.SourceRef
-	}
 	return h
 }

@@ -13,8 +13,8 @@
       "id": "case-page-drops-same-due-time",
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/store/moderation.sql.go",
-      "old": "AND (c.due_at, c.id) > ($8::timestamptz, $9::uuid)",
-      "new": "AND c.due_at > $8::timestamptz AND $9::uuid IS NOT NULL",
+      "old": "AND (c.due_at, c.id) > ($7::timestamptz, $8::uuid)",
+      "new": "AND c.due_at > $7::timestamptz AND $8::uuid IS NOT NULL",
       "test": "internal/modules/moderation TestCasePagingKeepsSameTimeRowsWhileNewCasesArrive",
       "why": "期限排序的換頁漏掉同一期限的列。"
     },

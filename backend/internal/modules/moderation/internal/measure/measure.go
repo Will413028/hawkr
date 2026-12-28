@@ -60,7 +60,7 @@ type Deps struct {
 	DB           *db.DB
 	Events       *events.Bus
 	Jobs         jobs.Enqueuer
-	Media        seller.Media
+	Media        sanction.Media
 	Identity     Identity
 	Linked       LinkedIdentities
 	Stores       *seller.Module
@@ -91,6 +91,13 @@ func (s *Service) now() time.Time { return s.d.Now().UTC().Truncate(time.Microse
 
 func errMeasureNotFound(ctx context.Context) error {
 	return apperr.ForUser(apperr.KindNotFound, text.MeasureNotFound(uitext.LocaleFrom(ctx)))
+}
+
+func measureReadError(ctx context.Context, err error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return errMeasureNotFound(ctx)
+	}
+	return err
 }
 
 func errMeasureVersion() error {

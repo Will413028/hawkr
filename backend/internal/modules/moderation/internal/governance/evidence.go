@@ -12,7 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -21,12 +20,12 @@ func errEvidenceNotFound(ctx context.Context) error {
 	return apperr.ForUser(apperr.KindNotFound, text.GovernanceEvidenceNotFound(uitext.LocaleFrom(ctx)))
 }
 
-func (s *Service) ReadEvidence(ctx context.Context, in sanction.ReadEvidenceInput) (seller.FileContent, error) {
+func (s *Service) ReadEvidence(ctx context.Context, in sanction.ReadEvidenceInput) (sanction.FileContent, error) {
 	if err := sanction.Positive(in.AdminID); err != nil {
-		return seller.FileContent{}, err
+		return sanction.FileContent{}, err
 	}
 	if in.Position < 0 || in.Position >= sanction.MaxEvidence || in.SubmissionSeq < 0 || in.SubmissionSeq > model.MaxSupplements {
-		return seller.FileContent{}, errEvidenceNotFound(ctx)
+		return sanction.FileContent{}, errEvidenceNotFound(ctx)
 	}
 	var evidence sanction.Evidence
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -53,16 +52,16 @@ func (s *Service) ReadEvidence(ctx context.Context, in sanction.ReadEvidenceInpu
 		return q.InsertEvidenceAccess(ctx, access)
 	})
 	if err != nil {
-		return seller.FileContent{}, err
+		return sanction.FileContent{}, err
 	}
 	body, contentType, err := s.d.Media.ReadSecure(ctx, evidence.AssetID)
 	if err != nil {
 		if errors.Is(err, media.ErrNotSecure) || apperr.KindOf(err) != apperr.KindNotFound {
-			return seller.FileContent{}, err
+			return sanction.FileContent{}, err
 		}
-		return seller.FileContent{}, seller.ErrFileMissing
+		return sanction.FileContent{}, sanction.ErrFileMissing
 	}
-	return seller.FileContent{Body: body, ContentType: contentType}, nil
+	return sanction.FileContent{Body: body, ContentType: contentType}, nil
 }
 
 type evidenceRow struct {

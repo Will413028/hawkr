@@ -14,8 +14,8 @@
 
 ## 1. 範圍與公開介面
 
-- 根套件公開 `Module`：`SubmitReport`、`MyReports`、`DecideCase`、`RevokeHide`（撤銷隱藏認定，§3.1）、`Enforcements`／`Enforcement`／`SubmitEnforcementAppeal`／`DecideAppeal`（買家的處分與申覆，§3.2）、`CreateMeasure`／`CreateBuyerMeasure`（可帶案件，§3.3）、`Case`、`OpenReportCounts`（貼文在進行中案件裡的檢舉數，只算進行中案件，後台貼文列表 A7-2f-5 用）、`Cases`（後台列案件，§10）、`MarkReport`、`ChangeCaseSeverity`、案件的內部註記與詢問（§10）、`PurgeExpiredReports`、`AddWorkers`、`PeriodicJobs`，以及只靠 DB、buyer 與 job 佇列的 `Retention`（只處理檢舉說明、冪等紀錄與買家刪除事件；owner 證據清理由各擁有模組負責）。對外 API 是 `httpapi/moderation`：`ModerationAppService`（買家）與 `ModerationAdminService`（案件的方法與權限見 §10）（同一個 service 另有措施、申覆決定、認定、待審比對與主管機關來函的方法，見 `moderation/governance.md` §7.1）；`GetCase` 透過 owner API 讀取被檢舉版本；`DecideCase` 在結案的同一個 transaction 寫後台動作紀錄（`platform/adminaudit`，對象 `moderation_case`，detail 只放決定、處置、類別、對象種類與版本，不放理由與說明文字）。後台待辦在 A7-1e.
-- 依賴 social、review、im、catalog、seller、buyer、identity、ordering（只用 `ReportableOrder`）；圖片複製、保全與清理由 owner 模組透過 media 完成。
+- 根套件公開 `Module`：`SubmitReport`、`MyReports`、`DecideCase`、`RevokeHide`（撤銷隱藏認定，§3.1）、`Enforcements`／`Enforcement`／`SubmitEnforcementAppeal`／`DecideAppeal`（買家的處分與申覆，§3.2）、`CreateMeasure`／`CreateBuyerMeasure`（可帶案件，§3.3）、`Case`、`OpenReportCounts`（貼文在進行中案件裡的檢舉數，只算進行中案件，後台貼文列表 A7-2f-5 用）、`Cases`（後台列案件，§10）、`MarkReport`、`ChangeCaseSeverity`、案件的內部註記與詢問（§10）、`PurgeExpiredReports`、`AddWorkers`、`PeriodicJobs`，以及只靠 DB、buyer 與 job 佇列的 `Retention`（只處理檢舉說明、冪等紀錄與買家刪除事件；owner 證據清理由各擁有模組負責）。對外 API 是 `httpapi/moderation`：`ModerationAppService`（買家）與 `ModerationAdminService`（案件的方法與權限見 §10）（同一個 service 另有措施、申覆決定、認定、待審比對與主管機關來函的方法，見 `moderation/governance.md` §7.1）；`GetCase` 透過 owner API 讀取被檢舉版本；`DecideCase` 在結案的同一個 transaction 寫後台動作紀錄（`platform/adminaudit`，對象 `moderation_case`，detail 只放決定、處置、類別、對象種類與版本，不放理由與說明文字）。後台待辦見 §7。
+- 依賴方向的唯一來源是 `internal/arch/modules.go`（`ordering` 只用 `ReportableOrder`）；圖片複製、保全與清理由 owner 模組透過 media 完成。
 - 擁有的資料：`moderation.cases`、`reports`、`report_submissions`、`submission_evidence`（每次送出的附件）、`report_requests`、`reporter_daily_counts`。`reports` 一位檢舉人一案一列，記誰、何時、標記（值、時間、管理員），以及商品與店家檢舉在第一次送出時的 `product_name`、`store_name`；每次送出（含補充）是一列 `report_submissions`（序號 0 起），類別、說明、訂單編號與證據擁有者種類、snapshot ID 都在這裡，不存證據內容；主鍵 UUIDv7，不建跨 schema FK。案件記主體（買家或店家恰好一個）、嚴重度、`due_at` 與 `paused_at`。
 - 回傳案件的 RPC 以案件主體設定 `store_id` 或 `buyer_id`（恰好一個）。案件的 snapshot 是案件裡最近一次有附證據的送出（`TestCaseReferencesTheEvidenceOfTheLatestSubmission`）；`GetCase` 每筆檢舉列出每一次送出（`submissions`）與它指到的 snapshot ID。
 - 對象：貼文、留言、討論區留言、評價、聊天訊息（`content_id`）與買家（`buyer_id`）。另有店家對評價的回覆（`REVIEW_REPLY`，`content_id` 是評價 ID）。檢舉人是買家或店家（`reporter_buyer_id`、`reporter_store_id` 恰好一欄）：店家只能檢舉聊天訊息；評價、評價回覆與其他對象只有買家檢舉。
@@ -63,7 +63,7 @@
 
 - 輸入：認定 ID、管理員（`adminaudit.Actor`）、原因（1 到 500 字）。只對帶隱藏紀錄且仍生效的認定：非隱藏的認定、已撤銷的是 FailedPrecondition；不存在是 NotFound。
 - 原因存在認定的 `revoke_note`（只有已撤銷的認定可有值），案件詳情的認定帶出；內容已清除、沒有隱藏紀錄可寫時也保存（`TestRevokingAHideAfterItsContentIsGoneStillKeepsTheReason`）。
-- 案件維持結案、決定不改。同一個 transaction：呼叫擁有內容的模組 `Restore`（review、im、social），只還原這筆認定的隱藏紀錄（內容已被清除或刪除時視為成功），之後撤銷認定（原因 `ADMIN_CORRECTION`）並寫 `adminaudit.Record`。鎖序 review／im／social → moderation，同 `Decide`。
+- 案件維持結案、決定不改。同一個 transaction：呼叫擁有內容的模組 `Restore`（review、im、social），只以認定的 `hide_id` 還原這筆隱藏紀錄（內容已被清除或刪除時視為成功），之後撤銷認定（原因 `ADMIN_CORRECTION`）並寫 `adminaudit.Record`。鎖序 review／im／social → moderation，同 `Decide`。
 - 回應是認定所屬的案件與檢舉。`GetCase` 的認定帶 `can_revoke_hide`（帶隱藏紀錄且仍生效）。
 - 對外：`ModerationAdminService.RevokeHide`，權限 `ModerationCasesReverse`（`moderation.cases.reverse`），宣告 `audited`。
 
@@ -117,7 +117,7 @@
 
 ## 4. 檢舉結果的推導
 
-檢舉不存結果：`Case` 回傳的每筆檢舉的結果由所屬案件的決定推導：案件進行中不設值（契約的 `outcome` 是 optional，`REPORT_OUTCOME_PENDING` 已刪並保留號碼與名稱），`VIOLATION` 與 `NO_VIOLATION` 照案件。不沿用 seller 的逐筆 outcome。
+檢舉不存結果：`Case` 回傳的每筆檢舉的結果由所屬案件的決定推導：案件進行中不設值（契約的 `outcome` 是 optional），`VIOLATION` 與 `NO_VIOLATION` 照案件。不存逐筆 outcome。
 
 ## 5. 快照保留期與檢舉資料清除
 
@@ -142,7 +142,7 @@ owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 ac
 
 ## 7. 後台待辦（pub_review_items）
 
-- `moderation.pub_review_items(at)` 一列是一個進行中且沒有暫停的案件（`closed_at IS NULL AND paused_at IS NULL`，部分索引 `cases_due`；一案一列）。沒有排序，reviewqueue 排序與分頁。
+- `moderation.pub_review_items(at)` 一列是一個進行中且沒有暫停的案件（`closed_at IS NULL AND paused_at IS NULL`；部分索引 `cases_due` 是 `(due_at, id) WHERE closed_at IS NULL`，暫停是過濾條件；一案一列）。沒有排序，reviewqueue 排序與分頁。
 - 欄位：`kind` 固定 `MODERATION_CASE`；`item_id` 與 `case_id` 是案件 ID（`item_id` 是它的文字）；`start_at`、`due_at`。
 - 期限：`due_at` 取自 `cases.due_at`（送出時寫入，規則見 §2），開始（轉黃）是期限前 24 小時；`at` 由呼叫方傳入，不用 `now()`，期限與 `at` 無關。暫停的案件不列，恢復後帶新期限回來（`TestPausedCasesAreNotTodoItems`、`TestAPausedCaseLeavesTheReviewQueueUntilItResumes`）。
 - 守門：`reviewqueue` 的 `TestModerationCasesAreInTheQueueExactlyWhenOpen`（每種領域狀態進不進待辦）、`TestCrossSourceKeysetPagingWithModeration`；`internal/app` 的 `TestPubContractsMatchMigrations` 比對 `pub.sql`。
@@ -165,7 +165,7 @@ owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 ac
 
 | 方法 | 權限 | 行為 |
 |---|---|---|
-| `ListCases` | `moderation.cases.list` | 篩選 `state`、`target_kinds`、`store_id`、`buyer_id`、`awaiting_seller`（有未回覆詢問的進行中案件）；`order` 是開案時間新到舊（預設）或期限早到晚（暫停的案件照凍結的 `due_at` 排），keyset 加 id 分頁，預設 20、上限 50；`categories`、`severities` 與每列欄位見下 |
+| `ListCases` | `moderation.cases.list` | 篩選 `state`、`target_kinds`、`store_id`、`buyer_id`、`awaiting_seller`（有未回覆詢問的進行中案件）；`order` 是開案時間新到舊（預設）或期限早到晚（暫停的案件照凍結的 `due_at` 排；只接受 `state` 為進行中，其他值或未設回 invalid_argument 指 `order`，`TestCasesRejectsInvalidFilterAndPageSize`、`TestOpenCasesByDueTimeUsesTheDueIndex`），keyset 加 id 分頁，預設 20、上限 50；`categories`、`severities` 與每列欄位見下 |
 | `ListReports` | `moderation.reports.list` | 單筆檢舉清單，見下 |
 | `ListEnforcedBuyers` | `moderation.enforced_buyers.list` | 受限中與停權中的買家，見下 |
 | `GetCase` | `moderation.cases.get` | 案件、各次送出指到的快照（不重複，依指到它的最新一次送出新到舊）、認定與措施；檢舉、詢問與註記另外分頁讀 |

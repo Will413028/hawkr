@@ -17,6 +17,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
@@ -364,6 +366,19 @@ func (f *fixture) conversation(t *testing.T, buyerID, storeID int64) uuid.UUID {
 	t.Helper()
 	var id uuid.UUID
 	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT id FROM im.conversations WHERE buyer_id = $1 AND store_id = $2", buyerID, storeID).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func (f *fixture) activeHide(t *testing.T, contentID uuid.UUID) uuid.UUID {
+	t.Helper()
+	var id uuid.UUID
+	err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT id FROM im.hides WHERE message_id = $1 AND restored_at IS NULL", contentID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.NewV7()
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
 	return id

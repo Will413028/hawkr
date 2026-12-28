@@ -36,27 +36,17 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-func checkReason(category, reason, sourceRef string, adminID int64) error {
+func checkReason(category, reason string, adminID int64) error {
 	if !policy.Category(category).CommunityAssessable() {
 		return apperr.ForUser(apperr.KindInvalidInput, text.HideReasonCategoryInvalid()).On("Category")
 	}
 	if utf8.RuneCountInString(reason) > model.MaxHideReasonRunes {
 		return apperr.ForUser(apperr.KindInvalidInput, text.HideReasonTooLong(text.HideReasonTooLongArgs{Max: model.MaxHideReasonRunes})).On("Text")
 	}
-	if n := utf8.RuneCountInString(sourceRef); n > model.MaxSourceRefRunes {
-		return apperr.ForUser(apperr.KindInvalidInput, text.HideSourceRefTooLong(text.HideSourceRefTooLongArgs{Max: model.MaxSourceRefRunes})).On("SourceRef")
-	}
 	if adminID <= 0 {
 		return apperr.ForUser(apperr.KindInvalidInput, text.HideAdminRequired()).On("AdminID")
 	}
 	return nil
-}
-
-func optional(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }
 
 func (s *Service) Owner(ctx context.Context, t model.Target) (model.ContentOwner, error) {
@@ -246,9 +236,6 @@ func (s *Service) requireBuyerContent(ctx context.Context, t model.Target) (mode
 
 func toHide(r store.SocialHide, created bool) model.Hide {
 	h := model.Hide{ID: r.ID, Category: r.ReasonCategory, Text: r.ReasonText, AdminID: r.AdminID, HiddenAt: r.HiddenAt, RestoredAt: r.RestoredAt, Created: created}
-	if r.SourceRef != nil {
-		h.SourceRef = *r.SourceRef
-	}
 	switch {
 	case r.CommentID != nil:
 		h.Target = model.Target{Kind: model.TargetComment, ID: *r.CommentID}
@@ -280,8 +267,8 @@ func (s *Service) postOf(ctx context.Context, t model.Target) func() (uuid.UUID,
 }
 
 func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, error) {
-	in.Text, in.SourceRef = trimtext.Trim(in.Text), trimtext.Trim(in.SourceRef)
-	if err := checkReason(in.Category, in.Text, in.SourceRef, in.AdminID); err != nil {
+	in.Text = trimtext.Trim(in.Text)
+	if err := checkReason(in.Category, in.Text, in.AdminID); err != nil {
 		return model.Hide{}, err
 	}
 	var out model.Hide
@@ -295,9 +282,9 @@ func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, err
 		now := s.d.Now().UTC()
 		var row store.SocialHide
 		if in.Target.Kind == model.TargetComment {
-			row, err = q.InsertCommentHide(ctx, store.InsertCommentHideParams{ID: id, CommentID: &in.Target.ID, ReasonCategory: in.Category, ReasonText: in.Text, SourceRef: optional(in.SourceRef), AdminID: in.AdminID, Now: now})
+			row, err = q.InsertCommentHide(ctx, store.InsertCommentHideParams{ID: id, CommentID: &in.Target.ID, ReasonCategory: in.Category, ReasonText: in.Text, AdminID: in.AdminID, Now: now})
 		} else {
-			row, err = q.InsertForumEntryHide(ctx, store.InsertForumEntryHideParams{ID: id, ForumEntryID: &in.Target.ID, ReasonCategory: in.Category, ReasonText: in.Text, SourceRef: optional(in.SourceRef), AdminID: in.AdminID, Now: now})
+			row, err = q.InsertForumEntryHide(ctx, store.InsertForumEntryHideParams{ID: id, ForumEntryID: &in.Target.ID, ReasonCategory: in.Category, ReasonText: in.Text, AdminID: in.AdminID, Now: now})
 		}
 		if err != nil {
 			return fmt.Errorf("social：隱藏 %s：%w", in.Target.ID, err)
@@ -311,7 +298,7 @@ func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, err
 		}
 		return events.Publish(ctx, s.d.Events, model.ContentHidden{
 			EventID: s.d.NewID(), OccurredAt: now, SanctionID: out.ID, Target: in.Target, Author: o.Author,
-			Category: policy.Category(out.Category), SourceRef: out.SourceRef, EnforcementID: in.EnforcementID, AppealDeadline: in.AppealDeadline,
+			Category: policy.Category(out.Category), EnforcementID: in.EnforcementID, AppealDeadline: in.AppealDeadline,
 		})
 	})
 	return out, err
@@ -334,23 +321,12 @@ func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hid
 		q := s.q(ctx)
 		now := s.d.Now().UTC()
 		var row store.SocialHide
-		var active bool
-		missing := false
 		if in.Target.Kind == model.TargetComment {
-			row, err = q.RestoreCommentHide(ctx, store.RestoreCommentHideParams{CommentID: &in.Target.ID, AdminID: &in.AdminID, Reason: &in.Reason, Now: &now, SourceRef: optional(in.SourceRef)})
-			if missing = errors.Is(err, pgx.ErrNoRows); missing {
-				active, err = q.HasActiveCommentHide(ctx, &in.Target.ID)
-			}
+			row, err = q.RestoreCommentHide(ctx, store.RestoreCommentHideParams{CommentID: &in.Target.ID, AdminID: &in.AdminID, Reason: &in.Reason, Now: &now, HideID: in.HideID})
 		} else {
-			row, err = q.RestoreForumEntryHide(ctx, store.RestoreForumEntryHideParams{ForumEntryID: &in.Target.ID, AdminID: &in.AdminID, Reason: &in.Reason, Now: &now, SourceRef: optional(in.SourceRef)})
-			if missing = errors.Is(err, pgx.ErrNoRows); missing {
-				active, err = q.HasActiveForumEntryHide(ctx, &in.Target.ID)
-			}
+			row, err = q.RestoreForumEntryHide(ctx, store.RestoreForumEntryHideParams{ForumEntryID: &in.Target.ID, AdminID: &in.AdminID, Reason: &in.Reason, Now: &now, HideID: in.HideID})
 		}
-		if missing && err == nil {
-			if active {
-				return apperr.ForUser(apperr.KindFailedPrecondition, text.HideSourceMismatch())
-			}
+		if errors.Is(err, pgx.ErrNoRows) {
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.HideNotHidden())
 		}
 		if err != nil {
@@ -362,7 +338,7 @@ func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hid
 		}
 		return events.Publish(ctx, s.d.Events, model.ContentRestored{
 			EventID: s.d.NewID(), OccurredAt: now, SanctionID: out.ID, Target: in.Target, Author: o.Author,
-			Category: policy.Category(out.Category), SourceRef: out.SourceRef, EnforcementID: in.EnforcementID, Cause: in.Cause,
+			Category: policy.Category(out.Category), EnforcementID: in.EnforcementID, Cause: in.Cause,
 		})
 	})
 	return out, err

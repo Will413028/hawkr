@@ -12,6 +12,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -28,7 +29,7 @@ type Deps struct {
 	Jobs    jobs.Enqueuer
 	Buyer   *buyer.Module
 	Seller  *seller.Module
-	Media   seller.Media
+	Media   media.Vault
 	Parties preservation.PartyAccounts
 	Now     func() time.Time
 	Logger  *slog.Logger

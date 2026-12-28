@@ -175,8 +175,6 @@ const (
 
 	DailyReportLimit = model.DailyReportLimit
 
-	SourceRefPrefix = handle.SourceRefPrefix
-
 	RelationCreated = model.RelationCreated
 	RelationReused  = model.RelationReused
 	RelationLinked  = model.RelationLinked

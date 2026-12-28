@@ -143,7 +143,7 @@ func (s *Service) MarkAllRead(ctx context.Context, p model.Party) error {
 }
 
 func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, error) {
-	in.Text, in.SourceRef = trimtext.Trim(in.Text), trimtext.Trim(in.SourceRef)
+	in.Text = trimtext.Trim(in.Text)
 	if err := checkReason(in); err != nil {
 		return model.Hide{}, err
 	}
@@ -162,7 +162,7 @@ func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, err
 		}
 		id := s.d.NewID()
 		row, err := q.InsertHide(ctx, store.InsertHideParams{
-			ID: id, MessageID: in.MessageID, ReasonCategory: in.Category, ReasonText: in.Text, SourceRef: optional(in.SourceRef), AdminID: in.AdminID, Now: s.d.Now().UTC(),
+			ID: id, MessageID: in.MessageID, ReasonCategory: in.Category, ReasonText: in.Text, AdminID: in.AdminID, Now: s.d.Now().UTC(),
 		})
 		if err != nil {
 			return err
@@ -176,7 +176,7 @@ func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, err
 		}
 		return events.Publish(ctx, s.d.Events, model.MessageHidden{
 			EventID: s.d.NewID(), OccurredAt: out.HiddenAt, SanctionID: out.ID, ConversationID: msg.ConversationID, MessageID: in.MessageID,
-			AuthorKind: model.PartyBuyer, AuthorID: msg.BuyerID, Category: policy.Category(out.Category), SourceRef: out.SourceRef, EnforcementID: in.EnforcementID, AppealDeadline: in.AppealDeadline,
+			AuthorKind: model.PartyBuyer, AuthorID: msg.BuyerID, Category: policy.Category(out.Category), EnforcementID: in.EnforcementID, AppealDeadline: in.AppealDeadline,
 		})
 	})
 	return out, err
@@ -203,13 +203,8 @@ func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hid
 			}
 			return err
 		}
-		row, err := q.RestoreHide(ctx, store.RestoreHideParams{MessageID: in.MessageID, AdminID: &in.AdminID, Reason: &in.Reason, Now: s.d.Now().UTC(), SourceRef: optional(in.SourceRef)})
+		row, err := q.RestoreHide(ctx, store.RestoreHideParams{MessageID: in.MessageID, AdminID: &in.AdminID, Reason: &in.Reason, Now: s.d.Now().UTC(), HideID: in.HideID})
 		if errors.Is(err, pgx.ErrNoRows) {
-			if active, aerr := q.HasActiveHide(ctx, in.MessageID); aerr != nil {
-				return aerr
-			} else if active {
-				return apperr.ForUser(apperr.KindFailedPrecondition, text.HideSourceMismatch())
-			}
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.HideNotHidden())
 		}
 		if err != nil {
@@ -221,7 +216,7 @@ func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hid
 		}
 		return events.Publish(ctx, s.d.Events, model.MessageRestored{
 			EventID: s.d.NewID(), OccurredAt: *out.RestoredAt, SanctionID: out.ID, ConversationID: msg.ConversationID, MessageID: in.MessageID,
-			AuthorKind: model.PartyBuyer, AuthorID: msg.BuyerID, Category: policy.Category(out.Category), SourceRef: out.SourceRef, EnforcementID: in.EnforcementID, Cause: in.Cause,
+			AuthorKind: model.PartyBuyer, AuthorID: msg.BuyerID, Category: policy.Category(out.Category), EnforcementID: in.EnforcementID, Cause: in.Cause,
 		})
 	})
 	return out, err
@@ -238,23 +233,13 @@ func checkReason(in model.HideInput) error {
 	if !valid {
 		return apperr.ForUser(apperr.KindInvalidInput, text.HideCategoryInvalid()).On("Category")
 	}
-	if !utf8.ValidString(in.Text) || !utf8.ValidString(in.SourceRef) {
+	if !utf8.ValidString(in.Text) {
 		return apperr.ForUser(apperr.KindInvalidInput, text.HideTextInvalid()).On("Text")
 	}
 	if utf8.RuneCountInString(in.Text) > model.MaxHideReasonRunes {
 		return apperr.ForUser(apperr.KindInvalidInput, text.HideReasonTooLong(text.HideReasonTooLongArgs{Max: model.MaxHideReasonRunes})).On("Text")
 	}
-	if utf8.RuneCountInString(in.SourceRef) > model.MaxSourceRefRunes {
-		return apperr.ForUser(apperr.KindInvalidInput, text.HideSourceRefTooLong(text.HideSourceRefTooLongArgs{Max: model.MaxSourceRefRunes})).On("SourceRef")
-	}
 	return nil
-}
-
-func optional(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }
 
 func (s *Service) HiddenContentsByHideIDs(ctx context.Context, hideIDs []uuid.UUID) ([]model.HiddenContent, error) {

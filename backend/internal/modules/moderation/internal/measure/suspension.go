@@ -57,6 +57,15 @@ func (s *Service) NotifyEnd(ctx context.Context, args endnotice.Args) error {
 		if err := q.MarkEndNotified(ctx, store.MarkEndNotifiedParams{ID: row.ID, Now: now}); err != nil {
 			return fmt.Errorf("moderation：記下到期通知：%w", err)
 		}
+		closed, err := s.closeEndedRemediations(ctx, q, []store.ModerationMeasure{row}, now)
+		if err != nil {
+			return fmt.Errorf("moderation：結束措施 %s 待決的解除請求：%w", row.ID, err)
+		}
+		if len(closed) > 0 {
+			if _, err := q.TouchMeasure(ctx, store.TouchMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Now: now}); err != nil {
+				return err
+			}
+		}
 		suspension, err := suspensionAfter(ctx, q, row.AccountID, []uuid.UUID{row.ID}, []uuid.UUID{row.ID}, row.ID, now)
 		if err != nil {
 			return err

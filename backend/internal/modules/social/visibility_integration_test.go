@@ -100,7 +100,7 @@ func TestSD1SD2PublicReadabilityPredicate(t *testing.T) {
 				must(t, err)
 			},
 			revert: func(t *testing.T, f *fixture, _ social.Post, c social.Comment, _ social.ForumEntry, _ buyerP) {
-				_, err := f.module.Restore(ctx, social.RestoreInput{Target: social.Target{Kind: social.TargetComment, ID: c.ID}, AdminID: 1, Reason: "誤判"})
+				_, err := f.module.Restore(ctx, social.RestoreInput{HideID: f.activeHide(t, c.ID), Target: social.Target{Kind: social.TargetComment, ID: c.ID}, AdminID: 1, Reason: "誤判"})
 				must(t, err)
 			}},
 		{name: "討論區留言被隱藏", want: readable{post: true, comments: 1, feed: true},
@@ -109,7 +109,7 @@ func TestSD1SD2PublicReadabilityPredicate(t *testing.T) {
 				must(t, err)
 			},
 			revert: func(t *testing.T, f *fixture, _ social.Post, _ social.Comment, e social.ForumEntry, _ buyerP) {
-				_, err := f.module.Restore(ctx, social.RestoreInput{Target: social.Target{Kind: social.TargetForumEntry, ID: e.ID}, AdminID: 1, Reason: "誤判"})
+				_, err := f.module.Restore(ctx, social.RestoreInput{HideID: f.activeHide(t, e.ID), Target: social.Target{Kind: social.TargetForumEntry, ID: e.ID}, AdminID: 1, Reason: "誤判"})
 				must(t, err)
 			}},
 		{name: "店家不可曝光", want: readable{},
@@ -192,7 +192,7 @@ func TestSD7SD13HiddenContentIsReadByItsHideRecord(t *testing.T) {
 	e := mustV[social.ForumEntry](t)(f.module.CreateForumEntry(ctx, f.asBuyer(author), social.ForumInput{StoreID: storeID, Body: "原本的討論"}))
 	var hideIDs []uuid.UUID
 	for _, target := range []social.Target{{Kind: social.TargetComment, ID: c.ID}, {Kind: social.TargetForumEntry, ID: e.ID}} {
-		h, err := f.module.Hide(ctx, social.HideInput{Target: target, Category: "SPAM", Text: "廣告洗版", SourceRef: "case-1", AdminID: 9})
+		h, err := f.module.Hide(ctx, social.HideInput{Target: target, Category: "SPAM", Text: "廣告洗版", AdminID: 9})
 		must(t, err)
 		if !h.Created {
 			t.Fatal("第一次隱藏要是新增")
@@ -226,7 +226,7 @@ func TestSD7SD13HiddenContentIsReadByItsHideRecord(t *testing.T) {
 		t.Fatalf("同一則內容未還原的隱藏最多一筆：%d", n)
 	}
 
-	_, err = f.module.Restore(ctx, social.RestoreInput{Target: social.Target{Kind: social.TargetComment, ID: c.ID}, AdminID: 9, Reason: "誤判"})
+	_, err = f.module.Restore(ctx, social.RestoreInput{HideID: f.activeHide(t, c.ID), Target: social.Target{Kind: social.TargetComment, ID: c.ID}, AdminID: 9, Reason: "誤判"})
 	must(t, err)
 	page := mustV[social.CommentPage](t)(f.module.ListComments(ctx, social.Caller{}, p.ID, nil, 10))
 	if len(page.Comments) != 1 || page.Comments[0].Body != "原本的留言" {
@@ -238,7 +238,7 @@ func TestSD7SD13HiddenContentIsReadByItsHideRecord(t *testing.T) {
 	if n := f.scalar(t, "SELECT count(*) FROM social.hides WHERE comment_id = $1 AND restored_at IS NOT NULL", c.ID); n != 1 {
 		t.Fatal("還原留列不刪")
 	}
-	if _, err := f.module.Restore(ctx, social.RestoreInput{Target: social.Target{Kind: social.TargetComment, ID: c.ID}, AdminID: 9, Reason: "再還原"}); kindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.Restore(ctx, social.RestoreInput{HideID: f.activeHide(t, c.ID), Target: social.Target{Kind: social.TargetComment, ID: c.ID}, AdminID: 9, Reason: "再還原"}); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("沒有未還原的隱藏時還原：%v", err)
 	}
 	if h, err := f.module.Hide(ctx, social.HideInput{Target: social.Target{Kind: social.TargetComment, ID: c.ID}, Category: "HATE", AdminID: 9}); err != nil || !h.Created {
@@ -344,7 +344,7 @@ func TestForumPageReadableOnAnEmptyPage(t *testing.T) {
 	}
 }
 
-func TestRestoreSourceMismatchIsDistinctFromNotHidden(t *testing.T) {
+func TestRestoringAnotherHideIDIsDistinctFromNotHidden(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
@@ -354,22 +354,22 @@ func TestRestoreSourceMismatchIsDistinctFromNotHidden(t *testing.T) {
 	c := mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(author), social.CommentInput{PostID: p.ID, Body: "留言"}))
 	e := mustV[social.ForumEntry](t)(f.module.CreateForumEntry(ctx, f.asBuyer(author), social.ForumInput{StoreID: storeID, Body: "討論"}))
 	for _, target := range []social.Target{{Kind: social.TargetComment, ID: c.ID}, {Kind: social.TargetForumEntry, ID: e.ID}} {
-		restore := func(ref string) error {
-			_, err := f.module.Restore(ctx, social.RestoreInput{Target: target, AdminID: 9, Reason: "誤判", SourceRef: ref})
+		restore := func(hideID uuid.UUID) error {
+			_, err := f.module.Restore(ctx, social.RestoreInput{HideID: hideID, Target: target, AdminID: 9, Reason: "誤判"})
 			return err
 		}
-		if err := restore("case-1"); kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "沒有被隱藏") {
+		if err := restore(uuid.NewV7()); kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "沒有被隱藏") {
 			t.Fatalf("%v 沒有隱藏：%v", target.Kind, err)
 		}
-		mustV[social.Hide](t)(f.module.Hide(ctx, social.HideInput{Target: target, Category: "SPAM", Text: "廣告", SourceRef: "case-1", AdminID: 9}))
-		if err := restore("case-2"); kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "不是由這個案件造成") {
-			t.Fatalf("%v 來源不符：%v", target.Kind, err)
+		h := mustV[social.Hide](t)(f.module.Hide(ctx, social.HideInput{Target: target, Category: "SPAM", Text: "廣告", AdminID: 9}))
+		if err := restore(uuid.NewV7()); kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "沒有被隱藏") {
+			t.Fatalf("%v 別的隱藏紀錄：%v", target.Kind, err)
 		}
 		if n := f.scalar(t, "SELECT count(*) FROM social.hides WHERE (comment_id = $1 OR forum_entry_id = $1) AND restored_at IS NULL", target.ID); n != 1 {
-			t.Fatalf("%v 來源不符時隱藏仍在：%d", target.Kind, n)
+			t.Fatalf("%v 用別的隱藏紀錄還原時隱藏仍在：%d", target.Kind, n)
 		}
-		if err := restore("case-1"); err != nil {
-			t.Fatalf("%v 來源相符可還原：%v", target.Kind, err)
+		if err := restore(h.ID); err != nil {
+			t.Fatalf("%v 用自己的隱藏紀錄可還原：%v", target.Kind, err)
 		}
 	}
 }

@@ -41,18 +41,6 @@ func HideReviewNotFound() uitext.Message {
 	return uitext.CatalogMessage("review.hide.review_not_found", uitext.ZhTW, "找不到這則評價")
 }
 
-func HideSourceMismatch() uitext.Message {
-	return uitext.CatalogMessage("review.hide.source_mismatch", uitext.ZhTW, "這則評價目前的隱藏不是由這個案件造成的，不能由它還原")
-}
-
-type HideSourceRefTooLongArgs struct {
-	Max int
-}
-
-func HideSourceRefTooLong(a HideSourceRefTooLongArgs) uitext.Message {
-	return uitext.CatalogMessage("review.hide.source_ref_too_long", uitext.ZhTW, "來源參照不可超過 "+strconv.Itoa(a.Max)+" 個字")
-}
-
 func HideTextInvalid() uitext.Message {
 	return uitext.CatalogMessage("review.hide.text_invalid", uitext.ZhTW, "文字不是有效的內容")
 }

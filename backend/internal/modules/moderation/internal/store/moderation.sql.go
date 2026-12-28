@@ -1099,86 +1099,6 @@ func (q *Queries) LatestSubmissionsOfCaseSnapshots(ctx context.Context, caseID u
 	return items, nil
 }
 
-const listCasesByDue = `-- name: ListCasesByDue :many
-SELECT c.id, c.target_kind, c.content_id, c.subject_buyer_id, c.subject_store_id, c.severity, c.severity_set_at, c.due_at, c.paused_at, c.version, c.opened_at, c.decision, c.decision_note, c.decided_by_admin_id, c.closed_at
-FROM moderation.cases c
-WHERE ($1::text = ''
-    OR ($1::text = 'OPEN' AND c.closed_at IS NULL)
-    OR ($1::text = 'CLOSED' AND c.closed_at IS NOT NULL))
-  AND (cardinality($2::text[]) = 0 OR c.target_kind = ANY($2::text[]))
-  AND ($3::bigint = 0 OR c.subject_store_id = $3::bigint)
-  AND ($4::bigint = 0 OR c.subject_buyer_id = $4::bigint)
-  AND (NOT $5::bool OR EXISTS (
-        SELECT 1 FROM moderation.case_inquiries i WHERE i.case_id = c.id AND i.reply_received_at IS NULL AND i.withdrawn_at IS NULL))
-  AND (cardinality($6::text[]) = 0 OR c.severity = ANY($6::text[]))
-  AND (cardinality($7::text[]) = 0 OR EXISTS (
-        SELECT 1 FROM moderation.reports r JOIN moderation.report_submissions s ON s.report_id = r.id
-        WHERE r.case_id = c.id AND s.category = ANY($7::text[])))
-  AND (c.due_at, c.id) > ($8::timestamptz, $9::uuid)
-ORDER BY c.due_at, c.id
-LIMIT $10::int
-`
-
-type ListCasesByDueParams struct {
-	State          string
-	TargetKinds    []string
-	StoreID        int64
-	BuyerID        int64
-	AwaitingSeller bool
-	Severities     []string
-	Categories     []string
-	AfterAt        time.Time
-	AfterID        uuid.UUID
-	MaxRows        int32
-}
-
-func (q *Queries) ListCasesByDue(ctx context.Context, arg ListCasesByDueParams) ([]ModerationCase, error) {
-	rows, err := q.db.Query(ctx, listCasesByDue,
-		arg.State,
-		arg.TargetKinds,
-		arg.StoreID,
-		arg.BuyerID,
-		arg.AwaitingSeller,
-		arg.Severities,
-		arg.Categories,
-		arg.AfterAt,
-		arg.AfterID,
-		arg.MaxRows,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ModerationCase{}
-	for rows.Next() {
-		var i ModerationCase
-		if err := rows.Scan(
-			&i.ID,
-			&i.TargetKind,
-			&i.ContentID,
-			&i.SubjectBuyerID,
-			&i.SubjectStoreID,
-			&i.Severity,
-			&i.SeveritySetAt,
-			&i.DueAt,
-			&i.PausedAt,
-			&i.Version,
-			&i.OpenedAt,
-			&i.Decision,
-			&i.DecisionNote,
-			&i.DecidedByAdminID,
-			&i.ClosedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listCasesByOpened = `-- name: ListCasesByOpened :many
 SELECT c.id, c.target_kind, c.content_id, c.subject_buyer_id, c.subject_store_id, c.severity, c.severity_set_at, c.due_at, c.paused_at, c.version, c.opened_at, c.decision, c.decision_note, c.decided_by_admin_id, c.closed_at
 FROM moderation.cases c
@@ -1288,6 +1208,82 @@ func (q *Queries) ListErasableBuyersWithReporterData(ctx context.Context, arg Li
 			return nil, err
 		}
 		items = append(items, buyer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOpenCasesByDue = `-- name: ListOpenCasesByDue :many
+SELECT c.id, c.target_kind, c.content_id, c.subject_buyer_id, c.subject_store_id, c.severity, c.severity_set_at, c.due_at, c.paused_at, c.version, c.opened_at, c.decision, c.decision_note, c.decided_by_admin_id, c.closed_at
+FROM moderation.cases c
+WHERE c.closed_at IS NULL
+  AND (cardinality($1::text[]) = 0 OR c.target_kind = ANY($1::text[]))
+  AND ($2::bigint = 0 OR c.subject_store_id = $2::bigint)
+  AND ($3::bigint = 0 OR c.subject_buyer_id = $3::bigint)
+  AND (NOT $4::bool OR EXISTS (
+        SELECT 1 FROM moderation.case_inquiries i WHERE i.case_id = c.id AND i.reply_received_at IS NULL AND i.withdrawn_at IS NULL))
+  AND (cardinality($5::text[]) = 0 OR c.severity = ANY($5::text[]))
+  AND (cardinality($6::text[]) = 0 OR EXISTS (
+        SELECT 1 FROM moderation.reports r JOIN moderation.report_submissions s ON s.report_id = r.id
+        WHERE r.case_id = c.id AND s.category = ANY($6::text[])))
+  AND (c.due_at, c.id) > ($7::timestamptz, $8::uuid)
+ORDER BY c.due_at, c.id
+LIMIT $9::int
+`
+
+type ListOpenCasesByDueParams struct {
+	TargetKinds    []string
+	StoreID        int64
+	BuyerID        int64
+	AwaitingSeller bool
+	Severities     []string
+	Categories     []string
+	AfterAt        time.Time
+	AfterID        uuid.UUID
+	MaxRows        int32
+}
+
+func (q *Queries) ListOpenCasesByDue(ctx context.Context, arg ListOpenCasesByDueParams) ([]ModerationCase, error) {
+	rows, err := q.db.Query(ctx, listOpenCasesByDue,
+		arg.TargetKinds,
+		arg.StoreID,
+		arg.BuyerID,
+		arg.AwaitingSeller,
+		arg.Severities,
+		arg.Categories,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ModerationCase{}
+	for rows.Next() {
+		var i ModerationCase
+		if err := rows.Scan(
+			&i.ID,
+			&i.TargetKind,
+			&i.ContentID,
+			&i.SubjectBuyerID,
+			&i.SubjectStoreID,
+			&i.Severity,
+			&i.SeveritySetAt,
+			&i.DueAt,
+			&i.PausedAt,
+			&i.Version,
+			&i.OpenedAt,
+			&i.Decision,
+			&i.DecisionNote,
+			&i.DecidedByAdminID,
+			&i.ClosedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

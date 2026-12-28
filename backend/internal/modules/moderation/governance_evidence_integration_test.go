@@ -138,11 +138,11 @@ func TestEvidenceReadFailuresAreDistinguished(t *testing.T) {
 	var evidenceAsset uuid.UUID
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT asset_id FROM moderation.measure_request_evidence WHERE request_id = $1", request).Scan(&evidenceAsset))
 	f.markAssetDeleted(t, ctx, evidenceAsset)
-	if err := read(); !errors.Is(err, seller.ErrFileMissing) {
+	if err := read(); !errors.Is(err, ErrFileMissing) {
 		t.Fatalf("media 說沒有：%v", err)
 	}
 	f.probe.SetFailRead(media.ErrNotSecure)
-	if err := read(); !errors.Is(err, media.ErrNotSecure) || errors.Is(err, seller.ErrFileMissing) || apperr.KindOf(err) == apperr.KindNotFound {
+	if err := read(); !errors.Is(err, media.ErrNotSecure) || errors.Is(err, ErrFileMissing) || apperr.KindOf(err) == apperr.KindNotFound {
 		t.Fatalf("不是機敏資產：%v", err)
 	}
 	f.probe.SetFailRead(nil)
