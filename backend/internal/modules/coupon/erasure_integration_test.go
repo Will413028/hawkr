@@ -15,6 +15,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 type recorder struct {
@@ -29,7 +30,7 @@ func (r *recorder) Enqueue(_ context.Context, args river.JobArgs, _ *river.Inser
 	return nil
 }
 
-func testParties() preservation.PartyAccounts {
+func testParties() retention.PartyAccounts {
 	return partyfixture.Each(func(_ context.Context, id int64) (int64, error) { return id + 5000, nil }, func(_ context.Context, id int64) (int64, error) { return id + 7000, nil })
 }
 

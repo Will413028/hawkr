@@ -25,6 +25,7 @@ import (
 	pevidence "github.com/Will413028/hawkr/backend/internal/platform/evidence"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 type Media interface {
@@ -132,20 +133,20 @@ type Service struct {
 	linkedIDs    func(context.Context, db.DBTX, int64) ([]int64, error)
 	reader       Reader
 	pres         *preservation.Registry
-	holds        pevidence.Holds
-	retention    pevidence.Retention
+	holds        pevidence.Holds[preservation.Owner, preservation.Holder]
+	retention    pevidence.Retention[preservation.Owner]
 	now          func() time.Time
 	newID        func() uuid.UUID
 }
 
-func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, candidates CandidateSource, storeAccount func(context.Context, int64) (int64, error), linkedIDs func(context.Context, db.DBTX, int64) ([]int64, error), reader Reader, parties preservation.PartyAccounts, now func() time.Time, newID func() uuid.UUID) *Service {
+func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, candidates CandidateSource, storeAccount func(context.Context, int64) (int64, error), linkedIDs func(context.Context, db.DBTX, int64) ([]int64, error), reader Reader, parties retention.PartyAccounts, now func() time.Time, newID func() uuid.UUID) *Service {
 	pres := preservation.New(database, now)
 	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, candidates: candidates, storeAccount: storeAccount, linkedIDs: linkedIDs, reader: reader, pres: pres, now: now, newID: newID}
-	s.holds = pevidence.Holds{Registry: pres, Owner: preservation.OwnerSocial, Lock: func(ctx context.Context, id uuid.UUID) error {
+	s.holds = pevidence.Holds[preservation.Owner, preservation.Holder]{Registry: pres, Owner: preservation.OwnerSocial, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
 		return err
 	}}
-	s.retention = pevidence.Retention{Gate: preservation.NewGate(pres, parties), Policy: cleanupHolds, DB: database, Registry: pres, Owner: preservation.OwnerSocial, Media: media, Now: now, SecureIDs: secureImageIDs, Delete: func(ctx context.Context, id uuid.UUID) error {
+	s.retention = pevidence.Retention[preservation.Owner]{Gate: retention.NewGate(pres, parties), Policy: cleanupHolds, DB: database, Registry: pres, Owner: preservation.OwnerSocial, Media: media, Now: now, SecureIDs: secureImageIDs, Delete: func(ctx context.Context, id uuid.UUID) error {
 		return s.q(ctx).DeleteEvidenceSnapshot(ctx, id)
 	}}
 	return s
@@ -565,7 +566,7 @@ func PeriodicJobs() []*river.PeriodicJob { return pevidence.CleanupPeriodicJobs(
 
 type CleanupArgs struct{}
 
-var cleanupHolds = preservation.Policy[pevidence.Row]{Job: "social.cleanup_evidence_snapshots", Buyers: pevidence.BuyersOf, Stores: pevidence.StoresOf}
+var cleanupHolds = retention.Policy[pevidence.Row]{Job: "social.cleanup_evidence_snapshots", Buyers: pevidence.BuyersOf, Stores: pevidence.StoresOf}
 
 func (CleanupArgs) Kind() string { return "social.cleanup_evidence_snapshots" }
 

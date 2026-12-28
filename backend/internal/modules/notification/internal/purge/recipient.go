@@ -7,7 +7,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/riverqueue/river"
 
@@ -55,7 +55,7 @@ type ownedRow struct {
 	keepsLink bool
 }
 
-var recipientHolds = preservation.Policy[ownedRow]{
+var recipientHolds = retention.Policy[ownedRow]{
 	Job:      "notification.purge_recipient",
 	Accounts: func(r ownedRow) []int64 { return r.accounts },
 	Stores:   func(r ownedRow) []int64 { return r.stores },
@@ -117,7 +117,7 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 		}},
 	}
 	for _, step := range steps {
-		_, err := preservation.Drain(ctx, s.d.DB, s.gate, recipientHolds, batchSize,
+		_, err := retention.Drain(ctx, s.d.DB, s.gate, recipientHolds, batchSize,
 			func(ctx context.Context, after uuid.UUID) ([]ownedRow, error) {
 				rows, err := step.lock(store.New(s.d.DB.Conn(ctx)), after)
 				if err != nil {

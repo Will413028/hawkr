@@ -6,8 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -34,7 +32,7 @@ func TestPeriodicConfiguration(t *testing.T) {
 	}
 }
 
-func unitParties() preservation.PartyAccounts {
+func unitParties() retention.PartyAccounts {
 	none := func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }
-	return preservation.PartyAccounts{Buyers: none, Stores: none}
+	return retention.PartyAccounts{Buyers: none, Stores: none}
 }

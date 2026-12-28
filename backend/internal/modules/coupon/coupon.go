@@ -24,8 +24,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -61,7 +61,7 @@ type ports struct {
 	Events *events.Bus
 
 	Jobs    jobs.Enqueuer
-	Parties preservation.PartyAccounts
+	Parties retention.PartyAccounts
 
 	ExpiryBatchSize int32
 
@@ -192,7 +192,7 @@ func portsOf(d Deps) ports {
 	return ports{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, NewID: d.NewID, Now: d.Now,
 		StoreFacts: couponStores{d.Stores}, Buyers: couponBuyers{d.Buyers},
-		Parties: preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
+		Parties: retention.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
 	}
 }
 

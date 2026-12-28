@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 const (
@@ -58,11 +59,11 @@ type Deps struct {
 
 type Service struct {
 	d    Deps
-	gate preservation.Gate
+	gate platformretention.Gate
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: preservation.NewBuyerGate(preservation.New(d.DB, d.Now), d.BuyerAccounts)}
+	return &Service{d: d, gate: platformretention.NewBuyerGate(preservation.New(d.DB, d.Now), d.BuyerAccounts)}
 }
 
 type step struct {
@@ -95,11 +96,11 @@ func Covered() map[string]string {
 	return out
 }
 
-var purgeBuyerHolds = preservation.Policy[int64]{Job: "assistant.purge_buyer", Buyers: preservation.Self}
+var purgeBuyerHolds = platformretention.Policy[int64]{Job: "assistant.purge_buyer", Buyers: platformretention.Self}
 
-var expiredChatHolds = preservation.Policy[ownedSession]{
+var expiredChatHolds = platformretention.Policy[ownedSession]{
 	Job:    KindPurgeExpiredChats,
-	Buyers: func(e ownedSession) []int64 { return preservation.Self(e.buyerID) },
+	Buyers: func(e ownedSession) []int64 { return platformretention.Self(e.buyerID) },
 }
 
 type ownedSession struct {

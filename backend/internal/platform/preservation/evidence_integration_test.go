@@ -1,6 +1,6 @@
 //go:build integration
 
-package evidence_test
+package preservation_test
 
 import (
 	"context"
@@ -16,13 +16,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/evidence"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 )
-
-var pg *testdb.Server
-
-func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 var clock = time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
 
@@ -44,7 +41,7 @@ type world struct {
 	d     *db.DB
 	reg   *preservation.Registry
 	media *fakeMedia
-	ret   evidence.Retention
+	ret   evidence.Retention[preservation.Owner]
 }
 
 func newWorld(t *testing.T) *world {
@@ -56,10 +53,10 @@ func newWorld(t *testing.T) *world {
 	reg := preservation.New(d, func() time.Time { return clock })
 	media := &fakeMedia{}
 	w := &world{t: t, d: d, reg: reg, media: media}
-	w.ret = evidence.Retention{
+	w.ret = evidence.Retention[preservation.Owner]{
 		DB: d, Registry: reg, Owner: preservation.OwnerSocial, Media: media,
-		Gate:   preservation.NewGate(reg, partyfixture.DB(d)),
-		Policy: preservation.Policy[evidence.Row]{Job: "test.cleanup_evidence_snapshots", Buyers: evidence.BuyersOf, Stores: evidence.StoresOf}, Now: func() time.Time { return clock },
+		Gate:   retention.NewGate(reg, partyfixture.DB(d)),
+		Policy: retention.Policy[evidence.Row]{Job: "test.cleanup_evidence_snapshots", Buyers: evidence.BuyersOf, Stores: evidence.StoresOf}, Now: func() time.Time { return clock },
 		SecureIDs: func(raw []byte) ([]uuid.UUID, error) {
 			if len(raw) == 0 {
 				return nil, nil
@@ -100,7 +97,7 @@ func (w *world) hold(id uuid.UUID, kind preservation.HolderKind, until *time.Tim
 	w.t.Helper()
 	holder := preservation.Holder{Kind: kind, ID: uuid.NewV7()}
 	err := w.d.InTx(context.Background(), func(ctx context.Context) error {
-		if err := w.reg.Place(ctx, preservation.OwnerSocial, id, holder, func(context.Context, uuid.UUID) (bool, error) { return true, nil }); err != nil {
+		if err := w.reg.Place(ctx, preservation.OwnerSocial, id, holder); err != nil {
 			return err
 		}
 		if until != nil {
@@ -312,7 +309,7 @@ func TestHoldsPlaceLocksAndRequiresTheSnapshot(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	locked := 0
-	holds := evidence.Holds{Registry: w.reg, Owner: preservation.OwnerSocial, Lock: func(ctx context.Context, id uuid.UUID) error {
+	holds := evidence.Holds[preservation.Owner, preservation.Holder]{Registry: w.reg, Owner: preservation.OwnerSocial, Lock: func(ctx context.Context, id uuid.UUID) error {
 		locked++
 		var got uuid.UUID
 		return w.d.Conn(ctx).QueryRow(ctx, `SELECT id FROM evidence_rows WHERE id = $1 FOR UPDATE`, id).Scan(&got)
@@ -339,7 +336,7 @@ func TestHoldsPlaceLocksAndRequiresTheSnapshot(t *testing.T) {
 	if err := w.d.Pool().QueryRow(context.Background(), `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text`, id).Scan(&n); err != nil || n != 2 {
 		t.Fatalf("holds = %d err=%v, want 2", n, err)
 	}
-	none := evidence.Holds{Registry: w.reg, Owner: preservation.OwnerSocial}
+	none := evidence.Holds[preservation.Owner, preservation.Holder]{Registry: w.reg, Owner: preservation.OwnerSocial}
 	if err := w.d.InTx(context.Background(), func(ctx context.Context) error { return none.Place(ctx, id, holder) }); err == nil {
 		t.Fatal("Place without a lock function must fail")
 	}

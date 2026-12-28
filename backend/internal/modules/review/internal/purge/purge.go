@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 )
 
@@ -37,7 +38,7 @@ type Deps struct {
 	Media   model.Media
 	Stores  Stores
 	Buyers  Buyers
-	Parties preservation.PartyAccounts
+	Parties retention.PartyAccounts
 	NewID   func() uuid.UUID
 	Now     func() time.Time
 	Logger  *slog.Logger
@@ -49,11 +50,11 @@ type Buyers interface {
 
 type Service struct {
 	d    Deps
-	gate preservation.Gate
+	gate retention.Gate
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+	return &Service{d: d, gate: retention.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -91,14 +92,14 @@ type authoredReview struct {
 	row     store.LockBuyerReviewBatchRow
 }
 
-var purgeHolds = preservation.Policy[authoredReview]{
+var purgeHolds = retention.Policy[authoredReview]{
 	Job:    "review.purge_author",
-	Buyers: func(r authoredReview) []int64 { return preservation.Self(r.buyerID) },
-	Stores: func(r authoredReview) []int64 { return preservation.Self(r.row.StoreID) },
+	Buyers: func(r authoredReview) []int64 { return retention.Self(r.buyerID) },
+	Stores: func(r authoredReview) []int64 { return retention.Self(r.row.StoreID) },
 }
 
 func (s *Service) Purge(ctx context.Context, buyerID int64) error {
-	_, err := preservation.Drain(ctx, s.d.DB, s.gate, purgeHolds, batchSize,
+	_, err := retention.Drain(ctx, s.d.DB, s.gate, purgeHolds, batchSize,
 		func(ctx context.Context, after uuid.UUID) ([]authoredReview, error) {
 			locked, err := s.q(ctx).LockBuyerReviewBatch(ctx, store.LockBuyerReviewBatchParams{BuyerID: buyerID, AfterID: after, MaxRows: batchSize})
 			if err != nil {

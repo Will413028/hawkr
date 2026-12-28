@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/jackc/pgx/v5"
 
@@ -67,7 +67,7 @@ type Deps struct {
 	Logger   *slog.Logger
 
 	OnTransfersActivated func(ctx context.Context, storeID int64) error
-	Gate                 preservation.Gate
+	Gate                 retention.Gate
 }
 
 type Service struct{ d Deps }
@@ -585,7 +585,7 @@ const (
 	blockUnresolvedCreation  = "unresolved_creation"
 )
 
-var accountPurgeHolds = preservation.Policy[int64]{Job: "payment.account_purge", Stores: preservation.Self}
+var accountPurgeHolds = retention.Policy[int64]{Job: "payment.account_purge", Stores: retention.Self}
 
 func StoreAccounts(database *db.DB) func(context.Context, []int64) (map[int64]int64, error) {
 	return func(ctx context.Context, storeIDs []int64) (map[int64]int64, error) {

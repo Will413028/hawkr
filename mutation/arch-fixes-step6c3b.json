@@ -13,7 +13,7 @@
       "id": "review-purge-ignores-held-buyer",
       "stack": "go-integration",
       "file": "backend/internal/modules/review/internal/purge/purge.go",
-      "old": "func(r authoredReview) []int64 { return preservation.Self(r.buyerID) },",
+      "old": "func(r authoredReview) []int64 { return retention.Self(r.buyerID) },",
       "new": "func(r authoredReview) []int64 { return nil },",
       "test": "internal/modules/review ^TestPurgeKeepsReviewsOfHeldPartiesUntilReleased$",
       "why": "買家帳號被保留仍刪評價"
@@ -22,7 +22,7 @@
       "id": "review-purge-ignores-held-store",
       "stack": "go-integration",
       "file": "backend/internal/modules/review/internal/purge/purge.go",
-      "old": "func(r authoredReview) []int64 { return preservation.Self(r.row.StoreID) },",
+      "old": "func(r authoredReview) []int64 { return retention.Self(r.row.StoreID) },",
       "new": "func(r authoredReview) []int64 { return nil },",
       "test": "internal/modules/review ^TestPurgeKeepsReviewsOfHeldPartiesUntilReleased$",
       "why": "店家被保留仍刪評價"
@@ -174,7 +174,7 @@
     {
       "id": "seller-hold-ignores-owner-account",
       "stack": "go-integration",
-      "file": "backend/internal/platform/preservation/policy.go",
+      "file": "backend/internal/platform/retention/policy.go",
       "old": "heldStores[id] || heldAccounts[storeAccounts[id]]",
       "new": "heldStores[id] || heldAccounts[storeAccounts[id]] && false",
       "test": "internal/modules/seller ^TestClearingBuyerBlocksSkipsHeldStoresAndSweepRetries$",
@@ -202,7 +202,7 @@
       "id": "buyer-blocks-ignore-held-blocker",
       "stack": "go-integration",
       "file": "backend/internal/modules/buyer/internal/deletion/deletion.go",
-      "old": "func(b blockOfBuyer) []int64 { return preservation.Self(b.blockerAccountID) },",
+      "old": "func(b blockOfBuyer) []int64 { return retention.Self(b.blockerAccountID) },",
       "new": "func(b blockOfBuyer) []int64 { return nil },",
       "test": "internal/modules/buyer ^TestErasureKeepsBlocksOfAHeldBlockerUntilReleased$",
       "why": "封鎖者被保留仍刪"

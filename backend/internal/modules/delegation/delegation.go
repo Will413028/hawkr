@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -113,7 +114,7 @@ func newModule(d ports) *Module {
 		Now:                       d.Now, Logger: d.Logger,
 	})
 	auditModule := audit.New(audit.Deps{
-		DB: d.DB, Events: d.Events, Session: s, NewID: d.NewID, Now: d.Now, Gate: preservation.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts),
+		DB: d.DB, Events: d.Events, Session: s, NewID: d.NewID, Now: d.Now, Gate: retention.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts),
 	})
 	cancelStoreSchedules := func(ctx context.Context, storeID int64) error {
 		_, err := d.Social.CancelDelegatedSchedulesOfStore(ctx, storeID, social.CancelAuthorityLost)

@@ -90,8 +90,6 @@ type Holder struct {
 	ID   uuid.UUID
 }
 
-type SnapshotExists func(context.Context, uuid.UUID) (bool, error)
-
 type Registry struct {
 	db  *db.DB
 	now func() time.Time
@@ -109,19 +107,19 @@ func New(database *db.DB, now func() time.Time) *Registry {
 	return &Registry{db: database, now: now}
 }
 
-func (r *Registry) Place(ctx context.Context, owner Owner, snapshotID uuid.UUID, holder Holder, exists SnapshotExists) error {
+func (r *Registry) CheckPlacement(ctx context.Context, owner Owner, snapshotID uuid.UUID, holder Holder) error {
 	if err := r.requireTx(ctx); err != nil {
 		return err
 	}
-	if !validSnapshotOwner(owner) || snapshotID == uuid.Nil() || !validHolder(holder) || exists == nil {
+	if !validSnapshotOwner(owner) || snapshotID == uuid.Nil() || !validHolder(holder) {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "preservation hold is invalid")
 	}
-	found, err := exists(ctx, snapshotID)
-	if err != nil {
-		return fmt.Errorf("preservation: verify snapshot: %w", err)
-	}
-	if !found {
-		return apperr.DeveloperOnly(apperr.KindNotFound, "evidence snapshot not found")
+	return nil
+}
+
+func (r *Registry) Place(ctx context.Context, owner Owner, snapshotID uuid.UUID, holder Holder) error {
+	if err := r.CheckPlacement(ctx, owner, snapshotID, holder); err != nil {
+		return err
 	}
 	return store.New(r.db.Conn(ctx)).PlaceHold(ctx, store.PlaceHoldParams{
 		SubjectKind: string(SubjectEvidenceSnapshot), OwnerModule: string(owner), SubjectID: snapshotID.String(),
@@ -192,6 +190,22 @@ func (r *Registry) HeldSubjects(ctx context.Context, kind SubjectKind, ids []int
 		held[id] = true
 	}
 	return held, nil
+}
+
+func (r *Registry) HeldParties(ctx context.Context, stores, accounts []int64) (map[int64]bool, map[int64]bool, error) {
+	if err := r.requireTx(ctx); err != nil {
+		return nil, nil, err
+	}
+	now := r.now().UTC()
+	heldStores, err := r.HeldSubjects(ctx, SubjectStore, stores, now)
+	if err != nil {
+		return nil, nil, err
+	}
+	heldAccounts, err := r.HeldSubjects(ctx, SubjectAccount, accounts, now)
+	if err != nil {
+		return nil, nil, err
+	}
+	return heldStores, heldAccounts, nil
 }
 
 func (r *Registry) SetUntil(ctx context.Context, owner Owner, holder Holder, until time.Time) error {

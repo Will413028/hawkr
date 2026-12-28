@@ -42,7 +42,7 @@
       "file": "backend/internal/platform/evidence/evidence.go",
       "old": "r.batch(ctx, claim, &next)",
       "new": "r.batch(ctx, claim, &after)",
-      "test": "internal/platform/evidence ^TestSweepDoesNotSkipTheBatchWhoseTransactionWasRerun$",
+      "test": "internal/platform/preservation ^TestSweepDoesNotSkipTheBatchWhoseTransactionWasRerun$",
       "why": "游標在回滾的那次就前進；紅在 \"deleted 0, 2 rows left; want 2 and 0\"。"
     },
     {

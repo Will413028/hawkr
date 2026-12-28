@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"uuid"
 
@@ -93,7 +94,7 @@ func newModule(d ports) *Module {
 	m.accounts = account.New(account.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Inbox: d.Inbox, Audit: d.Audit, Provider: d.Provider, Identity: d.Identity, Now: d.Now, Logger: d.Logger,
 		OnTransfersActivated: m.charges.RequeueStoreOrders,
-		Gate:                 preservation.NewStoreGate(preservation.New(d.DB, d.Now), account.StoreAccounts(d.DB)),
+		Gate:                 retention.NewStoreGate(preservation.New(d.DB, d.Now), account.StoreAccounts(d.DB)),
 	})
 	return m
 }

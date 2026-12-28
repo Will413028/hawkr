@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -20,17 +21,17 @@ type Deps struct {
 	DB      *db.DB
 	Events  *events.Bus
 	Jobs    jobs.Enqueuer
-	Parties preservation.PartyAccounts
+	Parties retention.PartyAccounts
 	Now     func() time.Time
 }
 
 type Service struct {
 	d    Deps
-	gate preservation.Gate
+	gate retention.Gate
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+	return &Service{d: d, gate: retention.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
 }
 
 func (s *Service) ActingStore(ctx context.Context, accountID int64, c model.Capability) (model.Store, error) {
@@ -76,7 +77,7 @@ func (s *Service) Recompute(ctx context.Context, accountID int64, now time.Time)
 	return s.recompute(ctx, reconcileIdentityHolds, accountID, now)
 }
 
-func (s *Service) recompute(ctx context.Context, holds preservation.Policy[identitySnapshots], accountID int64, now time.Time) error {
+func (s *Service) recompute(ctx context.Context, holds retention.Policy[identitySnapshots], accountID int64, now time.Time) error {
 	q := store.New(s.d.DB.Conn(ctx))
 	stores, err := q.LockAccountStores(ctx, accountID)
 	if err != nil {
@@ -94,7 +95,7 @@ func (s *Service) recompute(ctx context.Context, holds preservation.Policy[ident
 	return stint.StampFirstExposedByAccount(ctx, q, accountID, now)
 }
 
-func (s *Service) pruneIdentities(ctx context.Context, q *store.Queries, holds preservation.Policy[identitySnapshots], stores []store.SellerStore, accountID int64, now time.Time) error {
+func (s *Service) pruneIdentities(ctx context.Context, q *store.Queries, holds retention.Policy[identitySnapshots], stores []store.SellerStore, accountID int64, now time.Time) error {
 	owner := identitySnapshots{accountID: accountID}
 	for _, row := range stores {
 		owner.storeIDs = append(owner.storeIDs, row.StoreID)

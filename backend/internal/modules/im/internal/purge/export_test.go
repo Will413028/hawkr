@@ -5,11 +5,11 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 func (s *Service) EraseBatchForTest(ctx context.Context, kind model.PartyKind, id int64) (int, error) {
-	done, err := preservation.Drain(ctx, s.d.DB, s.gate, eraseHolds, batchSize,
+	done, err := retention.Drain(ctx, s.d.DB, s.gate, eraseHolds, batchSize,
 		func(ctx context.Context, after uuid.UUID) ([]locked, error) {
 			return s.lockBatch(ctx, s.q(ctx), kind, id, after)
 		},

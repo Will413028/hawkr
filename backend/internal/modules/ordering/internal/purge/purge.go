@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 const (
@@ -48,7 +49,7 @@ type Deps struct {
 	Payments Payments
 	Refunds  Refunds
 	Evidence Evidence
-	Parties  preservation.PartyAccounts
+	Parties  retention.PartyAccounts
 	Now      func() time.Time
 	Logger   *slog.Logger
 
@@ -57,7 +58,7 @@ type Deps struct {
 
 type Service struct {
 	d    Deps
-	gate preservation.Gate
+	gate retention.Gate
 }
 
 func New(d Deps) *Service {
@@ -85,7 +86,7 @@ func New(d Deps) *Service {
 	if d.BatchSize <= 0 {
 		d.BatchSize = batchSize
 	}
-	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+	return &Service{d: d, gate: retention.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -110,10 +111,10 @@ func (s *Service) enqueue(ctx context.Context, args interface {
 	return s.d.Jobs.Enqueue(ctx, args, &opts)
 }
 
-var personalDataHolds = preservation.Policy[store.OrderingOrder]{
+var personalDataHolds = retention.Policy[store.OrderingOrder]{
 	Job:    KindPurgePersonalData,
-	Buyers: func(o store.OrderingOrder) []int64 { return preservation.Self(o.BuyerID) },
-	Stores: func(o store.OrderingOrder) []int64 { return preservation.Self(o.StoreID) },
+	Buyers: func(o store.OrderingOrder) []int64 { return retention.Self(o.BuyerID) },
+	Stores: func(o store.OrderingOrder) []int64 { return retention.Self(o.StoreID) },
 }
 
 func (s *Service) ClearedQuoteAcceptances(ctx context.Context, acceptanceIDs []uuid.UUID) ([]uuid.UUID, error) {

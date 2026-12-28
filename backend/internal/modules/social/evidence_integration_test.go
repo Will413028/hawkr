@@ -194,12 +194,7 @@ func TestRetentionUsesLatestApplicableReason(t *testing.T) {
 		until time.Time
 	}{{measureOne, firstUntil}, {measureTwo, secondUntil}} {
 		must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {
-			exists := func(ctx context.Context, id uuid.UUID) (bool, error) {
-				var found bool
-				err := f.db.Conn(ctx).QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM social.evidence_snapshots WHERE id = $1)", id).Scan(&found)
-				return found, err
-			}
-			if err := registry.Place(ctx, preservation.OwnerSocial, snapshotID, preservation.Holder{Kind: preservation.HolderMeasure, ID: holder.id}, exists); err != nil {
+			if err := registry.Place(ctx, preservation.OwnerSocial, snapshotID, preservation.Holder{Kind: preservation.HolderMeasure, ID: holder.id}); err != nil {
 				return err
 			}
 			return registry.SetUntil(ctx, preservation.OwnerSocial, preservation.Holder{Kind: preservation.HolderMeasure, ID: holder.id}, holder.until)

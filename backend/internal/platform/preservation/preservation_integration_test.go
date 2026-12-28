@@ -4,11 +4,15 @@ package preservation_test
 
 import (
 	"context"
+	"maps"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/evidence"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -24,15 +28,14 @@ func TestPlaceOnMissingSnapshotFails(t *testing.T) {
 	registry := preservation.New(database, func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) })
 	snapshotID := uuid.NewV7()
 	holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: uuid.NewV7()}
-	called := false
+	holds := evidence.Holds[preservation.Owner, preservation.Holder]{Registry: registry, Owner: preservation.OwnerSocial, Lock: func(context.Context, uuid.UUID) error {
+		return pgx.ErrNoRows
+	}}
 	err := database.InTx(context.Background(), func(ctx context.Context) error {
-		return registry.Place(ctx, preservation.OwnerSocial, snapshotID, holder, func(context.Context, uuid.UUID) (bool, error) {
-			called = true
-			return false, nil
-		})
+		return holds.Place(ctx, snapshotID, holder)
 	})
-	if !called || apperr.KindOf(err) != apperr.KindNotFound {
-		t.Fatalf("missing snapshot must be checked and return NotFound: called=%v err=%v", called, err)
+	if apperr.KindOf(err) != apperr.KindNotFound {
+		t.Fatalf("missing snapshot must return NotFound: %v", err)
 	}
 	var count int
 	if err := database.Conn(context.Background()).QueryRow(context.Background(), "SELECT count(*) FROM preservation.holds").Scan(&count); err != nil {
@@ -50,7 +53,7 @@ func TestMatchReviewHolderCanBePlacedQueriedAndReleased(t *testing.T) {
 	snapshotID := uuid.NewV7()
 	holder := preservation.Holder{Kind: preservation.HolderMatchReview, ID: uuid.NewV7()}
 	if err := database.InTx(context.Background(), func(ctx context.Context) error {
-		return registry.Place(ctx, preservation.OwnerSocial, snapshotID, holder, func(context.Context, uuid.UUID) (bool, error) { return true, nil })
+		return registry.Place(ctx, preservation.OwnerSocial, snapshotID, holder)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -88,5 +91,37 @@ INSERT INTO preservation.holds (subject_kind, owner_module, subject_id, holder_k
 VALUES ('EVIDENCE_SNAPSHOT', 'social', ($1::uuid)::text, 'INVALID', $2, now())`, uuid.NewV7(), uuid.NewV7())
 	if err == nil {
 		t.Fatal("database accepted an invalid holder kind")
+	}
+}
+
+func TestHeldPartiesKeepsStoreAndAccountHoldsApart(t *testing.T) {
+	t.Parallel()
+	database := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "preservation", Dir: preservation.Migrations()}))
+	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	registry := preservation.New(database, func() time.Time { return now })
+	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
+	var stores, accounts map[int64]bool
+	if err := database.InTx(context.Background(), func(ctx context.Context) error {
+		for subject, deadline := range map[preservation.Subject]preservation.Deadline{
+			preservation.Store(1):   preservation.Indefinite(),
+			preservation.Account(2): preservation.Indefinite(),
+			preservation.Store(3):   preservation.Until(now.Add(-time.Hour)),
+			preservation.Account(4): preservation.Until(now.Add(time.Hour)),
+		} {
+			if err := registry.PlaceSubject(ctx, subject, holder, deadline); err != nil {
+				return err
+			}
+		}
+		var err error
+		stores, accounts, err = registry.HeldParties(ctx, []int64{1, 2, 3, 4}, []int64{1, 2, 3, 4})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !maps.Equal(stores, map[int64]bool{1: true}) || !maps.Equal(accounts, map[int64]bool{2: true, 4: true}) {
+		t.Fatalf("stores=%v accounts=%v", stores, accounts)
+	}
+	if _, _, err := registry.HeldParties(context.Background(), nil, nil); err == nil {
+		t.Fatal("HeldParties ran without a transaction")
 	}
 }

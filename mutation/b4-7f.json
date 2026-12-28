@@ -6,7 +6,7 @@
    "file": "backend/internal/platform/evidence/evidence.go",
    "old": "err := h.Lock(ctx, id)",
    "new": "var err error",
-   "test": "internal/platform/evidence ^TestHoldsPlaceLocksAndRequiresTheSnapshot$",
+   "test": "internal/platform/preservation ^TestHoldsPlaceLocksAndRequiresTheSnapshot$",
    "why": "Place 不再取快照列鎖，PlaceLocked 移除後沒有任何路徑保證持有鎖"
   },
   {
@@ -15,7 +15,7 @@
    "file": "backend/internal/platform/evidence/evidence.go",
    "old": "return r.sweep(ctx, claim, func(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) })",
    "new": "return r.sweep(ctx, claim, r.DB.InTx)",
-   "test": "internal/platform/evidence ^TestSweepInTxRequiresTheCallersTransactionAndRollsBackWithIt$",
+   "test": "internal/platform/preservation ^TestSweepInTxRequiresTheCallersTransactionAndRollsBackWithIt$",
    "why": "SweepInTx 自己開 transaction，不再要求也不再隨呼叫者回滾"
   },
   {

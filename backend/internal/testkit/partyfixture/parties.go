@@ -8,18 +8,18 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
-func DB(d *db.DB) preservation.PartyAccounts {
-	return preservation.PartyAccounts{
+func DB(d *db.DB) retention.PartyAccounts {
+	return retention.PartyAccounts{
 		Buyers: lookup(d, "SELECT buyer_id, account_id FROM buyer.buyers WHERE buyer_id = ANY($1::bigint[])"),
 		Stores: lookup(d, "SELECT store_id, account_id FROM seller.stores WHERE store_id = ANY($1::bigint[])"),
 	}
 }
 
-func Each(buyer, store func(context.Context, int64) (int64, error)) preservation.PartyAccounts {
-	return preservation.PartyAccounts{Buyers: batched(buyer), Stores: batched(store)}
+func Each(buyer, store func(context.Context, int64) (int64, error)) retention.PartyAccounts {
+	return retention.PartyAccounts{Buyers: batched(buyer), Stores: batched(store)}
 }
 
 func lookup(d *db.DB, query string) func(context.Context, []int64) (map[int64]int64, error) {

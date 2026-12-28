@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 const (
@@ -25,17 +26,17 @@ const (
 type Deps struct {
 	DB      *db.DB
 	Jobs    jobs.Enqueuer
-	Parties preservation.PartyAccounts
+	Parties retention.PartyAccounts
 	Now     func() time.Time
 }
 
 type Service struct {
 	d    Deps
-	gate preservation.Gate
+	gate retention.Gate
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+	return &Service{d: d, gate: retention.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -85,10 +86,10 @@ type target struct {
 	storeID    *int64
 }
 
-var purgeHolds = preservation.Policy[target]{
+var purgeHolds = retention.Policy[target]{
 	Job:    "coupon.purge_buyer",
-	Buyers: func(t target) []int64 { return preservation.Self(t.buyerID) },
-	Stores: func(t target) []int64 { return preservation.Optional(t.storeID) },
+	Buyers: func(t target) []int64 { return retention.Self(t.buyerID) },
+	Stores: func(t target) []int64 { return retention.Optional(t.storeID) },
 }
 
 func (s *Service) Purge(ctx context.Context, buyerID int64) error {

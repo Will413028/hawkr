@@ -5,11 +5,11 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 func (s *Service) PurgeBatchForTest(ctx context.Context, buyerID int64) (int, error) {
-	done, err := preservation.Drain(ctx, s.d.DB, s.gate, purgeHolds, batchSize,
+	done, err := retention.Drain(ctx, s.d.DB, s.gate, purgeHolds, batchSize,
 		func(ctx context.Context, after uuid.UUID) ([]authoredReview, error) {
 			locked, err := s.q(ctx).LockBuyerReviewBatch(ctx, store.LockBuyerReviewBatchParams{BuyerID: buyerID, AfterID: after, MaxRows: batchSize})
 			out := make([]authoredReview, len(locked))

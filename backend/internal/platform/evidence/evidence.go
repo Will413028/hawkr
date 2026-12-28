@@ -10,8 +10,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 const BatchSize = 100
@@ -29,46 +30,59 @@ type Media interface {
 	MarkDeleted(context.Context, []uuid.UUID) error
 }
 
-type Holds struct {
-	Registry *preservation.Registry
-	Owner    preservation.Owner
+type Registrar[O ~string, H any] interface {
+	CheckPlacement(context.Context, O, uuid.UUID, H) error
+	Place(context.Context, O, uuid.UUID, H) error
+}
+
+type Holds[O ~string, H any] struct {
+	Registry Registrar[O, H]
+	Owner    O
 	Lock     func(context.Context, uuid.UUID) error
 }
 
-func (h Holds) Place(ctx context.Context, id uuid.UUID, holder preservation.Holder) error {
+func (h Holds[O, H]) Place(ctx context.Context, id uuid.UUID, holder H) error {
 	if h.Lock == nil {
 		return errors.New("evidence: hold placement needs a snapshot lock")
 	}
-	return h.Registry.Place(ctx, h.Owner, id, holder, func(ctx context.Context, id uuid.UUID) (bool, error) {
-		err := h.Lock(ctx, id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return false, nil
-		}
-		return err == nil, err
-	})
+	if err := h.Registry.CheckPlacement(ctx, h.Owner, id, holder); err != nil {
+		return err
+	}
+	err := h.Lock(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return apperr.DeveloperOnly(apperr.KindNotFound, "evidence snapshot not found")
+	}
+	if err != nil {
+		return fmt.Errorf("evidence: verify snapshot: %w", err)
+	}
+	return h.Registry.Place(ctx, h.Owner, id, holder)
 }
 
-type Retention struct {
+type SnapshotHolds[O ~string] interface {
+	Unheld(context.Context, O, []uuid.UUID, time.Time) ([]uuid.UUID, error)
+}
+
+type Retention[O ~string] struct {
 	DB        *db.DB
-	Registry  *preservation.Registry
-	Owner     preservation.Owner
+	Registry  SnapshotHolds[O]
+	Owner     O
 	Media     Media
 	Now       func() time.Time
 	SecureIDs func([]byte) ([]uuid.UUID, error)
 	Delete    func(context.Context, uuid.UUID) error
-	Gate      preservation.Gate
-	Policy    preservation.Policy[Row]
+	Gate      retention.Gate
+	Policy    retention.Policy[Row]
 }
 
-func (r Retention) Sweep(ctx context.Context, claim Claim) (int64, error) {
+func (r Retention[O]) Sweep(ctx context.Context, claim Claim) (int64, error) {
 	return r.sweep(ctx, claim, r.DB.InTx)
 }
 
-func (r Retention) SweepInTx(ctx context.Context, claim Claim) (int64, error) {
+func (r Retention[O]) SweepInTx(ctx context.Context, claim Claim) (int64, error) {
 	return r.sweep(ctx, claim, func(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) })
 }
 
-func (r Retention) sweep(ctx context.Context, claim Claim, run func(context.Context, func(context.Context) error) error) (int64, error) {
+func (r Retention[O]) sweep(ctx context.Context, claim Claim, run func(context.Context, func(context.Context) error) error) (int64, error) {
 	var total int64
 	var after uuid.UUID
 	for {
@@ -99,7 +113,7 @@ func Parties(ids ...int64) []int64 {
 	return slices.DeleteFunc(ids, func(id int64) bool { return id <= 0 })
 }
 
-func (r Retention) batch(ctx context.Context, claim Claim, after *uuid.UUID) (int, int, error) {
+func (r Retention[O]) batch(ctx context.Context, claim Claim, after *uuid.UUID) (int, int, error) {
 	now := r.Now().UTC()
 	rows, err := claim(ctx, now, *after, BatchSize)
 	if err != nil {

@@ -20,7 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 type fingerprintReader interface {
@@ -46,7 +46,7 @@ type ports struct {
 	StoreAccount            func(context.Context, int64) (int64, error)
 	Buyers                  actor.Buyers
 	Stores                  readcache.Stores
-	Parties                 preservation.PartyAccounts
+	Parties                 retention.PartyAccounts
 
 	StoreBlocks actor.StoreBlocks
 	Products    post.ProductVerifier
@@ -60,7 +60,7 @@ type ports struct {
 func portsOf(d Deps) ports {
 	return ports{
 		DB: d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
-		Parties: preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
+		Parties: retention.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
 		Media:   d.Media, Fingerprints: d.Media, ContentMatch: d.ContentMatch, MatchCandidates: d.ContentMatch,
 		Jobs: d.Jobs, Buyers: d.Buyers, Products: catalogProducts{d.Catalog}, Stores: d.Sellers, StoreBlocks: d.Sellers,
 		MeasureLinkedAccountIDs: d.Sellers.MeasureLinkedAccountIDs,

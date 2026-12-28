@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 const retentionDays = 180
@@ -41,17 +42,17 @@ type Deps struct {
 
 type Service struct {
 	d    Deps
-	gate preservation.Gate
+	gate retention.Gate
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: preservation.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts)}
+	return &Service{d: d, gate: retention.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts)}
 }
 
-var expiryHolds = preservation.Policy[expiredRow]{
+var expiryHolds = retention.Policy[expiredRow]{
 	Job:      "notification.retention_sweep",
-	Accounts: func(r expiredRow) []int64 { return preservation.Optional(r.account) },
-	Stores:   func(r expiredRow) []int64 { return preservation.Optional(r.store) },
+	Accounts: func(r expiredRow) []int64 { return retention.Optional(r.account) },
+	Stores:   func(r expiredRow) []int64 { return retention.Optional(r.store) },
 }
 
 type Swept struct{ Deliveries, Intents, InboxItems int64 }
@@ -108,7 +109,7 @@ func (s *Service) Sweep(ctx context.Context) (Swept, error) {
 }
 
 func (s *Service) expire(ctx context.Context, cutoff time.Time, step expiry) error {
-	done, err := preservation.Drain(ctx, s.d.DB, s.gate, expiryHolds, batchSize,
+	done, err := retention.Drain(ctx, s.d.DB, s.gate, expiryHolds, batchSize,
 		func(ctx context.Context, after expiredRow) ([]expiredRow, error) {
 			return step.lock(store.New(s.d.DB.Conn(ctx)), cutoff, after.at, after.id)
 		},

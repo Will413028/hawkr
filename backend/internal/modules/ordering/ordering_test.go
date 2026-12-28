@@ -6,7 +6,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/riverqueue/river"
 
@@ -128,7 +128,7 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 			Buyers:   stubBuyers{},
 			Stores:   stubStores{},
 			Shipping: stubStores{},
-			Parties:  preservation.PartyAccounts{Buyers: noAccounts, Stores: noAccounts},
+			Parties:  platformretention.PartyAccounts{Buyers: noAccounts, Stores: noAccounts},
 			Catalog:  stubCatalog{},
 			Cart:     stubCart{},
 			Coupon:   stubCoupon{},
@@ -145,7 +145,7 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 		"Calendar": func(d *ports) { d.Calendar = nil },
 		"Buyers":   func(d *ports) { d.Buyers = nil },
 		"Stores":   func(d *ports) { d.Stores = nil },
-		"Parties":  func(d *ports) { d.Parties = preservation.PartyAccounts{} },
+		"Parties":  func(d *ports) { d.Parties = platformretention.PartyAccounts{} },
 		"Catalog":  func(d *ports) { d.Catalog = nil },
 		"Cart":     func(d *ports) { d.Cart = nil },
 		"Events":   func(d *ports) { d.Events = nil },

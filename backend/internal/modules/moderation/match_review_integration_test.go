@@ -210,8 +210,7 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 	f.content.onOpen = append(f.content.onOpen, func(eventCtx context.Context, event contentaction.ReviewOpening) error {
 		event.EvidenceSnapshots[content] = contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: snapshotID}
 		return registry.Place(eventCtx, preservation.OwnerSocial, snapshotID,
-			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID},
-			func(context.Context, uuid.UUID) (bool, error) { return true, nil })
+			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
 	})
 	result, err := f.assessMatch(t, AssessRepostInput{StoreID: store.StoreID, Content: content, Candidate: candidate, PDQDistance: 31, TitleJaccard: 0.5})
 	must(t, err)
@@ -697,8 +696,7 @@ func TestLowConfidenceMatchReviewFreezesEvidenceAndConfirmReusesIt(t *testing.T)
 	f.content.onOpen = append(f.content.onOpen, func(ctx context.Context, event contentaction.ReviewOpening) error {
 		event.EvidenceSnapshots[content] = contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: snapshotID}
 		placeErr = registry.Place(ctx, preservation.OwnerSocial, snapshotID,
-			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID},
-			func(context.Context, uuid.UUID) (bool, error) { return true, nil })
+			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
 		return placeErr
 	})
 	assessed, err := f.assessMatch(t, AssessRepostInput{StoreID: target.StoreID, Content: content, Candidate: candidate, PDQDistance: 30, TitleJaccard: 0.5})
@@ -857,8 +855,7 @@ func TestLowConfidenceMatchReviewReleaseReleasesHold(t *testing.T) {
 	f.content.onOpen = append(f.content.onOpen, func(ctx context.Context, event contentaction.ReviewOpening) error {
 		event.EvidenceSnapshots[content] = contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: snapshotID}
 		return registry.Place(ctx, preservation.OwnerSocial, snapshotID,
-			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID},
-			func(context.Context, uuid.UUID) (bool, error) { return true, nil })
+			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
 	})
 	assessed, err := f.assessMatch(t, AssessRepostInput{
 		StoreID: target.StoreID, Content: content, Candidate: candidate, PDQDistance: 30, TitleJaccard: 0.5,

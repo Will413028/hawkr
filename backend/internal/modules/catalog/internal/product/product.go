@@ -22,7 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 const (
@@ -43,7 +43,7 @@ type Deps struct {
 
 	Restock *restock.Service
 	Jobs    jobs.Enqueuer
-	Gate    preservation.Gate
+	Gate    retention.Gate
 }
 
 type Service struct{ d Deps }

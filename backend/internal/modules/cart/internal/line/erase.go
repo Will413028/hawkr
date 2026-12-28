@@ -9,7 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 const (
@@ -33,7 +33,7 @@ func (s *Service) EnqueuePurge(ctx context.Context, buyerID int64) error {
 	return s.d.Jobs.Enqueue(ctx, PurgeBuyerArgs{BuyerID: buyerID}, &opts)
 }
 
-var purgeHolds = preservation.Policy[int64]{Job: "cart.purge_buyer", Buyers: preservation.Self}
+var purgeHolds = retention.Policy[int64]{Job: "cart.purge_buyer", Buyers: retention.Self}
 
 func (s *Service) Purge(ctx context.Context, buyerID int64) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {

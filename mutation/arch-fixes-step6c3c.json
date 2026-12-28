@@ -13,7 +13,7 @@
       "id": "cart-expiry-ignores-hold",
       "stack": "go-integration",
       "file": "backend/internal/modules/cart/internal/line/expire.go",
-      "old": "return preservation.Self(r.BuyerID) },",
+      "old": "return retention.Self(r.BuyerID) },",
       "new": "return nil },",
       "test": "internal/modules/cart ^TestExpiryKeepsHeldBuyersCartsAndStillReachesTheOnesBehindThem$",
       "why": "到期清除不看保留"
@@ -67,7 +67,7 @@
       "id": "coupon-purge-ignores-held-buyer",
       "stack": "go-integration",
       "file": "backend/internal/modules/coupon/internal/purge/purge.go",
-      "old": "func(t target) []int64 { return preservation.Self(t.buyerID) },",
+      "old": "func(t target) []int64 { return retention.Self(t.buyerID) },",
       "new": "func(t target) []int64 { return nil },",
       "test": "internal/modules/coupon ^TestErasableBuyersTargetListEntriesKeepHeldPartiesUntilReleased$",
       "why": "被保留買家的名單被清"
@@ -76,7 +76,7 @@
       "id": "coupon-purge-ignores-held-store",
       "stack": "go-integration",
       "file": "backend/internal/modules/coupon/internal/purge/purge.go",
-      "old": "func(t target) []int64 { return preservation.Optional(t.storeID) },",
+      "old": "func(t target) []int64 { return retention.Optional(t.storeID) },",
       "new": "func(t target) []int64 { return nil },",
       "test": "internal/modules/coupon ^TestErasableBuyersTargetListEntriesKeepHeldPartiesUntilReleased$",
       "why": "被保留店家的名單被清"
@@ -148,7 +148,7 @@
       "id": "notification-retention-ignores-held-account",
       "stack": "go-integration",
       "file": "backend/internal/modules/notification/internal/purge/purge.go",
-      "old": "func(r expiredRow) []int64 { return preservation.Optional(r.account) },",
+      "old": "func(r expiredRow) []int64 { return retention.Optional(r.account) },",
       "new": "func(r expiredRow) []int64 { return nil },",
       "test": "internal/modules/notification ^TestRetentionSweepKeepsHeldPartiesRowsAndStillReachesTheOnesBehindThem$",
       "why": "到期清除不看帳號保留"
@@ -157,7 +157,7 @@
       "id": "notification-retention-ignores-held-store",
       "stack": "go-integration",
       "file": "backend/internal/modules/notification/internal/purge/purge.go",
-      "old": "func(r expiredRow) []int64 { return preservation.Optional(r.store) },",
+      "old": "func(r expiredRow) []int64 { return retention.Optional(r.store) },",
       "new": "func(r expiredRow) []int64 { return nil },",
       "test": "internal/modules/notification ^TestRetentionSweepKeepsHeldPartiesRowsAndStillReachesTheOnesBehindThem$",
       "why": "到期清除不看店家保留"

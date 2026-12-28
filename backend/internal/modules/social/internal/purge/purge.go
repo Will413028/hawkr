@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
@@ -35,7 +36,7 @@ type Deps struct {
 
 	Cancel   schedule.Canceler
 	Evidence EvidencePurger
-	Parties  preservation.PartyAccounts
+	Parties  retention.PartyAccounts
 	Now      func() time.Time
 }
 
@@ -45,11 +46,11 @@ type EvidencePurger interface {
 
 type Service struct {
 	d    Deps
-	gate preservation.Gate
+	gate retention.Gate
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+	return &Service{d: d, gate: retention.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -131,9 +132,9 @@ func storesOf(p party) []int64 {
 	return []int64{p.storeID}
 }
 
-var purgeBuyerHolds = preservation.Policy[party]{Job: "social.purge_buyer_content", Buyers: buyersOf, Stores: storesOf}
+var purgeBuyerHolds = retention.Policy[party]{Job: "social.purge_buyer_content", Buyers: buyersOf, Stores: storesOf}
 
-var purgeStoreHolds = preservation.Policy[party]{Job: "social.purge_store_content", Buyers: buyersOf, Stores: storesOf}
+var purgeStoreHolds = retention.Policy[party]{Job: "social.purge_store_content", Buyers: buyersOf, Stores: storesOf}
 
 func (s *Service) releasableStores(ctx context.Context, buyerID int64, storeIDs []int64) (map[int64]bool, error) {
 	rows := make([]party, len(storeIDs))

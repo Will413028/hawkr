@@ -25,7 +25,7 @@ type Deps struct {
 	Media model.Media
 
 	Payment Payment
-	Parties preservation.PartyAccounts
+	Parties retention.PartyAccounts
 	Now     func() time.Time
 }
 
@@ -36,13 +36,13 @@ type Payment interface {
 type Service struct {
 	d     Deps
 	pres  *preservation.Registry
-	gate  preservation.Gate
+	gate  retention.Gate
 	hooks hooks
 }
 
 func New(d Deps) *Service {
 	pres := preservation.New(d.DB, d.Now)
-	return &Service{d: d, pres: pres, gate: preservation.NewGate(pres, d.Parties)}
+	return &Service{d: d, pres: pres, gate: retention.NewGate(pres, d.Parties)}
 }
 
 func (s *Service) Run(ctx context.Context) (int, error) {
@@ -68,10 +68,10 @@ func (s *Service) Run(ctx context.Context) (int, error) {
 
 type storeOwner struct{ storeID, accountID int64 }
 
-var storeHolds = preservation.Policy[storeOwner]{
+var storeHolds = retention.Policy[storeOwner]{
 	Job:      "seller.purge_pii",
-	Stores:   func(o storeOwner) []int64 { return preservation.Self(o.storeID) },
-	Accounts: func(o storeOwner) []int64 { return preservation.Self(o.accountID) },
+	Stores:   func(o storeOwner) []int64 { return retention.Self(o.storeID) },
+	Accounts: func(o storeOwner) []int64 { return retention.Self(o.accountID) },
 }
 
 func (s *Service) holds(ctx context.Context, stores []storeOwner) (map[int64]bool, error) {

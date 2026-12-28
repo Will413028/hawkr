@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 const batchSize = 200
@@ -30,7 +31,7 @@ type Deps struct {
 	Evidence EvidencePurger
 	Buyers   Buyers
 	Stores   Stores
-	Parties  preservation.PartyAccounts
+	Parties  retention.PartyAccounts
 	NewID    func() uuid.UUID
 	Now      func() time.Time
 	Logger   *slog.Logger
@@ -50,11 +51,11 @@ type EvidencePurger interface {
 
 type Service struct {
 	d    Deps
-	gate preservation.Gate
+	gate retention.Gate
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+	return &Service{d: d, gate: retention.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -97,7 +98,7 @@ type locked struct {
 	storeID int64
 }
 
-var eraseHolds = preservation.Policy[locked]{
+var eraseHolds = retention.Policy[locked]{
 	Job: "im.erase_party",
 	Buyers: func(m locked) []int64 {
 		if m.buyerID == 0 {
@@ -117,7 +118,7 @@ func (s *Service) Erase(ctx context.Context, kind model.PartyKind, id int64) err
 	if !kind.Valid() || id <= 0 {
 		return fmt.Errorf("im：抹除的身分 %q/%d 不合法", kind, id)
 	}
-	done, err := preservation.Drain(ctx, s.d.DB, s.gate, eraseHolds, batchSize,
+	done, err := retention.Drain(ctx, s.d.DB, s.gate, eraseHolds, batchSize,
 		func(ctx context.Context, after uuid.UUID) ([]locked, error) {
 			return s.lockBatch(ctx, s.q(ctx), kind, id, after)
 		},

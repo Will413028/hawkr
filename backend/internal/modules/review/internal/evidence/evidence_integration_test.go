@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -41,7 +42,7 @@ func (f *fakeMedia) MarkDeleted(_ context.Context, ids []uuid.UUID) error {
 	return nil
 }
 
-func testParties() preservation.PartyAccounts {
+func testParties() retention.PartyAccounts {
 	return partyfixture.Each(func(_ context.Context, id int64) (int64, error) { return id + 1000, nil }, func(_ context.Context, id int64) (int64, error) { return id + 2000, nil })
 }
 

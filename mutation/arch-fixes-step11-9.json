@@ -1,0 +1,94 @@
+{
+  "mutants": [
+    {
+      "id": "cleanup-job-loses-its-policy",
+      "stack": "go",
+      "file": "backend/internal/modules/identity/internal/account/erasure.go",
+      "old": "Job: \"identity.release_erasure\"",
+      "new": "Job: \"identity.release_erasure_unguarded\"",
+      "test": "internal/arch ^TestEveryJobDeclaresHowItTreatsHolds$",
+      "why": "清除工作少了 retention.Policy，守門必須失敗"
+    },
+    {
+      "id": "split-ignores-store-hold",
+      "stack": "go",
+      "file": "backend/internal/platform/retention/policy.go",
+      "old": "return heldStores[id] || heldAccounts[storeAccounts[id]] })",
+      "new": "return heldStores[id] && false || heldAccounts[storeAccounts[id]] })",
+      "test": "internal/platform/retention ^TestSplitHoldsARowWhenAnyOfItsPartiesIsHeld$",
+      "why": "Split 忽略店家的保留"
+    },
+    {
+      "id": "split-ignores-account-hold",
+      "stack": "go",
+      "file": "backend/internal/platform/retention/policy.go",
+      "old": "func(id int64) bool { return heldAccounts[id] }) ||",
+      "new": "func(id int64) bool { return heldAccounts[id] && false }) ||",
+      "test": "internal/platform/retention ^TestSplitHoldsARowWhenAnyOfItsPartiesIsHeld$",
+      "why": "Split 忽略帳號的保留"
+    },
+    {
+      "id": "place-skips-snapshot-lock",
+      "stack": "go",
+      "file": "backend/internal/platform/evidence/evidence.go",
+      "old": "err := h.Lock(ctx, id)",
+      "new": "var err error",
+      "test": "internal/platform/evidence ^TestPlaceLocksTheSnapshotBeforeRegisteringTheHold$",
+      "why": "登記保留前不鎖快照"
+    },
+    {
+      "id": "place-registers-missing-snapshot",
+      "stack": "go",
+      "file": "backend/internal/platform/evidence/evidence.go",
+      "old": "if errors.Is(err, pgx.ErrNoRows) {\n\t\treturn apperr.DeveloperOnly(apperr.KindNotFound, \"evidence snapshot not found\")\n\t}\n",
+      "new": "if errors.Is(err, pgx.ErrNoRows) {\n\t\t_ = apperr.KindNotFound\n\t\terr = nil\n\t}\n",
+      "test": "internal/platform/evidence ^TestPlaceDoesNotRegisterAHoldForAMissingSnapshot$",
+      "why": "快照不存在仍登記保留"
+    },
+    {
+      "id": "place-skips-placement-check",
+      "stack": "go",
+      "file": "backend/internal/platform/evidence/evidence.go",
+      "old": "if err := h.Registry.CheckPlacement(ctx, h.Owner, id, holder); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/platform/evidence ^TestPlaceStopsWhenTheLockOrThePlacementCheckFails$",
+      "why": "無效的登記先去鎖快照"
+    },
+    {
+      "id": "sweep-ignores-snapshot-hold",
+      "stack": "go",
+      "file": "backend/internal/platform/evidence/evidence.go",
+      "old": "if _, ok := free[row.ID]; ok {",
+      "new": "if _, ok := free[row.ID]; ok || len(free) >= 0 {",
+      "test": "internal/platform/evidence ^TestSweepKeepsSnapshotsHeldThemselvesOrThroughAParty$",
+      "why": "清掃忽略快照自己的保留"
+    },
+    {
+      "id": "held-parties-drops-account-holds",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/preservation/preservation.go",
+      "old": "r.HeldSubjects(ctx, SubjectAccount, accounts, now)",
+      "new": "r.HeldSubjects(ctx, SubjectAccount, accounts[:0], now)",
+      "test": "internal/platform/preservation ^TestHeldPartiesKeepsStoreAndAccountHoldsApart$",
+      "why": "登記表不回報帳號的保留"
+    },
+    {
+      "id": "guard-accepts-another-retention-package",
+      "stack": "go",
+      "file": "backend/internal/arch/retention_jobs_test.go",
+      "old": "return ok && holdPackage != \"\" && sel.Sel.Name == \"Policy\" && typeName(sel.X) == holdPackage",
+      "new": "return ok && sel.Sel.Name == \"Policy\" && (holdPackage != \"\" || typeName(sel.X) == \"retention\")",
+      "test": "internal/arch ^TestHoldDeclarationGuardFlagsMissingAndUnusedPolicies$",
+      "why": "同名的其他 retention 套件的 Policy 被當成保留宣告"
+    },
+    {
+      "id": "guard-allows-direct-unheld",
+      "stack": "go",
+      "file": "backend/internal/arch/retention_jobs_test.go",
+      "old": "var directSnapshotHoldReads = []string{\"HeldSet\", \"Unheld\"}",
+      "new": "var directSnapshotHoldReads = []string{\"HeldSet\"}",
+      "test": "internal/arch ^TestHoldReadGuardNamesEveryRegistryRead$",
+      "why": "模組直接呼叫 Unheld 繞過 Policy"
+    }
+  ]
+}

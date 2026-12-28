@@ -139,8 +139,8 @@
    "id": "moderation-expiry-ignores-hold",
    "stack": "go-integration",
    "file": "backend/internal/modules/moderation/internal/retention/retention.go",
-   "old": "return append(preservation.Optional(r.reporterBuyer), preservation.Optional(r.subjectBuyer)...)",
-   "new": "return preservation.Optional(r.subjectBuyer)",
+   "old": "return append(platformretention.Optional(r.reporterBuyer), platformretention.Optional(r.subjectBuyer)...)",
+   "new": "return platformretention.Optional(r.subjectBuyer)",
    "test": "internal/modules/moderation ^TestExpiredReportDataStaysWhileTheReporterIsHeld$",
    "why": "被保留檢舉人的資料到期被清"
   },
@@ -148,7 +148,7 @@
    "id": "delegation-ignores-held-store",
    "stack": "go-integration",
    "file": "backend/internal/modules/delegation/internal/audit/retention.go",
-   "old": "func(r store.ListExpiredAuditLogsRow) []int64 { return preservation.Self(r.TargetStoreID) },",
+   "old": "func(r store.ListExpiredAuditLogsRow) []int64 { return retention.Self(r.TargetStoreID) },",
    "new": "func(r store.ListExpiredAuditLogsRow) []int64 { return nil },",
    "test": "internal/modules/delegation ^TestAuditRetentionKeepsRowsOfAHeldStoreOrSellerUntilReleased$",
    "why": "被保留店家的稽核被清"
@@ -156,9 +156,9 @@
   {
    "id": "delegation-ignores-held-seller",
    "stack": "go-integration",
-   "file": "backend/internal/platform/preservation/policy.go",
-   "old": "SubjectAccount, unique(accounts), now)",
-   "new": "SubjectAccount, unique(accounts)[:0], now)",
+   "file": "backend/internal/platform/retention/policy.go",
+   "old": "HeldParties(ctx, stores, unique(accounts))",
+   "new": "HeldParties(ctx, stores, unique(accounts)[:0])",
    "test": "internal/modules/delegation ^TestAuditRetentionKeepsRowsOfAHeldStoreOrSellerUntilReleased$",
    "why": "被保留賣家帳號的稽核被清"
   },

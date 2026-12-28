@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/riverqueue/river"
 
@@ -18,14 +18,14 @@ const (
 	ExpireInterval = 24 * time.Hour
 )
 
-var expireHolds = preservation.Policy[store.ListExpiredCartsRow]{
+var expireHolds = retention.Policy[store.ListExpiredCartsRow]{
 	Job:    "cart.expire",
-	Buyers: func(r store.ListExpiredCartsRow) []int64 { return preservation.Self(r.BuyerID) },
+	Buyers: func(r store.ListExpiredCartsRow) []int64 { return retention.Self(r.BuyerID) },
 }
 
 func (s *Service) Expire(ctx context.Context) (int, error) {
 	cutoff := s.d.Now().Add(-model.ExpireAfter)
-	done, err := preservation.Drain(ctx, s.d.DB, s.gate, expireHolds, expireBatch,
+	done, err := retention.Drain(ctx, s.d.DB, s.gate, expireHolds, expireBatch,
 		func(ctx context.Context, after store.ListExpiredCartsRow) ([]store.ListExpiredCartsRow, error) {
 			return s.q(ctx).ListExpiredCarts(ctx, store.ListExpiredCartsParams{Cutoff: cutoff, AfterUpdatedAt: after.UpdatedAt, AfterBuyerID: after.BuyerID, MaxRows: expireBatch})
 		},

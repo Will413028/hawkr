@@ -9,7 +9,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/riverqueue/river"
 
@@ -54,7 +54,7 @@ type ports struct {
 
 	Buyers  write.Buyers
 	Stores  write.Stores
-	Parties preservation.PartyAccounts
+	Parties retention.PartyAccounts
 
 	NewID func() uuid.UUID
 
@@ -117,7 +117,7 @@ func New(d Deps) *Module {
 func portsOf(d Deps) ports {
 	return ports{
 		DB: d.DB, Jobs: d.Jobs, Buyers: d.Buyers, Stores: d.Stores, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
-		Parties: preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
+		Parties: retention.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
 	}
 }
 

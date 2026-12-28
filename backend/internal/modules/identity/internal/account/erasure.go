@@ -13,14 +13,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 const releaseMaxAttempts = 5
 
 const releaseSweepBatch int32 = 100
 
-var releaseHolds = preservation.Policy[int64]{Job: "identity.release_erasure", Accounts: preservation.Self}
+var releaseHolds = retention.Policy[int64]{Job: "identity.release_erasure", Accounts: retention.Self}
 
 func (m *Service) ReleaseErasure(ctx context.Context, accountID int64) error {
 	return m.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -36,7 +36,7 @@ func (m *Service) ReleaseErasure(ctx context.Context, accountID int64) error {
 			return nil
 		}
 		now := m.d.Now()
-		releasable, err := releaseHolds.Releasable(ctx, preservation.NewAccountGate(m.holds), accountID)
+		releasable, err := releaseHolds.Releasable(ctx, retention.NewAccountGate(m.holds), accountID)
 		if err != nil {
 			return fmt.Errorf("identity：讀取帳號 %d 的保留：%w", accountID, err)
 		}

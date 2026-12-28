@@ -185,6 +185,7 @@ func readJobSources(files map[string][]byte) (jobSources, error) {
 	uses := map[string]int{}
 	for path, f := range parsed {
 		dir := filepath.Dir(path)
+		holdPackage := importName(f, holdPolicyImport)
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch v := n.(type) {
 			case *ast.Ident:
@@ -202,7 +203,7 @@ func readJobSources(files map[string][]byte) (jobSources, error) {
 						continue
 					}
 					lit, ok := v.Values[i].(*ast.CompositeLit)
-					if !ok || !isHoldPolicy(lit.Type) {
+					if !ok || !isHoldPolicy(lit.Type, holdPackage) {
 						continue
 					}
 					policy, job := holdPolicy{dir: dir, name: name.Name}, ""
@@ -231,13 +232,28 @@ func readJobSources(files map[string][]byte) (jobSources, error) {
 	return out, nil
 }
 
-func isHoldPolicy(e ast.Expr) bool {
+const holdPolicyImport = ModulePath + "/internal/platform/retention"
+
+func importName(f *ast.File, path string) string {
+	for _, imported := range f.Imports {
+		if p, err := strconv.Unquote(imported.Path.Value); err != nil || p != path {
+			continue
+		}
+		if imported.Name != nil {
+			return imported.Name.Name
+		}
+		return path[strings.LastIndex(path, "/")+1:]
+	}
+	return ""
+}
+
+func isHoldPolicy(e ast.Expr, holdPackage string) bool {
 	index, ok := e.(*ast.IndexExpr)
 	if !ok {
 		return false
 	}
 	sel, ok := index.X.(*ast.SelectorExpr)
-	return ok && sel.Sel.Name == "Policy" && typeName(sel.X) == "preservation"
+	return ok && holdPackage != "" && sel.Sel.Name == "Policy" && typeName(sel.X) == holdPackage
 }
 
 func holdDeclarationViolations(found jobSources, exempt map[string]string) []string {
@@ -246,7 +262,7 @@ func holdDeclarationViolations(found jobSources, exempt map[string]string) []str
 		_, exempted := exempt[kind]
 		switch declared := len(found.policies[kind]) > 0; {
 		case !declared && !exempted:
-			out = append(out, "工作 "+kind+" 沒有宣告：在工作旁寫 preservation.Policy，或在 jobsWithoutHolds 寫不查保留的理由")
+			out = append(out, "工作 "+kind+" 沒有宣告：在工作旁寫 retention.Policy，或在 jobsWithoutHolds 寫不查保留的理由")
 		case declared && exempted:
 			out = append(out, "工作 "+kind+" 同時宣告了保留對象與不查的理由")
 		}
@@ -323,6 +339,8 @@ func TestEveryJobDeclaresHowItTreatsHolds(t *testing.T) {
 func TestHoldDeclarationGuardFlagsMissingAndUnusedPolicies(t *testing.T) {
 	src := `package x
 
+import "github.com/Will413028/hawkr/backend/internal/platform/retention"
+
 const KindB = "x.b"
 
 type AArgs struct{}
@@ -337,11 +355,11 @@ type CArgs struct{}
 
 func (CArgs) Kind() string { return "x.c" }
 
-var unused = preservation.Policy[int64]{Job: KindB, Buyers: preservation.Self}
+var unused = retention.Policy[int64]{Job: KindB, Buyers: retention.Self}
 
-var empty = preservation.Policy[int64]{Job: "x.c"}
+var empty = retention.Policy[int64]{Job: "x.c"}
 
-var stray = preservation.Policy[int64]{Job: "x.d", Stores: preservation.Self}
+var stray = retention.Policy[int64]{Job: "x.d", Stores: retention.Self}
 
 type notAJob struct{}
 
@@ -349,7 +367,15 @@ func (notAJob) Kind() string { return "x.z" }
 
 func use() { _, _ = empty, stray }
 `
-	found, err := readJobSources(map[string][]byte{"x/jobs.go": []byte(src)})
+	lookalike := `package y
+
+import "github.com/Will413028/hawkr/backend/internal/modules/x/internal/retention"
+
+var other = retention.Policy[int64]{Job: "x.a", Buyers: retention.Self}
+
+func use() { _ = other }
+`
+	found, err := readJobSources(map[string][]byte{"x/jobs.go": []byte(src), "y/jobs.go": []byte(lookalike)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -367,7 +393,27 @@ func use() { _, _ = empty, stray }
 
 var directHoldReads = []string{"HeldSubjects", "HeldParties"}
 
+var directSnapshotHoldReads = []string{"HeldSet", "Unheld"}
+
 var measureHoldReaders = []string{"modules/seller/internal/closing/closing.go"}
+
+func readsHolds(path, call string) bool {
+	return slices.Contains(directHoldReads, call) || !strings.HasSuffix(path, "_test.go") && slices.Contains(directSnapshotHoldReads, call)
+}
+
+func TestHoldReadGuardNamesEveryRegistryRead(t *testing.T) {
+	for call, want := range map[string][2]bool{
+		"HeldSubjects": {true, true},
+		"HeldParties":  {true, true},
+		"HeldSet":      {true, false},
+		"Unheld":       {true, false},
+		"Release":      {false, false},
+	} {
+		if got := [2]bool{readsHolds("x/jobs.go", call), readsHolds("x/jobs_test.go", call)}; got != want {
+			t.Errorf("%s: %v, want %v", call, got, want)
+		}
+	}
+}
 
 func TestModulesReadHoldsOnlyThroughTheirDeclarations(t *testing.T) {
 	root := moduleRoot(t)
@@ -384,14 +430,14 @@ func TestModulesReadHoldsOnlyThroughTheirDeclarations(t *testing.T) {
 			}
 			ast.Inspect(f, func(n ast.Node) bool {
 				call, ok := n.(*ast.CallExpr)
-				if !ok || !slices.Contains(directHoldReads, typeName(call.Fun)) {
+				if !ok || !readsHolds(path, typeName(call.Fun)) {
 					return true
 				}
 				if slices.ContainsFunc(measureHoldReaders, func(allowed string) bool { return strings.HasSuffix(filepath.ToSlash(path), allowed) }) {
 					seen++
 					return true
 				}
-				t.Errorf("%s：清除前查保留要經由工作旁的 preservation.Policy", fset.Position(call.Pos()))
+				t.Errorf("%s：清除前查保留要經由工作旁的 retention.Policy", fset.Position(call.Pos()))
 				return true
 			})
 		})

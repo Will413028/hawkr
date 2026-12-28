@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
@@ -62,11 +63,11 @@ type Deps struct {
 
 type Service struct {
 	d    Deps
-	gate preservation.Gate
+	gate retention.Gate
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: preservation.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts)}
+	return &Service{d: d, gate: retention.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts)}
 }
 
 type ProcessArgs struct {
@@ -221,14 +222,14 @@ func (s *Service) skipRecipient(ctx context.Context, intentID uuid.UUID, to regi
 	return nil
 }
 
-var skippedIntentHolds = preservation.Policy[registry.Recipient]{
+var skippedIntentHolds = retention.Policy[registry.Recipient]{
 	Job:      KindProcessIntent,
-	Accounts: func(to registry.Recipient) []int64 { return preservation.Self(to.AccountID) },
+	Accounts: func(to registry.Recipient) []int64 { return retention.Self(to.AccountID) },
 	Stores: func(to registry.Recipient) []int64 {
 		if to.StoreID <= 0 {
 			return nil
 		}
-		return preservation.Self(to.StoreID)
+		return retention.Self(to.StoreID)
 	},
 }
 

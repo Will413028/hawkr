@@ -15,7 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 type ExpiryArgs struct {
@@ -32,15 +32,15 @@ func ScheduleExpiry(ctx context.Context, enqueuer jobs.Enqueuer, measureID uuid.
 	})
 }
 
-var expiryIdentityHolds = preservation.Policy[identitySnapshots]{
+var expiryIdentityHolds = retention.Policy[identitySnapshots]{
 	Job:      "seller.measure_expiry",
-	Accounts: func(o identitySnapshots) []int64 { return preservation.Self(o.accountID) },
+	Accounts: func(o identitySnapshots) []int64 { return retention.Self(o.accountID) },
 	Stores:   func(o identitySnapshots) []int64 { return o.storeIDs },
 }
 
-var reconcileIdentityHolds = preservation.Policy[identitySnapshots]{
+var reconcileIdentityHolds = retention.Policy[identitySnapshots]{
 	Job:      "seller.reconcile_suspensions",
-	Accounts: func(o identitySnapshots) []int64 { return preservation.Self(o.accountID) },
+	Accounts: func(o identitySnapshots) []int64 { return retention.Self(o.accountID) },
 	Stores:   func(o identitySnapshots) []int64 { return o.storeIDs },
 }
 

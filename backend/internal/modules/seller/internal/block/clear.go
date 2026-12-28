@@ -11,7 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 const SweepInterval = time.Hour
@@ -40,10 +40,10 @@ func (SweepArgs) InsertOpts() river.InsertOpts {
 
 type blockedStore struct{ buyerID, storeID int64 }
 
-var clearHolds = preservation.Policy[blockedStore]{
+var clearHolds = retention.Policy[blockedStore]{
 	Job:    "seller.clear_buyer_blocks",
-	Buyers: func(b blockedStore) []int64 { return preservation.Self(b.buyerID) },
-	Stores: func(b blockedStore) []int64 { return preservation.Self(b.storeID) },
+	Buyers: func(b blockedStore) []int64 { return retention.Self(b.buyerID) },
+	Stores: func(b blockedStore) []int64 { return retention.Self(b.storeID) },
 }
 
 func (s *Service) EnqueueClear(ctx context.Context, buyerID int64) error {

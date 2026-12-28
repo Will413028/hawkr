@@ -1,4 +1,4 @@
-package preservation
+package retention
 
 import (
 	"context"
@@ -8,48 +8,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
-
-type PartyAccounts struct {
-	Buyers func(context.Context, []int64) (map[int64]int64, error)
-	Stores func(context.Context, []int64) (map[int64]int64, error)
-}
-
-type Gate struct {
-	registry *Registry
-	accounts PartyAccounts
-}
-
-func NewGate(registry *Registry, accounts PartyAccounts) Gate {
-	if accounts.Buyers == nil || accounts.Stores == nil {
-		panic("preservation: buyer and store account lookups are required")
-	}
-	return newGate(registry, accounts)
-}
-
-func NewBuyerGate(registry *Registry, buyers func(context.Context, []int64) (map[int64]int64, error)) Gate {
-	if buyers == nil {
-		panic("preservation: buyer account lookup is required")
-	}
-	return newGate(registry, PartyAccounts{Buyers: buyers})
-}
-
-func NewStoreGate(registry *Registry, stores func(context.Context, []int64) (map[int64]int64, error)) Gate {
-	if stores == nil {
-		panic("preservation: store account lookup is required")
-	}
-	return newGate(registry, PartyAccounts{Stores: stores})
-}
-
-func NewAccountGate(registry *Registry) Gate {
-	return newGate(registry, PartyAccounts{})
-}
-
-func newGate(registry *Registry, accounts PartyAccounts) Gate {
-	if registry == nil {
-		panic("preservation: registry is required")
-	}
-	return Gate{registry: registry, accounts: accounts}
-}
 
 type Policy[T any] struct {
 	Job      string
@@ -69,32 +27,27 @@ func Optional(id *int64) []int64 {
 
 func (p Policy[T]) Split(ctx context.Context, g Gate, rows []T) ([]T, []T, error) {
 	if p.Buyers == nil && p.Accounts == nil && p.Stores == nil {
-		return nil, nil, fmt.Errorf("preservation: %q declares no hold subject", p.Job)
+		return nil, nil, fmt.Errorf("retention: %q declares no hold subject", p.Job)
 	}
-	if g.registry == nil {
-		return nil, nil, errors.New("preservation: gate has no registry")
+	if g.holds == nil {
+		return nil, nil, errors.New("retention: gate has no hold registry")
 	}
 	if p.Buyers != nil && g.accounts.Buyers == nil {
-		return nil, nil, fmt.Errorf("preservation: %q declares buyers, which this gate cannot check", p.Job)
+		return nil, nil, fmt.Errorf("retention: %q declares buyers, which this gate cannot check", p.Job)
 	}
 	if p.Stores != nil && g.accounts.Stores == nil {
-		return nil, nil, fmt.Errorf("preservation: %q declares stores, which this gate cannot check", p.Job)
+		return nil, nil, fmt.Errorf("retention: %q declares stores, which this gate cannot check", p.Job)
 	}
 	if len(rows) == 0 {
 		return nil, nil, nil
 	}
 	buyers, buyerAccounts, err := resolve(ctx, g.accounts.Buyers, collect(rows, p.Buyers))
 	if err != nil {
-		return nil, nil, fmt.Errorf("preservation: %s: buyer accounts: %w", p.Job, err)
+		return nil, nil, fmt.Errorf("retention: %s: buyer accounts: %w", p.Job, err)
 	}
 	stores, storeAccounts, err := resolve(ctx, g.accounts.Stores, collect(rows, p.Stores))
 	if err != nil {
-		return nil, nil, fmt.Errorf("preservation: %s: store accounts: %w", p.Job, err)
-	}
-	now := g.registry.now().UTC()
-	heldStores, err := g.registry.HeldSubjects(ctx, SubjectStore, stores, now)
-	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("retention: %s: store accounts: %w", p.Job, err)
 	}
 	accounts := collect(rows, p.Accounts)
 	for _, id := range buyers {
@@ -103,7 +56,7 @@ func (p Policy[T]) Split(ctx context.Context, g Gate, rows []T) ([]T, []T, error
 	for _, id := range stores {
 		accounts = append(accounts, storeAccounts[id])
 	}
-	heldAccounts, err := g.registry.HeldSubjects(ctx, SubjectAccount, unique(accounts), now)
+	heldStores, heldAccounts, err := g.holds.HeldParties(ctx, stores, unique(accounts))
 	if err != nil {
 		return nil, nil, err
 	}

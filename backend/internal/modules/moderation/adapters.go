@@ -24,7 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 type Deps struct {
@@ -72,7 +72,7 @@ type ports struct {
 	IM      *im.Module
 	Seller  *seller.Module
 	Buyer   *buyer.Module
-	Parties preservation.PartyAccounts
+	Parties retention.PartyAccounts
 	NewID   func() uuid.UUID
 	Now     func() time.Time
 	Logger  *slog.Logger
@@ -93,7 +93,7 @@ type retentionPorts struct {
 	Buyer   *buyer.Module
 	Seller  *seller.Module
 	Media   media.Vault
-	Parties preservation.PartyAccounts
+	Parties retention.PartyAccounts
 	Now     func() time.Time
 	Logger  *slog.Logger
 }
@@ -110,6 +110,6 @@ func retentionPortsOf(d RetentionDeps) retentionPorts {
 	return retentionPorts{DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Media: d.Media, Parties: partyAccounts(d.DB), Now: d.Now, Logger: d.Logger}
 }
 
-func partyAccounts(d *db.DB) preservation.PartyAccounts {
-	return preservation.PartyAccounts{Buyers: buyer.AccountLookup(d), Stores: seller.AccountLookup(d)}
+func partyAccounts(d *db.DB) retention.PartyAccounts {
+	return retention.PartyAccounts{Buyers: buyer.AccountLookup(d), Stores: seller.AccountLookup(d)}
 }

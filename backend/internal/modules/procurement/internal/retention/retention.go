@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 type Service struct {
@@ -24,8 +25,8 @@ type Service struct {
 	canceller run.Canceller
 	logger    *slog.Logger
 	now       func() time.Time
-	parties   preservation.PartyAccounts
-	gate      preservation.Gate
+	parties   platformretention.PartyAccounts
+	gate      platformretention.Gate
 }
 
 type Deps struct {
@@ -36,13 +37,13 @@ type Deps struct {
 	Canceller run.Canceller
 	Logger    *slog.Logger
 	Now       func() time.Time
-	Parties   preservation.PartyAccounts
+	Parties   platformretention.PartyAccounts
 }
 
 func New(d Deps) *Service {
 	return &Service{
 		db: d.DB, media: d.Media, jobs: d.Jobs, orders: d.Orders, canceller: d.Canceller, logger: d.Logger, now: d.Now,
-		parties: d.Parties, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties),
+		parties: d.Parties, gate: platformretention.NewGate(preservation.New(d.DB, d.Now), d.Parties),
 	}
 }
 
@@ -204,11 +205,11 @@ func requesterStores(r requester) []int64 {
 	return []int64{r.storeID}
 }
 
-var purgeBuyerHolds = preservation.Policy[requester]{Job: "procurement.purge_buyer", Buyers: requesterBuyers, Stores: requesterStores}
+var purgeBuyerHolds = platformretention.Policy[requester]{Job: "procurement.purge_buyer", Buyers: requesterBuyers, Stores: requesterStores}
 
-var expireConversationHolds = preservation.Policy[requester]{Job: KindExpireConversationsSweep, Buyers: requesterBuyers, Stores: requesterStores}
+var expireConversationHolds = platformretention.Policy[requester]{Job: KindExpireConversationsSweep, Buyers: requesterBuyers, Stores: requesterStores}
 
-var clearAcceptanceHolds = preservation.Policy[requester]{Job: KindClearAcceptanceData, Buyers: requesterBuyers, Stores: requesterStores}
+var clearAcceptanceHolds = platformretention.Policy[requester]{Job: KindClearAcceptanceData, Buyers: requesterBuyers, Stores: requesterStores}
 
 func heldError(err error) error {
 	if err != nil {
@@ -217,7 +218,7 @@ func heldError(err error) error {
 	return nil
 }
 
-func (s *Service) requestHeld(ctx context.Context, q *store.Queries, policy preservation.Policy[requester], buyerID *int64, requestID uuid.UUID, extraStores ...int64) (bool, error) {
+func (s *Service) requestHeld(ctx context.Context, q *store.Queries, policy platformretention.Policy[requester], buyerID *int64, requestID uuid.UUID, extraStores ...int64) (bool, error) {
 	stores, err := q.ListRequestStores(ctx, requestID)
 	if err != nil {
 		return false, fmt.Errorf("retention：讀取需求 %s 往來的店家：%w", requestID, err)

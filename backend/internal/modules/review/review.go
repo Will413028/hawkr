@@ -33,6 +33,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -73,7 +74,7 @@ type ports struct {
 	Jobs    jobs.Enqueuer
 	Buyers  write.Buyers
 	Stores  write.Stores
-	Parties preservation.PartyAccounts
+	Parties retention.PartyAccounts
 	Orders  model.Orders
 	Catalog model.Catalog
 
@@ -157,7 +158,7 @@ func portsOf(d Deps) ports {
 	return ports{
 		DB: d.DB, Events: d.Events, Media: d.Media, Jobs: d.Jobs, Buyers: d.Buyers, Stores: d.Stores, Orders: reviewOrders{d.Orders},
 		Catalog: d.Catalog, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
-		Parties: preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
+		Parties: retention.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
 	}
 }
 

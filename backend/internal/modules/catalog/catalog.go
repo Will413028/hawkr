@@ -39,6 +39,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
 )
@@ -386,7 +387,7 @@ func newModule(d ports) *Module {
 	if d.StoreAccount == nil {
 		panic("catalog：StoreAccount 是必要的")
 	}
-	gate := preservation.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts)
+	gate := retention.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts)
 	rs := restock.New(restock.Deps{DB: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, Jobs: d.Jobs, Events: d.Events, BuyerAccounts: d.BuyerAccounts, BuyerNotClosed: d.BuyerNotClosed})
 	products := product.New(product.Deps{Gate: gate, DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, ShippingFeeSet: d.ShippingFeeConfigured, ProfileInStore: d.ShippingProfileInStore, LockStore: d.LockStoreNotRetired, StoreCurrency: d.StoreCurrency, Jobs: d.Jobs})
 	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MatchCandidates, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount, d.StoreAccounts)

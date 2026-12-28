@@ -30,32 +30,32 @@ type Deps struct {
 	Buyer   *buyer.Module
 	Seller  *seller.Module
 	Media   media.Vault
-	Parties preservation.PartyAccounts
+	Parties platformretention.PartyAccounts
 	Now     func() time.Time
 	Logger  *slog.Logger
 }
 
 type Service struct {
 	d      Deps
-	gate   preservation.Gate
+	gate   platformretention.Gate
 	retain *retain.Retainer
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties), retain: retain.New(d.DB, d.Now)}
+	return &Service{d: d, gate: platformretention.NewGate(preservation.New(d.DB, d.Now), d.Parties), retain: retain.New(d.DB, d.Now)}
 }
 
-var expiredReportHolds = preservation.Policy[purgeRow]{
+var expiredReportHolds = platformretention.Policy[purgeRow]{
 	Job: "moderation.purge_expired_reports",
 	Buyers: func(r purgeRow) []int64 {
-		return append(preservation.Optional(r.reporterBuyer), preservation.Optional(r.subjectBuyer)...)
+		return append(platformretention.Optional(r.reporterBuyer), platformretention.Optional(r.subjectBuyer)...)
 	},
 	Stores: func(r purgeRow) []int64 {
-		return append(preservation.Optional(r.reporterStore), preservation.Optional(r.subjectStore)...)
+		return append(platformretention.Optional(r.reporterStore), platformretention.Optional(r.subjectStore)...)
 	},
 }
 
-var eraseReporterHolds = preservation.Policy[int64]{Job: "moderation.erase_reporter", Accounts: preservation.Self}
+var eraseReporterHolds = platformretention.Policy[int64]{Job: "moderation.erase_reporter", Accounts: platformretention.Self}
 
 type purgeRow struct {
 	id, caseID                   uuid.UUID
@@ -65,7 +65,7 @@ type purgeRow struct {
 
 func (s *Service) PurgeExpiredReports(ctx context.Context) error {
 	closedBy := s.d.Now().UTC().Add(-platformretention.Period(platformretention.Appeal))
-	_, err := preservation.Drain(ctx, s.d.DB, s.gate, expiredReportHolds, batchSize,
+	_, err := platformretention.Drain(ctx, s.d.DB, s.gate, expiredReportHolds, batchSize,
 		func(ctx context.Context, after uuid.UUID) ([]purgeRow, error) {
 			return s.lockPurgeRows(ctx, closedBy, after)
 		},

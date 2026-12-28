@@ -80,11 +80,7 @@ func TestStoreRetirementKeepsOpenCaseHold(t *testing.T) {
 	}
 	registry := preservation.New(f.db, f.clock)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		return registry.Place(ctx, preservation.OwnerSocial, report.Report.EvidenceSnapshotID, preservation.Holder{Kind: preservation.HolderReportCase, ID: *decidedMeasure(decision)}, func(ctx context.Context, id uuid.UUID) (bool, error) {
-			var found bool
-			err := f.db.Conn(ctx).QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM social.evidence_snapshots WHERE id = $1)`, id).Scan(&found)
-			return found, err
-		})
+		return registry.Place(ctx, preservation.OwnerSocial, report.Report.EvidenceSnapshotID, preservation.Holder{Kind: preservation.HolderReportCase, ID: *decidedMeasure(decision)})
 	}))
 	if _, err := sellerfixture.Close(ctx, f.db, f.seller, storeAccount); err != nil {
 		t.Fatalf("關店：%v", err)
@@ -464,15 +460,10 @@ func TestSharedSnapshotKeepsHoldWhileAnyReferrerActive(t *testing.T) {
 	measureOne, measureTwo := uuid.NewV7(), uuid.NewV7()
 	registry := preservation.New(f.db, f.clock)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		exists := func(ctx context.Context, id uuid.UUID) (bool, error) {
-			var found bool
-			err := f.db.Conn(ctx).QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM social.evidence_snapshots WHERE id = $1)", id).Scan(&found)
-			return found, err
-		}
-		if err := registry.Place(ctx, preservation.OwnerSocial, first.Report.EvidenceSnapshotID, preservation.Holder{Kind: preservation.HolderMeasure, ID: measureOne}, exists); err != nil {
+		if err := registry.Place(ctx, preservation.OwnerSocial, first.Report.EvidenceSnapshotID, preservation.Holder{Kind: preservation.HolderMeasure, ID: measureOne}); err != nil {
 			return err
 		}
-		return registry.Place(ctx, preservation.OwnerSocial, first.Report.EvidenceSnapshotID, preservation.Holder{Kind: preservation.HolderMeasure, ID: measureTwo}, exists)
+		return registry.Place(ctx, preservation.OwnerSocial, first.Report.EvidenceSnapshotID, preservation.Holder{Kind: preservation.HolderMeasure, ID: measureTwo})
 	}))
 	f.advance(24 * time.Hour)
 	closedAt := f.clock()
@@ -548,7 +539,7 @@ func TestClosingACaseEndsItsHoldsOfEverySnapshotOwner(t *testing.T) {
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		for _, owner := range preservation.SnapshotOwners() {
 			holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: report.Case.ID}
-			if err := registry.Place(ctx, owner, uuid.NewV7(), holder, func(context.Context, uuid.UUID) (bool, error) { return true, nil }); err != nil {
+			if err := registry.Place(ctx, owner, uuid.NewV7(), holder); err != nil {
 				return err
 			}
 		}

@@ -28,8 +28,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
+	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 type Deps struct {
@@ -134,7 +134,7 @@ type ports struct {
 	Buyers       buyerGuard
 	Entitlements entitlementReader
 	Media        refimage.Media
-	Parties      preservation.PartyAccounts
+	Parties      platformretention.PartyAccounts
 
 	LLM      llm.Model
 	Taxonomy resolver.TaxonomyReader
@@ -147,7 +147,7 @@ type ports struct {
 func commonPorts(d SubscriberDeps) ports {
 	p := ports{
 		DB: d.DB, Now: d.Now, Logger: d.Logger, Events: d.Events,
-		Parties: preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
+		Parties: platformretention.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
 		Jobs:    d.Jobs, Enqueuer: d.Jobs, Media: d.Media,
 	}
 	return p

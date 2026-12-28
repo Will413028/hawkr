@@ -8,7 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 type expiredCursor struct {
@@ -18,7 +18,7 @@ type expiredCursor struct {
 
 func (m *Module) PurgeExpired(ctx context.Context) (int64, error) {
 	before := model.AuditRetentionCutoff(m.d.Now())
-	done, err := preservation.Drain(ctx, m.d.DB, m.d.Gate, auditHolds, model.AuditPurgeBatch,
+	done, err := retention.Drain(ctx, m.d.DB, m.d.Gate, auditHolds, model.AuditPurgeBatch,
 		func(ctx context.Context, after expiredCursor) ([]store.ListExpiredAuditLogsRow, error) {
 			return m.q(ctx).ListExpiredAuditLogs(ctx, store.ListExpiredAuditLogsParams{Before: before, AfterCreatedAt: after.createdAt, AfterID: after.id, RowLimit: model.AuditPurgeBatch})
 		},
@@ -41,8 +41,8 @@ func (m *Module) PurgeExpired(ctx context.Context) (int64, error) {
 	return done.Cleared, nil
 }
 
-var auditHolds = preservation.Policy[store.ListExpiredAuditLogsRow]{
+var auditHolds = retention.Policy[store.ListExpiredAuditLogsRow]{
 	Job:      "delegation.purge_audit_logs",
-	Accounts: func(r store.ListExpiredAuditLogsRow) []int64 { return preservation.Self(r.TargetSellerAccountID) },
-	Stores:   func(r store.ListExpiredAuditLogsRow) []int64 { return preservation.Self(r.TargetStoreID) },
+	Accounts: func(r store.ListExpiredAuditLogsRow) []int64 { return retention.Self(r.TargetSellerAccountID) },
+	Stores:   func(r store.ListExpiredAuditLogsRow) []int64 { return retention.Self(r.TargetStoreID) },
 }

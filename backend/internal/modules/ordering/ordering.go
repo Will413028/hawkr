@@ -10,7 +10,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/riverqueue/river"
 
@@ -324,7 +324,7 @@ type ports struct {
 	Buyers   buyers
 	Stores   stores
 	Shipping checkout.Shipping
-	Parties  preservation.PartyAccounts
+	Parties  platformretention.PartyAccounts
 	Catalog  products
 	Cart     checkout.Cart
 	Coupon   coupons
@@ -355,7 +355,7 @@ func portsOf(d Deps) ports {
 	return ports{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Calendar: d.Calendar, Buyers: d.Buyers, Stores: d.Stores, Shipping: d.Shipping, Catalog: d.Catalog,
 		Cart: d.Cart, Coupon: d.Coupon, Payments: d.Payments, Media: d.Media, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
-		Parties: preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
+		Parties: platformretention.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
 	}
 }
 

@@ -4,7 +4,7 @@
       "id": "buyer-erase-ignores-late-hold",
       "stack": "go-integration",
       "file": "backend/internal/modules/buyer/internal/deletion/deletion.go",
-      "old": "func(b erasedBuyer) []int64 { return preservation.Self(b.accountID) }",
+      "old": "func(b erasedBuyer) []int64 { return retention.Self(b.accountID) }",
       "new": "func(b erasedBuyer) []int64 { return nil }",
       "test": "internal/modules/buyer ^TestCloseForDeletionEffects$",
       "why": "放行後登記的保留擋不住買家清除"
@@ -66,28 +66,28 @@
     {
       "id": "drain-forgets-held-rows",
       "stack": "go-integration",
-      "file": "backend/internal/platform/preservation/policy.go",
+      "file": "backend/internal/platform/retention/policy.go",
       "old": "page.Kept = len(held) > 0",
       "new": "page.Kept = false",
-      "test": "internal/platform/preservation ^TestDrainSkipsHeldRowsAndStillReachesTheOnesBehindThem$",
+      "test": "internal/platform/retention ^TestDrainSkipsHeldRowsAndStillReachesTheOnesBehindThem$",
       "why": "共用流程不回報有保留中的列"
     },
     {
       "id": "split-ignores-buyer-account-hold",
-      "stack": "go-integration",
-      "file": "backend/internal/platform/preservation/policy.go",
+      "stack": "go",
+      "file": "backend/internal/platform/retention/policy.go",
       "old": "return heldAccounts[buyerAccounts[id]] })",
       "new": "return heldAccounts[buyerAccounts[id]] && false })",
-      "test": "internal/platform/preservation ^TestSplitHoldsARowWhenAnyOfItsPartiesIsHeld$",
+      "test": "internal/platform/retention ^TestSplitHoldsARowWhenAnyOfItsPartiesIsHeld$",
       "why": "買家帳號的保留不算"
     },
     {
       "id": "split-guesses-missing-account",
-      "stack": "go-integration",
-      "file": "backend/internal/platform/preservation/policy.go",
+      "stack": "go",
+      "file": "backend/internal/platform/retention/policy.go",
       "old": "return nil, nil, fmt.Errorf(\"no account for %d\", id)",
       "new": "_ = id",
-      "test": "internal/platform/preservation ^TestSplitRefusesToGuessAMissingAccount$",
+      "test": "internal/platform/retention ^TestSplitRefusesToGuessAMissingAccount$",
       "why": "查不到帳號時當成沒有保留"
     },
     {

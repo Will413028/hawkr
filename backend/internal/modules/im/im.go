@@ -32,6 +32,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -76,7 +77,7 @@ type ports struct {
 	Media   model.Media
 	Buyers  write.Buyers
 	Stores  write.Stores
-	Parties preservation.PartyAccounts
+	Parties retention.PartyAccounts
 	Orders  model.Orders
 
 	NewID func() uuid.UUID
@@ -190,7 +191,7 @@ func portsOf(d Deps) ports {
 	return ports{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Buyers: d.Buyers, Stores: d.Stores, Orders: imOrders{d.Orders},
 		NewID: d.NewID, Now: d.Now, Logger: d.Logger,
-		Parties: preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
+		Parties: retention.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
 	}
 }
 

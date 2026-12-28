@@ -3,19 +3,19 @@
     {
       "id": "drain-counts-rolled-back-attempt",
       "stack": "go-integration",
-      "file": "backend/internal/platform/preservation/policy.go",
+      "file": "backend/internal/platform/retention/policy.go",
       "old": "listed, next, page = 0, after, Drained{}",
       "new": "listed, next = 0, after",
-      "test": "internal/platform/preservation ^TestDrainRerunThatFindsNothingStops$",
+      "test": "internal/platform/retention ^TestDrainRerunThatFindsNothingStops$",
       "why": "重跑時沒有歸零，沒 commit 的刪除算進筆數"
     },
     {
       "id": "drain-drops-earlier-pages-from-count",
       "stack": "go-integration",
-      "file": "backend/internal/platform/preservation/policy.go",
+      "file": "backend/internal/platform/retention/policy.go",
       "old": "done.Cleared += page.Cleared",
       "new": "done.Cleared = page.Cleared",
-      "test": "internal/platform/preservation ^TestDrainSkipsHeldRowsAndStillReachesTheOnesBehindThem$",
+      "test": "internal/platform/retention ^TestDrainSkipsHeldRowsAndStillReachesTheOnesBehindThem$",
       "why": "回傳筆數只剩最後一頁"
     },
     {

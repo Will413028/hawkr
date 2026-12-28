@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 type Deps struct {
@@ -30,12 +31,12 @@ type Deps struct {
 	Now      func() time.Time
 }
 
-var eraseHolds = preservation.Policy[erasedBuyer]{Job: "buyer.erase", Accounts: func(b erasedBuyer) []int64 { return preservation.Self(b.accountID) }}
+var eraseHolds = retention.Policy[erasedBuyer]{Job: "buyer.erase", Accounts: func(b erasedBuyer) []int64 { return retention.Self(b.accountID) }}
 
-var blockHolds = preservation.Policy[blockOfBuyer]{
+var blockHolds = retention.Policy[blockOfBuyer]{
 	Job:      "buyer.cleanup_pii",
-	Accounts: func(b blockOfBuyer) []int64 { return preservation.Self(b.blockerAccountID) },
-	Buyers:   func(b blockOfBuyer) []int64 { return preservation.Self(b.blockedBuyerID) },
+	Accounts: func(b blockOfBuyer) []int64 { return retention.Self(b.blockerAccountID) },
+	Buyers:   func(b blockOfBuyer) []int64 { return retention.Self(b.blockedBuyerID) },
 }
 
 type erasedBuyer struct{ accountID int64 }
@@ -44,11 +45,11 @@ type blockOfBuyer struct{ blockedBuyerID, blockerBuyerID, blockerAccountID int64
 
 type Service struct {
 	deps Deps
-	gate preservation.Gate
+	gate retention.Gate
 }
 
 func New(deps Deps) *Service {
-	return &Service{deps: deps, gate: preservation.NewBuyerGate(preservation.New(deps.DB, deps.Now), deps.Buyers)}
+	return &Service{deps: deps, gate: retention.NewBuyerGate(preservation.New(deps.DB, deps.Now), deps.Buyers)}
 }
 
 func (service *Service) Lock(ctx context.Context, buyerID int64) error {

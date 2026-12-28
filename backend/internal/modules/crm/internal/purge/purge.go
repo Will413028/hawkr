@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 type Kind string
@@ -32,18 +33,18 @@ const SweepInterval = 15 * time.Minute
 type Deps struct {
 	DB      *db.DB
 	Jobs    jobs.Enqueuer
-	Parties preservation.PartyAccounts
+	Parties retention.PartyAccounts
 	Now     func() time.Time
 	Logger  *slog.Logger
 }
 
 type Service struct {
 	d    Deps
-	gate preservation.Gate
+	gate retention.Gate
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+	return &Service{d: d, gate: retention.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -81,7 +82,7 @@ func (s *Service) Sweep(ctx context.Context) (int, error) {
 
 type customer struct{ buyerID, storeID int64 }
 
-var eraseHolds = preservation.Policy[customer]{
+var eraseHolds = retention.Policy[customer]{
 	Job:    "crm.erase_party",
 	Buyers: func(c customer) []int64 { return nonZero(c.buyerID) },
 	Stores: func(c customer) []int64 { return nonZero(c.storeID) },
@@ -98,7 +99,7 @@ func (s *Service) Erase(ctx context.Context, kind Kind, id int64) error {
 	if !kind.Valid() || id <= 0 {
 		return fmt.Errorf("crm：清除的身分 %q/%d 不合法", kind, id)
 	}
-	_, err := preservation.Drain(ctx, s.d.DB, s.gate, eraseHolds, batchSize,
+	_, err := retention.Drain(ctx, s.d.DB, s.gate, eraseHolds, batchSize,
 		func(ctx context.Context, after customer) ([]customer, error) {
 			return s.lockCustomers(ctx, kind, id, after)
 		},

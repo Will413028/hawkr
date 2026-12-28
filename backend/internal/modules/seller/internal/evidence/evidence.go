@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	pevidence "github.com/Will413028/hawkr/backend/internal/platform/evidence"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -73,8 +74,8 @@ type Service struct {
 	db        *db.DB
 	media     model.Media
 	exposure  *exposure.Service
-	holds     pevidence.Holds
-	retention pevidence.Retention
+	holds     pevidence.Holds[preservation.Owner, preservation.Holder]
+	retention pevidence.Retention[preservation.Owner]
 	now       func() time.Time
 	newID     func() uuid.UUID
 }
@@ -82,11 +83,11 @@ type Service struct {
 func New(database *db.DB, media model.Media, exposures *exposure.Service, stores func(context.Context, []int64) (map[int64]int64, error), now func() time.Time, newID func() uuid.UUID) *Service {
 	pres := preservation.New(database, now)
 	s := &Service{db: database, media: media, exposure: exposures, now: now, newID: newID}
-	s.holds = pevidence.Holds{Registry: pres, Owner: preservation.OwnerSeller, Lock: func(ctx context.Context, id uuid.UUID) error {
+	s.holds = pevidence.Holds[preservation.Owner, preservation.Holder]{Registry: pres, Owner: preservation.OwnerSeller, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
 		return err
 	}}
-	s.retention = pevidence.Retention{Gate: preservation.NewStoreGate(pres, stores), Policy: cleanupHolds, DB: database, Registry: pres, Owner: preservation.OwnerSeller, Media: media, Now: now, SecureIDs: secureImageIDs, Delete: func(ctx context.Context, id uuid.UUID) error {
+	s.retention = pevidence.Retention[preservation.Owner]{Gate: retention.NewStoreGate(pres, stores), Policy: cleanupHolds, DB: database, Registry: pres, Owner: preservation.OwnerSeller, Media: media, Now: now, SecureIDs: secureImageIDs, Delete: func(ctx context.Context, id uuid.UUID) error {
 		return s.q(ctx).DeleteEvidenceSnapshot(ctx, id)
 	}}
 	return s
@@ -273,7 +274,7 @@ func secureImageIDs(raw []byte) ([]uuid.UUID, error) {
 
 type CleanupArgs struct{}
 
-var cleanupHolds = preservation.Policy[pevidence.Row]{Job: "seller.cleanup_evidence_snapshots", Stores: pevidence.StoresOf}
+var cleanupHolds = retention.Policy[pevidence.Row]{Job: "seller.cleanup_evidence_snapshots", Stores: pevidence.StoresOf}
 
 func (CleanupArgs) Kind() string { return "seller.cleanup_evidence_snapshots" }
 

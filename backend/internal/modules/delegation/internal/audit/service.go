@@ -9,7 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 type Deps struct {
@@ -19,7 +19,7 @@ type Deps struct {
 	NewID   func() uuid.UUID
 	Now     func() time.Time
 
-	Gate preservation.Gate
+	Gate retention.Gate
 }
 
 type Sessions interface {

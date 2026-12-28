@@ -9,7 +9,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/riverqueue/river"
 
@@ -81,7 +81,7 @@ type ports struct {
 	Buyer  onboarding.Buyers
 	KYCMAC *seal.MAC
 
-	Parties preservation.PartyAccounts
+	Parties retention.PartyAccounts
 
 	Payment *payment.Module
 
@@ -115,7 +115,7 @@ func New(d Deps) *Module {
 func portsOf(d Deps) ports {
 	return ports{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Media: d.Media, Buyer: d.Buyer, KYCMAC: d.KYCMAC, Payment: d.Payment,
-		Parties:  preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: AccountLookup(d.DB)},
+		Parties:  retention.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: AccountLookup(d.DB)},
 		Registry: kyc.RegistryOf(d.Registry), Now: d.Now, Logger: d.Logger, Audit: d.Audit,
 	}
 }

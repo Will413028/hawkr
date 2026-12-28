@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/workqueue"
 )
 
@@ -54,8 +55,8 @@ var queueConfig = workqueue.Config{
 }
 
 var (
-	deletedSKUHolds = preservation.Policy[int64]{Job: "catalog.restock_orphan_sweep", Buyers: preservation.Self}
-	buyerPurgeHolds = preservation.Policy[int64]{Job: "catalog.restock_purge_buyer", Buyers: preservation.Self}
+	deletedSKUHolds = retention.Policy[int64]{Job: "catalog.restock_orphan_sweep", Buyers: retention.Self}
+	buyerPurgeHolds = retention.Policy[int64]{Job: "catalog.restock_purge_buyer", Buyers: retention.Self}
 )
 
 var errNoRestockProgress = errors.New("補貨通知這一批沒有進展")
@@ -76,7 +77,7 @@ type Deps struct {
 type Service struct {
 	d     Deps
 	queue *workqueue.Queue[uuid.UUID]
-	gate  preservation.Gate
+	gate  retention.Gate
 }
 
 func New(d Deps) *Service {
@@ -91,7 +92,7 @@ func New(d Deps) *Service {
 		Store: queueStore{db: d.DB}, Now: d.Now, NewID: d.NewID, Logger: d.Logger,
 	})
 	if d.BuyerAccounts != nil {
-		s.gate = preservation.NewBuyerGate(preservation.New(d.DB, d.Now), d.BuyerAccounts)
+		s.gate = retention.NewBuyerGate(preservation.New(d.DB, d.Now), d.BuyerAccounts)
 	}
 	return s
 }
