@@ -597,7 +597,7 @@ test("退貨單：揭露前只顯示有無與物流，揭露後才能開啟檔�
 	assert.ok(bodyText().includes("退貨單有"));
 	assert.ok(bodyText().includes("LABEL-9"));
 	assert.ok(bodyText().includes("買家 0 張、賣家 0 張"));
-	assert.equal(doc().querySelector(href), null);
+	assert.ok(doc().querySelector(href) === null);
 	await click("查看完整寄回資料與照片");
 	await React.act(async () =>
 		setValue(

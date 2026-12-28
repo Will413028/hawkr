@@ -429,7 +429,7 @@ test("已結案是終態：沒有決定的操作，顯示決定結果", async ()
 		}),
 	);
 	await open(transport);
-	assert.equal(buttonByText("決定"), undefined);
+	assert.ok(buttonByText("決定") === undefined);
 	assert.equal(maybeById("moderation-decision"), null);
 	assert.ok(bodyText().includes("已依社群規範處理"));
 });
@@ -476,5 +476,5 @@ test("版本衝突後重讀發現案件已結案：對話框消失，衝突說�
 		() => bodyText().includes("頁面已重新載入"),
 		"衝突說明留在頁面上",
 	);
-	assert.equal(buttonByText("決定"), undefined);
+	assert.ok(buttonByText("決定") === undefined);
 });

@@ -232,9 +232,8 @@ test("全部檢舉：列出單筆檢舉並點進所屬案件的那一筆；清�
 	);
 	assert.ok(bodyText().includes("重複檢舉"));
 	assert.equal(requests.length, 1);
-	assert.equal(
-		dom.window.document.querySelector('select[aria-label="嚴重度"]'),
-		null,
+	assert.ok(
+		dom.window.document.querySelector('select[aria-label="嚴重度"]') === null,
 	);
 });
 

@@ -145,7 +145,7 @@ test("買家管理：受限中與停權中分頁籤讀 ListEnforcedBuyers，換�
 	await click("受限中");
 	await until(() => bodyText().includes("限制買家功能・直到解除"), "受限清單");
 	assert.deepEqual(enforced[0]?.kinds, [MeasureKind.BUYER_RESTRICTION]);
-	assert.equal(dom.window.document.querySelector("input"), null);
+	assert.ok(dom.window.document.querySelector("input") === null);
 	assert.equal(navigation.search, "tab=restricted");
 	assert.ok(links().includes("/admin/members/a-1?list=tab%3Drestricted"));
 	assert.ok(bodyText().includes("第 1 / 3 頁"));
@@ -220,7 +220,7 @@ test("買家詳情：以 buyer_id 讀處分；伺服器沒回停權時選單沒�
 test("買家詳情：沒有可建立的種類就沒有建立處分", async () => {
 	await open(Buyer, buyerTransport([], []), { id: "a-1" });
 	await until(() => bodyText().includes("目前狀態"), "詳情");
-	assert.equal(buttonByText("建立處分"), undefined);
+	assert.ok(buttonByText("建立處分") === undefined);
 });
 
 test("買家處分：期間沒選不能送出；直到解除帶 until_lifted，指定到期帶 end_time", async () => {
@@ -295,7 +295,7 @@ test("案件頁：買家欄依 account_id 連到買家詳情，沒有就是純�
 		});
 	await open(CasePage, getCase({}), { id: "c-1" });
 	assert.ok(!links().some((href) => href?.startsWith("/admin/members/")));
-	assert.equal(buttonByText("建立處分"), undefined);
+	assert.ok(buttonByText("建立處分") === undefined);
 
 	await open(
 		CasePage,
@@ -330,7 +330,7 @@ test("案件頁：can_create_measure 為 false 時不看種類清單", async () 
 		}),
 		{ id: "c-1" },
 	);
-	assert.equal(buttonByText("建立處分"), undefined);
+	assert.ok(buttonByText("建立處分") === undefined);
 });
 
 test("案件頁：裁定隱藏的申覆送 request_id，不帶 etag", async () => {
@@ -360,7 +360,7 @@ test("案件頁：裁定隱藏的申覆送 request_id，不帶 etag", async () =
 		});
 	await open(CasePage, at(false), { id: "c-1" });
 	assert.ok(bodyText().includes("這不是廣告"));
-	assert.equal(buttonByText("裁定申覆"), undefined);
+	assert.ok(buttonByText("裁定申覆") === undefined);
 
 	await open(CasePage, at(true), { id: "c-1" });
 	await click("裁定申覆");
@@ -400,7 +400,7 @@ test("措施頁：買家措施連到買家詳情；can_* 為 false 不顯示裁�
 	assert.ok(links().includes("/admin/members/a-1"));
 	assert.ok(!links().some((href) => href?.startsWith("/admin/merchants/")));
 	assert.ok(bodyText().includes("給買家的理由"));
-	assert.equal(buttonByText("裁定申覆"), undefined);
+	assert.ok(buttonByText("裁定申覆") === undefined);
 	assert.equal(buttonByText("修改")?.disabled, true);
 	assert.equal(buttonByText("撤銷")?.disabled, true);
 });

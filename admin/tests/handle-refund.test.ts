@@ -122,7 +122,7 @@ test("前一次結果確定時不出現核對勾選", async () => {
 	await view.render({ settle: false });
 	await click("處理退款");
 	await clickElement(radio("retry"));
-	assert.equal(dom.window.document.getElementById("refund-confirmed"), null);
+	assert.ok(dom.window.document.getElementById("refund-confirmed") === null);
 });
 
 test("已用其他方式退款：送出日期與參考編號", async () => {

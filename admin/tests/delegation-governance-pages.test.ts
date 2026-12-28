@@ -543,5 +543,5 @@ test("代行入口：沒有權限時停用並顯示伺服器文字；通過時�
 		entryTransport("allow"),
 	);
 	await off.render({ settle: false });
-	assert.equal(doc().querySelector("button.adm-operation-trigger"), null);
+	assert.ok(doc().querySelector("button.adm-operation-trigger") === null);
 });

@@ -393,9 +393,9 @@ test("停權：結束時間必填且晚於現在，請求是 suspension.basis.vi
 	const d = openDialog(["ok"]);
 	await d.mount();
 	await fillCommon("warning");
-	assert.equal(
-		dom.window.document.getElementById("create-violation-measure-end-time"),
-		null,
+	assert.ok(
+		dom.window.document.getElementById("create-violation-measure-end-time") ===
+			null,
 		"警告沒有結束時間",
 	);
 	await fillCommon("suspension");
@@ -497,9 +497,8 @@ test("依據的認定：店家資料讀取失敗時顯示失敗原因與「重�
 	assert.equal(d.seen.getStore, 2, "重試是重讀店家詳情");
 	assert.equal(d.seen.listViolations[0]?.accountId, "acc-1");
 	assert.ok(checkbox(FINDING_ID));
-	assert.equal(
-		dom.window.document.querySelector(`${CITED_FIELD} [role="alert"]`),
-		null,
+	assert.ok(
+		dom.window.document.querySelector(`${CITED_FIELD} [role="alert"]`) === null,
 	);
 	await d.unmount();
 });

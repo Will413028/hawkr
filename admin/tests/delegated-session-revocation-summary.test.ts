@@ -112,9 +112,8 @@ test("未撤銷的工作階段不得多出一塊空白區", async () => {
 	const text = bodyText();
 	assert.ok(text.includes("工作階段摘要"));
 	assert.ok(text.includes("OPS-1KXP05J5SRQPS"));
-	assert.equal(
-		dom.window.document.querySelector(".adm-audit-revocation"),
-		null,
+	assert.ok(
+		dom.window.document.querySelector(".adm-audit-revocation") === null,
 	);
 	assert.doesNotMatch(text, /撤銷紀錄|未記錄撤銷理由|未記錄操作者/u);
 });
@@ -128,9 +127,8 @@ test("已撤銷但伺服器沒有撤銷時間時整塊不渲染，不得宣稱�
 	const text = bodyText();
 	assert.ok(text.includes("工作階段摘要"));
 	assert.ok(text.includes("已撤銷"));
-	assert.equal(
-		dom.window.document.querySelector(".adm-audit-revocation"),
-		null,
+	assert.ok(
+		dom.window.document.querySelector(".adm-audit-revocation") === null,
 	);
 	assert.doesNotMatch(text, /未記錄撤銷理由/u);
 });
@@ -175,5 +173,5 @@ test("超過保留期的工作階段：一行說明取代動作數與稽核清�
 	const text = bodyText();
 	assert.ok(text.includes("操作紀錄已超過 730 天的保留期限"));
 	assert.doesNotMatch(text, /成功操作|風險操作|操作結果|還沒有任何代行操作/u);
-	assert.equal(dom.window.document.querySelector(".adm-audit-table"), null);
+	assert.ok(dom.window.document.querySelector(".adm-audit-table") === null);
 });

@@ -574,7 +574,7 @@ test("封存的業者頁：欄位唯讀顯示值，沒有儲存鍵與轉成店�
 		(byId("prospect-edit-region") as HTMLInputElement).value,
 		"嘉義",
 	);
-	assert.equal(buttonByText("儲存變更"), undefined, "沒有儲存鍵");
+	assert.ok(buttonByText("儲存變更") === undefined, "沒有儲存鍵");
 	assert.equal(
 		(byId("prospect-media-source") as HTMLInputElement).disabled,
 		true,

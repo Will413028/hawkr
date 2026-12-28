@@ -444,7 +444,7 @@ test("登記頁：可以新增與移除對象（至少一列）；伺服器的�
 	assert.equal(buttonByText("移除") !== undefined, true);
 	await click("移除");
 	assert.ok(maybeById("authority-target-1-account") === null);
-	assert.equal(buttonByText("移除"), undefined, "只剩一列不能移除");
+	assert.ok(buttonByText("移除") === undefined, "只剩一列不能移除");
 	await click("登記");
 	await until(
 		() => bodyText().includes("指名的對象要有 1 到 20 個。"),

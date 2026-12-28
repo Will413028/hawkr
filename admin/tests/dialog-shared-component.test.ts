@@ -147,7 +147,7 @@ test("aria：busy 時 aria-busy 為 true；ariaBusy 可單獨指定", async () =
 
 test("開啟時焦點進到對話框內第一個可聚焦元素", async () => {
 	await mountWith((c) => standard(c));
-	assert.equal(doc.activeElement, doc.querySelector(".modal-close"));
+	assert.ok(doc.activeElement === doc.querySelector(".modal-close"));
 });
 
 test("focus trap：最後一個元素按 Tab 回到第一個，第一個按 Shift+Tab 到最後一個", async () => {
@@ -156,9 +156,9 @@ test("focus trap：最後一個元素按 Tab 回到第一個，第一個按 Shif
 	const last = doc.querySelector(".modal-footer button") as HTMLElement;
 	last.focus();
 	await key("Tab");
-	assert.equal(doc.activeElement, first);
+	assert.ok(doc.activeElement === first);
 	await key("Tab", true);
-	assert.equal(doc.activeElement, last);
+	assert.ok(doc.activeElement === last);
 });
 
 test("focus trap：Tab 的預設行為在邊界被攔下（不離開對話框）", async () => {
@@ -215,12 +215,12 @@ test("點遮罩不關閉（所有對話框都是確認框，誤觸遮罩不得�
 
 test("關閉（卸載）後焦點還給原本的觸發鈕", async () => {
 	const m = await mountWith((c) => standard(c));
-	assert.notEqual(doc.activeElement, m.trigger);
+	assert.ok(doc.activeElement !== m.trigger);
 	await m.unmount();
 	await React.act(async () => {
 		await Promise.resolve();
 	});
-	assert.equal(doc.activeElement, m.trigger);
+	assert.ok(doc.activeElement === m.trigger);
 });
 
 test("背景 inert：開啟時對話框以外的頁面 inert 且 aria-hidden，body 不捲動；關閉後精確還原", async () => {
@@ -296,7 +296,7 @@ test("沒給 footer 就沒有動作列；size 與 maxWidth 只改面板", async 
 			"內容",
 		),
 	);
-	assert.equal(doc.querySelector(".adm-operation-dialog-actions"), null);
+	assert.ok(doc.querySelector(".adm-operation-dialog-actions") === null);
 	assert.ok(panel().classList.contains("adm-operation-dialog--audit"));
 	await open[0].unmount();
 
@@ -307,9 +307,9 @@ test("沒給 footer 就沒有動作列；size 與 maxWidth 只改面板", async 
 test("portal：overlay 一律掛在 body 底下（不在呼叫端的 DOM 子樹），仍隔離頁面並接得到 Escape", async () => {
 	const m = await mountWith((c) => standard(c));
 	assert.equal(m.host.querySelectorAll(".modal-overlay").length, 0);
-	assert.equal(
-		(doc.querySelector(".modal-overlay") as HTMLElement).parentElement,
-		doc.body,
+	assert.ok(
+		(doc.querySelector(".modal-overlay") as HTMLElement).parentElement ===
+			doc.body,
 	);
 	assert.equal((m.page as unknown as { inert: boolean }).inert, true);
 	await key("Escape");
@@ -318,7 +318,7 @@ test("portal：overlay 一律掛在 body 底下（不在呼叫端的 DOM 子樹�
 	for (const variant of [operation]) {
 		const other = await mountWith((c) => variant(c));
 		assert.equal(other.host.querySelectorAll('[role="dialog"]').length, 0);
-		assert.equal(panel().parentElement?.parentElement, doc.body);
+		assert.ok(panel().parentElement?.parentElement === doc.body);
 		await other.unmount();
 	}
 });
@@ -413,7 +413,7 @@ test("堆疊：Tab 循環只由最上層處理，下層的 focus trap 不介入"
 	lowLast.focus();
 	const before = doc.activeElement;
 	await key("Tab");
-	assert.equal(doc.activeElement, before, "下層的 trap 不處理 Tab");
+	assert.ok(doc.activeElement === before, "下層的 trap 不處理 Tab");
 	(doc.getElementById("top-last") as HTMLElement).focus();
 	await key("Tab");
 	assert.ok(
@@ -622,7 +622,7 @@ test("tone=warning：標題列帶 warning modifier（standard 與 operation）",
 	assert.ok(doc.querySelector(".adm-operation-dialog-header--warning"));
 	await open[1].unmount();
 	await mountWith((c) => standard(c));
-	assert.equal(doc.querySelector(".modal-header--warning"), null);
+	assert.ok(doc.querySelector(".modal-header--warning") === null);
 });
 
 test("樣式：overlay 根明確設與 body 相同的字型與文字色（token），對話框與開啟它的頁面無關", async () => {
@@ -757,7 +757,7 @@ test("toast：新的取代舊的，舊的計時器不能把新的關掉；3 秒�
 test("toast：body 的 live region 帶 data-modal-exempt，是 body 的直接子項", async () => {
 	await mountToast();
 	const host = regionOf("status").parentElement?.parentElement as HTMLElement;
-	assert.equal(host.parentElement, doc.body);
+	assert.ok(host.parentElement === doc.body);
 	assert.ok(host.hasAttribute("data-modal-exempt"));
 });
 

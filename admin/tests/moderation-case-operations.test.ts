@@ -186,7 +186,7 @@ test("can_* 全為 false：沒有任何操作入口", async () => {
 		}),
 	);
 	assert.deepEqual(actionButtons(), []);
-	assert.equal(buttonByText("標記"), undefined);
+	assert.ok(buttonByText("標記") === undefined);
 });
 
 test("伺服器沒回可建立的種類就沒有處分入口", async () => {
@@ -339,9 +339,8 @@ test("標記檢舉：帶案件 etag 設定；已標記的可清除", async () =>
 		}),
 	);
 	await click("標記");
-	assert.equal(
-		dom.window.document.querySelector('option[value="clear"]'),
-		null,
+	assert.ok(
+		dom.window.document.querySelector('option[value="clear"]') === null,
 	);
 	await click("確認標記");
 	assert.match(bodyText(), /請選擇標記。/u);

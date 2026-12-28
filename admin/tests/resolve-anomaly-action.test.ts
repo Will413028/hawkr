@@ -132,7 +132,7 @@ test("成功結案：送出 kind、id、結果與去空白的證據，之後三�
 		() => calls.payments === 2 && calls.movements === 2 && calls.refunds === 2,
 		"三個列表重讀",
 	);
-	assert.equal(dom.window.document.getElementById("resolve-evidence"), null);
+	assert.ok(dom.window.document.getElementById("resolve-evidence") === null);
 	await until(
 		() => bodyText().includes(actionModule.RESOLVED_TEXT),
 		"成功訊息",

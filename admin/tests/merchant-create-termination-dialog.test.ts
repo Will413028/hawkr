@@ -915,7 +915,7 @@ test("措施歷史每一列的「查看」連到該筆措施的詳情頁；請�
 		["/admin/measures/m-a", "/admin/measures/m-b"],
 	);
 	assert.match(bodyText(), /解除請求待裁定、申覆駁回/u, "不只顯示申覆");
-	assert.equal(dom.window.document.querySelector('[role="dialog"]'), null);
+	assert.ok(dom.window.document.querySelector('[role="dialog"]') === null);
 	await m.unmount();
 });
 
