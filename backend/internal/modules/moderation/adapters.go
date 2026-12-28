@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -47,6 +48,7 @@ type Deps struct {
 	NewID        func() uuid.UUID
 	Now          func() time.Time
 	Logger       *slog.Logger
+	Preservation *preservation.Module
 }
 
 type calendar interface {
@@ -54,13 +56,14 @@ type calendar interface {
 }
 
 type RetentionDeps struct {
-	DB     *db.DB
-	Jobs   *jobs.Client
-	Buyer  *buyer.Module
-	Seller *seller.Module
-	Media  *media.Module
-	Now    func() time.Time
-	Logger *slog.Logger
+	DB           *db.DB
+	Jobs         *jobs.Client
+	Buyer        *buyer.Module
+	Seller       *seller.Module
+	Media        *media.Module
+	Now          func() time.Time
+	Logger       *slog.Logger
+	Preservation *preservation.Module
 }
 
 type ports struct {
@@ -85,29 +88,32 @@ type ports struct {
 	Calendar     calendar
 	ContentMatch measure.ContentMatch
 	Audit        *adminaudit.Log
+	Preservation *preservation.Module
 }
 
 type retentionPorts struct {
-	DB      *db.DB
-	Jobs    jobs.Enqueuer
-	Buyer   *buyer.Module
-	Seller  *seller.Module
-	Media   media.Vault
-	Parties retention.PartyAccounts
-	Now     func() time.Time
-	Logger  *slog.Logger
+	DB           *db.DB
+	Jobs         jobs.Enqueuer
+	Buyer        *buyer.Module
+	Seller       *seller.Module
+	Media        media.Vault
+	Parties      retention.PartyAccounts
+	Now          func() time.Time
+	Logger       *slog.Logger
+	Preservation *preservation.Module
 }
 
 func portsOf(d Deps) ports {
 	return ports{
-		DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer,
+		Preservation: d.Preservation,
+		DB:           d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer,
 		Jobs: d.Jobs, Parties: partyAccounts(d.DB), NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 		Catalog: d.Catalog, Identity: d.Identity, Media: d.Media, Orders: d.Orders, Payment: d.Payment, Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit,
 	}
 }
 
 func retentionPortsOf(d RetentionDeps) retentionPorts {
-	return retentionPorts{DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Media: d.Media, Parties: partyAccounts(d.DB), Now: d.Now, Logger: d.Logger}
+	return retentionPorts{Preservation: d.Preservation, DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Media: d.Media, Parties: partyAccounts(d.DB), Now: d.Now, Logger: d.Logger}
 }
 
 func partyAccounts(d *db.DB) retention.PartyAccounts {

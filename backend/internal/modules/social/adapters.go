@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/actor"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/evidence"
@@ -53,13 +54,15 @@ type ports struct {
 
 	NewID func() uuid.UUID
 
-	Now    func() time.Time
-	Logger *slog.Logger
+	Now          func() time.Time
+	Logger       *slog.Logger
+	Preservation *preservation.Module
 }
 
 func portsOf(d Deps) ports {
 	return ports{
-		DB: d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+		Preservation: d.Preservation,
+		DB:           d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 		Parties: retention.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
 		Media:   d.Media, Fingerprints: d.Media, ContentMatch: d.ContentMatch, MatchCandidates: d.ContentMatch,
 		Jobs: d.Jobs, Buyers: d.Buyers, Products: catalogProducts{d.Catalog}, Stores: d.Sellers, StoreBlocks: d.Sellers,

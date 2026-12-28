@@ -17,11 +17,11 @@ import (
 	"google.golang.org/adk/v2/session"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -69,13 +69,13 @@ func retentionWorldWith(t *testing.T) (*db.DB, *Module, *Retention, closedBuyers
 	jobs := &recorder{}
 	m := newModule(ports{DB: d, LLM: llm.NewFakeModel(llm.NewFake()), Orders: stubOrders{}, Buyers: closed, Now: now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
-	return d, m, newRetention(retentionPorts{DB: d, Jobs: jobs, BuyerAccounts: partyfixture.Each(buyerAccounts{}.AccountIDByBuyerID, nil).Buyers, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}), closed, jobs
+	return d, m, newRetention(retentionPorts{Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), DB: d, Jobs: jobs, BuyerAccounts: partyfixture.Each(buyerAccounts{}.AccountIDByBuyerID, nil).Buyers, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}), closed, jobs
 }
 
 func holdBuyer(t *testing.T, d *db.DB, buyerID int64) (release func()) {
 	t.Helper()
 	ctx := context.Background()
-	registry := preservation.New(d, time.Now)
+	registry := preservation.New(preservation.Deps{DB: d, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	if err := d.InTx(ctx, func(ctx context.Context) error {
 		return registry.PlaceSubject(ctx, preservation.Account(buyerID+5000), holder, preservation.Indefinite())

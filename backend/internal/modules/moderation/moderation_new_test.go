@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -28,10 +29,10 @@ func TestNewRefusesAMissingJobsClient(t *testing.T) {
 		want  string
 	}{
 		"模組": {func() {
-			New(Deps{DB: &db.DB{}, Events: &events.Bus{}, Social: &social.Module{}, Review: &review.Module{}, IM: &im.Module{}, Seller: &seller.Module{}, Buyer: &buyer.Module{}, Catalog: &catalog.Module{}, Identity: &identity.Module{}, Media: &media.Module{}, Payment: &payment.Module{}, Calendar: &bizcalendar.Store{}, ContentMatch: &contentmatch.Module{}, Orders: &ordering.Reader{}, NewID: uuid.NewV7, Now: time.Now})
+			New(Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Events: &events.Bus{}, Social: &social.Module{}, Review: &review.Module{}, IM: &im.Module{}, Seller: &seller.Module{}, Buyer: &buyer.Module{}, Catalog: &catalog.Module{}, Identity: &identity.Module{}, Media: &media.Module{}, Payment: &payment.Module{}, Calendar: &bizcalendar.Store{}, ContentMatch: &contentmatch.Module{}, Orders: &ordering.Reader{}, NewID: uuid.NewV7, Now: time.Now})
 		}, "moderation.New：Deps.Jobs 必填"},
 		"保存期清除": {func() {
-			NewRetention(RetentionDeps{DB: &db.DB{}, Buyer: &buyer.Module{}, Seller: &seller.Module{}, Media: &media.Module{}, Now: time.Now})
+			NewRetention(RetentionDeps{Preservation: &preservation.Module{}, DB: &db.DB{}, Buyer: &buyer.Module{}, Seller: &seller.Module{}, Media: &media.Module{}, Now: time.Now})
 		}, "moderation.NewRetention：Deps.Jobs 必填"},
 	} {
 		t.Run(name, func(t *testing.T) {

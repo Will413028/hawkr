@@ -5,12 +5,12 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 )
@@ -24,9 +24,10 @@ type Deps struct {
 
 	Media model.Media
 
-	Payment Payment
-	Parties retention.PartyAccounts
-	Now     func() time.Time
+	Payment      Payment
+	Parties      retention.PartyAccounts
+	Now          func() time.Time
+	Preservation *preservation.Module
 }
 
 type Payment interface {
@@ -35,13 +36,13 @@ type Payment interface {
 
 type Service struct {
 	d     Deps
-	pres  *preservation.Registry
+	pres  *preservation.Module
 	gate  retention.Gate
 	hooks hooks
 }
 
 func New(d Deps) *Service {
-	pres := preservation.New(d.DB, d.Now)
+	pres := d.Preservation
 	return &Service{d: d, pres: pres, gate: retention.NewGate(pres, d.Parties)}
 }
 

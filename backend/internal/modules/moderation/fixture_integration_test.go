@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -36,7 +37,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -116,7 +116,8 @@ func setup(t *testing.T) *fixture {
 	f.review, f.im, f.catalog = kit.Review, kit.IM, kit.Catalog
 	audit := adminaudit.New(d, f.clock)
 	f.module = newModule(ports{
-		Parties: partyfixture.DB(d), DB: d, Jobs: jobsfixture.Transactional{Queue: jc}, Events: bus, Social: f.social, Review: f.review, IM: f.im, Seller: f.seller, Buyer: f.buyer, NewID: uuid.NewV7, Now: f.clock, Logger: log,
+		Preservation: preservation.New(preservation.Deps{DB: d, Now: f.clock}),
+		Parties:      partyfixture.DB(d), DB: d, Jobs: jobsfixture.Transactional{Queue: jc}, Events: bus, Social: f.social, Review: f.review, IM: f.im, Seller: f.seller, Buyer: f.buyer, NewID: uuid.NewV7, Now: f.clock, Logger: log,
 		Catalog: f.catalog, Identity: f.identity, Media: f.media, Payment: sellerfixture.NewPayment(d, bus, jc, f.clock, log), Calendar: bizcalendar.New(d, audit), ContentMatch: contentmatch.New(contentmatch.Deps{DB: d, Now: f.clock, NewID: uuid.NewV7}), Audit: audit, Orders: ordering.NewReader(d, f.clock),
 	}, contentOwners{catalog: kit.Catalog, review: f.review, im: f.im, social: f.social}, orderEvidence{catalog: kit.Catalog})
 	events.SubscribeNamed(bus, StoreOpenedMeasureSubscriber, f.module.Sanctions().OnStoreOpened)

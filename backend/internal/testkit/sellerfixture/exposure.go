@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -65,8 +66,9 @@ func newModuleWithSetup(d *db.DB, bus *events.Bus, now func() time.Time, setup [
 		return nil, err
 	}
 	deps := seller.Deps{
-		DB: d, Events: bus, Identity: identityModule, Jobs: queue, Media: media, Registry: registry,
-		Buyer:  buyer.New(buyer.Deps{DB: d, Events: bus, Media: media, Jobs: queue, Now: now, Logger: discardLogger()}),
+		Preservation: preservation.New(preservation.Deps{DB: d, Now: now}),
+		DB:           d, Events: bus, Identity: identityModule, Jobs: queue, Media: media, Registry: registry,
+		Buyer:  buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), DB: d, Events: bus, Media: media, Jobs: queue, Now: now, Logger: discardLogger()}),
 		KYCMAC: mac, Payment: NewPayment(d, bus, queue, now, discardLogger()), Now: now,
 	}
 	for _, c := range configure {
@@ -116,7 +118,7 @@ func ExposableStore(ctx context.Context, d *db.DB, accountID int64, now time.Tim
 func NewAccount(ctx context.Context, d *db.DB, now time.Time) (int64, error) {
 	bus := events.NewBus()
 	events.Subscribe(bus, enrollment(d, func() time.Time { return now }).OnAccountCreated)
-	module := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: func() time.Time { return now }, Logger: discardLogger()})
+	module := identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: func() time.Time { return now }, Logger: discardLogger()})
 	subject := uuid.NewV7().String()
 	login, err := module.Login(ctx, identity.LoginInput{
 		Identity: identity.ProviderIdentity{Provider: identity.ProviderGoogle, Subject: subject, Name: subject},
@@ -134,7 +136,7 @@ func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID int64, now tim
 	if err != nil {
 		return 0, err
 	}
-	identityModule := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: events.NewBus(), Now: clock, Logger: discardLogger()})
+	identityModule := identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), Jobs: jobs.NewDiscard(), DB: d, Events: events.NewBus(), Now: clock, Logger: discardLogger()})
 	_, ok, err := identityModule.ContactEmail(ctx, accountID)
 	if err != nil {
 		return 0, err

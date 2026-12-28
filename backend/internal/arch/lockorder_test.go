@@ -1,9 +1,11 @@
 package arch
 
 import (
+	"maps"
 	"os"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/lockorder"
@@ -11,7 +13,18 @@ import (
 
 func TestLockOrderIsBottomUpOverTheDependencyTable(t *testing.T) {
 	t.Parallel()
-	for _, problem := range lockOrderProblems(Dependencies, lockorder.Modules) {
+	root := moduleRoot(t)
+	lockLast := map[string][]string{}
+	for _, module := range moduleNames(t, root) {
+		files := map[string][]byte{}
+		moduleSources(t, root, module, func(path string, src []byte) { files[path] = src })
+		problems, err := LockLastProblems(module, Dependencies, files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lockLast[module] = problems
+	}
+	for _, problem := range lockOrderProblems(Dependencies, lockorder.Modules, lockLast) {
 		t.Error(problem)
 	}
 }
@@ -19,7 +32,7 @@ func TestLockOrderIsBottomUpOverTheDependencyTable(t *testing.T) {
 func TestLockOrderProblemsFlagsMissingExtraAndTopDownEntries(t *testing.T) {
 	t.Parallel()
 	deps := map[string][]string{"identity": {}, "buyer": {"identity"}, "social": {"buyer"}}
-	got := lockOrderProblems(deps, []string{"buyer", "identity", "ghost"})
+	got := lockOrderProblems(deps, []string{"buyer", "identity", "ghost"}, nil)
 	want := []string{
 		"lockorder.Modules 有依賴表沒有的模組 ghost",
 		"lockorder.Modules 缺少模組 social",
@@ -32,7 +45,60 @@ func TestLockOrderProblemsFlagsMissingExtraAndTopDownEntries(t *testing.T) {
 	}
 }
 
-func lockOrderProblems(deps map[string][]string, order []string) []string {
+func TestAModuleMayLockLastOnlyWhenItWritesItsOwnHoldsAndDependsOnNothing(t *testing.T) {
+	t.Parallel()
+	const insert = "-- name: Place :exec\nINSERT INTO holds_mod.holds (id) VALUES (sqlc.arg(id)) ON CONFLICT DO NOTHING;\n"
+	source := func(imports, body string) []byte {
+		return []byte("package holds\n\nimport (\n" + imports + ")\n\nfunc f() {\n" + body + "}\n")
+	}
+	clean := map[string][]byte{
+		"m/db/queries/holds.sql": []byte(insert),
+		"m/holds.go":             source("\t_ \""+platformPath+"db\"\n", ""),
+		"m/internal/store/db.go": source("", "\tconn.Exec()\n"),
+	}
+	for name, c := range map[string]struct {
+		deps []string
+		file string
+		src  []byte
+		want string
+	}{
+		"符合條件":         {},
+		"有依賴":          {deps: []string{"buyer"}, want: "依賴了 buyer"},
+		"寫別人的表":        {file: "m/db/queries/other.sql", src: []byte("-- name: Drop :exec\nDELETE FROM buyer.buyers;\n"), want: "寫 buyer.buyers"},
+		"寫自己的其他表":      {file: "m/db/queries/other.sql", src: []byte("-- name: Touch :exec\nUPDATE holds_mod.audit SET at = now();\n"), want: "寫 holds_mod.audit"},
+		"在 CTE 裡寫別人的表": {file: "m/db/queries/other.sql", src: []byte("-- name: Cte :one\nWITH d AS (DELETE FROM buyer.buyers RETURNING 1) SELECT count(*) FROM d;\n"), want: "寫 buyer.buyers"},
+		"鎖別人的列":        {file: "m/db/queries/other.sql", src: []byte("-- name: Lock :many\nSELECT id FROM buyer.buyers FOR UPDATE;\n"), want: "鎖 buyer.buyers"},
+		"函式寫別人的表":      {file: "m/db/objects.sql", src: []byte("CREATE FUNCTION holds_mod.f() RETURNS void LANGUAGE sql BEGIN ATOMIC DELETE FROM buyer.buyers; END;\n"), want: "寫 buyer.buyers"},
+		"排工作":          {file: "m/jobs.go", src: source("\t_ \""+platformPath+"jobs\"\n", ""), want: "可能寫別人的資料"},
+		"Go 裡直接下 SQL":  {file: "m/raw.go", src: source("", "\tconn.Exec()\n"), want: "直接呼叫 Exec"},
+		"import 別的模組":  {file: "m/peer.go", src: source("\t_ \""+modulesPath+"buyer\"\n", ""), want: "可能寫別人的資料"},
+	} {
+		files := maps.Clone(clean)
+		if c.file != "" {
+			files[c.file] = c.src
+		}
+		got, err := LockLastProblems("holds_mod", map[string][]string{"holds_mod": c.deps}, files)
+		if err != nil {
+			t.Fatalf("%s：%v", name, err)
+		}
+		if c.want == "" && len(got) != 0 {
+			t.Errorf("%s：%v", name, got)
+		}
+		if c.want != "" && !anyContains(got, c.want) {
+			t.Errorf("%s：缺少「%s」：%v", name, c.want, got)
+		}
+	}
+	deps := map[string][]string{"user": {"holds_mod"}, "holds_mod": {}}
+	order := []string{"user", "holds_mod"}
+	if got := lockOrderProblems(deps, order, map[string][]string{"holds_mod": nil}); len(got) != 0 {
+		t.Errorf("符合條件的模組排在最後被判違規：%v", got)
+	}
+	if got := lockOrderProblems(deps, order, map[string][]string{"holds_mod": {"holds_mod：寫 buyer.buyers"}}); !anyContains(got, "寫 buyer.buyers") {
+		t.Errorf("條件不成立卻沒有違規：%v", got)
+	}
+}
+
+func lockOrderProblems(deps map[string][]string, order []string, lockLast map[string][]string) []string {
 	var out []string
 	pos := map[string]int{}
 	for i, m := range order {
@@ -52,7 +118,15 @@ func lockOrderProblems(deps map[string][]string, order []string) []string {
 		}
 		for _, d := range ds {
 			if q, ok := pos[d]; ok && q > p {
-				out = append(out, "lockorder.Modules 把 "+m+" 排在它依賴的 "+d+" 之前")
+				why, checked := lockLast[d]
+				if checked && len(why) == 0 {
+					continue
+				}
+				problem := "lockorder.Modules 把 " + m + " 排在它依賴的 " + d + " 之前"
+				if checked {
+					problem += "（不能最後上鎖：" + strings.Join(why, "；") + "）"
+				}
+				out = append(out, problem)
 			}
 		}
 	}

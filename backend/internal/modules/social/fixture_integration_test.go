@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/post"
@@ -40,7 +41,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
@@ -340,14 +340,14 @@ func setup(t *testing.T) *fixture {
 	f.media = media.New(media.Deps{DB: database, Jobs: jobs.NewDiscard(), Store: mediatest.NewMemoryStore().ObjectStore(), Keyring: ring, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
 	f.posts = &autoMedia{Module: f.media, tokens: map[string]string{}}
 	owners := sellerfixture.NewProviders(t, database, f.clock, logger)
-	f.buyers = buyer.New(buyer.Deps{DB: database, Events: f.bus, Now: f.clock, Logger: logger, Jobs: owners.Jobs, Media: f.media})
+	f.buyers = buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: database, Now: f.clock}), DB: database, Events: f.bus, Now: f.clock, Logger: logger, Jobs: owners.Jobs, Media: f.media})
 	f.sellers = seller.NewReader(database, f.clock)
 	f.sellerMod, err = sellerfixture.NewModuleWithEvents(database, f.bus, f.clock)
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.contentmatch = contentmatch.New(contentmatch.Deps{DB: database, Now: f.clock, NewID: uuid.NewV7})
-	socialPorts := social.PortsOf(social.Deps{DB: database, Events: f.bus, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
+	socialPorts := social.PortsOf(social.Deps{Preservation: preservation.New(preservation.Deps{DB: database, Now: f.clock}), DB: database, Events: f.bus, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
 	socialPorts.Parties = partyfixture.DB(database)
 	socialPorts.Media = f.posts
 	socialPorts.Fingerprints = f.media

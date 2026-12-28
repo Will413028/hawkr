@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/measure"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -60,19 +61,21 @@ type SanctionsDeps struct {
 	Audit        *adminaudit.Log
 	Now          func() time.Time
 	Logger       *slog.Logger
+	Preservation *preservation.Module
 }
 
 type AppealHoldDeps struct {
-	DB     *db.DB
-	Seller *seller.Module
-	Now    func() time.Time
+	DB           *db.DB
+	Seller       *seller.Module
+	Now          func() time.Time
+	Preservation *preservation.Module
 }
 
 type AppealHolds struct{ measure *measure.Service }
 
 func NewAppealHolds(d AppealHoldDeps) *AppealHolds {
-	required.Deps("moderation.NewAppealHolds", map[string]bool{"DB": d.DB == nil, "Seller": d.Seller == nil, "Now": d.Now == nil})
-	return &AppealHolds{measure: measure.New(measure.Deps{DB: d.DB, Stores: d.Seller, Now: d.Now})}
+	required.Deps("moderation.NewAppealHolds", map[string]bool{"DB": d.DB == nil, "Seller": d.Seller == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil})
+	return &AppealHolds{measure: measure.New(measure.Deps{Preservation: d.Preservation, DB: d.DB, Stores: d.Seller, Now: d.Now})}
 }
 
 func (h *AppealHolds) OnStoreOpened(ctx context.Context, e seller.StoreOpened) error {
@@ -97,6 +100,7 @@ type sanctionsPorts struct {
 	Audit        *adminaudit.Log
 	Now          func() time.Time
 	Logger       *slog.Logger
+	Preservation *preservation.Module
 }
 
 type Sanctions struct {
@@ -107,9 +111,10 @@ type Sanctions struct {
 }
 
 func NewSanctions(d SanctionsDeps) *Sanctions {
-	required.Deps("moderation.NewSanctions", map[string]bool{"Jobs": d.Jobs == nil, "DB": d.DB == nil, "Events": d.Events == nil, "Social": d.Social == nil, "Review": d.Review == nil, "IM": d.IM == nil, "Seller": d.Seller == nil, "Catalog": d.Catalog == nil, "Identity": d.Identity == nil, "Buyer": d.Buyer == nil, "Media": d.Media == nil, "Payment": d.Payment == nil, "Calendar": d.Calendar == nil, "ContentMatch": d.ContentMatch == nil, "Now": d.Now == nil})
+	required.Deps("moderation.NewSanctions", map[string]bool{"Jobs": d.Jobs == nil, "DB": d.DB == nil, "Events": d.Events == nil, "Social": d.Social == nil, "Review": d.Review == nil, "IM": d.IM == nil, "Seller": d.Seller == nil, "Catalog": d.Catalog == nil, "Identity": d.Identity == nil, "Buyer": d.Buyer == nil, "Media": d.Media == nil, "Payment": d.Payment == nil, "Calendar": d.Calendar == nil, "ContentMatch": d.ContentMatch == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil})
 	return newSanctions(sanctionsPorts{
-		Jobs: d.Jobs, DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Catalog: d.Catalog, Identity: d.Identity, Buyer: d.Buyer, Media: d.Media, Payment: d.Payment, Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Now: d.Now, Logger: d.Logger,
+		Preservation: d.Preservation,
+		Jobs:         d.Jobs, DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Catalog: d.Catalog, Identity: d.Identity, Buyer: d.Buyer, Media: d.Media, Payment: d.Payment, Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Now: d.Now, Logger: d.Logger,
 	}, contentOwners{catalog: d.Catalog, review: d.Review, im: d.IM, social: d.Social})
 }
 
@@ -121,11 +126,12 @@ func newSanctions(d sanctionsPorts, content measure.Content) *Sanctions {
 		d.Logger = slog.Default()
 	}
 	buyers := buyermeasure.New(buyermeasure.Deps{
-		DB: d.DB, Content: content, Events: d.Events, Jobs: d.Jobs, Buyers: d.Buyer, Accounts: d.Identity, Stores: d.Seller, Retain: retain.New(d.DB, d.Now),
+		DB: d.DB, Content: content, Events: d.Events, Jobs: d.Jobs, Buyers: d.Buyer, Accounts: d.Identity, Stores: d.Seller, Retain: retain.New(d.DB, d.Now, d.Preservation),
 		Audit: d.Audit, Now: d.Now,
 	})
 	s := &Sanctions{db: d.DB, buyers: buyers, measure: measure.New(measure.Deps{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: d.Seller, Stores: d.Seller, Now: d.Now,
+		Preservation: d.Preservation,
+		DB:           d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: d.Seller, Stores: d.Seller, Now: d.Now,
 		Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Payment: d.Payment,
 		Content: content,
 	})}

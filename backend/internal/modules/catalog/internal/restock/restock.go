@@ -13,10 +13,10 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/workqueue"
 )
@@ -72,6 +72,7 @@ type Deps struct {
 	Events         *events.Bus
 	BuyerAccounts  func(context.Context, []int64) (map[int64]int64, error)
 	BuyerNotClosed func(context.Context, int64) error
+	Preservation   *preservation.Module
 }
 
 type Service struct {
@@ -92,7 +93,7 @@ func New(d Deps) *Service {
 		Store: queueStore{db: d.DB}, Now: d.Now, NewID: d.NewID, Logger: d.Logger,
 	})
 	if d.BuyerAccounts != nil {
-		s.gate = retention.NewBuyerGate(preservation.New(d.DB, d.Now), d.BuyerAccounts)
+		s.gate = retention.NewBuyerGate(d.Preservation, d.BuyerAccounts)
 	}
 	return s
 }

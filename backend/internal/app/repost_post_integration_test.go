@@ -9,13 +9,13 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 type repostPosts struct {
@@ -349,7 +349,7 @@ func TestPostWritesFailWithoutTheNamedSubscriber(t *testing.T) {
 	f := newDispositionFixture(t)
 	accountID, storeID := f.store()
 	ctx := context.Background()
-	lone := social.New(social.Deps{DB: f.d, Events: events.NewBus(), Media: f.m.Media, ContentMatch: f.m.ContentMatch, Jobs: f.m.Jobs, Buyers: f.m.Buyer, Sellers: f.m.Seller, Catalog: f.m.Catalog, NewID: uuid.NewV7, Now: f.m.Now, Logger: f.m.Logger})
+	lone := social.New(social.Deps{Preservation: preservation.New(preservation.Deps{DB: f.d, Now: f.m.Now}), DB: f.d, Events: events.NewBus(), Media: f.m.Media, ContentMatch: f.m.ContentMatch, Jobs: f.m.Jobs, Buyers: f.m.Buyer, Sellers: f.m.Seller, Catalog: f.m.Catalog, NewID: uuid.NewV7, Now: f.m.Now, Logger: f.m.Logger})
 	st, err := f.m.Seller.Store(ctx, storeID)
 	if err != nil {
 		t.Fatal(err)

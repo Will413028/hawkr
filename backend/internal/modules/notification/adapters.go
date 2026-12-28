@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/deliver"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/intake"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
@@ -44,6 +45,7 @@ type Deps struct {
 
 	Inbox               *inbox.Inbox
 	ResendWebhookSecret string
+	Preservation        *preservation.Module
 }
 
 type accounts interface {
@@ -81,11 +83,13 @@ type ports struct {
 	StoreCodes app.StoreCodes
 
 	StoreAccounts func(context.Context, []int64) (map[int64]int64, error)
+	Preservation  *preservation.Module
 }
 
 func portsOf(d Deps) ports {
 	p := ports{
-		DB: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, SuppressionKeys: d.SuppressionKeys, Inbox: d.Inbox, ResendWebhookSecret: d.ResendWebhookSecret,
+		Preservation: d.Preservation,
+		DB:           d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, SuppressionKeys: d.SuppressionKeys, Inbox: d.Inbox, ResendWebhookSecret: d.ResendWebhookSecret,
 		StoreAccounts: seller.AccountLookup(d.DB),
 		Identity:      d.Identity, Contacts: d.Identity, Locales: d.Identity,
 		Buyer: d.Buyer, Seller: d.Seller, StoreCodes: newStoreCodes(d.Seller), Jobs: d.Jobs, Push: d.Push, Mail: d.Mail,

@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
@@ -40,17 +41,17 @@ func TestPortsOfSetsOnlyThePortsOfTheGivenModules(t *testing.T) {
 		deps Deps
 		want []string
 	}{
-		"none":     {Deps{}, nil},
-		"Jobs":     {Deps{Jobs: &jobs.Client{}}, []string{"Jobs"}},
-		"Calendar": {Deps{Calendar: &bizcalendar.Store{}}, []string{"Calendar"}},
-		"Buyers":   {Deps{Buyers: &buyer.Module{}}, []string{"Buyers"}},
-		"Stores":   {Deps{Stores: &seller.Module{}}, []string{"Stores"}},
-		"Shipping": {Deps{Shipping: &shipping.Module{}}, []string{"Shipping"}},
-		"Catalog":  {Deps{Catalog: &catalog.Module{}}, []string{"Catalog"}},
-		"Cart":     {Deps{Cart: &cart.Module{}}, []string{"Cart"}},
-		"Coupon":   {Deps{Coupon: &coupon.Module{}}, []string{"Coupon"}},
-		"Payments": {Deps{Payments: &payment.Module{}}, []string{"Payments"}},
-		"Media":    {Deps{Media: &media.Module{}}, []string{"Media"}},
+		"none":     {Deps{Preservation: &preservation.Module{}}, nil},
+		"Jobs":     {Deps{Preservation: &preservation.Module{}, Jobs: &jobs.Client{}}, []string{"Jobs"}},
+		"Calendar": {Deps{Preservation: &preservation.Module{}, Calendar: &bizcalendar.Store{}}, []string{"Calendar"}},
+		"Buyers":   {Deps{Preservation: &preservation.Module{}, Buyers: &buyer.Module{}}, []string{"Buyers"}},
+		"Stores":   {Deps{Preservation: &preservation.Module{}, Stores: &seller.Module{}}, []string{"Stores"}},
+		"Shipping": {Deps{Preservation: &preservation.Module{}, Shipping: &shipping.Module{}}, []string{"Shipping"}},
+		"Catalog":  {Deps{Preservation: &preservation.Module{}, Catalog: &catalog.Module{}}, []string{"Catalog"}},
+		"Cart":     {Deps{Preservation: &preservation.Module{}, Cart: &cart.Module{}}, []string{"Cart"}},
+		"Coupon":   {Deps{Preservation: &preservation.Module{}, Coupon: &coupon.Module{}}, []string{"Coupon"}},
+		"Payments": {Deps{Preservation: &preservation.Module{}, Payments: &payment.Module{}}, []string{"Payments"}},
+		"Media":    {Deps{Preservation: &preservation.Module{}, Media: &media.Module{}}, []string{"Media"}},
 	}
 	for name, c := range cases {
 		if got := setPorts(portsOf(c.deps)); !slices.Equal(got, c.want) {

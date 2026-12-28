@@ -25,6 +25,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/identity"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -32,7 +33,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
@@ -127,9 +127,10 @@ func setup(t *testing.T) *fixture {
 		return nil
 	})
 	f.deps = Deps{
-		DB:     d,
-		Events: bus,
-		Jobs:   jc,
+		Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return f.now }}),
+		DB:           d,
+		Events:       bus,
+		Jobs:         jc,
 		Providers: Providers{
 			Admin: VerifierOf(f.admins),
 		},

@@ -10,9 +10,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -55,6 +55,7 @@ type Deps struct {
 	BuyerAccounts func(context.Context, []int64) (map[int64]int64, error)
 	Now           func() time.Time
 	Logger        *slog.Logger
+	Preservation  *preservation.Module
 }
 
 type Service struct {
@@ -63,7 +64,7 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: platformretention.NewBuyerGate(preservation.New(d.DB, d.Now), d.BuyerAccounts)}
+	return &Service{d: d, gate: platformretention.NewBuyerGate(d.Preservation, d.BuyerAccounts)}
 }
 
 type step struct {

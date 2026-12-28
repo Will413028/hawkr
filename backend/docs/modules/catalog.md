@@ -133,7 +133,7 @@
 
 ## 11. 內部結構
 
-- `internal/model` 放對外型別與錯誤；`internal/stock` 是庫存的冪等扣減與歸還；`internal/taxonomy` 讀分類樹；`internal/counter` 是評分與銷量；`internal/restock` 是補貨佇列（迴圈政策在 `platform/workqueue`）、River 週期 worker、買家的補貨訂閱與清除；`internal/product` 是商品的寫入、讀取與兩種列表；`internal/collection` 是商品集合的後台寫入、稽核與集合商品列表（規則集合轉呼叫 `product.ListPublic`，人工集合用 `ListPublicCollectionProducts`）；`internal/evidence` 是措施快照與清理 worker；`internal/views` 是商品瀏覽的去重寫入、計數與清除（§12）；跨模組的 holder 期限由 `platform/preservation` 管理，媒體副本由快照 cleanup 在同一 transaction 呼叫 `MarkDeleted`；`internal/description` 是描述區塊的純驗證與編碼；`internal/store` 是 sqlc 的查詢套件。
+- `internal/model` 放對外型別與錯誤；`internal/stock` 是庫存的冪等扣減與歸還；`internal/taxonomy` 讀分類樹；`internal/counter` 是評分與銷量；`internal/restock` 是補貨佇列（迴圈政策在 `platform/workqueue`）、River 週期 worker、買家的補貨訂閱與清除；`internal/product` 是商品的寫入、讀取與兩種列表；`internal/collection` 是商品集合的後台寫入、稽核與集合商品列表（規則集合轉呼叫 `product.ListPublic`，人工集合用 `ListPublicCollectionProducts`）；`internal/evidence` 是措施快照與清理 worker；`internal/views` 是商品瀏覽的去重寫入、計數與清除（§12）；跨模組的 holder 期限由 `preservation` 模組 管理，媒體副本由快照 cleanup 在同一 transaction 呼叫 `MarkDeleted`；`internal/description` 是描述區塊的純驗證與編碼；`internal/store` 是 sqlc 的查詢套件。
 - 公開列表依排序各有一支 query（`ListPublicProductsLatest`、`PriceAsc`、`PriceDesc`、`Sales`、`Rating`、`Relevance`），ORDER BY 與 keyset 條件都在有索引的欄位或運算式上（`products_public_*_idx`；`Relevance` 的比對走 `products_search_idx`，分數只對符合的列排序），不用依排序參數切換的 `CASE`，列表才不會退化成全表掃描；EXPLAIN 驗收是 `internal/app` 的 `TestBuyerVisibilityFunctionsAreInlinedAndUseNamedIndexes`。
 - `RELEVANCE` 的前提：先以 trigram ILIKE 比對出符合的列，再只對這些列依 `word_similarity` 排序，成本隨符合筆數成長。延後：量測到搜尋延遲超過預算，或低選擇性關鍵字（符合筆數很大）造成退化時，改用 GiST 索引搭配 `<<->` 排序，或換搜尋引擎（D15 的觸發）。
 

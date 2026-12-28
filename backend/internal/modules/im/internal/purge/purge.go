@@ -11,10 +11,10 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -25,16 +25,17 @@ const sweepBatch = 100
 const SweepInterval = 15 * time.Minute
 
 type Deps struct {
-	DB       *db.DB
-	Jobs     jobs.Enqueuer
-	Media    model.Media
-	Evidence EvidencePurger
-	Buyers   Buyers
-	Stores   Stores
-	Parties  retention.PartyAccounts
-	NewID    func() uuid.UUID
-	Now      func() time.Time
-	Logger   *slog.Logger
+	DB           *db.DB
+	Jobs         jobs.Enqueuer
+	Media        model.Media
+	Evidence     EvidencePurger
+	Buyers       Buyers
+	Stores       Stores
+	Parties      retention.PartyAccounts
+	NewID        func() uuid.UUID
+	Now          func() time.Time
+	Logger       *slog.Logger
+	Preservation *preservation.Module
 }
 
 type Buyers interface {
@@ -55,7 +56,7 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: retention.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+	return &Service{d: d, gate: retention.NewGate(d.Preservation, d.Parties)}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }

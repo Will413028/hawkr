@@ -52,6 +52,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
@@ -203,7 +204,7 @@ func setup(t *testing.T) *fixture {
 	if _, err := d.Pool().Exec(ctx, `ALTER TABLE buyer.buyers ALTER COLUMN buyer_id RESTART WITH 5000`); err != nil {
 		t.Fatal(err)
 	}
-	m := buyer.New(buyer.Deps{Media: &media.Module{}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
+	m := buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Media: &media.Module{}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
 	events.Subscribe(bus, m.OnAccountCreated)
 	_, buyerToken, err := id.DevNewSession(ctx)
 	if err != nil {

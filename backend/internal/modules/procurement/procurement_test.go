@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
@@ -173,7 +174,8 @@ func TestNewRegistersTheSearchExecutorAndRejectsPartialWiring(t *testing.T) {
 
 func testDeps() procurement.Deps {
 	return procurement.Deps{
-		DB: new(db.DB), Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Jobs: jobs.NewDiscard(),
+		Preservation: preservation.New(preservation.Deps{DB: new(db.DB), Now: time.Now}),
+		DB:           new(db.DB), Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Jobs: jobs.NewDiscard(),
 		Sellers: &seller.Module{}, Orders: &ordering.Module{}, Buyers: &buyer.Module{}, Media: &media.Module{},
 	}
 }
@@ -209,7 +211,8 @@ func TestNewWorkerRejectsMissingRequiredDeps(t *testing.T) {
 	full := func() procurement.WorkerDeps {
 		d := testDeps()
 		return procurement.WorkerDeps{
-			DB: d.DB, Now: d.Now, Logger: d.Logger, Events: d.Events, Jobs: d.Jobs, Sellers: d.Sellers, Orders: d.Orders,
+			Preservation: preservation.New(preservation.Deps{DB: d.DB, Now: d.Now}),
+			DB:           d.DB, Now: d.Now, Logger: d.Logger, Events: d.Events, Jobs: d.Jobs, Sellers: d.Sellers, Orders: d.Orders,
 			Entitlements: d.Buyers, Media: d.Media, Catalog: &catalog.Module{}, LLM: llm.NewFakeModel(llm.NewFake()),
 		}
 	}
@@ -246,7 +249,7 @@ func TestNewWorkerRejectsMissingRequiredDeps(t *testing.T) {
 func TestNewSubscriberRejectsMissingRequiredDeps(t *testing.T) {
 	full := func() procurement.SubscriberDeps {
 		d := testDeps()
-		return procurement.SubscriberDeps{DB: d.DB, Now: d.Now, Logger: d.Logger, Events: d.Events, Jobs: d.Jobs, Media: d.Media}
+		return procurement.SubscriberDeps{Preservation: preservation.New(preservation.Deps{DB: d.DB, Now: d.Now}), DB: d.DB, Now: d.Now, Logger: d.Logger, Events: d.Events, Jobs: d.Jobs, Media: d.Media}
 	}
 	if procurement.NewSubscriber(full()).RfqStorePortsWired() {
 		t.Error("事件訂閱的組裝不接店家")
@@ -303,7 +306,7 @@ func (noTaxonomy) CategoryTree(context.Context) ([]procurement.TaxonomyNode, err
 
 func newWiring(extra func(*procurement.Wiring)) procurement.Wiring {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	d := procurement.Wiring{Parties: unitParties(), DB: new(db.DB), Now: time.Now, Logger: log, Events: events.NewBus(), Media: mediatest.NewFake()}
+	d := procurement.Wiring{Preservation: preservation.New(preservation.Deps{DB: new(db.DB), Now: time.Now}), Parties: unitParties(), DB: new(db.DB), Now: time.Now, Logger: log, Events: events.NewBus(), Media: mediatest.NewFake()}
 	extra(&d)
 	return d
 }

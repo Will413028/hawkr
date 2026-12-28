@@ -23,13 +23,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/stream"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
@@ -148,9 +148,9 @@ func setupAnnounce(t *testing.T, chunk int) *announceFixture {
 	log := slog.New(slog.DiscardHandler)
 	clock := newSteppingClock()
 	bus := events.NewBus()
-	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
+	id := identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
 	owners := sellerfixture.NewProviders(t, d, time.Now, log)
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
+	buyers := buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
 	events.Subscribe[identity.AccountCreated](bus, buyers.OnAccountCreated)
 	stores := &fakeStores{retired: map[int64]bool{}}
 	q := &jobQueue{}
@@ -553,7 +553,7 @@ func TestPurgingOneRecipientKeepsTheSharedAnnouncementIntent(t *testing.T) {
 		t.Fatalf("前提：兩人各有收件匣列與推播紀錄，現在 %d、%d", f.inboxRows(t, a.ID), f.pushRows(t, a.ID))
 	}
 
-	svc := purge.New(purge.Deps{DB: f.db, Jobs: f.jobs, Now: f.clock.Now, Logger: slog.New(slog.DiscardHandler), StoreAccounts: partyfixture.Each(noBuyerAccount, fakeStoreAccount).Stores})
+	svc := purge.New(purge.Deps{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: f.clock.Now}), DB: f.db, Jobs: f.jobs, Now: f.clock.Now, Logger: slog.New(slog.DiscardHandler), StoreAccounts: partyfixture.Each(noBuyerAccount, fakeStoreAccount).Stores})
 	if err := svc.Recipient(ctx, purge.RecipientArgs{AccountID: gone, Audience: "BUYER"}); err != nil {
 		t.Fatal(err)
 	}

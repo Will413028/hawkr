@@ -52,6 +52,6 @@
 
 - `Confirm` 與 `MarkDeleted` 必須在帶 transaction 的 ctx 內（`ErrNoTransaction`）；會碰物件儲存的呼叫不得在 transaction 內（`ErrInTransaction`）。
 - 資產由確認它的擁有者擁有；media 不記引用，也不認識 ref 型別。
-- 擁有者的 transaction 內只 INSERT `upload_claims`、`asset_deletion_requests` 並 SELECT（B1-D25）；`CopyToSecure` 另 INSERT SECURE 副本的 `assets`、`staged_uploads`、`upload_claims` 與 `asset_copy_requests`。owner evidence snapshot 擁有其 SECURE copy；`platform/preservation` 是唯一的法律保全登記處。Owner cleanup 在同一 transaction 刪除 snapshot 並對其副本呼叫 `MarkDeleted`。media 不提供 hold API 或 hold table。物理 `DELETING` 的已確認資產一定有刪除請求。守門：`appendonly_integration_test.go` 的 tracer 測試與 `TestOrphanDeletingInvariantHoldsAndTheCheckIsNotVacuous`。
+- 擁有者的 transaction 內只 INSERT `upload_claims`、`asset_deletion_requests` 並 SELECT（B1-D25）；`CopyToSecure` 另 INSERT SECURE 副本的 `assets`、`staged_uploads`、`upload_claims` 與 `asset_copy_requests`。owner evidence snapshot 擁有其 SECURE copy；`preservation` 模組是唯一的法律保全登記處。Owner cleanup 在同一 transaction 刪除 snapshot 並對其副本呼叫 `MarkDeleted`。media 不提供 hold API 或 hold table。物理 `DELETING` 的已確認資產一定有刪除請求。守門：`appendonly_integration_test.go` 的 tracer 測試與 `TestOrphanDeletingInvariantHoldsAndTheCheckIsNotVacuous`。
 - `CopyToSecure` 非同步讀取公開來源。若來源已有刪除請求，`ApplyDeletionRequest` 會等所有 `asset_copy_requests` 完成或失敗後才套用刪除，避免複製期間刪掉來源物件；這只依賴既有請求列，不是 hold registry。複製結果可能失敗：`CopyStatus(copyID)` 回 `PENDING`、`COMPLETED` 或 `FAILED`（未知 ID 回 `ErrAssetNotFound`），`FAILED` 時 media 已用一般刪除流程請求刪除內部副本，擁有者可重新請求複製。複製中途放棄或提交結果不明而刪不掉的物件記入 `orphan_objects`，刪除 job 先確認沒有 `secure_chunks` 引用才重試刪除。
 - 沒有 KEK 金鑰環時，機敏資產的上傳與讀取拒絕執行，不寫任何物件。

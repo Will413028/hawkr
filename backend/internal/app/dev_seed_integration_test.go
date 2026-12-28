@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -81,7 +82,7 @@ func devSeedEnv(t *testing.T) *db.DB {
 			t.Fatal(err)
 		}
 	}
-	identityModule := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: events.NewBus(), Now: time.Now})
+	identityModule := identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Jobs: jobs.NewDiscard(), DB: d, Events: events.NewBus(), Now: time.Now})
 	for _, id := range []int64{9, 4} {
 		if err := identityModule.GrantRole(ctx, identity.GrantRoleInput{AccountID: id, Role: identity.RoleSeller}); err != nil {
 			t.Fatal(err)

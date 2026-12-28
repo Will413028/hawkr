@@ -24,11 +24,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -51,14 +51,15 @@ func setupResolution(t *testing.T) *fixture {
 	log := slog.New(slog.NewTextHandler(logs, nil))
 	bus := events.NewBus()
 	sellerfixture.FillStoreSubscribers(bus)
-	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
+	id := identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
 	owners := sellerfixture.NewProviders(t, d, time.Now, log)
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
+	buyers := buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
 	events.Subscribe(bus, buyers.OnAccountCreated)
-	sl := seller.New(seller.Deps{Buyer: buyers, KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{Inbox: inbox.New(inbox.Deps{DB: d, Jobs: jobs.NewDiscard(), Now: time.Now, Logger: slog.Default()}), Identity: &identity.Module{}, DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log, Jobs: owners.Jobs}), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
+	sl := seller.New(seller.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Buyer: buyers, KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{Inbox: inbox.New(inbox.Deps{DB: d, Jobs: jobs.NewDiscard(), Now: time.Now, Logger: slog.Default()}), Identity: &identity.Module{}, DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log, Jobs: owners.Jobs}), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
 	resolver := newResolver(buyers, sl, &fakeReporters{})
 	rec := &recorder{}
 	m := newModule(ports{
+		Preservation:  preservation.New(preservation.Deps{DB: d, Now: time.Now}),
 		StoreAccounts: partyfixture.DB(d).Stores,
 		DB:            d, Identity: id, Buyer: buyers, Seller: sl, Resolver: resolver, Validity: noVouchers{}, Jobs: rec, Now: time.Now, NewID: uuid.NewV7, Logger: log,
 	}, testRegistry{})
@@ -228,6 +229,7 @@ func (f *fixture) runAll(t *testing.T, svc *intake.Service) (pages []intake.Fano
 
 func (f *fixture) intakeWithChunk(chunk int) *intake.Service {
 	return intake.New(intake.Deps{
+		Preservation:  preservation.New(preservation.Deps{DB: f.db, Now: time.Now}),
 		StoreAccounts: partyfixture.DB(f.db).Stores, DB: f.db, Accounts: f.identity, Buyers: f.buyer, Stores: f.sellerMod, Registry: testRegistry{}, Resolver: f.resolver, Jobs: f.jobs,
 		FanoutChunk: chunk, Now: time.Now, NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler),
 	})
@@ -402,6 +404,7 @@ func TestProcessCancelsAnIntentWithAnInvalidBuyerID(t *testing.T) {
 		t.Fatalf("排了 %d 個 job", len(jobs))
 	}
 	svc := intake.New(intake.Deps{
+		Preservation:  preservation.New(preservation.Deps{DB: f.db, Now: time.Now}),
 		StoreAccounts: partyfixture.DB(f.db).Stores, DB: f.db, Accounts: f.identity, Buyers: f.buyer, Stores: f.sellerMod, Registry: testRegistry{}, Resolver: noBuyersResolver{Resolver: f.resolver}, Jobs: f.jobs,
 		Now: time.Now, NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler),
 	})
@@ -558,7 +561,7 @@ func TestAnIntentForAHeldDepartedRecipientKeepsItsParamsUntilReleased(t *testing
 	if _, err := sellerfixture.Close(ctx, f.db, f.sellerMod, owner); err != nil {
 		t.Fatal(err)
 	}
-	registry := preservation.New(f.db, time.Now)
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	if err := f.db.InTx(ctx, func(ctx context.Context) error {
 		return registry.PlaceSubject(ctx, preservation.Subject{Kind: preservation.SubjectStore, ID: storeID}, holder, preservation.Indefinite())
@@ -574,7 +577,7 @@ func TestAnIntentForAHeldDepartedRecipientKeepsItsParamsUntilReleased(t *testing
 	if n := f.count(t, kept+` AND kept_account_id = $1 AND kept_store_id = $2`, owner, storeID); n != 1 {
 		t.Fatalf("保留中的意圖參數要留著並記下收件人：%d", n)
 	}
-	sweeper := purge.New(purge.Deps{DB: f.db, Jobs: f.jobs, Now: time.Now, StoreAccounts: partyfixture.Each(noBuyerAccount, func(context.Context, int64) (int64, error) { return owner, nil }).Stores})
+	sweeper := purge.New(purge.Deps{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: time.Now}), DB: f.db, Jobs: f.jobs, Now: time.Now, StoreAccounts: partyfixture.Each(noBuyerAccount, func(context.Context, int64) (int64, error) { return owner, nil }).Stores})
 	if err := sweeper.Recipient(ctx, purge.RecipientArgs{AccountID: owner}); err != nil {
 		t.Fatal(err)
 	}

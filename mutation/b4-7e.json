@@ -6,7 +6,7 @@
    "file": "backend/internal/platform/evidence/evidence.go",
    "old": "if _, ok := free[row.ID]; ok {",
    "new": "if _, ok := free[row.ID]; ok || len(free) >= 0 {",
-   "test": "internal/platform/preservation ^TestSweepKeepsHeldSnapshotsAndDeletesTheRest$",
+   "test": "internal/modules/preservation ^TestSweepKeepsHeldSnapshotsAndDeletesTheRest$",
    "why": "清理刪掉有 preservation hold 的快照"
   },
   {
@@ -15,7 +15,7 @@
    "file": "backend/internal/platform/evidence/evidence.go",
    "old": "if err := r.Media.MarkDeleted(ctx, copies); err != nil {",
    "new": "if err := error(nil); err != nil {",
-   "test": "internal/platform/preservation ^TestSweepMarksSecureCopiesDeletedOnceWithoutDuplicatesOrNil$",
+   "test": "internal/modules/preservation ^TestSweepMarksSecureCopiesDeletedOnceWithoutDuplicatesOrNil$",
    "why": "刪快照時不對 SECURE 副本呼叫 MarkDeleted"
   },
   {
@@ -24,7 +24,7 @@
    "file": "backend/internal/platform/evidence/evidence.go",
    "old": "if id != uuid.Nil() && !slices.Contains(copies, id) {",
    "new": "if id != uuid.Nil() && !slices.Contains(copies[:0], id) {",
-   "test": "internal/platform/preservation ^TestSweepMarksSecureCopiesDeletedOnceWithoutDuplicatesOrNil$",
+   "test": "internal/modules/preservation ^TestSweepMarksSecureCopiesDeletedOnceWithoutDuplicatesOrNil$",
    "why": "副本 ID 不去重"
   },
   {
@@ -33,7 +33,7 @@
    "file": "backend/internal/platform/evidence/evidence.go",
    "old": "if id != uuid.Nil() && !slices.Contains(copies, id) {",
    "new": "if !slices.Contains(copies, id) {",
-   "test": "internal/platform/preservation ^TestSweepMarksSecureCopiesDeletedOnceWithoutDuplicatesOrNil$",
+   "test": "internal/modules/preservation ^TestSweepMarksSecureCopiesDeletedOnceWithoutDuplicatesOrNil$",
    "why": "把 nil UUID 當副本 ID 送去 MarkDeleted"
   },
   {
@@ -42,7 +42,7 @@
    "file": "backend/internal/platform/evidence/evidence.go",
    "old": "if scanned < BatchSize {",
    "new": "if scanned < BatchSize || scanned >= 0 {",
-   "test": "internal/platform/preservation ^TestSweepContinuesPastTheFirstBatchAndSkipsHeldRowsInEveryBatch$",
+   "test": "internal/modules/preservation ^TestSweepContinuesPastTheFirstBatchAndSkipsHeldRowsInEveryBatch$",
    "why": "清理只處理第一批"
   },
   {
@@ -51,7 +51,7 @@
    "file": "backend/internal/platform/evidence/evidence.go",
    "old": "return len(rows), len(eligible), nil",
    "new": "return len(eligible), len(eligible), nil",
-   "test": "internal/platform/preservation ^TestSweepOfAFullBatchOfHeldRowsStillReachesTheNextBatch$",
+   "test": "internal/modules/preservation ^TestSweepOfAFullBatchOfHeldRowsStillReachesTheNextBatch$",
    "why": "整批都有 hold 時以可刪筆數判斷是否還有下一批，後面的未保全快照永遠掃不到"
   },
   {
@@ -60,7 +60,7 @@
    "file": "backend/internal/platform/evidence/evidence.go",
    "old": "err := h.Lock(ctx, id)",
    "new": "var err error",
-   "test": "internal/platform/preservation ^TestHoldsPlaceLocksAndRequiresTheSnapshot$",
+   "test": "internal/modules/preservation ^TestHoldsPlaceLocksAndRequiresTheSnapshot$",
    "why": "掛 hold 時不鎖也不確認快照存在"
   },
   {

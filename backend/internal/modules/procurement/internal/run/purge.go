@@ -9,9 +9,9 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -20,9 +20,10 @@ const RetentionPeriod = 7 * 24 * time.Hour
 const PurgeInterval = time.Hour
 
 type Purger struct {
-	DB      *db.DB
-	Ledger  Ledger
-	Parties retention.PartyAccounts
+	DB           *db.DB
+	Ledger       Ledger
+	Parties      retention.PartyAccounts
+	Preservation *preservation.Module
 }
 
 const purgeBatch = 100
@@ -45,7 +46,7 @@ func (p Purger) Purge(ctx context.Context) (int64, error) {
 			if err != nil || len(rows) == 0 {
 				return err
 			}
-			free, _, err := eventHolds.Split(ctx, retention.NewGate(preservation.New(p.DB, p.Ledger.Now), p.Parties), rows)
+			free, _, err := eventHolds.Split(ctx, retention.NewGate(p.Preservation, p.Parties), rows)
 			if err != nil {
 				return err
 			}

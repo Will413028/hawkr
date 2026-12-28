@@ -19,13 +19,13 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -119,7 +119,8 @@ func setupChargeWith(t *testing.T, wrap func(*paymenttest.ChargeFake) ChargePort
 	}
 	f.accountFake, f.owners = paymenttest.NewFake(), &owners{emails: map[int64]string{}}
 	f.module = NewForTest(Ports{
-		DB: f.db, Events: bus, Jobs: f.jobs, Inbox: f.inbox, Audit: adminaudit.New(f.db, clock), Provider: f.accountFake, Identity: f.owners,
+		Preservation: preservation.New(preservation.Deps{DB: f.db, Now: clock}),
+		DB:           f.db, Events: bus, Jobs: f.jobs, Inbox: f.inbox, Audit: adminaudit.New(f.db, clock), Provider: f.accountFake, Identity: f.owners,
 		Charge: charge, Now: clock, Logger: log,
 	})
 	return f

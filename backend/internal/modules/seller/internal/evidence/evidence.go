@@ -13,6 +13,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/exposure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
@@ -20,7 +21,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	pevidence "github.com/Will413028/hawkr/backend/internal/platform/evidence"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -80,8 +80,7 @@ type Service struct {
 	newID     func() uuid.UUID
 }
 
-func New(database *db.DB, media model.Media, exposures *exposure.Service, stores func(context.Context, []int64) (map[int64]int64, error), now func() time.Time, newID func() uuid.UUID) *Service {
-	pres := preservation.New(database, now)
+func New(database *db.DB, pres *preservation.Module, media model.Media, exposures *exposure.Service, stores func(context.Context, []int64) (map[int64]int64, error), now func() time.Time, newID func() uuid.UUID) *Service {
 	s := &Service{db: database, media: media, exposure: exposures, now: now, newID: newID}
 	s.holds = pevidence.Holds[preservation.Owner, preservation.Holder]{Registry: pres, Owner: preservation.OwnerSeller, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)

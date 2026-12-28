@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -553,7 +554,8 @@ func storeIn(id int64, suspended, closed bool) seller.Store {
 
 func unbackedSocial() *social.Module {
 	return social.New(social.Deps{
-		DB: &db.DB{}, Events: events.NewBus(), Media: &media.Module{}, ContentMatch: &contentmatch.Module{}, Jobs: &jobs.Client{},
+		Preservation: &preservation.Module{},
+		DB:           &db.DB{}, Events: events.NewBus(), Media: &media.Module{}, ContentMatch: &contentmatch.Module{}, Jobs: &jobs.Client{},
 		Buyers: &buyer.Module{}, Sellers: &seller.Module{}, Catalog: &catalog.Module{}, NewID: uuid.NewV7, Now: time.Now,
 	})
 }

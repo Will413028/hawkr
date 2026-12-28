@@ -12,12 +12,12 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -182,7 +182,7 @@ func TestRetentionUsesLatestApplicableReason(t *testing.T) {
 	w := f.takedownWorld(t)
 	first := td.create(t, w.storeID, ref(contentkind.Post, w.post.ID))
 	snapshotID := f.measureSnapshotID(t, first, "POST")
-	registry := preservation.New(f.db, f.clock)
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: f.clock})
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {
 		return registry.Release(ctx, preservation.OwnerSocial, preservation.Holder{Kind: preservation.HolderMeasure, ID: first})
 	}))

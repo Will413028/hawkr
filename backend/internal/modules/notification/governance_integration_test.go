@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -31,7 +32,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -91,15 +91,16 @@ func setupGovernance(t *testing.T, reporters caseReporters) *fixture {
 	log := slog.New(slog.NewTextHandler(logs, nil))
 	bus := events.NewBus()
 	sellerfixture.FillStoreSubscribers(bus)
-	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: log})
+	id := identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: log})
 	owners := sellerfixture.NewProviders(t, d, clock, log)
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
+	buyers := buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), DB: d, Events: bus, Now: clock, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
 	events.Subscribe(bus, buyers.OnAccountCreated)
-	sl := seller.New(seller.Deps{Buyer: buyers, KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, Now: clock, Logger: log, Payment: payment.New(payment.Deps{Inbox: inbox.New(inbox.Deps{DB: d, Jobs: jobs.NewDiscard(), Now: clock, Logger: slog.Default()}), Identity: &identity.Module{}, DB: d, Audit: adminaudit.New(d, clock), Events: bus, Now: clock, Logger: log, Jobs: owners.Jobs}), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
+	sl := seller.New(seller.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), Buyer: buyers, KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, Now: clock, Logger: log, Payment: payment.New(payment.Deps{Inbox: inbox.New(inbox.Deps{DB: d, Jobs: jobs.NewDiscard(), Now: clock, Logger: slog.Default()}), Identity: &identity.Module{}, DB: d, Audit: adminaudit.New(d, clock), Events: bus, Now: clock, Logger: log, Jobs: owners.Jobs}), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
 	resolver := newResolver(buyers, sl, reporters)
 	rec := &recorder{}
 	push, mail, contacts := fcm.NewFake(nil), resend.NewFake(nil), &fakeContacts{m: map[int64]identity.ContactEmail{}}
 	m := newModule(ports{
+		Preservation:  preservation.New(preservation.Deps{DB: d, Now: clock}),
 		StoreAccounts: partyfixture.DB(d).Stores,
 		DB:            d, Identity: id, Buyer: buyers, Seller: sl, Resolver: resolver, Validity: noVouchers{}, Jobs: rec, Now: clock, NewID: uuid.NewV7, Logger: log,
 		Contacts: contacts, Locales: id, Push: push, Mail: mail, ImageURL: testImageURL, SuppressionKeys: testSuppressionKeys,
@@ -110,6 +111,7 @@ func setupGovernance(t *testing.T, reporters caseReporters) *fixture {
 
 func (f *fixture) governanceIntake(chunk int) *intake.Service {
 	return intake.New(intake.Deps{
+		Preservation:  preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return governanceAt }}),
 		StoreAccounts: partyfixture.DB(f.db).Stores,
 		DB:            f.db, Accounts: f.identity, Buyers: f.buyer, Stores: f.sellerMod, Registry: registry.Registry{}, Resolver: f.resolver, Jobs: f.jobs,
 		FanoutChunk: chunk, Now: func() time.Time { return governanceAt }, NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler),

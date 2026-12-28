@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -20,6 +21,7 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() Deps {
 		return Deps{
+			Preservation: &preservation.Module{},
 			DB:           &db.DB{},
 			Events:       events.NewBus(),
 			Media:        &media.Module{},
@@ -34,6 +36,7 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 	}
 	New(complete())
 	for name, drop := range map[string]func(*Deps){
+		"Preservation": func(d *Deps) { d.Preservation = nil },
 		"DB":           func(d *Deps) { d.DB = nil },
 		"Events":       func(d *Deps) { d.Events = nil },
 		"Media":        func(d *Deps) { d.Media = nil },

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 )
 
 func TestFanoutChunkDefaultsAndClampsToThePageLimit(t *testing.T) {
@@ -15,7 +16,7 @@ func TestFanoutChunkDefaultsAndClampsToThePageLimit(t *testing.T) {
 		"剛好上限": {registry.MaxFollowerPage, registry.MaxFollowerPage},
 		"超過上限": {registry.MaxFollowerPage + 1, registry.MaxFollowerPage},
 	} {
-		s := &Service{d: Deps{FanoutChunk: c.set}}
+		s := &Service{d: Deps{Preservation: &preservation.Module{}, FanoutChunk: c.set}}
 		if got := s.fanoutChunk(); got != c.want {
 			t.Errorf("%s：fanoutChunk(%d) = %d，預期 %d", name, c.set, got, c.want)
 		}

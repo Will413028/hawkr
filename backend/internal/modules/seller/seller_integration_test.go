@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -31,7 +32,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
@@ -124,15 +124,16 @@ func setup(t *testing.T) *fixture {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	clock := func() time.Time { return f.now }
 	f.audit = adminaudit.New(d, clock)
-	f.identity = identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: log})
+	f.identity = identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return f.now }}), Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: log})
 	river, err := jobs.NewInsertOnly(d)
 	must(t, err)
 	f.payments = payment.New(payment.Deps{
-		DB: d, Audit: adminaudit.New(d, time.Now), Events: f.bus, Jobs: river, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: river, Now: clock, Logger: log}), Provider: paymenttest.Provider(f.payment),
+		Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}),
+		DB:           d, Audit: adminaudit.New(d, time.Now), Events: f.bus, Jobs: river, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: river, Now: clock, Logger: log}), Provider: paymenttest.Provider(f.payment),
 		Identity: f.identity, Now: clock, Logger: log,
 	})
 	f.media = f.newMedia(t)
-	f.buyers = buyer.New(buyer.Deps{DB: d, Events: f.bus, Media: f.media.Module, Jobs: river, Now: clock, Logger: log})
+	f.buyers = buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), DB: d, Events: f.bus, Media: f.media.Module, Jobs: river, Now: clock, Logger: log})
 	f.module = f.newModule(t, f.jobs)
 	events.SubscribeNamed(f.bus, StoreOpenedShippingSubscriber, func(context.Context, StoreOpened) error { return nil })
 	events.SubscribeNamed(f.bus, StoreOpenedMeasureSubscriber, func(context.Context, StoreOpened) error { return nil })
@@ -159,8 +160,9 @@ func (f *fixture) newModuleClock(t *testing.T, jc jobs.ReportingEnqueuer, kycMAC
 	t.Helper()
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
 	return NewForTest(Ports{
-		Parties: retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID int64) (int64, error) { return -buyerID, nil }, nil).Buyers, Stores: partyfixture.DB(f.db).Stores},
-		DB:      f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, Buyer: f.buyers, KYCMAC: kycMAC, Payment: f.payments, Registry: f.registry,
+		Preservation: preservation.New(preservation.Deps{DB: f.db, Now: now}),
+		Parties:      retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID int64) (int64, error) { return -buyerID, nil }, nil).Buyers, Stores: partyfixture.DB(f.db).Stores},
+		DB:           f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, Buyer: f.buyers, KYCMAC: kycMAC, Payment: f.payments, Registry: f.registry,
 		Now: now, Logger: log, Audit: f.audit,
 		StoreCode: func(now time.Time) (int64, error) {
 			if len(f.codes) > 0 {

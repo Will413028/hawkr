@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
@@ -16,7 +17,7 @@ func TestNewRequiresBuyerAccounts(t *testing.T) {
 			t.Error("沒有 BuyerAccounts：應該 panic")
 		}
 	}()
-	newModule(ports{})
+	newModule(ports{Preservation: &preservation.Module{}})
 }
 
 func TestNewRequiresBuyerNotClosed(t *testing.T) {
@@ -25,7 +26,7 @@ func TestNewRequiresBuyerNotClosed(t *testing.T) {
 			t.Error("沒有 BuyerNotClosed：應該 panic")
 		}
 	}()
-	newModule(ports{BuyerAccounts: noBuyerAccounts})
+	newModule(ports{Preservation: &preservation.Module{}, BuyerAccounts: noBuyerAccounts})
 }
 
 func TestNewRequiresEvents(t *testing.T) {
@@ -34,16 +35,16 @@ func TestNewRequiresEvents(t *testing.T) {
 			t.Error("沒有 Events：應該 panic")
 		}
 	}()
-	newModule(ports{BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed})
+	newModule(ports{Preservation: &preservation.Module{}, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed})
 }
 
 func TestNewAcceptsBuyerLookupsAndEvents(t *testing.T) {
-	newModule(withMatchStubs(ports{DB: &db.DB{}, Now: time.Now, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed, Events: events.NewBus(), Media: mediatest.NewFake(), Jobs: &recordedJobs{}, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
+	newModule(withMatchStubs(ports{Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed, Events: events.NewBus(), Media: mediatest.NewFake(), Jobs: &recordedJobs{}, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
 }
 
 func TestNewRequiresEveryMatchDependency(t *testing.T) {
 	complete := func() ports {
-		return withMatchStubs(ports{DB: &db.DB{}, Now: time.Now, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed, Events: events.NewBus(), Media: mediatest.NewFake(), Jobs: &recordedJobs{}, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
+		return withMatchStubs(ports{Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed, Events: events.NewBus(), Media: mediatest.NewFake(), Jobs: &recordedJobs{}, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
 	}
 	cases := map[string]func(*ports){
 		"Fingerprints":        func(d *ports) { d.Fingerprints = nil },

@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
@@ -68,9 +69,10 @@ func New(c Config) (Modules, error) {
 	}
 	identity := sellerfixture.NewIdentity(c.DB, c.Events, c.Jobs, c.Now, c.Logger)
 	matches := contentmatch.New(contentmatch.Deps{DB: c.DB, Now: c.Now, NewID: uuid.NewV7})
-	buyers := buyer.New(buyer.Deps{DB: c.DB, Events: c.Events, Media: media, Jobs: c.Jobs, Now: c.Now, Logger: c.Logger})
+	buyers := buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: c.DB, Now: c.Now}), DB: c.DB, Events: c.Events, Media: media, Jobs: c.Jobs, Now: c.Now, Logger: c.Logger})
 	sellers := seller.New(seller.Deps{
-		DB: c.DB, Events: c.Events, Jobs: c.Jobs, Identity: identity, Buyer: buyers, Media: media, KYCMAC: c.KYCMAC,
+		Preservation: preservation.New(preservation.Deps{DB: c.DB, Now: c.Now}),
+		DB:           c.DB, Events: c.Events, Jobs: c.Jobs, Identity: identity, Buyer: buyers, Media: media, KYCMAC: c.KYCMAC,
 		Payment:  sellerfixture.NewPayment(c.DB, c.Events, c.Jobs, c.Now, c.Logger),
 		Registry: registry, Now: c.Now, Logger: c.Logger,
 	})
@@ -79,15 +81,15 @@ func New(c Config) (Modules, error) {
 	sellerfixture.FillStoreSubscribers(c.Events)
 	events.SubscribeNamed(c.Events, catalog.ContentSubscriber, func(context.Context, catalog.ProductContentChanged) error { return nil })
 	events.SubscribeNamed(c.Events, social.ContentSubscriber, func(context.Context, social.PostContentChanged) error { return nil })
-	products := catalog.New(catalog.Deps{DB: c.DB, Events: c.Events, Jobs: c.Jobs, Media: media, ContentMatch: matches, Buyer: buyers, Seller: sellers, Shipping: shippings, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger})
+	products := catalog.New(catalog.Deps{Preservation: preservation.New(preservation.Deps{DB: c.DB, Now: c.Now}), DB: c.DB, Events: c.Events, Jobs: c.Jobs, Media: media, ContentMatch: matches, Buyer: buyers, Seller: sellers, Shipping: shippings, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger})
 	orders := ordering.NewReader(c.DB, c.Now)
 	return Modules{
 		Buyer:        buyers,
 		Catalog:      products,
 		Seller:       sellers,
 		SellerReader: seller.NewReader(c.DB, c.Now),
-		Social:       social.New(social.Deps{DB: c.DB, Events: c.Events, Media: media, ContentMatch: matches, Jobs: c.Jobs, Buyers: buyers, Sellers: sellers, Catalog: products, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger}),
-		Review:       review.New(review.Deps{DB: c.DB, Events: c.Events, Media: media, Jobs: c.Jobs, Buyers: buyers, Stores: sellers, Orders: orders, Catalog: products, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger}),
-		IM:           im.New(im.Deps{DB: c.DB, Events: c.Events, Jobs: c.Jobs, Media: media, Buyers: buyers, Stores: sellers, Orders: orders, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger}),
+		Social:       social.New(social.Deps{Preservation: preservation.New(preservation.Deps{DB: c.DB, Now: c.Now}), DB: c.DB, Events: c.Events, Media: media, ContentMatch: matches, Jobs: c.Jobs, Buyers: buyers, Sellers: sellers, Catalog: products, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger}),
+		Review:       review.New(review.Deps{Preservation: preservation.New(preservation.Deps{DB: c.DB, Now: c.Now}), DB: c.DB, Events: c.Events, Media: media, Jobs: c.Jobs, Buyers: buyers, Stores: sellers, Orders: orders, Catalog: products, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger}),
+		IM:           im.New(im.Deps{Preservation: preservation.New(preservation.Deps{DB: c.DB, Now: c.Now}), DB: c.DB, Events: c.Events, Jobs: c.Jobs, Media: media, Buyers: buyers, Stores: sellers, Orders: orders, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger}),
 	}, nil
 }

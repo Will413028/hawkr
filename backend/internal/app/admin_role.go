@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/assembly"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
@@ -124,7 +125,7 @@ func runAdminRole(ctx context.Context, args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	id := identity.New(identity.Deps{DB: d, Events: bus, Jobs: jc, Now: time.Now, Logger: log})
+	id := identity.New(identity.Deps{Preservation: assembly.NewPreservation(d, time.Now), DB: d, Events: bus, Jobs: jc, Now: time.Now, Logger: log})
 	subscribeRoleRevocation(d, bus, id, jc, log)
 	return applyAdminRole(ctx, id, action, in, out)
 }

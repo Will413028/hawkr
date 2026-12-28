@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -20,9 +21,9 @@ import (
 func TestEachConstructorWiresItsOwnPorts(t *testing.T) {
 	t.Parallel()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	serve := portsOf(Deps{DB: &db.DB{}, Now: time.Now, Logger: log, Events: events.NewBus(), Jobs: jobs.NewDiscard(), Sellers: &seller.Module{}, Orders: &ordering.Module{}, Buyers: &buyer.Module{}, Media: &media.Module{}})
-	worker := workerPortsOf(WorkerDeps{DB: &db.DB{}, Now: time.Now, Logger: log, Events: events.NewBus(), Jobs: jobs.NewDiscard(), Sellers: &seller.Module{}, Orders: &ordering.Module{}, Entitlements: &buyer.Module{}, Media: &media.Module{}, Catalog: &catalog.Module{}, LLM: llm.NewFakeModel(llm.NewFake())})
-	subscriber := subscriberPortsOf(SubscriberDeps{DB: &db.DB{}, Now: time.Now, Logger: log, Events: events.NewBus(), Jobs: jobs.NewDiscard(), Media: &media.Module{}})
+	serve := portsOf(Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now, Logger: log, Events: events.NewBus(), Jobs: jobs.NewDiscard(), Sellers: &seller.Module{}, Orders: &ordering.Module{}, Buyers: &buyer.Module{}, Media: &media.Module{}})
+	worker := workerPortsOf(WorkerDeps{Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now, Logger: log, Events: events.NewBus(), Jobs: jobs.NewDiscard(), Sellers: &seller.Module{}, Orders: &ordering.Module{}, Entitlements: &buyer.Module{}, Media: &media.Module{}, Catalog: &catalog.Module{}, LLM: llm.NewFakeModel(llm.NewFake())})
+	subscriber := subscriberPortsOf(SubscriberDeps{Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now, Logger: log, Events: events.NewBus(), Jobs: jobs.NewDiscard(), Media: &media.Module{}})
 	for name, c := range map[string]struct {
 		got  ports
 		want map[string]bool

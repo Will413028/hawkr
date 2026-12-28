@@ -16,9 +16,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
@@ -55,10 +55,11 @@ type Deps struct {
 	Signals  Signals
 	Jobs     jobs.Enqueuer
 
-	FanoutChunk int
-	Now         func() time.Time
-	NewID       func() uuid.UUID
-	Logger      *slog.Logger
+	FanoutChunk  int
+	Now          func() time.Time
+	NewID        func() uuid.UUID
+	Logger       *slog.Logger
+	Preservation *preservation.Module
 }
 
 type Service struct {
@@ -67,7 +68,7 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: retention.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts)}
+	return &Service{d: d, gate: retention.NewStoreGate(d.Preservation, d.StoreAccounts)}
 }
 
 type ProcessArgs struct {

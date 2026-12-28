@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -29,7 +30,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
@@ -980,7 +980,7 @@ func TestCleanupDeletesOnlySnapshotsWithoutActivePreservationHolds(t *testing.T)
 	}
 	firstCopy := firstSnapshot.Content.Gallery[0].SecureAssetID
 	secondCopy := secondSnapshot.Content.Gallery[0].SecureAssetID
-	registry := preservation.New(f.d, func() time.Time { return f.now })
+	registry := preservation.New(preservation.Deps{DB: f.d, Now: func() time.Time { return f.now }})
 	if err := f.d.InTx(ctx, func(ctx context.Context) error {
 		return registry.SetUntil(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderMeasure, ID: firstMeasure.ID}, f.now.Add(-time.Hour))
 	}); err != nil {
@@ -1064,7 +1064,7 @@ func TestSecureCopyDeletedOnlyBySnapshotPurge(t *testing.T) {
 	if got := mediaPhysicalState(t, f, copyID); got != "STAGED" {
 		t.Fatalf("active preservation hold 下 SECURE 複本狀態 = %s，預期 STAGED", got)
 	}
-	registry := preservation.New(f.d, func() time.Time { return f.now })
+	registry := preservation.New(preservation.Deps{DB: f.d, Now: func() time.Time { return f.now }})
 	if err := f.d.InTx(ctx, func(ctx context.Context) error {
 		return registry.SetUntil(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderMeasure, ID: measure.ID}, f.now.Add(-time.Hour))
 	}); err != nil {

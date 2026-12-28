@@ -23,11 +23,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 const retention = 180 * 24 * time.Hour
@@ -114,6 +114,11 @@ func setupPurge(t *testing.T) *purgeFixture {
 		t.Fatal(err)
 	}
 	f.module = newModule(ports{
+		Preservation: preservation.New(preservation.Deps{DB: base.d, Now: func() time.Time {
+			base.mu.Lock()
+			defer base.mu.Unlock()
+			return base.now
+		}}),
 		Parties:  partyfixture.DB(base.d),
 		DB:       base.d,
 		Events:   base.bus,
@@ -550,7 +555,7 @@ func (f *purgeFixture) makeErasable(t *testing.T, buyerID int64) {
 func (f *purgeFixture) hold(t *testing.T, subject preservation.Subject) (release func()) {
 	t.Helper()
 	ctx := context.Background()
-	registry := preservation.New(f.d, time.Now)
+	registry := preservation.New(preservation.Deps{DB: f.d, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	if err := f.d.InTx(ctx, func(ctx context.Context) error {
 		return registry.PlaceSubject(ctx, subject, holder, preservation.Indefinite())
@@ -812,7 +817,8 @@ func TestPurgeReachesOrdersBehindAFullPageOfBlockedOnes(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := purge.New(purge.Deps{
-		DB: f.d, Events: f.bus, Jobs: queue, Payments: f.pay, Refunds: f.module.fulfill, Evidence: f.module.afterSale, Parties: partyfixture.DB(f.d),
+		Preservation: preservation.New(preservation.Deps{DB: f.d, Now: func() time.Time { return at.Add(retention) }}),
+		DB:           f.d, Events: f.bus, Jobs: queue, Payments: f.pay, Refunds: f.module.fulfill, Evidence: f.module.afterSale, Parties: partyfixture.DB(f.d),
 		Now: func() time.Time { return at.Add(retention) }, BatchSize: 2,
 	})
 	var cursor uuid.UUID

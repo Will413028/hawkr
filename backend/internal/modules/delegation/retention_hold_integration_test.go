@@ -8,7 +8,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 )
 
 func TestAuditRetentionKeepsRowsOfAHeldStoreOrSellerUntilReleased(t *testing.T) {
@@ -37,7 +37,7 @@ func TestAuditRetentionKeepsRowsOfAHeldStoreOrSellerUntilReleased(t *testing.T) 
 		}
 		return n
 	}
-	registry := preservation.New(f.db, time.Now)
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: time.Now})
 	for name, subject := range map[string]preservation.Subject{
 		"store":  {Kind: preservation.SubjectStore, ID: testStore},
 		"seller": {Kind: preservation.SubjectAccount, ID: account},

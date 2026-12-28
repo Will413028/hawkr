@@ -15,24 +15,25 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 const batchSize = 500
 
 type Deps struct {
-	DB      *db.DB
-	Jobs    jobs.Enqueuer
-	Buyer   *buyer.Module
-	Seller  *seller.Module
-	Media   media.Vault
-	Parties platformretention.PartyAccounts
-	Now     func() time.Time
-	Logger  *slog.Logger
+	DB           *db.DB
+	Jobs         jobs.Enqueuer
+	Buyer        *buyer.Module
+	Seller       *seller.Module
+	Media        media.Vault
+	Parties      platformretention.PartyAccounts
+	Now          func() time.Time
+	Logger       *slog.Logger
+	Preservation *preservation.Module
 }
 
 type Service struct {
@@ -42,7 +43,7 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: platformretention.NewGate(preservation.New(d.DB, d.Now), d.Parties), retain: retain.New(d.DB, d.Now)}
+	return &Service{d: d, gate: platformretention.NewGate(d.Preservation, d.Parties), retain: retain.New(d.DB, d.Now, d.Preservation)}
 }
 
 var expiredReportHolds = platformretention.Policy[purgeRow]{

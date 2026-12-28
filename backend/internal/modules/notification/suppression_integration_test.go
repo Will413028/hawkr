@@ -23,6 +23,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -78,12 +79,13 @@ func setupWebhook(t *testing.T, secret string) *webhookFixture {
 	))
 	log := slog.New(slog.DiscardHandler)
 	bus := events.NewBus()
-	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
+	id := identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
 	owners := sellerfixture.NewProviders(t, d, time.Now, log)
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
+	buyers := buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
 	jobs := &dispatchJobs{}
 	box := inbox.New(inbox.Deps{DB: d, Jobs: jobs, Now: time.Now, Logger: log})
 	m := newModule(ports{
+		Preservation:  preservation.New(preservation.Deps{DB: d, Now: time.Now}),
 		StoreAccounts: partyfixture.DB(d).Stores,
 		DB:            d, Identity: id, Buyer: buyers, Seller: &fakeStores{retired: map[int64]bool{}}, Validity: noVouchers{}, Jobs: &jobQueue{}, Now: time.Now, NewID: uuid.NewV7, Logger: log,
 		Contacts: &fakeContacts{m: map[int64]identity.ContactEmail{}}, Locales: id,

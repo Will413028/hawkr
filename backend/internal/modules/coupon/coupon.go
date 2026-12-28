@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/qualify"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/read"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/voucher"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -50,7 +51,8 @@ type Deps struct {
 
 	NewID func() uuid.UUID
 
-	Now func() time.Time
+	Now          func() time.Time
+	Preservation *preservation.Module
 }
 
 type ports struct {
@@ -67,7 +69,8 @@ type ports struct {
 
 	NewID func() uuid.UUID
 
-	Now func() time.Time
+	Now          func() time.Time
+	Preservation *preservation.Module
 }
 
 type (
@@ -184,13 +187,14 @@ func NewMemberStores(buyerID int64, members []int64) MemberStores {
 }
 
 func New(d Deps) *Module {
-	required.Deps("coupon.New", map[string]bool{"DB": d.DB == nil, "Stores": d.Stores == nil, "Buyers": d.Buyers == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
+	required.Deps("coupon.New", map[string]bool{"DB": d.DB == nil, "Stores": d.Stores == nil, "Buyers": d.Buyers == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "NewID": d.NewID == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil})
 	return newModule(portsOf(d))
 }
 
 func portsOf(d Deps) ports {
 	return ports{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, NewID: d.NewID, Now: d.Now,
+		Preservation: d.Preservation,
+		DB:           d.DB, Events: d.Events, Jobs: d.Jobs, NewID: d.NewID, Now: d.Now,
 		StoreFacts: couponStores{d.Stores}, Buyers: couponBuyers{d.Buyers},
 		Parties: retention.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
 	}
@@ -214,7 +218,7 @@ func newModule(d ports) *Module {
 		read:        read.New(read.Deps{DB: d.DB, Qualify: q, StoreFacts: d.StoreFacts, Now: d.Now}),
 		expiry:      expiry.New(expiry.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now, BatchSize: d.ExpiryBatchSize}),
 		expiryReady: d.Events != nil,
-		purge:       purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Parties: d.Parties, Now: d.Now}),
+		purge:       purge.New(purge.Deps{Preservation: d.Preservation, DB: d.DB, Jobs: d.Jobs, Parties: d.Parties, Now: d.Now}),
 	}
 }
 

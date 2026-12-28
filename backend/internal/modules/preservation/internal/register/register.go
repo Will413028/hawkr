@@ -1,11 +1,9 @@
-package preservation
+package register
 
 import (
 	"context"
-	"embed"
 	"errors"
 	"fmt"
-	"io/fs"
 	"slices"
 	"strconv"
 	"time"
@@ -13,15 +11,10 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation/internal/store"
 )
-
-//go:embed db/migrations/*.sql db/migrations/atlas.sum
-var migrationFiles embed.FS
-
-const Schema = "preservation"
 
 type Owner string
 
@@ -93,14 +86,6 @@ type Holder struct {
 type Registry struct {
 	db  *db.DB
 	now func() time.Time
-}
-
-func Migrations() fs.FS {
-	sub, err := fs.Sub(migrationFiles, "db/migrations")
-	if err != nil {
-		panic(err)
-	}
-	return sub
 }
 
 func New(database *db.DB, now func() time.Time) *Registry {

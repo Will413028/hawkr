@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
@@ -29,7 +30,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
@@ -152,9 +152,10 @@ FROM generate_series('2026-01-01'::date, '2026-12-31'::date, '1 day'::interval) 
 	must(t, err)
 	river := mustV[*jobs.Client](t)(jobs.NewInsertOnly(d))
 	f.paymentFake = paymenttest.NewFake()
-	f.identity = identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: clock, Logger: log})
+	f.identity = identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: clock, Logger: log})
 	f.payments = payment.New(payment.Deps{
-		DB: d, Audit: adminaudit.New(d, time.Now), Events: f.bus, Jobs: river, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: river, Now: clock, Logger: log}), Provider: paymenttest.Provider(f.paymentFake),
+		Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}),
+		DB:           d, Audit: adminaudit.New(d, time.Now), Events: f.bus, Jobs: river, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: river, Now: clock, Logger: log}), Provider: paymenttest.Provider(f.paymentFake),
 		Identity: f.identity, Now: clock, Logger: log,
 	})
 	f.probe = sellerfixture.NewMediaProbe(t, d, clock)
@@ -322,15 +323,17 @@ func (f *fixture) newModulesAt(t *testing.T, mac *seal.MAC, clock func() time.Ti
 	river := mustV[*jobs.Client](t)(jobs.NewInsertOnly(d))
 	registry, err := sellerfixture.NewRegistry()
 	must(t, err)
-	buyers := buyer.New(buyer.Deps{DB: d, Events: f.bus, Media: f.probe.Module, Jobs: river, Now: clock, Logger: log})
+	buyers := buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), DB: d, Events: f.bus, Media: f.probe.Module, Jobs: river, Now: clock, Logger: log})
 	f.buyer = buyers
 	sellers := seller.New(seller.Deps{
-		DB: d, Events: f.bus, Jobs: river, Identity: f.identity, Media: f.probe.Module, Buyer: buyers, KYCMAC: mac, Payment: f.payments, Registry: registry,
+		Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}),
+		DB:           d, Events: f.bus, Jobs: river, Identity: f.identity, Media: f.probe.Module, Buyer: buyers, KYCMAC: mac, Payment: f.payments, Registry: registry,
 		Now: clock, Logger: log, Audit: audit,
 	})
 	return sellers, newModule(ports{
-		Parties: retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID int64) (int64, error) { return -buyerID, nil }, nil).Buyers, Stores: partyfixture.DB(d).Stores},
-		DB:      d, Events: f.bus, Jobs: jobsfixture.Transactional{Queue: river}, Seller: sellers, Buyer: buyers, NewID: uuid.NewV7, Now: clock, Logger: log,
+		Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}),
+		Parties:      retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID int64) (int64, error) { return -buyerID, nil }, nil).Buyers, Stores: partyfixture.DB(d).Stores},
+		DB:           d, Events: f.bus, Jobs: jobsfixture.Transactional{Queue: river}, Seller: sellers, Buyer: buyers, NewID: uuid.NewV7, Now: clock, Logger: log,
 		Identity: f.identity, Media: f.probe, Payment: f.payments, Calendar: calendar, ContentMatch: f.matcher, Audit: audit,
 	}, f.content, orderRecorder{})
 }

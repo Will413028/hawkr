@@ -27,13 +27,14 @@ func NewServe(m *Modules, r ServeResources) *Serve {
 	d, bus, queue, log, now := m.DB, m.Bus, m.Jobs, m.Logger, m.Now
 	s := &Serve{}
 	s.Moderation = moderation.New(moderation.Deps{
-		DB: d, Jobs: queue, Events: bus, Social: m.Social, Review: m.Review, IM: m.IM, Seller: m.Seller, Buyer: m.Buyer,
+		Preservation: m.Preservation,
+		DB:           d, Jobs: queue, Events: bus, Social: m.Social, Review: m.Review, IM: m.IM, Seller: m.Seller, Buyer: m.Buyer,
 		Catalog: m.Catalog, Identity: m.Identity, Media: m.Media, Orders: m.OrderReads, Payment: m.Payment, Calendar: m.Calendar, ContentMatch: m.ContentMatch, Audit: m.Audit,
 		NewID: uuid.NewV7, Now: now, Logger: log,
 	})
 	s.Content = content.New(content.Deps{DB: d, Social: m.Social, Products: m.Catalog, Media: m.Media, NewID: uuid.NewV7, Now: now, Logger: log})
 	s.Assistant = assistant.New(assistant.Deps{DB: d, LLM: r.AssistantModel, Orders: m.Ordering, Sellers: m.Seller, Buyers: m.Buyer, Now: now})
-	s.Procurement = procurement.New(procurement.Deps{DB: d, Now: now, Logger: log, Events: bus, Jobs: queue, Sellers: m.Seller, Orders: m.Ordering, Buyers: m.Buyer, Media: m.Media})
+	s.Procurement = procurement.New(procurement.Deps{Preservation: m.Preservation, DB: d, Now: now, Logger: log, Events: bus, Jobs: queue, Sellers: m.Seller, Orders: m.Ordering, Buyers: m.Buyer, Media: m.Media})
 	s.ReviewQueue = reviewqueue.New(reviewqueue.Deps{DB: d})
 	return s
 }

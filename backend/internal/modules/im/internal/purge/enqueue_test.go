@@ -7,11 +7,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 )
 
 func TestEnqueueEraseRejectsInvalidParties(t *testing.T) {
 	t.Parallel()
-	s := New(Deps{Parties: unitParties()})
+	s := New(Deps{Preservation: &preservation.Module{}, Parties: unitParties()})
 	for _, c := range []struct {
 		kind model.PartyKind
 		id   int64

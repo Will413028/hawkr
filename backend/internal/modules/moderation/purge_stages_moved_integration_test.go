@@ -8,11 +8,11 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -26,7 +26,7 @@ func TestStoreRetirementVoidsMatchReviewPublishesEventAndReleasesHold(t *testing
 	candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
 	content := contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}
 	snapshotID := uuid.NewV7()
-	registry := preservation.New(f.db, func() time.Time { return f.now })
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }})
 	f.content.onOpen = append(f.content.onOpen, func(eventCtx context.Context, event contentaction.ReviewOpening) error {
 		event.EvidenceSnapshots[content] = contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: snapshotID}
 		return registry.Place(eventCtx, preservation.OwnerSocial, snapshotID,

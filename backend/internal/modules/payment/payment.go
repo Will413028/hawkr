@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"uuid"
@@ -19,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/account"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/charge"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -51,7 +51,8 @@ type Deps struct {
 	Now      func() time.Time
 	Logger   *slog.Logger
 
-	Charge *ChargeProvider
+	Charge       *ChargeProvider
+	Preservation *preservation.Module
 }
 
 type ports struct {
@@ -66,7 +67,8 @@ type ports struct {
 	Now      func() time.Time
 	Logger   *slog.Logger
 
-	Charge charge.Provider
+	Charge       charge.Provider
+	Preservation *preservation.Module
 }
 
 type Module struct {
@@ -75,13 +77,14 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("payment.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Inbox": d.Inbox == nil, "Audit": d.Audit == nil, "Identity": d.Identity == nil, "Now": d.Now == nil, "Logger": d.Logger == nil})
+	required.Deps("payment.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Inbox": d.Inbox == nil, "Audit": d.Audit == nil, "Identity": d.Identity == nil, "Now": d.Now == nil, "Logger": d.Logger == nil, "Preservation": d.Preservation == nil})
 	return newModule(portsOf(d))
 }
 
 func portsOf(d Deps) ports {
 	return ports{
-		DB: d.DB, Events: d.Events, Inbox: d.Inbox, Audit: d.Audit, Now: d.Now, Logger: d.Logger, Jobs: d.Jobs, Identity: d.Identity,
+		Preservation: d.Preservation,
+		DB:           d.DB, Events: d.Events, Inbox: d.Inbox, Audit: d.Audit, Now: d.Now, Logger: d.Logger, Jobs: d.Jobs, Identity: d.Identity,
 		Provider: account.ProviderOf(d.Provider), Charge: charge.ProviderOf(d.Charge),
 	}
 }
@@ -94,7 +97,7 @@ func newModule(d ports) *Module {
 	m.accounts = account.New(account.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Inbox: d.Inbox, Audit: d.Audit, Provider: d.Provider, Identity: d.Identity, Now: d.Now, Logger: d.Logger,
 		OnTransfersActivated: m.charges.RequeueStoreOrders,
-		Gate:                 retention.NewStoreGate(preservation.New(d.DB, d.Now), account.StoreAccounts(d.DB)),
+		Gate:                 retention.NewStoreGate(d.Preservation, account.StoreAccounts(d.DB)),
 	})
 	return m
 }

@@ -11,17 +11,22 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
 func TestAdaptersSkipMissingRowsAndReportReadFailures(t *testing.T) {
 	f := setupGovernance(t, nil)
-	coupons := coupon.New(coupon.Deps{Events: events.NewBus(), Jobs: jobs.NewDiscard(), DB: pg.NewDB(t, testdb.Migrations(
+	coupons := coupon.New(coupon.Deps{Preservation: preservation.New(preservation.Deps{DB: pg.NewDB(t, testdb.Migrations(
+		migrate.Module{Name: "coupon", Dir: coupon.Migrations()},
+		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
+		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
+		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
+	)), Now: time.Now}), Events: events.NewBus(), Jobs: jobs.NewDiscard(), DB: pg.NewDB(t, testdb.Migrations(
 		migrate.Module{Name: "coupon", Dir: coupon.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},

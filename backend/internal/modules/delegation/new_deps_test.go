@@ -6,6 +6,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -15,11 +16,12 @@ import (
 
 func TestNewFailsAtConstructionWithoutEventsOrIDs(t *testing.T) {
 	full := func() Deps {
-		return Deps{DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Seller: &seller.Reader{}, Social: &social.Module{}, Events: events.NewBus(), NewID: uuid.NewV7, Now: time.Now}
+		return Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Seller: &seller.Reader{}, Social: &social.Module{}, Events: events.NewBus(), NewID: uuid.NewV7, Now: time.Now}
 	}
 	for name, mutate := range map[string]func(*Deps){
-		"Events": func(d *Deps) { d.Events = nil },
-		"NewID":  func(d *Deps) { d.NewID = nil },
+		"Preservation": func(d *Deps) { d.Preservation = nil },
+		"Events":       func(d *Deps) { d.Events = nil },
+		"NewID":        func(d *Deps) { d.NewID = nil },
 	} {
 		d := full()
 		mutate(&d)
@@ -38,7 +40,7 @@ func TestNewFailsAtConstructionWithoutEventsOrIDs(t *testing.T) {
 }
 
 func TestADelegatedScheduleWithoutBackgroundJobsFails(t *testing.T) {
-	p := portsOf(Deps{DB: &db.DB{}, Identity: &identity.Module{}, Seller: &seller.Reader{}, Social: &social.Module{}, Events: events.NewBus(), NewID: uuid.NewV7, Now: time.Now})
+	p := portsOf(Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Seller: &seller.Reader{}, Social: &social.Module{}, Events: events.NewBus(), NewID: uuid.NewV7, Now: time.Now})
 	p.Jobs = nil
 	m := newModule(p)
 	err := m.OnPostScheduled(t.Context(), social.PostScheduled{ScheduledBy: social.ScheduledBy{Kind: social.ScheduleByDelegation}})

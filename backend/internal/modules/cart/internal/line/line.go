@@ -16,12 +16,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -53,6 +53,7 @@ type Deps struct {
 	BuyerAccounts func(context.Context, []int64) (map[int64]int64, error)
 	Jobs          jobs.Enqueuer
 	Now           func() time.Time
+	Preservation  *preservation.Module
 }
 
 type Service struct {
@@ -61,7 +62,7 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: retention.NewBuyerGate(preservation.New(d.DB, d.Now), d.BuyerAccounts)}
+	return &Service{d: d, gate: retention.NewBuyerGate(d.Preservation, d.BuyerAccounts)}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }

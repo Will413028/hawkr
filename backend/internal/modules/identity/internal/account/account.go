@@ -16,13 +16,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/emailaddr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -433,16 +433,17 @@ type Deps struct {
 	Now    func() time.Time
 	Logger *slog.Logger
 
-	Audit *adminaudit.Log
-	Jobs  jobs.Enqueuer
+	Audit        *adminaudit.Log
+	Jobs         jobs.Enqueuer
+	Preservation *preservation.Module
 }
 
 type Service struct {
 	d     Deps
-	holds *preservation.Registry
+	holds *preservation.Module
 }
 
-func New(d Deps) *Service { return &Service{d: d, holds: preservation.New(d.DB, d.Now)} }
+func New(d Deps) *Service { return &Service{d: d, holds: d.Preservation} }
 
 func (m *Service) q(ctx context.Context) *store.Queries { return store.New(m.d.DB.Conn(ctx)) }
 

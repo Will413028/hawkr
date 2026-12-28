@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -131,7 +132,7 @@ func TestErasingABuyerWaitsForAPublishingRequestBeforeTouchingItsConversation(t 
 	defer cancel()
 	d := newDB(t)
 	c := seed(ctx, t, store.New(d.Pool()), 41, true)
-	m := newModule(ports{DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: mediatest.NewFake(), Parties: testParties(), Buyers: openBuyers{}})
+	m := newModule(ports{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return epoch }}), DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: mediatest.NewFake(), Parties: testParties(), Buyers: openBuyers{}})
 	deleted := make(chan error, 1)
 	err := d.InTx(ctx, func(tx context.Context) error {
 		if _, err := d.Conn(tx).Exec(tx, `SELECT 1 FROM procurement.request_revisions WHERE id = $1 FOR UPDATE`, c.revision); err != nil {
@@ -182,7 +183,7 @@ func TestErasingABuyerClearsTheAcceptanceDigestAndKeepsTheArea(t *testing.T) {
 	}
 	before := areaOf(published)
 
-	m := newModule(ports{DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: mediatest.NewFake(), Parties: testParties(), Buyers: openBuyers{}})
+	m := newModule(ports{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return epoch }}), DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: mediatest.NewFake(), Parties: testParties(), Buyers: openBuyers{}})
 	if err := m.retention.Erase(ctx, 41); err != nil {
 		t.Fatal(err)
 	}

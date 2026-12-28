@@ -74,7 +74,7 @@ ADR `2026-09-25-codemeta-retirement.md` 過渡第 3 步：media 的每組舊代�
 
 | 決策 | 必要條件 | 今天是否成立 | 從零設計的做法 | 結論 |
 |---|---|---|---|---|
-| D46：media 資產保全表、閘門與刪除前鎖列重查 | media 必須擁有多個業務持有者共用的資產保全生命週期 | 不成立：法律保存只適用 owner evidence snapshot；期限與多 holder 都由 `platform/preservation` 管理，複本由 snapshot 擁有 | preservation 決定 snapshot 是否可清；owner 在同一 transaction 刪 snapshot 並 `MarkDeleted` 複本 | 移除 media holds、gate、expiry job 與相關 API。保留 `asset_copy_requests`，其待處理狀態只延後來源刪除，確保 `CopyToSecure` 能完成；它不是保全登記。 |
+| D46：media 資產保全表、閘門與刪除前鎖列重查 | media 必須擁有多個業務持有者共用的資產保全生命週期 | 不成立：法律保存只適用 owner evidence snapshot；期限與多 holder 都由 `preservation` 模組 管理，複本由 snapshot 擁有 | preservation 決定 snapshot 是否可清；owner 在同一 transaction 刪 snapshot 並 `MarkDeleted` 複本 | 移除 media holds、gate、expiry job 與相關 API。保留 `asset_copy_requests`，其待處理狀態只延後來源刪除，確保 `CopyToSecure` 能完成；它不是保全登記。 |
 
 ## 公司時期未完成項
 

@@ -12,12 +12,12 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 const clearedDescription = "SELECT count(*) FROM moderation.report_submissions WHERE report_id = $1 AND description IS NULL AND cleared_at IS NOT NULL"
@@ -117,7 +117,7 @@ func TestAnyPartysLegalHoldKeepsTheCaseData(t *testing.T) {
 			f := setup(t)
 			h := open(t, f)
 			f.advance(appealPeriod)
-			registry := preservation.New(f.db, time.Now)
+			registry := preservation.New(preservation.Deps{DB: f.db, Now: time.Now})
 			holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.New()}
 			must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 				return registry.PlaceSubject(ctx, preservation.Account(h.account), holder, preservation.Indefinite())
@@ -185,7 +185,7 @@ func TestPurgeCandidatesAreASupersetOfWhatTheRuleClears(t *testing.T) {
 	for _, r := range reports {
 		caseIDs = append(caseIDs, r.Case.ID)
 	}
-	clocks, err := retain.New(f.db, f.clock).CaseClocks(ctx, caseIDs)
+	clocks, err := retain.New(f.db, f.clock, preservation.New(preservation.Deps{DB: f.db, Now: f.clock})).CaseClocks(ctx, caseIDs)
 	must(t, err)
 	want := map[string]struct{ candidate, clearable bool }{
 		"不成立": {true, true}, "期限未滿": {true, false}, "待決申覆": {true, false}, "進行中": {false, false}, "剛結案": {false, false},

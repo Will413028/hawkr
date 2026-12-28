@@ -23,7 +23,7 @@ func TestEveryModuleIsRegistered(t *testing.T) {
 	}
 
 	var registered []string
-	for _, m := range modules() {
+	for _, m := range slices.Concat(bottomModules(), modules()) {
 		if slices.Contains(registered, m.Name) {
 			t.Errorf("模組 %s 登記了兩次", m.Name)
 		}
@@ -56,7 +56,7 @@ func TestEveryModuleIsRegistered(t *testing.T) {
 
 func TestEveryMovedModuleHasACarryOverAudit(t *testing.T) {
 	names := slices.Clone(withoutData)
-	for _, m := range modules() {
+	for _, m := range slices.Concat(bottomModules(), modules()) {
 		names = append(names, m.Name)
 	}
 	for _, name := range names {

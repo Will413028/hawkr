@@ -29,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
@@ -210,7 +211,7 @@ func TestRecordPostViewHasItsOwnLowerQuota(t *testing.T) {
 }
 
 func TestNewHandlerRequiresDiscoveryAndStats(t *testing.T) {
-	deps := Deps{Delegation: delegation.New(delegation.Deps{DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}), Idempotency: &idempotency.Store{}, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Shipping: &shipping.Module{}}
+	deps := Deps{Delegation: delegation.New(delegation.Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}), Idempotency: &idempotency.Store{}, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Shipping: &shipping.Module{}}
 	withRatings := deps
 	withRatings.Stats = characterize.Stats(t)
 	if _, err := NewHandler(withRatings); err == nil || !strings.Contains(err.Error(), "Discovery") {
@@ -225,7 +226,7 @@ func TestNewHandlerRequiresDiscoveryAndStats(t *testing.T) {
 
 func TestNewHandlerRequiresReviewQueue(t *testing.T) {
 	deps := Deps{
-		Delegation: delegation.New(delegation.Deps{DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}), Idempotency: &idempotency.Store{}, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Shipping: &shipping.Module{},
+		Delegation: delegation.New(delegation.Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}), Idempotency: &idempotency.Store{}, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Shipping: &shipping.Module{},
 		Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: struct{ httpseller.DashboardOrders }{}, Discovery: &discoverymod.Module{},
 	}
 	if _, err := NewHandler(deps); err == nil || !strings.Contains(err.Error(), "ReviewQueue") {
@@ -235,7 +236,7 @@ func TestNewHandlerRequiresReviewQueue(t *testing.T) {
 
 func TestNewHandlerRequiresBuyer(t *testing.T) {
 	deps := Deps{
-		Delegation: delegation.New(delegation.Deps{DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}), Idempotency: &idempotency.Store{}, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Shipping: &shipping.Module{},
+		Delegation: delegation.New(delegation.Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}), Idempotency: &idempotency.Store{}, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Shipping: &shipping.Module{},
 		Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: struct{ httpseller.DashboardOrders }{}, Discovery: &discoverymod.Module{},
 		ReviewQueue: &reviewqueue.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Social: &social.Module{},
 	}

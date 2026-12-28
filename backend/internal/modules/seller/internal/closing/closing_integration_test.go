@@ -13,11 +13,11 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -73,7 +73,7 @@ func TestCloseKeepsTheImagesAndTheirAssets(t *testing.T) {
 	bus := events.NewBus()
 	events.SubscribeNamed(bus, model.StoreClosedMeasureSubscriber, func(context.Context, model.StoreClosed) error { return nil })
 	paid := &payments{}
-	s := New(Deps{DB: d, Events: bus, Jobs: jobs, Identity: accounts{}, Payment: paid, Now: time.Now})
+	s := New(Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), DB: d, Events: bus, Jobs: jobs, Identity: accounts{}, Payment: paid, Now: time.Now})
 	if _, err := s.CloseCurrent(ctx, accountID); err != nil {
 		t.Fatal(err)
 	}

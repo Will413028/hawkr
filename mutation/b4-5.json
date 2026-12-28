@@ -96,7 +96,7 @@
       "file": "backend/internal/platform/evidence/evidence.go",
       "old": "if errors.Is(err, pgx.ErrNoRows) {\n\t\treturn apperr.DeveloperOnly(apperr.KindNotFound, \"evidence snapshot not found\")\n\t}\n",
       "new": "if errors.Is(err, pgx.ErrNoRows) {\n\t\t_ = apperr.KindNotFound\n\t\terr = nil\n\t}\n",
-      "test": "internal/platform/preservation ^TestPlaceOnMissingSnapshotFails$",
+      "test": "internal/modules/preservation ^TestPlaceOnMissingSnapshotFails$",
       "why": "Place 不再驗證 owner snapshot 存在，缺失快照仍可寫入 holder"
     },
     {

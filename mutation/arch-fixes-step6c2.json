@@ -291,7 +291,7 @@
   {
    "id": "linked-revocation-keeps-source-appeal-hold",
    "stack": "go-integration",
-   "file": "backend/internal/platform/preservation/internal/store/holds.sql.go",
+   "file": "backend/internal/modules/preservation/internal/store/holds.sql.go",
    "old": "AND NOT (holder_id = ANY($5::uuid[]))",
    "new": "AND holder_id = ANY($5::uuid[])",
    "test": "internal/modules/moderation ^TestRevokingOnlyTheLinkedTerminationReleasesTheSourceAppealHold$",

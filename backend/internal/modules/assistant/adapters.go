@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -52,10 +53,11 @@ func portsOf(d Deps) ports {
 }
 
 type RetentionDeps struct {
-	DB     *db.DB
-	Jobs   *jobs.Client
-	Now    func() time.Time
-	Logger *slog.Logger
+	DB           *db.DB
+	Jobs         *jobs.Client
+	Now          func() time.Time
+	Logger       *slog.Logger
+	Preservation *preservation.Module
 }
 
 type retentionPorts struct {
@@ -64,15 +66,16 @@ type retentionPorts struct {
 	BuyerAccounts func(context.Context, []int64) (map[int64]int64, error)
 	Now           func() time.Time
 	Logger        *slog.Logger
+	Preservation  *preservation.Module
 }
 
 func NewRetention(d RetentionDeps) *Retention {
-	required.Deps("assistant.NewRetention", map[string]bool{"DB": d.DB == nil, "Jobs": d.Jobs == nil, "Now": d.Now == nil, "Logger": d.Logger == nil})
-	return newRetention(retentionPorts{DB: d.DB, Jobs: d.Jobs, BuyerAccounts: buyer.AccountLookup(d.DB), Now: d.Now, Logger: d.Logger})
+	required.Deps("assistant.NewRetention", map[string]bool{"DB": d.DB == nil, "Jobs": d.Jobs == nil, "Now": d.Now == nil, "Logger": d.Logger == nil, "Preservation": d.Preservation == nil})
+	return newRetention(retentionPorts{Preservation: d.Preservation, DB: d.DB, Jobs: d.Jobs, BuyerAccounts: buyer.AccountLookup(d.DB), Now: d.Now, Logger: d.Logger})
 }
 
 func newRetention(d retentionPorts) *Retention {
-	return &Retention{svc: retention.New(retention.Deps{DB: d.DB, Jobs: d.Jobs, BuyerAccounts: d.BuyerAccounts, Now: d.Now, Logger: d.Logger})}
+	return &Retention{svc: retention.New(retention.Deps{Preservation: d.Preservation, DB: d.DB, Jobs: d.Jobs, BuyerAccounts: d.BuyerAccounts, Now: d.Now, Logger: d.Logger})}
 }
 
 type orderViews interface {

@@ -9,7 +9,7 @@ import (
 	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 )
 
 func TestErasureKeepsBlocksOfAHeldBlockerUntilReleased(t *testing.T) {
@@ -21,7 +21,7 @@ func TestErasureKeepsBlocksOfAHeldBlockerUntilReleased(t *testing.T) {
 		_, err := f.module.BlockBuyer(ctx, blocker.BuyerID, leaving.BuyerID)
 		must(t, err)
 	}
-	registry := preservation.New(f.database, func() time.Time { return f.now })
+	registry := preservation.New(preservation.Deps{DB: f.database, Now: func() time.Time { return f.now }})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	must(t, f.database.InTx(ctx, func(ctx context.Context) error {
 		return registry.PlaceSubject(ctx, preservation.Account(held.AccountID), holder, preservation.Indefinite())

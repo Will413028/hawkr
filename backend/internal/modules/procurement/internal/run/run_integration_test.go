@@ -20,13 +20,13 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -270,7 +270,7 @@ func TestCursorBelowRetainedRangeIsExpiredAndAheadIsRejected(t *testing.T) {
 	req := seedRequest(ctx, t, d, 1)
 	old := finishedRun(ctx, t, d, req, 1, now.Add(-run.RetentionPeriod-time.Hour), 3)
 	recent := finishedRun(ctx, t, d, req, 1, now.Add(-time.Hour), 3)
-	p := run.Purger{DB: d, Ledger: ledger(d, now), Parties: parties()}
+	p := run.Purger{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), DB: d, Ledger: ledger(d, now), Parties: parties()}
 	if n, err := p.Purge(ctx); err != nil || n != 3 {
 		t.Fatalf("Purge = %d, %v，要刪 3 筆", n, err)
 	}
@@ -496,7 +496,7 @@ func TestPurgeAdvancesMoreRunsThanOneBatch(t *testing.T) {
 	for range runs {
 		finishedRun(ctx, t, d, req, 1, old, 2)
 	}
-	p := run.Purger{DB: d, Ledger: ledger(d, now), Parties: parties()}
+	p := run.Purger{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), DB: d, Ledger: ledger(d, now), Parties: parties()}
 	n, err := p.Purge(ctx)
 	if err != nil || n == 0 {
 		t.Fatalf("Purge = %d, %v", n, err)

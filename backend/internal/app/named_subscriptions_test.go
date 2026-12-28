@@ -27,6 +27,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -71,7 +72,8 @@ func TestEveryListedNamedSubscriptionIsWired(t *testing.T) {
 		Core: assembly.Core{
 			Bus: bus, DB: &db.DB{}, Logger: slog.New(slog.DiscardHandler),
 			Buyer: &buyer.Module{}, Seller: seller.New(seller.Deps{
-				DB: &db.DB{}, Events: bus, Jobs: jobs.NewDiscard(), Identity: &identity.Module{}, Media: &media.Module{}, Buyer: &buyer.Module{}, KYCMAC: &seal.MAC{},
+				Preservation: &preservation.Module{},
+				DB:           &db.DB{}, Events: bus, Jobs: jobs.NewDiscard(), Identity: &identity.Module{}, Media: &media.Module{}, Buyer: &buyer.Module{}, KYCMAC: &seal.MAC{},
 				Payment: &payment.Module{}, Registry: seller.NewRegistry(&gcis.Client{}), Now: time.Now,
 			}), Shipping: &shipping.Module{}, Catalog: &catalog.Module{}, ContentMatch: &contentmatch.Module{}, RepostQueue: &moderation.RepostQueue{},
 		},

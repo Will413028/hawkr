@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/login"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/session"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -46,8 +47,9 @@ type Deps struct {
 	Now    func() time.Time
 	Logger *slog.Logger
 
-	Audit *adminaudit.Log
-	Jobs  *jobs.Client
+	Audit        *adminaudit.Log
+	Jobs         *jobs.Client
+	Preservation *preservation.Module
 }
 
 type Role = model.Role
@@ -175,12 +177,13 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("identity.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Now": d.Now == nil})
+	required.Deps("identity.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil})
 	if d.Audit == nil {
 		d.Audit = adminaudit.New(d.DB, d.Now)
 	}
 	a := account.New(account.Deps{
-		DB: d.DB, Events: d.Events,
+		Preservation: d.Preservation,
+		DB:           d.DB, Events: d.Events,
 		Now: d.Now, Logger: d.Logger, Audit: d.Audit, Jobs: d.Jobs,
 	})
 	sess := session.New(session.Deps{DB: d.DB, Now: d.Now, Logger: d.Logger})

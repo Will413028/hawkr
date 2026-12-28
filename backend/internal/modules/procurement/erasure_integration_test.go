@@ -17,12 +17,12 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -55,7 +55,8 @@ func newErasureFixture(t *testing.T) *erasureFixture {
 		testdb.Migrations(migrate.Module{Name: "preservation", Dir: preservation.Migrations()}))
 	f := &erasureFixture{t: t, d: d, jobs: &recordedJobs{}, media: mediatest.NewFake(), now: epoch.Add(time.Hour)}
 	f.m = newModule(ports{
-		DB: d, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Jobs: &fakeJobs{}, Enqueuer: f.jobs,
+		Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return f.now }}),
+		DB:           d, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Jobs: &fakeJobs{}, Enqueuer: f.jobs,
 		Events: events.NewBus(), Media: f.media, Parties: testParties(),
 	})
 	return f
@@ -64,7 +65,7 @@ func newErasureFixture(t *testing.T) *erasureFixture {
 func (f *erasureFixture) hold(kind preservation.SubjectKind, subjectID int64) (release func()) {
 	f.t.Helper()
 	ctx := context.Background()
-	registry := preservation.New(f.d, time.Now)
+	registry := preservation.New(preservation.Deps{DB: f.d, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	if err := f.d.InTx(ctx, func(ctx context.Context) error {
 		return registry.PlaceSubject(ctx, preservation.Subject{Kind: kind, ID: subjectID}, holder, preservation.Indefinite())

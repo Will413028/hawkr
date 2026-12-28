@@ -15,7 +15,7 @@
 細節見單體開發規範 §1。
 
 - `cmd/hawkr`：唯一部署的 binary。模組只在 `internal/assembly` 組裝；`internal/app` 備資源、訂閱事件。`cmd/new-module` 產生模組骨架，不部署。
-- `internal/platform`：跨模組的基礎設施（`db`、`events`、`jobs`、`workqueue`、`apperr`、`adminperm`、`twtime`、`uitext`、`preservation` 等），不得依賴任何模組。
+- `internal/platform`：跨模組的基礎設施（`db`、`events`、`jobs`、`workqueue`、`apperr`、`adminperm`、`twtime`、`uitext` 等），不得依賴任何模組。
 - `internal/modules/<名稱>`：業務模組。根套件是公開 API，實作放在自己的 `internal/`；`db/` 放 `schema.sql`、`objects.sql`、`queries/`、`migrations/`，sqlc 生成到 `internal/store`，不得手改。
 - `internal/httpapi`：對外的入口，只做傳輸與畫面需要的讀取組裝，還沒搬的路徑轉給 gateway。每支 `*AdminService` 方法與 `/api/files/admin/…` 路由都要宣告權限或明列豁免，缺漏時單體不能啟動（`adminauth`）。新後台寫入 RPC 宣告 `audited`，同 transaction 呼叫 `adminaudit.Record`（ADR `2026-11-14-platform-admin-audit-log`）；`gen` 由 `api/` 生成，不得手改。
 - `internal/legacy`：遷移期轉接還在舊服務的功能，模組搬進單體後刪除。
@@ -28,7 +28,7 @@
 1. 模組（含測試）只能 import 依賴表允許的模組的根套件；對外參數只收具體型別。依賴表在 `internal/arch/modules.go`；改它等於改架構，先說明理由、更新 ADR 或計畫。
 2. SQL 只碰自己模組的 schema，不建跨 schema FK，表名寫完整。跨模組讀取先問資料是否放錯擁有者，再依序用：對方 API、httpapi 的 keyset composition、擁有者發布的唯讀 `<owner>.pub_*`；讀取模型只在量測觸發後才建。`pub.sql` 只放 `CREATE SCHEMA` 與 `pub_*` 的形狀（`internal/arch/sqlc_test.go`、`TestPubContractsMatchMigrations`）。現有的 `pub_*` 見擁有者的 `AGENTS.md`「發布的讀取介面」。
 3. transaction 由最上層的 use case 用 `db.InTx` 開，需要一致快照的唯讀讀取用 `db.InReadSnapshot`（不能開在 `InTx` 內）；repository 一律用 `db.Conn(ctx)`。`InTx` 會重跑。會被別的模組呼叫的方法不用 `InReadSnapshot`，撞唯一鍵後不在同 transaction 繼續下 SQL。
-4. 下層通知上層、而且需要原子性時用 `events.Publish`（transaction 內）；同 transaction 的訂閱者只做原子狀態變更（含複製擁有者的事實進自己的表）、`Enqueue` job／寫 inbox 或送 `pg_notify`，其餘用 `jobs.Enqueue`。跨模組 transaction 每次鎖列都由下往上，全域順序依 `internal/platform/lockorder`（`Modules`；identity 帳號列最先；上層模組依 `modules.go` 依賴表由下往上；moderation 在 delegation 之後；編排者（offboarding）在其會鎖的模組之後；notification 寫通知列之後，`preservation` 只寫共享 hold 列、不鎖其他模組列，作為全域最後一鎖），由測試檢查器強制、無豁免；同層多列依 ID 升序。模組內順序（`lockorder.Tables`）見 `backend/docs/modules/`（處分 §18、social §6）。
+4. 下層通知上層、而且需要原子性時用 `events.Publish`（transaction 內）；同 transaction 的訂閱者只做原子狀態變更（含複製擁有者的事實進自己的表）、`Enqueue` job／寫 inbox 或送 `pg_notify`，其餘用 `jobs.Enqueue`。跨模組 transaction 每次鎖列都由下往上，全域順序依 `internal/platform/lockorder`（`Modules`；identity 帳號列最先；上層模組依 `modules.go` 依賴表由下往上；moderation 在 delegation 之後；編排者（offboarding）在其會鎖的模組之後；notification 寫通知列之後，`preservation` 只寫自己的 hold 列、不依賴模組，兩者成立才能被依賴又排在全域最後一鎖），由測試檢查器強制、無豁免；同層多列依 ID 升序。模組內順序（`lockorder.Tables`）見 `backend/docs/modules/`（處分 §18、social §6）。
 5. 外部 provider（PayUni、Apple、R2、FCM、LLM）不在 DB transaction 內呼叫：transaction 內寫業務列並排入帶冪等鍵的 job，由 worker 在外面呼叫；webhook 先寫 inbox。
 6. `db/schema.sql` 只放表、約束、索引與 enum；view、函式與複合型別（含 `pub_*`）放 `db/objects.sql`。函式一律 `BEGIN ATOMIC`（觸發函式除外）、只參照自己的表；migration 只往前（無 down；回退是還原程式碼並加新 migration 撤銷 schema），已套用的不得修改或刪除，只有分支內尚未併入 `dev` 的可在合併前壓平（`TestDesiredStateIsSplitBetweenSchemaAndObjects`、`TestSchemaFileMatchesMigrations`）。模組登記在 `internal/app/modules.go`；沒有自己資料的（`reviewqueue`）登記在 `withoutData`。
 7. 不得出現舊公司的端點或帳號識別碼。

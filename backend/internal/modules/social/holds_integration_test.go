@@ -12,9 +12,9 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -22,7 +22,7 @@ import (
 func (f *fixture) holdSubject(t *testing.T, subject preservation.Subject) (release func()) {
 	t.Helper()
 	ctx := context.Background()
-	registry := preservation.New(f.db, f.clock)
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: f.clock})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	if err := f.db.InTx(ctx, func(ctx context.Context) error {
 		return registry.PlaceSubject(ctx, subject, holder, preservation.Indefinite())

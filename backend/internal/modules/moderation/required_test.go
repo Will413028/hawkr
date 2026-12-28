@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -27,20 +28,21 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() Deps {
 		return Deps{
-			DB:       &db.DB{},
-			Jobs:     &jobs.Client{},
-			Events:   events.NewBus(),
-			Social:   &social.Module{},
-			Review:   &review.Module{},
-			IM:       &im.Module{},
-			Seller:   &seller.Module{},
-			Buyer:    &buyer.Module{},
-			Catalog:  &catalog.Module{},
-			Identity: &identity.Module{},
-			Media:    &media.Module{},
-			Payment:  &payment.Module{},
-			Calendar: &bizcalendar.Store{},
-			Orders:   &ordering.Reader{},
+			Preservation: &preservation.Module{},
+			DB:           &db.DB{},
+			Jobs:         &jobs.Client{},
+			Events:       events.NewBus(),
+			Social:       &social.Module{},
+			Review:       &review.Module{},
+			IM:           &im.Module{},
+			Seller:       &seller.Module{},
+			Buyer:        &buyer.Module{},
+			Catalog:      &catalog.Module{},
+			Identity:     &identity.Module{},
+			Media:        &media.Module{},
+			Payment:      &payment.Module{},
+			Calendar:     &bizcalendar.Store{},
+			Orders:       &ordering.Reader{},
 
 			ContentMatch: &contentmatch.Module{},
 			NewID:        uuid.NewV7,
@@ -49,20 +51,21 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 	}
 	New(complete())
 	for name, drop := range map[string]func(*Deps){
-		"DB":       func(d *Deps) { d.DB = nil },
-		"Jobs":     func(d *Deps) { d.Jobs = nil },
-		"Events":   func(d *Deps) { d.Events = nil },
-		"Social":   func(d *Deps) { d.Social = nil },
-		"Review":   func(d *Deps) { d.Review = nil },
-		"IM":       func(d *Deps) { d.IM = nil },
-		"Seller":   func(d *Deps) { d.Seller = nil },
-		"Buyer":    func(d *Deps) { d.Buyer = nil },
-		"Catalog":  func(d *Deps) { d.Catalog = nil },
-		"Identity": func(d *Deps) { d.Identity = nil },
-		"Media":    func(d *Deps) { d.Media = nil },
-		"Payment":  func(d *Deps) { d.Payment = nil },
-		"Calendar": func(d *Deps) { d.Calendar = nil },
-		"Orders":   func(d *Deps) { d.Orders = nil },
+		"Preservation": func(d *Deps) { d.Preservation = nil },
+		"DB":           func(d *Deps) { d.DB = nil },
+		"Jobs":         func(d *Deps) { d.Jobs = nil },
+		"Events":       func(d *Deps) { d.Events = nil },
+		"Social":       func(d *Deps) { d.Social = nil },
+		"Review":       func(d *Deps) { d.Review = nil },
+		"IM":           func(d *Deps) { d.IM = nil },
+		"Seller":       func(d *Deps) { d.Seller = nil },
+		"Buyer":        func(d *Deps) { d.Buyer = nil },
+		"Catalog":      func(d *Deps) { d.Catalog = nil },
+		"Identity":     func(d *Deps) { d.Identity = nil },
+		"Media":        func(d *Deps) { d.Media = nil },
+		"Payment":      func(d *Deps) { d.Payment = nil },
+		"Calendar":     func(d *Deps) { d.Calendar = nil },
+		"Orders":       func(d *Deps) { d.Orders = nil },
 
 		"ContentMatch": func(d *Deps) { d.ContentMatch = nil },
 		"NewID":        func(d *Deps) { d.NewID = nil },
@@ -85,22 +88,24 @@ func TestNewRetentionNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() RetentionDeps {
 		return RetentionDeps{
-			DB:     &db.DB{},
-			Jobs:   &jobs.Client{},
-			Buyer:  &buyer.Module{},
-			Seller: &seller.Module{},
-			Media:  &media.Module{},
-			Now:    time.Now,
+			Preservation: &preservation.Module{},
+			DB:           &db.DB{},
+			Jobs:         &jobs.Client{},
+			Buyer:        &buyer.Module{},
+			Seller:       &seller.Module{},
+			Media:        &media.Module{},
+			Now:          time.Now,
 		}
 	}
 	NewRetention(complete())
 	for name, drop := range map[string]func(*RetentionDeps){
-		"DB":     func(d *RetentionDeps) { d.DB = nil },
-		"Jobs":   func(d *RetentionDeps) { d.Jobs = nil },
-		"Buyer":  func(d *RetentionDeps) { d.Buyer = nil },
-		"Seller": func(d *RetentionDeps) { d.Seller = nil },
-		"Media":  func(d *RetentionDeps) { d.Media = nil },
-		"Now":    func(d *RetentionDeps) { d.Now = nil },
+		"Preservation": func(d *RetentionDeps) { d.Preservation = nil },
+		"DB":           func(d *RetentionDeps) { d.DB = nil },
+		"Jobs":         func(d *RetentionDeps) { d.Jobs = nil },
+		"Buyer":        func(d *RetentionDeps) { d.Buyer = nil },
+		"Seller":       func(d *RetentionDeps) { d.Seller = nil },
+		"Media":        func(d *RetentionDeps) { d.Media = nil },
+		"Now":          func(d *RetentionDeps) { d.Now = nil },
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := complete()
@@ -144,12 +149,14 @@ func TestNewSanctionsNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() SanctionsDeps {
 		return SanctionsDeps{
-			DB: &db.DB{}, Jobs: &jobs.Client{}, Events: events.NewBus(), Social: &social.Module{}, Review: &review.Module{}, IM: &im.Module{}, Seller: &seller.Module{},
+			Preservation: &preservation.Module{},
+			DB:           &db.DB{}, Jobs: &jobs.Client{}, Events: events.NewBus(), Social: &social.Module{}, Review: &review.Module{}, IM: &im.Module{}, Seller: &seller.Module{},
 			Catalog: &catalog.Module{}, Identity: &identity.Module{}, Buyer: &buyer.Module{}, Media: &media.Module{}, Payment: &payment.Module{}, Calendar: &bizcalendar.Store{}, ContentMatch: &contentmatch.Module{}, Now: time.Now,
 		}
 	}
 	NewSanctions(complete())
 	for name, drop := range map[string]func(*SanctionsDeps){
+		"Preservation": func(d *SanctionsDeps) { d.Preservation = nil },
 		"DB":           func(d *SanctionsDeps) { d.DB = nil },
 		"Jobs":         func(d *SanctionsDeps) { d.Jobs = nil },
 		"Events":       func(d *SanctionsDeps) { d.Events = nil },

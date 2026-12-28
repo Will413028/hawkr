@@ -16,11 +16,11 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -181,7 +181,7 @@ func (f *fixture) at(buyerID int64, co coupon.Checkout) *coupon.Checkout {
 }
 
 func (f *fixture) ports() coupon.Ports {
-	return coupon.Ports{DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Buyers: f.buyers, Parties: testParties(), NewID: uuid.NewV7, Now: f.now}
+	return coupon.Ports{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: f.now}), DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Buyers: f.buyers, Parties: testParties(), NewID: uuid.NewV7, Now: f.now}
 }
 
 func (f *fixture) advance(d time.Duration) { f.clock.Add(int64(d)) }

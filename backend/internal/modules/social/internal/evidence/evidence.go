@@ -16,6 +16,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -24,7 +25,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	pevidence "github.com/Will413028/hawkr/backend/internal/platform/evidence"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -132,15 +132,14 @@ type Service struct {
 	storeAccount func(context.Context, int64) (int64, error)
 	linkedIDs    func(context.Context, db.DBTX, int64) ([]int64, error)
 	reader       Reader
-	pres         *preservation.Registry
+	pres         *preservation.Module
 	holds        pevidence.Holds[preservation.Owner, preservation.Holder]
 	retention    pevidence.Retention[preservation.Owner]
 	now          func() time.Time
 	newID        func() uuid.UUID
 }
 
-func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, candidates CandidateSource, storeAccount func(context.Context, int64) (int64, error), linkedIDs func(context.Context, db.DBTX, int64) ([]int64, error), reader Reader, parties retention.PartyAccounts, now func() time.Time, newID func() uuid.UUID) *Service {
-	pres := preservation.New(database, now)
+func New(database *db.DB, pres *preservation.Module, media Media, fingerprints FingerprintReader, matcher ContentMatcher, candidates CandidateSource, storeAccount func(context.Context, int64) (int64, error), linkedIDs func(context.Context, db.DBTX, int64) ([]int64, error), reader Reader, parties retention.PartyAccounts, now func() time.Time, newID func() uuid.UUID) *Service {
 	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, candidates: candidates, storeAccount: storeAccount, linkedIDs: linkedIDs, reader: reader, pres: pres, now: now, newID: newID}
 	s.holds = pevidence.Holds[preservation.Owner, preservation.Holder]{Registry: pres, Owner: preservation.OwnerSocial, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)

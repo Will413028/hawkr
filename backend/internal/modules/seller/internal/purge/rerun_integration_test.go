@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/purge"
@@ -22,7 +23,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -106,7 +106,7 @@ func TestBatchesReportOnlyWhatTheCommittedRunDid(t *testing.T) {
 			}
 			bus := events.NewBus()
 			events.SubscribeNamed(bus, model.StoreRetiredMeasureSubscriber, func(context.Context, model.StoreRetired) error { return nil })
-			s := purge.New(purge.Deps{DB: d, Events: bus, Jobs: noJobs{}, Media: keptAssets{}, Payment: noOwners{}, Parties: partyfixture.DB(d), Now: func() time.Time { return now }})
+			s := purge.New(purge.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), DB: d, Events: bus, Jobs: noJobs{}, Media: keptAssets{}, Payment: noOwners{}, Parties: partyfixture.DB(d), Now: func() time.Time { return now }})
 			testdb.BetweenAttempts(t, d, c.table, "40001", func() {
 				done, candidates, _, err := c.run(s, ctx)
 				if err != nil || done != 1 || candidates != 1 {

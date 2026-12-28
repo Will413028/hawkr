@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -16,7 +17,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -550,7 +550,7 @@ func TestExpiredReportDataStaysWhileTheReporterIsHeld(t *testing.T) {
 	submitted := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam, Description: "已結案的說明", RequestID: &rid}))
 	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: submitted.Case.ID, Version: submitted.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
 	f.advance(retention.Period(retention.Appeal) + time.Hour)
-	registry := preservation.New(f.db, time.Now)
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.New()}
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return registry.PlaceSubject(ctx, preservation.Subject{Kind: preservation.SubjectAccount, ID: account}, holder, preservation.Indefinite())
@@ -576,7 +576,7 @@ func TestAHoldPlacedAfterTheReleaseKeepsTheReportersRecords(t *testing.T) {
 	reporter, account := f.newBuyer(t)
 	rid := uuid.New()
 	submitted := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam, Description: "我的說明", RequestID: &rid}))
-	registry := preservation.New(f.db, time.Now)
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.New()}
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return registry.PlaceSubject(ctx, preservation.Account(account), holder, preservation.Indefinite())

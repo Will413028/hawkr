@@ -22,7 +22,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
@@ -58,7 +57,7 @@ func migrations() []testdb.Step {
 		sellerfixture.PaymentMigration(),
 		sellerfixture.MediaMigration(),
 		sellerfixture.BuyerMigration(),
-		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
+		sellerfixture.PreservationMigration(),
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},

@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -134,7 +135,7 @@ func (runProbe) Work(context.Context, *river.Job[RunArgs]) error { return nil }
 
 func TestAddWorkersRegistersTheReconcilerAndThePurger(t *testing.T) {
 	workers := river.NewWorkers()
-	AddWorkers(workers, Reconciler{}, Purger{})
+	AddWorkers(workers, Reconciler{}, Purger{Preservation: &preservation.Module{}})
 	if err := river.AddWorkerSafely(workers, &reconcileProbe{}); err == nil {
 		t.Error("reconciler 沒有登記")
 	}

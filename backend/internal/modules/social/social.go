@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/actor"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/comment"
@@ -39,7 +40,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
@@ -80,8 +80,9 @@ type Deps struct {
 
 	NewID func() uuid.UUID
 
-	Now    func() time.Time
-	Logger *slog.Logger
+	Now          func() time.Time
+	Logger       *slog.Logger
+	Preservation *preservation.Module
 }
 
 type (
@@ -210,7 +211,7 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("social.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Media": d.Media == nil, "ContentMatch": d.ContentMatch == nil, "Jobs": d.Jobs == nil, "Buyers": d.Buyers == nil, "Sellers": d.Sellers == nil, "Catalog": d.Catalog == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
+	required.Deps("social.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Media": d.Media == nil, "ContentMatch": d.ContentMatch == nil, "Jobs": d.Jobs == nil, "Buyers": d.Buyers == nil, "Sellers": d.Sellers == nil, "Catalog": d.Catalog == nil, "NewID": d.NewID == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil})
 	return newModule(portsOf(d))
 }
 
@@ -229,7 +230,7 @@ func newModule(d ports) *Module {
 	cancel := schedule.Canceler{DB: d.DB, Events: d.Events}
 	st := stats.New(stats.Deps{DB: d.DB, Logger: d.Logger, Now: d.Now, Cache: cache, Cancel: cancel})
 	sanctions := sanction.New(sanction.Deps{DB: d.DB, Events: d.Events, Cache: cache, NewID: d.NewID, Now: d.Now})
-	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MatchCandidates, d.StoreAccount, d.MeasureLinkedAccountIDs, sanctions, d.Parties, d.Now, d.NewID)
+	ev := evidence.New(d.DB, d.Preservation, d.Media, d.Fingerprints, d.ContentMatch, d.MatchCandidates, d.StoreAccount, d.MeasureLinkedAccountIDs, sanctions, d.Parties, d.Now, d.NewID)
 	return &Module{
 		post: post.New(post.Deps{
 			DB: d.DB, Media: d.Media, Jobs: d.Jobs, Events: d.Events, Products: d.Products, Cache: cache, Cancel: cancel, Stores: d.Stores,
@@ -242,7 +243,7 @@ func newModule(d ports) *Module {
 		sanction: sanctions,
 		evidence: ev,
 		stats:    st,
-		purge:    purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Media: d.Media, Stats: st, Cache: cache, Cancel: cancel, Evidence: ev, Parties: d.Parties, Now: d.Now}),
+		purge:    purge.New(purge.Deps{Preservation: d.Preservation, DB: d.DB, Jobs: d.Jobs, Media: d.Media, Stats: st, Cache: cache, Cancel: cancel, Evidence: ev, Parties: d.Parties, Now: d.Now}),
 		jobs:     d.Jobs,
 		cancel:   cancel,
 		now:      d.Now,

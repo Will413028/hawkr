@@ -12,9 +12,9 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -38,6 +38,7 @@ type Deps struct {
 	Accounts      Accounts
 	Erasable      func(ctx context.Context, accountID int64) (bool, error)
 	StoreAccounts func(context.Context, []int64) (map[int64]int64, error)
+	Preservation  *preservation.Module
 }
 
 type Service struct {
@@ -46,7 +47,7 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: retention.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts)}
+	return &Service{d: d, gate: retention.NewStoreGate(d.Preservation, d.StoreAccounts)}
 }
 
 var expiryHolds = retention.Policy[expiredRow]{

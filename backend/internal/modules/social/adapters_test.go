@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
@@ -40,7 +41,7 @@ func TestSocialProductsTranslatesCatalogLinkErrors(t *testing.T) {
 
 func TestSellersSupplyTheStoreBlocksAndTheStores(t *testing.T) {
 	sellers := &seller.Module{}
-	p := portsOf(Deps{Sellers: sellers, NewID: uuid.NewV7, Now: time.Now})
+	p := portsOf(Deps{Preservation: &preservation.Module{}, Sellers: sellers, NewID: uuid.NewV7, Now: time.Now})
 	if p.StoreBlocks != sellers || p.Stores != sellers {
 		t.Fatalf("StoreBlocks=%v Stores=%v，要是 seller 模組", p.StoreBlocks, p.Stores)
 	}

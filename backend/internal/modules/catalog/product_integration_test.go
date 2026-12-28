@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -29,7 +30,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/hashtag"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -75,7 +75,7 @@ func newProductFixture(t *testing.T) *productFixture {
 	f.bus = events.NewBus()
 	events.Subscribe(f.bus, f.rn.handle)
 	events.SubscribeNamed(f.bus, ContentSubscriber, f.content.contentChanged)
-	f.buyers = buyer.New(buyer.Deps{DB: d, Events: f.bus, Media: &media.Module{}, Jobs: jobs.NewDiscard(), Now: f.clock})
+	f.buyers = buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: f.clock}), DB: d, Events: f.bus, Media: &media.Module{}, Jobs: jobs.NewDiscard(), Now: f.clock})
 	f.m = newModule(f.deps(d, f.media))
 	return f
 }
@@ -85,7 +85,7 @@ func (f *productFixture) deps(d *db.DB, m Media) ports {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return withMatchStubs(ports{StoreAccounts: partyfixture.DB(d).Stores, ShippingProfileInStore: shipping.New(shipping.Deps{DB: d, Events: f.bus, Stores: sellers, Now: f.clock}).ShippingProfileInStore, LockStoreNotRetired: sellers.LockNotRetired, StoreCurrency: sellers.StoreCurrency, DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, BuyerAccounts: partyfixture.DB(d).Buyers, BuyerNotClosed: f.buyerNotClosed, Jobs: f.jobs, ShippingFeeConfigured: f.shippingFeeConfigured})
+	return withMatchStubs(ports{Preservation: preservation.New(preservation.Deps{DB: d, Now: f.clock}), StoreAccounts: partyfixture.DB(d).Stores, ShippingProfileInStore: shipping.New(shipping.Deps{DB: d, Events: f.bus, Stores: sellers, Now: f.clock}).ShippingProfileInStore, LockStoreNotRetired: sellers.LockNotRetired, StoreCurrency: sellers.StoreCurrency, DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, BuyerAccounts: partyfixture.DB(d).Buyers, BuyerNotClosed: f.buyerNotClosed, Jobs: f.jobs, ShippingFeeConfigured: f.shippingFeeConfigured})
 }
 
 func (f *productFixture) buyerNotClosed(ctx context.Context, buyerID int64) error {

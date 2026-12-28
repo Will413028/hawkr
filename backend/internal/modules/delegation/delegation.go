@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/session"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -21,7 +22,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -38,15 +38,16 @@ func Migrations() fs.FS {
 }
 
 type Deps struct {
-	DB       *db.DB
-	Events   *events.Bus
-	Identity *identity.Module
-	Seller   *seller.Reader
-	Social   *social.Module
-	Jobs     *jobs.Client
-	NewID    func() uuid.UUID
-	Now      func() time.Time
-	Logger   *slog.Logger
+	DB           *db.DB
+	Events       *events.Bus
+	Identity     *identity.Module
+	Seller       *seller.Reader
+	Social       *social.Module
+	Jobs         *jobs.Client
+	NewID        func() uuid.UUID
+	Now          func() time.Time
+	Logger       *slog.Logger
+	Preservation *preservation.Module
 }
 
 type auditor interface {
@@ -101,7 +102,7 @@ func readStore(ctx context.Context, s sellerStores, storeID int64) (seller.Store
 }
 
 func New(d Deps) *Module {
-	required.Deps("delegation.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Identity": d.Identity == nil, "Seller": d.Seller == nil, "Social": d.Social == nil, "Jobs": d.Jobs == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
+	required.Deps("delegation.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Identity": d.Identity == nil, "Seller": d.Seller == nil, "Social": d.Social == nil, "Jobs": d.Jobs == nil, "NewID": d.NewID == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil})
 	return newModule(portsOf(d))
 }
 
@@ -114,7 +115,7 @@ func newModule(d ports) *Module {
 		Now:                       d.Now, Logger: d.Logger,
 	})
 	auditModule := audit.New(audit.Deps{
-		DB: d.DB, Events: d.Events, Session: s, NewID: d.NewID, Now: d.Now, Gate: retention.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts),
+		DB: d.DB, Events: d.Events, Session: s, NewID: d.NewID, Now: d.Now, Gate: retention.NewStoreGate(d.Preservation, d.StoreAccounts),
 	})
 	cancelStoreSchedules := func(ctx context.Context, storeID int64) error {
 		_, err := d.Social.CancelDelegatedSchedulesOfStore(ctx, storeID, social.CancelAuthorityLost)

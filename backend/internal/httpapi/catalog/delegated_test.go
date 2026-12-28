@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -599,7 +600,7 @@ func TestPublishAndUnpublishSetTheTargetStatusWithTheEtag(t *testing.T) {
 func TestADelegationDenialInsideTheWriteIsNotStoredForReplay(t *testing.T) {
 	t.Parallel()
 	r := newDelegatedRig(t, allProductCaps...)
-	revoked := moddelegation.New(moddelegation.Deps{DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}).
+	revoked := moddelegation.New(moddelegation.Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}).
 		CheckDelegated(t.Context(), moddelegation.DelegatedCaller{Session: moddelegation.DelegationSession{Status: moddelegation.DelegationRevoked}})
 	if !moddelegation.IsDelegationDenial(revoked) {
 		t.Fatalf("撤銷的 session 應回代行拒絕：%v", revoked)

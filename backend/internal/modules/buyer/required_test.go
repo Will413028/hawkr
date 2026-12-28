@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -15,20 +16,22 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() Deps {
 		return Deps{
-			DB:     &db.DB{},
-			Events: events.NewBus(),
-			Media:  &media.Module{},
-			Jobs:   &jobs.Client{},
-			Now:    time.Now,
+			Preservation: &preservation.Module{},
+			DB:           &db.DB{},
+			Events:       events.NewBus(),
+			Media:        &media.Module{},
+			Jobs:         &jobs.Client{},
+			Now:          time.Now,
 		}
 	}
 	New(complete())
 	for name, drop := range map[string]func(*Deps){
-		"DB":     func(d *Deps) { d.DB = nil },
-		"Events": func(d *Deps) { d.Events = nil },
-		"Media":  func(d *Deps) { d.Media = nil },
-		"Jobs":   func(d *Deps) { d.Jobs = nil },
-		"Now":    func(d *Deps) { d.Now = nil },
+		"Preservation": func(d *Deps) { d.Preservation = nil },
+		"DB":           func(d *Deps) { d.DB = nil },
+		"Events":       func(d *Deps) { d.Events = nil },
+		"Media":        func(d *Deps) { d.Media = nil },
+		"Jobs":         func(d *Deps) { d.Jobs = nil },
+		"Now":          func(d *Deps) { d.Now = nil },
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := complete()

@@ -14,21 +14,22 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 type Deps struct {
-	DB       *db.DB
-	Events   *events.Bus
-	Media    model.Media
-	Evidence *evidence.Service
-	Jobs     jobs.Enqueuer
-	Buyers   func(context.Context, []int64) (map[int64]int64, error)
-	Now      func() time.Time
+	DB           *db.DB
+	Events       *events.Bus
+	Media        model.Media
+	Evidence     *evidence.Service
+	Jobs         jobs.Enqueuer
+	Buyers       func(context.Context, []int64) (map[int64]int64, error)
+	Now          func() time.Time
+	Preservation *preservation.Module
 }
 
 var eraseHolds = retention.Policy[erasedBuyer]{Job: "buyer.erase", Accounts: func(b erasedBuyer) []int64 { return retention.Self(b.accountID) }}
@@ -49,7 +50,7 @@ type Service struct {
 }
 
 func New(deps Deps) *Service {
-	return &Service{deps: deps, gate: retention.NewBuyerGate(preservation.New(deps.DB, deps.Now), deps.Buyers)}
+	return &Service{deps: deps, gate: retention.NewBuyerGate(deps.Preservation, deps.Buyers)}
 }
 
 func (service *Service) Lock(ctx context.Context, buyerID int64) error {

@@ -6,12 +6,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 func TestPeriodicConfiguration(t *testing.T) {
-	periodicJobs := New(Deps{Parties: unitParties(), DB: &db.DB{}, Now: time.Now}).PeriodicJobs()
+	periodicJobs := New(Deps{Preservation: &preservation.Module{}, Parties: unitParties(), DB: &db.DB{}, Now: time.Now}).PeriodicJobs()
 	if len(periodicJobs) != 1 {
 		t.Fatalf("periodic jobs=%d", len(periodicJobs))
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -60,13 +61,14 @@ type (
 )
 
 type Deps struct {
-	DB       *db.DB
-	Catalog  *catalog.Module
-	Stores   *seller.Module
-	Shipping *shipping.Module
-	Buyers   *buyer.Module
-	Jobs     *jobs.Client
-	Now      func() time.Time
+	DB           *db.DB
+	Catalog      *catalog.Module
+	Stores       *seller.Module
+	Shipping     *shipping.Module
+	Buyers       *buyer.Module
+	Jobs         *jobs.Client
+	Now          func() time.Time
+	Preservation *preservation.Module
 }
 
 type ports struct {
@@ -78,6 +80,7 @@ type ports struct {
 	BuyerAccounts func(context.Context, []int64) (map[int64]int64, error)
 	Jobs          jobs.Enqueuer
 	Now           func() time.Time
+	Preservation  *preservation.Module
 }
 
 type Module struct {
@@ -85,16 +88,16 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("cart.New", map[string]bool{"DB": d.DB == nil, "Catalog": d.Catalog == nil, "Stores": d.Stores == nil, "Shipping": d.Shipping == nil, "Buyers": d.Buyers == nil, "Jobs": d.Jobs == nil, "Now": d.Now == nil})
+	required.Deps("cart.New", map[string]bool{"DB": d.DB == nil, "Catalog": d.Catalog == nil, "Stores": d.Stores == nil, "Shipping": d.Shipping == nil, "Buyers": d.Buyers == nil, "Jobs": d.Jobs == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil})
 	return newModule(portsOf(d))
 }
 
 func portsOf(d Deps) ports {
-	return ports{DB: d.DB, Catalog: d.Catalog, Stores: d.Stores, Shipping: d.Shipping, Buyers: d.Buyers, BuyerAccounts: buyer.AccountLookup(d.DB), Jobs: d.Jobs, Now: d.Now}
+	return ports{Preservation: d.Preservation, DB: d.DB, Catalog: d.Catalog, Stores: d.Stores, Shipping: d.Shipping, Buyers: d.Buyers, BuyerAccounts: buyer.AccountLookup(d.DB), Jobs: d.Jobs, Now: d.Now}
 }
 
 func newModule(d ports) *Module {
-	return &Module{line: line.New(line.Deps{DB: d.DB, Catalog: d.Catalog, Stores: d.Stores, Shipping: d.Shipping, Buyers: d.Buyers, BuyerAccounts: d.BuyerAccounts, Jobs: d.Jobs, Now: d.Now})}
+	return &Module{line: line.New(line.Deps{Preservation: d.Preservation, DB: d.DB, Catalog: d.Catalog, Stores: d.Stores, Shipping: d.Shipping, Buyers: d.Buyers, BuyerAccounts: d.BuyerAccounts, Jobs: d.Jobs, Now: d.Now})}
 }
 
 func (m *Module) Cart(ctx context.Context, buyerID int64, selected []uuid.UUID) (Cart, error) {

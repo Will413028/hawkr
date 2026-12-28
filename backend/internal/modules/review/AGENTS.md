@@ -6,7 +6,7 @@
 
 ## 擁有的資料
 
-schema `review`（`db/schema.sql`）：`reviews`（`order_item_id` UNIQUE）、`review_images`（最多 4 張）、`content_takedowns`、`evidence_snapshots`（評價及店家回覆證據，依 `capture_id` 去重，由 `internal/platform/preservation` 管理）、`rating_recompute_queue`。附圖資產 ID 是 UUID，由 media 擁有。讀取模型：無。回覆的下架狀態（`content_takedowns`）由本模組擁有。
+schema `review`（`db/schema.sql`）：`reviews`（`order_item_id` UNIQUE）、`review_images`（最多 4 張）、`content_takedowns`、`evidence_snapshots`（評價及店家回覆證據，依 `capture_id` 去重，由 `preservation` 模組管理）、`rating_recompute_queue`。附圖資產 ID 是 UUID，由 media 擁有。讀取模型：無。回覆的下架狀態（`content_takedowns`）由本模組擁有。
 
 ## 發布的讀取介面
 

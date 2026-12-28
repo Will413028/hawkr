@@ -11,12 +11,12 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -78,7 +78,7 @@ func TestStoreRetirementKeepsOpenCaseHold(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text AND holder_kind = 'REPORT_CASE' AND holder_id = $2 AND until IS NULL`, report.Report.EvidenceSnapshotID, report.Case.ID); n != 1 {
 		t.Fatalf("開啟案件應有 indefinite hold：%d", n)
 	}
-	registry := preservation.New(f.db, f.clock)
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: f.clock})
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return registry.Place(ctx, preservation.OwnerSocial, report.Report.EvidenceSnapshotID, preservation.Holder{Kind: preservation.HolderReportCase, ID: *decidedMeasure(decision)})
 	}))
@@ -458,7 +458,7 @@ func TestSharedSnapshotKeepsHoldWhileAnyReferrerActive(t *testing.T) {
 	reporter, _ := f.newBuyer(t)
 	first := f.submit(t, reporter, Target{Kind: TargetPost, ContentID: w.post.ID}, policy.Spam)
 	measureOne, measureTwo := uuid.NewV7(), uuid.NewV7()
-	registry := preservation.New(f.db, f.clock)
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: f.clock})
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		if err := registry.Place(ctx, preservation.OwnerSocial, first.Report.EvidenceSnapshotID, preservation.Holder{Kind: preservation.HolderMeasure, ID: measureOne}); err != nil {
 			return err
@@ -535,7 +535,7 @@ func TestClosingACaseEndsItsHoldsOfEverySnapshotOwner(t *testing.T) {
 	ctx := context.Background()
 	reporter, _ := f.newBuyer(t)
 	report := f.submit(t, reporter, commentTarget(w.comment), policy.Spam)
-	registry := preservation.New(f.db, f.clock)
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: f.clock})
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		for _, owner := range preservation.SnapshotOwners() {
 			holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: report.Case.ID}

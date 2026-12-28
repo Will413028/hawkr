@@ -19,13 +19,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -196,7 +196,7 @@ func setup(t *testing.T) *fixture {
 		jobs:   &recorder{},
 		clock:  time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC),
 	}
-	p := cart.PortsOf(cart.Deps{DB: d, Now: f.now})
+	p := cart.PortsOf(cart.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: f.now}), DB: d, Now: f.now})
 	p.BuyerAccounts = partyfixture.Each(f.buyers.AccountIDByBuyerID, noStoreAccount).Buyers
 	p.Catalog, p.Stores, p.Shipping, p.Buyers, p.Jobs = f.catalog, f.stores, f.stores, f.buyers, f.jobs
 	f.m = cart.NewForTest(p)

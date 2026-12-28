@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/read"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -299,40 +300,42 @@ type coupons interface {
 }
 
 type Deps struct {
-	DB       *db.DB
-	Events   *events.Bus
-	Jobs     *jobs.Client
-	Calendar *bizcalendar.Store
-	Buyers   *buyer.Module
-	Stores   *seller.Module
-	Shipping *shipping.Module
-	Catalog  *catalog.Module
-	Cart     *cart.Module
-	Coupon   *coupon.Module
-	Payments *payment.Module
-	Media    *media.Module
-	NewID    func() uuid.UUID
-	Now      func() time.Time
-	Logger   *slog.Logger
+	DB           *db.DB
+	Events       *events.Bus
+	Jobs         *jobs.Client
+	Calendar     *bizcalendar.Store
+	Buyers       *buyer.Module
+	Stores       *seller.Module
+	Shipping     *shipping.Module
+	Catalog      *catalog.Module
+	Cart         *cart.Module
+	Coupon       *coupon.Module
+	Payments     *payment.Module
+	Media        *media.Module
+	NewID        func() uuid.UUID
+	Now          func() time.Time
+	Logger       *slog.Logger
+	Preservation *preservation.Module
 }
 
 type ports struct {
-	DB       *db.DB
-	Events   *events.Bus
-	Jobs     jobs.Enqueuer
-	Calendar calendar.Loader
-	Buyers   buyers
-	Stores   stores
-	Shipping checkout.Shipping
-	Parties  platformretention.PartyAccounts
-	Catalog  products
-	Cart     checkout.Cart
-	Coupon   coupons
-	Payments payments
-	Media    aftersales.Media
-	NewID    func() uuid.UUID
-	Now      func() time.Time
-	Logger   *slog.Logger
+	DB           *db.DB
+	Events       *events.Bus
+	Jobs         jobs.Enqueuer
+	Calendar     calendar.Loader
+	Buyers       buyers
+	Stores       stores
+	Shipping     checkout.Shipping
+	Parties      platformretention.PartyAccounts
+	Catalog      products
+	Cart         checkout.Cart
+	Coupon       coupons
+	Payments     payments
+	Media        aftersales.Media
+	NewID        func() uuid.UUID
+	Now          func() time.Time
+	Logger       *slog.Logger
+	Preservation *preservation.Module
 }
 
 type Module struct {
@@ -347,13 +350,14 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("ordering.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Calendar": d.Calendar == nil, "Buyers": d.Buyers == nil, "Stores": d.Stores == nil, "Shipping": d.Shipping == nil, "Catalog": d.Catalog == nil, "Cart": d.Cart == nil, "Coupon": d.Coupon == nil, "Payments": d.Payments == nil, "Media": d.Media == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
+	required.Deps("ordering.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Calendar": d.Calendar == nil, "Buyers": d.Buyers == nil, "Stores": d.Stores == nil, "Shipping": d.Shipping == nil, "Catalog": d.Catalog == nil, "Cart": d.Cart == nil, "Coupon": d.Coupon == nil, "Payments": d.Payments == nil, "Media": d.Media == nil, "NewID": d.NewID == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil})
 	return newModule(portsOf(d))
 }
 
 func portsOf(d Deps) ports {
 	return ports{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Calendar: d.Calendar, Buyers: d.Buyers, Stores: d.Stores, Shipping: d.Shipping, Catalog: d.Catalog,
+		Preservation: d.Preservation,
+		DB:           d.DB, Events: d.Events, Jobs: d.Jobs, Calendar: d.Calendar, Buyers: d.Buyers, Stores: d.Stores, Shipping: d.Shipping, Catalog: d.Catalog,
 		Cart: d.Cart, Coupon: d.Coupon, Payments: d.Payments, Media: d.Media, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 		Parties: platformretention.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
 	}
@@ -422,15 +426,16 @@ func newModule(d ports) *Module {
 		}),
 	}
 	m.purge = purge.New(purge.Deps{
-		DB:       d.DB,
-		Events:   d.Events,
-		Jobs:     d.Jobs,
-		Payments: d.Payments,
-		Refunds:  m.fulfill,
-		Evidence: m.afterSale,
-		Parties:  d.Parties,
-		Now:      d.Now,
-		Logger:   d.Logger,
+		Preservation: d.Preservation,
+		DB:           d.DB,
+		Events:       d.Events,
+		Jobs:         d.Jobs,
+		Payments:     d.Payments,
+		Refunds:      m.fulfill,
+		Evidence:     m.afterSale,
+		Parties:      d.Parties,
+		Now:          d.Now,
+		Logger:       d.Logger,
 	})
 	return m
 }

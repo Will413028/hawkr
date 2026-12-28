@@ -17,9 +17,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/purge"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -315,7 +315,7 @@ func publishErasure[E any](t *testing.T, f *fixture, e E) {
 func (f *fixture) holdSubject(t *testing.T, subject preservation.Subject) (release func()) {
 	t.Helper()
 	ctx := context.Background()
-	registry := preservation.New(f.db, time.Now)
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	if err := f.db.InTx(ctx, func(ctx context.Context) error {
 		return registry.PlaceSubject(ctx, subject, holder, preservation.Indefinite())
@@ -423,7 +423,7 @@ type retentionFixture struct {
 func newRetentionFixture(t *testing.T) *retentionFixture {
 	f := setupIntake(t)
 	now := time.Date(2027, 6, 1, 12, 0, 0, 0, time.UTC)
-	return &retentionFixture{f: f, now: now, svc: purge.New(purge.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return now }, StoreAccounts: partyfixture.Each(noBuyerAccount, fakeStoreAccount).Stores})}
+	return &retentionFixture{f: f, now: now, svc: purge.New(purge.Deps{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return now }}), DB: f.db, Jobs: f.jobs, Now: func() time.Time { return now }, StoreAccounts: partyfixture.Each(noBuyerAccount, fakeStoreAccount).Stores})}
 }
 
 func (r *retentionFixture) ago(days int) time.Time {
@@ -724,7 +724,7 @@ func TestSharedIntentParamsAreClearedAtOnceWithoutAHold(t *testing.T) {
 func TestExpiryKeepsASharedIntentWhileAnyLinkedRecipientIsHeld(t *testing.T) {
 	ctx := context.Background()
 	s := newSharedIntent(t, true, nil)
-	svc := purge.New(purge.Deps{DB: s.f.db, Jobs: s.f.jobs, Now: func() time.Time { return epoch.Add(200 * 24 * time.Hour) }, StoreAccounts: partyfixture.Each(noBuyerAccount, fakeStoreAccount).Stores})
+	svc := purge.New(purge.Deps{Preservation: preservation.New(preservation.Deps{DB: s.f.db, Now: func() time.Time { return epoch.Add(200 * 24 * time.Hour) }}), DB: s.f.db, Jobs: s.f.jobs, Now: func() time.Time { return epoch.Add(200 * 24 * time.Hour) }, StoreAccounts: partyfixture.Each(noBuyerAccount, fakeStoreAccount).Stores})
 	release := s.f.holdSubject(t, preservation.Account(s.other))
 	if _, err := svc.Sweep(ctx); err != nil {
 		t.Fatal(err)

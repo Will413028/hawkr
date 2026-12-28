@@ -6,23 +6,24 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Deps struct {
-	DB      *db.DB
-	Events  *events.Bus
-	Jobs    jobs.Enqueuer
-	Parties retention.PartyAccounts
-	Now     func() time.Time
+	DB           *db.DB
+	Events       *events.Bus
+	Jobs         jobs.Enqueuer
+	Parties      retention.PartyAccounts
+	Now          func() time.Time
+	Preservation *preservation.Module
 }
 
 type Service struct {
@@ -31,7 +32,7 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: retention.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+	return &Service{d: d, gate: retention.NewGate(d.Preservation, d.Parties)}
 }
 
 func (s *Service) ActingStore(ctx context.Context, accountID int64, c model.Capability) (model.Store, error) {

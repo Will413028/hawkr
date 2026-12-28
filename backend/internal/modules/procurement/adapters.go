@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/candidate"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
@@ -44,7 +45,8 @@ type Deps struct {
 	Buyers  *buyer.Module
 	Media   *media.Module
 
-	Limits run.Limits
+	Limits       run.Limits
+	Preservation *preservation.Module
 }
 
 type WorkerDeps struct {
@@ -60,22 +62,24 @@ type WorkerDeps struct {
 	Media        *media.Module
 	Catalog      *catalog.Module
 
-	LLM llm.Model
+	LLM          llm.Model
+	Preservation *preservation.Module
 }
 
 type SubscriberDeps struct {
-	DB     *db.DB
-	Now    func() time.Time
-	Logger *slog.Logger
-	Events *events.Bus
-	Jobs   *jobs.Client
-	Media  *media.Module
+	DB           *db.DB
+	Now          func() time.Time
+	Logger       *slog.Logger
+	Events       *events.Bus
+	Jobs         *jobs.Client
+	Media        *media.Module
+	Preservation *preservation.Module
 }
 
 func (d Deps) validate() {
 	required.Deps("procurement.New", map[string]bool{
 		"DB": d.DB == nil, "Now": d.Now == nil, "Logger": d.Logger == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil,
-		"Sellers": d.Sellers == nil, "Orders": d.Orders == nil, "Buyers": d.Buyers == nil, "Media": d.Media == nil,
+		"Sellers": d.Sellers == nil, "Orders": d.Orders == nil, "Buyers": d.Buyers == nil, "Media": d.Media == nil, "Preservation": d.Preservation == nil,
 	})
 }
 
@@ -83,14 +87,14 @@ func (d WorkerDeps) validate() {
 	required.Deps("procurement.NewWorker", map[string]bool{
 		"DB": d.DB == nil, "Now": d.Now == nil, "Logger": d.Logger == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil,
 		"Sellers": d.Sellers == nil, "Orders": d.Orders == nil, "Entitlements": d.Entitlements == nil, "Media": d.Media == nil,
-		"Catalog": d.Catalog == nil, "LLM": d.LLM.LLM() == nil,
+		"Catalog": d.Catalog == nil, "LLM": d.LLM.LLM() == nil, "Preservation": d.Preservation == nil,
 	})
 }
 
 func (d SubscriberDeps) validate() {
 	required.Deps("procurement.NewSubscriber", map[string]bool{
 		"DB": d.DB == nil, "Now": d.Now == nil, "Logger": d.Logger == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil,
-		"Media": d.Media == nil,
+		"Media": d.Media == nil, "Preservation": d.Preservation == nil,
 	})
 }
 
@@ -140,13 +144,15 @@ type ports struct {
 	Taxonomy resolver.TaxonomyReader
 	Search   candidate.Searcher
 
-	Executors map[string]run.Executor
-	Limits    run.Limits
+	Executors    map[string]run.Executor
+	Limits       run.Limits
+	Preservation *preservation.Module
 }
 
 func commonPorts(d SubscriberDeps) ports {
 	p := ports{
-		DB: d.DB, Now: d.Now, Logger: d.Logger, Events: d.Events,
+		Preservation: d.Preservation,
+		DB:           d.DB, Now: d.Now, Logger: d.Logger, Events: d.Events,
 		Parties: platformretention.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
 		Jobs:    d.Jobs, Enqueuer: d.Jobs, Media: d.Media,
 	}
@@ -154,7 +160,7 @@ func commonPorts(d SubscriberDeps) ports {
 }
 
 func portsOf(d Deps) ports {
-	p := commonPorts(SubscriberDeps{DB: d.DB, Now: d.Now, Logger: d.Logger, Events: d.Events, Jobs: d.Jobs, Media: d.Media})
+	p := commonPorts(SubscriberDeps{Preservation: d.Preservation, DB: d.DB, Now: d.Now, Logger: d.Logger, Events: d.Events, Jobs: d.Jobs, Media: d.Media})
 	p.Limits = d.Limits
 	p.Sellers, p.Stores = d.Sellers, d.Sellers
 	p.Orders = d.Orders
@@ -163,7 +169,7 @@ func portsOf(d Deps) ports {
 }
 
 func workerPortsOf(d WorkerDeps) ports {
-	p := commonPorts(SubscriberDeps{DB: d.DB, Now: d.Now, Logger: d.Logger, Events: d.Events, Jobs: d.Jobs, Media: d.Media})
+	p := commonPorts(SubscriberDeps{Preservation: d.Preservation, DB: d.DB, Now: d.Now, Logger: d.Logger, Events: d.Events, Jobs: d.Jobs, Media: d.Media})
 	p.LLM = d.LLM
 	p.Sellers = d.Sellers
 	p.Orders = d.Orders

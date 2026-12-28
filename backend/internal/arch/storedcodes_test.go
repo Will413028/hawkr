@@ -8,6 +8,7 @@ import (
 )
 
 var storedCodeExceptions = []StoredCodeException{
+	{"preservation", "holds_subject_owner_check", "值是擁有者模組的名稱（social、identity 等），與模組目錄同形，不是列舉代碼"},
 	{"identity", "accounts_preferred_locale_check", "值是 BCP 47 語系標籤（zh-TW、en），與 uitext.Locale、Accept-Language 的協商結果同形（多語系 ADR D1 指定欄位與值域），不是列舉代碼"},
 	{"seller", "kyc_registration_checks_fields_check", "值是欄位路徑（business.company_name），對應 proto 的欄位名，不是列舉代碼"},
 	{"seller", "kyc_review_issues_field_check", "同上：欄位路徑，審核退件指向的表單欄位"},

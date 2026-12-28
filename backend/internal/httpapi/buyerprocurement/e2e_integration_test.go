@@ -19,6 +19,7 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1/procurementv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -68,7 +69,8 @@ func newClient(t *testing.T, l *llm.Fake) procurementv1alpha1connect.BuyerProcur
 	httpapitest.SeedBuyer(t, d, stack.Buyer, accountID+1, buyerID+1)
 	serve := stack.Procurement
 	worker := procurement.NewWorker(procurement.WorkerDeps{
-		DB: d, Now: time.Now, Logger: log, Events: world.Bus, Jobs: stack.Queue, Sellers: stack.Seller, Orders: stack.Ordering,
+		Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}),
+		DB:           d, Now: time.Now, Logger: log, Events: world.Bus, Jobs: stack.Queue, Sellers: stack.Seller, Orders: stack.Ordering,
 		Entitlements: stack.Buyer, Media: stack.Media, Catalog: stack.Catalog, LLM: llm.NewFakeModel(l),
 	})
 	workers := river.NewWorkers()

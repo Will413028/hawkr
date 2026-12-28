@@ -13,6 +13,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -20,7 +21,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
@@ -222,7 +222,7 @@ func TestWorkerRunsQueuedJobs(t *testing.T) {
 	}
 }
 
-var platformDirs = map[string]string{inbox.Schema: "internal/platform/inbox", idempotency.Schema: "internal/platform/idempotency", adminaudit.Schema: "internal/platform/adminaudit", bizcalendar.Schema: "internal/platform/bizcalendar", preservation.Schema: "internal/platform/preservation", viewerkey.Schema: "internal/platform/viewerkey"}
+var platformDirs = map[string]string{inbox.Schema: "internal/platform/inbox", idempotency.Schema: "internal/platform/idempotency", adminaudit.Schema: "internal/platform/adminaudit", bizcalendar.Schema: "internal/platform/bizcalendar", preservation.Schema: "internal/modules/preservation", viewerkey.Schema: "internal/platform/viewerkey"}
 
 func sourceDir(name string) string {
 	if dir, ok := platformDirs[name]; ok {

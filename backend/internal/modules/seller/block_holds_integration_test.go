@@ -8,8 +8,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 func (f *fixture) markErasable(t *testing.T, buyerIDs ...int64) {
@@ -34,7 +34,7 @@ func TestClearingBuyerBlocksSkipsHeldStoresAndSweepRetries(t *testing.T) {
 			must(t, err)
 		}
 	}
-	registry := preservation.New(f.db, func() time.Time { return f.now })
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }})
 	storeHolder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	ownerHolder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {

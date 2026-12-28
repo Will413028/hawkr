@@ -13,6 +13,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 )
@@ -244,7 +245,7 @@ func TestThePayoutViewSessionWorksForBothCollectionModesAndNeedsACapableClient(t
 	client, paths := stripeSessionCalls(t)
 	configured, err := NewStripe(client, CollectionPlatform, "pk_test_x")
 	must(t, err)
-	f.module = NewForTest(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: PortsOf(Deps{Provider: configured}).Provider, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
+	f.module = NewForTest(Ports{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }}), DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: PortsOf(Deps{Provider: configured}).Provider, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
 	embedded := []EmbeddedRuntime{RuntimeStripeConnectJS}
 
 	for _, id := range []int64{platformRow, providerRow} {

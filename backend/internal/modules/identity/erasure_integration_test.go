@@ -10,15 +10,15 @@ import (
 	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 )
 
 func (f *fixture) hold(t *testing.T, accountID int64) preservation.Holder {
 	t.Helper()
-	registry := preservation.New(f.db, func() time.Time { return f.now })
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	if err := f.db.InTx(context.Background(), func(ctx context.Context) error {
 		return registry.PlaceSubject(ctx, preservation.Account(accountID), holder, preservation.Indefinite())
@@ -30,7 +30,7 @@ func (f *fixture) hold(t *testing.T, accountID int64) preservation.Holder {
 
 func (f *fixture) unhold(t *testing.T, holder preservation.Holder) {
 	t.Helper()
-	registry := preservation.New(f.db, func() time.Time { return f.now })
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }})
 	if err := f.db.InTx(context.Background(), func(ctx context.Context) error {
 		return registry.Release(ctx, preservation.OwnerIdentity, holder)
 	}); err != nil {
@@ -154,7 +154,7 @@ func TestReleaseAndHoldRegistrationSerializeOnTheAccountRow(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	id := f.deletedWithEmails(t, "user_1", "alice@example.com")
-	registry := preservation.New(f.db, func() time.Time { return f.now })
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }})
 	released := make(chan error, 1)
 	err := f.db.InTx(ctx, func(tx context.Context) error {
 		if _, err := f.m.LockAccount(tx, id); err != nil {

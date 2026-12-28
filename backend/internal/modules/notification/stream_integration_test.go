@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/stream"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -151,7 +152,7 @@ func TestSellerWorkspaceChangeReachesTheStoresStreamOnly(t *testing.T) {
 
 func TestInboxSignalCrossesTheProcessBoundaryThroughTheDatabase(t *testing.T) {
 	f := setupIntake(t)
-	serve := newModule(ports{StoreAccounts: partyfixture.DB(f.db).Stores, DB: f.db, Identity: f.identity, Buyer: f.buyer, Seller: f.stores, Validity: noVouchers{}, Jobs: f.jobs, Now: time.Now, NewID: uuid.NewV7}, testRegistry{})
+	serve := newModule(ports{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: time.Now}), StoreAccounts: partyfixture.DB(f.db).Stores, DB: f.db, Identity: f.identity, Buyer: f.buyer, Seller: f.stores, Validity: noVouchers{}, Jobs: f.jobs, Now: time.Now, NewID: uuid.NewV7}, testRegistry{})
 	listen(t, serve)
 	acct := f.newAccount(t)
 	other := f.newAccount(t)

@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -39,11 +40,13 @@ type ports struct {
 	NewID         func() uuid.UUID
 	Now           func() time.Time
 	Logger        *slog.Logger
+	Preservation  *preservation.Module
 }
 
 func portsOf(d Deps) ports {
 	return ports{
-		DB: d.DB, Events: d.Events, Identity: d.Identity, StoreAccounts: seller.AccountLookup(d.DB),
+		Preservation: d.Preservation,
+		DB:           d.DB, Events: d.Events, Identity: d.Identity, StoreAccounts: seller.AccountLookup(d.DB),
 		Seller: d.Seller, Social: d.Social, Jobs: d.Jobs, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 	}
 }

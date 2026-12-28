@@ -13,11 +13,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/evidence"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
@@ -62,7 +62,7 @@ func newWorld(t *testing.T) *world {
 		migrate.Module{Name: "review", Dir: review.Migrations()},
 	))
 	fake := &fakeMedia{}
-	return &world{t: t, d: d, media: fake, service: evidence.New(d, fake, testParties(), func() time.Time { return now }, uuid.NewV7)}
+	return &world{t: t, d: d, media: fake, service: evidence.New(d, preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), fake, testParties(), func() time.Time { return now }, uuid.NewV7)}
 }
 
 func (w *world) insert(authorID int64, secure ...uuid.UUID) uuid.UUID {
@@ -156,7 +156,7 @@ func TestCleanupKeepsSnapshotsOfAHeldPartyUntilReleased(t *testing.T) {
 		w := newWorld(t)
 		ctx := context.Background()
 		id := w.insert(2)
-		registry := preservation.New(w.d, time.Now)
+		registry := preservation.New(preservation.Deps{DB: w.d, Now: time.Now})
 		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 		if err := w.d.InTx(ctx, func(ctx context.Context) error {
 			return registry.PlaceSubject(ctx, tc.subject, holder, preservation.Indefinite())

@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/block"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/closing"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/devseed"
@@ -66,9 +67,10 @@ type Deps struct {
 
 	Registry *Registry
 
-	Now    func() time.Time
-	Logger *slog.Logger
-	Audit  *adminaudit.Log
+	Now          func() time.Time
+	Logger       *slog.Logger
+	Audit        *adminaudit.Log
+	Preservation *preservation.Module
 }
 
 type ports struct {
@@ -87,10 +89,11 @@ type ports struct {
 
 	Registry kyc.Registry
 
-	Now       func() time.Time
-	StoreCode func(now time.Time) (int64, error)
-	Logger    *slog.Logger
-	Audit     *adminaudit.Log
+	Now          func() time.Time
+	StoreCode    func(now time.Time) (int64, error)
+	Logger       *slog.Logger
+	Audit        *adminaudit.Log
+	Preservation *preservation.Module
 }
 
 type Module struct {
@@ -108,13 +111,14 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("seller.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Identity": d.Identity == nil, "Media": d.Media == nil, "Buyer": d.Buyer == nil, "KYCMAC": d.KYCMAC == nil, "Payment": d.Payment == nil, "Registry": d.Registry == nil, "Now": d.Now == nil})
+	required.Deps("seller.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Identity": d.Identity == nil, "Media": d.Media == nil, "Buyer": d.Buyer == nil, "KYCMAC": d.KYCMAC == nil, "Payment": d.Payment == nil, "Registry": d.Registry == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil})
 	return newModule(portsOf(d))
 }
 
 func portsOf(d Deps) ports {
 	return ports{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Media: d.Media, Buyer: d.Buyer, KYCMAC: d.KYCMAC, Payment: d.Payment,
+		Preservation: d.Preservation,
+		DB:           d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Media: d.Media, Buyer: d.Buyer, KYCMAC: d.KYCMAC, Payment: d.Payment,
 		Parties:  retention.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: AccountLookup(d.DB)},
 		Registry: kyc.RegistryOf(d.Registry), Now: d.Now, Logger: d.Logger, Audit: d.Audit,
 	}
@@ -128,9 +132,10 @@ func newModule(d ports) *Module {
 		d.Logger = slog.Default()
 	}
 	exposures := exposure.New()
-	suspensions := suspension.New(suspension.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Parties: d.Parties, Now: d.Now})
+	suspensions := suspension.New(suspension.Deps{Preservation: d.Preservation, DB: d.DB, Events: d.Events, Jobs: d.Jobs, Parties: d.Parties, Now: d.Now})
 	closings := closing.New(closing.Deps{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Suspensions: suspensions, Payment: d.Payment, Now: d.Now,
+		Preservation: d.Preservation,
+		DB:           d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Suspensions: suspensions, Payment: d.Payment, Now: d.Now,
 	})
 	kycService := kyc.New(kyc.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Identity: d.Identity, MAC: d.KYCMAC, Registry: d.Registry, Now: d.Now, Logger: d.Logger,
@@ -149,10 +154,10 @@ func newModule(d ports) *Module {
 		closing:    closings,
 		kyc:        kycService,
 		payout:     payout.New(payout.Deps{DB: d.DB, Jobs: d.Jobs, Identities: kyc.NewFingerprints(d.KYCMAC)}),
-		purge:      purge.New(purge.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Now: d.Now, Parties: d.Parties}),
-		block:      block.New(block.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Parties: d.Parties}),
+		purge:      purge.New(purge.Deps{Preservation: d.Preservation, DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Now: d.Now, Parties: d.Parties}),
+		block:      block.New(block.Deps{Preservation: d.Preservation, DB: d.DB, Jobs: d.Jobs, Now: d.Now, Parties: d.Parties}),
 		devSeed:    devseed.New(devseed.Deps{DB: d.DB, KYC: kycService, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Now: d.Now}),
-		evidence:   evidence.New(d.DB, d.Media, exposures, d.Parties.Stores, d.Now, uuid.NewV7),
+		evidence:   evidence.New(d.DB, d.Preservation, d.Media, exposures, d.Parties.Stores, d.Now, uuid.NewV7),
 	}
 }
 

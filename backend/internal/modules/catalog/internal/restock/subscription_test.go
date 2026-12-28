@@ -7,12 +7,13 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
 func TestInvalidRestockInputsAreRejectedBeforeDatabaseAccess(t *testing.T) {
-	service := New(Deps{DB: &db.DB{}, Now: time.Now})
+	service := New(Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now})
 	ctx := context.Background()
 	valid, nilID := uuid.NewV7(), uuid.Nil()
 	tooMany := make([]uuid.UUID, model.MaxRestockBatch+1)

@@ -34,6 +34,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
@@ -63,11 +64,12 @@ func monolith(t *testing.T) *connectDriver {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	auth := ch.DevAuth(t)
 	id := identity.New(identity.Deps{
-		Jobs: jobs.NewDiscard(),
-		DB:   d, Events: events.NewBus(), Providers: auth.Providers,
+		Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}),
+		Jobs:         jobs.NewDiscard(),
+		DB:           d, Events: events.NewBus(), Providers: auth.Providers,
 		Now: time.Now, Logger: log,
 	})
-	del := delegation.New(delegation.Deps{Jobs: jobs.NewDiscard(), Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, Now: time.Now, Logger: log})
+	del := delegation.New(delegation.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Jobs: jobs.NewDiscard(), Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, Now: time.Now, Logger: log})
 	jc, err := jobs.NewInsertOnly(d)
 	if err != nil {
 		t.Fatal(err)

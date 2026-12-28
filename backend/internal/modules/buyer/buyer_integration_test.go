@@ -27,13 +27,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 )
@@ -108,6 +108,7 @@ func setup(t *testing.T) *fixture {
 		Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 	fixture.module = NewForTest(Ports{
+		Preservation:   preservation.New(preservation.Deps{DB: database, Now: func() time.Time { return fixture.now }}),
 		DB:             database,
 		Events:         fixture.bus,
 		Media:          &markDeletedFailer{Module: fixture.media, fail: &fixture.failMarkDeleted},

@@ -11,11 +11,11 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/evidence"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
@@ -39,7 +39,7 @@ func (m *fakeMedia) MarkDeleted(_ context.Context, ids []uuid.UUID) error {
 type world struct {
 	t     *testing.T
 	d     *db.DB
-	reg   *preservation.Registry
+	reg   *preservation.Module
 	media *fakeMedia
 	ret   evidence.Retention[preservation.Owner]
 }
@@ -50,7 +50,7 @@ func newWorld(t *testing.T) *world {
 	if _, err := d.Pool().Exec(context.Background(), `CREATE TABLE evidence_rows (id uuid PRIMARY KEY, content bytea NOT NULL)`); err != nil {
 		t.Fatal(err)
 	}
-	reg := preservation.New(d, func() time.Time { return clock })
+	reg := preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return clock }})
 	media := &fakeMedia{}
 	w := &world{t: t, d: d, reg: reg, media: media}
 	w.ret = evidence.Retention[preservation.Owner]{

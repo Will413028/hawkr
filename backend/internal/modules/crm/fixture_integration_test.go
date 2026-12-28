@@ -20,12 +20,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
@@ -142,10 +142,10 @@ func setup(t *testing.T) *fixture {
 	sellerfixture.FillStoreSubscribers(bus)
 	now := func() time.Time { return epoch.Add(time.Duration(tick.Add(1)) * time.Second) }
 	owners := sellerfixture.NewProviders(t, d, now, slog.New(slog.DiscardHandler))
-	owner := buyer.New(buyer.Deps{DB: d, Events: bus, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Media: owners.Media, Jobs: owners.Jobs})
+	owner := buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), DB: d, Events: bus, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Media: owners.Media, Jobs: owners.Jobs})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	id := sellerfixture.NewIdentity(d, bus, jobs.NewDiscard(), now, log)
-	sl := seller.New(seller.Deps{Buyer: owner, KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, Now: now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, owners.Jobs, now, log), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
+	sl := seller.New(seller.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), Buyer: owner, KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, Now: now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, owners.Jobs, now, log), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
 	gate := &suspendable{Module: sl}
 	storeIDs := make([]int64, 3)
 	for i, name := range []string{"店 A", "店 B", "店 C"} {
@@ -167,7 +167,7 @@ func setup(t *testing.T) *fixture {
 		}
 		return ids()
 	}
-	p := crm.PortsOf(crm.Deps{DB: d, NewID: newID, Now: now, Logger: log})
+	p := crm.PortsOf(crm.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), DB: d, NewID: newID, Now: now, Logger: log})
 	p.Jobs, p.Buyers, p.Stores, p.Parties = q, owner, gate, partyfixture.DB(d)
 	m := crm.NewForTest(p)
 	events.Subscribe(bus, m.OnBuyerErasable)

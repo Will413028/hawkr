@@ -13,6 +13,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/assembly"
 	httpidentity "github.com/Will413028/hawkr/backend/internal/httpapi/identity"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -204,7 +205,7 @@ func runDevToken(ctx context.Context, args []string, out, errOut io.Writer) erro
 	}
 	enrollment := buyer.NewEnrollment(buyer.EnrollmentDeps{DB: d, Now: time.Now, Logger: log})
 	events.Subscribe(bus, enrollment.OnAccountCreated)
-	return issueCustomerToken(ctx, identity.New(identity.Deps{DB: d, Events: bus, Jobs: jc, Now: time.Now, Logger: log}), opts.account, out, errOut)
+	return issueCustomerToken(ctx, identity.New(identity.Deps{Preservation: assembly.NewPreservation(d, time.Now), DB: d, Events: bus, Jobs: jc, Now: time.Now, Logger: log}), opts.account, out, errOut)
 }
 
 type devTokenOptions struct {

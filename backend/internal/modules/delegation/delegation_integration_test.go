@@ -25,6 +25,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
@@ -32,7 +33,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -100,7 +100,7 @@ func build(t *testing.T, withSocial bool) *fixture {
 	d := pg.NewDB(t, steps...)
 	f.db = d
 	f.bus = events.NewBus()
-	f.identity = identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	f.identity = identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return f.now }}), Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if withSocial {
 		log := slog.New(slog.NewTextHandler(io.Discard, nil))
 		clock := func() time.Time { return f.now }
@@ -155,7 +155,7 @@ func (f *fixture) deps() ports {
 	if f.realSocial == nil {
 		parties = partyfixture.Each(noBuyerAccount, func(_ context.Context, storeID int64) (int64, error) { return -storeID, nil })
 	}
-	ports := portsOf(Deps{DB: f.db, Events: f.bus, Identity: f.identity,
+	ports := portsOf(Deps{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }}), DB: f.db, Events: f.bus, Identity: f.identity,
 		NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	ports.StoreAccounts, ports.Seller, ports.Social, ports.Jobs = parties.Stores, fakeSeller{f}, f.social, f.jobs
 	return ports

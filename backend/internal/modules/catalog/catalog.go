@@ -27,6 +27,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/views"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -37,7 +38,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -288,6 +288,7 @@ type Deps struct {
 	NewID        func() uuid.UUID
 	Now          func() time.Time
 	Logger       *slog.Logger
+	Preservation *preservation.Module
 }
 
 type ports struct {
@@ -313,6 +314,7 @@ type ports struct {
 	BuyerAccounts  func(context.Context, []int64) (map[int64]int64, error)
 	BuyerNotClosed func(context.Context, int64) error
 	Logger         *slog.Logger
+	Preservation   *preservation.Module
 }
 
 type Module struct {
@@ -328,14 +330,15 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("catalog.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Media": d.Media == nil, "Buyer": d.Buyer == nil, "Seller": d.Seller == nil, "Shipping": d.Shipping == nil, "ContentMatch": d.ContentMatch == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
+	required.Deps("catalog.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Media": d.Media == nil, "Buyer": d.Buyer == nil, "Seller": d.Seller == nil, "Shipping": d.Shipping == nil, "ContentMatch": d.ContentMatch == nil, "NewID": d.NewID == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil})
 	return newModule(portsOf(d))
 }
 
 func portsOf(d Deps) ports {
 	stores := sellerPort{module: d.Seller}
 	return ports{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, NewID: d.NewID, Now: d.Now, Logger: d.Logger, StoreAccounts: seller.AccountLookup(d.DB),
+		Preservation: d.Preservation,
+		DB:           d.DB, Events: d.Events, Jobs: d.Jobs, NewID: d.NewID, Now: d.Now, Logger: d.Logger, StoreAccounts: seller.AccountLookup(d.DB),
 		Media: d.Media, Fingerprints: d.Media,
 		ContentMatch: d.ContentMatch, MatchCandidates: d.ContentMatch,
 		BuyerAccounts: buyer.AccountLookup(d.DB),
@@ -387,10 +390,10 @@ func newModule(d ports) *Module {
 	if d.StoreAccount == nil {
 		panic("catalog：StoreAccount 是必要的")
 	}
-	gate := retention.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts)
-	rs := restock.New(restock.Deps{DB: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, Jobs: d.Jobs, Events: d.Events, BuyerAccounts: d.BuyerAccounts, BuyerNotClosed: d.BuyerNotClosed})
+	gate := retention.NewStoreGate(d.Preservation, d.StoreAccounts)
+	rs := restock.New(restock.Deps{Preservation: d.Preservation, DB: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, Jobs: d.Jobs, Events: d.Events, BuyerAccounts: d.BuyerAccounts, BuyerNotClosed: d.BuyerNotClosed})
 	products := product.New(product.Deps{Gate: gate, DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, ShippingFeeSet: d.ShippingFeeConfigured, ProfileInStore: d.ShippingProfileInStore, LockStore: d.LockStoreNotRetired, StoreCurrency: d.StoreCurrency, Jobs: d.Jobs})
-	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MatchCandidates, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount, d.StoreAccounts)
+	ev := evidence.New(d.DB, d.Preservation, d.Media, d.Fingerprints, d.ContentMatch, d.MatchCandidates, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount, d.StoreAccounts)
 	tax := taxonomy.New(taxonomy.Deps{DB: d.DB})
 	return &Module{
 		collection: collection.New(collection.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Audit: adminaudit.New(d.DB, d.Now), Categories: tax, Products: products}),

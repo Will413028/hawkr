@@ -17,11 +17,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	pevidence "github.com/Will413028/hawkr/backend/internal/platform/evidence"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -110,15 +110,14 @@ type Snapshot struct {
 type Service struct {
 	db        *db.DB
 	media     Media
-	pres      *preservation.Registry
+	pres      *preservation.Module
 	holds     pevidence.Holds[preservation.Owner, preservation.Holder]
 	retention pevidence.Retention[preservation.Owner]
 	now       func() time.Time
 	newID     func() uuid.UUID
 }
 
-func New(database *db.DB, media Media, parties retention.PartyAccounts, now func() time.Time, newID func() uuid.UUID) *Service {
-	pres := preservation.New(database, now)
+func New(database *db.DB, pres *preservation.Module, media Media, parties retention.PartyAccounts, now func() time.Time, newID func() uuid.UUID) *Service {
 	s := &Service{db: database, media: media, pres: pres, now: now, newID: newID}
 	s.holds = pevidence.Holds[preservation.Owner, preservation.Holder]{Registry: pres, Owner: preservation.OwnerIM, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)

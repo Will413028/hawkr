@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/write"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
@@ -30,7 +31,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -65,8 +65,9 @@ type Deps struct {
 
 	NewID func() uuid.UUID
 
-	Now    func() time.Time
-	Logger *slog.Logger
+	Now          func() time.Time
+	Logger       *slog.Logger
+	Preservation *preservation.Module
 }
 
 type ports struct {
@@ -85,7 +86,8 @@ type ports struct {
 	Now    func() time.Time
 	Logger *slog.Logger
 
-	Live LiveConfig
+	Live         LiveConfig
+	Preservation *preservation.Module
 }
 
 type LiveConfig = live.Config
@@ -183,13 +185,14 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("im.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Media": d.Media == nil, "Buyers": d.Buyers == nil, "Stores": d.Stores == nil, "Orders": d.Orders == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
+	required.Deps("im.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Media": d.Media == nil, "Buyers": d.Buyers == nil, "Stores": d.Stores == nil, "Orders": d.Orders == nil, "NewID": d.NewID == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil})
 	return newModule(portsOf(d))
 }
 
 func portsOf(d Deps) ports {
 	return ports{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Buyers: d.Buyers, Stores: d.Stores, Orders: imOrders{d.Orders},
+		Preservation: d.Preservation,
+		DB:           d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Buyers: d.Buyers, Stores: d.Stores, Orders: imOrders{d.Orders},
 		NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 		Parties: retention.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
 	}
@@ -213,7 +216,7 @@ func newModule(d ports) *Module {
 	if lc.Logger == nil {
 		lc.Logger = d.Logger
 	}
-	ev := evidence.New(d.DB, d.Media, d.Parties, d.Now, d.NewID)
+	ev := evidence.New(d.DB, d.Preservation, d.Media, d.Parties, d.Now, d.NewID)
 	return &Module{
 		evidence: ev,
 		hub:      live.NewHub(rd, live.DBStreams{DB: d.DB}, lc), pool: d.DB,
@@ -222,7 +225,7 @@ func newModule(d ports) *Module {
 			NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 		}),
 		read:  rd,
-		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Media: d.Media, Evidence: ev, Buyers: d.Buyers, Stores: d.Stores, Parties: d.Parties, NewID: d.NewID, Now: d.Now, Logger: d.Logger}),
+		purge: purge.New(purge.Deps{Preservation: d.Preservation, DB: d.DB, Jobs: d.Jobs, Media: d.Media, Evidence: ev, Buyers: d.Buyers, Stores: d.Stores, Parties: d.Parties, NewID: d.NewID, Now: d.Now, Logger: d.Logger}),
 	}
 }
 

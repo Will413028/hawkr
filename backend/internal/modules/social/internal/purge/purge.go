@@ -9,6 +9,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/readcache"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/schedule"
@@ -16,7 +17,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
@@ -34,10 +34,11 @@ type Deps struct {
 	Stats *stats.Service
 	Cache readcache.Cache
 
-	Cancel   schedule.Canceler
-	Evidence EvidencePurger
-	Parties  retention.PartyAccounts
-	Now      func() time.Time
+	Cancel       schedule.Canceler
+	Evidence     EvidencePurger
+	Parties      retention.PartyAccounts
+	Now          func() time.Time
+	Preservation *preservation.Module
 }
 
 type EvidencePurger interface {
@@ -50,7 +51,7 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: retention.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+	return &Service{d: d, gate: retention.NewGate(d.Preservation, d.Parties)}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }

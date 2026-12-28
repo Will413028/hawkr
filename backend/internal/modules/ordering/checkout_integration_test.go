@@ -27,6 +27,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -37,7 +38,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/lockorder"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/catalogfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -120,7 +120,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 		return f.now
 	}
 	accounts := sellerfixture.NewIdentity(d, bus, jobs.NewDiscard(), clock, logger)
-	buyers := buyer.New(buyer.Deps{Media: &media.Module{}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: logger})
+	buyers := buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), Media: &media.Module{}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: logger})
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	med := mediatest.NewFake()
 	audit := adminaudit.New(d, clock)
@@ -145,32 +145,34 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 		t.Fatal(err)
 	}
 	cat := catalogfixture.New(catalog.Deps{
-		DB: d, Events: bus, Jobs: queue, Media: assets, Buyer: buyers, Seller: sellers, Shipping: shippings,
+		Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}),
+		DB:           d, Events: bus, Jobs: queue, Media: assets, Buyer: buyers, Seller: sellers, Shipping: shippings,
 		NewID: uuid.NewV7, Now: clock, Logger: logger,
 	})
 	events.SubscribeNamed(bus, catalog.ContentSubscriber, func(context.Context, catalog.ProductContentChanged) error { return nil })
-	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Shipping: shippings, Jobs: jobs.NewDiscard(), Buyers: buyers, Now: clock})
-	coup := coupon.New(coupon.Deps{Jobs: jobs.NewDiscard(), DB: d, Stores: sellers, Buyers: buyers, Events: bus, NewID: uuid.NewV7, Now: clock})
+	crt := cart.New(cart.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), DB: d, Catalog: cat, Stores: sellers, Shipping: shippings, Jobs: jobs.NewDiscard(), Buyers: buyers, Now: clock})
+	coup := coupon.New(coupon.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), Jobs: jobs.NewDiscard(), DB: d, Stores: sellers, Buyers: buyers, Events: bus, NewID: uuid.NewV7, Now: clock})
 	workspace := &recordingWorkspace{}
 	f.workspace = workspace
 	workspace.subscribe(bus)
 	ord := newModule(ports{
-		Parties:  partyfixture.DB(d),
-		DB:       d,
-		Events:   bus,
-		Jobs:     queue,
-		Calendar: calendar,
-		Buyers:   buyers,
-		Stores:   sellers,
-		Shipping: shippings,
-		Catalog:  cat,
-		Cart:     crt,
-		Coupon:   coup,
-		Payments: stubPayments{},
-		Media:    med,
-		NewID:    uuid.NewV7,
-		Now:      clock,
-		Logger:   logger,
+		Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}),
+		Parties:      partyfixture.DB(d),
+		DB:           d,
+		Events:       bus,
+		Jobs:         queue,
+		Calendar:     calendar,
+		Buyers:       buyers,
+		Stores:       sellers,
+		Shipping:     shippings,
+		Catalog:      cat,
+		Cart:         crt,
+		Coupon:       coup,
+		Payments:     stubPayments{},
+		Media:        med,
+		NewID:        uuid.NewV7,
+		Now:          clock,
+		Logger:       logger,
 	})
 	events.Subscribe(bus, func(_ context.Context, e OrderPlaced) error {
 		f.mu.Lock()

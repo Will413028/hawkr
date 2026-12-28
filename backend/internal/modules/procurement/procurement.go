@@ -158,9 +158,9 @@ func newModule(d ports) *Module {
 		canceller:  run.Canceller{DB: d.DB, Ledger: ledger, Jobs: d.Jobs},
 		hub:        hub,
 		watcher:    run.Watcher{DB: d.DB, Hub: hub, Window: WatchWindow},
-		retention:  retention.New(retention.Deps{DB: d.DB, Media: d.Media, Jobs: d.Enqueuer, Orders: d.Orders, Canceller: run.Canceller{DB: d.DB, Ledger: ledger, Jobs: d.Jobs}, Logger: d.Logger, Now: d.Now, Parties: d.Parties}),
+		retention:  retention.New(retention.Deps{Preservation: d.Preservation, DB: d.DB, Media: d.Media, Jobs: d.Enqueuer, Orders: d.Orders, Canceller: run.Canceller{DB: d.DB, Ledger: ledger, Jobs: d.Jobs}, Logger: d.Logger, Now: d.Now, Parties: d.Parties}),
 		reconciler: run.Reconciler{DB: d.DB, Ledger: ledger, Logger: d.Logger},
-		purger:     run.Purger{DB: d.DB, Ledger: ledger, Parties: d.Parties},
+		purger:     run.Purger{Preservation: d.Preservation, DB: d.DB, Ledger: ledger, Parties: d.Parties},
 	}
 	m.db, m.buyers = d.DB, buyers
 	m.turns = turn.Submitter{Submitter: m.submitter, Quota: quota, Buyers: buyers}

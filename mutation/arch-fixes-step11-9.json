@@ -66,10 +66,10 @@
     {
       "id": "held-parties-drops-account-holds",
       "stack": "go-integration",
-      "file": "backend/internal/platform/preservation/preservation.go",
+      "file": "backend/internal/modules/preservation/internal/register/register.go",
       "old": "r.HeldSubjects(ctx, SubjectAccount, accounts, now)",
       "new": "r.HeldSubjects(ctx, SubjectAccount, accounts[:0], now)",
-      "test": "internal/platform/preservation ^TestHeldPartiesKeepsStoreAndAccountHoldsApart$",
+      "test": "internal/modules/preservation ^TestHeldPartiesKeepsStoreAndAccountHoldsApart$",
       "why": "登記表不回報帳號的保留"
     },
     {
@@ -89,6 +89,60 @@
       "new": "var directSnapshotHoldReads = []string{\"HeldSet\"}",
       "test": "internal/arch ^TestHoldReadGuardNamesEveryRegistryRead$",
       "why": "模組直接呼叫 Unheld 繞過 Policy"
+    },
+    {
+      "id": "lock-last-module-gains-a-dependency",
+      "stack": "go",
+      "file": "backend/internal/arch/modules.go",
+      "old": "\"preservation\": {},\n",
+      "new": "\"preservation\": {\"identity\"},\n",
+      "test": "internal/arch ^TestLockOrderIsBottomUpOverTheDependencyTable$",
+      "why": "保留登記有了依賴就不能排在最後上鎖，鎖順序測試必須失敗"
+    },
+    {
+      "id": "lock-last-module-writes-anothers-table",
+      "stack": "go",
+      "file": "backend/internal/modules/preservation/db/queries/holds.sql",
+      "old": "-- name: ReleaseHolder :exec\nDELETE FROM preservation.holds",
+      "new": "-- name: ReleaseHolder :exec\nDELETE FROM identity.accounts",
+      "test": "internal/arch ^TestLockOrderIsBottomUpOverTheDependencyTable$",
+      "why": "保留登記寫別人的表就不能排在最後上鎖"
+    },
+    {
+      "id": "lock-last-ignores-go-code",
+      "stack": "go",
+      "file": "backend/internal/arch/locklast.go",
+      "old": "add(\"%s 直接呼叫 %s，SQL 只能放在 db/queries\", slashed, sel.Sel.Name)",
+      "new": "_ = sel",
+      "test": "internal/arch ^TestAModuleMayLockLastOnlyWhenItWritesItsOwnHoldsAndDependsOnNothing$",
+      "why": "條件檢查漏看手寫 SQL"
+    },
+    {
+      "id": "user-edge-to-preservation-removed",
+      "stack": "go",
+      "file": "backend/internal/arch/modules.go",
+      "old": "{\"buyer\", \"seller\", \"preservation\"},",
+      "new": "{\"buyer\", \"seller\"},",
+      "test": "internal/arch ^TestRepositoryConformsToArchitecture$",
+      "why": "使用端沒登記依賴必須被擋"
+    },
+    {
+      "id": "coupon-new-accepts-no-preservation",
+      "stack": "go",
+      "file": "backend/internal/modules/coupon/coupon.go",
+      "old": "\"Preservation\": d.Preservation == nil",
+      "new": "\"Preservation\": false",
+      "test": "internal/modules/coupon ^TestNew",
+      "why": "少傳保留登記要在組裝時就失敗"
+    },
+    {
+      "id": "preservation-new-accepts-no-clock",
+      "stack": "go",
+      "file": "backend/internal/modules/preservation/preservation.go",
+      "old": "\"Now\": d.Now == nil",
+      "new": "\"Now\": false",
+      "test": "internal/modules/preservation ^TestNewRejectsMissingRequiredDeps$",
+      "why": "沒有時鐘的登記要在組裝時就失敗"
     }
   ]
 }

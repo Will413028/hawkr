@@ -191,7 +191,7 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("moderation.New", map[string]bool{"DB": d.DB == nil, "Jobs": d.Jobs == nil, "Events": d.Events == nil, "Social": d.Social == nil, "Review": d.Review == nil, "IM": d.IM == nil, "Seller": d.Seller == nil, "Buyer": d.Buyer == nil, "Catalog": d.Catalog == nil, "Identity": d.Identity == nil, "Media": d.Media == nil, "Payment": d.Payment == nil, "Calendar": d.Calendar == nil, "ContentMatch": d.ContentMatch == nil, "Orders": d.Orders == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
+	required.Deps("moderation.New", map[string]bool{"DB": d.DB == nil, "Jobs": d.Jobs == nil, "Events": d.Events == nil, "Social": d.Social == nil, "Review": d.Review == nil, "IM": d.IM == nil, "Seller": d.Seller == nil, "Buyer": d.Buyer == nil, "Catalog": d.Catalog == nil, "Identity": d.Identity == nil, "Media": d.Media == nil, "Payment": d.Payment == nil, "Calendar": d.Calendar == nil, "ContentMatch": d.ContentMatch == nil, "Orders": d.Orders == nil, "NewID": d.NewID == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil})
 	return newModule(portsOf(d), contentOwners{catalog: d.Catalog, review: d.Review, im: d.IM, social: d.Social}, orderEvidence{catalog: d.Catalog})
 }
 
@@ -203,23 +203,25 @@ func newModule(d ports, content measure.Content, evidence governance.OrderEviden
 		d.Logger = slog.Default()
 	}
 	sanctions := newSanctions(sanctionsPorts{
-		Jobs: d.Jobs, DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Catalog: d.Catalog, Identity: d.Identity,
+		Preservation: d.Preservation,
+		Jobs:         d.Jobs, DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Catalog: d.Catalog, Identity: d.Identity,
 		Media: d.Media, Payment: d.Payment, Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Now: d.Now, Logger: d.Logger,
 		Buyer: d.Buyer,
 	}, content)
 	measures := sanctions.measure
 	buyers := sanctions.buyers
-	ret := newRetention(retentionPorts{DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Media: d.Media, Parties: d.Parties, Now: d.Now, Logger: d.Logger})
+	ret := newRetention(retentionPorts{Preservation: d.Preservation, DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Media: d.Media, Parties: d.Parties, Now: d.Now, Logger: d.Logger})
 	return &Module{
 		d:         d,
 		sanctions: sanctions,
 		measure:   measures,
 		buyers:    buyers,
 		governance: governance.New(governance.Deps{
-			DB: d.DB, Events: d.Events, Audit: d.Audit, Media: d.Media, Identity: d.Identity, Stores: d.Seller, Now: d.Now, Evidence: evidence,
+			Preservation: d.Preservation,
+			DB:           d.DB, Events: d.Events, Audit: d.Audit, Media: d.Media, Identity: d.Identity, Stores: d.Seller, Now: d.Now, Evidence: evidence,
 		}),
 		report:    report.New(report.Deps{DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, Catalog: d.Catalog, Orders: d.Orders, Media: d.Media, NewID: d.NewID, Now: d.Now}),
-		handle:    handle.New(handle.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Catalog: d.Catalog, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyers: d.Buyer, Measures: measures, BuyerMeasures: buyers, Retain: retain.New(d.DB, d.Now), Audit: d.Audit, Now: d.Now}),
+		handle:    handle.New(handle.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Catalog: d.Catalog, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyers: d.Buyer, Measures: measures, BuyerMeasures: buyers, Retain: retain.New(d.DB, d.Now, d.Preservation), Audit: d.Audit, Now: d.Now}),
 		retention: ret,
 		view:      view.Reader{DB: d.DB, Now: d.Now},
 	}
@@ -228,7 +230,7 @@ func newModule(d ports, content measure.Content, evidence governance.OrderEviden
 type Retention struct{ svc *retention.Service }
 
 func NewRetention(d RetentionDeps) *Retention {
-	required.Deps("moderation.NewRetention", map[string]bool{"DB": d.DB == nil, "Jobs": d.Jobs == nil, "Buyer": d.Buyer == nil, "Seller": d.Seller == nil, "Media": d.Media == nil, "Now": d.Now == nil})
+	required.Deps("moderation.NewRetention", map[string]bool{"DB": d.DB == nil, "Jobs": d.Jobs == nil, "Buyer": d.Buyer == nil, "Seller": d.Seller == nil, "Media": d.Media == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil})
 	return newRetention(retentionPortsOf(d))
 }
 
@@ -236,7 +238,7 @@ func newRetention(d retentionPorts) *Retention {
 	if d.DB == nil || d.Jobs == nil || d.Buyer == nil || d.Seller == nil || d.Media == nil || d.Now == nil {
 		panic("moderation: missing retention dependency")
 	}
-	return &Retention{svc: retention.New(retention.Deps{DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Media: d.Media, Parties: d.Parties, Now: d.Now, Logger: d.Logger})}
+	return &Retention{svc: retention.New(retention.Deps{Preservation: d.Preservation, DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Media: d.Media, Parties: d.Parties, Now: d.Now, Logger: d.Logger})}
 }
 
 func (r *Retention) PurgeExpiredReports(ctx context.Context) error {

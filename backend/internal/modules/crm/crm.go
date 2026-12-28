@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/crm/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm/internal/read"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm/internal/write"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -44,8 +45,9 @@ type Deps struct {
 
 	NewID func() uuid.UUID
 
-	Now    func() time.Time
-	Logger *slog.Logger
+	Now          func() time.Time
+	Logger       *slog.Logger
+	Preservation *preservation.Module
 }
 
 type ports struct {
@@ -58,8 +60,9 @@ type ports struct {
 
 	NewID func() uuid.UUID
 
-	Now    func() time.Time
-	Logger *slog.Logger
+	Now          func() time.Time
+	Logger       *slog.Logger
+	Preservation *preservation.Module
 }
 
 const RequiredCapability = model.RequiredCapability
@@ -110,13 +113,14 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("crm.New", map[string]bool{"DB": d.DB == nil, "Jobs": d.Jobs == nil, "Buyers": d.Buyers == nil, "Stores": d.Stores == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
+	required.Deps("crm.New", map[string]bool{"DB": d.DB == nil, "Jobs": d.Jobs == nil, "Buyers": d.Buyers == nil, "Stores": d.Stores == nil, "NewID": d.NewID == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil})
 	return newModule(portsOf(d))
 }
 
 func portsOf(d Deps) ports {
 	return ports{
-		DB: d.DB, Jobs: d.Jobs, Buyers: d.Buyers, Stores: d.Stores, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+		Preservation: d.Preservation,
+		DB:           d.DB, Jobs: d.Jobs, Buyers: d.Buyers, Stores: d.Stores, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 		Parties: retention.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
 	}
 }
@@ -131,7 +135,7 @@ func newModule(d ports) *Module {
 	return &Module{
 		write: write.New(write.Deps{DB: d.DB, Buyers: d.Buyers, Stores: d.Stores, NewID: d.NewID, Now: d.Now}),
 		read:  read.New(read.Deps{DB: d.DB, Stores: d.Stores}),
-		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Parties: d.Parties, Now: d.Now, Logger: d.Logger}),
+		purge: purge.New(purge.Deps{Preservation: d.Preservation, DB: d.DB, Jobs: d.Jobs, Parties: d.Parties, Now: d.Now, Logger: d.Logger}),
 	}
 }
 

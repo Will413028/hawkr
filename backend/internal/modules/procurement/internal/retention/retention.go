@@ -8,12 +8,12 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -30,20 +30,21 @@ type Service struct {
 }
 
 type Deps struct {
-	DB        *db.DB
-	Media     refimage.Media
-	Jobs      jobs.Enqueuer
-	Orders    Orders
-	Canceller run.Canceller
-	Logger    *slog.Logger
-	Now       func() time.Time
-	Parties   platformretention.PartyAccounts
+	DB           *db.DB
+	Media        refimage.Media
+	Jobs         jobs.Enqueuer
+	Orders       Orders
+	Canceller    run.Canceller
+	Logger       *slog.Logger
+	Now          func() time.Time
+	Parties      platformretention.PartyAccounts
+	Preservation *preservation.Module
 }
 
 func New(d Deps) *Service {
 	return &Service{
 		db: d.DB, media: d.Media, jobs: d.Jobs, orders: d.Orders, canceller: d.Canceller, logger: d.Logger, now: d.Now,
-		parties: d.Parties, gate: platformretention.NewGate(preservation.New(d.DB, d.Now), d.Parties),
+		parties: d.Parties, gate: platformretention.NewGate(d.Preservation, d.Parties),
 	}
 }
 

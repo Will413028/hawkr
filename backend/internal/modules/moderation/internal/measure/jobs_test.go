@@ -6,11 +6,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
 func TestTerminationReconcilePeriodicConfiguration(t *testing.T) {
-	periodicJobs := New(Deps{DB: &db.DB{}, Now: time.Now}).PeriodicJobs()
+	periodicJobs := New(Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now}).PeriodicJobs()
 	want := map[string]time.Duration{
 		"moderation.reconcile_terminations": time.Hour,
 	}

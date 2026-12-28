@@ -123,7 +123,7 @@
 
 一件案件的資料可不可以清，只有一個判斷：`internal/retain.ClearableAt`。起算點是「結案時間」與「該案件各處分（含已撤銷者）的申覆期限」中較晚者，加保存理由表的 `APPEAL`（184 天）；案件未結案、有待決申覆、或任何一方（檢舉人、被檢舉方、其帳號）有法律保存時不可清。申覆期限是措施建立時間加 184 天，終止合作從生效時間起算（`sanction.AppealDeadline`）。守門：`TestCaseDataIsClearableOnlyAfterEveryConditionHasPassed`、`TestCaseDataClearsAtTheLaterOfClosingAndTheAppealDeadline`、`TestAnyPartysLegalHoldKeepsTheCaseData`。
 
-`platform/preservation` 擁有跨模組的 holder holds。開案時的 `REPORT_CASE` hold 在結案 transaction 設為上述可清時間；買家或賣家提出申覆的同一交易把相關案件（申覆的處分與由它衍生的處分所屬的案件，查詢 `AppealCaseLinks`，送出、裁定、撤銷與可清判斷共用；`TestAnAppealOnTheSourceMeasureCoversTheCasesOfDerivedMeasures`）的 hold 改成不定期，裁定、撤銷或刪帳號關閉後、沒有其他待決申覆時重設回可清時間，不從裁定時間起算（`TestALateAppealKeepsTheSnapshotsUntilItIsDecided`）。措施引用同一快照時另有 `MEASURE` hold，撤銷或店家退場只更新該措施的 hold。處分的 `StoreRetired` 路徑不能縮短仍開啟案件的 hold。
+`preservation` 模組擁有跨模組的 holder holds。開案時的 `REPORT_CASE` hold 在結案 transaction 設為上述可清時間；買家或賣家提出申覆的同一交易把相關案件（申覆的處分與由它衍生的處分所屬的案件，查詢 `AppealCaseLinks`，送出、裁定、撤銷與可清判斷共用；`TestAnAppealOnTheSourceMeasureCoversTheCasesOfDerivedMeasures`）的 hold 改成不定期，裁定、撤銷或刪帳號關閉後、沒有其他待決申覆時重設回可清時間，不從裁定時間起算（`TestALateAppealKeepsTheSnapshotsUntilItIsDecided`）。措施引用同一快照時另有 `MEASURE` hold，撤銷或店家退場只更新該措施的 hold。處分的 `StoreRetired` 路徑不能縮短仍開啟案件的 hold。
 
 `moderation.purge_expired_reports` 每日清除可清案件的說明、訂單編號、附件與冪等紀錄，案件列、檢舉列、送出列與讀取紀錄（`evidence_accesses`）保留。SQL 只挑候選（已結案滿 184 天且還有資料），鎖住案件列與檢舉列後用同一個函式重新判斷（`TestPurgeCandidatesAreASupersetOfWhatTheRuleClears`、`TestPurgeConcurrentWithAppealsDoesNotDeadlock`、`TestPurgeConcurrentWithAttachmentReadsDoesNotDeadlock`）。
 

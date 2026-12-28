@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/assembly"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -150,7 +151,7 @@ func subscribeSellerPayout(bus *events.Bus, module *seller.Module) {
 
 func seedPaymentAccounts(ctx context.Context, c *sellerCommand, fake *payment.Provider, storeIDs []int64, out io.Writer) error {
 	jc := jobs.NewDiscard()
-	m := payment.New(payment.Deps{DB: c.DB, Audit: adminaudit.New(c.DB, time.Now), Events: c.Bus, Jobs: jc, Inbox: inbox.New(inbox.Deps{DB: c.DB, Jobs: jc, Now: time.Now, Logger: c.Logger}), Provider: fake, Identity: c.Identity, Now: time.Now, Logger: c.Logger})
+	m := payment.New(payment.Deps{Preservation: assembly.NewPreservation(c.DB, time.Now), DB: c.DB, Audit: adminaudit.New(c.DB, time.Now), Events: c.Bus, Jobs: jc, Inbox: inbox.New(inbox.Deps{DB: c.DB, Jobs: jc, Now: time.Now, Logger: c.Logger}), Provider: fake, Identity: c.Identity, Now: time.Now, Logger: c.Logger})
 	for _, id := range storeIDs {
 		s, err := c.Seller.Store(ctx, id)
 		if err != nil {

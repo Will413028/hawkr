@@ -211,8 +211,8 @@
    "id": "procurement-new-buyers-unchecked",
    "stack": "go",
    "file": "backend/internal/modules/procurement/adapters.go",
-   "old": "\"Sellers\": d.Sellers == nil, \"Orders\": d.Orders == nil, \"Buyers\": d.Buyers == nil, \"Media\": d.Media == nil,\n\t})\n}\n\nfunc (d WorkerDeps)",
-   "new": "\"Sellers\": d.Sellers == nil, \"Orders\": d.Orders == nil, \"Buyers\": false, \"Media\": d.Media == nil,\n\t})\n}\n\nfunc (d WorkerDeps)",
+   "old": "\"Sellers\": d.Sellers == nil, \"Orders\": d.Orders == nil, \"Buyers\": d.Buyers == nil, \"Media\": d.Media == nil, \"Preservation\": d.Preservation == nil,\n\t})\n}\n\nfunc (d WorkerDeps)",
+   "new": "\"Sellers\": d.Sellers == nil, \"Orders\": d.Orders == nil, \"Buyers\": false, \"Media\": d.Media == nil, \"Preservation\": d.Preservation == nil,\n\t})\n}\n\nfunc (d WorkerDeps)",
    "test": "internal/modules/procurement ^TestNewRejectsMissingRequiredDeps$",
    "why": "serve 缺 buyer 模組到送出一輪才失敗"
   },

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -46,14 +47,15 @@ func TestNewRefusesEachMissingModuleAndProvider(t *testing.T) {
 func TestNewRetentionRefusesEachMissingDependency(t *testing.T) {
 	t.Parallel()
 	full := func() RetentionDeps {
-		return RetentionDeps{DB: &db.DB{}, Jobs: jobs.NewDiscard(), Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+		return RetentionDeps{Preservation: &preservation.Module{}, DB: &db.DB{}, Jobs: jobs.NewDiscard(), Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	}
 	NewRetention(full())
 	for name, drop := range map[string]func(*RetentionDeps){
-		"DB":     func(d *RetentionDeps) { d.DB = nil },
-		"Jobs":   func(d *RetentionDeps) { d.Jobs = nil },
-		"Now":    func(d *RetentionDeps) { d.Now = nil },
-		"Logger": func(d *RetentionDeps) { d.Logger = nil },
+		"Preservation": func(d *RetentionDeps) { d.Preservation = nil },
+		"DB":           func(d *RetentionDeps) { d.DB = nil },
+		"Jobs":         func(d *RetentionDeps) { d.Jobs = nil },
+		"Now":          func(d *RetentionDeps) { d.Now = nil },
+		"Logger":       func(d *RetentionDeps) { d.Logger = nil },
 	} {
 		func() {
 			defer func() {

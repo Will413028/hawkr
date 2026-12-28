@@ -1,6 +1,8 @@
 package app
 
 import (
+	"slices"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
@@ -20,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
@@ -31,7 +34,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
 )
 
@@ -66,10 +68,14 @@ func modules() []migrate.Module {
 }
 
 func platformData() []migrate.Module {
-	return []migrate.Module{{Name: preservation.Schema, Dir: preservation.Migrations()}, {Name: inbox.Schema, Dir: inbox.Migrations()}, {Name: idempotency.Schema, Dir: idempotency.Migrations()}, {Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, {Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, {Name: viewerkey.Schema, Dir: viewerkey.Migrations()}}
+	return []migrate.Module{{Name: inbox.Schema, Dir: inbox.Migrations()}, {Name: idempotency.Schema, Dir: idempotency.Migrations()}, {Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, {Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, {Name: viewerkey.Schema, Dir: viewerkey.Migrations()}}
 }
 
-func migrations() []migrate.Module { return append(platformData(), modules()...) }
+func bottomModules() []migrate.Module {
+	return []migrate.Module{{Name: preservation.Schema, Dir: preservation.Migrations()}}
+}
+
+func migrations() []migrate.Module { return slices.Concat(bottomModules(), platformData(), modules()) }
 
 var apiOnly = []string{}
 

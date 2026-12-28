@@ -7,6 +7,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -23,10 +24,11 @@ type Deps struct {
 	Events *events.Bus
 	Media  sanction.Media
 
-	Identity Accounts
-	Stores   *seller.Module
-	Evidence OrderEvidence
-	Now      func() time.Time
+	Identity     Accounts
+	Stores       *seller.Module
+	Evidence     OrderEvidence
+	Now          func() time.Time
+	Preservation *preservation.Module
 }
 
 type OrderEvidence interface {
@@ -41,7 +43,7 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, retain: retain.New(d.DB, d.Now)}
+	return &Service{d: d, retain: retain.New(d.DB, d.Now, d.Preservation)}
 }
 
 func (s *Service) now() time.Time { return s.d.Now().UTC().Truncate(time.Microsecond) }

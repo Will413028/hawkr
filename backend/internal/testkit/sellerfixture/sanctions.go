@@ -8,11 +8,11 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -130,7 +130,7 @@ func holdTerminationClosed(ctx context.Context, d *db.DB, m *seller.Module, acco
 	if err != nil {
 		return err
 	}
-	registry := preservation.New(d, func() time.Time { return now })
+	registry := preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }})
 	for _, row := range rows {
 		holder := preservation.Holder{Kind: preservation.HolderMeasure, ID: row.RestrictionID}
 		if err := registry.PlaceSubject(ctx, preservation.Store(row.StoreID), holder, preservation.Until(row.StartsAt.Add(retention.AppealPeriod))); err != nil {
@@ -177,7 +177,7 @@ func RevokeSanction(ctx context.Context, d *db.DB, m *seller.Module, s Sanction,
 				return err
 			}
 			if err := db.BeforeCommit(ctx, func(ctx context.Context) error {
-				registry := preservation.New(d, func() time.Time { return now })
+				registry := preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }})
 				holder := preservation.Holder{Kind: preservation.HolderMeasure, ID: s.ID}
 				if err := registry.Release(ctx, preservation.OwnerSeller, holder); err != nil {
 					return err

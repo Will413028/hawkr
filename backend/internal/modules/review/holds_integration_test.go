@@ -9,14 +9,14 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 func (f *fixture) holdSubject(t *testing.T, subject preservation.Subject) (release func()) {
 	t.Helper()
 	ctx := context.Background()
-	registry := preservation.New(f.db, f.clock)
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: f.clock})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	if err := f.db.InTx(ctx, func(ctx context.Context) error {
 		return registry.PlaceSubject(ctx, subject, holder, preservation.Indefinite())

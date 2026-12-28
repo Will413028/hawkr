@@ -11,9 +11,9 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 func TestProfilePartialUpdateAndPendingWrites(t *testing.T) {
@@ -278,7 +278,7 @@ func TestEventsUseInjectedOccurrenceTime(t *testing.T) {
 func holdAccount(t *testing.T, fixture *fixture, accountID int64) (lift func()) {
 	t.Helper()
 	ctx := context.Background()
-	registry := preservation.New(fixture.database, time.Now)
+	registry := preservation.New(preservation.Deps{DB: fixture.database, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	must(t, fixture.database.InTx(ctx, func(ctx context.Context) error {
 		return registry.PlaceSubject(ctx, preservation.Account(accountID), holder, preservation.Indefinite())

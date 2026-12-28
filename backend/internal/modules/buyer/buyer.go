@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/visit"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -44,10 +45,11 @@ type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
 
-	Media  *media.Module
-	Jobs   *jobs.Client
-	Now    func() time.Time
-	Logger *slog.Logger
+	Media        *media.Module
+	Jobs         *jobs.Client
+	Now          func() time.Time
+	Logger       *slog.Logger
+	Preservation *preservation.Module
 }
 
 type ports struct {
@@ -59,6 +61,7 @@ type ports struct {
 	Now            func() time.Time
 	NicknameNumber func() int
 	Logger         *slog.Logger
+	Preservation   *preservation.Module
 }
 
 type Module struct {
@@ -76,12 +79,12 @@ type Module struct {
 }
 
 func New(deps Deps) *Module {
-	required.Deps("buyer.New", map[string]bool{"DB": deps.DB == nil, "Events": deps.Events == nil, "Media": deps.Media == nil, "Jobs": deps.Jobs == nil, "Now": deps.Now == nil})
+	required.Deps("buyer.New", map[string]bool{"DB": deps.DB == nil, "Events": deps.Events == nil, "Media": deps.Media == nil, "Jobs": deps.Jobs == nil, "Now": deps.Now == nil, "Preservation": deps.Preservation == nil})
 	return newModule(portsOf(deps))
 }
 
 func portsOf(d Deps) ports {
-	return ports{DB: d.DB, Events: d.Events, Media: d.Media, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger}
+	return ports{Preservation: d.Preservation, DB: d.DB, Events: d.Events, Media: d.Media, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger}
 }
 
 func newModule(deps ports) *Module {
@@ -99,20 +102,21 @@ func newModule(deps ports) *Module {
 		Logger:         deps.Logger,
 	})
 	buyers := AccountLookup(deps.DB)
-	ev := evidence.New(deps.DB, deps.Media, buyers, deps.Now, uuid.NewV7)
+	ev := evidence.New(deps.DB, deps.Preservation, deps.Media, buyers, deps.Now, uuid.NewV7)
 	restrictions := restriction.New(restriction.Deps{DB: deps.DB, Now: deps.Now})
 	return &Module{
 		profile:    profiles,
 		address:    address.New(address.Deps{DB: deps.DB, Now: deps.Now}),
 		membership: membership.New(membership.Deps{DB: deps.DB, Now: deps.Now}),
 		deletion: deletion.New(deletion.Deps{
-			DB:       deps.DB,
-			Events:   deps.Events,
-			Media:    deps.Media,
-			Evidence: ev,
-			Jobs:     deps.Jobs,
-			Buyers:   buyers,
-			Now:      deps.Now,
+			Preservation: deps.Preservation,
+			DB:           deps.DB,
+			Events:       deps.Events,
+			Media:        deps.Media,
+			Evidence:     ev,
+			Jobs:         deps.Jobs,
+			Buyers:       buyers,
+			Now:          deps.Now,
 		}),
 		evidence:    ev,
 		restriction: restrictions,

@@ -6,7 +6,7 @@
 
 ## 擁有的資料
 
-schema `buyer`（`db/schema.sql`）：`buyers`、`evidence_snapshots`、`shipping_addresses`、`favorites`、`seller_subscriptions`、`blocked_buyers`、`blocked_stores`、`visit_history`、`restrictions`。買家快照依 `capture_id` 與內容版本唯一；保全由 `internal/platform/preservation` 管理（規格 §3、§9）。
+schema `buyer`（`db/schema.sql`）：`buyers`、`evidence_snapshots`、`shipping_addresses`、`favorites`、`seller_subscriptions`、`blocked_buyers`、`blocked_stores`、`visit_history`、`restrictions`。買家快照依 `capture_id` 與內容版本唯一；保全由 `preservation` 模組管理（規格 §3、§9）。
 
 ## 發布的讀取介面
 

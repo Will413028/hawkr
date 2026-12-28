@@ -20,6 +20,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/orderno"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -482,22 +483,23 @@ func TestCalendarCoverageCheckIntegration(t *testing.T) {
 
 	capLog := &logCapture{}
 	m := newModule(ports{
-		Parties:  partyfixture.DB(d),
-		DB:       d,
-		Jobs:     stubJobs{},
-		Calendar: cal,
-		Buyers:   stubBuyers{},
-		Stores:   stubStores{},
-		Shipping: stubStores{},
-		Catalog:  stubCatalog{},
-		Cart:     stubCart{},
-		Coupon:   stubCoupon{},
-		Payments: stubPayments{},
-		Media:    mediatest.NewFake(),
-		Events:   events.NewBus(),
-		NewID:    uuid.NewV7,
-		Now:      func() time.Time { return time.Date(2026, time.December, 1, 1, 0, 0, 0, time.UTC) },
-		Logger:   slog.New(capLog),
+		Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return time.Date(2026, time.December, 1, 1, 0, 0, 0, time.UTC) }}),
+		Parties:      partyfixture.DB(d),
+		DB:           d,
+		Jobs:         stubJobs{},
+		Calendar:     cal,
+		Buyers:       stubBuyers{},
+		Stores:       stubStores{},
+		Shipping:     stubStores{},
+		Catalog:      stubCatalog{},
+		Cart:         stubCart{},
+		Coupon:       stubCoupon{},
+		Payments:     stubPayments{},
+		Media:        mediatest.NewFake(),
+		Events:       events.NewBus(),
+		NewID:        uuid.NewV7,
+		Now:          func() time.Time { return time.Date(2026, time.December, 1, 1, 0, 0, 0, time.UTC) },
+		Logger:       slog.New(capLog),
 	})
 
 	if err := m.CheckCalendarCoverage(ctx); err != nil {

@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/suppress"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
@@ -368,7 +369,7 @@ func TestSuspensionPurgesOnlyTheTokensRegisteredByThenInAJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	subscriber := purge.New(purge.Deps{DB: f.db, Accounts: f.identity, Jobs: client, Now: time.Now, Logger: slog.Default(), StoreAccounts: func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }})
+	subscriber := purge.New(purge.Deps{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: time.Now}), DB: f.db, Accounts: f.identity, Jobs: client, Now: time.Now, Logger: slog.Default(), StoreAccounts: func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }})
 	queued := func() [][]byte {
 		t.Helper()
 		args, err := jobsfixture.Args(ctx, f.db, purge.SuspendedTokensArgs{}.Kind())

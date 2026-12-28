@@ -11,9 +11,9 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -24,10 +24,11 @@ const (
 )
 
 type Deps struct {
-	DB      *db.DB
-	Jobs    jobs.Enqueuer
-	Parties retention.PartyAccounts
-	Now     func() time.Time
+	DB           *db.DB
+	Jobs         jobs.Enqueuer
+	Parties      retention.PartyAccounts
+	Now          func() time.Time
+	Preservation *preservation.Module
 }
 
 type Service struct {
@@ -36,7 +37,7 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: retention.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+	return &Service{d: d, gate: retention.NewGate(d.Preservation, d.Parties)}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }

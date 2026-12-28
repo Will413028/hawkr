@@ -65,7 +65,7 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("notification.New", map[string]bool{"DB": d.DB == nil, "Identity": d.Identity == nil, "Buyer": d.Buyer == nil, "Seller": d.Seller == nil, "Coupons": d.Coupons == nil, "Cases": d.Cases == nil, "Jobs": d.Jobs == nil, "Now": d.Now == nil, "NewID": d.NewID == nil, "Push": !d.Push.Configured(), "Mail": !d.Mail.Configured(), "Inbox": d.Inbox == nil})
+	required.Deps("notification.New", map[string]bool{"DB": d.DB == nil, "Identity": d.Identity == nil, "Buyer": d.Buyer == nil, "Seller": d.Seller == nil, "Coupons": d.Coupons == nil, "Cases": d.Cases == nil, "Jobs": d.Jobs == nil, "Now": d.Now == nil, "NewID": d.NewID == nil, "Push": !d.Push.Configured(), "Mail": !d.Mail.Configured(), "Inbox": d.Inbox == nil, "Preservation": d.Preservation == nil})
 	return newModule(portsOf(d), registry.Registry{})
 }
 
@@ -83,10 +83,11 @@ func newModule(d ports, reg app.Registry) *Module {
 	hasher := suppress.NewHasher(d.SuppressionKeys)
 	return &Module{
 		intake: intake.New(intake.Deps{
+			Preservation:  d.Preservation,
 			StoreAccounts: d.StoreAccounts,
 			DB:            d.DB, Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller, Registry: reg, Resolver: d.Resolver, Signals: dbSignals{d.DB}, Jobs: d.Jobs, Now: d.Now, NewID: d.NewID, Logger: d.Logger,
 		}),
-		purge: purge.New(purge.Deps{DB: d.DB, Accounts: d.Identity, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger, Erasable: erasableBy(d.Identity), StoreAccounts: d.StoreAccounts}),
+		purge: purge.New(purge.Deps{Preservation: d.Preservation, DB: d.DB, Accounts: d.Identity, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger, Erasable: erasableBy(d.Identity), StoreAccounts: d.StoreAccounts}),
 		app:   appSvc,
 		announce: announce.New(announce.Deps{
 			DB: d.DB, Locks: intake.Locks{Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller}, Directory: d.Directory,

@@ -5,6 +5,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/assembly"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
@@ -53,6 +54,6 @@ func subscribeRoleRevocation(d *db.DB, bus *events.Bus, id *identity.Module, jc 
 	canceler := social.NewScheduleCanceler(social.ScheduleCancelerDeps{DB: d, Events: bus, Now: time.Now})
 	revocation := delegation.NewRoleRevocation(delegation.RoleRevocationDeps{DB: d, Events: bus, Identity: id, Social: canceler, NewID: uuid.NewV7, Now: time.Now, Logger: log})
 	events.Subscribe(bus, revocation.OnAdminRoleRevoked)
-	notices := notification.NewDelegationNotices(notification.DelegationNoticesDeps{DB: d, Jobs: jc, Now: time.Now, NewID: uuid.NewV7})
+	notices := notification.NewDelegationNotices(notification.DelegationNoticesDeps{Preservation: assembly.NewPreservation(d, time.Now), DB: d, Jobs: jc, Now: time.Now, NewID: uuid.NewV7})
 	events.Subscribe(bus, notices.OnDelegationSessionEnded)
 }

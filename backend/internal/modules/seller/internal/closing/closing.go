@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
@@ -20,7 +21,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -37,22 +37,23 @@ type Payment interface {
 }
 
 type Deps struct {
-	DB          *db.DB
-	Events      *events.Bus
-	Jobs        jobs.Enqueuer
-	Identity    Identity
-	Suspensions *suspension.Service
-	Payment     Payment
-	Now         func() time.Time
+	DB           *db.DB
+	Events       *events.Bus
+	Jobs         jobs.Enqueuer
+	Identity     Identity
+	Suspensions  *suspension.Service
+	Payment      Payment
+	Now          func() time.Time
+	Preservation *preservation.Module
 }
 
 type Service struct {
 	d    Deps
-	pres *preservation.Registry
+	pres *preservation.Module
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, pres: preservation.New(d.DB, d.Now)}
+	return &Service{d: d, pres: d.Preservation}
 }
 
 func (s *Service) now() time.Time { return s.d.Now().UTC().Truncate(time.Microsecond) }

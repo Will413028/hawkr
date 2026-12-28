@@ -7,18 +7,18 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 type Retainer struct {
 	db   *db.DB
-	pres *preservation.Registry
+	pres *preservation.Module
 	now  func() time.Time
 }
 
-func New(database *db.DB, now func() time.Time) *Retainer {
-	return &Retainer{db: database, pres: preservation.New(database, now), now: now}
+func New(database *db.DB, now func() time.Time, pres *preservation.Module) *Retainer {
+	return &Retainer{db: database, pres: pres, now: now}
 }
 
 type OrderTarget struct {

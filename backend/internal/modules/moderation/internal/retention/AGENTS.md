@@ -9,5 +9,5 @@
 - 鎖的必要條件：新檢舉在凍結時已因 `CapChatRead` 被擋，鎖擋的是凍結前返回的重送與對進行中案件的補充。
 - 買家檢舉人同理以 `Buyer.LockNotClosed` 與 `OnBuyerDeleted` 序列化（`TestClosedBuyerCannotSubmitAsReporter`），買家沒有凍結前的擋，鎖是唯一守門。
 - 可不可以清只問 `retain.ClearableAt`（起算點、待決申覆、法律保存），SQL 只挑候選、鎖內重驗，不另寫期限條件（`TestPurgeCandidatesAreASupersetOfWhatTheRuleClears`）。帳號刪除與店家退場不清說明與附件。
-- 證據快照與其 SECURE 媒體副本不由此套件清除；`platform/preservation` 管理 holder，owner cleanup 在無 active hold 後刪快照。此套件只清 `report_submissions` 的說明與訂單編號（記 `cleared_at`）、附件參照、冪等紀錄與每日計數列，檢舉列、送出列、讀取紀錄及 reporter ID 留著（`TestDescriptionsAreClearedWithTheSnapshots`、`TestStoreRetirementDropsStoreReporterRequestsButKeepsTheDescriptions`）。
+- 證據快照與其 SECURE 媒體副本不由此套件清除；`preservation` 模組管理 holder，owner cleanup 在無 active hold 後刪快照。此套件只清 `report_submissions` 的說明與訂單編號（記 `cleared_at`）、附件參照、冪等紀錄與每日計數列，檢舉列、送出列、讀取紀錄及 reporter ID 留著（`TestDescriptionsAreClearedWithTheSnapshots`、`TestStoreRetirementDropsStoreReporterRequestsButKeepsTheDescriptions`）。
 - `submission_evidence` 與說明同時清：列留著、清掉檔案參照，同 transaction 呼叫 media `MarkDeleted`（`TestReportAttachmentsAreClearedOnlyByTheRetentionPeriod`、`TestARetiredStoreReportersAttachmentsAreKept`）。結案設到期日涵蓋每一種快照擁有者（`TestClosingAProductOrStoreCaseExpiresItsSnapshotHolds`）。

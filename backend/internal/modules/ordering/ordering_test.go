@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -122,21 +123,22 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 	t.Parallel()
 	full := func() ports {
 		return ports{
-			DB:       &db.DB{},
-			Jobs:     stubJobs{},
-			Calendar: stubCalendar{},
-			Buyers:   stubBuyers{},
-			Stores:   stubStores{},
-			Shipping: stubStores{},
-			Parties:  platformretention.PartyAccounts{Buyers: noAccounts, Stores: noAccounts},
-			Catalog:  stubCatalog{},
-			Cart:     stubCart{},
-			Coupon:   stubCoupon{},
-			Payments: stubPayments{},
-			Media:    mediatest.NewFake(),
-			Events:   events.NewBus(),
-			NewID:    uuid.NewV7,
-			Now:      time.Now,
+			Preservation: &preservation.Module{},
+			DB:           &db.DB{},
+			Jobs:         stubJobs{},
+			Calendar:     stubCalendar{},
+			Buyers:       stubBuyers{},
+			Stores:       stubStores{},
+			Shipping:     stubStores{},
+			Parties:      platformretention.PartyAccounts{Buyers: noAccounts, Stores: noAccounts},
+			Catalog:      stubCatalog{},
+			Cart:         stubCart{},
+			Coupon:       stubCoupon{},
+			Payments:     stubPayments{},
+			Media:        mediatest.NewFake(),
+			Events:       events.NewBus(),
+			NewID:        uuid.NewV7,
+			Now:          time.Now,
 		}
 	}
 	for name, mutate := range map[string]func(*ports){

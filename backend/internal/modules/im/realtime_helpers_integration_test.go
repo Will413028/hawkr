@@ -18,12 +18,13 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/live"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 )
 
 const guard = 30 * time.Second
 
 func (f *fixture) newModule(cfg im.LiveConfig) *im.Module {
-	ports := im.PortsOf(im.Deps{DB: f.db, Events: f.bus, NewID: uuid.NewV7, Now: f.clock, Logger: slog.New(slog.NewTextHandler(&strings.Builder{}, nil))})
+	ports := im.PortsOf(im.Deps{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: f.clock}), DB: f.db, Events: f.bus, NewID: uuid.NewV7, Now: f.clock, Logger: slog.New(slog.NewTextHandler(&strings.Builder{}, nil))})
 	ports.Jobs, ports.Media, ports.Buyers, ports.Stores, ports.Orders, ports.Parties, ports.Live = f.jobs, f.media, f.buyers, f.stores, f.orders, partyfixture.DB(f.db), cfg
 	return im.NewForTest(ports)
 }

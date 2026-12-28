@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/account/accountconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/grpcclient"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -50,8 +51,9 @@ func setup(t *testing.T) *fixture {
 	bus := events.NewBus()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	f.m = identity.New(identity.Deps{
-		Jobs: jobs.NewDiscard(),
-		DB:   d, Events: bus, Providers: identity.Providers{},
+		Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}),
+		Jobs:         jobs.NewDiscard(),
+		DB:           d, Events: bus, Providers: identity.Providers{},
 		Now: time.Now, Logger: log,
 	})
 	mux := http.NewServeMux()

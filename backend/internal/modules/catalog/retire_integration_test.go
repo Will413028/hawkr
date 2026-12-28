@@ -8,9 +8,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -103,7 +102,7 @@ func TestAHeldRetiredStoreKeepsItsProductsUntilTheHoldIsLifted(t *testing.T) {
 	f := newProductFixture(t)
 	retired, account := f.store()
 	f.create(retired, account, f.input("退場"))
-	registry := preservation.New(f.d, time.Now)
+	registry := preservation.New(preservation.Deps{DB: f.d, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	if err := f.d.InTx(f.ct, func(ctx context.Context) error {
 		return registry.PlaceSubject(ctx, preservation.Store(retired), holder, preservation.Indefinite())

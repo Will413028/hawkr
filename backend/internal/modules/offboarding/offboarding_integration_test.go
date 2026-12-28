@@ -27,7 +27,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -134,18 +133,18 @@ func setup(t *testing.T) *fixture { return setupWith(t) }
 
 func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(append([]migrate.Module{sellerfixture.MediaMigration(), {Name: "identity", Dir: identity.Migrations()}, {Name: "buyer", Dir: buyer.Migrations()}, {Name: "seller", Dir: seller.Migrations()}, sellerfixture.PaymentMigration(), {Name: "offboarding", Dir: Migrations()}, {Name: preservation.Schema, Dir: preservation.Migrations()}}, extra...)...))
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(append([]migrate.Module{sellerfixture.MediaMigration(), {Name: "identity", Dir: identity.Migrations()}, {Name: "buyer", Dir: buyer.Migrations()}, {Name: "seller", Dir: seller.Migrations()}, sellerfixture.PaymentMigration(), {Name: "offboarding", Dir: Migrations()}, sellerfixture.PreservationMigration()}, extra...)...))
 	bus := events.NewBus()
 	sellerfixture.FillStoreSubscribers(bus)
 	queue := &testQueue{}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
+	id := identity.New(identity.Deps{Preservation: sellerfixture.Preservation(d, time.Now), Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
 	owners := sellerfixture.NewProviders(t, d, time.Now, log)
-	b := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
+	b := buyer.New(buyer.Deps{Preservation: sellerfixture.Preservation(d, time.Now), DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
 	events.Subscribe(bus, b.OnAccountErasable)
 	kycMAC := sealtest.MAC(t)
 	orders := &testOrders{}
-	sl := seller.New(seller.Deps{Buyer: b, KYCMAC: kycMAC, DB: d, Events: bus, Identity: id, Now: time.Now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, owners.Jobs, time.Now, log), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
+	sl := seller.New(seller.Deps{Preservation: sellerfixture.Preservation(d, time.Now), Buyer: b, KYCMAC: kycMAC, DB: d, Events: bus, Identity: id, Now: time.Now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, owners.Jobs, time.Now, log), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
 	m := newModule(ports{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now})
 	return &fixture{db: d, identity: id, buyer: b, seller: sl, orders: orders, module: m, queue: queue, bus: bus}
 }
@@ -229,11 +228,8 @@ func TestAHeldAccountKeepsBuyerDataUntilTheHoldEnds(t *testing.T) {
 	if err := f.buyer.AddFavorite(ctx, buyerID, uuid.NewV7()); err != nil {
 		t.Fatal(err)
 	}
-	registry := preservation.New(f.db, time.Now)
-	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
-	if err := f.db.InTx(ctx, func(ctx context.Context) error {
-		return registry.PlaceSubject(ctx, preservation.Account(id), holder, preservation.Indefinite())
-	}); err != nil {
+	holderID := uuid.NewV7()
+	if err := sellerfixture.HoldAccount(ctx, f.db, id, holderID); err != nil {
 		t.Fatal(err)
 	}
 	if state, err := f.module.Request(ctx, RequestInput{AccountID: id, Requester: AccountOwner}); err != nil || state != Completed {
@@ -255,9 +251,7 @@ func TestAHeldAccountKeepsBuyerDataUntilTheHoldEnds(t *testing.T) {
 	if email, favorites, name := kept(); !email || favorites != 1 || !name {
 		t.Fatalf("保存中的帳號資料要留著：email=%v favorites=%d name=%v", email, favorites, name)
 	}
-	if err := f.db.InTx(ctx, func(ctx context.Context) error {
-		return registry.Release(ctx, preservation.OwnerIdentity, holder)
-	}); err != nil {
+	if err := sellerfixture.ReleaseAccount(ctx, f.db, holderID); err != nil {
 		t.Fatal(err)
 	}
 	f.erase(t, id, buyerID)

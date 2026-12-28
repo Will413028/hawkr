@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 )
 
 func TestNewPanicsWithoutValidityWhenATypeDeclaresStillValid(t *testing.T) {
@@ -16,5 +17,5 @@ func TestNewPanicsWithoutValidityWhenATypeDeclaresStillValid(t *testing.T) {
 			t.Errorf("預期建構時 panic 並指出型別與 Validity，得到 %v", r)
 		}
 	}()
-	newModule(ports{}, registry.Registry{})
+	newModule(ports{Preservation: &preservation.Module{}}, registry.Registry{})
 }

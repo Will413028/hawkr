@@ -393,6 +393,8 @@ func use() { _ = other }
 
 var directHoldReads = []string{"HeldSubjects", "HeldParties"}
 
+const holdOwnerModule = "preservation"
+
 var directSnapshotHoldReads = []string{"HeldSet", "Unheld"}
 
 var measureHoldReaders = []string{"modules/seller/internal/closing/closing.go"}
@@ -419,6 +421,9 @@ func TestModulesReadHoldsOnlyThroughTheirDeclarations(t *testing.T) {
 	root := moduleRoot(t)
 	seen := 0
 	for _, module := range moduleNames(t, root) {
+		if module == holdOwnerModule {
+			continue
+		}
 		moduleSources(t, root, module, func(path string, src []byte) {
 			if !strings.HasSuffix(path, ".go") {
 				return

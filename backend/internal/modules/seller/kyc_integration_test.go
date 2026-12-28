@@ -25,6 +25,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -990,7 +991,7 @@ func TestStartupChecksThatEveryKeyReferencedByTheDatabaseIsConfigured(t *testing
 	modWith := func(macSpec string) *Module {
 		mac, err := seal.ParseMAC(macSpec)
 		must(t, err)
-		return NewForTest(Ports{Parties: partyfixture.DB(f.db), DB: f.db, Events: f.bus, Jobs: f.jobs, Identity: f.identity, Media: f.media, Buyer: f.buyers, KYCMAC: mac, Registry: f.registry, Payment: f.payments,
+		return NewForTest(Ports{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }}), Parties: partyfixture.DB(f.db), DB: f.db, Events: f.bus, Jobs: f.jobs, Identity: f.identity, Media: f.media, Buyer: f.buyers, KYCMAC: mac, Registry: f.registry, Payment: f.payments,
 			Now: func() time.Time { return f.now }, StoreCode: func(time.Time) (int64, error) { return 0, errors.New("unused") }})
 	}
 	oldMAC := "test1:" + b64("test-kyc-hash-hmac-key-000000001")
@@ -1858,7 +1859,8 @@ func TestKYCDocumentRejectsAPublicTokenWithTheMediaVisibilityMismatch(t *testing
 	fake := mediatest.NewFake()
 	fake.Staged = map[string]media.Visibility{"public-doc": media.VisibilityPublic, "secure-doc": media.VisibilitySecure}
 	m := NewForTest(Ports{
-		Parties: partyfixture.DB(f.db), DB: f.db, Events: f.bus, Jobs: f.jobs, Identity: f.identity, Media: fake, Buyer: f.buyers, KYCMAC: sealtest.MAC(t), Payment: f.payments, Registry: f.registry,
+		Preservation: preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }}),
+		Parties:      partyfixture.DB(f.db), DB: f.db, Events: f.bus, Jobs: f.jobs, Identity: f.identity, Media: fake, Buyer: f.buyers, KYCMAC: sealtest.MAC(t), Payment: f.payments, Registry: f.registry,
 		Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 	in := companyDraft(accountID, taxIDOne)

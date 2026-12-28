@@ -8,8 +8,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 func (f *fixture) snapshotsOf(t *testing.T, m sanction) int64 {
@@ -19,7 +19,7 @@ func (f *fixture) snapshotsOf(t *testing.T, m sanction) int64 {
 
 func (f *fixture) placeHold(t *testing.T, subject preservation.Subject) preservation.Holder {
 	t.Helper()
-	registry := preservation.New(f.db, func() time.Time { return f.now })
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {
 		return registry.PlaceSubject(ctx, subject, holder, preservation.Indefinite())
@@ -29,7 +29,7 @@ func (f *fixture) placeHold(t *testing.T, subject preservation.Subject) preserva
 
 func (f *fixture) liftHold(t *testing.T, owner preservation.Owner, holder preservation.Holder) {
 	t.Helper()
-	registry := preservation.New(f.db, func() time.Time { return f.now })
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }})
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {
 		return registry.Release(ctx, owner, holder)
 	}))

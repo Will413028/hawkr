@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -92,7 +93,7 @@ func TestListFollowedStoreProductsReturnsOnlyFollowedStoresProducts(t *testing.T
 		t.Fatal(err)
 	}
 	ports := httpbuyer.Ports{Followed: httpbuyer.FollowedProducts{
-		Follows: buyer.New(buyer.Deps{Events: events.NewBus(), Media: &media.Module{}, Jobs: jobs.NewDiscard(), DB: w.DB, Now: time.Now, Logger: log}), Catalog: w.Module, Cards: presenter, Now: w.Now,
+		Follows: buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: w.DB, Now: time.Now}), Events: events.NewBus(), Media: &media.Module{}, Jobs: jobs.NewDiscard(), DB: w.DB, Now: time.Now, Logger: log}), Catalog: w.Module, Cards: presenter, Now: w.Now,
 	}}
 	var u nothing
 	app, err := httpbuyer.NewApp(feedModule{account: account, buyerID: buyerID}, characterize.Images(t), ports, characterize.Stats(t),

@@ -11,10 +11,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/evidence"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -25,7 +25,7 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 func TestPlaceOnMissingSnapshotFails(t *testing.T) {
 	t.Parallel()
 	database := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "preservation", Dir: preservation.Migrations()}))
-	registry := preservation.New(database, func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) })
+	registry := preservation.New(preservation.Deps{DB: database, Now: func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) }})
 	snapshotID := uuid.NewV7()
 	holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: uuid.NewV7()}
 	holds := evidence.Holds[preservation.Owner, preservation.Holder]{Registry: registry, Owner: preservation.OwnerSocial, Lock: func(context.Context, uuid.UUID) error {
@@ -49,7 +49,7 @@ func TestPlaceOnMissingSnapshotFails(t *testing.T) {
 func TestMatchReviewHolderCanBePlacedQueriedAndReleased(t *testing.T) {
 	t.Parallel()
 	database := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "preservation", Dir: preservation.Migrations()}))
-	registry := preservation.New(database, func() time.Time { return time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC) })
+	registry := preservation.New(preservation.Deps{DB: database, Now: func() time.Time { return time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC) }})
 	snapshotID := uuid.NewV7()
 	holder := preservation.Holder{Kind: preservation.HolderMatchReview, ID: uuid.NewV7()}
 	if err := database.InTx(context.Background(), func(ctx context.Context) error {
@@ -98,7 +98,7 @@ func TestHeldPartiesKeepsStoreAndAccountHoldsApart(t *testing.T) {
 	t.Parallel()
 	database := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "preservation", Dir: preservation.Migrations()}))
 	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	registry := preservation.New(database, func() time.Time { return now })
+	registry := preservation.New(preservation.Deps{DB: database, Now: func() time.Time { return now }})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	var stores, accounts map[int64]bool
 	if err := database.InTx(context.Background(), func(ctx context.Context) error {
