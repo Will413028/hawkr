@@ -43,9 +43,6 @@ func measureRevokedNotified(e moderation.MeasureRevoked) bool {
 }
 
 func buyerMeasureEndedNotified(e moderation.BuyerMeasureEnded) bool {
-	if e.Kind == moderation.BuyerContentTakedown && !e.ContentVisible {
-		return false
-	}
 	return e.Cause != moderation.BuyerMeasureAccountClosed && e.Reason != moderation.RevokeAppealAccepted
 }
 
@@ -61,7 +58,7 @@ func buyerMeasureCreatedIntent(e moderation.BuyerMeasureCreated) (name string, p
 		return "", nil, err
 	}
 	return "content_hidden", registry.ContentHiddenParams{
-		SanctionID: e.MeasureID, EnforcementID: e.MeasureID, BuyerID: e.BuyerID, Source: source, Category: e.Category, AppealDeadline: *e.AppealDeadline, OccurredAt: e.OccurredAt,
+		EnforcementID: e.MeasureID, BuyerID: e.BuyerID, Source: source, Category: e.Category, AppealDeadline: *e.AppealDeadline, OccurredAt: e.OccurredAt,
 	}, nil
 }
 
@@ -76,8 +73,8 @@ func buyerMeasureEndedIntent(e moderation.BuyerMeasureEnded) (name string, param
 	if err != nil {
 		return "", nil, err
 	}
-	return "content_restored", registry.ContentRestoredParams{
-		SanctionID: e.MeasureID, EnforcementID: e.MeasureID, BuyerID: e.BuyerID, Source: source, OccurredAt: e.OccurredAt,
+	return "content_hide_lifted", registry.ContentHideLiftedParams{
+		EnforcementID: e.MeasureID, BuyerID: e.BuyerID, Source: source, OccurredAt: e.OccurredAt,
 	}, nil
 }
 

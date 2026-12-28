@@ -707,7 +707,7 @@ export const ListOwnStoreReviewsResponseSchema: GenMessage<ListOwnStoreReviewsRe
  */
 export const ReviewPublicService: GenService<{
   /**
-   * ListProductReviews 列出商品的公開評價，新到舊（建立時間，相同時以 ID 排序）。公開可讀：沒有未還原的平台隱藏、作者仍在營運中。
+   * ListProductReviews 列出商品的公開評價，新到舊（建立時間，相同時以 ID 排序）。公開可讀：本文沒有被平台下架、作者仍在營運中。
    * 帶登入憑證時套用觀看者的封鎖，過濾在分頁之前，所以一頁可以少於 page_size，結束只看 next_page_token。可以用 rating 與 with_images 篩選；
    * page_token 只能用在同一組 product_id 與篩選。商品沒有評價是空的一頁。
    *
@@ -739,7 +739,7 @@ export const ReviewPublicService: GenService<{
     output: typeof GetStoreReviewStatsResponseSchema;
   },
   /**
-   * GetProductReviewStats 是商品的評價統計：公開可讀的評價數與平均（與 ListProductReviews 同一個公開述詞：沒有未還原的平台隱藏、作者仍在營運中）。
+   * GetProductReviewStats 是商品的評價統計：公開可讀的評價數與平均（與 ListProductReviews 同一個公開述詞：本文沒有被平台下架、作者仍在營運中）。
    * 統計不依觀看者過濾，不套封鎖。商品沒有評價（或商品不存在）是 count 0、average 0，不是 not_found。
    *
    * @generated from rpc hawkr.review.v1alpha1.ReviewPublicService.GetProductReviewStats

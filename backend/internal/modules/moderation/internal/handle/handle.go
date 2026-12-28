@@ -119,7 +119,7 @@ func validateAction(in model.DecideInput) (model.DecideInput, error) {
 	if in.Action == model.ActionTakedown && !in.Category.Assessable() {
 		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideCategoryNotForAction()).On("Category")
 	}
-	if in.Action != model.ActionTakedown && !in.Action.BuyerContentCategoryAllowed(in.Category) {
+	if in.Action != model.ActionTakedown && !in.Category.CommunityAssessable() {
 		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideCategoryNotForAction()).On("Category")
 	}
 	if in.Submission != nil && in.Action != model.ActionTakedown {
@@ -128,8 +128,8 @@ func validateAction(in model.DecideInput) (model.DecideInput, error) {
 	if in.Text == "" {
 		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideReasonRequired()).On("Text")
 	}
-	if utf8.RuneCountInString(in.Text) > model.MaxTextRunes {
-		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideReasonTooLong(text.DecideReasonTooLongArgs{Max: model.MaxTextRunes})).On("Text")
+	if utf8.RuneCountInString(in.Text) > sanction.StatementMaxRunes {
+		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideReasonTooLong(text.DecideReasonTooLongArgs{Max: sanction.StatementMaxRunes})).On("Text")
 	}
 	if !slices.Contains(sanction.SeverityValues(), sanction.Severity(in.Severity)) {
 		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideSeverityInvalid()).On("Severity")
@@ -326,11 +326,10 @@ func errCaseModified() error {
 }
 
 type applied struct {
-	lockCase    func(context.Context) error
-	storeID     int64
-	measureID   *uuid.UUID
-	evidenceRef *contentkind.EvidenceSnapshotRef
-	evidence    *caseEvidence
+	lockCase  func(context.Context) error
+	storeID   int64
+	measureID *uuid.UUID
+	evidence  *caseEvidence
 }
 
 type caseEvidence struct {
@@ -425,7 +424,7 @@ func (s *Service) buyerTakedown(ctx context.Context, q *store.Queries, c model.C
 	if err != nil {
 		return err
 	}
-	res.measureID, res.evidenceRef = &created.Measure.ID, content.EvidenceRef
+	res.measureID = &created.Measure.ID
 	return nil
 }
 
@@ -607,7 +606,7 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 	if err != nil {
 		return err
 	}
-	res.storeID, res.measureID, res.evidenceRef = storeID, &created.Measure.ID, evidenceRef
+	res.storeID, res.measureID = storeID, &created.Measure.ID
 	return nil
 }
 

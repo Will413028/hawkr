@@ -143,7 +143,7 @@ type limiterCall struct {
 	window time.Duration
 }
 
-func (l *limiterFake) Allow(limits ...Limit) (bool, time.Duration) {
+func (l *limiterFake) Allow(limits ...rpc.Limit) (bool, time.Duration) {
 	for _, lim := range limits {
 		l.calls = append(l.calls, limiterCall{lim.Key, lim.Quota, lim.Window})
 	}

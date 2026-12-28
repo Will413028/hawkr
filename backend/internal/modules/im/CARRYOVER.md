@@ -10,7 +10,7 @@ im-service 的每個機制，搬進來時都重新判斷過（遷移計畫「模
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
 |---|---|---|---|---|
-| M1 對話、訊息 ID 是 TSID bigint，`messages.id` 同時是歷史游標 | Java 或別的服務拿對話或訊息 ID 當鍵 | 不成立：只有 `chat.message.sent` 的 `message_id`、`conversation_id` 進推播 data，沒有別的服務查實體 | 實體主鍵用應用層產生的 UUIDv7（row-identity ADR）；游標用有序的序號 | 改：`conversations.id`、`messages.id`、`hides.id` 是 UUIDv7；`buyer_id`、`store_id` 維持 bigint（外部業務鍵）；訊息游標是對話內的 `seq` |
+| M1 對話、訊息 ID 是 TSID bigint，`messages.id` 同時是歷史游標 | Java 或別的服務拿對話或訊息 ID 當鍵 | 不成立：只有 `chat.message.sent` 的 `message_id`、`conversation_id` 進推播 data，沒有別的服務查實體 | 實體主鍵用應用層產生的 UUIDv7（row-identity ADR）；游標用有序的序號 | 改：`conversations.id`、`messages.id` 是 UUIDv7；`buyer_id`、`store_id` 維持 bigint（外部業務鍵）；訊息游標是對話內的 `seq` |
 | M2 房名 `b<buyerID>_s<storeID>` 字串，同時是路由、授權、鎖鍵與對外 ID | 一對買賣雙方要有唯一的對話 | 成立，但不需要字串 | 對話是 `(buyer_id, store_id)` 的唯一列，授權以對話 ID＋session 的一方判斷 | 改：刪 `room_id`，`UNIQUE (buyer_id, store_id)`；送出與讀取以對話 ID 授權，不是該對話的一方回 NotFound（ID6）；同一個數字同時是 buyer_id 與 store_id 時不會串到另一個身分空間 |
 | M3 訊息順序：`pg_advisory_xact_lock(hashtext(room_id))`＋`MAX(seq_id)+1`、`UNIQUE(room_id, seq_id)` | 每個對話的訊息要有連續、唯一的序號，斷線補洞靠它 | 成立；但 32 位元雜湊鎖碰撞時會讓不相干的房間互等 | 單一 DB 在對話列上遞增計數取序 | 改：`AllocateSeq` 一句 `INSERT … ON CONFLICT DO UPDATE` 建立對話、配發 `last_seq`、同時推進寄件人的已讀游標；鎖的是對話列本身；rollback 時 `last_seq` 跟著回滾，seq 沒有空洞（2b 的補洞依賴它） |
 | M4 Redis：封鎖讀取（`block:out:`／`block:in:`）、`im:account:deleted:<id>` 標記（fail-open、無 TTL）、同步速率限制、WS ticket | 送出要即時的封鎖與刪帳資料 | 不成立：封鎖在 buyer、seller 的 DB，刪帳與退場的事實在 buyer、seller（A6-3c 起，不再複製進 im），單體同一個資料庫 | 同庫用擁有者的 API；查詢失敗就整個操作失敗（fail-closed） | 改：封鎖用 `buyer.IsBlockingStore`、`seller.StoreBlocksBuyer`；停用用 `buyer.pub_closed_buyers()`、`seller.pub_retired_stores()`（G4 的 `PartyInactive`）與 `Send` 的守門鎖；刪除 Redis 依賴；速率限制與 WS ticket 屬 A6-2b、A6-5 |
@@ -104,7 +104,7 @@ im-service 的每個機制，搬進來時都重新判斷過（遷移計畫「模
 
 資料沒有搬移（系統從未上線），schema 是新的 baseline。
 
-- 表：`conversations`（UUIDv7、`UNIQUE (buyer_id, store_id)`、`last_seq` 與兩個已讀游標、無 `room_id`、無預覽欄位、無未讀計數欄、無 `order_no` 綁定）、`messages`（`seq`、`sender_kind`、`message_type`、`erased_at`；無 `receiver_id`、`is_read`、`deleted_at`、`preview_text`、`hidden_at`）、`hides`。
+- 表：`conversations`（UUIDv7、`UNIQUE (buyer_id, store_id)`、`last_seq` 與兩個已讀游標、無 `room_id`、無預覽欄位、無未讀計數欄、無 `order_no` 綁定）、`messages`（`seq`、`sender_kind`、`message_type`、`erased_at`；無 `receiver_id`、`is_read`、`deleted_at`、`preview_text`、`hidden_at`）、`content_takedowns`。
 - 儲存的代碼（`sender_kind`、`message_type`）是 UPPER_SNAKE（`BUYER`、`STORE`、`TEXT`、`IMAGE`），依 ADR 2026-09-25-codemeta-retirement D3 與 `TestStoredCodesInChecksAreUpperSnake`。
 - 送出把寄件人自己那一方標成已讀；讀取方法不改任何狀態。
 - 停業只有 `CLOSED` 算；停權的訂單例外與封鎖的例外是同一個「進行中」判定；首則訊息買家與店家都能開啟（W5）。

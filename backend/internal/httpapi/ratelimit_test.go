@@ -16,7 +16,6 @@ import (
 	mediaconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1/mediav1alpha1connect"
 	notificationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1/notificationv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 )
 
 func TestVisitorSubjectAggregatesIPv6(t *testing.T) {
@@ -65,26 +64,26 @@ func TestAccountLimiterUsesTheWindowOfEachCall(t *testing.T) {
 	now := time.Date(2026, 10, 3, 0, 0, 0, 0, time.UTC)
 	l := newAccountLimiter(func() time.Time { return now })
 	for range 5 {
-		if ok, _ := l.Allow(httpseller.Limit{Key: "submit|7", Quota: 5, Window: time.Hour}); !ok {
+		if ok, _ := l.Allow(rpc.Limit{Key: "submit|7", Quota: 5, Window: time.Hour}); !ok {
 			t.Fatal("額度內的請求被擋下")
 		}
 	}
-	ok, wait := l.Allow(httpseller.Limit{Key: "submit|7", Quota: 5, Window: time.Hour})
+	ok, wait := l.Allow(rpc.Limit{Key: "submit|7", Quota: 5, Window: time.Hour})
 	if ok || wait != time.Hour {
 		t.Fatalf("ok=%v wait=%v", ok, wait)
 	}
-	if ok, _ := l.Allow(httpseller.Limit{Key: "submit|8", Quota: 5, Window: time.Hour}); !ok {
+	if ok, _ := l.Allow(rpc.Limit{Key: "submit|8", Quota: 5, Window: time.Hour}); !ok {
 		t.Fatal("別的帳號被這個帳號的計數影響")
 	}
-	if ok, _ := l.Allow(httpseller.Limit{Key: "lookup|7", Quota: 5, Window: time.Minute}); !ok {
+	if ok, _ := l.Allow(rpc.Limit{Key: "lookup|7", Quota: 5, Window: time.Minute}); !ok {
 		t.Fatal("同一個帳號的另一個方法被影響")
 	}
 	now = now.Add(rateWindow + time.Second)
-	if ok, wait := l.Allow(httpseller.Limit{Key: "submit|7", Quota: 5, Window: time.Hour}); ok || wait <= 0 || wait > time.Hour {
+	if ok, wait := l.Allow(rpc.Limit{Key: "submit|7", Quota: 5, Window: time.Hour}); ok || wait <= 0 || wait > time.Hour {
 		t.Fatalf("入口的一分鐘窗過後，一小時的額度不該歸零：ok=%v wait=%v", ok, wait)
 	}
 	now = now.Add(time.Hour)
-	if ok, _ := l.Allow(httpseller.Limit{Key: "submit|7", Quota: 5, Window: time.Hour}); !ok {
+	if ok, _ := l.Allow(rpc.Limit{Key: "submit|7", Quota: 5, Window: time.Hour}); !ok {
 		t.Fatal("時間窗過了應該重新計數")
 	}
 }
@@ -93,18 +92,18 @@ func TestAccountLimiterFailsClosedWhenTheTableIsFull(t *testing.T) {
 	now := time.Date(2026, 10, 3, 0, 0, 0, 0, time.UTC)
 	l := newAccountLimiter(func() time.Time { return now })
 	for i := range maxRateKeys {
-		if ok, _ := l.Allow(httpseller.Limit{Key: fmt.Sprintf("flood-%d", i), Quota: 5, Window: time.Hour}); !ok {
+		if ok, _ := l.Allow(rpc.Limit{Key: fmt.Sprintf("flood-%d", i), Quota: 5, Window: time.Hour}); !ok {
 			t.Fatal("表還沒滿就被拒絕")
 		}
 	}
-	if ok, wait := l.Allow(httpseller.Limit{Key: "newcomer", Quota: 5, Window: time.Hour}); ok || wait <= 0 {
+	if ok, wait := l.Allow(rpc.Limit{Key: "newcomer", Quota: 5, Window: time.Hour}); ok || wait <= 0 {
 		t.Fatalf("表滿了，新的帳號應該被拒絕：ok=%v wait=%v", ok, wait)
 	}
-	if ok, _ := l.Allow(httpseller.Limit{Key: "flood-0", Quota: 5, Window: time.Hour}); !ok {
+	if ok, _ := l.Allow(rpc.Limit{Key: "flood-0", Quota: 5, Window: time.Hour}); !ok {
 		t.Fatal("既有的帳號不該被拒絕")
 	}
 	now = now.Add(time.Hour)
-	if ok, _ := l.Allow(httpseller.Limit{Key: "newcomer", Quota: 5, Window: time.Hour}); !ok {
+	if ok, _ := l.Allow(rpc.Limit{Key: "newcomer", Quota: 5, Window: time.Hour}); !ok {
 		t.Fatal("時間窗過了，過期的列清掉之後新的帳號應該可以計數")
 	}
 	ip := newRateLimiter(func() time.Time { return now })

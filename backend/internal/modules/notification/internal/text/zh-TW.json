@@ -317,8 +317,8 @@
       "message": "你的內容已被隱藏",
       "description": "標題：作者的內容被隱藏（content_hidden 型別）。"
     },
-    "content_restored.body": {
-      "message": "你的{source}已於 {time} 恢復顯示。",
+    "content_hide_lifted.body": {
+      "message": "平台已於 {time} 解除對你{source}的隱藏。",
       "params": {
         "source": {
           "type": "string"
@@ -329,9 +329,9 @@
       },
       "description": "內文：source 是來源（content_source.*）。"
     },
-    "content_restored.title": {
-      "message": "你的內容已恢復顯示",
-      "description": "標題：作者的內容被還原（content_restored 型別）。"
+    "content_hide_lifted.title": {
+      "message": "內容隱藏已解除",
+      "description": "標題：作者內容的隱藏被解除（content_hide_lifted 型別）。"
     },
     "content_source.message": {
       "message": "聊天訊息",

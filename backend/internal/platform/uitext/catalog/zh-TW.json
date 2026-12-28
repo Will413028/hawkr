@@ -453,7 +453,7 @@
     },
     "common.SubjectKind.SUBJECT_KIND_PRODUCT": {
       "message": "商品",
-      "description": "SubjectKind 是被檢舉與被處分對象的種類。內容下架只收社群內容、聊天訊息、評價回覆與商品，其餘由伺服器拒絕。（值 SUBJECT_KIND_PRODUCT）"
+      "description": "SubjectKind 是被檢舉與被處分對象的種類。（值 SUBJECT_KIND_PRODUCT）"
     },
     "common.SubjectKind.SUBJECT_KIND_REVIEW": {
       "message": "評價",
@@ -465,7 +465,7 @@
     },
     "common.SubjectKind.SUBJECT_KIND_STORE": {
       "message": "店家",
-      "description": "SubjectKind 是被檢舉與被處分對象的種類。內容下架只收社群內容、聊天訊息、評價回覆與商品，其餘由伺服器拒絕。（值 SUBJECT_KIND_STORE）"
+      "description": "SubjectKind 是被檢舉與被處分對象的種類。（值 SUBJECT_KIND_STORE）"
     },
     "common.Unit.UNIT_BOX": {
       "message": "箱",
@@ -3096,7 +3096,7 @@
     },
     "common.SubjectKind.SUBJECT_KIND_PRODUCT": {
       "message": "商品",
-      "description": "SubjectKind 是被檢舉與被處分對象的種類。內容下架只收社群內容、聊天訊息、評價回覆與商品，其餘由伺服器拒絕。（值 SUBJECT_KIND_PRODUCT）\n受眾：後台員工"
+      "description": "SubjectKind 是被檢舉與被處分對象的種類。（值 SUBJECT_KIND_PRODUCT）\n受眾：後台員工"
     },
     "common.SubjectKind.SUBJECT_KIND_REVIEW": {
       "message": "評價",
@@ -3108,7 +3108,7 @@
     },
     "common.SubjectKind.SUBJECT_KIND_STORE": {
       "message": "店家",
-      "description": "SubjectKind 是被檢舉與被處分對象的種類。內容下架只收社群內容、聊天訊息、評價回覆與商品，其餘由伺服器拒絕。（值 SUBJECT_KIND_STORE）\n受眾：後台員工"
+      "description": "SubjectKind 是被檢舉與被處分對象的種類。（值 SUBJECT_KIND_STORE）\n受眾：後台員工"
     },
     "moderation.MeasureRequestState.MEASURE_REQUEST_STATE_ACCEPTED": {
       "message": "成立",

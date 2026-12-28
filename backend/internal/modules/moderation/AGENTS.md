@@ -24,7 +24,7 @@ schema `moderation`（表在 `db/schema.sql`，發布的函式與複合型別在
 - 一人一案一檢舉（`UNIQUE (case_id, reporter_buyer_id)`）：進行中再送是補充（不吃額度、推進案件版本、至多 10 次），結案後可再檢舉（`TestSupplementSkipsTheQuotaAndMakesAStaleDecisionConflict`）。
 - 冪等：`request_id` 必填，`report_requests` 以 (檢舉人, `request_id`) 記下檢舉、送出序號與 `request_hash`；重送回第一次結果，先於額度與案件狀態；內容不同是 InvalidInput。對外不露案件 ID。
 - 每日上限（`model.DailyReportLimit`）是單一 upsert（`BumpDailyCount`），只算新檢舉（`TestConcurrentSubmitsAreCappedAtTheDailyLimit`、`TestAtTheLimitAResendSucceedsButANewTargetIsRefused`）。
-- 每次送出同 transaction 由目標 owner 凍結證據並放 `REPORT_CASE` hold；`report_submissions` 只存 owner kind 和 snapshot ID。結案更新 case hold，案件措施另加 `MEASURE` hold，待決申覆時不定期（`TestALateAppealKeepsTheSnapshotsUntilItIsDecided`）；期限由 `internal/platform/preservation` 管，清理由 owner 執行。
+- 每次送出同 transaction 由目標 owner 凍結證據並放 `REPORT_CASE` hold；`report_submissions` 只存 owner kind 和 snapshot ID。結案更新 case hold，案件措施另加 `MEASURE` hold（買家內容下架除外，沿用案件的 hold），待決申覆時不定期（`TestALateAppealKeepsTheSnapshotsUntilItIsDecided`）；期限由 `internal/platform/preservation` 管，清理由 owner 執行。
 - `moderation.purge_expired_reports` 清過期檢舉說明、附件與冪等紀錄，可清時間只由 `retain.ClearableAt` 判斷（`TestDescriptionsAreClearedWithTheSnapshots`、`TestReportRequestsArePurgedWithTheDescriptions`），案件與檢舉列留著。
 - 對象必須存在而且公開可讀（補充例外：讀不到時只收文字），不能檢舉自己（含同帳號其他身分）；類別只能是 `policy.ReporterSelectableFor(種類)`。
 - `OpenReportCounts` 只算進行中案件（`closed_at IS NULL`）的檢舉，已結案案件的檢舉不算，沒有進行中檢舉的貼文不在結果裡（`TestOpenReportCountsCountsOnlyReportsInOpenCases`）；`SocialAdminService.ListPosts` 在 `httpapi/social` 組合它與 social 的 `ListAdminPosts`，moderation 不依賴 social 的後台讀取。

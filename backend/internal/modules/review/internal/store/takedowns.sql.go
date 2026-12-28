@@ -108,19 +108,6 @@ func (q *Queries) ReviewContentsByIDs(ctx context.Context, ids []uuid.UUID) ([]R
 	return items, nil
 }
 
-const reviewVisible = `-- name: ReviewVisible :one
-SELECT EXISTS (SELECT 1 FROM review.reviews AS r
-               WHERE r.id = $1::uuid
-                 AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id))
-`
-
-func (q *Queries) ReviewVisible(ctx context.Context, id uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, reviewVisible, id)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const takenDownReplyIDs = `-- name: TakenDownReplyIDs :many
 SELECT review_id FROM review.content_takedowns
 WHERE review_id = ANY($1::uuid[]) AND content_kind = 'REVIEW_REPLY'

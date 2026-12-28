@@ -11,7 +11,7 @@ import (
 var adjudicatedEvents = map[string][]string{
 	"moderation.BuyerMeasureCreated":      {"buyer_measure_issued", "content_hidden"},
 	"moderation.BuyerMeasureRevised":      {"buyer_measure_revised"},
-	"moderation.BuyerMeasureEnded":        {"buyer_measure_ended", "content_restored"},
+	"moderation.BuyerMeasureEnded":        {"buyer_measure_ended", "content_hide_lifted"},
 	"moderation.EnforcementAppealDecided": {"enforcement_appeal_decided"},
 	"social.CommentCreated":               {"comment_created"},
 	"social.CommentReplied":               {"comment_replied_buyer", "comment_replied_store"},

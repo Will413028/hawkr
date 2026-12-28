@@ -34,8 +34,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-const statementMaxRunes = 2000
-
 type Buyers interface {
 	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
 	LockNotClosed(ctx context.Context, buyerID int64) error
@@ -60,7 +58,7 @@ type Stores interface {
 
 type Content interface {
 	ApplyTakedown(context.Context, contentaction.Takedown) (map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef, error)
-	ReleaseBuyerTakedown(context.Context, contentaction.Release) (bool, error)
+	Release(context.Context, []contentaction.Release, []contentaction.ReviewClosing, []contentaction.ReviewOpening) error
 }
 
 type Deps struct {
@@ -131,14 +129,14 @@ func validateCreate(ctx context.Context, in *CreateInput) error {
 	if !in.Kind.creatable(in.Content, in.CaseID) {
 		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureKindInvalid()).On("Kind")
 	}
-	if !model.ActionWarn.BuyerContentCategoryAllowed(in.Category) {
+	if !in.Category.CommunityAssessable() {
 		return apperr.ForUser(apperr.KindInvalidInput, text.DecideCategoryNotForAction()).On("Category")
 	}
 	if !slices.Contains(sanction.SeverityValues(), sanction.Severity(in.Severity)) {
 		return apperr.ForUser(apperr.KindInvalidInput, text.DecideSeverityInvalid()).On("Severity")
 	}
 	var err error
-	if in.Statement, err = sanction.Required(in.Statement, statementMaxRunes, "Statement", func(n int) uitext.Message {
+	if in.Statement, err = sanction.Required(in.Statement, sanction.StatementMaxRunes, "Statement", func(n int) uitext.Message {
 		return text.MeasureBuyerStatementLength(text.MeasureBuyerStatementLengthArgs{Max: n})
 	}); err != nil {
 		return err
@@ -366,23 +364,22 @@ func contentParams(measureID uuid.UUID, c sanction.TakedownContent) store.Insert
 	}
 }
 
-func (s *Service) releaseContent(ctx context.Context, measureID uuid.UUID) (contentkind.Kind, bool, error) {
+func (s *Service) releaseContent(ctx context.Context, measureID uuid.UUID) (contentkind.Kind, error) {
 	rows, err := s.q(ctx).MeasureContentRefs(ctx, measureID)
 	if err != nil {
-		return "", false, fmt.Errorf("moderation：讀取下架的內容：%w", err)
+		return "", fmt.Errorf("moderation：讀取下架的內容：%w", err)
 	}
 	if len(rows) == 0 {
-		return "", false, fmt.Errorf("moderation：內容下架 %s 沒有內容", measureID)
+		return "", fmt.Errorf("moderation：內容下架 %s 沒有內容", measureID)
 	}
 	release := contentaction.Release{MeasureID: measureID}
 	for _, r := range rows {
 		release.Contents = append(release.Contents, contentkind.ContentRef{Kind: contentkind.Kind(r.ContentKind), ID: r.ContentID})
 	}
-	visible, err := s.d.Content.ReleaseBuyerTakedown(ctx, release)
-	if err != nil {
-		return "", false, err
+	if err := s.d.Content.Release(ctx, []contentaction.Release{release}, nil, nil); err != nil {
+		return "", err
 	}
-	return release.Contents[0].Kind, visible, nil
+	return release.Contents[0].Kind, nil
 }
 
 func (s *Service) linkCase(ctx context.Context, q *store.Queries, in CreateInput, measureID uuid.UUID, linked *uuid.UUID, now time.Time) error {
@@ -576,10 +573,9 @@ func (s *Service) revokeLocked(ctx context.Context, l locked, reason sanction.Re
 	now := s.now()
 	var err error
 	var contentKind contentkind.Kind
-	var contentVisible bool
 	switch kind {
 	case Takedown:
-		contentKind, contentVisible, err = s.releaseContent(ctx, row.ID)
+		contentKind, err = s.releaseContent(ctx, row.ID)
 	case Restriction:
 		err = s.d.Buyers.LiftRestriction(ctx, buyerID, row.ID, now)
 	case Suspension:
@@ -635,7 +631,7 @@ func (s *Service) revokeLocked(ctx context.Context, l locked, reason sanction.Re
 	}
 	return events.Publish(ctx, s.d.Events, BuyerMeasureEnded{
 		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, BuyerID: buyerID, AccountID: row.AccountID, Kind: kind,
-		Cause: EndRevoked, Reason: reason, OtherActive: other, ContentKind: contentKind, ContentVisible: contentVisible,
+		Cause: EndRevoked, Reason: reason, OtherActive: other, ContentKind: contentKind,
 	})
 }
 

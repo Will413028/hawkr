@@ -20,7 +20,7 @@ fileprivate nonisolated struct _GeneratedWithProtocGenSwiftVersion: SwiftProtobu
   typealias Version = _2
 }
 
-/// SubjectKind 是被檢舉與被處分對象的種類。內容下架只收社群內容、聊天訊息、評價回覆與商品，其餘由伺服器拒絕。
+/// SubjectKind 是被檢舉與被處分對象的種類。
 public nonisolated enum Hawkr_Common_V1alpha1_SubjectKind: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
   case unspecified // = 0

@@ -297,19 +297,6 @@ func (q *Queries) LockForumEntriesByID(ctx context.Context, ids []uuid.UUID) ([]
 	return items, nil
 }
 
-const takedownContentVisible = `-- name: TakedownContentVisible :one
-SELECT (EXISTS (SELECT 1 FROM social.comments AS c JOIN social.posts AS p ON p.id = c.post_id
-                WHERE c.id = $1::uuid AND c.counted AND p.deleted_at IS NULL)
-        OR EXISTS (SELECT 1 FROM social.forum_entries AS e WHERE e.id = $1::uuid AND e.counted))::boolean
-`
-
-func (q *Queries) TakedownContentVisible(ctx context.Context, id uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, takedownContentVisible, id)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const takedownForumStores = `-- name: TakedownForumStores :many
 SELECT DISTINCT store_id FROM social.forum_entries WHERE id = ANY($1::uuid[]) ORDER BY store_id
 `

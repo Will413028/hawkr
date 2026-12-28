@@ -47,8 +47,8 @@
 ## 3. 處理案件（DecideCase）
 
 - 輸入：案件、管理員看到的版本、決定、選填的結案說明 `note`（最多 2000 字，存 `cases.decision_note`）、至多一個處置。`NO_VIOLATION` 不帶處置；`VIOLATION` 可帶一個處置，也可不帶（案件已有認定或沿用的處分時）。
-- 處置是一筆處分（理由，加買家措施或內容下架）或不新增。買家措施是警告、限制買家功能、停權三種之一，限制與停權要在到期時間與「直到解除」之間剛好選一個；警告沒有期限。買家措施與內容下架都要填嚴重度。理由必填、最多 500 字。
-- 處置種類與對象：買家措施對留言、討論區留言、評價、聊天訊息與買家（作者必須是買家）；內容下架對商品、貼文、評價回覆（作者是店家），以及留言、討論區留言、聊天訊息與評價本文（評價作者永遠是買家；聊天訊息的寄件方取自快照）。決定要指明是哪一種：`buyer_content_takedown`（隱藏內容，§3.1）只收買家寫的內容，`content_takedown` 只收店家寫的內容，對象作者不符回 FailedPrecondition、什麼都不寫（`TestABuyerContentTakedownIsRefusedOnStoreContent`、`TestAStoreTakedownIsRefusedOnBuyerContent`）；後台只列出符合案件 `buyer_id`／`store_id` 的那一個。聊天訊息與評價回覆的店家作者分別取自快照與評價所屬店家。聊天訊息與評價回覆的下架措施建立時，措施交易直接呼叫 im、review 的 `ApplyTakedown`，由它們鎖內容列並核對歸屬（不符回 `TakedownContentError`、措施回滾），同一交易寫入各自的 `content_takedowns`，可見性由讀取述詞讀它；下架的訊息是墓碑，回覆下架只遮回覆（店家自己的視圖也遮）、評價照常。買家分支的類別限於 `CommunityAssessable()`，店家下架分支限於 `Assessable()`，買家內容下架限於 `CommunityAssessable()`。
+- 處置是一筆處分（理由，加買家措施或內容下架）或不新增。買家措施是警告、限制買家功能、停權三種之一，限制與停權要在到期時間與「直到解除」之間剛好選一個；警告沒有期限。買家措施與內容下架都要填嚴重度。理由必填、最多 2000 字（與措施的理由同一上限）。
+- 處置種類與對象：買家措施對留言、討論區留言、評價、聊天訊息與買家（作者必須是買家）；內容下架分兩種：店家內容下架對商品、貼文、留言、討論區留言、聊天訊息與評價回覆，買家內容下架對留言、討論區留言、聊天訊息與評價本文（評價作者永遠是買家，店家下架不收評價本文；聊天訊息的寄件方取自快照）。決定要指明是哪一種：`buyer_content_takedown`（隱藏內容，§3.1）只收買家寫的內容，`content_takedown` 只收店家寫的內容，對象作者不符回 FailedPrecondition、什麼都不寫（`TestABuyerContentTakedownIsRefusedOnStoreContent`、`TestAStoreTakedownIsRefusedOnBuyerContent`）；後台只列出符合案件 `buyer_id`／`store_id` 的那一個。聊天訊息與評價回覆的店家作者分別取自快照與評價所屬店家。聊天訊息與評價回覆的下架措施建立時，措施交易直接呼叫 im、review 的 `ApplyTakedown`，由它們鎖內容列並核對歸屬（不符回 `TakedownContentError`、措施回滾），同一交易寫入各自的 `content_takedowns`，可見性由讀取述詞讀它；下架的訊息是墓碑，回覆下架只遮回覆（店家自己的視圖也遮）、評價照常。買家分支的類別限於 `CommunityAssessable()`，店家下架分支限於 `Assessable()`，買家內容下架限於 `CommunityAssessable()`。
 - 商品案件的下架要指定依據哪一次送出（`Submission`：檢舉 ID 與送出序號），該送出要屬於本案且有商品快照，否則回 FailedPrecondition；其他對象與其他處置不收指定，仍依最近一次的快照。商品案件也可做店家層級處分，店家案件只能做店家層級處分：經帶 `case_id` 的 `CreateMeasure`（§3.3）。
 - 內容已被刪除時：下架用快照凍結的店家驗證歸屬並建立措施；買家措施針對作者，作者取自案件快照裡凍結的作者，不因作者刪掉內容而躲過。評價與聊天訊息的作者一律取快照凍結的作者，不回頭問擁有者。
 - 內容下架與解除不取擁有者的守門（`LockActive`、`LockNotClosed`、`LockNotRetired`）：守門擋的是停用身分產生新資料，處分不產生；取了反而讓已停用作者的處分失敗。
@@ -63,8 +63,8 @@
 - 買家寫的留言、討論區留言、聊天訊息與評價本文「隱藏」就是一筆 `CONTENT_TAKEDOWN` 措施：主體 `buyer_id`、依據認定、沒有期限，走買家措施的建立、撤銷與申覆同一條流程（ADR `docs/adr/2026-12-28-buyer-content-hides-are-content-takedowns.md`）。只能由案件決定建立，直接建立措施與店家下架的路徑都不收。
 - 建立在同一個 transaction 呼叫擁有者的 `ApplyTakedown`（核對作者是該買家），寫認定、措施、`measure_contents`（附案件證據參照）與 `case_measures`。內容已被刪除或清除回 FailedPrecondition；同一內容已有生效中的下架回 `DECIDE_ALREADY_HIDDEN`。兩者都什麼都不寫。
 - 不登記內容比對、不衍生轉貼下架、不另加 `MEASURE` 保存 hold。
-- 撤銷與申覆成立：擁有者 `ReleaseTakedown`（內容已清除時視為成功）、撤銷認定與措施、關閉待決申覆，同一個 transaction。`BuyerMeasureEnded.ContentVisible` 由擁有者在解除後回報內容是否仍在且恢復可見；內容已刪除或清除、或作者已停用時為否，通知端不送 `content_restored`，申覆裁定通知照送（`TestLiftingABuyerTakedownSaysWhetherTheContentIsBack`）。
-- 事件是 `BuyerMeasureCreated`／`BuyerMeasureEnded`（`Kind` 為 `CONTENT_TAKEDOWN`，帶 `ContentKind`），通知端送 `content_hidden`／`content_restored`。
+- 撤銷與申覆成立：擁有者 `ReleaseTakedown`（內容已清除時視為成功）、撤銷認定與措施、關閉待決申覆，同一個 transaction。管理員解除一律通知當事人（`content_hide_lifted`），不論內容是否還在或看得到，文字只說隱藏已解除；申覆成立只送申覆裁定通知（`TestLiftingABuyerTakedownEndsItOnceWhetherOrNotTheContentExists`、`TestAcceptedAppealsAreNotAlsoReportedAsEndedOrRestored`）。
+- 事件是 `BuyerMeasureCreated`／`BuyerMeasureEnded`（`Kind` 為 `CONTENT_TAKEDOWN`，帶 `ContentKind`），通知端送 `content_hidden`／`content_hide_lifted`。
 - 守門：`TestABuyerContentTakedownRegistersNoContentMatch`、`TestADeletedTakenDownCommentCanStillBeAppealedAndRestored`、`TestBuyerTakedownEventsNameTheMeasureAndTheContentKind`。
 
 ### 3.2 買家措施

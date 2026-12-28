@@ -204,6 +204,23 @@ test("違規：留言可選處置，隱藏帶類別、嚴重度與理由；沒�
 	assert.equal(target.value.severity, ViolationSeverity.LOW);
 });
 
+test("違規：給作者的理由 2000 字可送出，2001 字擋下", async () => {
+	const { transport, decides } = setup(() => kase());
+	await open(transport);
+	await click("決定");
+	await pick("moderation-decision", CaseDecision.VIOLATION);
+	await pick("moderation-action", "hide");
+	await pick("moderation-category", PolicyCategory.SPAM);
+	await pick("moderation-severity", ViolationSeverity.LOW);
+	await pick("moderation-reason", "字".repeat(2001));
+	await click("確認決定");
+	assert.equal(decides.length, 0);
+	assert.ok(bodyText().includes("給作者的理由最多 2000 字"));
+	await pick("moderation-reason", "字".repeat(2000));
+	await click("確認決定");
+	await until(() => decides.length === 1, "DecideCase 的請求");
+});
+
 function buyerKind(req: DecideCaseRequest | undefined) {
 	const target = req?.measure?.target;
 	assert.equal(target?.case, "buyer");

@@ -15,7 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -46,7 +45,7 @@ func toAuthorityNotice(n *moderation.AuthorityNotice) *adminpb.AuthorityTargetNo
 		return nil
 	}
 	out := &adminpb.AuthorityTargetNotice{
-		Kind: rpc.EnumToProto[adminpb.AuthorityTargetNoticeKind](n.Kind), NotifyTime: httpseller.OptionalTimestamp(n.NotifiedAt), Note: n.Note,
+		Kind: rpc.EnumToProto[adminpb.AuthorityTargetNoticeKind](n.Kind), NotifyTime: rpc.OptionalTimestamp(n.NotifiedAt), Note: n.Note,
 		RecordTime: timestamppb.New(n.RecordedAt), RecordedByAdminId: rpc.FormatID(n.RecordedByAdminID),
 	}
 	if n.RecheckOn != nil {

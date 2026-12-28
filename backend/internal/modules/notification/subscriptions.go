@@ -46,7 +46,7 @@ func (m *Module) subscriptions() []subscription {
 	return []subscription{
 		notify(m.OnBuyerMeasureCreated, "buyer_measure_issued", "content_hidden"),
 		notify(m.OnBuyerMeasureRevised, "buyer_measure_revised"),
-		notify(m.OnBuyerMeasureEnded, "buyer_measure_ended", "content_restored"),
+		notify(m.OnBuyerMeasureEnded, "buyer_measure_ended", "content_hide_lifted"),
 		notify(m.OnEnforcementAppealDecided, "enforcement_appeal_decided"),
 		erase(m.PurgeTokensOnSuspended),
 

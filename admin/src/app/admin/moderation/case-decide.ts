@@ -20,7 +20,10 @@ import {
 	ViolationSeverity,
 } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
-import { fromLocalInput } from "@/app/admin/merchants/[id]/measure";
+import {
+	fromLocalInput,
+	STATEMENT_MAX_LENGTH,
+} from "@/app/admin/merchants/[id]/measure";
 import { VIOLATION_SEVERITY_OPTIONS } from "@/app/admin/merchants/[id]/violation-measure";
 import { timeText } from "./case-snapshot";
 import {
@@ -31,7 +34,6 @@ import {
 	submissionName,
 } from "./moderation-text";
 
-export const REASON_MAX_LENGTH = 500;
 export const NOTE_MAX_LENGTH = 2000;
 
 export const DECIDE_FAILED_TEXT =
@@ -163,8 +165,8 @@ export function validateDecide(
 	}
 	const reason = trimGoSpace(form.reason);
 	if (reason.length === 0) return "請填寫給作者的理由。";
-	if (goTrimmedRuneCount(reason) > REASON_MAX_LENGTH) {
-		return `給作者的理由最多 ${REASON_MAX_LENGTH} 字。`;
+	if (goTrimmedRuneCount(reason) > STATEMENT_MAX_LENGTH) {
+		return `給作者的理由最多 ${STATEMENT_MAX_LENGTH} 字。`;
 	}
 	if (needsSubmission(kase, form.action) && !form.submission) {
 		return SUBMISSION_REQUIRED_TEXT;

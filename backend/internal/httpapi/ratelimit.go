@@ -14,7 +14,6 @@ import (
 	sellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
 	socialconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 )
 
 const rateWindow = time.Minute
@@ -189,7 +188,7 @@ func newAccountLimiter(now func() time.Time) accountLimiter {
 	return accountLimiter{l}
 }
 
-func (a accountLimiter) Allow(limits ...httpseller.Limit) (bool, time.Duration) {
+func (a accountLimiter) Allow(limits ...rpc.Limit) (bool, time.Duration) {
 	reqs := make([]rateRequest, len(limits))
 	for i, lim := range limits {
 		reqs[i] = rateRequest{key: lim.Key, limit: lim.Quota, window: lim.Window}

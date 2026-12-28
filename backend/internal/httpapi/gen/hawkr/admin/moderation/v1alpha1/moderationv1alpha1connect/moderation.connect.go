@@ -235,7 +235,7 @@ type ModerationAdminServiceClient interface {
 	ScheduleMeasureReview(context.Context, *connect.Request[v1alpha1.ScheduleMeasureReviewRequest]) (*connect.Response[v1alpha1.ScheduleMeasureReviewResponse], error)
 	// MarkLinkedAccountReviewed 把措施詳情上的一個關聯帳號標為已檢視（處置「共用銀行帳號」待辦）：這一對（措施、帳號）此後不再出現在待辦（SHARED_BANK_ACCOUNT）。
 	// 這一對必須是銀行帳號 fingerprint 命中的關聯帳號，措施或命中不存在回 not_found。冪等：已標過回成功、不改原來的時間與管理員。不改 measures，所以不帶 etag，
-	// 措施的 etag 不變。權限是獨立的 seller.measures.review_linked_account（adminauth 一支方法一個權限）。
+	// 措施的 etag 不變。
 	MarkLinkedAccountReviewed(context.Context, *connect.Request[v1alpha1.MarkLinkedAccountReviewedRequest]) (*connect.Response[v1alpha1.MarkLinkedAccountReviewedResponse], error)
 	DecideAppeal(context.Context, *connect.Request[v1alpha1.DecideAppealRequest]) (*connect.Response[v1alpha1.DecideAppealResponse], error)
 	// DecideRemediation 裁定措施待處理的解除請求（賣家依條款第 17.4 條檢具事證請求解除，RISK 依據）：ACCEPTED 在同一個 transaction 寫一版
@@ -831,7 +831,7 @@ type ModerationAdminServiceHandler interface {
 	ScheduleMeasureReview(context.Context, *connect.Request[v1alpha1.ScheduleMeasureReviewRequest]) (*connect.Response[v1alpha1.ScheduleMeasureReviewResponse], error)
 	// MarkLinkedAccountReviewed 把措施詳情上的一個關聯帳號標為已檢視（處置「共用銀行帳號」待辦）：這一對（措施、帳號）此後不再出現在待辦（SHARED_BANK_ACCOUNT）。
 	// 這一對必須是銀行帳號 fingerprint 命中的關聯帳號，措施或命中不存在回 not_found。冪等：已標過回成功、不改原來的時間與管理員。不改 measures，所以不帶 etag，
-	// 措施的 etag 不變。權限是獨立的 seller.measures.review_linked_account（adminauth 一支方法一個權限）。
+	// 措施的 etag 不變。
 	MarkLinkedAccountReviewed(context.Context, *connect.Request[v1alpha1.MarkLinkedAccountReviewedRequest]) (*connect.Response[v1alpha1.MarkLinkedAccountReviewedResponse], error)
 	DecideAppeal(context.Context, *connect.Request[v1alpha1.DecideAppealRequest]) (*connect.Response[v1alpha1.DecideAppealResponse], error)
 	// DecideRemediation 裁定措施待處理的解除請求（賣家依條款第 17.4 條檢具事證請求解除，RISK 依據）：ACCEPTED 在同一個 transaction 寫一版

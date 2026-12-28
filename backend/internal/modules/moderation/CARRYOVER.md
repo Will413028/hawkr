@@ -12,14 +12,14 @@ social-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 |---|---|---|---|---|
 | 主鍵 BIGINT tsid（`reports`、`moderation_actions`，M1） | Java 消費者要以數字 ID 讀 | 不成立：沒有別的模組以 bigint 指稱檢舉或案件；seller 的認定以不透明參照引用檢舉 | 應用層 UUIDv7（ADR 2026-09-25-row-identity-by-data-kind） | 改：案件、檢舉、快照都是 UUIDv7；檢舉人與買家對象用 buyer 的 BIGINT 業務鍵 |
 | 一筆檢舉一列、各自帶 `status` 與 `resolved_action`，處置逐筆（`SI/schema.sql:85-97`） | 逐筆處置 | 不成立：同一對象的 30 筆檢舉要處置 30 次，結果不一致；seller 的通報可在分案前逐筆判掉，社群檢舉一律掛案 | 檢舉掛案，一案一個決定（A7-D14） | 改：案件的鍵是對象（內容 `(target_kind, content_id)`、買家 `buyer_id`，兩個 partial UNIQUE `WHERE closed_at IS NULL`，不用生成欄）；決定只存在案件（`decision`、`decided_by_admin_id`、`closed_at`，CHECK 同為 NULL 或同不為 NULL；類別與處置在認定與 `case_measures`）；檢舉不存結果，由案件推導；結案是終態，不重開、不改判 |
-| `moderation_actions` 審核動作 audit log，寫失敗被丟棄、沒人讀（M12、SD12，`SI/schema.sql:118-133`） | 稽核每次處置 | 不成立：處分的紀錄歸擁有效果的模組（10e R12，A7-D9） | 處置與紀錄同一個 transaction、可讀取 | 刪：不建處置紀錄表；案件的 `decision` 是決定紀錄，處分本身的紀錄是本模組的認定與措施，隱藏紀錄在 social、review、im；處置與結案同一個 transaction，寫失敗整個回滾（SD12） |
+| `moderation_actions` 審核動作 audit log，寫失敗被丟棄、沒人讀（M12、SD12，`SI/schema.sql:118-133`） | 稽核每次處置 | 不成立：處分的紀錄歸擁有效果的模組（10e R12，A7-D9） | 處置與紀錄同一個 transaction、可讀取 | 刪：不建處置紀錄表；案件的 `decision` 是決定紀錄，處分本身的紀錄是本模組的認定與措施，內容模組只存下架紀錄（`content_takedowns`）；處置與結案同一個 transaction，寫失敗整個回滾（SD12） |
 | `AUTO_REJECT` 與 `REOPEN` 動作（系統自動駁回、重開） | 系統建立者與重開 | 不成立：A7-D7 第 3 項不新增系統建立者；結案是終態 | 重開用新案件 | 刪：不沿用 `AUTO_REJECT`；沒有重開，結案後的新檢舉開新案件 |
 | 處置 dispatcher 依 `target_type` 分流，作者解析沒有 kind，先當店家（M12、SD10，`SI/usecase/dispatcher.go:42-89`） | 對象種類決定處置 | 不成立（缺陷）：撞號時猜錯人 | 對象帶 (kind, id)，作者由擁有者回報 | 改：檢舉帶 `(target_kind, id)`；作者向 social 讀（`ContentOwner`），買家作者轉帳號只在 `BAN` 呼叫 identity 之前由 buyer 的 `AccountIDByBuyerID` 做一次；店家不能被停權，店家的內容走本模組的內容下架措施，且內容必須經擁有者驗證屬於指定的店家 |
 | `WARN_USER` 只寫稽核，對使用者沒有任何效果（SD11，`SI/usecase/report.go:235-237`） | 警告要有效果 | 不成立（缺陷） | 警告是使用者讀得到的處分紀錄 | 改：警告是本模組的 `WARNING` 措施，作者在「我的處分」讀得到類別與理由 |
 | 檢舉原因 8 種 `SPAM`、`SEXUAL`、`FRAUD`、`HARASSMENT`、`FOOD_SAFETY`、`POLITICAL`、`FAKE_NEWS`、`OTHER`（CodeMeta `ReportReasonCode`，`SI/schema.sql:95`） | CodeMeta 的舊契約 | 凍結，不新增值域；政策分類是平台共用的一份（Q5） | 平台政策分類加各入口的子集 | 改：用 `PolicyCategory`，可選項由 `ReporterSelectableFor(種類)` 依適用表推導。對映：`SPAM`→`SPAM`、`HARASSMENT`→`HARASSMENT`、`FRAUD`→`FRAUD`、`OTHER`→`OTHER`、`SEXUAL`→`SEXUAL_CONTENT`（新增）、`POLITICAL`→`OTHER`、`FAKE_NEWS`→`MISLEADING_INFO`、`FOOD_SAFETY` 只在商品與店家可選；`HATE` 新開放（業界檢舉選單都有仇恨言論）；`POLITICAL` 不是平台政策類別，歸 `OTHER` |
 | 每人每天 20 筆、24 小時去重，先查再寫（M24、SD23，`SI/usecase/report.go:35,100-112`） | 防濫用 | 成立（濫用防護仍需要），但先 count 再比較有並行空窗，24 小時去重讓結案後與跨日行為不一致 | DB 唯一約束加原子計數；速率限制交給入口 | 改：每日上限 20 保留（`reporter_daily_counts` 單列 upsert，台北日換日重算，未達上限才加一，原子）；去重是 `UNIQUE (case_id, reporter_buyer_id)`，進行中案件重送回傳既有檢舉且不吃額度，結案後可再檢舉；速率限制在 `httpapi` 入口，不在本模組 |
 | 檢舉人 `reporter_id` 依 active role 存 buyer_id 或 store_id，查不到現任時退回 account_id（`SI/schema.sql:106`） | 店家與買家都能檢舉 | 不成立：只有買家檢舉社群內容；退回 account_id 讓同一欄混了三種身分空間 | 單一鍵 | 刪：不沿用 reporter fallback；`reporter_buyer_id` 單一鍵，買家對象存 `buyer_id` |
-| 提交不驗證對象存在、不禁止檢舉自己；`target_snapshot` 欄位從未寫入（SD21、SD23，`SI/schema.sql:86`） | 無（缺陷） | 不成立 | 提交前驗證，凍結當時內容 | 改：對象必須存在而且公開可讀（被隱藏的回 NotFound）；不能檢舉自己（含同一帳號的其他身分與店家所屬帳號）；送出時凍結快照（A7-D20） |
+| 提交不驗證對象存在、不禁止檢舉自己；`target_snapshot` 欄位從未寫入（SD21、SD23，`SI/schema.sql:86`） | 無（缺陷） | 不成立 | 提交前驗證，凍結當時內容 | 改：對象必須存在而且公開可讀（被下架的回 NotFound）；不能檢舉自己（含同一帳號的其他身分與店家所屬帳號）；送出時凍結快照（A7-D20） |
 | 快照內容的保留（舊：無期限，欄位從未寫入） | 申訴與稽核要看當時的內容 | 申訴期至少六個月（DSA 第 20 條）；seller 措施申覆期限 184 天 | 保留期後刪除個資 | 新：owner 以案件 ID 作 `capture_id`，同 transaction 凍結快照並放置首個 `REPORT_CASE` hold；案件結案把此 hold 設為結案加適用的最晚 `APPEAL` 期限。案件措施對同一 snapshot 加 `MEASURE` hold，撤銷時獨立更新；case 與 measure hold 共存。owner 無 grace cleanup 在最後一個 preservation hold 到期或釋放後刪快照，並同 transaction 對 snapshot 擁有的 SECURE 副本呼叫 `MarkDeleted`；案件與檢舉列留著，moderation 只存 owner 種類與 snapshot ID |
 | 案件 `version` 樂觀鎖欄 | 管理員看到的檢舉集合要等於結案時的集合 | 成立：決定與（內容下架的）來源檢舉都基於管理員看過的集合；`closed_at IS NULL` 只保證一次轉移，不保證集合沒變 | 樂觀並行控制（讀到的版本在寫入時還是同一版） | 保留並補完：新檢舉掛進既有案件時 `version` 加一（`AttachToCase`，同 transaction，鎖案件列；開案的那筆不加，版本從 1 起），結案以版本比對，掛入與結案互相等待，所以來源檢舉 ID 不必另外鎖（`TestAReportAttachedAfterTheAdminReadMakesTheCloseConflict`） |
 | 內容下架引用最早的 20 筆來源檢舉 | seller 認定的來源上限 | 不成立：檢舉來源由認定的 `case_id` 推導 | 引用案件 | 刪：備註寫真正的檢舉數（`TestTakedownNoteCountsEveryReport`） |
@@ -60,7 +60,7 @@ social-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 - 檢舉不存 `status`、`resolved_action`、`resolved_by`、`resolved_at`：結果由案件推導。
 - 沒有 `evidence` 欄：證據是送出時凍結的快照。
 - 檢舉說明 `description` 選填，最多 2000 字，頭尾沒有空白。
-- 處置種類：`HIDE`、`WARN`、`BAN`、`TAKEDOWN`（舊：`HIDE_TARGET`、`WARN_USER`、`BAN_USER`、`DISMISS`）；`DISMISS` 對映案件決定 `NO_VIOLATION`；新增 `TAKEDOWN`（店家的內容走內容下架措施）。
+- 處置種類：`BUYER_CONTENT_TAKEDOWN`、`WARN`、`RESTRICT`、`BAN`、`TAKEDOWN`（舊：`HIDE_TARGET`、`WARN_USER`、`BAN_USER`、`DISMISS`）；`DISMISS` 對映案件決定 `NO_VIOLATION`；兩種下架都建內容下架措施（`BUYER_CONTENT_TAKEDOWN` 收買家寫的內容，`TAKEDOWN` 收店家寫的）。
 - 每次處理只有一種處置；同一案件組合多種處置是終態（見規格 §6）。
 - 內容下架的認定只記 `case_id`，檢舉來源由案件推導。
 

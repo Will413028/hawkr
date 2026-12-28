@@ -57,7 +57,7 @@ func (s *Service) Update(ctx context.Context, in sanction.UpdateMeasureInput) (s
 	}
 	var statement *string
 	if in.Statement != nil {
-		value, err := sanction.Required(*in.Statement, 2000, "Statement", func(n int) uitext.Message {
+		value, err := sanction.Required(*in.Statement, sanction.StatementMaxRunes, "Statement", func(n int) uitext.Message {
 			return text.MeasureStatementLength(text.MeasureStatementLengthArgs{Max: n})
 		})
 		if err != nil {

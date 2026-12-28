@@ -25,6 +25,10 @@ func Values() []Kind {
 
 func Subjects() []Kind { return append(Values(), Buyer, Store) }
 
+func (k Kind) StoreTakedown() bool {
+	return slices.Contains([]Kind{Post, Comment, ForumEntry, ChatMessage, ReviewReply, Product}, k)
+}
+
 func (k Kind) Valid() bool { return slices.Contains(Values(), k) }
 
 func (k Kind) Social() bool { return k == Post || k == Comment || k == ForumEntry }

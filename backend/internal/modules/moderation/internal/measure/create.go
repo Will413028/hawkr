@@ -71,7 +71,7 @@ func validateCreate(in *sanction.CreateMeasureInput, requireAdmin bool) error {
 		return err
 	}
 	var err error
-	if in.Statement, err = sanction.Required(in.Statement, 2000, "Statement", func(n int) uitext.Message {
+	if in.Statement, err = sanction.Required(in.Statement, sanction.StatementMaxRunes, "Statement", func(n int) uitext.Message {
 		return text.MeasureStatementLength(text.MeasureStatementLengthArgs{Max: n})
 	}); err != nil {
 		return err
@@ -365,7 +365,7 @@ func refuseCaseTakedown(ctx context.Context, q *store.Queries, in sanction.Creat
 		return fmt.Errorf("moderation：鎖案件 %s：%w", *in.CaseID, err)
 	}
 	kind := model.TargetKind(locked)
-	if !model.ActionTakedown.AllowedOn(kind) || kind == model.TargetReview {
+	if !model.ActionTakedown.AllowedOn(kind) {
 		return apperr.ForUser(apperr.KindInvalidInput, text.DecideActionNotForTarget()).On("Kind")
 	}
 	if kind.TakedownNeedsSubmission() {

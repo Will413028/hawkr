@@ -21,7 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// SubjectKind 是被檢舉與被處分對象的種類。內容下架只收社群內容、聊天訊息、評價回覆與商品，其餘由伺服器拒絕。
+// SubjectKind 是被檢舉與被處分對象的種類。
 type SubjectKind int32
 
 const (

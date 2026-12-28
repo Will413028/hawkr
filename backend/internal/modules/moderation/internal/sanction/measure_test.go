@@ -883,6 +883,7 @@ func TestValidateContentTargetsRules(t *testing.T) {
 		{"owner 證據參照為空 UUID", with(post(contentkind.ChatMessage, 1), func(c *TakedownContent) {
 			c.EvidenceRef = &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerIM, SnapshotID: uuid.Nil()}
 		}), false},
+		{"評價本文由買家所寫", []TakedownContent{post(contentkind.Review, 1)}, false},
 		{"商品", []TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: id(1)}}}, true},
 		{"商品與貼文混合", []TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: id(1)}}, post(contentkind.Post, 2)}, true},
 		{"商品不能帶 owner 證據參照", with(post(contentkind.Product, 1), func(c *TakedownContent) {

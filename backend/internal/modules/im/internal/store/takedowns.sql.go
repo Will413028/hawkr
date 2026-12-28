@@ -112,17 +112,3 @@ func (q *Queries) MessageContentsByIDs(ctx context.Context, ids []uuid.UUID) ([]
 	}
 	return items, nil
 }
-
-const messageVisible = `-- name: MessageVisible :one
-SELECT EXISTS (SELECT 1 FROM im.messages AS m
-               JOIN im.conversations AS c ON c.id = m.conversation_id
-               WHERE m.id = $1::uuid AND m.erased_at IS NULL
-                 AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id))
-`
-
-func (q *Queries) MessageVisible(ctx context.Context, id uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, messageVisible, id)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}

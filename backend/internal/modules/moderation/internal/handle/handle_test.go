@@ -73,7 +73,7 @@ func TestValidateViolationShapes(t *testing.T) {
 		"OTHER": func(in *model.DecideInput) { in.Category = policy.Other },
 		"商品類別":  func(in *model.DecideInput) { in.Category = policy.Counterfeit },
 		"理由空白":  func(in *model.DecideInput) { in.Text = " 　 " },
-		"理由太長":  func(in *model.DecideInput) { in.Text = strings.Repeat("字", model.MaxTextRunes+1) },
+		"理由太長":  func(in *model.DecideInput) { in.Text = strings.Repeat("字", 2001) },
 	}
 	for name, mutate := range bad {
 		in := violation(model.ActionWarn)
@@ -92,6 +92,22 @@ func TestValidateViolationShapes(t *testing.T) {
 			if _, err := Validate(in); apperr.KindOf(err) != apperr.KindInvalidInput {
 				t.Errorf("%s %s：%v", a, name, err)
 			}
+		}
+	}
+}
+
+func TestValidateLimitsAStatementLikeAMeasureStatement(t *testing.T) {
+	in := model.DecideInput{CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: 1, Action: "/test/Decide"}, Decision: model.DecisionViolation,
+		Action: model.ActionWarn, Category: policy.Spam, Severity: string(sanction.SeverityValues()[0]), Text: strings.Repeat("字", 2000)}
+	for _, a := range []model.Action{model.ActionWarn, model.ActionBuyerTakedown, model.ActionTakedown} {
+		in.Action = a
+		if _, err := Validate(in); err != nil {
+			t.Errorf("%s 2000 字：%v", a, err)
+		}
+		long := in
+		long.Text += "字"
+		if _, err := Validate(long); apperr.KindOf(err) != apperr.KindInvalidInput {
+			t.Errorf("%s 2001 字：%v", a, err)
 		}
 	}
 }

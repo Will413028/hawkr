@@ -438,7 +438,6 @@ func TestTakedownWorksWhileTheAuthorIsDeactivated(t *testing.T) {
 	_, ids := f.seedChat(t, closed, storeID, 3, 0)
 	c := f.openStoreChatCase(t, ids[3], storeID)
 	f.exec(t, "UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = now() WHERE buyer_id = $1", closed)
-	seen := f.watchEnforcements()
 	mustV[CaseDetail](t)(f.decide(t, c, ActionBuyerTakedown, policy.Spam))
 	if n := f.count(t, imTakedownRows, ids[3]); n != 1 {
 		t.Fatalf("已關閉的買家寄的訊息仍要被隱藏：%d", n)
@@ -446,9 +445,6 @@ func TestTakedownWorksWhileTheAuthorIsDeactivated(t *testing.T) {
 	mustV[CaseDetail](t)(f.reverse(c.ID))
 	if n := f.count(t, imTakedownRows, ids[3]); n != 0 {
 		t.Fatalf("已關閉的買家寄的訊息仍要能還原：%d", n)
-	}
-	if len(seen.ended) != 1 || seen.ended[0].ContentVisible {
-		t.Fatalf("作者已刪帳號，訊息不會恢復可見：%+v", seen.ended)
 	}
 
 	author := f.buyerProfile(t)
@@ -461,10 +457,6 @@ func TestTakedownWorksWhileTheAuthorIsDeactivated(t *testing.T) {
 	mustV[CaseDetail](t)(f.decide(t, rc, ActionBuyerTakedown, policy.Spam))
 	if n := f.count(t, reviewTakedownRows, r.ID); n != 1 {
 		t.Fatalf("刪帳中的作者的評價仍要被隱藏：%d", n)
-	}
-	mustV[CaseDetail](t)(f.reverse(rc.ID))
-	if len(seen.ended) != 2 || seen.ended[1].ContentVisible {
-		t.Fatalf("刪帳中的作者的評價不會恢復可見：%+v", seen.ended)
 	}
 }
 

@@ -15,13 +15,13 @@ schema `review`（`db/schema.sql`）：`reviews`（`order_item_id` UNIQUE）、`
 ## 模組內部結構
 
 - 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名與事件。
-- `internal/write`（提交、回覆、隱藏、還原）、`internal/read`（列表、單筆、統計）、`internal/rows`（列轉對外型別）、`internal/purge`（刪帳的訂閱者邏輯與清除 job）、`internal/rating`（評分投影的 worker 與對帳）、`internal/text`（伺服器句子目錄）、`internal/model`、`internal/store`（sqlc）。
+- `internal/write`（提交、回覆、下架、解除下架）、`internal/read`（列表、單筆、統計）、`internal/rows`（列轉對外型別）、`internal/purge`（刪帳的訂閱者邏輯與清除 job）、`internal/rating`（評分投影的 worker 與對帳）、`internal/text`（伺服器句子目錄）、`internal/model`、`internal/store`（sqlc）。
 - 依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
 - 依賴收具體型別；訂單由 `*ordering.Reader` 取（`adapters.go`）。
 
 ## 不變量
 
-- 公開可讀 = 沒有未還原的隱藏、作者不在 `buyer.pub_inactive_buyers()`（join，不複製狀態）；`db/queries/public.sql` 每支查詢以同一段述詞開頭（`testdata/public_predicate.sql`），讀 `review.reviews` 的非公開查詢要列在 `nonPublicReads`（`TestEveryPublicQueryCarriesThePublicPredicate`、`TestNonPublicReviewReadsAreListed`）。新的公開讀取一律放進 `public.sql`。
+- 公開可讀 = 本文沒有下架（`content_takedowns` 沒有 `REVIEW` 列）、作者不在 `buyer.pub_inactive_buyers()`（join，不複製狀態）；`db/queries/public.sql` 每支查詢以同一段述詞開頭（`testdata/public_predicate.sql`），讀 `review.reviews` 的非公開查詢要列在 `nonPublicReads`（`TestEveryPublicQueryCarriesThePublicPredicate`、`TestNonPublicReviewReadsAreListed`）。新的公開讀取一律放進 `public.sql`。
 - 觀看者的封鎖（買家之間任一方向、封鎖店）在 SQL 述詞內、keyset 之前；匿名與有觀看者分兩支查詢；統計不過濾觀看者；店家封鎖買家不影響可見性。
 - 一個訂單項目至多一則評價（`reviews_order_item_key`）；鍵是 `ordering.order_items.id`；`product_id`、`sku_name`、`price` 只取自訂單項目，`SubmitInput` 沒有這些欄位；不存商品圖，顯示規則見 `backend/docs/modules/review.md` §3；`currency` 寫入時取評價店家的 `stores.currency`（CHECK 限幣別表）；評價建立後不變。
 - 長度以字元計（上限 1000）；附圖最多 4 張（`review_images_position_check`、`MaxImages`）；超過回 InvalidInput，不截斷。

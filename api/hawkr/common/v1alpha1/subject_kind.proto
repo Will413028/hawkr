@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package hawkr.common.v1alpha1;
 
-// SubjectKind 是被檢舉與被處分對象的種類。內容下架只收社群內容、聊天訊息、評價回覆與商品，其餘由伺服器拒絕。
+// SubjectKind 是被檢舉與被處分對象的種類。
 enum SubjectKind {
   SUBJECT_KIND_UNSPECIFIED = 0;
   // 貼文。

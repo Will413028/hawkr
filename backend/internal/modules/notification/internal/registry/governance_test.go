@@ -204,7 +204,7 @@ func TestExpandRejectsValuesThatHaveNoText(t *testing.T) {
 func TestHiddenNoticeNeedsItsEnforcementAndDeadline(t *testing.T) {
 	hidden := entryOf(t, "content_hidden")
 	good := ContentHiddenParams{
-		SanctionID: exampleSanctionID, EnforcementID: exampleBuyerMeasureID, BuyerID: 42, Source: ContentSourceSocial, Category: policy.Spam,
+		EnforcementID: exampleBuyerMeasureID, BuyerID: 42, Source: ContentSourceSocial, Category: policy.Spam,
 		AppealDeadline: exampleAt, OccurredAt: exampleAt,
 	}
 	if _, err := hidden.Render(uitext.EN, mustJSON(t, good)); err != nil {

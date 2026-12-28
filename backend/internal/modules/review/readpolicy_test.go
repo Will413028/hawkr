@@ -94,7 +94,6 @@ var nonPublicReads = map[string]bool{
 	"ClaimOldEvidenceSnapshots": true, "ClaimEvidenceSnapshotsOfAuthor": true,
 	"RequestRatingReconcileBatch": true,
 	"ReviewContentsByIDs":         true,
-	"ReviewVisible":               true,
 }
 
 var nonPublicWithPredicate = map[string]bool{"ReplyToReview": true}

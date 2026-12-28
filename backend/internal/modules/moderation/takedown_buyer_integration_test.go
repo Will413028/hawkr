@@ -39,7 +39,7 @@ func TestADeletedTakenDownCommentCanStillBeAppealedAndRestored(t *testing.T) {
 	}
 }
 
-func TestLiftingABuyerTakedownSaysWhetherTheContentIsBack(t *testing.T) {
+func TestLiftingABuyerTakedownEndsItOnceWhetherOrNotTheContentExists(t *testing.T) {
 	t.Parallel()
 	for name, tt := range map[string]struct{ appeal, deleted bool }{
 		"撤銷":        {},
@@ -64,8 +64,8 @@ func TestLiftingABuyerTakedownSaysWhetherTheContentIsBack(t *testing.T) {
 			} else {
 				must(t, f.liftBuyerTakedown(measureID))
 			}
-			if len(seen.ended) != 1 || seen.ended[0].ContentVisible == tt.deleted {
-				t.Fatalf("解除事件要說內容是否恢復可見（已刪除=%v）：%+v", tt.deleted, seen.ended)
+			if len(seen.ended) != 1 || (seen.ended[0].Reason == RevokeAppealAccepted) != tt.appeal {
+				t.Fatalf("內容在不在都要發一次解除事件（已刪除=%v）：%+v", tt.deleted, seen.ended)
 			}
 		})
 	}

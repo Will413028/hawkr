@@ -74,7 +74,7 @@ const (
 
 // ReviewPublicServiceClient is a client for the hawkr.review.v1alpha1.ReviewPublicService service.
 type ReviewPublicServiceClient interface {
-	// ListProductReviews 列出商品的公開評價，新到舊（建立時間，相同時以 ID 排序）。公開可讀：沒有未還原的平台隱藏、作者仍在營運中。
+	// ListProductReviews 列出商品的公開評價，新到舊（建立時間，相同時以 ID 排序）。公開可讀：本文沒有被平台下架、作者仍在營運中。
 	// 帶登入憑證時套用觀看者的封鎖，過濾在分頁之前，所以一頁可以少於 page_size，結束只看 next_page_token。可以用 rating 與 with_images 篩選；
 	// page_token 只能用在同一組 product_id 與篩選。商品沒有評價是空的一頁。
 	ListProductReviews(context.Context, *connect.Request[v1alpha1.ListProductReviewsRequest]) (*connect.Response[v1alpha1.ListProductReviewsResponse], error)
@@ -82,7 +82,7 @@ type ReviewPublicServiceClient interface {
 	ListStoreReviews(context.Context, *connect.Request[v1alpha1.ListStoreReviewsRequest]) (*connect.Response[v1alpha1.ListStoreReviewsResponse], error)
 	// GetStoreReviewStats 是店家的評價統計：公開可讀的評價數、平均與各星等的數量。統計不依觀看者過濾，公開與店家自己看到的數字相同。
 	GetStoreReviewStats(context.Context, *connect.Request[v1alpha1.GetStoreReviewStatsRequest]) (*connect.Response[v1alpha1.GetStoreReviewStatsResponse], error)
-	// GetProductReviewStats 是商品的評價統計：公開可讀的評價數與平均（與 ListProductReviews 同一個公開述詞：沒有未還原的平台隱藏、作者仍在營運中）。
+	// GetProductReviewStats 是商品的評價統計：公開可讀的評價數與平均（與 ListProductReviews 同一個公開述詞：本文沒有被平台下架、作者仍在營運中）。
 	// 統計不依觀看者過濾，不套封鎖。商品沒有評價（或商品不存在）是 count 0、average 0，不是 not_found。
 	GetProductReviewStats(context.Context, *connect.Request[v1alpha1.GetProductReviewStatsRequest]) (*connect.Response[v1alpha1.GetProductReviewStatsResponse], error)
 }
@@ -160,7 +160,7 @@ func (c *reviewPublicServiceClient) GetProductReviewStats(ctx context.Context, r
 // ReviewPublicServiceHandler is an implementation of the hawkr.review.v1alpha1.ReviewPublicService
 // service.
 type ReviewPublicServiceHandler interface {
-	// ListProductReviews 列出商品的公開評價，新到舊（建立時間，相同時以 ID 排序）。公開可讀：沒有未還原的平台隱藏、作者仍在營運中。
+	// ListProductReviews 列出商品的公開評價，新到舊（建立時間，相同時以 ID 排序）。公開可讀：本文沒有被平台下架、作者仍在營運中。
 	// 帶登入憑證時套用觀看者的封鎖，過濾在分頁之前，所以一頁可以少於 page_size，結束只看 next_page_token。可以用 rating 與 with_images 篩選；
 	// page_token 只能用在同一組 product_id 與篩選。商品沒有評價是空的一頁。
 	ListProductReviews(context.Context, *connect.Request[v1alpha1.ListProductReviewsRequest]) (*connect.Response[v1alpha1.ListProductReviewsResponse], error)
@@ -168,7 +168,7 @@ type ReviewPublicServiceHandler interface {
 	ListStoreReviews(context.Context, *connect.Request[v1alpha1.ListStoreReviewsRequest]) (*connect.Response[v1alpha1.ListStoreReviewsResponse], error)
 	// GetStoreReviewStats 是店家的評價統計：公開可讀的評價數、平均與各星等的數量。統計不依觀看者過濾，公開與店家自己看到的數字相同。
 	GetStoreReviewStats(context.Context, *connect.Request[v1alpha1.GetStoreReviewStatsRequest]) (*connect.Response[v1alpha1.GetStoreReviewStatsResponse], error)
-	// GetProductReviewStats 是商品的評價統計：公開可讀的評價數與平均（與 ListProductReviews 同一個公開述詞：沒有未還原的平台隱藏、作者仍在營運中）。
+	// GetProductReviewStats 是商品的評價統計：公開可讀的評價數與平均（與 ListProductReviews 同一個公開述詞：本文沒有被平台下架、作者仍在營運中）。
 	// 統計不依觀看者過濾，不套封鎖。商品沒有評價（或商品不存在）是 count 0、average 0，不是 not_found。
 	GetProductReviewStats(context.Context, *connect.Request[v1alpha1.GetProductReviewStatsRequest]) (*connect.Response[v1alpha1.GetProductReviewStatsResponse], error)
 }

@@ -21,7 +21,6 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1/moderationv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -60,11 +59,11 @@ func (f *fakeReports) MyReport(_ context.Context, b int64, _ uuid.UUID) (moderat
 }
 
 type fakeLimiter struct {
-	got  []httpseller.Limit
+	got  []rpc.Limit
 	deny bool
 }
 
-func (f *fakeLimiter) Allow(limits ...httpseller.Limit) (bool, time.Duration) {
+func (f *fakeLimiter) Allow(limits ...rpc.Limit) (bool, time.Duration) {
 	f.got = append(f.got, limits...)
 	return !f.deny, time.Minute
 }
@@ -397,7 +396,7 @@ func TestSubmitReportCountsTheAccountQuotasOfSubmitReport(t *testing.T) {
 	if in.Target != (moderation.Target{Kind: moderation.TargetStore, StoreID: 12}) || in.OrderNo != "A1" || !slices.Equal(in.EvidenceTokens, []string{"t1"}) || in.ReporterBuyerID != 7 {
 		t.Fatalf("送給模組的輸入：%+v", in)
 	}
-	want := []httpseller.Limit{{Quota: 5, Window: 10 * time.Minute}, {Quota: 10, Window: time.Hour}}
+	want := []rpc.Limit{{Quota: 5, Window: 10 * time.Minute}, {Quota: 10, Window: time.Hour}}
 	for i, l := range e.limiter.got {
 		if l.Quota != want[i].Quota || l.Window != want[i].Window || !strings.HasSuffix(l.Key, "|7") {
 			t.Fatalf("第 %d 個額度：%+v", i, l)

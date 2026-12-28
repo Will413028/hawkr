@@ -17,7 +17,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1/moderationv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	sellermod "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -61,13 +60,13 @@ type App struct {
 	stores       Stores
 	buyers       Buyers
 	messages     Messages
-	limiter      httpseller.Limiter
+	limiter      rpc.Limiter
 	log          *slog.Logger
 }
 
 var _ moderationv1alpha1connect.ModerationAppServiceHandler = (*App)(nil)
 
-func NewApp(reports Reports, stores Stores, buyers Buyers, messages Messages, enforcements Enforcements, hidden HiddenOwners, limiter httpseller.Limiter, log *slog.Logger) (*App, error) {
+func NewApp(reports Reports, stores Stores, buyers Buyers, messages Messages, enforcements Enforcements, hidden HiddenOwners, limiter rpc.Limiter, log *slog.Logger) (*App, error) {
 	if limiter == nil {
 		return nil, errors.New("httpapi/moderation：檢舉的帳號額度需要 limiter")
 	}
@@ -166,9 +165,9 @@ func (h *App) countReport(ctx context.Context, accountID int64, in moderation.Su
 	if err != nil || !counts {
 		return err
 	}
-	limits := make([]httpseller.Limit, len(reportQuotas))
+	limits := make([]rpc.Limit, len(reportQuotas))
 	for i, q := range reportQuotas {
-		limits[i] = httpseller.Limit{
+		limits[i] = rpc.Limit{
 			Key:   "report|" + q.window.String() + "|" + strconv.FormatInt(accountID, 10),
 			Quota: q.limit, Window: q.window,
 		}

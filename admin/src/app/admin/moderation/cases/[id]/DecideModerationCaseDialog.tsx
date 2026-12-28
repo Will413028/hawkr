@@ -11,7 +11,10 @@ import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_cate
 import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
-import { violationSeverityText } from "@/app/admin/merchants/[id]/measure";
+import {
+	STATEMENT_MAX_LENGTH,
+	violationSeverityText,
+} from "@/app/admin/merchants/[id]/measure";
 import { VIOLATION_SEVERITY_OPTIONS } from "@/app/admin/merchants/[id]/violation-measure";
 import { Button, Dialog } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
@@ -26,7 +29,6 @@ import {
 	needsPeriod,
 	needsSubmission,
 	type PeriodKind,
-	REASON_MAX_LENGTH,
 	type SubmissionChoice,
 	validateDecide,
 } from "../../case-decide";
@@ -340,7 +342,7 @@ export default function DecideModerationCaseDialog({
 						onChange={(e) => edit({ reason: e.target.value })}
 					/>
 					<p className="adm-operation-field-note">
-						作者看得到；最多 {REASON_MAX_LENGTH} 字。
+						作者看得到；最多 {STATEMENT_MAX_LENGTH} 字。
 					</p>
 				</>
 			)}

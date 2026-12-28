@@ -23,8 +23,6 @@ const (
 
 	MaxOrderNoRunes = 64
 
-	MaxTextRunes = 500
-
 	ChatContextWindow = 5
 )
 
@@ -159,7 +157,7 @@ func (a Action) AllowedOn(k TargetKind) bool {
 	case ActionWarn, ActionRestrict, ActionBan:
 		return k == TargetComment || k == TargetForumEntry || k == TargetBuyer || k == TargetReview || k == TargetChatMessage
 	case ActionTakedown:
-		return k == TargetPost || k == TargetComment || k == TargetForumEntry || k == TargetChatMessage || k == TargetReviewReply || k == TargetProduct || k == TargetReview
+		return contentkind.Kind(k).StoreTakedown()
 	}
 	return false
 }
@@ -167,11 +165,7 @@ func (a Action) AllowedOn(k TargetKind) bool {
 func (k TargetKind) TakedownNeedsSubmission() bool { return k == TargetProduct }
 
 func (k TargetKind) TakedownOutsideDecision() bool {
-	return ActionTakedown.AllowedOn(k) && !k.TakedownNeedsSubmission() && k != TargetReview
-}
-
-func (a Action) BuyerContentCategoryAllowed(c policy.Category) bool {
-	return a != ActionTakedown && c.CommunityAssessable()
+	return ActionTakedown.AllowedOn(k) && !k.TakedownNeedsSubmission()
 }
 
 func (a Action) TakedownCategoryAllowed(c policy.Category, kind contentkind.Kind) bool {

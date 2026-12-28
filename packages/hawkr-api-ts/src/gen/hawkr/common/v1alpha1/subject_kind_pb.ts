@@ -12,7 +12,7 @@ export const file_hawkr_common_v1alpha1_subject_kind: GenFile = /*@__PURE__*/
   fileDesc("CihoYXdrci9jb21tb24vdjFhbHBoYTEvc3ViamVjdF9raW5kLnByb3RvEhVoYXdrci5jb21tb24udjFhbHBoYTEqmwIKC1N1YmplY3RLaW5kEhwKGFNVQkpFQ1RfS0lORF9VTlNQRUNJRklFRBAAEhUKEVNVQkpFQ1RfS0lORF9QT1NUEAESGAoUU1VCSkVDVF9LSU5EX0NPTU1FTlQQAhIcChhTVUJKRUNUX0tJTkRfRk9SVU1fRU5UUlkQAxIdChlTVUJKRUNUX0tJTkRfQ0hBVF9NRVNTQUdFEAQSHQoZU1VCSkVDVF9LSU5EX1JFVklFV19SRVBMWRAFEhgKFFNVQkpFQ1RfS0lORF9QUk9EVUNUEAYSFwoTU1VCSkVDVF9LSU5EX1JFVklFVxAHEhYKElNVQkpFQ1RfS0lORF9CVVlFUhAIEhYKElNVQkpFQ1RfS0lORF9TVE9SRRAJYgZwcm90bzM");
 
 /**
- * SubjectKind 是被檢舉與被處分對象的種類。內容下架只收社群內容、聊天訊息、評價回覆與商品，其餘由伺服器拒絕。
+ * SubjectKind 是被檢舉與被處分對象的種類。
  *
  * @generated from enum hawkr.common.v1alpha1.SubjectKind
  */

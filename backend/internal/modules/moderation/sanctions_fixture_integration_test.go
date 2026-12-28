@@ -345,10 +345,3 @@ func (f *fixture) assertCurrentValuesMatchHistory(t *testing.T) {
 		t.Errorf("%d 筆措施的 current_revision 不是歷史的版本數與最大版本", n)
 	}
 }
-
-func (r *contentRecorder) ReleaseBuyerTakedown(ctx context.Context, release contentaction.Release) (bool, error) {
-	if err := r.Release(ctx, []contentaction.Release{release}, nil, nil); err != nil {
-		return false, err
-	}
-	return true, nil
-}

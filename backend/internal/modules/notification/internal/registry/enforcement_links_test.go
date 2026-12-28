@@ -19,8 +19,8 @@ func TestEveryNotificationIsClassifiedAndEnforcementOnesLinkToTheirDetail(t *tes
 		"buyer_measure_revised":      BuyerMeasureRevisedParams{AccountID: 42, MeasureID: enforcement, Kind: BuyerMeasureRestriction, Revision: 2, OccurredAt: exampleAt},
 		"buyer_measure_ended":        BuyerMeasureEndedParams{AccountID: 42, MeasureID: enforcement, Kind: BuyerMeasureRestriction, Cause: BuyerMeasureEndExpired, OccurredAt: exampleAt},
 		"enforcement_appeal_decided": EnforcementAppealDecidedParams{AccountID: 42, RequestID: other, EnforcementID: enforcement, Outcome: EnforcementAppealAccepted, OccurredAt: exampleAt},
-		"content_hidden":             ContentHiddenParams{SanctionID: other, EnforcementID: enforcement, BuyerID: 42, Source: ContentSourceSocial, Category: policy.Spam, AppealDeadline: deadline, OccurredAt: exampleAt},
-		"content_restored":           ContentRestoredParams{SanctionID: other, EnforcementID: enforcement, BuyerID: 42, Source: ContentSourceSocial, OccurredAt: exampleAt},
+		"content_hidden":             ContentHiddenParams{EnforcementID: enforcement, BuyerID: 42, Source: ContentSourceSocial, Category: policy.Spam, AppealDeadline: deadline, OccurredAt: exampleAt},
+		"content_hide_lifted":        ContentHideLiftedParams{EnforcementID: enforcement, BuyerID: 42, Source: ContentSourceSocial, OccurredAt: exampleAt},
 	}
 	rest := []string{
 		"moderation_case_closed_buyers", "moderation_case_closed_stores",

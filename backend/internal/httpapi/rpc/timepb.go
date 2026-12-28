@@ -18,6 +18,13 @@ func OptionalTime(t *timestamppb.Timestamp) *time.Time {
 	return &v
 }
 
+func OptionalTimestamp(t *time.Time) *timestamppb.Timestamp {
+	if t == nil {
+		return nil
+	}
+	return timestamppb.New(*t)
+}
+
 func ProtoDate(t time.Time) *date.Date {
 	y, m, d := t.Date()
 	return &date.Date{Year: int32(y), Month: int32(m), Day: int32(d)} //nolint:gosec // 年月日在 int32 範圍內

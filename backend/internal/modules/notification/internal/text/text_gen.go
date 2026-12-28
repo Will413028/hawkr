@@ -500,25 +500,25 @@ func ContentHiddenTitle(l uitext.Locale) uitext.Message {
 	return uitext.CatalogMessage("notification.content_hidden.title", uitext.ZhTW, "你的內容已被隱藏")
 }
 
-type ContentRestoredBodyArgs struct {
+type ContentHideLiftedBodyArgs struct {
 	Source string
 	Time   string
 }
 
-func ContentRestoredBody(l uitext.Locale, a ContentRestoredBodyArgs) uitext.Message {
+func ContentHideLiftedBody(l uitext.Locale, a ContentHideLiftedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage("notification.content_restored.body", uitext.EN, "Your "+a.Source+" was restored on "+a.Time+".")
+		return uitext.CatalogMessage("notification.content_hide_lifted.body", uitext.EN, "The platform lifted the hide on your "+a.Source+" on "+a.Time+".")
 	}
-	return uitext.CatalogMessage("notification.content_restored.body", uitext.ZhTW, "你的"+a.Source+"已於 "+a.Time+" 恢復顯示。")
+	return uitext.CatalogMessage("notification.content_hide_lifted.body", uitext.ZhTW, "平台已於 "+a.Time+" 解除對你"+a.Source+"的隱藏。")
 }
 
-func ContentRestoredTitle(l uitext.Locale) uitext.Message {
+func ContentHideLiftedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage("notification.content_restored.title", uitext.EN, "Your content has been restored")
+		return uitext.CatalogMessage("notification.content_hide_lifted.title", uitext.EN, "The hide on your content has been lifted")
 	}
-	return uitext.CatalogMessage("notification.content_restored.title", uitext.ZhTW, "你的內容已恢復顯示")
+	return uitext.CatalogMessage("notification.content_hide_lifted.title", uitext.ZhTW, "內容隱藏已解除")
 }
 
 func ContentSourceMessage(l uitext.Locale) uitext.Message {

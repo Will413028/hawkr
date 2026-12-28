@@ -38,7 +38,10 @@ func OneOf[T ~string](value T, values []T, field string, invalid *apperr.Error) 
 	return nil
 }
 
-const NoteBodyMaxRunes = 2000
+const (
+	NoteBodyMaxRunes  = 2000
+	StatementMaxRunes = 2000
+)
 
 func NoteBody(body, field string) (string, error) {
 	trimmed := trimtext.Trim(body)

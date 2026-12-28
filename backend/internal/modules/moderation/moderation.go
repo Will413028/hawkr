@@ -195,7 +195,7 @@ func New(d Deps) *Module {
 	return newModule(portsOf(d), contentOwners{catalog: d.Catalog, review: d.Review, im: d.IM, social: d.Social}, orderEvidence{catalog: d.Catalog})
 }
 
-func newModule(d ports, content sanctionContent, evidence governance.OrderEvidence) *Module {
+func newModule(d ports, content measure.Content, evidence governance.OrderEvidence) *Module {
 	if d.Audit == nil {
 		d.Audit = adminaudit.New(d.DB, d.Now)
 	}

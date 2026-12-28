@@ -19,7 +19,7 @@ var governanceTypes = []Entry{
 	kycApproved, kycRejected, storeCaseInquiry,
 	storeDeletionRequested, storeClosed, storeResumed, buyerDeletionRequested, delegationSessionEnded,
 	payoutAccountActivated, payoutAccountDeadline, rfqInvited,
-	contentHidden, contentRestored,
+	contentHidden, contentHideLifted,
 	reportReceived, storeReportReceived, reportResolved, storeReportResolved,
 	reportInsufficient, storeReportInsufficient, moderationCaseClosedBuyers, moderationCaseClosedStores,
 }
@@ -103,7 +103,6 @@ var (
 	exampleRequestID         = uuid.MustParse("0190a000-0000-7000-8000-000000000003")
 	exampleReportID          = uuid.MustParse("0190a000-0000-7000-8000-000000000004")
 	exampleCaseID            = uuid.MustParse("0190a000-0000-7000-8000-000000000005")
-	exampleSanctionID        = uuid.MustParse("0190a000-0000-7000-8000-000000000006")
 	exampleGovernanceEventID = uuid.MustParse("0190a000-0000-7000-8000-000000000007")
 	exampleDueAt             = exampleAt.Add(72 * time.Hour)
 )
@@ -623,7 +622,6 @@ func contentSourceLabel(l uitext.Locale, source string) (uitext.Message, error) 
 }
 
 type ContentHiddenParams struct {
-	SanctionID     uuid.UUID       `json:"sanction_id"`
 	EnforcementID  uuid.UUID       `json:"enforcement_id"`
 	BuyerID        int64           `json:"buyer_id"`
 	Source         string          `json:"source"`
@@ -632,20 +630,19 @@ type ContentHiddenParams struct {
 	OccurredAt     time.Time       `json:"occurred_at"`
 }
 
-type ContentRestoredParams struct {
-	SanctionID    uuid.UUID `json:"sanction_id"`
+type ContentHideLiftedParams struct {
 	EnforcementID uuid.UUID `json:"enforcement_id"`
 	BuyerID       int64     `json:"buyer_id"`
 	Source        string    `json:"source"`
 	OccurredAt    time.Time `json:"occurred_at"`
 }
 
-func authorDefinition[P any](d Definition[P], buyerID func(P) int64, sanctionID func(P) uuid.UUID, occurredAt func(P) time.Time) Definition[P] {
+func authorDefinition[P any](d Definition[P], buyerID func(P) int64, enforcementID func(P) uuid.UUID, occurredAt func(P) time.Time) Definition[P] {
 	d.Audiences = []model.Audience{model.AudienceBuyer}
 	d.Category = model.CategoryAccount
 	d.Presentation = model.PresentationAccount
 	d.Channels = inboxPush
-	d.IdempotencyKey = func(p P) string { return sanctionID(p).String() }
+	d.IdempotencyKey = func(p P) string { return enforcementID(p).String() }
 	d.OccurredAt = occurredAt
 	d.Expand = buyerExpand(buyerID)
 	return d
@@ -674,37 +671,37 @@ var contentHidden = Define(authorDefinition(Definition[ContentHiddenParams]{
 	},
 	DeepLink: func(p ContentHiddenParams) string { return enforcementPath(p.EnforcementID) },
 	Example: ContentHiddenParams{
-		SanctionID: exampleSanctionID, EnforcementID: exampleBuyerMeasureID, BuyerID: 42, Source: ContentSourceSocial, Category: policy.Spam,
+		EnforcementID: exampleBuyerMeasureID, BuyerID: 42, Source: ContentSourceSocial, Category: policy.Spam,
 		AppealDeadline: exampleAt.AddDate(1, 0, 0), OccurredAt: exampleAt,
 	},
 },
 	func(p ContentHiddenParams) int64 { return p.BuyerID },
-	func(p ContentHiddenParams) uuid.UUID { return p.SanctionID },
+	func(p ContentHiddenParams) uuid.UUID { return p.EnforcementID },
 	func(p ContentHiddenParams) time.Time { return p.OccurredAt }))
 
-var contentRestored = Define(authorDefinition(Definition[ContentRestoredParams]{
-	Name:              "content_restored",
+var contentHideLifted = Define(authorDefinition(Definition[ContentHideLiftedParams]{
+	Name:              "content_hide_lifted",
 	IdempotencySource: "moderation.BuyerMeasureEnded（內容下架）的 MeasureID",
-	Text: func(l uitext.Locale, p ContentRestoredParams) (Content, error) {
+	Text: func(l uitext.Locale, p ContentHideLiftedParams) (Content, error) {
 		if p.EnforcementID == (uuid.UUID{}) {
-			return Content{}, badParams("內容恢復的通知缺認定 ID")
+			return Content{}, badParams("解除隱藏的通知缺認定 ID")
 		}
 		source, err := contentSourceLabel(l, p.Source)
 		if err != nil {
 			return Content{}, err
 		}
 		return Content{
-			Title:     text.ContentRestoredTitle(l),
-			Body:      text.ContentRestoredBody(l, text.ContentRestoredBodyArgs{Source: source.String(), Time: messageTime(l, p.OccurredAt)}),
+			Title:     text.ContentHideLiftedTitle(l),
+			Body:      text.ContentHideLiftedBody(l, text.ContentHideLiftedBodyArgs{Source: source.String(), Time: messageTime(l, p.OccurredAt)}),
 			Fragments: []uitext.Message{source},
 		}, nil
 	},
-	DeepLink: func(p ContentRestoredParams) string { return enforcementPath(p.EnforcementID) },
-	Example:  ContentRestoredParams{SanctionID: exampleSanctionID, EnforcementID: exampleBuyerMeasureID, BuyerID: 42, Source: ContentSourceReview, OccurredAt: exampleAt},
+	DeepLink: func(p ContentHideLiftedParams) string { return enforcementPath(p.EnforcementID) },
+	Example:  ContentHideLiftedParams{EnforcementID: exampleBuyerMeasureID, BuyerID: 42, Source: ContentSourceReview, OccurredAt: exampleAt},
 },
-	func(p ContentRestoredParams) int64 { return p.BuyerID },
-	func(p ContentRestoredParams) uuid.UUID { return p.SanctionID },
-	func(p ContentRestoredParams) time.Time { return p.OccurredAt }))
+	func(p ContentHideLiftedParams) int64 { return p.BuyerID },
+	func(p ContentHideLiftedParams) uuid.UUID { return p.EnforcementID },
+	func(p ContentHideLiftedParams) time.Time { return p.OccurredAt }))
 
 type ReportSubmissionParams struct {
 	ReportID      uuid.UUID `json:"report_id"`

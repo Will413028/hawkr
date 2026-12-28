@@ -435,7 +435,7 @@ func TestReportReceivedConfirmationEmailsReadTheAddressAtDelivery(t *testing.T) 
 	}
 }
 
-func TestBuyerContentTakedownsNotifyTheAuthorAsHiddenAndRestored(t *testing.T) {
+func TestBuyerContentTakedownsNotifyTheAuthorAsHiddenAndLifted(t *testing.T) {
 	f := setupGovernance(t, nil)
 	account, buyerID := f.newBuyer(t)
 	deadline := governanceAt.AddDate(0, 0, 184)
@@ -446,7 +446,7 @@ func TestBuyerContentTakedownsNotifyTheAuthorAsHiddenAndRestored(t *testing.T) {
 	}
 	accepted := uuid.NewV7()
 	emit(t, f, moderation.BuyerMeasureEnded{EventID: uuid.NewV7(), OccurredAt: governanceAt, MeasureID: accepted, BuyerID: buyerID, AccountID: account, Kind: moderation.BuyerContentTakedown, ContentKind: contentkind.Comment, Cause: moderation.BuyerMeasureRevokedEnd, Reason: moderation.RevokeAppealAccepted})
-	if got, want := f.inboxTypes(t, account), []string{"content_hidden", "content_hidden", "content_hidden", "content_restored", "content_restored", "content_restored"}; !slices.Equal(got, want) {
+	if got, want := f.inboxTypes(t, account), []string{"content_hidden", "content_hidden", "content_hidden", "content_hide_lifted", "content_hide_lifted", "content_hide_lifted"}; !slices.Equal(got, want) {
 		t.Fatalf("買家作者的收件匣 %v，預期 %v", got, want)
 	}
 }

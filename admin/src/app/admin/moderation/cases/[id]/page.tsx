@@ -76,7 +76,6 @@ import {
 	canDecide,
 	DECIDE_FAILED_TEXT,
 	hasViolationRecord,
-	REASON_MAX_LENGTH,
 	takedownSubmissions,
 } from "../../case-decide";
 import { caseDueDisplay, caseListHref, reportAnchorId } from "../../case-list";

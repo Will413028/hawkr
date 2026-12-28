@@ -165,17 +165,7 @@ func storeFrom(ctx context.Context) (model.Store, error) {
 	return s, nil
 }
 
-type Limit struct {
-	Key    string
-	Quota  int
-	Window time.Duration
-}
-
-type Limiter interface {
-	Allow(limits ...Limit) (ok bool, wait time.Duration)
-}
-
-func NewInterceptor(acting Acting, limiter Limiter) (connect.Interceptor, error) {
+func NewInterceptor(acting Acting, limiter rpc.Limiter) (connect.Interceptor, error) {
 	if err := checkDeclarations(declarations, serviceDescriptor()); err != nil {
 		return nil, err
 	}
@@ -191,7 +181,7 @@ func NewInterceptor(acting Acting, limiter Limiter) (connect.Interceptor, error)
 
 type interceptor struct {
 	acting  Acting
-	limiter Limiter
+	limiter rpc.Limiter
 	table   map[string]declaration
 }
 
@@ -231,7 +221,7 @@ func (i *interceptor) count(ctx context.Context, accountID int64, procedure stri
 		return nil
 	}
 	key := "seller|" + procedure + "|" + strconv.FormatInt(accountID, 10)
-	if ok, wait := i.limiter.Allow(Limit{Key: key, Quota: d.limit.quota, Window: d.limit.window}); !ok {
+	if ok, wait := i.limiter.Allow(rpc.Limit{Key: key, Quota: d.limit.quota, Window: d.limit.window}); !ok {
 		return apperr.ForUser(apperr.KindResourceExhausted, text.CommonTooFrequent(uitext.LocaleFrom(ctx))).WithRetryAfter(wait)
 	}
 	return nil

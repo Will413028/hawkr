@@ -138,11 +138,11 @@
     "content_hidden.title": {
       "message": "Your content has been hidden"
     },
-    "content_restored.body": {
-      "message": "Your {source} was restored on {time}."
+    "content_hide_lifted.body": {
+      "message": "The platform lifted the hide on your {source} on {time}."
     },
-    "content_restored.title": {
-      "message": "Your content has been restored"
+    "content_hide_lifted.title": {
+      "message": "The hide on your content has been lifted"
     },
     "content_source.message": {
       "message": "chat message"

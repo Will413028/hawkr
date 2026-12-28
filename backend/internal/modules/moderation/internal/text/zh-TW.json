@@ -524,7 +524,7 @@
           "type": "integer"
         }
       },
-      "description": "給作者的理由超過上限。max 是 model.MaxTextRunes。"
+      "description": "給作者的理由超過上限。max 是 sanction.StatementMaxRunes。"
     },
     "decide.restrict_not_buyer": {
       "message": "作者不是買家，不能限制買家功能",

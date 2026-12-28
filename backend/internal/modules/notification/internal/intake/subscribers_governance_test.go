@@ -239,8 +239,8 @@ func TestAcceptedAppealsAreNotAlsoReportedAsEndedOrRestored(t *testing.T) {
 		"撤銷":     {moderation.BuyerMeasureEnded{Cause: moderation.BuyerMeasureRevokedEnd, Reason: moderation.RevokeAdminCorrection}, true},
 		"申覆成立":   {moderation.BuyerMeasureEnded{Cause: moderation.BuyerMeasureRevokedEnd, Reason: moderation.RevokeAppealAccepted}, false},
 		"刪帳號":    {moderation.BuyerMeasureEnded{Cause: moderation.BuyerMeasureAccountClosed}, false},
-		"內容恢復":   {moderation.BuyerMeasureEnded{Kind: moderation.BuyerContentTakedown, Cause: moderation.BuyerMeasureRevokedEnd, ContentVisible: true}, true},
-		"內容沒有恢復": {moderation.BuyerMeasureEnded{Kind: moderation.BuyerContentTakedown, Cause: moderation.BuyerMeasureRevokedEnd}, false},
+		"解除隱藏":   {moderation.BuyerMeasureEnded{Kind: moderation.BuyerContentTakedown, Cause: moderation.BuyerMeasureRevokedEnd, Reason: moderation.RevokeAdminCorrection}, true},
+		"隱藏申覆成立": {moderation.BuyerMeasureEnded{Kind: moderation.BuyerContentTakedown, Cause: moderation.BuyerMeasureRevokedEnd, Reason: moderation.RevokeAppealAccepted}, false},
 	} {
 		if got := buyerMeasureEndedNotified(tt.event); got != tt.want {
 			t.Errorf("%s：%v", name, got)

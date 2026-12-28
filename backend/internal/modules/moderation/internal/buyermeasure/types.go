@@ -131,7 +131,6 @@ type BuyerMeasureEnded struct {
 	OtherActive    bool
 	AppealDeadline *time.Time
 	ContentKind    contentkind.Kind
-	ContentVisible bool
 }
 
 type EnforcementAppealDecided struct {
