@@ -374,14 +374,6 @@ func TestAuthorityOrderAndMeasureNoteWritesLeaveOneAuditRecordEach(t *testing.T)
 	o := f.createOrder(t, in)
 	audited(in.Action, "authority_order", o.ID.String(), before)
 
-	notice := RecordAuthorityTargetNoticeInput{ID: o.ID, AdminID: 33, Action: "/test/RecordAuthorityTargetNotice", ExpectedVersion: o.Version + 100, Position: 0, Notice: f.notifyAll(o)[0].Notice}
-	before = f.auditRows(t)
-	_, err = f.module.RecordAuthorityTargetNotice(ctx, notice)
-	f.assertNoAudit(t, notice.Action, before, err, apperr.KindVersionConflict)
-	notice.ExpectedVersion = o.Version
-	o = mustV[AdminAuthorityOrder](t)(f.module.RecordAuthorityTargetNotice(ctx, notice))
-	audited(notice.Action, "authority_order", o.ID.String(), before)
-
 	extend := ExtendAuthorityOrderHoldInput{ID: o.ID, AdminID: 34, Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: o.Version, HoldUntil: o.HoldUntil, Reason: "進入訴訟"}
 	before = f.auditRows(t)
 	_, err = f.module.ExtendAuthorityOrderHold(ctx, extend)
@@ -397,9 +389,18 @@ func TestAuthorityOrderAndMeasureNoteWritesLeaveOneAuditRecordEach(t *testing.T)
 	stale.Version += 100
 	_, err = f.completeOrder(stale, nil, f.notifyAll(o))
 	f.assertNoAudit(t, "/test/CompleteAuthorityOrder", before, err, apperr.KindVersionConflict)
-	done, err := f.completeOrder(o, nil, f.notifyAll(o))
+	recheck := f.now.Add(30 * 24 * time.Hour)
+	done, err := f.completeOrder(o, nil, []TargetNoticeInput{{Position: 0, Notice: AuthorityNoticeInput{Kind: AuthorityNoticeWithheld, RecheckOn: &recheck, Note: "機關要求保密"}}})
 	must(t, err)
 	audited("/test/CompleteAuthorityOrder", "authority_order", done.ID.String(), before)
+
+	notice := RecordAuthorityTargetNoticeInput{ID: done.ID, AdminID: 33, Action: "/test/RecordAuthorityTargetNotice", ExpectedVersion: done.Version + 100, Position: 0, Notice: f.notifyAll(done)[0].Notice}
+	before = f.auditRows(t)
+	_, err = f.module.RecordAuthorityTargetNotice(ctx, notice)
+	f.assertNoAudit(t, notice.Action, before, err, apperr.KindVersionConflict)
+	notice.ExpectedVersion = done.Version
+	done = mustV[AdminAuthorityOrder](t)(f.module.RecordAuthorityTargetNotice(ctx, notice))
+	audited(notice.Action, "authority_order", done.ID.String(), before)
 
 	other := f.holdOrder(t, accountID)
 	revoke := RevokeAuthorityOrderInput{ID: other.ID, AdminID: 35, Action: "/test/RevokeAuthorityOrder", ExpectedVersion: other.Version + 100, Reason: "登錄錯誤"}
