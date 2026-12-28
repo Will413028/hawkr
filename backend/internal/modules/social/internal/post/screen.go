@@ -19,6 +19,7 @@ import (
 
 type Matcher interface {
 	Match(context.Context, contentmatch.Content, uuid.UUID) (contentmatch.MatchHit, bool, error)
+	MatchesHigh(context.Context, contentmatch.Content) (bool, error)
 }
 
 type FingerprintReader interface {
@@ -33,31 +34,29 @@ func (s *Service) MatchContent(ctx context.Context, postID, onlyMeasureID uuid.U
 	if err != nil {
 		return contentmatch.ContentHit{}, err
 	}
-	return s.matchPost(ctx, row.SocialPost, onlyMeasureID)
+	content, err := s.matchable(ctx, row.SocialPost)
+	out := contentmatch.ContentHit{StoreID: row.SocialPost.StoreID, Identity: content.Identity}
+	if err != nil || content.Identity == "" {
+		return out, err
+	}
+	out.MatchHit, out.Found, err = s.d.Matcher.Match(ctx, content, onlyMeasureID)
+	return out, err
 }
 
-func (s *Service) matchPost(ctx context.Context, p store.SocialPost, onlyMeasureID uuid.UUID) (contentmatch.ContentHit, error) {
-	var out contentmatch.ContentHit
+func (s *Service) matchable(ctx context.Context, p store.SocialPost) (contentmatch.Content, error) {
 	if model.PostStatus(p.Status) == model.StatusDraft || p.ImageAssetID == nil {
-		return out, nil
+		return contentmatch.Content{}, nil
 	}
-	out.StoreID, out.Identity = p.StoreID, model.ContentIdentity(p.Body, model.ImageIDs(p.ImageAssetID)...)
+	content := contentmatch.Content{Kind: contentkind.Post, ID: p.ID, Identity: model.ContentIdentity(p.Body, model.ImageIDs(p.ImageAssetID)...), Title: p.Body}
 	byAsset, err := s.d.Fingerprints.ImageFingerprints(ctx, s.d.DB.Conn(ctx), []uuid.UUID{*p.ImageAssetID})
 	if err != nil {
-		return out, err
+		return content, err
 	}
-	var fingerprints []contentmatch.ImageFingerprint
 	if fp, ok := byAsset[*p.ImageAssetID]; ok {
-		fingerprints = append(fingerprints, contentmatch.ImageFingerprint{Hash: fp.Hash, Quality: fp.Quality})
+		content.Fingerprints = []contentmatch.ImageFingerprint{{Hash: fp.Hash, Quality: fp.Quality}}
 	}
-	accountID, err := s.d.StoreAccount(ctx, p.StoreID)
-	if err != nil {
-		return out, err
-	}
-	out.MatchHit, out.Found, err = s.d.Matcher.Match(ctx, contentmatch.Content{
-		Kind: contentkind.Post, ID: p.ID, Identity: out.Identity, AccountID: accountID, Title: p.Body, Fingerprints: fingerprints,
-	}, onlyMeasureID)
-	return out, err
+	content.AccountID, err = s.d.StoreAccount(ctx, p.StoreID)
+	return content, err
 }
 
 func (s *Service) holdIfMatched(ctx context.Context, postID uuid.UUID) error {
@@ -68,11 +67,15 @@ func (s *Service) holdIfMatched(ctx context.Context, postID uuid.UUID) error {
 	if err != nil {
 		return fmt.Errorf("social：鎖定要比對的貼文 %s：%w", postID, err)
 	}
-	hit, err := s.matchPost(ctx, p, uuid.Nil())
+	content, err := s.matchable(ctx, p)
+	if err != nil {
+		return fmt.Errorf("social：讀取要比對的貼文 %s：%w", postID, err)
+	}
+	high, err := s.d.Matcher.MatchesHigh(ctx, content)
 	if err != nil {
 		return fmt.Errorf("social：比對貼文 %s：%w", postID, err)
 	}
-	if hit.Found && hit.Confidence == contentmatch.MatchConfidenceHigh {
+	if high {
 		held, err := s.q(ctx).InsertMatchHold(ctx, store.InsertMatchHoldParams{PostID: postID, CreatedAt: s.d.Now().UTC()})
 		if err != nil {
 			return fmt.Errorf("social：扣住貼文 %s：%w", postID, err)

@@ -128,6 +128,16 @@ jobs:
             exit 0
           fi
           go test -race -timeout 15m -tags integration "${pkgs[@]}"
+      - name: 存檔延遲（不開 race，單獨執行）
+        env:
+          TESTCONTAINERS_RYUK_RECONNECTION_TIMEOUT: 15m
+        run: |
+          if ! grep -q '/internal/app$' "$RUNNER_TEMP/integration-packages"; then
+            echo "internal/app not affected; skipping"
+            exit 0
+          fi
+          go test -count=1 -v -timeout 10m -tags integration -run '^TestSaveTimeMatchingStaysWithinItsLatencyBudget$' ./internal/app | tee "$RUNNER_TEMP/save-latency"
+          grep -q '^--- PASS: TestSaveTimeMatchingStaysWithinItsLatencyBudget' "$RUNNER_TEMP/save-latency"
       - name: 刪掉這次沒用到的 build cache
         if: always() && github.event_name == 'push'
         run: |

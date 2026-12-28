@@ -12,17 +12,48 @@ import (
 	"uuid"
 )
 
+const bankEntryTitles = `-- name: BankEntryTitles :many
+SELECT id, title
+FROM contentmatch.bank_entries
+WHERE id = ANY($1::uuid[])
+`
+
+type BankEntryTitlesRow struct {
+	ID    uuid.UUID
+	Title string
+}
+
+func (q *Queries) BankEntryTitles(ctx context.Context, ids []uuid.UUID) ([]BankEntryTitlesRow, error) {
+	rows, err := q.db.Query(ctx, bankEntryTitles, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BankEntryTitlesRow{}
+	for rows.Next() {
+		var i BankEntryTitlesRow
+		if err := rows.Scan(&i.ID, &i.Title); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const candidateBankEntries = `-- name: CandidateBankEntries :many
-SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at, source_seq
+SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, ends_at, source_seq
 FROM (
-    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at, source_seq
+    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, ends_at, source_seq
     FROM contentmatch.bank_entries
     WHERE owner_account_id = $1::bigint
       AND $2::text = ANY(applicable_kinds)
       AND ($3::uuid IS NULL OR measure_id = $3::uuid)
       AND (ends_at IS NULL OR ends_at > $4::timestamptz - INTERVAL '180 days')
     UNION ALL
-    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at, source_seq
+    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, ends_at, source_seq
     FROM contentmatch.bank_entries
     WHERE linked_account_ids @> ARRAY[$1::bigint]
       AND $2::text = ANY(applicable_kinds)
@@ -48,7 +79,6 @@ type CandidateBankEntriesRow struct {
 	OwnerAccountID int64
 	PdqHash        []byte
 	PdqQuality     int16
-	Title          string
 	EndsAt         *time.Time
 	SourceSeq      int64
 }
@@ -76,7 +106,6 @@ func (q *Queries) CandidateBankEntries(ctx context.Context, arg CandidateBankEnt
 			&i.OwnerAccountID,
 			&i.PdqHash,
 			&i.PdqQuality,
-			&i.Title,
 			&i.EndsAt,
 			&i.SourceSeq,
 		); err != nil {

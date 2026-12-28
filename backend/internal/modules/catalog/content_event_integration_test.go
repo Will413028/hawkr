@@ -37,6 +37,10 @@ func (m switchableMatches) Match(context.Context, contentmatch.Content, uuid.UUI
 	return contentmatch.MatchHit{Confidence: contentmatch.MatchConfidenceHigh}, *m.high, nil
 }
 
+func (m switchableMatches) MatchesHigh(context.Context, contentmatch.Content) (bool, error) {
+	return *m.high, nil
+}
+
 func TestHighConfidenceMatchHoldsTheProductFromPublicReads(t *testing.T) {
 	f := newProductFixture(t)
 	storeID, acct := f.store()

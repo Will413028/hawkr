@@ -73,23 +73,46 @@ func (m *Module) RevokeMeasure(ctx context.Context, measureID uuid.UUID) (int64,
 	return m.bank.RevokeMeasure(ctx, measureID)
 }
 
+func (m *Module) MatchesHigh(ctx context.Context, content Content) (bool, error) {
+	near, _, err := m.near(ctx, content, uuid.Nil())
+	return closest(near) <= maxHighDistance, err
+}
+
 func (m *Module) Match(ctx context.Context, content Content, onlyMeasureID uuid.UUID) (MatchHit, bool, error) {
-	var none MatchHit
-	usable := usableFingerprints(content.Fingerprints)
-	if len(usable) == 0 {
-		return none, false, nil
+	near, samplesThrough, err := m.near(ctx, content, onlyMeasureID)
+	if err != nil || len(near) == 0 {
+		return MatchHit{}, false, err
+	}
+	contenders := decidedByTitle(near)
+	ids := make([]uuid.UUID, len(contenders))
+	for i, hit := range contenders {
+		ids[i] = hit.Candidate.ID
+	}
+	titles, err := m.bank.Titles(ctx, ids)
+	if err != nil {
+		return MatchHit{}, false, err
+	}
+	for i := range contenders {
+		contenders[i].Candidate.Title = titles[contenders[i].Candidate.ID]
+	}
+	hit, ok := bestMatch(contenders, content.Title)
+	hit.SamplesThrough = samplesThrough
+	return hit, ok, nil
+}
+
+func (m *Module) near(ctx context.Context, content Content, onlyMeasureID uuid.UUID) ([]MatchHit, int64, error) {
+	if len(usableFingerprints(content.Fingerprints)) == 0 {
+		return nil, 0, nil
 	}
 	candidates, err := m.bank.Candidates(ctx, m.now(), content.AccountID, content.Kind, onlyMeasureID)
 	if err != nil || len(candidates) == 0 {
-		return none, false, err
+		return nil, 0, err
 	}
 	released, err := m.bank.ReleasedThrough(ctx, content.Kind, content.ID, content.Identity)
 	if err != nil {
-		return none, false, err
+		return nil, 0, err
 	}
-	hit, ok := bestMatch(withoutReleased(candidates, released), usable, content.Title)
-	hit.SamplesThrough = latestSource(candidates)
-	return hit, ok, nil
+	return withinReview(withoutReleased(candidates, released), content.Fingerprints), latestSource(candidates), nil
 }
 
 func (m *Module) RecordRelease(ctx context.Context, matchEventID uuid.UUID) error {

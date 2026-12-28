@@ -5,7 +5,8 @@
 ## 1. 公開介面與資料
 
 - `Register(ctx, Registration)` 在呼叫端 transaction 內保存一張被下架圖片的指紋、標題、owner 帳號、措施參照、根來源措施、適用的內容種類、當下的關聯帳號 ID 快照及 `ends_at`。輸入的 `ApplicableKinds` 可為空，`Register` 會自動併入條目自身的 `ContentKind`（取聯集）；存入的 `applicable_kinds` 必為非空且只含 `PRODUCT`、`POST`，相同種類去重並排序。唯一鍵 `(measure_id, content_kind, content_id, pdq_hash)` 讓同一措施重送或同一圖片重複引用時只留一筆。
-- `Match(ctx, Content, onlyMeasureID)` 是唯一的比對入口，唯讀、不取列鎖。輸入是內容種類、ID、內容識別、帳號、標題與各圖指紋；回傳最佳命中與信心，沒有命中回 `false`。`onlyMeasureID` 非零時只比該措施登記的樣本（回掃用）。候選只含 `kind = ANY(applicable_kinds)` 的條目：owner 帳號與措施建立時快照的關聯帳號，在措施未結束時都可命中；正常結束後至 `ends_at + 180 days` 僅 owner 可命中；超過期限不回傳。條件完全依查詢時間運算，不依賴清理 job 已執行。這份內容（種類、ID、內容識別）人工放行過時，來源序號不大於放行界線的候選排除，其他照比。命中另帶 `SamplesThrough`：這次讀到的候選中最大的來源序號。
+- `MatchesHigh(ctx, Content)` 給存檔用：只以圖片距離回答有沒有高信心命中，不讀樣本文字，成本不隨內文長度增加。候選規則與 `Match` 同一份。
+- `Match(ctx, Content, onlyMeasureID)` 給背景工作用，選出來源，唯讀、不取列鎖。有高信心時只在距離最近的樣本之間以標題相似度決定，否則以標題相似度判定低信心；只讀這些樣本的標題。輸入是內容種類、ID、內容識別、帳號、標題與各圖指紋；回傳最佳命中與信心，沒有命中回 `false`。`onlyMeasureID` 非零時只比該措施登記的樣本（回掃用）。候選只含 `kind = ANY(applicable_kinds)` 的條目：owner 帳號與措施建立時快照的關聯帳號，在措施未結束時都可命中；正常結束後至 `ends_at + 180 days` 僅 owner 可命中；超過期限不回傳。條件完全依查詢時間運算，不依賴清理 job 已執行。這份內容（種類、ID、內容識別）人工放行過時，來源序號不大於放行界線的候選排除，其他照比。命中另帶 `SamplesThrough`：這次讀到的候選中最大的來源序號。
 - `RecordRelease(ctx, matchEventID)` 在呼叫端 transaction 內依命中事件寫放行紀錄 `match_releases`（內容種類、ID、內容識別、帳號、界線 `samples_through`）；重複時取較大的界線。來源序號 `source_seq` 在根來源第一次登記樣本時取號，同一根來源後來的樣本沿用。
 - `MeasuresSampledAfterEvent(ctx, matchEventID)` 回傳對該內容適用、來源序號大於事件界線的措施 ID。
 - `SampleScope(ctx, measureID)` 回傳該措施樣本涵蓋的帳號（owner 與關聯帳號快照）與適用內容種類。

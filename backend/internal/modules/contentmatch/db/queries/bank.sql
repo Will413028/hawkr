@@ -27,16 +27,16 @@ WHERE measure_id = sqlc.arg(measure_id) AND ends_at IS DISTINCT FROM sqlc.arg(oc
 DELETE FROM contentmatch.bank_entries WHERE measure_id = sqlc.arg(measure_id);
 
 -- name: CandidateBankEntries :many
-SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at, source_seq
+SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, ends_at, source_seq
 FROM (
-    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at, source_seq
+    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, ends_at, source_seq
     FROM contentmatch.bank_entries
     WHERE owner_account_id = sqlc.arg(account_id)::bigint
       AND sqlc.arg(kind)::text = ANY(applicable_kinds)
       AND (sqlc.narg(only_measure_id)::uuid IS NULL OR measure_id = sqlc.narg(only_measure_id)::uuid)
       AND (ends_at IS NULL OR ends_at > sqlc.arg(at)::timestamptz - INTERVAL '180 days')
     UNION ALL
-    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, title, ends_at, source_seq
+    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, ends_at, source_seq
     FROM contentmatch.bank_entries
     WHERE linked_account_ids @> ARRAY[sqlc.arg(account_id)::bigint]
       AND sqlc.arg(kind)::text = ANY(applicable_kinds)
@@ -44,6 +44,11 @@ FROM (
       AND (ends_at IS NULL OR ends_at > sqlc.arg(at)::timestamptz)
 ) candidates
 ORDER BY id;
+
+-- name: BankEntryTitles :many
+SELECT id, title
+FROM contentmatch.bank_entries
+WHERE id = ANY(sqlc.arg(ids)::uuid[]);
 
 -- name: ClearEndedLinkedAccounts :execrows
 WITH picked AS (

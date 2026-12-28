@@ -139,10 +139,22 @@ func (s *Service) Candidates(ctx context.Context, at time.Time, accountID int64,
 		copy(hash[:], row.PdqHash)
 		result[i] = model.Candidate{
 			ID: row.ID, MeasureID: row.MeasureID, RootMeasureID: row.RootMeasureID, ContentKind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID,
-			OwnerAccountID: row.OwnerAccountID, Fingerprint: hash, Quality: row.PdqQuality, Title: row.Title, EndsAt: row.EndsAt, SourceSeq: row.SourceSeq,
+			OwnerAccountID: row.OwnerAccountID, Fingerprint: hash, Quality: row.PdqQuality, EndsAt: row.EndsAt, SourceSeq: row.SourceSeq,
 		}
 	}
 	return result, nil
+}
+
+func (s *Service) Titles(ctx context.Context, entryIDs []uuid.UUID) (map[uuid.UUID]string, error) {
+	rows, err := s.queries(ctx).BankEntryTitles(ctx, entryIDs)
+	if err != nil {
+		return nil, err
+	}
+	titles := make(map[uuid.UUID]string, len(rows))
+	for _, row := range rows {
+		titles[row.ID] = row.Title
+	}
+	return titles, nil
 }
 
 func (s *Service) RecordMatchEvent(ctx context.Context, in model.MatchEventInput) (model.MatchEvent, error) {

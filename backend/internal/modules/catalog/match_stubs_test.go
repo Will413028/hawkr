@@ -18,6 +18,10 @@ func (noMatches) Match(context.Context, contentmatch.Content, uuid.UUID) (conten
 	return contentmatch.MatchHit{}, false, nil
 }
 
+func (noMatches) MatchesHigh(context.Context, contentmatch.Content) (bool, error) {
+	return false, nil
+}
+
 func withMatchStubs(d ports) ports {
 	if d.StoreAccounts == nil {
 		d.StoreAccounts = unitParties().Stores

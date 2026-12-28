@@ -40,10 +40,10 @@ func TestBestMatchSkipsLowQuality(t *testing.T) {
 	badFingerprint := ImageFingerprint{Quality: 49}
 	candidate := Candidate{ID: uuid.UUID{1}, Fingerprint: goodFingerprint.Hash, Quality: 80, Title: "same title"}
 	badCandidate := Candidate{ID: uuid.UUID{2}, Fingerprint: goodFingerprint.Hash, Quality: 49, Title: "same title"}
-	if hit, ok := bestMatch([]Candidate{candidate}, []ImageFingerprint{badFingerprint}, "same title"); ok {
+	if hit, ok := bestMatch(decidedByTitle(withinReview([]Candidate{candidate}, []ImageFingerprint{badFingerprint})), "same title"); ok {
 		t.Fatalf("low quality fingerprint produced hit: %+v", hit)
 	}
-	if hit, ok := bestMatch([]Candidate{badCandidate}, []ImageFingerprint{goodFingerprint}, "same title"); ok {
+	if hit, ok := bestMatch(decidedByTitle(withinReview([]Candidate{badCandidate}, []ImageFingerprint{goodFingerprint})), "same title"); ok {
 		t.Fatalf("low quality candidate produced hit: %+v", hit)
 	}
 }
@@ -65,7 +65,7 @@ func TestBestMatchTieBreakers(t *testing.T) {
 		{ID: uuid.UUID{2}, Fingerprint: distance18, Quality: 80, Title: "ab"},
 		{ID: uuid.UUID{1}, Fingerprint: distance18, Quality: 80, Title: "ab"},
 	}
-	hit, ok := bestMatch(candidates, []ImageFingerprint{{Hash: base, Quality: 80}}, "ab")
+	hit, ok := bestMatch(decidedByTitle(withinReview(candidates, []ImageFingerprint{{Hash: base, Quality: 80}})), "ab")
 	if !ok {
 		t.Fatal("bestMatch returned no hit")
 	}
@@ -84,7 +84,7 @@ func TestBestMatchHighConfidenceOutranksLowConfidence(t *testing.T) {
 	lowDistance[2] = 0x03
 	low := Candidate{ID: uuid.UUID{1}, Fingerprint: lowDistance, Quality: 80, Title: "ab"}
 	high := Candidate{ID: uuid.UUID{2}, Fingerprint: highDistance, Quality: 80, Title: "unrelated"}
-	hit, ok := bestMatch([]Candidate{low, high}, []ImageFingerprint{{Hash: zero, Quality: 80}}, "ab")
+	hit, ok := bestMatch(decidedByTitle(withinReview([]Candidate{low, high}, []ImageFingerprint{{Hash: zero, Quality: 80}})), "ab")
 	if !ok || hit.Candidate.ID != high.ID || hit.Confidence != MatchConfidenceHigh {
 		t.Fatalf("bestMatch = %+v, %t; want high confidence candidate", hit, ok)
 	}
@@ -97,11 +97,29 @@ func TestSamplesCoveredByAReleaseAreExcludedAndLaterOnesStillMatch(t *testing.T)
 	second := Candidate{ID: uuid.UUID{2}, SourceSeq: 6, Fingerprint: near, Quality: 80, Title: "ab"}
 	fingerprints := []ImageFingerprint{{Hash: zero, Quality: 80}}
 
-	hit, ok := bestMatch(withoutReleased([]Candidate{best, second}, 5), fingerprints, "ab")
+	hit, ok := bestMatch(decidedByTitle(withinReview(withoutReleased([]Candidate{best, second}, 5), fingerprints)), "ab")
 	if !ok || hit.Candidate.ID != second.ID || hit.Confidence != MatchConfidenceHigh {
 		t.Fatalf("bestMatch = %+v, %t; want the sample added after the release", hit, ok)
 	}
-	if hit, ok := bestMatch(withoutReleased([]Candidate{best}, 5), fingerprints, "ab"); ok {
+	if hit, ok := bestMatch(decidedByTitle(withinReview(withoutReleased([]Candidate{best}, 5), fingerprints)), "ab"); ok {
 		t.Fatalf("bestMatch = %+v; a released sample must not match", hit)
+	}
+}
+
+func TestTitleBreaksTiesBetweenEquallyCloseHighConfidenceSamples(t *testing.T) {
+	var zero, near pdq.Hash
+	near[0] = 0x01
+	candidates := []Candidate{
+		{ID: uuid.UUID{1}, Fingerprint: zero, Quality: 80, Title: "無關文字"},
+		{ID: uuid.UUID{2}, Fingerprint: zero, Quality: 80, Title: "手作陶杯"},
+		{ID: uuid.UUID{3}, Fingerprint: near, Quality: 80, Title: "手作陶杯"},
+	}
+	contenders := decidedByTitle(withinReview(candidates, []ImageFingerprint{{Hash: zero, Quality: 80}}))
+	if len(contenders) != 2 {
+		t.Fatalf("contenders = %+v; want only the two closest samples", contenders)
+	}
+	hit, ok := bestMatch(contenders, "手作陶杯")
+	if !ok || hit.Candidate.ID != (uuid.UUID{2}) || hit.TitleJaccard != 1 || hit.Confidence != MatchConfidenceHigh {
+		t.Fatalf("bestMatch = %+v, %t; want the closest sample with the more similar title", hit, ok)
 	}
 }

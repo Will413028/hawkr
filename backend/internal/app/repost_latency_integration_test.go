@@ -1,4 +1,4 @@
-//go:build integration
+//go:build integration && !race
 
 package app
 
@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -13,18 +14,31 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 )
 
 func TestSaveTimeMatchingStaysWithinItsLatencyBudget(t *testing.T) {
 	const (
-		samples          = 500
-		galleryImages    = 9
-		descriptionImage = 20
-		runs             = 200
-		budget           = 50 * time.Millisecond
+		maxPostRunes      = 2200
+		maxTitleRunes     = 100
+		samples           = 500
+		galleryImages     = 9
+		descriptionImages = 20
+		runs              = 200
+		warmup            = 20
+		budget            = 50 * time.Millisecond
 	)
+	text := func(kind contentkind.Kind, seed int) string {
+		limit := maxPostRunes
+		if kind == contentkind.Product {
+			limit = maxTitleRunes
+		}
+		prefix := fmt.Sprintf("第 %d 版 ", seed)
+		filler := []rune(strings.Repeat("限量手作陶杯現貨附贈杯墊與提袋天地玄黃宇宙洪荒", limit/20+1))
+		return prefix + string(filler[:limit-len([]rune(prefix))])
+	}
 	for _, kind := range holdKinds {
 		t.Run(string(kind), func(t *testing.T) {
 			w := newHoldWorld(t, kind)
@@ -36,13 +50,71 @@ func TestSaveTimeMatchingStaysWithinItsLatencyBudget(t *testing.T) {
 				}
 				return h
 			}
+			prepare := func() func(seed int) time.Duration {
+				accountID, storeID := w.accountID, w.storeID
+				id := w.draft()
+				if kind == contentkind.Post {
+					w.image(id, 0)
+					w.publish(id)
+					st, err := w.m.Seller.Store(ctx, storeID)
+					w.must(err)
+					version := w.post(id).Version
+					return func(seed int) time.Duration {
+						body := text(kind, seed)
+						start := time.Now()
+						p, err := w.m.Social.UpdatePost(ctx, st, social.UpdatePostInput{PostID: id, Version: version, Body: &body}, nil)
+						elapsed := time.Since(start)
+						w.must(err)
+						version = p.Version
+						return elapsed
+					}
+				}
+				seeded := w.product(id)
+				in := catalog.ProductInput{Title: text(kind, 0), CategoryID: seeded.CategoryID, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 120, StockQty: 5}}}
+				for range galleryImages {
+					in.Gallery = append(in.Gallery, catalog.Image{Token: stagedImage(t, w.m.Media, accountID)})
+				}
+				for range descriptionImages {
+					in.Description = append(in.Description, catalog.Block{Kind: catalog.BlockImage, Image: &catalog.Image{Token: stagedImage(t, w.m.Media, accountID)}})
+				}
+				p, err := w.m.Catalog.UpdateProduct(ctx, storeID, media.Uploader{ID: accountID}, id, seeded.Version, in, nil)
+				w.must(err)
+				for i, image := range p.Gallery {
+					in.Gallery[i] = catalog.Image{AssetID: image.AssetID}
+					setFingerprint(t, w.d, image.AssetID, near(i), 80)
+				}
+				for i, block := range p.Description {
+					in.Description[i] = catalog.Block{Kind: catalog.BlockImage, Image: &catalog.Image{AssetID: block.Image.AssetID}}
+					setFingerprint(t, w.d, block.Image.AssetID, near(galleryImages+i), 80)
+				}
+				if len(p.Gallery) != galleryImages || len(p.Description) != descriptionImages {
+					t.Fatalf("前提：主圖 %d 張、說明圖 %d 張", len(p.Gallery), len(p.Description))
+				}
+				w.publish(id)
+				version := w.product(id).Version
+				return func(seed int) time.Duration {
+					in.Title = text(kind, seed)
+					start := time.Now()
+					p, err := w.m.Catalog.UpdateProduct(ctx, storeID, media.Uploader{ID: accountID}, id, version, in, nil)
+					elapsed := time.Since(start)
+					w.must(err)
+					version = p.Version
+					return elapsed
+				}
+			}
+
+			sampled := w.accountID
+			withSamples := prepare()
+			w.accountID, w.storeID = w.store()
+			withoutSamples := prepare()
+
 			w.must(w.d.InTx(ctx, func(ctx context.Context) error {
 				for i := range samples {
 					measureID := uuid.NewV7()
 					if err := w.m.ContentMatch.Register(ctx, contentmatch.Registration{
-						ID: uuid.NewV7(), MeasureID: measureID, RootMeasureID: measureID, ApplicableKinds: []contentkind.Kind{kind},
-						ContentKind: kind, ContentID: uuid.NewV7(), OwnerAccountID: w.accountID, Fingerprint: near(i), Quality: 91,
-						Title: fmt.Sprintf("限量手作陶杯 現貨 附贈杯墊與提袋 第 %d 批", i), CreatedAt: w.now,
+						ID: uuid.NewV7(), MeasureID: measureID, RootMeasureID: measureID, ApplicableKinds: []contentkind.Kind{contentkind.Product, contentkind.Post},
+						ContentKind: contentkind.Post, ContentID: uuid.NewV7(), OwnerAccountID: sampled, Fingerprint: near(i), Quality: 91,
+						Title: text(contentkind.Post, i), CreatedAt: w.now,
 					}); err != nil {
 						return err
 					}
@@ -50,57 +122,24 @@ func TestSaveTimeMatchingStaysWithinItsLatencyBudget(t *testing.T) {
 				return nil
 			}))
 
-			var id uuid.UUID
-			match := w.m.Social.MatchContent
-			if kind == contentkind.Product {
-				match = w.m.Catalog.MatchContent
-				seeded := w.seed.product(w.storeID, w.accountID, catalog.StatusDraft, 1)
-				in := catalog.ProductInput{Title: "限量手作陶杯 現貨 附贈杯墊與提袋", CategoryID: seeded.CategoryID, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 120}}}
-				for range galleryImages {
-					in.Gallery = append(in.Gallery, catalog.Image{Token: stagedImage(t, w.m.Media, w.accountID)})
-				}
-				for range descriptionImage {
-					in.Description = append(in.Description, catalog.Block{Kind: catalog.BlockImage, Image: &catalog.Image{Token: stagedImage(t, w.m.Media, w.accountID)}})
-				}
-				p, err := w.m.Catalog.UpdateProduct(ctx, w.storeID, media.Uploader{ID: w.accountID}, seeded.ID, seeded.Version, in, nil)
-				w.must(err)
-				assets := make([]uuid.UUID, 0, galleryImages+descriptionImage)
-				for _, image := range p.Gallery {
-					assets = append(assets, image.AssetID)
-				}
-				for _, block := range p.Description {
-					assets = append(assets, block.Image.AssetID)
-				}
-				if len(assets) != galleryImages+descriptionImage {
-					t.Fatalf("前提：圖片 %d 張", len(assets))
-				}
-				for i, asset := range assets {
-					setFingerprint(t, w.d, asset, near(i), 80)
-				}
-				id = p.ID
-				w.publish(id)
-			} else {
-				id = w.draft()
-				w.image(id, 0)
-				w.retitle(id, "限量手作陶杯 現貨 附贈杯墊與提袋")
-				w.publish(id)
-			}
-
-			durations := make([]time.Duration, 0, runs)
-			for range runs {
-				start := time.Now()
-				hit, err := match(ctx, id, uuid.Nil())
-				durations = append(durations, time.Since(start))
-				w.must(err)
-				if !hit.Found {
-					t.Fatal("前提：要比中樣本")
+			var matched, plain []time.Duration
+			for i := range warmup + runs {
+				a, b := withSamples(i+1), withoutSamples(i+1)
+				if i >= warmup {
+					matched, plain = append(matched, a), append(plain, b)
 				}
 			}
-			slices.Sort(durations)
-			p50, p95, worst := durations[runs/2-1], durations[runs*95/100-1], durations[runs-1]
-			t.Logf("%s 儲存時比對（樣本 %d、%d 次）p50=%s p95=%s max=%s", kind, samples, runs, p50, p95, worst)
-			if p95 > budget {
-				t.Fatalf("p95 = %s，超過 %s", p95, budget)
+			if held := w.count(`SELECT (SELECT count(*) FROM catalog.match_holds) + (SELECT count(*) FROM social.match_holds)`); held != 1 {
+				t.Fatalf("前提：只有有樣本的那一份被扣住，實際 %d", held)
+			}
+			slices.Sort(matched)
+			slices.Sort(plain)
+			at := func(d []time.Duration, percent int) time.Duration { return d[len(d)*percent/100-1] }
+			added := at(matched, 95) - at(plain, 95)
+			t.Logf("%s 存檔（樣本 %d、%d 次）：有樣本 p50=%s p95=%s；沒有樣本 p50=%s p95=%s；p95 增加 %s",
+				kind, samples, runs, at(matched, 50), at(matched, 95), at(plain, 50), at(plain, 95), added)
+			if added > budget {
+				t.Fatalf("p95 增加 %s，超過 %s", added, budget)
 			}
 		})
 	}

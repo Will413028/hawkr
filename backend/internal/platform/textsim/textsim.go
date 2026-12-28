@@ -12,26 +12,37 @@ type bigram struct {
 	second rune
 }
 
-func Similarity(left, right string) float64 {
-	leftRunes := normalize(left)
-	rightRunes := normalize(right)
-	if len(leftRunes) < 2 || len(rightRunes) < 2 {
-		if string(leftRunes) == string(rightRunes) {
+type Text struct {
+	short   string
+	bigrams map[bigram]struct{}
+}
+
+func Prepare(value string) Text {
+	runes := normalize(value)
+	if len(runes) < 2 {
+		return Text{short: string(runes)}
+	}
+	return Text{bigrams: makeBigrams(runes)}
+}
+
+func (t Text) Similarity(other Text) float64 {
+	if len(t.bigrams) == 0 || len(other.bigrams) == 0 {
+		if len(t.bigrams) == len(other.bigrams) && t.short == other.short {
 			return 1
 		}
 		return 0
 	}
-	leftBigrams := makeBigrams(leftRunes)
-	rightBigrams := makeBigrams(rightRunes)
 	intersection := 0
-	for item := range leftBigrams {
-		if _, ok := rightBigrams[item]; ok {
+	for item := range t.bigrams {
+		if _, ok := other.bigrams[item]; ok {
 			intersection++
 		}
 	}
-	union := len(leftBigrams) + len(rightBigrams) - intersection
+	union := len(t.bigrams) + len(other.bigrams) - intersection
 	return float64(intersection) / float64(union)
 }
+
+func Similarity(left, right string) float64 { return Prepare(left).Similarity(Prepare(right)) }
 
 func normalize(value string) []rune {
 	value = norm.NFKC.String(value)

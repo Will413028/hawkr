@@ -17,6 +17,7 @@ import (
 
 type Matcher interface {
 	Match(context.Context, contentmatch.Content, uuid.UUID) (contentmatch.MatchHit, bool, error)
+	MatchesHigh(context.Context, contentmatch.Content) (bool, error)
 }
 
 type FingerprintReader interface {
@@ -24,45 +25,51 @@ type FingerprintReader interface {
 }
 
 func (s *Service) MatchContent(ctx context.Context, productID, onlyMeasureID uuid.UUID) (contentmatch.ContentHit, error) {
-	var out contentmatch.ContentHit
-	p, err := s.GetAdmin(ctx, productID)
-	if errors.Is(err, model.ErrProductNotFound) {
-		return out, nil
-	}
-	if err != nil {
+	content, storeID, err := s.matchable(ctx, productID)
+	out := contentmatch.ContentHit{StoreID: storeID, Identity: content.Identity}
+	if err != nil || content.Identity == "" {
 		return out, err
 	}
-	assetIDs := model.ImageAssetIDs(p)
-	if p.Status == model.StatusDraft || len(assetIDs) == 0 {
-		return out, nil
-	}
-	out.StoreID, out.Identity = p.StoreID, model.ProductIdentity(p)
-	byAsset, err := s.d.Fingerprints.ImageFingerprints(ctx, s.d.DB.Conn(ctx), assetIDs)
-	if err != nil {
-		return out, err
-	}
-	fingerprints := make([]contentmatch.ImageFingerprint, 0, len(byAsset))
-	for _, id := range assetIDs {
-		if fp, ok := byAsset[id]; ok {
-			fingerprints = append(fingerprints, contentmatch.ImageFingerprint{Hash: fp.Hash, Quality: fp.Quality})
-		}
-	}
-	accountID, err := s.d.StoreAccount(ctx, p.StoreID)
-	if err != nil {
-		return out, err
-	}
-	out.MatchHit, out.Found, err = s.d.Matcher.Match(ctx, contentmatch.Content{
-		Kind: contentkind.Product, ID: p.ID, Identity: out.Identity, AccountID: accountID, Title: p.Title, Fingerprints: fingerprints,
-	}, onlyMeasureID)
+	out.MatchHit, out.Found, err = s.d.Matcher.Match(ctx, content, onlyMeasureID)
 	return out, err
 }
 
+func (s *Service) matchable(ctx context.Context, productID uuid.UUID) (contentmatch.Content, int64, error) {
+	p, err := s.GetAdmin(ctx, productID)
+	if errors.Is(err, model.ErrProductNotFound) {
+		return contentmatch.Content{}, 0, nil
+	}
+	if err != nil {
+		return contentmatch.Content{}, 0, err
+	}
+	assetIDs := model.ImageAssetIDs(p)
+	if p.Status == model.StatusDraft || len(assetIDs) == 0 {
+		return contentmatch.Content{}, 0, nil
+	}
+	content := contentmatch.Content{Kind: contentkind.Product, ID: p.ID, Identity: model.ProductIdentity(p), Title: p.Title}
+	byAsset, err := s.d.Fingerprints.ImageFingerprints(ctx, s.d.DB.Conn(ctx), assetIDs)
+	if err != nil {
+		return content, p.StoreID, err
+	}
+	for _, id := range assetIDs {
+		if fp, ok := byAsset[id]; ok {
+			content.Fingerprints = append(content.Fingerprints, contentmatch.ImageFingerprint{Hash: fp.Hash, Quality: fp.Quality})
+		}
+	}
+	content.AccountID, err = s.d.StoreAccount(ctx, p.StoreID)
+	return content, p.StoreID, err
+}
+
 func (s *Service) holdIfMatched(ctx context.Context, productID uuid.UUID) error {
-	hit, err := s.MatchContent(ctx, productID, uuid.Nil())
+	content, _, err := s.matchable(ctx, productID)
+	if err != nil {
+		return fmt.Errorf("catalog: read product %s to match: %w", productID, err)
+	}
+	high, err := s.d.Matcher.MatchesHigh(ctx, content)
 	if err != nil {
 		return fmt.Errorf("catalog: match content of product %s: %w", productID, err)
 	}
-	if hit.Found && hit.Confidence == contentmatch.MatchConfidenceHigh {
+	if high {
 		if err := s.q(ctx).InsertMatchHold(ctx, store.InsertMatchHoldParams{ProductID: productID, CreatedAt: s.d.Now()}); err != nil {
 			return fmt.Errorf("catalog: hold matched product %s: %w", productID, err)
 		}

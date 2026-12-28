@@ -83,31 +83,57 @@ func latestSource(candidates []Candidate) int64 {
 	return latest
 }
 
-func bestMatch(candidates []Candidate, fingerprints []ImageFingerprint, title string) (MatchHit, bool) {
-	var best MatchHit
-	found := false
+func withinReview(candidates []Candidate, fingerprints []ImageFingerprint) []MatchHit {
 	usable := usableFingerprints(fingerprints)
+	var near []MatchHit
 	for _, candidate := range candidates {
 		if candidate.Quality < minUsableQuality {
 			continue
 		}
-		distance := 257
+		distance := maxReviewableDistance + 1
 		for _, fingerprint := range usable {
 			distance = min(distance, pdq.Hamming(fingerprint.Hash, candidate.Fingerprint))
 		}
-		if distance < 0 || distance > maxReviewableDistance {
+		if distance <= maxReviewableDistance {
+			near = append(near, MatchHit{Candidate: candidate, PDQDistance: int16(distance)})
+		}
+	}
+	return near
+}
+
+func closest(near []MatchHit) int16 {
+	distance := int16(maxReviewableDistance + 1)
+	for _, hit := range near {
+		distance = min(distance, hit.PDQDistance)
+	}
+	return distance
+}
+
+func decidedByTitle(near []MatchHit) []MatchHit {
+	distance := closest(near)
+	if distance > maxHighDistance {
+		return near
+	}
+	return slices.DeleteFunc(slices.Clone(near), func(hit MatchHit) bool { return hit.PDQDistance != distance })
+}
+
+func bestMatch(contenders []MatchHit, title string) (MatchHit, bool) {
+	var best MatchHit
+	found := false
+	content := textsim.Prepare(title)
+	similarities := map[string]float64{}
+	for _, hit := range contenders {
+		similarity, ok := similarities[hit.Candidate.Title]
+		if !ok {
+			similarity = content.Similarity(textsim.Prepare(hit.Candidate.Title))
+			similarities[hit.Candidate.Title] = similarity
+		}
+		hit.TitleJaccard, hit.Confidence = similarity, Classify(hit.PDQDistance, similarity)
+		if hit.Confidence == MatchConfidenceNone {
 			continue
 		}
-		pdqDistance := int16(distance)
-		similarity := textsim.Similarity(title, candidate.Title)
-		confidence := Classify(pdqDistance, similarity)
-		if confidence == MatchConfidenceNone {
-			continue
-		}
-		hit := MatchHit{Candidate: candidate, PDQDistance: pdqDistance, TitleJaccard: similarity, Confidence: confidence}
 		if !found || betterHit(hit, best) {
-			best = hit
-			found = true
+			best, found = hit, true
 		}
 	}
 	return best, found
