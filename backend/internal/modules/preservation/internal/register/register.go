@@ -229,6 +229,25 @@ func (r *Registry) Release(ctx context.Context, owner Owner, holder Holder) erro
 	})
 }
 
+func (r *Registry) ReleaseSnapshots(ctx context.Context, owner Owner, ids []uuid.UUID) error {
+	if err := r.requireTx(ctx); err != nil {
+		return err
+	}
+	if !validSnapshotOwner(owner) {
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "preservation hold is invalid")
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	params := store.ReleaseSnapshotsParams{SubjectKind: string(SubjectEvidenceSnapshot), OwnerModule: string(owner), SubjectIds: make([]string, len(ids))}
+	for i, id := range ids {
+		params.SubjectIds[i] = id.String()
+	}
+	return db.BeforeCommit(ctx, func(ctx context.Context) error {
+		return store.New(r.db.Conn(ctx)).ReleaseSnapshots(ctx, params)
+	})
+}
+
 func (r *Registry) HeldSet(ctx context.Context, owner Owner, ids []uuid.UUID, now time.Time) ([]uuid.UUID, error) {
 	if err := r.requireTx(ctx); err != nil {
 		return nil, err

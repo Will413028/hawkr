@@ -112,6 +112,10 @@ func (m *Module) Release(ctx context.Context, owner Owner, holder Holder) error 
 	return m.register.Release(ctx, owner, holder)
 }
 
+func (m *Module) ReleaseSnapshots(ctx context.Context, owner Owner, ids []uuid.UUID) error {
+	return m.register.ReleaseSnapshots(ctx, owner, ids)
+}
+
 func (m *Module) HeldSet(ctx context.Context, owner Owner, ids []uuid.UUID, now time.Time) ([]uuid.UUID, error) {
 	return m.register.HeldSet(ctx, owner, ids, now)
 }

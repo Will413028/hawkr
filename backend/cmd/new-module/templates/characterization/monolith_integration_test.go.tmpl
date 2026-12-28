@@ -29,6 +29,7 @@ import (
 	"{{.Module}}/internal/modules/moderation"
 	"{{.Module}}/internal/modules/notification"
 	"{{.Module}}/internal/modules/payment"
+	"{{.Module}}/internal/modules/preservation"
 	"{{.Module}}/internal/modules/imageai"
 	"{{.Module}}/internal/modules/procurement"
 	"{{.Module}}/internal/modules/prospect"
@@ -53,17 +54,20 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 func monolith(t *testing.T) *connectDriver {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
+		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
 		migrate.Module{Name: "delegation", Dir: delegation.Migrations()},
 		migrate.Module{Name: "{{.Name}}", Dir: {{.Name}}.Migrations()},
 	))
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	auth := ch.DevAuth(t)
+	holds := preservation.New(preservation.Deps{DB: d, Now: time.Now})
 	id := identity.New(identity.Deps{
+		Preservation: holds,
 		DB: d, Events: events.NewBus(), Jobs: jobs.NewDiscard(), Providers: auth.Providers,
 		Now: time.Now, Logger: log,
 	})
-	del := delegation.New(delegation.Deps{DB: d, Events: events.NewBus(), NewID: uuid.NewV7, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Logger: log})
+	del := delegation.New(delegation.Deps{Preservation: holds, DB: d, Events: events.NewBus(), NewID: uuid.NewV7, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Logger: log})
 	h, err := httpapi.NewHandler(httpapi.Deps{
 		Prospect: &prospect.Module{},
 		Ready: d.Ping, Identity: id, Delegation: del, Idempotency: &idempotency.Store{}, Logger: log,

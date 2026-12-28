@@ -127,7 +127,7 @@
 
 `moderation.purge_expired_reports` 每日清除可清案件的說明、訂單編號、附件與冪等紀錄，案件列、檢舉列、送出列與讀取紀錄（`evidence_accesses`）保留。SQL 只挑候選（已結案滿 184 天且還有資料），鎖住案件列與檢舉列後用同一個函式重新判斷（`TestPurgeCandidatesAreASupersetOfWhatTheRuleClears`、`TestPurgeConcurrentWithAppealsDoesNotDeadlock`、`TestPurgeConcurrentWithAttachmentReadsDoesNotDeadlock`）。
 
-owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 active preservation hold 的 snapshot，並對其 SECURE 副本呼叫 `MarkDeleted`。沒有 grace：最後一個 preservation hold 到期或釋放後，快照立即可刪。快照內容所屬的一方（作者、快照的店家、評價與聊天的買家）帳號或店家被依法保留時也不刪。作者刪除、買家 PII 清除與社群／聊天店家退場 purge 也跳過 active-held 快照；social 與 im 的 `StoreRetired` 訂閱仍用來排內容 purge，與 evidence hold lifecycle 分開。
+owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 active preservation hold 的 snapshot 與它的 hold 列，並對其 SECURE 副本呼叫 `MarkDeleted`。沒有 grace：最後一個 preservation hold 到期或釋放後，快照立即可刪。快照內容所屬的一方（作者、快照的店家、評價與聊天的買家）帳號或店家被依法保留時也不刪。作者刪除、買家 PII 清除與社群／聊天店家退場 purge 也跳過 active-held 快照；social 與 im 的 `StoreRetired` 訂閱仍用來排內容 purge，與 evidence hold lifecycle 分開。
 
 檢舉人帳號刪除不提前清說明與附件。`BuyerErasable` 排 `moderation.erase_reporter`，只刪他的 `report_requests`（含請求內容雜湊）與 `reporter_daily_counts`（含同一帳號的歷史身分）；檢舉列與 `reporter_buyer_id`（假名鍵）留著（A7-D21）。店家退場同樣只刪該店的這兩種列。`moderation.erase_reporter_sweep`（每 15 分鐘）重排可清除買家中還有冪等紀錄或每日計數的人。
 

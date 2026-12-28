@@ -49,8 +49,8 @@
    "id": "evidence-sweep-held-batch-ends-scan",
    "stack": "go-integration",
    "file": "backend/internal/platform/evidence/evidence.go",
-   "old": "return len(rows), len(eligible), nil",
-   "new": "return len(eligible), len(eligible), nil",
+   "old": "return len(rows), len(deleted), nil",
+   "new": "return len(deleted), len(deleted), nil",
    "test": "internal/modules/preservation ^TestSweepOfAFullBatchOfHeldRowsStillReachesTheNextBatch$",
    "why": "整批都有 hold 時以可刪筆數判斷是否還有下一批，後面的未保全快照永遠掃不到"
   },

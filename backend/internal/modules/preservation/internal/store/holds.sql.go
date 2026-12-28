@@ -103,6 +103,22 @@ func (q *Queries) ReleaseHolder(ctx context.Context, arg ReleaseHolderParams) er
 	return err
 }
 
+const releaseSnapshots = `-- name: ReleaseSnapshots :exec
+DELETE FROM preservation.holds
+WHERE subject_kind = $1 AND owner_module = $2 AND subject_id = ANY($3::text[])
+`
+
+type ReleaseSnapshotsParams struct {
+	SubjectKind string
+	OwnerModule string
+	SubjectIds  []string
+}
+
+func (q *Queries) ReleaseSnapshots(ctx context.Context, arg ReleaseSnapshotsParams) error {
+	_, err := q.db.Exec(ctx, releaseSnapshots, arg.SubjectKind, arg.OwnerModule, arg.SubjectIds)
+	return err
+}
+
 const releaseSubjectExcept = `-- name: ReleaseSubjectExcept :exec
 DELETE FROM preservation.holds
 WHERE subject_kind = $1 AND owner_module = $2 AND subject_id = $3

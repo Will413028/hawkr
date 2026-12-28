@@ -173,6 +173,95 @@ func TestSweepKeepsHeldSnapshotsAndDeletesTheRest(t *testing.T) {
 	}
 }
 
+func (w *world) rows(owner preservation.Owner, id uuid.UUID) int {
+	w.t.Helper()
+	var n int
+	if err := w.d.Pool().QueryRow(context.Background(), `SELECT count(*) FROM preservation.holds WHERE owner_module = $1 AND subject_id = ($2::uuid)::text`, string(owner), id).Scan(&n); err != nil {
+		w.t.Fatal(err)
+	}
+	return n
+}
+
+func (w *world) expiredRowsAroundADeletion() (gone, kept uuid.UUID) {
+	w.t.Helper()
+	past := clock.Add(-time.Hour)
+	gone = w.insert()
+	w.hold(gone, preservation.HolderMeasure, &past)
+	w.hold(gone, preservation.HolderReportCase, &past)
+	kept = w.insert()
+	w.hold(kept, preservation.HolderMeasure, &past)
+	w.hold(kept, preservation.HolderReportCase, nil)
+	if err := w.d.InTx(context.Background(), func(ctx context.Context) error {
+		return w.reg.Place(ctx, preservation.OwnerIM, gone, preservation.Holder{Kind: preservation.HolderMeasure, ID: uuid.NewV7()})
+	}); err != nil {
+		w.t.Fatal(err)
+	}
+	return gone, kept
+}
+
+func TestSweepRemovesTheHoldRowsOfTheSnapshotsItDeletes(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	gone, kept := w.expiredRowsAroundADeletion()
+
+	if n, err := w.ret.Sweep(context.Background(), w.claim); err != nil || n != 1 {
+		t.Fatalf("Sweep = %d, %v", n, err)
+	}
+	if w.exists(gone) || w.rows(preservation.OwnerSocial, gone) != 0 {
+		t.Fatalf("deleted snapshot left %d hold rows", w.rows(preservation.OwnerSocial, gone))
+	}
+	if !w.exists(kept) || w.rows(preservation.OwnerSocial, kept) != 2 {
+		t.Fatalf("held snapshot has %d hold rows, want 2", w.rows(preservation.OwnerSocial, kept))
+	}
+	if w.rows(preservation.OwnerIM, gone) != 1 {
+		t.Fatal("another owner's hold row was removed")
+	}
+}
+
+func TestSnapshotReleaseWaitsForTheCallersOtherWork(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	gone, _ := w.expiredRowsAroundADeletion()
+	if err := w.d.InTx(context.Background(), func(ctx context.Context) error {
+		if n, err := w.ret.SweepInTx(ctx, w.claim); err != nil || n != 1 {
+			t.Fatalf("SweepInTx = %d, %v", n, err)
+		}
+		var left int
+		if err := w.d.Conn(ctx).QueryRow(ctx, "SELECT count(*) FROM preservation.holds WHERE owner_module = $1 AND subject_id = $2", string(preservation.OwnerSocial), gone.String()).Scan(&left); err != nil {
+			return err
+		}
+		if left != 2 {
+			t.Errorf("%d hold rows inside the transaction, want 2 until it commits", left)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if n := w.rows(preservation.OwnerSocial, gone); n != 0 {
+		t.Fatalf("%d hold rows after the commit, want 0", n)
+	}
+}
+
+func TestSweepRollbackKeepsSnapshotsAndHoldRows(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	gone, _ := w.expiredRowsAroundADeletion()
+	boom := errors.New("caller failed")
+
+	err := w.d.InTx(context.Background(), func(ctx context.Context) error {
+		if n, err := w.ret.SweepInTx(ctx, w.claim); err != nil || n != 1 {
+			t.Fatalf("SweepInTx = %d, %v", n, err)
+		}
+		return boom
+	})
+	if !errors.Is(err, boom) {
+		t.Fatalf("err = %v", err)
+	}
+	if !w.exists(gone) || w.rows(preservation.OwnerSocial, gone) != 2 {
+		t.Fatalf("rollback kept %d hold rows, want 2", w.rows(preservation.OwnerSocial, gone))
+	}
+}
+
 func TestSweepMarksSecureCopiesDeletedOnceWithoutDuplicatesOrNil(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)

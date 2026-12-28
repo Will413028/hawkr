@@ -21,6 +21,7 @@ schema `preservation`（`db/schema.sql`）只有一張 `holds`。鍵是（`subje
 ## 不變量
 
 - 所有讀寫要求呼叫端的 transaction。守門：`TestHeldPartiesKeepsStoreAndAccountHoldsApart`。
+- 快照的 hold 列只在快照刪除時、於同一 transaction 一起刪。守門：`TestSweepRemovesTheHoldRowsOfTheSnapshotsItDeletes`、`TestSweepRollbackKeepsSnapshotsAndHoldRows`。
 - `until` 已過的 hold 不算保留。守門：`TestHeldPartiesKeepsStoreAndAccountHoldsApart`。
 - 本模組是全域最後一個鎖（`internal/platform/lockorder`），條件是只寫自己的 `holds`、不依賴任何模組。守門：`TestLockOrderIsBottomUpOverTheDependencyTable`。
 

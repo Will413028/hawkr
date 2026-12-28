@@ -143,6 +143,33 @@
       "new": "\"Now\": false",
       "test": "internal/modules/preservation ^TestNewRejectsMissingRequiredDeps$",
       "why": "沒有時鐘的登記要在組裝時就失敗"
+    },
+    {
+      "id": "sweep-keeps-hold-rows",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/evidence/evidence.go",
+      "old": "if len(deleted) > 0 {",
+      "new": "if len(deleted) > 0 && r.Owner == \"\" {",
+      "test": "internal/modules/preservation ^TestSweepRemovesTheHoldRowsOfTheSnapshotsItDeletes$",
+      "why": "定期清除刪了快照卻留下 hold 列"
+    },
+    {
+      "id": "snapshot-release-runs-before-the-callers-later-locks",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/preservation/internal/register/register.go",
+      "old": "return db.BeforeCommit(ctx, func(ctx context.Context) error {\n\t\treturn store.New(r.db.Conn(ctx)).ReleaseSnapshots(ctx, params)\n\t})",
+      "new": "return store.New(r.db.Conn(ctx)).ReleaseSnapshots(ctx, params)",
+      "test": "internal/modules/preservation ^TestSnapshotReleaseWaitsForTheCallersOtherWork$",
+      "why": "hold 列要在提交前最後才鎖"
+    },
+    {
+      "id": "snapshot-release-ignores-owner",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/preservation/internal/store/holds.sql.go",
+      "old": "WHERE subject_kind = $1 AND owner_module = $2 AND subject_id = ANY($3::text[])\n`\n\ntype ReleaseSnapshotsParams",
+      "new": "WHERE subject_kind = $1 AND $2::text <> '' AND subject_id = ANY($3::text[])\n`\n\ntype ReleaseSnapshotsParams",
+      "test": "internal/modules/preservation ^TestSweepRemovesTheHoldRowsOfTheSnapshotsItDeletes$",
+      "why": "漏了擁有者條件會刪掉別的模組的 hold 列"
     }
   ]
 }

@@ -70,7 +70,7 @@ func TestEveryListedNamedSubscriptionIsWired(t *testing.T) {
 	bus := events.NewBus()
 	subscribeAppEvents(&assembly.Modules{
 		Core: assembly.Core{
-			Bus: bus, DB: &db.DB{}, Logger: slog.New(slog.DiscardHandler),
+			Bus: bus, DB: &db.DB{}, Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{},
 			Buyer: &buyer.Module{}, Seller: seller.New(seller.Deps{
 				Preservation: &preservation.Module{},
 				DB:           &db.DB{}, Events: bus, Jobs: jobs.NewDiscard(), Identity: &identity.Module{}, Media: &media.Module{}, Buyer: &buyer.Module{}, KYCMAC: &seal.MAC{},

@@ -60,6 +60,7 @@ func (h Holds[O, H]) Place(ctx context.Context, id uuid.UUID, holder H) error {
 
 type SnapshotHolds[O ~string] interface {
 	Unheld(context.Context, O, []uuid.UUID, time.Time) ([]uuid.UUID, error)
+	ReleaseSnapshots(context.Context, O, []uuid.UUID) error
 }
 
 type Retention[O ~string] struct {
@@ -167,10 +168,17 @@ func (r Retention[O]) batch(ctx context.Context, claim Claim, after *uuid.UUID) 
 			return 0, 0, err
 		}
 	}
+	deleted := make([]uuid.UUID, 0, len(eligible))
 	for _, row := range eligible {
 		if err := r.Delete(ctx, row.ID); err != nil {
 			return 0, 0, err
 		}
+		deleted = append(deleted, row.ID)
 	}
-	return len(rows), len(eligible), nil
+	if len(deleted) > 0 {
+		if err := r.Registry.ReleaseSnapshots(ctx, r.Owner, deleted); err != nil {
+			return 0, 0, err
+		}
+	}
+	return len(rows), len(deleted), nil
 }

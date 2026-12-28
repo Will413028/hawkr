@@ -20,6 +20,7 @@ type registry struct {
 	refuse   error
 	heldIDs  []uuid.UUID
 	accounts []int64
+	released *[]uuid.UUID
 }
 
 func (r registry) CheckPlacement(context.Context, string, uuid.UUID, string) error {
@@ -34,6 +35,13 @@ func (r registry) Place(context.Context, string, uuid.UUID, string) error {
 
 func (r registry) Unheld(_ context.Context, _ string, ids []uuid.UUID, _ time.Time) ([]uuid.UUID, error) {
 	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool { return slices.Contains(r.heldIDs, id) }), nil
+}
+
+func (r registry) ReleaseSnapshots(_ context.Context, owner string, ids []uuid.UUID) error {
+	if r.released != nil && owner == "social" {
+		*r.released = append(*r.released, ids...)
+	}
+	return nil
 }
 
 func (r registry) HeldParties(_ context.Context, _, accounts []int64) (map[int64]bool, map[int64]bool, error) {
@@ -91,7 +99,8 @@ func TestPlaceStopsWhenTheLockOrThePlacementCheckFails(t *testing.T) {
 
 func TestSweepKeepsSnapshotsHeldThemselvesOrThroughAParty(t *testing.T) {
 	own, party, free := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	holds := registry{heldIDs: []uuid.UUID{own}, accounts: []int64{1007}}
+	var released []uuid.UUID
+	holds := registry{heldIDs: []uuid.UUID{own}, accounts: []int64{1007}, released: &released}
 	var deleted []uuid.UUID
 	sweeper := evidence.Retention[string]{
 		Registry: holds, Owner: "social", Now: time.Now,
@@ -116,5 +125,8 @@ func TestSweepKeepsSnapshotsHeldThemselvesOrThroughAParty(t *testing.T) {
 
 	if err != nil || n != 1 || !slices.Equal(deleted, []uuid.UUID{free}) {
 		t.Fatalf("n=%d deleted=%v err=%v, want only %v", n, deleted, err, free)
+	}
+	if !slices.Equal(released, []uuid.UUID{free}) {
+		t.Fatalf("released=%v, want the holds of %v only", released, free)
 	}
 }
