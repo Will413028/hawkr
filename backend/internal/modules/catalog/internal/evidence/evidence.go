@@ -57,7 +57,7 @@ type FingerprintReader interface {
 
 type ContentMatcher interface {
 	Register(context.Context, contentmatch.Registration) error
-	RemoveContentSamples(context.Context, uuid.UUID, contentkind.Kind, uuid.UUID) (int64, error)
+	AlignContentSamples(context.Context, uuid.UUID, contentkind.Kind, uuid.UUID, []pdq.Hash, []contentkind.Kind) (contentmatch.SampleAlignment, error)
 }
 
 var _ Media = (*media.Module)(nil)
@@ -324,26 +324,39 @@ func (s *Service) RegisterViolatingImages(ctx context.Context, in contentaction.
 	if err != nil {
 		return 0, err
 	}
-	if in.Replace {
-		if _, err := s.contentmatch.RemoveContentSamples(ctx, in.MeasureID, contentkind.Product, in.Content.ID); err != nil {
-			return 0, err
+	var keep []pdq.Hash
+	for _, image := range images {
+		if chosen[image.OriginalAssetID] && image.RepostDetectable() {
+			keep = append(keep, pdq.Hash(image.PDQHash))
 		}
+	}
+	applicable := in.PrimaryCategory.ApplicableContentKinds()
+	alignment, err := s.contentmatch.AlignContentSamples(ctx, in.MeasureID, contentkind.Product, in.Content.ID, keep, applicable)
+	if err != nil {
+		return 0, err
 	}
 	var linkedIDs []int64
 	registered := 0
+	if alignment.Widened {
+		registered++
+	}
+	linked := false
 	for _, image := range images {
 		if !chosen[image.OriginalAssetID] || !image.RepostDetectable() {
 			continue
 		}
-		if registered == 0 {
+		hash := pdq.Hash(image.PDQHash)
+		if slices.Contains(alignment.Retained, hash) {
+			continue
+		}
+		if !linked {
 			if linkedIDs, err = s.linkedIDs(ctx, s.db.Conn(ctx), in.AccountID); err != nil {
 				return 0, err
 			}
+			linked = true
 		}
-		var hash pdq.Hash
-		copy(hash[:], image.PDQHash)
 		if err := s.contentmatch.Register(ctx, contentmatch.Registration{
-			ID: s.newID(), MeasureID: in.MeasureID, RootMeasureID: in.RootMeasureID(), ApplicableKinds: in.PrimaryCategory.ApplicableContentKinds(), ContentKind: contentkind.Product, ContentID: in.Content.ID,
+			ID: s.newID(), MeasureID: in.MeasureID, RootMeasureID: in.RootMeasureID(), ApplicableKinds: applicable, ContentKind: contentkind.Product, ContentID: in.Content.ID,
 			OwnerAccountID: in.AccountID, LinkedAccountIDs: linkedIDs, Fingerprint: hash,
 			Quality: *image.PDQQuality, Title: content.Title, EndsAt: in.EndsAt, CreatedAt: in.OccurredAt,
 			SnapshotID: row.ID, AssetID: image.OriginalAssetID,

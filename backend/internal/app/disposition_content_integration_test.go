@@ -144,7 +144,7 @@ func (f *dispositionFixture) repost(root moderation.Measure, rootKind contentkin
 		var err error
 		result, err = moderationOf(f.m).AssessRepostInTx(ctx, moderation.AssessRepostInput{
 			Identity: "identity",
-			StoreID:  storeID, Content: ref, EvidenceRef: &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: frozen[0].ID}, PDQDistance: distance, TitleJaccard: jaccard,
+			StoreID:  storeID, Content: ref, EvidenceRef: &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: frozen[0].ID}, PDQDistance: distance, TitleJaccard: jaccard, ContentAssetID: uuid.NewV7(),
 			Candidate: contentmatch.Candidate{
 				ID: id, MeasureID: root.ID, RootMeasureID: root.ID, ContentKind: rootKind, ContentID: contentID,
 				OwnerAccountID: root.AccountID, Fingerprint: hash, Quality: 91, Title: "相同商品標題",

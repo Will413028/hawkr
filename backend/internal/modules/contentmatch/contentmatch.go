@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
@@ -33,6 +34,8 @@ type MatchEventInput = model.MatchEventInput
 type MatchEvent = model.MatchEvent
 
 type SampleScope = model.SampleScope
+
+type SampleAlignment = model.SampleAlignment
 
 type Deps struct {
 	DB    *db.DB
@@ -119,8 +122,12 @@ func (m *Module) RecordRelease(ctx context.Context, matchEventID uuid.UUID) erro
 	return m.bank.RecordRelease(ctx, matchEventID)
 }
 
-func (m *Module) RemoveContentSamples(ctx context.Context, measureID uuid.UUID, kind contentkind.Kind, contentID uuid.UUID) (int64, error) {
-	return m.bank.RemoveContentSamples(ctx, measureID, kind, contentID)
+func (m *Module) AlignContentSamples(ctx context.Context, measureID uuid.UUID, kind contentkind.Kind, contentID uuid.UUID, keep []pdq.Hash, applicable []contentkind.Kind) (SampleAlignment, error) {
+	return m.bank.AlignContentSamples(ctx, measureID, kind, contentID, keep, applicable)
+}
+
+func (m *Module) SampleExists(ctx context.Context, entryID uuid.UUID) (bool, error) {
+	return m.bank.SampleExists(ctx, entryID)
 }
 
 func (m *Module) SampleScope(ctx context.Context, measureID uuid.UUID) (SampleScope, error) {

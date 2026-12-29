@@ -85,6 +85,13 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in sanction.AssessRepost
 	if !repostSourceEnforced(root, entry) {
 		return sanction.AssessRepostResult{Action: sanction.AssessActionNone}, nil
 	}
+	sampled, err := s.d.ContentMatch.SampleExists(ctx, in.Candidate.ID)
+	if err != nil {
+		return sanction.AssessRepostResult{}, err
+	}
+	if !sampled {
+		return sanction.AssessRepostResult{Action: sanction.AssessActionNone}, nil
+	}
 	owner, err = s.d.Stores.StoreStanding(ctx, in.StoreID)
 	if err != nil {
 		return sanction.AssessRepostResult{}, err
@@ -244,10 +251,10 @@ func (s *Service) LockRepostParties(ctx context.Context, storeID int64, candidat
 		return false, err
 	}
 	root, entry, found, err = repostSource(ctx, q, candidate)
-	if err != nil || !found {
+	if err != nil || !found || !repostSourceEnforced(root, entry) {
 		return false, err
 	}
-	return repostSourceEnforced(root, entry), nil
+	return s.d.ContentMatch.SampleExists(ctx, candidate.ID)
 }
 
 func repostSource(ctx context.Context, q *store.Queries, candidate contentmatch.Candidate) (root, entry store.ModerationMeasure, found bool, err error) {

@@ -37,7 +37,7 @@ func (f *fixture) withImages(contents []TakedownContent) []TakedownContent {
 
 func (f *fixture) chosen(in DecideInput) DecideInput {
 	ctx := context.Background()
-	if in.Action != ActionTakedown {
+	if in.Action != ActionTakedown || f.social == nil || f.catalog == nil {
 		return in
 	}
 	d, err := f.module.Case(ctx, in.CaseID)
@@ -45,8 +45,7 @@ func (f *fixture) chosen(in DecideInput) DecideInput {
 		return in
 	}
 	ref := contentkind.ContentRef{Kind: contentkind.Kind(d.Case.Target.Kind), ID: d.Case.Target.ContentID}
-	choice, _ := f.allImages(ref)
-	if choice == nil {
+	if ref.Kind != contentkind.Product && ref.Kind != contentkind.Post {
 		return in
 	}
 	if active, err := f.module.ActiveTakedownOfContent(ctx, ref); err != nil || active != nil {
@@ -57,11 +56,45 @@ func (f *fixture) chosen(in DecideInput) DecideInput {
 		if !picked && (in.Submission != nil || ref.Kind != contentkind.Post) {
 			continue
 		}
+		choice := f.snapshotImages(ref.Kind, s.SnapshotID)
+		if choice == nil {
+			return in
+		}
 		snapshot := s.SnapshotID
 		in.Submission, in.SeenSnapshotID, in.Images = &SubmissionRef{ReportID: s.ReportID, Seq: s.Seq}, &snapshot, choice
 		break
 	}
 	return in
+}
+
+func (f *fixture) snapshotImages(kind contentkind.Kind, snapshotID uuid.UUID) *contentaction.ImageChoice {
+	ctx := context.Background()
+	choice := &contentaction.ImageChoice{}
+	if kind == contentkind.Post {
+		snapshots, err := f.social.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{snapshotID})
+		if err != nil {
+			return nil
+		}
+		for _, snapshot := range snapshots {
+			for _, image := range snapshot.Content.Images {
+				choice.AssetIDs = append(choice.AssetIDs, image.OriginalAssetID)
+			}
+		}
+	} else {
+		snapshots, err := f.catalog.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{snapshotID})
+		if err != nil {
+			return nil
+		}
+		for _, snapshot := range snapshots {
+			for _, image := range snapshot.Content.Images() {
+				choice.AssetIDs = append(choice.AssetIDs, image.OriginalAssetID)
+			}
+		}
+	}
+	if len(choice.AssetIDs) == 0 {
+		return nil
+	}
+	return choice
 }
 
 func postImageChoice(t *testing.T, w *repostWorld, snapshotID uuid.UUID) *contentaction.ImageChoice {

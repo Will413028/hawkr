@@ -265,14 +265,53 @@ func (s *Service) ReleasedSamples(ctx context.Context, kind contentkind.Kind, co
 	return ids, err
 }
 
-func (s *Service) RemoveContentSamples(ctx context.Context, measureID uuid.UUID, kind contentkind.Kind, contentID uuid.UUID) (int64, error) {
+func (s *Service) AlignContentSamples(ctx context.Context, measureID uuid.UUID, kind contentkind.Kind, contentID uuid.UUID, keep []pdq.Hash, applicable []contentkind.Kind) (model.SampleAlignment, error) {
+	var alignment model.SampleAlignment
 	if err := requireWrite(ctx); err != nil {
-		return 0, err
+		return alignment, err
 	}
 	if measureID == uuid.Nil() || contentID == uuid.Nil() || !model.ValidContentKind(kind) {
-		return 0, errors.New("contentmatch: invalid sample removal")
+		return alignment, errors.New("contentmatch: invalid sample alignment")
 	}
-	return s.queries(ctx).RemoveContentEntries(ctx, store.RemoveContentEntriesParams{MeasureID: measureID, ContentKind: string(kind), ContentID: contentID})
+	kinds, err := applicableKinds(kind, applicable)
+	if err != nil {
+		return alignment, err
+	}
+	hashes := make([][]byte, len(keep))
+	for i := range keep {
+		hashes[i] = keep[i][:]
+	}
+	q := s.queries(ctx)
+	if err := q.DropContentEntries(ctx, store.DropContentEntriesParams{MeasureID: measureID, ContentKind: string(kind), ContentID: contentID, KeptHashes: hashes}); err != nil {
+		return alignment, err
+	}
+	rows, err := q.ContentEntries(ctx, store.ContentEntriesParams{MeasureID: measureID, ContentKind: string(kind), ContentID: contentID})
+	if err != nil || len(rows) == 0 {
+		return alignment, err
+	}
+	for _, row := range rows {
+		var hash pdq.Hash
+		copy(hash[:], row.PdqHash)
+		alignment.Retained = append(alignment.Retained, hash)
+		alignment.Widened = alignment.Widened || slices.ContainsFunc(kinds, func(k string) bool { return !slices.Contains(row.ApplicableKinds, k) })
+	}
+	return alignment, q.SetContentEntryKinds(ctx, store.SetContentEntryKindsParams{ApplicableKinds: kinds, MeasureID: measureID, ContentKind: string(kind), ContentID: contentID})
+}
+
+func (s *Service) SampleExists(ctx context.Context, entryID uuid.UUID) (bool, error) {
+	return s.queries(ctx).BankEntryExists(ctx, entryID)
+}
+
+func applicableKinds(own contentkind.Kind, declared []contentkind.Kind) ([]string, error) {
+	kinds := []string{string(own)}
+	for _, kind := range declared {
+		if !model.ValidContentKind(kind) {
+			return nil, errors.New("contentmatch: invalid applicable content kind")
+		}
+		kinds = append(kinds, string(kind))
+	}
+	slices.Sort(kinds)
+	return slices.Compact(kinds), nil
 }
 
 func (s *Service) SampleScope(ctx context.Context, measureID uuid.UUID) (model.SampleScope, error) {

@@ -12,6 +12,17 @@ import (
 	"uuid"
 )
 
+const bankEntryExists = `-- name: BankEntryExists :one
+SELECT EXISTS (SELECT 1 FROM contentmatch.bank_entries WHERE id = $1)
+`
+
+func (q *Queries) BankEntryExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, bankEntryExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const bankEntryTitles = `-- name: BankEntryTitles :many
 SELECT id, title
 FROM contentmatch.bank_entries
@@ -145,6 +156,43 @@ func (q *Queries) ClearEndedLinkedAccounts(ctx context.Context, arg ClearEndedLi
 	return result.RowsAffected(), nil
 }
 
+const contentEntries = `-- name: ContentEntries :many
+SELECT pdq_hash, applicable_kinds
+FROM contentmatch.bank_entries
+WHERE measure_id = $1 AND content_kind = $2 AND content_id = $3
+`
+
+type ContentEntriesParams struct {
+	MeasureID   uuid.UUID
+	ContentKind string
+	ContentID   uuid.UUID
+}
+
+type ContentEntriesRow struct {
+	PdqHash         []byte
+	ApplicableKinds []string
+}
+
+func (q *Queries) ContentEntries(ctx context.Context, arg ContentEntriesParams) ([]ContentEntriesRow, error) {
+	rows, err := q.db.Query(ctx, contentEntries, arg.MeasureID, arg.ContentKind, arg.ContentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ContentEntriesRow{}
+	for rows.Next() {
+		var i ContentEntriesRow
+		if err := rows.Scan(&i.PdqHash, &i.ApplicableKinds); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteExpiredBankEntries = `-- name: DeleteExpiredBankEntries :execrows
 WITH picked AS (
     SELECT id
@@ -170,6 +218,29 @@ func (q *Queries) DeleteExpiredBankEntries(ctx context.Context, arg DeleteExpire
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const dropContentEntries = `-- name: DropContentEntries :exec
+DELETE FROM contentmatch.bank_entries
+WHERE measure_id = $1 AND content_kind = $2 AND content_id = $3
+  AND NOT (pdq_hash = ANY($4::bytea[]))
+`
+
+type DropContentEntriesParams struct {
+	MeasureID   uuid.UUID
+	ContentKind string
+	ContentID   uuid.UUID
+	KeptHashes  [][]byte
+}
+
+func (q *Queries) DropContentEntries(ctx context.Context, arg DropContentEntriesParams) error {
+	_, err := q.db.Exec(ctx, dropContentEntries,
+		arg.MeasureID,
+		arg.ContentKind,
+		arg.ContentID,
+		arg.KeptHashes,
+	)
+	return err
 }
 
 const endMeasureEntries = `-- name: EndMeasureEntries :execrows
@@ -274,25 +345,6 @@ func (q *Queries) RegisterBankEntry(ctx context.Context, arg RegisterBankEntryPa
 	return err
 }
 
-const removeContentEntries = `-- name: RemoveContentEntries :execrows
-DELETE FROM contentmatch.bank_entries
-WHERE measure_id = $1 AND content_kind = $2 AND content_id = $3
-`
-
-type RemoveContentEntriesParams struct {
-	MeasureID   uuid.UUID
-	ContentKind string
-	ContentID   uuid.UUID
-}
-
-func (q *Queries) RemoveContentEntries(ctx context.Context, arg RemoveContentEntriesParams) (int64, error) {
-	result, err := q.db.Exec(ctx, removeContentEntries, arg.MeasureID, arg.ContentKind, arg.ContentID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const revokeMeasureEntries = `-- name: RevokeMeasureEntries :execrows
 DELETE FROM contentmatch.bank_entries WHERE measure_id = $1
 `
@@ -303,6 +355,29 @@ func (q *Queries) RevokeMeasureEntries(ctx context.Context, measureID uuid.UUID)
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setContentEntryKinds = `-- name: SetContentEntryKinds :exec
+UPDATE contentmatch.bank_entries
+SET applicable_kinds = $1::text[]
+WHERE measure_id = $2 AND content_kind = $3 AND content_id = $4
+`
+
+type SetContentEntryKindsParams struct {
+	ApplicableKinds []string
+	MeasureID       uuid.UUID
+	ContentKind     string
+	ContentID       uuid.UUID
+}
+
+func (q *Queries) SetContentEntryKinds(ctx context.Context, arg SetContentEntryKindsParams) error {
+	_, err := q.db.Exec(ctx, setContentEntryKinds,
+		arg.ApplicableKinds,
+		arg.MeasureID,
+		arg.ContentKind,
+		arg.ContentID,
+	)
+	return err
 }
 
 const updateMeasureEndsAt = `-- name: UpdateMeasureEndsAt :execrows

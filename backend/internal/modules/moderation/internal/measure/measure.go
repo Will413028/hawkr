@@ -57,6 +57,7 @@ type ContentMatch interface {
 	MatchEventByID(context.Context, uuid.UUID) (contentmatch.MatchEvent, error)
 	RecordRelease(context.Context, uuid.UUID) error
 	SampleScope(context.Context, uuid.UUID) (contentmatch.SampleScope, error)
+	SampleExists(context.Context, uuid.UUID) (bool, error)
 }
 
 type Deps struct {

@@ -27,6 +27,8 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type socialContentMatcher struct {
 	registrations []contentmatch.Registration
+	kept          []pdq.Hash
+	alignment     contentmatch.SampleAlignment
 }
 
 func (m *socialContentMatcher) Register(_ context.Context, registration contentmatch.Registration) error {
@@ -34,8 +36,9 @@ func (m *socialContentMatcher) Register(_ context.Context, registration contentm
 	return nil
 }
 
-func (m *socialContentMatcher) RemoveContentSamples(context.Context, uuid.UUID, contentkind.Kind, uuid.UUID) (int64, error) {
-	return 0, nil
+func (m *socialContentMatcher) AlignContentSamples(_ context.Context, _ uuid.UUID, _ contentkind.Kind, _ uuid.UUID, keep []pdq.Hash, _ []contentkind.Kind) (contentmatch.SampleAlignment, error) {
+	m.kept = keep
+	return m.alignment, nil
 }
 
 func TestOnlyTheChosenPostImageIsRegisteredWithItsSnapshot(t *testing.T) {

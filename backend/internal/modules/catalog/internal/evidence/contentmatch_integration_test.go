@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -26,6 +27,8 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type catalogContentMatcher struct {
 	registrations []contentmatch.Registration
+	kept          []pdq.Hash
+	alignment     contentmatch.SampleAlignment
 }
 
 func (m *catalogContentMatcher) Register(_ context.Context, registration contentmatch.Registration) error {
@@ -33,8 +36,9 @@ func (m *catalogContentMatcher) Register(_ context.Context, registration content
 	return nil
 }
 
-func (m *catalogContentMatcher) RemoveContentSamples(context.Context, uuid.UUID, contentkind.Kind, uuid.UUID) (int64, error) {
-	return 0, nil
+func (m *catalogContentMatcher) AlignContentSamples(_ context.Context, _ uuid.UUID, _ contentkind.Kind, _ uuid.UUID, keep []pdq.Hash, _ []contentkind.Kind) (contentmatch.SampleAlignment, error) {
+	m.kept = keep
+	return m.alignment, nil
 }
 
 func TestOnlyTheChosenDetectableImagesAreRegisteredWithTheirSnapshot(t *testing.T) {
@@ -54,6 +58,7 @@ func TestOnlyTheChosenDetectableImagesAreRegisteredWithTheirSnapshot(t *testing.
 		t.Fatal(err)
 	}
 	matcher := &catalogContentMatcher{}
+	var retained, widened int
 	service := &Service{
 		db: database, contentmatch: matcher,
 		linkedIDs: func(context.Context, db.DBTX, int64) ([]int64, error) { return nil, nil }, newID: uuid.NewV7,
@@ -67,19 +72,31 @@ func TestOnlyTheChosenDetectableImagesAreRegisteredWithTheirSnapshot(t *testing.
 		}); err != nil {
 			return err
 		}
-		registered, err = service.RegisterViolatingImages(ctx, contentaction.SampleRegistration{
+		in := contentaction.SampleRegistration{
 			MeasureID: derivedMeasureID, DerivedFromMeasureID: &rootMeasureID, StoreID: 701, AccountID: 702,
 			PrimaryCategory: policy.IPInfringement, OccurredAt: at,
 			Content:  contentkind.ContentRef{Kind: contentkind.Product, ID: productID},
 			Snapshot: contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerCatalog, SnapshotID: snapshotID},
 			Choice:   &contentaction.ImageChoice{AssetIDs: []uuid.UUID{chosen, blurry}},
-		})
+		}
+		if registered, err = service.RegisterViolatingImages(ctx, in); err != nil {
+			return err
+		}
+		matcher.alignment = contentmatch.SampleAlignment{Retained: []pdq.Hash{{1}}}
+		if retained, err = service.RegisterViolatingImages(ctx, in); err != nil {
+			return err
+		}
+		matcher.alignment.Widened = true
+		widened, err = service.RegisterViolatingImages(ctx, in)
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if registered != 1 || len(matcher.registrations) != 1 {
 		t.Fatalf("registered = %d, registrations = %d, want only the chosen detectable image", registered, len(matcher.registrations))
+	}
+	if retained != 0 || widened != 1 || !slices.Equal(matcher.kept, []pdq.Hash{{1}}) {
+		t.Fatalf("retained = %d, widened = %d, kept = %x; want a kept sample registered again only as a wider scope", retained, widened, matcher.kept)
 	}
 	registration := matcher.registrations[0]
 	if registration.AssetID != chosen || registration.SnapshotID != snapshotID || registration.MeasureID != derivedMeasureID || registration.RootMeasureID != rootMeasureID || registration.ContentKind != contentkind.Product || len(registration.ApplicableKinds) != 2 || registration.ApplicableKinds[0] != contentkind.Product || registration.ApplicableKinds[1] != contentkind.Post {

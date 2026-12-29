@@ -9,14 +9,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/evidence"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 )
 
 type noMatches struct{}
 
 func (noMatches) Register(context.Context, contentmatch.Registration) error { return nil }
 
-func (noMatches) RemoveContentSamples(context.Context, uuid.UUID, contentkind.Kind, uuid.UUID) (int64, error) {
-	return 0, nil
+func (noMatches) AlignContentSamples(context.Context, uuid.UUID, contentkind.Kind, uuid.UUID, []pdq.Hash, []contentkind.Kind) (contentmatch.SampleAlignment, error) {
+	return contentmatch.SampleAlignment{}, nil
 }
 
 func (noMatches) Match(context.Context, contentmatch.Content, uuid.UUID) (contentmatch.MatchHit, bool, error) {

@@ -58,6 +58,6 @@ export function evidenceViolatingImages(
 
 export function isContentChanged(caught: unknown): boolean {
 	return factsFromError(ConnectError.from(caught)).fieldErrors.some((error) =>
-		/(content_identity|snapshot_id)$/.test(error.field),
+		/(content_identity|snapshot_id|violating_images)$/.test(error.field),
 	);
 }

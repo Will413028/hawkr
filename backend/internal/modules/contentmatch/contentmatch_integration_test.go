@@ -456,7 +456,7 @@ func TestMatchEventRetainedAfterEntryMeasureRevocation(t *testing.T) {
 	}
 	input := contentmatch.MatchEventInput{
 		ContentKind: contentkind.Post, ContentID: uuid.NewV7(), Identity: "identity", OwnerAccountID: 504,
-		Entry: candidates[0], PDQDistance: 16, TitleJaccard: 0.75, CreatedAt: f.now,
+		Entry: candidates[0], PDQDistance: 16, TitleJaccard: 0.75, CreatedAt: f.now, ContentAssetID: uuid.NewV7(),
 	}
 	var event contentmatch.MatchEvent
 	if err := f.database.InTx(t.Context(), func(ctx context.Context) error {
@@ -512,7 +512,7 @@ func TestReleaseExcludesOnlyThatContentIdentityAndTheSamplesPresentAtRelease(t *
 	if err := f.database.InTx(ctx, func(ctx context.Context) error {
 		event, err := f.module.RecordMatchEvent(ctx, contentmatch.MatchEventInput{
 			ContentKind: contentkind.Product, ContentID: contentID, Identity: content.Identity, OwnerAccountID: 701,
-			Entry: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard, CreatedAt: f.now,
+			Entry: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard, CreatedAt: f.now, ContentAssetID: uuid.NewV7(),
 		})
 		if err != nil {
 			return err
@@ -615,7 +615,7 @@ func TestReleaseDoesNotCoverASampleThatCommitsAfterIt(t *testing.T) {
 		return f.database.InTx(ctx, func(ctx context.Context) error {
 			event, err := f.module.RecordMatchEvent(ctx, contentmatch.MatchEventInput{
 				ContentKind: content.Kind, ContentID: content.ID, Identity: content.Identity, OwnerAccountID: content.AccountID,
-				Entry: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard, CreatedAt: f.now,
+				Entry: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard, CreatedAt: f.now, ContentAssetID: uuid.NewV7(),
 			})
 			if err != nil {
 				return err
@@ -633,6 +633,59 @@ func TestReleaseDoesNotCoverASampleThatCommitsAfterIt(t *testing.T) {
 	}
 	if hit, ok, err := f.module.Match(ctx, content, uuid.Nil()); err != nil || !ok || hit.Candidate.ID != early {
 		t.Fatalf("Match after the late commit = %+v, %t, %v; want the sample that committed after the release", hit, ok, err)
+	}
+}
+
+func TestAligningContentSamplesKeepsTheChosenRowsAndReportsAWiderScope(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := t.Context()
+	measureID, contentID, kept, dropped := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	first, second := pdq.Hash{1}, pdq.Hash{2}
+	registration := func(id uuid.UUID, hash pdq.Hash) contentmatch.Registration {
+		return contentmatch.Registration{
+			ID: id, MeasureID: measureID, RootMeasureID: measureID, ContentKind: contentkind.Product, ContentID: contentID,
+			SnapshotID: uuid.NewV7(), AssetID: uuid.NewV7(), OwnerAccountID: 901, Fingerprint: hash, Quality: 80, Title: "商品", CreatedAt: f.now,
+		}
+	}
+	align := func(keep []pdq.Hash, kinds []contentkind.Kind) contentmatch.SampleAlignment {
+		t.Helper()
+		var alignment contentmatch.SampleAlignment
+		if err := f.database.InTx(ctx, func(ctx context.Context) (err error) {
+			alignment, err = f.module.AlignContentSamples(ctx, measureID, contentkind.Product, contentID, keep, kinds)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return alignment
+	}
+	exists := func(id uuid.UUID) bool {
+		t.Helper()
+		found, err := f.module.SampleExists(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	if err := f.database.InTx(ctx, func(ctx context.Context) error {
+		if err := f.module.Register(ctx, registration(kept, first)); err != nil {
+			return err
+		}
+		return f.module.Register(ctx, registration(dropped, second))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := align([]pdq.Hash{first}, []contentkind.Kind{contentkind.Product}); got.Widened || len(got.Retained) != 1 || got.Retained[0] != first {
+		t.Fatalf("alignment = %+v", got)
+	}
+	if !exists(kept) || exists(dropped) {
+		t.Fatalf("kept = %t, dropped = %t; want the chosen row under its own ID only", exists(kept), exists(dropped))
+	}
+	if got := align([]pdq.Hash{first}, []contentkind.Kind{contentkind.Post}); !got.Widened {
+		t.Fatalf("alignment = %+v, want a wider scope", got)
+	}
+	if got := align(nil, nil); len(got.Retained) != 0 || exists(kept) {
+		t.Fatalf("alignment = %+v, want every sample of the content dropped", got)
 	}
 }
 

@@ -263,18 +263,26 @@ export default function ModerationCaseDetailPage() {
 		setNotice(null);
 	};
 
-	const handleDecide = (request: Parameters<typeof decide.mutateAsync>[0]) => {
+	const handleDecide = async (
+		request: Parameters<typeof decide.mutateAsync>[0],
+	) => {
 		let contentChanged = false;
-		return runCase(
-			() =>
-				decide.mutateAsync(request).catch((caught) => {
-					contentChanged = isContentChanged(caught);
-					throw caught;
-				}),
-			DECIDE_FAILED_TEXT,
-			(data) => data.case && canDecide(data.case),
-			() => (contentChanged ? CONTENT_CHANGED_TEXT : CASE_CONFLICT_TEXT),
-		);
+		try {
+			await runCase(
+				() =>
+					decide.mutateAsync(request).catch((caught) => {
+						contentChanged = isContentChanged(caught);
+						throw caught;
+					}),
+				DECIDE_FAILED_TEXT,
+				(data) => data.case && canDecide(data.case),
+				() => (contentChanged ? CONTENT_CHANGED_TEXT : CASE_CONFLICT_TEXT),
+			);
+		} catch (caught) {
+			if (!contentChanged) throw caught;
+			await Promise.all([detail.refetch(), reportList.refetch()]);
+			throw new ShownError(CONTENT_CHANGED_TEXT);
+		}
 	};
 	const handleSeverity = (
 		request: Parameters<typeof changeSeverity.mutateAsync>[0],

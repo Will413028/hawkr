@@ -67,7 +67,7 @@ VALUES ($1, $1, 'POST', $2, $3, 'STORE', $3, now(), '{}', sha256('{}'), now())`,
 				ContentID: registration.ContentID, OwnerAccountID: registration.OwnerAccountID,
 				Fingerprint: hash, Quality: registration.Quality, Title: registration.Title,
 			},
-			PDQDistance: 18, TitleJaccard: 0.5, EvidenceRef: &evidence,
+			PDQDistance: 18, TitleJaccard: 0.5, EvidenceRef: &evidence, ContentAssetID: uuid.NewV7(),
 		})
 		return err
 	}); err != nil {

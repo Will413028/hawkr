@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
-import { createRouterTransport, type Transport } from "@connectrpc/connect";
+import {
+	Code,
+	ConnectError,
+	createRouterTransport,
+	type Transport,
+} from "@connectrpc/connect";
+import { BadRequestSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import {
 	MeasureKind,
 	ViolationStatus,
@@ -577,4 +583,81 @@ test("內容已有生效中的下架：不顯示違規圖片，也不送選擇",
 	await click("確認決定");
 	await until(() => decides.length === 1, "DecideCase 的請求");
 	assert.equal(takedownSpec(decides[0])?.violatingImages, undefined);
+});
+
+function imagesRefused() {
+	return new ConnectError("images", Code.InvalidArgument, undefined, [
+		{
+			desc: BadRequestSchema,
+			value: create(BadRequestSchema, {
+				fieldViolations: [
+					{ field: "measure.content_takedown.violating_images" },
+				],
+			}),
+		},
+	]);
+}
+
+async function openChangingPostTakedown(active: boolean) {
+	let current = active;
+	const { transport, decides, reads } = setup(
+		() =>
+			kase({ target: { kind: SubjectKind.POST, id: "post-1" }, storeId: "7" }),
+		() => {
+			if (current !== active) return {};
+			current = !active;
+			throw imagesRefused();
+		},
+		() => ({ snapshots: [POST_SNAPSHOT], contentTakedownActive: current }),
+	);
+	await open(transport);
+	await click("決定");
+	await pick("moderation-decision", CaseDecision.VIOLATION);
+	await pick("moderation-action", "takedown");
+	await pick("moderation-category", PolicyCategory.SPAM);
+	await pick("moderation-severity", ViolationSeverity.LOW);
+	await pick("moderation-reason", "廣告洗版");
+	return { decides, reads };
+}
+
+const imageBox = () =>
+	dom.window.document.querySelector('input[aria-label="違規圖片 1"]');
+
+test("載入後別人下架了內容：重讀案件、提示，再送出不帶選擇", async () => {
+	const { decides, reads } = await openChangingPostTakedown(false);
+	await pick("moderation-submission", "r-new:0");
+	const box = imageBox();
+	assert.ok(box);
+	await clickElement(box);
+	await click("確認決定");
+	await until(
+		() => bodyText().includes("內容已變更，請重新載入後再處理。"),
+		"內容變更提示",
+	);
+	assert.ok(reads() >= 2);
+	assert.equal(imageBox(), null);
+	await click("確認決定");
+	await until(() => decides.length === 2, "第二次請求");
+	assert.equal(takedownSpec(decides[1])?.violatingImages, undefined);
+});
+
+test("載入後下架被解除：重讀案件、提示，選圖後可以送出", async () => {
+	const { decides, reads } = await openChangingPostTakedown(true);
+	await click("確認決定");
+	await until(
+		() => bodyText().includes("內容已變更，請重新載入後再處理。"),
+		"內容變更提示",
+	);
+	assert.ok(reads() >= 2);
+	await pick("moderation-submission", "r-new:0");
+	const box = imageBox();
+	assert.ok(box);
+	assert.equal((box as HTMLInputElement).checked, false);
+	await clickElement(box);
+	await click("確認決定");
+	await until(() => decides.length === 2, "第二次請求");
+	assert.equal(
+		takedownSpec(decides[1])?.violatingImages?.choice.case,
+		"images",
+	);
 });

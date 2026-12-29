@@ -33,7 +33,7 @@ func TestMeasureContentsHoldsOnlyTargets(t *testing.T) {
 		columns = append(columns, name)
 	}
 	must(t, rows.Err())
-	want := []string{"content_id", "content_kind", "evidence_owner_kind", "evidence_snapshot_id", "measure_id", "measure_status"}
+	want := []string{"content_id", "content_kind", "evidence_owner_kind", "evidence_snapshot_id", "measure_id", "measure_status", "violating_asset_ids"}
 	if !slices.Equal(columns, want) {
 		t.Fatalf("measure_contents 只留對象、狀態與案件快照參照：%v，預期 %v", columns, want)
 	}

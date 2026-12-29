@@ -9,9 +9,23 @@ VALUES (
 )
 ON CONFLICT (measure_id, content_kind, content_id, pdq_hash) DO NOTHING;
 
--- name: RemoveContentEntries :execrows
+-- name: DropContentEntries :exec
 DELETE FROM contentmatch.bank_entries
+WHERE measure_id = sqlc.arg(measure_id) AND content_kind = sqlc.arg(content_kind) AND content_id = sqlc.arg(content_id)
+  AND NOT (pdq_hash = ANY(sqlc.arg(kept_hashes)::bytea[]));
+
+-- name: ContentEntries :many
+SELECT pdq_hash, applicable_kinds
+FROM contentmatch.bank_entries
 WHERE measure_id = sqlc.arg(measure_id) AND content_kind = sqlc.arg(content_kind) AND content_id = sqlc.arg(content_id);
+
+-- name: SetContentEntryKinds :exec
+UPDATE contentmatch.bank_entries
+SET applicable_kinds = sqlc.arg(applicable_kinds)::text[]
+WHERE measure_id = sqlc.arg(measure_id) AND content_kind = sqlc.arg(content_kind) AND content_id = sqlc.arg(content_id);
+
+-- name: BankEntryExists :one
+SELECT EXISTS (SELECT 1 FROM contentmatch.bank_entries WHERE id = sqlc.arg(id));
 
 -- name: UpdateMeasureEndsAt :execrows
 UPDATE contentmatch.bank_entries

@@ -98,7 +98,7 @@ async function openDialog(
 		setValue(byId("takedown-statement"), "食品安全疑慮");
 		setValue(byId("takedown-note"), "已檢視商品資料");
 	});
-	return { requests, reads: () => reads };
+	return { requests, reads: () => reads, queryClient: m.queryClient };
 }
 
 const checkbox = (label: string) => {
@@ -190,4 +190,20 @@ test("內容已變更：顯示提示、重新載入圖片並清空選擇，再�
 	await until(() => requests.length === 2, "第二次請求");
 	assert.equal(takedownContent(requests[1])?.contentIdentity, "v2");
 	assert.notEqual(requests[1]?.requestId, requests[0]?.requestId);
+});
+
+test("重抓到不同的內容版本：清空選擇並提示，不會沿用舊選擇送出", async () => {
+	const { requests, reads, queryClient } = await openDialog(IMAGES);
+	await clickElement(checkbox("違規圖片 1：正面"));
+	await React.act(async () => {
+		await queryClient.invalidateQueries();
+	});
+	await until(
+		() => bodyText().includes("內容已變更，請重新載入後再處理。"),
+		"版本改變的提示",
+	);
+	assert.equal(reads(), 2);
+	assert.equal(checkbox("違規圖片 1：正面").checked, false);
+	await click("確認下架");
+	assert.equal(requests.length, 0);
 });

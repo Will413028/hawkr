@@ -82,8 +82,22 @@ export default function ContentTakedownFormDialog({
 	const content = useQuery(
 		ModerationAdminService.method.getTakedownImages,
 		{ content: { kind, id: target.id } },
-		{ staleTime: 0, gcTime: 0 },
+		{
+			staleTime: 0,
+			gcTime: 0,
+			refetchOnReconnect: false,
+			refetchOnWindowFocus: false,
+		},
 	);
+	const identity = content.data?.contentIdentity;
+	const [seenIdentity, setSeenIdentity] = useState(identity);
+	if (identity !== undefined && identity !== seenIdentity) {
+		setSeenIdentity(identity);
+		if (seenIdentity !== undefined) {
+			setSelection(EMPTY_IMAGE_SELECTION);
+			setError(CONTENT_CHANGED_TEXT);
+		}
+	}
 	const images = (content.data?.images ?? []).map((image) => ({
 		id: image.originalAssetId,
 		src: imageUri(image.image, "thumb"),

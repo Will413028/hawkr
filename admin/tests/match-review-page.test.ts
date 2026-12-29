@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createRouterTransport, type Transport } from "@connectrpc/connect";
+import { create } from "@bufbuild/protobuf";
+import {
+	Code,
+	ConnectError,
+	createRouterTransport,
+	type Transport,
+} from "@connectrpc/connect";
+import { BadRequestSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import {
 	MatchReviewDecision,
 	MatchReviewStatus,
@@ -228,4 +235,33 @@ test("放行不顯示違規圖片，也不送版本與選擇", async () => {
 	await until(() => sent.length === 1, "ResolveMatchReview 的請求");
 	assert.equal(sent[0]?.violatingImages, undefined);
 	assert.equal(sent[0]?.snapshotId, "");
+});
+
+test("確認時內容的圖片已經不同：重讀待審、清空選擇並提示", async () => {
+	const sent: Req[] = [];
+	await openPage(
+		transportWith({
+			reviews: [EVIDENCE, EVIDENCE],
+			resolve: (req) => {
+				sent.push(req);
+				throw new ConnectError("images", Code.InvalidArgument, undefined, [
+					{
+						desc: BadRequestSchema,
+						value: create(BadRequestSchema, {
+							fieldViolations: [{ field: "violating_images" }],
+						}),
+					},
+				]);
+			},
+		}),
+	);
+	await click("確認重刊");
+	await clickElement(contentBox());
+	await clickElement(dialogButton("確認重刊"));
+	await until(
+		() => bodyText().includes("內容已變更，請重新載入後再處理。"),
+		"內容變更提示",
+	);
+	assert.equal(sent.length, 1);
+	assert.equal(contentBox().checked, false);
 });

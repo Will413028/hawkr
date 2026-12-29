@@ -142,6 +142,10 @@ export default function MatchReviewDetailPage() {
 				showToast(result.text, "warning");
 				return;
 			}
+			if (contentChanged && result.kind !== "conflict") {
+				await detail.refetch();
+				throw new ShownError(CONTENT_CHANGED_TEXT);
+			}
 			throw new ShownError(result.text);
 		}
 		setDialog(null);

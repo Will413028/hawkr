@@ -115,7 +115,7 @@ func (w *repostWorld) screen(id uuid.UUID) {
 		}
 		_, err = w.module.AssessRepostInTx(ctx, AssessRepostInput{Identity: hit.Identity,
 			StoreID: hit.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: id}, EvidenceRef: &evidence,
-			Candidate: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard,
+			Candidate: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard, ContentAssetID: hit.ContentAssetID,
 		})
 		return err
 	}))
@@ -226,11 +226,9 @@ func TestReviewReopenedByARevocationStaysOpenUntilItsOwnTakedownIsRevoked(t *tes
 	t.Parallel()
 	ctx := context.Background()
 	w := newRepostWorld(t)
-	auto := w.repost(w.near(8))
-	w.screen(auto.ID)
-	var autoMeasure uuid.UUID
-	must(t, w.db.Conn(ctx).QueryRow(ctx, `SELECT measure_id FROM social.content_takedowns WHERE post_id = $1`, auto.ID).Scan(&autoMeasure))
-	child := w.repost(w.near(32))
+	middle := w.confirmed(24)
+	middleMeasure := w.takedownOf(middle.ID)
+	child := w.repost(w.near(48))
 	w.screen(child.ID)
 	reviewID, version, _ := w.openReview(child.ID)
 	held := func() int {
@@ -251,7 +249,7 @@ func TestReviewReopenedByARevocationStaysOpenUntilItsOwnTakedownIsRevoked(t *tes
 		must(t, err)
 	}
 
-	revoke(autoMeasure)
+	revoke(middleMeasure)
 	if got := w.count(t, `SELECT count(*) FROM moderation.match_reviews WHERE id = $1 AND status = 'OPEN'`, reviewID); got != 1 {
 		t.Fatalf("撤銷中間措施要重新打開子貼文的待審：%d", got)
 	}

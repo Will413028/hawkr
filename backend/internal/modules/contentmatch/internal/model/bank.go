@@ -75,6 +75,11 @@ func ValidContentKind(kind contentkind.Kind) bool {
 	return kind == contentkind.Product || kind == contentkind.Post
 }
 
+type SampleAlignment struct {
+	Retained []pdq.Hash
+	Widened  bool
+}
+
 type SampleScope struct {
 	AccountIDs []int64
 	Kinds      []contentkind.Kind

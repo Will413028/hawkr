@@ -505,10 +505,9 @@ func TestHighConfidenceReviewHoldEndsWithTheReview(t *testing.T) {
 func TestReopenedProductReviewHoldsItsEvidenceUntilItCloses(t *testing.T) {
 	t.Parallel()
 	r := newRepostScreen(t)
-	auto := r.repost(r.near(8))
-	r.screen(auto.ID)
-	autoMeasure := r.enforcedTakedown(auto.ID)
-	child := r.repost(r.near(32))
+	middle := r.confirmed(24)
+	middleMeasure := r.enforcedTakedown(middle.ID)
+	child := r.repost(r.near(48))
 	r.screen(child.ID)
 	reviewID, version, _ := r.openReview(child.ID)
 	r.resolve(reviewID, version, moderation.MatchReviewConfirm)
@@ -516,7 +515,7 @@ func TestReopenedProductReviewHoldsItsEvidenceUntilItCloses(t *testing.T) {
 		t.Fatalf("確認後仍保全 %d 筆", got)
 	}
 
-	r.revoke(autoMeasure)
+	r.revoke(middleMeasure)
 	reopened, _, snapshotID := r.openReview(child.ID)
 	if reopened != reviewID || snapshotID == nil {
 		t.Fatalf("撤銷中間措施沒有重新打開原待審：%s %v", reopened, snapshotID)
@@ -531,6 +530,15 @@ func TestReopenedProductReviewHoldsItsEvidenceUntilItCloses(t *testing.T) {
 	}
 }
 
+func (r *repostScreen) confirmed(bits int) catalog.Product {
+	r.t.Helper()
+	p := r.repost(r.near(bits))
+	r.screen(p.ID)
+	reviewID, version, _ := r.openReview(p.ID)
+	r.resolve(reviewID, version, moderation.MatchReviewConfirm)
+	return p
+}
+
 func (r *repostScreen) closeStore() {
 	r.exec(`WITH closure AS (INSERT INTO seller.store_closures (store_id, closed_at) VALUES ($1, $2)),
 		reason AS (INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, requested_at, cancel_unshipped_orders) VALUES ($1, $2, 'ACCOUNT_OWNER', '00000000-0000-0000-0000-000000000000', $2, false))
@@ -543,10 +551,9 @@ func TestRevokingTheSourceReopensAReviewOnlyWhileItsStoreIsNotRetired(t *testing
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := newRepostScreen(t)
-			auto := r.repost(r.near(8))
-			r.screen(auto.ID)
-			autoMeasure := r.enforcedTakedown(auto.ID)
-			child := r.repost(r.near(32))
+			middle := r.confirmed(24)
+			middleMeasure := r.enforcedTakedown(middle.ID)
+			child := r.repost(r.near(48))
 			r.screen(child.ID)
 			reviewID, version, snapshotID := r.openReview(child.ID)
 			if snapshotID == nil {
@@ -572,7 +579,7 @@ func TestRevokingTheSourceReopensAReviewOnlyWhileItsStoreIsNotRetired(t *testing
 				}
 			}
 
-			r.revoke(autoMeasure)
+			r.revoke(middleMeasure)
 
 			status, holds := "OPEN", 1
 			if retired {
