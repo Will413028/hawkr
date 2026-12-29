@@ -58,8 +58,8 @@
    "id": "workqueue-rearm-ignores-rerun-delay",
    "stack": "go",
    "file": "backend/internal/platform/workqueue/workqueue.go",
-   "old": "return q.rearm(ctx, it, token, q.d.Now().Add(q.cfg.RerunDelay))",
-   "new": "return q.rearm(ctx, it, token, q.d.Now())",
+   "old": "q.d.Store.Rearm(ctx, it, token, q.d.Now().Add(q.cfg.RerunDelay))",
+   "new": "q.d.Store.Rearm(ctx, it, token, q.d.Now())",
    "test": "internal/platform/workqueue ^TestFinishThatTouchesNoRowRearmsAfterTheRerunDelayKeepingAttempts$",
    "why": "處理中到的新請求後的重排不等 RerunDelay"
   },
