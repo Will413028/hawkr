@@ -62,6 +62,24 @@
       "new": "append([]Context{{Seq: c.Seq, Images: c.Images}}, c.Context[:0]...)",
       "test": "internal/modules/im/internal/evidence ^TestCleanupReleasesTheCopiesOfTheReportedMessageAndItsContext$",
       "why": "列舉只含本則：紅在「MarkDeleted ids = ..., want the copies of the message and of its context」。"
+    },
+    {
+      "id": "attachment-cleared-reported-missing",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/governance/evidence.go",
+      "old": "in); gone != nil {\n\t\t\treturn",
+      "new": "in); gone != nil && in.AdminID == 0 {\n\t\t\treturn",
+      "test": "internal/modules/moderation ^TestAFileClearedBetweenTheRecordAndTheReadIsNotFoundInsteadOfMissing$",
+      "why": "讀檔前附件被清除時不再查引用：紅在「attachment cleared before the read」。"
+    },
+    {
+      "id": "snapshot-cleared-reported-missing",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/governance/evidence.go",
+      "old": "in); gone != nil {\n\t\treturn",
+      "new": "in); gone != nil && in.AdminID == 0 {\n\t\treturn",
+      "test": "internal/modules/moderation ^TestAFileClearedBetweenTheRecordAndTheReadIsNotFoundInsteadOfMissing$",
+      "why": "讀圖前快照被清除時不再查引用：紅在「snapshot cleared before the read」。"
     }
   ]
 }

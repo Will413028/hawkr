@@ -55,7 +55,13 @@ func (s *Service) ReadEvidence(ctx context.Context, in sanction.ReadEvidenceInpu
 	if err != nil {
 		return sanction.FileContent{}, err
 	}
-	return s.readSecure(ctx, evidence.AssetID)
+	content, err := s.readSecure(ctx, evidence.AssetID)
+	if errors.Is(err, sanction.ErrFileMissing) {
+		if _, gone := evidenceAt(ctx, store.New(s.d.DB.Conn(ctx)), in); gone != nil {
+			return sanction.FileContent{}, gone
+		}
+	}
+	return content, err
 }
 
 func (s *Service) readSecure(ctx context.Context, assetID uuid.UUID) (sanction.FileContent, error) {
@@ -69,25 +75,33 @@ func (s *Service) readSecure(ctx context.Context, assetID uuid.UUID) (sanction.F
 	return sanction.FileContent{Body: body, ContentType: contentType}, nil
 }
 
+func (s *Service) snapshotImageOwner(ctx context.Context, q *store.Queries, in sanction.ReadSnapshotImageInput) (string, error) {
+	owner, err := q.SnapshotEvidenceOwner(ctx, in.SnapshotID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", errEvidenceNotFound(ctx)
+	}
+	if err != nil {
+		return "", err
+	}
+	ids, err := s.d.Snapshots.SnapshotImageIDs(ctx, owner, in.SnapshotID)
+	if err != nil {
+		return "", err
+	}
+	if !slices.Contains(ids, in.AssetID) {
+		return "", errEvidenceNotFound(ctx)
+	}
+	return owner, nil
+}
+
 func (s *Service) ReadSnapshotImage(ctx context.Context, in sanction.ReadSnapshotImageInput) (sanction.FileContent, error) {
 	if err := sanction.Positive(in.AdminID); err != nil {
 		return sanction.FileContent{}, err
 	}
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		owner, err := q.SnapshotEvidenceOwner(ctx, in.SnapshotID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return errEvidenceNotFound(ctx)
-		}
+		owner, err := s.snapshotImageOwner(ctx, q, in)
 		if err != nil {
 			return err
-		}
-		ids, err := s.d.Snapshots.SnapshotImageIDs(ctx, owner, in.SnapshotID)
-		if err != nil {
-			return err
-		}
-		if !slices.Contains(ids, in.AssetID) {
-			return errEvidenceNotFound(ctx)
 		}
 		return q.InsertSnapshotImageAccess(ctx, store.InsertSnapshotImageAccessParams{
 			AccessID: uuid.NewV7(), SnapshotOwnerKind: owner, SnapshotID: in.SnapshotID, AssetID: in.AssetID, AdminID: in.AdminID, Now: s.d.Now().UTC(),
@@ -99,6 +113,9 @@ func (s *Service) ReadSnapshotImage(ctx context.Context, in sanction.ReadSnapsho
 	content, err := s.readSecure(ctx, in.AssetID)
 	if !errors.Is(err, sanction.ErrFileMissing) {
 		return content, err
+	}
+	if _, gone := s.snapshotImageOwner(ctx, store.New(s.d.DB.Conn(ctx)), in); gone != nil {
+		return sanction.FileContent{}, gone
 	}
 	status, statusErr := s.d.Media.CopyStatus(ctx, in.AssetID)
 	switch {

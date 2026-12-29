@@ -20,11 +20,15 @@ import (
 
 type countedMedia struct {
 	*sellerfixture.Media
-	reads int
+	reads      int
+	beforeRead func()
 }
 
 func (m *countedMedia) ReadSecure(ctx context.Context, id uuid.UUID) (io.ReadCloser, string, error) {
 	m.reads++
+	if m.beforeRead != nil {
+		m.beforeRead()
+	}
 	return m.Media.ReadSecure(ctx, id)
 }
 
@@ -232,6 +236,35 @@ func TestASnapshotImageIsNotReadWithoutARecordAndIsGoneWithItsSnapshot(t *testin
 	}
 }
 
+func TestAFileClearedBetweenTheRecordAndTheReadIsNotFoundInsteadOfMissing(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	s := f.reportedPost(t)
+	f.processImageCopies(t)
+	shop := f.shop(t)
+	reporter, account := f.newBuyer(t)
+	in := storeReport(reporter, storeTarget(shop.storeID), policy.Fraud)
+	in.EvidenceTokens, _ = f.attachments(t, account, 1)
+	r := f.send(t, in)
+	f.dismiss(t, r.Case)
+	f.advance(appealPeriod)
+	media := f.countImageReads()
+	media.beforeRead = func() { must(t, f.module.Retention().PurgeExpiredReports(ctx)) }
+	_, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceReport, RefID: r.Report.ID})
+	if apperr.KindOf(err) != apperr.KindNotFound || errors.Is(err, ErrFileMissing) || media.reads != 1 {
+		t.Fatalf("attachment cleared before the read: err=%v reads=%d", err, media.reads)
+	}
+	media.beforeRead = func() {
+		f.exec(t, "UPDATE media.asset_copy_requests SET completed_at = NULL, failed_at = $2 WHERE asset_id = $1", s.images[0], f.clock())
+		f.exec(t, "DELETE FROM social.evidence_snapshots WHERE id = $1", s.id)
+	}
+	_, err = f.readImage(11, s.id, s.images[0])
+	if apperr.KindOf(err) != apperr.KindNotFound || errors.Is(err, ErrFileMissing) || media.reads != 2 {
+		t.Fatalf("snapshot cleared before the read: err=%v reads=%d", err, media.reads)
+	}
+}
+
 func TestAFailedImageCopyIsAMissingFile(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -260,7 +293,7 @@ func TestSnapshotImageAccessesRejectBadRows(t *testing.T) {
 
 func TestAMatchReviewKnowsTheSnapshotOfTheContentItsSampleCameFrom(t *testing.T) {
 	t.Parallel()
-	f := setup(t)
+	f := setupSanctions(t)
 	ctx := context.Background()
 	_, store := f.open(t)
 	root := f.contentMatchRoot(t, store.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
