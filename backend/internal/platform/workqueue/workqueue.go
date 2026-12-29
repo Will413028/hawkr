@@ -105,6 +105,8 @@ func New[K comparable](cfg Config, d Deps[K]) *Queue[K] {
 	return &Queue[K]{cfg: cfg, d: d}
 }
 
+var errClaimLost = errors.New("租約已被接手")
+
 func (q *Queue[K]) Config() Config { return q.cfg }
 
 func (q *Queue[K]) Drain(ctx context.Context, handle func(ctx context.Context, it Item[K]) error) error {
@@ -169,6 +171,10 @@ func (q *Queue[K]) process(parent context.Context, it Item[K], token uuid.UUID, 
 	if err == nil {
 		return nil
 	}
+	if errors.Is(err, errClaimLost) {
+		q.d.Logger.WarnContext(parent, q.cfg.Name+"：租約已被接手，回復這次處理", "key", it.Key)
+		return nil
+	}
 	if parent.Err() != nil {
 		return errors.Join(q.release(parent, []Item[K]{it}, token)...)
 	}
@@ -192,8 +198,15 @@ func (q *Queue[K]) settle(ctx context.Context, it Item[K], token uuid.UUID) erro
 	if err != nil {
 		return err
 	}
+	if n > 0 {
+		return nil
+	}
+	n, err = q.d.Store.Rearm(ctx, it, token, q.d.Now().Add(q.cfg.RerunDelay))
+	if err != nil {
+		return err
+	}
 	if n == 0 {
-		return q.rearm(ctx, it, token, q.d.Now().Add(q.cfg.RerunDelay))
+		return errClaimLost
 	}
 	return nil
 }

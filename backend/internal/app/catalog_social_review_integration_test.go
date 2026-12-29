@@ -99,6 +99,29 @@ func (f *catalogSocialReviewFixture) order(ctx context.Context, orderNo string, 
 	}
 }
 
+func (f *catalogSocialReviewFixture) waitForWaiters(ctx context.Context, sql string, want int, done <-chan error) (finished bool, err error) {
+	f.t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		var n int
+		if err := f.d.Pool().QueryRow(ctx, sql).Scan(&n); err != nil {
+			f.t.Fatal(err)
+		}
+		if n >= want {
+			return false, nil
+		}
+		select {
+		case err := <-done:
+			return true, err
+		default:
+		}
+		if time.Now().After(deadline) {
+			f.t.Fatal("評分投影沒有停在預期的鎖上")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
 func (f *catalogSocialReviewFixture) seedStore(ctx context.Context, suffix int64) int64 {
 	f.t.Helper()
 	accountID, err := sellerfixture.NewAccount(ctx, f.d, f.now)
@@ -379,5 +402,85 @@ func TestReviewRatingProjectionConvergesAfterConcurrentSubmits(t *testing.T) {
 	}
 	if got.RatingAverage != 4.0 || got.ReviewCount != 2 {
 		t.Fatalf("並發 Submit 後評分應為 (4.0, 2)：avg=%v count=%d", got.RatingAverage, got.ReviewCount)
+	}
+}
+
+func TestAStaleRatingProjectionNeverOverwritesTheNewOwner(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := newCatalogSocialReviewFixture(t)
+
+	store1 := f.seedStore(ctx, 5101)
+	prod := f.createProduct(ctx, store1, 5101, catalog.StatusActive)
+	b1 := f.newBuyer(ctx, "g-lease-1")
+	b2 := f.newBuyer(ctx, "g-lease-2")
+	for i, o := range []struct {
+		no    string
+		buyer int64
+	}{{"LEASE-1", b1}, {"LEASE-2", b2}} {
+		f.order(ctx, o.no, o.buyer, store1, reviewItemID(21+i), prod.ID)
+	}
+	if _, err := f.review.Submit(ctx, review.SubmitInput{BuyerID: b1, OrderNo: "LEASE-1", OrderItemID: reviewItemID(21), Rating: 5, Content: "第一則"}); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, sql := range []string{
+		`CREATE SEQUENCE public.rating_update_calls`,
+		`CREATE FUNCTION public.hold_first_rating_update() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+	IF nextval('public.rating_update_calls') = 1 THEN
+		PERFORM pg_advisory_xact_lock(7321);
+	END IF;
+	RETURN NULL;
+END $$`,
+		`CREATE TRIGGER hold_first_rating_update BEFORE UPDATE OF rating_average ON catalog.products FOR EACH STATEMENT EXECUTE FUNCTION public.hold_first_rating_update()`,
+	} {
+		if _, err := f.d.Pool().Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	holder, err := f.d.Pool().Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Release()
+	if _, err := holder.Exec(ctx, `SELECT pg_advisory_lock(7321)`); err != nil {
+		t.Fatal(err)
+	}
+	aDone, bDone := make(chan error, 1), make(chan error, 1)
+	go func() { aDone <- f.review.RunRatingProjection(ctx) }()
+	if finished, err := f.waitForWaiters(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND wait_event = 'advisory'`, 1, aDone); finished {
+		t.Fatalf("第一輪評分投影沒有停在寫入評分前就結束了：%v", err)
+	}
+
+	if _, err := f.review.Submit(ctx, review.SubmitInput{BuyerID: b2, OrderNo: "LEASE-2", OrderItemID: reviewItemID(22), Rating: 1, Content: "第二則"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.d.Pool().Exec(ctx, `UPDATE review.rating_recompute_queue SET claimed_until = '2000-01-01'`); err != nil {
+		t.Fatal(err)
+	}
+	go func() { bDone <- f.review.RunRatingProjection(ctx) }()
+
+	bFinished, bErr := f.waitForWaiters(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`, 2, bDone)
+	if _, err := holder.Exec(ctx, `SELECT pg_advisory_unlock(7321)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-aDone; err != nil {
+		t.Fatal(err)
+	}
+	if !bFinished {
+		bErr = <-bDone
+	}
+	if bErr != nil {
+		t.Fatal(bErr)
+	}
+
+	f.runRatings(ctx)
+	got, err := f.catalog.Product(ctx, store1, prod.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.RatingAverage != 3.0 || got.ReviewCount != 2 {
+		t.Fatalf("最終要是最新的評分 (3.0, 2)，不被舊值覆蓋：avg=%v count=%d", got.RatingAverage, got.ReviewCount)
 	}
 }

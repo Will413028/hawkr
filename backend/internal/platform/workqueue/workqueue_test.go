@@ -24,6 +24,7 @@ func cfg() workqueue.Config {
 }
 
 type fakeStore struct {
+	claimLost   bool
 	batches     [][]workqueue.Item[string]
 	claims      []workqueue.Claim
 	claimErr    error
@@ -86,6 +87,9 @@ func (s *fakeStore) Rearm(ctx context.Context, it workqueue.Item[string], _ uuid
 	s.rearms = append(s.rearms, due)
 	s.rearmed = append(s.rearmed, it)
 	s.attempts[it.Key] = it.Attempts
+	if s.claimLost {
+		return 0, nil
+	}
 	return 1, nil
 }
 
@@ -168,6 +172,28 @@ func TestFinishThatTouchesNoRowRearmsAfterTheRerunDelayKeepingAttempts(t *testin
 	}
 	if len(s.rearms) != 1 || !s.rearms[0].Equal(epoch.Add(2*time.Minute)) || s.rearmed[0].Attempts != 2 || len(s.fails) != 0 {
 		t.Fatalf("rearms %v %+v, fails %d: a request that arrived during processing re-arms the row after the rerun delay", s.rearms, s.rearmed, len(s.fails))
+	}
+}
+
+type recordingTx struct{ err error }
+
+func (r *recordingTx) InTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	r.err = fn(ctx)
+	return r.err
+}
+
+func TestAnItemWhoseClaimWasTakenOverRollsBackWithoutCountingAFailure(t *testing.T) {
+	t.Parallel()
+	s := &fakeStore{batches: [][]workqueue.Item[string]{items(0, "a")}, finishRows: 0, claimLost: true}
+	tx := &recordingTx{}
+	if err := newQueue(s, tx).Drain(t.Context(), ok); err != nil {
+		t.Fatal(err)
+	}
+	if tx.err == nil {
+		t.Fatal("the transaction of a worker that lost its claim must roll back")
+	}
+	if len(s.fails) != 0 {
+		t.Fatalf("fails = %d: the new owner decides the outcome", len(s.fails))
 	}
 }
 

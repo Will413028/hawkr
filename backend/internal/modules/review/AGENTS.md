@@ -30,7 +30,7 @@ schema `review`（`db/schema.sql`）：`reviews`（`order_item_id` UNIQUE）、`
 - 附圖在提交的 transaction 內（買家狀態檢查之後）`Confirm`，刪帳清除評價時同 transaction 把附圖 `MarkDeleted`；提交回滾時附圖仍是暫存。守門：`TestRD7AtMostFourImages`、`TestRolledBackSubmitLeavesTheImagesStaged`、`TestSubmitRefusesATokenStagedByAnotherAccount`、`TestRD4PurgeDeletesRowsAndImagesAndMarksTheAssetsDeletedAndIsRerunnable`。
 - 買家刪帳：停用事件只排 `review.hide_author`（附圖換加密副本），不刪列；`OnBuyerErasable` 才排 `review.purge_author`，分批刪列與附圖、登記評分重算，任一方有保留的不刪；`review.purge_sweep` 只讀可清除買家（A6-D13）；`review.hide_sweep` 只重排隱藏。守門：`TestDeactivationHidesReviewsImmediatelyViaThePubJoin`、`TestPurgeKeepsReviewsOfHeldPartiesUntilReleased`、`TestDeletionLocksBuyerAndSellerBeforeReviewRows`（offboarding）。
 - `Submit` 的 insert transaction 第一句 `Buyers.RequireActive`（不上鎖），NotFound 與 FailedPrecondition 都回 `ReviewAuthorInactive`；晚關閉的作者由讀取過濾與補掃處理。清除 job 的唯一性不含執行中的狀態。守門：`TestSubmitIsRejectedAfterDeletionRequest`、`TestAReviewCommittedAfterItsAuthorClosedIsHiddenThenPurged`。
-- 評分重算不鎖商品列，由佇列排隊；租約要長於單次執行上限。守門：`TestAQueueLeaseOutlivesTheLongestRun`、`TestRequestArrivingWhileProcessingIsNotLost`。
+- 評分重算不鎖商品列，由佇列排隊；失去租約的工作回復寫入。守門：`TestAStaleRatingProjectionNeverOverwritesTheNewOwner`、`TestRequestArrivingWhileProcessingIsNotLost`。
 - 本步的 transaction 內不呼叫 provider；`Submit` 撞唯一鍵用 `ON CONFLICT DO NOTHING`，不 catch 23505。
 
 ## 不負責

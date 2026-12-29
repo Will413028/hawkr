@@ -170,6 +170,24 @@
    "new": "row, err := q.LockStoreKeyShare(ctx, storeID)\n\treturn judgeNotRetired",
    "test": "internal/modules/seller ^TestRequireNotRetiredRefusesLikeTheLockingCheckWithoutTakingALock$",
    "why": "不上鎖檢查改回取 KEY SHARE。紅在另一個連線的 FOR UPDATE 逾時。"
+  },
+  {
+   "id": "lost-claim-still-commits",
+   "stack": "go-integration",
+   "file": "backend/internal/platform/workqueue/workqueue.go",
+   "old": "\t\treturn errClaimLost\n",
+   "new": "\t\treturn nil\n",
+   "test": "internal/app ^TestAStaleRatingProjectionNeverOverwritesTheNewOwner$",
+   "why": "失去租約的工作照樣提交：舊評分蓋掉新評分。紅在「最終要是最新的評分 (3.0, 2)」。"
+  },
+  {
+   "id": "lost-claim-counts-as-failure",
+   "stack": "go",
+   "file": "backend/internal/platform/workqueue/workqueue.go",
+   "old": "\tif errors.Is(err, errClaimLost) {",
+   "new": "\tif errors.Is(err, errClaimLost) && token == uuid.Nil() {",
+   "test": "internal/platform/workqueue ^TestAnItemWhoseClaimWasTakenOverRollsBackWithoutCountingAFailure$",
+   "why": "失去租約被記成失敗。紅在 fails = 1。"
   }
  ]
 }
