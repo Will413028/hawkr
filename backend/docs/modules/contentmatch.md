@@ -8,7 +8,7 @@
 - `MatchesHigh(ctx, Content)` 給存檔用：只以圖片距離回答有沒有高信心命中，不讀樣本文字，成本不隨內文長度增加。候選規則與 `Match` 同一份。
 - `Match(ctx, Content, onlyMeasureID)` 給背景工作用，選出來源，唯讀、不取列鎖。有高信心時只在距離最近的樣本之間以標題相似度決定，否則以標題相似度判定低信心；只讀這些樣本的標題。輸入是內容種類、ID、內容識別、帳號、標題與各圖指紋；回傳最佳命中與信心，沒有命中回 `false`。`onlyMeasureID` 非零時只比該措施登記的樣本（回掃用）。候選只含 `kind = ANY(applicable_kinds)` 的條目：owner 帳號與措施建立時快照的關聯帳號，在措施未結束時都可命中；正常結束後至 `ends_at + 180 days` 僅 owner 可命中；超過期限不回傳。條件完全依查詢時間運算，不依賴清理 job 已執行。這份內容（種類、ID、內容識別）人工放行過時，放行紀錄列出的樣本排除，其他照比。各圖指紋帶 asset ID，命中另帶 `ContentAssetID`：這份內容裡最接近樣本的那張圖。
 - `RecordRelease(ctx, matchEventID)` 在呼叫端 transaction 內依命中事件寫放行紀錄 `match_releases`（內容種類、ID、內容識別、帳號、`sample_ids`）：當下看得到、適用該帳號與內容種類的樣本 ID；重複放行取聯集。存 ID 集合而不是序號界線：另一帳號的登記不受放行交易的帳號鎖阻擋，較早取號、較晚 commit 的樣本會被界線蓋掉。放行後不重新比對：放行後才 commit 的樣本由它那次登記的回掃處理，回掃不跳過待審中的內容，處置前取重刊帳號的店家鎖（`moderation.md` §9），與放行交易互斥。
-- `AlignContentSamples(ctx, measureID, kind, contentID, keep, applicableKinds)` 讓該措施這份內容的樣本對齊選擇：刪掉指紋不在 `keep` 的，保留其餘的列與 ID、改成新的適用種類，回傳保留的指紋與種類是否擴大。`SampleExists(ctx, entryID)` 供處分前在鎖內重讀。
+- `AlignContentSamples(ctx, measureID, kind, contentID, keep, applicableKinds)` 讓該措施這份內容的樣本對齊選擇：刪掉指紋不在 `keep` 的，保留其餘的列與 ID、改成新的適用種類，回傳保留的指紋與種類是否擴大。只在重新確認時、鎖內容之前呼叫；新處分沒有舊樣本，鎖住內容後只新增（全域鎖序）。`SampleExists(ctx, entryID)` 供處分前在鎖內重讀。
 - `SampleScope(ctx, measureID)` 回傳該措施樣本涵蓋的帳號（owner 與關聯帳號快照）與適用內容種類。
 - `RecordMatchEvent(ctx, MatchEventInput)` 在呼叫端 transaction 內寫入一次候選命中，保留新內容與候選條目的快照、命中時的 entry measure、根來源 measure、PDQ 距離、標題 Jaccard 與時間。事件的 `bank_entry_id` 不設外鍵，因此 bank 條目撤銷或期限清除後仍保留。Go 沒有更新或刪除事件的介面；`MatchEventsByEntryMeasure` 依 entry measure 讀取事件，`MatchEventByID` 依事件 ID 讀取不可變快照。
 - 分級是純計算：指紋品質須大於 49；PDQ 距離不超過 17 為高信心；18–31 且標題 Jaccard 至少 0.50 為低信心；其餘不命中。最佳命中依信心、PDQ 距離、標題相似度與候選 ID 決勝。標題相似度每個候選只在圖片距離不超過 31 時算一次。`Classify` 是公開函式，`moderation` 以命中的距離與相似度分級。

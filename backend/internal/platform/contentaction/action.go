@@ -116,6 +116,7 @@ type SampleRegistration struct {
 	Content              contentkind.ContentRef
 	Snapshot             contentkind.EvidenceSnapshotRef
 	Choice               *ImageChoice
+	Reconfirmed          bool
 }
 
 func (r SampleRegistration) RootMeasureID() uuid.UUID {

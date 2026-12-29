@@ -114,7 +114,7 @@ func (s *Service) sampleConfirmed(ctx context.Context, q *store.Queries, review 
 	}
 	count, err := s.d.Content.RegisterViolatingImages(ctx, contentaction.SampleRegistration{
 		MeasureID: target.ID, DerivedFromMeasureID: target.DerivedFromMeasureID, StoreID: review.StoreID, AccountID: target.AccountID,
-		PrimaryCategory: category, OccurredAt: now, EndsAt: target.EndsAt, Content: ref, Snapshot: *snapshot, Choice: choice,
+		PrimaryCategory: category, OccurredAt: now, EndsAt: target.EndsAt, Content: ref, Snapshot: *snapshot, Choice: choice, Reconfirmed: true,
 	})
 	if err != nil {
 		return imageError(err, contentField(0))

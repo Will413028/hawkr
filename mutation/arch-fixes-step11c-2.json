@@ -12,5 +12,14 @@
   {"id": "lock-does-not-reread-the-sample", "stack": "go-integration", "file": "backend/internal/modules/moderation/internal/measure/match_review.go", "old": "return s.d.ContentMatch.SampleExists(ctx, candidate.ID)", "new": "return true, nil", "test": "internal/modules/moderation ^TestASampleRemovedAfterTheMatchIsNotEnforced$", "why": "取鎖後不重讀樣本；變紅在「樣本已移除，鎖內重讀要當成來源已消失」"},
   {"id": "assessment-does-not-reread-the-sample", "stack": "go-integration", "file": "backend/internal/modules/moderation/internal/measure/match_review.go", "old": "if !sampled {", "new": "if !sampled && false {", "test": "internal/modules/moderation ^TestASampleRemovedAfterTheMatchIsNotEnforced$", "why": "處分前不重讀樣本；變紅在「樣本已移除仍處置」"},
   {"id": "admin-new-content-identity-keeps-the-selection", "stack": "admin", "file": "admin/src/app/admin/posts/ContentTakedownFormDialog.tsx", "old": "setSelection(EMPTY_IMAGE_SELECTION);\n\t\t\tsetError(CONTENT_CHANGED_TEXT);", "new": "setError(CONTENT_CHANGED_TEXT);", "test": "tests/product-takedown-dialog.test.ts 重抓到不同的內容版本", "why": "重抓到新版本仍保留舊選擇；變紅在勾選框仍為 true"},
-  {"id": "admin-case-field-error-does-not-reload", "stack": "admin", "file": "admin/src/app/admin/moderation/cases/[id]/page.tsx", "old": "if (!contentChanged) throw caught;", "new": "if (caught) throw caught;", "test": "tests/moderation-case-detail-page.test.ts 載入後別人下架了內容", "why": "欄位錯誤不重讀案件；變紅在「20 秒內沒有等到：內容變更提示」"}
+  {"id": "admin-case-field-error-does-not-reload", "stack": "admin", "file": "admin/src/app/admin/moderation/cases/[id]/page.tsx", "old": "if (!contentChanged) throw caught;", "new": "if (caught) throw caught;", "test": "tests/moderation-case-detail-page.test.ts 載入後別人下架了內容", "why": "欄位錯誤不重讀案件；變紅在「20 秒內沒有等到：內容變更提示」"},
+    {
+      "id": "new-measure-aligns-samples-after-locking-content",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+      "old": "\tif in.Reconfirmed {\n",
+      "new": "\tif in.Reconfirmed || in.MeasureID != uuid.Nil() {\n",
+      "test": "internal/modules/catalog/internal/evidence ^TestOnlyTheChosenDetectableImagesAreRegisteredWithTheirSnapshot$",
+      "why": "建立處分時也對齊樣本，會在鎖住商品之後等樣本庫的鎖：紅在「a new measure must not touch existing samples」。"
+    }
 ]}

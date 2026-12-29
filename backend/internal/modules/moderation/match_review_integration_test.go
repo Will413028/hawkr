@@ -719,7 +719,7 @@ func TestLowConfidenceMatchReviewFreezesEvidenceAndConfirmReusesIt(t *testing.T)
 	})
 	confirmed, err := f.resolveMatch(t, ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: assessed.Review.ID,
-		ExpectedVersion: assessed.Review.Version, Decision: MatchReviewConfirm, Category: policy.Spam,
+		ExpectedVersion: assessed.Review.Version, Decision: MatchReviewConfirm, Category: policy.Spam, SeenSnapshotID: &snapshotID,
 	})
 	must(t, err)
 	if confirmed.Measure == nil || len(confirmed.Measure.Contents) != 1 || confirmed.Measure.Contents[0].EvidenceRef == nil || confirmed.Measure.Contents[0].EvidenceRef.SnapshotID != snapshotID {

@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"os"
 	"testing"
 	"time"
 	"uuid"
@@ -16,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -43,7 +45,7 @@ func (m *socialContentMatcher) AlignContentSamples(_ context.Context, _ uuid.UUI
 
 func TestOnlyTheChosenPostImageIsRegisteredWithItsSnapshot(t *testing.T) {
 	t.Parallel()
-	database := pg.NewDB(t)
+	database := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "social", Dir: os.DirFS("../../db/migrations")}))
 	assetID := uuid.NewV7()
 	rootMeasureID, derivedMeasureID, postID, snapshotID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	at := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)

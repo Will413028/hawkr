@@ -39,7 +39,8 @@ ON CONFLICT (day) DO NOTHING`, f.clock())
 	}
 	w.source = f.publishedPost(t, w.storeID, repostBody, "organic")
 	w.setPDQ(w.source.ID, w.hash, 90)
-	w.td.create(t, w.storeID, ref(contentkind.Post, w.source.ID))
+	measureID := w.td.create(t, w.storeID, ref(contentkind.Post, w.source.ID))
+	f.registerPostImages(t, w.storeID, measureID, w.source.ID)
 	return w
 }
 

@@ -331,9 +331,11 @@ func (s *Service) RegisterViolatingImages(ctx context.Context, in contentaction.
 		}
 	}
 	applicable := in.PrimaryCategory.ApplicableContentKinds()
-	alignment, err := s.contentmatch.AlignContentSamples(ctx, in.MeasureID, contentkind.Product, in.Content.ID, keep, applicable)
-	if err != nil {
-		return 0, err
+	var alignment contentmatch.SampleAlignment
+	if in.Reconfirmed {
+		if alignment, err = s.contentmatch.AlignContentSamples(ctx, in.MeasureID, contentkind.Product, in.Content.ID, keep, applicable); err != nil {
+			return 0, err
+		}
 	}
 	var linkedIDs []int64
 	registered := 0
