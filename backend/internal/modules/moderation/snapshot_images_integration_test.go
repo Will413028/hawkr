@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -203,11 +204,9 @@ func TestASnapshotReferencedOnlyByAMeasureOrAMatchReviewIsReadable(t *testing.T)
 	byReview := f.reportedPost(t)
 	f.processImageCopies(t)
 	root := f.contentMatchRoot(t, w.storeID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
-	candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
-	assessed, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: w.storeID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate, PDQDistance: 17})
-	must(t, err)
 	f.exec(t, `UPDATE moderation.measure_contents SET evidence_owner_kind = 'SOCIAL', evidence_snapshot_id = $2 WHERE measure_id = $1`, root.ID, byMeasure.id)
-	f.exec(t, `UPDATE moderation.match_reviews SET evidence_owner_kind = 'SOCIAL', evidence_snapshot_id = $2 WHERE id = $1`, assessed.Review.ID, byReview.id)
+	f.exec(t, `INSERT INTO moderation.match_reviews (id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id, opened_at, due_at, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, 'POST', $6, 'SOCIAL', $7, $8, $9, $8, $8)`, uuid.NewV7(), uuid.NewV7(), w.storeID, w.storeAccount, root.ID, uuid.NewV7(), byReview.id, f.clock(), f.clock().Add(48*time.Hour))
 	f.exec(t, `UPDATE moderation.report_submissions SET evidence_snapshot_id = $1 WHERE evidence_snapshot_id = ANY($2)`, uuid.NewV7(), []uuid.UUID{byMeasure.id, byReview.id})
 	for name, s := range map[string]imagedSnapshot{"measure only": byMeasure, "match review only": byReview} {
 		if _, err := f.module.ReadSnapshotImage(ctx, ReadSnapshotImageInput{AdminID: 11, SnapshotID: s.id, AssetID: s.images[0]}); err != nil {
