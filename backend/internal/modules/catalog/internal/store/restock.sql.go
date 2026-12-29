@@ -21,7 +21,7 @@ WITH picked AS (
     FOR UPDATE SKIP LOCKED)
 UPDATE catalog.restock_queue AS q SET claimed_until = $1::timestamptz, claim_token = $2::uuid
 FROM picked AS p WHERE q.sku_id = p.sku_id
-RETURNING q.sku_id, q.seq, q.attempts
+RETURNING q.sku_id, q.attempts
 `
 
 type ClaimRestockParams struct {
@@ -33,7 +33,6 @@ type ClaimRestockParams struct {
 
 type ClaimRestockRow struct {
 	SkuID    uuid.UUID
-	Seq      int64
 	Attempts int32
 }
 
@@ -51,7 +50,7 @@ func (q *Queries) ClaimRestock(ctx context.Context, arg ClaimRestockParams) ([]C
 	items := []ClaimRestockRow{}
 	for rows.Next() {
 		var i ClaimRestockRow
-		if err := rows.Scan(&i.SkuID, &i.Seq, &i.Attempts); err != nil {
+		if err := rows.Scan(&i.SkuID, &i.Attempts); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -89,55 +88,29 @@ func (q *Queries) DeleteRestockSubscriptionsOfSkus(ctx context.Context, arg Dele
 	return result.RowsAffected(), nil
 }
 
-const enqueueRestock = `-- name: EnqueueRestock :exec
+const enqueueRestocks = `-- name: EnqueueRestocks :exec
 INSERT INTO catalog.restock_queue AS q (sku_id, due_at)
-VALUES ($1, $2)
+SELECT sku_id, $1::timestamptz FROM unnest($2::uuid[]) AS sku_id
+ORDER BY sku_id
 ON CONFLICT (sku_id) DO UPDATE SET
-    seq = q.seq + 1,
-    due_at = CASE WHEN q.failed_at IS NOT NULL THEN EXCLUDED.due_at ELSE q.due_at END,
-    attempts = CASE WHEN q.failed_at IS NOT NULL THEN 0 ELSE q.attempts END,
-    last_error = CASE WHEN q.failed_at IS NOT NULL THEN NULL ELSE q.last_error END,
-    failed_at = NULL
-WHERE q.claimed_until IS NOT NULL OR q.failed_at IS NOT NULL
+    due_at = EXCLUDED.due_at, attempts = 0, last_error = NULL, failed_at = NULL
+WHERE q.failed_at <= $3::timestamptz
 `
 
-type EnqueueRestockParams struct {
-	SkuID uuid.UUID
-	DueAt time.Time
+type EnqueueRestocksParams struct {
+	DueAt        time.Time
+	SkuIds       []uuid.UUID
+	FailedBefore time.Time
 }
 
-func (q *Queries) EnqueueRestock(ctx context.Context, arg EnqueueRestockParams) error {
-	_, err := q.db.Exec(ctx, enqueueRestock, arg.SkuID, arg.DueAt)
-	return err
-}
-
-const enqueueRestockOfProduct = `-- name: EnqueueRestockOfProduct :exec
-INSERT INTO catalog.restock_queue AS q (sku_id, due_at)
-SELECT s.id, $1 FROM catalog.product_skus s
-WHERE s.product_id = $2 AND s.deleted_at IS NULL
-ORDER BY s.id
-ON CONFLICT (sku_id) DO UPDATE SET
-    seq = q.seq + 1,
-    due_at = CASE WHEN q.failed_at IS NOT NULL THEN EXCLUDED.due_at ELSE q.due_at END,
-    attempts = CASE WHEN q.failed_at IS NOT NULL THEN 0 ELSE q.attempts END,
-    last_error = CASE WHEN q.failed_at IS NOT NULL THEN NULL ELSE q.last_error END,
-    failed_at = NULL
-WHERE q.claimed_until IS NOT NULL OR q.failed_at IS NOT NULL
-`
-
-type EnqueueRestockOfProductParams struct {
-	DueAt     time.Time
-	ProductID uuid.UUID
-}
-
-func (q *Queries) EnqueueRestockOfProduct(ctx context.Context, arg EnqueueRestockOfProductParams) error {
-	_, err := q.db.Exec(ctx, enqueueRestockOfProduct, arg.DueAt, arg.ProductID)
+func (q *Queries) EnqueueRestocks(ctx context.Context, arg EnqueueRestocksParams) error {
+	_, err := q.db.Exec(ctx, enqueueRestocks, arg.DueAt, arg.SkuIds, arg.FailedBefore)
 	return err
 }
 
 const failRestock = `-- name: FailRestock :execrows
 UPDATE catalog.restock_queue SET due_at = $1, claimed_until = NULL, claim_token = NULL, last_error = $2, failed_at = $3
-WHERE sku_id = $4 AND seq = $5 AND claim_token = $6::uuid
+WHERE sku_id = $4 AND claim_token = $5::uuid
 `
 
 type FailRestockParams struct {
@@ -145,7 +118,6 @@ type FailRestockParams struct {
 	LastError  *string
 	FailedAt   *time.Time
 	SkuID      uuid.UUID
-	Seq        int64
 	ClaimToken uuid.UUID
 }
 
@@ -155,7 +127,6 @@ func (q *Queries) FailRestock(ctx context.Context, arg FailRestockParams) (int64
 		arg.LastError,
 		arg.FailedAt,
 		arg.SkuID,
-		arg.Seq,
 		arg.ClaimToken,
 	)
 	if err != nil {
@@ -165,58 +136,20 @@ func (q *Queries) FailRestock(ctx context.Context, arg FailRestockParams) (int64
 }
 
 const finishRestock = `-- name: FinishRestock :execrows
-DELETE FROM catalog.restock_queue WHERE sku_id = $1 AND seq = $2 AND claim_token = $3::uuid
+DELETE FROM catalog.restock_queue WHERE sku_id = $1 AND claim_token = $2::uuid
 `
 
 type FinishRestockParams struct {
 	SkuID      uuid.UUID
-	Seq        int64
 	ClaimToken uuid.UUID
 }
 
 func (q *Queries) FinishRestock(ctx context.Context, arg FinishRestockParams) (int64, error) {
-	result, err := q.db.Exec(ctx, finishRestock, arg.SkuID, arg.Seq, arg.ClaimToken)
+	result, err := q.db.Exec(ctx, finishRestock, arg.SkuID, arg.ClaimToken)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const getSkuRestockState = `-- name: GetSkuRestockState :one
-SELECT s.product_id, p.store_id, p.title, s.stock_qty,
-       COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
-       (s.deleted_at IS NULL AND s.stock_qty > 0
-        AND EXISTS (SELECT 1 FROM catalog.products v WHERE v.id = p.id AND v.status = 'ACTIVE' AND v.deleted_at IS NULL AND v.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM catalog.content_takedowns t WHERE t.product_id = v.id) AND NOT EXISTS (SELECT 1 FROM catalog.match_holds r WHERE r.product_id = v.id)))::boolean AS purchasable
-FROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id
-WHERE s.id = $2
-`
-
-type GetSkuRestockStateParams struct {
-	At time.Time
-	ID uuid.UUID
-}
-
-type GetSkuRestockStateRow struct {
-	ProductID   uuid.UUID
-	StoreID     int64
-	Title       string
-	StockQty    int32
-	CoverKey    string
-	Purchasable bool
-}
-
-func (q *Queries) GetSkuRestockState(ctx context.Context, arg GetSkuRestockStateParams) (GetSkuRestockStateRow, error) {
-	row := q.db.QueryRow(ctx, getSkuRestockState, arg.At, arg.ID)
-	var i GetSkuRestockStateRow
-	err := row.Scan(
-		&i.ProductID,
-		&i.StoreID,
-		&i.Title,
-		&i.StockQty,
-		&i.CoverKey,
-		&i.Purchasable,
-	)
-	return i, err
 }
 
 const hasRestockSubscriber = `-- name: HasRestockSubscriber :one
@@ -359,6 +292,92 @@ func (q *Queries) ListRestockSubscriptions(ctx context.Context, arg ListRestockS
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSkuRestockStates = `-- name: ListSkuRestockStates :many
+SELECT s.id AS sku_id, s.product_id, p.store_id, p.title, s.stock_qty,
+       COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
+       (s.deleted_at IS NULL AND s.stock_qty > 0
+        AND EXISTS (SELECT 1 FROM catalog.products v WHERE v.id = p.id AND v.status = 'ACTIVE' AND v.deleted_at IS NULL AND v.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM catalog.content_takedowns t WHERE t.product_id = v.id) AND NOT EXISTS (SELECT 1 FROM catalog.match_holds r WHERE r.product_id = v.id)))::boolean AS purchasable
+FROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id
+WHERE s.id = ANY($2::uuid[])
+ORDER BY s.id
+`
+
+type ListSkuRestockStatesParams struct {
+	At     time.Time
+	SkuIds []uuid.UUID
+}
+
+type ListSkuRestockStatesRow struct {
+	SkuID       uuid.UUID
+	ProductID   uuid.UUID
+	StoreID     int64
+	Title       string
+	StockQty    int32
+	CoverKey    string
+	Purchasable bool
+}
+
+func (q *Queries) ListSkuRestockStates(ctx context.Context, arg ListSkuRestockStatesParams) ([]ListSkuRestockStatesRow, error) {
+	rows, err := q.db.Query(ctx, listSkuRestockStates, arg.At, arg.SkuIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSkuRestockStatesRow{}
+	for rows.Next() {
+		var i ListSkuRestockStatesRow
+		if err := rows.Scan(
+			&i.SkuID,
+			&i.ProductID,
+			&i.StoreID,
+			&i.Title,
+			&i.StockQty,
+			&i.CoverKey,
+			&i.Purchasable,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSubscribedRestockSkus = `-- name: ListSubscribedRestockSkus :many
+SELECT DISTINCT w.sku_id FROM catalog.restock_subscriptions AS w
+WHERE w.sku_id > $1::uuid
+  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() c WHERE c.buyer_id = w.buyer_id)
+ORDER BY w.sku_id
+LIMIT $2
+`
+
+type ListSubscribedRestockSkusParams struct {
+	AfterSkuID uuid.UUID
+	MaxRows    int32
+}
+
+func (q *Queries) ListSubscribedRestockSkus(ctx context.Context, arg ListSubscribedRestockSkusParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listSubscribedRestockSkus, arg.AfterSkuID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var sku_id uuid.UUID
+		if err := rows.Scan(&sku_id); err != nil {
+			return nil, err
+		}
+		items = append(items, sku_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

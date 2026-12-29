@@ -4,6 +4,8 @@ import "github.com/Will413028/hawkr/backend/internal/modules/social/internal/mod
 
 type PostPublished = model.PostPublished
 
+type PostVisible = model.PostVisible
+
 type CommentCreated = model.CommentCreated
 
 type CommentReplied = model.CommentReplied

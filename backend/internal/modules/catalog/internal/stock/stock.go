@@ -12,7 +12,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/restock"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
@@ -32,7 +31,6 @@ type Deps struct {
 	NewID func() uuid.UUID
 	Now   func() time.Time
 
-	Restock *restock.Service
 	Written func(ctx context.Context, storeID int64, productID uuid.UUID, set bool, change model.StockChange, actor *delegatedactor.Actor) error
 }
 
@@ -103,9 +101,6 @@ func (s *Service) Adjust(ctx context.Context, storeID int64, skuID uuid.UUID, de
 		if err := q.InsertStockMovement(ctx, store.InsertStockMovementParams{OperationID: opID, SkuID: skuID, Delta: delta}); err != nil {
 			return err
 		}
-		if err := s.d.Restock.StockIncreased(ctx, skuID, delta); err != nil {
-			return err
-		}
 		return s.written(ctx, q, storeID, skuID, false, func(after int32) model.StockChange {
 			return model.StockChange{SkuID: skuID, QuantityBefore: after - delta, QuantityAfter: after}
 		}, actor)
@@ -139,11 +134,6 @@ func (s *Service) SetQuantity(ctx context.Context, storeID int64, skuID uuid.UUI
 		}
 		if delta := quantity - expected; delta != 0 {
 			if err := q.InsertStockMovement(ctx, store.InsertStockMovementParams{OperationID: opID, SkuID: skuID, Delta: delta}); err != nil {
-				return err
-			}
-		}
-		if expected == 0 {
-			if err := s.d.Restock.StockIncreased(ctx, skuID, quantity); err != nil {
 				return err
 			}
 		}
@@ -222,9 +212,6 @@ func (s *Service) Restore(ctx context.Context, key, deductKey string, items []mo
 				return err
 			}
 			if err := q.InsertStockMovement(ctx, store.InsertStockMovementParams{OperationID: opID, SkuID: it.SkuID, Delta: it.Quantity}); err != nil {
-				return err
-			}
-			if err := s.d.Restock.StockIncreased(ctx, it.SkuID, it.Quantity); err != nil {
 				return err
 			}
 		}

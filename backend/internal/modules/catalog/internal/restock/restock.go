@@ -8,7 +8,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
@@ -46,12 +45,18 @@ const (
 	BuyerPurgeSweepInterval = 15 * time.Minute
 
 	buyerSweepBatch = 500
+
+	scanBatch = 500
+
+	slowScan = 5 * time.Second
+
+	FailedRetryAfter = 24 * time.Hour
 )
 
 var queueConfig = workqueue.Config{
 	Name: "catalog：補貨佇列", Interval: Interval, Lease: Lease, MaxRun: runTimeout, ItemTimeout: itemTimeout,
 	BatchSize: BatchSize, MaxAttempts: MaxAttempts, BackoffBase: backoffBase, BackoffMax: backoffMax,
-	StopMargin: stopMargin, FailTimeout: failTimeout, RerunDelay: Delay,
+	StopMargin: stopMargin, FailTimeout: failTimeout,
 }
 
 var (
@@ -100,52 +105,54 @@ func New(d Deps) *Service {
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-func (s *Service) StockIncreased(ctx context.Context, skuID uuid.UUID, added int32) error {
-	if added <= 0 {
-		return nil
-	}
-	now := s.d.Now()
-	st, err := s.q(ctx).GetSkuRestockState(ctx, store.GetSkuRestockStateParams{ID: skuID, At: now})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if st.StockQty != added || !st.Purchasable {
-		return nil
-	}
-	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		return s.q(ctx).EnqueueRestock(ctx, store.EnqueueRestockParams{SkuID: skuID, DueAt: now.Add(Delay)})
-	})
+func (s *Service) Run(ctx context.Context) error {
+	return errors.Join(s.enqueuePurchasable(ctx), s.queue.Drain(ctx, s.handle))
 }
 
-func (s *Service) ProductActivated(ctx context.Context, productID uuid.UUID) error {
-	now := s.d.Now()
-	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		return s.q(ctx).EnqueueRestockOfProduct(ctx, store.EnqueueRestockOfProductParams{ProductID: productID, DueAt: now.Add(Delay)})
-	})
+func (s *Service) warnSlowScan(ctx context.Context, start time.Time) {
+	if took := s.d.Now().Sub(start); took > slowScan {
+		s.d.Logger.WarnContext(ctx, "catalog：掃描到貨訂閱太慢", "duration", took)
+	}
 }
 
-func (s *Service) Run(ctx context.Context) error { return s.queue.Drain(ctx, s.handle) }
+func (s *Service) enqueuePurchasable(ctx context.Context) error {
+	now := s.d.Now()
+	defer s.warnSlowScan(ctx, now)
+	after := uuid.Nil()
+	for {
+		skuIDs, err := s.q(ctx).ListSubscribedRestockSkus(ctx, store.ListSubscribedRestockSkusParams{AfterSkuID: after, MaxRows: scanBatch})
+		if err != nil {
+			return err
+		}
+		if len(skuIDs) == 0 {
+			return nil
+		}
+		states, err := s.q(ctx).ListSkuRestockStates(ctx, store.ListSkuRestockStatesParams{SkuIds: skuIDs, At: now})
+		if err != nil {
+			return err
+		}
+		var purchasable []uuid.UUID
+		for _, st := range states {
+			if st.Purchasable {
+				purchasable = append(purchasable, st.SkuID)
+			}
+		}
+		if len(purchasable) > 0 {
+			if err := s.q(ctx).EnqueueRestocks(ctx, store.EnqueueRestocksParams{SkuIds: purchasable, DueAt: now.Add(Delay), FailedBefore: now.Add(-FailedRetryAfter)}); err != nil {
+				return err
+			}
+		}
+		if len(skuIDs) < scanBatch {
+			return nil
+		}
+		after = skuIDs[len(skuIDs)-1]
+	}
+}
 
 func (s *Service) handle(ctx context.Context, it workqueue.Item[uuid.UUID]) error {
 	now := s.d.Now()
-	st, err := s.q(ctx).GetSkuRestockState(ctx, store.GetSkuRestockStateParams{ID: it.Key, At: now})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if !st.Purchasable {
-		return nil
-	}
-	event := model.RestockTargeted{
-		OccurredAt: now.UTC(), ProductID: st.ProductID, SKUID: it.Key, ProductName: st.Title, ImageKey: st.CoverKey,
-	}
 	for {
-		notified, more, err := s.notifyBatch(ctx, event)
+		notified, more, err := s.notifyBatch(ctx, it.Key, now)
 		if err != nil || !more {
 			return err
 		}
@@ -155,26 +162,34 @@ func (s *Service) handle(ctx context.Context, it workqueue.Item[uuid.UUID]) erro
 	}
 }
 
-func (s *Service) notifyBatch(ctx context.Context, event model.RestockTargeted) (int, bool, error) {
+func (s *Service) notifyBatch(ctx context.Context, skuID uuid.UUID, now time.Time) (int, bool, error) {
 	var (
 		notified int
 		more     bool
 	)
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		notified, more = 0, false
 		q := s.q(ctx)
-		buyerIDs, err := q.TakeRestockSubscribers(ctx, store.TakeRestockSubscribersParams{SkuID: event.SKUID, BatchLimit: model.MaxRestockBatch})
+		states, err := q.ListSkuRestockStates(ctx, store.ListSkuRestockStatesParams{SkuIds: []uuid.UUID{skuID}, At: now})
+		if err != nil || len(states) == 0 || !states[0].Purchasable {
+			return err
+		}
+		st := states[0]
+		buyerIDs, err := q.TakeRestockSubscribers(ctx, store.TakeRestockSubscribersParams{SkuID: skuID, BatchLimit: model.MaxRestockBatch})
 		if err != nil {
 			return err
 		}
 		notified = len(buyerIDs)
 		for _, buyerID := range buyerIDs {
-			targeted := event
-			targeted.EventID, targeted.BuyerID = uuid.NewV7(), buyerID
+			targeted := model.RestockTargeted{
+				EventID: uuid.NewV7(), OccurredAt: now.UTC(), BuyerID: buyerID,
+				ProductID: st.ProductID, SKUID: skuID, ProductName: st.Title, ImageKey: st.CoverKey,
+			}
 			if err := events.Publish(ctx, s.d.Events, targeted); err != nil {
 				return err
 			}
 		}
-		more, err = q.HasRestockSubscriber(ctx, event.SKUID)
+		more, err = q.HasRestockSubscriber(ctx, skuID)
 		return err
 	})
 	if err != nil {
@@ -194,7 +209,7 @@ func (s queueStore) Claim(ctx context.Context, c workqueue.Claim) ([]workqueue.I
 	}
 	out := make([]workqueue.Item[uuid.UUID], len(rows))
 	for i, r := range rows {
-		out[i] = workqueue.Item[uuid.UUID]{Key: r.SkuID, Seq: r.Seq, Attempts: r.Attempts}
+		out[i] = workqueue.Item[uuid.UUID]{Key: r.SkuID, Attempts: r.Attempts}
 	}
 	return out, nil
 }
@@ -204,7 +219,7 @@ func (s queueStore) Start(ctx context.Context, it workqueue.Item[uuid.UUID], tok
 }
 
 func (s queueStore) Finish(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID) (int64, error) {
-	return s.q(ctx).FinishRestock(ctx, store.FinishRestockParams{SkuID: it.Key, Seq: it.Seq, ClaimToken: token})
+	return s.q(ctx).FinishRestock(ctx, store.FinishRestockParams{SkuID: it.Key, ClaimToken: token})
 }
 
 func (s queueStore) Rearm(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID, dueAt time.Time) (int64, error) {
@@ -212,7 +227,7 @@ func (s queueStore) Rearm(ctx context.Context, it workqueue.Item[uuid.UUID], tok
 }
 
 func (s queueStore) Fail(ctx context.Context, it workqueue.Item[uuid.UUID], f workqueue.Failure) (int64, error) {
-	return s.q(ctx).FailRestock(ctx, store.FailRestockParams{SkuID: it.Key, Seq: it.Seq, ClaimToken: f.Token, DueAt: f.DueAt, LastError: &f.Message, FailedAt: f.FailedAt})
+	return s.q(ctx).FailRestock(ctx, store.FailRestockParams{SkuID: it.Key, ClaimToken: f.Token, DueAt: f.DueAt, LastError: &f.Message, FailedAt: f.FailedAt})
 }
 
 type RunArgs struct{}

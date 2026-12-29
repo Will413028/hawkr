@@ -1,4 +1,4 @@
-h1:GPNwaEV17zgAChJNbknuZPW+GfL+qcBTDEi0C+l78VI=
+h1:8GfTsPrYbDvXc8oVEppWSB0eHV2nWk9TMQ715/jkWZM=
 20261124173042_catalog_baseline.sql h1:KW6Cu65R690h3mtDFVdYyUuqzIQRlB1Rc+5aVJ69rk8=
 20261124173043_catalog_taxonomy_seed.sql h1:4iasx/S3osxrATdsxz4EGfOw5xdHeJVDM65xVhmI8WI=
 20261125144118_stock_operation_store_scope.sql h1:VQ0vvXNzxEg/65B1Sr+jcfMlt6mHirP+PDvj5856Qps=
@@ -18,3 +18,4 @@ h1:GPNwaEV17zgAChJNbknuZPW+GfL+qcBTDEi0C+l78VI=
 20261226104809_product_views.sql h1:DRlYQXAg5BC7ciJ++Erby1pMY/pt5m82yg/zzyhPxyQ=
 20261226141250_catalog_moderation_state.sql h1:quYzet7v9m6ThU+EkCEGmO5R/i/ezL1bNEFdviQk5hs=
 20261228181909_catalog_match_holds.sql h1:AInbINxC3itjNWbIq6sZsD4pHXfjNaoYbOcgmZ9lcLQ=
+20261229172532_catalog_restock_queue_drop_seq.sql h1:KzXqErUqDgZ9LQqb0PRcd/m9Uvipvww6eDmzZlOFKBs=

@@ -103,10 +103,10 @@
       "id": "post-published-subscription-removed",
       "stack": "go-integration",
       "file": "backend/internal/modules/notification/notification.go",
-      "old": "return m.intake.OnPostPublished(ctx, e)",
+      "old": "return m.intake.OnPostVisible(ctx, e)",
       "new": "return nil",
       "test": "internal/modules/notification ^TestEachContentEventReachesItsRecipient$",
-      "why": "拿掉 social.PostPublished 的訂閱：追蹤的店發文不再 fan-out"
+      "why": "拿掉 social.PostVisible 的訂閱：追蹤的店發文不再 fan-out"
     },
     {
       "id": "restock-subscription-removed",

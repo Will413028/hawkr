@@ -3,6 +3,7 @@
 package social
 
 import (
+	"context"
 	"time"
 	"uuid"
 
@@ -26,3 +27,5 @@ func PortsOf(d Deps) Ports { return portsOf(d) }
 func DescribeLocked(l LockedSchedule) (scheduleID, postID uuid.UUID, publishAt time.Time) {
 	return l.Describe()
 }
+
+func (m *Module) NotifyFollowers(ctx context.Context) error { return m.post.NotifyFollowers(ctx) }

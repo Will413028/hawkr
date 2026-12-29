@@ -92,6 +92,22 @@ func (f *catalogBuyerFixture) queuedRestocks(ctx context.Context) int {
 	return n
 }
 
+func (f *catalogBuyerFixture) runRestockJob(ctx context.Context) {
+	f.t.Helper()
+	completed := func() int {
+		var n int
+		if err := f.d.Pool().QueryRow(ctx, `SELECT count(*) FROM river.river_job WHERE kind = 'catalog.restock_run' AND state = 'completed'`).Scan(&n); err != nil {
+			f.t.Fatal(err)
+		}
+		return n
+	}
+	before := completed()
+	if err := f.d.InTx(ctx, func(ctx context.Context) error { return f.jobs.Enqueue(ctx, restockRun{}, nil) }); err != nil {
+		f.t.Fatal(err)
+	}
+	f.runWorkersUntil(ctx, func() bool { return completed() > before })
+}
+
 func (f *catalogBuyerFixture) runWorkersUntil(ctx context.Context, done func() bool) {
 	f.t.Helper()
 	workers := river.NewWorkers()
@@ -282,28 +298,25 @@ func TestCatalogRestockNotifiesOnlyTheSKUAndPurgesSubscriptions(t *testing.T) {
 		targeted = append(targeted, e)
 		return nil
 	})
-	if _, err := f.d.Pool().Exec(ctx, `DELETE FROM catalog.restock_queue`); err != nil {
+	occurred := catalogBuyerNow().Add(15 * time.Minute)
+	f.advanced.Store(int64(5 * time.Minute))
+	if err := f.catalog.AdjustStock(ctx, f.storeID, skuA, 5, nil); err != nil {
 		t.Fatal(err)
 	}
-	occurred := catalogBuyerNow().Add(15 * time.Minute)
-	for round := range 2 {
-		if round > 0 {
-			if err := f.catalog.AdjustStock(ctx, f.storeID, skuA, -5, nil); err != nil {
-				t.Fatal(err)
-			}
-		}
-		f.advanced.Store(int64(5 * time.Minute))
-		if err := f.catalog.AdjustStock(ctx, f.storeID, skuA, 5, nil); err != nil {
+	f.runRestockJob(ctx)
+	if got := f.queuedRestocks(ctx); got != 1 {
+		t.Fatalf("restock queue rows = %d, want 1", got)
+	}
+	f.advanced.Store(int64(15 * time.Minute))
+	f.runRestockJob(ctx)
+	for _, delta := range []int32{-5, 5} {
+		if err := f.catalog.AdjustStock(ctx, f.storeID, skuA, delta, nil); err != nil {
 			t.Fatal(err)
 		}
-		if got := f.queuedRestocks(ctx); got != 1 {
-			t.Fatalf("round %d: restock queue rows = %d, want 1", round, got)
-		}
-		f.advanced.Store(int64(15 * time.Minute))
-		if err := f.d.InTx(ctx, func(ctx context.Context) error { return f.jobs.Enqueue(ctx, restockRun{}, nil) }); err != nil {
-			t.Fatal(err)
-		}
-		f.runWorkersUntil(ctx, func() bool { return f.queuedRestocks(ctx) == 0 })
+	}
+	f.runRestockJob(ctx)
+	if got := f.queuedRestocks(ctx); got != 0 {
+		t.Fatalf("a consumed subscription queues nothing, rows = %d", got)
 	}
 	if len(targeted) != 1 || targeted[0].BuyerID != first || targeted[0].SKUID != skuA || targeted[0].ProductID != product.ID ||
 		targeted[0].ProductName != product.Title || targeted[0].ImageKey != product.Gallery[0].ObjectKey || !targeted[0].OccurredAt.Equal(occurred) {

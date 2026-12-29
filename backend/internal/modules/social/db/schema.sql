@@ -16,6 +16,7 @@ CREATE TABLE social.posts (
     created_at     TIMESTAMPTZ NOT NULL,
     updated_at     TIMESTAMPTZ NOT NULL,
     deleted_at     TIMESTAMPTZ,
+    followers_notified_at TIMESTAMPTZ,
     CONSTRAINT posts_store_check CHECK (store_id > 0),
     CONSTRAINT posts_body_check CHECK (char_length(body) <= 2200 AND body !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT posts_image_check CHECK ((image_key IS NULL) = (image_asset_id IS NULL)),
@@ -28,6 +29,7 @@ CREATE INDEX posts_feed ON social.posts (published_at DESC, id DESC) WHERE statu
 CREATE INDEX posts_store_feed ON social.posts (store_id, published_at DESC, id DESC) WHERE status = 'PUBLISHED' AND deleted_at IS NULL;
 CREATE INDEX posts_store_mine ON social.posts (store_id, created_at DESC, id DESC) WHERE deleted_at IS NULL;
 CREATE INDEX posts_admin_list ON social.posts (created_at DESC, id DESC) WHERE deleted_at IS NULL AND status <> 'DRAFT';
+CREATE INDEX posts_awaiting_notice ON social.posts (published_at, id) WHERE status = 'PUBLISHED' AND deleted_at IS NULL AND followers_notified_at IS NULL;
 
 COMMENT ON COLUMN social.posts.status IS '貼文狀態：DRAFT、PUBLISHED、UNPUBLISHED（儲存的代碼是 UPPER_SNAKE，舊的 publish_status 4401、4402、4403 依序對應）';
 COMMENT ON COLUMN social.posts.published_at IS '第一次發布的時間，之後不變（下架不清、再發布沿用）；DRAFT 沒有，發布過的一定有';

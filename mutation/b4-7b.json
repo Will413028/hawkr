@@ -1,15 +1,6 @@
 {
  "mutants": [
   {
-   "id": "restock-finish-ignores-seq",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/store/restock.sql.go",
-   "old": "WHERE sku_id = $1 AND seq = $2 AND claim_token = $3::uuid\n",
-   "new": "WHERE sku_id = $1 AND seq >= 0 AND $2::bigint >= 0 AND claim_token = $3::uuid\n",
-   "test": "internal/modules/catalog ^TestRestockTransitionWhileTheRowIsClaimedIsNotLost$",
-   "why": "補貨佇列的完成不比對 seq，處理中到的新請求被一併刪掉"
-  },
-  {
    "id": "review-finish-ignores-seq",
    "stack": "go-integration",
    "file": "backend/internal/modules/review/internal/store/rating_queue.sql.go",
@@ -71,15 +62,6 @@
    "new": "return q.rearm(ctx, it, token, q.d.Now())",
    "test": "internal/platform/workqueue ^TestFinishThatTouchesNoRowRearmsAfterTheRerunDelayKeepingAttempts$",
    "why": "處理中到的新請求後的重排不等 RerunDelay"
-  },
-  {
-   "id": "restock-seq-changed-rerun-due-now",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/restock/restock.go",
-   "old": "FailTimeout: failTimeout, RerunDelay: Delay,",
-   "new": "FailTimeout: failTimeout, RerunDelay: 0,",
-   "test": "internal/modules/catalog ^TestRestockTransitionWhileTheRowIsClaimedIsNotLost$",
-   "why": "處理中到的轉換後立刻重跑而不是等 5 分鐘：同窗內的轉換不再合併成一次通知（D26）"
   },
   {
    "id": "workqueue-no-per-item-stop-check",
@@ -170,15 +152,6 @@
    "new": "due_at = $1, attempts = attempts\n",
    "test": "internal/modules/catalog ^TestRestockShutdownReleasesTheRowWithItsAttemptsRestoredAndDueNow$",
    "why": "放掉的 SQL 沒把 attempts 還原成處理前的值"
-  },
-  {
-   "id": "restock-rearm-resets-attempts",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/store/restock.sql.go",
-   "old": "due_at = $1, attempts = $2\n",
-   "new": "due_at = $1, attempts = 0\n",
-   "test": "internal/modules/catalog ^TestRestockRearmKeepsTheAttemptsOfTheRow$",
-   "why": "租約被接手後的重排把 attempts 歸零，失敗次數永遠累計不到上限"
   },
   {
    "id": "workqueue-no-drain-budget-check",

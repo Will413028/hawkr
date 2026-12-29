@@ -183,10 +183,11 @@ type SocialPost struct {
 	// 第一次發布的時間，之後不變（下架不清、再發布沿用）；DRAFT 沒有，發布過的一定有
 	PublishedAt *time.Time
 	// 樂觀鎖的版本，對外是 etag；每次修改加一
-	Version   int64
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	DeletedAt *time.Time
+	Version             int64
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	DeletedAt           *time.Time
+	FollowersNotifiedAt *time.Time
 }
 
 type SocialPostHashtag struct {

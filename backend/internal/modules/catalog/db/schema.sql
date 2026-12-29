@@ -183,14 +183,12 @@ CREATE INDEX restock_subscriptions_sku ON catalog.restock_subscriptions (sku_id,
 
 CREATE TABLE catalog.restock_queue (
     sku_id        UUID        PRIMARY KEY,
-    seq           BIGINT      NOT NULL DEFAULT 1,
     due_at        TIMESTAMPTZ NOT NULL,
     claimed_until TIMESTAMPTZ,
     claim_token   UUID,
     attempts      INTEGER     NOT NULL DEFAULT 0,
     last_error    TEXT,
     failed_at     TIMESTAMPTZ,
-    CONSTRAINT restock_queue_seq_check CHECK (seq >= 1),
     CONSTRAINT restock_queue_attempts_check CHECK (attempts >= 0)
 );
 

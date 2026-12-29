@@ -56,7 +56,7 @@ func (m *Module) subscriptions() []subscription {
 		notify(m.OnCommentLikedBuyerAuthor, "comment_liked_buyer"),
 		notify(m.OnCommentLikedStoreAuthor, "comment_liked_store"),
 		notify(m.OnPostLiked, "post_liked"),
-		notify(m.OnPostPublished, "post_published"),
+		notify(m.OnPostVisible, "post_published"),
 		notify(m.OnSellerFollowed, "store_followed"),
 		notify(m.OnRestockTargeted, "product_restocked"),
 		notify(m.OnReviewCreated, "review_created"),

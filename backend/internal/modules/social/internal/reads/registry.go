@@ -67,6 +67,12 @@ func Registry() []Entry {
 		{Name: "OwnerCommentAuthor", Row: AuthorRow{}, Build: func(visibility.Viewer) Statement { return OwnerCommentAuthor(sampleID, 7) }},
 		{Name: "ReadableForumEntryAuthor", Row: AuthorRow{}, Build: func(v visibility.Viewer) Statement { return ReadableForumEntryAuthor(sampleID, sampleNow, v.BuyerID) }},
 		{Name: "OwnerForumEntryAuthor", Row: AuthorRow{}, Build: func(visibility.Viewer) Statement { return OwnerForumEntryAuthor(sampleID, 7) }},
+		{Name: "ListPostsAwaitingNotice", Row: PostNoticeRow{}, Keyset: true, Build: func(visibility.Viewer) Statement {
+			return ListPostsAwaitingNotice(sampleNow, sampleNow.AddDate(0, 0, -7), NoticePage{AfterPublished: sampleNow, AfterID: sampleID, Limit: 100})
+		}},
+		{Name: "PostAwaitingNotice", Row: PostNoticeRow{}, Build: func(visibility.Viewer) Statement {
+			return PostAwaitingNotice(sampleID, sampleNow, sampleNow.AddDate(0, 0, -7))
+		}},
 		{Name: "GetPostOwner", Row: PostOwnerRow{}, Build: func(visibility.Viewer) Statement { return GetPostOwner(sampleID, sampleNow) }},
 		{Name: "RecountPostStatsBatch", Row: PostDriftRow{}, Build: func(visibility.Viewer) Statement { return RecountPostStatsBatch(sampleID, sampleID2) }},
 		{Name: "RecountCommentStatsBatch", Row: CommentDriftRow{}, Build: func(visibility.Viewer) Statement { return RecountCommentStatsBatch(sampleID, sampleID2) }},

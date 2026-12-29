@@ -21,6 +21,13 @@ type PostPublished struct {
 	Actor *delegatedactor.Actor
 }
 
+type PostVisible struct {
+	EventID    uuid.UUID
+	OccurredAt time.Time
+	PostID     uuid.UUID
+	StoreID    int64
+}
+
 type PostScheduleCanceled struct {
 	EventID    uuid.UUID
 	OccurredAt time.Time

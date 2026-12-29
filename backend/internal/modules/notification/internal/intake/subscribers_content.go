@@ -75,7 +75,7 @@ func (s *Service) OnPostLiked(ctx context.Context, e social.PostLiked) error {
 	})
 }
 
-func (s *Service) OnPostPublished(ctx context.Context, e social.PostPublished) error {
+func (s *Service) OnPostVisible(ctx context.Context, e social.PostVisible) error {
 	return s.Accept(ctx, "post_published", registry.PostPublishedParams{
 		EventID: e.EventID, OccurredAt: e.OccurredAt, PostID: e.PostID, StoreID: e.StoreID,
 	})

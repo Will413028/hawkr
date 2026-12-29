@@ -399,12 +399,12 @@ func newModule(d ports) *Module {
 	}
 	gate := retention.NewStoreGate(d.Preservation, d.StoreAccounts)
 	rs := restock.New(restock.Deps{Preservation: d.Preservation, DB: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, Jobs: d.Jobs, Events: d.Events, BuyerAccounts: d.BuyerAccounts, BuyerNotClosed: d.BuyerNotClosed})
-	products := product.New(product.Deps{Gate: gate, DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, ShippingFeeSet: d.ShippingFeeConfigured, ProfileInStore: d.ShippingProfileInStore, LockStore: d.LockStoreNotRetired, StoreCurrency: d.StoreCurrency, Jobs: d.Jobs, Matcher: d.ContentMatch, Fingerprints: d.Fingerprints, StoreAccount: d.StoreAccount, StoreIDsByAccount: d.StoreIDsByAccount})
+	products := product.New(product.Deps{Gate: gate, DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, ShippingFeeSet: d.ShippingFeeConfigured, ProfileInStore: d.ShippingProfileInStore, LockStore: d.LockStoreNotRetired, StoreCurrency: d.StoreCurrency, Jobs: d.Jobs, Matcher: d.ContentMatch, Fingerprints: d.Fingerprints, StoreAccount: d.StoreAccount, StoreIDsByAccount: d.StoreIDsByAccount})
 	ev := evidence.New(d.DB, d.Preservation, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount, d.StoreAccounts)
 	tax := taxonomy.New(taxonomy.Deps{DB: d.DB})
 	return &Module{
 		collection: collection.New(collection.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Audit: adminaudit.New(d.DB, d.Now), Categories: tax, Products: products}),
-		stock:      stock.New(stock.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Restock: rs, Written: products.StockWritten}),
+		stock:      stock.New(stock.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Written: products.StockWritten}),
 		taxonomy:   tax,
 		product:    products,
 		counter:    counter.New(counter.Deps{DB: d.DB, Now: d.Now}),

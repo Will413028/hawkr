@@ -94,3 +94,6 @@ WHERE p.deleted_at IS NULL AND p.status <> 'DRAFT'
   AND (p.created_at, p.id) < (sqlc.arg(after_created)::timestamptz, sqlc.arg(after_id)::uuid)
 ORDER BY p.created_at DESC, p.id DESC
 LIMIT sqlc.arg(max_rows);
+
+-- name: MarkFollowersNotified :exec
+UPDATE social.posts SET followers_notified_at = sqlc.arg(now)::timestamptz WHERE id = sqlc.arg(id);

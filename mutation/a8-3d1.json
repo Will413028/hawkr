@@ -40,8 +40,8 @@
    "id": "post-published-wrong-type",
    "stack": "go",
    "file": "backend/internal/modules/notification/subscriptions.go",
-   "old": "notify(m.OnPostPublished, \"post_published\"),",
-   "new": "notify(m.OnPostPublished, \"post_published_item\"),",
+   "old": "notify(m.OnPostVisible, \"post_published\"),",
+   "new": "notify(m.OnPostVisible, \"post_published_item\"),",
    "test": "internal/modules/notification ^TestEverySubscriptionMapsToRegisteredTypes$",
    "why": "訂閱登記 fan-out 子型別：同步訂閱者不能登記 Spawned 型別"
   },

@@ -58,7 +58,7 @@ var InternalDependencies = map[string]InternalGraph{
 		"text":        {},
 	}},
 	"cart":         {Packages: map[string][]string{"line": {"model", "store", "text"}, "model": {}, "store": {}, "text": {}}},
-	"catalog":      {Packages: map[string][]string{"collection": {"model", "product", "store"}, "counter": {"model", "store"}, "description": {"model"}, "evidence": {"model", "store"}, "model": {}, "product": {"description", "model", "restock", "store", "text"}, "restock": {"model", "store", "text"}, "stock": {"model", "restock", "store"}, "store": {}, "taxonomy": {"model", "store"}, "text": {}, "views": {"store", "text"}}},
+	"catalog":      {Packages: map[string][]string{"collection": {"model", "product", "store"}, "counter": {"model", "store"}, "description": {"model"}, "evidence": {"model", "store"}, "model": {}, "product": {"description", "model", "store", "text"}, "restock": {"model", "store", "text"}, "stock": {"model", "store"}, "store": {}, "taxonomy": {"model", "store"}, "text": {}, "views": {"store", "text"}}},
 	"contentmatch": {Packages: map[string][]string{"bank": {"model", "store"}, "model": {}, "store": {}}},
 	"coupon": {Packages: map[string][]string{
 		"admin":    {"campaign", "model", "voucher"},

@@ -14,7 +14,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/description"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/restock"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -41,9 +40,8 @@ type Deps struct {
 	LockStore      func(context.Context, int64) error
 	StoreCurrency  func(context.Context, int64) (string, error)
 
-	Restock *restock.Service
-	Jobs    jobs.Enqueuer
-	Gate    retention.Gate
+	Jobs jobs.Enqueuer
+	Gate retention.Gate
 
 	Matcher           Matcher
 	Fingerprints      FingerprintReader
@@ -319,9 +317,6 @@ func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.U
 	w := s.written(out, actor)
 	switch to {
 	case model.StatusActive:
-		if err := s.d.Restock.ProductActivated(ctx, productID); err != nil {
-			return model.Product{}, err
-		}
 		if err := s.ContentChanged(ctx, productID); err != nil {
 			return model.Product{}, err
 		}

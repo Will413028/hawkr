@@ -417,4 +417,5 @@ const exhaustTimeout = 30 * time.Second
 
 func AddWorkers(workers *river.Workers, s *Service) {
 	river.AddWorker(workers, &publishScheduledWorker{svc: s})
+	river.AddWorker(workers, &notifyFollowersWorker{svc: s})
 }

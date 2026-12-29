@@ -11,6 +11,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/restock"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -41,7 +42,6 @@ func (f *productFixture) queued(sku uuid.UUID) int {
 
 type queueRow struct {
 	DueAt        time.Time
-	Seq          int64
 	ClaimedUntil *time.Time
 	ClaimToken   *uuid.UUID
 	Attempts     int32
@@ -52,8 +52,8 @@ type queueRow struct {
 func (f *productFixture) row(table string, sku uuid.UUID) queueRow {
 	f.t.Helper()
 	var r queueRow
-	err := f.d.Pool().QueryRow(f.ct, `SELECT due_at, seq, claimed_until, claim_token, attempts, last_error, failed_at FROM catalog.`+table+` WHERE sku_id = $1`, sku).
-		Scan(&r.DueAt, &r.Seq, &r.ClaimedUntil, &r.ClaimToken, &r.Attempts, &r.LastError, &r.FailedAt)
+	err := f.d.Pool().QueryRow(f.ct, `SELECT due_at, claimed_until, claim_token, attempts, last_error, failed_at FROM catalog.`+table+` WHERE sku_id = $1`, sku).
+		Scan(&r.DueAt, &r.ClaimedUntil, &r.ClaimToken, &r.Attempts, &r.LastError, &r.FailedAt)
 	if err != nil {
 		f.t.Fatalf("%s row of %v: %v", table, sku, err)
 	}
@@ -63,19 +63,23 @@ func (f *productFixture) row(table string, sku uuid.UUID) queueRow {
 func (f *productFixture) arm(sku uuid.UUID) {
 	f.t.Helper()
 	f.exec(`INSERT INTO catalog.restock_queue (sku_id, due_at) VALUES ($1, $2)
-		ON CONFLICT (sku_id) DO UPDATE SET due_at = $2, seq = catalog.restock_queue.seq + 1, claimed_until = NULL, claim_token = NULL, attempts = 0, last_error = NULL, failed_at = NULL`, sku, f.clock())
+		ON CONFLICT (sku_id) DO UPDATE SET due_at = $2, claimed_until = NULL, claim_token = NULL, attempts = 0, last_error = NULL, failed_at = NULL`, sku, f.clock())
 }
 
-func (f *productFixture) subscribeQueued() {
+func (f *productFixture) waitAs(buyerID int64, sku uuid.UUID) {
 	f.t.Helper()
 	f.exec(`INSERT INTO catalog.restock_subscriptions (buyer_id, sku_id, product_id, created_at)
-		SELECT 1, q.sku_id, s.product_id, $1 FROM catalog.restock_queue q JOIN catalog.product_skus s ON s.id = q.sku_id
-		ON CONFLICT DO NOTHING`, f.clock())
+		SELECT $1, s.id, s.product_id, $3 FROM catalog.product_skus s WHERE s.id = $2
+		ON CONFLICT DO NOTHING`, buyerID, sku, f.clock())
+}
+
+func (f *productFixture) wait(sku uuid.UUID) {
+	f.t.Helper()
+	f.waitAs(1, sku)
 }
 
 func (f *productFixture) run() {
 	f.t.Helper()
-	f.subscribeQueued()
 	f.drain()
 }
 
@@ -86,6 +90,22 @@ func (f *productFixture) drain() {
 	}
 }
 
+func (f *productFixture) queueRestock(sku uuid.UUID) {
+	f.t.Helper()
+	f.wait(sku)
+	f.drain()
+	if got := f.queued(sku); got != 1 {
+		f.t.Fatalf("a purchasable SKU with a subscriber is queued, got %d rows", got)
+	}
+}
+
+func (f *productFixture) cycle() {
+	f.t.Helper()
+	f.drain()
+	f.advance(restock.Delay)
+	f.drain()
+}
+
 func (f *productFixture) setStock(storeID int64, sku uuid.UUID, quantity, expected int32) {
 	f.t.Helper()
 	if err := f.m.SetStock(f.ct, storeID, sku, quantity, expected, nil); err != nil {
@@ -93,7 +113,7 @@ func (f *productFixture) setStock(storeID int64, sku uuid.UUID, quantity, expect
 	}
 }
 
-func TestRestockIsEnqueuedOnEveryZeroToPurchasablePath(t *testing.T) {
+func TestRestockIsNotifiedAfterStockReturnsByEveryPath(t *testing.T) {
 	t.Parallel()
 	type env struct {
 		f       *productFixture
@@ -116,7 +136,6 @@ func TestRestockIsEnqueuedOnEveryZeroToPurchasablePath(t *testing.T) {
 			if err := e.f.m.DeductStock(e.f.ct, "order-1", []StockItem{{SkuID: e.sku, Quantity: 3}}); err != nil {
 				e.f.t.Fatal(err)
 			}
-			e.f.clearQueues()
 		}, func(e *env) error {
 			return e.f.m.RestoreStock(e.f.ct, "restore-1", "order-1", nil)
 		}},
@@ -129,24 +148,32 @@ func TestRestockIsEnqueuedOnEveryZeroToPurchasablePath(t *testing.T) {
 			_, sku := f.stocked(storeID, acct, "補貨", 0, true)
 			e := &env{f: f, storeID: storeID, sku: sku}
 			p.setup(e)
-			if got := f.queued(sku); got != 0 {
-				t.Fatalf("no row before the transition: %d", got)
+			f.wait(sku)
+			f.cycle()
+			if got := f.queued(sku); got != 0 || len(f.rn.skus()) != 0 {
+				t.Fatalf("an out-of-stock SKU is neither queued nor notified: %d rows, %v", got, f.rn.skus())
 			}
 			if err := p.act(e); err != nil {
 				t.Fatal(err)
 			}
+			f.drain()
 			if got := f.queued(sku); got != 1 {
-				t.Fatalf("0 -> purchasable must enqueue exactly one row for the SKU, got %d", got)
+				t.Fatalf("a restocked SKU with a subscriber is queued once, got %d", got)
 			}
 			r := f.row("restock_queue", sku)
 			if want := f.clock().Add(restock.Delay); !r.DueAt.Equal(want) || r.ClaimedUntil != nil || r.Attempts != 0 || r.FailedAt != nil {
-				t.Fatalf("the row is due %v after the request clock, unclaimed, no failures: %+v, want due %v", restock.Delay, r, want)
+				t.Fatalf("the row is due %v after the scan, unclaimed, no failures: %+v, want due %v", restock.Delay, r, want)
+			}
+			f.advance(restock.Delay)
+			f.drain()
+			if got := f.rn.skus(); !slices.Equal(got, []uuid.UUID{sku}) || f.queued(sku) != 0 {
+				t.Fatalf("the restocked SKU is notified and the row removed: %v, %d rows", got, f.queued(sku))
 			}
 		})
 	}
 }
 
-func TestRestockIsEnqueuedWhenAProductBecomesActiveWithStock(t *testing.T) {
+func TestRestockIsNotifiedWhenAProductBecomesActiveWithStock(t *testing.T) {
 	t.Parallel()
 	for _, from := range []ProductStatus{StatusDraft, StatusArchived} {
 		t.Run(string(from), func(t *testing.T) {
@@ -158,14 +185,14 @@ func TestRestockIsEnqueuedWhenAProductBecomesActiveWithStock(t *testing.T) {
 				if err := setStatusP(f.m, f.ct, storeID, p.ID, StatusArchived); err != nil {
 					t.Fatal(err)
 				}
-				f.clearQueues()
+			}
+			f.wait(sku)
+			f.cycle()
+			if got := f.rn.skus(); len(got) != 0 {
+				t.Fatalf("a %s product is not notified, got %v", from, got)
 			}
 			f.activate(storeID, p.ID)
-			if got := f.queued(sku); got != 1 {
-				t.Fatalf("%s -> ACTIVE with stock must enqueue a row, got %d", from, got)
-			}
-			f.advance(restock.Delay)
-			f.run()
+			f.cycle()
 			if got := f.rn.skus(); !slices.Equal(got, []uuid.UUID{sku}) {
 				t.Fatalf("the activated stocked SKU is notified, got %v", got)
 			}
@@ -173,228 +200,207 @@ func TestRestockIsEnqueuedWhenAProductBecomesActiveWithStock(t *testing.T) {
 	}
 }
 
-func TestActivationEnqueuesEveryLiveSkuRegardlessOfStock(t *testing.T) {
+func TestRestockNotifiesOnlyTheSubscribedSkuThatHasStock(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	in := f.input("並行啟用")
-	in.Axes = []Axis{{Name: "尺寸", Values: []string{"S", "M", "L"}}}
-	in.Skus = []SkuInput{{Currency: "TWD", Option1: "S", Price: 100}, {Currency: "TWD", Option1: "M", Price: 100}, {Currency: "TWD", Option1: "L", Price: 100}}
-	p := f.create(storeID, acct, in)
-	f.clearQueues()
-	f.activate(storeID, p.ID)
-	for _, sk := range p.Skus {
-		if got := f.queued(sk.ID); got != 1 {
-			t.Fatalf("SKU %v has no stock but the activation must still enqueue it, got %d rows", sk.ID, got)
-		}
-	}
-	f.setStock(storeID, p.Skus[1].ID, 6, 0)
-	f.advance(restock.Delay)
-	f.run()
-	if got := f.rn.skus(); !slices.Equal(got, []uuid.UUID{p.Skus[1].ID}) {
-		t.Fatalf("only the SKU that has stock when the worker runs is notified, got %v", got)
+	_, small, medium := f.twoSizes(storeID, acct)
+	f.wait(small)
+	f.wait(medium)
+	f.setStock(storeID, medium, 6, 0)
+	f.cycle()
+	if got := f.rn.skus(); !slices.Equal(got, []uuid.UUID{medium}) {
+		t.Fatalf("only the SKU that has stock is notified, got %v", got)
 	}
 	if got := f.count(`SELECT count(*) FROM catalog.restock_queue`); got != 0 {
 		t.Fatalf("every processed row is deleted, %d left", got)
 	}
 }
 
-func TestRestockIsNotEnqueuedWithoutAZeroToPurchasableTransition(t *testing.T) {
+func TestRestockIsNotifiedOnceTheProductIsVisibleAgain(t *testing.T) {
 	t.Parallel()
-	f := newProductFixture(t)
-	storeID, acct := f.store()
-
-	_, sku := f.stocked(storeID, acct, "有貨", 5, true)
-	f.setStock(storeID, sku, 7, 5)
-	if err := f.m.AdjustStock(f.ct, storeID, sku, 3, nil); err != nil {
-		t.Fatal(err)
+	cases := []struct {
+		name string
+		hide func(f *productFixture, storeID int64, product uuid.UUID)
+		show func(f *productFixture, storeID int64, product uuid.UUID)
+	}{
+		{"held for review",
+			func(f *productFixture, _ int64, p uuid.UUID) {
+				f.exec(`INSERT INTO catalog.match_holds (product_id, created_at) VALUES ($1, $2)`, p, f.clock())
+			},
+			func(f *productFixture, _ int64, p uuid.UUID) {
+				f.exec(`DELETE FROM catalog.match_holds WHERE product_id = $1`, p)
+			}},
+		{"taken down",
+			func(f *productFixture, _ int64, p uuid.UUID) {
+				f.exec(`INSERT INTO catalog.content_takedowns (measure_id, product_id) VALUES ($1, $2)`, uuid.NewV7(), p)
+			},
+			func(f *productFixture, _ int64, p uuid.UUID) {
+				f.exec(`DELETE FROM catalog.content_takedowns WHERE product_id = $1`, p)
+			}},
+		{"store suspended",
+			func(f *productFixture, storeID int64, _ uuid.UUID) { f.setExposable(storeID, false) },
+			func(f *productFixture, storeID int64, _ uuid.UUID) { f.setExposable(storeID, true) }},
 	}
-	if err := f.m.DeductStock(f.ct, "order-pos", []StockItem{{SkuID: sku, Quantity: 2}}); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.m.RestoreStock(f.ct, "restore-pos", "order-pos", nil); err != nil {
-		t.Fatal(err)
-	}
-	if got := f.queued(sku); got != 0 {
-		t.Fatalf("stock > 0 to > 0 must not enqueue a row, got %d", got)
-	}
-
-	f.setStock(storeID, sku, 0, 10)
-	if got := f.queued(sku); got != 0 {
-		t.Fatalf("a decrease to 0 must not enqueue a row, got %d", got)
-	}
-
-	for _, st := range []ProductStatus{StatusDraft, StatusArchived} {
-		p, s := f.stocked(storeID, acct, "未上架"+string(st), 0, false)
-		if st == StatusArchived {
-			f.activate(storeID, p.ID)
-			if err := setStatusP(f.m, f.ct, storeID, p.ID, StatusArchived); err != nil {
-				t.Fatal(err)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			f := newProductFixture(t)
+			storeID, acct := f.store()
+			p, sku := f.stocked(storeID, acct, "看不到", 0, true)
+			f.wait(sku)
+			c.hide(f, storeID, p.ID)
+			f.setStock(storeID, sku, 5, 0)
+			f.cycle()
+			if got := f.queued(sku); got != 0 || len(f.rn.skus()) != 0 {
+				t.Fatalf("a hidden product is neither queued nor notified: %d rows, %v", got, f.rn.skus())
 			}
-			f.clearQueues()
-		}
-		f.setStock(storeID, s, 5, 0)
-		if got := f.queued(s); got != 0 {
-			t.Fatalf("a %s product is not purchasable, got %d rows", st, got)
-		}
-	}
-
-	other, otherAcct := f.store()
-	_, s2 := f.stocked(other, otherAcct, "不曝光", 0, true)
-	f.setExposable(other, false)
-	f.setStock(other, s2, 5, 0)
-	if got := f.queued(s2); got != 0 {
-		t.Fatalf("a store that is not exposable makes the SKU not purchasable, got %d rows", got)
-	}
-
-	p3, s3 := f.stocked(storeID, acct, "將刪除", 3, true)
-	if err := f.m.DeductStock(f.ct, "order-deleted", []StockItem{{SkuID: s3, Quantity: 3}}); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.m.DeleteProduct(f.ct, storeID, p3.ID, 0, nil); err != nil {
-		t.Fatal(err)
-	}
-	f.clearQueues()
-	if err := f.m.RestoreStock(f.ct, "restore-deleted", "order-deleted", nil); err != nil {
-		t.Fatal(err)
-	}
-	if got := f.queued(s3); got != 0 {
-		t.Fatalf("a deleted SKU is not purchasable, got %d rows", got)
+			c.show(f, storeID, p.ID)
+			f.cycle()
+			f.cycle()
+			if got := f.rn.skus(); !slices.Equal(got, []uuid.UUID{sku}) {
+				t.Fatalf("the restock is notified once after the product is visible again, got %v", got)
+			}
+		})
 	}
 }
 
-func TestRestockIsEnqueuedInTheCallersTransaction(t *testing.T) {
+func TestRestockOnlyQueuesWhatCanBeBoughtByAnOpenBuyer(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	_, sku := f.stocked(storeID, acct, "交易", 0, true)
 
-	errRollback := errors.New("rollback on purpose")
-	err := f.d.InTx(f.ct, func(ctx context.Context) error {
-		if err := f.m.SetStock(ctx, storeID, sku, 5, 0, nil); err != nil {
-			return err
-		}
-		return errRollback
-	})
-	if !errors.Is(err, errRollback) {
-		t.Fatalf("transaction error = %v", err)
-	}
-	if got := f.queued(sku); got != 0 {
-		t.Fatalf("a rolled-back transaction must leave no row, got %d", got)
-	}
-	var stock int32
-	if err := f.d.Pool().QueryRow(f.ct, `SELECT stock_qty FROM catalog.product_skus WHERE id = $1`, sku).Scan(&stock); err != nil || stock != 0 {
-		t.Fatalf("stock after rollback = %d, %v", stock, err)
-	}
-
-	if err := f.d.InTx(f.ct, func(ctx context.Context) error { return f.m.SetStock(ctx, storeID, sku, 5, 0, nil) }); err != nil {
+	_, empty := f.stocked(storeID, acct, "缺貨", 0, true)
+	_, draft := f.stocked(storeID, acct, "草稿", 5, false)
+	gone, deleted := f.stocked(storeID, acct, "已刪", 5, true)
+	_, closedOnly := f.stocked(storeID, acct, "只剩關閉買家", 5, true)
+	_, unwanted := f.stocked(storeID, acct, "沒人訂", 5, true)
+	f.wait(empty)
+	f.wait(draft)
+	f.wait(deleted)
+	if err := f.m.DeleteProduct(f.ct, storeID, gone.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.queued(sku); got != 1 {
-		t.Fatalf("a committed transaction leaves the row, got %d", got)
+	closed := f.buyer()
+	f.waitAs(closed.id, closedOnly)
+	if err := f.buyers.CloseForDeletion(f.ct, closed.id); err != nil {
+		t.Fatal(err)
+	}
+	f.drain()
+	for name, sku := range map[string]uuid.UUID{"out of stock": empty, "draft": draft, "deleted": deleted, "closed buyer only": closedOnly, "no subscriber": unwanted} {
+		if got := f.queued(sku); got != 0 {
+			t.Errorf("%s: must not be queued, got %d rows", name, got)
+		}
 	}
 }
 
-func TestRestockTransitionsWithinTheWindowCoalesceIntoOneNotification(t *testing.T) {
+func TestRestockQueuedRowKeepsItsDueTime(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	_, sku := f.stocked(storeID, acct, "合併", 0, true)
-	f.setStock(storeID, sku, 5, 0)
+	_, sku := f.stocked(storeID, acct, "合併", 5, true)
+	f.queueRestock(sku)
 	first := f.row("restock_queue", sku)
 	f.advance(time.Minute)
 	f.setStock(storeID, sku, 0, 5)
 	f.setStock(storeID, sku, 3, 0)
-	if got := f.count(`SELECT count(*) FROM catalog.restock_queue`); got != 1 {
-		t.Fatalf("transitions of the same SKU share one row, got %d", got)
+	f.drain()
+	if r := f.row("restock_queue", sku); !r.DueAt.Equal(first.DueAt) {
+		t.Fatalf("a later scan leaves the queued row as it is: %+v, first %+v", r, first)
 	}
-	if r := f.row("restock_queue", sku); !r.DueAt.Equal(first.DueAt) || r.Seq != first.Seq {
-		t.Fatalf("an unclaimed row is left as it is (earliest due, original seq): %+v, first %+v", r, first)
-	}
-
-	f.run()
-	if len(f.rn.skus()) != 0 {
-		t.Fatalf("not due yet: %v", f.rn.skus())
-	}
-	f.advance(restock.Delay)
-	f.run()
-	f.run()
+	f.advance(restock.Delay - time.Minute)
+	f.drain()
+	f.drain()
 	if got := f.rn.skus(); !slices.Equal(got, []uuid.UUID{sku}) {
-		t.Fatalf("two transitions in the window notify once, got %v", got)
-	}
-	if got := f.queued(sku); got != 0 {
-		t.Fatalf("a notified row is deleted, got %d", got)
+		t.Fatalf("restocks within the delay notify once, got %v", got)
 	}
 }
 
-func TestRestockTransitionWhileTheRowIsClaimedIsNotLost(t *testing.T) {
+func TestRestockSoldOutWithinTheDelayWaitsForTheNextRestock(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	_, sku := f.stocked(storeID, acct, "處理中", 0, true)
-	f.setStock(storeID, sku, 5, 0)
-	before := f.row("restock_queue", sku)
+	_, sku := f.stocked(storeID, acct, "又賣完", 5, true)
+	f.queueRestock(sku)
+	f.setStock(storeID, sku, 0, 5)
+	f.advance(restock.Delay)
+	f.drain()
+	if got := f.queued(sku); got != 0 || len(f.rn.skus()) != 0 {
+		t.Fatalf("sold out before the delay ended: %d rows, %v", got, f.rn.skus())
+	}
+	f.setStock(storeID, sku, 2, 0)
+	f.cycle()
+	if got := f.rn.skus(); !slices.Equal(got, []uuid.UUID{sku}) {
+		t.Fatalf("the next restock notifies the kept subscriber, got %v", got)
+	}
+}
+
+func TestRestockedDuringProcessingNotifiesOnce(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	storeID, acct := f.store()
+	_, sku := f.stocked(storeID, acct, "處理中補貨", 5, true)
+	f.queueRestock(sku)
 	f.advance(restock.Delay)
 	f.rn.onNotify = func() {
 		f.setStock(storeID, sku, 0, 5)
 		f.setStock(storeID, sku, 3, 0)
-		if r := f.row("restock_queue", sku); r.Seq != before.Seq+1 || r.ClaimedUntil == nil || r.ClaimToken == nil {
-			t.Errorf("a request while the row is claimed bumps seq and keeps the claim: %+v, seq before %d", r, before.Seq)
-		}
 	}
-	f.run()
+	f.drain()
 	f.rn.onNotify = nil
-	if got := len(f.rn.skus()); got != 1 {
-		t.Fatalf("first run notifies once, got %d", got)
-	}
-	if got := f.queued(sku); got != 1 {
-		t.Fatalf("the transition during processing keeps the row, got %d rows", got)
-	}
-	r := f.row("restock_queue", sku)
-	if want := f.clock().Add(restock.Delay); r.ClaimedUntil != nil || r.ClaimToken != nil || !r.DueAt.Equal(want) || r.Attempts != 0 {
-		t.Fatalf("the row is re-armed (unclaimed, due now + %v = %v): %+v", restock.Delay, want, r)
-	}
-	f.run()
-	if got := len(f.rn.skus()); got != 1 {
-		t.Fatalf("the re-armed row waits out the delay, got %d notifications", got)
-	}
-	f.advance(restock.Delay)
-	f.run()
-	if got := f.rn.skus(); !slices.Equal(got, []uuid.UUID{sku, sku}) {
-		t.Fatalf("the second transition is notified later, got %v", got)
-	}
-	if got := f.queued(sku); got != 0 {
-		t.Fatalf("done, got %d rows", got)
+	f.cycle()
+	if got := f.rn.skus(); !slices.Equal(got, []uuid.UUID{sku}) || f.queued(sku) != 0 {
+		t.Fatalf("one notification and no leftover row: %v, %d rows", got, f.queued(sku))
 	}
 }
 
-func TestRestockRearmKeepsTheAttemptsOfTheRow(t *testing.T) {
+func TestRestockSoldOutDuringFanOutKeepsTheRemainingSubscribers(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	_, sku := f.stocked(storeID, acct, "重排", 0, true)
-	f.setStock(storeID, sku, 5, 0)
+	p, sku := f.stocked(storeID, acct, "分批中賣完", 5, true)
+	const subscribers = model.MaxRestockBatch + 5
+	f.exec(`INSERT INTO catalog.restock_subscriptions (buyer_id, sku_id, product_id, created_at) SELECT g, $1, $2, $3 FROM generate_series(1, $4::int) g`, sku, p.ID, f.clock(), subscribers)
+	f.drain()
 	f.advance(restock.Delay)
-	f.rn.failNotify = errors.New("fanout down")
-	f.run()
-	if r := f.row("restock_queue", sku); r.Attempts != 1 {
-		t.Fatalf("one failure recorded: %+v", r)
-	}
-	f.rn.failNotify = nil
-	f.advance(restock.Backoff(1))
-	once := true
+	sold := false
 	f.rn.onNotify = func() {
-		if once {
-			once = false
+		if !sold {
+			sold = true
 			f.setStock(storeID, sku, 0, 5)
-			f.setStock(storeID, sku, 3, 0)
 		}
 	}
-	f.run()
+	f.drain()
 	f.rn.onNotify = nil
-	r := f.row("restock_queue", sku)
-	if r.Attempts != 1 || r.ClaimedUntil != nil || !r.DueAt.Equal(f.clock().Add(restock.Delay)) {
-		t.Fatalf("the re-armed row keeps its attempts and waits the delay: %+v", r)
+	if got := f.subscriptions(`sku_id = $1`, sku); got != subscribers-model.MaxRestockBatch || f.queued(sku) != 0 {
+		t.Fatalf("after selling out the rest stay subscribed: %d left, %d rows", got, f.queued(sku))
+	}
+	f.setStock(storeID, sku, 3, 0)
+	f.cycle()
+	if got := f.subscriptions(`sku_id = $1`, sku); got != 0 || len(f.rn.notified) != subscribers {
+		t.Fatalf("the next restock notifies the rest once: %d left, %d notifications", got, len(f.rn.notified))
+	}
+}
+
+func TestRestockAfterNotifyingAndSellingOutNotifiesNewSubscribers(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	storeID, acct := f.store()
+	_, sku := f.stocked(storeID, acct, "再次補貨", 5, true)
+	f.wait(sku)
+	f.cycle()
+	f.setStock(storeID, sku, 0, 5)
+	f.waitAs(2, sku)
+	f.cycle()
+	f.setStock(storeID, sku, 4, 0)
+	f.cycle()
+	f.cycle()
+	got := []int64{}
+	for _, e := range f.rn.notified {
+		got = append(got, e.BuyerID)
+	}
+	if !slices.Equal(got, []int64{1, 2}) {
+		t.Fatalf("each subscription is notified exactly once, got %v", got)
 	}
 }
 
@@ -402,8 +408,8 @@ func TestRestockClaimedRowIsReprocessedOnlyAfterTheLeaseExpires(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	_, sku := f.stocked(storeID, acct, "crash", 0, true)
-	f.setStock(storeID, sku, 5, 0)
+	_, sku := f.stocked(storeID, acct, "crash", 5, true)
+	f.queueRestock(sku)
 	f.advance(restock.Delay)
 	f.exec(`UPDATE catalog.restock_queue SET claimed_until = $2 WHERE sku_id = $1`, sku, f.clock().Add(restock.Lease))
 
@@ -430,8 +436,8 @@ func TestRestockStartCountsTheAttemptBeforeNotifyAndACrashedRowIsReclaimedWithIt
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	_, sku := f.stocked(storeID, acct, "崩潰", 0, true)
-	f.setStock(storeID, sku, 5, 0)
+	_, sku := f.stocked(storeID, acct, "崩潰", 5, true)
+	f.queueRestock(sku)
 	f.advance(restock.Delay)
 
 	var seen int32
@@ -439,7 +445,6 @@ func TestRestockStartCountsTheAttemptBeforeNotifyAndACrashedRowIsReclaimedWithIt
 		seen = f.row("restock_queue", sku).Attempts
 		panic("crash")
 	}
-	f.subscribeQueued()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -466,8 +471,8 @@ func TestRestockShutdownReleasesTheRowWithItsAttemptsRestoredAndDueNow(t *testin
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	_, sku := f.stocked(storeID, acct, "關機", 0, true)
-	f.setStock(storeID, sku, 5, 0)
+	_, sku := f.stocked(storeID, acct, "關機", 5, true)
+	f.queueRestock(sku)
 	f.advance(restock.Delay)
 	f.rn.failNotify = errors.New("fanout down")
 	f.run()
@@ -477,7 +482,6 @@ func TestRestockShutdownReleasesTheRowWithItsAttemptsRestoredAndDueNow(t *testin
 	ctx, cancel := context.WithCancel(f.ct)
 	defer cancel()
 	f.rn.onNotify = cancel
-	f.subscribeQueued()
 	if err := f.m.restock.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -491,8 +495,8 @@ func TestRestockNotifierFailureBacksOffAndStopsAtMaxAttempts(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	_, sku := f.stocked(storeID, acct, "失敗", 0, true)
-	f.setStock(storeID, sku, 5, 0)
+	_, sku := f.stocked(storeID, acct, "失敗", 5, true)
+	f.queueRestock(sku)
 	f.advance(restock.Delay)
 	f.rn.failNotify = errors.New("fanout down")
 
@@ -523,18 +527,21 @@ func TestRestockNotifierFailureBacksOffAndStopsAtMaxAttempts(t *testing.T) {
 	if r.FailedAt == nil || r.Attempts != restock.MaxAttempts {
 		t.Fatalf("after %d failures the row stops: %+v", restock.MaxAttempts, r)
 	}
-	f.advance(24 * time.Hour)
+	stoppedAt, due := *r.FailedAt, r.DueAt
+	f.advance(stoppedAt.Add(restock.FailedRetryAfter - time.Second).Sub(f.clock()))
 	f.run()
-	if got := len(f.rn.notified); got != restock.MaxAttempts {
-		t.Fatalf("a stopped row is not retried, %d calls", got)
+	f.run()
+	r = f.row("restock_queue", sku)
+	if r.FailedAt == nil || !r.FailedAt.Equal(stoppedAt) || r.Attempts != restock.MaxAttempts || !r.DueAt.Equal(due) || len(f.rn.notified) != restock.MaxAttempts {
+		t.Fatalf("a stopped row is left alone for a day: %+v, %d calls", r, len(f.rn.notified))
 	}
 
 	f.rn.failNotify = nil
-	f.setStock(storeID, sku, 0, 5)
-	f.setStock(storeID, sku, 2, 0)
+	f.advance(time.Second)
+	f.run()
 	r = f.row("restock_queue", sku)
-	if r.FailedAt != nil || r.Attempts != 0 || r.LastError != nil {
-		t.Fatalf("a new request resets a stopped row: %+v", r)
+	if r.FailedAt != nil || r.Attempts != 0 || r.LastError != nil || !r.DueAt.Equal(f.clock().Add(restock.Delay)) {
+		t.Fatalf("after a day the stopped row is queued again from scratch: %+v", r)
 	}
 	f.advance(restock.Delay)
 	f.run()
@@ -547,8 +554,8 @@ func TestRestockRechecksPurchasabilityWhenItRuns(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	p, sku := f.stocked(storeID, acct, "重新確認", 0, true)
-	f.setStock(storeID, sku, 5, 0)
+	p, sku := f.stocked(storeID, acct, "重新確認", 5, true)
+	f.wait(sku)
 
 	cases := []struct {
 		name   string
@@ -588,6 +595,7 @@ func TestRestockDoesNotNotifyProductUnderTakedown(t *testing.T) {
 	f := newProductFixture(t)
 	storeID, acct := f.store()
 	p, sku := f.stocked(storeID, acct, "措施中的商品", 5, true)
+	f.wait(sku)
 	f.arm(sku)
 
 	measureID := uuid.NewV7()
@@ -619,7 +627,10 @@ func TestRestockNotifiesWithTheLatestSnapshotOfTheSkuThatChanged(t *testing.T) {
 	restocked, sibling := p.Skus[0].ID, p.Skus[1].ID
 	f.clearQueues()
 
+	f.wait(restocked)
+	f.wait(sibling)
 	f.setStock(storeID, restocked, 5, 0)
+	f.run()
 	if f.queued(sibling) != 0 || f.queued(restocked) != 1 {
 		t.Fatalf("only the restocked SKU gets a row: sibling %d, restocked %d", f.queued(sibling), f.queued(restocked))
 	}

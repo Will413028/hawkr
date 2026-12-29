@@ -330,7 +330,7 @@ var reviewCreated = Define(Definition[ReviewCreatedParams]{
 
 var postPublished = Define(Definition[PostPublishedParams]{
 	Name:              "post_published",
-	IdempotencySource: "social.PostPublished.PostID",
+	IdempotencySource: "social.PostVisible.PostID",
 	IdempotencyKey:    func(p PostPublishedParams) string { return p.PostID.String() },
 	OccurredAt:        func(p PostPublishedParams) time.Time { return p.OccurredAt },
 	Broadcast: &Broadcast[PostPublishedParams]{

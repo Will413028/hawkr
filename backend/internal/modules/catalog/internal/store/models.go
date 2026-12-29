@@ -164,7 +164,6 @@ type CatalogProductView struct {
 
 type CatalogRestockQueue struct {
 	SkuID        uuid.UUID
-	Seq          int64
 	DueAt        time.Time
 	ClaimedUntil *time.Time
 	ClaimToken   *uuid.UUID

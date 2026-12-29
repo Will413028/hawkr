@@ -70,7 +70,6 @@
   - 實測後端收到的訪客 IP（影響未登入限流與瀏覽去重）：經 Vercel 轉送後若不是訪客 IP，讓瀏覽打點改經 website 伺服器以來源簽章轉送，並重看未登入限流。觸發：第一次部署。
   - 證據圖片的小尺寸副本（現在縮圖載入原圖）。觸發：審查人員反映載入慢，或量到單頁超過 50 MB。
   - 「快照引用到快照內容」的讀取分派在後台有四份，合併成一份。觸發：新增第七種擁有者。
-  - 店家恢復公開後不補到貨通知。觸發：步驟 11d 開工時一併評估。
   - 第一次實際部署。觸發：階段 C 的 IDENTITY 換 uuid、`v1alpha1` 改 `v1`、migration baseline 完成。
 
 ## 步驟
@@ -345,8 +344,8 @@
     - 重新比對的處置：無人確認的自動下架與只有待審的，沒有其他命中就撤銷或作廢，仍有命中就換成新的命中；已確認的重開待審；已被人處理的不動。
   - 消費端：`rg -n 'registerFingerprints|registerSnapshot|contentmatch\.Register' backend/internal/modules`；`rg -n 'ContentTakedownInput|CaseTakedownSpec|ResolveMatchReviewRequest|DecideAppealRequest|RevokeMeasureRequest' api/hawkr/admin`；`rg -n 'createMeasure|resolveMatchReview|decideCase|decideAppeal|revokeMeasure|secureAssetId' admin/src`
 - [ ] **11d. 買家看得到才通知**（被擋於：無；ADR 同 11c）
-  - 範圍：（新）`social.posts` 記錄已通知追蹤者的時間；短週期工作找出買家看得到、發布未滿 7 天、還沒通知的貼文並發事件；（改）`notification` 改訂閱該事件，`PostPublished` 只留給稽核；（改）商品解除扣住或下架時重新排到貨通知。
-  - 驗收：扣住的貼文放行後才通知，而且只有一次；店家不可公開時不通知，恢復後補上；超過 7 天不通知；看不到的期間補貨，解除後會收到到貨通知。mutation：拿掉可見條件、拿掉已通知的檢查、拿掉重新排程，各要失敗。
+  - 範圍（ADR `docs/adr/2026-12-30-notices-follow-current-visibility.md`）：（新）`social.posts.followers_notified_at`，每分鐘找出買家看得到、發布未滿 7 天、還沒通知的貼文並發 `PostVisible`；`notification` 改訂閱它，`PostPublished` 只留給稽核；（改）`catalog.restock_run` 每次先從訂閱與現況排入到貨通知，涵蓋解除扣住、解除下架與店家恢復；（刪）`StockIncreased`、`ProductActivated`、`restock_queue.seq`。
+  - 驗收：扣住的貼文放行後才通知，而且只有一次；店家不可公開時不通知，恢復後補上；超過 7 天不通知；看不到的期間補貨，解除扣住、解除下架、店家恢復後各通知一次。mutation：拿掉可見條件、已通知的檢查、7 天上限、可買條件、排入這一步、失敗列每輪重設，各要失敗。
 - [ ] **12. 鎖分級與鎖順序重排**（被擋於：步驟 9、11、11d）
   - 範圍：依步驟 6 的呼叫點分類：非金錢、非法律義務的呼叫點拿掉同步鎖，改成寫入時檢查加 `StoreRetired`／`BuyerDeleted` 訂閱者清理，讀取以擁有者發布的介面過濾；`internal/platform/lockorder` 依新的模組地圖重排一次；（新）arch 測試：公開的鎖方法只能被清單內的流程呼叫。
   - 消費端：`module-map.csv` 的 `lock` 列；`rg -n "LockAccount|LockActive|LockNotClosed|LockNotRetired|LockOpen|LockForDeletion|LockProduct|LockStore" backend/internal/modules`

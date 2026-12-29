@@ -214,8 +214,8 @@ func (m *Module) OnPostLiked(ctx context.Context, e social.PostLiked) error {
 	return m.intake.OnPostLiked(ctx, e)
 }
 
-func (m *Module) OnPostPublished(ctx context.Context, e social.PostPublished) error {
-	return m.intake.OnPostPublished(ctx, e)
+func (m *Module) OnPostVisible(ctx context.Context, e social.PostVisible) error {
+	return m.intake.OnPostVisible(ctx, e)
 }
 
 func (m *Module) OnSellerFollowed(ctx context.Context, e buyer.SellerFollowed) error {

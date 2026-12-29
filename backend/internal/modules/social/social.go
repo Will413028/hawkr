@@ -728,5 +728,5 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 }
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
-	return slices.Concat(purge.PeriodicJobs(), stats.PeriodicJobs(), evidence.PeriodicJobs())
+	return slices.Concat(purge.PeriodicJobs(), stats.PeriodicJobs(), evidence.PeriodicJobs(), post.PeriodicJobs())
 }

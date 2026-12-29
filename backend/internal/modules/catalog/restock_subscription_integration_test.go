@@ -116,8 +116,7 @@ func TestRestockNotifiesEverySubscriberExactlyOncePerSKU(t *testing.T) {
 	f.subscribe(second.id, p.ID, medium)
 
 	f.setStock(storeID, small, 5, 0)
-	f.advance(time.Hour)
-	f.drain()
+	f.cycle()
 	f.arm(small)
 	f.drain()
 
@@ -149,6 +148,7 @@ func TestRestockNotificationBatchesCommitSeparatelyWithTheirEvents(t *testing.T)
 	const subscribers = 2*model.MaxRestockBatch + 5
 	f.exec(`INSERT INTO catalog.restock_subscriptions (buyer_id, sku_id, product_id, created_at) SELECT g, $1, $2, $3 FROM generate_series(1, $4::int) g`, sku, p.ID, f.clock(), subscribers)
 	f.setStock(storeID, sku, 5, 0)
+	f.drain()
 	f.advance(time.Hour)
 
 	calls := 0
@@ -180,6 +180,7 @@ func TestRestockBatchWithoutProgressFails(t *testing.T) {
 	f.subscribe(free.id, p.ID, sku)
 	f.subscribe(locked.id, p.ID, sku)
 	f.setStock(storeID, sku, 5, 0)
+	f.drain()
 	f.advance(time.Hour)
 
 	tx, err := f.d.Pool().Begin(f.ct)
@@ -220,8 +221,7 @@ func TestClosedBuyersAreNeitherNotifiedNorListedAndCannotSubscribe(t *testing.T)
 		t.Fatalf("unsubscribe by a closed buyer: %v", err)
 	}
 	f.setStock(storeID, sku, 5, 0)
-	f.advance(time.Hour)
-	f.drain()
+	f.cycle()
 	if len(f.rn.notified) != 1 || f.rn.notified[0].BuyerID != open.id {
 		t.Fatalf("notified=%+v", f.rn.notified)
 	}

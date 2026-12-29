@@ -85,7 +85,7 @@ func setupContent(t *testing.T, missing map[int64]bool) *fixture {
 	events.Subscribe[social.CommentLiked](bus, m.OnCommentLikedBuyerAuthor)
 	events.Subscribe[social.CommentLiked](bus, m.OnCommentLikedStoreAuthor)
 	events.Subscribe[social.PostLiked](bus, m.OnPostLiked)
-	events.Subscribe[social.PostPublished](bus, m.OnPostPublished)
+	events.Subscribe[social.PostVisible](bus, m.OnPostVisible)
 	events.Subscribe[buyer.SellerFollowed](bus, m.OnSellerFollowed)
 	events.Subscribe[catalog.RestockTargeted](bus, m.OnRestockTargeted)
 	events.Subscribe[review.ReviewCreated](bus, m.OnReviewCreated)
@@ -146,7 +146,7 @@ func TestEachContentEventReachesItsRecipient(t *testing.T) {
 				return events.Publish(ctx, f.bus, e)
 			case social.PostLiked:
 				return events.Publish(ctx, f.bus, e)
-			case social.PostPublished:
+			case social.PostVisible:
 				return events.Publish(ctx, f.bus, e)
 			case buyer.SellerFollowed:
 				return events.Publish(ctx, f.bus, e)
@@ -174,7 +174,7 @@ func TestEachContentEventReachesItsRecipient(t *testing.T) {
 		{"store_followed", w.ownerAccount, buyer.SellerFollowed{EventID: uuid.NewV7(), OccurredAt: now, StoreID: w.storeID, BuyerID: w.buyerB}},
 		{"review_created", w.ownerAccount, review.ReviewCreated{EventID: uuid.NewV7(), OccurredAt: now, ReviewID: uuid.NewV7(), BuyerID: w.buyerB, StoreID: w.storeID, ProductID: uuid.UUID{15: 11}}},
 		{"product_restocked", w.buyerAAccount, catalog.RestockTargeted{EventID: uuid.NewV7(), OccurredAt: now, BuyerID: w.buyerA, ProductID: uuid.UUID{15: 11}, SKUID: uuid.UUID{15: 21}, ProductName: "Apple", ImageKey: "public/apple"}},
-		{"post_published_item", followerAccount, social.PostPublished{EventID: uuid.NewV7(), OccurredAt: now.Add(time.Hour), PostID: post, StoreID: w.storeID}},
+		{"post_published_item", followerAccount, social.PostVisible{EventID: uuid.NewV7(), OccurredAt: now.Add(time.Hour), PostID: post, StoreID: w.storeID}},
 	}
 	for _, c := range cases {
 		f.publishEvent(t, pub(c.event))
@@ -258,7 +258,7 @@ func TestFollowedStorePostFansOutToFollowersOnly(t *testing.T) {
 		}
 	}
 	f.publishEvent(t, func(ctx context.Context) error {
-		return events.Publish(ctx, f.bus, social.PostPublished{EventID: uuid.NewV7(), OccurredAt: contentBase.Add(time.Hour), PostID: uuid.NewV7(), StoreID: w.storeID})
+		return events.Publish(ctx, f.bus, social.PostVisible{EventID: uuid.NewV7(), OccurredAt: contentBase.Add(time.Hour), PostID: uuid.NewV7(), StoreID: w.storeID})
 	})
 	for i, a := range accounts {
 		want := 1
@@ -318,7 +318,7 @@ func TestRepublishingAPostDoesNotNotifyFollowersAgain(t *testing.T) {
 	post := uuid.NewV7()
 	for i := range 2 {
 		f.publishEvent(t, func(ctx context.Context) error {
-			return events.Publish(ctx, f.bus, social.PostPublished{EventID: uuid.NewV7(), OccurredAt: contentBase.Add(time.Hour * time.Duration(i+1)), PostID: post, StoreID: w.storeID})
+			return events.Publish(ctx, f.bus, social.PostVisible{EventID: uuid.NewV7(), OccurredAt: contentBase.Add(time.Hour * time.Duration(i+1)), PostID: post, StoreID: w.storeID})
 		})
 	}
 	if n := f.typeCount(t, account, "post_published_item"); n != 1 {
