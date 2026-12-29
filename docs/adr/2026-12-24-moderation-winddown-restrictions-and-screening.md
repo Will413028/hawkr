@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will，2026-12-24）；細化 `2026-12-23-module-boundaries-by-writer-and-transaction.md` 的「頂層信任與安全模組」與「流程模組」。各搬遷步驟完成時，另以整併的 ADR 取代 `2026-12-06-seller-governance-consolidated.md`、`2026-10-29-account-suspension-and-moderation.md`、`2026-12-14-content-match-repost-detection.md` 的對應段落；`2026-09-30-account-deletion-module.md` 已由 `2026-12-24-offboarding-process-manager-consolidated.md` 取代；買家限制存放由 `2026-12-28-moderation-owns-review-and-enforcement-consolidated.md` 取代；重複違規內容的處理由 `2026-12-29-hold-high-confidence-reposts-at-save.md` 取代 |
+| 狀態 | accepted（Will，2026-12-24）；細化 `2026-12-23-module-boundaries-by-writer-and-transaction.md` 的「頂層信任與安全模組」與「流程模組」。各搬遷步驟完成時，另以整併的 ADR 取代 `2026-12-06-seller-governance-consolidated.md`、`2026-10-29-account-suspension-and-moderation.md`、`2026-12-14-content-match-repost-detection.md` 的對應段落；`2026-09-30-account-deletion-module.md` 已由 `2026-12-24-offboarding-process-manager-consolidated.md` 取代；買家限制存放由 `2026-12-28-moderation-owns-review-and-enforcement-consolidated.md` 取代；重複違規內容的處理由 `2026-12-29-hold-high-confidence-reposts-at-save.md` 取代；登記保留與清除的互斥由 `2026-12-30-hold-registry-lock.md` 取代 |
 | 領域 | architecture |
 | 日期 | 2026-12-24 |
 | 影響範圍 | `seller`、`moderation`、`accountsuspension`、`accountdeletion`、`identity`、`buyer`、`catalog`、`social`、`review`、`im`、`ordering`、`backend/internal/platform/{contentmatch,preservation}`、`api/`、website、admin |

@@ -356,8 +356,9 @@
   - 子步驟（各自一次派工、審查與 CI；一個最多 5 個模組；每步同步模組規格、`AGENTS.md` 與守門測試）：
     - [x] 12-1 讀取過濾與補掃都已具備，直接拿掉：`review`（送出評價、評分重算）、`crm`、`im`、`assistant`、`cart`。
     - [x] 12-2 `catalog` 建立商品、`notification` 收件人與偏好、`imageai` 刪除額度、`procurement` 賣家側回價與結帳預覽改成不上鎖的讀取。
-    - [ ] 12-3 殘留清不掉或看得到的（被擋於：D23）：`social` 買家寫入、`notification` 裝置 token、`procurement` 買家側送出與發布詢價、`imageai` 用量與額度。
-    - [ ] 12-4 從程式列舉「匯出而且會鎖列的方法」與呼叫者並全部歸類（含 `coupon` 領券與發放、`moderation` 買家處分、`seller` 開店），arch 測試限定呼叫者；重量單一交易鎖到幾個模組。同時列舉讀 `retention.Gate` 後刪除或清除的每一處，核對讀保留之前是否已鎖住被保留的店家或帳號列（ADR `docs/adr/2026-12-24-moderation-winddown-restrictions-and-screening.md`），缺的補上；盤點已完成，做法等 D24；`im.erase_party` 讀保留與刪除證據分屬兩個交易，兩案都要併成一個。`coupon.Quote` 只讀卻對活動列上共享鎖，結帳試算改成不上鎖。`lockorder` 只在找到具體倒置時才改：它必須列出依賴表的每個模組，不會因此縮短。
+    - [ ] 12-3 `procurement` 買家側改成讀取時判斷後拿掉鎖（D23）；`social` 買家寫入、`notification` 裝置 token、`imageai` 用量與額度保留鎖，在 12-4b 列名。
+    - [ ] 12-4a 清除與登記依法保留共用一把鎖（D24）：`preservation` 取鎖、`im.erase_party` 併成一個交易、`lockorder` 追蹤認得這把鎖、拿掉 12-2 在 `notification` 補的帳號鎖。可和 12-3 平行。
+    - [ ] 12-4b（被擋於：12-3、12-4a）公開的狀態檢查鎖由 arch 測試列名呼叫者與理由（含 `coupon` 領券與發放、`moderation` 買家處分、`seller` 開店）；`coupon.Quote` 只讀卻對活動列上共享鎖，結帳試算改成不上鎖；重量單一交易鎖到幾個模組。`lockorder` 的模組順序只在找到具體倒置時才改：它必須列出依賴表的每個模組，不會因此縮短。
 - [ ] **13. 買家端 RPC 的擁有權宣告**（被擋於：無；可和 9–12 平行）
   - 範圍：（新）每支買家端 RPC 宣告「公開／本人／擁有某資源」之一，缺宣告時單體不能啟動；約 15 種解析函式收成一個；宣告為「擁有某資源」的每支 RPC 都要有「別人的 ID 會被拒絕」的測試，由一個測試比對宣告表與測試清單。
   - 消費端：`rg -n "rpc\.RequireAccount|CurrentBuyerID" backend/internal/httpapi`
@@ -405,13 +406,13 @@
 - **D11 被擋下的內容怎麼覆核**（已決 2026-12-29，Will）：不回錯誤、不另存；存檔時同步比對，高信心扣住不公開並走現有的自動下架與人工覆核，低信心照常公開並送人工，新增樣本時回掃且一律送人工，放行過的內容原樣重新上架不再命中；延遲門檻 50 毫秒。ADR：`docs/adr/2026-12-29-hold-high-confidence-reposts-at-save.md`。
 - **D12 違規樣本怎麼來、判錯怎麼修正、何時通知**（已決 2026-12-29，Will）：管理員選定違規圖片，自動下架不登記；判錯時選原因，樣本錯了就移除整張圖並重新比對；貼文第一次看得到才通知，限發布後 7 天。ADR：`docs/adr/2026-12-29-curated-violation-samples.md`。
 - **D22 樣本判錯時「同一張圖」怎麼認、怎麼修正**（已決 2026-12-29，Will 要求照業界最佳做法治本）：與判定重貼同一個門檻（17）；停用而不刪除，並記住這張圖沒有問題；管理員看圖確認一次。ADR：`docs/adr/2026-12-29-wrong-samples-are-disabled-with-memory.md`。
-- **D23 哪些狀態檢查可以拿掉鎖**（待 Will；只擋 12-3）：標準從「是不是金錢或法律義務」改成「晚到的一列會不會被讀取濾掉，而且有人清」。這和 ADR `docs/adr/2026-12-23-module-boundaries-by-writer-and-transaction.md` 的重新評估條件（殘留看得到又清不掉就恢復同步鎖）一致，ADR 只加修訂。PostgreSQL 外鍵對父列取的也是 `FOR KEY SHARE`；外鍵取代不了它，因為這裡檢查的是父列狀態。建議逐處決定：
+- **D23 哪些狀態檢查可以拿掉鎖**（已決 2026-12-30，Will：照建議；ADR `docs/adr/2026-12-23-module-boundaries-by-writer-and-transaction.md` 修訂 4）：標準從「是不是金錢或法律義務」改成「晚到的一列會不會被讀取濾掉，而且有人清」。這和 ADR `docs/adr/2026-12-23-module-boundaries-by-writer-and-transaction.md` 的重新評估條件（殘留看得到又清不掉就恢復同步鎖）一致，ADR 只加修訂。PostgreSQL 外鍵對父列取的也是 `FOR KEY SHARE`；外鍵取代不了它，因為這裡檢查的是父列狀態。建議逐處決定：
   - `social` 買家寫入：保留。讚數與留言數是預先算好的，讀取過濾救不了；`inactive_authors` 複本正確的條件是「同交易訂閱加這把鎖」，由測試守住。
   - `imageai` 用量與額度：保留。
   - `notification` 裝置 token：保留（帳號 `FOR SHARE`），它也擋停權後註冊。
   - `procurement` 買家側：刪掉 `requester_deactivated_at` 複本，賣家端直接讀 `buyer.pub_closed_buyers()`，run 開始前再查一次買家狀態；完成後九個入口與送出都改成不上鎖。
   - 替代方案：四處全部保留（`procurement` 的複本留著，漏寫沒有人補）；四處全部拿掉（要多做三套清理，清理落後時刪帳買家的留言仍公開）。
-- **D24 清除資料與登記依法保留怎樣互斥**（待 Will；只擋 12-4 的清除端部分）：ADR `docs/adr/2026-12-24-moderation-winddown-restrictions-and-screening.md` 要求清除端先鎖店家或帳號列再讀保留，43 處清除有 35 處沒做（`2026-12-23-architecture-review-fixes/hold-gate-inventory.md`，讀程式推得，未做並行實驗）。鎖換到的是「登記成功之後不再有資料被刪」；清除先完成時兩種做法資料都已不在。這個強度是自選的，不是已知的法規要求；選它是因為清除是硬刪，沒有緩衝區。
+- **D24 清除資料與登記依法保留怎樣互斥**（已決 2026-12-30，Will：照建議；ADR `docs/adr/2026-12-30-hold-registry-lock.md`）：ADR `docs/adr/2026-12-24-moderation-winddown-restrictions-and-screening.md` 要求清除端先鎖店家或帳號列再讀保留，43 處清除有 35 處沒做（`2026-12-23-architecture-review-fixes/hold-gate-inventory.md`，讀程式推得，未做並行實驗）。鎖換到的是「登記成功之後不再有資料被刪」；清除先完成時兩種做法資料都已不在。這個強度是自選的，不是已知的法規要求；選它是因為清除是硬刪，沒有緩衝區。
   - 建議：互斥收進 `preservation`，全系統一把交易層級 advisory lock。`HeldParties` 先取共享、再以下一句讀保留；登記店家或帳號保留（`PlaceSubject`）與延長（`SetUntil`、`SetIndefinite`）取獨占，都在 commit 前執行。解除與縮短不取。不逐對象上鎖：同一交易會分次查不同對象，排序管不住死結，一批也可能要數百把。
   - 配套：`im.erase_party` 讀保留與刪除併成一個交易；`lockorder` 追蹤認得這把鎖；改寫 `preservation` 是「全域最後一鎖」的規則（清除端取鎖後還會鎖業務列）；拿掉 12-2 在 `notification` 補的兩處帳號鎖；`CasesUnderAppeal` 改快照保留時先鎖快照列；寫新的 ADR。
   - 失效條件：清除批次太久會讓登記與後來的清除一起等，實作時先量批次時間，太久才改逐對象並規定一次取齊；清除端取共享鎖後去等登記端已鎖的列會死結，由 `db.InTx` 重試，要有並行測試。
@@ -445,7 +446,7 @@
 | 11b 重複違規內容分級 | 完成 | 本機檢查全過。`/code-review` 兩輪：第一輪 3 個發現（blocking 0）全修，存檔比對改設計後再審一輪，0 個發現。CI 的 integration 全過；存檔時間 95 百分位的增加：商品 2.0 毫秒、貼文 2.0 毫秒（門檻 50）。58 份受影響的 mutation 清單在 `59f6dbc2d` 全過，之後改到的 3 份在 `4c4d5c8f1` 重跑全過 | 高信心門檻的誤判率要用真實圖片量，上線前做 | `ba1049118`、`669ddcaba`、`59f6dbc2d`、`4c4d5c8f1` |
 | 11c 違規樣本由管理員選定 | 完成 | 開工設計審查 15 個發現（blocking 0），改進 11c-1 或寫回 11c-2、11c-3，1 個列成 D22（已決）。11c-1：單元測試、lint、vet、integration 編譯、admin 與 website 檢查；`/code-review` 一輪 2 個發現皆已修；CI 通過（integration `65e7303be`、mutation `9e8304d4f`、iOS 與前端 `879f3c0b0`） ；11c-2：本機檢查全過，`/code-review` 一輪 8 個發現皆已修；CI 通過（integration `f5b23b04c`；mutation 三份清單 55 個被抓到、0 個存活，1 個因型別改變編譯不過，已改寫待重跑） | 11c-3：`/code-review` 一輪 10 個發現皆已修，CI 通過（integration `1739f6bad`、mutation `5d9a6ae7a`）；iOS 的 CI 分不到 macOS 機器，`make -C ios check` 在本機通過（`1739f6bad`），UI 測試未跑；完成前設計審查 12 個發現（blocking 1）皆已修，CI 通過（integration `efce4ef28`、mutation `394676dc0`）；11c-1～11c-3 的畫面未在瀏覽器看過 | |
 | 11d 買家看得到才通知 | 完成 | 本機 20 項檢查；`/code-review` 3 個發現（blocking 0）：修 2、照原規則寫進 ADR 並補測試 1 | 回填 migration 沒在有資料的庫上跑過 | CI `366fdeda9`：integration 通過，mutation 本次改到的 5 份與另跑的 2 份全過 |
-| 12 鎖分級與重排 | 12-1、12-2 完成；12-3 等 D23；12-4 盤點完成，清除端等 D24 | 開工設計審查 13 個發現（blocking 3）：12 個改進計畫、1 個（鎖的分級標準）列成 D23 交 Will。12-1：本機 20 項檢查；`/code-review` 1 個發現已修（失去租約的佇列工作改成回復寫入）；CI `52664d13c` integration 通過，mutation 自動 5 份與加跑 6 份無存活。12-2：主 session 審查 1 個發現已修（清除前沒鎖帳號就讀依法保留，違反 ADR 2026-12-24），`/code-review` 1 個發現已修（兩個競態測試太早觸發）；CI `959e492d7` integration 通過，mutation 自動 7 份與加跑 8 份無存活 | | |
+| 12 鎖分級與重排 | 12-1、12-2 完成；12-3、12-4a 實作中 | 開工設計審查 13 個發現（blocking 3）：12 個改進計畫、1 個（鎖的分級標準）列成 D23 交 Will。12-1：本機 20 項檢查；`/code-review` 1 個發現已修（失去租約的佇列工作改成回復寫入）；CI `52664d13c` integration 通過，mutation 自動 5 份與加跑 6 份無存活。12-2：主 session 審查 1 個發現已修（清除前沒鎖帳號就讀依法保留，違反 ADR 2026-12-24），`/code-review` 1 個發現已修（兩個競態測試太早觸發）；CI `959e492d7` integration 通過，mutation 自動 7 份與加跑 8 份無存活 | | |
 | 13 買家端擁有權宣告 | 未開始 | | | |
 | 14 階段 C 寫成自己的計畫 | 未開始 | | | |
 | 15 部署產物 | 未開始 | | | |

@@ -2,12 +2,13 @@
 
 # ADR 索引
 
-共 186 份 ADR：現行有效 154 份、已取代 32 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 187 份 ADR：現行有效 155 份、已取代 32 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-30 | [清除資料與登記依法保留共用一把鎖](2026-12-30-hold-registry-lock.md) |  |
 | 2026-12-28 | [審查與處分的歸屬（整合版）：`moderation` 決定，狀態留在被影響的模組](2026-12-28-moderation-owns-review-and-enforcement-consolidated.md) | accepted（整併 2026-12-23 到 2026-12-27 已定案的決定，取代下表列出的舊段落，不新增決定） |
 | 2026-12-28 | [隱藏買家內容就是內容下架，存成同一種處分](2026-12-28-buyer-content-hides-are-content-takedowns.md) |  |
 | 2026-12-27 | [合併後的檢舉與案件規則，以及買家限制的確切範圍](2026-12-27-unified-moderation-case-rules.md) |  |
