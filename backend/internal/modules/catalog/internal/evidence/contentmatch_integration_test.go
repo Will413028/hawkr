@@ -68,6 +68,13 @@ func TestOnlyTheChosenDetectableImagesAreRegisteredWithTheirSnapshot(t *testing.
 	digest := sha256.Sum256(content)
 	var registered int
 	if err := database.InTx(t.Context(), func(ctx context.Context) error {
+		if _, err := database.Conn(ctx).Exec(ctx, `WITH category AS (
+			INSERT INTO catalog.categories (id, name, position) VALUES (uuidv7(), '{"zh-TW": "選圖測試"}', 0) RETURNING id
+		)
+		INSERT INTO catalog.products (id, store_id, category_id, title, status, min_price, max_price, currency, created_at, updated_at)
+		SELECT $1, 701, id, '商品', 'DRAFT', 100, 100, 'TWD', $2, $2 FROM category`, productID, at); err != nil {
+			return err
+		}
 		if _, err := service.q(ctx).InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{
 			ID: snapshotID, CaptureID: uuid.NewV7(), ProductID: productID, StoreID: 701,
 			CapturedAt: at, ContentVersion: 1, Content: content, ContentSha256: digest[:], CreatedAt: at,
