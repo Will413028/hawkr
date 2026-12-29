@@ -178,6 +178,9 @@ func TestMeasureRevokedAndEndedSkipTheAcceptedRequestDisposition(t *testing.T) {
 			t.Errorf("撤銷原因 %s：notified=%v", r, got)
 		}
 	}
+	if measureRevokedNotified(moderation.MeasureRevoked{Reason: moderation.RevokeAdminCorrection, ReplacedByMeasureID: uuid.MustParse("0190a000-0000-7000-8000-000000000004")}) {
+		t.Error("被新處分取代不是解除，不發措施已撤銷")
+	}
 	if measureEndedNotified(moderation.MeasureEnded{RequestID: uuid.MustParse("0190a000-0000-7000-8000-000000000003")}) {
 		t.Error("接受解除請求的結束不另發")
 	}

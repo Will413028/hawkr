@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"slices"
 	"strings"
 	"testing"
@@ -737,4 +739,108 @@ func TestWritesRequireTheCallersTransaction(t *testing.T) {
 			t.Errorf("%s outside a transaction: err=%v", name, err)
 		}
 	}
+}
+
+func TestAReleaseRecordLeavesOutDisabledSamples(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := t.Context()
+	disabled := f.register(t, uuid.NewV7(), 101, nil, nil, 1)
+	enabled := f.register(t, uuid.NewV7(), 101, nil, nil, 2)
+	candidates, err := f.module.Candidates(ctx, f.now, 101, contentkind.Product)
+	if err != nil || len(candidates) != 2 {
+		t.Fatalf("candidates = %+v, err = %v", candidates, err)
+	}
+	contentID := uuid.NewV7()
+	if err := f.database.InTx(ctx, func(ctx context.Context) error {
+		if _, err := f.module.DisableSamples(ctx, []uuid.UUID{disabled}, uuid.NewV7()); err != nil {
+			return err
+		}
+		i := slices.IndexFunc(candidates, func(c contentmatch.Candidate) bool { return c.ID == enabled })
+		event, err := f.module.RecordMatchEvent(ctx, contentmatch.MatchEventInput{
+			ContentKind: contentkind.Product, ContentID: contentID, Identity: "identity", OwnerAccountID: 101,
+			Entry: candidates[i], PDQDistance: 1, CreatedAt: f.now, ContentAssetID: uuid.NewV7(),
+		})
+		if err != nil {
+			return err
+		}
+		return f.module.RecordRelease(ctx, event.ID)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var released []uuid.UUID
+	rows, err := f.database.Conn(ctx).Query(ctx, "SELECT unnest(sample_ids) FROM contentmatch.match_releases WHERE content_id = $1", contentID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	released, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil || !slices.Equal(released, []uuid.UUID{enabled}) {
+		t.Fatalf("released = %v, err = %v; want only the enabled sample", released, err)
+	}
+}
+
+func TestViolatingImagesRegisterOnlyTheChosenDetectableOnesAndKeepExistingSamples(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := t.Context()
+	chosen, skipped, blurry := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	root := uuid.NewV7()
+	in := contentmatch.ViolatingImages{
+		SampleRegistration: contentaction.SampleRegistration{
+			MeasureID: uuid.NewV7(), DerivedFromMeasureID: &root, StoreID: 1, AccountID: 911, PrimaryCategory: policy.IPInfringement, OccurredAt: f.now,
+			Content: contentkind.ContentRef{Kind: contentkind.Product, ID: uuid.NewV7()},
+			Choice:  &contentaction.ImageChoice{AssetIDs: []uuid.UUID{chosen, blurry}},
+		},
+		Title: "商品", SnapshotID: uuid.NewV7(),
+		Images: []contentmatch.ViolatingImage{
+			{AssetID: chosen, Fingerprint: pdq.Hash{1}, Quality: 80, Detectable: true},
+			{AssetID: skipped, Fingerprint: pdq.Hash{2}, Quality: 80, Detectable: true},
+			{AssetID: blurry},
+		},
+	}
+	register := func() (registered int, err error) {
+		err = f.database.InTx(ctx, func(ctx context.Context) (err error) {
+			registered, err = f.module.RegisterViolating(ctx, in)
+			return err
+		})
+		return registered, err
+	}
+	if n, err := register(); err != nil || n != 1 {
+		t.Fatalf("registered = %d, err = %v; want only the chosen detectable image", n, err)
+	}
+	in.Choice = &contentaction.ImageChoice{AssetIDs: []uuid.UUID{skipped}}
+	if n, err := register(); err != nil || n != 1 {
+		t.Fatalf("registered = %d, err = %v", n, err)
+	}
+	if n := f.count(t, "SELECT count(*) FROM contentmatch.bank_entries"); n != 2 {
+		t.Fatalf("samples = %d; a registration that is not a reconfirmation must not touch existing samples", n)
+	}
+	in.Choice = &contentaction.ImageChoice{AssetIDs: []uuid.UUID{chosen, blurry}}
+	in.Reconfirmed = true
+	if n, err := register(); err != nil || n != 0 {
+		t.Fatalf("registered = %d, err = %v; want the kept sample left alone", n, err)
+	}
+	var assets []uuid.UUID
+	rows, err := f.database.Conn(ctx).Query(ctx, "SELECT asset_id FROM contentmatch.bank_entries")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if assets, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID]); err != nil || !slices.Equal(assets, []uuid.UUID{chosen}) {
+		t.Fatalf("assets = %v, err = %v", assets, err)
+	}
+	if n := f.count(t, "SELECT count(*) FROM contentmatch.bank_entries WHERE root_measure_id = $1", root); n != 1 {
+		t.Fatalf("samples of the root measure = %d, want 1", n)
+	}
+	in.Choice = &contentaction.ImageChoice{AssetIDs: []uuid.UUID{uuid.NewV7()}}
+	if _, err := register(); !errors.Is(err, contentaction.ErrImageNotInContent) {
+		t.Fatalf("an image of other content: %v", err)
+	}
+}
+
+func (f *fixture) count(t *testing.T, query string, args ...any) (n int) {
+	t.Helper()
+	if err := f.database.Conn(t.Context()).QueryRow(t.Context(), query, args...).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
 }

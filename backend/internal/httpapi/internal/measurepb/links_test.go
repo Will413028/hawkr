@@ -2,12 +2,12 @@ package measurepb
 
 import (
 	"context"
+	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
 
-	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
@@ -117,7 +117,7 @@ func TestAdminDetailCarriesTheFullBodyAndListsOnlyTheExcerpt(t *testing.T) {
 	for range moderation.ExcerptRunes + 5 {
 		long += "字"
 	}
-	ev[EvidenceKey{MeasureID: m.ID, Kind: c.Kind, ID: c.ID}] = Evidence{State: moderation.SnapshotCaptured, Body: long, AuthoredAt: evidenceAuthoredAt, Images: []*catalogpb.EvidenceImage{{ViewUri: "/v"}}}
+	ev[EvidenceKey{MeasureID: m.ID, Kind: c.Kind, ID: c.ID}] = Evidence{State: moderation.SnapshotCaptured, Body: long, AuthoredAt: evidenceAuthoredAt, Images: []*modpb.EvidenceImage{{ViewUri: "/v"}}}
 	m.Contents = []moderation.MeasureContent{c}
 	src := fakeLinks{evidence: ev}
 	detail, err := AdminMeasure(context.Background(), src, m)

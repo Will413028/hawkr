@@ -295,7 +295,8 @@ func (s *Service) DecideAppeal(ctx context.Context, measureID uuid.UUID, in sanc
 				if err := s.applyLift(ctx, q, lift, scope.lockedAccounts); err != nil {
 					return err
 				}
-				if after, err = s.revoke(ctx, q, plan, row, sanction.MeasureActor{AdminID: &adminID}, sanction.RevokeAppealAccepted, now, nil, lift.hooks(s, ownRows{request: decide})); err != nil {
+				plan.replacement = lift.replacing()
+				if after, err = s.revoke(ctx, q, plan, row, sanction.MeasureActor{AdminID: &adminID}, sanction.RevokeAppealAccepted, now, nil, ownRows{request: decide}); err != nil {
 					return err
 				}
 				if err := s.recordCorrection(ctx, q, lift, now); err != nil {

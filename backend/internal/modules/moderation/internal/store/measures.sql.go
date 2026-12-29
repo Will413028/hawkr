@@ -3570,12 +3570,13 @@ func (q *Queries) RevokeViolations(ctx context.Context, arg RevokeViolationsPara
 
 const setMeasureContentImages = `-- name: SetMeasureContentImages :execrows
 UPDATE moderation.measure_contents
-SET violating_asset_ids = $1::uuid[]
-WHERE measure_id = $2 AND content_kind = $3 AND content_id = $4
+SET violating_asset_ids = $1::uuid[], images_chosen_at = $2::timestamptz
+WHERE measure_id = $3 AND content_kind = $4 AND content_id = $5
 `
 
 type SetMeasureContentImagesParams struct {
 	AssetIds    []uuid.UUID
+	ChosenAt    time.Time
 	MeasureID   uuid.UUID
 	ContentKind string
 	ContentID   uuid.UUID
@@ -3584,6 +3585,7 @@ type SetMeasureContentImagesParams struct {
 func (q *Queries) SetMeasureContentImages(ctx context.Context, arg SetMeasureContentImagesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setMeasureContentImages,
 		arg.AssetIds,
+		arg.ChosenAt,
 		arg.MeasureID,
 		arg.ContentKind,
 		arg.ContentID,

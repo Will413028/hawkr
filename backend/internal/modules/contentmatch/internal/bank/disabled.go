@@ -114,8 +114,8 @@ func (s *Service) PriorClearances(ctx context.Context, accountID int64) ([]model
 	return out, nil
 }
 
-func (s *Service) ContentsMatchedBy(ctx context.Context, entryIDs []uuid.UUID, after contentkind.ContentRef, limit int32) ([]contentkind.ContentRef, error) {
-	rows, err := s.queries(ctx).ContentsMatchedByEntries(ctx, store.ContentsMatchedByEntriesParams{EntryIds: entryIDs, AfterKind: string(after.Kind), AfterID: after.ID, PageSize: limit})
+func (s *Service) ContentsAffectedBy(ctx context.Context, entryIDs []uuid.UUID, after contentkind.ContentRef, limit int32) ([]contentkind.ContentRef, error) {
+	rows, err := s.queries(ctx).ContentsAffectedByEntries(ctx, store.ContentsAffectedByEntriesParams{EntryIds: entryIDs, AfterKind: string(after.Kind), AfterID: after.ID, PageSize: limit})
 	if err != nil {
 		return nil, err
 	}
@@ -124,4 +124,16 @@ func (s *Service) ContentsMatchedBy(ctx context.Context, entryIDs []uuid.UUID, a
 		refs[i] = contentkind.ContentRef{Kind: contentkind.Kind(row.ContentKind), ID: row.ContentID}
 	}
 	return refs, nil
+}
+
+func (s *Service) DisabledSamplesOfContent(ctx context.Context, measureID uuid.UUID, ref contentkind.ContentRef) ([]model.Sample, error) {
+	rows, err := s.queries(ctx).DisabledEntriesOfContent(ctx, store.DisabledEntriesOfContentParams{MeasureID: measureID, ContentKind: string(ref.Kind), ContentID: ref.ID})
+	if err != nil {
+		return nil, err
+	}
+	samples := make([]model.Sample, len(rows))
+	for i, row := range rows {
+		samples[i] = sample(store.EnabledEntriesOfAccountsRow(row))
+	}
+	return samples, nil
 }

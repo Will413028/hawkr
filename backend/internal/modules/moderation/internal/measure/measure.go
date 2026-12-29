@@ -65,6 +65,7 @@ type ContentMatch interface {
 	SameImageSamples(context.Context, contentmatch.MatchEvent, []int64) (contentmatch.SameImageSamples, error)
 	SamplesDisabledBy(context.Context, uuid.UUID) ([]contentmatch.Sample, error)
 	SampleIDsOfMeasures(context.Context, []uuid.UUID) ([]uuid.UUID, error)
+	DisabledSamplesOfContent(context.Context, uuid.UUID, contentkind.ContentRef) ([]contentmatch.Sample, error)
 	DisableSamples(context.Context, []uuid.UUID, uuid.UUID) (int64, error)
 	EnableSamples(context.Context, uuid.UUID) ([]uuid.UUID, error)
 	RecordClearance(context.Context, contentmatch.Clearance) error

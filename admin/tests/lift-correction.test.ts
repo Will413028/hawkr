@@ -3,9 +3,9 @@ import test from "node:test";
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport } from "@connectrpc/connect";
-import { EvidenceImageSchema } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
 import {
 	CorrectionEntry,
+	EvidenceImageSchema,
 	LiftReason,
 	MeasureSchema,
 	SampleCorrectionSchema,
@@ -98,6 +98,85 @@ test("撤銷內容比對的處置要選解除原因；其他措施沒有這個�
 	await matched.unmount();
 });
 
+test("樣本都不在的判錯紀錄仍可撤回判定", async () => {
+	const sent: string[] = [];
+	const m = mount(
+		h(
+			ToastProvider,
+			null,
+			h(Corrections, {
+				corrections: [
+					create(SampleCorrectionSchema, {
+						id: "c3",
+						entry: CorrectionEntry.REVOKE,
+						reason: LiftReason.WRONG_SAMPLE,
+						canReactivate: true,
+					}),
+				],
+				onReactivate: async (id: string) => {
+					sent.push(id);
+				},
+			}),
+		),
+		transport(),
+	);
+	await m.render({ settle: false });
+	assert.equal(buttonNamed("重新啟用樣本"), undefined);
+	await clickElement(buttonNamed("撤回判定") as HTMLButtonElement);
+	await until(() => sent.length === 1, "撤回判定的請求");
+	assert.deepEqual(sent, ["c3"]);
+	await m.unmount();
+});
+
+test("解除對話框列出不會自動解除的直接下架，同一處分只列一次", async () => {
+	const measure = create(MeasureSchema, {
+		id: "m1",
+		liftReasonRequired: true,
+	});
+	const m = mount(
+		h(RevokeDialog, { measure, onClose: () => {}, onConfirm: async () => {} }),
+		createRouterTransport(({ service }) => {
+			service(ModerationAdminService, {
+				listSameImageSamples: () => ({
+					samples: [
+						{
+							id: "s1",
+							sourceMeasureId: "direct",
+							sourceMeasureNeedsReview: true,
+						},
+						{
+							id: "s2",
+							sourceMeasureId: "direct",
+							sourceMeasureNeedsReview: true,
+						},
+						{ id: "s3", sourceMeasureId: "reopened" },
+					],
+				}),
+			} as never);
+		}),
+	);
+	await m.render({ settle: false });
+	const radio = [...dom.window.document.querySelectorAll("label")]
+		.find((l) => l.textContent === "樣本錯了")
+		?.querySelector("input");
+	assert.ok(radio);
+	await clickElement(radio);
+	await until(
+		() =>
+			bodyText().includes(
+				"以下處分是由管理員直接下架，不會自動解除，請逐一檢查。",
+			),
+		"直接下架的清單",
+	);
+	assert.deepEqual(
+		[
+			...dom.window.document.querySelectorAll('a[href^="/admin/measures/"]'),
+		].map((a) => a.getAttribute("href")),
+		["/admin/measures/direct"],
+	);
+	await m.unmount();
+});
+
 test("判錯紀錄：只有可重新啟用的紀錄有按鈕，按下送出紀錄 ID", async () => {
 	const sent: string[] = [];
 	const corrections = [
@@ -107,6 +186,7 @@ test("判錯紀錄：只有可重新啟用的紀錄有按鈕，按下送出紀�
 			reason: LiftReason.WRONG_SAMPLE,
 			disabledSampleCount: 2,
 			canReactivate: true,
+			reactivatableSampleCount: 2,
 		}),
 		create(SampleCorrectionSchema, {
 			id: "c2",

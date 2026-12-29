@@ -180,8 +180,12 @@ func (m *Module) PriorClearances(ctx context.Context, accountID int64) ([]PriorC
 	return m.bank.PriorClearances(ctx, accountID)
 }
 
-func (m *Module) ContentsMatchedBy(ctx context.Context, entryIDs []uuid.UUID, after contentkind.ContentRef, limit int32) ([]contentkind.ContentRef, error) {
-	return m.bank.ContentsMatchedBy(ctx, entryIDs, after, limit)
+func (m *Module) ContentsAffectedBy(ctx context.Context, entryIDs []uuid.UUID, after contentkind.ContentRef, limit int32) ([]contentkind.ContentRef, error) {
+	return m.bank.ContentsAffectedBy(ctx, entryIDs, after, limit)
+}
+
+func (m *Module) DisabledSamplesOfContent(ctx context.Context, measureID uuid.UUID, ref contentkind.ContentRef) ([]Sample, error) {
+	return m.bank.DisabledSamplesOfContent(ctx, measureID, ref)
 }
 
 func (m *Module) SampleScope(ctx context.Context, measureID uuid.UUID) (SampleScope, error) {

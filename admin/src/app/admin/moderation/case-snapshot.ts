@@ -1,13 +1,13 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type {
 	EvidenceBlock,
-	EvidenceImage,
 	EvidenceSku,
-	EvidenceSnapshot,
 } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
+import type { EvidenceImage } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import type {
 	ChatContextMessage,
 	ChatSnapshot,
+	ProductSnapshot,
 	ReportedContentSnapshot,
 	StoreSnapshot,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
@@ -80,12 +80,19 @@ function blockText(block: EvidenceBlock): string {
 	}
 }
 
-function descriptionField(blocks: readonly EvidenceBlock[]): SnapshotField {
+function descriptionField(
+	blocks: readonly EvidenceBlock[],
+	images: readonly EvidenceImage[],
+): SnapshotField {
+	const viewable = new Map(
+		images.map((image) => [image.originalAssetId, image]),
+	);
 	const label = "商品描述";
 	const parts: SnapshotPart[] = [];
 	for (const block of blocks) {
 		if (block.block.case === "image") {
-			parts.push([block.block.value]);
+			const image = viewable.get(block.block.value.originalAssetId);
+			if (image) parts.push([image]);
 			continue;
 		}
 		const text = blockText(block);
@@ -116,7 +123,12 @@ function skuText(sku: EvidenceSku): string {
 		: `${name}：${price}`;
 }
 
-function productSnapshot(product: EvidenceSnapshot): SnapshotView {
+function productSnapshot({
+	snapshot: product,
+	gallery,
+	descriptionImages,
+}: ProductSnapshot): SnapshotView {
+	if (!product) return { title: "商品", context: [], fields: [] };
 	return {
 		title: "商品",
 		context: [],
@@ -126,8 +138,8 @@ function productSnapshot(product: EvidenceSnapshot): SnapshotView {
 			{ label: "店家", value: product.storeId },
 			{ label: "類別 ID", value: dash(product.categoryId) },
 			{ label: "價格", value: priceRange(product.minPrice, product.maxPrice) },
-			imagesField("商品圖片", product.gallery),
-			descriptionField(product.description),
+			imagesField("商品圖片", gallery),
+			descriptionField(product.description, descriptionImages),
 			{
 				label: "規格",
 				value: dash(

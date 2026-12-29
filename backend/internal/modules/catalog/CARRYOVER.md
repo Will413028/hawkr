@@ -29,6 +29,7 @@ product-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 | 商品與 SKU 的幣別（`products.currency`、`product_skus.currency`）取寫入當下店家的目前幣別（`internal/product/product.go` 的建立與更新），並驗證 SKU 與商品同幣別 | 價格要有幣別，且與店家結算幣別一致 | 成立：`stores.currency` 只在建店時寫入，沒有改幣別的操作，店家目前幣別與已存商品的幣別相同 | 金額帶自己的幣別；店家改結算幣別時重新定價 | 沿用（過渡）；新增改店家幣別的操作，或幣別表 accepted 加入第二個幣別時重新評估：新增改幣別操作時一併處理該店既有商品與 SKU；幣別表有第二個幣別後，商品幣別以賣家輸入為準並驗證在店家可用幣別內 |
 | 依法保留的帳號查詢同時注入買家與店家（`accountParties`） | 保留規則要把宣告的對象換成帳號 | 不成立：catalog 只宣告店家 | 只注入用得到的依賴 | `Deps.StoreAccounts` 接 `seller.AccountLookup`；規則宣告了沒接的對象時 `Split` 回錯誤 |
 | 讀取時 join seller 發布的下架與待審函式（`pub_*`） | 內容是否公開取決於 seller 的處分與待審 | 不成立：讓擁有內容的模組往下讀上層模組的表 | 內容服務自己保存可見性狀態，由處分事件更新（Meta、YouTube 的內容狀態） | 本模組自己存 `content_takedowns`（由 `moderation` 在措施的同一交易直接呼叫寫入與刪除）與 `match_holds`（儲存時同步比對寫入）；ADR `docs/adr/2026-12-23-module-boundaries-by-writer-and-transaction.md` |
+| 重貼樣本的登記流程由本模組自己寫（讀快照、挑圖、對齊、逐張登記） | 管理員下架或確認時要把選定的圖登記成樣本 | 讀快照與轉成圖片清單成立；挑圖、對齊與登記參數不成立（與另一個擁有者相同） | 比對庫的寫入邏輯由比對服務擁有（推測） | 改：本模組只讀快照、轉圖片，呼叫 `contentmatch.RegisterViolating` |
 
 ## 傳輸層的沿用盤點
 

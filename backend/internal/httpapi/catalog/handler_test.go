@@ -781,8 +781,8 @@ func TestAdminGetEvidenceSnapshotReturnsTypedSnapshot(t *testing.T) {
 		t.Fatalf("快照內容錯誤：%+v", snapshot)
 	}
 	image := snapshot.GetDescription()[3].GetImage()
-	if image.GetSecureAssetId() != secureID.String() || image.GetViewUri() != "" || snapshot.GetGallery()[0].GetViewUri() != "" {
-		t.Fatalf("處置流程以外的快照不給圖片網址：%+v", snapshot)
+	if image.GetSecureAssetId() != secureID.String() {
+		t.Fatalf("快照圖片錯誤：%+v", snapshot)
 	}
 }
 

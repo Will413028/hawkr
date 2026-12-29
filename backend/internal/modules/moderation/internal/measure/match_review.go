@@ -27,55 +27,81 @@ import (
 )
 
 func (s *Service) AssessRepostInTx(ctx context.Context, in sanction.AssessRepostInput) (sanction.AssessRepostResult, error) {
+	q := store.New(s.d.DB.Conn(ctx))
+	parties, found, err := s.lockRepostSources(ctx, q, in)
+	if err != nil || !found {
+		return sanction.AssessRepostResult{Action: sanction.AssessActionNone}, err
+	}
+	if err := s.checkTarget(ctx, q, sanction.CreateMeasureInput{StoreID: in.StoreID}, parties.owner); err != nil {
+		return sanction.AssessRepostResult{}, err
+	}
+	return s.disposeRepost(ctx, q, parties, in, uuid.NewV7())
+}
+
+func (s *Service) replaceRepost(ctx context.Context, in sanction.AssessRepostInput, measureID uuid.UUID) (sanction.AssessRepostResult, error) {
+	q := store.New(s.d.DB.Conn(ctx))
+	parties, found, err := s.lockRepostSources(ctx, q, in)
+	if err != nil || !found {
+		return sanction.AssessRepostResult{Action: sanction.AssessActionNone}, err
+	}
+	return s.disposeRepost(ctx, q, parties, in, measureID)
+}
+
+type repostParties struct {
+	owner       seller.StoreStanding
+	root, entry store.ModerationMeasure
+}
+
+func (s *Service) lockRepostSources(ctx context.Context, q *store.Queries, in sanction.AssessRepostInput) (repostParties, bool, error) {
+	var none repostParties
 	if _, ok := db.TxFrom(ctx); !ok {
-		return sanction.AssessRepostResult{}, errors.New("seller: AssessRepostInTx requires the caller's transaction")
+		return none, false, errors.New("seller: AssessRepostInTx requires the caller's transaction")
 	}
 	if s.d.Calendar == nil {
-		return sanction.AssessRepostResult{}, errors.New("seller: AssessRepostInTx requires Calendar")
+		return none, false, errors.New("seller: AssessRepostInTx requires Calendar")
 	}
 	if s.d.ContentMatch == nil {
-		return sanction.AssessRepostResult{}, errors.New("seller: AssessRepostInTx requires ContentMatch")
+		return none, false, errors.New("seller: AssessRepostInTx requires ContentMatch")
 	}
 	if err := validateAssessRepost(in); err != nil {
-		return sanction.AssessRepostResult{}, err
+		return none, false, err
 	}
 	if contentmatch.Classify(in.PDQDistance, in.TitleJaccard) == contentmatch.MatchConfidenceNone {
-		return sanction.AssessRepostResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "match confidence does not qualify for review")
+		return none, false, apperr.DeveloperOnly(apperr.KindInvalidInput, "match confidence does not qualify for review")
 	}
-	q := store.New(s.d.DB.Conn(ctx))
 	owner, err := s.d.Stores.StoreStanding(ctx, in.StoreID)
 	if err != nil {
-		return sanction.AssessRepostResult{}, err
+		return none, false, err
 	}
 	root, err := q.MeasureByID(ctx, in.Candidate.RootMeasureID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return sanction.AssessRepostResult{Action: sanction.AssessActionNone}, nil
+		return none, false, nil
 	}
 	if err != nil {
-		return sanction.AssessRepostResult{}, err
+		return none, false, err
 	}
 	entry, err := q.MeasureByID(ctx, in.Candidate.MeasureID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return sanction.AssessRepostResult{Action: sanction.AssessActionNone}, nil
+		return none, false, nil
 	}
 	if err != nil {
-		return sanction.AssessRepostResult{}, err
+		return none, false, err
 	}
 	if !repostSourceEnforced(root, entry) {
-		return sanction.AssessRepostResult{Action: sanction.AssessActionNone}, nil
+		return none, false, nil
 	}
 	if err := s.d.Stores.LockAccountStores(ctx, repostAccounts(owner, root, entry)); err != nil {
-		return sanction.AssessRepostResult{}, err
+		return none, false, err
 	}
 	ids := []uuid.UUID{root.ID, entry.ID}
 	slices.SortFunc(ids, func(a, b uuid.UUID) int { return a.Compare(b) })
 	ids = slices.Compact(ids)
 	locked, err := q.MeasuresByIDs(ctx, ids)
 	if err != nil {
-		return sanction.AssessRepostResult{}, err
+		return none, false, err
 	}
 	if !sameMeasureIDs(ids, measureIDs(locked)) {
-		return sanction.AssessRepostResult{Action: sanction.AssessActionNone}, nil
+		return none, false, nil
 	}
 	byID := make(map[uuid.UUID]store.ModerationMeasure, len(locked))
 	for _, row := range locked {
@@ -83,25 +109,24 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in sanction.AssessRepost
 	}
 	root, entry = byID[in.Candidate.RootMeasureID], byID[in.Candidate.MeasureID]
 	if !repostSourceEnforced(root, entry) {
-		return sanction.AssessRepostResult{Action: sanction.AssessActionNone}, nil
+		return none, false, nil
 	}
 	sampled, err := s.d.ContentMatch.SampleActive(ctx, in.Candidate.ID)
 	if err != nil {
-		return sanction.AssessRepostResult{}, err
+		return none, false, err
 	}
 	if !sampled {
-		return sanction.AssessRepostResult{Action: sanction.AssessActionNone}, nil
+		return none, false, nil
 	}
 	owner, err = s.d.Stores.StoreStanding(ctx, in.StoreID)
 	if err != nil {
-		return sanction.AssessRepostResult{}, err
+		return none, false, err
 	}
-	createInput := sanction.CreateMeasureInput{StoreID: in.StoreID}
-	if !in.Replacement {
-		if err := s.checkTarget(ctx, q, createInput, owner); err != nil {
-			return sanction.AssessRepostResult{}, err
-		}
-	}
+	return repostParties{owner: owner, root: root, entry: entry}, true, nil
+}
+
+func (s *Service) disposeRepost(ctx context.Context, q *store.Queries, parties repostParties, in sanction.AssessRepostInput, replacementID uuid.UUID) (sanction.AssessRepostResult, error) {
+	owner, root := parties.owner, parties.root
 	activeMeasureID, err := q.ActiveTakedownOfContent(ctx, store.ActiveTakedownOfContentParams{
 		ContentKind: string(in.Content.Kind), ContentID: in.Content.ID,
 	})
@@ -142,10 +167,10 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in sanction.AssessRepost
 	reviewID := uuid.NewV7()
 	evidenceRef := in.EvidenceRef
 	if takeDown {
-		created, err := s.createContentMatchInTx(ctx, sanction.CreateContentMatchMeasureInput{
+		created, err := s.insertContentMatch(ctx, sanction.CreateContentMatchMeasureInput{
 			MatchEventID: event.ID, StoreID: owner.StoreID, Statement: text.MeasureContentMatchAutoStatement().String(),
 			DerivedFromMeasureID: root.ID, Takedown: sanction.ContentTakedown{Contents: []sanction.TakedownContent{{ContentRef: in.Content, EvidenceRef: in.EvidenceRef}}},
-		}, true, in.Replacement)
+		}, replacementID)
 		if err != nil {
 			return sanction.AssessRepostResult{}, err
 		}
@@ -532,7 +557,8 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 					if err != nil {
 						return err
 					}
-					revoked, err := s.revoke(ctx, q, plan, target, sanction.MeasureActor{AdminID: &adminID}, sanction.RevokeAdminCorrection, now, &open, lift.hooks(s, ownRows{review: closeReview}))
+					plan.replacement = lift.replacing()
+					revoked, err := s.revoke(ctx, q, plan, target, sanction.MeasureActor{AdminID: &adminID}, sanction.RevokeAdminCorrection, now, &open, ownRows{review: closeReview})
 					if err != nil {
 						return err
 					}
@@ -542,17 +568,16 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 					}
 					resolvedMeasure = &measure
 				} else {
-					hooks := lift.hooks(s, ownRows{})
 					if err := s.d.Content.CloseMatchReview(ctx, closedNotice(open, sanction.MatchReviewReleased)); err != nil {
 						return err
 					}
-					if err := runOwnRows(ctx, hooks.afterRelease); err != nil {
+					if err := s.freezeReplacement(ctx, lift.replacing()); err != nil {
 						return err
 					}
 					if err := closeReview(ctx); err != nil {
 						return err
 					}
-					if err := runOwnRows(ctx, hooks.after); err != nil {
+					if err := s.placeReplacement(ctx, lift.replacing()); err != nil {
 						return err
 					}
 				}
@@ -653,7 +678,7 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 			Takedown:             &sanction.ContentTakedown{Contents: []sanction.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentKind, ID: review.ContentID}, EvidenceRef: evidenceRef, Images: in.Images}}},
 			DerivedFromMeasureID: &review.SourceMeasureID, Derivation: &derivation, AutomatedDetection: true,
 			AutomatedDecision: &automatedDecision,
-		}, nil, sanction.MeasureActor{AdminID: &adminID}, false, &lockedStore, nil, false)
+		}, nil, sanction.MeasureActor{AdminID: &adminID}, false, &lockedStore, nil)
 		if err != nil {
 			return nil, err
 		}

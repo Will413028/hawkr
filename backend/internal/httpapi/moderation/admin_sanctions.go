@@ -31,6 +31,7 @@ type Sanctions interface {
 	SameImageSamples(context.Context, moderation.SameImageSubject) ([]moderation.SameImageSample, error)
 	SampleCorrections(context.Context, uuid.UUID) ([]moderation.SampleCorrection, error)
 	ReviewSampleCorrections(context.Context, uuid.UUID) ([]moderation.SampleCorrection, error)
+	ViolatingImagesCleared(context.Context, uuid.UUID) (bool, error)
 	ReactivateSamples(context.Context, moderation.ReactivateSamplesInput) (moderation.SampleCorrection, error)
 	CorrectionStats(context.Context, time.Time, time.Time) (moderation.CorrectionStats, error)
 	PriorClearanceTimes(context.Context, int64, []contentaction.ImagePrint) (map[uuid.UUID]time.Time, error)

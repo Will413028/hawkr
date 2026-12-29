@@ -67,6 +67,16 @@ var (
 	ErrImageRepeated         = errors.New("contentaction: an image was chosen twice")
 )
 
+type ContentChangedError struct {
+	Content contentkind.ContentRef
+}
+
+func (e *ContentChangedError) Error() string {
+	return ErrContentChanged.Error() + ": " + string(e.Content.Kind) + " " + e.Content.ID.String()
+}
+
+func (e *ContentChangedError) Unwrap() error { return ErrContentChanged }
+
 type ImageChoice struct {
 	AssetIDs []uuid.UUID
 }

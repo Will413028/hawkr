@@ -6,6 +6,7 @@ import {
 	adminModerationLiftReason,
 	adminModerationLiftReasonHint,
 } from "@hawkr/ui-text/keys";
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/UI";
 import { documentSrc } from "@/lib/document-src";
@@ -16,6 +17,7 @@ import {
 	LIFT_REASON_LEGEND,
 	LIFT_REASON_OPTIONS,
 	type LiftForm,
+	MANUAL_SOURCES_TEXT,
 	NO_SAMPLES_TEXT,
 	SAME_IMAGE_CONFIRM_LABEL,
 	SAMPLE_IMAGE_GONE_TEXT,
@@ -86,6 +88,13 @@ function SameImageSamples({
 	}
 	if (!samples || !ids) return <p role="status">載入樣本中...</p>;
 	if (samples.length === 0) return <p>{NO_SAMPLES_TEXT}</p>;
+	const manualSources = [
+		...new Set(
+			samples
+				.filter((sample) => sample.sourceMeasureNeedsReview)
+				.map((sample) => sample.sourceMeasureId),
+		),
+	];
 	return (
 		<>
 			<ul className="evidence-images">
@@ -106,6 +115,20 @@ function SameImageSamples({
 					);
 				})}
 			</ul>
+			{manualSources.length > 0 && (
+				<div>
+					<p>{MANUAL_SOURCES_TEXT}</p>
+					<ul>
+						{manualSources.map((id) => (
+							<li key={id}>
+								<Link href={`/admin/measures/${id}`} target="_blank">
+									措施 {id}
+								</Link>
+							</li>
+						))}
+					</ul>
+				</div>
+			)}
 			<label style={CHOICE}>
 				<input
 					type="checkbox"

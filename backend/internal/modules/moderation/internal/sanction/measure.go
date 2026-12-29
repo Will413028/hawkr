@@ -810,6 +810,12 @@ func (m Measure) RevokeUnavailableReasons() []MeasureActionUnavailableReason {
 	return out
 }
 
+func LiftReasonRequired(kind MeasureKind, derivation *MeasureDerivation) bool {
+	return kind == MeasureContentTakedown && derivation != nil && *derivation == MeasureDerivationContentMatch
+}
+
+func (m Measure) LiftReasonRequired() bool { return LiftReasonRequired(m.Kind, m.Derivation) }
+
 func (m Measure) CanRevoke() bool { return len(m.RevokeUnavailableReasons()) == 0 }
 
 func (m Measure) CanRevokeFindings() bool {
@@ -1024,7 +1030,6 @@ type AssessRepostInput struct {
 	PDQDistance    int16
 	TitleJaccard   float64
 	ReviewOnly     bool
-	Replacement    bool
 	ContentAssetID uuid.UUID
 }
 
@@ -1317,6 +1322,8 @@ type MeasureRevoked struct {
 	MeasureID          uuid.UUID
 	StoreID, AccountID int64
 	Reason             RevokeReason
+
+	ReplacedByMeasureID uuid.UUID
 
 	Contents          []contentkind.ContentRef
 	EvidenceSnapshots map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef

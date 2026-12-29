@@ -12,29 +12,32 @@ import (
 	"uuid"
 )
 
-const contentsMatchedByEntries = `-- name: ContentsMatchedByEntries :many
-SELECT DISTINCT content_kind, content_id
-FROM contentmatch.match_events
-WHERE bank_entry_id = ANY($1::uuid[])
-  AND (content_kind, content_id) > ($2::text, $3::uuid)
+const contentsAffectedByEntries = `-- name: ContentsAffectedByEntries :many
+SELECT content_kind, content_id
+FROM (
+    SELECT e.content_kind, e.content_id FROM contentmatch.match_events e WHERE e.bank_entry_id = ANY($1::uuid[])
+    UNION
+    SELECT b.content_kind, b.content_id FROM contentmatch.bank_entries b WHERE b.id = ANY($1::uuid[])
+) AS affected
+WHERE (content_kind, content_id) > ($2::text, $3::uuid)
 ORDER BY content_kind, content_id
 LIMIT $4::int
 `
 
-type ContentsMatchedByEntriesParams struct {
+type ContentsAffectedByEntriesParams struct {
 	EntryIds  []uuid.UUID
 	AfterKind string
 	AfterID   uuid.UUID
 	PageSize  int32
 }
 
-type ContentsMatchedByEntriesRow struct {
+type ContentsAffectedByEntriesRow struct {
 	ContentKind string
 	ContentID   uuid.UUID
 }
 
-func (q *Queries) ContentsMatchedByEntries(ctx context.Context, arg ContentsMatchedByEntriesParams) ([]ContentsMatchedByEntriesRow, error) {
-	rows, err := q.db.Query(ctx, contentsMatchedByEntries,
+func (q *Queries) ContentsAffectedByEntries(ctx context.Context, arg ContentsAffectedByEntriesParams) ([]ContentsAffectedByEntriesRow, error) {
+	rows, err := q.db.Query(ctx, contentsAffectedByEntries,
 		arg.EntryIds,
 		arg.AfterKind,
 		arg.AfterID,
@@ -44,9 +47,9 @@ func (q *Queries) ContentsMatchedByEntries(ctx context.Context, arg ContentsMatc
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ContentsMatchedByEntriesRow{}
+	items := []ContentsAffectedByEntriesRow{}
 	for rows.Next() {
-		var i ContentsMatchedByEntriesRow
+		var i ContentsAffectedByEntriesRow
 		if err := rows.Scan(&i.ContentKind, &i.ContentID); err != nil {
 			return nil, err
 		}

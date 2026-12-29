@@ -80,7 +80,8 @@ func (s *Service) Revoke(ctx context.Context, in sanction.RevokeMeasureInput) (s
 			if err := s.applyLift(ctx, q, lift, scope.lockedAccounts); err != nil {
 				return err
 			}
-			revoked, err := s.revoke(ctx, q, plan, row, actor, in.Reason, now, nil, lift.hooks(s, ownRows{}))
+			plan.replacement = lift.replacing()
+			revoked, err := s.revoke(ctx, q, plan, row, actor, in.Reason, now, nil, ownRows{})
 			if err != nil {
 				return err
 			}
@@ -97,10 +98,8 @@ func (s *Service) Revoke(ctx context.Context, in sanction.RevokeMeasureInput) (s
 }
 
 type ownRows struct {
-	review       func(context.Context) error
-	request      func(context.Context) error
-	afterRelease func(context.Context) error
-	after        func(context.Context) error
+	review  func(context.Context) error
+	request func(context.Context) error
 }
 
 func runOwnRows(ctx context.Context, write func(context.Context) error) error {
@@ -436,6 +435,7 @@ func sameMeasureIDs(left, right []uuid.UUID) bool {
 }
 
 type revokePlan struct {
+	replacement     *replacement
 	rootFindings    []uuid.UUID
 	cascadeFindings []uuid.UUID
 	cascaded        []store.ModerationMeasure
@@ -504,8 +504,11 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 	if err != nil {
 		return row, err
 	}
-	if err := runOwnRows(ctx, rows.afterRelease); err != nil {
+	if err := s.freezeReplacement(ctx, plan.replacement); err != nil {
 		return row, err
+	}
+	if replacedBy := plan.replacement.replacedBy(); replacedBy != uuid.Nil() {
+		release.revoked[0].ReplacedByMeasureID = replacedBy
 	}
 	for _, m := range affected {
 		lifted := m
@@ -554,7 +557,7 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 			return revoked, err
 		}
 	}
-	return revoked, runOwnRows(ctx, rows.after)
+	return revoked, s.placeReplacement(ctx, plan.replacement)
 }
 
 func (s *Service) releaseContent(ctx context.Context, q *store.Queries, plan revokePlan, affected []store.ModerationMeasure, reason sanction.RevokeReason, released *store.ModerationMatchReview, now time.Time) (contentRelease, []preservationUpdate, error) {

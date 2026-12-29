@@ -44,7 +44,7 @@ func validateCorrection(in sanction.CorrectionInput) error {
 }
 
 func fromContentMatch(m store.ModerationMeasure) bool {
-	return m.Kind == string(sanction.MeasureContentTakedown) && m.Derivation != nil && *m.Derivation == string(sanction.MeasureDerivationContentMatch)
+	return sanction.LiftReasonRequired(sanction.MeasureKind(m.Kind), (*sanction.MeasureDerivation)(m.Derivation))
 }
 
 type rematchHit struct {
@@ -64,11 +64,10 @@ type liftPlan struct {
 	seen         []uuid.UUID
 	fallback     []int64
 	same         contentmatch.SameImageSamples
-	rematch      *rematchHit
+	replacement  *replacement
 	reviewOnly   bool
 	clearance    *uuid.UUID
 	correctionID uuid.UUID
-	evidence     contentkind.EvidenceSnapshotRef
 }
 
 func (p *liftPlan) wrongSample() bool {
@@ -81,26 +80,50 @@ func (p *liftPlan) also() lockAlso {
 		return also
 	}
 	also.accounts = slices.Clone(p.same.AccountIDs)
-	if p.rematch != nil {
-		also.accounts = append(also.accounts, p.rematch.account)
-		also.measures = slices.Clone(p.rematch.sources)
+	if p.replacement != nil {
+		also.accounts = append(also.accounts, p.replacement.hit.account)
+		also.measures = slices.Clone(p.replacement.hit.sources)
 	}
 	return also
 }
 
-func (p *liftPlan) hooks(s *Service, rows ownRows) ownRows {
-	if p == nil || p.rematch == nil {
-		return rows
+func (r *replacement) match() *rematchHit {
+	if r == nil {
+		return nil
 	}
-	rows.afterRelease = func(ctx context.Context) error {
-		evidence, err := s.freezeRematched(ctx, p.rematch)
-		p.evidence = evidence
-		return err
+	return r.hit
+}
+
+func (p *liftPlan) replacing() *replacement {
+	if p == nil {
+		return nil
 	}
-	rows.after = func(ctx context.Context) error {
-		return s.assessRematched(ctx, p.rematch, p.evidence, p.reviewOnly)
+	return p.replacement
+}
+
+type replacement struct {
+	hit        *rematchHit
+	reviewOnly bool
+	measureID  uuid.UUID
+	evidence   contentkind.EvidenceSnapshotRef
+}
+
+func newReplacement(hit *rematchHit, reviewOnly bool) *replacement {
+	if hit == nil {
+		return nil
 	}
-	return rows
+	return &replacement{hit: hit, reviewOnly: reviewOnly, measureID: uuid.NewV7()}
+}
+
+func (r *replacement) takesDown() bool {
+	return r != nil && !r.reviewOnly && contentmatch.Classify(r.hit.hit.PDQDistance, r.hit.hit.TitleJaccard) == contentmatch.MatchConfidenceHigh
+}
+
+func (r *replacement) replacedBy() uuid.UUID {
+	if !r.takesDown() {
+		return uuid.Nil()
+	}
+	return r.measureID
 }
 
 func (s *Service) prepareMeasureLift(ctx context.Context, entry sanction.CorrectionEntry, adminID *int64, in sanction.CorrectionInput, measureID uuid.UUID, revokeFindings bool) (*liftPlan, error) {
@@ -183,7 +206,8 @@ func (s *Service) completeLift(ctx context.Context, q *store.Queries, plan *lift
 	if err != nil {
 		return err
 	}
-	plan.rematch, err = s.rematch(ctx, q, contentkind.ContentRef{Kind: event.ContentKind, ID: event.ContentID}, excluded)
+	next, err := s.rematch(ctx, q, contentkind.ContentRef{Kind: event.ContentKind, ID: event.ContentID}, excluded)
+	plan.replacement = newReplacement(next, plan.reviewOnly)
 	return err
 }
 
@@ -258,23 +282,37 @@ func (s *Service) verifyRematch(ctx context.Context, q *store.Queries, r *rematc
 	return nil
 }
 
-func (s *Service) freezeRematched(ctx context.Context, r *rematchHit) (contentkind.EvidenceSnapshotRef, error) {
-	evidence, current, err := s.d.Content.FreezeMatched(ctx, r.ref, r.hit.Identity)
+func (s *Service) freezeReplacement(ctx context.Context, r *replacement) error {
+	if r == nil {
+		return nil
+	}
+	evidence, current, err := s.d.Content.FreezeMatched(ctx, r.hit.ref, r.hit.hit.Identity)
 	if err != nil {
-		return evidence, err
+		return err
 	}
 	if !current {
-		return evidence, errScopeChanged
+		return errScopeChanged
 	}
-	return evidence, nil
+	r.evidence = evidence
+	return nil
 }
 
-func (s *Service) assessRematched(ctx context.Context, r *rematchHit, evidence contentkind.EvidenceSnapshotRef, reviewOnly bool) error {
-	_, err := s.AssessRepostInTx(ctx, sanction.AssessRepostInput{
-		StoreID: r.hit.StoreID, Content: r.ref, Identity: r.hit.Identity, EvidenceRef: &evidence,
-		Candidate: r.hit.Candidate, PDQDistance: r.hit.PDQDistance, TitleJaccard: r.hit.TitleJaccard, ContentAssetID: r.hit.ContentAssetID, ReviewOnly: reviewOnly, Replacement: true,
-	})
-	return err
+func (s *Service) placeReplacement(ctx context.Context, r *replacement) error {
+	if r == nil {
+		return nil
+	}
+	hit := r.hit.hit
+	result, err := s.replaceRepost(ctx, sanction.AssessRepostInput{
+		StoreID: hit.StoreID, Content: r.hit.ref, Identity: hit.Identity, EvidenceRef: &r.evidence,
+		Candidate: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard, ContentAssetID: hit.ContentAssetID, ReviewOnly: r.reviewOnly,
+	}, r.measureID)
+	if err != nil {
+		return err
+	}
+	if r.takesDown() && result.Action != sanction.AssessActionAutoTakedown {
+		return errScopeChanged
+	}
+	return nil
 }
 
 func (s *Service) applyLift(ctx context.Context, q *store.Queries, p *liftPlan, lockedAccounts []int64) error {
@@ -295,7 +333,7 @@ func (s *Service) applyLift(ctx context.Context, q *store.Queries, p *liftPlan, 
 	if !slices.Equal(ids, p.seen) {
 		return samplesChanged()
 	}
-	if err := s.verifyRematch(ctx, q, p.rematch, lockedAccounts); err != nil {
+	if err := s.verifyRematch(ctx, q, p.replacement.match(), lockedAccounts); err != nil {
 		return err
 	}
 	p.correctionID = uuid.NewV7()
@@ -377,12 +415,14 @@ func (s *Service) ReassessContent(ctx context.Context, ref contentkind.ContentRe
 			return err
 		}
 		for _, review := range reviews {
-			event, err := s.d.ContentMatch.MatchEventByID(ctx, review.MatchEventID)
-			if err != nil {
-				return err
-			}
-			if !slices.Contains(disabled.ids(), event.BankEntryID) {
-				continue
+			if review.Status != string(sanction.MatchReviewConfirmed) {
+				event, err := s.d.ContentMatch.MatchEventByID(ctx, review.MatchEventID)
+				if err != nil {
+					return err
+				}
+				if !slices.Contains(disabled.ids(), event.BankEntryID) {
+					continue
+				}
 			}
 			if err := s.reassessReview(ctx, q, ref, review, disabled); err != nil {
 				return err
@@ -452,21 +492,17 @@ func (s *Service) reassessPending(ctx context.Context, q *store.Queries, ref con
 		if err := s.d.Content.CloseMatchReview(ctx, closedNotice(current, sanction.MatchReviewVoided)); err != nil {
 			return err
 		}
-		var evidence contentkind.EvidenceSnapshotRef
-		if next != nil {
-			if evidence, err = s.freezeRematched(ctx, next); err != nil {
-				return err
-			}
+		replacing := newReplacement(next, true)
+		if err := s.freezeReplacement(ctx, replacing); err != nil {
+			return err
 		}
 		now := s.now()
 		cause := string(sanction.MeasureSystemCauseContentMatch)
 		if _, err := q.CloseMatchReview(ctx, store.CloseMatchReviewParams{ID: current.ID, Status: string(sanction.MatchReviewVoided), SystemCause: &cause, Now: &now}); err != nil {
 			return err
 		}
-		if next != nil {
-			if err := s.assessRematched(ctx, next, evidence, true); err != nil {
-				return err
-			}
+		if err := s.placeReplacement(ctx, replacing); err != nil {
+			return err
 		}
 		return s.releaseReviewHold(ctx, current)
 	})
@@ -489,7 +525,7 @@ func (s *Service) reassessAutoTakedown(ctx context.Context, q *store.Queries, re
 	if err != nil {
 		return err
 	}
-	lift := &liftPlan{rematch: next}
+	replacing := newReplacement(next, false)
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
 		also := lockAlso{accounts: append(disabled.accounts(), review.AccountID)}
@@ -522,8 +558,9 @@ func (s *Service) reassessAutoTakedown(ctx context.Context, q *store.Queries, re
 		if err != nil {
 			return err
 		}
+		plan.replacement = replacing
 		cause := sanction.MeasureSystemCauseContentMatch
-		_, err = s.revoke(ctx, q, plan, row, sanction.MeasureActor{SystemCause: &cause}, sanction.RevokeAdminCorrection, now, nil, lift.hooks(s, ownRows{}))
+		_, err = s.revoke(ctx, q, plan, row, sanction.MeasureActor{SystemCause: &cause}, sanction.RevokeAdminCorrection, now, nil, ownRows{})
 		return err
 	})
 }
@@ -539,10 +576,6 @@ func pendingAppeal(ctx context.Context, q *store.Queries, measureID uuid.UUID) (
 }
 
 func (s *Service) reopenIfOnlyDisabled(ctx context.Context, q *store.Queries, ref contentkind.ContentRef, review store.ModerationMatchReview, target store.ModerationMeasure, disabled disabledSamples) error {
-	only, err := s.restsOnDisabledImages(ctx, q, ref, target, disabled.samples)
-	if err != nil || !only {
-		return err
-	}
 	source, err := q.MeasureByID(ctx, review.SourceMeasureID)
 	if err != nil {
 		return measureReadError(ctx, err)
@@ -564,6 +597,10 @@ func (s *Service) reopenIfOnlyDisabled(ctx context.Context, q *store.Queries, re
 		if current.Version != review.Version || locked[target.ID].Status != string(sanction.MeasureStatusEnforced) {
 			return errScopeChanged
 		}
+		chosen, all, err := s.chosenImagesDisabled(ctx, q, target.ID, *target.StoreID, ref, disabled.samples)
+		if err != nil || chosen == 0 || !all {
+			return err
+		}
 		opening := contentaction.ReviewOpening{ReviewID: current.ID, StoreID: current.StoreID, Content: ref}
 		if evidence := sanction.EvidenceRefOf(current.EvidenceOwnerKind, current.EvidenceSnapshotID); evidence != nil {
 			opening.EvidenceSnapshots = map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef{ref: *evidence}
@@ -576,25 +613,34 @@ func (s *Service) reopenIfOnlyDisabled(ctx context.Context, q *store.Queries, re
 	})
 }
 
-func (s *Service) restsOnDisabledImages(ctx context.Context, q *store.Queries, ref contentkind.ContentRef, target store.ModerationMeasure, samples []contentmatch.Sample) (bool, error) {
-	content, err := q.MeasureContentImages(ctx, store.MeasureContentImagesParams{MeasureID: target.ID, ContentKind: string(ref.Kind), ContentID: ref.ID})
+func (s *Service) chosenImagesDisabled(ctx context.Context, q *store.Queries, measureID uuid.UUID, storeID int64, ref contentkind.ContentRef, extra []contentmatch.Sample) (int, bool, error) {
+	content, err := q.MeasureContentImages(ctx, store.MeasureContentImagesParams{MeasureID: measureID, ContentKind: string(ref.Kind), ContentID: ref.ID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
+		return 0, false, nil
 	}
-	if err != nil || len(content.ViolatingAssetIds) == 0 {
-		return false, err
+	chosen := len(content.ViolatingAssetIds)
+	if err != nil || chosen == 0 {
+		return chosen, false, err
 	}
 	snapshot := sanction.EvidenceRefOf(content.EvidenceOwnerKind, content.EvidenceSnapshotID)
 	if snapshot == nil {
-		return false, nil
+		return chosen, false, nil
 	}
-	prints, err := s.d.Content.SnapshotPrints(ctx, *snapshot, ref, *target.StoreID)
+	own, err := s.d.ContentMatch.DisabledSamplesOfContent(ctx, measureID, ref)
+	if err != nil {
+		return chosen, false, err
+	}
+	samples := slices.Concat(own, extra)
+	if len(samples) == 0 {
+		return chosen, false, nil
+	}
+	prints, err := s.d.Content.SnapshotPrints(ctx, *snapshot, ref, storeID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
-		s.d.Logger.WarnContext(ctx, "repost: the evidence of a confirmed takedown is gone, leaving it", "measure_id", target.ID, "content_kind", ref.Kind, "content_id", ref.ID)
-		return false, nil
+		s.d.Logger.WarnContext(ctx, "repost: the evidence of a takedown is gone, leaving it", "measure_id", measureID, "content_kind", ref.Kind, "content_id", ref.ID)
+		return chosen, false, nil
 	}
 	if err != nil {
-		return false, err
+		return chosen, false, err
 	}
 	for _, assetID := range content.ViolatingAssetIds {
 		covered := slices.ContainsFunc(prints, func(p contentaction.ImagePrint) bool {
@@ -603,8 +649,32 @@ func (s *Service) restsOnDisabledImages(ctx context.Context, q *store.Queries, r
 			})
 		})
 		if !covered {
-			return false, nil
+			return chosen, false, nil
 		}
 	}
-	return true, nil
+	return chosen, true, nil
+}
+
+func (s *Service) restsOnlyOnDisabledImages(ctx context.Context, q *store.Queries, measure store.ModerationMeasure, extra []contentmatch.Sample) (bool, error) {
+	if measure.Status != string(sanction.MeasureStatusEnforced) || measure.Kind != string(sanction.MeasureContentTakedown) || measure.StoreID == nil {
+		return false, nil
+	}
+	_, err := q.MatchReviewOfMeasure(ctx, measure.ID)
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return false, err
+	}
+	contents, err := q.MeasureContentRefs(ctx, measure.ID)
+	if err != nil {
+		return false, err
+	}
+	found := false
+	for _, c := range contents {
+		ref := contentkind.ContentRef{Kind: contentkind.Kind(c.ContentKind), ID: c.ContentID}
+		chosen, all, err := s.chosenImagesDisabled(ctx, q, measure.ID, *measure.StoreID, ref, extra)
+		if err != nil || chosen > 0 && !all {
+			return false, err
+		}
+		found = found || chosen > 0
+	}
+	return found, nil
 }

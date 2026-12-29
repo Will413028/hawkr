@@ -16,6 +16,10 @@ type noMatches struct{}
 
 func (noMatches) Register(context.Context, contentmatch.Registration) error { return nil }
 
+func (noMatches) RegisterViolating(context.Context, contentmatch.ViolatingImages) (int, error) {
+	return 0, nil
+}
+
 func (noMatches) AlignContentSamples(context.Context, uuid.UUID, contentkind.Kind, uuid.UUID, []pdq.Hash, []contentkind.Kind) (contentmatch.SampleAlignment, error) {
 	return contentmatch.SampleAlignment{}, nil
 }

@@ -387,7 +387,9 @@ test("沒有處分的待審判樣本錯了之後，頁面列出紀錄並可重�
 			service(ModerationAdminService, {
 				getMatchReview: () => ({
 					review: { ...OPEN, status: MatchReviewStatus.RELEASED },
-					sampleCorrections: [{ id: "c1", canReactivate: true }],
+					sampleCorrections: [
+						{ id: "c1", canReactivate: true, reactivatableSampleCount: 1 },
+					],
 				}),
 				reactivateSamples: (req: Req) => {
 					sent.push(req);

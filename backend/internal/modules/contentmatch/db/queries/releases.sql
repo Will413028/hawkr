@@ -3,10 +3,10 @@ INSERT INTO contentmatch.match_releases AS r (content_kind, content_id, content_
 SELECT e.content_kind, e.content_id, e.content_identity, e.owner_account_id,
        ARRAY(
            SELECT b.id FROM contentmatch.bank_entries b
-           WHERE b.owner_account_id = e.owner_account_id AND e.content_kind = ANY(b.applicable_kinds)
+           WHERE b.owner_account_id = e.owner_account_id AND e.content_kind = ANY(b.applicable_kinds) AND b.disabled_at IS NULL
            UNION
            SELECT l.id FROM contentmatch.bank_entries l
-           WHERE l.linked_account_ids @> ARRAY[e.owner_account_id] AND e.content_kind = ANY(l.applicable_kinds)
+           WHERE l.linked_account_ids @> ARRAY[e.owner_account_id] AND e.content_kind = ANY(l.applicable_kinds) AND l.disabled_at IS NULL
        )::uuid[]
 FROM contentmatch.match_events e
 WHERE e.id = sqlc.arg(match_event_id)

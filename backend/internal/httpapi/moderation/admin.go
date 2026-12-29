@@ -18,7 +18,6 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	httpcatalog "github.com/Will413028/hawkr/backend/internal/httpapi/catalog"
-	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
@@ -566,7 +565,7 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 			return err
 		}
 		for _, x := range rows {
-			images := make([]*catalogpb.EvidenceImage, len(x.Content.Images))
+			images := make([]*adminpb.EvidenceImage, len(x.Content.Images))
 			for i, image := range x.Content.Images {
 				images[i] = evidencepb.Image(x.ID, image.OriginalAssetID, image.SecureAssetID, "", image.RepostDetectable())
 			}
@@ -580,7 +579,7 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 			return err
 		}
 		for _, x := range rows {
-			var avatar *catalogpb.EvidenceImage
+			var avatar *adminpb.EvidenceImage
 			if x.Content.Avatar != nil {
 				avatar = evidencepb.Image(x.ID, x.Content.Avatar.OriginalAssetID, x.Content.Avatar.SecureAssetID, "", false)
 			}
@@ -598,7 +597,7 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 				}}}
 				continue
 			}
-			images := make([]*catalogpb.EvidenceImage, len(x.Content.Images))
+			images := make([]*adminpb.EvidenceImage, len(x.Content.Images))
 			for i, image := range x.Content.Images {
 				images[i] = evidencepb.Image(x.ID, image.OriginalAssetID, image.SecureAssetID, "", false)
 			}
@@ -617,7 +616,7 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 			return err
 		}
 		for _, x := range rows {
-			images := make([]*catalogpb.EvidenceImage, len(x.Content.Images))
+			images := make([]*adminpb.EvidenceImage, len(x.Content.Images))
 			for i, image := range x.Content.Images {
 				images[i] = evidencepb.Image(x.ID, image.OriginalAssetID, image.SecureAssetID, "", false)
 			}
@@ -626,7 +625,7 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 				ConversationId: x.Content.ConversationID.String(), Seq: x.Content.Seq, Context: make([]*adminpb.ChatContextMessage, len(x.Content.Context)),
 			}
 			for i, m := range x.Content.Context {
-				contextImages := make([]*catalogpb.EvidenceImage, len(m.Images))
+				contextImages := make([]*adminpb.EvidenceImage, len(m.Images))
 				for j, image := range m.Images {
 					contextImages[j] = evidencepb.Image(x.ID, image.OriginalAssetID, image.SecureAssetID, "", false)
 				}
@@ -647,7 +646,19 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 			if err != nil {
 				return err
 			}
-			out[x.ID] = &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Product{Product: product}}
+			view := &adminpb.ProductSnapshot{Snapshot: product}
+			reviewImage := func(i catalog.EvidenceSnapshotImage) *adminpb.EvidenceImage {
+				return evidencepb.Image(x.ID, i.OriginalAssetID, i.SecureAssetID, i.Alt, i.RepostDetectable())
+			}
+			for _, item := range x.Content.Gallery {
+				view.Gallery = append(view.Gallery, reviewImage(item))
+			}
+			for _, block := range x.Content.Description {
+				if block.Image != nil {
+					view.DescriptionImages = append(view.DescriptionImages, reviewImage(*block.Image))
+				}
+			}
+			out[x.ID] = &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Product{Product: view}}
 		}
 	case "SELLER":
 		rows, err := h.owners.Seller.EvidenceSnapshotsByIDs(ctx, ids)

@@ -109,6 +109,12 @@ FROM contentmatch.bank_entries
 WHERE owner_account_id = ANY(sqlc.arg(account_ids)::bigint[]) AND disabled_at IS NULL
 ORDER BY id;
 
+-- name: DisabledEntriesOfContent :many
+SELECT id, measure_id, content_kind, content_id, owner_account_id, pdq_hash, snapshot_id, asset_id
+FROM contentmatch.bank_entries
+WHERE measure_id = sqlc.arg(measure_id) AND content_kind = sqlc.arg(content_kind) AND content_id = sqlc.arg(content_id) AND disabled_at IS NOT NULL
+ORDER BY id;
+
 -- name: EntryIDsOfMeasures :many
 SELECT id
 FROM contentmatch.bank_entries

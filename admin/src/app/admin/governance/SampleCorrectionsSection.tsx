@@ -14,6 +14,7 @@ import { staffTextOrUnknown } from "@/lib/ui-text";
 import { Section } from "./DetailBits";
 
 export const REACTIVATE_LABEL = "重新啟用樣本";
+export const WITHDRAW_LABEL = "撤回判定";
 
 interface Props {
 	corrections: readonly SampleCorrection[];
@@ -28,16 +29,22 @@ export default function SampleCorrectionsSection({
 	const { showToast } = useToast();
 	if (corrections.length === 0) return null;
 
-	const reactivate = async (id: string) => {
+	const reactivate = async ({
+		id,
+		reactivatableSampleCount,
+	}: SampleCorrection) => {
 		setPending(id);
 		try {
 			await onReactivate(id);
-			showToast("已重新啟用樣本", "success");
+			showToast(
+				reactivatableSampleCount > 0 ? "已重新啟用樣本" : "已撤回判定",
+				"success",
+			);
 		} catch (caught) {
 			showToast(
 				connectErrorText(
 					caught,
-					"重新啟用失敗，樣本沒有變動；請確認網路狀態後再試一次。",
+					"操作失敗，沒有任何變動；請確認網路狀態後再試一次。",
 				),
 				"error",
 			);
@@ -75,9 +82,11 @@ export default function SampleCorrectionsSection({
 							<Button
 								variant="outline"
 								disabled={pending !== null}
-								onClick={() => void reactivate(correction.id)}
+								onClick={() => void reactivate(correction)}
 							>
-								{REACTIVATE_LABEL}
+								{correction.reactivatableSampleCount > 0
+									? REACTIVATE_LABEL
+									: WITHDRAW_LABEL}
 							</Button>
 						)}
 					</li>

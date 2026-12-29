@@ -39,7 +39,7 @@ func requestDecidedIntent(e moderation.MeasureRequestDecided) (name string, para
 }
 
 func measureRevokedNotified(e moderation.MeasureRevoked) bool {
-	return e.Reason != moderation.RevokeAppealAccepted
+	return e.Reason != moderation.RevokeAppealAccepted && e.ReplacedByMeasureID == (uuid.UUID{})
 }
 
 func buyerMeasureEndedNotified(e moderation.BuyerMeasureEnded) bool {

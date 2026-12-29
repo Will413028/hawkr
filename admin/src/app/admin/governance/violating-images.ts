@@ -1,8 +1,10 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { ConnectError } from "@connectrpc/connect";
 import { factsFromError } from "@hawkr/api/connect/errors";
-import type { EvidenceImage } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
-import type { ViolatingImageSelectionSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import type {
+	EvidenceImage,
+	ViolatingImageSelectionSchema,
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import { documentSrc } from "@/lib/document-src";
 
 export const IMAGE_CHOICE_REQUIRED_TEXT =

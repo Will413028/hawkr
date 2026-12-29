@@ -59,6 +59,10 @@ func (*governanceModule) ReviewSampleCorrections(context.Context, uuid.UUID) ([]
 	return nil, nil
 }
 
+func (*governanceModule) ViolatingImagesCleared(context.Context, uuid.UUID) (bool, error) {
+	return false, nil
+}
+
 func (*governanceModule) SampleCorrections(context.Context, uuid.UUID) ([]moderation.SampleCorrection, error) {
 	return nil, nil
 }

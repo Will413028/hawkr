@@ -28,22 +28,15 @@ var pg *testdb.Server
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type catalogContentMatcher struct {
-	registrations []contentmatch.Registration
-	kept          []pdq.Hash
-	alignment     contentmatch.SampleAlignment
+	calls []contentmatch.ViolatingImages
 }
 
-func (m *catalogContentMatcher) Register(_ context.Context, registration contentmatch.Registration) error {
-	m.registrations = append(m.registrations, registration)
-	return nil
+func (m *catalogContentMatcher) RegisterViolating(_ context.Context, in contentmatch.ViolatingImages) (int, error) {
+	m.calls = append(m.calls, in)
+	return len(m.calls), nil
 }
 
-func (m *catalogContentMatcher) AlignContentSamples(_ context.Context, _ uuid.UUID, _ contentkind.Kind, _ uuid.UUID, keep []pdq.Hash, _ []contentkind.Kind) (contentmatch.SampleAlignment, error) {
-	m.kept = keep
-	return m.alignment, nil
-}
-
-func TestOnlyTheChosenDetectableImagesAreRegisteredWithTheirSnapshot(t *testing.T) {
+func TestSnapshotImagesAreHandedOverWithTheirSnapshot(t *testing.T) {
 	t.Parallel()
 	database := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "catalog", Dir: os.DirFS("../../db/migrations")}))
 	chosen, skipped, blurry := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
@@ -60,10 +53,9 @@ func TestOnlyTheChosenDetectableImagesAreRegisteredWithTheirSnapshot(t *testing.
 		t.Fatal(err)
 	}
 	matcher := &catalogContentMatcher{}
-	var retained, widened int
 	service := &Service{
 		db: database, contentmatch: matcher,
-		linkedIDs: func(context.Context, db.DBTX, int64) ([]int64, error) { return nil, nil }, newID: uuid.NewV7,
+		linkedIDs: func(context.Context, db.DBTX, int64) ([]int64, error) { return []int64{703}, nil }, newID: uuid.NewV7,
 	}
 	digest := sha256.Sum256(content)
 	var registered int
@@ -88,31 +80,21 @@ func TestOnlyTheChosenDetectableImagesAreRegisteredWithTheirSnapshot(t *testing.
 			Snapshot: contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerCatalog, SnapshotID: snapshotID},
 			Choice:   &contentaction.ImageChoice{AssetIDs: []uuid.UUID{chosen, blurry}},
 		}
-		if registered, err = service.RegisterViolatingImages(ctx, in); err != nil {
-			return err
-		}
-		if matcher.kept != nil {
-			t.Error("a new measure must not touch existing samples after its content is locked")
-		}
-		in.Reconfirmed = true
-		matcher.alignment = contentmatch.SampleAlignment{Retained: []pdq.Hash{{1}}}
-		if retained, err = service.RegisterViolatingImages(ctx, in); err != nil {
-			return err
-		}
-		matcher.alignment.Widened = true
-		widened, err = service.RegisterViolatingImages(ctx, in)
+		registered, err = service.RegisterViolatingImages(ctx, in)
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if registered != 1 || len(matcher.registrations) != 1 {
-		t.Fatalf("registered = %d, registrations = %d, want only the chosen detectable image", registered, len(matcher.registrations))
+	if registered != 1 || len(matcher.calls) != 1 {
+		t.Fatalf("registered = %d, calls = %d, want one hand over", registered, len(matcher.calls))
 	}
-	if retained != 0 || widened != 1 || !slices.Equal(matcher.kept, []pdq.Hash{{1}}) {
-		t.Fatalf("retained = %d, widened = %d, kept = %x; want a kept sample registered again only as a wider scope", retained, widened, matcher.kept)
+	call := matcher.calls[0]
+	want := []contentmatch.ViolatingImage{
+		{AssetID: chosen, Fingerprint: pdq.Hash{1}, Quality: sharp, Detectable: true},
+		{AssetID: skipped, Fingerprint: pdq.Hash{2}, Quality: sharp, Detectable: true},
+		{AssetID: blurry},
 	}
-	registration := matcher.registrations[0]
-	if registration.AssetID != chosen || registration.SnapshotID != snapshotID || registration.MeasureID != derivedMeasureID || registration.RootMeasureID != rootMeasureID || registration.ContentKind != contentkind.Product || len(registration.ApplicableKinds) != 2 || registration.ApplicableKinds[0] != contentkind.Product || registration.ApplicableKinds[1] != contentkind.Post {
-		t.Fatalf("registration = %+v", registration)
+	if call.SnapshotID != snapshotID || call.Title != "商品" || call.MeasureID != derivedMeasureID || call.RootMeasureID() != rootMeasureID || !slices.Equal(call.LinkedAccountIDs, []int64{703}) || !slices.Equal(call.Images, want) {
+		t.Fatalf("call = %+v", call)
 	}
 }

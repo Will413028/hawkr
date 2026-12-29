@@ -55,7 +55,7 @@ func ToAdminMeasure(m moderation.Measure) *modpb.Measure {
 		CanUpdateStatement: m.CanUpdateStatement(), CanExtend: m.CanExtend(), CanShorten: m.CanShorten(), CanEnd: m.CanEnd(),
 		CanRevoke: m.CanRevoke(), CanScheduleReview: m.CanScheduleReview(), CanDecideAppeal: m.CanDecideAppeal(),
 		CanDecideRemediation: m.CanDecideRemediation(), CanRevokeFindings: m.CanRevokeFindings(), StoreName: m.StoreName,
-		LiftReasonRequired:              liftReasonRequired(m),
+		LiftReasonRequired:              m.LiftReasonRequired(),
 		UpdateStatementUnavailabilities: toActionUnavailabilities(m, moderation.MeasureActionUpdateStatement),
 		ExtendUnavailabilities:          toActionUnavailabilities(m, moderation.MeasureActionExtend),
 		EndUnavailabilities:             toActionUnavailabilities(m, moderation.MeasureActionEnd),
@@ -184,10 +184,6 @@ func toAdminMeasures(items []moderation.Measure) []*modpb.Measure {
 		out[i] = ToAdminMeasure(m)
 	}
 	return out
-}
-
-func liftReasonRequired(m moderation.Measure) bool {
-	return m.Kind == moderation.MeasureContentTakedown && m.Derivation != nil && *m.Derivation == moderation.MeasureDerivationContentMatch
 }
 
 func requestEvidenceURI(requestID uuid.UUID, position int) string {

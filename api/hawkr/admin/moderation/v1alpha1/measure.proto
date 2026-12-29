@@ -16,7 +16,6 @@ import "google/protobuf/timestamp.proto";
 import "google/rpc/error_details.proto";
 import "google/api/field_info.proto";
 import "google/protobuf/field_mask.proto";
-import "hawkr/admin/catalog/v1alpha1/catalog.proto";
 
 // Evidence 是一張佐證（圖片或 PDF；詢問回覆的附件也是）。佐證是機敏檔：沒有圖片的 ID 與公開網址，只經 view_uri 讀，每次讀取都記錄。
 message Evidence {
@@ -132,7 +131,7 @@ message MatchReview {
 
 message MatchReviewSnapshot {
   string snapshot_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
-  repeated hawkr.admin.catalog.v1alpha1.EvidenceImage images = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated EvidenceImage images = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message MeasureActor {
@@ -258,7 +257,7 @@ message MeasureContentBody {
   hawkr.common.v1alpha1.SubjectKind kind = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
   string id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   string body = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
-  repeated hawkr.admin.catalog.v1alpha1.EvidenceImage images = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated EvidenceImage images = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // MeasureActionUnavailability 是 admin 此刻不能對措施做某個動作（改理由、延長、縮短、結束或撤銷）的一個原因。與對應方法的前置檢查是同一個規則
@@ -438,6 +437,15 @@ message TakedownContentInput {
   ViolatingImageSelection violating_images = 3;
 }
 
+message EvidenceImage {
+  string original_asset_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string secure_asset_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string alt = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string view_uri = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool repost_detectable = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp previous_clearance_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
 message ViolatingImageSelection {
   oneof choice {
     ViolatingImages images = 1;
@@ -513,6 +521,7 @@ message GetMeasureRequest {
 message GetMeasureResponse {
   Measure measure = 1;
   repeated SampleCorrection sample_corrections = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool violating_images_cleared = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message GetMatchReviewRequest {
@@ -764,7 +773,8 @@ message SameImageSample {
   string source_measure_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   string store_id = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   string store_name = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
-  hawkr.admin.catalog.v1alpha1.EvidenceImage image = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  EvidenceImage image = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool source_measure_needs_review = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message SampleCorrection {
@@ -777,6 +787,7 @@ message SampleCorrection {
   string reactivated_by_admin_id = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp reactivate_time = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   bool can_reactivate = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 reactivatable_sample_count = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message ReactivateSamplesRequest {

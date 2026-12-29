@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -357,6 +358,7 @@ func TestRematchOfUnconfirmedContentFollowsTheRemainingHit(t *testing.T) {
 	t.Parallel()
 	w := newRepostWorld(t)
 	source := w.takedownOf(w.source.ID)
+	revoked := record[MeasureRevoked](w.fixture)
 	lifted := w.screened(w.flipped([2]int{180, 184}))
 	swapped := w.screened(w.flipped([2]int{0, 15}))
 	voided := w.screened(w.flipped([2]int{140, 164}))
@@ -369,6 +371,7 @@ func TestRematchOfUnconfirmedContentFollowsTheRemainingHit(t *testing.T) {
 	_, pendingSource := w.takenDown(w.flipped([2]int{60, 96}))
 	_, demotedSource := w.takenDown(w.flipped([2]int{100, 135}))
 	trigger := w.screened(w.flipped([2]int{200, 204}))
+	replacedMeasure, releasedMeasure := w.takedownOf(swapped.ID), w.takedownOf(demoted.ID)
 	must(t, w.release(trigger.ID, w.wrongSample(trigger.ID)))
 	all := []social.Post{lifted, swapped, voided, pending, demoted, appealed}
 	for _, p := range []social.Post{lifted, swapped, demoted, appealed} {
@@ -399,6 +402,16 @@ func TestRematchOfUnconfirmedContentFollowsTheRemainingHit(t *testing.T) {
 		}
 	}
 	check()
+	replacedBy := map[uuid.UUID]uuid.UUID{}
+	for _, event := range revoked.all() {
+		replacedBy[event.MeasureID] = event.ReplacedByMeasureID
+	}
+	if got := replacedBy[replacedMeasure]; got != w.takedownOf(swapped.ID) || got == replacedMeasure {
+		t.Errorf("換新來源的撤銷事件要帶新處分：%s", got)
+	}
+	if got, ok := replacedBy[releasedMeasure]; !ok || got != uuid.Nil() {
+		t.Errorf("改成待審是解除，不帶取代者：%t %s", ok, got)
+	}
 	var before []string
 	for _, p := range all {
 		before = append(before, w.reviewStates(p.ID)...)
@@ -647,12 +660,13 @@ func TestReactivatingOnlyCoversSamplesThatCorrectionStillDisables(t *testing.T) 
 	must(t, w.revoke(second, w.wrongSampleOfMeasure(second)))
 	disabled := w.disabledSamples()
 	old := mustV[[]SampleCorrection](t)(w.module.SampleCorrections(ctx, first))
-	if len(old) != 1 || old[0].CanReactivate() {
-		t.Fatalf("樣本已改由另一筆停用，舊紀錄不能重新啟用：%+v", old)
+	if len(old) != 1 || !old[0].CanReactivate() || old[0].ReactivatableSamples != 0 {
+		t.Fatalf("樣本已改由另一筆停用，舊紀錄只能撤回判定：%+v", old)
 	}
 	in := ReactivateSamplesInput{Action: "test", CorrectionID: old[0].ID, AdminID: 9}
+	mustV[SampleCorrection](t)(w.module.ReactivateSamples(ctx, in))
 	if _, err := w.module.ReactivateSamples(ctx, in); apperr.KindOf(err) != apperr.KindFailedPrecondition {
-		t.Fatalf("舊紀錄要被拒絕：%v", err)
+		t.Fatalf("判定撤回後要被拒絕：%v", err)
 	}
 	if got := w.disabledSamples(); got != disabled || disabled == 0 {
 		t.Fatalf("停用樣本 %d -> %d", disabled, got)
@@ -697,5 +711,134 @@ func TestAClearedSnapshotNeitherHidesASampleNorLiftsConfirmedContent(t *testing.
 	w.runRematch()
 	if got := w.reviewStates(only.ID); !slices.Equal(got, before) || w.publiclyVisible(only.ID) {
 		t.Fatalf("判斷不了時不動：%v -> %v", before, got)
+	}
+}
+
+func TestRematchReopensContentThroughItsOwnDisabledSampleWhenTheHitPointsElsewhere(t *testing.T) {
+	t.Parallel()
+	w := newRepostWorld(t)
+	only := w.confirmed(24)
+	trigger := w.screened(w.near(36))
+	must(t, w.release(trigger.ID, w.wrongSample(trigger.ID)))
+	if w.disabledSamples() != 1 {
+		t.Fatalf("停用樣本 = %d，預期只停用那篇自己登記的樣本", w.disabledSamples())
+	}
+	w.runRematch()
+	w.expectOpen("自己的樣本停用", only.ID, openOn(w.takedownOf(w.source.ID), true))
+	if w.publiclyVisible(only.ID) {
+		t.Fatal("已確認的下架不能自動撤銷")
+	}
+}
+
+func (w *repostWorld) product(hashes ...pdq.Hash) uuid.UUID {
+	t := w.tt
+	t.Helper()
+	account := mustV[seller.Store](t)(w.sellerRd.Store(context.Background(), w.storeID)).AccountID
+	id := w.listedProduct(t, w.storeID, repostBody)
+	for i, hash := range hashes {
+		asset := w.confirmedPublicImage(t, account)
+		w.exec(t, `INSERT INTO catalog.product_images (product_id, kind, position, asset_id, object_key, alt) VALUES ($1, 'GALLERY', $2, $3, $4, '')`, id, i, asset, fmt.Sprintf("products/%s.png", asset))
+		w.exec(t, `UPDATE media.assets SET pdq_hash = $2, pdq_quality = 90 WHERE id = $1`, asset, hash[:])
+	}
+	return id
+}
+
+func (w *repostWorld) confirmedProduct(hashes ...pdq.Hash) uuid.UUID {
+	t := w.tt
+	t.Helper()
+	ctx := context.Background()
+	id := w.product(hashes...)
+	hit, err := w.catalog.MatchContent(ctx, id, uuid.Nil())
+	must(t, err)
+	if !hit.Found {
+		t.Fatal("商品沒有命中樣本")
+	}
+	must(t, w.db.InTx(ctx, func(ctx context.Context) error {
+		if _, err := w.module.LockRepostParties(ctx, hit.StoreID, hit.Candidate); err != nil {
+			return err
+		}
+		evidence, current, err := w.catalog.FreezeMatched(ctx, id, hit.Identity)
+		if err != nil || !current {
+			return fmt.Errorf("freeze product: %t %w", current, err)
+		}
+		_, err = w.module.AssessRepostInTx(ctx, AssessRepostInput{Identity: hit.Identity,
+			StoreID: hit.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Product, ID: id}, EvidenceRef: &evidence,
+			Candidate: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard, ContentAssetID: hit.ContentAssetID,
+		})
+		return err
+	}))
+	var reviewID uuid.UUID
+	var version int64
+	var snapshot *uuid.UUID
+	must(t, w.db.Conn(ctx).QueryRow(ctx, `SELECT id, version, evidence_snapshot_id FROM moderation.match_reviews WHERE content_id = $1 AND status = 'OPEN'`, id).Scan(&reviewID, &version, &snapshot))
+	choice, _ := w.allImages(contentkind.ContentRef{Kind: contentkind.Product, ID: id})
+	_, err = w.module.ResolveMatchReview(ctx, ResolveMatchReviewInput{
+		Actor: adminaudit.Actor{AdminID: 9, Action: "test"}, ReviewID: reviewID, ExpectedVersion: version, Decision: MatchReviewConfirm,
+		SeenSnapshotID: snapshot, Images: choice,
+	})
+	must(t, err)
+	return id
+}
+
+func TestAConfirmedTakedownIsReopenedOnceEveryChosenImageIsDisabledAcrossCorrections(t *testing.T) {
+	t.Parallel()
+	w := newRepostWorld(t)
+	w.infringingSample(w.flipped([2]int{100, 160}))
+	w.infringingSample(w.flipped([2]int{180, 240}))
+	product := w.confirmedProduct(w.flipped([2]int{100, 160}, [2]int{0, 4}), w.flipped([2]int{180, 240}, [2]int{0, 4}))
+	open := func() int {
+		return w.count(t, "SELECT count(*) FROM moderation.match_reviews WHERE content_id = $1 AND status = 'OPEN' AND measure_id IS NOT NULL", product)
+	}
+
+	first := w.screened(w.flipped([2]int{100, 160}, [2]int{4, 6}))
+	must(t, w.release(first.ID, w.wrongSample(first.ID)))
+	w.runRematch()
+	if n := open(); n != 0 {
+		t.Fatalf("只判錯一張時不動：開著的待審 = %d", n)
+	}
+
+	last := w.screened(w.flipped([2]int{180, 240}, [2]int{4, 6}))
+	must(t, w.release(last.ID, w.wrongSample(last.ID)))
+	w.runRematch()
+	if n := open(); n != 1 {
+		t.Fatalf("兩張分兩次判錯後要重開：開著的待審 = %d", n)
+	}
+}
+
+func (w *repostWorld) infringingSample(hash pdq.Hash) {
+	t := w.tt
+	t.Helper()
+	p := w.post(t, w.storeID, repostBody)
+	w.setPDQ(p.ID, hash, 90)
+	in := w.contentTakedownInput(w.storeID, contentkind.ContentRef{Kind: contentkind.Post, ID: p.ID})
+	in.Violation.Finding.Category = policy.IPInfringement
+	mustV[CreateMeasureResult](t)(w.module.CreateMeasure(context.Background(), in))
+}
+
+func TestDirectTakedownsThatRestOnlyOnDisabledImagesAreReportedForManualReview(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	w := newRepostWorld(t)
+	_, direct := w.takenDown(w.near(4))
+	confirmed := w.confirmed(8)
+	reopenable := w.takedownOf(confirmed.ID)
+	trigger := w.screened(w.near(2))
+	reviewID, _, _ := w.openReview(trigger.ID)
+	samples := mustV[[]SameImageSample](t)(w.module.SameImageSamples(ctx, SameImageSubject{ReviewID: reviewID}))
+	manual := map[uuid.UUID]bool{}
+	for _, sample := range samples {
+		manual[sample.SourceMeasureID] = sample.SourceNeedsManualReview
+	}
+	source := w.takedownOf(w.source.ID)
+	if !manual[direct] || !manual[source] || manual[reopenable] {
+		t.Fatalf("需要人工檢查 = %v，預期只有直接下架的 %s、%s", manual, source, direct)
+	}
+	cleared := func() bool { return mustV[bool](t)(w.module.ViolatingImagesCleared(ctx, direct)) }
+	if cleared() {
+		t.Fatal("停用前不提示")
+	}
+	must(t, w.release(trigger.ID, w.wrongSample(trigger.ID)))
+	if !cleared() || mustV[bool](t)(w.module.ViolatingImagesCleared(ctx, reopenable)) {
+		t.Fatal("停用後直接下架要提示，走待審的處分不提示")
 	}
 }

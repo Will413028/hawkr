@@ -79,13 +79,21 @@ test("案件頁：每一種快照的圖片都是縮圖，畫面上沒有圖片 I
 				snapshot("s1", {
 					case: "product",
 					value: {
-						title: "蜂蜜",
+						snapshot: {
+							title: "蜂蜜",
+							description: [
+								{ block: { case: "paragraph", value: "圖前段落" } },
+								{
+									block: {
+										case: "image",
+										value: { originalAssetId: "original-asset-inline" },
+									},
+								},
+								{ block: { case: "paragraph", value: "圖後段落" } },
+							],
+						},
 						gallery: [image("asset-gallery", "正面")],
-						description: [
-							{ block: { case: "paragraph", value: "圖前段落" } },
-							{ block: { case: "image", value: image("asset-inline") } },
-							{ block: { case: "paragraph", value: "圖後段落" } },
-						],
+						descriptionImages: [image("asset-inline")],
 					},
 				}),
 				snapshot("s2", {

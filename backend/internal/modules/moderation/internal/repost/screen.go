@@ -35,7 +35,7 @@ type Decisions interface {
 
 type Samples interface {
 	SampleScope(context.Context, uuid.UUID) (contentmatch.SampleScope, error)
-	ContentsMatchedBy(context.Context, []uuid.UUID, contentkind.ContentRef, int32) ([]contentkind.ContentRef, error)
+	ContentsAffectedBy(context.Context, []uuid.UUID, contentkind.ContentRef, int32) ([]contentkind.ContentRef, error)
 }
 
 type Deps struct {

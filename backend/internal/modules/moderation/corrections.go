@@ -51,6 +51,10 @@ func (m *Module) SampleCorrections(ctx context.Context, measureID uuid.UUID) ([]
 	return m.measure.Corrections(ctx, measureID)
 }
 
+func (m *Module) ViolatingImagesCleared(ctx context.Context, measureID uuid.UUID) (bool, error) {
+	return m.measure.ViolatingImagesCleared(ctx, measureID)
+}
+
 func (m *Module) ReactivateSamples(ctx context.Context, in ReactivateSamplesInput) (SampleCorrection, error) {
 	return m.measure.ReactivateSamples(ctx, in)
 }

@@ -16,8 +16,7 @@ const countImageChoices = `-- name: CountImageChoices :one
 SELECT count(*) AS chosen,
        count(*) FILTER (WHERE cardinality(mc.violating_asset_ids) = 0) AS without_violating_images
 FROM moderation.measure_contents mc
-JOIN moderation.measures m ON m.id = mc.measure_id
-WHERE mc.violating_asset_ids IS NOT NULL AND m.created_at >= $1 AND m.created_at < $2
+WHERE mc.images_chosen_at >= $1::timestamptz AND mc.images_chosen_at < $2::timestamptz
 `
 
 type CountImageChoicesParams struct {

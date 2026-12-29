@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 
-	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -204,6 +203,6 @@ func TestResolveMatchReviewDoesNotReadSnapshotsAfterCommitting(t *testing.T) {
 	}
 }
 
-func evidenceImageWithURI(uri string) *catalogpb.EvidenceImage {
-	return &catalogpb.EvidenceImage{ViewUri: uri}
+func evidenceImageWithURI(uri string) *adminpb.EvidenceImage {
+	return &adminpb.EvidenceImage{ViewUri: uri}
 }

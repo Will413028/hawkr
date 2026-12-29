@@ -469,17 +469,19 @@ const PRODUCT_SNAPSHOT = {
 	content: {
 		case: "product" as const,
 		value: {
-			productId: "prod-1",
-			storeId: STORE_ID,
-			title: "有問題的便當",
-			minPrice: { currencyCode: "TWD", units: BigInt(100) },
-			maxPrice: { currencyCode: "TWD", units: BigInt(100) },
-			description: [
-				{ block: { case: "paragraph" as const, value: "手工便當" } },
-			],
-			skus: [
-				{ option1: "大", price: { currencyCode: "TWD", units: BigInt(100) } },
-			],
+			snapshot: {
+				productId: "prod-1",
+				storeId: STORE_ID,
+				title: "有問題的便當",
+				minPrice: { currencyCode: "TWD", units: BigInt(100) },
+				maxPrice: { currencyCode: "TWD", units: BigInt(100) },
+				description: [
+					{ block: { case: "paragraph" as const, value: "手工便當" } },
+				],
+				skus: [
+					{ option1: "大", price: { currencyCode: "TWD", units: BigInt(100) } },
+				],
+			},
 		},
 	},
 };

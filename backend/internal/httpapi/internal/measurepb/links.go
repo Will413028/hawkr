@@ -11,7 +11,6 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
 	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -41,7 +40,7 @@ type Evidence struct {
 	State      moderation.SnapshotState
 	Body       string
 	AuthoredAt time.Time
-	Images     []*catalogpb.EvidenceImage
+	Images     []*modpb.EvidenceImage
 	Link       EvidenceLink
 }
 

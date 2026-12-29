@@ -282,3 +282,16 @@ func TestCaseTakedownRegistersTheImagesOfTheSubmittedSnapshot(t *testing.T) {
 		t.Fatalf("登記的指紋 = %x，預期送出當下凍結的 %x", hash, frozen)
 	}
 }
+
+func TestAChangedSecondContentIsNamedInTheError(t *testing.T) {
+	t.Parallel()
+	w := newRepostWorld(t)
+	first, second := w.repost(w.near(4)), w.repost(w.near(5))
+	in := w.contentTakedownInput(w.storeID,
+		contentkind.ContentRef{Kind: contentkind.Post, ID: first.ID}, contentkind.ContentRef{Kind: contentkind.Post, ID: second.ID})
+	in.Takedown.Contents[1].SeenIdentity = "stale"
+	_, err := w.module.CreateMeasure(context.Background(), in)
+	if apperr.KindOf(err) != apperr.KindVersionConflict || !slices.Equal(errField(err), []string{"Takedown.Contents[1].SeenIdentity"}) {
+		t.Fatalf("err = %v fields = %v", err, errField(err))
+	}
+}

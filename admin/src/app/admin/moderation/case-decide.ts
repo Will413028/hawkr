@@ -107,9 +107,7 @@ function snapshotImages(snapshot: ReportedContentSnapshot): ViolatingImage[] {
 	if (content.case !== "product") return [];
 	return evidenceViolatingImages([
 		...content.value.gallery,
-		...content.value.description.flatMap((block) =>
-			block.block.case === "image" ? [block.block.value] : [],
-		),
+		...content.value.descriptionImages,
 	]);
 }
 

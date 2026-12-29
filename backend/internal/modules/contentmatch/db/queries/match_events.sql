@@ -22,10 +22,13 @@ SELECT id, created_at, content_kind, content_id, content_identity, owner_account
 FROM contentmatch.match_events
 WHERE id = sqlc.arg(id);
 
--- name: ContentsMatchedByEntries :many
-SELECT DISTINCT content_kind, content_id
-FROM contentmatch.match_events
-WHERE bank_entry_id = ANY(sqlc.arg(entry_ids)::uuid[])
-  AND (content_kind, content_id) > (sqlc.arg(after_kind)::text, sqlc.arg(after_id)::uuid)
+-- name: ContentsAffectedByEntries :many
+SELECT content_kind, content_id
+FROM (
+    SELECT e.content_kind, e.content_id FROM contentmatch.match_events e WHERE e.bank_entry_id = ANY(sqlc.arg(entry_ids)::uuid[])
+    UNION
+    SELECT b.content_kind, b.content_id FROM contentmatch.bank_entries b WHERE b.id = ANY(sqlc.arg(entry_ids)::uuid[])
+) AS affected
+WHERE (content_kind, content_id) > (sqlc.arg(after_kind)::text, sqlc.arg(after_id)::uuid)
 ORDER BY content_kind, content_id
 LIMIT sqlc.arg(page_size)::int;

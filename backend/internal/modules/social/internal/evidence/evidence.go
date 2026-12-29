@@ -38,8 +38,7 @@ type FingerprintReader interface {
 }
 
 type ContentMatcher interface {
-	Register(context.Context, contentmatch.Registration) error
-	AlignContentSamples(context.Context, uuid.UUID, contentkind.Kind, uuid.UUID, []pdq.Hash, []contentkind.Kind) (contentmatch.SampleAlignment, error)
+	RegisterViolating(context.Context, contentmatch.ViolatingImages) (int, error)
 }
 
 var _ Media = (*media.Module)(nil)
@@ -527,59 +526,21 @@ func (s *Service) RegisterViolatingImages(ctx context.Context, in contentaction.
 	if err != nil {
 		return 0, err
 	}
-	ids := make([]uuid.UUID, len(content.Images))
-	for i, image := range content.Images {
-		ids[i] = image.OriginalAssetID
+	source := content.Images
+	images := make([]contentmatch.ViolatingImage, len(source))
+	for i, image := range source {
+		images[i] = contentmatch.ViolatingImage{AssetID: image.OriginalAssetID, Detectable: image.RepostDetectable()}
+		if image.RepostDetectable() {
+			images[i].Fingerprint, images[i].Quality = pdq.Hash(image.PDQHash), *image.PDQQuality
+		}
 	}
-	chosen, err := in.Choice.Select(ids)
+	linked, err := s.linkedIDs(ctx, s.db.Conn(ctx), in.AccountID)
 	if err != nil {
 		return 0, err
 	}
-	var keep []pdq.Hash
-	for _, image := range content.Images {
-		if chosen[image.OriginalAssetID] && image.RepostDetectable() {
-			keep = append(keep, pdq.Hash(image.PDQHash))
-		}
-	}
-	applicable := in.PrimaryCategory.ApplicableContentKinds()
-	var alignment contentmatch.SampleAlignment
-	if in.Reconfirmed {
-		if alignment, err = s.contentmatch.AlignContentSamples(ctx, in.MeasureID, contentkind.Post, in.Content.ID, keep, applicable); err != nil {
-			return 0, err
-		}
-	}
-	var linkedIDs []int64
-	registered := 0
-	if alignment.Widened || alignment.Reenabled {
-		registered++
-	}
-	linked := false
-	for _, image := range content.Images {
-		if !chosen[image.OriginalAssetID] || !image.RepostDetectable() {
-			continue
-		}
-		delete(chosen, image.OriginalAssetID)
-		hash := pdq.Hash(image.PDQHash)
-		if slices.Contains(alignment.Retained, hash) {
-			continue
-		}
-		if !linked {
-			if linkedIDs, err = s.linkedIDs(ctx, s.db.Conn(ctx), in.AccountID); err != nil {
-				return 0, err
-			}
-			linked = true
-		}
-		if err := s.contentmatch.Register(ctx, contentmatch.Registration{
-			ID: s.newID(), MeasureID: in.MeasureID, RootMeasureID: in.RootMeasureID(), ApplicableKinds: applicable, ContentKind: contentkind.Post, ContentID: in.Content.ID,
-			OwnerAccountID: in.AccountID, LinkedAccountIDs: linkedIDs, Fingerprint: hash,
-			Quality: *image.PDQQuality, Title: content.Body, EndsAt: in.EndsAt, CreatedAt: in.OccurredAt,
-			SnapshotID: snapshotID, AssetID: image.OriginalAssetID,
-		}); err != nil {
-			return 0, err
-		}
-		registered++
-	}
-	return registered, nil
+	return s.contentmatch.RegisterViolating(ctx, contentmatch.ViolatingImages{
+		SampleRegistration: in, Title: content.Body, SnapshotID: snapshotID, Images: images, LinkedAccountIDs: linked,
+	})
 }
 
 func (s *Service) SnapshotPrints(ctx context.Context, ref contentkind.EvidenceSnapshotRef, postID uuid.UUID, storeID int64) ([]contentaction.ImagePrint, error) {

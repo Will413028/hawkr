@@ -10,6 +10,10 @@ export const LIFT_REASON_LEGEND = "解除原因";
 export const SAME_IMAGE_CONFIRM_LABEL = "我確認以上都是同一張沒有問題的圖";
 export const SAMPLE_IMAGE_GONE_TEXT = "圖片已無法取得";
 export const NO_SAMPLES_TEXT = "樣本已不存在，只會記住這張圖沒有問題。";
+export const MANUAL_SOURCES_TEXT =
+	"以下處分是由管理員直接下架，不會自動解除，請逐一檢查。";
+export const CLEARED_MEASURE_TEXT =
+	"選定的違規圖片都已判定沒有問題，請檢查這個處分是否要解除。";
 export const SAMPLES_CHANGED_TEXT = "樣本清單已變更，請重新確認。";
 
 export const LIFT_REASON_OPTIONS = [

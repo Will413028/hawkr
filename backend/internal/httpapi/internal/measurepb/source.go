@@ -3,9 +3,9 @@ package measurepb
 import (
 	"context"
 	"fmt"
+	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"uuid"
 
-	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/evidencepb"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
@@ -148,21 +148,10 @@ func (o *OwnerContents) SnapshotEvidence(ctx context.Context, refs []contentkind
 	return out, nil
 }
 
-func productImages(s catalog.EvidenceSnapshot) []*catalogpb.EvidenceImage {
-	var all []catalog.EvidenceSnapshotImage
-	all = append(all, s.Content.Gallery...)
-	for _, block := range s.Content.Description {
-		if block.Image != nil {
-			all = append(all, *block.Image)
-		}
-	}
-	var out []*catalogpb.EvidenceImage
-	seen := make(map[uuid.UUID]bool, len(all))
-	for _, image := range all {
-		if !seen[image.SecureAssetID] {
-			seen[image.SecureAssetID] = true
-			out = append(out, evidencepb.Image(s.ID, image.OriginalAssetID, image.SecureAssetID, image.Alt, image.RepostDetectable()))
-		}
+func productImages(s catalog.EvidenceSnapshot) []*modpb.EvidenceImage {
+	var out []*modpb.EvidenceImage
+	for _, image := range s.Content.Images() {
+		out = append(out, evidencepb.Image(s.ID, image.OriginalAssetID, image.SecureAssetID, image.Alt, image.RepostDetectable()))
 	}
 	return out
 }

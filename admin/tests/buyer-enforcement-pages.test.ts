@@ -362,6 +362,23 @@ test("措施頁：買家措施連到買家詳情；can_* 為 false 不顯示裁�
 	assert.equal(buttonByText("撤銷")?.disabled, true);
 });
 
+test("措施頁：選定的違規圖片都判定沒有問題時提示檢查是否解除", async () => {
+	const warning = "選定的違規圖片都已判定沒有問題，請檢查這個處分是否要解除。";
+	for (const violatingImagesCleared of [true, false]) {
+		await open(
+			MeasurePage,
+			transportOf({
+				getMeasure: () => ({
+					measure: buyerMeasure({}),
+					violatingImagesCleared,
+				}),
+			}),
+			{ id: "m-1" },
+		);
+		assert.equal(bodyText().includes(warning), violatingImagesCleared);
+	}
+});
+
 test("措施頁：買家措施改成直到解除只送 end_time 欄位遮罩、不帶結束時間", async () => {
 	const updates: Req[] = [];
 	await open(

@@ -102,7 +102,7 @@ func (s *Service) CheckSeen(ctx context.Context, postID uuid.UUID, identity stri
 		return err
 	}
 	if postIdentity(p) != identity {
-		return contentaction.ErrContentChanged
+		return &contentaction.ContentChangedError{Content: contentkind.ContentRef{Kind: contentkind.Post, ID: postID}}
 	}
 	return nil
 }

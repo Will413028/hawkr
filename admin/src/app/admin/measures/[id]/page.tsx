@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import {
+	CLEARED_MEASURE_TEXT,
 	isSamplesChanged,
 	SAMPLES_CHANGED_TEXT,
 } from "@/app/admin/governance/lift-correction";
@@ -301,6 +302,10 @@ export default function MeasureDetailPage() {
 					</Button>
 				)}
 			</div>
+
+			{detail.data?.violatingImagesCleared && (
+				<p role="status">{CLEARED_MEASURE_TEXT}</p>
+			)}
 
 			<PendingRequestSection measure={measure} now={now} />
 			<MeasureContentSection measure={measure} />

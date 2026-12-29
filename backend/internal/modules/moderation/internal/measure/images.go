@@ -40,10 +40,15 @@ func imageError(err error, content string) error {
 func contentField(i int) string { return apperr.IndexedField(takedownField+".Contents", i) }
 
 func changedContentError(err error, contents []sanction.TakedownContent) error {
-	if !errors.Is(err, contentaction.ErrContentChanged) {
+	var changed *contentaction.ContentChangedError
+	if !errors.As(err, &changed) {
 		return err
 	}
-	return imageError(err, contentField(max(0, slices.IndexFunc(contents, func(c sanction.TakedownContent) bool { return c.SeenIdentity != "" }))))
+	i := slices.IndexFunc(contents, func(c sanction.TakedownContent) bool { return c.ContentRef == changed.Content })
+	if i < 0 {
+		return err
+	}
+	return imageError(err, contentField(i))
 }
 
 func seenIdentities(takedown *sanction.ContentTakedown) map[contentkind.ContentRef]string {
@@ -90,12 +95,12 @@ func chosenAssets(choice *contentaction.ImageChoice) []uuid.UUID {
 	return ids
 }
 
-func saveImageChoice(ctx context.Context, q *store.Queries, measureID uuid.UUID, ref contentkind.ContentRef, choice *contentaction.ImageChoice) error {
+func saveImageChoice(ctx context.Context, q *store.Queries, measureID uuid.UUID, ref contentkind.ContentRef, choice *contentaction.ImageChoice, chosenAt time.Time) error {
 	if choice == nil {
 		return nil
 	}
 	rows, err := q.SetMeasureContentImages(ctx, store.SetMeasureContentImagesParams{
-		MeasureID: measureID, ContentKind: string(ref.Kind), ContentID: ref.ID, AssetIds: chosenAssets(choice),
+		MeasureID: measureID, ContentKind: string(ref.Kind), ContentID: ref.ID, AssetIds: chosenAssets(choice), ChosenAt: chosenAt,
 	})
 	if err == nil && rows != 1 {
 		return errors.New("moderation: the measure has no such content to record its images on")
@@ -119,7 +124,7 @@ func (s *Service) sampleConfirmed(ctx context.Context, q *store.Queries, review 
 	if err != nil {
 		return imageError(err, contentField(0))
 	}
-	if err := saveImageChoice(ctx, q, target.ID, ref, choice); err != nil {
+	if err := saveImageChoice(ctx, q, target.ID, ref, choice, now); err != nil {
 		return err
 	}
 	if count == 0 {

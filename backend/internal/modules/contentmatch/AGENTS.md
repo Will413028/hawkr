@@ -10,7 +10,7 @@ schema `contentmatch`（`db/schema.sql`）：`bank_entries` 保存管理員選�
 
 ## 發布的讀取介面
 
-無 `pub_*`。跨模組讀取走 `Module` 的 `Match`、`SameImageSamples`、`SampleScope`、`SampleActive`、`PriorClearances`、`ContentsMatchedBy`、`MatchEventByID`、`MatchEventsByEntryMeasure`。
+無 `pub_*`。跨模組讀取走 `Module` 的 `Match`、`SameImageSamples`、`SampleScope`、`SampleActive`、`PriorClearances`、`ContentsAffectedBy`、`MatchEventByID`、`MatchEventsByEntryMeasure`。
 
 ## 模組內部結構
 

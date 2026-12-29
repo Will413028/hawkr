@@ -6,8 +6,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"os"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -28,22 +28,15 @@ var pg *testdb.Server
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type socialContentMatcher struct {
-	registrations []contentmatch.Registration
-	kept          []pdq.Hash
-	alignment     contentmatch.SampleAlignment
+	calls []contentmatch.ViolatingImages
 }
 
-func (m *socialContentMatcher) Register(_ context.Context, registration contentmatch.Registration) error {
-	m.registrations = append(m.registrations, registration)
-	return nil
+func (m *socialContentMatcher) RegisterViolating(_ context.Context, in contentmatch.ViolatingImages) (int, error) {
+	m.calls = append(m.calls, in)
+	return len(m.calls), nil
 }
 
-func (m *socialContentMatcher) AlignContentSamples(_ context.Context, _ uuid.UUID, _ contentkind.Kind, _ uuid.UUID, keep []pdq.Hash, _ []contentkind.Kind) (contentmatch.SampleAlignment, error) {
-	m.kept = keep
-	return m.alignment, nil
-}
-
-func TestOnlyTheChosenPostImageIsRegisteredWithItsSnapshot(t *testing.T) {
+func TestPostImagesAreHandedOverWithTheirSnapshot(t *testing.T) {
 	t.Parallel()
 	database := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "social", Dir: os.DirFS("../../db/migrations")}))
 	assetID := uuid.NewV7()
@@ -73,25 +66,18 @@ func TestOnlyTheChosenPostImageIsRegisteredWithItsSnapshot(t *testing.T) {
 		}); err != nil {
 			return err
 		}
-		in.Choice = &contentaction.ImageChoice{}
-		if registered, err := service.RegisterViolatingImages(ctx, in); err != nil || registered != 0 {
-			t.Errorf("no violating image: registered=%d err=%v", registered, err)
-		}
-		in.Choice = &contentaction.ImageChoice{AssetIDs: []uuid.UUID{uuid.NewV7()}}
-		if _, err := service.RegisterViolatingImages(ctx, in); !errors.Is(err, contentaction.ErrImageNotInContent) {
-			t.Errorf("an image of other content: %v", err)
-		}
 		in.Choice = &contentaction.ImageChoice{AssetIDs: []uuid.UUID{assetID}}
 		_, err := service.RegisterViolatingImages(ctx, in)
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if len(matcher.registrations) != 1 {
-		t.Fatalf("registrations = %d, want 1", len(matcher.registrations))
+	if len(matcher.calls) != 1 {
+		t.Fatalf("calls = %d, want 1", len(matcher.calls))
 	}
-	registration := matcher.registrations[0]
-	if registration.AssetID != assetID || registration.SnapshotID != snapshotID || registration.MeasureID != derivedMeasureID || registration.RootMeasureID != rootMeasureID || registration.ContentKind != contentkind.Post || len(registration.ApplicableKinds) != 2 || registration.ApplicableKinds[0] != contentkind.Product || registration.ApplicableKinds[1] != contentkind.Post {
-		t.Fatalf("registration = %+v", registration)
+	call := matcher.calls[0]
+	want := []contentmatch.ViolatingImage{{AssetID: assetID, Fingerprint: hash, Quality: quality, Detectable: true}}
+	if call.SnapshotID != snapshotID || call.Title != "貼文" || call.MeasureID != derivedMeasureID || call.RootMeasureID() != rootMeasureID || !slices.Equal(call.Images, want) {
+		t.Fatalf("call = %+v", call)
 	}
 }

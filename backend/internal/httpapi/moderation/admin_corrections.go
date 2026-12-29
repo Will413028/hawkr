@@ -3,13 +3,13 @@ package moderation
 import (
 	"context"
 	"math"
+	"slices"
 	"time"
 	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/evidencepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -51,6 +51,7 @@ func (h *Admin) ListSameImageSamples(ctx context.Context, req *connect.Request[a
 		item := &adminpb.SameImageSample{
 			Id: sample.SampleID.String(), SourceMeasureId: sample.SourceMeasureID.String(),
 			StoreId: rpc.FormatID(sample.StoreID), StoreName: sample.StoreName,
+			SourceMeasureNeedsReview: sample.SourceNeedsManualReview,
 		}
 		if sample.SecureAssetID != uuid.Nil() {
 			item.Image = evidencepb.Image(sample.Snapshot.SnapshotID, sample.OriginalAssetID, sample.SecureAssetID, "", true)
@@ -68,7 +69,7 @@ func correctionPB(c moderation.SampleCorrection) *adminpb.SampleCorrection {
 	out := &adminpb.SampleCorrection{
 		Id: c.ID.String(), Entry: rpc.EnumToProto[adminpb.CorrectionEntry](c.Entry), Reason: rpc.EnumToProto[adminpb.LiftReason](c.Reason),
 		DisabledSampleCount: clampCount(int64(len(c.DisabledSampleIDs))), CreatedByAdminId: rpc.FormatID(c.AdminID), CreateTime: timestamppb.New(c.CreatedAt),
-		CanReactivate: c.CanReactivate(),
+		CanReactivate: c.CanReactivate(), ReactivatableSampleCount: clampCount(int64(c.ReactivatableSamples)),
 	}
 	if c.ReactivatedAt != nil {
 		out.ReactivateTime = timestamppb.New(*c.ReactivatedAt)
@@ -120,17 +121,12 @@ func (h *Admin) markCaseSnapshots(ctx context.Context, d moderation.CaseDetail, 
 			if snapshot.GetId() != ref.SnapshotID.String() {
 				continue
 			}
-			var images []*catalogpb.EvidenceImage
+			var images []*adminpb.EvidenceImage
 			if post := snapshot.GetSocial(); post != nil {
 				images = post.GetImages()
 			}
 			if product := snapshot.GetProduct(); product != nil {
-				images = append(images, product.GetGallery()...)
-				for _, block := range product.GetDescription() {
-					if image := block.GetImage(); image != nil {
-						images = append(images, image)
-					}
-				}
+				images = slices.Concat(product.GetGallery(), product.GetDescriptionImages())
 			}
 			evidence := contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerKind(ref.OwnerKind), SnapshotID: ref.SnapshotID}
 			if err := h.markSnapshotCleared(ctx, evidence, content, d.Case.SubjectStoreID, images); err != nil {
@@ -141,7 +137,7 @@ func (h *Admin) markCaseSnapshots(ctx context.Context, d moderation.CaseDetail, 
 	return nil
 }
 
-func markCleared(images []*catalogpb.EvidenceImage, cleared map[uuid.UUID]time.Time) {
+func markCleared(images []*adminpb.EvidenceImage, cleared map[uuid.UUID]time.Time) {
 	for _, image := range images {
 		id, err := uuid.Parse(image.GetOriginalAssetId())
 		if at, ok := cleared[id]; err == nil && ok {
@@ -150,7 +146,7 @@ func markCleared(images []*catalogpb.EvidenceImage, cleared map[uuid.UUID]time.T
 	}
 }
 
-func (h *Admin) markSnapshotCleared(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, content contentkind.ContentRef, storeID int64, images []*catalogpb.EvidenceImage) error {
+func (h *Admin) markSnapshotCleared(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, content contentkind.ContentRef, storeID int64, images []*adminpb.EvidenceImage) error {
 	if (content.Kind != contentkind.Product && content.Kind != contentkind.Post) || storeID <= 0 || len(images) == 0 {
 		return nil
 	}

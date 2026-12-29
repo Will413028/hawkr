@@ -48,6 +48,8 @@ type SameImageSample struct {
 	Snapshot        contentkind.EvidenceSnapshotRef
 	OriginalAssetID uuid.UUID
 	SecureAssetID   uuid.UUID
+
+	SourceNeedsManualReview bool
 }
 
 type SampleCorrection struct {
@@ -63,7 +65,7 @@ type SampleCorrection struct {
 }
 
 func (c SampleCorrection) CanReactivate() bool {
-	return c.Reason == CorrectionWrongSample && c.ReactivatedAt == nil && c.ReactivatableSamples > 0
+	return c.Reason == CorrectionWrongSample && c.ReactivatedAt == nil
 }
 
 type ReactivateSamplesInput struct {

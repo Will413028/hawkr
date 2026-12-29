@@ -22,7 +22,7 @@ func (s *Service) Rematch(ctx context.Context, args sanction.ContentRematchArgs)
 	if err != nil || len(disabled) == 0 {
 		return err
 	}
-	contents, err := s.d.Samples.ContentsMatchedBy(ctx, disabled, contentkind.ContentRef{Kind: args.AfterKind, ID: args.AfterID}, rematchPageSize)
+	contents, err := s.d.Samples.ContentsAffectedBy(ctx, disabled, contentkind.ContentRef{Kind: args.AfterKind, ID: args.AfterID}, rematchPageSize)
 	if err != nil {
 		return err
 	}

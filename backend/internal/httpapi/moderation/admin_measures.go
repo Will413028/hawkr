@@ -378,7 +378,11 @@ func (h *Admin) GetMeasure(ctx context.Context, req *connect.Request[adminpb.Get
 	if err != nil {
 		return nil, err
 	}
-	out := &adminpb.GetMeasureResponse{Measure: measure}
+	cleared, err := h.sanctions.ViolatingImagesCleared(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	out := &adminpb.GetMeasureResponse{Measure: measure, ViolatingImagesCleared: cleared}
 	for _, correction := range corrections {
 		out.SampleCorrections = append(out.SampleCorrections, correctionPB(correction))
 	}

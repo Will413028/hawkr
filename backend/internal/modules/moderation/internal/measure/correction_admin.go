@@ -25,6 +25,7 @@ func (s *Service) SameImageSamples(ctx context.Context, subject sanction.SameIma
 	q := store.New(s.d.DB.Conn(ctx))
 	var review store.ModerationMatchReview
 	var err error
+	lifting := subject.MeasureID
 	if subject.MeasureID != uuid.Nil() {
 		row, rowErr := q.MeasureByID(ctx, subject.MeasureID)
 		if rowErr != nil {
@@ -43,6 +44,9 @@ func (s *Service) SameImageSamples(ctx context.Context, subject sanction.SameIma
 	if err != nil {
 		return nil, err
 	}
+	if lifting == uuid.Nil() && review.MeasureID != nil {
+		lifting = *review.MeasureID
+	}
 	event, err := s.d.ContentMatch.MatchEventByID(ctx, review.MatchEventID)
 	if err != nil {
 		return nil, err
@@ -55,15 +59,56 @@ func (s *Service) SameImageSamples(ctx context.Context, subject sanction.SameIma
 	if err != nil {
 		return nil, err
 	}
+	revoking, err := s.liftedMeasures(ctx, q, lifting)
+	if err != nil {
+		return nil, err
+	}
+	needsReview := map[uuid.UUID]bool{}
 	out := make([]sanction.SameImageSample, 0, len(same.Samples))
 	for _, sample := range same.Samples {
 		view, err := s.sampleView(ctx, q, sample)
 		if err != nil {
 			return nil, err
 		}
+		manual, checked := needsReview[sample.MeasureID]
+		if !checked && !slices.Contains(revoking, sample.MeasureID) {
+			source, err := q.MeasureByID(ctx, sample.MeasureID)
+			if err != nil {
+				return nil, measureReadError(ctx, err)
+			}
+			if manual, err = s.restsOnlyOnDisabledImages(ctx, q, source, same.Samples); err != nil {
+				return nil, err
+			}
+			needsReview[sample.MeasureID] = manual
+		}
+		view.SourceNeedsManualReview = manual
 		out = append(out, view)
 	}
 	return out, nil
+}
+
+func (s *Service) liftedMeasures(ctx context.Context, q *store.Queries, measureID uuid.UUID) ([]uuid.UUID, error) {
+	if measureID == uuid.Nil() {
+		return nil, nil
+	}
+	target, err := q.MeasureByID(ctx, measureID)
+	if err != nil {
+		return nil, measureReadError(ctx, err)
+	}
+	closure, err := s.cascadeClosure(ctx, q, target, false)
+	if err != nil {
+		return nil, err
+	}
+	return append(measureIDs(closure.measures), target.ID), nil
+}
+
+func (s *Service) ViolatingImagesCleared(ctx context.Context, measureID uuid.UUID) (bool, error) {
+	q := store.New(s.d.DB.Conn(ctx))
+	row, err := q.MeasureByID(ctx, measureID)
+	if err != nil {
+		return false, measureReadError(ctx, err)
+	}
+	return s.restsOnlyOnDisabledImages(ctx, q, row, nil)
 }
 
 func (s *Service) sampleView(ctx context.Context, q *store.Queries, sample contentmatch.Sample) (sanction.SameImageSample, error) {
@@ -191,9 +236,6 @@ func (s *Service) ReactivateSamples(ctx context.Context, in sanction.ReactivateS
 			measures, err := s.d.ContentMatch.EnableSamples(ctx, correction.ID)
 			if err != nil {
 				return err
-			}
-			if len(measures) == 0 {
-				return errNotReactivatable()
 			}
 			if err := s.d.ContentMatch.WithdrawClearance(ctx, *correction.ClearanceID, in.AdminID); err != nil {
 				return err

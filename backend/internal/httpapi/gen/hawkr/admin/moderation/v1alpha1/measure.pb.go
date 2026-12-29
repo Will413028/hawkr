@@ -11,10 +11,9 @@
 package moderationv1alpha1
 
 import (
-	v1alpha12 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
 	v1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	v1alpha11 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
-	v1alpha13 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
+	v1alpha12 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	errdetails "google.golang.org/genproto/googleapis/rpc/errdetails"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -1158,9 +1157,9 @@ func (x *MatchReview) GetEntrySnapshot() *MatchReviewSnapshot {
 }
 
 type MatchReviewSnapshot struct {
-	state         protoimpl.MessageState     `protogen:"open.v1"`
-	SnapshotId    string                     `protobuf:"bytes,1,opt,name=snapshot_id,json=snapshotId,proto3" json:"snapshot_id,omitempty"`
-	Images        []*v1alpha12.EvidenceImage `protobuf:"bytes,2,rep,name=images,proto3" json:"images,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SnapshotId    string                 `protobuf:"bytes,1,opt,name=snapshot_id,json=snapshotId,proto3" json:"snapshot_id,omitempty"`
+	Images        []*EvidenceImage       `protobuf:"bytes,2,rep,name=images,proto3" json:"images,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1202,7 +1201,7 @@ func (x *MatchReviewSnapshot) GetSnapshotId() string {
 	return ""
 }
 
-func (x *MatchReviewSnapshot) GetImages() []*v1alpha12.EvidenceImage {
+func (x *MatchReviewSnapshot) GetImages() []*EvidenceImage {
 	if x != nil {
 		return x.Images
 	}
@@ -1897,11 +1896,11 @@ func (x *Measure) GetLiftReasonRequired() bool {
 }
 
 type MeasureContentBody struct {
-	state         protoimpl.MessageState     `protogen:"open.v1"`
-	Kind          v1alpha1.SubjectKind       `protobuf:"varint,1,opt,name=kind,proto3,enum=hawkr.common.v1alpha1.SubjectKind" json:"kind,omitempty"`
-	Id            string                     `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
-	Body          string                     `protobuf:"bytes,3,opt,name=body,proto3" json:"body,omitempty"`
-	Images        []*v1alpha12.EvidenceImage `protobuf:"bytes,4,rep,name=images,proto3" json:"images,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          v1alpha1.SubjectKind   `protobuf:"varint,1,opt,name=kind,proto3,enum=hawkr.common.v1alpha1.SubjectKind" json:"kind,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Body          string                 `protobuf:"bytes,3,opt,name=body,proto3" json:"body,omitempty"`
+	Images        []*EvidenceImage       `protobuf:"bytes,4,rep,name=images,proto3" json:"images,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1957,7 +1956,7 @@ func (x *MeasureContentBody) GetBody() string {
 	return ""
 }
 
-func (x *MeasureContentBody) GetImages() []*v1alpha12.EvidenceImage {
+func (x *MeasureContentBody) GetImages() []*EvidenceImage {
 	if x != nil {
 		return x.Images
 	}
@@ -2937,6 +2936,90 @@ func (x *TakedownContentInput) GetViolatingImages() *ViolatingImageSelection {
 	return nil
 }
 
+type EvidenceImage struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	OriginalAssetId       string                 `protobuf:"bytes,1,opt,name=original_asset_id,json=originalAssetId,proto3" json:"original_asset_id,omitempty"`
+	SecureAssetId         string                 `protobuf:"bytes,2,opt,name=secure_asset_id,json=secureAssetId,proto3" json:"secure_asset_id,omitempty"`
+	Alt                   string                 `protobuf:"bytes,3,opt,name=alt,proto3" json:"alt,omitempty"`
+	ViewUri               string                 `protobuf:"bytes,4,opt,name=view_uri,json=viewUri,proto3" json:"view_uri,omitempty"`
+	RepostDetectable      bool                   `protobuf:"varint,5,opt,name=repost_detectable,json=repostDetectable,proto3" json:"repost_detectable,omitempty"`
+	PreviousClearanceTime *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=previous_clearance_time,json=previousClearanceTime,proto3" json:"previous_clearance_time,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *EvidenceImage) Reset() {
+	*x = EvidenceImage{}
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EvidenceImage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EvidenceImage) ProtoMessage() {}
+
+func (x *EvidenceImage) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EvidenceImage.ProtoReflect.Descriptor instead.
+func (*EvidenceImage) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *EvidenceImage) GetOriginalAssetId() string {
+	if x != nil {
+		return x.OriginalAssetId
+	}
+	return ""
+}
+
+func (x *EvidenceImage) GetSecureAssetId() string {
+	if x != nil {
+		return x.SecureAssetId
+	}
+	return ""
+}
+
+func (x *EvidenceImage) GetAlt() string {
+	if x != nil {
+		return x.Alt
+	}
+	return ""
+}
+
+func (x *EvidenceImage) GetViewUri() string {
+	if x != nil {
+		return x.ViewUri
+	}
+	return ""
+}
+
+func (x *EvidenceImage) GetRepostDetectable() bool {
+	if x != nil {
+		return x.RepostDetectable
+	}
+	return false
+}
+
+func (x *EvidenceImage) GetPreviousClearanceTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PreviousClearanceTime
+	}
+	return nil
+}
+
 type ViolatingImageSelection struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Choice:
@@ -2950,7 +3033,7 @@ type ViolatingImageSelection struct {
 
 func (x *ViolatingImageSelection) Reset() {
 	*x = ViolatingImageSelection{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[20]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2962,7 +3045,7 @@ func (x *ViolatingImageSelection) String() string {
 func (*ViolatingImageSelection) ProtoMessage() {}
 
 func (x *ViolatingImageSelection) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[20]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2975,7 +3058,7 @@ func (x *ViolatingImageSelection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ViolatingImageSelection.ProtoReflect.Descriptor instead.
 func (*ViolatingImageSelection) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{20}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ViolatingImageSelection) GetChoice() isViolatingImageSelection_Choice {
@@ -3028,7 +3111,7 @@ type ViolatingImages struct {
 
 func (x *ViolatingImages) Reset() {
 	*x = ViolatingImages{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[21]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3040,7 +3123,7 @@ func (x *ViolatingImages) String() string {
 func (*ViolatingImages) ProtoMessage() {}
 
 func (x *ViolatingImages) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[21]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3053,7 +3136,7 @@ func (x *ViolatingImages) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ViolatingImages.ProtoReflect.Descriptor instead.
 func (*ViolatingImages) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{21}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ViolatingImages) GetOriginalAssetIds() []string {
@@ -3071,7 +3154,7 @@ type NoViolatingImages struct {
 
 func (x *NoViolatingImages) Reset() {
 	*x = NoViolatingImages{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[22]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3083,7 +3166,7 @@ func (x *NoViolatingImages) String() string {
 func (*NoViolatingImages) ProtoMessage() {}
 
 func (x *NoViolatingImages) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[22]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3096,7 +3179,7 @@ func (x *NoViolatingImages) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NoViolatingImages.ProtoReflect.Descriptor instead.
 func (*NoViolatingImages) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{22}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{23}
 }
 
 type GetTakedownImagesRequest struct {
@@ -3108,7 +3191,7 @@ type GetTakedownImagesRequest struct {
 
 func (x *GetTakedownImagesRequest) Reset() {
 	*x = GetTakedownImagesRequest{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[23]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3120,7 +3203,7 @@ func (x *GetTakedownImagesRequest) String() string {
 func (*GetTakedownImagesRequest) ProtoMessage() {}
 
 func (x *GetTakedownImagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[23]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3133,7 +3216,7 @@ func (x *GetTakedownImagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTakedownImagesRequest.ProtoReflect.Descriptor instead.
 func (*GetTakedownImagesRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{23}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetTakedownImagesRequest) GetContent() *v1alpha11.ContentRef {
@@ -3153,7 +3236,7 @@ type GetTakedownImagesResponse struct {
 
 func (x *GetTakedownImagesResponse) Reset() {
 	*x = GetTakedownImagesResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[24]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3165,7 +3248,7 @@ func (x *GetTakedownImagesResponse) String() string {
 func (*GetTakedownImagesResponse) ProtoMessage() {}
 
 func (x *GetTakedownImagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[24]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3178,7 +3261,7 @@ func (x *GetTakedownImagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTakedownImagesResponse.ProtoReflect.Descriptor instead.
 func (*GetTakedownImagesResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{24}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetTakedownImagesResponse) GetContentIdentity() string {
@@ -3208,7 +3291,7 @@ type TakedownImage struct {
 
 func (x *TakedownImage) Reset() {
 	*x = TakedownImage{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[25]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3220,7 +3303,7 @@ func (x *TakedownImage) String() string {
 func (*TakedownImage) ProtoMessage() {}
 
 func (x *TakedownImage) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[25]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3233,7 +3316,7 @@ func (x *TakedownImage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakedownImage.ProtoReflect.Descriptor instead.
 func (*TakedownImage) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{25}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *TakedownImage) GetOriginalAssetId() string {
@@ -3290,7 +3373,7 @@ type TerminationInput struct {
 
 func (x *TerminationInput) Reset() {
 	*x = TerminationInput{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[26]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3302,7 +3385,7 @@ func (x *TerminationInput) String() string {
 func (*TerminationInput) ProtoMessage() {}
 
 func (x *TerminationInput) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[26]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3315,7 +3398,7 @@ func (x *TerminationInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminationInput.ProtoReflect.Descriptor instead.
 func (*TerminationInput) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{26}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *TerminationInput) GetGround() v1alpha11.TerminationGround {
@@ -3359,7 +3442,7 @@ type ViolationBasis struct {
 
 func (x *ViolationBasis) Reset() {
 	*x = ViolationBasis{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[27]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3371,7 +3454,7 @@ func (x *ViolationBasis) String() string {
 func (*ViolationBasis) ProtoMessage() {}
 
 func (x *ViolationBasis) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[27]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3384,7 +3467,7 @@ func (x *ViolationBasis) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ViolationBasis.ProtoReflect.Descriptor instead.
 func (*ViolationBasis) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{27}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ViolationBasis) GetFinding() *NewFinding {
@@ -3414,7 +3497,7 @@ type NewFinding struct {
 
 func (x *NewFinding) Reset() {
 	*x = NewFinding{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[28]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3426,7 +3509,7 @@ func (x *NewFinding) String() string {
 func (*NewFinding) ProtoMessage() {}
 
 func (x *NewFinding) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[28]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3439,7 +3522,7 @@ func (x *NewFinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NewFinding.ProtoReflect.Descriptor instead.
 func (*NewFinding) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{28}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *NewFinding) GetCategory() v1alpha1.PolicyCategory {
@@ -3472,7 +3555,7 @@ type RiskBasis struct {
 
 func (x *RiskBasis) Reset() {
 	*x = RiskBasis{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[29]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3484,7 +3567,7 @@ func (x *RiskBasis) String() string {
 func (*RiskBasis) ProtoMessage() {}
 
 func (x *RiskBasis) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[29]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3497,7 +3580,7 @@ func (x *RiskBasis) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RiskBasis.ProtoReflect.Descriptor instead.
 func (*RiskBasis) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{29}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *RiskBasis) GetGround() v1alpha11.RiskGround {
@@ -3516,7 +3599,7 @@ type CreateMeasureResponse struct {
 
 func (x *CreateMeasureResponse) Reset() {
 	*x = CreateMeasureResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[30]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3528,7 +3611,7 @@ func (x *CreateMeasureResponse) String() string {
 func (*CreateMeasureResponse) ProtoMessage() {}
 
 func (x *CreateMeasureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[30]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3541,7 +3624,7 @@ func (x *CreateMeasureResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateMeasureResponse.ProtoReflect.Descriptor instead.
 func (*CreateMeasureResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{30}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CreateMeasureResponse) GetMeasure() *Measure {
@@ -3560,7 +3643,7 @@ type GetMeasureRequest struct {
 
 func (x *GetMeasureRequest) Reset() {
 	*x = GetMeasureRequest{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[31]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3572,7 +3655,7 @@ func (x *GetMeasureRequest) String() string {
 func (*GetMeasureRequest) ProtoMessage() {}
 
 func (x *GetMeasureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[31]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3585,7 +3668,7 @@ func (x *GetMeasureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMeasureRequest.ProtoReflect.Descriptor instead.
 func (*GetMeasureRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{31}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetMeasureRequest) GetId() string {
@@ -3596,16 +3679,17 @@ func (x *GetMeasureRequest) GetId() string {
 }
 
 type GetMeasureResponse struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	Measure           *Measure               `protobuf:"bytes,1,opt,name=measure,proto3" json:"measure,omitempty"`
-	SampleCorrections []*SampleCorrection    `protobuf:"bytes,2,rep,name=sample_corrections,json=sampleCorrections,proto3" json:"sample_corrections,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	Measure                *Measure               `protobuf:"bytes,1,opt,name=measure,proto3" json:"measure,omitempty"`
+	SampleCorrections      []*SampleCorrection    `protobuf:"bytes,2,rep,name=sample_corrections,json=sampleCorrections,proto3" json:"sample_corrections,omitempty"`
+	ViolatingImagesCleared bool                   `protobuf:"varint,3,opt,name=violating_images_cleared,json=violatingImagesCleared,proto3" json:"violating_images_cleared,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *GetMeasureResponse) Reset() {
 	*x = GetMeasureResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[32]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3617,7 +3701,7 @@ func (x *GetMeasureResponse) String() string {
 func (*GetMeasureResponse) ProtoMessage() {}
 
 func (x *GetMeasureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[32]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3630,7 +3714,7 @@ func (x *GetMeasureResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMeasureResponse.ProtoReflect.Descriptor instead.
 func (*GetMeasureResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{32}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GetMeasureResponse) GetMeasure() *Measure {
@@ -3647,6 +3731,13 @@ func (x *GetMeasureResponse) GetSampleCorrections() []*SampleCorrection {
 	return nil
 }
 
+func (x *GetMeasureResponse) GetViolatingImagesCleared() bool {
+	if x != nil {
+		return x.ViolatingImagesCleared
+	}
+	return false
+}
+
 type GetMatchReviewRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -3656,7 +3747,7 @@ type GetMatchReviewRequest struct {
 
 func (x *GetMatchReviewRequest) Reset() {
 	*x = GetMatchReviewRequest{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[33]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3668,7 +3759,7 @@ func (x *GetMatchReviewRequest) String() string {
 func (*GetMatchReviewRequest) ProtoMessage() {}
 
 func (x *GetMatchReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[33]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3681,7 +3772,7 @@ func (x *GetMatchReviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMatchReviewRequest.ProtoReflect.Descriptor instead.
 func (*GetMatchReviewRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{33}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *GetMatchReviewRequest) GetId() string {
@@ -3701,7 +3792,7 @@ type GetMatchReviewResponse struct {
 
 func (x *GetMatchReviewResponse) Reset() {
 	*x = GetMatchReviewResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[34]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3713,7 +3804,7 @@ func (x *GetMatchReviewResponse) String() string {
 func (*GetMatchReviewResponse) ProtoMessage() {}
 
 func (x *GetMatchReviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[34]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3726,7 +3817,7 @@ func (x *GetMatchReviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMatchReviewResponse.ProtoReflect.Descriptor instead.
 func (*GetMatchReviewResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{34}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *GetMatchReviewResponse) GetReview() *MatchReview {
@@ -3761,7 +3852,7 @@ type ResolveMatchReviewRequest struct {
 
 func (x *ResolveMatchReviewRequest) Reset() {
 	*x = ResolveMatchReviewRequest{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[35]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3773,7 +3864,7 @@ func (x *ResolveMatchReviewRequest) String() string {
 func (*ResolveMatchReviewRequest) ProtoMessage() {}
 
 func (x *ResolveMatchReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[35]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3786,7 +3877,7 @@ func (x *ResolveMatchReviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveMatchReviewRequest.ProtoReflect.Descriptor instead.
 func (*ResolveMatchReviewRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{35}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ResolveMatchReviewRequest) GetId() string {
@@ -3869,7 +3960,7 @@ type ResolveMatchReviewResponse struct {
 
 func (x *ResolveMatchReviewResponse) Reset() {
 	*x = ResolveMatchReviewResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[36]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3881,7 +3972,7 @@ func (x *ResolveMatchReviewResponse) String() string {
 func (*ResolveMatchReviewResponse) ProtoMessage() {}
 
 func (x *ResolveMatchReviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[36]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3894,7 +3985,7 @@ func (x *ResolveMatchReviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveMatchReviewResponse.ProtoReflect.Descriptor instead.
 func (*ResolveMatchReviewResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{36}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ResolveMatchReviewResponse) GetReview() *MatchReview {
@@ -3935,14 +4026,14 @@ type ListMeasuresRequest struct {
 	// 只列這份來函導出的措施：source_authority_order_id 是它，或依據的認定（含引用的既有認定）引用了它；空字串不篩選。
 	SourceAuthorityOrderId string              `protobuf:"bytes,10,opt,name=source_authority_order_id,json=sourceAuthorityOrderId,proto3" json:"source_authority_order_id,omitempty"`
 	BuyerId                string              `protobuf:"bytes,11,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`
-	SubjectKind            v1alpha13.ActorKind `protobuf:"varint,12,opt,name=subject_kind,json=subjectKind,proto3,enum=hawkr.social.v1alpha1.ActorKind" json:"subject_kind,omitempty"`
+	SubjectKind            v1alpha12.ActorKind `protobuf:"varint,12,opt,name=subject_kind,json=subjectKind,proto3,enum=hawkr.social.v1alpha1.ActorKind" json:"subject_kind,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
 
 func (x *ListMeasuresRequest) Reset() {
 	*x = ListMeasuresRequest{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[37]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3954,7 +4045,7 @@ func (x *ListMeasuresRequest) String() string {
 func (*ListMeasuresRequest) ProtoMessage() {}
 
 func (x *ListMeasuresRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[37]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3967,7 +4058,7 @@ func (x *ListMeasuresRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMeasuresRequest.ProtoReflect.Descriptor instead.
 func (*ListMeasuresRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{37}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ListMeasuresRequest) GetPageSize() int32 {
@@ -4047,11 +4138,11 @@ func (x *ListMeasuresRequest) GetBuyerId() string {
 	return ""
 }
 
-func (x *ListMeasuresRequest) GetSubjectKind() v1alpha13.ActorKind {
+func (x *ListMeasuresRequest) GetSubjectKind() v1alpha12.ActorKind {
 	if x != nil {
 		return x.SubjectKind
 	}
-	return v1alpha13.ActorKind(0)
+	return v1alpha12.ActorKind(0)
 }
 
 type ListMeasuresResponse struct {
@@ -4064,7 +4155,7 @@ type ListMeasuresResponse struct {
 
 func (x *ListMeasuresResponse) Reset() {
 	*x = ListMeasuresResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[38]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4076,7 +4167,7 @@ func (x *ListMeasuresResponse) String() string {
 func (*ListMeasuresResponse) ProtoMessage() {}
 
 func (x *ListMeasuresResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[38]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4089,7 +4180,7 @@ func (x *ListMeasuresResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMeasuresResponse.ProtoReflect.Descriptor instead.
 func (*ListMeasuresResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{38}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListMeasuresResponse) GetMeasures() []*Measure {
@@ -4118,7 +4209,7 @@ type UpdateMeasureRequest struct {
 
 func (x *UpdateMeasureRequest) Reset() {
 	*x = UpdateMeasureRequest{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[39]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4130,7 +4221,7 @@ func (x *UpdateMeasureRequest) String() string {
 func (*UpdateMeasureRequest) ProtoMessage() {}
 
 func (x *UpdateMeasureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[39]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4143,7 +4234,7 @@ func (x *UpdateMeasureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMeasureRequest.ProtoReflect.Descriptor instead.
 func (*UpdateMeasureRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{39}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *UpdateMeasureRequest) GetMeasure() *Measure {
@@ -4169,7 +4260,7 @@ type UpdateMeasureResponse struct {
 
 func (x *UpdateMeasureResponse) Reset() {
 	*x = UpdateMeasureResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[40]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4181,7 +4272,7 @@ func (x *UpdateMeasureResponse) String() string {
 func (*UpdateMeasureResponse) ProtoMessage() {}
 
 func (x *UpdateMeasureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[40]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4194,7 +4285,7 @@ func (x *UpdateMeasureResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMeasureResponse.ProtoReflect.Descriptor instead.
 func (*UpdateMeasureResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{40}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *UpdateMeasureResponse) GetMeasure() *Measure {
@@ -4215,7 +4306,7 @@ type EndMeasureRequest struct {
 
 func (x *EndMeasureRequest) Reset() {
 	*x = EndMeasureRequest{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[41]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4227,7 +4318,7 @@ func (x *EndMeasureRequest) String() string {
 func (*EndMeasureRequest) ProtoMessage() {}
 
 func (x *EndMeasureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[41]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4240,7 +4331,7 @@ func (x *EndMeasureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndMeasureRequest.ProtoReflect.Descriptor instead.
 func (*EndMeasureRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{41}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *EndMeasureRequest) GetId() string {
@@ -4266,7 +4357,7 @@ type EndMeasureResponse struct {
 
 func (x *EndMeasureResponse) Reset() {
 	*x = EndMeasureResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[42]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4278,7 +4369,7 @@ func (x *EndMeasureResponse) String() string {
 func (*EndMeasureResponse) ProtoMessage() {}
 
 func (x *EndMeasureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[42]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4291,7 +4382,7 @@ func (x *EndMeasureResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndMeasureResponse.ProtoReflect.Descriptor instead.
 func (*EndMeasureResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{42}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *EndMeasureResponse) GetMeasure() *Measure {
@@ -4317,7 +4408,7 @@ type RevokeMeasureRequest struct {
 
 func (x *RevokeMeasureRequest) Reset() {
 	*x = RevokeMeasureRequest{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[43]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4329,7 +4420,7 @@ func (x *RevokeMeasureRequest) String() string {
 func (*RevokeMeasureRequest) ProtoMessage() {}
 
 func (x *RevokeMeasureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[43]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4342,7 +4433,7 @@ func (x *RevokeMeasureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeMeasureRequest.ProtoReflect.Descriptor instead.
 func (*RevokeMeasureRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{43}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *RevokeMeasureRequest) GetId() string {
@@ -4389,7 +4480,7 @@ type RevokeMeasureResponse struct {
 
 func (x *RevokeMeasureResponse) Reset() {
 	*x = RevokeMeasureResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[44]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4401,7 +4492,7 @@ func (x *RevokeMeasureResponse) String() string {
 func (*RevokeMeasureResponse) ProtoMessage() {}
 
 func (x *RevokeMeasureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[44]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4414,7 +4505,7 @@ func (x *RevokeMeasureResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeMeasureResponse.ProtoReflect.Descriptor instead.
 func (*RevokeMeasureResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{44}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *RevokeMeasureResponse) GetMeasure() *Measure {
@@ -4439,7 +4530,7 @@ type ScheduleMeasureReviewRequest struct {
 
 func (x *ScheduleMeasureReviewRequest) Reset() {
 	*x = ScheduleMeasureReviewRequest{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[45]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4451,7 +4542,7 @@ func (x *ScheduleMeasureReviewRequest) String() string {
 func (*ScheduleMeasureReviewRequest) ProtoMessage() {}
 
 func (x *ScheduleMeasureReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[45]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4464,7 +4555,7 @@ func (x *ScheduleMeasureReviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScheduleMeasureReviewRequest.ProtoReflect.Descriptor instead.
 func (*ScheduleMeasureReviewRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{45}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ScheduleMeasureReviewRequest) GetId() string {
@@ -4504,7 +4595,7 @@ type ScheduleMeasureReviewResponse struct {
 
 func (x *ScheduleMeasureReviewResponse) Reset() {
 	*x = ScheduleMeasureReviewResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[46]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4516,7 +4607,7 @@ func (x *ScheduleMeasureReviewResponse) String() string {
 func (*ScheduleMeasureReviewResponse) ProtoMessage() {}
 
 func (x *ScheduleMeasureReviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[46]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4529,7 +4620,7 @@ func (x *ScheduleMeasureReviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScheduleMeasureReviewResponse.ProtoReflect.Descriptor instead.
 func (*ScheduleMeasureReviewResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{46}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ScheduleMeasureReviewResponse) GetMeasure() *Measure {
@@ -4551,7 +4642,7 @@ type MarkLinkedAccountReviewedRequest struct {
 
 func (x *MarkLinkedAccountReviewedRequest) Reset() {
 	*x = MarkLinkedAccountReviewedRequest{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[47]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4563,7 +4654,7 @@ func (x *MarkLinkedAccountReviewedRequest) String() string {
 func (*MarkLinkedAccountReviewedRequest) ProtoMessage() {}
 
 func (x *MarkLinkedAccountReviewedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[47]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4576,7 +4667,7 @@ func (x *MarkLinkedAccountReviewedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkLinkedAccountReviewedRequest.ProtoReflect.Descriptor instead.
 func (*MarkLinkedAccountReviewedRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{47}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *MarkLinkedAccountReviewedRequest) GetMeasureId() string {
@@ -4601,7 +4692,7 @@ type MarkLinkedAccountReviewedResponse struct {
 
 func (x *MarkLinkedAccountReviewedResponse) Reset() {
 	*x = MarkLinkedAccountReviewedResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[48]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4613,7 +4704,7 @@ func (x *MarkLinkedAccountReviewedResponse) String() string {
 func (*MarkLinkedAccountReviewedResponse) ProtoMessage() {}
 
 func (x *MarkLinkedAccountReviewedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[48]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4626,7 +4717,7 @@ func (x *MarkLinkedAccountReviewedResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use MarkLinkedAccountReviewedResponse.ProtoReflect.Descriptor instead.
 func (*MarkLinkedAccountReviewedResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{48}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{49}
 }
 
 type DecideAppealRequest struct {
@@ -4646,7 +4737,7 @@ type DecideAppealRequest struct {
 
 func (x *DecideAppealRequest) Reset() {
 	*x = DecideAppealRequest{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[49]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4658,7 +4749,7 @@ func (x *DecideAppealRequest) String() string {
 func (*DecideAppealRequest) ProtoMessage() {}
 
 func (x *DecideAppealRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[49]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4671,7 +4762,7 @@ func (x *DecideAppealRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideAppealRequest.ProtoReflect.Descriptor instead.
 func (*DecideAppealRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{49}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *DecideAppealRequest) GetRequestId() string {
@@ -4725,7 +4816,7 @@ type DecideAppealResponse struct {
 
 func (x *DecideAppealResponse) Reset() {
 	*x = DecideAppealResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[50]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4737,7 +4828,7 @@ func (x *DecideAppealResponse) String() string {
 func (*DecideAppealResponse) ProtoMessage() {}
 
 func (x *DecideAppealResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[50]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4750,7 +4841,7 @@ func (x *DecideAppealResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideAppealResponse.ProtoReflect.Descriptor instead.
 func (*DecideAppealResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{50}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *DecideAppealResponse) GetMeasure() *Measure {
@@ -4776,7 +4867,7 @@ type DecideRemediationRequest struct {
 
 func (x *DecideRemediationRequest) Reset() {
 	*x = DecideRemediationRequest{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[51]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4788,7 +4879,7 @@ func (x *DecideRemediationRequest) String() string {
 func (*DecideRemediationRequest) ProtoMessage() {}
 
 func (x *DecideRemediationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[51]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4801,7 +4892,7 @@ func (x *DecideRemediationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideRemediationRequest.ProtoReflect.Descriptor instead.
 func (*DecideRemediationRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{51}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *DecideRemediationRequest) GetMeasureId() string {
@@ -4841,7 +4932,7 @@ type DecideRemediationResponse struct {
 
 func (x *DecideRemediationResponse) Reset() {
 	*x = DecideRemediationResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[52]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4853,7 +4944,7 @@ func (x *DecideRemediationResponse) String() string {
 func (*DecideRemediationResponse) ProtoMessage() {}
 
 func (x *DecideRemediationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[52]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4866,7 +4957,7 @@ func (x *DecideRemediationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideRemediationResponse.ProtoReflect.Descriptor instead.
 func (*DecideRemediationResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{52}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *DecideRemediationResponse) GetMeasure() *Measure {
@@ -4892,7 +4983,7 @@ type GovernanceNote struct {
 
 func (x *GovernanceNote) Reset() {
 	*x = GovernanceNote{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[53]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4904,7 +4995,7 @@ func (x *GovernanceNote) String() string {
 func (*GovernanceNote) ProtoMessage() {}
 
 func (x *GovernanceNote) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[53]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4917,7 +5008,7 @@ func (x *GovernanceNote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GovernanceNote.ProtoReflect.Descriptor instead.
 func (*GovernanceNote) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{53}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *GovernanceNote) GetId() string {
@@ -4966,7 +5057,7 @@ type SeverityChange struct {
 
 func (x *SeverityChange) Reset() {
 	*x = SeverityChange{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[54]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4978,7 +5069,7 @@ func (x *SeverityChange) String() string {
 func (*SeverityChange) ProtoMessage() {}
 
 func (x *SeverityChange) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[54]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4991,7 +5082,7 @@ func (x *SeverityChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SeverityChange.ProtoReflect.Descriptor instead.
 func (*SeverityChange) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{54}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *SeverityChange) GetFromSeverity() v1alpha11.ViolationSeverity {
@@ -5020,7 +5111,7 @@ type CreateMeasureNoteRequest struct {
 
 func (x *CreateMeasureNoteRequest) Reset() {
 	*x = CreateMeasureNoteRequest{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[55]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5032,7 +5123,7 @@ func (x *CreateMeasureNoteRequest) String() string {
 func (*CreateMeasureNoteRequest) ProtoMessage() {}
 
 func (x *CreateMeasureNoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[55]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5045,7 +5136,7 @@ func (x *CreateMeasureNoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateMeasureNoteRequest.ProtoReflect.Descriptor instead.
 func (*CreateMeasureNoteRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{55}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *CreateMeasureNoteRequest) GetMeasureId() string {
@@ -5071,7 +5162,7 @@ type CreateMeasureNoteResponse struct {
 
 func (x *CreateMeasureNoteResponse) Reset() {
 	*x = CreateMeasureNoteResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[56]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5083,7 +5174,7 @@ func (x *CreateMeasureNoteResponse) String() string {
 func (*CreateMeasureNoteResponse) ProtoMessage() {}
 
 func (x *CreateMeasureNoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[56]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5096,7 +5187,7 @@ func (x *CreateMeasureNoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateMeasureNoteResponse.ProtoReflect.Descriptor instead.
 func (*CreateMeasureNoteResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{56}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *CreateMeasureNoteResponse) GetNote() *GovernanceNote {
@@ -5119,7 +5210,7 @@ type ListMeasureNotesRequest struct {
 
 func (x *ListMeasureNotesRequest) Reset() {
 	*x = ListMeasureNotesRequest{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[57]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5131,7 +5222,7 @@ func (x *ListMeasureNotesRequest) String() string {
 func (*ListMeasureNotesRequest) ProtoMessage() {}
 
 func (x *ListMeasureNotesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[57]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5144,7 +5235,7 @@ func (x *ListMeasureNotesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMeasureNotesRequest.ProtoReflect.Descriptor instead.
 func (*ListMeasureNotesRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{57}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ListMeasureNotesRequest) GetMeasureId() string {
@@ -5179,7 +5270,7 @@ type ListMeasureNotesResponse struct {
 
 func (x *ListMeasureNotesResponse) Reset() {
 	*x = ListMeasureNotesResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[58]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5191,7 +5282,7 @@ func (x *ListMeasureNotesResponse) String() string {
 func (*ListMeasureNotesResponse) ProtoMessage() {}
 
 func (x *ListMeasureNotesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[58]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5204,7 +5295,7 @@ func (x *ListMeasureNotesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMeasureNotesResponse.ProtoReflect.Descriptor instead.
 func (*ListMeasureNotesResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{58}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ListMeasureNotesResponse) GetNotes() []*GovernanceNote {
@@ -5230,7 +5321,7 @@ type GetViolationRequest struct {
 
 func (x *GetViolationRequest) Reset() {
 	*x = GetViolationRequest{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[59]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5242,7 +5333,7 @@ func (x *GetViolationRequest) String() string {
 func (*GetViolationRequest) ProtoMessage() {}
 
 func (x *GetViolationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[59]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5255,7 +5346,7 @@ func (x *GetViolationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetViolationRequest.ProtoReflect.Descriptor instead.
 func (*GetViolationRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{59}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *GetViolationRequest) GetId() string {
@@ -5274,7 +5365,7 @@ type GetViolationResponse struct {
 
 func (x *GetViolationResponse) Reset() {
 	*x = GetViolationResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[60]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5286,7 +5377,7 @@ func (x *GetViolationResponse) String() string {
 func (*GetViolationResponse) ProtoMessage() {}
 
 func (x *GetViolationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[60]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5299,7 +5390,7 @@ func (x *GetViolationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetViolationResponse.ProtoReflect.Descriptor instead.
 func (*GetViolationResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{60}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *GetViolationResponse) GetViolation() *Violation {
@@ -5326,7 +5417,7 @@ type ListViolationsRequest struct {
 
 func (x *ListViolationsRequest) Reset() {
 	*x = ListViolationsRequest{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[61]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5338,7 +5429,7 @@ func (x *ListViolationsRequest) String() string {
 func (*ListViolationsRequest) ProtoMessage() {}
 
 func (x *ListViolationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[61]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5351,7 +5442,7 @@ func (x *ListViolationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListViolationsRequest.ProtoReflect.Descriptor instead.
 func (*ListViolationsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{61}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ListViolationsRequest) GetPageSize() int32 {
@@ -5399,7 +5490,7 @@ type ListViolationsResponse struct {
 
 func (x *ListViolationsResponse) Reset() {
 	*x = ListViolationsResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[62]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5411,7 +5502,7 @@ func (x *ListViolationsResponse) String() string {
 func (*ListViolationsResponse) ProtoMessage() {}
 
 func (x *ListViolationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[62]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5424,7 +5515,7 @@ func (x *ListViolationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListViolationsResponse.ProtoReflect.Descriptor instead.
 func (*ListViolationsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{62}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *ListViolationsResponse) GetViolations() []*Violation {
@@ -5451,7 +5542,7 @@ type LiftCorrection struct {
 
 func (x *LiftCorrection) Reset() {
 	*x = LiftCorrection{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[63]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5463,7 +5554,7 @@ func (x *LiftCorrection) String() string {
 func (*LiftCorrection) ProtoMessage() {}
 
 func (x *LiftCorrection) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[63]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5476,7 +5567,7 @@ func (x *LiftCorrection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiftCorrection.ProtoReflect.Descriptor instead.
 func (*LiftCorrection) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{63}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *LiftCorrection) GetReason() LiftReason {
@@ -5506,7 +5597,7 @@ type ListSameImageSamplesRequest struct {
 
 func (x *ListSameImageSamplesRequest) Reset() {
 	*x = ListSameImageSamplesRequest{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[64]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5518,7 +5609,7 @@ func (x *ListSameImageSamplesRequest) String() string {
 func (*ListSameImageSamplesRequest) ProtoMessage() {}
 
 func (x *ListSameImageSamplesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[64]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5531,7 +5622,7 @@ func (x *ListSameImageSamplesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSameImageSamplesRequest.ProtoReflect.Descriptor instead.
 func (*ListSameImageSamplesRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{64}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *ListSameImageSamplesRequest) GetSubject() isListSameImageSamplesRequest_Subject {
@@ -5584,7 +5675,7 @@ type ListSameImageSamplesResponse struct {
 
 func (x *ListSameImageSamplesResponse) Reset() {
 	*x = ListSameImageSamplesResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[65]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5596,7 +5687,7 @@ func (x *ListSameImageSamplesResponse) String() string {
 func (*ListSameImageSamplesResponse) ProtoMessage() {}
 
 func (x *ListSameImageSamplesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[65]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5609,7 +5700,7 @@ func (x *ListSameImageSamplesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSameImageSamplesResponse.ProtoReflect.Descriptor instead.
 func (*ListSameImageSamplesResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{65}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *ListSameImageSamplesResponse) GetSamples() []*SameImageSample {
@@ -5620,19 +5711,20 @@ func (x *ListSameImageSamplesResponse) GetSamples() []*SameImageSample {
 }
 
 type SameImageSample struct {
-	state           protoimpl.MessageState   `protogen:"open.v1"`
-	Id              string                   `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	SourceMeasureId string                   `protobuf:"bytes,2,opt,name=source_measure_id,json=sourceMeasureId,proto3" json:"source_measure_id,omitempty"`
-	StoreId         string                   `protobuf:"bytes,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	StoreName       string                   `protobuf:"bytes,4,opt,name=store_name,json=storeName,proto3" json:"store_name,omitempty"`
-	Image           *v1alpha12.EvidenceImage `protobuf:"bytes,5,opt,name=image,proto3" json:"image,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state                    protoimpl.MessageState `protogen:"open.v1"`
+	Id                       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	SourceMeasureId          string                 `protobuf:"bytes,2,opt,name=source_measure_id,json=sourceMeasureId,proto3" json:"source_measure_id,omitempty"`
+	StoreId                  string                 `protobuf:"bytes,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
+	StoreName                string                 `protobuf:"bytes,4,opt,name=store_name,json=storeName,proto3" json:"store_name,omitempty"`
+	Image                    *EvidenceImage         `protobuf:"bytes,5,opt,name=image,proto3" json:"image,omitempty"`
+	SourceMeasureNeedsReview bool                   `protobuf:"varint,6,opt,name=source_measure_needs_review,json=sourceMeasureNeedsReview,proto3" json:"source_measure_needs_review,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *SameImageSample) Reset() {
 	*x = SameImageSample{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[66]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5644,7 +5736,7 @@ func (x *SameImageSample) String() string {
 func (*SameImageSample) ProtoMessage() {}
 
 func (x *SameImageSample) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[66]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5657,7 +5749,7 @@ func (x *SameImageSample) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SameImageSample.ProtoReflect.Descriptor instead.
 func (*SameImageSample) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{66}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *SameImageSample) GetId() string {
@@ -5688,31 +5780,39 @@ func (x *SameImageSample) GetStoreName() string {
 	return ""
 }
 
-func (x *SameImageSample) GetImage() *v1alpha12.EvidenceImage {
+func (x *SameImageSample) GetImage() *EvidenceImage {
 	if x != nil {
 		return x.Image
 	}
 	return nil
 }
 
+func (x *SameImageSample) GetSourceMeasureNeedsReview() bool {
+	if x != nil {
+		return x.SourceMeasureNeedsReview
+	}
+	return false
+}
+
 type SampleCorrection struct {
-	state                protoimpl.MessageState `protogen:"open.v1"`
-	Id                   string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Entry                CorrectionEntry        `protobuf:"varint,2,opt,name=entry,proto3,enum=hawkr.admin.moderation.v1alpha1.CorrectionEntry" json:"entry,omitempty"`
-	Reason               LiftReason             `protobuf:"varint,3,opt,name=reason,proto3,enum=hawkr.admin.moderation.v1alpha1.LiftReason" json:"reason,omitempty"`
-	DisabledSampleCount  int32                  `protobuf:"varint,4,opt,name=disabled_sample_count,json=disabledSampleCount,proto3" json:"disabled_sample_count,omitempty"`
-	CreatedByAdminId     string                 `protobuf:"bytes,5,opt,name=created_by_admin_id,json=createdByAdminId,proto3" json:"created_by_admin_id,omitempty"`
-	CreateTime           *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	ReactivatedByAdminId string                 `protobuf:"bytes,7,opt,name=reactivated_by_admin_id,json=reactivatedByAdminId,proto3" json:"reactivated_by_admin_id,omitempty"`
-	ReactivateTime       *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=reactivate_time,json=reactivateTime,proto3" json:"reactivate_time,omitempty"`
-	CanReactivate        bool                   `protobuf:"varint,9,opt,name=can_reactivate,json=canReactivate,proto3" json:"can_reactivate,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	state                    protoimpl.MessageState `protogen:"open.v1"`
+	Id                       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Entry                    CorrectionEntry        `protobuf:"varint,2,opt,name=entry,proto3,enum=hawkr.admin.moderation.v1alpha1.CorrectionEntry" json:"entry,omitempty"`
+	Reason                   LiftReason             `protobuf:"varint,3,opt,name=reason,proto3,enum=hawkr.admin.moderation.v1alpha1.LiftReason" json:"reason,omitempty"`
+	DisabledSampleCount      int32                  `protobuf:"varint,4,opt,name=disabled_sample_count,json=disabledSampleCount,proto3" json:"disabled_sample_count,omitempty"`
+	CreatedByAdminId         string                 `protobuf:"bytes,5,opt,name=created_by_admin_id,json=createdByAdminId,proto3" json:"created_by_admin_id,omitempty"`
+	CreateTime               *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	ReactivatedByAdminId     string                 `protobuf:"bytes,7,opt,name=reactivated_by_admin_id,json=reactivatedByAdminId,proto3" json:"reactivated_by_admin_id,omitempty"`
+	ReactivateTime           *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=reactivate_time,json=reactivateTime,proto3" json:"reactivate_time,omitempty"`
+	CanReactivate            bool                   `protobuf:"varint,9,opt,name=can_reactivate,json=canReactivate,proto3" json:"can_reactivate,omitempty"`
+	ReactivatableSampleCount int32                  `protobuf:"varint,10,opt,name=reactivatable_sample_count,json=reactivatableSampleCount,proto3" json:"reactivatable_sample_count,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *SampleCorrection) Reset() {
 	*x = SampleCorrection{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[67]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5724,7 +5824,7 @@ func (x *SampleCorrection) String() string {
 func (*SampleCorrection) ProtoMessage() {}
 
 func (x *SampleCorrection) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[67]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5737,7 +5837,7 @@ func (x *SampleCorrection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SampleCorrection.ProtoReflect.Descriptor instead.
 func (*SampleCorrection) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{67}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *SampleCorrection) GetId() string {
@@ -5803,6 +5903,13 @@ func (x *SampleCorrection) GetCanReactivate() bool {
 	return false
 }
 
+func (x *SampleCorrection) GetReactivatableSampleCount() int32 {
+	if x != nil {
+		return x.ReactivatableSampleCount
+	}
+	return 0
+}
+
 type ReactivateSamplesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	CorrectionId  string                 `protobuf:"bytes,1,opt,name=correction_id,json=correctionId,proto3" json:"correction_id,omitempty"`
@@ -5812,7 +5919,7 @@ type ReactivateSamplesRequest struct {
 
 func (x *ReactivateSamplesRequest) Reset() {
 	*x = ReactivateSamplesRequest{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[68]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5824,7 +5931,7 @@ func (x *ReactivateSamplesRequest) String() string {
 func (*ReactivateSamplesRequest) ProtoMessage() {}
 
 func (x *ReactivateSamplesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[68]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5837,7 +5944,7 @@ func (x *ReactivateSamplesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactivateSamplesRequest.ProtoReflect.Descriptor instead.
 func (*ReactivateSamplesRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{68}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *ReactivateSamplesRequest) GetCorrectionId() string {
@@ -5856,7 +5963,7 @@ type ReactivateSamplesResponse struct {
 
 func (x *ReactivateSamplesResponse) Reset() {
 	*x = ReactivateSamplesResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[69]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5868,7 +5975,7 @@ func (x *ReactivateSamplesResponse) String() string {
 func (*ReactivateSamplesResponse) ProtoMessage() {}
 
 func (x *ReactivateSamplesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[69]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5881,7 +5988,7 @@ func (x *ReactivateSamplesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactivateSamplesResponse.ProtoReflect.Descriptor instead.
 func (*ReactivateSamplesResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{69}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *ReactivateSamplesResponse) GetSampleCorrection() *SampleCorrection {
@@ -5901,7 +6008,7 @@ type GetSampleCorrectionStatsRequest struct {
 
 func (x *GetSampleCorrectionStatsRequest) Reset() {
 	*x = GetSampleCorrectionStatsRequest{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[70]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5913,7 +6020,7 @@ func (x *GetSampleCorrectionStatsRequest) String() string {
 func (*GetSampleCorrectionStatsRequest) ProtoMessage() {}
 
 func (x *GetSampleCorrectionStatsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[70]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5926,7 +6033,7 @@ func (x *GetSampleCorrectionStatsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSampleCorrectionStatsRequest.ProtoReflect.Descriptor instead.
 func (*GetSampleCorrectionStatsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{70}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *GetSampleCorrectionStatsRequest) GetStartTime() *timestamppb.Timestamp {
@@ -5955,7 +6062,7 @@ type GetSampleCorrectionStatsResponse struct {
 
 func (x *GetSampleCorrectionStatsResponse) Reset() {
 	*x = GetSampleCorrectionStatsResponse{}
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[71]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5967,7 +6074,7 @@ func (x *GetSampleCorrectionStatsResponse) String() string {
 func (*GetSampleCorrectionStatsResponse) ProtoMessage() {}
 
 func (x *GetSampleCorrectionStatsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[71]
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5980,7 +6087,7 @@ func (x *GetSampleCorrectionStatsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSampleCorrectionStatsResponse.ProtoReflect.Descriptor instead.
 func (*GetSampleCorrectionStatsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{71}
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *GetSampleCorrectionStatsResponse) GetLiftedContentMatchCount() int32 {
@@ -6015,7 +6122,7 @@ var File_hawkr_admin_moderation_v1alpha1_measure_proto protoreflect.FileDescript
 
 const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\n" +
-	"-hawkr/admin/moderation/v1alpha1/measure.proto\x12\x1fhawkr.admin.moderation.v1alpha1\x1a$hawkr/common/v1alpha1/deadline.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a*hawkr/moderation/v1alpha1/moderation.proto\x1a(hawkr/common/v1alpha1/subject_kind.proto\x1a\"hawkr/social/v1alpha1/social.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/rpc/error_details.proto\x1a\x1bgoogle/api/field_info.proto\x1a google/protobuf/field_mask.proto\x1a*hawkr/admin/catalog/v1alpha1/catalog.proto\"A\n" +
+	"-hawkr/admin/moderation/v1alpha1/measure.proto\x12\x1fhawkr.admin.moderation.v1alpha1\x1a$hawkr/common/v1alpha1/deadline.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a*hawkr/moderation/v1alpha1/moderation.proto\x1a(hawkr/common/v1alpha1/subject_kind.proto\x1a\"hawkr/social/v1alpha1/social.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/rpc/error_details.proto\x1a\x1bgoogle/api/field_info.proto\x1a google/protobuf/field_mask.proto\"A\n" +
 	"\bEvidence\x12\x1a\n" +
 	"\bposition\x18\x01 \x01(\x05R\bposition\x12\x19\n" +
 	"\bview_uri\x18\x02 \x01(\tR\aviewUri\"\xe8\x06\n" +
@@ -6077,11 +6184,11 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\vcan_resolve\x18\x14 \x01(\bB\x03\xe0A\x03R\n" +
 	"canResolve\x12d\n" +
 	"\x10content_snapshot\x18\x15 \x01(\v24.hawkr.admin.moderation.v1alpha1.MatchReviewSnapshotB\x03\xe0A\x03R\x0fcontentSnapshot\x12`\n" +
-	"\x0eentry_snapshot\x18\x16 \x01(\v24.hawkr.admin.moderation.v1alpha1.MatchReviewSnapshotB\x03\xe0A\x03R\rentrySnapshot\"\x85\x01\n" +
+	"\x0eentry_snapshot\x18\x16 \x01(\v24.hawkr.admin.moderation.v1alpha1.MatchReviewSnapshotB\x03\xe0A\x03R\rentrySnapshot\"\x88\x01\n" +
 	"\x13MatchReviewSnapshot\x12$\n" +
 	"\vsnapshot_id\x18\x01 \x01(\tB\x03\xe0A\x03R\n" +
-	"snapshotId\x12H\n" +
-	"\x06images\x18\x02 \x03(\v2+.hawkr.admin.catalog.v1alpha1.EvidenceImageB\x03\xe0A\x03R\x06images\"\x8e\x01\n" +
+	"snapshotId\x12K\n" +
+	"\x06images\x18\x02 \x03(\v2..hawkr.admin.moderation.v1alpha1.EvidenceImageB\x03\xe0A\x03R\x06images\"\x8e\x01\n" +
 	"\fMeasureActor\x12\x1b\n" +
 	"\badmin_id\x18\x01 \x01(\tH\x00R\aadminId\x12X\n" +
 	"\fsystem_cause\x18\x02 \x01(\x0e23.hawkr.admin.moderation.v1alpha1.MeasureSystemCauseH\x00R\vsystemCauseB\a\n" +
@@ -6163,12 +6270,12 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x1frevoked_cascade_from_measure_id\x18. \x01(\tB\x03\xe0A\x03R\x1brevokedCascadeFromMeasureId\x12;\n" +
 	"\x17cancel_unshipped_orders\x18/ \x01(\bB\x03\xe0A\x03R\x15cancelUnshippedOrders\x12\x1e\n" +
 	"\bbuyer_id\x180 \x01(\tB\x03\xe0A\x03R\abuyerId\x125\n" +
-	"\x14lift_reason_required\x181 \x01(\bB\x03\xe0A\x03R\x12liftReasonRequired\"\xc9\x01\n" +
+	"\x14lift_reason_required\x181 \x01(\bB\x03\xe0A\x03R\x12liftReasonRequired\"\xcc\x01\n" +
 	"\x12MeasureContentBody\x12;\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\".hawkr.common.v1alpha1.SubjectKindB\x03\xe0A\x03R\x04kind\x12\x13\n" +
 	"\x02id\x18\x02 \x01(\tB\x03\xe0A\x03R\x02id\x12\x17\n" +
-	"\x04body\x18\x03 \x01(\tB\x03\xe0A\x03R\x04body\x12H\n" +
-	"\x06images\x18\x04 \x03(\v2+.hawkr.admin.catalog.v1alpha1.EvidenceImageB\x03\xe0A\x03R\x06images\"\xb8\x01\n" +
+	"\x04body\x18\x03 \x01(\tB\x03\xe0A\x03R\x04body\x12K\n" +
+	"\x06images\x18\x04 \x03(\v2..hawkr.admin.moderation.v1alpha1.EvidenceImageB\x03\xe0A\x03R\x06images\"\xb8\x01\n" +
 	"\x1bMeasureActionUnavailability\x12\\\n" +
 	"\x06reason\x18\x01 \x01(\x0e2?.hawkr.admin.moderation.v1alpha1.MeasureActionUnavailableReasonB\x03\xe0A\x03R\x06reason\x12;\n" +
 	"\amessage\x18\x02 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\amessage\"\xa5\x04\n" +
@@ -6237,7 +6344,14 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x14TakedownContentInput\x12D\n" +
 	"\acontent\x18\x01 \x01(\v2%.hawkr.moderation.v1alpha1.ContentRefB\x03\xe0A\x02R\acontent\x12)\n" +
 	"\x10content_identity\x18\x02 \x01(\tR\x0fcontentIdentity\x12c\n" +
-	"\x10violating_images\x18\x03 \x01(\v28.hawkr.admin.moderation.v1alpha1.ViolatingImageSelectionR\x0fviolatingImages\"\xb9\x01\n" +
+	"\x10violating_images\x18\x03 \x01(\v28.hawkr.admin.moderation.v1alpha1.ViolatingImageSelectionR\x0fviolatingImages\"\xaf\x02\n" +
+	"\rEvidenceImage\x12/\n" +
+	"\x11original_asset_id\x18\x01 \x01(\tB\x03\xe0A\x03R\x0foriginalAssetId\x12+\n" +
+	"\x0fsecure_asset_id\x18\x02 \x01(\tB\x03\xe0A\x03R\rsecureAssetId\x12\x15\n" +
+	"\x03alt\x18\x03 \x01(\tB\x03\xe0A\x03R\x03alt\x12\x1e\n" +
+	"\bview_uri\x18\x04 \x01(\tB\x03\xe0A\x03R\aviewUri\x120\n" +
+	"\x11repost_detectable\x18\x05 \x01(\bB\x03\xe0A\x03R\x10repostDetectable\x12W\n" +
+	"\x17previous_clearance_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x15previousClearanceTime\"\xb9\x01\n" +
 	"\x17ViolatingImageSelection\x12J\n" +
 	"\x06images\x18\x01 \x01(\v20.hawkr.admin.moderation.v1alpha1.ViolatingImagesH\x00R\x06images\x12H\n" +
 	"\x04none\x18\x02 \x01(\v22.hawkr.admin.moderation.v1alpha1.NoViolatingImagesH\x00R\x04noneB\b\n" +
@@ -6275,10 +6389,11 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x15CreateMeasureResponse\x12B\n" +
 	"\ameasure\x18\x01 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"(\n" +
 	"\x11GetMeasureRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"\xbf\x01\n" +
+	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"\xfe\x01\n" +
 	"\x12GetMeasureResponse\x12B\n" +
 	"\ameasure\x18\x01 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\x12e\n" +
-	"\x12sample_corrections\x18\x02 \x03(\v21.hawkr.admin.moderation.v1alpha1.SampleCorrectionB\x03\xe0A\x03R\x11sampleCorrections\",\n" +
+	"\x12sample_corrections\x18\x02 \x03(\v21.hawkr.admin.moderation.v1alpha1.SampleCorrectionB\x03\xe0A\x03R\x11sampleCorrections\x12=\n" +
+	"\x18violating_images_cleared\x18\x03 \x01(\bB\x03\xe0A\x03R\x16violatingImagesCleared\",\n" +
 	"\x15GetMatchReviewRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"\xc5\x01\n" +
 	"\x16GetMatchReviewResponse\x12D\n" +
@@ -6428,14 +6543,15 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x0fmatch_review_id\x18\x02 \x01(\tH\x00R\rmatchReviewIdB\t\n" +
 	"\asubject\"o\n" +
 	"\x1cListSameImageSamplesResponse\x12O\n" +
-	"\asamples\x18\x01 \x03(\v20.hawkr.admin.moderation.v1alpha1.SameImageSampleB\x03\xe0A\x03R\asamples\"\xe3\x01\n" +
+	"\asamples\x18\x01 \x03(\v20.hawkr.admin.moderation.v1alpha1.SameImageSampleB\x03\xe0A\x03R\asamples\"\xaa\x02\n" +
 	"\x0fSameImageSample\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12/\n" +
 	"\x11source_measure_id\x18\x02 \x01(\tB\x03\xe0A\x03R\x0fsourceMeasureId\x12\x1e\n" +
 	"\bstore_id\x18\x03 \x01(\tB\x03\xe0A\x03R\astoreId\x12\"\n" +
 	"\n" +
-	"store_name\x18\x04 \x01(\tB\x03\xe0A\x03R\tstoreName\x12F\n" +
-	"\x05image\x18\x05 \x01(\v2+.hawkr.admin.catalog.v1alpha1.EvidenceImageB\x03\xe0A\x03R\x05image\"\x9f\x04\n" +
+	"store_name\x18\x04 \x01(\tB\x03\xe0A\x03R\tstoreName\x12I\n" +
+	"\x05image\x18\x05 \x01(\v2..hawkr.admin.moderation.v1alpha1.EvidenceImageB\x03\xe0A\x03R\x05image\x12B\n" +
+	"\x1bsource_measure_needs_review\x18\x06 \x01(\bB\x03\xe0A\x03R\x18sourceMeasureNeedsReview\"\xe2\x04\n" +
 	"\x10SampleCorrection\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12K\n" +
 	"\x05entry\x18\x02 \x01(\x0e20.hawkr.admin.moderation.v1alpha1.CorrectionEntryB\x03\xe0A\x03R\x05entry\x12H\n" +
@@ -6446,7 +6562,9 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"createTime\x12:\n" +
 	"\x17reactivated_by_admin_id\x18\a \x01(\tB\x03\xe0A\x03R\x14reactivatedByAdminId\x12H\n" +
 	"\x0freactivate_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x0ereactivateTime\x12*\n" +
-	"\x0ecan_reactivate\x18\t \x01(\bB\x03\xe0A\x03R\rcanReactivate\"D\n" +
+	"\x0ecan_reactivate\x18\t \x01(\bB\x03\xe0A\x03R\rcanReactivate\x12A\n" +
+	"\x1areactivatable_sample_count\x18\n" +
+	" \x01(\x05B\x03\xe0A\x03R\x18reactivatableSampleCount\"D\n" +
 	"\x18ReactivateSamplesRequest\x12(\n" +
 	"\rcorrection_id\x18\x01 \x01(\tB\x03\xe0A\x02R\fcorrectionId\"{\n" +
 	"\x19ReactivateSamplesResponse\x12^\n" +
@@ -6540,7 +6658,7 @@ func file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP() []byte {
 }
 
 var file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
-var file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes = make([]protoimpl.MessageInfo, 72)
+var file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes = make([]protoimpl.MessageInfo, 73)
 var file_hawkr_admin_moderation_v1alpha1_measure_proto_goTypes = []any{
 	(MeasureKind)(0),                          // 0: hawkr.admin.moderation.v1alpha1.MeasureKind
 	(ViolationStatus)(0),                      // 1: hawkr.admin.moderation.v1alpha1.ViolationStatus
@@ -6573,64 +6691,64 @@ var file_hawkr_admin_moderation_v1alpha1_measure_proto_goTypes = []any{
 	(*SuspensionInput)(nil),                   // 28: hawkr.admin.moderation.v1alpha1.SuspensionInput
 	(*ContentTakedownInput)(nil),              // 29: hawkr.admin.moderation.v1alpha1.ContentTakedownInput
 	(*TakedownContentInput)(nil),              // 30: hawkr.admin.moderation.v1alpha1.TakedownContentInput
-	(*ViolatingImageSelection)(nil),           // 31: hawkr.admin.moderation.v1alpha1.ViolatingImageSelection
-	(*ViolatingImages)(nil),                   // 32: hawkr.admin.moderation.v1alpha1.ViolatingImages
-	(*NoViolatingImages)(nil),                 // 33: hawkr.admin.moderation.v1alpha1.NoViolatingImages
-	(*GetTakedownImagesRequest)(nil),          // 34: hawkr.admin.moderation.v1alpha1.GetTakedownImagesRequest
-	(*GetTakedownImagesResponse)(nil),         // 35: hawkr.admin.moderation.v1alpha1.GetTakedownImagesResponse
-	(*TakedownImage)(nil),                     // 36: hawkr.admin.moderation.v1alpha1.TakedownImage
-	(*TerminationInput)(nil),                  // 37: hawkr.admin.moderation.v1alpha1.TerminationInput
-	(*ViolationBasis)(nil),                    // 38: hawkr.admin.moderation.v1alpha1.ViolationBasis
-	(*NewFinding)(nil),                        // 39: hawkr.admin.moderation.v1alpha1.NewFinding
-	(*RiskBasis)(nil),                         // 40: hawkr.admin.moderation.v1alpha1.RiskBasis
-	(*CreateMeasureResponse)(nil),             // 41: hawkr.admin.moderation.v1alpha1.CreateMeasureResponse
-	(*GetMeasureRequest)(nil),                 // 42: hawkr.admin.moderation.v1alpha1.GetMeasureRequest
-	(*GetMeasureResponse)(nil),                // 43: hawkr.admin.moderation.v1alpha1.GetMeasureResponse
-	(*GetMatchReviewRequest)(nil),             // 44: hawkr.admin.moderation.v1alpha1.GetMatchReviewRequest
-	(*GetMatchReviewResponse)(nil),            // 45: hawkr.admin.moderation.v1alpha1.GetMatchReviewResponse
-	(*ResolveMatchReviewRequest)(nil),         // 46: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest
-	(*ResolveMatchReviewResponse)(nil),        // 47: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse
-	(*ListMeasuresRequest)(nil),               // 48: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest
-	(*ListMeasuresResponse)(nil),              // 49: hawkr.admin.moderation.v1alpha1.ListMeasuresResponse
-	(*UpdateMeasureRequest)(nil),              // 50: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest
-	(*UpdateMeasureResponse)(nil),             // 51: hawkr.admin.moderation.v1alpha1.UpdateMeasureResponse
-	(*EndMeasureRequest)(nil),                 // 52: hawkr.admin.moderation.v1alpha1.EndMeasureRequest
-	(*EndMeasureResponse)(nil),                // 53: hawkr.admin.moderation.v1alpha1.EndMeasureResponse
-	(*RevokeMeasureRequest)(nil),              // 54: hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest
-	(*RevokeMeasureResponse)(nil),             // 55: hawkr.admin.moderation.v1alpha1.RevokeMeasureResponse
-	(*ScheduleMeasureReviewRequest)(nil),      // 56: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewRequest
-	(*ScheduleMeasureReviewResponse)(nil),     // 57: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewResponse
-	(*MarkLinkedAccountReviewedRequest)(nil),  // 58: hawkr.admin.moderation.v1alpha1.MarkLinkedAccountReviewedRequest
-	(*MarkLinkedAccountReviewedResponse)(nil), // 59: hawkr.admin.moderation.v1alpha1.MarkLinkedAccountReviewedResponse
-	(*DecideAppealRequest)(nil),               // 60: hawkr.admin.moderation.v1alpha1.DecideAppealRequest
-	(*DecideAppealResponse)(nil),              // 61: hawkr.admin.moderation.v1alpha1.DecideAppealResponse
-	(*DecideRemediationRequest)(nil),          // 62: hawkr.admin.moderation.v1alpha1.DecideRemediationRequest
-	(*DecideRemediationResponse)(nil),         // 63: hawkr.admin.moderation.v1alpha1.DecideRemediationResponse
-	(*GovernanceNote)(nil),                    // 64: hawkr.admin.moderation.v1alpha1.GovernanceNote
-	(*SeverityChange)(nil),                    // 65: hawkr.admin.moderation.v1alpha1.SeverityChange
-	(*CreateMeasureNoteRequest)(nil),          // 66: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteRequest
-	(*CreateMeasureNoteResponse)(nil),         // 67: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteResponse
-	(*ListMeasureNotesRequest)(nil),           // 68: hawkr.admin.moderation.v1alpha1.ListMeasureNotesRequest
-	(*ListMeasureNotesResponse)(nil),          // 69: hawkr.admin.moderation.v1alpha1.ListMeasureNotesResponse
-	(*GetViolationRequest)(nil),               // 70: hawkr.admin.moderation.v1alpha1.GetViolationRequest
-	(*GetViolationResponse)(nil),              // 71: hawkr.admin.moderation.v1alpha1.GetViolationResponse
-	(*ListViolationsRequest)(nil),             // 72: hawkr.admin.moderation.v1alpha1.ListViolationsRequest
-	(*ListViolationsResponse)(nil),            // 73: hawkr.admin.moderation.v1alpha1.ListViolationsResponse
-	(*LiftCorrection)(nil),                    // 74: hawkr.admin.moderation.v1alpha1.LiftCorrection
-	(*ListSameImageSamplesRequest)(nil),       // 75: hawkr.admin.moderation.v1alpha1.ListSameImageSamplesRequest
-	(*ListSameImageSamplesResponse)(nil),      // 76: hawkr.admin.moderation.v1alpha1.ListSameImageSamplesResponse
-	(*SameImageSample)(nil),                   // 77: hawkr.admin.moderation.v1alpha1.SameImageSample
-	(*SampleCorrection)(nil),                  // 78: hawkr.admin.moderation.v1alpha1.SampleCorrection
-	(*ReactivateSamplesRequest)(nil),          // 79: hawkr.admin.moderation.v1alpha1.ReactivateSamplesRequest
-	(*ReactivateSamplesResponse)(nil),         // 80: hawkr.admin.moderation.v1alpha1.ReactivateSamplesResponse
-	(*GetSampleCorrectionStatsRequest)(nil),   // 81: hawkr.admin.moderation.v1alpha1.GetSampleCorrectionStatsRequest
-	(*GetSampleCorrectionStatsResponse)(nil),  // 82: hawkr.admin.moderation.v1alpha1.GetSampleCorrectionStatsResponse
-	(v1alpha1.PolicyCategory)(0),              // 83: hawkr.common.v1alpha1.PolicyCategory
-	(v1alpha11.ViolationSeverity)(0),          // 84: hawkr.moderation.v1alpha1.ViolationSeverity
-	(v1alpha11.RevokeReason)(0),               // 85: hawkr.moderation.v1alpha1.RevokeReason
-	(*timestamppb.Timestamp)(nil),             // 86: google.protobuf.Timestamp
-	(v1alpha1.SubjectKind)(0),                 // 87: hawkr.common.v1alpha1.SubjectKind
-	(*v1alpha12.EvidenceImage)(nil),           // 88: hawkr.admin.catalog.v1alpha1.EvidenceImage
+	(*EvidenceImage)(nil),                     // 31: hawkr.admin.moderation.v1alpha1.EvidenceImage
+	(*ViolatingImageSelection)(nil),           // 32: hawkr.admin.moderation.v1alpha1.ViolatingImageSelection
+	(*ViolatingImages)(nil),                   // 33: hawkr.admin.moderation.v1alpha1.ViolatingImages
+	(*NoViolatingImages)(nil),                 // 34: hawkr.admin.moderation.v1alpha1.NoViolatingImages
+	(*GetTakedownImagesRequest)(nil),          // 35: hawkr.admin.moderation.v1alpha1.GetTakedownImagesRequest
+	(*GetTakedownImagesResponse)(nil),         // 36: hawkr.admin.moderation.v1alpha1.GetTakedownImagesResponse
+	(*TakedownImage)(nil),                     // 37: hawkr.admin.moderation.v1alpha1.TakedownImage
+	(*TerminationInput)(nil),                  // 38: hawkr.admin.moderation.v1alpha1.TerminationInput
+	(*ViolationBasis)(nil),                    // 39: hawkr.admin.moderation.v1alpha1.ViolationBasis
+	(*NewFinding)(nil),                        // 40: hawkr.admin.moderation.v1alpha1.NewFinding
+	(*RiskBasis)(nil),                         // 41: hawkr.admin.moderation.v1alpha1.RiskBasis
+	(*CreateMeasureResponse)(nil),             // 42: hawkr.admin.moderation.v1alpha1.CreateMeasureResponse
+	(*GetMeasureRequest)(nil),                 // 43: hawkr.admin.moderation.v1alpha1.GetMeasureRequest
+	(*GetMeasureResponse)(nil),                // 44: hawkr.admin.moderation.v1alpha1.GetMeasureResponse
+	(*GetMatchReviewRequest)(nil),             // 45: hawkr.admin.moderation.v1alpha1.GetMatchReviewRequest
+	(*GetMatchReviewResponse)(nil),            // 46: hawkr.admin.moderation.v1alpha1.GetMatchReviewResponse
+	(*ResolveMatchReviewRequest)(nil),         // 47: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest
+	(*ResolveMatchReviewResponse)(nil),        // 48: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse
+	(*ListMeasuresRequest)(nil),               // 49: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest
+	(*ListMeasuresResponse)(nil),              // 50: hawkr.admin.moderation.v1alpha1.ListMeasuresResponse
+	(*UpdateMeasureRequest)(nil),              // 51: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest
+	(*UpdateMeasureResponse)(nil),             // 52: hawkr.admin.moderation.v1alpha1.UpdateMeasureResponse
+	(*EndMeasureRequest)(nil),                 // 53: hawkr.admin.moderation.v1alpha1.EndMeasureRequest
+	(*EndMeasureResponse)(nil),                // 54: hawkr.admin.moderation.v1alpha1.EndMeasureResponse
+	(*RevokeMeasureRequest)(nil),              // 55: hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest
+	(*RevokeMeasureResponse)(nil),             // 56: hawkr.admin.moderation.v1alpha1.RevokeMeasureResponse
+	(*ScheduleMeasureReviewRequest)(nil),      // 57: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewRequest
+	(*ScheduleMeasureReviewResponse)(nil),     // 58: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewResponse
+	(*MarkLinkedAccountReviewedRequest)(nil),  // 59: hawkr.admin.moderation.v1alpha1.MarkLinkedAccountReviewedRequest
+	(*MarkLinkedAccountReviewedResponse)(nil), // 60: hawkr.admin.moderation.v1alpha1.MarkLinkedAccountReviewedResponse
+	(*DecideAppealRequest)(nil),               // 61: hawkr.admin.moderation.v1alpha1.DecideAppealRequest
+	(*DecideAppealResponse)(nil),              // 62: hawkr.admin.moderation.v1alpha1.DecideAppealResponse
+	(*DecideRemediationRequest)(nil),          // 63: hawkr.admin.moderation.v1alpha1.DecideRemediationRequest
+	(*DecideRemediationResponse)(nil),         // 64: hawkr.admin.moderation.v1alpha1.DecideRemediationResponse
+	(*GovernanceNote)(nil),                    // 65: hawkr.admin.moderation.v1alpha1.GovernanceNote
+	(*SeverityChange)(nil),                    // 66: hawkr.admin.moderation.v1alpha1.SeverityChange
+	(*CreateMeasureNoteRequest)(nil),          // 67: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteRequest
+	(*CreateMeasureNoteResponse)(nil),         // 68: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteResponse
+	(*ListMeasureNotesRequest)(nil),           // 69: hawkr.admin.moderation.v1alpha1.ListMeasureNotesRequest
+	(*ListMeasureNotesResponse)(nil),          // 70: hawkr.admin.moderation.v1alpha1.ListMeasureNotesResponse
+	(*GetViolationRequest)(nil),               // 71: hawkr.admin.moderation.v1alpha1.GetViolationRequest
+	(*GetViolationResponse)(nil),              // 72: hawkr.admin.moderation.v1alpha1.GetViolationResponse
+	(*ListViolationsRequest)(nil),             // 73: hawkr.admin.moderation.v1alpha1.ListViolationsRequest
+	(*ListViolationsResponse)(nil),            // 74: hawkr.admin.moderation.v1alpha1.ListViolationsResponse
+	(*LiftCorrection)(nil),                    // 75: hawkr.admin.moderation.v1alpha1.LiftCorrection
+	(*ListSameImageSamplesRequest)(nil),       // 76: hawkr.admin.moderation.v1alpha1.ListSameImageSamplesRequest
+	(*ListSameImageSamplesResponse)(nil),      // 77: hawkr.admin.moderation.v1alpha1.ListSameImageSamplesResponse
+	(*SameImageSample)(nil),                   // 78: hawkr.admin.moderation.v1alpha1.SameImageSample
+	(*SampleCorrection)(nil),                  // 79: hawkr.admin.moderation.v1alpha1.SampleCorrection
+	(*ReactivateSamplesRequest)(nil),          // 80: hawkr.admin.moderation.v1alpha1.ReactivateSamplesRequest
+	(*ReactivateSamplesResponse)(nil),         // 81: hawkr.admin.moderation.v1alpha1.ReactivateSamplesResponse
+	(*GetSampleCorrectionStatsRequest)(nil),   // 82: hawkr.admin.moderation.v1alpha1.GetSampleCorrectionStatsRequest
+	(*GetSampleCorrectionStatsResponse)(nil),  // 83: hawkr.admin.moderation.v1alpha1.GetSampleCorrectionStatsResponse
+	(v1alpha1.PolicyCategory)(0),              // 84: hawkr.common.v1alpha1.PolicyCategory
+	(v1alpha11.ViolationSeverity)(0),          // 85: hawkr.moderation.v1alpha1.ViolationSeverity
+	(v1alpha11.RevokeReason)(0),               // 86: hawkr.moderation.v1alpha1.RevokeReason
+	(*timestamppb.Timestamp)(nil),             // 87: google.protobuf.Timestamp
+	(v1alpha1.SubjectKind)(0),                 // 88: hawkr.common.v1alpha1.SubjectKind
 	(v1alpha11.MeasureRequestState)(0),        // 89: hawkr.moderation.v1alpha1.MeasureRequestState
 	(v1alpha11.MeasureRequestCloseCause)(0),   // 90: hawkr.moderation.v1alpha1.MeasureRequestCloseCause
 	(v1alpha11.MeasureRequestKind)(0),         // 91: hawkr.moderation.v1alpha1.MeasureRequestKind
@@ -6643,36 +6761,36 @@ var file_hawkr_admin_moderation_v1alpha1_measure_proto_goTypes = []any{
 	(*v1alpha11.ContentRef)(nil),              // 98: hawkr.moderation.v1alpha1.ContentRef
 	(*errdetails.LocalizedMessage)(nil),       // 99: google.rpc.LocalizedMessage
 	(*v1alpha1.Image)(nil),                    // 100: hawkr.common.v1alpha1.Image
-	(v1alpha13.ActorKind)(0),                  // 101: hawkr.social.v1alpha1.ActorKind
+	(v1alpha12.ActorKind)(0),                  // 101: hawkr.social.v1alpha1.ActorKind
 	(*fieldmaskpb.FieldMask)(nil),             // 102: google.protobuf.FieldMask
 }
 var file_hawkr_admin_moderation_v1alpha1_measure_proto_depIdxs = []int32{
-	83,  // 0: hawkr.admin.moderation.v1alpha1.Violation.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	84,  // 1: hawkr.admin.moderation.v1alpha1.Violation.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
-	84,  // 2: hawkr.admin.moderation.v1alpha1.Violation.escalated_from:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	84,  // 0: hawkr.admin.moderation.v1alpha1.Violation.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	85,  // 1: hawkr.admin.moderation.v1alpha1.Violation.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	85,  // 2: hawkr.admin.moderation.v1alpha1.Violation.escalated_from:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
 	1,   // 3: hawkr.admin.moderation.v1alpha1.Violation.status:type_name -> hawkr.admin.moderation.v1alpha1.ViolationStatus
-	85,  // 4: hawkr.admin.moderation.v1alpha1.Violation.revoke_reason:type_name -> hawkr.moderation.v1alpha1.RevokeReason
-	86,  // 5: hawkr.admin.moderation.v1alpha1.Violation.revoke_time:type_name -> google.protobuf.Timestamp
-	86,  // 6: hawkr.admin.moderation.v1alpha1.Violation.create_time:type_name -> google.protobuf.Timestamp
+	86,  // 4: hawkr.admin.moderation.v1alpha1.Violation.revoke_reason:type_name -> hawkr.moderation.v1alpha1.RevokeReason
+	87,  // 5: hawkr.admin.moderation.v1alpha1.Violation.revoke_time:type_name -> google.protobuf.Timestamp
+	87,  // 6: hawkr.admin.moderation.v1alpha1.Violation.create_time:type_name -> google.protobuf.Timestamp
 	16,  // 7: hawkr.admin.moderation.v1alpha1.Violation.revoked_by:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
-	86,  // 8: hawkr.admin.moderation.v1alpha1.MeasureRevision.end_time:type_name -> google.protobuf.Timestamp
-	86,  // 9: hawkr.admin.moderation.v1alpha1.MeasureRevision.create_time:type_name -> google.protobuf.Timestamp
+	87,  // 8: hawkr.admin.moderation.v1alpha1.MeasureRevision.end_time:type_name -> google.protobuf.Timestamp
+	87,  // 9: hawkr.admin.moderation.v1alpha1.MeasureRevision.create_time:type_name -> google.protobuf.Timestamp
 	16,  // 10: hawkr.admin.moderation.v1alpha1.MeasureRevision.author:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
 	3,   // 11: hawkr.admin.moderation.v1alpha1.MatchReview.status:type_name -> hawkr.admin.moderation.v1alpha1.MatchReviewStatus
-	87,  // 12: hawkr.admin.moderation.v1alpha1.MatchReview.content_kind:type_name -> hawkr.common.v1alpha1.SubjectKind
-	86,  // 13: hawkr.admin.moderation.v1alpha1.MatchReview.open_time:type_name -> google.protobuf.Timestamp
-	86,  // 14: hawkr.admin.moderation.v1alpha1.MatchReview.due_time:type_name -> google.protobuf.Timestamp
-	86,  // 15: hawkr.admin.moderation.v1alpha1.MatchReview.create_time:type_name -> google.protobuf.Timestamp
-	86,  // 16: hawkr.admin.moderation.v1alpha1.MatchReview.update_time:type_name -> google.protobuf.Timestamp
-	86,  // 17: hawkr.admin.moderation.v1alpha1.MatchReview.close_time:type_name -> google.protobuf.Timestamp
+	88,  // 12: hawkr.admin.moderation.v1alpha1.MatchReview.content_kind:type_name -> hawkr.common.v1alpha1.SubjectKind
+	87,  // 13: hawkr.admin.moderation.v1alpha1.MatchReview.open_time:type_name -> google.protobuf.Timestamp
+	87,  // 14: hawkr.admin.moderation.v1alpha1.MatchReview.due_time:type_name -> google.protobuf.Timestamp
+	87,  // 15: hawkr.admin.moderation.v1alpha1.MatchReview.create_time:type_name -> google.protobuf.Timestamp
+	87,  // 16: hawkr.admin.moderation.v1alpha1.MatchReview.update_time:type_name -> google.protobuf.Timestamp
+	87,  // 17: hawkr.admin.moderation.v1alpha1.MatchReview.close_time:type_name -> google.protobuf.Timestamp
 	16,  // 18: hawkr.admin.moderation.v1alpha1.MatchReview.closed_by:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
 	15,  // 19: hawkr.admin.moderation.v1alpha1.MatchReview.content_snapshot:type_name -> hawkr.admin.moderation.v1alpha1.MatchReviewSnapshot
 	15,  // 20: hawkr.admin.moderation.v1alpha1.MatchReview.entry_snapshot:type_name -> hawkr.admin.moderation.v1alpha1.MatchReviewSnapshot
-	88,  // 21: hawkr.admin.moderation.v1alpha1.MatchReviewSnapshot.images:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceImage
+	31,  // 21: hawkr.admin.moderation.v1alpha1.MatchReviewSnapshot.images:type_name -> hawkr.admin.moderation.v1alpha1.EvidenceImage
 	2,   // 22: hawkr.admin.moderation.v1alpha1.MeasureActor.system_cause:type_name -> hawkr.admin.moderation.v1alpha1.MeasureSystemCause
 	89,  // 23: hawkr.admin.moderation.v1alpha1.MeasureRequest.state:type_name -> hawkr.moderation.v1alpha1.MeasureRequestState
-	86,  // 24: hawkr.admin.moderation.v1alpha1.MeasureRequest.submit_time:type_name -> google.protobuf.Timestamp
-	86,  // 25: hawkr.admin.moderation.v1alpha1.MeasureRequest.decide_time:type_name -> google.protobuf.Timestamp
+	87,  // 24: hawkr.admin.moderation.v1alpha1.MeasureRequest.submit_time:type_name -> google.protobuf.Timestamp
+	87,  // 25: hawkr.admin.moderation.v1alpha1.MeasureRequest.decide_time:type_name -> google.protobuf.Timestamp
 	11,  // 26: hawkr.admin.moderation.v1alpha1.MeasureRequest.evidence:type_name -> hawkr.admin.moderation.v1alpha1.Evidence
 	90,  // 27: hawkr.admin.moderation.v1alpha1.MeasureRequest.close_cause:type_name -> hawkr.moderation.v1alpha1.MeasureRequestCloseCause
 	91,  // 28: hawkr.admin.moderation.v1alpha1.MeasureRequest.kind:type_name -> hawkr.moderation.v1alpha1.MeasureRequestKind
@@ -6682,19 +6800,19 @@ var file_hawkr_admin_moderation_v1alpha1_measure_proto_depIdxs = []int32{
 	93,  // 32: hawkr.admin.moderation.v1alpha1.Measure.basis:type_name -> hawkr.moderation.v1alpha1.MeasureBasis
 	12,  // 33: hawkr.admin.moderation.v1alpha1.Measure.findings:type_name -> hawkr.admin.moderation.v1alpha1.Violation
 	94,  // 34: hawkr.admin.moderation.v1alpha1.Measure.risk_ground:type_name -> hawkr.moderation.v1alpha1.RiskGround
-	86,  // 35: hawkr.admin.moderation.v1alpha1.Measure.end_time:type_name -> google.protobuf.Timestamp
-	86,  // 36: hawkr.admin.moderation.v1alpha1.Measure.review_by:type_name -> google.protobuf.Timestamp
+	87,  // 35: hawkr.admin.moderation.v1alpha1.Measure.end_time:type_name -> google.protobuf.Timestamp
+	87,  // 36: hawkr.admin.moderation.v1alpha1.Measure.review_by:type_name -> google.protobuf.Timestamp
 	95,  // 37: hawkr.admin.moderation.v1alpha1.Measure.state:type_name -> hawkr.moderation.v1alpha1.MeasureState
-	85,  // 38: hawkr.admin.moderation.v1alpha1.Measure.revoke_reason:type_name -> hawkr.moderation.v1alpha1.RevokeReason
-	86,  // 39: hawkr.admin.moderation.v1alpha1.Measure.revoke_time:type_name -> google.protobuf.Timestamp
+	86,  // 38: hawkr.admin.moderation.v1alpha1.Measure.revoke_reason:type_name -> hawkr.moderation.v1alpha1.RevokeReason
+	87,  // 39: hawkr.admin.moderation.v1alpha1.Measure.revoke_time:type_name -> google.protobuf.Timestamp
 	96,  // 40: hawkr.admin.moderation.v1alpha1.Measure.period:type_name -> hawkr.moderation.v1alpha1.MeasurePeriod
-	86,  // 41: hawkr.admin.moderation.v1alpha1.Measure.create_time:type_name -> google.protobuf.Timestamp
-	86,  // 42: hawkr.admin.moderation.v1alpha1.Measure.update_time:type_name -> google.protobuf.Timestamp
+	87,  // 41: hawkr.admin.moderation.v1alpha1.Measure.create_time:type_name -> google.protobuf.Timestamp
+	87,  // 42: hawkr.admin.moderation.v1alpha1.Measure.update_time:type_name -> google.protobuf.Timestamp
 	13,  // 43: hawkr.admin.moderation.v1alpha1.Measure.revisions:type_name -> hawkr.admin.moderation.v1alpha1.MeasureRevision
-	86,  // 44: hawkr.admin.moderation.v1alpha1.Measure.next_remediation_time:type_name -> google.protobuf.Timestamp
+	87,  // 44: hawkr.admin.moderation.v1alpha1.Measure.next_remediation_time:type_name -> google.protobuf.Timestamp
 	17,  // 45: hawkr.admin.moderation.v1alpha1.Measure.requests:type_name -> hawkr.admin.moderation.v1alpha1.MeasureRequest
 	97,  // 46: hawkr.admin.moderation.v1alpha1.Measure.termination_ground:type_name -> hawkr.moderation.v1alpha1.TerminationGround
-	86,  // 47: hawkr.admin.moderation.v1alpha1.Measure.appeal_deadline_time:type_name -> google.protobuf.Timestamp
+	87,  // 47: hawkr.admin.moderation.v1alpha1.Measure.appeal_deadline_time:type_name -> google.protobuf.Timestamp
 	21,  // 48: hawkr.admin.moderation.v1alpha1.Measure.linked_accounts:type_name -> hawkr.admin.moderation.v1alpha1.LinkedAccount
 	20,  // 49: hawkr.admin.moderation.v1alpha1.Measure.update_statement_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
 	20,  // 50: hawkr.admin.moderation.v1alpha1.Measure.extend_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
@@ -6706,106 +6824,107 @@ var file_hawkr_admin_moderation_v1alpha1_measure_proto_depIdxs = []int32{
 	19,  // 56: hawkr.admin.moderation.v1alpha1.Measure.content_bodies:type_name -> hawkr.admin.moderation.v1alpha1.MeasureContentBody
 	16,  // 57: hawkr.admin.moderation.v1alpha1.Measure.creator:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
 	16,  // 58: hawkr.admin.moderation.v1alpha1.Measure.revoked_by:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
-	87,  // 59: hawkr.admin.moderation.v1alpha1.MeasureContentBody.kind:type_name -> hawkr.common.v1alpha1.SubjectKind
-	88,  // 60: hawkr.admin.moderation.v1alpha1.MeasureContentBody.images:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceImage
+	88,  // 59: hawkr.admin.moderation.v1alpha1.MeasureContentBody.kind:type_name -> hawkr.common.v1alpha1.SubjectKind
+	31,  // 60: hawkr.admin.moderation.v1alpha1.MeasureContentBody.images:type_name -> hawkr.admin.moderation.v1alpha1.EvidenceImage
 	5,   // 61: hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability.reason:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailableReason
 	99,  // 62: hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability.message:type_name -> google.rpc.LocalizedMessage
 	6,   // 63: hawkr.admin.moderation.v1alpha1.LinkedAccount.matched_identity:type_name -> hawkr.admin.moderation.v1alpha1.LinkedIdentity
 	22,  // 64: hawkr.admin.moderation.v1alpha1.LinkedAccount.termination_option:type_name -> hawkr.admin.moderation.v1alpha1.TerminationOption
-	86,  // 65: hawkr.admin.moderation.v1alpha1.LinkedAccount.reviewed_time:type_name -> google.protobuf.Timestamp
+	87,  // 65: hawkr.admin.moderation.v1alpha1.LinkedAccount.reviewed_time:type_name -> google.protobuf.Timestamp
 	97,  // 66: hawkr.admin.moderation.v1alpha1.TerminationOption.ground:type_name -> hawkr.moderation.v1alpha1.TerminationGround
-	86,  // 67: hawkr.admin.moderation.v1alpha1.TerminationOption.effective_time:type_name -> google.protobuf.Timestamp
+	87,  // 67: hawkr.admin.moderation.v1alpha1.TerminationOption.effective_time:type_name -> google.protobuf.Timestamp
 	99,  // 68: hawkr.admin.moderation.v1alpha1.TerminationOption.explanation:type_name -> google.rpc.LocalizedMessage
 	7,   // 69: hawkr.admin.moderation.v1alpha1.TerminationOption.violation_requirement:type_name -> hawkr.admin.moderation.v1alpha1.TerminationViolationRequirement
 	27,  // 70: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.warning:type_name -> hawkr.admin.moderation.v1alpha1.WarningInput
 	28,  // 71: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.suspension:type_name -> hawkr.admin.moderation.v1alpha1.SuspensionInput
-	37,  // 72: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.termination:type_name -> hawkr.admin.moderation.v1alpha1.TerminationInput
+	38,  // 72: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.termination:type_name -> hawkr.admin.moderation.v1alpha1.TerminationInput
 	29,  // 73: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.content_takedown:type_name -> hawkr.admin.moderation.v1alpha1.ContentTakedownInput
 	24,  // 74: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.buyer:type_name -> hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec
-	83,  // 75: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	84,  // 76: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	84,  // 75: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	85,  // 76: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
 	25,  // 77: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.warning:type_name -> hawkr.admin.moderation.v1alpha1.BuyerWarningSpec
 	26,  // 78: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.restriction:type_name -> hawkr.admin.moderation.v1alpha1.BuyerPeriod
 	26,  // 79: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.suspension:type_name -> hawkr.admin.moderation.v1alpha1.BuyerPeriod
-	86,  // 80: hawkr.admin.moderation.v1alpha1.BuyerPeriod.end_time:type_name -> google.protobuf.Timestamp
-	38,  // 81: hawkr.admin.moderation.v1alpha1.WarningInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
-	38,  // 82: hawkr.admin.moderation.v1alpha1.SuspensionInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
-	40,  // 83: hawkr.admin.moderation.v1alpha1.SuspensionInput.risk:type_name -> hawkr.admin.moderation.v1alpha1.RiskBasis
-	86,  // 84: hawkr.admin.moderation.v1alpha1.SuspensionInput.end_time:type_name -> google.protobuf.Timestamp
-	86,  // 85: hawkr.admin.moderation.v1alpha1.SuspensionInput.review_by:type_name -> google.protobuf.Timestamp
+	87,  // 80: hawkr.admin.moderation.v1alpha1.BuyerPeriod.end_time:type_name -> google.protobuf.Timestamp
+	39,  // 81: hawkr.admin.moderation.v1alpha1.WarningInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
+	39,  // 82: hawkr.admin.moderation.v1alpha1.SuspensionInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
+	41,  // 83: hawkr.admin.moderation.v1alpha1.SuspensionInput.risk:type_name -> hawkr.admin.moderation.v1alpha1.RiskBasis
+	87,  // 84: hawkr.admin.moderation.v1alpha1.SuspensionInput.end_time:type_name -> google.protobuf.Timestamp
+	87,  // 85: hawkr.admin.moderation.v1alpha1.SuspensionInput.review_by:type_name -> google.protobuf.Timestamp
 	30,  // 86: hawkr.admin.moderation.v1alpha1.ContentTakedownInput.contents:type_name -> hawkr.admin.moderation.v1alpha1.TakedownContentInput
-	38,  // 87: hawkr.admin.moderation.v1alpha1.ContentTakedownInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
+	39,  // 87: hawkr.admin.moderation.v1alpha1.ContentTakedownInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
 	98,  // 88: hawkr.admin.moderation.v1alpha1.TakedownContentInput.content:type_name -> hawkr.moderation.v1alpha1.ContentRef
-	31,  // 89: hawkr.admin.moderation.v1alpha1.TakedownContentInput.violating_images:type_name -> hawkr.admin.moderation.v1alpha1.ViolatingImageSelection
-	32,  // 90: hawkr.admin.moderation.v1alpha1.ViolatingImageSelection.images:type_name -> hawkr.admin.moderation.v1alpha1.ViolatingImages
-	33,  // 91: hawkr.admin.moderation.v1alpha1.ViolatingImageSelection.none:type_name -> hawkr.admin.moderation.v1alpha1.NoViolatingImages
-	98,  // 92: hawkr.admin.moderation.v1alpha1.GetTakedownImagesRequest.content:type_name -> hawkr.moderation.v1alpha1.ContentRef
-	36,  // 93: hawkr.admin.moderation.v1alpha1.GetTakedownImagesResponse.images:type_name -> hawkr.admin.moderation.v1alpha1.TakedownImage
-	100, // 94: hawkr.admin.moderation.v1alpha1.TakedownImage.image:type_name -> hawkr.common.v1alpha1.Image
-	86,  // 95: hawkr.admin.moderation.v1alpha1.TakedownImage.previous_clearance_time:type_name -> google.protobuf.Timestamp
-	97,  // 96: hawkr.admin.moderation.v1alpha1.TerminationInput.ground:type_name -> hawkr.moderation.v1alpha1.TerminationGround
-	38,  // 97: hawkr.admin.moderation.v1alpha1.TerminationInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
-	39,  // 98: hawkr.admin.moderation.v1alpha1.ViolationBasis.finding:type_name -> hawkr.admin.moderation.v1alpha1.NewFinding
-	83,  // 99: hawkr.admin.moderation.v1alpha1.NewFinding.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	84,  // 100: hawkr.admin.moderation.v1alpha1.NewFinding.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
-	94,  // 101: hawkr.admin.moderation.v1alpha1.RiskBasis.ground:type_name -> hawkr.moderation.v1alpha1.RiskGround
-	18,  // 102: hawkr.admin.moderation.v1alpha1.CreateMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	18,  // 103: hawkr.admin.moderation.v1alpha1.GetMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	78,  // 104: hawkr.admin.moderation.v1alpha1.GetMeasureResponse.sample_corrections:type_name -> hawkr.admin.moderation.v1alpha1.SampleCorrection
-	14,  // 105: hawkr.admin.moderation.v1alpha1.GetMatchReviewResponse.review:type_name -> hawkr.admin.moderation.v1alpha1.MatchReview
-	78,  // 106: hawkr.admin.moderation.v1alpha1.GetMatchReviewResponse.sample_corrections:type_name -> hawkr.admin.moderation.v1alpha1.SampleCorrection
-	4,   // 107: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.decision:type_name -> hawkr.admin.moderation.v1alpha1.MatchReviewDecision
-	83,  // 108: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	84,  // 109: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
-	31,  // 110: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.violating_images:type_name -> hawkr.admin.moderation.v1alpha1.ViolatingImageSelection
-	74,  // 111: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.correction:type_name -> hawkr.admin.moderation.v1alpha1.LiftCorrection
-	14,  // 112: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse.review:type_name -> hawkr.admin.moderation.v1alpha1.MatchReview
-	18,  // 113: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	95,  // 114: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.state:type_name -> hawkr.moderation.v1alpha1.MeasureState
-	93,  // 115: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.basis:type_name -> hawkr.moderation.v1alpha1.MeasureBasis
-	89,  // 116: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.request_state:type_name -> hawkr.moderation.v1alpha1.MeasureRequestState
-	91,  // 117: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.request_kind:type_name -> hawkr.moderation.v1alpha1.MeasureRequestKind
-	101, // 118: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.subject_kind:type_name -> hawkr.social.v1alpha1.ActorKind
-	18,  // 119: hawkr.admin.moderation.v1alpha1.ListMeasuresResponse.measures:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	18,  // 120: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	102, // 121: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest.update_mask:type_name -> google.protobuf.FieldMask
-	18,  // 122: hawkr.admin.moderation.v1alpha1.UpdateMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	18,  // 123: hawkr.admin.moderation.v1alpha1.EndMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	8,   // 124: hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest.reason:type_name -> hawkr.admin.moderation.v1alpha1.AdminRevokeReason
-	74,  // 125: hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest.correction:type_name -> hawkr.admin.moderation.v1alpha1.LiftCorrection
-	18,  // 126: hawkr.admin.moderation.v1alpha1.RevokeMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	86,  // 127: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewRequest.review_by:type_name -> google.protobuf.Timestamp
-	18,  // 128: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	89,  // 129: hawkr.admin.moderation.v1alpha1.DecideAppealRequest.decision:type_name -> hawkr.moderation.v1alpha1.MeasureRequestState
-	74,  // 130: hawkr.admin.moderation.v1alpha1.DecideAppealRequest.correction:type_name -> hawkr.admin.moderation.v1alpha1.LiftCorrection
-	18,  // 131: hawkr.admin.moderation.v1alpha1.DecideAppealResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	89,  // 132: hawkr.admin.moderation.v1alpha1.DecideRemediationRequest.decision:type_name -> hawkr.moderation.v1alpha1.MeasureRequestState
-	18,  // 133: hawkr.admin.moderation.v1alpha1.DecideRemediationResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	86,  // 134: hawkr.admin.moderation.v1alpha1.GovernanceNote.create_time:type_name -> google.protobuf.Timestamp
-	65,  // 135: hawkr.admin.moderation.v1alpha1.GovernanceNote.severity_change:type_name -> hawkr.admin.moderation.v1alpha1.SeverityChange
-	84,  // 136: hawkr.admin.moderation.v1alpha1.SeverityChange.from_severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
-	84,  // 137: hawkr.admin.moderation.v1alpha1.SeverityChange.to_severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
-	64,  // 138: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteRequest.note:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
-	64,  // 139: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteResponse.note:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
-	64,  // 140: hawkr.admin.moderation.v1alpha1.ListMeasureNotesResponse.notes:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
-	12,  // 141: hawkr.admin.moderation.v1alpha1.GetViolationResponse.violation:type_name -> hawkr.admin.moderation.v1alpha1.Violation
-	1,   // 142: hawkr.admin.moderation.v1alpha1.ListViolationsRequest.status:type_name -> hawkr.admin.moderation.v1alpha1.ViolationStatus
-	12,  // 143: hawkr.admin.moderation.v1alpha1.ListViolationsResponse.violations:type_name -> hawkr.admin.moderation.v1alpha1.Violation
-	9,   // 144: hawkr.admin.moderation.v1alpha1.LiftCorrection.reason:type_name -> hawkr.admin.moderation.v1alpha1.LiftReason
-	77,  // 145: hawkr.admin.moderation.v1alpha1.ListSameImageSamplesResponse.samples:type_name -> hawkr.admin.moderation.v1alpha1.SameImageSample
-	88,  // 146: hawkr.admin.moderation.v1alpha1.SameImageSample.image:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceImage
-	10,  // 147: hawkr.admin.moderation.v1alpha1.SampleCorrection.entry:type_name -> hawkr.admin.moderation.v1alpha1.CorrectionEntry
-	9,   // 148: hawkr.admin.moderation.v1alpha1.SampleCorrection.reason:type_name -> hawkr.admin.moderation.v1alpha1.LiftReason
-	86,  // 149: hawkr.admin.moderation.v1alpha1.SampleCorrection.create_time:type_name -> google.protobuf.Timestamp
-	86,  // 150: hawkr.admin.moderation.v1alpha1.SampleCorrection.reactivate_time:type_name -> google.protobuf.Timestamp
-	78,  // 151: hawkr.admin.moderation.v1alpha1.ReactivateSamplesResponse.sample_correction:type_name -> hawkr.admin.moderation.v1alpha1.SampleCorrection
-	86,  // 152: hawkr.admin.moderation.v1alpha1.GetSampleCorrectionStatsRequest.start_time:type_name -> google.protobuf.Timestamp
-	86,  // 153: hawkr.admin.moderation.v1alpha1.GetSampleCorrectionStatsRequest.end_time:type_name -> google.protobuf.Timestamp
-	154, // [154:154] is the sub-list for method output_type
-	154, // [154:154] is the sub-list for method input_type
-	154, // [154:154] is the sub-list for extension type_name
-	154, // [154:154] is the sub-list for extension extendee
-	0,   // [0:154] is the sub-list for field type_name
+	32,  // 89: hawkr.admin.moderation.v1alpha1.TakedownContentInput.violating_images:type_name -> hawkr.admin.moderation.v1alpha1.ViolatingImageSelection
+	87,  // 90: hawkr.admin.moderation.v1alpha1.EvidenceImage.previous_clearance_time:type_name -> google.protobuf.Timestamp
+	33,  // 91: hawkr.admin.moderation.v1alpha1.ViolatingImageSelection.images:type_name -> hawkr.admin.moderation.v1alpha1.ViolatingImages
+	34,  // 92: hawkr.admin.moderation.v1alpha1.ViolatingImageSelection.none:type_name -> hawkr.admin.moderation.v1alpha1.NoViolatingImages
+	98,  // 93: hawkr.admin.moderation.v1alpha1.GetTakedownImagesRequest.content:type_name -> hawkr.moderation.v1alpha1.ContentRef
+	37,  // 94: hawkr.admin.moderation.v1alpha1.GetTakedownImagesResponse.images:type_name -> hawkr.admin.moderation.v1alpha1.TakedownImage
+	100, // 95: hawkr.admin.moderation.v1alpha1.TakedownImage.image:type_name -> hawkr.common.v1alpha1.Image
+	87,  // 96: hawkr.admin.moderation.v1alpha1.TakedownImage.previous_clearance_time:type_name -> google.protobuf.Timestamp
+	97,  // 97: hawkr.admin.moderation.v1alpha1.TerminationInput.ground:type_name -> hawkr.moderation.v1alpha1.TerminationGround
+	39,  // 98: hawkr.admin.moderation.v1alpha1.TerminationInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
+	40,  // 99: hawkr.admin.moderation.v1alpha1.ViolationBasis.finding:type_name -> hawkr.admin.moderation.v1alpha1.NewFinding
+	84,  // 100: hawkr.admin.moderation.v1alpha1.NewFinding.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	85,  // 101: hawkr.admin.moderation.v1alpha1.NewFinding.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	94,  // 102: hawkr.admin.moderation.v1alpha1.RiskBasis.ground:type_name -> hawkr.moderation.v1alpha1.RiskGround
+	18,  // 103: hawkr.admin.moderation.v1alpha1.CreateMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	18,  // 104: hawkr.admin.moderation.v1alpha1.GetMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	79,  // 105: hawkr.admin.moderation.v1alpha1.GetMeasureResponse.sample_corrections:type_name -> hawkr.admin.moderation.v1alpha1.SampleCorrection
+	14,  // 106: hawkr.admin.moderation.v1alpha1.GetMatchReviewResponse.review:type_name -> hawkr.admin.moderation.v1alpha1.MatchReview
+	79,  // 107: hawkr.admin.moderation.v1alpha1.GetMatchReviewResponse.sample_corrections:type_name -> hawkr.admin.moderation.v1alpha1.SampleCorrection
+	4,   // 108: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.decision:type_name -> hawkr.admin.moderation.v1alpha1.MatchReviewDecision
+	84,  // 109: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	85,  // 110: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	32,  // 111: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.violating_images:type_name -> hawkr.admin.moderation.v1alpha1.ViolatingImageSelection
+	75,  // 112: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.correction:type_name -> hawkr.admin.moderation.v1alpha1.LiftCorrection
+	14,  // 113: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse.review:type_name -> hawkr.admin.moderation.v1alpha1.MatchReview
+	18,  // 114: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	95,  // 115: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.state:type_name -> hawkr.moderation.v1alpha1.MeasureState
+	93,  // 116: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.basis:type_name -> hawkr.moderation.v1alpha1.MeasureBasis
+	89,  // 117: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.request_state:type_name -> hawkr.moderation.v1alpha1.MeasureRequestState
+	91,  // 118: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.request_kind:type_name -> hawkr.moderation.v1alpha1.MeasureRequestKind
+	101, // 119: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.subject_kind:type_name -> hawkr.social.v1alpha1.ActorKind
+	18,  // 120: hawkr.admin.moderation.v1alpha1.ListMeasuresResponse.measures:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	18,  // 121: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	102, // 122: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest.update_mask:type_name -> google.protobuf.FieldMask
+	18,  // 123: hawkr.admin.moderation.v1alpha1.UpdateMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	18,  // 124: hawkr.admin.moderation.v1alpha1.EndMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	8,   // 125: hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest.reason:type_name -> hawkr.admin.moderation.v1alpha1.AdminRevokeReason
+	75,  // 126: hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest.correction:type_name -> hawkr.admin.moderation.v1alpha1.LiftCorrection
+	18,  // 127: hawkr.admin.moderation.v1alpha1.RevokeMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	87,  // 128: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewRequest.review_by:type_name -> google.protobuf.Timestamp
+	18,  // 129: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	89,  // 130: hawkr.admin.moderation.v1alpha1.DecideAppealRequest.decision:type_name -> hawkr.moderation.v1alpha1.MeasureRequestState
+	75,  // 131: hawkr.admin.moderation.v1alpha1.DecideAppealRequest.correction:type_name -> hawkr.admin.moderation.v1alpha1.LiftCorrection
+	18,  // 132: hawkr.admin.moderation.v1alpha1.DecideAppealResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	89,  // 133: hawkr.admin.moderation.v1alpha1.DecideRemediationRequest.decision:type_name -> hawkr.moderation.v1alpha1.MeasureRequestState
+	18,  // 134: hawkr.admin.moderation.v1alpha1.DecideRemediationResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	87,  // 135: hawkr.admin.moderation.v1alpha1.GovernanceNote.create_time:type_name -> google.protobuf.Timestamp
+	66,  // 136: hawkr.admin.moderation.v1alpha1.GovernanceNote.severity_change:type_name -> hawkr.admin.moderation.v1alpha1.SeverityChange
+	85,  // 137: hawkr.admin.moderation.v1alpha1.SeverityChange.from_severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	85,  // 138: hawkr.admin.moderation.v1alpha1.SeverityChange.to_severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	65,  // 139: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteRequest.note:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
+	65,  // 140: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteResponse.note:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
+	65,  // 141: hawkr.admin.moderation.v1alpha1.ListMeasureNotesResponse.notes:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
+	12,  // 142: hawkr.admin.moderation.v1alpha1.GetViolationResponse.violation:type_name -> hawkr.admin.moderation.v1alpha1.Violation
+	1,   // 143: hawkr.admin.moderation.v1alpha1.ListViolationsRequest.status:type_name -> hawkr.admin.moderation.v1alpha1.ViolationStatus
+	12,  // 144: hawkr.admin.moderation.v1alpha1.ListViolationsResponse.violations:type_name -> hawkr.admin.moderation.v1alpha1.Violation
+	9,   // 145: hawkr.admin.moderation.v1alpha1.LiftCorrection.reason:type_name -> hawkr.admin.moderation.v1alpha1.LiftReason
+	78,  // 146: hawkr.admin.moderation.v1alpha1.ListSameImageSamplesResponse.samples:type_name -> hawkr.admin.moderation.v1alpha1.SameImageSample
+	31,  // 147: hawkr.admin.moderation.v1alpha1.SameImageSample.image:type_name -> hawkr.admin.moderation.v1alpha1.EvidenceImage
+	10,  // 148: hawkr.admin.moderation.v1alpha1.SampleCorrection.entry:type_name -> hawkr.admin.moderation.v1alpha1.CorrectionEntry
+	9,   // 149: hawkr.admin.moderation.v1alpha1.SampleCorrection.reason:type_name -> hawkr.admin.moderation.v1alpha1.LiftReason
+	87,  // 150: hawkr.admin.moderation.v1alpha1.SampleCorrection.create_time:type_name -> google.protobuf.Timestamp
+	87,  // 151: hawkr.admin.moderation.v1alpha1.SampleCorrection.reactivate_time:type_name -> google.protobuf.Timestamp
+	79,  // 152: hawkr.admin.moderation.v1alpha1.ReactivateSamplesResponse.sample_correction:type_name -> hawkr.admin.moderation.v1alpha1.SampleCorrection
+	87,  // 153: hawkr.admin.moderation.v1alpha1.GetSampleCorrectionStatsRequest.start_time:type_name -> google.protobuf.Timestamp
+	87,  // 154: hawkr.admin.moderation.v1alpha1.GetSampleCorrectionStatsRequest.end_time:type_name -> google.protobuf.Timestamp
+	155, // [155:155] is the sub-list for method output_type
+	155, // [155:155] is the sub-list for method input_type
+	155, // [155:155] is the sub-list for extension type_name
+	155, // [155:155] is the sub-list for extension extendee
+	0,   // [0:155] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_admin_moderation_v1alpha1_measure_proto_init() }
@@ -6839,12 +6958,12 @@ func file_hawkr_admin_moderation_v1alpha1_measure_proto_init() {
 		(*SuspensionInput_Violation)(nil),
 		(*SuspensionInput_Risk)(nil),
 	}
-	file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[20].OneofWrappers = []any{
+	file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[21].OneofWrappers = []any{
 		(*ViolatingImageSelection_Images)(nil),
 		(*ViolatingImageSelection_None)(nil),
 	}
-	file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[26].OneofWrappers = []any{}
-	file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[64].OneofWrappers = []any{
+	file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[27].OneofWrappers = []any{}
+	file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[65].OneofWrappers = []any{
 		(*ListSameImageSamplesRequest_MeasureId)(nil),
 		(*ListSameImageSamplesRequest_MatchReviewId)(nil),
 	}
@@ -6854,7 +6973,7 @@ func file_hawkr_admin_moderation_v1alpha1_measure_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc), len(file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc)),
 			NumEnums:      11,
-			NumMessages:   72,
+			NumMessages:   73,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

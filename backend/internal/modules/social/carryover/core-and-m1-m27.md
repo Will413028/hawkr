@@ -26,6 +26,7 @@ social-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 | 瀏覽、分享直接 `+1`，沒有去重，委派者也算（SD18，`post.go:538-551`） | 無 | 缺陷 | Discourse 型：先寫去重列，真的新增才加一；匿名用每日換 salt 的雜湊（Plausible） | 改：`post_views`（貼文、台北日、觀看者鍵）與 `post_shares`（貼文、買家）的主鍵是去重，trigger 在新增時加一；觀看者鍵由 `internal/platform/viewerkey` 產生（`HMAC-SHA256`，輸入含用途、貼文 ID 與帳號或 IP、UA），表裡沒有 IP 與 UA；salt 由該套件持有，每台北日一列，每小時清掉過期的 |
 | 每日對帳與 `social-recount` 一個對象一個 transaction（舊 social 的 `counter` 重算與 A7-1a 初版） | 全量掃描要能在可接受的時間內完成，且不能蓋掉並行的加減 | 全量掃描成立（外部事實的改變落在沒有被寫入的對象上，只追蹤被寫入的對象會漏）；逐個對象不成立 | 批次的集合語句：鎖一批、分組計數、只覆寫不同的列 | **改（DR-A1）**：對帳依 ID 的 keyset 每 500 列一批，每批一個 transaction、三個語句（依 ID 由小到大 `SELECT … FOR UPDATE` 鎖這批的 stats、一個分組 COUNT 的 UPDATE 只覆寫與現值不同的列、`RETURNING` 前後值給漂移報告）；先鎖再算讓並行的加減不被蓋掉。旗標修正（`reevaluateAll`）仍在最前面。守門：`TestBatchRecountDoesNotOverwriteAConcurrentWrite`、`TestRecountAllIsBatchedAndOverwritesOnlyDriftedRows`；全量耗時在 `step-1a-perf/README.md` |
 | 標籤的貼文列表以貼文的 `published_at` 排序（`ListHashtagPosts`） | 列表要依發布時間 keyset | 成立 | 把排序鍵放進被驅動的索引（反正規化），游標才是 Index Cond | **改（P1b，Will 2026-10-23）**：`post_hashtags.published_at` 是貼文 `published_at` 的複本，`NULL` 表示貼文還沒有發布（草稿；索引是 partial，不收）；貼文第一次發布時由 trigger 寫進它所有的標籤列，標籤列在貼文已發布後才寫入時由 trigger 帶入，貼文的 `published_at` 一旦有值就不能改（trigger 擋），所以複本不需要同步。必要條件是 DR-A2 的不變性（`published_at` 固定在第一次發布）；「公開可讀」仍由 `visibility.ReadablePosts` 組成，不在標籤列上另寫一份。守門：`TestHashtagPublishedAtIsACopyOfThePost` |
+| 重貼樣本的登記流程由本模組自己寫（讀快照、挑圖、對齊、逐張登記） | 管理員下架或確認時要把選定的圖登記成樣本 | 讀快照與轉成圖片清單成立；挑圖、對齊與登記參數不成立（與另一個擁有者相同） | 比對庫的寫入邏輯由比對服務擁有（推測） | 改：本模組只讀快照、轉圖片，呼叫 `contentmatch.RegisterViolating` |
 
 ## M1–M27 逐項（盤點 `domain-inventory.md` §2）
 

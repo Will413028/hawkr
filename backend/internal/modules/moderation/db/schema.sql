@@ -545,8 +545,10 @@ CREATE TABLE moderation.measure_contents (
     evidence_owner_kind TEXT,
     evidence_snapshot_id UUID,
     violating_asset_ids UUID[],
+    images_chosen_at TIMESTAMPTZ,
     PRIMARY KEY (measure_id, content_kind, content_id),
     CONSTRAINT measure_contents_violating_assets_check CHECK (violating_asset_ids IS NULL OR content_kind IN ('PRODUCT', 'POST')),
+    CONSTRAINT measure_contents_images_chosen_check CHECK ((violating_asset_ids IS NULL) = (images_chosen_at IS NULL)),
     CONSTRAINT measure_contents_measure_status_fkey FOREIGN KEY (measure_id, measure_status) REFERENCES moderation.measures (id, status) ON UPDATE CASCADE,
     CONSTRAINT measure_contents_content_kind_check CHECK (content_kind IN ('POST', 'COMMENT', 'FORUM_ENTRY', 'CHAT_MESSAGE', 'REVIEW', 'REVIEW_REPLY', 'PRODUCT')),
     CONSTRAINT measure_contents_evidence_ref_check CHECK (

@@ -261,6 +261,59 @@ func (q *Queries) DisableBankEntries(ctx context.Context, arg DisableBankEntries
 	return result.RowsAffected(), nil
 }
 
+const disabledEntriesOfContent = `-- name: DisabledEntriesOfContent :many
+SELECT id, measure_id, content_kind, content_id, owner_account_id, pdq_hash, snapshot_id, asset_id
+FROM contentmatch.bank_entries
+WHERE measure_id = $1 AND content_kind = $2 AND content_id = $3 AND disabled_at IS NOT NULL
+ORDER BY id
+`
+
+type DisabledEntriesOfContentParams struct {
+	MeasureID   uuid.UUID
+	ContentKind string
+	ContentID   uuid.UUID
+}
+
+type DisabledEntriesOfContentRow struct {
+	ID             uuid.UUID
+	MeasureID      uuid.UUID
+	ContentKind    string
+	ContentID      uuid.UUID
+	OwnerAccountID int64
+	PdqHash        []byte
+	SnapshotID     uuid.UUID
+	AssetID        uuid.UUID
+}
+
+func (q *Queries) DisabledEntriesOfContent(ctx context.Context, arg DisabledEntriesOfContentParams) ([]DisabledEntriesOfContentRow, error) {
+	rows, err := q.db.Query(ctx, disabledEntriesOfContent, arg.MeasureID, arg.ContentKind, arg.ContentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DisabledEntriesOfContentRow{}
+	for rows.Next() {
+		var i DisabledEntriesOfContentRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.MeasureID,
+			&i.ContentKind,
+			&i.ContentID,
+			&i.OwnerAccountID,
+			&i.PdqHash,
+			&i.SnapshotID,
+			&i.AssetID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const dropContentEntries = `-- name: DropContentEntries :exec
 DELETE FROM contentmatch.bank_entries
 WHERE measure_id = $1 AND content_kind = $2 AND content_id = $3
