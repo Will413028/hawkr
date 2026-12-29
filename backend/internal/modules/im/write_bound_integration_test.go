@@ -21,14 +21,13 @@ func TestWriteTxBeyondTheBoundFails(t *testing.T) {
 	store := f.storeParty(t, f.s1)
 	buyer := f.buyerParty(b1)
 	lockConversation := `SELECT 1 FROM im.conversations WHERE id = $1 FOR UPDATE`
-	lockBuyer := `SELECT 1 FROM buyer.buyers WHERE buyer_id = $1 FOR UPDATE`
 	cases := []struct {
 		name string
 		lock string
 		arg  any
 		call func() error
 	}{
-		{"Send", lockBuyer, b1, func() error {
+		{"Send", lockConversation, conv, func() error {
 			_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: buyer, CounterpartID: f.s1, Type: im.TypeText, Text: "blocked"})
 			return err
 		}},
