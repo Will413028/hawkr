@@ -514,18 +514,26 @@ func (s *Service) PurgeUnheldOfAuthor(ctx context.Context, kind model.PartyKind,
 	})
 }
 
+func (s Snapshot) SecureImageIDs() []uuid.UUID { return s.Content.secureImageIDs() }
+
+func (c Content) secureImageIDs() []uuid.UUID {
+	messages := append([]Context{{Seq: c.Seq, Images: c.Images}}, c.Context...)
+	slices.SortStableFunc(messages, func(a, b Context) int { return cmp.Compare(a.Seq, b.Seq) })
+	var ids []uuid.UUID
+	for _, message := range messages {
+		for _, image := range message.Images {
+			ids = append(ids, image.SecureAssetID)
+		}
+	}
+	return pevidence.ImageIDs(ids...)
+}
+
 func secureImageIDs(raw []byte) ([]uuid.UUID, error) {
 	var content Content
 	if err := json.Unmarshal(raw, &content); err != nil {
 		return nil, fmt.Errorf("im: decode evidence copies: %w", err)
 	}
-	ids := make([]uuid.UUID, 0, len(content.Images))
-	for _, image := range content.Images {
-		if image.SecureAssetID != uuid.Nil() && !slices.Contains(ids, image.SecureAssetID) {
-			ids = append(ids, image.SecureAssetID)
-		}
-	}
-	return ids, nil
+	return content.secureImageIDs(), nil
 }
 
 func AddWorkers(workers *river.Workers, service *Service) {

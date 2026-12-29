@@ -24,6 +24,16 @@ type Row struct {
 	Stores  []int64
 }
 
+func ImageIDs(ids ...uuid.UUID) []uuid.UUID {
+	out := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		if id != uuid.Nil() && !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 type Claim func(ctx context.Context, now time.Time, after uuid.UUID, limit int32) ([]Row, error)
 
 type Media interface {

@@ -221,3 +221,24 @@ func TestFreezeReportRefusesATargetLockedInAnotherTransaction(t *testing.T) {
 		t.Fatal("同一個交易鎖定後要能凍結")
 	}
 }
+
+func TestCleanupReleasesTheCopiesOfTheReportedMessageAndItsContext(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	before, reported, after := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	image := func(secure uuid.UUID) string {
+		return `{"original_asset_id":"` + uuid.NewV7().String() + `","secure_asset_id":"` + secure.String() + `"}`
+	}
+	content := `{"body":"x","seq":2,"images":[` + image(reported) + `],"context":[{"seq":1,"images":[` + image(before) + `]},{"seq":3,"images":[` + image(after) + `]}]}`
+	id := uuid.NewV7()
+	if _, err := w.d.Pool().Exec(context.Background(), `INSERT INTO im.evidence_snapshots (id, capture_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, content, content_sha256, created_at)
+		VALUES ($1, $2, 'CHAT_MESSAGE', $3, 1, 'BUYER', 2, $4, $5::jsonb, decode(repeat('cd', 32), 'hex'), $4)`, id, uuid.NewV7(), uuid.NewV7(), now.Add(-time.Hour), content); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := w.service.Cleanup(context.Background()); err != nil || n != 1 || w.exists(id) {
+		t.Fatalf("n=%d err=%v", n, err)
+	}
+	if !sameSet(w.media.deleted, []uuid.UUID{before, reported, after}) {
+		t.Fatalf("MarkDeleted ids = %v, want the copies of the message and of its context %v", w.media.deleted, []uuid.UUID{before, reported, after})
+	}
+}
