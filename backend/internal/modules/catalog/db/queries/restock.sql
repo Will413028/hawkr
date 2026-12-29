@@ -24,6 +24,9 @@ ON CONFLICT (sku_id) DO UPDATE SET
     due_at = EXCLUDED.due_at, attempts = 0, last_error = NULL, failed_at = NULL
 WHERE q.failed_at <= sqlc.arg(failed_before)::timestamptz;
 
+-- name: ForgetFailedRestocks :exec
+DELETE FROM catalog.restock_queue WHERE sku_id = ANY(sqlc.arg(sku_ids)::uuid[]) AND failed_at IS NOT NULL;
+
 -- name: ClaimRestock :many
 WITH picked AS (
     SELECT sku_id FROM catalog.restock_queue

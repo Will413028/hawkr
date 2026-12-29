@@ -152,6 +152,15 @@ func (q *Queries) FinishRestock(ctx context.Context, arg FinishRestockParams) (i
 	return result.RowsAffected(), nil
 }
 
+const forgetFailedRestocks = `-- name: ForgetFailedRestocks :exec
+DELETE FROM catalog.restock_queue WHERE sku_id = ANY($1::uuid[]) AND failed_at IS NOT NULL
+`
+
+func (q *Queries) ForgetFailedRestocks(ctx context.Context, skuIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetFailedRestocks, skuIds)
+	return err
+}
+
 const hasRestockSubscriber = `-- name: HasRestockSubscriber :one
 SELECT EXISTS (
     SELECT 1 FROM catalog.restock_subscriptions AS s

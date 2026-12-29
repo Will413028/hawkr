@@ -49,10 +49,19 @@
    "id": "restock-scan-removed",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/restock/restock.go",
-   "old": "return errors.Join(s.enqueuePurchasable(ctx), s.queue.Drain(ctx, s.handle))",
-   "new": "return s.queue.Drain(ctx, s.handle)",
+   "old": "\treturn errors.Join(err, s.enqueuePurchasable(ctx))",
+   "new": "\treturn errors.Join(err)",
    "test": "internal/modules/catalog ^TestRestockIsNotifiedOnceTheProductIsVisibleAgain$",
    "why": "拿掉排入：解除後沒有通知。紅在 notified once after the product is visible again。"
+  },
+  {
+   "id": "restock-stopped-row-survives-selling-out",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/restock/restock.go",
+   "old": "\t\tif len(unavailable) > 0 {",
+   "new": "\t\tif len(unavailable) < 0 {",
+   "test": "internal/modules/catalog ^TestRestockAfterAStoppedRowSoldOutStartsFresh$",
+   "why": "賣完時不清掉失敗的列：下次補貨要等一天。紅在 the next restock notifies without waiting a day。"
   },
   {
    "id": "restock-failed-row-reset-every-scan",

@@ -77,8 +77,8 @@
 
 - `SetRating(ctx, productID, average, count)`：review 在自己的 transaction 內把商品的評分平均（0 到 5）與評價則數設成絕對值；沒有版本欄，並行呼叫靠商品列的行鎖序列化，後提交的勝出；不改 etag。`count` 為 0 時 `average` 必為 0，不合法回 `*InvalidInputError`，商品不存在回 `ErrProductNotFound`（已刪除的商品仍更新）。
 - `RecordSales(ctx, orderNo, items)`：把一筆訂單的銷量累計到各商品（同商品先加總），同一個 `orderNo` 只累計一次（`sales_orders` 去重），重送回 nil 不再累計。與呼叫方的 transaction 同進退；任何商品不存在整筆回滾並回 `ErrProductNotFound`。在呼叫方的 transaction 內回 error 時，呼叫方必須回滾那個 transaction（這裡不開 savepoint，否則登記了訂單卻沒累計，之後的重送被去重擋下）。
-- 補貨通知（D26，ADR `docs/adr/2026-12-30-notices-follow-current-visibility.md`）：有訂閱（買家未關閉）而且 SKU 現在可買（庫存大於 0、SKU 未刪、商品 ACTIVE 且未刪、未下架、未扣住、店家可曝光）就通知，不看是什麼讓它變可買。`catalog.restock_run` 每次先把符合的 SKU 寫進 `restock_queue`（`due_at` 是當下加 5 分鐘），再處理到期的列。
-- 佇列裡已有的列不重排；失敗用盡（`failed_at`）滿 24 小時才重排一次。每批通知在自己的 transaction 內重新確認可買，賣完就停，剩下的訂閱留到下次。
+- 補貨通知（D26，ADR `docs/adr/2026-12-30-notices-follow-current-visibility.md`）：有訂閱（買家未關閉）而且 SKU 現在可買（庫存大於 0、SKU 未刪、商品 ACTIVE 且未刪、未下架、未扣住、店家可曝光）就通知，不看是什麼讓它變可買。`catalog.restock_run` 每次先處理到期的列，再把符合的 SKU 寫進 `restock_queue`（`due_at` 是當下加 5 分鐘）：掃描再慢也不擋已到期的通知。
+- 佇列裡已有的列不重排；失敗用盡（`failed_at`）滿 24 小時才重排一次；期間 SKU 變成不可買就刪掉失敗的列，下次可買時重新開始。每批通知在自己的 transaction 內重新確認可買，賣完就停，剩下的訂閱留到下次。
 - worker（River 週期 job，每 30 秒，`PeriodicJobs()` 與 `AddWorkers` 匯出，B4-6 接線）：以 `FOR UPDATE SKIP LOCKED` 認領到期且沒被認領（或租約已過）的列並寫 5 分鐘租約，在 transaction 外重新確認可買、讀最新的名稱與主圖，再分批通知訂閱者；不可買就不通知、刪列。通知是一次性訂閱，重處理安全。
 - 失敗：同一列 `attempts` 加一、`due_at` 退避（1 分鐘起倍增，上限 1 小時）、記 `last_error`；累計 5 次設 `failed_at` 停手，列保留，新請求會重置。
 - 訂閱：`restock_subscriptions` 是 SKU 粒度的一次性訂閱，只存待通知關聯，PK (buyer_id, sku_id)，另存 `product_id` 供清單顯示；不設到期，取消與通知後刪除，沒有終態歷史（計畫 D26）。`sku_id` 對 `product_skus` 的外鍵只是防呆（SKU 是軟刪除）。方法是 `SubscribeRestock`、`UnsubscribeRestock`、`ListRestock`（keyset，新的在前）、`BatchCheckRestock`（以商品回報任一 SKU 已訂閱，一次至多 100）。

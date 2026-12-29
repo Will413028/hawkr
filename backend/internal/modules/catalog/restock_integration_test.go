@@ -550,6 +550,26 @@ func TestRestockNotifierFailureBacksOffAndStopsAtMaxAttempts(t *testing.T) {
 	}
 }
 
+func TestRestockAfterAStoppedRowSoldOutStartsFresh(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	storeID, acct := f.store()
+	_, sku := f.stocked(storeID, acct, "失敗後賣完再補", 5, true)
+	f.queueRestock(sku)
+	f.exec(`UPDATE catalog.restock_queue SET failed_at = $2, attempts = $3, last_error = 'down' WHERE sku_id = $1`, sku, f.clock(), restock.MaxAttempts)
+	f.run()
+	if r := f.row("restock_queue", sku); r.FailedAt == nil {
+		t.Fatalf("a stopped row stays while the SKU is still purchasable: %+v", r)
+	}
+	f.setStock(storeID, sku, 0, 5)
+	f.run()
+	f.setStock(storeID, sku, 3, 0)
+	f.cycle()
+	if got := f.rn.skus(); !slices.Equal(got, []uuid.UUID{sku}) || f.queued(sku) != 0 {
+		t.Fatalf("the next restock notifies without waiting a day: %v, %d rows", got, f.queued(sku))
+	}
+}
+
 func TestRestockRechecksPurchasabilityWhenItRuns(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)

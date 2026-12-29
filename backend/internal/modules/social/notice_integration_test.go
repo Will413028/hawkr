@@ -117,6 +117,20 @@ func TestPostsOlderThanSevenDaysAreNotAnnounced(t *testing.T) {
 	}
 }
 
+func TestPostRepublishedAfterTheWindowIsNotAnnounced(t *testing.T) {
+	t.Parallel()
+	w := newNoticeWorld(t)
+	p := w.publishedPost(t, w.storeID, "隔很久才重新發布")
+	st := w.store(t, w.storeID)
+	hidden, err := w.module.UnpublishPost(context.Background(), st, p.ID, p.Version, nil)
+	must(t, err)
+	w.advance(8 * 24 * time.Hour)
+	_, err = w.module.PublishPost(context.Background(), st, p.ID, hidden.Version, nil)
+	must(t, err)
+	w.notify()
+	w.expect()
+}
+
 func TestRepublishedPostDoesNotNotifyAgain(t *testing.T) {
 	t.Parallel()
 	w := newNoticeWorld(t)

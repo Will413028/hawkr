@@ -106,7 +106,11 @@ func New(d Deps) *Service {
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
 func (s *Service) Run(ctx context.Context) error {
-	return errors.Join(s.enqueuePurchasable(ctx), s.queue.Drain(ctx, s.handle))
+	err := s.queue.Drain(ctx, s.handle)
+	if ctx.Err() != nil {
+		return err
+	}
+	return errors.Join(err, s.enqueuePurchasable(ctx))
 }
 
 func (s *Service) warnSlowScan(ctx context.Context, start time.Time) {
@@ -131,10 +135,17 @@ func (s *Service) enqueuePurchasable(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		var purchasable []uuid.UUID
+		var purchasable, unavailable []uuid.UUID
 		for _, st := range states {
 			if st.Purchasable {
 				purchasable = append(purchasable, st.SkuID)
+			} else {
+				unavailable = append(unavailable, st.SkuID)
+			}
+		}
+		if len(unavailable) > 0 {
+			if err := s.q(ctx).ForgetFailedRestocks(ctx, unavailable); err != nil {
+				return err
 			}
 		}
 		if len(purchasable) > 0 {
