@@ -2,6 +2,12 @@
 
 import type { Measure } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import { useState } from "react";
+import { LiftCorrectionField } from "@/app/admin/governance/LiftCorrectionField";
+import {
+	EMPTY_LIFT_FORM,
+	liftCorrection,
+	liftFormReady,
+} from "@/app/admin/governance/lift-correction";
 import { Button, Dialog } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import { GovernanceNoticeBanner } from "../../merchants/[id]/GovernanceNotice";
@@ -38,14 +44,24 @@ export default function DecideMeasureRequestDialog({
 	const [accept, setAccept] = useState<boolean | null>(null);
 	const [reason, setReason] = useState("");
 	const [revokeFindings, setRevokeFindings] = useState(false);
+	const [lift, setLift] = useState(EMPTY_LIFT_FORM);
 	const [error, setError] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
 
-	const form: DecideForm = { accept, reason, revokeFindings };
+	const needsLiftReason =
+		kind === "appeal" && accept === true && measure.liftReasonRequired;
+	const form: DecideForm = {
+		accept,
+		reason,
+		revokeFindings,
+		...(needsLiftReason ? { correction: liftCorrection(lift) } : {}),
+	};
+	const ready =
+		canSubmitDecision(form) && (!needsLiftReason || liftFormReady(lift));
 	const edited = () => setError(null);
 
 	const submit = async () => {
-		if (submitting || !canSubmitDecision(form)) return;
+		if (submitting || !ready) return;
 		const invalid = validateDecision(form);
 		if (invalid) {
 			setError(invalid);
@@ -89,7 +105,7 @@ export default function DecideMeasureRequestDialog({
 					<Button
 						variant="primary"
 						onClick={submit}
-						disabled={submitting || !canSubmitDecision(form)}
+						disabled={submitting || !ready}
 					>
 						{submitting ? "送出中…" : "確認裁定"}
 					</Button>
@@ -128,6 +144,18 @@ export default function DecideMeasureRequestDialog({
 				<p className="adm-operation-field-note" role="status">
 					{REMEDIATION_REJECT_HINT}
 				</p>
+			)}
+			{needsLiftReason && (
+				<LiftCorrectionField
+					subject={{ case: "measureId", value: measure.id }}
+					value={lift}
+					disabled={submitting}
+					failure={error}
+					onChange={(value) => {
+						setLift(value);
+						if (value.reason !== lift.reason) edited();
+					}}
+				/>
 			)}
 			<label
 				className="form-label"

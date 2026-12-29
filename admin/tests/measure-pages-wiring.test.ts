@@ -57,7 +57,7 @@ test("詳情頁：操作列只看 actionBar（伺服器的 can_* 與原因），
 	);
 	assert.match(
 		page,
-		/runAction\(\s*call,\s*\{\s*reload:\s*\(\) => detail\.refetch\(\),\s*fallback,\s*conflictText:\s*MEASURE_CONFLICT_TEXT,?\s*\}\s*,?\s*\)/u,
+		/runAction\(\s*attempt,\s*\{\s*reload:\s*\(\) => detail\.refetch\(\),\s*fallback,\s*conflictText:\s*\(\) =>\s*samplesChanged \? SAMPLES_CHANGED_TEXT : MEASURE_CONFLICT_TEXT,?\s*\}\s*,?\s*\)/u,
 	);
 	assert.match(page, /CreateTerminationDialog/u, "關聯終止在詳情頁建立");
 	assert.doesNotMatch(page, /\balert\(|\bconfirm\(/u);

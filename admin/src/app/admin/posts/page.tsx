@@ -53,8 +53,11 @@ const STATUS_TEXT: Record<
 
 type DialogState =
 	| { name: "takedown"; post: AdminPost }
-	| { name: "restore"; measureId: string }
+	| { name: "restore"; measureId: string; postId: string }
 	| null;
+
+const STILL_TAKEN_DOWN_TEXT =
+	"已解除原處分，但貼文符合另一張違規圖片，仍維持下架。";
 
 export default function PostManagementPage() {
 	const queryClient = useQueryClient();
@@ -78,6 +81,21 @@ export default function PostManagementPage() {
 		setPageTokens(firstPage());
 	};
 	const refresh = () => void queryClient.invalidateQueries();
+	const announceRestore = async (postId: string, measureId: string) => {
+		const read = await posts.refetch();
+		refresh();
+		if (read.isError) {
+			showToast("已撤銷措施", "success");
+			return;
+		}
+		const post = read.data?.posts.find((row) => row.id === postId);
+		const remaining = post ? takedownMeasureOf(post) : undefined;
+		if (remaining && remaining !== measureId) {
+			showToast(STILL_TAKEN_DOWN_TEXT, "warning");
+			return;
+		}
+		showToast("已恢復貼文", "success");
+	};
 
 	const renderState = () => {
 		if (posts.isLoading) return <p role="status">載入中...</p>;
@@ -204,7 +222,11 @@ export default function PostManagementPage() {
 													size="sm"
 													variant="outline"
 													onClick={() =>
-														setDialog({ name: "restore", measureId })
+														setDialog({
+															name: "restore",
+															measureId,
+															postId: post.id,
+														})
 													}
 												>
 													恢復
@@ -272,8 +294,7 @@ export default function PostManagementPage() {
 					onClose={() => setDialog(null)}
 					onRestored={() => {
 						setDialog(null);
-						showToast("已恢復貼文", "success");
-						refresh();
+						void announceRestore(dialog.postId, dialog.measureId);
 					}}
 				/>
 			)}

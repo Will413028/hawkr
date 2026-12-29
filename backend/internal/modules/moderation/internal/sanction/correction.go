@@ -1,0 +1,96 @@
+package sanction
+
+import (
+	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+)
+
+type CorrectionReason string
+
+const (
+	CorrectionNoViolation CorrectionReason = "NO_VIOLATION"
+	CorrectionWrongSample CorrectionReason = "WRONG_SAMPLE"
+)
+
+func CorrectionReasonValues() []CorrectionReason {
+	return []CorrectionReason{CorrectionNoViolation, CorrectionWrongSample}
+}
+
+type CorrectionEntry string
+
+const (
+	CorrectionReviewRelease  CorrectionEntry = "REVIEW_RELEASE"
+	CorrectionAppealAccepted CorrectionEntry = "APPEAL_ACCEPTED"
+	CorrectionRevoke         CorrectionEntry = "REVOKE"
+)
+
+func CorrectionEntryValues() []CorrectionEntry {
+	return []CorrectionEntry{CorrectionReviewRelease, CorrectionAppealAccepted, CorrectionRevoke}
+}
+
+type CorrectionInput struct {
+	Reason        CorrectionReason
+	SeenSampleIDs []uuid.UUID
+}
+
+type SameImageSubject struct {
+	MeasureID uuid.UUID
+	ReviewID  uuid.UUID
+}
+
+type SameImageSample struct {
+	SampleID        uuid.UUID
+	SourceMeasureID uuid.UUID
+	StoreID         int64
+	StoreName       string
+	Snapshot        contentkind.EvidenceSnapshotRef
+	OriginalAssetID uuid.UUID
+	SecureAssetID   uuid.UUID
+}
+
+type SampleCorrection struct {
+	ID                   uuid.UUID
+	Entry                CorrectionEntry
+	Reason               CorrectionReason
+	DisabledSampleIDs    []uuid.UUID
+	ReactivatableSamples int
+	AdminID              int64
+	CreatedAt            time.Time
+	ReactivatedByAdminID *int64
+	ReactivatedAt        *time.Time
+}
+
+func (c SampleCorrection) CanReactivate() bool {
+	return c.Reason == CorrectionWrongSample && c.ReactivatedAt == nil && c.ReactivatableSamples > 0
+}
+
+type ReactivateSamplesInput struct {
+	Action       string
+	CorrectionID uuid.UUID
+	AdminID      int64
+}
+
+type CorrectionStats struct {
+	LiftedMeasures         int64
+	WrongSample            int64
+	ImageChoices           int64
+	WithoutViolatingImages int64
+}
+
+type ContentRematchArgs struct {
+	CorrectionID uuid.UUID        `json:"correction_id"`
+	AfterKind    contentkind.Kind `json:"after_kind,omitempty"`
+	AfterID      uuid.UUID        `json:"after_id,omitzero"`
+}
+
+func (ContentRematchArgs) Kind() string { return "moderation.rematch_content" }
+
+type ContentReassessArgs struct {
+	CorrectionID uuid.UUID        `json:"correction_id"`
+	ContentKind  contentkind.Kind `json:"content_kind"`
+	ContentID    uuid.UUID        `json:"content_id"`
+}
+
+func (ContentReassessArgs) Kind() string { return "moderation.reassess_content" }

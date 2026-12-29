@@ -169,6 +169,39 @@
       "message": "審核中",
       "description": "案件內的檢舉還沒有結果（outcome 沒有設值）時，結果欄位顯示的文字。"
     },
+    "admin.moderation.CorrectionEntry.CORRECTION_ENTRY_APPEAL_ACCEPTED": {
+      "message": "申覆成立",
+      "description": "後台判錯紀錄的解除入口。",
+      "descriptionOverride": "後台判錯紀錄的解除入口。"
+    },
+    "admin.moderation.CorrectionEntry.CORRECTION_ENTRY_REVIEW_RELEASE": {
+      "message": "待審放行",
+      "description": "後台判錯紀錄的解除入口。",
+      "descriptionOverride": "後台判錯紀錄的解除入口。"
+    },
+    "admin.moderation.CorrectionEntry.CORRECTION_ENTRY_REVOKE": {
+      "message": "撤銷措施",
+      "description": "後台判錯紀錄的解除入口。",
+      "descriptionOverride": "後台判錯紀錄的解除入口。"
+    },
+    "admin.moderation.LiftReason.LIFT_REASON_NO_VIOLATION": {
+      "message": "這件沒有違規",
+      "description": "後台解除內容比對處置時的解除原因。",
+      "descriptionOverride": "後台解除內容比對處置時的解除原因。"
+    },
+    "admin.moderation.LiftReason.LIFT_REASON_WRONG_SAMPLE": {
+      "message": "樣本錯了",
+      "description": "後台解除內容比對處置時的解除原因。",
+      "descriptionOverride": "後台解除內容比對處置時的解除原因。"
+    },
+    "admin.moderation.LiftReason.hint.LIFT_REASON_NO_VIOLATION": {
+      "message": "之後不會再因為同樣的樣本處理這件內容。",
+      "description": "後台解除原因選項下方的說明。（值 LIFT_REASON_NO_VIOLATION）"
+    },
+    "admin.moderation.LiftReason.hint.LIFT_REASON_WRONG_SAMPLE": {
+      "message": "停用這張圖的樣本，並重新檢查受影響的內容。",
+      "description": "後台解除原因選項下方的說明。（值 LIFT_REASON_WRONG_SAMPLE）"
+    },
     "admin.moderation.MeasureKind.label.MEASURE_KIND_ACCOUNT_SUSPENSION": {
       "message": "停權",
       "description": "後台措施種類的名稱。（值 MEASURE_KIND_ACCOUNT_SUSPENSION）"
@@ -3249,6 +3282,9 @@
     },
     "admin.delegation.GrantOutcome.saved_notice": {
       "description": "開通代行授權成功後的提示句，只由開通結果（GrantOutcome）決定。"
+    },
+    "admin.moderation.LiftReason.hint": {
+      "description": "後台解除原因選項下方的說明。"
     },
     "admin.moderation.MeasureKind.label": {
       "description": "後台措施種類的名稱。"

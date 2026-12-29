@@ -162,6 +162,20 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.admin.moderation.v1alpha1.CorrectionEntry",
+      "tsName": "CorrectionEntry",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.moderation.v1alpha1.LiftReason",
+      "tsName": "LiftReason",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.admin.moderation.v1alpha1.LinkedIdentity",
       "tsName": "LinkedIdentity",
       "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",

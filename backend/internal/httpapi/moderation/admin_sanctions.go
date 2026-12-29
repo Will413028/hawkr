@@ -28,6 +28,13 @@ type Sanctions interface {
 	Measure(ctx context.Context, measureID uuid.UUID) (moderation.Measure, error)
 	GetMatchReview(ctx context.Context, reviewID uuid.UUID) (moderation.MatchReview, error)
 	TakedownImages(context.Context, contentkind.ContentRef) (contentaction.CurrentContent, error)
+	SameImageSamples(context.Context, moderation.SameImageSubject) ([]moderation.SameImageSample, error)
+	SampleCorrections(context.Context, uuid.UUID) ([]moderation.SampleCorrection, error)
+	ReviewSampleCorrections(context.Context, uuid.UUID) ([]moderation.SampleCorrection, error)
+	ReactivateSamples(context.Context, moderation.ReactivateSamplesInput) (moderation.SampleCorrection, error)
+	CorrectionStats(context.Context, time.Time, time.Time) (moderation.CorrectionStats, error)
+	PriorClearanceTimes(context.Context, int64, []contentaction.ImagePrint) (map[uuid.UUID]time.Time, error)
+	ClearedSnapshotImages(context.Context, contentkind.EvidenceSnapshotRef, contentkind.ContentRef, int64) (map[uuid.UUID]time.Time, error)
 	ResolveMatchReview(context.Context, moderation.ResolveMatchReviewInput) (moderation.ResolveMatchReviewResult, error)
 	CurrentMeasure(ctx context.Context, measureID uuid.UUID) (moderation.Measure, error)
 	AdminMeasures(context.Context, moderation.AdminMeasureListInput) (moderation.MeasurePage, error)
@@ -65,11 +72,11 @@ var (
 	})
 	updateMeasurePaths      = rpc.FieldPaths{"Statement": "measure.statement", "EndsAt": "measure.end_time", "ExpectedVersion": "measure.etag"}
 	endMeasurePaths         = rpc.FieldPaths{"ExpectedVersion": "etag"}
-	revokeMeasurePaths      = rpc.FieldPaths{"ExpectedVersion": "etag", "Reason": "reason", "RevokeFindings": "revoke_findings"}
+	revokeMeasurePaths      = rpc.FieldPaths{"ExpectedVersion": "etag", "Reason": "reason", "RevokeFindings": "revoke_findings", "Correction": "correction", "Correction.Reason": "correction.reason", "Correction.SeenSampleIDs": "correction.seen_sample_ids"}
 	scheduleReviewPaths     = rpc.FieldPaths{"ExpectedVersion": "etag"}
-	decideAppealPaths       = rpc.FieldPaths{"Outcome": "decision", "ExpectedVersion": "etag", "RequestID": "request_id"}
+	decideAppealPaths       = rpc.FieldPaths{"Outcome": "decision", "ExpectedVersion": "etag", "RequestID": "request_id", "Correction": "correction", "Correction.Reason": "correction.reason", "Correction.SeenSampleIDs": "correction.seen_sample_ids"}
 	decideRemediationPaths  = rpc.FieldPaths{"Outcome": "decision", "ExpectedVersion": "etag"}
-	resolveMatchReviewPaths = rpc.FieldPaths{"ExpectedVersion": "etag", "Decision": "decision", "Category": "category", "Severity": "severity", "Statement": "statement", "Note": "note", "Images": "violating_images", "SeenSnapshotID": "snapshot_id", "Takedown.Contents[].Images": "violating_images"}
+	resolveMatchReviewPaths = rpc.FieldPaths{"ExpectedVersion": "etag", "Decision": "decision", "Category": "category", "Severity": "severity", "Statement": "statement", "Note": "note", "Images": "violating_images", "SeenSnapshotID": "snapshot_id", "Takedown.Contents[].Images": "violating_images", "Correction": "correction", "Correction.Reason": "correction.reason", "Correction.SeenSampleIDs": "correction.seen_sample_ids"}
 	listMeasuresPaths       = rpc.FieldPaths{}
 	listViolationsPaths     = rpc.FieldPaths{}
 )

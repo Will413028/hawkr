@@ -2544,6 +2544,31 @@ func (q *Queries) MeasureBySystemRequest(ctx context.Context, arg MeasureBySyste
 	return i, err
 }
 
+const measureContentImages = `-- name: MeasureContentImages :one
+SELECT evidence_owner_kind, evidence_snapshot_id, violating_asset_ids
+FROM moderation.measure_contents
+WHERE measure_id = $1 AND content_kind = $2 AND content_id = $3
+`
+
+type MeasureContentImagesParams struct {
+	MeasureID   uuid.UUID
+	ContentKind string
+	ContentID   uuid.UUID
+}
+
+type MeasureContentImagesRow struct {
+	EvidenceOwnerKind  *string
+	EvidenceSnapshotID *uuid.UUID
+	ViolatingAssetIds  []uuid.UUID
+}
+
+func (q *Queries) MeasureContentImages(ctx context.Context, arg MeasureContentImagesParams) (MeasureContentImagesRow, error) {
+	row := q.db.QueryRow(ctx, measureContentImages, arg.MeasureID, arg.ContentKind, arg.ContentID)
+	var i MeasureContentImagesRow
+	err := row.Scan(&i.EvidenceOwnerKind, &i.EvidenceSnapshotID, &i.ViolatingAssetIds)
+	return i, err
+}
+
 const measureContentRefs = `-- name: MeasureContentRefs :many
 SELECT content_kind, content_id, evidence_owner_kind, evidence_snapshot_id
 FROM moderation.measure_contents

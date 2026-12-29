@@ -12,15 +12,33 @@ import (
 	"uuid"
 )
 
-const bankEntryExists = `-- name: BankEntryExists :one
-SELECT EXISTS (SELECT 1 FROM contentmatch.bank_entries WHERE id = $1)
+const bankEntryActive = `-- name: BankEntryActive :one
+SELECT EXISTS (SELECT 1 FROM contentmatch.bank_entries WHERE id = $1 AND disabled_at IS NULL)
 `
 
-func (q *Queries) BankEntryExists(ctx context.Context, id uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, bankEntryExists, id)
+func (q *Queries) BankEntryActive(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, bankEntryActive, id)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const bankEntryByID = `-- name: BankEntryByID :one
+SELECT owner_account_id, linked_account_ids
+FROM contentmatch.bank_entries
+WHERE id = $1
+`
+
+type BankEntryByIDRow struct {
+	OwnerAccountID   int64
+	LinkedAccountIds []int64
+}
+
+func (q *Queries) BankEntryByID(ctx context.Context, id uuid.UUID) (BankEntryByIDRow, error) {
+	row := q.db.QueryRow(ctx, bankEntryByID, id)
+	var i BankEntryByIDRow
+	err := row.Scan(&i.OwnerAccountID, &i.LinkedAccountIds)
+	return i, err
 }
 
 const bankEntryTitles = `-- name: BankEntryTitles :many
@@ -63,6 +81,7 @@ FROM (
       AND $2::text = ANY(applicable_kinds)
       AND ($3::uuid IS NULL OR measure_id = $3::uuid)
       AND (ends_at IS NULL OR ends_at > $4::timestamptz - INTERVAL '180 days')
+      AND disabled_at IS NULL
     UNION ALL
     SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, ends_at
     FROM contentmatch.bank_entries
@@ -70,6 +89,7 @@ FROM (
       AND $2::text = ANY(applicable_kinds)
       AND ($3::uuid IS NULL OR measure_id = $3::uuid)
       AND (ends_at IS NULL OR ends_at > $4::timestamptz)
+      AND disabled_at IS NULL
 ) candidates
 ORDER BY id
 `
@@ -157,7 +177,7 @@ func (q *Queries) ClearEndedLinkedAccounts(ctx context.Context, arg ClearEndedLi
 }
 
 const contentEntries = `-- name: ContentEntries :many
-SELECT pdq_hash, applicable_kinds
+SELECT pdq_hash, applicable_kinds, disabled_at
 FROM contentmatch.bank_entries
 WHERE measure_id = $1 AND content_kind = $2 AND content_id = $3
 `
@@ -171,6 +191,7 @@ type ContentEntriesParams struct {
 type ContentEntriesRow struct {
 	PdqHash         []byte
 	ApplicableKinds []string
+	DisabledAt      *time.Time
 }
 
 func (q *Queries) ContentEntries(ctx context.Context, arg ContentEntriesParams) ([]ContentEntriesRow, error) {
@@ -182,7 +203,7 @@ func (q *Queries) ContentEntries(ctx context.Context, arg ContentEntriesParams) 
 	items := []ContentEntriesRow{}
 	for rows.Next() {
 		var i ContentEntriesRow
-		if err := rows.Scan(&i.PdqHash, &i.ApplicableKinds); err != nil {
+		if err := rows.Scan(&i.PdqHash, &i.ApplicableKinds, &i.DisabledAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -220,6 +241,26 @@ func (q *Queries) DeleteExpiredBankEntries(ctx context.Context, arg DeleteExpire
 	return result.RowsAffected(), nil
 }
 
+const disableBankEntries = `-- name: DisableBankEntries :execrows
+UPDATE contentmatch.bank_entries
+SET disabled_at = $1::timestamptz, disabled_by_correction_id = $2::uuid
+WHERE id = ANY($3::uuid[]) AND disabled_at IS NULL
+`
+
+type DisableBankEntriesParams struct {
+	At           time.Time
+	CorrectionID uuid.UUID
+	Ids          []uuid.UUID
+}
+
+func (q *Queries) DisableBankEntries(ctx context.Context, arg DisableBankEntriesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, disableBankEntries, arg.At, arg.CorrectionID, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const dropContentEntries = `-- name: DropContentEntries :exec
 DELETE FROM contentmatch.bank_entries
 WHERE measure_id = $1 AND content_kind = $2 AND content_id = $3
@@ -243,6 +284,80 @@ func (q *Queries) DropContentEntries(ctx context.Context, arg DropContentEntries
 	return err
 }
 
+const enableBankEntries = `-- name: EnableBankEntries :many
+UPDATE contentmatch.bank_entries
+SET disabled_at = NULL, disabled_by_correction_id = NULL
+WHERE disabled_by_correction_id = $1::uuid
+RETURNING measure_id
+`
+
+func (q *Queries) EnableBankEntries(ctx context.Context, correctionID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, enableBankEntries, correctionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var measure_id uuid.UUID
+		if err := rows.Scan(&measure_id); err != nil {
+			return nil, err
+		}
+		items = append(items, measure_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const enabledEntriesOfAccounts = `-- name: EnabledEntriesOfAccounts :many
+SELECT id, measure_id, content_kind, content_id, owner_account_id, pdq_hash, snapshot_id, asset_id
+FROM contentmatch.bank_entries
+WHERE owner_account_id = ANY($1::bigint[]) AND disabled_at IS NULL
+ORDER BY id
+`
+
+type EnabledEntriesOfAccountsRow struct {
+	ID             uuid.UUID
+	MeasureID      uuid.UUID
+	ContentKind    string
+	ContentID      uuid.UUID
+	OwnerAccountID int64
+	PdqHash        []byte
+	SnapshotID     uuid.UUID
+	AssetID        uuid.UUID
+}
+
+func (q *Queries) EnabledEntriesOfAccounts(ctx context.Context, accountIds []int64) ([]EnabledEntriesOfAccountsRow, error) {
+	rows, err := q.db.Query(ctx, enabledEntriesOfAccounts, accountIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EnabledEntriesOfAccountsRow{}
+	for rows.Next() {
+		var i EnabledEntriesOfAccountsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.MeasureID,
+			&i.ContentKind,
+			&i.ContentID,
+			&i.OwnerAccountID,
+			&i.PdqHash,
+			&i.SnapshotID,
+			&i.AssetID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const endMeasureEntries = `-- name: EndMeasureEntries :execrows
 UPDATE contentmatch.bank_entries
 SET ends_at = $1::timestamptz
@@ -260,6 +375,80 @@ func (q *Queries) EndMeasureEntries(ctx context.Context, arg EndMeasureEntriesPa
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const entriesDisabledByCorrection = `-- name: EntriesDisabledByCorrection :many
+SELECT id, measure_id, content_kind, content_id, owner_account_id, pdq_hash, snapshot_id, asset_id
+FROM contentmatch.bank_entries
+WHERE disabled_by_correction_id = $1::uuid
+ORDER BY id
+`
+
+type EntriesDisabledByCorrectionRow struct {
+	ID             uuid.UUID
+	MeasureID      uuid.UUID
+	ContentKind    string
+	ContentID      uuid.UUID
+	OwnerAccountID int64
+	PdqHash        []byte
+	SnapshotID     uuid.UUID
+	AssetID        uuid.UUID
+}
+
+func (q *Queries) EntriesDisabledByCorrection(ctx context.Context, correctionID uuid.UUID) ([]EntriesDisabledByCorrectionRow, error) {
+	rows, err := q.db.Query(ctx, entriesDisabledByCorrection, correctionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EntriesDisabledByCorrectionRow{}
+	for rows.Next() {
+		var i EntriesDisabledByCorrectionRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.MeasureID,
+			&i.ContentKind,
+			&i.ContentID,
+			&i.OwnerAccountID,
+			&i.PdqHash,
+			&i.SnapshotID,
+			&i.AssetID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const entryIDsOfMeasures = `-- name: EntryIDsOfMeasures :many
+SELECT id
+FROM contentmatch.bank_entries
+WHERE measure_id = ANY($1::uuid[])
+ORDER BY id
+`
+
+func (q *Queries) EntryIDsOfMeasures(ctx context.Context, measureIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, entryIDsOfMeasures, measureIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const measureSamples = `-- name: MeasureSamples :many
@@ -359,7 +548,7 @@ func (q *Queries) RevokeMeasureEntries(ctx context.Context, measureID uuid.UUID)
 
 const setContentEntryKinds = `-- name: SetContentEntryKinds :exec
 UPDATE contentmatch.bank_entries
-SET applicable_kinds = $1::text[]
+SET applicable_kinds = $1::text[], disabled_at = NULL, disabled_by_correction_id = NULL
 WHERE measure_id = $2 AND content_kind = $3 AND content_id = $4
 `
 

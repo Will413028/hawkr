@@ -160,6 +160,8 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 		"delegation.purge_audit_logs", "payment.earnings_check",
 		"moderation.screen_content",
 		"moderation.backfill_repost",
+		"moderation.rematch_content",
+		"moderation.reassess_content",
 		"cart.purge_buyer", "cart.purge_sweep", "coupon.purge_buyer", "coupon.purge_sweep", "assistant.purge_buyer", "assistant.purge_buyer_sweep",
 	}
 	for _, kind := range wantKinds {

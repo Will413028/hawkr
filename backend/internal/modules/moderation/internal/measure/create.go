@@ -353,7 +353,7 @@ func (s *Service) createAudited(ctx context.Context, in sanction.CreateMeasureIn
 		}
 		var err error
 		adminID := in.AdminID
-		result, err = s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, hash, sanction.MeasureActor{AdminID: &adminID}, true, nil, ownRows)
+		result, err = s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, hash, sanction.MeasureActor{AdminID: &adminID}, true, nil, ownRows, false)
 		if err != nil || result.Replayed {
 			return err
 		}
@@ -408,14 +408,14 @@ func (s *Service) CreateInTx(ctx context.Context, in sanction.CreateMeasureInput
 		return sanction.CreateMeasureResult{}, errCaseNeedsLock()
 	}
 	adminID := in.AdminID
-	return s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, nil, sanction.MeasureActor{AdminID: &adminID}, true, nil, ownRows)
+	return s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, nil, sanction.MeasureActor{AdminID: &adminID}, true, nil, ownRows, false)
 }
 
 func (s *Service) CreateContentMatchInTx(ctx context.Context, input sanction.CreateContentMatchMeasureInput) (sanction.CreateMeasureResult, error) {
-	return s.createContentMatchInTx(ctx, input, false)
+	return s.createContentMatchInTx(ctx, input, false, false)
 }
 
-func (s *Service) createContentMatchInTx(ctx context.Context, input sanction.CreateContentMatchMeasureInput, sellerLocksHeld bool) (sanction.CreateMeasureResult, error) {
+func (s *Service) createContentMatchInTx(ctx context.Context, input sanction.CreateContentMatchMeasureInput, sellerLocksHeld, replacement bool) (sanction.CreateMeasureResult, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return sanction.CreateMeasureResult{}, errors.New("seller：CreateContentMatchInTx 必須在呼叫方的 transaction 內呼叫")
 	}
@@ -474,7 +474,7 @@ func (s *Service) createContentMatchInTx(ctx context.Context, input sanction.Cre
 	in.PrimaryCategory = policy.Category(finding.Category)
 	hash := requestHash(in)
 	cause := sanction.MeasureSystemCauseContentMatch
-	return s.create(ctx, q, in, hash, sanction.MeasureActor{SystemCause: &cause}, false, &target, nil)
+	return s.create(ctx, q, in, hash, sanction.MeasureActor{SystemCause: &cause}, false, &target, nil, replacement)
 }
 
 func actorRequest(in sanction.MeasureActor) (adminID *int64, systemCause *string) {
@@ -511,7 +511,7 @@ func measureByRequest(ctx context.Context, q *store.Queries, actor sanction.Meas
 	return q.MeasureBySystemRequest(ctx, store.MeasureBySystemRequestParams{SystemCause: &cause, RequestID: requestID})
 }
 
-func (s *Service) create(ctx context.Context, q *store.Queries, in sanction.CreateMeasureInput, hash []byte, actor sanction.MeasureActor, createNote bool, lockedStore *seller.StoreStanding, ownRows func(context.Context) error) (sanction.CreateMeasureResult, error) {
+func (s *Service) create(ctx context.Context, q *store.Queries, in sanction.CreateMeasureInput, hash []byte, actor sanction.MeasureActor, createNote bool, lockedStore *seller.StoreStanding, ownRows func(context.Context) error, replacement bool) (sanction.CreateMeasureResult, error) {
 	automatedDetection := actor.SystemCause != nil || in.AutomatedDetection
 	automatedDecision := sanction.AutomatedDecisionNot
 	if automatedDetection {
@@ -537,8 +537,10 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in sanction.Crea
 			return result, err
 		}
 	}
-	if err := s.checkTarget(ctx, q, in, locked); err != nil {
-		return sanction.CreateMeasureResult{}, err
+	if !replacement {
+		if err := s.checkTarget(ctx, q, in, locked); err != nil {
+			return sanction.CreateMeasureResult{}, err
+		}
 	}
 	if err := checkNoActiveTakedown(ctx, q, in); err != nil {
 		return sanction.CreateMeasureResult{}, err

@@ -15,17 +15,17 @@ WHERE measure_id = sqlc.arg(measure_id) AND content_kind = sqlc.arg(content_kind
   AND NOT (pdq_hash = ANY(sqlc.arg(kept_hashes)::bytea[]));
 
 -- name: ContentEntries :many
-SELECT pdq_hash, applicable_kinds
+SELECT pdq_hash, applicable_kinds, disabled_at
 FROM contentmatch.bank_entries
 WHERE measure_id = sqlc.arg(measure_id) AND content_kind = sqlc.arg(content_kind) AND content_id = sqlc.arg(content_id);
 
 -- name: SetContentEntryKinds :exec
 UPDATE contentmatch.bank_entries
-SET applicable_kinds = sqlc.arg(applicable_kinds)::text[]
+SET applicable_kinds = sqlc.arg(applicable_kinds)::text[], disabled_at = NULL, disabled_by_correction_id = NULL
 WHERE measure_id = sqlc.arg(measure_id) AND content_kind = sqlc.arg(content_kind) AND content_id = sqlc.arg(content_id);
 
--- name: BankEntryExists :one
-SELECT EXISTS (SELECT 1 FROM contentmatch.bank_entries WHERE id = sqlc.arg(id));
+-- name: BankEntryActive :one
+SELECT EXISTS (SELECT 1 FROM contentmatch.bank_entries WHERE id = sqlc.arg(id) AND disabled_at IS NULL);
 
 -- name: UpdateMeasureEndsAt :execrows
 UPDATE contentmatch.bank_entries
@@ -49,6 +49,7 @@ FROM (
       AND sqlc.arg(kind)::text = ANY(applicable_kinds)
       AND (sqlc.narg(only_measure_id)::uuid IS NULL OR measure_id = sqlc.narg(only_measure_id)::uuid)
       AND (ends_at IS NULL OR ends_at > sqlc.arg(at)::timestamptz - INTERVAL '180 days')
+      AND disabled_at IS NULL
     UNION ALL
     SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, ends_at
     FROM contentmatch.bank_entries
@@ -56,6 +57,7 @@ FROM (
       AND sqlc.arg(kind)::text = ANY(applicable_kinds)
       AND (sqlc.narg(only_measure_id)::uuid IS NULL OR measure_id = sqlc.narg(only_measure_id)::uuid)
       AND (ends_at IS NULL OR ends_at > sqlc.arg(at)::timestamptz)
+      AND disabled_at IS NULL
 ) candidates
 ORDER BY id;
 
@@ -95,3 +97,37 @@ WHERE b.id = picked.id;
 SELECT owner_account_id, linked_account_ids, applicable_kinds
 FROM contentmatch.bank_entries
 WHERE measure_id = sqlc.arg(measure_id);
+
+-- name: BankEntryByID :one
+SELECT owner_account_id, linked_account_ids
+FROM contentmatch.bank_entries
+WHERE id = sqlc.arg(id);
+
+-- name: EnabledEntriesOfAccounts :many
+SELECT id, measure_id, content_kind, content_id, owner_account_id, pdq_hash, snapshot_id, asset_id
+FROM contentmatch.bank_entries
+WHERE owner_account_id = ANY(sqlc.arg(account_ids)::bigint[]) AND disabled_at IS NULL
+ORDER BY id;
+
+-- name: EntryIDsOfMeasures :many
+SELECT id
+FROM contentmatch.bank_entries
+WHERE measure_id = ANY(sqlc.arg(measure_ids)::uuid[])
+ORDER BY id;
+
+-- name: EntriesDisabledByCorrection :many
+SELECT id, measure_id, content_kind, content_id, owner_account_id, pdq_hash, snapshot_id, asset_id
+FROM contentmatch.bank_entries
+WHERE disabled_by_correction_id = sqlc.arg(correction_id)::uuid
+ORDER BY id;
+
+-- name: DisableBankEntries :execrows
+UPDATE contentmatch.bank_entries
+SET disabled_at = sqlc.arg(at)::timestamptz, disabled_by_correction_id = sqlc.arg(correction_id)::uuid
+WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND disabled_at IS NULL;
+
+-- name: EnableBankEntries :many
+UPDATE contentmatch.bank_entries
+SET disabled_at = NULL, disabled_by_correction_id = NULL
+WHERE disabled_by_correction_id = sqlc.arg(correction_id)::uuid
+RETURNING measure_id;

@@ -49,10 +49,14 @@ func (s *Service) Revoke(ctx context.Context, in sanction.RevokeMeasureInput) (s
 	}
 	var result sanction.Measure
 	err := s.retryScope(ctx, func() error {
+		lift, err := s.prepareMeasureLift(ctx, sanction.CorrectionRevoke, actor.AdminID, in.Correction, in.MeasureID, in.RevokeFindings)
+		if err != nil {
+			return err
+		}
 		return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			q := store.New(s.d.DB.Conn(ctx))
 			now := s.now()
-			scope, row, err := s.lockForRevoke(ctx, q, in.MeasureID, in.RevokeFindings, lockAlso{})
+			scope, row, err := s.lockForRevoke(ctx, q, in.MeasureID, in.RevokeFindings, lift.also())
 			if err != nil {
 				return err
 			}
@@ -73,8 +77,14 @@ func (s *Service) Revoke(ctx context.Context, in sanction.RevokeMeasureInput) (s
 			if err != nil {
 				return err
 			}
-			revoked, err := s.revoke(ctx, q, plan, row, actor, in.Reason, now, nil, ownRows{})
+			if err := s.applyLift(ctx, q, lift, scope.lockedAccounts); err != nil {
+				return err
+			}
+			revoked, err := s.revoke(ctx, q, plan, row, actor, in.Reason, now, nil, lift.hooks(s, ownRows{}))
 			if err != nil {
+				return err
+			}
+			if err := s.recordCorrection(ctx, q, lift, now); err != nil {
 				return err
 			}
 			if result, err = s.readRow(ctx, q, revoked, detailAdmin, now); err != nil || actor.AdminID == nil {
@@ -87,8 +97,10 @@ func (s *Service) Revoke(ctx context.Context, in sanction.RevokeMeasureInput) (s
 }
 
 type ownRows struct {
-	review  func(context.Context) error
-	request func(context.Context) error
+	review       func(context.Context) error
+	request      func(context.Context) error
+	afterRelease func(context.Context) error
+	after        func(context.Context) error
 }
 
 func runOwnRows(ctx context.Context, write func(context.Context) error) error {
@@ -492,6 +504,9 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 	if err != nil {
 		return row, err
 	}
+	if err := runOwnRows(ctx, rows.afterRelease); err != nil {
+		return row, err
+	}
 	for _, m := range affected {
 		lifted := m
 		lifted.RevokedAt = &now
@@ -539,7 +554,7 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 			return revoked, err
 		}
 	}
-	return revoked, nil
+	return revoked, runOwnRows(ctx, rows.after)
 }
 
 func (s *Service) releaseContent(ctx context.Context, q *store.Queries, plan revokePlan, affected []store.ModerationMeasure, reason sanction.RevokeReason, released *store.ModerationMatchReview, now time.Time) (contentRelease, []preservationUpdate, error) {

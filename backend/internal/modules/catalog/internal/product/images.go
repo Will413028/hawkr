@@ -28,7 +28,7 @@ func (s *Service) CurrentImages(ctx context.Context, productID uuid.UUID) (conte
 	if err != nil {
 		return contentaction.CurrentContent{}, false, err
 	}
-	out := contentaction.CurrentContent{Identity: model.ProductIdentity(p)}
+	out := contentaction.CurrentContent{StoreID: p.StoreID, Identity: model.ProductIdentity(p)}
 	seen := make(map[uuid.UUID]bool, len(images))
 	for _, image := range images {
 		if image.AssetID == uuid.Nil() || seen[image.AssetID] {
@@ -36,7 +36,7 @@ func (s *Service) CurrentImages(ctx context.Context, productID uuid.UUID) (conte
 		}
 		seen[image.AssetID] = true
 		fp, ok := fingerprints[image.AssetID]
-		out.Images = append(out.Images, contentaction.ContentImage{AssetID: image.AssetID, ObjectKey: image.ObjectKey, Alt: image.Alt, RepostDetectable: ok && fp.Quality >= pdq.MinUsableQuality})
+		out.Images = append(out.Images, contentaction.ContentImage{AssetID: image.AssetID, ObjectKey: image.ObjectKey, Alt: image.Alt, RepostDetectable: ok && fp.Quality >= pdq.MinUsableQuality, Fingerprint: fp.Hash})
 	}
 	return out, true, nil
 }

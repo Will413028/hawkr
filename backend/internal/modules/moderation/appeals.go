@@ -67,6 +67,9 @@ func (m *Module) decideAppeal(ctx context.Context, in DecideAppealInput) (Decide
 		if in.RevokeFindings {
 			return DecideAppealResult{}, buyermeasure.ErrRevokeFindingsFixed()
 		}
+		if err := refuseBuyerCorrection(in.Correction); err != nil {
+			return DecideAppealResult{}, err
+		}
 		if err := m.buyers.DecideAppeal(ctx, in); err != nil {
 			return DecideAppealResult{}, err
 		}

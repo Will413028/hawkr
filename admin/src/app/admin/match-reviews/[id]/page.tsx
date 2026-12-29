@@ -16,6 +16,10 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import {
+	isSamplesChanged,
+	SAMPLES_CHANGED_TEXT,
+} from "@/app/admin/governance/lift-correction";
+import {
 	CONTENT_CHANGED_TEXT,
 	isContentChanged,
 } from "@/app/admin/governance/violating-images";
@@ -27,6 +31,7 @@ import { measureActorText } from "@/lib/measure-actor";
 import { staffTextOrUnknown } from "@/lib/ui-text";
 import { Field, Section } from "../../governance/DetailBits";
 import { EvidenceImages } from "../../governance/EvidenceImages";
+import SampleCorrectionsSection from "../../governance/SampleCorrectionsSection";
 import {
 	buildConfirm,
 	buildRelease,
@@ -83,6 +88,11 @@ export default function MatchReviewDetailPage() {
 		},
 	);
 
+	const reactivateSamples = useMutation(
+		ModerationAdminService.method.reactivateSamples,
+		{ onSuccess: () => queryClient.invalidateQueries() },
+	);
+
 	const back = (
 		<button
 			type="button"
@@ -121,9 +131,11 @@ export default function MatchReviewDetailPage() {
 	const run = async (call: () => Promise<unknown>, fallback: string) => {
 		let stillResolvable = true;
 		let contentChanged = false;
+		let samplesChanged = false;
 		const attempt = () =>
 			call().catch((caught) => {
 				contentChanged = isContentChanged(caught);
+				samplesChanged = isSamplesChanged(caught);
 				throw caught;
 			});
 		const result = await runAction(attempt, {
@@ -133,8 +145,12 @@ export default function MatchReviewDetailPage() {
 				stillResolvable = latest !== undefined && canResolve(latest);
 			},
 			fallback,
-			conflictText: () =>
-				contentChanged ? CONTENT_CHANGED_TEXT : MATCH_REVIEW_CONFLICT_TEXT,
+			conflictText: () => {
+				if (samplesChanged) return SAMPLES_CHANGED_TEXT;
+				return contentChanged
+					? CONTENT_CHANGED_TEXT
+					: MATCH_REVIEW_CONFLICT_TEXT;
+			},
 		});
 		if (!result.ok) {
 			if (result.kind === "conflict" && !stillResolvable) {
@@ -237,14 +253,21 @@ export default function MatchReviewDetailPage() {
 				</div>
 			</Section>
 
+			<SampleCorrectionsSection
+				corrections={detail.data?.sampleCorrections ?? []}
+				onReactivate={(correctionId) =>
+					reactivateSamples.mutateAsync({ correctionId })
+				}
+			/>
+
 			{dialog && (
 				<ResolveMatchReviewDialog
 					mode={dialog}
 					review={review}
 					onClose={() => setDialog(null)}
-					onRelease={(note) =>
+					onRelease={(note, correction) =>
 						run(
-							() => resolve.mutateAsync(buildRelease(review, note)),
+							() => resolve.mutateAsync(buildRelease(review, note, correction)),
 							"放行失敗，待審沒有變動；請確認網路狀態後再試一次。",
 						)
 					}

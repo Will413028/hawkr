@@ -69,6 +69,36 @@ type MatchEvent struct {
 	PDQDistance      int16
 	TitleJaccard     float64
 	ContentAssetID   uuid.UUID
+	EntryFingerprint pdq.Hash
+}
+
+type Sample struct {
+	ID             uuid.UUID
+	MeasureID      uuid.UUID
+	ContentKind    contentkind.Kind
+	ContentID      uuid.UUID
+	OwnerAccountID int64
+	Fingerprint    pdq.Hash
+	SnapshotID     uuid.UUID
+	AssetID        uuid.UUID
+}
+
+type SameImageSamples struct {
+	Basis      pdq.Hash
+	AccountIDs []int64
+	Samples    []Sample
+}
+
+type Clearance struct {
+	ID         uuid.UUID
+	Basis      pdq.Hash
+	AccountIDs []int64
+	AdminID    int64
+}
+
+type PriorClearance struct {
+	Basis     pdq.Hash
+	CreatedAt time.Time
 }
 
 func ValidContentKind(kind contentkind.Kind) bool {
@@ -76,8 +106,9 @@ func ValidContentKind(kind contentkind.Kind) bool {
 }
 
 type SampleAlignment struct {
-	Retained []pdq.Hash
-	Widened  bool
+	Retained  []pdq.Hash
+	Widened   bool
+	Reenabled bool
 }
 
 type SampleScope struct {

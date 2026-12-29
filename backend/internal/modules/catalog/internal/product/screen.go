@@ -16,7 +16,7 @@ import (
 )
 
 type Matcher interface {
-	Match(context.Context, contentmatch.Content, uuid.UUID) (contentmatch.MatchHit, bool, error)
+	Match(context.Context, contentmatch.Content, uuid.UUID, ...uuid.UUID) (contentmatch.MatchHit, bool, error)
 	MatchesHigh(context.Context, contentmatch.Content) (bool, error)
 }
 
@@ -24,13 +24,13 @@ type FingerprintReader interface {
 	ImageFingerprints(context.Context, db.DBTX, []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error)
 }
 
-func (s *Service) MatchContent(ctx context.Context, productID, onlyMeasureID uuid.UUID) (contentmatch.ContentHit, error) {
+func (s *Service) MatchContent(ctx context.Context, productID, onlyMeasureID uuid.UUID, excluded ...uuid.UUID) (contentmatch.ContentHit, error) {
 	content, storeID, err := s.matchable(ctx, productID)
 	out := contentmatch.ContentHit{StoreID: storeID, Identity: content.Identity}
 	if err != nil || content.Identity == "" {
 		return out, err
 	}
-	out.MatchHit, out.Found, err = s.d.Matcher.Match(ctx, content, onlyMeasureID)
+	out.MatchHit, out.Found, err = s.d.Matcher.Match(ctx, content, onlyMeasureID, excluded...)
 	return out, err
 }
 

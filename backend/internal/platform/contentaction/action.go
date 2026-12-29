@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -98,9 +99,18 @@ type ContentImage struct {
 	ObjectKey        string
 	Alt              string
 	RepostDetectable bool
+	Fingerprint      pdq.Hash
+}
+
+type ImagePrint struct {
+	AssetID       uuid.UUID
+	SecureAssetID uuid.UUID
+	Fingerprint   pdq.Hash
+	Detectable    bool
 }
 
 type CurrentContent struct {
+	StoreID  int64
 	Identity string
 	Images   []ContentImage
 }

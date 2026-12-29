@@ -15,6 +15,7 @@ var Tables = map[string][][]string{
 		{"violations", "finding_authority_orders"},
 		{"measures", "measure_findings", "measure_contents", "measure_revisions", "measure_linked_reviews", "case_measures", "governance_notes"},
 		{"match_reviews"},
+		{"match_corrections", "match_correction_reactivations"},
 		{"measure_requests", "measure_request_evidence"},
 	},
 }

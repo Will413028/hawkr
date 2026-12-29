@@ -20,7 +20,7 @@ import (
 )
 
 type Owner interface {
-	MatchContent(context.Context, uuid.UUID, uuid.UUID) (contentmatch.ContentHit, error)
+	MatchContent(context.Context, uuid.UUID, uuid.UUID, ...uuid.UUID) (contentmatch.ContentHit, error)
 	FreezeMatched(context.Context, uuid.UUID, string) (contentkind.EvidenceSnapshotRef, bool, error)
 	ReleaseHold(context.Context, uuid.UUID, string) error
 	ListScreenable(context.Context, []int64, uuid.UUID, int32) ([]uuid.UUID, error)
@@ -29,10 +29,13 @@ type Owner interface {
 type Decisions interface {
 	LockRepostParties(context.Context, int64, contentmatch.Candidate) (bool, error)
 	AssessRepostInTx(context.Context, sanction.AssessRepostInput) (sanction.AssessRepostResult, error)
+	DisabledSamples(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	ReassessContent(context.Context, contentkind.ContentRef, uuid.UUID) error
 }
 
 type Samples interface {
 	SampleScope(context.Context, uuid.UUID) (contentmatch.SampleScope, error)
+	ContentsMatchedBy(context.Context, []uuid.UUID, contentkind.ContentRef, int32) ([]contentkind.ContentRef, error)
 }
 
 type Deps struct {
@@ -150,6 +153,8 @@ func (s *Service) decide(ctx context.Context, owner Owner, args Args, hit conten
 func AddWorkers(workers *river.Workers, service *Service) {
 	river.AddWorker(workers, &worker{service: service})
 	river.AddWorker(workers, &backfillWorker{service: service})
+	river.AddWorker(workers, &rematchWorker{service: service})
+	river.AddWorker(workers, &reassessWorker{service: service})
 }
 
 var terminal = []apperr.Kind{apperr.KindInvalidInput, apperr.KindNotFound, apperr.KindFailedPrecondition, apperr.KindPermissionDenied}
@@ -161,16 +166,20 @@ type worker struct {
 	service *Service
 }
 
-func (w *worker) Work(ctx context.Context, job *river.Job[Args]) error {
-	err := w.service.Screen(ctx, job.Args)
+func (s *Service) outcome(ctx context.Context, err error, exhausted bool, message string, attrs ...any) error {
 	if err != nil && isTerminal(err) {
 		return river.JobCancel(err)
 	}
-	if err != nil && job.Attempt >= job.MaxAttempts {
-		w.service.d.Logger.ErrorContext(ctx, "repost: screening keeps failing, retrying hourly", "content_kind", job.Args.ContentKind, "content_id", job.Args.ContentID, "err", err)
+	if err != nil && exhausted {
+		s.d.Logger.ErrorContext(ctx, message, append(attrs, "err", err)...)
 		return river.JobSnooze(exhaustedRetryInterval)
 	}
 	return err
+}
+
+func (w *worker) Work(ctx context.Context, job *river.Job[Args]) error {
+	err := w.service.Screen(ctx, job.Args)
+	return w.service.outcome(ctx, err, job.Attempt >= job.MaxAttempts, "repost: screening keeps failing, retrying hourly", "content_kind", job.Args.ContentKind, "content_id", job.Args.ContentID)
 }
 
 func (w *worker) Timeout(*river.Job[Args]) time.Duration { return 2 * time.Minute }

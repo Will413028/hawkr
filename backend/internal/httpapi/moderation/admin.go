@@ -241,6 +241,9 @@ func (h *Admin) GetCase(ctx context.Context, req *connect.Request[adminpb.GetCas
 	if err != nil {
 		return nil, err
 	}
+	if err := h.markCaseSnapshots(ctx, d, snapshots); err != nil {
+		return nil, err
+	}
 	cases, err := h.presentCases(ctx, []moderation.Case{d.Case})
 	if err != nil {
 		return nil, err

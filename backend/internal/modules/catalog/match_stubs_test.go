@@ -20,7 +20,7 @@ func (noMatches) AlignContentSamples(context.Context, uuid.UUID, contentkind.Kin
 	return contentmatch.SampleAlignment{}, nil
 }
 
-func (noMatches) Match(context.Context, contentmatch.Content, uuid.UUID) (contentmatch.MatchHit, bool, error) {
+func (noMatches) Match(context.Context, contentmatch.Content, uuid.UUID, ...uuid.UUID) (contentmatch.MatchHit, bool, error) {
 	return contentmatch.MatchHit{}, false, nil
 }
 

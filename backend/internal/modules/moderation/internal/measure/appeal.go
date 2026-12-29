@@ -230,12 +230,24 @@ func (s *Service) DecideAppeal(ctx context.Context, measureID uuid.UUID, in sanc
 	if in.ExpectedVersion <= 0 {
 		return sanction.Measure{}, errExpectedVersion()
 	}
+	if in.Outcome != sanction.RequestAccepted {
+		if err := s.refuseCorrection(in.Correction); err != nil {
+			return sanction.Measure{}, err
+		}
+	}
 	var result sanction.Measure
 	err = s.retryScope(ctx, func() error {
+		var lift *liftPlan
+		if in.Outcome == sanction.RequestAccepted {
+			var err error
+			if lift, err = s.prepareMeasureLift(ctx, sanction.CorrectionAppealAccepted, &in.AdminID, in.Correction, measureID, in.RevokeFindings); err != nil {
+				return err
+			}
+		}
 		return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			q := store.New(s.d.DB.Conn(ctx))
 			now := s.now()
-			scope, row, err := s.lockForRevoke(ctx, q, measureID, in.RevokeFindings, lockAlso{})
+			scope, row, err := s.lockForRevoke(ctx, q, measureID, in.RevokeFindings, lift.also())
 			if err != nil {
 				return err
 			}
@@ -280,7 +292,13 @@ func (s *Service) DecideAppeal(ctx context.Context, measureID uuid.UUID, in sanc
 					return err
 				}
 				adminID := in.AdminID
-				if after, err = s.revoke(ctx, q, plan, row, sanction.MeasureActor{AdminID: &adminID}, sanction.RevokeAppealAccepted, now, nil, ownRows{request: decide}); err != nil {
+				if err := s.applyLift(ctx, q, lift, scope.lockedAccounts); err != nil {
+					return err
+				}
+				if after, err = s.revoke(ctx, q, plan, row, sanction.MeasureActor{AdminID: &adminID}, sanction.RevokeAppealAccepted, now, nil, lift.hooks(s, ownRows{request: decide})); err != nil {
+					return err
+				}
+				if err := s.recordCorrection(ctx, q, lift, now); err != nil {
 					return err
 				}
 				if suspension, err = suspensionAfter(ctx, q, row.AccountID, wasInForce, []uuid.UUID{row.ID}, row.ID, now); err != nil {

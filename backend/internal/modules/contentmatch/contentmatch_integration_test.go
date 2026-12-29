@@ -661,7 +661,7 @@ func TestAligningContentSamplesKeepsTheChosenRowsAndReportsAWiderScope(t *testin
 	}
 	exists := func(id uuid.UUID) bool {
 		t.Helper()
-		found, err := f.module.SampleExists(ctx, id)
+		found, err := f.module.SampleActive(ctx, id)
 		if err != nil {
 			t.Fatal(err)
 		}

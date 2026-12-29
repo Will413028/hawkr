@@ -70,6 +70,8 @@ func usableFingerprints(fingerprints []ImageFingerprint) []ImageFingerprint {
 	return slices.DeleteFunc(slices.Clone(fingerprints), func(f ImageFingerprint) bool { return f.Quality < pdq.MinUsableQuality })
 }
 
+func SameImage(a, b pdq.Hash) bool { return pdq.Hamming(a, b) <= maxHighDistance }
+
 func withoutReleased(candidates []Candidate, released []uuid.UUID) []Candidate {
 	covered := make(map[uuid.UUID]bool, len(released))
 	for _, id := range released {

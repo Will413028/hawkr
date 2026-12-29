@@ -550,7 +550,7 @@ func (s *Service) RegisterViolatingImages(ctx context.Context, in contentaction.
 	}
 	var linkedIDs []int64
 	registered := 0
-	if alignment.Widened {
+	if alignment.Widened || alignment.Reenabled {
 		registered++
 	}
 	linked := false
@@ -580,6 +580,28 @@ func (s *Service) RegisterViolatingImages(ctx context.Context, in contentaction.
 		registered++
 	}
 	return registered, nil
+}
+
+func (s *Service) SnapshotPrints(ctx context.Context, ref contentkind.EvidenceSnapshotRef, postID uuid.UUID, storeID int64) ([]contentaction.ImagePrint, error) {
+	rows, err := s.q(ctx).ListEvidenceSnapshotsByIDs(ctx, []uuid.UUID{ref.SnapshotID})
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, apperr.DeveloperOnly(apperr.KindNotFound, "social: evidence snapshot is gone")
+	}
+	_, content, err := s.snapshotOf(ctx, ref, postID, storeID)
+	if err != nil {
+		return nil, err
+	}
+	prints := make([]contentaction.ImagePrint, len(content.Images))
+	for i, image := range content.Images {
+		prints[i] = contentaction.ImagePrint{AssetID: image.OriginalAssetID, SecureAssetID: image.SecureAssetID, Detectable: image.RepostDetectable()}
+		if image.RepostDetectable() {
+			prints[i].Fingerprint = pdq.Hash(image.PDQHash)
+		}
+	}
+	return prints, nil
 }
 
 func (i Image) RepostDetectable() bool {

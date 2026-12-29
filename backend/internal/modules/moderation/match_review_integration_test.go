@@ -283,12 +283,12 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 	}
 	_, err = f.resolveMatch(t, ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: blocked.ID, ExpectedVersion: blocked.Version,
-		Decision: MatchReviewRelease,
+		Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation},
 	})
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("pending appeal resolution error=%v", err)
 	}
-	if _, err := decideMeasureAppeal(ctx, f.module, high.Measure.ID, DecideAppealInput{Action: "test", AdminID: 7, ExpectedVersion: f.measureOf(t, high.Measure.ID).Version, Outcome: RequestAccepted, Reason: "申覆成立"}); err != nil {
+	if _, err := decideMeasureAppeal(ctx, f.module, high.Measure.ID, DecideAppealInput{Action: "test", Correction: CorrectionInput{Reason: CorrectionNoViolation}, AdminID: 7, ExpectedVersion: f.measureOf(t, high.Measure.ID).Version, Outcome: RequestAccepted, Reason: "申覆成立"}); err != nil {
 		t.Fatalf("accept appeal: %v", err)
 	}
 	voided, err := f.module.GetMatchReview(ctx, high.Review.ID)
@@ -354,12 +354,13 @@ func TestRevokeAndReleaseIntermediateMeasuresReopenConfirmedReviewsWithoutDuplic
 		if release {
 			_, err = f.resolveMatch(t, ResolveMatchReviewInput{
 				Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: auto.Review.ID, ExpectedVersion: auto.Review.Version,
-				Decision: MatchReviewRelease,
+				Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation},
 			})
 		} else {
 			current := f.measureOf(t, auto.Measure.ID)
 			_, err = f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{Action: "test",
 				MeasureID: current.ID, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection,
+				Correction: CorrectionInput{Reason: CorrectionNoViolation},
 			})
 		}
 		must(t, err)
@@ -371,7 +372,7 @@ func TestRevokeAndReleaseIntermediateMeasuresReopenConfirmedReviewsWithoutDuplic
 		if release {
 			_, err := f.resolveMatch(t, ResolveMatchReviewInput{
 				Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reopened.ID, ExpectedVersion: reopened.Version,
-				Decision: MatchReviewRelease,
+				Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation},
 			})
 			must(t, err)
 			released, err := f.module.GetMatchReview(context.Background(), reopened.ID)
@@ -448,7 +449,7 @@ func TestMatchReviewLocaleCalendarAndReleaseAuditNote(t *testing.T) {
 	must(t, err)
 	_, err = f.module.ResolveMatchReview(context.Background(), ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: result.Review.ID, ExpectedVersion: result.Review.Version,
-		Decision: MatchReviewRelease, Note: "人工確認後解除",
+		Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation}, Note: "人工確認後解除",
 	})
 	must(t, err)
 	if got := f.countRows(t, "SELECT count(*) FROM adminaudit.records WHERE target_type = 'match_review' AND target_id = $1 AND detail->>'note' = $2", result.Review.ID.String(), "人工確認後解除"); got != 1 {
@@ -458,7 +459,7 @@ func TestMatchReviewLocaleCalendarAndReleaseAuditNote(t *testing.T) {
 	must(t, err)
 	_, err = f.resolveMatch(t, ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: result.Review.ID, ExpectedVersion: closedReview.Version,
-		Decision: MatchReviewRelease,
+		Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation},
 	})
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("resolving a closed review error=%v", err)
@@ -550,7 +551,11 @@ func TestConcurrentIntermediateRevokeNeverLeavesOpenReviewOnRevokedMeasures(t *t
 			revokeInputs := []RevokeMeasureInput{}
 			for _, id := range []uuid.UUID{auto.Measure.ID, otherID} {
 				current := f.measureOf(t, id)
-				revokeInputs = append(revokeInputs, RevokeMeasureInput{Action: "test",
+				var correction CorrectionInput
+				if id != root.ID {
+					correction.Reason = CorrectionNoViolation
+				}
+				revokeInputs = append(revokeInputs, RevokeMeasureInput{Action: "test", Correction: correction,
 					MeasureID: id, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: id == root.ID,
 				})
 			}
@@ -617,7 +622,7 @@ func TestAcceptedAppealOnIntermediateMeasureReopensConfirmedReview(t *testing.T)
 		AccountID: intermediateStore.AccountID, MeasureID: intermediate.Measure.ID, ExpectedVersion: f.measureOf(t, intermediate.Measure.ID).SellerVersion(), Reason: "比對內容並非相同",
 	})
 	must(t, err)
-	_, err = decideMeasureAppeal(context.Background(), f.module, intermediate.Measure.ID, DecideAppealInput{Action: "test",
+	_, err = decideMeasureAppeal(context.Background(), f.module, intermediate.Measure.ID, DecideAppealInput{Action: "test", Correction: CorrectionInput{Reason: CorrectionNoViolation},
 		AdminID: 7, ExpectedVersion: f.measureOf(t, intermediate.Measure.ID).Version,
 		Outcome: RequestAccepted, Reason: "申覆成立",
 	})
@@ -680,7 +685,7 @@ func TestResolveMatchReviewReleaseRejectsAssessmentFields(t *testing.T) {
 	must(t, err)
 	_, err = f.resolveMatch(t, ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: result.Review.ID, ExpectedVersion: result.Review.Version,
-		Decision: MatchReviewRelease, Category: policy.Spam,
+		Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation}, Category: policy.Spam,
 	})
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("release with assessment fields error=%v", err)
@@ -810,7 +815,7 @@ func TestClosedMatchReviewsLeaveTheOpenStatusAndReleaseEmitsEvent(t *testing.T) 
 	_, released := assess()
 	releasedResult, err := f.resolveMatch(t, ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: released.Review.ID,
-		ExpectedVersion: released.Review.Version, Decision: MatchReviewRelease,
+		ExpectedVersion: released.Review.Version, Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation},
 	})
 	must(t, err)
 	if releasedResult.Review.Status != MatchReviewReleased {
@@ -882,7 +887,7 @@ func TestLowConfidenceMatchReviewReleaseReleasesHold(t *testing.T) {
 	}
 	released, err := f.resolveMatch(t, ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: assessed.Review.ID,
-		ExpectedVersion: assessed.Review.Version, Decision: MatchReviewRelease,
+		ExpectedVersion: assessed.Review.Version, Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation},
 	})
 	must(t, err)
 	if released.Review.Status != MatchReviewReleased {
@@ -919,7 +924,7 @@ func TestHighConfidenceMatchReviewReleasePublishesClosedEvent(t *testing.T) {
 	closed := recordClosedReviews(t, f)
 	released, err := f.resolveMatch(t, ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: assessed.Review.ID,
-		ExpectedVersion: assessed.Review.Version, Decision: MatchReviewRelease,
+		ExpectedVersion: assessed.Review.Version, Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation},
 	})
 	must(t, err)
 	if released.Review.Status != MatchReviewReleased {

@@ -4,11 +4,13 @@ import (
 	"context"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 )
 
@@ -26,14 +28,26 @@ func (h *Admin) GetTakedownImages(ctx context.Context, req *connect.Request[admi
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, takedownImagesPaths)
 	}
+	prints := make([]contentaction.ImagePrint, len(content.Images))
+	for i, image := range content.Images {
+		prints[i] = contentaction.ImagePrint{AssetID: image.AssetID, Fingerprint: image.Fingerprint, Detectable: image.RepostDetectable}
+	}
+	cleared, err := h.sanctions.PriorClearanceTimes(ctx, content.StoreID, prints)
+	if err != nil {
+		return nil, err
+	}
 	out := &adminpb.GetTakedownImagesResponse{ContentIdentity: content.Identity}
 	for _, image := range content.Images {
 		if err := rpc.ObjectKey(image.ObjectKey); err != nil {
 			return nil, err
 		}
-		out.Images = append(out.Images, &adminpb.TakedownImage{
+		item := &adminpb.TakedownImage{
 			OriginalAssetId: image.AssetID.String(), Image: h.images.Image(image.ObjectKey), Alt: image.Alt, RepostDetectable: image.RepostDetectable,
-		})
+		}
+		if at, ok := cleared[image.AssetID]; ok {
+			item.PreviousClearanceTime = timestamppb.New(at)
+		}
+		out.Images = append(out.Images, item)
 	}
 	return connect.NewResponse(out), nil
 }

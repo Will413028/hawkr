@@ -64,4 +64,12 @@ func (r *Repost) Backfill(ctx context.Context, args RepostBackfillArgs) error {
 	return r.service.Backfill(ctx, args)
 }
 
+func (r *Repost) Reassess(ctx context.Context, args ContentReassessArgs) error {
+	return r.service.Reassess(ctx, args)
+}
+
+func (r *Repost) Rematch(ctx context.Context, args ContentRematchArgs) error {
+	return r.service.Rematch(ctx, args)
+}
+
 func (r *Repost) AddWorkers(workers *river.Workers) { repost.AddWorkers(workers, r.service) }

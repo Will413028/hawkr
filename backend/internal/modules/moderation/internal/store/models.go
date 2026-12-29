@@ -190,6 +190,25 @@ type ModerationGovernanceNote struct {
 	CreatedAt    time.Time
 }
 
+type ModerationMatchCorrection struct {
+	ID                uuid.UUID
+	Entry             string
+	Reason            string
+	MatchEventID      uuid.UUID
+	MeasureID         *uuid.UUID
+	MatchReviewID     *uuid.UUID
+	DisabledSampleIds []uuid.UUID
+	ClearanceID       *uuid.UUID
+	AdminID           int64
+	CreatedAt         time.Time
+}
+
+type ModerationMatchCorrectionReactivation struct {
+	CorrectionID uuid.UUID
+	AdminID      int64
+	CreatedAt    time.Time
+}
+
 type ModerationMatchReview struct {
 	ID                  uuid.UUID
 	MatchEventID        uuid.UUID

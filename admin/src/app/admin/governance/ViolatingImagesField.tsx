@@ -1,7 +1,11 @@
 "use client";
 
 import { Thumbnail } from "./EvidenceImages";
-import type { ImageSelection, ViolatingImage } from "./violating-images";
+import {
+	CLEARED_BEFORE_TEXT,
+	type ImageSelection,
+	type ViolatingImage,
+} from "./violating-images";
 import "@/styles/components/EvidenceImages.css";
 
 interface Props {
@@ -55,6 +59,11 @@ export function ViolatingImagesField({
 								/>
 								<span>圖片 {index + 1}</span>
 							</label>
+							{image.clearedBefore && (
+								<p className="adm-operation-field-note">
+									{CLEARED_BEFORE_TEXT}
+								</p>
+							)}
 							{!image.repostDetectable && (
 								<p className="adm-operation-field-note">無法偵測重貼</p>
 							)}

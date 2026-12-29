@@ -442,6 +442,9 @@ func (m *Module) RevokeMeasure(ctx context.Context, in RevokeMeasureInput) (Meas
 	if _, ok, err := m.buyers.View(ctx, in.MeasureID); err != nil {
 		return Measure{}, err
 	} else if ok {
+		if err := refuseBuyerCorrection(in.Correction); err != nil {
+			return Measure{}, err
+		}
 		return m.buyers.AdminRevoke(ctx, in)
 	}
 	return m.measure.Revoke(ctx, in)

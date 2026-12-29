@@ -675,8 +675,8 @@ func (m *Module) CloseMatchReview(ctx context.Context, closing contentaction.Rev
 	return m.publishIfChanged(ctx, closing.Content.ID, closing.EvidenceRef)
 }
 
-func (m *Module) MatchContent(ctx context.Context, postID, onlyMeasureID uuid.UUID) (contentmatch.ContentHit, error) {
-	return m.post.MatchContent(ctx, postID, onlyMeasureID)
+func (m *Module) MatchContent(ctx context.Context, postID, onlyMeasureID uuid.UUID, excluded ...uuid.UUID) (contentmatch.ContentHit, error) {
+	return m.post.MatchContent(ctx, postID, onlyMeasureID, excluded...)
 }
 
 func (m *Module) ReleaseHold(ctx context.Context, postID uuid.UUID, identity string) error {
@@ -685,6 +685,10 @@ func (m *Module) ReleaseHold(ctx context.Context, postID uuid.UUID, identity str
 
 func (m *Module) CurrentImages(ctx context.Context, postID uuid.UUID) (contentaction.CurrentContent, bool, error) {
 	return m.post.CurrentImages(ctx, postID)
+}
+
+func (m *Module) SnapshotPrints(ctx context.Context, ref contentkind.EvidenceSnapshotRef, contentID uuid.UUID, storeID int64) ([]contentaction.ImagePrint, error) {
+	return m.evidence.SnapshotPrints(ctx, ref, contentID, storeID)
 }
 
 func (m *Module) RegisterViolatingImages(ctx context.Context, in contentaction.SampleRegistration) (int, error) {

@@ -143,6 +143,38 @@ func (t Text) AdminModerationCaseReportOutcomeUnset() Message {
 	return CatalogMessage("admin.moderation.CaseReport.outcome_unset", ZhTW, "審核中")
 }
 
+func (t Text) AdminModerationCorrectionEntry(v string) (Message, bool) {
+	switch v {
+	case "REVIEW_RELEASE":
+		return CatalogMessage("admin.moderation.CorrectionEntry.CORRECTION_ENTRY_REVIEW_RELEASE", ZhTW, "待審放行"), true
+	case "APPEAL_ACCEPTED":
+		return CatalogMessage("admin.moderation.CorrectionEntry.CORRECTION_ENTRY_APPEAL_ACCEPTED", ZhTW, "申覆成立"), true
+	case "REVOKE":
+		return CatalogMessage("admin.moderation.CorrectionEntry.CORRECTION_ENTRY_REVOKE", ZhTW, "撤銷措施"), true
+	}
+	return Message{}, false
+}
+
+func (t Text) AdminModerationLiftReason(v string) (Message, bool) {
+	switch v {
+	case "NO_VIOLATION":
+		return CatalogMessage("admin.moderation.LiftReason.LIFT_REASON_NO_VIOLATION", ZhTW, "這件沒有違規"), true
+	case "WRONG_SAMPLE":
+		return CatalogMessage("admin.moderation.LiftReason.LIFT_REASON_WRONG_SAMPLE", ZhTW, "樣本錯了"), true
+	}
+	return Message{}, false
+}
+
+func (t Text) AdminModerationLiftReasonHint(v string) (Message, bool) {
+	switch v {
+	case "NO_VIOLATION":
+		return CatalogMessage("admin.moderation.LiftReason.hint.LIFT_REASON_NO_VIOLATION", ZhTW, "之後不會再因為同樣的樣本處理這件內容。"), true
+	case "WRONG_SAMPLE":
+		return CatalogMessage("admin.moderation.LiftReason.hint.LIFT_REASON_WRONG_SAMPLE", ZhTW, "停用這張圖的樣本，並重新檢查受影響的內容。"), true
+	}
+	return Message{}, false
+}
+
 func (t Text) AdminModerationMeasureKindLabel(v string) (Message, bool) {
 	switch v {
 	case "WARNING":

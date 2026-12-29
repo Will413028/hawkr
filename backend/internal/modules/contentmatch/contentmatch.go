@@ -4,6 +4,7 @@ import (
 	"context"
 	"embed"
 	"io/fs"
+	"slices"
 	"time"
 	"uuid"
 
@@ -36,6 +37,14 @@ type MatchEvent = model.MatchEvent
 type SampleScope = model.SampleScope
 
 type SampleAlignment = model.SampleAlignment
+
+type Sample = model.Sample
+
+type SameImageSamples = model.SameImageSamples
+
+type Clearance = model.Clearance
+
+type PriorClearance = model.PriorClearance
 
 type Deps struct {
 	DB    *db.DB
@@ -78,12 +87,12 @@ func (m *Module) RevokeMeasure(ctx context.Context, measureID uuid.UUID) (int64,
 }
 
 func (m *Module) MatchesHigh(ctx context.Context, content Content) (bool, error) {
-	near, err := m.near(ctx, content, uuid.Nil())
+	near, err := m.near(ctx, content, uuid.Nil(), nil)
 	return closest(near) <= maxHighDistance, err
 }
 
-func (m *Module) Match(ctx context.Context, content Content, onlyMeasureID uuid.UUID) (MatchHit, bool, error) {
-	near, err := m.near(ctx, content, onlyMeasureID)
+func (m *Module) Match(ctx context.Context, content Content, onlyMeasureID uuid.UUID, excluded ...uuid.UUID) (MatchHit, bool, error) {
+	near, err := m.near(ctx, content, onlyMeasureID, excluded)
 	if err != nil || len(near) == 0 {
 		return MatchHit{}, false, err
 	}
@@ -103,7 +112,7 @@ func (m *Module) Match(ctx context.Context, content Content, onlyMeasureID uuid.
 	return hit, ok, nil
 }
 
-func (m *Module) near(ctx context.Context, content Content, onlyMeasureID uuid.UUID) ([]MatchHit, error) {
+func (m *Module) near(ctx context.Context, content Content, onlyMeasureID uuid.UUID, excluded []uuid.UUID) ([]MatchHit, error) {
 	if len(usableFingerprints(content.Fingerprints)) == 0 {
 		return nil, nil
 	}
@@ -115,7 +124,7 @@ func (m *Module) near(ctx context.Context, content Content, onlyMeasureID uuid.U
 	if err != nil {
 		return nil, err
 	}
-	return withinReview(withoutReleased(candidates, released), content.Fingerprints), nil
+	return withinReview(withoutReleased(candidates, slices.Concat(released, excluded)), content.Fingerprints), nil
 }
 
 func (m *Module) RecordRelease(ctx context.Context, matchEventID uuid.UUID) error {
@@ -126,8 +135,53 @@ func (m *Module) AlignContentSamples(ctx context.Context, measureID uuid.UUID, k
 	return m.bank.AlignContentSamples(ctx, measureID, kind, contentID, keep, applicable)
 }
 
-func (m *Module) SampleExists(ctx context.Context, entryID uuid.UUID) (bool, error) {
-	return m.bank.SampleExists(ctx, entryID)
+func (m *Module) SampleActive(ctx context.Context, entryID uuid.UUID) (bool, error) {
+	return m.bank.SampleActive(ctx, entryID)
+}
+
+func (m *Module) SameImageSamples(ctx context.Context, event MatchEvent, fallbackAccounts []int64) (SameImageSamples, error) {
+	accounts, err := m.bank.HitScope(ctx, event.BankEntryID, fallbackAccounts)
+	if err != nil {
+		return SameImageSamples{}, err
+	}
+	samples, err := m.bank.EnabledSamplesOfAccounts(ctx, accounts)
+	if err != nil {
+		return SameImageSamples{}, err
+	}
+	samples = slices.DeleteFunc(samples, func(s Sample) bool { return !SameImage(event.EntryFingerprint, s.Fingerprint) })
+	return SameImageSamples{Basis: event.EntryFingerprint, AccountIDs: accounts, Samples: samples}, nil
+}
+
+func (m *Module) SamplesDisabledBy(ctx context.Context, correctionID uuid.UUID) ([]Sample, error) {
+	return m.bank.SamplesDisabledBy(ctx, correctionID)
+}
+
+func (m *Module) SampleIDsOfMeasures(ctx context.Context, measureIDs []uuid.UUID) ([]uuid.UUID, error) {
+	return m.bank.SampleIDsOfMeasures(ctx, measureIDs)
+}
+
+func (m *Module) DisableSamples(ctx context.Context, ids []uuid.UUID, correctionID uuid.UUID) (int64, error) {
+	return m.bank.DisableSamples(ctx, ids, correctionID)
+}
+
+func (m *Module) EnableSamples(ctx context.Context, correctionID uuid.UUID) ([]uuid.UUID, error) {
+	return m.bank.EnableSamples(ctx, correctionID)
+}
+
+func (m *Module) RecordClearance(ctx context.Context, in Clearance) error {
+	return m.bank.RecordClearance(ctx, in)
+}
+
+func (m *Module) WithdrawClearance(ctx context.Context, id uuid.UUID, adminID int64) error {
+	return m.bank.WithdrawClearance(ctx, id, adminID)
+}
+
+func (m *Module) PriorClearances(ctx context.Context, accountID int64) ([]PriorClearance, error) {
+	return m.bank.PriorClearances(ctx, accountID)
+}
+
+func (m *Module) ContentsMatchedBy(ctx context.Context, entryIDs []uuid.UUID, after contentkind.ContentRef, limit int32) ([]contentkind.ContentRef, error) {
+	return m.bank.ContentsMatchedBy(ctx, entryIDs, after, limit)
 }
 
 func (m *Module) SampleScope(ctx context.Context, measureID uuid.UUID) (SampleScope, error) {

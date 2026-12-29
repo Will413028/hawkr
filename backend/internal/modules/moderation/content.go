@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -30,6 +31,9 @@ type takedownOwner interface {
 
 type sampleOwner interface {
 	RegisterViolatingImages(context.Context, contentaction.SampleRegistration) (int, error)
+	MatchContent(context.Context, uuid.UUID, uuid.UUID, ...uuid.UUID) (contentmatch.ContentHit, error)
+	FreezeMatched(context.Context, uuid.UUID, string) (contentkind.EvidenceSnapshotRef, bool, error)
+	SnapshotPrints(context.Context, contentkind.EvidenceSnapshotRef, uuid.UUID, int64) ([]contentaction.ImagePrint, error)
 }
 
 type reviewOwner interface {
@@ -41,19 +45,49 @@ func (o contentOwners) takedownOwners() []takedownOwner {
 	return []takedownOwner{o.catalog, o.review, o.im, o.social}
 }
 
-func (o contentOwners) RegisterViolatingImages(ctx context.Context, in contentaction.SampleRegistration) (int, error) {
-	var owner sampleOwner
-	switch in.Content.Kind {
+func (o contentOwners) sampled(kind contentkind.Kind) (sampleOwner, error) {
+	switch kind {
 	case contentkind.Product:
-		owner = o.catalog
+		return o.catalog, nil
 	case contentkind.Post:
-		owner = o.social
+		return o.social, nil
 	case contentkind.Comment, contentkind.ForumEntry, contentkind.ChatMessage, contentkind.Review, contentkind.ReviewReply, contentkind.Buyer, contentkind.Store:
-		return 0, fmt.Errorf("moderation: %s content has no sampled images", in.Content.Kind)
+		return nil, fmt.Errorf("moderation: %s content has no sampled images", kind)
 	default:
-		return 0, fmt.Errorf("moderation: %s content has no sampled images", in.Content.Kind)
+		return nil, fmt.Errorf("moderation: %s content has no sampled images", kind)
+	}
+}
+
+func (o contentOwners) RegisterViolatingImages(ctx context.Context, in contentaction.SampleRegistration) (int, error) {
+	owner, err := o.sampled(in.Content.Kind)
+	if err != nil {
+		return 0, err
 	}
 	return owner.RegisterViolatingImages(ctx, in)
+}
+
+func (o contentOwners) MatchContent(ctx context.Context, ref contentkind.ContentRef, excluded []uuid.UUID) (contentmatch.ContentHit, error) {
+	owner, err := o.sampled(ref.Kind)
+	if err != nil {
+		return contentmatch.ContentHit{}, err
+	}
+	return owner.MatchContent(ctx, ref.ID, uuid.Nil(), excluded...)
+}
+
+func (o contentOwners) FreezeMatched(ctx context.Context, ref contentkind.ContentRef, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
+	owner, err := o.sampled(ref.Kind)
+	if err != nil {
+		return contentkind.EvidenceSnapshotRef{}, false, err
+	}
+	return owner.FreezeMatched(ctx, ref.ID, identity)
+}
+
+func (o contentOwners) SnapshotPrints(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, ref contentkind.ContentRef, storeID int64) ([]contentaction.ImagePrint, error) {
+	owner, err := o.sampled(ref.Kind)
+	if err != nil {
+		return nil, err
+	}
+	return owner.SnapshotPrints(ctx, snapshot, ref.ID, storeID)
 }
 
 func (o contentOwners) CurrentImages(ctx context.Context, ref contentkind.ContentRef) (contentaction.CurrentContent, bool, error) {

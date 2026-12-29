@@ -55,6 +55,14 @@ var secretAssets = [...]uuid.UUID{
 	uuid.MustParse("0192a000-0000-7000-8000-0000000000a4"),
 }
 
+func (*governanceModule) ReviewSampleCorrections(context.Context, uuid.UUID) ([]moderation.SampleCorrection, error) {
+	return nil, nil
+}
+
+func (*governanceModule) SampleCorrections(context.Context, uuid.UUID) ([]moderation.SampleCorrection, error) {
+	return nil, nil
+}
+
 type governanceModule struct {
 	Sanctions
 	measure            moderation.Measure

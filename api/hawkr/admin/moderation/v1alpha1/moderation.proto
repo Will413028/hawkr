@@ -123,6 +123,16 @@ service ModerationAdminService {
 
   rpc ResolveMatchReview(ResolveMatchReviewRequest) returns (ResolveMatchReviewResponse);
 
+  rpc ListSameImageSamples(ListSameImageSamplesRequest) returns (ListSameImageSamplesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc ReactivateSamples(ReactivateSamplesRequest) returns (ReactivateSamplesResponse);
+
+  rpc GetSampleCorrectionStats(GetSampleCorrectionStatsRequest) returns (GetSampleCorrectionStatsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
   rpc GetTakedownImages(GetTakedownImagesRequest) returns (GetTakedownImagesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }

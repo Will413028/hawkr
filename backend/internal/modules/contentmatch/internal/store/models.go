@@ -11,22 +11,34 @@ import (
 )
 
 type ContentmatchBankEntry struct {
-	ID               uuid.UUID
-	MeasureID        uuid.UUID
-	RootMeasureID    uuid.UUID
-	ApplicableKinds  []string
-	ContentKind      string
-	ContentID        uuid.UUID
-	OwnerAccountID   int64
-	LinkedAccountIds []int64
-	PdqHash          []byte
-	PdqQuality       int16
-	Title            string
-	EndsAt           *time.Time
-	MeasureRevision  int32
-	CreatedAt        time.Time
-	SnapshotID       uuid.UUID
-	AssetID          uuid.UUID
+	ID                     uuid.UUID
+	MeasureID              uuid.UUID
+	RootMeasureID          uuid.UUID
+	ApplicableKinds        []string
+	ContentKind            string
+	ContentID              uuid.UUID
+	OwnerAccountID         int64
+	LinkedAccountIds       []int64
+	PdqHash                []byte
+	PdqQuality             int16
+	Title                  string
+	EndsAt                 *time.Time
+	MeasureRevision        int32
+	CreatedAt              time.Time
+	SnapshotID             uuid.UUID
+	AssetID                uuid.UUID
+	DisabledAt             *time.Time
+	DisabledByCorrectionID *uuid.UUID
+}
+
+type ContentmatchImageClearance struct {
+	ID                 uuid.UUID
+	PdqHash            []byte
+	AccountIds         []int64
+	AdminID            int64
+	CreatedAt          time.Time
+	WithdrawnAt        *time.Time
+	WithdrawnByAdminID *int64
 }
 
 type ContentmatchMatchEvent struct {
@@ -44,6 +56,7 @@ type ContentmatchMatchEvent struct {
 	PdqDistance      int16
 	TitleJaccard     float64
 	ContentAssetID   uuid.UUID
+	EntryPdqHash     []byte
 }
 
 type ContentmatchMatchRelease struct {

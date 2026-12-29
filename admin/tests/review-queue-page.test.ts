@@ -8,6 +8,7 @@ import {
 	createRouterTransport,
 	type Transport,
 } from "@connectrpc/connect";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import {
 	ReviewQueueAdminService,
 	type ReviewQueueItem,
@@ -66,8 +67,14 @@ function item(patch: Init = {}): ReviewQueueItem {
 }
 
 type Req = { kinds: ReviewQueueItemKind[]; pageToken: string };
-function transportWith(handler: (req: Req) => unknown): Transport {
+function transportWith(
+	handler: (req: Req) => unknown,
+	stats: Record<string, number> = {},
+): Transport {
 	return createRouterTransport(({ service }) => {
+		service(ModerationAdminService, {
+			getSampleCorrectionStats: () => stats,
+		} as never);
 		service(ReviewQueueAdminService, { listReviewQueue: handler } as never);
 	});
 }
@@ -501,4 +508,16 @@ test("收入明細不一致：說明帶已記與應得金額；沒有金額時�
 	);
 	assert.equal(queueItemDescription(mismatch({ orderNo: "O-5" })), undefined);
 	assert.equal(queueItemDescription(item()), undefined);
+});
+
+test("判錯比例：顯示分子分母，分母為零時不顯示成 0%", async () => {
+	await open(
+		transportWith(() => ({ items: [] }), {
+			wrongSampleCount: 1,
+			liftedContentMatchCount: 4,
+		}),
+	);
+	await until(() => bodyText().includes("樣本錯了 1 / 4"), "比例");
+	assert.match(bodyText(), /沒有違規圖片 -/u);
+	assert.doesNotMatch(bodyText(), /0%/u);
 });

@@ -152,3 +152,4 @@ legacy-backlog「A7 social」段裡屬於檢舉面的 3 項（A7-5 對照現行�
 | 讀本模組的措施與認定失敗走 `seller` 的錯誤轉換 | 改用本模組的錯誤；`seller` 在自己的公開方法內轉換 |
 | 檔案型別與錯誤沿用 `seller.Media` | 直接用 `media` 介面與本模組的 `FileContent`、`ErrFileMissing` |
 | 買家措施自寫冪等雜湊 | 改用 `platform/idempotency`（`TestRequestHashCoversEveryRequestField`） |
+| 解除內容比對的下架一律只放行這一件（寫放行紀錄），不問原因 | 解除等於「這件沒有違規」 | 不成立：也可能是樣本本身錯了 | 審核工具要管理員分清是內容還是比對庫判錯（ADR `2026-12-29-wrong-samples-are-disabled-with-memory.md`） | 改：三個解除入口收原因；「樣本錯了」停用樣本、重新比對、記不可變的判錯紀錄 |

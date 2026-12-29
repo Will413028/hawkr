@@ -551,6 +551,107 @@ func (AdminRevokeReason) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{8}
 }
 
+type LiftReason int32
+
+const (
+	LiftReason_LIFT_REASON_UNSPECIFIED  LiftReason = 0
+	LiftReason_LIFT_REASON_NO_VIOLATION LiftReason = 1
+	LiftReason_LIFT_REASON_WRONG_SAMPLE LiftReason = 2
+)
+
+// Enum value maps for LiftReason.
+var (
+	LiftReason_name = map[int32]string{
+		0: "LIFT_REASON_UNSPECIFIED",
+		1: "LIFT_REASON_NO_VIOLATION",
+		2: "LIFT_REASON_WRONG_SAMPLE",
+	}
+	LiftReason_value = map[string]int32{
+		"LIFT_REASON_UNSPECIFIED":  0,
+		"LIFT_REASON_NO_VIOLATION": 1,
+		"LIFT_REASON_WRONG_SAMPLE": 2,
+	}
+)
+
+func (x LiftReason) Enum() *LiftReason {
+	p := new(LiftReason)
+	*p = x
+	return p
+}
+
+func (x LiftReason) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LiftReason) Descriptor() protoreflect.EnumDescriptor {
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[9].Descriptor()
+}
+
+func (LiftReason) Type() protoreflect.EnumType {
+	return &file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[9]
+}
+
+func (x LiftReason) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LiftReason.Descriptor instead.
+func (LiftReason) EnumDescriptor() ([]byte, []int) {
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{9}
+}
+
+type CorrectionEntry int32
+
+const (
+	CorrectionEntry_CORRECTION_ENTRY_UNSPECIFIED     CorrectionEntry = 0
+	CorrectionEntry_CORRECTION_ENTRY_REVIEW_RELEASE  CorrectionEntry = 1
+	CorrectionEntry_CORRECTION_ENTRY_APPEAL_ACCEPTED CorrectionEntry = 2
+	CorrectionEntry_CORRECTION_ENTRY_REVOKE          CorrectionEntry = 3
+)
+
+// Enum value maps for CorrectionEntry.
+var (
+	CorrectionEntry_name = map[int32]string{
+		0: "CORRECTION_ENTRY_UNSPECIFIED",
+		1: "CORRECTION_ENTRY_REVIEW_RELEASE",
+		2: "CORRECTION_ENTRY_APPEAL_ACCEPTED",
+		3: "CORRECTION_ENTRY_REVOKE",
+	}
+	CorrectionEntry_value = map[string]int32{
+		"CORRECTION_ENTRY_UNSPECIFIED":     0,
+		"CORRECTION_ENTRY_REVIEW_RELEASE":  1,
+		"CORRECTION_ENTRY_APPEAL_ACCEPTED": 2,
+		"CORRECTION_ENTRY_REVOKE":          3,
+	}
+)
+
+func (x CorrectionEntry) Enum() *CorrectionEntry {
+	p := new(CorrectionEntry)
+	*p = x
+	return p
+}
+
+func (x CorrectionEntry) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CorrectionEntry) Descriptor() protoreflect.EnumDescriptor {
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[10].Descriptor()
+}
+
+func (CorrectionEntry) Type() protoreflect.EnumType {
+	return &file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes[10]
+}
+
+func (x CorrectionEntry) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CorrectionEntry.Descriptor instead.
+func (CorrectionEntry) EnumDescriptor() ([]byte, []int) {
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{10}
+}
+
 // Evidence 是一張佐證（圖片或 PDF；詢問回覆的附件也是）。佐證是機敏檔：沒有圖片的 ID 與公開網址，只經 view_uri 讀，每次讀取都記錄。
 type Evidence struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1417,6 +1518,7 @@ type Measure struct {
 	RevokedCascadeFromMeasureId string                `protobuf:"bytes,46,opt,name=revoked_cascade_from_measure_id,json=revokedCascadeFromMeasureId,proto3" json:"revoked_cascade_from_measure_id,omitempty"`
 	CancelUnshippedOrders       bool                  `protobuf:"varint,47,opt,name=cancel_unshipped_orders,json=cancelUnshippedOrders,proto3" json:"cancel_unshipped_orders,omitempty"`
 	BuyerId                     string                `protobuf:"bytes,48,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`
+	LiftReasonRequired          bool                  `protobuf:"varint,49,opt,name=lift_reason_required,json=liftReasonRequired,proto3" json:"lift_reason_required,omitempty"`
 	unknownFields               protoimpl.UnknownFields
 	sizeCache                   protoimpl.SizeCache
 }
@@ -1785,6 +1887,13 @@ func (x *Measure) GetBuyerId() string {
 		return x.BuyerId
 	}
 	return ""
+}
+
+func (x *Measure) GetLiftReasonRequired() bool {
+	if x != nil {
+		return x.LiftReasonRequired
+	}
+	return false
 }
 
 type MeasureContentBody struct {
@@ -3087,13 +3196,14 @@ func (x *GetTakedownImagesResponse) GetImages() []*TakedownImage {
 }
 
 type TakedownImage struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	OriginalAssetId  string                 `protobuf:"bytes,1,opt,name=original_asset_id,json=originalAssetId,proto3" json:"original_asset_id,omitempty"`
-	Image            *v1alpha1.Image        `protobuf:"bytes,2,opt,name=image,proto3" json:"image,omitempty"`
-	Alt              string                 `protobuf:"bytes,3,opt,name=alt,proto3" json:"alt,omitempty"`
-	RepostDetectable bool                   `protobuf:"varint,4,opt,name=repost_detectable,json=repostDetectable,proto3" json:"repost_detectable,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	OriginalAssetId       string                 `protobuf:"bytes,1,opt,name=original_asset_id,json=originalAssetId,proto3" json:"original_asset_id,omitempty"`
+	Image                 *v1alpha1.Image        `protobuf:"bytes,2,opt,name=image,proto3" json:"image,omitempty"`
+	Alt                   string                 `protobuf:"bytes,3,opt,name=alt,proto3" json:"alt,omitempty"`
+	RepostDetectable      bool                   `protobuf:"varint,4,opt,name=repost_detectable,json=repostDetectable,proto3" json:"repost_detectable,omitempty"`
+	PreviousClearanceTime *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=previous_clearance_time,json=previousClearanceTime,proto3" json:"previous_clearance_time,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *TakedownImage) Reset() {
@@ -3152,6 +3262,13 @@ func (x *TakedownImage) GetRepostDetectable() bool {
 		return x.RepostDetectable
 	}
 	return false
+}
+
+func (x *TakedownImage) GetPreviousClearanceTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PreviousClearanceTime
+	}
+	return nil
 }
 
 // TerminationInput 是終止合作（賣家合作條款第 21.2、21.3 條）的事由與依據。措施的依據（Measure.basis）由伺服器推導：有 violation 是 VIOLATION，
@@ -3479,10 +3596,11 @@ func (x *GetMeasureRequest) GetId() string {
 }
 
 type GetMeasureResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Measure       *Measure               `protobuf:"bytes,1,opt,name=measure,proto3" json:"measure,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Measure           *Measure               `protobuf:"bytes,1,opt,name=measure,proto3" json:"measure,omitempty"`
+	SampleCorrections []*SampleCorrection    `protobuf:"bytes,2,rep,name=sample_corrections,json=sampleCorrections,proto3" json:"sample_corrections,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *GetMeasureResponse) Reset() {
@@ -3518,6 +3636,13 @@ func (*GetMeasureResponse) Descriptor() ([]byte, []int) {
 func (x *GetMeasureResponse) GetMeasure() *Measure {
 	if x != nil {
 		return x.Measure
+	}
+	return nil
+}
+
+func (x *GetMeasureResponse) GetSampleCorrections() []*SampleCorrection {
+	if x != nil {
+		return x.SampleCorrections
 	}
 	return nil
 }
@@ -3567,10 +3692,11 @@ func (x *GetMatchReviewRequest) GetId() string {
 }
 
 type GetMatchReviewResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Review        *MatchReview           `protobuf:"bytes,1,opt,name=review,proto3" json:"review,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Review            *MatchReview           `protobuf:"bytes,1,opt,name=review,proto3" json:"review,omitempty"`
+	SampleCorrections []*SampleCorrection    `protobuf:"bytes,2,rep,name=sample_corrections,json=sampleCorrections,proto3" json:"sample_corrections,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *GetMatchReviewResponse) Reset() {
@@ -3610,6 +3736,13 @@ func (x *GetMatchReviewResponse) GetReview() *MatchReview {
 	return nil
 }
 
+func (x *GetMatchReviewResponse) GetSampleCorrections() []*SampleCorrection {
+	if x != nil {
+		return x.SampleCorrections
+	}
+	return nil
+}
+
 type ResolveMatchReviewRequest struct {
 	state           protoimpl.MessageState      `protogen:"open.v1"`
 	Id              string                      `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -3621,6 +3754,7 @@ type ResolveMatchReviewRequest struct {
 	Note            string                      `protobuf:"bytes,7,opt,name=note,proto3" json:"note,omitempty"`
 	ViolatingImages *ViolatingImageSelection    `protobuf:"bytes,8,opt,name=violating_images,json=violatingImages,proto3" json:"violating_images,omitempty"`
 	SnapshotId      string                      `protobuf:"bytes,9,opt,name=snapshot_id,json=snapshotId,proto3" json:"snapshot_id,omitempty"`
+	Correction      *LiftCorrection             `protobuf:"bytes,10,opt,name=correction,proto3" json:"correction,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -3716,6 +3850,13 @@ func (x *ResolveMatchReviewRequest) GetSnapshotId() string {
 		return x.SnapshotId
 	}
 	return ""
+}
+
+func (x *ResolveMatchReviewRequest) GetCorrection() *LiftCorrection {
+	if x != nil {
+		return x.Correction
+	}
+	return nil
 }
 
 type ResolveMatchReviewResponse struct {
@@ -4168,7 +4309,8 @@ type RevokeMeasureRequest struct {
 	// 是否一併撤銷這個措施自己建立的認定（並連帶撤銷引用它們的其他措施）；只在措施的 can_revoke_findings 為 true 時可以設，否則回 invalid_argument。
 	RevokeFindings bool `protobuf:"varint,3,opt,name=revoke_findings,json=revokeFindings,proto3" json:"revoke_findings,omitempty"`
 	// 讀到的措施的 etag。
-	Etag          string `protobuf:"bytes,4,opt,name=etag,proto3" json:"etag,omitempty"`
+	Etag          string          `protobuf:"bytes,4,opt,name=etag,proto3" json:"etag,omitempty"`
+	Correction    *LiftCorrection `protobuf:"bytes,5,opt,name=correction,proto3" json:"correction,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4229,6 +4371,13 @@ func (x *RevokeMeasureRequest) GetEtag() string {
 		return x.Etag
 	}
 	return ""
+}
+
+func (x *RevokeMeasureRequest) GetCorrection() *LiftCorrection {
+	if x != nil {
+		return x.Correction
+	}
+	return nil
 }
 
 type RevokeMeasureResponse struct {
@@ -4488,8 +4637,9 @@ type DecideAppealRequest struct {
 	// 裁定的理由，1 到 2000 字；接受與駁回都必填，賣家看得到。
 	Reason string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
 	// ACCEPTED 時是否一併撤銷這個措施自己建立的認定（並連帶撤銷引用它們的其他措施）；只在措施的 can_revoke_findings 為 true 時可以設，REJECTED 時不可以設，否則回 invalid_argument。
-	RevokeFindings bool   `protobuf:"varint,4,opt,name=revoke_findings,json=revokeFindings,proto3" json:"revoke_findings,omitempty"`
-	Etag           string `protobuf:"bytes,5,opt,name=etag,proto3" json:"etag,omitempty"`
+	RevokeFindings bool            `protobuf:"varint,4,opt,name=revoke_findings,json=revokeFindings,proto3" json:"revoke_findings,omitempty"`
+	Etag           string          `protobuf:"bytes,5,opt,name=etag,proto3" json:"etag,omitempty"`
+	Correction     *LiftCorrection `protobuf:"bytes,6,opt,name=correction,proto3" json:"correction,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -4557,6 +4707,13 @@ func (x *DecideAppealRequest) GetEtag() string {
 		return x.Etag
 	}
 	return ""
+}
+
+func (x *DecideAppealRequest) GetCorrection() *LiftCorrection {
+	if x != nil {
+		return x.Correction
+	}
+	return nil
 }
 
 type DecideAppealResponse struct {
@@ -5284,6 +5441,576 @@ func (x *ListViolationsResponse) GetNextPageToken() string {
 	return ""
 }
 
+type LiftCorrection struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Reason        LiftReason             `protobuf:"varint,1,opt,name=reason,proto3,enum=hawkr.admin.moderation.v1alpha1.LiftReason" json:"reason,omitempty"`
+	SeenSampleIds []string               `protobuf:"bytes,2,rep,name=seen_sample_ids,json=seenSampleIds,proto3" json:"seen_sample_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LiftCorrection) Reset() {
+	*x = LiftCorrection{}
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LiftCorrection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LiftCorrection) ProtoMessage() {}
+
+func (x *LiftCorrection) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LiftCorrection.ProtoReflect.Descriptor instead.
+func (*LiftCorrection) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *LiftCorrection) GetReason() LiftReason {
+	if x != nil {
+		return x.Reason
+	}
+	return LiftReason_LIFT_REASON_UNSPECIFIED
+}
+
+func (x *LiftCorrection) GetSeenSampleIds() []string {
+	if x != nil {
+		return x.SeenSampleIds
+	}
+	return nil
+}
+
+type ListSameImageSamplesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Subject:
+	//
+	//	*ListSameImageSamplesRequest_MeasureId
+	//	*ListSameImageSamplesRequest_MatchReviewId
+	Subject       isListSameImageSamplesRequest_Subject `protobuf_oneof:"subject"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSameImageSamplesRequest) Reset() {
+	*x = ListSameImageSamplesRequest{}
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSameImageSamplesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSameImageSamplesRequest) ProtoMessage() {}
+
+func (x *ListSameImageSamplesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSameImageSamplesRequest.ProtoReflect.Descriptor instead.
+func (*ListSameImageSamplesRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *ListSameImageSamplesRequest) GetSubject() isListSameImageSamplesRequest_Subject {
+	if x != nil {
+		return x.Subject
+	}
+	return nil
+}
+
+func (x *ListSameImageSamplesRequest) GetMeasureId() string {
+	if x != nil {
+		if x, ok := x.Subject.(*ListSameImageSamplesRequest_MeasureId); ok {
+			return x.MeasureId
+		}
+	}
+	return ""
+}
+
+func (x *ListSameImageSamplesRequest) GetMatchReviewId() string {
+	if x != nil {
+		if x, ok := x.Subject.(*ListSameImageSamplesRequest_MatchReviewId); ok {
+			return x.MatchReviewId
+		}
+	}
+	return ""
+}
+
+type isListSameImageSamplesRequest_Subject interface {
+	isListSameImageSamplesRequest_Subject()
+}
+
+type ListSameImageSamplesRequest_MeasureId struct {
+	MeasureId string `protobuf:"bytes,1,opt,name=measure_id,json=measureId,proto3,oneof"`
+}
+
+type ListSameImageSamplesRequest_MatchReviewId struct {
+	MatchReviewId string `protobuf:"bytes,2,opt,name=match_review_id,json=matchReviewId,proto3,oneof"`
+}
+
+func (*ListSameImageSamplesRequest_MeasureId) isListSameImageSamplesRequest_Subject() {}
+
+func (*ListSameImageSamplesRequest_MatchReviewId) isListSameImageSamplesRequest_Subject() {}
+
+type ListSameImageSamplesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Samples       []*SameImageSample     `protobuf:"bytes,1,rep,name=samples,proto3" json:"samples,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSameImageSamplesResponse) Reset() {
+	*x = ListSameImageSamplesResponse{}
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSameImageSamplesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSameImageSamplesResponse) ProtoMessage() {}
+
+func (x *ListSameImageSamplesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSameImageSamplesResponse.ProtoReflect.Descriptor instead.
+func (*ListSameImageSamplesResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *ListSameImageSamplesResponse) GetSamples() []*SameImageSample {
+	if x != nil {
+		return x.Samples
+	}
+	return nil
+}
+
+type SameImageSample struct {
+	state           protoimpl.MessageState   `protogen:"open.v1"`
+	Id              string                   `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	SourceMeasureId string                   `protobuf:"bytes,2,opt,name=source_measure_id,json=sourceMeasureId,proto3" json:"source_measure_id,omitempty"`
+	StoreId         string                   `protobuf:"bytes,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
+	StoreName       string                   `protobuf:"bytes,4,opt,name=store_name,json=storeName,proto3" json:"store_name,omitempty"`
+	Image           *v1alpha12.EvidenceImage `protobuf:"bytes,5,opt,name=image,proto3" json:"image,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *SameImageSample) Reset() {
+	*x = SameImageSample{}
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SameImageSample) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SameImageSample) ProtoMessage() {}
+
+func (x *SameImageSample) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SameImageSample.ProtoReflect.Descriptor instead.
+func (*SameImageSample) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *SameImageSample) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SameImageSample) GetSourceMeasureId() string {
+	if x != nil {
+		return x.SourceMeasureId
+	}
+	return ""
+}
+
+func (x *SameImageSample) GetStoreId() string {
+	if x != nil {
+		return x.StoreId
+	}
+	return ""
+}
+
+func (x *SameImageSample) GetStoreName() string {
+	if x != nil {
+		return x.StoreName
+	}
+	return ""
+}
+
+func (x *SameImageSample) GetImage() *v1alpha12.EvidenceImage {
+	if x != nil {
+		return x.Image
+	}
+	return nil
+}
+
+type SampleCorrection struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Id                   string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Entry                CorrectionEntry        `protobuf:"varint,2,opt,name=entry,proto3,enum=hawkr.admin.moderation.v1alpha1.CorrectionEntry" json:"entry,omitempty"`
+	Reason               LiftReason             `protobuf:"varint,3,opt,name=reason,proto3,enum=hawkr.admin.moderation.v1alpha1.LiftReason" json:"reason,omitempty"`
+	DisabledSampleCount  int32                  `protobuf:"varint,4,opt,name=disabled_sample_count,json=disabledSampleCount,proto3" json:"disabled_sample_count,omitempty"`
+	CreatedByAdminId     string                 `protobuf:"bytes,5,opt,name=created_by_admin_id,json=createdByAdminId,proto3" json:"created_by_admin_id,omitempty"`
+	CreateTime           *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	ReactivatedByAdminId string                 `protobuf:"bytes,7,opt,name=reactivated_by_admin_id,json=reactivatedByAdminId,proto3" json:"reactivated_by_admin_id,omitempty"`
+	ReactivateTime       *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=reactivate_time,json=reactivateTime,proto3" json:"reactivate_time,omitempty"`
+	CanReactivate        bool                   `protobuf:"varint,9,opt,name=can_reactivate,json=canReactivate,proto3" json:"can_reactivate,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *SampleCorrection) Reset() {
+	*x = SampleCorrection{}
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SampleCorrection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SampleCorrection) ProtoMessage() {}
+
+func (x *SampleCorrection) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SampleCorrection.ProtoReflect.Descriptor instead.
+func (*SampleCorrection) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *SampleCorrection) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SampleCorrection) GetEntry() CorrectionEntry {
+	if x != nil {
+		return x.Entry
+	}
+	return CorrectionEntry_CORRECTION_ENTRY_UNSPECIFIED
+}
+
+func (x *SampleCorrection) GetReason() LiftReason {
+	if x != nil {
+		return x.Reason
+	}
+	return LiftReason_LIFT_REASON_UNSPECIFIED
+}
+
+func (x *SampleCorrection) GetDisabledSampleCount() int32 {
+	if x != nil {
+		return x.DisabledSampleCount
+	}
+	return 0
+}
+
+func (x *SampleCorrection) GetCreatedByAdminId() string {
+	if x != nil {
+		return x.CreatedByAdminId
+	}
+	return ""
+}
+
+func (x *SampleCorrection) GetCreateTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreateTime
+	}
+	return nil
+}
+
+func (x *SampleCorrection) GetReactivatedByAdminId() string {
+	if x != nil {
+		return x.ReactivatedByAdminId
+	}
+	return ""
+}
+
+func (x *SampleCorrection) GetReactivateTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReactivateTime
+	}
+	return nil
+}
+
+func (x *SampleCorrection) GetCanReactivate() bool {
+	if x != nil {
+		return x.CanReactivate
+	}
+	return false
+}
+
+type ReactivateSamplesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CorrectionId  string                 `protobuf:"bytes,1,opt,name=correction_id,json=correctionId,proto3" json:"correction_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReactivateSamplesRequest) Reset() {
+	*x = ReactivateSamplesRequest{}
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReactivateSamplesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReactivateSamplesRequest) ProtoMessage() {}
+
+func (x *ReactivateSamplesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReactivateSamplesRequest.ProtoReflect.Descriptor instead.
+func (*ReactivateSamplesRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{68}
+}
+
+func (x *ReactivateSamplesRequest) GetCorrectionId() string {
+	if x != nil {
+		return x.CorrectionId
+	}
+	return ""
+}
+
+type ReactivateSamplesResponse struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	SampleCorrection *SampleCorrection      `protobuf:"bytes,1,opt,name=sample_correction,json=sampleCorrection,proto3" json:"sample_correction,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ReactivateSamplesResponse) Reset() {
+	*x = ReactivateSamplesResponse{}
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReactivateSamplesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReactivateSamplesResponse) ProtoMessage() {}
+
+func (x *ReactivateSamplesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReactivateSamplesResponse.ProtoReflect.Descriptor instead.
+func (*ReactivateSamplesResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{69}
+}
+
+func (x *ReactivateSamplesResponse) GetSampleCorrection() *SampleCorrection {
+	if x != nil {
+		return x.SampleCorrection
+	}
+	return nil
+}
+
+type GetSampleCorrectionStatsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	StartTime     *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	EndTime       *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSampleCorrectionStatsRequest) Reset() {
+	*x = GetSampleCorrectionStatsRequest{}
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSampleCorrectionStatsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSampleCorrectionStatsRequest) ProtoMessage() {}
+
+func (x *GetSampleCorrectionStatsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSampleCorrectionStatsRequest.ProtoReflect.Descriptor instead.
+func (*GetSampleCorrectionStatsRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{70}
+}
+
+func (x *GetSampleCorrectionStatsRequest) GetStartTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartTime
+	}
+	return nil
+}
+
+func (x *GetSampleCorrectionStatsRequest) GetEndTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndTime
+	}
+	return nil
+}
+
+type GetSampleCorrectionStatsResponse struct {
+	state                   protoimpl.MessageState `protogen:"open.v1"`
+	LiftedContentMatchCount int32                  `protobuf:"varint,1,opt,name=lifted_content_match_count,json=liftedContentMatchCount,proto3" json:"lifted_content_match_count,omitempty"`
+	WrongSampleCount        int32                  `protobuf:"varint,2,opt,name=wrong_sample_count,json=wrongSampleCount,proto3" json:"wrong_sample_count,omitempty"`
+	ImageChoiceCount        int32                  `protobuf:"varint,3,opt,name=image_choice_count,json=imageChoiceCount,proto3" json:"image_choice_count,omitempty"`
+	NoViolatingImageCount   int32                  `protobuf:"varint,4,opt,name=no_violating_image_count,json=noViolatingImageCount,proto3" json:"no_violating_image_count,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
+}
+
+func (x *GetSampleCorrectionStatsResponse) Reset() {
+	*x = GetSampleCorrectionStatsResponse{}
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[71]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSampleCorrectionStatsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSampleCorrectionStatsResponse) ProtoMessage() {}
+
+func (x *GetSampleCorrectionStatsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[71]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSampleCorrectionStatsResponse.ProtoReflect.Descriptor instead.
+func (*GetSampleCorrectionStatsResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP(), []int{71}
+}
+
+func (x *GetSampleCorrectionStatsResponse) GetLiftedContentMatchCount() int32 {
+	if x != nil {
+		return x.LiftedContentMatchCount
+	}
+	return 0
+}
+
+func (x *GetSampleCorrectionStatsResponse) GetWrongSampleCount() int32 {
+	if x != nil {
+		return x.WrongSampleCount
+	}
+	return 0
+}
+
+func (x *GetSampleCorrectionStatsResponse) GetImageChoiceCount() int32 {
+	if x != nil {
+		return x.ImageChoiceCount
+	}
+	return 0
+}
+
+func (x *GetSampleCorrectionStatsResponse) GetNoViolatingImageCount() int32 {
+	if x != nil {
+		return x.NoViolatingImageCount
+	}
+	return 0
+}
+
 var File_hawkr_admin_moderation_v1alpha1_measure_proto protoreflect.FileDescriptor
 
 const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
@@ -5375,7 +6102,7 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x04kind\x18\n" +
 	" \x01(\x0e2-.hawkr.moderation.v1alpha1.MeasureRequestKindB\x03\xe0A\x03R\x04kind\x12M\n" +
 	"\x0fdecide_deadline\x18\v \x01(\v2\x1f.hawkr.common.v1alpha1.DeadlineB\x03\xe0A\x03R\x0edecideDeadline\x12L\n" +
-	"\adecider\x18\f \x01(\v2-.hawkr.admin.moderation.v1alpha1.MeasureActorB\x03\xe0A\x03R\adecider\"\xbc\x19\n" +
+	"\adecider\x18\f \x01(\v2-.hawkr.admin.moderation.v1alpha1.MeasureActorB\x03\xe0A\x03R\adecider\"\xf3\x19\n" +
 	"\aMeasure\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x1e\n" +
 	"\bstore_id\x18\x02 \x01(\tB\x03\xe0A\x03R\astoreId\x12\"\n" +
@@ -5435,7 +6162,8 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"revoked_by\x18- \x01(\v2-.hawkr.admin.moderation.v1alpha1.MeasureActorB\x03\xe0A\x03R\trevokedBy\x12I\n" +
 	"\x1frevoked_cascade_from_measure_id\x18. \x01(\tB\x03\xe0A\x03R\x1brevokedCascadeFromMeasureId\x12;\n" +
 	"\x17cancel_unshipped_orders\x18/ \x01(\bB\x03\xe0A\x03R\x15cancelUnshippedOrders\x12\x1e\n" +
-	"\bbuyer_id\x180 \x01(\tB\x03\xe0A\x03R\abuyerId\"\xc9\x01\n" +
+	"\bbuyer_id\x180 \x01(\tB\x03\xe0A\x03R\abuyerId\x125\n" +
+	"\x14lift_reason_required\x181 \x01(\bB\x03\xe0A\x03R\x12liftReasonRequired\"\xc9\x01\n" +
 	"\x12MeasureContentBody\x12;\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\".hawkr.common.v1alpha1.SubjectKindB\x03\xe0A\x03R\x04kind\x12\x13\n" +
 	"\x02id\x18\x02 \x01(\tB\x03\xe0A\x03R\x02id\x12\x17\n" +
@@ -5521,12 +6249,13 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\acontent\x18\x01 \x01(\v2%.hawkr.moderation.v1alpha1.ContentRefB\x03\xe0A\x02R\acontent\"\x98\x01\n" +
 	"\x19GetTakedownImagesResponse\x12.\n" +
 	"\x10content_identity\x18\x01 \x01(\tB\x03\xe0A\x03R\x0fcontentIdentity\x12K\n" +
-	"\x06images\x18\x02 \x03(\v2..hawkr.admin.moderation.v1alpha1.TakedownImageB\x03\xe0A\x03R\x06images\"\xc2\x01\n" +
+	"\x06images\x18\x02 \x03(\v2..hawkr.admin.moderation.v1alpha1.TakedownImageB\x03\xe0A\x03R\x06images\"\x9b\x02\n" +
 	"\rTakedownImage\x12/\n" +
 	"\x11original_asset_id\x18\x01 \x01(\tB\x03\xe0A\x03R\x0foriginalAssetId\x127\n" +
 	"\x05image\x18\x02 \x01(\v2\x1c.hawkr.common.v1alpha1.ImageB\x03\xe0A\x03R\x05image\x12\x15\n" +
 	"\x03alt\x18\x03 \x01(\tB\x03\xe0A\x03R\x03alt\x120\n" +
-	"\x11repost_detectable\x18\x04 \x01(\bB\x03\xe0A\x03R\x10repostDetectable\"\xb6\x02\n" +
+	"\x11repost_detectable\x18\x04 \x01(\bB\x03\xe0A\x03R\x10repostDetectable\x12W\n" +
+	"\x17previous_clearance_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x15previousClearanceTime\"\xb6\x02\n" +
 	"\x10TerminationInput\x12I\n" +
 	"\x06ground\x18\x01 \x01(\x0e2,.hawkr.moderation.v1alpha1.TerminationGroundB\x03\xe0A\x02R\x06ground\x12M\n" +
 	"\tviolation\x18\x02 \x01(\v2/.hawkr.admin.moderation.v1alpha1.ViolationBasisR\tviolation\x12*\n" +
@@ -5546,13 +6275,15 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x15CreateMeasureResponse\x12B\n" +
 	"\ameasure\x18\x01 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"(\n" +
 	"\x11GetMeasureRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"X\n" +
+	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"\xbf\x01\n" +
 	"\x12GetMeasureResponse\x12B\n" +
-	"\ameasure\x18\x01 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\",\n" +
+	"\ameasure\x18\x01 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\x12e\n" +
+	"\x12sample_corrections\x18\x02 \x03(\v21.hawkr.admin.moderation.v1alpha1.SampleCorrectionB\x03\xe0A\x03R\x11sampleCorrections\",\n" +
 	"\x15GetMatchReviewRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"^\n" +
+	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"\xc5\x01\n" +
 	"\x16GetMatchReviewResponse\x12D\n" +
-	"\x06review\x18\x01 \x01(\v2,.hawkr.admin.moderation.v1alpha1.MatchReviewR\x06review\"\xe5\x03\n" +
+	"\x06review\x18\x01 \x01(\v2,.hawkr.admin.moderation.v1alpha1.MatchReviewR\x06review\x12e\n" +
+	"\x12sample_corrections\x18\x02 \x03(\v21.hawkr.admin.moderation.v1alpha1.SampleCorrectionB\x03\xe0A\x03R\x11sampleCorrections\"\xb6\x04\n" +
 	"\x19ResolveMatchReviewRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\x12\x17\n" +
 	"\x04etag\x18\x02 \x01(\tB\x03\xe0A\x02R\x04etag\x12U\n" +
@@ -5563,7 +6294,11 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x04note\x18\a \x01(\tR\x04note\x12c\n" +
 	"\x10violating_images\x18\b \x01(\v28.hawkr.admin.moderation.v1alpha1.ViolatingImageSelectionR\x0fviolatingImages\x12\x1f\n" +
 	"\vsnapshot_id\x18\t \x01(\tR\n" +
-	"snapshotId\"\xa6\x01\n" +
+	"snapshotId\x12O\n" +
+	"\n" +
+	"correction\x18\n" +
+	" \x01(\v2/.hawkr.admin.moderation.v1alpha1.LiftCorrectionR\n" +
+	"correction\"\xa6\x01\n" +
 	"\x1aResolveMatchReviewResponse\x12D\n" +
 	"\x06review\x18\x01 \x01(\v2,.hawkr.admin.moderation.v1alpha1.MatchReviewR\x06review\x12B\n" +
 	"\ameasure\x18\x02 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"\xea\x04\n" +
@@ -5597,12 +6332,15 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\x12\x17\n" +
 	"\x04etag\x18\x02 \x01(\tB\x03\xe0A\x02R\x04etag\"X\n" +
 	"\x12EndMeasureResponse\x12B\n" +
-	"\ameasure\x18\x01 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"\xbe\x01\n" +
+	"\ameasure\x18\x01 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"\x8f\x02\n" +
 	"\x14RevokeMeasureRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\x12O\n" +
 	"\x06reason\x18\x02 \x01(\x0e22.hawkr.admin.moderation.v1alpha1.AdminRevokeReasonB\x03\xe0A\x02R\x06reason\x12'\n" +
 	"\x0frevoke_findings\x18\x03 \x01(\bR\x0erevokeFindings\x12\x17\n" +
-	"\x04etag\x18\x04 \x01(\tB\x03\xe0A\x02R\x04etag\"[\n" +
+	"\x04etag\x18\x04 \x01(\tB\x03\xe0A\x02R\x04etag\x12O\n" +
+	"\n" +
+	"correction\x18\x05 \x01(\v2/.hawkr.admin.moderation.v1alpha1.LiftCorrectionR\n" +
+	"correction\"[\n" +
 	"\x15RevokeMeasureResponse\x12B\n" +
 	"\ameasure\x18\x01 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"\xa3\x01\n" +
 	"\x1cScheduleMeasureReviewRequest\x12\x13\n" +
@@ -5617,14 +6355,17 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"measure_id\x18\x01 \x01(\tB\x03\xe0A\x02R\tmeasureId\x12\"\n" +
 	"\n" +
 	"account_id\x18\x02 \x01(\tB\x03\xe0A\x02R\taccountId\"#\n" +
-	"!MarkLinkedAccountReviewedResponse\"\xe9\x01\n" +
+	"!MarkLinkedAccountReviewedResponse\"\xba\x02\n" +
 	"\x13DecideAppealRequest\x12\"\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tB\x03\xe0A\x02R\trequestId\x12O\n" +
 	"\bdecision\x18\x02 \x01(\x0e2..hawkr.moderation.v1alpha1.MeasureRequestStateB\x03\xe0A\x02R\bdecision\x12\x1b\n" +
 	"\x06reason\x18\x03 \x01(\tB\x03\xe0A\x02R\x06reason\x12'\n" +
 	"\x0frevoke_findings\x18\x04 \x01(\bR\x0erevokeFindings\x12\x17\n" +
-	"\x04etag\x18\x05 \x01(\tB\x03\xe0A\x02R\x04etag\"Z\n" +
+	"\x04etag\x18\x05 \x01(\tB\x03\xe0A\x02R\x04etag\x12O\n" +
+	"\n" +
+	"correction\x18\x06 \x01(\v2/.hawkr.admin.moderation.v1alpha1.LiftCorrectionR\n" +
+	"correction\"Z\n" +
 	"\x14DecideAppealResponse\x12B\n" +
 	"\ameasure\x18\x01 \x01(\v2(.hawkr.admin.moderation.v1alpha1.MeasureR\ameasure\"\xc5\x01\n" +
 	"\x18DecideRemediationRequest\x12\"\n" +
@@ -5677,7 +6418,48 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\n" +
 	"violations\x18\x01 \x03(\v2*.hawkr.admin.moderation.v1alpha1.ViolationR\n" +
 	"violations\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken*\xec\x01\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x82\x01\n" +
+	"\x0eLiftCorrection\x12H\n" +
+	"\x06reason\x18\x01 \x01(\x0e2+.hawkr.admin.moderation.v1alpha1.LiftReasonB\x03\xe0A\x02R\x06reason\x12&\n" +
+	"\x0fseen_sample_ids\x18\x02 \x03(\tR\rseenSampleIds\"s\n" +
+	"\x1bListSameImageSamplesRequest\x12\x1f\n" +
+	"\n" +
+	"measure_id\x18\x01 \x01(\tH\x00R\tmeasureId\x12(\n" +
+	"\x0fmatch_review_id\x18\x02 \x01(\tH\x00R\rmatchReviewIdB\t\n" +
+	"\asubject\"o\n" +
+	"\x1cListSameImageSamplesResponse\x12O\n" +
+	"\asamples\x18\x01 \x03(\v20.hawkr.admin.moderation.v1alpha1.SameImageSampleB\x03\xe0A\x03R\asamples\"\xe3\x01\n" +
+	"\x0fSameImageSample\x12\x13\n" +
+	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12/\n" +
+	"\x11source_measure_id\x18\x02 \x01(\tB\x03\xe0A\x03R\x0fsourceMeasureId\x12\x1e\n" +
+	"\bstore_id\x18\x03 \x01(\tB\x03\xe0A\x03R\astoreId\x12\"\n" +
+	"\n" +
+	"store_name\x18\x04 \x01(\tB\x03\xe0A\x03R\tstoreName\x12F\n" +
+	"\x05image\x18\x05 \x01(\v2+.hawkr.admin.catalog.v1alpha1.EvidenceImageB\x03\xe0A\x03R\x05image\"\x9f\x04\n" +
+	"\x10SampleCorrection\x12\x13\n" +
+	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12K\n" +
+	"\x05entry\x18\x02 \x01(\x0e20.hawkr.admin.moderation.v1alpha1.CorrectionEntryB\x03\xe0A\x03R\x05entry\x12H\n" +
+	"\x06reason\x18\x03 \x01(\x0e2+.hawkr.admin.moderation.v1alpha1.LiftReasonB\x03\xe0A\x03R\x06reason\x127\n" +
+	"\x15disabled_sample_count\x18\x04 \x01(\x05B\x03\xe0A\x03R\x13disabledSampleCount\x122\n" +
+	"\x13created_by_admin_id\x18\x05 \x01(\tB\x03\xe0A\x03R\x10createdByAdminId\x12@\n" +
+	"\vcreate_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
+	"createTime\x12:\n" +
+	"\x17reactivated_by_admin_id\x18\a \x01(\tB\x03\xe0A\x03R\x14reactivatedByAdminId\x12H\n" +
+	"\x0freactivate_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x0ereactivateTime\x12*\n" +
+	"\x0ecan_reactivate\x18\t \x01(\bB\x03\xe0A\x03R\rcanReactivate\"D\n" +
+	"\x18ReactivateSamplesRequest\x12(\n" +
+	"\rcorrection_id\x18\x01 \x01(\tB\x03\xe0A\x02R\fcorrectionId\"{\n" +
+	"\x19ReactivateSamplesResponse\x12^\n" +
+	"\x11sample_correction\x18\x01 \x01(\v21.hawkr.admin.moderation.v1alpha1.SampleCorrectionR\x10sampleCorrection\"\x9d\x01\n" +
+	"\x1fGetSampleCorrectionStatsRequest\x12>\n" +
+	"\n" +
+	"start_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x02R\tstartTime\x12:\n" +
+	"\bend_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x02R\aendTime\"\x88\x02\n" +
+	" GetSampleCorrectionStatsResponse\x12@\n" +
+	"\x1alifted_content_match_count\x18\x01 \x01(\x05B\x03\xe0A\x03R\x17liftedContentMatchCount\x121\n" +
+	"\x12wrong_sample_count\x18\x02 \x01(\x05B\x03\xe0A\x03R\x10wrongSampleCount\x121\n" +
+	"\x12image_choice_count\x18\x03 \x01(\x05B\x03\xe0A\x03R\x10imageChoiceCount\x12<\n" +
+	"\x18no_violating_image_count\x18\x04 \x01(\x05B\x03\xe0A\x03R\x15noViolatingImageCount*\xec\x01\n" +
 	"\vMeasureKind\x12\x1c\n" +
 	"\x18MEASURE_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14MEASURE_KIND_WARNING\x10\x01\x12\x1b\n" +
@@ -5732,7 +6514,17 @@ const file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc = "" +
 	"\x1fADMIN_REVOKE_REASON_UNSPECIFIED\x10\x00\x12(\n" +
 	"$ADMIN_REVOKE_REASON_ADMIN_CORRECTION\x10\x01\x12)\n" +
 	"%ADMIN_REVOKE_REASON_EXTERNAL_DECISION\x10\x02\x12\x1d\n" +
-	"\x19ADMIN_REVOKE_REASON_OTHER\x10\x03B\xbf\x02\n" +
+	"\x19ADMIN_REVOKE_REASON_OTHER\x10\x03*e\n" +
+	"\n" +
+	"LiftReason\x12\x1b\n" +
+	"\x17LIFT_REASON_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18LIFT_REASON_NO_VIOLATION\x10\x01\x12\x1c\n" +
+	"\x18LIFT_REASON_WRONG_SAMPLE\x10\x02*\x9b\x01\n" +
+	"\x0fCorrectionEntry\x12 \n" +
+	"\x1cCORRECTION_ENTRY_UNSPECIFIED\x10\x00\x12#\n" +
+	"\x1fCORRECTION_ENTRY_REVIEW_RELEASE\x10\x01\x12$\n" +
+	" CORRECTION_ENTRY_APPEAL_ACCEPTED\x10\x02\x12\x1b\n" +
+	"\x17CORRECTION_ENTRY_REVOKE\x10\x03B\xbf\x02\n" +
 	"#com.hawkr.admin.moderation.v1alpha1B\fMeasureProtoP\x01Zkgithub.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1;moderationv1alpha1\xa2\x02\x03HAM\xaa\x02\x1fHawkr.Admin.Moderation.V1alpha1\xca\x02\x1fHawkr\\Admin\\Moderation\\V1alpha1\xe2\x02+Hawkr\\Admin\\Moderation\\V1alpha1\\GPBMetadata\xea\x02\"Hawkr::Admin::Moderation::V1alpha1b\x06proto3"
 
 var (
@@ -5747,8 +6539,8 @@ func file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescGZIP() []byte {
 	return file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDescData
 }
 
-var file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes = make([]protoimpl.MessageInfo, 63)
+var file_hawkr_admin_moderation_v1alpha1_measure_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
+var file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes = make([]protoimpl.MessageInfo, 72)
 var file_hawkr_admin_moderation_v1alpha1_measure_proto_goTypes = []any{
 	(MeasureKind)(0),                          // 0: hawkr.admin.moderation.v1alpha1.MeasureKind
 	(ViolationStatus)(0),                      // 1: hawkr.admin.moderation.v1alpha1.ViolationStatus
@@ -5759,234 +6551,261 @@ var file_hawkr_admin_moderation_v1alpha1_measure_proto_goTypes = []any{
 	(LinkedIdentity)(0),                       // 6: hawkr.admin.moderation.v1alpha1.LinkedIdentity
 	(TerminationViolationRequirement)(0),      // 7: hawkr.admin.moderation.v1alpha1.TerminationViolationRequirement
 	(AdminRevokeReason)(0),                    // 8: hawkr.admin.moderation.v1alpha1.AdminRevokeReason
-	(*Evidence)(nil),                          // 9: hawkr.admin.moderation.v1alpha1.Evidence
-	(*Violation)(nil),                         // 10: hawkr.admin.moderation.v1alpha1.Violation
-	(*MeasureRevision)(nil),                   // 11: hawkr.admin.moderation.v1alpha1.MeasureRevision
-	(*MatchReview)(nil),                       // 12: hawkr.admin.moderation.v1alpha1.MatchReview
-	(*MatchReviewSnapshot)(nil),               // 13: hawkr.admin.moderation.v1alpha1.MatchReviewSnapshot
-	(*MeasureActor)(nil),                      // 14: hawkr.admin.moderation.v1alpha1.MeasureActor
-	(*MeasureRequest)(nil),                    // 15: hawkr.admin.moderation.v1alpha1.MeasureRequest
-	(*Measure)(nil),                           // 16: hawkr.admin.moderation.v1alpha1.Measure
-	(*MeasureContentBody)(nil),                // 17: hawkr.admin.moderation.v1alpha1.MeasureContentBody
-	(*MeasureActionUnavailability)(nil),       // 18: hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
-	(*LinkedAccount)(nil),                     // 19: hawkr.admin.moderation.v1alpha1.LinkedAccount
-	(*TerminationOption)(nil),                 // 20: hawkr.admin.moderation.v1alpha1.TerminationOption
-	(*CreateMeasureRequest)(nil),              // 21: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest
-	(*BuyerMeasureSpec)(nil),                  // 22: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec
-	(*BuyerWarningSpec)(nil),                  // 23: hawkr.admin.moderation.v1alpha1.BuyerWarningSpec
-	(*BuyerPeriod)(nil),                       // 24: hawkr.admin.moderation.v1alpha1.BuyerPeriod
-	(*WarningInput)(nil),                      // 25: hawkr.admin.moderation.v1alpha1.WarningInput
-	(*SuspensionInput)(nil),                   // 26: hawkr.admin.moderation.v1alpha1.SuspensionInput
-	(*ContentTakedownInput)(nil),              // 27: hawkr.admin.moderation.v1alpha1.ContentTakedownInput
-	(*TakedownContentInput)(nil),              // 28: hawkr.admin.moderation.v1alpha1.TakedownContentInput
-	(*ViolatingImageSelection)(nil),           // 29: hawkr.admin.moderation.v1alpha1.ViolatingImageSelection
-	(*ViolatingImages)(nil),                   // 30: hawkr.admin.moderation.v1alpha1.ViolatingImages
-	(*NoViolatingImages)(nil),                 // 31: hawkr.admin.moderation.v1alpha1.NoViolatingImages
-	(*GetTakedownImagesRequest)(nil),          // 32: hawkr.admin.moderation.v1alpha1.GetTakedownImagesRequest
-	(*GetTakedownImagesResponse)(nil),         // 33: hawkr.admin.moderation.v1alpha1.GetTakedownImagesResponse
-	(*TakedownImage)(nil),                     // 34: hawkr.admin.moderation.v1alpha1.TakedownImage
-	(*TerminationInput)(nil),                  // 35: hawkr.admin.moderation.v1alpha1.TerminationInput
-	(*ViolationBasis)(nil),                    // 36: hawkr.admin.moderation.v1alpha1.ViolationBasis
-	(*NewFinding)(nil),                        // 37: hawkr.admin.moderation.v1alpha1.NewFinding
-	(*RiskBasis)(nil),                         // 38: hawkr.admin.moderation.v1alpha1.RiskBasis
-	(*CreateMeasureResponse)(nil),             // 39: hawkr.admin.moderation.v1alpha1.CreateMeasureResponse
-	(*GetMeasureRequest)(nil),                 // 40: hawkr.admin.moderation.v1alpha1.GetMeasureRequest
-	(*GetMeasureResponse)(nil),                // 41: hawkr.admin.moderation.v1alpha1.GetMeasureResponse
-	(*GetMatchReviewRequest)(nil),             // 42: hawkr.admin.moderation.v1alpha1.GetMatchReviewRequest
-	(*GetMatchReviewResponse)(nil),            // 43: hawkr.admin.moderation.v1alpha1.GetMatchReviewResponse
-	(*ResolveMatchReviewRequest)(nil),         // 44: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest
-	(*ResolveMatchReviewResponse)(nil),        // 45: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse
-	(*ListMeasuresRequest)(nil),               // 46: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest
-	(*ListMeasuresResponse)(nil),              // 47: hawkr.admin.moderation.v1alpha1.ListMeasuresResponse
-	(*UpdateMeasureRequest)(nil),              // 48: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest
-	(*UpdateMeasureResponse)(nil),             // 49: hawkr.admin.moderation.v1alpha1.UpdateMeasureResponse
-	(*EndMeasureRequest)(nil),                 // 50: hawkr.admin.moderation.v1alpha1.EndMeasureRequest
-	(*EndMeasureResponse)(nil),                // 51: hawkr.admin.moderation.v1alpha1.EndMeasureResponse
-	(*RevokeMeasureRequest)(nil),              // 52: hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest
-	(*RevokeMeasureResponse)(nil),             // 53: hawkr.admin.moderation.v1alpha1.RevokeMeasureResponse
-	(*ScheduleMeasureReviewRequest)(nil),      // 54: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewRequest
-	(*ScheduleMeasureReviewResponse)(nil),     // 55: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewResponse
-	(*MarkLinkedAccountReviewedRequest)(nil),  // 56: hawkr.admin.moderation.v1alpha1.MarkLinkedAccountReviewedRequest
-	(*MarkLinkedAccountReviewedResponse)(nil), // 57: hawkr.admin.moderation.v1alpha1.MarkLinkedAccountReviewedResponse
-	(*DecideAppealRequest)(nil),               // 58: hawkr.admin.moderation.v1alpha1.DecideAppealRequest
-	(*DecideAppealResponse)(nil),              // 59: hawkr.admin.moderation.v1alpha1.DecideAppealResponse
-	(*DecideRemediationRequest)(nil),          // 60: hawkr.admin.moderation.v1alpha1.DecideRemediationRequest
-	(*DecideRemediationResponse)(nil),         // 61: hawkr.admin.moderation.v1alpha1.DecideRemediationResponse
-	(*GovernanceNote)(nil),                    // 62: hawkr.admin.moderation.v1alpha1.GovernanceNote
-	(*SeverityChange)(nil),                    // 63: hawkr.admin.moderation.v1alpha1.SeverityChange
-	(*CreateMeasureNoteRequest)(nil),          // 64: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteRequest
-	(*CreateMeasureNoteResponse)(nil),         // 65: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteResponse
-	(*ListMeasureNotesRequest)(nil),           // 66: hawkr.admin.moderation.v1alpha1.ListMeasureNotesRequest
-	(*ListMeasureNotesResponse)(nil),          // 67: hawkr.admin.moderation.v1alpha1.ListMeasureNotesResponse
-	(*GetViolationRequest)(nil),               // 68: hawkr.admin.moderation.v1alpha1.GetViolationRequest
-	(*GetViolationResponse)(nil),              // 69: hawkr.admin.moderation.v1alpha1.GetViolationResponse
-	(*ListViolationsRequest)(nil),             // 70: hawkr.admin.moderation.v1alpha1.ListViolationsRequest
-	(*ListViolationsResponse)(nil),            // 71: hawkr.admin.moderation.v1alpha1.ListViolationsResponse
-	(v1alpha1.PolicyCategory)(0),              // 72: hawkr.common.v1alpha1.PolicyCategory
-	(v1alpha11.ViolationSeverity)(0),          // 73: hawkr.moderation.v1alpha1.ViolationSeverity
-	(v1alpha11.RevokeReason)(0),               // 74: hawkr.moderation.v1alpha1.RevokeReason
-	(*timestamppb.Timestamp)(nil),             // 75: google.protobuf.Timestamp
-	(v1alpha1.SubjectKind)(0),                 // 76: hawkr.common.v1alpha1.SubjectKind
-	(*v1alpha12.EvidenceImage)(nil),           // 77: hawkr.admin.catalog.v1alpha1.EvidenceImage
-	(v1alpha11.MeasureRequestState)(0),        // 78: hawkr.moderation.v1alpha1.MeasureRequestState
-	(v1alpha11.MeasureRequestCloseCause)(0),   // 79: hawkr.moderation.v1alpha1.MeasureRequestCloseCause
-	(v1alpha11.MeasureRequestKind)(0),         // 80: hawkr.moderation.v1alpha1.MeasureRequestKind
-	(*v1alpha1.Deadline)(nil),                 // 81: hawkr.common.v1alpha1.Deadline
-	(v1alpha11.MeasureBasis)(0),               // 82: hawkr.moderation.v1alpha1.MeasureBasis
-	(v1alpha11.RiskGround)(0),                 // 83: hawkr.moderation.v1alpha1.RiskGround
-	(v1alpha11.MeasureState)(0),               // 84: hawkr.moderation.v1alpha1.MeasureState
-	(*v1alpha11.MeasurePeriod)(nil),           // 85: hawkr.moderation.v1alpha1.MeasurePeriod
-	(v1alpha11.TerminationGround)(0),          // 86: hawkr.moderation.v1alpha1.TerminationGround
-	(*v1alpha11.ContentRef)(nil),              // 87: hawkr.moderation.v1alpha1.ContentRef
-	(*errdetails.LocalizedMessage)(nil),       // 88: google.rpc.LocalizedMessage
-	(*v1alpha1.Image)(nil),                    // 89: hawkr.common.v1alpha1.Image
-	(v1alpha13.ActorKind)(0),                  // 90: hawkr.social.v1alpha1.ActorKind
-	(*fieldmaskpb.FieldMask)(nil),             // 91: google.protobuf.FieldMask
+	(LiftReason)(0),                           // 9: hawkr.admin.moderation.v1alpha1.LiftReason
+	(CorrectionEntry)(0),                      // 10: hawkr.admin.moderation.v1alpha1.CorrectionEntry
+	(*Evidence)(nil),                          // 11: hawkr.admin.moderation.v1alpha1.Evidence
+	(*Violation)(nil),                         // 12: hawkr.admin.moderation.v1alpha1.Violation
+	(*MeasureRevision)(nil),                   // 13: hawkr.admin.moderation.v1alpha1.MeasureRevision
+	(*MatchReview)(nil),                       // 14: hawkr.admin.moderation.v1alpha1.MatchReview
+	(*MatchReviewSnapshot)(nil),               // 15: hawkr.admin.moderation.v1alpha1.MatchReviewSnapshot
+	(*MeasureActor)(nil),                      // 16: hawkr.admin.moderation.v1alpha1.MeasureActor
+	(*MeasureRequest)(nil),                    // 17: hawkr.admin.moderation.v1alpha1.MeasureRequest
+	(*Measure)(nil),                           // 18: hawkr.admin.moderation.v1alpha1.Measure
+	(*MeasureContentBody)(nil),                // 19: hawkr.admin.moderation.v1alpha1.MeasureContentBody
+	(*MeasureActionUnavailability)(nil),       // 20: hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
+	(*LinkedAccount)(nil),                     // 21: hawkr.admin.moderation.v1alpha1.LinkedAccount
+	(*TerminationOption)(nil),                 // 22: hawkr.admin.moderation.v1alpha1.TerminationOption
+	(*CreateMeasureRequest)(nil),              // 23: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest
+	(*BuyerMeasureSpec)(nil),                  // 24: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec
+	(*BuyerWarningSpec)(nil),                  // 25: hawkr.admin.moderation.v1alpha1.BuyerWarningSpec
+	(*BuyerPeriod)(nil),                       // 26: hawkr.admin.moderation.v1alpha1.BuyerPeriod
+	(*WarningInput)(nil),                      // 27: hawkr.admin.moderation.v1alpha1.WarningInput
+	(*SuspensionInput)(nil),                   // 28: hawkr.admin.moderation.v1alpha1.SuspensionInput
+	(*ContentTakedownInput)(nil),              // 29: hawkr.admin.moderation.v1alpha1.ContentTakedownInput
+	(*TakedownContentInput)(nil),              // 30: hawkr.admin.moderation.v1alpha1.TakedownContentInput
+	(*ViolatingImageSelection)(nil),           // 31: hawkr.admin.moderation.v1alpha1.ViolatingImageSelection
+	(*ViolatingImages)(nil),                   // 32: hawkr.admin.moderation.v1alpha1.ViolatingImages
+	(*NoViolatingImages)(nil),                 // 33: hawkr.admin.moderation.v1alpha1.NoViolatingImages
+	(*GetTakedownImagesRequest)(nil),          // 34: hawkr.admin.moderation.v1alpha1.GetTakedownImagesRequest
+	(*GetTakedownImagesResponse)(nil),         // 35: hawkr.admin.moderation.v1alpha1.GetTakedownImagesResponse
+	(*TakedownImage)(nil),                     // 36: hawkr.admin.moderation.v1alpha1.TakedownImage
+	(*TerminationInput)(nil),                  // 37: hawkr.admin.moderation.v1alpha1.TerminationInput
+	(*ViolationBasis)(nil),                    // 38: hawkr.admin.moderation.v1alpha1.ViolationBasis
+	(*NewFinding)(nil),                        // 39: hawkr.admin.moderation.v1alpha1.NewFinding
+	(*RiskBasis)(nil),                         // 40: hawkr.admin.moderation.v1alpha1.RiskBasis
+	(*CreateMeasureResponse)(nil),             // 41: hawkr.admin.moderation.v1alpha1.CreateMeasureResponse
+	(*GetMeasureRequest)(nil),                 // 42: hawkr.admin.moderation.v1alpha1.GetMeasureRequest
+	(*GetMeasureResponse)(nil),                // 43: hawkr.admin.moderation.v1alpha1.GetMeasureResponse
+	(*GetMatchReviewRequest)(nil),             // 44: hawkr.admin.moderation.v1alpha1.GetMatchReviewRequest
+	(*GetMatchReviewResponse)(nil),            // 45: hawkr.admin.moderation.v1alpha1.GetMatchReviewResponse
+	(*ResolveMatchReviewRequest)(nil),         // 46: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest
+	(*ResolveMatchReviewResponse)(nil),        // 47: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse
+	(*ListMeasuresRequest)(nil),               // 48: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest
+	(*ListMeasuresResponse)(nil),              // 49: hawkr.admin.moderation.v1alpha1.ListMeasuresResponse
+	(*UpdateMeasureRequest)(nil),              // 50: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest
+	(*UpdateMeasureResponse)(nil),             // 51: hawkr.admin.moderation.v1alpha1.UpdateMeasureResponse
+	(*EndMeasureRequest)(nil),                 // 52: hawkr.admin.moderation.v1alpha1.EndMeasureRequest
+	(*EndMeasureResponse)(nil),                // 53: hawkr.admin.moderation.v1alpha1.EndMeasureResponse
+	(*RevokeMeasureRequest)(nil),              // 54: hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest
+	(*RevokeMeasureResponse)(nil),             // 55: hawkr.admin.moderation.v1alpha1.RevokeMeasureResponse
+	(*ScheduleMeasureReviewRequest)(nil),      // 56: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewRequest
+	(*ScheduleMeasureReviewResponse)(nil),     // 57: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewResponse
+	(*MarkLinkedAccountReviewedRequest)(nil),  // 58: hawkr.admin.moderation.v1alpha1.MarkLinkedAccountReviewedRequest
+	(*MarkLinkedAccountReviewedResponse)(nil), // 59: hawkr.admin.moderation.v1alpha1.MarkLinkedAccountReviewedResponse
+	(*DecideAppealRequest)(nil),               // 60: hawkr.admin.moderation.v1alpha1.DecideAppealRequest
+	(*DecideAppealResponse)(nil),              // 61: hawkr.admin.moderation.v1alpha1.DecideAppealResponse
+	(*DecideRemediationRequest)(nil),          // 62: hawkr.admin.moderation.v1alpha1.DecideRemediationRequest
+	(*DecideRemediationResponse)(nil),         // 63: hawkr.admin.moderation.v1alpha1.DecideRemediationResponse
+	(*GovernanceNote)(nil),                    // 64: hawkr.admin.moderation.v1alpha1.GovernanceNote
+	(*SeverityChange)(nil),                    // 65: hawkr.admin.moderation.v1alpha1.SeverityChange
+	(*CreateMeasureNoteRequest)(nil),          // 66: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteRequest
+	(*CreateMeasureNoteResponse)(nil),         // 67: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteResponse
+	(*ListMeasureNotesRequest)(nil),           // 68: hawkr.admin.moderation.v1alpha1.ListMeasureNotesRequest
+	(*ListMeasureNotesResponse)(nil),          // 69: hawkr.admin.moderation.v1alpha1.ListMeasureNotesResponse
+	(*GetViolationRequest)(nil),               // 70: hawkr.admin.moderation.v1alpha1.GetViolationRequest
+	(*GetViolationResponse)(nil),              // 71: hawkr.admin.moderation.v1alpha1.GetViolationResponse
+	(*ListViolationsRequest)(nil),             // 72: hawkr.admin.moderation.v1alpha1.ListViolationsRequest
+	(*ListViolationsResponse)(nil),            // 73: hawkr.admin.moderation.v1alpha1.ListViolationsResponse
+	(*LiftCorrection)(nil),                    // 74: hawkr.admin.moderation.v1alpha1.LiftCorrection
+	(*ListSameImageSamplesRequest)(nil),       // 75: hawkr.admin.moderation.v1alpha1.ListSameImageSamplesRequest
+	(*ListSameImageSamplesResponse)(nil),      // 76: hawkr.admin.moderation.v1alpha1.ListSameImageSamplesResponse
+	(*SameImageSample)(nil),                   // 77: hawkr.admin.moderation.v1alpha1.SameImageSample
+	(*SampleCorrection)(nil),                  // 78: hawkr.admin.moderation.v1alpha1.SampleCorrection
+	(*ReactivateSamplesRequest)(nil),          // 79: hawkr.admin.moderation.v1alpha1.ReactivateSamplesRequest
+	(*ReactivateSamplesResponse)(nil),         // 80: hawkr.admin.moderation.v1alpha1.ReactivateSamplesResponse
+	(*GetSampleCorrectionStatsRequest)(nil),   // 81: hawkr.admin.moderation.v1alpha1.GetSampleCorrectionStatsRequest
+	(*GetSampleCorrectionStatsResponse)(nil),  // 82: hawkr.admin.moderation.v1alpha1.GetSampleCorrectionStatsResponse
+	(v1alpha1.PolicyCategory)(0),              // 83: hawkr.common.v1alpha1.PolicyCategory
+	(v1alpha11.ViolationSeverity)(0),          // 84: hawkr.moderation.v1alpha1.ViolationSeverity
+	(v1alpha11.RevokeReason)(0),               // 85: hawkr.moderation.v1alpha1.RevokeReason
+	(*timestamppb.Timestamp)(nil),             // 86: google.protobuf.Timestamp
+	(v1alpha1.SubjectKind)(0),                 // 87: hawkr.common.v1alpha1.SubjectKind
+	(*v1alpha12.EvidenceImage)(nil),           // 88: hawkr.admin.catalog.v1alpha1.EvidenceImage
+	(v1alpha11.MeasureRequestState)(0),        // 89: hawkr.moderation.v1alpha1.MeasureRequestState
+	(v1alpha11.MeasureRequestCloseCause)(0),   // 90: hawkr.moderation.v1alpha1.MeasureRequestCloseCause
+	(v1alpha11.MeasureRequestKind)(0),         // 91: hawkr.moderation.v1alpha1.MeasureRequestKind
+	(*v1alpha1.Deadline)(nil),                 // 92: hawkr.common.v1alpha1.Deadline
+	(v1alpha11.MeasureBasis)(0),               // 93: hawkr.moderation.v1alpha1.MeasureBasis
+	(v1alpha11.RiskGround)(0),                 // 94: hawkr.moderation.v1alpha1.RiskGround
+	(v1alpha11.MeasureState)(0),               // 95: hawkr.moderation.v1alpha1.MeasureState
+	(*v1alpha11.MeasurePeriod)(nil),           // 96: hawkr.moderation.v1alpha1.MeasurePeriod
+	(v1alpha11.TerminationGround)(0),          // 97: hawkr.moderation.v1alpha1.TerminationGround
+	(*v1alpha11.ContentRef)(nil),              // 98: hawkr.moderation.v1alpha1.ContentRef
+	(*errdetails.LocalizedMessage)(nil),       // 99: google.rpc.LocalizedMessage
+	(*v1alpha1.Image)(nil),                    // 100: hawkr.common.v1alpha1.Image
+	(v1alpha13.ActorKind)(0),                  // 101: hawkr.social.v1alpha1.ActorKind
+	(*fieldmaskpb.FieldMask)(nil),             // 102: google.protobuf.FieldMask
 }
 var file_hawkr_admin_moderation_v1alpha1_measure_proto_depIdxs = []int32{
-	72,  // 0: hawkr.admin.moderation.v1alpha1.Violation.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	73,  // 1: hawkr.admin.moderation.v1alpha1.Violation.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
-	73,  // 2: hawkr.admin.moderation.v1alpha1.Violation.escalated_from:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	83,  // 0: hawkr.admin.moderation.v1alpha1.Violation.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	84,  // 1: hawkr.admin.moderation.v1alpha1.Violation.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	84,  // 2: hawkr.admin.moderation.v1alpha1.Violation.escalated_from:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
 	1,   // 3: hawkr.admin.moderation.v1alpha1.Violation.status:type_name -> hawkr.admin.moderation.v1alpha1.ViolationStatus
-	74,  // 4: hawkr.admin.moderation.v1alpha1.Violation.revoke_reason:type_name -> hawkr.moderation.v1alpha1.RevokeReason
-	75,  // 5: hawkr.admin.moderation.v1alpha1.Violation.revoke_time:type_name -> google.protobuf.Timestamp
-	75,  // 6: hawkr.admin.moderation.v1alpha1.Violation.create_time:type_name -> google.protobuf.Timestamp
-	14,  // 7: hawkr.admin.moderation.v1alpha1.Violation.revoked_by:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
-	75,  // 8: hawkr.admin.moderation.v1alpha1.MeasureRevision.end_time:type_name -> google.protobuf.Timestamp
-	75,  // 9: hawkr.admin.moderation.v1alpha1.MeasureRevision.create_time:type_name -> google.protobuf.Timestamp
-	14,  // 10: hawkr.admin.moderation.v1alpha1.MeasureRevision.author:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
+	85,  // 4: hawkr.admin.moderation.v1alpha1.Violation.revoke_reason:type_name -> hawkr.moderation.v1alpha1.RevokeReason
+	86,  // 5: hawkr.admin.moderation.v1alpha1.Violation.revoke_time:type_name -> google.protobuf.Timestamp
+	86,  // 6: hawkr.admin.moderation.v1alpha1.Violation.create_time:type_name -> google.protobuf.Timestamp
+	16,  // 7: hawkr.admin.moderation.v1alpha1.Violation.revoked_by:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
+	86,  // 8: hawkr.admin.moderation.v1alpha1.MeasureRevision.end_time:type_name -> google.protobuf.Timestamp
+	86,  // 9: hawkr.admin.moderation.v1alpha1.MeasureRevision.create_time:type_name -> google.protobuf.Timestamp
+	16,  // 10: hawkr.admin.moderation.v1alpha1.MeasureRevision.author:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
 	3,   // 11: hawkr.admin.moderation.v1alpha1.MatchReview.status:type_name -> hawkr.admin.moderation.v1alpha1.MatchReviewStatus
-	76,  // 12: hawkr.admin.moderation.v1alpha1.MatchReview.content_kind:type_name -> hawkr.common.v1alpha1.SubjectKind
-	75,  // 13: hawkr.admin.moderation.v1alpha1.MatchReview.open_time:type_name -> google.protobuf.Timestamp
-	75,  // 14: hawkr.admin.moderation.v1alpha1.MatchReview.due_time:type_name -> google.protobuf.Timestamp
-	75,  // 15: hawkr.admin.moderation.v1alpha1.MatchReview.create_time:type_name -> google.protobuf.Timestamp
-	75,  // 16: hawkr.admin.moderation.v1alpha1.MatchReview.update_time:type_name -> google.protobuf.Timestamp
-	75,  // 17: hawkr.admin.moderation.v1alpha1.MatchReview.close_time:type_name -> google.protobuf.Timestamp
-	14,  // 18: hawkr.admin.moderation.v1alpha1.MatchReview.closed_by:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
-	13,  // 19: hawkr.admin.moderation.v1alpha1.MatchReview.content_snapshot:type_name -> hawkr.admin.moderation.v1alpha1.MatchReviewSnapshot
-	13,  // 20: hawkr.admin.moderation.v1alpha1.MatchReview.entry_snapshot:type_name -> hawkr.admin.moderation.v1alpha1.MatchReviewSnapshot
-	77,  // 21: hawkr.admin.moderation.v1alpha1.MatchReviewSnapshot.images:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceImage
+	87,  // 12: hawkr.admin.moderation.v1alpha1.MatchReview.content_kind:type_name -> hawkr.common.v1alpha1.SubjectKind
+	86,  // 13: hawkr.admin.moderation.v1alpha1.MatchReview.open_time:type_name -> google.protobuf.Timestamp
+	86,  // 14: hawkr.admin.moderation.v1alpha1.MatchReview.due_time:type_name -> google.protobuf.Timestamp
+	86,  // 15: hawkr.admin.moderation.v1alpha1.MatchReview.create_time:type_name -> google.protobuf.Timestamp
+	86,  // 16: hawkr.admin.moderation.v1alpha1.MatchReview.update_time:type_name -> google.protobuf.Timestamp
+	86,  // 17: hawkr.admin.moderation.v1alpha1.MatchReview.close_time:type_name -> google.protobuf.Timestamp
+	16,  // 18: hawkr.admin.moderation.v1alpha1.MatchReview.closed_by:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
+	15,  // 19: hawkr.admin.moderation.v1alpha1.MatchReview.content_snapshot:type_name -> hawkr.admin.moderation.v1alpha1.MatchReviewSnapshot
+	15,  // 20: hawkr.admin.moderation.v1alpha1.MatchReview.entry_snapshot:type_name -> hawkr.admin.moderation.v1alpha1.MatchReviewSnapshot
+	88,  // 21: hawkr.admin.moderation.v1alpha1.MatchReviewSnapshot.images:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceImage
 	2,   // 22: hawkr.admin.moderation.v1alpha1.MeasureActor.system_cause:type_name -> hawkr.admin.moderation.v1alpha1.MeasureSystemCause
-	78,  // 23: hawkr.admin.moderation.v1alpha1.MeasureRequest.state:type_name -> hawkr.moderation.v1alpha1.MeasureRequestState
-	75,  // 24: hawkr.admin.moderation.v1alpha1.MeasureRequest.submit_time:type_name -> google.protobuf.Timestamp
-	75,  // 25: hawkr.admin.moderation.v1alpha1.MeasureRequest.decide_time:type_name -> google.protobuf.Timestamp
-	9,   // 26: hawkr.admin.moderation.v1alpha1.MeasureRequest.evidence:type_name -> hawkr.admin.moderation.v1alpha1.Evidence
-	79,  // 27: hawkr.admin.moderation.v1alpha1.MeasureRequest.close_cause:type_name -> hawkr.moderation.v1alpha1.MeasureRequestCloseCause
-	80,  // 28: hawkr.admin.moderation.v1alpha1.MeasureRequest.kind:type_name -> hawkr.moderation.v1alpha1.MeasureRequestKind
-	81,  // 29: hawkr.admin.moderation.v1alpha1.MeasureRequest.decide_deadline:type_name -> hawkr.common.v1alpha1.Deadline
-	14,  // 30: hawkr.admin.moderation.v1alpha1.MeasureRequest.decider:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
+	89,  // 23: hawkr.admin.moderation.v1alpha1.MeasureRequest.state:type_name -> hawkr.moderation.v1alpha1.MeasureRequestState
+	86,  // 24: hawkr.admin.moderation.v1alpha1.MeasureRequest.submit_time:type_name -> google.protobuf.Timestamp
+	86,  // 25: hawkr.admin.moderation.v1alpha1.MeasureRequest.decide_time:type_name -> google.protobuf.Timestamp
+	11,  // 26: hawkr.admin.moderation.v1alpha1.MeasureRequest.evidence:type_name -> hawkr.admin.moderation.v1alpha1.Evidence
+	90,  // 27: hawkr.admin.moderation.v1alpha1.MeasureRequest.close_cause:type_name -> hawkr.moderation.v1alpha1.MeasureRequestCloseCause
+	91,  // 28: hawkr.admin.moderation.v1alpha1.MeasureRequest.kind:type_name -> hawkr.moderation.v1alpha1.MeasureRequestKind
+	92,  // 29: hawkr.admin.moderation.v1alpha1.MeasureRequest.decide_deadline:type_name -> hawkr.common.v1alpha1.Deadline
+	16,  // 30: hawkr.admin.moderation.v1alpha1.MeasureRequest.decider:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
 	0,   // 31: hawkr.admin.moderation.v1alpha1.Measure.kind:type_name -> hawkr.admin.moderation.v1alpha1.MeasureKind
-	82,  // 32: hawkr.admin.moderation.v1alpha1.Measure.basis:type_name -> hawkr.moderation.v1alpha1.MeasureBasis
-	10,  // 33: hawkr.admin.moderation.v1alpha1.Measure.findings:type_name -> hawkr.admin.moderation.v1alpha1.Violation
-	83,  // 34: hawkr.admin.moderation.v1alpha1.Measure.risk_ground:type_name -> hawkr.moderation.v1alpha1.RiskGround
-	75,  // 35: hawkr.admin.moderation.v1alpha1.Measure.end_time:type_name -> google.protobuf.Timestamp
-	75,  // 36: hawkr.admin.moderation.v1alpha1.Measure.review_by:type_name -> google.protobuf.Timestamp
-	84,  // 37: hawkr.admin.moderation.v1alpha1.Measure.state:type_name -> hawkr.moderation.v1alpha1.MeasureState
-	74,  // 38: hawkr.admin.moderation.v1alpha1.Measure.revoke_reason:type_name -> hawkr.moderation.v1alpha1.RevokeReason
-	75,  // 39: hawkr.admin.moderation.v1alpha1.Measure.revoke_time:type_name -> google.protobuf.Timestamp
-	85,  // 40: hawkr.admin.moderation.v1alpha1.Measure.period:type_name -> hawkr.moderation.v1alpha1.MeasurePeriod
-	75,  // 41: hawkr.admin.moderation.v1alpha1.Measure.create_time:type_name -> google.protobuf.Timestamp
-	75,  // 42: hawkr.admin.moderation.v1alpha1.Measure.update_time:type_name -> google.protobuf.Timestamp
-	11,  // 43: hawkr.admin.moderation.v1alpha1.Measure.revisions:type_name -> hawkr.admin.moderation.v1alpha1.MeasureRevision
-	75,  // 44: hawkr.admin.moderation.v1alpha1.Measure.next_remediation_time:type_name -> google.protobuf.Timestamp
-	15,  // 45: hawkr.admin.moderation.v1alpha1.Measure.requests:type_name -> hawkr.admin.moderation.v1alpha1.MeasureRequest
-	86,  // 46: hawkr.admin.moderation.v1alpha1.Measure.termination_ground:type_name -> hawkr.moderation.v1alpha1.TerminationGround
-	75,  // 47: hawkr.admin.moderation.v1alpha1.Measure.appeal_deadline_time:type_name -> google.protobuf.Timestamp
-	19,  // 48: hawkr.admin.moderation.v1alpha1.Measure.linked_accounts:type_name -> hawkr.admin.moderation.v1alpha1.LinkedAccount
-	18,  // 49: hawkr.admin.moderation.v1alpha1.Measure.update_statement_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
-	18,  // 50: hawkr.admin.moderation.v1alpha1.Measure.extend_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
-	18,  // 51: hawkr.admin.moderation.v1alpha1.Measure.shorten_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
-	18,  // 52: hawkr.admin.moderation.v1alpha1.Measure.revoke_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
-	18,  // 53: hawkr.admin.moderation.v1alpha1.Measure.end_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
-	81,  // 54: hawkr.admin.moderation.v1alpha1.Measure.review_deadline:type_name -> hawkr.common.v1alpha1.Deadline
-	87,  // 55: hawkr.admin.moderation.v1alpha1.Measure.contents:type_name -> hawkr.moderation.v1alpha1.ContentRef
-	17,  // 56: hawkr.admin.moderation.v1alpha1.Measure.content_bodies:type_name -> hawkr.admin.moderation.v1alpha1.MeasureContentBody
-	14,  // 57: hawkr.admin.moderation.v1alpha1.Measure.creator:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
-	14,  // 58: hawkr.admin.moderation.v1alpha1.Measure.revoked_by:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
-	76,  // 59: hawkr.admin.moderation.v1alpha1.MeasureContentBody.kind:type_name -> hawkr.common.v1alpha1.SubjectKind
-	77,  // 60: hawkr.admin.moderation.v1alpha1.MeasureContentBody.images:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceImage
+	93,  // 32: hawkr.admin.moderation.v1alpha1.Measure.basis:type_name -> hawkr.moderation.v1alpha1.MeasureBasis
+	12,  // 33: hawkr.admin.moderation.v1alpha1.Measure.findings:type_name -> hawkr.admin.moderation.v1alpha1.Violation
+	94,  // 34: hawkr.admin.moderation.v1alpha1.Measure.risk_ground:type_name -> hawkr.moderation.v1alpha1.RiskGround
+	86,  // 35: hawkr.admin.moderation.v1alpha1.Measure.end_time:type_name -> google.protobuf.Timestamp
+	86,  // 36: hawkr.admin.moderation.v1alpha1.Measure.review_by:type_name -> google.protobuf.Timestamp
+	95,  // 37: hawkr.admin.moderation.v1alpha1.Measure.state:type_name -> hawkr.moderation.v1alpha1.MeasureState
+	85,  // 38: hawkr.admin.moderation.v1alpha1.Measure.revoke_reason:type_name -> hawkr.moderation.v1alpha1.RevokeReason
+	86,  // 39: hawkr.admin.moderation.v1alpha1.Measure.revoke_time:type_name -> google.protobuf.Timestamp
+	96,  // 40: hawkr.admin.moderation.v1alpha1.Measure.period:type_name -> hawkr.moderation.v1alpha1.MeasurePeriod
+	86,  // 41: hawkr.admin.moderation.v1alpha1.Measure.create_time:type_name -> google.protobuf.Timestamp
+	86,  // 42: hawkr.admin.moderation.v1alpha1.Measure.update_time:type_name -> google.protobuf.Timestamp
+	13,  // 43: hawkr.admin.moderation.v1alpha1.Measure.revisions:type_name -> hawkr.admin.moderation.v1alpha1.MeasureRevision
+	86,  // 44: hawkr.admin.moderation.v1alpha1.Measure.next_remediation_time:type_name -> google.protobuf.Timestamp
+	17,  // 45: hawkr.admin.moderation.v1alpha1.Measure.requests:type_name -> hawkr.admin.moderation.v1alpha1.MeasureRequest
+	97,  // 46: hawkr.admin.moderation.v1alpha1.Measure.termination_ground:type_name -> hawkr.moderation.v1alpha1.TerminationGround
+	86,  // 47: hawkr.admin.moderation.v1alpha1.Measure.appeal_deadline_time:type_name -> google.protobuf.Timestamp
+	21,  // 48: hawkr.admin.moderation.v1alpha1.Measure.linked_accounts:type_name -> hawkr.admin.moderation.v1alpha1.LinkedAccount
+	20,  // 49: hawkr.admin.moderation.v1alpha1.Measure.update_statement_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
+	20,  // 50: hawkr.admin.moderation.v1alpha1.Measure.extend_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
+	20,  // 51: hawkr.admin.moderation.v1alpha1.Measure.shorten_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
+	20,  // 52: hawkr.admin.moderation.v1alpha1.Measure.revoke_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
+	20,  // 53: hawkr.admin.moderation.v1alpha1.Measure.end_unavailabilities:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability
+	92,  // 54: hawkr.admin.moderation.v1alpha1.Measure.review_deadline:type_name -> hawkr.common.v1alpha1.Deadline
+	98,  // 55: hawkr.admin.moderation.v1alpha1.Measure.contents:type_name -> hawkr.moderation.v1alpha1.ContentRef
+	19,  // 56: hawkr.admin.moderation.v1alpha1.Measure.content_bodies:type_name -> hawkr.admin.moderation.v1alpha1.MeasureContentBody
+	16,  // 57: hawkr.admin.moderation.v1alpha1.Measure.creator:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
+	16,  // 58: hawkr.admin.moderation.v1alpha1.Measure.revoked_by:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActor
+	87,  // 59: hawkr.admin.moderation.v1alpha1.MeasureContentBody.kind:type_name -> hawkr.common.v1alpha1.SubjectKind
+	88,  // 60: hawkr.admin.moderation.v1alpha1.MeasureContentBody.images:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceImage
 	5,   // 61: hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability.reason:type_name -> hawkr.admin.moderation.v1alpha1.MeasureActionUnavailableReason
-	88,  // 62: hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability.message:type_name -> google.rpc.LocalizedMessage
+	99,  // 62: hawkr.admin.moderation.v1alpha1.MeasureActionUnavailability.message:type_name -> google.rpc.LocalizedMessage
 	6,   // 63: hawkr.admin.moderation.v1alpha1.LinkedAccount.matched_identity:type_name -> hawkr.admin.moderation.v1alpha1.LinkedIdentity
-	20,  // 64: hawkr.admin.moderation.v1alpha1.LinkedAccount.termination_option:type_name -> hawkr.admin.moderation.v1alpha1.TerminationOption
-	75,  // 65: hawkr.admin.moderation.v1alpha1.LinkedAccount.reviewed_time:type_name -> google.protobuf.Timestamp
-	86,  // 66: hawkr.admin.moderation.v1alpha1.TerminationOption.ground:type_name -> hawkr.moderation.v1alpha1.TerminationGround
-	75,  // 67: hawkr.admin.moderation.v1alpha1.TerminationOption.effective_time:type_name -> google.protobuf.Timestamp
-	88,  // 68: hawkr.admin.moderation.v1alpha1.TerminationOption.explanation:type_name -> google.rpc.LocalizedMessage
+	22,  // 64: hawkr.admin.moderation.v1alpha1.LinkedAccount.termination_option:type_name -> hawkr.admin.moderation.v1alpha1.TerminationOption
+	86,  // 65: hawkr.admin.moderation.v1alpha1.LinkedAccount.reviewed_time:type_name -> google.protobuf.Timestamp
+	97,  // 66: hawkr.admin.moderation.v1alpha1.TerminationOption.ground:type_name -> hawkr.moderation.v1alpha1.TerminationGround
+	86,  // 67: hawkr.admin.moderation.v1alpha1.TerminationOption.effective_time:type_name -> google.protobuf.Timestamp
+	99,  // 68: hawkr.admin.moderation.v1alpha1.TerminationOption.explanation:type_name -> google.rpc.LocalizedMessage
 	7,   // 69: hawkr.admin.moderation.v1alpha1.TerminationOption.violation_requirement:type_name -> hawkr.admin.moderation.v1alpha1.TerminationViolationRequirement
-	25,  // 70: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.warning:type_name -> hawkr.admin.moderation.v1alpha1.WarningInput
-	26,  // 71: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.suspension:type_name -> hawkr.admin.moderation.v1alpha1.SuspensionInput
-	35,  // 72: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.termination:type_name -> hawkr.admin.moderation.v1alpha1.TerminationInput
-	27,  // 73: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.content_takedown:type_name -> hawkr.admin.moderation.v1alpha1.ContentTakedownInput
-	22,  // 74: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.buyer:type_name -> hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec
-	72,  // 75: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	73,  // 76: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
-	23,  // 77: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.warning:type_name -> hawkr.admin.moderation.v1alpha1.BuyerWarningSpec
-	24,  // 78: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.restriction:type_name -> hawkr.admin.moderation.v1alpha1.BuyerPeriod
-	24,  // 79: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.suspension:type_name -> hawkr.admin.moderation.v1alpha1.BuyerPeriod
-	75,  // 80: hawkr.admin.moderation.v1alpha1.BuyerPeriod.end_time:type_name -> google.protobuf.Timestamp
-	36,  // 81: hawkr.admin.moderation.v1alpha1.WarningInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
-	36,  // 82: hawkr.admin.moderation.v1alpha1.SuspensionInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
-	38,  // 83: hawkr.admin.moderation.v1alpha1.SuspensionInput.risk:type_name -> hawkr.admin.moderation.v1alpha1.RiskBasis
-	75,  // 84: hawkr.admin.moderation.v1alpha1.SuspensionInput.end_time:type_name -> google.protobuf.Timestamp
-	75,  // 85: hawkr.admin.moderation.v1alpha1.SuspensionInput.review_by:type_name -> google.protobuf.Timestamp
-	28,  // 86: hawkr.admin.moderation.v1alpha1.ContentTakedownInput.contents:type_name -> hawkr.admin.moderation.v1alpha1.TakedownContentInput
-	36,  // 87: hawkr.admin.moderation.v1alpha1.ContentTakedownInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
-	87,  // 88: hawkr.admin.moderation.v1alpha1.TakedownContentInput.content:type_name -> hawkr.moderation.v1alpha1.ContentRef
-	29,  // 89: hawkr.admin.moderation.v1alpha1.TakedownContentInput.violating_images:type_name -> hawkr.admin.moderation.v1alpha1.ViolatingImageSelection
-	30,  // 90: hawkr.admin.moderation.v1alpha1.ViolatingImageSelection.images:type_name -> hawkr.admin.moderation.v1alpha1.ViolatingImages
-	31,  // 91: hawkr.admin.moderation.v1alpha1.ViolatingImageSelection.none:type_name -> hawkr.admin.moderation.v1alpha1.NoViolatingImages
-	87,  // 92: hawkr.admin.moderation.v1alpha1.GetTakedownImagesRequest.content:type_name -> hawkr.moderation.v1alpha1.ContentRef
-	34,  // 93: hawkr.admin.moderation.v1alpha1.GetTakedownImagesResponse.images:type_name -> hawkr.admin.moderation.v1alpha1.TakedownImage
-	89,  // 94: hawkr.admin.moderation.v1alpha1.TakedownImage.image:type_name -> hawkr.common.v1alpha1.Image
-	86,  // 95: hawkr.admin.moderation.v1alpha1.TerminationInput.ground:type_name -> hawkr.moderation.v1alpha1.TerminationGround
-	36,  // 96: hawkr.admin.moderation.v1alpha1.TerminationInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
-	37,  // 97: hawkr.admin.moderation.v1alpha1.ViolationBasis.finding:type_name -> hawkr.admin.moderation.v1alpha1.NewFinding
-	72,  // 98: hawkr.admin.moderation.v1alpha1.NewFinding.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	73,  // 99: hawkr.admin.moderation.v1alpha1.NewFinding.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
-	83,  // 100: hawkr.admin.moderation.v1alpha1.RiskBasis.ground:type_name -> hawkr.moderation.v1alpha1.RiskGround
-	16,  // 101: hawkr.admin.moderation.v1alpha1.CreateMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	16,  // 102: hawkr.admin.moderation.v1alpha1.GetMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	12,  // 103: hawkr.admin.moderation.v1alpha1.GetMatchReviewResponse.review:type_name -> hawkr.admin.moderation.v1alpha1.MatchReview
-	4,   // 104: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.decision:type_name -> hawkr.admin.moderation.v1alpha1.MatchReviewDecision
-	72,  // 105: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	73,  // 106: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
-	29,  // 107: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.violating_images:type_name -> hawkr.admin.moderation.v1alpha1.ViolatingImageSelection
-	12,  // 108: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse.review:type_name -> hawkr.admin.moderation.v1alpha1.MatchReview
-	16,  // 109: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	84,  // 110: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.state:type_name -> hawkr.moderation.v1alpha1.MeasureState
-	82,  // 111: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.basis:type_name -> hawkr.moderation.v1alpha1.MeasureBasis
-	78,  // 112: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.request_state:type_name -> hawkr.moderation.v1alpha1.MeasureRequestState
-	80,  // 113: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.request_kind:type_name -> hawkr.moderation.v1alpha1.MeasureRequestKind
-	90,  // 114: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.subject_kind:type_name -> hawkr.social.v1alpha1.ActorKind
-	16,  // 115: hawkr.admin.moderation.v1alpha1.ListMeasuresResponse.measures:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	16,  // 116: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	91,  // 117: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest.update_mask:type_name -> google.protobuf.FieldMask
-	16,  // 118: hawkr.admin.moderation.v1alpha1.UpdateMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	16,  // 119: hawkr.admin.moderation.v1alpha1.EndMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	8,   // 120: hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest.reason:type_name -> hawkr.admin.moderation.v1alpha1.AdminRevokeReason
-	16,  // 121: hawkr.admin.moderation.v1alpha1.RevokeMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	75,  // 122: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewRequest.review_by:type_name -> google.protobuf.Timestamp
-	16,  // 123: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	78,  // 124: hawkr.admin.moderation.v1alpha1.DecideAppealRequest.decision:type_name -> hawkr.moderation.v1alpha1.MeasureRequestState
-	16,  // 125: hawkr.admin.moderation.v1alpha1.DecideAppealResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	78,  // 126: hawkr.admin.moderation.v1alpha1.DecideRemediationRequest.decision:type_name -> hawkr.moderation.v1alpha1.MeasureRequestState
-	16,  // 127: hawkr.admin.moderation.v1alpha1.DecideRemediationResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
-	75,  // 128: hawkr.admin.moderation.v1alpha1.GovernanceNote.create_time:type_name -> google.protobuf.Timestamp
-	63,  // 129: hawkr.admin.moderation.v1alpha1.GovernanceNote.severity_change:type_name -> hawkr.admin.moderation.v1alpha1.SeverityChange
-	73,  // 130: hawkr.admin.moderation.v1alpha1.SeverityChange.from_severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
-	73,  // 131: hawkr.admin.moderation.v1alpha1.SeverityChange.to_severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
-	62,  // 132: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteRequest.note:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
-	62,  // 133: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteResponse.note:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
-	62,  // 134: hawkr.admin.moderation.v1alpha1.ListMeasureNotesResponse.notes:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
-	10,  // 135: hawkr.admin.moderation.v1alpha1.GetViolationResponse.violation:type_name -> hawkr.admin.moderation.v1alpha1.Violation
-	1,   // 136: hawkr.admin.moderation.v1alpha1.ListViolationsRequest.status:type_name -> hawkr.admin.moderation.v1alpha1.ViolationStatus
-	10,  // 137: hawkr.admin.moderation.v1alpha1.ListViolationsResponse.violations:type_name -> hawkr.admin.moderation.v1alpha1.Violation
-	138, // [138:138] is the sub-list for method output_type
-	138, // [138:138] is the sub-list for method input_type
-	138, // [138:138] is the sub-list for extension type_name
-	138, // [138:138] is the sub-list for extension extendee
-	0,   // [0:138] is the sub-list for field type_name
+	27,  // 70: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.warning:type_name -> hawkr.admin.moderation.v1alpha1.WarningInput
+	28,  // 71: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.suspension:type_name -> hawkr.admin.moderation.v1alpha1.SuspensionInput
+	37,  // 72: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.termination:type_name -> hawkr.admin.moderation.v1alpha1.TerminationInput
+	29,  // 73: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.content_takedown:type_name -> hawkr.admin.moderation.v1alpha1.ContentTakedownInput
+	24,  // 74: hawkr.admin.moderation.v1alpha1.CreateMeasureRequest.buyer:type_name -> hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec
+	83,  // 75: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	84,  // 76: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	25,  // 77: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.warning:type_name -> hawkr.admin.moderation.v1alpha1.BuyerWarningSpec
+	26,  // 78: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.restriction:type_name -> hawkr.admin.moderation.v1alpha1.BuyerPeriod
+	26,  // 79: hawkr.admin.moderation.v1alpha1.BuyerMeasureSpec.suspension:type_name -> hawkr.admin.moderation.v1alpha1.BuyerPeriod
+	86,  // 80: hawkr.admin.moderation.v1alpha1.BuyerPeriod.end_time:type_name -> google.protobuf.Timestamp
+	38,  // 81: hawkr.admin.moderation.v1alpha1.WarningInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
+	38,  // 82: hawkr.admin.moderation.v1alpha1.SuspensionInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
+	40,  // 83: hawkr.admin.moderation.v1alpha1.SuspensionInput.risk:type_name -> hawkr.admin.moderation.v1alpha1.RiskBasis
+	86,  // 84: hawkr.admin.moderation.v1alpha1.SuspensionInput.end_time:type_name -> google.protobuf.Timestamp
+	86,  // 85: hawkr.admin.moderation.v1alpha1.SuspensionInput.review_by:type_name -> google.protobuf.Timestamp
+	30,  // 86: hawkr.admin.moderation.v1alpha1.ContentTakedownInput.contents:type_name -> hawkr.admin.moderation.v1alpha1.TakedownContentInput
+	38,  // 87: hawkr.admin.moderation.v1alpha1.ContentTakedownInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
+	98,  // 88: hawkr.admin.moderation.v1alpha1.TakedownContentInput.content:type_name -> hawkr.moderation.v1alpha1.ContentRef
+	31,  // 89: hawkr.admin.moderation.v1alpha1.TakedownContentInput.violating_images:type_name -> hawkr.admin.moderation.v1alpha1.ViolatingImageSelection
+	32,  // 90: hawkr.admin.moderation.v1alpha1.ViolatingImageSelection.images:type_name -> hawkr.admin.moderation.v1alpha1.ViolatingImages
+	33,  // 91: hawkr.admin.moderation.v1alpha1.ViolatingImageSelection.none:type_name -> hawkr.admin.moderation.v1alpha1.NoViolatingImages
+	98,  // 92: hawkr.admin.moderation.v1alpha1.GetTakedownImagesRequest.content:type_name -> hawkr.moderation.v1alpha1.ContentRef
+	36,  // 93: hawkr.admin.moderation.v1alpha1.GetTakedownImagesResponse.images:type_name -> hawkr.admin.moderation.v1alpha1.TakedownImage
+	100, // 94: hawkr.admin.moderation.v1alpha1.TakedownImage.image:type_name -> hawkr.common.v1alpha1.Image
+	86,  // 95: hawkr.admin.moderation.v1alpha1.TakedownImage.previous_clearance_time:type_name -> google.protobuf.Timestamp
+	97,  // 96: hawkr.admin.moderation.v1alpha1.TerminationInput.ground:type_name -> hawkr.moderation.v1alpha1.TerminationGround
+	38,  // 97: hawkr.admin.moderation.v1alpha1.TerminationInput.violation:type_name -> hawkr.admin.moderation.v1alpha1.ViolationBasis
+	39,  // 98: hawkr.admin.moderation.v1alpha1.ViolationBasis.finding:type_name -> hawkr.admin.moderation.v1alpha1.NewFinding
+	83,  // 99: hawkr.admin.moderation.v1alpha1.NewFinding.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	84,  // 100: hawkr.admin.moderation.v1alpha1.NewFinding.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	94,  // 101: hawkr.admin.moderation.v1alpha1.RiskBasis.ground:type_name -> hawkr.moderation.v1alpha1.RiskGround
+	18,  // 102: hawkr.admin.moderation.v1alpha1.CreateMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	18,  // 103: hawkr.admin.moderation.v1alpha1.GetMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	78,  // 104: hawkr.admin.moderation.v1alpha1.GetMeasureResponse.sample_corrections:type_name -> hawkr.admin.moderation.v1alpha1.SampleCorrection
+	14,  // 105: hawkr.admin.moderation.v1alpha1.GetMatchReviewResponse.review:type_name -> hawkr.admin.moderation.v1alpha1.MatchReview
+	78,  // 106: hawkr.admin.moderation.v1alpha1.GetMatchReviewResponse.sample_corrections:type_name -> hawkr.admin.moderation.v1alpha1.SampleCorrection
+	4,   // 107: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.decision:type_name -> hawkr.admin.moderation.v1alpha1.MatchReviewDecision
+	83,  // 108: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	84,  // 109: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	31,  // 110: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.violating_images:type_name -> hawkr.admin.moderation.v1alpha1.ViolatingImageSelection
+	74,  // 111: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewRequest.correction:type_name -> hawkr.admin.moderation.v1alpha1.LiftCorrection
+	14,  // 112: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse.review:type_name -> hawkr.admin.moderation.v1alpha1.MatchReview
+	18,  // 113: hawkr.admin.moderation.v1alpha1.ResolveMatchReviewResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	95,  // 114: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.state:type_name -> hawkr.moderation.v1alpha1.MeasureState
+	93,  // 115: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.basis:type_name -> hawkr.moderation.v1alpha1.MeasureBasis
+	89,  // 116: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.request_state:type_name -> hawkr.moderation.v1alpha1.MeasureRequestState
+	91,  // 117: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.request_kind:type_name -> hawkr.moderation.v1alpha1.MeasureRequestKind
+	101, // 118: hawkr.admin.moderation.v1alpha1.ListMeasuresRequest.subject_kind:type_name -> hawkr.social.v1alpha1.ActorKind
+	18,  // 119: hawkr.admin.moderation.v1alpha1.ListMeasuresResponse.measures:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	18,  // 120: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	102, // 121: hawkr.admin.moderation.v1alpha1.UpdateMeasureRequest.update_mask:type_name -> google.protobuf.FieldMask
+	18,  // 122: hawkr.admin.moderation.v1alpha1.UpdateMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	18,  // 123: hawkr.admin.moderation.v1alpha1.EndMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	8,   // 124: hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest.reason:type_name -> hawkr.admin.moderation.v1alpha1.AdminRevokeReason
+	74,  // 125: hawkr.admin.moderation.v1alpha1.RevokeMeasureRequest.correction:type_name -> hawkr.admin.moderation.v1alpha1.LiftCorrection
+	18,  // 126: hawkr.admin.moderation.v1alpha1.RevokeMeasureResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	86,  // 127: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewRequest.review_by:type_name -> google.protobuf.Timestamp
+	18,  // 128: hawkr.admin.moderation.v1alpha1.ScheduleMeasureReviewResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	89,  // 129: hawkr.admin.moderation.v1alpha1.DecideAppealRequest.decision:type_name -> hawkr.moderation.v1alpha1.MeasureRequestState
+	74,  // 130: hawkr.admin.moderation.v1alpha1.DecideAppealRequest.correction:type_name -> hawkr.admin.moderation.v1alpha1.LiftCorrection
+	18,  // 131: hawkr.admin.moderation.v1alpha1.DecideAppealResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	89,  // 132: hawkr.admin.moderation.v1alpha1.DecideRemediationRequest.decision:type_name -> hawkr.moderation.v1alpha1.MeasureRequestState
+	18,  // 133: hawkr.admin.moderation.v1alpha1.DecideRemediationResponse.measure:type_name -> hawkr.admin.moderation.v1alpha1.Measure
+	86,  // 134: hawkr.admin.moderation.v1alpha1.GovernanceNote.create_time:type_name -> google.protobuf.Timestamp
+	65,  // 135: hawkr.admin.moderation.v1alpha1.GovernanceNote.severity_change:type_name -> hawkr.admin.moderation.v1alpha1.SeverityChange
+	84,  // 136: hawkr.admin.moderation.v1alpha1.SeverityChange.from_severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	84,  // 137: hawkr.admin.moderation.v1alpha1.SeverityChange.to_severity:type_name -> hawkr.moderation.v1alpha1.ViolationSeverity
+	64,  // 138: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteRequest.note:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
+	64,  // 139: hawkr.admin.moderation.v1alpha1.CreateMeasureNoteResponse.note:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
+	64,  // 140: hawkr.admin.moderation.v1alpha1.ListMeasureNotesResponse.notes:type_name -> hawkr.admin.moderation.v1alpha1.GovernanceNote
+	12,  // 141: hawkr.admin.moderation.v1alpha1.GetViolationResponse.violation:type_name -> hawkr.admin.moderation.v1alpha1.Violation
+	1,   // 142: hawkr.admin.moderation.v1alpha1.ListViolationsRequest.status:type_name -> hawkr.admin.moderation.v1alpha1.ViolationStatus
+	12,  // 143: hawkr.admin.moderation.v1alpha1.ListViolationsResponse.violations:type_name -> hawkr.admin.moderation.v1alpha1.Violation
+	9,   // 144: hawkr.admin.moderation.v1alpha1.LiftCorrection.reason:type_name -> hawkr.admin.moderation.v1alpha1.LiftReason
+	77,  // 145: hawkr.admin.moderation.v1alpha1.ListSameImageSamplesResponse.samples:type_name -> hawkr.admin.moderation.v1alpha1.SameImageSample
+	88,  // 146: hawkr.admin.moderation.v1alpha1.SameImageSample.image:type_name -> hawkr.admin.catalog.v1alpha1.EvidenceImage
+	10,  // 147: hawkr.admin.moderation.v1alpha1.SampleCorrection.entry:type_name -> hawkr.admin.moderation.v1alpha1.CorrectionEntry
+	9,   // 148: hawkr.admin.moderation.v1alpha1.SampleCorrection.reason:type_name -> hawkr.admin.moderation.v1alpha1.LiftReason
+	86,  // 149: hawkr.admin.moderation.v1alpha1.SampleCorrection.create_time:type_name -> google.protobuf.Timestamp
+	86,  // 150: hawkr.admin.moderation.v1alpha1.SampleCorrection.reactivate_time:type_name -> google.protobuf.Timestamp
+	78,  // 151: hawkr.admin.moderation.v1alpha1.ReactivateSamplesResponse.sample_correction:type_name -> hawkr.admin.moderation.v1alpha1.SampleCorrection
+	86,  // 152: hawkr.admin.moderation.v1alpha1.GetSampleCorrectionStatsRequest.start_time:type_name -> google.protobuf.Timestamp
+	86,  // 153: hawkr.admin.moderation.v1alpha1.GetSampleCorrectionStatsRequest.end_time:type_name -> google.protobuf.Timestamp
+	154, // [154:154] is the sub-list for method output_type
+	154, // [154:154] is the sub-list for method input_type
+	154, // [154:154] is the sub-list for extension type_name
+	154, // [154:154] is the sub-list for extension extendee
+	0,   // [0:154] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_admin_moderation_v1alpha1_measure_proto_init() }
@@ -6025,13 +6844,17 @@ func file_hawkr_admin_moderation_v1alpha1_measure_proto_init() {
 		(*ViolatingImageSelection_None)(nil),
 	}
 	file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[26].OneofWrappers = []any{}
+	file_hawkr_admin_moderation_v1alpha1_measure_proto_msgTypes[64].OneofWrappers = []any{
+		(*ListSameImageSamplesRequest_MeasureId)(nil),
+		(*ListSameImageSamplesRequest_MatchReviewId)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc), len(file_hawkr_admin_moderation_v1alpha1_measure_proto_rawDesc)),
-			NumEnums:      9,
-			NumMessages:   63,
+			NumEnums:      11,
+			NumMessages:   72,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

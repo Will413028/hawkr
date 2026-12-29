@@ -20,7 +20,7 @@ import (
 )
 
 type Matcher interface {
-	Match(context.Context, contentmatch.Content, uuid.UUID) (contentmatch.MatchHit, bool, error)
+	Match(context.Context, contentmatch.Content, uuid.UUID, ...uuid.UUID) (contentmatch.MatchHit, bool, error)
 	MatchesHigh(context.Context, contentmatch.Content) (bool, error)
 }
 
@@ -28,7 +28,7 @@ type FingerprintReader interface {
 	ImageFingerprints(context.Context, db.DBTX, []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error)
 }
 
-func (s *Service) MatchContent(ctx context.Context, postID, onlyMeasureID uuid.UUID) (contentmatch.ContentHit, error) {
+func (s *Service) MatchContent(ctx context.Context, postID, onlyMeasureID uuid.UUID, excluded ...uuid.UUID) (contentmatch.ContentHit, error) {
 	row, err := s.q(ctx).GetPost(ctx, postID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return contentmatch.ContentHit{}, nil
@@ -41,7 +41,7 @@ func (s *Service) MatchContent(ctx context.Context, postID, onlyMeasureID uuid.U
 	if err != nil || content.Identity == "" {
 		return out, err
 	}
-	out.MatchHit, out.Found, err = s.d.Matcher.Match(ctx, content, onlyMeasureID)
+	out.MatchHit, out.Found, err = s.d.Matcher.Match(ctx, content, onlyMeasureID, excluded...)
 	return out, err
 }
 
@@ -161,7 +161,7 @@ func (s *Service) CurrentImages(ctx context.Context, postID uuid.UUID) (contenta
 		return contentaction.CurrentContent{}, false, err
 	}
 	p := row.SocialPost
-	out := contentaction.CurrentContent{Identity: model.ContentIdentity(p.Body, model.ImageIDs(p.ImageAssetID)...)}
+	out := contentaction.CurrentContent{StoreID: p.StoreID, Identity: model.ContentIdentity(p.Body, model.ImageIDs(p.ImageAssetID)...)}
 	if p.ImageAssetID == nil {
 		return out, true, nil
 	}
@@ -174,6 +174,6 @@ func (s *Service) CurrentImages(ctx context.Context, postID uuid.UUID) (contenta
 	if p.ImageKey != nil {
 		key = *p.ImageKey
 	}
-	out.Images = []contentaction.ContentImage{{AssetID: *p.ImageAssetID, ObjectKey: key, RepostDetectable: ok && fp.Quality >= pdq.MinUsableQuality}}
+	out.Images = []contentaction.ContentImage{{AssetID: *p.ImageAssetID, ObjectKey: key, RepostDetectable: ok && fp.Quality >= pdq.MinUsableQuality, Fingerprint: fp.Hash}}
 	return out, true, nil
 }

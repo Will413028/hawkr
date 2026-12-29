@@ -441,7 +441,7 @@ func TestEveryMethodRequiresItsPermission(t *testing.T) {
 			denied[name] = func(role string) error { return callWithEmptyRequest(t.Context(), c, name, role) }
 		}
 	}
-	if len(calls) != 4 || len(denied) != 38 || methods.Len() != len(denied) {
+	if len(calls) != 4 || len(denied) != 41 || methods.Len() != len(denied) {
 		t.Fatalf("ModerationAdminService 有 %d 支方法，案件 %d 支、合計涵蓋 %d 支", methods.Len(), len(calls), len(denied))
 	}
 	for name, call := range denied {

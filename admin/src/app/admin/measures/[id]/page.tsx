@@ -7,11 +7,15 @@ import type {
 	LinkedAccount,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
+import {
+	isSamplesChanged,
+	SAMPLES_CHANGED_TEXT,
+} from "@/app/admin/governance/lift-correction";
+import SampleCorrectionsSection from "@/app/admin/governance/SampleCorrectionsSection";
 import { Button, StatusBadge } from "@/components/UI";
 import { runAction } from "@/lib/connect-action";
 import { connectErrorText, ShownError } from "@/lib/error-text";
@@ -94,6 +98,9 @@ export default function MeasureDetailPage() {
 		onSuccess: invalidate,
 	});
 	const decideAppeal = useMutation(M.decideAppeal, { onSuccess: invalidate });
+	const reactivateSamples = useMutation(M.reactivateSamples, {
+		onSuccess: invalidate,
+	});
 	const decideRemediation = useMutation(M.decideRemediation, {
 		onSuccess: invalidate,
 	});
@@ -106,10 +113,17 @@ export default function MeasureDetailPage() {
 		call: () => Promise<unknown>,
 		fallback: string,
 	): Promise<void> => {
-		const result = await runAction(call, {
+		let samplesChanged = false;
+		const attempt = () =>
+			call().catch((caught) => {
+				samplesChanged = isSamplesChanged(caught);
+				throw caught;
+			});
+		const result = await runAction(attempt, {
 			reload: () => detail.refetch(),
 			fallback,
-			conflictText: MEASURE_CONFLICT_TEXT,
+			conflictText: () =>
+				samplesChanged ? SAMPLES_CHANGED_TEXT : MEASURE_CONFLICT_TEXT,
 		});
 		if (!result.ok) throw new ShownError(result.text);
 		setDialog(null);
@@ -315,6 +329,13 @@ export default function MeasureDetailPage() {
 					}
 				}}
 			/>
+			<SampleCorrectionsSection
+				corrections={detail.data?.sampleCorrections ?? []}
+				onReactivate={(correctionId) =>
+					reactivateSamples.mutateAsync({ correctionId })
+				}
+			/>
+
 			<MeasureNotesSection measureId={measure.id} />
 
 			{dialog === "update" && (
@@ -343,11 +364,11 @@ export default function MeasureDetailPage() {
 				<RevokeMeasureDialog
 					measure={measure}
 					onClose={() => setDialog(null)}
-					onConfirm={(reason, revokeFindings) =>
+					onConfirm={(reason, revokeFindings, correction) =>
 						run(
 							() =>
 								revokeMeasure.mutateAsync(
-									buildRevoke(measure, reason, revokeFindings),
+									buildRevoke(measure, reason, revokeFindings, correction),
 								),
 							"撤銷失敗，措施沒有變動；請確認網路狀態後再試一次。",
 						)

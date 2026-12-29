@@ -141,6 +141,9 @@ func (w *repostWorld) resolve(reviewID uuid.UUID, version int64, decision MatchR
 			in.SeenSnapshotID, in.Images = snapshot, postImageChoice(w.tt, w, *snapshot)
 		}
 	}
+	if decision == MatchReviewRelease {
+		in.Correction.Reason = CorrectionNoViolation
+	}
 	_, err := w.module.ResolveMatchReview(context.Background(), in)
 	must(w.tt, err)
 }
@@ -245,7 +248,11 @@ func TestReviewReopenedByARevocationStaysOpenUntilItsOwnTakedownIsRevoked(t *tes
 		t.Helper()
 		current, err := w.module.CurrentMeasure(ctx, measureID)
 		must(t, err)
-		_, err = w.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: measureID, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection})
+		in := RevokeMeasureInput{Action: "test", MeasureID: measureID, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection}
+		if current.Derivation != nil && *current.Derivation == MeasureDerivationContentMatch {
+			in.Correction.Reason = CorrectionNoViolation
+		}
+		_, err = w.module.RevokeMeasure(ctx, in)
 		must(t, err)
 	}
 

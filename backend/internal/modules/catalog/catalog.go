@@ -490,12 +490,16 @@ func (m *Module) AddEvidenceWorkers(workers *river.Workers) { evidence.AddWorker
 
 func (m *Module) EvidencePeriodicJobs() []*river.PeriodicJob { return evidence.PeriodicJobs() }
 
-func (m *Module) MatchContent(ctx context.Context, productID, onlyMeasureID uuid.UUID) (contentmatch.ContentHit, error) {
-	return m.product.MatchContent(ctx, productID, onlyMeasureID)
+func (m *Module) MatchContent(ctx context.Context, productID, onlyMeasureID uuid.UUID, excluded ...uuid.UUID) (contentmatch.ContentHit, error) {
+	return m.product.MatchContent(ctx, productID, onlyMeasureID, excluded...)
 }
 
 func (m *Module) CurrentImages(ctx context.Context, productID uuid.UUID) (contentaction.CurrentContent, bool, error) {
 	return m.product.CurrentImages(ctx, productID)
+}
+
+func (m *Module) SnapshotPrints(ctx context.Context, ref contentkind.EvidenceSnapshotRef, contentID uuid.UUID, storeID int64) ([]contentaction.ImagePrint, error) {
+	return m.evidence.SnapshotPrints(ctx, ref, contentID, storeID)
 }
 
 func (m *Module) RegisterViolatingImages(ctx context.Context, in contentaction.SampleRegistration) (int, error) {

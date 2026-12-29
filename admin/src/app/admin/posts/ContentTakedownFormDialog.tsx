@@ -103,6 +103,7 @@ export default function ContentTakedownFormDialog({
 		src: imageUri(image.image, "thumb"),
 		alt: image.alt,
 		repostDetectable: image.repostDetectable,
+		clearedBefore: image.previousClearanceTime !== undefined,
 	}));
 
 	const submit = async () => {

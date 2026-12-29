@@ -64,6 +64,19 @@
       "CaseReport": {
         "outcome_unset": "審核中"
       },
+      "CorrectionEntry": {
+        "CORRECTION_ENTRY_APPEAL_ACCEPTED": "申覆成立",
+        "CORRECTION_ENTRY_REVIEW_RELEASE": "待審放行",
+        "CORRECTION_ENTRY_REVOKE": "撤銷措施"
+      },
+      "LiftReason": {
+        "LIFT_REASON_NO_VIOLATION": "這件沒有違規",
+        "LIFT_REASON_WRONG_SAMPLE": "樣本錯了",
+        "hint": {
+          "LIFT_REASON_NO_VIOLATION": "之後不會再因為同樣的樣本處理這件內容。",
+          "LIFT_REASON_WRONG_SAMPLE": "停用這張圖的樣本，並重新檢查受影響的內容。"
+        }
+      },
       "MeasureKind": {
         "label": {
           "MEASURE_KIND_ACCOUNT_SUSPENSION": "停權",

@@ -132,7 +132,7 @@ func (r *repostPosts) release(id uuid.UUID) {
 		r.t.Fatal(err)
 	}
 	if _, err := moderationOf(r.m).ResolveMatchReview(context.Background(), moderation.ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: moderation.MatchReviewRelease,
+		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: moderation.MatchReviewRelease, Correction: moderation.CorrectionInput{Reason: moderation.CorrectionNoViolation},
 	}); err != nil {
 		r.t.Fatal(err)
 	}
@@ -353,5 +353,63 @@ func TestPostWritesFailWithoutTheNamedSubscriber(t *testing.T) {
 	}
 	if got := f.count(`SELECT count(*) FROM social.posts WHERE store_id = $1`, storeID); got != 0 {
 		t.Fatalf("失敗的發布留下 %d 篇貼文", got)
+	}
+}
+
+func TestLiftingAPostTakedownThatCascadesAProductKeepsTheLockOrderOnRematch(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	r := newRepostPosts(t)
+	other := r.post(r.accountID, r.storeID)
+	r.fingerprint(other.ID, 24)
+	r.takedown(r.storeID, other)
+	p := r.repost(10)
+	r.screen(r.args(p))
+	sanctions := moderationOf(r.m)
+	var reviewID uuid.UUID
+	var version int64
+	if err := r.d.Pool().QueryRow(ctx, `SELECT id, version FROM moderation.match_reviews WHERE content_id = $1 AND status = 'OPEN'`, p).Scan(&reviewID, &version); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sanctions.ResolveMatchReview(ctx, chosenConfirmation(t, r.m.Social, r.m.Catalog, sanctions, moderation.ResolveMatchReviewInput{
+		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: moderation.MatchReviewConfirm, Category: policy.Counterfeit,
+	})); err != nil {
+		t.Fatal(err)
+	}
+	var measureID, findingID uuid.UUID
+	if err := r.d.Pool().QueryRow(ctx, `SELECT m.id, m.lead_finding_id FROM moderation.measures m JOIN moderation.measure_contents c ON c.measure_id = m.id WHERE c.content_id = $1 AND m.status = 'ENFORCED'`, p).Scan(&measureID, &findingID); err != nil {
+		t.Fatal(err)
+	}
+	product := r.product(r.accountID, r.storeID)
+	cascaded, err := sanctions.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
+		AdminID: 7, StoreID: r.storeID, Kind: moderation.MeasureContentTakedown, Statement: "商品下架", Note: "內部紀錄",
+		Violation: &moderation.ViolationBasis{CitedFindingIDs: []uuid.UUID{findingID}},
+		Takedown:  &moderation.ContentTakedown{Contents: withImages(sanctions, []moderation.TakedownContent{{ContentRef: product}})},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	current, err := sanctions.CurrentMeasure(ctx, measureID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	samples, err := sanctions.SameImageSamples(ctx, moderation.SameImageSubject{MeasureID: measureID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	correction := moderation.CorrectionInput{Reason: moderation.CorrectionWrongSample}
+	for _, sample := range samples {
+		correction.SeenSampleIDs = append(correction.SeenSampleIDs, sample.SampleID)
+	}
+	if _, err := sanctions.RevokeMeasure(ctx, moderation.RevokeMeasureInput{Action: "test",
+		MeasureID: measureID, ExpectedVersion: current.Version, AdminID: 7, Reason: moderation.RevokeAdminCorrection, RevokeFindings: true, Correction: correction,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if n := r.count(`SELECT count(*) FROM moderation.measures WHERE id = $1 AND status = 'ENFORCED'`, cascaded.Measure.ID); n != 0 {
+		t.Fatalf("引用認定的商品下架要一併撤銷：%d", n)
+	}
+	if n := r.count(`SELECT count(*) FROM moderation.measure_contents WHERE content_id = $1 AND measure_status = 'ENFORCED' AND measure_id <> $2`, p, measureID); n != 1 {
+		t.Fatalf("貼文要換成另一張違規圖的下架：%d", n)
 	}
 }

@@ -115,6 +115,15 @@ const (
 	// ModerationAdminServiceResolveMatchReviewProcedure is the fully-qualified name of the
 	// ModerationAdminService's ResolveMatchReview RPC.
 	ModerationAdminServiceResolveMatchReviewProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ResolveMatchReview"
+	// ModerationAdminServiceListSameImageSamplesProcedure is the fully-qualified name of the
+	// ModerationAdminService's ListSameImageSamples RPC.
+	ModerationAdminServiceListSameImageSamplesProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ListSameImageSamples"
+	// ModerationAdminServiceReactivateSamplesProcedure is the fully-qualified name of the
+	// ModerationAdminService's ReactivateSamples RPC.
+	ModerationAdminServiceReactivateSamplesProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ReactivateSamples"
+	// ModerationAdminServiceGetSampleCorrectionStatsProcedure is the fully-qualified name of the
+	// ModerationAdminService's GetSampleCorrectionStats RPC.
+	ModerationAdminServiceGetSampleCorrectionStatsProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/GetSampleCorrectionStats"
 	// ModerationAdminServiceGetTakedownImagesProcedure is the fully-qualified name of the
 	// ModerationAdminService's GetTakedownImages RPC.
 	ModerationAdminServiceGetTakedownImagesProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/GetTakedownImages"
@@ -212,6 +221,9 @@ type ModerationAdminServiceClient interface {
 	GetMeasure(context.Context, *connect.Request[v1alpha1.GetMeasureRequest]) (*connect.Response[v1alpha1.GetMeasureResponse], error)
 	GetMatchReview(context.Context, *connect.Request[v1alpha1.GetMatchReviewRequest]) (*connect.Response[v1alpha1.GetMatchReviewResponse], error)
 	ResolveMatchReview(context.Context, *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error)
+	ListSameImageSamples(context.Context, *connect.Request[v1alpha1.ListSameImageSamplesRequest]) (*connect.Response[v1alpha1.ListSameImageSamplesResponse], error)
+	ReactivateSamples(context.Context, *connect.Request[v1alpha1.ReactivateSamplesRequest]) (*connect.Response[v1alpha1.ReactivateSamplesResponse], error)
+	GetSampleCorrectionStats(context.Context, *connect.Request[v1alpha1.GetSampleCorrectionStatsRequest]) (*connect.Response[v1alpha1.GetSampleCorrectionStatsResponse], error)
 	GetTakedownImages(context.Context, *connect.Request[v1alpha1.GetTakedownImagesRequest]) (*connect.Response[v1alpha1.GetTakedownImagesResponse], error)
 	// ListMeasures 列出措施，新到舊。收件匣的排序，優先序是 review_due 是 true 時依 review_by 舊到新，其次 request_state 是 PENDING
 	// 時依請求（申覆與解除請求合在同一個收件匣）提出時間舊到新；篩選條件可以組合，其餘條件都是 AND。
@@ -434,6 +446,26 @@ func NewModerationAdminServiceClient(httpClient connect.HTTPClient, baseURL stri
 			connect.WithSchema(moderationAdminServiceMethods.ByName("ResolveMatchReview")),
 			connect.WithClientOptions(opts...),
 		),
+		listSameImageSamples: connect.NewClient[v1alpha1.ListSameImageSamplesRequest, v1alpha1.ListSameImageSamplesResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceListSameImageSamplesProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ListSameImageSamples")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		reactivateSamples: connect.NewClient[v1alpha1.ReactivateSamplesRequest, v1alpha1.ReactivateSamplesResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceReactivateSamplesProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ReactivateSamples")),
+			connect.WithClientOptions(opts...),
+		),
+		getSampleCorrectionStats: connect.NewClient[v1alpha1.GetSampleCorrectionStatsRequest, v1alpha1.GetSampleCorrectionStatsResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceGetSampleCorrectionStatsProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("GetSampleCorrectionStats")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		getTakedownImages: connect.NewClient[v1alpha1.GetTakedownImagesRequest, v1alpha1.GetTakedownImagesResponse](
 			httpClient,
 			baseURL+ModerationAdminServiceGetTakedownImagesProcedure,
@@ -548,6 +580,9 @@ type moderationAdminServiceClient struct {
 	getMeasure                  *connect.Client[v1alpha1.GetMeasureRequest, v1alpha1.GetMeasureResponse]
 	getMatchReview              *connect.Client[v1alpha1.GetMatchReviewRequest, v1alpha1.GetMatchReviewResponse]
 	resolveMatchReview          *connect.Client[v1alpha1.ResolveMatchReviewRequest, v1alpha1.ResolveMatchReviewResponse]
+	listSameImageSamples        *connect.Client[v1alpha1.ListSameImageSamplesRequest, v1alpha1.ListSameImageSamplesResponse]
+	reactivateSamples           *connect.Client[v1alpha1.ReactivateSamplesRequest, v1alpha1.ReactivateSamplesResponse]
+	getSampleCorrectionStats    *connect.Client[v1alpha1.GetSampleCorrectionStatsRequest, v1alpha1.GetSampleCorrectionStatsResponse]
 	getTakedownImages           *connect.Client[v1alpha1.GetTakedownImagesRequest, v1alpha1.GetTakedownImagesResponse]
 	listMeasures                *connect.Client[v1alpha1.ListMeasuresRequest, v1alpha1.ListMeasuresResponse]
 	updateMeasure               *connect.Client[v1alpha1.UpdateMeasureRequest, v1alpha1.UpdateMeasureResponse]
@@ -699,6 +734,23 @@ func (c *moderationAdminServiceClient) ResolveMatchReview(ctx context.Context, r
 	return c.resolveMatchReview.CallUnary(ctx, req)
 }
 
+// ListSameImageSamples calls
+// hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListSameImageSamples.
+func (c *moderationAdminServiceClient) ListSameImageSamples(ctx context.Context, req *connect.Request[v1alpha1.ListSameImageSamplesRequest]) (*connect.Response[v1alpha1.ListSameImageSamplesResponse], error) {
+	return c.listSameImageSamples.CallUnary(ctx, req)
+}
+
+// ReactivateSamples calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.ReactivateSamples.
+func (c *moderationAdminServiceClient) ReactivateSamples(ctx context.Context, req *connect.Request[v1alpha1.ReactivateSamplesRequest]) (*connect.Response[v1alpha1.ReactivateSamplesResponse], error) {
+	return c.reactivateSamples.CallUnary(ctx, req)
+}
+
+// GetSampleCorrectionStats calls
+// hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetSampleCorrectionStats.
+func (c *moderationAdminServiceClient) GetSampleCorrectionStats(ctx context.Context, req *connect.Request[v1alpha1.GetSampleCorrectionStatsRequest]) (*connect.Response[v1alpha1.GetSampleCorrectionStatsResponse], error) {
+	return c.getSampleCorrectionStats.CallUnary(ctx, req)
+}
+
 // GetTakedownImages calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetTakedownImages.
 func (c *moderationAdminServiceClient) GetTakedownImages(ctx context.Context, req *connect.Request[v1alpha1.GetTakedownImagesRequest]) (*connect.Response[v1alpha1.GetTakedownImagesResponse], error) {
 	return c.getTakedownImages.CallUnary(ctx, req)
@@ -822,6 +874,9 @@ type ModerationAdminServiceHandler interface {
 	GetMeasure(context.Context, *connect.Request[v1alpha1.GetMeasureRequest]) (*connect.Response[v1alpha1.GetMeasureResponse], error)
 	GetMatchReview(context.Context, *connect.Request[v1alpha1.GetMatchReviewRequest]) (*connect.Response[v1alpha1.GetMatchReviewResponse], error)
 	ResolveMatchReview(context.Context, *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error)
+	ListSameImageSamples(context.Context, *connect.Request[v1alpha1.ListSameImageSamplesRequest]) (*connect.Response[v1alpha1.ListSameImageSamplesResponse], error)
+	ReactivateSamples(context.Context, *connect.Request[v1alpha1.ReactivateSamplesRequest]) (*connect.Response[v1alpha1.ReactivateSamplesResponse], error)
+	GetSampleCorrectionStats(context.Context, *connect.Request[v1alpha1.GetSampleCorrectionStatsRequest]) (*connect.Response[v1alpha1.GetSampleCorrectionStatsResponse], error)
 	GetTakedownImages(context.Context, *connect.Request[v1alpha1.GetTakedownImagesRequest]) (*connect.Response[v1alpha1.GetTakedownImagesResponse], error)
 	// ListMeasures 列出措施，新到舊。收件匣的排序，優先序是 review_due 是 true 時依 review_by 舊到新，其次 request_state 是 PENDING
 	// 時依請求（申覆與解除請求合在同一個收件匣）提出時間舊到新；篩選條件可以組合，其餘條件都是 AND。
@@ -1039,6 +1094,26 @@ func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ..
 		connect.WithSchema(moderationAdminServiceMethods.ByName("ResolveMatchReview")),
 		connect.WithHandlerOptions(opts...),
 	)
+	moderationAdminServiceListSameImageSamplesHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceListSameImageSamplesProcedure,
+		svc.ListSameImageSamples,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ListSameImageSamples")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceReactivateSamplesHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceReactivateSamplesProcedure,
+		svc.ReactivateSamples,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ReactivateSamples")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceGetSampleCorrectionStatsHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceGetSampleCorrectionStatsProcedure,
+		svc.GetSampleCorrectionStats,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("GetSampleCorrectionStats")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	moderationAdminServiceGetTakedownImagesHandler := connect.NewUnaryHandler(
 		ModerationAdminServiceGetTakedownImagesProcedure,
 		svc.GetTakedownImages,
@@ -1175,6 +1250,12 @@ func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ..
 			moderationAdminServiceGetMatchReviewHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceResolveMatchReviewProcedure:
 			moderationAdminServiceResolveMatchReviewHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceListSameImageSamplesProcedure:
+			moderationAdminServiceListSameImageSamplesHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceReactivateSamplesProcedure:
+			moderationAdminServiceReactivateSamplesHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceGetSampleCorrectionStatsProcedure:
+			moderationAdminServiceGetSampleCorrectionStatsHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceGetTakedownImagesProcedure:
 			moderationAdminServiceGetTakedownImagesHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceListMeasuresProcedure:
@@ -1308,6 +1389,18 @@ func (UnimplementedModerationAdminServiceHandler) GetMatchReview(context.Context
 
 func (UnimplementedModerationAdminServiceHandler) ResolveMatchReview(context.Context, *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ResolveMatchReview is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ListSameImageSamples(context.Context, *connect.Request[v1alpha1.ListSameImageSamplesRequest]) (*connect.Response[v1alpha1.ListSameImageSamplesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListSameImageSamples is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ReactivateSamples(context.Context, *connect.Request[v1alpha1.ReactivateSamplesRequest]) (*connect.Response[v1alpha1.ReactivateSamplesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ReactivateSamples is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) GetSampleCorrectionStats(context.Context, *connect.Request[v1alpha1.GetSampleCorrectionStatsRequest]) (*connect.Response[v1alpha1.GetSampleCorrectionStatsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetSampleCorrectionStats is not implemented"))
 }
 
 func (UnimplementedModerationAdminServiceHandler) GetTakedownImages(context.Context, *connect.Request[v1alpha1.GetTakedownImagesRequest]) (*connect.Response[v1alpha1.GetTakedownImagesResponse], error) {

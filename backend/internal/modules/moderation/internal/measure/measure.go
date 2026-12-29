@@ -3,6 +3,7 @@ package measure
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 	"uuid"
 
@@ -42,6 +43,9 @@ type Content interface {
 	OpenMatchReview(context.Context, contentaction.ReviewOpening) error
 	CloseMatchReview(context.Context, contentaction.ReviewClosing) error
 	RegisterViolatingImages(context.Context, contentaction.SampleRegistration) (int, error)
+	MatchContent(context.Context, contentkind.ContentRef, []uuid.UUID) (contentmatch.ContentHit, error)
+	FreezeMatched(context.Context, contentkind.ContentRef, string) (contentkind.EvidenceSnapshotRef, bool, error)
+	SnapshotPrints(context.Context, contentkind.EvidenceSnapshotRef, contentkind.ContentRef, int64) ([]contentaction.ImagePrint, error)
 }
 
 type Calendar interface {
@@ -57,7 +61,15 @@ type ContentMatch interface {
 	MatchEventByID(context.Context, uuid.UUID) (contentmatch.MatchEvent, error)
 	RecordRelease(context.Context, uuid.UUID) error
 	SampleScope(context.Context, uuid.UUID) (contentmatch.SampleScope, error)
-	SampleExists(context.Context, uuid.UUID) (bool, error)
+	SampleActive(context.Context, uuid.UUID) (bool, error)
+	SameImageSamples(context.Context, contentmatch.MatchEvent, []int64) (contentmatch.SameImageSamples, error)
+	SamplesDisabledBy(context.Context, uuid.UUID) ([]contentmatch.Sample, error)
+	SampleIDsOfMeasures(context.Context, []uuid.UUID) ([]uuid.UUID, error)
+	DisableSamples(context.Context, []uuid.UUID, uuid.UUID) (int64, error)
+	EnableSamples(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	RecordClearance(context.Context, contentmatch.Clearance) error
+	WithdrawClearance(context.Context, uuid.UUID, int64) error
+	PriorClearances(context.Context, int64) ([]contentmatch.PriorClearance, error)
 }
 
 type Deps struct {
@@ -75,6 +87,7 @@ type Deps struct {
 	Payment      StoreClosures
 	Content      Content
 	Preservation *preservation.Module
+	Logger       *slog.Logger
 }
 
 type StoreClosures interface {
@@ -89,6 +102,9 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
 	return &Service{d: d, pres: d.Preservation, retain: retain.New(d.DB, d.Now, d.Preservation)}
 }
 

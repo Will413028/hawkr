@@ -7,8 +7,12 @@ import {
 	createRouterTransport,
 	type Transport,
 } from "@connectrpc/connect";
-import { BadRequestSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import {
+	BadRequestSchema,
+	ErrorInfoSchema,
+} from "@hawkr/api/gen/google/rpc/error_details_pb";
+import {
+	LiftReason,
 	MatchReviewDecision,
 	MatchReviewStatus,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
@@ -78,6 +82,14 @@ function dialogButton(text: string): Element {
 	return button;
 }
 
+function radio(label: string): Element {
+	const input = [...dom.window.document.querySelectorAll("[role=dialog] label")]
+		.find((l) => l.textContent === label)
+		?.querySelector("input");
+	assert.ok(input, `對話框裡找不到「${label}」`);
+	return input;
+}
+
 let current: { unmount: () => Promise<void> } | undefined;
 
 async function openPage(transport: Transport) {
@@ -109,6 +121,7 @@ test("放行：送出 RELEASE 與註記，成功後關閉對話框並提示", as
 	m.queryClient.setQueryData(["products", "detail", "p1"], { id: "p1" });
 	await click("放行");
 	await typeNote("不同商品");
+	await clickElement(radio("這件沒有違規"));
 	await click("確認放行");
 	await until(() => bodyText().includes("已送出判定"), "成功提示");
 	assert.equal(sent.length, 1);
@@ -161,6 +174,7 @@ test("版本衝突而重讀後已結案：關閉對話框並提示衝突句", as
 		}),
 	);
 	await click("放行");
+	await clickElement(radio("這件沒有違規"));
 	await click("確認放行");
 	await until(
 		() => bodyText().includes("這筆待審剛被其他人更新"),
@@ -231,6 +245,7 @@ test("放行不顯示違規圖片，也不送版本與選擇", async () => {
 	);
 	await click("放行");
 	assert.ok(!bodyText().includes("沒有違規圖片"));
+	await clickElement(radio("這件沒有違規"));
 	await clickElement(dialogButton("確認放行"));
 	await until(() => sent.length === 1, "ResolveMatchReview 的請求");
 	assert.equal(sent[0]?.violatingImages, undefined);
@@ -264,4 +279,145 @@ test("確認時內容的圖片已經不同：重讀待審、清空選擇並提�
 	);
 	assert.equal(sent.length, 1);
 	assert.equal(contentBox().checked, false);
+});
+
+const SAMPLE = (id: string) => ({ id, storeName: "小農" });
+
+function liftTransport(opts: {
+	lists: string[][];
+	resolve: (req: Req) => unknown;
+}): Transport {
+	let reads = 0;
+	return createRouterTransport(({ service }) => {
+		service(ModerationAdminService, {
+			getMatchReview: () => ({ review: OPEN }),
+			listSameImageSamples: () => ({
+				samples:
+					opts.lists[Math.min(reads++, opts.lists.length - 1)].map(SAMPLE),
+			}),
+			resolveMatchReview: (req: Req) => opts.resolve(req),
+		} as never);
+	});
+}
+
+const confirmButton = () => dialogButton("確認放行") as HTMLButtonElement;
+const sameImageBox = () =>
+	radio("我確認以上都是同一張沒有問題的圖") as HTMLInputElement;
+
+test("放行：沒選解除原因不能送出；樣本錯了要勾選確認，送出看到的樣本 ID", async () => {
+	const sent: Req[] = [];
+	await openPage(
+		liftTransport({
+			lists: [["a", "b"]],
+			resolve: (req) => {
+				sent.push(req);
+				return { review: { ...OPEN, status: MatchReviewStatus.RELEASED } };
+			},
+		}),
+	);
+	await click("放行");
+	assert.equal(confirmButton().disabled, true, "沒選原因");
+	await clickElement(radio("樣本錯了"));
+	await until(() => bodyText().includes("我確認以上都是"), "樣本清單");
+	assert.equal(confirmButton().disabled, true, "沒勾確認");
+	await clickElement(sameImageBox());
+	await clickElement(confirmButton());
+	await until(() => sent.length === 1, "ResolveMatchReview 的請求");
+	const correction = sent[0]?.correction as {
+		reason: LiftReason;
+		seenSampleIds: string[];
+	};
+	assert.equal(correction.reason, LiftReason.WRONG_SAMPLE);
+	assert.deepEqual(correction.seenSampleIds, ["a", "b"]);
+});
+
+test("放行：樣本清單衝突後顯示提示、重讀清單並取消勾選", async () => {
+	await openPage(
+		liftTransport({
+			lists: [["a"], ["a", "b"]],
+			resolve: () => {
+				throw new ConnectError("raw", Code.Aborted, undefined, [
+					{
+						desc: ErrorInfoSchema,
+						value: {
+							reason: "VERSION_CONFLICT",
+							domain: "hawkr",
+							metadata: {},
+						},
+					},
+					{
+						desc: BadRequestSchema,
+						value: {
+							fieldViolations: [{ field: "correction.seen_sample_ids" }],
+						},
+					},
+				]);
+			},
+		}),
+	);
+	await click("放行");
+	await clickElement(radio("樣本錯了"));
+	await until(() => bodyText().includes("我確認以上都是"), "樣本清單");
+	await clickElement(sameImageBox());
+	await clickElement(confirmButton());
+	await until(
+		() => bodyText().includes("樣本清單已變更，請重新確認。"),
+		"衝突提示",
+	);
+	await until(() => bodyText().includes("要停用的樣本 2"), "清單重讀");
+	assert.equal(sameImageBox().checked, false);
+	assert.equal(confirmButton().disabled, true);
+});
+
+test("放行：讀不到圖片的樣本仍列出並標示圖片無法取得", async () => {
+	await openPage(liftTransport({ lists: [["s1"]], resolve: () => ({}) }));
+	await click("放行");
+	await clickElement(radio("樣本錯了"));
+	await until(
+		() => bodyText().includes("要停用的樣本 1：圖片已無法取得"),
+		"無法取得的樣本",
+	);
+	assert.ok(sameImageBox());
+});
+
+test("沒有處分的待審判樣本錯了之後，頁面列出紀錄並可重新啟用", async () => {
+	const sent: Req[] = [];
+	await openPage(
+		createRouterTransport(({ service }) => {
+			service(ModerationAdminService, {
+				getMatchReview: () => ({
+					review: { ...OPEN, status: MatchReviewStatus.RELEASED },
+					sampleCorrections: [{ id: "c1", canReactivate: true }],
+				}),
+				reactivateSamples: (req: Req) => {
+					sent.push(req);
+					return {};
+				},
+			} as never);
+		}),
+	);
+	await click("重新啟用樣本");
+	await until(() => sent.length === 1, "ReactivateSamples 的請求");
+	assert.equal(sent[0]?.correctionId, "c1");
+});
+
+test("放行：樣本已不存在時說明只會記住，不要求勾選", async () => {
+	const sent: Req[] = [];
+	await openPage(
+		liftTransport({
+			lists: [[]],
+			resolve: (req) => {
+				sent.push(req);
+				return { review: { ...OPEN, status: MatchReviewStatus.RELEASED } };
+			},
+		}),
+	);
+	await click("放行");
+	await clickElement(radio("樣本錯了"));
+	await until(
+		() => bodyText().includes("樣本已不存在，只會記住這張圖沒有問題。"),
+		"空清單說明",
+	);
+	await clickElement(confirmButton());
+	await until(() => sent.length === 1, "ResolveMatchReview 的請求");
 });

@@ -3,7 +3,7 @@ import { Code } from "@connectrpc/connect";
 import type { CollectionKind } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
 import type { ContactRevealReason } from "@hawkr/api/gen/hawkr/admin/common/v1alpha1/contact_reveal_pb";
 import type { AuditOrigin, AuthorizationAction, AuthorizationSource, AuthorizationStatusFilter, GrantOutcome, PreflightDenial } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
-import type { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import type { CorrectionEntry, LiftReason, MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import type { ReportMark } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import type { RecipientRevealReason } from "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb";
 import type { AssistantTool } from "@hawkr/api/gen/hawkr/assistant/v1alpha1/assistant_pb";
@@ -66,6 +66,13 @@ export type UiTextKey =
 	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_DELEGABLE"
 	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_OPERABLE"
 	| "admin.moderation.CaseReport.outcome_unset"
+	| "admin.moderation.CorrectionEntry.CORRECTION_ENTRY_APPEAL_ACCEPTED"
+	| "admin.moderation.CorrectionEntry.CORRECTION_ENTRY_REVIEW_RELEASE"
+	| "admin.moderation.CorrectionEntry.CORRECTION_ENTRY_REVOKE"
+	| "admin.moderation.LiftReason.LIFT_REASON_NO_VIOLATION"
+	| "admin.moderation.LiftReason.LIFT_REASON_WRONG_SAMPLE"
+	| "admin.moderation.LiftReason.hint.LIFT_REASON_NO_VIOLATION"
+	| "admin.moderation.LiftReason.hint.LIFT_REASON_WRONG_SAMPLE"
 	| "admin.moderation.MeasureKind.label.MEASURE_KIND_ACCOUNT_SUSPENSION"
 	| "admin.moderation.MeasureKind.label.MEASURE_KIND_BUYER_RESTRICTION"
 	| "admin.moderation.MeasureKind.label.MEASURE_KIND_CONTENT_TAKEDOWN"
@@ -823,6 +830,40 @@ export function adminDelegationPreflightDenial(v: PreflightDenial): UiMessage | 
 
 export function adminModerationCaseReportOutcomeUnset(): UiMessage {
 	return { key: "admin.moderation.CaseReport.outcome_unset" };
+}
+
+const ADMIN_MODERATION_CORRECTION_ENTRY: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.moderation.CorrectionEntry.CORRECTION_ENTRY_REVIEW_RELEASE",
+	2: "admin.moderation.CorrectionEntry.CORRECTION_ENTRY_APPEAL_ACCEPTED",
+	3: "admin.moderation.CorrectionEntry.CORRECTION_ENTRY_REVOKE",
+};
+
+export function adminModerationCorrectionEntry(v: CorrectionEntry): UiMessage | undefined {
+	const key = ADMIN_MODERATION_CORRECTION_ENTRY[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ADMIN_MODERATION_LIFT_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.moderation.LiftReason.LIFT_REASON_NO_VIOLATION",
+	2: "admin.moderation.LiftReason.LIFT_REASON_WRONG_SAMPLE",
+};
+
+export function adminModerationLiftReason(v: LiftReason): UiMessage | undefined {
+	const key = ADMIN_MODERATION_LIFT_REASON[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ADMIN_MODERATION_LIFT_REASON_HINT: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.moderation.LiftReason.hint.LIFT_REASON_NO_VIOLATION",
+	2: "admin.moderation.LiftReason.hint.LIFT_REASON_WRONG_SAMPLE",
+};
+
+export function adminModerationLiftReasonHint(v: LiftReason): UiMessage | undefined {
+	const key = ADMIN_MODERATION_LIFT_REASON_HINT[v];
+	if (key === undefined) return undefined;
+	return { key };
 }
 
 const ADMIN_MODERATION_MEASURE_KIND_LABEL: Readonly<Partial<Record<number, UiTextKey>>> = {

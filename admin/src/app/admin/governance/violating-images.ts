@@ -7,6 +7,7 @@ import { documentSrc } from "@/lib/document-src";
 
 export const IMAGE_CHOICE_REQUIRED_TEXT =
 	"請選擇違規圖片，或勾選「沒有違規圖片」。";
+export const CLEARED_BEFORE_TEXT = "先前判定沒有問題";
 export const CONTENT_CHANGED_TEXT = "內容已變更，請重新載入後再處理。";
 
 export interface ViolatingImage {
@@ -14,6 +15,7 @@ export interface ViolatingImage {
 	src: string | undefined;
 	alt: string;
 	repostDetectable: boolean;
+	clearedBefore: boolean;
 }
 
 export interface ImageSelection {
@@ -51,6 +53,7 @@ export function evidenceViolatingImages(
 			src: documentSrc(image.viewUri),
 			alt: image.alt,
 			repostDetectable: image.repostDetectable,
+			clearedBefore: image.previousClearanceTime !== undefined,
 		});
 	}
 	return [...unique.values()];

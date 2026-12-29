@@ -339,7 +339,7 @@ func (s *Service) RegisterViolatingImages(ctx context.Context, in contentaction.
 	}
 	var linkedIDs []int64
 	registered := 0
-	if alignment.Widened {
+	if alignment.Widened || alignment.Reenabled {
 		registered++
 	}
 	linked := false
@@ -368,6 +368,27 @@ func (s *Service) RegisterViolatingImages(ctx context.Context, in contentaction.
 		registered++
 	}
 	return registered, nil
+}
+
+func (s *Service) SnapshotPrints(ctx context.Context, ref contentkind.EvidenceSnapshotRef, productID uuid.UUID, storeID int64) ([]contentaction.ImagePrint, error) {
+	if _, err := s.q(ctx).GetEvidenceSnapshot(ctx, ref.SnapshotID); errors.Is(err, pgx.ErrNoRows) {
+		return nil, apperr.DeveloperOnly(apperr.KindNotFound, "catalog: evidence snapshot is gone")
+	} else if err != nil {
+		return nil, err
+	}
+	_, content, err := s.snapshotOf(ctx, ref, productID, storeID)
+	if err != nil {
+		return nil, err
+	}
+	images := content.Images()
+	prints := make([]contentaction.ImagePrint, len(images))
+	for i, image := range images {
+		prints[i] = contentaction.ImagePrint{AssetID: image.OriginalAssetID, SecureAssetID: image.SecureAssetID, Detectable: image.RepostDetectable()}
+		if image.RepostDetectable() {
+			prints[i].Fingerprint = pdq.Hash(image.PDQHash)
+		}
+	}
+	return prints, nil
 }
 
 func (s *Service) OnMatchReviewOpened(ctx context.Context, event contentaction.ReviewOpening) error {

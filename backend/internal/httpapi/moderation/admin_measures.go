@@ -374,7 +374,15 @@ func (h *Admin) GetMeasure(ctx context.Context, req *connect.Request[adminpb.Get
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&adminpb.GetMeasureResponse{Measure: measure}), nil
+	corrections, err := h.sanctions.SampleCorrections(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	out := &adminpb.GetMeasureResponse{Measure: measure}
+	for _, correction := range corrections {
+		out.SampleCorrections = append(out.SampleCorrections, correctionPB(correction))
+	}
+	return connect.NewResponse(out), nil
 }
 
 func (h *Admin) ListMeasures(ctx context.Context, req *connect.Request[adminpb.ListMeasuresRequest]) (*connect.Response[adminpb.ListMeasuresResponse], error) {
@@ -526,9 +534,14 @@ func (h *Admin) RevokeMeasure(ctx context.Context, req *connect.Request[adminpb.
 	if err != nil {
 		return nil, err
 	}
+	correction, err := correctionInput("correction", req.Msg.GetCorrection())
+	if err != nil {
+		return nil, err
+	}
 	m, err := h.sanctions.RevokeMeasure(ctx, moderation.RevokeMeasureInput{
-		Action:    req.Spec().Procedure,
-		MeasureID: id, AdminID: adminID, ExpectedVersion: version, Reason: rpc.EnumFromProto[moderation.RevokeReason](req.Msg.GetReason()),
+		Correction: correction,
+		Action:     req.Spec().Procedure,
+		MeasureID:  id, AdminID: adminID, ExpectedVersion: version, Reason: rpc.EnumFromProto[moderation.RevokeReason](req.Msg.GetReason()),
 		RevokeFindings: req.Msg.GetRevokeFindings(),
 	})
 	if err != nil {
@@ -584,9 +597,14 @@ func (h *Admin) DecideAppeal(ctx context.Context, req *connect.Request[adminpb.D
 	if err != nil {
 		return nil, err
 	}
+	correction, err := correctionInput("correction", req.Msg.GetCorrection())
+	if err != nil {
+		return nil, err
+	}
 	decided, err := h.sanctions.DecideAppeal(ctx, moderation.DecideAppealInput{
-		Action:    req.Spec().Procedure,
-		RequestID: id, AdminID: adminID, ExpectedVersion: version, Outcome: rpc.EnumFromProto[moderation.RequestState](req.Msg.GetDecision()),
+		Correction: correction,
+		Action:     req.Spec().Procedure,
+		RequestID:  id, AdminID: adminID, ExpectedVersion: version, Outcome: rpc.EnumFromProto[moderation.RequestState](req.Msg.GetDecision()),
 		Reason: req.Msg.GetReason(), RevokeFindings: req.Msg.GetRevokeFindings(),
 	})
 	if err != nil {
@@ -640,7 +658,21 @@ func (h *Admin) GetMatchReview(ctx context.Context, req *connect.Request[adminpb
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&adminpb.GetMatchReviewResponse{Review: view}), nil
+	if review.EvidenceRef != nil {
+		content := contentkind.ContentRef{Kind: review.ContentKind, ID: review.ContentID}
+		if err := h.markSnapshotCleared(ctx, *review.EvidenceRef, content, review.StoreID, view.GetContentSnapshot().GetImages()); err != nil {
+			return nil, err
+		}
+	}
+	corrections, err := h.sanctions.ReviewSampleCorrections(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	out := &adminpb.GetMatchReviewResponse{Review: view}
+	for _, correction := range corrections {
+		out.SampleCorrections = append(out.SampleCorrections, correctionPB(correction))
+	}
+	return connect.NewResponse(out), nil
 }
 
 func (h *Admin) ResolveMatchReview(ctx context.Context, req *connect.Request[adminpb.ResolveMatchReviewRequest]) (*connect.Response[adminpb.ResolveMatchReviewResponse], error) {
@@ -668,8 +700,12 @@ func (h *Admin) ResolveMatchReview(ctx context.Context, req *connect.Request[adm
 		}
 		seen = &snapshot
 	}
+	correction, err := correctionInput("correction", req.Msg.GetCorrection())
+	if err != nil {
+		return nil, err
+	}
 	result, err := h.sanctions.ResolveMatchReview(ctx, moderation.ResolveMatchReviewInput{
-		Images: choice, SeenSnapshotID: seen,
+		Images: choice, SeenSnapshotID: seen, Correction: correction,
 		Actor: adminaudit.Actor{AdminID: adminID, Action: req.Spec().Procedure}, ReviewID: id, ExpectedVersion: version,
 		Decision: rpc.EnumFromProto[moderation.MatchReviewDecision](req.Msg.GetDecision()), Category: rpc.EnumFromProto[policy.Category](req.Msg.GetCategory()),
 		Severity: rpc.EnumFromProto[moderation.Severity](req.Msg.GetSeverity()), Statement: req.Msg.GetStatement(), Note: req.Msg.GetNote(),

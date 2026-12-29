@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { create } from "@bufbuild/protobuf";
 import {
+	LiftReason,
 	type MatchReview,
 	MatchReviewDecision,
 	MatchReviewSchema,
@@ -63,7 +64,9 @@ test("確認重刊留空時沿用原認定（送 UNSPECIFIED）", () => {
 });
 
 test("放行不帶認定欄位", () => {
-	assert.deepEqual(buildRelease(review(), " 不同商品 "), {
+	const correction = { reason: LiftReason.NO_VIOLATION, seenSampleIds: [] };
+	assert.deepEqual(buildRelease(review(), " 不同商品 ", correction), {
+		correction,
 		id: "mr1",
 		etag: "3",
 		decision: MatchReviewDecision.RELEASE,

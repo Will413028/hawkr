@@ -168,7 +168,7 @@ func (s *Service) RecordMatchEvent(ctx context.Context, in model.MatchEventInput
 		ID: s.newID(), CreatedAt: in.CreatedAt.UTC(), ContentKind: in.ContentKind, ContentID: in.ContentID, Identity: in.Identity,
 		OwnerAccountID: in.OwnerAccountID, BankEntryID: in.Entry.ID, EntryMeasureID: in.Entry.MeasureID,
 		RootMeasureID: in.Entry.RootMeasureID, EntryContentKind: in.Entry.ContentKind, EntryContentID: in.Entry.ContentID,
-		PDQDistance: in.PDQDistance, TitleJaccard: in.TitleJaccard, ContentAssetID: in.ContentAssetID,
+		PDQDistance: in.PDQDistance, TitleJaccard: in.TitleJaccard, ContentAssetID: in.ContentAssetID, EntryFingerprint: in.Entry.Fingerprint,
 	}
 	if event.ID == uuid.Nil() {
 		return model.MatchEvent{}, errors.New("contentmatch: match event ID is required")
@@ -178,7 +178,7 @@ func (s *Service) RecordMatchEvent(ctx context.Context, in model.MatchEventInput
 		ID:             event.ID, CreatedAt: event.CreatedAt, ContentKind: string(event.ContentKind), ContentID: event.ContentID, ContentIdentity: event.Identity,
 		OwnerAccountID: event.OwnerAccountID, BankEntryID: event.BankEntryID, EntryMeasureID: event.EntryMeasureID,
 		RootMeasureID: event.RootMeasureID, EntryContentKind: string(event.EntryContentKind), EntryContentID: event.EntryContentID,
-		PdqDistance: event.PDQDistance, TitleJaccard: event.TitleJaccard,
+		PdqDistance: event.PDQDistance, TitleJaccard: event.TitleJaccard, EntryPdqHash: event.EntryFingerprint[:],
 	}); err != nil {
 		return model.MatchEvent{}, err
 	}
@@ -199,7 +199,7 @@ func (s *Service) MatchEventsByEntryMeasure(ctx context.Context, measureID uuid.
 			ID: row.ID, CreatedAt: row.CreatedAt, ContentKind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID, Identity: row.ContentIdentity,
 			OwnerAccountID: row.OwnerAccountID, BankEntryID: row.BankEntryID, EntryMeasureID: row.EntryMeasureID,
 			RootMeasureID: row.RootMeasureID, EntryContentKind: contentkind.Kind(row.EntryContentKind), EntryContentID: row.EntryContentID,
-			PDQDistance: row.PdqDistance, TitleJaccard: row.TitleJaccard, ContentAssetID: row.ContentAssetID,
+			PDQDistance: row.PdqDistance, TitleJaccard: row.TitleJaccard, ContentAssetID: row.ContentAssetID, EntryFingerprint: fingerprint(row.EntryPdqHash),
 		}
 	}
 	return result, nil
@@ -220,7 +220,7 @@ func (s *Service) MatchEventByID(ctx context.Context, id uuid.UUID) (model.Match
 		ID: row.ID, CreatedAt: row.CreatedAt, ContentKind: contentkind.Kind(row.ContentKind), ContentID: row.ContentID, Identity: row.ContentIdentity,
 		OwnerAccountID: row.OwnerAccountID, BankEntryID: row.BankEntryID, EntryMeasureID: row.EntryMeasureID,
 		RootMeasureID: row.RootMeasureID, EntryContentKind: contentkind.Kind(row.EntryContentKind), EntryContentID: row.EntryContentID,
-		PDQDistance: row.PdqDistance, TitleJaccard: row.TitleJaccard, ContentAssetID: row.ContentAssetID,
+		PDQDistance: row.PdqDistance, TitleJaccard: row.TitleJaccard, ContentAssetID: row.ContentAssetID, EntryFingerprint: fingerprint(row.EntryPdqHash),
 	}, nil
 }
 
@@ -293,13 +293,14 @@ func (s *Service) AlignContentSamples(ctx context.Context, measureID uuid.UUID, 
 		var hash pdq.Hash
 		copy(hash[:], row.PdqHash)
 		alignment.Retained = append(alignment.Retained, hash)
+		alignment.Reenabled = alignment.Reenabled || row.DisabledAt != nil
 		alignment.Widened = alignment.Widened || slices.ContainsFunc(kinds, func(k string) bool { return !slices.Contains(row.ApplicableKinds, k) })
 	}
 	return alignment, q.SetContentEntryKinds(ctx, store.SetContentEntryKindsParams{ApplicableKinds: kinds, MeasureID: measureID, ContentKind: string(kind), ContentID: contentID})
 }
 
-func (s *Service) SampleExists(ctx context.Context, entryID uuid.UUID) (bool, error) {
-	return s.queries(ctx).BankEntryExists(ctx, entryID)
+func (s *Service) SampleActive(ctx context.Context, entryID uuid.UUID) (bool, error) {
+	return s.queries(ctx).BankEntryActive(ctx, entryID)
 }
 
 func applicableKinds(own contentkind.Kind, declared []contentkind.Kind) ([]string, error) {
@@ -334,6 +335,12 @@ func (s *Service) SampleScope(ctx context.Context, measureID uuid.UUID) (model.S
 	slices.Sort(scope.Kinds)
 	scope.Kinds = slices.Compact(scope.Kinds)
 	return scope, nil
+}
+
+func fingerprint(raw []byte) pdq.Hash {
+	var hash pdq.Hash
+	copy(hash[:], raw)
+	return hash
 }
 
 func requireWrite(ctx context.Context) error {

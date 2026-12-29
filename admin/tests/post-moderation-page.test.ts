@@ -67,7 +67,7 @@ const takenDownOther = create(AdminPostSchema, {
 	takedownMeasureId: "measure-10",
 });
 
-function setup(rejectCreate?: ConnectError) {
+function setup(rejectCreate?: ConnectError, replacedBy?: string) {
 	const creates: CreateMeasureRequest[] = [];
 	const revokes: RevokeMeasureRequest[] = [];
 	const lists: ListPostsRequest[] = [];
@@ -78,7 +78,16 @@ function setup(rejectCreate?: ConnectError) {
 				lists.push(req);
 				return req.pageToken === "t2"
 					? { posts: [normal], nextPageToken: "" }
-					: { posts: [normal, takenDown, takenDownOther], nextPageToken: "t2" };
+					: {
+							posts: [
+								normal,
+								replacedBy && revokes.length > 0
+									? { ...takenDown, takedownMeasureId: replacedBy }
+									: takenDown,
+								takenDownOther,
+							],
+							nextPageToken: "t2",
+						};
 			},
 		} as never);
 		service(ModerationAdminService, {
@@ -236,6 +245,29 @@ test("恢復：對話框列出措施涵蓋的全部內容並說明會全部恢�
 	const text = bodyText();
 	assert.ok(text.includes("全部 2 則內容"));
 	assert.ok(text.includes("post-2") && text.includes("comment-77"));
+});
+
+test("恢復：撤銷後貼文仍被另一個措施下架時如實提示，不說已恢復", async () => {
+	const { transport, revokes } = setup(undefined, "measure-11");
+	await open(transport);
+	const button = rowButton("被下架的貼文", "恢復");
+	assert.ok(button);
+	await clickElement(button);
+	await until(
+		() => document_has("revoke-measure-reason"),
+		"撤銷對話框載入措施",
+	);
+	await pick("revoke-measure-reason", AdminRevokeReason.ADMIN_CORRECTION);
+	await click("確認撤銷");
+	await until(() => revokes.length === 1, "RevokeMeasure 的請求");
+	await until(
+		() =>
+			bodyText().includes(
+				"已解除原處分，但貼文符合另一張違規圖片，仍維持下架。",
+			),
+		"仍下架的提示",
+	);
+	assert.ok(!bodyText().includes("已恢復貼文"));
 });
 
 function document_has(id: string) {

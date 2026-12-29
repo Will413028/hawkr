@@ -48,6 +48,26 @@ type contentRecorder struct {
 	onOpen    []func(context.Context, contentaction.ReviewOpening) error
 	onRelease []func(context.Context, []contentaction.Release, []contentaction.ReviewClosing) error
 	samples   []contentaction.SampleRegistration
+	hits      map[contentkind.ContentRef]contentmatch.ContentHit
+	prints    map[uuid.UUID][]contentaction.ImagePrint
+	excluded  [][]uuid.UUID
+}
+
+func (r *contentRecorder) MatchContent(_ context.Context, ref contentkind.ContentRef, excluded []uuid.UUID) (contentmatch.ContentHit, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.excluded = append(r.excluded, excluded)
+	return r.hits[ref], nil
+}
+
+func (r *contentRecorder) FreezeMatched(context.Context, contentkind.ContentRef, string) (contentkind.EvidenceSnapshotRef, bool, error) {
+	return contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerCatalog, SnapshotID: uuid.NewV7()}, true, nil
+}
+
+func (r *contentRecorder) SnapshotPrints(_ context.Context, ref contentkind.EvidenceSnapshotRef, _ contentkind.ContentRef, _ int64) ([]contentaction.ImagePrint, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.prints[ref.SnapshotID], nil
 }
 
 func (r *contentRecorder) RegisterViolatingImages(_ context.Context, in contentaction.SampleRegistration) (int, error) {

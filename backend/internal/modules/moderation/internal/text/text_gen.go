@@ -573,6 +573,22 @@ func MeasureContentMatchConfirmStatement() uitext.Message {
 	return uitext.CatalogMessage("moderation.measure.content_match_confirm_statement", uitext.ZhTW, "經人工審核確認，此內容與先前遭下架的內容高度相似，已予以下架。如有異議可提出申覆。")
 }
 
+func MeasureCorrectionNotReactivatable() uitext.Message {
+	return uitext.CatalogMessage("moderation.measure.correction_not_reactivatable", uitext.ZhTW, "這筆紀錄的樣本不能重新啟用。")
+}
+
+func MeasureCorrectionReasonNotAllowed() uitext.Message {
+	return uitext.CatalogMessage("moderation.measure.correction_reason_not_allowed", uitext.ZhTW, "這項操作不需要解除原因。")
+}
+
+func MeasureCorrectionReasonRequired() uitext.Message {
+	return uitext.CatalogMessage("moderation.measure.correction_reason_required", uitext.ZhTW, "請選擇解除原因。")
+}
+
+func MeasureCorrectionSamplesChanged() uitext.Message {
+	return uitext.CatalogMessage("moderation.measure.correction_samples_changed", uitext.ZhTW, "樣本清單已變更，請重新確認。")
+}
+
 func MeasureEndsInPast() uitext.Message {
 	return uitext.CatalogMessage("moderation.measure.ends_in_past", uitext.ZhTW, "結束時間必須晚於現在")
 }

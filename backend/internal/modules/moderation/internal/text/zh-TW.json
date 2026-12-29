@@ -668,6 +668,22 @@
       "message": "經人工審核確認，此內容與先前遭下架的內容高度相似，已予以下架。如有異議可提出申覆。",
       "description": "人工確認低信心內容比對時，未提供自訂理由的預設通知。"
     },
+    "measure.correction_not_reactivatable": {
+      "message": "這筆紀錄的樣本不能重新啟用。",
+      "description": "紀錄不是「樣本錯了」，或已經重新啟用過。"
+    },
+    "measure.correction_reason_not_allowed": {
+      "message": "這項操作不需要解除原因。",
+      "description": "不是解除內容比對衍生的處分，卻帶了解除原因。"
+    },
+    "measure.correction_reason_required": {
+      "message": "請選擇解除原因。",
+      "description": "解除內容比對衍生的處分時沒有選原因。"
+    },
+    "measure.correction_samples_changed": {
+      "message": "樣本清單已變更，請重新確認。",
+      "description": "管理員看過的樣本清單和現在的不同。"
+    },
     "measure.ends_in_past": {
       "message": "結束時間必須晚於現在",
       "description": "措施的結束時間不在未來。"

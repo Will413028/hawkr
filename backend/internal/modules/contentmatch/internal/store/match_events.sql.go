@@ -12,15 +12,61 @@ import (
 	"uuid"
 )
 
+const contentsMatchedByEntries = `-- name: ContentsMatchedByEntries :many
+SELECT DISTINCT content_kind, content_id
+FROM contentmatch.match_events
+WHERE bank_entry_id = ANY($1::uuid[])
+  AND (content_kind, content_id) > ($2::text, $3::uuid)
+ORDER BY content_kind, content_id
+LIMIT $4::int
+`
+
+type ContentsMatchedByEntriesParams struct {
+	EntryIds  []uuid.UUID
+	AfterKind string
+	AfterID   uuid.UUID
+	PageSize  int32
+}
+
+type ContentsMatchedByEntriesRow struct {
+	ContentKind string
+	ContentID   uuid.UUID
+}
+
+func (q *Queries) ContentsMatchedByEntries(ctx context.Context, arg ContentsMatchedByEntriesParams) ([]ContentsMatchedByEntriesRow, error) {
+	rows, err := q.db.Query(ctx, contentsMatchedByEntries,
+		arg.EntryIds,
+		arg.AfterKind,
+		arg.AfterID,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ContentsMatchedByEntriesRow{}
+	for rows.Next() {
+		var i ContentsMatchedByEntriesRow
+		if err := rows.Scan(&i.ContentKind, &i.ContentID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertMatchEvent = `-- name: InsertMatchEvent :exec
 INSERT INTO contentmatch.match_events (
     id, created_at, content_kind, content_id, content_identity, owner_account_id, bank_entry_id,
-    entry_measure_id, root_measure_id, entry_content_kind, entry_content_id, pdq_distance, title_jaccard, content_asset_id
+    entry_measure_id, root_measure_id, entry_content_kind, entry_content_id, pdq_distance, title_jaccard, content_asset_id, entry_pdq_hash
 )
 VALUES (
     $1, $2, $3, $4, $5, $6, $7,
     $8, $9, $10, $11, $12, $13,
-    $14
+    $14, $15
 )
 `
 
@@ -39,6 +85,7 @@ type InsertMatchEventParams struct {
 	PdqDistance      int16
 	TitleJaccard     float64
 	ContentAssetID   uuid.UUID
+	EntryPdqHash     []byte
 }
 
 func (q *Queries) InsertMatchEvent(ctx context.Context, arg InsertMatchEventParams) error {
@@ -57,13 +104,14 @@ func (q *Queries) InsertMatchEvent(ctx context.Context, arg InsertMatchEventPara
 		arg.PdqDistance,
 		arg.TitleJaccard,
 		arg.ContentAssetID,
+		arg.EntryPdqHash,
 	)
 	return err
 }
 
 const matchEventByID = `-- name: MatchEventByID :one
 SELECT id, created_at, content_kind, content_id, content_identity, owner_account_id, bank_entry_id,
-       entry_measure_id, root_measure_id, entry_content_kind, entry_content_id, pdq_distance, title_jaccard, content_asset_id
+       entry_measure_id, root_measure_id, entry_content_kind, entry_content_id, pdq_distance, title_jaccard, content_asset_id, entry_pdq_hash
 FROM contentmatch.match_events
 WHERE id = $1
 `
@@ -86,13 +134,14 @@ func (q *Queries) MatchEventByID(ctx context.Context, id uuid.UUID) (Contentmatc
 		&i.PdqDistance,
 		&i.TitleJaccard,
 		&i.ContentAssetID,
+		&i.EntryPdqHash,
 	)
 	return i, err
 }
 
 const matchEventsByEntryMeasure = `-- name: MatchEventsByEntryMeasure :many
 SELECT id, created_at, content_kind, content_id, content_identity, owner_account_id, bank_entry_id,
-       entry_measure_id, root_measure_id, entry_content_kind, entry_content_id, pdq_distance, title_jaccard, content_asset_id
+       entry_measure_id, root_measure_id, entry_content_kind, entry_content_id, pdq_distance, title_jaccard, content_asset_id, entry_pdq_hash
 FROM contentmatch.match_events
 WHERE entry_measure_id = $1
 ORDER BY created_at, id
@@ -122,6 +171,7 @@ func (q *Queries) MatchEventsByEntryMeasure(ctx context.Context, entryMeasureID 
 			&i.PdqDistance,
 			&i.TitleJaccard,
 			&i.ContentAssetID,
+			&i.EntryPdqHash,
 		); err != nil {
 			return nil, err
 		}

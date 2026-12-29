@@ -251,6 +251,7 @@ message Measure {
   string revoked_cascade_from_measure_id = 46 [(google.api.field_behavior) = OUTPUT_ONLY];
   bool cancel_unshipped_orders = 47 [(google.api.field_behavior) = OUTPUT_ONLY];
   string buyer_id = 48 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool lift_reason_required = 49 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message MeasureContentBody {
@@ -464,6 +465,7 @@ message TakedownImage {
   hawkr.common.v1alpha1.Image image = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   string alt = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   bool repost_detectable = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp previous_clearance_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // TerminationInput 是終止合作（賣家合作條款第 21.2、21.3 條）的事由與依據。措施的依據（Measure.basis）由伺服器推導：有 violation 是 VIOLATION，
@@ -510,6 +512,7 @@ message GetMeasureRequest {
 
 message GetMeasureResponse {
   Measure measure = 1;
+  repeated SampleCorrection sample_corrections = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message GetMatchReviewRequest {
@@ -518,6 +521,7 @@ message GetMatchReviewRequest {
 
 message GetMatchReviewResponse {
   MatchReview review = 1;
+  repeated SampleCorrection sample_corrections = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message ResolveMatchReviewRequest {
@@ -530,6 +534,7 @@ message ResolveMatchReviewRequest {
   string note = 7;
   ViolatingImageSelection violating_images = 8;
   string snapshot_id = 9;
+  LiftCorrection correction = 10;
 }
 
 message ResolveMatchReviewResponse {
@@ -597,6 +602,7 @@ message RevokeMeasureRequest {
   bool revoke_findings = 3;
   // 讀到的措施的 etag。
   string etag = 4 [(google.api.field_behavior) = REQUIRED];
+  LiftCorrection correction = 5;
 }
 
 message RevokeMeasureResponse {
@@ -635,6 +641,7 @@ message DecideAppealRequest {
   // ACCEPTED 時是否一併撤銷這個措施自己建立的認定（並連帶撤銷引用它們的其他措施）；只在措施的 can_revoke_findings 為 true 時可以設，REJECTED 時不可以設，否則回 invalid_argument。
   bool revoke_findings = 4;
   string etag = 5 [(google.api.field_behavior) = REQUIRED];
+  LiftCorrection correction = 6;
 }
 
 message DecideAppealResponse {
@@ -721,4 +728,73 @@ message ListViolationsRequest {
 message ListViolationsResponse {
   repeated Violation violations = 1;
   string next_page_token = 2;
+}
+
+enum LiftReason {
+  LIFT_REASON_UNSPECIFIED = 0;
+  LIFT_REASON_NO_VIOLATION = 1;
+  LIFT_REASON_WRONG_SAMPLE = 2;
+}
+
+enum CorrectionEntry {
+  CORRECTION_ENTRY_UNSPECIFIED = 0;
+  CORRECTION_ENTRY_REVIEW_RELEASE = 1;
+  CORRECTION_ENTRY_APPEAL_ACCEPTED = 2;
+  CORRECTION_ENTRY_REVOKE = 3;
+}
+
+message LiftCorrection {
+  LiftReason reason = 1 [(google.api.field_behavior) = REQUIRED];
+  repeated string seen_sample_ids = 2;
+}
+
+message ListSameImageSamplesRequest {
+  oneof subject {
+    string measure_id = 1;
+    string match_review_id = 2;
+  }
+}
+
+message ListSameImageSamplesResponse {
+  repeated SameImageSample samples = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message SameImageSample {
+  string id = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string source_measure_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string store_id = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string store_name = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.admin.catalog.v1alpha1.EvidenceImage image = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message SampleCorrection {
+  string id = 1 [(google.api.field_behavior) = IDENTIFIER];
+  CorrectionEntry entry = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  LiftReason reason = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 disabled_sample_count = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string created_by_admin_id = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string reactivated_by_admin_id = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp reactivate_time = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool can_reactivate = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ReactivateSamplesRequest {
+  string correction_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message ReactivateSamplesResponse {
+  SampleCorrection sample_correction = 1;
+}
+
+message GetSampleCorrectionStatsRequest {
+  google.protobuf.Timestamp start_time = 1 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.Timestamp end_time = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetSampleCorrectionStatsResponse {
+  int32 lifted_content_match_count = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 wrong_sample_count = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 image_choice_count = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 no_violating_image_count = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }

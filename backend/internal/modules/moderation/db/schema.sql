@@ -751,3 +751,32 @@ CREATE TABLE moderation.measure_linked_reviews (
     PRIMARY KEY (measure_id, account_id),
     CONSTRAINT measure_linked_reviews_admin_check CHECK (reviewed_by_admin_id > 0)
 );
+
+CREATE TABLE moderation.match_corrections (
+    id                  UUID PRIMARY KEY,
+    entry               TEXT NOT NULL,
+    reason              TEXT NOT NULL,
+    match_event_id      UUID NOT NULL,
+    measure_id          UUID REFERENCES moderation.measures (id),
+    match_review_id     UUID REFERENCES moderation.match_reviews (id),
+    disabled_sample_ids UUID[] NOT NULL,
+    clearance_id        UUID,
+    admin_id            BIGINT NOT NULL,
+    created_at          TIMESTAMPTZ NOT NULL,
+    CONSTRAINT match_corrections_entry_check CHECK (entry IN ('REVIEW_RELEASE', 'APPEAL_ACCEPTED', 'REVOKE')),
+    CONSTRAINT match_corrections_reason_check CHECK (reason IN ('NO_VIOLATION', 'WRONG_SAMPLE')),
+    CONSTRAINT match_corrections_subject_check CHECK (num_nonnulls(measure_id, match_review_id) > 0),
+    CONSTRAINT match_corrections_clearance_check CHECK ((reason = 'WRONG_SAMPLE') = (clearance_id IS NOT NULL)),
+    CONSTRAINT match_corrections_disabled_check CHECK (reason = 'WRONG_SAMPLE' OR cardinality(disabled_sample_ids) = 0),
+    CONSTRAINT match_corrections_admin_check CHECK (admin_id > 0)
+);
+CREATE INDEX match_corrections_measure ON moderation.match_corrections (measure_id) WHERE measure_id IS NOT NULL;
+CREATE INDEX match_corrections_review ON moderation.match_corrections (match_review_id) WHERE match_review_id IS NOT NULL;
+CREATE INDEX match_corrections_created ON moderation.match_corrections (created_at);
+
+CREATE TABLE moderation.match_correction_reactivations (
+    correction_id UUID PRIMARY KEY REFERENCES moderation.match_corrections (id),
+    admin_id      BIGINT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL,
+    CONSTRAINT match_correction_reactivations_admin_check CHECK (admin_id > 0)
+);

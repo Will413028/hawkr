@@ -1,9 +1,19 @@
 "use client";
 
-import type { MatchReview } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import type {
+	LiftCorrectionSchema,
+	MatchReview,
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import type { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { useState } from "react";
+import { LiftCorrectionField } from "@/app/admin/governance/LiftCorrectionField";
+import {
+	EMPTY_LIFT_FORM,
+	liftCorrection,
+	liftFormReady,
+} from "@/app/admin/governance/lift-correction";
 import { ViolatingImagesField } from "@/app/admin/governance/ViolatingImagesField";
 import {
 	CONTENT_CHANGED_TEXT,
@@ -29,7 +39,10 @@ interface ResolveMatchReviewDialogProps {
 	mode: "release" | "confirm";
 	review: MatchReview;
 	onClose: () => void;
-	onRelease: (note: string) => Promise<void>;
+	onRelease: (
+		note: string,
+		correction: MessageInitShape<typeof LiftCorrectionSchema>,
+	) => Promise<void>;
 	onConfirm: (form: ConfirmForm) => Promise<void>;
 }
 
@@ -41,6 +54,7 @@ export default function ResolveMatchReviewDialog({
 	onConfirm,
 }: ResolveMatchReviewDialogProps) {
 	const [form, setForm] = useState<ConfirmForm>(EMPTY_CONFIRM_FORM);
+	const [lift, setLift] = useState(EMPTY_LIFT_FORM);
 	const [error, setError] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
 	const confirming = mode === "confirm";
@@ -56,7 +70,7 @@ export default function ResolveMatchReviewDialog({
 	};
 
 	const submit = async () => {
-		if (submitting || problem) return;
+		if (submitting || problem || (!confirming && !liftFormReady(lift))) return;
 		if (images.length > 0 && !hasImageChoice(form.images)) {
 			setError(IMAGE_CHOICE_REQUIRED_TEXT);
 			return;
@@ -65,7 +79,7 @@ export default function ResolveMatchReviewDialog({
 		setSubmitting(true);
 		try {
 			if (confirming) await onConfirm(form);
-			else await onRelease(form.note);
+			else await onRelease(form.note, liftCorrection(lift));
 		} catch (caught) {
 			const text = connectErrorText(caught, fallback);
 			if (text === CONTENT_CHANGED_TEXT) {
@@ -89,7 +103,11 @@ export default function ResolveMatchReviewDialog({
 					<Button
 						variant={confirming ? "danger" : "primary"}
 						onClick={submit}
-						disabled={submitting || problem !== null}
+						disabled={
+							submitting ||
+							problem !== null ||
+							(!confirming && !liftFormReady(lift))
+						}
 					>
 						{submitting ? "送出中…" : confirming ? "確認重刊" : "確認放行"}
 					</Button>
@@ -101,6 +119,18 @@ export default function ResolveMatchReviewDialog({
 					? "確認是重刊：內容會下架（已自動下架的保留）並記下認定。類別與嚴重度留空時沿用原認定。"
 					: "確認不是重刊：已自動下架的會撤銷，內容不再因這筆待審而不能公開。"}
 			</p>
+			{!confirming && (
+				<LiftCorrectionField
+					subject={{ case: "matchReviewId", value: review.id }}
+					value={lift}
+					disabled={submitting}
+					failure={error}
+					onChange={(value) => {
+						setLift(value);
+						if (value.reason !== lift.reason) setError(null);
+					}}
+				/>
+			)}
 			{confirming && (
 				<>
 					<label className="form-label" htmlFor="match-review-category">

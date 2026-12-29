@@ -28,6 +28,7 @@ import {
 	queueKindText,
 	queueStoreText,
 } from "./queue-item";
+import SampleCorrectionStats from "./SampleCorrectionStats";
 import "@/styles/pages/MerchantManagement.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 
@@ -137,6 +138,8 @@ export default function ReviewQueuePage() {
 					</p>
 				</div>
 			</div>
+
+			<SampleCorrectionStats />
 
 			<div className="merchant-toolbar">
 				<select

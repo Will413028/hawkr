@@ -85,7 +85,7 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in sanction.AssessRepost
 	if !repostSourceEnforced(root, entry) {
 		return sanction.AssessRepostResult{Action: sanction.AssessActionNone}, nil
 	}
-	sampled, err := s.d.ContentMatch.SampleExists(ctx, in.Candidate.ID)
+	sampled, err := s.d.ContentMatch.SampleActive(ctx, in.Candidate.ID)
 	if err != nil {
 		return sanction.AssessRepostResult{}, err
 	}
@@ -97,8 +97,10 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in sanction.AssessRepost
 		return sanction.AssessRepostResult{}, err
 	}
 	createInput := sanction.CreateMeasureInput{StoreID: in.StoreID}
-	if err := s.checkTarget(ctx, q, createInput, owner); err != nil {
-		return sanction.AssessRepostResult{}, err
+	if !in.Replacement {
+		if err := s.checkTarget(ctx, q, createInput, owner); err != nil {
+			return sanction.AssessRepostResult{}, err
+		}
 	}
 	activeMeasureID, err := q.ActiveTakedownOfContent(ctx, store.ActiveTakedownOfContentParams{
 		ContentKind: string(in.Content.Kind), ContentID: in.Content.ID,
@@ -143,7 +145,7 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in sanction.AssessRepost
 		created, err := s.createContentMatchInTx(ctx, sanction.CreateContentMatchMeasureInput{
 			MatchEventID: event.ID, StoreID: owner.StoreID, Statement: text.MeasureContentMatchAutoStatement().String(),
 			DerivedFromMeasureID: root.ID, Takedown: sanction.ContentTakedown{Contents: []sanction.TakedownContent{{ContentRef: in.Content, EvidenceRef: in.EvidenceRef}}},
-		}, true)
+		}, true, in.Replacement)
 		if err != nil {
 			return sanction.AssessRepostResult{}, err
 		}
@@ -254,7 +256,7 @@ func (s *Service) LockRepostParties(ctx context.Context, storeID int64, candidat
 	if err != nil || !found || !repostSourceEnforced(root, entry) {
 		return false, err
 	}
-	return s.d.ContentMatch.SampleExists(ctx, candidate.ID)
+	return s.d.ContentMatch.SampleActive(ctx, candidate.ID)
 }
 
 func repostSource(ctx context.Context, q *store.Queries, candidate contentmatch.Candidate) (root, entry store.ModerationMeasure, found bool, err error) {
@@ -414,9 +416,18 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 		if in.Category != "" || in.Severity != "" || statement != nil {
 			return sanction.ResolveMatchReviewResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "finding fields cannot be set when releasing a review item")
 		}
+	} else if err := s.refuseCorrection(in.Correction); err != nil {
+		return sanction.ResolveMatchReviewResult{}, err
 	}
 	var result sanction.ResolveMatchReviewResult
 	err = s.retryScope(ctx, func() error {
+		var lift *liftPlan
+		if in.Decision == sanction.MatchReviewRelease {
+			var err error
+			if lift, err = s.prepareReviewLift(ctx, in.Actor.AdminID, in.Correction, in.ReviewID); err != nil {
+				return err
+			}
+		}
 		return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			q := store.New(s.d.DB.Conn(ctx))
 			row, err := q.MatchReviewByID(ctx, in.ReviewID)
@@ -438,23 +449,30 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 				}
 			}
 			var scope revokeScope
+			var lockedAccounts []int64
+			also := lift.also()
 			if in.Decision == sanction.MatchReviewRelease && row.MeasureID != nil {
-				scope, target, err = s.lockForRevoke(ctx, q, target.ID, true, lockAlso{accounts: []int64{row.AccountID}, measures: []store.ModerationMeasure{source}})
+				also.accounts = append(also.accounts, row.AccountID)
+				also.measures = append(also.measures, source)
+				scope, target, err = s.lockForRevoke(ctx, q, target.ID, true, also)
 				if err != nil {
 					return err
 				}
+				lockedAccounts = scope.lockedAccounts
 			} else {
 				measures := []store.ModerationMeasure{source}
 				if row.MeasureID != nil {
 					measures = append(measures, target)
 				}
-				accounts := []int64{row.AccountID}
+				measures = append(measures, also.measures...)
+				accounts := append([]int64{row.AccountID}, also.accounts...)
 				identity := false
 				for _, m := range measures {
 					accounts = append(accounts, m.AccountID)
 					identity = identity || m.Kind == string(sanction.MeasureTermination)
 				}
-				byID, err := s.lockMeasureScope(ctx, q, sortedUniqueAccounts(accounts), identity, sortedUniqueUUIDs(measureIDs(measures)))
+				lockedAccounts = sortedUniqueAccounts(accounts)
+				byID, err := s.lockMeasureScope(ctx, q, lockedAccounts, identity, sortedUniqueUUIDs(measureIDs(measures)))
 				if err != nil {
 					return err
 				}
@@ -493,7 +511,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 			var resolvedMeasure *sanction.Measure
 			if in.Decision == sanction.MatchReviewRelease {
 				open := lockedReview
-				if err := s.d.ContentMatch.RecordRelease(ctx, open.MatchEventID); err != nil {
+				if err := s.applyLift(ctx, q, lift, lockedAccounts); err != nil {
 					return err
 				}
 				closeReview := func(ctx context.Context) error {
@@ -514,7 +532,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 					if err != nil {
 						return err
 					}
-					revoked, err := s.revoke(ctx, q, plan, target, sanction.MeasureActor{AdminID: &adminID}, sanction.RevokeAdminCorrection, now, &open, ownRows{review: closeReview})
+					revoked, err := s.revoke(ctx, q, plan, target, sanction.MeasureActor{AdminID: &adminID}, sanction.RevokeAdminCorrection, now, &open, lift.hooks(s, ownRows{review: closeReview}))
 					if err != nil {
 						return err
 					}
@@ -524,12 +542,22 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 					}
 					resolvedMeasure = &measure
 				} else {
+					hooks := lift.hooks(s, ownRows{})
 					if err := s.d.Content.CloseMatchReview(ctx, closedNotice(open, sanction.MatchReviewReleased)); err != nil {
+						return err
+					}
+					if err := runOwnRows(ctx, hooks.afterRelease); err != nil {
 						return err
 					}
 					if err := closeReview(ctx); err != nil {
 						return err
 					}
+					if err := runOwnRows(ctx, hooks.after); err != nil {
+						return err
+					}
+				}
+				if err := s.recordCorrection(ctx, q, lift, now); err != nil {
+					return err
 				}
 			} else {
 				if frozen := lockedReview.EvidenceSnapshotID; frozen != nil && (in.SeenSnapshotID == nil || *in.SeenSnapshotID != *frozen) {
@@ -625,7 +653,7 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 			Takedown:             &sanction.ContentTakedown{Contents: []sanction.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentKind, ID: review.ContentID}, EvidenceRef: evidenceRef, Images: in.Images}}},
 			DerivedFromMeasureID: &review.SourceMeasureID, Derivation: &derivation, AutomatedDetection: true,
 			AutomatedDecision: &automatedDecision,
-		}, nil, sanction.MeasureActor{AdminID: &adminID}, false, &lockedStore, nil)
+		}, nil, sanction.MeasureActor{AdminID: &adminID}, false, &lockedStore, nil, false)
 		if err != nil {
 			return nil, err
 		}

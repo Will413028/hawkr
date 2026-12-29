@@ -6,6 +6,7 @@ import {
 	type DecideAppealRequestSchema,
 	type DecideRemediationRequestSchema,
 	type Evidence,
+	type LiftCorrectionSchema,
 	type Measure,
 	type MeasureActionUnavailability,
 	MeasureSchema,
@@ -317,6 +318,7 @@ export interface DecideForm {
 	accept: boolean | null;
 	reason: string;
 	revokeFindings: boolean;
+	correction?: MessageInitShape<typeof LiftCorrectionSchema>;
 }
 
 export function validateDecision(form: DecideForm): string | undefined {
@@ -354,6 +356,9 @@ export function buildDecideAppeal(
 		reason: trimGoSpace(form.reason),
 		revokeFindings:
 			form.accept === true && form.revokeFindings && measure.canRevokeFindings,
+		...(form.accept === true && form.correction
+			? { correction: form.correction }
+			: {}),
 		etag: measure.etag,
 	};
 }
@@ -391,6 +396,7 @@ export function buildRevoke(
 	measure: Measure,
 	reason: AdminRevokeReason,
 	revokeFindings: boolean,
+	correction?: MessageInitShape<typeof LiftCorrectionSchema>,
 ): MessageInitShape<typeof RevokeMeasureRequestSchema> {
 	if (!isRevokeOption(reason)) {
 		throw new Error("revoke reason is not a selectable value");
@@ -399,6 +405,7 @@ export function buildRevoke(
 		id: measure.id,
 		reason,
 		revokeFindings: revokeFindings && measure.canRevokeFindings,
+		...(correction ? { correction } : {}),
 		etag: measure.etag,
 	};
 }

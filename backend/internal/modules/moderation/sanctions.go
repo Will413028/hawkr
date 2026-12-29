@@ -134,6 +134,7 @@ func newSanctions(d sanctionsPorts, content measure.Content) *Sanctions {
 		DB:           d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: d.Seller, Stores: d.Seller, Now: d.Now,
 		Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Payment: d.Payment,
 		Content: content,
+		Logger:  d.Logger,
 	})}
 	s.ends = endnotice.New(endnotice.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Buyer: s.buyers.NotifyEnd, Store: s.measure.NotifyEnd})
 	return s

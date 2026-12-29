@@ -1024,6 +1024,7 @@ type AssessRepostInput struct {
 	PDQDistance    int16
 	TitleJaccard   float64
 	ReviewOnly     bool
+	Replacement    bool
 	ContentAssetID uuid.UUID
 }
 
@@ -1062,6 +1063,7 @@ type ResolveMatchReviewInput struct {
 	Note            string
 	Images          *contentaction.ImageChoice
 	SeenSnapshotID  *uuid.UUID
+	Correction      CorrectionInput
 }
 
 type ResolveMatchReviewResult struct {
@@ -1126,6 +1128,7 @@ type RevokeMeasureInput struct {
 	ExpectedVersion int64
 	Reason          RevokeReason
 	RevokeFindings  bool
+	Correction      CorrectionInput
 }
 
 type ScheduleReviewInput struct {
@@ -1153,6 +1156,7 @@ type DecideAppealInput struct {
 	Outcome         RequestState
 	Reason          string
 	RevokeFindings  bool
+	Correction      CorrectionInput
 }
 
 type RequestRemediationInput struct {

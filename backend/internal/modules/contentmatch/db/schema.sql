@@ -17,6 +17,9 @@ CREATE TABLE contentmatch.bank_entries (
     created_at          TIMESTAMPTZ NOT NULL,
     snapshot_id         UUID NOT NULL,
     asset_id            UUID NOT NULL,
+    disabled_at         TIMESTAMPTZ,
+    disabled_by_correction_id UUID,
+    CONSTRAINT bank_entries_disabled_check CHECK ((disabled_at IS NULL) = (disabled_by_correction_id IS NULL)),
     CONSTRAINT bank_entries_kind_check CHECK (content_kind IN ('PRODUCT', 'POST')),
     CONSTRAINT bank_entries_applicable_kinds_check CHECK (
         cardinality(applicable_kinds) > 0 AND
@@ -50,6 +53,8 @@ CREATE TABLE contentmatch.match_events (
     pdq_distance        SMALLINT NOT NULL,
     title_jaccard       DOUBLE PRECISION NOT NULL,
     content_asset_id    UUID NOT NULL,
+    entry_pdq_hash      BYTEA NOT NULL,
+    CONSTRAINT match_events_entry_hash_check CHECK (octet_length(entry_pdq_hash) = 32),
     CONSTRAINT match_events_kind_check CHECK (content_kind IN ('PRODUCT', 'POST')),
     CONSTRAINT match_events_owner_check CHECK (owner_account_id > 0),
     CONSTRAINT match_events_entry_kind_check CHECK (entry_content_kind IN ('PRODUCT', 'POST')),
@@ -57,6 +62,7 @@ CREATE TABLE contentmatch.match_events (
     CONSTRAINT match_events_title_jaccard_check CHECK (title_jaccard BETWEEN 0 AND 1)
 );
 CREATE INDEX match_events_entry_measure ON contentmatch.match_events (entry_measure_id, created_at, id);
+CREATE INDEX match_events_bank_entry ON contentmatch.match_events (bank_entry_id, content_kind, content_id);
 
 CREATE TABLE contentmatch.match_releases (
     content_kind      TEXT NOT NULL,
@@ -68,3 +74,18 @@ CREATE TABLE contentmatch.match_releases (
     CONSTRAINT match_releases_owner_check CHECK (owner_account_id > 0),
     CONSTRAINT match_releases_kind_check CHECK (content_kind IN ('PRODUCT', 'POST'))
 );
+
+CREATE TABLE contentmatch.image_clearances (
+    id                     UUID PRIMARY KEY,
+    pdq_hash               BYTEA NOT NULL,
+    account_ids            BIGINT[] NOT NULL,
+    admin_id               BIGINT NOT NULL,
+    created_at             TIMESTAMPTZ NOT NULL,
+    withdrawn_at           TIMESTAMPTZ,
+    withdrawn_by_admin_id  BIGINT,
+    CONSTRAINT image_clearances_pdq_hash_check CHECK (octet_length(pdq_hash) = 32),
+    CONSTRAINT image_clearances_accounts_check CHECK (cardinality(account_ids) > 0 AND array_position(account_ids, NULL) IS NULL),
+    CONSTRAINT image_clearances_admin_check CHECK (admin_id > 0),
+    CONSTRAINT image_clearances_withdrawal_check CHECK ((withdrawn_at IS NULL) = (withdrawn_by_admin_id IS NULL))
+);
+CREATE INDEX image_clearances_accounts ON contentmatch.image_clearances USING GIN (account_ids) WHERE withdrawn_at IS NULL;

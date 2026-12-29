@@ -20,7 +20,7 @@ type failingOwner struct {
 	err error
 }
 
-func (o failingOwner) MatchContent(context.Context, uuid.UUID, uuid.UUID) (contentmatch.ContentHit, error) {
+func (o failingOwner) MatchContent(context.Context, uuid.UUID, uuid.UUID, ...uuid.UUID) (contentmatch.ContentHit, error) {
 	return contentmatch.ContentHit{}, o.err
 }
 

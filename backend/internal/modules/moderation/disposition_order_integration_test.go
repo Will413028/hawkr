@@ -110,7 +110,7 @@ func TestReleasingAMatchReviewWhilePayoutRegistrationHoldsTheStoreClosure(t *tes
 		t.Fatalf("終止合作要關閉店家：%s", got.Status)
 	}
 	current := f.measureOf(t, auto.Measure.ID)
-	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: current.ID, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection})
+	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: current.ID, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection, Correction: CorrectionInput{Reason: CorrectionNoViolation}})
 	must(t, err)
 	reopened, err := f.module.GetMatchReview(ctx, child.Review.ID)
 	must(t, err)
@@ -139,7 +139,7 @@ func TestReleasingAMatchReviewWhilePayoutRegistrationHoldsTheStoreClosure(t *tes
 	released := make(chan error, 1)
 	go func() {
 		_, err := f.module.ResolveMatchReview(ctx, ResolveMatchReviewInput{
-			Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reopened.ID, ExpectedVersion: reopened.Version, Decision: MatchReviewRelease,
+			Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reopened.ID, ExpectedVersion: reopened.Version, Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation},
 		})
 		released <- err
 	}()

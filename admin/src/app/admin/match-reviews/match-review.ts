@@ -1,5 +1,6 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import {
+	type LiftCorrectionSchema,
 	type MatchReview,
 	MatchReviewDecision,
 	MatchReviewStatus,
@@ -130,8 +131,10 @@ export function buildConfirm(
 export function buildRelease(
 	review: MatchReview,
 	note: string,
+	correction: MessageInitShape<typeof LiftCorrectionSchema>,
 ): MessageInitShape<typeof ResolveMatchReviewRequestSchema> {
 	return {
+		correction,
 		id: review.id,
 		etag: review.etag,
 		decision: MatchReviewDecision.RELEASE,

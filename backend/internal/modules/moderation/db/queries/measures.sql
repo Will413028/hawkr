@@ -630,3 +630,8 @@ ORDER BY m.buyer_id, m.starts_at, m.id;
 UPDATE moderation.measure_contents
 SET violating_asset_ids = sqlc.arg(asset_ids)::uuid[]
 WHERE measure_id = sqlc.arg(measure_id) AND content_kind = sqlc.arg(content_kind) AND content_id = sqlc.arg(content_id);
+
+-- name: MeasureContentImages :one
+SELECT evidence_owner_kind, evidence_snapshot_id, violating_asset_ids
+FROM moderation.measure_contents
+WHERE measure_id = sqlc.arg(measure_id) AND content_kind = sqlc.arg(content_kind) AND content_id = sqlc.arg(content_id);

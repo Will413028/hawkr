@@ -71,8 +71,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 155 {
-		t.Fatalf("declarations=%d methods=%d，預期 155", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 158 {
+		t.Fatalf("declarations=%d methods=%d，預期 158", got, want)
 	}
 
 	for procedure := range declarations {
@@ -134,7 +134,17 @@ func sharesCreatePermission(a, b string) bool {
 		moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceGetTakedownImagesProcedure,
 	}
-	return slices.Contains(create, a) && slices.Contains(create, b) || slices.Contains(measures, a) && slices.Contains(measures, b)
+	lifts := []string{
+		moderationv1alpha1connect.ModerationAdminServiceRevokeMeasureProcedure,
+		moderationv1alpha1connect.ModerationAdminServiceListSameImageSamplesProcedure,
+		moderationv1alpha1connect.ModerationAdminServiceReactivateSamplesProcedure,
+	}
+	measureReads := []string{
+		moderationv1alpha1connect.ModerationAdminServiceGetMeasureProcedure,
+		moderationv1alpha1connect.ModerationAdminServiceGetSampleCorrectionStatsProcedure,
+	}
+	within := func(group []string) bool { return slices.Contains(group, a) && slices.Contains(group, b) }
+	return within(create) || within(measures) || within(lifts) || within(measureReads)
 }
 
 func TestEachPermissionBelongsToOneMethod(t *testing.T) {
@@ -417,6 +427,7 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 		paymentv1alpha1connect.PaymentAdminServiceSetPaymentDisputeAbsorbedProcedure,
 		orderingv1alpha1connect.OrderingAdminServiceWaiveOrderRefundProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceResolveMatchReviewProcedure,
+		moderationv1alpha1connect.ModerationAdminServiceReactivateSamplesProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceCreateAuthorityOrderProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceCompleteAuthorityOrderProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceExtendAuthorityOrderHoldProcedure,

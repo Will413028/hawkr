@@ -6,7 +6,7 @@
 
 ## 擁有的資料
 
-schema `moderation`（表在 `db/schema.sql`，發布的函式與複合型別在 `db/objects.sql`）：`cases`、`reports`（不存結果）、`report_submissions`、`submission_evidence`、`reporter_daily_counts`、`case_measures`；`measures`、`violations`、`match_reviews`、`authority_orders` 與其附屬表。讀取模型：無。
+schema `moderation`（表在 `db/schema.sql`，發布的函式與複合型別在 `db/objects.sql`）：`cases`、`reports`（不存結果）、`report_submissions`、`submission_evidence`、`reporter_daily_counts`、`case_measures`；`measures`、`violations`、`match_reviews`、`match_corrections`、`match_correction_reactivations`、`authority_orders` 與其附屬表。讀取模型：無。
 
 ## 發布的讀取介面
 

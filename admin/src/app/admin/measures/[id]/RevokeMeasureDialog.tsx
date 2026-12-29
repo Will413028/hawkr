@@ -1,10 +1,18 @@
 "use client";
 
+import type { MessageInitShape } from "@bufbuild/protobuf";
 import {
 	AdminRevokeReason,
+	type LiftCorrectionSchema,
 	type Measure,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import { type ReactNode, useState } from "react";
+import { LiftCorrectionField } from "@/app/admin/governance/LiftCorrectionField";
+import {
+	EMPTY_LIFT_FORM,
+	liftCorrection,
+	liftFormReady,
+} from "@/app/admin/governance/lift-correction";
 import { Button, Dialog } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import { GovernanceNoticeBanner } from "../../merchants/[id]/GovernanceNotice";
@@ -24,6 +32,7 @@ interface RevokeMeasureDialogProps {
 	onConfirm: (
 		reason: AdminRevokeReason,
 		revokeFindings: boolean,
+		correction?: MessageInitShape<typeof LiftCorrectionSchema>,
 	) => Promise<void>;
 }
 
@@ -37,17 +46,22 @@ export default function RevokeMeasureDialog({
 		AdminRevokeReason.UNSPECIFIED,
 	);
 	const [revokeFindings, setRevokeFindings] = useState(false);
+	const [lift, setLift] = useState(EMPTY_LIFT_FORM);
 	const [error, setError] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
 
-	const valid = isRevokeOption(reason);
+	const valid =
+		isRevokeOption(reason) &&
+		(!measure.liftReasonRequired || liftFormReady(lift));
 
 	const submit = async () => {
 		if (submitting || !valid) return;
 		setError(null);
 		setSubmitting(true);
 		try {
-			await onConfirm(reason, revokeFindings);
+			await (measure.liftReasonRequired
+				? onConfirm(reason, revokeFindings, liftCorrection(lift))
+				: onConfirm(reason, revokeFindings));
 		} catch (caught) {
 			setError(
 				connectErrorText(
@@ -121,6 +135,18 @@ export default function RevokeMeasureDialog({
 					/>
 					<span>{DECIDE_REVOKE_FINDINGS_LABEL}</span>
 				</label>
+			)}
+			{measure.liftReasonRequired && (
+				<LiftCorrectionField
+					subject={{ case: "measureId", value: measure.id }}
+					value={lift}
+					disabled={submitting}
+					failure={error}
+					onChange={(value) => {
+						setLift(value);
+						if (value.reason !== lift.reason) setError(null);
+					}}
+				/>
 			)}
 			<GovernanceNoticeBanner
 				notice={error ? { tone: "error", text: error } : null}

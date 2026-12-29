@@ -33,7 +33,7 @@ type switchableMatches struct {
 	high *bool
 }
 
-func (m switchableMatches) Match(context.Context, contentmatch.Content, uuid.UUID) (contentmatch.MatchHit, bool, error) {
+func (m switchableMatches) Match(context.Context, contentmatch.Content, uuid.UUID, ...uuid.UUID) (contentmatch.MatchHit, bool, error) {
 	return contentmatch.MatchHit{Confidence: contentmatch.MatchConfidenceHigh}, *m.high, nil
 }
 

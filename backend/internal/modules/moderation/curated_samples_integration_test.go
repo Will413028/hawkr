@@ -122,7 +122,7 @@ func (w *repostWorld) revokeTakedownOf(postID uuid.UUID) {
 	ctx := context.Background()
 	current, err := w.module.CurrentMeasure(ctx, w.takedownOf(postID))
 	must(w.tt, err)
-	_, err = w.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: current.ID, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection})
+	_, err = w.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: current.ID, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection, Correction: CorrectionInput{Reason: CorrectionNoViolation}})
 	must(w.tt, err)
 }
 

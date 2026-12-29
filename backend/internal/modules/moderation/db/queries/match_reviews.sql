@@ -115,3 +115,16 @@ SET status = 'OPEN',
     updated_at = sqlc.arg(opened_at)
 WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND status = 'CONFIRMED'
 RETURNING *;
+
+-- name: MatchReviewOfMeasure :one
+SELECT * FROM moderation.match_reviews
+WHERE measure_id = sqlc.arg(measure_id)::uuid
+ORDER BY opened_at DESC, id DESC
+LIMIT 1;
+
+-- name: LiveMatchReviewsOfContent :many
+SELECT r.* FROM moderation.match_reviews r
+LEFT JOIN moderation.measures m ON m.id = r.measure_id
+WHERE r.content_kind = sqlc.arg(content_kind)::text AND r.content_id = sqlc.arg(content_id)::uuid
+  AND (r.status = 'OPEN' OR (r.status = 'CONFIRMED' AND m.status = 'ENFORCED'))
+ORDER BY r.opened_at, r.id;
