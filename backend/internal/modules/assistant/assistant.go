@@ -85,7 +85,7 @@ func openBuyerGuard(buyers buyerGuard) adksession.Guard {
 		if err != nil {
 			return err
 		}
-		return buyers.LockNotClosed(ctx, buyerID)
+		return buyers.RequireNotClosed(ctx, buyerID)
 	}
 }
 

@@ -67,10 +67,10 @@ review-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 | 照搬的機制 | 先問「從零設計會怎麼做」 | 結論 |
 |---|---|---|
 | `inactive_authors` 複本表（A6-1c） | 複本的必要條件是「資料庫端存旗標」且「函式只能參照自己的表」；review 只在查詢過濾與寫入把關，沒有存旗標 | 不成立；公開述詞、`own`、`purge` 的查詢 join `buyer.pub_inactive_buyers()`，刪表（`review_drop_inactive_authors`） |
-| `LockAuthor`（`Submit` 沒有可鎖的列，所以用 advisory lock） | buyer 已有 `LockActive`，鎖的是買家列（`FOR KEY SHARE`），lockorder 看得到 | 不成立；`Submit` 的 transaction 第一句 `Buyers.LockActive`，FailedPrecondition 與 NotFound 都翻成 `ReviewAuthorInactive` |
+| `LockAuthor`（`Submit` 沒有可鎖的列，所以用 advisory lock） | buyer 已有 `LockActive`，鎖的是買家列（`FOR KEY SHARE`），lockorder 看得到 | 不成立；`Submit` 的 transaction 第一句 `Buyers.RequireActive`（步驟 12-1 起不上鎖：讀取過濾與 `review.purge_sweep` 已涵蓋晚寫入的列，且沒有要排隊的寫入），FailedPrecondition 與 NotFound 都翻成 `ReviewAuthorInactive` |
 | 刪帳訂閱者只排 job、抹除 job、保底掃描 | 抹除的形狀在 review 自己 | 成立，保留；`Deactivate` 改名 `EnqueuePurge`（只排 job，不要求 transaction），保底掃描讀 `pub_inactive_buyers` 帳號清除與刪帳分開後：保底掃描改讀 `pub_erasable_buyers` |
 | 公開述詞只寫一份（`testdata/public_predicate.sql`） | 一條規則一個定義 | 成立，述詞內容改 join；`TestInactiveBuyersPredicateInlinesThePubFunction` 以 `EXPLAIN` 鎖住內聯 |
-| `AuthorInactive`：`Submit` tx 外的提早檢查 | 必要條件是「被擋的請求不做 Finalize 轉正圖片」 | 成立，保留；tx 內的 `LockActive` 才是正確性保證，提早檢查只省成本 |
+| `AuthorInactive`：`Submit` tx 外的提早檢查 | 必要條件是「被擋的請求不做 Finalize 轉正圖片」 | 成立，保留；tx 內的 `RequireActive` 讀現值，提早檢查只省成本 |
 | `ReviewForReport` 是證據讀取，不給顯示用 | 檢舉的快照要證據欄位（作者、評分、店家回覆、圖片 asset ID），顯示投影有商品圖等，兩者各自演進 | 成立 | 同 | 新增（A6-4b）：可讀規則與 `GetReview` 共用同一個公開可讀述詞與觀看者封鎖（`ReviewForReport` 呼叫同一條讀取路徑，不另寫述詞）；不鎖列、加入呼叫方的 transaction |
 
 觸發條件（改為 buyer 加 `WHERE status <> 'ACTIVE'` 的部分索引；門檻是推測，沒有量測）：`review.purge_sweep` 單輪耗時超過 30 秒，或 `SELECT count(*) FROM buyer.buyers WHERE status <> 'ACTIVE'` 超過 10 萬列。保底掃描從 `pub_inactive_buyers()` 出發逐一 `EXISTS` 評價列（`reviews_buyer` 索引），不加索引（設計 W5 (a)）。
@@ -81,7 +81,7 @@ A6 對照現行程式碼的結果（舊公司 repo 的 issue 只有一行標題�
 
 | 項目 | 結論 | 依據 |
 |---|---|---|
-| review `SubmitItemReview` 沒有 transaction | 已修：提交的寫入集中在同一個 transaction。舊碼是 `FinalizeAndLink` 逐張轉正後單句 `repo.Insert`，事件以 best-effort 發布（`94796248:backend/services/review-service/internal/usecase/review_usecase.go:133,200-232`）；現在 `buyer.LockActive`、`InsertReview`、`InsertReviewImage`、媒體同步 job、快取失效 job 與 `ReviewCreated` 事件都在同一個 `DB.InTx` 內，任何一步失敗整體回滾（讀程式碼的推論，沒有找到專門驗回滾的測試）；transaction 外只剩 media 轉正（單體規則 5） | `internal/write/write.go:122`（`InTx`）、`:124`（`LockActive`）、`:132`（`InsertReview`）、`:144`（`InsertReviewImage`）、`:150`（`mediaref.Changed`）、`:154`（`bust`）、`:157`（`events.Publish`）；沿用盤點 M6、M10、M11 |
+| review `SubmitItemReview` 沒有 transaction | 已修：提交的寫入集中在同一個 transaction。舊碼是 `FinalizeAndLink` 逐張轉正後單句 `repo.Insert`，事件以 best-effort 發布（`94796248:backend/services/review-service/internal/usecase/review_usecase.go:133,200-232`）；現在 `buyer.RequireActive`、`InsertReview`、`InsertReviewImage`、媒體同步 job、快取失效 job 與 `ReviewCreated` 事件都在同一個 `DB.InTx` 內，任何一步失敗整體回滾（讀程式碼的推論，沒有找到專門驗回滾的測試）；transaction 外只剩 media 轉正（單體規則 5） | `internal/write/write.go:122`（`InTx`）、`:124`（`RequireActive`）、`:132`（`InsertReview`）、`:144`（`InsertReviewImage`）、`:150`（`mediaref.Changed`）、`:154`（`bust`）、`:157`（`events.Publish`）；沿用盤點 M6、M10、M11 |
 | #3494：`GetReview` 不過濾 hidden／deleted，已隱藏的評論任何登入者都讀得到 | 已修（RD3）：單筆讀取與列表共用公開可讀述詞，本文下架中或作者不在營運中都回 NotFound，不洩漏存在性；沒有 `deleted_at`，刪帳是實刪。未讀到專門的「下架後單筆讀取回 NotFound」測試名稱，結論依 SQL 與程式碼 | `db/queries/public.sql:65-69`（`GetPublicReviewAnonymous`，`NOT EXISTS review.content_takedowns ... content_kind = 'REVIEW'` 與 `pub_inactive_buyers()`）、`:71` 起（`GetPublicReviewForViewer` 另加觀看者封鎖）；`internal/read/read.go:156-170`（`GetReview` 只走這兩支，`ErrNoRows` 回 `ReviewNotFound`）；`api/hawkr/review/v1alpha1/review.proto:46` |
 | #3495：`ReviewStats` 對外用 double／int64，違反數字一律 string 的規範 | 不成立：現行規範是〈API 設計規範（Connect）〉§四，`int64` 在 proto3 JSON 是字串、有界的計數用 `int32`（JSON 數字）、金額禁浮點；「數量、計數用字串」只管舊 REST，不管 Connect。現行統計 `count` 是 `int32`（有界筆數，符合）；`average` 是 `double`，是評分平均而非金額，§四沒有禁止；`distribution` 的各星等數量見 `RatingCount`。商品統計與店家統計同形。對外沒有 `int64` | `docs/conventions/api-design-guidelines-connect.md:100`；`backend/AGENTS.md:65`；`api/hawkr/review/v1alpha1/review.proto:157,162,164,175,177,181`；規範沒寫「平均值」的型別，這裡採 `double` 是現況，不是規範明文 |
 | #3497：review-service 技術債七項 | 標題以外無內容，七項無法逐項對照；舊服務已整體重寫並刪除。舊碼自己盤出的缺陷與機制處置見上方「沿用盤點」，那不等於這七項 | `domain-inventory.md` §6；本檔「沿用盤點」 |

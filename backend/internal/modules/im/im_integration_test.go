@@ -10,7 +10,6 @@ import (
 	"reflect"
 	"slices"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
@@ -679,31 +678,6 @@ func TestImageSendRefusesATokenStagedByAnotherAccount(t *testing.T) {
 	}
 }
 
-func (f *fixture) holdSend(t *testing.T) (release func(), done <-chan error) {
-	t.Helper()
-	held, rel := make(chan struct{}), make(chan struct{})
-	var first atomic.Bool
-	f.stores.afterLock = func() {
-		if first.CompareAndSwap(false, true) {
-			close(held)
-			<-rel
-		}
-	}
-	res := make(chan error, 1)
-	go func() {
-		_, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1, Type: im.TypeText, Text: "持鎖中"})
-		res <- err
-	}()
-	select {
-	case <-held:
-	case err := <-res:
-		t.Fatalf("Send 沒有停在持鎖中：%v", err)
-	case <-time.After(10 * time.Second):
-		t.Fatal("Send 沒有走到守門鎖")
-	}
-	return func() { close(rel) }, res
-}
-
 func (f *fixture) waitLockWaiter(t *testing.T, done <-chan error) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
@@ -717,64 +691,6 @@ func (f *fixture) waitLockWaiter(t *testing.T, done <-chan error) {
 			t.Fatal("沒有等在守門鎖上")
 		}
 		time.Sleep(10 * time.Millisecond)
-	}
-}
-
-func TestSendWaitsForClosingAndIsRejected(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx := context.Background()
-	release, sent := f.holdSend(t)
-	closed := make(chan error, 1)
-	go func() { closed <- f.buyers.owner.CloseForDeletion(ctx, b1) }()
-	f.waitLockWaiter(t, closed)
-	if st := f.scalar(t, "SELECT count(*) FROM buyer.buyers WHERE buyer_id = $1 AND status = 'ACTIVE'", b1); st != 1 {
-		t.Fatal("守門鎖釋放前買家不能已關閉")
-	}
-	release()
-	if err := <-sent; err != nil {
-		t.Fatalf("先取得守門鎖的 Send 要成功：%v", err)
-	}
-	if err := <-closed; err != nil {
-		t.Fatal(err)
-	}
-	if n := f.scalar(t, "SELECT count(*) FROM im.messages"); n != 1 {
-		t.Fatalf("關閉之前提交的訊息要在：%d", n)
-	}
-	if _, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1, Type: im.TypeText, Text: "晚到的"}); kindOf(err) != apperr.KindFailedPrecondition {
-		t.Fatalf("關閉之後要被擋：%v", err)
-	}
-	if n := f.scalar(t, "SELECT count(*) FROM im.messages"); n != 1 {
-		t.Fatalf("被擋的送出不能留下訊息：%d", n)
-	}
-}
-
-func TestRetireSkipsAStoreHeldByASend(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx := context.Background()
-	release, sent := f.holdSend(t)
-	pick := func() int {
-		rows, err := f.db.Pool().Query(ctx, "SELECT store_id FROM seller.stores WHERE store_id = $1 FOR UPDATE SKIP LOCKED", f.s1)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer rows.Close()
-		n := 0
-		for rows.Next() {
-			n++
-		}
-		return n
-	}
-	if n := pick(); n != 0 {
-		t.Fatalf("持守門鎖的店要被跳過：%d", n)
-	}
-	release()
-	if err := <-sent; err != nil {
-		t.Fatal(err)
-	}
-	if n := pick(); n != 1 {
-		t.Fatalf("Send 提交之後下一輪要選得到：%d", n)
 	}
 }
 

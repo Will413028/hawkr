@@ -10,7 +10,7 @@ import (
 
 type stubBuyers struct{}
 
-func (stubBuyers) LockNotClosed(context.Context, int64) error { return nil }
+func (stubBuyers) RequireNotClosed(context.Context, int64) error { return nil }
 
 type stubOrders struct{}
 

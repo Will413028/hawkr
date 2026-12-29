@@ -26,9 +26,9 @@
 
 **保留與刪除**（ADR `docs/adr/2026-12-24-assistant-chat-retention.md`）：
 
-- 停用（刪帳）不清資料：`Create` 與 `AppendEvent` 在寫入的同一個 transaction 取買家模組的未關閉檢查，已關閉的買家不能開新對話，進行中的回合在下一次寫入事件時停止。
+- 停用（刪帳）不清資料：`Create` 與 `AppendEvent` 在寫入的同一個 transaction 不上鎖讀買家模組的現值，已關閉的買家不能開新對話，進行中的回合在下一次寫入事件時停止。
 - 訂閱 `buyer.BuyerErasable`（handler `assistant.buyer_erasable`）只排 `assistant.purge_buyer`：刪除該買家（`user_id` = 買家 ID）的 `sessions`（`events` 由 FK 連帶）與 `user_states`。`assistant.purge_buyer_sweep`（每 15 分鐘）補排可清除而仍有資料的買家。`app_states` 不含個人資料，不刪。
-- 檢查函式是 `Deps.Buyers.LockNotClosed`（必填），與刪帳互斥。
+- 檢查函式是 `Deps.Buyers.RequireNotClosed`（必填），不與刪帳互斥：檢查之後、提交之前關閉的買家，那次寫入照樣成立，由 `assistant.purge_buyer_sweep`（每 15 分鐘）在買家可清除後清掉；對話只有本人讀得到。
 - 每日週期 job（`assistant.purge_expired_chats`）刪除最後一次活動（`sessions.updated_at`）滿 90 天的對話，每批 200 段、各批自己提交，重跑結果相同。
 - 清除與到期刪除都先鎖列、再不上鎖讀依法保留；帳號被保留的買家不刪，之後的排程重試，到期批次以游標往後走。
 - `internal/retention` 的測試要求 schema 的每張表列在清除步驟或豁免清單。

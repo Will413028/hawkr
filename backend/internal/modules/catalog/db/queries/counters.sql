@@ -1,11 +1,11 @@
 
--- name: SetProductRating :execrows
-UPDATE catalog.products
-SET rating_average = sqlc.arg(rating_average), review_count = sqlc.arg(review_count), updated_at = sqlc.arg(now)
-WHERE id = sqlc.arg(id);
-
--- name: LockProduct :one
-SELECT store_id, rating_average, review_count FROM catalog.products WHERE id = sqlc.arg(id) FOR NO KEY UPDATE;
+-- name: SetProductRating :one
+WITH changed AS (
+    UPDATE catalog.products
+    SET rating_average = sqlc.arg(rating_average), review_count = sqlc.arg(review_count), updated_at = sqlc.arg(now)
+    WHERE id = sqlc.arg(id) AND (rating_average, review_count) IS DISTINCT FROM (sqlc.arg(rating_average), sqlc.arg(review_count))
+    RETURNING id)
+SELECT p.store_id, EXISTS (SELECT 1 FROM changed) AS changed FROM catalog.products AS p WHERE p.id = sqlc.arg(id);
 
 -- name: ClaimSalesOrder :execrows
 INSERT INTO catalog.sales_orders (order_no, recorded_at) VALUES (sqlc.arg(order_no), sqlc.arg(now))

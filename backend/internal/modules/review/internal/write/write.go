@@ -31,7 +31,7 @@ import (
 type Buyers interface {
 	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
 
-	LockActive(ctx context.Context, buyerID int64) error
+	RequireActive(ctx context.Context, buyerID int64) error
 }
 
 type Stores interface {
@@ -119,7 +119,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Revie
 	var out model.Review
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		if err := s.d.Buyers.LockActive(ctx, in.BuyerID); err != nil {
+		if err := s.d.Buyers.RequireActive(ctx, in.BuyerID); err != nil {
 			if k := apperr.KindOf(err); k == apperr.KindFailedPrecondition || k == apperr.KindNotFound {
 				return apperr.ForUser(apperr.KindFailedPrecondition, text.ReviewAuthorInactive(l))
 			}

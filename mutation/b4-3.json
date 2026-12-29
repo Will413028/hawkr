@@ -193,8 +193,8 @@
    "id": "rating-accumulates",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/counters.sql.go",
-   "old": "SET rating_average = $1, review_count = $2, updated_at = $3",
-   "new": "SET rating_average = rating_average + $1, review_count = review_count + $2, updated_at = $3",
+   "old": "SET rating_average = $2, review_count = $3, updated_at = $4",
+   "new": "SET rating_average = rating_average + $2, review_count = review_count + $3, updated_at = $4",
    "test": "internal/modules/catalog ^TestSetRatingWritesAbsoluteValuesNotASum$",
    "why": "SetRating 把傳入值加到現值上而不是取代：第二次較小的絕對值不等於第二次的值（總和 7.75 還會違反 products_rating_check），測試要紅。"
   },

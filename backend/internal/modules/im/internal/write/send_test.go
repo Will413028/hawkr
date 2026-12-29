@@ -38,7 +38,7 @@ func (f *fakeBuyers) ProfileByBuyerID(context.Context, int64) (buyer.Profile, er
 	return buyer.Profile{}, f.profileErr
 }
 
-func (f *fakeBuyers) LockNotClosed(context.Context, int64) error { return nil }
+func (f *fakeBuyers) RequireNotClosed(context.Context, int64) error { return nil }
 
 func (f *fakeBuyers) RequireUnrestricted(context.Context, int64) error { return nil }
 
@@ -60,7 +60,7 @@ func (f *fakeStores) Store(context.Context, int64) (seller.Store, error) {
 	return f.store, f.err
 }
 
-func (f *fakeStores) LockNotRetired(context.Context, int64) error { return nil }
+func (f *fakeStores) RequireNotRetired(context.Context, int64) error { return nil }
 
 func (f *fakeStores) StoreBlocksBuyer(context.Context, int64, int64) (bool, error) {
 	f.blocksCalls++

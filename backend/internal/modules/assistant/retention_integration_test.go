@@ -29,11 +29,18 @@ var retentionNow = time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
 
 const chatDays = 90
 
-type closedBuyers struct{ closed map[int64]bool }
+type closedBuyers struct {
+	closed map[int64]bool
+	after  map[int64]func()
+}
 
-func (c closedBuyers) LockNotClosed(_ context.Context, id int64) error {
+func (c closedBuyers) RequireNotClosed(_ context.Context, id int64) error {
 	if c.closed[id] {
 		return apperr.DeveloperOnly(apperr.KindNotFound, "buyer closed")
+	}
+	if hook := c.after[id]; hook != nil {
+		delete(c.after, id)
+		hook()
 	}
 	return nil
 }
@@ -65,7 +72,7 @@ func retentionWorldWith(t *testing.T) (*db.DB, *Module, *Retention, closedBuyers
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))
 	now := func() time.Time { return retentionNow }
-	closed := closedBuyers{closed: map[int64]bool{99: true}}
+	closed := closedBuyers{closed: map[int64]bool{99: true}, after: map[int64]func(){}}
 	jobs := &recorder{}
 	m := newModule(ports{DB: d, LLM: llm.NewFakeModel(llm.NewFake()), Orders: stubOrders{}, Buyers: closed, Now: now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
@@ -278,5 +285,52 @@ func TestNoSessionIsCreatedForAClosedBuyer(t *testing.T) {
 	_, err := m.sessions.Create(context.Background(), &session.CreateRequest{AppName: app, UserID: "99"})
 	if n := countRows(t, d, "assistant.sessions"); n != 0 || apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("已關閉的買家建出 %d 段對話，err = %v", n, err)
+	}
+}
+
+func closeBuyerOutside(d *db.DB, buyerID int64) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	tx, err := d.Pool().Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+	if _, err := tx.Exec(ctx, "SELECT 1 FROM buyer.buyers WHERE buyer_id = $1 FOR UPDATE", buyerID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, "UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = now(), updated_at = now(), version = version + 1 WHERE buyer_id = $1", buyerID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func TestAChatCommittedAfterTheBuyerClosedIsErasedByTheSweep(t *testing.T) {
+	d, m, r, closed, jobs := retentionWorldWith(t)
+	ctx := context.Background()
+	if _, err := d.Pool().Exec(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, display_name, created_at, updated_at)
+		OVERRIDING SYSTEM VALUE VALUES (7, 5007, 'x', now(), now())`); err != nil {
+		t.Fatal(err)
+	}
+	var closeErr error
+	closed.after[7] = func() { closeErr = closeBuyerOutside(d, 7) }
+
+	if _, err := m.sessions.Create(ctx, &session.CreateRequest{AppName: app, UserID: "7"}); err != nil || closeErr != nil {
+		t.Fatalf("關閉不等對話寫入：create=%v close=%v", err, closeErr)
+	}
+	if n := countRows(t, d, "assistant.sessions"); n != 1 {
+		t.Fatalf("晚寫入的對話已提交：%d", n)
+	}
+	if _, err := d.Pool().Exec(ctx, "UPDATE buyer.buyers SET erasable_at = now() WHERE buyer_id = 7"); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := r.SweepErase(ctx); err != nil || n != 1 || len(jobs.args) != 1 {
+		t.Fatalf("補掃要排清除：n=%d jobs=%v err=%v", n, jobs.args, err)
+	}
+	if err := r.Erase(ctx, 7); err != nil {
+		t.Fatal(err)
+	}
+	if n := countRows(t, d, "assistant.sessions"); n != 0 {
+		t.Fatalf("清除後還有 %d 段", n)
 	}
 }

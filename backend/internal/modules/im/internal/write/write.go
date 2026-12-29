@@ -27,7 +27,7 @@ type Buyers interface {
 	ProfileByBuyerID(ctx context.Context, buyerID int64) (buyer.Profile, error)
 	IsBlockingStore(ctx context.Context, buyerID, storeID int64) (bool, error)
 
-	LockNotClosed(ctx context.Context, buyerID int64) error
+	RequireNotClosed(ctx context.Context, buyerID int64) error
 	RequireUnrestricted(ctx context.Context, buyerID int64) error
 }
 
@@ -38,7 +38,7 @@ type Stores interface {
 	StoresBlockingBuyer(ctx context.Context, buyerID int64, storeIDs []int64) (map[int64]bool, error)
 	BuyersBlockedByStore(ctx context.Context, storeID int64, buyerIDs []int64) (map[int64]bool, error)
 
-	LockNotRetired(ctx context.Context, storeID int64) error
+	RequireNotRetired(ctx context.Context, storeID int64) error
 }
 
 type Deps struct {

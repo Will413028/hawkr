@@ -71,6 +71,7 @@ type fakeBuyers struct {
 	defaults map[int64]buyer.Address
 	accounts map[int64]int64
 	closed   map[int64]bool
+	after    func()
 }
 
 func (b *fakeBuyers) AccountIDByBuyerID(_ context.Context, buyerID int64) (int64, error) {
@@ -82,11 +83,16 @@ func (b *fakeBuyers) AccountIDByBuyerID(_ context.Context, buyerID int64) (int64
 	return buyerID + 5000, nil
 }
 
-func (b *fakeBuyers) LockNotClosed(_ context.Context, buyerID int64) error {
+func (b *fakeBuyers) RequireNotClosed(_ context.Context, buyerID int64) error {
 	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.closed[buyerID] {
+	closed, hook := b.closed[buyerID], b.after
+	b.after = nil
+	b.mu.Unlock()
+	if closed {
 		return apperr.DeveloperOnly(apperr.KindNotFound, "buyer closed")
+	}
+	if hook != nil {
+		hook()
 	}
 	return nil
 }

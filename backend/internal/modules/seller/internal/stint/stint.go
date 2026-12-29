@@ -30,18 +30,23 @@ func Lock(ctx context.Context, q *store.Queries, storeID int64) (store.SellerSto
 	return row, nil
 }
 
-func RequireNotRetiredShared(ctx context.Context, q *store.Queries, storeID int64) error {
+func RequireNotRetired(ctx context.Context, q *store.Queries, storeID int64) error {
 	if err := model.Positive(storeID); err != nil {
 		return err
 	}
-	plain, err := q.StoreByID(ctx, storeID)
-	if err != nil {
-		return model.Error(ctx, err)
-	}
-	if plain.RetiredAt != nil {
-		return apperr.ForUser(apperr.KindNotFound, text.StintStoreRetired(uitext.LocaleFrom(ctx)))
+	row, err := q.StoreByID(ctx, storeID)
+	return judgeNotRetired(ctx, row, err)
+}
+
+func RequireNotRetiredShared(ctx context.Context, q *store.Queries, storeID int64) error {
+	if err := RequireNotRetired(ctx, q, storeID); err != nil {
+		return err
 	}
 	row, err := q.LockStoreKeyShare(ctx, storeID)
+	return judgeNotRetired(ctx, row, err)
+}
+
+func judgeNotRetired(ctx context.Context, row store.SellerStore, err error) error {
 	if err != nil {
 		return model.Error(ctx, err)
 	}

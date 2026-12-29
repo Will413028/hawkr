@@ -4,6 +4,7 @@ package seller_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -166,5 +167,44 @@ func TestLockNotRetiredOnRetiredStoreHoldsNoLock(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("守門對已退場的店不該持鎖：%v", err)
+	}
+}
+
+func TestRequireNotRetiredRefusesLikeTheLockingCheckWithoutTakingALock(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	_, active := f.open(t)
+	_, retired := f.open(t)
+	if _, err := f.db.Pool().Exec(ctx, `WITH s AS (
+		UPDATE seller.stores SET status = 'CLOSED', current_closed_at = now(), retired_at = now(), description = NULL, prize = NULL,
+			website_url = NULL, logo_key = NULL, logo_asset_id = NULL, cover_key = NULL, cover_asset_id = NULL WHERE store_id = $1
+		RETURNING store_id, current_closed_at)
+		INSERT INTO seller.store_closures (store_id, closed_at) SELECT store_id, current_closed_at FROM s`, retired.StoreID); err != nil {
+		t.Fatal(err)
+	}
+	for name, id := range map[string]int64{"active": active.StoreID, "retired": retired.StoreID, "missing": 999999} {
+		var plain, locked error
+		if err := f.db.InTx(ctx, func(ctx context.Context) error {
+			plain, locked = f.module.RequireNotRetired(ctx, id), f.module.LockNotRetired(ctx, id)
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if apperr.KindOf(plain) != apperr.KindOf(locked) || fmt.Sprint(plain) != fmt.Sprint(locked) {
+			t.Fatalf("%s：不上鎖 %v，上鎖 %v", name, plain, locked)
+		}
+	}
+
+	if err := f.db.InTx(ctx, func(txCtx context.Context) error {
+		if err := f.module.RequireNotRetired(txCtx, active.StoreID); err != nil {
+			return err
+		}
+		other, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		_, err := f.db.Pool().Exec(other, "SELECT 1 FROM seller.stores WHERE store_id = $1 FOR UPDATE", active.StoreID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
 	}
 }

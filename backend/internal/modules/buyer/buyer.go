@@ -216,6 +216,14 @@ func (module *Module) ProfileByBuyerID(ctx context.Context, buyerID int64) (Prof
 	return module.profile.ProfileByBuyerID(ctx, buyerID)
 }
 
+func (module *Module) RequireActive(ctx context.Context, buyerID int64) error {
+	return module.profile.RequireActive(ctx, buyerID)
+}
+
+func (module *Module) RequireNotClosed(ctx context.Context, buyerID int64) error {
+	return module.profile.RequireNotClosed(ctx, buyerID)
+}
+
 func (module *Module) LockActive(ctx context.Context, buyerID int64) error {
 	return module.profile.LockActive(ctx, buyerID)
 }

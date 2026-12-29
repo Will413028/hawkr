@@ -4,6 +4,7 @@ package buyer_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -297,4 +298,51 @@ func TestShareLockByAccountReportsClosedAndBlocksTransitions(t *testing.T) {
 	})
 	must(t, err)
 	must(t, <-done)
+}
+
+func TestRequireChecksRefuseLikeTheLockingChecksWithoutTakingALock(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	states := map[string]func(int64){
+		"active":   func(int64) {},
+		"deleting": func(id int64) { must(t, f.module.BeginDeletion(ctx, id)) },
+		"closed":   func(id int64) { must(t, f.module.CloseForDeletion(ctx, id)) },
+	}
+	ids := map[string]int64{"missing": 999999}
+	account := int64(7100)
+	for name, move := range states {
+		account++
+		ids[name] = profile(t, f, account).BuyerID
+		move(ids[name])
+	}
+	pairs := map[string][2]func(context.Context, int64) error{
+		"active":     {f.module.RequireActive, f.module.LockActive},
+		"not closed": {f.module.RequireNotClosed, f.module.LockNotClosed},
+	}
+	for name, id := range ids {
+		for check, pair := range pairs {
+			var plain, locked error
+			must(t, f.database.InTx(ctx, func(ctx context.Context) error {
+				plain, locked = pair[0](ctx, id), pair[1](ctx, id)
+				return nil
+			}))
+			if apperr.KindOf(plain) != apperr.KindOf(locked) || fmt.Sprint(plain) != fmt.Sprint(locked) {
+				t.Fatalf("%s／%s：不上鎖 %v，上鎖 %v", name, check, plain, locked)
+			}
+		}
+	}
+
+	must(t, f.database.InTx(ctx, func(txCtx context.Context) error {
+		if err := f.module.RequireActive(txCtx, ids["active"]); err != nil {
+			return err
+		}
+		if err := f.module.RequireNotClosed(txCtx, ids["active"]); err != nil {
+			return err
+		}
+		other, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		_, err := f.database.Pool().Exec(other, "SELECT 1 FROM buyer.buyers WHERE buyer_id = $1 FOR UPDATE", ids["active"])
+		return err
+	}))
 }

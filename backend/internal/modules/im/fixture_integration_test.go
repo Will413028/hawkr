@@ -113,8 +113,8 @@ func seedBuyers(t *testing.T, d *db.DB, buyerIDs []int64) {
 	}
 }
 
-func (b *buyers) LockNotClosed(ctx context.Context, id int64) error {
-	return b.owner.LockNotClosed(ctx, id)
+func (b *buyers) RequireNotClosed(ctx context.Context, id int64) error {
+	return b.owner.RequireNotClosed(ctx, id)
 }
 
 func (b *buyers) RequireUnrestricted(ctx context.Context, id int64) error {
@@ -141,13 +141,13 @@ func (b *buyers) IsBlockingStore(context.Context, int64, int64) (bool, error) {
 }
 
 type stores struct {
-	mu        sync.Mutex
-	owner     *seller.Module
-	byID      map[int64]seller.Store
-	err       error
-	block     bool
-	blockErr  error
-	afterLock func()
+	mu         sync.Mutex
+	owner      *seller.Module
+	byID       map[int64]seller.Store
+	err        error
+	block      bool
+	blockErr   error
+	afterCheck func()
 }
 
 func (s *stores) Store(ctx context.Context, id int64) (seller.Store, error) {
@@ -162,10 +162,10 @@ func (s *stores) Store(ctx context.Context, id int64) (seller.Store, error) {
 	return s.owner.Store(ctx, id)
 }
 
-func (s *stores) LockNotRetired(ctx context.Context, id int64) error {
-	err := s.owner.LockNotRetired(ctx, id)
-	if err == nil && s.afterLock != nil {
-		s.afterLock()
+func (s *stores) RequireNotRetired(ctx context.Context, id int64) error {
+	err := s.owner.RequireNotRetired(ctx, id)
+	if err == nil && s.afterCheck != nil {
+		s.afterCheck()
 	}
 	return err
 }

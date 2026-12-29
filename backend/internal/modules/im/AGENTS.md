@@ -25,11 +25,11 @@ schema `im`（`db/schema.sql`）：`conversations`（`UNIQUE (buyer_id, store_id
 - 送出的寄件人由呼叫者的 session 決定（`Party`），模組不收 client 帶的寄件人；給 `ConversationID` 時以對話授權，不是該對話的一方回 NotFound。守門順序固定 G1 停權 → G2 停業 → G3 封鎖 → G4 收件人已刪除 → G5 詞典，任何查詢錯誤回 Unavailable（不放行）。守門：`write` 的守門表格測試。
 - 停權（G1）與封鎖（G3）共用「進行中」判定（`Orders.OpenOrderBetween`，只在 G1 或 G3 命中時查，一次送出最多一次）：有進行中的訂單或售後就放行；查詢失敗回 Unavailable。停業只有 `CLOSED`，等待刪除雙向都可聊。
 - seq 由 `AllocateSeq` 一句 SQL 配發（建立對話、`last_seq + 1`、推進寄件人自己那一方的游標）；`UNIQUE (conversation_id, seq)` 是最終保證；seq 沒有空洞。未讀 = `last_seq - 自己的游標`；兩個游標以 CHECK 限在 `0..last_seq`；`MarkRead` 只前進不超過 `last_seq`；讀取方法不寫游標。
-- `Send` 的 `inTx` 第一組語句：`Buyers.LockNotClosed`、`Stores.LockNotRetired`（買家先於店家，`FOR KEY SHARE`；刪除中的買家放行），在 `guard`（含 `Orders` RPC，tx 外）之後、`AllocateSeq` 之前；NotFound 翻成既有訊息。`guard` 與 legacy 呼叫不得進 tx（`TestSendCallsOrdersOutsideTheWriteTransaction`）。讀取讀 `pub_closed_buyers()`、`pub_retired_stores()`。見 `CARRYOVER.md`。
+- `Send` 的 `inTx` 第一組語句：`Buyers.RequireNotClosed`、`Stores.RequireNotRetired`（不上鎖；刪除中的買家放行；晚寫入的訊息由讀取過濾與 `im.erase_sweep`、`im.hide_sweep` 處理，`TestAMessageCommittedAfterItsSenderLeftReadsAsErasedThenIsErased`），在 `guard`（含 `Orders` RPC，tx 外）之後、`AllocateSeq` 之前；NotFound 翻成既有訊息。`guard` 與 legacy 呼叫不得進 tx（`TestSendCallsOrdersOutsideTheWriteTransaction`）。讀取讀 `pub_closed_buyers()`、`pub_retired_stores()`。見 `CARRYOVER.md`。
 - 預覽不存，讀取時由最後一則推導（隱藏與抹除不給任何內容）；隱藏、抹除的訊息在所有讀取路徑都回墓碑；模組不寫中文句子。
 - 刪帳與退場：`OnBuyerDeleted` 只排 `im.hide_buyer`（讀取回墓碑、公開圖換加密副本）；`OnBuyerErasable`、`OnStoreRetired` 排 `im.erase_party`（ByState 含 Running）；只抹該身分寄出的訊息，任一方有保留的那筆不抹；不訂 `BuyerDeletionRequested`、identity 事件。job 每批 200、可重跑；有 active hold 的 evidence snapshot 略過；`im.erase_sweep` 每 15 分鐘補排可清除與退場者；`im.hide_sweep` 只重排隱藏。
 - 儲存的代碼是 UPPER_SNAKE（`BUYER`、`STORE`、`TEXT`、`IMAGE`）；`message_type` 只有 `TEXT`、`IMAGE`，卡片隨對外契約加。
-- 圖片訊息在送出的 transaction 內（守門鎖與配發 seq 之後）`Confirm`，抹除訊息時同 transaction 把圖 `MarkDeleted`；送出回滾時圖片仍是暫存。守門：`TestImageMessageConfirmsTheAssetAndEraseMarksItDeleted`、`TestRolledBackImageSendLeavesTheAssetStaged`、`TestImageSendRefusesATokenStagedByAnotherAccount`。
+- 圖片訊息在送出的 transaction 內（狀態檢查與配發 seq 之後）`Confirm`，抹除訊息時同 transaction 把圖 `MarkDeleted`；送出回滾時圖片仍是暫存。守門：`TestImageMessageConfirmsTheAssetAndEraseMarksItDeleted`、`TestRolledBackImageSendLeavesTheAssetStaged`、`TestImageSendRefusesATokenStagedByAnotherAccount`。
 - 即時通知（頻道 `im_events`）由 `write` 在寫入的同一個 transaction 內 `pg_notify`，不經 `events.Publish`；payload 只有業務鍵與 seq。訂閱者的內容一律經 `MessagesAfter` 讀取（授權在讀取），通知只是提示，漏掉的靠游標補洞。
 
 ## 不負責

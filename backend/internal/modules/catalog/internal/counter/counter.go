@@ -31,39 +31,25 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-func (s *Service) SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) error {
+func (s *Service) SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) (int64, bool, error) {
 	switch {
 	case productID == uuid.Nil():
-		return model.Invalid("ProductID", model.ReasonRequired)
+		return 0, false, model.Invalid("ProductID", model.ReasonRequired)
 	case math.IsNaN(average) || average < 0 || average > 5:
-		return model.Invalid("Average", model.ReasonOutOfRange)
+		return 0, false, model.Invalid("Average", model.ReasonOutOfRange)
 	case count < 0:
-		return model.Invalid("Count", model.ReasonOutOfRange)
+		return 0, false, model.Invalid("Count", model.ReasonOutOfRange)
 	case count == 0 && average != 0:
-		return model.Invalid("Average", model.ReasonInvalid)
+		return 0, false, model.Invalid("Average", model.ReasonInvalid)
 	}
-	n, err := s.q(ctx).SetProductRating(ctx, store.SetProductRatingParams{ID: productID, RatingAverage: average, ReviewCount: count, Now: s.d.Now()})
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return model.ErrProductNotFound
-	}
-	return nil
-}
-
-func (s *Service) LockProduct(ctx context.Context, productID uuid.UUID) (model.Rating, error) {
-	if _, ok := db.TxFrom(ctx); !ok {
-		return model.Rating{}, errors.New("catalog：LockProduct 必須在 transaction 內呼叫")
-	}
-	r, err := s.q(ctx).LockProduct(ctx, productID)
+	r, err := s.q(ctx).SetProductRating(ctx, store.SetProductRatingParams{ID: productID, RatingAverage: average, ReviewCount: count, Now: s.d.Now()})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.Rating{}, model.ErrProductNotFound
+		return 0, false, model.ErrProductNotFound
 	}
 	if err != nil {
-		return model.Rating{}, err
+		return 0, false, err
 	}
-	return model.Rating{StoreID: r.StoreID, Average: r.RatingAverage, Count: r.ReviewCount}, nil
+	return r.StoreID, r.Changed, nil
 }
 
 func (s *Service) RecordSales(ctx context.Context, orderNo string, items []model.SalesItem) error {

@@ -3,10 +3,10 @@
 package catalog
 
 import (
-	"context"
 	"errors"
 	"math"
 	"testing"
+	"time"
 	"uuid"
 )
 
@@ -19,16 +19,54 @@ func (f *productFixture) counters(id uuid.UUID) Product {
 	return p
 }
 
+func setRating(f *productFixture, id uuid.UUID, average float64, count int32) error {
+	_, _, err := f.m.SetRating(f.ct, id, average, count)
+	return err
+}
+
+func TestSetRatingReportsTheStoreAndSkipsAnUnchangedRating(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	storeID, acct := f.store()
+	p := f.create(storeID, acct, f.input("不變的評分"))
+	updatedAt := func() time.Time {
+		var at time.Time
+		if err := f.d.Pool().QueryRow(f.ct, "SELECT updated_at FROM catalog.products WHERE id = $1", p.ID).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+
+	if store, changed, err := f.m.SetRating(f.ct, p.ID, 4.5, 10); err != nil || !changed || store != storeID {
+		t.Fatalf("第一次寫入：store=%d changed=%v err=%v", store, changed, err)
+	}
+	written := updatedAt()
+	if store, changed, err := f.m.SetRating(f.ct, p.ID, 4.5, 10); err != nil || changed || store != storeID {
+		t.Fatalf("值相同不改：store=%d changed=%v err=%v", store, changed, err)
+	}
+	if got := updatedAt(); !got.Equal(written) {
+		t.Fatalf("值相同不能動 updated_at：%v -> %v", written, got)
+	}
+	for _, c := range []struct {
+		average float64
+		count   int32
+	}{{4.5, 11}, {4, 11}} {
+		if _, changed, err := f.m.SetRating(f.ct, p.ID, c.average, c.count); err != nil || !changed {
+			t.Fatalf("只有一個欄位不同也要寫入 %+v：changed=%v err=%v", c, changed, err)
+		}
+	}
+}
+
 func TestSetRatingWritesAbsoluteValuesNotASum(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
 	p := f.create(storeID, acct, f.input("評分"))
 
-	if err := f.m.SetRating(f.ct, p.ID, 4.5, 10); err != nil {
+	if err := setRating(f, p.ID, 4.5, 10); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.m.SetRating(f.ct, p.ID, 3.25, 4); err != nil {
+	if err := setRating(f, p.ID, 3.25, 4); err != nil {
 		t.Fatal(err)
 	}
 	got := f.counters(p.ID)
@@ -39,7 +77,7 @@ func TestSetRatingWritesAbsoluteValuesNotASum(t *testing.T) {
 		t.Fatalf("counters do not change the etag: %d vs %d", got.Version, p.Version)
 	}
 
-	if err := f.m.SetRating(f.ct, p.ID, 0, 0); err != nil {
+	if err := setRating(f, p.ID, 0, 0); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.counters(p.ID); got.RatingAverage != 0 || got.ReviewCount != 0 {
@@ -52,7 +90,7 @@ func TestSetRatingRejectsInvalidInputAndMissingProducts(t *testing.T) {
 	f := newProductFixture(t)
 	storeID, acct := f.store()
 	p := f.create(storeID, acct, f.input("評分驗證"))
-	if err := f.m.SetRating(f.ct, p.ID, 4, 2); err != nil {
+	if err := setRating(f, p.ID, 4, 2); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct {
@@ -69,14 +107,14 @@ func TestSetRatingRejectsInvalidInputAndMissingProducts(t *testing.T) {
 		{"negative count", p.ID, 4, -1},
 		{"average without reviews", p.ID, 3, 0},
 	} {
-		if err := f.m.SetRating(f.ct, c.id, c.average, c.count); !errors.Is(err, ErrInvalidInput) {
+		if err := setRating(f, c.id, c.average, c.count); !errors.Is(err, ErrInvalidInput) {
 			t.Fatalf("%s: err = %v, want ErrInvalidInput", c.name, err)
 		}
 	}
 	if got := f.counters(p.ID); got.RatingAverage != 4 || got.ReviewCount != 2 {
 		t.Fatalf("rejected input must not write: %v / %d", got.RatingAverage, got.ReviewCount)
 	}
-	if err := f.m.SetRating(f.ct, uuid.NewV7(), 4, 1); !errors.Is(err, ErrProductNotFound) {
+	if err := setRating(f, uuid.NewV7(), 4, 1); !errors.Is(err, ErrProductNotFound) {
 		t.Fatalf("unknown product = %v, want ErrProductNotFound", err)
 	}
 }
@@ -149,35 +187,5 @@ func TestRecordSalesRejectsBadInputAndRollsBackOnAMissingProduct(t *testing.T) {
 	}
 	if got := f.counters(a.ID).SalesCount; got != 1 {
 		t.Fatalf("the order_no is not claimed by the failed attempt: %d, want 1", got)
-	}
-}
-
-func TestLockProductReturnsTheCurrentRatingInsideATransaction(t *testing.T) {
-	t.Parallel()
-	f := newProductFixture(t)
-	storeID, acct := f.store()
-	p := f.create(storeID, acct, f.input("鎖商品"))
-	if err := f.m.SetRating(f.ct, p.ID, 4.5, 10); err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := f.m.LockProduct(f.ct, p.ID); err == nil || errors.Is(err, ErrProductNotFound) {
-		t.Fatalf("outside a transaction the row lock would be released at once: %v", err)
-	}
-	err := f.d.InTx(f.ct, func(ctx context.Context) error {
-		got, err := f.m.LockProduct(ctx, p.ID)
-		if err != nil {
-			return err
-		}
-		if got.Average != 4.5 || got.Count != 10 || got.StoreID != storeID {
-			t.Errorf("current rating: %+v", got)
-		}
-		if _, err := f.m.LockProduct(ctx, uuid.NewV7()); !errors.Is(err, ErrProductNotFound) {
-			t.Errorf("a missing product: %v", err)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 }

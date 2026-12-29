@@ -109,6 +109,14 @@ func (service *Service) ProfileByBuyerID(ctx context.Context, id int64) (model.P
 	return stint.Profile(buyerRow), nil
 }
 
+func (service *Service) RequireActive(ctx context.Context, id int64) error {
+	return stint.RequireActive(ctx, store.New(service.deps.DB.Conn(ctx)), id)
+}
+
+func (service *Service) RequireNotClosed(ctx context.Context, id int64) error {
+	return stint.RequireNotClosed(ctx, store.New(service.deps.DB.Conn(ctx)), id)
+}
+
 func (service *Service) LockActive(ctx context.Context, id int64) error {
 	if err := model.Positive(id); err != nil {
 		return err

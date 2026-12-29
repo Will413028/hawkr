@@ -128,22 +128,16 @@ func (s queueStore) Fail(ctx context.Context, it workqueue.Item[uuid.UUID], f wo
 }
 
 func (s *Service) project(ctx context.Context, productID uuid.UUID) error {
-	cur, err := s.d.Catalog.LockProduct(ctx, productID)
-	if err != nil {
-		return err
-	}
 	st, err := s.q(ctx).ProductStats(ctx, productID)
 	if err != nil {
 		return err
 	}
 	count := int32(st.TotalCount) //nolint:gosec // 單一商品的評價則數不會超過 int32 上限
-	if cur.Average == st.AvgRating && cur.Count == count {
-		return nil
-	}
-	if err := s.d.Catalog.SetRating(ctx, productID, st.AvgRating, count); err != nil {
+	storeID, changed, err := s.d.Catalog.SetRating(ctx, productID, st.AvgRating, count)
+	if err != nil || !changed {
 		return err
 	}
-	return s.bust(ctx, cur.StoreID, productID)
+	return s.bust(ctx, storeID, productID)
 }
 
 func (s *Service) bust(ctx context.Context, storeID int64, productID uuid.UUID) error {

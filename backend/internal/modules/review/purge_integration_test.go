@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"slices"
 	"testing"
-	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -315,63 +314,19 @@ func TestPurgeRequestsProductRatingRecomputePerProduct(t *testing.T) {
 	}
 }
 
-func TestSubmitIsRejectedAfterDeletionRequestAndWaitsForTheGuard(t *testing.T) {
+func TestSubmitIsRejectedAfterDeletionRequest(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	ctx := context.Background()
 	storeID := f.exposableStore(t)
 	b := f.newBuyer(t)
 	it := f.order(b, storeID, 700)
+	f.requestDeletion(t, b)
 
-	held, release, finished := make(chan struct{}), make(chan struct{}), make(chan error, 1)
-	go func() {
-		finished <- f.db.InTx(ctx, func(ctx context.Context) error {
-			if err := f.buyers.BeginDeletion(ctx, b.BuyerID); err != nil {
-				return err
-			}
-			close(held)
-			<-release
-			return nil
-		})
-	}()
-	select {
-	case <-held:
-	case err := <-finished:
-		t.Fatalf("BeginDeletion 的 transaction 沒有持住：%v", err)
-	}
-
-	done := make(chan error, 1)
-	go func() {
-		_, err := f.module.Submit(ctx, review.SubmitInput{BuyerID: b.BuyerID, OrderNo: it.orderNo, OrderItemID: it.itemID, Rating: 5, Content: "晚到的"})
-		done <- err
-	}()
-
-	deadline := time.Now().Add(10 * time.Second)
-	for f.lockWaiters(t) == 0 {
-		select {
-		case err := <-done:
-			t.Fatalf("Submit 應該在買家列的守門鎖上等，卻已回傳：%v", err)
-		default:
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("Submit 沒有等在守門鎖上")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	close(release)
-	if err := <-finished; err != nil {
-		t.Fatal(err)
-	}
-
-	if err := <-done; kindOf(err) != apperr.KindFailedPrecondition {
+	_, err := f.module.Submit(context.Background(), review.SubmitInput{BuyerID: b.BuyerID, OrderNo: it.orderNo, OrderItemID: it.itemID, Rating: 5, Content: "晚到的"})
+	if kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("轉移提交後要回 FailedPrecondition：%v", err)
 	}
 	if n := f.reviewsOf(t, b); n != 0 {
 		t.Fatalf("刪帳者不能留下評價：%d", n)
 	}
-}
-
-func (f *fixture) lockWaiters(t *testing.T) int64 {
-	t.Helper()
-	return f.scalar(t, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
 }

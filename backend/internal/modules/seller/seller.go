@@ -535,6 +535,10 @@ func (m *Module) LockForDeletion(ctx context.Context, storeID int64) error {
 	return m.closing.Lock(ctx, storeID)
 }
 
+func (m *Module) RequireNotRetired(ctx context.Context, storeID int64) error {
+	return m.closing.RequireNotRetired(ctx, storeID)
+}
+
 func (m *Module) LockNotRetired(ctx context.Context, storeID int64) error {
 	return m.closing.LockNotRetired(ctx, storeID)
 }

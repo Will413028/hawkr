@@ -128,8 +128,6 @@ type (
 
 	SalesItem = model.SalesItem
 
-	Rating = model.Rating
-
 	RestockTargeted = model.RestockTargeted
 
 	RestockCursor = model.RestockCursor
@@ -633,11 +631,7 @@ func (m *Module) RunEvidenceCleanup(ctx context.Context) (int64, error) {
 	return m.evidence.Cleanup(ctx)
 }
 
-func (m *Module) LockProduct(ctx context.Context, productID uuid.UUID) (Rating, error) {
-	return m.counter.LockProduct(ctx, productID)
-}
-
-func (m *Module) SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) error {
+func (m *Module) SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) (storeID int64, changed bool, err error) {
 	return m.counter.SetRating(ctx, productID, average, count)
 }
 

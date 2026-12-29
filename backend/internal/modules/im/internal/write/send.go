@@ -64,11 +64,11 @@ func (s *Service) Send(ctx context.Context, in model.SendInput) (model.Message, 
 			out = first
 			return err
 		}
-		buyerErr := s.d.Buyers.LockNotClosed(ctx, t.buyerID)
+		buyerErr := s.d.Buyers.RequireNotClosed(ctx, t.buyerID)
 		if buyerErr != nil && apperr.KindOf(buyerErr) != apperr.KindNotFound {
 			return buyerErr
 		}
-		storeErr := s.d.Stores.LockNotRetired(ctx, t.store.StoreID)
+		storeErr := s.d.Stores.RequireNotRetired(ctx, t.store.StoreID)
 		if storeErr != nil && apperr.KindOf(storeErr) != apperr.KindNotFound {
 			return storeErr
 		}

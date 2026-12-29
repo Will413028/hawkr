@@ -75,6 +75,7 @@ type fixture struct {
 	owner   *buyer.Module
 	bus     *events.Bus
 	gate    *suspendable
+	onNow   *atomic.Pointer[func()]
 	tick    *atomic.Int64
 	onNewID *atomic.Pointer[func()]
 	storeA  int64
@@ -167,12 +168,19 @@ func setup(t *testing.T) *fixture {
 		}
 		return ids()
 	}
-	p := crm.PortsOf(crm.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), DB: d, NewID: newID, Now: now, Logger: log})
+	onNow := &atomic.Pointer[func()]{}
+	moduleNow := func() time.Time {
+		if h := onNow.Swap(nil); h != nil {
+			(*h)()
+		}
+		return now()
+	}
+	p := crm.PortsOf(crm.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), DB: d, NewID: newID, Now: moduleNow, Logger: log})
 	p.Jobs, p.Buyers, p.Stores, p.Parties = q, owner, gate, partyfixture.DB(d)
 	m := crm.NewForTest(p)
 	events.Subscribe(bus, m.OnBuyerErasable)
 	events.Subscribe(bus, m.OnStoreRetired)
-	return &fixture{t: t, db: d, m: m, q: q, owner: owner, bus: bus, gate: gate, tick: &tick, onNewID: hook, storeA: storeIDs[0], storeB: storeIDs[1], storeC: storeIDs[2]}
+	return &fixture{t: t, db: d, m: m, q: q, owner: owner, bus: bus, gate: gate, onNow: onNow, tick: &tick, onNewID: hook, storeA: storeIDs[0], storeB: storeIDs[1], storeC: storeIDs[2]}
 }
 
 func (f *fixture) exec(sql string, args ...any) {

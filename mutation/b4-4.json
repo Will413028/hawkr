@@ -95,7 +95,7 @@
    "stack": "go-integration",
    "file": "backend/internal/httpapi/buyer/lists.go",
    "old": "\tif sku.Availability == catalog.AvailabilityInStock {\n",
-   "new": "\tif false {\n",
+   "new": "\tif err != nil {\n",
    "test": "internal/httpapi/buyer ^TestConnectRestockSubscriptionIsPerSKUAndRejectedWhenInStock$",
    "why": "有貨的規格仍接受補貨訂閱：RESTOCK_SKU_IN_STOCK 的拒絕測試要紅。"
   },
@@ -172,15 +172,6 @@
    "why": "完成時不比對序號就刪列：處理中到的新請求被一起刪掉（lost update），測試要紅。"
   },
   {
-   "id": "rating-worker-skips-catalog-lock",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/review/internal/rating/rating.go",
-   "old": "\tcur, err := s.d.Catalog.LockProduct(ctx, productID)\n\tif err != nil {\n\t\treturn err\n\t}\n",
-   "new": "\tvar cur catalog.Rating\n",
-   "test": "internal/app ^TestRatingProjectionIsSerializedByCatalogLockAgainstStaleLeaseOwner$",
-   "why": "worker 不先鎖 catalog 商品列：租約逾期被接手時兩個 worker 並行，先讀統計的舊值在後寫入時覆蓋較新的評分，併發覆蓋測試（真的 catalog）要紅。"
-  },
-  {
    "id": "rating-not-found-is-retried",
    "stack": "go-integration",
    "file": "backend/internal/modules/review/internal/rating/rating.go",
@@ -193,8 +184,8 @@
    "id": "rating-unchanged-still-writes",
    "stack": "go-integration",
    "file": "backend/internal/modules/review/internal/rating/rating.go",
-   "old": "\tif cur.Average == st.AvgRating && cur.Count == count {\n",
-   "new": "\tif false {\n",
+   "old": "\tif err != nil || !changed {\n",
+   "new": "\tif _ = changed; err != nil {\n",
    "test": "internal/modules/review ^TestUnchangedRatingIsNotWrittenNorBusted$",
    "why": "統計與目前相同仍寫入並清快取：全量對帳會製造寫入與失效，測試要紅。"
   },
@@ -211,8 +202,8 @@
    "id": "rating-worker-drops-store-bust",
    "stack": "go-integration",
    "file": "backend/internal/modules/review/internal/rating/rating.go",
-   "old": "\treturn s.bust(ctx, cur.StoreID, productID)\n",
-   "new": "\treturn s.d.Jobs.Enqueue(ctx, revalidate.Args{Tags: []string{revalidate.ProductTag(productID)}}, nil)\n",
+   "old": "\treturn s.bust(ctx, storeID, productID)\n",
+   "new": "\t_ = storeID\n\treturn s.d.Jobs.Enqueue(ctx, revalidate.Args{Tags: []string{revalidate.ProductTag(productID)}}, nil)\n",
    "test": "internal/modules/review ^TestProductCacheIsBustedAfterSetRating$",
    "why": "worker 只清商品頁、不清店家頁的快取 tag：店家頁商品卡的評分與則數維持舊值，測試要紅。"
   },

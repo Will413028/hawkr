@@ -75,7 +75,7 @@
 
 ## 7. 評分、銷量與補貨通知（B4-3b）
 
-- `SetRating(ctx, productID, average, count)`：review 在自己的 transaction 內把商品的評分平均（0 到 5）與評價則數設成絕對值；沒有版本欄，並行呼叫靠商品列的行鎖序列化，後提交的勝出；不改 etag。`count` 為 0 時 `average` 必為 0，不合法回 `*InvalidInputError`，商品不存在回 `ErrProductNotFound`（已刪除的商品仍更新）。
+- `SetRating(ctx, productID, average, count)`：review 在自己的 transaction 內把商品的評分平均（0 到 5）與評價則數設成絕對值，回店家 ID 與有沒有改（值相同不改）；沒有版本欄，同一商品的重算由 review 的佇列排隊；不改 etag。`count` 為 0 時 `average` 必為 0，不合法回 `*InvalidInputError`，商品不存在回 `ErrProductNotFound`（已刪除的商品仍更新）。
 - `RecordSales(ctx, orderNo, items)`：把一筆訂單的銷量累計到各商品（同商品先加總），同一個 `orderNo` 只累計一次（`sales_orders` 去重），重送回 nil 不再累計。與呼叫方的 transaction 同進退；任何商品不存在整筆回滾並回 `ErrProductNotFound`。在呼叫方的 transaction 內回 error 時，呼叫方必須回滾那個 transaction（這裡不開 savepoint，否則登記了訂單卻沒累計，之後的重送被去重擋下）。
 - 補貨通知（D26，ADR `docs/adr/2026-12-30-notices-follow-current-visibility.md`）：有訂閱（買家未關閉）而且 SKU 現在可買（庫存大於 0、SKU 未刪、商品 ACTIVE 且未刪、未下架、未扣住、店家可曝光）就通知，不看是什麼讓它變可買。`catalog.restock_run` 每次先處理到期的列，再把符合的 SKU 寫進 `restock_queue`（`due_at` 是當下加 5 分鐘）：掃描再慢也不擋已到期的通知。
 - 佇列裡已有的列不重排；失敗用盡（`failed_at`）滿 24 小時才重排一次；期間 SKU 變成不可買就刪掉失敗的列，下次可買時重新開始。每批通知在自己的 transaction 內重新確認可買，賣完就停，剩下的訂閱留到下次。

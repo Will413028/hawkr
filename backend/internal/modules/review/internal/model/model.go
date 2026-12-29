@@ -6,7 +6,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
@@ -209,6 +208,5 @@ type ReviewCreated struct {
 }
 
 type Catalog interface {
-	LockProduct(ctx context.Context, productID uuid.UUID) (catalog.Rating, error)
-	SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) error
+	SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) (storeID int64, changed bool, err error)
 }

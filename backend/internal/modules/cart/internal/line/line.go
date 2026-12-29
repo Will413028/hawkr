@@ -41,7 +41,7 @@ type Shipping interface {
 type Buyers interface {
 	DefaultAddress(ctx context.Context, buyerID int64) (buyer.Address, bool, error)
 	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
-	LockNotClosed(ctx context.Context, buyerID int64) error
+	RequireNotClosed(ctx context.Context, buyerID int64) error
 }
 
 type Deps struct {
@@ -97,7 +97,7 @@ func (s *Service) Add(ctx context.Context, owner model.Owner, skuID uuid.UUID, q
 	now := s.d.Now().UTC()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		if err := s.d.Buyers.LockNotClosed(ctx, owner.BuyerID); err != nil {
+		if err := s.d.Buyers.RequireNotClosed(ctx, owner.BuyerID); err != nil {
 			return err
 		}
 		if err := q.OpenCart(ctx, store.OpenCartParams{BuyerID: owner.BuyerID, Now: now}); err != nil {
@@ -133,7 +133,7 @@ func (s *Service) SetQuantity(ctx context.Context, owner model.Owner, skuID uuid
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		if err := s.d.Buyers.LockNotClosed(ctx, owner.BuyerID); err != nil {
+		if err := s.d.Buyers.RequireNotClosed(ctx, owner.BuyerID); err != nil {
 			return err
 		}
 		locked, err := q.LockCart(ctx, owner.BuyerID)
@@ -206,7 +206,7 @@ func (s *Service) SetShippingSelection(ctx context.Context, buyerID, storeID int
 	now := s.d.Now().UTC()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		if err := s.d.Buyers.LockNotClosed(ctx, buyerID); err != nil {
+		if err := s.d.Buyers.RequireNotClosed(ctx, buyerID); err != nil {
 			return err
 		}
 		locked, err := q.LockCart(ctx, buyerID)
@@ -229,7 +229,7 @@ func (s *Service) Remove(ctx context.Context, buyerID int64, skuIDs []uuid.UUID)
 		return apperr.ForUser(apperr.KindInvalidInput, text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxRemoveCartItemsRequestSkuIds})).On("sku_ids")
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		if err := s.d.Buyers.LockNotClosed(ctx, buyerID); err != nil {
+		if err := s.d.Buyers.RequireNotClosed(ctx, buyerID); err != nil {
 			return err
 		}
 		return s.deleteLocked(ctx, buyerID, skuIDs)

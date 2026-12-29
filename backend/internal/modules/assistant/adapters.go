@@ -37,7 +37,7 @@ type Deps struct {
 }
 
 type buyerGuard interface {
-	LockNotClosed(ctx context.Context, buyerID int64) error
+	RequireNotClosed(ctx context.Context, buyerID int64) error
 }
 
 type ports struct {

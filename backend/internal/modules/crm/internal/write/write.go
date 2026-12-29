@@ -23,12 +23,12 @@ import (
 )
 
 type Buyers interface {
-	LockNotClosed(ctx context.Context, buyerID int64) error
+	RequireNotClosed(ctx context.Context, buyerID int64) error
 	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
 }
 
 type Stores interface {
-	LockNotRetired(ctx context.Context, storeID int64) error
+	RequireNotRetired(ctx context.Context, storeID int64) error
 
 	Store(ctx context.Context, storeID int64) (seller.Store, error)
 }
@@ -62,8 +62,8 @@ func tagNotFound(ctx context.Context) error {
 	return model.WithReason(apperr.ForUser(apperr.KindNotFound, text.CrmTagNotFound(uitext.LocaleFrom(ctx))), model.ReasonTagNotFound)
 }
 
-func (s *Service) lockStore(ctx context.Context, storeID int64, notFound func(context.Context) error) error {
-	if err := s.d.Stores.LockNotRetired(ctx, storeID); err != nil {
+func (s *Service) requireStore(ctx context.Context, storeID int64, notFound func(context.Context) error) error {
+	if err := s.d.Stores.RequireNotRetired(ctx, storeID); err != nil {
 		if apperr.KindOf(err) == apperr.KindNotFound {
 			return notFound(ctx)
 		}
@@ -80,14 +80,14 @@ func (s *Service) authorize(ctx context.Context, storeID int64) error {
 	return seller.Authorize(uitext.LocaleFrom(ctx), st, model.RequiredCapability)
 }
 
-func (s *Service) lockCustomerParties(ctx context.Context, storeID, buyerID int64) error {
-	if err := s.d.Buyers.LockNotClosed(ctx, buyerID); err != nil {
+func (s *Service) requireCustomerParties(ctx context.Context, storeID, buyerID int64) error {
+	if err := s.d.Buyers.RequireNotClosed(ctx, buyerID); err != nil {
 		if apperr.KindOf(err) == apperr.KindNotFound {
 			return customerNotFound(ctx)
 		}
 		return err
 	}
-	return s.lockStore(ctx, storeID, customerNotFound)
+	return s.requireStore(ctx, storeID, customerNotFound)
 }
 
 func nameTaken(ctx context.Context) error {
@@ -145,7 +145,7 @@ func (s *Service) SetCustomerType(ctx context.Context, storeID, buyerID int64, t
 	}
 	var out model.Customer
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		if err := s.lockCustomerParties(ctx, storeID, buyerID); err != nil {
+		if err := s.requireCustomerParties(ctx, storeID, buyerID); err != nil {
 			return err
 		}
 		q := s.q(ctx)
@@ -176,7 +176,7 @@ func (s *Service) CreateTag(ctx context.Context, storeID int64, name string) (mo
 	tag := model.Tag{ID: s.d.NewID(), Name: n}
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		if err := s.lockStore(ctx, storeID, tagNotFound); err != nil {
+		if err := s.requireStore(ctx, storeID, tagNotFound); err != nil {
 			return err
 		}
 		if err := q.LockStoreTags(ctx, storeID); err != nil {
@@ -222,7 +222,7 @@ func (s *Service) RenameTag(ctx context.Context, storeID int64, tagID uuid.UUID,
 	var out model.Tag
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		if err := s.lockStore(ctx, storeID, tagNotFound); err != nil {
+		if err := s.requireStore(ctx, storeID, tagNotFound); err != nil {
 			return err
 		}
 		if err := q.LockStoreTags(ctx, storeID); err != nil {
@@ -251,7 +251,7 @@ func (s *Service) DeleteTag(ctx context.Context, storeID int64, tagID uuid.UUID)
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		if err := s.lockStore(ctx, storeID, tagNotFound); err != nil {
+		if err := s.requireStore(ctx, storeID, tagNotFound); err != nil {
 			return err
 		}
 		if err := q.LockStoreTags(ctx, storeID); err != nil {
@@ -292,7 +292,7 @@ func (s *Service) AddCustomerTags(ctx context.Context, storeID, buyerID int64, n
 	var out model.Customer
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		if err := s.lockCustomerParties(ctx, storeID, buyerID); err != nil {
+		if err := s.requireCustomerParties(ctx, storeID, buyerID); err != nil {
 			return err
 		}
 		customer, err := s.annotate(ctx, q, storeID, buyerID)
@@ -368,7 +368,7 @@ func (s *Service) RemoveCustomerTag(ctx context.Context, storeID, buyerID int64,
 	}
 	var out model.Customer
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		if err := s.lockCustomerParties(ctx, storeID, buyerID); err != nil {
+		if err := s.requireCustomerParties(ctx, storeID, buyerID); err != nil {
 			return err
 		}
 		q := s.q(ctx)

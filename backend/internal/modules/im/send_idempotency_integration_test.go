@@ -303,7 +303,7 @@ func TestSecondSendOfTheSameRequestWaitsOnTheEntryLock(t *testing.T) {
 	release := func() { releaseOnce.Do(func() { close(rel) }) }
 	t.Cleanup(release)
 	var first atomic.Bool
-	f.stores.afterLock = func() {
+	f.stores.afterCheck = func() {
 		if first.CompareAndSwap(false, true) {
 			close(held)
 			<-rel

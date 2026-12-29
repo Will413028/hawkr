@@ -123,7 +123,7 @@ func TestProductCacheIsBustedAfterSetRating(t *testing.T) {
 	f.jobs.reset()
 
 	f.runRatings(t)
-	if got, want := f.trace.snapshot(), []string{"lock", "set", "revalidate"}; !slices.Equal(got, want) {
+	if got, want := f.trace.snapshot(), []string{"set", "revalidate"}; !slices.Equal(got, want) {
 		t.Fatalf("順序 %v，要 %v", got, want)
 	}
 	tags := revalidations(f.jobs)
@@ -223,7 +223,7 @@ func TestLiveRequestIsClaimedBeforeReconcileBacklogAndRunDrainsAllBatches(t *tes
 	}
 
 	f.runRatings(t)
-	order := f.ratings.lockOrder()
+	order := f.ratings.visitOrder()
 	if len(order) != backlog+1 || order[0] != pid(700) {
 		t.Fatalf("即時請求先處理，且一輪清完所有批次：first=%v n=%d", order[0], len(order))
 	}
@@ -263,7 +263,7 @@ func TestShutdownDuringProjectionReleasesTheRowWithItsAttemptsRestored(t *testin
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	f.ratings.err = context.Canceled
-	f.ratings.onLock = cancel
+	f.ratings.onSet = cancel
 
 	if err := f.module.RunRatingProjection(ctx); err != nil {
 		t.Fatal(err)
@@ -297,7 +297,7 @@ func TestStaleLeaseOwnerCannotFinishOrFailTheRow(t *testing.T) {
 		f.submit(t, f.newBuyer(t), f.exposableStore(t), 700, 4, "好")
 		var tok uuid.UUID
 		f.ratings.err = errors.New("catalog 暫時不可用")
-		f.ratings.onLock = func() { tok = takeover(f, t) }
+		f.ratings.onSet = func() { tok = takeover(f, t) }
 		f.runRatings(t)
 		if row, ok := f.queueRow(t, pid(700)); !ok || !row.claimed || row.token != tok || row.attempts != 1 {
 			t.Fatalf("接手後舊 worker 不能記失敗（開始時已累計的一次不動）：%+v ok=%v", row, ok)

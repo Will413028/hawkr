@@ -9,7 +9,6 @@ import (
 
 var CatalogNonBuyerProductQueries = map[string]string{
 	"AddProductSales":               "銷量累計（訂單事件）",
-	"LockProduct":                   "評分更新前鎖商品列",
 	"SetProductRating":              "評分寫入",
 	"IncrementProductFavorites":     "收藏數加一",
 	"DecrementProductFavorites":     "收藏數減一",

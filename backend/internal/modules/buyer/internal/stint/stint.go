@@ -28,22 +28,28 @@ func Require(ctx context.Context, queries *store.Queries, id int64, active bool)
 	return buyerRow, nil
 }
 
+func RequireActive(ctx context.Context, queries *store.Queries, id int64) error {
+	if err := model.Positive(id); err != nil {
+		return err
+	}
+	buyerRow, err := queries.ByID(ctx, id)
+	return judgeActive(ctx, buyerRow, err)
+}
+
 func RequireActiveShared(ctx context.Context, queries *store.Queries, id int64) error {
-	l := uitext.LocaleFrom(ctx)
 	if err := model.Positive(id); err != nil {
 		return err
 	}
 	buyerRow, err := queries.LockBuyerShared(ctx, id)
-	if err != nil {
-		return model.Error(ctx, err)
+	return judgeActive(ctx, buyerRow, err)
+}
+
+func RequireNotClosed(ctx context.Context, queries *store.Queries, id int64) error {
+	if err := model.Positive(id); err != nil {
+		return err
 	}
-	if buyerRow.Status == string(model.Closed) || buyerRow.PiiClearedAt != nil {
-		return apperr.ForUser(apperr.KindNotFound, text.BuyerClosed(l))
-	}
-	if buyerRow.Status != string(model.Active) {
-		return apperr.ForUser(apperr.KindFailedPrecondition, text.BuyerBeingDeleted(l))
-	}
-	return nil
+	buyerRow, err := queries.ByID(ctx, id)
+	return judgeNotClosed(ctx, buyerRow, err)
 }
 
 func RequireNotClosedShared(ctx context.Context, queries *store.Queries, id int64) error {
@@ -51,6 +57,20 @@ func RequireNotClosedShared(ctx context.Context, queries *store.Queries, id int6
 		return err
 	}
 	buyerRow, err := queries.LockBuyerShared(ctx, id)
+	return judgeNotClosed(ctx, buyerRow, err)
+}
+
+func judgeActive(ctx context.Context, buyerRow store.BuyerBuyer, err error) error {
+	if err := judgeNotClosed(ctx, buyerRow, err); err != nil {
+		return err
+	}
+	if buyerRow.Status != string(model.Active) {
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.BuyerBeingDeleted(uitext.LocaleFrom(ctx)))
+	}
+	return nil
+}
+
+func judgeNotClosed(ctx context.Context, buyerRow store.BuyerBuyer, err error) error {
 	if err != nil {
 		return model.Error(ctx, err)
 	}

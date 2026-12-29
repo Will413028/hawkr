@@ -21,7 +21,7 @@ schema `cart`（`db/schema.sql`）：`carts`（一位買家一列，最後修改
 ## 不變量
 
 - 能不能買只有 catalog 一份定義：寫入用 `SkuSnapshot.Purchase`，模組不自己判斷可見性或庫存（`cart.md` §3）。
-- 每位買家最多 `MaxLines`（100）列，不超過 catalog 批次上限 `MaxBatchIDs`；每條寫入在碰任何列之前先鎖該買家在 `carts` 的那一列（`TestConcurrentAddsOfDifferentSkusStayWithinTheLineLimit`、`TestEveryWritePathWaitsForTheBuyerLock`，`cart.md` §2）。
+- 每位買家最多 `MaxLines`（100）列，不超過 catalog 批次上限 `MaxBatchIDs`；每條寫入在碰任何列之前先鎖該買家在 `carts` 的那一列（`TestConcurrentAddsOfDifferentSkusStayWithinTheLineLimit`、`TestEveryWritePathWaitsForTheBuyerLock`，`cart.md` §2）。買家列不上鎖（`RequireNotClosed`），晚寫入的購物車由 `cart.purge_sweep` 清（`TestACartWriteCommittedAfterTheBuyerClosedIsPurgedByTheSweep`）。
 - 單列數量 1–`MaxLineQuantity`（99）：Go 常數檢查加 DB `cart_lines_quantity_check`（`TestAddItemSumsQuantityAndCapsALineAt99`）。
 - 不存價格、名稱、店家、狀態或運費；只存買家對每店寄送選項的選擇，選擇失效時預覽退回最便宜（`cart.md` §4、§6）。
 - 整台購物車 `ExpireAfter`（90 天）未修改就由每日 River job `cart.expire` 整台刪除，帳號被保留者除外；改數量、移除與扣件數也算修改；正在被寫入的購物車跳過（`TestExpireDeletesWholeCartsUntouchedForNinetyDaysOnly`、`TestExpireSkipsACartBeingChangedAndKeepsItOnceTheChangeCommits`、`TestRemovalsCountAsChangesForExpiry`、`TestQuantityChangesCountAsChangesForExpiry`、`TestAnEmptiedCartIsKeptUntilItExpires`，`cart.md` §2）。

@@ -50,45 +50,35 @@ func (q *Queries) ClaimSalesOrder(ctx context.Context, arg ClaimSalesOrderParams
 	return result.RowsAffected(), nil
 }
 
-const lockProduct = `-- name: LockProduct :one
-SELECT store_id, rating_average, review_count FROM catalog.products WHERE id = $1 FOR NO KEY UPDATE
-`
-
-type LockProductRow struct {
-	StoreID       int64
-	RatingAverage float64
-	ReviewCount   int32
-}
-
-func (q *Queries) LockProduct(ctx context.Context, id uuid.UUID) (LockProductRow, error) {
-	row := q.db.QueryRow(ctx, lockProduct, id)
-	var i LockProductRow
-	err := row.Scan(&i.StoreID, &i.RatingAverage, &i.ReviewCount)
-	return i, err
-}
-
-const setProductRating = `-- name: SetProductRating :execrows
-UPDATE catalog.products
-SET rating_average = $1, review_count = $2, updated_at = $3
-WHERE id = $4
+const setProductRating = `-- name: SetProductRating :one
+WITH changed AS (
+    UPDATE catalog.products
+    SET rating_average = $2, review_count = $3, updated_at = $4
+    WHERE id = $1 AND (rating_average, review_count) IS DISTINCT FROM ($2, $3)
+    RETURNING id)
+SELECT p.store_id, EXISTS (SELECT 1 FROM changed) AS changed FROM catalog.products AS p WHERE p.id = $1
 `
 
 type SetProductRatingParams struct {
+	ID            uuid.UUID
 	RatingAverage float64
 	ReviewCount   int32
 	Now           time.Time
-	ID            uuid.UUID
 }
 
-func (q *Queries) SetProductRating(ctx context.Context, arg SetProductRatingParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setProductRating,
+type SetProductRatingRow struct {
+	StoreID int64
+	Changed bool
+}
+
+func (q *Queries) SetProductRating(ctx context.Context, arg SetProductRatingParams) (SetProductRatingRow, error) {
+	row := q.db.QueryRow(ctx, setProductRating,
+		arg.ID,
 		arg.RatingAverage,
 		arg.ReviewCount,
 		arg.Now,
-		arg.ID,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	var i SetProductRatingRow
+	err := row.Scan(&i.StoreID, &i.Changed)
+	return i, err
 }

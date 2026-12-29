@@ -163,46 +163,19 @@ type ratingCall struct {
 type ratingSink struct {
 	mu      sync.Mutex
 	calls   []ratingCall
-	current map[uuid.UUID]catalog.Rating
+	current map[uuid.UUID]ratingCall
 	missing map[uuid.UUID]bool
 	err     error
 	onSet   func()
-	onLock  func()
-	locked  []uuid.UUID
+	visited []uuid.UUID
 	stores  map[uuid.UUID]int64
 	trace   *trace
 }
 
-func (s *ratingSink) LockProduct(ctx context.Context, productID uuid.UUID) (catalog.Rating, error) {
-	if _, ok := db.TxFrom(ctx); !ok {
-		return catalog.Rating{}, errors.New("LockProduct 必須在 transaction 內呼叫")
-	}
-	s.trace.add("lock")
-	s.mu.Lock()
-	hook := s.onLock
-	s.onLock = nil
-	s.locked = append(s.locked, productID)
-	s.mu.Unlock()
-	if hook != nil {
-		hook()
-	}
+func (s *ratingSink) visitOrder() []uuid.UUID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.missing[productID] {
-		return catalog.Rating{}, catalog.ErrProductNotFound
-	}
-	if s.err != nil {
-		return catalog.Rating{}, s.err
-	}
-	r := s.current[productID]
-	r.StoreID = s.stores[productID]
-	return r, nil
-}
-
-func (s *ratingSink) lockOrder() []uuid.UUID {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return slices.Clone(s.locked)
+	return slices.Clone(s.visited)
 }
 
 func (s *ratingSink) setStore(productID uuid.UUID, storeID int64) {
@@ -211,26 +184,39 @@ func (s *ratingSink) setStore(productID uuid.UUID, storeID int64) {
 	s.stores[productID] = storeID
 }
 
-func (s *ratingSink) SetRating(_ context.Context, productID uuid.UUID, average float64, count int32) error {
-	s.trace.add("set")
+func (s *ratingSink) SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) (int64, bool, error) {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return 0, false, errors.New("SetRating 必須在 transaction 內呼叫")
+	}
 	s.mu.Lock()
 	hook := s.onSet
 	s.onSet = nil
+	s.visited = append(s.visited, productID)
 	s.mu.Unlock()
 	if hook != nil {
 		hook()
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.missing[productID] {
+		return 0, false, catalog.ErrProductNotFound
+	}
+	if s.err != nil {
+		return 0, false, s.err
+	}
+	if cur := s.current[productID]; cur.average == average && cur.count == count {
+		return s.stores[productID], false, nil
+	}
+	s.trace.add("set")
 	s.calls = append(s.calls, ratingCall{productID: productID, average: average, count: count})
-	s.current[productID] = catalog.Rating{Average: average, Count: count}
-	return nil
+	s.current[productID] = ratingCall{average: average, count: count}
+	return s.stores[productID], true, nil
 }
 
 func (s *ratingSink) setCurrent(productID uuid.UUID, average float64, count int32) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.current[productID] = catalog.Rating{Average: average, Count: count}
+	s.current[productID] = ratingCall{average: average, count: count}
 }
 
 func (s *ratingSink) callCount() int {
@@ -251,10 +237,23 @@ func (s *ratingSink) reset() {
 	s.calls = nil
 }
 
+type hookedBuyers struct {
+	*buyer.Module
+	onAccountLookup atomic.Pointer[func()]
+}
+
+func (h *hookedBuyers) AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error) {
+	if hook := h.onAccountLookup.Swap(nil); hook != nil {
+		(*hook)()
+	}
+	return h.Module.AccountIDByBuyerID(ctx, buyerID)
+}
+
 type fixture struct {
 	db      *db.DB
 	module  *review.Module
 	buyers  *buyer.Module
+	hooked  *hookedBuyers
 	sellers *seller.Reader
 	bus     *events.Bus
 	jobs    *queue
@@ -306,8 +305,10 @@ func setup(t *testing.T) *fixture {
 	f.sellers = seller.NewReader(database, f.clock)
 	f.trace = &trace{}
 	f.jobs.trace = f.trace
-	f.ratings = &ratingSink{current: map[uuid.UUID]catalog.Rating{}, stores: map[uuid.UUID]int64{}, missing: map[uuid.UUID]bool{}, trace: f.trace}
+	f.ratings = &ratingSink{current: map[uuid.UUID]ratingCall{}, stores: map[uuid.UUID]int64{}, missing: map[uuid.UUID]bool{}, trace: f.trace}
+	f.hooked = &hookedBuyers{Module: f.buyers}
 	ports := review.PortsOf(review.Deps{Preservation: preservation.New(preservation.Deps{DB: database, Now: f.clock}), DB: database, Events: f.bus, Buyers: f.buyers, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
+	ports.Buyers = f.hooked
 	ports.Media, ports.Jobs, ports.Stores, ports.Orders, ports.Catalog, ports.Parties = f.media, f.jobs, f.sellers, f.orders, f.ratings, partyfixture.DB(database)
 	f.module = review.NewForTest(ports)
 	events.Subscribe(f.bus, func(_ context.Context, e review.ReviewCreated) error {

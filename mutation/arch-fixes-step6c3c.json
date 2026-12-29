@@ -40,7 +40,7 @@
       "id": "cart-closed-buyer-adds-item",
       "stack": "go-integration",
       "file": "backend/internal/modules/cart/internal/line/line.go",
-      "old": "q := s.q(ctx)\n\t\tif err := s.d.Buyers.LockNotClosed(ctx, owner.BuyerID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := q.OpenCart",
+      "old": "q := s.q(ctx)\n\t\tif err := s.d.Buyers.RequireNotClosed(ctx, owner.BuyerID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := q.OpenCart",
       "new": "q := s.q(ctx)\n\t\tif err := error(nil); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := q.OpenCart",
       "test": "internal/modules/cart ^TestAClosedBuyerCannotWriteTheCart$",
       "why": "停用的買家仍能加入購物車"
@@ -49,7 +49,7 @@
       "id": "cart-closed-buyer-removes-items",
       "stack": "go-integration",
       "file": "backend/internal/modules/cart/internal/line/line.go",
-      "old": "if err := s.d.Buyers.LockNotClosed(ctx, buyerID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\treturn s.deleteLocked",
+      "old": "if err := s.d.Buyers.RequireNotClosed(ctx, buyerID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\treturn s.deleteLocked",
       "new": "if err := error(nil); err != nil {\n\t\t\treturn err\n\t\t}\n\t\treturn s.deleteLocked",
       "test": "internal/modules/cart ^TestAClosedBuyerCannotWriteTheCart$",
       "why": "停用的買家仍能移除品項"

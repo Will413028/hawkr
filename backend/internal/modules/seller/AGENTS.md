@@ -10,7 +10,7 @@ schema `seller`（`db/schema.sql`；view／函式在 `db/objects.sql`），依�
 
 ## 發布的讀取介面
 
-形狀在 `db/pub.sql`，定義在 `db/objects.sql`；消費端只能呼叫函式，改形狀要同一次變更更新 `pub.sql` 與消費端。守門：`TestPubContractsMatchMigrations`（internal/app）。語意與各函式的守門測試見規格 §21。`pub_retired_stores()`（已退場的店）與寫入守門 `LockNotRetired`（`FOR KEY SHARE`）給 im、crm、moderation（店家檢舉人的送出）。`LockOpen` 給結帳與接受報價。
+形狀在 `db/pub.sql`，定義在 `db/objects.sql`；消費端只能呼叫函式，改形狀要同一次變更更新 `pub.sql` 與消費端。守門：`TestPubContractsMatchMigrations`（internal/app）。語意與各函式的守門測試見規格 §21。`pub_retired_stores()`（已退場的店）給 im、crm 的讀取過濾；寫入檢查有上鎖的 `LockNotRetired`（`FOR KEY SHARE`，moderation 店家檢舉人的送出等）與不上鎖的 `RequireNotRetired`（im、crm；錯誤相同，`TestRequireNotRetiredRefusesLikeTheLockingCheckWithoutTakingALock`）。`LockOpen` 給結帳與接受報價。
 
 ## 模組內部結構
 

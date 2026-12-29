@@ -221,15 +221,15 @@ lock,ordering/internal/checkout/checkout.go:Service.Confirm#Coupon.Lock,coupon.L
 lock,procurement/internal/quote/accept.go:Service.lockParties#Buyers.LockActive,buyer.LockActive,,違反時：已刪買家成立訂單,保留同步鎖；結帳預覽（checkout.go:34）拆出來改成不鎖的讀取,金錢
 lock,procurement/internal/quote/accept.go:Service.lockParties#Stores.LockOpen,seller.LockOpen,,違反時：已關或停權的店成立訂單,保留同步鎖；結帳預覽同上,金錢
 lock,procurement/internal/sellerside/sellerside.go:Service.guardWrite#Stores.LockNotRetired,seller.LockNotRetired,,違反時：退場店家留下回價；接受時仍被 LockOpen 擋,步驟 12：寫入時檢查加退場清理；procurement 要新增 StoreRetired 訂閱,其餘
-lock,review/internal/write/write.go:Service.Submit#Buyers.LockActive,buyer.LockActive,,違反時：已關閉買家留下評價；已有對帳 purge.sql,步驟 12：寫入時檢查加退場清理,其餘
-lock,review/internal/rating/rating.go:Service.project#Catalog.LockProduct,catalog.LockProduct,,違反時：並行重算互相覆蓋，評分過時,步驟 12：不是狀態檢查而是把重算排隊；改成在 catalog 的方法內鎖自己的列並重算,其餘
+lock,review/internal/write/write.go:Service.Submit#Buyers.LockActive,buyer.LockActive,,違反時：已關閉買家留下評價；已有對帳 purge.sql,步驟 12-1 完成：改不上鎖的 RequireActive；讀取過濾加 review.purge_sweep,其餘
+lock,review/internal/rating/rating.go:Service.project#Catalog.LockProduct,catalog.LockProduct,,違反時：並行重算互相覆蓋，評分過時,步驟 12-1 完成：刪 catalog.LockProduct，SetRating 改條件式 UPDATE；排隊由 review 的評分佇列（claim token、seq）負責,其餘
 lock,social/internal/actor/actor.go:Resolver.requireBuyer#Buyers.LockActive,buyer.LockActive,,違反時：已刪買家留下留言、按讚；已有對帳 purge.sql（八個流程都走這裡）,步驟 12：寫入時檢查加退場清理,其餘
-lock,crm/internal/write/write.go:Service.lockStore#Stores.LockNotRetired,seller.LockNotRetired,,違反時：退場店家留下標籤；write.go:352 依賴這個鎖排隊,步驟 12：寫入時檢查加退場清理；同店標籤改用唯一鍵排隊,其餘
-lock,assistant/assistant.go:openBuyerGuard#buyers.LockNotClosed,buyer.LockNotClosed,,違反時：已關閉買家多留一份對話；閒置 90 天的清除會刪掉,步驟 12：寫入時檢查加退場清理,其餘
+lock,crm/internal/write/write.go:Service.lockStore#Stores.LockNotRetired,seller.LockNotRetired,,違反時：退場店家留下標籤,步驟 12-1 完成：改不上鎖的 RequireNotRetired（requireStore）；讀取過濾加 crm.erase_sweep；標籤排隊靠既有的 LockStoreTags advisory lock,其餘
+lock,assistant/assistant.go:openBuyerGuard#buyers.LockNotClosed,buyer.LockNotClosed,,違反時：已關閉買家多留一份對話；閒置 90 天的清除會刪掉,步驟 12-1 完成：改不上鎖的 RequireNotClosed；assistant.purge_buyer_sweep 清除,其餘
 lock,procurement/internal/turn/submit.go:Submitter.Submit#Buyers.LockNotClosed,buyer.LockNotClosed,,違反時：已關閉買家多留一輪採購對話,步驟 12：寫入時檢查加退場清理,其餘
-lock,crm/internal/write/write.go:Service.lockCustomerParties#Buyers.LockNotClosed,buyer.LockNotClosed,,違反時：已關閉買家留下顧客列；已有對帳 purge.sql,步驟 12：寫入時檢查加退場清理,其餘
-lock,im/internal/write/send.go:Service.Send#Buyers.LockNotClosed,buyer.LockNotClosed,,違反時：多一則訊息；已有對帳 messages.sql,步驟 12：寫入時檢查加退場清理,其餘
-lock,im/internal/write/send.go:Service.Send#Stores.LockNotRetired,seller.LockNotRetired,,違反時：多一則訊息；已有對帳 messages.sql:110,步驟 12：寫入時檢查加退場清理,其餘
+lock,crm/internal/write/write.go:Service.lockCustomerParties#Buyers.LockNotClosed,buyer.LockNotClosed,,違反時：已關閉買家留下顧客列；已有對帳 purge.sql,步驟 12-1 完成：改不上鎖的 RequireNotClosed（requireCustomerParties）；讀取過濾加 crm.erase_sweep,其餘
+lock,im/internal/write/send.go:Service.Send#Buyers.LockNotClosed,buyer.LockNotClosed,,違反時：多一則訊息；已有對帳 messages.sql,步驟 12-1 完成：改不上鎖的 RequireNotClosed；讀取過濾加 im.erase_sweep、im.hide_sweep；與建立買家限制不再互斥（接受）,其餘
+lock,im/internal/write/send.go:Service.Send#Stores.LockNotRetired,seller.LockNotRetired,,違反時：多一則訊息；已有對帳 messages.sql:110,步驟 12-1 完成：改不上鎖的 RequireNotRetired；讀取過濾加 im.erase_sweep,其餘
 lock,moderation/internal/report/report.go:Service.lockReporter#Seller.LockNotRetired,seller.LockNotRetired,,違反時：退場清理後又留下檢舉人資料與證據,保留同步鎖,法律義務
 lock,moderation/internal/report/report.go:Service.lockReporter#Buyer.LockNotClosed,buyer.LockNotClosed,,違反時：同上,保留同步鎖,法律義務
 lock,moderation/internal/report/report.go:Service.lockReportParticipants#Buyer.LockNotClosed,buyer.LockNotClosed,,違反時：被檢舉人已刪，證據凍結到空資料,保留同步鎖,法律義務

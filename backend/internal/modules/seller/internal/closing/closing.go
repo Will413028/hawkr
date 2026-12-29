@@ -63,6 +63,10 @@ func (s *Service) Lock(ctx context.Context, storeID int64) error {
 	return err
 }
 
+func (s *Service) RequireNotRetired(ctx context.Context, storeID int64) error {
+	return stint.RequireNotRetired(ctx, store.New(s.d.DB.Conn(ctx)), storeID)
+}
+
 func (s *Service) LockNotRetired(ctx context.Context, storeID int64) error {
 	if err := model.Positive(storeID); err != nil {
 		return err

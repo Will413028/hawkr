@@ -33,9 +33,3 @@ type SkuSnapshot struct {
 	Deleted bool
 	Active  bool
 }
-
-type Rating struct {
-	StoreID int64
-	Average float64
-	Count   int32
-}
