@@ -243,6 +243,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	}
 	if _, err := sanctioning.RevokeMeasure(ctx, moderation.RevokeMeasureInput{Action: "test",
 		MeasureID: automatic.ID, AdminID: 1, ExpectedVersion: automatic.Version, Reason: moderation.RevokeAdminCorrection,
+		Correction: moderation.CorrectionInput{Reason: moderation.CorrectionNoViolation},
 	}); err != nil {
 		t.Fatal(err)
 	}

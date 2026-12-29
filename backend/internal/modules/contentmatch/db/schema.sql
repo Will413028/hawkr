@@ -37,6 +37,7 @@ CREATE INDEX bank_entries_root ON contentmatch.bank_entries (root_measure_id);
 CREATE INDEX bank_entries_owner ON contentmatch.bank_entries (owner_account_id, id);
 CREATE INDEX bank_entries_linked ON contentmatch.bank_entries USING GIN (linked_account_ids);
 CREATE INDEX bank_entries_ended ON contentmatch.bank_entries (ends_at, id) WHERE ends_at IS NOT NULL;
+CREATE INDEX bank_entries_disabled_by ON contentmatch.bank_entries (disabled_by_correction_id) WHERE disabled_by_correction_id IS NOT NULL;
 
 CREATE TABLE contentmatch.match_events (
     id                  UUID PRIMARY KEY,

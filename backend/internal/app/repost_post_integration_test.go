@@ -372,7 +372,7 @@ func TestLiftingAPostTakedownThatCascadesAProductKeepsTheLockOrderOnRematch(t *t
 		t.Fatal(err)
 	}
 	if _, err := sanctions.ResolveMatchReview(ctx, chosenConfirmation(t, r.m.Social, r.m.Catalog, sanctions, moderation.ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: moderation.MatchReviewConfirm, Category: policy.Counterfeit,
+		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: moderation.MatchReviewConfirm, Category: policy.Fraud,
 	})); err != nil {
 		t.Fatal(err)
 	}

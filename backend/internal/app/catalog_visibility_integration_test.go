@@ -520,8 +520,12 @@ func evidenceSnapshotID(t *testing.T, measure moderation.Measure) uuid.UUID {
 
 func (f *visibilityFixture) revoke(m moderation.Measure) {
 	f.t.Helper()
+	var correction moderation.CorrectionInput
+	if m.Derivation != nil && *m.Derivation == moderation.MeasureDerivationContentMatch {
+		correction.Reason = moderation.CorrectionNoViolation
+	}
 	if _, err := f.moderation.RevokeMeasure(context.Background(), moderation.RevokeMeasureInput{Action: "test",
-		MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 7, Reason: moderation.RevokeAdminCorrection,
+		MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 7, Reason: moderation.RevokeAdminCorrection, Correction: correction,
 	}); err != nil {
 		f.t.Fatal(err)
 	}
