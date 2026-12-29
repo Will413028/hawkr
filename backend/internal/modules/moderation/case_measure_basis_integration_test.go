@@ -31,7 +31,7 @@ func TestACaseBoundStoreMeasureCitingAnExistingFindingConcludesAsViolation(t *te
 				Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{earlier.Findings[0].ID}},
 			}
 			if kind == MeasureContentTakedown {
-				in.Takedown = &ContentTakedown{Contents: targetsOf([]contentkind.ContentRef{{Kind: contentkind.Post, ID: w.post.ID}})}
+				in.Takedown = &ContentTakedown{Contents: f.withImages(targetsOf([]contentkind.ContentRef{{Kind: contentkind.Post, ID: w.post.ID}}))}
 			}
 			mustV[CreateMeasureResult](t)(f.module.CreateMeasure(ctx, in))
 			d := mustV[CaseDetail](t)(f.conclude(f.reload(t, c), DecisionViolation))

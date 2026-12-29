@@ -41,6 +41,7 @@ type Content interface {
 	Release(context.Context, []contentaction.Release, []contentaction.ReviewClosing, []contentaction.ReviewOpening) error
 	OpenMatchReview(context.Context, contentaction.ReviewOpening) error
 	CloseMatchReview(context.Context, contentaction.ReviewClosing) error
+	RegisterViolatingImages(context.Context, contentaction.SampleRegistration) (int, error)
 }
 
 type Calendar interface {
@@ -55,7 +56,6 @@ type ContentMatch interface {
 	MatchEventsByEntryMeasure(context.Context, uuid.UUID) ([]contentmatch.MatchEvent, error)
 	MatchEventByID(context.Context, uuid.UUID) (contentmatch.MatchEvent, error)
 	RecordRelease(context.Context, uuid.UUID) error
-	MeasuresSampledAfterEvent(context.Context, uuid.UUID) ([]uuid.UUID, error)
 	SampleScope(context.Context, uuid.UUID) (contentmatch.SampleScope, error)
 }
 

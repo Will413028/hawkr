@@ -6,6 +6,7 @@ syntax = "proto3";
 package hawkr.admin.moderation.v1alpha1;
 
 import "hawkr/common/v1alpha1/deadline.proto";
+import "hawkr/common/v1alpha1/image.proto";
 import "hawkr/common/v1alpha1/policy_category.proto";
 import "hawkr/moderation/v1alpha1/moderation.proto";
 import "hawkr/common/v1alpha1/subject_kind.proto";
@@ -426,8 +427,43 @@ message SuspensionInput {
 // ContentTakedownInput 是內容下架：依據違規的認定，立即生效，沒有結束時間，只能撤銷或申覆成立恢復。
 message ContentTakedownInput {
   // 下架的內容，1 到 20 則、不可重複，是集合（順序沒有意義）。伺服器向 social 核對每一則：id 存在而且內容屬於 store_id 這家店，否則回 invalid_argument 指到 content_takedown.contents[i]。
-  repeated hawkr.moderation.v1alpha1.ContentRef contents = 1 [(google.api.field_behavior) = REQUIRED];
+  repeated TakedownContentInput contents = 1 [(google.api.field_behavior) = REQUIRED];
   ViolationBasis violation = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message TakedownContentInput {
+  hawkr.moderation.v1alpha1.ContentRef content = 1 [(google.api.field_behavior) = REQUIRED];
+  string content_identity = 2;
+  ViolatingImageSelection violating_images = 3;
+}
+
+message ViolatingImageSelection {
+  oneof choice {
+    ViolatingImages images = 1;
+    NoViolatingImages none = 2;
+  }
+}
+
+message ViolatingImages {
+  repeated string original_asset_ids = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message NoViolatingImages {}
+
+message GetTakedownImagesRequest {
+  hawkr.moderation.v1alpha1.ContentRef content = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetTakedownImagesResponse {
+  string content_identity = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated TakedownImage images = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message TakedownImage {
+  string original_asset_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.common.v1alpha1.Image image = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string alt = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool repost_detectable = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // TerminationInput 是終止合作（賣家合作條款第 21.2、21.3 條）的事由與依據。措施的依據（Measure.basis）由伺服器推導：有 violation 是 VIOLATION，
@@ -492,6 +528,8 @@ message ResolveMatchReviewRequest {
   hawkr.moderation.v1alpha1.ViolationSeverity severity = 5;
   string statement = 6;
   string note = 7;
+  ViolatingImageSelection violating_images = 8;
+  string snapshot_id = 9;
 }
 
 message ResolveMatchReviewResponse {

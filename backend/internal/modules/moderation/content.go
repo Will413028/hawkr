@@ -28,6 +28,10 @@ type takedownOwner interface {
 	ReleaseTakedown(context.Context, contentaction.Release) error
 }
 
+type sampleOwner interface {
+	RegisterViolatingImages(context.Context, contentaction.SampleRegistration) (int, error)
+}
+
 type reviewOwner interface {
 	OpenMatchReview(context.Context, contentaction.ReviewOpening) error
 	CloseMatchReview(context.Context, contentaction.ReviewClosing) error
@@ -35,6 +39,34 @@ type reviewOwner interface {
 
 func (o contentOwners) takedownOwners() []takedownOwner {
 	return []takedownOwner{o.catalog, o.review, o.im, o.social}
+}
+
+func (o contentOwners) RegisterViolatingImages(ctx context.Context, in contentaction.SampleRegistration) (int, error) {
+	var owner sampleOwner
+	switch in.Content.Kind {
+	case contentkind.Product:
+		owner = o.catalog
+	case contentkind.Post:
+		owner = o.social
+	case contentkind.Comment, contentkind.ForumEntry, contentkind.ChatMessage, contentkind.Review, contentkind.ReviewReply, contentkind.Buyer, contentkind.Store:
+		return 0, fmt.Errorf("moderation: %s content has no sampled images", in.Content.Kind)
+	default:
+		return 0, fmt.Errorf("moderation: %s content has no sampled images", in.Content.Kind)
+	}
+	return owner.RegisterViolatingImages(ctx, in)
+}
+
+func (o contentOwners) CurrentImages(ctx context.Context, ref contentkind.ContentRef) (contentaction.CurrentContent, bool, error) {
+	switch ref.Kind {
+	case contentkind.Product:
+		return o.catalog.CurrentImages(ctx, ref.ID)
+	case contentkind.Post:
+		return o.social.CurrentImages(ctx, ref.ID)
+	case contentkind.Comment, contentkind.ForumEntry, contentkind.ChatMessage, contentkind.Review, contentkind.ReviewReply, contentkind.Buyer, contentkind.Store:
+		return contentaction.CurrentContent{}, false, nil
+	default:
+		return contentaction.CurrentContent{}, false, nil
+	}
 }
 
 func (o contentOwners) reviewOwners() []reviewOwner {

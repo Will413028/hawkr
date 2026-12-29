@@ -80,10 +80,10 @@ func TestAReportAttachedAfterTheAdminReadMakesTheCloseConflict(t *testing.T) {
 	if later.Case.ID != read.ID || later.Case.Version != 2 {
 		t.Fatalf("掛進同一個案件、版本加一：%+v", later.Case)
 	}
-	in := DecideInput{
+	in := f.chosen(DecideInput{
 		CaseID: read.ID, Version: read.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
 		Text: "不實", Severity: string(SeverityValues()[0]),
-	}
+	})
 	if _, err := f.module.DecideCase(context.Background(), in); kindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("舊版本結案要 VersionConflict：%v", err)
 	}
@@ -109,10 +109,10 @@ func TestTakedownNoteCountsEveryReport(t *testing.T) {
 		r, _ := f.newBuyer(t)
 		c = f.submit(t, r, Target{Kind: TargetPost, ContentID: w.post.ID}, policy.MisleadingInfo).Case
 	}
-	mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), DecideInput{
+	mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), f.chosen(DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
 		Text: "不實", Severity: string(SeverityValues()[0]),
-	}))
+	})))
 	if n := f.count(t, "SELECT count(*) FROM moderation.violations WHERE case_id = $1", c.ID); n != 1 {
 		t.Fatalf("認定要掛在案件上（檢舉來源由此推導）：%d", n)
 	}
@@ -168,7 +168,7 @@ func TestDescriptionsAreClearedWithTheSnapshots(t *testing.T) {
 	closed := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam, Description: "已結案的說明"}))
 	open := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: commentTarget(other), Category: policy.Spam, Description: "進行中的說明"}))
 	supplemented := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam, Description: "已結案的補充"}))
-	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: closed.Case.ID, Version: supplemented.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
+	mustV[CaseDetail](t)(f.module.DecideCase(ctx, f.chosen(DecideInput{CaseID: closed.Case.ID, Version: supplemented.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation})))
 	f.advance(retention.Period(retention.Appeal) - time.Hour)
 	must(t, f.module.PurgeExpiredReports(ctx))
 	if n := f.count(t, "SELECT count(*) FROM moderation.reports JOIN moderation.report_submissions ON report_id = id WHERE description IS NOT NULL"); n != 3 {
@@ -294,7 +294,7 @@ func TestReportRequestsArePurgedWithTheDescriptions(t *testing.T) {
 	closedRID, openRID := uuid.New(), uuid.New()
 	closed := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam, Description: "已結案的說明", RequestID: &closedRID}))
 	mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(other), Category: policy.Spam, Description: "進行中的說明", RequestID: &openRID}))
-	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: closed.Case.ID, Version: closed.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
+	mustV[CaseDetail](t)(f.module.DecideCase(ctx, f.chosen(DecideInput{CaseID: closed.Case.ID, Version: closed.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation})))
 	f.advance(retention.Period(retention.Appeal) - time.Hour)
 	must(t, f.module.PurgeExpiredReports(ctx))
 	if n := f.count(t, "SELECT count(*) FROM moderation.report_requests WHERE reporter_buyer_id = $1", reporter); n != 2 {
@@ -380,10 +380,10 @@ func TestTakedownOfDeletedStoreContentVerifiesAgainstTheSnapshotAndStillCreatesT
 	}
 	must(t, f.social.DeleteOwnPost(ctx, st, w.post.ID, 0, nil))
 
-	in := DecideInput{
+	in := f.chosen(DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
 		Text: "貼文含不實資訊", Severity: string(SeverityValues()[0]),
-	}
+	})
 	d := mustV[CaseDetail](t)(f.module.DecideCase(ctx, in))
 	if d.Case.ClosedAt == nil {
 		t.Fatalf("案件要結案：%+v", d.Case)
@@ -548,7 +548,7 @@ func TestExpiredReportDataStaysWhileTheReporterIsHeld(t *testing.T) {
 	reporter, account := f.newBuyer(t)
 	rid := uuid.New()
 	submitted := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam, Description: "已結案的說明", RequestID: &rid}))
-	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: submitted.Case.ID, Version: submitted.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
+	mustV[CaseDetail](t)(f.module.DecideCase(ctx, f.chosen(DecideInput{CaseID: submitted.Case.ID, Version: submitted.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation})))
 	f.advance(retention.Period(retention.Appeal) + time.Hour)
 	registry := preservation.New(preservation.Deps{DB: f.db, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.New()}

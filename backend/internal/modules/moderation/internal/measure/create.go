@@ -108,6 +108,16 @@ func validateCreate(in *sanction.CreateMeasureInput, requireAdmin bool) error {
 		if err := sanction.ValidateContentTargets(takedownField+".Contents", in.Takedown.Contents); err != nil {
 			return err
 		}
+		for i, c := range in.Takedown.Contents {
+			switch {
+			case c.Images != nil && (!requireAdmin || !sampledKind(c.Kind)):
+				return apperr.ForUser(apperr.KindInvalidInput, text.MeasureTakedownImageChoiceNotAllowed()).On(contentField(i) + ".Images")
+			case c.SeenIdentity != "" && (!sampledKind(c.Kind) || c.EvidenceRef != nil):
+				return apperr.DeveloperOnly(apperr.KindInvalidInput, "a content identity is only accepted for a product or post taken down directly").On(contentField(i) + ".SeenIdentity")
+			case c.SeenIdentity == "" && c.Images != nil && c.EvidenceRef == nil:
+				return apperr.DeveloperOnly(apperr.KindInvalidInput, "choosing images requires the identity of the content that was viewed").On(contentField(i) + ".SeenIdentity")
+			}
+		}
 	}
 	switch {
 	case in.Violation != nil:
@@ -289,6 +299,16 @@ func requestHash(in sanction.CreateMeasureInput) []byte {
 		put("TAKEDOWN", strconv.Itoa(len(contents)))
 		for _, c := range contents {
 			put(string(c.Kind), c.ID.String())
+			if c.SeenIdentity != "" {
+				put("SEEN", c.SeenIdentity)
+			}
+			if c.Images != nil {
+				ids := chosenAssets(c.Images)
+				put("IMAGES", strconv.Itoa(len(ids)))
+				for _, id := range ids {
+					put(id.String())
+				}
+			}
 		}
 	}
 	if in.SourceAuthorityOrderID != nil {
@@ -612,15 +632,21 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in sanction.Crea
 	if in.Termination != nil {
 		created.TerminationGround = &in.Termination.Ground
 	}
+	registered := 0
 	if in.Kind == sanction.MeasureContentTakedown {
 		frozen, err := s.d.Content.ApplyTakedown(ctx, contentaction.Takedown{
 			MeasureID: created.MeasureID, DerivedFromMeasureID: created.DerivedFromMeasureID, StoreID: created.StoreID, AccountID: created.AccountID,
-			PrimaryCategory: created.PrimaryCategory, OccurredAt: created.OccurredAt, EndsAt: created.EndsAt, Contents: created.Contents, EvidenceSnapshots: created.EvidenceSnapshots,
+			PrimaryCategory: created.PrimaryCategory, OccurredAt: created.OccurredAt, EndsAt: created.EndsAt, Contents: created.Contents, EvidenceSnapshots: created.EvidenceSnapshots, SeenIdentities: seenIdentities(in.Takedown),
 		})
 		if err != nil {
-			return sanction.CreateMeasureResult{}, err
+			return sanction.CreateMeasureResult{}, changedContentError(err, in.Takedown.Contents)
 		}
 		created.EvidenceSnapshots = frozen
+		if actor.AdminID != nil {
+			if registered, err = s.registerImages(ctx, in.Takedown.Contents, created); err != nil {
+				return sanction.CreateMeasureResult{}, err
+			}
+		}
 	}
 	if err := events.Publish(ctx, s.d.Events, created); err != nil {
 		return sanction.CreateMeasureResult{}, err
@@ -685,8 +711,13 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in sanction.Crea
 		if err := q.InsertMeasureContents(ctx, insertContentsParams(measureID, sorted)); err != nil {
 			return sanction.CreateMeasureResult{}, err
 		}
+		for _, c := range sorted {
+			if err := saveImageChoice(ctx, q, measureID, c.ContentRef, c.Images); err != nil {
+				return sanction.CreateMeasureResult{}, err
+			}
+		}
 	}
-	if in.Kind == sanction.MeasureContentTakedown && actor.AdminID != nil {
+	if registered > 0 {
 		if err := s.enqueueBackfill(ctx, measureID); err != nil {
 			return sanction.CreateMeasureResult{}, err
 		}

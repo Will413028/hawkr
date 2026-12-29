@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -63,6 +64,10 @@ func (f *fakeCases) ReportEntries(context.Context, moderation.ReportEntryFilter,
 
 func (f *fakeCases) CreatableMeasureKinds(context.Context, moderation.Case) ([]moderation.MeasureKind, error) {
 	return f.kinds, nil
+}
+
+func (f *fakeCases) ActiveTakedownOfContent(context.Context, contentkind.ContentRef) (*uuid.UUID, error) {
+	return nil, nil
 }
 
 func (f *fakeCases) LiveBuyerAccountID(context.Context, int64) (int64, error) {
@@ -436,7 +441,7 @@ func TestEveryMethodRequiresItsPermission(t *testing.T) {
 			denied[name] = func(role string) error { return callWithEmptyRequest(t.Context(), c, name, role) }
 		}
 	}
-	if len(calls) != 4 || len(denied) != 37 || methods.Len() != len(denied) {
+	if len(calls) != 4 || len(denied) != 38 || methods.Len() != len(denied) {
 		t.Fatalf("ModerationAdminService 有 %d 支方法，案件 %d 支、合計涵蓋 %d 支", methods.Len(), len(calls), len(denied))
 	}
 	for name, call := range denied {

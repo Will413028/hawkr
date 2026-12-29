@@ -10,6 +10,6 @@ func viewURI(snapshotID, assetID uuid.UUID) string {
 	return "/api/files/admin/moderation/evidence_snapshots/" + snapshotID.String() + "/images/" + assetID.String()
 }
 
-func Image(snapshotID, originalID, secureID uuid.UUID, alt string) *catalogpb.EvidenceImage {
-	return &catalogpb.EvidenceImage{OriginalAssetId: originalID.String(), SecureAssetId: secureID.String(), Alt: alt, ViewUri: viewURI(snapshotID, secureID)}
+func Image(snapshotID, originalID, secureID uuid.UUID, alt string, detectable bool) *catalogpb.EvidenceImage {
+	return &catalogpb.EvidenceImage{OriginalAssetId: originalID.String(), SecureAssetId: secureID.String(), Alt: alt, ViewUri: viewURI(snapshotID, secureID), RepostDetectable: detectable}
 }

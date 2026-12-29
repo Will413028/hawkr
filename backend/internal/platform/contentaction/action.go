@@ -1,6 +1,8 @@
 package contentaction
 
 import (
+	"errors"
+	"slices"
 	"time"
 	"uuid"
 
@@ -18,6 +20,7 @@ type Takedown struct {
 	EndsAt               *time.Time
 	Contents             []contentkind.ContentRef
 	EvidenceSnapshots    map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef
+	SeenIdentities       map[contentkind.ContentRef]string
 }
 
 type Release struct {
@@ -53,4 +56,72 @@ type OrderHold struct {
 	OrderID    uuid.UUID
 	HoldUntil  time.Time
 	ProductIDs []uuid.UUID
+}
+
+var (
+	ErrContentChanged        = errors.New("contentaction: the content changed since it was viewed")
+	ErrImageChoiceRequired   = errors.New("contentaction: a choice of violating images is required")
+	ErrImageChoiceNotAllowed = errors.New("contentaction: the content has no images to choose from")
+	ErrImageNotInContent     = errors.New("contentaction: a chosen image does not belong to the content")
+	ErrImageRepeated         = errors.New("contentaction: an image was chosen twice")
+)
+
+type ImageChoice struct {
+	AssetIDs []uuid.UUID
+}
+
+func (c *ImageChoice) Select(available []uuid.UUID) (map[uuid.UUID]bool, error) {
+	if len(available) == 0 {
+		if c != nil {
+			return nil, ErrImageChoiceNotAllowed
+		}
+		return nil, nil
+	}
+	if c == nil {
+		return nil, ErrImageChoiceRequired
+	}
+	chosen := make(map[uuid.UUID]bool, len(c.AssetIDs))
+	for _, id := range c.AssetIDs {
+		if !slices.Contains(available, id) {
+			return nil, ErrImageNotInContent
+		}
+		if chosen[id] {
+			return nil, ErrImageRepeated
+		}
+		chosen[id] = true
+	}
+	return chosen, nil
+}
+
+type ContentImage struct {
+	AssetID          uuid.UUID
+	ObjectKey        string
+	Alt              string
+	RepostDetectable bool
+}
+
+type CurrentContent struct {
+	Identity string
+	Images   []ContentImage
+}
+
+type SampleRegistration struct {
+	MeasureID            uuid.UUID
+	DerivedFromMeasureID *uuid.UUID
+	StoreID              int64
+	AccountID            int64
+	PrimaryCategory      policy.Category
+	OccurredAt           time.Time
+	EndsAt               *time.Time
+	Content              contentkind.ContentRef
+	Snapshot             contentkind.EvidenceSnapshotRef
+	Choice               *ImageChoice
+	Replace              bool
+}
+
+func (r SampleRegistration) RootMeasureID() uuid.UUID {
+	if r.DerivedFromMeasureID != nil {
+		return *r.DerivedFromMeasureID
+	}
+	return r.MeasureID
 }

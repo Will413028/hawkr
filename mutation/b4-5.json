@@ -49,8 +49,8 @@
       "id": "measure-uses-content-at-takedown-time",
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/handle/handle.go",
-      "old": "Contents: []sanction.TakedownContent{{ContentRef: ref, EvidenceRef: evidenceRef}}",
-      "new": "Contents: []sanction.TakedownContent{{ContentRef: ref, EvidenceRef: map[bool]*contentkind.EvidenceSnapshotRef{true: evidenceRef}[false]}}",
+      "old": "Contents: []sanction.TakedownContent{{ContentRef: ref, EvidenceRef: evidenceRef, Images: in.Images}}",
+      "new": "Contents: []sanction.TakedownContent{{ContentRef: ref, EvidenceRef: map[bool]*contentkind.EvidenceSnapshotRef{true: evidenceRef}[false], Images: in.Images}}",
       "test": "internal/modules/moderation ^TestTakedownAfterAuthorEditReferencesReportedVersion$",
       "why": "措施改用下架當下內容，而不是檢舉當下的 owner 快照"
     },
@@ -246,36 +246,27 @@
     {
       "id": "catalog-takedown-registers-fingerprint",
       "stack": "go-integration",
-      "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
-      "old": "if err := s.registerFingerprints(ctx, event, p); err != nil {",
-      "new": "if err := error(nil); err != nil {",
+      "file": "backend/internal/modules/moderation/internal/measure/create.go",
+      "old": "if registered, err = s.registerImages(ctx, in.Takedown.Contents, created); err != nil {",
+      "new": "if err = error(nil); err != nil {",
       "test": "internal/app ^TestMeasureCreatedRegistersEligibleImageFingerprint$",
-      "why": "商品下架措施建立時要在同一 transaction 登記符合品質門檻的商品圖片指紋。"
+      "why": "管理員下架時要在同一 transaction 登記選定的商品圖片指紋"
     },
     {
       "id": "catalog-takedown-skips-low-quality-fingerprint",
       "stack": "go-integration",
       "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
-      "old": "if !ok || fingerprint.Quality <= 49 {",
-      "new": "if !ok {",
+      "old": "if !chosen[image.OriginalAssetID] || !image.RepostDetectable() {",
+      "new": "if !chosen[image.OriginalAssetID] {",
       "test": "internal/app ^TestMeasureCreatedSkipsLowQualityImageFingerprint$",
       "why": "品質 49 不登記、品質 50 登記。"
-    },
-    {
-      "id": "social-takedown-registers-fingerprint",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/social/social.go",
-      "old": "if err := m.evidence.RegisterFingerprints(ctx, takedown); err != nil {",
-      "new": "if err := error(nil); err != nil {",
-      "test": "internal/modules/social ^TestSocialTakedownRegistersEligiblePostFingerprint$",
-      "why": "貼文下架措施建立時要在同一 transaction 登記符合品質門檻的圖片指紋與標題。"
     },
     {
       "id": "social-takedown-skips-low-quality-fingerprint",
       "stack": "go-integration",
       "file": "backend/internal/modules/social/internal/evidence/evidence.go",
-      "old": "if !ok || fingerprint.Quality <= 49 {",
-      "new": "if !ok {",
+      "old": "if !chosen[image.OriginalAssetID] || !image.RepostDetectable() {",
+      "new": "if !chosen[image.OriginalAssetID] {",
       "test": "internal/modules/social ^TestSocialTakedownSkipsLowQualityPostFingerprint$",
       "why": "品質 49 不登記、品質 50 登記。"
     },
@@ -498,10 +489,10 @@
     {
       "id": "b4-5g1c2-derived-entry-root-is-parent",
       "stack": "go-integration",
-      "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
-      "old": "\t\treturn *event.DerivedFromMeasureID",
-      "new": "\t\treturn event.MeasureID",
-      "test": "internal/modules/catalog/internal/evidence ^TestRegisterFingerprintsCarriesRootMeasureAndApplicableKinds$",
+      "file": "backend/internal/platform/contentaction/action.go",
+      "old": "return *r.DerivedFromMeasureID",
+      "new": "return r.MeasureID",
+      "test": "internal/modules/catalog/internal/evidence ^TestOnlyTheChosenDetectableImagesAreRegisteredWithTheirSnapshot$",
       "why": "衍生措施的 bank 條目必須記錄根措施，而非自身 ID。"
     },
     {
@@ -526,9 +517,9 @@
       "id": "b4-5g1c2-social-derived-entry-root-is-parent",
       "stack": "go-integration",
       "file": "backend/internal/modules/social/internal/evidence/evidence.go",
-      "old": "rootMeasureID = *event.DerivedFromMeasureID",
-      "new": "rootMeasureID = event.MeasureID",
-      "test": "internal/modules/social/internal/evidence ^TestRegisterFingerprintsCarriesRootMeasureAndApplicableKinds$",
+      "old": "RootMeasureID: in.RootMeasureID(),",
+      "new": "RootMeasureID: in.MeasureID,",
+      "test": "internal/modules/social/internal/evidence ^TestOnlyTheChosenPostImageIsRegisteredWithItsSnapshot$",
       "why": "社群衍生措施的 bank 條目必須記錄根措施，而非自身 ID。"
     },
     {
@@ -634,8 +625,8 @@
       "id": "b4-5g1c4a-confirm-drops-review-evidence-ref",
       "stack": "go-integration",
       "file": "backend/internal/modules/moderation/internal/measure/match_review.go",
-      "old": "Takedown:             &sanction.ContentTakedown{Contents: []sanction.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentKind, ID: review.ContentID}, EvidenceRef: evidenceRef}}},",
-      "new": "Takedown:             &sanction.ContentTakedown{Contents: []sanction.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentKind, ID: review.ContentID}, EvidenceRef: func() *contentkind.EvidenceSnapshotRef { _ = evidenceRef; return nil }()}}},",
+      "old": "EvidenceRef: evidenceRef, Images: in.Images}}},",
+      "new": "EvidenceRef: func() *contentkind.EvidenceSnapshotRef { _ = evidenceRef; return nil }(), Images: in.Images}}},",
       "test": "internal/modules/moderation ^TestLowConfidenceMatchReviewFreezesEvidenceAndConfirmReusesIt$",
       "why": "確認低信心待審要沿用待審時凍結的 evidence ref。"
     },
@@ -845,15 +836,6 @@
       "new": "\t\t\t_ = quality",
       "test": "internal/modules/moderation ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndKeepsPostPublic$",
       "why": "篩選凍結的快照要帶當下圖片的 PDQ。"
-    },
-    {
-      "id": "b4-5g1c4c-measure-ignores-frozen-snapshot",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/social/internal/evidence/evidence.go",
-      "old": "\t\tif ref, ok := event.EvidenceSnapshots[contentkind.ContentRef{Kind: contentkind.Post, ID: postID}]; ok && ref.OwnerKind == contentkind.EvidenceOwnerSocial {",
-      "new": "\t\tif ref, ok := event.EvidenceSnapshots[contentkind.ContentRef{Kind: contentkind.Post, ID: postID}]; ok && ref.OwnerKind == \"\" {",
-      "test": "internal/modules/moderation ^TestConfirmingReviewRegistersFrozenPDQEvenAfterImageChangeOrDeletion$",
-      "why": "確認待審要從凍結快照登記指紋，不讀現況貼文。"
     },
     {
       "id": "b4-5g1c4c-review-opened-skips-hold",

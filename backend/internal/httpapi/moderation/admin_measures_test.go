@@ -90,7 +90,7 @@ func TestCreateMeasureRejectsBadRequestsBeforeTheModule(t *testing.T) {
 		"引用的認定不是 UUID": {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{
 			Violation: &adminpb.ViolationBasis{CitedFindingIds: []string{"x"}}}}},
 		"下架的內容 ID 不是 UUID": {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
-			Contents: []*modsharedpb.ContentRef{{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: "x"}}}}},
+			Contents: takedownInputs(&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: "x"})}}},
 	} {
 		_, err := h.CreateMeasure(adminCtx(1), connect.NewRequest(req))
 		if err == nil {
@@ -391,10 +391,10 @@ func TestCreateContentTakedownMapsTheBranchAndTheTargets(t *testing.T) {
 	got, err := h.CreateMeasure(adminCtx(42), connect.NewRequest(&adminpb.CreateMeasureRequest{
 		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "d",
 		Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
-			Contents: []*modsharedpb.ContentRef{
-				{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: post.String()},
-				{Kind: commonpb.SubjectKind_SUBJECT_KIND_FORUM_ENTRY, Id: forum.String()},
-			},
+			Contents: takedownInputs(
+				&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: post.String()},
+				&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_FORUM_ENTRY, Id: forum.String()},
+			),
 			Violation: &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{
 				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
 		}},
@@ -432,10 +432,10 @@ func TestCreateContentTakedownMapsTheOwnershipErrorToTheOffendingItem(t *testing
 	req := &adminpb.CreateMeasureRequest{
 		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "d",
 		Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
-			Contents: []*modsharedpb.ContentRef{
-				{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: own.String()},
-				{Kind: commonpb.SubjectKind_SUBJECT_KIND_COMMENT, Id: bad.String()},
-			},
+			Contents: takedownInputs(
+				&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: own.String()},
+				&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_COMMENT, Id: bad.String()},
+			),
 			Violation: &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{
 				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
 		}},
@@ -456,10 +456,10 @@ func TestCreateProductTakedownMapsTheEvidenceErrorToTheOffendingItem(t *testing.
 	req := &adminpb.CreateMeasureRequest{
 		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "d",
 		Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
-			Contents: []*modsharedpb.ContentRef{
-				{Kind: commonpb.SubjectKind_SUBJECT_KIND_PRODUCT, Id: first.String()},
-				{Kind: commonpb.SubjectKind_SUBJECT_KIND_PRODUCT, Id: bad.String()},
-			},
+			Contents: takedownInputs(
+				&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_PRODUCT, Id: first.String()},
+				&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_PRODUCT, Id: bad.String()},
+			),
 			Violation: &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{
 				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
 		}},
@@ -480,10 +480,10 @@ func TestCreateProductTakedownMapsUnavailableEvidenceImageToTheOffendingItem(t *
 	req := &adminpb.CreateMeasureRequest{
 		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "d",
 		Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
-			Contents: []*modsharedpb.ContentRef{
-				{Kind: commonpb.SubjectKind_SUBJECT_KIND_PRODUCT, Id: first.String()},
-				{Kind: commonpb.SubjectKind_SUBJECT_KIND_PRODUCT, Id: bad.String()},
-			},
+			Contents: takedownInputs(
+				&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_PRODUCT, Id: first.String()},
+				&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_PRODUCT, Id: bad.String()},
+			),
 			Violation: &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{
 				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
 		}},
@@ -739,7 +739,7 @@ func TestListViolationsForwardsItsFilters(t *testing.T) {
 }
 
 func TestNewAdminRejectsMissingDeps(t *testing.T) {
-	full := AdminDeps{Module: &moderation.Module{}, ContentOwners: &social.Module{}, Links: &measurepb.OwnerContents{}, Accounts: &identity.Module{}}
+	full := AdminDeps{Module: &moderation.Module{}, ContentOwners: &social.Module{}, Links: &measurepb.OwnerContents{}, Accounts: &identity.Module{}, Images: testImages(t)}
 	for name, mutate := range map[string]func(*AdminDeps){
 		"Module":        func(d *AdminDeps) { d.Module = nil },
 		"ContentOwners": func(d *AdminDeps) { d.ContentOwners = nil },
@@ -776,4 +776,21 @@ func TestDecideAppealRequiresTheRequestIDAndAnEtag(t *testing.T) {
 	if m.calls != 0 {
 		t.Fatalf("壞請求不能呼叫模組：%d", m.calls)
 	}
+}
+
+func takedownInputs(refs ...*modsharedpb.ContentRef) []*adminpb.TakedownContentInput {
+	out := make([]*adminpb.TakedownContentInput, len(refs))
+	for i, ref := range refs {
+		out[i] = &adminpb.TakedownContentInput{Content: ref}
+	}
+	return out
+}
+
+func testImages(t *testing.T) rpc.Images {
+	t.Helper()
+	images, err := rpc.NewImages("https://media.example.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return images
 }

@@ -9,6 +9,12 @@ import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_p
 import type { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import {
+	hasImageChoice,
+	IMAGE_CHOICE_REQUIRED_TEXT,
+	type ImageSelection,
+	violatingImagesValue,
+} from "@/app/admin/governance/violating-images";
+import {
 	NOTE_MAX_LENGTH,
 	STATEMENT_MAX_LENGTH,
 } from "@/app/admin/merchants/[id]/measure";
@@ -33,6 +39,12 @@ export interface TakedownForm {
 	statement: string;
 
 	note: string;
+}
+
+export interface TakedownContentVersion {
+	contentIdentity: string;
+	hasImages: boolean;
+	selection: ImageSelection;
 }
 
 export interface TakedownTarget {
@@ -74,6 +86,7 @@ export function validateTakedown(
 export function takedownRequestKey(
 	content: TakedownTarget,
 	form: TakedownForm,
+	version: TakedownContentVersion,
 ): string {
 	return JSON.stringify([
 		content.storeId,
@@ -82,6 +95,9 @@ export function takedownRequestKey(
 		form.severity,
 		trimGoSpace(form.statement),
 		trimGoSpace(form.note),
+		version.contentIdentity,
+		version.selection.none,
+		[...version.selection.ids].sort(),
 	]);
 }
 
@@ -89,10 +105,14 @@ export function buildTakedown(
 	requestId: string,
 	content: TakedownTarget,
 	form: TakedownForm,
+	version: TakedownContentVersion,
 	kind: SubjectKind = SubjectKind.POST,
 ): MessageInitShape<typeof CreateMeasureRequestSchema> {
 	const invalid = validateTakedown(form, kind);
 	if (invalid) throw new ShownError(invalid);
+	if (version.hasImages && !hasImageChoice(version.selection)) {
+		throw new ShownError(IMAGE_CHOICE_REQUIRED_TEXT);
+	}
 	return {
 		requestId,
 		subject: { case: "storeId" as const, value: content.storeId },
@@ -101,7 +121,15 @@ export function buildTakedown(
 		measure: {
 			case: "contentTakedown",
 			value: {
-				contents: [{ kind, id: content.id }],
+				contents: [
+					{
+						content: { kind, id: content.id },
+						contentIdentity: version.contentIdentity,
+						...(version.hasImages
+							? { violatingImages: violatingImagesValue(version.selection) }
+							: {}),
+					},
+				],
 				violation: {
 					finding: {
 						category: form.category,

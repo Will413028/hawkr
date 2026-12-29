@@ -82,6 +82,7 @@ function setup(rejectCreate?: ConnectError) {
 			},
 		} as never);
 		service(ModerationAdminService, {
+			getTakedownImages: () => ({ contentIdentity: "v1", images: [] }),
 			createMeasure: (req: CreateMeasureRequest) => {
 				creates.push(req);
 				if (rejectCreate) throw rejectCreate;
@@ -116,6 +117,14 @@ async function open(transport: Transport) {
 	return m;
 }
 
+const ready = () =>
+	until(() => {
+		const button = [...dom.window.document.querySelectorAll("button")].find(
+			(b) => b.textContent === "確認下架",
+		);
+		return button !== undefined && !button.disabled;
+	}, "內容圖片載入完成");
+
 const pick = (id: string, value: number | string) =>
 	React.act(async () => {
 		setValue(byId(id), String(value));
@@ -146,6 +155,7 @@ test("下架：建立內容下架措施，對象是這則貼文，認定可選�
 	await pick("takedown-severity", ViolationSeverity.LOW);
 	await pick("takedown-statement", " 廣告洗版 ");
 	await pick("takedown-note", "內部說明");
+	await ready();
 	await click("確認下架");
 	await until(() => creates.length === 1, "CreateMeasure 的請求");
 	const req = creates[0];
@@ -155,8 +165,10 @@ test("下架：建立內容下架措施，對象是這則貼文，認定可選�
 	if (req?.measure.case !== "contentTakedown") return;
 	const { contents, violation } = req.measure.value;
 	assert.equal(contents.length, 1);
-	assert.equal(contents[0]?.kind, SubjectKind.POST);
-	assert.equal(contents[0]?.id, "post-1");
+	assert.equal(contents[0]?.content?.kind, SubjectKind.POST);
+	assert.equal(contents[0]?.content?.id, "post-1");
+	assert.equal(contents[0]?.contentIdentity, "v1");
+	assert.equal(contents[0]?.violatingImages, undefined);
 	assert.equal(violation?.finding?.category, PolicyCategory.SPAM);
 	assert.equal(violation?.finding?.severity, ViolationSeverity.LOW);
 	assert.ok(req.requestId.length > 0);
@@ -168,6 +180,7 @@ test("下架欄位沒填完不送出", async () => {
 	const button = rowButton("正常貼文", "下架");
 	assert.ok(button);
 	await clickElement(button);
+	await ready();
 	await click("確認下架");
 	assert.equal(creates.length, 0);
 	assert.ok(bodyText().includes("請選擇類別"));
@@ -276,6 +289,7 @@ test("下架：貼文已有生效中的下架措施時顯示伺服器的句子�
 	await pick("takedown-statement", "廣告洗版");
 	await pick("takedown-note", "內部說明");
 	const listsBefore = lists.length;
+	await ready();
 	await click("確認下架");
 	await until(() => creates.length === 1, "CreateMeasure 的請求");
 	await until(() => bodyText().includes(message), "顯示伺服器的句子");

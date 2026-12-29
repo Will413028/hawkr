@@ -868,10 +868,10 @@ func TestAdminCreatesAContentTakedownOverConnect(t *testing.T) {
 	req := &modpb.CreateMeasureRequest{
 		RequestId: uuid.New().String(), Subject: &modpb.CreateMeasureRequest_StoreId{StoreId: sid(s.StoreID)}, Statement: "貼文含垃圾訊息", Note: "內部紀錄",
 		Measure: &modpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &modpb.ContentTakedownInput{
-			Contents: []*modsharedpb.ContentRef{
-				{Kind: commonpb.SubjectKind_SUBJECT_KIND_FORUM_ENTRY, Id: forum.String()},
-				{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: post.String()},
-			},
+			Contents: takedownInputs(
+				&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_FORUM_ENTRY, Id: forum.String()},
+				&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: post.String()},
+			),
 			Violation: &modpb.ViolationBasis{Finding: &modpb.NewFinding{
 				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
 		}},
@@ -1002,4 +1002,12 @@ func TestAdminContactAndAccountEmailAreMaskedOverConnectUntilRevealed(t *testing
 	if err == nil || refusedEmail != nil {
 		t.Errorf("unrecorded email reveal = %v, %v", refusedEmail, err)
 	}
+}
+
+func takedownInputs(refs ...*modsharedpb.ContentRef) []*modpb.TakedownContentInput {
+	out := make([]*modpb.TakedownContentInput, len(refs))
+	for i, ref := range refs {
+		out[i] = &modpb.TakedownContentInput{Content: ref}
+	}
+	return out
 }

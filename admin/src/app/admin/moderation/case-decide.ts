@@ -21,6 +21,15 @@ import {
 } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import {
+	EMPTY_IMAGE_SELECTION,
+	evidenceViolatingImages,
+	hasImageChoice,
+	IMAGE_CHOICE_REQUIRED_TEXT,
+	type ImageSelection,
+	type ViolatingImage,
+	violatingImagesValue,
+} from "@/app/admin/governance/violating-images";
+import {
 	fromLocalInput,
 	STATEMENT_MAX_LENGTH,
 } from "@/app/admin/merchants/[id]/measure";
@@ -86,6 +95,22 @@ export interface SubmissionChoice {
 	reportId: string;
 	seq: number;
 	label: string;
+	snapshotId: string;
+	images: readonly ViolatingImage[];
+}
+
+function snapshotImages(snapshot: ReportedContentSnapshot): ViolatingImage[] {
+	const { content } = snapshot;
+	if (content.case === "social") {
+		return evidenceViolatingImages(content.value.images);
+	}
+	if (content.case !== "product") return [];
+	return evidenceViolatingImages([
+		...content.value.gallery,
+		...content.value.description.flatMap((block) =>
+			block.block.case === "image" ? [block.block.value] : [],
+		),
+	]);
 }
 
 export function takedownSubmissions(
@@ -93,7 +118,8 @@ export function takedownSubmissions(
 ): SubmissionChoice[] {
 	return snapshots.flatMap((snapshot, index) => {
 		const latest = snapshot.latestSubmission;
-		if (snapshot.content.case !== "product" || !latest?.ref) return [];
+		const kind = snapshot.content.case;
+		if ((kind !== "product" && kind !== "social") || !latest?.ref) return [];
 		const { reportId, seq } = latest.ref;
 		return [
 			{
@@ -101,13 +127,42 @@ export function takedownSubmissions(
 				reportId,
 				seq,
 				label: `${reporterText(latest)}・${submissionName(seq)}・${timeText(latest.createTime)}・快照 ${index + 1}`,
+				snapshotId: snapshot.id,
+				images: snapshotImages(snapshot),
 			},
 		];
 	});
 }
 
-export function needsSubmission(kase: Case, action: DecideForm["action"]) {
-	return action === "takedown" && kase.target?.kind === SubjectKind.PRODUCT;
+export interface TakedownContext {
+	submissions: readonly SubmissionChoice[];
+	active: boolean;
+}
+
+export const NO_TAKEDOWN_CONTEXT: TakedownContext = {
+	submissions: [],
+	active: false,
+};
+
+export function needsSubmission(
+	kase: Case,
+	action: DecideForm["action"],
+	takedown: TakedownContext = NO_TAKEDOWN_CONTEXT,
+) {
+	if (action !== "takedown") return false;
+	if (kase.target?.kind === SubjectKind.PRODUCT) return true;
+	return (
+		kase.target?.kind === SubjectKind.POST &&
+		!takedown.active &&
+		takedown.submissions.some((s) => s.images.length > 0)
+	);
+}
+
+export function selectableImages(
+	submission: DecideForm["submission"],
+	takedown: TakedownContext,
+): readonly ViolatingImage[] {
+	return takedown.active ? [] : (submission?.images ?? []);
 }
 
 export function needsPeriod(action: DecideAction | ""): boolean {
@@ -125,7 +180,11 @@ export interface DecideForm {
 	period: PeriodKind;
 	endTime: string;
 	note: string;
-	submission: Pick<SubmissionChoice, "reportId" | "seq"> | null;
+	submission:
+		| (Pick<SubmissionChoice, "reportId" | "seq"> &
+				Partial<Pick<SubmissionChoice, "snapshotId" | "images">>)
+		| null;
+	images: ImageSelection;
 }
 
 export const EMPTY_DECIDE_FORM: DecideForm = {
@@ -138,6 +197,7 @@ export const EMPTY_DECIDE_FORM: DecideForm = {
 	endTime: "",
 	note: "",
 	submission: null,
+	images: EMPTY_IMAGE_SELECTION,
 };
 
 export function validateDecide(
@@ -146,6 +206,7 @@ export function validateDecide(
 	form: DecideForm,
 	recorded: boolean,
 	now: Date,
+	takedown: TakedownContext = NO_TAKEDOWN_CONTEXT,
 ): string | undefined {
 	if (goTrimmedRuneCount(form.note) > NOTE_MAX_LENGTH) {
 		return `給檢舉人的結果說明最多 ${NOTE_MAX_LENGTH} 字。`;
@@ -168,8 +229,16 @@ export function validateDecide(
 	if (goTrimmedRuneCount(reason) > STATEMENT_MAX_LENGTH) {
 		return `給作者的理由最多 ${STATEMENT_MAX_LENGTH} 字。`;
 	}
-	if (needsSubmission(kase, form.action) && !form.submission) {
+	if (needsSubmission(kase, form.action, takedown) && !form.submission) {
 		return SUBMISSION_REQUIRED_TEXT;
+	}
+	if (
+		form.action === "takedown" &&
+		!takedown.active &&
+		(form.submission?.images?.length ?? 0) > 0 &&
+		!hasImageChoice(form.images)
+	) {
+		return IMAGE_CHOICE_REQUIRED_TEXT;
 	}
 	if (!VIOLATION_SEVERITY_OPTIONS.includes(form.severity)) {
 		return "請選擇嚴重度。";
@@ -198,6 +267,7 @@ function buyerPeriod(form: DecideForm) {
 export function buildDecide(
 	kase: Case,
 	form: DecideForm,
+	takedown: TakedownContext = NO_TAKEDOWN_CONTEXT,
 ): MessageInitShape<typeof DecideCaseRequestSchema> {
 	const note = trimGoSpace(form.note);
 	const base = {
@@ -232,13 +302,19 @@ export function buildDecide(
 					value: {
 						category,
 						severity,
-						...(needsSubmission(kase, action) && form.submission
+						...(form.submission
 							? {
 									submission: {
 										reportId: form.submission.reportId,
 										seq: form.submission.seq,
 									},
+									...(form.submission.snapshotId
+										? { snapshotId: form.submission.snapshotId }
+										: {}),
 								}
+							: {}),
+						...(!takedown.active && (form.submission?.images?.length ?? 0) > 0
+							? { violatingImages: violatingImagesValue(form.images) }
 							: {}),
 					},
 				},

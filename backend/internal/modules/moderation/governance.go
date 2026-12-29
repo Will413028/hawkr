@@ -5,11 +5,14 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/handle"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 )
@@ -311,6 +314,7 @@ type (
 	TerminationBasis               = sanction.TerminationBasis
 	ContentTakedown                = sanction.ContentTakedown
 	TakedownContent                = sanction.TakedownContent
+	ImageChoice                    = contentaction.ImageChoice
 	MeasureContent                 = sanction.MeasureContent
 	SnapshotState                  = sanction.SnapshotState
 	TerminationEffect              = sanction.TerminationEffect
@@ -520,4 +524,18 @@ func (m *Module) ReadEvidence(ctx context.Context, in ReadEvidenceInput) (FileCo
 
 func (m *Module) ReadSnapshotImage(ctx context.Context, in ReadSnapshotImageInput) (FileContent, error) {
 	return m.governance.ReadSnapshotImage(ctx, in)
+}
+
+func (m *Module) TakedownImages(ctx context.Context, ref contentkind.ContentRef) (contentaction.CurrentContent, error) {
+	if ref.Kind != contentkind.Product && ref.Kind != contentkind.Post {
+		return contentaction.CurrentContent{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "only products and posts have sampled images").On("Content")
+	}
+	content, found, err := contentOwners{catalog: m.d.Catalog, social: m.d.Social}.CurrentImages(ctx, ref)
+	if err != nil {
+		return contentaction.CurrentContent{}, err
+	}
+	if !found {
+		return contentaction.CurrentContent{}, apperr.ForUser(apperr.KindNotFound, text.MeasureTakedownImageContentNotFound()).On("Content")
+	}
+	return content, nil
 }

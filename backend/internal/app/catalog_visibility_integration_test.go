@@ -500,9 +500,9 @@ func (f *visibilityFixture) takedown(storeID int64, productID uuid.UUID) moderat
 	r, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
 		AdminID: 7, StoreID: storeID, Kind: moderation.MeasureContentTakedown, Statement: "商品下架", Note: "內部紀錄",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Counterfeit, Severity: moderation.SeverityLow}},
-		Takedown: &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{
+		Takedown: &moderation.ContentTakedown{Contents: withImages(f.moderation, []moderation.TakedownContent{{
 			ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: productID},
-		}}},
+		}})},
 	})
 	if err != nil {
 		f.t.Fatal(err)
@@ -832,7 +832,7 @@ func TestMeasureForProductOfOtherStoreRollsBackWhole(t *testing.T) {
 	_, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
 		AdminID: 7, StoreID: storeA, Kind: moderation.MeasureContentTakedown, Statement: "商品下架", Note: "內部紀錄",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Counterfeit, Severity: moderation.SeverityLow}},
-		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID}}}},
+		Takedown:  &moderation.ContentTakedown{Contents: withImages(f.moderation, []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID}}})},
 	})
 	var mismatch *catalog.TakedownContentError
 	if !errors.As(err, &mismatch) || mismatch.Kind != contentkind.Product || mismatch.ID != p.ID {

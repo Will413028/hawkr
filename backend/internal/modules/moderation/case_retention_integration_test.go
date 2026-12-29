@@ -38,9 +38,9 @@ func (f *fixture) warnedStoreCase(t *testing.T, s shop, c Case) {
 func (f *fixture) upholdCase(t *testing.T, c Case) {
 	t.Helper()
 	version := int64(f.count(t, "SELECT version FROM moderation.cases WHERE id = $1", c.ID))
-	mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), DecideInput{
+	mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), f.chosen(DecideInput{
 		CaseID: c.ID, Version: version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation,
-	}))
+	})))
 }
 
 func (f *fixture) hiddenReportedComment(t *testing.T) (w world, submitted SubmitResult, measureID uuid.UUID) {

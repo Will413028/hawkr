@@ -107,7 +107,7 @@ func (d *connectDriver) ModeratePost(ctx context.Context, c ch.Caller, postID st
 	res, err := g.CreateMeasure(ctx, connect.NewRequest(&adminmoderationpb.CreateMeasureRequest{
 		RequestId: uuid.NewV4().String(), Subject: &adminmoderationpb.CreateMeasureRequest_StoreId{StoreId: storeID}, Statement: reason, Note: reason,
 		Measure: &adminmoderationpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminmoderationpb.ContentTakedownInput{
-			Contents: []*modsharedpb.ContentRef{{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: postID}},
+			Contents: chosenPost(ctx, g, postID),
 			Violation: &adminmoderationpb.ViolationBasis{Finding: &adminmoderationpb.NewFinding{
 				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
 			}},
@@ -667,4 +667,27 @@ func (d *connectDriver) SellerUnblockBuyer(ctx context.Context, c ch.Caller, buy
 		return false, ch.ConnectKind(err)
 	}
 	return res.Msg.GetChanged(), nil
+}
+
+func chosenPost(ctx context.Context, g adminmoderationconnect.ModerationAdminServiceClient, postID string) []*adminmoderationpb.TakedownContentInput {
+	out := takedownInputs(&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: postID})
+	res, err := g.GetTakedownImages(ctx, connect.NewRequest(&adminmoderationpb.GetTakedownImagesRequest{Content: out[0].Content}))
+	if err != nil || len(res.Msg.GetImages()) == 0 {
+		return out
+	}
+	var ids []string
+	for _, image := range res.Msg.GetImages() {
+		ids = append(ids, image.GetOriginalAssetId())
+	}
+	out[0].ContentIdentity = res.Msg.GetContentIdentity()
+	out[0].ViolatingImages = &adminmoderationpb.ViolatingImageSelection{Choice: &adminmoderationpb.ViolatingImageSelection_Images{Images: &adminmoderationpb.ViolatingImages{OriginalAssetIds: ids}}}
+	return out
+}
+
+func takedownInputs(refs ...*modsharedpb.ContentRef) []*adminmoderationpb.TakedownContentInput {
+	out := make([]*adminmoderationpb.TakedownContentInput, len(refs))
+	for i, ref := range refs {
+		out[i] = &adminmoderationpb.TakedownContentInput{Content: ref}
+	}
+	return out
 }

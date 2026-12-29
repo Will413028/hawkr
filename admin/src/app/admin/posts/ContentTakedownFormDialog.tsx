@@ -1,15 +1,25 @@
 "use client";
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
+import { useQuery } from "@connectrpc/connect-query";
 import {
 	type RequestIdSlot,
 	requestIdFor,
 } from "@hawkr/api/connect/request-id";
 import type { CreateMeasureRequestSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import type { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { useRef, useState } from "react";
+import { ViolatingImagesField } from "@/app/admin/governance/ViolatingImagesField";
+import {
+	CONTENT_CHANGED_TEXT,
+	EMPTY_IMAGE_SELECTION,
+	hasImageChoice,
+	IMAGE_CHOICE_REQUIRED_TEXT,
+	isContentChanged,
+} from "@/app/admin/governance/violating-images";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import {
 	MEASURE_CONFLICT_TEXT,
@@ -20,10 +30,12 @@ import {
 import { VIOLATION_SEVERITY_OPTIONS } from "@/app/admin/merchants/[id]/violation-measure";
 import { Button, Dialog } from "@/components/UI";
 import { actionErrorText } from "@/lib/connect-action";
+import { connectErrorText } from "@/lib/error-text";
 import {
 	categoriesForSubjectKinds,
 	policyCategoryText,
 } from "@/lib/policy-category";
+import { imageUri } from "@/utils/image";
 import {
 	buildTakedown,
 	type TakedownForm,
@@ -66,26 +78,55 @@ export default function ContentTakedownFormDialog({
 	const [submitting, setSubmitting] = useState(false);
 	const edited = () => setError(null);
 	const categories = categoriesForSubjectKinds([kind]);
+	const [selection, setSelection] = useState(EMPTY_IMAGE_SELECTION);
+	const content = useQuery(
+		ModerationAdminService.method.getTakedownImages,
+		{ content: { kind, id: target.id } },
+		{ staleTime: 0, gcTime: 0 },
+	);
+	const images = (content.data?.images ?? []).map((image) => ({
+		id: image.originalAssetId,
+		src: imageUri(image.image, "thumb"),
+		alt: image.alt,
+		repostDetectable: image.repostDetectable,
+	}));
 
 	const submit = async () => {
-		if (submitting) return;
+		if (submitting || !content.data) return;
 		const form: TakedownForm = { category, severity, statement, note };
 		const invalid = validateTakedown(form, kind);
 		if (invalid) {
 			setError(invalid);
 			return;
 		}
+		if (images.length > 0 && !hasImageChoice(selection)) {
+			setError(IMAGE_CHOICE_REQUIRED_TEXT);
+			return;
+		}
 		setError(null);
 		setSubmitting(true);
-		const key = takedownRequestKey(target, form);
+		const version = {
+			contentIdentity: content.data.contentIdentity,
+			hasImages: images.length > 0,
+			selection,
+		};
+		const key = takedownRequestKey(target, form, version);
 		const slot = requestIdFor(requestIdRef.current, key, () =>
 			crypto.randomUUID(),
 		);
 		requestIdRef.current = slot;
 		try {
-			await onConfirm(buildTakedown(slot.id, target, form, kind));
+			await onConfirm(buildTakedown(slot.id, target, form, version, kind));
 		} catch (caught) {
-			setError(actionErrorText(caught, failureMessage, MEASURE_CONFLICT_TEXT));
+			if (isContentChanged(caught)) {
+				setSelection(EMPTY_IMAGE_SELECTION);
+				await content.refetch();
+				setError(CONTENT_CHANGED_TEXT);
+			} else {
+				setError(
+					actionErrorText(caught, failureMessage, MEASURE_CONFLICT_TEXT),
+				);
+			}
 			setSubmitting(false);
 		}
 	};
@@ -101,7 +142,11 @@ export default function ContentTakedownFormDialog({
 					<Button variant="outline" onClick={onClose} disabled={submitting}>
 						取消
 					</Button>
-					<Button variant="danger" onClick={submit} disabled={submitting}>
+					<Button
+						variant="danger"
+						onClick={submit}
+						disabled={submitting || !content.data}
+					>
 						{submitting ? "下架中…" : "確認下架"}
 					</Button>
 				</>
@@ -194,6 +239,28 @@ export default function ContentTakedownFormDialog({
 			<p className="adm-operation-field-note">
 				賣家看不到；最多 {NOTE_MAX_LENGTH} 字。
 			</p>
+			{content.isLoading && <p role="status">載入內容圖片中...</p>}
+			{content.error && (
+				<>
+					<p role="alert">
+						{connectErrorText(content.error, "內容圖片讀取失敗")}
+					</p>
+					<Button variant="outline" onClick={() => void content.refetch()}>
+						重試
+					</Button>
+				</>
+			)}
+			{images.length > 0 && (
+				<ViolatingImagesField
+					images={images}
+					value={selection}
+					disabled={submitting}
+					onChange={(value) => {
+						setSelection(value);
+						edited();
+					}}
+				/>
+			)}
 			<GovernanceNoticeBanner
 				notice={error ? { tone: "error", text: error } : null}
 			/>

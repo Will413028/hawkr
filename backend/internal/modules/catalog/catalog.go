@@ -494,6 +494,14 @@ func (m *Module) MatchContent(ctx context.Context, productID, onlyMeasureID uuid
 	return m.product.MatchContent(ctx, productID, onlyMeasureID)
 }
 
+func (m *Module) CurrentImages(ctx context.Context, productID uuid.UUID) (contentaction.CurrentContent, bool, error) {
+	return m.product.CurrentImages(ctx, productID)
+}
+
+func (m *Module) RegisterViolatingImages(ctx context.Context, in contentaction.SampleRegistration) (int, error) {
+	return m.evidence.RegisterViolatingImages(ctx, in)
+}
+
 func (m *Module) ReleaseHold(ctx context.Context, productID uuid.UUID, identity string) error {
 	return m.product.ReleaseHold(ctx, productID, identity)
 }

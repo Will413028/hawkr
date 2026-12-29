@@ -98,7 +98,7 @@ func (o *OwnerContents) SnapshotEvidence(ctx context.Context, refs []contentkind
 		for _, r := range rows {
 			e := Evidence{State: moderation.SnapshotCaptured, Body: r.Content.Body, AuthoredAt: r.Content.AuthoredAt}
 			for _, image := range r.Content.Images {
-				e.Images = append(e.Images, evidencepb.Image(r.ID, image.OriginalAssetID, image.SecureAssetID, ""))
+				e.Images = append(e.Images, evidencepb.Image(r.ID, image.OriginalAssetID, image.SecureAssetID, "", image.RepostDetectable()))
 			}
 			if r.Kind == contentkind.ForumEntry {
 				e.Link = EvidenceLink{StoreID: r.StoreID, ThreadID: r.Content.ThreadID}
@@ -116,7 +116,7 @@ func (o *OwnerContents) SnapshotEvidence(ctx context.Context, refs []contentkind
 		for _, r := range rows {
 			e := Evidence{State: moderation.SnapshotCaptured, Body: r.Content.Body, AuthoredAt: r.Content.AuthoredAt}
 			for _, image := range r.Content.Images {
-				e.Images = append(e.Images, evidencepb.Image(r.ID, image.OriginalAssetID, image.SecureAssetID, ""))
+				e.Images = append(e.Images, evidencepb.Image(r.ID, image.OriginalAssetID, image.SecureAssetID, "", false))
 			}
 			out[r.ID] = e
 		}
@@ -130,7 +130,7 @@ func (o *OwnerContents) SnapshotEvidence(ctx context.Context, refs []contentkind
 			e := Evidence{State: moderation.SnapshotCaptured, Body: r.Content.Body, AuthoredAt: r.Content.AuthoredAt}
 			if r.Kind != contentkind.ReviewReply {
 				for _, image := range r.Content.Images {
-					e.Images = append(e.Images, evidencepb.Image(r.ID, image.OriginalAssetID, image.SecureAssetID, ""))
+					e.Images = append(e.Images, evidencepb.Image(r.ID, image.OriginalAssetID, image.SecureAssetID, "", false))
 				}
 			}
 			out[r.ID] = e
@@ -161,7 +161,7 @@ func productImages(s catalog.EvidenceSnapshot) []*catalogpb.EvidenceImage {
 	for _, image := range all {
 		if !seen[image.SecureAssetID] {
 			seen[image.SecureAssetID] = true
-			out = append(out, evidencepb.Image(s.ID, image.OriginalAssetID, image.SecureAssetID, image.Alt))
+			out = append(out, evidencepb.Image(s.ID, image.OriginalAssetID, image.SecureAssetID, image.Alt, image.RepostDetectable()))
 		}
 	}
 	return out

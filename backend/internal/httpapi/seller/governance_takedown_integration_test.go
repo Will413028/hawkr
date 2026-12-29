@@ -57,7 +57,7 @@ func (f *adminFixture) takedownRequest(storeID int64, refs ...*modsharedpb.Conte
 	return &modpb.CreateMeasureRequest{
 		RequestId: uuid.New().String(), Subject: &modpb.CreateMeasureRequest_StoreId{StoreId: sid(storeID)}, Statement: "內容違規", Note: "內部紀錄",
 		Measure: &modpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &modpb.ContentTakedownInput{
-			Contents: refs,
+			Contents: takedownInputs(refs...),
 			Violation: &modpb.ViolationBasis{Finding: &modpb.NewFinding{
 				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
 		}},

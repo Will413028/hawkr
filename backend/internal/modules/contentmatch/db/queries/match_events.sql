@@ -1,23 +1,23 @@
 -- name: InsertMatchEvent :exec
 INSERT INTO contentmatch.match_events (
     id, created_at, content_kind, content_id, content_identity, owner_account_id, bank_entry_id,
-    entry_measure_id, root_measure_id, entry_content_kind, entry_content_id, pdq_distance, title_jaccard, samples_through
+    entry_measure_id, root_measure_id, entry_content_kind, entry_content_id, pdq_distance, title_jaccard, content_asset_id
 )
 VALUES (
     sqlc.arg(id), sqlc.arg(created_at), sqlc.arg(content_kind), sqlc.arg(content_id), sqlc.arg(content_identity), sqlc.arg(owner_account_id), sqlc.arg(bank_entry_id),
     sqlc.arg(entry_measure_id), sqlc.arg(root_measure_id), sqlc.arg(entry_content_kind), sqlc.arg(entry_content_id), sqlc.arg(pdq_distance), sqlc.arg(title_jaccard),
-    sqlc.arg(samples_through)
+    sqlc.arg(content_asset_id)
 );
 
 -- name: MatchEventsByEntryMeasure :many
 SELECT id, created_at, content_kind, content_id, content_identity, owner_account_id, bank_entry_id,
-       entry_measure_id, root_measure_id, entry_content_kind, entry_content_id, pdq_distance, title_jaccard
+       entry_measure_id, root_measure_id, entry_content_kind, entry_content_id, pdq_distance, title_jaccard, content_asset_id
 FROM contentmatch.match_events
 WHERE entry_measure_id = sqlc.arg(entry_measure_id)
 ORDER BY created_at, id;
 
 -- name: MatchEventByID :one
 SELECT id, created_at, content_kind, content_id, content_identity, owner_account_id, bank_entry_id,
-       entry_measure_id, root_measure_id, entry_content_kind, entry_content_id, pdq_distance, title_jaccard
+       entry_measure_id, root_measure_id, entry_content_kind, entry_content_id, pdq_distance, title_jaccard, content_asset_id
 FROM contentmatch.match_events
 WHERE id = sqlc.arg(id);

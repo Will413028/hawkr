@@ -183,6 +183,7 @@ var declarations = map[string]declaration{
 	moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure:               requires(adminperm.ModerationMeasuresCreate, auditAudited),
 	moderationv1alpha1connect.ModerationAdminServiceGetMeasureProcedure:                  requires(adminperm.ModerationMeasuresGet, auditReadOnly),
 	moderationv1alpha1connect.ModerationAdminServiceGetMatchReviewProcedure:              requires(adminperm.ModerationMatchReviewsGet, auditReadOnly),
+	moderationv1alpha1connect.ModerationAdminServiceGetTakedownImagesProcedure:           requires(adminperm.ModerationMeasuresCreate, auditReadOnly),
 	moderationv1alpha1connect.ModerationAdminServiceResolveMatchReviewProcedure:          requires(adminperm.ModerationMatchReviewsResolve, auditAudited),
 	moderationv1alpha1connect.ModerationAdminServiceListMeasuresProcedure:                requires(adminperm.ModerationMeasuresList, auditReadOnly),
 	moderationv1alpha1connect.ModerationAdminServiceUpdateMeasureProcedure:               requires(adminperm.ModerationMeasuresUpdate, auditAudited),

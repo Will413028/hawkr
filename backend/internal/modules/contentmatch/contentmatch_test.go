@@ -90,19 +90,29 @@ func TestBestMatchHighConfidenceOutranksLowConfidence(t *testing.T) {
 	}
 }
 
-func TestSamplesCoveredByAReleaseAreExcludedAndLaterOnesStillMatch(t *testing.T) {
+func TestSamplesCoveredByAReleaseAreExcludedAndOtherOnesStillMatch(t *testing.T) {
 	var zero, near pdq.Hash
 	near[0] = 0x01
-	best := Candidate{ID: uuid.UUID{1}, SourceSeq: 5, Fingerprint: zero, Quality: 80, Title: "ab"}
-	second := Candidate{ID: uuid.UUID{2}, SourceSeq: 6, Fingerprint: near, Quality: 80, Title: "ab"}
-	fingerprints := []ImageFingerprint{{Hash: zero, Quality: 80}}
+	released := Candidate{ID: uuid.UUID{2}, Fingerprint: zero, Quality: 80, Title: "ab"}
+	uncovered := Candidate{ID: uuid.UUID{1}, Fingerprint: near, Quality: 80, Title: "ab"}
+	fingerprints := []ImageFingerprint{{AssetID: uuid.UUID{9}, Hash: zero, Quality: 80}}
 
-	hit, ok := bestMatch(decidedByTitle(withinReview(withoutReleased([]Candidate{best, second}, 5), fingerprints)), "ab")
-	if !ok || hit.Candidate.ID != second.ID || hit.Confidence != MatchConfidenceHigh {
-		t.Fatalf("bestMatch = %+v, %t; want the sample added after the release", hit, ok)
+	hit, ok := bestMatch(decidedByTitle(withinReview(withoutReleased([]Candidate{released, uncovered}, []uuid.UUID{released.ID}), fingerprints)), "ab")
+	if !ok || hit.Candidate.ID != uncovered.ID || hit.Confidence != MatchConfidenceHigh {
+		t.Fatalf("bestMatch = %+v, %t; want the sample the release does not cover", hit, ok)
 	}
-	if hit, ok := bestMatch(decidedByTitle(withinReview(withoutReleased([]Candidate{best}, 5), fingerprints)), "ab"); ok {
+	if hit, ok := bestMatch(decidedByTitle(withinReview(withoutReleased([]Candidate{released}, []uuid.UUID{released.ID}), fingerprints)), "ab"); ok {
 		t.Fatalf("bestMatch = %+v; a released sample must not match", hit)
+	}
+}
+
+func TestMatchHitNamesTheContentImageClosestToTheSample(t *testing.T) {
+	var zero, near, nearer pdq.Hash
+	near[0] = 0x07
+	nearer[0] = 0x01
+	hits := withinReview([]Candidate{{ID: uuid.UUID{1}, Fingerprint: zero, Quality: 80}}, []ImageFingerprint{{AssetID: uuid.UUID{8}, Hash: near, Quality: 80}, {AssetID: uuid.UUID{9}, Hash: nearer, Quality: 80}})
+	if len(hits) != 1 || hits[0].ContentAssetID != (uuid.UUID{9}) || hits[0].PDQDistance != 1 {
+		t.Fatalf("hits = %+v; want the closest content image", hits)
 	}
 }
 

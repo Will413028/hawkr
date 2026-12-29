@@ -729,12 +729,36 @@ func MeasureStatementTooLong(a MeasureStatementTooLongArgs) uitext.Message {
 	return uitext.CatalogMessage("moderation.measure.statement_too_long", uitext.ZhTW, "給賣家的理由不可超過 "+strconv.Itoa(a.Max)+" 字")
 }
 
+func MeasureTakedownContentChanged() uitext.Message {
+	return uitext.CatalogMessage("moderation.measure.takedown_content_changed", uitext.ZhTW, "內容已變更，請重新載入後再處理。")
+}
+
 type MeasureTakedownContentCountArgs struct {
 	Max int
 }
 
 func MeasureTakedownContentCount(a MeasureTakedownContentCountArgs) uitext.Message {
 	return uitext.CatalogMessage("moderation.measure.takedown_content_count", uitext.ZhTW, "內容下架的對象必須是 1 到 "+strconv.Itoa(a.Max)+" 則內容")
+}
+
+func MeasureTakedownImageChoiceNotAllowed() uitext.Message {
+	return uitext.CatalogMessage("moderation.measure.takedown_image_choice_not_allowed", uitext.ZhTW, "這裡不能選擇違規圖片")
+}
+
+func MeasureTakedownImageChoiceRequired() uitext.Message {
+	return uitext.CatalogMessage("moderation.measure.takedown_image_choice_required", uitext.ZhTW, "請選擇違規圖片，或勾選「沒有違規圖片」。")
+}
+
+func MeasureTakedownImageContentNotFound() uitext.Message {
+	return uitext.CatalogMessage("moderation.measure.takedown_image_content_not_found", uitext.ZhTW, "找不到要下架的內容")
+}
+
+func MeasureTakedownImageNotInContent() uitext.Message {
+	return uitext.CatalogMessage("moderation.measure.takedown_image_not_in_content", uitext.ZhTW, "選擇的圖片不屬於這份內容")
+}
+
+func MeasureTakedownImageRepeated() uitext.Message {
+	return uitext.CatalogMessage("moderation.measure.takedown_image_repeated", uitext.ZhTW, "選擇的圖片不可重複")
 }
 
 func MeasureTakedownNoEnd() uitext.Message {

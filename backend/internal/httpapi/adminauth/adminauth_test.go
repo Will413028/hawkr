@@ -71,8 +71,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 154 {
-		t.Fatalf("declarations=%d methods=%d，預期 154", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 155 {
+		t.Fatalf("declarations=%d methods=%d，預期 155", got, want)
 	}
 
 	for procedure := range declarations {
@@ -130,7 +130,11 @@ func sharesCreatePermission(a, b string) bool {
 		delegationv1alpha1connect.DelegationAdminServiceGetSessionProcedure,
 		delegationv1alpha1connect.DelegationAdminServiceEndSessionProcedure,
 	}
-	return slices.Contains(create, a) && slices.Contains(create, b)
+	measures := []string{
+		moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure,
+		moderationv1alpha1connect.ModerationAdminServiceGetTakedownImagesProcedure,
+	}
+	return slices.Contains(create, a) && slices.Contains(create, b) || slices.Contains(measures, a) && slices.Contains(measures, b)
 }
 
 func TestEachPermissionBelongsToOneMethod(t *testing.T) {
@@ -513,6 +517,7 @@ func TestModerationAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 		moderationv1alpha1connect.ModerationAdminServiceListEnforcedBuyersProcedure:        {adminperm.ModerationEnforcedBuyersList, auditReadOnly},
 		moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure:                {adminperm.ModerationCasesDecide, auditAudited},
 		moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure:             {adminperm.ModerationMeasuresCreate, auditAudited},
+		moderationv1alpha1connect.ModerationAdminServiceGetTakedownImagesProcedure:         {adminperm.ModerationMeasuresCreate, auditReadOnly},
 		moderationv1alpha1connect.ModerationAdminServiceUpdateMeasureProcedure:             {adminperm.ModerationMeasuresUpdate, auditAudited},
 		moderationv1alpha1connect.ModerationAdminServiceEndMeasureProcedure:                {adminperm.ModerationMeasuresEnd, auditAudited},
 		moderationv1alpha1connect.ModerationAdminServiceRevokeMeasureProcedure:             {adminperm.ModerationMeasuresRevoke, auditAudited},

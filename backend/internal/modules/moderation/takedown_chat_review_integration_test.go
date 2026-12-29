@@ -22,10 +22,10 @@ import (
 )
 
 func (f *fixture) takedownInput(c Case) DecideInput {
-	return DecideInput{
+	return f.chosen(DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionTakedown,
 		Text: "違反規範", Severity: string(SeverityValues()[0]),
-	}
+	})
 }
 
 func (f *fixture) revokeMeasure(t *testing.T, id uuid.UUID) {

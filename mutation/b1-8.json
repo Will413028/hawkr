@@ -109,13 +109,13 @@
    "why": "切片的內容沒有餵進 MD5"
   },
   {
-   "id": "admin-buyer-snapshot-exposes-avatar-asset-id",
-   "stack": "go",
-   "file": "backend/internal/httpapi/moderation/admin.go",
-   "old": "avatar = evidencepb.Image(x.ID, x.Content.Avatar.OriginalAssetID, x.Content.Avatar.SecureAssetID, \"\")",
-   "new": "avatar = nil",
-   "test": "internal/httpapi/moderation ^TestGetCaseReadsTheReferencedOwnerSnapshot$",
-   "why": "管理員案件詳情必須讀取 owner snapshot 的 secure avatar asset ID。"
+    "id": "admin-buyer-snapshot-exposes-avatar-asset-id",
+    "stack": "go",
+    "file": "backend/internal/httpapi/moderation/admin.go",
+    "old": "avatar = evidencepb.Image(x.ID, x.Content.Avatar.OriginalAssetID, x.Content.Avatar.SecureAssetID, \"\", false)",
+    "new": "avatar = nil",
+    "test": "internal/httpapi/moderation ^TestGetCaseReadsTheReferencedOwnerSnapshot$",
+    "why": "管理員案件詳情必須讀取 owner snapshot 的 secure avatar asset ID。"
   },
   {
    "id": "snapshot-buyer-stores-avatar-as-asset-id-only",

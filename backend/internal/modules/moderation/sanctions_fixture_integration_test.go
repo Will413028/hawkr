@@ -47,6 +47,14 @@ type contentRecorder struct {
 	onApply   []func(context.Context, contentaction.Takedown) error
 	onOpen    []func(context.Context, contentaction.ReviewOpening) error
 	onRelease []func(context.Context, []contentaction.Release, []contentaction.ReviewClosing) error
+	samples   []contentaction.SampleRegistration
+}
+
+func (r *contentRecorder) RegisterViolatingImages(_ context.Context, in contentaction.SampleRegistration) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.samples = append(r.samples, in)
+	return 0, nil
 }
 
 func (r *contentRecorder) ApplyTakedown(ctx context.Context, takedown contentaction.Takedown) (map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef, error) {

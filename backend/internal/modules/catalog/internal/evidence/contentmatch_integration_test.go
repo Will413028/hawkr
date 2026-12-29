@@ -4,13 +4,14 @@ package evidence
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"testing"
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -23,16 +24,6 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-type catalogFingerprintReader struct {
-	assetID uuid.UUID
-}
-
-func (r catalogFingerprintReader) ImageFingerprints(_ context.Context, _ db.DBTX, _ []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error) {
-	var hash pdq.Hash
-	hash[0] = 1
-	return map[uuid.UUID]media.ImageFingerprint{r.assetID: {Hash: hash, Quality: 80}}, nil
-}
-
 type catalogContentMatcher struct {
 	registrations []contentmatch.Registration
 }
@@ -42,32 +33,56 @@ func (m *catalogContentMatcher) Register(_ context.Context, registration content
 	return nil
 }
 
-func TestRegisterFingerprintsCarriesRootMeasureAndApplicableKinds(t *testing.T) {
+func (m *catalogContentMatcher) RemoveContentSamples(context.Context, uuid.UUID, contentkind.Kind, uuid.UUID) (int64, error) {
+	return 0, nil
+}
+
+func TestOnlyTheChosenDetectableImagesAreRegisteredWithTheirSnapshot(t *testing.T) {
 	t.Parallel()
 	database := pg.NewDB(t)
-	assetID := uuid.NewV7()
-	rootMeasureID := uuid.NewV7()
-	derivedMeasureID := uuid.NewV7()
+	chosen, skipped, blurry := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	rootMeasureID, derivedMeasureID, productID, snapshotID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	at := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	sharp, poor := int16(80), int16(49)
+	hash := func(first byte) []byte { h := pdq.Hash{first}; return h[:] }
+	content, err := json.Marshal(SnapshotContent{Title: "商品", Gallery: []SnapshotImage{
+		{OriginalAssetID: chosen, SecureAssetID: uuid.NewV7(), PDQHash: hash(1), PDQQuality: &sharp},
+		{OriginalAssetID: skipped, SecureAssetID: uuid.NewV7(), PDQHash: hash(2), PDQQuality: &sharp},
+		{OriginalAssetID: blurry, SecureAssetID: uuid.NewV7(), PDQHash: hash(3), PDQQuality: &poor},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	matcher := &catalogContentMatcher{}
 	service := &Service{
-		db: database, fingerprints: catalogFingerprintReader{assetID: assetID}, contentmatch: matcher,
+		db: database, contentmatch: matcher,
 		linkedIDs: func(context.Context, db.DBTX, int64) ([]int64, error) { return nil, nil }, newID: uuid.NewV7,
 	}
-	event := contentaction.Takedown{
-		MeasureID: derivedMeasureID, DerivedFromMeasureID: &rootMeasureID, StoreID: 701, AccountID: 702,
-		PrimaryCategory: policy.IPInfringement, OccurredAt: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
-	}
-	product := model.Product{ID: uuid.NewV7(), Title: "商品", Gallery: []model.Image{{AssetID: assetID}}}
+	digest := sha256.Sum256(content)
+	var registered int
 	if err := database.InTx(t.Context(), func(ctx context.Context) error {
-		return service.registerFingerprints(ctx, event, product)
+		if _, err := service.q(ctx).InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{
+			ID: snapshotID, CaptureID: uuid.NewV7(), ProductID: productID, StoreID: 701,
+			CapturedAt: at, ContentVersion: 1, Content: content, ContentSha256: digest[:], CreatedAt: at,
+		}); err != nil {
+			return err
+		}
+		registered, err = service.RegisterViolatingImages(ctx, contentaction.SampleRegistration{
+			MeasureID: derivedMeasureID, DerivedFromMeasureID: &rootMeasureID, StoreID: 701, AccountID: 702,
+			PrimaryCategory: policy.IPInfringement, OccurredAt: at,
+			Content:  contentkind.ContentRef{Kind: contentkind.Product, ID: productID},
+			Snapshot: contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerCatalog, SnapshotID: snapshotID},
+			Choice:   &contentaction.ImageChoice{AssetIDs: []uuid.UUID{chosen, blurry}},
+		})
+		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if len(matcher.registrations) != 1 {
-		t.Fatalf("registrations = %d, want 1", len(matcher.registrations))
+	if registered != 1 || len(matcher.registrations) != 1 {
+		t.Fatalf("registered = %d, registrations = %d, want only the chosen detectable image", registered, len(matcher.registrations))
 	}
 	registration := matcher.registrations[0]
-	if registration.MeasureID != derivedMeasureID || registration.RootMeasureID != rootMeasureID || registration.ContentKind != contentkind.Product || len(registration.ApplicableKinds) != 2 || registration.ApplicableKinds[0] != contentkind.Product || registration.ApplicableKinds[1] != contentkind.Post {
+	if registration.AssetID != chosen || registration.SnapshotID != snapshotID || registration.MeasureID != derivedMeasureID || registration.RootMeasureID != rootMeasureID || registration.ContentKind != contentkind.Product || len(registration.ApplicableKinds) != 2 || registration.ApplicableKinds[0] != contentkind.Product || registration.ApplicableKinds[1] != contentkind.Post {
 		t.Fatalf("registration = %+v", registration)
 	}
 }

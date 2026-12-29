@@ -41,6 +41,7 @@ test("確認重刊送出認定欄位與判定", () => {
 			severity: ViolationSeverity.HIGH,
 			statement: "  與已下架商品相同  ",
 			note: " 圖片一致 ",
+			images: { ids: [], none: false },
 		}),
 		{
 			id: "mr1",

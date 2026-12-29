@@ -132,7 +132,7 @@ func (s *Service) decide(ctx context.Context, owner Owner, args Args, hit conten
 		}
 		result, err := s.d.Measures.AssessRepostInTx(ctx, sanction.AssessRepostInput{
 			StoreID: hit.StoreID, Content: contentkind.ContentRef{Kind: args.ContentKind, ID: args.ContentID}, Identity: hit.Identity, EvidenceRef: &evidence,
-			Candidate: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard, SamplesThrough: hit.SamplesThrough, ReviewOnly: args.Backfilled(),
+			Candidate: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard, ContentAssetID: hit.ContentAssetID, ReviewOnly: args.Backfilled(),
 		})
 		if err != nil {
 			return err

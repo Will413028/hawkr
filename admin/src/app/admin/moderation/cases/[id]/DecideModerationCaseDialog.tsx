@@ -10,6 +10,11 @@ import {
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { useState } from "react";
+import { ViolatingImagesField } from "@/app/admin/governance/ViolatingImagesField";
+import {
+	CONTENT_CHANGED_TEXT,
+	EMPTY_IMAGE_SELECTION,
+} from "@/app/admin/governance/violating-images";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import {
 	STATEMENT_MAX_LENGTH,
@@ -30,6 +35,7 @@ import {
 	needsSubmission,
 	type PeriodKind,
 	type SubmissionChoice,
+	selectableImages,
 	validateDecide,
 } from "../../case-decide";
 import { CLOSE_WITH_OPEN_INQUIRY_TEXT } from "../../inquiry-actions";
@@ -45,6 +51,7 @@ interface Props {
 	creatableMeasureKinds: readonly MeasureKind[];
 	recorded: boolean;
 	submissions: readonly SubmissionChoice[];
+	takedownActive: boolean;
 	onClose: () => void;
 
 	onConfirm: (
@@ -57,6 +64,7 @@ export default function DecideModerationCaseDialog({
 	creatableMeasureKinds,
 	recorded,
 	submissions,
+	takedownActive,
 	onClose,
 	onConfirm,
 }: Props) {
@@ -74,6 +82,8 @@ export default function DecideModerationCaseDialog({
 	];
 	const takedown = violation && form.action === "takedown";
 	const acting = form.action !== "record";
+	const context = { submissions, active: takedownActive };
+	const images = takedown ? selectableImages(form.submission, context) : [];
 
 	const submit = async () => {
 		if (submitting) return;
@@ -83,6 +93,7 @@ export default function DecideModerationCaseDialog({
 			form,
 			recorded,
 			new Date(),
+			context,
 		);
 		if (invalid) {
 			setError(invalid);
@@ -91,9 +102,13 @@ export default function DecideModerationCaseDialog({
 		setError(null);
 		setSubmitting(true);
 		try {
-			await onConfirm(buildDecide(kase, form));
+			await onConfirm(buildDecide(kase, form, context));
 		} catch (caught) {
-			setError(connectErrorText(caught, DECIDE_FAILED_TEXT));
+			const text = connectErrorText(caught, DECIDE_FAILED_TEXT);
+			if (text === CONTENT_CHANGED_TEXT) {
+				setForm((f) => ({ ...f, images: EMPTY_IMAGE_SELECTION }));
+			}
+			setError(text);
 			setSubmitting(false);
 		}
 	};
@@ -209,7 +224,7 @@ export default function DecideModerationCaseDialog({
 							),
 						)}
 					</select>
-					{takedown && needsSubmission(kase, form.action) && (
+					{takedown && needsSubmission(kase, form.action, context) && (
 						<>
 							<label
 								className="form-label"
@@ -231,6 +246,7 @@ export default function DecideModerationCaseDialog({
 									edit({
 										submission:
 											submissions.find((s) => s.key === e.target.value) ?? null,
+										images: EMPTY_IMAGE_SELECTION,
 									})
 								}
 							>
@@ -242,6 +258,14 @@ export default function DecideModerationCaseDialog({
 								))}
 							</select>
 						</>
+					)}
+					{images.length > 0 && (
+						<ViolatingImagesField
+							images={images}
+							value={form.images}
+							disabled={submitting}
+							onChange={(value) => edit({ images: value })}
+						/>
 					)}
 					{takedown && (
 						<>

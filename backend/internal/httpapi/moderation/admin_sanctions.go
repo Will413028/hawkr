@@ -2,6 +2,8 @@ package moderation
 
 import (
 	"context"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"maps"
 	"time"
 	"uuid"
@@ -25,6 +27,7 @@ type Sanctions interface {
 	CreateBuyerMeasure(context.Context, moderation.CreateBuyerMeasureInput) (moderation.CreateBuyerMeasureResult, error)
 	Measure(ctx context.Context, measureID uuid.UUID) (moderation.Measure, error)
 	GetMatchReview(ctx context.Context, reviewID uuid.UUID) (moderation.MatchReview, error)
+	TakedownImages(context.Context, contentkind.ContentRef) (contentaction.CurrentContent, error)
 	ResolveMatchReview(context.Context, moderation.ResolveMatchReviewInput) (moderation.ResolveMatchReviewResult, error)
 	CurrentMeasure(ctx context.Context, measureID uuid.UUID) (moderation.Measure, error)
 	AdminMeasures(context.Context, moderation.AdminMeasureListInput) (moderation.MeasurePage, error)
@@ -58,6 +61,7 @@ var (
 	createBuyerSuspensionPaths  = createBuyerMeasurePaths("suspension")
 	createTakedownPaths         = createMeasurePaths(violationPaths("Violation", "content_takedown.violation"), rpc.FieldPaths{
 		"Takedown": "content_takedown", "Takedown.Contents": "content_takedown.contents", "Takedown.Contents[]": "content_takedown.contents[]",
+		"Takedown.Contents[].Images": "content_takedown.contents[].violating_images", "Takedown.Contents[].SeenIdentity": "content_takedown.contents[].content_identity",
 	})
 	updateMeasurePaths      = rpc.FieldPaths{"Statement": "measure.statement", "EndsAt": "measure.end_time", "ExpectedVersion": "measure.etag"}
 	endMeasurePaths         = rpc.FieldPaths{"ExpectedVersion": "etag"}
@@ -65,7 +69,7 @@ var (
 	scheduleReviewPaths     = rpc.FieldPaths{"ExpectedVersion": "etag"}
 	decideAppealPaths       = rpc.FieldPaths{"Outcome": "decision", "ExpectedVersion": "etag", "RequestID": "request_id"}
 	decideRemediationPaths  = rpc.FieldPaths{"Outcome": "decision", "ExpectedVersion": "etag"}
-	resolveMatchReviewPaths = rpc.FieldPaths{"ExpectedVersion": "etag", "Decision": "decision", "Category": "category", "Severity": "severity", "Statement": "statement", "Note": "note"}
+	resolveMatchReviewPaths = rpc.FieldPaths{"ExpectedVersion": "etag", "Decision": "decision", "Category": "category", "Severity": "severity", "Statement": "statement", "Note": "note", "Images": "violating_images", "SeenSnapshotID": "snapshot_id", "Takedown.Contents[].Images": "violating_images"}
 	listMeasuresPaths       = rpc.FieldPaths{}
 	listViolationsPaths     = rpc.FieldPaths{}
 )

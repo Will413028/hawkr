@@ -24,3 +24,9 @@
 .evidence-image-failed {
 	max-width: 240px;
 }
+
+.violating-images {
+	margin: 16px 0 0;
+	padding: 0;
+	border: 0;
+}

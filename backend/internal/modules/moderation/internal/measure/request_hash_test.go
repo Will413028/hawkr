@@ -3,6 +3,8 @@ package measure
 import (
 	"bytes"
 	"fmt"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"slices"
 	"testing"
 	"time"
@@ -111,6 +113,27 @@ func TestRequestHashDoesNotReorderTheCallersLists(t *testing.T) {
 	requestHash(terminationInput(cited...))
 	if !slices.Equal(cited, reversed) {
 		t.Fatalf("輸入被改動：cited=%v", cited)
+	}
+}
+
+func TestRequestHashIgnoresTheOrderOfChosenImagesAndSeparatesNoneFromAbsent(t *testing.T) {
+	a := ids(3)
+	input := func(choice *contentaction.ImageChoice) sanction.CreateMeasureInput {
+		in := violationInput(newFinding())
+		in.Takedown = &sanction.ContentTakedown{Contents: []sanction.TakedownContent{{
+			ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: a[0]}, SeenIdentity: "identity", Images: choice,
+		}}}
+		return in
+	}
+	want := requestHash(input(&contentaction.ImageChoice{AssetIDs: []uuid.UUID{a[1], a[2]}}))
+	if !bytes.Equal(requestHash(input(&contentaction.ImageChoice{AssetIDs: []uuid.UUID{a[2], a[1]}})), want) {
+		t.Error("選圖順序不能影響 hash")
+	}
+	if bytes.Equal(requestHash(input(&contentaction.ImageChoice{AssetIDs: []uuid.UUID{a[1]}})), want) {
+		t.Error("不同的選擇不能有相同的 hash")
+	}
+	if bytes.Equal(requestHash(input(&contentaction.ImageChoice{})), requestHash(input(nil))) {
+		t.Error("「沒有違規圖片」與沒帶選擇不能有相同的 hash")
 	}
 }
 

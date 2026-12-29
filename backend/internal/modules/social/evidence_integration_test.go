@@ -16,8 +16,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -38,6 +40,29 @@ func (f *fixture) retainUntil(t *testing.T, snapshotID uuid.UUID, holderKind pre
 	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(),
 		"SELECT until FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text AND holder_kind = $2 AND holder_id = $3", snapshotID, holderKind, holderID).Scan(&got))
 	return got
+}
+
+func (f *fixture) registerPostImages(t *testing.T, storeID int64, measureID uuid.UUID, posts ...uuid.UUID) {
+	t.Helper()
+	ctx := context.Background()
+	for _, postID := range posts {
+		content := ref(contentkind.Post, postID)
+		snapshot := f.takedownEvidence[measureID][content]
+		found := mustV[[]social.EvidenceSnapshot](t)(f.module.EvidenceSnapshotsByIDs(ctx, []uuid.UUID{snapshot.SnapshotID}))
+		choice := &contentaction.ImageChoice{}
+		for _, s := range found {
+			for _, image := range s.Content.Images {
+				choice.AssetIDs = append(choice.AssetIDs, image.OriginalAssetID)
+			}
+		}
+		must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+			_, err := f.module.RegisterViolatingImages(ctx, contentaction.SampleRegistration{
+				MeasureID: measureID, StoreID: storeID, AccountID: f.store(t, storeID).AccountID, PrimaryCategory: policy.Spam,
+				OccurredAt: f.clock(), Content: content, Snapshot: snapshot, Choice: choice,
+			})
+			return err
+		}))
+	}
 }
 
 func (f *fixture) snapshotBodies(t *testing.T, measureID uuid.UUID) map[string]string {
@@ -106,6 +131,7 @@ func TestSocialTakedownRegistersEligiblePostFingerprint(t *testing.T) {
 	hash[0] = 12
 	f.exec(t, `UPDATE media.assets SET pdq_hash = $2, pdq_quality = 80 WHERE id = $1`, f.postAsset(t, w.post.ID), hash[:])
 	measureID := td.create(t, w.storeID, ref(contentkind.Post, w.post.ID))
+	f.registerPostImages(t, w.storeID, measureID, w.post.ID)
 	ownerID := f.store(t, w.storeID).AccountID
 	var kind string
 	var contentID uuid.UUID
@@ -134,6 +160,7 @@ func TestSocialTakedownSkipsLowQualityPostFingerprint(t *testing.T) {
 	f.exec(t, `UPDATE media.assets SET pdq_hash = $2, pdq_quality = 49 WHERE id = $1`, f.postAsset(t, w.post.ID), lowHash[:])
 	f.exec(t, `UPDATE media.assets SET pdq_hash = $2, pdq_quality = 50 WHERE id = $1`, f.postAsset(t, w.other.ID), eligibleHash[:])
 	measureID := td.create(t, w.storeID, ref(contentkind.Post, w.post.ID), ref(contentkind.Post, w.other.ID))
+	f.registerPostImages(t, w.storeID, measureID, w.post.ID, w.other.ID)
 	var contentID uuid.UUID
 	var quality int16
 	var hash []byte

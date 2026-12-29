@@ -4,13 +4,15 @@ package evidence
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -23,16 +25,6 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-type socialFingerprintReader struct {
-	assetID uuid.UUID
-}
-
-func (r socialFingerprintReader) ImageFingerprints(_ context.Context, _ db.DBTX, _ []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error) {
-	var hash pdq.Hash
-	hash[0] = 1
-	return map[uuid.UUID]media.ImageFingerprint{r.assetID: {Hash: hash, Quality: 80}}, nil
-}
-
 type socialContentMatcher struct {
 	registrations []contentmatch.Registration
 }
@@ -42,33 +34,51 @@ func (m *socialContentMatcher) Register(_ context.Context, registration contentm
 	return nil
 }
 
-type socialEvidenceReader struct {
-	content model.EvidenceContent
+func (m *socialContentMatcher) RemoveContentSamples(context.Context, uuid.UUID, contentkind.Kind, uuid.UUID) (int64, error) {
+	return 0, nil
 }
 
-func (r socialEvidenceReader) EvidenceContent(context.Context, model.Target) (model.EvidenceContent, error) {
-	return r.content, nil
-}
-
-func TestRegisterFingerprintsCarriesRootMeasureAndApplicableKinds(t *testing.T) {
+func TestOnlyTheChosenPostImageIsRegisteredWithItsSnapshot(t *testing.T) {
 	t.Parallel()
 	database := pg.NewDB(t)
 	assetID := uuid.NewV7()
-	rootMeasureID := uuid.NewV7()
-	derivedMeasureID := uuid.NewV7()
-	postID := uuid.NewV7()
+	rootMeasureID, derivedMeasureID, postID, snapshotID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	at := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	quality := int16(80)
+	hash := pdq.Hash{1}
+	content, err := json.Marshal(Content{Body: "貼文", PostID: postID, Images: []Image{{OriginalAssetID: assetID, SecureAssetID: uuid.NewV7(), PDQHash: hash[:], PDQQuality: &quality}}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	matcher := &socialContentMatcher{}
 	service := &Service{
-		db: database, fingerprints: socialFingerprintReader{assetID: assetID}, contentmatch: matcher,
-		linkedIDs: func(context.Context, db.DBTX, int64) ([]int64, error) { return nil, nil },
-		reader:    socialEvidenceReader{content: model.EvidenceContent{Exists: true, StoreID: 703, Body: "貼文", MediaRefs: []string{assetID.String()}}}, newID: uuid.NewV7,
+		db: database, contentmatch: matcher,
+		linkedIDs: func(context.Context, db.DBTX, int64) ([]int64, error) { return nil, nil }, newID: uuid.NewV7,
 	}
-	event := contentaction.Takedown{
-		MeasureID: derivedMeasureID, DerivedFromMeasureID: &rootMeasureID, StoreID: 703, AccountID: 704, PrimaryCategory: policy.IPInfringement,
-		OccurredAt: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC), Contents: []contentkind.ContentRef{{Kind: contentkind.Post, ID: postID}},
+	digest := sha256.Sum256(content)
+	in := contentaction.SampleRegistration{
+		MeasureID: derivedMeasureID, DerivedFromMeasureID: &rootMeasureID, StoreID: 703, AccountID: 704, PrimaryCategory: policy.IPInfringement, OccurredAt: at,
+		Content:  contentkind.ContentRef{Kind: contentkind.Post, ID: postID},
+		Snapshot: contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: snapshotID},
 	}
 	if err := database.InTx(t.Context(), func(ctx context.Context) error {
-		return service.RegisterFingerprints(ctx, event)
+		if _, err := service.q(ctx).InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{
+			ID: snapshotID, CaptureID: uuid.NewV7(), ContentKind: string(contentkind.Post), ContentID: postID, StoreID: 703,
+			AuthorKind: "STORE", AuthorID: 703, CapturedAt: at, Content: content, ContentSha256: digest[:], CreatedAt: at,
+		}); err != nil {
+			return err
+		}
+		in.Choice = &contentaction.ImageChoice{}
+		if registered, err := service.RegisterViolatingImages(ctx, in); err != nil || registered != 0 {
+			t.Errorf("no violating image: registered=%d err=%v", registered, err)
+		}
+		in.Choice = &contentaction.ImageChoice{AssetIDs: []uuid.UUID{uuid.NewV7()}}
+		if _, err := service.RegisterViolatingImages(ctx, in); !errors.Is(err, contentaction.ErrImageNotInContent) {
+			t.Errorf("an image of other content: %v", err)
+		}
+		in.Choice = &contentaction.ImageChoice{AssetIDs: []uuid.UUID{assetID}}
+		_, err := service.RegisterViolatingImages(ctx, in)
+		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +86,7 @@ func TestRegisterFingerprintsCarriesRootMeasureAndApplicableKinds(t *testing.T) 
 		t.Fatalf("registrations = %d, want 1", len(matcher.registrations))
 	}
 	registration := matcher.registrations[0]
-	if registration.MeasureID != derivedMeasureID || registration.RootMeasureID != rootMeasureID || registration.ContentKind != contentkind.Post || len(registration.ApplicableKinds) != 2 || registration.ApplicableKinds[0] != contentkind.Product || registration.ApplicableKinds[1] != contentkind.Post {
+	if registration.AssetID != assetID || registration.SnapshotID != snapshotID || registration.MeasureID != derivedMeasureID || registration.RootMeasureID != rootMeasureID || registration.ContentKind != contentkind.Post || len(registration.ApplicableKinds) != 2 || registration.ApplicableKinds[0] != contentkind.Product || registration.ApplicableKinds[1] != contentkind.Post {
 		t.Fatalf("registration = %+v", registration)
 	}
 }

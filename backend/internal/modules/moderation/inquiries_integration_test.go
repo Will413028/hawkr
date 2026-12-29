@@ -111,9 +111,9 @@ func (f *fixture) secureFiles(t *testing.T, uploader sellerfixture.Uploader, nam
 
 func (f *fixture) decideNone(t *testing.T, c Case) (CaseDetail, error) {
 	t.Helper()
-	return f.module.DecideCase(context.Background(), DecideInput{
+	return f.module.DecideCase(context.Background(), f.chosen(DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 10, Action: "/test/Decide"}, Decision: DecisionNoViolation,
-	})
+	}))
 }
 
 func (f *fixture) inquiriesOf(t *testing.T, caseID uuid.UUID) []AdminInquiry {

@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
@@ -71,7 +72,9 @@ func Excerpt(body string) string {
 
 type TakedownContent struct {
 	contentkind.ContentRef
-	EvidenceRef *contentkind.EvidenceSnapshotRef
+	EvidenceRef  *contentkind.EvidenceSnapshotRef
+	SeenIdentity string
+	Images       *contentaction.ImageChoice
 }
 
 type MeasureContent struct {
@@ -1020,8 +1023,8 @@ type AssessRepostInput struct {
 	Candidate      contentmatch.Candidate
 	PDQDistance    int16
 	TitleJaccard   float64
-	SamplesThrough int64
 	ReviewOnly     bool
+	ContentAssetID uuid.UUID
 }
 
 type RepostScreenArgs struct {
@@ -1057,6 +1060,8 @@ type ResolveMatchReviewInput struct {
 	Severity        Severity
 	Statement       string
 	Note            string
+	Images          *contentaction.ImageChoice
+	SeenSnapshotID  *uuid.UUID
 }
 
 type ResolveMatchReviewResult struct {

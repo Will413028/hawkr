@@ -120,9 +120,9 @@ func TestDecidePublishesCaseClosedWithOutcomeAndCategoryOnly(t *testing.T) {
 	post := f.post(t, w.storeID, "另一篇")
 	clean := f.comment(t, post.ID, w.author, "沒問題的留言")
 	noViolation := f.openCase(t, commentTarget(clean))
-	mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), DecideInput{
+	mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), f.chosen(DecideInput{
 		CaseID: noViolation.ID, Version: noViolation.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation,
-	}))
+	})))
 	all := closed.all()
 	if len(all) != 2 || all[1].CaseID != noViolation.ID || all[1].Outcome != OutcomeNoViolation || all[1].Categories != nil {
 		t.Fatalf("不違規的結案不帶政策分類：%+v", all)

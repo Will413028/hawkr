@@ -10,6 +10,7 @@ social-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
 |---|---|---|---|---|
+| 內容擁有者在下架時自動登記重貼樣本 | 下架的每張圖都是違規圖片 | 不成立 | 管理員選定要列入比對庫的媒體（ADR `2026-12-29-curated-violation-samples.md`） | 改：`moderation` 帶管理員的選擇呼叫擁有者的 `RegisterViolatingImages`，自動下架不登記 |
 | 主鍵 BIGINT tsid（`reports`、`moderation_actions`，M1） | Java 消費者要以數字 ID 讀 | 不成立：沒有別的模組以 bigint 指稱檢舉或案件；seller 的認定以不透明參照引用檢舉 | 應用層 UUIDv7（ADR 2026-09-25-row-identity-by-data-kind） | 改：案件、檢舉、快照都是 UUIDv7；檢舉人與買家對象用 buyer 的 BIGINT 業務鍵 |
 | 一筆檢舉一列、各自帶 `status` 與 `resolved_action`，處置逐筆（`SI/schema.sql:85-97`） | 逐筆處置 | 不成立：同一對象的 30 筆檢舉要處置 30 次，結果不一致；seller 的通報可在分案前逐筆判掉，社群檢舉一律掛案 | 檢舉掛案，一案一個決定（A7-D14） | 改：案件的鍵是對象（內容 `(target_kind, content_id)`、買家 `buyer_id`，兩個 partial UNIQUE `WHERE closed_at IS NULL`，不用生成欄）；決定只存在案件（`decision`、`decided_by_admin_id`、`closed_at`，CHECK 同為 NULL 或同不為 NULL；類別與處置在認定與 `case_measures`）；檢舉不存結果，由案件推導；結案是終態，不重開、不改判 |
 | `moderation_actions` 審核動作 audit log，寫失敗被丟棄、沒人讀（M12、SD12，`SI/schema.sql:118-133`） | 稽核每次處置 | 不成立：處分的紀錄歸擁有效果的模組（10e R12，A7-D9） | 處置與紀錄同一個 transaction、可讀取 | 刪：不建處置紀錄表；案件的 `decision` 是決定紀錄，處分本身的紀錄是本模組的認定與措施，內容模組只存下架紀錄（`content_takedowns`）；處置與結案同一個 transaction，寫失敗整個回滾（SD12） |

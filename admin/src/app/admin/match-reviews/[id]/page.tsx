@@ -15,6 +15,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
+import {
+	CONTENT_CHANGED_TEXT,
+	isContentChanged,
+} from "@/app/admin/governance/violating-images";
 import { Button, StatusBadge, useToast } from "@/components/UI";
 import { runAction } from "@/lib/connect-action";
 import { connectErrorText, ShownError } from "@/lib/error-text";
@@ -116,14 +120,21 @@ export default function MatchReviewDetailPage() {
 
 	const run = async (call: () => Promise<unknown>, fallback: string) => {
 		let stillResolvable = true;
-		const result = await runAction(call, {
+		let contentChanged = false;
+		const attempt = () =>
+			call().catch((caught) => {
+				contentChanged = isContentChanged(caught);
+				throw caught;
+			});
+		const result = await runAction(attempt, {
 			reload: async () => {
 				const reloaded = await detail.refetch({ throwOnError: true });
 				const latest = reloaded.data?.review;
 				stillResolvable = latest !== undefined && canResolve(latest);
 			},
 			fallback,
-			conflictText: MATCH_REVIEW_CONFLICT_TEXT,
+			conflictText: () =>
+				contentChanged ? CONTENT_CHANGED_TEXT : MATCH_REVIEW_CONFLICT_TEXT,
 		});
 		if (!result.ok) {
 			if (result.kind === "conflict" && !stillResolvable) {

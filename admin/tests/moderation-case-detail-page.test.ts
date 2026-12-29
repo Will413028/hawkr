@@ -29,6 +29,7 @@ import {
 	buttonByText,
 	byId,
 	click,
+	clickElement,
 	dom,
 	maybeById,
 	mount,
@@ -102,6 +103,8 @@ function setup(
 	onDecide: (req: DecideCaseRequest) => unknown = () => ({}),
 	records: () => {
 		findings?: MessageInitShape<typeof CaseFindingSchema>[];
+		snapshots?: unknown[];
+		contentTakedownActive?: boolean;
 		measures?: MessageInitShape<typeof CaseMeasureSchema>[];
 	} = () => ({}),
 ) {
@@ -501,4 +504,77 @@ test("版本衝突後重讀發現案件已結案：對話框消失，衝突說�
 		"衝突說明留在頁面上",
 	);
 	assert.ok(buttonByText("決定") === undefined);
+});
+
+const POST_SNAPSHOT = {
+	id: "snap-1",
+	latestSubmission: { ref: { reportId: "r-new", seq: 0 } },
+	content: {
+		case: "social" as const,
+		value: {
+			images: [
+				{
+					originalAssetId: "asset-1",
+					viewUri: "/api/files/admin/social/snapshots/snap-1/images/asset-1",
+					repostDetectable: true,
+				},
+			],
+		},
+	},
+};
+
+async function openPostTakedown(active: boolean) {
+	const { transport, decides } = setup(
+		() =>
+			kase({ target: { kind: SubjectKind.POST, id: "post-1" }, storeId: "7" }),
+		() => ({}),
+		() => ({ snapshots: [POST_SNAPSHOT], contentTakedownActive: active }),
+	);
+	await open(transport);
+	await click("決定");
+	await pick("moderation-decision", CaseDecision.VIOLATION);
+	await pick("moderation-action", "takedown");
+	await pick("moderation-category", PolicyCategory.SPAM);
+	await pick("moderation-severity", ViolationSeverity.LOW);
+	await pick("moderation-reason", "廣告洗版");
+	return decides;
+}
+
+const takedownSpec = (req: DecideCaseRequest | undefined) => {
+	const target = req?.measure?.target;
+	assert.equal(target?.case, "contentTakedown");
+	return target?.case === "contentTakedown" ? target.value : undefined;
+};
+
+test("有圖片的貼文下架：要選送出與違規圖片，帶快照版本", async () => {
+	const decides = await openPostTakedown(false);
+	await click("確認決定");
+	assert.equal(decides.length, 0);
+	assert.ok(bodyText().includes("請選擇下架依據的送出"));
+	await pick("moderation-submission", "r-new:0");
+	await click("確認決定");
+	assert.equal(decides.length, 0);
+	assert.ok(bodyText().includes("請選擇違規圖片，或勾選「沒有違規圖片」。"));
+	const box = dom.window.document.querySelector(
+		'input[aria-label="違規圖片 1"]',
+	);
+	assert.ok(box);
+	await clickElement(box);
+	await click("確認決定");
+	await until(() => decides.length === 1, "DecideCase 的請求");
+	const spec = takedownSpec(decides[0]);
+	assert.equal(spec?.snapshotId, "snap-1");
+	assert.equal(spec?.submission?.reportId, "r-new");
+	const choice = spec?.violatingImages?.choice;
+	assert.equal(choice?.case, "images");
+	if (choice?.case !== "images") return;
+	assert.deepEqual(choice.value.originalAssetIds, ["asset-1"]);
+});
+
+test("內容已有生效中的下架：不顯示違規圖片，也不送選擇", async () => {
+	const decides = await openPostTakedown(true);
+	assert.ok(!bodyText().includes("沒有違規圖片"));
+	await click("確認決定");
+	await until(() => decides.length === 1, "DecideCase 的請求");
+	assert.equal(takedownSpec(decides[0])?.violatingImages, undefined);
 });

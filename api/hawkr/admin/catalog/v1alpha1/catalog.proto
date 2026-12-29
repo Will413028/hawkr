@@ -120,6 +120,7 @@ message EvidenceImage {
   string secure_asset_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   string alt = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   string view_uri = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool repost_detectable = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message EvidenceBlock {

@@ -44,16 +44,16 @@ func (q *Queries) BankEntryTitles(ctx context.Context, ids []uuid.UUID) ([]BankE
 }
 
 const candidateBankEntries = `-- name: CandidateBankEntries :many
-SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, ends_at, source_seq
+SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, ends_at
 FROM (
-    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, ends_at, source_seq
+    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, ends_at
     FROM contentmatch.bank_entries
     WHERE owner_account_id = $1::bigint
       AND $2::text = ANY(applicable_kinds)
       AND ($3::uuid IS NULL OR measure_id = $3::uuid)
       AND (ends_at IS NULL OR ends_at > $4::timestamptz - INTERVAL '180 days')
     UNION ALL
-    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, ends_at, source_seq
+    SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, ends_at
     FROM contentmatch.bank_entries
     WHERE linked_account_ids @> ARRAY[$1::bigint]
       AND $2::text = ANY(applicable_kinds)
@@ -80,7 +80,6 @@ type CandidateBankEntriesRow struct {
 	PdqHash        []byte
 	PdqQuality     int16
 	EndsAt         *time.Time
-	SourceSeq      int64
 }
 
 func (q *Queries) CandidateBankEntries(ctx context.Context, arg CandidateBankEntriesParams) ([]CandidateBankEntriesRow, error) {
@@ -107,7 +106,6 @@ func (q *Queries) CandidateBankEntries(ctx context.Context, arg CandidateBankEnt
 			&i.PdqHash,
 			&i.PdqQuality,
 			&i.EndsAt,
-			&i.SourceSeq,
 		); err != nil {
 			return nil, err
 		}
@@ -228,15 +226,11 @@ func (q *Queries) MeasureSamples(ctx context.Context, measureID uuid.UUID) ([]Me
 const registerBankEntry = `-- name: RegisterBankEntry :exec
 INSERT INTO contentmatch.bank_entries (
     id, measure_id, root_measure_id, applicable_kinds, content_kind, content_id, owner_account_id, linked_account_ids,
-    pdq_hash, pdq_quality, title, ends_at, created_at, source_seq
+    pdq_hash, pdq_quality, title, ends_at, created_at, snapshot_id, asset_id
 )
 VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8,
-    $9, $10, $11, $12, $13,
-    coalesce(
-        (SELECT min(b.source_seq) FROM contentmatch.bank_entries b WHERE b.root_measure_id = $3),
-        nextval(pg_get_serial_sequence('contentmatch.bank_entries', 'source_seq'))
-    )
+    $9, $10, $11, $12, $13, $14, $15
 )
 ON CONFLICT (measure_id, content_kind, content_id, pdq_hash) DO NOTHING
 `
@@ -255,6 +249,8 @@ type RegisterBankEntryParams struct {
 	Title            string
 	EndsAt           *time.Time
 	CreatedAt        time.Time
+	SnapshotID       uuid.UUID
+	AssetID          uuid.UUID
 }
 
 func (q *Queries) RegisterBankEntry(ctx context.Context, arg RegisterBankEntryParams) error {
@@ -272,8 +268,29 @@ func (q *Queries) RegisterBankEntry(ctx context.Context, arg RegisterBankEntryPa
 		arg.Title,
 		arg.EndsAt,
 		arg.CreatedAt,
+		arg.SnapshotID,
+		arg.AssetID,
 	)
 	return err
+}
+
+const removeContentEntries = `-- name: RemoveContentEntries :execrows
+DELETE FROM contentmatch.bank_entries
+WHERE measure_id = $1 AND content_kind = $2 AND content_id = $3
+`
+
+type RemoveContentEntriesParams struct {
+	MeasureID   uuid.UUID
+	ContentKind string
+	ContentID   uuid.UUID
+}
+
+func (q *Queries) RemoveContentEntries(ctx context.Context, arg RemoveContentEntriesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeContentEntries, arg.MeasureID, arg.ContentKind, arg.ContentID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const revokeMeasureEntries = `-- name: RevokeMeasureEntries :execrows

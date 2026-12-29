@@ -92,7 +92,7 @@ func Validate(in model.DecideInput) (model.DecideInput, error) {
 	if utf8.RuneCountInString(in.Note) > model.MaxDecisionNoteRunes {
 		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideNoteTooLong(text.DecideNoteTooLongArgs{Max: model.MaxDecisionNoteRunes})).On("Note")
 	}
-	untouched := in.Category == "" && in.Severity == "" && in.Text == "" && in.EndsAt == nil && !in.UntilLifted && in.Submission == nil
+	untouched := in.Category == "" && in.Severity == "" && in.Text == "" && in.EndsAt == nil && !in.UntilLifted && in.Submission == nil && in.Images == nil && in.SeenSnapshotID == nil
 	switch in.Decision {
 	case model.DecisionNoViolation:
 		if in.Action != "" || !untouched {
@@ -122,7 +122,7 @@ func validateAction(in model.DecideInput) (model.DecideInput, error) {
 	if in.Action != model.ActionTakedown && !in.Category.CommunityAssessable() {
 		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideCategoryNotForAction()).On("Category")
 	}
-	if in.Submission != nil && in.Action != model.ActionTakedown {
+	if (in.Submission != nil || in.Images != nil || in.SeenSnapshotID != nil) && in.Action != model.ActionTakedown {
 		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideSubmissionNotForAction()).On("Submission")
 	}
 	if in.Text == "" {
@@ -173,7 +173,7 @@ func (s *Service) Decide(ctx context.Context, in model.DecideInput) (model.CaseD
 			if c.Target.Kind.TakedownNeedsSubmission() && in.Submission == nil {
 				return apperr.ForUser(apperr.KindInvalidInput, text.DecideSubmissionRequired()).On("Submission")
 			}
-			if !c.Target.Kind.TakedownNeedsSubmission() && in.Submission != nil {
+			if !c.Target.Kind.TakedownAcceptsSubmission() && in.Submission != nil {
 				return apperr.ForUser(apperr.KindInvalidInput, text.DecideSubmissionNotForAction()).On("Submission")
 			}
 			if err := s.apply(ctx, q, c, in, &res); err != nil {
@@ -571,6 +571,12 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 	if evidence.kind != c.Target.Kind || evidence.contentID != c.Target.ContentID {
 		return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideTakedownSnapshotMissing())
 	}
+	if in.Images != nil && (in.Submission == nil || in.SeenSnapshotID == nil) {
+		return apperr.ForUser(apperr.KindInvalidInput, text.DecideSubmissionRequired()).On("Submission")
+	}
+	if in.SeenSnapshotID != nil && *in.SeenSnapshotID != evidence.snapshotID {
+		return apperr.ForUser(apperr.KindVersionConflict, text.MeasureTakedownContentChanged()).On("SeenSnapshotID")
+	}
 	storeID := evidence.storeID
 	if err := CheckTakedownStore(owner, storeID); err != nil {
 		return err
@@ -579,6 +585,9 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 	if existing, err := s.d.Measures.ActiveTakedownOfContent(ctx, ref); err != nil {
 		return err
 	} else if existing != nil {
+		if in.Images != nil {
+			return apperr.ForUser(apperr.KindInvalidInput, text.MeasureTakedownImageChoiceNotAllowed()).On("Images")
+		}
 		res.storeID, res.measureID = storeID, existing
 		if err := res.lockCase(ctx); err != nil {
 			return err
@@ -600,7 +609,7 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 		Violation: &sanction.ViolationBasis{Finding: &sanction.NewFinding{
 			Category: in.Category, Severity: sanction.Severity(in.Severity),
 		}},
-		Takedown: &sanction.ContentTakedown{Contents: []sanction.TakedownContent{{ContentRef: ref, EvidenceRef: evidenceRef}}},
+		Takedown: &sanction.ContentTakedown{Contents: []sanction.TakedownContent{{ContentRef: ref, EvidenceRef: evidenceRef, Images: in.Images}}},
 		CaseID:   &c.ID,
 	}, res.lockCase)
 	if err != nil {

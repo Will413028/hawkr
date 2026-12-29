@@ -115,6 +115,9 @@ const (
 	// ModerationAdminServiceResolveMatchReviewProcedure is the fully-qualified name of the
 	// ModerationAdminService's ResolveMatchReview RPC.
 	ModerationAdminServiceResolveMatchReviewProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ResolveMatchReview"
+	// ModerationAdminServiceGetTakedownImagesProcedure is the fully-qualified name of the
+	// ModerationAdminService's GetTakedownImages RPC.
+	ModerationAdminServiceGetTakedownImagesProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/GetTakedownImages"
 	// ModerationAdminServiceListMeasuresProcedure is the fully-qualified name of the
 	// ModerationAdminService's ListMeasures RPC.
 	ModerationAdminServiceListMeasuresProcedure = "/hawkr.admin.moderation.v1alpha1.ModerationAdminService/ListMeasures"
@@ -209,6 +212,7 @@ type ModerationAdminServiceClient interface {
 	GetMeasure(context.Context, *connect.Request[v1alpha1.GetMeasureRequest]) (*connect.Response[v1alpha1.GetMeasureResponse], error)
 	GetMatchReview(context.Context, *connect.Request[v1alpha1.GetMatchReviewRequest]) (*connect.Response[v1alpha1.GetMatchReviewResponse], error)
 	ResolveMatchReview(context.Context, *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error)
+	GetTakedownImages(context.Context, *connect.Request[v1alpha1.GetTakedownImagesRequest]) (*connect.Response[v1alpha1.GetTakedownImagesResponse], error)
 	// ListMeasures 列出措施，新到舊。收件匣的排序，優先序是 review_due 是 true 時依 review_by 舊到新，其次 request_state 是 PENDING
 	// 時依請求（申覆與解除請求合在同一個收件匣）提出時間舊到新；篩選條件可以組合，其餘條件都是 AND。
 	// 清單的措施不帶請求的佐證與 revisions（GetMeasure 才有）。
@@ -430,6 +434,13 @@ func NewModerationAdminServiceClient(httpClient connect.HTTPClient, baseURL stri
 			connect.WithSchema(moderationAdminServiceMethods.ByName("ResolveMatchReview")),
 			connect.WithClientOptions(opts...),
 		),
+		getTakedownImages: connect.NewClient[v1alpha1.GetTakedownImagesRequest, v1alpha1.GetTakedownImagesResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceGetTakedownImagesProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("GetTakedownImages")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		listMeasures: connect.NewClient[v1alpha1.ListMeasuresRequest, v1alpha1.ListMeasuresResponse](
 			httpClient,
 			baseURL+ModerationAdminServiceListMeasuresProcedure,
@@ -537,6 +548,7 @@ type moderationAdminServiceClient struct {
 	getMeasure                  *connect.Client[v1alpha1.GetMeasureRequest, v1alpha1.GetMeasureResponse]
 	getMatchReview              *connect.Client[v1alpha1.GetMatchReviewRequest, v1alpha1.GetMatchReviewResponse]
 	resolveMatchReview          *connect.Client[v1alpha1.ResolveMatchReviewRequest, v1alpha1.ResolveMatchReviewResponse]
+	getTakedownImages           *connect.Client[v1alpha1.GetTakedownImagesRequest, v1alpha1.GetTakedownImagesResponse]
 	listMeasures                *connect.Client[v1alpha1.ListMeasuresRequest, v1alpha1.ListMeasuresResponse]
 	updateMeasure               *connect.Client[v1alpha1.UpdateMeasureRequest, v1alpha1.UpdateMeasureResponse]
 	endMeasure                  *connect.Client[v1alpha1.EndMeasureRequest, v1alpha1.EndMeasureResponse]
@@ -687,6 +699,11 @@ func (c *moderationAdminServiceClient) ResolveMatchReview(ctx context.Context, r
 	return c.resolveMatchReview.CallUnary(ctx, req)
 }
 
+// GetTakedownImages calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetTakedownImages.
+func (c *moderationAdminServiceClient) GetTakedownImages(ctx context.Context, req *connect.Request[v1alpha1.GetTakedownImagesRequest]) (*connect.Response[v1alpha1.GetTakedownImagesResponse], error) {
+	return c.getTakedownImages.CallUnary(ctx, req)
+}
+
 // ListMeasures calls hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListMeasures.
 func (c *moderationAdminServiceClient) ListMeasures(ctx context.Context, req *connect.Request[v1alpha1.ListMeasuresRequest]) (*connect.Response[v1alpha1.ListMeasuresResponse], error) {
 	return c.listMeasures.CallUnary(ctx, req)
@@ -805,6 +822,7 @@ type ModerationAdminServiceHandler interface {
 	GetMeasure(context.Context, *connect.Request[v1alpha1.GetMeasureRequest]) (*connect.Response[v1alpha1.GetMeasureResponse], error)
 	GetMatchReview(context.Context, *connect.Request[v1alpha1.GetMatchReviewRequest]) (*connect.Response[v1alpha1.GetMatchReviewResponse], error)
 	ResolveMatchReview(context.Context, *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error)
+	GetTakedownImages(context.Context, *connect.Request[v1alpha1.GetTakedownImagesRequest]) (*connect.Response[v1alpha1.GetTakedownImagesResponse], error)
 	// ListMeasures 列出措施，新到舊。收件匣的排序，優先序是 review_due 是 true 時依 review_by 舊到新，其次 request_state 是 PENDING
 	// 時依請求（申覆與解除請求合在同一個收件匣）提出時間舊到新；篩選條件可以組合，其餘條件都是 AND。
 	// 清單的措施不帶請求的佐證與 revisions（GetMeasure 才有）。
@@ -1021,6 +1039,13 @@ func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ..
 		connect.WithSchema(moderationAdminServiceMethods.ByName("ResolveMatchReview")),
 		connect.WithHandlerOptions(opts...),
 	)
+	moderationAdminServiceGetTakedownImagesHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceGetTakedownImagesProcedure,
+		svc.GetTakedownImages,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("GetTakedownImages")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	moderationAdminServiceListMeasuresHandler := connect.NewUnaryHandler(
 		ModerationAdminServiceListMeasuresProcedure,
 		svc.ListMeasures,
@@ -1150,6 +1175,8 @@ func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ..
 			moderationAdminServiceGetMatchReviewHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceResolveMatchReviewProcedure:
 			moderationAdminServiceResolveMatchReviewHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceGetTakedownImagesProcedure:
+			moderationAdminServiceGetTakedownImagesHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceListMeasuresProcedure:
 			moderationAdminServiceListMeasuresHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceUpdateMeasureProcedure:
@@ -1281,6 +1308,10 @@ func (UnimplementedModerationAdminServiceHandler) GetMatchReview(context.Context
 
 func (UnimplementedModerationAdminServiceHandler) ResolveMatchReview(context.Context, *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.ResolveMatchReview is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) GetTakedownImages(context.Context, *connect.Request[v1alpha1.GetTakedownImagesRequest]) (*connect.Response[v1alpha1.GetTakedownImagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetTakedownImages is not implemented"))
 }
 
 func (UnimplementedModerationAdminServiceHandler) ListMeasures(context.Context, *connect.Request[v1alpha1.ListMeasuresRequest]) (*connect.Response[v1alpha1.ListMeasuresResponse], error) {

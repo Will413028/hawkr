@@ -551,8 +551,12 @@ func (m *Module) applyTakedown(ctx context.Context, takedown contentaction.Taked
 	if takedown.BuyerID > 0 {
 		return nil
 	}
-	if err := m.evidence.RegisterFingerprints(ctx, takedown); err != nil {
-		return err
+	for _, c := range contents {
+		if seen, ok := takedown.SeenIdentities[contentkind.ContentRef{Kind: c.Kind, ID: c.ID}]; ok && c.Kind == contentkind.Post {
+			if err := m.evidence.CheckSeen(ctx, c.ID, seen); err != nil {
+				return err
+			}
+		}
 	}
 	for ref, evidenceRef := range takedown.EvidenceSnapshots {
 		if evidenceRef.OwnerKind == contentkind.EvidenceOwnerSocial && ref.Kind.Social() {
@@ -677,6 +681,14 @@ func (m *Module) MatchContent(ctx context.Context, postID, onlyMeasureID uuid.UU
 
 func (m *Module) ReleaseHold(ctx context.Context, postID uuid.UUID, identity string) error {
 	return m.post.ReleaseHold(ctx, postID, identity)
+}
+
+func (m *Module) CurrentImages(ctx context.Context, postID uuid.UUID) (contentaction.CurrentContent, bool, error) {
+	return m.post.CurrentImages(ctx, postID)
+}
+
+func (m *Module) RegisterViolatingImages(ctx context.Context, in contentaction.SampleRegistration) (int, error) {
+	return m.evidence.RegisterViolatingImages(ctx, in)
 }
 
 func (m *Module) ListScreenable(ctx context.Context, accountIDs []int64, after uuid.UUID, limit int32) ([]uuid.UUID, error) {

@@ -163,7 +163,7 @@ func (h *Admin) GetEvidenceSnapshot(ctx context.Context, req *connect.Request[ad
 
 func EvidenceSnapshotPB(snapshot catalog.EvidenceSnapshot) (*adminpb.EvidenceSnapshot, error) {
 	image := func(x catalog.EvidenceSnapshotImage) *adminpb.EvidenceImage {
-		return evidencepb.Image(snapshot.ID, x.OriginalAssetID, x.SecureAssetID, x.Alt)
+		return evidencepb.Image(snapshot.ID, x.OriginalAssetID, x.SecureAssetID, x.Alt, x.RepostDetectable())
 	}
 	gallery := make([]*adminpb.EvidenceImage, 0, len(snapshot.Content.Gallery))
 	for _, item := range snapshot.Content.Gallery {

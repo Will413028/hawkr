@@ -256,6 +256,7 @@ type ModerationMeasureContent struct {
 	MeasureStatus      string
 	EvidenceOwnerKind  *string
 	EvidenceSnapshotID *uuid.UUID
+	ViolatingAssetIds  []uuid.UUID
 }
 
 type ModerationMeasureFinding struct {

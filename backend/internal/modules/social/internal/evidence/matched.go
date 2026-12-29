@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
@@ -90,4 +91,18 @@ func (s *Service) frozenIdentity(ctx context.Context, postID uuid.UUID, ref cont
 		images = append(images, image.OriginalAssetID)
 	}
 	return model.ContentIdentity(frozen.Body, images...), true, nil
+}
+
+func (s *Service) CheckSeen(ctx context.Context, postID uuid.UUID, identity string) error {
+	p, err := s.q(ctx).LockPost(ctx, postID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if postIdentity(p) != identity {
+		return contentaction.ErrContentChanged
+	}
+	return nil
 }

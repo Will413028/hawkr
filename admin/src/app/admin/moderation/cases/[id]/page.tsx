@@ -19,6 +19,10 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Field, Section } from "@/app/admin/governance/DetailBits";
+import {
+	CONTENT_CHANGED_TEXT,
+	isContentChanged,
+} from "@/app/admin/governance/violating-images";
 import DecideMeasureRequestDialog from "@/app/admin/measures/[id]/DecideMeasureRequestDialog";
 import {
 	BUYER_MEASURE_CREATED_TEXT,
@@ -107,7 +111,6 @@ import WithdrawInquiryDialog from "./WithdrawInquiryDialog";
 import "@/styles/pages/MerchantCertificationDetail.css";
 import "@/styles/pages/DelegatedOperations.css";
 
-const conflictText: ConflictText = CASE_CONFLICT_TEXT;
 const REPORT_PAGE_SIZE = 100;
 
 type DialogState =
@@ -260,13 +263,19 @@ export default function ModerationCaseDetailPage() {
 		setNotice(null);
 	};
 
-	const handleDecide = (request: Parameters<typeof decide.mutateAsync>[0]) =>
-		runCase(
-			() => decide.mutateAsync(request),
+	const handleDecide = (request: Parameters<typeof decide.mutateAsync>[0]) => {
+		let contentChanged = false;
+		return runCase(
+			() =>
+				decide.mutateAsync(request).catch((caught) => {
+					contentChanged = isContentChanged(caught);
+					throw caught;
+				}),
 			DECIDE_FAILED_TEXT,
 			(data) => data.case && canDecide(data.case),
-			conflictText,
+			() => (contentChanged ? CONTENT_CHANGED_TEXT : CASE_CONFLICT_TEXT),
 		);
+	};
 	const handleSeverity = (
 		request: Parameters<typeof changeSeverity.mutateAsync>[0],
 	) =>
@@ -571,6 +580,7 @@ export default function ModerationCaseDetailPage() {
 					kase={kase}
 					recorded={hasViolationRecord(findings, measures)}
 					submissions={takedownSubmissions(snapshots)}
+					takedownActive={detail.data?.contentTakedownActive ?? false}
 					creatableMeasureKinds={creatable}
 					onClose={() => setDialog(null)}
 					onConfirm={handleDecide}

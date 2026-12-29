@@ -41,7 +41,9 @@ func (f *fixture) registerMatchCandidate(t *testing.T, root, entry Measure, appl
 	var hash pdq.Hash
 	hash[0] = 0x52
 	registration := contentmatch.Registration{
-		ID: id, MeasureID: entry.ID, RootMeasureID: root.ID, ApplicableKinds: []contentkind.Kind{appliesTo},
+		SnapshotID: uuid.NewV7(),
+		AssetID:    uuid.NewV7(),
+		ID:         id, MeasureID: entry.ID, RootMeasureID: root.ID, ApplicableKinds: []contentkind.Kind{appliesTo},
 		ContentKind: contentkind.Product, ContentID: uuid.NewV7(), OwnerAccountID: root.AccountID,
 		Fingerprint: hash, Quality: 91, Title: "相同商品標題", CreatedAt: f.now,
 	}

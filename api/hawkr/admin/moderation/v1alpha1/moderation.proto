@@ -123,6 +123,10 @@ service ModerationAdminService {
 
   rpc ResolveMatchReview(ResolveMatchReviewRequest) returns (ResolveMatchReviewResponse);
 
+  rpc GetTakedownImages(GetTakedownImagesRequest) returns (GetTakedownImagesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
   // ListMeasures 列出措施，新到舊。收件匣的排序，優先序是 review_due 是 true 時依 review_by 舊到新，其次 request_state 是 PENDING
   // 時依請求（申覆與解除請求合在同一個收件匣）提出時間舊到新；篩選條件可以組合，其餘條件都是 AND。
   // 清單的措施不帶請求的佐證與 revisions（GetMeasure 才有）。
@@ -540,6 +544,7 @@ message GetCaseResponse {
   // 此刻能不能從這個案件建立措施，以及可以建立的種類。
   bool can_create_measure = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated MeasureKind creatable_measure_kinds = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool content_takedown_active = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message ListCaseReportsRequest {
@@ -582,6 +587,8 @@ message CaseTakedownSpec {
   hawkr.moderation.v1alpha1.ViolationSeverity severity = 2 [(google.api.field_behavior) = REQUIRED];
   // 下架依據哪一次送出凍結的內容；商品案件必填。
   CaseSubmissionRef submission = 3;
+  ViolatingImageSelection violating_images = 4;
+  string snapshot_id = 5;
 }
 
 message CaseSubmissionRef {

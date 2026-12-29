@@ -13,9 +13,9 @@ import (
 )
 
 func (f *fixture) conclude(c Case, decision Decision) (CaseDetail, error) {
-	return f.module.DecideCase(context.Background(), DecideInput{
+	return f.module.DecideCase(context.Background(), f.chosen(DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: decision,
-	})
+	}))
 }
 
 func (f *fixture) reload(t *testing.T, c Case) Case {

@@ -66,7 +66,7 @@ func (f *takedownFixture) takedown(t *testing.T) *adminmoderationpb.Measure {
 	res, err := f.governance.CreateMeasure(t.Context(), connect.NewRequest(&adminmoderationpb.CreateMeasureRequest{
 		RequestId: uuid.NewV4().String(), Subject: &adminmoderationpb.CreateMeasureRequest_StoreId{StoreId: f.storeID}, Statement: "內容違規", Note: "內部紀錄",
 		Measure: &adminmoderationpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminmoderationpb.ContentTakedownInput{
-			Contents: []*modsharedpb.ContentRef{{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: f.post.GetId()}},
+			Contents: chosenPost(t.Context(), f.governance, f.post.GetId()),
 			Violation: &adminmoderationpb.ViolationBasis{Finding: &adminmoderationpb.NewFinding{
 				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
 			}},

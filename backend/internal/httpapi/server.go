@@ -644,6 +644,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		Evidence:      httpmoderation.EvidenceOwners{Social: deps.Social, Buyer: deps.Buyer, Review: deps.Review, IM: deps.IM, Catalog: deps.Catalog, Seller: deps.Seller},
 		ContentOwners: deps.Social,
 		Links:         contentSource,
+		Images:        deps.Images,
 	})
 	if err != nil {
 		return nil, err

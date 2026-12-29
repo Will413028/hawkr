@@ -162,3 +162,70 @@ test("版本衝突而重讀後已結案：關閉對話框並提示衝突句", as
 	assert.equal(maybeById("match-review-note"), null, "對話框已關閉");
 	assert.ok(bodyText().includes("已失效"));
 });
+
+const EVIDENCE = {
+	...OPEN,
+	contentSnapshot: {
+		snapshotId: "snap-1",
+		images: [
+			{
+				originalAssetId: "asset-1",
+				viewUri: "/api/files/admin/catalog/snapshots/snap-1/images/asset-1",
+				repostDetectable: true,
+			},
+		],
+	},
+};
+
+function contentBox(): HTMLInputElement {
+	const found = dom.window.document.querySelector(
+		'[role=dialog] input[aria-label="違規圖片 1"]',
+	);
+	assert.ok(found, "對話框裡沒有違規圖片勾選框");
+	return found as HTMLInputElement;
+}
+
+test("確認重刊沒選違規圖片不送出，選了帶快照版本與選擇", async () => {
+	const sent: Req[] = [];
+	await openPage(
+		transportWith({
+			reviews: [EVIDENCE],
+			resolve: (req) => {
+				sent.push(req);
+				return { review: { ...OPEN, status: MatchReviewStatus.CONFIRMED } };
+			},
+		}),
+	);
+	await click("確認重刊");
+	await clickElement(dialogButton("確認重刊"));
+	assert.equal(sent.length, 0);
+	assert.ok(bodyText().includes("請選擇違規圖片，或勾選「沒有違規圖片」。"));
+	await clickElement(contentBox());
+	await clickElement(dialogButton("確認重刊"));
+	await until(() => sent.length === 1, "ResolveMatchReview 的請求");
+	assert.equal(sent[0]?.snapshotId, "snap-1");
+	const selection = sent[0]?.violatingImages as {
+		choice: { case: string; value: { originalAssetIds: string[] } };
+	};
+	assert.equal(selection.choice.case, "images");
+	assert.deepEqual(selection.choice.value.originalAssetIds, ["asset-1"]);
+});
+
+test("放行不顯示違規圖片，也不送版本與選擇", async () => {
+	const sent: Req[] = [];
+	await openPage(
+		transportWith({
+			reviews: [EVIDENCE],
+			resolve: (req) => {
+				sent.push(req);
+				return { review: { ...OPEN, status: MatchReviewStatus.RELEASED } };
+			},
+		}),
+	);
+	await click("放行");
+	assert.ok(!bodyText().includes("沒有違規圖片"));
+	await clickElement(dialogButton("確認放行"));
+	await until(() => sent.length === 1, "ResolveMatchReview 的請求");
+	assert.equal(sent[0]?.violatingImages, undefined);
+	assert.equal(sent[0]?.snapshotId, "");
+});

@@ -34,6 +34,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -45,6 +46,7 @@ type Cases interface {
 	ReportEntries(ctx context.Context, f moderation.ReportEntryFilter, after *moderation.ReportCursor, size int32) (moderation.ReportEntryPage, error)
 	CreatableMeasureKinds(ctx context.Context, c moderation.Case) ([]moderation.MeasureKind, error)
 	LiveBuyerAccountID(ctx context.Context, buyerID int64) (int64, error)
+	ActiveTakedownOfContent(context.Context, contentkind.ContentRef) (*uuid.UUID, error)
 }
 
 type Accounts interface {
@@ -102,6 +104,7 @@ type Admin struct {
 	sanctions Sanctions
 	contents  ContentOwners
 	links     measurepb.ContentSource
+	images    rpc.Images
 	accounts  Accounts
 }
 
@@ -113,6 +116,7 @@ type AdminDeps struct {
 	ContentOwners *social.Module
 	Links         *measurepb.OwnerContents
 	Accounts      Accounts
+	Images        rpc.Images
 }
 
 func NewAdmin(d AdminDeps) (*Admin, error) {
@@ -128,17 +132,23 @@ func NewAdmin(d AdminDeps) (*Admin, error) {
 	if d.Accounts == nil {
 		return nil, errors.New("moderation admin：需要 Accounts")
 	}
-	return &Admin{cases: d.Module, work: d.Module, owners: d.Evidence, sanctions: d.Module, contents: d.ContentOwners, links: d.Links, accounts: d.Accounts}, nil
+	if d.Images.IsZero() {
+		return nil, errors.New("moderation admin：需要 Images")
+	}
+	return &Admin{images: d.Images, cases: d.Module, work: d.Module, owners: d.Evidence, sanctions: d.Module, contents: d.ContentOwners, links: d.Links, accounts: d.Accounts}, nil
 }
 
 var (
 	listPaths   = rpc.FieldPaths{"State": "state", "TargetKinds": "target_kinds", "Order": "order", "Severities": "severities", "Categories": "categories"}
 	decidePaths = rpc.FieldPaths{"CaseID": "id", "Version": "etag", "Decision": "decision", "Note": "note", "Action": "measure"}
 
-	decideWarningPaths       = decideBuyerPaths("warning")
-	decideRestrictionPaths   = decideBuyerPaths("restriction")
-	decideSuspensionPaths    = decideBuyerPaths("suspension")
-	decideTakedownPaths      = decideActionPaths("measure", "measure.content_takedown", "measure.reason", rpc.FieldPaths{"Submission": "measure.content_takedown.submission"})
+	decideWarningPaths     = decideBuyerPaths("warning")
+	decideRestrictionPaths = decideBuyerPaths("restriction")
+	decideSuspensionPaths  = decideBuyerPaths("suspension")
+	decideTakedownPaths    = decideActionPaths("measure", "measure.content_takedown", "measure.reason", rpc.FieldPaths{
+		"Submission": "measure.content_takedown.submission", "SeenSnapshotID": "measure.content_takedown.snapshot_id",
+		"Images": "measure.content_takedown.violating_images", "Takedown.Contents[].Images": "measure.content_takedown.violating_images",
+	})
 	decideBuyerTakedownPaths = decideActionPaths("measure", "measure.buyer_content_takedown", "measure.reason", nil)
 )
 
@@ -252,8 +262,16 @@ func (h *Admin) GetCase(ctx context.Context, req *connect.Request[adminpb.GetCas
 			cases[0].AccountId = rpc.FormatID(accountID)
 		}
 	}
+	takedownActive := false
+	if d.Case.Target.Kind.TakedownAcceptsSubmission() {
+		measureID, err := h.cases.ActiveTakedownOfContent(ctx, contentkind.ContentRef{Kind: contentkind.Kind(d.Case.Target.Kind), ID: d.Case.Target.ContentID})
+		if err != nil {
+			return nil, err
+		}
+		takedownActive = measureID != nil
+	}
 	return connect.NewResponse(&adminpb.GetCaseResponse{
-		Case: cases[0], Snapshots: snapshots, Findings: findingsPB(d.Findings), Measures: caseMeasuresPB(d.Measures),
+		ContentTakedownActive: takedownActive, Case: cases[0], Snapshots: snapshots, Findings: findingsPB(d.Findings), Measures: caseMeasuresPB(d.Measures),
 		CanCreateMeasure: len(kinds) > 0, CreatableMeasureKinds: creatable,
 	}), nil
 }
@@ -305,6 +323,17 @@ func (h *Admin) DecideCase(ctx context.Context, req *connect.Request[adminpb.Dec
 			return nil, err
 		}
 		in.Submission = &moderation.SubmissionRef{ReportID: reportID, Seq: ref.GetSeq()}
+	}
+	spec := msg.GetMeasure().GetContentTakedown()
+	if in.Images, err = imageChoice("measure.content_takedown.violating_images", spec.GetViolatingImages()); err != nil {
+		return nil, err
+	}
+	if raw := spec.GetSnapshotId(); raw != "" {
+		snapshot, err := rpc.ParseUUID("measure.content_takedown.snapshot_id", raw)
+		if err != nil {
+			return nil, err
+		}
+		in.SeenSnapshotID = &snapshot
 	}
 	d, err := h.cases.DecideCase(ctx, in)
 	if err != nil {
@@ -536,7 +565,7 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 		for _, x := range rows {
 			images := make([]*catalogpb.EvidenceImage, len(x.Content.Images))
 			for i, image := range x.Content.Images {
-				images[i] = evidencepb.Image(x.ID, image.OriginalAssetID, image.SecureAssetID, "")
+				images[i] = evidencepb.Image(x.ID, image.OriginalAssetID, image.SecureAssetID, "", image.RepostDetectable())
 			}
 			out[x.ID] = &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Social{Social: &adminpb.SocialSnapshot{
 				AuthorKind: x.AuthorKind, AuthorId: rpc.FormatID(x.AuthorID), Body: x.Content.Body, Images: images, AuthoredTime: optionalTime(x.Content.AuthoredAt),
@@ -550,7 +579,7 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 		for _, x := range rows {
 			var avatar *catalogpb.EvidenceImage
 			if x.Content.Avatar != nil {
-				avatar = evidencepb.Image(x.ID, x.Content.Avatar.OriginalAssetID, x.Content.Avatar.SecureAssetID, "")
+				avatar = evidencepb.Image(x.ID, x.Content.Avatar.OriginalAssetID, x.Content.Avatar.SecureAssetID, "", false)
 			}
 			out[x.ID] = &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Buyer{Buyer: &adminpb.BuyerSnapshot{DisplayName: x.Content.DisplayName, Avatar: avatar}}}
 		}
@@ -568,7 +597,7 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 			}
 			images := make([]*catalogpb.EvidenceImage, len(x.Content.Images))
 			for i, image := range x.Content.Images {
-				images[i] = evidencepb.Image(x.ID, image.OriginalAssetID, image.SecureAssetID, "")
+				images[i] = evidencepb.Image(x.ID, image.OriginalAssetID, image.SecureAssetID, "", false)
 			}
 			ratings := [...]int32{0, 1, 2, 3, 4, 5}
 			if x.Content.Rating < 1 || x.Content.Rating >= len(ratings) {
@@ -587,7 +616,7 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 		for _, x := range rows {
 			images := make([]*catalogpb.EvidenceImage, len(x.Content.Images))
 			for i, image := range x.Content.Images {
-				images[i] = evidencepb.Image(x.ID, image.OriginalAssetID, image.SecureAssetID, "")
+				images[i] = evidencepb.Image(x.ID, image.OriginalAssetID, image.SecureAssetID, "", false)
 			}
 			chat := &adminpb.ChatSnapshot{
 				AuthorKind: x.AuthorKind, AuthorId: rpc.FormatID(x.AuthorID), Body: x.Content.Body, Images: images, AuthoredTime: optionalTime(x.Content.AuthoredAt),
@@ -596,7 +625,7 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 			for i, m := range x.Content.Context {
 				contextImages := make([]*catalogpb.EvidenceImage, len(m.Images))
 				for j, image := range m.Images {
-					contextImages[j] = evidencepb.Image(x.ID, image.OriginalAssetID, image.SecureAssetID, "")
+					contextImages[j] = evidencepb.Image(x.ID, image.OriginalAssetID, image.SecureAssetID, "", false)
 				}
 				chat.Context[i] = &adminpb.ChatContextMessage{
 					Seq: m.Seq, SenderKind: m.SenderKind, SenderId: rpc.FormatID(m.SenderID), Type: m.Type, Body: m.Body, Images: contextImages,
@@ -628,10 +657,10 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 				Prize: x.Content.Prize, WebsiteUrl: x.Content.WebsiteURL, RegionCode: x.Content.RegionCode, AdministrativeArea: x.Content.AdministrativeArea, Locality: x.Content.Locality,
 			}
 			if x.Content.Logo != nil {
-				store.Logo = evidencepb.Image(x.ID, x.Content.Logo.OriginalAssetID, x.Content.Logo.SecureAssetID, "")
+				store.Logo = evidencepb.Image(x.ID, x.Content.Logo.OriginalAssetID, x.Content.Logo.SecureAssetID, "", false)
 			}
 			if x.Content.Cover != nil {
-				store.Cover = evidencepb.Image(x.ID, x.Content.Cover.OriginalAssetID, x.Content.Cover.SecureAssetID, "")
+				store.Cover = evidencepb.Image(x.ID, x.Content.Cover.OriginalAssetID, x.Content.Cover.SecureAssetID, "", false)
 			}
 			out[x.ID] = &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Store{Store: store}}
 		}

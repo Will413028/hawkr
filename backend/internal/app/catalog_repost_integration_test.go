@@ -124,6 +124,9 @@ func (r *repostScreen) resolve(reviewID uuid.UUID, version int64, decision moder
 	if decision == moderation.MatchReviewConfirm {
 		in.Category = policy.Counterfeit
 	}
+	if decision == moderation.MatchReviewConfirm {
+		in = chosenConfirmation(r.t, nil, r.catalog, r.moderation, in)
+	}
 	if _, err := r.moderation.ResolveMatchReview(context.Background(), in); err != nil {
 		r.t.Fatal(err)
 	}

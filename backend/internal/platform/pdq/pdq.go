@@ -9,6 +9,8 @@ import (
 
 type Hash [32]byte
 
+const MinUsableQuality = 50
+
 type Dihedral [8]Hash
 
 const (

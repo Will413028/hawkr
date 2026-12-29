@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
@@ -163,6 +164,8 @@ func (a Action) AllowedOn(k TargetKind) bool {
 }
 
 func (k TargetKind) TakedownNeedsSubmission() bool { return k == TargetProduct }
+
+func (k TargetKind) TakedownAcceptsSubmission() bool { return k == TargetProduct || k == TargetPost }
 
 func (k TargetKind) TakedownOutsideDecision() bool {
 	return ActionTakedown.AllowedOn(k) && !k.TakedownNeedsSubmission()
@@ -359,7 +362,9 @@ type DecideInput struct {
 	EndsAt      *time.Time
 	UntilLifted bool
 
-	Submission *SubmissionRef
+	Submission     *SubmissionRef
+	Images         *contentaction.ImageChoice
+	SeenSnapshotID *uuid.UUID
 }
 
 type SubmissionRef struct {

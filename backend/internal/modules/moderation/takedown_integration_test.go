@@ -57,7 +57,7 @@ func (f *fixture) takedownWithCategory(storeID int64, contents []TakedownContent
 	return CreateMeasureInput{Action: "test",
 		AdminID: 7, StoreID: storeID, Kind: MeasureContentTakedown, Statement: "貼文含垃圾訊息", Note: "內部紀錄",
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: category, Severity: SeverityLow}},
-		Takedown:  &ContentTakedown{Contents: contents},
+		Takedown:  &ContentTakedown{Contents: f.withImages(contents)},
 	}
 }
 

@@ -124,7 +124,7 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in sanction.AssessRepost
 	}
 	event, err := s.d.ContentMatch.RecordMatchEvent(ctx, contentmatch.MatchEventInput{
 		ContentKind: in.Content.Kind, ContentID: in.Content.ID, Identity: in.Identity, OwnerAccountID: owner.AccountID,
-		Entry: in.Candidate, PDQDistance: in.PDQDistance, TitleJaccard: in.TitleJaccard, SamplesThrough: in.SamplesThrough, CreatedAt: now,
+		Entry: in.Candidate, PDQDistance: in.PDQDistance, TitleJaccard: in.TitleJaccard, ContentAssetID: in.ContentAssetID, CreatedAt: now,
 	})
 	if err != nil {
 		return sanction.AssessRepostResult{}, err
@@ -215,19 +215,6 @@ func (s *Service) releaseReviewHold(ctx context.Context, review store.Moderation
 		return err
 	}
 	return s.pres.Release(ctx, hold.owner, hold.holder)
-}
-
-func (s *Service) screenLaterSamples(ctx context.Context, released store.ModerationMatchReview) error {
-	measureIDs, err := s.d.ContentMatch.MeasuresSampledAfterEvent(ctx, released.MatchEventID)
-	if err != nil {
-		return err
-	}
-	for _, measureID := range measureIDs {
-		if err := s.d.Jobs.Enqueue(ctx, sanction.RepostScreenArgs{ContentKind: contentkind.Kind(released.ContentKind), ContentID: released.ContentID, MeasureID: measureID}, nil); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func repostAccounts(owner seller.StoreStanding, root, entry store.ModerationMeasure) []int64 {
@@ -414,6 +401,9 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 		return sanction.ResolveMatchReviewResult{}, err
 	}
 	if in.Decision == sanction.MatchReviewRelease {
+		if in.Images != nil || in.SeenSnapshotID != nil {
+			return sanction.ResolveMatchReviewResult{}, apperr.ForUser(apperr.KindInvalidInput, text.MeasureTakedownImageChoiceNotAllowed()).On("Images")
+		}
 		if in.Category != "" || in.Severity != "" || statement != nil {
 			return sanction.ResolveMatchReviewResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "finding fields cannot be set when releasing a review item")
 		}
@@ -534,10 +524,10 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 						return err
 					}
 				}
-				if err := s.screenLaterSamples(ctx, open); err != nil {
-					return err
-				}
 			} else {
+				if frozen := lockedReview.EvidenceSnapshotID; frozen != nil && (in.SeenSnapshotID == nil || *in.SeenSnapshotID != *frozen) {
+					return apperr.ForUser(apperr.KindVersionConflict, text.MeasureTakedownContentChanged()).On("SeenSnapshotID")
+				}
 				closeContent := func(ctx context.Context) error {
 					return s.d.Content.CloseMatchReview(ctx, contentaction.ReviewClosing{
 						ReviewID: lockedReview.ID, StoreID: lockedReview.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Kind(lockedReview.ContentKind), ID: lockedReview.ContentID},
@@ -549,11 +539,6 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 					return err
 				}
 				resolvedMeasure = measure
-				if lockedReview.MeasureID != nil {
-					if err := s.enqueueBackfill(ctx, *lockedReview.MeasureID); err != nil {
-						return err
-					}
-				}
 				var measureID *uuid.UUID
 				if measure != nil {
 					measureID = &measure.ID
@@ -630,7 +615,7 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 		created, err := s.create(ctx, q, sanction.CreateMeasureInput{
 			AdminID: adminID, StoreID: review.StoreID, Kind: sanction.MeasureContentTakedown, Statement: statementText,
 			Violation:            &sanction.ViolationBasis{Finding: &sanction.NewFinding{Category: category, Severity: severity}},
-			Takedown:             &sanction.ContentTakedown{Contents: []sanction.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentKind, ID: review.ContentID}, EvidenceRef: evidenceRef}}},
+			Takedown:             &sanction.ContentTakedown{Contents: []sanction.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentKind, ID: review.ContentID}, EvidenceRef: evidenceRef, Images: in.Images}}},
 			DerivedFromMeasureID: &review.SourceMeasureID, Derivation: &derivation, AutomatedDetection: true,
 			AutomatedDecision: &automatedDecision,
 		}, nil, sanction.MeasureActor{AdminID: &adminID}, false, &lockedStore, nil)
@@ -675,6 +660,9 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 				return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.ActionUnavailableRequestPendingFrozenUpdateStatement())
 			}
 			nextStatement = *statement
+		}
+		if err := s.sampleConfirmed(ctx, q, review, target, category, in.Images, now); err != nil {
+			return nil, err
 		}
 		if _, err := s.d.ContentMatch.UpdateMeasureEndsAt(ctx, target.ID, target.CurrentRevision+1, target.EndsAt); err != nil {
 			return nil, err
@@ -723,6 +711,16 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 			if _, err := s.d.ContentMatch.UpdateMeasureEndsAt(ctx, target.ID, target.CurrentRevision+1, target.EndsAt); err != nil {
 				return nil, err
 			}
+		}
+		if target.LeadFindingID == nil {
+			return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureTakedownNoPrimaryFinding())
+		}
+		primary, err := q.ViolationByID(ctx, *target.LeadFindingID)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.sampleConfirmed(ctx, q, review, target, policy.Category(primary.Category), in.Images, now); err != nil {
+			return nil, err
 		}
 		if err := closeContent(ctx); err != nil {
 			return nil, err

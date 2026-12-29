@@ -159,7 +159,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	takedown, err := sanctioning.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
 		AdminID: 1, StoreID: store.StoreID, Kind: moderation.MeasureContentTakedown, Statement: "內容處置", Note: "測試",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Spam, Severity: moderation.SeverityLow}},
-		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: post.ID}}}},
+		Takedown:  &moderation.ContentTakedown{Contents: withImages(sanctioning, []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: post.ID}}})},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -183,7 +183,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		hash[0] = 0x52
 		registration := contentmatch.Registration{
 			ID: id, MeasureID: entry.ID, RootMeasureID: matchRoot.Measure.ID, ApplicableKinds: []contentkind.Kind{contentkind.Post},
-			ContentKind: contentkind.Post, ContentID: uuid.NewV7(), OwnerAccountID: sellerAccount, Fingerprint: hash, Quality: 91, Title: title, CreatedAt: now,
+			ContentKind: contentkind.Post, ContentID: uuid.NewV7(), OwnerAccountID: sellerAccount, SnapshotID: uuid.NewV7(), AssetID: uuid.NewV7(), Fingerprint: hash, Quality: 91, Title: title, CreatedAt: now,
 		}
 		if err := d.InTx(ctx, func(tx context.Context) error { return contentMatch.Register(tx, registration) }); err != nil {
 			t.Fatal(err)
@@ -235,10 +235,10 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	if pendingReview.EntryMeasureID != childCandidate.MeasureID {
 		t.Fatalf("social screen matched %+v, want the intermediate entry %s", pendingReview, childCandidate.MeasureID)
 	}
-	if _, err := sanctioning.ResolveMatchReview(ctx, moderation.ResolveMatchReviewInput{
+	if _, err := sanctioning.ResolveMatchReview(ctx, chosenConfirmation(t, socialModule, catalogModule, sanctioning, moderation.ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: 1, Action: "test.match_review.resolve"}, ReviewID: pendingReview.ID, ExpectedVersion: pendingReview.Version,
 		Decision: moderation.MatchReviewConfirm, Category: policy.Spam,
-	}); err != nil {
+	})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := sanctioning.RevokeMeasure(ctx, moderation.RevokeMeasureInput{Action: "test",
@@ -257,7 +257,9 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	productHash[1] = 0x77
 	if err := d.InTx(ctx, func(tx context.Context) error {
 		return contentMatch.Register(tx, contentmatch.Registration{
-			ID: uuid.NewV7(), MeasureID: matchRoot.Measure.ID, RootMeasureID: matchRoot.Measure.ID, ApplicableKinds: []contentkind.Kind{contentkind.Product},
+			SnapshotID: uuid.NewV7(),
+			AssetID:    uuid.NewV7(),
+			ID:         uuid.NewV7(), MeasureID: matchRoot.Measure.ID, RootMeasureID: matchRoot.Measure.ID, ApplicableKinds: []contentkind.Kind{contentkind.Product},
 			ContentKind: contentkind.Product, ContentID: uuid.NewV7(), OwnerAccountID: sellerAccount, Fingerprint: productHash, Quality: 91, Title: "鎖順序來源商品", CreatedAt: now,
 		})
 	}); err != nil {

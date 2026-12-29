@@ -6,7 +6,7 @@
 
 ## 擁有的資料
 
-schema `contentmatch`（`db/schema.sql`）：`bank_entries` 保存受處分內容圖片的 PDQ、標題、根措施、適用內容種類、處分當下的帳號範圍與措施期限；`match_events` 保存不可變命中快照（含內容識別）；`match_releases` 保存人工放行過的內容、內容識別與來源序號界線。這不是證據保全，證據由內容 owner 保存。
+schema `contentmatch`（`db/schema.sql`）：`bank_entries` 保存管理員選定的違規圖片的 PDQ、來源快照與原圖 ID、標題、根措施、適用內容種類、處分當下的帳號範圍與措施期限；`match_events` 保存不可變命中快照（含內容識別）；`match_releases` 保存人工放行過的內容、內容識別與放行時已存在的樣本 ID。這不是證據保全，證據由內容 owner 保存。
 
 ## 發布的讀取介面
 

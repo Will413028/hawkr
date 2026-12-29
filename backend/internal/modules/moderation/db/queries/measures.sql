@@ -625,3 +625,8 @@ FROM moderation.measures m
 WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND m.buyer_id = ANY(sqlc.arg(buyer_ids)::bigint[])
   AND m.starts_at <= sqlc.arg(now)::timestamptz AND (m.ends_at IS NULL OR m.ends_at > sqlc.arg(now)::timestamptz)
 ORDER BY m.buyer_id, m.starts_at, m.id;
+
+-- name: SetMeasureContentImages :execrows
+UPDATE moderation.measure_contents
+SET violating_asset_ids = sqlc.arg(asset_ids)::uuid[]
+WHERE measure_id = sqlc.arg(measure_id) AND content_kind = sqlc.arg(content_kind) AND content_id = sqlc.arg(content_id);

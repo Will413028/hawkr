@@ -53,7 +53,8 @@ ON CONFLICT (day) DO NOTHING`, f.clock())
 func (f *fixture) contentTakedownInput(storeID int64, refs ...contentkind.ContentRef) CreateMeasureInput {
 	contents := make([]TakedownContent, len(refs))
 	for i, r := range refs {
-		contents[i] = TakedownContent{ContentRef: r}
+		choice, identity := f.allImages(r)
+		contents[i] = TakedownContent{ContentRef: r, Images: choice, SeenIdentity: identity}
 	}
 	return CreateMeasureInput{Action: "test",
 		AdminID: 9, StoreID: storeID, Kind: MeasureContentTakedown, Statement: "下架", Note: "測試處置",
@@ -134,6 +135,11 @@ func (w *repostWorld) resolve(reviewID uuid.UUID, version int64, decision MatchR
 	}
 	if decision == MatchReviewConfirm {
 		in.Category = policy.Spam
+		var snapshot *uuid.UUID
+		must(w.tt, w.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT evidence_snapshot_id FROM moderation.match_reviews WHERE id = $1", reviewID).Scan(&snapshot))
+		if snapshot != nil {
+			in.SeenSnapshotID, in.Images = snapshot, postImageChoice(w.tt, w, *snapshot)
+		}
 	}
 	_, err := w.module.ResolveMatchReview(context.Background(), in)
 	must(w.tt, err)

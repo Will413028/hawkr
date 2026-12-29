@@ -288,7 +288,7 @@ func TestCreatableMeasureKindsFollowTheCaseSubject(t *testing.T) {
 	if !slices.Equal(got, []MeasureKind{MeasureWarning, MeasureSuspension, MeasureContentTakedown, MeasureTermination}) {
 		t.Fatalf("店家案件 = %v", got)
 	}
-	if _, err := f.module.DecideCase(ctx, DecideInput{CaseID: buyerCase.ID, Version: buyerCase.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}); err != nil {
+	if _, err := f.module.DecideCase(ctx, f.chosen(DecideInput{CaseID: buyerCase.ID, Version: buyerCase.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation})); err != nil {
 		t.Fatal(err)
 	}
 	got, err = f.module.CreatableMeasureKinds(ctx, f.caseDetail(t, buyerCase.ID).Case)

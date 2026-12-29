@@ -15,8 +15,7 @@ const deleteOrphanedMatchReleases = `-- name: DeleteOrphanedMatchReleases :execr
 WITH picked AS (
     SELECT r.content_kind, r.content_id, r.content_identity
     FROM contentmatch.match_releases r
-    WHERE NOT EXISTS (SELECT 1 FROM contentmatch.bank_entries b WHERE b.owner_account_id = r.owner_account_id AND b.source_seq <= r.samples_through)
-      AND NOT EXISTS (SELECT 1 FROM contentmatch.bank_entries b WHERE b.linked_account_ids @> ARRAY[r.owner_account_id] AND b.source_seq <= r.samples_through)
+    WHERE NOT EXISTS (SELECT 1 FROM contentmatch.bank_entries b WHERE b.id = ANY(r.sample_ids))
     LIMIT $1::int
     FOR UPDATE OF r SKIP LOCKED
 )
@@ -34,11 +33,18 @@ func (q *Queries) DeleteOrphanedMatchReleases(ctx context.Context, batchSize int
 }
 
 const insertMatchRelease = `-- name: InsertMatchRelease :exec
-INSERT INTO contentmatch.match_releases AS r (content_kind, content_id, content_identity, owner_account_id, samples_through)
-SELECT e.content_kind, e.content_id, e.content_identity, e.owner_account_id, e.samples_through
+INSERT INTO contentmatch.match_releases AS r (content_kind, content_id, content_identity, owner_account_id, sample_ids)
+SELECT e.content_kind, e.content_id, e.content_identity, e.owner_account_id,
+       ARRAY(
+           SELECT b.id FROM contentmatch.bank_entries b
+           WHERE b.owner_account_id = e.owner_account_id AND e.content_kind = ANY(b.applicable_kinds)
+           UNION
+           SELECT l.id FROM contentmatch.bank_entries l
+           WHERE l.linked_account_ids @> ARRAY[e.owner_account_id] AND e.content_kind = ANY(l.applicable_kinds)
+       )::uuid[]
 FROM contentmatch.match_events e
 WHERE e.id = $1
-ON CONFLICT (content_kind, content_id, content_identity) DO UPDATE SET samples_through = greatest(r.samples_through, EXCLUDED.samples_through)
+ON CONFLICT (content_kind, content_id, content_identity) DO UPDATE SET sample_ids = ARRAY(SELECT DISTINCT u.id FROM unnest(r.sample_ids || EXCLUDED.sample_ids) AS u(id))::uuid[]
 `
 
 func (q *Queries) InsertMatchRelease(ctx context.Context, matchEventID uuid.UUID) error {
@@ -46,51 +52,21 @@ func (q *Queries) InsertMatchRelease(ctx context.Context, matchEventID uuid.UUID
 	return err
 }
 
-const measuresSampledAfterEvent = `-- name: MeasuresSampledAfterEvent :many
-SELECT DISTINCT b.measure_id
-FROM contentmatch.match_events e
-JOIN contentmatch.bank_entries b ON b.source_seq > e.samples_through
-    AND e.content_kind = ANY(b.applicable_kinds)
-    AND (b.owner_account_id = e.owner_account_id OR b.linked_account_ids @> ARRAY[e.owner_account_id])
-WHERE e.id = $1
-ORDER BY b.measure_id
-`
-
-func (q *Queries) MeasuresSampledAfterEvent(ctx context.Context, matchEventID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, measuresSampledAfterEvent, matchEventID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var measure_id uuid.UUID
-		if err := rows.Scan(&measure_id); err != nil {
-			return nil, err
-		}
-		items = append(items, measure_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const releasedThrough = `-- name: ReleasedThrough :one
-SELECT coalesce(max(samples_through), 0)::bigint
+const releasedSamples = `-- name: ReleasedSamples :one
+SELECT sample_ids
 FROM contentmatch.match_releases
 WHERE content_kind = $1 AND content_id = $2 AND content_identity = $3
 `
 
-type ReleasedThroughParams struct {
+type ReleasedSamplesParams struct {
 	ContentKind     string
 	ContentID       uuid.UUID
 	ContentIdentity string
 }
 
-func (q *Queries) ReleasedThrough(ctx context.Context, arg ReleasedThroughParams) (int64, error) {
-	row := q.db.QueryRow(ctx, releasedThrough, arg.ContentKind, arg.ContentID, arg.ContentIdentity)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
+func (q *Queries) ReleasedSamples(ctx context.Context, arg ReleasedSamplesParams) ([]uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, releasedSamples, arg.ContentKind, arg.ContentID, arg.ContentIdentity)
+	var sample_ids []uuid.UUID
+	err := row.Scan(&sample_ids)
+	return sample_ids, err
 }

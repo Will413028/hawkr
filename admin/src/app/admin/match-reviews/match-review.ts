@@ -8,6 +8,13 @@ import {
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import {
+	EMPTY_IMAGE_SELECTION,
+	hasImageChoice,
+	IMAGE_CHOICE_REQUIRED_TEXT,
+	type ImageSelection,
+	violatingImagesValue,
+} from "@/app/admin/governance/violating-images";
 import { VIOLATION_SEVERITY_OPTIONS } from "@/app/admin/merchants/[id]/violation-measure";
 import type { BadgeVariant } from "@/components/UI/StatusBadge";
 import { ShownError } from "@/lib/error-text";
@@ -64,6 +71,7 @@ export interface ConfirmForm {
 	severity: ViolationSeverity;
 	statement: string;
 	note: string;
+	images: ImageSelection;
 }
 
 export const EMPTY_CONFIRM_FORM: ConfirmForm = {
@@ -71,6 +79,7 @@ export const EMPTY_CONFIRM_FORM: ConfirmForm = {
 	severity: ViolationSeverity.UNSPECIFIED,
 	statement: "",
 	note: "",
+	images: EMPTY_IMAGE_SELECTION,
 };
 
 export function validateConfirm(
@@ -98,6 +107,11 @@ export function buildConfirm(
 ): MessageInitShape<typeof ResolveMatchReviewRequestSchema> {
 	const problem = validateConfirm(review, form);
 	if (problem) throw new ShownError(problem);
+	const snapshot = review.contentSnapshot;
+	const hasImages = (snapshot?.images.length ?? 0) > 0;
+	if (hasImages && !hasImageChoice(form.images)) {
+		throw new ShownError(IMAGE_CHOICE_REQUIRED_TEXT);
+	}
 	return {
 		id: review.id,
 		etag: review.etag,
@@ -106,6 +120,10 @@ export function buildConfirm(
 		severity: form.severity,
 		statement: form.statement.trim(),
 		note: form.note.trim(),
+		...(snapshot ? { snapshotId: snapshot.snapshotId } : {}),
+		...(hasImages
+			? { violatingImages: violatingImagesValue(form.images) }
+			: {}),
 	};
 }
 

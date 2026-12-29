@@ -162,7 +162,7 @@ func (r *repostPosts) takedownWithEvidence(id uuid.UUID, evidence contentkind.Ev
 	out, err := moderationOf(r.m).CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
 		AdminID: 7, StoreID: r.storeID, Kind: moderation.MeasureContentTakedown, Statement: "詐騙訊息", Note: "內部紀錄",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Fraud, Severity: moderation.SeverityLow}},
-		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: id}, EvidenceRef: &evidence}}},
+		Takedown:  &moderation.ContentTakedown{Contents: withImages(moderationOf(r.m), []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: id}, EvidenceRef: &evidence}})},
 	})
 	if err != nil {
 		r.t.Fatal(err)

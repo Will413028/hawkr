@@ -13,8 +13,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 )
 
 type Matcher interface {
@@ -53,7 +55,7 @@ func (s *Service) matchable(ctx context.Context, p store.SocialPost) (contentmat
 		return content, err
 	}
 	if fp, ok := byAsset[*p.ImageAssetID]; ok {
-		content.Fingerprints = []contentmatch.ImageFingerprint{{Hash: fp.Hash, Quality: fp.Quality}}
+		content.Fingerprints = []contentmatch.ImageFingerprint{{AssetID: *p.ImageAssetID, Hash: fp.Hash, Quality: fp.Quality}}
 	}
 	content.AccountID, err = s.d.StoreAccount(ctx, p.StoreID)
 	return content, err
@@ -148,4 +150,30 @@ func (s *Service) ListScreenable(ctx context.Context, accountIDs []int64, after 
 		return nil, fmt.Errorf("social：列出可比對的貼文：%w", err)
 	}
 	return ids, nil
+}
+
+func (s *Service) CurrentImages(ctx context.Context, postID uuid.UUID) (contentaction.CurrentContent, bool, error) {
+	row, err := s.q(ctx).GetPost(ctx, postID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return contentaction.CurrentContent{}, false, nil
+	}
+	if err != nil {
+		return contentaction.CurrentContent{}, false, err
+	}
+	p := row.SocialPost
+	out := contentaction.CurrentContent{Identity: model.ContentIdentity(p.Body, model.ImageIDs(p.ImageAssetID)...)}
+	if p.ImageAssetID == nil {
+		return out, true, nil
+	}
+	byAsset, err := s.d.Fingerprints.ImageFingerprints(ctx, s.d.DB.Conn(ctx), []uuid.UUID{*p.ImageAssetID})
+	if err != nil {
+		return contentaction.CurrentContent{}, false, err
+	}
+	fp, ok := byAsset[*p.ImageAssetID]
+	key := ""
+	if p.ImageKey != nil {
+		key = *p.ImageKey
+	}
+	out.Images = []contentaction.ContentImage{{AssetID: *p.ImageAssetID, ObjectKey: key, RepostDetectable: ok && fp.Quality >= pdq.MinUsableQuality}}
+	return out, true, nil
 }

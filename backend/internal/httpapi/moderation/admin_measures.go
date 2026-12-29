@@ -196,20 +196,28 @@ func (h *Admin) CreateMeasure(ctx context.Context, req *connect.Request[adminpb.
 			return nil, err
 		}
 		refs := make([]contentkind.ContentRef, 0, len(input.ContentTakedown.GetContents()))
-		for i, ref := range input.ContentTakedown.GetContents() {
-			id, err := rpc.ParseUUID(apperr.IndexedField("content_takedown.contents", i)+".id", ref.GetId())
+		choices := make([]*moderation.ImageChoice, len(input.ContentTakedown.GetContents()))
+		for i, item := range input.ContentTakedown.GetContents() {
+			ref := item.GetContent()
+			if choices[i], err = imageChoice(apperr.IndexedField("content_takedown.contents", i)+".violating_images", item.GetViolatingImages()); err != nil {
+				return nil, err
+			}
+			id, err := rpc.ParseUUID(apperr.IndexedField("content_takedown.contents", i)+".content.id", ref.GetId())
 			if err != nil {
 				return nil, err
 			}
 			kind := rpc.EnumFromProto[contentkind.Kind](ref.GetKind())
 			if k := contentkind.Kind(kind); k.Valid() && !k.Social() && k != contentkind.Product {
-				return nil, apperr.ForUser(apperr.KindInvalidInput, text.SellerMeasureTakedownKind()).On(apperr.IndexedField("content_takedown.contents", i) + ".kind")
+				return nil, apperr.ForUser(apperr.KindInvalidInput, text.SellerMeasureTakedownKind()).On(apperr.IndexedField("content_takedown.contents", i) + ".content.kind")
 			}
 			refs = append(refs, contentkind.ContentRef{Kind: kind, ID: id})
 		}
 		contents, err := h.takedownContents(ctx, in.StoreID, refs)
 		if err != nil {
 			return nil, err
+		}
+		for i, item := range input.ContentTakedown.GetContents() {
+			contents[i].Images, contents[i].SeenIdentity = choices[i], item.GetContentIdentity()
 		}
 		in.Takedown = &moderation.ContentTakedown{Contents: contents}
 	default:
@@ -648,7 +656,20 @@ func (h *Admin) ResolveMatchReview(ctx context.Context, req *connect.Request[adm
 	if err != nil {
 		return nil, err
 	}
+	choice, err := imageChoice("violating_images", req.Msg.GetViolatingImages())
+	if err != nil {
+		return nil, err
+	}
+	var seen *uuid.UUID
+	if raw := req.Msg.GetSnapshotId(); raw != "" {
+		snapshot, err := rpc.ParseUUID("snapshot_id", raw)
+		if err != nil {
+			return nil, err
+		}
+		seen = &snapshot
+	}
 	result, err := h.sanctions.ResolveMatchReview(ctx, moderation.ResolveMatchReviewInput{
+		Images: choice, SeenSnapshotID: seen,
 		Actor: adminaudit.Actor{AdminID: adminID, Action: req.Spec().Procedure}, ReviewID: id, ExpectedVersion: version,
 		Decision: rpc.EnumFromProto[moderation.MatchReviewDecision](req.Msg.GetDecision()), Category: rpc.EnumFromProto[policy.Category](req.Msg.GetCategory()),
 		Severity: rpc.EnumFromProto[moderation.Severity](req.Msg.GetSeverity()), Statement: req.Msg.GetStatement(), Note: req.Msg.GetNote(),

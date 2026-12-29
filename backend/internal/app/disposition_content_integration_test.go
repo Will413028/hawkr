@@ -96,7 +96,7 @@ func (f *dispositionFixture) takedown(storeID int64, ref contentkind.ContentRef)
 	out, err := moderationOf(f.m).CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
 		AdminID: 7, StoreID: storeID, Kind: moderation.MeasureContentTakedown, Statement: "詐騙訊息", Note: "內部紀錄",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Fraud, Severity: moderation.SeverityLow}},
-		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: ref}}},
+		Takedown:  &moderation.ContentTakedown{Contents: withImages(moderationOf(f.m), []moderation.TakedownContent{{ContentRef: ref}})},
 	})
 	if err != nil {
 		f.t.Fatal(err)
@@ -111,7 +111,9 @@ func (f *dispositionFixture) repost(root moderation.Measure, rootKind contentkin
 	hash[0] = 0x52
 	id, contentID := uuid.NewV7(), uuid.NewV7()
 	registration := contentmatch.Registration{
-		ID: id, MeasureID: root.ID, RootMeasureID: root.ID, ApplicableKinds: []contentkind.Kind{contentkind.Post},
+		SnapshotID: uuid.NewV7(),
+		AssetID:    uuid.NewV7(),
+		ID:         id, MeasureID: root.ID, RootMeasureID: root.ID, ApplicableKinds: []contentkind.Kind{contentkind.Post},
 		ContentKind: rootKind, ContentID: contentID, OwnerAccountID: root.AccountID, Fingerprint: hash, Quality: 91, Title: "相同商品標題", CreatedAt: f.now,
 	}
 	target, err := f.m.Seller.Store(ctx, storeID)

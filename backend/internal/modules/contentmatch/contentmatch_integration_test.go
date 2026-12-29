@@ -5,6 +5,7 @@ package contentmatch_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -97,7 +98,9 @@ func (f *fixture) registerWith(t *testing.T, measureID, rootMeasureID uuid.UUID,
 	}
 	err := f.database.InTx(t.Context(), func(ctx context.Context) error {
 		return f.module.Register(ctx, contentmatch.Registration{
-			ID: id, MeasureID: measureID, RootMeasureID: rootMeasureID, ApplicableKinds: applicableKinds, ContentKind: entryKind, ContentID: contentID,
+			SnapshotID: uuid.NewV7(),
+			AssetID:    uuid.NewV7(),
+			ID:         id, MeasureID: measureID, RootMeasureID: rootMeasureID, ApplicableKinds: applicableKinds, ContentKind: entryKind, ContentID: contentID,
 			OwnerAccountID: owner, LinkedAccountIDs: linked, Fingerprint: hash, Quality: 88,
 			Title: "商品標題", EndsAt: endsAt, CreatedAt: f.now,
 		})
@@ -176,10 +179,10 @@ func TestCandidatesUseLinkedAccountsGINIndex(t *testing.T) {
 	ctx := context.Background()
 	if _, err := f.database.Conn(ctx).Exec(ctx, `
 INSERT INTO contentmatch.bank_entries (
-    id, measure_id, root_measure_id, applicable_kinds, content_kind, content_id, owner_account_id, linked_account_ids,
+    id, measure_id, root_measure_id, applicable_kinds, content_kind, content_id, snapshot_id, asset_id, owner_account_id, linked_account_ids,
     pdq_hash, pdq_quality, title, ends_at, created_at
 )
-SELECT md5('bank-' || g)::uuid, md5('measure-' || g)::uuid, md5('measure-' || g)::uuid, ARRAY['PRODUCT']::text[], 'PRODUCT', md5('content-' || g)::uuid,
+SELECT md5('bank-' || g)::uuid, md5('measure-' || g)::uuid, md5('measure-' || g)::uuid, ARRAY['PRODUCT']::text[], 'PRODUCT', md5('content-' || g)::uuid, md5('snapshot-' || g)::uuid, md5('asset-' || g)::uuid,
        1000000 + g,
        CASE WHEN g % 2000 = 0 THEN ARRAY[424242]::bigint[] ELSE ARRAY[2000000 + g]::bigint[] END,
        decode(repeat('ab', 32), 'hex'), 80, 'title', NULL, now()
@@ -225,10 +228,10 @@ func TestCleanupQueriesUseEndedEntriesIndexRanges(t *testing.T) {
 	ctx := context.Background()
 	if _, err := f.database.Conn(ctx).Exec(ctx, `
 INSERT INTO contentmatch.bank_entries (
-    id, measure_id, root_measure_id, applicable_kinds, content_kind, content_id, owner_account_id, linked_account_ids,
+    id, measure_id, root_measure_id, applicable_kinds, content_kind, content_id, snapshot_id, asset_id, owner_account_id, linked_account_ids,
     pdq_hash, pdq_quality, title, ends_at, created_at
 )
-SELECT md5('cleanup-bank-' || g)::uuid, md5('cleanup-measure-' || g)::uuid, md5('cleanup-measure-' || g)::uuid, ARRAY['PRODUCT']::text[], 'PRODUCT', md5('cleanup-content-' || g)::uuid,
+SELECT md5('cleanup-bank-' || g)::uuid, md5('cleanup-measure-' || g)::uuid, md5('cleanup-measure-' || g)::uuid, ARRAY['PRODUCT']::text[], 'PRODUCT', md5('cleanup-content-' || g)::uuid, md5('snapshot-' || g)::uuid, md5('asset-' || g)::uuid,
        1000000 + g,
        CASE WHEN g % 2 = 0 THEN ARRAY[424242]::bigint[] ELSE ARRAY[2000000 + g]::bigint[] END,
        decode(repeat('cd', 32), 'hex'), 80, 'cleanup title',
@@ -487,7 +490,7 @@ func TestMatchEventRetainedAfterEntryMeasureRevocation(t *testing.T) {
 	}
 }
 
-func TestReleaseExcludesOnlyThatContentIdentityAndSourceUntilTheSourceHasNoSamples(t *testing.T) {
+func TestReleaseExcludesOnlyThatContentIdentityAndTheSamplesPresentAtRelease(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := t.Context()
@@ -531,12 +534,12 @@ func TestReleaseExcludesOnlyThatContentIdentityAndSourceUntilTheSourceHasNoSampl
 	}
 	derived := uuid.NewV7()
 	f.registerWith(t, derived, released, []contentkind.Kind{contentkind.Product}, contentkind.Product, 701, nil, nil, 51)
-	if hit, ok, err := f.module.Match(ctx, content, uuid.Nil()); err != nil || ok {
-		t.Fatalf("Match with a derived sample of the released source = %+v, %t, %v; want no hit", hit, ok, err)
+	if hit, ok, err := f.module.Match(ctx, content, uuid.Nil()); err != nil || !ok || hit.Candidate.MeasureID != derived {
+		t.Fatalf("Match with a sample registered after the release = %+v, %t, %v; want the derived sample", hit, ok, err)
 	}
 	f.register(t, other, 701, nil, nil, 51)
-	if hit, ok, err := f.module.Match(ctx, content, uuid.Nil()); err != nil || !ok || hit.Candidate.MeasureID != other {
-		t.Fatalf("Match with a second source = %+v, %t, %v; want the second source", hit, ok, err)
+	if hit, ok, err := f.module.Match(ctx, content, uuid.Nil()); err != nil || !ok || hit.Candidate.MeasureID == released {
+		t.Fatalf("Match with a second source = %+v, %t, %v; want a sample added after the release", hit, ok, err)
 	}
 	if hit, ok, err := f.module.Match(ctx, content, released); err != nil || ok {
 		t.Fatalf("Match limited to the released source = %+v, %t, %v; want no hit", hit, ok, err)
@@ -552,7 +555,7 @@ func TestReleaseExcludesOnlyThatContentIdentityAndSourceUntilTheSourceHasNoSampl
 		t.Fatal(err)
 	}
 	if n := releases(); n != 1 {
-		t.Fatalf("releases while the source still has samples = %d, want 1", n)
+		t.Fatalf("releases while a covered sample remains = %d, want 1", n)
 	}
 	if err := f.database.InTx(ctx, func(ctx context.Context) error {
 		if _, err := f.module.RevokeMeasure(ctx, derived); err != nil {
@@ -567,7 +570,69 @@ func TestReleaseExcludesOnlyThatContentIdentityAndSourceUntilTheSourceHasNoSampl
 		t.Fatal(err)
 	}
 	if n := releases(); n != 0 {
-		t.Fatalf("releases after the source lost its samples = %d, want 0", n)
+		t.Fatalf("releases after its covered samples are gone = %d, want 0", n)
+	}
+}
+
+func TestReleaseDoesNotCoverASampleThatCommitsAfterIt(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := t.Context()
+	var hash pdq.Hash
+	for i := range hash {
+		hash[i] = 61 + byte(i)
+	}
+	registration := func(id uuid.UUID) contentmatch.Registration {
+		return contentmatch.Registration{
+			ID: id, MeasureID: uuid.NewV7(), RootMeasureID: uuid.NewV7(), ApplicableKinds: []contentkind.Kind{contentkind.Product},
+			ContentKind: contentkind.Product, ContentID: uuid.NewV7(), SnapshotID: uuid.NewV7(), AssetID: uuid.NewV7(),
+			OwnerAccountID: 801, Fingerprint: hash, Quality: 88, Title: "商品標題", CreatedAt: f.now,
+		}
+	}
+	early, late := uuid.UUID{15: 1}, uuid.UUID{15: 2}
+	inserted, commit, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	go func() {
+		done <- f.database.InTx(ctx, func(ctx context.Context) error {
+			err := f.module.Register(ctx, registration(early))
+			close(inserted)
+			<-commit
+			return err
+		})
+	}()
+	<-inserted
+	content := contentmatch.Content{
+		Kind: contentkind.Product, ID: uuid.NewV7(), Identity: "identity", AccountID: 801, Title: "商品標題",
+		Fingerprints: []contentmatch.ImageFingerprint{{AssetID: uuid.NewV7(), Hash: hash, Quality: 88}},
+	}
+	release := func() error {
+		if err := f.database.InTx(ctx, func(ctx context.Context) error { return f.module.Register(ctx, registration(late)) }); err != nil {
+			return err
+		}
+		hit, ok, err := f.module.Match(ctx, content, uuid.Nil())
+		if err != nil || !ok || hit.Candidate.ID != late {
+			return fmt.Errorf("match before release = %+v, %t, %w", hit, ok, err)
+		}
+		return f.database.InTx(ctx, func(ctx context.Context) error {
+			event, err := f.module.RecordMatchEvent(ctx, contentmatch.MatchEventInput{
+				ContentKind: content.Kind, ContentID: content.ID, Identity: content.Identity, OwnerAccountID: content.AccountID,
+				Entry: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard, CreatedAt: f.now,
+			})
+			if err != nil {
+				return err
+			}
+			return f.module.RecordRelease(ctx, event.ID)
+		})
+	}
+	err := release()
+	close(commit)
+	if registerErr := <-done; registerErr != nil {
+		t.Fatal(registerErr)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hit, ok, err := f.module.Match(ctx, content, uuid.Nil()); err != nil || !ok || hit.Candidate.ID != early {
+		t.Fatalf("Match after the late commit = %+v, %t, %v; want the sample that committed after the release", hit, ok, err)
 	}
 }
 
@@ -585,7 +650,9 @@ func TestWritesRequireTheCallersTransaction(t *testing.T) {
 	writes := map[string]func() error{
 		"Register": func() error {
 			return f.module.Register(ctx, contentmatch.Registration{
-				ID: uuid.NewV7(), MeasureID: uuid.NewV7(), RootMeasureID: uuid.NewV7(), ContentKind: contentkind.Product, ContentID: uuid.NewV7(),
+				SnapshotID: uuid.NewV7(),
+				AssetID:    uuid.NewV7(),
+				ID:         uuid.NewV7(), MeasureID: uuid.NewV7(), RootMeasureID: uuid.NewV7(), ContentKind: contentkind.Product, ContentID: uuid.NewV7(),
 				OwnerAccountID: 601, Fingerprint: hash, Quality: 88, Title: "商品標題", CreatedAt: f.now,
 			})
 		},

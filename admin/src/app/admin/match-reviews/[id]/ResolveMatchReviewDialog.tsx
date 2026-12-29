@@ -4,6 +4,14 @@ import type { MatchReview } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1
 import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import type { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { useState } from "react";
+import { ViolatingImagesField } from "@/app/admin/governance/ViolatingImagesField";
+import {
+	CONTENT_CHANGED_TEXT,
+	EMPTY_IMAGE_SELECTION,
+	evidenceViolatingImages,
+	hasImageChoice,
+	IMAGE_CHOICE_REQUIRED_TEXT,
+} from "@/app/admin/governance/violating-images";
 import { violationSeverityText } from "@/app/admin/merchants/[id]/measure";
 import { VIOLATION_SEVERITY_OPTIONS } from "@/app/admin/merchants/[id]/violation-measure";
 import { Button, Dialog } from "@/components/UI";
@@ -37,6 +45,9 @@ export default function ResolveMatchReviewDialog({
 	const [submitting, setSubmitting] = useState(false);
 	const confirming = mode === "confirm";
 	const problem = confirming ? validateConfirm(review, form) : null;
+	const images = confirming
+		? evidenceViolatingImages(review.contentSnapshot?.images ?? [])
+		: [];
 	const fallback = "判定失敗，待審沒有變動；請確認網路狀態後再試一次。";
 
 	const update = (patch: Partial<ConfirmForm>) => {
@@ -46,13 +57,21 @@ export default function ResolveMatchReviewDialog({
 
 	const submit = async () => {
 		if (submitting || problem) return;
+		if (images.length > 0 && !hasImageChoice(form.images)) {
+			setError(IMAGE_CHOICE_REQUIRED_TEXT);
+			return;
+		}
 		setError(null);
 		setSubmitting(true);
 		try {
 			if (confirming) await onConfirm(form);
 			else await onRelease(form.note);
 		} catch (caught) {
-			setError(connectErrorText(caught, fallback));
+			const text = connectErrorText(caught, fallback);
+			if (text === CONTENT_CHANGED_TEXT) {
+				setForm((prev) => ({ ...prev, images: EMPTY_IMAGE_SELECTION }));
+			}
+			setError(text);
 			setSubmitting(false);
 		}
 	};
@@ -122,6 +141,14 @@ export default function ResolveMatchReviewDialog({
 							</option>
 						))}
 					</select>
+					{images.length > 0 && (
+						<ViolatingImagesField
+							images={images}
+							value={form.images}
+							disabled={submitting}
+							onChange={(value) => update({ images: value })}
+						/>
+					)}
 					<label className="form-label" htmlFor="match-review-statement">
 						給賣家的理由
 					</label>

@@ -40,7 +40,9 @@ func TestAdminMatchReviewGetResolvePermissionsAndAudit(t *testing.T) {
 	var hash pdq.Hash
 	hash[0] = 0x73
 	registration := contentmatch.Registration{
-		ID: candidateID, MeasureID: rootID, RootMeasureID: rootID, ApplicableKinds: []contentkind.Kind{contentkind.Post},
+		SnapshotID: uuid.NewV7(),
+		AssetID:    uuid.NewV7(),
+		ID:         candidateID, MeasureID: rootID, RootMeasureID: rootID, ApplicableKinds: []contentkind.Kind{contentkind.Post},
 		ContentKind: contentkind.Post, ContentID: sourceContent.post, OwnerAccountID: source.AccountID,
 		Fingerprint: hash, Quality: 92, Title: "示範貼文", CreatedAt: f.now(),
 	}
@@ -103,6 +105,7 @@ VALUES ($1, $1, 'POST', $2, $3, 'STORE', $3, now(), '{}', sha256('{}'), now())`,
 		return f.governance.ResolveMatchReview(ctx, connect.NewRequest(&modpb.ResolveMatchReviewRequest{
 			Id: reviewID, Etag: etag, Decision: modpb.MatchReviewDecision_MATCH_REVIEW_DECISION_CONFIRM,
 			Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_UNSPECIFIED,
+			SnapshotId: evidence.SnapshotID.String(),
 		}))
 	}
 	if n := f.count(t, "SELECT count(*) FROM adminaudit.records WHERE target_type = 'match_review' AND target_id = $1", reviewID); n != 0 {

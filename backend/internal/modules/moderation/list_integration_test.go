@@ -30,9 +30,9 @@ func (f *fixture) listWorld(t *testing.T) listWorld {
 	lw.postOpen = f.submit(t, reporter, Target{Kind: TargetPost, ContentID: w.post.ID}, policy.Spam).Case
 	f.advance(time.Minute)
 	lw.commentOpen = f.submit(t, reporter, commentTarget(w.comment), policy.Spam).Case
-	must(t, errOf(f.module.DecideCase(context.Background(), DecideInput{
+	must(t, errOf(f.module.DecideCase(context.Background(), f.chosen(DecideInput{
 		CaseID: lw.postClosed.ID, Version: lw.postClosed.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation,
-	})))
+	}))))
 	return lw
 }
 
@@ -176,7 +176,7 @@ func TestDecideWritesTheAdminAuditRecordInTheSameTransaction(t *testing.T) {
 	if n := f.count(t, audit, c.ID.String()); n != 1 {
 		t.Fatalf("結案要留一筆紀錄：%d", n)
 	}
-	if _, err := f.module.DecideCase(context.Background(), DecideInput{CaseID: c.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9}, Decision: DecisionNoViolation}); kindOf(err) != apperr.KindInternal {
+	if _, err := f.module.DecideCase(context.Background(), f.chosen(DecideInput{CaseID: c.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9}, Decision: DecisionNoViolation})); kindOf(err) != apperr.KindInternal {
 		t.Fatalf("沒有 Actor.Action 是接線錯誤（internal）：err = %v", err)
 	}
 }

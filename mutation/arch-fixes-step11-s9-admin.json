@@ -1,7 +1,13 @@
 {"mutants": [
-  {"id": "takedown-without-chosen-submission", "stack": "admin", "file": "admin/src/app/admin/moderation/case-decide.ts",
-   "old": "...(needsSubmission(kase, action) && form.submission", "new": "...(!needsSubmission(kase, action) && form.submission",
-   "test": "tests/moderation-case-operations.test.ts 商品下架：沒選依據的送出不能送", "why": "商品下架不帶選定的送出（report_id 與 seq）"},
+  {
+    "id": "takedown-without-chosen-submission",
+    "stack": "admin",
+    "file": "admin/src/app/admin/moderation/case-decide.ts",
+    "old": "reportId: form.submission.reportId,",
+    "new": "reportId: \"\",",
+    "test": "tests/moderation-case-operations.test.ts 商品下架：沒選依據的送出不能送",
+    "why": "商品下架不帶選定的送出（report_id 與 seq）"
+  },
   {"id": "mark-without-etag", "stack": "admin", "file": "admin/src/app/admin/moderation/case-actions.ts",
    "old": "\t\treportId,\n\t\tetag,\n", "new": "\t\treportId,\n",
    "test": "tests/moderation-case-operations.test.ts 標記檢舉：帶案件 etag 設定", "why": "標記不帶案件 etag，版本衝突偵測失效"},

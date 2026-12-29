@@ -272,9 +272,9 @@ func TestMyReportsKeepTheNamesFrozenAtSubmissionAndHideTheNoteUntilDecided(t *te
 	if got := items()[ofStore.Report.ID]; got.DecisionNote != "" {
 		t.Fatalf("未結案不回說明：%q", got.DecisionNote)
 	}
-	_, err = f.module.DecideCase(ctx, DecideInput{
+	_, err = f.module.DecideCase(ctx, f.chosen(DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation, Note: "給檢舉人的說明",
-	})
+	}))
 	must(t, err)
 	if got := items()[ofStore.Report.ID]; got.DecisionNote != "給檢舉人的說明" {
 		t.Fatalf("結案後回給檢舉人的說明，不回內部註記：%q", got.DecisionNote)

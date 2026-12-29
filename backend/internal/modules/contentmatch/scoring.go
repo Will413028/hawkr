@@ -24,13 +24,14 @@ const (
 )
 
 type ImageFingerprint struct {
+	AssetID uuid.UUID
 	Hash    pdq.Hash
 	Quality int16
 }
 
 type MatchHit struct {
-	SamplesThrough int64
 	Candidate      Candidate
+	ContentAssetID uuid.UUID
 	PDQDistance    int16
 	TitleJaccard   float64
 	Confidence     MatchConfidence
@@ -65,37 +66,33 @@ type ContentHit struct {
 	MatchHit
 }
 
-const minUsableQuality = 50
-
 func usableFingerprints(fingerprints []ImageFingerprint) []ImageFingerprint {
-	return slices.DeleteFunc(slices.Clone(fingerprints), func(f ImageFingerprint) bool { return f.Quality < minUsableQuality })
+	return slices.DeleteFunc(slices.Clone(fingerprints), func(f ImageFingerprint) bool { return f.Quality < pdq.MinUsableQuality })
 }
 
-func withoutReleased(candidates []Candidate, releasedThrough int64) []Candidate {
-	return slices.DeleteFunc(slices.Clone(candidates), func(c Candidate) bool { return c.SourceSeq <= releasedThrough })
-}
-
-func latestSource(candidates []Candidate) int64 {
-	var latest int64
-	for _, c := range candidates {
-		latest = max(latest, c.SourceSeq)
+func withoutReleased(candidates []Candidate, released []uuid.UUID) []Candidate {
+	covered := make(map[uuid.UUID]bool, len(released))
+	for _, id := range released {
+		covered[id] = true
 	}
-	return latest
+	return slices.DeleteFunc(slices.Clone(candidates), func(c Candidate) bool { return covered[c.ID] })
 }
 
 func withinReview(candidates []Candidate, fingerprints []ImageFingerprint) []MatchHit {
 	usable := usableFingerprints(fingerprints)
 	var near []MatchHit
 	for _, candidate := range candidates {
-		if candidate.Quality < minUsableQuality {
+		if candidate.Quality < pdq.MinUsableQuality {
 			continue
 		}
-		distance := maxReviewableDistance + 1
+		distance, asset := maxReviewableDistance+1, uuid.Nil()
 		for _, fingerprint := range usable {
-			distance = min(distance, pdq.Hamming(fingerprint.Hash, candidate.Fingerprint))
+			if d := pdq.Hamming(fingerprint.Hash, candidate.Fingerprint); d < distance {
+				distance, asset = d, fingerprint.AssetID
+			}
 		}
 		if distance <= maxReviewableDistance {
-			near = append(near, MatchHit{Candidate: candidate, PDQDistance: int16(distance)})
+			near = append(near, MatchHit{Candidate: candidate, ContentAssetID: asset, PDQDistance: int16(distance)})
 		}
 	}
 	return near

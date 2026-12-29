@@ -135,10 +135,10 @@ func TestTakedownAndAccountDeletionRunConcurrentlyWithoutDeadlock(t *testing.T) 
 	go func() {
 		defer wg.Done()
 		<-start
-		_, decideErr = f.module.DecideCase(context.Background(), moderation.DecideInput{
+		_, decideErr = f.module.DecideCase(context.Background(), chosenDecision(f.module, moderation.DecideInput{
 			CaseID: c.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: moderation.DecisionViolation, Category: policy.MisleadingInfo, Action: moderation.ActionTakedown,
 			Text: "不實", Severity: string(moderation.SeverityValues()[0]),
-		})
+		}))
 	}()
 	go func() {
 		defer wg.Done()
@@ -187,10 +187,10 @@ func (f *moderationDecideFixture) exposableStore(t *testing.T) int64 {
 }
 
 func (f *moderationDecideFixture) takedownDecision(ctx context.Context, caseID uuid.UUID) error {
-	_, err := f.module.DecideCase(ctx, moderation.DecideInput{
+	_, err := f.module.DecideCase(ctx, chosenDecision(f.module, moderation.DecideInput{
 		CaseID: caseID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: moderation.DecisionViolation, Category: policy.MisleadingInfo, Action: moderation.ActionTakedown,
 		Text: "不實", Severity: string(moderation.SeverityValues()[0]),
-	})
+	}))
 	return err
 }
 
@@ -270,10 +270,10 @@ func (f *moderationDecideFixture) buyerCaseOf(t *testing.T, buyerID int64) moder
 }
 
 func (f *moderationDecideFixture) ban(ctx context.Context, c moderation.Case) error {
-	_, err := f.module.DecideCase(ctx, moderation.DecideInput{
+	_, err := f.module.DecideCase(ctx, chosenDecision(f.module, moderation.DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: moderation.DecisionViolation, Category: policy.Spam, Action: moderation.ActionBan,
 		Text: "違規", Severity: string(moderation.SeverityValues()[0]), UntilLifted: true,
-	})
+	}))
 	return err
 }
 

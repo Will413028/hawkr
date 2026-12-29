@@ -39,6 +39,7 @@ type FingerprintReader interface {
 
 type ContentMatcher interface {
 	Register(context.Context, contentmatch.Registration) error
+	RemoveContentSamples(context.Context, uuid.UUID, contentkind.Kind, uuid.UUID) (int64, error)
 }
 
 var _ Media = (*media.Module)(nil)
@@ -147,89 +148,6 @@ func New(database *db.DB, pres *preservation.Module, media Media, fingerprints F
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.db.Conn(ctx)) }
-
-func (s *Service) RegisterFingerprints(ctx context.Context, event contentaction.Takedown) error {
-	if _, ok := db.TxFrom(ctx); !ok {
-		return errors.New("social: content fingerprints require the seller transaction")
-	}
-	rootMeasureID := event.MeasureID
-	if event.DerivedFromMeasureID != nil {
-		rootMeasureID = *event.DerivedFromMeasureID
-	}
-	applicableKinds := event.PrimaryCategory.ApplicableContentKinds()
-	postIDs := make([]uuid.UUID, 0, len(event.Contents))
-	seen := make(map[uuid.UUID]struct{}, len(event.Contents))
-	for _, ref := range event.Contents {
-		if contentkind.Kind(ref.Kind) != contentkind.Post {
-			continue
-		}
-		if _, ok := seen[ref.ID]; !ok {
-			seen[ref.ID] = struct{}{}
-			postIDs = append(postIDs, ref.ID)
-		}
-	}
-	slices.SortFunc(postIDs, func(a, b uuid.UUID) int { return a.Compare(b) })
-	q := s.db.Conn(ctx)
-	for _, postID := range postIDs {
-		if ref, ok := event.EvidenceSnapshots[contentkind.ContentRef{Kind: contentkind.Post, ID: postID}]; ok && ref.OwnerKind == contentkind.EvidenceOwnerSocial {
-			if err := s.registerSnapshot(ctx, event, postID, ref, rootMeasureID, applicableKinds); err != nil {
-				return err
-			}
-			continue
-		}
-		current, err := s.reader.EvidenceContent(ctx, model.Target{Kind: model.TargetPost, ID: postID})
-		if err != nil {
-			return err
-		}
-		if !current.Exists || current.StoreID != event.StoreID || len(current.MediaRefs) == 0 {
-			continue
-		}
-		assetIDs := make([]uuid.UUID, 0, len(current.MediaRefs))
-		for _, raw := range current.MediaRefs {
-			id, err := uuid.Parse(raw)
-			if err != nil {
-				return fmt.Errorf("social: invalid content image reference %q: %w", raw, err)
-			}
-			if !slices.Contains(assetIDs, id) {
-				assetIDs = append(assetIDs, id)
-			}
-		}
-		slices.SortFunc(assetIDs, func(a, b uuid.UUID) int { return a.Compare(b) })
-		if s.fingerprints == nil {
-			return errors.New("social: media fingerprint reader is required for takedown images")
-		}
-		fingerprints, err := s.fingerprints.ImageFingerprints(ctx, q, assetIDs)
-		if err != nil {
-			return err
-		}
-		var linkedIDs []int64
-		linkedIDsLoaded := false
-		for _, assetID := range assetIDs {
-			fingerprint, ok := fingerprints[assetID]
-			if !ok || fingerprint.Quality <= 49 {
-				continue
-			}
-			if !linkedIDsLoaded {
-				if s.linkedIDs == nil || s.contentmatch == nil {
-					return errors.New("social: content match dependencies are required for takedown images")
-				}
-				linkedIDs, err = s.linkedIDs(ctx, q, event.AccountID)
-				if err != nil {
-					return err
-				}
-				linkedIDsLoaded = true
-			}
-			if err := s.contentmatch.Register(ctx, contentmatch.Registration{
-				ID: s.newID(), MeasureID: event.MeasureID, RootMeasureID: rootMeasureID, ApplicableKinds: applicableKinds, ContentKind: contentkind.Post, ContentID: postID,
-				OwnerAccountID: event.AccountID, LinkedAccountIDs: linkedIDs, Fingerprint: fingerprint.Hash,
-				Quality: fingerprint.Quality, Title: current.Body, EndsAt: event.EndsAt, CreatedAt: event.OccurredAt,
-			}); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
 
 func targetKind(kind contentkind.Kind) (model.TargetKind, error) {
 	switch kind {
@@ -427,6 +345,9 @@ func (s *Service) freezeLocked(ctx context.Context, in FreezeInput, ref Ref) (Sn
 		content.Images = append(content.Images, Image{OriginalAssetID: originalID, SecureAssetID: secureID})
 		copyIDs = append(copyIDs, secureID)
 	}
+	if err := s.printImages(ctx, content.Images); err != nil {
+		return Snapshot{}, false, err
+	}
 	encoded, err := json.Marshal(content)
 	if err != nil {
 		return Snapshot{}, false, fmt.Errorf("social: encode evidence snapshot: %w", err)
@@ -598,64 +519,75 @@ func (s *Service) snapshotOf(ctx context.Context, ref contentkind.EvidenceSnapsh
 	return rows[0].ID, content, nil
 }
 
-func (s *Service) registerSnapshot(ctx context.Context, event contentaction.Takedown, postID uuid.UUID, ref contentkind.EvidenceSnapshotRef, rootMeasureID uuid.UUID, applicableKinds []contentkind.Kind) error {
-	_, content, err := s.snapshotOf(ctx, ref, postID, event.StoreID)
+func (s *Service) RegisterViolatingImages(ctx context.Context, in contentaction.SampleRegistration) (int, error) {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return 0, errors.New("social: violating images are registered in the caller's transaction")
+	}
+	snapshotID, content, err := s.snapshotOf(ctx, in.Snapshot, in.Content.ID, in.StoreID)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	q := s.db.Conn(ctx)
-	var missing []uuid.UUID
-	for _, image := range content.Images {
-		if len(image.PDQHash) != len(pdq.Hash{}) || image.PDQQuality == nil {
-			missing = append(missing, image.OriginalAssetID)
-		}
+	ids := make([]uuid.UUID, len(content.Images))
+	for i, image := range content.Images {
+		ids[i] = image.OriginalAssetID
 	}
-	var stored map[uuid.UUID]media.ImageFingerprint
-	if len(missing) > 0 {
-		if s.fingerprints == nil {
-			return errors.New("social: media fingerprint reader is required for takedown images")
-		}
-		slices.SortFunc(missing, func(a, b uuid.UUID) int { return a.Compare(b) })
-		if stored, err = s.fingerprints.ImageFingerprints(ctx, q, slices.Compact(missing)); err != nil {
-			return err
+	chosen, err := in.Choice.Select(ids)
+	if err != nil {
+		return 0, err
+	}
+	if in.Replace {
+		if _, err := s.contentmatch.RemoveContentSamples(ctx, in.MeasureID, contentkind.Post, in.Content.ID); err != nil {
+			return 0, err
 		}
 	}
 	var linkedIDs []int64
-	linkedIDsLoaded := false
-	seen := make(map[uuid.UUID]struct{}, len(content.Images))
+	registered := 0
 	for _, image := range content.Images {
-		if _, dup := seen[image.OriginalAssetID]; dup {
+		if !chosen[image.OriginalAssetID] || !image.RepostDetectable() {
 			continue
 		}
-		seen[image.OriginalAssetID] = struct{}{}
+		delete(chosen, image.OriginalAssetID)
+		if registered == 0 {
+			if linkedIDs, err = s.linkedIDs(ctx, s.db.Conn(ctx), in.AccountID); err != nil {
+				return 0, err
+			}
+		}
 		var hash pdq.Hash
-		var quality int16
-		if len(image.PDQHash) == len(pdq.Hash{}) && image.PDQQuality != nil {
-			copy(hash[:], image.PDQHash)
-			quality = *image.PDQQuality
-		} else if fp, ok := stored[image.OriginalAssetID]; ok {
-			hash, quality = fp.Hash, fp.Quality
-		} else {
-			continue
-		}
-		if quality <= 49 {
-			continue
-		}
-		if !linkedIDsLoaded {
-			if s.linkedIDs == nil || s.contentmatch == nil {
-				return errors.New("social: content match dependencies are required for takedown images")
-			}
-			if linkedIDs, err = s.linkedIDs(ctx, q, event.AccountID); err != nil {
-				return err
-			}
-			linkedIDsLoaded = true
-		}
+		copy(hash[:], image.PDQHash)
 		if err := s.contentmatch.Register(ctx, contentmatch.Registration{
-			ID: s.newID(), MeasureID: event.MeasureID, RootMeasureID: rootMeasureID, ApplicableKinds: applicableKinds, ContentKind: contentkind.Post, ContentID: postID,
-			OwnerAccountID: event.AccountID, LinkedAccountIDs: linkedIDs, Fingerprint: hash,
-			Quality: quality, Title: content.Body, EndsAt: event.EndsAt, CreatedAt: event.OccurredAt,
+			ID: s.newID(), MeasureID: in.MeasureID, RootMeasureID: in.RootMeasureID(), ApplicableKinds: in.PrimaryCategory.ApplicableContentKinds(), ContentKind: contentkind.Post, ContentID: in.Content.ID,
+			OwnerAccountID: in.AccountID, LinkedAccountIDs: linkedIDs, Fingerprint: hash,
+			Quality: *image.PDQQuality, Title: content.Body, EndsAt: in.EndsAt, CreatedAt: in.OccurredAt,
+			SnapshotID: snapshotID, AssetID: image.OriginalAssetID,
 		}); err != nil {
-			return err
+			return 0, err
+		}
+		registered++
+	}
+	return registered, nil
+}
+
+func (i Image) RepostDetectable() bool {
+	return len(i.PDQHash) == len(pdq.Hash{}) && i.PDQQuality != nil && *i.PDQQuality >= pdq.MinUsableQuality
+}
+
+func (s *Service) printImages(ctx context.Context, images []Image) error {
+	if len(images) == 0 || s.fingerprints == nil {
+		return nil
+	}
+	ids := make([]uuid.UUID, len(images))
+	for i, image := range images {
+		ids[i] = image.OriginalAssetID
+	}
+	slices.SortFunc(ids, func(a, b uuid.UUID) int { return a.Compare(b) })
+	stored, err := s.fingerprints.ImageFingerprints(ctx, s.db.Conn(ctx), slices.Compact(ids))
+	if err != nil {
+		return err
+	}
+	for i, image := range images {
+		if fp, ok := stored[image.OriginalAssetID]; ok {
+			quality := fp.Quality
+			images[i].PDQHash, images[i].PDQQuality = slices.Clone(fp.Hash[:]), &quality
 		}
 	}
 	return nil

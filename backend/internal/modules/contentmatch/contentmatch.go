@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch/internal/bank"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
@@ -74,12 +75,12 @@ func (m *Module) RevokeMeasure(ctx context.Context, measureID uuid.UUID) (int64,
 }
 
 func (m *Module) MatchesHigh(ctx context.Context, content Content) (bool, error) {
-	near, _, err := m.near(ctx, content, uuid.Nil())
+	near, err := m.near(ctx, content, uuid.Nil())
 	return closest(near) <= maxHighDistance, err
 }
 
 func (m *Module) Match(ctx context.Context, content Content, onlyMeasureID uuid.UUID) (MatchHit, bool, error) {
-	near, samplesThrough, err := m.near(ctx, content, onlyMeasureID)
+	near, err := m.near(ctx, content, onlyMeasureID)
 	if err != nil || len(near) == 0 {
 		return MatchHit{}, false, err
 	}
@@ -96,31 +97,30 @@ func (m *Module) Match(ctx context.Context, content Content, onlyMeasureID uuid.
 		contenders[i].Candidate.Title = titles[contenders[i].Candidate.ID]
 	}
 	hit, ok := bestMatch(contenders, content.Title)
-	hit.SamplesThrough = samplesThrough
 	return hit, ok, nil
 }
 
-func (m *Module) near(ctx context.Context, content Content, onlyMeasureID uuid.UUID) ([]MatchHit, int64, error) {
+func (m *Module) near(ctx context.Context, content Content, onlyMeasureID uuid.UUID) ([]MatchHit, error) {
 	if len(usableFingerprints(content.Fingerprints)) == 0 {
-		return nil, 0, nil
+		return nil, nil
 	}
 	candidates, err := m.bank.Candidates(ctx, m.now(), content.AccountID, content.Kind, onlyMeasureID)
 	if err != nil || len(candidates) == 0 {
-		return nil, 0, err
+		return nil, err
 	}
-	released, err := m.bank.ReleasedThrough(ctx, content.Kind, content.ID, content.Identity)
+	released, err := m.bank.ReleasedSamples(ctx, content.Kind, content.ID, content.Identity)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	return withinReview(withoutReleased(candidates, released), content.Fingerprints), latestSource(candidates), nil
+	return withinReview(withoutReleased(candidates, released), content.Fingerprints), nil
 }
 
 func (m *Module) RecordRelease(ctx context.Context, matchEventID uuid.UUID) error {
 	return m.bank.RecordRelease(ctx, matchEventID)
 }
 
-func (m *Module) MeasuresSampledAfterEvent(ctx context.Context, matchEventID uuid.UUID) ([]uuid.UUID, error) {
-	return m.bank.MeasuresSampledAfterEvent(ctx, matchEventID)
+func (m *Module) RemoveContentSamples(ctx context.Context, measureID uuid.UUID, kind contentkind.Kind, contentID uuid.UUID) (int64, error) {
+	return m.bank.RemoveContentSamples(ctx, measureID, kind, contentID)
 }
 
 func (m *Module) SampleScope(ctx context.Context, measureID uuid.UUID) (SampleScope, error) {

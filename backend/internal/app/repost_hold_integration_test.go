@@ -260,6 +260,9 @@ func (w *holdWorld) resolve(id uuid.UUID, decision moderation.MatchReviewDecisio
 	if decision == moderation.MatchReviewConfirm {
 		in.Category = policy.Fraud
 	}
+	if decision == moderation.MatchReviewConfirm {
+		in = chosenConfirmation(w.t, w.m.Social, w.m.Catalog, moderationOf(w.m), in)
+	}
 	_, err := moderationOf(w.m).ResolveMatchReview(context.Background(), in)
 	w.must(err)
 }
@@ -595,7 +598,7 @@ func TestReleaseCoversEverySourceKnownAtTheMatch(t *testing.T) {
 	})
 }
 
-func TestSourceAddedDuringAnOpenReviewIsReviewedAfterTheRelease(t *testing.T) {
+func TestSourceAddedDuringAnOpenReviewIsCoveredByTheRelease(t *testing.T) {
 	t.Parallel()
 	forEachHoldKind(t, func(t *testing.T, kind contentkind.Kind) {
 		w := newHoldWorld(t, kind)
@@ -612,10 +615,10 @@ func TestSourceAddedDuringAnOpenReviewIsReviewedAfterTheRelease(t *testing.T) {
 		marker = w.lastJob()
 		w.resolve(copied, moderation.MatchReviewRelease)
 		w.backfill(marker)
-		if got := w.reviews(copied, "OPEN"); got != 1 {
-			t.Fatalf("待審期間新增的來源在放行後沒有開待審：%d", got)
+		if got := w.reviews(copied, "OPEN"); got != 0 {
+			t.Fatalf("放行時已存在的來源在放行後又開了待審：%d", got)
 		}
-		w.expectVisible(copied, true, "新來源的待審期間")
+		w.expectVisible(copied, true, "放行後")
 	})
 }
 
@@ -668,7 +671,7 @@ func (w *holdWorld) takedownPostWithEvidence(id uuid.UUID, evidence contentkind.
 	out, err := moderationOf(w.m).CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
 		AdminID: 7, StoreID: w.storeID, Kind: moderation.MeasureContentTakedown, Statement: "詐騙訊息", Note: "內部紀錄",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Fraud, Severity: moderation.SeverityLow}},
-		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: w.ref(id), EvidenceRef: &evidence}}},
+		Takedown:  &moderation.ContentTakedown{Contents: withImages(moderationOf(w.m), []moderation.TakedownContent{{ContentRef: w.ref(id), EvidenceRef: &evidence}})},
 	})
 	w.must(err)
 	return out.Measure

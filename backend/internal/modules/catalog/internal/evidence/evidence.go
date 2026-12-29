@@ -57,6 +57,7 @@ type FingerprintReader interface {
 
 type ContentMatcher interface {
 	Register(context.Context, contentmatch.Registration) error
+	RemoveContentSamples(context.Context, uuid.UUID, contentkind.Kind, uuid.UUID) (int64, error)
 }
 
 var _ Media = (*media.Module)(nil)
@@ -194,8 +195,8 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event contentaction.Take
 		if p.StoreID != event.StoreID {
 			return &TakedownContentError{Kind: contentkind.Product, ID: p.ID}
 		}
-		if err := s.registerFingerprints(ctx, event, p); err != nil {
-			return err
+		if seen, ok := event.SeenIdentities[contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID}]; ok && seen != model.ProductIdentity(p) {
+			return contentaction.ErrContentChanged
 		}
 		snapshotID, err := s.freezeCurrent(ctx, p, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID}, event.AccountID, event.OccurredAt.UTC())
 		if err != nil {
@@ -253,57 +254,6 @@ func (s *Service) freezeCurrent(ctx context.Context, p model.Product, holder pre
 	return rowID, s.holds.Place(ctx, rowID, holder)
 }
 
-func rootOf(event contentaction.Takedown) uuid.UUID {
-	if event.DerivedFromMeasureID != nil {
-		return *event.DerivedFromMeasureID
-	}
-	return event.MeasureID
-}
-
-func (s *Service) registerFingerprints(ctx context.Context, event contentaction.Takedown, product model.Product) error {
-	rootMeasureID := rootOf(event)
-	applicableKinds := event.PrimaryCategory.ApplicableContentKinds()
-	assetIDs := model.ImageAssetIDs(product)
-	if len(assetIDs) == 0 {
-		return nil
-	}
-	if s.fingerprints == nil {
-		return errors.New("catalog: media fingerprint reader is required for takedown images")
-	}
-	slices.SortFunc(assetIDs, func(a, b uuid.UUID) int { return a.Compare(b) })
-	q := s.db.Conn(ctx)
-	fingerprints, err := s.fingerprints.ImageFingerprints(ctx, q, assetIDs)
-	if err != nil {
-		return err
-	}
-	var linkedIDs []int64
-	linkedIDsLoaded := false
-	for _, assetID := range assetIDs {
-		fingerprint, ok := fingerprints[assetID]
-		if !ok || fingerprint.Quality <= 49 {
-			continue
-		}
-		if !linkedIDsLoaded {
-			if s.linkedIDs == nil || s.contentmatch == nil {
-				return errors.New("catalog: content match dependencies are required for takedown images")
-			}
-			linkedIDs, err = s.linkedIDs(ctx, q, event.AccountID)
-			if err != nil {
-				return err
-			}
-			linkedIDsLoaded = true
-		}
-		if err := s.contentmatch.Register(ctx, contentmatch.Registration{
-			ID: s.newID(), MeasureID: event.MeasureID, RootMeasureID: rootMeasureID, ApplicableKinds: applicableKinds, ContentKind: contentkind.Product, ContentID: product.ID,
-			OwnerAccountID: event.AccountID, LinkedAccountIDs: linkedIDs, Fingerprint: fingerprint.Hash,
-			Quality: fingerprint.Quality, Title: product.Title, EndsAt: event.EndsAt, CreatedAt: event.OccurredAt,
-		}); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func (s *Service) printsOf(ctx context.Context, p model.Product) (map[uuid.UUID]media.ImageFingerprint, error) {
 	assetIDs := model.ImageAssetIDs(p)
 	if len(assetIDs) == 0 || s.fingerprints == nil {
@@ -350,56 +300,59 @@ func (s *Service) snapshotOf(ctx context.Context, ref contentkind.EvidenceSnapsh
 }
 
 func (s *Service) reuseSnapshot(ctx context.Context, event contentaction.Takedown, productID uuid.UUID, ref contentkind.EvidenceSnapshotRef) error {
-	row, content, err := s.snapshotOf(ctx, ref, productID, event.StoreID)
+	row, _, err := s.snapshotOf(ctx, ref, productID, event.StoreID)
 	if err != nil {
-		return err
-	}
-	if err := s.registerSnapshot(ctx, event, productID, content); err != nil {
 		return err
 	}
 	return s.holds.Place(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID})
 }
 
-func (s *Service) registerSnapshot(ctx context.Context, event contentaction.Takedown, productID uuid.UUID, content SnapshotContent) error {
-	rootMeasureID := rootOf(event)
-	images := make([]SnapshotImage, 0, len(content.Gallery)+len(content.Description))
-	images = append(images, content.Gallery...)
-	for _, block := range content.Description {
-		if block.Image != nil {
-			images = append(images, *block.Image)
+func (s *Service) RegisterViolatingImages(ctx context.Context, in contentaction.SampleRegistration) (int, error) {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return 0, errors.New("catalog: violating images are registered in the caller's transaction")
+	}
+	row, content, err := s.snapshotOf(ctx, in.Snapshot, in.Content.ID, in.StoreID)
+	if err != nil {
+		return 0, err
+	}
+	images := content.Images()
+	ids := make([]uuid.UUID, len(images))
+	for i, image := range images {
+		ids[i] = image.OriginalAssetID
+	}
+	chosen, err := in.Choice.Select(ids)
+	if err != nil {
+		return 0, err
+	}
+	if in.Replace {
+		if _, err := s.contentmatch.RemoveContentSamples(ctx, in.MeasureID, contentkind.Product, in.Content.ID); err != nil {
+			return 0, err
 		}
 	}
-	slices.SortFunc(images, func(a, b SnapshotImage) int { return a.OriginalAssetID.Compare(b.OriginalAssetID) })
-	images = slices.CompactFunc(images, func(a, b SnapshotImage) bool { return a.OriginalAssetID == b.OriginalAssetID })
-	q := s.db.Conn(ctx)
 	var linkedIDs []int64
-	linkedIDsLoaded := false
+	registered := 0
 	for _, image := range images {
-		if len(image.PDQHash) != len(pdq.Hash{}) || image.PDQQuality == nil || *image.PDQQuality <= 49 {
+		if !chosen[image.OriginalAssetID] || !image.RepostDetectable() {
 			continue
 		}
-		if !linkedIDsLoaded {
-			if s.linkedIDs == nil || s.contentmatch == nil {
-				return errors.New("catalog: content match dependencies are required for takedown images")
+		if registered == 0 {
+			if linkedIDs, err = s.linkedIDs(ctx, s.db.Conn(ctx), in.AccountID); err != nil {
+				return 0, err
 			}
-			var err error
-			linkedIDs, err = s.linkedIDs(ctx, q, event.AccountID)
-			if err != nil {
-				return err
-			}
-			linkedIDsLoaded = true
 		}
 		var hash pdq.Hash
 		copy(hash[:], image.PDQHash)
 		if err := s.contentmatch.Register(ctx, contentmatch.Registration{
-			ID: s.newID(), MeasureID: event.MeasureID, RootMeasureID: rootMeasureID, ApplicableKinds: event.PrimaryCategory.ApplicableContentKinds(), ContentKind: contentkind.Product, ContentID: productID,
-			OwnerAccountID: event.AccountID, LinkedAccountIDs: linkedIDs, Fingerprint: hash,
-			Quality: *image.PDQQuality, Title: content.Title, EndsAt: event.EndsAt, CreatedAt: event.OccurredAt,
+			ID: s.newID(), MeasureID: in.MeasureID, RootMeasureID: in.RootMeasureID(), ApplicableKinds: in.PrimaryCategory.ApplicableContentKinds(), ContentKind: contentkind.Product, ContentID: in.Content.ID,
+			OwnerAccountID: in.AccountID, LinkedAccountIDs: linkedIDs, Fingerprint: hash,
+			Quality: *image.PDQQuality, Title: content.Title, EndsAt: in.EndsAt, CreatedAt: in.OccurredAt,
+			SnapshotID: row.ID, AssetID: image.OriginalAssetID,
 		}); err != nil {
-			return err
+			return 0, err
 		}
+		registered++
 	}
-	return nil
+	return registered, nil
 }
 
 func (s *Service) OnMatchReviewOpened(ctx context.Context, event contentaction.ReviewOpening) error {
@@ -636,6 +589,25 @@ func cloneRows(rows [][]string) [][]string {
 		out[i] = slices.Clone(rows[i])
 	}
 	return out
+}
+
+func (i SnapshotImage) RepostDetectable() bool {
+	return len(i.PDQHash) == len(pdq.Hash{}) && i.PDQQuality != nil && *i.PDQQuality >= pdq.MinUsableQuality
+}
+
+func (c SnapshotContent) Images() []SnapshotImage {
+	images := slices.Clone(c.Gallery)
+	for _, block := range c.Description {
+		if block.Image != nil {
+			images = append(images, *block.Image)
+		}
+	}
+	seen := make(map[uuid.UUID]bool, len(images))
+	return slices.DeleteFunc(images, func(i SnapshotImage) bool {
+		duplicate := seen[i.OriginalAssetID]
+		seen[i.OriginalAssetID] = true
+		return duplicate
+	})
 }
 
 func (s Snapshot) SecureImageIDs() []uuid.UUID { return s.Content.secureImageIDs() }

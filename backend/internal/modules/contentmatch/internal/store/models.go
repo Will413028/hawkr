@@ -25,7 +25,8 @@ type ContentmatchBankEntry struct {
 	EndsAt           *time.Time
 	MeasureRevision  int32
 	CreatedAt        time.Time
-	SourceSeq        int64
+	SnapshotID       uuid.UUID
+	AssetID          uuid.UUID
 }
 
 type ContentmatchMatchEvent struct {
@@ -42,7 +43,7 @@ type ContentmatchMatchEvent struct {
 	EntryContentID   uuid.UUID
 	PdqDistance      int16
 	TitleJaccard     float64
-	SamplesThrough   int64
+	ContentAssetID   uuid.UUID
 }
 
 type ContentmatchMatchRelease struct {
@@ -50,5 +51,5 @@ type ContentmatchMatchRelease struct {
 	ContentID       uuid.UUID
 	ContentIdentity string
 	OwnerAccountID  int64
-	SamplesThrough  int64
+	SampleIds       []uuid.UUID
 }

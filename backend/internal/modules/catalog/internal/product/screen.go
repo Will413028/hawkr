@@ -53,7 +53,7 @@ func (s *Service) matchable(ctx context.Context, productID uuid.UUID) (contentma
 	}
 	for _, id := range assetIDs {
 		if fp, ok := byAsset[id]; ok {
-			content.Fingerprints = append(content.Fingerprints, contentmatch.ImageFingerprint{Hash: fp.Hash, Quality: fp.Quality})
+			content.Fingerprints = append(content.Fingerprints, contentmatch.ImageFingerprint{AssetID: id, Hash: fp.Hash, Quality: fp.Quality})
 		}
 	}
 	content.AccountID, err = s.d.StoreAccount(ctx, p.StoreID)

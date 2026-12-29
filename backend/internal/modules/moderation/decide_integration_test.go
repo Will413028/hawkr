@@ -5,6 +5,7 @@ package moderation
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -33,9 +35,9 @@ func (f *fixture) bumpVersion(t *testing.T, id uuid.UUID) {
 
 func (f *fixture) decide(t *testing.T, c Case, action Action, category policy.Category) (CaseDetail, error) {
 	t.Helper()
-	return f.module.DecideCase(context.Background(), DecideInput{
+	return f.module.DecideCase(context.Background(), f.chosen(DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: category, Action: action, Text: "違反社群規範", Severity: string(SeverityValues()[0]), UntilLifted: action.HasPeriod(),
-	})
+	}))
 }
 
 func decidedMeasure(d CaseDetail) *uuid.UUID {
@@ -170,7 +172,7 @@ func TestActionsThatDoNotFitTheTargetAreRejected(t *testing.T) {
 			t.Errorf("%s：%v，預期 InvalidInput", name, err)
 		}
 	}
-	if _, err := f.module.DecideCase(context.Background(), DecideInput{CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.DecideCase(context.Background(), f.chosen(DecideInput{CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation})); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的案件：%v", err)
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.cases WHERE closed_at IS NOT NULL"); n != 0 {
@@ -227,10 +229,10 @@ func TestTakedownUsesTheSnapshotStoreAndRecordsTheMeasure(t *testing.T) {
 	for _, r := range reporters {
 		c = f.submit(t, r, Target{Kind: TargetPost, ContentID: w.post.ID}, policy.MisleadingInfo).Case
 	}
-	in := DecideInput{
+	in := f.chosen(DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
 		Text: "貼文含不實資訊", Severity: string(SeverityValues()[0]),
-	}
+	})
 	d := f.withReports(t, mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), in)))
 	if d.Case.ClosedAt == nil || len(d.Reports) != 3 || d.Case.ReportCount != 3 {
 		t.Fatalf("%+v", d)
@@ -268,13 +270,24 @@ func TestTakedownBindsToTheExistingActiveMeasure(t *testing.T) {
 	existing := mustV[CreateMeasureResult](t)(f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",
 		AdminID: 3, StoreID: w.storeID, Kind: MeasureContentTakedown, Statement: "後台先下架", Note: "貼文頁",
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.MisleadingInfo, Severity: Severity(SeverityValues()[0])}},
-		Takedown: &ContentTakedown{Contents: []TakedownContent{{
+		Takedown: &ContentTakedown{Contents: f.withImages([]TakedownContent{{
 			ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: w.post.ID},
-		}}},
+		}})},
 	}))
-	in := DecideInput{
+	in := f.chosen(DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
 		Text: "貼文含不實資訊", Severity: string(SeverityValues()[0]),
+	})
+	selecting := in
+	detail := mustV[CaseDetail](t)(f.module.Case(context.Background(), c.ID))
+	for _, snapshot := range detail.Snapshots {
+		id := snapshot.SnapshotID
+		selecting.Submission, selecting.SeenSnapshotID = &SubmissionRef{ReportID: snapshot.ReportID, Seq: snapshot.Seq}, &id
+		break
+	}
+	selecting.Images = &contentaction.ImageChoice{}
+	if _, err := f.module.DecideCase(context.Background(), selecting); kindOf(err) != apperr.KindInvalidInput || !slices.Equal(errField(err), []string{"Images"}) {
+		t.Fatalf("沿用既有下架時不收圖片選擇：%v", err)
 	}
 	d := mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), in))
 	if d.Case.ClosedAt == nil || decidedMeasure(d) == nil || *decidedMeasure(d) != existing.Measure.ID {
@@ -311,10 +324,10 @@ j AS (DELETE FROM social.post_views WHERE post_id = $1),
 k AS (DELETE FROM social.post_shares WHERE post_id = $1),
 l AS (DELETE FROM social.comments WHERE post_id = $1)
 DELETE FROM social.posts WHERE id = $1`, w.post.ID)
-	d := mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), DecideInput{
+	d := mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), f.chosen(DecideInput{
 		CaseID: submitted.Case.ID, Version: submitted.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
 		Text: "貼文含不實資訊", Severity: string(SeverityValues()[0]),
-	}))
+	})))
 	if d.Case.ClosedAt == nil {
 		t.Fatalf("%+v", d)
 	}
@@ -336,10 +349,10 @@ func TestTakedownWithoutOwnerEvidenceWhileContentExistsFails(t *testing.T) {
 		submitted = f.submit(t, r, Target{Kind: TargetPost, ContentID: w.post.ID}, policy.MisleadingInfo)
 	}
 	f.exec(t, "DELETE FROM social.evidence_snapshots WHERE id = $1", submitted.Report.EvidenceSnapshotID)
-	_, err := f.module.DecideCase(context.Background(), DecideInput{
+	_, err := f.module.DecideCase(context.Background(), f.chosen(DecideInput{
 		CaseID: submitted.Case.ID, Version: submitted.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
 		Text: "貼文含不實資訊", Severity: string(SeverityValues()[0]),
-	})
+	}))
 	if kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), text.DecideTakedownSnapshotMissing().String()) {
 		t.Fatalf("%v", err)
 	}

@@ -812,6 +812,10 @@
       },
       "description": "待審判定給賣家的理由過長。"
     },
+    "measure.takedown_content_changed": {
+      "message": "內容已變更，請重新載入後再處理。",
+      "description": "下架或確認待審：管理員看到的內容版本已經過期。"
+    },
     "measure.takedown_content_count": {
       "message": "內容下架的對象必須是 1 到 {max} 則內容",
       "params": {
@@ -820,6 +824,26 @@
         }
       },
       "description": "內容下架的對象數量超出範圍。max 是則數上限。"
+    },
+    "measure.takedown_image_choice_not_allowed": {
+      "message": "這裡不能選擇違規圖片",
+      "description": "下架或確認待審：內容沒有圖片、種類不收圖片選擇，或沿用既有的下架。"
+    },
+    "measure.takedown_image_choice_required": {
+      "message": "請選擇違規圖片，或勾選「沒有違規圖片」。",
+      "description": "下架或確認待審：有圖片的內容沒有帶圖片選擇。"
+    },
+    "measure.takedown_image_content_not_found": {
+      "message": "找不到要下架的內容",
+      "description": "讀取下架可選圖片：內容不存在。"
+    },
+    "measure.takedown_image_not_in_content": {
+      "message": "選擇的圖片不屬於這份內容",
+      "description": "下架或確認待審：圖片編號不在這份內容裡。"
+    },
+    "measure.takedown_image_repeated": {
+      "message": "選擇的圖片不可重複",
+      "description": "下架或確認待審：同一個圖片編號帶了兩次。"
     },
     "measure.takedown_no_end": {
       "message": "內容下架沒有結束時間",

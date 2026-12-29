@@ -81,9 +81,9 @@ func (f *fixture) deletionsRequested(t *testing.T, assets []uuid.UUID) int {
 
 func (f *fixture) dismiss(t *testing.T, c Case) CaseDetail {
 	t.Helper()
-	return mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), DecideInput{
+	return mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), f.chosen(DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation,
-	}))
+	})))
 }
 
 func TestProductAndStoreReportsFreezeTheOwnersEvidence(t *testing.T) {
@@ -386,10 +386,10 @@ func TestProductTakedownUsesTheChosenSubmissionOfItsOwnCase(t *testing.T) {
 		t.Fatal("改版後的檢舉要有自己的快照")
 	}
 	decide := func(ref *SubmissionRef) error {
-		_, err := f.module.DecideCase(ctx, DecideInput{
+		_, err := f.module.DecideCase(ctx, f.chosen(DecideInput{
 			CaseID: a.Case.ID, Version: b.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"},
 			Decision: DecisionViolation, Action: ActionTakedown, Category: policy.Counterfeit, Severity: string(SeverityValues()[0]), Text: "仿冒品", Submission: ref,
-		})
+		}))
 		return err
 	}
 	if err := decide(nil); kindOf(err) != apperr.KindInvalidInput {
@@ -412,10 +412,10 @@ func TestStoreCasesTakeOnlyStoreLevelMeasures(t *testing.T) {
 	reporter, _ := f.newBuyer(t)
 	c := f.send(t, storeReport(reporter, storeTarget(s.storeID), policy.Fraud)).Case
 	for _, action := range []Action{ActionTakedown, ActionBuyerTakedown, ActionWarn} {
-		_, err := f.module.DecideCase(ctx, DecideInput{
+		_, err := f.module.DecideCase(ctx, f.chosen(DecideInput{
 			CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"},
 			Decision: DecisionViolation, Action: action, Category: policy.Fraud, Severity: string(SeverityValues()[0]), Text: "理由",
-		})
+		}))
 		if kindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：%v，預期 InvalidInput", action, err)
 		}
@@ -425,7 +425,7 @@ func TestStoreCasesTakeOnlyStoreLevelMeasures(t *testing.T) {
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow}},
 	}))
 	version := f.count(t, "SELECT version FROM moderation.cases WHERE id = $1", c.ID)
-	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: c.ID, Version: int64(version), Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation}))
+	mustV[CaseDetail](t)(f.module.DecideCase(ctx, f.chosen(DecideInput{CaseID: c.ID, Version: int64(version), Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation})))
 }
 
 func TestADirectStoreMeasureLinksOnlyTheStoreCase(t *testing.T) {
@@ -455,7 +455,7 @@ func TestDecidingAStoreCaseConcurrentWithADirectMeasure(t *testing.T) {
 	reporter, _ := f.newBuyer(t)
 	c := f.send(t, storeReport(reporter, storeTarget(s.storeID), policy.Fraud)).Case
 	decideErr, measureErr := race(func() error {
-		_, err := f.module.DecideCase(ctx, DecideInput{CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation})
+		_, err := f.module.DecideCase(ctx, f.chosen(DecideInput{CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
 		return err
 	}, func() error {
 		_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test", AdminID: 7, StoreID: s.storeID, Kind: MeasureWarning, Statement: "警告", Note: "內部紀錄",
@@ -528,7 +528,7 @@ func TestProductAndStoreCasesRefuseATakedownMeasureButTakeStoreLevelOnes(t *test
 		before := written()
 		in := CreateMeasureInput{Action: "test", CaseID: &c.ID, AdminID: 7, StoreID: s.storeID, Kind: MeasureContentTakedown, Statement: "仿冒品", Note: "內部紀錄",
 			Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Counterfeit, Severity: SeverityLow}},
-			Takedown:  &ContentTakedown{Contents: []TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: s.product}}}},
+			Takedown:  &ContentTakedown{Contents: f.withImages([]TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: s.product}}})},
 		}
 		if _, err := f.module.CreateMeasure(ctx, in); kindOf(err) != apperr.KindInvalidInput {
 			t.Fatalf("%s 案件不能用建立處分下架：%v", target.Kind, err)

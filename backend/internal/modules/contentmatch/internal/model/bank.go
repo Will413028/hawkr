@@ -25,6 +25,8 @@ type Registration struct {
 	Title            string
 	EndsAt           *time.Time
 	CreatedAt        time.Time
+	SnapshotID       uuid.UUID
+	AssetID          uuid.UUID
 }
 
 type Candidate struct {
@@ -38,7 +40,6 @@ type Candidate struct {
 	Quality        int16
 	Title          string
 	EndsAt         *time.Time
-	SourceSeq      int64
 }
 
 type MatchEventInput struct {
@@ -49,7 +50,7 @@ type MatchEventInput struct {
 	Entry          Candidate
 	PDQDistance    int16
 	TitleJaccard   float64
-	SamplesThrough int64
+	ContentAssetID uuid.UUID
 	CreatedAt      time.Time
 }
 
@@ -67,6 +68,7 @@ type MatchEvent struct {
 	EntryContentID   uuid.UUID
 	PDQDistance      int16
 	TitleJaccard     float64
+	ContentAssetID   uuid.UUID
 }
 
 func ValidContentKind(kind contentkind.Kind) bool {
