@@ -8,7 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-type Locks struct {
+type Checks struct {
 	Accounts Accounts
 	Buyers   Buyers
 	Stores   Stores
@@ -25,36 +25,36 @@ const (
 	GoneStoreRetired   Gone = "store_retired"
 )
 
-func LockRecipient(ctx context.Context, l Locks, audience model.Audience, accountID, storeID int64) (Gone, error) {
-	deleted, err := l.Accounts.ShareLockAccount(ctx, accountID)
+func CheckRecipient(ctx context.Context, c Checks, audience model.Audience, accountID, storeID int64) (Gone, error) {
+	account, err := c.Accounts.Account(ctx, accountID)
 	if err != nil {
 		if apperr.KindOf(err) == apperr.KindNotFound {
 			return GoneNoAccount, nil
 		}
-		return GoneNone, fmt.Errorf("鎖定收件帳號：%w", err)
+		return GoneNone, fmt.Errorf("讀取收件帳號：%w", err)
 	}
-	if deleted {
+	if account.Deleted {
 		return GoneAccountDeleted, nil
 	}
 	switch audience {
 	case model.AudienceBuyer:
-		closed, err := l.Buyers.ShareLockByAccount(ctx, accountID)
+		closed, err := c.Buyers.ClosedByAccount(ctx, accountID)
 		switch {
 		case apperr.KindOf(err) == apperr.KindNotFound:
 			return GoneNoBuyer, nil
 		case err != nil:
-			return GoneNone, fmt.Errorf("鎖定收件買家：%w", err)
+			return GoneNone, fmt.Errorf("讀取收件買家：%w", err)
 		case closed:
 			return GoneBuyerClosed, nil
 		}
 		return GoneNone, nil
 	case model.AudienceStore:
-		err := l.Stores.LockNotRetired(ctx, storeID)
+		err := c.Stores.RequireNotRetired(ctx, storeID)
 		switch {
 		case apperr.KindOf(err) == apperr.KindNotFound:
 			return GoneStoreRetired, nil
 		case err != nil:
-			return GoneNone, fmt.Errorf("鎖定收件店家：%w", err)
+			return GoneNone, fmt.Errorf("讀取收件店家：%w", err)
 		}
 		return GoneNone, nil
 	default:

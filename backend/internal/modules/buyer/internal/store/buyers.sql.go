@@ -155,6 +155,24 @@ func (q *Queries) BuyerIDs(ctx context.Context, accountID int64) ([]int64, error
 	return items, nil
 }
 
+const buyerStateByAccount = `-- name: BuyerStateByAccount :one
+SELECT status, pii_cleared_at
+FROM buyer.buyers
+WHERE account_id = $1
+`
+
+type BuyerStateByAccountRow struct {
+	Status       string
+	PiiClearedAt *time.Time
+}
+
+func (q *Queries) BuyerStateByAccount(ctx context.Context, accountID int64) (BuyerStateByAccountRow, error) {
+	row := q.db.QueryRow(ctx, buyerStateByAccount, accountID)
+	var i BuyerStateByAccountRow
+	err := row.Scan(&i.Status, &i.PiiClearedAt)
+	return i, err
+}
+
 const byID = `-- name: ByID :one
 SELECT buyer_id, account_id, status, version, display_name, phone, gender, avatar, avatar_asset_id, birth_date, city, job, created_at, updated_at, deleted_at, erasable_at, pii_cleared_at
 FROM buyer.buyers

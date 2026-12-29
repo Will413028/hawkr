@@ -164,6 +164,17 @@ func (service *Service) LockAnyStint(ctx context.Context, id int64) error {
 	return nil
 }
 
+func (service *Service) ClosedByAccount(ctx context.Context, accountID int64) (closed bool, err error) {
+	if err := model.Positive(accountID); err != nil {
+		return false, err
+	}
+	row, err := store.New(service.deps.DB.Conn(ctx)).BuyerStateByAccount(ctx, accountID)
+	if err != nil {
+		return false, model.Error(ctx, err)
+	}
+	return stint.Closed(row.Status, row.PiiClearedAt), nil
+}
+
 func (service *Service) ShareLockByAccount(ctx context.Context, accountID int64) (deleted bool, err error) {
 	if err := model.Positive(accountID); err != nil {
 		return false, err
@@ -175,7 +186,7 @@ func (service *Service) ShareLockByAccount(ctx context.Context, accountID int64)
 	if err != nil {
 		return false, model.Error(ctx, err)
 	}
-	return row.Status == string(model.Closed) || row.PiiClearedAt != nil, nil
+	return stint.Closed(row.Status, row.PiiClearedAt), nil
 }
 
 func (service *Service) AccountIDByBuyerID(ctx context.Context, id int64) (int64, error) {

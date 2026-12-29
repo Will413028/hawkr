@@ -263,9 +263,9 @@ type fakeStores struct {
 	retired map[int64]bool
 }
 
-func (f *fakeStores) LockNotRetired(ctx context.Context, storeID int64) error {
+func (f *fakeStores) RequireNotRetired(ctx context.Context, storeID int64) error {
 	if _, ok := db.TxFrom(ctx); !ok {
-		panic("LockNotRetired 必須在 transaction 內呼叫")
+		panic("RequireNotRetired 必須在 transaction 內呼叫")
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -284,19 +284,21 @@ func (f *fakeStores) retire(storeID int64) {
 }
 
 type fixture struct {
-	db        *db.DB
-	identity  *identity.Module
-	buyer     *buyer.Module
-	stores    *fakeStores
-	bus       *events.Bus
-	jobs      *recorder
-	module    *Module
-	logs      *syncBuffer
-	push      *fcm.Fake
-	mail      *resend.Fake
-	contacts  *fakeContacts
-	resolver  registry.Resolver
-	sellerMod *seller.Module
+	db           *db.DB
+	identity     *identity.Module
+	buyer        *buyer.Module
+	stores       *fakeStores
+	bus          *events.Bus
+	jobs         *recorder
+	module       *Module
+	logs         *syncBuffer
+	push         *fcm.Fake
+	mail         *resend.Fake
+	contacts     *fakeContacts
+	resolver     registry.Resolver
+	sellerMod    *seller.Module
+	hook         *checkHook
+	hookedStores *hookedStores
 }
 
 type syncBuffer struct {
@@ -339,9 +341,11 @@ func setupIntake(t *testing.T) *fixture {
 	stores := &fakeStores{retired: map[int64]bool{}}
 	rec := &recorder{}
 	push, mail, contacts := fcm.NewFake(nil), resend.NewFake(nil), &fakeContacts{m: map[int64]identity.ContactEmail{}}
+	hook := &checkHook{}
+	checked := &hookedStores{stores, hook}
 	m := newModule(ports{
 		Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}),
-		DB:           d, Identity: id, Buyer: buyers, Seller: stores, Validity: noVouchers{}, Jobs: rec, Now: time.Now, NewID: uuid.NewV7, Logger: log,
+		DB:           d, Identity: hookedAccounts{id, hook}, Buyer: hookedBuyers{buyers, hook}, Seller: checked, Validity: noVouchers{}, Jobs: rec, Now: time.Now, NewID: uuid.NewV7, Logger: log,
 		Contacts: contacts, Locales: id, Push: push, Mail: mail, ImageURL: testImageURL, SuppressionKeys: testSuppressionKeys,
 		StoreAccounts: partyfixture.Each(noBuyerAccount, fakeStoreAccount).Stores,
 	}, testRegistry{})
@@ -353,7 +357,7 @@ func setupIntake(t *testing.T) *fixture {
 	events.Subscribe[identity.AccountDeleted](bus, m.PurgeTokensOnAccountDeleted)
 	events.Subscribe[buyer.BuyerErasable](bus, m.OnBuyerErasable)
 	events.Subscribe[seller.StoreRetired](bus, m.OnStoreRetired)
-	return &fixture{db: d, identity: id, buyer: buyers, stores: stores, bus: bus, jobs: rec, module: m, logs: logs, push: push, mail: mail, contacts: contacts}
+	return &fixture{db: d, identity: id, buyer: buyers, stores: stores, bus: bus, jobs: rec, module: m, logs: logs, push: push, mail: mail, contacts: contacts, hook: hook, hookedStores: checked}
 }
 
 func (f *fixture) newAccount(t *testing.T) int64 {

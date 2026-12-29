@@ -543,6 +543,10 @@ func (m *Module) LockNotRetired(ctx context.Context, storeID int64) error {
 	return m.closing.LockNotRetired(ctx, storeID)
 }
 
+func (m *Module) RequireOpen(ctx context.Context, storeIDs []int64) error {
+	return m.profile.RequireOpen(ctx, storeIDs)
+}
+
 func (m *Module) LockOpen(ctx context.Context, storeIDs []int64) error {
 	return m.profile.LockOpen(ctx, storeIDs)
 }

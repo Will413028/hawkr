@@ -55,7 +55,7 @@ func (f *fakeStores) set(suspended, retired bool) {
 	f.suspended, f.retired = suspended, retired
 }
 
-func (f *fakeStores) LockNotRetired(_ context.Context, _ int64) error {
+func (f *fakeStores) RequireNotRetired(_ context.Context, _ int64) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.retired {
@@ -278,6 +278,10 @@ func (allStores) OpenStoreIDs(_ context.Context, ids []int64) (map[int64]struct{
 }
 
 type acceptParties struct{}
+
+func (acceptParties) RequireActive(context.Context, int64) error { return nil }
+
+func (acceptParties) RequireOpen(context.Context, []int64) error { return nil }
 
 func (acceptParties) LockActive(context.Context, int64) error { return nil }
 

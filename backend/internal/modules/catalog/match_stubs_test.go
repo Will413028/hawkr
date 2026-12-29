@@ -51,8 +51,8 @@ func withMatchStubs(d ports) ports {
 	if d.StoreCurrency == nil {
 		d.StoreCurrency = func(context.Context, int64) (string, error) { return "TWD", nil }
 	}
-	if d.LockStoreNotRetired == nil {
-		d.LockStoreNotRetired = func(context.Context, int64) error { return nil }
+	if d.RequireStoreNotRetired == nil {
+		d.RequireStoreNotRetired = func(context.Context, int64) error { return nil }
 	}
 	if d.StoreAccount == nil {
 		d.StoreAccount = func(context.Context, int64) (int64, error) { return 0, nil }

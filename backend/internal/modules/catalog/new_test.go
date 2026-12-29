@@ -47,11 +47,11 @@ func TestNewRequiresEveryMatchDependency(t *testing.T) {
 		return withMatchStubs(ports{Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed, Events: events.NewBus(), Media: mediatest.NewFake(), Jobs: &recordedJobs{}, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
 	}
 	cases := map[string]func(*ports){
-		"Fingerprints":        func(d *ports) { d.Fingerprints = nil },
-		"ContentMatch":        func(d *ports) { d.ContentMatch = nil },
-		"StoreIDsByAccount":   func(d *ports) { d.StoreIDsByAccount = nil },
-		"StoreAccount":        func(d *ports) { d.StoreAccount = nil },
-		"LockStoreNotRetired": func(d *ports) { d.LockStoreNotRetired = nil },
+		"Fingerprints":           func(d *ports) { d.Fingerprints = nil },
+		"ContentMatch":           func(d *ports) { d.ContentMatch = nil },
+		"StoreIDsByAccount":      func(d *ports) { d.StoreIDsByAccount = nil },
+		"StoreAccount":           func(d *ports) { d.StoreAccount = nil },
+		"RequireStoreNotRetired": func(d *ports) { d.RequireStoreNotRetired = nil },
 	}
 	for name, clear := range cases {
 		t.Run(name, func(t *testing.T) {

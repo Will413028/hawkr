@@ -229,7 +229,7 @@
       "id": "write-guard-skips-store-lock",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
-      "old": "if err := s.Stores.LockNotRetired(ctx, storeID); err != nil {",
+      "old": "if err := s.Stores.RequireNotRetired(ctx, storeID); err != nil {",
       "new": "if err := error(nil); err != nil {",
       "test": "internal/modules/procurement/internal/sellerside ^TestSuspendedAndRetiredStoresAreRefused$",
       "why": "A retired store can still write."

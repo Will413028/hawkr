@@ -2,6 +2,7 @@ package stint
 
 import (
 	"context"
+	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/store"
@@ -74,10 +75,14 @@ func judgeNotClosed(ctx context.Context, buyerRow store.BuyerBuyer, err error) e
 	if err != nil {
 		return model.Error(ctx, err)
 	}
-	if buyerRow.Status == string(model.Closed) || buyerRow.PiiClearedAt != nil {
+	if Closed(buyerRow.Status, buyerRow.PiiClearedAt) {
 		return apperr.ForUser(apperr.KindNotFound, text.BuyerClosed(uitext.LocaleFrom(ctx)))
 	}
 	return nil
+}
+
+func Closed(status string, piiClearedAt *time.Time) bool {
+	return status == string(model.Closed) || piiClearedAt != nil
 }
 
 func Profile(buyerRow store.BuyerBuyer) model.Profile {

@@ -208,3 +208,38 @@ func TestRequireNotRetiredRefusesLikeTheLockingCheckWithoutTakingALock(t *testin
 		t.Fatal(err)
 	}
 }
+
+func TestRequireOpenRefusesLikeTheLockingCheckWithoutTakingALock(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	_, open := f.exposable(t)
+	_, unfinished := f.open(t)
+	for name, ids := range map[string][]int64{"open": {open.StoreID}, "not open": {unfinished.StoreID}, "one of two": {open.StoreID, unfinished.StoreID}, "missing": {999999}} {
+		var plain, locked error
+		if err := f.db.InTx(ctx, func(ctx context.Context) error {
+			plain, locked = f.module.RequireOpen(ctx, ids), f.module.LockOpen(ctx, ids)
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if apperr.KindOf(plain) != apperr.KindOf(locked) || fmt.Sprint(plain) != fmt.Sprint(locked) {
+			t.Fatalf("%s：不上鎖 %v，上鎖 %v", name, plain, locked)
+		}
+	}
+	if err := f.module.RequireOpen(ctx, []int64{open.StoreID}); err != nil {
+		t.Fatalf("營業中的店：%v", err)
+	}
+
+	if err := f.db.InTx(ctx, func(txCtx context.Context) error {
+		if err := f.module.RequireOpen(txCtx, []int64{open.StoreID}); err != nil {
+			return err
+		}
+		other, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		_, err := f.db.Pool().Exec(other, "SELECT 1 FROM seller.stores WHERE store_id = $1 FOR UPDATE", open.StoreID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+}

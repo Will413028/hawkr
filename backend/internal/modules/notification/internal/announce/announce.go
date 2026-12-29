@@ -51,7 +51,7 @@ type Directory interface {
 
 type Deps struct {
 	DB        *db.DB
-	Locks     intake.Locks
+	Checks    intake.Checks
 	Directory Directory
 	Audit     *adminaudit.Log
 

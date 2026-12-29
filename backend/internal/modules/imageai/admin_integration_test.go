@@ -401,3 +401,19 @@ func TestQuotaAdminAgainstTheRealStore(t *testing.T) {
 		t.Fatalf("刪除後 = %+v err=%v", got, err)
 	}
 }
+
+func TestDeleteQuotaOfARetiredStoreWorksWhileTheRowRemains(t *testing.T) {
+	f := setupAdmin(t)
+	ctx := context.Background()
+	created, err := f.m.UpdateQuota(ctx, imageai.UpdateQuotaInput{Actor: admin, StoreID: 11, WeeklyLimit: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.stores.missing[11] = true
+	if err := f.m.DeleteQuota(ctx, admin, 11, created.Version); err != nil {
+		t.Fatalf("退場後額度列還在，要可以刪：%v", err)
+	}
+	if err := f.m.DeleteQuota(ctx, admin, 11, 0); kind(err) != apperr.KindNotFound {
+		t.Fatalf("額度列不在：err = %v", err)
+	}
+}

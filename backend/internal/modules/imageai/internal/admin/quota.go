@@ -99,9 +99,6 @@ func (s *Service) UpdateQuota(ctx context.Context, in model.UpdateQuotaInput) (m
 
 func (s *Service) DeleteQuota(ctx context.Context, actor model.Actor, storeID int64, version int64) error {
 	return s.d.Tx(ctx, func(ctx context.Context) error {
-		if err := storeNotFound(ctx, s.d.Stores.LockNotRetired(ctx, storeID)); err != nil {
-			return err
-		}
 		q := s.d.Q(ctx)
 		old, err := q.LockQuota(ctx, storeID)
 		if notFound(err) {

@@ -17,7 +17,7 @@ schema `notification`（`db/schema.sql`）：`intents`（意圖，冪等鍵 UNIQ
 ## 模組內部結構
 
 - 根套件只保留 `Module`、`New`、`Migrations`、各來源事件的訂閱者入口（`On*`）、訂閱表 `subscriptions.go`、`AddWorkers` 與 `PeriodicJobs`；組裝在 `internal/app/notification.go`（serve 與 worker 都建）。
-- `internal/intake`：意圖管線與 fan-out；`subscribers*.go` 的同步訂閱者只呼叫 `Accept`（插 `intents` 列並排 `notification.process_intent` job），`Process`（worker）解析收件人、鎖收件人、略過封鎖與自己、套偏好、寫收件匣與投遞紀錄；不變量見 `internal/intake/AGENTS.md`。
+- `internal/intake`：意圖管線與 fan-out；`subscribers*.go` 的同步訂閱者只呼叫 `Accept`（插 `intents` 列並排 `notification.process_intent` job），`Process`（worker）解析收件人、檢查收件人、略過封鎖與自己、套偏好、寫收件匣與投遞紀錄；不變量見 `internal/intake/AGENTS.md`。
 - `internal/stream`：串流 hub；不變量見 `internal/stream/AGENTS.md`。
 - `internal/purge`：保留期清除與個資清除；不變量見 `internal/purge/AGENTS.md`。
 - `internal/announce`：後台公告與派送 job 鏈；見其 `AGENTS.md`。
@@ -37,7 +37,7 @@ schema `notification`（`db/schema.sql`）：`intents`（意圖，冪等鍵 UNIQ
 - 依賴方向：notification 依賴來源模組的公開事件型別與讀取 API，來源模組不 import notification。守門：`internal/arch` 的依賴表。
 
 - 意圖冪等鍵＝型別名稱＋事件來源身分（`intents` UNIQUE 加 `ON CONFLICT`）；同步訂閱者只准呼叫 `intake.Accept`，`Accept` 只准插意圖列與排 job（token 刪除訂閱者登記在 `tokenPurgeSubscribers`）。守門：`TestSameEventTwiceMakesOneIntentAndOneInboxRow`、`TestSynchronousSubscribersOnlyAccept`。
-- worker 的鎖順序是 identity 帳號列、買家列或店家列、notification 的列（`platform/lockorder`）；已刪除、關閉、退場的收件人不寫。守門：`TestIntentProcessedAfterBuyerDeletedOrStoreRetiredCreatesNothing`。
+- 收件人狀態不上鎖讀（`intake.CheckRecipient`）：已刪除、關閉、退場的不寫；檢查後才離開的由 `departed_sweep` 清。守門：`TestIntentProcessedAfterBuyerDeletedOrStoreRetiredCreatesNothing`、`departed_race_*_test.go`。
 - 保留期與個資清除（180 天硬刪、三個刪除事件各清自己範圍內的收件人）的規則與守門見 `internal/purge/AGENTS.md`。
 - 投遞紀錄是推播與 email 的唯一帳本：渠道 job 把 `PENDING` 定案為 `SENT` 或 `FAILED_PERMANENT`；規則見 `CARRYOVER.md`。
 

@@ -10,6 +10,6 @@
 - 保留期 180 天：收件匣以 `updated_at`、投遞紀錄與意圖以 `created_at` 起算。`Sweep`（週期 job `notification.retention_sweep`，每 24 小時、啟動即跑）依序刪過期投遞紀錄、已沒有投遞紀錄的過期意圖、過期收件匣列；投遞紀錄還在保留期內的過期意圖留著。`deliveries.intent_id` 是 `ON DELETE RESTRICT`：投遞紀錄的 `created_at` 晚於意圖，刪過期意圖不能連帶刪掉保留期內的投遞紀錄，漏掉「沒有投遞紀錄」的條件時 job 會因外鍵失敗。守門：`TestRetentionSweepDeletesExpiredRowsOnly`。
 - 收件人範圍：`AccountErasable` 是帳號的全部列；`BuyerErasable` 是該帳號的 BUYER 受眾；`StoreRetired` 是該帳號該店（`store_id`）的 STORE 受眾，同帳號的另一間店與另一個受眾不動。偏好沒有店別，同帳號可能已重開另一間店，所以 `StoreRetired` 不刪偏好（帳號範圍刪全部、買家範圍刪 BUYER 偏好）。守門：`TestPurgeAfterEachDeletionEvent`。
 - `Recipient` 的順序：先把該收件人的意圖參數換成 `'{}'`（意圖經 `inbox_item_intents` 與 `deliveries` 找到），再清投遞紀錄的送出文字與語系（列留著，D16），再刪收件匣列（連結隨列刪除，所以意圖要先處理），最後刪偏好（單店範圍不做）。每一步已處理的列不再符合條件，重跑安全。
-- 清除只在身分可清除或店家退場之後做；停用之後才處理的意圖由 intake worker 的共享鎖檢查擋掉（`TestIntentProcessedAfterBuyerDeletedOrStoreRetiredCreatesNothing`）。
+- 清除只在身分可清除或店家退場之後做；停用之後才處理的意圖由 intake worker 的收件人檢查擋掉（`TestIntentProcessedAfterBuyerDeletedOrStoreRetiredCreatesNothing`）。`Recipient` 每一批先共享鎖帳號列再讀依法保留（`TestPurgingARecipientWaitsForAHoldBeingPlaced`）。
 - 依法保留：`Recipient` 與 `Sweep` 每批先鎖自己的列，再不上鎖讀保留。帳號被保留整批不動，店家被保留跳過該店的列；到期批次以游標往後走。守門：`TestRecipientPurgeKeepsHeldPartiesUntilReleased`、`TestRetentionSweepKeepsHeldPartiesRowsAndStillReachesTheOnesBehindThem`。
 - 意圖參數可能共用：任一連結收件人被保留就不清，還連著未清參數的收件匣列只清內容不刪（它可能是補掃找回本人的唯一連結）。守門：`TestSharedIntentParamsStayWhileAnyLinkedRecipientIsHeld`。

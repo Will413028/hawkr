@@ -13,6 +13,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -59,6 +60,13 @@ var recipientHolds = retention.Policy[ownedRow]{
 	Job:      "notification.purge_recipient",
 	Accounts: func(r ownedRow) []int64 { return r.accounts },
 	Stores:   func(r ownedRow) []int64 { return r.stores },
+}
+
+func (s *Service) lockRecipientAccount(ctx context.Context, accountID int64) error {
+	if _, err := s.d.Accounts.ShareLockAccount(ctx, accountID); err != nil && apperr.KindOf(err) != apperr.KindNotFound {
+		return fmt.Errorf("鎖定收件帳號：%w", err)
+	}
+	return nil
 }
 
 func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
@@ -119,6 +127,9 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 	for _, step := range steps {
 		_, err := retention.Drain(ctx, s.d.DB, s.gate, recipientHolds, batchSize,
 			func(ctx context.Context, after uuid.UUID) ([]ownedRow, error) {
+				if err := s.lockRecipientAccount(ctx, a.AccountID); err != nil {
+					return nil, err
+				}
 				rows, err := step.lock(store.New(s.d.DB.Conn(ctx)), after)
 				if err != nil {
 					return nil, err
@@ -144,6 +155,9 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 		return nil
 	}
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		if err := s.lockRecipientAccount(ctx, a.AccountID); err != nil {
+			return err
+		}
 		q := store.New(s.d.DB.Conn(ctx))
 		rows, err := q.LockAccountPreferenceOverrides(ctx, store.LockAccountPreferenceOverridesParams{AccountID: a.AccountID, Audience: audience})
 		if err != nil || len(rows) == 0 {

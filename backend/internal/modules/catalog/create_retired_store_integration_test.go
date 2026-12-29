@@ -3,11 +3,12 @@
 package catalog
 
 import (
+	"context"
 	"testing"
-	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -38,50 +39,64 @@ func TestCreateProductIsRejectedForARetiredStore(t *testing.T) {
 	}
 }
 
-func TestCreateProductRacingStoreRetirementLeavesNothingBehind(t *testing.T) {
+func TestAProductCreatedAsItsStoreRetiresIsSweptAway(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, accountID := f.store()
-
 	f.closeStore(accountID)
-	blocker, err := f.d.Pool().Begin(f.ct)
+
+	jc, err := jobs.NewInsertOnly(f.d)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer blocker.Rollback(f.ct) //nolint:errcheck
-	if _, err := blocker.Exec(f.ct, `SELECT store_id FROM seller.stores WHERE store_id = $1 FOR UPDATE`, storeID); err != nil {
-		t.Fatal(err)
-	}
-
-	created := make(chan error, 1)
-	go func() {
-		_, err := createP(f.m, f.ct, storeID, media.Uploader{ID: accountID}, f.input("競爭"))
-		created <- err
-	}()
-
-	deadline := time.Now().Add(10 * time.Second)
-	for f.count(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) < 1 {
-		select {
-		case err := <-created:
-			t.Fatalf("create finished while the store row was locked: %v", err)
-		default:
+	deps := f.deps(f.d, f.media)
+	deps.Jobs = jc
+	require := deps.RequireStoreNotRetired
+	deps.RequireStoreNotRetired = func(ctx context.Context, id int64) error {
+		if err := require(ctx, id); err != nil {
+			return err
 		}
-		if time.Now().After(deadline) {
-			t.Fatal("create is not waiting on the store row lock")
-		}
-		time.Sleep(5 * time.Millisecond)
+		f.retireWithoutWaiting(id)
+		return nil
 	}
+	m := newModule(deps)
 
-	if _, err := blocker.Exec(f.ct, `UPDATE seller.stores SET description = NULL, prize = NULL, website_url = NULL, logo_key = NULL, logo_asset_id = NULL, cover_key = NULL, cover_asset_id = NULL, retired_at = $2 WHERE store_id = $1`, storeID, f.clock()); err != nil {
+	if _, err := createP(m, f.ct, storeID, media.Uploader{ID: accountID}, f.input("競爭")); err != nil {
+		t.Fatalf("檢查通過後才退場，建立要照常提交：%v", err)
+	}
+	live := `SELECT count(*) FROM catalog.products WHERE store_id = $1 AND deleted_at IS NULL`
+	if n := f.count(live, storeID); n != 1 {
+		t.Fatalf("提交後要有 1 件商品，實際 %d", n)
+	}
+	if n, err := m.SweepRetiredStores(f.ct); err != nil || n != 1 {
+		t.Fatalf("補掃要排入這間店：n=%d err=%v", n, err)
+	}
+	if _, err := m.PurgeRetiredStore(f.ct, storeID); err != nil {
 		t.Fatal(err)
 	}
-	if err := blocker.Commit(f.ct); err != nil {
-		t.Fatal(err)
+	if n := f.count(live, storeID); n != 0 {
+		t.Fatalf("補掃後退場店家還有 %d 件商品", n)
 	}
-	if err := <-created; apperr.KindOf(err) != apperr.KindNotFound {
-		t.Fatalf("create after retirement committed: %v, want NotFound", err)
+}
+
+func (f *productFixture) retireWithoutWaiting(storeID int64) {
+	f.t.Helper()
+	ctx := context.Background()
+	tx, err := f.d.Pool().Begin(ctx)
+	if err != nil {
+		f.t.Fatal(err)
 	}
-	if n := f.count(`SELECT count(*) FROM catalog.products WHERE store_id = $1 AND deleted_at IS NULL`, storeID); n != 0 {
-		t.Fatalf("retired store holds %d live products", n)
+	defer tx.Rollback(ctx) //nolint:errcheck
+	if _, err := tx.Exec(ctx, `SET LOCAL lock_timeout = '2s'`); err != nil {
+		f.t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `SELECT store_id FROM seller.stores WHERE store_id = $1 FOR UPDATE`, storeID); err != nil {
+		f.t.Fatalf("退場不該等建立商品的交易：%v", err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE seller.stores SET description = NULL, prize = NULL, website_url = NULL, logo_key = NULL, logo_asset_id = NULL, cover_key = NULL, cover_asset_id = NULL, retired_at = $2 WHERE store_id = $1`, storeID, f.clock()); err != nil {
+		f.t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		f.t.Fatal(err)
 	}
 }

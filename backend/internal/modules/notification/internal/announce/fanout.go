@@ -166,7 +166,7 @@ func storeID(r Recipient) *int64 {
 
 func (s *Service) writeInbox(ctx context.Context, ann store.NotificationAnnouncement, aud model.Audience, r Recipient) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		gone, err := intake.LockRecipient(ctx, s.d.Locks, aud, r.AccountID, r.StoreID)
+		gone, err := intake.CheckRecipient(ctx, s.d.Checks, aud, r.AccountID, r.StoreID)
 		if err != nil || gone != intake.GoneNone {
 			return err
 		}
@@ -196,7 +196,7 @@ func (s *Service) writeInbox(ctx context.Context, ann store.NotificationAnnounce
 
 func (s *Service) writePush(ctx context.Context, ann store.NotificationAnnouncement, aud model.Audience, r Recipient) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		gone, err := intake.LockRecipient(ctx, s.d.Locks, aud, r.AccountID, r.StoreID)
+		gone, err := intake.CheckRecipient(ctx, s.d.Checks, aud, r.AccountID, r.StoreID)
 		if err != nil || gone != intake.GoneNone {
 			return err
 		}

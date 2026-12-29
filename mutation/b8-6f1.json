@@ -22,8 +22,8 @@
    "id": "accept-ignores-deletion-after-the-lock",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/quote/judge.go",
-   "old": "if err := lockLiveConversation(ctx, q, in.RequestID); err != nil {",
-   "new": "if err := lockLiveConversation(ctx, q, in.RequestID); err != nil && false {",
+   "old": "if err := facts.conversation(ctx, q, in.BuyerID, in.RequestID); err != nil {",
+   "new": "if err := facts.conversation(ctx, q, in.BuyerID, in.RequestID); err != nil && false {",
    "test": "internal/modules/procurement/internal/quote ^TestAcceptWaitsForAConcurrentConversationDeletionAndThenRefuses$",
    "why": "拿掉接受的鎖後重查；預期紅在「要 NOT_FOUND，得到 nil」"
   },

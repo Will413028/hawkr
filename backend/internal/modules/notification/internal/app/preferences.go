@@ -58,6 +58,17 @@ func effective(a model.Audience, c model.PrefCategory, ch model.Channel, overrid
 	return p
 }
 
+func (s *Service) requireAccount(ctx context.Context, accountID int64) error {
+	account, err := s.d.Accounts.Account(ctx, accountID)
+	if err != nil {
+		return fmt.Errorf("讀取帳號：%w", err)
+	}
+	if account.Deleted {
+		return fmt.Errorf("帳號 %d 已刪除", accountID)
+	}
+	return nil
+}
+
 func (s *Service) UpdatePreference(ctx context.Context, r Recipient, c model.PrefCategory, ch model.Channel, enabled bool) (Preference, error) {
 	if err := r.validate(); err != nil {
 		return Preference{}, err
@@ -76,7 +87,7 @@ func (s *Service) UpdatePreference(ctx context.Context, r Recipient, c model.Pre
 		return Preference{Category: c, Channel: ch, Enabled: true}, nil
 	}
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		if err := s.lockAccount(ctx, r.AccountID); err != nil {
+		if err := s.requireAccount(ctx, r.AccountID); err != nil {
 			return err
 		}
 		q := store.New(s.d.DB.Conn(ctx))

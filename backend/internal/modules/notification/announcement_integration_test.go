@@ -156,7 +156,7 @@ func setupAnnounce(t *testing.T, chunk int) *announceFixture {
 	q := &jobQueue{}
 	dir := &testDirectory{buyers: buyers}
 	svc := announce.New(announce.Deps{
-		DB: d, Locks: intake.Locks{Accounts: id, Buyers: buyers, Stores: stores}, Directory: dir,
+		DB: d, Checks: intake.Checks{Accounts: id, Buyers: buyers, Stores: stores}, Directory: dir,
 		Audit: adminaudit.New(d, clock.Now), Signals: dbSignals{d}, Jobs: q, Now: clock.Now, NewID: uuid.NewV7, Logger: log, Chunk: chunk,
 	})
 	inbox := app.New(app.Deps{DB: d, Accounts: id, Registry: registry.Registry{}, Now: time.Now, Logger: log})
@@ -553,7 +553,7 @@ func TestPurgingOneRecipientKeepsTheSharedAnnouncementIntent(t *testing.T) {
 		t.Fatalf("前提：兩人各有收件匣列與推播紀錄，現在 %d、%d", f.inboxRows(t, a.ID), f.pushRows(t, a.ID))
 	}
 
-	svc := purge.New(purge.Deps{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: f.clock.Now}), DB: f.db, Jobs: f.jobs, Now: f.clock.Now, Logger: slog.New(slog.DiscardHandler), StoreAccounts: partyfixture.Each(noBuyerAccount, fakeStoreAccount).Stores})
+	svc := purge.New(purge.Deps{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: f.clock.Now}), DB: f.db, Accounts: f.identity, Jobs: f.jobs, Now: f.clock.Now, Logger: slog.New(slog.DiscardHandler), StoreAccounts: partyfixture.Each(noBuyerAccount, fakeStoreAccount).Stores})
 	if err := svc.Recipient(ctx, purge.RecipientArgs{AccountID: gone, Audience: "BUYER"}); err != nil {
 		t.Fatal(err)
 	}

@@ -47,7 +47,7 @@ func ParseVersion(field, raw string) (int32, error) {
 }
 
 type Stores interface {
-	LockNotRetired(ctx context.Context, storeID int64) error
+	RequireNotRetired(ctx context.Context, storeID int64) error
 	Store(ctx context.Context, storeID int64) (seller.Store, error)
 	StoreCurrency(ctx context.Context, storeID int64) (string, error)
 }
@@ -74,7 +74,7 @@ func (s Service) authorize(ctx context.Context, storeID int64) error {
 }
 
 func (s Service) guardWrite(ctx context.Context, storeID int64) error {
-	if err := s.Stores.LockNotRetired(ctx, storeID); err != nil {
+	if err := s.Stores.RequireNotRetired(ctx, storeID); err != nil {
 		return err
 	}
 	return s.authorize(ctx, storeID)

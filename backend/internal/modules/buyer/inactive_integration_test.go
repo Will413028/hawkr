@@ -346,3 +346,33 @@ func TestRequireChecksRefuseLikeTheLockingChecksWithoutTakingALock(t *testing.T)
 		return err
 	}))
 }
+
+func TestClosedByAccountAgreesWithTheLockingReadWithoutTakingALock(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	active := profile(t, f, 7201)
+	closed := profile(t, f, 7202)
+	must(t, f.module.CloseForDeletion(ctx, closed.BuyerID))
+	for name, account := range map[string]int64{"active": 7201, "closed": 7202, "missing": 999999} {
+		var plain, locked bool
+		var plainErr, lockedErr error
+		must(t, f.database.InTx(ctx, func(ctx context.Context) error {
+			plain, plainErr = f.module.ClosedByAccount(ctx, account)
+			locked, lockedErr = f.module.ShareLockByAccount(ctx, account)
+			return nil
+		}))
+		if plain != locked || apperr.KindOf(plainErr) != apperr.KindOf(lockedErr) || fmt.Sprint(plainErr) != fmt.Sprint(lockedErr) {
+			t.Fatalf("%s：不上鎖 %v %v，上鎖 %v %v", name, plain, plainErr, locked, lockedErr)
+		}
+	}
+	must(t, f.database.InTx(ctx, func(txCtx context.Context) error {
+		if _, err := f.module.ClosedByAccount(txCtx, 7201); err != nil {
+			return err
+		}
+		other, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		_, err := f.database.Pool().Exec(other, "SELECT 1 FROM buyer.buyers WHERE buyer_id = $1 FOR UPDATE", active.BuyerID)
+		return err
+	}))
+}

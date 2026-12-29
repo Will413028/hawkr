@@ -15,7 +15,7 @@ import (
 
 type currencyStores struct{ currency string }
 
-func (currencyStores) LockNotRetired(context.Context, int64) error { return nil }
+func (currencyStores) RequireNotRetired(context.Context, int64) error { return nil }
 func (currencyStores) Store(context.Context, int64) (seller.Store, error) {
 	return seller.Store{}, nil
 }

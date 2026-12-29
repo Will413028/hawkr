@@ -13,10 +13,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
@@ -25,14 +27,15 @@ import (
 
 type Accounts interface {
 	ShareLockAccount(ctx context.Context, id int64) (deleted bool, err error)
+	Account(ctx context.Context, id int64) (identity.Account, error)
 }
 
 type Buyers interface {
-	ShareLockByAccount(ctx context.Context, accountID int64) (deleted bool, err error)
+	ClosedByAccount(ctx context.Context, accountID int64) (closed bool, err error)
 }
 
 type Stores interface {
-	LockNotRetired(ctx context.Context, storeID int64) error
+	RequireNotRetired(ctx context.Context, storeID int64) error
 }
 
 type Signals interface {
@@ -152,7 +155,7 @@ func (s *Service) Process(ctx context.Context, intentID uuid.UUID) error {
 		return s.d.DB.InTx(ctx, func(ctx context.Context) error { return s.scrubSkipped(ctx, intent.ID) })
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		gone, err := LockRecipient(ctx, Locks{Accounts: s.d.Accounts, Buyers: s.d.Buyers, Stores: s.d.Stores}, spec.Audience(), resolved.Recipient.AccountID, resolved.Recipient.StoreID)
+		gone, err := CheckRecipient(ctx, Checks{Accounts: s.d.Accounts, Buyers: s.d.Buyers, Stores: s.d.Stores}, spec.Audience(), resolved.Recipient.AccountID, resolved.Recipient.StoreID)
 		if err != nil {
 			return err
 		}
@@ -206,6 +209,9 @@ func (s *Service) skipDeparted(ctx context.Context, e registry.Entry, intent sto
 }
 
 func (s *Service) skipRecipient(ctx context.Context, intentID uuid.UUID, to registry.Recipient) error {
+	if _, err := s.d.Accounts.ShareLockAccount(ctx, to.AccountID); err != nil && apperr.KindOf(err) != apperr.KindNotFound {
+		return fmt.Errorf("鎖定略過的收件帳號：%w", err)
+	}
 	releasable, err := skippedIntentHolds.Releasable(ctx, s.gate, to)
 	if err != nil {
 		return fmt.Errorf("讀取收件人的依法保留：%w", err)

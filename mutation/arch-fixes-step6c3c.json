@@ -201,7 +201,7 @@
     {
       "id": "notification-sends-to-closed-buyer",
       "stack": "go-integration",
-      "file": "backend/internal/modules/notification/internal/intake/locks.go",
+      "file": "backend/internal/modules/notification/internal/intake/recipient.go",
       "old": "case closed:\n\t\t\treturn GoneBuyerClosed, nil",
       "new": "case closed && false:\n\t\t\treturn GoneBuyerClosed, nil",
       "test": "internal/modules/notification ^TestAClosedBuyersPendingDeliveriesAreNeverSent$",

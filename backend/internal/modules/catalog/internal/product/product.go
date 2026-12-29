@@ -37,7 +37,7 @@ type Deps struct {
 	Events         *events.Bus
 	ShippingFeeSet func(context.Context, int64) (bool, error)
 	ProfileInStore func(context.Context, int64, int64) (bool, error)
-	LockStore      func(context.Context, int64) error
+	RequireStore   func(context.Context, int64) error
 	StoreCurrency  func(context.Context, int64) (string, error)
 
 	Jobs jobs.Enqueuer
@@ -70,7 +70,7 @@ func (s *Service) Create(ctx context.Context, storeID int64, uploader media.Uplo
 	var out model.Product
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		if err := s.d.LockStore(ctx, storeID); err != nil {
+		if err := s.d.RequireStore(ctx, storeID); err != nil {
 			return err
 		}
 		currency, err := s.d.StoreCurrency(ctx, storeID)

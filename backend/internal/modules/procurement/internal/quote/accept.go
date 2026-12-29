@@ -14,7 +14,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfq"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
@@ -78,7 +77,7 @@ func (s Service) acceptOnce(ctx context.Context, in AcceptInput, hash []byte) (m
 			return err
 		}
 		now := s.Now().UTC().Truncate(time.Microsecond)
-		j, err := s.judge(ctx, q, judgeInput{
+		j, err := s.judge(ctx, q, lockedFacts{s}, judgeInput{
 			BuyerID: in.BuyerID, RequestID: in.RequestID, ResponseID: in.ResponseID, Version: in.ExpectedVersion,
 			SellerFacingHash: &in.ExpectedSellerFacingHash, Now: now,
 		})
@@ -137,14 +136,14 @@ func (s Service) acceptOnce(ctx context.Context, in AcceptInput, hash []byte) (m
 	return out, nil
 }
 
-func (s Service) lockParties(ctx context.Context, buyerID, storeID int64) error {
-	if err := s.Buyers.LockActive(ctx, buyerID); err != nil {
+func judgeParties(ctx context.Context, buyerID, storeID int64, buyer func(context.Context, int64) error, open func(context.Context, []int64) error) error {
+	if err := buyer(ctx, buyerID); err != nil {
 		if unavailable(err) {
 			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the buyer cannot place orders").WithReason(apperr.ReasonRfqBuyerInactive)
 		}
 		return err
 	}
-	if err := s.Stores.LockOpen(ctx, []int64{storeID}); err != nil {
+	if err := open(ctx, []int64{storeID}); err != nil {
 		if unavailable(err) {
 			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the store is not open").WithReason(apperr.ReasonRfqStoreNotOpen)
 		}
@@ -177,9 +176,13 @@ func lockLiveConversation(ctx context.Context, q *store.Queries, requestID uuid.
 		return fmt.Errorf("quote：鎖需求 %s 的對話列：%w", requestID, err)
 	}
 	if deleted || err != nil {
-		return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(uitext.LocaleFrom(ctx)))
+		return conversationGone(ctx)
 	}
 	return nil
+}
+
+func conversationGone(ctx context.Context) error {
+	return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(uitext.LocaleFrom(ctx)))
 }
 
 func acceptanceOf(id, responseID uuid.UUID, version int32, currency string, price int64, acceptedAt time.Time, orderNo string, deadline time.Time) model.Acceptance {
@@ -197,19 +200,6 @@ func (s Service) OnOrderCancelled(ctx context.Context, e ordering.OrderCancelled
 		return fmt.Errorf("quote：解除訂單 %s 的成交：%w", e.OrderNo, err)
 	}
 	return nil
-}
-
-func lockAndCompareRequest(ctx context.Context, q *store.Queries, buyerID int64, requestID, approvalID uuid.UUID) (bool, store.ProcurementRequestRevision, error) {
-	approval, published, err := publishedRequest(ctx, q, buyerID, requestID, approvalID)
-	if err != nil {
-		return false, published, err
-	}
-	current, err := lockCurrentRevision(ctx, q, buyerID, requestID)
-	if err != nil {
-		return false, published, err
-	}
-	changed, err := rfq.RequestChanged(approval, published, current)
-	return changed, published, err
 }
 
 const lockRevisionAttempts = 2

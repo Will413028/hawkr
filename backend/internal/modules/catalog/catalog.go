@@ -308,7 +308,7 @@ type ports struct {
 	ShippingProfileInStore  func(context.Context, int64, int64) (bool, error)
 	StoreAccount            func(context.Context, int64) (int64, error)
 	StoreAccounts           func(context.Context, []int64) (map[int64]int64, error)
-	LockStoreNotRetired     func(context.Context, int64) error
+	RequireStoreNotRetired  func(context.Context, int64) error
 	StoreCurrency           func(context.Context, int64) (string, error)
 	Jobs                    jobs.Enqueuer
 	StoreIDsByAccount       func(context.Context, int64) ([]int64, error)
@@ -349,7 +349,7 @@ func portsOf(d Deps) ports {
 			return err
 		},
 		StoreAccount:  stores.accountID,
-		StoreCurrency: d.Seller.StoreCurrency, LockStoreNotRetired: d.Seller.LockNotRetired,
+		StoreCurrency: d.Seller.StoreCurrency, RequireStoreNotRetired: d.Seller.RequireNotRetired,
 		ShippingFeeConfigured: d.Shipping.ShippingFeeConfigured, ShippingProfileInStore: d.Shipping.ShippingProfileInStore,
 		MeasureLinkedAccountIDs: d.Seller.MeasureLinkedAccountIDs,
 	}
@@ -374,8 +374,8 @@ func newModule(d ports) *Module {
 	if d.ShippingFeeConfigured == nil {
 		panic("catalog：ShippingFeeConfigured 是必要的")
 	}
-	if d.LockStoreNotRetired == nil {
-		panic("catalog：LockStoreNotRetired 是必要的")
+	if d.RequireStoreNotRetired == nil {
+		panic("catalog：RequireStoreNotRetired 是必要的")
 	}
 	if d.ShippingProfileInStore == nil {
 		panic("catalog：ShippingProfileInStore 是必要的")
@@ -397,7 +397,7 @@ func newModule(d ports) *Module {
 	}
 	gate := retention.NewStoreGate(d.Preservation, d.StoreAccounts)
 	rs := restock.New(restock.Deps{Preservation: d.Preservation, DB: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, Jobs: d.Jobs, Events: d.Events, BuyerAccounts: d.BuyerAccounts, BuyerNotClosed: d.BuyerNotClosed})
-	products := product.New(product.Deps{Gate: gate, DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, ShippingFeeSet: d.ShippingFeeConfigured, ProfileInStore: d.ShippingProfileInStore, LockStore: d.LockStoreNotRetired, StoreCurrency: d.StoreCurrency, Jobs: d.Jobs, Matcher: d.ContentMatch, Fingerprints: d.Fingerprints, StoreAccount: d.StoreAccount, StoreIDsByAccount: d.StoreIDsByAccount})
+	products := product.New(product.Deps{Gate: gate, DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, ShippingFeeSet: d.ShippingFeeConfigured, ProfileInStore: d.ShippingProfileInStore, RequireStore: d.RequireStoreNotRetired, StoreCurrency: d.StoreCurrency, Jobs: d.Jobs, Matcher: d.ContentMatch, Fingerprints: d.Fingerprints, StoreAccount: d.StoreAccount, StoreIDsByAccount: d.StoreIDsByAccount})
 	ev := evidence.New(d.DB, d.Preservation, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount, d.StoreAccounts)
 	tax := taxonomy.New(taxonomy.Deps{DB: d.DB})
 	return &Module{

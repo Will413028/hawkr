@@ -79,7 +79,7 @@ type Registry interface {
 
 type Deps struct {
 	DB       *db.DB
-	Locks    intake.Locks
+	Checks   intake.Checks
 	Contacts Contacts
 	Locales  Locales
 	Registry Registry
@@ -191,7 +191,7 @@ func recipientStoreID(d store.DeliveryByIDRow) int64 {
 func (s *Service) prepare(ctx context.Context, head store.DeliveryByIDRow) (plan, bool, error) {
 	q := store.New(s.d.DB.Conn(ctx))
 	aud := model.Audience(head.Audience)
-	gone, err := intake.LockRecipient(ctx, s.d.Locks, aud, head.AccountID, recipientStoreID(head))
+	gone, err := intake.CheckRecipient(ctx, s.d.Checks, aud, head.AccountID, recipientStoreID(head))
 	if err != nil {
 		return plan{}, false, err
 	}
@@ -335,7 +335,7 @@ func (s *Service) settle(ctx context.Context, p plan, sent bool, failReason stri
 		if d.StoreID != nil {
 			storeID = *d.StoreID
 		}
-		gone, err := intake.LockRecipient(ctx, s.d.Locks, model.Audience(d.Audience), d.AccountID, storeID)
+		gone, err := intake.CheckRecipient(ctx, s.d.Checks, model.Audience(d.Audience), d.AccountID, storeID)
 		if err != nil {
 			return err
 		}

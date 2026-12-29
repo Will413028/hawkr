@@ -1,0 +1,94 @@
+{
+ "mutants": [
+  {
+   "id": "catalog-sweep-misses-retired-store",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/product/retire.go",
+   "old": "return stores, nil\n\t}, func(ctx context.Context, id int64) error {\n\t\treturn EnqueueRetiredStore",
+   "new": "return stores[:0], nil\n\t}, func(ctx context.Context, id int64) error {\n\t\treturn EnqueueRetiredStore",
+   "test": "internal/modules/catalog ^TestAProductCreatedAsItsStoreRetiresIsSweptAway$",
+   "why": "補掃不排晚寫入商品的退場店家；紅在「補掃要排入這間店」"
+  },
+  {
+   "id": "notification-deleted-account-can-set-preferences",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/internal/app/preferences.go",
+   "old": "if account.Deleted {",
+   "new": "if account.Deleted && false {",
+   "test": "internal/modules/notification ^TestAPreferenceCommittedAfterItsAccountLeftIsClearedBySweep$",
+   "why": "偏好寫入不再檢查刪帳；紅在「已刪除的帳號仍可改偏好」"
+  },
+  {
+   "id": "notification-retired-store-still-gets-rows",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/internal/intake/recipient.go",
+   "old": "return GoneStoreRetired, nil",
+   "new": "return GoneNone, nil",
+   "test": "internal/modules/notification ^TestAStoreInboxRowCommittedAfterItsStoreRetiredIsClearedBySweep$",
+   "why": "收件人檢查放行退場店；紅在退場後再收件的「補掃後還有 1 列收件匣」"
+  },
+  {
+   "id": "notification-sweep-skips-departed-accounts",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/internal/purge/departed.go",
+   "old": "if err := s.sweepAccount(ctx, accountID); err != nil {",
+   "new": "if err := error(nil); err != nil {",
+   "test": "internal/modules/notification ^TestAPreferenceCommittedAfterItsAccountLeftIsClearedBySweep$",
+   "why": "補掃不清帳號；紅在「補掃後還有 1 列偏好」"
+  },
+  {
+   "id": "imageai-delete-quota-checks-the-store-again",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/imageai/internal/admin/quota.go",
+   "old": "q := s.d.Q(ctx)\n\t\told, err := q.LockQuota(ctx, storeID)\n\t\tif notFound(err) {\n\t\t\treturn apperr.ForUser(apperr.KindNotFound, text.AdminQuotaNotFound(loc(ctx)))\n\t\t}\n\t\tif err != nil {\n\t\t\treturn fmt.Errorf(\"admin：鎖定店家 %d 的額度：%w\", storeID, err)\n\t\t}\n\t\tif version != 0",
+   "new": "if err := s.d.Stores.LockNotRetired(ctx, storeID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tq := s.d.Q(ctx)\n\t\told, err := q.LockQuota(ctx, storeID)\n\t\tif notFound(err) {\n\t\t\treturn apperr.ForUser(apperr.KindNotFound, text.AdminQuotaNotFound(loc(ctx)))\n\t\t}\n\t\tif err != nil {\n\t\t\treturn fmt.Errorf(\"admin：鎖定店家 %d 的額度：%w\", storeID, err)\n\t\t}\n\t\tif version != 0",
+   "test": "internal/modules/imageai ^TestDeleteQuotaOfARetiredStoreWorksWhileTheRowRemains$",
+   "why": "刪除額度又查店家；紅在「退場後額度列還在，要可以刪」"
+  },
+  {
+   "id": "procurement-quote-ignores-closed-store",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/quote/accept.go",
+   "old": "if err := open(ctx, []int64{storeID}); err != nil {",
+   "new": "if err := open(ctx, []int64{storeID}); err != nil && false {",
+   "test": "internal/app ^TestASellerQuoteCommittedAsItsStoreIsSuspendedCannotBeAccepted$",
+   "why": "接受不看店家是否營業；紅在 wantReason RfqStoreNotOpen"
+  },
+  {
+   "id": "procurement-preview-locks-again",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/quote/judge.go",
+   "old": "f.s.Buyers.RequireActive, f.s.Stores.RequireOpen)",
+   "new": "f.s.Buyers.LockActive, f.s.Stores.LockOpen)",
+   "test": "internal/app ^TestPreviewQuoteCheckoutDoesNotWaitForTheLocksAcceptTakes$",
+   "why": "預覽又上鎖；唯讀快照裡的 FOR SHARE 報錯，紅在第一次預覽"
+  },
+  {
+   "id": "procurement-accept-stops-locking-store",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/quote/judge.go",
+   "old": "f.s.Buyers.LockActive, f.s.Stores.LockOpen)",
+   "new": "f.s.Buyers.LockActive, f.s.Stores.RequireOpen)",
+   "test": "internal/app ^TestAcceptSellerQuoteWaitsForAConcurrentStoreChangeAndThenRejects$",
+   "why": "接受不鎖店家；紅在「擋接受的 transaction 尚未 commit，接受就結束了」"
+  },
+  {
+   "id": "notification-skip-reads-holds-without-the-account-lock",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/internal/intake/intake.go",
+   "old": "if _, err := s.d.Accounts.ShareLockAccount(ctx, to.AccountID); err != nil &&",
+   "new": "if err := error(nil); err != nil &&",
+   "test": "internal/modules/notification ^TestSkippingADepartedRecipientWaitsForAHoldBeingPlaced$",
+   "why": "略過收件人時不鎖帳號就讀保留；紅在「清除沒有等正在登記的保留」"
+  },
+  {
+   "id": "notification-purge-reads-holds-without-the-account-lock",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/internal/purge/recipient.go",
+   "old": "if _, err := s.d.Accounts.ShareLockAccount(ctx, accountID); err != nil &&",
+   "new": "if err := error(nil); err != nil &&",
+   "test": "internal/modules/notification ^TestPurgingARecipientWaitsForAHoldBeingPlaced$",
+   "why": "清除收件人時不鎖帳號就讀保留；紅在「清除沒有等正在登記的保留」"
+  }
+ ]
+}

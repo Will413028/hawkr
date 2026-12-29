@@ -161,6 +161,10 @@ type version struct {
 
 type fakeParties struct{ restricted error }
 
+func (fakeParties) RequireActive(context.Context, int64) error { return nil }
+
+func (fakeParties) RequireOpen(context.Context, []int64) error { return nil }
+
 func (fakeParties) LockActive(context.Context, int64) error { return nil }
 
 func (p fakeParties) RequireUnrestricted(context.Context, int64) error { return p.restricted }

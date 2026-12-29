@@ -486,7 +486,7 @@ func TestEmailIsNotSentWithoutSuppressionKeys(t *testing.T) {
 	f.contacts.set(acct, buyerAddress, identity.ContactEmailVerified)
 	id := f.emailDelivery(t, acct)
 	svc := deliver.New(deliver.Deps{
-		DB: f.db, Locks: intake.Locks{Accounts: f.identity, Buyers: f.buyer, Stores: f.stores}, Contacts: f.contacts, Locales: f.identity,
+		DB: f.db, Checks: intake.Checks{Accounts: f.identity, Buyers: f.buyer, Stores: f.stores}, Contacts: f.contacts, Locales: f.identity,
 		Registry: testRegistry{}, Sources: f.module.app, Push: f.push, Mail: f.mail, Suppression: suppress.NewHasher(SuppressionKeys{}), Now: time.Now,
 	})
 	if err := svc.Deliver(context.Background(), id, false); err == nil {
@@ -624,7 +624,7 @@ func (f *fixture) deletingService(acct int64) *deliver.Service {
 		}
 	}}
 	return deliver.New(deliver.Deps{
-		DB: f.db, Locks: intake.Locks{Accounts: f.identity, Buyers: f.buyer, Stores: f.stores}, Contacts: f.contacts, Locales: f.identity,
+		DB: f.db, Checks: intake.Checks{Accounts: f.identity, Buyers: f.buyer, Stores: f.stores}, Contacts: f.contacts, Locales: f.identity,
 		Registry: testRegistry{}, Sources: f.module.app, Push: hook, Mail: beforeMail(hook), Suppression: suppress.NewHasher(testSuppressionKeys), Now: time.Now,
 	})
 }
@@ -787,7 +787,7 @@ func TestAnnouncementPushIsDeliveredWithTheAnnouncementText(t *testing.T) {
 	}
 	push := fcm.NewFake(nil)
 	svc := deliver.New(deliver.Deps{
-		DB: f.db, Locks: intake.Locks{Accounts: f.identity, Buyers: f.buyers, Stores: f.stores}, Contacts: &fakeContacts{m: map[int64]identity.ContactEmail{}},
+		DB: f.db, Checks: intake.Checks{Accounts: f.identity, Buyers: f.buyers, Stores: f.stores}, Contacts: &fakeContacts{m: map[int64]identity.ContactEmail{}},
 		Locales: f.identity, Registry: registry.Registry{}, Sources: f.inbox, Push: push, Mail: resend.NewFake(nil), Now: time.Now,
 	})
 	if err := svc.Deliver(context.Background(), id, false); err != nil {

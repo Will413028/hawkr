@@ -30,8 +30,8 @@ func (s Service) PreviewCheckout(ctx context.Context, in CheckoutInput) (model.Q
 		return model.QuoteCheckout{}, errors.New("quote：Service.Buyers、Stores 必填：預覽與接受用同一個判斷")
 	}
 	var out model.QuoteCheckout
-	err := s.DB.InTx(ctx, func(ctx context.Context) error {
-		j, err := s.judge(ctx, store.New(s.DB.Conn(ctx)), judgeInput{
+	err := s.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
+		j, err := s.judge(ctx, store.New(s.DB.Conn(ctx)), readFacts{s}, judgeInput{
 			BuyerID: in.BuyerID, RequestID: in.RequestID, ResponseID: in.ResponseID, Version: in.ExpectedVersion,
 			Now: s.Now().UTC().Truncate(time.Microsecond),
 		})

@@ -137,14 +137,10 @@ func (s *Service) LockOpen(ctx context.Context, storeIDs []int64) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("seller：LockOpen 必須在 transaction 內呼叫")
 	}
-	ids := slices.Compact(slices.Sorted(slices.Values(storeIDs)))
 	q := store.New(s.d.DB.Conn(ctx))
-	rows, err := q.StoresByIDs(ctx, ids)
+	ids, rows, err := listedStores(ctx, q, storeIDs)
 	if err != nil {
 		return err
-	}
-	if len(rows) != len(ids) {
-		return apperr.ForUser(apperr.KindNotFound, text.StoreNotFound(uitext.LocaleFrom(ctx)))
 	}
 	order := make([]model.StoreAccount, len(rows))
 	for i, r := range rows {
@@ -156,6 +152,33 @@ func (s *Service) LockOpen(ctx context.Context, storeIDs []int64) error {
 			return model.Error(ctx, err)
 		}
 	}
+	return s.judgeOpen(ctx, ids)
+}
+
+func (s *Service) RequireOpen(ctx context.Context, storeIDs []int64) error {
+	if err := model.Positive(storeIDs...); err != nil {
+		return err
+	}
+	ids, _, err := listedStores(ctx, store.New(s.d.DB.Conn(ctx)), storeIDs)
+	if err != nil {
+		return err
+	}
+	return s.judgeOpen(ctx, ids)
+}
+
+func listedStores(ctx context.Context, q *store.Queries, storeIDs []int64) ([]int64, []store.SellerStore, error) {
+	ids := slices.Compact(slices.Sorted(slices.Values(storeIDs)))
+	rows, err := q.StoresByIDs(ctx, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(rows) != len(ids) {
+		return nil, nil, apperr.ForUser(apperr.KindNotFound, text.StoreNotFound(uitext.LocaleFrom(ctx)))
+	}
+	return ids, rows, nil
+}
+
+func (s *Service) judgeOpen(ctx context.Context, ids []int64) error {
 	open, err := s.exposed(ctx, ids)
 	if err != nil {
 		return err

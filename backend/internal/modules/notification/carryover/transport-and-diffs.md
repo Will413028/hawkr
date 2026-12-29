@@ -29,7 +29,7 @@
 
 - 意圖冪等鍵＝型別名稱＋事件來源身分，由 `intents_idempotency_key_key` 與 `InsertIntent` 的 `ON CONFLICT` 保證；同一事件投遞兩次只有一個意圖、一個 job。守門：`TestSameEventTwiceMakesOneIntentAndOneInboxRow`。
 - 同步訂閱者只准呼叫 `Accept`，`Accept` 只准插意圖列與排 job；刪帳號的裝置 token 同步刪除訂閱者登記在 `subscribers_test.go` 的 `tokenPurgeSubscribers`。守門：`TestSynchronousSubscribersOnlyAccept`、`TestAcceptOnlyInsertsTheIntentAndEnqueues`。
-- 寫收件匣與投遞紀錄的 transaction 先以共享鎖鎖 identity 帳號列（`identity.ShareLockAccount`，`FOR SHARE`：只要帳號 commit 前不被刪，多個 worker 不互相等）、再碰 notification 的列（`platform/lockorder`）；帳號已刪除的意圖不寫任何列。守門：`TestIntentArrivingAfterAccountDeletionWritesNothing` 與 integration 測試的 lockorder checker。
+- 寫收件匣與投遞紀錄的 transaction 不上鎖讀收件人狀態（`intake.CheckRecipient`）；帳號已刪除的意圖不寫任何列，檢查後才刪的由 `departed_sweep` 清。守門：`TestIntentArrivingAfterAccountDeletionWritesNothing`、`departed_race_integration_test.go`。
 - 偏好：不可關（`model.Disableable`）的渠道忽略覆寫列；可關的看覆寫列，沒有列就是預設開。自我略過比的是帳號（actor 帳號 ID 與收件帳號 ID），不是店或買家 ID。守門：`TestPreferencesDisableOnlyDisableableCategories`、`TestSelfNotificationIsSkipped`。
 - 收件匣的聚合：有聚合鍵的型別，同一個收件人（含 store_id）未讀的同鍵列合併（actor 取聯集；參數只在來源事件時間 `occurred_at` 不早於該列目前的事件時才換，與 job 處理順序無關），已讀之後另開一列；聚合鍵與冪等鍵一樣以型別名稱為前綴，超過 200 字元改存 `<型別>:sha256`。worker 重試靠連結表 `inbox_item_intents`（意圖主鍵）判斷已寫過，合併進去的列之後被讀過也不會重複建列。守門：`TestUnreadNotificationsWithTheSameAggregationKeyMerge`、`TestRetryOfAMergedIntentDoesNotCreateARowAfterTheRowWasRead`、`TestMergeKeepsTheParamsOfTheNewerEventRegardlessOfProcessingOrder`、`TestSameRawAggregationKeyOfTwoTypesStaysTwoRows`、`TestLongKeysAreHashedToFit`。
 - 收件人由型別的 `Recipient(參數)` 取出：事件的對象帳號與（STORE 受眾的）店 ID 在建立意圖時就寫進參數快照，worker 不再向 seller 讀「帳號目前的店」（事件發生當下的店才是收件人，之後換店不會改道）；`registry.Validate` 要求 STORE 一定有 store_id、BUYER 一定沒有。
@@ -41,14 +41,14 @@
 |---|---|---|---|
 | FCM HTTP v1 adapter（`platform/fcm`，net/http 加 oauth2，只停用 UNREGISTERED、SENDER_ID_MISMATCH 的 token） | 要推播到 iOS；Android 不沿用 | 成立 | 不用舊服務的 Firebase Admin SDK（`firebase.google.com/go/v4`，只在舊 notification-service 的 go.mod）：單體的 `backend/go.mod` 沒有它，依賴規則要求新增依賴逐版同意，而 HTTP v1 的送出與 oauth2 取 token（`golang.org/x/oauth2` 已在依賴內）只有一個端點。HTTP v1 一個請求只送一個 token（以 16 個並行送出），舊 SDK multicast 的 500 上限在這裡不是 API 限制，`MaxBatch = 500` 只是單次呼叫的批次大小與並行的邊界，不是「FCM 官方限制」（原盤點 §4#4 與缺陷 #26 的措辭更正）。重新評估條件：Admin SDK 因其他需求進入依賴時改用 SDK。不重試，結果分已送出、token 失效、暫時、永久、憑證錯誤，重試與停用由渠道 job 決定 |
 | Resend adapter（`platform/resend`）與 Svix 簽章驗證 | 交易 email 與退信、投訴回報 | 成立 | 只回暫時性或永久性；冪等鍵用投遞紀錄 ID，job 當在送出後、寫回前時重試不重寄 |
-| 渠道 job 三階段（鎖收件人準備、transaction 外呼叫 provider、再鎖一次記結果） | 單體規則 5（provider 不在 transaction 內）與 R1-4（清除後才執行的待送 job 不得寫回文字） | 成立 | 送出前收件人已不在：永久失敗不寫文字；送出後才不在：記已送出、不留文字 |
+| 渠道 job 三階段（檢查收件人並準備、transaction 外呼叫 provider、再檢查一次記結果） | 單體規則 5（provider 不在 transaction 內）與 R1-4（清除後才執行的待送 job 不得寫回文字） | 成立 | 送出前收件人已不在：永久失敗不寫文字；送出後才不在：記已送出、不留文字 |
 | `email_suppressions` | 寄給永久退信與投訴的位址會傷寄件網域信譽 | 成立（真實寄信延後到買網域，表與 webhook 先建） | D22：只存正規化位址的 HMAC-SHA256（`EMAIL_SUPPRESSION_HMAC_KEY`，輪替期間加 `_PREVIOUS` 一起查）、原因（`HARD_BOUNCE`、`COMPLAINT`）與時間，無明文位址、無限期保留；暫時與未定的退信不進名單；管理員只能經內部方法 `RemoveEmailSuppression` 移除 `HARD_BOUNCE`，投訴不可移除，投訴會把退信列升級成 `COMPLAINT`；webhook 驗簽後把事件縮成「原因加位址雜湊」才寫 `platform/inbox`（payload 從不含位址），inbox 依 `purge_after` 清除已處理的列；沒有密鑰時 dev 用固定 dev 密鑰、其他環境啟動失敗，email job 沒有密鑰不寄（守門：`TestSuppressionKeepsNoPlainAddressAnywhere`、`TestHardBounceIsRemovableButComplaintIsNot`、`TestSuppressedAddressIsNotEmailed`、`TestSuppressionKeysConfig`） |
 | 停權、刪帳號的 token 同步刪除訂閱者 | 通知 ADR 決策 4：之後不能再有推播送到該帳號的裝置 | 刪帳號成立；停權不成立：同交易刪除與全域鎖順序相反，且沒有「停權當下就停止推播」的需求 | 刪帳號用結構測試白名單，只准刪 token；停權只排 job（ADR `docs/adr/2026-12-27-suspension-push-token-purge-in-background.md`） |
 | 每日 60 天 token 清除 | App 每次啟動重新註冊，60 天沒註冊視為不用 | 成立 | `purge.StaleTokenDays` |
 
 渠道 job 的不變量（守門測試在 `deliver_integration_test.go`、`suppression_integration_test.go`）：
 
-- 三階段：transaction 內以 `intake.LockRecipient` 鎖收件人、依帳號 `preferred_locale` 組字、取 token 或已驗證信箱並查 suppression；transaction 外呼叫 provider；再鎖一次收件人並記結果。暫時性錯誤回錯誤讓 River 重試，最後一次嘗試改記永久失敗；推播至少一個 token 收下就算已送出。
+- 三階段：transaction 內以 `intake.CheckRecipient` 檢查收件人、依帳號 `preferred_locale` 組字、取 token 或已驗證信箱並查 suppression；transaction 外呼叫 provider；再檢查一次收件人並記結果。暫時性錯誤回錯誤讓 River 重試，最後一次嘗試改記永久失敗；推播至少一個 token 收下就算已送出。
 - 送達保證：推播是 at-least-once（FCM 沒有冪等鍵；送出到定案之間程序死掉、或送到一半 ctx 取消而沒有任何 token 收下，重試會再推）；email 以投遞紀錄 ID 當 Resend 的 `Idempotency-Key`，不重複寄。送到一半取消但已有 token 收下時，`fcm.Send` 回傳部分結果、其餘記暫時性失敗，job 先定案 SENT；有 token 收下後先定案再刪失效 token，刪除失敗只記 log（`TestTokenDeleteFailureAfterASuccessfulPushStillSettlesSent`）。
 - provider 金鑰被拒（FCM 401、403、`THIRD_PARTY_AUTH_ERROR`；Resend 401、403）是設定問題：log error 並重試，不記永久失敗。Resend 409 依錯誤名稱分：`concurrent_idempotent_requests` 暫時性、`invalid_idempotent_request` 永久。
 - provider 替身只在 dev 環境（`requireDevEnvironment`）選得到；沒有設定 FCM 或 Resend 且不是 dev 環境時啟動失敗（`TestNotificationProviderFakesOnlyInDevEnvironment`），替身的假成功不會把正式環境的投遞標成 SENT。

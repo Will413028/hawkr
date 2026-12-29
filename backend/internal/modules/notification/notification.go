@@ -79,7 +79,7 @@ func newModule(d ports, reg app.Registry) *Module {
 	}
 	appSvc := app.New(app.Deps{DB: d.DB, Accounts: d.Identity, Registry: reg, Signals: dbSignals{d.DB}, StoreCodes: d.StoreCodes, Now: d.Now, Logger: d.Logger})
 	hub := stream.NewHub(inboxReader(appSvc), d.Logger, d.Now)
-	locks := intake.Locks{Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller}
+	checks := intake.Checks{Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller}
 	hasher := suppress.NewHasher(d.SuppressionKeys)
 	return &Module{
 		intake: intake.New(intake.Deps{
@@ -90,11 +90,11 @@ func newModule(d ports, reg app.Registry) *Module {
 		purge: purge.New(purge.Deps{Preservation: d.Preservation, DB: d.DB, Accounts: d.Identity, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger, Erasable: erasableBy(d.Identity), StoreAccounts: d.StoreAccounts}),
 		app:   appSvc,
 		announce: announce.New(announce.Deps{
-			DB: d.DB, Locks: intake.Locks{Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller}, Directory: d.Directory,
+			DB: d.DB, Checks: intake.Checks{Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller}, Directory: d.Directory,
 			Audit: adminaudit.New(d.DB, d.Now), Signals: dbSignals{d.DB}, Jobs: d.Jobs, Now: d.Now, NewID: d.NewID, Logger: d.Logger,
 		}),
 		deliver: deliver.New(deliver.Deps{
-			DB: d.DB, Locks: locks, Contacts: d.Contacts, Locales: d.Locales, Registry: reg, Validity: d.Validity, Sources: appSvc,
+			DB: d.DB, Checks: checks, Contacts: d.Contacts, Locales: d.Locales, Registry: reg, Validity: d.Validity, Sources: appSvc,
 			Push: d.Push, ImageURL: d.ImageURL, Mail: d.Mail, Suppression: hasher, Now: d.Now, Logger: d.Logger,
 		}),
 		reach:    reach.New(reach.Deps{DB: d.DB, Audit: adminaudit.New(d.DB, d.Now), Jobs: d.Jobs, Registry: reg, Now: d.Now, NewID: d.NewID}),

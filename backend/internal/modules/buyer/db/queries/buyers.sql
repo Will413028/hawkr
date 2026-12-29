@@ -31,6 +31,11 @@ FROM buyer.buyers
 WHERE buyer_id = $1
 FOR KEY SHARE;
 
+-- name: BuyerStateByAccount :one
+SELECT status, pii_cleared_at
+FROM buyer.buyers
+WHERE account_id = $1;
+
 -- name: LockBuyerSharedByAccount :one
 SELECT status, pii_cleared_at
 FROM buyer.buyers

@@ -84,7 +84,7 @@
 | 冪等重送的比對 | 重送不被判成已提交 | 成立 | 先於出版本、停止寫入與版本檢查 | 比對 `quote.PayloadHash`（`rfqhash.SellerResponse`，A9-D36）；數量正規化成三位小數、時間取 UTC 微秒，送出時算的 hash 才等於讀回來算的 |
 | `publication_version`、`expected_publication_version` | 重發 | 否：沒有重發，版本恆為 1 | 日後有重發才有意義 | 先留（契約欄位）；目前只有 `expected_seller_facing_payload_hash` 實際有效，版本檢查只是形式 |
 | 賣家可見內容的 hash 取法 | 與買家端同一份 | 成立 | `rfq.SellerFacingOf`（純函式，不載入受眾名單） | 賣家端與 `compile` 共用，不另寫一份 |
-| 賣家能力檢查 | 停權的店不能回價 | 成立 | 模組內 `seller.Authorize`（`CAP_MARKETING`），handler 只推導店家 | 讀取在查詢前，寫入在 transaction 內鎖店家列後讀店家此刻狀態；宣告表 `httpapi/sellerprocurement/declaration.go` |
+| 賣家能力檢查 | 停權的店不能回價 | 成立 | 模組內 `seller.Authorize`（`CAP_MARKETING`），handler 只推導店家 | 讀取在查詢前，寫入在 transaction 內不上鎖讀店家此刻狀態（與停權不互斥，接受時 `LockOpen` 擋）；宣告表 `httpapi/sellerprocurement/declaration.go` |
 
 ## 發布時的店家檢查與建單的沿用盤點（A9-3c-3、A9-3c-4，A9-D45(1)(4)、A9-D19 S6）
 

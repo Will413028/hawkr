@@ -436,6 +436,8 @@ type openBuyers struct{}
 
 func (openBuyers) LockNotClosed(context.Context, int64) error { return nil }
 
+func (openBuyers) RequireActive(context.Context, int64) error { return nil }
+
 func (openBuyers) LockActive(context.Context, int64) error { return nil }
 
 func (openBuyers) RequireUnrestricted(context.Context, int64) error { return nil }

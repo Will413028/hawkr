@@ -27,11 +27,13 @@ const (
 )
 
 type Buyers interface {
+	RequireActive(ctx context.Context, buyerID int64) error
 	LockActive(ctx context.Context, buyerID int64) error
 	RequireUnrestricted(ctx context.Context, buyerID int64) error
 }
 
 type Stores interface {
+	RequireOpen(ctx context.Context, storeIDs []int64) error
 	LockOpen(ctx context.Context, storeIDs []int64) error
 }
 

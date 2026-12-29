@@ -351,13 +351,13 @@
   - 消費端：`module-map.csv` 的 `lock` 列；`rg -n "LockAccount|LockActive|LockNotClosed|LockNotRetired|LockOpen|LockForDeletion|LockProduct|LockStore" backend/internal/modules`
   - 驗收：每個拿掉鎖的呼叫點有一個測試：父列退場後才提交的子列不會被看到，或被清掉。鎖順序測試與執行期追蹤綠。mutation：拿掉其中一個退場清理要失敗。
   - 停止條件：某個呼叫點拿掉鎖後會留下看得到的殘留列而且清不掉，該點保留鎖並記進清單。
-  - 每個呼叫點拿掉鎖之前先答三件事，寫進該子步驟的 brief：讀取是否已濾掉退場的一方；晚寫入的列由哪個定期工作清、多久一次；鎖除了檢查狀態還有沒有替別的寫入排隊。三件都有答案才拿掉。買家鎖另和「建立買家限制」互斥：拿掉後，與限制同時送出的最後一筆會成立，接受（等同早幾毫秒送出）。
+  - 每個呼叫點拿掉鎖之前先答三件事，寫進該子步驟的 brief：讀取是否已濾掉退場的一方；晚寫入的列由哪個定期工作清、多久一次；鎖除了檢查狀態還有沒有替別的寫入排隊。三件都有答案才拿掉。買家鎖另和「建立買家限制」互斥：拿掉後，與限制同時送出的最後一筆會成立，接受（等同早幾毫秒送出）。`procurement` 賣家側的店家鎖同樣和店家停權、關閉互斥：拿掉後，能力檢查通過、與停權同時送出的最後一筆回價、撤回或婉拒會成立，接受（同一個理由；接受報價時 `LockOpen` 仍擋，不會成交）。
   - 開工設計審查（2026-12-30）更正 `module-map.csv` 的 `lock` 快照：`cart`、`catalog` 的補掃早已存在；`crm` 標籤靠既有的 advisory lock 排隊，不需要新機制；`notification` 補掃已不上鎖；`procurement` 退場店家的回價本來就保留、接受時會擋，不新增 `StoreRetired` 訂閱；`review` 評分重算由佇列按商品排隊，直接刪 `catalog.LockProduct`，不搬進 `catalog`（會多一條反向呼叫）。
   - 子步驟（各自一次派工、審查與 CI；一個最多 5 個模組；每步同步模組規格、`AGENTS.md` 與守門測試）：
-    - [ ] 12-1 讀取過濾與補掃都已具備，直接拿掉：`review`（送出評價、評分重算）、`crm`、`im`、`assistant`、`cart`。
+    - [x] 12-1 讀取過濾與補掃都已具備，直接拿掉：`review`（送出評價、評分重算）、`crm`、`im`、`assistant`、`cart`。
     - [ ] 12-2 `catalog` 建立商品、`notification` 收件人與偏好、`imageai` 刪除額度、`procurement` 賣家側回價與結帳預覽改成不上鎖的讀取。
     - [ ] 12-3 殘留清不掉或看得到的（被擋於：D23）：`social` 買家寫入、`notification` 裝置 token、`procurement` 買家側送出與發布詢價、`imageai` 用量與額度。
-    - [ ] 12-4 從程式列舉「匯出而且會鎖列的方法」與呼叫者並全部歸類（含 `coupon` 領券與發放、`moderation` 買家處分、`seller` 開店），arch 測試限定呼叫者；重量單一交易鎖到幾個模組。`lockorder` 只在找到具體倒置時才改：它必須列出依賴表的每個模組，不會因此縮短。
+    - [ ] 12-4 從程式列舉「匯出而且會鎖列的方法」與呼叫者並全部歸類（含 `coupon` 領券與發放、`moderation` 買家處分、`seller` 開店），arch 測試限定呼叫者；重量單一交易鎖到幾個模組。同時列舉讀 `retention.Gate` 後刪除或清除的每一處，核對讀保留之前是否已鎖住被保留的店家或帳號列（ADR `docs/adr/2026-12-24-moderation-winddown-restrictions-and-screening.md`），缺的補上；已知 `notification.retention_sweep` 與多位收件人共用的意圖沒有鎖其他收件人的帳號。`lockorder` 只在找到具體倒置時才改：它必須列出依賴表的每個模組，不會因此縮短。
 - [ ] **13. 買家端 RPC 的擁有權宣告**（被擋於：無；可和 9–12 平行）
   - 範圍：（新）每支買家端 RPC 宣告「公開／本人／擁有某資源」之一，缺宣告時單體不能啟動；約 15 種解析函式收成一個；宣告為「擁有某資源」的每支 RPC 都要有「別人的 ID 會被拒絕」的測試，由一個測試比對宣告表與測試清單。
   - 消費端：`rg -n "rpc\.RequireAccount|CurrentBuyerID" backend/internal/httpapi`
@@ -435,7 +435,7 @@
 | 11b 重複違規內容分級 | 完成 | 本機檢查全過。`/code-review` 兩輪：第一輪 3 個發現（blocking 0）全修，存檔比對改設計後再審一輪，0 個發現。CI 的 integration 全過；存檔時間 95 百分位的增加：商品 2.0 毫秒、貼文 2.0 毫秒（門檻 50）。58 份受影響的 mutation 清單在 `59f6dbc2d` 全過，之後改到的 3 份在 `4c4d5c8f1` 重跑全過 | 高信心門檻的誤判率要用真實圖片量，上線前做 | `ba1049118`、`669ddcaba`、`59f6dbc2d`、`4c4d5c8f1` |
 | 11c 違規樣本由管理員選定 | 完成 | 開工設計審查 15 個發現（blocking 0），改進 11c-1 或寫回 11c-2、11c-3，1 個列成 D22（已決）。11c-1：單元測試、lint、vet、integration 編譯、admin 與 website 檢查；`/code-review` 一輪 2 個發現皆已修；CI 通過（integration `65e7303be`、mutation `9e8304d4f`、iOS 與前端 `879f3c0b0`） ；11c-2：本機檢查全過，`/code-review` 一輪 8 個發現皆已修；CI 通過（integration `f5b23b04c`；mutation 三份清單 55 個被抓到、0 個存活，1 個因型別改變編譯不過，已改寫待重跑） | 11c-3：`/code-review` 一輪 10 個發現皆已修，CI 通過（integration `1739f6bad`、mutation `5d9a6ae7a`）；iOS 的 CI 分不到 macOS 機器，`make -C ios check` 在本機通過（`1739f6bad`），UI 測試未跑；完成前設計審查 12 個發現（blocking 1）皆已修，CI 通過（integration `efce4ef28`、mutation `394676dc0`）；11c-1～11c-3 的畫面未在瀏覽器看過 | |
 | 11d 買家看得到才通知 | 完成 | 本機 20 項檢查；`/code-review` 3 個發現（blocking 0）：修 2、照原規則寫進 ADR 並補測試 1 | 回填 migration 沒在有資料的庫上跑過 | CI `366fdeda9`：integration 通過，mutation 本次改到的 5 份與另跑的 2 份全過 |
-| 12 鎖分級與重排 | 12-1 程式完成，待 CI；12-3 等 D23 | 開工設計審查 13 個發現（blocking 3）：12 個改進計畫、1 個（鎖的分級標準）列成 D23 交 Will。12-1：本機 20 項檢查；`/code-review` 1 個發現已修（失去租約的佇列工作改成回復寫入） | 12-1 的 integration 與 mutation 由 CI 跑 | |
+| 12 鎖分級與重排 | 12-1 完成；12-2 程式完成，待 CI；12-3 等 D23 | 開工設計審查 13 個發現（blocking 3）：12 個改進計畫、1 個（鎖的分級標準）列成 D23 交 Will。12-1：本機 20 項檢查；`/code-review` 1 個發現已修（失去租約的佇列工作改成回復寫入）；CI `52664d13c` integration 通過，mutation 自動 5 份與加跑 6 份無存活。12-2：主 session 審查 1 個發現已修（清除前沒鎖帳號就讀依法保留，違反 ADR 2026-12-24），`/code-review` 1 個發現已修（兩個競態測試太早觸發） | 12-2 的 integration 與 mutation 由 CI 跑 | |
 | 13 買家端擁有權宣告 | 未開始 | | | |
 | 14 階段 C 寫成自己的計畫 | 未開始 | | | |
 | 15 部署產物 | 未開始 | | | |
