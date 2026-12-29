@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 184 份 ADR：現行有效 152 份、已取代 32 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 185 份 ADR：現行有效 153 份、已取代 32 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -161,6 +161,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-29 | [判錯的違規樣本：停用而不刪除，並記住這張圖沒有問題](2026-12-29-wrong-samples-are-disabled-with-memory.md) |  |
 | 2026-12-29 | [重貼的違規內容：存檔時同步比對，只扣住高信心的，覆核沿用現有待審](2026-12-29-hold-high-confidence-reposts-at-save.md) |  |
 | 2026-12-29 | [違規樣本由管理員選定；判錯就移除整張圖；買家看得到才通知](2026-12-29-curated-violation-samples.md) |  |
 | 2026-12-23 | [店主與代行共用一套發文流程，建立貼文時可直接排程，刪除貼文可另行授權代行](2026-12-23-post-composer-shared-schedule-on-create.md) |  |
