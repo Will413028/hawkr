@@ -295,8 +295,10 @@ func TestAMatchReviewKnowsTheSnapshotOfTheContentItsSampleCameFrom(t *testing.T)
 	f := setupSanctions(t)
 	ctx := context.Background()
 	_, store := f.open(t)
-	root := f.contentMatchRoot(t, store.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
+	source := contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}
+	root := f.contentMatchRoot(t, store.StoreID, source, policy.Spam, SeverityLow)
 	candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
+	candidate.ContentKind, candidate.ContentID = source.Kind, source.ID
 	assessed, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: store.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate, PDQDistance: 17})
 	must(t, err)
 	snapshot := uuid.NewV7()
