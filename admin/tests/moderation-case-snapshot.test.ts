@@ -108,11 +108,7 @@ const otherKinds = [
 		},
 		"回覆內文",
 	],
-	[
-		"買家",
-		{ case: "buyer", value: { displayName: "小明", avatar: "" } },
-		"小明",
-	],
+	["買家", { case: "buyer", value: { displayName: "小明" } }, "小明"],
 	[
 		"社群",
 		{

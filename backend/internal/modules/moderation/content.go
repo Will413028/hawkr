@@ -2,12 +2,15 @@ package moderation
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
@@ -107,4 +110,39 @@ func (o orderEvidence) ExtendOrderEvidence(ctx context.Context, hold contentacti
 
 func (o orderEvidence) ReleaseOrderEvidence(ctx context.Context, orderID uuid.UUID) error {
 	return o.catalog.ReleaseOrderEvidence(ctx, orderID)
+}
+
+type snapshotImages struct {
+	social  *social.Module
+	review  *review.Module
+	im      *im.Module
+	catalog *catalog.Module
+	buyer   *buyer.Module
+	seller  *seller.Module
+}
+
+func (o snapshotImages) SnapshotImageIDs(ctx context.Context, ownerKind string, snapshotID uuid.UUID) ([]uuid.UUID, error) {
+	ids := []uuid.UUID{snapshotID}
+	switch contentkind.EvidenceOwnerKind(ownerKind) {
+	case contentkind.EvidenceOwnerSocial:
+		return imagesOfFirst(o.social.EvidenceSnapshotsByIDs(ctx, ids))
+	case contentkind.EvidenceOwnerReview:
+		return imagesOfFirst(o.review.EvidenceSnapshotsByIDs(ctx, ids))
+	case contentkind.EvidenceOwnerIM:
+		return imagesOfFirst(o.im.EvidenceSnapshotsByIDs(ctx, ids))
+	case contentkind.EvidenceOwnerCatalog:
+		return imagesOfFirst(o.catalog.EvidenceSnapshotsByIDs(ctx, ids))
+	case "BUYER":
+		return imagesOfFirst(o.buyer.EvidenceSnapshotsByIDs(ctx, ids))
+	case "SELLER":
+		return imagesOfFirst(o.seller.EvidenceSnapshotsByIDs(ctx, ids))
+	}
+	return nil, fmt.Errorf("moderation: unknown evidence owner kind %q", ownerKind)
+}
+
+func imagesOfFirst[T interface{ SecureImageIDs() []uuid.UUID }](snapshots []T, err error) ([]uuid.UUID, error) {
+	if err != nil || len(snapshots) == 0 {
+		return nil, err
+	}
+	return snapshots[0].SecureImageIDs(), nil
 }

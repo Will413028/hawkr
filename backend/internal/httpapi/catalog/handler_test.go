@@ -760,6 +760,7 @@ func TestAdminGetEvidenceSnapshotReturnsTypedSnapshot(t *testing.T) {
 				{Kind: catalog.BlockParagraph, Text: "描述"},
 				{Kind: catalog.BlockList, Items: []string{"項目"}},
 				{Kind: catalog.BlockTable, Rows: [][]string{{"欄位"}}},
+				{Kind: catalog.BlockImage, Image: &catalog.EvidenceSnapshotImage{OriginalAssetID: originalID, SecureAssetID: secureID}},
 			},
 			Axes:     []catalog.EvidenceSnapshotAxis{{Name: "顏色", Values: []string{"紅"}}},
 			Skus:     []catalog.EvidenceSnapshotSKU{{Option1: "紅", Price: 200, CompareAtPrice: &compareAt}},
@@ -776,8 +777,12 @@ func TestAdminGetEvidenceSnapshotReturnsTypedSnapshot(t *testing.T) {
 	if snapshot.GetSnapshotId() != snapshotID.String() || snapshot.GetProductId() != productID.String() || snapshot.GetStoreId() != rpc.FormatID(callerStore) || snapshot.GetContentVersion() != 9 || !snapshot.GetCapturedAt().AsTime().Equal(fixedNow) {
 		t.Fatalf("快照中繼資料錯誤：%+v", snapshot)
 	}
-	if snapshot.GetTitle() != "凍結標題" || snapshot.GetCategoryId() != categoryID.String() || snapshot.GetMinPrice().GetUnits() != 100 || snapshot.GetMaxPrice().GetUnits() != 200 || len(snapshot.GetGallery()) != 1 || snapshot.GetGallery()[0].GetOriginalAssetId() != originalID.String() || snapshot.GetGallery()[0].GetSecureAssetId() != secureID.String() || snapshot.GetGallery()[0].GetAlt() != "封面" || len(snapshot.GetDescription()) != 3 || snapshot.GetDescription()[0].GetParagraph() != "描述" || snapshot.GetDescription()[1].GetBulletList().GetItems()[0] != "項目" || snapshot.GetDescription()[2].GetTable().GetRows()[0].GetCells()[0] != "欄位" || len(snapshot.GetAxes()) != 1 || snapshot.GetAxes()[0].GetValues()[0] != "紅" || len(snapshot.GetSkus()) != 1 || snapshot.GetSkus()[0].GetCompareAtPrice().GetUnits() != compareAt || len(snapshot.GetHashtags()) != 1 || snapshot.GetHashtags()[0].GetDisplay() != "標籤" {
+	if snapshot.GetTitle() != "凍結標題" || snapshot.GetCategoryId() != categoryID.String() || snapshot.GetMinPrice().GetUnits() != 100 || snapshot.GetMaxPrice().GetUnits() != 200 || len(snapshot.GetGallery()) != 1 || snapshot.GetGallery()[0].GetOriginalAssetId() != originalID.String() || snapshot.GetGallery()[0].GetSecureAssetId() != secureID.String() || snapshot.GetGallery()[0].GetAlt() != "封面" || len(snapshot.GetDescription()) != 4 || snapshot.GetDescription()[0].GetParagraph() != "描述" || snapshot.GetDescription()[1].GetBulletList().GetItems()[0] != "項目" || snapshot.GetDescription()[2].GetTable().GetRows()[0].GetCells()[0] != "欄位" || len(snapshot.GetAxes()) != 1 || snapshot.GetAxes()[0].GetValues()[0] != "紅" || len(snapshot.GetSkus()) != 1 || snapshot.GetSkus()[0].GetCompareAtPrice().GetUnits() != compareAt || len(snapshot.GetHashtags()) != 1 || snapshot.GetHashtags()[0].GetDisplay() != "標籤" {
 		t.Fatalf("快照內容錯誤：%+v", snapshot)
+	}
+	image := snapshot.GetDescription()[3].GetImage()
+	if image.GetSecureAssetId() != secureID.String() || image.GetViewUri() != "" || snapshot.GetGallery()[0].GetViewUri() != "" {
+		t.Fatalf("處置流程以外的快照不給圖片網址：%+v", snapshot)
 	}
 }
 

@@ -51,13 +51,12 @@ func (k MeasureKind) HasEndTime() bool { return k == MeasureSuspension || k == M
 type SnapshotState string
 
 const (
-	SnapshotCaptured  SnapshotState = "CAPTURED"
-	SnapshotCleared   SnapshotState = "CLEARED"
-	SnapshotOwnerHeld SnapshotState = "OWNER_HELD"
+	SnapshotCaptured SnapshotState = "CAPTURED"
+	SnapshotCleared  SnapshotState = "CLEARED"
 )
 
 func SnapshotStateValues() []SnapshotState {
-	return []SnapshotState{SnapshotCaptured, SnapshotCleared, SnapshotOwnerHeld}
+	return []SnapshotState{SnapshotCaptured, SnapshotCleared}
 }
 
 const ExcerptRunes = 120
@@ -982,6 +981,7 @@ type MatchReview struct {
 	ContentID        uuid.UUID
 	MeasureID        *uuid.UUID
 	EvidenceRef      *contentkind.EvidenceSnapshotRef
+	EntryEvidenceRef *contentkind.EvidenceSnapshotRef
 	PDQDistance      int16
 	TitleJaccard     float64
 	OpenedAt         time.Time

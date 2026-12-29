@@ -20,9 +20,9 @@ import {
 
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
+import { documentSrc } from "@/lib/document-src";
 import { AdminError } from "@/lib/error-text";
 import { unavailableLabels } from "@/lib/unavailability";
-import { documentSrc } from "../merchants/[id]/kyc-application";
 import {
 	fromLocalInput,
 	NOTE_MAX_LENGTH,

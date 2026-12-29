@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -317,6 +318,7 @@ type fileRoute struct {
 	pattern    string
 	handler    http.Handler
 	permission adminperm.Permission
+	tier       rateTier
 }
 
 func fileRoutes(deps Deps) []fileRoute {
@@ -366,6 +368,11 @@ func sellerFileRoutes(deps Deps) []fileRoute {
 		pattern:    httpmoderation.EvidenceInquiryRoute,
 		handler:    httpmoderation.NewAdminEvidence(deps.Moderation, moderation.EvidenceInquiry, deps.Logger),
 		permission: adminperm.ModerationCaseInquiryEvidenceGet,
+	}, {
+		pattern:    httpmoderation.EvidenceImageRoute,
+		handler:    httpmoderation.NewAdminEvidenceImage(deps.Moderation, deps.Logger),
+		permission: adminperm.ModerationEvidenceSnapshotImagesGet,
+		tier:       tierEvidenceImage,
 	}}
 }
 
@@ -400,7 +407,7 @@ func assemble(deps Deps, services []service, files ...fileRoute) (http.Handler, 
 		if err != nil {
 			return nil, err
 		}
-		mux.Handle(f.pattern, withFileRateLimit(limiter, h))
+		mux.Handle(f.pattern, withFileRateLimit(limiter, cmp.Or(f.tier, tierDefault), h))
 	}
 	if deps.WebLogin != nil {
 		for _, route := range deps.WebLogin.Routes() {
@@ -619,7 +626,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if err != nil {
 		return nil, err
 	}
-	contentSource := measurepb.NewContentSource(deps.Social, deps.IM, deps.Review)
+	contentSource := measurepb.NewContentSource(deps.Social, deps.IM, deps.Review, deps.Catalog)
 	sellerApp, err := httpseller.NewApp(deps.Seller, deps.Moderation, deps.Shipping, deps.Catalog, deps.Payment, deps.ClosingOrders, deps.Buyer, deps.Images, dashboard, stats, contentSource, deps.WebOrigin, blocking, deps.Delegation, deps.Idempotency, deps.Logger)
 	if err != nil {
 		return nil, err

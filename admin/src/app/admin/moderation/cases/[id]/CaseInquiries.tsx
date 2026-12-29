@@ -8,9 +8,9 @@ import {
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { Field, Section } from "@/app/admin/governance/DetailBits";
-import { documentSrc } from "@/app/admin/merchants/[id]/kyc-application";
 import { Button, DeadlineText, StatusBadge } from "@/components/UI";
 import { deadlineView } from "@/lib/deadline";
+import { documentSrc } from "@/lib/document-src";
 import { connectErrorText } from "@/lib/error-text";
 import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
 import { actorTimeText, timeText } from "../../case-snapshot";

@@ -219,6 +219,7 @@ func newModule(d ports, content measure.Content, evidence governance.OrderEviden
 		governance: governance.New(governance.Deps{
 			Preservation: d.Preservation,
 			DB:           d.DB, Events: d.Events, Audit: d.Audit, Media: d.Media, Identity: d.Identity, Stores: d.Seller, Now: d.Now, Evidence: evidence,
+			Snapshots: snapshotImages{social: d.Social, review: d.Review, im: d.IM, catalog: d.Catalog, buyer: d.Buyer, seller: d.Seller},
 		}),
 		report:    report.New(report.Deps{DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, Catalog: d.Catalog, Orders: d.Orders, Media: d.Media, NewID: d.NewID, Now: d.Now}),
 		handle:    handle.New(handle.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Catalog: d.Catalog, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyers: d.Buyer, Measures: measures, BuyerMeasures: buyers, Retain: retain.New(d.DB, d.Now, d.Preservation), Audit: d.Audit, Now: d.Now}),

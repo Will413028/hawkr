@@ -6,12 +6,16 @@ import {
 	ViolationStatus,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 
+import { ContentSnapshotState } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { commonSubjectKind } from "@hawkr/ui-text/keys";
 import Link from "next/link";
 import { DeadlineLine, StatusBadge } from "@/components/UI";
 import { formatDateTimeShort } from "@/lib/format";
 import { measureActorText } from "@/lib/measure-actor";
 import { policyCategoryText } from "@/lib/policy-category";
+import { staffTextOrUnknown } from "@/lib/ui-text";
 import { Field, Section } from "../../governance/DetailBits";
+import { EvidenceImages } from "../../governance/EvidenceImages";
 import {
 	endTimeText,
 	measureBasisText,
@@ -195,6 +199,25 @@ export function MeasureContentSection({ measure }: { measure: Measure }) {
 						</Link>
 					</Field>
 				)}
+				{measure.contents.map((ref) => (
+					<Field
+						key={`${ref.kind}-${ref.id}`}
+						label={`${staffTextOrUnknown(commonSubjectKind(ref.kind))} ${ref.id} 的圖片`}
+						fullWidth
+					>
+						{ref.snapshotState === ContentSnapshotState.CAPTURED ? (
+							<EvidenceImages
+								images={
+									measure.contentBodies.find(
+										(body) => body.kind === ref.kind && body.id === ref.id,
+									)?.images ?? []
+								}
+							/>
+						) : (
+							"快照已清除"
+						)}
+					</Field>
+				))}
 				{pastRequests.length > 0 && (
 					<Field label="請求" fullWidth>
 						<ul style={{ listStyle: "none", padding: 0, margin: 0 }}>

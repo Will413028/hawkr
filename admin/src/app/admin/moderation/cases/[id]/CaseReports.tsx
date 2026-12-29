@@ -7,8 +7,8 @@ import type {
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { Section } from "@/app/admin/governance/DetailBits";
-import { documentSrc } from "@/app/admin/merchants/[id]/kyc-application";
 import { Button, StatusBadge } from "@/components/UI";
+import { documentSrc } from "@/lib/document-src";
 import { connectErrorText } from "@/lib/error-text";
 import { EMPTY_PAGE_TEXT } from "@/lib/keyset-pages";
 import { policyCategoryText } from "@/lib/policy-category";

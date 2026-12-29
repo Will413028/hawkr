@@ -342,6 +342,15 @@ func (s *Service) getMatchReview(ctx context.Context, q *store.Queries, reviewID
 	result.PDQDistance = event.PDQDistance
 	result.TitleJaccard = event.TitleJaccard
 	result.CanResolve = result.Status == sanction.MatchReviewOpen
+	entryContents, err := q.MeasureContents(ctx, []uuid.UUID{event.EntryMeasureID})
+	if err != nil {
+		return sanction.MatchReview{}, err
+	}
+	for _, content := range entryContents {
+		if contentkind.Kind(content.ContentKind) == event.EntryContentKind && content.ContentID == event.EntryContentID {
+			result.EntryEvidenceRef = sanction.EvidenceRefOf(content.EvidenceOwnerKind, content.EvidenceSnapshotID)
+		}
+	}
 	if row.MeasureID != nil {
 		requests, err := q.RequestsByMeasures(ctx, []uuid.UUID{*row.MeasureID})
 		if err != nil {

@@ -29,6 +29,11 @@ type Deps struct {
 	Evidence     OrderEvidence
 	Now          func() time.Time
 	Preservation *preservation.Module
+	Snapshots    SnapshotImages
+}
+
+type SnapshotImages interface {
+	SnapshotImageIDs(ctx context.Context, ownerKind string, snapshotID uuid.UUID) ([]uuid.UUID, error)
 }
 
 type OrderEvidence interface {

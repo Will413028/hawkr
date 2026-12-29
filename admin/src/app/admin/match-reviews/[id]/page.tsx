@@ -22,6 +22,7 @@ import { formatDateTimeShort } from "@/lib/format";
 import { measureActorText } from "@/lib/measure-actor";
 import { staffTextOrUnknown } from "@/lib/ui-text";
 import { Field, Section } from "../../governance/DetailBits";
+import { EvidenceImages } from "../../governance/EvidenceImages";
 import {
 	buildConfirm,
 	buildRelease,
@@ -197,6 +198,25 @@ export default function MatchReviewDetailPage() {
 					{rows.map(([label, value]) => (
 						<Field key={label} label={label}>
 							{value}
+						</Field>
+					))}
+				</div>
+			</Section>
+
+			<Section id="match-review-snapshots" icon="description" title="快照圖片">
+				<div className="info-grid">
+					{(
+						[
+							["這件內容", review.contentSnapshot],
+							["命中樣本所在的內容", review.entrySnapshot],
+						] as const
+					).map(([label, snapshot]) => (
+						<Field key={label} label={label}>
+							{snapshot ? (
+								<EvidenceImages images={snapshot.images} />
+							) : (
+								"快照已清除"
+							)}
 						</Field>
 					))}
 				</div>

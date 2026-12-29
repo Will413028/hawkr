@@ -3,6 +3,7 @@ package governance
 import (
 	"context"
 	"errors"
+	"slices"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -54,7 +55,11 @@ func (s *Service) ReadEvidence(ctx context.Context, in sanction.ReadEvidenceInpu
 	if err != nil {
 		return sanction.FileContent{}, err
 	}
-	body, contentType, err := s.d.Media.ReadSecure(ctx, evidence.AssetID)
+	return s.readSecure(ctx, evidence.AssetID)
+}
+
+func (s *Service) readSecure(ctx context.Context, assetID uuid.UUID) (sanction.FileContent, error) {
+	body, contentType, err := s.d.Media.ReadSecure(ctx, assetID)
 	if err != nil {
 		if errors.Is(err, media.ErrNotSecure) || apperr.KindOf(err) != apperr.KindNotFound {
 			return sanction.FileContent{}, err
@@ -62,6 +67,47 @@ func (s *Service) ReadEvidence(ctx context.Context, in sanction.ReadEvidenceInpu
 		return sanction.FileContent{}, sanction.ErrFileMissing
 	}
 	return sanction.FileContent{Body: body, ContentType: contentType}, nil
+}
+
+func (s *Service) ReadSnapshotImage(ctx context.Context, in sanction.ReadSnapshotImageInput) (sanction.FileContent, error) {
+	if err := sanction.Positive(in.AdminID); err != nil {
+		return sanction.FileContent{}, err
+	}
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := store.New(s.d.DB.Conn(ctx))
+		owner, err := q.SnapshotEvidenceOwner(ctx, in.SnapshotID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errEvidenceNotFound(ctx)
+		}
+		if err != nil {
+			return err
+		}
+		ids, err := s.d.Snapshots.SnapshotImageIDs(ctx, owner, in.SnapshotID)
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(ids, in.AssetID) {
+			return errEvidenceNotFound(ctx)
+		}
+		return q.InsertSnapshotImageAccess(ctx, store.InsertSnapshotImageAccessParams{
+			AccessID: uuid.NewV7(), SnapshotOwnerKind: owner, SnapshotID: in.SnapshotID, AssetID: in.AssetID, AdminID: in.AdminID, Now: s.d.Now().UTC(),
+		})
+	})
+	if err != nil {
+		return sanction.FileContent{}, err
+	}
+	content, err := s.readSecure(ctx, in.AssetID)
+	if !errors.Is(err, sanction.ErrFileMissing) {
+		return content, err
+	}
+	status, statusErr := s.d.Media.CopyStatus(ctx, in.AssetID)
+	switch {
+	case statusErr != nil && !errors.Is(statusErr, media.ErrAssetNotFound):
+		return sanction.FileContent{}, statusErr
+	case statusErr == nil && status == media.CopyPending:
+		return sanction.FileContent{}, apperr.DeveloperOnly(apperr.KindUnavailable, "evidence image copy is still pending")
+	}
+	return sanction.FileContent{}, err
 }
 
 type evidenceRow struct {

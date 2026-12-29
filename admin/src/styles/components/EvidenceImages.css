@@ -1,0 +1,26 @@
+.evidence-images {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin: 8px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.evidence-images a {
+	display: block;
+	border: 1px solid var(--admin-border);
+	border-radius: var(--admin-radius-control);
+}
+
+.evidence-images img {
+	display: block;
+	width: 120px;
+	height: 120px;
+	object-fit: cover;
+	border-radius: var(--admin-radius-control);
+}
+
+.evidence-image-failed {
+	max-width: 240px;
+}

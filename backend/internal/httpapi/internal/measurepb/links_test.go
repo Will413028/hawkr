@@ -7,6 +7,7 @@ import (
 	"time"
 	"uuid"
 
+	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
@@ -39,6 +40,10 @@ func (f fakeLinks) MeasureEvidence(_ context.Context, _ []moderation.Measure, fu
 		*f.fullCalls = append(*f.fullCalls, full)
 	}
 	return f.evidence, nil
+}
+
+func (f fakeLinks) SnapshotEvidence(context.Context, []contentkind.EvidenceSnapshotRef) (map[uuid.UUID]Evidence, error) {
+	return nil, nil
 }
 
 var evidenceAuthoredAt = time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
@@ -112,11 +117,11 @@ func TestAdminDetailCarriesTheFullBodyAndListsOnlyTheExcerpt(t *testing.T) {
 	for range moderation.ExcerptRunes + 5 {
 		long += "字"
 	}
-	ev[EvidenceKey{MeasureID: m.ID, Kind: c.Kind, ID: c.ID}] = Evidence{State: moderation.SnapshotCaptured, Body: long, AuthoredAt: evidenceAuthoredAt, ImageCount: 1}
+	ev[EvidenceKey{MeasureID: m.ID, Kind: c.Kind, ID: c.ID}] = Evidence{State: moderation.SnapshotCaptured, Body: long, AuthoredAt: evidenceAuthoredAt, Images: []*catalogpb.EvidenceImage{{ViewUri: "/v"}}}
 	m.Contents = []moderation.MeasureContent{c}
 	src := fakeLinks{evidence: ev}
 	detail, err := AdminMeasure(context.Background(), src, m)
-	if err != nil || len(detail.GetContentBodies()) != 1 || detail.GetContentBodies()[0].GetBody() != long || detail.GetContentBodies()[0].GetImageCount() != 1 {
+	if err != nil || len(detail.GetContentBodies()) != 1 || detail.GetContentBodies()[0].GetBody() != long || len(detail.GetContentBodies()[0].GetImages()) != 1 || detail.GetContentBodies()[0].GetImages()[0].GetViewUri() != "/v" {
 		t.Fatalf("詳情要帶全文：%v err=%v", detail.GetContentBodies(), err)
 	}
 	if got := detail.GetContents()[0].GetExcerpt(); got != moderation.Excerpt(long) || got == long {

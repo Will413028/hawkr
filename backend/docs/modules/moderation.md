@@ -183,6 +183,7 @@ owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 ac
 - 期限與詢問：發詢問讓案件暫停（`paused_at`），有 `FOOD_SAFETY` 送出的案件不暫停；回覆、撤回或新的送出解除暫停並把暫停時間加回期限，以記錄當下的時間計算（`TestInquiryPausesTheDeadlineAndReplyOrWithdrawalResumesIt`、`TestFoodSafetyCaseIsNotPausedByAnInquiry`、`TestANewSubmissionResumesAPausedCase`）。結案撤回未回覆的詢問。
 - 聊天訊息案件的 `inquiry_warning` 由伺服器給句子：向賣家發詢問可能讓賣家知道檢舉人是誰。
 - 附件：`GET /api/files/admin/moderation/reports/{report_id}/submissions/{seq}/evidence/{position}`（`moderation.report_evidence.get`），每次讀取先寫 `evidence_accesses`，寫不進去就不讀；已清除的附件是 NotFound（`TestReadingAReportAttachmentLeavesARecordAndClearedOnesAreNotFound`）。
+- 快照圖片：`GET /api/files/admin/moderation/evidence_snapshots/{snapshot_id}/images/{asset_id}`（`moderation.evidence_snapshot_images.get`，限流 `evidence-image` 600），每次讀取先寫 `snapshot_image_accesses`，拒絕條件與副本狀態見 `moderation/governance.md` §9。`GetCase`、`GetMeasure`（含商品下架對象）與 `GetMatchReview`（`content_snapshot`、`entry_snapshot`）回每張圖的 `view_uri`（`TestGetCaseGivesEveryReportedImageItsViewURI`、`TestAProductTakedownShowsItsNameAndImagesAndIsClearedWithoutASnapshot`、`TestGetMatchReviewCarriesTheContentAndEntrySnapshotsSeparately`）；賣家與買家的 API 不回圖片網址與機敏 ID。
 
 ### 10.1 案件列、單筆檢舉與受限停權中的買家
 

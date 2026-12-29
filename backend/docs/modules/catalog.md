@@ -127,7 +127,7 @@
 - `capture_id` 是直接措施的 measure ID、主管機關來函的 order ID、比對待審的 review ID；報告建立的快照用案件 ID。快照內容不可變，依 `(capture_id, content_kind, content_id, content_sha256)` 去重。`content_sha256` 只由店家與快照內容決定（圖片以原圖 asset ID 計，不含 PDQ 與商品版本），`content_version` 記建立快照當下的版本。直接措施在 `moderation` 的措施 transaction 中建立快照與 `MEASURE` hold；以案件快照建立措施時沿用該 ID，另加 `MEASURE` hold；來函 snapshot 使用 `AUTHORITY_ORDER` hold。
 - 圖片先複製到 SECURE，由 evidence snapshot 擁有複本。案件結案、措施撤銷或店家退場只更新 preservation holder 的期限。Cleanup 以 `FOR UPDATE SKIP LOCKED` 立即刪除沒有 active preservation hold 的快照，並在同一 transaction 對 SECURE 副本呼叫 `MarkDeleted`；不設 grace。這套清理政策與其他四個擁有快照的模組共用 `internal/platform/evidence`，catalog 只提供 claim 與刪列的 SQL。
 - 檢舉證據由呼叫端在自己的 transaction 內分兩步取得：`LockReportEvidenceTarget` 鎖商品列，`FreezeReportEvidence` 以案件 ID 凍結快照並設 `REPORT_CASE` hold，沒有 transaction 回錯誤。曾公開過（`first_published_at` 有值）且資料未清除的商品都能凍結，含下架、退回草稿、平台下架中、店家目前不可曝光與賣家已刪除（快照含刪除當下的 SKU）；從未公開與不存在回同一個找不到（`ErrProductNotFound`，`apperr.KindNotFound`）。退場店家清除後圖片已不在，回 `EvidenceImageUnavailableError`。措施與來函只看未刪除的商品。
-- `GetEvidenceSnapshot` 依 snapshot ID 以 typed Protobuf message 回傳凍結內容，admin 權限為 `catalog.evidence_snapshots.get`。快照來源包括 `MEASURE`、`AUTHORITY_ORDER` 與案件證據，各自由 preservation holder 控制保存期限。
+- `GetEvidenceSnapshot` 依 snapshot ID 以 typed Protobuf message 回傳凍結內容，admin 權限為 `catalog.evidence_snapshots.get`。快照來源包括 `MEASURE`、`AUTHORITY_ORDER` 與案件證據，各自由 preservation holder 控制保存期限。不帶 `view_uri`。
 - 建立快照時，`CopyToSecure` 回 NotFound 代表引用的證據圖片無法使用，回傳帶商品 ID 的 `EvidenceImageUnavailableError`；後台的措施 handler 把錯誤映射到對應的 `Takedown.Contents[i]`，使用 catalog `internal/text` 的句子。這與商品不存在或不屬於措施店家的 `TakedownContentError` 分開處理。
 - admin 轉換證據描述時，缺少圖片資料的圖片區塊或未知區塊種類都回內部錯誤，不輸出未設定 oneof 的 `EvidenceBlock`。
 

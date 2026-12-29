@@ -40,6 +40,7 @@ social-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 | 前後文窗格固定 5 則 | 依時間窗或依則數 | A6-D3 | 同 | 沿用 `model.ChatContextWindow = 5` |
 | 重刊比對在 catalog、social 各有一份 job 與 worker（步驟 11-3 搬入） | 寫入後非同步比對、命中要凍結證據並處置；商品依 `(product_id, version, trigger)` 去重，social 不去重 | 比對需求成立；兩份流程不成立（相同）；唯一鍵不成立：job 執行時才讀現行內容，任何內容鍵都可能把需要的 job 併進已讀到舊內容的 job，重複的 job 由店家列鎖序列化、後到的回 `AssessActionNone` | 決定者訂閱內容事件、排自己的工作（Trust and Safety 的 rules engine 由事件驅動，內容系統只發變更事件） | 一種 job `moderation.screen_content`（內容種類是 args，流程相同，分兩種只會多一份登記），不設唯一鍵；鎖店家、擁有者以內容識別核對並凍結、`AssessRepostInTx` 同一交易。觸發只有內容變更事件；結案與撤銷後的重比由內容擁有者在解除快照保全的同一交易比較（延到 job 比會遇到快照已清掉，沒改的內容被再開待審）。系統未上線，舊 job kind 不留相容 worker。守門：`TestRepostedPostIsReviewedOrTakenDownByTheDecider`、`mutation/arch-fixes-step11-3.json` |
 | 待審讓內容隱藏、擋上架與發布；背景工作是唯一的比對時點 | 重刊內容在判定前不該公開 | 不成立：高信心可在儲存時同步比對扣住，低信心隱藏誤傷正常賣家 | 上傳時比對、高信心擋下、其餘公開複審 | ADR `docs/adr/2026-12-29-hold-high-confidence-reposts-at-save.md`：擁有者扣住高信心，`screen_content` 接手扣住；新增 `backfill_repost` 回掃新樣本 |
+| 以快照編號定址快照圖片（`evidence_snapshots/{snapshot_id}/images/{asset_id}`），不比照附件以檢舉與位置定址 | 同一份快照被案件、措施、待審多處引用，一個網址就夠；授權看快照有沒有被本模組引用 | 成立 | 證據檔以證據物件與檔案 ID 定址，授權與讀取紀錄在伺服器端 | 改：快照圖片以快照與資產定址；讀取紀錄另存 `snapshot_image_accesses`，不擴充 `evidence_accesses`（它以複合外鍵指向附件） |
 
 ## 傳輸層的沿用盤點
 

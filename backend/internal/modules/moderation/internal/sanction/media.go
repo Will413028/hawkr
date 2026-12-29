@@ -13,6 +13,7 @@ type Media interface {
 	media.Confirmer
 	media.Vault
 	ReadSecure(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error)
+	CopyStatus(ctx context.Context, copyID uuid.UUID) (media.CopyStatus, error)
 }
 
 type FileContent struct {

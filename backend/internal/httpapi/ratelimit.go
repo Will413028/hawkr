@@ -30,6 +30,8 @@ var (
 	tierPostView    = rateTier{name: "post-view", visitor: 120, ssr: 2400, ci: 60}
 )
 
+var tierEvidenceImage = rateTier{name: "evidence-image", visitor: 600}
+
 var tierBeginUpload = rateTier{name: "begin-upload", visitor: 120}
 
 var tierAppLogin = rateTier{name: "app-login", visitor: 30}
@@ -151,9 +153,8 @@ func withRateLimit(l *rateLimiter, next http.Handler) http.Handler {
 	})
 }
 
-func withFileRateLimit(l *rateLimiter, next http.Handler) http.Handler {
+func withFileRateLimit(l *rateLimiter, tier rateTier, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		tier := tierDefault
 		subject := rpc.SubjectFrom(r.Context())
 		if ok, wait := l.allow(tier.name+"|"+subject, tier.limit(subject)); !ok {
 			w.Header().Set("Cache-Control", "private, no-store")

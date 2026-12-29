@@ -941,7 +941,7 @@ func TestValidateContentRefsChecksShapeWithoutSnapshots(t *testing.T) {
 }
 
 func TestSnapshotStateValuesAreAllValuid(t *testing.T) {
-	if got := SnapshotStateValues(); len(got) != 3 {
+	if got := SnapshotStateValues(); len(got) != 2 {
 		t.Fatalf("%v", got)
 	}
 }

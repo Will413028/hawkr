@@ -100,7 +100,7 @@ CREATE TABLE moderation.report_submissions (
     CONSTRAINT report_submissions_first_evidence_check CHECK (seq > 0 OR evidence_snapshot_id IS NOT NULL),
     CONSTRAINT report_submissions_cleared_check CHECK (cleared_at IS NULL OR (description IS NULL AND order_no IS NULL))
 );
-CREATE INDEX report_submissions_evidence ON moderation.report_submissions (evidence_owner_kind, evidence_snapshot_id);
+CREATE INDEX report_submissions_evidence ON moderation.report_submissions (evidence_snapshot_id, evidence_owner_kind);
 CREATE INDEX report_submissions_uncleared ON moderation.report_submissions (report_id) WHERE cleared_at IS NULL;
 
 CREATE TABLE moderation.submission_evidence (
@@ -559,6 +559,7 @@ CREATE TABLE moderation.measure_contents (
     )
 );
 CREATE UNIQUE INDEX measure_contents_one_enforced ON moderation.measure_contents (content_kind, content_id) WHERE measure_status = 'ENFORCED';
+CREATE INDEX measure_contents_evidence ON moderation.measure_contents (evidence_snapshot_id) WHERE evidence_snapshot_id IS NOT NULL;
 
 CREATE TABLE moderation.measure_revisions (
     measure_id          UUID NOT NULL REFERENCES moderation.measures (id),
@@ -697,6 +698,7 @@ CREATE UNIQUE INDEX match_reviews_measure ON moderation.match_reviews (measure_i
 CREATE INDEX match_reviews_open_due ON moderation.match_reviews (due_at, opened_at, id) WHERE status = 'OPEN';
 CREATE UNIQUE INDEX match_reviews_open_content ON moderation.match_reviews (content_kind, content_id) WHERE status = 'OPEN';
 CREATE INDEX match_reviews_source_measure ON moderation.match_reviews (source_measure_id) WHERE status = 'OPEN';
+CREATE INDEX match_reviews_evidence ON moderation.match_reviews (evidence_snapshot_id) WHERE evidence_snapshot_id IS NOT NULL;
 
 CREATE TABLE moderation.measure_request_evidence (
     request_id UUID NOT NULL REFERENCES moderation.measure_requests (id),
@@ -727,6 +729,17 @@ CREATE TABLE moderation.evidence_accesses (
 CREATE INDEX evidence_accesses_report ON moderation.evidence_accesses (report_id, accessed_at DESC) WHERE report_id IS NOT NULL;
 CREATE INDEX evidence_accesses_request ON moderation.evidence_accesses (request_id, accessed_at DESC) WHERE request_id IS NOT NULL;
 CREATE INDEX evidence_accesses_inquiry ON moderation.evidence_accesses (inquiry_id, accessed_at DESC) WHERE inquiry_id IS NOT NULL;
+
+CREATE TABLE moderation.snapshot_image_accesses (
+    access_id           UUID PRIMARY KEY,
+    snapshot_owner_kind TEXT NOT NULL,
+    snapshot_id         UUID NOT NULL,
+    asset_id            UUID NOT NULL,
+    admin_id            BIGINT NOT NULL,
+    accessed_at         TIMESTAMPTZ NOT NULL,
+    CONSTRAINT snapshot_image_accesses_owner_kind_check CHECK (snapshot_owner_kind IN ('SOCIAL', 'IM', 'REVIEW', 'BUYER', 'CATALOG', 'SELLER')),
+    CONSTRAINT snapshot_image_accesses_admin_check CHECK (admin_id > 0)
+);
 
 CREATE TABLE moderation.measure_linked_reviews (
     measure_id           UUID NOT NULL REFERENCES moderation.measures (id),

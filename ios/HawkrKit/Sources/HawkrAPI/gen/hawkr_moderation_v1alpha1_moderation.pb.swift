@@ -279,13 +279,10 @@ public nonisolated enum Hawkr_Moderation_V1alpha1_RevokeReason: SwiftProtobuf.En
 public nonisolated enum Hawkr_Moderation_V1alpha1_ContentSnapshotState: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
   case unspecified // = 0
-
-  /// 快照在：excerpt、authored_time 與連結目標都有值。
   case captured // = 1
 
   /// 快照已依保留期（措施撤銷後 184 天）或店家退場清空；沒有 excerpt、authored_time 與連結目標。
   case cleared // = 2
-  case ownerHeld // = 3
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -297,7 +294,6 @@ public nonisolated enum Hawkr_Moderation_V1alpha1_ContentSnapshotState: SwiftPro
     case 0: self = .unspecified
     case 1: self = .captured
     case 2: self = .cleared
-    case 3: self = .ownerHeld
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -307,7 +303,6 @@ public nonisolated enum Hawkr_Moderation_V1alpha1_ContentSnapshotState: SwiftPro
     case .unspecified: return 0
     case .captured: return 1
     case .cleared: return 2
-    case .ownerHeld: return 3
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -317,7 +312,6 @@ public nonisolated enum Hawkr_Moderation_V1alpha1_ContentSnapshotState: SwiftPro
     .unspecified,
     .captured,
     .cleared,
-    .ownerHeld,
   ]
 
 }
@@ -1363,7 +1357,7 @@ public nonisolated struct Hawkr_Moderation_V1alpha1_ContentRef: Sendable {
   /// 快照的狀態；不是 CAPTURED 時下面的欄位都不設。
   public var snapshotState: Hawkr_Moderation_V1alpha1_ContentSnapshotState = .unspecified
 
-  /// 本文摘要：前 120 個 Unicode 字元，超過時加「…」，未超過是原文。後台另見 Measure.content_bodies 的全文。
+  /// 本文摘要（商品是商品名稱）：前 120 個 Unicode 字元，超過時加「…」，未超過是原文。後台另見 Measure.content_bodies 的全文。
   public var excerpt: String = String()
 
   /// 作者發文的時間。
@@ -1472,7 +1466,7 @@ nonisolated extension Hawkr_Moderation_V1alpha1_RevokeReason: SwiftProtobuf._Pro
 }
 
 nonisolated extension Hawkr_Moderation_V1alpha1_ContentSnapshotState: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0CONTENT_SNAPSHOT_STATE_UNSPECIFIED\0\u{1}CONTENT_SNAPSHOT_STATE_CAPTURED\0\u{1}CONTENT_SNAPSHOT_STATE_CLEARED\0\u{1}CONTENT_SNAPSHOT_STATE_OWNER_HELD\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0CONTENT_SNAPSHOT_STATE_UNSPECIFIED\0\u{1}CONTENT_SNAPSHOT_STATE_CAPTURED\0\u{1}CONTENT_SNAPSHOT_STATE_CLEARED\0")
 }
 
 nonisolated extension Hawkr_Moderation_V1alpha1_MeasureBasis: SwiftProtobuf._ProtoNameProviding {

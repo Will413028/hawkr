@@ -249,15 +249,21 @@ func rowsOf[T any](rows []T, conv func(T) pevidence.Row) []pevidence.Row {
 	return out
 }
 
+func (s Snapshot) SecureImageIDs() []uuid.UUID { return s.Content.secureImageIDs() }
+
+func (c Content) secureImageIDs() []uuid.UUID {
+	if c.Avatar == nil {
+		return pevidence.ImageIDs()
+	}
+	return pevidence.ImageIDs(c.Avatar.SecureAssetID)
+}
+
 func secureAvatarIDs(raw []byte) ([]uuid.UUID, error) {
 	var content Content
 	if err := json.Unmarshal(raw, &content); err != nil {
 		return nil, err
 	}
-	if content.Avatar == nil {
-		return nil, nil
-	}
-	return []uuid.UUID{content.Avatar.SecureAssetID}, nil
+	return content.secureImageIDs(), nil
 }
 
 type CleanupArgs struct{}

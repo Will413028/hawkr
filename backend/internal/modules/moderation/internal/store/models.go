@@ -345,6 +345,15 @@ type ModerationReporterDailyCount struct {
 	Submitted       int32
 }
 
+type ModerationSnapshotImageAccess struct {
+	AccessID          uuid.UUID
+	SnapshotOwnerKind string
+	SnapshotID        uuid.UUID
+	AssetID           uuid.UUID
+	AdminID           int64
+	AccessedAt        time.Time
+}
+
 type ModerationSubmissionEvidence struct {
 	ReportID      uuid.UUID
 	SubmissionSeq int16

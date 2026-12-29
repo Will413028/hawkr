@@ -1,4 +1,4 @@
-h1:8ggzMSH6lMRl7TMv/lf3OhQ1pTZzo1eovwFJ4Xqvggs=
+h1:ONkwQ84LStZiPuuXmIeqG6LhmMtQx8bB4SnrKPxSxfM=
 20261115033604_moderation_schema.sql h1:rKwqVYa8o+AxsAyfjVHTxeu5tkZNz1uPw5NqaB0XLHQ=
 20261115120000_moderation_objects.sql h1:uL5aAWuI+6EQQjn/CRbxafjk7nIsh2XUqmoS8CMqUpk=
 20261116035903_report_requests.sql h1:eSAuGBZxjh7qTLoxA6a15WDqKLslycusr/nKkNxGDAY=
@@ -28,3 +28,4 @@ h1:8ggzMSH6lMRl7TMv/lf3OhQ1pTZzo1eovwFJ4Xqvggs=
 20261228043612_moderation_review_hide_appeal_and_linked_accounts.sql h1:J5Hgdyy1fZB490cykseS0R1VBsYFxasuUJR6kJd+8gc=
 20261228070000_moderation_drop_review_hide_appeal.sql h1:gUBrHu25lmIECMA5aqHVPUfkWlc6pSSPz+G6nboBstI=
 20261228075341_moderation_buyer_content_takedowns.sql h1:rwULW8YVVqdIRlSqj2c+pecWFgT35jvq5GJ0w6EUF7Y=
+20261229034356_snapshot_image_accesses.sql h1:PSZjWw0t23b4ngqiRaxZ+abSajj1NntXgUYlgvgg09Y=

@@ -257,18 +257,24 @@ func (s *Service) Cleanup(ctx context.Context) (int64, error) {
 	})
 }
 
+func (s Snapshot) SecureImageIDs() []uuid.UUID { return s.Content.secureImageIDs() }
+
+func (c Content) secureImageIDs() []uuid.UUID {
+	var ids []uuid.UUID
+	for _, image := range []*Image{c.Logo, c.Cover} {
+		if image != nil {
+			ids = append(ids, image.SecureAssetID)
+		}
+	}
+	return pevidence.ImageIDs(ids...)
+}
+
 func secureImageIDs(raw []byte) ([]uuid.UUID, error) {
 	var content Content
 	if err := json.Unmarshal(raw, &content); err != nil {
 		return nil, fmt.Errorf("seller: decode evidence copies: %w", err)
 	}
-	var ids []uuid.UUID
-	for _, image := range []*Image{content.Logo, content.Cover} {
-		if image != nil {
-			ids = append(ids, image.SecureAssetID)
-		}
-	}
-	return ids, nil
+	return content.secureImageIDs(), nil
 }
 
 type CleanupArgs struct{}

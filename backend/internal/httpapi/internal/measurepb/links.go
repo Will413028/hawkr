@@ -11,6 +11,7 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
 	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -21,6 +22,7 @@ import (
 type ContentSource interface {
 	AvailableLinks(ctx context.Context, postIDs []uuid.UUID, threads []social.ForumThread) (social.LinkAvailability, error)
 	MeasureEvidence(ctx context.Context, ms []moderation.Measure, full bool) (map[EvidenceKey]Evidence, error)
+	SnapshotEvidence(ctx context.Context, refs []contentkind.EvidenceSnapshotRef) (map[uuid.UUID]Evidence, error)
 }
 
 type EvidenceKey struct {
@@ -39,7 +41,7 @@ type Evidence struct {
 	State      moderation.SnapshotState
 	Body       string
 	AuthoredAt time.Time
-	ImageCount int32
+	Images     []*catalogpb.EvidenceImage
 	Link       EvidenceLink
 }
 
@@ -104,7 +106,10 @@ func ApplyEvidence(ctx context.Context, src ContentSource, ms []moderation.Measu
 			if state != moderation.SnapshotCaptured {
 				continue
 			}
-			refs[j].Excerpt, refs[j].AuthoredTime = moderation.Excerpt(e.Body), timestamppb.New(e.AuthoredAt)
+			refs[j].Excerpt = moderation.Excerpt(e.Body)
+			if !e.AuthoredAt.IsZero() {
+				refs[j].AuthoredTime = timestamppb.New(e.AuthoredAt)
+			}
 			switch {
 			case e.Link.PostID != uuid.Nil():
 				refs[j].Link = &modsharedpb.ContentRef_PostId{PostId: e.Link.PostID.String()}
@@ -127,7 +132,7 @@ func adminMeasuresWith(ctx context.Context, src ContentSource, ms []moderation.M
 	if withBodies {
 		bodies = func(i int, key EvidenceKey, e Evidence) {
 			out[i].ContentBodies = append(out[i].ContentBodies, &modpb.MeasureContentBody{
-				Kind: rpc.EnumToProto[commonpb.SubjectKind](key.Kind), Id: key.ID.String(), Body: e.Body, ImageCount: e.ImageCount,
+				Kind: rpc.EnumToProto[commonpb.SubjectKind](key.Kind), Id: key.ID.String(), Body: e.Body, Images: e.Images,
 			})
 		}
 	}

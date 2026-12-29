@@ -662,6 +662,7 @@ type EvidenceImage struct {
 	OriginalAssetId string                 `protobuf:"bytes,1,opt,name=original_asset_id,json=originalAssetId,proto3" json:"original_asset_id,omitempty"`
 	SecureAssetId   string                 `protobuf:"bytes,2,opt,name=secure_asset_id,json=secureAssetId,proto3" json:"secure_asset_id,omitempty"`
 	Alt             string                 `protobuf:"bytes,3,opt,name=alt,proto3" json:"alt,omitempty"`
+	ViewUri         string                 `protobuf:"bytes,4,opt,name=view_uri,json=viewUri,proto3" json:"view_uri,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -713,6 +714,13 @@ func (x *EvidenceImage) GetSecureAssetId() string {
 func (x *EvidenceImage) GetAlt() string {
 	if x != nil {
 		return x.Alt
+	}
+	return ""
+}
+
+func (x *EvidenceImage) GetViewUri() string {
+	if x != nil {
+		return x.ViewUri
 	}
 	return ""
 }
@@ -2006,11 +2014,12 @@ const file_hawkr_admin_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\vdescription\x18\v \x03(\v2+.hawkr.admin.catalog.v1alpha1.EvidenceBlockB\x03\xe0A\x03R\vdescription\x12;\n" +
 	"\x04axes\x18\f \x03(\v2\".hawkr.catalog.v1alpha1.OptionAxisB\x03\xe0A\x03R\x04axes\x12B\n" +
 	"\x04skus\x18\r \x03(\v2).hawkr.admin.catalog.v1alpha1.EvidenceSkuB\x03\xe0A\x03R\x04skus\x12G\n" +
-	"\bhashtags\x18\x0e \x03(\v2&.hawkr.catalog.v1alpha1.ProductHashtagB\x03\xe0A\x03R\bhashtags\"\x84\x01\n" +
+	"\bhashtags\x18\x0e \x03(\v2&.hawkr.catalog.v1alpha1.ProductHashtagB\x03\xe0A\x03R\bhashtags\"\xa4\x01\n" +
 	"\rEvidenceImage\x12/\n" +
 	"\x11original_asset_id\x18\x01 \x01(\tB\x03\xe0A\x03R\x0foriginalAssetId\x12+\n" +
 	"\x0fsecure_asset_id\x18\x02 \x01(\tB\x03\xe0A\x03R\rsecureAssetId\x12\x15\n" +
-	"\x03alt\x18\x03 \x01(\tB\x03\xe0A\x03R\x03alt\"\x8f\x02\n" +
+	"\x03alt\x18\x03 \x01(\tB\x03\xe0A\x03R\x03alt\x12\x1e\n" +
+	"\bview_uri\x18\x04 \x01(\tB\x03\xe0A\x03R\aviewUri\"\x8f\x02\n" +
 	"\rEvidenceBlock\x12#\n" +
 	"\tparagraph\x18\x01 \x01(\tB\x03\xe0A\x03H\x00R\tparagraph\x12H\n" +
 	"\x05image\x18\x02 \x01(\v2+.hawkr.admin.catalog.v1alpha1.EvidenceImageB\x03\xe0A\x03H\x00R\x05image\x12J\n" +

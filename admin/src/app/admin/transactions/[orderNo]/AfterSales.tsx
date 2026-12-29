@@ -34,10 +34,10 @@ import {
 import Link from "next/link";
 import { useState } from "react";
 import { Field, Section } from "@/app/admin/governance/DetailBits";
-import { documentSrc } from "@/app/admin/merchants/[id]/kyc-application";
 import { addressText } from "@/app/admin/merchants/[id]/store-detail";
 import { Button, StatusBadge } from "@/components/UI";
 import RevealDialog from "@/components/UI/RevealDialog";
+import { documentSrc } from "@/lib/document-src";
 import { isPersonalDataCleared } from "@/lib/personal-data";
 import { staffTextOrUnknown } from "@/lib/ui-text";
 import { useRevealed } from "@/lib/use-revealed";

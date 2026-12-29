@@ -325,11 +325,9 @@ type ContentSnapshotState int32
 
 const (
 	ContentSnapshotState_CONTENT_SNAPSHOT_STATE_UNSPECIFIED ContentSnapshotState = 0
-	// 快照在：excerpt、authored_time 與連結目標都有值。
-	ContentSnapshotState_CONTENT_SNAPSHOT_STATE_CAPTURED ContentSnapshotState = 1
+	ContentSnapshotState_CONTENT_SNAPSHOT_STATE_CAPTURED    ContentSnapshotState = 1
 	// 快照已依保留期（措施撤銷後 184 天）或店家退場清空；沒有 excerpt、authored_time 與連結目標。
-	ContentSnapshotState_CONTENT_SNAPSHOT_STATE_CLEARED    ContentSnapshotState = 2
-	ContentSnapshotState_CONTENT_SNAPSHOT_STATE_OWNER_HELD ContentSnapshotState = 3
+	ContentSnapshotState_CONTENT_SNAPSHOT_STATE_CLEARED ContentSnapshotState = 2
 )
 
 // Enum value maps for ContentSnapshotState.
@@ -338,13 +336,11 @@ var (
 		0: "CONTENT_SNAPSHOT_STATE_UNSPECIFIED",
 		1: "CONTENT_SNAPSHOT_STATE_CAPTURED",
 		2: "CONTENT_SNAPSHOT_STATE_CLEARED",
-		3: "CONTENT_SNAPSHOT_STATE_OWNER_HELD",
 	}
 	ContentSnapshotState_value = map[string]int32{
 		"CONTENT_SNAPSHOT_STATE_UNSPECIFIED": 0,
 		"CONTENT_SNAPSHOT_STATE_CAPTURED":    1,
 		"CONTENT_SNAPSHOT_STATE_CLEARED":     2,
-		"CONTENT_SNAPSHOT_STATE_OWNER_HELD":  3,
 	}
 )
 
@@ -2311,7 +2307,7 @@ type ContentRef struct {
 	Id    string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	// 快照的狀態；不是 CAPTURED 時下面的欄位都不設。
 	SnapshotState ContentSnapshotState `protobuf:"varint,3,opt,name=snapshot_state,json=snapshotState,proto3,enum=hawkr.moderation.v1alpha1.ContentSnapshotState" json:"snapshot_state,omitempty"`
-	// 本文摘要：前 120 個 Unicode 字元，超過時加「…」，未超過是原文。後台另見 Measure.content_bodies 的全文。
+	// 本文摘要（商品是商品名稱）：前 120 個 Unicode 字元，超過時加「…」，未超過是原文。後台另見 Measure.content_bodies 的全文。
 	Excerpt string `protobuf:"bytes,4,opt,name=excerpt,proto3" json:"excerpt,omitempty"`
 	// 作者發文的時間。
 	AuthoredTime *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=authored_time,json=authoredTime,proto3" json:"authored_time,omitempty"`
@@ -2677,12 +2673,11 @@ const file_hawkr_moderation_v1alpha1_moderation_proto_rawDesc = "" +
 	"\x1eREVOKE_REASON_ADMIN_CORRECTION\x10\x02\x12#\n" +
 	"\x1fREVOKE_REASON_EXTERNAL_DECISION\x10\x03\x12\x17\n" +
 	"\x13REVOKE_REASON_OTHER\x10\x04\x12\x1a\n" +
-	"\x16REVOKE_REASON_CASCADED\x10\x05*\xae\x01\n" +
+	"\x16REVOKE_REASON_CASCADED\x10\x05*\x87\x01\n" +
 	"\x14ContentSnapshotState\x12&\n" +
 	"\"CONTENT_SNAPSHOT_STATE_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fCONTENT_SNAPSHOT_STATE_CAPTURED\x10\x01\x12\"\n" +
-	"\x1eCONTENT_SNAPSHOT_STATE_CLEARED\x10\x02\x12%\n" +
-	"!CONTENT_SNAPSHOT_STATE_OWNER_HELD\x10\x03*~\n" +
+	"\x1eCONTENT_SNAPSHOT_STATE_CLEARED\x10\x02*~\n" +
 	"\fMeasureBasis\x12\x1d\n" +
 	"\x19MEASURE_BASIS_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17MEASURE_BASIS_VIOLATION\x10\x01\x12\x16\n" +

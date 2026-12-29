@@ -41,6 +41,10 @@ func (f fakeLinks) MeasureEvidence(_ context.Context, _ []moderation.Measure, fu
 	return f.evidence, nil
 }
 
+func (f fakeLinks) SnapshotEvidence(context.Context, []contentkind.EvidenceSnapshotRef) (map[uuid.UUID]measurepb.Evidence, error) {
+	return nil, nil
+}
+
 var evidenceAuthoredAt = time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 
 func linkedContent(m moderation.Measure, ev map[measurepb.EvidenceKey]measurepb.Evidence, kind contentkind.Kind, link measurepb.EvidenceLink) moderation.MeasureContent {

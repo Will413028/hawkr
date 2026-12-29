@@ -51,6 +51,35 @@ func toMatchReview(review moderation.MatchReview) *adminpb.MatchReview {
 	return out
 }
 
+func (h *Admin) matchReviewView(ctx context.Context, review moderation.MatchReview) (*adminpb.MatchReview, error) {
+	out := toMatchReview(review)
+	var refs []contentkind.EvidenceSnapshotRef
+	for _, ref := range []*contentkind.EvidenceSnapshotRef{review.EvidenceRef, review.EntryEvidenceRef} {
+		if ref != nil {
+			refs = append(refs, *ref)
+		}
+	}
+	if len(refs) == 0 {
+		return out, nil
+	}
+	snapshots, err := h.links.SnapshotEvidence(ctx, refs)
+	if err != nil {
+		return nil, err
+	}
+	view := func(ref *contentkind.EvidenceSnapshotRef) *adminpb.MatchReviewSnapshot {
+		if ref == nil {
+			return nil
+		}
+		snapshot, ok := snapshots[ref.SnapshotID]
+		if !ok {
+			return nil
+		}
+		return &adminpb.MatchReviewSnapshot{SnapshotId: ref.SnapshotID.String(), Images: snapshot.Images}
+	}
+	out.ContentSnapshot, out.EntrySnapshot = view(review.EvidenceRef), view(review.EntryEvidenceRef)
+	return out, nil
+}
+
 func boolScope(v bool) string {
 	if v {
 		return "true"
@@ -599,7 +628,11 @@ func (h *Admin) GetMatchReview(ctx context.Context, req *connect.Request[adminpb
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&adminpb.GetMatchReviewResponse{Review: toMatchReview(review)}), nil
+	view, err := h.matchReviewView(ctx, review)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.GetMatchReviewResponse{Review: view}), nil
 }
 
 func (h *Admin) ResolveMatchReview(ctx context.Context, req *connect.Request[adminpb.ResolveMatchReviewRequest]) (*connect.Response[adminpb.ResolveMatchReviewResponse], error) {

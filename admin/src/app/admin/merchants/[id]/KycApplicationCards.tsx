@@ -10,10 +10,10 @@ import { KYCField } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button, StatusBadge } from "@/components/UI";
+import { documentSrc } from "@/lib/document-src";
 import { errorMessage } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
 import {
-	documentSrc,
 	documentsOf,
 	gcisMarkLabel,
 	gcisView,

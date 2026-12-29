@@ -15,6 +15,7 @@ const (
 	EvidenceReportRoute  = "GET /api/files/admin/moderation/reports/{report_id}/submissions/{seq}/evidence/{position}"
 	EvidenceRequestRoute = "GET /api/files/admin/moderation/measure_requests/{request_id}/evidence/{position}"
 	EvidenceInquiryRoute = "GET /api/files/admin/moderation/case_inquiries/{inquiry_id}/evidence/{position}"
+	EvidenceImageRoute   = "GET /api/files/admin/moderation/evidence_snapshots/{snapshot_id}/images/{asset_id}"
 )
 
 type EvidenceModule interface {
@@ -64,6 +65,41 @@ func (h *AdminEvidence) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	content, err := h.m.ReadEvidence(r.Context(), moderation.ReadEvidenceInput{AdminID: adminID, Kind: h.kind, RefID: id, SubmissionSeq: seq, Position: position})
 	if err != nil {
 		adminfile.Failure(w, r, h.log, err, "治理佐證")
+		return
+	}
+	adminfile.Write(w, r, h.log, adminfile.Content(content))
+}
+
+type EvidenceImageModule interface {
+	ReadSnapshotImage(context.Context, moderation.ReadSnapshotImageInput) (moderation.FileContent, error)
+}
+
+type AdminEvidenceImage struct {
+	m   EvidenceImageModule
+	log *slog.Logger
+}
+
+func NewAdminEvidenceImage(m EvidenceImageModule, log *slog.Logger) *AdminEvidenceImage {
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	return &AdminEvidenceImage{m: m, log: log}
+}
+
+func (h *AdminEvidenceImage) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	adminID, ok := adminfile.Require(w, r)
+	if !ok {
+		return
+	}
+	snapshotID, serr := uuid.Parse(r.PathValue("snapshot_id"))
+	assetID, aerr := uuid.Parse(r.PathValue("asset_id"))
+	if serr != nil || aerr != nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	content, err := h.m.ReadSnapshotImage(r.Context(), moderation.ReadSnapshotImageInput{AdminID: adminID, SnapshotID: snapshotID, AssetID: assetID})
+	if err != nil {
+		adminfile.Failure(w, r, h.log, err, "證據圖片")
 		return
 	}
 	adminfile.Write(w, r, h.log, adminfile.Content(content))

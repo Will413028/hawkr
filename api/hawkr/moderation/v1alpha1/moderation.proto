@@ -254,11 +254,9 @@ enum RevokeReason {
 // ContentSnapshotState 是內容下架對象上處分依據快照的狀態。
 enum ContentSnapshotState {
   CONTENT_SNAPSHOT_STATE_UNSPECIFIED = 0;
-  // 快照在：excerpt、authored_time 與連結目標都有值。
   CONTENT_SNAPSHOT_STATE_CAPTURED = 1;
   // 快照已依保留期（措施撤銷後 184 天）或店家退場清空；沒有 excerpt、authored_time 與連結目標。
   CONTENT_SNAPSHOT_STATE_CLEARED = 2;
-  CONTENT_SNAPSHOT_STATE_OWNER_HELD = 3;
 }
 
 // ForumThreadLink 指向一則討論區留言所屬的討論串：店家加討論串 id（不透明的字串）。
@@ -274,7 +272,7 @@ message ContentRef {
   string id = 2 [(google.api.field_behavior) = REQUIRED];
   // 快照的狀態；不是 CAPTURED 時下面的欄位都不設。
   ContentSnapshotState snapshot_state = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 本文摘要：前 120 個 Unicode 字元，超過時加「…」，未超過是原文。後台另見 Measure.content_bodies 的全文。
+  // 本文摘要（商品是商品名稱）：前 120 個 Unicode 字元，超過時加「…」，未超過是原文。後台另見 Measure.content_bodies 的全文。
   string excerpt = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 作者發文的時間。
   google.protobuf.Timestamp authored_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];

@@ -2,6 +2,7 @@
 
 import type { ReportedContentSnapshot } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { Field, Section } from "@/app/admin/governance/DetailBits";
+import { EvidenceImages } from "@/app/admin/governance/EvidenceImages";
 import { snapshotView } from "../../case-snapshot";
 
 function Snapshot({
@@ -21,7 +22,19 @@ function Snapshot({
 			<div className="info-grid">
 				{view.fields.map((field) => (
 					<Field key={field.label} label={field.label}>
-						<span style={{ whiteSpace: "pre-wrap" }}>{field.value}</span>
+						{field.parts ? (
+							field.parts.map((part, at) =>
+								typeof part === "string" ? (
+									<div key={at} style={{ whiteSpace: "pre-wrap" }}>
+										{part}
+									</div>
+								) : (
+									<EvidenceImages key={at} images={part} />
+								),
+							)
+						) : (
+							<span style={{ whiteSpace: "pre-wrap" }}>{field.value}</span>
+						)}
 					</Field>
 				))}
 			</div>
@@ -37,6 +50,9 @@ function Snapshot({
 							>
 								#{line.seq}・{line.time}・{line.reported && "被檢舉・"}
 								{line.text}
+								{line.images.length > 0 && (
+									<EvidenceImages images={line.images} />
+								)}
 							</li>
 						))}
 					</ul>

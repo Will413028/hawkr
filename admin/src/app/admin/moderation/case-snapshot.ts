@@ -1,6 +1,7 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type {
 	EvidenceBlock,
+	EvidenceImage,
 	EvidenceSku,
 	EvidenceSnapshot,
 } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
@@ -16,9 +17,12 @@ import { formatStaff } from "@hawkr/ui-text/zh-TW";
 import { formatDateTimeShort } from "@/lib/format";
 import { unknownText } from "@/lib/ui-text";
 
+export type SnapshotPart = string | readonly EvidenceImage[];
+
 export interface SnapshotField {
 	label: string;
 	value: string;
+	parts?: readonly SnapshotPart[];
 }
 
 export interface SnapshotView {
@@ -32,6 +36,7 @@ export interface ContextLine {
 	seq: string;
 	time: string;
 	text: string;
+	images: readonly EvidenceImage[];
 	tombstone: boolean;
 
 	reported: boolean;
@@ -66,8 +71,6 @@ function blockText(block: EvidenceBlock): string {
 	switch (content.case) {
 		case "paragraph":
 			return content.value;
-		case "image":
-			return `（圖片 ${content.value.secureAssetId}）`;
 		case "bulletList":
 			return content.value.items.join("、");
 		case "table":
@@ -75,6 +78,34 @@ function blockText(block: EvidenceBlock): string {
 		default:
 			return unknownText();
 	}
+}
+
+function descriptionField(blocks: readonly EvidenceBlock[]): SnapshotField {
+	const label = "商品描述";
+	const parts: SnapshotPart[] = [];
+	for (const block of blocks) {
+		if (block.block.case === "image") {
+			parts.push([block.block.value]);
+			continue;
+		}
+		const text = blockText(block);
+		const last = parts.at(-1);
+		if (typeof last === "string") parts[parts.length - 1] = `${last}\n${text}`;
+		else parts.push(text);
+	}
+	return parts.length === 0
+		? { label, value: "-" }
+		: { label, value: "", parts };
+}
+
+function imagesField(
+	label: string,
+	images: readonly (EvidenceImage | undefined)[],
+): SnapshotField {
+	const present = images.filter((image) => image !== undefined);
+	return present.length === 0
+		? { label, value: "-" }
+		: { label, value: "", parts: [present] };
 }
 
 function skuText(sku: EvidenceSku): string {
@@ -95,16 +126,8 @@ function productSnapshot(product: EvidenceSnapshot): SnapshotView {
 			{ label: "店家", value: product.storeId },
 			{ label: "類別 ID", value: dash(product.categoryId) },
 			{ label: "價格", value: priceRange(product.minPrice, product.maxPrice) },
-			{
-				label: "商品圖片",
-				value: dash(
-					product.gallery.map((image) => image.secureAssetId).join("、"),
-				),
-			},
-			{
-				label: "商品描述",
-				value: dash(product.description.map(blockText).join("\n")),
-			},
+			imagesField("商品圖片", product.gallery),
+			descriptionField(product.description),
 			{
 				label: "規格",
 				value: dash(
@@ -140,8 +163,8 @@ function storeSnapshot(store: StoreSnapshot): SnapshotView {
 						.join(" "),
 				),
 			},
-			{ label: "標誌", value: dash(store.logoAssetId) },
-			{ label: "封面", value: dash(store.coverAssetId) },
+			imagesField("標誌", [store.logo]),
+			imagesField("封面", [store.cover]),
 		],
 	};
 }
@@ -161,10 +184,6 @@ function authorKindText(kind: string): string {
 	}
 }
 
-function assets(ids: readonly string[]): SnapshotField {
-	return { label: "附件", value: ids.length === 0 ? "-" : ids.join("、") };
-}
-
 export function contextLine(message: ChatContextMessage): ContextLine {
 	const sender = `${authorKindText(message.senderKind)} ${message.senderId}`;
 	const base = {
@@ -176,6 +195,7 @@ export function contextLine(message: ChatContextMessage): ContextLine {
 		return {
 			...base,
 			text: `${sender}：（${formatStaff(chatPreviewErased())}）`,
+			images: [],
 			tombstone: true,
 		};
 	}
@@ -183,27 +203,24 @@ export function contextLine(message: ChatContextMessage): ContextLine {
 		return {
 			...base,
 			text: `${sender}：（${formatStaff(chatPreviewHidden())}）`,
+			images: [],
 			tombstone: true,
 		};
 	}
-	const attachments =
-		message.assetIds.length > 0
-			? `（附件：${message.assetIds.join("、")}）`
-			: "";
 	return {
 		...base,
-		text: `${sender}：${message.body}${attachments}`,
+		text: `${sender}：${message.body}`,
+		images: message.images,
 		tombstone: false,
 	};
 }
 
 function chatTimeline(chat: ChatSnapshot): ContextLine[] {
-	const attachments =
-		chat.assetIds.length > 0 ? `（附件：${chat.assetIds.join("、")}）` : "";
 	const reported: ContextLine = {
 		seq: chat.seq.toString(),
 		time: timeText(chat.authoredTime),
-		text: `${authorKindText(chat.authorKind)} ${chat.authorId}：${chat.body}${attachments}`,
+		text: `${authorKindText(chat.authorKind)} ${chat.authorId}：${chat.body}`,
+		images: chat.images,
 		tombstone: false,
 		reported: true,
 	};
@@ -231,7 +248,7 @@ export function snapshotView(
 						value: `${authorKindText(content.value.authorKind)} ${content.value.authorId}`,
 					},
 					{ label: "內容", value: dash(content.value.body) },
-					assets(content.value.assetIds),
+					imagesField("附件", content.value.images),
 					{ label: "發表時間", value: timeText(content.value.authoredTime) },
 				],
 			};
@@ -241,7 +258,7 @@ export function snapshotView(
 				context: [],
 				fields: [
 					{ label: "顯示名稱", value: dash(content.value.displayName) },
-					{ label: "頭像", value: dash(content.value.avatarAssetId) },
+					imagesField("頭像", [content.value.avatar]),
 				],
 			};
 		case "review":
@@ -254,7 +271,7 @@ export function snapshotView(
 					{ label: "商品", value: dash(content.value.productId) },
 					{ label: "評分", value: content.value.rating.toString() },
 					{ label: "內容", value: dash(content.value.body) },
-					assets(content.value.assetIds),
+					imagesField("附件", content.value.images),
 					{ label: "發表時間", value: timeText(content.value.authoredTime) },
 					{ label: "店家回覆（上下文）", value: dash(content.value.replyBody) },
 				],
@@ -282,7 +299,7 @@ export function snapshotView(
 					{ label: "對話", value: content.value.conversationId },
 					{ label: "序號", value: content.value.seq.toString() },
 					{ label: "內容", value: dash(content.value.body) },
-					assets(content.value.assetIds),
+					imagesField("附件", content.value.images),
 					{ label: "發送時間", value: timeText(content.value.authoredTime) },
 				],
 				context: chatTimeline(content.value),

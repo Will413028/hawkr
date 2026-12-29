@@ -11,6 +11,7 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1/catalogv1alpha1connect"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/evidencepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -149,16 +150,24 @@ func (h *Admin) GetEvidenceSnapshot(ctx context.Context, req *connect.Request[ad
 	if err != nil {
 		return nil, err
 	}
+	for _, image := range out.GetGallery() {
+		image.ViewUri = ""
+	}
+	for _, block := range out.GetDescription() {
+		if image := block.GetImage(); image != nil {
+			image.ViewUri = ""
+		}
+	}
 	return connect.NewResponse(&adminpb.GetEvidenceSnapshotResponse{Snapshot: out}), nil
 }
 
 func EvidenceSnapshotPB(snapshot catalog.EvidenceSnapshot) (*adminpb.EvidenceSnapshot, error) {
-	image := func(originalID, secureID string, alt string) *adminpb.EvidenceImage {
-		return &adminpb.EvidenceImage{OriginalAssetId: originalID, SecureAssetId: secureID, Alt: alt}
+	image := func(x catalog.EvidenceSnapshotImage) *adminpb.EvidenceImage {
+		return evidencepb.Image(snapshot.ID, x.OriginalAssetID, x.SecureAssetID, x.Alt)
 	}
 	gallery := make([]*adminpb.EvidenceImage, 0, len(snapshot.Content.Gallery))
 	for _, item := range snapshot.Content.Gallery {
-		gallery = append(gallery, image(item.OriginalAssetID.String(), item.SecureAssetID.String(), item.Alt))
+		gallery = append(gallery, image(item))
 	}
 	description := make([]*adminpb.EvidenceBlock, 0, len(snapshot.Content.Description))
 	for _, block := range snapshot.Content.Description {
@@ -170,7 +179,7 @@ func EvidenceSnapshotPB(snapshot catalog.EvidenceSnapshot) (*adminpb.EvidenceSna
 			if block.Image == nil {
 				return nil, fmt.Errorf("httpapi/catalog: evidence image block is missing its image")
 			}
-			view.Block = &adminpb.EvidenceBlock_Image{Image: image(block.Image.OriginalAssetID.String(), block.Image.SecureAssetID.String(), block.Image.Alt)}
+			view.Block = &adminpb.EvidenceBlock_Image{Image: image(*block.Image)}
 		case catalog.BlockList:
 			view.Block = &adminpb.EvidenceBlock_BulletList{BulletList: &pb.BulletList{Items: slices.Clone(block.Items)}}
 		case catalog.BlockTable:

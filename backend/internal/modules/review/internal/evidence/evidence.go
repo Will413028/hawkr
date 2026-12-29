@@ -408,16 +408,22 @@ func (s *Service) PurgeUnheldOfAuthor(ctx context.Context, buyerID int64) (int64
 	})
 }
 
+func (s Snapshot) SecureImageIDs() []uuid.UUID { return s.Content.secureImageIDs() }
+
+func (c Content) secureImageIDs() []uuid.UUID {
+	ids := make([]uuid.UUID, len(c.Images))
+	for i, image := range c.Images {
+		ids[i] = image.SecureAssetID
+	}
+	return pevidence.ImageIDs(ids...)
+}
+
 func secureImageIDs(raw []byte) ([]uuid.UUID, error) {
 	var content Content
 	if err := json.Unmarshal(raw, &content); err != nil {
 		return nil, fmt.Errorf("review: decode evidence copies: %w", err)
 	}
-	ids := make([]uuid.UUID, len(content.Images))
-	for i, image := range content.Images {
-		ids[i] = image.SecureAssetID
-	}
-	return ids, nil
+	return content.secureImageIDs(), nil
 }
 
 func AddWorkers(workers *river.Workers, service *Service) {

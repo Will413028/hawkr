@@ -140,4 +140,24 @@ describe("MeasureContents", () => {
 		expect(screen.queryByText("查看貼文")).toBeNull();
 		expect(document.querySelector("time")).toBeNull();
 	});
+
+	it("商品列出種類與商品名稱，沒有發文時間與連結", () => {
+		render(
+			React.createElement(MeasureContents, {
+				contents: [
+					ref({
+						kind: SubjectKind.PRODUCT,
+						excerpt: "有機蜂蜜",
+						authoredTime: undefined,
+						linkAvailable: false,
+						link: { case: undefined },
+					}),
+				],
+			}),
+		);
+		expect(screen.getByText("商品")).toBeTruthy();
+		expect(screen.getByText("有機蜂蜜")).toBeTruthy();
+		expect(screen.queryByText("查看貼文")).toBeNull();
+		expect(document.querySelector("time")).toBeNull();
+	});
 });

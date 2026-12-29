@@ -86,6 +86,12 @@ type ReadEvidenceInput struct {
 	Position      int
 }
 
+type ReadSnapshotImageInput struct {
+	AdminID    int64
+	SnapshotID uuid.UUID
+	AssetID    uuid.UUID
+}
+
 type Violation struct {
 	ID                          uuid.UUID
 	StoreID, AccountID          int64

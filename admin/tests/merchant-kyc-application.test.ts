@@ -32,7 +32,6 @@ import {
 	APPROVE_SUCCESS_TEXT,
 	applyRequeryResult,
 	documentChoices,
-	documentSrc,
 	draftAfter,
 	EMPTY_REVIEW_DRAFT,
 	gcisView,
@@ -51,6 +50,7 @@ import {
 	writeRequeryResult,
 } from "../src/app/admin/merchants/[id]/kyc-application";
 import { runAction } from "../src/lib/connect-action";
+import { documentSrc } from "../src/lib/document-src";
 
 const requireFromTest = createRequire(__filename);
 requireFromTest.extensions[".css"] = () => {};

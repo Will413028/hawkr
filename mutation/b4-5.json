@@ -31,8 +31,8 @@
       "id": "seller-owner-contents-ignores-full",
       "stack": "go",
       "file": "backend/internal/httpapi/internal/measurepb/source.go",
-      "old": "\t\t\tbody := r.Content.Body\n\t\t\tif !full {\n\t\t\t\tbody = moderation.Excerpt(body)\n\t\t\t}\n\t\t\te := Evidence{State: moderation.SnapshotCaptured, Body: body, AuthoredAt: r.Content.AuthoredAt, ImageCount: imageCount(len(r.Content.Images))}\n\t\t\tif r.Kind == contentkind.ForumEntry {",
-      "new": "\t\t\tbody := r.Content.Body\n\t\t\tif true {\n\t\t\t\tbody = moderation.Excerpt(body)\n\t\t\t}\n\t\t\te := Evidence{State: moderation.SnapshotCaptured, Body: body, AuthoredAt: r.Content.AuthoredAt, ImageCount: imageCount(len(r.Content.Images))}\n\t\t\tif r.Kind == contentkind.ForumEntry {",
+      "old": "if !full {\n\t\t\t\te.Body = moderation.Excerpt(e.Body)",
+      "new": "if true {\n\t\t\t\t_ = full\n\t\t\t\te.Body = moderation.Excerpt(e.Body)",
       "test": "internal/httpapi/internal/measurepb ^TestOwnerContentsUsesExcerptsForListsAndSnapshotsForDetail$",
       "why": "OwnerContents 不依 full 選擇 excerpt 或完整快照路徑"
     },
@@ -40,8 +40,8 @@
       "id": "seller-owner-contents-calls-empty-review",
       "stack": "go",
       "file": "backend/internal/httpapi/internal/measurepb/source.go",
-      "old": "\tif len(reviewRefs) > 0 {\n\t\trows, err := o.review.EvidenceSnapshotsByIDs(ctx, reviewRefs)",
-      "new": "\tif true {\n\t\trows, err := o.review.EvidenceSnapshotsByIDs(ctx, reviewRefs)",
+      "old": "if refs := ids[contentkind.EvidenceOwnerReview]; len(refs) > 0 {",
+      "new": "if refs := ids[contentkind.EvidenceOwnerReview]; true {",
       "test": "internal/httpapi/internal/measurepb ^TestOwnerContentsQueriesOnlyInvolvedOwners$",
       "why": "review measure evidence 查詢即使沒有 REVIEW_REPLY 內容也會呼叫 owner。"
     },

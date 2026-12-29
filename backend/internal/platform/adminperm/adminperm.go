@@ -81,6 +81,7 @@ const (
 	ModerationReportsList                  Permission = "moderation.reports.list"
 	ModerationEnforcedBuyersList           Permission = "moderation.enforced_buyers.list"
 	ModerationReportEvidenceGet            Permission = "moderation.report_evidence.get"
+	ModerationEvidenceSnapshotImagesGet    Permission = "moderation.evidence_snapshot_images.get"
 	ModerationCaseNotesCreate              Permission = "moderation.case_notes.create"
 	ModerationCaseNotesList                Permission = "moderation.case_notes.list"
 	ModerationCaseInquiriesCreate          Permission = "moderation.case_inquiries.create"
@@ -187,7 +188,7 @@ func Catalog() []Permission {
 		ImageaiAiQuotasGet, ImageaiAiQuotasUpdate, ImageaiAiQuotasDelete,
 		LegacyGatewayForward,
 		ModerationCasesList, ModerationCasesGet, ModerationCasesDecide,
-		ModerationCasesChangeSeverity, ModerationCaseReportsList, ModerationReportsMark, ModerationReportsList, ModerationEnforcedBuyersList, ModerationReportEvidenceGet, ModerationCaseNotesCreate, ModerationCaseNotesList,
+		ModerationCasesChangeSeverity, ModerationCaseReportsList, ModerationReportsMark, ModerationReportsList, ModerationEnforcedBuyersList, ModerationReportEvidenceGet, ModerationEvidenceSnapshotImagesGet, ModerationCaseNotesCreate, ModerationCaseNotesList,
 		ModerationCaseInquiriesCreate, ModerationCaseInquiriesList, ModerationCaseInquiriesRecordReply, ModerationCaseInquiriesWithdraw, ModerationCaseInquiryEvidenceGet,
 		NotificationAnnouncementsList, NotificationAnnouncementsCreate, NotificationDeliveriesResend, NotificationUnreachedNotificationsList,
 		OrderingOrdersList, OrderingOrdersGet, OrderingRecipientContactsReveal, OrderingReturnDetailsReveal, OrderingRefundsWaive,

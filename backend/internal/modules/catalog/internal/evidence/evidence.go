@@ -638,30 +638,27 @@ func cloneRows(rows [][]string) [][]string {
 	return out
 }
 
+func (s Snapshot) SecureImageIDs() []uuid.UUID { return s.Content.secureImageIDs() }
+
+func (c SnapshotContent) secureImageIDs() []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(c.Gallery)+len(c.Description))
+	for _, image := range c.Gallery {
+		ids = append(ids, image.SecureAssetID)
+	}
+	for _, block := range c.Description {
+		if block.Image != nil {
+			ids = append(ids, block.Image.SecureAssetID)
+		}
+	}
+	return pevidence.ImageIDs(ids...)
+}
+
 func secureImageIDs(raw []byte) ([]uuid.UUID, error) {
 	var content SnapshotContent
 	if err := json.Unmarshal(raw, &content); err != nil {
 		return nil, fmt.Errorf("catalog: decode evidence copies: %w", err)
 	}
-	ids := make([]uuid.UUID, 0, len(content.Gallery)+len(content.Description))
-	seen := make(map[uuid.UUID]struct{})
-	add := func(image *SnapshotImage) {
-		if image == nil || image.SecureAssetID == uuid.Nil() {
-			return
-		}
-		if _, ok := seen[image.SecureAssetID]; ok {
-			return
-		}
-		seen[image.SecureAssetID] = struct{}{}
-		ids = append(ids, image.SecureAssetID)
-	}
-	for i := range content.Gallery {
-		add(&content.Gallery[i])
-	}
-	for i := range content.Description {
-		add(content.Description[i].Image)
-	}
-	return ids, nil
+	return content.secureImageIDs(), nil
 }
 
 func AddWorkers(workers *river.Workers, service *Service) {

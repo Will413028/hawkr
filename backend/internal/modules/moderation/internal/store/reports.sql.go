@@ -39,3 +39,45 @@ func (q *Queries) InsertEvidenceAccess(ctx context.Context, arg InsertEvidenceAc
 	)
 	return err
 }
+
+const insertSnapshotImageAccess = `-- name: InsertSnapshotImageAccess :exec
+INSERT INTO moderation.snapshot_image_accesses (access_id, snapshot_owner_kind, snapshot_id, asset_id, admin_id, accessed_at)
+VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type InsertSnapshotImageAccessParams struct {
+	AccessID          uuid.UUID
+	SnapshotOwnerKind string
+	SnapshotID        uuid.UUID
+	AssetID           uuid.UUID
+	AdminID           int64
+	Now               time.Time
+}
+
+func (q *Queries) InsertSnapshotImageAccess(ctx context.Context, arg InsertSnapshotImageAccessParams) error {
+	_, err := q.db.Exec(ctx, insertSnapshotImageAccess,
+		arg.AccessID,
+		arg.SnapshotOwnerKind,
+		arg.SnapshotID,
+		arg.AssetID,
+		arg.AdminID,
+		arg.Now,
+	)
+	return err
+}
+
+const snapshotEvidenceOwner = `-- name: SnapshotEvidenceOwner :one
+SELECT evidence_owner_kind::text AS owner_kind FROM moderation.report_submissions WHERE evidence_snapshot_id = $1::uuid
+UNION ALL
+SELECT evidence_owner_kind::text FROM moderation.measure_contents WHERE evidence_snapshot_id = $1::uuid
+UNION ALL
+SELECT evidence_owner_kind::text FROM moderation.match_reviews WHERE evidence_snapshot_id = $1::uuid
+LIMIT 1
+`
+
+func (q *Queries) SnapshotEvidenceOwner(ctx context.Context, snapshotID uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, snapshotEvidenceOwner, snapshotID)
+	var owner_kind string
+	err := row.Scan(&owner_kind)
+	return owner_kind, err
+}

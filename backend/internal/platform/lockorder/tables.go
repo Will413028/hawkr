@@ -5,7 +5,7 @@ var Tables = map[string][][]string{
 		{"cases"},
 		{"reporter_daily_counts"},
 		{"reports"},
-		{"report_submissions", "submission_evidence", "evidence_accesses"},
+		{"report_submissions", "submission_evidence", "evidence_accesses", "snapshot_image_accesses"},
 		{"report_requests"},
 		{"case_inquiries", "case_inquiry_reply_evidence"},
 		{

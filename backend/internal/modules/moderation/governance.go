@@ -132,7 +132,6 @@ const (
 	MaxTakedownContents              = sanction.MaxTakedownContents
 	SnapshotCaptured                 = sanction.SnapshotCaptured
 	SnapshotCleared                  = sanction.SnapshotCleared
-	SnapshotOwnerHeld                = sanction.SnapshotOwnerHeld
 	BasisViolation                   = sanction.BasisViolation
 	BasisRisk                        = sanction.BasisRisk
 	BasisContract                    = sanction.BasisContract
@@ -270,6 +269,7 @@ func RequestCloseCauseValues() []RequestCloseCause { return sanction.RequestClos
 type (
 	Evidence                       = sanction.Evidence
 	ReadEvidenceInput              = sanction.ReadEvidenceInput
+	ReadSnapshotImageInput         = sanction.ReadSnapshotImageInput
 	CaseInquiry                    = sanction.CaseInquiry
 	InquiryReply                   = sanction.InquiryReply
 	InquiryWithdrawal              = sanction.InquiryWithdrawal
@@ -516,4 +516,8 @@ func (m *Module) AdminViolations(ctx context.Context, in ViolationListInput) (Vi
 
 func (m *Module) ReadEvidence(ctx context.Context, in ReadEvidenceInput) (FileContent, error) {
 	return m.governance.ReadEvidence(ctx, in)
+}
+
+func (m *Module) ReadSnapshotImage(ctx context.Context, in ReadSnapshotImageInput) (FileContent, error) {
+	return m.governance.ReadSnapshotImage(ctx, in)
 }

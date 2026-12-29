@@ -21,8 +21,10 @@ import (
 
 	"connectrpc.com/connect"
 
+	httpmoderation "github.com/Will413028/hawkr/backend/internal/httpapi/moderation"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -369,6 +371,41 @@ func TestFileRoutesAreRateLimitedAndNeverFallThroughToTheLegacyGateway(t *testin
 	}
 	if rec := do(h, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/files/app/unknown", nil)); rec.Code == http.StatusTeapot {
 		t.Fatal("/api/files/ 不能轉給 gateway")
+	}
+}
+
+func TestEvidenceImagesUseTheirOwnQuotaAndLeaveTheAdminRPCQuota(t *testing.T) {
+	var image fileRoute
+	for _, route := range fileRoutes(Deps{Seller: &seller.Module{}, Logger: slog.New(slog.DiscardHandler)}) {
+		if route.pattern == httpmoderation.EvidenceImageRoute {
+			image = route
+		}
+	}
+	if image.permission != adminperm.ModerationEvidenceSnapshotImagesGet || image.tier != tierEvidenceImage {
+		t.Fatalf("evidence image route = %+v", image)
+	}
+	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	image.handler = ok
+	h, err := assemble(Deps{
+		Now: func() time.Time { return entryNow }, Origins: []string{testOrigin}, OriginAuth: OriginAuth{Main: []byte("main-secret"), CI: []byte("ci-secret")},
+		Logger: slog.New(slog.DiscardHandler),
+	}, []service{{path: "/hawkr.admin.test.v1alpha1.TestAdminService/", handler: ok}}, image)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func() int {
+		return do(h, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/files/admin/moderation/evidence_snapshots/a/images/b", nil)).Code
+	}
+	for i := range tierEvidenceImage.visitor {
+		if code := read(); code == http.StatusTooManyRequests {
+			t.Fatalf("read %d was limited", i+1)
+		}
+	}
+	if code := read(); code != http.StatusTooManyRequests {
+		t.Fatalf("over the image quota = %d", code)
+	}
+	if rec := do(h, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/hawkr.admin.test.v1alpha1.TestAdminService/List", nil)); rec.Code != http.StatusOK {
+		t.Fatalf("admin RPC after image reads = %d", rec.Code)
 	}
 }
 

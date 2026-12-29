@@ -19,6 +19,7 @@ func New(d *db.DB) *Service {
 }
 
 var clearSQL = []string{
+	`DELETE FROM moderation.snapshot_image_accesses WHERE snapshot_id IN (SELECT evidence_snapshot_id FROM moderation.report_submissions WHERE report_id IN (SELECT id FROM moderation.reports WHERE case_id IN (SELECT id FROM moderation.cases WHERE subject_store_id = ANY($1))) UNION ALL SELECT evidence_snapshot_id FROM moderation.measure_contents WHERE measure_id IN (SELECT id FROM moderation.measures WHERE store_id = ANY($1)) UNION ALL SELECT evidence_snapshot_id FROM moderation.match_reviews WHERE store_id = ANY($1) OR source_measure_id IN (SELECT id FROM moderation.measures WHERE store_id = ANY($1)))`,
 	`DELETE FROM moderation.evidence_accesses WHERE request_id IN (SELECT id FROM moderation.measure_requests WHERE measure_id IN (SELECT id FROM moderation.measures WHERE store_id = ANY($1))) OR inquiry_id IN (SELECT id FROM moderation.case_inquiries WHERE store_id = ANY($1))`,
 	`DELETE FROM moderation.measure_request_evidence WHERE request_id IN (SELECT id FROM moderation.measure_requests WHERE measure_id IN (SELECT id FROM moderation.measures WHERE store_id = ANY($1)))`,
 	`DELETE FROM moderation.measure_requests WHERE measure_id IN (SELECT id FROM moderation.measures WHERE store_id = ANY($1))`,

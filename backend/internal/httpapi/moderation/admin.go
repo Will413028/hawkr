@@ -18,9 +18,11 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	httpcatalog "github.com/Will413028/hawkr/backend/internal/httpapi/catalog"
+	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/evidencepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -532,12 +534,12 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 			return err
 		}
 		for _, x := range rows {
-			assets := make([]string, len(x.Content.Images))
+			images := make([]*catalogpb.EvidenceImage, len(x.Content.Images))
 			for i, image := range x.Content.Images {
-				assets[i] = image.SecureAssetID.String()
+				images[i] = evidencepb.Image(x.ID, image.OriginalAssetID, image.SecureAssetID, "")
 			}
 			out[x.ID] = &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Social{Social: &adminpb.SocialSnapshot{
-				AuthorKind: x.AuthorKind, AuthorId: rpc.FormatID(x.AuthorID), Body: x.Content.Body, AssetIds: assets, AuthoredTime: optionalTime(x.Content.AuthoredAt),
+				AuthorKind: x.AuthorKind, AuthorId: rpc.FormatID(x.AuthorID), Body: x.Content.Body, Images: images, AuthoredTime: optionalTime(x.Content.AuthoredAt),
 			}}}
 		}
 	case "BUYER":
@@ -546,11 +548,11 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 			return err
 		}
 		for _, x := range rows {
-			avatar := ""
+			var avatar *catalogpb.EvidenceImage
 			if x.Content.Avatar != nil {
-				avatar = x.Content.Avatar.SecureAssetID.String()
+				avatar = evidencepb.Image(x.ID, x.Content.Avatar.OriginalAssetID, x.Content.Avatar.SecureAssetID, "")
 			}
-			out[x.ID] = &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Buyer{Buyer: &adminpb.BuyerSnapshot{DisplayName: x.Content.DisplayName, AvatarAssetId: avatar}}}
+			out[x.ID] = &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Buyer{Buyer: &adminpb.BuyerSnapshot{DisplayName: x.Content.DisplayName, Avatar: avatar}}}
 		}
 	case "REVIEW":
 		rows, err := h.owners.Review.EvidenceSnapshotsByIDs(ctx, ids)
@@ -564,9 +566,9 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 				}}}
 				continue
 			}
-			assets := make([]string, len(x.Content.Images))
+			images := make([]*catalogpb.EvidenceImage, len(x.Content.Images))
 			for i, image := range x.Content.Images {
-				assets[i] = image.SecureAssetID.String()
+				images[i] = evidencepb.Image(x.ID, image.OriginalAssetID, image.SecureAssetID, "")
 			}
 			ratings := [...]int32{0, 1, 2, 3, 4, 5}
 			if x.Content.Rating < 1 || x.Content.Rating >= len(ratings) {
@@ -574,7 +576,7 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 			}
 			out[x.ID] = &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Review{Review: &adminpb.ReviewSnapshot{
 				AuthorId: rpc.FormatID(x.AuthorID), StoreId: rpc.FormatID(x.StoreID), ProductId: x.Content.ProductID.String(), Rating: ratings[x.Content.Rating], Body: x.Content.Body,
-				AssetIds: assets, AuthoredTime: optionalTime(x.Content.AuthoredAt), ReplyBody: x.Content.ReplyBody,
+				Images: images, AuthoredTime: optionalTime(x.Content.AuthoredAt), ReplyBody: x.Content.ReplyBody,
 			}}}
 		}
 	case "IM":
@@ -583,21 +585,21 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 			return err
 		}
 		for _, x := range rows {
-			assets := make([]string, len(x.Content.Images))
+			images := make([]*catalogpb.EvidenceImage, len(x.Content.Images))
 			for i, image := range x.Content.Images {
-				assets[i] = image.SecureAssetID.String()
+				images[i] = evidencepb.Image(x.ID, image.OriginalAssetID, image.SecureAssetID, "")
 			}
 			chat := &adminpb.ChatSnapshot{
-				AuthorKind: x.AuthorKind, AuthorId: rpc.FormatID(x.AuthorID), Body: x.Content.Body, AssetIds: assets, AuthoredTime: optionalTime(x.Content.AuthoredAt),
+				AuthorKind: x.AuthorKind, AuthorId: rpc.FormatID(x.AuthorID), Body: x.Content.Body, Images: images, AuthoredTime: optionalTime(x.Content.AuthoredAt),
 				ConversationId: x.Content.ConversationID.String(), Seq: x.Content.Seq, Context: make([]*adminpb.ChatContextMessage, len(x.Content.Context)),
 			}
 			for i, m := range x.Content.Context {
-				assetIDs := make([]string, len(m.Images))
+				contextImages := make([]*catalogpb.EvidenceImage, len(m.Images))
 				for j, image := range m.Images {
-					assetIDs[j] = image.SecureAssetID.String()
+					contextImages[j] = evidencepb.Image(x.ID, image.OriginalAssetID, image.SecureAssetID, "")
 				}
 				chat.Context[i] = &adminpb.ChatContextMessage{
-					Seq: m.Seq, SenderKind: m.SenderKind, SenderId: rpc.FormatID(m.SenderID), Type: m.Type, Body: m.Body, AssetIds: assetIDs,
+					Seq: m.Seq, SenderKind: m.SenderKind, SenderId: rpc.FormatID(m.SenderID), Type: m.Type, Body: m.Body, Images: contextImages,
 					SendTime: timestamppb.New(m.SentAt), Hidden: m.Hidden, Erased: m.Erased,
 				}
 			}
@@ -626,10 +628,10 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 				Prize: x.Content.Prize, WebsiteUrl: x.Content.WebsiteURL, RegionCode: x.Content.RegionCode, AdministrativeArea: x.Content.AdministrativeArea, Locality: x.Content.Locality,
 			}
 			if x.Content.Logo != nil {
-				store.LogoAssetId = x.Content.Logo.SecureAssetID.String()
+				store.Logo = evidencepb.Image(x.ID, x.Content.Logo.OriginalAssetID, x.Content.Logo.SecureAssetID, "")
 			}
 			if x.Content.Cover != nil {
-				store.CoverAssetId = x.Content.Cover.SecureAssetID.String()
+				store.Cover = evidencepb.Image(x.ID, x.Content.Cover.OriginalAssetID, x.Content.Cover.SecureAssetID, "")
 			}
 			out[x.ID] = &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Store{Store: store}}
 		}
