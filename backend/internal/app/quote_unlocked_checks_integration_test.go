@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 	"time"
@@ -123,5 +124,8 @@ func TestASellerQuoteCommittedAsItsStoreIsSuspendedCannotBeAccepted(t *testing.T
 	wantReason(t, err, apperr.ReasonRfqStoreNotOpen)
 	w.wantNothingCreated()
 	_, err = revise("2")
-	wantReason(t, err, apperr.ReasonSellerSuspended)
+	var refused *apperr.Error
+	if !errors.As(err, &refused) || refused.Kind() != apperr.KindPermissionDenied || refused.Reason != apperr.ReasonSellerSuspended {
+		t.Fatalf("停權後回價要 PERMISSION_DENIED SELLER_SUSPENDED，得到 %v", err)
+	}
 }
