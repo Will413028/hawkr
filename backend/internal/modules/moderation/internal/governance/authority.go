@@ -466,10 +466,7 @@ func (s *Service) lockedAuthorityOrder(ctx context.Context, q *store.Queries, id
 	return authorityOrderAtVersion(ctx, q, row, err, expected)
 }
 
-func (s *Service) partyLockedAuthorityOrder(ctx context.Context, q *store.Queries, id uuid.UUID, expected int64) (sanction.AuthorityOrder, error) {
-	if err := s.lockOrderParties(ctx, q, id); err != nil {
-		return sanction.AuthorityOrder{}, err
-	}
+func (s *Service) authorityOrderAt(ctx context.Context, q *store.Queries, id uuid.UUID, expected int64) (sanction.AuthorityOrder, error) {
 	row, err := q.AuthorityOrderByID(ctx, id)
 	return authorityOrderAtVersion(ctx, q, row, err, expected)
 }
@@ -582,7 +579,7 @@ func (s *Service) CompleteAuthorityOrder(ctx context.Context, in sanction.Comple
 	var result sanction.AdminAuthorityOrder
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		order, err := s.partyLockedAuthorityOrder(ctx, q, in.ID, in.ExpectedVersion)
+		order, err := s.authorityOrderAt(ctx, q, in.ID, in.ExpectedVersion)
 		if err != nil {
 			return err
 		}
@@ -691,7 +688,7 @@ func (s *Service) ExtendAuthorityOrderHold(ctx context.Context, in sanction.Exte
 	var result sanction.AdminAuthorityOrder
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		order, err := s.partyLockedAuthorityOrder(ctx, q, in.ID, in.ExpectedVersion)
+		order, err := s.authorityOrderAt(ctx, q, in.ID, in.ExpectedVersion)
 		if err != nil {
 			return err
 		}

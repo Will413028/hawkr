@@ -159,7 +159,7 @@
    "file": "backend/internal/modules/buyer/internal/stint/stint.go",
    "old": "buyerRow, err := queries.ByID(ctx, id)\n\treturn judgeNotClosed",
    "new": "buyerRow, err := queries.LockBuyerShared(ctx, id)\n\treturn judgeNotClosed",
-   "test": "internal/modules/buyer ^TestRequireChecksRefuseLikeTheLockingChecksWithoutTakingALock$",
+   "test": "internal/modules/buyer ^TestRequireChecksTakeNoLockAndRequireActiveRefusesLikeLockActive$",
    "why": "不上鎖檢查改回取 KEY SHARE。紅在另一個連線的 FOR UPDATE 逾時。"
   },
   {

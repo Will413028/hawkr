@@ -232,10 +232,6 @@ func (module *Module) LockExisting(ctx context.Context, buyerIDs []int64) ([]int
 	return module.profile.LockExisting(ctx, buyerIDs)
 }
 
-func (module *Module) LockNotClosed(ctx context.Context, buyerID int64) error {
-	return module.profile.LockNotClosed(ctx, buyerID)
-}
-
 func (module *Module) ClosedByAccount(ctx context.Context, accountID int64) (closed bool, err error) {
 	return module.profile.ClosedByAccount(ctx, accountID)
 }

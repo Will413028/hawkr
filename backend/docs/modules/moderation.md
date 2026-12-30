@@ -51,7 +51,7 @@
 - 處置種類與對象：買家措施對留言、討論區留言、評價、聊天訊息與買家（作者必須是買家）；內容下架分兩種：店家內容下架對商品、貼文、留言、討論區留言、聊天訊息與評價回覆，買家內容下架對留言、討論區留言、聊天訊息與評價本文（評價作者永遠是買家，店家下架不收評價本文；聊天訊息的寄件方取自快照）。決定要指明是哪一種：`buyer_content_takedown`（隱藏內容，§3.1）只收買家寫的內容，`content_takedown` 只收店家寫的內容，對象作者不符回 FailedPrecondition、什麼都不寫（`TestABuyerContentTakedownIsRefusedOnStoreContent`、`TestAStoreTakedownIsRefusedOnBuyerContent`）；後台只列出符合案件 `buyer_id`／`store_id` 的那一個。聊天訊息與評價回覆的店家作者分別取自快照與評價所屬店家。聊天訊息與評價回覆的下架措施建立時，措施交易直接呼叫 im、review 的 `ApplyTakedown`，由它們鎖內容列並核對歸屬（不符回 `TakedownContentError`、措施回滾），同一交易寫入各自的 `content_takedowns`，可見性由讀取述詞讀它；下架的訊息是墓碑，回覆下架只遮回覆（店家自己的視圖也遮）、評價照常。買家分支的類別限於 `CommunityAssessable()`，店家下架分支限於 `Assessable()`，買家內容下架限於 `CommunityAssessable()`。
 - 商品案件的下架要指定依據哪一次送出（`Submission`：檢舉 ID 與送出序號），該送出要屬於本案且有商品快照，否則回 FailedPrecondition；其他對象與其他處置不收指定，仍依最近一次的快照。商品案件也可做店家層級處分，店家案件只能做店家層級處分：經帶 `case_id` 的 `CreateMeasure`（§3.3）。
 - 內容已被刪除時：下架用快照凍結的店家驗證歸屬並建立措施；買家措施針對作者，作者取自案件快照裡凍結的作者，不因作者刪掉內容而躲過。評價與聊天訊息的作者一律取快照凍結的作者，不回頭問擁有者。
-- 內容下架與解除不取擁有者的守門（`LockActive`、`LockNotClosed`、`LockNotRetired`）：守門擋的是停用身分產生新資料，處分不產生；取了反而讓已停用作者的處分失敗。
+- 內容下架與解除不取擁有者的守門（`LockActive`、`LockNotRetired`）：守門擋的是停用身分產生新資料，處分不產生；取了反而讓已停用作者的處分失敗。
 - 同一內容已有生效中的下架措施時不建新措施、不另產生認定，案件以 `REUSED` 記下既有措施。
 - 店家下架分支：店家取自案件快照，必須與 social 回報的作者店家與所屬店家一致，才以本模組的 `CreateInTx` 建立內容下架措施（認定記下 `case_id`，檢舉來源由案件推導；備註寫真正的檢舉數）。
 - 結案條件在處置套用之後、同一交易內核對：`VIOLATION` 要至少有一筆本案的生效認定，或一筆仍生效的沿用或本案建立的處分（引用既有認定時本案沒有新認定，類別取處分的主要認定；`TestACaseBoundStoreMeasureCitingAnExistingFindingConcludesAsViolation`）；`NO_VIOLATION` 只被本案建立（`CREATED`）且仍生效的處分擋下，沿用（`REUSED`）與直接處分連上（`LINKED`）的不擋。撤銷、到期結束的不算生效。

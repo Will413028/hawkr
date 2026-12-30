@@ -1,0 +1,22 @@
+{
+  "mutants": [
+    {
+      "id": "authority-order-change-locks-its-parties",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/governance/authority.go",
+      "old": "\trow, err := q.AuthorityOrderByID(ctx, id)\n\treturn authorityOrderAtVersion(",
+      "new": "\tif err := s.lockOrderParties(ctx, q, id); err != nil {\n\t\treturn sanction.AuthorityOrder{}, err\n\t}\n\trow, err := q.AuthorityOrderByID(ctx, id)\n\treturn authorityOrderAtVersion(",
+      "test": "internal/modules/moderation ^TestCompletingOrExtendingAnAuthorityOrderDoesNotWaitForItsParties$",
+      "why": "完成與延長來函又去等同一帳號、店家的其他操作"
+    },
+    {
+      "id": "authority-order-revoke-skips-the-account-lock",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/governance/authority.go",
+      "old": "\treturn s.lockAccountsAndStores(ctx, q, accounts)\n}",
+      "new": "\treturn s.d.Stores.LockAccountStores(ctx, accounts)\n}",
+      "test": "internal/modules/moderation ^TestRevokingAnOrderOnAnAccountWithoutAStoreQueuesOnTheAccount$",
+      "why": "對象還沒開店時撤銷不和任何人排隊"
+    }
+  ]
+}

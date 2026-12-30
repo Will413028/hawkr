@@ -141,16 +141,6 @@ func (service *Service) LockExisting(ctx context.Context, ids []int64) ([]int64,
 	return existing, nil
 }
 
-func (service *Service) LockNotClosed(ctx context.Context, id int64) error {
-	if err := model.Positive(id); err != nil {
-		return err
-	}
-	if _, ok := db.TxFrom(ctx); !ok {
-		return errors.New("buyer：LockNotClosed 必須在 transaction 內呼叫")
-	}
-	return stint.RequireNotClosedShared(ctx, store.New(service.deps.DB.Conn(ctx)), id)
-}
-
 func (service *Service) ClosedByAccount(ctx context.Context, accountID int64) (closed bool, err error) {
 	if err := model.Positive(accountID); err != nil {
 		return false, err

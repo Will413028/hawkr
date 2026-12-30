@@ -53,14 +53,6 @@ func RequireNotClosed(ctx context.Context, queries *store.Queries, id int64) err
 	return judgeNotClosed(ctx, buyerRow, err)
 }
 
-func RequireNotClosedShared(ctx context.Context, queries *store.Queries, id int64) error {
-	if err := model.Positive(id); err != nil {
-		return err
-	}
-	buyerRow, err := queries.LockBuyerShared(ctx, id)
-	return judgeNotClosed(ctx, buyerRow, err)
-}
-
 func judgeActive(ctx context.Context, buyerRow store.BuyerBuyer, err error) error {
 	if err := judgeNotClosed(ctx, buyerRow, err); err != nil {
 		return err

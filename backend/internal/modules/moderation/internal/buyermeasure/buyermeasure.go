@@ -36,7 +36,7 @@ import (
 
 type Buyers interface {
 	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
-	LockNotClosed(ctx context.Context, buyerID int64) error
+	RequireNotClosed(ctx context.Context, buyerID int64) error
 	RestrictBuyer(ctx context.Context, in buyer.RestrictInput) error
 	RescheduleRestriction(ctx context.Context, buyerID int64, measureID uuid.UUID, endsAt *time.Time) error
 	LiftRestriction(ctx context.Context, buyerID int64, measureID uuid.UUID, at time.Time) error
@@ -243,7 +243,7 @@ func (s *Service) create(ctx context.Context, in CreateInput, ownRows func(conte
 		return CreateResult{}, nil, errAccountDeleted(ctx)
 	}
 	if !in.Kind.recordOnly() {
-		if err := s.d.Buyers.LockNotClosed(ctx, in.BuyerID); err != nil {
+		if err := s.d.Buyers.RequireNotClosed(ctx, in.BuyerID); err != nil {
 			return CreateResult{}, nil, err
 		}
 	}
@@ -477,7 +477,7 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (Measure, error) {
 		if l.deleted {
 			return errAccountDeleted(ctx)
 		}
-		if err := s.d.Buyers.LockNotClosed(ctx, buyerID); err != nil {
+		if err := s.d.Buyers.RequireNotClosed(ctx, buyerID); err != nil {
 			return err
 		}
 		if kind == Restriction {

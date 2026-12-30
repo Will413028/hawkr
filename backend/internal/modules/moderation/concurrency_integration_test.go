@@ -180,11 +180,16 @@ func TestRepostAssessmentAndSourceRevokeConcurrently(t *testing.T) {
 
 func (f *fixture) overlapOnStore(t *testing.T, storeID int64, first, second func() error) (firstErr, secondErr error) {
 	t.Helper()
+	return f.overlapOn(t, "SELECT 1 FROM seller.stores WHERE store_id=$1 FOR UPDATE", storeID, first, second)
+}
+
+func (f *fixture) overlapOn(t *testing.T, lock string, id any, first, second func() error) (firstErr, secondErr error) {
+	t.Helper()
 	ctx := context.Background()
 	holder, err := f.db.Pool().Begin(ctx)
 	must(t, err)
 	defer func() { _ = holder.Rollback(ctx) }()
-	_, err = holder.Exec(ctx, "SELECT 1 FROM seller.stores WHERE store_id=$1 FOR UPDATE", storeID)
+	_, err = holder.Exec(ctx, lock, id)
 	must(t, err)
 	firstDone, secondDone, secondReturned := make(chan error, 1), make(chan error, 1), make(chan struct{})
 	go func() { firstDone <- first() }()
@@ -221,7 +226,7 @@ func TestAuthorityOrderExtensionAndRevocationConcurrently(t *testing.T) {
 			t.Parallel()
 			f := setupSanctions(t)
 			ctx := context.Background()
-			accountID, s := f.open(t)
+			accountID, _ := f.open(t)
 			order := f.holdOrder(t, accountID)
 			extend := func() error {
 				_, err := f.module.ExtendAuthorityOrderHold(ctx, ExtendAuthorityOrderHoldInput{
@@ -238,7 +243,7 @@ func TestAuthorityOrderExtensionAndRevocationConcurrently(t *testing.T) {
 			if c.extendFirst {
 				first, second = extend, revokeAsRead
 			}
-			firstErr, secondErr := f.overlapOnStore(t, s.StoreID, first, second)
+			firstErr, secondErr := f.overlapOn(t, "SELECT 1 FROM moderation.authority_orders WHERE id=$1 FOR UPDATE", order.ID, first, second)
 			must(t, firstErr)
 			wantKind(t, secondErr, apperr.KindVersionConflict)
 			if c.extendFirst {
@@ -251,6 +256,54 @@ func TestAuthorityOrderExtensionAndRevocationConcurrently(t *testing.T) {
 				t.Fatalf("preservation holds left after revocation = %d", n)
 			}
 		})
+	}
+}
+
+func TestCompletingOrExtendingAnAuthorityOrderDoesNotWaitForItsParties(t *testing.T) {
+	t.Parallel()
+	f := setupSanctions(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	accountID, s := f.open(t)
+	extended, completed := f.holdOrder(t, accountID), f.holdOrder(t, accountID)
+	holder, err := f.db.Pool().Begin(ctx)
+	must(t, err)
+	defer func() { _ = holder.Rollback(context.Background()) }()
+	_, err = holder.Exec(ctx, "SELECT 1 FROM identity.accounts WHERE id = $1 FOR UPDATE", accountID)
+	must(t, err)
+	_, err = holder.Exec(ctx, "SELECT 1 FROM seller.stores WHERE store_id = $1 FOR UPDATE", s.StoreID)
+	must(t, err)
+
+	_, err = f.module.ExtendAuthorityOrderHold(ctx, ExtendAuthorityOrderHoldInput{
+		ID: extended.ID, AdminID: authorityRegistrar, Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: extended.Version, HoldUntil: extended.HoldUntil.Add(24 * time.Hour), Reason: "進入訴訟",
+	})
+	must(t, err)
+	_, err = f.module.CompleteAuthorityOrder(ctx, CompleteAuthorityOrderInput{
+		ID: completed.ID, AdminID: authorityCompleter, Action: "/test/CompleteAuthorityOrder", ExpectedVersion: completed.Version, ResolutionSummary: "已提供資料", TargetNotices: f.notifyAll(completed),
+	})
+	must(t, err)
+}
+
+func TestRevokingAnOrderOnAnAccountWithoutAStoreQueuesOnTheAccount(t *testing.T) {
+	t.Parallel()
+	f := setupSanctions(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	accountID := f.account(t)
+	order := f.holdOrder(t, accountID)
+	var already [2]bool
+	revoke := func(i int) func() error {
+		return func() error {
+			result, err := f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: order.ID, AdminID: authorityCompleter, Action: "/test/RevokeAuthorityOrder", ExpectedVersion: order.Version, Reason: "帳號登記錯了"})
+			already[i] = result.AlreadyRevoked
+			return err
+		}
+	}
+	firstErr, secondErr := f.overlapOn(t, "SELECT 1 FROM identity.accounts WHERE id=$1 FOR UPDATE", accountID, revoke(0), revoke(1))
+	must(t, firstErr)
+	must(t, secondErr)
+	if already != [2]bool{false, true} {
+		t.Fatalf("already revoked = %v, want the second request to see the first", already)
 	}
 }
 

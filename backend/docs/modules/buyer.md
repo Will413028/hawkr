@@ -69,7 +69,7 @@
 ADR `docs/adr/2026-12-27-buyer-enforcement-as-measures.md`。限制帳號的買家身分，店家身分不受影響；停權整個帳號是 identity 的事。
 
 - `buyer.restrictions` 每筆措施一列（主鍵是措施 ID）：買家、成立時間、`ends_at`（空值是直到解除）、解除時間。理由與類別在 moderation。受限是「任一列未解除且 `ends_at` 晚於呼叫方時間」，到期不靠任何工作（`TestARestrictionHoldsUntilItIsLiftedOrItsEndPasses`）。
-- `RestrictBuyer`、`RescheduleRestriction`、`LiftRestriction` 只有 `moderation` 能呼叫（`internal/arch` 的 `TestBuyerRestrictionEntriesAreOnlyCalledByModeration`）。三者先以 `FOR UPDATE` 鎖買家列（與 `LockActive`、`LockNotClosed` 序列化）；刪除中的買家照常受理，已關閉的不能新增或改期、仍可解除。
+- `RestrictBuyer`、`RescheduleRestriction`、`LiftRestriction` 只有 `moderation` 能呼叫（`internal/arch` 的 `TestBuyerRestrictionEntriesAreOnlyCalledByModeration`）。三者先以 `FOR UPDATE` 鎖買家列（與 `LockActive` 序列化）；刪除中的買家照常受理，已關閉的不能新增或改期、仍可解除。
 - buyer 不發限制事件；通知由 moderation 的買家措施事件負責。
 - 買家關閉時全部未解除的列一併解除。清除個資不動限制列（`TestRestrictionInputsAndBuyerStates`）。
 - 受限與否每個請求直接讀資料表：`RequireUnrestricted`（買家 ID）、`RequireAccountUnrestricted`（帳號 ID）、`AccountRestricted`（帳號 ID，只回是否受限），Require 受限回 `PERMISSION_DENIED` 與 `BUYER_RESTRICTED`。
@@ -99,7 +99,7 @@ ADR `docs/adr/2026-12-27-buyer-enforcement-as-measures.md`。限制帳號的買�
 形狀宣告在 `db/pub.sql`，定義在 `db/objects.sql` 與手寫的 migration；形狀的清單在 `AGENTS.md`。
 
 - `pub_inactive_buyers()`：此刻不是營運中的買家，申請刪除起就算，買家寫的內容從那一刻起不公開。social 在 `BuyerDeletionRequested`、`BuyerDeleted` 的同 transaction 訂閱者，把這個事實複製進自己的 `inactive_authors` 並讓內容重新求值，讀取與 `reevaluate_*` 只讀複本。函式給 social 每日對帳的 Go 查詢核對複本是否漏了，也給 review 的讀取過濾（EXISTS，申請刪除起就隱藏），不給 trigger 或旗標的求值呼叫。
-- `pub_closed_buyers()`：此刻已關閉（CLOSED）的買家，不含刪除中，列永久保留，沒有時間參數。給 im、crm 的讀取過濾，與 catalog 的補貨通知與訂閱清單。`LockNotClosed(ctx, buyerID)` 是對應的寫入守門：在呼叫方的 transaction 內以 `FOR KEY SHARE`（與 `LockActive` 共用 `LockBuyerShared`）確認買家尚未關閉，ACTIVE 與 PENDING_DELETION 都放行，已關閉與不存在回 NotFound，沒有 transaction 時回錯誤；`BeginDeletion` 與 `CloseForDeletion` 的 `FOR UPDATE` 要等它提交（`TestClosedBuyersAndLockNotClosed`、`TestLockNotClosedBlocksBeginDeletionUntilCommit`）。`ClosedByAccount(ctx, accountID)` 不上鎖回報帳號的買家是否已關閉，帳號沒有買家列回 NotFound，給 notification 收件人檢查與開店的買家列存在檢查（`TestClosedByAccountReportsClosedWithoutTakingALock`）。`RequireActive`、`RequireNotClosed` 是不上鎖的版本，錯誤與 `LockActive`、`LockNotClosed` 相同，給讀取過濾與補掃都涵蓋晚寫入列的路徑（review、crm、im、assistant、cart；`TestRequireChecksRefuseLikeTheLockingChecksWithoutTakingALock`）。
+- `pub_closed_buyers()`：此刻已關閉（CLOSED）的買家，不含刪除中，列永久保留，沒有時間參數。給 im、crm 的讀取過濾，與 catalog 的補貨通知與訂閱清單。`RequireNotClosed(ctx, buyerID)` 是對應的不上鎖檢查：ACTIVE 與 PENDING_DELETION 都放行，已關閉與不存在回 NotFound（`TestClosedBuyersAndRequireNotClosed`）；要和刪帳互斥的呼叫方先鎖帳號列，刪帳鎖同一列（`moderation` 的買家處分）。`ClosedByAccount(ctx, accountID)` 不上鎖回報帳號的買家是否已關閉，帳號沒有買家列回 NotFound，給 notification 收件人檢查與開店的買家列存在檢查（`TestClosedByAccountReportsClosedWithoutTakingALock`）。`RequireActive` 是 `LockActive` 不上鎖的版本，錯誤相同；兩個 `Require` 檢查給讀取過濾與補掃都涵蓋晚寫入列的路徑（review、crm、im、assistant、cart；`TestRequireChecksTakeNoLockAndRequireActiveRefusesLikeLockActive`）。
 - `pub_erasable_buyers()`：已放行清除（`erasable_at` 有值）的買家，列永久保留。給其他模組的清除補跑 job；不拿來決定對外隱藏。
 - `pub_blocked_buyers()`、`pub_blocked_stores()`：封鎖的現況，一列一個封鎖，強一致，沒有時間參數，不建投影；兩種對象各一個函式，不共用 kind 欄位。social 在公開可讀述詞內以 `EXISTS (SELECT 1 FROM buyer.pub_blocked_stores() b WHERE b.blocker_buyer_id = $1 AND b.store_id = $2)` 檢查觀看者封鎖了店，以兩個 `pub_blocked_buyers()` 的 EXISTS（兩個方向）檢查兩位買家之間的封鎖。函式會被內聯，走各表的主鍵或反向索引。
 

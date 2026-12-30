@@ -6,7 +6,7 @@
 
 - 店家 stint 換新一律插入新列、不在同列重發，與買家對稱（ADR `docs/adr/2026-07-11-identity-store-stint-symmetry.md`）。
 - 單一店家的業務寫入（`stint.Lock`，`LockStore`）鎖 `FOR NO KEY UPDATE`，與其他模組守門的 `FOR KEY SHARE` 不互斥；它搭配的更新不改 `stores` 的唯一鍵欄位（`store_id`、`store_code`、`account_id`、`current_closed_at`），改 `current_closed_at` 的關店與恢復營業走 `LockAccountStores`（`FOR UPDATE`），`RetireDueStores` 也是 `FOR UPDATE`（`TestOwnerGuardDoesNotBlockBusinessWritesOnTheSameStore`）。
-- 其他模組的店家寫入守門 `LockNotRetired`（`LockStoreKeyShare`，`FOR KEY SHARE`）只與 `FOR UPDATE`（`RetireDueStores`、`LockAccountStores`）互斥；呼叫方先鎖買家列（`buyer.LockNotClosed`）再鎖店家列，之後才是自己模組的列。
+- 其他模組的店家寫入守門 `LockNotRetired`（`LockStoreKeyShare`，`FOR KEY SHARE`）只與 `FOR UPDATE`（`RetireDueStores`、`LockAccountStores`）互斥；呼叫方先鎖買家列（`buyer.LockActive`）再鎖店家列，之後才是自己模組的列。
 - 鎖順序：identity 帳號列先於店家列，店家列是帳號全部的 stint（依 `store_id`，`LockAccountStores`；所有關店路徑都鎖它）。開店、`CloseCurrent` 與終止合作的關店自己先鎖帳號；`BeginDeletion`／`CloseForDeletion` 只由 `offboarding` 在已鎖住帳號列的 transaction 內呼叫，本模組不再鎖帳號。處分交易的鎖順序見 `backend/docs/modules/moderation/internals.md` §18。
 
 - 全域鎖順序見單體規則 4 與 `platform/lockorder` 的 `Modules`（每一次鎖列都適用，不在這裡重抄）。payment 在 seller 之下：payment 的同步 transaction 先鎖帳戶列，再經 `PayoutAccountChanged` 讓 seller 鎖副本列（`payout_capabilities`）；seller 的核准與個資清理在鎖住 seller 的列之後只對 payment 做 `INSERT … ON CONFLICT DO NOTHING` 與排 job，不等 payment 的既有列。本模組內的順序是上面的第一條。處分交易由 `moderation` 先呼叫本模組鎖店家、再往內容模組寫入，順序見 `backend/docs/modules/moderation/internals.md` §18。

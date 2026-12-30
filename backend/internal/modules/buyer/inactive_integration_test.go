@@ -117,7 +117,7 @@ func TestOwnerGuardDoesNotBlockBusinessWritesOnTheSameBuyer(t *testing.T) {
 	must(t, err)
 }
 
-func TestClosedBuyersAndLockNotClosed(t *testing.T) {
+func TestClosedBuyersAndRequireNotClosed(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -135,57 +135,16 @@ func TestClosedBuyersAndLockNotClosed(t *testing.T) {
 	if isClosed(closed.BuyerID) != 1 {
 		t.Fatal("已關閉的買家要在 pub_closed_buyers")
 	}
-	if err := f.module.LockNotClosed(ctx, active.BuyerID); err == nil {
-		t.Fatal("沒有 transaction 時要拒絕：鎖在語句結束就放掉")
-	}
 	for _, c := range []struct {
 		id int64
 		ok bool
 	}{{active.BuyerID, true}, {pending.BuyerID, true}, {closed.BuyerID, false}, {999999, false}} {
-		err := f.database.InTx(ctx, func(ctx context.Context) error { return f.module.LockNotClosed(ctx, c.id) })
+		err := f.module.RequireNotClosed(ctx, c.id)
 		if c.ok {
 			must(t, err)
 		} else if apperr.KindOf(err) != apperr.KindNotFound {
 			t.Fatalf("買家 %d：要 NotFound，得到 %v", c.id, err)
 		}
-	}
-}
-
-func TestLockNotClosedBlocksBeginDeletionUntilCommit(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	b := profile(t, f, 94)
-	for _, step := range []struct {
-		name string
-		run  func(context.Context, int64) error
-	}{
-		{"BeginDeletion", f.module.BeginDeletion},
-		{"CloseForDeletion", f.module.CloseForDeletion},
-	} {
-		done := make(chan error, 1)
-		err := f.database.InTx(ctx, func(txCtx context.Context) error {
-			if err := f.module.LockNotClosed(txCtx, b.BuyerID); err != nil {
-				return err
-			}
-			go func() { done <- step.run(ctx, b.BuyerID) }()
-			if err := waitForBuyerLock(ctx, f); err != nil {
-				return err
-			}
-			select {
-			case err := <-done:
-				t.Errorf("%s：守門鎖還在時不該完成：%v", step.name, err)
-			default:
-			}
-			return nil
-		})
-		must(t, err)
-		must(t, <-done)
-	}
-	err := f.database.InTx(ctx, func(ctx context.Context) error { return f.module.LockNotClosed(ctx, b.BuyerID) })
-	if apperr.KindOf(err) != apperr.KindNotFound {
-		t.Fatalf("關閉之後的寫入要被拒絕：%v", err)
 	}
 }
 
@@ -244,7 +203,7 @@ func TestPubClosedBuyersIsInlined(t *testing.T) {
 	}
 }
 
-func TestRequireChecksRefuseLikeTheLockingChecksWithoutTakingALock(t *testing.T) {
+func TestRequireChecksTakeNoLockAndRequireActiveRefusesLikeLockActive(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -260,20 +219,14 @@ func TestRequireChecksRefuseLikeTheLockingChecksWithoutTakingALock(t *testing.T)
 		ids[name] = profile(t, f, account).BuyerID
 		move(ids[name])
 	}
-	pairs := map[string][2]func(context.Context, int64) error{
-		"active":     {f.module.RequireActive, f.module.LockActive},
-		"not closed": {f.module.RequireNotClosed, f.module.LockNotClosed},
-	}
 	for name, id := range ids {
-		for check, pair := range pairs {
-			var plain, locked error
-			must(t, f.database.InTx(ctx, func(ctx context.Context) error {
-				plain, locked = pair[0](ctx, id), pair[1](ctx, id)
-				return nil
-			}))
-			if apperr.KindOf(plain) != apperr.KindOf(locked) || fmt.Sprint(plain) != fmt.Sprint(locked) {
-				t.Fatalf("%s／%s：不上鎖 %v，上鎖 %v", name, check, plain, locked)
-			}
+		var plain, locked error
+		must(t, f.database.InTx(ctx, func(ctx context.Context) error {
+			plain, locked = f.module.RequireActive(ctx, id), f.module.LockActive(ctx, id)
+			return nil
+		}))
+		if apperr.KindOf(plain) != apperr.KindOf(locked) || fmt.Sprint(plain) != fmt.Sprint(locked) {
+			t.Fatalf("%s：不上鎖 %v，上鎖 %v", name, plain, locked)
 		}
 	}
 
