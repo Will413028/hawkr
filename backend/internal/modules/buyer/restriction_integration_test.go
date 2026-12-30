@@ -75,26 +75,6 @@ func TestARestrictionHoldsUntilItIsLiftedOrItsEndPasses(t *testing.T) {
 	wantRestricted(t, f, b, true)
 }
 
-func TestLockAnyStintLocksAClosedBuyer(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	f := setup(t)
-	b := profile(t, f, 1)
-	must(t, f.module.BeginDeletion(ctx, b.BuyerID))
-	must(t, f.module.CloseForDeletion(ctx, b.BuyerID))
-	erase(t, f, b)
-
-	lock := func(id int64) error {
-		return f.database.InTx(ctx, func(ctx context.Context) error { return f.module.LockAnyStint(ctx, id) })
-	}
-	if err := lock(b.BuyerID); err != nil {
-		t.Fatalf("已關閉並清除的買家仍可鎖：%v", err)
-	}
-	if err := lock(b.BuyerID + 1000); apperr.KindOf(err) != apperr.KindNotFound {
-		t.Fatalf("不存在的買家：%v", err)
-	}
-}
-
 func TestCurrentRestrictionNamesTheOldestOneInForceForTheAccount(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

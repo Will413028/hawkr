@@ -337,6 +337,97 @@ func (f *offboardingFixture) requestHeldOnStoreRow(t *testing.T, accountID, buye
 	}
 }
 
+func TestClosingABuyerWaitsForAHeldAccountLockBeforeTouchingTheBuyer(t *testing.T) {
+	for name, pending := range map[string]bool{"申請刪除": false, "完成等待中的申請": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newOffboardingFixture(t)
+			id, buyerID := f.account(t)
+			run := func(ctx context.Context) error {
+				_, err := f.deletion.Request(ctx, offboardingAdminRequest(id))
+				return err
+			}
+			if pending {
+				f.openOrder(t, buyerID, 1)
+				if err := run(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+				run = func(ctx context.Context) error {
+					_, err := f.deletion.CompletePending(ctx, id)
+					return err
+				}
+			}
+			waited, buyerLocked := f.behindHeldAccountLock(t, id, buyerID, run)
+			if !waited {
+				t.Fatal("帳號列被持有時，關閉買家沒有等它提交")
+			}
+			if buyerLocked {
+				t.Fatal("停在帳號列上的時候買家列已經被鎖（關閉買家要先鎖帳號列）")
+			}
+		})
+	}
+}
+
+func (f *offboardingFixture) behindHeldAccountLock(t *testing.T, accountID, buyerID int64, run func(context.Context) error) (waited, buyerLocked bool) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	pids, release, held := make(chan int32, 1), make(chan struct{}), make(chan error, 1)
+	go func() {
+		held <- f.db.InTx(ctx, func(ctx context.Context) error {
+			if _, err := f.modules.Identity.LockAccount(ctx, accountID); err != nil {
+				return err
+			}
+			var pid int32
+			if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT pg_backend_pid()").Scan(&pid); err != nil {
+				return err
+			}
+			pids <- pid
+			select {
+			case <-release:
+				return nil
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		})
+	}()
+	var pid int32
+	select {
+	case pid = <-pids:
+	case err := <-held:
+		t.Fatalf("持有帳號鎖的 transaction 失敗：%v", err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- run(ctx) }()
+	finished := false
+	var runErr error
+	for !waited && !finished {
+		if err := f.db.Pool().QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND $1::int = ANY(pg_blocking_pids(pid)))", pid).Scan(&waited); err != nil {
+			close(release)
+			t.Fatalf("查等鎖狀態：%v", err)
+		}
+		select {
+		case runErr = <-done:
+			finished = true
+		default:
+		}
+	}
+	if waited {
+		buyerLocked = f.lockedNow(t, "SELECT 1 FROM buyer.buyers WHERE buyer_id = $1 FOR UPDATE NOWAIT", buyerID)
+	}
+	close(release)
+	if err := <-held; err != nil {
+		t.Fatal(err)
+	}
+	if !finished {
+		runErr = <-done
+	}
+	if runErr != nil {
+		t.Fatal(runErr)
+	}
+	return waited, buyerLocked
+}
+
 func TestCompletePendingOnDeletedAccountToleratesConcurrentCompletion(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

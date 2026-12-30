@@ -36,12 +36,6 @@ SELECT status, pii_cleared_at
 FROM buyer.buyers
 WHERE account_id = $1;
 
--- name: LockBuyerSharedByAccount :one
-SELECT status, pii_cleared_at
-FROM buyer.buyers
-WHERE account_id = $1
-FOR KEY SHARE;
-
 -- name: CreateBuyer :one
 INSERT INTO buyer.buyers (account_id, display_name, created_at, updated_at)
 VALUES ($1, $2, $3, $3)

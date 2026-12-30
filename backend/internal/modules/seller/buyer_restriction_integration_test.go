@@ -27,7 +27,16 @@ func (f *fixture) buyerAccount(t *testing.T) (int64, int64) {
 }
 
 func (f *fixture) restrict(ctx context.Context, buyerID int64) error {
-	return f.buyers.RestrictBuyer(ctx, buyer.RestrictInput{MeasureID: restrictionOf(buyerID), BuyerID: buyerID, At: time.Now()})
+	accountID, err := f.buyers.AccountIDByBuyerID(ctx, buyerID)
+	if err != nil {
+		return err
+	}
+	return f.db.InTx(ctx, func(ctx context.Context) error {
+		if _, err := f.identity.LockAccount(ctx, accountID); err != nil {
+			return err
+		}
+		return f.buyers.RestrictBuyer(ctx, buyer.RestrictInput{MeasureID: restrictionOf(buyerID), BuyerID: buyerID, At: time.Now()})
+	})
 }
 
 func restrictionOf(buyerID int64) uuid.UUID {

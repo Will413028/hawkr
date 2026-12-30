@@ -53,7 +53,7 @@
 
 - 交易內先 `identity.LockAccount`（與授予角色、移除角色、刪帳號同一把帳號列鎖）序列化，再重讀帳號與買家；一個帳號只有一個買家，所以交易外查訂單用的 `buyer_id` 在交易內不比對、不重試。
 - 店家與 SELLER 即使在遠端查詢後才出現也不寫入（交易內與交易前的店家不同，回 unavailable；有 SELLER 沒有店家，回 internal）；已被刪除的帳號記完成；完成狀態只在帳號同交易刪除或已刪時提交。
-- 關閉買家只有本模組這一條路徑：鎖完帳號列後呼叫 buyer 的 `BeginDeletion`／`CloseForDeletion`（它們不自己鎖帳號），完成時同交易刪帳號。鎖順序：帳號列、買家列、店家列、上層模組（單體規則 4）。完成時先寫申請列與嘗試紀錄，最後才呼叫 `identity.DeleteAccount`：它的事件訂閱者寫排在 offboarding 之後的模組（notification 刪裝置 token），之後不得再寫 offboarding。
+- 關閉買家只有本模組這一條路徑：鎖完帳號列後呼叫 buyer 的 `BeginDeletion`／`CloseForDeletion`（它們不自己鎖帳號），完成時同交易刪帳號。鎖順序：帳號列、買家列、店家列、上層模組（單體規則 4）。處分、申覆、到期通知與開店不鎖買家列（或只確認存在），靠帳號列鎖和關閉排隊（`TestClosingABuyerWaitsForAHeldAccountLockBeforeTouchingTheBuyer`）。完成時先寫申請列與嘗試紀錄，最後才呼叫 `identity.DeleteAccount`：它的事件訂閱者寫排在 offboarding 之後的模組（notification 刪裝置 token），之後不得再寫 offboarding。
 - 買家的刪除事件有同 transaction 的訂閱者（social 鎖作者的內容與 stats，在 seller 的上層），所以派發事件之前先 `Buyer.LockForDeletion`、`Seller.LockForDeletion` 鎖完買家與店家列（`lockParticipants`）。
 - 買家刪帳時兩個方向的封鎖都刪：`closeParticipants` 在鎖完買家與店家之後、買家的刪除事件派發之前，先呼叫 `Seller.ClearBlocksAgainstBuyer`（seller 擁有的 `store_blocks` 中以他為對象的列），再呼叫 `Buyer.CloseForDeletion`（他發起的兩種封鎖與以他為對象的買家封鎖買家）；同一個 transaction，不留半套。
 

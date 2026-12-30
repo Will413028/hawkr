@@ -32,7 +32,7 @@ type Identity interface {
 }
 
 type Buyers interface {
-	ShareLockByAccount(context.Context, int64) (bool, error)
+	ClosedByAccount(context.Context, int64) (bool, error)
 	AccountRestricted(context.Context, int64) (bool, error)
 }
 
@@ -89,7 +89,7 @@ func (s *Service) Apply(ctx context.Context, in model.ApplyInput) (model.Store, 
 		if _, err := s.d.Identity.LockAccount(ctx, in.AccountID); err != nil {
 			return err
 		}
-		if err := s.lockBuyer(ctx, in.AccountID); err != nil {
+		if err := s.requireBuyer(ctx, in.AccountID); err != nil {
 			return err
 		}
 		q := store.New(s.d.DB.Conn(ctx))
@@ -130,8 +130,8 @@ func (s *Service) Apply(ctx context.Context, in model.ApplyInput) (model.Store, 
 	return stint.Load(ctx, store.New(s.d.DB.Conn(ctx)), created, s.d.Now().UTC())
 }
 
-func (s *Service) lockBuyer(ctx context.Context, accountID int64) error {
-	_, err := s.d.Buyers.ShareLockByAccount(ctx, accountID)
+func (s *Service) requireBuyer(ctx context.Context, accountID int64) error {
+	_, err := s.d.Buyers.ClosedByAccount(ctx, accountID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
 		return fmt.Errorf("seller：帳號 %d 沒有買家列", accountID)
 	}

@@ -28,9 +28,6 @@ func (s *Service) NotifyEnd(ctx context.Context, args endnotice.Args) error {
 		if err != nil {
 			return err
 		}
-		if _, err := s.d.Buyers.LockExisting(ctx, []int64{*row.BuyerID}); err != nil {
-			return err
-		}
 		if row, err = q.BuyerMeasureForUpdate(ctx, args.MeasureID); err != nil {
 			return err
 		}

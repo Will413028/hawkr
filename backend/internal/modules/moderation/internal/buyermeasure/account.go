@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"uuid"
 
 	"github.com/riverqueue/river"
@@ -48,19 +47,10 @@ func (s *Service) CloseDeletedAccount(ctx context.Context, accountID int64) erro
 		if err != nil {
 			return err
 		}
-		var buyerIDs []int64
-		for _, m := range measures {
-			buyerIDs = append(buyerIDs, *m.BuyerID)
-		}
 		var appealIDs, appealedMeasures []uuid.UUID
 		for _, p := range pending {
 			appealIDs = append(appealIDs, p.ID)
-			buyerIDs = append(buyerIDs, *p.BuyerID)
 			appealedMeasures = append(appealedMeasures, p.MeasureID)
-		}
-		slices.Sort(buyerIDs)
-		if _, err := s.d.Buyers.LockExisting(ctx, slices.Compact(buyerIDs)); err != nil {
-			return err
 		}
 		cases, err := s.lockAppealCases(ctx, appealedMeasures)
 		if err != nil {

@@ -72,8 +72,8 @@
 模組方法 `CreateBuyerMeasure`（後台經 `CreateMeasure` 與 `DecideCase`）、`UpdateBuyerMeasure`、`RevokeBuyerMeasure`（後台經 `GetMeasure`、`UpdateMeasure`、`RevokeMeasure`，依措施主體分派；`ListMeasures` 也列買家措施）。決策見 ADR `docs/adr/2026-12-27-buyer-enforcement-as-measures.md`。
 
 - 一筆措施是一個 `measures` 列（主體 `buyer_id`，種類 `WARNING`、`BUYER_RESTRICTION`、`ACCOUNT_SUSPENSION`，依據是認定）加它自己的認定；限制與停權另在 buyer、identity 各寫一列生效列（措施 ID、`ends_at`、`released_at`）。
-- 建立：限制與停權要在到期時間與「直到解除」之間剛好選一個，到期時間必須晚於現在；警告沒有期限。停權另查帳號目前沒有店，有店回 `ACCOUNT_HAS_STORE`、什麼都不寫；限制與警告不擋。已刪除的帳號不能限制與停權（已無帳號可限制），警告照常寫認定與措施、不發事件（收件人已不存在），買家列以已關閉也能鎖的 `LockAnyStint` 鎖；否則帳號與內容都已刪的案件無法以違規結案（`TestADeletedAuthorCanStillBeWarnedButNotBanned`）。`OtherActive` 只算未到期的限制與停權，不算警告（`TestAWarningDoesNotCountAsAnotherActiveMeasure`）。`request_id` 冪等與店家措施相同（`TestBuyerMeasureRequestIDReplaysTheSameMeasure`）。
-- 取鎖：identity 帳號列 → 買家列 → （停權）讀店家 → 生效列 → 案件列 → 認定 → 措施 → `case_measures`。守門：`TestBanAndRevocationOnTheSameBuyerKeepTheLockOrder`、`TestBanAndStoreOpeningKeepTheLockOrder`。
+- 建立：限制與停權要在到期時間與「直到解除」之間剛好選一個，到期時間必須晚於現在；警告沒有期限。停權另查帳號目前沒有店，有店回 `ACCOUNT_HAS_STORE`、什麼都不寫；限制與警告不擋。已刪除的帳號不能限制與停權（已無帳號可限制），警告照常寫認定與措施、不發事件（收件人已不存在），警告不鎖買家列，不存在回 `not_found`；否則帳號與內容都已刪的案件無法以違規結案（`TestADeletedAuthorCanStillBeWarnedButNotBanned`）。`OtherActive` 只算未到期的限制與停權，不算警告（`TestAWarningDoesNotCountAsAnotherActiveMeasure`）。`request_id` 冪等與店家措施相同（`TestBuyerMeasureRequestIDReplaysTheSameMeasure`）。
+- 取鎖：identity 帳號列 → 買家列（建立與改期，警告除外；其餘靠帳號列排隊，關閉買家也先鎖它）→ （停權）讀店家 → 生效列 → 案件列 → 認定 → 措施 → `case_measures`。守門：`TestBanAndRevocationOnTheSameBuyerKeepTheLockOrder`、`TestBanAndStoreOpeningKeepTheLockOrder`。
 - 改期：只改限制與停權的期限，同一交易改生效列並寫一個版次；可在「直到解除」與有期限之間切換，不能改成過去時間，已到期或已撤銷的不能改；理由不能改。
 - 撤銷：解除生效列、撤銷措施自己建立的認定、關閉待決申覆；到期後仍可撤銷（`TestRevokingABuyerMeasureRevokesItsFindingAndClosesPendingRequests`）。
 - 事件 `BuyerMeasureCreated`、`BuyerMeasureRevised`、`BuyerMeasureEnded`（原因 `REVOKED`、`EXPIRED`、`ACCOUNT_DELETED`），都帶 `OtherActive`：同一買家另有生效中的限制或停權。`ACCOUNT_DELETED` 不發通知。守門：`TestEveryBuyerMeasurePublishesWhetherAnotherIsStillActive`、`TestAFailingSubscriberRollsBackTheBuyerMeasure`。
@@ -100,7 +100,7 @@
 - `request_id` 必填：同一買家同一 `request_id` 重送回第一次的結果，先於次數與期限；換了對象或理由是 invalid_argument。
 - 裁定走 `DecideAppeal`（以申覆的 ID 定位）：成立等於撤銷（原因 `APPEAL_ACCEPTED`；內容下架由擁有者解除下架），駁回處分不變；發 `EnforcementAppealDecided`，通知 `enforcement_appeal_decided`。成立時只寄這一則：`BuyerMeasureEnded` 帶撤銷原因，通知端遇 `APPEAL_ACCEPTED` 不另寄（`TestAnAcceptedAppealSendsOnlyTheAppealResult`）。裁定要帶措施 etag。買家措施不能設 `revoke_findings`（撤銷一律連認定）。帳號已刪除的不能裁定。
 - 撤銷處分同時關閉它的待決申覆；後台在措施詳情看申覆與裁定。
-- 申覆的取鎖順序：identity 帳號列 → 買家列 → 案件列 → 措施 → `measure_requests` → preservation（提交前）。
+- 申覆的取鎖順序：identity 帳號列 → 買家列（只在解除限制時）→ 案件列 → 措施 → `measure_requests` → preservation（提交前）。
 - 守門：`TestAnAcceptedAppealRevokesEachKindAndARejectedOneChangesNothing`、`TestATakedownAppealRestoresTheContentOnlyWhenAccepted`、`TestRevokingABuyerTakedownClosesItsPendingAppeal`、`TestConcurrentResendsOfOneAppealRecordItOnce`、`TestAnAppealAndAccountDeletionRunTogether`、`TestATakedownRulingAndAccountDeletionRunTogether`、`TestATakedownRulingAndARevocationOfTheTakedownRunTogether`。
 - `UpdateMeasure` 對買家措施只收 `end_time`（不設是直到解除），改 `statement` 是 invalid_argument（`BUYER_STATEMENT_FIXED`）；`RevokeMeasure` 的原因與店家手動撤銷相同，認定一律一併撤銷，帶 `revoke_findings` 是 invalid_argument。`EndMeasure`、`ScheduleMeasureReview` 與 `DecideRemediation` 對買家措施回 NotFound，內部註記可寫可讀（`TestAWrongCaseBoundBuyerRestrictionCanBeRevokedAndTheCaseConcluded`、`TestABuyerRestrictionCanBeRescheduledThroughUpdateMeasure`）。
 - 買家措施不因申覆凍結：申覆待決或已裁定時仍可改到期日與撤銷（撤銷關閉待決申覆），`can_*` 與伺服器用同一組判斷（`TestBuyerMeasureActionsMatchWhatTheServerAccepts`）。帳號刪除到收尾工作完成之間，改到期日與裁定仍會被拒。刪帳號結束的版本作者是系統原因 `ACCOUNT_DELETED`。

@@ -313,7 +313,7 @@ func (s *Service) Quote(ctx context.Context, in LockInput) (LockResult, error) {
 	var res LockResult
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		vrow, c, err := s.load(ctx, q, in)
+		vrow, c, err := s.load(ctx, q, q.GetCampaign, in)
 		if err != nil {
 			return err
 		}
@@ -346,7 +346,9 @@ func availability(ctx context.Context, v store.CouponCouponVoucher) error {
 	return model.Precondition(ctx, model.ReasonVoucherUnavailable)
 }
 
-func (s *Service) load(ctx context.Context, q *store.Queries, in LockInput) (store.CouponCouponVoucher, model.Campaign, error) {
+type campaignReader func(context.Context, uuid.UUID) (store.CouponCouponCampaign, error)
+
+func (s *Service) load(ctx context.Context, q *store.Queries, campaign campaignReader, in LockInput) (store.CouponCouponVoucher, model.Campaign, error) {
 	if in.BuyerID <= 0 {
 		return store.CouponCouponVoucher{}, model.Campaign{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 	}
@@ -357,7 +359,7 @@ func (s *Service) load(ctx context.Context, q *store.Queries, in LockInput) (sto
 	if err != nil {
 		return store.CouponCouponVoucher{}, model.Campaign{}, err
 	}
-	crow, err := q.GetCampaignForShare(ctx, vrow.CampaignID)
+	crow, err := campaign(ctx, vrow.CampaignID)
 	if err != nil {
 		return store.CouponCouponVoucher{}, model.Campaign{}, err
 	}
@@ -395,7 +397,7 @@ func (s *Service) Lock(ctx context.Context, in LockInput) (LockResult, error) {
 
 func (s *Service) lock(ctx context.Context, in LockInput) (LockResult, error) {
 	q := s.q(ctx)
-	vrow, c, err := s.load(ctx, q, in)
+	vrow, c, err := s.load(ctx, q, q.GetCampaignForShare, in)
 	if err != nil {
 		return LockResult{}, err
 	}

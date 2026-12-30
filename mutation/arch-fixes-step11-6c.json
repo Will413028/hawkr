@@ -10,13 +10,13 @@
       "why": "拿掉買家受限的檢查，受限帳號開得了店"
     },
     {
-      "id": "checks-before-locking-the-buyer",
+      "id": "checks-before-locking-the-account",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/onboarding/onboarding.go",
-      "old": "\t\tif err := s.lockBuyer(ctx, in.AccountID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tq := store.New(s.d.DB.Conn(ctx))\n\t\tif _, err := q.LockAccountStores(ctx, in.AccountID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tnow := s.d.Now().UTC()\n\t\tstate, err := s.openingState(ctx, q, in.AccountID, now)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := model.OpeningBlock(uitext.LocaleFrom(ctx), state); err != nil {\n\t\t\treturn err\n\t\t}\n",
-      "new": "\t\tq := store.New(s.d.DB.Conn(ctx))\n\t\tif _, err := q.LockAccountStores(ctx, in.AccountID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tnow := s.d.Now().UTC()\n\t\tstate, err := s.openingState(ctx, q, in.AccountID, now)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := model.OpeningBlock(uitext.LocaleFrom(ctx), state); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := s.lockBuyer(ctx, in.AccountID); err != nil {\n\t\t\treturn err\n\t\t}\n",
+      "old": "\t\tif _, err := s.d.Identity.LockAccount(ctx, in.AccountID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := s.requireBuyer(ctx, in.AccountID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tq := store.New(s.d.DB.Conn(ctx))\n\t\tif _, err := q.LockAccountStores(ctx, in.AccountID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tnow := s.d.Now().UTC()\n\t\tstate, err := s.openingState(ctx, q, in.AccountID, now)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := model.OpeningBlock(uitext.LocaleFrom(ctx), state); err != nil {\n\t\t\treturn err\n\t\t}\n",
+      "new": "\t\tif err := s.requireBuyer(ctx, in.AccountID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tq := store.New(s.d.DB.Conn(ctx))\n\t\tif _, err := q.LockAccountStores(ctx, in.AccountID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tnow := s.d.Now().UTC()\n\t\tstate, err := s.openingState(ctx, q, in.AccountID, now)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := model.OpeningBlock(uitext.LocaleFrom(ctx), state); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif _, err := s.d.Identity.LockAccount(ctx, in.AccountID); err != nil {\n\t\t\treturn err\n\t\t}\n",
       "test": "internal/modules/seller ^TestOpeningWaitsForARestrictionInFlightAndIsRefused$",
-      "why": "先讀限制才鎖買家列，在途的限制讀不到"
+      "why": "先讀限制才鎖帳號列，在途的限制讀不到"
     },
     {
       "id": "opening-omits-buyer-restriction",

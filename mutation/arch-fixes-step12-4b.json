@@ -1,0 +1,85 @@
+{
+  "mutants": [
+    {
+      "id": "quote-takes-the-campaign-lock-again",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
+      "old": "s.load(ctx, q, q.GetCampaign, in)",
+      "new": "s.load(ctx, q, q.GetCampaignForShare, in)",
+      "test": "internal/modules/coupon ^TestQuoteReadsWithoutWaitingForTheCampaignLockThatLockTakes$",
+      "why": "試算又對活動列上共享鎖；紅在「試算不得等活動列鎖」"
+    },
+    {
+      "id": "lock-reads-the-campaign-without-locking",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
+      "old": "s.load(ctx, q, q.GetCampaignForShare, in)",
+      "new": "s.load(ctx, q, q.GetCampaign, in)",
+      "test": "internal/modules/coupon ^TestQuoteReadsWithoutWaitingForTheCampaignLockThatLockTakes$",
+      "why": "鎖券不再和結束活動互斥；紅在「鎖券要等活動列鎖」"
+    },
+    {
+      "id": "unlisted-state-lock-caller-is-accepted",
+      "stack": "go",
+      "file": "backend/internal/arch/statelocks.go",
+      "old": "if !entries[id] {",
+      "new": "if !entries[id] && id == \"\" {",
+      "test": "internal/arch ^TestStateLockListProblems$",
+      "why": "漏登記的呼叫點不報；紅在 TestStateLockListProblems 的「漏登記：缺少」"
+    },
+    {
+      "id": "stale-state-lock-entry-is-accepted",
+      "stack": "go",
+      "file": "backend/internal/arch/statelocks.go",
+      "old": "!found[id] {",
+      "new": "!found[id] && id == \"\" {",
+      "test": "internal/arch ^TestStateLockListProblems$",
+      "why": "清單多出的項目不報；紅在「多出的項目：缺少」"
+    },
+    {
+      "id": "blank-state-lock-reason-is-accepted",
+      "stack": "go",
+      "file": "backend/internal/arch/statelocks.go",
+      "old": "strings.TrimSpace(e.Reason) == \"\"",
+      "new": "strings.TrimSpace(e.Reason) == \"-\"",
+      "test": "internal/arch ^TestStateLockListProblems$",
+      "why": "空理由不報；紅在「空理由：缺少」"
+    },
+    {
+      "id": "uncalled-pure-lock-method-is-accepted",
+      "stack": "go",
+      "file": "backend/internal/arch/statelocks.go",
+      "old": "if !called[method] {",
+      "new": "if !called[method] && method == \"\" {",
+      "test": "internal/arch ^TestStateLockListProblems$",
+      "why": "沒有呼叫端的公開鎖方法不報；紅在「沒人呼叫：缺少」"
+    },
+    {
+      "id": "adapter-callers-are-not-followed",
+      "stack": "go",
+      "file": "backend/internal/arch/statelocks.go",
+      "old": "through = ports[port{fn.module, use.fn.Name(), signatureText(use.fn)}]",
+      "new": "through = ports[port{fn.module, \"\", signatureText(use.fn)}]",
+      "test": "internal/arch ^TestStateLockScanFindsPureLocksAndTheirCrossModuleCallers$",
+      "why": "經轉接器的呼叫端不算；紅在「Calls = …，預期」"
+    },
+    {
+      "id": "writing-methods-count-as-state-locks",
+      "stack": "go",
+      "file": "backend/internal/arch/statelocks.go",
+      "old": "!touch.locked[table] || touch.written[table]",
+      "new": "!touch.locked[table] || touch.written[\"\"]",
+      "test": "internal/arch ^TestStateLockScanFindsPureLocksAndTheirCrossModuleCallers$",
+      "why": "改那一列的方法也被當成狀態檢查鎖；紅在「Methods = …，PureLock = …」"
+    },
+    {
+      "id": "closing-a-buyer-takes-no-account-lock-first",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/offboarding/internal/request/request.go",
+      "old": "_, err := s.d.Identity.LockAccount(ctx, accountID)\n\treturn err",
+      "new": "_ = accountID\n\treturn nil",
+      "test": "internal/app ^TestClosingABuyerWaitsForAHeldAccountLockBeforeTouchingTheBuyer$",
+      "why": "關閉買家不先鎖帳號列；紅在「停在帳號列上的時候買家列已經被鎖」或「關閉買家沒有等它提交」"
+    }
+  ]
+}

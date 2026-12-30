@@ -244,62 +244,6 @@ func TestPubClosedBuyersIsInlined(t *testing.T) {
 	}
 }
 
-func TestShareLockByAccountReportsClosedAndBlocksTransitions(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	active := profile(t, f, 91)
-	pending := profile(t, f, 92)
-	closed := profile(t, f, 93)
-	must(t, f.module.BeginDeletion(ctx, pending.BuyerID))
-	must(t, f.module.CloseForDeletion(ctx, closed.BuyerID))
-
-	if _, err := f.module.ShareLockByAccount(ctx, active.AccountID); err == nil {
-		t.Fatal("沒有 transaction 時要拒絕：鎖在語句結束就放掉")
-	}
-	for _, c := range []struct {
-		account int64
-		deleted bool
-	}{{active.AccountID, false}, {pending.AccountID, false}, {closed.AccountID, true}} {
-		var got bool
-		err := f.database.InTx(ctx, func(ctx context.Context) error {
-			var err error
-			got, err = f.module.ShareLockByAccount(ctx, c.account)
-			return err
-		})
-		if err != nil || got != c.deleted {
-			t.Fatalf("帳號 %d：deleted=%v err=%v，預期 %v", c.account, got, err, c.deleted)
-		}
-	}
-	err := f.database.InTx(ctx, func(ctx context.Context) error {
-		_, err := f.module.ShareLockByAccount(ctx, 999999)
-		return err
-	})
-	if apperr.KindOf(err) != apperr.KindNotFound {
-		t.Fatalf("沒有買家的帳號要 NotFound：%v", err)
-	}
-
-	done := make(chan error, 1)
-	err = f.database.InTx(ctx, func(txCtx context.Context) error {
-		if _, err := f.module.ShareLockByAccount(txCtx, active.AccountID); err != nil {
-			return err
-		}
-		go func() { done <- f.module.BeginDeletion(ctx, active.BuyerID) }()
-		if err := waitForBuyerLock(ctx, f); err != nil {
-			return err
-		}
-		select {
-		case err := <-done:
-			t.Errorf("共享鎖還在時 BeginDeletion 不該完成：%v", err)
-		default:
-		}
-		return nil
-	})
-	must(t, err)
-	must(t, <-done)
-}
-
 func TestRequireChecksRefuseLikeTheLockingChecksWithoutTakingALock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -347,24 +291,21 @@ func TestRequireChecksRefuseLikeTheLockingChecksWithoutTakingALock(t *testing.T)
 	}))
 }
 
-func TestClosedByAccountAgreesWithTheLockingReadWithoutTakingALock(t *testing.T) {
+func TestClosedByAccountReportsClosedWithoutTakingALock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	active := profile(t, f, 7201)
 	closed := profile(t, f, 7202)
 	must(t, f.module.CloseForDeletion(ctx, closed.BuyerID))
-	for name, account := range map[string]int64{"active": 7201, "closed": 7202, "missing": 999999} {
-		var plain, locked bool
-		var plainErr, lockedErr error
-		must(t, f.database.InTx(ctx, func(ctx context.Context) error {
-			plain, plainErr = f.module.ClosedByAccount(ctx, account)
-			locked, lockedErr = f.module.ShareLockByAccount(ctx, account)
-			return nil
-		}))
-		if plain != locked || apperr.KindOf(plainErr) != apperr.KindOf(lockedErr) || fmt.Sprint(plainErr) != fmt.Sprint(lockedErr) {
-			t.Fatalf("%s：不上鎖 %v %v，上鎖 %v %v", name, plain, plainErr, locked, lockedErr)
+	for account, want := range map[int64]bool{7201: false, 7202: true} {
+		got, err := f.module.ClosedByAccount(ctx, account)
+		if err != nil || got != want {
+			t.Fatalf("帳號 %d：closed=%v err=%v，預期 %v", account, got, err, want)
 		}
+	}
+	if _, err := f.module.ClosedByAccount(ctx, 999999); apperr.KindOf(err) != apperr.KindNotFound {
+		t.Fatalf("沒有買家的帳號要 NotFound：%v", err)
 	}
 	must(t, f.database.InTx(ctx, func(txCtx context.Context) error {
 		if _, err := f.module.ClosedByAccount(txCtx, 7201); err != nil {

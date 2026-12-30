@@ -98,9 +98,6 @@ func (s *Service) SubmitAppeal(ctx context.Context, in SubmitAppealInput) (Enfor
 		if deleted {
 			return errEnforcementNotFound(ctx)
 		}
-		if _, err := s.d.Buyers.LockExisting(ctx, []int64{in.BuyerID}); err != nil {
-			return err
-		}
 		q := s.q(ctx)
 		existing, err := q.RequestByBuyerRequestID(ctx, store.RequestByBuyerRequestIDParams{BuyerID: in.BuyerID, RequestID: in.RequestID})
 		switch {
@@ -229,9 +226,6 @@ func (s *Service) DecideAppeal(ctx context.Context, in sanction.DecideAppealInpu
 				return err
 			}
 		} else {
-			if _, err := s.d.Buyers.LockExisting(ctx, []int64{*row.BuyerID}); err != nil {
-				return err
-			}
 			cases, err := s.lockAppealCases(ctx, []uuid.UUID{row.ID})
 			if err != nil {
 				return err

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
 func TestConcurrentClaimNeverOverIssues(t *testing.T) {
@@ -207,6 +208,29 @@ func TestLockRechecksEligibility(t *testing.T) {
 	wantReason(t, err, coupon.ReasonNotEligible)
 	if got := f.voucherStatus(v.ID); got != "AVAILABLE" {
 		t.Fatalf("被擋下的券狀態 = %s，要維持 AVAILABLE", got)
+	}
+}
+
+func TestQuoteReadsWithoutWaitingForTheCampaignLockThatLockTakes(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	c := f.campaign()
+	v := f.claim(c, buyer1)
+	holdCampaign := func(ctx context.Context) error {
+		_, err := f.db.Conn(ctx).Exec(ctx, "SELECT id FROM coupon.coupon_campaigns WHERE id = $1 FOR UPDATE", c.ID)
+		return err
+	}
+	if testdb.WaitsBehind(t, f.db, holdCampaign, func(ctx context.Context) error {
+		_, err := f.m.Quote(ctx, f.lockInput(v, "O1"))
+		return err
+	}) {
+		t.Fatal("試算不得等活動列鎖")
+	}
+	if !testdb.WaitsBehind(t, f.db, holdCampaign, func(ctx context.Context) error {
+		_, err := f.m.Lock(ctx, f.lockInput(v, "O1"))
+		return err
+	}) {
+		t.Fatal("鎖券要等活動列鎖")
 	}
 }
 

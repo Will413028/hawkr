@@ -37,8 +37,6 @@ import (
 type Buyers interface {
 	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
 	LockNotClosed(ctx context.Context, buyerID int64) error
-	LockAnyStint(ctx context.Context, buyerID int64) error
-	LockExisting(ctx context.Context, buyerIDs []int64) ([]int64, error)
 	RestrictBuyer(ctx context.Context, in buyer.RestrictInput) error
 	RescheduleRestriction(ctx context.Context, buyerID int64, measureID uuid.UUID, endsAt *time.Time) error
 	LiftRestriction(ctx context.Context, buyerID int64, measureID uuid.UUID, at time.Time) error
@@ -244,12 +242,10 @@ func (s *Service) create(ctx context.Context, in CreateInput, ownRows func(conte
 	if deleted && !in.Kind.recordOnly() {
 		return CreateResult{}, nil, errAccountDeleted(ctx)
 	}
-	lockBuyer := s.d.Buyers.LockNotClosed
-	if in.Kind.recordOnly() {
-		lockBuyer = s.d.Buyers.LockAnyStint
-	}
-	if err := lockBuyer(ctx, in.BuyerID); err != nil {
-		return CreateResult{}, nil, err
+	if !in.Kind.recordOnly() {
+		if err := s.d.Buyers.LockNotClosed(ctx, in.BuyerID); err != nil {
+			return CreateResult{}, nil, err
+		}
 	}
 	if in.Kind == Suspension {
 		if err := s.refuseStoreOwner(ctx, accountID); err != nil {
@@ -566,9 +562,6 @@ func (s *Service) revokeLocked(ctx context.Context, l locked, reason sanction.Re
 	kind, buyerID := Kind(row.Kind), *row.BuyerID
 	if reasons := viewOf(row, s.now()).RevokeUnavailableReasons(); len(reasons) > 0 {
 		return apperr.ForUser(apperr.KindFailedPrecondition, sanction.ActionUnavailableText(reasons[0], sanction.MeasureActionRevoke))
-	}
-	if _, err := s.d.Buyers.LockExisting(ctx, []int64{buyerID}); err != nil {
-		return err
 	}
 	now := s.now()
 	var err error

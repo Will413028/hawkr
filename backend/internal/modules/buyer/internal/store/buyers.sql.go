@@ -545,25 +545,6 @@ func (q *Queries) LockBuyerShared(ctx context.Context, buyerID int64) (BuyerBuye
 	return i, err
 }
 
-const lockBuyerSharedByAccount = `-- name: LockBuyerSharedByAccount :one
-SELECT status, pii_cleared_at
-FROM buyer.buyers
-WHERE account_id = $1
-FOR KEY SHARE
-`
-
-type LockBuyerSharedByAccountRow struct {
-	Status       string
-	PiiClearedAt *time.Time
-}
-
-func (q *Queries) LockBuyerSharedByAccount(ctx context.Context, accountID int64) (LockBuyerSharedByAccountRow, error) {
-	row := q.db.QueryRow(ctx, lockBuyerSharedByAccount, accountID)
-	var i LockBuyerSharedByAccountRow
-	err := row.Scan(&i.Status, &i.PiiClearedAt)
-	return i, err
-}
-
 const lockExistingShared = `-- name: LockExistingShared :many
 SELECT buyer_id
 FROM buyer.buyers

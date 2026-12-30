@@ -236,16 +236,8 @@ func (module *Module) LockNotClosed(ctx context.Context, buyerID int64) error {
 	return module.profile.LockNotClosed(ctx, buyerID)
 }
 
-func (module *Module) LockAnyStint(ctx context.Context, buyerID int64) error {
-	return module.profile.LockAnyStint(ctx, buyerID)
-}
-
 func (module *Module) ClosedByAccount(ctx context.Context, accountID int64) (closed bool, err error) {
 	return module.profile.ClosedByAccount(ctx, accountID)
-}
-
-func (module *Module) ShareLockByAccount(ctx context.Context, accountID int64) (deleted bool, err error) {
-	return module.profile.ShareLockByAccount(ctx, accountID)
 }
 
 func (module *Module) ListLiveAccounts(ctx context.Context, afterBuyerID int64, limit int) ([]AccountRef, error) {

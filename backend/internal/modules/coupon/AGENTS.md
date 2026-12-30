@@ -25,6 +25,7 @@ schema `coupon`（`db/schema.sql`）：`coupon_campaigns`（活動）、`coupon_
 ## 不變量
 
 - 領券與鎖券用同一個判定 `qualify.Check`，鎖券每次都重驗（`TestLockRechecksEligibility`）。
+- `Quote` 不上鎖，只有 `Lock` 對活動列上共享鎖（`TestQuoteReadsWithoutWaitingForTheCampaignLockThatLockTakes`）。
 - 發行數只經 `IncrementIssued` 的條件式 UPDATE 遞增，DB 的 `campaigns_issued_count_check` 是後備（`TestConcurrentClaimNeverOverIssues`）。
 - 一張券同時只被一組結帳（`lock_key`）持有：只有 AVAILABLE 能被鎖；同一 `lock_key` 重送冪等，別組失敗；一筆訂單同時只持有一張券（`voucher_orders_active_order`）（`TestConcurrentLockSucceedsOnce`、`TestLockIsIdempotentForTheSameOrder`）。
 - Redeem／Release 以 `order_no` 先鎖 `coupon_vouchers` 且限定現役 `lock_key`（重送與舊鍵重放冪等）：任一適用子單完成即核銷券，全數釋放才退券（活動已結束時作廢）（`TestRedeemAndReleaseReplayAreIdempotent`、`TestReleaseAfterEndVoidsInsteadOfRestoring`、`TestMultiOrderRedeemAndReleaseSemantics`）。
