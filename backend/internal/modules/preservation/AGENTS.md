@@ -37,4 +37,4 @@ schema `preservation`（`db/schema.sql`）只有一張 `holds`。鍵是（`subje
 
 ## 決策紀錄
 
-沿用的機制與理由在同目錄的 `CARRYOVER.md`。ADR `docs/adr/2026-12-23-module-boundaries-by-writer-and-transaction.md`、`docs/adr/2026-12-26-module-dependencies-as-concrete-types.md`。
+沿用的機制與理由在同目錄的 `CARRYOVER.md`。ADR `docs/adr/2026-12-30-module-boundaries-and-transaction-rules-consolidated.md`、`docs/adr/2026-12-26-module-dependencies-as-concrete-types.md`。

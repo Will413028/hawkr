@@ -2,12 +2,13 @@
 
 # ADR 索引
 
-共 187 份 ADR：現行有效 155 份、已取代 32 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 188 份 ADR：現行有效 155 份、已取代 33 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-30 | [模組邊界、同交易規則、狀態檢查鎖與金流指令（整合版）](2026-12-30-module-boundaries-and-transaction-rules-consolidated.md) | accepted（整合並取代… |
 | 2026-12-30 | [清除資料與登記依法保留共用一把鎖](2026-12-30-hold-registry-lock.md) |  |
 | 2026-12-28 | [審查與處分的歸屬（整合版）：`moderation` 決定，狀態留在被影響的模組](2026-12-28-moderation-owns-review-and-enforcement-consolidated.md) | accepted（整併 2026-12-23 到 2026-12-27 已定案的決定，取代下表列出的舊段落，不新增決定） |
 | 2026-12-28 | [隱藏買家內容就是內容下架，存成同一種處分](2026-12-28-buyer-content-hides-are-content-takedowns.md) |  |
@@ -17,7 +18,6 @@
 | 2026-12-26 | [檢舉與案件合成一套：一個對象一案；買家限制與帳號停權分成兩種範圍](2026-12-26-unified-moderation-cases-and-buyer-restrictions.md) |  |
 | 2026-12-26 | [模組對外的依賴寫具體型別，循環由編譯器拒絕](2026-12-26-module-dependencies-as-concrete-types.md) | accepted（Will，2026-12-26）；取代… |
 | 2026-12-24 | [審查合成一個決定模組；關店先停止接單再走完；限制與保留每個來源一列；重複違規內容分級處理](2026-12-24-moderation-winddown-restrictions-and-screening.md) | accepted（Will，2026-12-24）；細化… |
-| 2026-12-23 | [模組邊界照唯一寫入者與同交易規則重切；金流指令落成業務列；死結自動重試](2026-12-23-module-boundaries-by-writer-and-transaction.md) | accepted（Will，2026-12-23）；修訂… |
 | 2026-12-16 | [發票整個退場、售後主線併入 ordering：B8 前退場 invoice-service，B8／B9 合成一個階段](2026-12-16-invoice-retirement-and-aftersales-in-ordering.md) |  |
 | 2026-12-14 | [資料表佇列的共用政策放 `platform/workqueue`，嘗試次數模型對齊 River](2026-12-14-platform-workqueue-shared-queue-policy.md) |  |
 | 2026-12-14 | [證據快照由擁有內容的模組凍結，保全集中在 `platform/preservation`，保存期限依理由查表](2026-12-14-evidence-snapshots-owner-module-and-preservation-registry.md) |  |
@@ -225,6 +225,7 @@
 |---|---|---|
 | 2026-12-26 | [模組依賴由組裝函式宣告，事件訂閱也算依賴](2026-12-26-module-dependencies-declared-by-assembly-functions.md) | superseded by `docs/adr/2026-12-26-module-dependencies-as-concrete-types.md`；原為 accepted（Will，2026-1… |
 | 2026-12-25 | [賣家收入：每筆金錢變動記一列，一個跟著帳號走的收入頁](2026-12-25-seller-earnings-ledger-account-scoped.md) | superseded by `2026-12-25-seller-earnings-single-posting-function.md`（同日）；原為 accepted（Will，2026-12-2… |
+| 2026-12-23 | [模組邊界照唯一寫入者與同交易規則重切；金流指令落成業務列；死結自動重試](2026-12-23-module-boundaries-by-writer-and-transaction.md) | superseded by `docs/adr/2026-12-30-module-boundaries-and-transaction-rules-consolidated.md`；原為 accep… |
 | 2026-10-30 | [身分驗證自建：Google、LINE 聯合登入，憑證是 identity 的 opaque session，OAuth 由單體做](2026-10-30-identity-self-hosted-federated-login.md) | superseded by `2026-12-06-identity-self-hosted-federated-login-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷… |
 | 2026-10-28 | [AGENTS.md 分三層、各有上限；模組規格移到 `docs/modules/`](2026-10-28-agents-md-layering.md) | superseded by `2026-10-31-agents-md-layering-consolidated.md`（修訂已滿 3 段，整合並加上子領域檔案；本檔保留脈絡、方案與歷史） |
 | 2026-10-19 | [單體裡的賣家 KYC 與 PayUni（整合版）：身分比對、非同步綁定、登記資料快照、入駐同意、個資保留](2026-10-19-seller-kyc-payuni-consolidated.md) | superseded by 2026-11-13-seller-platform-review-and-identity-matching.md（原狀態 accepted：整合 2026-10-02-… |
