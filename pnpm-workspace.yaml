@@ -39,7 +39,9 @@ minimumReleaseAgeExclude:
   - "tinybench@6.2.3"
   - "cross-spawn@7.1.0"
   - "cross-spawn@7.1.1"
-  - "minimatch@11.0.10"
+  - "minimatch@11.0.25"
+  - "@isaacs/nonrecursive-glob-match@1.1.13"
+  - "brace-expansion@5.1.6"
   - "terser@5.51.3"
 
 # REMOVE-WHEN: 2026-12-15
@@ -47,8 +49,8 @@ minimumReleaseAgeExclude:
 overrides:
   # REMOVE-WHEN: requesters-demand >=7.1.1
   cross-spawn@^7.0.0: 7.1.1
-  # REMOVE-WHEN: requesters-demand >=11.0.10
-  minimatch@^11.0.0: 11.0.10
+  # REMOVE-WHEN: requesters-demand >=11.0.25
+  minimatch@^11.0.0: 11.0.25
   # EXCEEDS-UPSTREAM: @node-minify/terser — exact 5.16.9 pin is vulnerable to GHSA-6jpm-p5cq-9q44.
   # REMOVE-WHEN: requesters-demand >=5.51.3
   terser@^5.0.0: 5.51.3
