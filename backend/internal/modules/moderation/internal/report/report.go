@@ -166,12 +166,12 @@ func (s *Service) reporterAccountID(ctx context.Context, in model.SubmitInput) (
 	return s.d.Buyer.AccountIDByBuyerID(ctx, in.ReporterBuyerID)
 }
 
-func (s *Service) lockReporter(ctx context.Context, in model.SubmitInput) error {
+func (s *Service) checkReporter(ctx context.Context, in model.SubmitInput) error {
 	var err error
 	if in.ReporterStoreID > 0 {
 		err = s.d.Seller.LockNotRetired(ctx, in.ReporterStoreID)
 	} else {
-		err = s.d.Buyer.LockNotClosed(ctx, in.ReporterBuyerID)
+		err = s.d.Buyer.RequireNotClosed(ctx, in.ReporterBuyerID)
 	}
 	if apperr.KindOf(err) == apperr.KindNotFound {
 		return apperr.ForUser(apperr.KindNotFound, moderationtext.ReportReporterNotFound(uitext.LocaleFrom(ctx)))
@@ -188,7 +188,7 @@ func (s *Service) attempt(ctx context.Context, in model.SubmitInput) (model.Subm
 		if !bytes.Equal(first.RequestHash, hash) {
 			return model.SubmitResult{}, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportRequestIdReused(uitext.LocaleFrom(ctx))).On("RequestID")
 		}
-		if err := s.lockReporter(ctx, in); err != nil {
+		if err := s.checkReporter(ctx, in); err != nil {
 			return model.SubmitResult{}, err
 		}
 		return s.result(ctx, q, first.ModerationReport, false, first.ModerationReportSubmission.Seq > 0)
@@ -271,12 +271,8 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.SubmitI
 	if err != nil {
 		return model.SubmitResult{}, err
 	}
-	targetClosed, err := s.lockReportParticipants(ctx, in)
-	if err != nil {
+	if err := s.checkReporter(ctx, in); err != nil {
 		return model.SubmitResult{}, err
-	}
-	if targetClosed {
-		return model.SubmitResult{}, apperr.ForUser(apperr.KindNotFound, moderationtext.ReportBuyerNotFound(uitext.LocaleFrom(ctx)))
 	}
 	reportID := s.d.NewID()
 	var c store.ModerationCase
@@ -332,8 +328,7 @@ func (s *Service) supplement(ctx context.Context, q *store.Queries, in model.Sub
 	if err != nil {
 		return model.SubmitResult{}, err
 	}
-	targetClosed, err := s.lockReportParticipants(ctx, in)
-	if err != nil {
+	if err := s.checkReporter(ctx, in); err != nil {
 		return model.SubmitResult{}, err
 	}
 	var c store.ModerationCase
@@ -359,16 +354,14 @@ func (s *Service) supplement(ctx context.Context, q *store.Queries, in model.Sub
 	}
 	var ownerKind *string
 	var snapshotID *uuid.UUID
-	if !targetClosed {
-		kind, id, _, err := s.freezeEvidence(ctx, in, now, func(ctx context.Context, _ social.Actor) (uuid.UUID, error) { return lockCase(ctx) })
-		var unreadable unreadableTarget
-		switch {
-		case err == nil:
-			owner := string(kind)
-			ownerKind, snapshotID = &owner, &id
-		case !errors.As(err, &unreadable):
-			return model.SubmitResult{}, err
-		}
+	kind, id, _, err := s.freezeEvidence(ctx, in, now, func(ctx context.Context, _ social.Actor) (uuid.UUID, error) { return lockCase(ctx) })
+	var unreadable unreadableTarget
+	switch {
+	case err == nil:
+		owner := string(kind)
+		ownerKind, snapshotID = &owner, &id
+	case !errors.As(err, &unreadable):
+		return model.SubmitResult{}, err
 	}
 	if !locked {
 		if _, err := lockCase(ctx); err != nil {
@@ -542,28 +535,6 @@ func (s *Service) checkQuota(ctx context.Context, q *store.Queries, in model.Sub
 
 func (s *Service) quotaExceeded(ctx context.Context, now time.Time) error {
 	return apperr.ForUser(apperr.KindResourceExhausted, moderationtext.ReportDailyLimit(uitext.LocaleFrom(ctx), moderationtext.ReportDailyLimitArgs{Max: model.DailyReportLimit})).WithRetryAfter(twtime.Midnight(now).AddDate(0, 0, 1).Sub(now))
-}
-
-func (s *Service) lockReportParticipants(ctx context.Context, in model.SubmitInput) (targetClosed bool, err error) {
-	if in.Target.Kind != model.TargetBuyer || in.ReporterBuyerID <= 0 {
-		return false, s.lockReporter(ctx, in)
-	}
-	ids := []int64{in.ReporterBuyerID, in.Target.BuyerID}
-	slices.Sort(ids)
-	ids = slices.Compact(ids)
-	for _, id := range ids {
-		switch err := s.d.Buyer.LockNotClosed(ctx, id); {
-		case apperr.KindOf(err) != apperr.KindNotFound:
-			if err != nil {
-				return false, err
-			}
-		case id == in.ReporterBuyerID:
-			return false, apperr.ForUser(apperr.KindNotFound, moderationtext.ReportReporterNotFound(uitext.LocaleFrom(ctx)))
-		default:
-			targetClosed = true
-		}
-	}
-	return targetClosed, nil
 }
 
 func buyerPtr(in model.SubmitInput) *int64 {

@@ -92,8 +92,8 @@ func DeleteOfRequest(ctx context.Context, q *store.Queries, m Media, requestID u
 	return markDeleted(ctx, m, assets)
 }
 
-func DeleteOfBuyer(ctx context.Context, q *store.Queries, m Media, buyerID int64, kept []uuid.UUID, now time.Time) (int64, error) {
-	assets, err := q.DeleteBuyerReferenceImages(ctx, store.DeleteBuyerReferenceImagesParams{BuyerID: &buyerID, KeptRequests: kept, Now: &now})
+func DeleteOfBuyer(ctx context.Context, q *store.Queries, m Media, buyerID int64, requestIDs []uuid.UUID, now time.Time) (int64, error) {
+	assets, err := q.DeleteBuyerReferenceImages(ctx, store.DeleteBuyerReferenceImagesParams{BuyerID: &buyerID, RequestIds: requestIDs, Now: &now})
 	if err != nil {
 		return 0, fmt.Errorf("refimage：刪除買家 %d 的參考圖：%w", buyerID, err)
 	}

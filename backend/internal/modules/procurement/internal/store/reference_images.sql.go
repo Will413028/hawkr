@@ -14,19 +14,19 @@ import (
 
 const deleteBuyerReferenceImages = `-- name: DeleteBuyerReferenceImages :many
 UPDATE procurement.request_reference_images i SET deleted_at = $1
-WHERE i.request_id IN (SELECT r.id FROM procurement.requests r WHERE r.buyer_id = $2) AND i.request_id <> ALL($3::uuid[]) AND i.deleted_at IS NULL
+WHERE i.request_id IN (SELECT r.id FROM procurement.requests r WHERE r.buyer_id = $2) AND i.request_id = ANY($3::uuid[]) AND i.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id AND a.order_data_cleared_at IS NULL)
 RETURNING i.asset_id
 `
 
 type DeleteBuyerReferenceImagesParams struct {
-	Now          *time.Time
-	BuyerID      *int64
-	KeptRequests []uuid.UUID
+	Now        *time.Time
+	BuyerID    *int64
+	RequestIds []uuid.UUID
 }
 
 func (q *Queries) DeleteBuyerReferenceImages(ctx context.Context, arg DeleteBuyerReferenceImagesParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, deleteBuyerReferenceImages, arg.Now, arg.BuyerID, arg.KeptRequests)
+	rows, err := q.db.Query(ctx, deleteBuyerReferenceImages, arg.Now, arg.BuyerID, arg.RequestIds)
 	if err != nil {
 		return nil, err
 	}

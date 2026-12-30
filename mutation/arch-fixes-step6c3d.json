@@ -211,8 +211,8 @@
    "id": "procurement-erase-scrubs-kept-requests",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/retention/retention.go",
-   "old": "return slices.Contains(kept, id) })\n\t\tn, err := q.DeleteUnexecutedApprovals",
-   "new": "return slices.Contains(kept, id) && false })\n\t\tn, err := q.DeleteUnexecutedApprovals",
+   "old": "q.DeleteUnexecutedApprovals(ctx, b.clearable)\n\t\tif err != nil {\n\t\t\treturn 0, err\n\t\t}\n\t\tif err := scrubRevisions(ctx, q, b.clearable)",
+   "new": "q.DeleteUnexecutedApprovals(ctx, b.requests)\n\t\tif err != nil {\n\t\t\treturn 0, err\n\t\t}\n\t\tif err := scrubRevisions(ctx, q, b.requests)",
    "test": "internal/modules/procurement ^TestErasingABuyerKeepsRequestsSharedWithAHeldStore$",
    "why": "店家被保留的需求仍被刪舊版本與沒執行的核准"
   },

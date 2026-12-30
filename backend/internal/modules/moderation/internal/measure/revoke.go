@@ -463,7 +463,7 @@ func (s *Service) planRevoke(ctx context.Context, q *store.Queries, scope revoke
 			continue
 		}
 		planned[m.AccountID] = true
-		storeID, err := s.d.Stores.ReopenPlan(ctx, m.AccountID, revokingIDs, now)
+		storeID, err := s.d.Stores.LockReopenPlan(ctx, m.AccountID, revokingIDs, now)
 		if err != nil {
 			return plan, err
 		}

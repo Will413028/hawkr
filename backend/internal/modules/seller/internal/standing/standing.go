@@ -132,8 +132,8 @@ func (s *Service) ReleaseTermination(ctx context.Context, accountID int64, restr
 	return s.d.Closing.ReleaseTermination(ctx, s.queries(ctx), accountID, restrictionID)
 }
 
-func (s *Service) ReopenPlan(ctx context.Context, accountID int64, revoking []uuid.UUID, now time.Time) (int64, error) {
-	return s.d.Closing.ReopenPlan(ctx, s.queries(ctx), accountID, revoking, now)
+func (s *Service) LockReopenPlan(ctx context.Context, accountID int64, revoking []uuid.UUID, now time.Time) (int64, error) {
+	return s.d.Closing.LockReopenPlan(ctx, s.queries(ctx), accountID, revoking, now)
 }
 
 func (s *Service) Reopen(ctx context.Context, storeID int64, now time.Time) error {

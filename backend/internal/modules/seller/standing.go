@@ -77,8 +77,8 @@ func (m *Module) ReleaseTerminationClosing(ctx context.Context, accountID int64,
 	return m.stores.ReleaseTermination(ctx, accountID, restrictionID)
 }
 
-func (m *Module) ReopenPlan(ctx context.Context, accountID int64, revoking []uuid.UUID, now time.Time) (int64, error) {
-	return m.stores.ReopenPlan(ctx, accountID, revoking, now)
+func (m *Module) LockReopenPlan(ctx context.Context, accountID int64, revoking []uuid.UUID, now time.Time) (int64, error) {
+	return m.stores.LockReopenPlan(ctx, accountID, revoking, now)
 }
 
 func (m *Module) ReopenStore(ctx context.Context, storeID int64, now time.Time) error {

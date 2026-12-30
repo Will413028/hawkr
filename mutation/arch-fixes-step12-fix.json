@@ -1,0 +1,40 @@
+{
+  "mutants": [
+    {
+      "id": "appeal-locks-only-its-own-account",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/measure/appeal.go",
+      "old": "for _, id := range sortedUniqueAccounts(accounts) {\n\t\t\tif _, err := s.d.Identity.LockAccount(ctx, id); err != nil {\n\t\t\t\treturn seller.StoreStanding{}, current, err\n\t\t\t}\n\t\t}\n\t}\n\tif err := s.d.Stores.LockAccountStores(ctx, accounts); err != nil {",
+      "new": "for _, id := range sortedUniqueAccounts(accounts[:1]) {\n\t\t\tif _, err := s.d.Identity.LockAccount(ctx, id); err != nil {\n\t\t\t\treturn seller.StoreStanding{}, current, err\n\t\t\t}\n\t\t}\n\t}\n\tif err := s.d.Stores.LockAccountStores(ctx, accounts[:1]); err != nil {",
+      "test": "internal/modules/moderation ^TestRevokingALinkedTerminationWaitsForTheSourceAppealAndLeavesNoHold$",
+      "why": "申覆不鎖被關聯帳號，撤銷關聯終止不排隊；紅在「撤銷關聯終止要被來源申覆擋住」"
+    },
+    {
+      "id": "closed-buyer-reporter-is-accepted",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/report/report.go",
+      "old": "err = s.d.Buyer.RequireNotClosed(ctx, in.ReporterBuyerID)",
+      "new": "err = nil",
+      "test": "internal/modules/moderation ^TestClosedBuyerCannotSubmitAsReporter$",
+      "why": "已關閉的買家仍能送出；紅在「已關閉的買家送出要 NotFound」"
+    },
+    {
+      "id": "buyer-purge-stops-after-the-first-batch",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/retention/retention.go",
+      "old": "\t\tafter = next\n",
+      "new": "\t\treturn nil\n",
+      "test": "internal/modules/procurement ^TestErasingABuyerWithMoreRequestsThanOneBatchCommitsEachBatchAndResumes$",
+      "why": "只清第一批；紅在「第二批的失敗要讓清除回錯」"
+    },
+    {
+      "id": "buyer-level-rows-go-with-the-first-batch",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/retention/retention.go",
+      "old": "if st.afterLast && more {",
+      "new": "if st.afterLast && more && false {",
+      "test": "internal/modules/procurement ^TestErasingABuyerWithMoreRequestsThanOneBatchCommitsEachBatchAndResumes$",
+      "why": "買家層級的列在還有下一批時就刪掉；紅在「第二批失敗：deleted_run_keys」"
+    }
+  ]
+}

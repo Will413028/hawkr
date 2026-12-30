@@ -4,6 +4,9 @@
 
 唯讀盤點，對照 dev `d5c2928d7`；由讀程式得出，沒有做並行實驗。清除 43 處：沒鎖 35、部分 1、已鎖 7。處置見計畫 D24。
 
+表 2 是改動前(`d5c2928d7`)的狀態;2B 的互斥結論與表後兩段已依登記鎖落地後的程式改寫。
+
+
 ## 表 2
 
 ### 2A 讀 retention.Gate 後刪除或清除
@@ -62,11 +65,11 @@
 |---|---|---|---|
 | moderation/internal/retain/retain.go:37(authority.go:409 OrderRegistered,BeforeCommit) | CreateAuthorityOrder | authority.go:330→:498-506:每個目標帳號 identity.accounts FOR UPDATE、這些帳號全部 seller.stores FOR UPDATE;:346 驗證店家屬於帳號 | 清除端鎖到帳號列(任何強度)或該帳號任一店家列就互斥 |
 | moderation/internal/measure/retention.go:21(create.go:844) | 建立終止處分 | create.go:880 帳號 FOR UPDATE(Kind.Restrictive() 時;終止屬限制類為推論)、:884 LockAccountStores | 同上 |
-| moderation/internal/measure/retention.go:21(subscribers.go:47 OnStoreClosed,同步事件同交易) | 關店 | closing.close:seller LockAccountStores(stint.LockAccountOf)、closing.go:350 RemoveRole→identity.accounts FOR UPDATE(LockLiveAccount;帳號已刪除時是否仍鎖到列未確認) | 同上 |
+| moderation/internal/measure/retention.go:21(subscribers.go:47 OnStoreClosed,同步事件同交易) | 關店 | closing.close:seller LockAccountStores(stint.LockAccountOf)、closing.go:350 RemoveRole→identity.accounts FOR UPDATE(LockLiveAccount;帳號已刪除時是否仍鎖到列未確認) | 互斥,不靠帳號或店家列:清除端讀保留前拿共享、登記端在 BeforeCommit 拿排他的登記鎖(`modules/preservation/db/queries/registry.sql:2`、`:5`);帳號已刪除時 `LockLiveAccount` 鎖不到列(`modules/identity/db/queries/accounts.sql:11` 只取 `deleted_at IS NULL`)不影響結論 |
 | moderation/internal/measure/retention.go:98(appeal.go:137 holdSubmittedAppeal) | 終止處分申覆 | appeal.go:194 各關聯帳號 FOR UPDATE、:199 LockAccountStores | 同上(關聯帳號集合在鎖後重讀仍相同為推論) |
-| moderation/internal/measure/retention.go:98(create.go:848 holdSourceAppeals) | 由來源處分建終止 | 同 create.go:880,884 | 同上 |
+| moderation/internal/measure/retention.go:98(create.go:848 holdSourceAppeals) | 由來源處分建終止 | 同 create.go:880,884 | 互斥,不靠帳號或店家列:清除端讀保留前拿共享、登記端在 BeforeCommit 拿排他的登記鎖(`modules/preservation/db/queries/registry.sql:2`、`:5`) |
 | moderation/internal/measure/retention.go:98(subscribers.go:23 OnStoreOpened) | 開店 | seller onboarding.go:89 帳號 FOR UPDATE | 同上 |
 
-快照層級保留(Registry.Place):各模組 evidence.go 的 Place 呼叫(review :145,:177,:341;social :188,:230,:382,:662;catalog :221,:253,:306,:370;buyer :141,:186,:188,:222;seller :197,:221;im :190,:263,:336,:338,:447)。本次沒有逐一核對每個 Place 之前都鎖住同一快照列(register.go 的 Place 本身不上鎖;HoldEvidenceSnapshot 直接呼叫 Place)。
+快照層級保留:每個放置都先鎖同一快照列。六個模組的 `internal/evidence/evidence.go` 都經 `platform/evidence/evidence.go:54` 的 `Holds.Place`,沒有 `Lock` 回錯,有 `Lock` 先鎖再寫;六個 `Lock` 都是 `LockEvidenceSnapshotByID`(`FOR UPDATE`),與快照清除的 `FOR UPDATE SKIP LOCKED` 互斥。`preservation.go:84` 是它們的 Registry,不是另一條放置路徑。
 
-範圍外觀察(推論,未對 ADR 核對):目標帶店家的機關命令只登記 Subject=Store,不登記帳號;只宣告 Accounts 的清除(identity.release_erasure、buyer.erase)看不到這筆保留。要確認是否刻意。
+範圍外觀察的結論:刻意如此。ADR `docs/adr/2026-12-25-account-erasure-separate-from-deletion.md:27` 決定「來函只指名店家時,店主的帳號資料照常清除」,所以只宣告 `Accounts` 的清除(`identity.release_erasure`、`buyer.erase`)不看店家保留。

@@ -16,7 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -32,7 +31,7 @@ type Identity interface {
 }
 
 type Buyers interface {
-	ClosedByAccount(context.Context, int64) (bool, error)
+	BuyerIDsByAccount(context.Context, int64) ([]int64, error)
 	AccountRestricted(context.Context, int64) (bool, error)
 }
 
@@ -131,11 +130,14 @@ func (s *Service) Apply(ctx context.Context, in model.ApplyInput) (model.Store, 
 }
 
 func (s *Service) requireBuyer(ctx context.Context, accountID int64) error {
-	_, err := s.d.Buyers.ClosedByAccount(ctx, accountID)
-	if apperr.KindOf(err) == apperr.KindNotFound {
+	ids, err := s.d.Buyers.BuyerIDsByAccount(ctx, accountID)
+	if err != nil {
+		return err
+	}
+	if len(ids) == 0 {
 		return fmt.Errorf("seller：帳號 %d 沒有買家列", accountID)
 	}
-	return err
+	return nil
 }
 
 func (s *Service) openingState(ctx context.Context, q *store.Queries, accountID int64, now time.Time) (model.OpeningState, error) {

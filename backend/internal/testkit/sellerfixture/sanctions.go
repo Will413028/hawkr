@@ -165,7 +165,7 @@ func RevokeSanction(ctx context.Context, d *db.DB, m *seller.Module, s Sanction,
 		if _, err := m.LockStoreAccount(ctx, s.StoreID); err != nil {
 			return err
 		}
-		reopen, err := m.ReopenPlan(ctx, s.AccountID, []uuid.UUID{s.ID}, now)
+		reopen, err := m.LockReopenPlan(ctx, s.AccountID, []uuid.UUID{s.ID}, now)
 		if err != nil {
 			return err
 		}

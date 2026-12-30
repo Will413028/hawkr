@@ -364,7 +364,7 @@ func (s *Service) close(ctx context.Context, q *store.Queries, current store.Sel
 	return stint.Invalidate(ctx, s.d.Jobs, current)
 }
 
-func (s *Service) ReopenPlan(ctx context.Context, q *store.Queries, accountID int64, revoking []uuid.UUID, now time.Time) (int64, error) {
+func (s *Service) LockReopenPlan(ctx context.Context, q *store.Queries, accountID int64, revoking []uuid.UUID, now time.Time) (int64, error) {
 	target, err := q.LatestStoreOfAccount(ctx, accountID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, nil

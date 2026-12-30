@@ -231,9 +231,9 @@ lock,procurement/internal/turn/submit.go:Submitter.Submit#Buyers.LockNotClosed,b
 lock,crm/internal/write/write.go:Service.lockCustomerParties#Buyers.LockNotClosed,buyer.LockNotClosed,,違反時：已關閉買家留下顧客列；已有對帳 purge.sql,步驟 12-1 完成：改不上鎖的 RequireNotClosed（requireCustomerParties）；讀取過濾加 crm.erase_sweep,其餘
 lock,im/internal/write/send.go:Service.Send#Buyers.LockNotClosed,buyer.LockNotClosed,,違反時：多一則訊息；已有對帳 messages.sql,步驟 12-1 完成：改不上鎖的 RequireNotClosed；讀取過濾加 im.erase_sweep、im.hide_sweep；與建立買家限制不再互斥（接受）,其餘
 lock,im/internal/write/send.go:Service.Send#Stores.LockNotRetired,seller.LockNotRetired,,違反時：多一則訊息；已有對帳 messages.sql:110,步驟 12-1 完成：改不上鎖的 RequireNotRetired；讀取過濾加 im.erase_sweep,其餘
-lock,moderation/internal/report/report.go:Service.lockReporter#Seller.LockNotRetired,seller.LockNotRetired,,違反時：退場清理後又留下檢舉人資料與證據,保留同步鎖,法律義務
-lock,moderation/internal/report/report.go:Service.lockReporter#Buyer.LockNotClosed,buyer.LockNotClosed,,違反時：同上,保留同步鎖,法律義務
-lock,moderation/internal/report/report.go:Service.lockReportParticipants#Buyer.LockNotClosed,buyer.LockNotClosed,,違反時：被檢舉人已刪，證據凍結到空資料,保留同步鎖,法律義務
+lock,moderation/internal/report/report.go:Service.checkReporter#Seller.LockNotRetired,seller.LockNotRetired,,違反時：店家退場時只清一次檢舉人的冪等紀錄與每日計數，之後才寫入的沒有人清,保留同步鎖,法律義務
+lock,moderation/internal/report/report.go:Service.lockReporter#Buyer.LockNotClosed,buyer.LockNotClosed,,步驟 12 完成：改不上鎖的 RequireNotClosed；晚寫入的列由 moderation.erase_reporter_sweep 清,保留同步鎖,法律義務
+lock,moderation/internal/report/report.go:Service.lockReportParticipants#Buyer.LockNotClosed,buyer.LockNotClosed,,步驟 12 完成：拿掉被檢舉買家的鎖；證據凍結讀不到已關閉的買家,保留同步鎖,法律義務
 lock,imageai/internal/transform/transform.go:Service.charge#Guard.LockNotRetired,seller.LockNotRetired,,違反時：退場店家留下用量列,步驟 12：寫入時檢查加退場清理；要新增定期補掃,其餘
 lock,imageai/internal/admin/quota.go:Service.UpdateQuota#Stores.LockNotRetired,seller.LockNotRetired,,違反時：退場店家留下額度列,步驟 12：寫入時檢查加退場清理；要新增定期補掃,其餘
 lock,imageai/internal/admin/quota.go:Service.DeleteQuota#Stores.LockNotRetired,seller.LockNotRetired,,違反時：只刪除，沒有殘留,步驟 12-2 完成：拿掉,其餘

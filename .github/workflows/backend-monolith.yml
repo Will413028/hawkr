@@ -29,6 +29,10 @@ on:
     branches: [main, dev]
     paths: *monolith_paths
   workflow_dispatch:
+    inputs:
+      lock_summary:
+        type: boolean
+        default: false
 
 concurrency:
   group: backend-monolith-${{ github.ref }}
@@ -113,6 +117,7 @@ jobs:
         run: git -c core.quotepath=false diff --name-only --no-renames "origin/$BASE_REF"...HEAD > "$RUNNER_TEMP/changed-files"
       - name: integration test（testcontainers）
         env:
+          HAWKR_LOCK_SUMMARY: ${{ inputs.lock_summary && format('{0}/lock-summary.jsonl', runner.temp) || '' }}
           TESTCONTAINERS_RYUK_RECONNECTION_TIMEOUT: 15m
           HAWKR_STRESS_TESTS: ${{ (github.base_ref == 'main' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
         run: |
@@ -128,6 +133,13 @@ jobs:
             exit 0
           fi
           go test -race -timeout 15m -tags integration "${pkgs[@]}"
+      - name: 上傳鎖彙總
+        if: always() && inputs.lock_summary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lock-summary
+          path: ${{ runner.temp }}/lock-summary.jsonl
+          if-no-files-found: error
       - name: 存檔延遲（不開 race，單獨執行）
         env:
           TESTCONTAINERS_RYUK_RECONNECTION_TIMEOUT: 15m
@@ -138,15 +150,18 @@ jobs:
           fi
           go test -count=1 -v -timeout 10m -tags integration -run '^TestSaveTimeMatchingStaysWithinItsLatencyBudget$' ./internal/app | tee "$RUNNER_TEMP/save-latency"
           grep -q '^--- PASS: TestSaveTimeMatchingStaysWithinItsLatencyBudget' "$RUNNER_TEMP/save-latency"
-      - name: 整批清除耗時（只記錄，對照保留登記鎖的重新評估門檻）
+      - name: 整批清除耗時（不開 race，超過保留登記鎖的重新評估門檻就失敗）
         env:
           TESTCONTAINERS_RYUK_RECONNECTION_TIMEOUT: 15m
         run: |
-          if ! grep -q '/internal/modules/cart$' "$RUNNER_TEMP/integration-packages"; then
-            echo "internal/modules/cart not affected; skipping"
-            exit 0
-          fi
-          go test -count=1 -v -timeout 10m -tags integration -run '^TestReportsTheTimeOfAFullBatchClearingTransaction$' ./internal/modules/cart
+          for module in cart procurement social; do
+            if ! grep -q "/internal/modules/$module\$" "$RUNNER_TEMP/integration-packages"; then
+              echo "internal/modules/$module not affected; skipping"
+              continue
+            fi
+            go test -count=1 -v -timeout 10m -tags integration -run '^TestReportsTheTimeOfAFullBatchClearingTransaction$' "./internal/modules/$module" | tee "$RUNNER_TEMP/batch-time"
+            grep -q '^--- PASS: TestReportsTheTimeOfAFullBatchClearingTransaction' "$RUNNER_TEMP/batch-time"
+          done
       - name: 刪掉這次沒用到的 build cache
         if: always() && github.event_name == 'push'
         run: |

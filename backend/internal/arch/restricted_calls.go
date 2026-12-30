@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"path"
 	"slices"
 	"strings"
@@ -136,4 +137,102 @@ func CheckRestrictedPackageCalls(filename string, src []byte, rule RestrictedPac
 		return true
 	})
 	return res, nil
+}
+
+var StateLockModules = []string{"identity", "buyer", "seller"}
+
+var stateLockPrefixes = []string{"Lock", "ShareLock", "RequireActiveForUpdate"}
+
+type StateLockEntry struct {
+	Caller string
+	Method string
+	Reason string
+}
+
+type StateLockCall struct {
+	Caller string
+	Method string
+	Pos    token.Position
+}
+
+func StateLockMethods(filename string, src []byte) ([]string, error) {
+	f, err := parser.ParseFile(token.NewFileSet(), filename, src, 0)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, d := range f.Decls {
+		fn, ok := d.(*ast.FuncDecl)
+		if !ok || fn.Recv == nil || !fn.Name.IsExported() {
+			continue
+		}
+		if slices.ContainsFunc(stateLockPrefixes, func(prefix string) bool { return strings.HasPrefix(fn.Name.Name, prefix) }) {
+			out = append(out, fn.Name.Name)
+		}
+	}
+	return out, nil
+}
+
+func FindStateLockCalls(filename string, src []byte, methods []string) ([]StateLockCall, error) {
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, filename, src, 0)
+	if err != nil {
+		return nil, err
+	}
+	pkg := strings.TrimPrefix(path.Dir(filename), "internal/modules/")
+	var out []StateLockCall
+	for _, d := range f.Decls {
+		caller, delegating := pkg+".var", ""
+		if fn, ok := d.(*ast.FuncDecl); ok {
+			caller, delegating = pkg+"."+fn.Name.Name, fn.Name.Name
+			if fn.Recv != nil {
+				recv := strings.TrimPrefix(types.ExprString(fn.Recv.List[0].Type), "*")
+				caller = pkg + "." + recv + "." + fn.Name.Name
+			}
+		}
+		ast.Inspect(d, func(n ast.Node) bool {
+			if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name != delegating && slices.Contains(methods, sel.Sel.Name) {
+				out = append(out, StateLockCall{Caller: caller, Method: sel.Sel.Name, Pos: fset.Position(sel.Sel.Pos())})
+			}
+			return true
+		})
+	}
+	return out, nil
+}
+
+const stateLockReasonGuide = "在 internal/arch/restricted_calls_test.go 的 stateLockEntries 登記 {呼叫端, 方法, 理由}；理由要回答晚到的一列為什麼讀取濾不掉或沒有人清，或鎖住之後同交易就要改那一列。答不出來就改成不上鎖的讀取（docs/adr/2026-12-30-module-boundaries-and-transaction-rules-consolidated.md D3）"
+
+func CheckStateLockCallers(methods []string, calls []StateLockCall, listed []StateLockEntry) []string {
+	var out []string
+	entries := map[string]bool{}
+	for _, e := range listed {
+		id := e.Caller + " → " + e.Method
+		if entries[id] {
+			out = append(out, "清單重複列出 "+id)
+		}
+		entries[id] = true
+		if strings.TrimSpace(e.Reason) == "" {
+			out = append(out, "清單的 "+id+" 沒有寫理由："+stateLockReasonGuide)
+		}
+	}
+	found, called := map[string]bool{}, map[string]bool{}
+	for _, c := range calls {
+		id := c.Caller + " → " + c.Method
+		called[c.Method] = true
+		if !entries[id] && !found[id] {
+			out = append(out, fmt.Sprintf("%s：%s 用了狀態檢查鎖 %s，清單沒有登記理由：%s", c.Pos, c.Caller, c.Method, stateLockReasonGuide))
+		}
+		found[id] = true
+	}
+	for _, e := range listed {
+		if id := e.Caller + " → " + e.Method; !found[id] {
+			out = append(out, "清單的 "+id+" 在程式裡已不存在：從 internal/arch/restricted_calls_test.go 的 stateLockEntries 刪掉")
+		}
+	}
+	for _, method := range methods {
+		if !called[method] {
+			out = append(out, method+" 是公開的上鎖方法，卻沒有任何呼叫端：刪掉它")
+		}
+	}
+	return out
 }

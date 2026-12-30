@@ -132,6 +132,28 @@ func TestErasingAHeldBuyerKeepsEverythingUntilReleased(t *testing.T) {
 	}
 }
 
+func TestErasingABuyerWithMoreRequestsThanOneBatchCommitsEachBatchAndResumes(t *testing.T) {
+	ctx := context.Background()
+	f := newErasureFixture(t)
+	exec(ctx, t, f.d, `INSERT INTO procurement.requests (id, buyer_id, created_at, updated_at)
+		SELECT ('00000000-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid, 41, $1, $1 FROM generate_series(1, 101) n`, epoch)
+	exec(ctx, t, f.d, `INSERT INTO procurement.deleted_run_keys (buyer_id, client_request_id, deleted_at) VALUES (41, $1, $2)`, id(), epoch)
+	exec(ctx, t, f.d, `CREATE FUNCTION procurement.fail_last_request() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected'; END $$`)
+	exec(ctx, t, f.d, `CREATE TRIGGER fail_last_request BEFORE DELETE ON procurement.requests FOR EACH ROW
+		WHEN (OLD.id = '00000000-0000-7000-8000-000000000101') EXECUTE FUNCTION procurement.fail_last_request()`)
+
+	if err := f.m.retention.Erase(ctx, 41); err == nil {
+		t.Fatal("第二批的失敗要讓清除回錯")
+	}
+	f.want("第二批失敗", "requests", "buyer_id = 41", 1)
+	f.want("第二批失敗", "deleted_run_keys", "buyer_id = 41", 1)
+
+	exec(ctx, t, f.d, `DROP TRIGGER fail_last_request ON procurement.requests`)
+	f.erase(41)
+	f.want("重跑", "requests", "buyer_id = 41", 0)
+	f.want("重跑", "deleted_run_keys", "buyer_id = 41", 0)
+}
+
 func TestErasingABuyerKeepsRequestsSharedWithAHeldStore(t *testing.T) {
 	ctx := context.Background()
 	f := newErasureFixture(t)

@@ -4,6 +4,7 @@ package moderation
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 	"uuid"
@@ -222,6 +223,62 @@ func TestALinkedTerminationAddedDuringAnAppealIsHeldToo(t *testing.T) {
 	must(t, err)
 	if f.storeHold(t, sB.StoreID, "APPEAL", appealed.Appeal().ID) != 1 {
 		t.Fatal("申覆期間新增的關聯終止要補上來源申覆的保留")
+	}
+}
+
+func TestRevokingALinkedTerminationWaitsForTheSourceAppealAndLeavesNoHold(t *testing.T) {
+	t.Parallel()
+	f := setupSanctions(t)
+	ctx := context.Background()
+	accountA, sA, _ := f.submittedCompany(t, taxIDOne)
+	_, sB, _ := f.submittedCompany(t, taxIDOne)
+	source := f.terminate(t, sA.StoreID, seller.GroundFraud)
+	linked, err := f.createTermination(sB.StoreID, seller.GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID })
+	must(t, err)
+	f.effect(t, source)
+	f.now = f.now.Add(24 * time.Hour)
+	current := f.measureOf(t, source.ID)
+	linkedVersion := f.measureOf(t, linked.Measure.ID).Version
+
+	locked, proceed, appealed := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	var once, resume sync.Once
+	f.module.SetRequestHooks(nil, func() {
+		once.Do(func() { close(locked) })
+		<-proceed
+	})
+	t.Cleanup(func() { f.module.SetRequestHooks(nil, nil) })
+	var submitted Measure
+	var appealErr, revokeErr error
+	go func() {
+		defer close(appealed)
+		submitted, appealErr = f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountA, MeasureID: source.ID, ExpectedVersion: current.SellerVersion(), Reason: "異議"})
+	}()
+	release := func() { resume.Do(func() { close(proceed) }) }
+	defer release()
+	select {
+	case <-locked:
+	case <-appealed:
+		t.Fatalf("申覆沒有到達鎖之後的 hook：%v", appealErr)
+	case <-time.After(20 * time.Second):
+		t.Fatal("申覆沒有到達 hook")
+	}
+	revoked := make(chan struct{})
+	go func() {
+		defer close(revoked)
+		_, revokeErr = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: linked.Measure.ID, AdminID: 9, ExpectedVersion: linkedVersion, Reason: RevokeAdminCorrection})
+	}()
+	blocked := f.waitBlocked(t, revoked)
+	release()
+	<-appealed
+	<-revoked
+	if !blocked {
+		t.Fatalf("撤銷關聯終止要被來源申覆擋住：%v", revokeErr)
+	}
+	must(t, appealErr)
+	must(t, revokeErr)
+	request := submitted.Appeal().ID
+	if a, b := f.storeHold(t, sA.StoreID, "APPEAL", request), f.storeHold(t, sB.StoreID, "APPEAL", request); a != 1 || b != 0 {
+		t.Fatalf("撤銷後只留來源帳號的申覆保留：來源 %d、被關聯 %d", a, b)
 	}
 }
 

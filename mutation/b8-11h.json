@@ -274,7 +274,7 @@
       "id": "buyer-delete-keeps-unsent-revision-text",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/retention/retention.go",
-      "old": "if err := scrubRevisions(ctx, q, requests); err != nil {",
+      "old": "if err := scrubRevisions(ctx, q, b.clearable); err != nil {",
       "new": "if err := error(nil); err != nil {",
       "test": "internal/modules/procurement ^TestPurgingRemovesTheTextOfRevisionsNoSellerReceived$",
       "why": "刪帳號不清沒送出版本的文字"

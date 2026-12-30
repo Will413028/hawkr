@@ -21,25 +21,25 @@
     {
       "id": "unlisted-state-lock-caller-is-accepted",
       "stack": "go",
-      "file": "backend/internal/arch/statelocks.go",
-      "old": "if !entries[id] {",
-      "new": "if !entries[id] && id == \"\" {",
+      "file": "backend/internal/arch/restricted_calls.go",
+      "old": "if !entries[id] && !found[id] {",
+      "new": "if !entries[id] && !found[id] && id == \"\" {",
       "test": "internal/arch ^TestStateLockListProblems$",
       "why": "漏登記的呼叫點不報；紅在 TestStateLockListProblems 的「漏登記：缺少」"
     },
     {
       "id": "stale-state-lock-entry-is-accepted",
       "stack": "go",
-      "file": "backend/internal/arch/statelocks.go",
-      "old": "!found[id] {",
-      "new": "!found[id] && id == \"\" {",
+      "file": "backend/internal/arch/restricted_calls.go",
+      "old": "; !found[id] {",
+      "new": "; !found[id] && id == \"\" {",
       "test": "internal/arch ^TestStateLockListProblems$",
       "why": "清單多出的項目不報；紅在「多出的項目：缺少」"
     },
     {
       "id": "blank-state-lock-reason-is-accepted",
       "stack": "go",
-      "file": "backend/internal/arch/statelocks.go",
+      "file": "backend/internal/arch/restricted_calls.go",
       "old": "strings.TrimSpace(e.Reason) == \"\"",
       "new": "strings.TrimSpace(e.Reason) == \"-\"",
       "test": "internal/arch ^TestStateLockListProblems$",
@@ -48,29 +48,29 @@
     {
       "id": "uncalled-pure-lock-method-is-accepted",
       "stack": "go",
-      "file": "backend/internal/arch/statelocks.go",
+      "file": "backend/internal/arch/restricted_calls.go",
       "old": "if !called[method] {",
       "new": "if !called[method] && method == \"\" {",
       "test": "internal/arch ^TestStateLockListProblems$",
-      "why": "沒有呼叫端的公開鎖方法不報；紅在「沒人呼叫：缺少」"
+      "why": "沒有呼叫端的公開上鎖方法不報；紅在「沒人呼叫：缺少」"
     },
     {
-      "id": "adapter-callers-are-not-followed",
+      "id": "same-named-delegation-counts-as-a-caller",
       "stack": "go",
-      "file": "backend/internal/arch/statelocks.go",
-      "old": "through = ports[port{fn.module, use.fn.Name(), signatureText(use.fn)}]",
-      "new": "through = ports[port{fn.module, \"\", signatureText(use.fn)}]",
-      "test": "internal/arch ^TestStateLockScanFindsPureLocksAndTheirCrossModuleCallers$",
-      "why": "經轉接器的呼叫端不算；紅在「Calls = …，預期」"
+      "file": "backend/internal/arch/restricted_calls.go",
+      "old": "sel.Sel.Name != delegating && ",
+      "new": "sel.Sel.Name != delegating+\"-\" && ",
+      "test": "internal/arch ^TestStateLockScanFindsLockMethodsAndTheirCallers$",
+      "why": "同名轉接也算呼叫端；紅在「calls = …，預期」"
     },
     {
-      "id": "writing-methods-count-as-state-locks",
+      "id": "share-locks-are-not-restricted",
       "stack": "go",
-      "file": "backend/internal/arch/statelocks.go",
-      "old": "!touch.locked[table] || touch.written[table]",
-      "new": "!touch.locked[table] || touch.written[\"\"]",
-      "test": "internal/arch ^TestStateLockScanFindsPureLocksAndTheirCrossModuleCallers$",
-      "why": "改那一列的方法也被當成狀態檢查鎖；紅在「Methods = …，PureLock = …」"
+      "file": "backend/internal/arch/restricted_calls.go",
+      "old": "[]string{\"Lock\", \"ShareLock\", \"RequireActiveForUpdate\"}",
+      "new": "[]string{\"Lock\", \"RequireActiveForUpdate\"}",
+      "test": "internal/arch ^TestStateLockScanFindsLockMethodsAndTheirCallers$",
+      "why": "ShareLock 開頭的方法不受限；紅在「methods = …，預期」"
     },
     {
       "id": "closing-a-buyer-takes-no-account-lock-first",

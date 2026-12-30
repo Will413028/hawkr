@@ -27,7 +27,7 @@
 - 輸入：檢舉人、對象、原因類別、選填說明（去頭尾空白，最多 2000 字）與必填的 `request_id`。可選類別是 `policy.ReporterSelectableFor(對象種類)`（§2.1），由適用表推導，server 與各 client 都不另外手寫清單。
 - 對象必須存在而且公開可讀（social、review、im 與 buyer 各自的公開讀取方法；歸屬只查一次），否則 NotFound（被隱藏的內容也回 NotFound，不洩漏）。商品與店家的條件是曾公開且資料未清除（見 §1），下架或已刪除的商品仍可檢舉。
 - 不能檢舉自己：買家作者與買家對象比對帳號（同一帳號的歷史身分也算自己），店家作者比對店家所屬帳號；回 InvalidInput。
-- 附件（任何對象）：選填的 `evidence_tokens`，secure 上傳，一次最多 5 個、同一筆檢舉累計最多 20 個（超過是 FailedPrecondition，整筆回滾、附件不確認）。附件在鎖檢舉人與目標之前確認；冪等重送先不上鎖讀，命中就回第一次的結果，不確認附件、不扣額度。補充時對象已讀不到只收文字，帶附件回 FailedPrecondition。
+- 附件（任何對象）：選填的 `evidence_tokens`，secure 上傳，一次最多 5 個、同一筆檢舉累計最多 20 個（超過是 FailedPrecondition，整筆回滾、附件不確認）。附件在檢舉人守門與鎖目標之前確認；冪等重送先不上鎖讀，命中就回第一次的結果，不確認附件、不扣額度。補充時對象已讀不到只收文字，帶附件回 FailedPrecondition。
 - 訂單編號（`order_no`，只有商品與店家檢舉可帶，最多 64 字）：`ordering.ReportableOrder` 核對是檢舉人本人在該店的訂單（檢舉商品時訂單要含該商品），不符回同一個 NotFound；每次送出（含補充）都核對。
 - 順序：先驗輸入，再查 (檢舉人, `request_id`)，既有請求回第一次結果（內容不同回 InvalidInput）。重送先於每日額度、短時限流、補充上限與案件狀態，並行時也一樣：拿到案件鎖之後、任何一項額度或上限檢查之前重查一次（`TestConcurrentResendsOfTheTenthSupplementBothSucceed`、`TestConcurrentResendsOfTheLastDailyReportBothSucceed`）。進行中案件已有該檢舉人時是補充（下一點）。新檢舉先做不鎖列的每日額度預檢，再讀對象與作者並由 owner 凍結證據（owner 列鎖在 moderation 案件列之前），建立 snapshot 與第一個 `REPORT_CASE` preservation hold，然後才鎖或插入案件列並重新檢查、增加額度。超額時整個 transaction 回滾，包括 snapshot、SECURE 副本與 preservation hold。掛入既有案件時 `version` 加一；已結案就重試，自己開的案件版本從 1 起。並行撞到唯一鍵時整筆回滾後重試。
 - 補充：同一人對同一對象、案件仍進行中時的再次送出，掛在原檢舉下，回應 `supplemented` 為 true、`create_time` 是原檢舉的收件時間。不吃每日額度，走帳號的短時限流（下一點）；最多 10 次，第 11 次是 FailedPrecondition；案件版本加一，管理員手上的舊版本結案會衝突。內容沒變時重用快照；對象已讀不到、或被檢舉的買家已關閉帳號時只收文字（圖片不可用仍回錯誤；檢舉人自己已關閉仍拒絕，`TestSupplementOfAClosedBuyerTargetKeepsOnlyTheText`）。
