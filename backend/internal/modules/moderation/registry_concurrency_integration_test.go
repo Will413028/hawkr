@@ -14,7 +14,7 @@ import (
 func (f *fixture) terminateIn(ctx context.Context, storeID int64) error {
 	_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
 		AdminID: 7, StoreID: storeID, Kind: MeasureTermination, Statement: "終止合作", Note: "內部紀錄",
-		Termination: &TerminationBasis{Ground: seller.GroundFraud},
+		Termination: &TerminationBasis{Ground: seller.GroundOtherSerious},
 	})
 	return err
 }
@@ -27,15 +27,17 @@ func (f *fixture) storeHolds(t *testing.T, storeID int64) int64 {
 func TestSanctionsOfUnrelatedAccountsRegisterTheirHoldsAtTheSameTimeWithoutDeadlock(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
-	_, first := f.open(t)
-	_, second := f.open(t)
+	_, first, _ := f.terminated(t, seller.GroundCeasedBusiness)
+	_, second, _ := f.terminated(t, seller.GroundCeasedBusiness)
+	f.now = f.now.Add(24 * time.Hour)
+	firstBefore, secondBefore := f.storeHolds(t, first.StoreID), f.storeHolds(t, second.StoreID)
 
 	testdb.MeetBeforeCommit(t, f.db,
 		func(ctx context.Context) error { return f.terminateIn(ctx, first.StoreID) },
 		func(ctx context.Context) error { return f.terminateIn(ctx, second.StoreID) })
 
-	if a, b := f.storeHolds(t, first.StoreID), f.storeHolds(t, second.StoreID); a == 0 || b == 0 {
-		t.Fatalf("前提：兩個處分都要登記店家保留：%d、%d", a, b)
+	if a, b := f.storeHolds(t, first.StoreID), f.storeHolds(t, second.StoreID); a != firstBefore+1 || b != secondBefore+1 {
+		t.Fatalf("前提：兩個處分都要登記店家保留：%d→%d、%d→%d", firstBefore, a, secondBefore, b)
 	}
 }
 
@@ -44,7 +46,9 @@ func TestSanctionRegisteringAHoldWaitsForARetirementOfAnotherStoreAndBothSucceed
 	f := setupSanctions(t)
 	_, closed := f.closedStore(t)
 	f.now = f.now.Add(seller.StoreRetireAfter + time.Second)
-	_, other := f.open(t)
+	_, other, _ := f.terminated(t, seller.GroundCeasedBusiness)
+	f.now = f.now.Add(24 * time.Hour)
+	before := f.storeHolds(t, other.StoreID)
 	h := f.holdPurgeAtRetirement(t, closed.StoreID)
 	var sanctionErr error
 	done := make(chan struct{})
@@ -65,7 +69,7 @@ func TestSanctionRegisteringAHoldWaitsForARetirementOfAnotherStoreAndBothSucceed
 	h.release(t)
 	<-done
 	must(t, sanctionErr)
-	if !f.retired(t, closed.StoreID) || f.storeHolds(t, other.StoreID) == 0 {
+	if !f.retired(t, closed.StoreID) || f.storeHolds(t, other.StoreID) != before+1 {
 		t.Fatalf("退場與登記都要成功：retired=%v holds=%d", f.retired(t, closed.StoreID), f.storeHolds(t, other.StoreID))
 	}
 }
