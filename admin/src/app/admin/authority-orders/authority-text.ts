@@ -98,7 +98,7 @@ const COVERAGE_TEXT: Record<
 > = {
 	[AuthorityStoreCoverage.HELD]: "保存中",
 	[AuthorityStoreCoverage.PURGED_BEFORE_REGISTRATION]:
-		"登記之前已依保留期限清除",
+		"登記之前已依保留期限清除，收款帳戶可能也已在金流商關閉",
 	[AuthorityStoreCoverage.HOLD_ENDED]: "保存期限已過",
 	[AuthorityStoreCoverage.PURGED_AFTER_HOLD_ENDED]:
 		"保存期限已過，個資已依保留期限清除",
