@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -841,6 +842,18 @@ func TestMeasureForProductOfOtherStoreRollsBackWhole(t *testing.T) {
 	var mismatch *catalog.TakedownContentError
 	if !errors.As(err, &mismatch) || mismatch.Kind != contentkind.Product || mismatch.ID != p.ID {
 		t.Fatalf("跨店措施應在 catalog ownership check 失敗：%v", err)
+	}
+	content := contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID}
+	err = f.d.InTx(context.Background(), func(ctx context.Context) error {
+		_, err := f.catalog.ApplyTakedown(ctx, contentaction.Takedown{
+			MeasureID: uuid.NewV7(), StoreID: storeA, AccountID: accountB, PrimaryCategory: policy.Counterfeit, OccurredAt: f.now,
+			Contents: []contentkind.ContentRef{content}, EvidenceSnapshots: map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef{},
+		})
+		return err
+	})
+	mismatch = nil
+	if !errors.As(err, &mismatch) || mismatch.ID != p.ID {
+		t.Fatalf("catalog 套用下架時要自己擋下別家店的商品：%v", err)
 	}
 	var count int64
 	if err := f.d.Pool().QueryRow(context.Background(), "SELECT count(*) FROM moderation.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", storeA).Scan(&count); err != nil {
