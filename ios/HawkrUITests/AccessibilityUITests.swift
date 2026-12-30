@@ -124,7 +124,7 @@ class AccessibilityUITests: XCTestCase {
 
   @MainActor
   func testSearchStart() throws {
-    try audit(exceptions: [.clippedSearchField]) { app in
+    try audit { app in
       _ = openSearch(app)
       XCTAssertTrue(app.element(containing: FixedResponses.recentSearch).exists)
     }
