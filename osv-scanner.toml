@@ -12,3 +12,8 @@ reason = "基準：Go golang.org/x/net@0.61.0（修正版 0.62.0；無 CVSS 分�
 id = "GO-2026-6866"
 ignoreUntil = 2026-11-29
 reason = "基準：Go golang.org/x/net@0.61.0（修正版 0.62.0；無 CVSS 分數，UNSCORED）；升級待核准"
+
+[[IgnoredVulns]]
+id = "GHSA-fjhj-hvgg-j937"
+ignoreUntil = 2027-03-30
+reason = "基準：Go go.opentelemetry.io/otel/exporters/otlp/otlptrace@1.48.0（最新版，公告沒有列這個模組的修正版；公告列出的 otlptracegrpc、otlptracehttp 修正版就是 1.48.0；CVSS 6.9）；等公告補上修正版或上游發佈新版"
