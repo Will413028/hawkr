@@ -6,7 +6,7 @@
 | 領域 | architecture |
 | 日期 | 2026-12-30 |
 | 影響範圍 | `backend/internal/modules/{preservation,moderation,notification,im}`、`backend/internal/platform/{retention,lockorder}` |
-| 取代 | ADR `docs/adr/2026-12-24-moderation-winddown-restrictions-and-screening.md` 的「新增保留的一方先鎖同一個店家或帳號列，清除端鎖住該列後不上鎖重讀保留」；其餘不變 |
+| 取代 | ADR `docs/adr/2026-12-24-moderation-winddown-restrictions-and-screening.md` 的「新增保留的一方先鎖同一個店家或帳號列，清除端鎖住該列後不上鎖重讀保留」，以及 ADR `docs/adr/2026-12-25-account-erasure-separate-from-deletion.md` 的「共有資料與到期清除在自己的列上鎖後不上鎖讀保留，不另外鎖帳號或店家列」；其餘不變 |
 
 ## 背景
 
@@ -45,3 +45,15 @@
 ## 何時重新評估
 
 - 單一清除批次超過 5 秒，或登記因等這把鎖而逾時：改成逐對象，並規定每個交易一次取齊。
+
+## 修訂：保證的範圍與 2026-12-25 的例外（2026-12-30，Will）
+
+原決策段保留歷史。鎖的做法不變。
+
+- **沒有例外**：共有資料與到期清除也取這把鎖。2026-12-25 決定這兩類不另外鎖帳號或店家列；背景段的「35 處沒做」把它們也算進去，其中一部分其實是當時同意的例外，不是漏做。互斥收進 `preservation` 之後，不必由各處自己鎖那些列；留著例外則每支新清除都要先分類，分錯沒有東西會發現。[Google Cloud Storage 的到期刪除](https://docs.cloud.google.com/storage/docs/lifecycle)與 [S3 對受 legal hold 保護版本的永久刪除](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-managing.html)同樣不分類別。
+- **保證改寫**：登記或延長保留成功回傳之後，不會再有受保留資料的清除在資料庫定案。登記前已定案的清除，外部系統的刪除可能在登記之後才完成：媒體檔案由背景工作刪除，收款帳戶由清理工作到金流商關閉。
+- 收款帳戶的關閉工作和店家的 `pii_purged_at` 在同一個交易定案，所以這時才登記的來函會顯示該店「登記之前已清除」，不會誤以為全部保住。金流商關閉帳戶後無法復原，[只回傳有限的非個資](https://docs.stripe.com/changelog/clover/2025-10-29/return-closed-v2-accounts.md)。
+- 沒有採用「登記時另外記下收款帳戶已開始關閉」：`purge_pending_at` 在延後清理時會清空，有些路徑也不會呼叫關閉，照它顯示會誤報也會漏報。
+- 量測（CI `58bbc1e39`，單一批次）：`cart.expire` 500 個購物車 22 ms、`procurement.purge_buyer` 100 個需求各 50 輪 45 ms、`social.purge_buyer_content` 五種各 200 筆 382 ms；由測試守 5 秒門檻。
+
+另外的重新評估條件：出現不經店家個資清除就關閉收款帳戶的路徑；或主管機關需要只存在金流商的個資，那時要在關閉前先匯出。

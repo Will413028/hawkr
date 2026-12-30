@@ -31,7 +31,7 @@
 - 依賴表有 11 條邊沒有 Go import，但至少 6 條經 `internal/app` 的轉接器在執行期使用。所以依賴表目前既不等於 import，也不等於執行期呼叫。已確認。
 - 單體部署在 OCI 東京 `oci-a1`，和交易 bot 同機、以容器資源上限隔離（ADR `docs/adr/2026-11-01-website-hosting-vercel.md` 決定 2）。已確認。`oci-a1` 的剩餘 CPU 與記憶體：**未確認**，只有 Will 能查，擋住步驟 15 的資源上限數值。
 - 交易閉包可以安全地整個重跑（死結自動重試的前提）：步驟 5a 到 5c 修完後成立（2026-12-24；arch 測試擋住累加與 goroutine，條件賦值留下的舊值仍靠審查）。修之前的盤點（附件 `intx-side-effects.md`，2026-12-24）：交易內沒有外部呼叫，入列都走交易的連線；但 11 個閉包重跑會重複累加或沿用第一次算的值，34 列可能留下回滾那次的舊值，`httpapi/social` 的 `toPosts` 在交易內開 goroutine 共用同一條交易連線。
-- 單一交易實際鎖了幾個模組的業務列：已量（2026-12-24，CI run 51501371597，程式 `788732778`）。整合測試走過的 348 個開交易位置中，24 個在單一交易裡鎖到三個以上模組；沒有發現計畫以外的切錯邊界（`module-map.csv` 的 `transaction` 列）。只涵蓋測試走過的路徑。
+- 單一交易實際鎖了幾個模組的業務列：已量（2026-12-24，CI run 51501371597，程式 `788732778`）。整合測試走過的 348 個開交易位置中，24 個在單一交易裡鎖到三個以上模組；沒有發現計畫以外的切錯邊界（`module-map.csv` 的 `transaction` 列）。只涵蓋測試走過的路徑。 步驟 12 後重量（2026-12-30，CI run 52666278787，程式 `58bbc1e39`，`transaction` 列已換成這次的）：387 個起點中 36 個鎖到三個以上模組，最多 8 個。舊資料換算成現在的擁有模組後是 345 個起點中 34 個，最多 11 個，所以總數沒有變少：治理以外從 24 個降到 12 個（`crm`、`im`、`notification`、結帳預覽等狀態檢查鎖拿掉），治理流程從 10 個升到 24 個；鎖到四個以上的從 7 個升到 21 個。治理增加的部分，沒有逐一拆出多少來自新流程、多少來自新測試走到的路徑；步驟 17 核對。
 
 **驗收基線：** dev `c2de84baf`：`backend monolith` 執行中、`ios` 排隊中，其餘 14 個 workflow success；前一個有跑 backend 的 commit `dba284427` 上 `backend monolith`、`mutation`、`backend characterization` 都是 success。步驟 1 開工時補記 `c2de84baf` 上 `backend monolith` 的結論。`backend Java tests` 的 integration job 既有失敗（測試數低於寫死的下限 100），不在本計畫修。CI 是免費額度，一次只推一批。
 
@@ -394,7 +394,7 @@
   - B：等 B8 步驟 11g 做完再開放，期間停在待處理。
 - **D10 終止時哪些情況預設取消未出貨訂單**（已決 2026-12-24，Will）：管理員每次可改，只決定預設值。預設取消：`FRAUD`、`FOOD_SAFETY_INCIDENT`、`PLATFORM_SECURITY`、`LICENSE_REVOKED`；`LINKED_ACCOUNT` 跟隨它所關聯的處分；其餘讓賣家出貨，逾期未出貨會自動取消。
 - **D12 賣家怎麼看收入與未撥付的錢**（已決 2026-12-25，Will）：做一個所有店家狀態共用的收入頁與逐筆明細（步驟 6e），不在關店頁補一行總額；明細由單一函式記帳，頂部分處理中、待轉入、保留中、待收回，用入帳幣別。ADR：`docs/adr/2026-12-25-seller-earnings-single-posting-function.md`。
-- **D13 主管機關來函要求保留帳號時，刪帳號後留哪些資料**（已決 2026-12-25，Will：A）：A 這個帳號的所有資料都留到保留全部解除（採用）；B 只留登入身分、訂單與聊天，要維護清單、新功能容易漏掉。只影響被來函指名的帳號，以及和它共有的訂單、對話、評價（雙方任一方被保留就不清）；使用者自己刪改的資料不另存舊版本。上線前由法律專業人員確認，並寫進隱私權政策。放行後才收到的來函，還沒清掉的資料照留；共有資料與到期清除不為同時發生的登記加鎖；session、角色與裝置 token 不算（Will 2026-12-25 照建議）。ADR：`docs/adr/2026-12-25-account-erasure-separate-from-deletion.md`。
+- **D13 主管機關來函要求保留帳號時，刪帳號後留哪些資料**（已決 2026-12-25，Will：A）：A 這個帳號的所有資料都留到保留全部解除（採用）；B 只留登入身分、訂單與聊天，要維護清單、新功能容易漏掉。只影響被來函指名的帳號，以及和它共有的訂單、對話、評價（雙方任一方被保留就不清）；使用者自己刪改的資料不另存舊版本。上線前由法律專業人員確認，並寫進隱私權政策。放行後才收到的來函，還沒清掉的資料照留；共有資料與到期清除不為同時發生的登記加鎖（這一點由 D24 取代）；session、角色與裝置 token 不算（Will 2026-12-25 照建議）。ADR：`docs/adr/2026-12-25-account-erasure-separate-from-deletion.md`。
 - **D14 `payment` 要不要繼續向 `seller` 問店主信箱**（已決 2026-12-25，Will）：拿掉，改由 `payment` 用自己記下的帳號編號問 `identity`；保留的反向 port 從 3 條變 2 條。取代 D1 裡「3 條留在允許清單」的數字。ADR 修訂 3。
 - **D15 依賴怎麼查**（已決 2026-12-26，Will；同日由 D17 取代）：每個模組一個組裝函式，讀它宣告的型別，不追蹤值的流向。取代「依賴表等於執行期的呼叫方向」：這對任意 Go 程式無法用靜態分析保證，追值的檢查兩輪審查各找到約 9 種繞法。不採 dig／fx（新增依賴，錯誤延到啟動時）與只查 import（16 組只存在於接線的依賴看不到）。ADR：`docs/adr/2026-12-26-module-dependencies-declared-by-assembly-functions.md`。
 - **D16 事件訂閱算不算依賴**（已決 2026-12-26，Will）：算；`payment` 收關店事件改成 `seller` 直接呼叫。ADR：`docs/adr/2026-12-26-module-dependencies-as-concrete-types.md`。
@@ -412,7 +412,7 @@
   - `notification` 裝置 token：保留（帳號 `FOR SHARE`），它也擋停權後註冊。
   - `procurement` 買家側：刪掉 `requester_deactivated_at` 複本，賣家端直接讀 `buyer.pub_closed_buyers()`，run 開始前再查一次買家狀態；完成後九個入口與送出都改成不上鎖。
   - 替代方案：四處全部保留（`procurement` 的複本留著，漏寫沒有人補）；四處全部拿掉（要多做三套清理，清理落後時刪帳買家的留言仍公開）。
-- **D24 清除資料與登記依法保留怎樣互斥**（已決 2026-12-30，Will：照建議；ADR `docs/adr/2026-12-30-hold-registry-lock.md`）：ADR `docs/adr/2026-12-24-moderation-winddown-restrictions-and-screening.md` 要求清除端先鎖店家或帳號列再讀保留，43 處清除有 35 處沒做（`2026-12-23-architecture-review-fixes/hold-gate-inventory.md`，讀程式推得，未做並行實驗）。鎖換到的是「登記成功之後不再有資料被刪」；清除先完成時兩種做法資料都已不在。這個強度是自選的，不是已知的法規要求；選它是因為清除是硬刪，沒有緩衝區。
+- **D24 清除資料與登記依法保留怎樣互斥**（已決 2026-12-30，Will：照建議；ADR `docs/adr/2026-12-30-hold-registry-lock.md`）：ADR `docs/adr/2026-12-24-moderation-winddown-restrictions-and-screening.md` 要求清除端先鎖店家或帳號列再讀保留，43 處清除有 35 處沒做（`2026-12-23-architecture-review-fixes/hold-gate-inventory.md`，讀程式推得，未做並行實驗；其中共有資料與到期清除是 D13 同意的例外，最初的簡報沒有寫出來，2026-12-30 更正後 Will 再次決定照建議，維持共用鎖並取代那個例外，保證的寫法一併改正，見 ADR 修訂）。鎖換到的是「登記成功之後不再有資料被刪」；清除先完成時兩種做法資料都已不在。這個強度是自選的，不是已知的法規要求；選它是因為清除是硬刪，沒有緩衝區。
   - 建議：互斥收進 `preservation`，全系統一把交易層級 advisory lock。`HeldParties` 先取共享、再以下一句讀保留；登記店家或帳號保留（`PlaceSubject`）與延長（`SetUntil`、`SetIndefinite`）取獨占，都在 commit 前執行。解除與縮短不取。不逐對象上鎖：同一交易會分次查不同對象，排序管不住死結，一批也可能要數百把。
   - 配套：`im.erase_party` 不必併交易（清證據的每一批在同一個交易重新確認快照與雙方的保留，`platform/evidence` 的 `batch`；先前那次確認只是提早略過）；`lockorder` 追蹤認得這把鎖；改寫 `preservation` 是「全域最後一鎖」的規則（清除端取鎖後還會鎖業務列）；拿掉 12-2 在 `notification` 補的兩處帳號鎖；延長快照保留也取獨占、清快照前讀保留取共享，不必先鎖快照列；寫新的 ADR。
   - 失效條件：清除批次太久會讓登記與後來的清除一起等，實作時先量批次時間，太久才改逐對象並規定一次取齊；清除端取共享鎖後去等登記端已鎖的列會死結，由 `db.InTx` 重試，要有並行測試。

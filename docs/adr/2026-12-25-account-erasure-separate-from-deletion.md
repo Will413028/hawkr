@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will，2026-12-25）；補充 `2026-12-24-moderation-winddown-restrictions-and-screening.md` 中「依法保留的對象擴大到店家與帳號」 |
+| 狀態 | accepted（Will，2026-12-25）；「共有資料與到期清除不另外鎖」一條由 `docs/adr/2026-12-30-hold-registry-lock.md` 取代；補充 `2026-12-24-moderation-winddown-restrictions-and-screening.md` 中「依法保留的對象擴大到店家與帳號」 |
 | 領域 | identity |
 | 日期 | 2026-12-25 |
 | 影響範圍 | `identity`、`buyer` 與所有訂閱 `BuyerDeleted`、`AccountDeleted` 清資料的模組、`internal/platform/preservation` |
