@@ -140,9 +140,6 @@ func TestBuyerDeletedKeepsTheInviteReadableButClosesWrites(t *testing.T) {
 	wantClosed(t, err, apperr.ReasonRfqRequesterDeleted)
 	_, err = svc.Withdraw(ctx, invitedStore, f.publication, d.Latest.ResponseID, "1", "")
 	wantClosed(t, err, apperr.ReasonRfqRequesterDeleted)
-	if _, err := svc.Decline(ctx, invitedStore, f.publication, "CLOSED"); err != nil {
-		t.Fatalf("買家刪除後仍可婉拒：%v", err)
-	}
 	if _, err := f.d.Pool().Exec(ctx, "UPDATE procurement.rfq_publications SET buyer_id = NULL WHERE id = $1", f.publication); err != nil {
 		t.Fatal(err)
 	}
@@ -150,6 +147,12 @@ func TestBuyerDeletedKeepsTheInviteReadableButClosesWrites(t *testing.T) {
 		t.Fatalf("買家資料清除後被邀請的店仍要讀得到內容：%+v, %v", d, err)
 	} else if d.WriteClosedReason != model.WriteClosedRequesterDeleted {
 		t.Fatalf("匿名化的詢價者照舊視為離開，原因 %q", d.WriteClosedReason)
+	}
+	if _, err := f.d.Pool().Exec(ctx, "UPDATE procurement.rfq_publications SET buyer_id = $2 WHERE id = $1", f.publication, f.buyer); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Decline(ctx, invitedStore, f.publication, "CLOSED"); err != nil {
+		t.Fatalf("買家刪除後仍可婉拒：%v", err)
 	}
 }
 
