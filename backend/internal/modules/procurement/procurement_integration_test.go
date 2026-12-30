@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"uuid"
@@ -34,7 +35,7 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 func newDB(t *testing.T) *db.DB {
 	t.Helper()
-	return pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "procurement", Dir: Migrations()}),
+	return pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "buyer", Dir: buyer.Migrations()}), testdb.Migrations(migrate.Module{Name: "procurement", Dir: Migrations()}),
 		testdb.Migrations(migrate.Module{Name: "preservation", Dir: preservation.Migrations()}))
 }
 

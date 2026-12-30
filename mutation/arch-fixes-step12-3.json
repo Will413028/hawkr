@@ -1,0 +1,94 @@
+{
+ "mutants": [
+  {
+   "id": "procurement-seller-write-ignores-departed-buyer",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
+   "old": "RequesterDeleted: gone,",
+   "new": "RequesterDeleted: gone && false,",
+   "test": "internal/modules/procurement/internal/sellerside ^TestAnRfqPublishedAfterItsBuyerLeftCannotBeQuoted$",
+   "why": "賣家寫入不看買家狀態；紅在 wantClosed（離開後仍可回價）"
+  },
+  {
+   "id": "procurement-seller-list-ignores-departed-buyer",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/sellerside/read.go",
+   "old": "v.requesterGone, RequestClosed: closed[v.pub.RequestID], DeadlinePassed: deadlinePassed(v.payload, now)",
+   "new": "v.requesterGone && false, RequestClosed: closed[v.pub.RequestID], DeadlinePassed: deadlinePassed(v.payload, now)",
+   "test": "internal/modules/procurement/internal/sellerside ^TestBuyerDeletedKeepsTheInviteReadableButClosesWrites$",
+   "why": "賣家清單不看買家狀態；紅在「買家刪除後清單」"
+  },
+  {
+   "id": "procurement-seller-detail-ignores-departed-buyer",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/sellerside/read.go",
+   "old": "v.requesterGone, RequestClosed: closed[v.pub.RequestID], DeadlinePassed: deadlinePassed(v.payload, s.Now())",
+   "new": "v.requesterGone && false, RequestClosed: closed[v.pub.RequestID], DeadlinePassed: deadlinePassed(v.payload, s.Now())",
+   "test": "internal/modules/procurement/internal/sellerside ^TestAnRfqPublishedAfterItsBuyerLeftCannotBeQuoted$",
+   "why": "賣家詳情不看買家狀態；紅在「晚寫入的詢價要看得出詢價者已離開」"
+  },
+  {
+   "id": "procurement-run-starts-for-departed-buyer",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/run/dispatch.go",
+   "old": "if stopped {",
+   "new": "if stopped && false {",
+   "test": "internal/modules/procurement/internal/run ^TestALateRunOfADepartedBuyerIsCancelledBeforeItStarts$",
+   "why": "run 開始前不停；紅在「不該執行（不呼叫模型）」"
+  },
+  {
+   "id": "procurement-turn-commits-for-departed-buyer",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/turn/executor.go",
+   "old": "if stopped, err := e.Ledger.StopIfRequesterClosed(ctx, ld.run.ID); err != nil || stopped {",
+   "new": "if stopped, err := false, error(nil); err != nil || stopped {",
+   "test": "internal/modules/procurement/internal/turn ^TestATurnOfABuyerWhoLeavesDuringTheModelCallWritesNothing$",
+   "why": "TURN 寫結果前不查；紅在「寫結果前要再查買家」"
+  },
+  {
+   "id": "procurement-search-commits-for-departed-buyer",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/search/executor.go",
+   "old": "if stopped, err := e.Ledger.StopIfRequesterClosed(ctx, ld.run.ID); err != nil || stopped {\n\t\t\treturn err\n\t\t}\n\t\tq := store.New(e.DB.Conn(ctx))\n\t\tif _, err",
+   "new": "if stopped, err := false, error(nil); err != nil || stopped {\n\t\t\treturn err\n\t\t}\n\t\tq := store.New(e.DB.Conn(ctx))\n\t\tif _, err",
+   "test": "internal/modules/procurement/internal/search ^TestASearchOfABuyerWhoLeavesMidwayWritesNothing$/^搜尋中離開$",
+   "why": "搜尋寫候選前不查；紅在「寫結果前要再查買家」"
+  },
+  {
+   "id": "procurement-search-failure-commits-for-departed-buyer",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/search/executor.go",
+   "old": "if stopped, err := e.Ledger.StopIfRequesterClosed(ctx, ld.run.ID); err != nil || stopped {\n\t\t\treturn err\n\t\t}\n\t\tq := store.New(e.DB.Conn(ctx))\n\t\tactive",
+   "new": "if stopped, err := false, error(nil); err != nil || stopped {\n\t\t\treturn err\n\t\t}\n\t\tq := store.New(e.DB.Conn(ctx))\n\t\tactive",
+   "test": "internal/modules/procurement/internal/search ^TestASearchOfABuyerWhoLeavesMidwayWritesNothing$/^分類不可用前離開$",
+   "why": "分類不可用時寫版本前不查；紅在「寫結果前要再查買家」"
+  },
+  {
+   "id": "procurement-entries-skip-buyer-check",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/procurement.go",
+   "old": "if err := m.buyers.RequireNotClosed(ctx, buyerID); err != nil {",
+   "new": "if err := m.buyers.RequireNotClosed(ctx, buyerID); err != nil && false {",
+   "test": "internal/modules/procurement ^TestADeactivatedBuyerCannotChangeTheirRequests$",
+   "why": "入口不查；紅在「停用後的 …」"
+  },
+  {
+   "id": "procurement-submit-skips-buyer-check",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/turn/submit.go",
+   "old": "if err := s.Buyers.RequireNotClosed(ctx, in.BuyerID); err != nil {",
+   "new": "if err := s.Buyers.RequireNotClosed(ctx, in.BuyerID); err != nil && false {",
+   "test": "internal/modules/procurement/internal/turn ^TestSubmitRefusesADepartedBuyerBeforeWritingAnything$",
+   "why": "送出不查；紅在「離開後的送出」"
+  },
+  {
+   "id": "procurement-erase-sweep-misses-candidate-sets",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/store/buyer_deleted.sql.go",
+   "old": "UNION SELECT buyer_id FROM procurement.candidate_sets\n",
+   "new": "UNION SELECT buyer_id FROM procurement.candidate_sets WHERE false\n",
+   "test": "internal/modules/procurement ^TestLateRowsOfAnErasableBuyerAreSweptAway$",
+   "why": "補掃漏候選清單；紅在「補掃要排入三位晚寫入的買家」"
+  }
+ ]
+}

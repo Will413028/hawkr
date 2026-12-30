@@ -31,7 +31,7 @@ type QuotaSource interface {
 }
 
 type Buyers interface {
-	LockNotClosed(ctx context.Context, buyerID int64) error
+	RequireNotClosed(ctx context.Context, buyerID int64) error
 }
 
 type SubmitInput struct {
@@ -64,7 +64,7 @@ func (s Submitter) Submit(ctx context.Context, in SubmitInput) (Submitted, error
 	}
 	var out Submitted
 	err := s.Submitter.DB.InTx(ctx, func(ctx context.Context) error {
-		if err := s.Buyers.LockNotClosed(ctx, in.BuyerID); err != nil {
+		if err := s.Buyers.RequireNotClosed(ctx, in.BuyerID); err != nil {
 			return err
 		}
 		q := store.New(s.Submitter.DB.Conn(ctx))

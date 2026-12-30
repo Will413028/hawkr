@@ -7,7 +7,6 @@ package store
 
 import (
 	"context"
-	"time"
 
 	"uuid"
 )
@@ -383,27 +382,4 @@ func (q *Queries) LockBuyerRuns(ctx context.Context, buyerID int64) ([]uuid.UUID
 		return nil, err
 	}
 	return items, nil
-}
-
-const markBuyerPublicationsDeactivated = `-- name: MarkBuyerPublicationsDeactivated :execrows
-UPDATE procurement.rfq_publications SET requester_deactivated_at = $1::timestamptz
-WHERE id IN (
-    SELECT p.id FROM procurement.rfq_publications p
-    WHERE p.buyer_id = $2 AND p.requester_deactivated_at IS NULL
-    ORDER BY p.id
-    FOR UPDATE
-)
-`
-
-type MarkBuyerPublicationsDeactivatedParams struct {
-	Now     time.Time
-	BuyerID *int64
-}
-
-func (q *Queries) MarkBuyerPublicationsDeactivated(ctx context.Context, arg MarkBuyerPublicationsDeactivatedParams) (int64, error) {
-	result, err := q.db.Exec(ctx, markBuyerPublicationsDeactivated, arg.Now, arg.BuyerID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }

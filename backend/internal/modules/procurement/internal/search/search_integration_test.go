@@ -17,6 +17,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	buyermod "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/candidate"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/resolver"
@@ -142,7 +143,7 @@ func ledger(d *db.DB) run.Ledger { return run.Ledger{DB: d, Now: func() time.Tim
 func newFixture(t *testing.T, status, kind string) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "procurement", Dir: procurement.Migrations()}))
+	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "buyer", Dir: buyermod.Migrations()}), testdb.Migrations(migrate.Module{Name: "procurement", Dir: procurement.Migrations()}))
 	f := &fixture{t: t, d: d, request: uuid.NewV7(), rev: uuid.NewV7(), jobs: &jobs{}, fakes: &fakes{t: t, d: d}}
 	q := store.New(d.Conn(ctx))
 	b := buyer
@@ -668,5 +669,34 @@ func TestGetCandidateSearchIsNotFoundOnceTheConversationIsDeleted(t *testing.T) 
 	f.deleteConversation()
 	if _, err := r.Get(context.Background(), buyer, f.request, s.RunID, uitext.ZhTW); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("對話已刪除後讀取 = %v，要 NOT_FOUND", err)
+	}
+}
+
+func (f *fixture) leave() {
+	f.t.Helper()
+	if _, err := f.d.Pool().Exec(context.Background(), `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at) OVERRIDING SYSTEM VALUE VALUES ($1, $1::bigint + 1000, 'CLOSED', '買家', now(), now(), now())`, buyer); err != nil {
+		f.t.Error(err)
+	}
+}
+
+func TestASearchOfABuyerWhoLeavesMidwayWritesNothing(t *testing.T) {
+	for name, arrange := range map[string]func(*fixture){
+		"搜尋中離開":    func(f *fixture) { f.fakes.onPage = f.leave },
+		"分類不可用前離開": func(f *fixture) { f.fakes.notLeaf, f.fakes.onLeaf = true, f.leave },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t, "REQUIREMENT_READY", "CATEGORY_CONFIRMED")
+			arrange(f)
+			started := f.mustStart()
+			must(t, f.dispatch(started.RunID))
+			if r := f.run(started.RunID); r.Status != run.StatusCancelled {
+				t.Fatalf("寫結果前要再查買家，狀態 %s", r.Status)
+			}
+			var candidates, revisions int
+			must(t, f.d.Pool().QueryRow(context.Background(), `SELECT (SELECT count(*) FROM procurement.candidates), (SELECT count(*) FROM procurement.request_revisions)`).Scan(&candidates, &revisions))
+			if candidates != 0 || revisions != 1 {
+				t.Fatalf("已離開買家的結果不該寫入：候選 %d、版本 %d", candidates, revisions)
+			}
+		})
 	}
 }

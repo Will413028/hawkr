@@ -1,6 +1,7 @@
 
 -- name: GetSellerPublicationView :one
-SELECT sqlc.embed(p), sqlc.embed(a), sqlc.embed(rev)
+SELECT sqlc.embed(p), sqlc.embed(a), sqlc.embed(rev),
+    (p.buyer_id IS NULL OR EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() c WHERE c.buyer_id = p.buyer_id))::boolean AS requester_gone
 FROM procurement.rfq_publication_invites i
 JOIN procurement.rfq_publications p ON p.id = i.publication_id
 JOIN procurement.rfq_publication_approvals a ON a.id = p.approval_id
@@ -8,7 +9,8 @@ JOIN procurement.request_revisions rev ON rev.id = a.request_revision_id
 WHERE i.publication_id = @publication_id AND i.store_id = @store_id;
 
 -- name: ListSellerPublicationViews :many
-SELECT sqlc.embed(p), sqlc.embed(a), sqlc.embed(rev)
+SELECT sqlc.embed(p), sqlc.embed(a), sqlc.embed(rev),
+    (p.buyer_id IS NULL OR EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() c WHERE c.buyer_id = p.buyer_id))::boolean AS requester_gone
 FROM procurement.rfq_publication_invites i
 JOIN procurement.rfq_publications p ON p.id = i.publication_id
 JOIN procurement.rfq_publication_approvals a ON a.id = p.approval_id
@@ -43,8 +45,9 @@ SELECT (deleted_at IS NOT NULL)::boolean AS deleted FROM procurement.conversatio
 -- name: ListDeletedConversationRequests :many
 SELECT request_id FROM procurement.conversations WHERE request_id = ANY(@request_ids::uuid[]) AND deleted_at IS NOT NULL;
 
--- name: LockPublicationBuyer :one
-SELECT buyer_id, requester_deactivated_at FROM procurement.rfq_publications WHERE id = @id FOR SHARE;
+-- name: PublicationRequesterGone :one
+SELECT (p.buyer_id IS NULL OR EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() c WHERE c.buyer_id = p.buyer_id))::boolean AS requester_gone
+FROM procurement.rfq_publications p WHERE p.id = @id;
 
 -- name: HasActiveAcceptance :one
 SELECT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances WHERE request_id = @request_id AND state = 'ACTIVE') AS active;

@@ -102,10 +102,6 @@ func notFound(l uitext.Locale) error {
 	return apperr.ForUser(apperr.KindNotFound, proctext.ErrorInquiryNotFound(l))
 }
 
-func requesterGone(buyerID *int64, deactivatedAt *time.Time) bool {
-	return buyerID == nil || deactivatedAt != nil
-}
-
 type closureFacts struct {
 	Declined         bool
 	RequesterDeleted bool
@@ -157,14 +153,16 @@ type view struct {
 	published store.ProcurementRequestRevision
 	payload   model.SellerFacing
 	hash      string
+
+	requesterGone bool
 }
 
-func newView(pub store.ProcurementRfqPublication, a store.ProcurementRfqPublicationApproval, rev store.ProcurementRequestRevision) (view, error) {
+func newView(pub store.ProcurementRfqPublication, a store.ProcurementRfqPublicationApproval, rev store.ProcurementRequestRevision, requesterGone bool) (view, error) {
 	payload, hash, err := rfq.SellerFacingOf(a, rev)
 	if err != nil {
 		return view{}, err
 	}
-	return view{pub: pub, approval: a, published: rev, payload: payload, hash: hash}, nil
+	return view{pub: pub, approval: a, published: rev, payload: payload, hash: hash, requesterGone: requesterGone}, nil
 }
 
 func (v view) requestChanged(current map[uuid.UUID]*store.ProcurementRequestRevision) (bool, error) {
@@ -209,7 +207,7 @@ func loadView(ctx context.Context, q *store.Queries, storeID int64, publicationI
 	if err != nil {
 		return view{}, fmt.Errorf("sellerside：讀取詢價 %s：%w", publicationID, err)
 	}
-	return newView(row.ProcurementRfqPublication, row.ProcurementRfqPublicationApproval, row.ProcurementRequestRevision)
+	return newView(row.ProcurementRfqPublication, row.ProcurementRfqPublicationApproval, row.ProcurementRequestRevision, row.RequesterGone)
 }
 
 func versionOf(resp store.ProcurementSellerResponse, v store.ProcurementSellerResponseVersion, payload model.SellerFacing, now time.Time) (model.SellerResponseVersion, error) {
@@ -287,9 +285,9 @@ func lockClosureFacts(ctx context.Context, q *store.Queries, resp store.Procurem
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return none(fmt.Errorf("sellerside：鎖需求 %s 的對話列：%w", resp.RequestID, err))
 	}
-	requester, err := q.LockPublicationBuyer(ctx, v.pub.ID)
+	gone, err := q.PublicationRequesterGone(ctx, v.pub.ID)
 	if err != nil {
-		return none(fmt.Errorf("sellerside：鎖發布列 %s：%w", v.pub.ID, err))
+		return none(fmt.Errorf("sellerside：讀取詢價 %s 的詢價者狀態：%w", v.pub.ID, err))
 	}
 	now := clock()
 	active, err := q.HasActiveAcceptance(ctx, resp.RequestID)
@@ -306,7 +304,7 @@ func lockClosureFacts(ctx context.Context, q *store.Queries, resp store.Procurem
 	}
 	return closureFacts{
 		Declined:         resp.WriteClosedAt != nil,
-		RequesterDeleted: requesterGone(requester.BuyerID, requester.RequesterDeactivatedAt),
+		RequesterDeleted: gone,
 		RequestClosed:    closed,
 		DeadlinePassed:   deadlinePassed(v.payload, now),
 		ActiveAcceptance: active,

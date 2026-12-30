@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	buyermod "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"uuid"
@@ -51,7 +52,7 @@ const buyer int64 = 1
 
 func newDB(t *testing.T) *db.DB {
 	t.Helper()
-	return pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "procurement", Dir: procurement.Migrations()}))
+	return pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "buyer", Dir: buyermod.Migrations()}), testdb.Migrations(migrate.Module{Name: "procurement", Dir: procurement.Migrations()}))
 }
 
 type jobs struct{ n atomic.Int32 }

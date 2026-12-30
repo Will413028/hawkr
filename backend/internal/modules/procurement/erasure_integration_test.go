@@ -106,7 +106,7 @@ func TestDeactivatingABuyerStopsRunsAndClosesItsRfqsButKeepsTheData(t *testing.T
 		t.Fatal(err)
 	}
 	f.want("停用後", "agent_runs", "buyer_id = 41 AND status IN ('QUEUED', 'RUNNING', 'WAITING_FOR_INPUT')", 0)
-	f.want("停用後", "rfq_publications", "id = $1 AND buyer_id = 41 AND requester_deactivated_at IS NOT NULL", 1, c.publication)
+	f.want("停用後", "rfq_publications", "id = $1 AND buyer_id = 41", 1, c.publication)
 	f.want("停用後", "requests", "id = $1 AND buyer_id = 41", 1, c.request)
 	f.want("停用後", "conversations", "id = $1", 1, c.conversation)
 	if !slices.Contains(f.jobs.args, river.JobArgs(retention.HideBuyerArgs{BuyerID: 41})) {
@@ -292,13 +292,50 @@ type closedBuyers struct{ openBuyers }
 
 var errBuyerClosed = errors.New("buyer closed")
 
-func (closedBuyers) LockNotClosed(context.Context, int64) error { return errBuyerClosed }
+func (closedBuyers) RequireNotClosed(context.Context, int64) error { return errBuyerClosed }
 
 func TestADeactivatedBuyerCannotChangeTheirRequests(t *testing.T) {
+	ctx := context.Background()
 	f := newErasureFixture(t)
 	f.m.buyers = closedBuyers{}
-	err := f.m.ToggleSelection(context.Background(), ToggleSelectionInput{BuyerID: 41})
-	if !errors.Is(err, errBuyerClosed) {
-		t.Fatalf("停用後的寫入 = %v", err)
+	const buyerID int64 = 41
+	for name, write := range map[string]func() error{
+		"StartCandidateSearch": func() error {
+			_, err := f.m.StartCandidateSearch(ctx, StartCandidateSearchInput{BuyerID: buyerID})
+			return err
+		},
+		"ToggleSelection": func() error { return f.m.ToggleSelection(ctx, ToggleSelectionInput{BuyerID: buyerID}) },
+		"SubmitAnswer": func() error {
+			_, err := f.m.SubmitAnswer(ctx, SubmitAnswerInput{BuyerID: buyerID})
+			return err
+		},
+		"Rewind": func() error {
+			_, err := f.m.Rewind(ctx, RewindInput{BuyerID: buyerID})
+			return err
+		},
+		"ResumeRun": func() error {
+			_, err := f.m.ResumeRun(ctx, ResumeRunInput{BuyerID: buyerID})
+			return err
+		},
+		"PreviewRfqPublication": func() error {
+			_, err := f.m.PreviewRfqPublication(ctx, PreviewRfqPublicationInput{BuyerID: buyerID})
+			return err
+		},
+		"ExecuteRfqPublication": func() error {
+			_, err := f.m.ExecuteRfqPublication(ctx, ExecuteRfqPublicationInput{BuyerID: buyerID})
+			return err
+		},
+		"PutShortlistEntry": func() error {
+			_, err := f.m.PutShortlistEntry(ctx, buyerID, uuid.UUID{}, uuid.UUID{}, 1)
+			return err
+		},
+		"DeleteShortlistEntry": func() error {
+			_, err := f.m.DeleteShortlistEntry(ctx, buyerID, uuid.UUID{}, uuid.UUID{}, 1)
+			return err
+		},
+	} {
+		if err := write(); !errors.Is(err, errBuyerClosed) {
+			t.Errorf("停用後的 %s = %v", name, err)
+		}
 	}
 }

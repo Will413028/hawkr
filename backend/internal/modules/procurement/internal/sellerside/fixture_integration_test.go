@@ -11,6 +11,7 @@ import (
 
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
@@ -94,7 +95,7 @@ type fixture struct {
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "procurement", Dir: procurement.Migrations()}))
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "buyer", Dir: buyer.Migrations()}), testdb.Migrations(migrate.Module{Name: "procurement", Dir: procurement.Migrations()}))
 	jc, err := jobs.NewInsertOnly(d)
 	if err != nil {
 		t.Fatal(err)
@@ -292,4 +293,9 @@ type acceptOrders struct{}
 
 func (acceptOrders) CreateFromAcceptance(_ context.Context, in ordering.AcceptanceOrderInput) (ordering.AcceptanceOrderResult, error) {
 	return ordering.AcceptanceOrderResult{OrderNo: "O-" + in.AcceptanceID.String(), PayableAmount: in.DealPrice, PaymentDueAt: in.AcceptedAt.Add(30 * time.Minute)}, nil
+}
+
+func (f *fixture) leave(ctx context.Context, buyer int64) error {
+	_, err := f.d.Conn(ctx).Exec(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at) OVERRIDING SYSTEM VALUE VALUES ($1, $1::bigint + 1000, 'CLOSED', '買家', now(), now(), now())`, buyer)
+	return err
 }

@@ -46,28 +46,10 @@
    "why": "清除後的售後訊息仍帶個資"
   },
   {
-   "id": "procurement-deactivation-keeps-rfqs-open",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/procurement/internal/store/buyer_deleted.sql.go",
-   "old": "SET requester_deactivated_at = $1::timestamptz",
-   "new": "SET requester_deactivated_at = CASE WHEN false THEN $1::timestamptz END",
-   "test": "internal/modules/procurement ^TestDeactivatingABuyerStopsRunsAndClosesItsRfqsButKeepsTheData$",
-   "why": "停用後詢價沒有收起"
-  },
-  {
-   "id": "procurement-seller-writes-to-deactivated",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
-   "old": "return buyerID == nil || deactivatedAt != nil",
-   "new": "return buyerID == nil",
-   "test": "internal/modules/procurement/internal/sellerside ^TestBuyerDeletedKeepsTheInviteReadableButClosesWrites$",
-   "why": "停用買家的詢價仍收賣家寫入"
-  },
-  {
    "id": "procurement-deactivated-buyer-can-write",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/procurement.go",
-   "old": "if err := m.buyers.LockNotClosed(ctx, buyerID); err != nil {",
+   "old": "if err := m.buyers.RequireNotClosed(ctx, buyerID); err != nil {",
    "new": "if err := error(nil); err != nil {",
    "test": "internal/modules/procurement ^TestADeactivatedBuyerCannotChangeTheirRequests$",
    "why": "停用買家仍能寫入"

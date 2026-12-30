@@ -215,7 +215,6 @@ CREATE TABLE procurement.rfq_publications (
     published_at TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
-    requester_deactivated_at TIMESTAMPTZ,
     CONSTRAINT rfq_publications_buyer_check CHECK (buyer_id > 0),
     CONSTRAINT rfq_publications_version_check CHECK (version >= 1),
     CONSTRAINT rfq_publications_state_check CHECK (state IN ('PUBLISHED')),

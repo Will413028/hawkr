@@ -10,6 +10,7 @@ import (
 
 	"uuid"
 
+	buyermod "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -51,7 +52,7 @@ type fixture struct {
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "procurement", Dir: procurement.Migrations()}),
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "buyer", Dir: buyermod.Migrations()}), testdb.Migrations(migrate.Module{Name: "procurement", Dir: procurement.Migrations()}),
 		testdb.Migrations(migrate.Module{Name: "preservation", Dir: preservation.Migrations()}))
 	jc, err := jobs.NewInsertOnly(d)
 	if err != nil {

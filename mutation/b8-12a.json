@@ -4,10 +4,10 @@
    "id": "turn-submit-skips-closed-buyer-guard",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/turn/submit.go",
-   "old": "if err := s.Buyers.LockNotClosed(ctx, in.BuyerID); err != nil {\n\t\t\treturn err\n\t\t}\n",
+   "old": "if err := s.Buyers.RequireNotClosed(ctx, in.BuyerID); err != nil {\n\t\t\treturn err\n\t\t}\n",
    "new": "",
-   "test": "internal/app ^TestSubmitTurnWaitsForAClosingBuyerAndIsRejected$",
-   "why": "送出不再鎖買家列：不等正在提交的關閉帳號，關閉後重送也照樣回放"
+   "test": "internal/app ^TestSubmitTurnDoesNotWaitForAClosingBuyerAndIsRejectedOnceClosed$",
+   "why": "送出不查買家狀態：關閉後的送出與重送照樣成立"
   },
   {
    "id": "spending-keyset-repeats-cursor-row",

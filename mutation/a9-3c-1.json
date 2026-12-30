@@ -13,8 +13,8 @@
       "id": "block-buyer-deleted-removed",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
-      "old": "RequesterDeleted: requesterGone(requester.BuyerID, requester.RequesterDeactivatedAt),",
-      "new": "RequesterDeleted: false && requester.BuyerID == nil,",
+      "old": "RequesterDeleted: gone,",
+      "new": "RequesterDeleted: false && gone,",
       "test": "internal/modules/procurement/internal/sellerside ^TestBuyerDeletedKeepsTheInviteReadableButClosesWrites$",
       "why": "Writes stay open after the buyer is deleted although nobody can accept the quote any more."
     },
@@ -278,15 +278,6 @@
       "new": "",
       "test": "internal/modules/procurement/internal/sellerside ^TestListPageTokensAreBoundToTheirList$",
       "why": "A page token from another list is accepted."
-    },
-    {
-      "id": "publication-lock-not-for-share",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/procurement/internal/store/seller.sql.go",
-      "old": "FROM procurement.rfq_publications WHERE id = $1 FOR SHARE",
-      "new": "FROM procurement.rfq_publications WHERE id = $1",
-      "test": "internal/modules/procurement/internal/sellerside ^TestBuyerDeletionWaitsForTheSellerWriteTransaction$",
-      "why": "A buyer deletion can slip between the writable check and the seller write because the publication row is only read, not share-locked."
     }
   ]
 }

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"uuid"
@@ -40,7 +41,7 @@ var now = time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
 
 func newDB(t *testing.T) *db.DB {
 	t.Helper()
-	return pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "procurement", Dir: procurement.Migrations()}),
+	return pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "buyer", Dir: buyer.Migrations()}), testdb.Migrations(migrate.Module{Name: "procurement", Dir: procurement.Migrations()}),
 		testdb.Migrations(migrate.Module{Name: "preservation", Dir: preservation.Migrations()}))
 }
 

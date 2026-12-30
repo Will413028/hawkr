@@ -167,6 +167,9 @@ func (e Executor) lockForCommit(ctx context.Context, q *store.Queries, ld loaded
 func (e Executor) commit(ctx context.Context, ld loaded, hits []candidate.Hit) error {
 	now := e.Now()
 	return e.DB.InTx(ctx, func(ctx context.Context) error {
+		if stopped, err := e.Ledger.StopIfRequesterClosed(ctx, ld.run.ID); err != nil || stopped {
+			return err
+		}
 		q := store.New(e.DB.Conn(ctx))
 		if _, err := e.lockForCommit(ctx, q, ld, run.StatusSucceeded); err != nil {
 			return err
@@ -194,6 +197,9 @@ func (e Executor) commit(ctx context.Context, ld loaded, hits []candidate.Hit) e
 func (e Executor) failCategoryUnavailable(ctx context.Context, ld loaded) error {
 	now := e.Now()
 	return e.DB.InTx(ctx, func(ctx context.Context) error {
+		if stopped, err := e.Ledger.StopIfRequesterClosed(ctx, ld.run.ID); err != nil || stopped {
+			return err
+		}
 		q := store.New(e.DB.Conn(ctx))
 		active, err := e.lockForCommit(ctx, q, ld, run.StatusFailed)
 		if err != nil {

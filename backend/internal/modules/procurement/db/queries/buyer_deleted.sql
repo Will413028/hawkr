@@ -66,15 +66,6 @@ SELECT id FROM procurement.agent_runs
 WHERE buyer_id = @buyer_id AND status IN ('QUEUED', 'RUNNING', 'CANCEL_REQUESTED', 'WAITING_FOR_INPUT')
 ORDER BY id;
 
--- name: MarkBuyerPublicationsDeactivated :execrows
-UPDATE procurement.rfq_publications SET requester_deactivated_at = @now::timestamptz
-WHERE id IN (
-    SELECT p.id FROM procurement.rfq_publications p
-    WHERE p.buyer_id = @buyer_id AND p.requester_deactivated_at IS NULL
-    ORDER BY p.id
-    FOR UPDATE
-);
-
 -- name: ListErasableBuyersWithProcurementData :many
 SELECT d.buyer_id::bigint AS buyer_id FROM (
     SELECT buyer_id FROM procurement.requests

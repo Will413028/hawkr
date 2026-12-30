@@ -188,6 +188,9 @@ func (e Executor) commit(ctx context.Context, ld loaded, d decision, now time.Ti
 		source = sourceLLMExtract
 	}
 	return e.DB.InTx(ctx, func(ctx context.Context) error {
+		if stopped, err := e.Ledger.StopIfRequesterClosed(ctx, ld.run.ID); err != nil || stopped {
+			return err
+		}
 		if err := e.Ledger.LockAskingOf(ctx, ld.run.ID); err != nil {
 			return err
 		}

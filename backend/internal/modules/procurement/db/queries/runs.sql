@@ -33,6 +33,9 @@ RETURNING *;
 -- name: LockRun :one
 SELECT * FROM procurement.agent_runs WHERE id = @id FOR UPDATE;
 
+-- name: RequesterClosed :one
+SELECT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() c WHERE c.buyer_id = @buyer_id::bigint) AS closed;
+
 -- name: SetRunJob :exec
 UPDATE procurement.agent_runs SET job_id = @job_id WHERE id = @id;
 

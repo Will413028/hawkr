@@ -119,12 +119,7 @@ func TestBuyerDeletedKeepsTheInviteReadableButClosesWrites(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
 	f.submit(invitedStore, "", f.validQuote())
-	must(t, f.d.InTx(ctx, func(ctx context.Context) error {
-		return f.stopper().StopBuyer(ctx, f.buyer)
-	}))
-	if n := f.count("procurement.rfq_publications WHERE buyer_id = $2 AND requester_deactivated_at IS NOT NULL AND id = $1", f.publication, f.buyer); n != 1 {
-		t.Fatal("買家停用後發布列要標記停用，資料留著")
-	}
+	must(t, f.leave(ctx, f.buyer))
 	svc := f.service()
 	d, err := svc.Get(ctx, invitedStore, f.publication)
 	must(t, err)
@@ -136,8 +131,8 @@ func TestBuyerDeletedKeepsTheInviteReadableButClosesWrites(t *testing.T) {
 	if d.WriteClosedReason != model.WriteClosedRequesterDeleted {
 		t.Fatalf("買家停用後不能再回價，原因 %q", d.WriteClosedReason)
 	}
-	if len(page.Items) != 1 {
-		t.Fatalf("買家刪除後清單 %d 筆", len(page.Items))
+	if len(page.Items) != 1 || page.Items[0].WriteClosedReason != model.WriteClosedRequesterDeleted {
+		t.Fatalf("買家刪除後清單 %+v", page.Items)
 	}
 	_, err = svc.Get(ctx, outsider, f.publication)
 	wantKind(t, err, apperr.KindNotFound)
@@ -153,6 +148,8 @@ func TestBuyerDeletedKeepsTheInviteReadableButClosesWrites(t *testing.T) {
 	}
 	if d, err := svc.Get(ctx, invitedStore, f.publication); err != nil || d.Payload.Item != "帆布袋" {
 		t.Fatalf("買家資料清除後被邀請的店仍要讀得到內容：%+v, %v", d, err)
+	} else if d.WriteClosedReason != model.WriteClosedRequesterDeleted {
+		t.Fatalf("匿名化的詢價者照舊視為離開，原因 %q", d.WriteClosedReason)
 	}
 }
 
@@ -707,50 +704,52 @@ func TestSubmitAndAcceptSerializeOnTheResponseRow(t *testing.T) {
 	}
 }
 
-func TestBuyerDeletionWaitsForTheSellerWriteTransaction(t *testing.T) {
+func TestABuyerLeavingAfterTheSellerCheckDoesNotWaitAndTheQuoteStands(t *testing.T) {
 	f := newFixture(t)
-	ctx := t.Context()
-	seller, err := f.d.Pool().Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
+	svc := f.service()
+	clocks := 0
+	svc.Now = func() time.Time {
+		clocks++
+		if clocks == 2 {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := f.d.InTx(ctx, func(ctx context.Context) error {
+				if err := f.leave(ctx, f.buyer); err != nil {
+					return err
+				}
+				return f.stopper().StopBuyer(ctx, f.buyer)
+			}); err != nil {
+				t.Errorf("買家離開的交易不該等賣家的寫入：%v", err)
+			}
+		}
+		return f.now
 	}
-	defer func() { _ = seller.Rollback(context.Background()) }()
-	buyerID, err := store.New(seller).LockPublicationBuyer(ctx, f.publication)
+	v, err := svc.Submit(t.Context(), f.submitIn(invitedStore, uuid.NewV7(), "", f.validQuote()))
 	must(t, err)
-	if buyerID.BuyerID == nil || buyerID.RequesterDeactivatedAt != nil {
-		t.Fatal("買家還在，不該是刪除或停用")
+	if clocks < 2 || v.Version != 1 {
+		t.Fatalf("檢查通過後的回價要成立：clocks %d、版本 %d", clocks, v.Version)
 	}
-	deleted := make(chan error, 1)
-	go func() {
-		deleted <- f.d.InTx(ctx, func(ctx context.Context) error {
-			return f.stopper().StopBuyer(ctx, f.buyer)
-		})
-	}()
-	blocked := func() bool {
-		return f.count("pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE '%rfq_publications%'") > 0
+	d, err := f.service().Get(t.Context(), invitedStore, f.publication)
+	must(t, err)
+	if d.WriteClosedReason != model.WriteClosedRequesterDeleted {
+		t.Fatalf("提交後賣家端要看到詢價者已離開，原因 %q", d.WriteClosedReason)
 	}
-	deadline := time.Now().Add(10 * time.Second)
-	for !blocked() {
-		select {
-		case err := <-deleted:
-			t.Fatalf("賣家寫入交易還沒提交，買家刪除就完成了：%v", err)
-		default:
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("買家刪除沒有在發布列上等鎖")
-		}
-		time.Sleep(20 * time.Millisecond)
+	_, err = f.service().Submit(t.Context(), f.submitIn(invitedStore, uuid.NewV7(), "1", f.validQuote()))
+	wantClosed(t, err, apperr.ReasonRfqRequesterDeleted)
+}
+
+func TestAnRfqPublishedAfterItsBuyerLeftCannotBeQuoted(t *testing.T) {
+	f := newFixture(t)
+	const gone int64 = 77
+	must(t, f.leave(t.Context(), gone))
+	late := f.sibling(gone, f.now)
+	d, err := f.service().Get(t.Context(), invitedStore, late.publication)
+	must(t, err)
+	if d.WriteClosedReason != model.WriteClosedRequesterDeleted {
+		t.Fatalf("晚寫入的詢價要看得出詢價者已離開，原因 %q", d.WriteClosedReason)
 	}
-	if n := f.count("procurement.rfq_publications WHERE requester_deactivated_at IS NOT NULL AND id = $1", f.publication); n != 0 {
-		t.Fatal("賣家寫入交易提交前，停用標記不該被寫")
-	}
-	must(t, seller.Commit(ctx))
-	if err := <-deleted; err != nil {
-		t.Fatalf("買家刪除：%v", err)
-	}
-	if n := f.count("procurement.rfq_publications WHERE requester_deactivated_at IS NOT NULL AND id = $1", f.publication); n != 1 {
-		t.Fatal("賣家提交後買家停用要完成")
-	}
+	_, err = f.service().Submit(t.Context(), late.submitIn(invitedStore, uuid.NewV7(), "", late.validQuote()))
+	wantClosed(t, err, apperr.ReasonRfqRequesterDeleted)
 }
 
 func (f *fixture) closeConversation() {
@@ -796,7 +795,7 @@ func TestSubmitWaitsForAConcurrentConversationDeletionAndThenRejects(t *testing.
 	}
 }
 
-func TestSellerWritesReadTheClockAfterLockingThePublication(t *testing.T) {
+func TestSellerWritesReadTheClockAfterLockingTheConversation(t *testing.T) {
 	for name, write := range map[string]func(ctx context.Context, f *fixture, svc sellerside.Service) error{
 		"送出": func(ctx context.Context, f *fixture, svc sellerside.Service) error {
 			_, err := svc.Submit(ctx, f.submitIn(invitedStore, uuid.NewV7(), "", f.validQuote()))
@@ -817,11 +816,11 @@ func TestSellerWritesReadTheClockAfterLockingThePublication(t *testing.T) {
 			holder, err := f.d.Pool().Begin(ctx)
 			must(t, err)
 			defer func() { _ = holder.Rollback(context.Background()) }()
-			_, err = holder.Exec(ctx, `SELECT 1 FROM procurement.rfq_publications WHERE id = $1 FOR NO KEY UPDATE`, f.publication)
+			_, err = holder.Exec(ctx, `SELECT 1 FROM procurement.conversations WHERE request_id = $1 FOR NO KEY UPDATE`, f.request)
 			must(t, err)
 			done := make(chan error, 1)
 			go func() { done <- write(ctx, f, svc) }()
-			f.waitsOnLock("rfq_publications", done)
+			f.waitsOnLock("conversations", done)
 			after := time.Date(2026, 11, 23, 16, 0, 0, 0, time.UTC)
 			clock.Store(&after)
 			must(t, holder.Commit(ctx))

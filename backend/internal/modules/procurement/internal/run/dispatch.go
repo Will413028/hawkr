@@ -45,6 +45,13 @@ func (d Dispatcher) Run(ctx context.Context, args RunArgs) error {
 	if claimed, err := claimResult(err); err != nil || !claimed {
 		return err
 	}
+	stopped, err := d.Ledger.StopIfRequesterClosed(ctx, run.ID)
+	if err != nil {
+		return d.settleFailure(context.WithoutCancel(ctx), run, ctx.Err(), err)
+	}
+	if stopped {
+		return nil
+	}
 	executor, ok := d.Executors[run.RunType]
 	if !ok {
 		d.logger().ErrorContext(ctx, "procurement：這個 run 類型沒有登記執行者，標為失敗", "run_id", run.ID.String(), "run_type", run.RunType)

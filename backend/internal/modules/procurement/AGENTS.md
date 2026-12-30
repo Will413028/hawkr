@@ -16,7 +16,7 @@ schema `procurement`（`db/schema.sql`），登記在 `internal/app/modules.go` 
 - 賣家回價與接受：`seller_responses`、`seller_response_versions`、`buyer_shortlist_entries`、`buyer_quote_acceptances`。
 - run：`agent_runs`、`_inputs`、`_events`、`_interrupts`。額度：`usage`。
 
-無 outbox、`*_commands`、預約表、`controller_kind`、`candidate_leads`、lane 與 prospect。讀取模型：`snapshot`。
+無 outbox、`*_commands`、預約表、lane。讀取模型：`snapshot`。
 
 ## 發布的讀取介面
 
@@ -31,7 +31,6 @@ schema `procurement`（`db/schema.sql`），登記在 `internal/app/modules.go` 
 
 ## 不變量
 
-- 模組只 import 依賴表允許的模組根套件：`internal/arch` 的依賴方向測試守門。
 - 候選沒有店名快照，只收 OPEN 的店，名稱讀取時由 StoreCard 組裝（S9：`candidate.KeepOpen`）。
 - 買家回應的候選型別 `model.Candidate` 沒有自由文字（A9-D8、AD7：`TestCandidateCarriesNoFreeText`）。
 - 買家的用詞不被同義詞覆寫：原詞有命中分類就不查同義詞（AD3）；人工同義詞在 `internal/resolver/synonyms.json`。
@@ -39,7 +38,7 @@ schema `procurement`（`db/schema.sql`），登記在 `internal/app/modules.go` 
 - 接受單的 live 鎖只擋 `state = 'ACTIVE'`；訂單取消轉 `CANCELLED` 解除鎖。
 - 建立型方法的冪等鍵放在被建立的實體上；rename、delete、withdraw、decline 是目標狀態的方法，不建收據（S4，逐支判定見 CARRYOVER）。
 - 刪除對話與到期清除共用 `PurgeConversation`。
-- `BuyerDeleted` 只停用隱藏；`BuyerErasable` 排 job 才清（§7），依法保留的一方擋住共有資料。
+- `BuyerDeleted` 只停用隱藏；`BuyerErasable` 排 job 才清（§7），依法保留的一方擋住共有資料。買家是否離開讀取時判斷，只有接受回價鎖買家列。
 - 頭尾不得有空白的文字欄登記在 `internal/app` 的 `trimmedColumns`；新增文字欄一併登記。
 - run 事件在 run 結束 7 天後由週期 job 清除並推進 `min_available_seq`；cursor 過舊回 `REPLAY_CURSOR_EXPIRED`，超前回 `REPLAY_CURSOR_AHEAD`。interrupt 不到期；只有 TURN 扣額度。
 - run 狀態只經 `Ledger.Transition`（條件式 UPDATE，邊表在 `internal/run/transition.go`，終態吸收），事件只在非終態寫入，終態後回 `run.ErrRunTerminal`，executor 收到就停止。

@@ -434,7 +434,7 @@ func (fixedQuota) TurnQuota(context.Context, int64) (turn.Quota, error) {
 
 type openBuyers struct{}
 
-func (openBuyers) LockNotClosed(context.Context, int64) error { return nil }
+func (openBuyers) RequireNotClosed(context.Context, int64) error { return nil }
 
 func (openBuyers) RequireActive(context.Context, int64) error { return nil }
 

@@ -13,7 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func TestSubmitTurnWaitsForAClosingBuyerAndIsRejected(t *testing.T) {
+func TestSubmitTurnDoesNotWaitForAClosingBuyerAndIsRejectedOnceClosed(t *testing.T) {
 	w := newQuoteWorld(t)
 	ctx, cancel := context.WithTimeout(w.ctx, 20*time.Second)
 	defer cancel()
@@ -44,21 +44,12 @@ func TestSubmitTurnWaitsForAClosingBuyerAndIsRejected(t *testing.T) {
 	_, err = closing.Exec(ctx, `UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = now() WHERE buyer_id = $1`, w.buyerID)
 	w.must(err)
 
-	result := make(chan error, 1)
-	go func() { result <- submit(uuid.New()) }()
-	for w.count(`pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%FOR KEY SHARE%'`) == 0 {
-		select {
-		case err := <-result:
-			t.Fatalf("關閉買家的 transaction 尚未 commit，送出就結束了：%v", err)
-		case <-ctx.Done():
-			t.Fatal("逾時：送出沒有卡在買家列的鎖上")
-		case <-time.After(5 * time.Millisecond):
-		}
-	}
+	w.must(submit(uuid.New()))
+	open = rows()
 	w.must(closing.Commit(ctx))
 
-	if err := <-result; apperr.KindOf(err) != apperr.KindNotFound {
-		t.Fatalf("concurrent close: err = %v", err)
+	if err := submit(uuid.New()); apperr.KindOf(err) != apperr.KindNotFound {
+		t.Fatalf("submit after close: err = %v", err)
 	}
 	if err := submit(first); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("resend after close: err = %v", err)

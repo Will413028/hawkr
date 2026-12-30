@@ -134,10 +134,6 @@ func (s *Service) StopBuyer(ctx context.Context, buyerID int64) error {
 	if err := s.canceller.CancelAllOfBuyer(ctx, buyerID); err != nil {
 		return fmt.Errorf("retention：停止買家 %d 的 run：%w", buyerID, err)
 	}
-	q := store.New(s.db.Conn(ctx))
-	if _, err := q.MarkBuyerPublicationsDeactivated(ctx, store.MarkBuyerPublicationsDeactivatedParams{BuyerID: &buyerID, Now: s.now()}); err != nil {
-		return fmt.Errorf("retention：收起買家 %d 的詢價：%w", buyerID, err)
-	}
 	return s.EnqueueHide(ctx, buyerID)
 }
 

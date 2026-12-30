@@ -197,20 +197,19 @@ type ProcurementRequestRevision struct {
 }
 
 type ProcurementRfqPublication struct {
-	ID                     uuid.UUID
-	Version                int32
-	BuyerID                *int64
-	RequestID              uuid.UUID
-	RequestRevisionID      uuid.UUID
-	ApprovalID             uuid.UUID
-	ApprovalVersion        int32
-	State                  string
-	SchemaVersion          string
-	ClientRequestID        uuid.UUID
-	PublishedAt            time.Time
-	CreatedAt              time.Time
-	UpdatedAt              time.Time
-	RequesterDeactivatedAt *time.Time
+	ID                uuid.UUID
+	Version           int32
+	BuyerID           *int64
+	RequestID         uuid.UUID
+	RequestRevisionID uuid.UUID
+	ApprovalID        uuid.UUID
+	ApprovalVersion   int32
+	State             string
+	SchemaVersion     string
+	ClientRequestID   uuid.UUID
+	PublishedAt       time.Time
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 }
 
 type ProcurementRfqPublicationApproval struct {

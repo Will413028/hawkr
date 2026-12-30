@@ -48,7 +48,7 @@ func newSubmitter(f *fixture, q turn.QuotaSource) turn.Submitter {
 
 type openBuyers struct{}
 
-func (openBuyers) LockNotClosed(context.Context, int64) error { return nil }
+func (openBuyers) RequireNotClosed(context.Context, int64) error { return nil }
 
 func TestSubmitReadsTheQuotaInsideTheTransaction(t *testing.T) {
 	f := newFixture(t)

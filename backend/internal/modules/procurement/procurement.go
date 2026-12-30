@@ -68,14 +68,14 @@ func (noQuota) TurnQuota(context.Context, int64) (turn.Quota, error) {
 
 type noBuyers struct{}
 
-func (noBuyers) LockNotClosed(context.Context, int64) error {
+func (noBuyers) RequireNotClosed(context.Context, int64) error {
 	return errors.New("procurement：SubmitTurn 需要 Deps.Buyers")
 }
 
 func asOpenBuyer[T any](ctx context.Context, m *Module, buyerID int64, fn func(context.Context) (T, error)) (T, error) {
 	var out T
 	err := m.db.InTx(ctx, func(ctx context.Context) error {
-		if err := m.buyers.LockNotClosed(ctx, buyerID); err != nil {
+		if err := m.buyers.RequireNotClosed(ctx, buyerID); err != nil {
 			return err
 		}
 		var err error

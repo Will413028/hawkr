@@ -811,6 +811,17 @@ func (q *Queries) OldestBuyerRunsSince(ctx context.Context, arg OldestBuyerRunsS
 	return items, nil
 }
 
+const requesterClosed = `-- name: RequesterClosed :one
+SELECT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() c WHERE c.buyer_id = $1::bigint) AS closed
+`
+
+func (q *Queries) RequesterClosed(ctx context.Context, buyerID int64) (bool, error) {
+	row := q.db.QueryRow(ctx, requesterClosed, buyerID)
+	var closed bool
+	err := row.Scan(&closed)
+	return closed, err
+}
+
 const resolveInterrupt = `-- name: ResolveInterrupt :execrows
 UPDATE procurement.agent_run_interrupts
 SET status = 'RESOLVED', closed_at = $1
