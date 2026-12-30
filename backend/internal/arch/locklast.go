@@ -109,6 +109,9 @@ func writtenAndLocked(sql string) (written, locked []string, err error) {
 		return nil, nil, err
 	}
 	for _, l := range locks {
+		if l.IsHoldRegistry() {
+			continue
+		}
 		locked = append(locked, l.Schema+"."+l.Table)
 	}
 	return written, locked, nil

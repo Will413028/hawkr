@@ -18,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
@@ -26,7 +25,6 @@ import (
 )
 
 type Accounts interface {
-	ShareLockAccount(ctx context.Context, id int64) (deleted bool, err error)
 	Account(ctx context.Context, id int64) (identity.Account, error)
 }
 
@@ -209,9 +207,6 @@ func (s *Service) skipDeparted(ctx context.Context, e registry.Entry, intent sto
 }
 
 func (s *Service) skipRecipient(ctx context.Context, intentID uuid.UUID, to registry.Recipient) error {
-	if _, err := s.d.Accounts.ShareLockAccount(ctx, to.AccountID); err != nil && apperr.KindOf(err) != apperr.KindNotFound {
-		return fmt.Errorf("鎖定略過的收件帳號：%w", err)
-	}
 	releasable, err := skippedIntentHolds.Releasable(ctx, s.gate, to)
 	if err != nil {
 		return fmt.Errorf("讀取收件人的依法保留：%w", err)

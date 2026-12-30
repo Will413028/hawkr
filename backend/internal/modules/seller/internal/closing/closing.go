@@ -412,7 +412,7 @@ func (s *Service) ReopenPlan(ctx context.Context, q *store.Queries, accountID in
 		return 0, err
 	}
 	if len(due) > 0 {
-		held, err := s.pres.HeldSubjects(ctx, preservation.SubjectStore, []int64{target.StoreID}, now, preservation.HolderMeasure, preservation.HolderAppeal)
+		held, err := s.pres.PeekHeldSubjects(ctx, preservation.SubjectStore, []int64{target.StoreID}, now, preservation.HolderMeasure, preservation.HolderAppeal)
 		if err != nil {
 			return 0, err
 		}

@@ -73,22 +73,22 @@
    "why": "接受不鎖店家；紅在「擋接受的 transaction 尚未 commit，接受就結束了」"
   },
   {
-   "id": "notification-skip-reads-holds-without-the-account-lock",
+   "id": "notification-skip-does-not-read-holds",
    "stack": "go-integration",
    "file": "backend/internal/modules/notification/internal/intake/intake.go",
-   "old": "if _, err := s.d.Accounts.ShareLockAccount(ctx, to.AccountID); err != nil &&",
-   "new": "if err := error(nil); err != nil &&",
+   "old": "releasable, err := skippedIntentHolds.Releasable(ctx, s.gate, to)",
+   "new": "releasable, err := true, error(nil)",
    "test": "internal/modules/notification ^TestSkippingADepartedRecipientWaitsForAHoldBeingPlaced$",
-   "why": "略過收件人時不鎖帳號就讀保留；紅在「清除沒有等正在登記的保留」"
+   "why": "略過收件人時不讀保留；紅在「清除沒有等正在登記的保留」"
   },
   {
-   "id": "notification-purge-reads-holds-without-the-account-lock",
+   "id": "notification-purge-ignores-recipient-account-holds",
    "stack": "go-integration",
    "file": "backend/internal/modules/notification/internal/purge/recipient.go",
-   "old": "if _, err := s.d.Accounts.ShareLockAccount(ctx, accountID); err != nil &&",
-   "new": "if err := error(nil); err != nil &&",
+   "old": "Accounts: func(r ownedRow) []int64 { return r.accounts },",
+   "new": "Accounts: func(r ownedRow) []int64 { return r.accounts[:0] },",
    "test": "internal/modules/notification ^TestPurgingARecipientWaitsForAHoldBeingPlaced$",
-   "why": "清除收件人時不鎖帳號就讀保留；紅在「清除沒有等正在登記的保留」"
+   "why": "清除收件人時不查帳號保留；紅在「登記中的保留生效後，收件匣要留著」"
   }
  ]
 }

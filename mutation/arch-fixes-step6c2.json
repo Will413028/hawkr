@@ -13,8 +13,8 @@
    "id": "purge-ignores-account-holds",
    "stack": "go-integration",
    "file": "backend/internal/platform/retention/policy.go",
-   "old": "HeldParties(ctx, stores, unique(accounts))",
-   "new": "HeldParties(ctx, stores, unique(accounts)[:0])",
+   "old": "HeldPartiesForClearing(ctx, stores, unique(accounts))",
+   "new": "HeldPartiesForClearing(ctx, stores, unique(accounts)[:0])",
    "test": "internal/modules/moderation ^TestPreservationPredicateDecidesWhichOrdersCount$",
    "why": "清除端不看帳號的保留"
   },

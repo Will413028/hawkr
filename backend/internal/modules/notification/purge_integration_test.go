@@ -757,3 +757,16 @@ func TestRetentionSweepCountsNothingWhenTheRerunFindsTheRowsGone(t *testing.T) {
 		t.Fatalf("Sweep = %+v, %v：沒有 commit 的那次不得算進筆數", swept, err)
 	}
 }
+
+func TestPurgingASharedIntentWaitsForAHoldOnAnotherRecipientBeingPlaced(t *testing.T) {
+	s := newSharedIntent(t, false, nil)
+	registry := preservation.New(preservation.Deps{DB: s.f.db, Now: time.Now})
+	waited := testdb.WaitsBehind(t, s.f.db, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, preservation.Account(s.other), preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite())
+	}, func(ctx context.Context) error {
+		return s.f.module.purge.Recipient(ctx, purge.RecipientArgs{AccountID: s.inboxOwner})
+	})
+	if !waited || s.params(t) != 1 {
+		t.Fatalf("清除要等正在登記的保留並留住共用參數：waited=%v params=%d", waited, s.params(t))
+	}
+}

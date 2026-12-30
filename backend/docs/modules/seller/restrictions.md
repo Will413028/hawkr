@@ -8,7 +8,7 @@
 
 - `StoreSuspended`／`StoreUnsuspended` 只由 `suspension.Recompute` 發出，事件 ID 是 `stores.suspension_id`（UUIDv7）：帳號從沒有生效中的限制變成有時，在**帳號目前的 stint** 上寫入新 ID 並發 `StoreSuspended`，全部解除時清掉、發帶同一個 `SuspensionID` 的 `StoreUnsuspended`；持續受限中新增、結束或撤銷其中一個限制（只要還有一個生效中）不換 ID、不發事件，所以事件不帶停權的種類。沒有目前的 stint（所有 stint 都關閉）時沿用已經標記的那一家，沒有標記的就不開始。`TestRevokingOneOfTwoOverlappingMeasuresKeepsTheRestrictionAndTheEventID`、`TestTwoRiskMeasuresOnOneAccountBothSucceedAndShareOnePeriod`、`TestExpiryOnAnAccountWithoutAStintEndsThePeriodOnTheClosedStint`。
 
-- **Recompute 先鎖再讀**：先鎖住帳號全部的 stint（依 `store_id` 的順序；寫措施的流程一律先經 `stint.LockAccountOf` 以同一個順序鎖，不會互鎖），鎖住之後才讀限制；先讀再鎖會讓兩個同時進行的重算各拿對方還沒 commit 之前的限制，把生效中的停權結束掉。`TestRecomputeReadsMeasuresAfterLockingTheStores`。限制到期但標記還沒被 job 清掉時帳號開了新的 stint：其他 stint 上的標記在下一次 `Recompute` 以 `StoreUnsuspended` 結束，新 stint 受限時取得自己的 ID；`Recompute` 同時刪除沒有生效中限制的身分快照；帳號或店家被依法保留時不刪（見 `backend/docs/modules/seller/kyc.md`）。
+- **Recompute 先鎖再讀**：先鎖住帳號全部的 stint（依 `store_id` 的順序；寫措施的流程一律先經 `stint.LockAccountOf` 以同一個順序鎖，不會互鎖），鎖住之後才讀限制；先讀再鎖會讓兩個同時進行的重算各拿對方還沒 commit 之前的限制，把生效中的停權結束掉。`TestRecomputeReadsMeasuresAfterLockingTheStores`。限制到期但標記還沒被 job 清掉時帳號開了新的 stint：其他 stint 上的標記在下一次 `Recompute` 以 `StoreUnsuspended` 結束，新 stint 受限時取得自己的 ID；`Recompute` 不刪身分快照；沒有生效中限制的快照由每小時對帳刪，最晚晚一小時，帳號或店家被依法保留時不刪（見 `backend/docs/modules/seller/kyc.md`）。
 
 ## 17. 措施生效中的定義
 

@@ -42,7 +42,7 @@ func TestStoreRetirementVoidsMatchReviewPublishesEventAndReleasesHold(t *testing
 	var held []uuid.UUID
 	if err := f.db.InTx(ctx, func(ctx context.Context) error {
 		var err error
-		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
+		held, err = registry.PeekHeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -69,7 +69,7 @@ func TestStoreRetirementVoidsMatchReviewPublishesEventAndReleasesHold(t *testing
 	}
 	if err := f.db.InTx(ctx, func(ctx context.Context) error {
 		var err error
-		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
+		held, err = registry.PeekHeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
 		return err
 	}); err != nil {
 		t.Fatal(err)

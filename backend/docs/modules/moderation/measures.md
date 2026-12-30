@@ -28,7 +28,7 @@
 
 
 
-- 措施到期：建立或改結束時間時在同一個 transaction 排入排在 `ends_at` 的 `seller.measure_expiry`（以措施與到期時間為唯一鍵），它只負責事件與身分快照清理，權限不靠它。執行時以 `max(排入時的 ends_at, 現在)` 判斷：`TestExpiryJobWithASlowWorkerClockStillEnds`；措施後來延後時，判斷時間仍是排入時的 ends_at，新的結束時間更晚，措施繼續生效（`TestStaleExpiryJobAfterExtendingTheMeasureKeepsItEffective`）。`seller.reconcile_suspensions` 每小時修補事件標記與限制不一致的帳號（有標記的帳號 `AccountsWithSuspension`，加此刻有生效中限制的帳號 `stint.SuspendedAccounts`，不讀歷史），一個帳號一個 transaction，失敗不擋其他帳號、錯誤彙整回傳（`TestReconcileContinuesPastAFailingAccount`）：`TestReconcileScansOnlyAccountsWithAnOpenPeriodOrAnEffectiveSuspension`。
+- 措施到期：建立或改結束時間時在同一個 transaction 排入排在 `ends_at` 的 `seller.measure_expiry`（以措施與到期時間為唯一鍵），它只負責事件，權限不靠它。執行時以 `max(排入時的 ends_at, 現在)` 判斷：`TestExpiryJobWithASlowWorkerClockStillEnds`；措施後來延後時，判斷時間仍是排入時的 ends_at，新的結束時間更晚，措施繼續生效（`TestStaleExpiryJobAfterExtendingTheMeasureKeepsItEffective`）。`seller.reconcile_suspensions` 每小時修補事件標記與限制不一致的帳號（有標記的帳號 `AccountsWithSuspension`，加此刻有生效中限制的帳號 `stint.SuspendedAccounts`，不讀歷史），一個帳號一個 transaction，失敗不擋其他帳號、錯誤彙整回傳（`TestReconcileContinuesPastAFailingAccount`）：`TestReconcileScansOnlyAccountsWithAnOpenPeriodOrAnEffectiveSuspension`。
 
 - RISK 複審：`ScheduleMeasureReview` 只限生效中的 RISK 停權，新的 `review_by` 必須晚於現在且不超過 30 天，內部註記必填並與重排在同一個 transaction。到期未處理的措施出現在複審收件匣（`ListMeasures` 的 `review_due` 篩選與待辦 `MEASURE_REVIEW`）：成員是 RISK、生效中、現在不早於 `review_by` 前 24 小時（過期後仍在），不需要 job。
 

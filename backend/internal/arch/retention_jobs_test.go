@@ -119,6 +119,7 @@ var jobsWithoutHolds = map[string]string{
 	"review.rating_reconcile":                   noTimedDeletion,
 	"review.rating_run":                         queueBookkeeping,
 	"seller.clear_buyer_blocks_sweep":           "帳號或買家放行後的補清排程，逐買家走 seller.clear_buyer_blocks 同一個清除方法",
+	"seller.measure_expiry":                     prunesIdentities,
 	"seller.kyc_registry_check":                 noTimedDeletion,
 	"seller.kyc_registry_sweep":                 noTimedDeletion,
 	"moderation.reconcile_terminations":         prunesIdentities,
@@ -395,13 +396,15 @@ func use() { _ = other }
 	}
 }
 
-var directHoldReads = []string{"HeldSubjects", "HeldParties"}
+var directHoldReads = []string{"PeekHeldSubjects", "HeldPartiesForClearing"}
 
 const holdOwnerModule = "preservation"
 
-var directSnapshotHoldReads = []string{"HeldSet", "Unheld"}
+var directSnapshotHoldReads = []string{"PeekHeldSet", "UnheldForClearing"}
 
 var measureHoldReaders = []string{"modules/seller/internal/closing/closing.go"}
+
+const judgementHoldRead = "PeekHeldSubjects"
 
 func readsHolds(path, call string) bool {
 	return slices.Contains(directHoldReads, call) || !strings.HasSuffix(path, "_test.go") && slices.Contains(directSnapshotHoldReads, call)
@@ -409,11 +412,11 @@ func readsHolds(path, call string) bool {
 
 func TestHoldReadGuardNamesEveryRegistryRead(t *testing.T) {
 	for call, want := range map[string][2]bool{
-		"HeldSubjects": {true, true},
-		"HeldParties":  {true, true},
-		"HeldSet":      {true, false},
-		"Unheld":       {true, false},
-		"Release":      {false, false},
+		"PeekHeldSubjects":       {true, true},
+		"HeldPartiesForClearing": {true, true},
+		"PeekHeldSet":            {true, false},
+		"UnheldForClearing":      {true, false},
+		"Release":                {false, false},
 	} {
 		if got := [2]bool{readsHolds("x/jobs.go", call), readsHolds("x/jobs_test.go", call)}; got != want {
 			t.Errorf("%s: %v, want %v", call, got, want)
@@ -442,7 +445,7 @@ func TestModulesReadHoldsOnlyThroughTheirDeclarations(t *testing.T) {
 				if !ok || !readsHolds(path, typeName(call.Fun)) {
 					return true
 				}
-				if slices.ContainsFunc(measureHoldReaders, func(allowed string) bool { return strings.HasSuffix(filepath.ToSlash(path), allowed) }) {
+				if typeName(call.Fun) == judgementHoldRead && slices.ContainsFunc(measureHoldReaders, func(allowed string) bool { return strings.HasSuffix(filepath.ToSlash(path), allowed) }) {
 					seen++
 					return true
 				}

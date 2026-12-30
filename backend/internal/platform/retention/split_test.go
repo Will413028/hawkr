@@ -10,7 +10,7 @@ import (
 
 type fakeHolds struct{ stores, accounts []int64 }
 
-func (f fakeHolds) HeldParties(_ context.Context, stores, accounts []int64) (map[int64]bool, map[int64]bool, error) {
+func (f fakeHolds) HeldPartiesForClearing(_ context.Context, stores, accounts []int64) (map[int64]bool, map[int64]bool, error) {
 	pick := func(asked, held []int64) map[int64]bool {
 		out := map[int64]bool{}
 		for _, id := range asked {

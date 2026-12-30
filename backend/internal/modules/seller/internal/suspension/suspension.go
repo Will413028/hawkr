@@ -75,10 +75,10 @@ type identitySnapshots struct {
 }
 
 func (s *Service) Recompute(ctx context.Context, accountID int64, now time.Time) error {
-	return s.recompute(ctx, reconcileIdentityHolds, accountID, now)
+	return s.recompute(ctx, accountID, now)
 }
 
-func (s *Service) recompute(ctx context.Context, holds retention.Policy[identitySnapshots], accountID int64, now time.Time) error {
+func (s *Service) recompute(ctx context.Context, accountID int64, now time.Time) error {
 	q := store.New(s.d.DB.Conn(ctx))
 	stores, err := q.LockAccountStores(ctx, accountID)
 	if err != nil {
@@ -87,21 +87,18 @@ func (s *Service) recompute(ctx context.Context, holds retention.Policy[identity
 	if len(stores) == 0 {
 		return nil
 	}
-	if err := s.pruneIdentities(ctx, q, holds, stores, accountID, now); err != nil {
-		return err
-	}
 	if err := recomputeSuspension(ctx, q, s.d.Events, s.d.Jobs, stores, accountID, now); err != nil {
 		return err
 	}
 	return stint.StampFirstExposedByAccount(ctx, q, accountID, now)
 }
 
-func (s *Service) pruneIdentities(ctx context.Context, q *store.Queries, holds retention.Policy[identitySnapshots], stores []store.SellerStore, accountID int64, now time.Time) error {
+func (s *Service) pruneIdentities(ctx context.Context, q *store.Queries, stores []store.SellerStore, accountID int64, now time.Time) error {
 	owner := identitySnapshots{accountID: accountID}
 	for _, row := range stores {
 		owner.storeIDs = append(owner.storeIDs, row.StoreID)
 	}
-	releasable, err := holds.Releasable(ctx, s.gate, owner)
+	releasable, err := reconcileIdentityHolds.Releasable(ctx, s.gate, owner)
 	if err != nil || !releasable {
 		return err
 	}

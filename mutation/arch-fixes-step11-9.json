@@ -67,8 +67,8 @@
       "id": "held-parties-drops-account-holds",
       "stack": "go-integration",
       "file": "backend/internal/modules/preservation/internal/register/register.go",
-      "old": "r.HeldSubjects(ctx, SubjectAccount, accounts, now)",
-      "new": "r.HeldSubjects(ctx, SubjectAccount, accounts[:0], now)",
+      "old": "r.PeekHeldSubjects(ctx, SubjectAccount, accounts, now)",
+      "new": "r.PeekHeldSubjects(ctx, SubjectAccount, accounts[:0], now)",
       "test": "internal/modules/preservation ^TestHeldPartiesKeepsStoreAndAccountHoldsApart$",
       "why": "登記表不回報帳號的保留"
     },
@@ -85,10 +85,10 @@
       "id": "guard-allows-direct-unheld",
       "stack": "go",
       "file": "backend/internal/arch/retention_jobs_test.go",
-      "old": "var directSnapshotHoldReads = []string{\"HeldSet\", \"Unheld\"}",
-      "new": "var directSnapshotHoldReads = []string{\"HeldSet\"}",
+      "old": "var directSnapshotHoldReads = []string{\"PeekHeldSet\", \"UnheldForClearing\"}",
+      "new": "var directSnapshotHoldReads = []string{\"PeekHeldSet\"}",
       "test": "internal/arch ^TestHoldReadGuardNamesEveryRegistryRead$",
-      "why": "模組直接呼叫 Unheld 繞過 Policy"
+      "why": "模組直接呼叫 UnheldForClearing 繞過 Policy"
     },
     {
       "id": "lock-last-module-gains-a-dependency",

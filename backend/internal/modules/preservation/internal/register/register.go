@@ -120,6 +120,9 @@ func (r *Registry) PlaceSubject(ctx context.Context, subject Subject, holder Hol
 	if !ok || !validHolder(holder) || deadline.indefinite != deadline.until.IsZero() {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "preservation hold is invalid")
 	}
+	if err := store.New(r.db.Conn(ctx)).LockRegistryExclusive(ctx); err != nil {
+		return err
+	}
 	return store.New(r.db.Conn(ctx)).PlaceHold(ctx, store.PlaceHoldParams{
 		SubjectKind: string(subject.Kind), OwnerModule: string(owner), SubjectID: strconv.FormatInt(subject.ID, 10),
 		HolderKind: string(holder.Kind), HolderID: holder.ID,
@@ -144,7 +147,7 @@ func (r *Registry) ReleaseSubjectExcept(ctx context.Context, subject Subject, ki
 	})
 }
 
-func (r *Registry) HeldSubjects(ctx context.Context, kind SubjectKind, ids []int64, now time.Time, holders ...HolderKind) (map[int64]bool, error) {
+func (r *Registry) PeekHeldSubjects(ctx context.Context, kind SubjectKind, ids []int64, now time.Time, holders ...HolderKind) (map[int64]bool, error) {
 	if err := r.requireTx(ctx); err != nil {
 		return nil, err
 	}
@@ -177,16 +180,16 @@ func (r *Registry) HeldSubjects(ctx context.Context, kind SubjectKind, ids []int
 	return held, nil
 }
 
-func (r *Registry) HeldParties(ctx context.Context, stores, accounts []int64) (map[int64]bool, map[int64]bool, error) {
-	if err := r.requireTx(ctx); err != nil {
+func (r *Registry) HeldPartiesForClearing(ctx context.Context, stores, accounts []int64) (map[int64]bool, map[int64]bool, error) {
+	if err := r.lockForClearing(ctx); err != nil {
 		return nil, nil, err
 	}
 	now := r.now().UTC()
-	heldStores, err := r.HeldSubjects(ctx, SubjectStore, stores, now)
+	heldStores, err := r.PeekHeldSubjects(ctx, SubjectStore, stores, now)
 	if err != nil {
 		return nil, nil, err
 	}
-	heldAccounts, err := r.HeldSubjects(ctx, SubjectAccount, accounts, now)
+	heldAccounts, err := r.PeekHeldSubjects(ctx, SubjectAccount, accounts, now)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -200,7 +203,22 @@ func (r *Registry) SetUntil(ctx context.Context, owner Owner, holder Holder, unt
 	if !validOwner(owner) || !validHolder(holder) || until.IsZero() {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "preservation hold is invalid")
 	}
+	if err := store.New(r.db.Conn(ctx)).LockRegistryExclusive(ctx); err != nil {
+		return err
+	}
 	return store.New(r.db.Conn(ctx)).SetHoldUntil(ctx, store.SetHoldUntilParams{
+		OwnerModule: string(owner), HolderKind: string(holder.Kind), HolderID: holder.ID, Until: pgtype.Timestamptz{Time: until.UTC(), Valid: true},
+	})
+}
+
+func (r *Registry) ShortenUntil(ctx context.Context, owner Owner, holder Holder, until time.Time) error {
+	if err := r.requireTx(ctx); err != nil {
+		return err
+	}
+	if !validOwner(owner) || !validHolder(holder) || until.IsZero() {
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "preservation hold is invalid")
+	}
+	return store.New(r.db.Conn(ctx)).ShortenHoldUntil(ctx, store.ShortenHoldUntilParams{
 		OwnerModule: string(owner), HolderKind: string(holder.Kind), HolderID: holder.ID, Until: pgtype.Timestamptz{Time: until.UTC(), Valid: true},
 	})
 }
@@ -211,6 +229,9 @@ func (r *Registry) SetIndefinite(ctx context.Context, owner Owner, holder Holder
 	}
 	if !validOwner(owner) || !validHolder(holder) {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "preservation hold is invalid")
+	}
+	if err := store.New(r.db.Conn(ctx)).LockRegistryExclusive(ctx); err != nil {
+		return err
 	}
 	return store.New(r.db.Conn(ctx)).SetHoldIndefinite(ctx, store.SetHoldIndefiniteParams{
 		OwnerModule: string(owner), HolderKind: string(holder.Kind), HolderID: holder.ID,
@@ -248,7 +269,7 @@ func (r *Registry) ReleaseSnapshots(ctx context.Context, owner Owner, ids []uuid
 	})
 }
 
-func (r *Registry) HeldSet(ctx context.Context, owner Owner, ids []uuid.UUID, now time.Time) ([]uuid.UUID, error) {
+func (r *Registry) PeekHeldSet(ctx context.Context, owner Owner, ids []uuid.UUID, now time.Time) ([]uuid.UUID, error) {
 	if err := r.requireTx(ctx); err != nil {
 		return nil, err
 	}
@@ -275,8 +296,11 @@ func (r *Registry) HeldSet(ctx context.Context, owner Owner, ids []uuid.UUID, no
 	return out, nil
 }
 
-func (r *Registry) Unheld(ctx context.Context, owner Owner, ids []uuid.UUID, now time.Time) ([]uuid.UUID, error) {
-	held, err := r.HeldSet(ctx, owner, ids, now)
+func (r *Registry) UnheldForClearing(ctx context.Context, owner Owner, ids []uuid.UUID, now time.Time) ([]uuid.UUID, error) {
+	if err := r.lockForClearing(ctx); err != nil {
+		return nil, err
+	}
+	held, err := r.PeekHeldSet(ctx, owner, ids, now)
 	if err != nil {
 		return nil, err
 	}
@@ -294,6 +318,13 @@ func (r *Registry) Unheld(ctx context.Context, owner Owner, ids []uuid.UUID, now
 		}
 	}
 	return out, nil
+}
+
+func (r *Registry) lockForClearing(ctx context.Context) error {
+	if err := r.requireTx(ctx); err != nil {
+		return err
+	}
+	return store.New(r.db.Conn(ctx)).LockRegistryShared(ctx)
 }
 
 func (r *Registry) requireTx(ctx context.Context) error {

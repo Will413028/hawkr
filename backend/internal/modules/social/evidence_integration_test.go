@@ -231,7 +231,7 @@ func TestRetentionUsesLatestApplicableReason(t *testing.T) {
 	var held []uuid.UUID
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {
 		var err error
-		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.clock())
+		held, err = registry.PeekHeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.clock())
 		return err
 	}))
 	if len(held) != 1 {

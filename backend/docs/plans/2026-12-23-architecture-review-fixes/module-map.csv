@@ -24,7 +24,7 @@ table,moderation.measure_requests,moderation,buyermeasure、handle、ledger、me
 table,moderation.measure_request_evidence,moderation,ledger,彼此；seller、buyer、identity 的限制與停權；內容擁有者的下架；preservation.holds；contentmatch.bank_entries,留在 moderation,認定與措施；步驟 11 搬到 moderation，停權與限制經 seller、buyer、identity 的公開方法寫入，內容下架經內容擁有者的公開方法
 table,moderation.match_reviews,moderation,measure、moderation,contentmatch.match_events、measures,留在 moderation,重刊比對待審；店家退場時 moderation 訂閱 StoreRetired 作廢
 table,moderation.measure_linked_reviews,moderation,measure、moderation,無,留在 moderation,措施的關聯帳號審閱紀錄；關聯帳號向 seller 查
-table,seller.measure_identities,seller,suspension,seller.restrictions（同一次重算）,留在 seller,受限制帳號的身分雜湊快照；INSERT 直接讀 account_identity_hashes（kyc.sql:170-178），KYC 送件與核准要比對它（kyc.go:343、admin.go:321）
+table,seller.measure_identities,seller,suspension,seller.restrictions（建立時快照；清除只在每小時對帳）,留在 seller,受限制帳號的身分雜湊快照；INSERT 直接讀 account_identity_hashes（kyc.sql:170-178），KYC 送件與核准要比對它（kyc.go:343、admin.go:321）
 table,seller.kyc_applications,seller,kyc、purge,彼此；stores（清個資 purge.go:171）,留在 seller,KYC；清個資和店家清除同一個交易
 table,seller.account_identity_hashes,seller,kyc、purge,彼此；stores（清個資 purge.go:171）,留在 seller,KYC；清個資和店家清除同一個交易
 table,seller.kyc_documents,seller,kyc、purge,彼此；stores（清個資 purge.go:171）,留在 seller,KYC；清個資和店家清除同一個交易
@@ -52,7 +52,7 @@ table,moderation.report_requests,moderation,report、retention,處分（handle.g
 table,moderation.reporter_daily_counts,moderation,report、retention,處分（handle.go:161 同交易建立措施）,留在 moderation,檢舉處理和處分同一個交易
 table,contentmatch.bank_entries,contentmatch,bank、contentmatch,處分的狀態,contentmatch（一般模組）,有自己的資料與規則；沒有依賴任何模組
 table,contentmatch.match_events,contentmatch,bank,match_reviews,contentmatch（一般模組）,同上
-table,preservation.holds,platform/preservation,preservation,呼叫端的證據快照,preservation（一般模組）；步驟 6c 把對象擴大到店家與帳號,有自己的資料；最後一鎖
+table,preservation.holds,platform/preservation,preservation,呼叫端的證據快照,preservation（一般模組）；步驟 6c 把對象擴大到店家與帳號,有自己的資料；最後一鎖；清除與登記另共用一把 advisory lock
 table,moderation.case_measures,moderation,ledger,cases、measures（案件建立措施的同一筆）,留在 moderation,案件與措施的關聯
 table,moderation.report_submissions,moderation,report、retention,reports（送出檢舉的同一筆）,留在 moderation,每次送出一列
 table,moderation.submission_evidence,moderation,report、retention,report_submissions（同一筆）,留在 moderation,每次送出的附件

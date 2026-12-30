@@ -445,7 +445,9 @@ func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event con
 			return err
 		}
 	}
-	return s.pres.SetUntil(ctx, preservation.OwnerCatalog, holder, event.HoldUntil)
+	return db.BeforeCommit(ctx, func(ctx context.Context) error {
+		return s.pres.SetUntil(ctx, preservation.OwnerCatalog, holder, event.HoldUntil)
+	})
 }
 
 func (s *Service) OnAuthorityOrderHoldExtended(ctx context.Context, event contentaction.OrderHold) ([]uuid.UUID, error) {

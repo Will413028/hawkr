@@ -8,6 +8,12 @@ UPDATE preservation.holds
 SET until = sqlc.arg(until)
 WHERE owner_module = sqlc.arg(owner_module) AND holder_kind = sqlc.arg(holder_kind) AND holder_id = sqlc.arg(holder_id);
 
+-- name: ShortenHoldUntil :exec
+UPDATE preservation.holds
+SET until = sqlc.arg(until)
+WHERE owner_module = sqlc.arg(owner_module) AND holder_kind = sqlc.arg(holder_kind) AND holder_id = sqlc.arg(holder_id)
+  AND (until IS NULL OR until > sqlc.arg(until));
+
 -- name: ReleaseHolder :exec
 DELETE FROM preservation.holds
 WHERE owner_module = sqlc.arg(owner_module) AND holder_kind = sqlc.arg(holder_kind) AND holder_id = sqlc.arg(holder_id);

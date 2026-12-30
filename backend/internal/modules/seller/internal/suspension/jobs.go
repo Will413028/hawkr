@@ -32,12 +32,6 @@ func ScheduleExpiry(ctx context.Context, enqueuer jobs.Enqueuer, measureID uuid.
 	})
 }
 
-var expiryIdentityHolds = retention.Policy[identitySnapshots]{
-	Job:      "seller.measure_expiry",
-	Accounts: func(o identitySnapshots) []int64 { return retention.Self(o.accountID) },
-	Stores:   func(o identitySnapshots) []int64 { return o.storeIDs },
-}
-
 var reconcileIdentityHolds = retention.Policy[identitySnapshots]{
 	Job:      "seller.reconcile_suspensions",
 	Accounts: func(o identitySnapshots) []int64 { return retention.Self(o.accountID) },
@@ -61,7 +55,7 @@ func (s *Service) Expire(ctx context.Context, measureID uuid.UUID, endsAt time.T
 		if endsAt.After(at) {
 			at = endsAt.UTC()
 		}
-		return s.recompute(ctx, expiryIdentityHolds, accountID, at)
+		return s.recompute(ctx, accountID, at)
 	})
 }
 
@@ -173,7 +167,7 @@ func (s *Service) pruneLapsedIdentities(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			return s.pruneIdentities(ctx, q, reconcileIdentityHolds, stores, id, s.d.Now().UTC())
+			return s.pruneIdentities(ctx, q, stores, id, s.d.Now().UTC())
 		})
 		if err != nil {
 			errs = append(errs, fmt.Errorf("account %d: %w", id, err))

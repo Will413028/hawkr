@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
 func (f *fixture) holdSubject(t *testing.T, subject preservation.Subject) (release func()) {
@@ -183,5 +184,39 @@ func TestHideSweepStopsAfterAnImageThatIsNoLongerPublic(t *testing.T) {
 	}
 	if n, err := f.m.SweepHidden(ctx); err != nil || n != 0 {
 		t.Fatalf("公開檔已經不在的圖不能每輪重排：%d %v", n, err)
+	}
+}
+
+func TestErasingEvidenceWaitsForAHoldBeingPlaced(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	f.say(t, f.buyerParty(b1), f.s1, "要保全的訊息")
+	messageID := mustMessageID(t, f, b1)
+	caseID := uuid.NewV7()
+	holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID}
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		_, err := f.m.FreezeEvidenceSnapshots(ctx, im.EvidenceFreezeInput{CaptureID: caseID, Holder: holder, CapturedAt: f.clock(), Refs: []im.EvidenceRef{{Kind: "CHAT_MESSAGE", ID: messageID}}})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.buyerDeleted(t, b1)
+	if err := f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1); err != nil {
+		t.Fatal(err)
+	}
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: f.clock})
+	if err := f.db.InTx(ctx, func(ctx context.Context) error { return registry.Release(ctx, preservation.OwnerIM, holder) }); err != nil {
+		t.Fatal(err)
+	}
+	const snapshots = "SELECT count(*) FROM im.evidence_snapshots"
+	if n := f.scalar(t, snapshots); n != 1 {
+		t.Fatalf("前提：案件保全期間快照還在：%d", n)
+	}
+	waited := testdb.WaitsBehind(t, f.db, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, preservation.Account(1000+b1), preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite())
+	}, func(ctx context.Context) error { return f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1) })
+	if n := f.scalar(t, snapshots); !waited || n != 1 {
+		t.Fatalf("清除要等正在登記的保留並留住證據：waited=%v snapshots=%d", waited, n)
 	}
 }

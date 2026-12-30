@@ -1,0 +1,103 @@
+{
+  "mutants": [
+    {
+      "id": "clearing-reads-without-the-registry-lock",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/preservation/internal/register/register.go",
+      "old": "return store.New(r.db.Conn(ctx)).LockRegistryShared(ctx)",
+      "new": "return nil",
+      "test": "internal/modules/preservation ^TestClearingWaitsForASubjectHoldBeingPlaced$",
+      "why": "清除端不取共享鎖；紅在「清除要等正在登記的保留並看到它」"
+    },
+    {
+      "id": "clearing-snapshots-reads-without-the-registry-lock",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/preservation/internal/register/register.go",
+      "old": "if err := r.lockForClearing(ctx); err != nil {\n\t\treturn nil, err\n\t}",
+      "new": "if err := r.requireTx(ctx); err != nil {\n\t\treturn nil, err\n\t}",
+      "test": "internal/modules/preservation ^TestClearingSnapshotsWaitsForAnExpiredHoldBeingExtended$",
+      "why": "快照清除前不取共享鎖；紅在「清除要等正在延長的保留並看到新期限」"
+    },
+    {
+      "id": "placing-a-hold-takes-no-registry-lock",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/preservation/internal/register/register.go",
+      "old": "\tif err := store.New(r.db.Conn(ctx)).LockRegistryExclusive(ctx); err != nil {\n\t\treturn err\n\t}\n\treturn store.New(r.db.Conn(ctx)).PlaceHold(",
+      "new": "\treturn store.New(r.db.Conn(ctx)).PlaceHold(",
+      "test": "internal/modules/preservation ^TestRegisteringAHoldWaitsForAClearingInProgress$",
+      "why": "登記不取獨占鎖；紅在「登記沒有等進行中的清除」"
+    },
+    {
+      "id": "extending-a-hold-takes-no-registry-lock",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/preservation/internal/register/register.go",
+      "old": "\tif err := store.New(r.db.Conn(ctx)).LockRegistryExclusive(ctx); err != nil {\n\t\treturn err\n\t}\n\treturn store.New(r.db.Conn(ctx)).SetHoldUntil(",
+      "new": "\treturn store.New(r.db.Conn(ctx)).SetHoldUntil(",
+      "test": "internal/modules/preservation ^TestRegisteringAHoldWaitsForAClearingInProgress$",
+      "why": "延長不取獨占鎖；紅在「登記沒有等進行中的清除」"
+    },
+    {
+      "id": "making-a-hold-indefinite-takes-no-registry-lock",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/preservation/internal/register/register.go",
+      "old": "\tif err := store.New(r.db.Conn(ctx)).LockRegistryExclusive(ctx); err != nil {\n\t\treturn err\n\t}\n\treturn store.New(r.db.Conn(ctx)).SetHoldIndefinite(",
+      "new": "\treturn store.New(r.db.Conn(ctx)).SetHoldIndefinite(",
+      "test": "internal/modules/preservation ^TestRegisteringAHoldWaitsForAClearingInProgress$",
+      "why": "改不定期不取獨占鎖；紅在「登記沒有等進行中的清除」"
+    },
+    {
+      "id": "clearing-takes-the-registry-lock-exclusively",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/preservation/internal/register/register.go",
+      "old": "return store.New(r.db.Conn(ctx)).LockRegistryShared(ctx)",
+      "new": "return store.New(r.db.Conn(ctx)).LockRegistryExclusive(ctx)",
+      "test": "internal/modules/preservation ^TestTwoClearingsDoNotWaitForEachOther$",
+      "why": "清除端改取獨占；紅在「兩個清除互相等待」"
+    },
+    {
+      "id": "lock-checker-ignores-row-locks-after-registering",
+      "stack": "go",
+      "file": "backend/internal/platform/lockorder/checker.go",
+      "old": "if st.registering != nil && acq.Lock.Waits",
+      "new": "if false && acq.Lock.Waits",
+      "test": "internal/platform/lockorder ^TestCheckerFlagsARowLockWaitedForAfterTheExclusiveRegistryLock$",
+      "why": "追蹤不檢查登記後的列鎖；紅在「預期一筆」"
+    },
+    {
+      "id": "hold-recompute-prunes-identities-again",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/suspension/suspension.go",
+      "old": "\tif err := recomputeSuspension(ctx, q, s.d.Events, s.d.Jobs, stores, accountID, now); err != nil {",
+      "new": "\tif err := s.pruneIdentities(ctx, q, stores, accountID, now); err != nil {\n\t\treturn err\n\t}\n\tif err := recomputeSuspension(ctx, q, s.d.Events, s.d.Jobs, stores, accountID, now); err != nil {",
+      "test": "internal/modules/moderation ^TestSanctionsOfUnrelatedAccountsRegisterTheirHoldsAtTheSameTimeWithoutDeadlock$",
+      "why": "重算限制時又讀保留取共享鎖，同交易之後登記取獨占，兩個不相干的處分互相等待"
+    },
+    {
+      "id": "hold-shorten-takes-exclusive-lock",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/preservation/internal/register/register.go",
+      "old": "\treturn store.New(r.db.Conn(ctx)).ShortenHoldUntil(",
+      "new": "\tif err := store.New(r.db.Conn(ctx)).LockRegistryExclusive(ctx); err != nil {\n\t\treturn err\n\t}\n\treturn store.New(r.db.Conn(ctx)).ShortenHoldUntil(",
+      "test": "internal/modules/preservation ^TestShorteningAHoldDoesNotWaitForAClearingAndNeverExtends$",
+      "why": "只縮短期限也取獨占鎖，退場交易會從共享升級成獨占"
+    },
+    {
+      "id": "hold-shorten-extends-a-deadline",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/preservation/internal/store/holds.sql.go",
+      "old": "AND (until IS NULL OR until > $1)",
+      "new": "AND (until IS NULL OR until > $1 OR until IS NOT NULL)",
+      "test": "internal/modules/preservation ^TestShorteningAHoldDoesNotWaitForAClearingAndNeverExtends$",
+      "why": "不取獨占鎖的期限設定可以把保留延長"
+    },
+    {
+      "id": "hold-tracker-ignores-lock-upgrade",
+      "stack": "go",
+      "file": "backend/internal/platform/lockorder/checker.go",
+      "old": "c.record(Violation{Held: *st.clearing, Then: acq})",
+      "new": "_ = acq",
+      "test": "internal/platform/lockorder ^TestCheckerFlagsUpgradingTheRegistryLockFromSharedToExclusive$",
+      "why": "執行期追蹤不把共享升級獨占記成違規"
+    }
+  ]
+}

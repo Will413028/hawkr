@@ -56,7 +56,7 @@ func (p Policy[T]) Split(ctx context.Context, g Gate, rows []T) ([]T, []T, error
 	for _, id := range stores {
 		accounts = append(accounts, storeAccounts[id])
 	}
-	heldStores, heldAccounts, err := g.holds.HeldParties(ctx, stores, unique(accounts))
+	heldStores, heldAccounts, err := g.holds.HeldPartiesForClearing(ctx, stores, unique(accounts))
 	if err != nil {
 		return nil, nil, err
 	}

@@ -476,8 +476,9 @@ func TestKYCLiftedOrExpiredSanctionNoLongerBlocksAndItsSnapshotIsDeleted(t *test
 	}
 	_, err := f.lift(ctx, sanction)
 	must(t, err)
+	f.reconcile(t)
 	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities"); n != 0 {
-		t.Fatalf("解除後快照還在：%d", n)
+		t.Fatalf("解除後對帳沒有清掉快照：%d", n)
 	}
 	if blockedSubmit(taxIDOne) {
 		t.Fatal("解除後不該再擋")
@@ -500,8 +501,12 @@ func TestKYCLiftedOrExpiredSanctionNoLongerBlocksAndItsSnapshotIsDeleted(t *test
 		t.Fatal("處分到期之後不該再擋（不能等 job）")
 	}
 	must(t, f.module.ExpireMeasure(ctx, violation.ID, endsAt))
+	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities"); n != 1 {
+		t.Fatalf("到期工作不清快照，清除只在對帳：%d", n)
+	}
+	f.reconcile(t)
 	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities"); n != 0 {
-		t.Fatalf("到期 job 之後快照還在：%d", n)
+		t.Fatalf("對帳之後快照還在：%d", n)
 	}
 }
 
@@ -1903,4 +1908,10 @@ func TestAddressWithoutAreaOrLinesIsStoredAsNotFilled(t *testing.T) {
 	if _, err := editStore(f, t, s.StoreID, UpdateProfileInput{Address: &postaladdr.Address{RegionCode: "TW", Lines: []string{"路"}}}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("lines without locality: %v", err)
 	}
+}
+
+func (f *fixture) reconcile(t *testing.T) {
+	t.Helper()
+	_, err := f.module.ReconcileSuspensions(context.Background())
+	must(t, err)
 }

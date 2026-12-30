@@ -1543,8 +1543,10 @@ func TestEndingAnOpenRiskMeasureEndsTheEffectAndDeletesItsIdentitySnapshot(t *te
 	if got := unsuspended.all(); len(got) != 1 || f.openSuspensions(t) != 0 || len(ended.all()) != 1 || ended.all()[0].MeasureID != risk.ID || ended.all()[0].RequestID != (uuid.UUID{}) {
 		t.Fatalf("unsuspended=%+v open=%d ended=%+v", got, f.openSuspensions(t), ended.all())
 	}
+	_, err := f.seller.ReconcileSuspensions(ctx)
+	must(t, err)
 	if n := f.countRows(t, "SELECT count(*) FROM seller.measure_identities"); n != 0 {
-		t.Fatalf("結束後快照還在：%d", n)
+		t.Fatalf("結束後對帳沒有清掉快照：%d", n)
 	}
 	if _, err := f.seller.ActingStore(ctx, accountID, seller.CapProductManage); err != nil {
 		t.Fatalf("結束後恢復：%v", err)

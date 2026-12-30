@@ -21,7 +21,7 @@ func queryText(t *testing.T, path, name string) string {
 	return regexp.MustCompile(`\n-- name: $`).ReplaceAllString(m, "")
 }
 
-func TestGuardQueriesClassifyAsOwnerRowLocks(t *testing.T) {
+func TestGuardQueriesClassifyAsOwnerLocks(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		path, name string
@@ -29,6 +29,8 @@ func TestGuardQueriesClassifyAsOwnerRowLocks(t *testing.T) {
 	}{
 		{"../modules/buyer/db/queries/buyers.sql", "LockBuyerShared", lockorder.Lock{Schema: "buyer", Table: "buyers", Kind: "FOR KEY SHARE", Waits: true}},
 		{"../modules/seller/db/queries/stores.sql", "LockStoreKeyShare", lockorder.Lock{Schema: "seller", Table: "stores", Kind: "FOR KEY SHARE", Waits: true}},
+		{"../modules/preservation/db/queries/registry.sql", "LockRegistryShared", lockorder.Lock{Schema: "preservation", Table: "hold_registry", Kind: lockorder.KindAdvisoryShared, Waits: true}},
+		{"../modules/preservation/db/queries/registry.sql", "LockRegistryExclusive", lockorder.Lock{Schema: "preservation", Table: "hold_registry", Kind: lockorder.KindAdvisory, Waits: true}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

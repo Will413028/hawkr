@@ -6,8 +6,8 @@
 
 - 對象三種：證據快照（擁有者 social、im、review、buyer、catalog、seller）、店家（擁有者 seller）、帳號（擁有者 identity）。理由五種：`MEASURE`、`REPORT_CASE`、`AUTHORITY_ORDER`、`MATCH_REVIEW`、`APPEAL`。
 - `Place` 對快照放一個不定期 hold；`PlaceSubject` 對店家或帳號放一個指定期限或不定期的 hold。同一鍵重送不改既有列。`CheckPlacement` 只驗輸入與 transaction，不寫入。
-- `SetUntil`、`SetIndefinite`、`Release` 以（擁有者、理由）作用在該理由保住的所有對象；`ReleaseSubjectExcept` 解除一個對象上某種理由中、不在保留名單的 hold。
-- `HeldSet`、`Unheld` 查快照；`HeldSubjects` 查店家或帳號，可限定理由種類；`HeldParties` 同時查兩者。
+- `SetUntil`、`ShortenUntil`、`SetIndefinite`、`Release` 以（擁有者、理由）作用在該理由保住的所有對象；`ReleaseSubjectExcept` 解除一個對象上某種理由中、不在保留名單的 hold。
+- 清除前讀取：`UnheldForClearing` 查快照，`HeldPartiesForClearing` 同時查店家與帳號。只供判斷的讀取：`PeekHeldSet`、`PeekHeldSubjects`（可限定理由種類），不取鎖，不得用來決定刪除。
 
 ## 2. 期限
 
@@ -16,3 +16,13 @@
 ## 3. 交易與鎖
 
 放置、改期、解除都加入呼叫端的 transaction，和造成它的變更一起提交或回滾。本模組在全域模組鎖序排最後。模組不發事件也不訂閱事件。
+
+保證：登記或延長保留成功回傳之後，不再有受保留的資料被刪；清除先提交的不在保證內。全系統一把交易層級的 advisory lock（ADR `docs/adr/2026-12-30-hold-registry-lock.md`）：
+
+| 操作 | 取鎖 |
+|---|---|
+| `HeldPartiesForClearing`、`UnheldForClearing` | 共享，之後以下一個語句讀保留；讀保留與刪除要在同一個 transaction |
+| `PlaceSubject`、`SetUntil`、`SetIndefinite` | 獨占；呼叫端放在 `db.BeforeCommit` |
+| `Place`（快照首次登記，先鎖快照列）、`Release`、`ReleaseSubjectExcept`、`ReleaseSnapshots`、`PeekHeldSet`、`PeekHeldSubjects`、`ShortenUntil`（只把不定期或較晚的期限提早，SQL 條件保證不延長） | 不取 |
+
+登記端取獨占之後不得再等任何列鎖（本模組的 `holds` 除外）；清除端取共享之後可以鎖業務列。兩端死結由最外層 `db.InTx` 重試。同一個交易（含同交易的事件訂閱者與 `BeforeCommit`）不得先取共享再取獨占，執行期追蹤把它記成違規；清除交易裡要改期限的只能用 `ShortenUntil`。

@@ -86,7 +86,7 @@ func TestHeldAccountOrStoreKeepsTheIdentitySnapshotUntilReconcileAfterRelease(t 
 	}
 }
 
-func TestExpiryJobKeepsTheIdentitySnapshotOfAHeldAccountAndPrunesTheOthers(t *testing.T) {
+func TestReconcileKeepsTheIdentitySnapshotOfAHeldAccountAndPrunesTheOthers(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -107,6 +107,9 @@ func TestExpiryJobKeepsTheIdentitySnapshotOfAHeldAccountAndPrunesTheOthers(t *te
 	must(t, f.module.ExpireMeasure(ctx, held.ID, ends))
 	if got := f.snapshotsOf(t, held); got != before {
 		t.Fatalf("到期工作不能刪保留帳號的快照：%d，原本 %d", got, before)
+	}
+	if f.snapshotsOf(t, free) == 0 {
+		t.Fatal("到期工作不清快照，清除只在對帳")
 	}
 	_, err := f.module.ReconcileSuspensions(ctx)
 	must(t, err)

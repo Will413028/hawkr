@@ -133,9 +133,6 @@ func TestLinkedSourceAppealBlocksThePurgeOfTheLinkedAccount(t *testing.T) {
 	accountB, sB, _ := f.submittedCompany(t, taxIDOne)
 	_, err := sellerfixture.Close(ctx, f.db, f.seller, accountB)
 	must(t, err)
-	accountC, sC := f.open(t)
-	_, err = sellerfixture.Close(ctx, f.db, f.seller, accountC)
-	must(t, err)
 	closedAt := f.now
 	f.now = closedAt.Add(10 * 24 * time.Hour)
 	source := f.terminate(t, sA.StoreID, seller.GroundFraud)
@@ -145,12 +142,27 @@ func TestLinkedSourceAppealBlocksThePurgeOfTheLinkedAccount(t *testing.T) {
 	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Hour)
 
 	done := make(chan struct{})
-	linked, later := f.stopPurgeAt(t, "retired_at", sB.StoreID), f.stopPurgeAt(t, "retired_at", sC.StoreID)
-	h := f.startHeldPurge(t, linked, later)
+	linked := f.stopPurgeAt(t, "retired_at", sB.StoreID)
+	reached, proceed := make(chan struct{}), make(chan struct{})
+	var once, resume sync.Once
+	purger, _ := f.newModulesAt(t, sealtest.MAC(t), func() time.Time {
+		var retired bool
+		err := f.db.Pool().QueryRow(ctx, "SELECT retired_at IS NOT NULL FROM seller.stores WHERE store_id = $1", sB.StoreID).Scan(&retired)
+		if err == nil && retired {
+			once.Do(func() {
+				close(reached)
+				<-proceed
+			})
+		}
+		return f.now
+	})
+	f.seller = purger
+	h := f.startHeldPurge(t, linked)
+	t.Cleanup(func() { resume.Do(func() { close(proceed) }) })
 	lockable := func(storeID int64) int64 {
 		return f.countRows(t, "SELECT count(*) FROM (SELECT 1 FROM seller.stores WHERE store_id = $1 FOR UPDATE SKIP LOCKED) s", storeID)
 	}
-	if a, b := lockable(sA.StoreID), lockable(sB.StoreID); sC.StoreID <= sB.StoreID || a != 1 || b != 0 {
+	if a, b := lockable(sA.StoreID), lockable(sB.StoreID); a != 1 || b != 0 {
 		t.Fatalf("清理要停在被關聯帳號的店家：來源可鎖 %d、被關聯可鎖 %d", a, b)
 	}
 	cur := f.measureOf(t, source.ID)
@@ -161,8 +173,13 @@ func TestLinkedSourceAppealBlocksThePurgeOfTheLinkedAccount(t *testing.T) {
 	}()
 	blocked := f.waitBlocked(t, done)
 	linked.unlock()
-	h.waitStopped(t, later)
+	select {
+	case <-reached:
+	case <-time.After(20 * time.Second):
+		t.Fatal("清理沒有走到第二段清理之前")
+	}
 	<-done
+	resume.Do(func() { close(proceed) })
 	h.release(t)
 	if !blocked {
 		t.Fatalf("來源申覆要被被關聯帳號的店家列擋住（它鎖了被關聯帳號）：%v", appealErr)

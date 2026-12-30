@@ -3,7 +3,7 @@ package retention
 import "context"
 
 type Holds interface {
-	HeldParties(ctx context.Context, stores, accounts []int64) (map[int64]bool, map[int64]bool, error)
+	HeldPartiesForClearing(ctx context.Context, stores, accounts []int64) (map[int64]bool, map[int64]bool, error)
 }
 
 type PartyAccounts struct {

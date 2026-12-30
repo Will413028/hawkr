@@ -228,7 +228,7 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 	var held []uuid.UUID
 	if err := f.db.InTx(ctx, func(ctx context.Context) error {
 		var err error
-		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
+		held, err = registry.PeekHeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -253,7 +253,7 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 	}
 	if err := f.db.InTx(ctx, func(ctx context.Context) error {
 		var err error
-		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
+		held, err = registry.PeekHeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -739,7 +739,7 @@ func TestLowConfidenceMatchReviewFreezesEvidenceAndConfirmReusesIt(t *testing.T)
 	var held []uuid.UUID
 	if err := f.db.InTx(context.Background(), func(ctx context.Context) error {
 		var err error
-		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
+		held, err = registry.PeekHeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -877,7 +877,7 @@ func TestLowConfidenceMatchReviewReleaseReleasesHold(t *testing.T) {
 	var held []uuid.UUID
 	if err := f.db.InTx(context.Background(), func(ctx context.Context) error {
 		var err error
-		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
+		held, err = registry.PeekHeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -898,7 +898,7 @@ func TestLowConfidenceMatchReviewReleaseReleasesHold(t *testing.T) {
 	}
 	if err := f.db.InTx(context.Background(), func(ctx context.Context) error {
 		var err error
-		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
+		held, err = registry.PeekHeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
 		return err
 	}); err != nil {
 		t.Fatal(err)

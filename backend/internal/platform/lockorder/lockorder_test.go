@@ -484,3 +484,70 @@ func TestCheckerOrdersSkippedConflictsWithinAModuleOnly(t *testing.T) {
 		t.Fatalf("跨模組先持有自己的鍵：violations = %v", vs)
 	}
 }
+
+const (
+	registryExclusiveSQL = "-- name: LockRegistryExclusive :exec\nSELECT pg_advisory_xact_lock(hashtextextended('preservation.hold_registry', 0))"
+	registrySharedSQL    = "-- name: LockRegistryShared :exec\nSELECT pg_advisory_xact_lock_shared(hashtextextended('preservation.hold_registry', 0))"
+	lockAccountSQL       = "-- name: LockAccount :one\nSELECT 1 FROM identity.accounts WHERE id = $1 FOR UPDATE"
+)
+
+func TestClassifyRecognisesOnlyTheHoldRegistryAdvisoryLock(t *testing.T) {
+	t.Parallel()
+	for sql, want := range map[string][]Lock{
+		registryExclusiveSQL: {{Schema: "preservation", Table: "hold_registry", Kind: KindAdvisory, Waits: true}},
+		registrySharedSQL:    {{Schema: "preservation", Table: "hold_registry", Kind: KindAdvisoryShared, Waits: true}},
+		"SELECT pg_advisory_xact_lock(hashtextextended('catalog.example', 0))":                nil,
+		"SELECT pg_advisory_xact_lock(7)":                                                     nil,
+		"SELECT pg_try_advisory_xact_lock(hashtextextended('preservation.hold_registry', 0))": nil,
+	} {
+		got, err := Classify(sql)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("Classify(%q) = %+v，預期 %+v", sql, got, want)
+		}
+	}
+}
+
+func TestCheckerFlagsARowLockWaitedForAfterTheExclusiveRegistryLock(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		statements []string
+		then       string
+	}{
+		"再鎖同一張已鎖過的表": {[]string{lockAccountSQL, registryExclusiveSQL, lockAccountSQL}, "LockAccount"},
+		"更高層模組的列":    {[]string{registryExclusiveSQL, lockCaseSQL}, "LockCase"},
+		"等衝突列的插入":    {[]string{registryExclusiveSQL, "-- name: InsertCase :one\nINSERT INTO moderation.cases (id) VALUES ($1) ON CONFLICT DO NOTHING"}, "InsertCase"},
+	} {
+		vs := runTx(c.statements...).Violations()
+		if len(vs) != 1 || !vs[0].Held.Lock.IsHoldRegistry() || vs[0].Then.Statement != c.then || !strings.Contains(vs[0].String(), "獨占鎖之後") {
+			t.Errorf("%s：violations = %v，預期一筆", name, vs)
+		}
+	}
+}
+
+func TestCheckerAllowsTheRegistryLockBeforeRowLocksOnlyWhenShared(t *testing.T) {
+	t.Parallel()
+	const writeHold = "-- name: SetHoldUntil :exec\nUPDATE preservation.holds SET until = $1"
+	for name, statements := range map[string][]string{
+		"清除端取共享後鎖業務列":  {registrySharedSQL, lockAccountSQL, lockCaseSQL},
+		"業務列之後取獨占再寫保留": {lockAccountSQL, registryExclusiveSQL, writeHold, registryExclusiveSQL, writeHold},
+		"取獨占後不等的取法":    {registryExclusiveSQL, "SELECT 1 FROM moderation.cases FOR UPDATE SKIP LOCKED"},
+	} {
+		if vs := runTx(statements...).Violations(); len(vs) != 0 {
+			t.Errorf("%s：violations = %v，預期沒有", name, vs)
+		}
+	}
+}
+
+func TestCheckerFlagsUpgradingTheRegistryLockFromSharedToExclusive(t *testing.T) {
+	t.Parallel()
+	vs := runTx(registrySharedSQL, lockAccountSQL, registryExclusiveSQL).Violations()
+	if len(vs) != 1 || vs[0].Held.Lock.Kind != KindAdvisoryShared || vs[0].Then.Lock.Kind != KindAdvisory {
+		t.Fatalf("violations = %v，預期一筆共享升級獨占", vs)
+	}
+	if vs := runTx(registryExclusiveSQL, registrySharedSQL).Violations(); len(vs) != 0 {
+		t.Errorf("先取獨占再取共享：violations = %v，預期沒有", vs)
+	}
+}

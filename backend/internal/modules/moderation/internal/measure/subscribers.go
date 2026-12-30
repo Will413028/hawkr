@@ -106,7 +106,7 @@ func (s *Service) OnStoreRetired(ctx context.Context, e seller.StoreRetired) err
 	}
 	return db.BeforeCommit(ctx, func(ctx context.Context) error {
 		for _, hold := range measureHolds {
-			if err := s.pres.SetUntil(ctx, hold.owner, hold.holder, hold.until); err != nil {
+			if err := s.pres.ShortenUntil(ctx, hold.owner, hold.holder, hold.until); err != nil {
 				return err
 			}
 		}

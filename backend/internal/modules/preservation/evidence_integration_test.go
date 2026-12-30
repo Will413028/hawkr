@@ -446,3 +446,27 @@ func TestSweepDoesNotSkipTheBatchWhoseTransactionWasRerun(t *testing.T) {
 		t.Fatalf("deleted %d, %d rows left; want 2 and 0", n, w.count())
 	}
 }
+
+func TestSweepWaitsForAnExpiredSnapshotHoldBeingExtended(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	id := w.insert()
+	holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: uuid.NewV7()}
+	if err := w.d.InTx(context.Background(), func(ctx context.Context) error {
+		if err := w.reg.Place(ctx, preservation.OwnerSocial, id, holder); err != nil {
+			return err
+		}
+		return w.reg.SetUntil(ctx, preservation.OwnerSocial, holder, clock.Add(-time.Second))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	waited := testdb.WaitsBehind(t, w.d, func(ctx context.Context) error {
+		return w.reg.SetUntil(ctx, preservation.OwnerSocial, holder, clock.Add(time.Hour))
+	}, func(ctx context.Context) error {
+		_, err := w.ret.Sweep(ctx, w.claim)
+		return err
+	})
+	if !waited || !w.exists(id) {
+		t.Fatalf("清掃要等正在延長的保留並留住快照：waited=%v exists=%v", waited, w.exists(id))
+	}
+}

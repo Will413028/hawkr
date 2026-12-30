@@ -60,7 +60,7 @@ func TestMatchReviewHolderCanBePlacedQueriedAndReleased(t *testing.T) {
 	var held []uuid.UUID
 	if err := database.InTx(context.Background(), func(ctx context.Context) error {
 		var err error
-		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, time.Now().UTC())
+		held, err = registry.PeekHeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, time.Now().UTC())
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -73,7 +73,7 @@ func TestMatchReviewHolderCanBePlacedQueriedAndReleased(t *testing.T) {
 	}
 	if err := database.InTx(context.Background(), func(ctx context.Context) error {
 		var err error
-		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, time.Now().UTC())
+		held, err = registry.PeekHeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, time.Now().UTC())
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -113,7 +113,7 @@ func TestHeldPartiesKeepsStoreAndAccountHoldsApart(t *testing.T) {
 			}
 		}
 		var err error
-		stores, accounts, err = registry.HeldParties(ctx, []int64{1, 2, 3, 4}, []int64{1, 2, 3, 4})
+		stores, accounts, err = registry.HeldPartiesForClearing(ctx, []int64{1, 2, 3, 4}, []int64{1, 2, 3, 4})
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -121,7 +121,7 @@ func TestHeldPartiesKeepsStoreAndAccountHoldsApart(t *testing.T) {
 	if !maps.Equal(stores, map[int64]bool{1: true}) || !maps.Equal(accounts, map[int64]bool{2: true, 4: true}) {
 		t.Fatalf("stores=%v accounts=%v", stores, accounts)
 	}
-	if _, _, err := registry.HeldParties(context.Background(), nil, nil); err == nil {
-		t.Fatal("HeldParties ran without a transaction")
+	if _, _, err := registry.HeldPartiesForClearing(context.Background(), nil, nil); err == nil {
+		t.Fatal("HeldPartiesForClearing ran without a transaction")
 	}
 }

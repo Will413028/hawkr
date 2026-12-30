@@ -16,6 +16,25 @@ type Lock struct {
 	Waits bool
 }
 
+const (
+	HoldRegistrySchema = "preservation"
+	HoldRegistryName   = "hold_registry"
+
+	holdRegistryKey = HoldRegistrySchema + "." + HoldRegistryName
+
+	KindAdvisory       = "ADVISORY"
+	KindAdvisoryShared = "ADVISORY SHARED"
+)
+
+var holdRegistryKinds = map[string]string{
+	"pg_advisory_xact_lock":        KindAdvisory,
+	"pg_advisory_xact_lock_shared": KindAdvisoryShared,
+}
+
+func (l Lock) IsHoldRegistry() bool {
+	return l.Schema == HoldRegistrySchema && l.Table == HoldRegistryName
+}
+
 var classified sync.Map
 
 func Classify(sql string) ([]Lock, error) {
@@ -43,11 +62,41 @@ func nodeLocks(v map[string]any, out *[]Lock) {
 			addRelation(s["relation"], d.kind, true, out)
 		}
 	}
+	if f, ok := v["FuncCall"].(map[string]any); ok {
+		holdRegistryLock(f, out)
+	}
 	if s, ok := v["InsertStmt"].(map[string]any); ok {
 		if oc, ok := s["onConflictClause"].(map[string]any); ok && oc["action"] == "ONCONFLICT_UPDATE" {
 			addRelation(s["relation"], "INSERT ON CONFLICT DO UPDATE", true, out)
 		}
 	}
+}
+
+func holdRegistryLock(f map[string]any, out *[]Lock) {
+	kind, ok := holdRegistryKinds[funcName(f)]
+	if !ok {
+		return
+	}
+	found := false
+	pgtree.Walk(f["args"], func(v map[string]any) {
+		if s, ok := v["sval"].(map[string]any); ok && s["sval"] == holdRegistryKey {
+			found = true
+		}
+	})
+	if found {
+		*out = append(*out, Lock{Schema: HoldRegistrySchema, Table: HoldRegistryName, Kind: kind, Waits: true})
+	}
+}
+
+func funcName(f map[string]any) string {
+	parts, _ := f["funcname"].([]any)
+	if len(parts) == 0 {
+		return ""
+	}
+	last, _ := parts[len(parts)-1].(map[string]any)
+	str, _ := last["String"].(map[string]any)
+	name, _ := str["sval"].(string)
+	return name
 }
 
 func setOpLocks(s map[string]any, out *[]Lock) {

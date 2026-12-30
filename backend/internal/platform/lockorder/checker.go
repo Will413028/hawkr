@@ -24,6 +24,15 @@ type Violation struct {
 }
 
 func (v Violation) String() string {
+	if v.Held.Lock.IsHoldRegistry() && v.Then.Lock.IsHoldRegistry() {
+		return fmt.Sprintf("同一交易先取保留登記的共享鎖又取獨占鎖：先取共享（%s，%s），再取獨占（%s，%s）；兩個這樣的交易會互相等待，規則見 preservation 規格 §3",
+			v.Held.Statement, v.Held.Site, v.Then.Statement, v.Then.Site)
+	}
+	if v.Held.Lock.IsHoldRegistry() {
+		return fmt.Sprintf("登記保留取得獨占鎖之後又等列鎖：先取 %s（%s，%s），再等 %s（%s，%s，%s）；規則見 backend/AGENTS.md 規則 4",
+			qualified(v.Held.Lock), v.Held.Statement, v.Held.Site,
+			qualified(v.Then.Lock), v.Then.Lock.Kind, v.Then.Statement, v.Then.Site)
+	}
 	order := "全域順序見 platform/lockorder.Modules（backend/AGENTS.md 規則 4）"
 	if v.Held.Lock.Schema == v.Then.Lock.Schema {
 		order = "模組內的表順序見 platform/lockorder.Tables"
@@ -53,6 +62,9 @@ type tableState struct {
 }
 
 type txState struct {
+	registering *Acquisition
+	clearing    *Acquisition
+
 	top     Acquisition
 	topRank int
 	held    bool
@@ -160,6 +172,22 @@ func (c *Checker) observe(key any, sql string) {
 		}
 		acq := Acquisition{Lock: l, Statement: statementName(sql), Site: site}
 		c.mu.Lock()
+		if l.IsHoldRegistry() {
+			switch {
+			case l.Kind == KindAdvisoryShared && st.registering == nil && st.clearing == nil:
+				st.clearing = &acq
+			case l.Kind == KindAdvisory:
+				if st.clearing != nil {
+					c.record(Violation{Held: *st.clearing, Then: acq})
+				}
+				if st.registering == nil {
+					st.registering = &acq
+				}
+			}
+			c.mu.Unlock()
+			continue
+		}
+		c.checkRegistering(st, acq)
 		if st.held && rank < st.topRank && l.Waits && !st.locked[rank] {
 			c.record(Violation{Held: st.top, Then: acq})
 		}
@@ -179,9 +207,17 @@ func (c *Checker) observe(key any, sql string) {
 		if site == "" {
 			site = callSite()
 		}
+		acq := Acquisition{Lock: l, Statement: statementName(sql), Site: site}
 		c.mu.Lock()
-		c.observeTable(st, Acquisition{Lock: l, Statement: statementName(sql), Site: site}, l.Waits)
+		c.checkRegistering(st, acq)
+		c.observeTable(st, acq, l.Waits)
 		c.mu.Unlock()
+	}
+}
+
+func (c *Checker) checkRegistering(st *txState, acq Acquisition) {
+	if st.registering != nil && acq.Lock.Waits && acq.Lock.Schema != HoldRegistrySchema {
+		c.record(Violation{Held: *st.registering, Then: acq})
 	}
 }
 

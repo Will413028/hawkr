@@ -248,8 +248,9 @@ func TestSanctionSnapshotSurvivesThePurgeOfItsSourceKYC(t *testing.T) {
 	}
 	_, err = f.lift(ctx, sanction)
 	must(t, err)
+	f.reconcile(t)
 	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities"); n != 0 {
-		t.Fatalf("解除之後快照還在：%d", n)
+		t.Fatalf("解除之後對帳沒有清掉快照：%d", n)
 	}
 }
 

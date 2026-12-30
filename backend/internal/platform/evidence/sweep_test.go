@@ -33,7 +33,7 @@ func (r registry) Place(context.Context, string, uuid.UUID, string) error {
 	return nil
 }
 
-func (r registry) Unheld(_ context.Context, _ string, ids []uuid.UUID, _ time.Time) ([]uuid.UUID, error) {
+func (r registry) UnheldForClearing(_ context.Context, _ string, ids []uuid.UUID, _ time.Time) ([]uuid.UUID, error) {
 	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool { return slices.Contains(r.heldIDs, id) }), nil
 }
 
@@ -44,7 +44,7 @@ func (r registry) ReleaseSnapshots(_ context.Context, owner string, ids []uuid.U
 	return nil
 }
 
-func (r registry) HeldParties(_ context.Context, _, accounts []int64) (map[int64]bool, map[int64]bool, error) {
+func (r registry) HeldPartiesForClearing(_ context.Context, _, accounts []int64) (map[int64]bool, map[int64]bool, error) {
 	held := map[int64]bool{}
 	for _, id := range accounts {
 		held[id] = slices.Contains(r.accounts, id)

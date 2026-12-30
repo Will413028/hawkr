@@ -92,16 +92,20 @@ func (m *Module) ReleaseSubjectExcept(ctx context.Context, subject Subject, kind
 	return m.register.ReleaseSubjectExcept(ctx, subject, kind, keep)
 }
 
-func (m *Module) HeldSubjects(ctx context.Context, kind SubjectKind, ids []int64, now time.Time, holders ...HolderKind) (map[int64]bool, error) {
-	return m.register.HeldSubjects(ctx, kind, ids, now, holders...)
+func (m *Module) PeekHeldSubjects(ctx context.Context, kind SubjectKind, ids []int64, now time.Time, holders ...HolderKind) (map[int64]bool, error) {
+	return m.register.PeekHeldSubjects(ctx, kind, ids, now, holders...)
 }
 
-func (m *Module) HeldParties(ctx context.Context, stores, accounts []int64) (map[int64]bool, map[int64]bool, error) {
-	return m.register.HeldParties(ctx, stores, accounts)
+func (m *Module) HeldPartiesForClearing(ctx context.Context, stores, accounts []int64) (map[int64]bool, map[int64]bool, error) {
+	return m.register.HeldPartiesForClearing(ctx, stores, accounts)
 }
 
 func (m *Module) SetUntil(ctx context.Context, owner Owner, holder Holder, until time.Time) error {
 	return m.register.SetUntil(ctx, owner, holder, until)
+}
+
+func (m *Module) ShortenUntil(ctx context.Context, owner Owner, holder Holder, until time.Time) error {
+	return m.register.ShortenUntil(ctx, owner, holder, until)
 }
 
 func (m *Module) SetIndefinite(ctx context.Context, owner Owner, holder Holder) error {
@@ -116,10 +120,10 @@ func (m *Module) ReleaseSnapshots(ctx context.Context, owner Owner, ids []uuid.U
 	return m.register.ReleaseSnapshots(ctx, owner, ids)
 }
 
-func (m *Module) HeldSet(ctx context.Context, owner Owner, ids []uuid.UUID, now time.Time) ([]uuid.UUID, error) {
-	return m.register.HeldSet(ctx, owner, ids, now)
+func (m *Module) PeekHeldSet(ctx context.Context, owner Owner, ids []uuid.UUID, now time.Time) ([]uuid.UUID, error) {
+	return m.register.PeekHeldSet(ctx, owner, ids, now)
 }
 
-func (m *Module) Unheld(ctx context.Context, owner Owner, ids []uuid.UUID, now time.Time) ([]uuid.UUID, error) {
-	return m.register.Unheld(ctx, owner, ids, now)
+func (m *Module) UnheldForClearing(ctx context.Context, owner Owner, ids []uuid.UUID, now time.Time) ([]uuid.UUID, error) {
+	return m.register.UnheldForClearing(ctx, owner, ids, now)
 }

@@ -183,3 +183,27 @@ func (q *Queries) SetHoldUntil(ctx context.Context, arg SetHoldUntilParams) erro
 	)
 	return err
 }
+
+const shortenHoldUntil = `-- name: ShortenHoldUntil :exec
+UPDATE preservation.holds
+SET until = $1
+WHERE owner_module = $2 AND holder_kind = $3 AND holder_id = $4
+  AND (until IS NULL OR until > $1)
+`
+
+type ShortenHoldUntilParams struct {
+	Until       pgtype.Timestamptz
+	OwnerModule string
+	HolderKind  string
+	HolderID    uuid.UUID
+}
+
+func (q *Queries) ShortenHoldUntil(ctx context.Context, arg ShortenHoldUntilParams) error {
+	_, err := q.db.Exec(ctx, shortenHoldUntil,
+		arg.Until,
+		arg.OwnerModule,
+		arg.HolderKind,
+		arg.HolderID,
+	)
+	return err
+}

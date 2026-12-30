@@ -138,6 +138,15 @@ jobs:
           fi
           go test -count=1 -v -timeout 10m -tags integration -run '^TestSaveTimeMatchingStaysWithinItsLatencyBudget$' ./internal/app | tee "$RUNNER_TEMP/save-latency"
           grep -q '^--- PASS: TestSaveTimeMatchingStaysWithinItsLatencyBudget' "$RUNNER_TEMP/save-latency"
+      - name: 整批清除耗時（只記錄，對照保留登記鎖的重新評估門檻）
+        env:
+          TESTCONTAINERS_RYUK_RECONNECTION_TIMEOUT: 15m
+        run: |
+          if ! grep -q '/internal/modules/cart$' "$RUNNER_TEMP/integration-packages"; then
+            echo "internal/modules/cart not affected; skipping"
+            exit 0
+          fi
+          go test -count=1 -v -timeout 10m -tags integration -run '^TestReportsTheTimeOfAFullBatchClearingTransaction$' ./internal/modules/cart
       - name: 刪掉這次沒用到的 build cache
         if: always() && github.event_name == 'push'
         run: |

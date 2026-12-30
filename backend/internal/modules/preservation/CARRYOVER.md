@@ -13,5 +13,5 @@
 | 快照的 hold 列隨快照在同一 transaction 刪除（`ReleaseSnapshots`） | 快照刪掉後列不再指向任何資料，不刪就只增不減 | 成立 | 保留登記隨被保留物一起清掉（推測，未查證） | 補上：`restrictions-and-holds-design.md` 已決定，原本沒有實作 |
 | 店家與帳號的 hold 列只在放置者解除時刪除，到期不刪 | 來函到期後仍可延長，延長（`SetUntil`）只更新既有的列，到期就刪會延長不了 | 成立：查詢依 `until` 過濾，過期列不影響結果 | 期限與登記分開記 | 沿用 |
 | 不發事件、不訂閱事件 | 放置與解除要和呼叫端的變更一起提交；清除工作要在刪除的 transaction 查到最新狀態 | 成立：事件投遞晚於提交時會刪掉剛被保住的資料 | 需要原子性的登記用同步呼叫、同一 transaction | 沿用 |
-| 全域鎖順序排最後，儘管多個模組依賴它 | 呼叫端拿完自己的列鎖後才寫 hold；本模組寫完不再取別人的鎖 | 成立：只寫自己的表、不依賴模組 | 葉節點資源固定最後取鎖 | 沿用，改由 `TestLockOrderIsBottomUpOverTheDependencyTable` 檢查兩個條件 |
+| 全域鎖順序排最後，儘管多個模組依賴它 | 呼叫端拿完自己的列鎖後才寫 hold；本模組寫完不再取別人的鎖 | 成立：只寫自己的表、不依賴模組；清除端的共享保留登記鎖不在此順序 | 葉節點資源固定最後取鎖 | 沿用，改由 `TestLockOrderIsBottomUpOverTheDependencyTable` 檢查兩個條件；清除與登記的互斥見 ADR `docs/adr/2026-12-30-hold-registry-lock.md` |
 | 寫入與查詢方法要求呼叫端的 transaction | 同上 | 成立 | 同一資料庫的模組化單體以同一 transaction 保持一致 | 沿用 |

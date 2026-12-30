@@ -1,5 +1,7 @@
 # 讀依法保留後清除資料的盤點（步驟 12-4）
 
+處置：ADR `docs/adr/2026-12-30-hold-registry-lock.md`（清除前讀取與登記共用一把 advisory lock）。
+
 唯讀盤點，對照 dev `d5c2928d7`；由讀程式得出，沒有做並行實驗。清除 43 處：沒鎖 35、部分 1、已鎖 7。處置見計畫 D24。
 
 ## 表 2
@@ -23,7 +25,7 @@
 | ordering/internal/purge/purge.go:179(清 :194-:208) | ordering purge personal data | checkouts、orders FOR UPDATE | 買家+店家 | 沒鎖 | 之前還呼叫 ReleaseOrderEvidence |
 | review/internal/purge/purge.go:103 Drain | review.purge_author | reviews FOR NO KEY UPDATE | 買家+各評價的店家 | 沒鎖 |  |
 | im/internal/purge/purge.go:122 Drain | im.erase_party | 訊息列 FOR NO KEY UPDATE OF m | 每列買家或店家 | 沒鎖 |  |
-| im/internal/purge/purge.go:151(刪 :137) | im.erase_party 證據 | 讀保留自成一個交易,沒有任何鎖;刪除在另一個交易 | 買家或店家 | 沒鎖 | 讀與刪不同交易 |
+| im/internal/purge/purge.go:151(刪 :137) | im.erase_party 證據 | 讀保留自成一個交易,沒有任何鎖;刪除在另一個交易 | 買家或店家 | 沒鎖 | 這次讀取只是提早略過；清證據的每一批在自己的交易重新確認 |
 | crm/internal/purge/purge.go:103 Drain | crm.erase_party | crm.customers FOR UPDATE | 買家+店家(一批多個) | 沒鎖 |  |
 | crm/internal/purge/purge.go:175(刪 :180) | crm.erase_party tags | crm.tags FOR UPDATE | 店家 | 沒鎖 |  |
 | delegation/internal/audit/retention.go:21 Drain | delegation.purge_audit_logs | audit_logs FOR UPDATE SKIP LOCKED | 一批多個賣家帳號+店家 | 沒鎖 |  |
@@ -45,7 +47,7 @@
 | seller/internal/purge/purge.go:138(退場 :142) | seller.purge_pii 第一階段 | seller.stores FOR UPDATE OF s SKIP LOCKED(RetireDueStores) | 店家+帳號 | 已鎖 | 登記端鎖帳號的全部店家,所以互斥 |
 | seller/internal/purge/purge.go:207 | seller.purge_pii 第二階段 | 同上 | 一批店家+帳號 | 已鎖 |  |
 | seller/internal/purge/purge.go:284(刪 :297) | seller.purge_pii 身分雜湊 | stores FOR UPDATE OF s SKIP LOCKED(ExpiredIdentityHashStores) | 一批店家+帳號 | 已鎖 |  |
-| seller/internal/suspension/suspension.go:104(刪 :108) | seller.measure_expiry / reconcile_suspensions | LockAccountStores FOR UPDATE(suspension.go:83、jobs.go:172) | 帳號+其全部店家 | 已鎖 |  |
+| seller/internal/suspension/suspension.go:101(刪 :105) | seller.reconcile_suspensions | LockAccountStores FOR UPDATE(jobs.go:166) | 帳號+其全部店家 | 已鎖 |  |
 | seller/internal/block/clear.go:74(刪 :82) | seller.clear_buyer_blocks | store_blocks FOR UPDATE | 買家+多個店家 | 沒鎖 |  |
 | buyer/internal/evidence/evidence.go:236→platform/evidence/evidence.go:155(刪 :183) | buyer.cleanup_evidence_snapshots(含 PurgeUnheldOfAuthor/PurgeForBuyer) | 只鎖快照列 FOR UPDATE OF s SKIP LOCKED | 一批多個買家 | 沒鎖 | 快照層級的保留另由 :141 Unheld 讀取 |
 | catalog/internal/evidence/evidence.go:535→platform/evidence/evidence.go:155(刪 :183) | catalog.cleanup_evidence_snapshots(含 PurgeUnheldOfAuthor/PurgeForBuyer) | 只鎖快照列 FOR UPDATE OF s SKIP LOCKED | 一批多個店家 | 沒鎖 | 快照層級的保留另由 :141 Unheld 讀取 |

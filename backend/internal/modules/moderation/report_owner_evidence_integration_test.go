@@ -491,7 +491,7 @@ func TestSharedSnapshotKeepsHoldWhileAnyReferrerActive(t *testing.T) {
 		var ids []uuid.UUID
 		if err := f.db.InTx(ctx, func(ctx context.Context) error {
 			var err error
-			ids, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{first.Report.EvidenceSnapshotID}, f.clock())
+			ids, err = registry.PeekHeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{first.Report.EvidenceSnapshotID}, f.clock())
 			return err
 		}); err != nil {
 			t.Fatal(err)

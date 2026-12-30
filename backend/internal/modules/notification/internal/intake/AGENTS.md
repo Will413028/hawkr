@@ -5,7 +5,7 @@
 ## 不變量
 
 - 同步訂閱者（`subscribers.go`、`subscribers_content.go`）只呼叫 `Accept`：插 `intents` 列並排 `notification.process_intent`；token 清除訂閱者是白名單。`Accept` 不接受 `Spawned` 型別（它沒有自己的冪等鍵）。守門：`TestSynchronousSubscribersOnlyAccept`、`TestAcceptOnlyInsertsTheIntentAndEnqueues`。
-- `Process` 在 transaction 外讀意圖並解析收件人（`Entry.Expand`：參數裡有帳號的型別等同 `Resolve`；只帶 `store_id`、`buyer_id` 的型別經 `registry.Resolver` 讀 buyer、seller）。沒有存活收件人、actor 帳號就是收件人時略過。再開 transaction：不上鎖檢查帳號、買家或店家（`CheckRecipient`），然後 `Blocked` 檢查收件人與 actor 之間的封鎖。略過時同 transaction 把意圖參數換成 `'{}'`（D16）；收件人已離開時先共享鎖帳號列再讀依法保留，有保留就留著參數（`TestSkippingADepartedRecipientWaitsForAHoldBeingPlaced`）；重試時意圖已有收件匣連結或投遞紀錄就不清（`IntentHasRecipientRows`）。
+- `Process` 在 transaction 外讀意圖並解析收件人（`Entry.Expand`：參數裡有帳號的型別等同 `Resolve`；只帶 `store_id`、`buyer_id` 的型別經 `registry.Resolver` 讀 buyer、seller）。沒有存活收件人、actor 帳號就是收件人時略過。再開 transaction：不上鎖檢查帳號、買家或店家（`CheckRecipient`），然後 `Blocked` 檢查收件人與 actor 之間的封鎖。略過時同 transaction 把意圖參數換成 `'{}'`（D16）；收件人已離開時讀依法保留（清除前讀取，不鎖帳號列），有保留就留著參數（`TestSkippingADepartedRecipientWaitsForAHoldBeingPlaced`）；重試時意圖已有收件匣連結或投遞紀錄就不清（`IntentHasRecipientRows`）。
 - 守門：`TestStoreEventResolvesToTheOwnerAccountAndStore`、`TestSelfNotificationIsSkipped`、`TestRetryAfterABlockDoesNotScrubAnAlreadyDeliveredIntent`。
 - 參數裡的 ID 小於等於 0 或依賴模組回 InvalidInput 是永久錯誤（`ErrBadParams`，取消 job）：`TestProcessCancelsAnIntentWithAnInvalidBuyerID`。
 - 封鎖略過：買家與買家（任一方向）、買家與店（買家封鎖店，或店封鎖買家）；店與店沒有；讀不到封鎖時回錯誤讓 job 重試，不當作沒封鎖。守門：`TestBlockedPairsAreSkippedInBothDirections`、`TestBlockedCoversEveryPairAndDirection`、`TestBlockedReturnsReadErrorsInsteadOfDelivering`。

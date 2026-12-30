@@ -162,3 +162,41 @@ func TestExpiryCountsNothingWhenTheRerunFindsTheCartsGone(t *testing.T) {
 		t.Fatalf("Expire = %d, %v：沒有 commit 的那次不得算進筆數", n, err)
 	}
 }
+
+func TestPurgingABuyerWaitsForAHoldBeingPlaced(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	f.add(ownerA, f.sku(storeX, 10, 50), 1)
+	f.erasableBuyer(buyerA)
+	account, err := f.buyers.AccountIDByBuyerID(context.Background(), buyerA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry := preservation.New(preservation.Deps{DB: f.db, Now: time.Now})
+	waited := testdb.WaitsBehind(t, f.db, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, preservation.Account(account), preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite())
+	}, func(ctx context.Context) error { return f.m.Purge(ctx, buyerA) })
+	if !waited || !f.hasCart(buyerA) {
+		t.Fatalf("清除要等正在登記的保留並留住購物車：waited=%v cart=%v", waited, f.hasCart(buyerA))
+	}
+}
+
+func TestReportsTheTimeOfAFullBatchClearingTransaction(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	old := f.now().Add(-cart.ExpireAfter - time.Hour)
+	const first, batch = int64(1000), 500
+	for i := range int64(batch) {
+		f.buyers.accounts[first+i] = first + 5000
+		if _, err := f.db.Pool().Exec(ctx, "INSERT INTO cart.carts (buyer_id, created_at, updated_at) VALUES ($1, $2, $2)", first+i, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	started := time.Now()
+	n, err := f.m.Expire(ctx)
+	elapsed := time.Since(started)
+	if err != nil || n != batch {
+		t.Fatalf("Expire = %d, %v", n, err)
+	}
+	t.Logf("hold-registry-lock: cart.expire cleared %d rows in one batch in %s (ADR review threshold 5s)", batch, elapsed)
+}

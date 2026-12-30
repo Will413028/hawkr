@@ -244,6 +244,7 @@ func TestRevokingAfterTheRetentionButBeforeThePurgeJobDoesNotReopen(t *testing.T
 	if got := f.storeRow(t, s.StoreID); got.Status != seller.Closed || f.isSeller(t, accountID) || f.storeClosures(t, s.StoreID) != 0 {
 		t.Fatalf("不重開、只撤銷紀錄：%+v", got)
 	}
+	f.reconcileSuspensions(t)
 	if f.countRows(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text", m.ID) != 0 {
 		t.Fatal("快照刪除")
 	}
@@ -364,6 +365,7 @@ func TestRevokingTheTerminationAfterThePurgeLetsTheAccountOpenANewStore(t *testi
 		t.Fatalf("撤銷之前仍禁止入駐：%v", err)
 	}
 	f.revoke(t, m)
+	f.reconcileSuspensions(t)
 	if f.countRows(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text", m.ID) != 0 {
 		t.Fatal("撤銷之後快照刪除")
 	}
@@ -782,4 +784,10 @@ func TestMeasureEndsAfterItIsCreated(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "measures_ends_check") {
 		t.Fatalf("ends_at = created_at 要被 CHECK 擋下：%v", err)
 	}
+}
+
+func (f *fixture) reconcileSuspensions(t *testing.T) {
+	t.Helper()
+	_, err := f.seller.ReconcileSuspensions(context.Background())
+	must(t, err)
 }

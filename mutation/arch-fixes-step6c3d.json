@@ -139,8 +139,8 @@
    "id": "delegation-ignores-held-seller",
    "stack": "go-integration",
    "file": "backend/internal/platform/retention/policy.go",
-   "old": "HeldParties(ctx, stores, unique(accounts))",
-   "new": "HeldParties(ctx, stores, unique(accounts)[:0])",
+   "old": "HeldPartiesForClearing(ctx, stores, unique(accounts))",
+   "new": "HeldPartiesForClearing(ctx, stores, unique(accounts)[:0])",
    "test": "internal/modules/delegation ^TestAuditRetentionKeepsRowsOfAHeldStoreOrSellerUntilReleased$",
    "why": "被保留賣家帳號的稽核被清"
   },

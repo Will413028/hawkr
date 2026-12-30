@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -547,10 +548,15 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 	if err != nil {
 		return revoked, err
 	}
-	for _, update := range release.updates {
-		if err := s.pres.SetUntil(ctx, update.owner, update.holder, update.until); err != nil {
-			return revoked, err
+	if err := db.BeforeCommit(ctx, func(ctx context.Context) error {
+		for _, update := range release.updates {
+			if err := s.pres.SetUntil(ctx, update.owner, update.holder, update.until); err != nil {
+				return err
+			}
 		}
+		return nil
+	}); err != nil {
+		return revoked, err
 	}
 	for _, hold := range reviewHolds {
 		if err := s.pres.Release(ctx, hold.owner, hold.holder); err != nil {

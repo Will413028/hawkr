@@ -13,7 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) clearWhileHoldIsPlaced(t *testing.T, accountID int64, subject preservation.Subject, clearData func(context.Context) error) {
+func (f *fixture) clearWhileHoldIsPlaced(t *testing.T, subject preservation.Subject, clearData func(context.Context) error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -21,9 +21,6 @@ func (f *fixture) clearWhileHoldIsPlaced(t *testing.T, accountID int64, subject 
 	placed, commit, holder := make(chan int32, 1), make(chan struct{}), make(chan error, 1)
 	go func() {
 		holder <- f.db.InTx(ctx, func(ctx context.Context) error {
-			if _, err := f.identity.LockAccount(ctx, accountID); err != nil {
-				return err
-			}
 			if err := register.PlaceSubject(ctx, subject, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite()); err != nil {
 				return err
 			}
@@ -79,7 +76,7 @@ func TestSkippingADepartedRecipientWaitsForAHoldBeingPlaced(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.accept(t, "test_store_comment", storeCommentParams{EventID: "racing", StoreID: storeID, ActorBuyerID: actorBuyer})
-	f.clearWhileHoldIsPlaced(t, owner, preservation.Subject{Kind: preservation.SubjectStore, ID: storeID}, func(ctx context.Context) error {
+	f.clearWhileHoldIsPlaced(t, preservation.Subject{Kind: preservation.SubjectStore, ID: storeID}, func(ctx context.Context) error {
 		for _, j := range f.jobs.take() {
 			if err := f.module.intake.Process(ctx, j.IntentID); err != nil {
 				return err
@@ -100,7 +97,7 @@ func TestPurgingARecipientWaitsForAHoldBeingPlaced(t *testing.T) {
 	if f.inboxCount(t, acct) != 1 {
 		t.Fatal("前提不成立：收件匣要有一列")
 	}
-	f.clearWhileHoldIsPlaced(t, acct, preservation.Subject{Kind: preservation.SubjectAccount, ID: acct}, func(ctx context.Context) error {
+	f.clearWhileHoldIsPlaced(t, preservation.Subject{Kind: preservation.SubjectAccount, ID: acct}, func(ctx context.Context) error {
 		return f.module.purge.Recipient(ctx, purge.RecipientArgs{AccountID: acct})
 	})
 	if f.inboxCount(t, acct) != 1 {
