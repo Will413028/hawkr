@@ -4,7 +4,7 @@ SwiftUI App，最低 iOS 26、只支援 iPhone（ADR `docs/adr/2026-12-22-ios-ph
 
 ## 指令
 
-在 repo 根目錄執行。CI 用 Xcode 26.6 與 iOS 26.5 模擬器（`macos-26`），程式不得用 Xcode 27 才有的 API；本機可用 Xcode 27.2。`make generate` 另需 `api/.buf-version` 的 buf。
+在 repo 根目錄執行。CI 與本機都用 Xcode 27.2，CI 在 `xcode-27` 跑 iOS 27.2 模擬器。最低版本仍是 iOS 26，iOS 27 才有的 API 要用 `#available` 包住。`make generate` 另需 `api/.buf-version` 的 buf。
 
 | 指令 | 內容 |
 |---|---|

@@ -33,7 +33,7 @@ Go 的 mutant 可在開發機跑：在 repo 複本裡執行，`go-integration` �
 | `website` | `<相對 website 的測試檔> [測試名稱]` | `pnpm exec <website/package.json 的 test:file script> <檔> --reporter=json -t '<名稱>'`（`website`；`test:file` 目前是 `vitest run --project unit`，`pnpm test` 也呼叫它。script 必須恰為 `vitest run --project unit`（或 `--project=unit`），前後不得有其他 token） |
 | `admin` | `<相對 admin 的測試檔> [測試名稱]` | `<admin/package.json 的 test:file script> --test-reporter=tap [--test-name-pattern '<名稱>'] <檔>`（`admin`；`test:file` 目前是 `node --import tsx --import ./tests/setup/env.mjs --test`，`pnpm test` 也呼叫它，runner 讀 script 後直接以 node 執行；script 必須恰為 `node`、零或多組 `--import <specifier>`、`--test`，specifier 不得以 `-` 開頭或含 glob、shell 字元、空白）。`--test-name-pattern` 必須在檔案之前，放後面 node 會忽略並整檔照跑 |
 | `ts-package:hawkr-api-ts`（只接受這個） | `<相對 packages/hawkr-api-ts 的測試檔> [測試名稱]` | `pnpm exec vitest run <檔> --reporter=json -t='<名稱>'`（該套件目錄） |
-| `swift-package:HawkrKit`（只接受這個） | `<相對 ios/HawkrKit 的測試檔> <regex>` | `swift test --package-path HawkrKit --scratch-path .build/kit --force-resolved-versions --filter '<regex>'`（`ios`；CI 跑在 `macos-26`） |
+| `swift-package:HawkrKit`（只接受這個） | `<相對 ios/HawkrKit 的測試檔> <regex>` | `swift test --package-path HawkrKit --scratch-path .build/kit --force-resolved-versions --filter '<regex>'`（`ios`；CI 跑在 `xcode-27`） |
 
 - Go 的 regex 要錨定（`^TestX$`，子測試 `^TestX$/^sub$`）：前綴比對可能讓被擋下的 mutant 被誤判。
 - admin 與 website 的 `test:file` script 必須是單純的 argv：不得含 `&&`、`;`、`|`、重導向、`$` 展開或 `VAR=value` 前綴，不是字串或不完全符合上述文法都是清單錯誤；文法刻意嚴格，兩支 script 要新增旗標時必須同步修改 runner 的文法（`--validate` 會在改動 package.json 的 PR 就擋下）。

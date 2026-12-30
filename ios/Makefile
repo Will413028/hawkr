@@ -6,7 +6,7 @@ APP_RESOLVED := $(PROJECT)/project.xcworkspace/xcshareddata/swiftpm/Package.reso
 DERIVED := .build/derived
 UI_TEST_RESULT := .build/ui-test.xcresult
 XCODEBUILD := xcodebuild -project $(PROJECT) -scheme Hawkr -derivedDataPath $(DERIVED) -disableAutomaticPackageResolution
-UI_TEST_DESTINATION := platform=iOS Simulator,name=iPhone 17,OS=26.5
+UI_TEST_DESTINATION := platform=iOS Simulator,name=iPhone 17,OS=27.2
 
 .PHONY: generate check check-resolved lint ui-text test build ui-test
 
