@@ -407,7 +407,7 @@
   - 範圍：（新）單體的 Dockerfile（arm64，一個映像，`migrate`、`serve`、`worker` 三個進入點）；（新）compose：Postgres 自架在同一台、`migrate` 是一次性服務、`serve` 與 `worker` 等它成功才起、反向代理在前、容器資源上限；`CLIENT_IP_HEADER` 依反向代理設為必填；（新）CI 建映像並推到映像倉庫、手動觸發的部署 workflow；（新）Postgres 每日異地備份與還原程序文件。新 ADR 補上 2026-11-01 留下的「部署方式與資源上限」。
   - 驗收：CI 的映像建置 job 綠；CI 內以 compose 啟動後 `/readyz` 回 200；還原演練在第一次部署前、於 `oci-a1` 上做一次：從異地備份還原到空的資料庫，`hawkr migrate` 回報無待套用、抽查三張表的列數與備份時一致，結果記在還原程序文件（需要人做）。
   - 需要人做的事：`oci-a1` 的剩餘資源、映像倉庫與部署金鑰、備份的異地儲存位置、網域。
-- [ ] **16. 守門減量：先量再砍**（被擋於：無）
+- [x] **16. 守門減量：先量再砍**（被擋於：無）
   - 範圍：對每個 workflow 與 arch 測試記三件事：防的是哪一種失敗、過去三個月有沒有因真缺陷變紅（從 CI 紀錄統計）、跑一次多久。產出附件 `gates.csv`。三個月沒紅過而且防的是慣例的，列成建議清單交 Will；手寫 mutation 清單只要求金流、授權、鎖與不變量的步驟，其餘不再要求（改 `mutation/README.md`）。「不寫註解」與 commit 訊息格式是 Will 訂的規則，不列入。
   - 驗收：`gates.csv` 每個 workflow 與每個 arch 測試各一列、三欄不空。
 - [ ] **17. 收尾**：`findings.md` 逐項核對；`module-map.csv` 逐列對照搬完的程式（`check-module-map.py` 只適用步驟 6 的快照，表搬走後會失敗）；獨立設計審查；決定都在 ADR；現行行為併入 `backend/docs/modules/` 與單體開發規範；模組 `CARRYOVER.md` 的沿用盤點更新；延後項附觸發條件搬到上層計畫階段 C；需要人做的事列給 Will；刪除本計畫與附件。驗收：兩份附件無空格；`docs/adr/index.md` 有本計畫每個已決定的題目；沒有反向依賴的例外、`preservation` 與 `contentmatch` 的例外清單是空的。
@@ -454,7 +454,7 @@
   - 配套：`im.erase_party` 不必併交易（清證據的每一批在同一個交易重新確認快照與雙方的保留，`platform/evidence` 的 `batch`；先前那次確認只是提早略過）；`lockorder` 追蹤認得這把鎖；改寫 `preservation` 是「全域最後一鎖」的規則（清除端取鎖後還會鎖業務列）；拿掉 12-2 在 `notification` 補的兩處帳號鎖；延長快照保留也取獨占、清快照前讀保留取共享，不必先鎖快照列；寫新的 ADR。
   - 失效條件：清除批次太久會讓登記與後來的清除一起等，實作時先量批次時間，太久才改逐對象並規定一次取齊；清除端取共享鎖後去等登記端已鎖的列會死結，由 `db.InTx` 重試，要有並行測試。
   - 替代方案：照原 ADR 逐處補鎖（新的清除程式會再漏）；不鎖、接受極短空窗；先軟刪再硬刪（每張個資表多一個狀態，刪帳承諾期限變長）。
-- **D5 守門要砍哪些**（未決；不擋其他步驟；需要的事實：步驟 16 的 `gates.csv`）。
+- **D5 守門要砍哪些**（未決，等 Will；不擋其他步驟；事實在 `gates.csv`）。建議：刪 `backend-characterization`、`backend-sqlc-generated-diff` 兩個已沒有檢查對象的 workflow；刪已結案步驟的 mutation 清單（共 339 份，只在清單改動時跑，不是回歸防線，卻要跟著每次重構更新）；架構測試不刪（整包 31 秒，只有 4 個沒紅過而且防的是慣例）。
 
 拍板順序：D5 在步驟 16 之後。執行順序：6b → 6a → 6c → 6e → 7 → 9 → 11 → 11b → 11c → 11d → 12；6a 與 6b 等 B8 步驟 11a 進 `dev`；8、13、16 可以先做；步驟 3 等 Will 同意依賴與開帳號。
 
@@ -487,5 +487,5 @@
 | 13 買家端擁有權宣告 | 完成 | 開工設計審查兩輪：第 1 輪 13 個發現（blocking 3），整體改寫；第 2 輪 11 個（blocking 1），皆已改進計畫。13-1：lint、vet、單元測試、integration 編譯、mutation 清單檢查；三張舊表逐支比對 0 不符；`/code-review` 2 個發現（修 1、記入 13-3 1）；integration 與 mutation 的 CI 通過。13-2、13-4：lint、vet、單元測試、integration 編譯、mutation 清單檢查；`/code-review` 0 個發現。13-3：`/code-review` 兩次共 3 個發現（皆修）；206 個欄位的拒絕案例與 mutation 的 CI 通過（PR #671、#672）。照規範修正的回應：看不到的留言與討論區留言、未公開商品加入購物車、草稿與指定名單外的優惠活動、不存在商店的消費紀錄，都和不存在相同；上傳憑證無效回 `invalid_argument`；封鎖或回覆別店評價和不存在是同一個錯誤。另修好付款 API 不認得 `stripe_payments`、買家拿不到付款畫面資料。完成前設計審查 9 個發現（blocking 0）：8 個由 13-5 修，1 個記入沿用。13-5：能力與檢查位置改前改後各 101 筆 0 差異；lint、vet、單元測試、integration、mutation 的 CI 通過（PR #673）；`/code-review` 1 個發現（修） | 公開參照的識別欄位只有宣告，拒絕樣子沒有測試斷言；付款 API 沒有對真的 Stripe 跑過 | 13-1 `c48f53756`、`c9c338f2c`；13-2 `ec0178727`、`1654e9206`、`9aba5fffb`；13-4 見 `feat(im): let a store message only buyers it has dealt with`；13-3 `a94c19e31`、`efb8e8b70`、`949784d7c`、`c8d5e29d2`、`edc4ff79b`；13-5 `2b3dfaeab` 與它的前一個 commit |
 | 14 階段 C 寫成自己的計畫 | 未開始 | | | |
 | 15 部署產物 | 未開始 | | | |
-| 16 守門先量再砍 | 未開始 | | | |
+| 16 守門先量再砍 | 完成 | `gates.csv` 151 列：27 個 workflow、124 個架構測試，各欄不空；統計期間 2026-10-01 到 2027-01-01；`mutation/README.md` 改成只有金流、授權、鎖與不變量要附清單 | CI 變紅只以失敗步驟分類，沒有逐次確認是不是真缺陷；本機變紅來自 session 紀錄，含刻意改壞的驗證 | 見 `docs(plan): measure every gate` |
 | 17 收尾 | 未開始 | | | |

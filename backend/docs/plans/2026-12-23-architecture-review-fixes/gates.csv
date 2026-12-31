@@ -1,0 +1,152 @@
+kind,gate,prevents,ci_red_90d,ci_red_by_check_90d,local_red_90d,duration,suggestion
+workflow,admin-ci.yml,後台的型別、lint、單元測試或建置壞掉,44／880,29 次（14 天）,不適用,1.6 分,保留
+workflow,api-contract.yml,proto 不合規範、破壞相容、TS 與 Swift 生成物沒跟著更新,38／852,37 次（14 天）,不適用,1.0 分,保留
+workflow,backend-characterization.yml,單體的回應和舊服務不同,26／906,26 次（7 天）,不適用,0.1 分,刪除：已沒有任何模組有舊服務可比，每次只跑空的選擇步驟
+workflow,backend-db-proto-checks.yml,migration 目錄雜湊錯；舊 proto 的數值型別用錯,5／804,5 次（3 天）,不適用,0.5 分,保留；舊 proto 那一項隨 gateway 退場
+workflow,backend-gateway-json-contract.yml,舊 gateway 的 JSON 與規格不一致、路由沒寫進規格,3／175,3 次（2 天）,不適用,0.4 分,保留到 gateway 退場
+workflow,backend-go-checks.yml,gateway、pkg 等單體以外的 Go 模組編譯、測試、go.mod 壞掉,71／570,69 次（20 天）,不適用,2.1 分,保留到 gateway 退場
+workflow,backend-image-gateway.yml,圖片轉檔 worker 的測試或型別壞掉,0／24,0 次（0 天）,不適用,0.3 分,保留：產品程式唯一的測試，只在它改動時跑
+workflow,backend-integration-tests.yml,pkg 共用套件的整合測試壞掉,46／370,46 次（11 天）,不適用,0.3 分,保留到 pkg 退場；名稱容易和單體的整合測試混淆
+workflow,backend-migration-inventory.yml,刪掉舊服務時漏掉它的 RPC、事件或資料副本,8／518,8 次（3 天）,不適用,0.1 分,保留到 gateway 退場
+workflow,backend-monolith.yml,單體的編譯、lint、單元、整合、架構測試與生成物壞掉,531／1503,531 次（51 天）,不適用,12.3 分,保留
+workflow,backend-proto-generated-diff.yml,舊 proto 的 Go 生成物沒更新,3／162,3 次（2 天）,不適用,0.6 分,保留到舊 proto 退場
+workflow,backend-sqlc-generated-diff.yml,舊服務的 sqlc 生成物沒更新,5／116,5 次（3 天）,不適用,0.2 分,刪除：它檢查的 backend/services/ 已不存在；單體的 sqlc 由 backend-monolith 檢查
+workflow,commit-messages.yml,commit 訊息格式不合,8／2260,4 次（2 天）,不適用,0.4 分,不列入（Will 訂的規則）
+workflow,ios.yml,iOS App 編譯、測試或 UI 測試壞掉,54／130,21 次（4 天）,不適用,38.6 分,保留手動觸發（Will 2026-12-31）
+workflow,legal-generated-diff.yml,條款頁與來源文件不一致,0／134,0 次（0 天）,不適用,0.6 分,保留：只在相關檔改動時跑，條款不一致有法律後果
+workflow,money-generated-diff.yml,幣別表的生成物不一致，金額算錯位數,0／9,0 次（0 天）,不適用,0.4 分,保留：只在相關檔改動時跑
+workflow,mutation.yml,測試沒有真的鎖住它聲稱的行為,280／1040,273 次（29 天）；抓到 211 個沒被測試鎖住的 mutant，另 527 個是清單或環境的錯,不適用,18.1 分,縮小範圍：見 mutation/README.md；結案步驟的清單建議刪除
+workflow,no-comments.yml,TS、JS 出現註解,0／391,0 次（0 天）,不適用,0.5 分,不列入（Will 訂的規則）
+workflow,repo-hygiene.yml,文件指向不存在的檔、ADR 索引漏登、指令檔過大、mutation 清單過期,161／2381,159 次（27 天）,不適用,1.4 分,保留；清單過期那項隨結案清單刪除而變少
+workflow,supply-chain.yml,依賴有已知漏洞、金鑰進版控、workflow 有安全問題,246／2224,242 次（36 天）,不適用,1.3 分,保留
+workflow,ts-packages.yml,共用 TS 套件的型別、lint 或測試壞掉,41／832,40 次（17 天）,不適用,1.0 分,保留
+workflow,twaddr-generated-diff.yml,地區資料的 TS 版與後端 CSV 不一致,0／45,0 次（0 天）,不適用,0.3 分,保留：只在相關檔改動時跑
+workflow,ui-text-generated-diff.yml,共用文案的生成物沒更新,15／799,15 次（9 天）,不適用,0.4 分,保留
+workflow,ui-text-guard.yml,client 自己重寫了應由目錄提供的文案,26／1149,6 次（4 天）,不適用,0.6 分,保留
+workflow,website-ci.yml,網站的型別、lint、單元測試或建置壞掉,102／1168,82 次（20 天）,不適用,3.3 分,保留
+workflow,website-e2e.yml,網站的畫面流程或元件互動壞掉,205／1115,185 次（37 天）,不適用,4.8 分,保留；紅的次數含本來就會變的畫面基準
+workflow,workspace-ci.yml,npm 依賴有已知漏洞、override 過期,59／339,46 次（20 天）,不適用,0.6 分,保留
+arch 守門,arch_test.go:TestRepositoryConformsToArchitecture,模組、內層套件的依賴方向錯，或新套件沒宣告,10,10 次,73 個 session,1.60 秒,保留
+arch 守門,arch_test.go:TestIntegrationTestsConformToTheDependencyTable,整合測試借道依賴了不該依賴的模組,0,0 次,6 個 session,0.84 秒,保留
+arch 自測,arch_test.go:TestIntegrationTestImportOutsideTheTableIsCaught,「依賴方向」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.02 秒,跟著它測的檢查走
+arch 守門,arch_test.go:TestCodemetaImportsOnlyShrink,凍結的 CodeMeta 又被新程式使用,0,0 次,1 個 session,0.00 秒,保留
+arch 守門,arch_test.go:TestDependencyTableIsValid,依賴表自相矛盾或有循環,0,0 次,1 個 session,0.00 秒,保留
+arch 自測,arch_test.go:TestInternalGraphCases,「依賴方向」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,arch_test.go:TestCheckFlagsViolations,「依賴方向」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,arch_test.go:TestValidateTableFlagsProblems,「依賴方向」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,assembly_test.go:TestModulesAreOnlyConstructedByTheAssembly,在組裝函式以外建立模組，繞過依賴宣告,0,0 次,2 個 session,5.46 秒,保留
+arch 自測,assembly_test.go:TestModuleConstructorProblems,「組裝函式」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,assembly_test.go:TestAssemblyLayerCannotSmuggleDependencies,組裝層夾帶沒宣告的依賴,0,0 次,0 個 session,0.00 秒,保留
+arch 守門,assembly_test.go:TestAssemblyImportDirection,組裝層被不該用它的套件引用,0,0 次,1 個 session,0.00 秒,保留
+arch 守門,catalogrefs_test.go:TestCatalogNeverHardDeletesProductsOrSkus,商品或 SKU 被實際刪除，訂單失去對照,0,0 次,1 個 session,0.89 秒,保留
+arch 自測,catalogrefs_test.go:TestCatalogHardDeletesFlagsEveryForm,「商品不實際刪除」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,catalogvis_test.go:TestCatalogVisibilityLintRejectsUnlistedProductQuery,「商品可見性」檢查自己判斷錯，該擋的沒擋,0,0 次,1 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,catalogvis_test.go:TestCatalogBuyerQueriesMustCarryTheCanonicalPredicate,買家看到未公開的商品,0,0 次,0 個 session,0.01 秒,保留
+arch 守門,catalogvis_test.go:TestCatalogLintRequiresNonWhitelistedProductReadsToBeListed,新的商品查詢沒有歸類成買家面或非買家面,0,0 次,0 個 session,0.00 秒,保留
+arch 守門,catalogvis_test.go:TestCatalogQueriesCarryTheCanonicalVisibilityPredicate,買家看到未公開的商品，或新查詢沒歸類,1,1 次,13 個 session,0.03 秒,保留
+arch 守門,comments_test.go:TestHandWrittenCodeHasNoComments,Go 與 SQL 出現註解,0,0 次,4 個 session,0.87 秒,不列入（Will 訂的規則）
+arch 自測,comments_test.go:TestFileCommentsFlagsProseAndAllowsDirectives,「不寫註解」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,comments_test.go:TestSQLCommentsFlagsProseAndAllowsSqlcNames,「不寫註解」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,currency_check_test.go:TestCurrencyChecksListExactlyThePlatformCurrencyTable,資料庫的幣別限制和平台幣別表不同,1,1 次,6 個 session,0.00 秒,保留
+arch 守門,delegationsteps_test.go:TestOnlyTheDelegationGlueCallsTheSteps,代行繞過稽核流程,0,0 次,1 個 session,6.35 秒,保留
+arch 自測,delegationsteps_test.go:TestCheckDelegationStepCallersRejectsOtherHandlers,「代行流程」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,delegationsteps_test.go:TestCheckDelegationStepCallersLetsTheGlueCallTheSteps,「代行流程」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,deptypes_fixture_test.go:TestCheckDependencyTypesRejectsOpaqueInputs,「依賴型別」檢查自己判斷錯，該擋的沒擋,0,0 次,1 個 session,0.54 秒,跟著它測的檢查走
+arch 自測,deptypes_fixture_test.go:TestCheckDependencyTypesAcceptsAllowedTypes,「依賴型別」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,deptypes_fixture_test.go:TestCheckDependencyTypesReadsOnlyDeclaredInputs,「依賴型別」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.06 秒,跟著它測的檢查走
+arch 自測,deptypes_fixture_test.go:TestDependencyExceptionsNameOneInputAndType,「依賴型別」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.02 秒,跟著它測的檢查走
+arch 自測,deptypes_fixture_test.go:TestCheckAllowedTypesUsedFlagsIdleEntries,「依賴型別」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,deptypes_test.go:TestModuleDependencyTypesAreOnTheAllowList,模組用介面或函式夾帶沒宣告的依賴,0,0 次,16 個 session,1.04 秒,保留
+arch 守門,deptypes_test.go:TestTestKitsExportNoConstructionFromInterfaces,測試工具讓測試以假介面組出模組,0,0 次,3 個 session,0.67 秒,保留
+arch 守門,deptypes_test.go:TestModulesHaveNoUnusedDependencyEdges,依賴表留著沒人用的依賴,0,0 次,0 個 session,0.55 秒,可刪：沒紅過而且防的是慣例，但刪掉只省不到幾秒
+arch 守門,deptypes_test.go:TestTestOnlyPackagesAreImportedOnlyByTests,正式程式引用測試專用套件,0,0 次,0 個 session,0.15 秒,保留
+arch 守門,deptypes_test.go:TestAssemblyPackageCannotSmuggleDependencies,組裝套件夾帶沒宣告的依賴,0,0 次,0 個 session,0.00 秒,保留
+arch 自測,edges_test.go:TestCheckUnusedEdgesFlagsIdleEdges,「未使用的依賴」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,edges_test.go:TestPublishedViewRefsReadsOnlyQueriesOutsideMigrations,「未使用的依賴」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.01 秒,跟著它測的檢查走
+arch 守門,erasure_guard_test.go:TestDeactivationPublishersDestroyOnlyCredentials,停用帳號時刪掉了憑證以外的資料,0,0 次,1 個 session,0.27 秒,保留
+arch 自測,erasure_guard_test.go:TestDeactivationPublisherGuardFlagsDataRemoval,「停用只隱藏」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,erasure_guard_test.go:TestDeactivationEventsOnlyHide,停用帳號時刪資料而不是隱藏,0,0 次,2 個 session,0.25 秒,保留
+arch 守門,erasure_guard_test.go:TestClearingNeverReadsDeactivatedBuyers,清除程序誤刪停用中的買家資料,0,0 次,2 個 session,0.21 秒,保留
+arch 自測,erasure_guard_test.go:TestHideSweepGuardAllowsOnlyListingAndHiding,「停用只隱藏」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,erasure_guard_test.go:TestDeactivationHandlerGuardFlagsAnythingButHiding,「停用只隱藏」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,erasure_guard_test.go:TestDeactivatedBuyerReadGuardFlagsSweepsAndPurges,「停用只隱藏」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,errtext_guard_test.go:TestUserErrorSentencesComeOnlyFromTheCatalog,使用者看到的錯誤句沒有經過文案目錄,0,0 次,3 個 session,1.78 秒,保留
+arch 自測,errtext_guard_test.go:TestErrTextForbidsUserSentencesInDeveloperEntries,「錯誤文案」檢查自己判斷錯，該擋的沒擋,0,0 次,3 個 session,0.10 秒,跟著它測的檢查走
+arch 自測,errtext_guard_test.go:TestErrTextAllowsTheCatalogAndEnglishDeveloperMessages,「錯誤文案」檢查自己判斷錯，該擋的沒擋,0,0 次,1 個 session,0.01 秒,跟著它測的檢查走
+arch 守門,errtext_guard_test.go:TestUitextMessagesAreBuiltOnlyByTheirOwners,不是擁有者的程式自己組文案,0,0 次,0 個 session,1.00 秒,保留
+arch 自測,errtext_guard_test.go:TestUitextConstructorRules,「錯誤文案」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,errtext_guard_test.go:TestUserSentencesCannotBeWrittenAsStrings,使用者句子能以普通字串寫進錯誤,1,1 次,2 個 session,0.05 秒,保留
+arch 守門,guard_lock_test.go:TestGuardQueriesClassifyAsOwnerLocks,擋關店等用的鎖沒被算進鎖順序,0,0 次,0 個 session,0.00 秒,保留
+arch 守門,lockorder_test.go:TestLockOrderIsBottomUpOverTheDependencyTable,鎖順序不一致造成死結,0,0 次,8 個 session,0.70 秒,保留
+arch 自測,lockorder_test.go:TestLockOrderProblemsFlagsMissingExtraAndTopDownEntries,「鎖順序」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,lockorder_test.go:TestAModuleMayLockLastOnlyWhenItWritesItsOwnHoldsAndDependsOnNothing,最後才上鎖的例外被濫用，造成死結,0,0 次,0 個 session,0.01 秒,保留
+arch 守門,lockorder_test.go:TestDeclaredTableOrderCoversExactlyTheTablesOfEachSchema,新資料表沒排進鎖順序,0,0 次,1 個 session,0.00 秒,保留
+arch 守門,moneywrites_test.go:TestEveryMoneyFactWriteGoesThroughTheSingleEntry,金流事實繞過唯一的寫入入口,0,0 次,1 個 session,0.12 秒,保留
+arch 自測,moneywrites_test.go:TestCheckMoneyWritesFlagsAWriteThatSkipsTheEntry,「金流寫入」檢查自己判斷錯，該擋的沒擋,0,0 次,2 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,moneywrites_test.go:TestEveryPaymentQueryThatWritesAFactTableIsClassified,新的金流寫入查詢沒有歸類,0,0 次,0 個 session,0.00 秒,保留
+arch 自測,moneywrites_test.go:TestCheckMoneyQueriesRejectsAnUnclassifiedWrite,「金流寫入」檢查自己判斷錯，該擋的沒擋,0,0 次,1 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,objschema_test.go:TestModuleRoutinesStayInTheirOwnSchema,資料庫函式或 trigger 碰到別的模組的資料,0,0 次,1 個 session,0.08 秒,保留
+arch 自測,objschema_test.go:TestForeignSchemaDetection,「資料庫物件歸屬」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,provider_endpoint_test.go:TestModulesDoNotHardcodeTheGeminiEndpoint,模組寫死 AI 供應商的網址,0,0 次,0 個 session,0.15 秒,可刪：沒紅過而且防的是慣例，但刪掉只省不到幾秒
+arch 守門,publocks_test.go:TestPublishedSQLTakesNoLock,給別的模組讀的 SQL 偷偷上鎖,0,0 次,1 個 session,0.00 秒,保留
+arch 自測,publocks_test.go:TestPublishedSQLLockDetectionFollowsHelpers,「公開 SQL 不上鎖」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,restricted_calls_test.go:TestSuspensionEntriesAreOnlyCalledByModeration,治理模組以外的程式能停權店家,0,0 次,0 個 session,0.29 秒,保留
+arch 自測,restricted_calls_test.go:TestCheckRestrictedCallsFlagsEveryCallerOutsideTheAllowedDirs,「限定呼叫者」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,restricted_calls_test.go:TestHandlersResolveTheirCallerOnlyThroughTheDeclaration,handler 繞過授權宣告自己解析呼叫者,0,0 次,0 個 session,0.06 秒,保留
+arch 自測,restricted_calls_test.go:TestAnAllowedFileDoesNotAllowItsNeighbours,「限定呼叫者」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,restricted_calls_test.go:TestSuspensionEntriesAllowListIsExact,停權入口的允許清單留著沒人用的項目,0,0 次,0 個 session,0.00 秒,可刪：沒紅過而且防的是慣例，但刪掉只省不到幾秒
+arch 守門,restricted_calls_test.go:TestLLMClientCallsOnlyInPlatformLLM,模組直接呼叫 AI 供應商，繞過逾時與用量控制,0,0 次,1 個 session,0.73 秒,保留
+arch 自測,restricted_calls_test.go:TestCheckRestrictedPackageCallsResolvesTheImport,「限定呼叫者」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,restricted_calls_test.go:TestBuyerRestrictionEntriesAreOnlyCalledByModeration,治理模組以外的程式能限制買家,0,0 次,0 個 session,0.29 秒,保留
+arch 自測,restricted_calls_test.go:TestBuyerRestrictionEntriesFlagOtherCallers,「限定呼叫者」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,restricted_calls_test.go:TestEveryStateLockCallerIsListedWithAReason,新增讀寫互等的鎖卻沒說明必要性,0,0 次,2 個 session,0.29 秒,保留
+arch 自測,restricted_calls_test.go:TestStateLockScanFindsLockMethodsAndTheirCallers,「限定呼叫者」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,restricted_calls_test.go:TestStateLockListProblems,「限定呼叫者」檢查自己判斷錯，該擋的沒擋,0,0 次,2 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,restricted_calls_test.go:TestContentRowsAreOnlyLoadedByIDThroughTheFetchFiles,只憑 ID 取留言，洩漏看不到的內容,0,0 次,0 個 session,0.02 秒,保留
+arch 自測,restricted_calls_test.go:TestContentRowLookupsFlagOtherFiles,「限定呼叫者」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,restricted_imports_test.go:TestOnlyPlatformLLMImportsLLMClients,模組直接引用 AI 供應商的套件,1,1 次,7 個 session,0.00 秒,保留
+arch 自測,restricted_imports_test.go:TestCheckRestrictedImportsFlagsEveryImporterOutsideTheAllowList,「限定引用者」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,restricted_imports_test.go:TestLLMClientImportsCoverModelSubpackagesButNotTheInterfacePackage,「限定引用者」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,retention_jobs_test.go:TestEveryJobDeclaresHowItTreatsHolds,新的背景工作沒說明怎麼對待保全中的資料,0,0 次,8 個 session,0.59 秒,保留
+arch 自測,retention_jobs_test.go:TestHoldDeclarationGuardFlagsMissingAndUnusedPolicies,「保全宣告」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,retention_jobs_test.go:TestHoldReadGuardNamesEveryRegistryRead,讀保全紀錄的地方沒有登記,0,0 次,0 個 session,0.00 秒,保留
+arch 守門,retention_jobs_test.go:TestModulesReadHoldsOnlyThroughTheirDeclarations,模組繞過宣告讀保全紀錄，誤刪應保全的資料,0,0 次,1 個 session,0.25 秒,保留
+arch 自測,retention_test.go:TestRetentionViolationsCatchesEquivalentExpressions,「保存期限」檢查自己判斷錯，該擋的沒擋,0,0 次,1 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,retention_test.go:TestNoRetentionPeriodOutsideTheReasonTable,保存期限寫死在程式裡，和政策不一致,0,0 次,3 個 session,0.30 秒,保留
+arch 自測,retention_test.go:TestRetentionGuardFlagsTheReasonTableNumbers,「保存期限」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,smuggling_test.go:TestAssemblyFileProblems,「組裝檔夾帶」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,sqlc_test.go:TestSQLCReadsOnlyItsOwnSchemaAndAllowedPubContracts,模組的 SQL 直接讀別的模組的表,0,0 次,0 個 session,0.34 秒,保留
+arch 自測,sqlc_test.go:TestCheckPubShapeUseFlagsDirectReferences,「SQL 範圍」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,sqlc_test.go:TestCheckSQLCConfigFlagsForbiddenSchemas,「SQL 範圍」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,sqlc_test.go:TestSQLCRejectsPlatformPub,「SQL 範圍」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,sqlc_test.go:TestCheckPubSQLFlagsAnythingButOwnPubShapes,「SQL 範圍」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,sqlc_test.go:TestDesiredStateIsSplitBetweenSchemaAndObjects,資料表與函式寫錯檔，migration 漏掉物件,0,0 次,0 個 session,0.02 秒,保留
+arch 自測,sqlc_test.go:TestCheckDesiredStateSplitFlagsObjectsInTheWrongFile,「SQL 範圍」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,sqltext_test.go:TestModuleSQLDoesNotTrim,SQL 與程式各自去空白，規則不同,0,0 次,2 個 session,0.08 秒,保留
+arch 自測,sqltext_test.go:TestCheckTrimmedTextFlagsWhitespaceOnlyTrimsAndStraySpaceCodePoints,「SQL 去空白」檢查自己判斷錯，該擋的沒擋,0,0 次,1 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,storedcodes_test.go:TestStoredCodesInChecksAreUpperSnake,儲存的代碼大小寫不一致,0,0 次,8 個 session,0.03 秒,保留
+arch 自測,storedcodes_test.go:TestCheckStoredCodeCaseFlagsLowercaseValueLists,「代碼大小寫」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,subscriptions_test.go:TestEverySubscriptionIsVisibleToTheDependencyTable,事件訂閱成為看不到的依賴,0,0 次,2 個 session,1.55 秒,保留
+arch 自測,subscriptions_test.go:TestCheckSubscriptionsRejectsEveryIndirectForm,「事件訂閱」檢查自己判斷錯，該擋的沒擋,0,0 次,1 個 session,0.02 秒,跟著它測的檢查走
+arch 守門,testdoubles_test.go:TestTestDoublesAreImportedOnlyByTestsAndTestkit,正式程式引用假的替身,0,0 次,2 個 session,0.00 秒,保留
+arch 守門,testdoubles_test.go:TestTestDoublePackagesFollowTheDependencyTable,替身套件夾帶沒宣告的依賴,0,0 次,0 個 session,0.00 秒,保留
+arch 守門,testentries_test.go:TestModuleDependencyTypesAreCheckedUnderTheIntegrationTag,只在整合測試編譯的檔夾帶依賴,0,0 次,1 個 session,0.09 秒,保留
+arch 守門,testentries_test.go:TestPlatformModulesAreCheckedAsRoots,platform 層的模組沒被依賴檢查涵蓋,0,0 次,0 個 session,0.07 秒,保留
+arch 守門,testentries_test.go:TestTestKitsCannotBuildModulesFromInterfaces,測試工具以假介面組出模組,0,0 次,1 個 session,0.31 秒,保留
+arch 守門,testentries_test.go:TestHTTPTestKitIsImportedOnlyByHTTPAndLegacyTests,入口的測試工具被別層引用,0,0 次,0 個 session,0.00 秒,可刪：沒紅過而且防的是慣例，但刪掉只省不到幾秒
+arch 自測,testkits_test.go:TestTestKitMustBeDeclared,「測試工具宣告」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,testkits_test.go:TestTestKitDeclarationMustExist,「測試工具宣告」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,testkits_test.go:TestTestKitDeclaresOneKind,「測試工具宣告」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,testkits_test.go:TestBuildingTestKitStopsAtDirectDependencies,「測試工具宣告」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,testkits_test.go:TestServingTestKitStaysInTheClosureWithoutTheServedModule,「測試工具宣告」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,testkits_test.go:TestServingTestKitExposesOnlyDirectDependencies,「測試工具宣告」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,testkits_test.go:TestTestKitWithoutModulesImportsNone,「測試工具宣告」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,testkits_test.go:TestTestKitStaysInRangeThroughAnotherKit,「測試工具宣告」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,testkits_test.go:TestTestKitDeclarationMatchesItsImports,「測試工具宣告」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,testkits_test.go:TestServingTestKitIsImportedOnlyByTheServedModuleTests,「測試工具宣告」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 自測,testkits_test.go:TestBuildingTestKitIsImportedOnlyByModulesThatMayUseTheBuiltModule,「測試工具宣告」檢查自己判斷錯，該擋的沒擋,0,0 次,0 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,testkits_test.go:TestTestKitsAreImportedOnlyByTests,正式程式引用測試工具,0,0 次,0 個 session,0.00 秒,保留
+arch 自測,testkits_test.go:TestExposedModulesSeesEveryWayOut,「測試工具宣告」檢查自己判斷錯，該擋的沒擋,0,0 次,2 個 session,0.00 秒,跟著它測的檢查走
+arch 守門,testkits_test.go:TestTestKitsStayWithinTheirDeclarations,測試工具夾帶沒宣告的模組,0,0 次,5 個 session,0.50 秒,保留
+arch 守門,txclosures_test.go:TestTransactionClosuresCanBeRerun,交易重試時帶著上一次的狀態，結果錯誤,0,0 次,7 個 session,1.60 秒,保留
+arch 自測,txclosures_test.go:TestCheckTxClosuresFlagsStateThatSurvivesARerun,「交易可重跑」檢查自己判斷錯，該擋的沒擋,0,0 次,6 個 session,0.01 秒,跟著它測的檢查走
