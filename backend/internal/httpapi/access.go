@@ -50,7 +50,8 @@ const (
 	refusalByState
 	refusalInvalidCredential
 	refusalSilentlyIgnored
-	refusalSameAsMissing
+	refusalInvalidReference
+	refusalUnavailable
 	refusalNone
 )
 
