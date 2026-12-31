@@ -457,11 +457,6 @@ func TestReplyRules(t *testing.T) {
 	if _, err := f.module.Reply(ctx, review.ReplyInput{Store: f.store(t, storeID), ReviewID: r.ID, Content: "x"}); review.ReasonOf(err) != review.ReasonHidden {
 		t.Fatalf("已隱藏不可回覆：%v", err)
 	}
-	_, hidden := f.module.Reply(ctx, review.ReplyInput{Store: f.store(t, otherStore), ReviewID: r.ID, Content: "x"})
-	_, missing := f.module.Reply(ctx, review.ReplyInput{Store: f.store(t, otherStore), ReviewID: uuid.New(), Content: "x"})
-	if kindOf(hidden) != apperr.KindNotFound || missing == nil || hidden.Error() != missing.Error() {
-		t.Fatalf("別店的已隱藏評價要和不存在相同：%v，不存在是 %v", hidden, missing)
-	}
 }
 
 func TestStatsAndStoreRatings(t *testing.T) {

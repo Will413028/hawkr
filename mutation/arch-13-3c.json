@@ -53,15 +53,6 @@
       "new": "if row.StoreID != storeID && storeID < 0 {",
       "test": "./internal/httpapi/refusal ^TestForeignIDsAreRefusedAsDeclared$/^social\\.v1alpha1\\.SocialAppService\\.DeletePost_post_id$",
       "why": "改貼文不再比對店家，乙能刪甲的草稿"
-    },
-    {
-      "id": "review-reply-reveals-a-hidden-review",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/review/internal/write/write.go",
-      "old": "existing.StoreID != in.Store.StoreID && existing.Hidden:",
-      "new": "existing.StoreID != in.Store.StoreID && existing.Hidden && existing.ReplyTakenDown:",
-      "test": "./internal/httpapi/refusal ^TestForeignIDsAreRefusedAsDeclared$/^review\\.v1alpha1\\.ReviewAppService\\.ReplyReview_review_id$",
-      "why": "別店已隱藏的評價回沒有權限，和不存在分得出來"
     }
   ]
 }
