@@ -295,7 +295,7 @@ func TestGetMyDashboardWithoutAStoreInTheContextIsAnInternalError(t *testing.T) 
 
 func TestDashboardNeedsMarketingWhichSuspendedAndPendingDeletionStoresLack(t *testing.T) {
 	d, ok := declarations[sellerv1alpha1connect.SellerAppServiceGetMyDashboardProcedure]
-	if !ok || d.capability != model.CapMarketing {
+	if !ok || d.Capability != model.CapMarketing {
 		t.Fatalf("GetMyDashboard 的宣告：%+v ok=%v", d, ok)
 	}
 	for name, tc := range map[string]struct {
@@ -312,8 +312,8 @@ func TestDashboardNeedsMarketingWhichSuspendedAndPendingDeletionStoresLack(t *te
 			Derived: true, Active: tc.status != model.Closed, NotClosing: tc.status != model.Closing, KYCApproved: true, TransfersActive: true,
 			StoreName: true, Logo: true, Address: true,
 		}}
-		if got := slices.Contains(model.ActiveCapabilities(model.CapabilitiesOf(store)), d.capability); got != tc.want {
-			t.Errorf("%s：有 %s = %v，應為 %v", name, d.capability, got, tc.want)
+		if got := slices.Contains(model.ActiveCapabilities(model.CapabilitiesOf(store)), d.Capability); got != tc.want {
+			t.Errorf("%s：有 %s = %v，應為 %v", name, d.Capability, got, tc.want)
 		}
 	}
 }

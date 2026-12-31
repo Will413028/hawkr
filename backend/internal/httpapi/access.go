@@ -26,7 +26,6 @@ import (
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	httpsellerprocurement "github.com/Will413028/hawkr/backend/internal/httpapi/sellerprocurement"
 	httpsocial "github.com/Will413028/hawkr/backend/internal/httpapi/social"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
 type relation int
@@ -54,6 +53,7 @@ const (
 	refusalSilentlyIgnored
 	refusalInvalidReference
 	refusalUnavailable
+	refusalStaleRevision
 	refusalNone
 )
 
@@ -62,15 +62,12 @@ func (r relation) neverRefused() bool {
 }
 
 type field struct {
-	resource resource
 	relation relation
 	refusal  refusal
 }
 
 func (f field) invalid() string {
 	switch {
-	case !slices.Contains(resources, f.resource):
-		return fmt.Sprintf("的資源種類 %q 不在清單", f.resource)
 	case f.relation < relationOwned || f.relation > relationNeverAccepted:
 		return fmt.Sprintf("的關係 %d 不合法", int(f.relation))
 	case f.refusal < refusalNotFound || f.refusal > refusalNone:
@@ -91,7 +88,6 @@ type procedure struct {
 	identities      rpc.CallerIdentity
 	viewerReadable  bool
 	viewerDependent bool
-	delegatedOnly   bool
 	fields          fields
 	subjects        map[string]subjects
 }
@@ -128,8 +124,6 @@ func (p procedure) invalid(audience rpc.Audience) string {
 		return "回應因人而異卻沒有宣告可讀登入者"
 	case audience == rpc.AudiencePublic && p.viewerReadable != (p.identities != 0):
 		return "的可讀登入者和可用身分矛盾"
-	case audience != rpc.AudienceApp && p.delegatedOnly:
-		return "不是 App 的方法，不能是代行專用"
 	}
 	return ""
 }
@@ -177,7 +171,7 @@ func fieldProblems(subject string, declared fields, paths []string) []string {
 	return problems
 }
 
-func checkProcedureTable(scope string, table map[string]procedure, capabilities map[string]seller.Capability, descriptors []protoreflect.ServiceDescriptor) error {
+func checkProcedureTable(scope string, table map[string]procedure, declarations map[string]rpc.SellerAccess, descriptors []protoreflect.ServiceDescriptor) error {
 	var problems []string
 	declared := map[string]bool{}
 	for _, svc := range descriptors {
@@ -214,8 +208,13 @@ func checkProcedureTable(scope string, table map[string]procedure, capabilities 
 			problems = append(problems, name+" 有宣告，但 service 沒有這個方法")
 		}
 	}
-	for name := range capabilities {
-		if table[name].identities&storeIdentities == 0 {
+	for name, p := range table {
+		if p.identities&storeIdentities != 0 && !declarations[name].Declared() {
+			problems = append(problems, name+" 的可用身分含店家，卻沒有賣家能力宣告或豁免")
+		}
+	}
+	for name, a := range declarations {
+		if a.Capability != "" && table[name].identities&storeIdentities == 0 {
 			problems = append(problems, name+" 宣告了賣家能力，可用身分卻沒有店家")
 		}
 	}
@@ -230,33 +229,36 @@ func declarationError(scope string, problems []string) error {
 	return fmt.Errorf("%s：%s", scope, strings.Join(problems, "；"))
 }
 
-func entryCapabilities() map[string]seller.Capability {
-	return mergeCapabilities(httpcatalog.Capabilities(), httpcoupon.Capabilities(), httpdelegation.Capabilities(),
-		httpnotification.Capabilities(), httpordering.Capabilities())
-}
-
-func allCapabilities() map[string]seller.Capability {
-	return mergeCapabilities(entryCapabilities(), httpchat.Capabilities(), httpcrm.Capabilities(), httpimageai.Capabilities(),
-		httpmoderation.Capabilities(), httpreview.Capabilities(), httpseller.Capabilities(), httpsellerprocurement.Capabilities(),
-		httpsocial.Capabilities())
-}
-
-func mergeCapabilities(sets ...map[string]seller.Capability) map[string]seller.Capability {
-	out := map[string]seller.Capability{}
-	for _, set := range sets {
+func sellerDeclarations() map[string]rpc.SellerAccess {
+	out := map[string]rpc.SellerAccess{}
+	for _, set := range []map[string]rpc.SellerAccess{
+		httpcatalog.SellerDeclarations(),
+		httpchat.SellerDeclarations(),
+		httpcoupon.SellerDeclarations(),
+		httpcrm.SellerDeclarations(),
+		httpdelegation.SellerDeclarations(),
+		httpimageai.SellerDeclarations(),
+		httpmoderation.SellerDeclarations(),
+		httpnotification.SellerDeclarations(),
+		httpordering.SellerDeclarations(),
+		httpreview.SellerDeclarations(),
+		httpseller.SellerDeclarations(),
+		httpsellerprocurement.SellerDeclarations(),
+		httpsocial.SellerDeclarations(),
+	} {
 		maps.Copy(out, set)
 	}
 	return out
 }
 
-func accessOf(p procedure, capability seller.Capability) rpc.Access {
-	return rpc.Access{Identities: p.identities, ViewerReadable: p.viewerReadable, EntryCapability: capability}
+func accessOf(p procedure, a rpc.SellerAccess) rpc.Access {
+	return rpc.Access{Identities: p.identities, ViewerReadable: p.viewerReadable, Seller: a}
 }
 
-func accessTable(table map[string]procedure, entry map[string]seller.Capability) map[string]rpc.Access {
+func accessTable(table map[string]procedure, declarations map[string]rpc.SellerAccess) map[string]rpc.Access {
 	out := make(map[string]rpc.Access, len(table))
 	for name, p := range table {
-		out[name] = accessOf(p, entry[name])
+		out[name] = accessOf(p, declarations[name])
 	}
 	return out
 }
@@ -272,19 +274,20 @@ func checkCustomerProcedures(services []service) error {
 	if err := httpimageai.CheckDeclarations(); err != nil {
 		return err
 	}
-	return checkProcedureTable("httpapi/procedures", customerProcedures, allCapabilities(), descriptors)
+	if stale := staleNotIdentifiers(descriptors); len(stale) != 0 {
+		return declarationError("httpapi/identifiers", stale)
+	}
+	return checkProcedureTable("httpapi/procedures", customerProcedures, sellerDeclarations(), descriptors)
 }
 
-func checkFileRoute(pattern string, p *procedure, capability seller.Capability) error {
+func checkFileRoute(pattern string, d *fileDeclaration) error {
 	admin := adminauth.IsAdminFileRoute(pattern)
 	switch {
-	case admin && capability != "":
-		return fmt.Errorf("httpapi：%s 是後台的檔案路由，不能有賣家能力", pattern)
-	case admin && p != nil:
+	case admin && d != nil:
 		return fmt.Errorf("httpapi：%s 是後台的檔案路由，不能有顧客宣告", pattern)
 	case admin:
 		return nil
-	case p == nil:
+	case d == nil:
 		return fmt.Errorf("httpapi：%s 沒有授權宣告", pattern)
 	}
 	var problems []string
@@ -292,19 +295,24 @@ func checkFileRoute(pattern string, p *procedure, capability seller.Capability) 
 	if method != http.MethodGet && method != http.MethodPut {
 		problems = append(problems, pattern+" 的 HTTP 方法不在檔案路由的範圍")
 	}
-	if why := p.invalidIdentities(); why != "" {
+	if why := (procedure{identities: d.identities}).invalidIdentities(); why != "" {
 		problems = append(problems, pattern+" "+why)
 	}
-	if capability != "" && p.identities&storeIdentities == 0 {
+	switch store := d.identities&storeIdentities != 0; {
+	case store && !d.seller.Declared():
+		problems = append(problems, pattern+" 的可用身分含店家，卻沒有賣家能力宣告或豁免")
+	case d.seller.Capability != "" && !store:
 		problems = append(problems, pattern+" 宣告了賣家能力，但可用身分沒有店家")
 	}
-	if p.identities == 0 {
+	if d.seller.Declared() {
+		if why := d.seller.Invalid(); why != "" {
+			problems = append(problems, pattern+" "+why)
+		}
+	}
+	if d.identities == 0 {
 		problems = append(problems, pattern+" 沒有可用身分")
 	}
-	if p.effect != 0 || p.restriction != 0 || p.viewerReadable || p.viewerDependent || p.delegatedOnly || p.subjects != nil {
-		problems = append(problems, pattern+" 只能宣告可用身分與路徑欄位")
-	}
-	problems = append(problems, fieldProblems(pattern, p.fields, pathWildcards(pattern))...)
+	problems = append(problems, fieldProblems(pattern, d.fields, pathWildcards(pattern))...)
 	return declarationError("httpapi/files", problems)
 }
 

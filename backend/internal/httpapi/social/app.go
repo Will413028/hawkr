@@ -57,7 +57,7 @@ func newApp(table map[string]declaration, writes Writes, owner Owner, runner Del
 	if runner == nil || idem == nil {
 		return nil, fmt.Errorf("httpapi/social：貼文寫入需要 delegation 與冪等元件")
 	}
-	if err := checkDeclarations(table, serviceDescriptor()); err != nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/social", table, serviceDescriptor()); err != nil {
 		return nil, err
 	}
 	return &App{runner: runner, idem: idem, presenter: &presenter{resolve: resolve, buyers: buyers, stores: stores, products: products, ownerView: true, images: images, webOrigin: webOrigin, log: log, liked: noViewerLikes}, writes: writes, owner: owner}, nil

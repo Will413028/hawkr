@@ -125,7 +125,7 @@ func TestShippingProfileMethodsDeclareTheirCapabilities(t *testing.T) {
 		sellerv1alpha1connect.SellerAppServiceUpdateMyShippingOptionProcedure:    model.CapStorefrontWrite,
 		sellerv1alpha1connect.SellerAppServiceDeleteMyShippingOptionProcedure:    model.CapStorefrontWrite,
 	} {
-		if got := declarations[proc]; got.capability != want || got.exemptReason != "" {
+		if got := declarations[proc]; got.Capability != want || got.Exemption != "" {
 			t.Errorf("%s 的宣告 = %+v", proc, got)
 		}
 	}

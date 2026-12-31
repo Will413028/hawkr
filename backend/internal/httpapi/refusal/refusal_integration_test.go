@@ -29,6 +29,7 @@ type probe struct {
 	target   string
 	absent   string
 	as       func(t *testing.T, sent string) (proto.Message, error)
+	public   func(t *testing.T) (proto.Message, error)
 	owner    func(t *testing.T)
 	snapshot func(t *testing.T) string
 	secrets  []string
@@ -65,6 +66,14 @@ func TestForeignIDsAreRefusedAsDeclared(t *testing.T) {
 func check(t *testing.T, refusal string, p probe) {
 	t.Helper()
 	before := p.snapshot(t)
+	if refusal == httpapi.RefusedByState {
+		if p.public == nil {
+			t.Fatal("拒絕樣子 by_state 的案例要給公開狀態的目標")
+		}
+		if _, err := p.public(t); err == nil || connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Errorf("公開狀態要回 %v，得到 %v", connect.CodePermissionDenied, err)
+		}
+	}
 	target := observe(t, p, p.target)
 	absent := observe(t, p, p.absent)
 	wantRefusal(t, refusal, target, absent)
@@ -148,6 +157,9 @@ func wantRefusal(t *testing.T, refusal string, target, absent answer) {
 			t.Errorf("靜默略過不該回錯誤：甲的 ID %s；不存在的 ID %s", target.shown, absent.shown)
 		}
 	case httpapi.RefusedByState:
+		wantCode(connect.CodeNotFound)
+	case httpapi.RefusedStaleRevision:
+		wantCode(connect.CodeAborted)
 	default:
 		t.Fatalf("沒有處理拒絕樣子 %q", refusal)
 	}

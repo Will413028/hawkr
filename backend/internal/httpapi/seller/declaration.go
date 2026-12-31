@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"time"
 
@@ -23,9 +22,18 @@ import (
 )
 
 type declaration struct {
-	capability   model.Capability
-	exemptReason string
-	limit        *accountLimit
+	rpc.SellerAccess
+	limit *accountLimit
+}
+
+func (d declaration) Invalid() string {
+	if why := d.SellerAccess.Invalid(); why != "" {
+		return why
+	}
+	if d.limit != nil && (d.limit.quota <= 0 || d.limit.window <= 0) {
+		return "的額度必須是正數的次數與時間窗"
+	}
+	return ""
 }
 
 type accountLimit struct {
@@ -33,9 +41,11 @@ type accountLimit struct {
 	window time.Duration
 }
 
-func requires(c model.Capability) declaration { return declaration{capability: c} }
+func requires(c model.Capability) declaration {
+	return declaration{SellerAccess: rpc.AtInterceptor(c)}
+}
 
-func exempt(reason string) declaration { return declaration{exemptReason: reason} }
+func exempt(reason string) declaration { return declaration{SellerAccess: rpc.Exempt(reason)} }
 
 func (d declaration) limitedTo(quota int, window time.Duration) declaration {
 	d.limit = &accountLimit{quota: quota, window: window}
@@ -96,6 +106,16 @@ var declarations = map[string]declaration{
 	sellerv1alpha1connect.SellerAppServiceReplyToInquiryProcedure:  exempt(inquiryReason),
 }
 
+var publicDeclarations = map[string]declaration{
+	sellerv1alpha1connect.SellerPublicServiceRecordProductViewProcedure:   exempt("瀏覽計數：呼叫者的店家只用來排除自己店的瀏覽，不以店家身分做動作，沒有賣家能力可宣告"),
+	sellerv1alpha1connect.SellerPublicServiceBatchGetStoresProcedure:      exempt(anonymousReason),
+	sellerv1alpha1connect.SellerPublicServiceGetSellerAgreementsProcedure: exempt(anonymousReason),
+	sellerv1alpha1connect.SellerPublicServiceGetStoreProcedure:            exempt(anonymousReason),
+	sellerv1alpha1connect.SellerPublicServiceListStoresProcedure:          exempt(anonymousReason),
+}
+
+const anonymousReason = "匿名的公開讀取，不讀呼叫者的店家"
+
 const ownedStoreReason = "收款與收入以帳號擁有的店家為主體，不看店家狀態，方法自己驗證請求的 store_id 屬於帳號"
 
 const inquiryReason = "詢問以帳號為範圍，店家關閉後開放中的詢問仍必須能讀與回覆"
@@ -131,34 +151,16 @@ func delegatedDeclaration(table map[string]declaration, delegated map[string]mod
 	return httpdelegation.Declaration{Service: serviceDescriptor(), Methods: delegated, NotDelegable: excluded}
 }
 
-func Capabilities() map[string]model.Capability {
-	out := map[string]model.Capability{}
-	for p, d := range declarations {
-		if d.capability != "" {
-			out[p] = d.capability
-		}
-	}
-	return out
+func SellerDeclarations() map[string]rpc.SellerAccess {
+	return rpc.SellerAccessTable(declarations, publicDeclarations)
+}
+
+func publicServiceDescriptor() protoreflect.ServiceDescriptor {
+	return pb.File_hawkr_seller_v1alpha1_seller_proto.Services().ByName("SellerPublicService")
 }
 
 func serviceDescriptor() protoreflect.ServiceDescriptor {
 	return pb.File_hawkr_seller_v1alpha1_seller_proto.Services().ByName("SellerAppService")
-}
-
-func checkDeclarations(table map[string]declaration, svc protoreflect.ServiceDescriptor) error {
-	return rpc.CheckDeclarations("httpapi/seller", table, []protoreflect.ServiceDescriptor{svc}, func(d declaration) string {
-		switch {
-		case (d.capability == "") == (d.exemptReason == ""):
-			return "的宣告必須是一個能力或一個有理由的豁免"
-		case d.capability == model.CapPublicListing:
-			return "宣告了 " + string(d.capability) + "：它是店家的狀態不是動作，沒有任何方法可以需要它"
-		case d.capability != "" && !slices.Contains(model.Capabilities(), d.capability):
-			return "宣告了不存在的能力 " + string(d.capability)
-		case d.limit != nil && (d.limit.quota <= 0 || d.limit.window <= 0):
-			return "的額度必須是正數的次數與時間窗"
-		}
-		return ""
-	})
 }
 
 type Acting interface {
@@ -176,7 +178,7 @@ func storeFrom(ctx context.Context) (model.Store, error) {
 }
 
 func NewInterceptor(acting Acting, limiter rpc.Limiter) (connect.Interceptor, error) {
-	if err := checkDeclarations(declarations, serviceDescriptor()); err != nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/seller", declarations, serviceDescriptor()); err != nil {
 		return nil, err
 	}
 	if limiter == nil {
@@ -207,7 +209,7 @@ func (i *interceptor) enter(ctx context.Context, procedure string) (context.Cont
 		return ctx, nil
 	}
 	p, ok := rpc.PrincipalFrom(ctx)
-	if d.exemptReason != "" {
+	if d.Exemption != "" {
 		if d.limit != nil && !ok {
 			return ctx, errNoPrincipal
 		}
@@ -216,7 +218,7 @@ func (i *interceptor) enter(ctx context.Context, procedure string) (context.Cont
 	if !ok {
 		return ctx, errNoPrincipal
 	}
-	s, err := i.acting.ActingStore(ctx, p.ID, d.capability)
+	s, err := i.acting.ActingStore(ctx, p.ID, d.Capability)
 	if err != nil {
 		return ctx, err
 	}

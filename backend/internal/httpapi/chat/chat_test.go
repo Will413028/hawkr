@@ -954,44 +954,44 @@ func TestMessageEnumsMapBothWaysAndNeverCarryUnspecifiedToTheModule(t *testing.T
 
 func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 	svc := serviceDescriptor()
-	if err := checkDeclarations(declarations, svc); err != nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/chat", declarations, svc); err != nil {
 		t.Fatal(err)
 	}
 	if svc.Methods().Len() != 16 || len(declarations) != 16 {
 		t.Fatalf("方法 %d、宣告 %d", svc.Methods().Len(), len(declarations))
 	}
 	for procedure := range declarations {
-		short := make(map[string]declaration, len(declarations))
+		short := make(map[string]rpc.SellerAccess, len(declarations))
 		for k, v := range declarations {
 			if k != procedure {
 				short[k] = v
 			}
 		}
-		if err := checkDeclarations(short, svc); err == nil {
+		if err := rpc.CheckSellerDeclarations("httpapi/chat", short, svc); err == nil {
 			t.Errorf("缺 %s 的宣告卻通過了檢查", procedure)
 		}
 		if _, err := newApp(short, &fakeReads{}, &fakeWrites{}, &fakeStreams{}, &fakeAuth{}, rpc.NewCaller(&fakeBuyers{}, &fakeStores{}), &fakeBuyers{}, &fakeStores{}, images(t), slog.New(slog.DiscardHandler)); err == nil {
 			t.Errorf("缺 %s 的宣告表要不能啟動", procedure)
 		}
 	}
-	extra := map[string]declaration{"/hawkr.chat.v1alpha1.ChatAppService/Nope": exempt("x")}
+	extra := map[string]rpc.SellerAccess{"/hawkr.chat.v1alpha1.ChatAppService/Nope": rpc.Exempt("x")}
 	for k, v := range declarations {
 		extra[k] = v
 	}
-	if err := checkDeclarations(extra, svc); err == nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/chat", extra, svc); err == nil {
 		t.Error("多一個指向不存在方法的宣告卻通過了檢查")
 	}
-	for name, d := range map[string]declaration{
+	for name, d := range map[string]rpc.SellerAccess{
 		"兩者皆無":   {},
-		"兩者皆有":   {capability: seller.CapChatRead, exemptReason: "x"},
-		"不存在的能力": requires("CAP_NOPE"),
+		"兩者皆有":   {Capability: seller.CapChatRead, Exemption: "x"},
+		"不存在的能力": rpc.InModule("CAP_NOPE"),
 	} {
-		bad := map[string]declaration{}
+		bad := map[string]rpc.SellerAccess{}
 		for k, v := range declarations {
 			bad[k] = v
 		}
 		bad["/hawkr.chat.v1alpha1.ChatAppService/SendMessage"] = d
-		if err := checkDeclarations(bad, svc); err == nil {
+		if err := rpc.CheckSellerDeclarations("httpapi/chat", bad, svc); err == nil {
 			t.Errorf("%s 的宣告通過了檢查", name)
 		}
 	}
@@ -1006,10 +1006,10 @@ func TestDeclaredCapabilitiesMatchWhatTheModuleChecks(t *testing.T) {
 	for procedure, d := range declarations {
 		name := procedure[strings.LastIndex(procedure, "/")+1:]
 		if c, ok := want[name]; ok {
-			if d.capability != c {
-				t.Errorf("%s 宣告 %q，預期 %q", name, d.capability, c)
+			if d.Capability != c {
+				t.Errorf("%s 宣告 %q，預期 %q", name, d.Capability, c)
 			}
-		} else if d.exemptReason == "" {
+		} else if d.Exemption == "" {
 			t.Errorf("%s 是買家專屬，應該豁免", name)
 		}
 	}

@@ -148,11 +148,8 @@ func replyReviewCase(t *testing.T, w *world) probe {
 		return w.reviews().ReplyReview(context.Background(), as(who, &pb.ReplyReviewRequest{ReviewId: id, Content: "謝謝"}))
 	}
 	shown, _ := written()
-	_, err := replyTo(b, shown)
-	wantCode(t, err, connect.CodePermissionDenied)
-
 	hidden, content := written()
-	err = w.d.InTx(context.Background(), func(ctx context.Context) error {
+	err := w.d.InTx(context.Background(), func(ctx context.Context) error {
 		_, err := w.stack.Review.ApplyTakedown(ctx, contentaction.Takedown{
 			MeasureID: uuid.NewV7(), BuyerID: buyer.buyer, OccurredAt: time.Now(),
 			Contents: []contentkind.ContentRef{{Kind: contentkind.Review, ID: parsed(t, hidden)}},
@@ -164,7 +161,8 @@ func replyReviewCase(t *testing.T, w *world) probe {
 	}
 	return probe{
 		target: hidden, absent: newUUID(),
-		as: func(_ *testing.T, sent string) (proto.Message, error) { return reply(replyTo(b, sent)) },
+		as:     func(_ *testing.T, sent string) (proto.Message, error) { return reply(replyTo(b, sent)) },
+		public: func(*testing.T) (proto.Message, error) { return reply(replyTo(b, shown)) },
 		owner: func(t *testing.T) {
 			w.exec(t, "DELETE FROM review.content_takedowns WHERE review_id = $1", hidden)
 			res, err := replyTo(a, hidden)

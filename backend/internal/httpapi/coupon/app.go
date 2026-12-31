@@ -69,7 +69,7 @@ func NewApp(m Module, caller rpc.Caller, buyers Buyers, customers Customers, sto
 	return newApp(declarations, m, caller, buyers, customers, stores, spending, images, log)
 }
 
-func newApp(table map[string]declaration, m Module, caller rpc.Caller, buyers Buyers, customers Customers, stores Stores, spending Spending, images rpc.Images, log *slog.Logger) (*App, error) {
+func newApp(table map[string]rpc.SellerAccess, m Module, caller rpc.Caller, buyers Buyers, customers Customers, stores Stores, spending Spending, images rpc.Images, log *slog.Logger) (*App, error) {
 	switch {
 	case log == nil:
 		return nil, fmt.Errorf("httpapi/coupon：需要 logger")
@@ -84,7 +84,7 @@ func newApp(table map[string]declaration, m Module, caller rpc.Caller, buyers Bu
 	case spending == nil:
 		return nil, fmt.Errorf("httpapi/coupon：需要 Spending")
 	}
-	if err := checkDeclarations(table, serviceDescriptor()); err != nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/coupon", table, serviceDescriptor()); err != nil {
 		return nil, err
 	}
 	return &App{module: m, caller: caller, buyers: buyers, customers: customers, stores: stores, spending: spending, images: images, log: log, reasonOf: coupon.ReasonOf}, nil

@@ -1,10 +1,6 @@
 package ordering
 
 import (
-	"slices"
-
-	"google.golang.org/protobuf/reflect/protoreflect"
-
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
@@ -60,73 +56,46 @@ var DelegatedDeclaration = httpdelegation.Declaration{
 	},
 }
 
-type declaration struct {
-	capability   seller.Capability
-	exemptReason string
-}
-
-func requires(c seller.Capability) declaration { return declaration{capability: c} }
-
-func exempt(reason string) declaration { return declaration{exemptReason: reason} }
-
 const (
 	buyerOnlyReason     = "只有買家身分能做的動作（店家有對應的店家版方法或沒有對應的動作），沒有賣家能力可宣告"
 	delegatedOnlyReason = "只接受代行 session，店主直接呼叫一律拒絕，沒有賣家能力可宣告"
 )
 
-var declarations = map[string]declaration{
-	orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure:                  requires(seller.CapOrderFulfill),
-	orderingv1alpha1connect.OrderingAppServiceListSellerOrdersProcedure:           requires(seller.CapOrderFulfill),
-	orderingv1alpha1connect.OrderingAppServiceGetSellerOrderProcedure:             requires(seller.CapOrderFulfill),
-	orderingv1alpha1connect.OrderingAppServiceGetSellerOrderStatusCountsProcedure: requires(seller.CapOrderFulfill),
-	orderingv1alpha1connect.OrderingAppServiceListSellerAfterSalesProcedure:       requires(seller.CapOrderFulfill),
-	orderingv1alpha1connect.OrderingAppServiceGetSellerAfterSaleProcedure:         requires(seller.CapOrderFulfill),
+var declarations = map[string]rpc.SellerAccess{
+	orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure:                  rpc.AtResolver(seller.CapOrderFulfill),
+	orderingv1alpha1connect.OrderingAppServiceListSellerOrdersProcedure:           rpc.AtResolver(seller.CapOrderFulfill),
+	orderingv1alpha1connect.OrderingAppServiceGetSellerOrderProcedure:             rpc.AtResolver(seller.CapOrderFulfill),
+	orderingv1alpha1connect.OrderingAppServiceGetSellerOrderStatusCountsProcedure: rpc.AtResolver(seller.CapOrderFulfill),
+	orderingv1alpha1connect.OrderingAppServiceListSellerAfterSalesProcedure:       rpc.AtResolver(seller.CapOrderFulfill),
+	orderingv1alpha1connect.OrderingAppServiceGetSellerAfterSaleProcedure:         rpc.AtResolver(seller.CapOrderFulfill),
 
-	orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure:           requires(seller.CapOrderContract),
-	orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure:           requires(seller.CapOrderContract),
-	orderingv1alpha1connect.OrderingAppServiceApproveReturnRequestProcedure:        requires(seller.CapOrderContract),
-	orderingv1alpha1connect.OrderingAppServiceRejectReturnRequestProcedure:         requires(seller.CapOrderContract),
-	orderingv1alpha1connect.OrderingAppServiceRefundReturnWithoutShippingProcedure: requires(seller.CapOrderContract),
-	orderingv1alpha1connect.OrderingAppServiceConfirmReturnReceiptProcedure:        requires(seller.CapOrderContract),
-	orderingv1alpha1connect.OrderingAppServiceExtendReturnConfirmationProcedure:    requires(seller.CapOrderContract),
-	orderingv1alpha1connect.OrderingAppServiceApproveNotReceivedReportProcedure:    requires(seller.CapOrderContract),
-	orderingv1alpha1connect.OrderingAppServiceRejectNotReceivedReportProcedure:     requires(seller.CapOrderContract),
+	orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure:           rpc.AtResolver(seller.CapOrderContract),
+	orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure:           rpc.AtResolver(seller.CapOrderContract),
+	orderingv1alpha1connect.OrderingAppServiceApproveReturnRequestProcedure:        rpc.AtResolver(seller.CapOrderContract),
+	orderingv1alpha1connect.OrderingAppServiceRejectReturnRequestProcedure:         rpc.AtResolver(seller.CapOrderContract),
+	orderingv1alpha1connect.OrderingAppServiceRefundReturnWithoutShippingProcedure: rpc.AtResolver(seller.CapOrderContract),
+	orderingv1alpha1connect.OrderingAppServiceConfirmReturnReceiptProcedure:        rpc.AtResolver(seller.CapOrderContract),
+	orderingv1alpha1connect.OrderingAppServiceExtendReturnConfirmationProcedure:    rpc.AtResolver(seller.CapOrderContract),
+	orderingv1alpha1connect.OrderingAppServiceApproveNotReceivedReportProcedure:    rpc.AtResolver(seller.CapOrderContract),
+	orderingv1alpha1connect.OrderingAppServiceRejectNotReceivedReportProcedure:     rpc.AtResolver(seller.CapOrderContract),
 
-	orderingv1alpha1connect.OrderingAppServiceRevealRecipientContactProcedure: exempt(delegatedOnlyReason),
+	orderingv1alpha1connect.OrderingAppServiceRevealRecipientContactProcedure: rpc.Exempt(delegatedOnlyReason),
 
-	orderingv1alpha1connect.OrderingAppServicePreviewCheckoutProcedure:      exempt(buyerOnlyReason),
-	orderingv1alpha1connect.OrderingAppServiceConfirmCheckoutProcedure:      exempt(buyerOnlyReason),
-	orderingv1alpha1connect.OrderingAppServiceConfirmReceiptProcedure:       exempt(buyerOnlyReason),
-	orderingv1alpha1connect.OrderingAppServiceCancelOrderProcedure:          exempt(buyerOnlyReason),
-	orderingv1alpha1connect.OrderingAppServiceListOrdersProcedure:           exempt(buyerOnlyReason),
-	orderingv1alpha1connect.OrderingAppServiceGetOrderProcedure:             exempt(buyerOnlyReason),
-	orderingv1alpha1connect.OrderingAppServiceGetOrderStatusCountsProcedure: exempt(buyerOnlyReason),
-	orderingv1alpha1connect.OrderingAppServiceCreateReturnRequestProcedure:  exempt(buyerOnlyReason),
-	orderingv1alpha1connect.OrderingAppServiceReportNotReceivedProcedure:    exempt(buyerOnlyReason),
-	orderingv1alpha1connect.OrderingAppServiceWithdrawAfterSaleProcedure:    exempt(buyerOnlyReason),
-	orderingv1alpha1connect.OrderingAppServiceShipReturnProcedure:           exempt(buyerOnlyReason),
-	orderingv1alpha1connect.OrderingAppServiceListAfterSalesProcedure:       exempt(buyerOnlyReason),
-	orderingv1alpha1connect.OrderingAppServiceGetAfterSaleProcedure:         exempt(buyerOnlyReason),
+	orderingv1alpha1connect.OrderingAppServicePreviewCheckoutProcedure:      rpc.Exempt(buyerOnlyReason),
+	orderingv1alpha1connect.OrderingAppServiceConfirmCheckoutProcedure:      rpc.Exempt(buyerOnlyReason),
+	orderingv1alpha1connect.OrderingAppServiceConfirmReceiptProcedure:       rpc.Exempt(buyerOnlyReason),
+	orderingv1alpha1connect.OrderingAppServiceCancelOrderProcedure:          rpc.Exempt(buyerOnlyReason),
+	orderingv1alpha1connect.OrderingAppServiceListOrdersProcedure:           rpc.Exempt(buyerOnlyReason),
+	orderingv1alpha1connect.OrderingAppServiceGetOrderProcedure:             rpc.Exempt(buyerOnlyReason),
+	orderingv1alpha1connect.OrderingAppServiceGetOrderStatusCountsProcedure: rpc.Exempt(buyerOnlyReason),
+	orderingv1alpha1connect.OrderingAppServiceCreateReturnRequestProcedure:  rpc.Exempt(buyerOnlyReason),
+	orderingv1alpha1connect.OrderingAppServiceReportNotReceivedProcedure:    rpc.Exempt(buyerOnlyReason),
+	orderingv1alpha1connect.OrderingAppServiceWithdrawAfterSaleProcedure:    rpc.Exempt(buyerOnlyReason),
+	orderingv1alpha1connect.OrderingAppServiceShipReturnProcedure:           rpc.Exempt(buyerOnlyReason),
+	orderingv1alpha1connect.OrderingAppServiceListAfterSalesProcedure:       rpc.Exempt(buyerOnlyReason),
+	orderingv1alpha1connect.OrderingAppServiceGetAfterSaleProcedure:         rpc.Exempt(buyerOnlyReason),
 }
 
-func Capabilities() map[string]seller.Capability {
-	out := map[string]seller.Capability{}
-	for p, d := range declarations {
-		if d.capability != "" {
-			out[p] = d.capability
-		}
-	}
-	return out
-}
-
-func checkDeclarations(table map[string]declaration, svc protoreflect.ServiceDescriptor) error {
-	return rpc.CheckDeclarations("httpapi/ordering", table, []protoreflect.ServiceDescriptor{svc}, func(d declaration) string {
-		switch {
-		case (d.capability == "") == (d.exemptReason == ""):
-			return "的宣告必須是一個能力或一個有理由的豁免"
-		case d.capability != "" && !slices.Contains(seller.Capabilities(), d.capability):
-			return "宣告了不存在的能力 " + string(d.capability)
-		}
-		return ""
-	})
+func SellerDeclarations() map[string]rpc.SellerAccess {
+	return rpc.SellerAccessTable(declarations)
 }

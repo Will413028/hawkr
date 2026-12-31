@@ -20,7 +20,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -60,7 +59,7 @@ func NewApp(reads Reads, writes Writes, buyers Buyers, caller rpc.Caller, images
 	return newApp(declarations, reads, writes, buyers, caller, images, log)
 }
 
-func newApp(table map[string]seller.Capability, reads Reads, writes Writes, buyers Buyers, caller rpc.Caller, images rpc.Images, log *slog.Logger) (*App, error) {
+func newApp(table map[string]rpc.SellerAccess, reads Reads, writes Writes, buyers Buyers, caller rpc.Caller, images rpc.Images, log *slog.Logger) (*App, error) {
 	switch {
 	case log == nil:
 		return nil, fmt.Errorf("httpapi/crm：需要 logger")
@@ -69,7 +68,7 @@ func newApp(table map[string]seller.Capability, reads Reads, writes Writes, buye
 	case buyers == nil:
 		return nil, fmt.Errorf("httpapi/crm：需要 Buyers")
 	}
-	if err := checkDeclarations(table, serviceDescriptor()); err != nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/crm", table, serviceDescriptor()); err != nil {
 		return nil, err
 	}
 	return &App{reads: reads, writes: writes, buyers: buyers, caller: caller, images: images, log: log, reasonOf: crm.ReasonOf}, nil

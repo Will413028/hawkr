@@ -51,7 +51,7 @@ func NewApp(notifications Notifications, caller rpc.Caller, images rpc.Images, l
 	case log == nil:
 		return nil, fmt.Errorf("httpapi/notification：需要 logger")
 	}
-	if err := checkDeclarations(declarations, serviceDescriptor()); err != nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/notification", declarations, serviceDescriptor()); err != nil {
 		return nil, err
 	}
 	return &App{notifications: notifications, caller: caller, images: images, log: log, lifetime: func() time.Duration { return streamLifetime }}, nil

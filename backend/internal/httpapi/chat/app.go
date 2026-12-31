@@ -38,7 +38,7 @@ func NewApp(reads Reads, writes Writes, streams Streams, auth Reauthenticator, c
 	return newApp(declarations, reads, writes, streams, auth, caller, buyers, stores, images, log)
 }
 
-func newApp(table map[string]declaration, reads Reads, writes Writes, streams Streams, auth Reauthenticator, caller rpc.Caller, buyers Buyers, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
+func newApp(table map[string]rpc.SellerAccess, reads Reads, writes Writes, streams Streams, auth Reauthenticator, caller rpc.Caller, buyers Buyers, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
 	switch {
 	case log == nil:
 		return nil, fmt.Errorf("httpapi/chat：需要 logger")
@@ -55,7 +55,7 @@ func newApp(table map[string]declaration, reads Reads, writes Writes, streams St
 	case stores == nil:
 		return nil, fmt.Errorf("httpapi/chat：需要 Stores")
 	}
-	if err := checkDeclarations(table, serviceDescriptor()); err != nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/chat", table, serviceDescriptor()); err != nil {
 		return nil, err
 	}
 	return &App{

@@ -95,6 +95,15 @@ var testAccess = map[string]rpc.Access{
 	procurementv1alpha1connect.SellerProcurementAppServiceDeclineRfqPublicationProcedure:  {Identities: rpc.CallerStore},
 }
 
+func init() {
+	for procedure, declared := range SellerDeclarations() {
+		if access, ok := testAccess[procedure]; ok {
+			access.Seller = declared
+			testAccess[procedure] = access
+		}
+	}
+}
+
 func declared(ctx context.Context, method string) context.Context {
 	procedure := "/hawkr.procurement.v1alpha1.SellerProcurementAppService/" + method
 	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
@@ -115,14 +124,14 @@ func newTestApp(t *testing.T, own bool) (*App, *fakeModule) {
 }
 
 func TestDeclarationsMustMatchTheServiceExactly(t *testing.T) {
-	if err := checkDeclarations(declarations, serviceDescriptor()); err != nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/sellerprocurement", declarations, serviceDescriptor()); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := len(declarations), serviceDescriptor().Methods().Len(); got != want || want != 5 {
 		t.Fatalf("宣告 %d 支、service %d 支，要都是 5", got, want)
 	}
 	for proc := range declarations {
-		short := map[string]seller.Capability{}
+		short := map[string]rpc.SellerAccess{}
 		for k, v := range declarations {
 			if k != proc {
 				short[k] = v
@@ -132,16 +141,16 @@ func TestDeclarationsMustMatchTheServiceExactly(t *testing.T) {
 			t.Errorf("少了 %s 的宣告仍能啟動", proc)
 		}
 	}
-	extra := map[string]seller.Capability{"/hawkr.procurement.v1alpha1.SellerProcurementAppService/Nope": procurement.RequiredSellerCapability}
+	extra := map[string]rpc.SellerAccess{"/hawkr.procurement.v1alpha1.SellerProcurementAppService/Nope": rpc.InModule(procurement.RequiredSellerCapability)}
 	for k, v := range declarations {
 		extra[k] = v
 	}
 	if _, err := newApp(extra, &fakeModule{}, callerFor(fakeStores{}), slog.New(slog.DiscardHandler)); err == nil {
 		t.Error("多出的宣告仍能啟動")
 	}
-	bad := map[string]seller.Capability{}
+	bad := map[string]rpc.SellerAccess{}
 	for k := range declarations {
-		bad[k] = seller.Capability("CAP_NOPE")
+		bad[k] = rpc.InModule("CAP_NOPE")
 	}
 	if _, err := newApp(bad, &fakeModule{}, callerFor(fakeStores{}), slog.New(slog.DiscardHandler)); err == nil {
 		t.Error("不存在的能力仍能啟動")

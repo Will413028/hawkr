@@ -24,9 +24,9 @@ const (
 const AllCallerIdentities = CallerAccount | CallerSession | CallerBuyer | CallerStore | CallerStoreOptional
 
 type Access struct {
-	Identities      CallerIdentity
-	ViewerReadable  bool
-	EntryCapability seller.Capability
+	Identities     CallerIdentity
+	ViewerReadable bool
+	Seller         SellerAccess
 }
 
 type accessKey struct{}
@@ -145,7 +145,7 @@ func (c Caller) StoreOf(ctx context.Context, accountID int64) (seller.Store, err
 	if err != nil {
 		return seller.Store{}, err
 	}
-	return c.lookupStore(ctx, accountID, d.access.EntryCapability)
+	return c.lookupStore(ctx, accountID, d)
 }
 
 func (c Caller) OptionalStore(ctx context.Context) (seller.Store, bool, error) {
@@ -164,7 +164,7 @@ func (c Caller) OptionalStoreOf(ctx context.Context, accountID int64) (seller.St
 	if err != nil {
 		return seller.Store{}, false, err
 	}
-	st, err := c.lookupStore(ctx, accountID, d.access.EntryCapability)
+	st, err := c.lookupStore(ctx, accountID, d)
 	if apperr.KindOf(err) == apperr.KindNotFound {
 		return seller.Store{}, false, nil
 	}
@@ -174,11 +174,15 @@ func (c Caller) OptionalStoreOf(ctx context.Context, accountID int64) (seller.St
 	return st, true, nil
 }
 
-func (c Caller) lookupStore(ctx context.Context, accountID int64, capability seller.Capability) (seller.Store, error) {
-	if capability == "" {
+func (c Caller) lookupStore(ctx context.Context, accountID int64, d declaredAccess) (seller.Store, error) {
+	a := d.access.Seller
+	if !a.Declared() {
+		return seller.Store{}, fmt.Errorf("httpapi/rpc：%s 查了店家，卻沒有賣家能力宣告或豁免", d.procedure)
+	}
+	if a.Exemption != "" || a.Site == CheckedByModule {
 		return c.stores.CurrentStore(ctx, accountID)
 	}
-	return c.stores.ActingStore(ctx, accountID, capability)
+	return c.stores.ActingStore(ctx, accountID, a.Capability)
 }
 
 func NewAccessInterceptor(table map[string]Access) connect.Interceptor {

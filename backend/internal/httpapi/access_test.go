@@ -9,6 +9,7 @@ import (
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/adminauth"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 	cartv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1alpha1"
 	catalogv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
@@ -16,8 +17,11 @@ import (
 	procurementv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	modmoderation "github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	modsocial "github.com/Will413028/hawkr/backend/internal/modules/social"
 )
@@ -44,17 +48,16 @@ func TestEveryIdentifierFieldMustBeClassified(t *testing.T) {
 	}{
 		"漏歸類":     {func(f fields) { delete(f, "order_no") }, "的識別欄位 order_no 沒有歸類"},
 		"多歸類":     {func(f fields) { f["note"] = f["order_no"] }, "歸類了 note，但它不是請求的識別欄位"},
-		"資源不在清單":  {func(f fields) { f["order_no"] = field{"nothing", relationOwned, refusalNotFound} }, "的欄位 order_no 的資源種類"},
-		"關係不合法":   {func(f fields) { f["order_no"] = field{resourceOrder, 0, refusalNotFound} }, "的欄位 order_no 的關係 0 不合法"},
-		"拒絕樣子不合法": {func(f fields) { f["order_no"] = field{resourceOrder, relationOwned, 0} }, "的欄位 order_no 的拒絕樣子 0 不合法"},
-		"擁有卻不拒絕":  {func(f fields) { f["order_no"] = field{resourceOrder, relationOwned, refusalNone} }, "的欄位 order_no 的關係和拒絕樣子矛盾"},
+		"關係不合法":   {func(f fields) { f["order_no"] = field{0, refusalNotFound} }, "的欄位 order_no 的關係 0 不合法"},
+		"拒絕樣子不合法": {func(f fields) { f["order_no"] = field{relationOwned, 0} }, "的欄位 order_no 的拒絕樣子 0 不合法"},
+		"擁有卻不拒絕":  {func(f fields) { f["order_no"] = field{relationOwned, refusalNone} }, "的欄位 order_no 的關係和拒絕樣子矛盾"},
 	} {
 		table := maps.Clone(customerProcedures)
 		p := table[name]
 		p.fields = maps.Clone(p.fields)
 		c.change(p.fields)
 		table[name] = p
-		if err := checkProcedureTable("t", table, allCapabilities(), descriptors); err == nil || !strings.Contains(err.Error(), name+" "+c.want) {
+		if err := checkProcedureTable("t", table, sellerDeclarations(), descriptors); err == nil || !strings.Contains(err.Error(), name+" "+c.want) {
 			t.Errorf("%s：%v", what, err)
 		}
 	}
@@ -72,7 +75,7 @@ func TestAReportTargetIsClassifiedForEverySubjectKind(t *testing.T) {
 	delete(bySubject, commonv1alpha1.SubjectKind_SUBJECT_KIND_CHAT_MESSAGE)
 	p.subjects = map[string]subjects{"target.id": bySubject}
 	table[name] = p
-	err := checkProcedureTable("t", table, allCapabilities(), customerDescriptorsForTest(t))
+	err := checkProcedureTable("t", table, sellerDeclarations(), customerDescriptorsForTest(t))
 	if err == nil || !strings.Contains(err.Error(), name+" 的欄位 target.id 沒有歸類 SUBJECT_KIND_CHAT_MESSAGE") {
 		t.Errorf("%v", err)
 	}
@@ -107,7 +110,7 @@ func TestACapabilityRequiresAStoreIdentity(t *testing.T) {
 		p := table[name]
 		p.identities &^= storeIdentities
 		table[name] = p
-		if err := checkProcedureTable("t", table, allCapabilities(), descriptors); err == nil || !strings.Contains(err.Error(), name+" 宣告了賣家能力，可用身分卻沒有店家") {
+		if err := checkProcedureTable("t", table, sellerDeclarations(), descriptors); err == nil || !strings.Contains(err.Error(), name+" 宣告了賣家能力，可用身分卻沒有店家") {
 			t.Errorf("%s：%v", name, err)
 		}
 	}
@@ -119,28 +122,97 @@ func TestNoSideEffectsMethodsMustBeDeclaredAsReads(t *testing.T) {
 	p := table[procGetProfile]
 	p.effect = EffectSelfService
 	table[procGetProfile] = p
-	if err := checkProcedureTable("t", table, allCapabilities(), descriptors); err == nil || !strings.Contains(err.Error(), procGetProfile+" 的 proto 標了 NO_SIDE_EFFECTS") {
+	if err := checkProcedureTable("t", table, sellerDeclarations(), descriptors); err == nil || !strings.Contains(err.Error(), procGetProfile+" 的 proto 標了 NO_SIDE_EFFECTS") {
 		t.Errorf("%v", err)
 	}
 }
 
-func TestEntryCapabilitiesAreOnlyForHandlersThatCheckAtEntry(t *testing.T) {
-	access := accessTable(customerProcedures, entryCapabilities())
-	for name, want := range map[string]seller.Capability{
-		"/hawkr.coupon.v1alpha1.CouponAppService/CreateCampaign":             seller.CapMarketing,
-		"/hawkr.catalog.v1alpha1.SellerCatalogAppService/CreateProduct":      seller.CapProductManage,
-		"/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder":              seller.CapOrderFulfill,
-		"/hawkr.ordering.v1alpha1.OrderingAppService/CancelSellerOrder":      seller.CapOrderContract,
-		"/hawkr.chat.v1alpha1.ChatAppService/SendMessage":                    "",
-		"/hawkr.crm.v1alpha1.CrmAppService/ListTags":                         "",
-		"/hawkr.imageai.v1alpha1.ImageAiAppService/TransformImage":           "",
-		"/hawkr.ordering.v1alpha1.OrderingAppService/RevealRecipientContact": "",
+func TestEveryDeclarationSaysWhereTheCapabilityIsChecked(t *testing.T) {
+	access := accessTable(customerProcedures, sellerDeclarations())
+	for name, want := range map[string]rpc.SellerAccess{
+		"/hawkr.coupon.v1alpha1.CouponAppService/CreateCampaign":        rpc.AtResolver(seller.CapMarketing),
+		"/hawkr.catalog.v1alpha1.SellerCatalogAppService/CreateProduct": rpc.AtResolver(seller.CapProductManage),
+		"/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder":         rpc.AtResolver(seller.CapOrderFulfill),
+		"/hawkr.ordering.v1alpha1.OrderingAppService/CancelSellerOrder": rpc.AtResolver(seller.CapOrderContract),
+		"/hawkr.chat.v1alpha1.ChatAppService/SendMessage":               rpc.InModule(seller.CapChatSend),
+		"/hawkr.crm.v1alpha1.CrmAppService/ListTags":                    rpc.InModule(seller.CapMarketing),
+		"/hawkr.seller.v1alpha1.SellerAppService/GetMyStore":            rpc.AtInterceptor(seller.CapAccountSelfRead),
 	} {
-		if got := access[name].EntryCapability; got != want {
-			t.Errorf("%s 的進入點能力 = %q，預期 %q", name, got, want)
+		if got := access[name].Seller; got != want {
+			t.Errorf("%s 的宣告 = %+v，預期 %+v", name, got, want)
+		}
+	}
+	for _, name := range []string{
+		"/hawkr.imageai.v1alpha1.ImageAiAppService/TransformImage",
+		"/hawkr.ordering.v1alpha1.OrderingAppService/RevealRecipientContact",
+		"/hawkr.social.v1alpha1.SocialPublicService/GetPost",
+		"/hawkr.seller.v1alpha1.SellerPublicService/RecordProductView",
+	} {
+		if got := access[name].Seller; got.Capability != "" || got.Exemption == "" {
+			t.Errorf("%s 的宣告 = %+v，預期豁免", name, got)
 		}
 	}
 	if got := access["/hawkr.buyer.v1alpha1.BuyerAppService/GetAddress"].Identities; got != rpc.CallerBuyer {
 		t.Errorf("GetAddress 的身分 = %d", got)
+	}
+}
+
+func TestEveryStoreIdentityNeedsASellerDeclaration(t *testing.T) {
+	descriptors := customerDescriptorsForTest(t)
+	all := sellerDeclarations()
+	stores := 0
+	for name, p := range customerProcedures {
+		if p.identities&storeIdentities == 0 {
+			continue
+		}
+		stores++
+		short := maps.Clone(all)
+		delete(short, name)
+		if err := checkProcedureTable("t", customerProcedures, short, descriptors); err == nil || !strings.Contains(err.Error(), name+" 的可用身分含店家，卻沒有賣家能力宣告或豁免") {
+			t.Errorf("缺 %s 的賣家宣告卻通過了檢查：%v", name, err)
+		}
+	}
+	if stores == 0 {
+		t.Fatal("沒有任何含店家身分的方法")
+	}
+}
+
+func TestEveryCustomerFileRouteIsDeclaredAndEveryDeclarationHasARoute(t *testing.T) {
+	routes := fileRoutes(Deps{Ordering: &ordering.Module{}, Buyer: &buyer.Module{}, Seller: &seller.Module{}, Media: &media.Module{}, Logger: slog.New(slog.DiscardHandler)})
+	var customer []string
+	for _, route := range routes {
+		if adminauth.IsAdminFileRoute(route.pattern) {
+			continue
+		}
+		customer = append(customer, route.pattern)
+		if err := checkFileRoute(route.pattern, route.customer); err != nil {
+			t.Error(err)
+		}
+	}
+	slices.Sort(customer)
+	if want := slices.Sorted(maps.Keys(customerFileRoutes)); !slices.Equal(customer, want) {
+		t.Fatalf("顧客檔案路由 = %q，宣告 = %q", customer, want)
+	}
+}
+
+func TestNotIdentifierNamesMustExistInARequest(t *testing.T) {
+	descriptors := customerDescriptorsForTest(t)
+	if stale := staleNotIdentifiers(descriptors); len(stale) != 0 {
+		t.Fatal(stale)
+	}
+	if stale := staleNotIdentifiers(nil); len(stale) != len(notIdentifierNames) {
+		t.Fatalf("清單裡不存在的項目要全部回報：%q", stale)
+	}
+}
+
+func TestIdentifierSuffixesAreClassifiedOrListed(t *testing.T) {
+	descriptors := customerDescriptorsForTest(t)
+	const name = "/hawkr.seller.v1alpha1.SellerPublicService/GetStore"
+	table := maps.Clone(customerProcedures)
+	p := table[name]
+	p.fields = nil
+	table[name] = p
+	if err := checkProcedureTable("t", table, sellerDeclarations(), descriptors); err == nil || !strings.Contains(err.Error(), name+" 的識別欄位 store_code 沒有歸類") {
+		t.Fatalf("store_code 沒歸類卻通過了檢查：%v", err)
 	}
 }

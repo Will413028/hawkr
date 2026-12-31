@@ -239,11 +239,20 @@ func (f *fakeStores) CurrentStore(context.Context, int64) (seller.Store, error) 
 var testAccess = map[string]rpc.Access{
 	couponv1alpha1connect.CouponAppServiceClaimCouponProcedure:               {Identities: rpc.CallerBuyer},
 	couponv1alpha1connect.CouponAppServiceListMyVouchersProcedure:            {Identities: rpc.CallerBuyer},
-	couponv1alpha1connect.CouponAppServiceCreateCampaignProcedure:            {Identities: rpc.CallerBuyer | rpc.CallerStore, EntryCapability: seller.CapMarketing},
-	couponv1alpha1connect.CouponAppServiceListCampaignsProcedure:             {Identities: rpc.CallerStore, EntryCapability: seller.CapContentContract},
-	couponv1alpha1connect.CouponAppServiceGetCampaignProcedure:               {Identities: rpc.CallerStore, EntryCapability: seller.CapContentContract},
-	couponv1alpha1connect.CouponAppServiceEndCampaignProcedure:               {Identities: rpc.CallerStore, EntryCapability: seller.CapContentContract},
+	couponv1alpha1connect.CouponAppServiceCreateCampaignProcedure:            {Identities: rpc.CallerBuyer | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapMarketing)},
+	couponv1alpha1connect.CouponAppServiceListCampaignsProcedure:             {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapContentContract)},
+	couponv1alpha1connect.CouponAppServiceGetCampaignProcedure:               {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapContentContract)},
+	couponv1alpha1connect.CouponAppServiceEndCampaignProcedure:               {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapContentContract)},
 	couponv1alpha1connect.CouponPublicServiceListClaimableCampaignsProcedure: {Identities: rpc.CallerBuyer, ViewerReadable: true},
+}
+
+func init() {
+	for procedure, declared := range SellerDeclarations() {
+		if access, ok := testAccess[procedure]; ok {
+			access.Seller = declared
+			testAccess[procedure] = access
+		}
+	}
 }
 
 func declared(ctx context.Context, method string) context.Context {
@@ -252,7 +261,7 @@ func declared(ctx context.Context, method string) context.Context {
 }
 
 func tableAccess(ctx context.Context, procedure string) context.Context {
-	return rpc.WithAccess(ctx, procedure, rpc.Access{Identities: rpc.CallerStore, EntryCapability: Capabilities()[procedure]})
+	return rpc.WithAccess(ctx, procedure, rpc.Access{Identities: rpc.CallerStore, Seller: SellerDeclarations()[procedure]})
 }
 
 func declaredPublic(ctx context.Context) context.Context {
@@ -314,7 +323,7 @@ func TestDeclarationsMatchTheServiceAndDriveTheCapabilityCheck(t *testing.T) {
 	if _, err := r.app.caller.Store(declared(signedIn(), "ClaimCoupon")); err == nil {
 		t.Fatal("買家方法沒有宣告能力，不能取店家")
 	}
-	missing := map[string]declaration{}
+	missing := map[string]rpc.SellerAccess{}
 	for k, v := range declarations {
 		missing[k] = v
 	}

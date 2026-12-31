@@ -14,3 +14,12 @@ var testAccess = map[string]rpc.Access{
 	"/hawkr.moderation.v1alpha1.ModerationAppService/SubmitEnforcementAppeal": {Identities: rpc.CallerAccount | rpc.CallerBuyer},
 	"/hawkr.moderation.v1alpha1.ModerationAppService/SubmitReport":            {Identities: rpc.CallerAccount | rpc.CallerBuyer | rpc.CallerStoreOptional},
 }
+
+func init() {
+	for procedure, declared := range SellerDeclarations() {
+		if access, ok := testAccess[procedure]; ok {
+			access.Seller = declared
+			testAccess[procedure] = access
+		}
+	}
+}

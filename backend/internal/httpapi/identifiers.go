@@ -13,6 +13,10 @@ var identifierNames = []string{"id", "ids", "token"}
 
 var identifierSuffixes = []string{"_id", "_ids", "_no", "_nos", "_token", "_tokens", "_handle"}
 
+var textIdentifierSuffixes = []string{"_code", "_codes", "_key", "_keys", "_ref", "_refs"}
+
+var notIdentifierNames = []string{"currency_code", "idempotency_key", "postal_code", "reason_code", "region_code"}
+
 const paginationField = "page_token"
 
 var idempotencyKeyNames = []string{"request_id", "client_request_id"}
@@ -60,13 +64,15 @@ func isIdentifierField(field protoreflect.FieldDescriptor) bool {
 		return true
 	}
 	name := string(field.Name())
-	if name == paginationField || isIdempotencyKey(field) {
+	if name == paginationField || isIdempotencyKey(field) || slices.Contains(notIdentifierNames, name) {
 		return false
 	}
 	if slices.Contains(identifierNames, name) {
 		return true
 	}
-	return slices.ContainsFunc(identifierSuffixes, func(suffix string) bool { return strings.HasSuffix(name, suffix) })
+	suffixed := func(suffix string) bool { return strings.HasSuffix(name, suffix) }
+	return slices.ContainsFunc(identifierSuffixes, suffixed) ||
+		field.Kind() == protoreflect.StringKind && slices.ContainsFunc(textIdentifierSuffixes, suffixed)
 }
 
 func isOutputOnly(field protoreflect.FieldDescriptor) bool {
@@ -80,4 +86,43 @@ func isIdempotencyKey(field protoreflect.FieldDescriptor) bool {
 	}
 	info, _ := proto.GetExtension(field.Options(), annotations.E_FieldInfo).(*annotations.FieldInfo)
 	return info.GetFormat() == annotations.FieldInfo_UUID4
+}
+
+func staleNotIdentifiers(descriptors []protoreflect.ServiceDescriptor) []string {
+	seen := map[string]bool{}
+	visited := map[protoreflect.FullName]bool{}
+	var walk func(protoreflect.MessageDescriptor)
+	walk = func(message protoreflect.MessageDescriptor) {
+		if visited[message.FullName()] {
+			return
+		}
+		visited[message.FullName()] = true
+		fields := message.Fields()
+		for i := range fields.Len() {
+			field := fields.Get(i)
+			if isOutputOnly(field) {
+				continue
+			}
+			seen[string(field.Name())] = true
+			if field.IsMap() {
+				field = field.MapValue()
+			}
+			if field.Kind() == protoreflect.MessageKind || field.Kind() == protoreflect.GroupKind {
+				walk(field.Message())
+			}
+		}
+	}
+	for _, svc := range descriptors {
+		methods := svc.Methods()
+		for i := range methods.Len() {
+			walk(methods.Get(i).Input())
+		}
+	}
+	var out []string
+	for _, name := range notIdentifierNames {
+		if !seen[name] {
+			out = append(out, "不是識別碼的清單列了請求裡沒有的欄位 "+name)
+		}
+	}
+	return out
 }

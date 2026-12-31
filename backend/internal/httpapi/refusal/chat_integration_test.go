@@ -30,6 +30,7 @@ func chatCases() map[string]caseSetup {
 		key(chatApp, "SendMessage", "content.image_staged_token"):        sendImageCase,
 		key(chatApp, "SendMessage", "conversation_id"):                   sendMessageCase,
 		key(chatApp, "SendMessageToBuyer", "content.image_staged_token"): sendImageToBuyerCase,
+		key(chatApp, "SendMessageToBuyer", "buyer_id"):                   sendMessageToBuyerCase,
 		key(chatApp, "SendMessageToStore", "content.image_staged_token"): sendImageToStoreCase,
 		key(chatApp, "StreamEvents", "cursors"):                          streamEventsCase,
 		key(chatApp, "StreamStoreEvents", "cursors"):                     streamStoreEventsCase,
@@ -171,6 +172,25 @@ func sendImageToBuyerCase(t *testing.T, w *world) probe {
 	return tokenProbe(w.chatImage(t, a), w.conversationsOf(a.store, b.store),
 		func(sent string) (proto.Message, error) { return send(a, buyerA, sent) },
 		func(sent string) (proto.Message, error) { return send(b, buyerB, sent) })
+}
+
+func sendMessageToBuyerCase(t *testing.T, w *world) probe {
+	buyer, a, b := w.customer(t), w.merchant(t), w.merchant(t)
+	c := w.talk(t, buyer, a)
+	send := func(who actor, buyerID string) (proto.Message, error) {
+		return reply(w.chat.SendMessageToBuyer(context.Background(), as(who, &pb.SendMessageToBuyerRequest{BuyerId: buyerID, RequestId: newUUID(), Content: text("插話")})))
+	}
+	id := strconv.FormatInt(buyer.buyer, 10)
+	return probe{
+		target: id, absent: missingNumber,
+		as: func(_ *testing.T, sent string) (proto.Message, error) { return send(b, sent) },
+		owner: func(t *testing.T) {
+			_, err := send(a, id)
+			succeeds(t, err)
+		},
+		snapshot: w.conversationsOf(a.store, b.store),
+		secrets:  []string{c.conversation, c.question, c.answer},
+	}
 }
 
 func storeConversationByBuyerCase(t *testing.T, w *world) probe {

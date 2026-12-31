@@ -283,16 +283,16 @@ func (a *fakeActing) CurrentStore(context.Context, int64) (seller.Store, error) 
 }
 
 var testAccess = map[string]rpc.Access{
-	catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure:       {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
-	catalogv1alpha1connect.SellerCatalogAppServiceGetMyProductProcedure:         {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
-	catalogv1alpha1connect.SellerCatalogAppServiceCountMyProductsProcedure:      {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
-	catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure:        {Identities: rpc.CallerAccount | rpc.CallerStore, EntryCapability: seller.CapProductManage},
-	catalogv1alpha1connect.SellerCatalogAppServiceUpdateProductProcedure:        {Identities: rpc.CallerAccount | rpc.CallerStore, EntryCapability: seller.CapProductManage},
-	catalogv1alpha1connect.SellerCatalogAppServiceSetProductStatusProcedure:     {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
-	catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure:        {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
-	catalogv1alpha1connect.SellerCatalogAppServiceAdjustStockProcedure:          {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
-	catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure:             {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
-	catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
+	catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure:       {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1alpha1connect.SellerCatalogAppServiceGetMyProductProcedure:         {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1alpha1connect.SellerCatalogAppServiceCountMyProductsProcedure:      {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure:        {Identities: rpc.CallerAccount | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1alpha1connect.SellerCatalogAppServiceUpdateProductProcedure:        {Identities: rpc.CallerAccount | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1alpha1connect.SellerCatalogAppServiceSetProductStatusProcedure:     {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure:        {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1alpha1connect.SellerCatalogAppServiceAdjustStockProcedure:          {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure:             {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
 }
 
 func declared(ctx context.Context, method string) context.Context {
@@ -441,7 +441,7 @@ func TestSellerMethodsStopBeforeTheModuleWhenTheStoreCannotBeResolved(t *testing
 
 func TestDeclarationsMatchTheService(t *testing.T) {
 	t.Parallel()
-	if err := checkDeclarations(declarations, serviceDescriptor()); err != nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/catalog", declarations, serviceDescriptor()); err != nil {
 		t.Fatal(err)
 	}
 	for procedure := range declarations {
@@ -451,7 +451,7 @@ func TestDeclarationsMatchTheService(t *testing.T) {
 				table[k] = v
 			}
 		}
-		if err := checkDeclarations(table, serviceDescriptor()); err == nil {
+		if err := rpc.CheckSellerDeclarations("httpapi/catalog", table, serviceDescriptor()); err == nil {
 			t.Fatalf("缺 %s 的宣告要不能啟動", procedure)
 		}
 	}
@@ -459,19 +459,19 @@ func TestDeclarationsMatchTheService(t *testing.T) {
 	for k, v := range declarations {
 		extra[k] = v
 	}
-	if err := checkDeclarations(extra, serviceDescriptor()); err == nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/catalog", extra, serviceDescriptor()); err == nil {
 		t.Fatal("多一個不存在方法的宣告要不能啟動")
 	}
 	bad := map[string]declaration{}
 	for k, v := range declarations {
 		bad[k] = v
 	}
-	bad[catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure] = declaration{capability: "CAP_NOPE", delegated: productRead}
-	if err := checkDeclarations(bad, serviceDescriptor()); err == nil {
+	bad[catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure] = declaration{SellerAccess: rpc.AtResolver("CAP_NOPE"), delegated: productRead}
+	if err := rpc.CheckSellerDeclarations("httpapi/catalog", bad, serviceDescriptor()); err == nil {
 		t.Fatal("不存在的能力要不能啟動")
 	}
-	bad[catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure] = declaration{capability: seller.CapProductManage, delegated: productMethod("products.nope", moddelegation.AuditProductStockSet)}
-	if err := checkDeclarations(bad, serviceDescriptor()); err == nil {
+	bad[catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure] = declaration{SellerAccess: rpc.AtResolver(seller.CapProductManage), delegated: productMethod("products.nope", moddelegation.AuditProductStockSet)}
+	if err := rpc.CheckSellerDeclarations("httpapi/catalog", bad, serviceDescriptor()); err == nil {
 		t.Fatal("不存在的代行能力要不能啟動")
 	}
 	r := newRig(t)

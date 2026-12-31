@@ -45,8 +45,8 @@ func (s fakeStores) CurrentStore(context.Context, int64) (seller.Store, error) {
 }
 
 var testAccess = map[string]rpc.Access{
-	delegationv1alpha1connect.DelegationAppServiceListMyDelegationSessionsProcedure: {Identities: rpc.CallerStore, EntryCapability: seller.CapAccountSelfRead},
-	delegationv1alpha1connect.DelegationAppServiceListMyDelegationActionsProcedure:  {Identities: rpc.CallerStore, EntryCapability: seller.CapAccountSelfRead},
+	delegationv1alpha1connect.DelegationAppServiceListMyDelegationSessionsProcedure: {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapAccountSelfRead)},
+	delegationv1alpha1connect.DelegationAppServiceListMyDelegationActionsProcedure:  {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapAccountSelfRead)},
 }
 
 func declaredActivity(ctx context.Context, method string) context.Context {

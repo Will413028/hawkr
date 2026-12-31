@@ -65,9 +65,9 @@ func newDelegatedShipping(t *testing.T) *delegatedShipping {
 	w.must(err)
 	path, handler := orderingv1alpha1connect.NewOrderingAppServiceHandler(app,
 		connect.WithInterceptors(rpc.NewAccessInterceptor(map[string]rpc.Access{
-			orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure:         {Identities: rpc.CallerAccount | rpc.CallerStore, EntryCapability: seller.CapOrderFulfill},
-			orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure: {Identities: rpc.CallerAccount | rpc.CallerStore, EntryCapability: seller.CapOrderContract},
-			orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure: {Identities: rpc.CallerAccount | rpc.CallerStore, EntryCapability: seller.CapOrderContract},
+			orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure:         {Identities: rpc.CallerAccount | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapOrderFulfill)},
+			orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure: {Identities: rpc.CallerAccount | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapOrderContract)},
+			orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure: {Identities: rpc.CallerAccount | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapOrderContract)},
 		}), rpc.NewInterceptor(log, httpordering.DelegatedDeclaration.Procedures()...), interceptor))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)

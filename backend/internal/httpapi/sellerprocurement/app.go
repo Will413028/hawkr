@@ -14,7 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/procurementwire"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/requestid"
 )
 
@@ -44,14 +43,14 @@ func NewApp(m Module, caller rpc.Caller, images rpc.Images, log *slog.Logger) (*
 	return app, nil
 }
 
-func newApp(table map[string]seller.Capability, m Module, caller rpc.Caller, log *slog.Logger) (*App, error) {
+func newApp(table map[string]rpc.SellerAccess, m Module, caller rpc.Caller, log *slog.Logger) (*App, error) {
 	switch {
 	case log == nil:
 		return nil, fmt.Errorf("httpapi/sellerprocurement：需要 logger")
 	case m == nil:
 		return nil, fmt.Errorf("httpapi/sellerprocurement：需要 Module")
 	}
-	if err := checkDeclarations(table, serviceDescriptor()); err != nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/sellerprocurement", table, serviceDescriptor()); err != nil {
 		return nil, err
 	}
 	return &App{m: m, caller: caller, log: log}, nil

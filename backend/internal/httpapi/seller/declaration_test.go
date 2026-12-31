@@ -23,7 +23,7 @@ import (
 
 func TestDeclarationsMatchTheServiceDescriptor(t *testing.T) {
 	svc := serviceDescriptor()
-	if err := checkDeclarations(declarations, svc); err != nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/seller", declarations, svc); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := NewInterceptor(nil, &limiterFake{}); err != nil {
@@ -36,14 +36,14 @@ func TestDeclarationsMatchTheServiceDescriptor(t *testing.T) {
 	for procedure := range declarations {
 		table := maps.Clone(declarations)
 		delete(table, procedure)
-		if err := checkDeclarations(table, svc); err == nil || !strings.Contains(err.Error(), procedure+" 沒有授權宣告") {
+		if err := rpc.CheckSellerDeclarations("httpapi/seller", table, svc); err == nil || !strings.Contains(err.Error(), procedure+" 沒有授權宣告") {
 			t.Errorf("移除 %s 的宣告：err=%v", procedure, err)
 		}
 	}
 
 	stale := maps.Clone(declarations)
 	stale["/hawkr.seller.v1alpha1.SellerAppService/NoSuchMethod"] = requires(model.CapStorefrontWrite)
-	if err := checkDeclarations(stale, svc); err == nil || !strings.Contains(err.Error(), "NoSuchMethod 有宣告，但 service 沒有這個方法") {
+	if err := rpc.CheckSellerDeclarations("httpapi/seller", stale, svc); err == nil || !strings.Contains(err.Error(), "NoSuchMethod 有宣告，但 service 沒有這個方法") {
 		t.Errorf("多出不存在的方法：err=%v", err)
 	}
 }
@@ -53,14 +53,14 @@ func TestEachDeclarationIsExactlyOneCapabilityOrAnExemption(t *testing.T) {
 	procedure := sellerv1alpha1connect.SellerAppServiceGetMyStoreProcedure
 	for name, d := range map[string]declaration{
 		"空宣告":     {},
-		"能力又豁免":   {capability: model.CapAccountSelfRead, exemptReason: "理由"},
+		"能力又豁免":   {SellerAccess: rpc.SellerAccess{Capability: model.CapAccountSelfRead, Exemption: "理由"}},
 		"不存在的能力":  requires("CAP_NO_SUCH"),
 		"店家的狀態":   requires(model.CapPublicListing),
 		"沒有理由的豁免": exempt(""),
 	} {
 		table := maps.Clone(declarations)
 		table[procedure] = d
-		if err := checkDeclarations(table, svc); err == nil {
+		if err := rpc.CheckSellerDeclarations("httpapi/seller", table, svc); err == nil {
 			t.Errorf("%s 通過了檢查", name)
 		}
 	}
@@ -124,7 +124,7 @@ func declared(ctx context.Context, method string) context.Context {
 }
 
 func declaredView(ctx context.Context) context.Context {
-	return rpc.WithAccess(ctx, sellerv1alpha1connect.SellerPublicServiceRecordProductViewProcedure, rpc.Access{Identities: rpc.CallerAccount | rpc.CallerStoreOptional, ViewerReadable: true})
+	return rpc.WithAccess(ctx, sellerv1alpha1connect.SellerPublicServiceRecordProductViewProcedure, rpc.Access{Identities: rpc.CallerAccount | rpc.CallerStoreOptional, ViewerReadable: true, Seller: SellerDeclarations()[sellerv1alpha1connect.SellerPublicServiceRecordProductViewProcedure]})
 }
 
 func accountContext(id int64) context.Context {
@@ -150,13 +150,13 @@ func TestInterceptorEnforcesEachDeclaration(t *testing.T) {
 			if _, err := i.WrapUnary(next)(accountContext(7), fakeRequest{procedure: procedure}); err != nil {
 				t.Fatal(err)
 			}
-			if d.exemptReason != "" {
+			if d.Exemption != "" {
 				if len(acting.calls) != 0 || seen != nil {
 					t.Fatalf("豁免的方法查了店家：calls=%v store=%v", acting.calls, seen)
 				}
 				return
 			}
-			if !slices.Equal(acting.calls, []model.Capability{d.capability}) || seen == nil || seen.StoreID != 11 || seen.AccountID != 7 {
+			if !slices.Equal(acting.calls, []model.Capability{d.Capability}) || seen == nil || seen.StoreID != 11 || seen.AccountID != 7 {
 				t.Fatalf("calls=%v store=%v", acting.calls, seen)
 			}
 		})
@@ -209,7 +209,7 @@ func TestLimitedDeclarationsNeedALimiterAndPositiveQuotas(t *testing.T) {
 	} {
 		table := maps.Clone(declarations)
 		table[sellerv1alpha1connect.SellerAppServiceSubmitKYCProcedure] = d
-		if err := checkDeclarations(table, svc); err == nil {
+		if err := rpc.CheckSellerDeclarations("httpapi/seller", table, svc); err == nil {
 			t.Errorf("%s 通過了檢查", name)
 		}
 	}
@@ -274,7 +274,7 @@ func TestAppealMethodsAreExemptFromTheSellerRoleAndTheStore(t *testing.T) {
 		sellerv1alpha1connect.SellerAppServiceRequestRemediationProcedure,
 	} {
 		d, ok := declarations[procedure]
-		if !ok || d.exemptReason == "" || d.capability != "" {
+		if !ok || d.Exemption == "" || d.Capability != "" {
 			t.Errorf("%s 的宣告 = %+v，預期豁免", procedure, d)
 			continue
 		}

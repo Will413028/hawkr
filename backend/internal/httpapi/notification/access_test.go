@@ -18,9 +18,9 @@ var testAccess = withDeclaredCapabilities(map[string]rpc.Access{
 })
 
 func withDeclaredCapabilities(table map[string]rpc.Access) map[string]rpc.Access {
-	for procedure, capability := range Capabilities() {
+	for procedure, declared := range SellerDeclarations() {
 		access := table[procedure]
-		access.EntryCapability = capability
+		access.Seller = declared
 		table[procedure] = access
 	}
 	return table

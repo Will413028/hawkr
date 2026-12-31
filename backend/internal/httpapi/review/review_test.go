@@ -683,14 +683,14 @@ func TestReplyReviewOfAHiddenReviewByANonOwnerIsNotFoundAndNeverReachesTheModule
 
 func TestReplyReviewIsCheckedAgainstTheModulesMarketingCapability(t *testing.T) {
 	declared := declarations[reviewv1alpha1connect.ReviewAppServiceReplyReviewProcedure]
-	if declared.capability != seller.CapMarketing {
-		t.Fatalf("宣告的能力 = %q", declared.capability)
+	if declared.Capability != seller.CapMarketing {
+		t.Fatalf("宣告的能力 = %q", declared.Capability)
 	}
 	suspended := ownStore()
 	suspended.Status = seller.Active
 	suspended.Sanctions = seller.SanctionedBy(seller.EffectiveRestriction{SourceID: uuid.NewV7()})
 	suspended.Conditions = seller.Conditions{Derived: true, Active: true, NotClosing: true, KYCApproved: true, TransfersActive: true, StoreName: true, Logo: true, Address: true}
-	wantBlocked := seller.Authorize(uitext.ZhTW, *suspended, declared.capability) != nil
+	wantBlocked := seller.Authorize(uitext.ZhTW, *suspended, declared.Capability) != nil
 	h, err := NewApp(&fakeReads{one: sampleReview(1)}, moduleWrites{&review.Module{}}, rpc.NewCaller(&fakeBuyers{}, fakeStores{own: suspended}), &fakeBuyers{}, fakeStores{own: suspended}, &fakeProducts{}, images(t), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -891,41 +891,41 @@ func TestListOwnStoreReviewsWithoutAStoreIsNotFound(t *testing.T) {
 
 func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 	svc := serviceDescriptor()
-	if err := checkDeclarations(declarations, svc); err != nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/review", declarations, svc); err != nil {
 		t.Fatal(err)
 	}
 	for procedure := range declarations {
-		short := make(map[string]declaration, len(declarations))
+		short := make(map[string]rpc.SellerAccess, len(declarations))
 		for k, v := range declarations {
 			if k != procedure {
 				short[k] = v
 			}
 		}
-		if err := checkDeclarations(short, svc); err == nil {
+		if err := rpc.CheckSellerDeclarations("httpapi/review", short, svc); err == nil {
 			t.Errorf("缺 %s 的宣告卻通過了檢查", procedure)
 		}
 		if _, err := newApp(short, &fakeReads{}, &fakeWrites{}, rpc.NewCaller(&fakeBuyers{}, fakeStores{}), &fakeBuyers{}, fakeStores{}, &fakeProducts{}, images(t), slog.New(slog.DiscardHandler)); err == nil {
 			t.Errorf("缺 %s 的宣告表要不能啟動", procedure)
 		}
 	}
-	extra := map[string]declaration{"/hawkr.review.v1alpha1.ReviewAppService/Nope": exempt("x")}
+	extra := map[string]rpc.SellerAccess{"/hawkr.review.v1alpha1.ReviewAppService/Nope": rpc.Exempt("x")}
 	for k, v := range declarations {
 		extra[k] = v
 	}
-	if err := checkDeclarations(extra, svc); err == nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/review", extra, svc); err == nil {
 		t.Error("多一個指向不存在方法的宣告卻通過了檢查")
 	}
-	for name, d := range map[string]declaration{
+	for name, d := range map[string]rpc.SellerAccess{
 		"兩者皆無":   {},
-		"兩者皆有":   {capability: seller.CapMarketing, exemptReason: "x"},
-		"不存在的能力": requires("CAP_NOPE"),
+		"兩者皆有":   {Capability: seller.CapMarketing, Exemption: "x"},
+		"不存在的能力": rpc.InModule("CAP_NOPE"),
 	} {
-		bad := map[string]declaration{}
+		bad := map[string]rpc.SellerAccess{}
 		for k, v := range declarations {
 			bad[k] = v
 		}
 		bad[reviewv1alpha1connect.ReviewAppServiceReplyReviewProcedure] = d
-		if err := checkDeclarations(bad, svc); err == nil {
+		if err := rpc.CheckSellerDeclarations("httpapi/review", bad, svc); err == nil {
 			t.Errorf("%s 的宣告通過了檢查", name)
 		}
 	}

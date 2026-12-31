@@ -5,10 +5,6 @@ import (
 	"strings"
 
 	commonv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
 const (
@@ -19,6 +15,7 @@ const (
 	RefusedSilentlyIgnored  = "silently_ignored"
 	RefusedInvalidReference = "invalid_reference"
 	RefusedUnavailable      = "unavailable"
+	RefusedStaleRevision    = "stale_revision"
 )
 
 var refusalNames = map[refusal]string{
@@ -29,6 +26,7 @@ var refusalNames = map[refusal]string{
 	refusalSilentlyIgnored:   RefusedSilentlyIgnored,
 	refusalInvalidReference:  RefusedInvalidReference,
 	refusalUnavailable:       RefusedUnavailable,
+	refusalStaleRevision:     RefusedStaleRevision,
 }
 
 var identifiesSomeone = []relation{relationOwned, relationParticipant, relationCounterparty, relationCredential}
@@ -56,12 +54,9 @@ func RefusalFields() []RefusalField {
 			}
 		}
 	}
-	for _, route := range fileRoutes(Deps{Ordering: &ordering.Module{}, Buyer: &buyer.Module{}, Seller: &seller.Module{}, Media: &media.Module{}}) {
-		if route.customer == nil {
-			continue
-		}
-		for path, f := range route.customer.fields {
-			add(route.pattern, path, f)
+	for pattern, d := range customerFileRoutes {
+		for path, f := range d.fields {
+			add(pattern, path, f)
 		}
 	}
 	slices.SortFunc(out, func(a, b RefusalField) int {

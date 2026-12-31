@@ -76,7 +76,7 @@
       "id": "customer-file-routes-lose-their-declaration",
       "stack": "go",
       "file": "backend/internal/httpapi/server.go",
-      "old": "handler = withFileAccess(f.pattern, accessOf(*f.customer, f.capability), handler)",
+      "old": "handler = withFileAccess(f.pattern, f.customer.access(), handler)",
       "new": "_ = withFileAccess",
       "test": "internal/httpapi ^TestCustomerFileRoutesReceiveTheirDeclarationAndBackOfficeRoutesDoNot$",
       "why": "檔案路由的 handler 拿不到宣告"
@@ -84,9 +84,9 @@
     {
       "id": "evidence-route-loses-its-capability",
       "stack": "go",
-      "file": "backend/internal/httpapi/server.go",
-      "old": "capability: seller.CapOrderFulfill,\n",
-      "new": "",
+      "file": "backend/internal/httpapi/procedures.go",
+      "old": "seller: rpc.AtResolver(seller.CapOrderFulfill), ",
+      "new": "seller: rpc.InModule(seller.CapOrderFulfill), ",
       "test": "internal/httpapi ^TestEvidenceFileRouteAsksForTheStoreWithOrderFulfillment$",
       "why": "訂單佐證的檔案路由少掉能力檢查"
     },
@@ -94,17 +94,17 @@
       "id": "admin-file-route-may-carry-a-capability",
       "stack": "go",
       "file": "backend/internal/httpapi/access.go",
-      "old": "case admin && capability != \"\":",
-      "new": "case admin && capability != \"\" && p != nil:",
+      "old": "case admin && d != nil:",
+      "new": "case admin && d != nil && d.identities == 0:",
       "test": "internal/httpapi ^TestFileRoutesMustDeclareWhoMayCall$",
-      "why": "後台檔案路由可以帶賣家能力"
+      "why": "後台檔案路由可以帶顧客宣告與賣家能力"
     },
     {
       "id": "capability-without-a-store-identity-is-accepted",
       "stack": "go",
       "file": "backend/internal/httpapi/access.go",
-      "old": "if capability != \"\" && p.identities&storeIdentities == 0 {",
-      "new": "if capability != \"\" && p.identities == 0 {",
+      "old": "case d.seller.Capability != \"\" && !store:",
+      "new": "case d.seller.Capability != \"\" && !store && d.identities == 0:",
       "test": "internal/httpapi ^TestFileRoutesMustDeclareWhoMayCall$",
       "why": "有能力卻沒有店家身分的檔案路由能啟動"
     }

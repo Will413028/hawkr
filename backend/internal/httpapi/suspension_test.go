@@ -275,24 +275,24 @@ func TestMountedCustomerServicesMatchTheProcedureTable(t *testing.T) {
 	if methods != len(customerProcedures) || len(descriptors) != 28 {
 		t.Fatalf("掛載 %d 個顧客 service、%d 支方法；宣告 %d 支", len(descriptors), methods, len(customerProcedures))
 	}
-	if err := checkProcedureTable("t", customerProcedures, allCapabilities(), descriptors); err != nil {
+	if err := checkProcedureTable("t", customerProcedures, sellerDeclarations(), descriptors); err != nil {
 		t.Fatal(err)
 	}
 	missing := maps.Clone(customerProcedures)
 	delete(missing, procGetProfile)
-	if err := checkProcedureTable("t", missing, allCapabilities(), descriptors); err == nil || !strings.Contains(err.Error(), procGetProfile+" 沒有授權宣告") {
+	if err := checkProcedureTable("t", missing, sellerDeclarations(), descriptors); err == nil || !strings.Contains(err.Error(), procGetProfile+" 沒有授權宣告") {
 		t.Fatalf("少一個宣告：%v", err)
 	}
 	extra := maps.Clone(customerProcedures)
 	extra["/hawkr.buyer.v1alpha1.BuyerAppService/NotAMethod"] = procedure{effect: EffectRead}
-	if err := checkProcedureTable("t", extra, allCapabilities(), descriptors); err == nil || !strings.Contains(err.Error(), "NotAMethod 有宣告，但 service 沒有這個方法") {
+	if err := checkProcedureTable("t", extra, sellerDeclarations(), descriptors); err == nil || !strings.Contains(err.Error(), "NotAMethod 有宣告，但 service 沒有這個方法") {
 		t.Fatalf("多一個宣告：%v", err)
 	}
 	invalid := maps.Clone(customerProcedures)
 	p := invalid[procGetProfile]
 	p.effect = 0
 	invalid[procGetProfile] = p
-	if err := checkProcedureTable("t", invalid, allCapabilities(), descriptors); err == nil || !strings.Contains(err.Error(), procGetProfile+" 的動作性質") {
+	if err := checkProcedureTable("t", invalid, sellerDeclarations(), descriptors); err == nil || !strings.Contains(err.Error(), procGetProfile+" 的動作性質") {
 		t.Fatalf("不合法的值：%v", err)
 	}
 	if err := checkCustomerProcedures(nil); err == nil {

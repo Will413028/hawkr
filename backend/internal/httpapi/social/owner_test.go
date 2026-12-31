@@ -417,7 +417,7 @@ func TestOwnerPropagatesModuleRefusals(t *testing.T) {
 
 func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 	svc := serviceDescriptor()
-	if err := checkDeclarations(declarations, svc); err != nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/social", declarations, svc); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := NewApp(&fakeWrites{}, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, rpc.NewCaller(fakeBuyers{id: 7}, &fakeStores{}), fakeBuyers{id: 7}, &fakeStores{}, &fakeProducts{}, mustImages(t), mustWeb(t), slog.New(slog.DiscardHandler)); err != nil {
@@ -430,7 +430,7 @@ func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 				short[k] = v
 			}
 		}
-		if err := checkDeclarations(short, svc); err == nil {
+		if err := rpc.CheckSellerDeclarations("httpapi/social", short, svc); err == nil {
 			t.Errorf("缺 %s 的宣告卻通過了檢查", procedure)
 		}
 	}
@@ -438,12 +438,12 @@ func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 	for k, v := range declarations {
 		extra[k] = v
 	}
-	if err := checkDeclarations(extra, svc); err == nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/social", extra, svc); err == nil {
 		t.Error("多一個指向不存在方法的宣告卻通過了檢查")
 	}
 	for name, d := range map[string]declaration{
 		"兩者皆無":   {},
-		"兩者皆有":   {capability: seller.CapMarketing, exemptReason: "x"},
+		"兩者皆有":   {SellerAccess: rpc.SellerAccess{Capability: seller.CapMarketing, Exemption: "x"}},
 		"不存在的能力": requires("CAP_NOPE"),
 	} {
 		bad := map[string]declaration{}
@@ -451,12 +451,12 @@ func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 			bad[k] = v
 		}
 		bad[socialv1alpha1connect.SocialAppServiceCreatePostProcedure] = d
-		if err := checkDeclarations(bad, svc); err == nil {
+		if err := rpc.CheckSellerDeclarations("httpapi/social", bad, svc); err == nil {
 			t.Errorf("%s 的宣告通過了檢查", name)
 		}
 	}
 	for procedure, d := range declarations {
-		if d.capability == "" && d.exemptReason == "" {
+		if d.Capability == "" && d.Exemption == "" {
 			t.Errorf("%s 沒有能力也沒有理由", procedure)
 		}
 	}
@@ -616,7 +616,7 @@ func TestOwnerDeclarationsMatchTheModuleChecks(t *testing.T) {
 	}
 	owners := 0
 	for procedure, d := range declarations {
-		if d.capability == "" {
+		if d.Capability == "" {
 			continue
 		}
 		owners++
@@ -633,12 +633,12 @@ func TestOwnerDeclarationsMatchTheModuleChecks(t *testing.T) {
 			r := &reaching{m: module, reached: map[string]bool{}}
 			e := newAppEnvWith(t, &fakeWrites{}, r, &fakeStores{own: &st})
 			err := c.do(e)
-			wantErr := seller.Authorize(uitext.ZhTW, st, d.capability)
+			wantErr := seller.Authorize(uitext.ZhTW, st, d.Capability)
 			switch {
 			case wantErr == nil && !r.reached[c.module]:
-				t.Errorf("%s（%s）：宣告 %s 在 seller.Authorize 放行，模組卻擋下：%v", procedure, state.name, d.capability, err)
+				t.Errorf("%s（%s）：宣告 %s 在 seller.Authorize 放行，模組卻擋下：%v", procedure, state.name, d.Capability, err)
 			case wantErr != nil && r.reached[c.module]:
-				t.Errorf("%s（%s）：宣告 %s 在 seller.Authorize 會被擋下，模組卻放行", procedure, state.name, d.capability)
+				t.Errorf("%s（%s）：宣告 %s 在 seller.Authorize 會被擋下，模組卻放行", procedure, state.name, d.Capability)
 			case wantErr != nil:
 				want := connect.CodePermissionDenied
 				if apperr.KindOf(wantErr) == apperr.KindNotFound {

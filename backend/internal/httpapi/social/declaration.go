@@ -2,7 +2,6 @@ package social
 
 import (
 	"fmt"
-	"slices"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 
@@ -16,15 +15,26 @@ import (
 )
 
 type declaration struct {
-	capability   seller.Capability
-	exemptReason string
-	delegated    *moddelegation.DelegatedMethod
+	rpc.SellerAccess
+	delegated *moddelegation.DelegatedMethod
 }
 
-func requires(c seller.Capability) declaration { return declaration{capability: c} }
+func (d declaration) Invalid() string {
+	switch {
+	case d.delegated != nil && d.Capability == "":
+		return "的代行宣告必須搭配賣家能力"
+	case d.delegated != nil && (!d.delegated.Capability.Valid() || d.delegated.Action == "" || d.delegated.Resource == ""):
+		return "的代行宣告必須是存在的代行能力、稽核動作與資源種類"
+	}
+	return d.SellerAccess.Invalid()
+}
+
+func requires(c seller.Capability) declaration {
+	return declaration{SellerAccess: rpc.InModule(c)}
+}
 
 func delegable(c seller.Capability, m moddelegation.DelegatedMethod) declaration {
-	return declaration{capability: c, delegated: &m}
+	return declaration{SellerAccess: rpc.InModule(c), delegated: &m}
 }
 
 func writeMethod(e any) moddelegation.DelegatedMethod {
@@ -45,10 +55,12 @@ var (
 	notDelegableReason = "代行營運不提供這個動作：代行的貼文能力只有讀取、建立、修改、發布、下架、排程、取消排程與刪除"
 )
 
-func exempt(reason string) declaration { return declaration{exemptReason: reason} }
+func exempt(reason string) declaration { return declaration{SellerAccess: rpc.Exempt(reason)} }
 
 const (
 	buyerOnlyReason  = "只有買家身分能做的動作（店家沒有對應的動作），沒有賣家能力可宣告"
+	publicReadReason = "公開的讀取與瀏覽計數：呼叫者的店家只用來決定觀看者看得到什麼、排除自己店的瀏覽，不以店家身分做動作，沒有賣家能力可宣告"
+	anonymousReason  = "匿名的公開讀取，不讀呼叫者的店家"
 	byResourceReason = "互動者由伺服器依資源歸屬推導（呼叫者此刻的店擁有該貼文或討論區時是店家，否則是買家）；是店家身分時模組才檢查賣家能力（seller.Authorize），不是則不查，所以無法靜態宣告"
 )
 
@@ -78,6 +90,18 @@ var declarations = map[string]declaration{
 	socialv1alpha1connect.SocialAppServiceDeleteForumEntryProcedure: exempt(byResourceReason),
 }
 
+var publicDeclarations = map[string]declaration{
+	socialv1alpha1connect.SocialPublicServiceGetForumThreadProcedure:       exempt(publicReadReason),
+	socialv1alpha1connect.SocialPublicServiceGetPostProcedure:              exempt(publicReadReason),
+	socialv1alpha1connect.SocialPublicServiceListCommentsProcedure:         exempt(publicReadReason),
+	socialv1alpha1connect.SocialPublicServiceListForumEntriesProcedure:     exempt(publicReadReason),
+	socialv1alpha1connect.SocialPublicServiceListPostsProcedure:            exempt(publicReadReason),
+	socialv1alpha1connect.SocialPublicServiceRecordPostViewProcedure:       exempt(publicReadReason),
+	socialv1alpha1connect.SocialPublicServiceSuggestTrendingPostsProcedure: exempt(publicReadReason),
+	socialv1alpha1connect.SocialPublicServiceSuggestTagsProcedure:          exempt(anonymousReason),
+	socialv1alpha1connect.SocialPublicServiceSuggestTrendingTagsProcedure:  exempt(anonymousReason),
+}
+
 var DelegatedDeclaration = delegatedDeclaration(declarations)
 
 func delegatedDeclaration(table map[string]declaration) httpdelegation.Declaration {
@@ -89,39 +113,21 @@ func delegatedDeclaration(table map[string]declaration) httpdelegation.Declarati
 			continue
 		}
 		excluded[p] = notDelegableReason
-		if d.exemptReason != "" {
-			excluded[p] = d.exemptReason
+		if d.Exemption != "" {
+			excluded[p] = d.Exemption
 		}
 	}
 	return httpdelegation.Declaration{Service: serviceDescriptor(), Methods: methods, NotDelegable: excluded}
 }
 
-func Capabilities() map[string]seller.Capability {
-	out := map[string]seller.Capability{}
-	for p, d := range declarations {
-		if d.capability != "" {
-			out[p] = d.capability
-		}
-	}
-	return out
+func SellerDeclarations() map[string]rpc.SellerAccess {
+	return rpc.SellerAccessTable(declarations, publicDeclarations)
+}
+
+func publicServiceDescriptor() protoreflect.ServiceDescriptor {
+	return pb.File_hawkr_social_v1alpha1_social_proto.Services().ByName("SocialPublicService")
 }
 
 func serviceDescriptor() protoreflect.ServiceDescriptor {
 	return pb.File_hawkr_social_v1alpha1_social_proto.Services().ByName("SocialAppService")
-}
-
-func checkDeclarations(table map[string]declaration, svc protoreflect.ServiceDescriptor) error {
-	return rpc.CheckDeclarations("httpapi/social", table, []protoreflect.ServiceDescriptor{svc}, func(d declaration) string {
-		switch {
-		case (d.capability == "") == (d.exemptReason == ""):
-			return "的宣告必須是一個能力或一個有理由的豁免"
-		case d.delegated != nil && d.capability == "":
-			return "的代行宣告必須搭配賣家能力"
-		case d.delegated != nil && (!d.delegated.Capability.Valid() || d.delegated.Action == "" || d.delegated.Resource == ""):
-			return "的代行宣告必須是存在的代行能力、稽核動作與資源種類"
-		case d.capability != "" && !slices.Contains(seller.Capabilities(), d.capability):
-			return "宣告了不存在的能力 " + string(d.capability)
-		}
-		return ""
-	})
 }

@@ -53,7 +53,7 @@ func newApp(table map[string]declaration, m SellerModule, caller rpc.Caller, run
 	case idem == nil:
 		return nil, fmt.Errorf("httpapi/catalog：寫入需要冪等元件")
 	}
-	if err := checkDeclarations(table, serviceDescriptor()); err != nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/catalog", table, serviceDescriptor()); err != nil {
 		return nil, err
 	}
 	return &App{m: m, caller: caller, runner: runner, idem: idem, images: images, log: log}, nil

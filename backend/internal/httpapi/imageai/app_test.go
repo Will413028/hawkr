@@ -47,6 +47,15 @@ var testAccess = map[string]rpc.Access{
 	imageaiv1alpha1connect.ImageAiAppServiceListAiStylesProcedure:   {Identities: rpc.CallerStore},
 }
 
+func init() {
+	for procedure, declared := range SellerDeclarations() {
+		if access, ok := testAccess[procedure]; ok {
+			access.Seller = declared
+			testAccess[procedure] = access
+		}
+	}
+}
+
 type fakeModule struct {
 	transformIn  []imageai.TransformInput
 	transformOut imageai.TransformOutput

@@ -163,9 +163,9 @@ func (w *world) postStateCase(t *testing.T, hidden, public func(t *testing.T, se
 	t.Helper()
 	a, b := w.merchant(t), w.merchant(t)
 	shown := public(t, a)
-	_, err := call(b, shown.id, shown.etag)
-	wantCode(t, err, connect.CodePermissionDenied)
-	return w.postProbe(a, b, hidden(t, a), call)
+	p := w.postProbe(a, b, hidden(t, a), call)
+	p.public = func(*testing.T) (proto.Message, error) { return call(b, shown.id, shown.etag) }
+	return p
 }
 
 func cancelScheduleCase(t *testing.T, w *world) probe {
@@ -364,21 +364,21 @@ func (w *world) commentProbe(s commentStage, call func(who actor, id string) (pr
 
 func deleteCommentCase(t *testing.T, w *world) probe {
 	s := w.commentStage(t)
-	_, err := w.deleteComment(s.b, s.shown.id, s.shown.etag)
-	wantCode(t, err, connect.CodePermissionDenied)
-	return w.commentProbe(s, func(who actor, id string) (proto.Message, error) {
+	p := w.commentProbe(s, func(who actor, id string) (proto.Message, error) {
 		return reply(w.deleteComment(who, id, s.gone.etag))
 	}, func(t *testing.T) {
 		res, err := w.deleteComment(s.author, s.gone.id, s.gone.etag)
 		ok(t, res, err)
 	})
+	p.public = func(*testing.T) (proto.Message, error) {
+		return reply(w.deleteComment(s.b, s.shown.id, s.shown.etag))
+	}
+	return p
 }
 
 func updateCommentCase(t *testing.T, w *world) probe {
 	s := w.commentStage(t)
-	_, err := w.updateComment(s.b, s.shown.id, s.shown.etag)
-	wantCode(t, err, connect.CodePermissionDenied)
-	return w.commentProbe(s, func(who actor, id string) (proto.Message, error) {
+	p := w.commentProbe(s, func(who actor, id string) (proto.Message, error) {
 		return reply(w.updateComment(who, id, s.gone.etag))
 	}, func(t *testing.T) {
 		published, err := w.publish(s.a, s.hiddenPost.id, s.hiddenPost.etag)
@@ -386,6 +386,10 @@ func updateCommentCase(t *testing.T, w *world) probe {
 		res, err := w.updateComment(s.author, s.gone.id, s.gone.etag)
 		ok(t, res, err)
 	})
+	p.public = func(*testing.T) (proto.Message, error) {
+		return reply(w.updateComment(s.b, s.shown.id, s.shown.etag))
+	}
+	return p
 }
 
 type forumStage struct {
@@ -433,14 +437,16 @@ func deleteForumEntryCase(t *testing.T, w *world) probe {
 	remove := func(who actor, id, etag string) (*connect.Response[pb.DeleteForumEntryResponse], error) {
 		return w.social().DeleteForumEntry(context.Background(), as(who, &pb.DeleteForumEntryRequest{EntryId: id, Etag: etag}))
 	}
-	_, err := remove(s.b, s.shown.id, s.shown.etag)
-	wantCode(t, err, connect.CodePermissionDenied)
-	return w.forumProbe(s, func(who actor, id string) (proto.Message, error) {
+	p := w.forumProbe(s, func(who actor, id string) (proto.Message, error) {
 		return reply(remove(who, id, s.gone.etag))
 	}, func(t *testing.T) {
 		res, err := remove(s.author, s.gone.id, s.gone.etag)
 		ok(t, res, err)
 	})
+	p.public = func(*testing.T) (proto.Message, error) {
+		return reply(remove(s.b, s.shown.id, s.shown.etag))
+	}
+	return p
 }
 
 func updateForumEntryCase(t *testing.T, w *world) probe {
@@ -450,13 +456,15 @@ func updateForumEntryCase(t *testing.T, w *world) probe {
 			Entry: &pb.ForumEntry{Id: id, Etag: etag, Body: "改過的討論"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"body"}},
 		}))
 	}
-	_, err := update(s.b, s.shown.id, s.shown.etag)
-	wantCode(t, err, connect.CodePermissionDenied)
-	return w.forumProbe(s, func(who actor, id string) (proto.Message, error) {
+	p := w.forumProbe(s, func(who actor, id string) (proto.Message, error) {
 		return reply(update(who, id, s.gone.etag))
 	}, func(t *testing.T) {
 		w.exec(t, "DELETE FROM social.content_takedowns WHERE forum_entry_id = $1", s.gone.id)
 		res, err := update(s.author, s.gone.id, s.gone.etag)
 		ok(t, res, err)
 	})
+	p.public = func(*testing.T) (proto.Message, error) {
+		return reply(update(s.b, s.shown.id, s.shown.etag))
+	}
+	return p
 }

@@ -77,7 +77,7 @@ func TestChatStreamIsNotBufferedThroughTheFullMiddlewareChain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, h := chatv1alpha1connect.NewChatAppServiceHandler(app, connect.WithInterceptors(rpc.NewAccessInterceptor(accessTable(customerProcedures, entryCapabilities())), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, h := chatv1alpha1connect.NewChatAppServiceHandler(app, connect.WithInterceptors(rpc.NewAccessInterceptor(accessTable(customerProcedures, sellerDeclarations())), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	handler, err := assemble(Deps{Logger: slog.New(slog.DiscardHandler)}, []service{{path, asAccount(httpchat.WithStreamWriter(h))}})
 	if err != nil {
 		t.Fatal(err)

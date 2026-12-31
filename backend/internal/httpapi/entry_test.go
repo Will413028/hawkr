@@ -544,26 +544,34 @@ func TestClientIPIsInTheContextForGuestsAndSignedInRequests(t *testing.T) {
 	}
 }
 
-func testFileDeclaration(wildcards ...string) *procedure {
+func testFileDeclaration(wildcards ...string) *fileDeclaration {
 	declared := fields{}
 	for _, name := range wildcards {
-		declared[name] = field{resourceMediaUpload, relationOwned, refusalNotFound}
+		declared[name] = field{relationOwned, refusalNotFound}
 	}
-	return &procedure{identities: rpc.CallerAccount, fields: declared}
+	return &fileDeclaration{identities: rpc.CallerAccount, fields: declared}
+}
+
+func testSellerFileDeclaration(identities rpc.CallerIdentity, access rpc.SellerAccess) *fileDeclaration {
+	d := testFileDeclaration("id")
+	d.identities, d.seller = identities, access
+	return d
 }
 
 func TestFileRoutesMustDeclareWhoMayCall(t *testing.T) {
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	withCapability := rpc.AtResolver(seller.CapOrderFulfill)
 	for name, route := range map[string]fileRoute{
 		"後台路由沒有宣告權限":    {pattern: "GET /api/files/admin/x/{id}", handler: ok},
 		"後台路由宣告不在目錄的權限": {pattern: "GET /api/files/admin/x/{id}", handler: ok, permission: "seller.no_such.get"},
 		"非後台路由宣告了權限":    {pattern: "GET /api/files/app/x/{id}", handler: ok, permission: adminperm.SellerKYCDocumentsGet, customer: testFileDeclaration("id")},
 		"顧客路由沒有宣告":      {pattern: "GET /api/files/app/x/{id}", handler: ok},
 		"顧客路由的路徑欄位沒有歸類": {pattern: "GET /api/files/app/x/{id}", handler: ok, customer: testFileDeclaration()},
-		"顧客路由沒有可用身分":    {pattern: "GET /api/files/app/x/{id}", handler: ok, customer: &procedure{fields: testFileDeclaration("id").fields}},
+		"顧客路由沒有可用身分":    {pattern: "GET /api/files/app/x/{id}", handler: ok, customer: &fileDeclaration{fields: testFileDeclaration("id").fields}},
 		"後台路由帶顧客宣告":     {pattern: "GET /api/files/admin/x/{id}", handler: ok, permission: adminperm.SellerKYCDocumentsGet, customer: testFileDeclaration("id")},
-		"後台路由帶賣家能力":     {pattern: "GET /api/files/admin/x/{id}", handler: ok, permission: adminperm.SellerKYCDocumentsGet, capability: seller.CapOrderFulfill},
-		"有賣家能力卻沒有店家身分":  {pattern: "GET /api/files/app/x/{id}", handler: ok, customer: testFileDeclaration("id"), capability: seller.CapOrderFulfill},
+		"有賣家能力卻沒有店家身分":  {pattern: "GET /api/files/app/x/{id}", handler: ok, customer: testSellerFileDeclaration(rpc.CallerAccount, withCapability)},
+		"含店家身分卻沒有賣家宣告":  {pattern: "GET /api/files/app/x/{id}", handler: ok, customer: testSellerFileDeclaration(rpc.CallerStoreOptional, rpc.SellerAccess{})},
+		"賣家宣告沒有檢查位置":    {pattern: "GET /api/files/app/x/{id}", handler: ok, customer: testSellerFileDeclaration(rpc.CallerStore, rpc.SellerAccess{Capability: seller.CapOrderFulfill})},
 	} {
 		if _, err := assemble(Deps{Logger: slog.New(slog.DiscardHandler)}, nil, route); err == nil {
 			t.Errorf("%s：assemble 應該失敗", name)

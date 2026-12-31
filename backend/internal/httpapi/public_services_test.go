@@ -112,7 +112,7 @@ func publicEntry(t *testing.T) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sellerPath, sellerHandler := sellerv1alpha1connect.NewSellerPublicServiceHandler(sellerPublic, connect.WithInterceptors(rpc.NewAccessInterceptor(accessTable(customerProcedures, entryCapabilities()))))
+	sellerPath, sellerHandler := sellerv1alpha1connect.NewSellerPublicServiceHandler(sellerPublic, connect.WithInterceptors(rpc.NewAccessInterceptor(accessTable(customerProcedures, sellerDeclarations()))))
 	discoveryPath, discoveryHandler := discoveryv1alpha1connect.NewDiscoveryPublicServiceHandler(discoveryPublic)
 	return entry(t, nil, service{sellerPath, sellerHandler}, service{discoveryPath, discoveryHandler})
 }

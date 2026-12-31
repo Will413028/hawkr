@@ -40,6 +40,7 @@ var coveredFields = []string{
 	"/hawkr.chat.v1alpha1.ChatAppService/MarkConversationRead conversation_id",
 	"/hawkr.chat.v1alpha1.ChatAppService/SendMessage content.image_staged_token",
 	"/hawkr.chat.v1alpha1.ChatAppService/SendMessage conversation_id",
+	"/hawkr.chat.v1alpha1.ChatAppService/SendMessageToBuyer buyer_id",
 	"/hawkr.chat.v1alpha1.ChatAppService/SendMessageToBuyer content.image_staged_token",
 	"/hawkr.chat.v1alpha1.ChatAppService/SendMessageToStore content.image_staged_token",
 	"/hawkr.chat.v1alpha1.ChatAppService/StreamEvents cursors",

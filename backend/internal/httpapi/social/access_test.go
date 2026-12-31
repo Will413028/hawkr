@@ -41,6 +41,15 @@ var testAccess = map[string]rpc.Access{
 	"/hawkr.social.v1alpha1.SocialPublicService/SuggestTrendingTags":  {},
 }
 
+func init() {
+	for procedure, declared := range SellerDeclarations() {
+		if access, ok := testAccess[procedure]; ok {
+			access.Seller = declared
+			testAccess[procedure] = access
+		}
+	}
+}
+
 func accessCtx(method string, ctx context.Context) context.Context {
 	for procedure, access := range testAccess {
 		if strings.HasSuffix(procedure, "/"+method) {

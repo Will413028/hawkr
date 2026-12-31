@@ -31,7 +31,7 @@ func NewApp(reads Reads, writes Writes, caller rpc.Caller, buyers Buyers, stores
 	return newApp(declarations, reads, writes, caller, buyers, stores, products, images, log)
 }
 
-func newApp(table map[string]declaration, reads Reads, writes Writes, caller rpc.Caller, buyers Buyers, stores Stores, products Products, images rpc.Images, log *slog.Logger) (*App, error) {
+func newApp(table map[string]rpc.SellerAccess, reads Reads, writes Writes, caller rpc.Caller, buyers Buyers, stores Stores, products Products, images rpc.Images, log *slog.Logger) (*App, error) {
 	p, err := newPresenter(caller, buyers, products, images, log)
 	if err != nil {
 		return nil, err
@@ -39,7 +39,7 @@ func newApp(table map[string]declaration, reads Reads, writes Writes, caller rpc
 	if stores == nil {
 		return nil, fmt.Errorf("httpapi/review：需要 Stores")
 	}
-	if err := checkDeclarations(table, serviceDescriptor()); err != nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/review", table, serviceDescriptor()); err != nil {
 		return nil, err
 	}
 	return &App{presenter: p, reads: reads, writes: writes, stores: stores}, nil

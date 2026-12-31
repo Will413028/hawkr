@@ -144,7 +144,7 @@ func TestBuyerRestrictionTableMustCoverEveryAppWrite(t *testing.T) {
 		p := table[c.procedure]
 		p.restriction = c.rule
 		table[c.procedure] = p
-		if err := checkProcedureTable("t", table, allCapabilities(), descriptors); err == nil || !strings.Contains(err.Error(), c.want) {
+		if err := checkProcedureTable("t", table, sellerDeclarations(), descriptors); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s：%v", name, err)
 		}
 	}

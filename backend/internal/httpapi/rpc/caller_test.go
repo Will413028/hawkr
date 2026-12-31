@@ -60,11 +60,11 @@ func TestCallerRefusesAnIdentityThatWasNotDeclared(t *testing.T) {
 	stores := &callerStores{}
 	buyers := &callerBuyers{}
 	for wanted, ask := range callerAsks(NewCaller(buyers, stores)) {
-		if err := ask(declaredCtx(Access{Identities: wanted})); err != nil {
+		if err := ask(declaredCtx(Access{Identities: wanted, Seller: Exempt("x")})); err != nil {
 			t.Errorf("宣告了 %d 卻拿不到：%v", wanted, err)
 		}
 		before := len(buyers.accounts) + len(stores.acted) + stores.looked
-		err := ask(declaredCtx(Access{Identities: AllCallerIdentities &^ wanted}))
+		err := ask(declaredCtx(Access{Identities: AllCallerIdentities &^ wanted, Seller: Exempt("x")}))
 		if err == nil || apperr.KindOf(err) != apperr.KindInternal || !strings.Contains(err.Error(), "要了宣告以外的身分") {
 			t.Errorf("沒宣告 %d：%v，要回內部錯誤", wanted, err)
 		}
@@ -86,24 +86,60 @@ func TestCallerRefusesAContextWithoutADeclaration(t *testing.T) {
 	}
 }
 
+func TestCallerRefusesAStoreLookupWithoutASellerDeclaration(t *testing.T) {
+	stores := &callerStores{}
+	c := NewCaller(&callerBuyers{}, stores)
+	ctx := WithPrincipal(declaredCtx(Access{Identities: CallerStore | CallerStoreOptional}), identity.Principal{Kind: identity.PrincipalAccount, ID: 9})
+	asks := callerAsks(c)
+	for _, wanted := range []CallerIdentity{CallerStore, CallerStoreOptional} {
+		if err := asks[wanted](ctx); err == nil || apperr.KindOf(err) != apperr.KindInternal || !strings.Contains(err.Error(), "沒有賣家能力宣告或豁免") {
+			t.Errorf("沒有賣家宣告時要 %d：%v", wanted, err)
+		}
+	}
+	if stores.looked != 0 || len(stores.acted) != 0 {
+		t.Errorf("沒有賣家宣告卻查了店家：looked=%d acted=%v", stores.looked, stores.acted)
+	}
+}
+
+func TestCallerChecksTheCapabilityOnlyWhereTheDeclarationSaysSo(t *testing.T) {
+	for name, c := range map[string]struct {
+		access SellerAccess
+		acted  int
+	}{
+		"解析器": {AtResolver(seller.CapMarketing), 1},
+		"攔截器": {AtInterceptor(seller.CapMarketing), 1},
+		"模組":  {InModule(seller.CapMarketing), 0},
+		"豁免":  {Exempt("x"), 0},
+	} {
+		stores := &callerStores{}
+		ctx := declaredCtx(Access{Identities: CallerStore, Seller: c.access})
+		if _, err := NewCaller(&callerBuyers{}, stores).StoreOf(ctx, 1); err != nil {
+			t.Fatalf("%s：%v", name, err)
+		}
+		if len(stores.acted) != c.acted || stores.looked != 1-c.acted {
+			t.Errorf("%s：looked=%d acted=%v", name, stores.looked, stores.acted)
+		}
+	}
+}
+
 func TestCallerResolvesTheGivenAccount(t *testing.T) {
 	stores := &callerStores{}
 	c := NewCaller(&callerBuyers{}, stores)
-	ctx := declaredCtx(Access{Identities: CallerBuyer | CallerStore})
+	ctx := declaredCtx(Access{Identities: CallerBuyer | CallerStore, Seller: Exempt("x")})
 	if id, err := c.BuyerOf(ctx, 1); err != nil || id != 101 {
 		t.Errorf("BuyerOf = %d %v", id, err)
 	}
 	if st, err := c.StoreOf(ctx, 1); err != nil || st.StoreID != 201 || len(stores.acted) != 0 {
 		t.Errorf("StoreOf = %+v %v %v", st, err, stores.acted)
 	}
-	acting := declaredCtx(Access{Identities: CallerStore, EntryCapability: seller.CapMarketing})
+	acting := declaredCtx(Access{Identities: CallerStore, Seller: AtResolver(seller.CapMarketing)})
 	if st, err := c.Store(acting); err != nil || st.StoreID != 309 || len(stores.acted) != 1 || stores.acted[0] != seller.CapMarketing {
 		t.Errorf("宣告了能力的 Store = %+v %v %v", st, err, stores.acted)
 	}
 }
 
 func TestOptionalStoreOnlyForgivesAMissingStore(t *testing.T) {
-	ctx := declaredCtx(Access{Identities: CallerStoreOptional})
+	ctx := declaredCtx(Access{Identities: CallerStoreOptional, Seller: Exempt("x")})
 	missing := apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	if _, ok, err := NewCaller(nil, &callerStores{err: missing}).OptionalStore(ctx); ok || err != nil {
 		t.Errorf("沒有店：%v %v", ok, err)
@@ -112,7 +148,7 @@ func TestOptionalStoreOnlyForgivesAMissingStore(t *testing.T) {
 	if _, ok, err := NewCaller(nil, &callerStores{err: broken}).OptionalStore(ctx); ok || !errors.Is(err, broken) {
 		t.Errorf("查店失敗：%v %v", ok, err)
 	}
-	must := declaredCtx(Access{Identities: CallerStore})
+	must := declaredCtx(Access{Identities: CallerStore, Seller: Exempt("x")})
 	if _, err := NewCaller(nil, &callerStores{err: missing}).Store(must); !errors.Is(err, missing) {
 		t.Errorf("必須有店：%v", err)
 	}

@@ -160,6 +160,15 @@ var testAccess = map[string]rpc.Access{
 	crmv1alpha1connect.CrmAppServiceRemoveCustomerTagProcedure: {Identities: rpc.CallerStore},
 }
 
+func init() {
+	for procedure, declared := range SellerDeclarations() {
+		if access, ok := testAccess[procedure]; ok {
+			access.Seller = declared
+			testAccess[procedure] = access
+		}
+	}
+}
+
 func declared(ctx context.Context, method string) context.Context {
 	procedure := "/hawkr.crm.v1alpha1.CrmAppService/" + method
 	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
@@ -461,7 +470,7 @@ func TestFieldFormatIsCheckedBeforeIdentityInEveryMethod(t *testing.T) {
 
 func TestStartupFailsWhenTheDeclarationTableDoesNotMatchTheService(t *testing.T) {
 	e := newEnv(t)
-	short := map[string]seller.Capability{}
+	short := map[string]rpc.SellerAccess{}
 	for k, v := range declarations {
 		short[k] = v
 	}
@@ -469,16 +478,16 @@ func TestStartupFailsWhenTheDeclarationTableDoesNotMatchTheService(t *testing.T)
 	if _, err := newApp(short, e.reads, e.writes, e.buyers, rpc.NewCaller(nil, e.stores), images(t), slog.New(slog.DiscardHandler)); err == nil {
 		t.Error("缺一列的宣告表不能啟動")
 	}
-	extra := map[string]seller.Capability{"/hawkr.crm.v1alpha1.CrmAppService/Nope": seller.CapMarketing}
+	extra := map[string]rpc.SellerAccess{"/hawkr.crm.v1alpha1.CrmAppService/Nope": rpc.InModule(seller.CapMarketing)}
 	for k, v := range declarations {
 		extra[k] = v
 	}
 	if _, err := newApp(extra, e.reads, e.writes, e.buyers, rpc.NewCaller(nil, e.stores), images(t), slog.New(slog.DiscardHandler)); err == nil {
 		t.Error("多一列的宣告表不能啟動")
 	}
-	bad := map[string]seller.Capability{}
+	bad := map[string]rpc.SellerAccess{}
 	for k := range declarations {
-		bad[k] = "CAP_NOPE"
+		bad[k] = rpc.InModule("CAP_NOPE")
 	}
 	if _, err := newApp(bad, e.reads, e.writes, e.buyers, rpc.NewCaller(nil, e.stores), images(t), slog.New(slog.DiscardHandler)); err == nil {
 		t.Error("不存在的能力不能啟動")
@@ -487,8 +496,8 @@ func TestStartupFailsWhenTheDeclarationTableDoesNotMatchTheService(t *testing.T)
 		t.Errorf("模組檢查的能力 %q 不是 CapMarketing", crm.RequiredCapability)
 	}
 	for _, c := range declarations {
-		if c != seller.CapMarketing {
-			t.Errorf("CRM 的每個方法都宣告 CapMarketing：%q", c)
+		if c.Capability != seller.CapMarketing {
+			t.Errorf("CRM 的每個方法都宣告 CapMarketing：%q", c.Capability)
 		}
 	}
 }
@@ -497,7 +506,8 @@ func TestDeclarationsMatchTheModuleChecks(t *testing.T) {
 	suspended := seller.Store{StoreID: callerStoreID, Conditions: seller.Conditions{Derived: true, Active: true, NotClosing: true}}
 	closed := seller.Store{StoreID: callerStoreID, Sanctions: seller.NoSanctions(), Conditions: seller.Conditions{Derived: true}}
 	for procedure := range calls(newEnv(t), "11") {
-		declared, ok := declarations[procedure]
+		access, ok := declarations[procedure]
+		declared := access.Capability
 		if !ok {
 			t.Errorf("%s 沒有宣告", procedure)
 			continue

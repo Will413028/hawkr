@@ -319,8 +319,25 @@ type fileRoute struct {
 	handler    http.Handler
 	permission adminperm.Permission
 	tier       rateTier
-	customer   *procedure
-	capability seller.Capability
+	customer   *fileDeclaration
+}
+
+type fileDeclaration struct {
+	identities rpc.CallerIdentity
+	fields     fields
+	seller     rpc.SellerAccess
+}
+
+func (d fileDeclaration) access() rpc.Access {
+	return rpc.Access{Identities: d.identities, Seller: d.seller}
+}
+
+func customerFileRoute(pattern string) *fileDeclaration {
+	d, ok := customerFileRoutes[pattern]
+	if !ok {
+		return nil
+	}
+	return &d
 }
 
 func fileRoutes(deps Deps) []fileRoute {
@@ -334,24 +351,16 @@ func fileRoutes(deps Deps) []fileRoute {
 	}
 	if deps.Ordering != nil && deps.Buyer != nil && deps.Seller != nil {
 		routes = append(routes, fileRoute{
-			pattern:    httpordering.EvidenceRoute,
-			handler:    httpordering.NewEvidenceFiles(deps.Ordering, newCaller(deps), deps.Logger),
-			capability: seller.CapOrderFulfill,
-			customer: &procedure{identities: rpc.CallerBuyer | rpc.CallerStoreOptional, fields: fields{
-				"evidence": {resourceAfterSaleEvidence, relationParticipant, refusalNotFound},
-			}},
+			pattern:  httpordering.EvidenceRoute,
+			handler:  httpordering.NewEvidenceFiles(deps.Ordering, newCaller(deps), deps.Logger),
+			customer: customerFileRoute(httpordering.EvidenceRoute),
 		})
 	}
 	if deps.Media != nil {
 		secure := httpmedia.NewSecureUploads(deps.Media, newCaller(deps), deps.Logger)
 		routes = append(routes,
-			fileRoute{pattern: httpmedia.ChunkRoute, handler: secure.Chunk(), customer: &procedure{identities: rpc.CallerAccount, fields: fields{
-				"token": {resourceMediaUpload, relationOwned, refusalNotFound},
-				"index": {resourceUploadChunk, relationPosition, refusalNone},
-			}}},
-			fileRoute{pattern: httpmedia.PreviewRoute, handler: secure.Preview(), customer: &procedure{identities: rpc.CallerAccount, fields: fields{
-				"token": {resourceMediaUpload, relationOwned, refusalNotFound},
-			}}})
+			fileRoute{pattern: httpmedia.ChunkRoute, handler: secure.Chunk(), customer: customerFileRoute(httpmedia.ChunkRoute)},
+			fileRoute{pattern: httpmedia.PreviewRoute, handler: secure.Preview(), customer: customerFileRoute(httpmedia.PreviewRoute)})
 	}
 	return routes
 }
@@ -361,11 +370,9 @@ func sellerFileRoutes(deps Deps) []fileRoute {
 		return nil
 	}
 	return []fileRoute{{
-		pattern: httpseller.OwnDocumentRoute,
-		handler: httpseller.NewOwnDocuments(deps.Seller, newCaller(deps), deps.Logger),
-		customer: &procedure{identities: rpc.CallerAccount, fields: fields{
-			"document": {resourceKYCDocument, relationOwned, refusalNotFound},
-		}},
+		pattern:  httpseller.OwnDocumentRoute,
+		handler:  httpseller.NewOwnDocuments(deps.Seller, newCaller(deps), deps.Logger),
+		customer: customerFileRoute(httpseller.OwnDocumentRoute),
 	}, {
 		pattern:    httpseller.DocumentRoute,
 		handler:    httpseller.NewAdminDocuments(deps.Seller, deps.Logger),
@@ -417,12 +424,12 @@ func assemble(deps Deps, services []service, files ...fileRoute) (http.Handler, 
 		mount(mux, svc.path, withRateLimit(limiter, rpc.LogUnhandled(deps.Logger, svc.handler)))
 	}
 	for _, f := range files {
-		if err := checkFileRoute(f.pattern, f.customer, f.capability); err != nil {
+		if err := checkFileRoute(f.pattern, f.customer); err != nil {
 			return nil, err
 		}
 		handler := f.handler
 		if f.customer != nil {
-			handler = withFileAccess(f.pattern, accessOf(*f.customer, f.capability), handler)
+			handler = withFileAccess(f.pattern, f.customer.access(), handler)
 		}
 		h, err := adminauth.GuardFile(f.pattern, f.permission, handler, deps.Logger)
 		if err != nil {
@@ -501,7 +508,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if restrictions == nil {
 		restrictions = deps.Buyer
 	}
-	opts = append(slices.Clone(opts), connect.WithInterceptors(rpc.NewAccessInterceptor(accessTable(customerProcedures, entryCapabilities()))))
+	opts = append(slices.Clone(opts), connect.WithInterceptors(rpc.NewAccessInterceptor(accessTable(customerProcedures, sellerDeclarations()))))
 	opts = append(slices.Clone(opts), connect.WithInterceptors(buyerRestrictionInterceptor{buyers: restrictions}))
 	add(contentv1alpha1connect.NewContentPublicServiceHandler(httpcontent.NewPublic(deps.Content, deps.Images), opts...))
 	add(admincontentconnect.NewContentAdminServiceHandler(httpcontent.NewAdmin(deps.Content, deps.Images), opts...))

@@ -58,8 +58,8 @@
    "id": "conversation-by-buyer-declaration-exempt",
    "stack": "go",
    "file": "backend/internal/httpapi/chat/declaration.go",
-   "old": "ChatAppServiceGetStoreConversationByBuyerProcedure: requires(seller.CapChatRead)",
-   "new": "ChatAppServiceGetStoreConversationByBuyerProcedure: exempt(buyerOnlyReason)",
+   "old": "\tchatv1alpha1connect.ChatAppServiceGetStoreConversationByBuyerProcedure: rpc.InModule(seller.CapChatRead),",
+   "new": "\tchatv1alpha1connect.ChatAppServiceGetStoreConversationByBuyerProcedure: rpc.Exempt(buyerOnlyReason),",
    "test": "internal/httpapi/chat ^TestDeclaredCapabilitiesMatchWhatTheModuleChecks$",
    "why": "The store-side method no longer declares the chat-read capability."
   },

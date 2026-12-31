@@ -2,7 +2,6 @@ package catalog
 
 import (
 	"fmt"
-	"slices"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 
@@ -16,12 +15,26 @@ import (
 )
 
 type declaration struct {
-	capability seller.Capability
-	delegated  moddelegation.DelegatedMethod
+	rpc.SellerAccess
+	delegated moddelegation.DelegatedMethod
+}
+
+func (d declaration) Invalid() string {
+	switch {
+	case d.Capability == "":
+		return "的宣告必須是一個存在的賣家能力"
+	case d.SellerAccess.Invalid() != "":
+		return d.SellerAccess.Invalid()
+	case !d.delegated.Capability.Valid():
+		return "的宣告必須是一個存在的代行能力"
+	case d.delegated.Action == "" || d.delegated.Resource == "":
+		return "必須宣告代行稽核的動作與資源種類"
+	}
+	return ""
 }
 
 func requires(c seller.Capability, delegated moddelegation.DelegatedMethod) declaration {
-	return declaration{capability: c, delegated: delegated}
+	return declaration{SellerAccess: rpc.AtResolver(c), delegated: delegated}
 }
 
 func writeMethod(e any) moddelegation.DelegatedMethod {
@@ -67,30 +80,10 @@ func delegatedDeclaration(table map[string]declaration) httpdelegation.Declarati
 	return httpdelegation.Declaration{Service: serviceDescriptor(), Methods: methods}
 }
 
-func Capabilities() map[string]seller.Capability {
-	out := map[string]seller.Capability{}
-	for p, d := range declarations {
-		if d.capability != "" {
-			out[p] = d.capability
-		}
-	}
-	return out
+func SellerDeclarations() map[string]rpc.SellerAccess {
+	return rpc.SellerAccessTable(declarations)
 }
 
 func serviceDescriptor() protoreflect.ServiceDescriptor {
 	return pb.File_hawkr_catalog_v1alpha1_catalog_proto.Services().ByName("SellerCatalogAppService")
-}
-
-func checkDeclarations(table map[string]declaration, svc protoreflect.ServiceDescriptor) error {
-	return rpc.CheckDeclarations("httpapi/catalog", table, []protoreflect.ServiceDescriptor{svc}, func(d declaration) string {
-		switch {
-		case d.capability == "" || !slices.Contains(seller.Capabilities(), d.capability):
-			return "的宣告必須是一個存在的賣家能力"
-		case !d.delegated.Capability.Valid():
-			return "的宣告必須是一個存在的代行能力"
-		case d.delegated.Action == "" || d.delegated.Resource == "":
-			return "必須宣告代行稽核的動作與資源種類"
-		}
-		return ""
-	})
 }

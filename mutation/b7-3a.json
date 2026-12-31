@@ -85,8 +85,8 @@
       "id": "end-campaign-wrong-capability",
       "stack": "go",
       "file": "backend/internal/httpapi/coupon/declaration.go",
-      "old": "EndCampaignProcedure:    requires(seller.CapContentContract)",
-      "new": "EndCampaignProcedure:    requires(seller.CapMarketing)",
+      "old": "\tcouponv1alpha1connect.CouponAppServiceEndCampaignProcedure:    rpc.AtResolver(seller.CapContentContract),",
+      "new": "\tcouponv1alpha1connect.CouponAppServiceEndCampaignProcedure:    rpc.AtResolver(seller.CapMarketing),",
       "test": "internal/httpapi/coupon ^TestDeclarationsMatchTheServiceAndDriveTheCapabilityCheck$",
       "why": "結束活動改成需要 CAP_MARKETING：停權的店家不能再自清活動（收縮型動作要留給停權店家），測試要紅。"
     },
@@ -175,8 +175,8 @@
       "id": "seller-reads-require-marketing-capability",
       "stack": "go",
       "file": "backend/internal/httpapi/coupon/declaration.go",
-      "old": "ListCampaignsProcedure:  requires(seller.CapContentContract)",
-      "new": "ListCampaignsProcedure:  requires(seller.CapMarketing)",
+      "old": "\tcouponv1alpha1connect.CouponAppServiceListCampaignsProcedure:  rpc.AtResolver(seller.CapContentContract),",
+      "new": "\tcouponv1alpha1connect.CouponAppServiceListCampaignsProcedure:  rpc.AtResolver(seller.CapMarketing),",
       "test": "internal/httpapi/coupon ^TestSellerReadsDeclareTheContractionCapability$",
       "why": "列表改要 CAP_MARKETING：停權的店家找不到活動 ID 來結束，測試要紅。"
     },

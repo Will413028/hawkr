@@ -9,7 +9,7 @@ import (
 
 func DeclaredCapability(procedure string) (model.Capability, bool) {
 	d, ok := declarations[procedure]
-	return d.capability, ok && d.capability != ""
+	return d.Capability, ok && d.Capability != ""
 }
 
 func CapabilityStatusOf(t *testing.T, caps []*pb.CapabilityStatus, c pb.SellerCapability) *pb.CapabilityStatus {

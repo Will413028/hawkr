@@ -77,7 +77,7 @@ func NewApp(m Module, caller rpc.Caller, cards StoreCards, images rpc.Images,
 	case idem == nil || log == nil:
 		return nil, fmt.Errorf("httpapi/ordering: ShipOrder needs idempotency and a logger")
 	}
-	if err := checkDeclarations(declarations, DelegatedDeclaration.Service); err != nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/ordering", declarations, DelegatedDeclaration.Service); err != nil {
 		return nil, err
 	}
 	return &App{

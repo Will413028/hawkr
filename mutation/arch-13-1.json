@@ -22,7 +22,7 @@
       "id": "an-identifier-loses-its-classification",
       "stack": "go",
       "file": "backend/internal/httpapi/procedures.go",
-      "old": "\t\"/hawkr.buyer.v1alpha1.BuyerAppService/GetAddress\":                {effect: EffectRead, identities: rpc.CallerBuyer, fields: fields{\"id\": {resourceAddress, relationOwned, refusalNotFound}}},",
+      "old": "\t\"/hawkr.buyer.v1alpha1.BuyerAppService/GetAddress\":                {effect: EffectRead, identities: rpc.CallerBuyer, fields: fields{\"id\": {relationOwned, refusalNotFound}}},",
       "new": "\t\"/hawkr.buyer.v1alpha1.BuyerAppService/GetAddress\":                {effect: EffectRead, identities: rpc.CallerBuyer, fields: fields{}},",
       "test": "internal/httpapi ^TestMountedCustomerServicesMatchTheProcedureTable$",
       "why": "GetAddress 的 id 沒有歸類"
@@ -49,8 +49,8 @@
       "id": "a-capability-without-a-store-is-accepted",
       "stack": "go",
       "file": "backend/internal/httpapi/access.go",
-      "old": "if table[name].identities&storeIdentities == 0 {",
-      "new": "if table[name].identities&storeIdentities == 0 && name == \"\" {",
+      "old": "if a.Capability != \"\" && table[name].identities&storeIdentities == 0 {",
+      "new": "if a.Capability != \"\" && table[name].identities&storeIdentities == 0 && name == \"\" {",
       "test": "internal/httpapi ^TestACapabilityRequiresAStoreIdentity$",
       "why": "能力宣告和中央表的身分不符不再失敗"
     },
@@ -58,18 +58,18 @@
       "id": "a-capability-row-loses-its-store",
       "stack": "go",
       "file": "backend/internal/httpapi/procedures.go",
-      "old": "\t\"/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder\":                   {effect: EffectWrite, restriction: restrictedBuyerAllowed, identities: rpc.CallerAccount | rpc.CallerStore, fields: fields{\"order_no\": {resourceOrder, relationParticipant, refusalNotFound}, \"tracking_no\": {resourceShipmentTrackingNo, relationExternal, refusalNone}}},",
-      "new": "\t\"/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder\":                   {effect: EffectWrite, restriction: restrictedBuyerAllowed, identities: rpc.CallerAccount, fields: fields{\"order_no\": {resourceOrder, relationParticipant, refusalNotFound}, \"tracking_no\": {resourceShipmentTrackingNo, relationExternal, refusalNone}}},",
+      "old": "\t\"/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder\":                   {effect: EffectWrite, restriction: restrictedBuyerAllowed, identities: rpc.CallerAccount | rpc.CallerStore, fields: fields{\"order_no\": {relationParticipant, refusalNotFound}, \"tracking_no\": {relationExternal, refusalNone}}},",
+      "new": "\t\"/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder\":                   {effect: EffectWrite, restriction: restrictedBuyerAllowed, identities: rpc.CallerAccount, fields: fields{\"order_no\": {relationParticipant, refusalNotFound}, \"tracking_no\": {relationExternal, refusalNone}}},",
       "test": "internal/httpapi ^TestMountedCustomerServicesMatchTheProcedureTable$",
       "why": "宣告了賣家能力的 RPC 在中央表沒有店家"
     },
     {
       "id": "a-module-checked-capability-is-checked-at-entry",
       "stack": "go",
-      "file": "backend/internal/httpapi/access.go",
-      "old": "return mergeCapabilities(httpcatalog.Capabilities(), httpcoupon.Capabilities(),",
-      "new": "return mergeCapabilities(httpchat.Capabilities(), httpcatalog.Capabilities(), httpcoupon.Capabilities(),",
-      "test": "internal/httpapi ^TestEntryCapabilitiesAreOnlyForHandlersThatCheckAtEntry$",
+      "file": "backend/internal/httpapi/chat/declaration.go",
+      "old": "\tchatv1alpha1connect.ChatAppServiceSendMessageProcedure:          rpc.InModule(seller.CapChatSend),",
+      "new": "\tchatv1alpha1connect.ChatAppServiceSendMessageProcedure:          rpc.AtResolver(seller.CapChatSend),",
+      "test": "internal/httpapi ^TestEveryDeclarationSaysWhereTheCapabilityIsChecked$",
       "why": "由模組檢查能力的服務改在進入點檢查，錯誤順序改變"
     },
     {
@@ -85,8 +85,8 @@
       "id": "a-customer-file-route-needs-no-declaration",
       "stack": "go",
       "file": "backend/internal/httpapi/access.go",
-      "old": "case p == nil:\n\t\treturn fmt.Errorf(\"httpapi：%s 沒有授權宣告\", pattern)",
-      "new": "case p == nil:\n\t\treturn nil",
+      "old": "case d == nil:\n\t\treturn fmt.Errorf(\"httpapi：%s 沒有授權宣告\", pattern)",
+      "new": "case d == nil:\n\t\treturn nil",
       "test": "internal/httpapi ^TestFileRoutesMustDeclareWhoMayCall$",
       "why": "顧客的檔案路由沒有宣告也能啟動"
     },
@@ -94,8 +94,8 @@
       "id": "a-reported-chat-message-is-declared-public",
       "stack": "go",
       "file": "backend/internal/httpapi/procedures.go",
-      "old": "SUBJECT_KIND_CHAT_MESSAGE: {resourceMessage, relationParticipant, refusalNotFound}",
-      "new": "SUBJECT_KIND_CHAT_MESSAGE: {resourceMessage, relationPublic, refusalByState}",
+      "old": "SUBJECT_KIND_CHAT_MESSAGE: {relationParticipant, refusalNotFound}",
+      "new": "SUBJECT_KIND_CHAT_MESSAGE: {relationPublic, refusalByState}",
       "test": "internal/httpapi ^TestAReportTargetIsClassifiedForEverySubjectKind$",
       "why": "檢舉私人聊天訊息被當成公開資源，拒絕測試就不要求非對話方的案例"
     }

@@ -41,9 +41,9 @@ var testAccess = withDeclaredCapabilities(map[string]rpc.Access{
 })
 
 func withDeclaredCapabilities(table map[string]rpc.Access) map[string]rpc.Access {
-	for procedure, capability := range Capabilities() {
+	for procedure, declared := range SellerDeclarations() {
 		access := table[procedure]
-		access.EntryCapability = capability
+		access.Seller = declared
 		table[procedure] = access
 	}
 	return table
@@ -60,6 +60,6 @@ func accessCtx(method string, ctx context.Context) context.Context {
 
 func evidenceCtx(accountID int64) context.Context {
 	return rpc.WithAccess(accountCtx(accountID), EvidenceRoute, rpc.Access{
-		Identities: rpc.CallerBuyer | rpc.CallerStoreOptional, EntryCapability: seller.CapOrderFulfill,
+		Identities: rpc.CallerBuyer | rpc.CallerStoreOptional, Seller: rpc.AtResolver(seller.CapOrderFulfill),
 	})
 }

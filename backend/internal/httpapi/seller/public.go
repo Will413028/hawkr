@@ -55,6 +55,9 @@ type Public struct {
 var _ sellerv1alpha1connect.SellerPublicServiceHandler = (*Public)(nil)
 
 func NewPublic(m PublicModule, caller rpc.Caller, views ViewRecorder, stats *StatsSource, images rpc.Images, web rpc.WebOrigin) (*Public, error) {
+	if err := rpc.CheckSellerDeclarations("httpapi/seller", publicDeclarations, publicServiceDescriptor()); err != nil {
+		return nil, err
+	}
 	if stats == nil {
 		return nil, ErrStatsSourceRequired
 	}

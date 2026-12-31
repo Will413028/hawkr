@@ -61,7 +61,7 @@ func NewApp(reports Reports, caller rpc.Caller, messages Messages, enforcements 
 	if limiter == nil {
 		return nil, errors.New("httpapi/moderation：檢舉的帳號額度需要 limiter")
 	}
-	if err := checkDeclarations(declarations, serviceDescriptor()); err != nil {
+	if err := rpc.CheckSellerDeclarations("httpapi/moderation", declarations, serviceDescriptor()); err != nil {
 		return nil, err
 	}
 	return &App{reports: reports, caller: caller, messages: messages, enforcements: enforcements, hidden: hidden, limiter: limiter, log: log}, nil

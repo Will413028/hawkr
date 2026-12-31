@@ -1,39 +1,26 @@
 package sellerprocurement
 
 import (
-	"maps"
-	"slices"
-
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1/procurementv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
-var declarations = map[string]seller.Capability{
-	procurementv1alpha1connect.SellerProcurementAppServiceListSellerPublicationsProcedure: procurement.RequiredSellerCapability,
-	procurementv1alpha1connect.SellerProcurementAppServiceGetSellerPublicationProcedure:   procurement.RequiredSellerCapability,
-	procurementv1alpha1connect.SellerProcurementAppServiceSubmitSellerResponseProcedure:   procurement.RequiredSellerCapability,
-	procurementv1alpha1connect.SellerProcurementAppServiceWithdrawSellerResponseProcedure: procurement.RequiredSellerCapability,
-	procurementv1alpha1connect.SellerProcurementAppServiceDeclineRfqPublicationProcedure:  procurement.RequiredSellerCapability,
+var declarations = map[string]rpc.SellerAccess{
+	procurementv1alpha1connect.SellerProcurementAppServiceListSellerPublicationsProcedure: rpc.InModule(procurement.RequiredSellerCapability),
+	procurementv1alpha1connect.SellerProcurementAppServiceGetSellerPublicationProcedure:   rpc.InModule(procurement.RequiredSellerCapability),
+	procurementv1alpha1connect.SellerProcurementAppServiceSubmitSellerResponseProcedure:   rpc.InModule(procurement.RequiredSellerCapability),
+	procurementv1alpha1connect.SellerProcurementAppServiceWithdrawSellerResponseProcedure: rpc.InModule(procurement.RequiredSellerCapability),
+	procurementv1alpha1connect.SellerProcurementAppServiceDeclineRfqPublicationProcedure:  rpc.InModule(procurement.RequiredSellerCapability),
 }
 
-func Capabilities() map[string]seller.Capability {
-	return maps.Clone(declarations)
+func SellerDeclarations() map[string]rpc.SellerAccess {
+	return rpc.SellerAccessTable(declarations)
 }
 
 func serviceDescriptor() protoreflect.ServiceDescriptor {
 	return pb.File_hawkr_procurement_v1alpha1_procurement_proto.Services().ByName("SellerProcurementAppService")
-}
-
-func checkDeclarations(table map[string]seller.Capability, svc protoreflect.ServiceDescriptor) error {
-	return rpc.CheckDeclarations("httpapi/sellerprocurement", table, []protoreflect.ServiceDescriptor{svc}, func(c seller.Capability) string {
-		if c == "" || !slices.Contains(seller.Capabilities(), c) {
-			return "宣告了不存在的能力 " + string(c)
-		}
-		return ""
-	})
 }

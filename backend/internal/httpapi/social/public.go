@@ -95,6 +95,9 @@ type Public struct {
 var _ socialv1alpha1connect.SocialPublicServiceHandler = (*Public)(nil)
 
 func NewPublic(reads Reads, views Views, resolve rpc.Caller, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, now func() time.Time, log *slog.Logger) (*Public, error) {
+	if err := rpc.CheckSellerDeclarations("httpapi/social", publicDeclarations, publicServiceDescriptor()); err != nil {
+		return nil, err
+	}
 	if log == nil {
 		return nil, fmt.Errorf("httpapi/social：需要 logger")
 	}
