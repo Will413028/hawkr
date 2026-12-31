@@ -263,8 +263,8 @@ func TestBuyerBlockingAStoreHidesItsContentAndStopsWrites(t *testing.T) {
 	if got := f.forumTop(t, viewer, blockedStore); len(got.Entries) != 0 {
 		t.Fatalf("討論區是空的：%v", forumIDs(got))
 	}
-	if got := f.forumReplies(t, viewer, entry); len(got.Entries) != 0 {
-		t.Fatalf("討論區的回覆也讀不到：%v", forumIDs(got))
+	if _, err := f.module.ListForumReplies(ctx, viewer, entry.StoreID, entry.ID, nil, 50); kindOf(err) != apperr.KindNotFound {
+		t.Fatalf("討論區的回覆也讀不到：%v", err)
 	}
 	if _, err := f.module.CreateComment(ctx, viewer, social.CommentInput{PostID: pBlocked.ID, Body: "x"}); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不能留言：%v", err)

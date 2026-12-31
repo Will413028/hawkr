@@ -124,19 +124,15 @@ var scenarios = []ch.Scenario[Driver]{
 		}
 		ch.WantKind(t, err, ch.ErrInvalid)
 	}},
-	{Name: "complete of another accounts session is not found", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "complete rejects another accounts session", Run: func(ctx context.Context, t ch.T, d Driver) {
 		s := ch.Must(t, ch.Ret(d.CreateUploadSession(ctx, ch.Buyer, UploadInput{
 			Filename: "photo-" + ch.Nonce() + ".gif", ContentType: "image/gif", FileSize: "256",
 		})))
 		_, err := d.CompleteUploadSession(ctx, ch.Buyer2, s.ID)
-		ch.WantKind(t, err, ch.ErrNotFound)
+		ch.WantKind(t, err, ch.ErrInvalid)
 	}},
 	{Name: "complete rejects malformed session id", Run: func(ctx context.Context, t ch.T, d Driver) {
 		_, err := d.CompleteUploadSession(ctx, ch.Buyer, "not-a-uuid")
-		if d.Variant() == Monolith {
-			ch.WantKind(t, err, ch.ErrNotFound)
-			return
-		}
 		ch.WantKind(t, err, ch.ErrInvalid)
 	}},
 }
