@@ -185,7 +185,7 @@ func TestGatewayProxyStripsTheSameCookieTheMonolithSets(t *testing.T) {
 
 func TestGETOnAWriteProcedureNeverReachesTheHandler(t *testing.T) {
 	t.Parallel()
-	app, err := httpidentity.NewApp(nil, nil, nil, time.Now, &buyer.Module{}, &moderation.Module{}, rpc.Images{}, nil)
+	app, err := httpidentity.NewApp(nil, rpc.Caller{}, nil, nil, time.Now, &buyer.Module{}, &moderation.Module{}, rpc.Images{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

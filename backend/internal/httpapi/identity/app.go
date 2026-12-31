@@ -48,6 +48,7 @@ type suspensionMeasures interface {
 
 type App struct {
 	m        appIdentity
+	callers  rpc.Caller
 	deletion *offboarding.Module
 	login    *AppLogin
 	now      func() time.Time
@@ -63,7 +64,7 @@ var ErrMeasuresRequired = errors.New("httpapi/identity：GetSession 需要停權
 
 var _ identityv1alpha1connect.IdentityAppServiceHandler = (*App)(nil)
 
-func NewApp(m appIdentity, deletion *offboarding.Module, login *AppLogin, now func() time.Time, profiles buyerProfiles, measures suspensionMeasures, images rpc.Images, log *slog.Logger) (*App, error) {
+func NewApp(m appIdentity, callers rpc.Caller, deletion *offboarding.Module, login *AppLogin, now func() time.Time, profiles buyerProfiles, measures suspensionMeasures, images rpc.Images, log *slog.Logger) (*App, error) {
 	if profiles == nil {
 		return nil, ErrProfilesRequired
 	}
@@ -73,7 +74,7 @@ func NewApp(m appIdentity, deletion *offboarding.Module, login *AppLogin, now fu
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &App{m: m, deletion: deletion, login: login, now: now, profiles: profiles, measures: measures, images: images, log: log}, nil
+	return &App{m: m, callers: callers, deletion: deletion, login: login, now: now, profiles: profiles, measures: measures, images: images, log: log}, nil
 }
 
 const (
@@ -82,9 +83,9 @@ const (
 )
 
 func (h *App) DeleteAccount(ctx context.Context, _ *connect.Request[pb.DeleteAccountRequest]) (*connect.Response[pb.DeleteAccountResponse], error) {
-	p, ok := rpc.PrincipalFrom(ctx)
-	if !ok {
-		return nil, errors.New("httpapi/identity：登入後的請求沒有呼叫者")
+	p, err := h.callers.Account(ctx)
+	if err != nil {
+		return nil, err
 	}
 	state, err := h.deletion.Request(ctx, offboarding.RequestInput{AccountID: p.ID, Requester: offboarding.AccountOwner})
 	if err != nil {
@@ -98,9 +99,9 @@ func (h *App) DeleteAccount(ctx context.Context, _ *connect.Request[pb.DeleteAcc
 }
 
 func (h *App) GetSession(ctx context.Context, _ *connect.Request[pb.GetSessionRequest]) (*connect.Response[pb.GetSessionResponse], error) {
-	p, ok := rpc.PrincipalFrom(ctx)
-	if !ok {
-		return nil, errors.New("httpapi/identity：登入後的請求沒有呼叫者，interceptor 沒有掛上")
+	p, err := h.callers.Account(ctx)
+	if err != nil {
+		return nil, err
 	}
 	a, err := h.m.Account(ctx, p.ID)
 	if err != nil {
@@ -164,17 +165,20 @@ func (h *App) restriction(ctx context.Context, accountID int64) *pb.Restriction 
 	return out
 }
 
-func caller(ctx context.Context) (identity.Principal, rpc.Session, error) {
-	p, ok := rpc.PrincipalFrom(ctx)
-	s, hasSession := rpc.SessionFrom(ctx)
-	if !ok || !hasSession {
-		return p, s, errors.New("httpapi/identity：登入後的請求沒有帳號或 session，interceptor 沒有掛上")
+func (h *App) signedIn(ctx context.Context) (identity.Principal, rpc.Session, error) {
+	p, err := h.callers.Account(ctx)
+	if err != nil {
+		return identity.Principal{}, rpc.Session{}, err
+	}
+	s, err := h.callers.Session(ctx)
+	if err != nil {
+		return identity.Principal{}, rpc.Session{}, err
 	}
 	return p, s, nil
 }
 
 func (h *App) SignOut(ctx context.Context, _ *connect.Request[pb.SignOutRequest]) (*connect.Response[pb.SignOutResponse], error) {
-	p, s, err := caller(ctx)
+	p, s, err := h.signedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +193,7 @@ func (h *App) SignOut(ctx context.Context, _ *connect.Request[pb.SignOutRequest]
 }
 
 func (h *App) LinkIdentity(ctx context.Context, req *connect.Request[pb.LinkIdentityRequest]) (*connect.Response[pb.LinkIdentityResponse], error) {
-	p, _, err := caller(ctx)
+	p, _, err := h.signedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -215,7 +219,7 @@ func (c sessionCursor) after(s identity.SessionInfo) bool {
 }
 
 func (h *App) ListSessions(ctx context.Context, req *connect.Request[pb.ListSessionsRequest]) (*connect.Response[pb.ListSessionsResponse], error) {
-	p, cur, err := caller(ctx)
+	p, cur, err := h.signedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -253,7 +257,7 @@ func (h *App) ListSessions(ctx context.Context, req *connect.Request[pb.ListSess
 }
 
 func (h *App) ListLinkedIdentities(ctx context.Context, _ *connect.Request[pb.ListLinkedIdentitiesRequest]) (*connect.Response[pb.ListLinkedIdentitiesResponse], error) {
-	p, _, err := caller(ctx)
+	p, _, err := h.signedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -273,7 +277,7 @@ func (h *App) ListLinkedIdentities(ctx context.Context, _ *connect.Request[pb.Li
 }
 
 func (h *App) RevokeSession(ctx context.Context, req *connect.Request[pb.RevokeSessionRequest]) (*connect.Response[pb.RevokeSessionResponse], error) {
-	p, cur, err := caller(ctx)
+	p, cur, err := h.signedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -299,7 +303,7 @@ func (h *App) RevokeSession(ctx context.Context, req *connect.Request[pb.RevokeS
 }
 
 func (h *App) GetContactEmail(ctx context.Context, _ *connect.Request[pb.GetContactEmailRequest]) (*connect.Response[pb.GetContactEmailResponse], error) {
-	p, _, err := caller(ctx)
+	p, _, err := h.signedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -319,7 +323,7 @@ func (h *App) GetContactEmail(ctx context.Context, _ *connect.Request[pb.GetCont
 var setContactEmailPaths = rpc.FieldPaths{"Email": "email"}
 
 func (h *App) SetContactEmail(ctx context.Context, req *connect.Request[pb.SetContactEmailRequest]) (*connect.Response[pb.SetContactEmailResponse], error) {
-	p, _, err := caller(ctx)
+	p, _, err := h.signedIn(ctx)
 	if err != nil {
 		return nil, err
 	}

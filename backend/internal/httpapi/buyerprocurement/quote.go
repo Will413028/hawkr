@@ -37,7 +37,7 @@ func sellerResponseVersion(path, raw string) (int32, error) {
 }
 
 func (h *App) ListSellerResponses(ctx context.Context, req *connect.Request[pb.ListSellerResponsesRequest]) (*connect.Response[pb.ListSellerResponsesResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +104,7 @@ func (h *App) DeleteShortlistEntry(ctx context.Context, req *connect.Request[pb.
 }
 
 func (h *App) shortlistArgs(ctx context.Context, rawRequest, rawResponse, rawVersion string) (buyerID int64, requestID, responseID uuid.UUID, version int32, err error) {
-	if buyerID, err = h.caller(ctx); err != nil {
+	if buyerID, err = h.callers.Buyer(ctx); err != nil {
 		return
 	}
 	if requestID, err = rpc.ParseUUID("request_id", rawRequest); err != nil {
@@ -118,7 +118,7 @@ func (h *App) shortlistArgs(ctx context.Context, rawRequest, rawResponse, rawVer
 }
 
 func (h *App) PreviewQuoteCheckout(ctx context.Context, req *connect.Request[pb.PreviewQuoteCheckoutRequest]) (*connect.Response[pb.PreviewQuoteCheckoutResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -165,7 +165,7 @@ func (h *App) PreviewQuoteCheckout(ctx context.Context, req *connect.Request[pb.
 }
 
 func (h *App) AcceptSellerQuote(ctx context.Context, req *connect.Request[pb.AcceptSellerQuoteRequest]) (*connect.Response[pb.AcceptSellerQuoteResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}

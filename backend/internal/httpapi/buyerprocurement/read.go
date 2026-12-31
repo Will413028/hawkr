@@ -21,7 +21,7 @@ var (
 )
 
 func (h *App) GetSnapshot(ctx context.Context, req *connect.Request[pb.GetSnapshotRequest]) (*connect.Response[pb.GetSnapshotResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -42,7 +42,7 @@ func (h *App) GetSnapshot(ctx context.Context, req *connect.Request[pb.GetSnapsh
 }
 
 func (h *App) GetConversationMessages(ctx context.Context, req *connect.Request[pb.GetConversationMessagesRequest]) (*connect.Response[pb.GetConversationMessagesResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +68,7 @@ func (h *App) GetConversationMessages(ctx context.Context, req *connect.Request[
 }
 
 func (h *App) ListConversations(ctx context.Context, req *connect.Request[pb.ListConversationsRequest]) (*connect.Response[pb.ListConversationsResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +86,7 @@ func (h *App) ListConversations(ctx context.Context, req *connect.Request[pb.Lis
 }
 
 func (h *App) RenameConversation(ctx context.Context, req *connect.Request[pb.RenameConversationRequest]) (*connect.Response[pb.RenameConversationResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +104,7 @@ func (h *App) RenameConversation(ctx context.Context, req *connect.Request[pb.Re
 }
 
 func (h *App) DeleteConversation(ctx context.Context, req *connect.Request[pb.DeleteConversationRequest]) (*connect.Response[pb.DeleteConversationResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +122,7 @@ func (h *App) DeleteConversation(ctx context.Context, req *connect.Request[pb.De
 }
 
 func (h *App) GetCandidateSearch(ctx context.Context, req *connect.Request[pb.GetCandidateSearchRequest]) (*connect.Response[pb.GetCandidateSearchResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}

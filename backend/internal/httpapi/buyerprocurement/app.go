@@ -53,25 +53,23 @@ type StoreCards interface {
 }
 
 type App struct {
-	m      Module
-	buyers rpc.BuyerLookup
-	cards  StoreCards
-	images rpc.Images
-	log    *slog.Logger
+	m       Module
+	callers rpc.Caller
+	cards   StoreCards
+	images  rpc.Images
+	log     *slog.Logger
 
 	publishableKey string
 }
 
 var _ procurementv1alpha1connect.BuyerProcurementAppServiceHandler = (*App)(nil)
 
-func NewApp(m Module, buyers rpc.BuyerLookup, cards StoreCards, images rpc.Images, publishableKey string, log *slog.Logger) *App {
+func NewApp(m Module, callers rpc.Caller, cards StoreCards, images rpc.Images, publishableKey string, log *slog.Logger) *App {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &App{m: m, buyers: buyers, cards: cards, images: images, publishableKey: publishableKey, log: log}
+	return &App{m: m, callers: callers, cards: cards, images: images, publishableKey: publishableKey, log: log}
 }
-
-func (h *App) caller(ctx context.Context) (int64, error) { return rpc.AccountBuyerID(ctx, h.buyers) }
 
 var (
 	submitPaths = rpc.FieldPaths{"Message": "message", "RequestID": "request_id", "client_request_id": "client_request_id"}
@@ -105,7 +103,7 @@ func clientRequestID(raw string) (uuid.UUID, error) {
 }
 
 func (h *App) SubmitTurn(ctx context.Context, req *connect.Request[pb.SubmitTurnRequest]) (*connect.Response[pb.SubmitTurnResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +135,7 @@ func (h *App) SubmitTurn(ctx context.Context, req *connect.Request[pb.SubmitTurn
 }
 
 func (h *App) WatchRun(ctx context.Context, req *connect.Request[pb.WatchRunRequest], stream *connect.ServerStream[pb.WatchRunResponse]) error {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return err
 	}
@@ -186,7 +184,7 @@ func eventToProto(e procurement.RunEvent) (*pb.WatchRunResponse, error) {
 }
 
 func (h *App) CancelRun(ctx context.Context, req *connect.Request[pb.CancelRunRequest]) (*connect.Response[pb.CancelRunResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +208,7 @@ func (h *App) CancelRun(ctx context.Context, req *connect.Request[pb.CancelRunRe
 }
 
 func (h *App) ResumeRun(ctx context.Context, req *connect.Request[pb.ResumeRunRequest]) (*connect.Response[pb.ResumeRunResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +240,7 @@ func (h *App) ResumeRun(ctx context.Context, req *connect.Request[pb.ResumeRunRe
 }
 
 func (h *App) StartCandidateSearch(ctx context.Context, req *connect.Request[pb.StartCandidateSearchRequest]) (*connect.Response[pb.StartCandidateSearchResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -268,7 +266,7 @@ func (h *App) StartCandidateSearch(ctx context.Context, req *connect.Request[pb.
 }
 
 func (h *App) ToggleSelection(ctx context.Context, req *connect.Request[pb.ToggleSelectionRequest]) (*connect.Response[pb.ToggleSelectionResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -296,7 +294,7 @@ func (h *App) ToggleSelection(ctx context.Context, req *connect.Request[pb.Toggl
 }
 
 func (h *App) SubmitAnswer(ctx context.Context, req *connect.Request[pb.SubmitAnswerRequest]) (*connect.Response[pb.SubmitAnswerResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -325,7 +323,7 @@ func (h *App) SubmitAnswer(ctx context.Context, req *connect.Request[pb.SubmitAn
 	if err != nil {
 		return nil, err
 	}
-	account, err := rpc.RequireAccount(ctx)
+	account, err := h.callers.Account(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -345,7 +343,7 @@ func (h *App) SubmitAnswer(ctx context.Context, req *connect.Request[pb.SubmitAn
 }
 
 func (h *App) Rewind(ctx context.Context, req *connect.Request[pb.RewindRequest]) (*connect.Response[pb.RewindResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -388,7 +386,7 @@ func turnResultToProto(raw []byte) (*pb.TurnResult, error) {
 }
 
 func (h *App) GetRuntimeSnapshot(ctx context.Context, req *connect.Request[pb.GetRuntimeSnapshotRequest]) (*connect.Response[pb.GetRuntimeSnapshotResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}

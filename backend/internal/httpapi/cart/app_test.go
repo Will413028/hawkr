@@ -88,6 +88,19 @@ func (c *fakeCards) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCa
 	return out, nil
 }
 
+var testAccess = map[string]rpc.Access{
+	"/hawkr.cart.v1alpha1.CartAppService/AddCartItem":            {Identities: rpc.CallerAccount | rpc.CallerBuyer},
+	"/hawkr.cart.v1alpha1.CartAppService/GetCart":                {Identities: rpc.CallerBuyer},
+	"/hawkr.cart.v1alpha1.CartAppService/RemoveCartItems":        {Identities: rpc.CallerBuyer},
+	"/hawkr.cart.v1alpha1.CartAppService/SetShippingSelection":   {Identities: rpc.CallerBuyer},
+	"/hawkr.cart.v1alpha1.CartAppService/UpdateCartItemQuantity": {Identities: rpc.CallerAccount | rpc.CallerBuyer},
+}
+
+func declared(ctx context.Context, method string) context.Context {
+	procedure := "/hawkr.cart.v1alpha1.CartAppService/" + method
+	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
+}
+
 func accountCtx(id int64) context.Context {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: id})
 	return uitext.WithLocale(ctx, uitext.ZhTW)
@@ -99,7 +112,7 @@ func newTestApp(t *testing.T, m *fakeModule, cards *fakeCards) *App {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewApp(m, fakeBuyers{5: 50}, cards, images)
+	h, err := NewApp(m, rpc.NewCaller(fakeBuyers{5: 50}, nil), cards, images)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +152,7 @@ func TestGetCartRendersEveryShippingPreviewStateAndTheDestination(t *testing.T) 
 		},
 	}
 	h := newTestApp(t, &fakeModule{cart: c}, &fakeCards{})
-	res, err := h.GetCart(accountCtx(5), connect.NewRequest(&pb.GetCartRequest{}))
+	res, err := h.GetCart(declared(accountCtx(5), "GetCart"), connect.NewRequest(&pb.GetCartRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +165,7 @@ func TestGetCartRendersEveryShippingPreviewStateAndTheDestination(t *testing.T) 
 		g[2].GetShippingFeePreview().GetAmount() == nil || g[2].GetShippingFeePreview().GetAmount().GetUnits() != 0 || !g[3].GetShippingFeePreview().GetNotConfigured() {
 		t.Fatalf("previews=%v %v %v %v", g[0].GetShippingFeePreview(), g[1].GetShippingFeePreview(), g[2].GetShippingFeePreview(), g[3].GetShippingFeePreview())
 	}
-	none, err := newTestApp(t, &fakeModule{cart: cart.Cart{}}, &fakeCards{}).GetCart(accountCtx(5), connect.NewRequest(&pb.GetCartRequest{}))
+	none, err := newTestApp(t, &fakeModule{cart: cart.Cart{}}, &fakeCards{}).GetCart(declared(accountCtx(5), "GetCart"), connect.NewRequest(&pb.GetCartRequest{}))
 	if err != nil || none.Msg.GetCart().ShippingDestination != nil {
 		t.Fatalf("destination without default address=%v err=%v", none.Msg.GetCart().GetShippingDestination(), err)
 	}
@@ -162,7 +175,7 @@ func TestGetCartUsesTheCallersBuyerAndPassesTheSelection(t *testing.T) {
 	m := &fakeModule{cart: sampleCart()}
 	cards := &fakeCards{}
 	h := newTestApp(t, m, cards)
-	if _, err := h.GetCart(accountCtx(5), connect.NewRequest(&pb.GetCartRequest{SelectedSkuIds: []string{skuA.String()}})); err != nil {
+	if _, err := h.GetCart(declared(accountCtx(5), "GetCart"), connect.NewRequest(&pb.GetCartRequest{SelectedSkuIds: []string{skuA.String()}})); err != nil {
 		t.Fatal(err)
 	}
 	if len(m.buyers) != 1 || m.buyers[0] != 50 || len(m.selected) != 1 || m.selected[0] != skuA {
@@ -176,7 +189,7 @@ func TestGetCartUsesTheCallersBuyerAndPassesTheSelection(t *testing.T) {
 func TestGetCartRendersLinesGroupsAndUnavailability(t *testing.T) {
 	name := "小店"
 	h := newTestApp(t, &fakeModule{cart: sampleCart()}, &fakeCards{cards: []seller.StoreCard{{StoreID: 7, StoreCode: 70, Name: &name, Status: seller.CardOpen}}})
-	res, err := h.GetCart(accountCtx(5), connect.NewRequest(&pb.GetCartRequest{}))
+	res, err := h.GetCart(declared(accountCtx(5), "GetCart"), connect.NewRequest(&pb.GetCartRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +234,7 @@ func TestGetCartRendersLinesGroupsAndUnavailability(t *testing.T) {
 func TestOutOfStockLineHasItsOwnReason(t *testing.T) {
 	s := catalog.SkuSnapshot{SkuID: skuA, StoreID: 7, Currency: "TWD", Status: catalog.StatusActive, Active: true}
 	m := &fakeModule{cart: cart.Cart{Groups: []cart.StoreGroup{{StoreID: 7, Currency: "TWD", Lines: []cart.LineView{{Line: cart.Line{SkuID: skuA, Quantity: 1}, Sku: &s, Purchase: s.Purchase(1)}}}}}}
-	res, err := newTestApp(t, m, &fakeCards{}).GetCart(accountCtx(5), connect.NewRequest(&pb.GetCartRequest{}))
+	res, err := newTestApp(t, m, &fakeCards{}).GetCart(declared(accountCtx(5), "GetCart"), connect.NewRequest(&pb.GetCartRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,17 +248,17 @@ func TestWritesPassTheCallersAccountAndBuyer(t *testing.T) {
 	m := &fakeModule{}
 	h := newTestApp(t, m, &fakeCards{})
 	ctx := accountCtx(5)
-	if _, err := h.AddCartItem(ctx, connect.NewRequest(&pb.AddCartItemRequest{SkuId: skuA.String(), Quantity: 2})); err != nil {
+	if _, err := h.AddCartItem(declared(ctx, "AddCartItem"), connect.NewRequest(&pb.AddCartItemRequest{SkuId: skuA.String(), Quantity: 2})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.UpdateCartItemQuantity(ctx, connect.NewRequest(&pb.UpdateCartItemQuantityRequest{SkuId: skuB.String(), Quantity: 4})); err != nil {
+	if _, err := h.UpdateCartItemQuantity(declared(ctx, "UpdateCartItemQuantity"), connect.NewRequest(&pb.UpdateCartItemQuantityRequest{SkuId: skuB.String(), Quantity: 4})); err != nil {
 		t.Fatal(err)
 	}
 	want := cart.Owner{BuyerID: 50, AccountID: 5}
 	if len(m.owners) != 2 || m.owners[0] != want || m.owners[1] != want || m.skus[0] != skuA || m.skus[1] != skuB || m.qty[0] != 2 || m.qty[1] != 4 {
 		t.Fatalf("owners=%v skus=%v qty=%v", m.owners, m.skus, m.qty)
 	}
-	if _, err := h.RemoveCartItems(ctx, connect.NewRequest(&pb.RemoveCartItemsRequest{SkuIds: []string{skuA.String(), skuB.String()}})); err != nil {
+	if _, err := h.RemoveCartItems(declared(ctx, "RemoveCartItems"), connect.NewRequest(&pb.RemoveCartItemsRequest{SkuIds: []string{skuA.String(), skuB.String()}})); err != nil {
 		t.Fatal(err)
 	}
 	if m.buyers[len(m.buyers)-1] != 50 || len(m.skus) != 2 || m.skus[0] != skuA || m.skus[1] != skuB {
@@ -259,19 +272,19 @@ func TestMalformedSkuIDsAreInvalidArgumentOnTheirField(t *testing.T) {
 	ctx := accountCtx(5)
 	for name, call := range map[string]func() error{
 		"add": func() error {
-			_, err := h.AddCartItem(ctx, connect.NewRequest(&pb.AddCartItemRequest{SkuId: "x", Quantity: 1}))
+			_, err := h.AddCartItem(declared(ctx, "AddCartItem"), connect.NewRequest(&pb.AddCartItemRequest{SkuId: "x", Quantity: 1}))
 			return err
 		},
 		"update": func() error {
-			_, err := h.UpdateCartItemQuantity(ctx, connect.NewRequest(&pb.UpdateCartItemQuantityRequest{SkuId: "", Quantity: 1}))
+			_, err := h.UpdateCartItemQuantity(declared(ctx, "UpdateCartItemQuantity"), connect.NewRequest(&pb.UpdateCartItemQuantityRequest{SkuId: "", Quantity: 1}))
 			return err
 		},
 		"remove": func() error {
-			_, err := h.RemoveCartItems(ctx, connect.NewRequest(&pb.RemoveCartItemsRequest{SkuIds: []string{skuA.String(), "1"}}))
+			_, err := h.RemoveCartItems(declared(ctx, "RemoveCartItems"), connect.NewRequest(&pb.RemoveCartItemsRequest{SkuIds: []string{skuA.String(), "1"}}))
 			return err
 		},
 		"get": func() error {
-			_, err := h.GetCart(ctx, connect.NewRequest(&pb.GetCartRequest{SelectedSkuIds: []string{"1"}}))
+			_, err := h.GetCart(declared(ctx, "GetCart"), connect.NewRequest(&pb.GetCartRequest{SelectedSkuIds: []string{"1"}}))
 			return err
 		},
 	} {
@@ -286,7 +299,7 @@ func TestMalformedSkuIDsAreInvalidArgumentOnTheirField(t *testing.T) {
 
 func TestCallerWithoutAccountIsRejected(t *testing.T) {
 	m := &fakeModule{}
-	if _, err := newTestApp(t, m, &fakeCards{}).GetCart(context.Background(), connect.NewRequest(&pb.GetCartRequest{})); err == nil || len(m.buyers) != 0 {
+	if _, err := newTestApp(t, m, &fakeCards{}).GetCart(declared(context.Background(), "GetCart"), connect.NewRequest(&pb.GetCartRequest{})); err == nil || len(m.buyers) != 0 {
 		t.Fatalf("err=%v", err)
 	}
 }
@@ -319,7 +332,7 @@ func TestGetCartRendersEveryShippingOptionTheSelectionAndTheChangedFlag(t *testi
 			Options: []cart.ShippingOption{{Handle: "4", Name: "標準運費", Fee: 60}, {Handle: "6", Name: "快遞", Fee: 150}},
 		},
 	}}}
-	res, err := newTestApp(t, &fakeModule{cart: c}, &fakeCards{}).GetCart(accountCtx(5), connect.NewRequest(&pb.GetCartRequest{}))
+	res, err := newTestApp(t, &fakeModule{cart: c}, &fakeCards{}).GetCart(declared(accountCtx(5), "GetCart"), connect.NewRequest(&pb.GetCartRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -335,7 +348,7 @@ func TestGetCartRendersEveryShippingOptionTheSelectionAndTheChangedFlag(t *testi
 func TestSetShippingSelectionPassesTheBuyerStoreHandleAndSelectedSkus(t *testing.T) {
 	m := &fakeModule{cart: sampleCart()}
 	h := newTestApp(t, m, &fakeCards{})
-	res, err := h.SetShippingSelection(accountCtx(5), connect.NewRequest(&pb.SetShippingSelectionRequest{StoreId: "7", OptionHandle: "combined", SelectedSkuIds: []string{skuA.String()}}))
+	res, err := h.SetShippingSelection(declared(accountCtx(5), "SetShippingSelection"), connect.NewRequest(&pb.SetShippingSelectionRequest{StoreId: "7", OptionHandle: "combined", SelectedSkuIds: []string{skuA.String()}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +366,7 @@ func TestSetShippingSelectionRejectsBadInputBeforeTheModule(t *testing.T) {
 		"沒有 handle": {StoreId: "7"},
 		"壞的規格":      {StoreId: "7", OptionHandle: "4", SelectedSkuIds: []string{"1"}},
 	} {
-		if _, err := h.SetShippingSelection(accountCtx(5), connect.NewRequest(req)); err == nil {
+		if _, err := h.SetShippingSelection(declared(accountCtx(5), "SetShippingSelection"), connect.NewRequest(req)); err == nil {
 			t.Errorf("%s：應該失敗", name)
 		}
 	}

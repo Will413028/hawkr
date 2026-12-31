@@ -37,7 +37,7 @@ func (a *App) ListFollowedStoreProducts(ctx context.Context, req *connect.Reques
 	if !f.Complete() {
 		return nil, errFollowedNotWired
 	}
-	buyerID, err := a.caller(ctx)
+	buyerID, err := a.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}

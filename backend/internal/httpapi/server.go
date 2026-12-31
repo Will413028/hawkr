@@ -480,6 +480,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		now = time.Now
 	}
 	stats := deps.Stats
+	callers := rpc.NewCaller(deps.Buyer, deps.Seller)
 	restrictions := deps.restrictions
 	if restrictions == nil {
 		restrictions = deps.Buyer
@@ -538,7 +539,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(couponv1alpha1connect.NewCouponPublicServiceHandler(couponPublic, opts...))
-	cartApp, err := httpcart.NewApp(deps.Cart, deps.Buyer, deps.Seller, deps.Images)
+	cartApp, err := httpcart.NewApp(deps.Cart, callers, deps.Seller, deps.Images)
 	if err != nil {
 		return nil, err
 	}
@@ -609,7 +610,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(admindiscoveryconnect.NewDiscoveryAdminServiceHandler(discoveryAdmin, opts...))
-	buyerApp, err := httpbuyer.NewApp(deps.Buyer, deps.Images, buyerPorts, stats, blocking)
+	buyerApp, err := httpbuyer.NewApp(deps.Buyer, callers, deps.Images, buyerPorts, stats, blocking)
 	if err != nil {
 		return nil, err
 	}
@@ -622,7 +623,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		}
 	}
 	add(identityconnect.NewIdentityPublicServiceHandler(httpidentity.NewPublic(appLogin), opts...))
-	identityApp, err := httpidentity.NewApp(deps.Identity, deps.Deletion, appLogin, now, deps.Buyer, deps.Moderation, deps.Images, deps.Logger)
+	identityApp, err := httpidentity.NewApp(deps.Identity, callers, deps.Deletion, appLogin, now, deps.Buyer, deps.Moderation, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
@@ -668,11 +669,11 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	add(adminmoderationconnect.NewModerationAdminServiceHandler(moderationAdmin, opts...))
 	add(adminsellerconnect.NewSellerProspectAdminServiceHandler(httpseller.NewProspects(deps.Prospect, deps.Images), opts...))
 	add(adminpaymentconnect.NewPaymentAdminServiceHandler(httppayment.NewAdmin(deps.Payment), opts...))
-	add(paymentconnect.NewPaymentAppServiceHandler(httppayment.NewApp(deps.Ordering, deps.Payment, deps.Buyer, deps.PaymentPublishableKey), opts...))
+	add(paymentconnect.NewPaymentAppServiceHandler(httppayment.NewApp(deps.Ordering, deps.Payment, callers, deps.PaymentPublishableKey), opts...))
 	add(adminbizcalendarconnect.NewBizCalendarAdminServiceHandler(httpbizcalendar.NewAdmin(deps.BizCalendar, deps.Now), opts...))
 	add(adminreviewqueueconnect.NewReviewQueueAdminServiceHandler(httpreviewqueue.NewAdmin(deps.ReviewQueue, sellerStoreNames{deps.Seller}, deps.Payment, deps.Now), opts...))
-	add(assistantv1alpha1connect.NewAssistantAppServiceHandler(httpassistant.NewApp(deps.Assistant, deps.Buyer, deps.Logger), opts...))
-	add(procurementv1alpha1connect.NewBuyerProcurementAppServiceHandler(httpbuyerprocurement.NewApp(deps.Procurement, deps.Buyer, deps.Seller, deps.Images, deps.PaymentPublishableKey, deps.Logger), opts...))
+	add(assistantv1alpha1connect.NewAssistantAppServiceHandler(httpassistant.NewApp(deps.Assistant, callers, deps.Logger), opts...))
+	add(procurementv1alpha1connect.NewBuyerProcurementAppServiceHandler(httpbuyerprocurement.NewApp(deps.Procurement, callers, deps.Seller, deps.Images, deps.PaymentPublishableKey, deps.Logger), opts...))
 	sellerProcurementApp, err := httpsellerprocurement.NewApp(deps.Procurement, deps.Seller, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err

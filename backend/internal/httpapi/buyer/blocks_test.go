@@ -154,7 +154,7 @@ func TestBlockAuthorBlocksABuyerAuthorAndReportsWhetherStateChanged(t *testing.T
 		e := newBlockEnv(t)
 		e.m.changed = changed
 		e.authors.author = social.ContentAuthor{Found: true, Author: social.Actor{Kind: social.ActorBuyer, ID: 6}, StoreID: 20}
-		resp, err := e.h.BlockAuthor(e.ctx, connect.NewRequest(commentRef()))
+		resp, err := e.h.BlockAuthor(declared(e.ctx, "BlockAuthor"), connect.NewRequest(commentRef()))
 		if err != nil || resp.Msg.GetChanged() != changed {
 			t.Fatalf("changed=%v resp=%v err=%v", changed, resp, err)
 		}
@@ -171,7 +171,7 @@ func TestBlockAuthorBlocksAStoreAuthorAsAStore(t *testing.T) {
 	e := newBlockEnv(t, card(20, seller.CardOpen))
 	e.m.changed = true
 	e.authors.author = social.ContentAuthor{Found: true, Author: social.Actor{Kind: social.ActorStore, ID: 20}, StoreID: 20}
-	if _, err := e.h.BlockAuthor(e.ctx, connect.NewRequest(commentRef())); err != nil {
+	if _, err := e.h.BlockAuthor(declared(e.ctx, "BlockAuthor"), connect.NewRequest(commentRef())); err != nil {
 		t.Fatal(err)
 	}
 	if len(e.m.blockedStores) != 1 || e.m.blockedStores[0] != [2]int64{callerBuyerID, 20} || len(e.m.blockedBuyers) != 0 {
@@ -181,7 +181,7 @@ func TestBlockAuthorBlocksAStoreAuthorAsAStore(t *testing.T) {
 
 func TestBlockAuthorOfAnUnreadableReferenceIsNotFoundAndWritesNothing(t *testing.T) {
 	e := newBlockEnv(t)
-	_, err := e.h.BlockAuthor(e.ctx, connect.NewRequest(commentRef()))
+	_, err := e.h.BlockAuthor(declared(e.ctx, "BlockAuthor"), connect.NewRequest(commentRef()))
 	if apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("讀不到的參照要 not_found：%v", err)
 	}
@@ -192,12 +192,12 @@ func TestBlockAuthorOfAnUnreadableReferenceIsNotFoundAndWritesNothing(t *testing
 
 func TestBlockingTheCallersOwnStoreIsRejectedOnEveryEntryPoint(t *testing.T) {
 	e := newBlockEnv(t, card(10, seller.CardOpen))
-	_, err := e.h.BlockStore(e.ctx, connect.NewRequest(&pb.BlockStoreRequest{StoreId: "10"}))
+	_, err := e.h.BlockStore(declared(e.ctx, "BlockStore"), connect.NewRequest(&pb.BlockStoreRequest{StoreId: "10"}))
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("封鎖自己的店要 invalid_argument：%v", err)
 	}
 	e.authors.author = social.ContentAuthor{Found: true, Author: social.Actor{Kind: social.ActorStore, ID: 10}, StoreID: 10}
-	_, err = e.h.BlockAuthor(e.ctx, connect.NewRequest(commentRef()))
+	_, err = e.h.BlockAuthor(declared(e.ctx, "BlockAuthor"), connect.NewRequest(commentRef()))
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("從留言封鎖自己的店要 invalid_argument：%v", err)
 	}
@@ -208,7 +208,7 @@ func TestBlockingTheCallersOwnStoreIsRejectedOnEveryEntryPoint(t *testing.T) {
 
 func TestBlockStoreRejectsAStoreWithoutACardWithoutRevealingItExists(t *testing.T) {
 	e := newBlockEnv(t)
-	_, err := e.h.BlockStore(e.ctx, connect.NewRequest(&pb.BlockStoreRequest{StoreId: "20"}))
+	_, err := e.h.BlockStore(declared(e.ctx, "BlockStore"), connect.NewRequest(&pb.BlockStoreRequest{StoreId: "20"}))
 	if apperr.KindOf(err) != apperr.KindNotFound || len(e.m.blockedStores) != 0 {
 		t.Fatalf("err=%v writes=%+v", err, e.m.blockedStores)
 	}
@@ -217,20 +217,20 @@ func TestBlockStoreRejectsAStoreWithoutACardWithoutRevealingItExists(t *testing.
 func TestBlockStoreAndUnblocksReportChange(t *testing.T) {
 	e := newBlockEnv(t, card(20, seller.CardOpen))
 	e.m.changed = true
-	bs, err := e.h.BlockStore(e.ctx, connect.NewRequest(&pb.BlockStoreRequest{StoreId: "20"}))
+	bs, err := e.h.BlockStore(declared(e.ctx, "BlockStore"), connect.NewRequest(&pb.BlockStoreRequest{StoreId: "20"}))
 	if err != nil || !bs.Msg.GetChanged() {
 		t.Fatalf("%v %v", bs, err)
 	}
-	us, err := e.h.UnblockStore(e.ctx, connect.NewRequest(&pb.UnblockStoreRequest{StoreId: "20"}))
+	us, err := e.h.UnblockStore(declared(e.ctx, "UnblockStore"), connect.NewRequest(&pb.UnblockStoreRequest{StoreId: "20"}))
 	if err != nil || !us.Msg.GetChanged() || e.m.unblockedStore[0] != [2]int64{callerBuyerID, 20} {
 		t.Fatalf("%v %v %+v", us, err, e.m.unblockedStore)
 	}
 	e.m.changed = false
-	ub, err := e.h.UnblockBuyer(e.ctx, connect.NewRequest(&pb.UnblockBuyerRequest{BuyerId: "6"}))
+	ub, err := e.h.UnblockBuyer(declared(e.ctx, "UnblockBuyer"), connect.NewRequest(&pb.UnblockBuyerRequest{BuyerId: "6"}))
 	if err != nil || ub.Msg.GetChanged() {
 		t.Fatalf("冪等：本來就沒封鎖 changed 要是 false：%v %v", ub, err)
 	}
-	if _, err := e.h.UnblockBuyer(e.ctx, connect.NewRequest(&pb.UnblockBuyerRequest{BuyerId: "x"})); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := e.h.UnblockBuyer(declared(e.ctx, "UnblockBuyer"), connect.NewRequest(&pb.UnblockBuyerRequest{BuyerId: "x"})); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("ID 格式錯誤：%v", err)
 	}
 }
@@ -244,7 +244,7 @@ func TestListBlockedBuyersShowsClosedBuyersAsDeletedWithOneBatchLookup(t *testin
 		Next:  &model.BlockedBuyerCursor{Time: at.Add(-2 * time.Hour), BuyerID: 8},
 	}
 	e.m.display = []model.Display{{BuyerID: 6, DisplayName: &name}, {BuyerID: 7, DisplayName: &name, Deleted: true}}
-	resp, err := e.h.ListBlockedBuyers(e.ctx, connect.NewRequest(&pb.ListBlockedBuyersRequest{PageSize: 3}))
+	resp, err := e.h.ListBlockedBuyers(declared(e.ctx, "ListBlockedBuyers"), connect.NewRequest(&pb.ListBlockedBuyersRequest{PageSize: 3}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,10 +263,10 @@ func TestListBlockedBuyersShowsClosedBuyersAsDeletedWithOneBatchLookup(t *testin
 	if resp.Msg.GetNextPageToken() == "" {
 		t.Fatal("有下一頁要帶 token")
 	}
-	if _, err := e.h.ListBlockedBuyers(e.ctx, connect.NewRequest(&pb.ListBlockedBuyersRequest{PageToken: resp.Msg.GetNextPageToken()})); err != nil || e.m.gotBuyerInput.After == nil || e.m.gotBuyerInput.After.BuyerID != 8 {
+	if _, err := e.h.ListBlockedBuyers(declared(e.ctx, "ListBlockedBuyers"), connect.NewRequest(&pb.ListBlockedBuyersRequest{PageToken: resp.Msg.GetNextPageToken()})); err != nil || e.m.gotBuyerInput.After == nil || e.m.gotBuyerInput.After.BuyerID != 8 {
 		t.Fatalf("游標：%v %+v", err, e.m.gotBuyerInput.After)
 	}
-	if _, err := e.h.ListBlockedBuyers(e.ctx, connect.NewRequest(&pb.ListBlockedBuyersRequest{PageToken: "garbage"})); err == nil || connect.CodeOf(rpc.ConnectError(e.ctx, err)) != connect.CodeInvalidArgument {
+	if _, err := e.h.ListBlockedBuyers(declared(e.ctx, "ListBlockedBuyers"), connect.NewRequest(&pb.ListBlockedBuyersRequest{PageToken: "garbage"})); err == nil || connect.CodeOf(rpc.ConnectError(e.ctx, err)) != connect.CodeInvalidArgument {
 		t.Fatalf("壞 token：%v", err)
 	}
 }
@@ -275,7 +275,7 @@ func TestListBlockedStoresShowsATerminatedStoreAsClosed(t *testing.T) {
 	e := newBlockEnv(t, card(20, seller.CardOpen), card(21, seller.CardClosed))
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	e.m.storePage = model.BlockedStorePage{Items: []model.BlockedStoreItem{{StoreID: 20, Time: at}, {StoreID: 21, Time: at.Add(-time.Hour)}, {StoreID: 22, Time: at.Add(-2 * time.Hour)}}}
-	resp, err := e.h.ListBlockedStores(e.ctx, connect.NewRequest(&pb.ListBlockedStoresRequest{}))
+	resp, err := e.h.ListBlockedStores(declared(e.ctx, "ListBlockedStores"), connect.NewRequest(&pb.ListBlockedStoresRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,9 +294,9 @@ func TestListBlockedStoresShowsATerminatedStoreAsClosed(t *testing.T) {
 func TestEveryBlockEntryPointRequiresTheBuyerIdentity(t *testing.T) {
 	e := newBlockEnv(t)
 	anon := context.Background()
-	_, err1 := e.h.BlockStore(anon, connect.NewRequest(&pb.BlockStoreRequest{StoreId: "20"}))
-	_, err2 := e.h.BlockAuthor(anon, connect.NewRequest(commentRef()))
-	_, err3 := e.h.ListBlockedBuyers(anon, connect.NewRequest(&pb.ListBlockedBuyersRequest{}))
+	_, err1 := e.h.BlockStore(declared(anon, "BlockStore"), connect.NewRequest(&pb.BlockStoreRequest{StoreId: "20"}))
+	_, err2 := e.h.BlockAuthor(declared(anon, "BlockAuthor"), connect.NewRequest(commentRef()))
+	_, err3 := e.h.ListBlockedBuyers(declared(anon, "ListBlockedBuyers"), connect.NewRequest(&pb.ListBlockedBuyersRequest{}))
 	for i, err := range []error{err1, err2, err3} {
 		if err == nil || connect.CodeOf(rpc.ConnectError(anon, err)) != connect.CodeInternal {
 			t.Fatalf("入口 %d 沒有呼叫者要 internal（授權鏈壞了）：%v", i, err)
@@ -309,7 +309,7 @@ func TestBlockAuthorTwiceSucceedsAndTheSecondCallChangesNothing(t *testing.T) {
 	e.authors.author = social.ContentAuthor{Found: true, Author: social.Actor{Kind: social.ActorBuyer, ID: 6}, StoreID: 20}
 	for i, want := range []bool{true, false} {
 		e.m.changed = want
-		resp, err := e.h.BlockAuthor(e.ctx, connect.NewRequest(commentRef()))
+		resp, err := e.h.BlockAuthor(declared(e.ctx, "BlockAuthor"), connect.NewRequest(commentRef()))
 		if err != nil || resp.Msg.GetChanged() != want {
 			t.Fatalf("第 %d 次：changed=%v resp=%v err=%v", i+1, want, resp, err)
 		}
@@ -328,7 +328,7 @@ func TestBlockAuthorByReviewBlocksTheReplyingStoreAsAStore(t *testing.T) {
 	e.m.changed = true
 	e.reviews.err = nil
 	e.reviews.r = review.Review{ID: uuid.UUID{9}, BuyerID: 6, StoreID: 20, Reply: &review.Reply{Content: "謝謝"}}
-	resp, err := e.h.BlockAuthor(e.ctx, connect.NewRequest(reviewRef()))
+	resp, err := e.h.BlockAuthor(declared(e.ctx, "BlockAuthor"), connect.NewRequest(reviewRef()))
 	if err != nil || !resp.Msg.GetChanged() {
 		t.Fatalf("%v %v", resp, err)
 	}
@@ -342,7 +342,7 @@ func TestBlockAuthorByReviewBlocksTheReplyingStoreAsAStore(t *testing.T) {
 
 func TestBlockAuthorByAnUnreadableReviewIsNotFoundAndWritesNothing(t *testing.T) {
 	e := newBlockEnv(t, card(20, seller.CardOpen))
-	_, err := e.h.BlockAuthor(e.ctx, connect.NewRequest(reviewRef()))
+	_, err := e.h.BlockAuthor(declared(e.ctx, "BlockAuthor"), connect.NewRequest(reviewRef()))
 	if apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("看不到的評價要 not_found：%v", err)
 	}
@@ -355,7 +355,7 @@ func TestBlockAuthorByAReviewRepliedByTheCallersOwnStoreIsRejected(t *testing.T)
 	e := newBlockEnv(t, card(10, seller.CardOpen))
 	e.reviews.err = nil
 	e.reviews.r = review.Review{ID: uuid.UUID{9}, BuyerID: 6, StoreID: 10, Reply: &review.Reply{Content: "謝謝"}}
-	_, err := e.h.BlockAuthor(e.ctx, connect.NewRequest(reviewRef()))
+	_, err := e.h.BlockAuthor(declared(e.ctx, "BlockAuthor"), connect.NewRequest(reviewRef()))
 	if apperr.KindOf(err) != apperr.KindInvalidInput || len(e.m.blockedStores) != 0 {
 		t.Fatalf("從評價封鎖自己的店要 invalid_argument、不寫入：%v %+v", err, e.m.blockedStores)
 	}
@@ -370,7 +370,7 @@ func TestBlockAuthorByMessageBlocksTheConversationsStoreForTheBuyerSide(t *testi
 	e.m.changed = true
 	e.msgs.err = nil
 	e.msgs.parties = im.ConversationParties{BuyerID: callerBuyerID, StoreID: 20}
-	resp, err := e.h.BlockAuthor(e.ctx, connect.NewRequest(messageRef()))
+	resp, err := e.h.BlockAuthor(declared(e.ctx, "BlockAuthor"), connect.NewRequest(messageRef()))
 	if err != nil || !resp.Msg.GetChanged() {
 		t.Fatalf("%v %v", resp, err)
 	}
@@ -387,7 +387,7 @@ func TestBlockAuthorByMessageBlocksAConversationStoreWithoutAStoreCard(t *testin
 	e.m.changed = true
 	e.msgs.err = nil
 	e.msgs.parties = im.ConversationParties{BuyerID: callerBuyerID, StoreID: 20}
-	resp, err := e.h.BlockAuthor(e.ctx, connect.NewRequest(messageRef()))
+	resp, err := e.h.BlockAuthor(declared(e.ctx, "BlockAuthor"), connect.NewRequest(messageRef()))
 	if err != nil || !resp.Msg.GetChanged() || len(e.m.blockedStores) != 1 || e.m.blockedStores[0] != [2]int64{callerBuyerID, 20} {
 		t.Fatalf("沒有店家卡片的對話店仍可經 message_id 封鎖：%v %v %+v", resp, err, e.m.blockedStores)
 	}
@@ -397,9 +397,9 @@ func TestBlockAuthorByMessageOfAConversationTheCallerIsNotInIsNotFoundLikeAMissi
 	e := newBlockEnv(t, card(20, seller.CardOpen))
 	e.msgs.err = nil
 	e.msgs.parties = im.ConversationParties{BuyerID: 6, StoreID: 20}
-	_, notParty := e.h.BlockAuthor(e.ctx, connect.NewRequest(messageRef()))
+	_, notParty := e.h.BlockAuthor(declared(e.ctx, "BlockAuthor"), connect.NewRequest(messageRef()))
 	e.msgs.err = apperr.DeveloperOnly(apperr.KindNotFound, "no message")
-	_, missing := e.h.BlockAuthor(e.ctx, connect.NewRequest(messageRef()))
+	_, missing := e.h.BlockAuthor(declared(e.ctx, "BlockAuthor"), connect.NewRequest(messageRef()))
 	if apperr.KindOf(notParty) != apperr.KindNotFound || apperr.KindOf(missing) != apperr.KindNotFound {
 		t.Fatalf("非對話方 %v；不存在 %v", notParty, missing)
 	}
@@ -415,7 +415,7 @@ func TestBlockAuthorByMessageRejectsTheCallersOwnStoreConversation(t *testing.T)
 	e := newBlockEnv(t, card(10, seller.CardOpen))
 	e.msgs.err = nil
 	e.msgs.parties = im.ConversationParties{BuyerID: callerBuyerID, StoreID: 10}
-	_, err := e.h.BlockAuthor(e.ctx, connect.NewRequest(messageRef()))
+	_, err := e.h.BlockAuthor(declared(e.ctx, "BlockAuthor"), connect.NewRequest(messageRef()))
 	if apperr.KindOf(err) != apperr.KindInvalidInput || len(e.m.blockedStores) != 0 {
 		t.Fatalf("封鎖自己的店要 invalid_argument、不寫入：%v %+v", err, e.m.blockedStores)
 	}
@@ -423,7 +423,7 @@ func TestBlockAuthorByMessageRejectsTheCallersOwnStoreConversation(t *testing.T)
 
 func TestBlockAuthorByMessageRejectsAMalformedMessageID(t *testing.T) {
 	e := newBlockEnv(t)
-	_, err := e.h.BlockAuthor(e.ctx, connect.NewRequest(&pb.BlockAuthorRequest{Source: &pb.BlockAuthorRequest_MessageId{MessageId: "x"}}))
+	_, err := e.h.BlockAuthor(declared(e.ctx, "BlockAuthor"), connect.NewRequest(&pb.BlockAuthorRequest{Source: &pb.BlockAuthorRequest_MessageId{MessageId: "x"}}))
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("message_id 格式錯誤：%v", err)
 	}

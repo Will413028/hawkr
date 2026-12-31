@@ -31,19 +31,19 @@ type Module interface {
 }
 
 type App struct {
-	m      Module
-	buyers rpc.BuyerLookup
-	log    *slog.Logger
-	window time.Duration
+	m       Module
+	callers rpc.Caller
+	log     *slog.Logger
+	window  time.Duration
 }
 
 var _ assistantv1alpha1connect.AssistantAppServiceHandler = (*App)(nil)
 
-func NewApp(m Module, buyers rpc.BuyerLookup, log *slog.Logger) *App {
+func NewApp(m Module, callers rpc.Caller, log *slog.Logger) *App {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &App{m: m, buyers: buyers, log: log, window: WatchWindow}
+	return &App{m: m, callers: callers, log: log, window: WatchWindow}
 }
 
 func (h *App) WithWatchWindow(d time.Duration) *App {
@@ -51,14 +51,10 @@ func (h *App) WithWatchWindow(d time.Duration) *App {
 	return h
 }
 
-func (h *App) caller(ctx context.Context) (int64, error) {
-	return rpc.AccountBuyerID(ctx, h.buyers)
-}
-
 var sendPaths = rpc.FieldPaths{"RequestID": "client_request_id"}
 
 func (h *App) SendAssistantMessage(ctx context.Context, req *connect.Request[pb.SendAssistantMessageRequest]) (*connect.Response[pb.SendAssistantMessageResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +113,7 @@ func sendError(l uitext.Locale, err error) error {
 }
 
 func (h *App) WatchAssistantTurn(ctx context.Context, req *connect.Request[pb.WatchAssistantTurnRequest], stream *connect.ServerStream[pb.WatchAssistantTurnResponse]) error {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return err
 	}
@@ -182,7 +178,7 @@ func eventToProto(ctx context.Context, ev model.TurnEvent) (*pb.WatchAssistantTu
 }
 
 func (h *App) GetLatestAssistantSession(ctx context.Context, _ *connect.Request[pb.GetLatestAssistantSessionRequest]) (*connect.Response[pb.GetLatestAssistantSessionResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}

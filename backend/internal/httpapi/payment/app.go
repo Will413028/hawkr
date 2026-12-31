@@ -29,14 +29,14 @@ var (
 type App struct {
 	orders         Orders
 	m              AppModule
-	buyers         rpc.BuyerLookup
+	callers        rpc.Caller
 	publishableKey string
 }
 
 var _ paymentv1alpha1connect.PaymentAppServiceHandler = (*App)(nil)
 
-func NewApp(orders Orders, m AppModule, buyers rpc.BuyerLookup, publishableKey string) *App {
-	return &App{orders: orders, m: m, buyers: buyers, publishableKey: publishableKey}
+func NewApp(orders Orders, m AppModule, callers rpc.Caller, publishableKey string) *App {
+	return &App{orders: orders, m: m, callers: callers, publishableKey: publishableKey}
 }
 
 const providerStripe = "stripe"
@@ -76,7 +76,7 @@ func (h *App) toPayment(p payment.Payment) (*paymentpb.Payment, error) {
 }
 
 func (h *App) CreatePayment(ctx context.Context, req *connect.Request[paymentpb.CreatePaymentRequest]) (*connect.Response[paymentpb.CreatePaymentResponse], error) {
-	buyerID, err := rpc.AccountBuyerID(ctx, h.buyers)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +92,7 @@ func (h *App) CreatePayment(ctx context.Context, req *connect.Request[paymentpb.
 }
 
 func (h *App) GetPayment(ctx context.Context, req *connect.Request[paymentpb.GetPaymentRequest]) (*connect.Response[paymentpb.GetPaymentResponse], error) {
-	buyerID, err := rpc.AccountBuyerID(ctx, h.buyers)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}

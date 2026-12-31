@@ -38,7 +38,7 @@ func memberLess(a, b MerchantSummary) bool {
 }
 
 func (h *App) ListMemberCards(ctx context.Context, req *connect.Request[pb.ListMemberCardsRequest]) (*connect.Response[pb.ListMemberCardsResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -162,7 +162,7 @@ func addAmount(total, value int64) (int64, error) {
 }
 
 func (h *App) ListSpendingRecords(ctx context.Context, req *connect.Request[pb.ListSpendingRecordsRequest]) (*connect.Response[pb.ListSpendingRecordsResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}

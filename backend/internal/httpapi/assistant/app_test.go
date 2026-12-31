@@ -30,6 +30,12 @@ const (
 	buyerID   = int64(4242)
 )
 
+var testAccess = map[string]rpc.Access{
+	"/hawkr.assistant.v1alpha1.AssistantAppService/GetLatestAssistantSession": {Identities: rpc.CallerBuyer},
+	"/hawkr.assistant.v1alpha1.AssistantAppService/SendAssistantMessage":      {Identities: rpc.CallerBuyer},
+	"/hawkr.assistant.v1alpha1.AssistantAppService/WatchAssistantTurn":        {Identities: rpc.CallerBuyer},
+}
+
 type buyerLookup struct{}
 
 func (buyerLookup) CurrentBuyerID(_ context.Context, account int64) (int64, error) {
@@ -109,8 +115,8 @@ func (f *fakeModule) LatestSession(_ context.Context, buyer int64) (assistant.Hi
 
 func setup(t *testing.T, m Module, window time.Duration) (assistantv1alpha1connect.AssistantAppServiceClient, struct{}) {
 	t.Helper()
-	app := NewApp(m, buyerLookup{}, slog.New(slog.DiscardHandler)).WithWatchWindow(window)
-	path, h := assistantv1alpha1connect.NewAssistantAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	app := NewApp(m, rpc.NewCaller(buyerLookup{}, nil), slog.New(slog.DiscardHandler)).WithWatchWindow(window)
+	path, h := assistantv1alpha1connect.NewAssistantAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), rpc.NewAccessInterceptor(testAccess)))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Test-Account") != "" {
@@ -338,7 +344,7 @@ func TestDefaultWatchWindowIs100Seconds(t *testing.T) {
 	if WatchWindow != 100*time.Second {
 		t.Fatalf("WatchWindow = %v", WatchWindow)
 	}
-	if NewApp(&fakeModule{}, buyerLookup{}, nil).window != WatchWindow {
+	if NewApp(&fakeModule{}, rpc.NewCaller(buyerLookup{}, nil), nil).window != WatchWindow {
 		t.Fatal("預設窗口不是 WatchWindow")
 	}
 }

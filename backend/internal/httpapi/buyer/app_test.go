@@ -84,14 +84,14 @@ func TestGetProfileReadsOnceWithCallerErrorSemantics(t *testing.T) {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
 	calls := 0
 	h := mustApp(t, profileModule{calls: &calls}, rpc.Images{}, Ports{})
-	resp, err := h.GetProfile(ctx, connect.NewRequest(&pb.GetProfileRequest{}))
+	resp, err := h.GetProfile(declared(ctx, "GetProfile"), connect.NewRequest(&pb.GetProfileRequest{}))
 	if err != nil || calls != 1 || resp.Msg.GetProfile().GetId() != "5007" {
 		t.Fatalf("resp=%v err=%v lookups=%d", resp, err, calls)
 	}
 	calls = 0
 	h = mustApp(t, profileModule{calls: &calls, err: apperr.DeveloperOnly(apperr.KindNotFound, "buyer profile not found")}, rpc.Images{}, Ports{})
 	var ae *apperr.Error
-	if _, err := h.GetProfile(ctx, connect.NewRequest(&pb.GetProfileRequest{})); calls != 1 || apperr.KindOf(err) != apperr.KindInternal || errors.As(err, &ae) {
+	if _, err := h.GetProfile(declared(ctx, "GetProfile"), connect.NewRequest(&pb.GetProfileRequest{})); calls != 1 || apperr.KindOf(err) != apperr.KindInternal || errors.As(err, &ae) {
 		t.Fatalf("err=%v lookups=%d", err, calls)
 	}
 }
@@ -122,7 +122,7 @@ func TestCallerResolvesBuyerIDOnlyForAccounts(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
 			h := mustApp(t, lookupModule{calls: &calls, id: tc.id, err: tc.err}, rpc.Images{}, Ports{})
-			got, err := h.caller(tc.ctx)
+			got, err := h.callers.Buyer(declared(tc.ctx, "ListAddresses"))
 			if calls != tc.wantCalls {
 				t.Fatalf("lookups=%d want %d", calls, tc.wantCalls)
 			}
@@ -255,24 +255,33 @@ func TestBuyerServiceRequiredRequests(t *testing.T) {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
 	h := mustApp(t, fakeModule{profile: model.Profile{BuyerID: 7, AccountID: 1, Version: 1}}, rpc.Images{}, Ports{})
 	for _, call := range []func() error{
-		func() error { _, err := h.GetAddress(ctx, connect.NewRequest(&pb.GetAddressRequest{})); return err },
 		func() error {
-			_, err := h.CreateAddress(ctx, connect.NewRequest(&pb.CreateAddressRequest{}))
+			_, err := h.GetAddress(declared(ctx, "GetAddress"), connect.NewRequest(&pb.GetAddressRequest{}))
 			return err
 		},
 		func() error {
-			_, err := h.UpdateProfile(ctx, connect.NewRequest(&pb.UpdateProfileRequest{}))
+			_, err := h.CreateAddress(declared(ctx, "CreateAddress"), connect.NewRequest(&pb.CreateAddressRequest{}))
 			return err
 		},
 		func() error {
-			_, err := h.UpdateProfile(ctx, connect.NewRequest(&pb.UpdateProfileRequest{
+			_, err := h.UpdateProfile(declared(ctx, "UpdateProfile"), connect.NewRequest(&pb.UpdateProfileRequest{}))
+			return err
+		},
+		func() error {
+			_, err := h.UpdateProfile(declared(ctx, "UpdateProfile"), connect.NewRequest(&pb.UpdateProfileRequest{
 				Profile:    &pb.Profile{Etag: rpc.Etag(1)},
 				UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"avatar_staged_token"}},
 			}))
 			return err
 		},
-		func() error { _, err := h.AddFavorite(ctx, connect.NewRequest(&pb.AddFavoriteRequest{})); return err },
-		func() error { _, err := h.FollowStore(ctx, connect.NewRequest(&pb.FollowStoreRequest{})); return err },
+		func() error {
+			_, err := h.AddFavorite(declared(ctx, "AddFavorite"), connect.NewRequest(&pb.AddFavoriteRequest{}))
+			return err
+		},
+		func() error {
+			_, err := h.FollowStore(declared(ctx, "FollowStore"), connect.NewRequest(&pb.FollowStoreRequest{}))
+			return err
+		},
 	} {
 		if err := call(); err == nil {
 			t.Fatal("required field accepted")
@@ -283,7 +292,7 @@ func TestBuyerServiceRequiredRequests(t *testing.T) {
 func TestUpdateProfileAvatarTokenInMaskValidation(t *testing.T) {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
 	h := mustApp(t, fakeModule{profile: model.Profile{BuyerID: 7, AccountID: 1, Version: 1}}, rpc.Images{}, Ports{})
-	_, err := h.UpdateProfile(ctx, connect.NewRequest(&pb.UpdateProfileRequest{
+	_, err := h.UpdateProfile(declared(ctx, "UpdateProfile"), connect.NewRequest(&pb.UpdateProfileRequest{
 		Profile: &pb.Profile{
 			Etag:              rpc.Etag(1),
 			AvatarStagedToken: "   ",
@@ -318,7 +327,7 @@ func TestUpdateProfileWildcardMaskWithoutAvatarToken(t *testing.T) {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
 	m := &updateRecorderModule{fakeModule: fakeModule{profile: model.Profile{BuyerID: 7, AccountID: 1, Version: 1}}}
 	h := mustApp(t, m, rpc.Images{}, Ports{})
-	_, err := h.UpdateProfile(ctx, connect.NewRequest(&pb.UpdateProfileRequest{
+	_, err := h.UpdateProfile(declared(ctx, "UpdateProfile"), connect.NewRequest(&pb.UpdateProfileRequest{
 		Profile: &pb.Profile{
 			DisplayName: "新暱稱",
 			Etag:        rpc.Etag(1),
@@ -360,7 +369,7 @@ func TestUpdateProfileGender(t *testing.T) {
 		if paths != nil {
 			req.UpdateMask = &fieldmaskpb.FieldMask{Paths: paths}
 		}
-		_, err := h.UpdateProfile(ctx, connect.NewRequest(req))
+		_, err := h.UpdateProfile(declared(ctx, "UpdateProfile"), connect.NewRequest(req))
 		return m, err
 	}
 	t.Run("mask gender with a value converts it", func(t *testing.T) {
@@ -425,7 +434,7 @@ func TestRecordVisitDoesNotTouchTheProductPort(t *testing.T) {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
 	var calls []visitCall
 	h := mustApp(t, visitModule{calls: &calls, visitID: 5007}, rpc.Images{}, Ports{Products: forbiddenProducts{t}})
-	if _, err := h.RecordVisit(ctx, connect.NewRequest(&pb.RecordVisitRequest{ProductId: product9.String()})); err != nil {
+	if _, err := h.RecordVisit(declared(ctx, "RecordVisit"), connect.NewRequest(&pb.RecordVisitRequest{ProductId: product9.String()})); err != nil {
 		t.Fatal(err)
 	}
 	if len(calls) != 1 || calls[0] != (visitCall{5007, product9}) {
@@ -452,7 +461,7 @@ func (addressPageModule) PageAddresses(context.Context, model.AddressListInput) 
 func TestListAddressesReturnsTheEnabledRegions(t *testing.T) {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
 	h := mustApp(t, addressPageModule{fakeModule{profile: model.Profile{BuyerID: 5007}}}, rpc.Images{}, Ports{})
-	resp, err := h.ListAddresses(ctx, connect.NewRequest(&pb.ListAddressesRequest{}))
+	resp, err := h.ListAddresses(declared(ctx, "ListAddresses"), connect.NewRequest(&pb.ListAddressesRequest{}))
 	if err != nil || !slices.Equal(resp.Msg.GetEnabledRegionCodes(), []string{"TW"}) {
 		t.Fatalf("enabled regions = %v err=%v", resp.Msg.GetEnabledRegionCodes(), err)
 	}

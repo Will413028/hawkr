@@ -28,7 +28,7 @@ type blockModule interface {
 }
 
 func (h *App) BlockAuthor(ctx context.Context, req *connect.Request[pb.BlockAuthorRequest]) (*connect.Response[pb.BlockAuthorResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +57,7 @@ func (h *App) BlockAuthor(ctx context.Context, req *connect.Request[pb.BlockAuth
 }
 
 func (h *App) BlockStore(ctx context.Context, req *connect.Request[pb.BlockStoreRequest]) (*connect.Response[pb.BlockStoreResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +91,7 @@ func (h *App) blockKnownStore(ctx context.Context, buyerID, storeID int64) (bool
 }
 
 func (h *App) UnblockBuyer(ctx context.Context, req *connect.Request[pb.UnblockBuyerRequest]) (*connect.Response[pb.UnblockBuyerResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +107,7 @@ func (h *App) UnblockBuyer(ctx context.Context, req *connect.Request[pb.UnblockB
 }
 
 func (h *App) UnblockStore(ctx context.Context, req *connect.Request[pb.UnblockStoreRequest]) (*connect.Response[pb.UnblockStoreResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +123,7 @@ func (h *App) UnblockStore(ctx context.Context, req *connect.Request[pb.UnblockS
 }
 
 func (h *App) ListBlockedBuyers(ctx context.Context, req *connect.Request[pb.ListBlockedBuyersRequest]) (*connect.Response[pb.ListBlockedBuyersResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +163,7 @@ func (h *App) ListBlockedBuyers(ctx context.Context, req *connect.Request[pb.Lis
 }
 
 func (h *App) ListBlockedStores(ctx context.Context, req *connect.Request[pb.ListBlockedStoresRequest]) (*connect.Response[pb.ListBlockedStoresResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}

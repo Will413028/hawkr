@@ -241,13 +241,13 @@ var customerProcedures = map[string]procedure{
 	"/hawkr.discovery.v1alpha1.DiscoveryPublicService/SuggestRecommendedSellers": {effect: EffectRead},
 
 	"/hawkr.identity.v1alpha1.IdentityAppService/DeleteAccount":        {effect: EffectSelfService, identities: rpc.CallerAccount},
-	"/hawkr.identity.v1alpha1.IdentityAppService/GetContactEmail":      {effect: EffectRead, identities: rpc.CallerAccount},
-	"/hawkr.identity.v1alpha1.IdentityAppService/GetSession":           {effect: EffectRead, identities: rpc.CallerAccount | rpc.CallerBuyer},
-	"/hawkr.identity.v1alpha1.IdentityAppService/LinkIdentity":         {effect: EffectSelfService, identities: rpc.CallerAccount, fields: fields{"id_token": {resourceLoginIdentity, relationCredential, refusalInvalidCredential}}},
-	"/hawkr.identity.v1alpha1.IdentityAppService/ListLinkedIdentities": {effect: EffectRead, identities: rpc.CallerAccount},
+	"/hawkr.identity.v1alpha1.IdentityAppService/GetContactEmail":      {effect: EffectRead, identities: rpc.CallerAccount | rpc.CallerSession},
+	"/hawkr.identity.v1alpha1.IdentityAppService/GetSession":           {effect: EffectRead, identities: rpc.CallerAccount},
+	"/hawkr.identity.v1alpha1.IdentityAppService/LinkIdentity":         {effect: EffectSelfService, identities: rpc.CallerAccount | rpc.CallerSession, fields: fields{"id_token": {resourceLoginIdentity, relationCredential, refusalInvalidCredential}}},
+	"/hawkr.identity.v1alpha1.IdentityAppService/ListLinkedIdentities": {effect: EffectRead, identities: rpc.CallerAccount | rpc.CallerSession},
 	"/hawkr.identity.v1alpha1.IdentityAppService/ListSessions":         {effect: EffectRead, identities: rpc.CallerAccount | rpc.CallerSession},
 	"/hawkr.identity.v1alpha1.IdentityAppService/RevokeSession":        {effect: EffectSelfService, identities: rpc.CallerAccount | rpc.CallerSession, fields: fields{"session_id": {resourceSession, relationOwned, refusalNotFound}}},
-	"/hawkr.identity.v1alpha1.IdentityAppService/SetContactEmail":      {effect: EffectWrite, restriction: restrictedBuyerAllowed, identities: rpc.CallerAccount},
+	"/hawkr.identity.v1alpha1.IdentityAppService/SetContactEmail":      {effect: EffectWrite, restriction: restrictedBuyerAllowed, identities: rpc.CallerAccount | rpc.CallerSession},
 	"/hawkr.identity.v1alpha1.IdentityAppService/SignOut":              {effect: EffectSelfService, identities: rpc.CallerAccount | rpc.CallerSession},
 
 	"/hawkr.identity.v1alpha1.IdentityPublicService/ExchangeIdToken":    {effect: EffectWrite, fields: fields{"id_token": {resourceLoginIdentity, relationCredential, refusalInvalidCredential}}},

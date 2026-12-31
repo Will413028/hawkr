@@ -78,7 +78,7 @@ func followsFixture(t *testing.T, ratings *countedRatings) (*App, context.Contex
 func TestFollowCardsCarryTownAndRatingsFromOneRead(t *testing.T) {
 	ratings := &countedRatings{stats: map[int64]httpseller.RatingStats{1: {Count: 8, Average: 4.25}}}
 	h, ctx := followsFixture(t, ratings)
-	resp, err := h.ListFollows(ctx, connect.NewRequest(&pb.ListFollowsRequest{}))
+	resp, err := h.ListFollows(declared(ctx, "ListFollows"), connect.NewRequest(&pb.ListFollowsRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestFollowCardsCarryTownAndRatingsFromOneRead(t *testing.T) {
 func TestAFailedRatingReadDoesNotFailTheList(t *testing.T) {
 	ratings := &countedRatings{err: errors.New("review unavailable")}
 	h, ctx := followsFixture(t, ratings)
-	resp, err := h.ListFollows(ctx, connect.NewRequest(&pb.ListFollowsRequest{}))
+	resp, err := h.ListFollows(declared(ctx, "ListFollows"), connect.NewRequest(&pb.ListFollowsRequest{}))
 	if err != nil {
 		t.Fatalf("評價讀取失敗不該讓清單失敗：%v", err)
 	}

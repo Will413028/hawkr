@@ -160,7 +160,7 @@ func size32(n int64) (int32, error) {
 }
 
 func (h *App) ListFavorites(ctx context.Context, req *connect.Request[pb.ListFavoritesRequest]) (*connect.Response[pb.ListFavoritesResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +193,7 @@ func (h *App) ListFavorites(ctx context.Context, req *connect.Request[pb.ListFav
 }
 
 func (h *App) CheckFavorite(ctx context.Context, req *connect.Request[pb.CheckFavoriteRequest]) (*connect.Response[pb.CheckFavoriteResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -233,7 +233,7 @@ func batchUUIDs(values []string, field string) ([]uuid.UUID, error) {
 }
 
 func (h *App) BatchCheckFavorites(ctx context.Context, req *connect.Request[pb.BatchCheckFavoritesRequest]) (*connect.Response[pb.BatchCheckFavoritesResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -255,7 +255,7 @@ func (h *App) BatchCheckFavorites(ctx context.Context, req *connect.Request[pb.B
 }
 
 func (h *App) AddFavorite(ctx context.Context, req *connect.Request[pb.AddFavoriteRequest]) (*connect.Response[pb.AddFavoriteResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -270,7 +270,7 @@ func (h *App) AddFavorite(ctx context.Context, req *connect.Request[pb.AddFavori
 }
 
 func (h *App) RemoveFavorite(ctx context.Context, req *connect.Request[pb.RemoveFavoriteRequest]) (*connect.Response[pb.RemoveFavoriteResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -285,7 +285,7 @@ func (h *App) RemoveFavorite(ctx context.Context, req *connect.Request[pb.Remove
 }
 
 func (h *App) ListFollows(ctx context.Context, req *connect.Request[pb.ListFollowsRequest]) (*connect.Response[pb.ListFollowsResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -318,7 +318,7 @@ func (h *App) ListFollows(ctx context.Context, req *connect.Request[pb.ListFollo
 }
 
 func (h *App) CheckFollow(ctx context.Context, req *connect.Request[pb.CheckFollowRequest]) (*connect.Response[pb.CheckFollowResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -334,7 +334,7 @@ func (h *App) CheckFollow(ctx context.Context, req *connect.Request[pb.CheckFoll
 }
 
 func (h *App) BatchCheckFollows(ctx context.Context, req *connect.Request[pb.BatchCheckFollowsRequest]) (*connect.Response[pb.BatchCheckFollowsResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -356,7 +356,7 @@ func (h *App) BatchCheckFollows(ctx context.Context, req *connect.Request[pb.Bat
 }
 
 func (h *App) FollowStore(ctx context.Context, req *connect.Request[pb.FollowStoreRequest]) (*connect.Response[pb.FollowStoreResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -371,7 +371,7 @@ func (h *App) FollowStore(ctx context.Context, req *connect.Request[pb.FollowSto
 	if len(public) == 0 {
 		return nil, apperr.ForUser(apperr.KindNotFound, text.BuyerPublicStoreNotFound(uitext.LocaleFrom(ctx)))
 	}
-	account, err := rpc.RequireAccount(ctx)
+	account, err := h.callers.Account(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -385,7 +385,7 @@ func (h *App) FollowStore(ctx context.Context, req *connect.Request[pb.FollowSto
 }
 
 func (h *App) UnfollowStore(ctx context.Context, req *connect.Request[pb.UnfollowStoreRequest]) (*connect.Response[pb.UnfollowStoreResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -400,7 +400,7 @@ func (h *App) UnfollowStore(ctx context.Context, req *connect.Request[pb.Unfollo
 }
 
 func (h *App) ListVisits(ctx context.Context, req *connect.Request[pb.ListVisitsRequest]) (*connect.Response[pb.ListVisitsResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -425,7 +425,7 @@ func (h *App) ListVisits(ctx context.Context, req *connect.Request[pb.ListVisits
 }
 
 func (h *App) RecordVisit(ctx context.Context, req *connect.Request[pb.RecordVisitRequest]) (*connect.Response[pb.RecordVisitResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -440,7 +440,7 @@ func (h *App) RecordVisit(ctx context.Context, req *connect.Request[pb.RecordVis
 }
 
 func (h *App) ClearVisits(ctx context.Context, _ *connect.Request[pb.ClearVisitsRequest]) (*connect.Response[pb.ClearVisitsResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -451,7 +451,7 @@ func (h *App) ClearVisits(ctx context.Context, _ *connect.Request[pb.ClearVisits
 }
 
 func (h *App) ListRestockSubscriptions(ctx context.Context, req *connect.Request[pb.ListRestockSubscriptionsRequest]) (*connect.Response[pb.ListRestockSubscriptionsResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -480,7 +480,7 @@ func (h *App) ListRestockSubscriptions(ctx context.Context, req *connect.Request
 }
 
 func (h *App) SubscribeRestock(ctx context.Context, req *connect.Request[pb.SubscribeRestockRequest]) (*connect.Response[pb.SubscribeRestockResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -512,7 +512,7 @@ func (h *App) SubscribeRestock(ctx context.Context, req *connect.Request[pb.Subs
 }
 
 func (h *App) UnsubscribeRestock(ctx context.Context, req *connect.Request[pb.UnsubscribeRestockRequest]) (*connect.Response[pb.UnsubscribeRestockResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -72,7 +72,7 @@ func TestMemberCardsSpentOrderAndEqualTotalsPaging(t *testing.T) {
 	var got []string
 	var token string
 	for range want {
-		resp, err := h.ListMemberCards(ctx, connect.NewRequest(&pb.ListMemberCardsRequest{PageSize: 1, PageToken: token}))
+		resp, err := h.ListMemberCards(declared(ctx, "ListMemberCards"), connect.NewRequest(&pb.ListMemberCardsRequest{PageSize: 1, PageToken: token}))
 		if err != nil || len(resp.Msg.GetMemberCards()) != 1 {
 			t.Fatalf("page=%v err=%v", resp, err)
 		}
@@ -99,7 +99,7 @@ func TestSpendingRecordsWalkAndKeyset(t *testing.T) {
 	var token string
 	var got []string
 	for range 3 {
-		resp, err := h.ListSpendingRecords(ctx, connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "3", PageSize: 100, PageToken: token}))
+		resp, err := h.ListSpendingRecords(declared(ctx, "ListSpendingRecords"), connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "3", PageSize: 100, PageToken: token}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -131,11 +131,11 @@ func TestSpendingRecordsWalkAndKeyset(t *testing.T) {
 			t.Fatalf("order at %d=%q want=%q", i, got[i], row.OrderNo)
 		}
 	}
-	first, err := h.ListSpendingRecords(ctx, connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "3", PageSize: 1}))
+	first, err := h.ListSpendingRecords(declared(ctx, "ListSpendingRecords"), connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "3", PageSize: 1}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = h.ListSpendingRecords(ctx, connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "4", PageToken: first.Msg.GetNextPageToken()}))
+	_, err = h.ListSpendingRecords(declared(ctx, "ListSpendingRecords"), connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "4", PageToken: first.Msg.GetNextPageToken()}))
 	if err == nil || !strings.Contains(err.Error(), "page_token") {
 		t.Fatalf("cross-store token: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestSpendingRecordsWalkAndKeyset(t *testing.T) {
 func TestSpendingRecordsRejectsACursorThatReturnsNothing(t *testing.T) {
 	orders := &fakeOrders{stuck: true}
 	h, ctx := membershipFixture(t, orders, nil)
-	_, err := h.ListSpendingRecords(ctx, connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "3"}))
+	_, err := h.ListSpendingRecords(declared(ctx, "ListSpendingRecords"), connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "3"}))
 	if apperr.KindOf(err) != apperr.KindUnavailable || orders.calls != 1 {
 		t.Fatalf("empty page with a next cursor: calls = %d, err = %v", orders.calls, err)
 	}
@@ -158,10 +158,10 @@ func TestMembershipFailsWhenTheStoreCurrencyCannotBeRead(t *testing.T) {
 	}
 	stores := fakeStores{cards: []seller.StoreCard{openStoreCard(1, "a", "")}, currencyErr: errors.New("seller 無回應")}
 	h := mustApp(t, fakeModule{profile: model.Profile{BuyerID: 7, AccountID: 1}}, rpc.Images{}, Ports{Orders: orders, Stores: stores, CRM: fakeCRM{}}, testStats(&countedRatings{}))
-	if _, err := h.ListMemberCards(ctx, connect.NewRequest(&pb.ListMemberCardsRequest{})); apperr.KindOf(err) != apperr.KindUnavailable {
+	if _, err := h.ListMemberCards(declared(ctx, "ListMemberCards"), connect.NewRequest(&pb.ListMemberCardsRequest{})); apperr.KindOf(err) != apperr.KindUnavailable {
 		t.Fatalf("member cards: %v", err)
 	}
-	if _, err := h.ListSpendingRecords(ctx, connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "3"})); apperr.KindOf(err) != apperr.KindUnavailable {
+	if _, err := h.ListSpendingRecords(declared(ctx, "ListSpendingRecords"), connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "3"})); apperr.KindOf(err) != apperr.KindUnavailable {
 		t.Fatalf("spending records: %v", err)
 	}
 }

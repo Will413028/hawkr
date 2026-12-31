@@ -47,6 +47,36 @@ func unusedSources() blocks.Sources {
 	return blocks.Sources{Authors: unusedBlocking{}, Reviews: unusedBlocking{}, Messages: unusedBlocking{}, Identities: blocks.Identities{Buyers: unusedBlocking{}, Stores: unusedBlocking{}}}
 }
 
+var testAccess = map[string]rpc.Access{
+	"/hawkr.buyer.v1alpha1.BuyerAppService/AddFavorite":         {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1alpha1.BuyerAppService/BlockAuthor":         {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1alpha1.BuyerAppService/BlockStore":          {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1alpha1.BuyerAppService/CreateAddress":       {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1alpha1.BuyerAppService/FollowStore":         {Identities: rpc.CallerAccount | rpc.CallerBuyer},
+	"/hawkr.buyer.v1alpha1.BuyerAppService/GetAddress":          {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1alpha1.BuyerAppService/GetProfile":          {Identities: rpc.CallerAccount},
+	"/hawkr.buyer.v1alpha1.BuyerAppService/ListAddresses":       {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1alpha1.BuyerAppService/ListBlockedBuyers":   {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1alpha1.BuyerAppService/ListBlockedStores":   {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1alpha1.BuyerAppService/ListFollows":         {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1alpha1.BuyerAppService/ListMemberCards":     {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1alpha1.BuyerAppService/ListSpendingRecords": {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1alpha1.BuyerAppService/RecordVisit":         {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1alpha1.BuyerAppService/UnblockBuyer":        {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1alpha1.BuyerAppService/UnblockStore":        {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1alpha1.BuyerAppService/UpdateProfile":       {Identities: rpc.CallerBuyer},
+}
+
+func declared(ctx context.Context, method string) context.Context {
+	procedure := "/hawkr.buyer.v1alpha1.BuyerAppService/" + method
+	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
+}
+
+func callersFor(m Module) rpc.Caller {
+	lookup, _ := m.(rpc.BuyerLookup)
+	return rpc.NewCaller(lookup, nil)
+}
+
 func mustApp(t testing.TB, m Module, images rpc.Images, ports Ports, stats ...*httpseller.StatsSource) *App {
 	t.Helper()
 	return mustAppWith(t, m, images, ports, unusedSources(), stats...)
@@ -63,7 +93,7 @@ func mustAppWith(t testing.TB, m Module, images rpc.Images, ports Ports, blockin
 			t.Fatal(err)
 		}
 	}
-	h, err := NewApp(m, images, ports, s, blocking)
+	h, err := NewApp(m, callersFor(m), images, ports, s, blocking)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +101,7 @@ func mustAppWith(t testing.TB, m Module, images rpc.Images, ports Ports, blockin
 }
 
 func TestNewAppRejectsANilStatsSource(t *testing.T) {
-	if _, err := NewApp(fakeModule{}, rpc.Images{}, Ports{}, nil, unusedSources()); err == nil {
+	if _, err := NewApp(fakeModule{}, rpc.Caller{}, rpc.Images{}, Ports{}, nil, unusedSources()); err == nil {
 		t.Fatal("NewApp 收下了 nil 的 StatsSource")
 	}
 }
@@ -81,7 +111,7 @@ func TestNewAppRejectsIncompleteBlockingSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewApp(fakeModule{}, rpc.Images{}, Ports{}, s, blocks.Sources{}); !errors.Is(err, ErrBlockingRequired) {
+	if _, err := NewApp(fakeModule{}, rpc.Caller{}, rpc.Images{}, Ports{}, s, blocks.Sources{}); !errors.Is(err, ErrBlockingRequired) {
 		t.Fatalf("缺封鎖來源要回 ErrBlockingRequired：%v", err)
 	}
 }

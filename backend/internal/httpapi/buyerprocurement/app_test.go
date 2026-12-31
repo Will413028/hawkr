@@ -35,6 +35,32 @@ const (
 
 var ownedRun = uuid.MustParse("22222222-2222-4222-8222-222222222222")
 
+var testAccess = map[string]rpc.Access{
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/AcceptSellerQuote":       {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/CancelRun":               {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/DeleteConversation":      {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/DeleteShortlistEntry":    {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/ExecuteRfqPublication":   {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/GetCandidateSearch":      {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/GetConversationMessages": {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/GetRuntimeSnapshot":      {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/GetSnapshot":             {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/ListConversations":       {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/ListSellerResponses":     {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/PreviewQuoteCheckout":    {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/PreviewRfqPrice":         {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/PreviewRfqPublication":   {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/PutShortlistEntry":       {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/RenameConversation":      {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/ResumeRun":               {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/Rewind":                  {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/StartCandidateSearch":    {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/SubmitAnswer":            {Identities: rpc.CallerAccount | rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/SubmitTurn":              {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/ToggleSelection":         {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/WatchRun":                {Identities: rpc.CallerBuyer},
+}
+
 type buyerLookup struct{}
 
 func (buyerLookup) CurrentBuyerID(_ context.Context, account int64) (int64, error) {
@@ -173,8 +199,8 @@ func setup(t *testing.T, m Module) procurementv1alpha1connect.BuyerProcurementAp
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := NewApp(m, buyerLookup{}, cardStub{}, images, "pk_test_quote", slog.New(slog.DiscardHandler))
-	path, h := procurementv1alpha1connect.NewBuyerProcurementAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	app := NewApp(m, rpc.NewCaller(buyerLookup{}, nil), cardStub{}, images, "pk_test_quote", slog.New(slog.DiscardHandler))
+	path, h := procurementv1alpha1connect.NewBuyerProcurementAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), rpc.NewAccessInterceptor(testAccess)))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if v := r.Header.Get("X-Test-Account"); v != "" {

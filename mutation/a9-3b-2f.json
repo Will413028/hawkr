@@ -76,8 +76,8 @@
       "id": "handler-caller-account-id",
       "stack": "go",
       "file": "backend/internal/httpapi/buyerprocurement/app.go",
-      "old": "func (h *App) caller(ctx context.Context) (int64, error) { return rpc.AccountBuyerID(ctx, h.buyers) }",
-      "new": "func (h *App) caller(ctx context.Context) (int64, error) {\n\tp, err := rpc.RequireAccount(ctx)\n\treturn p.ID, err\n}",
+      "old": "func (h *App) SubmitTurn(ctx context.Context, req *connect.Request[pb.SubmitTurnRequest]) (*connect.Response[pb.SubmitTurnResponse], error) {\n\tbuyerID, err := h.callers.Buyer(ctx)",
+      "new": "func (h *App) SubmitTurn(ctx context.Context, req *connect.Request[pb.SubmitTurnRequest]) (*connect.Response[pb.SubmitTurnResponse], error) {\n\tbuyerID, err := func() (int64, error) {\n\t\tp, err := rpc.RequireAccount(ctx)\n\t\treturn p.ID, err\n\t}()",
       "test": "internal/httpapi/buyerprocurement ^TestSubmitTurnPassesTheBuyerAndMapsModuleErrors$",
       "why": "把帳號 ID 當買家 ID 傳給模組"
     },

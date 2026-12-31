@@ -32,34 +32,32 @@ type StoreCards interface {
 }
 
 type App struct {
-	m      Module
-	buyers rpc.BuyerLookup
-	cards  StoreCards
-	images rpc.Images
+	m       Module
+	callers rpc.Caller
+	cards   StoreCards
+	images  rpc.Images
 }
 
 var _ cartv1alpha1connect.CartAppServiceHandler = (*App)(nil)
 
-func NewApp(m Module, buyers rpc.BuyerLookup, cards StoreCards, images rpc.Images) (*App, error) {
+func NewApp(m Module, callers rpc.Caller, cards StoreCards, images rpc.Images) (*App, error) {
 	switch {
 	case m == nil:
 		return nil, fmt.Errorf("httpapi/cart：需要 cart 模組")
-	case buyers == nil:
-		return nil, fmt.Errorf("httpapi/cart：需要 BuyerLookup")
 	case cards == nil:
 		return nil, fmt.Errorf("httpapi/cart：需要 StoreCards")
 	}
-	return &App{m: m, buyers: buyers, cards: cards, images: images}, nil
+	return &App{m: m, callers: callers, cards: cards, images: images}, nil
 }
 
 func (h *App) owner(ctx context.Context) (cart.Owner, error) {
-	p, err := rpc.RequireAccount(ctx)
+	p, err := h.callers.Account(ctx)
 	if err != nil {
 		return cart.Owner{}, err
 	}
-	id, err := h.buyers.CurrentBuyerID(ctx, p.ID)
+	id, err := h.callers.BuyerOf(ctx, p.ID)
 	if err != nil {
-		return cart.Owner{}, rpc.BuyerInvariant(p.ID, err)
+		return cart.Owner{}, err
 	}
 	return cart.Owner{BuyerID: id, AccountID: p.ID}, nil
 }
@@ -77,7 +75,7 @@ func parseSkuIDs(path string, raw []string) ([]uuid.UUID, error) {
 }
 
 func (h *App) GetCart(ctx context.Context, req *connect.Request[pb.GetCartRequest]) (*connect.Response[pb.GetCartResponse], error) {
-	o, err := h.owner(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +83,7 @@ func (h *App) GetCart(ctx context.Context, req *connect.Request[pb.GetCartReques
 	if err != nil {
 		return nil, err
 	}
-	c, err := h.m.Cart(ctx, o.BuyerID, selected)
+	c, err := h.m.Cart(ctx, buyerID, selected)
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +135,7 @@ func (h *App) UpdateCartItemQuantity(ctx context.Context, req *connect.Request[p
 }
 
 func (h *App) RemoveCartItems(ctx context.Context, req *connect.Request[pb.RemoveCartItemsRequest]) (*connect.Response[pb.RemoveCartItemsResponse], error) {
-	o, err := h.owner(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +143,7 @@ func (h *App) RemoveCartItems(ctx context.Context, req *connect.Request[pb.Remov
 	if err != nil {
 		return nil, err
 	}
-	c, err := h.m.RemoveItems(ctx, o.BuyerID, ids)
+	c, err := h.m.RemoveItems(ctx, buyerID, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +155,7 @@ func (h *App) RemoveCartItems(ctx context.Context, req *connect.Request[pb.Remov
 }
 
 func (h *App) SetShippingSelection(ctx context.Context, req *connect.Request[pb.SetShippingSelectionRequest]) (*connect.Response[pb.SetShippingSelectionResponse], error) {
-	o, err := h.owner(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +170,7 @@ func (h *App) SetShippingSelection(ctx context.Context, req *connect.Request[pb.
 	if err != nil {
 		return nil, err
 	}
-	c, err := h.m.SetShippingSelection(ctx, o.BuyerID, storeID, req.Msg.GetOptionHandle(), selected)
+	c, err := h.m.SetShippingSelection(ctx, buyerID, storeID, req.Msg.GetOptionHandle(), selected)
 	if err != nil {
 		return nil, err
 	}

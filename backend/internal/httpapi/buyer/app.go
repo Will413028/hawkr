@@ -25,7 +25,6 @@ type Module interface {
 	listModule
 	blockModule
 	Profile(context.Context, int64) (model.Profile, error)
-	CurrentBuyerID(context.Context, int64) (int64, error)
 	UpdateProfile(context.Context, model.UpdateProfileInput) (model.Profile, error)
 	PageAddresses(context.Context, model.AddressListInput) (model.AddressPage, error)
 	GetAddress(context.Context, int64, int64) (model.Address, error)
@@ -36,6 +35,7 @@ type Module interface {
 
 type App struct {
 	m        Module
+	callers  rpc.Caller
 	images   rpc.Images
 	ports    Ports
 	stats    *httpseller.StatsSource
@@ -44,33 +44,17 @@ type App struct {
 
 var _ buyerv1alpha1connect.BuyerAppServiceHandler = (*App)(nil)
 
-func NewApp(m Module, images rpc.Images, ports Ports, stats *httpseller.StatsSource, blocking blocks.Sources) (*App, error) {
+func NewApp(m Module, callers rpc.Caller, images rpc.Images, ports Ports, stats *httpseller.StatsSource, blocking blocks.Sources) (*App, error) {
 	if stats == nil {
 		return nil, httpseller.ErrStatsSourceRequired
 	}
 	if !blocking.Complete() {
 		return nil, ErrBlockingRequired
 	}
-	return &App{m: m, images: images, ports: ports, stats: stats, blocking: blocking}, nil
+	return &App{m: m, callers: callers, images: images, ports: ports, stats: stats, blocking: blocking}, nil
 }
 
 var ErrBlockingRequired = errors.New("httpapi/buyer：封鎖需要內容作者的來源與跨身分規則的身分來源")
-
-func (h *App) caller(ctx context.Context) (int64, error) {
-	return rpc.AccountBuyerID(ctx, h.m)
-}
-
-func (h *App) callerProfile(ctx context.Context) (model.Profile, error) {
-	p, err := rpc.RequireAccount(ctx)
-	if err != nil {
-		return model.Profile{}, err
-	}
-	profile, err := h.m.Profile(ctx, p.ID)
-	if err != nil {
-		return model.Profile{}, rpc.BuyerInvariant(p.ID, err)
-	}
-	return profile, nil
-}
 
 func (h *App) toProfile(p model.Profile) *pb.Profile {
 	out := &pb.Profile{Id: rpc.FormatID(p.BuyerID), DisplayName: p.DisplayName, Status: statusPB(p.Status), CreateTime: timestamppb.New(p.CreatedAt), UpdateTime: timestamppb.New(p.UpdatedAt), Etag: rpc.Etag(p.Version)}
@@ -173,15 +157,19 @@ var addressPaths = postal.Merge(rpc.FieldPaths{
 }, postal.Paths("address.postal_address", "address.postal_address"))
 
 func (h *App) GetProfile(ctx context.Context, _ *connect.Request[pb.GetProfileRequest]) (*connect.Response[pb.GetProfileResponse], error) {
-	profile, err := h.callerProfile(ctx)
+	p, err := h.callers.Account(ctx)
 	if err != nil {
 		return nil, err
+	}
+	profile, err := h.m.Profile(ctx, p.ID)
+	if err != nil {
+		return nil, rpc.BuyerInvariant(p.ID, err)
 	}
 	return connect.NewResponse(&pb.GetProfileResponse{Profile: h.toProfile(profile)}), nil
 }
 
 func (h *App) UpdateProfile(ctx context.Context, req *connect.Request[pb.UpdateProfileRequest]) (*connect.Response[pb.UpdateProfileResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -246,7 +234,7 @@ func (h *App) UpdateProfile(ctx context.Context, req *connect.Request[pb.UpdateP
 }
 
 func (h *App) ListAddresses(ctx context.Context, req *connect.Request[pb.ListAddressesRequest]) (*connect.Response[pb.ListAddressesResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -289,7 +277,7 @@ func addressCursor(scope, token string) (*model.AddressCursor, error) {
 }
 
 func (h *App) GetAddress(ctx context.Context, req *connect.Request[pb.GetAddressRequest]) (*connect.Response[pb.GetAddressResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -305,7 +293,7 @@ func (h *App) GetAddress(ctx context.Context, req *connect.Request[pb.GetAddress
 }
 
 func (h *App) CreateAddress(ctx context.Context, req *connect.Request[pb.CreateAddressRequest]) (*connect.Response[pb.CreateAddressResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -323,7 +311,7 @@ func (h *App) CreateAddress(ctx context.Context, req *connect.Request[pb.CreateA
 }
 
 func (h *App) UpdateAddress(ctx context.Context, req *connect.Request[pb.UpdateAddressRequest]) (*connect.Response[pb.UpdateAddressResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -358,7 +346,7 @@ func (h *App) UpdateAddress(ctx context.Context, req *connect.Request[pb.UpdateA
 }
 
 func (h *App) DeleteAddress(ctx context.Context, req *connect.Request[pb.DeleteAddressRequest]) (*connect.Response[pb.DeleteAddressResponse], error) {
-	buyerID, err := h.caller(ctx)
+	buyerID, err := h.callers.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
