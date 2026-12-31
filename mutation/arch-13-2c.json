@@ -59,7 +59,7 @@
       "stack": "go",
       "file": "backend/internal/httpapi/ordering/evidence_file.go",
       "old": "if !ok || st.StoreID != storeID {",
-      "new": "if !ok || st.StoreID == 0 {",
+      "new": "if !ok || st.StoreID != storeID && storeID < 0 {",
       "test": "internal/httpapi/ordering ^TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore$",
       "why": "證據圖片給任何店家"
     }
