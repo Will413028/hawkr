@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted |
+| 狀態 | accepted；D2 的「店家可主動開啟對話（W5）」由 `2026-12-31-store-messages-need-a-prior-relationship.md` 取代 |
 | 領域 | engagement |
 | 日期 | 2026-11-19 至 2026-11-21（Will 決定） |
 | 影響範圍 | 單體 `review`、`im`、`crm`、`moderation`、`seller` 模組；website、admin、buyer-app、seller-app 的評價、聊天、CRM 與檢舉畫面 |

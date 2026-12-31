@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 188 份 ADR：現行有效 155 份、已取代 33 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 189 份 ADR：現行有效 156 份、已取代 33 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -179,11 +179,12 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-31 | [店家只能發訊給有往來的買家](2026-12-31-store-messages-need-a-prior-relationship.md) | accepted（Will，2026-12-31）；取代… |
 | 2026-12-22 | [會員資格與客戶消費統計直接讀訂單，不另存投影](2026-12-22-coupon-membership-and-crm-stats-read-ordering.md) | accepted（Will，2026-12-22）；取代… |
 | 2026-12-05 | [coupon 模組 B7 的決定：錢包模型、結帳介面在呼叫方 transaction 內、限店以 store_id 為唯一依據](2026-12-05-coupon-b7-execution-decisions.md) | accepted（Will，2026-11-23 至 2026-12-05 分次決定）；「MEMBER 資格（D3、D17）」由… |
 | 2026-11-23 | [review、im、crm 遷移 A6 的執行決定：評分重算走 purge、client 整批切換、拿掉回覆引用、特性測試豁免](2026-11-23-review-im-crm-a6-execution-decisions.md) |  |
 | 2026-11-23 | [通知模組 A8 的執行決定：呈現分類取代型別 enum、處分由擁有者發、送出文字保留到期](2026-11-23-notification-a8-execution-decisions.md) |  |
-| 2026-11-22 | [評價、聊天、CRM 搬進單體的產品與資料政策](2026-11-22-review-chat-crm-policy-in-monolith.md) |  |
+| 2026-11-22 | [評價、聊天、CRM 搬進單體的產品與資料政策](2026-11-22-review-chat-crm-policy-in-monolith.md) | accepted；D2 的「店家可主動開啟對話（W5）」由… |
 | 2026-11-22 | [聊天即時通道：Connect server streaming 加 Postgres LISTEN/NOTIFY](2026-11-22-im-realtime-delivery-connect-streaming.md) |  |
 | 2026-10-05 | [通知模組：通知型別定義在程式碼、收件人是帳號加受眾、email 是交易渠道](2026-10-05-notification-module.md) |  |
 
