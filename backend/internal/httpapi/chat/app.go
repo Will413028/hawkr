@@ -19,6 +19,7 @@ import (
 type App struct {
 	reads    Reads
 	writes   Writes
+	caller   rpc.Caller
 	buyers   Buyers
 	stores   Stores
 	images   rpc.Images
@@ -33,11 +34,11 @@ type App struct {
 
 var _ chatv1alpha1connect.ChatAppServiceHandler = (*App)(nil)
 
-func NewApp(reads Reads, writes Writes, streams Streams, auth Reauthenticator, buyers Buyers, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
-	return newApp(declarations, reads, writes, streams, auth, buyers, stores, images, log)
+func NewApp(reads Reads, writes Writes, streams Streams, auth Reauthenticator, caller rpc.Caller, buyers Buyers, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
+	return newApp(declarations, reads, writes, streams, auth, caller, buyers, stores, images, log)
 }
 
-func newApp(table map[string]declaration, reads Reads, writes Writes, streams Streams, auth Reauthenticator, buyers Buyers, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
+func newApp(table map[string]declaration, reads Reads, writes Writes, streams Streams, auth Reauthenticator, caller rpc.Caller, buyers Buyers, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
 	switch {
 	case log == nil:
 		return nil, fmt.Errorf("httpapi/chat：需要 logger")
@@ -58,7 +59,7 @@ func newApp(table map[string]declaration, reads Reads, writes Writes, streams St
 		return nil, err
 	}
 	return &App{
-		reads: reads, writes: writes, streams: streams, auth: auth, buyers: buyers, stores: stores, images: images, log: log, reasonOf: im.ReasonOf,
+		reads: reads, writes: writes, streams: streams, auth: auth, caller: caller, buyers: buyers, stores: stores, images: images, log: log, reasonOf: im.ReasonOf,
 		stream: defaultStreamConfig(), clock: realClock(), jitter: randFloat,
 	}, nil
 }

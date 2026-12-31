@@ -18,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -42,12 +41,10 @@ type Writes interface {
 }
 
 type Buyers interface {
-	CurrentBuyerID(ctx context.Context, accountID int64) (int64, error)
 	BatchDisplay(ctx context.Context, ids []int64) ([]buyer.Display, error)
 }
 
 type Stores interface {
-	CurrentStore(ctx context.Context, accountID int64) (seller.Store, error)
 	Store(ctx context.Context, storeID int64) (seller.Store, error)
 }
 
@@ -56,6 +53,7 @@ type Products interface {
 }
 
 type presenter struct {
+	caller   rpc.Caller
 	buyers   Buyers
 	products Products
 	images   rpc.Images
@@ -63,7 +61,7 @@ type presenter struct {
 	reasonOf func(error) review.Reason
 }
 
-func newPresenter(buyers Buyers, products Products, images rpc.Images, log *slog.Logger) (*presenter, error) {
+func newPresenter(caller rpc.Caller, buyers Buyers, products Products, images rpc.Images, log *slog.Logger) (*presenter, error) {
 	if log == nil {
 		return nil, fmt.Errorf("httpapi/review：需要 logger")
 	}
@@ -73,19 +71,15 @@ func newPresenter(buyers Buyers, products Products, images rpc.Images, log *slog
 	if products == nil {
 		return nil, fmt.Errorf("httpapi/review：需要 Products")
 	}
-	return &presenter{buyers: buyers, products: products, images: images, log: log, reasonOf: review.ReasonOf}, nil
+	return &presenter{caller: caller, buyers: buyers, products: products, images: images, log: log, reasonOf: review.ReasonOf}, nil
 }
 
 func (p *presenter) viewer(ctx context.Context) (int64, error) {
-	pr, ok := rpc.PrincipalFrom(ctx)
-	if !ok || pr.Kind != identity.PrincipalAccount {
-		return 0, nil
+	pr, ok, err := p.caller.Viewer(ctx)
+	if err != nil || !ok {
+		return 0, err
 	}
-	id, err := p.buyers.CurrentBuyerID(ctx, pr.ID)
-	if err != nil {
-		return 0, rpc.BuyerInvariant(pr.ID, err)
-	}
-	return id, nil
+	return p.caller.BuyerOf(ctx, pr.ID)
 }
 
 type cursor struct {

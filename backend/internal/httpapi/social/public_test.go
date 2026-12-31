@@ -2,6 +2,7 @@ package social
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"testing"
@@ -221,6 +222,10 @@ func (f *fakeStores) CurrentStore(context.Context, int64) (seller.Store, error) 
 	return *f.own, nil
 }
 
+func (*fakeStores) ActingStore(context.Context, int64, seller.Capability) (seller.Store, error) {
+	return seller.Store{}, errors.New("this package resolves the current store, not an acting one")
+}
+
 func (f *fakeStores) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {
 	f.cardCalls++
 	name := "shop"
@@ -275,7 +280,7 @@ func newPublicWithProducts(t *testing.T, r *fakeReads, v *fakeViews, b fakeBuyer
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewPublic(r, v, b, s, products, images, web, func() time.Time { return trendNow }, slog.New(slog.DiscardHandler))
+	h, err := NewPublic(r, v, rpc.NewCaller(b, s), b, s, products, images, web, func() time.Time { return trendNow }, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +303,7 @@ func TestPublicPostResponsesNeverCarryThePendingSchedule(t *testing.T) {
 	p.PendingSchedule = &social.PendingSchedule{PublishAt: trendNow, By: social.ScheduleByDelegation}
 	h := newPublic(t, &fakeReads{post: p}, fakeBuyers{id: 7}, &fakeStores{own: &seller.Store{StoreID: 9}})
 	for name, ctx := range map[string]context.Context{"訪客": t.Context(), "店主": asBuyer(t.Context())} {
-		resp, err := h.GetPost(ctx, connect.NewRequest(&pb.GetPostRequest{PostId: p.ID.String()}))
+		resp, err := h.GetPost(accessCtx("GetPost", ctx), connect.NewRequest(&pb.GetPostRequest{PostId: p.ID.String()}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -361,7 +366,7 @@ func TestOnlyOwnerReadsInSocialAppServiceAreNoSideEffects(t *testing.T) {
 }
 
 func TestNewPublicRequiresWebOrigin(t *testing.T) {
-	if _, err := NewPublic(&fakeReads{}, &fakeViews{}, fakeBuyers{}, &fakeStores{}, &fakeProducts{}, rpc.Images{}, rpc.WebOrigin{}, nil, slog.New(slog.DiscardHandler)); err == nil {
+	if _, err := NewPublic(&fakeReads{}, &fakeViews{}, rpc.NewCaller(fakeBuyers{}, &fakeStores{}), fakeBuyers{}, &fakeStores{}, &fakeProducts{}, rpc.Images{}, rpc.WebOrigin{}, nil, slog.New(slog.DiscardHandler)); err == nil {
 		t.Fatal("零值 WebOrigin 應該失敗")
 	}
 }
@@ -392,7 +397,7 @@ func TestGetPostViewerCanCommentFollowsStoreBlocks(t *testing.T) {
 			if !c.guest {
 				ctx = asBuyer(ctx)
 			}
-			resp, err := h.GetPost(ctx, connect.NewRequest(&pb.GetPostRequest{PostId: p.ID.String()}))
+			resp, err := h.GetPost(accessCtx("GetPost", ctx), connect.NewRequest(&pb.GetPostRequest{PostId: p.ID.String()}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -417,14 +422,14 @@ func TestPostViewerLikedFollowsTheBuyersLikes(t *testing.T) {
 	liked, other := post(5), post(5)
 	reads := &fakeReads{feed: social.PostPage{Posts: []social.Post{liked, other}}, post: liked, likedIDs: map[uuid.UUID]bool{liked.ID: true}}
 	h := newPublic(t, reads, fakeBuyers{id: 7}, &fakeStores{})
-	resp, err := h.GetPost(asBuyer(t.Context()), connect.NewRequest(&pb.GetPostRequest{PostId: liked.ID.String()}))
+	resp, err := h.GetPost(accessCtx("GetPost", asBuyer(t.Context())), connect.NewRequest(&pb.GetPostRequest{PostId: liked.ID.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !resp.Msg.GetPost().GetViewerLiked() {
 		t.Errorf("買家讚過的貼文 viewer_liked = false")
 	}
-	list, err := h.ListPosts(asBuyer(t.Context()), connect.NewRequest(&pb.ListPostsRequest{}))
+	list, err := h.ListPosts(accessCtx("ListPosts", asBuyer(t.Context())), connect.NewRequest(&pb.ListPostsRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -435,7 +440,7 @@ func TestPostViewerLikedFollowsTheBuyersLikes(t *testing.T) {
 		t.Errorf("讚的查詢 = %v，預期每次請求一次、列表一次帶兩篇", reads.likedAsked)
 	}
 	before := len(reads.likedAsked)
-	guest, err := h.GetPost(t.Context(), connect.NewRequest(&pb.GetPostRequest{PostId: liked.ID.String()}))
+	guest, err := h.GetPost(accessCtx("GetPost", t.Context()), connect.NewRequest(&pb.GetPostRequest{PostId: liked.ID.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -446,10 +451,10 @@ func TestPostViewerLikedFollowsTheBuyersLikes(t *testing.T) {
 
 func TestGetPostRejectsMalformedIDAndPropagatesNotFound(t *testing.T) {
 	h := newPublic(t, &fakeReads{postErr: apperr.DeveloperOnly(apperr.KindNotFound, "x")}, fakeBuyers{}, &fakeStores{})
-	if _, err := h.GetPost(t.Context(), connect.NewRequest(&pb.GetPostRequest{PostId: "nope"})); codeOf(t, err) != connect.CodeInvalidArgument {
+	if _, err := h.GetPost(accessCtx("GetPost", t.Context()), connect.NewRequest(&pb.GetPostRequest{PostId: "nope"})); codeOf(t, err) != connect.CodeInvalidArgument {
 		t.Errorf("err = %v，預期 invalid_argument", err)
 	}
-	if _, err := h.GetPost(t.Context(), connect.NewRequest(&pb.GetPostRequest{PostId: uuid.New().String()})); codeOf(t, err) != connect.CodeNotFound {
+	if _, err := h.GetPost(accessCtx("GetPost", t.Context()), connect.NewRequest(&pb.GetPostRequest{PostId: uuid.New().String()})); codeOf(t, err) != connect.CodeNotFound {
 		t.Errorf("err = %v，預期 not found", err)
 	}
 }
@@ -460,7 +465,7 @@ func TestListPostsBatchesBlocksOncePerPageAndScopesTokens(t *testing.T) {
 	reads := &fakeReads{feed: social.PostPage{Posts: posts, Next: &social.PostCursor{PublishedAt: at, ID: posts[2].ID}}}
 	stores := &fakeStores{blocking: map[int64]bool{6: true}}
 	h := newPublic(t, reads, fakeBuyers{id: 7}, stores)
-	resp, err := h.ListPosts(asBuyer(t.Context()), connect.NewRequest(&pb.ListPostsRequest{}))
+	resp, err := h.ListPosts(accessCtx("ListPosts", asBuyer(t.Context())), connect.NewRequest(&pb.ListPostsRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -475,13 +480,13 @@ func TestListPostsBatchesBlocksOncePerPageAndScopesTokens(t *testing.T) {
 		t.Fatal("沒有 next_page_token")
 	}
 	storeID := "5"
-	if _, err := h.ListPosts(t.Context(), connect.NewRequest(&pb.ListPostsRequest{PageToken: token, StoreId: &storeID})); codeOf(t, err) != connect.CodeInvalidArgument {
+	if _, err := h.ListPosts(accessCtx("ListPosts", t.Context()), connect.NewRequest(&pb.ListPostsRequest{PageToken: token, StoreId: &storeID})); codeOf(t, err) != connect.CodeInvalidArgument {
 		t.Errorf("換了 store_id 沿用 token：%v，預期 invalid_argument", err)
 	}
-	if _, err := h.ListPosts(t.Context(), connect.NewRequest(&pb.ListPostsRequest{PageToken: token})); err != nil {
+	if _, err := h.ListPosts(accessCtx("ListPosts", t.Context()), connect.NewRequest(&pb.ListPostsRequest{PageToken: token})); err != nil {
 		t.Errorf("同一組篩選的 token：%v", err)
 	}
-	if _, err := h.ListPosts(t.Context(), connect.NewRequest(&pb.ListPostsRequest{StoreId: &storeID})); err != nil || reads.storeID != 5 {
+	if _, err := h.ListPosts(accessCtx("ListPosts", t.Context()), connect.NewRequest(&pb.ListPostsRequest{StoreId: &storeID})); err != nil || reads.storeID != 5 {
 		t.Errorf("store_id 篩選：err=%v store=%d", err, reads.storeID)
 	}
 }
@@ -496,7 +501,7 @@ func TestListCommentsFlagsAndPlaceholders(t *testing.T) {
 
 	t.Run("買家", func(t *testing.T) {
 		h := newPublic(t, reads, fakeBuyers{id: 7}, &fakeStores{})
-		resp, err := h.ListComments(asBuyer(t.Context()), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()}))
+		resp, err := h.ListComments(accessCtx("ListComments", asBuyer(t.Context())), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -517,7 +522,7 @@ func TestListCommentsFlagsAndPlaceholders(t *testing.T) {
 	})
 	t.Run("訪客全部是 false", func(t *testing.T) {
 		h := newPublic(t, reads, fakeBuyers{}, &fakeStores{})
-		resp, err := h.ListComments(t.Context(), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()}))
+		resp, err := h.ListComments(accessCtx("ListComments", t.Context()), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -529,7 +534,7 @@ func TestListCommentsFlagsAndPlaceholders(t *testing.T) {
 	})
 	t.Run("店主可以刪除別人的留言", func(t *testing.T) {
 		h := newPublic(t, reads, fakeBuyers{id: 7}, &fakeStores{own: &seller.Store{StoreID: 5}})
-		resp, err := h.ListComments(asBuyer(t.Context()), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()}))
+		resp, err := h.ListComments(accessCtx("ListComments", asBuyer(t.Context())), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -544,7 +549,7 @@ func TestListCommentsFlagsAndPlaceholders(t *testing.T) {
 			"別家店的店主":   {own: &seller.Store{StoreID: 6}},
 		} {
 			h := newPublic(t, reads, fakeBuyers{id: 7}, stores)
-			resp, err := h.ListComments(asBuyer(t.Context()), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()}))
+			resp, err := h.ListComments(accessCtx("ListComments", asBuyer(t.Context())), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -560,14 +565,14 @@ func TestListCommentsFlagsAndPlaceholders(t *testing.T) {
 		reads := &fakeReads{commentParents: map[uuid.UUID]uuid.UUID{known: uuid.New()}, postErr: nil}
 		h := newPublic(t, reads, fakeBuyers{}, &fakeStores{})
 		for name, parent := range map[string]string{"不存在": uuid.New().String(), "別篇貼文的": known.String()} {
-			_, err := h.ListComments(t.Context(), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String(), ParentId: &parent}))
+			_, err := h.ListComments(accessCtx("ListComments", t.Context()), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String(), ParentId: &parent}))
 			if codeOf(t, err) != connect.CodeNotFound {
 				t.Errorf("%s父留言：err = %v，預期 not found", name, err)
 			}
 		}
 		reads.commentParents[known] = p.ID
 		parent := known.String()
-		if _, err := h.ListComments(t.Context(), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String(), ParentId: &parent})); err != nil || reads.repliesPost != p.ID {
+		if _, err := h.ListComments(accessCtx("ListComments", t.Context()), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String(), ParentId: &parent})); err != nil || reads.repliesPost != p.ID {
 			t.Errorf("正確的父留言：err=%v post=%v", err, reads.repliesPost)
 		}
 	})
@@ -575,7 +580,7 @@ func TestListCommentsFlagsAndPlaceholders(t *testing.T) {
 		reads := &fakeReads{comments: social.CommentPage{Comments: []social.Comment{other}, StoreID: 5}}
 		stores := &fakeStores{}
 		h := newPublic(t, reads, fakeBuyers{id: 7}, stores)
-		if _, err := h.ListComments(asBuyer(t.Context()), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()})); err != nil || reads.postReads != 0 {
+		if _, err := h.ListComments(accessCtx("ListComments", asBuyer(t.Context())), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()})); err != nil || reads.postReads != 0 {
 			t.Fatalf("err=%v PublicPost 讀了 %d 次", err, reads.postReads)
 		}
 		if len(stores.asked) != 0 {
@@ -586,11 +591,11 @@ func TestListCommentsFlagsAndPlaceholders(t *testing.T) {
 		stores := &fakeStores{}
 		reads := &fakeReads{comments: social.CommentPage{StoreID: 5}}
 		h := newPublic(t, reads, fakeBuyers{id: 7}, stores)
-		if _, err := h.ListComments(asBuyer(t.Context()), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()})); err != nil || len(stores.asked) != 0 {
+		if _, err := h.ListComments(accessCtx("ListComments", asBuyer(t.Context())), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()})); err != nil || len(stores.asked) != 0 {
 			t.Fatalf("空頁：err=%v asked=%v", err, stores.asked)
 		}
 		reads.comments = social.CommentPage{StoreID: 5, Comments: []social.Comment{holder}}
-		if _, err := h.ListComments(asBuyer(t.Context()), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()})); err != nil || len(stores.asked) != 0 {
+		if _, err := h.ListComments(accessCtx("ListComments", asBuyer(t.Context())), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()})); err != nil || len(stores.asked) != 0 {
 			t.Fatalf("只有佔位項目：err=%v asked=%v", err, stores.asked)
 		}
 	})
@@ -605,7 +610,7 @@ func TestSuggestTrendingPostsMaxResults(t *testing.T) {
 	for _, c := range cases {
 		reads := &fakeReads{top: []social.Post{post(5)}}
 		h := newPublic(t, reads, fakeBuyers{}, &fakeStores{})
-		resp, err := h.SuggestTrendingPosts(t.Context(), connect.NewRequest(&pb.SuggestTrendingPostsRequest{MaxResults: c.in}))
+		resp, err := h.SuggestTrendingPosts(accessCtx("SuggestTrendingPosts", t.Context()), connect.NewRequest(&pb.SuggestTrendingPostsRequest{MaxResults: c.in}))
 		if c.invalid {
 			if codeOf(t, err) != connect.CodeInvalidArgument {
 				t.Errorf("max_results=%d：err=%v", c.in, err)
@@ -623,28 +628,28 @@ func TestListPostsHashtagFilter(t *testing.T) {
 	reads := &fakeReads{tagFeed: social.PostPage{Posts: []social.Post{p}}, feed: social.PostPage{Posts: []social.Post{post(6), post(6)}}}
 	h := newPublic(t, reads, fakeBuyers{}, &fakeStores{})
 	tag := "#Cake"
-	resp, err := h.ListPosts(t.Context(), connect.NewRequest(&pb.ListPostsRequest{Hashtag: &tag}))
+	resp, err := h.ListPosts(accessCtx("ListPosts", t.Context()), connect.NewRequest(&pb.ListPostsRequest{Hashtag: &tag}))
 	if err != nil || reads.tag != "#Cake" || len(resp.Msg.GetPosts()) != 1 || resp.Msg.GetPosts()[0].GetId() != p.ID.String() {
 		t.Fatalf("hashtag 篩選：err=%v tag=%q posts=%v", err, reads.tag, resp.Msg.GetPosts())
 	}
 	store := "5"
-	if _, err := h.ListPosts(t.Context(), connect.NewRequest(&pb.ListPostsRequest{Hashtag: &tag, StoreId: &store})); codeOf(t, err) != connect.CodeInvalidArgument {
+	if _, err := h.ListPosts(accessCtx("ListPosts", t.Context()), connect.NewRequest(&pb.ListPostsRequest{Hashtag: &tag, StoreId: &store})); codeOf(t, err) != connect.CodeInvalidArgument {
 		t.Errorf("hashtag 與 store_id 同時設：%v，預期 invalid_argument", err)
 	}
 	reads.tagFeed.Next = &social.PostCursor{PublishedAt: trendNow, ID: p.ID}
-	resp, err = h.ListPosts(t.Context(), connect.NewRequest(&pb.ListPostsRequest{Hashtag: &tag}))
+	resp, err = h.ListPosts(accessCtx("ListPosts", t.Context()), connect.NewRequest(&pb.ListPostsRequest{Hashtag: &tag}))
 	if err != nil || resp.Msg.GetNextPageToken() == "" {
 		t.Fatalf("沒有 token：%v", err)
 	}
 	lower := "cake"
-	if _, err := h.ListPosts(t.Context(), connect.NewRequest(&pb.ListPostsRequest{Hashtag: &lower, PageToken: resp.Msg.GetNextPageToken()})); err != nil {
+	if _, err := h.ListPosts(accessCtx("ListPosts", t.Context()), connect.NewRequest(&pb.ListPostsRequest{Hashtag: &lower, PageToken: resp.Msg.GetNextPageToken()})); err != nil {
 		t.Errorf("第一頁 %q、第二頁 %q 正規化後相同，token 應該通用：%v", tag, lower, err)
 	}
 	other := "Pie"
-	if _, err := h.ListPosts(t.Context(), connect.NewRequest(&pb.ListPostsRequest{Hashtag: &other, PageToken: resp.Msg.GetNextPageToken()})); codeOf(t, err) != connect.CodeInvalidArgument {
+	if _, err := h.ListPosts(accessCtx("ListPosts", t.Context()), connect.NewRequest(&pb.ListPostsRequest{Hashtag: &other, PageToken: resp.Msg.GetNextPageToken()})); codeOf(t, err) != connect.CodeInvalidArgument {
 		t.Errorf("換了 hashtag 沿用 token：%v", err)
 	}
-	if _, err := h.ListPosts(t.Context(), connect.NewRequest(&pb.ListPostsRequest{PageToken: resp.Msg.GetNextPageToken()})); codeOf(t, err) != connect.CodeInvalidArgument {
+	if _, err := h.ListPosts(accessCtx("ListPosts", t.Context()), connect.NewRequest(&pb.ListPostsRequest{PageToken: resp.Msg.GetNextPageToken()})); codeOf(t, err) != connect.CodeInvalidArgument {
 		t.Errorf("拿標籤的 token 讀動態牆：%v", err)
 	}
 }
@@ -652,14 +657,14 @@ func TestListPostsHashtagFilter(t *testing.T) {
 func TestSuggestTags(t *testing.T) {
 	reads := &fakeReads{tagCounts: []social.HashtagCount{{Name: "cake", Posts: 4}}}
 	h := newPublic(t, reads, fakeBuyers{}, &fakeStores{})
-	resp, err := h.SuggestTags(t.Context(), connect.NewRequest(&pb.SuggestTagsRequest{Query: "#ca", Contains: true, MaxResults: 7}))
+	resp, err := h.SuggestTags(accessCtx("SuggestTags", t.Context()), connect.NewRequest(&pb.SuggestTagsRequest{Query: "#ca", Contains: true, MaxResults: 7}))
 	if err != nil || reads.suggestQ != "#ca" || !reads.suggestSub || reads.suggestN != 7 {
 		t.Fatalf("err=%v q=%q contains=%v n=%d", err, reads.suggestQ, reads.suggestSub, reads.suggestN)
 	}
 	if got := resp.Msg.GetTags(); len(got) != 1 || got[0].GetName() != "cake" || got[0].GetPostCount() != 4 {
 		t.Errorf("tags = %v", got)
 	}
-	if _, err := h.SuggestTags(t.Context(), connect.NewRequest(&pb.SuggestTagsRequest{Query: "c", MaxResults: -1})); codeOf(t, err) != connect.CodeInvalidArgument {
+	if _, err := h.SuggestTags(accessCtx("SuggestTags", t.Context()), connect.NewRequest(&pb.SuggestTagsRequest{Query: "c", MaxResults: -1})); codeOf(t, err) != connect.CodeInvalidArgument {
 		t.Errorf("max_results=-1：%v", err)
 	}
 }
@@ -667,16 +672,16 @@ func TestSuggestTags(t *testing.T) {
 func TestSuggestTrendingTagsWindow(t *testing.T) {
 	reads := &fakeReads{tagCounts: []social.HashtagCount{{Name: "cake", Posts: 4}}}
 	h := newPublic(t, reads, fakeBuyers{}, &fakeStores{})
-	if _, err := h.SuggestTrendingTags(t.Context(), connect.NewRequest(&pb.SuggestTrendingTagsRequest{})); err != nil ||
+	if _, err := h.SuggestTrendingTags(accessCtx("SuggestTrendingTags", t.Context()), connect.NewRequest(&pb.SuggestTrendingTagsRequest{})); err != nil ||
 		!reads.to.Equal(trendNow) || !reads.from.Equal(trendNow.Add(-social.DefaultTrendingWindow)) {
 		t.Fatalf("預設時間窗：err=%v %v ~ %v", err, reads.from, reads.to)
 	}
 	start, end := trendNow.Add(-48*time.Hour), trendNow.Add(-24*time.Hour)
-	resp, err := h.SuggestTrendingTags(t.Context(), connect.NewRequest(&pb.SuggestTrendingTagsRequest{StartTime: timestamppb.New(start), EndTime: timestamppb.New(end), MaxResults: 3}))
+	resp, err := h.SuggestTrendingTags(accessCtx("SuggestTrendingTags", t.Context()), connect.NewRequest(&pb.SuggestTrendingTagsRequest{StartTime: timestamppb.New(start), EndTime: timestamppb.New(end), MaxResults: 3}))
 	if err != nil || !reads.from.Equal(start) || !reads.to.Equal(end) || reads.trendN != 3 || resp.Msg.GetTags()[0].GetPostCount() != 4 {
 		t.Fatalf("指定時間窗：err=%v %v ~ %v n=%d", err, reads.from, reads.to, reads.trendN)
 	}
-	if _, err := h.SuggestTrendingTags(t.Context(), connect.NewRequest(&pb.SuggestTrendingTagsRequest{MaxResults: -1})); codeOf(t, err) != connect.CodeInvalidArgument {
+	if _, err := h.SuggestTrendingTags(accessCtx("SuggestTrendingTags", t.Context()), connect.NewRequest(&pb.SuggestTrendingTagsRequest{MaxResults: -1})); codeOf(t, err) != connect.CodeInvalidArgument {
 		t.Errorf("max_results=-1：%v", err)
 	}
 }
@@ -693,7 +698,7 @@ func TestListForumEntriesFlagsAndScoping(t *testing.T) {
 
 	t.Run("買家", func(t *testing.T) {
 		h := newPublic(t, reads, fakeBuyers{id: 7}, &fakeStores{})
-		resp, err := h.ListForumEntries(asBuyer(t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id}))
+		resp, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id}))
 		if err != nil || reads.forumStore != 5 {
 			t.Fatalf("err=%v store=%d", err, reads.forumStore)
 		}
@@ -716,14 +721,14 @@ func TestListForumEntriesFlagsAndScoping(t *testing.T) {
 		blocked := *reads
 		blocked.forumClosed = true
 		h := newPublic(t, &blocked, fakeBuyers{id: 7}, &fakeStores{blocking: map[int64]bool{5: true}})
-		resp, err := h.ListForumEntries(asBuyer(t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id}))
+		resp, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id}))
 		if err != nil || resp.Msg.GetEntries()[1].GetViewerCanReply() {
 			t.Errorf("err=%v", err)
 		}
 	})
 	t.Run("訪客", func(t *testing.T) {
 		h := newPublic(t, reads, fakeBuyers{}, &fakeStores{})
-		resp, err := h.ListForumEntries(t.Context(), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id}))
+		resp, err := h.ListForumEntries(accessCtx("ListForumEntries", t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -738,7 +743,7 @@ func TestListForumEntriesFlagsAndScoping(t *testing.T) {
 		reads := &fakeReads{forumParents: map[uuid.UUID]int64{known: 5}, forumReply: social.ForumPage{Entries: []social.ForumEntry{entry(5, social.CommentVisible, 8)}}}
 		h := newPublic(t, reads, fakeBuyers{}, &fakeStores{})
 		parent := known.String()
-		if _, err := h.ListForumEntries(t.Context(), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id, ParentId: &parent})); err != nil || reads.repliesTo != known || reads.repliesStore != 5 {
+		if _, err := h.ListForumEntries(accessCtx("ListForumEntries", t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id, ParentId: &parent})); err != nil || reads.repliesTo != known || reads.repliesStore != 5 {
 			t.Errorf("err=%v parent=%v store=%d", err, reads.repliesTo, reads.repliesStore)
 		}
 	})
@@ -747,7 +752,7 @@ func TestListForumEntriesFlagsAndScoping(t *testing.T) {
 		reads := &fakeReads{forumParents: map[uuid.UUID]int64{known: 6}}
 		h := newPublic(t, reads, fakeBuyers{}, &fakeStores{})
 		for name, parent := range map[string]string{"不存在": uuid.New().String(), "別家店的": known.String()} {
-			if _, err := h.ListForumEntries(t.Context(), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id, ParentId: &parent})); codeOf(t, err) != connect.CodeNotFound {
+			if _, err := h.ListForumEntries(accessCtx("ListForumEntries", t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id, ParentId: &parent})); codeOf(t, err) != connect.CodeNotFound {
 				t.Errorf("%s父留言：%v，預期 not_found", name, err)
 			}
 		}
@@ -755,7 +760,7 @@ func TestListForumEntriesFlagsAndScoping(t *testing.T) {
 	t.Run("空頁不另查封鎖（討論區可讀寫由模組隨資料回傳）", func(t *testing.T) {
 		stores := &fakeStores{}
 		h := newPublic(t, &fakeReads{}, fakeBuyers{id: 7}, stores)
-		if _, err := h.ListForumEntries(asBuyer(t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id})); err != nil || len(stores.asked) != 0 {
+		if _, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id})); err != nil || len(stores.asked) != 0 {
 			t.Errorf("err=%v asked=%v，預期不查封鎖", err, stores.asked)
 		}
 	})
@@ -767,7 +772,7 @@ func TestListForumEntriesFlagsAndScoping(t *testing.T) {
 		var displayCalls int
 		var displayIDs [][]int64
 		h := newPublic(t, mixed, fakeBuyers{id: 7, displayCalls: &displayCalls, displayIDs: &displayIDs}, stores)
-		resp, err := h.ListForumEntries(asBuyer(t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id}))
+		resp, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -804,7 +809,7 @@ func TestListForumEntriesFlagsAndScoping(t *testing.T) {
 				reads := &fakeReads{forum: page}
 				reads.forumClosed = c.block[5]
 				h := newPublic(t, reads, fakeBuyers{id: 7}, stores)
-				resp, err := h.ListForumEntries(asBuyer(t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id}))
+				resp, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id}))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -816,11 +821,11 @@ func TestListForumEntriesFlagsAndScoping(t *testing.T) {
 	})
 	t.Run("格式與 token", func(t *testing.T) {
 		h := newPublic(t, reads, fakeBuyers{}, &fakeStores{})
-		if _, err := h.ListForumEntries(t.Context(), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: "abc"})); codeOf(t, err) != connect.CodeInvalidArgument {
+		if _, err := h.ListForumEntries(accessCtx("ListForumEntries", t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: "abc"})); codeOf(t, err) != connect.CodeInvalidArgument {
 			t.Errorf("store_id 格式：%v", err)
 		}
-		resp, _ := h.ListForumEntries(t.Context(), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id}))
-		if _, err := h.ListForumEntries(t.Context(), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: "6", PageToken: resp.Msg.GetNextPageToken()})); codeOf(t, err) != connect.CodeInvalidArgument {
+		resp, _ := h.ListForumEntries(accessCtx("ListForumEntries", t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id}))
+		if _, err := h.ListForumEntries(accessCtx("ListForumEntries", t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: "6", PageToken: resp.Msg.GetNextPageToken()})); codeOf(t, err) != connect.CodeInvalidArgument {
 			t.Errorf("換店沿用 token：%v", err)
 		}
 	})
@@ -854,13 +859,13 @@ func TestGetPostDoesNotRecordAViewButRecordPostViewDoes(t *testing.T) {
 	p := post(5)
 	views := &fakeViews{}
 	h := newPublicWithViews(t, &fakeReads{post: p}, views, fakeBuyers{id: 7}, &fakeStores{})
-	if _, err := h.GetPost(asBuyer(t.Context()), connect.NewRequest(&pb.GetPostRequest{PostId: p.ID.String()})); err != nil {
+	if _, err := h.GetPost(accessCtx("GetPost", asBuyer(t.Context())), connect.NewRequest(&pb.GetPostRequest{PostId: p.ID.String()})); err != nil {
 		t.Fatal(err)
 	}
 	if len(views.calls) != 0 {
 		t.Fatalf("GetPost 不該計瀏覽：%v", views.calls)
 	}
-	if _, err := h.RecordPostView(asBuyer(t.Context()), connect.NewRequest(&pb.RecordPostViewRequest{PostId: p.ID.String()})); err != nil {
+	if _, err := h.RecordPostView(accessCtx("RecordPostView", asBuyer(t.Context())), connect.NewRequest(&pb.RecordPostViewRequest{PostId: p.ID.String()})); err != nil {
 		t.Fatal(err)
 	}
 	if len(views.calls) != 1 || views.calls[0].post != p.ID {
@@ -875,7 +880,7 @@ func TestRecordPostViewBuildsTheViewer(t *testing.T) {
 		h := newPublicWithViews(t, &fakeReads{post: p}, views, fakeBuyers{id: 7}, &fakeStores{})
 		req := connect.NewRequest(&pb.RecordPostViewRequest{PostId: p.ID.String()})
 		req.Header().Set("User-Agent", "ua-1")
-		if _, err := h.RecordPostView(rpc.WithClientIP(t.Context(), "203.0.113.9"), req); err != nil {
+		if _, err := h.RecordPostView(accessCtx("RecordPostView", rpc.WithClientIP(t.Context(), "203.0.113.9")), req); err != nil {
 			t.Fatal(err)
 		}
 		want := social.Viewer{IP: "203.0.113.9", UserAgent: "ua-1"}
@@ -886,7 +891,7 @@ func TestRecordPostViewBuildsTheViewer(t *testing.T) {
 	t.Run("登入的買家帶帳號與買家身分", func(t *testing.T) {
 		views := &fakeViews{}
 		h := newPublicWithViews(t, &fakeReads{post: p}, views, fakeBuyers{id: 11}, &fakeStores{})
-		if _, err := h.RecordPostView(asBuyer(t.Context()), connect.NewRequest(&pb.RecordPostViewRequest{PostId: p.ID.String()})); err != nil {
+		if _, err := h.RecordPostView(accessCtx("RecordPostView", asBuyer(t.Context())), connect.NewRequest(&pb.RecordPostViewRequest{PostId: p.ID.String()})); err != nil {
 			t.Fatal(err)
 		}
 		if len(views.calls) != 1 || views.calls[0].v.AccountID != 7 || views.calls[0].caller.BuyerID != 11 {
@@ -898,7 +903,7 @@ func TestRecordPostViewBuildsTheViewer(t *testing.T) {
 		reads := &fakeReads{post: post(9)}
 		h := newPublicWithViews(t, reads, views, fakeBuyers{id: 7}, &fakeStores{own: &seller.Store{StoreID: 9}})
 		id := uuid.New()
-		if _, err := h.RecordPostView(asBuyer(t.Context()), connect.NewRequest(&pb.RecordPostViewRequest{PostId: id.String()})); err != nil {
+		if _, err := h.RecordPostView(accessCtx("RecordPostView", asBuyer(t.Context())), connect.NewRequest(&pb.RecordPostViewRequest{PostId: id.String()})); err != nil {
 			t.Fatal(err)
 		}
 		if len(views.calls) != 1 || views.calls[0].post != id || !views.calls[0].caller.OwnsStore(9) {
@@ -912,7 +917,7 @@ func TestRecordPostViewBuildsTheViewer(t *testing.T) {
 		views := &fakeViews{}
 		h := newPublicWithViews(t, &fakeReads{post: p}, views, fakeBuyers{}, &fakeStores{})
 		ctx := rpc.WithPrincipal(rpc.WithClientIP(t.Context(), "203.0.113.9"), identity.Principal{Kind: identity.PrincipalAdmin, ID: 3})
-		if _, err := h.RecordPostView(ctx, connect.NewRequest(&pb.RecordPostViewRequest{PostId: p.ID.String()})); err != nil {
+		if _, err := h.RecordPostView(accessCtx("RecordPostView", ctx), connect.NewRequest(&pb.RecordPostViewRequest{PostId: p.ID.String()})); err != nil {
 			t.Fatal(err)
 		}
 		if len(views.calls) != 0 {
@@ -921,7 +926,7 @@ func TestRecordPostViewBuildsTheViewer(t *testing.T) {
 	})
 	t.Run("格式錯誤的 ID", func(t *testing.T) {
 		h := newPublic(t, &fakeReads{}, fakeBuyers{}, &fakeStores{})
-		if _, err := h.RecordPostView(t.Context(), connect.NewRequest(&pb.RecordPostViewRequest{PostId: "x"})); apperr.KindOf(err) != apperr.KindInvalidInput {
+		if _, err := h.RecordPostView(accessCtx("RecordPostView", t.Context()), connect.NewRequest(&pb.RecordPostViewRequest{PostId: "x"})); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Fatalf("err = %v", err)
 		}
 	})
@@ -966,12 +971,12 @@ func TestPostViewerActorFollowsViewerIdentity(t *testing.T) {
 				ctx = asBuyer(ctx)
 			}
 			h := newPublic(t, &fakeReads{post: p, feed: social.PostPage{Posts: []social.Post{p}}}, fakeBuyers{id: 7}, &fakeStores{own: c.store, blocking: c.block})
-			single, err := h.GetPost(ctx, connect.NewRequest(&pb.GetPostRequest{PostId: p.ID.String()}))
+			single, err := h.GetPost(accessCtx("GetPost", ctx), connect.NewRequest(&pb.GetPostRequest{PostId: p.ID.String()}))
 			if err != nil {
 				t.Fatal(err)
 			}
 			check(t, single.Msg.GetPost())
-			list, err := h.ListPosts(ctx, connect.NewRequest(&pb.ListPostsRequest{}))
+			list, err := h.ListPosts(accessCtx("ListPosts", ctx), connect.NewRequest(&pb.ListPostsRequest{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1011,7 +1016,7 @@ func TestForumListingViewerActorFollowsViewerIdentity(t *testing.T) {
 			reads := &fakeReads{forum: social.ForumPage{}}
 			reads.forumClosed = c.block[c.forumShop]
 			h := newPublic(t, reads, fakeBuyers{id: 7}, &fakeStores{own: c.store, blocking: c.block})
-			resp, err := h.ListForumEntries(ctx, connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: rpc.FormatID(c.forumShop)}))
+			resp, err := h.ListForumEntries(accessCtx("ListForumEntries", ctx), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: rpc.FormatID(c.forumShop)}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1042,7 +1047,7 @@ func TestListCommentsDoesNotLookUpBlocking(t *testing.T) {
 	c := social.Comment{ID: uuid.New(), PostID: p.ID, State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: 8}, Body: "b", CreatedAt: now, UpdatedAt: now}
 	stores := &fakeStores{}
 	h := newPublic(t, &fakeReads{post: p, comments: social.CommentPage{Comments: []social.Comment{c}, StoreID: 5}}, fakeBuyers{id: 7}, stores)
-	if _, err := h.ListComments(asBuyer(t.Context()), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()})); err != nil {
+	if _, err := h.ListComments(accessCtx("ListComments", asBuyer(t.Context())), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()})); err != nil {
 		t.Fatal(err)
 	}
 	if len(stores.asked) != 0 {
@@ -1058,7 +1063,7 @@ func TestGetForumThreadMapsTopRepliesAndScopesTheNextToken(t *testing.T) {
 	h := newPublic(t, reads, fakeBuyers{id: 7}, &fakeStores{})
 	tid := top.ID.String()
 
-	resp, err := h.GetForumThread(asBuyer(t.Context()), connect.NewRequest(&pb.GetForumThreadRequest{StoreId: "5", ThreadId: tid}))
+	resp, err := h.GetForumThread(accessCtx("GetForumThread", asBuyer(t.Context())), connect.NewRequest(&pb.GetForumThreadRequest{StoreId: "5", ThreadId: tid}))
 	if err != nil || reads.threadAsk != [2]any{int64(5), top.ID} {
 		t.Fatalf("err=%v ask=%v", err, reads.threadAsk)
 	}
@@ -1071,18 +1076,18 @@ func TestGetForumThreadMapsTopRepliesAndScopesTheNextToken(t *testing.T) {
 	}
 	reads.forumParents = map[uuid.UUID]int64{top.ID: 5}
 	reads.forumReply = social.ForumPage{Entries: []social.ForumEntry{reply}}
-	if _, err := h.ListForumEntries(asBuyer(t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: "5", ParentId: &tid, PageToken: resp.Msg.GetNextPageToken()})); err != nil {
+	if _, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: "5", ParentId: &tid, PageToken: resp.Msg.GetNextPageToken()})); err != nil {
 		t.Errorf("token 不能用在 ListForumEntries：%v", err)
 	}
-	if _, err := h.ListForumEntries(asBuyer(t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: "5", PageToken: resp.Msg.GetNextPageToken()})); err == nil {
+	if _, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: "5", PageToken: resp.Msg.GetNextPageToken()})); err == nil {
 		t.Error("token 不該能用在頂層列表")
 	}
 
 	reads.threadErr = apperr.DeveloperOnly(apperr.KindNotFound, "thread")
-	if _, err := h.GetForumThread(t.Context(), connect.NewRequest(&pb.GetForumThreadRequest{StoreId: "5", ThreadId: tid})); codeOf(t, err) != connect.CodeNotFound {
+	if _, err := h.GetForumThread(accessCtx("GetForumThread", t.Context()), connect.NewRequest(&pb.GetForumThreadRequest{StoreId: "5", ThreadId: tid})); codeOf(t, err) != connect.CodeNotFound {
 		t.Errorf("not_found 要透傳：%v", err)
 	}
-	if _, err := h.GetForumThread(t.Context(), connect.NewRequest(&pb.GetForumThreadRequest{StoreId: "5", ThreadId: "x"})); codeOf(t, err) != connect.CodeInvalidArgument {
+	if _, err := h.GetForumThread(accessCtx("GetForumThread", t.Context()), connect.NewRequest(&pb.GetForumThreadRequest{StoreId: "5", ThreadId: "x"})); codeOf(t, err) != connect.CodeInvalidArgument {
 		t.Errorf("壞的 thread_id：%v", err)
 	}
 }

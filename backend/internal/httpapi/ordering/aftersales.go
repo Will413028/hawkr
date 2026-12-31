@@ -259,15 +259,6 @@ func (h *App) storeAfterSale(ctx context.Context, storeID int64, id uuid.UUID) (
 	return h.afterSaleMessage(ctx, v)
 }
 
-func (h *App) sellerStore(ctx context.Context, c seller.Capability) (seller.Store, int64, error) {
-	p, err := rpc.RequireAccount(ctx)
-	if err != nil {
-		return seller.Store{}, 0, err
-	}
-	st, err := h.stores.ActingStore(ctx, p.ID, c)
-	return st, p.ID, err
-}
-
 func (h *App) CreateReturnRequest(ctx context.Context, req *connect.Request[pb.CreateReturnRequestRequest]) (*connect.Response[pb.CreateReturnRequestResponse], error) {
 	o, err := h.owner(ctx)
 	if err != nil {
@@ -322,7 +313,7 @@ func (h *App) ReportNotReceived(ctx context.Context, req *connect.Request[pb.Rep
 }
 
 func (h *App) buyerAction(ctx context.Context, field, raw string, paths rpc.FieldPaths, act func(buyerID int64, id uuid.UUID) error) (*pb.AfterSale, error) {
-	o, err := h.owner(ctx)
+	buyerID, err := h.caller.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -330,10 +321,10 @@ func (h *App) buyerAction(ctx context.Context, field, raw string, paths rpc.Fiel
 	if err != nil {
 		return nil, err
 	}
-	if err := act(o.BuyerID, id); err != nil {
+	if err := act(buyerID, id); err != nil {
 		return nil, rpc.WithFieldPaths(err, paths)
 	}
-	return h.buyerAfterSale(ctx, o.BuyerID, id)
+	return h.buyerAfterSale(ctx, buyerID, id)
 }
 
 func (h *App) WithdrawAfterSale(ctx context.Context, req *connect.Request[pb.WithdrawAfterSaleRequest]) (*connect.Response[pb.WithdrawAfterSaleResponse], error) {
@@ -383,7 +374,7 @@ func openKey(openOnly bool) string {
 }
 
 func (h *App) ListAfterSales(ctx context.Context, req *connect.Request[pb.ListAfterSalesRequest]) (*connect.Response[pb.ListAfterSalesResponse], error) {
-	o, err := h.owner(ctx)
+	buyerID, err := h.caller.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -392,12 +383,12 @@ func (h *App) ListAfterSales(ctx context.Context, req *connect.Request[pb.ListAf
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(orderingv1alpha1connect.OrderingAppServiceListAfterSalesProcedure, rpc.FormatID(o.BuyerID), openKey(msg.GetOpenOnly()))
+	scope := rpc.FilterScope(orderingv1alpha1connect.OrderingAppServiceListAfterSalesProcedure, rpc.FormatID(buyerID), openKey(msg.GetOpenOnly()))
 	after, err := decodeCursor(scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
-	page, err := h.m.BuyerAfterSales(ctx, o.BuyerID, msg.GetOpenOnly(), after, size)
+	page, err := h.m.BuyerAfterSales(ctx, buyerID, msg.GetOpenOnly(), after, size)
 	if err != nil {
 		return nil, err
 	}
@@ -426,7 +417,7 @@ func (h *App) ListSellerAfterSales(ctx context.Context, req *connect.Request[pb.
 	if err != nil {
 		return nil, err
 	}
-	st, _, err := h.sellerStore(ctx, seller.CapOrderFulfill)
+	st, err := h.caller.Store(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -455,7 +446,7 @@ func (h *App) GetSellerAfterSale(ctx context.Context, req *connect.Request[pb.Ge
 	if err != nil {
 		return nil, err
 	}
-	st, _, err := h.sellerStore(ctx, seller.CapOrderFulfill)
+	st, err := h.caller.Store(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -466,8 +457,8 @@ func (h *App) GetSellerAfterSale(ctx context.Context, req *connect.Request[pb.Ge
 	return connect.NewResponse(&pb.GetSellerAfterSaleResponse{AfterSale: out}), nil
 }
 
-func (h *App) sellerAction(ctx context.Context, field, raw string, paths rpc.FieldPaths, act func(st seller.Store, accountID int64, id uuid.UUID) error) (*pb.AfterSale, error) {
-	st, accountID, err := h.sellerStore(ctx, seller.CapOrderContract)
+func (h *App) sellerAction(ctx context.Context, field, raw string, paths rpc.FieldPaths, act func(st seller.Store, id uuid.UUID) error) (*pb.AfterSale, error) {
+	st, err := h.caller.Store(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -475,7 +466,7 @@ func (h *App) sellerAction(ctx context.Context, field, raw string, paths rpc.Fie
 	if err != nil {
 		return nil, err
 	}
-	if err := act(st, accountID, id); err != nil {
+	if err := act(st, id); err != nil {
 		return nil, rpc.WithFieldPaths(err, paths)
 	}
 	return h.storeAfterSale(ctx, st.StoreID, id)
@@ -483,13 +474,17 @@ func (h *App) sellerAction(ctx context.Context, field, raw string, paths rpc.Fie
 
 func (h *App) ApproveReturnRequest(ctx context.Context, req *connect.Request[pb.ApproveReturnRequestRequest]) (*connect.Response[pb.ApproveReturnRequestResponse], error) {
 	msg := req.Msg
-	out, err := h.sellerAction(ctx, "return_request_id", msg.GetReturnRequestId(), approveReturnPaths, func(st seller.Store, accountID int64, id uuid.UUID) error {
+	out, err := h.sellerAction(ctx, "return_request_id", msg.GetReturnRequestId(), approveReturnPaths, func(st seller.Store, id uuid.UUID) error {
+		p, err := h.caller.Account(ctx)
+		if err != nil {
+			return err
+		}
 		address := msg.GetReturnAddress()
 		if address.GetAddress() == nil {
 			return rpc.UserFieldError("return_address.address", text.OrderingReturnAddressRequired(uitext.LocaleFrom(ctx)))
 		}
 		return h.m.ApproveReturnRequest(ctx, modordering.ApproveReturnRequestInput{
-			StoreID: st.StoreID, AccountID: accountID, ReturnID: id, Label: fromReturnLabel(msg.GetReturnLabel()),
+			StoreID: st.StoreID, AccountID: p.ID, ReturnID: id, Label: fromReturnLabel(msg.GetReturnLabel()),
 			Payer: rpc.EnumFromProto[modordering.ReturnShippingPayer](msg.GetShippingPayer()),
 			Address: modordering.ShippingRecipient{
 				ReceiverName: address.GetReceiverName(), ReceiverPhone: address.GetReceiverPhone(), Destination: postal.FromProto(address.GetAddress()),
@@ -503,7 +498,7 @@ func (h *App) ApproveReturnRequest(ctx context.Context, req *connect.Request[pb.
 }
 
 func (h *App) RejectReturnRequest(ctx context.Context, req *connect.Request[pb.RejectReturnRequestRequest]) (*connect.Response[pb.RejectReturnRequestResponse], error) {
-	out, err := h.sellerAction(ctx, "return_request_id", req.Msg.GetReturnRequestId(), rejectPaths, func(st seller.Store, _ int64, id uuid.UUID) error {
+	out, err := h.sellerAction(ctx, "return_request_id", req.Msg.GetReturnRequestId(), rejectPaths, func(st seller.Store, id uuid.UUID) error {
 		return h.m.RejectReturnRequest(ctx, st.StoreID, id, req.Msg.GetReason())
 	})
 	if err != nil {
@@ -513,7 +508,7 @@ func (h *App) RejectReturnRequest(ctx context.Context, req *connect.Request[pb.R
 }
 
 func (h *App) RefundReturnWithoutShipping(ctx context.Context, req *connect.Request[pb.RefundReturnWithoutShippingRequest]) (*connect.Response[pb.RefundReturnWithoutShippingResponse], error) {
-	out, err := h.sellerAction(ctx, "return_request_id", req.Msg.GetReturnRequestId(), nil, func(st seller.Store, _ int64, id uuid.UUID) error {
+	out, err := h.sellerAction(ctx, "return_request_id", req.Msg.GetReturnRequestId(), nil, func(st seller.Store, id uuid.UUID) error {
 		return h.m.RefundReturnWithoutShipping(ctx, st.StoreID, id)
 	})
 	if err != nil {
@@ -528,9 +523,13 @@ func (h *App) ConfirmReturnReceipt(ctx context.Context, req *connect.Request[pb.
 	if err != nil {
 		return nil, err
 	}
-	out, err := h.sellerAction(ctx, "return_request_id", msg.GetReturnRequestId(), confirmReturnPaths, func(st seller.Store, accountID int64, id uuid.UUID) error {
+	out, err := h.sellerAction(ctx, "return_request_id", msg.GetReturnRequestId(), confirmReturnPaths, func(st seller.Store, id uuid.UUID) error {
+		p, err := h.caller.Account(ctx)
+		if err != nil {
+			return err
+		}
 		return h.m.ConfirmReturnReceipt(ctx, modordering.ConfirmReturnReceiptInput{
-			StoreID: st.StoreID, AccountID: accountID, ReturnID: id, Currency: currency, Amount: amount,
+			StoreID: st.StoreID, AccountID: p.ID, ReturnID: id, Currency: currency, Amount: amount,
 			Reason: msg.GetShortRefundReason(), EvidenceTokens: msg.GetEvidenceStagedTokens(),
 		})
 	})
@@ -541,7 +540,7 @@ func (h *App) ConfirmReturnReceipt(ctx context.Context, req *connect.Request[pb.
 }
 
 func (h *App) ExtendReturnConfirmation(ctx context.Context, req *connect.Request[pb.ExtendReturnConfirmationRequest]) (*connect.Response[pb.ExtendReturnConfirmationResponse], error) {
-	out, err := h.sellerAction(ctx, "return_request_id", req.Msg.GetReturnRequestId(), nil, func(st seller.Store, _ int64, id uuid.UUID) error {
+	out, err := h.sellerAction(ctx, "return_request_id", req.Msg.GetReturnRequestId(), nil, func(st seller.Store, id uuid.UUID) error {
 		return h.m.ExtendReturnConfirmation(ctx, st.StoreID, id)
 	})
 	if err != nil {
@@ -551,7 +550,7 @@ func (h *App) ExtendReturnConfirmation(ctx context.Context, req *connect.Request
 }
 
 func (h *App) ApproveNotReceivedReport(ctx context.Context, req *connect.Request[pb.ApproveNotReceivedReportRequest]) (*connect.Response[pb.ApproveNotReceivedReportResponse], error) {
-	out, err := h.sellerAction(ctx, "report_id", req.Msg.GetReportId(), nil, func(st seller.Store, _ int64, id uuid.UUID) error {
+	out, err := h.sellerAction(ctx, "report_id", req.Msg.GetReportId(), nil, func(st seller.Store, id uuid.UUID) error {
 		return h.m.ApproveNotReceivedReport(ctx, st.StoreID, id)
 	})
 	if err != nil {
@@ -561,7 +560,7 @@ func (h *App) ApproveNotReceivedReport(ctx context.Context, req *connect.Request
 }
 
 func (h *App) RejectNotReceivedReport(ctx context.Context, req *connect.Request[pb.RejectNotReceivedReportRequest]) (*connect.Response[pb.RejectNotReceivedReportResponse], error) {
-	out, err := h.sellerAction(ctx, "report_id", req.Msg.GetReportId(), rejectPaths, func(st seller.Store, _ int64, id uuid.UUID) error {
+	out, err := h.sellerAction(ctx, "report_id", req.Msg.GetReportId(), rejectPaths, func(st seller.Store, id uuid.UUID) error {
 		return h.m.RejectNotReceivedReport(ctx, st.StoreID, id, req.Msg.GetReason())
 	})
 	if err != nil {
@@ -584,7 +583,7 @@ func (h *App) RefundSellerOrder(ctx context.Context, req *connect.Request[pb.Ref
 	if c, err := httpdelegation.CallerFrom(ctx); err == nil {
 		return h.refundDelegated(ctx, c, msg, in)
 	}
-	p, err := rpc.RequireAccount(ctx)
+	p, err := h.caller.Account(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -596,7 +595,7 @@ func (h *App) RefundSellerOrder(ctx context.Context, req *connect.Request[pb.Ref
 	if err != nil {
 		return nil, err
 	}
-	st, err := h.stores.ActingStore(ctx, p.ID, seller.CapOrderContract)
+	st, err := h.caller.StoreOf(ctx, p.ID)
 	if err != nil {
 		return nil, err
 	}

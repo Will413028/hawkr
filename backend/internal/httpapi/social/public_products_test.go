@@ -47,7 +47,7 @@ func TestPostsCarryTheProductSummaryFromOneBatchCall(t *testing.T) {
 		prod91: {ID: prod91, Currency: "TWD", StoreID: 5, Name: "Sold out", MinPrice: 200, MaxPrice: 200},
 	}}
 	h := newPublicWithProducts(t, r, &fakeViews{}, fakeBuyers{id: 7}, &fakeStores{}, products)
-	resp, err := h.ListPosts(asBuyer(t.Context()), connect.NewRequest(&pb.ListPostsRequest{}))
+	resp, err := h.ListPosts(accessCtx("ListPosts", asBuyer(t.Context())), connect.NewRequest(&pb.ListPostsRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestGetPostCarriesTheProductSummary(t *testing.T) {
 	r := &fakeReads{post: withProduct(post(5), prod90)}
 	products := &fakeProducts{cards: map[uuid.UUID]ProductInfo{prod90: {ID: prod90, Currency: "TWD", Name: "Tea", MinPrice: 100, MaxPrice: 100, Available: true}}}
 	h := newPublicWithProducts(t, r, &fakeViews{}, fakeBuyers{id: 7}, &fakeStores{}, products)
-	resp, err := h.GetPost(asBuyer(t.Context()), connect.NewRequest(&pb.GetPostRequest{PostId: r.post.ID.String()}))
+	resp, err := h.GetPost(accessCtx("GetPost", asBuyer(t.Context())), connect.NewRequest(&pb.GetPostRequest{PostId: r.post.ID.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestPostsWithoutProductsMakeNoProductCall(t *testing.T) {
 	r := &fakeReads{feed: social.PostPage{Posts: []social.Post{post(5)}}}
 	products := &fakeProducts{}
 	h := newPublicWithProducts(t, r, &fakeViews{}, fakeBuyers{id: 7}, &fakeStores{}, products)
-	if _, err := h.ListPosts(asBuyer(t.Context()), connect.NewRequest(&pb.ListPostsRequest{})); err != nil {
+	if _, err := h.ListPosts(accessCtx("ListPosts", asBuyer(t.Context())), connect.NewRequest(&pb.ListPostsRequest{})); err != nil {
 		t.Fatal(err)
 	}
 	if len(products.asked) != 0 {
@@ -101,7 +101,7 @@ func TestProductLookupFailureDegradesTheReadToNoProduct(t *testing.T) {
 	r := &fakeReads{feed: social.PostPage{Posts: []social.Post{withProduct(post(5), prod90)}}}
 	products := &fakeProducts{err: apperr.DeveloperOnly(apperr.KindUnavailable, "product-service down")}
 	h := newPublicWithProducts(t, r, &fakeViews{}, fakeBuyers{id: 7}, &fakeStores{}, products)
-	resp, err := h.ListPosts(asBuyer(t.Context()), connect.NewRequest(&pb.ListPostsRequest{}))
+	resp, err := h.ListPosts(accessCtx("ListPosts", asBuyer(t.Context())), connect.NewRequest(&pb.ListPostsRequest{}))
 	if err != nil {
 		t.Fatalf("商品查詢失敗不能讓讀取失敗：%v", err)
 	}
@@ -129,7 +129,7 @@ func TestProductWithABadImageKeyKeepsTheSummaryWithoutTheImage(t *testing.T) {
 		prod90: {ID: prod90, Currency: "TWD", Name: "Tea", ImageKey: "https://legacy.example/p.jpg", MinPrice: 100, MaxPrice: 100, Available: true},
 	}}
 	h := newPublicWithProducts(t, r, &fakeViews{}, fakeBuyers{id: 7}, &fakeStores{}, products)
-	resp, err := h.ListPosts(asBuyer(t.Context()), connect.NewRequest(&pb.ListPostsRequest{}))
+	resp, err := h.ListPosts(accessCtx("ListPosts", asBuyer(t.Context())), connect.NewRequest(&pb.ListPostsRequest{}))
 	if err != nil {
 		t.Fatalf("商品圖片 key 不合法不能讓讀取失敗：%v", err)
 	}
@@ -150,7 +150,7 @@ func TestProductLookupTimeoutDegradesTheReadToNoProduct(t *testing.T) {
 	r := &fakeReads{feed: social.PostPage{Posts: []social.Post{withProduct(post(5), prod90)}}}
 	h := newPublicWithProducts(t, r, &fakeViews{}, fakeBuyers{id: 7}, &fakeStores{}, blockingProducts{})
 	h.productTimeout = time.Millisecond
-	resp, err := h.ListPosts(asBuyer(t.Context()), connect.NewRequest(&pb.ListPostsRequest{}))
+	resp, err := h.ListPosts(accessCtx("ListPosts", asBuyer(t.Context())), connect.NewRequest(&pb.ListPostsRequest{}))
 	if err != nil {
 		t.Fatalf("商品查詢逾時不能讓讀取失敗：%v", err)
 	}
@@ -201,7 +201,7 @@ func TestProductLookupRunsConcurrentlyWithTheOtherEnrichmentLookups(t *testing.T
 	r := &fakeReads{feed: social.PostPage{Posts: []social.Post{withProduct(post(5), prod90)}}}
 	h := newPublicWithProducts(t, r, &fakeViews{}, fakeBuyers{id: 7}, &stores.fakeStores, products)
 	h.stores = stores
-	if _, err := h.ListPosts(asBuyer(t.Context()), connect.NewRequest(&pb.ListPostsRequest{})); err != nil {
+	if _, err := h.ListPosts(accessCtx("ListPosts", asBuyer(t.Context())), connect.NewRequest(&pb.ListPostsRequest{})); err != nil {
 		t.Fatal(err)
 	}
 	if !stores.met || !products.met {

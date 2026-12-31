@@ -11,7 +11,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -31,16 +30,15 @@ type EvidenceModule interface {
 
 type EvidenceFiles struct {
 	m      EvidenceModule
-	buyers rpc.BuyerLookup
-	stores ActingStores
+	caller rpc.Caller
 	log    *slog.Logger
 }
 
-func NewEvidenceFiles(m EvidenceModule, buyers rpc.BuyerLookup, stores ActingStores, log *slog.Logger) *EvidenceFiles {
+func NewEvidenceFiles(m EvidenceModule, buyers rpc.BuyerLookup, stores rpc.CallerStores, log *slog.Logger) *EvidenceFiles {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &EvidenceFiles{m: m, buyers: buyers, stores: stores, log: log}
+	return &EvidenceFiles{m: m, caller: rpc.NewCaller(buyers, stores), log: log}
 }
 
 func (h *EvidenceFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -60,7 +58,7 @@ func (h *EvidenceFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	assetID, err := h.visibleAsset(r.Context(), p.ID, id)
+	assetID, err := h.visibleAsset(r.Context(), id)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -117,23 +115,23 @@ func (h *EvidenceFiles) serve(w http.ResponseWriter, r *http.Request, assetID uu
 	}
 }
 
-func (h *EvidenceFiles) visibleAsset(ctx context.Context, accountID int64, evidenceID uuid.UUID) (uuid.UUID, error) {
+func (h *EvidenceFiles) visibleAsset(ctx context.Context, evidenceID uuid.UUID) (uuid.UUID, error) {
 	assetID, buyerID, storeID, err := h.m.EvidenceAsset(ctx, evidenceID)
 	if err != nil {
 		return uuid.UUID{}, err
 	}
-	current, err := h.buyers.CurrentBuyerID(ctx, accountID)
-	if err == nil && current == buyerID {
-		return assetID, nil
-	}
-	if err != nil && apperr.KindOf(err) != apperr.KindNotFound {
-		return uuid.UUID{}, err
-	}
-	st, err := h.stores.ActingStore(ctx, accountID, seller.CapOrderFulfill)
+	current, err := h.caller.Buyer(ctx)
 	if err != nil {
 		return uuid.UUID{}, err
 	}
-	if st.StoreID != storeID {
+	if current == buyerID {
+		return assetID, nil
+	}
+	st, ok, err := h.caller.OptionalStore(ctx)
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	if !ok || st.StoreID != storeID {
 		return uuid.UUID{}, errEvidenceHidden
 	}
 	hidden, err := h.m.StoreEvidenceHidden(ctx, evidenceID)

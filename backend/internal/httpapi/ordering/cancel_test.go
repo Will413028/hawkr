@@ -53,11 +53,11 @@ func TestDelegatedCancellationCancelsOnceAsTheDelegateAndReplaysTheFirstResponse
 
 func TestOwnerCancellationReplaysAndLeavesNoDelegatedRecord(t *testing.T) {
 	f := cancellingFixture(t)
-	first, err := f.app.CancelSellerOrder(accountCtx(5), connect.NewRequest(cancelRequest()))
+	first, err := f.app.CancelSellerOrder(accessCtx("CancelSellerOrder", accountCtx(5)), connect.NewRequest(cancelRequest()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := f.app.CancelSellerOrder(accountCtx(5), connect.NewRequest(cancelRequest()))
+	again, err := f.app.CancelSellerOrder(accessCtx("CancelSellerOrder", accountCtx(5)), connect.NewRequest(cancelRequest()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestCancellationNeedsARequestIDForOwnerAndDelegate(t *testing.T) {
 	f := cancellingFixture(t)
 	msg := cancelRequest()
 	msg.RequestId = ""
-	_, err := f.app.CancelSellerOrder(accountCtx(5), connect.NewRequest(msg))
+	_, err := f.app.CancelSellerOrder(accessCtx("CancelSellerOrder", accountCtx(5)), connect.NewRequest(msg))
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("owner = %v", err)
 	}

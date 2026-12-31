@@ -27,12 +27,12 @@ type App struct {
 
 var _ reviewv1alpha1connect.ReviewAppServiceHandler = (*App)(nil)
 
-func NewApp(reads Reads, writes Writes, buyers Buyers, stores Stores, products Products, images rpc.Images, log *slog.Logger) (*App, error) {
-	return newApp(declarations, reads, writes, buyers, stores, products, images, log)
+func NewApp(reads Reads, writes Writes, caller rpc.Caller, buyers Buyers, stores Stores, products Products, images rpc.Images, log *slog.Logger) (*App, error) {
+	return newApp(declarations, reads, writes, caller, buyers, stores, products, images, log)
 }
 
-func newApp(table map[string]declaration, reads Reads, writes Writes, buyers Buyers, stores Stores, products Products, images rpc.Images, log *slog.Logger) (*App, error) {
-	p, err := newPresenter(buyers, products, images, log)
+func newApp(table map[string]declaration, reads Reads, writes Writes, caller rpc.Caller, buyers Buyers, stores Stores, products Products, images rpc.Images, log *slog.Logger) (*App, error) {
+	p, err := newPresenter(caller, buyers, products, images, log)
 	if err != nil {
 		return nil, err
 	}
@@ -45,28 +45,8 @@ func newApp(table map[string]declaration, reads Reads, writes Writes, buyers Buy
 	return &App{presenter: p, reads: reads, writes: writes, stores: stores}, nil
 }
 
-func (h *App) buyerID(ctx context.Context) (int64, error) {
-	p, err := rpc.RequireAccount(ctx)
-	if err != nil {
-		return 0, err
-	}
-	id, err := h.buyers.CurrentBuyerID(ctx, p.ID)
-	if err != nil {
-		return 0, rpc.BuyerInvariant(p.ID, err)
-	}
-	return id, nil
-}
-
-func (h *App) store(ctx context.Context) (seller.Store, error) {
-	p, err := rpc.RequireAccount(ctx)
-	if err != nil {
-		return seller.Store{}, err
-	}
-	return h.stores.CurrentStore(ctx, p.ID)
-}
-
 func (h *App) replyStore(ctx context.Context, reviewID uuid.UUID) (seller.Store, error) {
-	p, err := rpc.RequireAccount(ctx)
+	p, err := h.caller.Account(ctx)
 	if err != nil {
 		return seller.Store{}, err
 	}
@@ -92,7 +72,7 @@ func (h *App) GetReview(ctx context.Context, req *connect.Request[pb.GetReviewRe
 	if err != nil {
 		return nil, err
 	}
-	viewer, err := h.buyerID(ctx)
+	viewer, err := h.caller.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +113,7 @@ func (h *App) CreateReview(ctx context.Context, req *connect.Request[pb.CreateRe
 	if err != nil {
 		return nil, err
 	}
-	buyerID, err := h.buyerID(ctx)
+	buyerID, err := h.caller.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -162,7 +142,7 @@ func (h *App) ListMyReviews(ctx context.Context, req *connect.Request[pb.ListMyR
 		}
 		itemID, itemScope = &id, id.String()
 	}
-	buyerID, err := h.buyerID(ctx)
+	buyerID, err := h.caller.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -182,7 +162,7 @@ func (h *App) ListMyReviews(ctx context.Context, req *connect.Request[pb.ListMyR
 
 func (h *App) ListOwnStoreReviews(ctx context.Context, req *connect.Request[pb.ListOwnStoreReviewsRequest]) (*connect.Response[pb.ListOwnStoreReviewsResponse], error) {
 	msg := req.Msg
-	st, err := h.store(ctx)
+	st, err := h.caller.Store(ctx)
 	if err != nil {
 		return nil, err
 	}

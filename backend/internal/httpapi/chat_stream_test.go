@@ -51,6 +51,9 @@ func (chatBuyers) BatchDisplay(context.Context, []int64) ([]buyer.Display, error
 
 type chatStores struct{}
 
+func (chatStores) ActingStore(context.Context, int64, seller.Capability) (seller.Store, error) {
+	return seller.Store{}, errors.New("unused")
+}
 func (chatStores) CurrentStore(context.Context, int64) (seller.Store, error) {
 	return seller.Store{}, errors.New("unused")
 }
@@ -70,11 +73,11 @@ func asAccount(next http.Handler) http.Handler {
 
 func TestChatStreamIsNotBufferedThroughTheFullMiddlewareChain(t *testing.T) {
 	gate := make(chan im.Event)
-	app, err := httpchat.NewApp(&im.Module{}, &im.Module{}, gatedStreams{gatedSub{gate}}, chatAuth{}, chatBuyers{}, chatStores{}, mustImages(t), slog.New(slog.DiscardHandler))
+	app, err := httpchat.NewApp(&im.Module{}, &im.Module{}, gatedStreams{gatedSub{gate}}, chatAuth{}, rpc.NewCaller(chatBuyers{}, chatStores{}), chatBuyers{}, chatStores{}, mustImages(t), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, h := chatv1alpha1connect.NewChatAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, h := chatv1alpha1connect.NewChatAppServiceHandler(app, connect.WithInterceptors(rpc.NewAccessInterceptor(accessTable(customerProcedures, entryCapabilities())), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	handler, err := assemble(Deps{Logger: slog.New(slog.DiscardHandler)}, []service{{path, asAccount(httpchat.WithStreamWriter(h))}})
 	if err != nil {
 		t.Fatal(err)

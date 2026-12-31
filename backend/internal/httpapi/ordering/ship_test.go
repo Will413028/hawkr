@@ -77,11 +77,11 @@ func TestDelegatedShippingShipsOnceAsTheDelegateAndReplaysTheFirstResponse(t *te
 
 func TestOwnerShippingReplaysAndLeavesNoDelegatedRecord(t *testing.T) {
 	f := shippingFixture(t)
-	first, err := f.app.ShipOrder(accountCtx(5), connect.NewRequest(shipRequest()))
+	first, err := f.app.ShipOrder(accessCtx("ShipOrder", accountCtx(5)), connect.NewRequest(shipRequest()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := f.app.ShipOrder(accountCtx(5), connect.NewRequest(shipRequest()))
+	again, err := f.app.ShipOrder(accessCtx("ShipOrder", accountCtx(5)), connect.NewRequest(shipRequest()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestShippingNeedsARequestIDForOwnerAndDelegate(t *testing.T) {
 	f := shippingFixture(t)
 	msg := shipRequest()
 	msg.RequestId = ""
-	_, err := f.app.ShipOrder(accountCtx(5), connect.NewRequest(msg))
+	_, err := f.app.ShipOrder(accessCtx("ShipOrder", accountCtx(5)), connect.NewRequest(msg))
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("owner = %v", err)
 	}

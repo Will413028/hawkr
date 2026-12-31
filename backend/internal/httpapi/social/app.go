@@ -43,11 +43,11 @@ type App struct {
 
 var _ socialv1alpha1connect.SocialAppServiceHandler = (*App)(nil)
 
-func NewApp(writes Writes, owner Owner, runner DelegationRunner, idem rpc.IdempotencyStore, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, log *slog.Logger) (*App, error) {
-	return newApp(declarations, writes, owner, runner, idem, buyers, stores, products, images, webOrigin, log)
+func NewApp(writes Writes, owner Owner, runner DelegationRunner, idem rpc.IdempotencyStore, resolve rpc.Caller, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, log *slog.Logger) (*App, error) {
+	return newApp(declarations, writes, owner, runner, idem, resolve, buyers, stores, products, images, webOrigin, log)
 }
 
-func newApp(table map[string]declaration, writes Writes, owner Owner, runner DelegationRunner, idem rpc.IdempotencyStore, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, log *slog.Logger) (*App, error) {
+func newApp(table map[string]declaration, writes Writes, owner Owner, runner DelegationRunner, idem rpc.IdempotencyStore, resolve rpc.Caller, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, log *slog.Logger) (*App, error) {
 	if log == nil {
 		return nil, fmt.Errorf("httpapi/social：需要 logger")
 	}
@@ -60,7 +60,7 @@ func newApp(table map[string]declaration, writes Writes, owner Owner, runner Del
 	if err := checkDeclarations(table, serviceDescriptor()); err != nil {
 		return nil, err
 	}
-	return &App{runner: runner, idem: idem, presenter: &presenter{buyers: buyers, stores: stores, products: products, ownerView: true, images: images, webOrigin: webOrigin, log: log, liked: noViewerLikes}, writes: writes, owner: owner}, nil
+	return &App{runner: runner, idem: idem, presenter: &presenter{resolve: resolve, buyers: buyers, stores: stores, products: products, ownerView: true, images: images, webOrigin: webOrigin, log: log, liked: noViewerLikes}, writes: writes, owner: owner}, nil
 }
 
 func noViewerLikes(context.Context, int64, []uuid.UUID) (map[uuid.UUID]bool, error) {
@@ -74,10 +74,19 @@ var (
 )
 
 func (h *App) account(ctx context.Context) (social.Caller, error) {
-	if _, err := rpc.RequireAccount(ctx); err != nil {
+	buyerID, err := h.resolve.Buyer(ctx)
+	if err != nil {
 		return social.Caller{}, err
 	}
-	return h.caller(ctx)
+	store, ok, err := h.resolve.OptionalStore(ctx)
+	if err != nil {
+		return social.Caller{}, err
+	}
+	c := social.Caller{BuyerID: buyerID}
+	if ok {
+		c.Store = &store
+	}
+	return c, nil
 }
 
 func optionalUUID(path string, raw *string) (*uuid.UUID, error) {

@@ -52,7 +52,7 @@ const (
 var appealPaths = rpc.FieldPaths{"Reason": "reason", "RequestID": "request_id"}
 
 func (h *App) ListMyEnforcements(ctx context.Context, req *connect.Request[pb.ListMyEnforcementsRequest]) (*connect.Response[pb.ListMyEnforcementsResponse], error) {
-	buyerID, err := rpc.AccountBuyerID(ctx, h.buyers)
+	buyerID, err := h.caller.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +81,7 @@ func (h *App) ListMyEnforcements(ctx context.Context, req *connect.Request[pb.Li
 }
 
 func (h *App) GetMyEnforcement(ctx context.Context, req *connect.Request[pb.GetMyEnforcementRequest]) (*connect.Response[pb.GetMyEnforcementResponse], error) {
-	buyerID, err := rpc.AccountBuyerID(ctx, h.buyers)
+	buyerID, err := h.caller.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -101,11 +101,11 @@ func (h *App) GetMyEnforcement(ctx context.Context, req *connect.Request[pb.GetM
 }
 
 func (h *App) SubmitEnforcementAppeal(ctx context.Context, req *connect.Request[pb.SubmitEnforcementAppealRequest]) (*connect.Response[pb.SubmitEnforcementAppealResponse], error) {
-	account, err := rpc.RequireAccount(ctx)
+	account, err := h.caller.Account(ctx)
 	if err != nil {
 		return nil, err
 	}
-	buyerID, err := rpc.AccountBuyerID(ctx, h.buyers)
+	buyerID, err := h.caller.BuyerOf(ctx, account.ID)
 	if err != nil {
 		return nil, err
 	}

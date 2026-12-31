@@ -147,9 +147,9 @@
     {
       "id": "seller-cancel-asks-fulfil-capability",
       "stack": "go",
-      "file": "backend/internal/httpapi/ordering/app.go",
-      "old": "st, err := h.stores.ActingStore(ctx, p.ID, seller.CapOrderContract)",
-      "new": "st, err := h.stores.ActingStore(ctx, p.ID, seller.CapOrderFulfill)",
+      "file": "backend/internal/httpapi/ordering/declaration.go",
+      "old": "\torderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure:           requires(seller.CapOrderContract),",
+      "new": "\torderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure:           requires(seller.CapOrderFulfill),",
       "test": "internal/httpapi/ordering ^TestCancelSellerOrderResolvesTheActingStoreWithContractCapability$",
       "why": "賣家取消改要履約能力"
     },

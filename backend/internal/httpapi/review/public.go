@@ -20,8 +20,8 @@ type Public struct {
 
 var _ reviewv1alpha1connect.ReviewPublicServiceHandler = (*Public)(nil)
 
-func NewPublic(reads Reads, buyers Buyers, products Products, images rpc.Images, log *slog.Logger) (*Public, error) {
-	p, err := newPresenter(buyers, products, images, log)
+func NewPublic(reads Reads, caller rpc.Caller, buyers Buyers, products Products, images rpc.Images, log *slog.Logger) (*Public, error) {
+	p, err := newPresenter(caller, buyers, products, images, log)
 	if err != nil {
 		return nil, err
 	}

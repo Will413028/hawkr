@@ -3,6 +3,7 @@ package social
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -265,6 +266,10 @@ func (noBuyers) BatchDisplay(context.Context, []int64) ([]buyer.Display, error) 
 
 type delegatedCards struct{}
 
+func (delegatedCards) ActingStore(context.Context, int64, seller.Capability) (seller.Store, error) {
+	return seller.Store{}, errors.New("this package resolves the current store, not an acting one")
+}
+
 func (delegatedCards) CurrentStore(context.Context, int64) (seller.Store, error) {
 	return seller.Store{}, nil
 }
@@ -307,7 +312,7 @@ func newDelegatedEnv(t *testing.T, sessions map[string]moddelegation.DelegationS
 	logs := &bytes.Buffer{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
 	idem := &fakeIdem{}
-	h, err := NewApp(&fakeWrites{}, p, r, idem, noBuyers{}, delegatedCards{}, &fakeProducts{}, images, web, logger)
+	h, err := NewApp(&fakeWrites{}, p, r, idem, rpc.NewCaller(noBuyers{}, delegatedCards{}), noBuyers{}, delegatedCards{}, &fakeProducts{}, images, web, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,7 +320,7 @@ func newDelegatedEnv(t *testing.T, sessions map[string]moddelegation.DelegationS
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, handler := socialv1alpha1connect.NewSocialAppServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler), DelegatedDeclaration.Procedures()...), in))
+	path, handler := socialv1alpha1connect.NewSocialAppServiceHandler(h, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler), DelegatedDeclaration.Procedures()...), in))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
 	srv := httptest.NewServer(withTestPrincipal(mux))

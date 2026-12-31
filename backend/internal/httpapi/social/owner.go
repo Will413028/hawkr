@@ -50,14 +50,6 @@ var (
 
 var updatablePostFields = []string{"body", "image_staged_token", "product_id", "hashtag_inputs"}
 
-func (h *App) store(ctx context.Context) (seller.Store, error) {
-	p, err := rpc.RequireAccount(ctx)
-	if err != nil {
-		return seller.Store{}, err
-	}
-	return h.stores.CurrentStore(ctx, p.ID)
-}
-
 func postState(post social.Post) (pb.PostStatus, *timestamppb.Timestamp, *string) {
 	var takedown *string
 	if post.TakedownMeasureID != nil {
@@ -200,7 +192,7 @@ func (h *App) read(ctx context.Context, resourceID string, fn func(ctx context.C
 	if c, ok := delegatedCaller(ctx); ok {
 		return httpdelegation.Read(ctx, h.runner, c, resourceID, fn)
 	}
-	st, err := h.store(ctx)
+	st, err := h.resolve.Store(ctx)
 	if err != nil {
 		return err
 	}
@@ -243,7 +235,7 @@ func commitPostWrite[Resp proto.Message](ctx context.Context, h *App, wc writeCa
 	if err != nil {
 		return zero, err
 	}
-	st, err := h.store(ctx)
+	st, err := h.resolve.Store(ctx)
 	if err != nil {
 		return zero, err
 	}
@@ -547,7 +539,7 @@ func (h *App) ListStoreComments(ctx context.Context, req *connect.Request[pb.Lis
 	if err != nil {
 		return nil, err
 	}
-	st, err := h.store(ctx)
+	st, err := h.resolve.Store(ctx)
 	if err != nil {
 		return nil, err
 	}

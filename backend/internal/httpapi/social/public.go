@@ -21,7 +21,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/hashtag"
 )
 
@@ -44,12 +43,10 @@ type Reads interface {
 }
 
 type Buyers interface {
-	CurrentBuyerID(ctx context.Context, accountID int64) (int64, error)
 	BatchDisplay(ctx context.Context, ids []int64) ([]buyer.Display, error)
 }
 
 type Stores interface {
-	CurrentStore(ctx context.Context, accountID int64) (seller.Store, error)
 	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
 	StoresBlockingBuyer(ctx context.Context, buyerID int64, storeIDs []int64) (map[int64]bool, error)
 }
@@ -71,6 +68,7 @@ type Products interface {
 }
 
 type presenter struct {
+	resolve        rpc.Caller
 	buyers         Buyers
 	stores         Stores
 	images         rpc.Images
@@ -97,7 +95,7 @@ type Public struct {
 
 var _ socialv1alpha1connect.SocialPublicServiceHandler = (*Public)(nil)
 
-func NewPublic(reads Reads, views Views, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, now func() time.Time, log *slog.Logger) (*Public, error) {
+func NewPublic(reads Reads, views Views, resolve rpc.Caller, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, now func() time.Time, log *slog.Logger) (*Public, error) {
 	if log == nil {
 		return nil, fmt.Errorf("httpapi/social：需要 logger")
 	}
@@ -107,25 +105,24 @@ func NewPublic(reads Reads, views Views, buyers Buyers, stores Stores, products 
 	if now == nil {
 		now = time.Now
 	}
-	return &Public{presenter: &presenter{buyers: buyers, stores: stores, products: products, images: images, webOrigin: webOrigin, log: log, liked: reads.PostsLikedBy}, reads: reads, views: views, now: now}, nil
+	return &Public{presenter: &presenter{resolve: resolve, buyers: buyers, stores: stores, products: products, images: images, webOrigin: webOrigin, log: log, liked: reads.PostsLikedBy}, reads: reads, views: views, now: now}, nil
 }
 
 func (h *presenter) caller(ctx context.Context) (social.Caller, error) {
-	p, ok := rpc.PrincipalFrom(ctx)
-	if !ok || p.Kind != identity.PrincipalAccount {
-		return social.Caller{}, nil
+	p, ok, err := h.resolve.Viewer(ctx)
+	if err != nil || !ok {
+		return social.Caller{}, err
 	}
-	buyerID, err := h.buyers.CurrentBuyerID(ctx, p.ID)
+	buyerID, err := h.resolve.BuyerOf(ctx, p.ID)
 	if err != nil {
-		return social.Caller{}, rpc.BuyerInvariant(p.ID, err)
+		return social.Caller{}, err
+	}
+	store, ok, err := h.resolve.OptionalStoreOf(ctx, p.ID)
+	if err != nil {
+		return social.Caller{}, err
 	}
 	c := social.Caller{BuyerID: buyerID}
-	store, err := h.stores.CurrentStore(ctx, p.ID)
-	switch {
-	case apperr.KindOf(err) == apperr.KindNotFound:
-	case err != nil:
-		return social.Caller{}, err
-	default:
+	if ok {
 		c.Store = &store
 	}
 	return c, nil
@@ -162,11 +159,15 @@ func (h *Public) RecordPostView(ctx context.Context, req *connect.Request[pb.Rec
 	}
 	done := connect.NewResponse(&pb.RecordPostViewResponse{})
 	v := social.Viewer{IP: rpc.ClientIPFrom(ctx), UserAgent: req.Header().Get("User-Agent")}
-	if p, ok := rpc.PrincipalFrom(ctx); ok {
-		if p.Kind != identity.PrincipalAccount {
-			return done, nil
-		}
-		v.AccountID = p.ID
+	if p, ok := rpc.PrincipalFrom(ctx); ok && p.Kind != identity.PrincipalAccount {
+		return done, nil
+	}
+	viewer, ok, err := h.resolve.Viewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if ok {
+		v.AccountID = viewer.ID
 	}
 	if _, err := h.views.RecordView(ctx, c, id, v); err != nil {
 		return nil, err

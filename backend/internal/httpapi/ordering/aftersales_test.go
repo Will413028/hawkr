@@ -44,15 +44,15 @@ func TestAfterSaleWritesUseTheContractCapabilityAndParseTheirInput(t *testing.T)
 	m := &refundingModule{}
 	f.app.m = m
 	ctx := accountCtx(5)
-	_, err := f.app.RejectReturnRequest(ctx, connect.NewRequest(&pb.RejectReturnRequestRequest{ReturnRequestId: uuid.NewV7().String(), Reason: "x"}))
+	_, err := f.app.RejectReturnRequest(accessCtx("RejectReturnRequest", ctx), connect.NewRequest(&pb.RejectReturnRequestRequest{ReturnRequestId: uuid.NewV7().String(), Reason: "x"}))
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition || f.acting.asked != seller.CapOrderContract || len(m.rejected) != 1 || m.rejected[0] != 700 {
 		t.Fatalf("err = %v, capability = %s, calls = %v", err, f.acting.asked, m.rejected)
 	}
-	if _, err := f.app.RejectReturnRequest(ctx, connect.NewRequest(&pb.RejectReturnRequestRequest{ReturnRequestId: "nope", Reason: "x"})); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.app.RejectReturnRequest(accessCtx("RejectReturnRequest", ctx), connect.NewRequest(&pb.RejectReturnRequestRequest{ReturnRequestId: "nope", Reason: "x"})); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("bad id err = %v", err)
 	}
 	request := &pb.RefundSellerOrderRequest{OrderNo: "O1", Amount: &moneypb.Money{CurrencyCode: "TWD", Units: 30}, Reason: "少寄", RequestId: uuid.NewV4().String()}
-	if _, err := f.app.RefundSellerOrder(ctx, connect.NewRequest(request)); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.app.RefundSellerOrder(accessCtx("RefundSellerOrder", ctx), connect.NewRequest(request)); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("over limit err = %v", err)
 	}
 	if in := m.sellerRefundIn; in == nil || in.StoreID != 700 || in.Amount != 30 || in.Currency != "TWD" || in.Actor != nil {
@@ -60,7 +60,7 @@ func TestAfterSaleWritesUseTheContractCapabilityAndParseTheirInput(t *testing.T)
 	}
 	m.sellerRefundIn = nil
 	request.RequestId = ""
-	if _, err := f.app.RefundSellerOrder(ctx, connect.NewRequest(request)); apperr.KindOf(err) != apperr.KindInvalidInput || m.sellerRefundIn != nil {
+	if _, err := f.app.RefundSellerOrder(accessCtx("RefundSellerOrder", ctx), connect.NewRequest(request)); apperr.KindOf(err) != apperr.KindInvalidInput || m.sellerRefundIn != nil {
 		t.Fatalf("missing request_id err = %v", err)
 	}
 }
@@ -122,7 +122,7 @@ func TestSellerOrderDetailMasksTheReturnAddressForADelegatedOperator(t *testing.
 		ReturnAddress: address, ShippingPayer: modordering.ShippingPaidByBuyer,
 		Evidence: []modordering.AfterSaleEvidence{{ID: uuid.NewV7(), Role: modordering.EvidenceBuyerClaim}},
 	}}}}
-	member, err := f.app.GetSellerOrder(accountCtx(5), connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
+	member, err := f.app.GetSellerOrder(accessCtx("GetSellerOrder", accountCtx(5)), connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestApproveReturnRequestPassesTheReturnLabelWithTheActingAccount(t *testing
 		ReturnAddress:   &pb.ReturnAddress{ReceiverName: "倉管", Address: &commonpb.PostalAddress{RegionCode: "TW"}},
 		ReturnLabel:     &pb.ReturnLabel{StagedToken: "label-1", Carrier: pb.Carrier_CARRIER_OTHER, CarrierName: "快遞", TrackingNo: "R-1"},
 	}
-	if _, err := f.app.ApproveReturnRequest(accountCtx(5), connect.NewRequest(request)); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.app.ApproveReturnRequest(accessCtx("ApproveReturnRequest", accountCtx(5)), connect.NewRequest(request)); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("err = %v", err)
 	}
 	want := modordering.ReturnLabelInput{StagedToken: "label-1", Carrier: modordering.CarrierOther, CarrierName: "快遞", TrackingNo: "R-1"}
@@ -170,7 +170,7 @@ func TestApproveReturnRequestPassesTheReturnLabelWithTheActingAccount(t *testing
 		t.Fatalf("input = %+v", m.in)
 	}
 	request.ReturnLabel = nil
-	_, _ = f.app.ApproveReturnRequest(accountCtx(5), connect.NewRequest(request))
+	_, _ = f.app.ApproveReturnRequest(accessCtx("ApproveReturnRequest", accountCtx(5)), connect.NewRequest(request))
 	if len(m.in) != 2 || m.in[1].Label != nil {
 		t.Fatalf("input without a label = %+v", m.in)
 	}
@@ -187,7 +187,7 @@ func TestReturnLabelLinkIsGivenToThePartiesButNotToADelegatedOperator(t *testing
 		ShippingPayer: modordering.ShippingPaidBySeller, ReturnCarrier: modordering.CarrierBlackCat, ReturnTrackingNo: "R-1",
 		Label: &modordering.AfterSaleEvidence{ID: label, Role: modordering.EvidenceReturnLabel},
 	}}}}
-	member, err := f.app.GetSellerOrder(accountCtx(5), connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
+	member, err := f.app.GetSellerOrder(accessCtx("GetSellerOrder", accountCtx(5)), connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +224,7 @@ func TestEvidenceFilesOtherThanImagesAreDownloadedInsteadOfOpened(t *testing.T) 
 			handler http.Handler
 			ctx     context.Context
 		}{
-			"party": {NewEvidenceFiles(typedEvidence{contentType: contentType}, fakeBuyers{5: 50}, &fakeActing{}, nil), accountCtx(5)},
+			"party": {NewEvidenceFiles(typedEvidence{contentType: contentType}, fakeBuyers{5: 50}, &fakeActing{}, nil), evidenceCtx(5)},
 			"admin": {NewAdminEvidenceFiles(typedEvidence{contentType: contentType}, nil), adminCtx()},
 		} {
 			r := httptest.NewRequestWithContext(h.ctx, http.MethodGet, "/", nil)
@@ -267,7 +267,7 @@ func TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore(t *testing.T) {
 		"another buyer or store": {account: 6, store: 701, want: http.StatusNotFound},
 	} {
 		h := NewEvidenceFiles(fakeEvidence{}, fakeBuyers{5: 50, 6: 60}, &fakeActing{storeID: tc.store}, nil)
-		r := httptest.NewRequestWithContext(accountCtx(tc.account), http.MethodGet, "/", nil)
+		r := httptest.NewRequestWithContext(evidenceCtx(tc.account), http.MethodGet, "/", nil)
 		r.SetPathValue("evidence", uuid.NewV7().String())
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
@@ -282,6 +282,38 @@ func TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore(t *testing.T) {
 	}
 }
 
+func TestEvidenceIsNotServedToAStoreMemberWithoutTheFulfilCapability(t *testing.T) {
+	t.Parallel()
+	acting := &fakeActing{storeID: 700, err: apperr.DeveloperOnly(apperr.KindPermissionDenied, "no capability")}
+	h := NewEvidenceFiles(fakeEvidence{}, fakeBuyers{6: 60}, acting, nil)
+	r := httptest.NewRequestWithContext(evidenceCtx(6), http.MethodGet, "/", nil)
+	r.SetPathValue("evidence", uuid.NewV7().String())
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusNotFound || w.Body.String() == "photo" || acting.asked != seller.CapOrderFulfill {
+		t.Fatalf("status %d body %q asked %q", w.Code, w.Body.String(), acting.asked)
+	}
+}
+
+func TestEvidenceForAnAccountWithoutABuyerIsAnInvariantFailure(t *testing.T) {
+	t.Parallel()
+	acting := &fakeActing{storeID: 700}
+	h := NewEvidenceFiles(fakeEvidence{}, missingBuyer{}, acting, nil)
+	r := httptest.NewRequestWithContext(evidenceCtx(6), http.MethodGet, "/", nil)
+	r.SetPathValue("evidence", uuid.NewV7().String())
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusInternalServerError || acting.asked != "" {
+		t.Fatalf("status %d asked %q", w.Code, acting.asked)
+	}
+}
+
+type missingBuyer struct{}
+
+func (missingBuyer) CurrentBuyerID(context.Context, int64) (int64, error) {
+	return 0, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer identity")
+}
+
 func TestHiddenEvidenceIsNotServedToTheStore(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -292,7 +324,7 @@ func TestHiddenEvidenceIsNotServedToTheStore(t *testing.T) {
 		"order buyer":  {account: 5, want: http.StatusOK},
 	} {
 		h := NewEvidenceFiles(hiddenEvidence{}, fakeBuyers{5: 50, 6: 60}, &fakeActing{storeID: 700}, nil)
-		r := httptest.NewRequestWithContext(accountCtx(tc.account), http.MethodGet, "/", nil)
+		r := httptest.NewRequestWithContext(evidenceCtx(tc.account), http.MethodGet, "/", nil)
 		r.SetPathValue("evidence", uuid.NewV7().String())
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)

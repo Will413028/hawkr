@@ -15,7 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1/notificationv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -35,13 +34,9 @@ type Notifications interface {
 	Watch(ctx context.Context, p notification.WatchParams) (notification.Watcher, error)
 }
 
-type Stores interface {
-	ActingStore(ctx context.Context, accountID int64, c seller.Capability) (seller.Store, error)
-}
-
 type App struct {
 	notifications Notifications
-	stores        Stores
+	caller        rpc.Caller
 	images        rpc.Images
 	log           *slog.Logger
 	lifetime      func() time.Duration
@@ -49,19 +44,17 @@ type App struct {
 
 var _ notificationv1alpha1connect.NotificationAppServiceHandler = (*App)(nil)
 
-func NewApp(notifications Notifications, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
+func NewApp(notifications Notifications, caller rpc.Caller, images rpc.Images, log *slog.Logger) (*App, error) {
 	switch {
 	case notifications == nil:
 		return nil, fmt.Errorf("httpapi/notification：需要 Notifications")
-	case stores == nil:
-		return nil, fmt.Errorf("httpapi/notification：需要 Stores")
 	case log == nil:
 		return nil, fmt.Errorf("httpapi/notification：需要 logger")
 	}
 	if err := checkDeclarations(declarations, serviceDescriptor()); err != nil {
 		return nil, err
 	}
-	return &App{notifications: notifications, stores: stores, images: images, log: log, lifetime: func() time.Duration { return streamLifetime }}, nil
+	return &App{notifications: notifications, caller: caller, images: images, log: log, lifetime: func() time.Duration { return streamLifetime }}, nil
 }
 
 const (
@@ -70,7 +63,7 @@ const (
 )
 
 func (h *App) recipient(ctx context.Context, audience pb.NotificationAudience) (notification.Recipient, error) {
-	p, err := rpc.RequireAccount(ctx)
+	p, err := h.caller.Account(ctx)
 	if err != nil {
 		return notification.Recipient{}, err
 	}
@@ -82,7 +75,7 @@ func (h *App) recipient(ctx context.Context, audience pb.NotificationAudience) (
 	case notification.AudienceBuyer:
 		return notification.Recipient{AccountID: p.ID, Audience: notification.AudienceBuyer}, nil
 	case notification.AudienceStore:
-		s, err := h.stores.ActingStore(ctx, p.ID, seller.CapNotification)
+		s, err := h.caller.StoreOf(ctx, p.ID)
 		if err != nil {
 			return notification.Recipient{}, err
 		}
@@ -163,7 +156,7 @@ func (h *App) GetUnreadCount(ctx context.Context, req *connect.Request[pb.GetUnr
 }
 
 func (h *App) MarkInboxItemRead(ctx context.Context, req *connect.Request[pb.MarkInboxItemReadRequest]) (*connect.Response[pb.MarkInboxItemReadResponse], error) {
-	p, err := rpc.RequireAccount(ctx)
+	p, err := h.caller.Account(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +183,7 @@ func (h *App) MarkAllInboxItemsRead(ctx context.Context, req *connect.Request[pb
 }
 
 func (h *App) BatchDeleteInboxItems(ctx context.Context, req *connect.Request[pb.BatchDeleteInboxItemsRequest]) (*connect.Response[pb.BatchDeleteInboxItemsResponse], error) {
-	p, err := rpc.RequireAccount(ctx)
+	p, err := h.caller.Account(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -258,7 +251,7 @@ func deviceApp(a pb.NotificationApp) notification.DeviceApp {
 }
 
 func (h *App) RegisterDeviceToken(ctx context.Context, req *connect.Request[pb.RegisterDeviceTokenRequest]) (*connect.Response[pb.RegisterDeviceTokenResponse], error) {
-	p, err := rpc.RequireAccount(ctx)
+	p, err := h.caller.Account(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -271,7 +264,7 @@ func (h *App) RegisterDeviceToken(ctx context.Context, req *connect.Request[pb.R
 }
 
 func (h *App) DeleteDeviceToken(ctx context.Context, req *connect.Request[pb.DeleteDeviceTokenRequest]) (*connect.Response[pb.DeleteDeviceTokenResponse], error) {
-	p, err := rpc.RequireAccount(ctx)
+	p, err := h.caller.Account(ctx)
 	if err != nil {
 		return nil, err
 	}

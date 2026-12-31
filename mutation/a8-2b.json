@@ -67,8 +67,8 @@
    "id": "store-audience-without-store",
    "stack": "go-integration",
    "file": "backend/internal/httpapi/notification/app.go",
-   "old": "\t\ts, err := h.stores.ActingStore(ctx, p.ID, seller.CapNotification)\n\t\tif err != nil {\n\t\t\treturn notification.Recipient{}, err\n\t\t}\n",
-   "new": "\t\ts, _ := h.stores.ActingStore(ctx, p.ID, seller.CapNotification)\n",
+   "old": "\t\ts, err := h.caller.StoreOf(ctx, p.ID)\n\t\tif err != nil {\n\t\t\treturn notification.Recipient{}, err\n\t\t}\n",
+   "new": "\t\ts, _ := h.caller.StoreOf(ctx, p.ID)\n",
    "test": "internal/httpapi/notification ^TestStoreAudienceNeedsACurrentStoreAndIsIsolated$",
    "why": "STORE 受眾沒有現任店家時不回 not_found"
   },

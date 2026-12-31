@@ -1,0 +1,67 @@
+{
+  "mutants": [
+    {
+      "id": "ordering-seller-read-asks-an-undeclared-identity",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/query.go",
+      "old": "\tst, err := h.caller.Store(ctx)\n\tif err != nil {\n\t\treturn err\n\t}\n\treturn fn(ctx, st.StoreID, false)",
+      "new": "\tst, _, err := h.caller.OptionalStore(ctx)\n\tif err != nil {\n\t\treturn err\n\t}\n\treturn fn(ctx, st.StoreID, false)",
+      "test": "internal/httpapi/ordering ^TestSellerListRejectsBadFiltersAndPassesGoodOnes$",
+      "why": "賣家讀取改要宣告以外的可以沒有的店"
+    },
+    {
+      "id": "chat-store-party-asks-an-optional-store",
+      "stack": "go",
+      "file": "backend/internal/httpapi/chat/chat.go",
+      "old": "\tst, err := h.caller.Store(ctx)\n",
+      "new": "\tst, _, err := h.caller.OptionalStore(ctx)\n",
+      "test": "internal/httpapi/chat ^TestEveryMethodSucceedsAndPassesTheDerivedPartyToTheModule$",
+      "why": "店家方法改要宣告以外的可以沒有的店"
+    },
+    {
+      "id": "review-own-store-list-asks-an-optional-store",
+      "stack": "go",
+      "file": "backend/internal/httpapi/review/app.go",
+      "old": "\tst, err := h.caller.Store(ctx)\n",
+      "new": "\tst, _, err := h.caller.OptionalStore(ctx)\n",
+      "test": "internal/httpapi/review ^TestListOwnStoreReviewsDerivesTheStoreFromTheCallerAndDoesNotApplyAViewer$",
+      "why": "自己店的評價清單改要宣告以外的身分"
+    },
+    {
+      "id": "social-owner-read-asks-an-optional-store",
+      "stack": "go",
+      "file": "backend/internal/httpapi/social/owner.go",
+      "old": "\tst, err := h.resolve.Store(ctx)\n\tif err != nil {\n\t\treturn err\n\t}\n\treturn fn(ctx, st)",
+      "new": "\tst, _, err := h.resolve.OptionalStore(ctx)\n\tif err != nil {\n\t\treturn err\n\t}\n\treturn fn(ctx, st)",
+      "test": "internal/httpapi/social ^TestOwnerReadKeepsDegradingWhenTheProductLookupFails$",
+      "why": "賣家讀自己的貼文改要宣告以外的身分"
+    },
+    {
+      "id": "moderation-store-reports-ask-an-optional-store",
+      "stack": "go",
+      "file": "backend/internal/httpapi/moderation/app.go",
+      "old": "\tstore, err := h.caller.Store(ctx)\n",
+      "new": "\tstore, _, err := h.caller.OptionalStore(ctx)\n",
+      "test": "internal/httpapi/moderation ^TestListMyStoreReportsReadsTheCurrentStoresReportsOnly$",
+      "why": "店家檢舉清單改要宣告以外的身分"
+    },
+    {
+      "id": "notification-store-audience-asks-an-optional-store",
+      "stack": "go",
+      "file": "backend/internal/httpapi/notification/app.go",
+      "old": "\t\ts, err := h.caller.StoreOf(ctx, p.ID)\n",
+      "new": "\t\ts, _, err := h.caller.OptionalStoreOf(ctx, p.ID)\n",
+      "test": "internal/httpapi/notification ^TestWatchMapsInboxAndSellerWorkspaceSignals$",
+      "why": "店家受眾改要宣告以外的身分"
+    },
+    {
+      "id": "evidence-route-serves-a-store-without-checking-which",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/evidence_file.go",
+      "old": "if !ok || st.StoreID != storeID {",
+      "new": "if !ok || st.StoreID == 0 {",
+      "test": "internal/httpapi/ordering ^TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore$",
+      "why": "證據圖片給任何店家"
+    }
+  ]
+}

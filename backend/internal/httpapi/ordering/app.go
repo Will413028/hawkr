@@ -44,19 +44,14 @@ type ReviewStates interface {
 	ItemStates(ctx context.Context, buyerID int64, items []review.StateCandidate) (map[uuid.UUID]review.ItemState, error)
 }
 
-type ActingStores interface {
-	ActingStore(ctx context.Context, accountID int64, c seller.Capability) (seller.Store, error)
-}
-
 type StoreCards interface {
 	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
 }
 
 type App struct {
 	m         Module
-	buyers    rpc.BuyerLookup
+	caller    rpc.Caller
 	cards     StoreCards
-	stores    ActingStores
 	images    rpc.Images
 	delegated Delegated
 	views     views
@@ -69,18 +64,14 @@ type App struct {
 
 var _ orderingv1alpha1connect.OrderingAppServiceHandler = (*App)(nil)
 
-func NewApp(m Module, buyers rpc.BuyerLookup, cards StoreCards, stores ActingStores, images rpc.Images,
+func NewApp(m Module, caller rpc.Caller, cards StoreCards, images rpc.Images,
 	displays blocks.BuyerDisplays, products ProductCards, delegated Delegated, reviews ReviewStates, publishableKey string,
 	now func() time.Time, idem rpc.IdempotencyStore, log *slog.Logger) (*App, error) {
 	switch {
 	case m == nil:
 		return nil, fmt.Errorf("httpapi/ordering：需要 ordering 模組")
-	case buyers == nil:
-		return nil, fmt.Errorf("httpapi/ordering：需要 BuyerLookup")
 	case cards == nil:
 		return nil, fmt.Errorf("httpapi/ordering：需要 StoreCards")
-	case stores == nil:
-		return nil, fmt.Errorf("httpapi/ordering：需要賣家的店家來源")
 	case displays == nil || products == nil || delegated == nil || reviews == nil || now == nil:
 		return nil, fmt.Errorf("httpapi/ordering: needs buyer displays, product cards, delegation, reviews and a clock")
 	case idem == nil || log == nil:
@@ -90,7 +81,7 @@ func NewApp(m Module, buyers rpc.BuyerLookup, cards StoreCards, stores ActingSto
 		return nil, err
 	}
 	return &App{
-		m: m, buyers: buyers, cards: cards, stores: stores, images: images, delegated: delegated,
+		m: m, caller: caller, cards: cards, images: images, delegated: delegated,
 		views:   views{images: images, products: products, buyers: displays, cards: cards, now: now},
 		reviews: reviews, idem: idem, log: log, publishableKey: publishableKey,
 	}, nil
@@ -126,13 +117,13 @@ var (
 )
 
 func (h *App) owner(ctx context.Context) (modordering.Owner, error) {
-	p, err := rpc.RequireAccount(ctx)
+	p, err := h.caller.Account(ctx)
 	if err != nil {
 		return modordering.Owner{}, err
 	}
-	id, err := h.buyers.CurrentBuyerID(ctx, p.ID)
+	id, err := h.caller.BuyerOf(ctx, p.ID)
 	if err != nil {
-		return modordering.Owner{}, rpc.BuyerInvariant(p.ID, err)
+		return modordering.Owner{}, err
 	}
 	return modordering.Owner{BuyerID: id, AccountID: p.ID}, nil
 }
@@ -201,7 +192,7 @@ func (h *App) ShipOrder(ctx context.Context, req *connect.Request[pb.ShipOrderRe
 	if c, err := httpdelegation.CallerFrom(ctx); err == nil {
 		return h.shipDelegated(ctx, c, msg, in)
 	}
-	p, err := rpc.RequireAccount(ctx)
+	p, err := h.caller.Account(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -213,7 +204,7 @@ func (h *App) ShipOrder(ctx context.Context, req *connect.Request[pb.ShipOrderRe
 	if err != nil {
 		return nil, err
 	}
-	st, err := h.stores.ActingStore(ctx, p.ID, seller.CapOrderFulfill)
+	st, err := h.caller.StoreOf(ctx, p.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -270,11 +261,11 @@ func (h *App) ship(ctx context.Context, in modordering.ShipOrderInput) (*pb.Ship
 }
 
 func (h *App) ConfirmReceipt(ctx context.Context, req *connect.Request[pb.ConfirmReceiptRequest]) (*connect.Response[pb.ConfirmReceiptResponse], error) {
-	o, err := h.owner(ctx)
+	buyerID, err := h.caller.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
-	res, err := h.m.ConfirmReceipt(ctx, o.BuyerID, req.Msg.GetOrderNo())
+	res, err := h.m.ConfirmReceipt(ctx, buyerID, req.Msg.GetOrderNo())
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, receiptPaths)
 	}
@@ -287,11 +278,11 @@ func (h *App) ConfirmReceipt(ctx context.Context, req *connect.Request[pb.Confir
 }
 
 func (h *App) CancelOrder(ctx context.Context, req *connect.Request[pb.CancelOrderRequest]) (*connect.Response[pb.CancelOrderResponse], error) {
-	o, err := h.owner(ctx)
+	buyerID, err := h.caller.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
-	res, err := h.m.CancelOrder(ctx, o.BuyerID, req.Msg.GetOrderNo())
+	res, err := h.m.CancelOrder(ctx, buyerID, req.Msg.GetOrderNo())
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, cancelPaths)
 	}
@@ -309,7 +300,7 @@ func (h *App) CancelSellerOrder(ctx context.Context, req *connect.Request[pb.Can
 	if c, err := httpdelegation.CallerFrom(ctx); err == nil {
 		return h.cancelDelegated(ctx, c, msg, in)
 	}
-	p, err := rpc.RequireAccount(ctx)
+	p, err := h.caller.Account(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -321,7 +312,7 @@ func (h *App) CancelSellerOrder(ctx context.Context, req *connect.Request[pb.Can
 	if err != nil {
 		return nil, err
 	}
-	st, err := h.stores.ActingStore(ctx, p.ID, seller.CapOrderContract)
+	st, err := h.caller.StoreOf(ctx, p.ID)
 	if err != nil {
 		return nil, err
 	}

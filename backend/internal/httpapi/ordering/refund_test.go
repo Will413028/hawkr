@@ -69,11 +69,11 @@ func TestDelegatedRefundRefundsOnceAsTheDelegateAndReplaysTheFirstResponse(t *te
 
 func TestOwnerRefundReplaysAndLeavesNoDelegatedRecord(t *testing.T) {
 	f, m := refundingFixture(t)
-	first, err := f.app.RefundSellerOrder(accountCtx(5), connect.NewRequest(refundRequest()))
+	first, err := f.app.RefundSellerOrder(accessCtx("RefundSellerOrder", accountCtx(5)), connect.NewRequest(refundRequest()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := f.app.RefundSellerOrder(accountCtx(5), connect.NewRequest(refundRequest()))
+	again, err := f.app.RefundSellerOrder(accessCtx("RefundSellerOrder", accountCtx(5)), connect.NewRequest(refundRequest()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestRefundNeedsARequestIDForOwnerAndDelegate(t *testing.T) {
 	f, m := refundingFixture(t)
 	msg := refundRequest()
 	msg.RequestId = ""
-	_, err := f.app.RefundSellerOrder(accountCtx(5), connect.NewRequest(msg))
+	_, err := f.app.RefundSellerOrder(accessCtx("RefundSellerOrder", accountCtx(5)), connect.NewRequest(msg))
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("owner = %v", err)
 	}

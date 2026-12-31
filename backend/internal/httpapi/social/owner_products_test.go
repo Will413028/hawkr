@@ -22,11 +22,11 @@ import (
 func ownerClient(t *testing.T, idem rpc.IdempotencyStore, products Products) socialv1alpha1connect.SocialAppServiceClient {
 	t.Helper()
 	owner := &fakeOwner{post: ownPost(5, social.StatusDraft)}
-	h, err := NewApp(&fakeWrites{}, owner, &fakeRunner{}, idem, fakeBuyers{id: 7}, &fakeStores{own: &seller.Store{StoreID: 5}}, products, mustImages(t), mustWeb(t), slog.New(slog.DiscardHandler))
+	h, err := NewApp(&fakeWrites{}, owner, &fakeRunner{}, idem, rpc.NewCaller(fakeBuyers{id: 7}, &fakeStores{own: &seller.Store{StoreID: 5}}), fakeBuyers{id: 7}, &fakeStores{own: &seller.Store{StoreID: 5}}, products, mustImages(t), mustWeb(t), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, handler := socialv1alpha1connect.NewSocialAppServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, handler := socialv1alpha1connect.NewSocialAppServiceHandler(h, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		handler.ServeHTTP(rw, r.WithContext(asBuyer(r.Context())))

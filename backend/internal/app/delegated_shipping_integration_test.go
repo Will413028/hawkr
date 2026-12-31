@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
@@ -57,13 +58,17 @@ func newDelegatedShipping(t *testing.T) *delegatedShipping {
 
 	images, err := rpc.NewImages("https://img.example")
 	w.must(err)
-	app, err := httpordering.NewApp(w.ordering, w.modules.buyers, w.sellers, w.sellers, images, w.modules.buyers, unusedProducts{}, m, unusedReviews{}, "pk_test_preview",
+	app, err := httpordering.NewApp(w.ordering, rpc.NewCaller(w.modules.buyers, w.sellers), w.sellers, images, w.modules.buyers, unusedProducts{}, m, unusedReviews{}, "pk_test_preview",
 		time.Now, w.modules.all.Idempotency, log)
 	w.must(err)
 	interceptor, err := httpdelegation.NewInterceptor(m, log, httpordering.DelegatedDeclaration)
 	w.must(err)
 	path, handler := orderingv1alpha1connect.NewOrderingAppServiceHandler(app,
-		connect.WithInterceptors(rpc.NewInterceptor(log, httpordering.DelegatedDeclaration.Procedures()...), interceptor))
+		connect.WithInterceptors(rpc.NewAccessInterceptor(map[string]rpc.Access{
+			orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure:         {Identities: rpc.CallerAccount | rpc.CallerStore, EntryCapability: seller.CapOrderFulfill},
+			orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure: {Identities: rpc.CallerAccount | rpc.CallerStore, EntryCapability: seller.CapOrderContract},
+			orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure: {Identities: rpc.CallerAccount | rpc.CallerStore, EntryCapability: seller.CapOrderContract},
+		}), rpc.NewInterceptor(log, httpordering.DelegatedDeclaration.Procedures()...), interceptor))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
 	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {

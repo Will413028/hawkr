@@ -34,20 +34,12 @@ type Reports interface {
 	MyStoreReports(ctx context.Context, storeID int64, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
 }
 
-type Stores interface {
-	CurrentStore(ctx context.Context, accountID int64) (sellermod.Store, error)
-}
-
 type quota struct {
 	limit  int
 	window time.Duration
 }
 
 var reportQuotas = []quota{{limit: 5, window: 10 * time.Minute}, {limit: 10, window: time.Hour}}
-
-type Buyers interface {
-	CurrentBuyerID(ctx context.Context, accountID int64) (int64, error)
-}
 
 type Messages interface {
 	MessageParties(ctx context.Context, messageID uuid.UUID) (im.ConversationParties, error)
@@ -57,8 +49,7 @@ type App struct {
 	enforcements Enforcements
 	hidden       HiddenOwners
 	reports      Reports
-	stores       Stores
-	buyers       Buyers
+	caller       rpc.Caller
 	messages     Messages
 	limiter      rpc.Limiter
 	log          *slog.Logger
@@ -66,14 +57,14 @@ type App struct {
 
 var _ moderationv1alpha1connect.ModerationAppServiceHandler = (*App)(nil)
 
-func NewApp(reports Reports, stores Stores, buyers Buyers, messages Messages, enforcements Enforcements, hidden HiddenOwners, limiter rpc.Limiter, log *slog.Logger) (*App, error) {
+func NewApp(reports Reports, caller rpc.Caller, messages Messages, enforcements Enforcements, hidden HiddenOwners, limiter rpc.Limiter, log *slog.Logger) (*App, error) {
 	if limiter == nil {
 		return nil, errors.New("httpapi/moderation：檢舉的帳號額度需要 limiter")
 	}
 	if err := checkDeclarations(declarations, serviceDescriptor()); err != nil {
 		return nil, err
 	}
-	return &App{reports: reports, stores: stores, buyers: buyers, messages: messages, enforcements: enforcements, hidden: hidden, limiter: limiter, log: log}, nil
+	return &App{reports: reports, caller: caller, messages: messages, enforcements: enforcements, hidden: hidden, limiter: limiter, log: log}, nil
 }
 
 var submitPaths = rpc.FieldPaths{
@@ -119,7 +110,7 @@ func (h *App) SubmitReport(ctx context.Context, req *connect.Request[pb.SubmitRe
 	if t.Kind == moderation.TargetChatMessage {
 		reporter, err = h.chatReporter(ctx, t.ContentID)
 	} else {
-		reporter.ReporterBuyerID, err = rpc.AccountBuyerID(ctx, h.buyers)
+		reporter.ReporterBuyerID, err = h.caller.Buyer(ctx)
 	}
 	if err != nil {
 		return nil, err
@@ -134,7 +125,7 @@ func (h *App) SubmitReport(ctx context.Context, req *connect.Request[pb.SubmitRe
 	reporter.OrderNo = req.Msg.GetOrderNo()
 	reporter.EvidenceTokens = req.Msg.GetEvidenceStagedTokens()
 	reporter.RequestID = requestID
-	acct, err := rpc.RequireAccount(ctx)
+	acct, err := h.caller.Account(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -179,7 +170,7 @@ func (h *App) countReport(ctx context.Context, accountID int64, in moderation.Su
 }
 
 func (h *App) GetMyReport(ctx context.Context, req *connect.Request[pb.GetMyReportRequest]) (*connect.Response[pb.GetMyReportResponse], error) {
-	buyerID, err := rpc.AccountBuyerID(ctx, h.buyers)
+	buyerID, err := h.caller.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -197,11 +188,11 @@ func (h *App) GetMyReport(ctx context.Context, req *connect.Request[pb.GetMyRepo
 }
 
 func (h *App) AddReportSupplement(ctx context.Context, req *connect.Request[pb.AddReportSupplementRequest]) (*connect.Response[pb.AddReportSupplementResponse], error) {
-	acct, err := rpc.RequireAccount(ctx)
+	acct, err := h.caller.Account(ctx)
 	if err != nil {
 		return nil, err
 	}
-	buyerID, err := rpc.AccountBuyerID(ctx, h.buyers)
+	buyerID, err := h.caller.BuyerOf(ctx, acct.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -244,20 +235,21 @@ func submissionsPB(r moderation.MyReport) []*pb.MyReportSubmission {
 }
 
 func (h *App) chatReporter(ctx context.Context, messageID uuid.UUID) (moderation.SubmitInput, error) {
-	acct, err := rpc.RequireAccount(ctx)
+	acct, err := h.caller.Account(ctx)
 	if err != nil {
 		return moderation.SubmitInput{}, err
 	}
-	buyerID, err := h.buyers.CurrentBuyerID(ctx, acct.ID)
-	if err != nil && apperr.KindOf(err) != apperr.KindNotFound {
+	buyerID, err := h.caller.BuyerOf(ctx, acct.ID)
+	if err != nil {
 		return moderation.SubmitInput{}, err
 	}
 	var store *sellermod.Store
-	switch st, err := h.stores.CurrentStore(ctx, acct.ID); {
-	case err == nil:
-		store = &st
-	case apperr.KindOf(err) != apperr.KindNotFound:
+	st, ok, err := h.caller.OptionalStoreOf(ctx, acct.ID)
+	if err != nil {
 		return moderation.SubmitInput{}, err
+	}
+	if ok {
+		store = &st
 	}
 	parties, err := h.messages.MessageParties(ctx, messageID)
 	if err != nil {
@@ -292,7 +284,7 @@ const (
 )
 
 func (h *App) ListMyReports(ctx context.Context, req *connect.Request[pb.ListMyReportsRequest]) (*connect.Response[pb.ListMyReportsResponse], error) {
-	buyerID, err := rpc.AccountBuyerID(ctx, h.buyers)
+	buyerID, err := h.caller.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -357,11 +349,7 @@ func reportItemPB(it moderation.ReportItem) *pb.MyReportItem {
 }
 
 func (h *App) ListMyStoreReports(ctx context.Context, req *connect.Request[pb.ListMyStoreReportsRequest]) (*connect.Response[pb.ListMyStoreReportsResponse], error) {
-	acct, err := rpc.RequireAccount(ctx)
-	if err != nil {
-		return nil, err
-	}
-	store, err := h.stores.CurrentStore(ctx, acct.ID)
+	store, err := h.caller.Store(ctx)
 	if err != nil {
 		return nil, err
 	}

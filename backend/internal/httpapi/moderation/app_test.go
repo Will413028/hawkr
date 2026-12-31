@@ -53,6 +53,10 @@ func (f *fakeStores) CurrentStore(context.Context, int64) (sellermod.Store, erro
 	return *f.current, nil
 }
 
+func (*fakeStores) ActingStore(context.Context, int64, sellermod.Capability) (sellermod.Store, error) {
+	return sellermod.Store{}, errors.New("this package resolves the current store, not an acting one")
+}
+
 func (f *fakeReports) MyReport(_ context.Context, b int64, _ uuid.UUID) (moderation.MyReport, error) {
 	f.gotBuyer = b
 	return f.mine, f.mineErr
@@ -132,22 +136,22 @@ type identities struct {
 	hidden       HiddenOwners
 }
 
-func newEnvWith(t *testing.T, reports Reports, stores Stores) *env {
+func newEnvWith(t *testing.T, reports Reports, stores rpc.CallerStores) *env {
 	t.Helper()
 	return newEnvIdentities(t, reports, stores, identities{})
 }
 
-func newEnvIdentities(t *testing.T, reports Reports, stores Stores, ids identities) *env {
+func newEnvIdentities(t *testing.T, reports Reports, stores rpc.CallerStores, ids identities) *env {
 	t.Helper()
 	r, _ := reports.(*fakeReports)
 	logs := &bytes.Buffer{}
 	log := slog.New(slog.NewTextHandler(logs, nil))
 	limiter := &fakeLimiter{}
-	app, err := NewApp(reports, stores, ids.buyers, ids.messages, ids.enforcements, ids.hidden, limiter, log)
+	app, err := NewApp(reports, rpc.NewCaller(ids.buyers, stores), ids.messages, ids.enforcements, ids.hidden, limiter, log)
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, handler := moderationv1alpha1connect.NewModerationAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(log)))
+	path, handler := moderationv1alpha1connect.NewModerationAppServiceHandler(app, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(log)))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		switch {

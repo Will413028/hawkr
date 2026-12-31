@@ -161,7 +161,7 @@ func (h *App) serveStream(ctx context.Context, header http.Header, rawCursors ma
 	if setDeadline == nil {
 		return errors.New("httpapi/chat：請求沒有經過 WithStreamWriter，串流拿不到寫入期限的設定")
 	}
-	acct, err := rpc.RequireAccount(ctx)
+	acct, err := h.caller.Account(ctx)
 	if err != nil {
 		return err
 	}

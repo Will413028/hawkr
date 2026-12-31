@@ -107,12 +107,12 @@ func newStreamEnv(t *testing.T, store *seller.Store) *streamEnv {
 	e := newEnv(t, store)
 	se := &streamEnv{env: e, streams: &fakeStreams{sub: newFakeSub()}, auth: &fakeAuth{}, clk: newFakeClock(t)}
 	var err error
-	if e.app, err = NewApp(e.reads, e.writes, se.streams, se.auth, e.buyers, e.stores, images(t), slog.New(slog.DiscardHandler)); err != nil {
+	if e.app, err = NewApp(e.reads, e.writes, se.streams, se.auth, rpc.NewCaller(e.buyers, e.stores), e.buyers, e.stores, images(t), slog.New(slog.DiscardHandler)); err != nil {
 		t.Fatal(err)
 	}
 	e.app.reasonOf = testReasonOf
 	e.app.stream, e.app.clock, e.app.jitter = testStreamConfig(), se.clk.clock(), func() float64 { return 0.5 }
-	path, h := chatv1alpha1connect.NewChatAppServiceHandler(e.app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, h := chatv1alpha1connect.NewChatAppServiceHandler(e.app, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, WithStreamWriter(h))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

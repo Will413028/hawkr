@@ -77,7 +77,7 @@ func TestForumViewerHintsFollowForumReadability(t *testing.T) {
 			r := &fakeReads{forum: social.ForumPage{Entries: []social.ForumEntry{e}}}
 			r.forumClosed = c.closed
 			h := newPublic(t, r, fakeBuyers{id: 7}, &fakeStores{own: c.store})
-			resp, err := h.ListForumEntries(asBuyer(t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: "5"}))
+			resp, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: "5"}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -90,7 +90,7 @@ func TestForumViewerHintsFollowForumReadability(t *testing.T) {
 		r := &fakeReads{}
 		r.forumClosed = true
 		h := newPublic(t, r, fakeBuyers{id: 7}, &fakeStores{blocking: map[int64]bool{5: true}})
-		resp, err := h.ListForumEntries(asBuyer(t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: "5"}))
+		resp, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: "5"}))
 		if err != nil || resp.Msg.GetViewerCanComment() {
 			t.Errorf("err=%v can=%v", err, resp.Msg.GetViewerCanComment())
 		}

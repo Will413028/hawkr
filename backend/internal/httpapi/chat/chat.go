@@ -39,12 +39,10 @@ type Writes interface {
 }
 
 type Buyers interface {
-	CurrentBuyerID(ctx context.Context, accountID int64) (int64, error)
 	BatchDisplay(ctx context.Context, ids []int64) ([]buyer.Display, error)
 }
 
 type Stores interface {
-	CurrentStore(ctx context.Context, accountID int64) (seller.Store, error)
 	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
 }
 
@@ -114,31 +112,31 @@ func (h *App) failure(err error, paths rpc.FieldPaths) error {
 }
 
 func (h *App) buyerParty(ctx context.Context) (im.Party, error) {
-	p, err := rpc.RequireAccount(ctx)
+	id, err := h.caller.Buyer(ctx)
 	if err != nil {
 		return im.Party{}, err
 	}
-	return h.buyerPartyOf(ctx, p.ID)
+	return im.Party{Kind: im.PartyBuyer, BuyerID: id}, nil
 }
 
 func (h *App) buyerPartyOf(ctx context.Context, accountID int64) (im.Party, error) {
-	id, err := h.buyers.CurrentBuyerID(ctx, accountID)
+	id, err := h.caller.BuyerOf(ctx, accountID)
 	if err != nil {
-		return im.Party{}, rpc.BuyerInvariant(accountID, err)
+		return im.Party{}, err
 	}
 	return im.Party{Kind: im.PartyBuyer, BuyerID: id}, nil
 }
 
 func (h *App) storeParty(ctx context.Context) (im.Party, error) {
-	p, err := rpc.RequireAccount(ctx)
+	st, err := h.caller.Store(ctx)
 	if err != nil {
 		return im.Party{}, err
 	}
-	return h.storePartyOf(ctx, p.ID)
+	return im.Party{Kind: im.PartyStore, Store: &st}, nil
 }
 
 func (h *App) storePartyOf(ctx context.Context, accountID int64) (im.Party, error) {
-	st, err := h.stores.CurrentStore(ctx, accountID)
+	st, err := h.caller.StoreOf(ctx, accountID)
 	if err != nil {
 		return im.Party{}, err
 	}
@@ -150,20 +148,21 @@ func conversationNotFound(l uitext.Locale) error {
 }
 
 func (h *App) partyOf(ctx context.Context, conversationID uuid.UUID) (im.Party, error) {
-	acct, err := rpc.RequireAccount(ctx)
+	acct, err := h.caller.Account(ctx)
 	if err != nil {
 		return im.Party{}, err
 	}
-	buyerID, err := h.buyers.CurrentBuyerID(ctx, acct.ID)
+	buyerID, err := h.caller.BuyerOf(ctx, acct.ID)
 	if err != nil {
-		return im.Party{}, rpc.BuyerInvariant(acct.ID, err)
+		return im.Party{}, err
 	}
 	var store *seller.Store
-	switch st, err := h.stores.CurrentStore(ctx, acct.ID); {
-	case err == nil:
-		store = &st
-	case apperr.KindOf(err) != apperr.KindNotFound:
+	st, ok, err := h.caller.OptionalStoreOf(ctx, acct.ID)
+	if err != nil {
 		return im.Party{}, err
+	}
+	if ok {
+		store = &st
 	}
 	parties, err := h.reads.ConversationParties(ctx, conversationID)
 	if err != nil {

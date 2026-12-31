@@ -475,6 +475,7 @@ type service struct {
 func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error) {
 	var out []service
 	add := func(path string, h http.Handler) { out = append(out, service{path, h}) }
+	caller := rpc.NewCaller(deps.Buyer, deps.Seller)
 	now := deps.Now
 	if now == nil {
 		now = time.Now
@@ -489,12 +490,12 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	opts = append(slices.Clone(opts), connect.WithInterceptors(buyerRestrictionInterceptor{buyers: restrictions}))
 	add(contentv1alpha1connect.NewContentPublicServiceHandler(httpcontent.NewPublic(deps.Content, deps.Images), opts...))
 	add(admincontentconnect.NewContentAdminServiceHandler(httpcontent.NewAdmin(deps.Content, deps.Images), opts...))
-	socialPublic, err := httpsocial.NewPublic(deps.Social, deps.Social, deps.Buyer, deps.Seller, deps.SocialProducts, deps.Images, deps.WebOrigin, deps.Now, deps.Logger)
+	socialPublic, err := httpsocial.NewPublic(deps.Social, deps.Social, caller, deps.Buyer, deps.Seller, deps.SocialProducts, deps.Images, deps.WebOrigin, deps.Now, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
 	add(socialv1alpha1connect.NewSocialPublicServiceHandler(socialPublic, opts...))
-	socialApp, err := httpsocial.NewApp(deps.Social, deps.Social, deps.Delegation, deps.Idempotency, deps.Buyer, deps.Seller, deps.SocialProducts, deps.Images, deps.WebOrigin, deps.Logger)
+	socialApp, err := httpsocial.NewApp(deps.Social, deps.Social, deps.Delegation, deps.Idempotency, caller, deps.Buyer, deps.Seller, deps.SocialProducts, deps.Images, deps.WebOrigin, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
@@ -508,17 +509,17 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(mediav1alpha1connect.NewMediaAppServiceHandler(httpmedia.NewApp(deps.Media, deps.Delegation, deps.Logger), append(slices.Clone(opts), connect.WithInterceptors(mediaDelegated))...))
-	reviewPublic, err := httpreview.NewPublic(deps.Review, deps.Buyer, deps.Catalog, deps.Images, deps.Logger)
+	reviewPublic, err := httpreview.NewPublic(deps.Review, caller, deps.Buyer, deps.Catalog, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
 	add(reviewv1alpha1connect.NewReviewPublicServiceHandler(reviewPublic, opts...))
-	reviewApp, err := httpreview.NewApp(deps.Review, deps.Review, deps.Buyer, deps.Seller, deps.Catalog, deps.Images, deps.Logger)
+	reviewApp, err := httpreview.NewApp(deps.Review, deps.Review, caller, deps.Buyer, deps.Seller, deps.Catalog, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
 	add(reviewv1alpha1connect.NewReviewAppServiceHandler(reviewApp, opts...))
-	chatApp, err := httpchat.NewApp(deps.IM, deps.IM, httpchat.ModuleStreams(deps.IM), deps.Identity, deps.Buyer, deps.Seller, deps.Images, deps.Logger)
+	chatApp, err := httpchat.NewApp(deps.IM, deps.IM, httpchat.ModuleStreams(deps.IM), deps.Identity, caller, deps.Buyer, deps.Seller, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
@@ -544,7 +545,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(cartv1alpha1connect.NewCartAppServiceHandler(cartApp, opts...))
-	orderingApp, err := httpordering.NewApp(deps.Ordering, deps.Buyer, deps.Seller, deps.Seller, deps.Images, deps.Buyer, deps.Catalog, deps.Delegation, deps.Review, deps.PaymentPublishableKey, time.Now, deps.Idempotency, deps.Logger)
+	orderingApp, err := httpordering.NewApp(deps.Ordering, caller, deps.Seller, deps.Images, deps.Buyer, deps.Catalog, deps.Delegation, deps.Review, deps.PaymentPublishableKey, time.Now, deps.Idempotency, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
@@ -560,13 +561,13 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	add(adminorderingconnect.NewOrderingAdminServiceHandler(orderingAdmin, opts...))
 	add(admincouponconnect.NewCouponAdminServiceHandler(httpcoupon.NewAdmin(deps.Coupon, deps.Seller, deps.Images, deps.Logger), opts...))
 	accounts := newAccountLimiter(deps.Now)
-	moderationApp, err := httpmoderation.NewApp(deps.Moderation, deps.Seller, deps.Buyer, deps.IM,
+	moderationApp, err := httpmoderation.NewApp(deps.Moderation, caller, deps.IM,
 		deps.Moderation, httpmoderation.HiddenOwners{Social: deps.Social, Review: deps.Review, IM: deps.IM}, accounts, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
 	add(moderationv1alpha1connect.NewModerationAppServiceHandler(moderationApp, opts...))
-	notificationApp, err := httpnotification.NewApp(deps.Notification, deps.Seller, deps.Images, deps.Logger)
+	notificationApp, err := httpnotification.NewApp(deps.Notification, caller, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}

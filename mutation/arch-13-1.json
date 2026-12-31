@@ -58,7 +58,7 @@
       "id": "a-capability-row-loses-its-store",
       "stack": "go",
       "file": "backend/internal/httpapi/procedures.go",
-      "old": "\t\"/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder\":                   {effect: EffectWrite, restriction: restrictedBuyerAllowed, identities: rpc.CallerStore, fields: fields{\"order_no\": {resourceOrder, relationParticipant, refusalNotFound}, \"tracking_no\": {resourceShipmentTrackingNo, relationExternal, refusalNone}}},",
+      "old": "\t\"/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder\":                   {effect: EffectWrite, restriction: restrictedBuyerAllowed, identities: rpc.CallerAccount | rpc.CallerStore, fields: fields{\"order_no\": {resourceOrder, relationParticipant, refusalNotFound}, \"tracking_no\": {resourceShipmentTrackingNo, relationExternal, refusalNone}}},",
       "new": "\t\"/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder\":                   {effect: EffectWrite, restriction: restrictedBuyerAllowed, identities: rpc.CallerAccount, fields: fields{\"order_no\": {resourceOrder, relationParticipant, refusalNotFound}, \"tracking_no\": {resourceShipmentTrackingNo, relationExternal, refusalNone}}},",
       "test": "internal/httpapi ^TestMountedCustomerServicesMatchTheProcedureTable$",
       "why": "宣告了賣家能力的 RPC 在中央表沒有店家"

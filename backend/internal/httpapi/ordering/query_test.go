@@ -256,7 +256,7 @@ func newQueryFixture(t *testing.T) *queryFixture {
 	f.m.detail = modordering.OrderDetail{Order: o}
 	shop := "shop"
 	cards := &fakeCards{cards: []seller.StoreCard{{StoreID: 700, Name: &shop}}}
-	f.app, err = NewApp(f.m, fakeBuyers{5: 50}, cards, f.acting, images, fakeDisplays{}, f.products, f.delegated, f.reviews, "pk_test_preview", time.Now, &fakeIdem{}, slog.New(slog.DiscardHandler))
+	f.app, err = NewApp(f.m, rpc.NewCaller(fakeBuyers{5: 50}, f.acting), cards, images, fakeDisplays{}, f.products, f.delegated, f.reviews, "pk_test_preview", time.Now, &fakeIdem{}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +269,7 @@ func (f *queryFixture) client(t *testing.T) orderingv1alpha1connect.OrderingAppS
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, handler := orderingv1alpha1connect.NewOrderingAppServiceHandler(f.app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler), DelegatedDeclaration.Procedures()...), interceptor))
+	path, handler := orderingv1alpha1connect.NewOrderingAppServiceHandler(f.app, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler), DelegatedDeclaration.Procedures()...), interceptor))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -307,7 +307,7 @@ func requireMasked(t *testing.T, r *pb.OrderRecipient) {
 func TestBuyerReadsUseTheResolvedBuyerAndShowStoreAndImages(t *testing.T) {
 	f := newQueryFixture(t)
 	ctx := accountCtx(5)
-	list, err := f.app.ListOrders(ctx, connect.NewRequest(&pb.ListOrdersRequest{}))
+	list, err := f.app.ListOrders(accessCtx("ListOrders", ctx), connect.NewRequest(&pb.ListOrdersRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,30 +315,30 @@ func TestBuyerReadsUseTheResolvedBuyerAndShowStoreAndImages(t *testing.T) {
 	if got.GetStore().GetName() != "shop" || got.GetLines()[0].GetImage() == nil || got.GetPayableAmount().GetUnits() != 120 || list.Msg.GetNextPageToken() == "" {
 		t.Fatalf("list = %v", list.Msg)
 	}
-	detail, err := f.app.GetOrder(ctx, connect.NewRequest(&pb.GetOrderRequest{OrderNo: "O1"}))
+	detail, err := f.app.GetOrder(accessCtx("GetOrder", ctx), connect.NewRequest(&pb.GetOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	requireUnmasked(t, detail.Msg.GetOrder().GetRecipient())
-	counts, err := f.app.GetOrderStatusCounts(ctx, connect.NewRequest(&pb.GetOrderStatusCountsRequest{}))
+	counts, err := f.app.GetOrderStatusCounts(accessCtx("GetOrderStatusCounts", ctx), connect.NewRequest(&pb.GetOrderStatusCountsRequest{}))
 	if err != nil || counts.Msg.GetPaid() != 2 || counts.Msg.GetShipped() != 0 {
 		t.Fatalf("counts = %v, %v", counts, err)
 	}
 	if !slices.Equal(f.m.buyerAsked, []int64{50, 50, 50}) {
 		t.Fatalf("buyers asked = %v", f.m.buyerAsked)
 	}
-	_, err = f.app.ListOrders(ctx, connect.NewRequest(&pb.ListOrdersRequest{PageToken: list.Msg.GetNextPageToken()}))
+	_, err = f.app.ListOrders(accessCtx("ListOrders", ctx), connect.NewRequest(&pb.ListOrdersRequest{PageToken: list.Msg.GetNextPageToken()}))
 	if err != nil || f.m.after == nil || f.m.after.ID != f.m.page.Orders[0].ID || !f.m.after.PlacedAt.Equal(f.m.page.Orders[0].PlacedAt) {
 		t.Fatalf("cursor = %+v, %v", f.m.after, err)
 	}
-	_, err = f.app.ListOrders(ctx, connect.NewRequest(&pb.ListOrdersRequest{
+	_, err = f.app.ListOrders(accessCtx("ListOrders", ctx), connect.NewRequest(&pb.ListOrdersRequest{
 		PageToken: list.Msg.GetNextPageToken(), Statuses: []pb.OrderStatus{pb.OrderStatus_ORDER_STATUS_PAID},
 	}))
 	if err == nil || rpc.ConnectError(ctx, err).Code() != connect.CodeInvalidArgument {
 		t.Fatalf("token reused with other filters = %v", err)
 	}
 	f.m.viewErr = modordering.ErrOrderNotFound
-	if _, err := f.app.GetOrder(ctx, connect.NewRequest(&pb.GetOrderRequest{OrderNo: "O2"})); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.app.GetOrder(accessCtx("GetOrder", ctx), connect.NewRequest(&pb.GetOrderRequest{OrderNo: "O2"})); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("not mine = %v", err)
 	}
 }
@@ -351,19 +351,19 @@ func TestEveryOrderReadCarriesTheRefundState(t *testing.T) {
 	f.m.refunds = map[uuid.UUID][]modordering.OrderRefund{id: {
 		{State: modordering.RefundStateNotCompleted, Amount: 120}, {State: modordering.RefundStateRefunded, Amount: 30},
 	}}
-	list, err := f.app.ListOrders(ctx, connect.NewRequest(&pb.ListOrdersRequest{}))
+	list, err := f.app.ListOrders(accessCtx("ListOrders", ctx), connect.NewRequest(&pb.ListOrdersRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	detail, err := f.app.GetOrder(ctx, connect.NewRequest(&pb.GetOrderRequest{OrderNo: "O1"}))
+	detail, err := f.app.GetOrder(accessCtx("GetOrder", ctx), connect.NewRequest(&pb.GetOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	sellerList, err := f.app.ListSellerOrders(ctx, connect.NewRequest(&pb.ListSellerOrdersRequest{}))
+	sellerList, err := f.app.ListSellerOrders(accessCtx("ListSellerOrders", ctx), connect.NewRequest(&pb.ListSellerOrdersRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	sellerDetail, err := f.app.GetSellerOrder(ctx, connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
+	sellerDetail, err := f.app.GetSellerOrder(accessCtx("GetSellerOrder", ctx), connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -391,11 +391,11 @@ func TestSellerListRejectsBadFiltersAndPassesGoodOnes(t *testing.T) {
 		"bad buyer":        {BuyerId: "x"},
 		"unknown status":   {Statuses: []pb.OrderStatus{pb.OrderStatus_ORDER_STATUS_UNSPECIFIED}},
 	} {
-		if _, err := f.app.ListSellerOrders(ctx, connect.NewRequest(msg)); err == nil {
+		if _, err := f.app.ListSellerOrders(accessCtx("ListSellerOrders", ctx), connect.NewRequest(msg)); err == nil {
 			t.Errorf("%s was accepted", name)
 		}
 	}
-	res, err := f.app.ListSellerOrders(ctx, connect.NewRequest(&pb.ListSellerOrdersRequest{BuyerId: "50", Keyword: " tea "}))
+	res, err := f.app.ListSellerOrders(accessCtx("ListSellerOrders", ctx), connect.NewRequest(&pb.ListSellerOrdersRequest{BuyerId: "50", Keyword: " tea "}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -490,7 +490,7 @@ func TestDelegatedReadsOfAnotherStoresOrderAreNotFoundAndNamedToTheAudit(t *test
 func TestAdminOrderDetailMasksTheNameAndOmitsTheBuyerNote(t *testing.T) {
 	reads := &fakeReads{admin: modordering.AdminOrderDetail{OrderDetail: modordering.OrderDetail{Order: sampleOrder()}}}
 	h := newAdminFixture(t, reads, &fakeAdminPayments{}, fakeDisplays{})
-	res, err := h.GetOrder(adminCtx(), connect.NewRequest(&adminpb.GetOrderRequest{OrderNo: "O1"}))
+	res, err := h.GetOrder(accessCtx("GetOrder", adminCtx()), connect.NewRequest(&adminpb.GetOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -502,11 +502,11 @@ func TestAdminOrderDetailMasksTheNameAndOmitsTheBuyerNote(t *testing.T) {
 
 func TestOwnerAndBuyerDetailsKeepTheBuyerNote(t *testing.T) {
 	f := newQueryFixture(t)
-	owner, err := f.app.GetSellerOrder(accountCtx(5), connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
+	owner, err := f.app.GetSellerOrder(accessCtx("GetSellerOrder", accountCtx(5)), connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	buyer, err := f.app.GetOrder(accountCtx(5), connect.NewRequest(&pb.GetOrderRequest{OrderNo: "O1"}))
+	buyer, err := f.app.GetOrder(accessCtx("GetOrder", accountCtx(5)), connect.NewRequest(&pb.GetOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -526,7 +526,7 @@ func TestAdminRevealRecipientContactRequiresAKnownReason(t *testing.T) {
 			OrderNo: "O1", Reason: adminpb.RecipientRevealReason_RECIPIENT_REVEAL_REASON_LEGAL_REQUEST, CaseReference: " HK-1",
 		},
 	} {
-		res, err := h.RevealRecipientContact(adminCtx(), connect.NewRequest(msg))
+		res, err := h.RevealRecipientContact(accessCtx("RevealRecipientContact", adminCtx()), connect.NewRequest(msg))
 		if apperr.KindOf(err) != apperr.KindInvalidInput || res != nil || len(reads.revealed) != 0 {
 			t.Errorf("%s: %v, %v", name, res, err)
 		}
@@ -565,10 +565,10 @@ func TestAdminRevealRecipientContactNamesTheAdminAndWithholdsOnFailure(t *testin
 			OrderNo: "O1", Reason: adminpb.RecipientRevealReason_RECIPIENT_REVEAL_REASON_DELIVERY_DISPUTE, CaseReference: "HK-2026-1",
 		})
 	}
-	if _, err := h.RevealRecipientContact(accountCtx(5), req()); err == nil || len(reads.revealed) != 0 {
+	if _, err := h.RevealRecipientContact(accessCtx("RevealRecipientContact", accountCtx(5)), req()); err == nil || len(reads.revealed) != 0 {
 		t.Fatalf("account reveal = %v, %v", err, reads.revealed)
 	}
-	res, err := h.RevealRecipientContact(adminCtx(), req())
+	res, err := h.RevealRecipientContact(accessCtx("RevealRecipientContact", adminCtx()), req())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -581,7 +581,7 @@ func TestAdminRevealRecipientContactNamesTheAdminAndWithholdsOnFailure(t *testin
 		t.Fatalf("revealed by %+v", reads.revealed)
 	}
 	reads.revealErr = errors.New("audit down")
-	res, err = h.RevealRecipientContact(adminCtx(), req())
+	res, err = h.RevealRecipientContact(accessCtx("RevealRecipientContact", adminCtx()), req())
 	if err == nil || res != nil {
 		t.Fatalf("unaudited reveal returned %v, %v", res, err)
 	}
@@ -599,7 +599,7 @@ func TestOrderBuyerSaysWhenTheAccountIsDeleted(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		detail, err := h.GetOrder(adminCtx(), connect.NewRequest(&adminpb.GetOrderRequest{OrderNo: "O1"}))
+		detail, err := h.GetOrder(accessCtx("GetOrder", adminCtx()), connect.NewRequest(&adminpb.GetOrderRequest{OrderNo: "O1"}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -633,7 +633,7 @@ func TestAdminAfterSaleDetailsStayMaskedUntilRevealed(t *testing.T) {
 		}},
 	}
 	h := newAdminFixture(t, reads, &fakeAdminPayments{}, fakeDisplays{})
-	res, err := h.GetOrder(adminCtx(), connect.NewRequest(&adminpb.GetOrderRequest{OrderNo: "O1"}))
+	res, err := h.GetOrder(accessCtx("GetOrder", adminCtx()), connect.NewRequest(&adminpb.GetOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -675,7 +675,7 @@ func TestAdminAfterSaleDetailsStayMaskedUntilRevealed(t *testing.T) {
 
 	label := uuid.NewV7()
 	reads.admin.ReturnRequests[0].Label = &modordering.AfterSaleEvidence{ID: label, Role: modordering.EvidenceReturnLabel}
-	res, err = h.GetOrder(adminCtx(), connect.NewRequest(&adminpb.GetOrderRequest{OrderNo: "O1"}))
+	res, err = h.GetOrder(accessCtx("GetOrder", adminCtx()), connect.NewRequest(&adminpb.GetOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -729,7 +729,7 @@ func TestAdminOrderReadsIncludeAfterSalesAndPaymentRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := rpc.WithPrincipal(accountCtx(5), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
-	res, err := h.GetOrder(ctx, connect.NewRequest(&adminpb.GetOrderRequest{OrderNo: "O1"}))
+	res, err := h.GetOrder(accessCtx("GetOrder", ctx), connect.NewRequest(&adminpb.GetOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}

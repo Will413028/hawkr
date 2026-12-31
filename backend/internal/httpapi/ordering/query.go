@@ -134,7 +134,7 @@ func (h *App) itemStates(ctx context.Context, buyerID int64, orders []modorderin
 }
 
 func (h *App) ListOrders(ctx context.Context, req *connect.Request[pb.ListOrdersRequest]) (*connect.Response[pb.ListOrdersResponse], error) {
-	o, err := h.owner(ctx)
+	buyerID, err := h.caller.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -146,12 +146,12 @@ func (h *App) ListOrders(ctx context.Context, req *connect.Request[pb.ListOrders
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(orderingv1alpha1connect.OrderingAppServiceListOrdersProcedure, rpc.FormatID(o.BuyerID), statusKey(statuses))
+	scope := rpc.FilterScope(orderingv1alpha1connect.OrderingAppServiceListOrdersProcedure, rpc.FormatID(buyerID), statusKey(statuses))
 	after, err := decodeCursor(scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
-	page, err := h.m.ListOrders(ctx, o.BuyerID, modordering.OrderFilter{Statuses: statuses}, after, size)
+	page, err := h.m.ListOrders(ctx, buyerID, modordering.OrderFilter{Statuses: statuses}, after, size)
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +163,7 @@ func (h *App) ListOrders(ctx context.Context, req *connect.Request[pb.ListOrders
 	if err != nil {
 		return nil, err
 	}
-	states, err := h.itemStates(ctx, o.BuyerID, page.Orders)
+	states, err := h.itemStates(ctx, buyerID, page.Orders)
 	if err != nil {
 		return nil, err
 	}
@@ -199,7 +199,7 @@ func (h *App) ListOrders(ctx context.Context, req *connect.Request[pb.ListOrders
 }
 
 func (h *App) GetOrder(ctx context.Context, req *connect.Request[pb.GetOrderRequest]) (*connect.Response[pb.GetOrderResponse], error) {
-	o, err := h.owner(ctx)
+	buyerID, err := h.caller.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -207,7 +207,7 @@ func (h *App) GetOrder(ctx context.Context, req *connect.Request[pb.GetOrderRequ
 	if err != nil {
 		return nil, err
 	}
-	d, err := h.m.BuyerOrderView(ctx, o.BuyerID, orderNo)
+	d, err := h.m.BuyerOrderView(ctx, buyerID, orderNo)
 	if err != nil {
 		return nil, err
 	}
@@ -220,7 +220,7 @@ func (h *App) GetOrder(ctx context.Context, req *connect.Request[pb.GetOrderRequ
 	if err != nil {
 		return nil, err
 	}
-	states, err := h.itemStates(ctx, o.BuyerID, one)
+	states, err := h.itemStates(ctx, buyerID, one)
 	if err != nil {
 		return nil, err
 	}
@@ -254,11 +254,11 @@ func (h *App) GetOrder(ctx context.Context, req *connect.Request[pb.GetOrderRequ
 }
 
 func (h *App) GetOrderStatusCounts(ctx context.Context, _ *connect.Request[pb.GetOrderStatusCountsRequest]) (*connect.Response[pb.GetOrderStatusCountsResponse], error) {
-	o, err := h.owner(ctx)
+	buyerID, err := h.caller.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
-	counts, err := h.m.BuyerOrderStatusCounts(ctx, o.BuyerID)
+	counts, err := h.m.BuyerOrderStatusCounts(ctx, buyerID)
 	if err != nil {
 		return nil, err
 	}
@@ -274,11 +274,7 @@ func (h *App) sellerRead(ctx context.Context, resourceID string, fn func(ctx con
 			return fn(ctx, st.StoreID, true)
 		})
 	}
-	p, err := rpc.RequireAccount(ctx)
-	if err != nil {
-		return err
-	}
-	st, err := h.stores.ActingStore(ctx, p.ID, seller.CapOrderFulfill)
+	st, err := h.caller.Store(ctx)
 	if err != nil {
 		return err
 	}
@@ -469,7 +465,7 @@ func (h *App) GetSellerOrderStatusCounts(ctx context.Context, _ *connect.Request
 
 func (h *App) RevealRecipientContact(ctx context.Context, req *connect.Request[pb.RevealRecipientContactRequest]) (*connect.Response[pb.RevealRecipientContactResponse], error) {
 	if _, err := httpdelegation.CallerFrom(ctx); err != nil {
-		if _, err := rpc.RequireAccount(ctx); err != nil {
+		if _, err := h.caller.Account(ctx); err != nil {
 			return nil, err
 		}
 		return nil, rpc.CommonFailure(ctx, connect.CodePermissionDenied)

@@ -135,11 +135,11 @@ func newAppEnvWith(t *testing.T, w *fakeWrites, owner Owner, s *fakeStores) *app
 		t.Fatal(err)
 	}
 	idem := &fakeIdem{}
-	h, err := NewApp(w, owner, &fakeRunner{}, idem, fakeBuyers{id: 7}, s, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
+	h, err := NewApp(w, owner, &fakeRunner{}, idem, rpc.NewCaller(fakeBuyers{id: 7}, s), fakeBuyers{id: 7}, s, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, handler := socialv1alpha1connect.NewSocialAppServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, handler := socialv1alpha1connect.NewSocialAppServiceHandler(h, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Test-Account") != "" {
@@ -359,11 +359,11 @@ func TestForumWriteResponsesDoNotLookUpTheViewerIdentity(t *testing.T) {
 	var displayIDs [][]int64
 	stores := &fakeStores{}
 	w := &fakeWrites{}
-	h, err := NewApp(w, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, fakeBuyers{id: 7, displayIDs: &displayIDs}, stores, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
+	h, err := NewApp(w, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, rpc.NewCaller(fakeBuyers{id: 7, displayIDs: &displayIDs}, stores), fakeBuyers{id: 7, displayIDs: &displayIDs}, stores, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp, err := h.CreateForumEntry(asBuyer(t.Context()), connect.NewRequest(&pb.CreateForumEntryRequest{StoreId: "5", Body: "請問", RequestId: rid}))
+	resp, err := h.CreateForumEntry(accessCtx("CreateForumEntry", asBuyer(t.Context())), connect.NewRequest(&pb.CreateForumEntryRequest{StoreId: "5", Body: "請問", RequestId: rid}))
 	if err != nil {
 		t.Fatal(err)
 	}

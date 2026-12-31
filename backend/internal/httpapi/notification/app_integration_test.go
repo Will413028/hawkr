@@ -45,6 +45,10 @@ func (f fakeStores) ActingStore(_ context.Context, accountID int64, c seller.Cap
 	return seller.Store{StoreID: id}, nil
 }
 
+func (fakeStores) CurrentStore(context.Context, int64) (seller.Store, error) {
+	return seller.Store{}, errors.New("this package resolves the acting store, not the current one")
+}
+
 var (
 	epoch      = time.Date(2026, 11, 24, 0, 0, 0, 0, time.UTC)
 	suspendID  = "0190a000-0000-7000-8000-000000000001"
@@ -69,11 +73,11 @@ func setup(t *testing.T) *stack {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app, err := NewApp(m, fakeStores{stores: map[int64]int64{9: 90, 10: 100}}, images, log)
+	app, err := NewApp(m, rpc.NewCaller(nil, fakeStores{stores: map[int64]int64{9: 90, 10: 100}}), images, log)
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, h := notificationv1alpha1connect.NewNotificationAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(log)))
+	path, h := notificationv1alpha1connect.NewNotificationAppServiceHandler(app, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(log)))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch kind, id, _ := cutPrincipal(r.Header.Get("X-Test-Principal")); kind {

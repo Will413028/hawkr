@@ -68,17 +68,6 @@ func TestChatReportFromTheStoreSideUsesTheCurrentStoreNotTheBuyer(t *testing.T) 
 	}
 }
 
-func TestAStoreOnlyAccountCanReportAChatMessage(t *testing.T) {
-	id, msgs := messageIn(im.ConversationParties{BuyerID: otherBuyer, StoreID: callerStore})
-	e, r := chatEnv(t, identities{buyers: fakeBuyers{missing: true}, messages: msgs}, &sellermod.Store{StoreID: callerStore})
-	if _, err := e.client.SubmitReport(context.Background(), signedIn(chatReport(id))); err != nil {
-		t.Fatal(err)
-	}
-	if len(r.in) != 1 || r.in[0].ReporterStoreID != callerStore {
-		t.Fatalf("沒有買家身分的店家帳號：%+v", r.in)
-	}
-}
-
 func TestChatReportByANonPartyIsNotFoundLikeAMissingMessageAndNeverReachesTheModule(t *testing.T) {
 	id, msgs := messageIn(im.ConversationParties{BuyerID: otherBuyer, StoreID: otherStore})
 	e, r := chatEnv(t, identities{messages: msgs}, &sellermod.Store{StoreID: callerStore})
@@ -95,11 +84,19 @@ func TestChatReportByANonPartyIsNotFoundLikeAMissingMessageAndNeverReachesTheMod
 	}
 }
 
-func TestChatReportWithoutAnyIdentityOnTheConversationIsNotFound(t *testing.T) {
+func TestChatReportByABuyerWithoutAStoreWhoIsNotAPartyIsNotFound(t *testing.T) {
 	id, msgs := messageIn(im.ConversationParties{BuyerID: otherBuyer, StoreID: callerStore})
-	e, r := chatEnv(t, identities{buyers: fakeBuyers{missing: true}, messages: msgs}, nil)
+	e, r := chatEnv(t, identities{messages: msgs}, nil)
 	if _, err := e.client.SubmitReport(context.Background(), signedIn(chatReport(id))); connect.CodeOf(err) != connect.CodeNotFound || len(r.in) != 0 {
-		t.Fatalf("沒有買家也沒有店：%v %+v", err, r.in)
+		t.Fatalf("有買家、沒有店、不是對話方：%v %+v", err, r.in)
+	}
+}
+
+func TestChatReportFromAnAccountWithoutABuyerIsAnInvariantFailure(t *testing.T) {
+	id, msgs := messageIn(im.ConversationParties{BuyerID: otherBuyer, StoreID: callerStore})
+	e, r := chatEnv(t, identities{buyers: fakeBuyers{missing: true}, messages: msgs}, &sellermod.Store{StoreID: callerStore})
+	if _, err := e.client.SubmitReport(context.Background(), signedIn(chatReport(id))); connect.CodeOf(err) != connect.CodeInternal || len(r.in) != 0 {
+		t.Fatalf("查無買家：%v %+v", err, r.in)
 	}
 }
 

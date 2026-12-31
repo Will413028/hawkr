@@ -39,6 +39,10 @@ func (stores) ActingStore(_ context.Context, a int64, _ seller.Capability) (sell
 	return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 }
 
+func (stores) CurrentStore(context.Context, int64) (seller.Store, error) {
+	return seller.Store{}, errors.New("this package resolves the acting store, not the current one")
+}
+
 type watcher struct {
 	events chan notification.StreamEvent
 	once   sync.Once
@@ -88,12 +92,12 @@ func (f *fakeStreams) Watch(_ context.Context, p notification.WatchParams) (noti
 
 func setupStream(t *testing.T, fs *fakeStreams, lifetime time.Duration) notificationv1alpha1connect.NotificationAppServiceClient {
 	t.Helper()
-	app, err := NewApp(fs, stores{}, rpc.Images{}, slog.New(slog.DiscardHandler))
+	app, err := NewApp(fs, rpc.NewCaller(nil, stores{}), rpc.Images{}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
 	app.lifetime = func() time.Duration { return lifetime }
-	path, h := notificationv1alpha1connect.NewNotificationAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, h := notificationv1alpha1connect.NewNotificationAppServiceHandler(app, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if v := r.Header.Get("X-Test-Account"); v != "" {
@@ -236,11 +240,11 @@ func TestWatchRejectsBadAudienceMissingStoreAndOverCap(t *testing.T) {
 
 func TestWatchRejectsNonAccountPrincipals(t *testing.T) {
 	fs := newFake()
-	app, err := NewApp(fs, stores{}, rpc.Images{}, slog.New(slog.DiscardHandler))
+	app, err := NewApp(fs, rpc.NewCaller(nil, stores{}), rpc.Images{}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, h := notificationv1alpha1connect.NewNotificationAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, h := notificationv1alpha1connect.NewNotificationAppServiceHandler(app, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1}))
