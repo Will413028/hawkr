@@ -10,13 +10,13 @@
       "why": "取消訂單不再比對擁有者，乙能取消甲的訂單"
     },
     {
-      "id": "im-conversation-buyer",
+      "id": "im-presence-buyer",
       "stack": "go-integration",
-      "file": "backend/internal/modules/im/internal/read/read.go",
-      "old": "c.BuyerID != p.BuyerID) ||",
-      "new": "c.BuyerID != p.BuyerID && p.BuyerID < 0) ||",
-      "test": "./internal/httpapi/refusal ^TestForeignIDsAreRefusedAsDeclared$/^chat\\.v1alpha1\\.ChatAppService\\.ListMessages_conversation_id$",
-      "why": "讀訊息不再比對買家，乙能讀到甲的對話"
+      "file": "backend/internal/modules/im/internal/store/presence.sql.go",
+      "old": "($1::text = 'BUYER' AND c.buyer_id = $3::bigint)",
+      "new": "($1::text = 'BUYER' AND c.buyer_id <> -$3::bigint)",
+      "test": "./internal/httpapi/refusal ^TestForeignIDsAreRefusedAsDeclared$/^chat\\.v1alpha1\\.ChatAppService\\.GetPresence_conversation_ids$",
+      "why": "在線狀態不再比對買家，乙能查甲的對話"
     },
     {
       "id": "moderation-report-reporter",
