@@ -29,9 +29,9 @@ func (h *App) payoutSetup(ctx context.Context, s model.Store) (*pb.PaymentAccoun
 }
 
 func (h *App) GetMyPayoutStores(ctx context.Context, _ *connect.Request[pb.GetMyPayoutStoresRequest]) (*connect.Response[pb.GetMyPayoutStoresResponse], error) {
-	p, ok := rpc.PrincipalFrom(ctx)
-	if !ok {
-		return nil, errNoPrincipal
+	p, err := h.caller.Account(ctx)
+	if err != nil {
+		return nil, err
 	}
 	stores, err := h.m.AccountStores(ctx, p.ID)
 	if err != nil {

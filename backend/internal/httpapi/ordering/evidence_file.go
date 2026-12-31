@@ -34,11 +34,11 @@ type EvidenceFiles struct {
 	log    *slog.Logger
 }
 
-func NewEvidenceFiles(m EvidenceModule, buyers rpc.BuyerLookup, stores rpc.CallerStores, log *slog.Logger) *EvidenceFiles {
+func NewEvidenceFiles(m EvidenceModule, caller rpc.Caller, log *slog.Logger) *EvidenceFiles {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &EvidenceFiles{m: m, caller: rpc.NewCaller(buyers, stores), log: log}
+	return &EvidenceFiles{m: m, caller: caller, log: log}
 }
 
 func (h *EvidenceFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -71,7 +71,7 @@ type AdminEvidenceFiles struct {
 }
 
 func NewAdminEvidenceFiles(m EvidenceModule, log *slog.Logger) *AdminEvidenceFiles {
-	return &AdminEvidenceFiles{files: *NewEvidenceFiles(m, nil, nil, log)}
+	return &AdminEvidenceFiles{files: *NewEvidenceFiles(m, rpc.Caller{}, log)}
 }
 
 func (h *AdminEvidenceFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {

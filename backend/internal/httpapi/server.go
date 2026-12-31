@@ -320,6 +320,7 @@ type fileRoute struct {
 	permission adminperm.Permission
 	tier       rateTier
 	customer   *procedure
+	capability seller.Capability
 }
 
 func fileRoutes(deps Deps) []fileRoute {
@@ -333,15 +334,16 @@ func fileRoutes(deps Deps) []fileRoute {
 	}
 	if deps.Ordering != nil && deps.Buyer != nil && deps.Seller != nil {
 		routes = append(routes, fileRoute{
-			pattern: httpordering.EvidenceRoute,
-			handler: httpordering.NewEvidenceFiles(deps.Ordering, deps.Buyer, deps.Seller, deps.Logger),
+			pattern:    httpordering.EvidenceRoute,
+			handler:    httpordering.NewEvidenceFiles(deps.Ordering, newCaller(deps), deps.Logger),
+			capability: seller.CapOrderFulfill,
 			customer: &procedure{identities: rpc.CallerBuyer | rpc.CallerStoreOptional, fields: fields{
 				"evidence": {resourceAfterSaleEvidence, relationParticipant, refusalNotFound},
 			}},
 		})
 	}
 	if deps.Media != nil {
-		secure := httpmedia.NewSecureUploads(deps.Media, deps.Logger)
+		secure := httpmedia.NewSecureUploads(deps.Media, newCaller(deps), deps.Logger)
 		routes = append(routes,
 			fileRoute{pattern: httpmedia.ChunkRoute, handler: secure.Chunk(), customer: &procedure{identities: rpc.CallerAccount, fields: fields{
 				"token": {resourceMediaUpload, relationOwned, refusalNotFound},
@@ -360,7 +362,7 @@ func sellerFileRoutes(deps Deps) []fileRoute {
 	}
 	return []fileRoute{{
 		pattern: httpseller.OwnDocumentRoute,
-		handler: httpseller.NewOwnDocuments(deps.Seller, deps.Logger),
+		handler: httpseller.NewOwnDocuments(deps.Seller, newCaller(deps), deps.Logger),
 		customer: &procedure{identities: rpc.CallerAccount, fields: fields{
 			"document": {resourceKYCDocument, relationOwned, refusalNotFound},
 		}},
@@ -415,10 +417,14 @@ func assemble(deps Deps, services []service, files ...fileRoute) (http.Handler, 
 		mount(mux, svc.path, withRateLimit(limiter, rpc.LogUnhandled(deps.Logger, svc.handler)))
 	}
 	for _, f := range files {
-		if err := checkFileRoute(f.pattern, f.customer); err != nil {
+		if err := checkFileRoute(f.pattern, f.customer, f.capability); err != nil {
 			return nil, err
 		}
-		h, err := adminauth.GuardFile(f.pattern, f.permission, f.handler, deps.Logger)
+		handler := f.handler
+		if f.customer != nil {
+			handler = withFileAccess(f.pattern, accessOf(*f.customer, f.capability), handler)
+		}
+		h, err := adminauth.GuardFile(f.pattern, f.permission, handler, deps.Logger)
 		if err != nil {
 			return nil, err
 		}
@@ -444,6 +450,12 @@ func assemble(deps Deps, services []service, files ...fileRoute) (http.Handler, 
 	h = withChargeWebhook(deps.Payment, deps.Logger, h)
 	h = withResendWebhook(deps.Notification, deps.Logger, h)
 	return withTracing(deps.Tracer, h), nil
+}
+
+func withFileAccess(pattern string, access rpc.Access, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(rpc.WithAccess(r.Context(), pattern, access)))
+	})
 }
 
 func withPaymentWebhook(events httppayment.Events, log *slog.Logger, next http.Handler) http.Handler {
@@ -472,16 +484,19 @@ type service struct {
 	handler http.Handler
 }
 
+func newCaller(deps Deps) rpc.Caller {
+	return rpc.NewCaller(deps.Buyer, deps.Seller)
+}
+
 func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error) {
 	var out []service
 	add := func(path string, h http.Handler) { out = append(out, service{path, h}) }
-	caller := rpc.NewCaller(deps.Buyer, deps.Seller)
 	now := deps.Now
 	if now == nil {
 		now = time.Now
 	}
+	caller := newCaller(deps)
 	stats := deps.Stats
-	callers := rpc.NewCaller(deps.Buyer, deps.Seller)
 	restrictions := deps.restrictions
 	if restrictions == nil {
 		restrictions = deps.Buyer
@@ -508,7 +523,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if err != nil {
 		return nil, err
 	}
-	add(mediav1alpha1connect.NewMediaAppServiceHandler(httpmedia.NewApp(deps.Media, deps.Delegation, deps.Logger), append(slices.Clone(opts), connect.WithInterceptors(mediaDelegated))...))
+	add(mediav1alpha1connect.NewMediaAppServiceHandler(httpmedia.NewApp(deps.Media, caller, deps.Delegation, deps.Logger), append(slices.Clone(opts), connect.WithInterceptors(mediaDelegated))...))
 	reviewPublic, err := httpreview.NewPublic(deps.Review, caller, deps.Buyer, deps.Catalog, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
@@ -525,22 +540,22 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	}
 	chatPath, chatHandler := chatv1alpha1connect.NewChatAppServiceHandler(chatApp, opts...)
 	add(chatPath, httpchat.WithStreamWriter(chatHandler))
-	crmApp, err := httpcrm.NewApp(deps.CRM, deps.CRM, deps.Buyer, deps.Seller, deps.Images, deps.Logger)
+	crmApp, err := httpcrm.NewApp(deps.CRM, deps.CRM, deps.Buyer, caller, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
 	add(crmv1alpha1connect.NewCrmAppServiceHandler(crmApp, opts...))
-	couponApp, err := httpcoupon.NewApp(deps.Coupon, deps.Buyer, deps.CRM, deps.Seller, deps.Ordering, deps.Images, deps.Logger)
+	couponApp, err := httpcoupon.NewApp(deps.Coupon, caller, deps.Buyer, deps.CRM, deps.Seller, deps.Ordering, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
 	add(couponv1alpha1connect.NewCouponAppServiceHandler(couponApp, opts...))
-	couponPublic, err := httpcoupon.NewPublic(deps.Coupon, deps.Buyer, deps.Seller, deps.Ordering, deps.Images, deps.Logger)
+	couponPublic, err := httpcoupon.NewPublic(deps.Coupon, caller, deps.Seller, deps.Ordering, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
 	add(couponv1alpha1connect.NewCouponPublicServiceHandler(couponPublic, opts...))
-	cartApp, err := httpcart.NewApp(deps.Cart, callers, deps.Seller, deps.Images)
+	cartApp, err := httpcart.NewApp(deps.Cart, caller, deps.Seller, deps.Images)
 	if err != nil {
 		return nil, err
 	}
@@ -573,7 +588,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	}
 	add(notificationv1alpha1connect.NewNotificationAppServiceHandler(notificationApp, opts...))
 	add(admindelegationconnect.NewDelegationAdminServiceHandler(httpdelegation.NewAdmin(deps.Delegation, deps.DB, deps.Idempotency), opts...))
-	add(delegationv1alpha1connect.NewDelegationAppServiceHandler(httpdelegation.NewApp(deps.Delegation, deps.Seller), opts...))
+	add(delegationv1alpha1connect.NewDelegationAppServiceHandler(httpdelegation.NewApp(deps.Delegation, caller), opts...))
 	add(adminnotificationconnect.NewNotificationAdminServiceHandler(httpnotification.NewAdmin(deps.Notification), opts...))
 	socialAdmin, err := httpsocial.NewAdmin(deps.Social, deps.Moderation, deps.Images)
 	if err != nil {
@@ -592,7 +607,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(catalogv1alpha1connect.NewCatalogPublicServiceHandler(catalogPublic, opts...))
-	catalogApp, err := httpcatalog.NewApp(deps.Catalog, deps.Seller, deps.Delegation, deps.Idempotency, deps.Images, deps.Logger)
+	catalogApp, err := httpcatalog.NewApp(deps.Catalog, caller, deps.Delegation, deps.Idempotency, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
@@ -611,7 +626,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(admindiscoveryconnect.NewDiscoveryAdminServiceHandler(discoveryAdmin, opts...))
-	buyerApp, err := httpbuyer.NewApp(deps.Buyer, callers, deps.Images, buyerPorts, stats, blocking)
+	buyerApp, err := httpbuyer.NewApp(deps.Buyer, caller, deps.Images, buyerPorts, stats, blocking)
 	if err != nil {
 		return nil, err
 	}
@@ -624,7 +639,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		}
 	}
 	add(identityconnect.NewIdentityPublicServiceHandler(httpidentity.NewPublic(appLogin), opts...))
-	identityApp, err := httpidentity.NewApp(deps.Identity, callers, deps.Deletion, appLogin, now, deps.Buyer, deps.Moderation, deps.Images, deps.Logger)
+	identityApp, err := httpidentity.NewApp(deps.Identity, caller, deps.Deletion, appLogin, now, deps.Buyer, deps.Moderation, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
@@ -640,12 +655,12 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(discoveryv1alpha1connect.NewDiscoveryPublicServiceHandler(discoveryPublic, opts...))
-	sellerPublic, err := httpseller.NewPublic(deps.Seller, deps.Catalog, stats, deps.Images, deps.WebOrigin)
+	sellerPublic, err := httpseller.NewPublic(deps.Seller, caller, deps.Catalog, stats, deps.Images, deps.WebOrigin)
 	if err != nil {
 		return nil, err
 	}
 	contentSource := measurepb.NewContentSource(deps.Social, deps.IM, deps.Review, deps.Catalog)
-	sellerApp, err := httpseller.NewApp(deps.Seller, deps.Moderation, deps.Shipping, deps.Catalog, deps.Payment, deps.ClosingOrders, deps.Buyer, deps.Images, dashboard, stats, contentSource, deps.WebOrigin, blocking, deps.Delegation, deps.Idempotency, deps.Logger)
+	sellerApp, err := httpseller.NewApp(deps.Seller, caller, deps.Moderation, deps.Shipping, deps.Catalog, deps.Payment, deps.ClosingOrders, deps.Buyer, deps.Images, dashboard, stats, contentSource, deps.WebOrigin, blocking, deps.Delegation, deps.Idempotency, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
@@ -670,17 +685,17 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	add(adminmoderationconnect.NewModerationAdminServiceHandler(moderationAdmin, opts...))
 	add(adminsellerconnect.NewSellerProspectAdminServiceHandler(httpseller.NewProspects(deps.Prospect, deps.Images), opts...))
 	add(adminpaymentconnect.NewPaymentAdminServiceHandler(httppayment.NewAdmin(deps.Payment), opts...))
-	add(paymentconnect.NewPaymentAppServiceHandler(httppayment.NewApp(deps.Ordering, deps.Payment, callers, deps.PaymentPublishableKey), opts...))
+	add(paymentconnect.NewPaymentAppServiceHandler(httppayment.NewApp(deps.Ordering, deps.Payment, caller, deps.PaymentPublishableKey), opts...))
 	add(adminbizcalendarconnect.NewBizCalendarAdminServiceHandler(httpbizcalendar.NewAdmin(deps.BizCalendar, deps.Now), opts...))
 	add(adminreviewqueueconnect.NewReviewQueueAdminServiceHandler(httpreviewqueue.NewAdmin(deps.ReviewQueue, sellerStoreNames{deps.Seller}, deps.Payment, deps.Now), opts...))
-	add(assistantv1alpha1connect.NewAssistantAppServiceHandler(httpassistant.NewApp(deps.Assistant, callers, deps.Logger), opts...))
-	add(procurementv1alpha1connect.NewBuyerProcurementAppServiceHandler(httpbuyerprocurement.NewApp(deps.Procurement, callers, deps.Seller, deps.Images, deps.PaymentPublishableKey, deps.Logger), opts...))
-	sellerProcurementApp, err := httpsellerprocurement.NewApp(deps.Procurement, deps.Seller, deps.Images, deps.Logger)
+	add(assistantv1alpha1connect.NewAssistantAppServiceHandler(httpassistant.NewApp(deps.Assistant, caller, deps.Logger), opts...))
+	add(procurementv1alpha1connect.NewBuyerProcurementAppServiceHandler(httpbuyerprocurement.NewApp(deps.Procurement, caller, deps.Seller, deps.Images, deps.PaymentPublishableKey, deps.Logger), opts...))
+	sellerProcurementApp, err := httpsellerprocurement.NewApp(deps.Procurement, caller, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
 	add(procurementv1alpha1connect.NewSellerProcurementAppServiceHandler(sellerProcurementApp, opts...))
-	add(imageaiv1alpha1connect.NewImageAiAppServiceHandler(httpimageai.NewApp(deps.ImageAI, deps.Seller, deps.Images, deps.Logger), append(slices.Clone(opts), connect.WithReadMaxBytes(imageAIMaxRequestBytes))...))
+	add(imageaiv1alpha1connect.NewImageAiAppServiceHandler(httpimageai.NewApp(deps.ImageAI, caller, deps.Images, deps.Logger), append(slices.Clone(opts), connect.WithReadMaxBytes(imageAIMaxRequestBytes))...))
 	add(adminimageaiconnect.NewImageAiAdminServiceHandler(httpimageai.NewAdmin(deps.ImageAI, deps.Images), opts...))
 	if err := checkAdminDeclarations(out); err != nil {
 		return nil, err

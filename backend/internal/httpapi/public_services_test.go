@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"connectrpc.com/connect"
 	"context"
 	"log/slog"
 	"net/http"
@@ -103,7 +104,7 @@ func publicEntry(t *testing.T) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sellerPublic, err := httpseller.NewPublic(publicModule{}, publicModule{}, stats, rpc.Images{}, characterize.WebOrigin(t))
+	sellerPublic, err := httpseller.NewPublic(publicModule{}, rpc.Caller{}, publicModule{}, stats, rpc.Images{}, characterize.WebOrigin(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +112,7 @@ func publicEntry(t *testing.T) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sellerPath, sellerHandler := sellerv1alpha1connect.NewSellerPublicServiceHandler(sellerPublic)
+	sellerPath, sellerHandler := sellerv1alpha1connect.NewSellerPublicServiceHandler(sellerPublic, connect.WithInterceptors(rpc.NewAccessInterceptor(accessTable(customerProcedures, entryCapabilities()))))
 	discoveryPath, discoveryHandler := discoveryv1alpha1connect.NewDiscoveryPublicServiceHandler(discoveryPublic)
 	return entry(t, nil, service{sellerPath, sellerHandler}, service{discoveryPath, discoveryHandler})
 }

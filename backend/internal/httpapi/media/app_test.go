@@ -68,7 +68,7 @@ type env struct {
 
 func newEnv(t *testing.T, app *App) *env {
 	t.Helper()
-	path, handler := mediav1alpha1connect.NewMediaAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.NewTextHandler(io.Discard, nil)))))
+	path, handler := mediav1alpha1connect.NewMediaAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.NewTextHandler(io.Discard, nil))), rpc.NewAccessInterceptor(testAccess)))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		switch {
@@ -82,6 +82,13 @@ func newEnv(t *testing.T, app *App) *env {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return &env{url: srv.URL, client: mediav1alpha1connect.NewMediaAppServiceClient(srv.Client(), srv.URL)}
+}
+
+var testAccess = map[string]rpc.Access{
+	mediav1alpha1connect.MediaAppServiceBeginUploadProcedure:       {Identities: rpc.CallerAccount},
+	mediav1alpha1connect.MediaAppServiceCompleteUploadProcedure:    {Identities: rpc.CallerAccount},
+	mediav1alpha1connect.MediaAppServiceGetUploadProcedure:         {Identities: rpc.CallerAccount},
+	mediav1alpha1connect.MediaAppServiceBeginSecureUploadProcedure: {Identities: rpc.CallerAccount},
 }
 
 func signedIn[T any](msg *T) *connect.Request[T] {
@@ -100,7 +107,7 @@ const token = "x"
 
 func TestMediaAppRequiresALogin(t *testing.T) {
 	f := &fakeUploads{}
-	e := newEnv(t, newApp(f, nil, nil))
+	e := newEnv(t, newApp(f, rpc.Caller{}, nil, nil))
 	methods := pb.File_hawkr_media_v1alpha1_media_proto.Services().ByName("MediaAppService").Methods()
 	if methods.Len() != 4 {
 		t.Fatalf("MediaAppService 有 %d 支方法，預期 4", methods.Len())
@@ -128,7 +135,7 @@ func TestMediaAppRequiresALogin(t *testing.T) {
 
 func TestOnlyAnAccountCanCall(t *testing.T) {
 	f := &fakeUploads{}
-	e := newEnv(t, newApp(f, nil, nil))
+	e := newEnv(t, newApp(f, rpc.Caller{}, nil, nil))
 	ctx := t.Context()
 	_, err1 := e.client.BeginUpload(ctx, asAdmin(&pb.BeginUploadRequest{Size: 1, ContentType: "image/png", Md5: "x"}))
 	_, err2 := e.client.CompleteUpload(ctx, asAdmin(&pb.CompleteUploadRequest{StagedToken: token}))
@@ -147,7 +154,7 @@ func TestOnlyAnAccountCanCall(t *testing.T) {
 func TestBeginUploadPassesTheDeclarationAndReturnsTheSignedUpload(t *testing.T) {
 	exp := time.Date(2026, 11, 23, 1, 2, 3, 0, time.UTC)
 	f := &fakeUploads{beginRes: media.BeginResult{ID: uuid.New(), Token: "tok", URL: "https://s.example/tmp/a", Headers: map[string]string{"Content-Type": "image/png", "Content-MD5": "m"}, ExpiresAt: exp}}
-	e := newEnv(t, newApp(f, nil, nil))
+	e := newEnv(t, newApp(f, rpc.Caller{}, nil, nil))
 	resp, err := e.client.BeginUpload(t.Context(), signedIn(&pb.BeginUploadRequest{Size: 1234, ContentType: "image/png", Md5: "m"}))
 	if err != nil {
 		t.Fatal(err)
@@ -171,7 +178,7 @@ func TestModuleErrorsAreMapped(t *testing.T) {
 		"FailedPrecondition": {apperr.ForUser(apperr.KindFailedPrecondition, uitext.TestMessage(uitext.ZhTW, "這筆上傳已過期")), connect.CodeFailedPrecondition},
 	}
 	for name, c := range cases {
-		e := newEnv(t, newApp(&fakeUploads{err: c.err}, nil, nil))
+		e := newEnv(t, newApp(&fakeUploads{err: c.err}, rpc.Caller{}, nil, nil))
 		ctx := t.Context()
 		_, err1 := e.client.BeginUpload(ctx, signedIn(&pb.BeginUploadRequest{Size: 1, ContentType: "image/png", Md5: "m"}))
 		_, err2 := e.client.CompleteUpload(ctx, signedIn(&pb.CompleteUploadRequest{StagedToken: token}))
@@ -198,7 +205,7 @@ func TestModuleErrorsAreMapped(t *testing.T) {
 }
 
 func TestExpiredCompleteIsFailedPreconditionNotNotFound(t *testing.T) {
-	e := newEnv(t, newApp(&fakeUploads{err: apperr.DeveloperOnly(apperr.KindFailedPrecondition, "upload expired")}, nil, nil))
+	e := newEnv(t, newApp(&fakeUploads{err: apperr.DeveloperOnly(apperr.KindFailedPrecondition, "upload expired")}, rpc.Caller{}, nil, nil))
 	_, err := e.client.CompleteUpload(t.Context(), signedIn(&pb.CompleteUploadRequest{StagedToken: token}))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("過期：%v", err)
@@ -208,7 +215,7 @@ func TestExpiredCompleteIsFailedPreconditionNotNotFound(t *testing.T) {
 func TestGetUploadReportsRejectionAsStateAndReasonNotAnError(t *testing.T) {
 	exp := time.Date(2026, 11, 23, 1, 2, 3, 0, time.UTC)
 	f := &fakeUploads{status: media.UploadStatus{State: media.UploadRejected, RejectReason: media.RejectUnrecognizedFormat, ExpiresAt: exp}}
-	e := newEnv(t, newApp(f, nil, nil))
+	e := newEnv(t, newApp(f, rpc.Caller{}, nil, nil))
 	resp, err := e.client.GetUpload(t.Context(), signedIn(&pb.GetUploadRequest{StagedToken: "tok"}))
 	if err != nil {
 		t.Fatal(err)
@@ -235,7 +242,7 @@ func TestEnumsMatchTheModuleValues(t *testing.T) {
 }
 
 func TestWithoutAModuleEveryMethodIsUnavailable(t *testing.T) {
-	e := newEnv(t, NewApp((*media.Module)(nil), nil, nil))
+	e := newEnv(t, NewApp((*media.Module)(nil), rpc.Caller{}, nil, nil))
 	ctx := t.Context()
 	_, err1 := e.client.BeginUpload(ctx, signedIn(&pb.BeginUploadRequest{Size: 1, ContentType: "image/png", Md5: "m"}))
 	_, err2 := e.client.CompleteUpload(ctx, signedIn(&pb.CompleteUploadRequest{StagedToken: token}))
@@ -250,7 +257,7 @@ func TestWithoutAModuleEveryMethodIsUnavailable(t *testing.T) {
 func TestBeginUploadOverTheLimitIsInvalidArgumentAndIssuesNoURL(t *testing.T) {
 	store := mediatest.NewMemoryStore()
 	m := media.New(media.Deps{DB: &db.DB{}, Jobs: jobs.NewDiscard(), Store: store.ObjectStore(), NewID: uuid.NewV7, Now: time.Now})
-	e := newEnv(t, NewApp(m, nil, nil))
+	e := newEnv(t, NewApp(m, rpc.Caller{}, nil, nil))
 	resp, err := e.client.BeginUpload(t.Context(), signedIn(&pb.BeginUploadRequest{Size: media.MaxPublicUploadSize + 1, ContentType: "image/png", Md5: "1B2M2Y8AsgTpgAmY7PhCfg=="}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("超過上限：%v", err)
@@ -279,7 +286,7 @@ func TestBeginUploadOverTheLimitIsInvalidArgumentAndIssuesNoURL(t *testing.T) {
 func TestBeginSecureUploadReturnsChunkPlan(t *testing.T) {
 	exp := time.Date(2026, 11, 23, 1, 2, 3, 0, time.UTC)
 	f := &fakeUploads{secureRes: media.SecureBeginResult{Token: "tok", ChunkSize: media.SecureChunkSize, ChunkCount: 3, ExpiresAt: exp}}
-	e := newEnv(t, newApp(f, nil, nil))
+	e := newEnv(t, newApp(f, rpc.Caller{}, nil, nil))
 	resp, err := e.client.BeginSecureUpload(t.Context(), signedIn(&pb.BeginSecureUploadRequest{Size: 9_000_000}))
 	if err != nil {
 		t.Fatal(err)
@@ -294,7 +301,7 @@ func TestBeginSecureUploadReturnsChunkPlan(t *testing.T) {
 }
 
 func TestBeginSecureUploadWithoutModuleIsUnavailable(t *testing.T) {
-	e := newEnv(t, NewApp(nil, nil, nil))
+	e := newEnv(t, NewApp(nil, rpc.Caller{}, nil, nil))
 	_, err := e.client.BeginSecureUpload(t.Context(), signedIn(&pb.BeginSecureUploadRequest{Size: 1}))
 	if connect.CodeOf(err) != connect.CodeUnavailable {
 		t.Fatalf("回 %v，預期 unavailable", err)
@@ -303,7 +310,7 @@ func TestBeginSecureUploadWithoutModuleIsUnavailable(t *testing.T) {
 
 func TestBeginSecureUploadWithoutKeyringIsUnavailable(t *testing.T) {
 	sink := &errSink{}
-	e := newEnv(t, newApp(&fakeUploads{err: media.ErrNoKeyring}, nil, slog.New(sink)))
+	e := newEnv(t, newApp(&fakeUploads{err: media.ErrNoKeyring}, rpc.Caller{}, nil, slog.New(sink)))
 	_, err := e.client.BeginSecureUpload(t.Context(), signedIn(&pb.BeginSecureUploadRequest{Size: 1}))
 	if connect.CodeOf(err) != connect.CodeUnavailable {
 		t.Fatalf("回 %v，預期 unavailable", err)

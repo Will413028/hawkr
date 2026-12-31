@@ -22,8 +22,11 @@ import (
 	"connectrpc.com/connect"
 
 	httpmoderation "github.com/Will413028/hawkr/backend/internal/httpapi/moderation"
+	httpordering "github.com/Will413028/hawkr/backend/internal/httpapi/ordering"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -559,6 +562,8 @@ func TestFileRoutesMustDeclareWhoMayCall(t *testing.T) {
 		"顧客路由的路徑欄位沒有歸類": {pattern: "GET /api/files/app/x/{id}", handler: ok, customer: testFileDeclaration()},
 		"顧客路由沒有可用身分":    {pattern: "GET /api/files/app/x/{id}", handler: ok, customer: &procedure{fields: testFileDeclaration("id").fields}},
 		"後台路由帶顧客宣告":     {pattern: "GET /api/files/admin/x/{id}", handler: ok, permission: adminperm.SellerKYCDocumentsGet, customer: testFileDeclaration("id")},
+		"後台路由帶賣家能力":     {pattern: "GET /api/files/admin/x/{id}", handler: ok, permission: adminperm.SellerKYCDocumentsGet, capability: seller.CapOrderFulfill},
+		"有賣家能力卻沒有店家身分":  {pattern: "GET /api/files/app/x/{id}", handler: ok, customer: testFileDeclaration("id"), capability: seller.CapOrderFulfill},
 	} {
 		if _, err := assemble(Deps{Logger: slog.New(slog.DiscardHandler)}, nil, route); err == nil {
 			t.Errorf("%s：assemble 應該失敗", name)
@@ -567,6 +572,64 @@ func TestFileRoutesMustDeclareWhoMayCall(t *testing.T) {
 	valid := fileRoute{pattern: "GET /api/files/admin/x/{id}", handler: ok, permission: adminperm.SellerKYCDocumentsGet}
 	if _, err := assemble(Deps{Logger: slog.New(slog.DiscardHandler)}, nil, valid); err != nil {
 		t.Fatalf("合法的宣告：%v", err)
+	}
+}
+
+func TestCustomerFileRoutesReceiveTheirDeclarationAndBackOfficeRoutesDoNot(t *testing.T) {
+	var got error
+	probe := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		_, got = rpc.Caller{}.Account(r.Context())
+	})
+	h, err := assemble(Deps{Logger: slog.New(slog.DiscardHandler)}, nil,
+		fileRoute{pattern: "GET /api/files/app/x/{id}", handler: probe, customer: testFileDeclaration("id")},
+		fileRoute{pattern: "GET /api/files/admin/x/{id}", handler: probe, permission: adminperm.SellerKYCDocumentsGet})
+	if err != nil {
+		t.Fatal(err)
+	}
+	do(h, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/files/app/x/1", nil))
+	if !errors.Is(got, rpc.ErrNoPrincipal) {
+		t.Fatalf("顧客檔案路由要拿得到宣告、只因沒有登入而失敗：%v", got)
+	}
+	got = nil
+	admin := rpc.WithPrincipal(t.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1, AdminRoles: []adminperm.Role{adminperm.RoleOwner}})
+	do(h, httptest.NewRequestWithContext(admin, http.MethodGet, "/api/files/admin/x/1", nil))
+	if got == nil || !strings.Contains(got.Error(), "沒有呼叫者宣告") {
+		t.Fatalf("後台檔案路由不能有顧客宣告：%v", got)
+	}
+}
+
+type fileRouteStores struct{ asked []seller.Capability }
+
+func (f *fileRouteStores) CurrentStore(context.Context, int64) (seller.Store, error) {
+	f.asked = append(f.asked, "")
+	return seller.Store{}, nil
+}
+
+func (f *fileRouteStores) ActingStore(_ context.Context, _ int64, c seller.Capability) (seller.Store, error) {
+	f.asked = append(f.asked, c)
+	return seller.Store{}, nil
+}
+
+func TestEvidenceFileRouteAsksForTheStoreWithOrderFulfillment(t *testing.T) {
+	routes := fileRoutes(Deps{Ordering: &ordering.Module{}, Buyer: &buyer.Module{}, Seller: &seller.Module{}})
+	i := slices.IndexFunc(routes, func(f fileRoute) bool { return f.pattern == httpordering.EvidenceRoute })
+	if i < 0 {
+		t.Fatal("沒有訂單佐證的檔案路由")
+	}
+	route := routes[i]
+	stores := &fileRouteStores{}
+	var got error
+	route.handler = http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		_, _, got = rpc.NewCaller(nil, stores).OptionalStoreOf(r.Context(), 1)
+	})
+	h, err := assemble(Deps{Logger: slog.New(slog.DiscardHandler)}, nil, route)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := strings.NewReplacer("{", "", "}", "").Replace(strings.TrimPrefix(route.pattern, "GET "))
+	do(h, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+	if got != nil || !slices.Equal(stores.asked, []seller.Capability{seller.CapOrderFulfill}) {
+		t.Fatalf("要店家的能力 = %q（%v），預期 %q", stores.asked, got, seller.CapOrderFulfill)
 	}
 }
 

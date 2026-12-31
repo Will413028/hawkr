@@ -12,8 +12,9 @@ import (
 	"strings"
 	"time"
 
+	"connectrpc.com/connect"
+
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -38,15 +39,16 @@ type SecureFiles interface {
 
 type SecureUploads struct {
 	m           SecureFiles
+	caller      rpc.Caller
 	log         *slog.Logger
 	readTimeout time.Duration
 }
 
-func NewSecureUploads(m SecureFiles, log *slog.Logger) *SecureUploads {
+func NewSecureUploads(m SecureFiles, caller rpc.Caller, log *slog.Logger) *SecureUploads {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &SecureUploads{m: m, log: log, readTimeout: ChunkReadTimeout}
+	return &SecureUploads{m: m, caller: caller, log: log, readTimeout: ChunkReadTimeout}
 }
 
 func (h *SecureUploads) Chunk() http.Handler {
@@ -64,13 +66,17 @@ func sensitiveHeaders(w http.ResponseWriter) {
 
 func (h *SecureUploads) uploader(w http.ResponseWriter, r *http.Request) (media.Uploader, bool) {
 	sensitiveHeaders(w)
-	p, ok := rpc.PrincipalFrom(r.Context())
+	p, err := h.caller.Account(r.Context())
 	switch {
-	case !ok:
+	case errors.Is(err, rpc.ErrNoPrincipal):
 		http.Error(w, "unauthenticated", http.StatusUnauthorized)
 		return media.Uploader{}, false
-	case p.Kind != identity.PrincipalAccount:
+	case err != nil && rpc.ConnectError(r.Context(), err).Code() == connect.CodePermissionDenied:
 		http.Error(w, "forbidden", http.StatusForbidden)
+		return media.Uploader{}, false
+	case err != nil:
+		h.log.ErrorContext(r.Context(), "media：解析檔案路由的呼叫者失敗", "error", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return media.Uploader{}, false
 	}
 	return media.Uploader{ID: p.ID}, true

@@ -38,6 +38,15 @@ func (stores) CurrentStore(_ context.Context, account int64) (seller.Store, erro
 	return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 }
 
+func (stores) ActingStore(context.Context, int64, seller.Capability) (seller.Store, error) {
+	return seller.Store{}, errors.New("這組方法只要求呼叫者有店家，不能要求能力")
+}
+
+var testAccess = map[string]rpc.Access{
+	imageaiv1alpha1connect.ImageAiAppServiceTransformImageProcedure: {Identities: rpc.CallerStore},
+	imageaiv1alpha1connect.ImageAiAppServiceListAiStylesProcedure:   {Identities: rpc.CallerStore},
+}
+
 type fakeModule struct {
 	transformIn  []imageai.TransformInput
 	transformOut imageai.TransformOutput
@@ -73,8 +82,8 @@ func setup(t *testing.T, m Module) imageaiv1alpha1connect.ImageAiAppServiceClien
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, h := imageaiv1alpha1connect.NewImageAiAppServiceHandler(NewApp(m, stores{}, images, slog.New(slog.DiscardHandler)),
-		connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, h := imageaiv1alpha1connect.NewImageAiAppServiceHandler(NewApp(m, rpc.NewCaller(nil, stores{}), images, slog.New(slog.DiscardHandler)),
+		connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), rpc.NewAccessInterceptor(testAccess)))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if v := r.Header.Get("X-Test-Account"); v != "" {

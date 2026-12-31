@@ -73,7 +73,7 @@ func mustApp(t testing.TB, m Module, followers Followers, images rpc.Images, das
 	if !ok {
 		sanctions = &fakeModule{}
 	}
-	h, err := NewApp(m, sanctions, shipping, noProfileProducts{}, &paymentModule{}, &closingOrders{}, followers, images, dash, stats, fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil)
+	h, err := NewApp(m, rpc.Caller{}, sanctions, shipping, noProfileProducts{}, &paymentModule{}, &closingOrders{}, followers, images, dash, stats, fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,12 +82,13 @@ func mustApp(t testing.TB, m Module, followers Followers, images rpc.Images, das
 
 type publicBackend interface {
 	PublicModule
+	rpc.CallerStores
 	ViewRecorder
 }
 
 func mustPublic(t testing.TB, m publicBackend, stats *StatsSource, images rpc.Images) *Public {
 	t.Helper()
-	h, err := NewPublic(m, m, stats, images, mustWebOrigin(t))
+	h, err := NewPublic(m, rpc.NewCaller(nil, m), m, stats, images, mustWebOrigin(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,28 +96,28 @@ func mustPublic(t testing.TB, m publicBackend, stats *StatsSource, images rpc.Im
 }
 
 func TestConstructorsRejectANilStatsSource(t *testing.T) {
-	if _, err := NewApp(&fakeModule{}, &fakeModule{}, nil, noProfileProducts{}, &paymentModule{}, &closingOrders{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil); !errors.Is(err, ErrShippingRequired) {
+	if _, err := NewApp(&fakeModule{}, rpc.Caller{}, &fakeModule{}, nil, noProfileProducts{}, &paymentModule{}, &closingOrders{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil); !errors.Is(err, ErrShippingRequired) {
 		t.Errorf("NewApp 收下了 nil 的運送設定來源：%v", err)
 	}
-	if _, err := NewApp(&fakeModule{}, &fakeModule{}, &fakeModule{}, noProfileProducts{}, &paymentModule{}, &closingOrders{}, nil, rpc.Images{}, Dashboard{}, nil, fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil); err == nil {
+	if _, err := NewApp(&fakeModule{}, rpc.Caller{}, &fakeModule{}, &fakeModule{}, noProfileProducts{}, &paymentModule{}, &closingOrders{}, nil, rpc.Images{}, Dashboard{}, nil, fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil); err == nil {
 		t.Error("NewApp 收下了 nil 的 StatsSource")
 	}
-	if _, err := NewApp(&fakeModule{}, &fakeModule{}, &fakeModule{}, noProfileProducts{}, nil, &closingOrders{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil); !errors.Is(err, ErrPaymentsRequired) {
+	if _, err := NewApp(&fakeModule{}, rpc.Caller{}, &fakeModule{}, &fakeModule{}, noProfileProducts{}, nil, &closingOrders{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil); !errors.Is(err, ErrPaymentsRequired) {
 		t.Errorf("NewApp 收下了 nil 的收款帳戶來源：%v", err)
 	}
-	if _, err := NewApp(&fakeModule{}, &fakeModule{}, &fakeModule{}, noProfileProducts{}, &paymentModule{}, nil, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil); !errors.Is(err, ErrClosingOrdersRequired) {
+	if _, err := NewApp(&fakeModule{}, rpc.Caller{}, &fakeModule{}, &fakeModule{}, noProfileProducts{}, &paymentModule{}, nil, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil); !errors.Is(err, ErrClosingOrdersRequired) {
 		t.Errorf("NewApp 收下了 nil 的未結訂單來源：%v", err)
 	}
-	if _, err := NewApp(&fakeModule{}, &fakeModule{}, &fakeModule{}, noProfileProducts{}, &paymentModule{}, &closingOrders{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, rpc.WebOrigin{}, unusedSources(), &delegationRunner{}, newMemIdem(), nil); !errors.Is(err, ErrWebOriginRequired) {
+	if _, err := NewApp(&fakeModule{}, rpc.Caller{}, &fakeModule{}, &fakeModule{}, noProfileProducts{}, &paymentModule{}, &closingOrders{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, rpc.WebOrigin{}, unusedSources(), &delegationRunner{}, newMemIdem(), nil); !errors.Is(err, ErrWebOriginRequired) {
 		t.Errorf("NewApp 收下了零值的網站網域：%v", err)
 	}
-	if _, err := NewApp(&fakeModule{}, &fakeModule{}, &fakeModule{}, noProfileProducts{}, &paymentModule{}, &closingOrders{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), blocks.Sources{}, &delegationRunner{}, newMemIdem(), nil); !errors.Is(err, ErrBlockingRequired) {
+	if _, err := NewApp(&fakeModule{}, rpc.Caller{}, &fakeModule{}, &fakeModule{}, noProfileProducts{}, &paymentModule{}, &closingOrders{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), blocks.Sources{}, &delegationRunner{}, newMemIdem(), nil); !errors.Is(err, ErrBlockingRequired) {
 		t.Errorf("NewApp 收下了缺的封鎖來源：%v", err)
 	}
-	if _, err := NewPublic(&fakePublic{}, &fakePublic{}, nil, rpc.Images{}, mustWebOrigin(t)); err == nil {
+	if _, err := NewPublic(&fakePublic{}, rpc.Caller{}, &fakePublic{}, nil, rpc.Images{}, mustWebOrigin(t)); err == nil {
 		t.Error("NewPublic 收下了 nil 的 StatsSource")
 	}
-	if _, err := NewPublic(&fakePublic{}, &fakePublic{}, testStats(fakeFollowerCounts{}, fakeRatings{}), rpc.Images{}, rpc.WebOrigin{}); err == nil {
+	if _, err := NewPublic(&fakePublic{}, rpc.Caller{}, &fakePublic{}, testStats(fakeFollowerCounts{}, fakeRatings{}), rpc.Images{}, rpc.WebOrigin{}); err == nil {
 		t.Error("NewPublic 收下了沒有設定的網站網域")
 	}
 	if _, err := NewStatsSource(nil, fakeRatings{}, slog.New(slog.NewTextHandler(io.Discard, nil))); err == nil {

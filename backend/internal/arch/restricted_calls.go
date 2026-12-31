@@ -16,6 +16,8 @@ type RestrictedCalls struct {
 
 	AllowedDirs []string
 
+	AllowedFiles []string
+
 	Why string
 }
 
@@ -31,6 +33,21 @@ var BuyerRestrictionEntries = RestrictedCalls{
 	Why:         "限制與解除買家身分只能經 moderation",
 }
 
+var CallerLookups = RestrictedCalls{
+	Names:       []string{"RequireAccount", "PrincipalFrom", "SessionFrom", "CurrentBuyerID", "CurrentStore", "ActingStore"},
+	AllowedDirs: []string{"internal/httpapi/rpc", "internal/httpapi/adminauth", "internal/httpapi/internal/adminfile"},
+	AllowedFiles: []string{
+		"internal/httpapi/buyer_restrictions.go",
+		"internal/httpapi/identity/admin.go",
+		"internal/httpapi/identity/weblogin.go",
+		"internal/httpapi/ordering/evidence_file.go",
+		"internal/httpapi/reviewqueue/review_queue.go",
+		"internal/httpapi/seller/declaration.go",
+		"internal/httpapi/subject.go",
+	},
+	Why: "handler 要呼叫者的身分只能經 rpc.Caller，它會核對這支方法的宣告",
+}
+
 type RestrictedCallsResult struct {
 	Violations []string
 
@@ -43,7 +60,7 @@ func CheckRestrictedCalls(filename string, src []byte, rule RestrictedCalls) (Re
 	if err != nil {
 		return RestrictedCallsResult{}, err
 	}
-	allowed := false
+	allowed := slices.Contains(rule.AllowedFiles, filename)
 	for _, dir := range rule.AllowedDirs {
 		if strings.HasPrefix(filename, dir+"/") {
 			allowed = true

@@ -210,7 +210,7 @@ func TestApplyStoreSendsExactlyTheFieldsTheModuleAccepts(t *testing.T) {
 		},
 	})
 	req.Header().Set("User-Agent", "hk-test/1.0")
-	if _, err := h.ApplyStore(rpc.WithClientIP(accountContext(7), "203.0.113.9"), req); err != nil {
+	if _, err := h.ApplyStore(declared(rpc.WithClientIP(accountContext(7), "203.0.113.9"), "ApplyStore"), req); err != nil {
 		t.Fatal(err)
 	}
 	want := model.ApplyInput{
@@ -231,7 +231,7 @@ func TestApplyStoreSendsExactlyTheFieldsTheModuleAccepts(t *testing.T) {
 func TestApplyStoreForwardsUnrecognizedAgreementKindsAsInvalid(t *testing.T) {
 	m := &fakeModule{updated: currentStore()}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
-	_, err := h.ApplyStore(accountContext(7), connect.NewRequest(&pb.ApplyStoreRequest{
+	_, err := h.ApplyStore(declared(accountContext(7), "ApplyStore"), connect.NewRequest(&pb.ApplyStoreRequest{
 		StoreName: "新店",
 		AcceptedAgreements: []*pb.AgreementAcceptance{
 			{Kind: pb.AgreementKind_AGREEMENT_KIND_UNSPECIFIED, Version: "2026-10-07"},
@@ -255,11 +255,11 @@ func TestApplyStoreForwardsUnrecognizedAgreementKindsAsInvalid(t *testing.T) {
 func TestApplyStoreErrorsAndMissingPrincipal(t *testing.T) {
 	m := &fakeModule{applyErr: apperr.DeveloperOnly(apperr.KindInvalidInput, "store name is required").On("StoreName")}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
-	_, err := h.ApplyStore(accountContext(7), connect.NewRequest(&pb.ApplyStoreRequest{}))
+	_, err := h.ApplyStore(declared(accountContext(7), "ApplyStore"), connect.NewRequest(&pb.ApplyStoreRequest{}))
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("err=%v", err)
 	}
-	if _, err := h.ApplyStore(context.Background(), connect.NewRequest(&pb.ApplyStoreRequest{StoreName: "x"})); apperr.KindOf(err) != apperr.KindInternal {
+	if _, err := h.ApplyStore(declared(context.Background(), "ApplyStore"), connect.NewRequest(&pb.ApplyStoreRequest{StoreName: "x"})); apperr.KindOf(err) != apperr.KindInternal {
 		t.Fatalf("err=%v", err)
 	}
 }
@@ -442,7 +442,7 @@ func TestGetMyStoreOpeningMapsTheModuleAnswer(t *testing.T) {
 	}
 	m := &fakeModule{opening: model.StoreOpening{Unavailable: unavailable}}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
-	got, err := h.GetMyStoreOpening(accountContext(7), connect.NewRequest(&pb.GetMyStoreOpeningRequest{}))
+	got, err := h.GetMyStoreOpening(declared(accountContext(7), "GetMyStoreOpening"), connect.NewRequest(&pb.GetMyStoreOpeningRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -460,11 +460,11 @@ func TestGetMyStoreOpeningMapsTheModuleAnswer(t *testing.T) {
 		}
 	}
 	m.opening = model.StoreOpening{CanApply: true}
-	got, err = h.GetMyStoreOpening(accountContext(7), connect.NewRequest(&pb.GetMyStoreOpeningRequest{}))
+	got, err = h.GetMyStoreOpening(declared(accountContext(7), "GetMyStoreOpening"), connect.NewRequest(&pb.GetMyStoreOpeningRequest{}))
 	if err != nil || !got.Msg.GetCanApplyStore() || len(got.Msg.GetUnavailabilities()) != 0 {
 		t.Fatalf("可以開店：%v %v", got, err)
 	}
-	if _, err := h.GetMyStoreOpening(context.Background(), connect.NewRequest(&pb.GetMyStoreOpeningRequest{})); apperr.KindOf(err) != apperr.KindInternal {
+	if _, err := h.GetMyStoreOpening(declared(context.Background(), "GetMyStoreOpening"), connect.NewRequest(&pb.GetMyStoreOpeningRequest{})); apperr.KindOf(err) != apperr.KindInternal {
 		t.Fatalf("沒有呼叫者：%v", err)
 	}
 	if got := rpc.EnumMismatches[pb.StoreOpeningUnavailableReason](model.OpeningBlockerValues()); len(got) != 0 {

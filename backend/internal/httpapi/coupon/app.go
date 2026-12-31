@@ -36,7 +36,6 @@ type Module interface {
 }
 
 type Buyers interface {
-	CurrentBuyerID(ctx context.Context, accountID int64) (int64, error)
 	BatchDisplay(ctx context.Context, ids []int64) ([]buyer.Display, error)
 }
 
@@ -49,7 +48,6 @@ type Spending interface {
 }
 
 type Stores interface {
-	ActingStore(ctx context.Context, accountID int64, c seller.Capability) (seller.Store, error)
 	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
 }
 
@@ -62,16 +60,16 @@ type App struct {
 	images    rpc.Images
 	log       *slog.Logger
 	reasonOf  func(error) coupon.Reason
-	table     map[string]declaration
+	caller    rpc.Caller
 }
 
 var _ couponv1alpha1connect.CouponAppServiceHandler = (*App)(nil)
 
-func NewApp(m Module, buyers Buyers, customers Customers, stores Stores, spending Spending, images rpc.Images, log *slog.Logger) (*App, error) {
-	return newApp(declarations, m, buyers, customers, stores, spending, images, log)
+func NewApp(m Module, caller rpc.Caller, buyers Buyers, customers Customers, stores Stores, spending Spending, images rpc.Images, log *slog.Logger) (*App, error) {
+	return newApp(declarations, m, caller, buyers, customers, stores, spending, images, log)
 }
 
-func newApp(table map[string]declaration, m Module, buyers Buyers, customers Customers, stores Stores, spending Spending, images rpc.Images, log *slog.Logger) (*App, error) {
+func newApp(table map[string]declaration, m Module, caller rpc.Caller, buyers Buyers, customers Customers, stores Stores, spending Spending, images rpc.Images, log *slog.Logger) (*App, error) {
 	switch {
 	case log == nil:
 		return nil, fmt.Errorf("httpapi/coupon：需要 logger")
@@ -89,19 +87,7 @@ func newApp(table map[string]declaration, m Module, buyers Buyers, customers Cus
 	if err := checkDeclarations(table, serviceDescriptor()); err != nil {
 		return nil, err
 	}
-	return &App{module: m, buyers: buyers, customers: customers, stores: stores, spending: spending, images: images, log: log, reasonOf: coupon.ReasonOf, table: table}, nil
-}
-
-func (h *App) buyerID(ctx context.Context) (int64, error) {
-	p, err := rpc.RequireAccount(ctx)
-	if err != nil {
-		return 0, err
-	}
-	id, err := h.buyers.CurrentBuyerID(ctx, p.ID)
-	if err != nil {
-		return 0, rpc.BuyerInvariant(p.ID, err)
-	}
-	return id, nil
+	return &App{module: m, caller: caller, buyers: buyers, customers: customers, stores: stores, spending: spending, images: images, log: log, reasonOf: coupon.ReasonOf}, nil
 }
 
 func (h *App) memberStores(ctx context.Context, buyerID int64) (coupon.MemberStores, error) {
@@ -110,18 +96,6 @@ func (h *App) memberStores(ctx context.Context, buyerID int64) (coupon.MemberSto
 		return coupon.MemberStores{}, err
 	}
 	return coupon.NewMemberStores(buyerID, stores), nil
-}
-
-func (h *App) actingStore(ctx context.Context, procedure string) (seller.Store, error) {
-	d, ok := h.table[procedure]
-	if !ok || d.capability == "" {
-		return seller.Store{}, fmt.Errorf("httpapi/coupon：%s 沒有宣告賣家能力", procedure)
-	}
-	p, err := rpc.RequireAccount(ctx)
-	if err != nil {
-		return seller.Store{}, err
-	}
-	return h.stores.ActingStore(ctx, p.ID, d.capability)
 }
 
 var reasons = map[coupon.Reason]apperr.Reason{
@@ -286,7 +260,7 @@ func (h *App) ListMyVouchers(ctx context.Context, req *connect.Request[pb.ListMy
 		}
 		in.Checkout, checkoutKey = &checkout, key
 	}
-	if in.BuyerID, err = h.buyerID(ctx); err != nil {
+	if in.BuyerID, err = h.caller.Buyer(ctx); err != nil {
 		return nil, err
 	}
 	scope := rpc.FilterScope(procedure, rpc.FormatID(in.BuyerID), fmt.Sprint(statusKeys), checkoutKey)
@@ -319,7 +293,7 @@ func (h *App) ClaimCoupon(ctx context.Context, req *connect.Request[pb.ClaimCoup
 	if err != nil {
 		return nil, err
 	}
-	buyerID, err := h.buyerID(ctx)
+	buyerID, err := h.caller.Buyer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -347,7 +321,6 @@ func (h *App) ClaimCoupon(ctx context.Context, req *connect.Request[pb.ClaimCoup
 }
 
 func (h *App) CreateCampaign(ctx context.Context, req *connect.Request[pb.CreateCampaignRequest]) (*connect.Response[pb.CreateCampaignResponse], error) {
-	const procedure = couponv1alpha1connect.CouponAppServiceCreateCampaignProcedure
 	in := req.Msg.GetCampaign()
 	if in == nil {
 		return nil, rpc.DeveloperFieldError("campaign", "campaign is required")
@@ -363,12 +336,12 @@ func (h *App) CreateCampaign(ctx context.Context, req *connect.Request[pb.Create
 	if err != nil {
 		return nil, err
 	}
-	st, err := h.actingStore(ctx, procedure)
+	st, err := h.caller.Store(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if len(buyers) > 0 {
-		own, err := h.buyerID(ctx)
+		own, err := h.caller.Buyer(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -420,7 +393,7 @@ func (h *App) ListCampaigns(ctx context.Context, req *connect.Request[pb.ListCam
 		}
 		statusKey = string(in.Status)
 	}
-	st, err := h.actingStore(ctx, procedure)
+	st, err := h.caller.Store(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -446,12 +419,11 @@ func (h *App) ListCampaigns(ctx context.Context, req *connect.Request[pb.ListCam
 }
 
 func (h *App) GetCampaign(ctx context.Context, req *connect.Request[pb.GetCampaignRequest]) (*connect.Response[pb.GetCampaignResponse], error) {
-	const procedure = couponv1alpha1connect.CouponAppServiceGetCampaignProcedure
 	id, err := rpc.ParseUUID("campaign_id", req.Msg.GetCampaignId())
 	if err != nil {
 		return nil, err
 	}
-	st, err := h.actingStore(ctx, procedure)
+	st, err := h.caller.Store(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -475,12 +447,11 @@ func (h *App) GetCampaign(ctx context.Context, req *connect.Request[pb.GetCampai
 }
 
 func (h *App) EndCampaign(ctx context.Context, req *connect.Request[pb.EndCampaignRequest]) (*connect.Response[pb.EndCampaignResponse], error) {
-	const procedure = couponv1alpha1connect.CouponAppServiceEndCampaignProcedure
 	id, err := rpc.ParseUUID("campaign_id", req.Msg.GetCampaignId())
 	if err != nil {
 		return nil, err
 	}
-	st, err := h.actingStore(ctx, procedure)
+	st, err := h.caller.Store(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -39,9 +39,9 @@ func toSellerInquiry(i moderation.SellerInquiry) *pb.Inquiry {
 }
 
 func (h *App) ListMyInquiries(ctx context.Context, req *connect.Request[pb.ListMyInquiriesRequest]) (*connect.Response[pb.ListMyInquiriesResponse], error) {
-	p, ok := rpc.PrincipalFrom(ctx)
-	if !ok {
-		return nil, errNoPrincipal
+	p, err := h.caller.Account(ctx)
+	if err != nil {
+		return nil, err
 	}
 	msg := req.Msg
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerAppServiceListMyInquiriesProcedure, msg.GetState().String())
@@ -69,9 +69,9 @@ func (h *App) ListMyInquiries(ctx context.Context, req *connect.Request[pb.ListM
 }
 
 func (h *App) GetMyInquiry(ctx context.Context, req *connect.Request[pb.GetMyInquiryRequest]) (*connect.Response[pb.GetMyInquiryResponse], error) {
-	p, ok := rpc.PrincipalFrom(ctx)
-	if !ok {
-		return nil, errNoPrincipal
+	p, err := h.caller.Account(ctx)
+	if err != nil {
+		return nil, err
 	}
 	id, err := rpc.ParseUUID("inquiry_id", req.Msg.GetInquiryId())
 	if err != nil {
@@ -85,9 +85,9 @@ func (h *App) GetMyInquiry(ctx context.Context, req *connect.Request[pb.GetMyInq
 }
 
 func (h *App) ReplyToInquiry(ctx context.Context, req *connect.Request[pb.ReplyToInquiryRequest]) (*connect.Response[pb.ReplyToInquiryResponse], error) {
-	p, ok := rpc.PrincipalFrom(ctx)
-	if !ok {
-		return nil, errNoPrincipal
+	p, err := h.caller.Account(ctx)
+	if err != nil {
+		return nil, err
 	}
 	id, err := rpc.ParseUUID("inquiry_id", req.Msg.GetInquiryId())
 	if err != nil {

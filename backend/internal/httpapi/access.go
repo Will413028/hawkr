@@ -247,10 +247,14 @@ func mergeCapabilities(sets ...map[string]seller.Capability) map[string]seller.C
 	return out
 }
 
+func accessOf(p procedure, capability seller.Capability) rpc.Access {
+	return rpc.Access{Identities: p.identities, ViewerReadable: p.viewerReadable, EntryCapability: capability}
+}
+
 func accessTable(table map[string]procedure, entry map[string]seller.Capability) map[string]rpc.Access {
 	out := make(map[string]rpc.Access, len(table))
 	for name, p := range table {
-		out[name] = rpc.Access{Identities: p.identities, ViewerReadable: p.viewerReadable, EntryCapability: entry[name]}
+		out[name] = accessOf(p, entry[name])
 	}
 	return out
 }
@@ -269,9 +273,11 @@ func checkCustomerProcedures(services []service) error {
 	return checkProcedureTable("httpapi/procedures", customerProcedures, allCapabilities(), descriptors)
 }
 
-func checkFileRoute(pattern string, p *procedure) error {
+func checkFileRoute(pattern string, p *procedure, capability seller.Capability) error {
 	admin := adminauth.IsAdminFileRoute(pattern)
 	switch {
+	case admin && capability != "":
+		return fmt.Errorf("httpapi：%s 是後台的檔案路由，不能有賣家能力", pattern)
 	case admin && p != nil:
 		return fmt.Errorf("httpapi：%s 是後台的檔案路由，不能有顧客宣告", pattern)
 	case admin:
@@ -286,6 +292,9 @@ func checkFileRoute(pattern string, p *procedure) error {
 	}
 	if why := p.invalidIdentities(); why != "" {
 		problems = append(problems, pattern+" "+why)
+	}
+	if capability != "" && p.identities&storeIdentities == 0 {
+		problems = append(problems, pattern+" 宣告了賣家能力，但可用身分沒有店家")
 	}
 	if p.identities == 0 {
 		problems = append(problems, pattern+" 沒有可用身分")

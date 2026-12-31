@@ -103,8 +103,8 @@
    "id": "seller-store-from-account-id",
    "stack": "go-integration",
    "file": "backend/internal/httpapi/catalog/seller.go",
-   "old": "return scope{storeID: st.StoreID, uploader: media.Uploader{ID: p.ID}}, nil",
-   "new": "return scope{storeID: p.ID + 0*st.StoreID, uploader: media.Uploader{ID: p.ID}}, nil",
+   "old": "return scope{storeID: st.StoreID, uploader: uploader}, nil",
+   "new": "return scope{storeID: st.AccountID + 0*st.StoreID, uploader: uploader}, nil",
    "test": "internal/httpapi/catalog ^TestSellerCannotReadOrWriteAnotherStoresProduct$",
    "why": "賣家方法的店家不取自 seller.ActingStore 而取帳號 ID（store_id 與 account_id 是不同號碼空間）：店家的商品讀寫都找不到，A 讀自己商品的斷言要紅。"
   },

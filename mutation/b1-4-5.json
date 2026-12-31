@@ -292,8 +292,8 @@
       "id": "own-document-account-check-removed",
       "stack": "go",
       "file": "backend/internal/httpapi/seller/kyc_document.go",
-      "old": "\tcase p.Kind != identity.PrincipalAccount:",
-      "new": "\tcase false && p.Kind != identity.PrincipalAccount:",
+      "old": "p, err := h.caller.Account(r.Context())\n",
+      "new": "p, err := h.caller.Account(r.Context())\n\tif err != nil && !errors.Is(err, rpc.ErrNoPrincipal) {\n\t\tp, _ = rpc.PrincipalFrom(r.Context())\n\t\terr = nil\n\t}\n",
       "test": "internal/httpapi/seller ^TestOwnDocumentEndpointAuthorizesAccountsAndMapsErrorsWithoutLeaking$",
       "why": "賣家證件端點放行管理員"
     },

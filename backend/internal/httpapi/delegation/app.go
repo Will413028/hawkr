@@ -11,7 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1alpha1/delegationv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
 type ActivityModule interface {
@@ -19,25 +18,17 @@ type ActivityModule interface {
 	StoreDelegationActions(ctx context.Context, storeID int64, sessionID uuid.UUID, p moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error)
 }
 
-type ActingStores interface {
-	ActingStore(ctx context.Context, accountID int64, c seller.Capability) (seller.Store, error)
-}
-
 type App struct {
 	m      ActivityModule
-	stores ActingStores
+	caller rpc.Caller
 }
 
 var _ delegationv1alpha1connect.DelegationAppServiceHandler = (*App)(nil)
 
-func NewApp(m ActivityModule, stores ActingStores) *App { return &App{m: m, stores: stores} }
+func NewApp(m ActivityModule, caller rpc.Caller) *App { return &App{m: m, caller: caller} }
 
 func (h *App) ownStore(ctx context.Context) (int64, error) {
-	p, err := rpc.RequireAccount(ctx)
-	if err != nil {
-		return 0, err
-	}
-	st, err := h.stores.ActingStore(ctx, p.ID, seller.CapAccountSelfRead)
+	st, err := h.caller.Store(ctx)
 	if err != nil {
 		return 0, err
 	}

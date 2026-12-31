@@ -259,7 +259,7 @@ func newRig(t *testing.T) *rig {
 	t.Helper()
 	images := characterize.Images(t)
 	m, acting := &fakeModule{}, &fakeActing{}
-	app, err := NewApp(m, acting, &fakeRunner{}, &fakeIdem{}, images, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	app, err := NewApp(m, rpc.NewCaller(nil, acting), &fakeRunner{}, &fakeIdem{}, images, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,6 +276,28 @@ func newRig(t *testing.T) *rig {
 		t.Fatal(err)
 	}
 	return &rig{m: m, acting: acting, app: app, pub: pub, adm: adm}
+}
+
+func (a *fakeActing) CurrentStore(context.Context, int64) (seller.Store, error) {
+	return seller.Store{}, errors.New("賣家方法要以能力取店家")
+}
+
+var testAccess = map[string]rpc.Access{
+	catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure:       {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
+	catalogv1alpha1connect.SellerCatalogAppServiceGetMyProductProcedure:         {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
+	catalogv1alpha1connect.SellerCatalogAppServiceCountMyProductsProcedure:      {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
+	catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure:        {Identities: rpc.CallerAccount | rpc.CallerStore, EntryCapability: seller.CapProductManage},
+	catalogv1alpha1connect.SellerCatalogAppServiceUpdateProductProcedure:        {Identities: rpc.CallerAccount | rpc.CallerStore, EntryCapability: seller.CapProductManage},
+	catalogv1alpha1connect.SellerCatalogAppServiceSetProductStatusProcedure:     {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
+	catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure:        {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
+	catalogv1alpha1connect.SellerCatalogAppServiceAdjustStockProcedure:          {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
+	catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure:             {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
+	catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
+}
+
+func declared(ctx context.Context, method string) context.Context {
+	procedure := "/hawkr.catalog.v1alpha1.SellerCatalogAppService/" + method
+	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
 }
 
 func signedIn() context.Context {
@@ -338,39 +360,39 @@ func TestSellerMethodsUseTheActingStoreForEveryCall(t *testing.T) {
 	sku := uuid.UUID{3}.String()
 	calls := []func() error{
 		func() error {
-			_, e := r.app.ListMyProducts(ctx, connect.NewRequest(&pb.ListMyProductsRequest{}))
+			_, e := r.app.ListMyProducts(declared(ctx, "ListMyProducts"), connect.NewRequest(&pb.ListMyProductsRequest{}))
 			return e
 		},
 		func() error {
-			_, e := r.app.GetMyProduct(ctx, connect.NewRequest(&pb.GetMyProductRequest{ProductId: id}))
+			_, e := r.app.GetMyProduct(declared(ctx, "GetMyProduct"), connect.NewRequest(&pb.GetMyProductRequest{ProductId: id}))
 			return e
 		},
 		func() error {
-			_, e := r.app.CountMyProducts(ctx, connect.NewRequest(&pb.CountMyProductsRequest{}))
+			_, e := r.app.CountMyProducts(declared(ctx, "CountMyProducts"), connect.NewRequest(&pb.CountMyProductsRequest{}))
 			return e
 		},
 		func() error {
-			_, e := r.app.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{Product: sampleInput(), RequestId: validRequestID()}))
+			_, e := r.app.CreateProduct(declared(ctx, "CreateProduct"), connect.NewRequest(&pb.CreateProductRequest{Product: sampleInput(), RequestId: validRequestID()}))
 			return e
 		},
 		func() error {
-			_, e := r.app.UpdateProduct(ctx, connect.NewRequest(&pb.UpdateProductRequest{RequestId: validRequestID(), ProductId: id, Etag: "3", Product: sampleInput()}))
+			_, e := r.app.UpdateProduct(declared(ctx, "UpdateProduct"), connect.NewRequest(&pb.UpdateProductRequest{RequestId: validRequestID(), ProductId: id, Etag: "3", Product: sampleInput()}))
 			return e
 		},
 		func() error {
-			_, e := r.app.SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{RequestId: validRequestID(), ProductId: id, Etag: "3", Status: pb.ProductStatus_PRODUCT_STATUS_ARCHIVED}))
+			_, e := r.app.SetProductStatus(declared(ctx, "SetProductStatus"), connect.NewRequest(&pb.SetProductStatusRequest{RequestId: validRequestID(), ProductId: id, Etag: "3", Status: pb.ProductStatus_PRODUCT_STATUS_ARCHIVED}))
 			return e
 		},
 		func() error {
-			_, e := r.app.DeleteProduct(ctx, connect.NewRequest(&pb.DeleteProductRequest{RequestId: validRequestID(), ProductId: id}))
+			_, e := r.app.DeleteProduct(declared(ctx, "DeleteProduct"), connect.NewRequest(&pb.DeleteProductRequest{RequestId: validRequestID(), ProductId: id}))
 			return e
 		},
 		func() error {
-			_, e := r.app.AdjustStock(ctx, connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: 2, RequestId: validRequestID()}))
+			_, e := r.app.AdjustStock(declared(ctx, "AdjustStock"), connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: 2, RequestId: validRequestID()}))
 			return e
 		},
 		func() error {
-			_, e := r.app.SetStock(ctx, connect.NewRequest(&pb.SetStockRequest{SkuId: sku, Quantity: 9, ExpectedQuantity: 4, RequestId: validRequestID()}))
+			_, e := r.app.SetStock(declared(ctx, "SetStock"), connect.NewRequest(&pb.SetStockRequest{SkuId: sku, Quantity: 9, ExpectedQuantity: 4, RequestId: validRequestID()}))
 			return e
 		},
 	}
@@ -406,12 +428,12 @@ func TestSellerMethodsStopBeforeTheModuleWhenTheStoreCannotBeResolved(t *testing
 	t.Parallel()
 	r := newRig(t)
 	r.acting.err = rpc.DeveloperError(connect.CodePermissionDenied, "the store is suspended")
-	_, err := r.app.AdjustStock(signedIn(), connect.NewRequest(&pb.AdjustStockRequest{SkuId: uuid.UUID{3}.String(), Delta: 1, RequestId: validRequestID()}))
+	_, err := r.app.AdjustStock(declared(signedIn(), "AdjustStock"), connect.NewRequest(&pb.AdjustStockRequest{SkuId: uuid.UUID{3}.String(), Delta: 1, RequestId: validRequestID()}))
 	if codeOf(err) != connect.CodePermissionDenied || len(r.m.calls) != 0 {
 		t.Fatalf("停權：code=%v 呼叫=%v", codeOf(err), r.m.calls)
 	}
 	r.acting.err = nil
-	_, err = r.app.GetMyProduct(adminCtx(), connect.NewRequest(&pb.GetMyProductRequest{ProductId: uuid.UUID{1}.String()}))
+	_, err = r.app.GetMyProduct(declared(adminCtx(), "GetMyProduct"), connect.NewRequest(&pb.GetMyProductRequest{ProductId: uuid.UUID{1}.String()}))
 	if codeOf(err) != connect.CodePermissionDenied || len(r.m.calls) != 0 {
 		t.Fatalf("管理員：code=%v 呼叫=%v", codeOf(err), r.m.calls)
 	}
@@ -453,7 +475,7 @@ func TestDeclarationsMatchTheService(t *testing.T) {
 		t.Fatal("不存在的代行能力要不能啟動")
 	}
 	r := newRig(t)
-	if _, err := newApp(map[string]declaration{}, r.m, r.acting, &fakeRunner{}, &fakeIdem{}, characterize.Images(t), slog.New(slog.DiscardHandler)); err == nil {
+	if _, err := newApp(map[string]declaration{}, r.m, rpc.NewCaller(nil, r.acting), &fakeRunner{}, &fakeIdem{}, characterize.Images(t), slog.New(slog.DiscardHandler)); err == nil {
 		t.Fatal("空的宣告表要不能啟動")
 	}
 }
@@ -620,11 +642,11 @@ func TestPageTokenIsBoundToTheFilter(t *testing.T) {
 	if _, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{"7"}}, PageToken: searched.Msg.GetNextPageToken()})); codeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("搜尋的 token 不能拿去瀏覽：%v", err)
 	}
-	sellerFirst, err := r.app.ListMyProducts(signedIn(), connect.NewRequest(&pb.ListMyProductsRequest{}))
+	sellerFirst, err := r.app.ListMyProducts(declared(signedIn(), "ListMyProducts"), connect.NewRequest(&pb.ListMyProductsRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.app.ListMyProducts(signedIn(), connect.NewRequest(&pb.ListMyProductsRequest{PageToken: sellerFirst.Msg.GetNextPageToken(), Filter: &pb.MyProductFilter{Query: "別的"}})); codeOf(err) != connect.CodeInvalidArgument {
+	if _, err := r.app.ListMyProducts(declared(signedIn(), "ListMyProducts"), connect.NewRequest(&pb.ListMyProductsRequest{PageToken: sellerFirst.Msg.GetNextPageToken(), Filter: &pb.MyProductFilter{Query: "別的"}})); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("賣家清單的 token 換了篩選要被拒：%v", err)
 	}
 }
@@ -852,39 +874,39 @@ func TestSellerWriteRequestsAreCheckedAtTheDoor(t *testing.T) {
 		field string
 	}{
 		{"建立缺 request_id", func() error {
-			_, e := r.app.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{Product: sampleInput()}))
+			_, e := r.app.CreateProduct(declared(ctx, "CreateProduct"), connect.NewRequest(&pb.CreateProductRequest{Product: sampleInput()}))
 			return e
 		}, "request_id"},
 		{"建立的 request_id 不是 v4", func() error {
-			_, e := r.app.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{Product: sampleInput(), RequestId: uuid.NewV7().String()}))
+			_, e := r.app.CreateProduct(declared(ctx, "CreateProduct"), connect.NewRequest(&pb.CreateProductRequest{Product: sampleInput(), RequestId: uuid.NewV7().String()}))
 			return e
 		}, "request_id"},
 		{"建立缺 product", func() error {
-			_, e := r.app.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: validRequestID()}))
+			_, e := r.app.CreateProduct(declared(ctx, "CreateProduct"), connect.NewRequest(&pb.CreateProductRequest{RequestId: validRequestID()}))
 			return e
 		}, "product"},
 		{"修改缺 etag", func() error {
-			_, e := r.app.UpdateProduct(ctx, connect.NewRequest(&pb.UpdateProductRequest{RequestId: validRequestID(), ProductId: id, Product: sampleInput()}))
+			_, e := r.app.UpdateProduct(declared(ctx, "UpdateProduct"), connect.NewRequest(&pb.UpdateProductRequest{RequestId: validRequestID(), ProductId: id, Product: sampleInput()}))
 			return e
 		}, "etag"},
 		{"切換狀態缺 etag", func() error {
-			_, e := r.app.SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{RequestId: validRequestID(), ProductId: id, Status: pb.ProductStatus_PRODUCT_STATUS_ACTIVE}))
+			_, e := r.app.SetProductStatus(declared(ctx, "SetProductStatus"), connect.NewRequest(&pb.SetProductStatusRequest{RequestId: validRequestID(), ProductId: id, Status: pb.ProductStatus_PRODUCT_STATUS_ACTIVE}))
 			return e
 		}, "etag"},
 		{"切換狀態是 UNSPECIFIED", func() error {
-			_, e := r.app.SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{RequestId: validRequestID(), ProductId: id, Etag: "3"}))
+			_, e := r.app.SetProductStatus(declared(ctx, "SetProductStatus"), connect.NewRequest(&pb.SetProductStatusRequest{RequestId: validRequestID(), ProductId: id, Etag: "3"}))
 			return e
 		}, "status"},
 		{"調整量為 0", func() error {
-			_, e := r.app.AdjustStock(ctx, connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, RequestId: validRequestID()}))
+			_, e := r.app.AdjustStock(declared(ctx, "AdjustStock"), connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, RequestId: validRequestID()}))
 			return e
 		}, "delta"},
 		{"調整缺 request_id", func() error {
-			_, e := r.app.AdjustStock(ctx, connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: 1}))
+			_, e := r.app.AdjustStock(declared(ctx, "AdjustStock"), connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: 1}))
 			return e
 		}, "request_id"},
 		{"設定的庫存為負", func() error {
-			_, e := r.app.SetStock(ctx, connect.NewRequest(&pb.SetStockRequest{SkuId: sku, Quantity: -1, RequestId: validRequestID()}))
+			_, e := r.app.SetStock(declared(ctx, "SetStock"), connect.NewRequest(&pb.SetStockRequest{SkuId: sku, Quantity: -1, RequestId: validRequestID()}))
 			return e
 		}, "quantity"},
 	}
@@ -895,7 +917,7 @@ func TestSellerWriteRequestsAreCheckedAtTheDoor(t *testing.T) {
 			t.Errorf("%s：code=%v 欄位=%v，預期 invalid_argument 指向 %s", c.name, codeOf(err), fields, c.field)
 		}
 	}
-	if _, err := r.app.UpdateProduct(ctx, connect.NewRequest(&pb.UpdateProductRequest{RequestId: validRequestID(), ProductId: id, Etag: "abc", Product: sampleInput()})); codeOf(err) != connect.CodeAborted {
+	if _, err := r.app.UpdateProduct(declared(ctx, "UpdateProduct"), connect.NewRequest(&pb.UpdateProductRequest{RequestId: validRequestID(), ProductId: id, Etag: "abc", Product: sampleInput()})); codeOf(err) != connect.CodeAborted {
 		t.Fatalf("亂寫的 etag：%v", err)
 	}
 	if len(r.m.calls) != 0 {
@@ -910,22 +932,22 @@ func TestEtagAndRequestIDReachTheModule(t *testing.T) {
 	ctx := signedIn()
 	id, sku := uuid.UUID{1}.String(), uuid.UUID{3}.String()
 	rid := validRequestID()
-	if _, err := r.app.UpdateProduct(ctx, connect.NewRequest(&pb.UpdateProductRequest{RequestId: validRequestID(), ProductId: id, Etag: catalog.Etag(41), Product: sampleInput()})); err != nil {
+	if _, err := r.app.UpdateProduct(declared(ctx, "UpdateProduct"), connect.NewRequest(&pb.UpdateProductRequest{RequestId: validRequestID(), ProductId: id, Etag: catalog.Etag(41), Product: sampleInput()})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.app.SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{RequestId: validRequestID(), ProductId: id, Etag: catalog.Etag(42), Status: pb.ProductStatus_PRODUCT_STATUS_ARCHIVED})); err != nil {
+	if _, err := r.app.SetProductStatus(declared(ctx, "SetProductStatus"), connect.NewRequest(&pb.SetProductStatusRequest{RequestId: validRequestID(), ProductId: id, Etag: catalog.Etag(42), Status: pb.ProductStatus_PRODUCT_STATUS_ARCHIVED})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.app.DeleteProduct(ctx, connect.NewRequest(&pb.DeleteProductRequest{RequestId: validRequestID(), ProductId: id, Etag: catalog.Etag(43)})); err != nil {
+	if _, err := r.app.DeleteProduct(declared(ctx, "DeleteProduct"), connect.NewRequest(&pb.DeleteProductRequest{RequestId: validRequestID(), ProductId: id, Etag: catalog.Etag(43)})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.app.DeleteProduct(ctx, connect.NewRequest(&pb.DeleteProductRequest{RequestId: validRequestID(), ProductId: id})); err != nil {
+	if _, err := r.app.DeleteProduct(declared(ctx, "DeleteProduct"), connect.NewRequest(&pb.DeleteProductRequest{RequestId: validRequestID(), ProductId: id})); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(r.m.versions, []int64{41, 42, 43, 0}) {
 		t.Fatalf("版本 = %v，預期 [41 42 43 0]（刪除不帶 etag 是 0 不比對）", r.m.versions)
 	}
-	if _, err := r.app.AdjustStock(ctx, connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: -2, RequestId: rid})); err != nil {
+	if _, err := r.app.AdjustStock(declared(ctx, "AdjustStock"), connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: -2, RequestId: rid})); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(r.m.deltas, []int32{-2}) {
@@ -939,11 +961,11 @@ func TestStockWritesRespondWithTheAppliedStateEvenWhenTheSkuIsGone(t *testing.T)
 	r.m.sku = catalog.SkuState{Sku: catalog.Sku{ID: uuid.UUID{3}, Price: 100, Currency: "TWD", StockQty: 7}, Availability: catalog.AvailabilityDiscontinued}
 	ctx := signedIn()
 	sku := uuid.UUID{3}.String()
-	adj, err := r.app.AdjustStock(ctx, connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: 2, RequestId: validRequestID()}))
+	adj, err := r.app.AdjustStock(declared(ctx, "AdjustStock"), connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: 2, RequestId: validRequestID()}))
 	if err != nil || adj.Msg.GetSku().GetStockQty() != 7 || adj.Msg.GetSku().GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED {
 		t.Fatalf("AdjustStock = %v, %v", adj, err)
 	}
-	set, err := r.app.SetStock(ctx, connect.NewRequest(&pb.SetStockRequest{SkuId: sku, Quantity: 7, ExpectedQuantity: 5, RequestId: validRequestID()}))
+	set, err := r.app.SetStock(declared(ctx, "SetStock"), connect.NewRequest(&pb.SetStockRequest{SkuId: sku, Quantity: 7, ExpectedQuantity: 5, RequestId: validRequestID()}))
 	if err != nil || set.Msg.GetSku().GetStockQty() != 7 {
 		t.Fatalf("SetStock = %v, %v", set, err)
 	}

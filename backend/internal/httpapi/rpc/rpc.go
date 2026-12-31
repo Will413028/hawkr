@@ -142,14 +142,7 @@ func RequireAdmin(ctx context.Context) (int64, error) {
 	return p.ID, nil
 }
 
-func AccountBuyerID(ctx context.Context, buyers BuyerLookup) (int64, error) {
-	p, err := RequireAccount(ctx)
-	if err != nil {
-		return 0, err
-	}
-	id, err := buyers.CurrentBuyerID(ctx, p.ID)
-	if err != nil {
-		return 0, BuyerInvariant(p.ID, err)
-	}
-	return id, nil
+func BackOffice(ctx context.Context) bool {
+	p, ok := PrincipalFrom(ctx)
+	return ok && p.Kind != identity.PrincipalAccount
 }

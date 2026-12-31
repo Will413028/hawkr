@@ -27,7 +27,7 @@ func storeAmount(storeID string, amount *moneypb.Money) *pb.CheckoutStoreAmount 
 func TestListMyVouchersPassesEveryStoreToTheModuleSortedByStore(t *testing.T) {
 	r := newRig(t)
 	co := storesCheckout(storeAmount("12", twd(200)), storeAmount("11", twd(300)))
-	if _, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co})); err != nil {
+	if _, err := r.app.ListMyVouchers(declared(signedIn(), "ListMyVouchers"), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co})); err != nil {
 		t.Fatal(err)
 	}
 	want := []coupon.StoreAmount{{StoreID: 11, Amount: 300}, {StoreID: 12, Amount: 200}}
@@ -53,7 +53,7 @@ func TestListMyVouchersRejectsBadStoreLists(t *testing.T) {
 		"金額是零":   {storesCheckout(storeAmount("11", twd(1)), storeAmount("12", twd(0))), "checkout.stores[1].order_amount"},
 	} {
 		r := newRig(t)
-		_, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: c.co}))
+		_, err := r.app.ListMyVouchers(declared(signedIn(), "ListMyVouchers"), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: c.co}))
 		_, fields := reasonAndFields(err)
 		if codeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fields, []string{c.field}) || len(r.module.calls) != 0 {
 			t.Errorf("%s：code=%v fields=%v calls=%v", name, codeOf(err), fields, r.module.calls)
@@ -68,7 +68,7 @@ func TestListMyVouchersPageTokenBindsTheWholeStoreListRegardlessOfOrder(t *testi
 		Next:     &coupon.Cursor{At: now, ID: voucherA},
 	}
 	list := func(token string, co *pb.Checkout) (string, error) {
-		res, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co, PageToken: token}))
+		res, err := r.app.ListMyVouchers(declared(signedIn(), "ListMyVouchers"), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co, PageToken: token}))
 		if err != nil {
 			return "", err
 		}

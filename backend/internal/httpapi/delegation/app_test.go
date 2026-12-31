@@ -2,6 +2,7 @@ package delegation
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 	"uuid"
@@ -9,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	dpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1alpha1/delegationv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -38,14 +40,28 @@ func (s fakeStores) ActingStore(_ context.Context, accountID int64, _ seller.Cap
 	return seller.Store{StoreID: s[accountID]}, nil
 }
 
+func (s fakeStores) CurrentStore(context.Context, int64) (seller.Store, error) {
+	return seller.Store{}, errors.New("紀錄要以能力取店家")
+}
+
+var testAccess = map[string]rpc.Access{
+	delegationv1alpha1connect.DelegationAppServiceListMyDelegationSessionsProcedure: {Identities: rpc.CallerStore, EntryCapability: seller.CapAccountSelfRead},
+	delegationv1alpha1connect.DelegationAppServiceListMyDelegationActionsProcedure:  {Identities: rpc.CallerStore, EntryCapability: seller.CapAccountSelfRead},
+}
+
+func declaredActivity(ctx context.Context, method string) context.Context {
+	procedure := "/hawkr.delegation.v1alpha1.DelegationAppService/" + method
+	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
+}
+
 func TestActivityIsScopedToTheCallersOwnStore(t *testing.T) {
 	m := &fakeActivity{}
-	h := NewApp(m, fakeStores{5: 77, 6: 88})
+	h := NewApp(m, rpc.NewCaller(nil, fakeStores{5: 77, 6: 88}))
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
-	if _, err := h.ListMyDelegationSessions(ctx, connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{})); err != nil {
+	if _, err := h.ListMyDelegationSessions(declaredActivity(ctx, "ListMyDelegationSessions"), connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.ListMyDelegationActions(ctx, connect.NewRequest(&dpb.ListMyDelegationActionsRequest{SessionId: "0196a2b0-0000-7000-8000-000000000009"})); err != nil {
+	if _, err := h.ListMyDelegationActions(declaredActivity(ctx, "ListMyDelegationActions"), connect.NewRequest(&dpb.ListMyDelegationActionsRequest{SessionId: "0196a2b0-0000-7000-8000-000000000009"})); err != nil {
 		t.Fatal(err)
 	}
 	if len(m.sessionStores) != 1 || m.sessionStores[0] != 77 || len(m.actionStores) != 1 || m.actionStores[0] != 77 {
@@ -58,29 +74,29 @@ func TestActivityTokenOfAnotherStoreIsRefused(t *testing.T) {
 		Sessions: []moddelegation.SellerSession{{ID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009")}},
 		Next:     &moddelegation.PageKey{CreatedAt: time.Unix(1_800_000_000, 0).UTC(), ID: "0196a2b0-0000-7000-8000-000000000009"},
 	}}
-	h := NewApp(m, fakeStores{5: 77, 6: 88})
+	h := NewApp(m, rpc.NewCaller(nil, fakeStores{5: 77, 6: 88}))
 	mine := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
 	theirs := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 6})
-	first, err := h.ListMyDelegationSessions(mine, connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{}))
+	first, err := h.ListMyDelegationSessions(declaredActivity(mine, "ListMyDelegationSessions"), connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{}))
 	if err != nil || first.Msg.GetNextPageToken() == "" {
 		t.Fatalf("= %+v, %v", first, err)
 	}
-	if _, err := h.ListMyDelegationSessions(theirs, connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{PageToken: first.Msg.GetNextPageToken()})); err == nil {
+	if _, err := h.ListMyDelegationSessions(declaredActivity(theirs, "ListMyDelegationSessions"), connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{PageToken: first.Msg.GetNextPageToken()})); err == nil {
 		t.Fatal("別家店的 page token 要被拒絕")
 	}
 }
 
 func TestActivityRefusesAdminsAndAnonymousCallers(t *testing.T) {
 	m := &fakeActivity{}
-	h := NewApp(m, fakeStores{5: 77})
+	h := NewApp(m, rpc.NewCaller(nil, fakeStores{5: 77}))
 	admin := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 5})
-	if _, err := h.ListMyDelegationSessions(admin, connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{})); connect.CodeOf(rpc.ConnectError(admin, err)) != connect.CodePermissionDenied {
+	if _, err := h.ListMyDelegationSessions(declaredActivity(admin, "ListMyDelegationSessions"), connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{})); connect.CodeOf(rpc.ConnectError(admin, err)) != connect.CodePermissionDenied {
 		t.Fatalf("管理員（含代行的操作者）不能讀：%v", err)
 	}
-	if _, err := h.ListMyDelegationActions(admin, connect.NewRequest(&dpb.ListMyDelegationActionsRequest{SessionId: "1"})); connect.CodeOf(rpc.ConnectError(admin, err)) != connect.CodePermissionDenied {
+	if _, err := h.ListMyDelegationActions(declaredActivity(admin, "ListMyDelegationActions"), connect.NewRequest(&dpb.ListMyDelegationActionsRequest{SessionId: "1"})); connect.CodeOf(rpc.ConnectError(admin, err)) != connect.CodePermissionDenied {
 		t.Fatalf("管理員不能讀動作：%v", err)
 	}
-	if _, err := h.ListMyDelegationSessions(context.Background(), connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{})); err == nil {
+	if _, err := h.ListMyDelegationSessions(declaredActivity(context.Background(), "ListMyDelegationSessions"), connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{})); err == nil {
 		t.Fatal("沒有呼叫者要被拒絕")
 	}
 	if len(m.sessionStores)+len(m.actionStores) != 0 {
@@ -138,9 +154,9 @@ func TestSellerSessionsCarryTheRetentionFlagAndDays(t *testing.T) {
 		Sessions:           []moddelegation.SellerSession{{ID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000001"), RecordsExpired: true}, {ID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000002")}},
 		AuditRetentionDays: 730,
 	}}
-	h := NewApp(m, fakeStores{5: 77})
+	h := NewApp(m, rpc.NewCaller(nil, fakeStores{5: 77}))
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
-	res, err := h.ListMyDelegationSessions(ctx, connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{}))
+	res, err := h.ListMyDelegationSessions(declaredActivity(ctx, "ListMyDelegationSessions"), connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}

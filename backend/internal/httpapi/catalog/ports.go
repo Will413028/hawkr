@@ -54,7 +54,3 @@ type AdminModule interface {
 type StoreSource interface {
 	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
 }
-
-type ActingStores interface {
-	ActingStore(ctx context.Context, accountID int64, c seller.Capability) (seller.Store, error)
-}

@@ -166,8 +166,8 @@
    "id": "monolith-single-read-drops-the-resource-id-catalog",
    "stack": "go",
    "file": "backend/internal/httpapi/catalog/seller.go",
-   "old": "SellerCatalogAppServiceGetMyProductProcedure, id.String(), func",
-   "new": "SellerCatalogAppServiceGetMyProductProcedure, \"\", func",
+   "old": "h.read(ctx, id.String(), func",
+   "new": "h.read(ctx, \"\", func",
    "test": "internal/httpapi/catalog ^TestSingleReadPassesTheProductIDAndListsPassNone$",
    "why": "a delegated product detail read is audited without the product id"
   },

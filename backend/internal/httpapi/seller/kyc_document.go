@@ -2,13 +2,15 @@ package seller
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
 
+	"connectrpc.com/connect"
+
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/adminfile"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
@@ -23,19 +25,20 @@ type OwnDocumentModule interface {
 }
 
 type OwnDocuments struct {
-	m   OwnDocumentModule
-	log *slog.Logger
+	m      OwnDocumentModule
+	caller rpc.Caller
+	log    *slog.Logger
 }
 
-func NewOwnDocuments(m OwnDocumentModule, log *slog.Logger) *OwnDocuments {
+func NewOwnDocuments(m OwnDocumentModule, caller rpc.Caller, log *slog.Logger) *OwnDocuments {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &OwnDocuments{m: m, log: log}
+	return &OwnDocuments{m: m, caller: caller, log: log}
 }
 
 func (h *OwnDocuments) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	accountID, ok := accountFile(w, r)
+	accountID, ok := h.accountFile(w, r)
 	if !ok {
 		return
 	}
@@ -52,16 +55,20 @@ func (h *OwnDocuments) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	adminfile.Write(w, r, h.log, adminfile.Content(content))
 }
 
-func accountFile(w http.ResponseWriter, r *http.Request) (int64, bool) {
+func (h *OwnDocuments) accountFile(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	p, ok := rpc.PrincipalFrom(r.Context())
+	p, err := h.caller.Account(r.Context())
 	switch {
-	case !ok:
+	case errors.Is(err, rpc.ErrNoPrincipal):
 		http.Error(w, "unauthenticated", http.StatusUnauthorized)
 		return 0, false
-	case p.Kind != identity.PrincipalAccount:
+	case err != nil && rpc.ConnectError(r.Context(), err).Code() == connect.CodePermissionDenied:
 		http.Error(w, "forbidden", http.StatusForbidden)
+		return 0, false
+	case err != nil:
+		h.log.ErrorContext(r.Context(), "賣家自己的 KYC 證件：解析呼叫者失敗", "error", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return 0, false
 	}
 	return p.ID, true

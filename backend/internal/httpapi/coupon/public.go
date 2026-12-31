@@ -11,34 +11,32 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1/couponv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 )
 
 type Public struct{ app *App }
 
 var _ couponv1alpha1connect.CouponPublicServiceHandler = (*Public)(nil)
 
-func NewPublic(m Module, buyers Buyers, stores Stores, spending Spending, images rpc.Images, log *slog.Logger) (*Public, error) {
+func NewPublic(m Module, caller rpc.Caller, stores Stores, spending Spending, images rpc.Images, log *slog.Logger) (*Public, error) {
 	switch {
 	case log == nil:
 		return nil, fmt.Errorf("httpapi/coupon：需要 logger")
 	case m == nil:
 		return nil, fmt.Errorf("httpapi/coupon：需要 coupon 模組")
-	case buyers == nil:
-		return nil, fmt.Errorf("httpapi/coupon：需要 Buyers")
 	case stores == nil:
 		return nil, fmt.Errorf("httpapi/coupon：需要 Stores")
 	case spending == nil:
 		return nil, fmt.Errorf("httpapi/coupon：需要 Spending")
 	}
-	return &Public{app: &App{module: m, buyers: buyers, stores: stores, spending: spending, images: images, log: log, reasonOf: coupon.ReasonOf}}, nil
+	return &Public{app: &App{module: m, caller: caller, stores: stores, spending: spending, images: images, log: log, reasonOf: coupon.ReasonOf}}, nil
 }
 
 func (h *Public) viewerBuyerID(ctx context.Context) (int64, error) {
-	if p, ok := rpc.PrincipalFrom(ctx); !ok || p.Kind != identity.PrincipalAccount {
-		return 0, nil
+	p, ok, err := h.app.caller.Viewer(ctx)
+	if err != nil || !ok {
+		return 0, err
 	}
-	return h.app.buyerID(ctx)
+	return h.app.caller.BuyerOf(ctx, p.ID)
 }
 
 func (h *Public) ListClaimableCampaigns(ctx context.Context, req *connect.Request[pb.ListClaimableCampaignsRequest]) (*connect.Response[pb.ListClaimableCampaignsResponse], error) {

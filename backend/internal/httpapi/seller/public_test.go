@@ -64,6 +64,10 @@ func (f *fakePublic) StoreCards(_ context.Context, ids []int64) ([]model.StoreCa
 	return f.cards, nil
 }
 
+func (f *fakePublic) ActingStore(context.Context, int64, model.Capability) (model.Store, error) {
+	return model.Store{}, errors.New("瀏覽紀錄不能以能力取店家")
+}
+
 func (f *fakePublic) CurrentStore(context.Context, int64) (model.Store, error) {
 	if f.ownerErr != nil {
 		return model.Store{}, f.ownerErr
@@ -299,7 +303,7 @@ func TestRecordProductViewPassesTheViewerAndSkipsBackOfficeIdentities(t *testing
 			h := newPublic(t, m, fakeFollowerCounts{}, fakeRatings{})
 			req := connect.NewRequest(&pb.RecordProductViewRequest{ProductId: product})
 			req.Header().Set("User-Agent", "agent/1")
-			if _, err := h.RecordProductView(c.ctx, req); err != nil {
+			if _, err := h.RecordProductView(declaredView(c.ctx), req); err != nil {
 				t.Fatal(err)
 			}
 			if !slices.Equal(m.viewers, c.want) || (len(c.want) == 1 && m.viewed[0] != uuid.MustParse(product)) {
@@ -312,7 +316,7 @@ func TestRecordProductViewPassesTheViewerAndSkipsBackOfficeIdentities(t *testing
 func TestRecordProductViewReportsAFailedOwnerLookupWithoutCounting(t *testing.T) {
 	m := &fakePublic{ownerErr: errors.New("db down")}
 	h := newPublic(t, m, fakeFollowerCounts{}, fakeRatings{})
-	if _, err := h.RecordProductView(viewCtx(true), connect.NewRequest(&pb.RecordProductViewRequest{ProductId: "0190a000-0000-7000-8000-00000000002a"})); err == nil {
+	if _, err := h.RecordProductView(declaredView(viewCtx(true)), connect.NewRequest(&pb.RecordProductViewRequest{ProductId: "0190a000-0000-7000-8000-00000000002a"})); err == nil {
 		t.Fatal("owner lookup failure must be reported")
 	}
 	if len(m.viewed) != 0 {
@@ -324,14 +328,14 @@ func TestRecordProductViewRejectsABadIDAndReportsWriteFailures(t *testing.T) {
 	m := &fakePublic{viewErr: errors.New("db down")}
 	h := newPublic(t, m, fakeFollowerCounts{}, fakeRatings{})
 	for _, bad := range []string{"", "x", "0", "-1", "42", "00000000000000000000000000000001"} {
-		if _, err := h.RecordProductView(viewCtx(false), connect.NewRequest(&pb.RecordProductViewRequest{ProductId: bad})); !isInvalidArgument(err) && apperr.KindOf(err) != apperr.KindInvalidInput {
+		if _, err := h.RecordProductView(declaredView(viewCtx(false)), connect.NewRequest(&pb.RecordProductViewRequest{ProductId: bad})); !isInvalidArgument(err) && apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("product_id %q err=%v", bad, err)
 		}
 	}
 	if len(m.viewed) != 0 {
 		t.Fatalf("不合法的 id 不該寫入：%v", m.viewed)
 	}
-	if _, err := h.RecordProductView(viewCtx(false), connect.NewRequest(&pb.RecordProductViewRequest{ProductId: "0190a000-0000-7000-8000-000000000005"})); err == nil {
+	if _, err := h.RecordProductView(declaredView(viewCtx(false)), connect.NewRequest(&pb.RecordProductViewRequest{ProductId: "0190a000-0000-7000-8000-000000000005"})); err == nil {
 		t.Fatal("寫入失敗要回錯誤")
 	}
 }
@@ -384,7 +388,7 @@ func TestGetStoreStatsAreReadInParallelEachUnderItsOwnBudget(t *testing.T) {
 }
 
 func TestGetSellerAgreementsReturnsTheCurrentVersionsInProtoOrder(t *testing.T) {
-	h, err := NewPublic(&fakePublic{}, &fakePublic{}, testStats(fakeFollowerCounts{}, fakeRatings{}), rpc.Images{}, mustWebOrigin(t))
+	h, err := NewPublic(&fakePublic{}, rpc.Caller{}, &fakePublic{}, testStats(fakeFollowerCounts{}, fakeRatings{}), rpc.Images{}, mustWebOrigin(t))
 	if err != nil {
 		t.Fatal(err)
 	}

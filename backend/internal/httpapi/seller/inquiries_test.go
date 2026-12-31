@@ -86,25 +86,25 @@ func TestInquiryMethodsScopeByTheCallingAccount(t *testing.T) {
 	}}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	ctx := accountContext(7)
-	list, err := h.ListMyInquiries(ctx, connect.NewRequest(&pb.ListMyInquiriesRequest{PageSize: 5, State: pb.InquiryState_INQUIRY_STATE_OPEN}))
+	list, err := h.ListMyInquiries(declared(ctx, "ListMyInquiries"), connect.NewRequest(&pb.ListMyInquiriesRequest{PageSize: 5, State: pb.InquiryState_INQUIRY_STATE_OPEN}))
 	if err != nil || len(list.Msg.GetInquiries()) != 1 || list.Msg.GetPendingReplyCount() != 3 || m.inquiryListIn.AccountID != 7 || m.inquiryListIn.PageSize != 5 ||
 		m.inquiryListIn.State == nil || *m.inquiryListIn.State != moderation.InquiryStateOpen || list.Msg.GetNextPageToken() == "" {
 		t.Fatalf("resp=%v err=%v input=%+v", list, err, m.inquiryListIn)
 	}
 	next := &pb.ListMyInquiriesRequest{PageToken: list.Msg.GetNextPageToken(), State: pb.InquiryState_INQUIRY_STATE_OPEN}
-	if _, err := h.ListMyInquiries(ctx, connect.NewRequest(next)); err != nil || m.inquiryListIn.After == nil || m.inquiryListIn.After.ID != v.ID {
+	if _, err := h.ListMyInquiries(declared(ctx, "ListMyInquiries"), connect.NewRequest(next)); err != nil || m.inquiryListIn.After == nil || m.inquiryListIn.After.ID != v.ID {
 		t.Fatalf("err=%v input=%+v", err, m.inquiryListIn)
 	}
-	if _, err := h.ListMyInquiries(accountContext(8), connect.NewRequest(next)); err == nil {
+	if _, err := h.ListMyInquiries(declared(accountContext(8), "ListMyInquiries"), connect.NewRequest(next)); err == nil {
 		t.Fatal("別的帳號的 page token 被接受")
 	}
-	if _, err := h.ListMyInquiries(ctx, connect.NewRequest(&pb.ListMyInquiriesRequest{PageToken: list.Msg.GetNextPageToken()})); err == nil {
+	if _, err := h.ListMyInquiries(declared(ctx, "ListMyInquiries"), connect.NewRequest(&pb.ListMyInquiriesRequest{PageToken: list.Msg.GetNextPageToken()})); err == nil {
 		t.Fatal("換了篩選仍接受上一組的 page token")
 	}
-	if _, err := h.GetMyInquiry(ctx, connect.NewRequest(&pb.GetMyInquiryRequest{InquiryId: v.ID.String()})); err != nil || m.getAccount != 7 || m.getID != v.ID {
+	if _, err := h.GetMyInquiry(declared(ctx, "GetMyInquiry"), connect.NewRequest(&pb.GetMyInquiryRequest{InquiryId: v.ID.String()})); err != nil || m.getAccount != 7 || m.getID != v.ID {
 		t.Fatalf("err=%v account=%d id=%v", err, m.getAccount, m.getID)
 	}
-	resp, err := h.ReplyToInquiry(ctx, connect.NewRequest(&pb.ReplyToInquiryRequest{InquiryId: v.ID.String(), Body: "回覆", EvidenceStagedTokens: []string{"t1"}}))
+	resp, err := h.ReplyToInquiry(declared(ctx, "ReplyToInquiry"), connect.NewRequest(&pb.ReplyToInquiryRequest{InquiryId: v.ID.String(), Body: "回覆", EvidenceStagedTokens: []string{"t1"}}))
 	if err != nil || resp.Msg.GetInquiry().GetId() != v.ID.String() {
 		t.Fatalf("resp=%v err=%v", resp, err)
 	}
@@ -118,20 +118,20 @@ func TestInquiryMethodsRejectMalformedIDsAndMissingPrincipals(t *testing.T) {
 	m := &kycModule{inquiry: sellerInquiryFixture()}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	ctx := accountContext(7)
-	if _, err := h.GetMyInquiry(ctx, connect.NewRequest(&pb.GetMyInquiryRequest{InquiryId: "x"})); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := h.GetMyInquiry(declared(ctx, "GetMyInquiry"), connect.NewRequest(&pb.GetMyInquiryRequest{InquiryId: "x"})); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("err=%v", err)
 	}
-	if _, err := h.ReplyToInquiry(ctx, connect.NewRequest(&pb.ReplyToInquiryRequest{InquiryId: "x", Body: "a"})); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := h.ReplyToInquiry(declared(ctx, "ReplyToInquiry"), connect.NewRequest(&pb.ReplyToInquiryRequest{InquiryId: "x", Body: "a"})); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("err=%v", err)
 	}
 	bg := t.Context()
-	if _, err := h.ListMyInquiries(bg, connect.NewRequest(&pb.ListMyInquiriesRequest{})); err == nil {
+	if _, err := h.ListMyInquiries(declared(bg, "ListMyInquiries"), connect.NewRequest(&pb.ListMyInquiriesRequest{})); err == nil {
 		t.Fatal("沒有登入的呼叫者被接受")
 	}
-	if _, err := h.GetMyInquiry(bg, connect.NewRequest(&pb.GetMyInquiryRequest{InquiryId: inquiryID.String()})); err == nil {
+	if _, err := h.GetMyInquiry(declared(bg, "GetMyInquiry"), connect.NewRequest(&pb.GetMyInquiryRequest{InquiryId: inquiryID.String()})); err == nil {
 		t.Fatal("沒有登入的呼叫者被接受")
 	}
-	if _, err := h.ReplyToInquiry(bg, connect.NewRequest(&pb.ReplyToInquiryRequest{InquiryId: inquiryID.String(), Body: "a"})); err == nil {
+	if _, err := h.ReplyToInquiry(declared(bg, "ReplyToInquiry"), connect.NewRequest(&pb.ReplyToInquiryRequest{InquiryId: inquiryID.String(), Body: "a"})); err == nil {
 		t.Fatal("沒有登入的呼叫者被接受")
 	}
 }

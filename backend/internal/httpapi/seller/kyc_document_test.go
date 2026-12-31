@@ -32,9 +32,9 @@ func (d *ownDocModule) ReadOwnKYCDocument(_ context.Context, in model.ReadOwnKYC
 
 func serveOwnDocument(m *ownDocModule, log *slog.Logger, ctx context.Context, path string) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
-	mux.Handle(OwnDocumentRoute, NewOwnDocuments(m, log))
+	mux.Handle(OwnDocumentRoute, NewOwnDocuments(m, rpc.Caller{}, log))
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil))
+	mux.ServeHTTP(rec, httptest.NewRequestWithContext(rpc.WithAccess(ctx, OwnDocumentRoute, rpc.Access{Identities: rpc.CallerAccount}), http.MethodGet, path, nil))
 	return rec
 }
 

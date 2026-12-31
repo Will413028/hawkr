@@ -16,6 +16,7 @@ import (
 	moneypb "google.golang.org/genproto/googleapis/type/money"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1/procurementv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -80,6 +81,25 @@ func (f fakeStores) CurrentStore(_ context.Context, accountID int64) (seller.Sto
 	return seller.Store{StoreID: callerStore}, nil
 }
 
+func (f fakeStores) ActingStore(context.Context, int64, seller.Capability) (seller.Store, error) {
+	return seller.Store{}, errors.New("這組方法只要求呼叫者有店家，不能要求能力")
+}
+
+func callerFor(stores fakeStores) rpc.Caller { return rpc.NewCaller(nil, stores) }
+
+var testAccess = map[string]rpc.Access{
+	procurementv1alpha1connect.SellerProcurementAppServiceListSellerPublicationsProcedure: {Identities: rpc.CallerStore},
+	procurementv1alpha1connect.SellerProcurementAppServiceGetSellerPublicationProcedure:   {Identities: rpc.CallerStore},
+	procurementv1alpha1connect.SellerProcurementAppServiceSubmitSellerResponseProcedure:   {Identities: rpc.CallerStore},
+	procurementv1alpha1connect.SellerProcurementAppServiceWithdrawSellerResponseProcedure: {Identities: rpc.CallerStore},
+	procurementv1alpha1connect.SellerProcurementAppServiceDeclineRfqPublicationProcedure:  {Identities: rpc.CallerStore},
+}
+
+func declared(ctx context.Context, method string) context.Context {
+	procedure := "/hawkr.procurement.v1alpha1.SellerProcurementAppService/" + method
+	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
+}
+
 func signedIn() context.Context {
 	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: callerAccount})
 }
@@ -87,7 +107,7 @@ func signedIn() context.Context {
 func newTestApp(t *testing.T, own bool) (*App, *fakeModule) {
 	t.Helper()
 	m := &fakeModule{}
-	app, err := NewApp(m, fakeStores{own: own}, rpc.Images{}, slog.New(slog.DiscardHandler))
+	app, err := NewApp(m, callerFor(fakeStores{own: own}), rpc.Images{}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +128,7 @@ func TestDeclarationsMustMatchTheServiceExactly(t *testing.T) {
 				short[k] = v
 			}
 		}
-		if _, err := newApp(short, &fakeModule{}, fakeStores{}, slog.New(slog.DiscardHandler)); err == nil {
+		if _, err := newApp(short, &fakeModule{}, callerFor(fakeStores{}), slog.New(slog.DiscardHandler)); err == nil {
 			t.Errorf("少了 %s 的宣告仍能啟動", proc)
 		}
 	}
@@ -116,14 +136,14 @@ func TestDeclarationsMustMatchTheServiceExactly(t *testing.T) {
 	for k, v := range declarations {
 		extra[k] = v
 	}
-	if _, err := newApp(extra, &fakeModule{}, fakeStores{}, slog.New(slog.DiscardHandler)); err == nil {
+	if _, err := newApp(extra, &fakeModule{}, callerFor(fakeStores{}), slog.New(slog.DiscardHandler)); err == nil {
 		t.Error("多出的宣告仍能啟動")
 	}
 	bad := map[string]seller.Capability{}
 	for k := range declarations {
 		bad[k] = seller.Capability("CAP_NOPE")
 	}
-	if _, err := newApp(bad, &fakeModule{}, fakeStores{}, slog.New(slog.DiscardHandler)); err == nil {
+	if _, err := newApp(bad, &fakeModule{}, callerFor(fakeStores{}), slog.New(slog.DiscardHandler)); err == nil {
 		t.Error("不存在的能力仍能啟動")
 	}
 }
@@ -157,18 +177,18 @@ func TestSubmitPassesTheDerivedStoreAndTheWholeQuote(t *testing.T) {
 	req := &pb.SubmitSellerResponseRequest{
 		PublicationId: uuid.NewV7().String(), ClientRequestId: "", ExpectedPublicationVersion: "1", ExpectedSellerFacingPayloadHash: "h", ExpectedSellerResponseVersion: "2", Quote: wireQuote(),
 	}
-	if _, err := app.SubmitSellerResponse(signedIn(), connect.NewRequest(req)); err == nil || len(m.calls) != 0 {
+	if _, err := app.SubmitSellerResponse(declared(signedIn(), "SubmitSellerResponse"), connect.NewRequest(req)); err == nil || len(m.calls) != 0 {
 		t.Fatalf("沒有冪等鍵要在到模組之前被擋：%v、呼叫 %v", err, m.calls)
 	}
 	req.ClientRequestId = "not-a-uuid"
-	if _, err := app.SubmitSellerResponse(signedIn(), connect.NewRequest(req)); err == nil || len(m.calls) != 0 {
+	if _, err := app.SubmitSellerResponse(declared(signedIn(), "SubmitSellerResponse"), connect.NewRequest(req)); err == nil || len(m.calls) != 0 {
 		t.Fatalf("格式不對的冪等鍵要被擋：%v", err)
 	}
 	req.ClientRequestId = cid.String()
 	m.result = procurement.SellerResponseVersion{ResponseID: uuid.NewV7(), Version: 3, Status: procurement.ResponseActive, Replayed: true, Quote: procurement.SellerQuote{
 		ResponseType: "MANUAL_QUOTE", Currency: "TWD", ValidUntil: at,
 	}}
-	resp, err := app.SubmitSellerResponse(signedIn(), connect.NewRequest(req))
+	resp, err := app.SubmitSellerResponse(declared(signedIn(), "SubmitSellerResponse"), connect.NewRequest(req))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +210,7 @@ func TestSubmitPassesTheDerivedStoreAndTheWholeQuote(t *testing.T) {
 
 func TestSubmitRequiresAQuote(t *testing.T) {
 	app, m := newTestApp(t, true)
-	_, err := app.SubmitSellerResponse(signedIn(), connect.NewRequest(&pb.SubmitSellerResponseRequest{PublicationId: uuid.NewV7().String(), ClientRequestId: goodID}))
+	_, err := app.SubmitSellerResponse(declared(signedIn(), "SubmitSellerResponse"), connect.NewRequest(&pb.SubmitSellerResponseRequest{PublicationId: uuid.NewV7().String(), ClientRequestId: goodID}))
 	if err == nil || len(m.calls) != 0 {
 		t.Fatalf("沒有 quote 要被擋：%v", err)
 	}
@@ -249,21 +269,21 @@ func TestReadModelsCarryTheOwnAcceptanceOnlyWhenPresent(t *testing.T) {
 func TestWithdrawDeclineAndReadsUseTheDerivedStore(t *testing.T) {
 	app, m := newTestApp(t, true)
 	pub, resp := uuid.NewV7().String(), uuid.NewV7().String()
-	w, err := app.WithdrawSellerResponse(signedIn(), connect.NewRequest(&pb.WithdrawSellerResponseRequest{
+	w, err := app.WithdrawSellerResponse(declared(signedIn(), "WithdrawSellerResponse"), connect.NewRequest(&pb.WithdrawSellerResponseRequest{
 		PublicationId: pub, SellerResponseId: resp, ExpectedSellerResponseVersion: "2", ReasonCode: "PRICE",
 	}))
 	if err != nil || m.withdraw[0] != "2" || m.withdraw[1] != "PRICE" || w.Msg.GetClosure().GetWithdrawnVersion() != "2" || w.Msg.GetClosure().GetWriteClosedTime() != nil {
 		t.Fatalf("撤回：%v、%v、%v", err, m.withdraw, w.Msg)
 	}
-	d, err := app.DeclineRfqPublication(signedIn(), connect.NewRequest(&pb.DeclineRfqPublicationRequest{PublicationId: pub, ReasonCode: "BUSY"}))
+	d, err := app.DeclineRfqPublication(declared(signedIn(), "DeclineRfqPublication"), connect.NewRequest(&pb.DeclineRfqPublicationRequest{PublicationId: pub, ReasonCode: "BUSY"}))
 	if err != nil || m.declined != "BUSY" || d.Msg.GetClosure().GetLatestVersion() != "" || d.Msg.GetClosure().GetWithdrawnVersion() != "" ||
 		d.Msg.GetClosure().GetWriteClosedReason() != pb.WriteClosedReason_WRITE_CLOSED_REASON_DECLINED || d.Msg.GetClosure().GetWriteClosedTime() == nil {
 		t.Fatalf("婉拒：%v、%v", err, d)
 	}
-	if _, err := app.WithdrawSellerResponse(signedIn(), connect.NewRequest(&pb.WithdrawSellerResponseRequest{PublicationId: "x", SellerResponseId: resp})); err == nil {
+	if _, err := app.WithdrawSellerResponse(declared(signedIn(), "WithdrawSellerResponse"), connect.NewRequest(&pb.WithdrawSellerResponseRequest{PublicationId: "x", SellerResponseId: resp})); err == nil {
 		t.Error("壞的 publication_id 要被擋")
 	}
-	if _, err := app.ListSellerPublications(signedIn(), connect.NewRequest(&pb.ListSellerPublicationsRequest{PageSize: 5})); err != nil || m.storeSeen != callerStore {
+	if _, err := app.ListSellerPublications(declared(signedIn(), "ListSellerPublications"), connect.NewRequest(&pb.ListSellerPublicationsRequest{PageSize: 5})); err != nil || m.storeSeen != callerStore {
 		t.Fatalf("列表：%v、店 %d", err, m.storeSeen)
 	}
 }
@@ -271,14 +291,14 @@ func TestWithdrawDeclineAndReadsUseTheDerivedStore(t *testing.T) {
 func TestNoStoreOrAdminNeverReachesTheModule(t *testing.T) {
 	app, m := newTestApp(t, false)
 	pub := uuid.NewV7().String()
-	if _, err := app.GetSellerPublication(signedIn(), connect.NewRequest(&pb.GetSellerPublicationRequest{PublicationId: pub})); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := app.GetSellerPublication(declared(signedIn(), "GetSellerPublication"), connect.NewRequest(&pb.GetSellerPublicationRequest{PublicationId: pub})); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("沒有店要回 NOT_FOUND：%v", err)
 	}
-	if _, err := app.DeclineRfqPublication(signedIn(), connect.NewRequest(&pb.DeclineRfqPublicationRequest{PublicationId: pub})); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := app.DeclineRfqPublication(declared(signedIn(), "DeclineRfqPublication"), connect.NewRequest(&pb.DeclineRfqPublicationRequest{PublicationId: pub})); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("沒有店要回 NOT_FOUND：%v", err)
 	}
 	admin := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 9})
-	if _, err := app.ListSellerPublications(admin, connect.NewRequest(&pb.ListSellerPublicationsRequest{})); err == nil {
+	if _, err := app.ListSellerPublications(declared(admin, "ListSellerPublications"), connect.NewRequest(&pb.ListSellerPublicationsRequest{})); err == nil {
 		t.Fatal("管理員不能呼叫")
 	}
 	if len(m.calls) != 0 {
@@ -319,11 +339,11 @@ func TestGetSellerPublicationReturnsReferenceImageURLsAndKeepsRemovedOnes(t *tes
 	m := &fakeModule{detail: &procurement.SellerPublicationDetail{Payload: procurement.SellerFacing{
 		Currency: "TWD", ReferenceImages: []procurement.ReferenceImage{{ID: uuid.NewV7(), ObjectKey: "public/a.jpg"}, {ID: uuid.NewV7()}},
 	}}}
-	app, err := NewApp(m, fakeStores{own: true}, images, slog.New(slog.DiscardHandler))
+	app, err := NewApp(m, callerFor(fakeStores{own: true}), images, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := app.GetSellerPublication(signedIn(), connect.NewRequest(&pb.GetSellerPublicationRequest{PublicationId: uuid.NewV7().String()}))
+	res, err := app.GetSellerPublication(declared(signedIn(), "GetSellerPublication"), connect.NewRequest(&pb.GetSellerPublicationRequest{PublicationId: uuid.NewV7().String()}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -170,7 +170,7 @@ func TestGetMyOnboardingMarksOnlyTheFailedSourceUnknown(t *testing.T) {
 func TestRefreshMyPaymentAccountSyncsTheCallersStore(t *testing.T) {
 	pay := &paymentModule{}
 	h := &App{m: &onboardingModule{}, shipping: &onboardingModule{}, payments: pay, log: quietLog}
-	if _, err := h.RefreshMyPaymentAccount(accountContext(7), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: "11"})); err != nil {
+	if _, err := h.RefreshMyPaymentAccount(declared(accountContext(7), "RefreshMyPaymentAccount"), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: "11"})); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(pay.syncedFor, []int64{11}) {
@@ -179,7 +179,7 @@ func TestRefreshMyPaymentAccountSyncsTheCallersStore(t *testing.T) {
 
 	pay = &paymentModule{syncErr: apperr.DeveloperOnly(apperr.KindUnavailable, "payment provider unavailable")}
 	h = &App{m: &onboardingModule{}, shipping: &onboardingModule{}, payments: pay, log: quietLog}
-	_, err := h.RefreshMyPaymentAccount(accountContext(7), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: "11"}))
+	_, err := h.RefreshMyPaymentAccount(declared(accountContext(7), "RefreshMyPaymentAccount"), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: "11"}))
 	if apperr.KindOf(err) != apperr.KindUnavailable || len(pay.syncedFor) != 1 {
 		t.Fatalf("重讀失敗要回 unavailable：err=%v，同步 %v", err, pay.syncedFor)
 	}

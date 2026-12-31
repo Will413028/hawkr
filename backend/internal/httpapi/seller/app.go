@@ -86,6 +86,7 @@ type ClosingOrders interface {
 }
 
 type App struct {
+	caller    rpc.Caller
 	m         Module
 	sanctions Sanctions
 	shipping  Shipping
@@ -122,7 +123,7 @@ var ErrBlockingRequired = errors.New("httpapi/seller：封鎖需要內容作者�
 
 var ErrLinksRequired = errors.New("httpapi/seller：需要內容快照連結目標是否還在的查詢來源（social 模組）")
 
-func NewApp(m Module, sanctions Sanctions, shipping Shipping, counts ProfileProductCounts, payments Payments, orders ClosingOrders, followers Followers, images rpc.Images, dash Dashboard, stats *StatsSource, links measurepb.ContentSource, web rpc.WebOrigin, blocking blocks.Sources, runner httpdelegation.Runner, idem rpc.IdempotencyStore, log *slog.Logger) (*App, error) {
+func NewApp(m Module, caller rpc.Caller, sanctions Sanctions, shipping Shipping, counts ProfileProductCounts, payments Payments, orders ClosingOrders, followers Followers, images rpc.Images, dash Dashboard, stats *StatsSource, links measurepb.ContentSource, web rpc.WebOrigin, blocking blocks.Sources, runner httpdelegation.Runner, idem rpc.IdempotencyStore, log *slog.Logger) (*App, error) {
 	if shipping == nil {
 		return nil, ErrShippingRequired
 	}
@@ -156,7 +157,7 @@ func NewApp(m Module, sanctions Sanctions, shipping Shipping, counts ProfileProd
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &App{m: m, sanctions: sanctions, shipping: shipping, counts: counts, payments: payments, orders: orders, followers: followers, blocking: blocking, images: images, dash: dash, stats: stats, links: links, web: web, runner: runner, idem: idem, log: log}, nil
+	return &App{m: m, caller: caller, sanctions: sanctions, shipping: shipping, counts: counts, payments: payments, orders: orders, followers: followers, blocking: blocking, images: images, dash: dash, stats: stats, links: links, web: web, runner: runner, idem: idem, log: log}, nil
 }
 
 func deref(s *string) string {
@@ -215,9 +216,9 @@ func (h *App) toStore(s model.Store) *pb.Store {
 }
 
 func (h *App) ApplyStore(ctx context.Context, req *connect.Request[pb.ApplyStoreRequest]) (*connect.Response[pb.ApplyStoreResponse], error) {
-	p, ok := rpc.PrincipalFrom(ctx)
-	if !ok {
-		return nil, errNoPrincipal
+	p, err := h.caller.Account(ctx)
+	if err != nil {
+		return nil, err
 	}
 	msg := req.Msg
 	var address *postaladdr.Address
@@ -238,9 +239,9 @@ func (h *App) ApplyStore(ctx context.Context, req *connect.Request[pb.ApplyStore
 }
 
 func (h *App) GetMyStoreOpening(ctx context.Context, _ *connect.Request[pb.GetMyStoreOpeningRequest]) (*connect.Response[pb.GetMyStoreOpeningResponse], error) {
-	p, ok := rpc.PrincipalFrom(ctx)
-	if !ok {
-		return nil, errNoPrincipal
+	p, err := h.caller.Account(ctx)
+	if err != nil {
+		return nil, err
 	}
 	opening, err := h.m.StoreOpening(ctx, p.ID)
 	if err != nil {

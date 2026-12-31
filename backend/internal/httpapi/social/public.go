@@ -18,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/hashtag"
@@ -159,7 +158,7 @@ func (h *Public) RecordPostView(ctx context.Context, req *connect.Request[pb.Rec
 	}
 	done := connect.NewResponse(&pb.RecordPostViewResponse{})
 	v := social.Viewer{IP: rpc.ClientIPFrom(ctx), UserAgent: req.Header().Get("User-Agent")}
-	if p, ok := rpc.PrincipalFrom(ctx); ok && p.Kind != identity.PrincipalAccount {
+	if rpc.BackOffice(ctx) {
 		return done, nil
 	}
 	viewer, ok, err := h.resolve.Viewer(ctx)

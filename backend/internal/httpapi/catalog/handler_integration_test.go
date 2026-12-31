@@ -77,6 +77,23 @@ func (a acting) ActingStore(ctx context.Context, accountID int64, _ seller.Capab
 	return seller.Store{StoreID: id, AccountID: accountID}, nil
 }
 
+func (a acting) CurrentStore(context.Context, int64) (seller.Store, error) {
+	return seller.Store{}, errors.New("賣家方法要以能力取店家")
+}
+
+var integrationAccess = map[string]rpc.Access{
+	catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure:       {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
+	catalogv1alpha1connect.SellerCatalogAppServiceGetMyProductProcedure:         {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
+	catalogv1alpha1connect.SellerCatalogAppServiceCountMyProductsProcedure:      {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
+	catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure:        {Identities: rpc.CallerAccount | rpc.CallerStore, EntryCapability: seller.CapProductManage},
+	catalogv1alpha1connect.SellerCatalogAppServiceUpdateProductProcedure:        {Identities: rpc.CallerAccount | rpc.CallerStore, EntryCapability: seller.CapProductManage},
+	catalogv1alpha1connect.SellerCatalogAppServiceSetProductStatusProcedure:     {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
+	catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure:        {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
+	catalogv1alpha1connect.SellerCatalogAppServiceAdjustStockProcedure:          {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
+	catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure:             {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
+	catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: {Identities: rpc.CallerStore, EntryCapability: seller.CapProductManage},
+}
+
 type cards struct{}
 
 func (cards) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {
@@ -109,7 +126,7 @@ func setup(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app, err := httpcatalog.NewApp(w.Module, acting{w}, delegation.New(delegation.Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}), w.Idem, images, log)
+	app, err := httpcatalog.NewApp(w.Module, rpc.NewCaller(nil, acting{w}), delegation.New(delegation.Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}), w.Idem, images, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +134,7 @@ func setup(t *testing.T) *env {
 	mux := http.NewServeMux()
 	path, h := catalogv1alpha1connect.NewCatalogPublicServiceHandler(pub, opts)
 	mux.Handle(path, h)
-	path, h = catalogv1alpha1connect.NewSellerCatalogAppServiceHandler(app, opts)
+	path, h = catalogv1alpha1connect.NewSellerCatalogAppServiceHandler(app, opts, connect.WithInterceptors(rpc.NewAccessInterceptor(integrationAccess)))
 	mux.Handle(path, h)
 	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if v := r.Header.Get(accountHeader); v != "" {

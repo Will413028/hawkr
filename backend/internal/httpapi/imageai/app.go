@@ -10,7 +10,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/imageai/v1alpha1/imageaiv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -20,24 +19,20 @@ type Module interface {
 	CurrentUsage(ctx context.Context, storeID int64) (imageai.Usage, error)
 }
 
-type Stores interface {
-	CurrentStore(ctx context.Context, accountID int64) (seller.Store, error)
-}
-
 type App struct {
 	m      Module
-	stores Stores
+	caller rpc.Caller
 	images rpc.Images
 	log    *slog.Logger
 }
 
 var _ imageaiv1alpha1connect.ImageAiAppServiceHandler = (*App)(nil)
 
-func NewApp(m Module, stores Stores, images rpc.Images, log *slog.Logger) *App {
+func NewApp(m Module, caller rpc.Caller, images rpc.Images, log *slog.Logger) *App {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &App{m: m, stores: stores, images: images, log: log}
+	return &App{m: m, caller: caller, images: images, log: log}
 }
 
 var (
@@ -46,11 +41,7 @@ var (
 )
 
 func (h *App) store(ctx context.Context) (int64, error) {
-	p, err := rpc.RequireAccount(ctx)
-	if err != nil {
-		return 0, err
-	}
-	st, err := h.stores.CurrentStore(ctx, p.ID)
+	st, err := h.caller.Store(ctx)
 	if err != nil {
 		if apperr.KindOf(err) == apperr.KindNotFound {
 			return 0, rpc.CommonFailure(ctx, connect.CodePermissionDenied)

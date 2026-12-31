@@ -24,9 +24,9 @@ var (
 )
 
 func (h *App) ListMyMeasures(ctx context.Context, req *connect.Request[pb.ListMyMeasuresRequest]) (*connect.Response[pb.ListMyMeasuresResponse], error) {
-	p, ok := rpc.PrincipalFrom(ctx)
-	if !ok {
-		return nil, errNoPrincipal
+	p, err := h.caller.Account(ctx)
+	if err != nil {
+		return nil, err
 	}
 	msg := req.Msg
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerAppServiceListMyMeasuresProcedure, msg.GetState().String())
@@ -55,9 +55,9 @@ func (h *App) ListMyMeasures(ctx context.Context, req *connect.Request[pb.ListMy
 }
 
 func (h *App) GetMyMeasure(ctx context.Context, req *connect.Request[pb.GetMyMeasureRequest]) (*connect.Response[pb.GetMyMeasureResponse], error) {
-	p, ok := rpc.PrincipalFrom(ctx)
-	if !ok {
-		return nil, errNoPrincipal
+	p, err := h.caller.Account(ctx)
+	if err != nil {
+		return nil, err
 	}
 	id, err := rpc.ParseUUID("measure_id", req.Msg.GetMeasureId())
 	if err != nil {
@@ -75,9 +75,9 @@ func (h *App) GetMyMeasure(ctx context.Context, req *connect.Request[pb.GetMyMea
 }
 
 func (h *App) SubmitAppeal(ctx context.Context, req *connect.Request[pb.SubmitAppealRequest]) (*connect.Response[pb.SubmitAppealResponse], error) {
-	p, ok := rpc.PrincipalFrom(ctx)
-	if !ok {
-		return nil, errNoPrincipal
+	p, err := h.caller.Account(ctx)
+	if err != nil {
+		return nil, err
 	}
 	id, err := rpc.ParseUUID("measure_id", req.Msg.GetMeasureId())
 	if err != nil {
@@ -101,9 +101,9 @@ func (h *App) SubmitAppeal(ctx context.Context, req *connect.Request[pb.SubmitAp
 }
 
 func (h *App) RequestRemediation(ctx context.Context, req *connect.Request[pb.RequestRemediationRequest]) (*connect.Response[pb.RequestRemediationResponse], error) {
-	p, ok := rpc.PrincipalFrom(ctx)
-	if !ok {
-		return nil, errNoPrincipal
+	p, err := h.caller.Account(ctx)
+	if err != nil {
+		return nil, err
 	}
 	id, err := rpc.ParseUUID("measure_id", req.Msg.GetMeasureId())
 	if err != nil {

@@ -44,15 +44,11 @@ type Buyers interface {
 	BatchDisplay(ctx context.Context, ids []int64) ([]buyer.Display, error)
 }
 
-type Stores interface {
-	CurrentStore(ctx context.Context, accountID int64) (seller.Store, error)
-}
-
 type App struct {
 	reads    Reads
 	writes   Writes
 	buyers   Buyers
-	stores   Stores
+	caller   rpc.Caller
 	images   rpc.Images
 	log      *slog.Logger
 	reasonOf func(error) crm.Reason
@@ -60,11 +56,11 @@ type App struct {
 
 var _ crmv1alpha1connect.CrmAppServiceHandler = (*App)(nil)
 
-func NewApp(reads Reads, writes Writes, buyers Buyers, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
-	return newApp(declarations, reads, writes, buyers, stores, images, log)
+func NewApp(reads Reads, writes Writes, buyers Buyers, caller rpc.Caller, images rpc.Images, log *slog.Logger) (*App, error) {
+	return newApp(declarations, reads, writes, buyers, caller, images, log)
 }
 
-func newApp(table map[string]seller.Capability, reads Reads, writes Writes, buyers Buyers, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
+func newApp(table map[string]seller.Capability, reads Reads, writes Writes, buyers Buyers, caller rpc.Caller, images rpc.Images, log *slog.Logger) (*App, error) {
 	switch {
 	case log == nil:
 		return nil, fmt.Errorf("httpapi/crm：需要 logger")
@@ -72,21 +68,15 @@ func newApp(table map[string]seller.Capability, reads Reads, writes Writes, buye
 		return nil, fmt.Errorf("httpapi/crm：需要 Reads 與 Writes")
 	case buyers == nil:
 		return nil, fmt.Errorf("httpapi/crm：需要 Buyers")
-	case stores == nil:
-		return nil, fmt.Errorf("httpapi/crm：需要 Stores")
 	}
 	if err := checkDeclarations(table, serviceDescriptor()); err != nil {
 		return nil, err
 	}
-	return &App{reads: reads, writes: writes, buyers: buyers, stores: stores, images: images, log: log, reasonOf: crm.ReasonOf}, nil
+	return &App{reads: reads, writes: writes, buyers: buyers, caller: caller, images: images, log: log, reasonOf: crm.ReasonOf}, nil
 }
 
 func (h *App) ownStore(ctx context.Context, storeID int64) error {
-	p, err := rpc.RequireAccount(ctx)
-	if err != nil {
-		return err
-	}
-	st, err := h.stores.CurrentStore(ctx, p.ID)
+	st, err := h.caller.Store(ctx)
 	if err != nil {
 		return err
 	}

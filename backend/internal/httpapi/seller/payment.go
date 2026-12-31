@@ -62,9 +62,9 @@ func errStoreNotFound(ctx context.Context) error {
 }
 
 func (h *App) ownedStore(ctx context.Context, rawStoreID string) (model.Store, error) {
-	p, ok := rpc.PrincipalFrom(ctx)
-	if !ok {
-		return model.Store{}, errNoPrincipal
+	p, err := h.caller.Account(ctx)
+	if err != nil {
+		return model.Store{}, err
 	}
 	storeID, err := rpc.ParseID("store_id", rawStoreID)
 	if err != nil {

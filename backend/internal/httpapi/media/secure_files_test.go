@@ -58,13 +58,19 @@ func (f *fakeSecure) ReadStagedSecure(_ context.Context, u media.Uploader, _ str
 	return io.NopCloser(strings.NewReader(f.preview)), nil
 }
 
+func declaredFile(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(rpc.WithAccess(r.Context(), ChunkRoute, rpc.Access{Identities: rpc.CallerAccount})))
+	})
+}
+
 func secureServer(t *testing.T, f *fakeSecure, timeout time.Duration) *httptest.Server {
 	t.Helper()
-	h := NewSecureUploads(f, nil)
+	h := NewSecureUploads(f, rpc.Caller{}, nil)
 	h.readTimeout = timeout
 	mux := http.NewServeMux()
-	mux.Handle(ChunkRoute, h.Chunk())
-	mux.Handle(PreviewRoute, h.Preview())
+	mux.Handle(ChunkRoute, declaredFile(h.Chunk()))
+	mux.Handle(PreviewRoute, declaredFile(h.Preview()))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Header.Get("X-Test-Who") {
 		case "account":
@@ -138,7 +144,7 @@ func TestChunkRequiresAccount(t *testing.T) {
 
 func TestChunkOverSegmentSizeIsRejected(t *testing.T) {
 	f := &fakeSecure{}
-	h := NewSecureUploads(f, nil).Chunk()
+	h := declaredFile(NewSecureUploads(f, rpc.Caller{}, nil).Chunk())
 	size := int64(media.SecureChunkSize + 1)
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/files/secure_uploads/tok/chunks/0", io.LimitReader(zeroReader{}, size))
 	req.ContentLength = 1
@@ -216,7 +222,7 @@ func TestChunkClientAbortIs400WithoutErrorLog(t *testing.T) {
 		net.ErrClosed,
 	} {
 		sink := &logSink{}
-		h := NewSecureUploads(&fakeSecure{}, slog.New(sink)).Chunk()
+		h := declaredFile(NewSecureUploads(&fakeSecure{}, rpc.Caller{}, slog.New(sink)).Chunk())
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, chunkRequest(io.MultiReader(strings.NewReader("ab"), errReader{err: err})))
 		if rec.Code != http.StatusBadRequest || sink.n != 0 {
@@ -228,7 +234,7 @@ func TestChunkClientAbortIs400WithoutErrorLog(t *testing.T) {
 func TestChunkStorageWriteErrorIs500WithErrorLog(t *testing.T) {
 	for _, err := range []error{syscall.EPIPE, syscall.ECONNRESET, io.ErrUnexpectedEOF, net.ErrClosed} {
 		sink := &logSink{}
-		h := NewSecureUploads(&fakeSecure{chunkErr: fmt.Errorf("寫暫存：%w", err)}, slog.New(sink)).Chunk()
+		h := declaredFile(NewSecureUploads(&fakeSecure{chunkErr: fmt.Errorf("寫暫存：%w", err)}, rpc.Caller{}, slog.New(sink)).Chunk())
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, chunkRequest(strings.NewReader("abcd")))
 		if rec.Code != http.StatusInternalServerError || sink.n != 1 {
@@ -239,7 +245,7 @@ func TestChunkStorageWriteErrorIs500WithErrorLog(t *testing.T) {
 
 func TestPreviewStorageResetIs500WithErrorLog(t *testing.T) {
 	sink := &logSink{}
-	h := NewSecureUploads(&fakeSecure{previewErr: fmt.Errorf("讀暫存：%w", syscall.ECONNRESET)}, slog.New(sink)).Preview()
+	h := declaredFile(NewSecureUploads(&fakeSecure{previewErr: fmt.Errorf("讀暫存：%w", syscall.ECONNRESET)}, rpc.Caller{}, slog.New(sink)).Preview())
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil)
 	req.SetPathValue("token", "tok")
 	req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: 7}))

@@ -96,6 +96,37 @@ func (r fakeRequest) Any() any {
 
 func (r fakeRequest) Header() http.Header { return http.Header{} }
 
+var testAccess = map[string]rpc.Access{
+	sellerv1alpha1connect.SellerAppServiceApplyStoreProcedure:                     {Identities: rpc.CallerAccount},
+	sellerv1alpha1connect.SellerAppServiceGetMyStoreOpeningProcedure:              {Identities: rpc.CallerAccount},
+	sellerv1alpha1connect.SellerAppServiceListMyMeasuresProcedure:                 {Identities: rpc.CallerAccount},
+	sellerv1alpha1connect.SellerAppServiceGetMyMeasureProcedure:                   {Identities: rpc.CallerAccount},
+	sellerv1alpha1connect.SellerAppServiceSubmitAppealProcedure:                   {Identities: rpc.CallerAccount},
+	sellerv1alpha1connect.SellerAppServiceRequestRemediationProcedure:             {Identities: rpc.CallerAccount},
+	sellerv1alpha1connect.SellerAppServiceListMyInquiriesProcedure:                {Identities: rpc.CallerAccount},
+	sellerv1alpha1connect.SellerAppServiceGetMyInquiryProcedure:                   {Identities: rpc.CallerAccount},
+	sellerv1alpha1connect.SellerAppServiceReplyToInquiryProcedure:                 {Identities: rpc.CallerAccount},
+	sellerv1alpha1connect.SellerAppServiceGetMyPaymentAccountProcedure:            {Identities: rpc.CallerAccount},
+	sellerv1alpha1connect.SellerAppServiceCreatePaymentOnboardingSessionProcedure: {Identities: rpc.CallerAccount},
+	sellerv1alpha1connect.SellerAppServiceRefreshMyPaymentAccountProcedure:        {Identities: rpc.CallerAccount},
+	sellerv1alpha1connect.SellerAppServiceGetMyOrderEarningsProcedure:             {Identities: rpc.CallerAccount},
+	sellerv1alpha1connect.SellerAppServiceGetMyPayoutStoresProcedure:              {Identities: rpc.CallerAccount},
+	sellerv1alpha1connect.SellerAppServiceGetMyEarningsBalancesProcedure:          {Identities: rpc.CallerAccount},
+	sellerv1alpha1connect.SellerAppServiceGetMyEarningsSummaryProcedure:           {Identities: rpc.CallerAccount},
+	sellerv1alpha1connect.SellerAppServiceListMyEarningsEntriesProcedure:          {Identities: rpc.CallerAccount},
+	sellerv1alpha1connect.SellerAppServiceListMyPayoutTransfersProcedure:          {Identities: rpc.CallerAccount},
+	sellerv1alpha1connect.SellerAppServiceCreatePayoutViewSessionProcedure:        {Identities: rpc.CallerAccount},
+}
+
+func declared(ctx context.Context, method string) context.Context {
+	procedure := "/hawkr.seller.v1alpha1.SellerAppService/" + method
+	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
+}
+
+func declaredView(ctx context.Context) context.Context {
+	return rpc.WithAccess(ctx, sellerv1alpha1connect.SellerPublicServiceRecordProductViewProcedure, rpc.Access{Identities: rpc.CallerAccount | rpc.CallerStoreOptional, ViewerReadable: true})
+}
+
 func accountContext(id int64) context.Context {
 	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: id})
 }

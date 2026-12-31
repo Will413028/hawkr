@@ -31,6 +31,13 @@ import (
 
 var pg *testdb.Server
 
+var integrationAccess = map[string]rpc.Access{
+	mediav1alpha1connect.MediaAppServiceBeginUploadProcedure:       {Identities: rpc.CallerAccount},
+	mediav1alpha1connect.MediaAppServiceCompleteUploadProcedure:    {Identities: rpc.CallerAccount},
+	mediav1alpha1connect.MediaAppServiceGetUploadProcedure:         {Identities: rpc.CallerAccount},
+	mediav1alpha1connect.MediaAppServiceBeginSecureUploadProcedure: {Identities: rpc.CallerAccount},
+}
+
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type clock struct {
@@ -67,7 +74,7 @@ func start(t *testing.T) *stack {
 	clk := &clock{t: time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	m := media.New(media.Deps{DB: d, Jobs: jc, Store: mediatest.NewMemoryStore().ObjectStore(), NewID: uuid.NewV7, Now: clk.Now, Logger: log})
-	path, handler := mediav1alpha1connect.NewMediaAppServiceHandler(httpmedia.NewApp(m, nil, log), connect.WithInterceptors(rpc.NewInterceptor(log)))
+	path, handler := mediav1alpha1connect.NewMediaAppServiceHandler(httpmedia.NewApp(m, rpc.Caller{}, nil, log), connect.WithInterceptors(rpc.NewInterceptor(log), rpc.NewAccessInterceptor(integrationAccess)))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		switch id := req.Header.Get("X-Test-Account"); {

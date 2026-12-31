@@ -247,6 +247,10 @@ func (noOwner) ActingStore(context.Context, int64, seller.Capability) (seller.St
 	return seller.Store{}, apperr.DeveloperOnly(apperr.KindPermissionDenied, "a delegated request must not look up the owner's store")
 }
 
+func (noOwner) CurrentStore(context.Context, int64) (seller.Store, error) {
+	return seller.Store{}, apperr.DeveloperOnly(apperr.KindPermissionDenied, "a delegated request must not look up the owner's store")
+}
+
 type delegatedRig struct {
 	sessions *fakeSessions
 	runner   *fakeRunner
@@ -266,7 +270,7 @@ func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedR
 	runner := &fakeRunner{}
 	m := &fakeDelegatedModule{product: sampleProduct()}
 	idem := &fakeIdem{}
-	h, err := NewApp(m, noOwner{}, runner, idem, images, logger)
+	h, err := NewApp(m, rpc.NewCaller(nil, noOwner{}), runner, idem, images, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +278,7 @@ func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedR
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, handler := catalogv1alpha1connect.NewSellerCatalogAppServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(logger, DelegatedDeclaration.Procedures()...), in))
+	path, handler := catalogv1alpha1connect.NewSellerCatalogAppServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(logger, DelegatedDeclaration.Procedures()...), rpc.NewAccessInterceptor(testAccess), in))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
 	srv := httptest.NewServer(asAdmin(mux, 31))

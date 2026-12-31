@@ -26,21 +26,17 @@ type Module interface {
 	DeclineRfqPublication(ctx context.Context, storeID int64, publicationID uuid.UUID, reasonCode string) (procurement.SellerResponseClosure, error)
 }
 
-type Stores interface {
-	CurrentStore(ctx context.Context, accountID int64) (seller.Store, error)
-}
-
 type App struct {
 	m      Module
-	stores Stores
+	caller rpc.Caller
 	images rpc.Images
 	log    *slog.Logger
 }
 
 var _ procurementv1alpha1connect.SellerProcurementAppServiceHandler = (*App)(nil)
 
-func NewApp(m Module, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
-	app, err := newApp(declarations, m, stores, log)
+func NewApp(m Module, caller rpc.Caller, images rpc.Images, log *slog.Logger) (*App, error) {
+	app, err := newApp(declarations, m, caller, log)
 	if err != nil {
 		return nil, err
 	}
@@ -48,27 +44,21 @@ func NewApp(m Module, stores Stores, images rpc.Images, log *slog.Logger) (*App,
 	return app, nil
 }
 
-func newApp(table map[string]seller.Capability, m Module, stores Stores, log *slog.Logger) (*App, error) {
+func newApp(table map[string]seller.Capability, m Module, caller rpc.Caller, log *slog.Logger) (*App, error) {
 	switch {
 	case log == nil:
 		return nil, fmt.Errorf("httpapi/sellerprocurement：需要 logger")
 	case m == nil:
 		return nil, fmt.Errorf("httpapi/sellerprocurement：需要 Module")
-	case stores == nil:
-		return nil, fmt.Errorf("httpapi/sellerprocurement：需要 Stores")
 	}
 	if err := checkDeclarations(table, serviceDescriptor()); err != nil {
 		return nil, err
 	}
-	return &App{m: m, stores: stores, log: log}, nil
+	return &App{m: m, caller: caller, log: log}, nil
 }
 
 func (h *App) storeID(ctx context.Context) (int64, error) {
-	p, err := rpc.RequireAccount(ctx)
-	if err != nil {
-		return 0, err
-	}
-	st, err := h.stores.CurrentStore(ctx, p.ID)
+	st, err := h.caller.Store(ctx)
 	if err != nil {
 		return 0, err
 	}

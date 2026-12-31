@@ -53,6 +53,15 @@
       "new": "s, err := rpc.Session{}, error(nil)",
       "test": "internal/httpapi/identity ^TestHandlersRefuseARequestWithoutASession$",
       "why": "要 session 的方法沒有 session 也放行"
+    },
+    {
+      "id": "a-handler-looks-up-its-own-caller",
+      "stack": "go",
+      "file": "backend/internal/httpapi/cart/app.go",
+      "old": "p, err := h.callers.Account(ctx)",
+      "new": "p, err := rpc.RequireAccount(ctx)",
+      "test": "internal/arch ^TestHandlersResolveTheirCallerOnlyThroughTheDeclaration$",
+      "why": "handler 繞過 rpc.Caller，要的身分不再和宣告核對"
     }
   ]
 }

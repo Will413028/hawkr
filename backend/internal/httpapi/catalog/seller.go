@@ -27,30 +27,27 @@ import (
 
 type App struct {
 	m      SellerModule
-	stores ActingStores
+	caller rpc.Caller
 	runner httpdelegation.Runner
 	idem   rpc.IdempotencyStore
 	images rpc.Images
 	log    *slog.Logger
-	table  map[string]declaration
 }
 
 var _ catalogv1alpha1connect.SellerCatalogAppServiceHandler = (*App)(nil)
 
 const maxDelegatedPageSize = 50
 
-func NewApp(m SellerModule, stores ActingStores, runner httpdelegation.Runner, idem rpc.IdempotencyStore, images rpc.Images, log *slog.Logger) (*App, error) {
-	return newApp(declarations, m, stores, runner, idem, images, log)
+func NewApp(m SellerModule, caller rpc.Caller, runner httpdelegation.Runner, idem rpc.IdempotencyStore, images rpc.Images, log *slog.Logger) (*App, error) {
+	return newApp(declarations, m, caller, runner, idem, images, log)
 }
 
-func newApp(table map[string]declaration, m SellerModule, stores ActingStores, runner httpdelegation.Runner, idem rpc.IdempotencyStore, images rpc.Images, log *slog.Logger) (*App, error) {
+func newApp(table map[string]declaration, m SellerModule, caller rpc.Caller, runner httpdelegation.Runner, idem rpc.IdempotencyStore, images rpc.Images, log *slog.Logger) (*App, error) {
 	switch {
 	case log == nil:
 		return nil, fmt.Errorf("httpapi/catalog：需要 logger")
 	case m == nil:
 		return nil, fmt.Errorf("httpapi/catalog：需要 catalog 模組")
-	case stores == nil:
-		return nil, fmt.Errorf("httpapi/catalog：需要賣家的店家來源")
 	case runner == nil:
 		return nil, fmt.Errorf("httpapi/catalog：代行需要 delegation")
 	case idem == nil:
@@ -59,7 +56,7 @@ func newApp(table map[string]declaration, m SellerModule, stores ActingStores, r
 	if err := checkDeclarations(table, serviceDescriptor()); err != nil {
 		return nil, err
 	}
-	return &App{m: m, stores: stores, runner: runner, idem: idem, images: images, log: log, table: table}, nil
+	return &App{m: m, caller: caller, runner: runner, idem: idem, images: images, log: log}, nil
 }
 
 type scope struct {
@@ -73,33 +70,33 @@ func delegatedCaller(ctx context.Context) (moddelegation.DelegatedCaller, bool) 
 	return c, err == nil
 }
 
-func (h *App) owner(ctx context.Context, procedure string) (scope, error) {
-	d, ok := h.table[procedure]
-	if !ok || d.capability == "" {
-		return scope{}, fmt.Errorf("httpapi/catalog：%s 沒有宣告賣家能力", procedure)
+func (h *App) owner(ctx context.Context, uploads bool) (scope, error) {
+	var uploader media.Uploader
+	if uploads {
+		p, err := h.caller.Account(ctx)
+		if err != nil {
+			return scope{}, err
+		}
+		uploader.ID = p.ID
 	}
-	p, err := rpc.RequireAccount(ctx)
+	st, err := h.caller.Store(ctx)
 	if err != nil {
 		return scope{}, err
 	}
-	st, err := h.stores.ActingStore(ctx, p.ID, d.capability)
-	if err != nil {
-		return scope{}, err
-	}
-	return scope{storeID: st.StoreID, uploader: media.Uploader{ID: p.ID}}, nil
+	return scope{storeID: st.StoreID, uploader: uploader}, nil
 }
 
 func delegatedScope(c moddelegation.DelegatedCaller, st seller.Store, actor *delegatedactor.Actor) scope {
 	return scope{storeID: st.StoreID, uploader: media.Uploader{ID: c.Session.Actor.AdminID, Admin: true, Store: st.StoreID}, actor: actor}
 }
 
-func (h *App) read(ctx context.Context, procedure, resourceID string, fn func(ctx context.Context, s scope) error) error {
+func (h *App) read(ctx context.Context, resourceID string, fn func(ctx context.Context, s scope) error) error {
 	if c, ok := delegatedCaller(ctx); ok {
 		return httpdelegation.Read(ctx, h.runner, c, resourceID, func(ctx context.Context, st seller.Store) error {
 			return fn(ctx, delegatedScope(c, st, nil))
 		})
 	}
-	s, err := h.owner(ctx, procedure)
+	s, err := h.owner(ctx, false)
 	if err != nil {
 		return err
 	}
@@ -111,6 +108,7 @@ type writeCall struct {
 	method    *moddelegation.DelegatedMethod
 	audit     moddelegation.DelegatedWrite
 	request   proto.Message
+	uploads   bool
 }
 
 func idempotentWrite[Resp proto.Message](ctx context.Context, h *App, wc writeCall, newResp func() Resp, fn func(ctx context.Context, s scope) (Resp, error)) (Resp, error) {
@@ -129,7 +127,7 @@ func idempotentWrite[Resp proto.Message](ctx context.Context, h *App, wc writeCa
 	if err != nil {
 		return zero, err
 	}
-	owner, err := h.owner(ctx, wc.procedure)
+	owner, err := h.owner(ctx, wc.uploads)
 	if err != nil {
 		return zero, err
 	}
@@ -164,7 +162,7 @@ func (h *App) ListMyProducts(ctx context.Context, req *connect.Request[pb.ListMy
 		size = maxDelegatedPageSize
 	}
 	out := &pb.ListMyProductsResponse{}
-	err = h.read(ctx, catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure, "", func(ctx context.Context, s scope) error {
+	err = h.read(ctx, "", func(ctx context.Context, s scope) error {
 		sc := rpc.FilterScope(catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure, rpc.FormatID(s.storeID), string(f.Status), string(f.StockStatus), f.Query)
 		after, err := decodeCursor(sc, msg.GetPageToken())
 		if err != nil {
@@ -192,7 +190,7 @@ func (h *App) GetMyProduct(ctx context.Context, req *connect.Request[pb.GetMyPro
 		return nil, err
 	}
 	out := &pb.GetMyProductResponse{}
-	err = h.read(ctx, catalogv1alpha1connect.SellerCatalogAppServiceGetMyProductProcedure, id.String(), func(ctx context.Context, s scope) error {
+	err = h.read(ctx, id.String(), func(ctx context.Context, s scope) error {
 		p, err := h.m.Product(ctx, s.storeID, id)
 		if err != nil {
 			return failure(ctx, err, noPaths)
@@ -212,7 +210,7 @@ func (h *App) CountMyProducts(ctx context.Context, req *connect.Request[pb.Count
 		return nil, err
 	}
 	out := &pb.CountMyProductsResponse{DefaultLowStockThreshold: catalog.DefaultLowStockThreshold}
-	err = h.read(ctx, catalogv1alpha1connect.SellerCatalogAppServiceCountMyProductsProcedure, "", func(ctx context.Context, s scope) error {
+	err = h.read(ctx, "", func(ctx context.Context, s scope) error {
 		n, err := h.m.CountSellerProducts(ctx, s.storeID, f)
 		if err != nil {
 			return failure(ctx, err, sellerListPaths)
@@ -240,7 +238,7 @@ func (h *App) CreateProduct(ctx context.Context, req *connect.Request[pb.CreateP
 		return nil, err
 	}
 	out, err := idempotentWrite(ctx, h, writeCall{
-		procedure: catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure, request: msg,
+		procedure: catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure, request: msg, uploads: true,
 		audit: moddelegation.DelegatedWrite{
 			RequestID: rid, ResourceName: moddelegation.AuditName(in.Title),
 		},
@@ -281,7 +279,7 @@ func (h *App) UpdateProduct(ctx context.Context, req *connect.Request[pb.UpdateP
 		return nil, err
 	}
 	out, err := idempotentWrite(ctx, h, writeCall{
-		procedure: catalogv1alpha1connect.SellerCatalogAppServiceUpdateProductProcedure, request: msg,
+		procedure: catalogv1alpha1connect.SellerCatalogAppServiceUpdateProductProcedure, request: msg, uploads: true,
 		audit: moddelegation.DelegatedWrite{
 			RequestID: rid, ResourceID: id.String(), Version: &version,
 		},

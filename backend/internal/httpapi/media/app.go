@@ -47,24 +47,25 @@ var DelegatedDeclaration = httpdelegation.Declaration{
 
 type App struct {
 	uploads Uploads
+	caller  rpc.Caller
 	runner  httpdelegation.ReadRunner
 	log     *slog.Logger
 }
 
 var _ mediav1alpha1connect.MediaAppServiceHandler = (*App)(nil)
 
-func NewApp(m *media.Module, runner httpdelegation.ReadRunner, log *slog.Logger) *App {
+func NewApp(m *media.Module, caller rpc.Caller, runner httpdelegation.ReadRunner, log *slog.Logger) *App {
 	if m == nil {
-		return newApp(nil, runner, log)
+		return newApp(nil, caller, runner, log)
 	}
-	return newApp(m, runner, log)
+	return newApp(m, caller, runner, log)
 }
 
-func newApp(uploads Uploads, runner httpdelegation.ReadRunner, log *slog.Logger) *App {
+func newApp(uploads Uploads, caller rpc.Caller, runner httpdelegation.ReadRunner, log *slog.Logger) *App {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &App{uploads: uploads, runner: runner, log: log}
+	return &App{uploads: uploads, caller: caller, runner: runner, log: log}
 }
 
 func (h *App) withUploader(ctx context.Context, fn func(ctx context.Context, u media.Uploader, uploads Uploads) error) error {
@@ -76,7 +77,7 @@ func (h *App) withUploader(ctx context.Context, fn func(ctx context.Context, u m
 			return fn(ctx, media.Uploader{ID: c.Session.Actor.AdminID, Admin: true, Store: st.StoreID}, h.uploads)
 		})
 	}
-	p, err := rpc.RequireAccount(ctx)
+	p, err := h.caller.Account(ctx)
 	if err != nil {
 		return err
 	}

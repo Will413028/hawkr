@@ -87,6 +87,67 @@ func TestCheckRestrictedCallsFlagsEveryCallerOutsideTheAllowedDirs(t *testing.T)
 	}
 }
 
+func TestHandlersResolveTheirCallerOnlyThroughTheDeclaration(t *testing.T) {
+	root := moduleRoot(t)
+	used := map[string]bool{}
+	err := filepath.WalkDir(filepath.Join(root, "internal", "httpapi"), func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if generatedFile(src) {
+			return nil
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		res, err := CheckRestrictedCalls(rel, src, CallerLookups)
+		if err != nil {
+			return err
+		}
+		if res.Allowed > 0 {
+			used[rel] = true
+		}
+		for _, v := range res.Violations {
+			t.Error(v)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range CallerLookups.AllowedFiles {
+		if !used[file] {
+			t.Errorf("%s 已經沒有自己查呼叫者，從允許清單移除", file)
+		}
+	}
+}
+
+func TestAnAllowedFileDoesNotAllowItsNeighbours(t *testing.T) {
+	const src = "package x\n\nfunc f() { _, _ = rpc.PrincipalFrom(ctx) }\n"
+	for file, want := range map[string]int{
+		"internal/httpapi/identity/weblogin.go": 0,
+		"internal/httpapi/identity/app.go":      1,
+		"internal/httpapi/rpc/caller.go":        0,
+	} {
+		res, err := CheckRestrictedCalls(file, []byte(src), CallerLookups)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Violations) != want {
+			t.Errorf("%s：違規 %d 處，預期 %d", file, len(res.Violations), want)
+		}
+	}
+}
+
 func TestSuspensionEntriesAllowListIsExact(t *testing.T) {
 	got := strings.Join(SuspensionEntries.AllowedDirs, ",")
 	if got != "internal/modules/moderation,internal/modules/identity" {

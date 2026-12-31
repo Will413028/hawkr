@@ -79,39 +79,39 @@ func (m *paymentModule) CreatePayoutViewSession(_ context.Context, storeID int64
 func ownedStoreCalls(app *App, storeID string) map[string]func(context.Context) error {
 	return map[string]func(context.Context) error{
 		"GetMyPaymentAccount": func(ctx context.Context) error {
-			_, err := app.GetMyPaymentAccount(ctx, connect.NewRequest(&pb.GetMyPaymentAccountRequest{StoreId: storeID}))
+			_, err := app.GetMyPaymentAccount(declared(ctx, "GetMyPaymentAccount"), connect.NewRequest(&pb.GetMyPaymentAccountRequest{StoreId: storeID}))
 			return err
 		},
 		"RefreshMyPaymentAccount": func(ctx context.Context) error {
-			_, err := app.RefreshMyPaymentAccount(ctx, connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: storeID}))
+			_, err := app.RefreshMyPaymentAccount(declared(ctx, "RefreshMyPaymentAccount"), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: storeID}))
 			return err
 		},
 		"CreatePaymentOnboardingSession": func(ctx context.Context) error {
-			_, err := app.CreatePaymentOnboardingSession(ctx, connect.NewRequest(&pb.CreatePaymentOnboardingSessionRequest{StoreId: storeID, Destination: destCert}))
+			_, err := app.CreatePaymentOnboardingSession(declared(ctx, "CreatePaymentOnboardingSession"), connect.NewRequest(&pb.CreatePaymentOnboardingSessionRequest{StoreId: storeID, Destination: destCert}))
 			return err
 		},
 		"GetMyOrderEarnings": func(ctx context.Context) error {
-			_, err := app.GetMyOrderEarnings(ctx, connect.NewRequest(&pb.GetMyOrderEarningsRequest{StoreId: storeID, OrderNo: "A1"}))
+			_, err := app.GetMyOrderEarnings(declared(ctx, "GetMyOrderEarnings"), connect.NewRequest(&pb.GetMyOrderEarningsRequest{StoreId: storeID, OrderNo: "A1"}))
 			return err
 		},
 		"GetMyEarningsBalances": func(ctx context.Context) error {
-			_, err := app.GetMyEarningsBalances(ctx, connect.NewRequest(&pb.GetMyEarningsBalancesRequest{StoreId: storeID}))
+			_, err := app.GetMyEarningsBalances(declared(ctx, "GetMyEarningsBalances"), connect.NewRequest(&pb.GetMyEarningsBalancesRequest{StoreId: storeID}))
 			return err
 		},
 		"GetMyEarningsSummary": func(ctx context.Context) error {
-			_, err := app.GetMyEarningsSummary(ctx, connect.NewRequest(&pb.GetMyEarningsSummaryRequest{StoreId: storeID, Year: 2026, Month: 12}))
+			_, err := app.GetMyEarningsSummary(declared(ctx, "GetMyEarningsSummary"), connect.NewRequest(&pb.GetMyEarningsSummaryRequest{StoreId: storeID, Year: 2026, Month: 12}))
 			return err
 		},
 		"ListMyEarningsEntries": func(ctx context.Context) error {
-			_, err := app.ListMyEarningsEntries(ctx, connect.NewRequest(&pb.ListMyEarningsEntriesRequest{StoreId: storeID}))
+			_, err := app.ListMyEarningsEntries(declared(ctx, "ListMyEarningsEntries"), connect.NewRequest(&pb.ListMyEarningsEntriesRequest{StoreId: storeID}))
 			return err
 		},
 		"ListMyPayoutTransfers": func(ctx context.Context) error {
-			_, err := app.ListMyPayoutTransfers(ctx, connect.NewRequest(&pb.ListMyPayoutTransfersRequest{StoreId: storeID}))
+			_, err := app.ListMyPayoutTransfers(declared(ctx, "ListMyPayoutTransfers"), connect.NewRequest(&pb.ListMyPayoutTransfersRequest{StoreId: storeID}))
 			return err
 		},
 		"CreatePayoutViewSession": func(ctx context.Context) error {
-			_, err := app.CreatePayoutViewSession(ctx, connect.NewRequest(&pb.CreatePayoutViewSessionRequest{StoreId: storeID}))
+			_, err := app.CreatePayoutViewSession(declared(ctx, "CreatePayoutViewSession"), connect.NewRequest(&pb.CreatePayoutViewSessionRequest{StoreId: storeID}))
 			return err
 		},
 	}
@@ -166,7 +166,7 @@ func TestPayoutStoresListEveryStoreOfTheAccount(t *testing.T) {
 	t.Parallel()
 	app, payments := ownershipFixture(t)
 	payments.err = apperr.DeveloperOnly(apperr.KindNotFound, "no payment account")
-	got, err := app.GetMyPayoutStores(accountContext(7), connect.NewRequest(&pb.GetMyPayoutStoresRequest{}))
+	got, err := app.GetMyPayoutStores(declared(accountContext(7), "GetMyPayoutStores"), connect.NewRequest(&pb.GetMyPayoutStoresRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func TestOnlyAnOffPlatformTransferCarriesTheDateItWasSent(t *testing.T) {
 		{ID: uuid.NewV7(), Kind: "EXTERNAL", OrderNo: "A1", Amount: 50, Currency: "TWD", At: at, SentOn: &sent},
 		{ID: uuid.NewV7(), Kind: "TRANSFER", OrderNo: "A2", Amount: 50, Currency: "TWD", At: at},
 	}}
-	got, err := app.ListMyPayoutTransfers(accountContext(7), connect.NewRequest(&pb.ListMyPayoutTransfersRequest{StoreId: "11"}))
+	got, err := app.ListMyPayoutTransfers(declared(accountContext(7), "ListMyPayoutTransfers"), connect.NewRequest(&pb.ListMyPayoutTransfersRequest{StoreId: "11"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +215,7 @@ func TestEarningsBalancesKeepEachCurrencyApart(t *testing.T) {
 		{Currency: "TWD", Processing: 1, Pending: 7, Held: 3, OwedBack: 4, PendingBy: []payment.HoldAmount{{Reason: "PAYOUT_ACCOUNT_INACTIVE", Amount: 5}, {Reason: "PROCESSING", Amount: 2}}},
 		{Currency: "USD", Processing: 636},
 	}}
-	got, err := app.GetMyEarningsBalances(accountContext(7), connect.NewRequest(&pb.GetMyEarningsBalancesRequest{StoreId: "11"}))
+	got, err := app.GetMyEarningsBalances(declared(accountContext(7), "GetMyEarningsBalances"), connect.NewRequest(&pb.GetMyEarningsBalancesRequest{StoreId: "11"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +245,7 @@ func TestEarningsEntriesPageTokensBelongToTheirStoreAndList(t *testing.T) {
 		Next: &payment.TimeCursor{At: at, ID: id},
 	}
 	list := func(storeID, token string) (*pb.ListMyEarningsEntriesResponse, error) {
-		got, err := app.ListMyEarningsEntries(accountContext(7), connect.NewRequest(&pb.ListMyEarningsEntriesRequest{StoreId: storeID, PageToken: token}))
+		got, err := app.ListMyEarningsEntries(declared(accountContext(7), "ListMyEarningsEntries"), connect.NewRequest(&pb.ListMyEarningsEntriesRequest{StoreId: storeID, PageToken: token}))
 		if err != nil {
 			return nil, err
 		}
@@ -266,7 +266,7 @@ func TestEarningsEntriesPageTokensBelongToTheirStoreAndList(t *testing.T) {
 	if _, err := list("12", first.GetNextPageToken()); err == nil {
 		t.Error("別間店的 page_token 被接受")
 	}
-	if _, err := app.ListMyPayoutTransfers(accountContext(7), connect.NewRequest(&pb.ListMyPayoutTransfersRequest{StoreId: "11", PageToken: first.GetNextPageToken()})); err == nil {
+	if _, err := app.ListMyPayoutTransfers(declared(accountContext(7), "ListMyPayoutTransfers"), connect.NewRequest(&pb.ListMyPayoutTransfersRequest{StoreId: "11", PageToken: first.GetNextPageToken()})); err == nil {
 		t.Error("別的清單的 page_token 被接受")
 	}
 }

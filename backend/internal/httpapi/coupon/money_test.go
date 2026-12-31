@@ -63,7 +63,7 @@ func TestVoucherEstimatedDiscountCarriesTheCampaignCurrency(t *testing.T) {
 func TestSellerCreateCampaignReadsMoneyAsCurrencyAndMinorUnits(t *testing.T) {
 	r := newRig(t)
 	r.module.created = campaign()
-	if _, err := r.app.CreateCampaign(signedIn(), connect.NewRequest(&pb.CreateCampaignRequest{Campaign: cashInput()})); err != nil {
+	if _, err := r.app.CreateCampaign(declared(signedIn(), "CreateCampaign"), connect.NewRequest(&pb.CreateCampaignRequest{Campaign: cashInput()})); err != nil {
 		t.Fatal(err)
 	}
 	got := r.module.createIn
@@ -73,7 +73,7 @@ func TestSellerCreateCampaignReadsMoneyAsCurrencyAndMinorUnits(t *testing.T) {
 	in := cashInput()
 	in.Discount = &pb.CampaignInput_Percent{Percent: &pb.PercentDiscount{Percent: 10, MaxAmount: twd(80)}}
 	in.ThresholdAmount = twd(0)
-	if _, err := r.app.CreateCampaign(signedIn(), connect.NewRequest(&pb.CreateCampaignRequest{Campaign: in})); err != nil {
+	if _, err := r.app.CreateCampaign(declared(signedIn(), "CreateCampaign"), connect.NewRequest(&pb.CreateCampaignRequest{Campaign: in})); err != nil {
 		t.Fatal(err)
 	}
 	got = r.module.createIn
@@ -110,7 +110,7 @@ func TestSellerCreateCampaignRejectsBadMoneyWithoutCallingTheModule(t *testing.T
 		r := newRig(t)
 		in := cashInput()
 		c.mod(in)
-		_, err := r.app.CreateCampaign(signedIn(), connect.NewRequest(&pb.CreateCampaignRequest{Campaign: in}))
+		_, err := r.app.CreateCampaign(declared(signedIn(), "CreateCampaign"), connect.NewRequest(&pb.CreateCampaignRequest{Campaign: in}))
 		_, fields := reasonAndFields(err)
 		if codeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fields, c.fields) || len(r.module.calls) != 0 {
 			t.Errorf("%s：code=%v fields=%v calls=%v", name, codeOf(err), fields, r.module.calls)
@@ -121,7 +121,7 @@ func TestSellerCreateCampaignRejectsBadMoneyWithoutCallingTheModule(t *testing.T
 func TestListMyVouchersCheckoutReadsTheOrderCurrency(t *testing.T) {
 	r := newRig(t)
 	co := oneStore("11", twd(300))
-	if _, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co})); err != nil {
+	if _, err := r.app.ListMyVouchers(declared(signedIn(), "ListMyVouchers"), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co})); err != nil {
 		t.Fatal(err)
 	}
 	if in := r.module.voucherIn.Checkout; in == nil || in.OrderCurrency != "TWD" || len(in.Stores) != 1 || in.Stores[0].StoreID != 11 || in.Stores[0].Amount != 300 {
@@ -134,7 +134,7 @@ func TestListMyVouchersCheckoutReadsTheOrderCurrency(t *testing.T) {
 		"小數位過細": {CurrencyCode: "TWD", Units: 3, Nanos: 1},
 	} {
 		r := newRig(t)
-		_, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: oneStore("11", amount)}))
+		_, err := r.app.ListMyVouchers(declared(signedIn(), "ListMyVouchers"), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: oneStore("11", amount)}))
 		_, fields := reasonAndFields(err)
 		if codeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fields, []string{"checkout.stores[0].order_amount"}) || len(r.module.calls) != 0 {
 			t.Errorf("%s：code=%v fields=%v calls=%v", name, codeOf(err), fields, r.module.calls)
@@ -149,12 +149,12 @@ func TestListMyVouchersPageTokenIsBoundToTheOrderCurrency(t *testing.T) {
 		Next:     &coupon.Cursor{At: now, ID: voucherA},
 	}
 	co := oneStore("11", twd(300))
-	res, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co}))
+	res, err := r.app.ListMyVouchers(declared(signedIn(), "ListMyVouchers"), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co}))
 	if err != nil || res.Msg.GetNextPageToken() == "" {
 		t.Fatalf("err=%v token=%q", err, res.Msg.GetNextPageToken())
 	}
 	co.Stores[0].OrderAmount = twd(301)
-	if _, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co, PageToken: res.Msg.GetNextPageToken()})); codeOf(err) != connect.CodeInvalidArgument {
+	if _, err := r.app.ListMyVouchers(declared(signedIn(), "ListMyVouchers"), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co, PageToken: res.Msg.GetNextPageToken()})); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("換了訂單金額的 token：%v", err)
 	}
 }
