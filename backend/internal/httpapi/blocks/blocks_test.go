@@ -214,6 +214,10 @@ func TestResolveAuthorOfAnUnreadableReviewIsNotFound(t *testing.T) {
 		if apperr.KindOf(err) != apperr.KindNotFound {
 			t.Fatalf("讀不到的評價要 not_found：%v", err)
 		}
+		_, hidden := (Sources{Reviews: &fakeReviews{r: review.Review{ID: uuid.UUID{7}, BuyerID: 3, StoreID: 20}}}).ResolveAuthor(context.Background(), social.Caller{BuyerID: 5}, Ref{ReviewID: uuid.UUID{7}.String()})
+		if hidden == nil || err.Error() != hidden.Error() {
+			t.Fatalf("讀不到的評價要和沒有可封鎖對象的評價相同：%v，%v", err, hidden)
+		}
 	}
 	boom := errors.New("boom")
 	f.err = boom

@@ -130,12 +130,18 @@ func (s Sources) reviewAuthor(ctx context.Context, c social.Caller, rawID string
 	}
 	if c.Store != nil {
 		r, err := s.Reviews.GetReview(ctx, id, 0)
+		if apperr.KindOf(err) == apperr.KindNotFound {
+			return social.ContentAuthor{}, nil
+		}
 		if err != nil {
 			return social.ContentAuthor{}, err
 		}
 		return social.ContentAuthor{Found: true, Author: social.Actor{Kind: social.ActorBuyer, ID: r.BuyerID}, StoreID: r.StoreID}, nil
 	}
 	r, err := s.Reviews.GetReview(ctx, id, c.BuyerID)
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return social.ContentAuthor{}, nil
+	}
 	if err != nil {
 		return social.ContentAuthor{}, err
 	}
