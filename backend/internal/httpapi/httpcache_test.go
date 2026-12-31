@@ -105,26 +105,30 @@ func TestClaimableCampaignsAreNotSharedCachedWithCredentials(t *testing.T) {
 	}
 }
 
-func TestPublicViewerDependenceIsDeclaredForEveryProcedure(t *testing.T) {
+func TestViewerDeclarationsMustBeConsistent(t *testing.T) {
 	services, err := connectServices(Deps{Moderation: &modmoderation.Module{}, Social: &modsocial.Module{}, Catalog: &modcatalog.Module{}, ClosingOrders: struct{ httpseller.ClosingOrders }{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatalf("connectServices：%v", err)
 	}
-	descriptors, err := serviceDescriptors(services, "公開", func(a rpc.Audience) bool { return a == rpc.AudiencePublic })
+	descriptors, err := customerServiceDescriptors(services)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := checkViewerDependenceTable("t", publicViewerDependent, descriptors); err != nil {
-		t.Fatalf("宣告與掛載應該一致：%v", err)
-	}
-	missing := maps.Clone(publicViewerDependent)
-	delete(missing, procViewer)
-	if err := checkViewerDependenceTable("t", missing, descriptors); err == nil || !strings.Contains(err.Error(), procViewer+" 沒有授權宣告") {
-		t.Fatalf("缺宣告要不能啟動：%v", err)
-	}
-	extra := maps.Clone(publicViewerDependent)
-	extra["/hawkr.social.v1alpha1.SocialPublicService/NotAMethod"] = true
-	if err := checkViewerDependenceTable("t", extra, descriptors); err == nil || !strings.Contains(err.Error(), "NotAMethod 有宣告，但 service 沒有這個方法") {
-		t.Fatalf("多宣告要不能啟動：%v", err)
+	for name, c := range map[string]struct {
+		procedure string
+		change    func(*procedure)
+		want      string
+	}{
+		"因人而異卻不可讀登入者": {procViewer, func(p *procedure) { p.viewerReadable = false }, "回應因人而異卻沒有宣告可讀登入者"},
+		"可讀登入者卻沒有身分":  {procViewer, func(p *procedure) { p.identities = 0 }, "的可讀登入者和可用身分矛盾"},
+		"非公開方法宣告可讀":   {procGetProfile, func(p *procedure) { p.viewerReadable = true }, "不是公開的方法"},
+	} {
+		table := maps.Clone(customerProcedures)
+		p := table[c.procedure]
+		c.change(&p)
+		table[c.procedure] = p
+		if err := checkProcedureTable("t", table, allCapabilities(), descriptors); err == nil || !strings.Contains(err.Error(), c.procedure+" "+c.want) {
+			t.Errorf("%s：%v", name, err)
+		}
 	}
 }

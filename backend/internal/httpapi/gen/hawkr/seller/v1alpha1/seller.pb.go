@@ -10480,7 +10480,7 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\x05rates\x18\x04 \x03(\v2#.hawkr.seller.v1alpha1.ShippingRateB\x03\xe0A\x02R\x05rates\"\x94\x03\n" +
 	"\x0fShippingProfile\x12\"\n" +
 	"\n" +
-	"profile_id\x18\x01 \x01(\tB\x03\xe0A\x03R\tprofileId\x12\x17\n" +
+	"profile_id\x18\x01 \x01(\tB\x03\xe0A\bR\tprofileId\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tB\x03\xe0A\x02R\x04name\x12\x1d\n" +
 	"\n" +
 	"is_default\x18\x03 \x01(\bR\tisDefault\x129\n" +
@@ -10493,7 +10493,7 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"updateTime\x12(\n" +
 	"\rhandling_days\x18\t \x01(\x05B\x03\xe0A\x02R\fhandlingDays\"\x83\x01\n" +
 	"\x0eShippingOption\x12 \n" +
-	"\toption_id\x18\x01 \x01(\tB\x03\xe0A\x03R\boptionId\x12\x17\n" +
+	"\toption_id\x18\x01 \x01(\tB\x03\xe0A\bR\boptionId\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tB\x03\xe0A\x02R\x04name\x12\x12\n" +
 	"\x04etag\x18\x03 \x01(\tR\x04etag\x12\"\n" +
 	"\n" +

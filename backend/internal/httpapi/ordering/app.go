@@ -86,6 +86,9 @@ func NewApp(m Module, buyers rpc.BuyerLookup, cards StoreCards, stores ActingSto
 	case idem == nil || log == nil:
 		return nil, fmt.Errorf("httpapi/ordering: ShipOrder needs idempotency and a logger")
 	}
+	if err := checkDeclarations(declarations, DelegatedDeclaration.Service); err != nil {
+		return nil, err
+	}
 	return &App{
 		m: m, buyers: buyers, cards: cards, stores: stores, images: images, delegated: delegated,
 		views:   views{images: images, products: products, buyers: displays, cards: cards, now: now},

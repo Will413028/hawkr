@@ -690,7 +690,7 @@ message ShippingZone {
 }
 
 message ShippingProfile {
-  string profile_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string profile_id = 1 [(google.api.field_behavior) = IDENTIFIER];
   string name = 2 [(google.api.field_behavior) = REQUIRED];
   bool is_default = 3;
   repeated ShippingZone zones = 4;
@@ -702,7 +702,7 @@ message ShippingProfile {
 }
 
 message ShippingOption {
-  string option_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string option_id = 1 [(google.api.field_behavior) = IDENTIFIER];
   string name = 2 [(google.api.field_behavior) = REQUIRED];
   string etag = 3;
   int32 zone_count = 4 [(google.api.field_behavior) = OUTPUT_ONLY];

@@ -1,6 +1,7 @@
 package crm
 
 import (
+	"maps"
 	"slices"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -22,6 +23,10 @@ var declarations = map[string]seller.Capability{
 	crmv1alpha1connect.CrmAppServiceDeleteTagProcedure:         crm.RequiredCapability,
 	crmv1alpha1connect.CrmAppServiceAddCustomerTagsProcedure:   crm.RequiredCapability,
 	crmv1alpha1connect.CrmAppServiceRemoveCustomerTagProcedure: crm.RequiredCapability,
+}
+
+func Capabilities() map[string]seller.Capability {
+	return maps.Clone(declarations)
 }
 
 func serviceDescriptor() protoreflect.ServiceDescriptor {

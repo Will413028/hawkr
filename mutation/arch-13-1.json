@@ -1,0 +1,94 @@
+{
+  "mutants": [
+    {
+      "id": "a-procedure-loses-its-declaration",
+      "stack": "go",
+      "file": "backend/internal/httpapi/procedures.go",
+      "old": "\t\"/hawkr.buyer.v1alpha1.BuyerAppService/GetProfile\":                {effect: EffectRead, identities: rpc.CallerAccount},\n",
+      "new": "",
+      "test": "internal/httpapi ^TestMountedCustomerServicesMatchTheProcedureTable$",
+      "why": "拿掉一支 RPC 的宣告"
+    },
+    {
+      "id": "an-unclassified-identifier-is-accepted",
+      "stack": "go",
+      "file": "backend/internal/httpapi/access.go",
+      "old": "problems = append(problems, subject+\" 的識別欄位 \"+path+\" 沒有歸類\")",
+      "new": "_ = path",
+      "test": "internal/httpapi ^TestEveryIdentifierFieldMustBeClassified$",
+      "why": "識別欄位漏歸類不再讓單體啟動失敗"
+    },
+    {
+      "id": "an-identifier-loses-its-classification",
+      "stack": "go",
+      "file": "backend/internal/httpapi/procedures.go",
+      "old": "\t\"/hawkr.buyer.v1alpha1.BuyerAppService/GetAddress\":                {effect: EffectRead, identities: rpc.CallerBuyer, fields: fields{\"id\": {resourceAddress, relationOwned, refusalNotFound}}},",
+      "new": "\t\"/hawkr.buyer.v1alpha1.BuyerAppService/GetAddress\":                {effect: EffectRead, identities: rpc.CallerBuyer, fields: fields{}},",
+      "test": "internal/httpapi ^TestMountedCustomerServicesMatchTheProcedureTable$",
+      "why": "GetAddress 的 id 沒有歸類"
+    },
+    {
+      "id": "the-procurement-request-id-is-exempted",
+      "stack": "go",
+      "file": "backend/internal/httpapi/identifiers.go",
+      "old": "return info.GetFormat() == annotations.FieldInfo_UUID4",
+      "new": "return info.GetFormat() == annotations.FieldInfo_UUID4 || string(field.Name()) == \"request_id\"",
+      "test": "internal/httpapi ^TestOnlyPaginationAndUUIDIdempotencyKeysAreNotIdentifiers$",
+      "why": "採購的 request_id（需求 ID）被當成冪等鍵豁免"
+    },
+    {
+      "id": "an-undeclared-identity-is-resolved",
+      "stack": "go",
+      "file": "backend/internal/httpapi/rpc/caller.go",
+      "old": "if d.access.Identities&want == 0 {",
+      "new": "if d.access.Identities&want == 0 && want == 0 {",
+      "test": "internal/httpapi/rpc ^TestCallerRefusesAnIdentityThatWasNotDeclared$",
+      "why": "要了宣告以外的身分照樣解析"
+    },
+    {
+      "id": "a-capability-without-a-store-is-accepted",
+      "stack": "go",
+      "file": "backend/internal/httpapi/access.go",
+      "old": "if table[name].identities&storeIdentities == 0 {",
+      "new": "if table[name].identities&storeIdentities == 0 && name == \"\" {",
+      "test": "internal/httpapi ^TestACapabilityRequiresAStoreIdentity$",
+      "why": "能力宣告和中央表的身分不符不再失敗"
+    },
+    {
+      "id": "a-capability-row-loses-its-store",
+      "stack": "go",
+      "file": "backend/internal/httpapi/procedures.go",
+      "old": "\t\"/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder\":                   {effect: EffectWrite, restriction: restrictedBuyerAllowed, identities: rpc.CallerStore, fields: fields{\"order_no\": {resourceOrder, relationParticipant, refusalNotFound}, \"tracking_no\": {resourceShipmentTrackingNo, relationExternal, refusalNone}}},",
+      "new": "\t\"/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder\":                   {effect: EffectWrite, restriction: restrictedBuyerAllowed, identities: rpc.CallerAccount, fields: fields{\"order_no\": {resourceOrder, relationParticipant, refusalNotFound}, \"tracking_no\": {resourceShipmentTrackingNo, relationExternal, refusalNone}}},",
+      "test": "internal/httpapi ^TestMountedCustomerServicesMatchTheProcedureTable$",
+      "why": "宣告了賣家能力的 RPC 在中央表沒有店家"
+    },
+    {
+      "id": "a-module-checked-capability-is-checked-at-entry",
+      "stack": "go",
+      "file": "backend/internal/httpapi/access.go",
+      "old": "return mergeCapabilities(httpcatalog.Capabilities(), httpcoupon.Capabilities(),",
+      "new": "return mergeCapabilities(httpchat.Capabilities(), httpcatalog.Capabilities(), httpcoupon.Capabilities(),",
+      "test": "internal/httpapi ^TestEntryCapabilitiesAreOnlyForHandlersThatCheckAtEntry$",
+      "why": "由模組檢查能力的服務改在進入點檢查，錯誤順序改變"
+    },
+    {
+      "id": "no-side-effects-may-be-declared-a-write",
+      "stack": "go",
+      "file": "backend/internal/httpapi/access.go",
+      "old": "options.GetIdempotencyLevel() == descriptorpb.MethodOptions_NO_SIDE_EFFECTS && p.effect != EffectRead",
+      "new": "options.GetIdempotencyLevel() == descriptorpb.MethodOptions_NO_SIDE_EFFECTS && p.effect == 0",
+      "test": "internal/httpapi ^TestNoSideEffectsMethodsMustBeDeclaredAsReads$",
+      "why": "NO_SIDE_EFFECTS 的方法可以宣告成寫入"
+    },
+    {
+      "id": "a-customer-file-route-needs-no-declaration",
+      "stack": "go",
+      "file": "backend/internal/httpapi/access.go",
+      "old": "case p == nil:\n\t\treturn fmt.Errorf(\"httpapi：%s 沒有授權宣告\", pattern)",
+      "new": "case p == nil:\n\t\treturn nil",
+      "test": "internal/httpapi ^TestFileRoutesMustDeclareWhoMayCall$",
+      "why": "顧客的檔案路由沒有宣告也能啟動"
+    }
+  ]
+}

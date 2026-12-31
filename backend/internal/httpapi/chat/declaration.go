@@ -43,6 +43,16 @@ var declarations = map[string]declaration{
 	chatv1alpha1connect.ChatAppServiceStreamEventsProcedure:       exempt(buyerOnlyReason),
 }
 
+func Capabilities() map[string]seller.Capability {
+	out := map[string]seller.Capability{}
+	for p, d := range declarations {
+		if d.capability != "" {
+			out[p] = d.capability
+		}
+	}
+	return out
+}
+
 func serviceDescriptor() protoreflect.ServiceDescriptor {
 	return pb.File_hawkr_chat_v1alpha1_chat_proto.Services().ByName("ChatAppService")
 }

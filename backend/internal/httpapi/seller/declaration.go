@@ -131,6 +131,16 @@ func delegatedDeclaration(table map[string]declaration, delegated map[string]mod
 	return httpdelegation.Declaration{Service: serviceDescriptor(), Methods: delegated, NotDelegable: excluded}
 }
 
+func Capabilities() map[string]model.Capability {
+	out := map[string]model.Capability{}
+	for p, d := range declarations {
+		if d.capability != "" {
+			out[p] = d.capability
+		}
+	}
+	return out
+}
+
 func serviceDescriptor() protoreflect.ServiceDescriptor {
 	return pb.File_hawkr_seller_v1alpha1_seller_proto.Services().ByName("SellerAppService")
 }

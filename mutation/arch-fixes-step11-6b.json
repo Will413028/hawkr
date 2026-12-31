@@ -85,17 +85,17 @@
       "id": "every-unlisted-call-is-looked-up",
       "stack": "go",
       "file": "backend/internal/httpapi/buyer_restrictions.go",
-      "old": "if buyerRestrictionRules[procedure] != restrictedBuyerBlocked {",
-      "new": "if buyerRestrictionRules[procedure] == restrictedBuyerAllowed {",
+      "old": "if customerProcedures[procedure].restriction != restrictedBuyerBlocked {",
+      "new": "if customerProcedures[procedure].restriction == restrictedBuyerAllowed {",
       "test": "internal/httpapi ^TestOnlyBlockedProceduresLookUpTheBuyerRestriction$",
       "why": "讀取與模組檢查的呼叫也多一次查詢"
     },
     {
       "id": "unmarked-write-passes-the-check",
       "stack": "go",
-      "file": "backend/internal/httpapi/buyer_restrictions.go",
-      "old": "case needed && !declared:",
-      "new": "case needed && !declared && false:",
+      "file": "backend/internal/httpapi/access.go",
+      "old": "case needsRestriction && p.restriction == 0:\n\t\treturn \"沒有買家限制宣告\"",
+      "new": "case needsRestriction && p.restriction == 0:\n\t\treturn \"\"",
       "test": "internal/httpapi ^TestBuyerRestrictionTableMustCoverEveryAppWrite$",
       "why": "漏標的寫入不報錯"
     },
@@ -165,18 +165,18 @@
     {
       "id": "add-to-cart-is-allowed",
       "stack": "go",
-      "file": "backend/internal/httpapi/buyer_restrictions.go",
-      "old": "\"/hawkr.cart.v1alpha1.CartAppService/AddCartItem\":                                  restrictedBuyerBlocked,",
-      "new": "\"/hawkr.cart.v1alpha1.CartAppService/AddCartItem\":                                  restrictedBuyerAllowed,",
+      "file": "backend/internal/httpapi/procedures.go",
+      "old": "\t\"/hawkr.cart.v1alpha1.CartAppService/AddCartItem\":            {effect: EffectWrite, restriction: restrictedBuyerBlocked, identities: rpc.CallerAccount | rpc.CallerBuyer, fields: fields{\"sku_id\": {resourceSKU, relationPublic, refusalByState}}},",
+      "new": "\t\"/hawkr.cart.v1alpha1.CartAppService/AddCartItem\":            {effect: EffectWrite, restriction: restrictedBuyerAllowed, identities: rpc.CallerAccount | rpc.CallerBuyer, fields: fields{\"sku_id\": {resourceSKU, relationPublic, refusalByState}}},",
       "test": "internal/httpapi ^TestOnlyBlockedProceduresLookUpTheBuyerRestriction$",
       "why": "加入購物車標成放行"
     },
     {
       "id": "checkout-is-blocked-at-the-entry",
       "stack": "go",
-      "file": "backend/internal/httpapi/buyer_restrictions.go",
-      "old": "\"/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmCheckout\":                      restrictedBuyerCheckedByModule,",
-      "new": "\"/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmCheckout\":                      restrictedBuyerBlocked,",
+      "file": "backend/internal/httpapi/procedures.go",
+      "old": "\t\"/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmCheckout\":             {effect: EffectWrite, restriction: restrictedBuyerCheckedByModule, identities: rpc.CallerAccount | rpc.CallerBuyer, fields: fields{\"items.sku_id\": {resourceSKU, relationPublic, refusalByState}, \"store_selections.shipping_option_handle\": {resourceShippingOption, relationPublic, refusalByState}, \"store_selections.store_id\": {resourceStore, relationPublic, refusalByState}, \"voucher_id\": {resourceVoucher, relationOwned, refusalNotFound}}},",
+      "new": "\t\"/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmCheckout\":             {effect: EffectWrite, restriction: restrictedBuyerBlocked, identities: rpc.CallerAccount | rpc.CallerBuyer, fields: fields{\"items.sku_id\": {resourceSKU, relationPublic, refusalByState}, \"store_selections.shipping_option_handle\": {resourceShippingOption, relationPublic, refusalByState}, \"store_selections.store_id\": {resourceStore, relationPublic, refusalByState}, \"voucher_id\": {resourceVoucher, relationOwned, refusalNotFound}}},",
       "test": "internal/httpapi ^TestOnlyBlockedProceduresLookUpTheBuyerRestriction$",
       "why": "下單回到入口擋，重送拿不到原訂單"
     },

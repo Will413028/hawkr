@@ -319,6 +319,7 @@ type fileRoute struct {
 	handler    http.Handler
 	permission adminperm.Permission
 	tier       rateTier
+	customer   *procedure
 }
 
 func fileRoutes(deps Deps) []fileRoute {
@@ -334,13 +335,21 @@ func fileRoutes(deps Deps) []fileRoute {
 		routes = append(routes, fileRoute{
 			pattern: httpordering.EvidenceRoute,
 			handler: httpordering.NewEvidenceFiles(deps.Ordering, deps.Buyer, deps.Seller, deps.Logger),
+			customer: &procedure{identities: rpc.CallerBuyer | rpc.CallerStoreOptional, fields: fields{
+				"evidence": {resourceAfterSaleEvidence, relationParticipant, refusalNotFound},
+			}},
 		})
 	}
 	if deps.Media != nil {
 		secure := httpmedia.NewSecureUploads(deps.Media, deps.Logger)
 		routes = append(routes,
-			fileRoute{pattern: httpmedia.ChunkRoute, handler: secure.Chunk()},
-			fileRoute{pattern: httpmedia.PreviewRoute, handler: secure.Preview()})
+			fileRoute{pattern: httpmedia.ChunkRoute, handler: secure.Chunk(), customer: &procedure{identities: rpc.CallerAccount, fields: fields{
+				"token": {resourceMediaUpload, relationOwned, refusalNotFound},
+				"index": {resourceUploadChunk, relationOwned, refusalNotFound},
+			}}},
+			fileRoute{pattern: httpmedia.PreviewRoute, handler: secure.Preview(), customer: &procedure{identities: rpc.CallerAccount, fields: fields{
+				"token": {resourceMediaUpload, relationOwned, refusalNotFound},
+			}}})
 	}
 	return routes
 }
@@ -352,6 +361,9 @@ func sellerFileRoutes(deps Deps) []fileRoute {
 	return []fileRoute{{
 		pattern: httpseller.OwnDocumentRoute,
 		handler: httpseller.NewOwnDocuments(deps.Seller, deps.Logger),
+		customer: &procedure{identities: rpc.CallerAccount, fields: fields{
+			"document": {resourceKYCDocument, relationOwned, refusalNotFound},
+		}},
 	}, {
 		pattern:    httpseller.DocumentRoute,
 		handler:    httpseller.NewAdminDocuments(deps.Seller, deps.Logger),
@@ -403,6 +415,9 @@ func assemble(deps Deps, services []service, files ...fileRoute) (http.Handler, 
 		mount(mux, svc.path, withRateLimit(limiter, rpc.LogUnhandled(deps.Logger, svc.handler)))
 	}
 	for _, f := range files {
+		if err := checkFileRoute(f.pattern, f.customer); err != nil {
+			return nil, err
+		}
 		h, err := adminauth.GuardFile(f.pattern, f.permission, f.handler, deps.Logger)
 		if err != nil {
 			return nil, err
@@ -469,6 +484,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if restrictions == nil {
 		restrictions = deps.Buyer
 	}
+	opts = append(slices.Clone(opts), connect.WithInterceptors(rpc.NewAccessInterceptor(accessTable(customerProcedures, entryCapabilities()))))
 	opts = append(slices.Clone(opts), connect.WithInterceptors(buyerRestrictionInterceptor{buyers: restrictions}))
 	add(contentv1alpha1connect.NewContentPublicServiceHandler(httpcontent.NewPublic(deps.Content, deps.Images), opts...))
 	add(admincontentconnect.NewContentAdminServiceHandler(httpcontent.NewAdmin(deps.Content, deps.Images), opts...))
@@ -667,13 +683,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if err := checkAdminDeclarations(out); err != nil {
 		return nil, err
 	}
-	if err := checkCustomerEffects(out); err != nil {
-		return nil, err
-	}
-	if err := checkBuyerRestrictionRules(out); err != nil {
-		return nil, err
-	}
-	if err := checkPublicViewerDependence(out); err != nil {
+	if err := checkCustomerProcedures(out); err != nil {
 		return nil, err
 	}
 	return out, nil

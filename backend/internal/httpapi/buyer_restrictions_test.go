@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -82,7 +83,7 @@ func restrictionMux(services []service) http.Handler {
 func TestOnlyBlockedProceduresLookUpTheBuyerRestriction(t *testing.T) {
 	restrictions := &recordingRestrictions{}
 	h := restrictionMux(restrictionServices(t, restrictions))
-	for procedure := range customerEffects {
+	for procedure := range customerProcedures {
 		restrictions.accounts = nil
 		rec := callRestricted(t, h, "good", procedure)
 		if slices.Contains(procedureNamesBlockedForARestrictedBuyer, procedure) {
@@ -113,8 +114,8 @@ func TestAnonymousCallersAreNotLookedUp(t *testing.T) {
 
 func TestProceduresCheckedByTheOwningModuleAreDeclared(t *testing.T) {
 	var got []string
-	for procedure, rule := range buyerRestrictionRules {
-		if rule == restrictedBuyerCheckedByModule {
+	for procedure, p := range customerProcedures {
+		if p.restriction == restrictedBuyerCheckedByModule {
 			got = append(got, procedure)
 		}
 	}
@@ -129,38 +130,22 @@ func TestBuyerRestrictionTableMustCoverEveryAppWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clone := func() map[string]buyerRestrictionRule {
-		c := map[string]buyerRestrictionRule{}
-		for k, v := range buyerRestrictionRules {
-			c[k] = v
-		}
-		return c
-	}
-	check := func(table map[string]buyerRestrictionRule) error {
-		return checkBuyerRestrictionTable("t", table, customerEffects, descriptors)
-	}
-	if err := check(clone()); err != nil {
-		t.Fatal(err)
-	}
 	const write = "/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmCheckout"
-	missing := clone()
-	delete(missing, write)
-	if err := check(missing); err == nil || !strings.Contains(err.Error(), write+" 沒有買家限制宣告") {
-		t.Fatalf("漏標：%v", err)
-	}
-	read := clone()
-	read[procGetProfile] = restrictedBuyerAllowed
-	if err := check(read); err == nil || !strings.Contains(err.Error(), procGetProfile+" 不是 App 的寫入") {
-		t.Fatalf("讀取被標：%v", err)
-	}
-	unknown := clone()
-	unknown["/hawkr.buyer.v1alpha1.BuyerAppService/NotAMethod"] = restrictedBuyerAllowed
-	if err := check(unknown); err == nil || !strings.Contains(err.Error(), "NotAMethod 有買家限制宣告，但 service 沒有這個方法") {
-		t.Fatalf("多一個宣告：%v", err)
-	}
-	invalid := clone()
-	invalid[write] = 0
-	if err := check(invalid); err == nil || !strings.Contains(err.Error(), write+" 的買家限制宣告") {
-		t.Fatalf("不合法的值：%v", err)
+	for name, c := range map[string]struct {
+		procedure string
+		rule      buyerRestrictionRule
+		want      string
+	}{
+		"漏標":    {write, 0, write + " 沒有買家限制宣告"},
+		"讀取被標":  {procGetProfile, restrictedBuyerAllowed, procGetProfile + " 不是 App 的寫入"},
+		"不合法的值": {write, 99, write + " 的買家限制宣告 99 不合法"},
+	} {
+		table := maps.Clone(customerProcedures)
+		p := table[c.procedure]
+		p.restriction = c.rule
+		table[c.procedure] = p
+		if err := checkProcedureTable("t", table, allCapabilities(), descriptors); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s：%v", name, err)
+		}
 	}
 }

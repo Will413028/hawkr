@@ -1,6 +1,7 @@
 package sellerprocurement
 
 import (
+	"maps"
 	"slices"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -18,6 +19,10 @@ var declarations = map[string]seller.Capability{
 	procurementv1alpha1connect.SellerProcurementAppServiceSubmitSellerResponseProcedure:   procurement.RequiredSellerCapability,
 	procurementv1alpha1connect.SellerProcurementAppServiceWithdrawSellerResponseProcedure: procurement.RequiredSellerCapability,
 	procurementv1alpha1connect.SellerProcurementAppServiceDeclineRfqPublicationProcedure:  procurement.RequiredSellerCapability,
+}
+
+func Capabilities() map[string]seller.Capability {
+	return maps.Clone(declarations)
 }
 
 func serviceDescriptor() protoreflect.ServiceDescriptor {

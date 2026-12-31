@@ -1,0 +1,127 @@
+package httpapi
+
+import (
+	"log/slog"
+	"maps"
+	"slices"
+	"strings"
+	"testing"
+
+	"google.golang.org/protobuf/reflect/protoreflect"
+
+	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
+	cartv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1alpha1"
+	catalogv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
+	procurementv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
+	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	modmoderation "github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	modsocial "github.com/Will413028/hawkr/backend/internal/modules/social"
+)
+
+func customerDescriptorsForTest(t *testing.T) []protoreflect.ServiceDescriptor {
+	t.Helper()
+	services, err := connectServices(Deps{Moderation: &modmoderation.Module{}, Social: &modsocial.Module{}, Catalog: &modcatalog.Module{}, ClosingOrders: struct{ httpseller.ClosingOrders }{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	descriptors, err := customerServiceDescriptors(services)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return descriptors
+}
+
+func TestEveryIdentifierFieldMustBeClassified(t *testing.T) {
+	descriptors := customerDescriptorsForTest(t)
+	const name = "/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder"
+	for what, c := range map[string]struct {
+		change func(fields)
+		want   string
+	}{
+		"漏歸類":     {func(f fields) { delete(f, "order_no") }, "的識別欄位 order_no 沒有歸類"},
+		"多歸類":     {func(f fields) { f["note"] = f["order_no"] }, "歸類了 note，但它不是請求的識別欄位"},
+		"資源不在清單":  {func(f fields) { f["order_no"] = field{"nothing", relationOwned, refusalNotFound} }, "的欄位 order_no 的資源種類"},
+		"關係不合法":   {func(f fields) { f["order_no"] = field{resourceOrder, 0, refusalNotFound} }, "的欄位 order_no 的關係 0 不合法"},
+		"拒絕樣子不合法": {func(f fields) { f["order_no"] = field{resourceOrder, relationOwned, 0} }, "的欄位 order_no 的拒絕樣子 0 不合法"},
+		"擁有卻不拒絕":  {func(f fields) { f["order_no"] = field{resourceOrder, relationOwned, refusalNone} }, "的欄位 order_no 的關係和拒絕樣子矛盾"},
+	} {
+		table := maps.Clone(customerProcedures)
+		p := table[name]
+		p.fields = maps.Clone(p.fields)
+		c.change(p.fields)
+		table[name] = p
+		if err := checkProcedureTable("t", table, allCapabilities(), descriptors); err == nil || !strings.Contains(err.Error(), name+" "+c.want) {
+			t.Errorf("%s：%v", what, err)
+		}
+	}
+}
+
+func TestOnlyPaginationAndUUIDIdempotencyKeysAreNotIdentifiers(t *testing.T) {
+	for name, c := range map[string]struct {
+		message protoreflect.ProtoMessage
+		want    []string
+	}{
+		"採購的 request_id 是需求的 ID":  {&procurementv1alpha1.SubmitTurnRequest{}, []string{"request_id"}},
+		"UUID4 的 request_id 是冪等鍵": {&catalogv1alpha1.AdjustStockRequest{}, []string{"sku_id"}},
+		"分頁欄位":                    {&catalogv1alpha1.ListMyProductsRequest{}, nil},
+		"巢狀與清單":                   {&cartv1alpha1.SetShippingSelectionRequest{}, []string{"option_handle", "selected_sku_ids", "store_id"}},
+	} {
+		if got := identifierPaths(c.message.ProtoReflect().Descriptor()); !slices.Equal(got, c.want) {
+			t.Errorf("%s：%v，預期 %v", name, got, c.want)
+		}
+	}
+}
+
+func TestACapabilityRequiresAStoreIdentity(t *testing.T) {
+	descriptors := customerDescriptorsForTest(t)
+	for _, name := range []string{
+		"/hawkr.coupon.v1alpha1.CouponAppService/CreateCampaign",
+		"/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder",
+		"/hawkr.delegation.v1alpha1.DelegationAppService/ListMyDelegationSessions",
+		"/hawkr.seller.v1alpha1.SellerAppService/GetMyStore",
+		"/hawkr.chat.v1alpha1.ChatAppService/SendMessage",
+	} {
+		table := maps.Clone(customerProcedures)
+		p := table[name]
+		p.identities &^= storeIdentities
+		table[name] = p
+		if err := checkProcedureTable("t", table, allCapabilities(), descriptors); err == nil || !strings.Contains(err.Error(), name+" 宣告了賣家能力，可用身分卻沒有店家") {
+			t.Errorf("%s：%v", name, err)
+		}
+	}
+}
+
+func TestNoSideEffectsMethodsMustBeDeclaredAsReads(t *testing.T) {
+	descriptors := customerDescriptorsForTest(t)
+	table := maps.Clone(customerProcedures)
+	p := table[procGetProfile]
+	p.effect = EffectSelfService
+	table[procGetProfile] = p
+	if err := checkProcedureTable("t", table, allCapabilities(), descriptors); err == nil || !strings.Contains(err.Error(), procGetProfile+" 的 proto 標了 NO_SIDE_EFFECTS") {
+		t.Errorf("%v", err)
+	}
+}
+
+func TestEntryCapabilitiesAreOnlyForHandlersThatCheckAtEntry(t *testing.T) {
+	access := accessTable(customerProcedures, entryCapabilities())
+	for name, want := range map[string]seller.Capability{
+		"/hawkr.coupon.v1alpha1.CouponAppService/CreateCampaign":             seller.CapMarketing,
+		"/hawkr.catalog.v1alpha1.SellerCatalogAppService/CreateProduct":      seller.CapProductManage,
+		"/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder":              seller.CapOrderFulfill,
+		"/hawkr.ordering.v1alpha1.OrderingAppService/CancelSellerOrder":      seller.CapOrderContract,
+		"/hawkr.chat.v1alpha1.ChatAppService/SendMessage":                    "",
+		"/hawkr.crm.v1alpha1.CrmAppService/ListTags":                         "",
+		"/hawkr.imageai.v1alpha1.ImageAiAppService/TransformImage":           "",
+		"/hawkr.ordering.v1alpha1.OrderingAppService/RevealRecipientContact": "",
+	} {
+		if got := access[name].EntryCapability; got != want {
+			t.Errorf("%s 的進入點能力 = %q，預期 %q", name, got, want)
+		}
+	}
+	if got := access["/hawkr.buyer.v1alpha1.BuyerAppService/GetAddress"].Identities; got != rpc.CallerBuyer {
+		t.Errorf("GetAddress 的身分 = %d", got)
+	}
+}

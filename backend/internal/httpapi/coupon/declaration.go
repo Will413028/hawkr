@@ -32,6 +32,16 @@ var declarations = map[string]declaration{
 	couponv1alpha1connect.CouponAppServiceClaimCouponProcedure:    exempt(buyerOnlyReason),
 }
 
+func Capabilities() map[string]seller.Capability {
+	out := map[string]seller.Capability{}
+	for p, d := range declarations {
+		if d.capability != "" {
+			out[p] = d.capability
+		}
+	}
+	return out
+}
+
 func serviceDescriptor() protoreflect.ServiceDescriptor {
 	return pb.File_hawkr_coupon_v1alpha1_coupon_proto.Services().ByName("CouponAppService")
 }

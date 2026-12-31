@@ -73,7 +73,7 @@ ADR `docs/adr/2026-12-27-buyer-enforcement-as-measures.md`。限制帳號的買�
 - buyer 不發限制事件；通知由 moderation 的買家措施事件負責。
 - 買家關閉時全部未解除的列一併解除。清除個資不動限制列（`TestRestrictionInputsAndBuyerStates`）。
 - 受限與否每個請求直接讀資料表：`RequireUnrestricted`（買家 ID）、`RequireAccountUnrestricted`（帳號 ID）、`AccountRestricted`（帳號 ID，只回是否受限），Require 受限回 `PERMISSION_DENIED` 與 `BUYER_RESTRICTED`。
-- 入口：`internal/httpapi/buyer_restrictions.go` 把每個 App 寫入 RPC 標成「受限就擋」「放行」或「由模組檢查」，漏標時啟動與測試失敗；只有「擋」的 RPC 在入口查一次。呼叫者沒有帳號身分時不查，由 handler 的認證回應。
+- 入口：`internal/httpapi/procedures.go` 的 `customerProcedures` 把每個 App 寫入 RPC 標成「受限就擋」「放行」或「由模組檢查」，漏標時啟動與測試失敗；只有「擋」的 RPC 在入口查一次。呼叫者沒有帳號身分時不查，由 handler 的認證回應。
 - 「由模組檢查」的兩種：身分在處理時才知道的（im 送訊息、social 互動），以及重送已成功的呼叫要回原結果的（`ConfirmCheckout`、`ExecuteRfqPublication`、`AcceptSellerQuote`、`ClaimCoupon`、`FollowStore`），以及開店（`ApplyStore`，由 seller 檢查，規格 seller §2：已有店家的帳號照原樣回應）。後者在寫入 transaction 內，鎖住買家、查過重送之後、任何寫入之前檢查：已有的結帳、發布、接受單、券、追蹤照原樣回應，新的回 `BUYER_RESTRICTED`。其餘「擋」的 RPC 沒有重送回原結果的路徑（購物車是直接寫入；`CreateReview` 重送回 `ALREADY_EXISTS`）。
 
 ## 7. 瀏覽

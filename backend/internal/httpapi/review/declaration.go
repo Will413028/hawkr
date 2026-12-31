@@ -34,6 +34,16 @@ var declarations = map[string]declaration{
 	reviewv1alpha1connect.ReviewAppServiceListMyReviewsProcedure: exempt(buyerOnlyReason),
 }
 
+func Capabilities() map[string]seller.Capability {
+	out := map[string]seller.Capability{}
+	for p, d := range declarations {
+		if d.capability != "" {
+			out[p] = d.capability
+		}
+	}
+	return out
+}
+
 func serviceDescriptor() protoreflect.ServiceDescriptor {
 	return pb.File_hawkr_review_v1alpha1_review_proto.Services().ByName("ReviewAppService")
 }

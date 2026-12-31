@@ -353,7 +353,7 @@ func TestFileRoutesAreRateLimitedAndNeverFallThroughToTheLegacyGateway(t *testin
 	h, err := assemble(Deps{
 		Now: func() time.Time { return entryNow }, Origins: []string{testOrigin}, OriginAuth: OriginAuth{Main: []byte("main-secret"), CI: []byte("ci-secret")},
 		Legacy: legacy, LegacyPrefixes: []string{"/api/v1/"}, Logger: slog.New(slog.DiscardHandler),
-	}, nil, fileRoute{pattern: pattern, handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { served++; w.WriteHeader(http.StatusOK) })})
+	}, nil, fileRoute{pattern: pattern, customer: testFileDeclaration("id"), handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { served++; w.WriteHeader(http.StatusOK) })})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -541,12 +541,24 @@ func TestClientIPIsInTheContextForGuestsAndSignedInRequests(t *testing.T) {
 	}
 }
 
-func TestFileRoutesMustDeclareAnAdminPermission(t *testing.T) {
+func testFileDeclaration(wildcards ...string) *procedure {
+	declared := fields{}
+	for _, name := range wildcards {
+		declared[name] = field{resourceMediaUpload, relationOwned, refusalNotFound}
+	}
+	return &procedure{identities: rpc.CallerAccount, fields: declared}
+}
+
+func TestFileRoutesMustDeclareWhoMayCall(t *testing.T) {
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	for name, route := range map[string]fileRoute{
 		"後台路由沒有宣告權限":    {pattern: "GET /api/files/admin/x/{id}", handler: ok},
 		"後台路由宣告不在目錄的權限": {pattern: "GET /api/files/admin/x/{id}", handler: ok, permission: "seller.no_such.get"},
-		"非後台路由宣告了權限":    {pattern: "GET /api/files/app/x/{id}", handler: ok, permission: adminperm.SellerKYCDocumentsGet},
+		"非後台路由宣告了權限":    {pattern: "GET /api/files/app/x/{id}", handler: ok, permission: adminperm.SellerKYCDocumentsGet, customer: testFileDeclaration("id")},
+		"顧客路由沒有宣告":      {pattern: "GET /api/files/app/x/{id}", handler: ok},
+		"顧客路由的路徑欄位沒有歸類": {pattern: "GET /api/files/app/x/{id}", handler: ok, customer: testFileDeclaration()},
+		"顧客路由沒有可用身分":    {pattern: "GET /api/files/app/x/{id}", handler: ok, customer: &procedure{fields: testFileDeclaration("id").fields}},
+		"後台路由帶顧客宣告":     {pattern: "GET /api/files/admin/x/{id}", handler: ok, permission: adminperm.SellerKYCDocumentsGet, customer: testFileDeclaration("id")},
 	} {
 		if _, err := assemble(Deps{Logger: slog.New(slog.DiscardHandler)}, nil, route); err == nil {
 			t.Errorf("%s：assemble 應該失敗", name)

@@ -7,9 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -162,7 +162,8 @@ func TestNonSuspendedAccountIsNotRestricted(t *testing.T) {
 
 func TestEveryDeclaredProcedureBehavesAsDeclaredForASuspendedAccount(t *testing.T) {
 	h := suspendedEntry()
-	for proc, effect := range customerEffects {
+	for proc, p := range customerProcedures {
+		effect := p.effect
 		audience, _ := rpc.AudienceOf(proc)
 		rec, s := callAs(t, h, "suspended", http.MethodPost, proc)
 		switch {
@@ -258,7 +259,7 @@ func TestRESTPermissionDeniedNeverShowsTheDeveloperMessage(t *testing.T) {
 	}
 }
 
-func TestMountedCustomerServicesMatchTheEffectDeclarations(t *testing.T) {
+func TestMountedCustomerServicesMatchTheProcedureTable(t *testing.T) {
 	services, err := connectServices(Deps{Moderation: &modmoderation.Module{}, Social: &modsocial.Module{}, Catalog: &modcatalog.Module{}, ClosingOrders: struct{ httpseller.ClosingOrders }{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
@@ -271,52 +272,36 @@ func TestMountedCustomerServicesMatchTheEffectDeclarations(t *testing.T) {
 	for _, d := range descriptors {
 		methods += d.Methods().Len()
 	}
-	if methods != len(customerEffects) || len(descriptors) != 28 {
-		t.Fatalf("掛載 %d 個顧客 service、%d 支方法；宣告 %d 支", len(descriptors), methods, len(customerEffects))
+	if methods != len(customerProcedures) || len(descriptors) != 28 {
+		t.Fatalf("掛載 %d 個顧客 service、%d 支方法；宣告 %d 支", len(descriptors), methods, len(customerProcedures))
 	}
-}
-
-func TestCustomerEffectTableMustMatchTheServicesExactly(t *testing.T) {
-	services, err := connectServices(Deps{Moderation: &modmoderation.Module{}, Social: &modsocial.Module{}, Catalog: &modcatalog.Module{}, ClosingOrders: struct{ httpseller.ClosingOrders }{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
-	if err != nil {
+	if err := checkProcedureTable("t", customerProcedures, allCapabilities(), descriptors); err != nil {
 		t.Fatal(err)
 	}
-	descriptors, err := customerServiceDescriptors(services)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := checkCustomerEffectTable("t", customerEffects, descriptors); err != nil {
-		t.Fatal(err)
-	}
-	clone := func() map[string]Effect {
-		c := map[string]Effect{}
-		for k, v := range customerEffects {
-			c[k] = v
-		}
-		return c
-	}
-	missing := clone()
+	missing := maps.Clone(customerProcedures)
 	delete(missing, procGetProfile)
-	if err := checkCustomerEffectTable("t", missing, descriptors); err == nil || !strings.Contains(err.Error(), procGetProfile+" 沒有授權宣告") {
+	if err := checkProcedureTable("t", missing, allCapabilities(), descriptors); err == nil || !strings.Contains(err.Error(), procGetProfile+" 沒有授權宣告") {
 		t.Fatalf("少一個宣告：%v", err)
 	}
-	extra := clone()
-	extra["/hawkr.buyer.v1alpha1.BuyerAppService/NotAMethod"] = EffectRead
-	if err := checkCustomerEffectTable("t", extra, descriptors); err == nil || !strings.Contains(err.Error(), "NotAMethod 有宣告，但 service 沒有這個方法") {
+	extra := maps.Clone(customerProcedures)
+	extra["/hawkr.buyer.v1alpha1.BuyerAppService/NotAMethod"] = procedure{effect: EffectRead}
+	if err := checkProcedureTable("t", extra, allCapabilities(), descriptors); err == nil || !strings.Contains(err.Error(), "NotAMethod 有宣告，但 service 沒有這個方法") {
 		t.Fatalf("多一個宣告：%v", err)
 	}
-	invalid := clone()
-	invalid[procGetProfile] = 0
-	if err := checkCustomerEffectTable("t", invalid, descriptors); err == nil || !strings.Contains(err.Error(), procGetProfile+" 的動作性質") {
+	invalid := maps.Clone(customerProcedures)
+	p := invalid[procGetProfile]
+	p.effect = 0
+	invalid[procGetProfile] = p
+	if err := checkProcedureTable("t", invalid, allCapabilities(), descriptors); err == nil || !strings.Contains(err.Error(), procGetProfile+" 的動作性質") {
 		t.Fatalf("不合法的值：%v", err)
 	}
-	if err := checkCustomerEffects(nil); err == nil {
+	if err := checkCustomerProcedures(nil); err == nil {
 		t.Fatal("沒有掛載任何顧客 service，宣告都指向不存在的方法，應該失敗")
 	}
 }
 
 func TestEffectDeclarationsAgreeWithTheIdempotencyLevels(t *testing.T) {
-	for procedure, effect := range customerEffects {
+	for procedure, declared := range customerProcedures {
 		svc, method, _ := strings.Cut(strings.TrimPrefix(procedure, "/"), "/")
 		d, err := protoregistry.GlobalFiles.FindDescriptorByName(protoreflect.FullName(svc))
 		if err != nil {
@@ -324,14 +309,14 @@ func TestEffectDeclarationsAgreeWithTheIdempotencyLevels(t *testing.T) {
 		}
 		m := d.(protoreflect.ServiceDescriptor).Methods().ByName(protoreflect.Name(method))
 		level := m.Options().(*descriptorpb.MethodOptions).GetIdempotencyLevel()
-		if level == descriptorpb.MethodOptions_NO_SIDE_EFFECTS && effect != EffectRead {
-			t.Errorf("%s 是 NO_SIDE_EFFECTS，宣告卻是 %d", procedure, effect)
+		if level == descriptorpb.MethodOptions_NO_SIDE_EFFECTS && declared.effect != EffectRead {
+			t.Errorf("%s 是 NO_SIDE_EFFECTS，宣告卻是 %d", procedure, declared.effect)
 		}
-		if level == descriptorpb.MethodOptions_IDEMPOTENT && effect == EffectRead {
+		if level == descriptorpb.MethodOptions_IDEMPOTENT && declared.effect == EffectRead {
 			t.Errorf("%s 是 IDEMPOTENT（會改變狀態），宣告卻是讀取", procedure)
 		}
 	}
-	if !slices.Contains([]Effect{EffectSelfService}, customerEffects[procDeleteAccount]) {
+	if customerProcedures[procDeleteAccount].effect != EffectSelfService {
 		t.Errorf("DeleteAccount 要宣告為自助")
 	}
 }

@@ -89,7 +89,7 @@ func (suspendedAccountAuth) Authenticate(context.Context, string) (identity.Auth
 	return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, ID: 7}, SuspendedAt: &at}, nil
 }
 
-func TestAuthRoutesAreGetOnlyAndOutsideTheEffectDeclarations(t *testing.T) {
+func TestAuthRoutesAreGetOnlyAndOutsideTheProcedureTable(t *testing.T) {
 	t.Parallel()
 	w := webLogin(t)
 	routes := w.Routes()
@@ -107,10 +107,10 @@ func TestAuthRoutesAreGetOnlyAndOutsideTheEffectDeclarations(t *testing.T) {
 			t.Errorf("路由 %q 不是 GET /api/auth/*", route.Pattern)
 		}
 		if _, connectPath := rpc.AudienceOf(path); connectPath {
-			t.Errorf("%s 被當成 Connect 的路徑，會套用 customerEffects", path)
+			t.Errorf("%s 被當成 Connect 的路徑，會套用 customerProcedures", path)
 		}
-		if _, declared := customerEffects[path]; declared {
-			t.Errorf("%s 不該出現在 customerEffects", path)
+		if _, declared := customerProcedures[path]; declared {
+			t.Errorf("%s 不該出現在 customerProcedures", path)
 		}
 		get := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
 		get.Header.Set("Authorization", "Bearer suspended")

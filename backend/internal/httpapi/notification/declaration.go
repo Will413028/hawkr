@@ -36,6 +36,16 @@ var declarations = map[string]declaration{
 	notificationv1alpha1connect.NotificationAppServiceDeleteDeviceTokenProcedure:     exempt(accountScopedReason),
 }
 
+func Capabilities() map[string]seller.Capability {
+	out := map[string]seller.Capability{}
+	for p, d := range declarations {
+		if d.capability != "" {
+			out[p] = d.capability
+		}
+	}
+	return out
+}
+
 func serviceDescriptor() protoreflect.ServiceDescriptor {
 	return pb.File_hawkr_notification_v1alpha1_notification_proto.Services().ByName("NotificationAppService")
 }

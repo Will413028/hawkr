@@ -1,0 +1,172 @@
+package rpc
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/emptypb"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+)
+
+type callerBuyers struct{ accounts []int64 }
+
+func (b *callerBuyers) CurrentBuyerID(_ context.Context, accountID int64) (int64, error) {
+	b.accounts = append(b.accounts, accountID)
+	return accountID + 100, nil
+}
+
+type callerStores struct {
+	err    error
+	acted  []seller.Capability
+	looked int
+}
+
+func (s *callerStores) CurrentStore(_ context.Context, accountID int64) (seller.Store, error) {
+	s.looked++
+	return seller.Store{StoreID: accountID + 200}, s.err
+}
+
+func (s *callerStores) ActingStore(_ context.Context, accountID int64, c seller.Capability) (seller.Store, error) {
+	s.acted = append(s.acted, c)
+	return seller.Store{StoreID: accountID + 300}, s.err
+}
+
+func declaredCtx(access Access) context.Context {
+	ctx := WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 9})
+	ctx = WithSession(ctx, Session{})
+	return WithAccess(ctx, "/x.XAppService/Do", access)
+}
+
+func callerAsks(c Caller) map[CallerIdentity]func(context.Context) error {
+	return map[CallerIdentity]func(context.Context) error{
+		CallerAccount:       func(ctx context.Context) error { _, err := c.Account(ctx); return err },
+		CallerSession:       func(ctx context.Context) error { _, err := c.Session(ctx); return err },
+		CallerBuyer:         func(ctx context.Context) error { _, err := c.Buyer(ctx); return err },
+		CallerStore:         func(ctx context.Context) error { _, err := c.Store(ctx); return err },
+		CallerStoreOptional: func(ctx context.Context) error { _, _, err := c.OptionalStore(ctx); return err },
+	}
+}
+
+func TestCallerRefusesAnIdentityThatWasNotDeclared(t *testing.T) {
+	stores := &callerStores{}
+	buyers := &callerBuyers{}
+	for wanted, ask := range callerAsks(NewCaller(buyers, stores)) {
+		if err := ask(declaredCtx(Access{Identities: wanted})); err != nil {
+			t.Errorf("宣告了 %d 卻拿不到：%v", wanted, err)
+		}
+		before := len(buyers.accounts) + len(stores.acted) + stores.looked
+		err := ask(declaredCtx(Access{Identities: AllCallerIdentities &^ wanted}))
+		if err == nil || apperr.KindOf(err) != apperr.KindInternal || !strings.Contains(err.Error(), "要了宣告以外的身分") {
+			t.Errorf("沒宣告 %d：%v，要回內部錯誤", wanted, err)
+		}
+		if after := len(buyers.accounts) + len(stores.acted) + stores.looked; after != before {
+			t.Errorf("沒宣告 %d 卻查了模組", wanted)
+		}
+	}
+}
+
+func TestCallerRefusesAContextWithoutADeclaration(t *testing.T) {
+	c := NewCaller(&callerBuyers{}, &callerStores{})
+	ctx := WithSession(WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 9}), Session{})
+	asks := callerAsks(c)
+	asks[0] = func(ctx context.Context) error { _, _, err := c.Viewer(ctx); return err }
+	for wanted, ask := range asks {
+		if err := ask(ctx); err == nil || apperr.KindOf(err) != apperr.KindInternal {
+			t.Errorf("沒有宣告時要 %d：%v", wanted, err)
+		}
+	}
+}
+
+func TestCallerResolvesTheGivenAccount(t *testing.T) {
+	stores := &callerStores{}
+	c := NewCaller(&callerBuyers{}, stores)
+	ctx := declaredCtx(Access{Identities: CallerBuyer | CallerStore})
+	if id, err := c.BuyerOf(ctx, 1); err != nil || id != 101 {
+		t.Errorf("BuyerOf = %d %v", id, err)
+	}
+	if st, err := c.StoreOf(ctx, 1); err != nil || st.StoreID != 201 || len(stores.acted) != 0 {
+		t.Errorf("StoreOf = %+v %v %v", st, err, stores.acted)
+	}
+	acting := declaredCtx(Access{Identities: CallerStore, EntryCapability: seller.CapMarketing})
+	if st, err := c.Store(acting); err != nil || st.StoreID != 309 || len(stores.acted) != 1 || stores.acted[0] != seller.CapMarketing {
+		t.Errorf("宣告了能力的 Store = %+v %v %v", st, err, stores.acted)
+	}
+}
+
+func TestOptionalStoreOnlyForgivesAMissingStore(t *testing.T) {
+	ctx := declaredCtx(Access{Identities: CallerStoreOptional})
+	missing := apperr.DeveloperOnly(apperr.KindNotFound, "no store")
+	if _, ok, err := NewCaller(nil, &callerStores{err: missing}).OptionalStore(ctx); ok || err != nil {
+		t.Errorf("沒有店：%v %v", ok, err)
+	}
+	broken := errors.New("database down")
+	if _, ok, err := NewCaller(nil, &callerStores{err: broken}).OptionalStore(ctx); ok || !errors.Is(err, broken) {
+		t.Errorf("查店失敗：%v %v", ok, err)
+	}
+	must := declaredCtx(Access{Identities: CallerStore})
+	if _, err := NewCaller(nil, &callerStores{err: missing}).Store(must); !errors.Is(err, missing) {
+		t.Errorf("必須有店：%v", err)
+	}
+}
+
+func TestViewerIsOnlyAnAccount(t *testing.T) {
+	c := NewCaller(nil, nil)
+	readable := Access{ViewerReadable: true}
+	for name, tc := range map[string]struct {
+		ctx  context.Context
+		want bool
+	}{
+		"訪客":  {WithAccess(context.Background(), "p", readable), false},
+		"管理員": {WithAccess(WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1}), "p", readable), false},
+		"帳號":  {declaredCtx(readable), true},
+	} {
+		if _, ok, err := c.Viewer(tc.ctx); err != nil || ok != tc.want {
+			t.Errorf("%s：%v %v", name, ok, err)
+		}
+	}
+	if _, _, err := c.Viewer(declaredCtx(Access{Identities: AllCallerIdentities})); err == nil {
+		t.Error("沒有宣告可讀登入者卻讀得到")
+	}
+}
+
+func TestAccessInterceptorPutsOnlyTheCalledDeclarationInTheContext(t *testing.T) {
+	const declared, undeclared = "/x.v1.XPublicService/Declared", "/x.v1.XPublicService/Undeclared"
+	var got []Access
+	handle := func(ctx context.Context, _ *connect.Request[emptypb.Empty]) (*connect.Response[emptypb.Empty], error) {
+		d, err := accessFrom(ctx)
+		if err != nil {
+			return nil, err
+		}
+		got = append(got, d.access)
+		return connect.NewResponse(&emptypb.Empty{}), nil
+	}
+	interceptor := connect.WithInterceptors(NewInterceptor(slog.New(slog.DiscardHandler)), NewAccessInterceptor(map[string]Access{declared: {Identities: CallerBuyer}}))
+	mux := http.NewServeMux()
+	for _, p := range []string{declared, undeclared} {
+		mux.Handle(p, connect.NewUnaryHandler(p, handle, interceptor))
+	}
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	call := func(p string) error {
+		_, err := connect.NewClient[emptypb.Empty, emptypb.Empty](srv.Client(), srv.URL+p).CallUnary(t.Context(), connect.NewRequest(&emptypb.Empty{}))
+		return err
+	}
+	if err := call(declared); err != nil {
+		t.Fatal(err)
+	}
+	if err := call(undeclared); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("沒有宣告的方法：%v", err)
+	}
+	if len(got) != 1 || got[0].Identities != CallerBuyer {
+		t.Errorf("handler 看到的宣告 = %+v", got)
+	}
+}
