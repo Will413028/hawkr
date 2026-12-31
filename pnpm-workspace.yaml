@@ -97,3 +97,9 @@ allowBuilds:
 patchedDependencies:
   '@opennextjs/cloudflare': patches/@opennextjs__cloudflare.patch
   next: patches/next.patch
+
+auditConfig:
+  ignoreGhsas:
+    - GHSA-25qv-j4h4-x525
+    - GHSA-8862-65x6-997w
+    - GHSA-w4g8-mp59-hhc3

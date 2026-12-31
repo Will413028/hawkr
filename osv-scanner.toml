@@ -17,3 +17,18 @@ reason = "基準：Go golang.org/x/net@0.61.0（修正版 0.62.0；無 CVSS 分�
 id = "GHSA-fjhj-hvgg-j937"
 ignoreUntil = 2027-03-30
 reason = "基準：Go go.opentelemetry.io/otel/exporters/otlp/otlptrace@1.48.0（最新版，公告沒有列這個模組的修正版；公告列出的 otlptracegrpc、otlptracehttp 修正版就是 1.48.0；CVSS 6.9）；等公告補上修正版或上游發佈新版"
+
+[[IgnoredVulns]]
+id = "GHSA-25qv-j4h4-x525"
+ignoreUntil = 2027-01-05
+reason = "基準：npm ws（修正版 7.5.16、8.23.4 在 2026-12-18 發佈，未滿兩週；只經開發、打包與測試工具（wrangler、vitest、jsdom、webpack-bundle-analyzer）帶入，CVSS 7.5）；2027-01-02 滿兩週後升級"
+
+[[IgnoredVulns]]
+id = "GHSA-8862-65x6-997w"
+ignoreUntil = 2027-01-05
+reason = "基準：npm ws（修正版 7.5.16、8.23.4 在 2026-12-18 發佈，未滿兩週；只經開發、打包與測試工具（wrangler、vitest、jsdom、webpack-bundle-analyzer）帶入，CVSS 7.5）；2027-01-02 滿兩週後升級"
+
+[[IgnoredVulns]]
+id = "GHSA-w4g8-mp59-hhc3"
+ignoreUntil = 2027-01-12
+reason = "基準：npm glob@15.0.5（修正版 15.0.14 在 2026-12-25 發佈，未滿兩週；只在打包時由 Sentry 外掛與 OpenNext 使用，CVSS 3.7）；2027-01-09 滿兩週後升級"
