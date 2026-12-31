@@ -347,7 +347,7 @@ func fileRoutes(deps Deps) []fileRoute {
 		routes = append(routes,
 			fileRoute{pattern: httpmedia.ChunkRoute, handler: secure.Chunk(), customer: &procedure{identities: rpc.CallerAccount, fields: fields{
 				"token": {resourceMediaUpload, relationOwned, refusalNotFound},
-				"index": {resourceUploadChunk, relationOwned, refusalNotFound},
+				"index": {resourceUploadChunk, relationPosition, refusalNone},
 			}}},
 			fileRoute{pattern: httpmedia.PreviewRoute, handler: secure.Preview(), customer: &procedure{identities: rpc.CallerAccount, fields: fields{
 				"token": {resourceMediaUpload, relationOwned, refusalNotFound},

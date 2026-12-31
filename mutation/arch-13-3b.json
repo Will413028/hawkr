@@ -1,0 +1,94 @@
+{
+ "mutants": [
+  {
+   "id": "catalog-product-owner",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/store/products.sql.go",
+   "old": "WHERE id = $1 AND store_id = $2 AND deleted_at IS NULL\nFOR UPDATE",
+   "new": "WHERE id = $1 AND ($2::bigint > 0) AND deleted_at IS NULL\nFOR UPDATE",
+   "test": "./internal/httpapi/refusal ^TestForeignIDsAreRefusedAsDeclared$/^catalog\\.v1alpha1\\.SellerCatalogAppService\\.DeleteProduct_product_id$",
+   "why": "鎖商品的查詢不再比對賣場，乙能刪掉甲的商品"
+  },
+  {
+   "id": "crm-tag-owner",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/crm/internal/store/tags.sql.go",
+   "old": "DELETE FROM crm.tags WHERE store_id = $1 AND id = $2",
+   "new": "DELETE FROM crm.tags WHERE ($1::bigint > 0) AND id = $2",
+   "test": "./internal/httpapi/refusal ^TestForeignIDsAreRefusedAsDeclared$/^crm\\.v1alpha1\\.CrmAppService\\.DeleteTag_tag_id$",
+   "why": "刪標籤不再比對賣場，乙能刪掉甲的標籤"
+  },
+  {
+   "id": "coupon-campaign-owner",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/coupon/internal/campaign/campaign.go",
+   "old": "if in.StoreID > 0 && (row.IssuerStoreID == nil || *row.IssuerStoreID != in.StoreID) {\n\t\t\treturn model.NotFound",
+   "new": "if in.StoreID < 0 && (row.IssuerStoreID == nil || *row.IssuerStoreID != in.StoreID) {\n\t\t\treturn model.NotFound",
+   "test": "./internal/httpapi/refusal ^TestForeignIDsAreRefusedAsDeclared$/^coupon\\.v1alpha1\\.CouponAppService\\.EndCampaign_campaign_id$",
+   "why": "結束活動不再檢查發行賣場，乙能結束甲的活動"
+  },
+  {
+   "id": "procurement-publication-invitee",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/store/seller.sql.go",
+   "old": "JOIN procurement.request_revisions rev ON rev.id = a.request_revision_id\nWHERE i.publication_id = $1 AND i.store_id = $2\n",
+   "new": "JOIN procurement.request_revisions rev ON rev.id = a.request_revision_id\nWHERE i.publication_id = $1 AND ($2::bigint > 0)\n",
+   "test": "./internal/httpapi/refusal ^TestForeignIDsAreRefusedAsDeclared$/^procurement\\.v1alpha1\\.SellerProcurementAppService\\.GetSellerPublication_publication_id$",
+   "why": "讀詢價單不再比對受邀賣場，乙能讀到甲收到的詢價單"
+  },
+  {
+   "id": "delegation-session-store",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/store/delegation_sessions.sql.go",
+   "old": "-- name: GetStoreDelegationSession :one\nSELECT id, display_code, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at FROM delegation.delegated_operation_sessions\nWHERE id = $1 AND target_store_id = $2",
+   "new": "-- name: GetStoreDelegationSession :one\nSELECT id, display_code, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at FROM delegation.delegated_operation_sessions\nWHERE id = $1 AND ($2::bigint > 0)",
+   "test": "./internal/httpapi/refusal ^TestForeignIDsAreRefusedAsDeclared$/^delegation\\.v1alpha1\\.DelegationAppService\\.ListMyDelegationActions_session_id$",
+   "why": "查代操作工作階段不再比對賣場，乙查得到甲的工作階段"
+  },
+  {
+   "id": "media-upload-owner",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/media/internal/upload/upload.go",
+   "old": "return row.UploaderID == u.ID && ",
+   "new": "return (row.UploaderID == u.ID || u.ID > 0) && ",
+   "test": "./internal/httpapi/refusal ^TestForeignIDsAreRefusedAsDeclared$/^media\\.v1alpha1\\.MediaAppService\\.GetUpload_staged_token$",
+   "why": "暫存上傳不再比對上傳者，乙能用甲的權杖"
+  },
+  {
+   "id": "shipping-option-owner",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/shipping/internal/store/shipping_profile.sql.go",
+   "old": "-- name: StoreShippingOption :one\nSELECT option_id, store_id, name, version, created_at, updated_at\nFROM shipping.store_shipping_options\nWHERE store_id = $1 AND option_id = $2",
+   "new": "-- name: StoreShippingOption :one\nSELECT option_id, store_id, name, version, created_at, updated_at\nFROM shipping.store_shipping_options\nWHERE ($1::bigint > 0) AND option_id = $2",
+   "test": "./internal/httpapi/refusal ^TestForeignIDsAreRefusedAsDeclared$/^seller\\.v1alpha1\\.SellerAppService\\.UpdateMyShippingOption_option\\.option_id$",
+   "why": "查運送方式不再比對賣場，乙能碰到甲的運送方式"
+  },
+  {
+   "id": "moderation-measure-account",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/moderation/internal/measure/measure.go",
+   "old": "(err == nil && row.AccountID != accountID) {\n\t\t\treturn errMeasureNotFound(ctx)\n\t\t}\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tresult, err = s.readRow",
+   "new": "(err == nil && row.AccountID != accountID && accountID < 0) {\n\t\t\treturn errMeasureNotFound(ctx)\n\t\t}\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tresult, err = s.readRow",
+   "test": "./internal/httpapi/refusal ^TestForeignIDsAreRefusedAsDeclared$/^seller\\.v1alpha1\\.SellerAppService\\.GetMyMeasure_measure_id$",
+   "why": "讀處置不再比對帳號，乙能讀到甲的處置"
+  },
+  {
+   "id": "seller-unblock-owner",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/store/store_blocks.sql.go",
+   "old": "-- name: RemoveStoreBlock :execrows\nDELETE\nFROM seller.store_blocks\nWHERE store_id = $1 AND buyer_id = $2",
+   "new": "-- name: RemoveStoreBlock :execrows\nDELETE\nFROM seller.store_blocks\nWHERE ($1::bigint > 0) AND buyer_id = $2",
+   "test": "./internal/httpapi/refusal ^TestForeignIDsAreRefusedAsDeclared$/^seller\\.v1alpha1\\.SellerAppService\\.UnblockBuyer_buyer_id$",
+   "why": "解除封鎖不再比對賣場，乙能解掉甲封鎖的買家"
+  },
+  {
+   "id": "payment-earnings-owner",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "SELECT 1 FROM payment.payment_orders WHERE store_id = $1::bigint AND order_no = $2::text\n) AS found",
+   "new": "SELECT 1 FROM payment.payment_orders WHERE ($1::bigint > 0) AND order_no = $2::text\n) AS found",
+   "test": "./internal/httpapi/refusal ^TestForeignIDsAreRefusedAsDeclared$/^seller\\.v1alpha1\\.SellerAppService\\.GetMyOrderEarnings_order_no$",
+   "why": "查訂單應收不再比對賣場，乙查得到甲的訂單"
+  }
+ ]
+}

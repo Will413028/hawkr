@@ -43,7 +43,9 @@ type answer struct {
 
 func TestForeignIDsAreRefusedAsDeclared(t *testing.T) {
 	cases := map[string]caseSetup{}
-	for _, set := range []map[string]caseSetup{identityCases(), buyerCases(), paymentCases(), assistantCases(), procurementCases()} {
+	for _, set := range []map[string]caseSetup{identityCases(), buyerCases(), paymentCases(), assistantCases(), procurementCases(),
+		catalogCases(), crmCases(), couponCases(), delegationCases(), mediaCases(), sellerProcurementCases(),
+		sellerPaymentCases(), sellerShippingCases(), sellerModerationCases(), sellerStoreCases(), sellerKYCCases(), fileCases()} {
 		maps.Copy(cases, set)
 	}
 	if got, want := slices.Sorted(maps.Keys(cases)), slices.Sorted(slices.Values(coveredFields)); !slices.Equal(got, want) {

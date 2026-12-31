@@ -40,6 +40,8 @@ const (
 	relationCredential
 	relationExternal
 	relationServerIgnored
+	relationPosition
+	relationNeverAccepted
 )
 
 type refusal int
@@ -56,7 +58,7 @@ const (
 )
 
 func (r relation) neverRefused() bool {
-	return r == relationOwnershipTransfer || r == relationExternal || r == relationServerIgnored
+	return r == relationOwnershipTransfer || r == relationExternal || r == relationServerIgnored || r == relationPosition
 }
 
 type field struct {
@@ -69,7 +71,7 @@ func (f field) invalid() string {
 	switch {
 	case !slices.Contains(resources, f.resource):
 		return fmt.Sprintf("的資源種類 %q 不在清單", f.resource)
-	case f.relation < relationOwned || f.relation > relationServerIgnored:
+	case f.relation < relationOwned || f.relation > relationNeverAccepted:
 		return fmt.Sprintf("的關係 %d 不合法", int(f.relation))
 	case f.refusal < refusalNotFound || f.refusal > refusalNone:
 		return fmt.Sprintf("的拒絕樣子 %d 不合法", int(f.refusal))

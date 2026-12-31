@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
@@ -47,6 +48,8 @@ type world struct {
 	stack   *httpapitest.Modules
 	uploads *httpapitest.Uploads
 	idp     *fakeIDProvider
+	http    *http.Client
+	base    string
 
 	buyer          buyerv1alpha1connect.BuyerAppServiceClient
 	chat           chatv1alpha1connect.ChatAppServiceClient
@@ -94,7 +97,7 @@ func (noDashboardOrders) StatusCounts(context.Context, int64) (httpseller.OrderS
 	return httpseller.OrderStatusCounts{}, errors.New("not used")
 }
 
-func newWorld(t *testing.T) *world {
+func newWorld(t *testing.T, adjust ...func(*httpapitest.Options)) *world {
 	t.Helper()
 	d := pg.NewDB(t, httpapitest.Migrations()...)
 	dev, err := identity.NewDevAuth(nil)
@@ -103,11 +106,15 @@ func newWorld(t *testing.T) *world {
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	bus := events.NewBus()
-	stack := httpapitest.New(t, d, bus, httpapitest.Options{
+	options := httpapitest.Options{
 		Providers: identity.Providers{Admin: dev.Admins()}, Logger: log,
 		LLM:      llm.NewFakeModel(llm.NewFake().Reply("好的")),
 		Payments: paymenttest.Provider(paymenttest.NewFake()), Charges: paymenttest.StripeNamedChargeProvider(paymenttest.NewChargeFake()),
-	})
+	}
+	for _, f := range adjust {
+		f(&options)
+	}
+	stack := httpapitest.New(t, d, bus, options)
 	t.Cleanup(func() { _ = stack.Assistant.Shutdown(context.Background()) })
 	events.Subscribe(bus, stack.Buyer.OnAccountCreated)
 	seedCalendar(t, d)
@@ -138,7 +145,7 @@ func newWorld(t *testing.T) *world {
 	t.Cleanup(srv.Close)
 	c, base := srv.Client(), srv.URL
 	return &world{
-		d: d, stack: stack, idp: idp, uploads: httpapitest.NewUploads(d, stack.Media),
+		d: d, stack: stack, idp: idp, http: c, base: base, uploads: httpapitest.NewUploads(d, stack.Media),
 		buyer:          buyerv1alpha1connect.NewBuyerAppServiceClient(c, base),
 		chat:           chatv1alpha1connect.NewChatAppServiceClient(c, base),
 		identity:       identityv1alpha1connect.NewIdentityAppServiceClient(c, base),

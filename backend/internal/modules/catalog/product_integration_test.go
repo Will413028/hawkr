@@ -465,6 +465,11 @@ func TestImagesConfirmedInTheWriteAndMarkedDeletedWhenRemoved(t *testing.T) {
 		t.Fatalf("%+v", p.Gallery)
 	}
 
+	fresh := in
+	fresh.Gallery, fresh.Description = []Image{{AssetID: p.Gallery[0].AssetID}}, nil
+	if _, err := createP(f.m, f.ct, storeID, up, fresh); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("a new product cannot take an existing asset: %v", err)
+	}
 	in.Gallery = []Image{{AssetID: uuid.NewV7()}}
 	if _, err := updateP(f.m, f.ct, storeID, up, p.ID, in); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("a foreign asset: %v", err)
