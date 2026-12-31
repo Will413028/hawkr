@@ -359,10 +359,37 @@
     - [x] 12-3 `procurement` 買家側改成讀取時判斷後拿掉鎖（D23）；`social` 買家寫入、`notification` 裝置 token、`imageai` 用量與額度保留鎖，在 12-4b 列名。
     - [x] 12-4a 清除與登記依法保留共用一把鎖（D24）：`preservation` 取鎖、`lockorder` 追蹤認得這把鎖、拿掉 12-2 在 `notification` 補的帳號鎖。可和 12-3 平行。
     - [x] 12-4b（被擋於：12-3、12-4a）公開的狀態檢查鎖由 arch 測試列名呼叫者與理由（含 `coupon` 領券與發放、`moderation` 買家處分、`seller` 開店）；`coupon.Quote` 只讀卻對活動列上共享鎖，結帳試算改成不上鎖；重量單一交易鎖到幾個模組。`lockorder` 的模組順序只在找到具體倒置時才改：它必須列出依賴表的每個模組，不會因此縮短。
-- [ ] **13. 買家端 RPC 的擁有權宣告**（被擋於：無；可和 9–12 平行）
-  - 範圍：（新）每支買家端 RPC 宣告「公開／本人／擁有某資源」之一，缺宣告時單體不能啟動；約 15 種解析函式收成一個；宣告為「擁有某資源」的每支 RPC 都要有「別人的 ID 會被拒絕」的測試，由一個測試比對宣告表與測試清單。
-  - 消費端：`rg -n "rpc\.RequireAccount|CurrentBuyerID" backend/internal/httpapi`
-  - 驗收：拿掉一支 RPC 的宣告 → 啟動測試失敗；新增一支「擁有某資源」的 RPC 而沒有拒絕測試 → 比對測試失敗（兩個都寫成 mutation）。
+- [ ] **13. 買家端 RPC 的擁有權宣告**（被擋於：無；可和 16 平行）
+  - 現況（2026-12-31，讀程式與 proto 統計）：顧客端（`*PublicService`、`*AppService`）28 個 service、280 支 RPC。中央有三張表（`effects.go` 讀寫性質、`buyer_restrictions.go` 受限買家、`viewer.go` 公開讀取是否因人而異），沒有一張寫「誰的資源」。賣家能力另由各套件的 `declaration.go` 宣告。「呼叫者是誰」由各 handler 套件自己的函式解析（約 15 種），宣告不約束它。
+  - 業界對照：GitLab 每個 REST endpoint 宣告權限與資源邊界，公開的要從固定清單選跳過理由，由 `gitlab:permissions:validate` 檢查；endpoint 內仍以 `authorize!` 檢查物件；共用測試要求允許的案例真的成功（<https://docs.gitlab.com/development/permissions/granular_access/rest_api_implementation_guide/>）。本步驟採同樣的分工。
+  - 做法：
+    - 宣告：三張中央表合成一張 `customerProcedures`，一支 RPC 一列，加上兩項：
+      - 可用身分：帳號、session、買家、店家的集合，店家另分「必須有」與「可以沒有」；代行專用的方法（`RevealRecipientContact`）另標。公開的方法分開標「可讀登入者」與「回應因人而異」，後者成立時前者必須成立。
+      - 請求欄位清單：每個識別欄位一筆，寫資源種類、和呼叫者的關係（擁有、參與、有往來、公開參照等固定清單）、拒絕的樣子（`not_found`、`permission_denied`、依資源狀態、憑證無效、靜默略過）。設計上會轉移擁有權的（`RegisterDeviceToken`）是固定理由之一。範圍由清單推得，不另寫。
+      - 缺列或矛盾時單體不能啟動；Connect 路徑查無宣告一律拒絕。proto 標了 `NO_SIDE_EFFECTS` 的必須宣告成讀取。
+    - 解析：`internal/httpapi/rpc` 新增一個呼叫者解析器，取代各套件的函式與 `CurrentBuyerID` 介面。interceptor 只把該 RPC 的宣告放進 ctx；handler 向解析器要帳號、買家或店家，要了宣告以外的身分回內部錯誤；店家能力由解析器從該套件的能力宣告讀，handler 不傳（`ordering`、`delegation`、`imageai` 現在寫死或沒有表的，補上宣告）。宣告了能力的 RPC，中央表必須含店家，啟動時比對。解析時機、錯誤順序與「沒有店」時各套件的錯誤不變。串流的定期重驗用同一個解析器，以重新認證後的帳號解析。依請求欄位（`notification` 的 `audience`）或依資源（`chat`、`social`、檢舉）決定身分的 RPC，宣告多個可用身分，由 handler 決定要哪一個。
+    - 執行的分工：可用身分由解析器執行；擁有權仍由模組帶擁有者條件的查詢執行，宣告決定的是必須有哪些拒絕案例。`SellerAppService` 照 ADR 決策 1 保留自己的 interceptor，handler 只從 ctx 取店家；13-2b 只改它豁免能力的方法。
+    - 識別欄位：檢查器從 descriptor 列出請求（含巢狀訊息）裡名為 `id`、`ids`、`token` 或以 `_id`、`_ids`、`_no`、`_nos`、`_token`、`_tokens`、`_handle` 結尾的欄位，以及 key 是字串的 map；沒有歸類就啟動失敗。只豁免分頁欄位，以及名為 `request_id`、`client_request_id` 且標了 `UUID4` 格式的冪等鍵（採購買家端 15 支的 `request_id` 是採購需求的 ID，沒有這個格式）。`OUTPUT_ONLY` 欄位不列，但 Update 主體用來定位的 ID 要列；`UpdateMyShippingProfile`、`UpdateMyShippingOption` 的主體 ID 改標 `IDENTIFIER`（規範既有慣例，不改線上格式）。
+    - 檔案路由（`/api/files/*`）的顧客端路由用同一個宣告型別，掛在 `fileRoute` 上由 `assemble` 檢查；讀寫性質照舊由 HTTP 方法決定。
+  - 不採的做法：由 interceptor 依宣告解析店家並檢查能力。ADR `docs/adr/2026-12-06-seller-suspension-and-business-identity-consolidated.md` 決策 1 規定共用 service 不掛 interceptor、由模組以 `seller.Authorize` 檢查；而且有些 RPC 的身分要看請求或資源才知道。
+  - 沿用盤點：
+
+    | 機制 | 從零設計會怎麼做 | 決定 |
+    |---|---|---|
+    | 各套件的賣家能力宣告與模組的 `seller.Authorize` | 入口宣告、擁有者執行 | 沿用（ADR 決策 1）；比對測試保留 |
+    | 三張中央表 | 一支 RPC 一列 | 合併 |
+    | 代行宣告與稽核（`httpdelegation`） | 同現況：獨立的主體與解析 | 沿用；代行的呼叫不經解析器 |
+    | 每帳號額度（`SubmitKYC`、`LookupBusinessRegistration`、檢舉的 `countReport`）、`procedureTiers` | 限流和授權分開 | 沿用，不進新表 |
+    | `AudienceOf`、`adminauth` | 後台與顧客的授權模型不同 | 沿用 |
+    | 擁有權在模組查詢內判斷 | 同現況，避免先查後動 | 沿用，補拒絕測試 |
+    | 以欄位名找識別欄位 | 在 proto 標資源種類 | 用欄位名：標註也會漏寫，要發現漏寫還是得靠欄位名，所以標註省不掉這個檢查。重新評估：第二個用途（例如產生文件或 client 型別）需要資源種類時，改在 proto 標註 |
+  - 子步驟（13-2 各組目錄不重疊，可平行）：
+    - 13-1：合併成 `customerProcedures`、280 列的身分與欄位清單、識別欄位檢查、解析器與放宣告的 interceptor、檔案路由。完成後在這裡寫下需要拒絕案例的支數與欄位數。
+    - 13-2：handler 改用解析器並刪除自己的。a `buyer`、`cart`、`payment`、`assistant`、`buyerprocurement`、`identity`；b `catalog`、`crm`、`coupon`、`sellerprocurement`、`imageai`、`delegation`、`seller`、`media`；c `ordering`、`chat`、`review`、`social`、`moderation`、`notification`。
+    - 13-3：拒絕測試，照 13-2 的 a、b、c 分三批。integration 測試以真實模組與完整 handler 跑，單位是「RPC＋欄位」：乙帶甲的 ID 呼叫，再帶一個不存在的 ID 呼叫，依宣告的拒絕樣子斷言。`not_found`、憑證無效、靜默略過：兩個回應完全相同（`docs/conventions/api-design-guidelines-connect.md`）；`permission_denied`：照該碼；依資源狀態：公開與不公開的狀態各一案。每案都斷言甲的資料沒變、回應不含甲的資料，最後甲用同一個請求呼叫要成功，並記下實際要過的身分，和宣告比對（代行專用的方法由代行 session 做成功案例）。案例名單放在不帶 integration tag 的測試檔，由單元測試和宣告表比對，多或少都失敗。
+  - 消費端：`rg -n "rpc\.RequireAccount|rpc\.AccountBuyerID|CurrentBuyerID|rpc\.PrincipalFrom" backend/internal/httpapi -g '!gen/**'`；`rg -n "customerEffects|buyerRestrictionRules|publicViewerDependent" backend/internal`
+  - 不能動：對外契約（proto、錯誤碼與 reason、錯誤順序）、每支現行要求的賣家能力、代行的稽核。拒絕測試若發現現行回應違反錯誤碼規範，照規範修，逐項列在進度表。
+  - 驗收：拿掉一支 RPC 的宣告 → 啟動檢查的測試失敗；識別欄位沒歸類 → 失敗；handler 要了宣告以外的身分 → 失敗；新增「擁有某資源」的宣告而沒有拒絕案例 → 比對測試失敗；拿掉一個模組查詢的擁有者條件 → 拒絕測試失敗（都寫成 mutation）。arch 測試限定 `CurrentBuyerID`、`CurrentStore`、`ActingStore`、`RequireAccount`、`PrincipalFrom` 在 `backend/internal/httpapi` 的呼叫位置：解析器、`adminauth`、限流、代行、web 登入、`SellerAppService` 的 interceptor，以及查別人帳號而不是呼叫者的 `identity/admin.go`。
 - [ ] **14. 階段 C 寫成自己的計畫**（被擋於：步驟 9、11、11b、12；B8 步驟 11-3 刪掉 website 5 個、admin 3 個舊 REST 呼叫點）
   - 範圍：上層計畫的階段 C 是一串清單，沒有逐項驗收，而且它的驗收句「repo 裡不再有 `.proto`」和對外契約用 proto 相反（原意是內部 gRPC 的 proto）。這一步不執行階段 C，而是把它寫成一份獨立的階段計畫：刪 `internal/legacy`、gateway、`pkg/`、OpenAPI 清單與兩個 gateway 檢查、特性測試 workflow、搬遷清單檢查、`backend/monitoring/` 的公司時期設定（先處理步驟 3 列的四個引用）；IDENTITY 換 uuid；migration baseline；`v1alpha1` 改 `v1`。順序固定：本計畫步驟 9–12 之後（每張表只在最終位置改一次）→ 刪 legacy → 換 uuid → baseline → 改名。（改）上層計畫階段 C 的驗收句。
   - 驗收：新計畫檔存在、通過一輪獨立審查、每一項有可執行的驗收；上層計畫的驗收句已更正。
@@ -447,7 +474,7 @@
 | 11c 違規樣本由管理員選定 | 完成 | 開工設計審查 15 個發現（blocking 0），改進 11c-1 或寫回 11c-2、11c-3，1 個列成 D22（已決）。11c-1：單元測試、lint、vet、integration 編譯、admin 與 website 檢查；`/code-review` 一輪 2 個發現皆已修；CI 通過（integration `65e7303be`、mutation `9e8304d4f`、iOS 與前端 `879f3c0b0`） ；11c-2：本機檢查全過，`/code-review` 一輪 8 個發現皆已修；CI 通過（integration `f5b23b04c`；mutation 三份清單 55 個被抓到、0 個存活，1 個因型別改變編譯不過，已改寫待重跑） | 11c-3：`/code-review` 一輪 10 個發現皆已修，CI 通過（integration `1739f6bad`、mutation `5d9a6ae7a`）；iOS 的 CI 分不到 macOS 機器，`make -C ios check` 在本機通過（`1739f6bad`），UI 測試未跑；完成前設計審查 12 個發現（blocking 1）皆已修，CI 通過（integration `efce4ef28`、mutation `394676dc0`）；11c-1～11c-3 的畫面未在瀏覽器看過 | |
 | 11d 買家看得到才通知 | 完成 | 本機 20 項檢查；`/code-review` 3 個發現（blocking 0）：修 2、照原規則寫進 ADR 並補測試 1 | 回填 migration 沒在有資料的庫上跑過 | CI `366fdeda9`：integration 通過，mutation 本次改到的 5 份與另跑的 2 份全過 |
 | 12 鎖分級與重排 | 完成 | 開工設計審查 13 個發現（blocking 3）：12 個改進計畫、1 個（鎖的分級標準）列成 D23 交 Will。12-1：本機 20 項檢查；`/code-review` 1 個發現已修（失去租約的佇列工作改成回復寫入）；CI `52664d13c` integration 通過，mutation 自動 5 份與加跑 6 份無存活。12-2：主 session 審查 1 個發現已修（清除前沒鎖帳號就讀依法保留，違反 ADR 2026-12-24），`/code-review` 1 個發現已修（兩個競態測試太早觸發）；CI `959e492d7` integration 通過，mutation 自動 7 份與加跑 8 份無存活。12-3：`/code-review` 1 個發現已修（買家狀態查詢改成逐列查，不掃整張表）；mutation 加跑 192 個無存活。12-4a：`/code-review` 2 個發現（blocking 1：同一交易先取共享再取獨占會死結）都已修；加跑 12 份有 1 個存活，補測試後抓到。12-4b：`/code-review` 0 個；CI `b0c4900a7` integration 通過，mutation 422 個無存活。完成前設計審查 10 個發現（blocking 1）：修 7、記 1、交 Will 2（已決，見 D24 與 ADR 修訂）；修正的 `/code-review` 0 個；CI `58bbc1e39` integration 通過，mutation 自動 155 個與加跑 21 份 378 個無存活；三個清除量測都低於 5 秒；鎖的重量見前提 | 治理流程的鎖已拆解（見前提），來函完成與延長的帳號鎖和店家鎖、買家處分的買家資料鎖已拿掉，撤銷來函的兩把鎖保留（2026-12-31；`/code-review` 2 個發現都已修；CI `cdff86fd8` integration 通過，mutation 18 份 425 個無存活）；來函頁文案沒在瀏覽器看過 | `58bbc1e39`、`7a9ef8b22`、`471ef5e81` |
-| 13 買家端擁有權宣告 | 未開始 | | | |
+| 13 買家端擁有權宣告 | 進行中 | 開工設計審查兩輪：第 1 輪 13 個發現（blocking 3），整體改寫；第 2 輪 11 個（blocking 1），皆已改進計畫 | 13-1 到 13-3 未做 | |
 | 14 階段 C 寫成自己的計畫 | 未開始 | | | |
 | 15 部署產物 | 未開始 | | | |
 | 16 守門先量再砍 | 未開始 | | | |
