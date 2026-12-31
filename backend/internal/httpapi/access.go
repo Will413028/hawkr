@@ -303,6 +303,8 @@ func checkFileRoute(pattern string, d *fileDeclaration) error {
 		problems = append(problems, pattern+" 的可用身分含店家，卻沒有賣家能力宣告或豁免")
 	case d.seller.Capability != "" && !store:
 		problems = append(problems, pattern+" 宣告了賣家能力，但可用身分沒有店家")
+	case d.seller.Capability != "" && d.seller.Site != rpc.CheckedByResolver:
+		problems = append(problems, pattern+" 的賣家能力只能由解析器檢查")
 	}
 	if d.seller.Declared() {
 		if why := d.seller.Invalid(); why != "" {

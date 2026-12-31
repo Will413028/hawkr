@@ -195,6 +195,23 @@ func TestEveryCustomerFileRouteIsDeclaredAndEveryDeclarationHasARoute(t *testing
 	}
 }
 
+func TestAFileRouteCapabilityIsCheckedByTheResolver(t *testing.T) {
+	const pattern = "GET /api/files/x/{asset}"
+	declare := func(a rpc.SellerAccess) *fileDeclaration {
+		return &fileDeclaration{identities: rpc.CallerStore, seller: a, fields: fields{"asset": {relationOwned, refusalNotFound}}}
+	}
+	for _, a := range []rpc.SellerAccess{rpc.InModule(seller.CapOrderFulfill), rpc.AtInterceptor(seller.CapOrderFulfill)} {
+		if err := checkFileRoute(pattern, declare(a)); err == nil || !strings.Contains(err.Error(), "只能由解析器檢查") {
+			t.Errorf("檢查位置 %d：%v", a.Site, err)
+		}
+	}
+	for _, a := range []rpc.SellerAccess{rpc.AtResolver(seller.CapOrderFulfill), rpc.Exempt("x")} {
+		if err := checkFileRoute(pattern, declare(a)); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
 func TestNotIdentifierNamesMustExistInARequest(t *testing.T) {
 	descriptors := customerDescriptorsForTest(t)
 	if stale := staleNotIdentifiers(descriptors); len(stale) != 0 {

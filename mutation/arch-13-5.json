@@ -1,6 +1,15 @@
 {
  "mutants": [
   {
+   "id": "a-file-route-capability-is-left-to-the-module",
+   "stack": "go",
+   "file": "backend/internal/httpapi/access.go",
+   "old": "case d.seller.Capability != \"\" && d.seller.Site != rpc.CheckedByResolver:",
+   "new": "case d.seller.Capability != \"\" && d.seller.Site == 0:",
+   "test": "internal/httpapi ^TestAFileRouteCapabilityIsCheckedByTheResolver$",
+   "why": "檔案路由把能力交給沒有人檢查的地方也能啟動"
+  },
+  {
    "id": "a-store-rpc-loses-its-seller-declaration",
    "stack": "go",
    "file": "backend/internal/httpapi/chat/declaration.go",
