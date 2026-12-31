@@ -106,7 +106,7 @@ func newWorld(t *testing.T) *world {
 	stack := httpapitest.New(t, d, bus, httpapitest.Options{
 		Providers: identity.Providers{Admin: dev.Admins()}, Logger: log,
 		LLM:      llm.NewFakeModel(llm.NewFake().Reply("好的")),
-		Payments: paymenttest.Provider(paymenttest.NewFake()), Charges: paymenttest.ChargeProvider(paymenttest.NewChargeFake()),
+		Payments: paymenttest.Provider(paymenttest.NewFake()), Charges: paymenttest.StripeNamedChargeProvider(paymenttest.NewChargeFake()),
 	})
 	t.Cleanup(func() { _ = stack.Assistant.Shutdown(context.Background()) })
 	events.Subscribe(bus, stack.Buyer.OnAccountCreated)

@@ -18,3 +18,11 @@ func NewChargeFake() *ChargeFake { return charge.NewFake() }
 func Provider(f *Fake) *payment.Provider { return account.SupplierOf(f) }
 
 func ChargeProvider(f *ChargeFake) *payment.ChargeProvider { return charge.SupplierOf(f) }
+
+type stripeNamedCharge struct{ *charge.Fake }
+
+func (stripeNamedCharge) Name() string { return charge.StripeName }
+
+func StripeNamedChargeProvider(f *ChargeFake) *payment.ChargeProvider {
+	return charge.SupplierOf(stripeNamedCharge{Fake: f})
+}
