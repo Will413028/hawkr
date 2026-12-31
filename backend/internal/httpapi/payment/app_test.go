@@ -67,7 +67,7 @@ func awaiting(provider, secret string) payment.Payment {
 }
 
 func TestPaymentAppUsesTheCallersBuyerIDNotAnythingFromTheRequest(t *testing.T) {
-	m := &fakeAppModule{payment: awaiting("stripe", "pi_1_secret_x")}
+	m := &fakeAppModule{payment: awaiting(payment.ChargeStripeName, "pi_1_secret_x")}
 	h := newApp(m, fakeBuyers{map[int64]int64{5: 50}}, "pk_test_1")
 	if _, err := h.CreatePayment(declared(accountCtx(5), "CreatePayment"), connect.NewRequest(&paymentpb.CreatePaymentRequest{OrderNos: []string{"O1"}})); err != nil {
 		t.Fatal(err)
@@ -81,7 +81,7 @@ func TestPaymentAppUsesTheCallersBuyerIDNotAnythingFromTheRequest(t *testing.T) 
 }
 
 func TestPaymentAppRejectsACallerThatIsNotACustomerAccount(t *testing.T) {
-	m := &fakeAppModule{payment: awaiting("stripe", "s")}
+	m := &fakeAppModule{payment: awaiting(payment.ChargeStripeName, "s")}
 	h := newApp(m, fakeBuyers{map[int64]int64{5: 50}}, "pk")
 	adminCtx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 9})
 	_, err := h.CreatePayment(declared(adminCtx, "CreatePayment"), connect.NewRequest(&paymentpb.CreatePaymentRequest{OrderNos: []string{"O1"}}))
@@ -98,11 +98,11 @@ func TestPaymentAppReturnsTheStripeSessionOnlyWhenTheModuleReturnedASecret(t *te
 		wantStatus paymentpb.PaymentStatus
 		wantKey    string
 	}{
-		{"待付款帶 session", awaiting("stripe", "pi_1_secret_x"), paymentpb.PaymentStatus_PAYMENT_STATUS_AWAITING_PAYMENT, "pk_test_1"},
-		{"待付款但 provider 已往前，沒有 secret", payment.Payment{Orders: []payment.PaymentOrderReceivable{{OrderNo: "O1", Amount: 120, Currency: "USD"}}, Amount: 120, Currency: "USD", Provider: "stripe", Status: payment.PaymentAwaitingPayment}, paymentpb.PaymentStatus_PAYMENT_STATUS_AWAITING_PAYMENT, ""},
-		{"已入帳", payment.Payment{Orders: []payment.PaymentOrderReceivable{{OrderNo: "O1", Amount: 120, Currency: "USD"}}, Amount: 120, Currency: "USD", Provider: "stripe", Status: payment.PaymentSucceeded, PaidAt: &paid}, paymentpb.PaymentStatus_PAYMENT_STATUS_SUCCEEDED, ""},
-		{"建立中", payment.Payment{Orders: []payment.PaymentOrderReceivable{{OrderNo: "O1", Amount: 120, Currency: "USD"}}, Amount: 120, Currency: "USD", Provider: "stripe", Status: payment.PaymentCreating}, paymentpb.PaymentStatus_PAYMENT_STATUS_CREATING, ""},
-		{"建立失敗", payment.Payment{Orders: []payment.PaymentOrderReceivable{{OrderNo: "O1", Amount: 120, Currency: "USD"}}, Amount: 120, Currency: "USD", Provider: "stripe", Status: payment.PaymentCreateFailed}, paymentpb.PaymentStatus_PAYMENT_STATUS_CREATE_FAILED, ""},
+		{"待付款帶 session", awaiting(payment.ChargeStripeName, "pi_1_secret_x"), paymentpb.PaymentStatus_PAYMENT_STATUS_AWAITING_PAYMENT, "pk_test_1"},
+		{"待付款但 provider 已往前，沒有 secret", payment.Payment{Orders: []payment.PaymentOrderReceivable{{OrderNo: "O1", Amount: 120, Currency: "USD"}}, Amount: 120, Currency: "USD", Provider: payment.ChargeStripeName, Status: payment.PaymentAwaitingPayment}, paymentpb.PaymentStatus_PAYMENT_STATUS_AWAITING_PAYMENT, ""},
+		{"已入帳", payment.Payment{Orders: []payment.PaymentOrderReceivable{{OrderNo: "O1", Amount: 120, Currency: "USD"}}, Amount: 120, Currency: "USD", Provider: payment.ChargeStripeName, Status: payment.PaymentSucceeded, PaidAt: &paid}, paymentpb.PaymentStatus_PAYMENT_STATUS_SUCCEEDED, ""},
+		{"建立中", payment.Payment{Orders: []payment.PaymentOrderReceivable{{OrderNo: "O1", Amount: 120, Currency: "USD"}}, Amount: 120, Currency: "USD", Provider: payment.ChargeStripeName, Status: payment.PaymentCreating}, paymentpb.PaymentStatus_PAYMENT_STATUS_CREATING, ""},
+		{"建立失敗", payment.Payment{Orders: []payment.PaymentOrderReceivable{{OrderNo: "O1", Amount: 120, Currency: "USD"}}, Amount: 120, Currency: "USD", Provider: payment.ChargeStripeName, Status: payment.PaymentCreateFailed}, paymentpb.PaymentStatus_PAYMENT_STATUS_CREATE_FAILED, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -128,7 +128,7 @@ func TestPaymentAppReturnsTheStripeSessionOnlyWhenTheModuleReturnedASecret(t *te
 
 func TestPaymentAppFailsInsteadOfReturningASessionTheClientCannotUse(t *testing.T) {
 	buyers := fakeBuyers{map[int64]int64{5: 50}}
-	_, err := newApp(&fakeAppModule{payment: awaiting("stripe", "s")}, buyers, "").GetPayment(declared(accountCtx(5), "GetPayment"), connect.NewRequest(&paymentpb.GetPaymentRequest{OrderNo: "O1"}))
+	_, err := newApp(&fakeAppModule{payment: awaiting(payment.ChargeStripeName, "s")}, buyers, "").GetPayment(declared(accountCtx(5), "GetPayment"), connect.NewRequest(&paymentpb.GetPaymentRequest{OrderNo: "O1"}))
 	if !errors.Is(err, errNoPublishableKey) {
 		t.Fatalf("沒有公開金鑰時 err=%v", err)
 	}
@@ -153,7 +153,7 @@ func TestPaymentAppReturnsMultipleOrderNosFromPayment(t *testing.T) {
 		},
 		Amount:   300,
 		Currency: "TWD",
-		Provider: "stripe",
+		Provider: payment.ChargeStripeName,
 		Status:   payment.PaymentAwaitingPayment,
 	}
 	m := &fakeAppModule{payment: p}
@@ -200,7 +200,7 @@ func codeOf(err error) connect.Code {
 }
 
 func TestPaymentAppRefusesAnAmountWhoseCurrencyIsNotInThePlatformTable(t *testing.T) {
-	p := awaiting("stripe", "pi_1_secret_x")
+	p := awaiting(payment.ChargeStripeName, "pi_1_secret_x")
 	p.Currency = "JPY"
 	h := newApp(&fakeAppModule{payment: p}, fakeBuyers{map[int64]int64{5: 50}}, "pk_test_1")
 	if _, err := h.GetPayment(declared(accountCtx(5), "GetPayment"), connect.NewRequest(&paymentpb.GetPaymentRequest{OrderNo: "O1"})); err == nil {

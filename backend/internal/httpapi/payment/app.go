@@ -39,8 +39,6 @@ func NewApp(orders Orders, m AppModule, callers rpc.Caller, publishableKey strin
 	return &App{orders: orders, m: m, callers: callers, publishableKey: publishableKey}
 }
 
-const providerStripe = "stripe"
-
 func (h *App) toPayment(p payment.Payment) (*paymentpb.Payment, error) {
 	amounts := rpc.NewAmounts(p.Currency)
 	orderNos := make([]string, len(p.Orders))
@@ -62,7 +60,7 @@ func (h *App) toPayment(p payment.Payment) (*paymentpb.Payment, error) {
 		return out, nil
 	}
 	switch p.Provider {
-	case providerStripe:
+	case payment.ChargeStripeName:
 		if h.publishableKey == "" {
 			return nil, errNoPublishableKey
 		}
