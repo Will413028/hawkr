@@ -297,10 +297,12 @@ func (s *Service) diagnoseReply(ctx context.Context, q *store.Queries, in model.
 		return apperr.ForUser(apperr.KindNotFound, text.ReviewNotFound(l))
 	case err != nil:
 		return err
-	case existing.StoreID != in.Store.StoreID:
-		return apperr.ForUser(apperr.KindPermissionDenied, text.ReviewNotYourReview(l))
+	case existing.StoreID != in.Store.StoreID && existing.Hidden:
+		return apperr.ForUser(apperr.KindNotFound, text.ReviewNotFound(l))
 	case existing.AuthorInactive:
 		return apperr.ForUser(apperr.KindNotFound, text.ReviewNotFound(l))
+	case existing.StoreID != in.Store.StoreID:
+		return apperr.ForUser(apperr.KindPermissionDenied, text.ReviewNotYourReview(l))
 	case existing.Hidden:
 		return model.WithReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the review is hidden"), model.ReasonHidden)
 	case existing.ReplyTakenDown:
