@@ -3,6 +3,7 @@ package write
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -76,9 +77,17 @@ func (f *fakeStores) BuyersBlockedByStore(context.Context, int64, []int64) (map[
 }
 
 type fakeOrders struct {
-	open  bool
-	err   error
-	calls int
+	open      bool
+	err       error
+	calls     int
+	paid      bool
+	paidErr   error
+	paidCalls int
+}
+
+func (o *fakeOrders) PaidOrderBetween(context.Context, int64, int64) (bool, error) {
+	o.paidCalls++
+	return o.paid, o.paidErr
 }
 
 func (o *fakeOrders) OpenOrderBetween(context.Context, int64, int64) (bool, error) {
@@ -93,6 +102,9 @@ type fixture struct {
 	orders  *fakeOrders
 	gone    map[string]bool
 	goneErr error
+
+	hasConversation bool
+	conversationErr error
 }
 
 func activeStore() seller.Store {
@@ -104,12 +116,15 @@ func activeStore() seller.Store {
 
 func newFixture() *fixture {
 	f := &fixture{
-		buyers: &fakeBuyers{account: buyerAcct}, stores: &fakeStores{store: activeStore()}, orders: &fakeOrders{},
+		buyers: &fakeBuyers{account: buyerAcct}, stores: &fakeStores{store: activeStore()}, orders: &fakeOrders{paid: true},
 		gone: map[string]bool{},
 	}
 	f.s = New(Deps{Buyers: f.buyers, Stores: f.stores, Orders: f.orders, Now: time.Now, NewID: uuid.New})
 	f.s.inactive = func(_ context.Context, kind model.PartyKind, id int64) (bool, error) {
 		return f.gone[string(kind)+":"+itoa(id)], f.goneErr
+	}
+	f.s.conversationExists = func(context.Context, int64, int64) (bool, error) {
+		return f.hasConversation, f.conversationErr
 	}
 	return f
 }
@@ -370,6 +385,70 @@ func TestCounterpartLookups(t *testing.T) {
 	f = newFixture()
 	f.buyers.accountErr = errors.New("boom")
 	wantKind(t, f.check(model.PartyBuyer, nil), apperr.KindUnavailable, "")
+}
+
+func strangerFixture() *fixture {
+	f := newFixture()
+	f.orders.paid = false
+	return f
+}
+
+func TestStoreCannotTellAStrangerFromAMissingBuyer(t *testing.T) {
+	missing := newFixture()
+	missing.buyers.profileErr = apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
+	want := missing.check(model.PartyStore, nil)
+	wantKind(t, want, apperr.KindNotFound, "")
+
+	for name, arrange := range map[string]func(*fixture){
+		"plain":          func(*fixture) {},
+		"blocking buyer": func(f *fixture) { f.buyers.blocking = true },
+		"blocking store": func(f *fixture) { f.stores.blocks = true },
+		"suspended store": func(f *fixture) {
+			f.stores.store.Sanctions = seller.SanctionedBy(seller.EffectiveRestriction{})
+		},
+		"gone buyer": func(f *fixture) { f.gone[string(model.PartyBuyer)+":"+itoa(buyerID)] = true },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := strangerFixture()
+			arrange(f)
+			got := f.check(model.PartyStore, nil)
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("err = %#v, want the same as a missing buyer %#v", got, want)
+			}
+		})
+	}
+}
+
+func TestStoreNeedsAPaidOrderOrAConversation(t *testing.T) {
+	f := newFixture()
+	if err := f.check(model.PartyStore, nil); err != nil || f.orders.paidCalls != 1 {
+		t.Fatalf("paid order: err = %v, calls = %d", err, f.orders.paidCalls)
+	}
+
+	f = strangerFixture()
+	f.hasConversation = true
+	if err := f.check(model.PartyStore, nil); err != nil || f.orders.paidCalls != 0 {
+		t.Fatalf("existing conversation: err = %v, calls = %d", err, f.orders.paidCalls)
+	}
+
+	f = strangerFixture()
+	if err := f.check(model.PartyBuyer, nil); err != nil || f.orders.paidCalls != 0 {
+		t.Fatalf("buyer to store: err = %v, calls = %d", err, f.orders.paidCalls)
+	}
+
+	f = strangerFixture()
+	f.buyers.account = storeAcct
+	wantKind(t, f.check(model.PartyStore, nil), apperr.KindInvalidInput, model.ReasonSelfMessageNotAllowed)
+
+	f = newFixture()
+	f.orders.paidErr = errors.New("boom")
+	wantKind(t, f.check(model.PartyStore, nil), apperr.KindUnavailable, "")
+
+	f = newFixture()
+	f.conversationErr = errors.New("boom")
+	if err := f.check(model.PartyStore, nil); !errors.Is(err, f.conversationErr) {
+		t.Fatalf("conversation lookup failure: err = %v", err)
+	}
 }
 
 func TestInputValidation(t *testing.T) {

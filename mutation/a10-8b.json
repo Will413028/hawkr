@@ -58,8 +58,8 @@
       "id": "delegate-can-message-buyer",
       "stack": "website",
       "file": "website/features/seller-center/orders/OrderDetailClient.tsx",
-      "old": "const chatId = canMessage && buyer",
-      "new": "const chatId = buyer",
+      "old": "canMessage && order.timeline?.paidAt && buyer && !buyer.deleted",
+      "new": "order.timeline?.paidAt && buyer && !buyer.deleted",
       "test": "features/delegated-operations/delegated-orders.unit.test.ts keeps the recipient masked and reads no owner-only data",
       "why": "代行者能以店主名義傳訊息給買家"
     }

@@ -123,6 +123,24 @@ func (q *Queries) AllocateSeq(ctx context.Context, arg AllocateSeqParams) (Alloc
 	return i, err
 }
 
+const conversationExists = `-- name: ConversationExists :one
+SELECT EXISTS (
+    SELECT 1 FROM im.conversations WHERE buyer_id = $1 AND store_id = $2
+)
+`
+
+type ConversationExistsParams struct {
+	BuyerID int64
+	StoreID int64
+}
+
+func (q *Queries) ConversationExists(ctx context.Context, arg ConversationExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, conversationExists, arg.BuyerID, arg.StoreID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const conversationParties = `-- name: ConversationParties :one
 SELECT id AS conversation_id, buyer_id, store_id FROM im.conversations WHERE id = $1
 `

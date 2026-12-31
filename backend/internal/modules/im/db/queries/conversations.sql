@@ -17,6 +17,11 @@ RETURNING id, last_seq, (xmax = 0) AS created, last_message_at;
 -- name: GetConversation :one
 SELECT * FROM im.conversations WHERE id = sqlc.arg(id);
 
+-- name: ConversationExists :one
+SELECT EXISTS (
+    SELECT 1 FROM im.conversations WHERE buyer_id = sqlc.arg(buyer_id) AND store_id = sqlc.arg(store_id)
+);
+
 -- name: ConversationParties :one
 SELECT id AS conversation_id, buyer_id, store_id FROM im.conversations WHERE id = sqlc.arg(id);
 

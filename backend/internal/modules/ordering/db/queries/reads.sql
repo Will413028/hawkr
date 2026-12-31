@@ -49,6 +49,14 @@ SELECT EXISTS (
         OR EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'REPORTED'))
 );
 
+-- name: HasPaidOrderBetween :one
+SELECT EXISTS (
+    SELECT 1 FROM ordering.orders o
+    WHERE o.buyer_id = @buyer_id
+      AND o.store_id = @store_id
+      AND o.paid_at IS NOT NULL
+);
+
 -- name: CountUnsettledOrders :one
 SELECT COUNT(*)::int AS total FROM ordering.orders o
     WHERE (o.buyer_id = @buyer_id OR o.store_id = @store_id)

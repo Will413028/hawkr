@@ -253,7 +253,27 @@ func (s *Service) resolve(ctx context.Context, l uitext.Locale, in model.SendInp
 	if account == t.store.AccountID {
 		return target{}, 0, model.WithReason(apperr.DeveloperOnly(apperr.KindInvalidInput, "the sender and the receiver are the same account"), model.ReasonSelfMessageNotAllowed)
 	}
+	if in.Sender.Kind == model.PartyStore && !existing {
+		if err := s.requireDealing(ctx, l, t); err != nil {
+			return target{}, 0, err
+		}
+	}
 	return t, account, nil
+}
+
+func (s *Service) requireDealing(ctx context.Context, l uitext.Locale, t target) error {
+	known, err := s.conversationExists(ctx, t.buyerID, t.store.StoreID)
+	if err != nil || known {
+		return err
+	}
+	paid, err := s.d.Orders.PaidOrderBetween(ctx, t.buyerID, t.store.StoreID)
+	if err != nil {
+		return unavailable(l, err)
+	}
+	if !paid {
+		return s.counterpartErr(l, apperr.DeveloperOnly(apperr.KindNotFound, "the store has never dealt with this buyer"))
+	}
+	return nil
 }
 
 func (s *Service) counterpartErr(l uitext.Locale, err error) error {

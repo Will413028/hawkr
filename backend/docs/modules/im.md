@@ -4,7 +4,7 @@
 
 ## 1. 範圍與身分
 
-- 聊天是一位買家與一家店之間的一對一對話，一對買家與店家只有一個對話，在第一則訊息時建立，雙方都可以主動開啟。
+- 聊天是一位買家與一家店之間的一對一對話，一對買家與店家只有一個對話，在第一則訊息時建立。買家可以主動開啟；店家只能對付過款的買家開啟（§3.3，`docs/adr/2026-12-31-store-messages-need-a-prior-relationship.md`）。
 - 呼叫者的身分由 session 推導，請求不帶寄件方。單一對話上的方法（`ListMessages`、`SendMessage`、`MarkConversationRead`）由對話的歸屬決定呼叫者是買家方或店家方；其餘方法分買家版與店家版，店家是呼叫者此刻的店。
 - 對話不存在與呼叫者不是對話的一方，一律是 not_found，不區分原因。
 - 店家版的方法在呼叫者沒有店或店家已關閉時是 not_found。停權與關閉中的店家可以讀取對話；能不能送出見 §3。
@@ -25,7 +25,7 @@
 
 ## 3. 送出訊息
 
-`SendMessage` 對既有對話送出；`SendMessageToStore`、`SendMessageToBuyer` 對對方送出，沒有對話時建立。
+`SendMessage` 對既有對話送出；`SendMessageToStore`、`SendMessageToBuyer` 對對方送出，沒有對話時建立。`SendMessageToBuyer` 只在雙方已有對話，或這家店有這位買家付過款的訂單（付款時間不為空，之後取消或退款也算）時送出（`docs/adr/2026-12-31-store-messages-need-a-prior-relationship.md`）。
 
 ### 3.1 內容
 
@@ -40,7 +40,7 @@
 
 ### 3.3 拒絕
 
-對方不存在是 not_found，`SendMessageToBuyer` 的買家已刪除時也是（用 `SendMessage` 對既有對話送出則依下表）；買家與店家是同一個帳號是 invalid_argument 與 `SELF_MESSAGE_NOT_ALLOWED`。之後依下列順序判斷，第一個成立的就是回應（買家寄件另外受 `buyer` 的買家限制，見表後）：
+對方不存在是 not_found，`SendMessageToBuyer` 的買家已刪除時也是（用 `SendMessage` 對既有對話送出則依下表）；買家與店家是同一個帳號是 invalid_argument 與 `SELF_MESSAGE_NOT_ALLOWED`。`SendMessageToBuyer` 沒有對話也沒有付過款的訂單時，回和買家不存在完全相同的 not_found，在下表之前判斷，所以這樣的買家在任何狀態下都和不存在相同；查詢訂單失敗是 unavailable（`docs/adr/2026-12-31-store-messages-need-a-prior-relationship.md`）。之後依下列順序判斷，第一個成立的就是回應（買家寄件另外受 `buyer` 的買家限制，見表後）：
 
 | 順序 | 條件 | 回應 | 有進行中訂單時 |
 |---|---|---|---|

@@ -98,6 +98,7 @@
 - 分頁（三支列表相同）：keyset，排序 `placed_at` 新到舊、同時間依訂單 ID 大到小；`page_size` 0 是 20、超過 50 以 50 計、負數回 `INVALID_ARGUMENT`；`page_token` 帶篩選條件與擁有者的指紋。
 - 賣家能力：`ListSellerOrders`、`GetSellerOrder`、`GetSellerOrderStatusCounts`、`ShipOrder` 要 seller 的 `CapOrderFulfill`（只要求店沒有關閉；店家停權與刪帳等待中仍可履約）。`ConfirmReceipt` 是買家方法，不需 seller 能力。`CancelSellerOrder` 要 `CapOrderContract`（seller 能力表的「取消出貨與退款受理」，見 `backend/docs/modules/seller/lifecycle.md` §10.1）。
 - 列表期限：買家列表的 `payment_due_at` 每張訂單都有值；賣家列表的 `handling_due_at` 在還沒有出貨期限（未付款、付款前取消）時不帶。兩者與詳情 `timeline` 的同名欄位相同。
+- 賣家列表的 `paid_at` 是付款時間（應付 0 元的訂單是成立時間），沒付過款的訂單不帶，與詳情 `timeline.paid_at` 相同。賣家網頁只在有付款時間時顯示聯絡買家（`docs/adr/2026-12-31-store-messages-need-a-prior-relationship.md`）。
 - 明細評價狀態 `OrderLine.review_state`：只有買家的 `ListOrders`、`GetOrder` 填，賣家與後台是 `UNSPECIFIED`。`REVIEWED`：這個訂單項目已有評價（被下架的也算）；`REVIEWABLE`：`CreateReview` 此刻會接受（規則見 `backend/docs/modules/review.md` §2）；其餘是 `NOT_REVIEWABLE`。展示層一次向 review 讀整頁，讀不到時整個請求失敗。
 - 遮罩（代行者與後台詳情，欄位遮蔽、訊息不另開）：電話超過 8 個字元時只露最後 3 個（固定形式 `***-678`，不透露長度），8 個字元以下整個是 `***`；地址清空 `address_lines` 與 `postal_code`，保留 `region_code`、`administrative_area`、`locality`。收件人姓名以 rune 計：3 個以上是首字＋`***`＋尾字，2 個是首字＋`***`，1 個是 `***`（不透露長度），空字串照回空字串；詳情的 `buyer_note` 回空值，列表本來就不帶備註。兩支 `RevealRecipientContact` 回完整值與備註。店主本人與買家看到的內容不遮。
 - 金額是 `google.type.Money`；`quantity` 是整數；`unit` 只有詢價訂單有值（`hawkr.common.v1alpha1.Unit`）。商品圖是 catalog 目前的商品封面（D35），下架商品照樣顯示，已刪除的商品沒有圖。
@@ -121,6 +122,7 @@
 | `Module` | `BuyerOrdersForSeller` | buyer（消費紀錄） | — |
 | `Module` | `StoresWithSpending` | 結帳與 `httpapi/coupon`（MEMBER 資格，查好交給 coupon） | 買家有實際消費的全部店家 |
 | `Module` | `HasOrderBetween` | im（`Orders.OpenOrderBetween`） | — |
+| `Module` | `HasPaidOrderBetween` | im（`Orders.PaidOrderBetween`） | — |
 | `Module` | `HasUnsettledOrders` | offboarding | 買家與店家共用的了結條件（買家刪帳號、店家關閉），以布林回答 |
 | `Reader` | `CountUnsettledOrders` | 賣家關閉中畫面 | 與 `HasUnsettledOrders` 同一支查詢，回傳筆數 |
 | `Module` | `SellerOrderStatusCounts` | internal/app（`seller_dashboard.go`） | 供賣家儀表板讀取各狀態計數 |
@@ -142,6 +144,7 @@
 | `BuyerOrdersForSeller(buyerID, storeID, after, size) SpendingPage` | 同上的訂單集合，依下單時間新到舊（同時間依訂單 ID 降序），keyset 分頁：`after` 是上一頁的 `Next`，沒有下一頁時 `Next` 為空；`size` 1–1000 |
 | `StoresWithSpending(buyerID) []int64` | 這個買家至少有一張有實際消費的訂單的店家 |
 | `HasOrderBetween(buyerID, storeID) bool` | 雙方之間有 `PAID`、`SHIPPED` 或有未結案售後的訂單；待付款不算（停權後只保留履約必要的溝通） |
+| `HasPaidOrderBetween(buyerID, storeID) bool` | 雙方之間有付款時間不為空的訂單，任何狀態都算（含取消與退款；應付 0 元的訂單成立時就有付款時間） |
 | `HasUnsettledOrders(buyerID, storeID) bool` | `PENDING_PAYMENT`、`PAID`、`SHIPPED` 或有未結案售後（D3） |
 | `CountUnsettledOrders(buyerID, storeID) int32` | 同一條件的訂單筆數；`HasUnsettledOrders` 是它大於 0 |
 | `SellerOrderStatusCounts(storeID) SellerOrderStatusCounts` | 有未結案售後的訂單只計入 `Aftersales`（訂單數，同一張訂單只算一次）；其餘 `PAID` 為待出貨、`SHIPPED` 為進行中、`COMPLETED` 與 `CANCELLED` 為已結；`SHIPPED` 但有已結案售後（退貨 `RECEIVED`、`LAPSED`，或「未收到」`APPROVED`）的也算已結 |

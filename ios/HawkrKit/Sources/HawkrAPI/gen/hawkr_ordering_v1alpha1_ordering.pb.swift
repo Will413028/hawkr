@@ -1871,6 +1871,15 @@ public nonisolated struct Hawkr_Ordering_V1alpha1_SellerOrderListItem: @unchecke
   /// Clears the value of `personalDataClearedAt`. Subsequent reads from it will return its default value.
   public mutating func clearPersonalDataClearedAt() {_uniqueStorage()._personalDataClearedAt = nil}
 
+  public var paidAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_storage._paidAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_uniqueStorage()._paidAt = newValue}
+  }
+  /// Returns true if `paidAt` has been explicitly set.
+  public var hasPaidAt: Bool {_storage._paidAt != nil}
+  /// Clears the value of `paidAt`. Subsequent reads from it will return its default value.
+  public mutating func clearPaidAt() {_uniqueStorage()._paidAt = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -5298,7 +5307,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_BuyerOrder: SwiftProtobuf.Message,
 
 nonisolated extension Hawkr_Ordering_V1alpha1_SellerOrderListItem: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SellerOrderListItem"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}order_no\0\u{1}status\0\u{1}buyer\0\u{1}recipient\0\u{1}lines\0\u{3}payable_amount\0\u{3}placed_at\0\u{3}handling_due_at\0\u{1}refunds\0\u{3}after_sale\0\u{3}personal_data_cleared_at\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}order_no\0\u{1}status\0\u{1}buyer\0\u{1}recipient\0\u{1}lines\0\u{3}payable_amount\0\u{3}placed_at\0\u{3}handling_due_at\0\u{1}refunds\0\u{3}after_sale\0\u{3}personal_data_cleared_at\0\u{3}paid_at\0")
 
   fileprivate class _StorageClass {
     var _orderNo: String = String()
@@ -5312,6 +5321,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_SellerOrderListItem: SwiftProtobuf
     var _refunds: [Hawkr_Ordering_V1alpha1_OrderRefund] = []
     var _afterSale: Hawkr_Ordering_V1alpha1_AfterSaleSummary? = nil
     var _personalDataClearedAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+    var _paidAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -5333,6 +5343,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_SellerOrderListItem: SwiftProtobuf
       _refunds = source._refunds
       _afterSale = source._afterSale
       _personalDataClearedAt = source._personalDataClearedAt
+      _paidAt = source._paidAt
     }
   }
 
@@ -5362,6 +5373,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_SellerOrderListItem: SwiftProtobuf
         case 9: try { try decoder.decodeRepeatedMessageField(value: &_storage._refunds) }()
         case 10: try { try decoder.decodeSingularMessageField(value: &_storage._afterSale) }()
         case 11: try { try decoder.decodeSingularMessageField(value: &_storage._personalDataClearedAt) }()
+        case 12: try { try decoder.decodeSingularMessageField(value: &_storage._paidAt) }()
         default: break
         }
       }
@@ -5407,6 +5419,9 @@ nonisolated extension Hawkr_Ordering_V1alpha1_SellerOrderListItem: SwiftProtobuf
       try { if let v = _storage._personalDataClearedAt {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
       } }()
+      try { if let v = _storage._paidAt {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 12)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -5427,6 +5442,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_SellerOrderListItem: SwiftProtobuf
         if _storage._refunds != rhs_storage._refunds {return false}
         if _storage._afterSale != rhs_storage._afterSale {return false}
         if _storage._personalDataClearedAt != rhs_storage._personalDataClearedAt {return false}
+        if _storage._paidAt != rhs_storage._paidAt {return false}
         return true
       }
       if !storagesAreEqual {return false}

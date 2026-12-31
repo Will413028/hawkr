@@ -183,6 +183,27 @@ func TestHasOrderBetweenMatchesBothPartiesAndOnlyOrdersInProgress(t *testing.T) 
 	}
 }
 
+func TestHasPaidOrderBetweenCountsEveryPaidOrderWhateverHappenedLater(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	ctx := context.Background()
+	seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusCompleted})
+	cancelled := seed.order(orderSpec{buyer: 2, store: 20, payable: 100, status: StatusCancelled})
+	seed.exec(`UPDATE ordering.orders SET paid_at = $2 WHERE id = $1`, cancelled.id, readsNow)
+	refunded := seed.order(orderSpec{buyer: 3, store: 30, payable: 100, status: StatusCompleted})
+	seed.returnRequest(refunded.id, "RECEIVED", amount(100))
+	seed.order(orderSpec{buyer: 4, store: 40, payable: 100, status: StatusPendingPayment})
+	seed.order(orderSpec{buyer: 5, store: 50, payable: 100, status: StatusCancelled})
+	for _, c := range []struct {
+		buyer, store int64
+		want         bool
+	}{{1, 10, true}, {2, 20, true}, {3, 30, true}, {4, 40, false}, {5, 50, false}, {1, 20, false}, {2, 10, false}} {
+		got, err := reads.HasPaidOrderBetween(ctx, c.buyer, c.store)
+		if err != nil || got != c.want {
+			t.Fatalf("HasPaidOrderBetween(%d, %d) = %v, %v, want %v", c.buyer, c.store, got, err, c.want)
+		}
+	}
+}
+
 func TestStoreSpendingExcludesFullyRefundedAndNotReceivedOrders(t *testing.T) {
 	seed, reads := newReadSeed(t)
 	ctx := context.Background()

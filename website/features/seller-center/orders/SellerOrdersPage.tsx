@@ -921,7 +921,7 @@ function OrderActionsMenu({
 					>
 						{t("view")}
 					</button>
-					{canMessage && buyerId && (
+					{canMessage && buyerId && order.paidAt && (
 						<button
 							type="button"
 							role="menuitem"

@@ -345,7 +345,10 @@ function BuyerSection({
 		? t("deletedBuyer")
 		: buyer?.displayName.trim() || "—";
 	const canMessage = useSellerDataScope().hasCapability("orders.message_buyer");
-	const chatId = canMessage && buyer && !buyer.deleted ? buyer.buyerId : "";
+	const chatId =
+		canMessage && order.timeline?.paidAt && buyer && !buyer.deleted
+			? buyer.buyerId
+			: "";
 	return (
 		<section className="seller-card">
 			<header className="seller-card__head">

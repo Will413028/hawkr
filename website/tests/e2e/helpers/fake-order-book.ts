@@ -104,6 +104,7 @@ export function createOrderBook({
 									lines: [line],
 									payableAmount: money(660),
 									placedAt: placedAt(),
+									paidAt: placedAt(),
 								},
 							],
 						}),

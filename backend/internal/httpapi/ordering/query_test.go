@@ -14,6 +14,7 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/ordering/v1alpha1"
@@ -375,6 +376,28 @@ func TestEveryOrderReadCarriesTheRefundState(t *testing.T) {
 			refunds[1].GetState() != pb.OrderRefundState_ORDER_REFUND_STATE_REFUNDED || refunds[1].GetAmount().GetUnits() != 30 {
 			t.Errorf("%s refunds = %v", name, refunds)
 		}
+	}
+}
+
+func TestSellerListCarriesThePaymentTimeOnlyForPaidOrders(t *testing.T) {
+	f := newQueryFixture(t)
+	ctx := accountCtx(5)
+	listed := func() *timestamppb.Timestamp {
+		t.Helper()
+		res, err := f.app.ListSellerOrders(accessCtx("ListSellerOrders", ctx), connect.NewRequest(&pb.ListSellerOrdersRequest{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.GetOrders()[0].GetPaidAt()
+	}
+	f.m.page.Orders[0].PaidAt = nil
+	if got := listed(); got != nil {
+		t.Errorf("unpaid order paid_at = %v", got)
+	}
+	paid := time.Date(2026, 11, 2, 3, 4, 5, 0, time.UTC)
+	f.m.page.Orders[0].PaidAt = &paid
+	if got := listed(); got == nil || !got.AsTime().Equal(paid) {
+		t.Errorf("paid order paid_at = %v, want %v", got, paid)
 	}
 }
 

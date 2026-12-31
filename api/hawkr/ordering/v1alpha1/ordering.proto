@@ -461,6 +461,7 @@ message SellerOrderListItem {
   repeated OrderRefund refunds = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   AfterSaleSummary after_sale = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp personal_data_cleared_at = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp paid_at = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message SellerOrder {

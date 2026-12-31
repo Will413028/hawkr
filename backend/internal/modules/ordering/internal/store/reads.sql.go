@@ -454,6 +454,27 @@ func (q *Queries) HasOrderInProgressBetween(ctx context.Context, arg HasOrderInP
 	return exists, err
 }
 
+const hasPaidOrderBetween = `-- name: HasPaidOrderBetween :one
+SELECT EXISTS (
+    SELECT 1 FROM ordering.orders o
+    WHERE o.buyer_id = $1
+      AND o.store_id = $2
+      AND o.paid_at IS NOT NULL
+)
+`
+
+type HasPaidOrderBetweenParams struct {
+	BuyerID int64
+	StoreID int64
+}
+
+func (q *Queries) HasPaidOrderBetween(ctx context.Context, arg HasPaidOrderBetweenParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasPaidOrderBetween, arg.BuyerID, arg.StoreID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listBuyerAfterSalePage = `-- name: ListBuyerAfterSalePage :many
 SELECT a.id, a.order_id, a.created_at
 FROM ordering.after_sale_cases a

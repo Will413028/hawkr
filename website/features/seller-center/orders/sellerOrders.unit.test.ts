@@ -130,6 +130,7 @@ function row(
 		lines: [catalogLine],
 		payableAmount: money(660),
 		placedAt: AT,
+		paidAt: AT,
 		...(status === "ORDER_STATUS_PAID" ? { handlingDueAt: DUE } : {}),
 		...over,
 	};
@@ -653,6 +654,39 @@ describe("owner order pages keep the full recipient", () => {
 		).toBe("/seller-center/customers/88");
 		fireEvent.click(table().getByRole("button", { name: "更多操作" }));
 		expect(screen.getByRole("menuitem", { name: "聯絡買家" })).toBeTruthy();
+	});
+
+	it("offers no buyer message in the list for an order that was never paid", async () => {
+		serve({
+			ListSellerOrders: () =>
+				connectOk({
+					orders: [
+						row("O1", "ORDER_STATUS_PENDING_PAYMENT", { paidAt: undefined }),
+					],
+				}),
+			GetSellerOrderStatusCounts: counts,
+		});
+		mountList();
+		await waitFor(() => expect(table().getByText("O1")).toBeTruthy());
+		fireEvent.click(table().getByRole("button", { name: "更多操作" }));
+		expect(screen.getByRole("menuitem", { name: "查看詳情" })).toBeTruthy();
+		expect(screen.queryByRole("menuitem", { name: "聯絡買家" })).toBeNull();
+	});
+
+	it("offers no buyer message on the detail of an order that was never paid", async () => {
+		serve({
+			GetSellerOrder: () =>
+				connectOk({
+					order: order("ORDER_STATUS_PENDING_PAYMENT", {
+						timeline: { placedAt: AT },
+					}),
+				}),
+			GetMyOrderEarnings: earnings,
+		});
+		mountDetail();
+		expect(await screen.findByText("王小明")).toBeTruthy();
+		expect(screen.getByRole("link", { name: /電話聯絡/ })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "傳送訊息" })).toBeNull();
 	});
 
 	it("shows call, message, product link and payout without a reveal", async () => {

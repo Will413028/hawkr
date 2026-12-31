@@ -497,6 +497,42 @@ func TestSendCallsOrdersOutsideTheWriteTransaction(t *testing.T) {
 	}
 }
 
+func TestAStoreOpensAConversationOnlyWithABuyerWhoPaidIt(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	f.orders.paid = false
+	first := im.SendInput{RequestID: uuid.NewV4(), Sender: f.storeParty(t, f.s1), CounterpartID: b1, Type: im.TypeText, Text: "hello"}
+	if _, err := f.m.Send(ctx, first); kindOf(err) != apperr.KindNotFound {
+		t.Fatalf("沒有付款訂單：%v", err)
+	}
+	if n := f.scalar(t, `SELECT count(*) FROM im.conversations`); n != 0 {
+		t.Fatalf("conversations = %d, want 0", n)
+	}
+
+	f.orders.paid = true
+	opened, err := f.m.Send(ctx, first)
+	if err != nil {
+		t.Fatalf("付過款：%v", err)
+	}
+
+	f.orders.paid = false
+	again, err := f.m.Send(ctx, first)
+	if err != nil || again.ID != opened.ID {
+		t.Fatalf("重送 = %v, %v, want %v", again.ID, err, opened.ID)
+	}
+	f.say(t, f.storeParty(t, f.s1), b1, "follow up")
+
+	f.orders.mu.Lock()
+	defer f.orders.mu.Unlock()
+	if f.orders.paidCalls != 2 {
+		t.Fatalf("paidCalls = %d, want 2", f.orders.paidCalls)
+	}
+	if f.orders.inTx {
+		t.Fatal("Orders 在寫入 transaction 內被呼叫")
+	}
+}
+
 func TestSubscriberEnqueuesTheHideThenTheEraseJob(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

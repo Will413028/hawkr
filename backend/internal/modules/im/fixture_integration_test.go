@@ -84,6 +84,19 @@ type orders struct {
 	err   error
 	calls int
 	inTx  bool
+
+	paid      bool
+	paidCalls int
+}
+
+func (o *orders) PaidOrderBetween(ctx context.Context, _, _ int64) (bool, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.paidCalls++
+	if _, ok := db.TxFrom(ctx); ok {
+		o.inTx = true
+	}
+	return o.paid, o.err
 }
 
 func (o *orders) OpenOrderBetween(ctx context.Context, _, _ int64) (bool, error) {
@@ -250,7 +263,7 @@ func setup(t *testing.T) *fixture {
 	))
 	f := &fixture{
 		db: database, bus: events.NewBus(), jobs: &queue{},
-		buyers: &buyers{accounts: map[int64]int64{}}, stores: &stores{byID: map[int64]seller.Store{}}, orders: &orders{},
+		buyers: &buyers{accounts: map[int64]int64{}}, stores: &stores{byID: map[int64]seller.Store{}}, orders: &orders{paid: true},
 		now: time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC),
 	}
 	logger := slog.New(slog.NewTextHandler(&strings.Builder{}, nil))

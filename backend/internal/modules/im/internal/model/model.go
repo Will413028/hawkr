@@ -101,6 +101,7 @@ func ReasonOf(err error) Reason {
 
 type Orders interface {
 	OpenOrderBetween(ctx context.Context, buyerID, storeID int64) (bool, error)
+	PaidOrderBetween(ctx context.Context, buyerID, storeID int64) (bool, error)
 }
 
 type Image struct {

@@ -381,7 +381,7 @@ func (h *App) ListSellerOrders(ctx context.Context, req *connect.Request[pb.List
 				OrderNo: order.OrderNo, Status: toOrderStatus(order.Status), Buyer: buyers[order.BuyerID], Recipient: recipientFor(order.Recipient, delegated),
 				Lines: lines, PayableAmount: amounts.PayableAmount, PlacedAt: timestamppb.New(order.PlacedAt), HandlingDueAt: optionalTime(order.HandlingDueAt),
 				Refunds: refund, AfterSale: currentSummary(order, afterSales),
-				PersonalDataClearedAt: optionalTime(order.PersonalDataClearedAt),
+				PersonalDataClearedAt: optionalTime(order.PersonalDataClearedAt), PaidAt: optionalTime(order.PaidAt),
 			}
 		}
 		return nil

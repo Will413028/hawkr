@@ -54,14 +54,18 @@ type Deps struct {
 }
 
 type Service struct {
-	d        Deps
-	inactive func(ctx context.Context, kind model.PartyKind, id int64) (bool, error)
+	d                  Deps
+	inactive           func(ctx context.Context, kind model.PartyKind, id int64) (bool, error)
+	conversationExists func(ctx context.Context, buyerID, storeID int64) (bool, error)
 }
 
 func New(d Deps) *Service {
 	s := &Service{d: d}
 	s.inactive = func(ctx context.Context, kind model.PartyKind, id int64) (bool, error) {
 		return s.q(ctx).PartyInactive(ctx, store.PartyInactiveParams{Kind: string(kind), PartyID: id})
+	}
+	s.conversationExists = func(ctx context.Context, buyerID, storeID int64) (bool, error) {
+		return s.q(ctx).ConversationExists(ctx, store.ConversationExistsParams{BuyerID: buyerID, StoreID: storeID})
 	}
 	return s
 }

@@ -121,6 +121,10 @@ func (s *Service) HasOrderBetween(ctx context.Context, buyerID, storeID int64) (
 	return s.q(ctx).HasOrderInProgressBetween(ctx, store.HasOrderInProgressBetweenParams{BuyerID: buyerID, StoreID: storeID})
 }
 
+func (s *Service) HasPaidOrderBetween(ctx context.Context, buyerID, storeID int64) (bool, error) {
+	return s.q(ctx).HasPaidOrderBetween(ctx, store.HasPaidOrderBetweenParams{BuyerID: buyerID, StoreID: storeID})
+}
+
 func (s *Service) HasUnsettledOrders(ctx context.Context, buyerID, storeID int64) (bool, error) {
 	n, err := s.CountUnsettledOrders(ctx, buyerID, storeID)
 	return n > 0, err
