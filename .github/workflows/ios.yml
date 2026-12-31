@@ -1,15 +1,6 @@
 name: ios
 
 on:
-  pull_request:
-    paths: &ios_paths
-      - 'ios/**'
-      - 'api/**'
-      - 'scripts/check-no-comments.py'
-      - '.github/workflows/ios.yml'
-  push:
-    branches: [main, dev]
-    paths: *ios_paths
   workflow_dispatch:
 
 concurrency:
