@@ -27,11 +27,11 @@
       "vite": "8.1.7"
     },
     "miniflare": {
-      "ws": "8.23.0"
+      "ws": "8.23.2"
     }
   },
   "//overrides": {
     "vitest > vite": "Security floor inside vitest's declared range. REMOVE-WHEN: requesters-demand >=8.1.7. Version must be published >=2 weeks.",
-    "miniflare > ws": "GHSA-37g9-w4hg-h9qr, approved 2026-12-04. EXCEEDS-UPSTREAM: miniflare — exact 8.21.0 pin is vulnerable. REMOVE-WHEN: requesters-demand >=8.23.0."
+    "miniflare > ws": "GHSA-37g9-w4hg-h9qr, GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr. EXCEEDS-UPSTREAM: miniflare — exact 8.21.0 pin is vulnerable. REMOVE-WHEN: requesters-demand >=8.23.2."
   }
 }
