@@ -34,6 +34,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -370,6 +371,10 @@ func (m *Module) ReleaseTakedown(ctx context.Context, release contentaction.Rele
 		return err
 	}
 	return nil
+}
+
+func NotFound(ctx context.Context) error {
+	return apperr.ForUser(apperr.KindNotFound, text.ReviewNotFound(uitext.LocaleFrom(ctx)))
 }
 
 func evidenceFreezeError(err error) error {

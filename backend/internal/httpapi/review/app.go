@@ -60,7 +60,7 @@ func (h *App) replyStore(ctx context.Context, reviewID uuid.UUID) (seller.Store,
 	}
 	if st.AccountID != p.ID {
 		if !ref.Public {
-			return seller.Store{}, apperr.ForUser(apperr.KindNotFound, text.ReviewNotFound(uitext.LocaleFrom(ctx)))
+			return seller.Store{}, review.NotFound(ctx)
 		}
 		return seller.Store{}, apperr.ForUser(apperr.KindPermissionDenied, text.ReviewNotYourStore(uitext.LocaleFrom(ctx)))
 	}

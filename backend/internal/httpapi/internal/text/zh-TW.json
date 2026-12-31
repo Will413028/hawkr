@@ -473,10 +473,6 @@
       "message": "請填寫退貨地址",
       "description": "同意退貨時沒有退貨地址。"
     },
-    "review_not_found": {
-      "message": "找不到這則評價",
-      "description": "回覆的評價不存在。"
-    },
     "review_not_your_store": {
       "message": "不是你的店的評價",
       "description": "回覆的評價不屬於呼叫者的店。"

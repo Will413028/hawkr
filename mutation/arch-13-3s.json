@@ -118,15 +118,6 @@
    "why": "名單外的指定活動可分辨"
   },
   {
-   "id": "s-an-unreadable-review-is-worded-differently",
-   "stack": "go",
-   "file": "backend/internal/modules/review/internal/text/en.json",
-   "old": "\"We could not find this review.\"",
-   "new": "\"We could not find this review\"",
-   "test": "internal/modules/review ^TestAnUnreadableReviewIsDescribedLikeAMissingOne$",
-   "why": "看不到和不存在的句子不同"
-  },
-  {
    "id": "s-a-missing-store-is-unavailable",
    "stack": "go",
    "file": "backend/internal/httpapi/buyer/membership.go",

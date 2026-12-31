@@ -1774,14 +1774,6 @@ func ReasonVersionConflict(l uitext.Locale) uitext.Message {
 	return uitext.CatalogMessage("httpapi.reasons.VERSION_CONFLICT", uitext.ZhTW, "這筆資料已有較新的版本。請查看最新內容，確認後再送出。")
 }
 
-func ReviewNotFound(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("httpapi.review_not_found", uitext.EN, "We could not find this review.")
-	}
-	return uitext.CatalogMessage("httpapi.review_not_found", uitext.ZhTW, "找不到這則評價")
-}
-
 func ReviewNotYourStore(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

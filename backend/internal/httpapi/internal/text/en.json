@@ -285,9 +285,6 @@
     "ordering_return_address_required": {
       "message": "Please enter a return address."
     },
-    "review_not_found": {
-      "message": "We could not find this review."
-    },
     "review_not_your_store": {
       "message": "This review is not for your store."
     },
