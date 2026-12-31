@@ -21,7 +21,7 @@
 |---|---|:---:|:---:|
 | `CAP_ACCOUNT_SELF_READ` | 看自己 profile 與停權狀態 | ✓ | ✓ |
 | `CAP_STOREFRONT_WRITE` | 店面設定寫入（profile、logo、封面、onboarding、KYC 草稿、送出與取消、運送設定檔） | ✓ | ✗ |
-| `CAP_PRODUCT_MANAGE` | 供給定義：商品建立、編輯、上下架、匯入、分類、運費試算、認證、hashtag；物流方案供給 | ✓ | ✗ |
+| `CAP_PRODUCT_MANAGE` | 供給定義：商品建立、編輯、上下架、匯入、分類、運費試算、認證、hashtag、AI 修圖；物流方案供給 | ✓ | ✗ |
 | `CAP_ORDER_FULFILL` | 既有契約的履約：出貨、物流、售後、訂單查詢；結算與撥款檢視 | ✓ | ✓ |
 | `CAP_ORDER_CONTRACT` | 收縮型：取消出貨與退款受理 | ✓ | ✓ |
 | `CAP_MARKETING` | 行銷經營：優惠券建立、CRM、貼文發佈、AI 助理、dashboard、報表、市場行情查詢、雷達與追蹤增刪；採購詢價的賣家端（`SellerProcurementAppService` 五支，`procurement.RequiredSellerCapability`；讀取在查詢前檢查、寫入在 transaction 內鎖店家列後讀店家此刻狀態檢查，停權的店讀寫都被拒絕） | ✓ | ✗ |
@@ -32,7 +32,7 @@
 | `CAP_ACCOUNT_CLOSE` | 收縮型：關店 | ✓ | ✓ |
 | `CAP_PUBLIC_LISTING` | 狀態不是動作：買家看得到店面、可以結帳；缺的條件就是 `MissingExposure` | 條件齊全時 | ✗ |
 
-- 唯讀不等於放行：dashboard、CRM 查詢、報表、AI 助理即使純唯讀也不在停權白名單。
+- 唯讀不等於放行：dashboard、CRM 查詢、報表、AI 助理即使純唯讀也不在停權白名單。例外是 AI 修圖的風格清單（`ListAiStyles`），以豁免宣告，停權時仍可讀。
 - 停權白名單（`GrantedWhenSuspended`）＝動作類能力中不需要 `NOT_SUSPENDED` 的那些，納入判準只有四類：既有訂單、出貨、售後的處理；收縮型操作（只減不增）；救濟管道（申覆、補件）；通知與看自己狀態。新增能力判不進這四類，就不能放進不需要 `NOT_SUSPENDED` 的那一類。
 - `CAP_PRODUCT_MANAGE` 與 `CAP_ORDER_FULFILL` 的分派：碰供給定義（方案、版本、發布、上下架、開通）→ `CAP_PRODUCT_MANAGE`（不在白名單）；碰既有契約的履約（日曆、例外、承載、出貨、結算檢視）→ `CAP_ORDER_FULFILL`（在白名單）。停權賣家必須處理得完既有訂單，但不得再產生新的供給。
 - 停權的兩類來源（依據風險類型的措施、只依據認定的措施）共用同一個白名單，差異只在生命週期。

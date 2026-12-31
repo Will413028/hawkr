@@ -1,0 +1,13 @@
+{
+ "mutants": [
+  {
+   "id": "a-suspended-store-can-transform-images",
+   "stack": "go",
+   "file": "backend/internal/httpapi/imageai/declaration.go",
+   "old": "TransformImageProcedure: rpc.AtResolver(seller.CapProductManage)",
+   "new": "TransformImageProcedure: rpc.InModule(seller.CapProductManage)",
+   "test": "internal/httpapi/imageai ^TestSuspendedStoreCannotTransformButStillReadsStyles$",
+   "why": "修圖不在進入點檢查能力，停權的店家仍能用"
+  }
+ ]
+}

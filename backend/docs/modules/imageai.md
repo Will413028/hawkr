@@ -43,7 +43,7 @@ schema `imageai`，三張業務表，沒有預約表（A9-D9）（`styles.thumbn
 
 ## 6. 修圖（`Transform`）
 
-`ImageAiAppService.TransformImage` 取呼叫者目前的店家（`seller.CurrentStore`，沒有店家回 `permission_denied`），模組依序做：
+`ImageAiAppService.TransformImage` 需要賣家能力 `CAP_PRODUCT_MANAGE`，在進入點檢查：沒有店家回 `permission_denied`；停權的店家回 `permission_denied` 與 `SELLER_SUSPENDED`；關店處理中回 `failed_precondition` 與 `SELLER_REQUIREMENT_MISSING`。被擋下時不佔名額、不扣額度。通過後模組依序做：
 
 1. 驗證輸入，任一項不合回 `invalid_argument` 帶欄位（`image_data`、`mime_type`、`prompt`），不佔名額、不扣額度：原圖 1 byte 到 2 MiB（A9-D37）；提示詞去頭尾空白（`trimtext.Trim`）後 1 到 500 個 rune（A9-D40）；`mime_type` 在 `image/jpeg`、`image/png`、`image/webp` 白名單內，而且伺服器以 `http.DetectContentType` 判斷的內容格式與它相同（不信任 client 宣告）。
 2. 先佔同時修圖的名額：滿了回 `resource_exhausted`，帶 `RetryInfo`（10 秒）、沒有 reason，不扣額度。名額在函式結束時一律釋放。
@@ -51,7 +51,7 @@ schema `imageai`，三張業務表，沒有預約表（A9-D9）（`styles.thumbn
 4. 呼叫圖片模型（每次呼叫 60 秒 deadline，由 `platform/llm` 設定）。沒有產出圖片時：`BlockReason` 非空且不是 `BLOCKED_REASON_UNSPECIFIED`，或結束原因是安全類（`IMAGE_SAFETY`、`IMAGE_PROHIBITED_CONTENT`、`SAFETY`、`PROHIBITED_CONTENT`、`BLOCKLIST`、`SPII`）回 `invalid_argument` 與 `IMAGE_SAFETY_BLOCKED`；`IMAGE_RECITATION`、`RECITATION` 回 `invalid_argument` 與 `IMAGE_RECITATION_BLOCKED`；其餘（`NO_IMAGE`、`IMAGE_OTHER`、`STOP`、空）重試一次，仍沒有回 `unavailable` 與 `IMAGE_NOT_PRODUCED`。供應商錯誤回 `unavailable`（沒有 reason；停用也是），HTTP 429 回 `resource_exhausted` 帶 `RetryInfo`（30 秒）、沒有 reason。呼叫端自己取消則回原錯誤。
 5. 扣額度之後的任何失敗都以 `Usage.PeriodStart` 退回（`RefundQuota`，不隨呼叫端取消）；退回失敗只記 error log，原錯誤照回。成功回圖與扣後的 `weekly_usage`、`weekly_limit`。
 
-`ListAiStyles`：用途沒設是 `PRODUCT`，`UNSPECIFIED` 回 `invalid_argument`（`category`）。一個查詢取該用途啟用中的風格，依 `display_order`、`name` 排序；預設風格只提供 `default_prompt`、不在清單；用途沒有啟用中的預設風格是不變量被破壞（內部錯誤）。不快取。本週用量走唯讀的 `CurrentUsage`，資料庫錯誤往上回。縮圖是 `hawkr.common.v1alpha1.Image`，`thumbnail_key` 空字串時不設。
+`ListAiStyles` 只要求呼叫者有店家，不需要賣家能力，停權的店家仍可讀。用途沒設是 `PRODUCT`，`UNSPECIFIED` 回 `invalid_argument`（`category`）。一個查詢取該用途啟用中的風格，依 `display_order`、`name` 排序；預設風格只提供 `default_prompt`、不在清單；用途沒有啟用中的預設風格是不變量被破壞（內部錯誤）。不快取。本週用量走唯讀的 `CurrentUsage`，資料庫錯誤往上回。縮圖是 `hawkr.common.v1alpha1.Image`，`thumbnail_key` 空字串時不設。
 
 `ImageAiAppService` 單獨把 Connect 讀取上限設成 3 MiB（A9-D42，〈API 設計規範（Connect）〉§十），其他 service 維持 2 MiB。
 

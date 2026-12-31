@@ -29,7 +29,7 @@ const (
 	storeID       = int64(4242)
 )
 
-type stores struct{}
+type stores struct{ suspended bool }
 
 func (stores) CurrentStore(_ context.Context, account int64) (seller.Store, error) {
 	if account == sellerAccount {
@@ -38,8 +38,14 @@ func (stores) CurrentStore(_ context.Context, account int64) (seller.Store, erro
 	return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 }
 
-func (stores) ActingStore(context.Context, int64, seller.Capability) (seller.Store, error) {
-	return seller.Store{}, errors.New("這組方法只要求呼叫者有店家，不能要求能力")
+func (s stores) ActingStore(ctx context.Context, account int64, c seller.Capability) (seller.Store, error) {
+	if c != seller.CapProductManage {
+		return seller.Store{}, errors.New("修圖要的能力是 CAP_PRODUCT_MANAGE")
+	}
+	if s.suspended {
+		return seller.Store{}, apperr.DeveloperOnly(apperr.KindPermissionDenied, "suspended").WithReason(apperr.ReasonSellerSuspended)
+	}
+	return s.CurrentStore(ctx, account)
 }
 
 var testAccess = map[string]rpc.Access{
@@ -87,11 +93,16 @@ func (m *fakeModule) CurrentUsage(_ context.Context, id int64) (imageai.Usage, e
 
 func setup(t *testing.T, m Module) imageaiv1alpha1connect.ImageAiAppServiceClient {
 	t.Helper()
+	return setupWith(t, m, stores{})
+}
+
+func setupWith(t *testing.T, m Module, st stores) imageaiv1alpha1connect.ImageAiAppServiceClient {
+	t.Helper()
 	images, err := rpc.NewImages("https://media.example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, h := imageaiv1alpha1connect.NewImageAiAppServiceHandler(NewApp(m, rpc.NewCaller(nil, stores{}), images, slog.New(slog.DiscardHandler)),
+	path, h := imageaiv1alpha1connect.NewImageAiAppServiceHandler(NewApp(m, rpc.NewCaller(nil, st), images, slog.New(slog.DiscardHandler)),
 		connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), rpc.NewAccessInterceptor(testAccess)))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -149,6 +160,21 @@ func TestAccountWithoutAStoreIsPermissionDeniedAndNothingRuns(t *testing.T) {
 	}
 	_, err = c.ListAiStyles(t.Context(), as(connect.NewRequest(&pb.ListAiStylesRequest{}), sellerAccount+1))
 	if connect.CodeOf(err) != connect.CodePermissionDenied || len(m.categories) != 0 {
+		t.Fatalf("ListAiStyles = %v", err)
+	}
+}
+
+func TestSuspendedStoreCannotTransformButStillReadsStyles(t *testing.T) {
+	m := &fakeModule{}
+	c := setupWith(t, m, stores{suspended: true})
+	_, err := c.TransformImage(t.Context(), as(connect.NewRequest(&pb.TransformImageRequest{ImageData: []byte("x"), MimeType: "image/png", Prompt: "p"}), sellerAccount))
+	if connect.CodeOf(err) != connect.CodePermissionDenied || len(m.transformIn) != 0 {
+		t.Fatalf("TransformImage = %v，模組呼叫 %d 次", err, len(m.transformIn))
+	}
+	if infos := details[*errdetails.ErrorInfo](t, err); len(infos) != 1 || infos[0].GetReason() != "SELLER_SUSPENDED" {
+		t.Fatalf("ErrorInfo = %v", infos)
+	}
+	if _, err := c.ListAiStyles(t.Context(), as(connect.NewRequest(&pb.ListAiStylesRequest{}), sellerAccount)); err != nil {
 		t.Fatalf("ListAiStyles = %v", err)
 	}
 }

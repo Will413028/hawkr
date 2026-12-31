@@ -132,6 +132,7 @@ func TestEveryDeclarationSaysWhereTheCapabilityIsChecked(t *testing.T) {
 	for name, want := range map[string]rpc.SellerAccess{
 		"/hawkr.coupon.v1alpha1.CouponAppService/CreateCampaign":        rpc.AtResolver(seller.CapMarketing),
 		"/hawkr.catalog.v1alpha1.SellerCatalogAppService/CreateProduct": rpc.AtResolver(seller.CapProductManage),
+		"/hawkr.imageai.v1alpha1.ImageAiAppService/TransformImage":      rpc.AtResolver(seller.CapProductManage),
 		"/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder":         rpc.AtResolver(seller.CapOrderFulfill),
 		"/hawkr.ordering.v1alpha1.OrderingAppService/CancelSellerOrder": rpc.AtResolver(seller.CapOrderContract),
 		"/hawkr.chat.v1alpha1.ChatAppService/SendMessage":               rpc.InModule(seller.CapChatSend),
@@ -143,7 +144,7 @@ func TestEveryDeclarationSaysWhereTheCapabilityIsChecked(t *testing.T) {
 		}
 	}
 	for _, name := range []string{
-		"/hawkr.imageai.v1alpha1.ImageAiAppService/TransformImage",
+		"/hawkr.imageai.v1alpha1.ImageAiAppService/ListAiStyles",
 		"/hawkr.ordering.v1alpha1.OrderingAppService/RevealRecipientContact",
 		"/hawkr.social.v1alpha1.SocialPublicService/GetPost",
 		"/hawkr.seller.v1alpha1.SellerPublicService/RecordProductView",

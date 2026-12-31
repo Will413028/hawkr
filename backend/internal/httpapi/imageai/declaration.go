@@ -6,13 +6,14 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/imageai/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/imageai/v1alpha1/imageaiv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
-const currentStoreReason = "只要求呼叫者有店家，handler 與模組都不檢查賣家能力"
+const stylesReason = "只讀風格與本店用量，不產生內容也不耗額度，停權或關店中的店家仍可讀"
 
 var declarations = map[string]rpc.SellerAccess{
-	imageaiv1alpha1connect.ImageAiAppServiceTransformImageProcedure: rpc.Exempt(currentStoreReason),
-	imageaiv1alpha1connect.ImageAiAppServiceListAiStylesProcedure:   rpc.Exempt(currentStoreReason),
+	imageaiv1alpha1connect.ImageAiAppServiceTransformImageProcedure: rpc.AtResolver(seller.CapProductManage),
+	imageaiv1alpha1connect.ImageAiAppServiceListAiStylesProcedure:   rpc.Exempt(stylesReason),
 }
 
 func CheckDeclarations() error {
