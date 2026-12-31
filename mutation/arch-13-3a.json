@@ -1,0 +1,67 @@
+{
+  "mutants": [
+    {
+      "id": "identity-revoke-session-owner",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/identity/internal/store/sessions.sql.go",
+      "old": "DELETE FROM identity.sessions WHERE id = $1 AND account_id = $2",
+      "new": "DELETE FROM identity.sessions WHERE id = $1 AND ($2::bigint > 0)",
+      "test": "./internal/httpapi/refusal ^TestForeignIDsAreRefusedAsDeclared$/^identity\\.v1alpha1\\.IdentityAppService\\.RevokeSession_session_id$",
+      "why": "撤銷 session 的查詢不再比對擁有者，乙能撤掉甲的登入"
+    },
+    {
+      "id": "buyer-address-owner",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/store/shipping_addresses.sql.go",
+      "old": "-- name: Address :one\nSELECT address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, address_line2, is_default, version, created_at, updated_at\nFROM buyer.shipping_addresses\nWHERE buyer_id = $1 AND address_id = $2\n",
+      "new": "-- name: Address :one\nSELECT address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, address_line2, is_default, version, created_at, updated_at\nFROM buyer.shipping_addresses\nWHERE ($1::bigint > 0) AND address_id = $2\n",
+      "test": "./internal/httpapi/refusal ^TestForeignIDsAreRefusedAsDeclared$/^buyer\\.v1alpha1\\.BuyerAppService\\.GetAddress_id$",
+      "why": "讀收件地址的查詢不再比對買家，乙能讀到甲的地址"
+    },
+    {
+      "id": "payment-get-owner",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/charge/service.go",
+      "old": "(err == nil && row.BuyerID != buyerID)",
+      "new": "(err == nil && row.BuyerID != buyerID && buyerID < 0)",
+      "test": "./internal/httpapi/refusal ^TestForeignIDsAreRefusedAsDeclared$/^payment\\.v1alpha1\\.PaymentAppService\\.GetPayment_order_no$",
+      "why": "查付款不再比對買家，乙能查到甲的付款"
+    },
+    {
+      "id": "assistant-watch-owner",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/assistant/internal/turn/executor.go",
+      "old": "if !ok || t.buyerID != buyerID {",
+      "new": "if !ok || (t.buyerID != buyerID && buyerID < 0) {",
+      "test": "./internal/httpapi/refusal ^TestForeignIDsAreRefusedAsDeclared$/^assistant\\.v1alpha1\\.AssistantAppService\\.WatchAssistantTurn_turn_id$",
+      "why": "看回覆串流不再比對買家，乙能讀到甲的對話回覆"
+    },
+    {
+      "id": "procurement-rename-owner",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/requests.sql.go",
+      "old": "title_source = 'USER', updated_at = $2\nWHERE id = $3 AND buyer_id = $4 AND",
+      "new": "title_source = 'USER', updated_at = $2\nWHERE id = $3 AND ($4::bigint > 0) AND",
+      "test": "./internal/httpapi/refusal ^TestForeignIDsAreRefusedAsDeclared$/^procurement\\.v1alpha1\\.BuyerProcurementAppService\\.RenameConversation_conversation_id$",
+      "why": "改名查詢不再比對買家，乙能改甲的對話標題"
+    },
+    {
+      "id": "roster-missing-case",
+      "stack": "go",
+      "file": "backend/internal/httpapi/refusal/roster_test.go",
+      "old": "\t\"/hawkr.identity.v1alpha1.IdentityAppService/RevokeSession session_id\",\n",
+      "new": "",
+      "test": "./internal/httpapi/refusal ^TestEveryOwnedFieldHasARefusalCaseOrIsPending$",
+      "why": "名單少一案時單元測試要變紅"
+    },
+    {
+      "id": "roster-undeclared-case",
+      "stack": "go",
+      "file": "backend/internal/httpapi/procedures.go",
+      "old": "AssistantAppService/GetLatestAssistantSession\": {effect: EffectRead, identities: rpc.CallerBuyer},",
+      "new": "AssistantAppService/GetLatestAssistantSession\": {effect: EffectRead, identities: rpc.CallerBuyer, fields: fields{\"session_id\": {resourceAssistantSession, relationOwned, refusalNotFound}}},",
+      "test": "./internal/httpapi/refusal ^TestEveryOwnedFieldHasARefusalCaseOrIsPending$",
+      "why": "宣告多一支帶擁有者欄位、名單沒有案例時單元測試要變紅"
+    }
+  ]
+}
