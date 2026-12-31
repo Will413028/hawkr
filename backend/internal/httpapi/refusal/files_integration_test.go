@@ -26,7 +26,7 @@ func (w *world) uploadsOf(a actor) func(*testing.T) string {
 	)
 }
 
-const chunkBody = "0123456789"
+const chunkBody = "%PDF-1.4 refusal"
 
 func (w *world) putChunk(who actor, token, index string) (proto.Message, error) {
 	return w.fileRequest(who, http.MethodPut, "/api/files/secure_uploads/"+token+"/chunks/"+index, chunkBody)

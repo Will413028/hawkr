@@ -75,8 +75,8 @@ func payoutViewCase(t *testing.T, _ *world) probe {
 	provider = must(t, provider, err)
 	w := newWorld(t, func(o *httpapitest.Options) { o.Payments = provider })
 	a, b := w.merchant(t), w.merchant(t)
-	w.exec(t, `INSERT INTO payment.accounts (store_id, owner_account_id, provider, requirement_collection, external_account_id, create_called_at, create_completed_at, created_at, updated_at)
-		VALUES ($1, $2, 'stripe', $3, $4, now(), now(), now(), now())`, a.store, a.account, string(payment.RequirementCollectionValues()[0]), "acct_"+nonce())
+	w.exec(t, `INSERT INTO payment.accounts (store_id, owner_account_id, provider, requirement_collection, status, external_account_id, create_called_at, create_completed_at, created_at, updated_at)
+		VALUES ($1, $2, 'stripe', $3, 'UNDER_REVIEW', $4, now(), now(), now(), now())`, a.store, a.account, string(payment.RequirementCollectionValues()[0]), "acct_"+nonce())
 	view := func(who actor, store string) (proto.Message, error) {
 		return reply(w.sellerApp().CreatePayoutViewSession(context.Background(), as(who, &pb.CreatePayoutViewSessionRequest{
 			StoreId: store, EmbeddedRuntimes: []paymentpb.EmbeddedRuntime{paymentpb.EmbeddedRuntime_EMBEDDED_RUNTIME_STRIPE_CONNECT_JS},

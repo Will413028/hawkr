@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
+	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
@@ -117,6 +118,7 @@ func newWorld(t *testing.T, adjust ...func(*httpapitest.Options)) *world {
 	stack := httpapitest.New(t, d, bus, options)
 	t.Cleanup(func() { _ = stack.Assistant.Shutdown(context.Background()) })
 	events.Subscribe(bus, stack.Buyer.OnAccountCreated)
+	events.SubscribeNamed(bus, shipping.ShippingProfileCatalogSubscriber, stack.Catalog.OnShippingProfileDeleted)
 	events.SubscribeNamed(bus, ordering.SellerOrdersChangedSubscriber, stack.Notification.OnSellerOrdersChanged)
 	seedCalendar(t, d)
 	idp := &fakeIDProvider{tokens: map[string]fakeIDToken{}}

@@ -15,14 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 )
 
-func (w *world) storePost(t *testing.T, a actor) social.Post {
-	t.Helper()
-	store, err := w.stack.Seller.Store(context.Background(), a.store)
-	store = must(t, store, err)
-	post, err := w.stack.Social.CreatePost(context.Background(), store, social.CreatePostInput{Body: "貼文" + nonce(), Publish: true}, nil)
-	return must(t, post, err)
-}
-
 type blockSource struct {
 	id     string
 	secret string
@@ -50,9 +42,9 @@ func blockCase(source func(w *world, t *testing.T, buyer, store actor) blockSour
 
 func commentSource(w *world, t *testing.T, buyer, store actor) blockSource {
 	t.Helper()
-	post := w.storePost(t, store)
+	post := w.livePost(t, store)
 	secret := "留言" + nonce()
-	comment, err := w.stack.Social.CreateComment(context.Background(), social.Caller{BuyerID: buyer.buyer}, social.CommentInput{PostID: post.ID, Body: secret})
+	comment, err := w.stack.Social.CreateComment(context.Background(), social.Caller{BuyerID: buyer.buyer}, social.CommentInput{PostID: parsed(t, post.id), Body: secret})
 	comment = must(t, comment, err)
 	return blockSource{id: comment.ID.String(), secret: secret}
 }
