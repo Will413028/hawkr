@@ -103,8 +103,8 @@
    "id": "suspended-cannot-drop-device-token",
    "stack": "go",
    "file": "backend/internal/httpapi/procedures.go",
-   "old": "\t\"/hawkr.notification.v1alpha1.NotificationAppService/DeleteDeviceToken\":            {effect: EffectSelfService, identities: rpc.CallerAccount, fields: fields{\"token\": {resourceDeviceToken, relationOwned, refusalSilentlyIgnored}}},",
-   "new": "\t\"/hawkr.notification.v1alpha1.NotificationAppService/DeleteDeviceToken\":            {effect: EffectWrite, restriction: restrictedBuyerAllowed, identities: rpc.CallerAccount, fields: fields{\"token\": {resourceDeviceToken, relationOwned, refusalSilentlyIgnored}}},",
+   "old": "\t\"/hawkr.notification.v1alpha1.NotificationAppService/DeleteDeviceToken\":            {effect: EffectSelfService",
+   "new": "\t\"/hawkr.notification.v1alpha1.NotificationAppService/DeleteDeviceToken\":            {effect: EffectWrite, restriction: restrictedBuyerAllowed",
    "test": "internal/httpapi ^TestSuspendedAccountReadsNotificationsMarksReadAndDropsItsDeviceToken$",
    "why": "停權的帳號不能註銷裝置 token"
   },
@@ -112,8 +112,8 @@
    "id": "suspended-cannot-mark-read",
    "stack": "go",
    "file": "backend/internal/httpapi/procedures.go",
-   "old": "\t\"/hawkr.notification.v1alpha1.NotificationAppService/MarkInboxItemRead\":            {effect: EffectSelfService, identities: rpc.CallerAccount, fields: fields{\"id\": {resourceInboxItem, relationOwned, refusalNotFound}}},",
-   "new": "\t\"/hawkr.notification.v1alpha1.NotificationAppService/MarkInboxItemRead\":            {effect: EffectWrite, restriction: restrictedBuyerAllowed, identities: rpc.CallerAccount, fields: fields{\"id\": {resourceInboxItem, relationOwned, refusalNotFound}}},",
+   "old": "\t\"/hawkr.notification.v1alpha1.NotificationAppService/MarkInboxItemRead\":            {effect: EffectSelfService",
+   "new": "\t\"/hawkr.notification.v1alpha1.NotificationAppService/MarkInboxItemRead\":            {effect: EffectWrite, restriction: restrictedBuyerAllowed",
    "test": "internal/httpapi ^TestSuspendedAccountReadsNotificationsMarksReadAndDropsItsDeviceToken$",
    "why": "停權的帳號不能把通知標成已讀"
   },

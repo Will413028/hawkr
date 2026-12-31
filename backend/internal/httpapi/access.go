@@ -16,6 +16,7 @@ import (
 	httpcoupon "github.com/Will413028/hawkr/backend/internal/httpapi/coupon"
 	httpcrm "github.com/Will413028/hawkr/backend/internal/httpapi/crm"
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
+	commonv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	httpimageai "github.com/Will413028/hawkr/backend/internal/httpapi/imageai"
 	httpmoderation "github.com/Will413028/hawkr/backend/internal/httpapi/moderation"
 	httpnotification "github.com/Will413028/hawkr/backend/internal/httpapi/notification"
@@ -79,6 +80,8 @@ func (f field) invalid() string {
 
 type fields = map[string]field
 
+type subjects = map[commonv1alpha1.SubjectKind]field
+
 type procedure struct {
 	effect          Effect
 	restriction     buyerRestrictionRule
@@ -87,6 +90,7 @@ type procedure struct {
 	viewerDependent bool
 	delegatedOnly   bool
 	fields          fields
+	subjects        map[string]subjects
 }
 
 const storeIdentities = rpc.CallerStore | rpc.CallerStoreOptional
@@ -125,6 +129,32 @@ func (p procedure) invalid(audience rpc.Audience) string {
 		return "不是 App 的方法，不能是代行專用"
 	}
 	return ""
+}
+
+func (p procedure) subjectProblems(name string) []string {
+	var problems []string
+	for path, bySubject := range p.subjects {
+		if _, ok := p.fields[path]; ok {
+			problems = append(problems, name+" 的欄位 "+path+" 同時有單一歸類與依種類的歸類")
+		}
+		for number, label := range commonv1alpha1.SubjectKind_name {
+			kind := commonv1alpha1.SubjectKind(number)
+			if kind == commonv1alpha1.SubjectKind_SUBJECT_KIND_UNSPECIFIED {
+				continue
+			}
+			f, ok := bySubject[kind]
+			if !ok {
+				problems = append(problems, name+" 的欄位 "+path+" 沒有歸類 "+label)
+			} else if why := f.invalid(); why != "" {
+				problems = append(problems, name+" 的欄位 "+path+"（"+label+"）"+why)
+			}
+		}
+	}
+	return problems
+}
+
+func (p procedure) pathsWithoutSubjects(paths []string) []string {
+	return slices.DeleteFunc(slices.Clone(paths), func(path string) bool { _, ok := p.subjects[path]; return ok })
 }
 
 func fieldProblems(subject string, declared fields, paths []string) []string {
@@ -166,7 +196,14 @@ func checkProcedureTable(scope string, table map[string]procedure, capabilities 
 			if options.GetIdempotencyLevel() == descriptorpb.MethodOptions_NO_SIDE_EFFECTS && p.effect != EffectRead {
 				problems = append(problems, name+" 的 proto 標了 NO_SIDE_EFFECTS，必須宣告成讀取")
 			}
-			problems = append(problems, fieldProblems(name, p.fields, identifierPaths(method.Input()))...)
+			paths := identifierPaths(method.Input())
+			for path := range p.subjects {
+				if !slices.Contains(paths, path) {
+					problems = append(problems, name+" 歸類了 "+path+"，但它不是請求的識別欄位")
+				}
+			}
+			problems = append(problems, p.subjectProblems(name)...)
+			problems = append(problems, fieldProblems(name, p.fields, p.pathsWithoutSubjects(paths))...)
 		}
 	}
 	for name := range table {
@@ -252,7 +289,7 @@ func checkFileRoute(pattern string, p *procedure) error {
 	if p.identities == 0 {
 		problems = append(problems, pattern+" 沒有可用身分")
 	}
-	if p.effect != 0 || p.restriction != 0 || p.viewerReadable || p.viewerDependent || p.delegatedOnly {
+	if p.effect != 0 || p.restriction != 0 || p.viewerReadable || p.viewerDependent || p.delegatedOnly || p.subjects != nil {
 		problems = append(problems, pattern+" 只能宣告可用身分與路徑欄位")
 	}
 	problems = append(problems, fieldProblems(pattern, p.fields, pathWildcards(pattern))...)

@@ -1,6 +1,9 @@
 package httpapi
 
-import "github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+import (
+	commonv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+)
 
 type resource string
 
@@ -43,7 +46,6 @@ const (
 	resourceQuestionOption       resource = "question_option"
 	resourceReferenceImage       resource = "reference_image"
 	resourceReport               resource = "report"
-	resourceReportTarget         resource = "report_target"
 	resourceRequestRevision      resource = "request_revision"
 	resourceReturnRequest        resource = "return_request"
 	resourceReview               resource = "review"
@@ -100,7 +102,6 @@ var resources = []resource{
 	resourceQuestionOption,
 	resourceReferenceImage,
 	resourceReport,
-	resourceReportTarget,
 	resourceRequestRevision,
 	resourceReturnRequest,
 	resourceReview,
@@ -116,6 +117,18 @@ var resources = []resource{
 	resourceTag,
 	resourceUploadChunk,
 	resourceVoucher,
+}
+
+var reportSubjects = subjects{
+	commonv1alpha1.SubjectKind_SUBJECT_KIND_POST:         {resourcePost, relationPublic, refusalByState},
+	commonv1alpha1.SubjectKind_SUBJECT_KIND_COMMENT:      {resourceComment, relationPublic, refusalByState},
+	commonv1alpha1.SubjectKind_SUBJECT_KIND_FORUM_ENTRY:  {resourceForumEntry, relationPublic, refusalByState},
+	commonv1alpha1.SubjectKind_SUBJECT_KIND_CHAT_MESSAGE: {resourceMessage, relationParticipant, refusalNotFound},
+	commonv1alpha1.SubjectKind_SUBJECT_KIND_REVIEW_REPLY: {resourceReview, relationPublic, refusalByState},
+	commonv1alpha1.SubjectKind_SUBJECT_KIND_PRODUCT:      {resourceProduct, relationPublic, refusalByState},
+	commonv1alpha1.SubjectKind_SUBJECT_KIND_REVIEW:       {resourceReview, relationPublic, refusalByState},
+	commonv1alpha1.SubjectKind_SUBJECT_KIND_BUYER:        {resourceBuyer, relationPublic, refusalByState},
+	commonv1alpha1.SubjectKind_SUBJECT_KIND_STORE:        {resourceStore, relationPublic, refusalByState},
 }
 
 var customerProcedures = map[string]procedure{
@@ -255,7 +268,7 @@ var customerProcedures = map[string]procedure{
 	"/hawkr.moderation.v1alpha1.ModerationAppService/ListMyReports":           {effect: EffectRead, identities: rpc.CallerBuyer},
 	"/hawkr.moderation.v1alpha1.ModerationAppService/ListMyStoreReports":      {effect: EffectRead, identities: rpc.CallerStore},
 	"/hawkr.moderation.v1alpha1.ModerationAppService/SubmitEnforcementAppeal": {effect: EffectSelfService, identities: rpc.CallerAccount | rpc.CallerBuyer, fields: fields{"enforcement_id": {resourceEnforcement, relationOwned, refusalNotFound}}},
-	"/hawkr.moderation.v1alpha1.ModerationAppService/SubmitReport":            {effect: EffectWrite, restriction: restrictedBuyerAllowed, identities: rpc.CallerAccount | rpc.CallerBuyer | rpc.CallerStoreOptional, fields: fields{"evidence_staged_tokens": {resourceMediaUpload, relationOwned, refusalInvalidCredential}, "order_no": {resourceOrder, relationParticipant, refusalNotFound}, "target.id": {resourceReportTarget, relationPublic, refusalByState}}},
+	"/hawkr.moderation.v1alpha1.ModerationAppService/SubmitReport":            {effect: EffectWrite, restriction: restrictedBuyerAllowed, identities: rpc.CallerAccount | rpc.CallerBuyer | rpc.CallerStoreOptional, fields: fields{"evidence_staged_tokens": {resourceMediaUpload, relationOwned, refusalInvalidCredential}, "order_no": {resourceOrder, relationParticipant, refusalNotFound}}, subjects: map[string]subjects{"target.id": reportSubjects}},
 
 	"/hawkr.notification.v1alpha1.NotificationAppService/BatchDeleteInboxItems":        {effect: EffectWrite, restriction: restrictedBuyerAllowed, identities: rpc.CallerAccount, fields: fields{"ids": {resourceInboxItem, relationOwned, refusalNotFound}}},
 	"/hawkr.notification.v1alpha1.NotificationAppService/DeleteDeviceToken":            {effect: EffectSelfService, identities: rpc.CallerAccount, fields: fields{"token": {resourceDeviceToken, relationOwned, refusalSilentlyIgnored}}},

@@ -67,8 +67,8 @@
       "id": "a-suspended-account-cannot-view-its-payouts",
       "stack": "go",
       "file": "backend/internal/httpapi/procedures.go",
-      "old": "\t\"/hawkr.seller.v1alpha1.SellerAppService/CreatePayoutViewSession\":        {effect: EffectRead, identities: rpc.CallerAccount, fields: fields{\"store_id\": {resourceStore, relationOwned, refusalNotFound}}},",
-      "new": "\t\"/hawkr.seller.v1alpha1.SellerAppService/CreatePayoutViewSession\":        {effect: EffectWrite, restriction: restrictedBuyerAllowed, identities: rpc.CallerAccount, fields: fields{\"store_id\": {resourceStore, relationOwned, refusalNotFound}}},",
+      "old": "\t\"/hawkr.seller.v1alpha1.SellerAppService/CreatePayoutViewSession\":        {effect: EffectRead",
+      "new": "\t\"/hawkr.seller.v1alpha1.SellerAppService/CreatePayoutViewSession\":        {effect: EffectWrite, restriction: restrictedBuyerAllowed",
       "test": "internal/httpapi ^TestSuspendedAccountViewsItsPayoutsButCannotOpenOrRefreshAPaymentAccount$",
       "why": "停權帳號看不到撥款。"
     },

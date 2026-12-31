@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 	cartv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1alpha1"
 	catalogv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
+	commonv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	procurementv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
@@ -56,6 +57,24 @@ func TestEveryIdentifierFieldMustBeClassified(t *testing.T) {
 		if err := checkProcedureTable("t", table, allCapabilities(), descriptors); err == nil || !strings.Contains(err.Error(), name+" "+c.want) {
 			t.Errorf("%s：%v", what, err)
 		}
+	}
+}
+
+func TestAReportTargetIsClassifiedForEverySubjectKind(t *testing.T) {
+	const name = "/hawkr.moderation.v1alpha1.ModerationAppService/SubmitReport"
+	message := customerProcedures[name].subjects["target.id"][commonv1alpha1.SubjectKind_SUBJECT_KIND_CHAT_MESSAGE]
+	if message.relation != relationParticipant || message.refusal != refusalNotFound {
+		t.Errorf("聊天訊息的歸類 = %+v", message)
+	}
+	table := maps.Clone(customerProcedures)
+	p := table[name]
+	bySubject := maps.Clone(p.subjects["target.id"])
+	delete(bySubject, commonv1alpha1.SubjectKind_SUBJECT_KIND_CHAT_MESSAGE)
+	p.subjects = map[string]subjects{"target.id": bySubject}
+	table[name] = p
+	err := checkProcedureTable("t", table, allCapabilities(), customerDescriptorsForTest(t))
+	if err == nil || !strings.Contains(err.Error(), name+" 的欄位 target.id 沒有歸類 SUBJECT_KIND_CHAT_MESSAGE") {
+		t.Errorf("%v", err)
 	}
 }
 

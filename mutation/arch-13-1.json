@@ -89,6 +89,15 @@
       "new": "case p == nil:\n\t\treturn nil",
       "test": "internal/httpapi ^TestFileRoutesMustDeclareWhoMayCall$",
       "why": "顧客的檔案路由沒有宣告也能啟動"
+    },
+    {
+      "id": "a-reported-chat-message-is-declared-public",
+      "stack": "go",
+      "file": "backend/internal/httpapi/procedures.go",
+      "old": "SUBJECT_KIND_CHAT_MESSAGE: {resourceMessage, relationParticipant, refusalNotFound}",
+      "new": "SUBJECT_KIND_CHAT_MESSAGE: {resourceMessage, relationPublic, refusalByState}",
+      "test": "internal/httpapi ^TestAReportTargetIsClassifiedForEverySubjectKind$",
+      "why": "檢舉私人聊天訊息被當成公開資源，拒絕測試就不要求非對話方的案例"
     }
   ]
 }
