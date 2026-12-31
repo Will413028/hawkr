@@ -50,6 +50,24 @@ func (s *Service) campaignForStoreFactGate(ctx context.Context, campaignID uuid.
 	return rows.Campaign(crow), nil
 }
 
+func (s *Service) requireVisibleCampaign(ctx context.Context, c model.Campaign, buyerID int64) error {
+	if c.Status == model.StatusDraft {
+		return model.NotFound(ctx, model.ReasonCampaignNotFound)
+	}
+	if c.TargetType != model.TargetDesignated {
+		return nil
+	}
+	listed, err := s.q(ctx).HasTargetAccount(ctx, store.HasTargetAccountParams{CampaignID: c.ID, BuyerID: buyerID})
+	if err != nil || listed {
+		return err
+	}
+	_, err = s.q(ctx).GetVoucherByCampaignBuyer(ctx, store.GetVoucherByCampaignBuyerParams{CampaignID: c.ID, BuyerID: buyerID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.NotFound(ctx, model.ReasonCampaignNotFound)
+	}
+	return err
+}
+
 func uid(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
 
 func (s *Service) logOp(ctx context.Context, q *store.Queries, p store.InsertLogParams) error {
@@ -92,6 +110,9 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 	}
 	cardCampaign, err := s.campaignForStoreFactGate(ctx, campaignID)
 	if err != nil {
+		return ClaimResult{}, err
+	}
+	if err := s.requireVisibleCampaign(ctx, cardCampaign, buyerID); err != nil {
 		return ClaimResult{}, err
 	}
 	qualifier := s.d.Qualify.PerRequest()

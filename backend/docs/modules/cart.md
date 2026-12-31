@@ -26,7 +26,7 @@
 ## 3. 能不能買
 
 - 寫入時（加入以加總後的數量、改數量以新數量）呼叫 catalog 的 `SkuSnapshot.Purchase`，規則只在 catalog：
-  - 規格不存在（快照沒有這個 SKU）：加入回 not_found（買家送來的 ID）；改數量時購物車已有的列查不到是內部錯誤（§4 參照完整性）。已軟刪的規格算不能買。
+  - 規格不存在（快照沒有這個 SKU）：加入回 not_found（買家送來的 ID）；規格的商品非公開（`SkuSnapshot.Public` 為假：草稿、已刪除、下架措施、重刊扣住、店家不可曝光）而且購物車裡沒有這個規格時，加入回同一個 not_found，早於自己店的檢查，已在購物車裡的照購買規則回應；改數量時購物車已有的列查不到是內部錯誤（§4 參照完整性）。已軟刪的規格算不能買。
   - 買家看不到或不能買：failed_precondition 與 `PRODUCT_NOT_PURCHASABLE`。
   - 庫存 0：failed_precondition 與 `OUT_OF_STOCK`，沒有 metadata。
   - 庫存不足（剩餘大於 0）：failed_precondition 與 `INSUFFICIENT_STOCK`，metadata `availableQuantity` 是現有庫存，也就是這一列最多能放的件數（加入時已在購物車的數量也算在內，句子寫「只剩 N 件」）。

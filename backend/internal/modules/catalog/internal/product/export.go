@@ -102,6 +102,7 @@ func (s *Service) SkuSnapshots(ctx context.Context, ids []uuid.UUID) (map[uuid.U
 			CoverKey: r.CoverKey, Price: r.Price, CompareAtPrice: r.CompareAtPrice, Currency: r.Currency, StockQty: r.StockQty,
 			Status: status, Deleted: deleted,
 			Active: r.ProductVisible && !r.SkuDeleted,
+			Public: r.ProductPublic,
 		}
 	}
 	return out, nil

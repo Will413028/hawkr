@@ -68,7 +68,7 @@ func ReviewModerationRejected(l uitext.Locale) uitext.Message {
 func ReviewNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage("review.review.not_found", uitext.EN, "We could not find this review")
+		return uitext.CatalogMessage("review.review.not_found", uitext.EN, "We could not find this review.")
 	}
 	return uitext.CatalogMessage("review.review.not_found", uitext.ZhTW, "找不到這則評價")
 }

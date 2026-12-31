@@ -75,7 +75,7 @@ var CatalogBuyerFacingQueries = map[string]CatalogBuyerQuery{
 	"DeductSkuStock":                {Variants: []CatalogVariant{CatalogVisible}},
 	"GetLiveSkuStock":               {Variants: []CatalogVariant{CatalogVisible}},
 	"GetProductCards":               {Variants: []CatalogVariant{CatalogVisible, CatalogViewable}, RawAliases: []string{"p"}},
-	"GetSkuSnapshots":               {Variants: []CatalogVariant{CatalogVisible}, RawAliases: []string{"p"}},
+	"GetSkuSnapshots":               {Variants: []CatalogVariant{CatalogVisible, CatalogViewable}, RawAliases: []string{"p"}},
 	"ListSkuRestockStates":          {Variants: []CatalogVariant{CatalogVisible}, RawAliases: []string{"p"}},
 	"ListPublicCollectionProducts":  {Variants: []CatalogVariant{CatalogVisible}},
 	"CountPublicCollectionProducts": {Variants: []CatalogVariant{CatalogVisible}},

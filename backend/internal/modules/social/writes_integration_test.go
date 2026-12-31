@@ -39,7 +39,7 @@ func TestSD4ReplyTargetMustBeReadableAndOnTheSamePost(t *testing.T) {
 	if _, err := f.module.CreateComment(ctx, store, social.CommentInput{PostID: p1.ID, Body: "x", ParentID: &top.ID, ReplyToID: &other.ID}); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("reply_to 指向別篇：%v", err)
 	}
-	if _, err := f.module.CreateComment(ctx, store, social.CommentInput{PostID: p1.ID, Body: "x", ParentID: &other.ID}); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.CreateComment(ctx, store, social.CommentInput{PostID: p1.ID, Body: "x", ParentID: &other.ID}); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("父是別篇的留言：%v", err)
 	}
 	must(t, f.module.DeleteComment(ctx, store, r2.ID, 0))

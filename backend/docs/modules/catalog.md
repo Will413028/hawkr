@@ -96,7 +96,7 @@
 - `ProductSummary.SingleSkuID`（`single_sku_id`）只在商品有一個未刪除 SKU 時帶該 SKU ID，否則為空。
 - `ProductStoreIDs(ids)`：沒刪除的商品所屬店家，任何狀態、不看曝光。
 - `StoresWithPublicProducts(at)`：至少有一件 ACTIVE 且沒刪除的商品、店家在 `at` 可曝光的店家 ID，升序（沒有時是空切片）。
-- `CheckoutSnapshot(skuIDs)`、`SkuCartInfo(skuIDs)`（D20，不版本化）：同一句查詢回 `SkuSnapshot`：SKU 與商品此刻的標題、選項值（以 ` / ` 串接，預設 SKU 為空）、主圖 key、售價、原價（有才有值）、庫存、商品狀態。不過濾狀態與刪除（訂單與購物車仍指向已下架、已刪除的 SKU），`Active` 是商品符合標準可見性條件且 SKU 沒刪除；不看庫存。缺席的 SKU 是不存在。配送方式、重量與尺寸不在 catalog（D10），快照不帶。
+- `CheckoutSnapshot(skuIDs)`、`SkuCartInfo(skuIDs)`（D20，不版本化）：同一句查詢回 `SkuSnapshot`：SKU 與商品此刻的標題、選項值（以 ` / ` 串接，預設 SKU 為空）、主圖 key、售價、原價（有才有值）、庫存、商品狀態。不過濾狀態與刪除（訂單與購物車仍指向已下架、已刪除的 SKU），`Active` 是商品符合標準可見性條件且 SKU 沒刪除；不看庫存。`Public` 是商品頁此刻看得到（`ACTIVE` 或 `ARCHIVED`，其餘可見性條件相同），不看 SKU 刪除。缺席的 SKU 是不存在。配送方式、重量與尺寸不在 catalog（D10），快照不帶。
 - `Purchasability(數量 map)`：可購買性的唯一判斷，購物車、結帳與補貨通知共用；每個 SKU 依序判定：不 `Active` 或查不到 → `PurchaseNotPurchasable`，庫存 0 → `PurchaseOutOfStock`，庫存小於要求數量 → `PurchaseInsufficientStock` 帶可買數量，其餘 `PurchaseOK`。單筆快照用 `SkuSnapshot.Purchase(數量)`。數量小於 1 回 `*InvalidInputError`。
 - 批次輸入最多 `MaxBatchIDs`（200）個，超過或含零值回 `*InvalidInputError`；空輸入回空 map。
 - `AddFavorite(productID)`／`RemoveFavorite(productID)`（D3）：buyer 在收藏列同一個 transaction 內加減收藏數，ctx 沒有 transaction 時是單句寫入；不改 etag。`AddFavorite` 對已刪除的商品回 `ErrProductNotFound`；`RemoveFavorite` 下限 0、已刪除的商品照減（計數跟著收藏列走）。重複與去重是呼叫方的事（收藏列的唯一鍵），這裡不去重。

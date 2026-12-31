@@ -222,7 +222,7 @@ func (f *fixture) sku(storeID int64, price int64, stock int32) uuid.UUID {
 	id := uuid.New()
 	f.catalog.mu.Lock()
 	defer f.catalog.mu.Unlock()
-	f.catalog.skus[id] = catalog.SkuSnapshot{SkuID: id, ProductID: uuid.New(), StoreID: storeID, ProductTitle: "p-" + strconv.Itoa(len(f.catalog.skus)), Price: price, StockQty: stock, Status: catalog.StatusActive, Active: true}
+	f.catalog.skus[id] = catalog.SkuSnapshot{SkuID: id, ProductID: uuid.New(), StoreID: storeID, ProductTitle: "p-" + strconv.Itoa(len(f.catalog.skus)), Price: price, StockQty: stock, Status: catalog.StatusActive, Active: true, Public: true}
 	return id
 }
 
@@ -441,6 +441,28 @@ func TestWritesCheckPurchasabilityAndStockAgainstTheCatalog(t *testing.T) {
 
 	_, err = f.m.SetItemQuantity(ctx, ownerA, f.sku(storeX, 10, 5), 1)
 	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
+}
+
+func TestAddingASkuOfANonPublicProductLooksMissing(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	_, missing := f.m.AddItem(ctx, ownerA, uuid.New(), 1)
+	wantErr(t, missing, apperr.KindNotFound, apperr.Reason{})
+	for name, storeID := range map[string]int64{"別人的店": storeX, "自己的店": storeOwn} {
+		unlisted := f.sku(storeID, 10, 50)
+		f.setSku(unlisted, func(s *catalog.SkuSnapshot) { s.Active, s.Public = false, false })
+		_, err := f.m.AddItem(ctx, ownerA, unlisted, 1)
+		if err == nil || err.Error() != missing.Error() {
+			t.Errorf("%s的非公開商品要和不存在相同：%v，不存在是 %v", name, err, missing)
+		}
+	}
+
+	carted := f.sku(storeX, 10, 50)
+	f.add(ownerA, carted, 1)
+	f.setSku(carted, func(s *catalog.SkuSnapshot) { s.Active, s.Public = false, false })
+	_, err := f.m.AddItem(ctx, ownerA, carted, 1)
+	wantErr(t, err, apperr.KindFailedPrecondition, apperr.ReasonProductNotPurchasable)
 }
 
 func TestBuyersCannotAddTheirOwnStoresProducts(t *testing.T) {

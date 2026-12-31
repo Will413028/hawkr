@@ -49,6 +49,8 @@ func Registry() []Entry {
 		{Name: "ListOwnerReplies", Row: CommentRow{}, Keyset: true, Build: func(visibility.Viewer) Statement { return ListOwnerReplies(sampleID, 7, sampleCmt) }},
 		{Name: "ReadableCommentPost", Row: StoreIDRow{}, Build: func(v visibility.Viewer) Statement { return ReadableCommentPost(sampleID, sampleNow, v) }},
 		{Name: "ReplyTargetIsReadable", Row: BoolRow{}, Build: func(v visibility.Viewer) Statement { return ReplyTargetIsReadable(sampleID, sampleID2, sampleID3, v) }},
+		{Name: "CommentThreadIsListed", Row: BoolRow{}, Build: func(v visibility.Viewer) Statement { return CommentThreadIsListed(sampleID, sampleID2, v) }},
+		{Name: "ReadableForumEntry", Row: StoreIDRow{}, Build: func(v visibility.Viewer) Statement { return ReadableForumEntry(sampleID, sampleNow, v) }},
 		{Name: "CommentIsHidden", Row: BoolRow{}, Build: func(visibility.Viewer) Statement { return CommentIsHidden(sampleID) }},
 		{Name: "CommentState", Row: StateRow{}, Build: func(visibility.Viewer) Statement { return CommentState(sampleID) }},
 		{Name: "ForumEntryState", Row: StateRow{}, Build: func(visibility.Viewer) Statement { return ForumEntryState(sampleID) }},

@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/actor"
+	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/fetch"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/reads"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
@@ -36,6 +37,8 @@ type Service struct{ d Deps }
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
+
+func (s *Service) rows() fetch.Rows { return fetch.Rows{DB: s.d.DB} }
 
 func (s *Service) LikePost(ctx context.Context, buyerID int64, postID uuid.UUID) (bool, error) {
 	now := s.d.Now().UTC()
@@ -97,21 +100,14 @@ func (s *Service) LikeComment(ctx context.Context, c model.Caller, commentID uui
 	var added bool
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		target, err := q.GetComment(ctx, commentID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.ForUser(apperr.KindNotFound, text.CommentNotFound(uitext.LocaleFrom(ctx)))
-		}
+		target, ok, err := s.rows().ReadableComment(ctx, c, commentID, now)
 		if err != nil {
-			return fmt.Errorf("social：讀取留言 %s：%w", commentID, err)
+			return err
+		}
+		if !ok {
+			return apperr.ForUser(apperr.KindNotFound, text.CommentNotFound(uitext.LocaleFrom(ctx)))
 		}
 		storeID := target.PostStoreID
-		_, err = reads.One[reads.StoreIDRow](ctx, s.d.DB.Conn(ctx), reads.ReadableCommentPost(commentID, now, actor.ViewerFor(c, storeID)))
-		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.ForUser(apperr.KindNotFound, text.CommentNotFound(uitext.LocaleFrom(ctx)))
-		}
-		if err != nil {
-			return fmt.Errorf("social：讀取留言 %s：%w", commentID, err)
-		}
 		a, err := s.d.Actors.ForWrite(ctx, c, storeID, seller.CapMarketing)
 		if err != nil {
 			return err
@@ -132,19 +128,18 @@ func (s *Service) LikeComment(ctx context.Context, c model.Caller, commentID uui
 }
 
 func (s *Service) UnlikeComment(ctx context.Context, c model.Caller, commentID uuid.UUID) (bool, error) {
-	q := s.q(ctx)
-	row, err := q.GetComment(ctx, commentID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, apperr.ForUser(apperr.KindNotFound, text.CommentNotFound(uitext.LocaleFrom(ctx)))
-	}
-	if err != nil {
-		return false, fmt.Errorf("social：讀取留言 %s：%w", commentID, err)
-	}
-	a, ok := actor.ForViewer(c, row.PostStoreID)
-	if !ok {
+	if c.BuyerID <= 0 && c.Store == nil {
 		return false, apperr.ForUser(apperr.KindPermissionDenied, text.CallerLoginRequired(uitext.LocaleFrom(ctx)))
 	}
-	n, err := q.DeleteCommentLike(ctx, store.DeleteCommentLikeParams{CommentID: commentID, ActorKind: string(a.Kind), ActorID: a.ID})
+	storeID, ok, err := s.rows().CommentStore(ctx, commentID)
+	if err != nil || !ok {
+		return false, err
+	}
+	a, ok := actor.ForViewer(c, storeID)
+	if !ok {
+		return false, nil
+	}
+	n, err := s.q(ctx).DeleteCommentLike(ctx, store.DeleteCommentLikeParams{CommentID: commentID, ActorKind: string(a.Kind), ActorID: a.ID})
 	if err != nil {
 		return false, fmt.Errorf("social：取消留言的讚：%w", err)
 	}

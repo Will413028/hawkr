@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -115,7 +116,23 @@ func (h *App) ListMemberCards(ctx context.Context, req *connect.Request[pb.ListM
 func (h *App) storeCurrency(ctx context.Context, storeID int64) (string, error) {
 	currency, err := h.ports.Stores.StoreCurrency(ctx, storeID)
 	if err != nil {
-		return "", apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.BuyerStoreCurrencyUnavailable(uitext.LocaleFrom(ctx))), err)
+		return "", currencyUnavailable(ctx, err)
+	}
+	return currency, nil
+}
+
+func currencyUnavailable(ctx context.Context, err error) error {
+	return apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.BuyerStoreCurrencyUnavailable(uitext.LocaleFrom(ctx))), err)
+}
+
+func (h *App) spendingCurrency(ctx context.Context, storeID int64, empty bool) (string, error) {
+	currency, err := h.ports.Stores.StoreCurrency(ctx, storeID)
+	if empty && apperr.KindOf(err) == apperr.KindNotFound {
+		currency, _ = money.CurrencyForRegion(money.DefaultBuyerRegion)
+		return currency, nil
+	}
+	if err != nil {
+		return "", currencyUnavailable(ctx, err)
 	}
 	return currency, nil
 }
@@ -210,7 +227,7 @@ func (h *App) ListSpendingRecords(ctx context.Context, req *connect.Request[pb.L
 	if hasNext {
 		rows = rows[:pageSize]
 	}
-	currency, err := h.storeCurrency(ctx, storeID)
+	currency, err := h.spendingCurrency(ctx, storeID, len(rows) == 0)
 	if err != nil {
 		return nil, err
 	}

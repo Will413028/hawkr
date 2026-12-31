@@ -116,8 +116,8 @@ func TestBlockedBuyersCommentsAreHiddenInBothDirections(t *testing.T) {
 			t.Fatalf("不該有佔位項目：%+v", x)
 		}
 	}
-	if got := f.replies(t, f.asBuyer(a), cB); len(got.Comments) != 0 {
-		t.Fatalf("帶被封鎖者的頂層 ID 讀不到回覆：%v", commentIDs(got))
+	if _, err := f.module.ListReplies(ctx, f.asBuyer(a), p.ID, cB.ID, nil, 50); kindOf(err) != apperr.KindNotFound {
+		t.Fatalf("帶被封鎖者的頂層 ID 要和不存在一樣：%v", err)
 	}
 	if got := f.replies(t, f.asBuyer(a), cC); !sameIDs(commentIDs(got), rC.ID) {
 		t.Fatalf("別串的回覆照常：%v", commentIDs(got))
@@ -166,8 +166,8 @@ func TestBlockedBuyersForumEntriesAreHiddenInBothDirections(t *testing.T) {
 	if !sameIDs(forumIDs(got), eA.ID, eC.ID) {
 		t.Fatalf("被封鎖者的頂層連同回覆整則不出現；已刪除的頂層只剩被封鎖者的回覆時也不出現：%v", forumIDs(got))
 	}
-	if got := f.forumReplies(t, f.asBuyer(a), eB); len(got.Entries) != 0 {
-		t.Fatalf("帶被封鎖者的頂層 ID 讀不到回覆：%v", forumIDs(got))
+	if _, err := f.module.ListForumReplies(ctx, f.asBuyer(a), storeID, eB.ID, nil, 50); kindOf(err) != apperr.KindNotFound {
+		t.Fatalf("帶被封鎖者的頂層 ID 要和不存在一樣：%v", err)
 	}
 	if got := f.forumReplies(t, f.asBuyer(a), eC); len(got.Entries) != 0 {
 		t.Fatalf("同一串裡被封鎖者的回覆不出現：%v", forumIDs(got))

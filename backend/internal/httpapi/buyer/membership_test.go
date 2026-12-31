@@ -165,3 +165,22 @@ func TestMembershipFailsWhenTheStoreCurrencyCannotBeRead(t *testing.T) {
 		t.Fatalf("spending records: %v", err)
 	}
 }
+
+func TestSpendingRecordsOfAMissingStoreLookLikeAStoreNeverBoughtFrom(t *testing.T) {
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
+	answer := func(stores fakeStores) (*pb.ListSpendingRecordsResponse, error) {
+		h := mustApp(t, fakeModule{profile: model.Profile{BuyerID: 7, AccountID: 1}}, rpc.Images{}, Ports{Orders: &fakeOrders{}, Stores: stores, CRM: fakeCRM{}}, testStats(&countedRatings{}))
+		resp, err := h.ListSpendingRecords(declared(ctx, "ListSpendingRecords"), connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "3"}))
+		if err != nil {
+			return nil, err
+		}
+		return resp.Msg, nil
+	}
+	missing, err := answer(fakeStores{currencyErr: apperr.DeveloperOnly(apperr.KindNotFound, "no such store")})
+	if err != nil {
+		t.Fatalf("不存在的店：%v", err)
+	}
+	if len(missing.GetRecords()) != 0 || missing.GetTotalSpent().GetCurrencyCode() != "TWD" || missing.GetTotalSpent().GetUnits() != 0 || missing.GetTotalRefunded().GetUnits() != 0 {
+		t.Fatalf("不存在的店要回空清單與零金額：%v", missing)
+	}
+}

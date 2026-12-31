@@ -19,7 +19,7 @@
       "message": "The content does not meet the community rules. Please edit it and try again"
     },
     "review.not_found": {
-      "message": "We could not find this review"
+      "message": "We could not find this review."
     },
     "review.not_your_review": {
       "message": "Only the reviewed store can reply to this review"

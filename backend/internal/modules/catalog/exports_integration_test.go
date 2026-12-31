@@ -238,6 +238,45 @@ func TestCheckoutSnapshotReportsArchivedAndDeletedSkuAsInactive(t *testing.T) {
 	}
 }
 
+func TestSkuSnapshotsSayWhetherTheProductPageIsReadable(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	storeID, acct := f.store()
+	hiddenStore, hiddenAcct := f.store()
+	live := f.active(storeID, acct, stocked(f.input("上架"), 1))
+	archived := f.active(storeID, acct, stocked(f.input("下架"), 1))
+	if err := setStatusP(f.m, f.ct, storeID, archived.ID, StatusArchived); err != nil {
+		t.Fatal(err)
+	}
+	draft := f.create(storeID, acct, stocked(f.input("草稿"), 1))
+	deleted := f.active(storeID, acct, stocked(f.input("已刪除"), 1))
+	if err := f.m.DeleteProduct(f.ct, storeID, deleted.ID, 0, nil); err != nil {
+		t.Fatal(err)
+	}
+	taken := f.active(storeID, acct, stocked(f.input("措施中"), 1))
+	if err := f.d.InTx(f.ct, func(ctx context.Context) error {
+		return f.m.product.ApplyTakedown(ctx, uuid.NewV7(), []uuid.UUID{taken.ID})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	unexposed := f.active(hiddenStore, hiddenAcct, stocked(f.input("店家不可曝光"), 1))
+	f.setExposable(hiddenStore, false)
+
+	want := map[uuid.UUID]bool{
+		live.Skus[0].ID: true, archived.Skus[0].ID: true, draft.Skus[0].ID: false,
+		deleted.Skus[0].ID: false, taken.Skus[0].ID: false, unexposed.Skus[0].ID: false,
+	}
+	got, err := f.m.SkuCartInfo(f.ct, mapKeys(want))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, public := range want {
+		if s, ok := got[id]; !ok || s.Public != public {
+			t.Errorf("SKU %s（%s）的 Public = %v，預期 %v", id, s.ProductTitle, s.Public, public)
+		}
+	}
+}
+
 func TestFavoriteCountFollowsTheCallersTransactionAndFloorsAtZero(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)

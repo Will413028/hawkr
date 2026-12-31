@@ -33,6 +33,17 @@ var BuyerRestrictionEntries = RestrictedCalls{
 	Why:         "限制與解除買家身分只能經 moderation",
 }
 
+var ContentRowLookups = RestrictedCalls{
+	Names: []string{"GetComment", "LockComment", "GetForumEntry", "LockForumEntry"},
+	AllowedFiles: []string{
+		"internal/modules/social/internal/comment/relay.go",
+		"internal/modules/social/internal/evidence/evidence.go",
+		"internal/modules/social/internal/fetch/comment.go",
+		"internal/modules/social/internal/fetch/forum.go",
+	},
+	Why: "只憑 ID 取留言與討論區留言會洩漏看不到的內容，買家與店家的路徑走 social/internal/fetch 依動作取列",
+}
+
 var CallerLookups = RestrictedCalls{
 	Names:       []string{"RequireAccount", "PrincipalFrom", "SessionFrom", "CurrentBuyerID", "CurrentStore", "ActingStore"},
 	AllowedDirs: []string{"internal/httpapi/rpc", "internal/httpapi/adminauth", "internal/httpapi/internal/adminfile"},

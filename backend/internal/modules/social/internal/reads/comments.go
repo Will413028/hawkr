@@ -183,6 +183,14 @@ func ReplyTargetIsReadable(id, postID, threadID uuid.UUID, v visibility.Viewer) 
 	)).AS("value"))
 }
 
+func CommentThreadIsListed(postID, id uuid.UUID, v visibility.Viewer) SelectStatement {
+	c := visibility.CommentsOf("c", v)
+	r := visibility.CommentsOf("r", v)
+	return SELECT(EXISTS(SELECT(c.T.ID).FROM(c.T).WHERE(
+		c.Where(c.T.ID.EQ(UUID(id)), c.T.PostID.EQ(UUID(postID)), c.T.ParentID.IS_NULL(), withVisibleReply(c, r, c.Counted())),
+	)).AS("value"))
+}
+
 func CommentIsHidden(id uuid.UUID) SelectStatement {
 	return SELECT(visibility.CommentHiddenBy(UUID(id)).AS("value"))
 }

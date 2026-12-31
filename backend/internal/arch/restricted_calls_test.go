@@ -495,3 +495,62 @@ func TestStateLockListProblems(t *testing.T) {
 		t.Errorf("完整清單不應有問題：%v", got)
 	}
 }
+
+func TestContentRowsAreOnlyLoadedByIDThroughTheFetchFiles(t *testing.T) {
+	root := moduleRoot(t)
+	used := map[string]bool{}
+	err := filepath.WalkDir(filepath.Join(root, "internal", "modules", "social"), func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		res, err := CheckRestrictedCalls(rel, src, ContentRowLookups)
+		if err != nil {
+			return err
+		}
+		if res.Allowed > 0 {
+			used[rel] = true
+		}
+		for _, v := range res.Violations {
+			t.Error(v)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range ContentRowLookups.AllowedFiles {
+		if !used[file] {
+			t.Errorf("%s 已經沒有只憑 ID 取列，從允許清單移除", file)
+		}
+	}
+}
+
+func TestContentRowLookupsFlagOtherFiles(t *testing.T) {
+	const src = "package x\n\nfunc f() { _, _ = q.GetComment(ctx, id); _, _ = q.LockComment(ctx, id); _, _ = q.GetForumEntry(ctx, id); g := q.LockForumEntry; _ = g }\n"
+	for file, want := range map[string]int{
+		"internal/modules/social/internal/fetch/comment.go":   0,
+		"internal/modules/social/internal/comment/relay.go":   0,
+		"internal/modules/social/internal/comment/comment.go": 4,
+		"internal/modules/social/internal/engage/engage.go":   4,
+	} {
+		res, err := CheckRestrictedCalls(file, []byte(src), ContentRowLookups)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Violations) != want {
+			t.Errorf("%s：違規 %d 個，預期 %d", file, len(res.Violations), want)
+		}
+	}
+}

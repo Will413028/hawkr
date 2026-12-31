@@ -129,11 +129,11 @@
     {
       "id": "social-reply-to-gone-author",
       "stack": "go-integration",
-      "file": "backend/internal/modules/social/internal/comment/comment.go",
-      "old": "} else if gone {\n\t\t\t\treturn commentNotFound(ctx)",
-      "new": "} else if gone && false {\n\t\t\t\treturn commentNotFound(ctx)",
-      "test": "internal/modules/social ^TestDirectCloseStillHidesUncountsAndPurges$",
-      "why": "可回覆停用作者的留言"
+      "file": "backend/internal/modules/social/internal/fetch/comment.go",
+   "old": "ok, err = r.commentIsReadable(ctx, c, id, row.PostStoreID, now)\n\tif err != nil || !ok {",
+   "new": "ok, err = r.commentIsReadable(ctx, c, id, row.PostStoreID, now)\n\tif err != nil || !ok && row.PostStoreID < 0 {",
+   "test": "internal/modules/social ^TestAParentCommentTheStoreCannotReplyToLooksMissing$",
+   "why": "可回覆停用作者的留言"
     },
     {
       "id": "social-sweep-reads-inactive",

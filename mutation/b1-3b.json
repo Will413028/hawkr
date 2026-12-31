@@ -33,7 +33,7 @@
    "file": "backend/internal/modules/media/internal/upload/upload.go",
    "old": "if !ownedBy(row, uploader) {",
    "new": "if false && (row.UploaderID != uploader.ID || row.UploaderAdmin != uploader.Admin) {",
-   "test": "internal/httpapi/media ^TestAnotherUsersTokenIsNotFoundOnCompleteAndGet$",
+   "test": "internal/httpapi/media ^TestAnotherUsersTokenIsAnInvalidReferenceOnCompleteAndGet$",
    "why": "拿掉上傳者檢查：別人的 staged token 能讀狀態與完成上傳"
   },
   {

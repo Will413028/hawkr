@@ -5,16 +5,19 @@ package media_test
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 	"uuid"
 
 	"connectrpc.com/connect"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1/mediav1alpha1connect"
@@ -156,7 +159,7 @@ func TestOverTheLimitIsInvalidArgumentWithNoURLAndNoRow(t *testing.T) {
 	}
 }
 
-func TestAnotherUsersTokenIsNotFoundOnCompleteAndGet(t *testing.T) {
+func TestAnotherUsersTokenIsAnInvalidReferenceOnCompleteAndGet(t *testing.T) {
 	s := start(t)
 	b := s.begin(t, "7")
 	ctx := t.Context()
@@ -164,8 +167,23 @@ func TestAnotherUsersTokenIsNotFoundOnCompleteAndGet(t *testing.T) {
 	_, errComplete := s.client.CompleteUpload(ctx, as("8", &pb.CompleteUploadRequest{StagedToken: b.GetStagedToken()}))
 	_, errMissing := s.client.GetUpload(ctx, as("7", &pb.GetUploadRequest{StagedToken: "no-such-token"}))
 	for name, err := range map[string]error{"Get": errGet, "Complete": errComplete, "不存在的 token": errMissing} {
-		if connect.CodeOf(err) != connect.CodeNotFound {
-			t.Errorf("%s：%v，預期 not_found", name, err)
+		if connect.CodeOf(err) != connect.CodeInvalidArgument || err.Error() != errMissing.Error() {
+			t.Errorf("%s：%v，預期和不存在相同的 invalid_argument", name, err)
+		}
+		var ce *connect.Error
+		var fields []string
+		if errors.As(err, &ce) {
+			for _, d := range ce.Details() {
+				v, derr := d.Value()
+				if br, ok := v.(*errdetails.BadRequest); derr == nil && ok {
+					for _, f := range br.GetFieldViolations() {
+						fields = append(fields, f.GetField())
+					}
+				}
+			}
+		}
+		if !slices.Equal(fields, []string{"staged_token"}) {
+			t.Errorf("%s：違規欄位 %v，預期 staged_token", name, fields)
 		}
 	}
 	got, err := s.client.GetUpload(ctx, as("7", &pb.GetUploadRequest{StagedToken: b.GetStagedToken()}))

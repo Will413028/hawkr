@@ -16,6 +16,7 @@ schema `social`（`db/schema.sql`；函式與 trigger 在 `db/objects.sql`，沒
 
 - 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名與事件。
 - `visibility` 是「公開可讀」「可見」唯一的定義；`reads` 是帶這些規則的 go-jet 讀取（登記表加守門測試）；`jet` 與 `pubsql` 是 `make jet` 的生成物，`text` 的 `text_gen.go` 是 `make uitext` 的生成物，都不得手改。
+- 只憑 ID 取留言與討論區留言一律走 `internal/fetch`（arch 測試守）。
 - 依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。依賴表：`buyer`、`seller`、`media`、`catalog`、`preservation`、`contentmatch`。
 - 重刊比對在寫入交易內同步詢問 `contentmatch.Match`（扣住高信心），背景處置由 moderation 排程；內容識別只有 `model.ContentIdentity` 一份。公開讀取另排除 `social.match_holds` 裡的貼文（`visibility.ReadablePosts`）。
 

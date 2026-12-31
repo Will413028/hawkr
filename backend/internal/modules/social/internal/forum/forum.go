@@ -13,6 +13,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/actor"
+	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/fetch"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/reads"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
@@ -124,17 +125,12 @@ func (s *Service) Create(ctx context.Context, c model.Caller, in model.ForumInpu
 		}
 		var parentID, replyToID *uuid.UUID
 		if in.ParentID != nil {
-			parent, err := q.GetForumEntry(ctx, *in.ParentID)
-			if errors.Is(err, pgx.ErrNoRows) || err == nil && (parent.DeletedAt != nil || parent.StoreID != in.StoreID) {
-				return entryNotFound(ctx)
-			}
+			parent, ok, err := s.rows().ReadableForumEntry(ctx, c, *in.ParentID, now)
 			if err != nil {
-				return fmt.Errorf("social：讀取討論區留言 %s：%w", *in.ParentID, err)
+				return err
 			}
-			if gone, err := q.AuthorIsInactive(ctx, store.AuthorIsInactiveParams{ActorKind: parent.ActorKind, ActorID: parent.ActorID}); err != nil {
-				return fmt.Errorf("social：讀取作者是否停用：%w", err)
-			} else if gone {
-				return entryNotFound(ctx)
+			if !ok || parent.StoreID != in.StoreID {
+				return parentUnreadable(ctx)
 			}
 			top := parent.ID
 			if parent.ParentID != nil {
@@ -145,11 +141,14 @@ func (s *Service) Create(ctx context.Context, c model.Caller, in model.ForumInpu
 			if in.ReplyToID != nil {
 				target = *in.ReplyToID
 			}
-			ok, err := reads.Flag(ctx, s.d.DB.Conn(ctx), reads.ForumReplyTargetIsReadable(target, in.StoreID, top, viewer))
+			ok, err = reads.Flag(ctx, s.d.DB.Conn(ctx), reads.ForumReplyTargetIsReadable(target, in.StoreID, top, viewer))
 			if err != nil {
 				return fmt.Errorf("social：讀取討論區留言 %s：%w", target, err)
 			}
 			if !ok {
+				if in.ReplyToID == nil {
+					return parentUnreadable(ctx)
+				}
 				return apperr.ForUser(apperr.KindInvalidInput, text.ReplySameThreadOnly(uitext.LocaleFrom(ctx))).On("ReplyToID")
 			}
 			replyToID = &target
@@ -187,6 +186,12 @@ func (s *Service) Create(ctx context.Context, c model.Caller, in model.ForumInpu
 	return out, nil
 }
 
+func (s *Service) rows() fetch.Rows { return fetch.Rows{DB: s.d.DB} }
+
+func parentUnreadable(ctx context.Context) error {
+	return apperr.ForUser(apperr.KindInvalidInput, text.CommentNotFound(uitext.LocaleFrom(ctx))).On("ParentID")
+}
+
 func (s *Service) replay(ctx context.Context, q *store.Queries, a model.Actor, requestID *uuid.UUID, hash []byte) (store.SocialForumEntry, bool, error) {
 	if requestID == nil {
 		return store.SocialForumEntry{}, false, nil
@@ -215,26 +220,14 @@ func (s *Service) Update(ctx context.Context, c model.Caller, id uuid.UUID, vers
 	var updated model.ForumEntry
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		pre, err := q.GetForumEntry(ctx, id)
-		if errors.Is(err, pgx.ErrNoRows) || err == nil && pre.DeletedAt != nil {
-			return entryNotFound(ctx)
-		}
+		row, err := s.rows().EditableForumEntry(ctx, c, id, now, fetch.Refusal{
+			NotFound: entryNotFound(ctx),
+			Denied:   apperr.ForUser(apperr.KindPermissionDenied, text.CommentEditAuthorOnly(uitext.LocaleFrom(ctx))),
+		}, func(author model.Actor, storeID int64) error {
+			return s.d.Actors.ForAuthor(ctx, c, author, storeID, seller.CapMarketing)
+		})
 		if err != nil {
-			return fmt.Errorf("social：讀取討論區留言 %s：%w", id, err)
-		}
-		author := authorOf(pre)
-		if !c.IsAuthor(author) {
-			return apperr.ForUser(apperr.KindPermissionDenied, text.CommentEditAuthorOnly(uitext.LocaleFrom(ctx)))
-		}
-		if err := s.d.Actors.ForAuthor(ctx, c, author, pre.StoreID, seller.CapMarketing); err != nil {
 			return err
-		}
-		row, err := q.LockForumEntry(ctx, id)
-		if errors.Is(err, pgx.ErrNoRows) || err == nil && row.DeletedAt != nil {
-			return entryNotFound(ctx)
-		}
-		if err != nil {
-			return fmt.Errorf("social：鎖定討論區留言 %s：%w", id, err)
 		}
 		hidden, err := reads.Flag(ctx, s.d.DB.Conn(ctx), reads.ForumEntryIsHidden(id))
 		if err != nil {
@@ -254,7 +247,7 @@ func (s *Service) Update(ctx context.Context, c model.Caller, id uuid.UUID, vers
 		if err != nil {
 			return err
 		}
-		updated.Readable, err = s.Readable(ctx, c, pre.StoreID, now)
+		updated.Readable, err = s.Readable(ctx, c, row.StoreID, now)
 		return err
 	})
 	if err != nil {
@@ -267,18 +260,15 @@ func (s *Service) Delete(ctx context.Context, c model.Caller, id uuid.UUID, vers
 	now := s.d.Now().UTC()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		row, err := q.LockForumEntry(ctx, id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return entryNotFound(ctx)
-		}
+		row, err := s.rows().RemovableForumEntry(ctx, c, id, now, fetch.Refusal{
+			NotFound: entryNotFound(ctx),
+			Denied:   apperr.ForUser(apperr.KindPermissionDenied, text.ForumDeleteAuthorOrStoreOnly(uitext.LocaleFrom(ctx))),
+		})
 		if err != nil {
-			return fmt.Errorf("social：鎖定討論區留言 %s：%w", id, err)
+			return err
 		}
 		isAuthor := c.IsAuthor(authorOf(row))
 		ownsStore := c.OwnsStore(row.StoreID)
-		if !isAuthor && !ownsStore {
-			return apperr.ForUser(apperr.KindPermissionDenied, text.ForumDeleteAuthorOrStoreOnly(uitext.LocaleFrom(ctx)))
-		}
 		if gone, err := q.AuthorIsInactive(ctx, store.AuthorIsInactiveParams{ActorKind: row.ActorKind, ActorID: row.ActorID}); err != nil {
 			return fmt.Errorf("social：讀取作者是否停用：%w", err)
 		} else if gone && !isAuthor {
@@ -360,20 +350,21 @@ func (s *Service) ListReplies(ctx context.Context, c model.Caller, storeID int64
 	if err != nil {
 		return model.ForumPage{}, err
 	}
-	parent, err := s.q(ctx).GetForumEntry(ctx, parentID)
-	if errors.Is(err, pgx.ErrNoRows) || err == nil && (parent.StoreID != storeID || parent.ParentID != nil) {
-		return model.ForumPage{}, entryNotFound(ctx)
-	}
+	now := s.d.Now().UTC()
+	viewer := actor.ViewerFor(c, storeID)
+	top, err := reads.Many[reads.EntryRow](ctx, s.d.DB.Conn(ctx), reads.GetForumThreadTop(storeID, parentID, now, viewer))
 	if err != nil {
 		return model.ForumPage{}, fmt.Errorf("social：讀取討論區留言 %s：%w", parentID, err)
 	}
-	now := s.d.Now().UTC()
+	if len(top) == 0 {
+		return model.ForumPage{}, entryNotFound(ctx)
+	}
 	at, id := after.Key()
-	rows, err := reads.Many[reads.EntryRow](ctx, s.d.DB.Conn(ctx), reads.ListForumReplies(parentID, now, actor.ViewerFor(c, parent.StoreID), reads.CommentPage{AfterCreated: at, AfterID: id, Limit: int64(size) + 1}))
+	rows, err := reads.Many[reads.EntryRow](ctx, s.d.DB.Conn(ctx), reads.ListForumReplies(parentID, now, viewer, reads.CommentPage{AfterCreated: at, AfterID: id, Limit: int64(size) + 1}))
 	if err != nil {
 		return model.ForumPage{}, fmt.Errorf("social：列出討論區回覆：%w", err)
 	}
-	return s.finish(ctx, c, parent.StoreID, rows, size, now)
+	return s.finish(ctx, c, storeID, rows, size, now)
 }
 
 func (s *Service) GetThread(ctx context.Context, c model.Caller, storeID int64, threadID uuid.UUID, size int32) (model.ForumThreadView, error) {

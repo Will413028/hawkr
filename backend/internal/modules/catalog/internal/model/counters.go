@@ -32,4 +32,5 @@ type SkuSnapshot struct {
 
 	Deleted bool
 	Active  bool
+	Public  bool
 }

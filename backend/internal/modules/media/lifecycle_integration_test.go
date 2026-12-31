@@ -437,8 +437,8 @@ func TestCompleteUpload_EnqueuesTheProcessJobInTheSameTransaction(t *testing.T) 
 func TestCompleteUpload_RejectsNonUploader(t *testing.T) {
 	f := setup(t)
 	res := begin(t, f, owner)
-	wantKind(t, f.m.CompleteUpload(t.Context(), other, res.Token), apperr.KindNotFound)
-	wantKind(t, f.m.CompleteUpload(t.Context(), media.Uploader{ID: owner.ID, Admin: true}, res.Token), apperr.KindNotFound)
+	wantKind(t, f.m.CompleteUpload(t.Context(), other, res.Token), apperr.KindInvalidInput)
+	wantKind(t, f.m.CompleteUpload(t.Context(), media.Uploader{ID: owner.ID, Admin: true}, res.Token), apperr.KindInvalidInput)
 	if got := uploadState(t, f, res.ID); got != "PENDING" {
 		t.Fatalf("state = %s，預期 PENDING", got)
 	}

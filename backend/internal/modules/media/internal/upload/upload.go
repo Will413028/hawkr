@@ -154,6 +154,14 @@ func notFound(ctx context.Context) error {
 	return apperr.ForUser(apperr.KindNotFound, text.MediaUploadNotFound(loc(ctx)))
 }
 
+func (s *Service) referenced(ctx context.Context, uploader model.Uploader, token string) (store.MediaStagedUpload, error) {
+	row, err := s.own(ctx, uploader, token)
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return store.MediaStagedUpload{}, apperr.ForUser(apperr.KindInvalidInput, text.MediaUploadNotFound(loc(ctx))).On("StagedToken")
+	}
+	return row, err
+}
+
 func checkUploader(ctx context.Context, u model.Uploader) error {
 	if u.ID <= 0 || u.Store != 0 && !u.Admin {
 		return apperr.ForUser(apperr.KindInvalidInput, text.MediaUploaderInvalid(loc(ctx))).On("uploader")
@@ -229,7 +237,7 @@ func (s *Service) Begin(ctx context.Context, uploader model.Uploader, in BeginIn
 
 func (s *Service) Complete(ctx context.Context, uploader model.Uploader, token string) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		row, err := s.own(ctx, uploader, token)
+		row, err := s.referenced(ctx, uploader, token)
 		if err != nil {
 			return err
 		}
@@ -254,7 +262,7 @@ func (s *Service) Complete(ctx context.Context, uploader model.Uploader, token s
 }
 
 func (s *Service) Get(ctx context.Context, uploader model.Uploader, token string) (Status, error) {
-	row, err := s.own(ctx, uploader, token)
+	row, err := s.referenced(ctx, uploader, token)
 	if err != nil {
 		return Status{}, err
 	}

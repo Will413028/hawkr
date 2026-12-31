@@ -6,7 +6,7 @@
 
 - 回覆一則評價，已有回覆時覆蓋。店家由評價所屬的店推導，請求不帶 `store_id`。需要賣家能力 `CAP_MARKETING`。
 - 評價不存在回 not_found。
-- 呼叫者不是那間店的店主（包含沒有店）：評價公開可讀回 permission_denied，評價不公開（被隱藏、作者已離開）回 not_found，不洩漏存在性。
+- 呼叫者不是那間店的店主（包含沒有店）：評價公開可讀回 permission_denied，評價不公開（被隱藏、作者已離開）回 not_found，句子和評價不存在相同（`TestAnUnreadableReviewIsDescribedLikeAMissingOne`），不洩漏存在性。
 - 店主回覆此刻不能回覆的評價，依下列順序判斷，第一個成立的就是回應：
   1. 作者已停用（離開）：not_found，不帶 reason。
   2. 評價本文被下架（隱藏內容）：failed_precondition 與 `REVIEW_HIDDEN`。

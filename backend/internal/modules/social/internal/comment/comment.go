@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/actor"
+	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/fetch"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/reads"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
@@ -52,6 +53,12 @@ func commentNotFound(ctx context.Context) error {
 }
 func postNotFound(ctx context.Context) error {
 	return apperr.ForUser(apperr.KindNotFound, text.PostNotFound(uitext.LocaleFrom(ctx)))
+}
+
+func (s *Service) rows() fetch.Rows { return fetch.Rows{DB: s.d.DB} }
+
+func parentUnreadable(ctx context.Context) error {
+	return apperr.ForUser(apperr.KindInvalidInput, text.CommentNotFound(uitext.LocaleFrom(ctx))).On("ParentID")
 }
 
 func authorOf(c store.SocialComment) model.Actor { return model.ActorFrom(c.ActorKind, c.ActorID) }
@@ -146,17 +153,12 @@ func (s *Service) Create(ctx context.Context, c model.Caller, in model.CommentIn
 			if a.Kind != model.ActorStore {
 				return apperr.ForUser(apperr.KindPermissionDenied, text.CommentReplyStoreOnly(uitext.LocaleFrom(ctx)))
 			}
-			parent, err := q.GetComment(ctx, *in.ParentID)
-			if errors.Is(err, pgx.ErrNoRows) || err == nil && (parent.SocialComment.DeletedAt != nil || parent.SocialComment.PostID != in.PostID) {
-				return commentNotFound(ctx)
-			}
+			parent, ok, err := s.rows().ReadableComment(ctx, c, *in.ParentID, now)
 			if err != nil {
-				return fmt.Errorf("social：讀取留言 %s：%w", *in.ParentID, err)
+				return err
 			}
-			if gone, err := q.AuthorIsInactive(ctx, store.AuthorIsInactiveParams{ActorKind: parent.SocialComment.ActorKind, ActorID: parent.SocialComment.ActorID}); err != nil {
-				return fmt.Errorf("social：讀取作者是否停用：%w", err)
-			} else if gone {
-				return commentNotFound(ctx)
+			if !ok || parent.SocialComment.PostID != in.PostID {
+				return parentUnreadable(ctx)
 			}
 			top := parent.SocialComment.ID
 			if parent.SocialComment.ParentID != nil {
@@ -167,19 +169,18 @@ func (s *Service) Create(ctx context.Context, c model.Caller, in model.CommentIn
 			if in.ReplyToID != nil {
 				target = *in.ReplyToID
 			}
-			ok, err := reads.Flag(ctx, s.d.DB.Conn(ctx), reads.ReplyTargetIsReadable(target, in.PostID, top, viewer))
+			rt, ok, err := s.rows().ReplyTargetComment(ctx, c, target, in.PostID, top, postStore)
 			if err != nil {
-				return fmt.Errorf("social：讀取留言 %s：%w", target, err)
+				return err
 			}
 			if !ok {
+				if in.ReplyToID == nil {
+					return parentUnreadable(ctx)
+				}
 				return apperr.ForUser(apperr.KindInvalidInput, text.ReplySameThreadOnly(uitext.LocaleFrom(ctx))).On("ReplyToID")
 			}
 			replyToID = &target
-			rt, err := q.GetComment(ctx, target)
-			if err != nil {
-				return fmt.Errorf("social：讀取留言 %s：%w", target, err)
-			}
-			replyTo = &rt.SocialComment
+			replyTo = &rt
 		}
 		created, err = q.InsertComment(ctx, store.InsertCommentParams{
 			ID: s.d.NewID(), PostID: in.PostID, ParentID: parentID, ReplyToID: replyToID,
@@ -249,26 +250,14 @@ func (s *Service) Update(ctx context.Context, c model.Caller, id uuid.UUID, vers
 	var updated model.Comment
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		pre, err := q.GetComment(ctx, id)
-		if errors.Is(err, pgx.ErrNoRows) || err == nil && pre.SocialComment.DeletedAt != nil {
-			return commentNotFound(ctx)
-		}
+		row, postStore, err := s.rows().EditableComment(ctx, c, id, now, fetch.Refusal{
+			NotFound: commentNotFound(ctx),
+			Denied:   apperr.ForUser(apperr.KindPermissionDenied, text.CommentEditAuthorOnly(uitext.LocaleFrom(ctx))),
+		}, func(author model.Actor, postStore int64) error {
+			return s.d.Actors.ForAuthor(ctx, c, author, postStore, seller.CapMarketing)
+		})
 		if err != nil {
-			return fmt.Errorf("social：讀取留言 %s：%w", id, err)
-		}
-		author := authorOf(pre.SocialComment)
-		if !c.IsAuthor(author) {
-			return apperr.ForUser(apperr.KindPermissionDenied, text.CommentEditAuthorOnly(uitext.LocaleFrom(ctx)))
-		}
-		if err := s.d.Actors.ForAuthor(ctx, c, author, pre.PostStoreID, seller.CapMarketing); err != nil {
 			return err
-		}
-		row, err := q.LockComment(ctx, id)
-		if errors.Is(err, pgx.ErrNoRows) || err == nil && row.SocialComment.DeletedAt != nil {
-			return commentNotFound(ctx)
-		}
-		if err != nil {
-			return fmt.Errorf("social：鎖定留言 %s：%w", id, err)
 		}
 		hidden, err := reads.Flag(ctx, s.d.DB.Conn(ctx), reads.CommentIsHidden(id))
 		if err != nil {
@@ -277,21 +266,21 @@ func (s *Service) Update(ctx context.Context, c model.Caller, id uuid.UUID, vers
 		if hidden {
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.CommentEditHidden(uitext.LocaleFrom(ctx)))
 		}
-		if row.SocialComment.Version != version {
+		if row.Version != version {
 			return versionConflict(ctx)
 		}
 		row2, err := q.UpdateCommentBody(ctx, store.UpdateCommentBodyParams{ID: id, Body: body, Now: now})
 		if err != nil {
 			return fmt.Errorf("social：修改留言 %s：%w", id, err)
 		}
-		updated, err = s.withStats(ctx, q, c, visibleComment(row2, row.PostStoreID))
+		updated, err = s.withStats(ctx, q, c, visibleComment(row2, postStore))
 		if err != nil {
 			return err
 		}
-		if c.OwnsStore(row.PostStoreID) {
-			updated.PostReadable, err = reads.Flag(ctx, s.d.DB.Conn(ctx), reads.PostIsPublic(row.SocialComment.PostID, now, visibility.Anonymous))
+		if c.OwnsStore(postStore) {
+			updated.PostReadable, err = reads.Flag(ctx, s.d.DB.Conn(ctx), reads.PostIsPublic(row.PostID, now, visibility.Anonymous))
 			if err != nil {
-				return fmt.Errorf("social：讀取貼文 %s：%w", row.SocialComment.PostID, err)
+				return fmt.Errorf("social：讀取貼文 %s：%w", row.PostID, err)
 			}
 		}
 		return nil
@@ -306,30 +295,27 @@ func (s *Service) Delete(ctx context.Context, c model.Caller, id uuid.UUID, vers
 	now := s.d.Now().UTC()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		row, err := q.LockComment(ctx, id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return commentNotFound(ctx)
-		}
+		row, postStore, err := s.rows().RemovableComment(ctx, c, id, now, fetch.Refusal{
+			NotFound: commentNotFound(ctx),
+			Denied:   apperr.ForUser(apperr.KindPermissionDenied, text.CommentDeleteAuthorOrStoreOnly(uitext.LocaleFrom(ctx))),
+		})
 		if err != nil {
-			return fmt.Errorf("social：鎖定留言 %s：%w", id, err)
+			return err
 		}
-		isAuthor := c.IsAuthor(authorOf(row.SocialComment))
-		ownsPost := c.OwnsStore(row.PostStoreID)
-		if !isAuthor && !ownsPost {
-			return apperr.ForUser(apperr.KindPermissionDenied, text.CommentDeleteAuthorOrStoreOnly(uitext.LocaleFrom(ctx)))
-		}
-		if gone, err := q.AuthorIsInactive(ctx, store.AuthorIsInactiveParams{ActorKind: row.SocialComment.ActorKind, ActorID: row.SocialComment.ActorID}); err != nil {
+		isAuthor := c.IsAuthor(authorOf(row))
+		ownsPost := c.OwnsStore(postStore)
+		if gone, err := q.AuthorIsInactive(ctx, store.AuthorIsInactiveParams{ActorKind: row.ActorKind, ActorID: row.ActorID}); err != nil {
 			return fmt.Errorf("social：讀取作者是否停用：%w", err)
 		} else if gone && !isAuthor {
 			return nil
 		}
-		if row.SocialComment.DeletedAt != nil {
+		if row.DeletedAt != nil {
 			return nil
 		}
-		if version != 0 && row.SocialComment.Version != version {
+		if version != 0 && row.Version != version {
 			return versionConflict(ctx)
 		}
-		if ownsPost || row.SocialComment.ActorKind == string(model.ActorStore) {
+		if ownsPost || row.ActorKind == string(model.ActorStore) {
 			if err := seller.Authorize(uitext.LocaleFrom(ctx), *c.Store, seller.CapContentContract); err != nil {
 				return err
 			}
@@ -506,17 +492,16 @@ func (s *Service) ListReplies(ctx context.Context, c model.Caller, postID, paren
 	if err != nil {
 		return model.CommentPage{}, err
 	}
-	q := s.q(ctx)
-	parent, err := q.GetComment(ctx, parentID)
-	if errors.Is(err, pgx.ErrNoRows) || err == nil && (parent.SocialComment.ParentID != nil || parent.SocialComment.PostID != postID) {
-		return model.CommentPage{}, commentNotFound(ctx)
-	}
-	if err != nil {
-		return model.CommentPage{}, fmt.Errorf("social：讀取留言 %s：%w", parentID, err)
-	}
 	sc, err := s.scope(ctx, c, postID)
 	if err != nil {
 		return model.CommentPage{}, err
+	}
+	listed, err := s.rows().ListedCommentThread(ctx, c, postID, parentID, sc.post.SocialPost.StoreID)
+	if err != nil {
+		return model.CommentPage{}, err
+	}
+	if !listed {
+		return model.CommentPage{}, commentNotFound(ctx)
 	}
 	at, id := after.Key()
 	pg := reads.CommentPage{AfterCreated: at, AfterID: id, Limit: int64(size) + 1}
@@ -531,16 +516,4 @@ func (s *Service) ListReplies(ctx context.Context, c model.Caller, postID, paren
 		return model.CommentPage{}, fmt.Errorf("social：列出回覆：%w", err)
 	}
 	return s.finish(ctx, c, sc.post.SocialPost.StoreID, rows, size, func(uuid.UUID) bool { return sc.readable })
-}
-
-func (s *Service) ForRelay(ctx context.Context, id uuid.UUID) (model.Comment, error) {
-	q := s.q(ctx)
-	row, err := q.GetComment(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return model.Comment{}, commentNotFound(ctx)
-	}
-	if err != nil {
-		return model.Comment{}, fmt.Errorf("social：讀取留言 %s：%w", id, err)
-	}
-	return s.withStats(ctx, q, model.Caller{}, visibleComment(row.SocialComment, row.PostStoreID))
 }

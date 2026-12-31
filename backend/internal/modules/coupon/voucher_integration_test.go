@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -91,7 +92,15 @@ func TestClaimChecksTargetEligibility(t *testing.T) {
 	})
 	f.claim(des, buyer1)
 	_, err = f.m.Claim(context.Background(), des.ID, buyer3, f.facts(buyer3))
-	wantReason(t, err, coupon.ReasonNotEligible)
+	wantReason(t, err, coupon.ReasonCampaignNotFound)
+	_, missing := f.m.Claim(context.Background(), uuid.New(), buyer3, f.facts(buyer3))
+	if err == nil || missing == nil || err.Error() != missing.Error() {
+		t.Fatalf("指定名單外要和不存在相同：%v，不存在是 %v", err, missing)
+	}
+	if err := f.exec("DELETE FROM coupon.coupon_target_accounts WHERE campaign_id = $1 AND buyer_id = $2", des.ID, buyer1); err != nil {
+		t.Fatal(err)
+	}
+	f.claim(des, buyer1)
 }
 
 func TestClaimRejectsInactiveAndOutOfWindowCampaigns(t *testing.T) {
@@ -105,7 +114,7 @@ func TestClaimRejectsInactiveAndOutOfWindowCampaigns(t *testing.T) {
 		t.Fatalf("admin 建立的活動要是 DRAFT：%+v, %v", draft, err)
 	}
 	_, err = f.m.Claim(context.Background(), draft.ID, buyer1, f.facts(buyer1))
-	wantReason(t, err, coupon.ReasonCampaignNotActive)
+	wantReason(t, err, coupon.ReasonCampaignNotFound)
 
 	c := f.campaign()
 	f.advance(2 * windowLen)

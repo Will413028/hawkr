@@ -85,6 +85,7 @@ ADR `docs/adr/2026-12-27-buyer-enforcement-as-measures.md`。限制帳號的買�
 
 - 沒有方案表、指派表與指派入口：每個買家的權益都是 `free` 方案，額度是 `internal/membership` 的具名常數 `DefaultMonthlyAnswerLimit`（100，值與歷史 seed `*_buyer_membership_plan_seeds.sql` 的 free 列相同）。步驟 11e 刪除 `memberships`、11g 刪除 `membership_plans` 與後台方案 RPC；計費或指派入口要做時重新設計方案模型。
 - 額度月週期以 stint 的建立時間為錨點逐月滾動，月底 clamp，不回補。時間由注入的 clock 提供。
+- `ListSpendingRecords`：不存在的店和沒有消費過的店回應相同（空清單、零金額，幣別是平台預設；目前店家幣別只有 `TWD`）。有紀錄而讀不到店家幣別回 unavailable。
 
 ## 9. 讀取模型與輸入邊界
 

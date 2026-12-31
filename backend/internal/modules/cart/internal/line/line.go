@@ -91,6 +91,15 @@ func (s *Service) Add(ctx context.Context, owner model.Owner, skuID uuid.UUID, q
 	if err != nil {
 		return err
 	}
+	if !snap.Public {
+		_, err := s.q(ctx).LineQuantity(ctx, store.LineQuantityParams{BuyerID: owner.BuyerID, SkuID: skuID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return skuNotFound(ctx)
+		}
+		if err != nil {
+			return err
+		}
+	}
 	if err := s.checkNotOwnStore(ctx, owner.AccountID, snap.StoreID); err != nil {
 		return err
 	}
@@ -315,9 +324,13 @@ func (s *Service) sku(ctx context.Context, skuID uuid.UUID) (catalog.SkuSnapshot
 	}
 	snap, ok := snaps[skuID]
 	if !ok {
-		return catalog.SkuSnapshot{}, apperr.ForUser(apperr.KindNotFound, text.CartSkuNotFound(uitext.LocaleFrom(ctx)))
+		return catalog.SkuSnapshot{}, skuNotFound(ctx)
 	}
 	return snap, nil
+}
+
+func skuNotFound(ctx context.Context) error {
+	return apperr.ForUser(apperr.KindNotFound, text.CartSkuNotFound(uitext.LocaleFrom(ctx)))
 }
 
 func (s *Service) checkNotOwnStore(ctx context.Context, accountID, storeID int64) error {

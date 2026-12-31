@@ -42,6 +42,12 @@
 - 頂層項目不可見而底下有可見回覆時，列表回佔位項目（只有 ID、時間、狀態；state 為 DELETED 或 HIDDEN），回覆照常顯示並計入；沒有可見回覆時整則不出現。
 - 單一討論串（`GetForumThread`，A7-D29）：讀店 `store_id` 的一則頂層留言與回覆的第一頁，頂層的可見、佔位與封鎖規則同上（`reads.GetForumThreadTop` 與 `ListTopLevelForumEntries` 共用同一個查詢本體），回覆走 `ListForumReplies`；回覆的後續頁用 `ListForumEntries` 帶 `parent_id`，`next_page_token` 以該 RPC 的範圍簽發。頂層沒有列（不存在、別家店、回覆不是討論串、店家讀不到、被封鎖排除、已刪除或隱藏而沒有可見回覆）一律 NotFound，不區分原因。守門：`TestGetForumThreadReturnsOnlyThatThread`、`TestGetForumThreadShowsAPlaceholderForADeletedTopWithVisibleReplies`、`TestGetForumThreadIsNotFoundForOtherStoresMissingAndGoneThreads`。佔位只有刪除與下架，對所有觀看者一致。被內容下架的頂層留言或討論區留言：底下有可見回覆時回 state 為 HIDDEN 的佔位項目（不是 DELETED），回覆照常顯示並計入。
 - 讚：貼文只有買家（`post_likes (post_id, buyer_id)`），留言與討論區帶 `actor_kind`。瀏覽每個台北日去重，觀看者鍵由 `internal/platform/viewerkey` 產生（登入者用帳號，訪客用 IP 與 User-Agent，雜湊含貼文 ID，每日換 salt）；分享同一位買家同一篇只算一次。
+- 以 ID 取列：呼叫者看不到的留言或討論區留言，回應和不存在完全相同；看得到但不能做才回 permission_denied 或狀態錯誤。「看得到」是公開可讀且通過觀看者的封鎖規則；貼文店主另看得到自己貼文底下的每一則，討論區店主看得到自己店的每一則。取列函式在 `internal/fetch`，只憑 ID 的 sqlc 查詢由 `TestContentRowsAreOnlyLoadedByIDThroughTheFetchFiles` 限制呼叫者。
+  - 修改：不存在、作者已刪除、非作者又看不到回 not_found；看得到但不是作者回 permission_denied；作者改自己已下架的回 failed_precondition。
+  - 刪除：作者與店主取得到任何狀態（重複刪除照舊成功，店主可刪已下架的）；其他人看得到回 permission_denied，看不到回 not_found。
+  - 按讚：看不到回 not_found。收回讚只刪自己的讚；不存在、看不到、沒按過讚、店家身分不是該貼文的店主都回同樣的成功。沒有買家也沒有店家身分回 permission_denied。
+  - `CreateComment`、`CreateForumEntry` 的 `parent_id` 是請求內容的引用：不存在、屬於別篇貼文或別家店、看不到、已刪除、已下架都回 invalid_argument，違規欄位 `parent_id`；沒帶 `reply_to_id` 而討論串頂層讀不到時也回它。`reply_to_id` 不可用回 invalid_argument，欄位 `reply_to_id`。
+  - `ListComments`、`ListForumEntries` 帶 `parent_id` 時，上層是讀取的對象：列表看不到它（含沒有可見回覆的已刪除或下架項目、被封鎖者的項目、不是頂層、屬於別篇或別家店）和不存在一樣回 not_found；貼文讀不到時先回貼文的 not_found。
 - 使用者看得到的錯誤句子都在 `internal/text`（`zh-TW.json`、`en.json`，`make uitext` 生成 `text_gen.go`，不得手改），語系取自 `uitext.LocaleFrom(ctx)`。`apperr.*` 的參數不得有字串字面值，只許 `"%s", text.X(locale)`；商品驗證的 port 回 `ErrProductNotAvailable`／`ErrProductNotOwned`，句子由 social 給。
 
 ## 4. 公開可讀與讀取規則

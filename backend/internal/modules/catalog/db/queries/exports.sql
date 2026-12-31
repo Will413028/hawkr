@@ -34,6 +34,7 @@ SELECT s.id AS sku_id, s.product_id, p.store_id, p.shipping_profile_id, p.title,
        (p.deleted_at IS NOT NULL)::boolean AS product_deleted,
        (s.deleted_at IS NOT NULL)::boolean AS sku_deleted,
        EXISTS (SELECT 1 FROM catalog.products v WHERE v.id = p.id AND v.status = 'ACTIVE' AND v.deleted_at IS NULL AND v.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM catalog.content_takedowns t WHERE t.product_id = v.id) AND NOT EXISTS (SELECT 1 FROM catalog.match_holds r WHERE r.product_id = v.id)) AS product_visible,
+       EXISTS (SELECT 1 FROM catalog.products v WHERE v.id = p.id AND v.status IN ('ACTIVE', 'ARCHIVED') AND v.deleted_at IS NULL AND v.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM catalog.content_takedowns t WHERE t.product_id = v.id) AND NOT EXISTS (SELECT 1 FROM catalog.match_holds r WHERE r.product_id = v.id)) AS product_public,
        s.option1_value, s.option2_value, s.price, s.compare_at_price, s.currency, s.stock_qty,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key
 FROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id

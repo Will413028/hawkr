@@ -94,6 +94,13 @@ func ListForumReplies(parentID uuid.UUID, now time.Time, v visibility.Viewer, pg
 		LIMIT(pg.Limit)
 }
 
+func ReadableForumEntry(id uuid.UUID, now time.Time, v visibility.Viewer) SelectStatement {
+	e := visibility.ForumEntriesOf("e", v)
+	return SELECT(e.T.StoreID.AS("store_id")).
+		FROM(e.T).
+		WHERE(e.Where(e.T.ID.EQ(UUID(id)), e.Counted(), visibility.ReadableForum(now, v, e.T.StoreID), e.ParentAdmitted()))
+}
+
 func ForumReplyTargetIsReadable(id uuid.UUID, storeID int64, threadID uuid.UUID, v visibility.Viewer) SelectStatement {
 	e := visibility.ForumEntriesOf("e", v)
 	return SELECT(EXISTS(SELECT(e.T.ID).FROM(e.T).WHERE(
