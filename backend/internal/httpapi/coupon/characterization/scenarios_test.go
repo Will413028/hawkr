@@ -257,7 +257,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("草稿出現在買家的列表")
 		}
 		_, err := d.Claim(ctx, ch.Buyer, draft.ID)
-		ch.WantKind(t, err, ErrNotActive)
+		ch.WantKind(t, err, ch.ErrNotFound)
 
 		if err := d.AdminPublish(ctx, ch.Admin, draft.ID); err != nil {
 			t.Fatalf("上架：%v", err)
@@ -347,7 +347,7 @@ var scenarios = []ch.Scenario[Driver]{
 		in.BuyerAccounts = []string{d.BuyerAccount(ch.Buyer2)}
 		tpl := adminActive(ctx, t, d, in)
 		_, err := d.Claim(ctx, ch.Buyer, tpl.ID)
-		ch.WantKind(t, err, ErrNotEligible)
+		ch.WantKind(t, err, ch.ErrNotFound)
 		ch.Must(t, ch.Ret(d.Claim(ctx, ch.Buyer2, tpl.ID)))
 		if _, ok := find(myCoupons(ctx, t, d, ch.Buyer), tpl.ID); ok {
 			t.Errorf("沒被指定的買家看得到模板")

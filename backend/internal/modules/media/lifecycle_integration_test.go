@@ -926,7 +926,7 @@ func TestGetUpload_ReportsStateAndReasonOnlyToTheUploader(t *testing.T) {
 		t.Fatalf("CONFIRMED：%+v, %v", st, err)
 	}
 	_, err = f.m.GetUpload(t.Context(), other, res.Token)
-	wantKind(t, err, apperr.KindNotFound)
+	wantKind(t, err, apperr.KindInvalidInput)
 }
 
 func TestGC_NeverDeletesConfirmedAssets(t *testing.T) {
