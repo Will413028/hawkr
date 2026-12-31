@@ -27,7 +27,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	httpidentity "github.com/Will413028/hawkr/backend/internal/httpapi/identity"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
-	httpsocial "github.com/Will413028/hawkr/backend/internal/httpapi/social"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
@@ -48,6 +47,7 @@ type world struct {
 	stack   *httpapitest.Modules
 	uploads *httpapitest.Uploads
 	idp     *fakeIDProvider
+	dev     *identity.DevAuth
 	http    *http.Client
 	base    string
 
@@ -117,6 +117,7 @@ func newWorld(t *testing.T, adjust ...func(*httpapitest.Options)) *world {
 	stack := httpapitest.New(t, d, bus, options)
 	t.Cleanup(func() { _ = stack.Assistant.Shutdown(context.Background()) })
 	events.Subscribe(bus, stack.Buyer.OnAccountCreated)
+	events.SubscribeNamed(bus, ordering.SellerOrdersChangedSubscriber, stack.Notification.OnSellerOrdersChanged)
 	seedCalendar(t, d)
 	idp := &fakeIDProvider{tokens: map[string]fakeIDToken{}}
 	appLogin, err := httpidentity.NewAppLogin(stack.Identity, idp)
@@ -132,7 +133,7 @@ func newWorld(t *testing.T, adjust ...func(*httpapitest.Options)) *world {
 		Catalog: stack.Catalog, CRM: stack.CRM, Moderation: stack.Moderation, Media: stack.Media, Notification: stack.Notification,
 		Assistant: stack.Assistant, Procurement: stack.Procurement, ImageAI: stack.ImageAI, Prospect: stack.Prospect,
 		Stats: characterize.Stats(t), DashboardOrders: noDashboardOrders{}, ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardBudget: time.Minute,
-		SocialProducts: struct{ httpsocial.Products }{},
+		SocialProducts: socialProducts{catalog: stack.Catalog},
 		BuyerPorts: httpbuyer.Ports{
 			Products: struct{ httpbuyer.Products }{}, Skus: struct{ httpbuyer.Skus }{}, Restocks: stack.Catalog,
 			Stores: stack.Seller, Orders: spending{Orders: struct{ httpbuyer.Orders }{}, reads: ordering.NewReader(d, time.Now)}, CRM: stack.CRM,
@@ -145,7 +146,7 @@ func newWorld(t *testing.T, adjust ...func(*httpapitest.Options)) *world {
 	t.Cleanup(srv.Close)
 	c, base := srv.Client(), srv.URL
 	return &world{
-		d: d, stack: stack, idp: idp, http: c, base: base, uploads: httpapitest.NewUploads(d, stack.Media),
+		d: d, stack: stack, idp: idp, uploads: httpapitest.NewUploads(d, stack.Media), dev: dev, http: c, base: base,
 		buyer:          buyerv1alpha1connect.NewBuyerAppServiceClient(c, base),
 		chat:           chatv1alpha1connect.NewChatAppServiceClient(c, base),
 		identity:       identityv1alpha1connect.NewIdentityAppServiceClient(c, base),

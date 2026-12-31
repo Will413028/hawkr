@@ -45,7 +45,8 @@ func TestForeignIDsAreRefusedAsDeclared(t *testing.T) {
 	cases := map[string]caseSetup{}
 	for _, set := range []map[string]caseSetup{identityCases(), buyerCases(), paymentCases(), assistantCases(), procurementCases(),
 		catalogCases(), crmCases(), couponCases(), delegationCases(), mediaCases(), sellerProcurementCases(),
-		sellerPaymentCases(), sellerShippingCases(), sellerModerationCases(), sellerStoreCases(), sellerKYCCases(), fileCases()} {
+		sellerPaymentCases(), sellerShippingCases(), sellerModerationCases(), sellerStoreCases(), sellerKYCCases(), fileCases(),
+		orderingCases(), chatCases(), moderationCases(), notificationCases(), reviewCases(), socialCases()} {
 		maps.Copy(cases, set)
 	}
 	if got, want := slices.Sorted(maps.Keys(cases)), slices.Sorted(slices.Values(coveredFields)); !slices.Equal(got, want) {
