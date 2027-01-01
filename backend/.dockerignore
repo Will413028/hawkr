@@ -32,7 +32,6 @@
 
 scripts/
 monitoring/
-!monitoring/discord-webhook-gateway/go.mod
 infra/
 docker/
 .github/

@@ -31,11 +31,6 @@ temp/
 .sqlc-stage.*/
 *.tmp
 *.bak
-
-gateway/gateway
-gateway/gateway-*
-gateway/main
-monitoring/discord-webhook-gateway/discord-webhook-gateway
 *.exe
 *.exe~
 *.dll
@@ -53,30 +48,7 @@ credentials/
 AC_Analysis/
 
 *-linux
-
-docs/jira-import.sh
-docs/jira_import.py
-docs/*_keys.json
-
-docs/superpowers/
-
-gateway/docs/
-
-tests/*
-!tests/ui-integration/
-!tests/contract/
-tools/*
-!tools/discord-bot/
-tools/discord-bot/node_modules/
-tools/discord-bot/.env
-tools/discord-bot/.env.local
-tools/discord-bot/.env.*.local
-tools/discord-bot/audit.log
-常用指令.md
-
-.claude/
 CLAUDE.local.md
-.claude-verify/
 builds/
 .comate/*
 
@@ -91,19 +63,3 @@ docker-compose.override.yml
 .serena/
 
 secrets/
-
-**/.terraform/*
-*.tfstate
-*.tfstate.*
-*.tfvars
-*.tfvars.json
-crash.log
-crash.*.log
-override.tf
-override.tf.json
-.terraformrc
-terraform.rc
-
-docs/review/
-
-/cmd/hawkr/hawkr
