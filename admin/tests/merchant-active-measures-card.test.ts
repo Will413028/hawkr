@@ -18,6 +18,7 @@ import {
 	MeasureState,
 	RiskGround,
 } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { staticMarkupWithQueries } from "./fixtures/static-markup";
 
 const requireFromTest = createRequire(__filename);
 requireFromTest.extensions[".css"] = () => {};
@@ -31,9 +32,6 @@ interface ReactLike {
 }
 
 const { createElement } = requireFromTest("react") as ReactLike;
-const { renderToStaticMarkup } = requireFromTest("react-dom/server") as {
-	renderToStaticMarkup: (element: unknown) => string;
-};
 const cardModule = requireFromTest(
 	"../src/app/admin/merchants/[id]/ActiveMeasuresCard",
 ) as { default: unknown; ActiveMeasureCards: unknown };
@@ -46,7 +44,7 @@ function renderCards(
 	active: Measure[],
 	onEnd: (m: Measure) => void = () => {},
 ): string {
-	return renderToStaticMarkup(
+	return staticMarkupWithQueries(
 		createElement(cardModule.ActiveMeasureCards, {
 			active,
 			endPending: false,
@@ -112,7 +110,10 @@ test("並存：風險措施與兩筆違規措施都畫出來；結束按鈕只�
 	assert.match(cards[1] ?? "", /結束措施/u, "風險措施那張有結束按鈕");
 	assert.match(cards[1] ?? "", /風險：詐欺/u, "風險類型照對照表顯示");
 	assert.match(cards[1] ?? "", /疑似詐欺，先行停權/u, "給賣家的理由");
-	assert.match(cards[1] ?? "", /操作者 ID：9/u);
+	assert.match(
+		cards[1] ?? "",
+		/操作者：<span class="adm-reference">.*aria-label="複製管理員 ID"/u,
+	);
 	assert.doesNotMatch(
 		cards[1] ?? "",
 		/\/admin\/violations\//u,

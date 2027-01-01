@@ -22,24 +22,6 @@ export function sessionEndText(
 	return `${sessionStatusText(status)}（未記錄時刻）`;
 }
 
-export function sessionRevokedByText(
-	revokeTime: Timestamp | undefined,
-	revokedByDisplayName: string | undefined,
-	revokedByAdminId: string | undefined,
-): string {
-	const name = revokedByDisplayName;
-	const id = revokedByAdminId;
-	const actor =
-		name && id
-			? `${name}（${id}）撤銷`
-			: name
-				? `${name} 撤銷`
-				: id
-					? `管理員（${id}）撤銷`
-					: "未記錄操作者撤銷";
-	return `${formatClockTime(revokeTime)} 由 ${actor}`;
-}
-
 function formatDuration(seconds: number): string {
 	const minutes = Math.floor(seconds / 60);
 	const rest = seconds % 60;

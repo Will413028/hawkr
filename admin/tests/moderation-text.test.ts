@@ -8,7 +8,8 @@ import {
 	actionsFor,
 	categoriesFor,
 	type DecideAction,
-	reporterText,
+	reporterKindText,
+	reporterParty,
 	TARGET_KIND_OPTIONS,
 	targetKindText,
 } from "../src/app/admin/moderation/moderation-text";
@@ -83,6 +84,8 @@ test("檢舉人文字區分買家與店家", () => {
 	const store = create(CaseReportSchema, {
 		reporter: { case: "reporterStoreId", value: "7" },
 	});
-	assert.equal(reporterText(buyer), "檢舉人（買家）5");
-	assert.equal(reporterText(store), "檢舉人（店家）7");
+	assert.equal(reporterKindText(buyer), "檢舉人（買家）");
+	assert.deepEqual(reporterParty(buyer), { kind: "buyer", id: "5" });
+	assert.equal(reporterKindText(store), "檢舉人（店家）");
+	assert.deepEqual(reporterParty(store), { kind: "store", id: "7" });
 });

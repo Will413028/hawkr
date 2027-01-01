@@ -4,6 +4,7 @@ import test, { afterEach } from "node:test";
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport } from "@connectrpc/connect";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
 import {
 	GovernanceNoteSchema,
 	MeasureSchema,
@@ -12,7 +13,6 @@ import {
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { MeasureBasis } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
-
 import { QueryClient } from "@tanstack/react-query";
 import { JSDOM } from "jsdom";
 import { buildUpdateMeasure } from "../src/app/admin/measures/measure-actions";
@@ -22,6 +22,10 @@ import {
 } from "../src/app/admin/merchants/[id]/measure";
 import { ShownError } from "../src/lib/error-text";
 import { SERVER_TEXT, why } from "./fixtures/measure-unavailability";
+import {
+	accountReferencesById,
+	adminsById,
+} from "./fixtures/reference-handlers";
 
 const dom = new JSDOM("<!doctype html><body></body>", {
 	url: "http://localhost/",
@@ -170,6 +174,10 @@ const notes: ReturnType<typeof create<typeof GovernanceNoteSchema>>[] = [];
 const created: string[] = [];
 function transportWith(init: { notes?: typeof notes } = {}) {
 	return createRouterTransport(({ service }) => {
+		service(IdentityAdminService, {
+			batchGetAccountReferences: accountReferencesById,
+			batchGetAdmins: adminsById,
+		} as never);
 		service(ModerationAdminService, {
 			listMeasureNotes: (() => ({ notes: init.notes ?? [] })) as never,
 			createMeasureNote: ((req: { note?: { body?: string } }) => {
@@ -579,7 +587,8 @@ test("內部註記：每則顯示「{admin ID}・{時間}」與內容；空白�
 	);
 	await m.mount();
 	await settle(m);
-	assert.match(bodyText(), /admin-7・2026\/10\/16 10:30/u);
+	await settle(m);
+	assert.match(bodyText(), /admin-7@example\.com・2026\/10\/16 10:30/u);
 	assert.match(bodyText(), /第一則/u);
 	assert.doesNotMatch(bodyText(), /還沒有註記/u);
 

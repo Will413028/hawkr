@@ -17,7 +17,7 @@ import {
 	type MarkChoice,
 	reportMarkText,
 } from "../../case-actions";
-import { reporterText } from "../../moderation-text";
+import { ReporterName } from "../../ReporterName";
 
 interface MarkReportDialogProps {
 	report: CaseReport;
@@ -72,7 +72,9 @@ export default function MarkReportDialog({
 				</>
 			}
 		>
-			<p className="adm-operation-field-note">{reporterText(report)}</p>
+			<p className="adm-operation-field-note">
+				<ReporterName report={report} />
+			</p>
 			<label className="form-label" htmlFor="mark-report-choice">
 				標記 <span className="required">*</span>
 			</label>

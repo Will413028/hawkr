@@ -294,10 +294,10 @@ export function paymentRow(p: Payment): PaymentRow {
 		resolveTargets: paymentResolveTargets(p),
 		orders: p.orders.map((o) => ({
 			orderNo: orDash(o.orderNo),
-			storeId: orDash(o.storeId),
+			storeId: o.storeId,
 		})),
 		externalPaymentId: p.externalPaymentId,
-		buyerId: orDash(p.buyerId),
+		buyerId: p.buyerId,
 		amount: amountText(p.amount),
 		provider: orDash(p.provider),
 		status: paymentStatusText(p.status),
@@ -396,7 +396,7 @@ export function movementRow(m: PaymentMovement): MovementRow {
 		id: m.id,
 		resolveTargets: movementResolveTargets(m),
 		orderNo: orDash(m.orderNo),
-		storeId: orDash(m.storeId),
+		storeId: m.storeId,
 		kind: movementKindText(m.kind),
 		amount: amountText(m.amount),
 		status: movementStatusText(m.status),
@@ -448,7 +448,7 @@ export function blockedRow(b: BlockedSettlement): BlockedRow {
 	return {
 		paymentOrderId: b.paymentOrderId,
 		orderNo: orDash(b.orderNo),
-		storeId: orDash(b.storeId),
+		storeId: b.storeId,
 		reason: blockedReasonText(b.reason),
 		outstanding: outstandingText(b.outstandingAmount),
 		recordablePayout: b.canRecordExternalPayout

@@ -21,9 +21,12 @@ import {
 	violationSeverityText,
 } from "@/app/admin/merchants/[id]/measure";
 import { VIOLATION_SEVERITY_OPTIONS } from "@/app/admin/merchants/[id]/violation-measure";
+import { StoreReference } from "@/components/reference/Reference";
 import { Button, Dialog } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import { policyCategoryText } from "@/lib/policy-category";
+import { referenceText } from "@/lib/reference/text";
+import { useReferences } from "@/lib/reference/use-references";
 import {
 	buildDecide,
 	DECIDE_FAILED_TEXT,
@@ -83,6 +86,22 @@ export default function DecideModerationCaseDialog({
 	const takedown = violation && form.action === "takedown";
 	const acting = form.action !== "record";
 	const context = { submissions, active: takedownActive };
+	const reporterIds = (kind: "buyer" | "store") =>
+		submissions.flatMap((s) =>
+			s.reporter?.kind === kind ? [s.reporter.id] : [],
+		);
+	const buyerOf = useReferences("buyer", reporterIds("buyer"));
+	const storeOf = useReferences("store", reporterIds("store"));
+	const submissionText = (option: SubmissionChoice) => {
+		const party = option.reporter;
+		const name = party
+			? referenceText(
+					party.kind,
+					(party.kind === "buyer" ? buyerOf : storeOf)(party.id),
+				)
+			: "";
+		return `${option.reporterKind}${name}・${option.label}`;
+	};
 	const images = takedown ? selectableImages(form.submission, context) : [];
 
 	const submit = async () => {
@@ -253,7 +272,7 @@ export default function DecideModerationCaseDialog({
 								<option value="">請選擇</option>
 								{submissions.map((option) => (
 									<option key={option.key} value={option.key}>
-										{option.label}
+										{submissionText(option)}
 									</option>
 								))}
 							</select>
@@ -270,9 +289,11 @@ export default function DecideModerationCaseDialog({
 					{takedown && (
 						<>
 							<div className="form-label" style={{ marginTop: 16 }}>
-								內容所屬的店家 ID
+								內容所屬的店家
 							</div>
-							<div id="moderation-store-id">{kase.storeId ?? "-"}</div>
+							<div id="moderation-store-id">
+								<StoreReference id={kase.storeId} href={null} />
+							</div>
 							<p className="adm-operation-field-note">
 								取自案件的內容快照；伺服器會向社群核對內容確實屬於這家店。
 							</p>

@@ -32,6 +32,7 @@ import {
 	validateIssueDraft,
 	validateRejectDraft,
 } from "../src/app/admin/merchants/[id]/kyc-application";
+import { staticMarkupWithQueries } from "./fixtures/static-markup";
 
 const requireFromTest = createRequire(__filename);
 requireFromTest.extensions[".css"] = () => {};
@@ -43,9 +44,6 @@ interface ReactLike {
 	) => unknown;
 }
 const { createElement } = requireFromTest("react") as ReactLike;
-const { renderToStaticMarkup } = requireFromTest("react-dom/server") as {
-	renderToStaticMarkup: (element: unknown) => string;
-};
 const cards = requireFromTest(
 	"../src/app/admin/merchants/[id]/KycApplicationCards",
 ) as Record<string, unknown>;
@@ -53,7 +51,7 @@ const dialogModule = requireFromTest(
 	"../src/app/admin/merchants/[id]/RejectKycDialog",
 ) as { default: unknown };
 const render = (component: unknown, props: Record<string, unknown>): string =>
-	renderToStaticMarkup(createElement(component, props));
+	staticMarkupWithQueries(createElement(component, props));
 const noop = () => {};
 
 const COMPANY = KYCField.KYC_FIELD_BUSINESS_COMPANY_DOCUMENTS;
@@ -674,7 +672,7 @@ test("審核紀錄：退回的逐項問題與內部備註（只有後台看得�
 			],
 		}),
 	});
-	assert.match(html, /管理員 9/u);
+	assert.match(html, /aria-label="複製管理員 ID"/u);
 	assert.match(html, /賣家/u);
 	assert.match(html, /公司名稱與登記不符/u);
 	assert.match(html, /看不清楚/u);

@@ -7,6 +7,7 @@ import {
 	createRouterTransport,
 	type Transport,
 } from "@connectrpc/connect";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
 import {
 	CaseInquiryKind,
 	CaseInquiryReplyChannel,
@@ -32,6 +33,11 @@ import {
 	until,
 } from "./fixtures/dom-harness";
 import {
+	accountReferencesById,
+	adminsById,
+	storesById,
+} from "./fixtures/reference-handlers";
+import {
 	CASE_ID,
 	kase,
 	STORE_ID,
@@ -55,6 +61,10 @@ type Handler = (req: Req) => unknown;
 
 function transportWith(gov: Record<string, Handler>): Transport {
 	return createRouterTransport(({ service }) => {
+		service(IdentityAdminService, {
+			batchGetAccountReferences: accountReferencesById,
+			batchGetAdmins: adminsById,
+		} as never);
 		service(ModerationAdminService, {
 			listCaseNotes: () => ({ notes: [] }),
 			listCaseReports: () => ({ reports: [] }),
@@ -63,6 +73,7 @@ function transportWith(gov: Record<string, Handler>): Transport {
 		} as never);
 		service(SellerAdminService, {
 			getStore: () => ({ store: { id: STORE_ID, accountId: "acc-1" } }),
+			batchGetStores: storesById,
 		} as never);
 	});
 }
@@ -263,9 +274,10 @@ test("賣家在賣家中心的回覆：管道是賣家中心，顯示回覆的�
 			}),
 		}),
 	);
+	await until(() => !bodyText().includes("名稱載入中"), "對象名稱");
 	assert.match(bodyText(), /賣家中心/u);
 	assert.match(bodyText(), /回覆的帳號/u);
-	assert.match(bodyText(), /帳號 3301/u);
+	assert.match(bodyText(), /回覆的帳號名稱3301/u);
 	assert.match(bodyText(), /我們已補上進貨單/u);
 	assert.doesNotMatch(bodyText(), /記下/u);
 });

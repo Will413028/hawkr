@@ -6,9 +6,12 @@ import { DelegationAdminService } from "@hawkr/api/gen/hawkr/admin/delegation/v1
 import {
 	type AuditResourceType,
 	AuditResult,
-	RiskLevel,
 } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { type FormEvent, useState } from "react";
+import {
+	AdminReference,
+	StoreReference,
+} from "@/components/reference/Reference";
 import { adminSource } from "@/components/search-select/admin-source";
 import SearchSelect from "@/components/search-select/SearchSelect";
 import { anyStoreSource } from "@/components/search-select/store-source";
@@ -20,7 +23,6 @@ import {
 	auditActionText,
 	auditResourceTypeText,
 	auditResultText,
-	delegatedAuditResourceDisplay,
 	reasonText,
 	riskBadgeText,
 } from "@/features/delegated-operations/labels";
@@ -44,6 +46,7 @@ import {
 	EMPTY_AUDIT_FILTERS,
 } from "../requests";
 import AuditDetailDialog from "./AuditDetailDialog";
+import { AuditResourceName } from "./AuditResourceName";
 
 const PAGE_SIZE = AUDIT_PAGE_SIZE;
 
@@ -255,12 +258,20 @@ export default function AllAuditLogConsole() {
 										<tr key={entry.id}>
 											<td>{formatClockTime(entry.createTime)}</td>
 											<td>
-												<strong>{entry.actor?.displayName}</strong>
-												<span>{entry.actor?.adminId}</span>
+												<strong>
+													<AdminReference
+														id={entry.actor?.adminId}
+														name={entry.actor?.displayName}
+													/>
+												</strong>
 											</td>
 											<td>
-												<strong>{entry.target?.storeName}</strong>
-												<span>{entry.target?.storeId}</span>
+												<strong>
+													<StoreReference
+														id={entry.target?.storeId}
+														name={entry.target?.storeName}
+													/>
+												</strong>
 											</td>
 											<td>
 												<strong>{auditActionText(entry.action)}</strong>
@@ -271,7 +282,9 @@ export default function AllAuditLogConsole() {
 												)}
 											</td>
 											<td>
-												<strong>{delegatedAuditResourceDisplay(entry)}</strong>
+												<strong>
+													<AuditResourceName entry={entry} />
+												</strong>
 												<span>{auditResourceTypeText(entry.resourceType)}</span>
 											</td>
 											<td className="adm-audit-col-reason">

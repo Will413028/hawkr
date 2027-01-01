@@ -11,7 +11,6 @@ import type {
 	Measure,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -34,10 +33,18 @@ import {
 } from "@/app/admin/merchants/[id]/store-detail";
 import { useStoreDetail } from "@/app/admin/merchants/[id]/use-store-detail";
 import { timeText } from "@/app/admin/moderation/case-snapshot";
+import { ActorTime } from "@/components/reference/ActorTime";
+import {
+	AccountReference,
+	AdminReference,
+	StoreReference,
+} from "@/components/reference/Reference";
 import { Button, DeadlineText, StatusBadge } from "@/components/UI";
 import { runAction } from "@/lib/connect-action";
 import { deadlineView } from "@/lib/deadline";
 import { connectErrorText, ShownError } from "@/lib/error-text";
+import { referenceText } from "@/lib/reference/text";
+import { useReferences } from "@/lib/reference/use-references";
 import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
 import { useScrollToHash } from "@/lib/use-scroll-to-hash";
 import {
@@ -60,13 +67,13 @@ import {
 	missingEvidenceText,
 	noSellerDataText,
 	revokedText,
-	targetLabel,
 	WITHHELD_FOLLOW_UP_TEXT,
 } from "../authority-text";
 import CompleteAuthorityOrderDialog from "../CompleteAuthorityOrderDialog";
 import ExtendHoldDialog from "../ExtendHoldDialog";
 import RecordTargetNoticeDialog from "../RecordTargetNoticeDialog";
 import RevokeAuthorityOrderDialog from "../RevokeAuthorityOrderDialog";
+import { TargetName } from "../TargetNames";
 import { useInvalidateAuthority } from "../use-invalidate-authority";
 import "@/styles/pages/MerchantCertificationDetail.css";
 import "@/styles/pages/DelegatedOperations.css";
@@ -113,6 +120,10 @@ export default function AuthorityOrderDetailPage() {
 			(t) => !measureOptions.some((m) => m.storeId === t.storeId),
 		),
 	];
+	const accountOf = useReferences(
+		"account",
+		allOptions.map((option) => option.accountId),
+	);
 	const storeId =
 		allOptions.length === 1
 			? allOptions[0].storeId
@@ -285,7 +296,7 @@ export default function AuthorityOrderDetailPage() {
 							<option value="">請選擇</option>
 							{allOptions.map((option) => (
 								<option key={option.storeId} value={option.storeId}>
-									{option.label}
+									{`${referenceText("account", accountOf(option.accountId))}・${option.storeName || "未命名店家"}`}
 								</option>
 							))}
 						</select>
@@ -361,7 +372,9 @@ export default function AuthorityOrderDetailPage() {
 							}}
 						>
 							<div>
-								<strong>帳號 {target.accountId}</strong>
+								<strong>
+									帳號 <AccountReference id={target.accountId} />
+								</strong>
 								{target.productIds.length > 0 && (
 									<span>・商品 {target.productIds.join("、")}</span>
 								)}
@@ -377,9 +390,10 @@ export default function AuthorityOrderDetailPage() {
 								>
 									{target.coveredStores.map((covered) => (
 										<li key={covered.storeId}>
-											<Link href={`/admin/merchants/${covered.storeId}`}>
-												{covered.storeName || covered.storeId}
-											</Link>
+											<StoreReference
+												id={covered.storeId}
+												name={covered.storeName}
+											/>
 											・{authorityCoverageText(covered.coverage)}
 										</li>
 									))}
@@ -405,9 +419,14 @@ export default function AuthorityOrderDetailPage() {
 					</Field>
 					{!revoked && (
 						<Field label="完成">
-							{completed
-								? `${order.completedByAdminId || NONE}・${timeText(order.completeTime)}`
-								: NONE}
+							{completed ? (
+								<ActorTime
+									adminId={order.completedByAdminId}
+									time={timeText(order.completeTime)}
+								/>
+							) : (
+								NONE
+							)}
 						</Field>
 					)}
 					{completed && (
@@ -434,7 +453,8 @@ export default function AuthorityOrderDetailPage() {
 							return (
 								<li key={index} style={{ padding: "8px 0" }}>
 									<div>
-										{targetLabel(target)}・告知被指名者：
+										<TargetName target={target} />
+										・告知被指名者：
 										{authorityNoticeKindText(n.kind)}
 										{n.kind === AuthorityTargetNoticeKind.NOTIFIED &&
 											`（${timeText(n.notifyTime)}${n.note ? `・${n.note}` : ""}）`}
@@ -476,9 +496,9 @@ export default function AuthorityOrderDetailPage() {
 							<li
 								key={`${extension.createTime?.seconds}-${extension.toTime?.seconds}`}
 							>
+								{timeText(extension.createTime)}・
+								<AdminReference id={extension.adminId} />：
 								{holdExtensionText({
-									createTime: timeText(extension.createTime),
-									adminId: extension.adminId || NONE,
 									fromTime: timeText(extension.fromTime),
 									toTime: timeText(extension.toTime),
 									cause: extension.cause,

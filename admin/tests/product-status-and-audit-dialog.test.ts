@@ -21,6 +21,7 @@ import {
 } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { getStatusMeta, UNKNOWN_STATUS_META } from "../src/lib/product-status";
+import { staticMarkupWithQueries } from "./fixtures/static-markup";
 
 const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const SRC = join(projectRoot, "src");
@@ -163,7 +164,7 @@ const AUDIT_ENTRY = create(AuditLogSchema, {
 });
 
 const renderAuditDialog = (patch: Record<string, unknown> = {}): string =>
-	renderToStaticMarkup(
+	staticMarkupWithQueries(
 		createElement(AuditDetailDialog, {
 			entry: { ...AUDIT_ENTRY, ...patch },
 			auditRetentionDays: 730,

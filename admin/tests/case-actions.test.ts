@@ -17,10 +17,7 @@ import {
 	reportMarkText,
 	validateSeverity,
 } from "../src/app/admin/moderation/case-actions";
-import {
-	actorTimeText,
-	timeText,
-} from "../src/app/admin/moderation/case-snapshot";
+import { timeText } from "../src/app/admin/moderation/case-snapshot";
 import { T0, ts } from "./fixtures/report-fixtures";
 
 test("改嚴重度：要選嚴重度、不能和目前相同、原因必填且最多 2000 字；請求帶 etag", () => {
@@ -87,8 +84,6 @@ test("標記的請求：設定帶 mark，清除帶 clear，兩者都帶案件 et
 test("時間顯示台北時間到分鐘；沒有時間是「-」；沒有日期是「-」", () => {
 	assert.equal(timeText(ts(T0)), "2026/10/18 10:00");
 	assert.equal(timeText(undefined), "-");
-	assert.equal(actorTimeText("9001", ts(T0)), "9001・2026/10/18 10:00");
-	assert.equal(actorTimeText("", undefined), "-");
 	assert.equal(calendarDateText(undefined), "-");
 	assert.equal(
 		calendarDateText({ year: 2026, month: 3, day: 5 }),

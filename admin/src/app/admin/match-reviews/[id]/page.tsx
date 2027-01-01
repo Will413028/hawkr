@@ -23,11 +23,11 @@ import {
 	CONTENT_CHANGED_TEXT,
 	isContentChanged,
 } from "@/app/admin/governance/violating-images";
+import { MeasureActorName } from "@/components/reference/MeasureActor";
 import { Button, StatusBadge, useToast } from "@/components/UI";
 import { runAction } from "@/lib/connect-action";
 import { connectErrorText, ShownError } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
-import { measureActorText } from "@/lib/measure-actor";
 import { staffTextOrUnknown } from "@/lib/ui-text";
 import { Field, Section } from "../../governance/DetailBits";
 import { EvidenceImages } from "../../governance/EvidenceImages";
@@ -188,7 +188,10 @@ export default function MatchReviewDetailPage() {
 		["開啟時間", time(review.openTime)],
 		["審查期限", time(review.dueTime)],
 		["結案時間", time(review.closeTime)],
-		["結案者", measureActorText(review.closedBy, "table")],
+		[
+			"結案者",
+			<MeasureActorName key="by" actor={review.closedBy} context="table" />,
+		],
 	];
 
 	return (

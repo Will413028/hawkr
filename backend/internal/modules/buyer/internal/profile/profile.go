@@ -218,6 +218,21 @@ func (service *Service) BatchDisplay(ctx context.Context, ids []uuid.UUID) ([]mo
 	return result, err
 }
 
+func (service *Service) References(ctx context.Context, accountIDs, buyerIDs []uuid.UUID) ([]model.Reference, error) {
+	rows, err := store.New(service.deps.DB.Conn(ctx)).References(ctx, store.ReferencesParams{AccountIds: accountIDs, BuyerIds: buyerIDs})
+	if err != nil {
+		return nil, err
+	}
+	result := make([]model.Reference, len(rows))
+	for i, row := range rows {
+		result[i] = model.Reference{BuyerID: row.BuyerID, AccountID: row.AccountID}
+		if row.DisplayName != nil {
+			result[i].DisplayName = *row.DisplayName
+		}
+	}
+	return result, nil
+}
+
 func (service *Service) BatchMeta(ctx context.Context, ids []uuid.UUID) ([]model.Profile, error) {
 	if err := model.BatchIDs(ids); err != nil {
 		return nil, err

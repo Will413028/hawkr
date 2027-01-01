@@ -15,7 +15,6 @@ import {
 import {
 	MEASURE_LIST_TABS,
 	measureListRequest,
-	measureSubjectText,
 	pendingRequestOf,
 	requestKindLabel,
 	requestStateText,
@@ -165,17 +164,6 @@ test("請求種類與狀態的文字（共用目錄的後台員工受眾）；UN
 	assert.equal(
 		text(99 as MeasureRequestKind, MeasureRequestState.PENDING),
 		"請求待裁定",
-	);
-});
-
-test("店家欄：店名；沒有店名是「店家 {store_id}」，不退回措施 ID", () => {
-	const m = create(MeasureSchema, { id: "measure-id", storeId: "77" });
-	assert.equal(measureSubjectText(m), "店家 77");
-	assert.equal(
-		measureSubjectText(
-			create(MeasureSchema, { ...m, storeName: "阿里山農場" }),
-		),
-		"阿里山農場",
 	);
 });
 

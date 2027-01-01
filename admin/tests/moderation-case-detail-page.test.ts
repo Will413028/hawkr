@@ -9,6 +9,7 @@ import {
 	type Transport,
 } from "@connectrpc/connect";
 import { BadRequestSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
 import {
 	MeasureKind,
 	ViolationStatus,
@@ -24,6 +25,7 @@ import {
 	type DecideCaseRequest,
 	ModerationAdminService,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import {
@@ -45,6 +47,11 @@ import {
 	setValue,
 	until,
 } from "./fixtures/dom-harness";
+import {
+	accountReferencesById,
+	adminsById,
+	storesById,
+} from "./fixtures/reference-handlers";
 import { versionConflict } from "./fixtures/report-fixtures";
 
 const { ToastProvider } = requireFromTest("../src/components/UI/Toast") as {
@@ -117,6 +124,11 @@ function setup(
 	const decides: DecideCaseRequest[] = [];
 	let reads = 0;
 	const transport: Transport = createRouterTransport(({ service }) => {
+		service(IdentityAdminService, {
+			batchGetAccountReferences: accountReferencesById,
+			batchGetAdmins: adminsById,
+		} as never);
+		service(SellerAdminService, { batchGetStores: storesById } as never);
 		service(ModerationAdminService, {
 			listCaseNotes: () => ({ notes: [] }),
 			listCaseInquiries: () => ({ inquiries: [] }),
@@ -158,6 +170,7 @@ const pick = (id: string, value: number | string) =>
 test("案件與全部檢舉，舊到新", async () => {
 	const { transport } = setup(() => kase());
 	await open(transport);
+	await until(() => !bodyText().includes("名稱載入中"), "檢舉人名稱");
 	const text = bodyText();
 	assert.ok(text.includes("留言") && text.includes("comment-1"));
 	assert.ok(text.indexOf("舊的檢舉") < text.indexOf("新的檢舉"));
@@ -168,7 +181,8 @@ test("案件與全部檢舉，舊到新", async () => {
 	);
 	assert.equal(text.split("處理中").length - 1, 2);
 	assert.ok(
-		text.includes("檢舉人（買家）b-2") && text.includes("檢舉人（店家）7"),
+		text.includes("檢舉人（買家）名稱b-2") &&
+			text.includes("檢舉人（店家）名稱7"),
 	);
 });
 
@@ -354,7 +368,7 @@ test("下架：店家唯讀取自快照，只填嚴重度，請求不帶店家",
 	await pick("moderation-action", "takedown");
 	await pick("moderation-category", PolicyCategory.HARASSMENT);
 	await pick("moderation-reason", "騷擾");
-	assert.equal(byId("moderation-store-id").textContent, "store-9");
+	assert.equal(byId("moderation-store-id").textContent, "名稱store-9C-store-9");
 	assert.equal(byId("moderation-store-id").tagName, "DIV");
 	await click("確認決定");
 	assert.equal(decides.length, 0);

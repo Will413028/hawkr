@@ -21,6 +21,7 @@ import {
 	type SellerCouponKind,
 	type SellerCouponTarget,
 } from "@/lib/seller/repo";
+import { buyerLabel, type KnownBuyer } from "./buyer-label";
 import CouponBuyerPicker from "./CouponBuyerPicker";
 import CouponRulesButton from "./CouponRulesButton";
 
@@ -114,9 +115,9 @@ export default function CouponFormClient({
 	const [loading, setLoading] = React.useState(mode === "edit");
 	const [submitting, setSubmitting] = React.useState(false);
 	const [error, setError] = useResettableError(`${mode}:${couponId ?? ""}`);
-	const [buyerNames, setBuyerNames] = React.useState<Map<string, string>>(() =>
+	const [buyers, setBuyers] = React.useState<Map<string, KnownBuyer>>(() =>
 		presetBuyer?.name
-			? new Map([[presetBuyer.id, presetBuyer.name]])
+			? new Map([[presetBuyer.id, { name: presetBuyer.name, deleted: false }]])
 			: new Map(),
 	);
 	const [pickerOpen, setPickerOpen] = React.useState(false);
@@ -131,11 +132,14 @@ export default function CouponFormClient({
 				}
 				setDraft(c);
 				if (c.targetAccounts?.length) {
-					setBuyerNames((prev) => {
+					setBuyers((prev) => {
 						const next = new Map(prev);
 						for (const a of c.targetAccounts ?? []) {
 							if (a.buyerId)
-								next.set(String(a.buyerId), a.nickname ?? `買家 #${a.buyerId}`);
+								next.set(String(a.buyerId), {
+									name: a.nickname ?? "",
+									deleted: false,
+								});
 						}
 						return next;
 					});
@@ -525,7 +529,7 @@ export default function CouponFormClient({
 											key={id}
 											className="inline-flex items-center gap-1 py-1 pr-1.5 pl-2.5 bg-hk-primary/10 text-hk-accent-on-tint rounded-full text-xs font-semibold dark:bg-hk-ink-300/18 dark:text-hk-ink-200"
 										>
-											<span>{buyerNames.get(id) ?? `買家 #${id}`}</span>
+											<span>{buyerLabel(t, buyers.get(id))}</span>
 											{!readOnly && (
 												<button
 													type="button"
@@ -648,11 +652,11 @@ export default function CouponFormClient({
 				open={pickerOpen}
 				initialSelected={draft.buyerAccountIds ?? []}
 				onClose={() => setPickerOpen(false)}
-				onConfirm={(rows: SellerCustomer[]) => {
-					const ids = rows.map((r) => String(r.id));
-					setBuyerNames((prev) => {
+				onConfirm={(ids: string[], rows: SellerCustomer[]) => {
+					setBuyers((prev) => {
 						const next = new Map(prev);
-						for (const r of rows) next.set(String(r.id), r.name);
+						for (const r of rows)
+							next.set(String(r.id), { name: r.name, deleted: r.deleted });
 						return next;
 					});
 					update({ buyerAccountIds: ids });

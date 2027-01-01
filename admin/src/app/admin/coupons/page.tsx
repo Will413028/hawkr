@@ -32,6 +32,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { CurrencyField } from "@/components/connect/CurrencyField";
+import { StoreReference } from "@/components/reference/Reference";
 import { buyerSource } from "@/components/search-select/account-source";
 import SearchSelect from "@/components/search-select/SearchSelect";
 import { anyStoreSource } from "@/components/search-select/store-source";
@@ -135,11 +136,15 @@ function CampaignRow({ row }: { row: AdminCampaign }) {
 				)}
 			</td>
 			<td>
-				{row.issuer.case === "issuerAdminId"
-					? "平台"
-					: row.issuer.case === "issuerStoreId"
-						? `店家 ${row.issuer.value}`
-						: "—"}
+				{row.issuer.case === "issuerAdminId" ? (
+					"平台"
+				) : row.issuer.case === "issuerStoreId" ? (
+					<>
+						店家 <StoreReference id={row.issuer.value} />
+					</>
+				) : (
+					"—"
+				)}
 			</td>
 			<td>{discountSummary(row)}</td>
 			<td>{campaignPeriod(row)}</td>

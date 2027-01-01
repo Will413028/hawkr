@@ -16,6 +16,10 @@ import {
 import { useSearchParams } from "next/navigation";
 import type React from "react";
 import { useMemo, useState } from "react";
+import {
+	BuyerReference,
+	StoreReference,
+} from "@/components/reference/Reference";
 import { StatusBadge } from "@/components/UI";
 import { parseAnomalyHandoff } from "@/features/delegated-operations/anomaly-handoff";
 import { connectErrorText } from "@/lib/error-text";
@@ -350,10 +354,14 @@ function PaymentAnomaliesTab({ orderNo }: { orderNo: string }) {
 											{r.orders.map((o) => (
 												<div key={`${o.orderNo}:${o.storeId}`}>
 													<div>{o.orderNo}</div>
-													<div style={subTextStyle}>店 {o.storeId}</div>
+													<div style={subTextStyle}>
+														店 <StoreReference id={o.storeId} />
+													</div>
 												</div>
 											))}
-											<div style={subTextStyle}>買 {r.buyerId}</div>
+											<div style={subTextStyle}>
+												買 <BuyerReference id={r.buyerId} />
+											</div>
 										</td>
 										<td style={tdStyle}>{r.amount}</td>
 										<td style={tdStyle}>{r.provider}</td>
@@ -713,7 +721,9 @@ function MovementAnomaliesTab({ orderNo }: { orderNo: string }) {
 										</td>
 										<td style={tdStyle}>
 											<div>{r.orderNo}</div>
-											<div style={subTextStyle}>店 {r.storeId}</div>
+											<div style={subTextStyle}>
+												店 <StoreReference id={r.storeId} />
+											</div>
 										</td>
 										<td style={tdStyle}>{r.kind}</td>
 										<td style={tdStyle}>{r.amount}</td>
@@ -831,7 +841,9 @@ function BlockedSettlementsTab({ orderNo }: { orderNo: string }) {
 								{rows.map((r) => (
 									<tr key={r.paymentOrderId}>
 										<td style={tdStyle}>{r.orderNo}</td>
-										<td style={tdStyle}>{r.storeId}</td>
+										<td style={tdStyle}>
+											<StoreReference id={r.storeId} />
+										</td>
 										<td style={tdStyle}>{r.reason}</td>
 										<td style={tdStyle}>{r.outstanding}</td>
 										<td style={tdStyle}>{r.lastRefused}</td>
@@ -1031,7 +1043,13 @@ export default function AnomaliesPage() {
 					<MaterialSymbol name="swap_horiz" />
 					<span>
 						已帶入訂單 <strong>{handoff.orderNo}</strong>
-						{handoff.storeId ? `（賣家 ${handoff.storeId}）` : ""}
+						{handoff.storeId ? (
+							<>
+								（賣家 <StoreReference id={handoff.storeId} />）
+							</>
+						) : (
+							""
+						)}
 						。此處為治理入口，處置以目前的 ADM 身分執行。
 					</span>
 				</div>

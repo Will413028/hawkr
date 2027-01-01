@@ -278,6 +278,266 @@ func (x *ListAdminsResponse) GetNextPageToken() string {
 	return ""
 }
 
+type BatchGetAdminsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchGetAdminsRequest) Reset() {
+	*x = BatchGetAdminsRequest{}
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchGetAdminsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchGetAdminsRequest) ProtoMessage() {}
+
+func (x *BatchGetAdminsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchGetAdminsRequest.ProtoReflect.Descriptor instead.
+func (*BatchGetAdminsRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *BatchGetAdminsRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type BatchGetAdminsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Admins        []*Admin               `protobuf:"bytes,1,rep,name=admins,proto3" json:"admins,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchGetAdminsResponse) Reset() {
+	*x = BatchGetAdminsResponse{}
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchGetAdminsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchGetAdminsResponse) ProtoMessage() {}
+
+func (x *BatchGetAdminsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchGetAdminsResponse.ProtoReflect.Descriptor instead.
+func (*BatchGetAdminsResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *BatchGetAdminsResponse) GetAdmins() []*Admin {
+	if x != nil {
+		return x.Admins
+	}
+	return nil
+}
+
+type AccountReference struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	BuyerId       string                 `protobuf:"bytes,2,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`
+	DisplayName   string                 `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	MaskedEmail   string                 `protobuf:"bytes,4,opt,name=masked_email,json=maskedEmail,proto3" json:"masked_email,omitempty"`
+	Deleted       bool                   `protobuf:"varint,5,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountReference) Reset() {
+	*x = AccountReference{}
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountReference) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountReference) ProtoMessage() {}
+
+func (x *AccountReference) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountReference.ProtoReflect.Descriptor instead.
+func (*AccountReference) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *AccountReference) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *AccountReference) GetBuyerId() string {
+	if x != nil {
+		return x.BuyerId
+	}
+	return ""
+}
+
+func (x *AccountReference) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *AccountReference) GetMaskedEmail() string {
+	if x != nil {
+		return x.MaskedEmail
+	}
+	return ""
+}
+
+func (x *AccountReference) GetDeleted() bool {
+	if x != nil {
+		return x.Deleted
+	}
+	return false
+}
+
+type BatchGetAccountReferencesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountIds    []string               `protobuf:"bytes,1,rep,name=account_ids,json=accountIds,proto3" json:"account_ids,omitempty"`
+	BuyerIds      []string               `protobuf:"bytes,2,rep,name=buyer_ids,json=buyerIds,proto3" json:"buyer_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchGetAccountReferencesRequest) Reset() {
+	*x = BatchGetAccountReferencesRequest{}
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchGetAccountReferencesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchGetAccountReferencesRequest) ProtoMessage() {}
+
+func (x *BatchGetAccountReferencesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchGetAccountReferencesRequest.ProtoReflect.Descriptor instead.
+func (*BatchGetAccountReferencesRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *BatchGetAccountReferencesRequest) GetAccountIds() []string {
+	if x != nil {
+		return x.AccountIds
+	}
+	return nil
+}
+
+func (x *BatchGetAccountReferencesRequest) GetBuyerIds() []string {
+	if x != nil {
+		return x.BuyerIds
+	}
+	return nil
+}
+
+type BatchGetAccountReferencesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	References    []*AccountReference    `protobuf:"bytes,1,rep,name=references,proto3" json:"references,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchGetAccountReferencesResponse) Reset() {
+	*x = BatchGetAccountReferencesResponse{}
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchGetAccountReferencesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchGetAccountReferencesResponse) ProtoMessage() {}
+
+func (x *BatchGetAccountReferencesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchGetAccountReferencesResponse.ProtoReflect.Descriptor instead.
+func (*BatchGetAccountReferencesResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *BatchGetAccountReferencesResponse) GetReferences() []*AccountReference {
+	if x != nil {
+		return x.References
+	}
+	return nil
+}
+
 type ListAccountsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 每頁筆數：0 用預設值 10，上限 100。
@@ -296,7 +556,7 @@ type ListAccountsRequest struct {
 
 func (x *ListAccountsRequest) Reset() {
 	*x = ListAccountsRequest{}
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[5]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -308,7 +568,7 @@ func (x *ListAccountsRequest) String() string {
 func (*ListAccountsRequest) ProtoMessage() {}
 
 func (x *ListAccountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[5]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -321,7 +581,7 @@ func (x *ListAccountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAccountsRequest.ProtoReflect.Descriptor instead.
 func (*ListAccountsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{5}
+	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListAccountsRequest) GetPageSize() int32 {
@@ -378,7 +638,7 @@ type ListAccountsResponse struct {
 
 func (x *ListAccountsResponse) Reset() {
 	*x = ListAccountsResponse{}
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[6]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -390,7 +650,7 @@ func (x *ListAccountsResponse) String() string {
 func (*ListAccountsResponse) ProtoMessage() {}
 
 func (x *ListAccountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[6]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -403,7 +663,7 @@ func (x *ListAccountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAccountsResponse.ProtoReflect.Descriptor instead.
 func (*ListAccountsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{6}
+	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListAccountsResponse) GetAccounts() []*Account {
@@ -436,7 +696,7 @@ type GetAccountRequest struct {
 
 func (x *GetAccountRequest) Reset() {
 	*x = GetAccountRequest{}
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[7]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -448,7 +708,7 @@ func (x *GetAccountRequest) String() string {
 func (*GetAccountRequest) ProtoMessage() {}
 
 func (x *GetAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[7]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -461,7 +721,7 @@ func (x *GetAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAccountRequest.ProtoReflect.Descriptor instead.
 func (*GetAccountRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{7}
+	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetAccountRequest) GetAccountId() string {
@@ -482,7 +742,7 @@ type GetAccountResponse struct {
 
 func (x *GetAccountResponse) Reset() {
 	*x = GetAccountResponse{}
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[8]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -494,7 +754,7 @@ func (x *GetAccountResponse) String() string {
 func (*GetAccountResponse) ProtoMessage() {}
 
 func (x *GetAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[8]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -507,7 +767,7 @@ func (x *GetAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAccountResponse.ProtoReflect.Descriptor instead.
 func (*GetAccountResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{8}
+	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetAccountResponse) GetAccount() *Account {
@@ -548,7 +808,7 @@ type Account struct {
 
 func (x *Account) Reset() {
 	*x = Account{}
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[9]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -560,7 +820,7 @@ func (x *Account) String() string {
 func (*Account) ProtoMessage() {}
 
 func (x *Account) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[9]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -573,7 +833,7 @@ func (x *Account) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Account.ProtoReflect.Descriptor instead.
 func (*Account) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{9}
+	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Account) GetId() string {
@@ -629,7 +889,7 @@ type RevealAccountEmailRequest struct {
 
 func (x *RevealAccountEmailRequest) Reset() {
 	*x = RevealAccountEmailRequest{}
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[10]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -641,7 +901,7 @@ func (x *RevealAccountEmailRequest) String() string {
 func (*RevealAccountEmailRequest) ProtoMessage() {}
 
 func (x *RevealAccountEmailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[10]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -654,7 +914,7 @@ func (x *RevealAccountEmailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevealAccountEmailRequest.ProtoReflect.Descriptor instead.
 func (*RevealAccountEmailRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{10}
+	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RevealAccountEmailRequest) GetAccountId() string {
@@ -687,7 +947,7 @@ type RevealAccountEmailResponse struct {
 
 func (x *RevealAccountEmailResponse) Reset() {
 	*x = RevealAccountEmailResponse{}
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[11]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -699,7 +959,7 @@ func (x *RevealAccountEmailResponse) String() string {
 func (*RevealAccountEmailResponse) ProtoMessage() {}
 
 func (x *RevealAccountEmailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[11]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -712,7 +972,7 @@ func (x *RevealAccountEmailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevealAccountEmailResponse.ProtoReflect.Descriptor instead.
 func (*RevealAccountEmailResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{11}
+	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RevealAccountEmailResponse) GetEmail() string {
@@ -730,7 +990,7 @@ type SignOutRequest struct {
 
 func (x *SignOutRequest) Reset() {
 	*x = SignOutRequest{}
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[12]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -742,7 +1002,7 @@ func (x *SignOutRequest) String() string {
 func (*SignOutRequest) ProtoMessage() {}
 
 func (x *SignOutRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[12]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -755,7 +1015,7 @@ func (x *SignOutRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignOutRequest.ProtoReflect.Descriptor instead.
 func (*SignOutRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{12}
+	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{17}
 }
 
 type SignOutResponse struct {
@@ -766,7 +1026,7 @@ type SignOutResponse struct {
 
 func (x *SignOutResponse) Reset() {
 	*x = SignOutResponse{}
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[13]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -778,7 +1038,7 @@ func (x *SignOutResponse) String() string {
 func (*SignOutResponse) ProtoMessage() {}
 
 func (x *SignOutResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[13]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -791,7 +1051,7 @@ func (x *SignOutResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignOutResponse.ProtoReflect.Descriptor instead.
 func (*SignOutResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{13}
+	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{18}
 }
 
 type DeleteAccountRequest struct {
@@ -805,7 +1065,7 @@ type DeleteAccountRequest struct {
 
 func (x *DeleteAccountRequest) Reset() {
 	*x = DeleteAccountRequest{}
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[14]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -817,7 +1077,7 @@ func (x *DeleteAccountRequest) String() string {
 func (*DeleteAccountRequest) ProtoMessage() {}
 
 func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[14]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -830,7 +1090,7 @@ func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountRequest.ProtoReflect.Descriptor instead.
 func (*DeleteAccountRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{14}
+	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DeleteAccountRequest) GetAccountId() string {
@@ -856,7 +1116,7 @@ type DeleteAccountResponse struct {
 
 func (x *DeleteAccountResponse) Reset() {
 	*x = DeleteAccountResponse{}
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[15]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -868,7 +1128,7 @@ func (x *DeleteAccountResponse) String() string {
 func (*DeleteAccountResponse) ProtoMessage() {}
 
 func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[15]
+	mi := &file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -881,7 +1141,7 @@ func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountResponse.ProtoReflect.Descriptor instead.
 func (*DeleteAccountResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{15}
+	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DeleteAccountResponse) GetState() v1alpha1.DeleteAccountResponse_DeletionState {
@@ -909,7 +1169,26 @@ const file_hawkr_admin_identity_v1alpha1_identity_proto_rawDesc = "" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\"z\n" +
 	"\x12ListAdminsResponse\x12<\n" +
 	"\x06admins\x18\x01 \x03(\v2$.hawkr.admin.identity.v1alpha1.AdminR\x06admins\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xcb\x01\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\".\n" +
+	"\x15BatchGetAdminsRequest\x12\x15\n" +
+	"\x03ids\x18\x01 \x03(\tB\x03\xe0A\x02R\x03ids\"V\n" +
+	"\x16BatchGetAdminsResponse\x12<\n" +
+	"\x06admins\x18\x01 \x03(\v2$.hawkr.admin.identity.v1alpha1.AdminR\x06admins\"\xc5\x01\n" +
+	"\x10AccountReference\x12\"\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tB\x03\xe0A\x03R\taccountId\x12\x1e\n" +
+	"\bbuyer_id\x18\x02 \x01(\tB\x03\xe0A\x03R\abuyerId\x12&\n" +
+	"\fdisplay_name\x18\x03 \x01(\tB\x03\xe0A\x03R\vdisplayName\x12&\n" +
+	"\fmasked_email\x18\x04 \x01(\tB\x03\xe0A\x03R\vmaskedEmail\x12\x1d\n" +
+	"\adeleted\x18\x05 \x01(\bB\x03\xe0A\x03R\adeleted\"`\n" +
+	" BatchGetAccountReferencesRequest\x12\x1f\n" +
+	"\vaccount_ids\x18\x01 \x03(\tR\n" +
+	"accountIds\x12\x1b\n" +
+	"\tbuyer_ids\x18\x02 \x03(\tR\bbuyerIds\"t\n" +
+	"!BatchGetAccountReferencesResponse\x12O\n" +
+	"\n" +
+	"references\x18\x01 \x03(\v2/.hawkr.admin.identity.v1alpha1.AccountReferenceR\n" +
+	"references\"\xcb\x01\n" +
 	"\x13ListAccountsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -952,7 +1231,7 @@ const file_hawkr_admin_identity_v1alpha1_identity_proto_rawDesc = "" +
 	"account_id\x18\x01 \x01(\tB\x03\xe0A\x02R\taccountId\x12\x1b\n" +
 	"\x06reason\x18\x02 \x01(\tB\x03\xe0A\x02R\x06reason\"k\n" +
 	"\x15DeleteAccountResponse\x12R\n" +
-	"\x05state\x18\x01 \x01(\x0e2<.hawkr.identity.v1alpha1.DeleteAccountResponse.DeletionStateR\x05state2\xee\x06\n" +
+	"\x05state\x18\x01 \x01(\x0e2<.hawkr.identity.v1alpha1.DeleteAccountResponse.DeletionStateR\x05state2\x99\t\n" +
 	"\x14IdentityAdminService\x12v\n" +
 	"\n" +
 	"GetSession\x120.hawkr.admin.identity.v1alpha1.GetSessionRequest\x1a1.hawkr.admin.identity.v1alpha1.GetSessionResponse\"\x03\x90\x02\x01\x12|\n" +
@@ -960,7 +1239,9 @@ const file_hawkr_admin_identity_v1alpha1_identity_proto_rawDesc = "" +
 	"\n" +
 	"GetAccount\x120.hawkr.admin.identity.v1alpha1.GetAccountRequest\x1a1.hawkr.admin.identity.v1alpha1.GetAccountResponse\"\x03\x90\x02\x01\x12v\n" +
 	"\n" +
-	"ListAdmins\x120.hawkr.admin.identity.v1alpha1.ListAdminsRequest\x1a1.hawkr.admin.identity.v1alpha1.ListAdminsResponse\"\x03\x90\x02\x01\x12\x89\x01\n" +
+	"ListAdmins\x120.hawkr.admin.identity.v1alpha1.ListAdminsRequest\x1a1.hawkr.admin.identity.v1alpha1.ListAdminsResponse\"\x03\x90\x02\x01\x12\x82\x01\n" +
+	"\x0eBatchGetAdmins\x124.hawkr.admin.identity.v1alpha1.BatchGetAdminsRequest\x1a5.hawkr.admin.identity.v1alpha1.BatchGetAdminsResponse\"\x03\x90\x02\x01\x12\xa3\x01\n" +
+	"\x19BatchGetAccountReferences\x12?.hawkr.admin.identity.v1alpha1.BatchGetAccountReferencesRequest\x1a@.hawkr.admin.identity.v1alpha1.BatchGetAccountReferencesResponse\"\x03\x90\x02\x01\x12\x89\x01\n" +
 	"\x12RevealAccountEmail\x128.hawkr.admin.identity.v1alpha1.RevealAccountEmailRequest\x1a9.hawkr.admin.identity.v1alpha1.RevealAccountEmailResponse\x12z\n" +
 	"\rDeleteAccount\x123.hawkr.admin.identity.v1alpha1.DeleteAccountRequest\x1a4.hawkr.admin.identity.v1alpha1.DeleteAccountResponse\x12h\n" +
 	"\aSignOut\x12-.hawkr.admin.identity.v1alpha1.SignOutRequest\x1a..hawkr.admin.identity.v1alpha1.SignOutResponseB\xb2\x02\n" +
@@ -978,60 +1259,71 @@ func file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescGZIP() []byte {
 	return file_hawkr_admin_identity_v1alpha1_identity_proto_rawDescData
 }
 
-var file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_hawkr_admin_identity_v1alpha1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_hawkr_admin_identity_v1alpha1_identity_proto_goTypes = []any{
 	(*GetSessionRequest)(nil),                         // 0: hawkr.admin.identity.v1alpha1.GetSessionRequest
 	(*GetSessionResponse)(nil),                        // 1: hawkr.admin.identity.v1alpha1.GetSessionResponse
 	(*Admin)(nil),                                     // 2: hawkr.admin.identity.v1alpha1.Admin
 	(*ListAdminsRequest)(nil),                         // 3: hawkr.admin.identity.v1alpha1.ListAdminsRequest
 	(*ListAdminsResponse)(nil),                        // 4: hawkr.admin.identity.v1alpha1.ListAdminsResponse
-	(*ListAccountsRequest)(nil),                       // 5: hawkr.admin.identity.v1alpha1.ListAccountsRequest
-	(*ListAccountsResponse)(nil),                      // 6: hawkr.admin.identity.v1alpha1.ListAccountsResponse
-	(*GetAccountRequest)(nil),                         // 7: hawkr.admin.identity.v1alpha1.GetAccountRequest
-	(*GetAccountResponse)(nil),                        // 8: hawkr.admin.identity.v1alpha1.GetAccountResponse
-	(*Account)(nil),                                   // 9: hawkr.admin.identity.v1alpha1.Account
-	(*RevealAccountEmailRequest)(nil),                 // 10: hawkr.admin.identity.v1alpha1.RevealAccountEmailRequest
-	(*RevealAccountEmailResponse)(nil),                // 11: hawkr.admin.identity.v1alpha1.RevealAccountEmailResponse
-	(*SignOutRequest)(nil),                            // 12: hawkr.admin.identity.v1alpha1.SignOutRequest
-	(*SignOutResponse)(nil),                           // 13: hawkr.admin.identity.v1alpha1.SignOutResponse
-	(*DeleteAccountRequest)(nil),                      // 14: hawkr.admin.identity.v1alpha1.DeleteAccountRequest
-	(*DeleteAccountResponse)(nil),                     // 15: hawkr.admin.identity.v1alpha1.DeleteAccountResponse
-	(v1alpha1.Role)(0),                                // 16: hawkr.identity.v1alpha1.Role
-	(v1alpha11.MeasureKind)(0),                        // 17: hawkr.admin.moderation.v1alpha1.MeasureKind
-	(*timestamppb.Timestamp)(nil),                     // 18: google.protobuf.Timestamp
-	(v1alpha12.ContactRevealReason)(0),                // 19: hawkr.admin.common.v1alpha1.ContactRevealReason
-	(v1alpha1.DeleteAccountResponse_DeletionState)(0), // 20: hawkr.identity.v1alpha1.DeleteAccountResponse.DeletionState
+	(*BatchGetAdminsRequest)(nil),                     // 5: hawkr.admin.identity.v1alpha1.BatchGetAdminsRequest
+	(*BatchGetAdminsResponse)(nil),                    // 6: hawkr.admin.identity.v1alpha1.BatchGetAdminsResponse
+	(*AccountReference)(nil),                          // 7: hawkr.admin.identity.v1alpha1.AccountReference
+	(*BatchGetAccountReferencesRequest)(nil),          // 8: hawkr.admin.identity.v1alpha1.BatchGetAccountReferencesRequest
+	(*BatchGetAccountReferencesResponse)(nil),         // 9: hawkr.admin.identity.v1alpha1.BatchGetAccountReferencesResponse
+	(*ListAccountsRequest)(nil),                       // 10: hawkr.admin.identity.v1alpha1.ListAccountsRequest
+	(*ListAccountsResponse)(nil),                      // 11: hawkr.admin.identity.v1alpha1.ListAccountsResponse
+	(*GetAccountRequest)(nil),                         // 12: hawkr.admin.identity.v1alpha1.GetAccountRequest
+	(*GetAccountResponse)(nil),                        // 13: hawkr.admin.identity.v1alpha1.GetAccountResponse
+	(*Account)(nil),                                   // 14: hawkr.admin.identity.v1alpha1.Account
+	(*RevealAccountEmailRequest)(nil),                 // 15: hawkr.admin.identity.v1alpha1.RevealAccountEmailRequest
+	(*RevealAccountEmailResponse)(nil),                // 16: hawkr.admin.identity.v1alpha1.RevealAccountEmailResponse
+	(*SignOutRequest)(nil),                            // 17: hawkr.admin.identity.v1alpha1.SignOutRequest
+	(*SignOutResponse)(nil),                           // 18: hawkr.admin.identity.v1alpha1.SignOutResponse
+	(*DeleteAccountRequest)(nil),                      // 19: hawkr.admin.identity.v1alpha1.DeleteAccountRequest
+	(*DeleteAccountResponse)(nil),                     // 20: hawkr.admin.identity.v1alpha1.DeleteAccountResponse
+	(v1alpha1.Role)(0),                                // 21: hawkr.identity.v1alpha1.Role
+	(v1alpha11.MeasureKind)(0),                        // 22: hawkr.admin.moderation.v1alpha1.MeasureKind
+	(*timestamppb.Timestamp)(nil),                     // 23: google.protobuf.Timestamp
+	(v1alpha12.ContactRevealReason)(0),                // 24: hawkr.admin.common.v1alpha1.ContactRevealReason
+	(v1alpha1.DeleteAccountResponse_DeletionState)(0), // 25: hawkr.identity.v1alpha1.DeleteAccountResponse.DeletionState
 }
 var file_hawkr_admin_identity_v1alpha1_identity_proto_depIdxs = []int32{
 	2,  // 0: hawkr.admin.identity.v1alpha1.GetSessionResponse.admin:type_name -> hawkr.admin.identity.v1alpha1.Admin
 	2,  // 1: hawkr.admin.identity.v1alpha1.ListAdminsResponse.admins:type_name -> hawkr.admin.identity.v1alpha1.Admin
-	16, // 2: hawkr.admin.identity.v1alpha1.ListAccountsRequest.role:type_name -> hawkr.identity.v1alpha1.Role
-	9,  // 3: hawkr.admin.identity.v1alpha1.ListAccountsResponse.accounts:type_name -> hawkr.admin.identity.v1alpha1.Account
-	9,  // 4: hawkr.admin.identity.v1alpha1.GetAccountResponse.account:type_name -> hawkr.admin.identity.v1alpha1.Account
-	17, // 5: hawkr.admin.identity.v1alpha1.GetAccountResponse.creatable_measure_kinds:type_name -> hawkr.admin.moderation.v1alpha1.MeasureKind
-	16, // 6: hawkr.admin.identity.v1alpha1.Account.roles:type_name -> hawkr.identity.v1alpha1.Role
-	18, // 7: hawkr.admin.identity.v1alpha1.Account.create_time:type_name -> google.protobuf.Timestamp
-	19, // 8: hawkr.admin.identity.v1alpha1.RevealAccountEmailRequest.reason:type_name -> hawkr.admin.common.v1alpha1.ContactRevealReason
-	20, // 9: hawkr.admin.identity.v1alpha1.DeleteAccountResponse.state:type_name -> hawkr.identity.v1alpha1.DeleteAccountResponse.DeletionState
-	0,  // 10: hawkr.admin.identity.v1alpha1.IdentityAdminService.GetSession:input_type -> hawkr.admin.identity.v1alpha1.GetSessionRequest
-	5,  // 11: hawkr.admin.identity.v1alpha1.IdentityAdminService.ListAccounts:input_type -> hawkr.admin.identity.v1alpha1.ListAccountsRequest
-	7,  // 12: hawkr.admin.identity.v1alpha1.IdentityAdminService.GetAccount:input_type -> hawkr.admin.identity.v1alpha1.GetAccountRequest
-	3,  // 13: hawkr.admin.identity.v1alpha1.IdentityAdminService.ListAdmins:input_type -> hawkr.admin.identity.v1alpha1.ListAdminsRequest
-	10, // 14: hawkr.admin.identity.v1alpha1.IdentityAdminService.RevealAccountEmail:input_type -> hawkr.admin.identity.v1alpha1.RevealAccountEmailRequest
-	14, // 15: hawkr.admin.identity.v1alpha1.IdentityAdminService.DeleteAccount:input_type -> hawkr.admin.identity.v1alpha1.DeleteAccountRequest
-	12, // 16: hawkr.admin.identity.v1alpha1.IdentityAdminService.SignOut:input_type -> hawkr.admin.identity.v1alpha1.SignOutRequest
-	1,  // 17: hawkr.admin.identity.v1alpha1.IdentityAdminService.GetSession:output_type -> hawkr.admin.identity.v1alpha1.GetSessionResponse
-	6,  // 18: hawkr.admin.identity.v1alpha1.IdentityAdminService.ListAccounts:output_type -> hawkr.admin.identity.v1alpha1.ListAccountsResponse
-	8,  // 19: hawkr.admin.identity.v1alpha1.IdentityAdminService.GetAccount:output_type -> hawkr.admin.identity.v1alpha1.GetAccountResponse
-	4,  // 20: hawkr.admin.identity.v1alpha1.IdentityAdminService.ListAdmins:output_type -> hawkr.admin.identity.v1alpha1.ListAdminsResponse
-	11, // 21: hawkr.admin.identity.v1alpha1.IdentityAdminService.RevealAccountEmail:output_type -> hawkr.admin.identity.v1alpha1.RevealAccountEmailResponse
-	15, // 22: hawkr.admin.identity.v1alpha1.IdentityAdminService.DeleteAccount:output_type -> hawkr.admin.identity.v1alpha1.DeleteAccountResponse
-	13, // 23: hawkr.admin.identity.v1alpha1.IdentityAdminService.SignOut:output_type -> hawkr.admin.identity.v1alpha1.SignOutResponse
-	17, // [17:24] is the sub-list for method output_type
-	10, // [10:17] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	2,  // 2: hawkr.admin.identity.v1alpha1.BatchGetAdminsResponse.admins:type_name -> hawkr.admin.identity.v1alpha1.Admin
+	7,  // 3: hawkr.admin.identity.v1alpha1.BatchGetAccountReferencesResponse.references:type_name -> hawkr.admin.identity.v1alpha1.AccountReference
+	21, // 4: hawkr.admin.identity.v1alpha1.ListAccountsRequest.role:type_name -> hawkr.identity.v1alpha1.Role
+	14, // 5: hawkr.admin.identity.v1alpha1.ListAccountsResponse.accounts:type_name -> hawkr.admin.identity.v1alpha1.Account
+	14, // 6: hawkr.admin.identity.v1alpha1.GetAccountResponse.account:type_name -> hawkr.admin.identity.v1alpha1.Account
+	22, // 7: hawkr.admin.identity.v1alpha1.GetAccountResponse.creatable_measure_kinds:type_name -> hawkr.admin.moderation.v1alpha1.MeasureKind
+	21, // 8: hawkr.admin.identity.v1alpha1.Account.roles:type_name -> hawkr.identity.v1alpha1.Role
+	23, // 9: hawkr.admin.identity.v1alpha1.Account.create_time:type_name -> google.protobuf.Timestamp
+	24, // 10: hawkr.admin.identity.v1alpha1.RevealAccountEmailRequest.reason:type_name -> hawkr.admin.common.v1alpha1.ContactRevealReason
+	25, // 11: hawkr.admin.identity.v1alpha1.DeleteAccountResponse.state:type_name -> hawkr.identity.v1alpha1.DeleteAccountResponse.DeletionState
+	0,  // 12: hawkr.admin.identity.v1alpha1.IdentityAdminService.GetSession:input_type -> hawkr.admin.identity.v1alpha1.GetSessionRequest
+	10, // 13: hawkr.admin.identity.v1alpha1.IdentityAdminService.ListAccounts:input_type -> hawkr.admin.identity.v1alpha1.ListAccountsRequest
+	12, // 14: hawkr.admin.identity.v1alpha1.IdentityAdminService.GetAccount:input_type -> hawkr.admin.identity.v1alpha1.GetAccountRequest
+	3,  // 15: hawkr.admin.identity.v1alpha1.IdentityAdminService.ListAdmins:input_type -> hawkr.admin.identity.v1alpha1.ListAdminsRequest
+	5,  // 16: hawkr.admin.identity.v1alpha1.IdentityAdminService.BatchGetAdmins:input_type -> hawkr.admin.identity.v1alpha1.BatchGetAdminsRequest
+	8,  // 17: hawkr.admin.identity.v1alpha1.IdentityAdminService.BatchGetAccountReferences:input_type -> hawkr.admin.identity.v1alpha1.BatchGetAccountReferencesRequest
+	15, // 18: hawkr.admin.identity.v1alpha1.IdentityAdminService.RevealAccountEmail:input_type -> hawkr.admin.identity.v1alpha1.RevealAccountEmailRequest
+	19, // 19: hawkr.admin.identity.v1alpha1.IdentityAdminService.DeleteAccount:input_type -> hawkr.admin.identity.v1alpha1.DeleteAccountRequest
+	17, // 20: hawkr.admin.identity.v1alpha1.IdentityAdminService.SignOut:input_type -> hawkr.admin.identity.v1alpha1.SignOutRequest
+	1,  // 21: hawkr.admin.identity.v1alpha1.IdentityAdminService.GetSession:output_type -> hawkr.admin.identity.v1alpha1.GetSessionResponse
+	11, // 22: hawkr.admin.identity.v1alpha1.IdentityAdminService.ListAccounts:output_type -> hawkr.admin.identity.v1alpha1.ListAccountsResponse
+	13, // 23: hawkr.admin.identity.v1alpha1.IdentityAdminService.GetAccount:output_type -> hawkr.admin.identity.v1alpha1.GetAccountResponse
+	4,  // 24: hawkr.admin.identity.v1alpha1.IdentityAdminService.ListAdmins:output_type -> hawkr.admin.identity.v1alpha1.ListAdminsResponse
+	6,  // 25: hawkr.admin.identity.v1alpha1.IdentityAdminService.BatchGetAdmins:output_type -> hawkr.admin.identity.v1alpha1.BatchGetAdminsResponse
+	9,  // 26: hawkr.admin.identity.v1alpha1.IdentityAdminService.BatchGetAccountReferences:output_type -> hawkr.admin.identity.v1alpha1.BatchGetAccountReferencesResponse
+	16, // 27: hawkr.admin.identity.v1alpha1.IdentityAdminService.RevealAccountEmail:output_type -> hawkr.admin.identity.v1alpha1.RevealAccountEmailResponse
+	20, // 28: hawkr.admin.identity.v1alpha1.IdentityAdminService.DeleteAccount:output_type -> hawkr.admin.identity.v1alpha1.DeleteAccountResponse
+	18, // 29: hawkr.admin.identity.v1alpha1.IdentityAdminService.SignOut:output_type -> hawkr.admin.identity.v1alpha1.SignOutResponse
+	21, // [21:30] is the sub-list for method output_type
+	12, // [12:21] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_admin_identity_v1alpha1_identity_proto_init() }
@@ -1045,7 +1337,7 @@ func file_hawkr_admin_identity_v1alpha1_identity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_admin_identity_v1alpha1_identity_proto_rawDesc), len(file_hawkr_admin_identity_v1alpha1_identity_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   16,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

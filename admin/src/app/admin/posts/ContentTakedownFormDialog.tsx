@@ -11,6 +11,7 @@ import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import type { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import { ViolatingImagesField } from "@/app/admin/governance/ViolatingImagesField";
 import {
@@ -48,7 +49,7 @@ interface Props {
 	target: TakedownTarget;
 	kind: SubjectKind;
 	title: string;
-	description: string;
+	description: ReactNode;
 	failureMessage: string;
 	onClose: () => void;
 	onConfirm: (

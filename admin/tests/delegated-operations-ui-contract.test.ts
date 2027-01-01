@@ -1193,8 +1193,8 @@ test("稽核表的操作者欄：識別碼不得與顯示名黏在同一行", as
 	);
 	assert.match(
 		source,
-		/<strong>\{entry\.actorDisplayName\}<\/strong>\s*<span>\{entry\.actorAdminId\}<\/span>/u,
-		"操作者顯示名必須包在 <strong> 裡（CSS 給它 display:block），否則 adminId 會黏在同一行",
+		/<strong>\s*<AdminReference\s+id=\{entry\.actorAdminId\}\s+name=\{entry\.actorDisplayName\}\s*\/>\s*<\/strong>/u,
+		"操作者必須用共用元件顯示名稱快照並包在 <strong> 裡，ID 只由複製按鈕提供",
 	);
 });
 

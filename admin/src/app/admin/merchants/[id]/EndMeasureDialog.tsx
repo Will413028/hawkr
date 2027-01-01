@@ -4,10 +4,10 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { Measure } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 
 import { useState } from "react";
+import { MeasureActorName } from "@/components/reference/MeasureActor";
 import { Button, Dialog } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
-import { measureActorText } from "@/lib/measure-actor";
 import { GovernanceNoticeBanner } from "./GovernanceNotice";
 import { measureBasisText } from "./measure";
 import { END_HINT_TEXT } from "./store-detail";
@@ -71,7 +71,9 @@ export default function EndMeasureDialog({
 				<div>依據：{measureBasisText(measure)}</div>
 				<div>給賣家的理由：{measure.statement || "-"}</div>
 				<div>建立時間：{createdAt}</div>
-				<div>{measureActorText(measure.creator)}</div>
+				<div>
+					<MeasureActorName actor={measure.creator} />
+				</div>
 			</div>
 			<p className="suspension-lift-hint">{END_HINT_TEXT}</p>
 			<GovernanceNoticeBanner

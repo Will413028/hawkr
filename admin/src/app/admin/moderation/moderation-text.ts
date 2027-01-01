@@ -155,12 +155,25 @@ export function categoriesFor(
 		: COMMUNITY_ASSESSABLE_CATEGORIES;
 }
 
-export function reporterText(report: Pick<CaseReport, "reporter">): string {
+export function reporterParty(
+	report: Pick<CaseReport, "reporter">,
+): { kind: "buyer" | "store"; id: string } | undefined {
 	switch (report.reporter.case) {
 		case "reporterBuyerId":
-			return `檢舉人（買家）${report.reporter.value}`;
+			return { kind: "buyer", id: report.reporter.value };
 		case "reporterStoreId":
-			return `檢舉人（店家）${report.reporter.value}`;
+			return { kind: "store", id: report.reporter.value };
+		default:
+			return undefined;
+	}
+}
+
+export function reporterKindText(report: Pick<CaseReport, "reporter">): string {
+	switch (report.reporter.case) {
+		case "reporterBuyerId":
+			return "檢舉人（買家）";
+		case "reporterStoreId":
+			return "檢舉人（店家）";
 		default:
 			return `檢舉人 ${unknownText()}`;
 	}

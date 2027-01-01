@@ -19,9 +19,15 @@ import { unknownText } from "@/lib/ui-text";
 
 export type SnapshotPart = string | readonly EvidenceImage[];
 
+export interface SnapshotParty {
+	kind: "store" | "buyer";
+	id: string;
+}
+
 export interface SnapshotField {
 	label: string;
 	value: string;
+	party?: SnapshotParty;
 	parts?: readonly SnapshotPart[];
 }
 
@@ -35,6 +41,7 @@ export interface SnapshotView {
 export interface ContextLine {
 	seq: string;
 	time: string;
+	sender?: { kindText: string; party?: SnapshotParty };
 	text: string;
 	images: readonly EvidenceImage[];
 	tombstone: boolean;
@@ -46,14 +53,6 @@ export function timeText(
 	value: Parameters<typeof timestampDate>[0] | undefined,
 ): string {
 	return value ? formatDateTimeShort(timestampDate(value)) : "-";
-}
-
-export function actorTimeText(
-	adminId: string,
-	time: Parameters<typeof timeText>[0],
-): string {
-	if (!adminId && !time) return "-";
-	return `${adminId || "-"}・${timeText(time)}`;
 }
 
 function priceRange(
@@ -135,7 +134,7 @@ function productSnapshot({
 		fields: [
 			{ label: "商品名稱", value: dash(product.title) },
 			{ label: "商品", value: product.productId },
-			{ label: "店家", value: product.storeId },
+			partyField("店家", "store", product.storeId),
 			{ label: "類別 ID", value: dash(product.categoryId) },
 			{ label: "價格", value: priceRange(product.minPrice, product.maxPrice) },
 			imagesField("商品圖片", gallery),
@@ -163,7 +162,7 @@ function storeSnapshot(store: StoreSnapshot): SnapshotView {
 		context: [],
 		fields: [
 			{ label: "店名", value: dash(store.storeName) },
-			{ label: "店家", value: store.storeId },
+			partyField("店家", "store", store.storeId),
 			{ label: "簡介", value: dash(store.description) },
 			{ label: "獎項", value: dash(store.prize) },
 			{ label: "網站", value: dash(store.websiteUrl) },
@@ -185,6 +184,35 @@ function dash(value: string): string {
 	return value === "" ? "-" : value;
 }
 
+function partyField(
+	label: string,
+	kind: SnapshotParty["kind"],
+	id: string,
+	value = "",
+): SnapshotField {
+	return id
+		? { label, value, party: { kind, id } }
+		: { label, value: value || "-" };
+}
+
+function authorField(label: string, kind: string, id: string): SnapshotField {
+	const { kindText, party } = senderOf(kind, id);
+	return party
+		? partyField(label, party.kind, id, kindText)
+		: { label, value: kindText };
+}
+
+function senderOf(
+	kind: string,
+	id: string,
+): NonNullable<ContextLine["sender"]> {
+	const party =
+		kind === "BUYER" || kind === "STORE"
+			? { kind: kind === "BUYER" ? ("buyer" as const) : ("store" as const), id }
+			: undefined;
+	return { kindText: authorKindText(kind), party };
+}
+
 function authorKindText(kind: string): string {
 	switch (kind) {
 		case "BUYER":
@@ -197,16 +225,16 @@ function authorKindText(kind: string): string {
 }
 
 export function contextLine(message: ChatContextMessage): ContextLine {
-	const sender = `${authorKindText(message.senderKind)} ${message.senderId}`;
 	const base = {
 		seq: message.seq.toString(),
 		time: timeText(message.sendTime),
+		sender: senderOf(message.senderKind, message.senderId),
 		reported: false,
 	};
 	if (message.erased) {
 		return {
 			...base,
-			text: `${sender}：（${formatStaff(chatPreviewErased())}）`,
+			text: `（${formatStaff(chatPreviewErased())}）`,
 			images: [],
 			tombstone: true,
 		};
@@ -214,14 +242,14 @@ export function contextLine(message: ChatContextMessage): ContextLine {
 	if (message.hidden) {
 		return {
 			...base,
-			text: `${sender}：（${formatStaff(chatPreviewHidden())}）`,
+			text: `（${formatStaff(chatPreviewHidden())}）`,
 			images: [],
 			tombstone: true,
 		};
 	}
 	return {
 		...base,
-		text: `${sender}：${message.body}`,
+		text: message.body,
 		images: message.images,
 		tombstone: false,
 	};
@@ -231,7 +259,8 @@ function chatTimeline(chat: ChatSnapshot): ContextLine[] {
 	const reported: ContextLine = {
 		seq: chat.seq.toString(),
 		time: timeText(chat.authoredTime),
-		text: `${authorKindText(chat.authorKind)} ${chat.authorId}：${chat.body}`,
+		sender: senderOf(chat.authorKind, chat.authorId),
+		text: chat.body,
 		images: chat.images,
 		tombstone: false,
 		reported: true,
@@ -255,10 +284,7 @@ export function snapshotView(
 				title: "社群內容",
 				context: [],
 				fields: [
-					{
-						label: "作者",
-						value: `${authorKindText(content.value.authorKind)} ${content.value.authorId}`,
-					},
+					authorField("作者", content.value.authorKind, content.value.authorId),
 					{ label: "內容", value: dash(content.value.body) },
 					imagesField("附件", content.value.images),
 					{ label: "發表時間", value: timeText(content.value.authoredTime) },
@@ -278,8 +304,8 @@ export function snapshotView(
 				title: "評價",
 				context: [],
 				fields: [
-					{ label: "作者（買家）", value: content.value.authorId },
-					{ label: "店家", value: content.value.storeId },
+					partyField("作者（買家）", "buyer", content.value.authorId),
+					partyField("店家", "store", content.value.storeId),
 					{ label: "商品", value: dash(content.value.productId) },
 					{ label: "評分", value: content.value.rating.toString() },
 					{ label: "內容", value: dash(content.value.body) },
@@ -293,9 +319,9 @@ export function snapshotView(
 				title: "評價回覆",
 				context: [],
 				fields: [
-					{ label: "作者（店家）", value: content.value.storeId },
+					partyField("作者（店家）", "store", content.value.storeId),
 					{ label: "評價", value: content.value.reviewId },
-					{ label: "評價的買家", value: content.value.reviewerId },
+					partyField("評價的買家", "buyer", content.value.reviewerId),
 					{ label: "內容", value: dash(content.value.body) },
 					{ label: "發表時間", value: timeText(content.value.authoredTime) },
 				],
@@ -304,10 +330,11 @@ export function snapshotView(
 			return {
 				title: "聊天訊息",
 				fields: [
-					{
-						label: "寄件方",
-						value: `${authorKindText(content.value.authorKind)} ${content.value.authorId}`,
-					},
+					authorField(
+						"寄件方",
+						content.value.authorKind,
+						content.value.authorId,
+					),
 					{ label: "對話", value: content.value.conversationId },
 					{ label: "序號", value: content.value.seq.toString() },
 					{ label: "內容", value: dash(content.value.body) },

@@ -15,6 +15,7 @@ catalog:
   "@connectrpc/connect": 2.4.1
   "@connectrpc/connect-query": 2.3.1
   "@connectrpc/connect-web": 2.4.1
+  "@playwright/test": ~1.66.1
   "@stripe/react-stripe-js": 7.1.0
   "@stripe/stripe-js": 10.5.1
   "@types/node": ^26.6.12

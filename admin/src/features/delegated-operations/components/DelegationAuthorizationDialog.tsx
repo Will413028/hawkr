@@ -4,11 +4,11 @@ import {
 	type Authorization,
 	AuthorizationSource,
 	DelegationAdminService,
-	GrantOutcome,
 } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import type { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { type FormEvent, useState } from "react";
+import { StoreReference } from "@/components/reference/Reference";
 import { Button, Dialog } from "@/components/UI";
 import {
 	DELEGATION_REASON_MAX_LENGTH,
@@ -294,8 +294,9 @@ export default function DelegationAuthorizationDialog({
 								<MaterialSymbol name="storefront" />
 								授權對象
 							</span>
-							<strong>{storeName}</strong>
-							<span>Store ID · {storeId}</span>
+							<strong>
+								<StoreReference id={storeId} name={storeName} href={null} />
+							</strong>
 						</div>
 						<div className="adm-operation-identity-card">
 							<span className="adm-operation-identity-label">

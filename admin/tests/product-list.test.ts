@@ -12,8 +12,6 @@ import {
 	parseProductListState,
 	productListRequest,
 	productListSearch,
-	storeLabel,
-	storeNames,
 	tokensFromCursor,
 } from "../src/app/admin/products/product-list";
 import { firstPage, nextPage, previousPage } from "../src/lib/keyset-pages";
@@ -105,14 +103,4 @@ test("分類名稱由整棵樹對照 category_id，葉節點帶上層名稱，�
 	assert.equal(categoryLabel(names, "top"), "生鮮");
 	assert.equal(categoryLabel(names, "leaf"), "生鮮 / 蔬菜");
 	assert.equal(categoryLabel(names, "gone"), unknownText());
-});
-
-test("店名由 BatchGetStores 對照 store_id，店名空白或讀不到時顯示 store_id", () => {
-	const names = storeNames([
-		{ id: "1", storeName: "小農" },
-		{ id: "2", storeName: "" },
-	]);
-	assert.equal(storeLabel(names, "1"), "小農");
-	assert.equal(storeLabel(names, "2"), "2");
-	assert.equal(storeLabel(names, "3"), "3");
 });

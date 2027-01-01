@@ -3,6 +3,7 @@ import test from "node:test";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport, type Transport } from "@connectrpc/connect";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
 import { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import {
 	CaseDecision,
@@ -13,6 +14,7 @@ import {
 	ModerationAdminService,
 	ReportedContentSnapshotSchema,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import { MeasureState } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import {
@@ -23,7 +25,13 @@ import {
 	navigation,
 	React,
 	requireFromTest,
+	until,
 } from "./fixtures/dom-harness";
+import {
+	accountReferencesById,
+	adminsById,
+	storesById,
+} from "./fixtures/reference-handlers";
 
 const { ToastProvider } = requireFromTest("../src/components/UI/Toast") as {
 	ToastProvider: unknown;
@@ -51,6 +59,11 @@ function setup(
 	measures: MessageInitShape<typeof CaseMeasureSchema>[] = [],
 ) {
 	const transport: Transport = createRouterTransport(({ service }) => {
+		service(IdentityAdminService, {
+			batchGetAccountReferences: accountReferencesById,
+			batchGetAdmins: adminsById,
+		} as never);
+		service(SellerAdminService, { batchGetStores: storesById } as never);
 		service(ModerationAdminService, {
 			listCaseNotes: () => ({ notes: [] }),
 			listCaseReports: () => ({ reports: [] }),
@@ -88,11 +101,12 @@ test("快照：評價顯示評分、內文與店家回覆", async () => {
 		},
 	});
 	await open(transport);
+	await until(() => bodyText().includes("名稱b-9"), "作者名稱");
 	const text = bodyText();
 	assert.ok(text.includes("被檢舉內容"));
 	assert.ok(text.includes("很差的評價內文"));
 	assert.ok(text.includes("店家的回覆內文"));
-	assert.ok(text.includes("b-9"));
+	assert.ok(text.includes("名稱b-9"));
 });
 
 const otherKinds = [

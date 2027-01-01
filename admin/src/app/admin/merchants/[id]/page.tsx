@@ -20,7 +20,6 @@ import type {
 import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { OrderingAdminService } from "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb";
 import { PaymentAdminService } from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
-
 import {
 	type RevealStoreContactResponse,
 	SellerAdminService,
@@ -49,10 +48,15 @@ import {
 	timeText,
 } from "@/app/admin/transactions/order-text";
 import {
+	AccountReference,
+	BuyerReference,
+} from "@/components/reference/Reference";
+import {
 	RevealAccountEmailDialog,
 	RevealStoreContactDialog,
 } from "@/components/reveal/RevealContactDialogs";
 import { Button, DeadlineLine, StatusBadge, useToast } from "@/components/UI";
+import CopyIconButton from "@/components/UI/CopyIconButton";
 import MerchantDelegationAuthorizationPanel from "@/features/delegated-operations/components/MerchantDelegationAuthorizationPanel";
 import MerchantOperationEntry from "@/features/delegated-operations/components/MerchantOperationEntry";
 import { type ActionResult, runAction } from "@/lib/connect-action";
@@ -647,7 +651,10 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 								)}
 							</div>
 							<div className="header-meta">
-								<span>ID: {store.accountId}</span>
+								<span>
+									帳號：
+									<AccountReference id={store.accountId} />
+								</span>
 								{store.storeCode && (
 									<>
 										<span className="meta-separator">·</span>
@@ -657,7 +664,13 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 								{store.id && (
 									<>
 										<span className="meta-separator">·</span>
-										<span>店鋪 ID：{store.id}</span>
+										<span>
+											店鋪 ID
+											<CopyIconButton
+												value={store.id}
+												label={`店家「${store.storeName}」的 ID`}
+											/>
+										</span>
 									</>
 								)}
 								{accountEmail.value.state === "loading" && (
@@ -1195,8 +1208,6 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 								</thead>
 								<tbody>
 									{orders.map((o) => {
-										const buyerName =
-											o.buyer?.displayName || o.buyer?.buyerId || "-";
 										return (
 											<tr key={o.orderNo}>
 												<td>{o.orderNo}</td>
@@ -1204,9 +1215,14 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 												<td>
 													<div className="order-buyer">
 														<div className="order-buyer-avatar">
-															<span>{buyerName.charAt(0)}</span>
+															<span>
+																{o.buyer?.displayName.charAt(0) || "買"}
+															</span>
 														</div>
-														<span>{buyerName}</span>
+														<BuyerReference
+															id={o.buyer?.buyerId}
+															name={o.buyer?.displayName}
+														/>
 													</div>
 												</td>
 												<td>{amountText(o.payableAmount)}</td>

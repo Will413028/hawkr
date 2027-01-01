@@ -17,6 +17,7 @@ import (
 	moderationpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -115,6 +116,10 @@ func (f fakeAccountBuyers) CurrentBuyerIDsByAccounts(_ context.Context, accountI
 		out[accountIDs[0]] = f.id
 	}
 	return out, f.err
+}
+
+func (fakeAccountBuyers) References(context.Context, []uuid.UUID, []uuid.UUID) ([]buyer.Reference, error) {
+	return nil, errors.New("not used")
 }
 
 func (f fakeAccountBuyers) AccountIDByBuyerID(_ context.Context, buyerID uuid.UUID) (uuid.UUID, error) {

@@ -22,11 +22,11 @@ import {
 	measureKindLabel,
 	measureStateBadge,
 } from "../merchants/[id]/measure";
+import { MeasureSubject } from "./MeasureSubject";
 import {
 	MEASURE_LIST_TABS,
 	type MeasureListTab,
 	measureListRequest,
-	measureSubjectText,
 	pendingRequestOf,
 	requestKindLabel,
 	rowWaitingText,
@@ -148,7 +148,7 @@ export default function MeasureInbox() {
 												href={`/admin/measures/${m.id}`}
 												title={m.storeName}
 											>
-												{measureSubjectText(m)}
+												<MeasureSubject measure={m} />
 											</Link>
 											{tab.key === "review-due" && (
 												<div className="merchant-date">

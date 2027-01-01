@@ -37,3 +37,7 @@ cloudflare-env.d.ts
 output/
 
 next-env.d.ts
+
+/playwright-report/
+/test-results/
+/screenshots/

@@ -17,6 +17,7 @@
 - **Lint 檢查**: `pnpm lint`（`tsc --noEmit && biome check .` 加共用文案目錄的守門 `check-enum-text`，使用 Biome 取代 ESLint）
 - **格式化**: `pnpm format`（`biome format --write .`）
 - **測試**: `pnpm test`
+- **瀏覽器測試**: `pnpm test:e2e`（Playwright，`tests/e2e/`，只由 `admin-e2e` workflow 在 CI 跑）。API 回應在 `/api/bff` 攔截，用 `@hawkr/api` 的生成 schema 編碼；每個情境的截圖在 workflow artifact `admin-e2e-screenshots`。
 - **共用文案目錄（proto enum 的使用者面文字）**: 在共用套件 `@hawkr/ui-text`（`packages/hawkr-ui-text-ts`），admin 不用 next-intl，直接用 `@hawkr/ui-text/keys` 的建構函式加 `@hawkr/ui-text/zh-TW` 的 `formatStaff`。enum 文字規則見根目錄 `AGENTS.md`，由 `pnpm lint` 的 `check-enum-text` 擋。畫面要顯示「未知」時用 `src/lib/ui-text.ts` 的 `staffTextOrUnknown`；錯誤顯示用 `src/lib/error-text.ts` 的 `errorMessage`，不寫 `userMessage(…) ?? "…"` 的後備句。
 - **UI 圖示**: 共用套件 `@hawkr/icons`（`packages/hawkr-icons-ts`，Material Symbols），import 自 `@hawkr/icons/material-symbol` 的 `MaterialSymbol`，`name` 是 `MaterialSymbolName`，型別檢查守住圖示存在；新圖示在該套件的 `src/names.ts` 加名稱後跑 `pnpm --filter @hawkr/icons gen`，不得手改 `material-symbols.gen.ts`。不放 SVG 檔進 `public/`。
 

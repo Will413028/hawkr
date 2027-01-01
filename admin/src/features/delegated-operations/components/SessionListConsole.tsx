@@ -7,6 +7,10 @@ import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import {
+	AdminReference,
+	StoreReference,
+} from "@/components/reference/Reference";
 import { adminSource } from "@/components/search-select/admin-source";
 import SearchSelect from "@/components/search-select/SearchSelect";
 import { anyStoreSource } from "@/components/search-select/store-source";
@@ -303,12 +307,20 @@ export default function SessionListConsole() {
 												<span>ID {record.id}</span>
 											</td>
 											<td>
-												<strong>{record.target?.storeName || "—"}</strong>
-												<span>#{record.target?.storeId}</span>
+												<strong>
+													<StoreReference
+														id={record.target?.storeId}
+														name={record.target?.storeName}
+													/>
+												</strong>
 											</td>
 											<td>
-												<strong>{record.actor?.displayName || "—"}</strong>
-												<span>#{record.actor?.adminId}</span>
+												<strong>
+													<AdminReference
+														id={record.actor?.adminId}
+														name={record.actor?.displayName}
+													/>
+												</strong>
 											</td>
 											<td className="adm-audit-col-reason">
 												<strong>{reasonText(record.reason)}</strong>

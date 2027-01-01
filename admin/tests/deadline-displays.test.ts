@@ -156,7 +156,7 @@ test("#123 措施詳情的待處理請求：裁定期限；沒有期限是「-�
 	});
 });
 
-test("#122／#128 措施清單：複審到期分頁每列「複審期限：…」；沒有店名顯示「店家 {id}」，不退回措施 ID", async () => {
+test("#122／#128 措施清單：複審到期分頁每列「複審期限：…」；沒有店名顯示「未命名店家」與店家代碼，不退回措施 ID", async () => {
 	const measure = (
 		id: string,
 		patch: Parameters<typeof create<typeof MeasureSchema>>[1],
@@ -177,6 +177,11 @@ test("#122／#128 措施清單：複審到期分頁每列「複審期限：…�
 						],
 					}),
 				} as never);
+				service(SellerAdminService, {
+					batchGetStores: () => ({
+						stores: [{ id: "77", storeName: "", storeCode: "s77" }],
+					}),
+				} as never);
 			}),
 		);
 		await m.render();
@@ -190,8 +195,8 @@ test("#122／#128 措施清單：複審到期分頁每列「複審期限：…�
 		);
 		assert.deepEqual(rows, [
 			`阿里山農場複審期限：${UPCOMING_TEXT}`,
-			`店家 77複審期限：${OVERDUE_TEXT}`,
-			"店家 77複審期限：-",
+			`未命名店家s77複審期限：${OVERDUE_TEXT}`,
+			"未命名店家s77複審期限：-",
 		]);
 		assert.equal(dangerCount(), 1);
 		for (const id of ["measure-id-1", "measure-id-2", "measure-id-3"]) {

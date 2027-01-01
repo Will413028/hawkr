@@ -8,10 +8,10 @@ import { MeasureState } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderatio
 
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import Link from "next/link";
+import { MeasureActorName } from "@/components/reference/MeasureActor";
 import { Button } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
-import { measureActorText } from "@/lib/measure-actor";
 import { unavailableLabels } from "@/lib/unavailability";
 import {
 	appealDeadlineText,
@@ -57,7 +57,7 @@ function ActiveMeasureCard({
 					<br />
 					建立時間：{timeText(measure.createTime)}
 					{" · "}
-					{measureActorText(measure.creator)}
+					<MeasureActorName actor={measure.creator} />
 					{measure.period?.startTime && (
 						<>
 							<br />

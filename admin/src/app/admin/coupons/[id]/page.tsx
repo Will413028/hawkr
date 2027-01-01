@@ -25,6 +25,10 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { DetailCardShell } from "@/app/admin/merchants/[id]/DetailCardShell";
+import {
+	BuyerReference,
+	StoreReference,
+} from "@/components/reference/Reference";
 import { buyerSource } from "@/components/search-select/account-source";
 import SearchSelect from "@/components/search-select/SearchSelect";
 import type { Choice } from "@/components/search-select/types";
@@ -212,11 +216,15 @@ export default function CouponCampaignDetailPage() {
 					<h1 className="page-title">{campaignTitle(campaign)}</h1>
 					<p className="page-subtitle">
 						活動 ID：{rules.id} ·{" "}
-						{campaign.issuer.case === "issuerAdminId"
-							? "平台活動"
-							: campaign.issuer.case === "issuerStoreId"
-								? `店家 ${campaign.issuer.value} 發行`
-								: "未知發行者"}
+						{campaign.issuer.case === "issuerAdminId" ? (
+							"平台活動"
+						) : campaign.issuer.case === "issuerStoreId" ? (
+							<>
+								店家 <StoreReference id={campaign.issuer.value} /> 發行
+							</>
+						) : (
+							"未知發行者"
+						)}
 					</p>
 				</div>
 			</div>
@@ -280,7 +288,9 @@ export default function CouponCampaignDetailPage() {
 						>
 							<ul className="coupon-designated-list">
 								{data.designatedBuyerIds.map((buyerId) => (
-									<li key={buyerId}>{buyerId}</li>
+									<li key={buyerId}>
+										<BuyerReference id={buyerId} />
+									</li>
 								))}
 							</ul>
 							{data.designatedBuyerIds.length === 0 ? (

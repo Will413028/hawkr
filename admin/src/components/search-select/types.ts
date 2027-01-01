@@ -5,6 +5,7 @@ export interface Choice {
 	accountId?: string;
 	match?: string;
 	unavailable?: string;
+	retry?: () => void;
 }
 
 export interface SearchResults {
