@@ -122,7 +122,7 @@ func seedBuyers(t *testing.T, d *db.DB, buyerIDs []int64) {
 	t.Helper()
 	ctx := context.Background()
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, display_name, created_at, updated_at)
-		OVERRIDING SYSTEM VALUE SELECT g, ('00000000-0000-7000-800a-' || lpad(to_hex(1000 + g::int), 12, '0'))::uuid, 'b', now(), now() FROM unnest($1::bigint[]) AS g`, buyerIDs); err != nil {
+		OVERRIDING SYSTEM VALUE SELECT g, ('00000000-0000-7000-800a-' || lpad(to_hex(1000 + g), 12, '0'))::uuid, 'b', now(), now() FROM unnest($1::bigint[]) AS g`, buyerIDs); err != nil {
 		t.Fatal(err)
 	}
 }

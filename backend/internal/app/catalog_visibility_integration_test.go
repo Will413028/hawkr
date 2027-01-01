@@ -754,7 +754,7 @@ func TestMeasureCreatedRegistersEligibleImageFingerprint(t *testing.T) {
 	var rootMeasureID uuid.UUID
 	var applicableKinds []string
 	var ownerID uuid.UUID
-	var linked []int64
+	var linked []uuid.UUID
 	var storedHash []byte
 	var quality int16
 	var title string

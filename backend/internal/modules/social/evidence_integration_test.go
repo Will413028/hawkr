@@ -137,7 +137,7 @@ func TestSocialTakedownRegistersEligiblePostFingerprint(t *testing.T) {
 	var kind string
 	var contentID uuid.UUID
 	var gotOwner uuid.UUID
-	var linked []int64
+	var linked []uuid.UUID
 	var gotHash []byte
 	var quality int16
 	var title string

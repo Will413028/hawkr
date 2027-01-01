@@ -290,7 +290,7 @@ func TestCleanupClearsExpiredLinkedAccountsAndDeletesExpiredEntries(t *testing.T
 	if changed, err := f.module.CleanupExpired(t.Context()); err != nil || changed != 2 {
 		t.Fatalf("cleanup changed=%d err=%v", changed, err)
 	}
-	var linked []int64
+	var linked []uuid.UUID
 	if err := f.database.Conn(t.Context()).QueryRow(t.Context(), `SELECT linked_account_ids FROM contentmatch.bank_entries WHERE id = $1`, retainedID).Scan(&linked); err != nil {
 		t.Fatal(err)
 	}
