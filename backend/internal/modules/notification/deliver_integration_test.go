@@ -275,7 +275,7 @@ func TestPushAuthErrorAlertsAndKeepsTheToken(t *testing.T) {
 		t.Fatalf("token = %v", got)
 	}
 	logs := f.logs.String()
-	if !strings.Contains(logs, "level=ERROR") || !strings.Contains(logs, "THIRD_PARTY_AUTH_ERROR") {
+	if !strings.Contains(logs, "level=ERROR") || !strings.Contains(logs, "notification.push_auth_rejected") {
 		t.Fatalf("沒有 error 等級的告警 log：%s", logs)
 	}
 }

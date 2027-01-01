@@ -682,7 +682,7 @@ func TestARefundSettlementInTheWrongCurrencyIsWarnedOnEverySyncAndErroredOnceAft
 	f.paidPayment(t, "X-44", 333)
 	f.fake.SetRefundSettlementCurrency("EUR")
 	r := f.acceptedRefund(t, "X-44", "a", 111)
-	const warning = "退款的入帳事實與付款的入帳幣別不符"
+	const warning = "payment.refund_currency_mismatch"
 	before := strings.Count(f.logs.String(), warning)
 	if before == 0 {
 		t.Fatal("建立退款時應該已經讀過一次並警告")

@@ -77,7 +77,7 @@ func TestCreateMeasureCaseErrorsPointAtCaseIDForEveryKind(t *testing.T) {
 		if got := reportErrFields(t, err); !slices.Equal(got, []string{"case_id"}) {
 			t.Errorf("%s：BadRequest 的欄位 %v，要 [case_id]", name, got)
 		}
-		if strings.Contains(logs.String(), "欄位沒有附給 client") {
+		if strings.Contains(logs.String(), "rpc.field_unmapped") {
 			t.Errorf("%s：欄位沒有對應到請求的路徑：%s", name, logs.String())
 		}
 	}
