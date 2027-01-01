@@ -51,7 +51,6 @@ function useAdminResults(keyword: string | null): SearchResults {
 		loading: all.loading,
 		error: all.error ? errorMessage(all.error) : "",
 		retry: all.retry,
-		truncated: false,
 	};
 }
 

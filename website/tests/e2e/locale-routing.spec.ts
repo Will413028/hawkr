@@ -151,13 +151,13 @@ test.describe("locale routing", { tag: ["@ui"] }, () => {
 		expect(problems).toEqual([]);
 	});
 
-	test("the legacy redirects work under the prefix and keep it", async ({
+	test("the parent-path redirects work under the prefix and keep it", async ({
 		request,
 	}) => {
 		for (const [path, to] of [
 			["/products", "/market/products"],
 			["/en/products", "/en/market/products"],
-			["/en/explore", "/en/feed"],
+			["/en/market", "/en/market/products"],
 		] as const) {
 			const response = await request.get(path, { maxRedirects: 0 });
 			expect(response.status(), path).toBe(308);

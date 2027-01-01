@@ -8,7 +8,7 @@ import { ImageCropDialog } from "@/components/ui/ImageCropDialog";
 import SellerCoverMedia from "@/features/seller/components/SellerCoverMedia";
 import { actionErrorText } from "@/lib/connect/error-text";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
-import { ossImageUrl } from "@/lib/media/cdn";
+import { buildImageUrl } from "@/lib/media/cdn";
 import type { StorefrontWriteResult } from "@/lib/seller/repo";
 import {
 	useMediaUploadRepo,
@@ -85,9 +85,9 @@ export function SellerProfileBranding({
 		file: File;
 	} | null>(null);
 	const remoteCoverPreviewUrl = coverUrl
-		? ossImageUrl(coverUrl, "sellerCover")
+		? buildImageUrl(coverUrl, "banner")
 		: "";
-	const remoteLogoPreviewUrl = logoUrl ? ossImageUrl(logoUrl, "avatar") : "";
+	const remoteLogoPreviewUrl = logoUrl ? buildImageUrl(logoUrl, "avatar") : "";
 	const coverPreviewUrl = localCoverPreviewUrl || remoteCoverPreviewUrl;
 	const logoPreviewUrl = localLogoPreviewUrl || remoteLogoPreviewUrl;
 

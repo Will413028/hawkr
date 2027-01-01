@@ -67,22 +67,10 @@ export function useFollowedSellers(
 	});
 }
 
-const LEGACY_FLAG_PREFIX = "hawkr:seller-follow:";
-let legacyFlagsSwept = false;
-
 export function useIsFollowedSeller(sellerId: string): boolean | undefined {
 	const { activeRole } = useAuth();
 	const identity = useQueryIdentity();
 	const id = String(sellerId);
-	React.useEffect(() => {
-		if (legacyFlagsSwept) return;
-		legacyFlagsSwept = true;
-		try {
-			for (const key of Object.keys(localStorage)) {
-				if (key.startsWith(LEGACY_FLAG_PREFIX)) localStorage.removeItem(key);
-			}
-		} catch {}
-	}, []);
 	const query = useQuery({
 		queryKey: queryKeys.buyer.subscription(identity, id),
 		queryFn: () =>

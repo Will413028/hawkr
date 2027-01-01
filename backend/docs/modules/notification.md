@@ -12,7 +12,7 @@
 ## 2. 通知型別
 
 - 型別定義在程式碼（`internal/registry`）：每個型別宣告 typed 參數、受眾（BUYER 或 STORE，一個型別一個受眾）、偏好分類、呈現分類、渠道、冪等鍵來源、可選的聚合鍵、actor 欄位、zh-TW／en 文案、深連結與可選的推播圖片。型別沒有資料表，文案是編譯期檢查的訊息目錄（`internal/text`，`make uitext` 生成）。
-- 註冊表自檢（`internal/registry` 測試）強制：每個型別有冪等鍵來源、分類在偏好分類清單、呈現分類在 D6 清單、聚合鍵只在宣告可聚合的型別、參數不含第三方名稱欄位。每個型別有 zh-TW、en 固定輸出的比對測試。
+- 註冊表自檢（`internal/registry` 測試）強制：每個型別有冪等鍵來源、分類在偏好分類清單、呈現分類在 D6 清單、聚合鍵只在宣告可聚合的型別、參數不含第三方名稱欄位。每個型別有 zh-TW、en 固定輸出的比對測試（`testdata/rendered.golden.json`；新增或改文字時以 `UPDATE_GOLDEN=1` 重寫）。
 - 偏好分類（D4、D18、D29）：交易必要（`ORDER`、`SHIPMENT`、`AFTERSALES`、`PAYOUT`、`ACCOUNT`，店家另有 `SHIPMENT_ANOMALY`）收件匣與 email 不可關；互動（`CHAT`、`REVIEW`、`COMMENT`、`LIKE`、`FOLLOW`、`FOLLOWED_STORE_POST`、`PROCUREMENT`）可關；行銷（`COUPON`、`RESTOCK`）預設開、可關；`ANNOUNCEMENT` 收件匣不可關、推播可關、不寄 email。規則在 `model.Delivers`、`model.Disableable`，與 proto 同步。
 - 呈現分類是 10 個 enum（D6），不是每型別一個值；推播與串流訊號另帶狀態重讀提示（`ORDER`、`AFTER_SALE`、`SELLER_STATUS`，可為空）。
 - 買家措施型別（分類 `ACCOUNT`，受眾只有 BUYER，收件匣與 email，深連結是該筆處分詳情）：`buyer_measure_issued`（`moderation.BuyerMeasureCreated`，冪等鍵是措施 ID）、`buyer_measure_revised`（`BuyerMeasureRevised`，措施 ID 加版次）、`buyer_measure_ended`（`BuyerMeasureEnded`，原因是撤銷或到期，冪等鍵是措施 ID 加原因；刪帳號造成的結束與申覆成立的撤銷不寫意圖，`TestAccountDeletionEndingAMeasureNotifiesNobody`、`TestAnAcceptedAppealSendsOnlyTheAppealResult`）。每一筆都通知；另有限制或停權仍生效時內文寫明。限制的內文說明不能做的事，以及既有訂單與店家身分不受影響。

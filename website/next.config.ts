@@ -250,37 +250,11 @@ const nextConfig: NextConfig = {
 							destination: "/account/messages",
 							permanent: false,
 						},
-						{
-							source: "/account/find-sellers",
-							destination: "/account/messages",
-							permanent: false,
-						},
 					]
 				: []),
 			{ source: "/products", destination: "/market/products", permanent: true },
-			{ source: "/farmers", destination: "/market/products", permanent: true },
 			{ source: "/sellers", destination: "/market/products", permanent: true },
-			{ source: "/explore", destination: "/feed", permanent: true },
-			{ source: "/daily-posts", destination: "/feed", permanent: true },
 			{ source: "/market", destination: "/market/products", permanent: true },
-			{
-				source: "/market/sellers",
-				destination: "/market/products",
-				permanent: true,
-			},
-			{ source: "/seasonal", destination: "/market/products", permanent: true },
-			{ source: "/topics", destination: "/feed", permanent: true },
-			{ source: "/education", destination: "/feed", permanent: true },
-			{
-				source: "/account/messages/assistant/new",
-				destination: "/account/messages/assistant/procurement",
-				permanent: false,
-			},
-			{
-				source: "/account/find-sellers",
-				destination: "/account/messages/assistant/procurement",
-				permanent: false,
-			},
 		];
 
 		return [

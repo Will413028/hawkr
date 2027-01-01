@@ -6,7 +6,7 @@ import { Stars } from "@/components/ui/Stars";
 import type { ProductReview } from "@/features/product/ProductDetailLayout";
 import ReportActionMenu from "@/features/report/ReportActionMenu";
 import { useUiText } from "@/lib/i18n/ui-text";
-import { ossImageUrl } from "@/lib/media/cdn";
+import { buildImageUrl } from "@/lib/media/cdn";
 import { parseRating } from "@/lib/products/rating";
 import { reviewerName } from "@/lib/reviews/reviewer-name";
 import {
@@ -115,7 +115,7 @@ export default function ProductReviewsSection({
 							{reviewPhotos.length > 0 && (
 								<div className="flex gap-2.5 flex-wrap">
 									{reviewPhotos.map((photo) => {
-										const photoSrc = ossImageUrl(photo, "productThumb");
+										const photoSrc = buildImageUrl(photo, "thumb");
 										return (
 											// biome-ignore lint/performance/noImgElement: review photo URL
 											<img

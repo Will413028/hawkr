@@ -76,15 +76,7 @@ test("search keeps Agent beside the form on wide screens and stacked when narrow
 
 test("production HTTP redirects and page-level guards block every Agent route", () => {
 	const config = read("next.config.ts");
-	for (const source of [
-		"/account/messages/assistant/:path*",
-		"/account/find-sellers",
-	]) {
-		assert.match(
-			config,
-			new RegExp(`source: "${source.replaceAll("*", "\\*")}"`),
-		);
-	}
+	assert.match(config, /source: "\/account\/messages\/assistant\/:path\*"/);
 
 	for (const route of [
 		"app/[locale]/(account)/account/messages/assistant/procurement/page.tsx",

@@ -15,8 +15,7 @@ import { staffTextOrUnknown } from "@/lib/ui-text";
 import { referenceDetails } from "./reference-details";
 import type { Choice, SearchResults, SearchSource } from "./types";
 
-const ACCOUNT_PAGE_SIZE = 100;
-const ACCOUNT_MAX_PAGES = 10;
+const ACCOUNT_PAGE_SIZE = 20;
 
 export function accountChoice(account: Account): Choice {
 	const roles = [
@@ -38,25 +37,6 @@ function useIdentityClient() {
 }
 
 type IdentityClient = ReturnType<typeof useIdentityClient>;
-
-async function accountsByEmail(client: IdentityClient, email: string) {
-	const accounts: Account[] = [];
-	let pageToken = "";
-	for (let page = 0; page < ACCOUNT_MAX_PAGES; page++) {
-		const res = await client.listAccounts({
-			email,
-			pageSize: ACCOUNT_PAGE_SIZE,
-			pageToken,
-		});
-		accounts.push(...res.accounts);
-		if (!res.nextPageToken) return accounts;
-		pageToken = res.nextPageToken;
-	}
-	throw new AdminError("account.tooManyPages", {
-		email,
-		pages: ACCOUNT_MAX_PAGES,
-	});
-}
 
 async function accountById(client: IdentityClient, accountId: string) {
 	try {
@@ -90,6 +70,19 @@ interface Hit {
 interface Found {
 	hits: Hit[];
 	missingAccountId: boolean;
+	truncated: boolean;
+}
+
+async function findByEmail(
+	client: IdentityClient,
+	email: string,
+): Promise<Found> {
+	const res = await client.listAccounts({ email, pageSize: ACCOUNT_PAGE_SIZE });
+	return {
+		hits: res.accounts.map((account) => ({ account })),
+		missingAccountId: false,
+		truncated: res.nextPageToken !== "",
+	};
 }
 
 async function findById(client: IdentityClient, id: string): Promise<Found> {
@@ -111,7 +104,7 @@ async function findById(client: IdentityClient, id: string): Promise<Found> {
 		});
 	if (buyer && buyer.id !== own.account?.id)
 		hits.push({ account: buyer, match: buyerMatch });
-	return { hits, missingAccountId: own.missing };
+	return { hits, missingAccountId: own.missing, truncated: false };
 }
 
 function useAccountSearch(keyword: string | null) {
@@ -119,14 +112,9 @@ function useAccountSearch(keyword: string | null) {
 	const query = useQuery({
 		queryKey: ["search-select", "accounts", keyword],
 		enabled: Boolean(keyword),
-		queryFn: async (): Promise<Found> =>
+		queryFn: () =>
 			keyword?.includes("@")
-				? {
-						hits: (await accountsByEmail(client, keyword)).map((account) => ({
-							account,
-						})),
-						missingAccountId: false,
-					}
+				? findByEmail(client, keyword)
 				: findById(client, keyword ?? ""),
 	});
 	return {
@@ -135,7 +123,9 @@ function useAccountSearch(keyword: string | null) {
 		loading: query.isLoading,
 		error: query.error ? errorMessage(query.error) : "",
 		retry: () => void query.refetch(),
-		truncated: false,
+		moreHint: query.data?.truncated
+			? "較早建立的帳號請改用帳號 ID 或買家 ID 搜尋"
+			: undefined,
 	};
 }
 

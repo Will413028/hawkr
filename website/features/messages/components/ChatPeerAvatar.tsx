@@ -2,14 +2,14 @@
 
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
-import { ossImageUrl } from "@/lib/media/cdn";
+import { buildImageUrl } from "@/lib/media/cdn";
 
 function normalizeAvatar(src: string | null | undefined): string {
 	const trimmed = src?.trim() ?? "";
 	if (!trimmed) return "";
 	const lower = trimmed.toLowerCase();
 	if (lower === "null" || lower === "undefined" || lower === "none") return "";
-	return ossImageUrl(trimmed, "avatar");
+	return buildImageUrl(trimmed, "avatar");
 }
 
 export default function ChatPeerAvatar({

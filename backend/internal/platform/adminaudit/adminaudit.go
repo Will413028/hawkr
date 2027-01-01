@@ -149,7 +149,7 @@ func (l *Log) List(ctx context.Context, f Filter) ([]Record, error) {
 	case limit > maxLimit:
 		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("limit must not exceed %d", maxLimit))
 	}
-	rows, err := l.db.Conn(ctx).Query(ctx, listSQL, nullID(f.AdminID), f.Action, f.TargetType, f.TargetID, nullTime(f.Since), nullTime(f.Until), limit)
+	rows, err := l.db.Conn(ctx).Query(ctx, listSQL, db.NullID(f.AdminID), f.Action, f.TargetType, f.TargetID, nullTime(f.Since), nullTime(f.Until), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -162,13 +162,6 @@ func (l *Log) List(ctx context.Context, f Filter) ([]Record, error) {
 		return nil, fmt.Errorf("adminaudit: list: %w", err)
 	}
 	return out, nil
-}
-
-func nullID(id uuid.UUID) *uuid.UUID {
-	if id == uuid.Nil() {
-		return nil
-	}
-	return &id
 }
 
 func nullTime(t time.Time) *time.Time {

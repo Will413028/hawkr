@@ -281,24 +281,10 @@ test("§V.11.0：既有 conversation、deep link 與還原都不重播入口頁"
 	assert.match(workspace, /const showEntry = shouldShowAgentEntry\(\{/);
 });
 
-test("§V.10.12-4：唯一正式新對話入口，legacy 路徑在 HTTP 層退場", () => {
+test("§V.10.12-4：唯一正式新對話入口，對話路由不承載新對話 workspace", () => {
 	const conversationRoute = read(
 		"app/[locale]/(account)/account/messages/assistant/[conversationId]/page.tsx",
 	);
 	assert.doesNotMatch(conversationRoute, /import HawkrAgentChatWorkspace/);
 	assert.doesNotMatch(conversationRoute, /<HawkrAgentChatWorkspace/);
-
-	const config = read("next.config.ts");
-	for (const legacy of [
-		"/account/messages/assistant/new",
-		"/account/find-sellers",
-	]) {
-		assert.match(
-			config,
-			new RegExp(
-				`source: "${legacy}",\\s*destination: "/account/messages/assistant/procurement",\\s*permanent: false,`,
-			),
-			`${legacy} 必須在 next.config.ts 以 307 轉向 procurement`,
-		);
-	}
 });

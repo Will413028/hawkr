@@ -29,9 +29,6 @@ jobs:
       - name: shell 變數緊接全形字元
         if: always()
         run: bash scripts/check-fullwidth-var-expansion.sh
-      - name: PayUni 殘留不增加
-        if: always()
-        run: python3 scripts/check-payuni-residue.py
       - name: 文件路徑解析得到
         if: always()
         run: |

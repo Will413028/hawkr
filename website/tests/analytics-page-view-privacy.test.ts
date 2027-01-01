@@ -73,10 +73,6 @@ test("only exact static Agent paths are public; future nested values stay redact
 			pageLocation: `${ORIGIN}/account/messages/assistant/:conversationId`,
 		},
 	);
-	assert.equal(
-		privacySafeRoutePathname("/account/messages/assistant/new"),
-		"/account/messages/assistant/new",
-	);
 });
 
 test("non-attribution query values are removed on every route", () => {

@@ -13,7 +13,7 @@ export interface SearchResults {
 	loading: boolean;
 	error: string;
 	retry: () => void;
-	truncated: boolean;
+	moreHint?: string;
 }
 
 export interface SearchSource {

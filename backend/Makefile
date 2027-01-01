@@ -52,8 +52,7 @@ infra-down:
 	$(INFRA_COMPOSE) down --remove-orphans
 
 db-create:
-	@psql -X -h localhost -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'hawkr'" | grep -qx 1 || \
-		createdb -h localhost -T template0 -E UTF8 --locale=C --locale-provider=builtin --builtin-locale=C.UTF-8 hawkr
+	bash scripts/db-create.sh '$(DATABASE_URL)'
 
 migrate:
 	$(MONOLITH_ENV) go run ./cmd/hawkr migrate
@@ -90,7 +89,7 @@ jet:
 	go run ./cmd/jetgen pub -module social -out internal/modules/social/internal/pubsql -use seller:pub_exposable_stores -use buyer:pub_blocked_buyers -use buyer:pub_blocked_stores
 
 atlas-diff:
-	@test -n "$(module)" && test -n "$(name)" || { echo "用法：make atlas-diff module=<模組> name=<migration 名稱>" >&2; exit 2; }
+	@test -n "$(module)" && test -n "$(name)" || { echo "用法：make atlas-diff module=<模組或平台套件> name=<migration 名稱>" >&2; exit 2; }
 	bash scripts/atlas-diff.sh $(module) $(name)
 
 new-module:
