@@ -152,7 +152,7 @@ func TestDelegatedStorefrontUpdatesAreAuditedByFieldName(t *testing.T) {
 	}
 	claims := f.dbCount(t, `SELECT count(*) FROM media.upload_claims WHERE kind = 'CONFIRMED'`)
 	byDelegate := f.dbCount(t, `SELECT count(*) FROM media.upload_claims c JOIN media.staged_uploads s ON s.id = c.upload_id
-		WHERE c.kind = 'CONFIRMED' AND s.uploader_admin_id = '`+d.adminID.String()+`' AND s.delegated_store_id = `+sid(d.storeID))
+		WHERE c.kind = 'CONFIRMED' AND s.uploader_admin_id = '`+d.adminID.String()+`' AND s.delegated_store_id = '`+sid(d.storeID)+`'`)
 	if claims != 1 || byDelegate != 1 {
 		t.Fatalf("confirmed uploads = %d, by %+v = %d", claims, want, byDelegate)
 	}

@@ -1211,7 +1211,7 @@ func TestPurgeRetryAfterCloseSucceededButDeleteFailedDoesNotReplayAClosedAccount
 	s, providerID := f.calledRow(t)
 	_, err := f.db.Conn(ctx).Exec(ctx, `CREATE OR REPLACE FUNCTION payment.test_block_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'delete blocked'; END $$`)
 	must(t, err)
-	_, err = f.db.Conn(ctx).Exec(ctx, `CREATE TRIGGER test_block_delete BEFORE DELETE ON payment.accounts FOR EACH ROW WHEN (OLD.store_id = `+fmt.Sprint(s)+`) EXECUTE FUNCTION payment.test_block_delete()`)
+	_, err = f.db.Conn(ctx).Exec(ctx, `CREATE TRIGGER test_block_delete BEFORE DELETE ON payment.accounts FOR EACH ROW WHEN (OLD.store_id = '`+s.String()+`') EXECUTE FUNCTION payment.test_block_delete()`)
 	must(t, err)
 	if err := f.module.PurgeAccount(ctx, s, false); err == nil {
 		t.Fatal("刪列被擋，清理應回錯誤")

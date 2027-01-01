@@ -4,6 +4,7 @@ package httpapitest
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 	"time"
 	"uuid"
@@ -11,18 +12,17 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func SeedBuyer(t testing.TB, d *db.DB, buyers *buyer.Module, accountID uuid.UUID, buyerID uuid.UUID) {
+func SeedBuyer(t testing.TB, d *db.DB, accountID, buyerID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO identity.accounts (id) VALUES ($1)`, accountID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.Pool().Exec(ctx, "ALTER TABLE buyer.buyers ALTER COLUMN buyer_id RESTART WITH "+buyerID.String()); err != nil {
-		t.Fatal(err)
-	}
-	if err := buyers.OnAccountCreated(ctx, identity.AccountCreated{AccountID: accountID, Name: "買家"}); err != nil {
+	enrollment := buyer.NewEnrollment(buyer.EnrollmentDeps{DB: d, Now: time.Now, NewID: func() uuid.UUID { return buyerID }, Logger: slog.New(slog.DiscardHandler)})
+	if err := enrollment.OnAccountCreated(ctx, identity.AccountCreated{AccountID: accountID, Name: "買家"}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -32,8 +32,8 @@ func SeedSKU(t testing.TB, d *db.DB, productID, skuID uuid.UUID) {
 	ctx := context.Background()
 	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO catalog.products (id, store_id, category_id, title, status, min_price, max_price, currency, created_at, updated_at)
-		SELECT $1, 1, id, '商品', 'DRAFT', 100, 100, 'TWD', $2, $2 FROM catalog.categories WHERE parent_id IS NOT NULL ORDER BY id LIMIT 1
-		ON CONFLICT (id) DO NOTHING`, productID, at); err != nil {
+		SELECT $1, $3, id, '商品', 'DRAFT', 100, 100, 'TWD', $2, $2 FROM catalog.categories WHERE parent_id IS NOT NULL ORDER BY id LIMIT 1
+		ON CONFLICT (id) DO NOTHING`, productID, at, idfixture.Store(1)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO catalog.product_skus (id, product_id, option1_value, price, currency, stock_qty, created_at, updated_at) VALUES ($1, $2, $3, 100, 'TWD', 0, $4, $4)`, skuID, productID, skuID.String(), at); err != nil {

@@ -56,8 +56,8 @@ func (f *fixture) newPurgeStop(t *testing.T, storeID uuid.UUID) *purgeStop {
 func (f *fixture) stopPurgeAt(t *testing.T, column string, storeID uuid.UUID) *purgeStop {
 	t.Helper()
 	stop := f.newPurgeStop(t, storeID)
-	f.exec(t, fmt.Sprintf(`CREATE TRIGGER hold_purge_%s BEFORE UPDATE ON seller.stores FOR EACH ROW
-		WHEN (OLD.store_id = %s AND OLD.%s IS NULL AND NEW.%s IS NOT NULL) EXECUTE FUNCTION public.wait_for_test(%d)`, storeID, storeID, column, column, stop.key))
+	f.exec(t, fmt.Sprintf(`CREATE TRIGGER "hold_purge_%s" BEFORE UPDATE ON seller.stores FOR EACH ROW
+		WHEN (OLD.store_id = '%s' AND OLD.%s IS NULL AND NEW.%s IS NOT NULL) EXECUTE FUNCTION public.wait_for_test(%d)`, storeID, storeID, column, column, stop.key))
 	return stop
 }
 
@@ -105,8 +105,8 @@ func (f *fixture) holdPurgeAtRetirement(t *testing.T, storeID uuid.UUID) *purgeH
 func (f *fixture) holdPurgeAtHashExpiry(t *testing.T, storeID uuid.UUID) *purgeHold {
 	t.Helper()
 	stop := f.newPurgeStop(t, storeID)
-	f.exec(t, fmt.Sprintf(`CREATE TRIGGER hold_purge_%s BEFORE DELETE ON seller.account_identity_hashes FOR EACH ROW
-		WHEN (OLD.source_store_id = %s) EXECUTE FUNCTION public.wait_for_test(%d)`, storeID, storeID, stop.key))
+	f.exec(t, fmt.Sprintf(`CREATE TRIGGER "hold_purge_%s" BEFORE DELETE ON seller.account_identity_hashes FOR EACH ROW
+		WHEN (OLD.source_store_id = '%s') EXECUTE FUNCTION public.wait_for_test(%d)`, storeID, storeID, stop.key))
 	return f.startHeldPurge(t, stop)
 }
 

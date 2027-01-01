@@ -43,7 +43,7 @@ func TestAPaymentOfTwoOrdersChargesTheTotalOnceAndKeepsOneReceivablePerOrder(t *
 	if f.count(t, "SELECT count(*) FROM payment.payment_orders WHERE payment_id = $1", p.ID) != 2 || f.count(t, "SELECT count(*) FROM payment.payments") != 1 {
 		t.Fatal("一次結帳應該是一筆付款、兩張訂單應收")
 	}
-	if f.count(t, "SELECT amount FROM payment.payment_orders WHERE order_no = 'PO-B'") != 250 || f.count(t, "SELECT store_id FROM payment.payment_orders WHERE order_no = 'PO-B'") != 8 {
+	if f.count(t, "SELECT amount FROM payment.payment_orders WHERE order_no = 'PO-B'") != 250 || f.count(t, "SELECT count(*) FROM payment.payment_orders WHERE order_no = 'PO-B' AND store_id = $1", idfixture.Store(8)) != 1 {
 		t.Fatal("PO-B 的應收不是自己的店與金額")
 	}
 	last := f.changes[len(f.changes)-1]

@@ -81,7 +81,6 @@ func TestListFollowedStoreProductsReturnsOnlyFollowedStoresProducts(t *testing.T
 	notFollowed := w.Active(other, otherAcct, w.Input(otherAcct, "沒追蹤的店", 2))
 	w.SetExposable(suspended, false)
 
-	w.Exec(`ALTER TABLE buyer.buyers ALTER COLUMN buyer_id RESTART WITH 5000`)
 	account := idfixture.Account(42)
 	var buyerID uuid.UUID
 	if err := w.DB.Pool().QueryRow(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, display_name, created_at, updated_at) VALUES (uuidv7(), $1, '買家', $2, $2) RETURNING buyer_id`, account, w.Now()).Scan(&buyerID); err != nil {

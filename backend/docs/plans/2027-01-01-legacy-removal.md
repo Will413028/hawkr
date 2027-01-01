@@ -120,7 +120,7 @@
   - 不能動：session 與登入流程；`Uploader.Admin` 的意義；稽核的 `admin_id` 可以對回管理員。
   - 驗收：拒絕測試、登入、停權、帳號刪除的 integration 全過；鎖順序檢查（`platform/lockorder`）通過；`make sqlc`、`make jet` 無差異，`TestPubContractsMatchMigrations` 通過；mutation：帳號與管理員的 ID 對調時授權測試要失敗。
 - [ ] **10. 換 uuid：店家與買家**（被擋於：步驟 9）
-  - 範圍：`id-columns.csv` 步驟 10 的 123 個欄位。連同 `objects.sql`、`pub.sql` 的複合型別與函式參數。`website/features/sellers/card/SellerCardPage.tsx` 以數字格式檢查 `storeId`，改成不透明字串。店家與買家一起換：`social`、`im`、`review` 的 `actor_id`、`party_id`、`author_id` 同一欄存兩種 ID，分開換會有一段期間欄位型別對不上。同一個分支依依賴方向逐模組 commit，整支合併；中間 commit 不要求編譯得過，合併點要求全綠。步驟 6 推估手寫檔的上界約 1,700，所以審查按類別分開派：SQL 的排序與鎖、HTTP 解析與授權、鎖名與冪等鍵、job 與通知的 JSON、client；純型別替換靠編譯器與 vet。
+  - 範圍：`id-columns.csv` 步驟 10 的 123 個欄位。連同 `objects.sql`、`pub.sql` 的複合型別與函式參數。`website/features/sellers/card/SellerCardPage.tsx` 以數字格式檢查 `storeId`，改成不透明字串。店家與買家一起換：`social`、`im`、`review` 的 `actor_id`、`party_id`、`author_id` 同一欄存兩種 ID，分開換會有一段期間欄位型別對不上。7 個 `kind`＋ID 的欄位維持成對：它們在主鍵、唯一鍵與索引裡，跨 schema 沒有外鍵，拆成兩個可空欄位做不了主鍵。同一個分支依依賴方向逐模組 commit，整支合併；中間 commit 不要求編譯得過，合併點要求全綠。步驟 6 推估手寫檔的上界約 1,700，所以審查按類別分開派：SQL 的排序與鎖、HTTP 解析與授權、鎖名與冪等鍵、job 與通知的 JSON、client；純型別替換靠編譯器與 vet。
   - 消費端：`rg -n 'store_?id|buyer_?id' -i backend/internal api website admin ios -g '!**/gen/**' -g '!**/store/**'`
   - 不能動：`store_code`（公開店面網址）；冪等鍵與 advisory lock 的作用範圍；金額與撥款計算。
   - 驗收：integration、拒絕測試、鎖順序全過；`make sqlc`、`make jet` 無差異，`TestPubContractsMatchMigrations` 通過；冪等鍵三處格式相同由測試守住；同一個多店結帳並發下單的既有測試通過；mutation：只改其中一處扣庫存鍵的格式要失敗、把 `im` 的鎖少帶一個 ID 要失敗。website e2e 全過。
@@ -169,8 +169,8 @@
 | 8 後台改用搜尋 | 完成 | 本機 lint、單元測試、admin 1,118 個測試與 build；CI 的 integration、mutation（PR #691） | 畫面未以瀏覽器看過 | `a41920540` |
 | 9a 拿掉 ID 當數字、當時間的用法 | 完成 | 本機 lint、vet、單元測試、生成無差異、website／admin 測試與 build；CI 的 integration、mutation、website e2e（PR #694） | 無 | `70228b202` |
 | 9b uuid 管理員 | 完成 | 本機 lint、vet、單元測試、生成無差異、website／admin 測試與 build；CI 的 integration、mutation、website e2e（PR #695） | 無 | `2d7624099` |
-| 9c uuid 帳號 | 待 CI | 本機 lint、vet、integration 編譯、單元測試、生成無差異、website／admin 測試與 build | integration、mutation、website e2e | |
-| 10 uuid 店家、買家 | 未開始 | | | |
+| 9c uuid 帳號 | 完成 | 本機 lint、vet、單元測試、生成無差異、對真資料庫套 migration 並核對 SQL；CI 的 integration、mutation、website e2e（PR #696） | 無 | `43751bf82` |
+| 10 uuid 店家、買家 | 待 CI | 本機 lint、vet、integration 編譯、單元測試、生成無差異、website／admin 測試與 build、對真資料庫套 migration 並核對 SQL 的參數與結果型別 | integration、mutation、website e2e | |
 | 11 守門 | 未開始 | | | |
 | 12 `v1` | 未開始 | | | |
 | 13 收尾 | 未開始 | | | |
